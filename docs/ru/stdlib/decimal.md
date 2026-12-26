@@ -7,7 +7,7 @@ status_detail: "Тесты соответствия в интерпретато�
 slug: "/ru/docs/stdlib/decimal"
 locale: "ru"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "73d43dae17b063d8"
+canonicalSha256: "3c9b874daf73f417"
 ---
 
 # `core.text.numeric` — точная числовая арифметика {#core-text-numeric-exact-numeric-arithmetic}
@@ -123,6 +123,10 @@ public type RoundingMode is
     | Truncate;   // безусловное усечение к нулю
 ```
 
+- `Decimal` реализует `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` и `Ord` (`Display` выводит `to_text()`, `Debug` выводит `Decimal(<value>)`, а равенство и упорядочение сравнивают численно через `compare`).
+- `RoundingMode` реализует `Clone`, `Copy`, `Display`, `Debug`, `PartialEq` и `Eq`.
+- `DecimalError` реализует `Clone`, `Display`, `Debug`, `PartialEq` и `Eq`.
+
 ### Конструкторы, компоненты и предикаты {#constructors-components-and-predicates}
 
 | Метод | Сигнатура | Примечания |
@@ -229,6 +233,9 @@ public type BigIntError is
     | DivByZero;
 ```
 
+- `BigInt` реализует `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` и `Ord` (`Display` выводит `to_text()`, `Debug` выводит `BigInt(<value>)`, а равенство и упорядочение делегируют методу `compare`).
+- `BigIntError` реализует `Clone`, `Display`, `Debug`, `PartialEq` и `Eq`.
+
 ### Обзор API {#api-summary}
 
 | Категория | Сигнатуры | Примечания |
@@ -289,6 +296,9 @@ public type BigDecimalError is
 коэффициент `BigInt` не ограничен; `mul` и `div` возвращают `ScaleOutOfRange`
 только тогда, когда результирующий масштаб превышает `MAX_SCALE_BIG`.
 
+- `BigDecimal` реализует `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` и `Ord` (`Display` выводит `to_text()`, `Debug` выводит `BigDecimal(<value>)`, а равенство и упорядочение сравнивают численно независимо от масштаба через `compare`).
+- `BigDecimalError` реализует `Clone`, `Display`, `Debug`, `PartialEq` и `Eq`.
+
 ### Обзор API {#api-summary-1}
 
 | Категория | Сигнатуры | Примечания |
@@ -323,6 +333,9 @@ public type RationalError is
     | ParseInvalidShape { public reason: Text }
     | ParseInvalidChar  { public byte_offset: Int, public byte: Int };
 ```
+
+- `Rational` реализует `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` и `Ord` (`Display` выводит `to_text()`, `Debug` выводит `Rational(<value>)`, а равенство и упорядочение делегируют методу `compare`).
+- `RationalError` реализует `Clone`, `Display`, `Debug`, `PartialEq` и `Eq`.
 
 ### Обзор API {#api-summary-2}
 
@@ -367,6 +380,8 @@ public type ModularError is
     | NotQuadraticResidue { reason: Text }
     | NotPrime            { reason: Text };
 ```
+
+`ModularError` реализует `Clone`, `Display`, `Debug`, `PartialEq` и `Eq`.
 
 ### Функции {#functions}
 
@@ -418,6 +433,25 @@ fn modular_example() {
     assert(is_probable_prime(&BigInt.from_int(1_000_000_007), &witnesses));
 }
 ```
+
+---
+
+## Стандартные реализации протоколов {#standard-protocol-implementations}
+
+Каждый числовой тип значения и тип ошибки в `core.text.numeric` реализует стандартные протоколы форматирования, клонирования и сравнения на равенство (с `Ord` на всех упорядоченных числовых значениях и `Copy` на типах со стековым размещением):
+
+| Тип | Реализованные протоколы | Примечания |
+|---|---|---|
+| `Decimal` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `PartialEq`/`Eq`/`Ord` сравнивают численно независимо от масштаба через `compare`; `Display` выводит `to_text()`, `Debug` выводит `Decimal(<value>)` |
+| `RoundingMode` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` | `Display` и `Debug` выводят имя варианта (`HalfEven`, `HalfUp`, `HalfDown`, `Truncate`) |
+| `BigInt` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | На базе `List<Int>` в куче (не `Copy`); `Display` выводит `to_text()`, `Debug` выводит `BigInt(<value>)` |
+| `BigDecimal` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | На базе `BigInt` (не `Copy`); `PartialEq`/`Eq`/`Ord` сравнивают численно независимо от масштаба через `compare` |
+| `Rational` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | На базе `BigInt` (не `Copy`); `Display` выводит `to_text()`, `Debug` выводит `Rational(<value>)` |
+| `DecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Структурное равенство по вариантам и полям |
+| `BigIntError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Структурное равенство по вариантам и полям |
+| `BigDecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Структурное равенство по вариантам и полям |
+| `RationalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Структурное равенство по вариантам и полям |
+| `ModularError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Структурное равенство по вариантам и полям |
 
 ---
 

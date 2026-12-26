@@ -6,13 +6,13 @@ status: regression-only
 status_detail: "伞状套件 core-tests/net/weft 持有 regression-only 覆盖；各个 Weft 子模块套件在清单中仍为 unverified，端到端原生监听与关闭服务需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "4f2027619f856b43"
+canonicalSha256: "3d6838dc77e6ae0c"
 slug: "/zh/docs/stdlib/net/weft/overview"
 ---
 
 # `core.net.weft` — Weft 服务器框架 {#core-net-weft-weft-server-framework}
 
-Weft（`core/rings.toml` 中的 **Ring 5 — domain**）是 Verum 的类型化 HTTP 服务器与中间件框架。它将可组合的 `Service`/`Layer` 流水线与基数树路由、带谓词检查的路径校验（`refined_routes`）、编译器推断的中间件计算属性、OTP 风格监督树（`core.runtime.supervisor`）以及结构化并发的连接 nursery 结合在一起。
+Weft（`core/rings.toml` 中的 **Ring 5 — domain**）是 Verum 的类型化 HTTP 服务器与中间件框架。它将可组合的 `Service`/`Layer` 流水线与基数树路由、带谓词检查的路径校验（`refined_routes`）、纯 Verum 实现的 SPIFFE JWT-SVID 与 X.509-SVID 认证（`spiffe`）、编译器推断的中间件计算属性、OTP 风格监督树（`core.runtime.supervisor`）以及结构化并发的连接 nursery 结合在一起。
 
 :::caution{title="监听器与关闭覆盖范围"}
 针对性的解释器与原生控制测试通过 `Shared<AtomicBool>` 和 `Shared<AtomicInt>` 保留存储的状态。这些原子检查并不证明完整的监听器、取消或关闭生命周期已得到验证。
@@ -62,7 +62,7 @@ Weft（`core/rings.toml` 中的 **Ring 5 — domain**）是 Verum 的类型化 H
 | `core.net.weft.listener` | [监听器](/zh/docs/stdlib/net/weft/listener) | `ListenerConfig`、`ConnectionRunner`、`PlainHttp1Runner`、`accept_loop`、`Server<H>` |
 | `core.net.weft.backpressure` | [背压控制](/zh/docs/stdlib/net/weft/backpressure) | `ConcurrencyLimitLayer`、`RateLimitLayer`、`LoadShedLayer`、`CoDelLayer`、`WfqLayer` |
 | `core.net.weft.adaptive` | [背压控制](/zh/docs/stdlib/net/weft/backpressure) | `AdaptiveConcurrencyLayer`（Vegas 算法） |
-| `core.net.weft.spiffe` | [SPIFFE 身份](/zh/docs/stdlib/net/weft/spiffe) | `Principal`、`SpiffeAuthLayer<P>`、`TrustBundleProvider`、`AuthMode`、`AuthRejection` |
+| `core.net.weft.spiffe` | [SPIFFE 身份](/zh/docs/stdlib/net/weft/spiffe) | `Principal`、`SpiffeAuthLayer<P>`、`TrustBundleProvider`、`AuthMode`、`AuthRejection`、`validate_jwt_svid`、`validate_jwt_svid_at`、`validate_x509_svid`、`validate_x509_svid_at` |
 | `core.net.weft.dst` | [仿真测试](/zh/docs/stdlib/net/weft/dst) | `TestClock`、`SeededRng`、`SimNetworkConfig`、`TaskSchedule`、`SimConfig`、`WeftSimulator` |
 
 ### 应用、协议、遥测与资源模块 {#application-protocol-telemetry-resource-modules}
@@ -75,7 +75,7 @@ Weft（`core/rings.toml` 中的 **Ring 5 — domain**）是 Verum 的类型化 H
 | `core.net.weft.timeout` | 请求截止时间 | `TimeoutLayer.{ms, secs, new}`、`TimeoutHandler<H>` |
 | `core.net.weft.tls` | TLS 1.3 服务 | `TlsTransport`、`TlsHttp1Runner`、基于 `core.net.tls` 的 `Server<H>.serve_tls(cfg)` |
 | `core.net.weft.http2` | HTTP/2 明文 / 成帧 | `Http2Limits`（Rapid-Reset 上限）、`Http2cRunner`、`Server.serve_h2c()` |
-| `core.net.weft.http3` / `h3` | HTTP/3 与 QUIC 服务 | `WeftQuicConfig`、`Http3WeftServer<H>`、`emit_streaming_response`、`WarpQuicConfig`、`WarpH3Server<H>`、`h3_conversion`、`h3_priority`（`PrioritySlot`） |
+| `core.net.weft.http3` / `h3` | HTTP/3 与 QUIC 服务 | `WeftQuicConfig`、`Http3WeftServer<H>`、`emit_streaming_response`、`WeftH3Config`、`WeftH3Server<H>`、`WeftH3RequestHandler<H>`、`h3_conversion`、`h3_priority`（`PrioritySlot`） |
 | `core.net.weft.zero_rtt_gate` | 0-RTT 重放防护 | `ZeroRttGateLayer`，默认以 HTTP 425 拒绝早期数据请求，同时保留内部处理器错误 |
 | `core.net.weft.websocket` | WebSocket 服务器 | RFC 6455 握手、续帧重组、自动 PONG、Close 回显、`WsServer<H>`、`WsHandler`、`WsSession` |
 | `core.net.weft.rpc` | Connect / gRPC 兼容 RPC | 17 种状态码及 HTTP 映射、`rpc_unary()` |

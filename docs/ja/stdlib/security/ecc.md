@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5（バイトプリミティブ）。純粋 Verum 製の Ed25519、NIST P-256、X25519、ECVRF、および BLS12-381 実装。core-tests/security/ecc/* 配下の適合性スイートはインベントリ上では未検証のままであり、X25519 はインタプリタ下で RFC 7748 ベクトルを再現し、BLS12-381 は Tier 1 AOT でネイティブ実行されます。"
 locale: "ja"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "3671fdd4973d7c34"
+canonicalSha256: "1dfd361837922c22"
 slug: "/ja/docs/stdlib/security/ecc"
 ---
 
@@ -579,6 +579,22 @@ fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 // 集約検証（各署名者が独自のメッセージを持つ）。
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
 ```
+
+### `BlsError` {#blserror}
+
+```verum
+public type BlsError is
+    | InvalidPoint(Text)
+    | InvalidScalar
+    | InvalidPublicKey
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | AggregateMismatch(Text)
+    | ThresholdRebuildFailed(Text)
+    | BackendNotReady;
+```
+
+`BlsError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装しており、8 つすべてのエラーバリアントにわたる直接的な等値アサーション（`==` / `!=`）およびフォーマットされた診断を可能にします。
 
 ### しきい値署名（t-of-n Shamir） {#threshold-t-of-n-shamir}
 

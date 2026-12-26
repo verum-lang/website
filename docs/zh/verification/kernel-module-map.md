@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: "内核模块映射 — 可信基础设施清单"
-description: "`kernel` crate 中的每个模块、其功能、承担的信任级别以及审计门控如何使用它。"
+description: "verum_kernel crate 中的每个模块、其功能、承担的信任级别以及审计门控如何使用它。"
 slug: "/zh/docs/verification/kernel-module-map"
 locale: "zh"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "2c99eefaea56449e"
+canonicalSha256: "6916bfc2844a01e8"
 ---
 
 # 内核模块映射 {#kernel-module-map}
@@ -26,16 +26,18 @@ canonicalSha256: "2c99eefaea56449e"
 
 | 模块 | 角色 |
 |------|------|
-| `proof_checker` | 基于替换的 Π/Σ/Id 检查器：双向 `infer` / `check`、宇宙处理、受 fuel 限制的 `whnf` 以及避免捕获的替换。 |
+| `proof_checker` | 基于替换的 Π/Σ/Id、一阶索引归纳以及透明 `Let` 检查器（17 条规则）：双向 `infer` / `check`、宇宙处理、受 fuel 限制的 `whnf` 以及避免捕获的替换。 |
 | `proof_checker_nbe` | 基于闭包和层级索引引用（level-indexed quotation）的求值规范化（NbE）检查器。关于对给定判断的一致性检查，请参阅[差分测试](./two-kernel-architecture.md)。 |
-| `kernel_registry::KernelV0Kernel` | 清单驱动的自举验证器。结构检查、声明的足迹和内在诊断不能替代原生证明项的证明回放。 |
 | `proof_checker_meta` | 宇宙提升操作，包括 `shift_universes` 和 `shift_universes_in_context`。项变换本身并不能确立自洽性定理。 |
-| `support` | 共享的 CoreTerm 规范化器族（在受 `NORMALIZE_STEP_LIMIT` 限制的驱动器上的 `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`）、避免捕获的 `substitute`、`definitional_eq` / `definitional_eq_with_axioms`、立方体面/区间标记（`is_face_top` / `is_face_bot` / `is_interval_one`），以及 SMT 证书回放接口（`replay_smt_cert` / `replay_smt_cert_with_obligation`）。在 Π/Σ/Id 意义上不属于信任层 A——但对于**每一个**使用规范化器的更广泛内核规则而言，它属于信任层 A。 |
-| `term` | `CoreTerm` 数据类型——证明项表示。共 31 个构造子，涵盖 Π/Σ + 立方体（PathTy/Refl/PathOver/HComp/Transport/Glue）+ 精化 + 商（Quotient/QuotIntro/QuotElim）+ 归纳（Inductive/Elim）+ SMT 证明 + 框架公理 + Diakrisis（EpsilonOf/AlphaOf/ModalBox/ModalDiamond/ModalBigAnd/Shape/Flat/Sharp）。 |
+| `support` | 共享的 `CoreTerm` 规范化器族（在受 `NORMALIZE_STEP_LIMIT` 限制的驱动器上的 `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`）、避免捕获的 `substitute`、`definitional_eq` / `definitional_eq_with_axioms`、立方体面/区间标记（`is_face_top` / `is_face_bot` / `is_interval_one`），以及故障关闭的 `replay_smt_cert` / `replay_smt_cert_with_obligation` 信封校验器（校验信封模式与哈希后返回 `Err(KernelError::UnsupportedSmtCertificate)`）。 |
+| `term` | `CoreTerm` 数据类型——证明项表示。共 32 个构造子，涵盖 `Var` / `Constructor` / `Universe` / Π / Σ + 立方体（`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`）+ 精化 + 商（`Quotient` / `QuotIntro` / `QuotElim`）+ 归纳（`Inductive` / `Elim`）+ SMT 信封（`SmtProof`）+ 框架公理 + Diakrisis（`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`）。 |
 | `ctx` | 类型上下文（`Context`）+ 框架公理归属（`FrameworkId`）。接口：`extend` / `lookup` / `depth`；每条已注册的公理都携带一个 `FrameworkId`，以便 `verum audit --framework-axioms` 能够枚举完整的外部信任集合。 |
 | `errors` | `CheckError` / `KernelError`——内核的错误接口。 |
 | `verdict` | 规范的 `VerificationVerdict`，包括 `StructuralOnly`。聚合会保留结构性义务；它们不能通过与无关的已接受判断组合而变为已解除的证明。 |
 | `canonical_battery` | 24 份证书的规范测试集——由 `verum audit --differential-kernel`（进程内 N 内核）和 `--differential-lean-checker`（Rust ↔ Lean）共享的单一事实来源。每个 `CanonicalCert` 都携带自己的 `expected_outcome`（无并行查找表）。 |
+| `equivalence` | 具名 `CoreTerm` 语法的 α-等价性，按绑定器位置比较绑定名称（包括词法遮蔽），同时保留自由名称标识。 |
+| `antichain` | 用于区间与上纤维化代数的有限分配格范式的共享规范化（`minimal`）。 |
+| `record_telescope` | 通过有序替换与部分写入计划繁饰为内核普通 Σ 规则的具名记录操作。 |
 
 `verum_proof` 中的可移植原生准入路径对精确判断使用替换检查器和规范化检查器。源码认证在此路径上增加了词法/语法解析器和作用域繁饰器。其他 `CoreTerm` 规则、求解器适配器和自举清单具有各自独立的信任义务；仅引用原生检查器并不能确立这些适配器的正确性。
 
@@ -61,7 +63,6 @@ canonicalSha256: "2c99eefaea56449e"
 | `reflection_tower` | 声明的足迹与有限反射诊断；`StructuralOnly`，不解除证明（[反射塔](./reflection-tower.md)）。 |
 | `reflection` | 元级反射原语（哥德尔编码、项反射）。 |
 | `godel_coding` | 用于元级证明操作的哥德尔编号。 |
-| `proof_checker_meta` | 宇宙提升包装器；其精确的项和上下文变换需要各自独立的检查。 |
 
 这些模块用于组织预期的元理论及其诊断信息。有限样本、声明的基数足迹或文献条目本身并非所命名数学定理的证明。特别是，该注册表并未提供绕过哥德尔不完备定理的途径。
 
@@ -74,10 +75,12 @@ canonicalSha256: "2c99eefaea56449e"
 | `arch` | 六个顶层架构原语——`Capability` / `Boundary` / `Lifecycle` / `Foundation` / `Tier` / `Shape`（组合关系位于 `arch_composition`，MSFS 层级分类位于 `MsfsStratum`）。 |
 | `arch_parse` | `@arch_module(...)` 具名参数 → `Shape` 解析器。 |
 | `arch_phase` | 架构类型检查阶段——接入编译器流水线的架构类型检查阶段。 |
-| `arch_anti_pattern` | 包含 40 种反模式的目录（AP-001..AP-040），附带稳定的 RFC 错误码。 |
+| `arch_anti_pattern` | 包含 46 种反模式的目录（`ATS-V-AP-001`..`ATS-V-AP-046`），附带稳定的错误码，涵盖结构架构、MTAC、表述卫生与证明诚实性。 |
 | `arch_composition` | 组合代数 `Shape ⊗ Shape`。 |
 | `arch_corpus` | 跨 cog 语料库不变量（环检测、传递生命周期退化）。 |
 | `arch_mtac` | 模态-时序架构演算原语（Decision / Observer / ModalAssertion / TimePoint / ArchProposition）。 |
+| `arch_probe` | 可执行反例探针——每个反模式目录编码对应一个可证伪的 `Shape` + `DiagnosticContext` 探针。 |
+| `arch_rows` | 推导优先的能力行代数（无顶元素 `⊤` 的格、溯源积、`carry(T)` 组合与域流检查）。 |
 | `arch_counterfactual` | 反事实推理引擎 + 度量提取。 |
 | `arch_adjunction` | 用于重构的伴随分析器（4 个规范伴随）。 |
 | `arch_yoneda` | 依据 ATS-V 规范 §20.7 的米田（Yoneda）等价检查器。 |
@@ -94,29 +97,31 @@ canonicalSha256: "2c99eefaea56449e"
 |------|------|
 | `verification_goal` | 统一的 `VerificationGoal` 类型——覆盖函数契约、定理命题和精化类型谓词的单一验证接口。 |
 | `separation_logic` | 堆感知的分离逻辑原语——面向有状态程序的验证接口（[分离逻辑](./separation-logic.md)）。 |
-| `cert` | `SmtCertificate` 封套（带 schema 版本），携带证明轨迹和义务哈希；这是将自动化求解器和证明搜索器**移出可信计算基（TCB）**的机制——有缺陷的引擎给出的虚假证明会在回放阶段失败，而不会泄漏为已接受的定理。 |
+| `cert` | 不可信的 `SmtCertificate` 求解器信封（带 schema 版本，携带不透明轨迹字节与义务哈希）。由于不透明求解器轨迹缺乏经检查的证明重构，`replay_smt_cert` 会校验信封元数据并以 `KernelError::UnsupportedSmtCertificate` 拒绝所有已识别信封；该信封不会将自动化求解器移出 TCB。 |
 | `intrinsic_dispatch` | 内在诊断分发。计算得到的标志和引文产生结构性证据；它们并不证明注解所命名的定理。 |
 | `inductive` | 归纳类型注册 + 严格正性遍历器（`K-Pos`）。 |
 | `infer` | 面向更广泛内核接口的类型推导机制。 |
 
 ---
 
-## 6. 范畴基础设施 {#6-categorical-infrastructure}
+## 6. 范畴与立方体基础设施 {#6-categorical-and-cubical-infrastructure}
 
-内核的很大一部分内置了证明语料库使用的 ∞-范畴原语。每个模块对应一个具名数学结构：
+内核的很大一部分内置了证明语料库使用的 ∞-范畴与立方体原语。每个模块对应一个具名数学结构：
 
 | 模块 | 数学结构 |
 |------|----------|
 | `adjoint_functor` | 伴随函子定理（HTT 5.5.2.9 / Special AFT）——V0 算法内核规则，从解集条件构造伴随对 L ⊣ R。 |
 | `cartesian_fibration` | 笛卡尔 / 余笛卡尔纤维化（HTT 3.1）+ 拉直 / 展直（Straightening / Unstraightening，HTT 3.2.0.1）——算法内核规则。 |
-| `cofibration` | 立方体上纤维化演算——区间包含 + 面公式代数（M-VVA-FU Sub-2.4-cubical）。 |
+| `cofibration` | 立方体上纤维化演算——区间包含与面公式代数。 |
 | `factorisation` | (∞,1)-范畴上的分解系统——V0 算法内核规则（HTT 5.2.8）。 |
 | `grothendieck` | ∞-格罗滕迪克（Grothendieck）构造（HTT 5.1.4）——算法内核规则。 |
 | `infinity_category` | 原生 (∞,n)-范畴内核基础设施。 |
 | `infinity_topos` | (∞,1)-拓扑斯（topos）基础设施——算法内核规则（Lurie HTT 6.1）。 |
+| `interval` | 自由 De Morgan 区间代数（`IntervalLiteral` / `IntervalExpr`），区别于端点上纤维化与纤维化宇宙项。 |
 | `limits_colimits` | (∞,1)-范畴中的极限与余极限——算法内核规则（HTT 1.2.13 + HTT 5.5.3 + HTT 4.4）。 |
 | `pronk_fractions` | Pronk 分式双范畴（Pronk 1996，*Compositio Mathematica* 102.3）。 |
 | `reflective_subcategory` | 反射子范畴（HTT 5.2.7）——算法内核规则。 |
+| `total_glue`（`total_glue.rs` + `total_glue/equivalence.rs`、`total_glue/partial.rs`、`total_glue/partial/substitution.rs`） | 总面或有限部分覆盖（`GlueCover`）上的派生严格 `Glue` 规则，包括专门的 `Equiv<T, A>` 字段投影与单坐标区间替换。 |
 | `truncation` | (∞,1)-范畴的 n-截断 τ_{≤n}——V0 算法内核规则（HTT 5.5.6）。 |
 | `universe_ascent` | 范畴相干性 `K-Universe-Ascent` 内核规则 + `UniverseTier`——验证元分类器应用 `M_stack(α)` 可靠地沿宇宙层级上升。 |
 | `whitehead` | (∞,n)-等价的怀特海（Whitehead）判据——V0 算法内核规则（广义 HTT 1.2.4.3）。 |
@@ -200,8 +205,6 @@ canonicalSha256: "2c99eefaea56449e"
 | `normalize_cache` | `NormalizeCache`——基于稳定结构哈希对 `support::normalize` / `normalize_with_axioms` / `normalize_with_inductives` 进行 DashMap 记忆化缓存；`definitional_eq` 快速路径。 |
 | `ordinal` | 内核的原生序数算术——带大基数扩展的康托尔范式；由模态深度机制（`depth::m_depth_omega`）和反射塔消费。 |
 
-（`support` 此前曾列于此处；由于统一的 `normalize_core` 驱动器使其成为所有消费规范化器的内核规则的承重组件，现已归入信任层 A。）
-
 ---
 
 ## 12. 库入口点 {#12-the-library-entry-point}
@@ -214,21 +217,21 @@ canonicalSha256: "2c99eefaea56449e"
 
 ## 13. 模块数量汇总 {#13-module-count-summary}
 
-```
-Layer A — 不可约核心                     : 10 个模块
-Layer B — 差分 / 注册表                  :  3 个模块
-Layer C — 元可靠性                       :  4 个模块（含 proof_checker_meta）
-ATS-V                                    : 12 个模块（含 arch_capability_inference + arch_transitive）
-验证目标 / 分发器                        :  6 个模块
-范畴基础设施                             : 14 个模块
-可靠性适配器                             :  8 个模块 + soundness/ 子模块（12 个文件）
-代码生成证明                             :  1 个模块
-策略 / 证明树                            :  5 个模块
-往返 / 跨格式                            :  2 个模块
-性能 / 缓存                              :  2 个模块
-库入口点                                 :  1 个模块（lib.rs）
-                                         ─────
-                                          共 79 个文件
+```text
+Layer A — 不可约核心与核心语法             : 12 个文件
+Layer B — 差分 / 注册表                  :  3 个文件（含 kernel_registry.rs 中的 KernelV0Kernel）
+Layer C — 元可靠性                       :  4 个文件
+ATS-V                                    : 14 个文件（含 arch_probe、arch_rows、arch_capability_inference、arch_transitive）
+验证目标 / 分发器                        :  6 个文件
+范畴与立方体基础设施                     : 19 个文件（16 个顶层文件 + total_glue/ 下 3 个文件）
+可靠性适配器                             : 20 个文件（8 个顶层文件 + soundness/ 下 12 个文件）
+代码生成证明                             :  1 个文件
+策略 / 证明树                            :  5 个文件
+往返 / 跨格式                            :  2 个文件
+性能 / 缓存                              :  2 个文件
+库入口点                                 :  1 个文件（lib.rs）
+                                         ───────────────
+                                          共 89 个 .rs 文件
 ```
 
 信任层 A 不可约核心（`proof_checker.rs` + 每个内核规则用于规范化和定义等价的辅助 `support.rs` 驱动器）是可供审计人员通读的可信基。其余一切要么引用信任层 A，要么消费其输出。`cargo test -p verum_kernel --lib` 在该边界上锚定了广泛的 lib 测试套件以及集成测试。

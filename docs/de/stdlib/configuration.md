@@ -5,7 +5,7 @@ description: "Formatunabhängiges Konfigurations-Subsystem — ConfigValue-Drehs
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/de/docs/stdlib/configuration"
 ---
 
@@ -210,7 +210,7 @@ Ist `policy` gleich `Accept` oder `AcceptWithWarnings`, werden in den
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC-3339-Zeichenkette (`coerced_to: "string"`). |
 | `ConfigDuration` | `has_duration` | Kompakte Dauer-Textform (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
 | `ConfigTagged(tag, payload)` | *(immer verlustbehaftet)* | Entfernt den Tag und wandelt `payload` rekursiv um (`coerced_to: "untagged-payload"`). |
-| Heterogenes `ConfigArray` | `has_heterogeneous_arrays` | Array der Element-`type_name`-Zeichenketten (`coerced_to: "string-array"`). |
+| Heterogenes `ConfigArray` | `has_heterogeneous_arrays` | Array aus zu Zeichenketten umgewandelten Elementwerten über `stringify_config_value` (`""` für Null, `"true"`/`"false"` für Booleans, Dezimaltext für Ints/Floats, Rohtext für Strings, Base64 für Bytes, RFC 3339 für temporale Werte, Kompakttext für Dauern, ungetaggte Nutzlasten für getaggte Werte, `[a, b]` für verschachtelte Arrays und `{k=v}` für verschachtelte Tabellen; `coerced_to: "string-array"`). |
 
 ## Eingebaute Formatadapter {#built-in-format-adapters}
 

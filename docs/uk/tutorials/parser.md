@@ -4,7 +4,7 @@ title: Напишіть парсер з нуля
 description: "Комбінаторний розбір зі зрізами `&Text` та результатами з типами-уточненнями."
 locale: "uk"
 canonicalId: "tutorials/parser"
-canonicalSha256: "bc868581eee67029"
+canonicalSha256: "31783fa1c2334d24"
 slug: "/uk/docs/tutorials/parser"
 ---
 
@@ -24,18 +24,19 @@ number = integer | float
 
 Попутно ми:
 
-- Подамо парсер як функційний тип `fn(&Text, Int) -> Maybe<(T, Int)>`.
+- Подамо парсер як функційний тип `fn(&Text, Int) -> Maybe<(T, Int)>`,
+  де курсор є байтовим зміщенням UTF-8.
 - Створимо комбінатори (`map`, `alt`, `seq`, `many`, `opt`).
-- Розглянемо використання типів-уточнень для курсора, щоб умова «позиція в межах входу» завжди була коректною.
-- Додамо вичерпні тести та невеликий REPL.
+- Експортуємо охайну ієрархію модуля `parser`.
+- Додамо модульні тести та тести властивостей у `tests/` і невеликий REPL.
 
-## 1. Типи {#1-the-types}
+## 1. Типи та корінь модуля {#1-the-types-and-module-root}
 
 `src/parser/types.vr`:
 
 ```verum
-/// Парсер споживає зріз, починаючи з `pos`, і повертає або
-/// `Some((value, new_pos))`, або `None` (збігу в цій позиції немає).
+/// Парсер споживає вхідні дані, починаючи з байтового зміщення UTF-8 `pos`,
+/// і повертає `Maybe.Some((value, new_pos))` або `Maybe.None` при невідповідності.
 public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// Наше AST.
@@ -46,55 +47,72 @@ public type Expr is
     | Mul  { left: Heap<Expr>, right: Heap<Expr> }
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
-/// Помилки розбору містять позицію та повідомлення.
+/// Помилки розбору містять байтову позицію + очікуваний опис.
 public type ParseError is { pos: Int, expected: Text };
+```
+
+`src/parser/mod.vr` реекспортує публічну поверхню модуля `parser`:
+
+```verum
+public mount .types.*;
+public mount .atoms.*;
+public mount .combinators.*;
+public mount .grammar.parse;
+public mount .eval.eval;
 ```
 
 ## 2. Атомарні комбінатори {#2-atomic-combinators}
 
+`Text.len()` повертає довжину в байтах UTF-8, `Text.char_at(byte_pos)`
+декодує скаляр на межі байтів UTF-8 (повертаючи `Maybe.None` у кінці
+вводу або посередині кодової точки), `Char.len_utf8()` дає його ширину
+в байтах, а `Text.slice(start, end)` бере зріз за діапазоном байтів.
+Послідовне ведення `pos` у байтах UTF-8 робить кожен комбінатор коректним
+на довільному вході Unicode.
+
 `src/parser/atoms.vr`:
 
 ```verum
-mount .super.types.*;
+mount .super.types.Parser;
 
-/// Зіставити один конкретний символ.
-fn char(c: Char) -> Parser<Char> {
-    |input, pos| {
-        if pos < input.len() && input.chars().nth(pos).unwrap() == c {
-            Maybe.Some((c, pos + 1))
-        } else {
-            Maybe.None
+/// Зіставити один точний символ.
+public fn char(c: Char) -> Parser<Char> {
+    move |input, pos| {
+        match input.char_at(pos) {
+            Maybe.Some(ch) if ch == c => Maybe.Some((ch, pos + ch.len_utf8())),
+            _ => Maybe.None,
         }
     }
 }
 
 /// Зіставити будь-який символ, що задовольняє предикат.
-fn satisfy(pred: fn(Char) -> Bool) -> Parser<Char> {
-    |input, pos| {
-        if pos < input.len() {
-            let c = input.chars().nth(pos).unwrap();
-            if pred(c) { Maybe.Some((c, pos + 1)) } else { Maybe.None }
-        } else { Maybe.None }
+public fn satisfy(pred: fn(Char) -> Bool) -> Parser<Char> {
+    move |input, pos| {
+        match input.char_at(pos) {
+            Maybe.Some(ch) if pred(ch) => Maybe.Some((ch, pos + ch.len_utf8())),
+            _ => Maybe.None,
+        }
     }
 }
 
 /// Зіставити послідовність пробільних символів (можливо, порожню).
-fn whitespace() -> Parser<()> {
+public fn whitespace() -> Parser<()> {
     |input, pos| {
         let mut p = pos;
-        while p < input.len() && input.chars().nth(p).unwrap().is_whitespace() {
-            p += 1;
+        while let Maybe.Some(ch) = input.char_at(p) {
+            if !ch.is_whitespace() { break; }
+            p += ch.len_utf8();
         }
         Maybe.Some(((), p))
     }
 }
 
 /// Зіставити конкретне ключове слово (непорожній точний збіг).
-fn keyword(k: &Text) -> Parser<Text> {
-    let k = k.to_string();
+public fn keyword(k: &Text) -> Parser<Text> {
+    let k = k.clone();
     move |input, pos| {
         let end = pos + k.len();
-        if end <= input.len() && &input[pos..end] == &k {
+        if end <= input.len() && input.slice(pos, end) == k {
             Maybe.Some((k.clone(), end))
         } else {
             Maybe.None
@@ -105,34 +123,37 @@ fn keyword(k: &Text) -> Parser<Text> {
 
 ### Парсер чисел {#number-parser}
 
+Додайте `number` у `src/parser/atoms.vr`:
+
 ```verum
-fn number() -> Parser<Float> {
+public fn number() -> Parser<Float> {
     |input, pos| {
         let start = pos;
         let mut p = pos;
 
         // Необов'язковий знак
-        if p < input.len() {
-            let c = input.chars().nth(p).unwrap();
-            if c == '-' || c == '+' { p += 1; }
+        if let Maybe.Some(c) = input.char_at(p) {
+            if c == '-' || c == '+' { p += c.len_utf8(); }
         }
 
         // Цифри перед десятковою крапкою
         let int_start = p;
-        while p < input.len() && input.chars().nth(p).unwrap().is_ascii_digit() {
-            p += 1;
+        while let Maybe.Some(c) = input.char_at(p) {
+            if !c.is_ascii_digit() { break; }
+            p += c.len_utf8();
         }
         if p == int_start { return Maybe.None; }
 
-        // Необов'язкова десяткова крапка + подальші цифри
-        if p < input.len() && input.chars().nth(p).unwrap() == '.' {
+        // Необов'язкова десяткова крапка + додаткові цифри
+        if input.char_at(p) == Maybe.Some('.') {
             p += 1;
-            while p < input.len() && input.chars().nth(p).unwrap().is_ascii_digit() {
-                p += 1;
+            while let Maybe.Some(c) = input.char_at(p) {
+                if !c.is_ascii_digit() { break; }
+                p += c.len_utf8();
             }
         }
 
-        let text = &input[start..p];
+        let text = input.slice(start, p);
         text.parse_float().ok().map(|f| (f, p))
     }
 }
@@ -143,23 +164,23 @@ fn number() -> Parser<Float> {
 `src/parser/combinators.vr`:
 
 ```verum
-mount .super.types.*;
+mount .super.types.Parser;
 
 /// Перетворити розібране значення.
-fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
+public fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
     move |input, pos| p(input, pos).map(|(v, p)| (f(v), p))
 }
 
 /// Спробувати `a`; якщо не вдалося, спробувати `b` у тій самій позиції.
-fn alt<T>(a: Parser<T>, b: Parser<T>) -> Parser<T> {
+public fn alt<T>(a: Parser<T>, b: Parser<T>) -> Parser<T> {
     move |input, pos| match a(input, pos) {
         Maybe.Some(r) => Maybe.Some(r),
         Maybe.None    => b(input, pos),
     }
 }
 
-/// Послідовність: запустити `a`, потім `b` з позиції завершення `a`.
-fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
+/// Послідовність: запустити `a`, потім `b` з місця її завершення.
+public fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
     move |input, pos| {
         let (va, p1) = a(input, pos)?;
         let (vb, p2) = b(input, p1)?;
@@ -167,18 +188,18 @@ fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
     }
 }
 
-/// Послідовність зі збереженням лише лівого значення.
-fn left<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<A> {
+/// Послідовність, що зберігає лише ліве значення.
+public fn left<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<A> {
     map(seq(a, b), |(av, _)| av)
 }
 
-/// Послідовність зі збереженням лише правого значення.
-fn right<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<B> {
+/// Послідовність, що зберігає лише праве значення.
+public fn right<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<B> {
     map(seq(a, b), |(_, bv)| bv)
 }
 
-/// Нуль або більше повторень.
-fn many<T>(p: Parser<T>) -> Parser<List<T>> {
+/// Нуль або більше разів.
+public fn many<T>(p: Parser<T>) -> Parser<List<T>> {
     move |input, mut pos| {
         let mut out = [];
         loop {
@@ -194,8 +215,8 @@ fn many<T>(p: Parser<T>) -> Parser<List<T>> {
     }
 }
 
-/// Одне або більше повторень.
-fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
+/// Один або більше разів.
+public fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
     move |input, pos| {
         let (first, p1) = p(input, pos)?;
         let (rest, p2) = many(p)(input, p1)?;
@@ -205,21 +226,21 @@ fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
     }
 }
 
-/// Необов'язковий елемент.
-fn opt<T>(p: Parser<T>) -> Parser<Maybe<T>> {
+/// Необов'язково.
+public fn opt<T>(p: Parser<T>) -> Parser<Maybe<T>> {
     move |input, pos| match p(input, pos) {
         Maybe.Some((v, new_pos)) => Maybe.Some((Maybe.Some(v), new_pos)),
         Maybe.None               => Maybe.Some((Maybe.None,    pos)),
     }
 }
 
-/// Оточити токенами, відкинувши обгортку.
-fn between<A, B, T>(open: Parser<A>, p: Parser<T>, close: Parser<B>) -> Parser<T> {
+/// Оточити токенами, відкинувши оточення.
+public fn between<A, B, T>(open: Parser<A>, p: Parser<T>, close: Parser<B>) -> Parser<T> {
     right(open, left(p, close))
 }
 
-/// Розібрати `p`, розділений `sep`, щонайменше один раз.
-fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
+/// Розібрати `p`, розділені `sep`, щонайменше один раз.
+public fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
     move |input, pos| {
         let (first, p1) = p(input, pos)?;
         let rest_parser = many(right(sep, p));
@@ -236,12 +257,12 @@ fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
 `src/parser/grammar.vr`:
 
 ```verum
-mount .super.types.*;
-mount .super.atoms.*;
-mount .super.combinators.*;
+mount .super.types.{Expr, ParseError, Parser};
+mount .super.atoms.{char, number, whitespace};
+mount .super.combinators.{alt, left, map, right};
 
 /// Вираз: term ((+|-) term)*
-fn expr() -> Parser<Expr> {
+public fn expr() -> Parser<Expr> {
     let add_op = map(right(whitespace(), char('+')), |_| "add");
     let sub_op = map(right(whitespace(), char('-')), |_| "sub");
     let op     = alt(add_op, sub_op);
@@ -270,7 +291,7 @@ fn expr() -> Parser<Expr> {
 }
 
 /// Терм: factor ((*|/) factor)*
-fn term() -> Parser<Expr> {
+public fn term() -> Parser<Expr> {
     move |input, pos| {
         let (first, mut p) = factor()(input, pos)?;
         let mut acc = first;
@@ -295,11 +316,11 @@ fn term() -> Parser<Expr> {
     }
 }
 
-/// Множник: number | '(' expr ')'
-fn factor() -> Parser<Expr> {
+/// Фактор: number | '(' expr ')'
+public fn factor() -> Parser<Expr> {
     move |input, pos| {
         let (_, p1) = whitespace()(input, pos).unwrap();
-        if p1 < input.len() && input.chars().nth(p1).unwrap() == '(' {
+        if input.char_at(p1) == Maybe.Some('(') {
             let (e, p2) = right(char('('), left(expr(), right(whitespace(), char(')'))))(input, p1)?;
             Maybe.Some((e, p2))
         } else {
@@ -308,19 +329,19 @@ fn factor() -> Parser<Expr> {
     }
 }
 
-/// Верхній рівень: розібрати весь вхід; у разі збою повернути помилку з позицією.
-fn parse(input: &Text) -> Result<Expr, ParseError> {
+/// Верхній рівень: розібрати весь вхід; повернути помилку з байтовою позицією при збої.
+public fn parse(input: &Text) -> Result<Expr, ParseError> {
     match expr()(input, 0) {
         Maybe.Some((e, p)) => {
-            // Спожити завершальні пробільні символи
+            // Спожити кінцеві пробільні символи
             let (_, end) = whitespace()(input, p).unwrap();
             if end == input.len() {
                 Result.Ok(e)
             } else {
-                Result.Err(ParseError { pos: end, expected: "end of input".to_string() })
+                Result.Err(ParseError { pos: end, expected: "end of input" })
             }
         }
-        Maybe.None => Result.Err(ParseError { pos: 0, expected: "expression".to_string() }),
+        Maybe.None => Result.Err(ParseError { pos: 0, expected: "expression" }),
     }
 }
 ```
@@ -332,7 +353,7 @@ fn parse(input: &Text) -> Result<Expr, ParseError> {
 ```verum
 mount .super.types.Expr;
 
-fn eval(e: &Expr) -> Float {
+public fn eval(e: &Expr) -> Float {
     match e {
         Expr.Num(n) => *n,
         Expr.Add { left, right } => eval(left) + eval(right),
@@ -346,70 +367,81 @@ fn eval(e: &Expr) -> Float {
 ## 6. REPL у `src/main.vr` {#6-repl-in-src-main-vr}
 
 ```verum
-mount .self.parser.*;
+mount core.io.stdio.{eprintln, print, println, stdin};
+mount .self.parser.{eval, parse};
 
 fn main() {
-    let stdin = stdin();
+    let mut input = stdin();
     loop {
         print(&"> ");
-        let line = stdin.read_line().unwrap_or("".to_string());
+        let mut line = Text.new();
+        match input.read_line(&mut line) {
+            Result.Ok(0) | Result.Err(_) => break,   // EOF або помилка введення-виведення
+            Result.Ok(_) => {}
+        }
+
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed == "quit" { break; }
 
-        match parse(&trimmed.to_string()) {
-            Result.Ok(e)  => print(&f"{eval(&e)}"),
-            Result.Err(err) => eprint(&f"error at pos {err.pos}: expected {err.expected}"),
+        match parse(&trimmed) {
+            Result.Ok(e)    => println(&f"{eval(&e)}"),
+            Result.Err(err) => eprintln(&f"error at byte {err.pos}: expected {err.expected}"),
         }
     }
 }
 ```
 
+Для швидких однорядкових запитів, де не потрібно розрізняти EOF та
+порожній рядок, `core.io.stdio.read_line()` також надає допоміжну
+функцію без аргументів, що повертає `IoResult<Text>`.
+
 ## 7. Тести {#7-tests}
 
+`verum test` знаходить функції верхнього рівня з `@test` та `@property` у
+файлах під `tests/`. Розмістіть тести парсера в `tests/parser_test.vr`:
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.parser.*;
+mount cog.parser.{Expr, eval, parse};
 
-    fn p(s: &'static str) -> Float { eval(&parse(&s.to_string()).unwrap()) }
+fn p(s: &Text) -> Float { eval(&parse(s).unwrap()) }
 
-    @test fn numbers() {
-        assert_eq(p("42"), 42.0);
-        assert_eq(p("3.14"), 3.14);
-        assert_eq(p("-7"), -7.0);
-    }
+@test fn numbers() {
+    assert_eq(p(&"42"), 42.0);
+    assert_eq(p(&"3.14"), 3.14);
+    assert_eq(p(&"-7"), -7.0);
+}
 
-    @test fn precedence() {
-        assert_eq(p("2 + 3 * 4"), 14.0);
-        assert_eq(p("(2 + 3) * 4"), 20.0);
-        assert_eq(p("10 - 2 - 3"), 5.0);       // лівоасоціативність
-    }
+@test fn precedence() {
+    assert_eq(p(&"2 + 3 * 4"), 14.0);
+    assert_eq(p(&"(2 + 3) * 4"), 20.0);
+    assert_eq(p(&"10 - 2 - 3"), 5.0);       // лівоасоціативність
+}
 
-    @test fn whitespace_tolerance() {
-        assert_eq(p("  1  +  2  *  3  "), 7.0);
-    }
+@test fn whitespace_tolerance() {
+    assert_eq(p(&"  1  +  2  *  3  "), 7.0);
+}
 
-    @test fn parens() {
-        assert_eq(p("(((42)))"), 42.0);
-    }
+@test fn parens() {
+    assert_eq(p(&"(((42)))"), 42.0);
+}
 
-    @test fn rejects_unbalanced() {
-        assert(parse(&"(1 + 2".to_string()).is_err());
-        assert(parse(&"1 + 2)".to_string()).is_err());
-    }
+@test fn rejects_unbalanced() {
+    assert(parse(&"(1 + 2").is_err());
+    assert(parse(&"1 + 2)").is_err());
+}
 
-    @property
-    fn round_trip(n: Float) {
-        // Розібрати відформатоване число; очікуємо отримати його назад.
-        let s = n.to_text();
-        let parsed = parse(&s).unwrap();
-        match parsed {
-            Expr.Num(got) => {
-                // Рівні з точністю до округлення з рухомою комою.
-                assert((got - n).abs() < 0.0001);
-            }
-            _ => unreachable(),
+@property
+fn round_trip(n: Float) {
+    if !n.is_finite() { return; }
+    // Розібрати відформатоване скінченне число; очікуємо отримати його назад.
+    let s = n.to_text();
+    let parsed = parse(&s).unwrap();
+    match parsed {
+        Expr.Num(got) => {
+            // Рівні з точністю до округлення з рухомою комою.
+            assert((got - n).abs() < 0.0001);
         }
+        _ => unreachable(),
     }
 }
 ```
@@ -418,12 +450,12 @@ module tests {
 
 ```bash
 $ verum test
-   test tests.numbers                 ... ok
-   test tests.precedence               ... ok
-   test tests.whitespace_tolerance     ... ok
-   test tests.parens                   ... ok
-   test tests.rejects_unbalanced       ... ok
-   test tests.round_trip               ... ok (100 cases)
+   test parser_test::numbers                 ... ok
+   test parser_test::precedence              ... ok
+   test parser_test::whitespace_tolerance    ... ok
+   test parser_test::parens                  ... ok
+   test parser_test::rejects_unbalanced      ... ok
+   test parser_test::round_trip              ... ok (256 cases)
    all 6 tests passed
 
 $ verum run
@@ -436,40 +468,55 @@ $ verum run
 
 ## Проєктні нотатки {#design-notes}
 
-### Чому замикання, а не трейт? {#why-closures-not-a-trait}
+### Чому замикання, а не протокол? {#why-closures-not-a-protocol}
 
 Ми визначили `Parser<T>` як функційний тип (`fn(&Text, Int) -> Maybe<(T, Int)>`).
 Це дає нам:
 - Нульові накладні витрати — кожен комбінатор є просто замиканням.
-- Композиційність — типи повернення є звичайними функціями, нічого не потрібно обгортати в `Heap<dyn Parser>`.
-- Жодної гімнастики на рівні типів — комбінатори компонуються за допомогою звичайних узагальнених функцій.
+- Композиційність — типи повернення є звичайними функціями, нічого не потрібно
+  обгортати в `Heap<dyn Parser>`.
+- Жодної гімнастики на рівні типів — комбінатори компонуються за допомогою звичайних
+  узагальнених функцій.
 
 ### Чому не відстежувати `pos` за допомогою уточнень? {#why-not-track-pos-with-refinements}
 
-Ви могли б уточнити `pos: Int { self <= input.len() }` — розв'язувач доводить, що індекси залишаються в межах, і `input[pos]` стає безпечним без перевірок під час виконання. З дидактичних міркувань ми це пропустили; для промислових парсерів це варто зробити.
+Ви могли б уточнити `pos: Int { 0 <= self && self <= input.len() }` — розв'язувач
+доводить, що індекси залишаються в межах, і перевірки меж у `input.slice(...)`
+можна зняти статично. З дидактичних міркувань ми це пропустили; для промислових
+парсерів це варто зробити.
 
 ### Чому `Heap<Expr>` у рекурсивних варіантах? {#why-heap-in-recursive-variants}
 
-Сумарні типи є тегованими об'єднаннями; варіант, який безпосередньо містив би інший `Expr`, мав би нескінченний розмір. `Heap<Expr>` — це непряме посилання, яке розриває рекурсію: рівно одне виділення в купі на вузол AST.
+Сумарні типи є тегованими об'єднаннями; варіант, який безпосередньо містив би інший
+`Expr`, мав би нескінченний розмір. `Heap<Expr>` — це непряме посилання, що розриває
+рекурсію: рівно одне виділення в купі на вузол AST.
 
 ### Повідомлення про помилки {#error-messages}
 
-Справжні парсери накопичують контекст помилок (множини очікуваного, найдальшу позицію помилки, гарно відформатований початковий текст із кареткою). Цього початкового варіанта достатньо для REPL; наступним кроком є монада відстеження помилок у стилі `combine`.
+Справжні парсери накопичують контекст помилок (множини очікуваного, найдальшу
+позицію помилки, гарно відформатований початковий текст із кареткою). Цього
+початкового варіанта достатньо для REPL; наступним кроком є тип результату
+комбінатора з накопиченням помилок.
 
 ## Чого ви навчилися {#what-you-learned}
 
 - **Комбінатори парсерів**: функції першого класу + узагальнення + замикання.
+- **Коректне для UTF-8 відстеження курсора**: `Text.char_at`, `Char.len_utf8`
+  та `Text.slice`.
 - **Рекурсивна форма AST**: сумарні типи + непрямі посилання `Heap<T>`.
 - **Інтерпретатор на зразках**: `match` за варіантами `Expr`.
-- **Тестування властивостей**: інваріанти оборотного перетворення (round-trip).
+- **Тестування властивостей**: інваріанти оборотного перетворення в `tests/`.
 
 ## Далі {#next}
 
 - **[Посібник із верифікованої структури даних](/uk/docs/tutorials/verified-data-structure)** —
   додайте до цього парсера анотації інваріантів (наприклад, `AST size ≤ input length`).
-- Розширте граматику змінними, `let`, функціями — вам знадобиться `ParserCtx` для передавання стану. Це ворота до справжнього компілятора.
+- Розширте граматику змінними, `let` і функціями — вам знадобиться
+  `ParserCtx` для передавання стану. Це ворота до справжнього компілятора.
 
 ## Див. також {#see-also}
 
-- **[Зразки](/uk/docs/language/patterns)** — зіставлення, використане в `eval` та обробці помилок.
-- **[base → Maybe](/uk/docs/stdlib/base#maybe-optional-value)** — оператор `?` чудово працює в комбінаторному розборі.
+- **[Зразки](/uk/docs/language/patterns)** — зіставлення, використане в
+  `eval` та обробці помилок.
+- **[base → Maybe](/uk/docs/stdlib/base#maybe-optional-value)** —
+  оператор `?` чудово проявляє себе в комбінаторному розборі.

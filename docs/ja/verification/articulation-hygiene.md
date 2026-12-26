@@ -4,7 +4,7 @@ title: "アーティキュレーション衛生（Articulation Hygiene）"
 description: "Verum ドキュメント: アーティキュレーション衛生（Articulation Hygiene）。"
 locale: "ja"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "6f04547fd5cadb31"
+canonicalSha256: "347edc3619cbb704"
 slug: "/ja/docs/verification/articulation-hygiene"
 ---
 
@@ -44,13 +44,13 @@ Verum の立場：単一の規則（`K-Refine` と、その表面構文への持
 | 表面形式 | 分解 `(Φ, κ, t)` |
 |---|---|
 | `Self`（プロトコル本体内） | `(Id, 1, receiver_object)` |
-| `Self::Item` | `(AssocProj<Item>, 1, receiver_type)` |
+| `Self.Item` | `(AssocProj<Item>, 1, receiver_type)` |
 | `@recursive fn f(... -> Self) ...` | `(unfold_f, ω, fix_f)` |
 | ミュータブル `&mut self` | `(Id_via_write, 1, current)` |
 | 帰納型 `type T is Base \| Rec(T)` における `Rec(...)` | `(T_succ, ω, least_fp)` |
-| 余帰納型 `Stream<A> = Cons(A, Stream<A>)` | `(T_prod_A, ω^op, greatest_fp)` |
+| 余帰納型 `type Stream<A> is coinductive { ... }` | `(T_prod_A, ω^op, greatest_fp)` |
 | `Loop() = Base..Base` を持つ HIT `S1` | `(loop_action, ω, base)` |
-| クォート `` `expr ``（meta） | `(Meta_lift, 1, expr_ast)` |
+| クォート `quote { expr }`（meta） | `(Meta_lift, 1, expr_ast)` |
 
 **3 つ組の読み方。** 各 3 つ組は、その表面形式が `t` に `Φ` を κ 回反復適用したものを表すと読みます。
 
@@ -71,11 +71,11 @@ Verum の立場：単一の規則（`K-Refine` と、その表面構文への持
 ### 3.1 監査レポーター {#3-1-the-audit-reporter}
 
 ```bash
-verum audit --hygiene src/
-verum audit --hygiene --format json src/   # CI 向け
+verum audit --hygiene
+verum audit --hygiene --format json   # CI 向け
 ```
 
-レポーターはプロジェクト内のすべての型宣言および関数宣言を走査し、§13.2 の表に従って各自己参照的な表面形式を分類します。これは拘束力を持たず、作成者がレビューできるようにコーパスの衛生プロファイルを可視化することを目的としています。
+レポーターは現在のプロジェクトマニフェストディレクトリ配下のすべての `.vr` ファイルを走査し（位置パス引数は受け付けません）、型宣言および関数宣言を検査して §13.2 の表に従って各自己参照的な表面形式を分類します。これは拘束力を持たず、作成者がレビューできるようにコーパスの衛生プロファイルを可視化することを目的としています。
 
 認識される表面構文：
 
@@ -120,19 +120,20 @@ Articulation Hygiene factorisations
 
 JSON 出力も同じデータを `schema_version: 1` 付きで出力し、CI で決定論的に消費できるようになっています。
 
-### 3.2 カーネルパス {#3-2-the-kernel-pass}
+### 3.2 厳格な衛生ゲート {#3-2-the-strict-hygiene-gate}
 
 ```bash
 verum audit --hygiene-strict
+verum audit --hygiene-strict --format json
 ```
 
-カーネルパスは、衛生プロファイルを助言的メタデータから拘束力のある不変条件へと昇格させます。その処理内容は以下の通りです：
+厳格なゲートは、衛生検査を助言的レポートから拘束力のある CI 失敗へと昇格させます。プロジェクトマニフェストディレクトリ配下のすべての `.vr` ファイルを走査し、関数本体を検査します：
 
-1. 関数本体内部の*生の* `self` 出現箇所を走査します（レポーターは AST 表面のみを見るため、カーネルパスには式ツリーウォーカーが必要です）。
-2. 型付き名前解決を必要とする §13.2 の項目を解決します：`Self::Item`（関連型射影）、`&mut self`（参照モードを考慮した分解）、およびプロトコル宣言によってレシーバ型が決まるプロトコル*本体*位置の `self`。
-3. §13.2 の表から分解を再構成できない自己参照に対して `E_HYGIENE_UNFACTORED_SELF` を出力します。
+1. `self` レシーバパラメータを持つメソッド（`self` や `Self.Item`、`&mut self` などの関連射影が囲む宣言によって正当に束縛されている箇所）は許可されます。
+2. 自由関数は、式のツリー全体にわたり生の分解されていない `self` 出現がないか再帰的に検査されます。
+3. 自由関数本体内のあらゆる生の `self` はコード `E_HYGIENE_UNFACTORED_SELF` で報告され、`verum audit --hygiene-strict` は非ゼロで終了します。
 
-カーネルパスが有効な場合、衛生は機械的に強制されます。無効な場合でも、レポーター出力は作成者やレビュアーが対処できる有用なコーパス全体のシグナルとして機能します。
+CI で厳格な衛生検査が有効になっている場合、分解されていない `self` 参照はビルドを機械的に失敗させます。`--hygiene` は帰納型、余帰納型、HIT、ニュータイプ、再帰、および余再帰サーフェスにわたる対の助言的プロファイルを提供します。
 
 ---
 
@@ -200,11 +201,11 @@ Verum が取るトレードオフは*網羅的な幅より一様性（uniformity
 
 | サーフェス | ソース |
 |---|---|
-| レポーター — `verum audit --hygiene` | `audit` モジュール |
+| レポーター — `verum audit --hygiene` | `crates/verum_cli/src/commands/audit.rs`（`audit_hygiene_with_format`） |
+| 厳格ゲート — `verum audit --hygiene-strict` | `crates/verum_cli/src/commands/audit.rs`（`audit_hygiene_strict_with_format`）、`crates/verum_cli/src/commands/audit_gate.rs` 経由でゲート |
+| `E_HYGIENE_UNFACTORED_SELF` 診断 | `crates/verum_cli/src/commands/audit.rs` |
 | 表面形式リグレッションスイート | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
-| カーネルパス — `verum check --hygiene` | `kernel` モジュール、`verum_types::hygiene_check` |
-| `E_HYGIENE_UNFACTORED_SELF` 診断 | 一致する §13.2 分解がない場合にカーネルパスが出力 |
-| 衛生表拡張 API | 未公開（Open） — ユーザー定義の自己参照構文要素向け |
+| カーネル側プリミティブ | `crates/verum_kernel/src/{factorisation,depth,truncation}.rs` |
 
 ---
 

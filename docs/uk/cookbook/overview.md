@@ -5,7 +5,7 @@ description: "Практичні рецепти — реальний код дл
 slug: "/uk/docs/cookbook"
 locale: "uk"
 canonicalId: "cookbook/overview"
-canonicalSha256: "4039456d72d48ec8"
+canonicalSha256: "d12c166baf7975a2"
 ---
 
 # Книга рецептів {#cookbook}
@@ -19,13 +19,14 @@ canonicalSha256: "4039456d72d48ec8"
 
 - **[Читання файлу рядок за рядком](/uk/docs/cookbook/file-io)** — `BufReader`,
   асинхронні варіанти, безпечний запис.
-- **[Розбір JSON у типізовані записи](/uk/docs/cookbook/json)** —
-  літерали JSON із перевіркою під час компіляції, `@derive(Deserialize)`,
-  інтерпольований `json#"""..."""`, динамічний доступ до `Data`.
+- **[Розбір і валідація JSON](/uk/docs/cookbook/json)** — суворий розбір
+  під час виконання у `JsonValue`, явне декодування типізованих записів,
+  обробка помилок і JSON Lines.
 - **[Валідація на межах](/uk/docs/cookbook/validation)** — типи-уточнення
   на межах системи; типізовані відповіді з помилками.
-- **[Регулярні вирази](/uk/docs/cookbook/regex)** — літерали `rx#"..."` із
-  перевіркою під час компіляції, групи захоплення, прив’язка (anchoring).
+- **[Регулярні вирази](/uk/docs/cookbook/regex)** — компіляція патернів
+  через `Regex.new`, пошук збігів і витягування захоплень, заміна й
+  розділення.
 
 ## Взаємодія зі світом {#talking-to-the-world}
 
@@ -58,8 +59,8 @@ canonicalSha256: "4039456d72d48ec8"
   паралельне отримання, обмежений паралелізм, семантика скасування.
 - **[Стійкість](/uk/docs/cookbook/resilience)** — повторні спроби,
   запобіжники (circuit breakers), політики нагляду.
-- **[Планувальник](/uk/docs/cookbook/scheduler)** — інтервали, тригери
-  у стилі cron, черги з пріоритетами.
+- **[Планувальник](/uk/docs/cookbook/scheduler)** — цикли `TimerInterval` та
+  `Interval`, таймери з джиттером, розклади `CronExpr` і купи дедлайнів.
 
 ## Колекції та стан {#collections-state}
 
@@ -96,8 +97,8 @@ canonicalSha256: "4039456d72d48ec8"
 
 - **[Посилання на практиці](/uk/docs/cookbook/references)** — коли
   використовувати `&T`, `&checked T` або `&unsafe T`.
-- **[Арени](/uk/docs/cookbook/arenas)** — `GenerationalArena<T>`, масове
-  звільнення, дерева парсера.
+- **[Арени](/uk/docs/cookbook/arenas)** — `GenerationalArena`, знімки
+  та масове скидання, `MemStackAllocator` і контексти обмеженого виділення пам'яті.
 
 ## Метапрограмування {#metaprogramming}
 
@@ -106,8 +107,9 @@ canonicalSha256: "4039456d72d48ec8"
 
 ## Системи {#systems}
 
-- **[CLI-інструмент](/uk/docs/cookbook/cli-tool)** — розбір аргументів,
-  підкоманди, файли конфігурації, кольорові помилки, коди виходу.
+- **[CLI-інструмент](/uk/docs/cookbook/cli-tool)** — застосунки й підкоманди
+  `core.cli`, файли конфігурації TOML, ланцюжки помилок, коди виходу та
+  спінери.
 - **[TUI із циклом Elm](/uk/docs/cookbook/tui)** — 7-шаровий термінальний
   фреймворк, сцени, обробка подій.
 - **[FFI](/uk/docs/cookbook/ffi)** — виклик бібліотек C, граничні

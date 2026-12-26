@@ -1,10 +1,10 @@
 ---
-title: "Beweisaufrichtigkeits-Audit (`verum audit --proof-honesty`)"
+title: "Beweisaufrichtigkeits-Audit"
 sidebar_position: 18
-description: "Verum-Dokumentation: Beweisaufrichtigkeits-Audit (`verum audit --proof-honesty`)."
+description: "Klassifizieren Sie Top-Level-Axiome, -Theoreme, -Lemmata und -Korollare nach der Form ihres Beweiskörpers mit verum audit --proof-honesty."
 locale: "de"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "60232cd4fc73be8f"
+canonicalSha256: "4033c33567865721"
 slug: "/de/docs/verification/proof-honesty"
 ---
 
@@ -143,7 +143,7 @@ die die Folgerung, eine Prämisse oder eine gebundene Variable verändern, und v
 Sie deren Ablehnung. Das syntaktische Inventar und das Zertifikats-Gate dienen
 unterschiedlichen Zwecken.
 
-## Heraufstufung von `@axiom` zu `@theorem` {#promoting-axiom-to-theorem}
+## Heraufstufung von `axiom` zu `theorem` {#promoting-axiom-to-theorem}
 
 1. Formulieren Sie die ursprüngliche mathematische Behauptung mit ihrem vollen
    Geltungsbereich und allen Annahmen.
@@ -169,7 +169,7 @@ mathematischen Ergebnisse. Beispielsweise belegt ein nichtnegatives
 Abschlusstiefen-Feld (`closure-depth`) ohne die zugehörigen Darstellungs- und
 Abschlussbeweise noch keine Zugehörigkeit zu einer semantischen Abschlussklasse.
 
-## Aggregator-`@theorems` {#aggregator-theorems}
+## Aggregator-`theorem`-Deklarationen {#aggregator-theorem-declarations}
 
 Das Kombinieren benannter Ergebnisse erfordert die Prüfung der exakten Typen und
 Prämissen ihrer Anwendungen. Jede Abhängigkeit in einem `apply`-Graphen aufzulösen ist

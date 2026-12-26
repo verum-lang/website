@@ -4,7 +4,7 @@ title: Производительность
 description: Измерение, понимание и повышение производительности программ на Verum.
 locale: "ru"
 canonicalId: "guides/performance"
-canonicalSha256: "d41a32ef8b94e960"
+canonicalSha256: "741822b300f68ccc"
 slug: "/ru/docs/guides/performance"
 ---
 
@@ -46,20 +46,32 @@ verum analyze --refinement               # покрытие уточнениям
 verum build --timings                    # время компиляции по фазам
 ```
 
-Пишите бенчмарки с помощью вспомогательного типа `Bencher`:
+Пишите бенчмарки как функции `@bench` без аргументов (`verum bench`
+обнаруживает их в каталогах `benches/`, `tests/` и `src/`):
 
 ```verum
+const ITERS: Int = 200;
+
 @bench
-fn bench_sort_10k(b: &mut Bencher) {
-    let data = generate_test_vec(10_000);
-    b.iter(|| data.clone().sorted());
+fn bench_sort_10k() {
+    let data = generate_test_list(10_000);
+    let mut i = 0;
+    while i < ITERS {
+        let _ = data.sorted();
+        i += 1;
+    }
 }
 ```
+
+`verum bench` вызывает каждую функцию `@bench` без аргументов на фазах
+прогрева и измерения, вычисляя медиану и доверительные интервалы. (Для
+программных измерительных обвязок прямо в коде вне `verum bench` модуль
+`core.runtime.Bencher` предоставляет `Bencher.new()` и `.iter(...)`.)
 
 Никогда не делайте микрооптимизации до профилирования. В частности:
 
 - **Накладные расходы CBGR часто равны нулю** (продвинуто до `&checked T`).
-- **LLVM агрессивно встраивает функции** при `optimize = "aggressive"`.
+- **LLVM агрессивно встраивает функции** при `[optimization] level = 3` (релизные сборки).
 - **`Iterator.fold` в целом так же быстр, как рукописный цикл.**
 
 ## Топ-5 способов ускорения {#the-top-5-wins}
@@ -77,8 +89,13 @@ verum build --release
 
 ```toml
 [profile.release]
-lto = "thin"           # или "full" ради лишнего процента ценой гораздо более долгой компиляции
-codegen-units = 1      # меньше единиц трансляции = лучшее встраивание
+opt_level = 3
+lto = true
+codegen_units = 1      # меньше единиц трансляции = лучшее встраивание
+
+[lto]
+enabled = true
+mode = "thin"          # или "full" ради лишнего процента ценой гораздо более долгой компиляции
 ```
 
 `thin` LTO даёт большую часть эффекта примерно при ~2× времени компиляции по сравнению
@@ -87,10 +104,10 @@ codegen-units = 1      # меньше единиц трансляции = луч
 ### 3. Целевой процессор {#3-target-specific-cpu}
 
 ```toml
-[build]
-target-cpu = "native"       # для машин, на которых вы сами разворачиваете код
+[llvm]
+target_cpu = "native"       # для машин, на которых вы сами разворачиваете код
 # или для конкретной базовой ISA:
-target-cpu = "x86_64-v3"
+target_cpu = "x86_64-v3"
 ```
 
 `native` открывает AVX2 / AVX-512 / BMI / FMA и всё, что есть у целевой машины.
@@ -136,13 +153,14 @@ CPU платформы не имеет исполняемой реализаци
 ### Диспетчеризация CPU во время выполнения с `@multiversion` {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
 :::caution{title="Компиляция единственной версии"}
 
-Атрибут принимается и его варианты регистрируются, но компилятор
+`@multiversion` требует как минимум одну именованную запись вида
+`variant = "features"`; фронтенд регистрирует её варианты, но компилятор
 эмиттирует единственное скомпилированное тело без диспетчеризации по CPUID
 во время выполнения. Пишите реализацию по умолчанию так, чтобы она была
 полной и корректной сама по себе, поскольку выполняется только эта версия.
@@ -153,7 +171,7 @@ fn hot_kernel(data: &[Float]) -> Float { ... }
 
 ```verum
 @inline(always)
-fn bounds_check(xs: &[T], i: Int) { assert(i < xs.len()); }
+fn bounds_check<T>(xs: &[T], i: Int) { assert(i < xs.len()); }
 
 @hot
 fn ray_intersect(...) { ... }
@@ -168,14 +186,14 @@ fn handle_unlikely_error(e: Error) { ... }
 ### Подсказки развёртки и векторизации циклов {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(factor = 4)
+@unroll(4)                  // позиционное число N или @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
     for x in xs { s += x; }
     s
 }
 
-@vectorize(lanes = 8)
+@vectorize(width = 8)       // или позиционный @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
@@ -200,8 +218,9 @@ verum build --profile release --lto thin
 создающего множество короткоживущих значений в куче, рассмотрите:
 
 1. **Локальный буфер**, переиспользуемый между итерациями.
-2. **Арену** (`GenerationalArena<T>`) — одна аллокация заранее и массовое
-   освобождение за O(1).
+2. **Арену** (`core.mem.arena.GenerationalArena`) — необобщённую байтовую
+   арену с монотонной выдачей (bump), ростом через закреплённые фрагменты
+   и массовым сбросом за O(1).
 
 ### Предпочитайте `&[T]` вместо `List<T>` в параметрах {#prefer-t-over-list-in-parameters}
 
@@ -228,24 +247,26 @@ let out: List<_> = iter.map(transform).collect();   // также выделяе
 
 ### Не делайте `await` под защитой `Mutex` {#don-t-await-inside-a-mutex-guard}
 
-Это сериализует всё через блокировку. Вместо этого соберите необходимые данные,
-освободите блокировку и только затем выполните `await`.
+Вызов `core.sync.mutex.Mutex.lock()` синхронен и блокирует поток ОС.
+Удерживание его `MutexGuard` через точку `.await` блокирует рабочий поток
+и сериализует остальные задачи. Соберите необходимые данные, освободите
+защитник и только затем выполните `await`:
 
 ```verum
 // Не рекомендуется
-let mut guard = mu.lock().await;
-let data = guard.fetch_or_load().await;     // блокирует других вызывающих
+let mut guard = mu.lock().unwrap();
+let data = guard.fetch_or_load().await;     // блокирует рабочий поток через .await
 guard.commit(data);
 
 // Рекомендуется
 let info;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     info = g.take_request_info();
 }
 let data = remote_fetch(info).await;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     g.commit(data);
 }
 ```
@@ -261,9 +282,12 @@ let result = spawn_blocking(|| heavy_compute(data)).await;
 
 ### Выбирайте подходящий исполнитель {#pick-the-right-executor}
 
-`full` используется по умолчанию. Для однопоточных нагрузок, чувствительных к
-задержкам (игры, GUI, встраиваемые системы), попробуйте `single_thread` — он
-убирает накладные расходы синхронизации при каждом пробуждении задачи.
+Настраивайте асинхронный планировщик в секции `[runtime].async_scheduler`
+файла `verum.toml`. По умолчанию используется `work_stealing` (также
+доступен `multi_threaded`). Для однопоточных нагрузок, чувствительных к
+задержкам (игры, GUI, встраиваемые системы), выбирайте `single_threaded` — он
+убирает накладные расходы межпоточной синхронизации при каждом пробуждении
+задачи.
 
 ## Производительность верификации {#verification-performance}
 
@@ -292,13 +316,17 @@ verum smt-stats
 
 ```toml
 [profile.dev]
-codegen-units = 256      # больше параллелизма
-lto = "off"
+codegen_units = 256      # больше параллелизма
+lto = false
 incremental = true
 
 [profile.release]
-codegen-units = 16
-lto = "thin"
+codegen_units = 16
+lto = true
+
+[lto]
+enabled = true
+mode = "thin"
 ```
 
 `verum build --timings` показывает, куда уходит время. Типичные горячие точки:

@@ -3,7 +3,7 @@ title: "SMT 検証失敗のデバッグ"
 description: "ソルバが検証義務を証明できないときの診断プレイブック。"
 locale: "ja"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e498a9611cf152aa"
+canonicalSha256: "37a6bc577dac9059"
 slug: "/ja/docs/cookbook/smt-debug"
 ---
 
@@ -22,7 +22,7 @@ slug: "/ja/docs/cookbook/smt-debug"
 
 ### 反例の読み方 {#read-the-counter-example}
 
-`verum verify` はソース位置にアンカーされた診断ではなく、関数単位のレポートを出力します。次は `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }` における最小の事後条件違反から（再構成ではなく）直接キャプチャした出力です。
+`verum verify` はソース位置にアンカーされた診断ではなく、関数単位のレポートを出力します。たとえば、`fn abs_maybe(x: Int) -> Int where ensures result > 0 { x }` を検証すると次のように出力されます：
 
 ```
 Verification Report:
@@ -112,7 +112,7 @@ forall x: Int where 0 <= x && x <= max. P(x)
 @verify(thorough) fn nonlinear_fn(...) -> ... { ... }
 ```
 
-`thorough` は利用可能なソルバアダプタとタクティクベースの証明探索を並列に競わせ、最初に成功した結果を採用します。あるいは、推論を線形化する補題を与えてください。
+`@verify(thorough)` は形式 SMT ポートフォリオの上にさらに深い不変条件合成を追加し、`@verify(reliable)` は複数のアダプタ間でソルバの判定を交差チェックします。あるいは、推論を線形化する補題を与えてください。
 
 #### 6. ヘルパーがリフレクションされていない {#6-the-helper-never-reflected}
 
@@ -138,8 +138,9 @@ forall x: Int where 0 <= x && x <= max. P(x)
 3. **戦略をエスカレートする**：
 
    ```verum
-   @verify(thorough)    // SMT 層と証明探索を並列で競わせる
-   @verify(certified)   // thorough + 直交的な交差検証
+   @verify(thorough)    // 形式 SMT ポートフォリオ + 完全な不変条件検査
+   @verify(reliable)    // 複数のアダプタ間でのクロスソルバ合意
+   @verify(certified)   // 証明カーネルによって再検証される証明証明書
    ```
 
    ケイパビリティルータはすでに非線形・文字列・有限モデル探索のゴールを最も強力なアダプタへ、LIA・ビットベクタ・配列のゴールを最も低コストなアダプタへ振り分けているため、バックエンドを固定する必要はありません。適切な調整手段は戦略のエスカレーションです。
@@ -154,11 +155,14 @@ forall x: Int where 0 <= x && x <= max. P(x)
    { by induction a { ... } }
    ```
 
-5. **探索を枝刈りするために `assume` を控えめに使う**：
+5. **`assume` は最終手段の `unsafe` な前提としてのみ使う**（可能な限り証明済みの `lemma` または検査済みの `assert(...)` を優先してください — 偽の `assume` は実行時の未定義動作になります）：
 
    ```verum
+   mount core.intrinsics.control.assume;
+
    if !likely_to_help { return result; }
-   assume(condition_that_holds);       // ソルバへのヒント
+   // SAFETY: 呼び出し側の不変条件がここで `condition_that_holds` を保証します。
+   unsafe { assume(condition_that_holds); }
    // ... 関数の残りの処理 ...
    ```
 
@@ -171,12 +175,12 @@ forall x: Int where 0 <= x && x <= max. P(x)
 - **空のコレクション**：サイズ 0 は多くの不変条件を破ります。`self.len() > 0` の篩を追加するか、空のケースを処理してください。
 - **ゴーストフィールド**：値が制約されていないフィールドです。観測可能な状態と結び付ける不変条件を追加してください。
 
-### プレイブック — 「ポートフォリオの不一致」 {#playbook-portfolio-disagreement}
+### プレイブック — 「ソルバの不一致」 {#playbook-solver-disagreement}
 
-`@verify(thorough)` では複数のアダプタが同じ検証義務を競って解きます。2 つのアダプタが矛盾する判定を返した場合、それはコードの欠陥ではなくソルバのバグである可能性があります。対処手順は次のとおりです。
+`@verify(reliable)` では複数のソルバアダプタが同じ検証義務を検査し、一致する必要があります。2 つのアダプタが矛盾する判定を返した場合、それはコードの欠陥ではなくソルバのバグである可能性があります。対処手順は次のとおりです。
 
-1. **各戦略を単独で再実行し**、どのアダプタがどの判定を返したかを確認します。
-2. **タイムアウトを確認する** — リソース制限により、あるツールが `unknown` を `sat`、別のツールが `unsat` として報告することがあります。
+1. `verum verify --dump-smt <DIR>` および `verum verify --solver-protocol` で**生のクエリとプロトコルトレースを検査する**。
+2. **タイムアウトを確認する** — リソース制限下の `unknown` がアダプタによって異なる形で表れることがあります。
 3. **バグを報告する** — 最小の再現コード（reproducer）を添えて、Verum と上流ソルバのメンテナの双方に報告してください。
 
 ### 一般的なヒント {#general-tips}
@@ -184,7 +188,7 @@ forall x: Int where 0 <= x && x <= max. P(x)
 - **小さく始める**：プロジェクト全体に `@verify(formal)` を付ける前に、短い関数を 1 つ完全に検証してください。
 - **段階的な証明**：部分主張を名前付きの `lemma` として証明し、主定理から `apply` できるようにします。
 - **キャッシュへの配慮**：関数本体だけを編集したのにソルバが突然エラーを出すようになった場合は、`verum smt-stats --reset` を試してください。
-- **デバッグ情報の出力**：`verum verify --trace obligation_id=push_postcond#1` で SMT とのやり取りをステップごとに表示できます。
+- **デバッグ情報の出力**：タクティク探索のトレースには `VERUM_TRACE_PROOFS=1 verum verify <file>` を、すべてのソルバコマンドと応答（`[→]` / `[←]`）を stderr に記録するには `verum verify --solver-protocol <file>` を、1 つの関数上の各契約節を計測するには `verum verify --profile-obligation --function <name> <file>` を実行してください。
 
 ### 関連項目 {#see-also}
 

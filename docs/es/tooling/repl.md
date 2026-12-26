@@ -4,7 +4,7 @@ title: "REPL"
 description: "Sesión interactiva de terminal de Verum respaldada por el verificador de tipos completo, la biblioteca estándar, el preludio de scripts y el intérprete VBC."
 locale: "es"
 canonicalId: "tooling/repl"
-canonicalSha256: "e7680187e7a8fb18"
+canonicalSha256: "ee0fbedc8fa10176"
 slug: "/es/docs/tooling/repl"
 ---
 
@@ -75,12 +75,36 @@ El indicador cambia a `...` mientras permanezcan abiertos paréntesis `()`, corc
 
 Una evaluación exitosa en el REPL constituye evidencia de ejecución, no una prueba formal. Usa la [verificación CLI](../verification/gradual-verification.md) para verificar formalmente los contratos de funciones.
 
+## Opciones de CLI y anulaciones de características del lenguaje {#cli-options-and-language-feature-overrides}
+
+```bash
+verum repl [--preload FILE] [--skip-verify] [LANGUAGE_FEATURE_FLAGS...]
+```
+
+| Bandera | Efecto |
+| --- | --- |
+| `--preload FILE` | Analiza, valida y carga las declaraciones de `FILE` antes de mostrar el primer indicador. |
+| `--skip-verify` | Inicia la sesión en modo de verificación en tiempo de ejecución en lugar del modo de verificación automático, omitiendo la descarga estática de pruebas para iterar de forma interactiva más rápido. |
+| `--tier interpret\|aot\|check` | Anula `[codegen].tier`. |
+| `--cbgr managed\|checked\|mixed\|unsafe` | Anula `[runtime].cbgr_mode`. |
+| `--scheduler single_threaded\|multi_threaded\|work_stealing` | Anula `[runtime].async_scheduler`. |
+| `--gpu` / `--no-gpu`, `--gpu-backend metal\|cuda\|rocm\|vulkan\|auto` | Activa o desactiva la generación de código GPU y la selección del backend. |
+| `--no-refinement`, `--no-cubical`, `--no-dependent`, `--universe-poly` | Activa o desactiva las puertas de características del sistema de tipos (`[types]`). |
+| `--no-unsafe`, `--capabilities`, `--mls public\|secret\|top_secret` | Anula las restricciones de seguridad (`[safety]`). |
+| `--no-compile-time`, `--no-derive` | Desactiva la evaluación en tiempo de compilación o la expansión de `@derive(...)` (`[meta]`). |
+| `--dap` / `--no-dap`, `--dap-port PORT` | Configura los indicadores de integración de DAP (`[debug]`). |
+| `-Z KEY=VAL` / `--set KEY=VAL` | Anulación repetible al estilo del manifiesto aplicada sobre las banderas de alto nivel (por ejemplo, `-Z types.universe_polymorphism=true` o `-Z runtime.cbgr_mode=checked`). |
+
+`verum repl` sintetiza un conjunto base de características del perfil Application
+y aplica cualquier bandera de alto nivel seguida de las anulaciones `-Z`
+(prevaleciendo `-Z` en caso de conflicto).
+
 ## Precarga de archivos {#preloading-files}
 
 Carga declaraciones antes del primer indicador con `--preload`, o dinámicamente durante una sesión con `:load`:
 
 ```bash
-verum repl --preload helpers.vr
+verum repl --preload helpers.vr --skip-verify
 ```
 
 ```text

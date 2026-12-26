@@ -4,7 +4,7 @@ title: "Кількісні типи (Atkey QTT)"
 description: "Документація Verum: Кількісні типи (Atkey QTT)."
 locale: "uk"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "e06405c8e85d8982"
+canonicalSha256: "5d7386af3a4932ce"
 slug: "/uk/docs/verification/quantitative-types"
 ---
 
@@ -45,7 +45,7 @@ slug: "/uk/docs/verification/quantitative-types"
 перед параметром:
 
 ```verum
-public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
+public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes, IoError>;
 public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
@@ -78,7 +78,7 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 | `@quantity(affine)` | відхилено — `affine` є модифікатором *рівня типу* (див. §6), а не кількістю зв'язувача в Atkey QTT |
 | `@quantity` (без аргументів) | відхилено — відсутній обов'язковий аргумент |
 | `@quantity(0, 1)` | відхилено — потрібен рівно один аргумент |
-| `@inline(0)` | інертний — `from_attribute` повертає `None`, оскільки ім'я атрибута не є `quantity` |
+| `@inline(0)` | інертний — `from_attribute` повертає `Maybe.None`, оскільки ім'я атрибута не є `quantity` |
 
 Кожен із наведених вище шляхів відхилення покритий фікстурами тестів парсера в
 наборі тестів обробки атрибутів компілятора, тож додавання нового псевдоніма
@@ -92,7 +92,6 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 ### 3.1 Лінійність файлового дескриптора (q=1) {#3-1-file-handle-linearity-q-1}
 
 ```verum
-@quantity(1)
 public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     let bytes = read_all(f);   // f використано рівно один раз — КОРЕКТНО
     bytes
@@ -208,7 +207,7 @@ public fn protocol_step(
 значення*. Обидва можуть декорувати один і той самий зв'язувач:
 
 ```verum
-public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte> { self.len() <= 4096 }) -> Bytes;
 ```
 
 Перевірка уточнень (`K-Refine` у `verum_kernel`) та обхід використання QTT
@@ -221,14 +220,14 @@ public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 
 ```verum
 public fn debit_account(
-    @quantity(1) tx: Transaction{state == Open},
+    @quantity(1) tx: Transaction { self.state == TxState.Open },
     amount: Int,
-) -> Transaction{state == Closed};
+) -> Transaction { self.state == TxState.Closed };
 ```
 
 Лінійна дисципліна гарантує, що транзакцію буде спожито *рівно
-один раз* (без подвійного витрачання); уточнення гарантує, що стан є `Open`
-на вході та `Closed` на виході. Поєднання у Verum забезпечує те, що
+один раз* (без подвійного витрачання); уточнення гарантує, що стан є `TxState.Open`
+на вході та `TxState.Closed` на виході. Поєднання у Verum забезпечує те, що
 F\* і Liquid Haskell роблять кожен окремо.
 
 ### 5.3 Безпека пам'яті CBGR {#5-3-cbgr-memory-safety}
@@ -242,7 +241,7 @@ CBGR забезпечує *часову* безпеку пам'яті (відс�
 public fn write_through(
     @quantity(1) handle: FileHandle,
     buf: &checked [Byte],
-) -> Result<()>;
+) -> Result<(), IoError>;
 ```
 
 ### 5.4 Система контекстів {#5-4-context-system}
@@ -295,8 +294,9 @@ Verum має *дві* поверхні, пов'язані з лінійніст�
 ## 7. Робочий процес CLI {#7-cli-workflow}
 
 ```bash
-verum check src/                     # розбирає @quantity(...) і запускає обхід використання QTT після виведення типів
-verum verify src/                    # запускає формальну верифікацію контрактів та уточнень
+verum check                          # розбирає @quantity(...) і запускає обхід використання QTT після виведення типів
+verum verify                         # запускає формальну верифікацію контрактів та уточнень у проєкті
+verum verify src/main.vr             # верифікує окремий файл .vr
 verum audit --epsilon                # @enact (Actic) незалежний від кількості
 ```
 

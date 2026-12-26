@@ -5,7 +5,7 @@ description: "Бібліотека архітектурної системи т�
 status: regression-only
 locale: "uk"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "f9aa41ca948c65fd"
+canonicalSha256: "59f8bbf8112d29f9"
 slug: "/uk/docs/stdlib/architecture"
 ---
 
@@ -90,12 +90,13 @@ fn check_arch_invariants() {
 
 ### Область застосування перевірок {#enforcement-scope}
 
-- **Шлюз покриття стандартної бібліотеки:** перехресний тест узгодження
+- **Шлюз покриття стандартної бібліотеки:** покриття атестацією
+  `@arch_module(...)` у `core/` є повним — кожен файл `.vr` із
+  заголовком `module core;` або `module core.<path>;` оголошує одну
+  коректно розібрану межу модуля `@arch_module(...)`, що безперервно
+  перевіряється перехресним тестом узгодження
   `pin_universal_arch_module_coverage_in_core` у
-  `crates/verum_kernel/tests/k_arch_v_alignment.rs` обходить файли `.vr`
-  у `core/` і перевіряє кожен файл із заголовком `module core;` або
-  `module core.<path>;`. Кожна така межа модуля повинна містити одне
-  коректно розібране оголошення `@arch_module(...)`.
+  `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 - **Що виключається або відхиляється:** файли без заголовка
   `module core...;` не перевіряються цим шлюзом покриття стандартної
   бібліотеки. Коментарі зі згадкою `@arch_module`, атрибути на функціях і
@@ -197,7 +198,8 @@ module core.sys.windows.winerror;
 ### `ArchParseError` {#archparseerror}
 
 `core.architecture.parse` надає п’ятиваріантний перелік `ArchParseError`
-і функцію `arch_parse_error_tag(e: ArchParseError) -> Text`:
+— який реалізує `Display`, `Debug`, `PartialEq` та `Eq` — разом із
+функцією `arch_parse_error_tag(e: ArchParseError) -> Text`:
 
 | Варіант | `arch_parse_error_tag` | Коли виникає |
 | --- | --- | --- |

@@ -4,7 +4,7 @@ title: Verträge
 description: "Verum-Dokumentation: Verträge."
 locale: "de"
 canonicalId: "verification/contracts"
-canonicalSha256: "89babe4124cec2d7"
+canonicalSha256: "e1d2c0fed440c1df"
 slug: "/de/docs/verification/contracts"
 ---
 
@@ -28,11 +28,12 @@ erwarten — greifen Sie zu `verum verify`.
 
 Verum akzeptiert Vertragsklauseln in zwei äquivalenten Formen.
 
-**Reine Form** — jedes Klausel-Schlüsselwort steht allein auf einer eigenen
-Signaturzeile. Jede Vorbedingung erhält ihr eigenes `requires`; jede
-Nachbedingung erhält ihr eigenes `ensures`. Dies ist die Form, die in der
-gesamten Stdlib und in den VCS-Konformitätsspezifikationen unter
-`vcs/specs/L1-core/proof/contracts/` verwendet wird:
+**Reine Form** — jedes Klausel-Schlüsselwort leitet ein oder mehrere
+kommagetrennte Prädikate ein (`requires_clause` / `ensures_clause` in
+`grammar/verum.ebnf`). Die Wiederholung des Schlüsselworts in einer eigenen
+Zeile ist die Konvention, die in der gesamten Stdlib und in den
+VCS-Konformitätsspezifikationen unter `vcs/specs/L1-core/proof/contracts/`
+verwendet wird:
 
 ```verum
 fn foo(...) -> T
@@ -45,7 +46,11 @@ fn foo(...) -> T
 }
 ```
 
-**`where`-Form** — akzeptiert für einzeilige Signaturen mit einem `ensures`:
+Kommagetrennte Listen in einer einzigen `requires`- oder `ensures`-Klausel
+(z. B. `requires pre1, pre2` oder `ensures post1, post2`) werden nach derselben
+Regel geparst und identisch konjunktiv verknüpft.
+
+**`where`-Form** — akzeptiert für Nachbedingungen (`where ensures expr`):
 
 ```verum
 fn abs(x: Int) -> Int where ensures result >= 0 {
@@ -53,14 +58,8 @@ fn abs(x: Int) -> Int where ensures result >= 0 {
 }
 ```
 
-Zwei Fallstricke, die der Compiler heute erzwingt:
-
-1. `where requires` wird nicht geparst — verwenden Sie das reine Schlüsselwort
-   `requires` auf einer eigenen Signaturzeile.
-2. Jede Vorbedingung / Nachbedingung erfordert ein eigenes Schlüsselwort; das
-   Verbinden mit Kommas in einer Zeile (z. B. `requires a, b, c` oder
-   `ensures x, y`) schlägt beim Parsen fehl. Wiederholen Sie das Schlüsselwort
-   pro Klausel.
+Beachten Sie, dass `where requires` nicht geparst wird — schreiben Sie
+Vorbedingungen immer mit dem reinen Schlüsselwort `requires` in der Signatur.
 
 ## `requires` — Vorbedingungen {#requires-preconditions}
 
@@ -72,8 +71,9 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Mehrere Vorbedingungen: Wiederholen Sie das Schlüsselwort `requires` (kein
-Verbinden mit Kommas in einer einzigen Zeile).
+Mehrere Vorbedingungen können entweder das Schlüsselwort `requires`
+wiederholen oder Prädikate mit Kommas in einer einzigen `requires`-Klausel
+trennen:
 
 ```verum
 fn middle(xs: &List<Int>, i: Int) -> Int
@@ -84,19 +84,18 @@ fn middle(xs: &List<Int>, i: Int) -> Int
 }
 ```
 
-Jeder Aufrufer muss die Konjunktion aller `requires`-Klauseln sicherstellen —
-das ist die Behauptung, die dieser Abschnitt aufstellt, und sie trifft im
-getesteten Zustand derzeit nicht zu. `fn divide(a: Int, b: Int) -> Int requires
-b != 0 { a / b }`, aufgerufen mit einem literalen Argument `0`, wurde direkt
-mit `verum verify` geprüft: Sowohl `divide` als auch sein Aufrufer meldeten
-`Proved`, keinen Fehler. **Das Transkript, das hier stand, wurde entfernt statt
-korrigiert** — es entsprach in seiner Form nie der echten `verum
-verify`-Ausgabe (ein funktionsbezogener Bericht mit einem rohen Gegenbeispiel,
-kein quellverankerter `error[...]`-Block), und da sich die Behauptung selbst
-nicht reproduzieren lässt, würde ein „korrigiertes“ Transkript eine bestandene
-Prüfung fälschlicherweise als fehlgeschlagene darstellen. Ob die Sicherstellung
-von Vorbedingungen auf Aufruferseite überhaupt durchgesetzt wird, ist eine
-offene Frage, keine Dokumentationslücke.
+Semantisch werden `requires`-Klauseln bei der Verifikation des
+Aufgerufenen-Rumpfs als Hypothesen angenommen und benennen die vom Aufrufer
+erwartete Vorbedingung.
+
+:::note{title="Aktuelle Durchsetzungsgrenze auf Aufruferseite"}
+`verum verify` nimmt `requires`-Klauseln bei der Prüfung des
+Aufgerufenen-Rumpfs als gegeben an, aber die aufruferseitige Entladung von
+`requires`-Klauseln über beliebige Aufrufstellen hinweg wird noch nicht
+einheitlich durchgesetzt. Wenn eine sofortige Zurückweisung an der Aufrufstelle
+erforderlich ist, hängen Sie einen Verfeinerungstyp direkt an den Parameter
+(etwa `b: Int { self != 0 }`) oder sichern Sie den Aufruf explizit ab.
+:::
 
 Vorbedingungen lassen sich natürlich mit Verfeinerungstypen kombinieren. Das
 Obige ist äquivalent zu:
@@ -127,9 +126,9 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Jedes `ensures`-Schlüsselwort nimmt einen booleschen Ausdruck entgegen; mehrere
-Klauseln werden durch Wiederholung des Schlüsselworts konjunktiv verknüpft.
-`result` bezieht sich auf den Rückgabewert.
+Jede `ensures`-Klausel akzeptiert einen oder mehrere kommagetrennte
+boolesche Ausdrücke; das Wiederholen von `ensures` verknüpft alle
+Nachbedingungen konjunktiv. `result` bezieht sich auf den Rückgabewert.
 
 ## Schleifen-`invariant` und `decreases` {#loop-invariant-and-decreases}
 
@@ -162,7 +161,7 @@ fn parse_u32(s: Text) throws(ParseError) -> Int
     ensures result >= 0
     ensures result <= U32_MAX
 {
-    let n: Int64 = s.parse_int()?;
+    let n: Int = s.parse_int()?;
     if n < 0 || n > U32_MAX {
         throw ParseError.OutOfRange;
     }
@@ -209,8 +208,8 @@ type Stack<T> is protocol {
 
     fn pop(&mut self) -> Maybe<T>
         ensures match result {
-            Some(_) => self.len() == old(self.len()) - 1,
-            None    => self.len() == 0 && old(self.len()) == 0,
+            Maybe.Some(_) => self.len() == old(self.len()) - 1,
+            Maybe.None    => self.len() == 0 && old(self.len()) == 0,
         };
 };
 ```

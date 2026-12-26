@@ -4,7 +4,7 @@ title: "Найкращі практики тестування"
 description: "Документація Verum: найкращі практики тестування."
 locale: "uk"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/uk/docs/guides/testing-best-practices"
 ---
 
@@ -62,7 +62,7 @@ my_cog/
 
 `verum test` рекурсивно обходить `tests/*.vr`. Кожен файл розбирається й
 компілюється незалежно. Базове ім’я файлу стає міткою модуля
-у виводі тестів: `tests/arith.vr` → `arith.test_name`.
+у виводі тестів: `tests/arith.vr` → `arith::test_name`.
 
 ### Іменування тестів {#naming-tests}
 
@@ -132,12 +132,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 Чи приймає функція типізовані параметри, що відображаються на генератори PBT
-(Bool, Int, Float, Text, уточнений Int)?
+(Bool, Int, уточнений Int, Float, Text, Maybe, Result, List, Ordering, кортежі)?
 ├── Так
 │   ├── Це властивість «для ВСІХ входів із домену X виконується P»?  →  @property
 │   ├── Лише кілька конкретних випадків?                             →  @test_case (параметризація)
 │   └── Один вручну дібраний випадок?                                →  @test
-└── Ні (зміна стану, IO, async, тип не підтримується PBT)
+└── Ні (зміна стану, IO, async, користувацький тип не підтримується PBT)
     └── @test
 ```
 
@@ -150,13 +150,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// вручну дібрані граничні випадки — @test_case (по одному на рядок)
+// вручну дібрані граничні випадки — @test_case приймає скалярні літерали (Int, Float, Bool, Text)
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // переповнення циклічно згортається
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 циклічно згортається до Int.MIN
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // змінює стан, без параметрів — звичайний @test
@@ -188,8 +188,13 @@ fn cache_grows_with_writes() {
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// Добре — закодуйте обмеження в типі параметра, а не в тілі.
-// Stage 2 підтримуватиме `List<Int>{ it.len() > 0 }` нативно.
+// Добре — сконструюйте непорожній список з окремого головного елемента та хвоста,
+// щоб кожен згенерований вхід був валідним, а `tail` вільно мінімізувався до [].
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 Якщо сумніваєтеся, запустіть `verum test --filter your_prop` двічі й подивіться на
@@ -233,12 +238,12 @@ fn char_count(s: Text, expected: Int) {
 Вивід:
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← рядок зі складеним символом
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← рядок зі складеним символом
 ```
 
 **Антипатерн: цикл `for` усередині одного тесту:**
@@ -324,8 +329,8 @@ verum test --filter parser --skip slow_parse --skip wip_parser
 
 ```toml
 [test]
-parallel     = true        # за замовчуванням: false (детермінований порядок)
-timeout_secs = 30          # 0 = без тайм-ауту на тест
+parallel     = true        # типово: true (встановіть false для послідовного виконання)
+timeout_secs = 60          # типово: 60; 0 = без тайм-ауту на тест
 ```
 
 Перевизначення кількості потоків через CLI, коли `parallel = true` (типово
@@ -337,10 +342,11 @@ verum test --test-threads 4    # обмежити 4 воркерами
 verum test --test-threads 1    # виконувати послідовно попри [test].parallel
 ```
 
-Паралельні тести не повинні ділити глобальний стан. Якщо ваші ділять, встановіть
-`parallel = false` *і* задокументуйте причину в `verum.toml`. Послідовний запуск стоїть
-за замовчуванням саме для того, щоб запитання «чи це зламав паралелізм?» не ставало
-гіпотезою під час зневадження.
+Паралельне виконання ввімкнене за замовчуванням (`parallel = true`), тому
+тести не повинні ділити змінний глобальний стан. Якщо набір тестів залежить
+від спільного зовнішнього стану, встановіть `parallel = false` у `verum.toml`
+(або передайте `--test-threads 1`) і задокументуйте причину, щоб
+конкурентність можна було одразу виключити під час діагностики збоїв.
 
 ### Асинхронні тести {#async-tests}
 
@@ -428,7 +434,7 @@ verum test --aot --coverage
 
 ### Що відстежувати {#what-to-track}
 
-Коли з'явиться експорт профілів, надавайте перевагу **покриттю гілок (branch coverage)**
+Оцінюючи повноту тестування, надавайте перевагу **покриттю гілок (branch coverage)**
 над звичайним покриттям рядків: гілка `match` з єдиним виразом може бути покрита
 одним входом і водночас приховувати неперевірену гілку. Для проєктів із
 верифікацією поєднуйте тестування гілок із контрактами уточнення та генераторами
@@ -456,13 +462,15 @@ verum test --aot --coverage
 ### Конвенції {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // амортизувати накладні витрати на одну ітерацію
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -605,7 +613,9 @@ fn make_request(...) { /* 60 рядків підготовки */ }
   20 тестів, що ділять один змонтований модуль, компілюються швидше, ніж 20 файлів,
   кожен із яких монтує власну копію.
 - **`@property(runs = …)` задавайте на окремий тест, а не на весь проєкт.**
-  Збільшуйте кількість прогонів лише там, де це дає користь; значення 100 за замовчуванням швидке й достатнє для більшості випадків.
+  Збільшуйте кількість прогонів лише там, де це дає користь; значення 256
+  випадків за замовчуванням (`[test].proptest_cases`) швидке й достатнє для
+  більшості властивостей.
 
 ## Дивіться також {#see-also}
 

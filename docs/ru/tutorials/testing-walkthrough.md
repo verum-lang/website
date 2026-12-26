@@ -4,7 +4,7 @@ title: Пошаговое руководство по тестированию
 description: "Документация Verum: пошаговое руководство по тестированию."
 locale: "ru"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "dd02b68203500900"
+canonicalSha256: "8dfe7dcf61791037"
 slug: "/ru/docs/tutorials/testing-walkthrough"
 ---
 
@@ -95,7 +95,7 @@ fn reverse_hello() {
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, threads=4)
+running 1 test (tier=aot, threads=2)
 test reverse::reverse_hello ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
@@ -365,9 +365,12 @@ fn title_case_idempotent_regression(s: Text) {
 verum test --interp                       # цикл разработки
 verum test --interp --filter title_case   # фокус на одной области
 verum test --aot                          # проверка перед слиянием
-verum test --aot --coverage               # генерация файлов profraw
+verum test --aot --coverage               # инструментирование счётчиков входа в каждую функцию
 ```
 
+`--coverage` инструментирует бинарные файлы AOT-тестов счётчиками входа для
+каждой функции и сообщает, сколько функций было инструментировано (экспорт во
+внешние форматы, такие как `.profraw` / `llvm-cov`, пока не реализован).
 Тесты свойств **всегда** выполняются через интерпретатор независимо от
 `--tier` — см. **[Инструментарий → Тестирование свойств](/ru/docs/tooling/property-testing#how-a-property-is-run)**.
 

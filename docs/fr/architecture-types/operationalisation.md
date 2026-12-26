@@ -5,7 +5,7 @@ description: "Comment les concepts méthodologiques d’ATS-V sont exposés en t
 slug: "/fr/docs/architecture-types/operationalisation"
 locale: "fr"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "88cf78e2559ad943"
+canonicalSha256: "43859954f568006b"
 ---
 
 # Opérationnalisation — assistants sur données pures et épingles de sûreté {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -345,7 +345,7 @@ public fn hash_block(block: &Block) -> Bytes32;
 ```
 
 Analysé par `verum_kernel::arch_parse::parse_deterministic` (les arguments
-sont rejetés avec `ArchParseError::InvalidValue`). Le déterminisme est le
+sont rejetés avec `ArchParseError.InvalidValue`). Le déterminisme est le
 fondement de la vérification par rejeu et des tests de simulation déterministe.
 
 ### 6.3 `@mtac_decision(point, by_observer, proposition, modality)` {#6-3-mtacdecision-point-byobserver-proposition-modality}
@@ -367,7 +367,7 @@ public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
 Les quatre champs sont obligatoires ; l’omission de l’un d’eux lève
-`ArchParseError::MissingRequired`. L’analyseur d’attributs accepte les
+`ArchParseError.MissingRequired`. L’analyseur d’attributs accepte les
 graphies de variantes sans paramètres (`TimePoint.Now`, les cinq variantes
 canoniques d’`Observer`, `ArchProposition.FoundationStable` /
 `PublicApiUnchanged`, ainsi que les six modalités MAL `Necessity`,

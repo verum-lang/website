@@ -5,7 +5,7 @@ description: "Cómo se exponen los conceptos metodológicos de ATS-V como `publi
 slug: "/es/docs/architecture-types/operationalisation"
 locale: "es"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "88cf78e2559ad943"
+canonicalSha256: "43859954f568006b"
 ---
 
 # Operacionalización — auxiliares de datos puros y anclajes de solidez {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -352,7 +352,7 @@ public fn hash_block(block: &Block) -> Bytes32;
 ```
 
 Analizado por `verum_kernel::arch_parse::parse_deterministic` (los
-argumentos se rechazan con `ArchParseError::InvalidValue`). El
+argumentos se rechazan con `ArchParseError.InvalidValue`). El
 determinismo es el fundamento de la verificación por reproducción y de
 las pruebas de simulación determinista.
 
@@ -375,7 +375,7 @@ public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
 Los cuatro campos son obligatorios; omitir cualquiera genera
-`ArchParseError::MissingRequired`. El analizador de atributos acepta
+`ArchParseError.MissingRequired`. El analizador de atributos acepta
 grafías de variantes sin parámetros (`TimePoint.Now`, las cinco
 variantes canónicas de `Observer`, `ArchProposition.FoundationStable` /
 `PublicApiUnchanged` y las seis modalidades MAL: `Necessity`,

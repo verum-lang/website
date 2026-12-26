@@ -4,7 +4,7 @@ title: Un servicio, cada característica
 description: "Un registro de paquetes construido con las características que Verum tiene y la mayoría de los lenguajes no: cada una se gana su lugar mediante una regla real."
 locale: "es"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "9de46e245b328168"
+canonicalSha256: "2a47cf1b54d0705f"
 slug: "/es/docs/guides/one-service-every-feature"
 ---
 
@@ -17,7 +17,10 @@ el tiempo es una entrada en lugar de un hecho ambiental. Cada regla siguiente se
 expresa en el sistema de tipos o la demuestra el compilador, y cada sección
 indica qué habría costado la alternativa.
 
-Nada aquí es aspiracional: el código se compila y se ejecuta.
+Nada aquí es aspiracional: los fragmentos siguientes son extractos focalizados de
+un servicio de registro de paquetes compilado y ejecutable, omitiendo el código
+repetitivo de almacenamiento y auxiliares cuando no guarda relación con la
+característica mostrada.
 
 ## El invariante vive en el tipo {#the-invariant-lives-in-the-type}
 
@@ -144,8 +147,9 @@ pure fn d(x: &mut Int) -> Int { *x = 1; 1 }  E503 … side effects: Mutates
 
 Fíjate en lo que *no* se rechaza: una `pure fn` puede asignar a sus propias variables locales. Un
 bucle que acumula en `let mut acc` es tan puro como el `fold` del que
-proviene, porque ningún llamador puede observarlo. La propiedad rastrea
-efectos observables, no sintaxis.
+proviene, porque ningún llamador puede observarlo. Las propiedades
+computacionales rastrean efectos secundarios observables, no mutabilidad
+sintáctica.
 
 En Haskell esta estratificación se hace a mano con transformadores de mónadas. Aquí
 se infiere, y la anotación se contrasta con la inferencia.
@@ -257,6 +261,8 @@ de los lenguajes responden a eso una sola vez, para todo el programa:
 Verum lo convierte en una decisión por cada referencia, con un valor predeterminado seguro:
 
 ```verum
+type Blob is { name: Text, size: Int };
+
 // Nivel 0 — nada escrito, y la referencia se comprueba por generación
 pure fn describe(b: &Blob) -> Text { b.name }
 
@@ -275,7 +281,7 @@ que el compilador no puede demostrar **no puede escribirse de esa manera**.
 
 ```verum
 fn leak() -> &checked Blob {
-    let local = Blob { size: 1 };
+    let local = Blob { name: "pkg", size: 1 };
     &checked local        // error<E312>: `local` does not live long enough
 }
 ```

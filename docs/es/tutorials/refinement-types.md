@@ -4,7 +4,7 @@ title: Tipos de refinamiento
 description: Construye un búfer circular acotado verificado y observa al solucionador SMT descargar cada invariante.
 locale: "es"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "6c4a549a0b258355"
+canonicalSha256: "fb1dbed2c8b3bb89"
 slug: "/es/docs/tutorials/refinement-types"
 ---
 
@@ -108,7 +108,7 @@ verificará esto en la construcción y en cada mutación.
 implement RingBuffer {
     public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
-            data:     List.with_capacity(capacity).fill(0, capacity),
+            data:     List.from_elem(0, capacity),
             capacity,
             head:     0,
             tail:     0,
@@ -121,13 +121,13 @@ implement RingBuffer {
 El solucionador SMT debe demostrar los **cinco** invariantes para el valor que
 devolvemos:
 
-1. `self.data.len() == self.capacity` → acabamos de hacerlo así.
+1. `self.data.len() == self.capacity` → `List.from_elem(0, capacity)` asigna una lista de longitud `capacity`.
 2. `0 <= 0 && 0 < self.capacity` → porque `self.capacity > 0`.
 3. Lo mismo para `tail`.
 4. `0 <= 0 && 0 <= self.capacity` → trivial.
 5. `(0 + 0) % self.capacity == 0` → trivial.
 
-Todo demostrable por `omega`. El compilador lo acepta.
+Los cinco objetivos son aritmética entera lineal y se descargan automáticamente.
 
 ## Paso 5 — `push` con `requires` / `ensures` {#step-5-push-with-requires-ensures}
 
@@ -135,8 +135,8 @@ Todo demostrable por `omega`. El compilador lo acepta.
 implement RingBuffer {
     public fn push(&mut self, value: Int)
         requires self.len < self.capacity
-        ensures        self.len == old(self.len) + 1
-        ensures        self.capacity == old(self.capacity)
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
     {
         self.data[self.tail] = value;
         self.tail = (self.tail + 1) % self.capacity;
@@ -178,7 +178,7 @@ fn stuff(buf: &mut RingBuffer) {
 }
 ```
 
-O manteniendo un invariante nosotros mismos:
+O devolviendo un booleano:
 
 ```verum
 fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
@@ -191,13 +191,13 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 }
 ```
 
-## Paso 7 — `pop` y flujo de refinamiento con `let else` {#step-7-pop-and-let-else-refinement-flow}
+## Paso 7 — `pop` y poscondiciones condicionales {#step-7-pop-and-conditional-postconditions}
 
 ```verum
 implement RingBuffer {
     public fn pop(&mut self) -> Maybe<Int>
-        ensures       result.is_some() => self.len == old(self.len) - 1
-        ensures       result.is_none() => self.len == old(self.len)
+        ensures result.is_some() implies self.len == old(self.len) - 1
+        ensures result.is_none() implies self.len == old(self.len)
     {
         if self.len == 0 {
             return Maybe.None;
@@ -210,9 +210,9 @@ implement RingBuffer {
 }
 ```
 
-Las cláusulas `ensures` son *condicionales*: «si el resultado es `Some`,
-entonces `len` disminuyó en 1; si es `None`, `len` no cambia». El solucionador
-SMT comprueba cada rama.
+Las cláusulas `ensures` usan el operador de implicación de especificación
+`implies`: «si el resultado es `Some`, entonces `len` disminuyó en 1; si es
+`None`, `len` no cambia». El solucionador SMT comprueba cada rama.
 
 ## Paso 8 — Añade un invariante de bucle {#step-8-add-a-loop-invariant}
 
@@ -247,9 +247,11 @@ especificado.
 
 ## Paso 9 — Promueve a `@verify(formal)` {#step-9-promote-to-verify-formal}
 
-Por defecto, las funciones sin anotar se ejecutan bajo `@verify(static)`: el
-compilador comprueba lo que es fácil y degrada los objetivos difíciles a pánicos
-en tiempo de ejecución. Fuerza todas las obligaciones a pasar por el solucionador SMT:
+Por defecto, `verum check` realiza la comprobación de tipos y recurre a
+comprobaciones en tiempo de ejecución para las obligaciones que no pueden
+descargarse estáticamente. Para forzar todas las obligaciones a pasar por el
+solucionador SMT, anota la implementación con `@verify(formal)` y ejecuta
+`verum verify`:
 
 ```verum
 @verify(formal)
@@ -259,14 +261,19 @@ implement RingBuffer {
 ```
 
 ```bash
-$ verum check
-   compiling ring-buffer v0.1.0
-   verifying  30 obligations (formal)
-      ✓ 30 / 30 discharged  (median 42 ms per obligation)
-    finished in 1.8s
+$ verum verify
+
+Verification Report:
+============================================================
+  ✓ RingBuffer.new: Proved in 12.400ms
+  ✓ RingBuffer.push: Proved in 38.100ms
+  ✓ RingBuffer.pop: Proved in 24.700ms
+  ✓ RingBuffer.sum: Proved in 51.200ms
+
+Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
 ```
 
-30 demostraciones: todas descargadas por la capa SMT con una mediana de 42 ms por objetivo.
+`verum verify` informa cada elemento verificado y resume la ejecución.
 
 ## Paso 10 — Observa un rechazo {#step-10-see-a-rejection}
 
@@ -275,55 +282,53 @@ Elimina el `requires` de `push`:
 ```verum
 public fn push(&mut self, value: Int)
     // eliminado: requires self.len < self.capacity
-    ensures       self.len == old(self.len) + 1
+    ensures  self.len == old(self.len) + 1
 {
     ...
 }
 ```
 
-`verum check` nunca ejecuta la pasada de obligaciones SMT — ese es un punto
-de entrada independiente, `verum verify` (`verum check` recurre a una aserción
-en tiempo de ejecución para todo lo que no pueda despachar estáticamente). Su salida es un
-informe por función, no un diagnóstico anclado al código fuente. Capturado
-directamente (no reconstruido) del equivalente mínimo más cercano,
-`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`:
+Ejecutar `verum verify` imprime un informe por función con un contraejemplo
+concreto cuando falla una obligación. Para una función mínima infractora como
+`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`, el informe tiene esta
+forma:
 
 ```bash
 $ verum verify
-```
-```
+
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
 ```
 
-Para `push` leerías la misma forma con `self.len`/`self.capacity`
-en lugar de `result`/`x` — sin línea fuente, sin cursor; el
-contraejemplo es una lista plana de vinculaciones bajo `Counterexample:`, y es
-la entrada infractora *más débil* que encontró el solucionador, no necesariamente
-«búfer lleno» específicamente. La idea de fondo se mantiene independientemente del
-formato de la transcripción: el invariante de registro completo del tipo dice
-`len <= capacity`, y sin la precondición, puedes llamar a `push`
-sobre un búfer lleno y romperlo.
+Para `push` sin su precondición, el informe imprime la misma estructura con las
+vinculaciones `self.len` y `self.capacity` mostrando un búfer lleno
+(`self.len == self.capacity`) que infringe el invariante de registro completo
+`self.len <= self.capacity` tras incrementar `self.len`. El contraejemplo
+enumera la asignación infractora más débil que encontró el solucionador para
+que veas de inmediato qué precondición falta.
 
 ## Paso 11 — Literales etiquetados para entradas refinadas {#step-11-tagged-literals-for-refined-input}
 
-Los refinamientos se combinan bien con literales etiquetados:
+Valida el texto no confiable en la frontera antes de construir un valor
+refinado:
 
 ```verum
 fn parse_positive(input: &Text) -> Maybe<PositiveInt> {
-    let n = input.parse_int()?;
+    // `Text.parse_int()` devuelve `Result<Int, ParseError>`; `.ok()?`
+    // lo convierte en `Maybe<Int>`.
+    let n = input.parse_int().ok()?;
     if n > 0 { Maybe.Some(n) } else { Maybe.None }
 }
 
-// O mediante un formato validado en tiempo de compilación:
+// Las constantes en tiempo de compilación se comprueban directamente frente al refinamiento:
 type Port is Int { 1 <= self && self <= 65535 };
 const HTTP_PORT: Port = 80;       // trivialmente dentro del rango
 ```
@@ -336,9 +341,9 @@ Un búfer circular acotado cuya:
 - **Índices** permanecen dentro de rango (refinamiento de registro completo).
 - **Longitud** está acotada (refinamiento de registro completo).
 - **`push`** tiene una precondición (`requires`) y dos poscondiciones.
-- **`pop`** tiene poscondiciones condicionales.
+- **`pop`** tiene poscondiciones condicionales usando `implies`.
 - **`sum`** tiene un invariante de bucle y un testigo de terminación.
-- Cada obligación es descargada por el solucionador SMT en tiempo de compilación.
+- Cada obligación es descargada por el solucionador SMT mediante `verum verify`.
 - Todo a costo cero en tiempo de ejecución: los predicados se borran en la compilación.
 
 ## A dónde ir después {#where-to-go-next}

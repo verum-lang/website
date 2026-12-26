@@ -4,7 +4,7 @@ title: VS Code 扩展
 description: "Visual Studio Code 的 Verum 语言支持——语法高亮、LSP、内联提示、调试器与性能剖析仪表盘。"
 locale: "zh"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "47b634f3baa6017c"
+canonicalSha256: "f1e374f23bbb6881"
 slug: "/zh/docs/tooling/vscode-extension"
 ---
 
@@ -48,8 +48,8 @@ code --install-extension MaximSereda.verum-vscode
 满足以下任一条件时扩展即会激活：
 
 - 打开 `.vr` 文件（`onLanguage:verum`）。
-- 打开包含 `verum.toml` 或任意 `.vr` 文件的工作区。
-- 启动 `type: verum` 类型的调试会话。
+- 启动或解析 `type: verum` 类型的调试会话（`onDebugResolve:verum`）。
+- 运行或解析 Verum 任务（`onTaskType:verum`）。
 
 激活时，扩展会启动以下进程：
 
@@ -73,19 +73,26 @@ ${verum.lsp.serverPath} lsp --transport stdio
 
 | 命令 | 默认快捷键 | 效果 |
 |---------|-----------------|--------|
-| `Verum: Run Current File` | `Cmd+Shift+R` | 在编辑器终端中运行 `verum run <file>`。 |
-| `Verum: Run Test` | — | 在光标处运行 `verum test <file> --filter <fn>`。 |
-| `Verum: Verify Function Contracts` | — | 语言服务器未开放函数级契约验证；请使用编译器证明工作流。 |
-| `Verum: Show Escape Analysis` | — | 显示光标处 `&` 符号的 CBGR 逃逸分析报告。该命令重新分发至 `editor.action.showHover`；悬停气泡中已包含结构化 Markdown（层级、可变性、逃逸判定、可提升性），由 LSP 代码操作“View escape analysis details”触发。 |
-| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` | 请求服务器附带证明注释将 `&T` 升级为 `&checked T`。 |
-| `Verum: Add Runtime Check (Result<T, E>)` | — | 当逃逸分析失败时，包装一层运行时回退检查。 |
-| `Verum: Infer Refinement Type` | `Cmd+Alt+R` | 请求服务器为光标处的符号提供精化类型建议。 |
-| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` | 对光标处的精化约束执行一次性 SMT 验证。 |
-| `Verum: Profile Current File` | — | 运行性能剖析；结果将填充至仪表盘。 |
-| `Verum: Open Profile Dashboard` | — | 聚焦至资源管理器面板中的 Webview。 |
-| `Verum: Restart Language Server` | — | 终止并重新启动 `verum lsp`。 |
-| `Verum: Show Language Server Status` | — | 显示当前状态及崩溃计数。 |
-| `Verum: Format Document` | `Cmd+Shift+F` | 委托给 LSP 格式化器执行格式化。 |
+| `Verum: Run Current File` | `Cmd+Shift+R` / `Ctrl+Shift+R` | 作为 VS Code 任务运行 `verum run <file>`（当 `verum.run.defaultArgs` 非空时追加 `-- <args>`）。 |
+| `Verum: Run Test` | — | 当光标位于 `fn` 声明上时运行 `verum test --filter <fn>`，否则在整个项目范围内运行 `verum test`（`verum test` 会自动发现项目测试，不接收位置参数 `<file>`）。 |
+| `Verum: Show Architecture` | — | 聚焦至由 `verum/documentSnapshot` 支撑的 `Verum Architecture` 资源管理器视图。 |
+| `Verum: Show Escape Analysis` | — | 通过分发 `editor.action.showHover` 显示光标处 `&` 符号的 CBGR 逃逸分析报告（悬停气泡会渲染层级、可变性、逃逸判定与可提升性），由 LSP 代码操作“View escape analysis details”触发。 |
+| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` / `Ctrl+Alt+C` | 请求 `verum/promoteToChecked`，附带证明注释将 `&T` 升级为 `&checked T`。 |
+| `Verum: Show Quick Fixes` | — | 触发编辑器快速修复操作（包括当逃逸分析提升不可用时的运行时检查回退）。 |
+| `Verum: Infer Refinement Type` | `Cmd+Alt+R` / `Ctrl+Alt+R` | 为光标处的符号请求 `verum/inferRefinement`。 |
+| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` / `Ctrl+Alt+V` | 对光标处的精化约束请求 `verum/validateRefinement` 执行显式一次性验证。 |
+| `Verum: Profile Current File` | — | 为当前活动文件请求 `verum/getProfile` 并填充性能剖析仪表盘。 |
+| `Verum: Open Profile Dashboard` | — | 聚焦至 `Verum Profile` 资源管理器 Webview。 |
+| `Verum: Show CBGR Performance Profile` | — | 显示当前活动文件性能剖析结果中的 CBGR 明细。 |
+| `Verum: Show Verification Timing Availability` | — | 报告当前活动文件是否具备逐函数验证计时数据。 |
+| `Verum: Show Type Hierarchy` | — | 为光标处的符号打开 LSP 类型层次结构视图。 |
+| `Verum: Find All References` | — | 为光标处的符号打开 LSP 查找所有引用视图。 |
+| `Verum: Show Implementations` | — | 为光标处的符号打开 LSP 实现视图。 |
+| `Verum: Restart Language Server` | — | 停止并重启 `verum lsp`。 |
+| `Verum: Show Language Server Status` | — | 将当前服务器状态输出至 *Verum Language Server* 输出通道。 |
+| `Verum: Format Document` | — | 通过 LSP 格式化器委托给 `editor.action.formatDocument`。 |
+
+语言服务器未开放全函数契约验证（`verum.verifyFunction`）；针对整函数的证明义务，请从 CLI 运行 `verum verify`。
 
 支撑语言检查的 `verum/*` JSON-RPC 方法与 Studio 共用；服务器通过 `LspService.build(...).custom_method(...)` 对其进行路由。SMT 层被隔离在专用的 `verum-smt-worker` 操作系统线程之后，以确保处理器 Future 满足 `Send`——完整调用路径参见 [LSP → 自定义 `verum/*` JSON-RPC 方法架构](/zh/docs/tooling/lsp#custom-verum-json-rpc-methods-architecture)。
 
@@ -97,54 +104,54 @@ ${verum.lsp.serverPath} lsp --transport stdio
 
 | 配置项 | 默认值 | 含义 |
 |---------|---------|---------|
-| `verum.lsp.enable` | `true` | 总开关。 |
-| `verum.lsp.serverPath` | `"verum"` | `verum` 二进制文件路径。 |
-| `verum.lsp.validationMode` | `"quick"` | `quick`（100 ms 截止时间）/ `thorough`（1 s）/ `complete`（按配置超时）。 |
+| `verum.lsp.enable` | `true` | Verum 语言服务器的总开关。 |
+| `verum.lsp.serverPath` | `"verum"` | `verum` CLI 可执行文件路径（`verum lsp --transport stdio`）。 |
+| `verum.lsp.validationMode` | `"quick"` | `quick`（< 100 ms 截止时间）/ `thorough`（< 1 s）/ `complete`（按配置超时）。 |
 | `verum.lsp.enableRefinementValidation` | `true` | 启用显式光标精化验证；标准编译器诊断保持独立。 |
 | `verum.lsp.showCounterexamples` | `true` | 为精化错误附加具体反例见证值。 |
-| `verum.lsp.showInlayHints` | `true` | 内联显示推断出的类型与 CBGR 层级。 |
-| `verum.lsp.diagnosticDelay` | `200` ms | 编辑后刷新架构视图的防抖延迟。 |
-| `verum.lsp.verificationEngine` | `"auto"` | 求解器无关的验证模式（`auto` / `fast` / `balanced` / `thorough` / `disabled`）。底层验证引擎属于编译器内部实现。 |
-| `verum.lsp.verificationTimeout` | `50` ms | 实时光标验证的单个验证义务超时时间（构建期超时独立配置；参见 `verum.toml [verify] solver_timeout_ms`）。 |
+| `verum.lsp.showInlayHints` | `true` | 内联显示推断出的类型与标准 LSP 内联提示。 |
+| `verum.lsp.diagnosticDelay` | `200` ms | 编辑后刷新架构视图的防抖延迟（`0`–`2000` ms）。 |
+| `verum.lsp.smtTimeout` | `50` ms | 实时光标验证的单个验证义务超时时间（`10`–`1000` ms），转发给 `verum lsp`（构建期超时独立配置；参见 `verum.toml [verify] solver_timeout_ms`）。 |
 | `verum.lsp.cacheValidationResults` | `true` | 按源码内容、位置、模式和配置缓存光标验证结果。 |
-| `verum.lsp.cacheTtlSeconds` | `300` | 缓存条目生存时间（TTL）。服务器在收到 `workspace/didChangeConfiguration` 时热切换容量与 TTL——无需重启。 |
-| `verum.lsp.cacheMaxEntries` | `1000` | 缓存容量。缩容时按最旧条目淘汰。 |
-| `verum.lsp.maxCounterexampleTraces` | `5` | 附加到反例上的最大执行轨迹步数。 |
-| `verum.lsp.trace.server` | `"off"` | `messages` / `verbose` 会将 LSP 通信报文转储到输出通道。 |
+| `verum.lsp.cacheTtlSeconds` | `300` | 缓存条目生存时间（`60`–`3600` s）。服务器在收到 `workspace/didChangeConfiguration` 时热切换容量与 TTL——无需重启。 |
+| `verum.lsp.cacheMaxEntries` | `1000` | 缓存容量（`100`–`10000`）。缩容时按最旧条目淘汰。 |
+| `verum.lsp.maxCounterexampleTraces` | `5` | 附加到反例上的最大执行轨迹步数（`1`–`20`）。 |
+| `verum.lsp.showBreakingFixes` | `true` | 包含可能会破坏现有调用方的快速修复建议。 |
+| `verum.lsp.trace.server` | `"off"` | `off` / `messages` / `verbose` 会将 LSP 通信报文转储到输出通道。 |
+
+:::note{title="扩展配置与 LSP 服务器初始化选项"}
+`verum lsp` 在 LSP `initializationOptions` 与 `workspace/didChangeConfiguration` 中
+还接受额外的服务端配置键——包括 `verificationEngine`（`"auto"` / `"fast"` / `"balanced"` / `"thorough"` / `"disabled"`）、
+`verificationTimeout`（亦接受 `smtTimeout` 作为别名）、`lint.{enabled, profile, binary}` 与 `fmt.{enabled, binary}`
+（参见 [LSP → 配置](/zh/docs/tooling/lsp#configuration)）。当前的 VS Code 扩展架构声明了上方的 `verum.lsp.smtTimeout`，
+但未声明 `verum.lsp.verificationEngine`、`verum.lsp.verificationTimeout`、`verum.lint.*` 或 `verum.fmt.*` 设置；
+在 VS Code 内部，这些服务端旋钮保持在 `verum lsp` 的默认值（`verificationEngine: "auto"`、`lint.enabled: true`、`fmt.enabled: true`）。
+:::
 
 ### CBGR {#cbgr}
 
 | 配置项 | 默认值 | 含义 |
 |---------|---------|---------|
-| `verum.cbgr.enableProfiling` | `false` | 启用 CBGR 每次解引用的性能剖析（目标每次检查 `< 15 ns`）。 |
-| `verum.cbgr.showOptimizationHints` | `false` | 可选开启的每个 `&` 引用内联提示——紧凑徽章（可提升为 `0ns`，CBGR Tier 0 为 `~1.5ns`，`&checked` / `&unsafe` 不显示）。类型位置（`fn f(p: &T)`）会跳过。默认关闭；悬停气泡已按需显示这些信息。 |
+| `verum.cbgr.enableProfiling` | `false` | 启用来自语言服务器的详细 CBGR 估算（目标每次检查 `< 15 ns`）。 |
+| `verum.cbgr.showOptimizationHints` | `false` | 可选开启的每个 `&` 引用内联提示，建议提升为 `&checked T`。默认关闭；悬停气泡已按需显示这些信息。 |
 
 ### 验证 {#verification}
 
 | 配置项 | 默认值 | 含义 |
 |---------|---------|---------|
 | `verum.verification.showCostWarnings` | `true` | 当单个验证义务超过慢速阈值时发出警告。 |
-| `verum.verification.slowThresholdMs` | `5000` | 慢速验证阈值。 |
+| `verum.verification.slowThresholdMs` | `5000` | 慢速验证阈值（`100`–`60000` ms）。 |
 
-### Lint 与格式化集成 {#lint-and-formatting-integration}
-
-| 配置项 | 默认值 | 含义 |
-|---------|---------|---------|
-| `verum.lint.enabled` | `true` | 在为已保存缓冲区发布诊断时运行 `verum lint`。 |
-| `verum.lint.profile` | `null` | 转发给 `verum lint` 的可选 `--profile NAME`。 |
-| `verum.lint.binary` | `null` | 用于 Lint 检查的 `verum` 二进制文件路径（`null` 表示从 `PATH` 解析）。 |
-| `verum.fmt.enabled` | `true` | 将 `verum fmt` 作为 `textDocument/formatting` 的权威格式化器（`false` 时回退到 LSP 内置格式化器）。 |
-| `verum.fmt.binary` | `null` | 用于格式化的 `verum` 二进制文件路径（`null` 表示从 `PATH` 解析）。 |
-
-### 代码透镜 / 格式化 / 调试 {#code-lens-formatting-debug}
+### 代码透镜、运行、格式化与调试 {#code-lens-run-formatting-and-debug}
 
 | 配置项 | 默认值 | 含义 |
 |---------|---------|---------|
 | `verum.codeLens.enable` | `true` | 所有代码透镜的总开关。 |
 | `verum.codeLens.showRunButton` | `true` | 在 `fn main` 上方显示 “▶ Run”。 |
 | `verum.codeLens.showTestButton` | `true` | 在 `@test fn` 上方显示 “▶ Test”。 |
-| `verum.codeLens.showReferences` | `true` | 在每个顶层符号上方显示引用计数。 |
-| `verum.formatting.enable` | `true` | 保存时格式化。 |
+| `verum.codeLens.showReferences` | `true` | 在顶层符号上方显示引用计数。 |
+| `verum.run.defaultArgs` | `[]` | 由 `Verum: Run Current File` 在 `--` 之后传入的默认命令行参数。 |
+| `verum.formatting.enable` | `true` | 启用通过 Verum 语言服务器执行的格式化（如需保存时自动格式化，请使用 `editor.formatOnSave`）。 |
 | `verum.semanticHighlighting.enable` | `true` | 在 TextMate 之上启用 LSP 语义词元。 |
 | `verum.debug.defaultTier` | `"interpreter"` | `interpreter`（VBC（Verum 字节码），完整单步与断点支持）或 `aot`（LLVM，断点能力受限）。 |
 | `verum.debug.dapServerPath` | `""` | 覆盖 DAP 服务器路径；留空时回退到 `verum.lsp.serverPath`。 |
@@ -218,7 +225,7 @@ ${verum.lsp.serverPath} lsp --transport stdio
 }
 ```
 
-`$verum` 问题匹配器会解析 `error[V####]: …` / `--> file.vr:L:C` 输出，并将其作为诊断信息呈现于“问题（Problems）”面板。
+`$verum` 问题匹配器会匹配形如 `(error|warning|info)[A-Z\d+]: …` 后跟 `--> file.vr:L:C` 的方括号诊断头部。由于当前 Verum CLI 使用尖括号格式化诊断代码（例如 `error<E400>: …`），任务输出匹配器仅会捕获带方括号的行；请使用“问题（Problems）”面板中的实时 LSP 诊断信息或扩展提供的可点击终端链接（`file.vr:L:C`）直接跳转到 CLI 错误位置。
 
 ## 故障排查 {#troubleshooting}
 
@@ -230,9 +237,9 @@ LSP 服务器未能启动。请查看 *Verum Language Server* 输出通道以获
 - `verum` 版本过旧，不支持你文件中的语法 —— 请从 [GitHub Releases](https://github.com/verum-lang/verum/releases) 重新下载二进制文件并替换 `/usr/local/bin/verum`。
 - 企业 VPN 重写证书 —— 与此无关；LSP 使用 stdio 通信。
 
-### 将 `verum.lsp.verificationEngine` 设为 `fast` 或 `disabled` 会跳过复杂精化 {#verum-lsp-verificationengine-set-to-fast-or-disabled-skips-complex-refinements}
+### 光标精化验证返回 `unknown` 或跳过复杂精化 {#cursor-refinement-validation-returns-unknown-or-skips-complex-refinements}
 
-这是预期行为——`fast` 会采用较小的验证预算以保证交互响应延迟，而 `disabled` 会关闭光标精化查询（返回 `unknown`）。日常精化检查建议使用 `auto` 或 `balanced`，在主动证明较难的验证义务时可使用 `thorough`。参见[验证 / SMT 路由](/zh/docs/verification/smt-routing)。
+当实时光标验证针对复杂精化返回 `unknown` 时，请将 `verum.lsp.validationMode` 从 `"quick"`（< 100 ms）提高至 `"thorough"`（< 1 s）或 `"complete"`，并调大 `verum.lsp.smtTimeout`（默认 `50` ms，最高 `1000` ms）。在直接配置 `verificationEngine` 的自定义 LSP 客户端中，请注意 `"fast"` 会使用较小的预算，而 `"disabled"` 会关闭工作线程查询（始终返回 `unknown`）。如需完整的求解器预算，请在 CLI 中运行 `verum verify`。参见[验证 / SMT 路由](/zh/docs/verification/smt-routing)。
 
 ### 输入时 `@verify(formal)` 验证义务超时 {#verify-formal-obligations-time-out-while-typing}
 
@@ -240,7 +247,7 @@ LSP 服务器未能启动。请查看 *Verum Language Server* 输出通道以获
 
 ### “Cannot promote: escape analysis could not prove safety” {#cannot-promote-escape-analysis-could-not-prove-safety}
 
-`Verum: Promote to &checked Reference` 会请求编译器将 CBGR 引用升级为零成本层级。如果逃逸分析无法证明该引用仅局限于栈上，则会拒绝提升。请改用 `Verum: Add Runtime Check (Result<T, E>)`，它会将解引用包装为可失败的结果。
+`Verum: Promote to &checked Reference` 会请求编译器将 CBGR 引用升级为零成本层级。如果逃逸分析无法证明该引用仅局限于栈上，则会拒绝提升。当系统为该引用提供了运行时检查回退方案时，请改用 `Verum: Show Quick Fixes` 插入相应的运行时检查回退。
 
 ## 另请参阅 {#see-also}
 

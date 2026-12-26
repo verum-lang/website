@@ -3,7 +3,7 @@ title: "Разделение состояния между задачами"
 description: "Mutex, RwLock, акторы, каналы — выбираем правильный инструмент."
 locale: "ru"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "eb80ba32107fd026"
+canonicalSha256: "444b1df056ebd630"
 slug: "/ru/docs/cookbook/shared-state"
 ---
 
@@ -180,7 +180,7 @@ implement ActorHandle {
 ```verum
 // НЕ ДЕЛАЙТЕ ТАК
 let mut guard = mu.lock().unwrap();
-let response = Http.get(url).await?;     // блокирует вызывающих на всё время await!
+let response = fetch_remote(&url).await?;     // блокирует вызывающих на всё время await!
 guard.commit(response);
 ```
 
@@ -191,7 +191,7 @@ let req = {
     let g = mu.lock().unwrap();
     g.build_request()
 };
-let response = Http.get(req.url).await?;
+let response = fetch_remote(&req.url).await?;
 {
     let mut g = mu.lock().unwrap();
     g.commit(response);

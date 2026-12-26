@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id 与 spiffe.svid 位于 Ring 5（domain）；spiffe.workload_api 位于 Ring 5.5（integration-client）。core-tests/security/spiffe/id 在清单中尚未验证，且 Workload API 调用需要运行中的 SPIRE Agent 套接字。"
 locale: "zh"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "bee26690db8aaada"
+canonicalSha256: "79354c6170c9027d"
 slug: "/zh/docs/stdlib/security/spiffe"
 ---
 
@@ -57,7 +57,7 @@ SPIFFE 通过以下组件解决这一问题：
 | `svid.vr` | `X509Svid`、`JwtSvid`、信任束 — 带类型的凭据 + 验证器状态 |
 | `workload_api.vr` | SPIRE Workload API 客户端 — 获取 SVID、流式接收轮换更新 |
 
-此外还有一个更高层的 Weft 中间件（[`net/weft/spiffe.vr`](/zh/docs/stdlib/net/weft/overview) — 不在此子树中），将它们封装为 HTTP 认证层。
+此外还有一个更高层的 Weft 中间件（[`core.net.weft.spiffe`](/zh/docs/stdlib/net/weft/spiffe) — 不在此子树中），将这些类型封装在 `SpiffeAuthLayer<P>` 中，并为 JWT-SVID（`validate_jwt_svid` / `validate_jwt_svid_at`）与 X.509-SVID（`validate_x509_svid` / `validate_x509_svid_at`）提供 Ring 5 纯 Verum 密码学验证器。
 
 ---
 
@@ -198,6 +198,40 @@ public type X509BundleSet is {
 ```
 
 使用场景 — **在证书 SAN 中携带 SPIFFE 身份的双向 TLS**。TLS 握手的客户端证书是一个 `X509Svid`；服务端根据其 `X509BundleSet` 验证它。对等方身份 = 已验证证书中的 SPIFFE URI SAN。
+
+#### 用于 SPIFFE 验证的 X.509 证书辅助方法（`core.security.x509`） {#x-509-certificate-helpers-for-spiffe-verification-core-security-x509}
+
+`core.security.x509.certificate` 中的 `X509Certificate`（由 `core.security.x509` 重导出）暴露了两个高层访问器，在 SPIFFE X.509-SVID 验证期间与 `is_ca()` 以及 RFC 5280 §6.1 路径验证配合使用：
+
+| 方法 | 签名 | 语义 |
+| --- | --- | --- |
+| `allows_client_auth` | `public fn allows_client_auth(&self) -> Bool` | 当 `extendedKeyUsage` 扩展不存在（宽容模式）或包含 `ExtKeyUsagePurpose.ClientAuth` / `ExtKeyUsagePurpose.AnyPurpose` 时返回 `true`。 |
+| `uri_sans` | `public fn uri_sans(&self) -> List<Text>` | 返回所有 `uniformResourceIdentifier`（`GeneralName.Uri`）主体备用名称（RFC 5280 §4.2.1.6）。SPIFFE X.509-SVID 叶证书必须且仅能包含一个编码了合法 `SpiffeId` 的 URI SAN。 |
+
+```verum
+mount core.security.x509.{parse_certificate};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn inspect_svid_leaf(leaf_der: &[Byte]) -> Result<SpiffeId, Text> {
+    let cert = match parse_certificate(leaf_der) {
+        Result.Ok(c)  => c,
+        Result.Err(e) => return Result.Err(f"bad certificate DER: {e}"),
+    };
+    if cert.is_ca() || !cert.allows_client_auth() {
+        return Result.Err("leaf certificate is not eligible for SPIFFE clientAuth");
+    }
+    let uris = cert.uri_sans();
+    if uris.len() != 1 {
+        return Result.Err("X.509-SVID leaf must contain exactly one URI SAN");
+    }
+    match SpiffeId.parse(&uris[0]) {
+        Result.Ok(id) => Result.Ok(id),
+        Result.Err(e) => Result.Err(f"invalid SPIFFE URI SAN: {e}"),
+    }
+}
+```
+
+有关完整的信任束验证——将 `allows_client_auth()`、`uri_sans()`、信任域绑定与 RFC 5280 §6.1 `build_paths` / `validate_path` 结合使用——请参阅 [`core.net.weft.spiffe`](/zh/docs/stdlib/net/weft/spiffe)。
 
 ### `JwtSvid` — 基于令牌 {#jwtsvid-token-based}
 
@@ -383,7 +417,7 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), Workload
 }
 ```
 
-这正是 [`net/weft/spiffe.vr`](/zh/docs/stdlib/net/weft/overview) 中 `SpiffeAuthLayer` 和 `SpiffeClientTransport` 背后的模式 — 它们在后台管理 SVID 流，并将新鲜的凭据交给 TLS 栈。
+将此轮换流与 `TrustBundleProvider` 实现配对，即可接入 [`core.net.weft.spiffe`](/zh/docs/stdlib/net/weft/spiffe) 的 `SpiffeAuthLayer`，从而使传入请求能够持续针对刷新后的 JWT 与 X.509 信任束进行验证。
 
 ---
 
@@ -465,7 +499,7 @@ SVID 过期时间是绝对时间。时钟严重偏移的工作负载要么会继
 
 - 它不负责运行 SPIRE。你需要自行部署 SPIRE — 包括 Server（签发 SVID）、Agent（本模块通信的本地套接字）以及 Attestor（Agent 用来验证连接进程身份的机制）。
 - 它不负责管理信任束分发。信任束来自 SPIRE Agent（同一个 Workload API），而信任束联邦由服务端层面处理。
-- 它不能替代高层代码中的标准 TLS 证书验证 — 应将其用作 `TlsConfig` 的凭据来源，而非独立的验证器。
+- `core.security.spiffe` 提供身份标识、SVID、信任束与 Workload API 客户端类型；针对 HTTP 与 mTLS 工作负载的密码学 SVID 验证位于基于 `core.security.jwt` 与 `core.security.x509` 构建的 [`core.net.weft.spiffe`](/zh/docs/stdlib/net/weft/spiffe)（`validate_jwt_svid` / `validate_jwt_svid_at` 与 `validate_x509_svid` / `validate_x509_svid_at`）。
 
 ---
 
@@ -480,7 +514,7 @@ SVID 过期时间是绝对时间。时钟严重偏移的工作负载要么会继
 
 ## 相关模块 {#related-modules}
 
-- [`net.weft.spiffe`](/zh/docs/stdlib/net/weft/spiffe) — 封装这些类型以实现按请求 SPIFFE 认证的 HTTP 中间件。
+- [`core.net.weft.spiffe`](/zh/docs/stdlib/net/weft/spiffe) — Weft HTTP 中间件（`SpiffeAuthLayer`）以及 Ring 5 纯 Verum JWT-SVID（`validate_jwt_svid` / `validate_jwt_svid_at`）与 X.509-SVID（`validate_x509_svid` / `validate_x509_svid_at`）密码学验证器。
 - [`core.net.tls`](/zh/docs/stdlib/net/tls/) — 将 `X509Svid` 用作身份证书，将 `X509BundleSet` 用作信任根。
 - [`core.security.secrets`](/zh/docs/stdlib/security/secrets) — 如果你除了身份之外还需要密钥（例如数据库密码），请从密钥存储中获取。
 

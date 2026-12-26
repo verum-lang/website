@@ -4,7 +4,7 @@ title: FAQ
 description: インストール前に気になる疑問への回答集。
 locale: "ja"
 canonicalId: "guides/faq"
-canonicalSha256: "447b7e531c7b521b"
+canonicalSha256: "3ce12e93edbaab4b"
 slug: "/ja/docs/guides/faq"
 ---
 
@@ -14,27 +14,27 @@ slug: "/ja/docs/guides/faq"
 
 ### 現在の安定性はどの程度ですか？ {#what-is-the-current-stability}
 
-ドキュメント化された機能セット（篩型、依存型、Cubical HoTT、SMT 検証、VBC（Verum バイトコード）インタプリタ、LLVM AOT）はすべて実装・テストされており、単一の `verum` バイナリとして提供されています。
-1,507 件中 1,506 件の適合性チェックに合格しています（99.93 %）。新しい機能（Cubical 正規化や MLIR GPU）の周辺には荒削りな部分が残っています。
+ドキュメント化されたコア機能セット（篩型、依存型、Cubical HoTT、SMT 検証、VBC（Verum バイトコード）インタプリタ、LLVM AOT）はすべて実装されており、適合性スイートで検証されたうえで単一の `verum` バイナリとして提供されています。新しい機能（Cubical 正規化や MLIR GPU）の周辺には荒削りな部分が残っています。
 アーリーアダプターとしての試行錯誤が伴うことをご了承ください。
 
 ### 実行速度はどのくらいですか？ {#how-fast-is-it}
 
 LLVM-AOT ビルドでは **ネイティブ C と同等の性能水準（1×）** を維持しており、同等を下回るワークロードは許容される範囲ではなく、解消すべき不具合として扱われます。
-[CBGR（ケイパビリティ付き世代参照）モデル](/ja/docs/language/cbgr) は、昇格されなかった参照外しに対して 1.2〜1.7 ns（`production_targets` ベンチマークでの実測値、設計目標の 15 ns 以下を大きく下回る値）のオーバーヘッドを加えます。ほとんどのコードでは目に見えませんが、タイトなループ内では計測可能になります（もっとも、通常はエスケープ解析によってその場でも除去されます）。
+[CBGR（ケイパビリティ付き世代参照）モデル](/ja/docs/language/cbgr) は、昇格されなかった Tier-0 参照外しに対して **15 ns 未満** の設計目標を掲げており、ほとんどのコードでは目に見えず、エスケープ解析が参照を `&checked T` へ昇格させた箇所では完全に除去（`0 ns`）されます。
 
 ### 組み込み・ベアメタル開発に使えますか？ {#can-i-use-it-for-embedded-bare-metal-work}
 
-はい。`verum.toml` では `runtime = "embedded"`（スタックアロケータ、ヒープなし）および `runtime = "no_runtime"`（カーネル / ブートローダー向け）をサポートしています。生成された AOT プログラムは、Linux/FreeBSD では直接システムコールを、macOS では libSystem を、Windows では kernel32/ntdll を、組み込みターゲットではベアメタル機構を必要とします。
+はい。標準ライブラリはフリースタンディングおよび最小ターゲットを `@cfg(runtime = "embedded")`（スタックのみ、ヒープなし）と `@cfg(runtime = "none")`（ランタイムなし、`core/sys/no_runtime.vr`）で分離しています。`verum.toml` では `[runtime]` が `runtime = "..."` という文字列キーを取るのではなくランタイムの振る舞い（`cbgr_mode`、`async_scheduler`、`heap_policy` など）を設定します — 正確なプロファイル一覧と現在の CLI セレクタの制限については [ランタイムティアとプロファイル](/ja/docs/architecture/runtime-tiers#axis-3-runtime-profiles) を参照してください。
+生成された AOT プログラムは、Linux/FreeBSD では直接システムコールを、macOS では libSystem を、Windows では kernel32/ntdll を、組み込みターゲットではベアメタル機構を必要とします。
 ネイティブ実装のギャップがまだ残っているため、フリースタンディング環境へのデプロイに成果物を利用する前に [AOT libc 非依存ステータス](/ja/docs/architecture/no-libc-architecture) を確認してください。ホスト CLI とインタプリタには別途クリーン OS 互換性要件があり、libc を使用する場合があります。
 
 ### ガベージコレクションはありますか？ {#does-it-have-garbage-collection}
 
-ありません。メモリモデルは CBGR であり、一意所有権（`Heap<T>`）、アトミック参照カウントによる共有（`Shared<T>`）、そして参照外し時に世代カウンタを検査する（1.2〜1.7 ns）借用参照（`&T`）で構成されます。GC による停止時間（ポーズ）はありません。
+ありません。メモリモデルは CBGR であり、一意所有権（`Heap<T>`）、アトミック参照カウントによる共有（`Shared<T>`）、そして参照外し時に世代カウンタを検査する（`< 15 ns` 設計目標、エスケープ解析による昇格時は `0 ns`）借用参照（`&T`）で構成されます。GC による停止時間（ポーズ）はありません。
 
 ### 非同期処理（async）はどうなっていますか？ {#what-about-async}
 
-第一級機能として組み込まれています。`async fn`、`.await`、ワークスティーリングエグゼキュータ、非同期チャネル / ミューテックス / リードライトロック、`nursery` による構造化並行性、キーワード式としての `select` を備えています。詳細は [async](/ja/docs/stdlib/async) を参照してください。
+第一級機能として組み込まれています。`async fn`、`.await`、ワークスティーリングエグゼキュータ、非同期チャネル・ブロードキャスト・セマフォ、`nursery` による構造化並行性、キーワード式としての `select` を備えています（`core.sync` の同期型 `Mutex` および `RwLock` も併設されています）。詳細は [async](/ja/docs/stdlib/async) を参照してください。
 
 ### Windows / macOS / Linux で動作しますか？ {#does-it-work-on-windows-macos-linux}
 
@@ -61,7 +61,7 @@ LLVM-AOT ビルドでは **ネイティブ C と同等の性能水準（1×）**
 
 ### ソルバがタイムアウトした場合はどうなりますか？ {#what-happens-when-the-solver-times-out}
 
-デフォルトでは 1 つの証明義務あたり 5 秒です。タイムアウト時はフォールバックとして別のソルバで再試行します。`verum.toml` の `[verify]` における `solver_timeout_ms` や、モジュール単位の `[verify.modules."my.module"]` オーバーライドで設定可能です。
+デフォルトでは 1 つの証明義務あたり 10 秒（`solver_timeout_ms = 10000`）です。タイムアウト時はフォールバックとして別のソルバで再試行します。`verum.toml` の `[verify]` における `solver_timeout_ms` や、モジュール単位の `[verify.modules."my.module"]` オーバーライドで設定可能です。
 
 ### 外部ライブラリの証明を再検証せずに検査できますか？ {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 
@@ -80,12 +80,12 @@ LLVM-AOT ビルドでは **ネイティブ C と同等の性能水準（1×）**
 それが主な用途です。
 
 ```verum
-type Port     is Int  { 1 <= self && self <= 65535 };
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type NonEmpty is List { self.len() > 0 };
+type Port        is Int     { 1 <= self && self <= 65535 };
+type AsciiToken  is Text    { self.len() > 0 && self.is_ascii() };
+type NonEmpty<T> is List<T> { self.len() > 0 };
 ```
 
-[篩型パターン](/ja/docs/cookbook/refinements) を参照してください。
+メールアドレスなどの本格的な正規表現フォーマットについては、境界で `core.text.regex.Regex.new` を用いて検証し、結果をニュータイプにラップしてください。[篩型パターン](/ja/docs/cookbook/refinements) を参照してください。
 
 ### `List<T>` と `Vec<T>` の違いは何ですか？ {#what-s-the-difference-between-list-and-vec}
 
@@ -159,12 +159,12 @@ LSP 3.17 に完全対応しています。VS Code 拡張（[Verum for VS Code](h
 
 ### なぜ参照に 3 つのティアがあるのですか？ {#why-three-reference-tiers}
 
-単一のティアだけでは、常にチェックコストを払う（1.2〜1.7 ns — 小さいもののホットループでは無償ではない）か、常にゼロコストにする（デフォルトとしては危険すぎる）かの二択になってしまうからです。
+単一のティアだけでは、常にチェックコストを払う（`< 15 ns` 設計目標 — 小さいもののホットループでは無償ではない）か、常にゼロコストにする（デフォルトとしては危険すぎる）かの二択になってしまうからです。
 エスケープ解析が安全性が証明可能な場合に `&T` を `&checked T` へ自動昇格させるため、人間は書きやすさを保ったまま、作業をコンパイラに任せられます。
 
 ### マクロに `!` ではなく `@` を使うのはなぜですか？ {#why-not-for-macros}
 
-Rust と異なり Verum では `!` が論理否定（NOT）であり、マクロ引数を位置ベースで渡す構文も存在しないためです。`@` プレフィックスは他のコンパイル時構文（`@derive`、`@cfg`、`@verify`、およびユーザー定義マクロ `@sql_query`）と一貫しています。
+`!` は論理否定（NOT）および never 型のために予約されているため、Verum ではコンパイル時構文（`@derive`、`@cfg`、`@verify`、および `@sql_query` などのユーザー定義マクロ）に一貫して `@` プレフィックスを使用し、一方で `print(...)` や `assert(...)` のような組み込み操作は通常の関数、`f"..."` はフォーマットリテラルとなっています。
 
 ### パッケージマネージャを `cog` と名付けたのはなぜですか？ {#why-name-the-package-manager-cog}
 

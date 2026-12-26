@@ -4,7 +4,7 @@ title: Une structure de données vérifiée
 description: "Implémenter une liste triée — et prouver l'invariant de tri par SMT."
 locale: "fr"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "496cb43a04995bb3"
+canonicalSha256: "d1ce9a8a295488c7"
 slug: "/fr/docs/tutorials/verified-data-structure"
 ---
 
@@ -39,14 +39,14 @@ compilateur exige que toute valeur de ce type satisfasse `is_sorted`.
 ## 2. Construction {#2-construction}
 
 ```verum
-fn empty<T: Ord>() -> SortedList<T>
+public fn empty<T: Ord>() -> SortedList<T>
     where ensures is_sorted(result)
 {
     // Vrai par vacuité : une liste vide n'a aucune paire adjacente.
     List.new()
 }
 
-fn singleton<T: Ord>(x: T) -> SortedList<T>
+public fn singleton<T: Ord>(x: T) -> SortedList<T>
     where ensures is_sorted(result)
 {
     [x]
@@ -54,7 +54,7 @@ fn singleton<T: Ord>(x: T) -> SortedList<T>
 ```
 
 Le compilateur vérifie les deux clauses `ensures`. Les quantificateurs vacueux
-se déchargent immédiatement — la première preuve prend environ 8 ms au solveur.
+se déchargent immédiatement.
 
 ## 3. Insertion {#3-insertion}
 
@@ -63,7 +63,7 @@ position préserve le tri.
 
 ```verum
 @verify(formal)
-fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
+public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == xs.len() + 1
 {
@@ -91,7 +91,7 @@ Le backend SMT l'obtient grâce à :
 
 ```verum
 @verify(formal)
-fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
+public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
     where ensures is_sorted(result.0),
           ensures result.0.len() == xs.len() - 1
@@ -110,7 +110,7 @@ le solveur prouve que supprimer un élément préserve le tri
 
 ```verum
 @verify(formal)
-fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
+public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == a.len() + b.len()
 {
@@ -136,14 +136,24 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
         }
     }
     while i < a.len()
+        invariant 0 <= i && i <= a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant i == a.len() || j == b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in i..a.len(). out[k] <= a[m]
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases a.len() - i
     {
         out.push(a[i]);
         i += 1;
     }
     while j < b.len()
+        invariant i == a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases b.len() - j
     {
         out.push(b[j]);
@@ -153,67 +163,92 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
 }
 ```
 
-Les invariants constituent le vrai travail. Chaque ligne encode :
-1. Les indices de boucle sont dans les bornes.
-2. La longueur de la sortie est la somme des indices consommés.
+Les invariants constituent le vrai travail. Chaque boucle porte les faits
+inductifs nécessaires pour préserver à la fois `is_sorted(&out)` et
+`out.len() == i + j` :
+1. Les indices de boucle restent dans les bornes (`0 <= i <= a.len()`,
+   `0 <= j <= b.len()`), et une fois la boucle principale terminée, au moins
+   une entrée est épuisée (`i == a.len() || j == b.len()`).
+2. La longueur de la sortie est égale à la somme des indices consommés
+   (`out.len() == i + j`).
 3. La sortie est triée jusqu'ici.
 4. Chaque élément de la sortie est ≤ à chaque élément non encore consommé
-   de `a`.
-5. De même pour `b`.
+   de `a` (et de `b` tant qu'il peut rester des éléments dans `b`).
 
-Avec ces cinq invariants, le solveur peut décharger la postcondition.
-Sans (4) et (5), il ne le peut pas — l'ajout du dernier élément laisserait
-une adjacence non prouvée.
+Les deux boucles de queue doivent elles aussi préserver les invariants de
+longueur et de borne supérieure — sans elles, le solveur ne peut ni décharger
+`result.len() == a.len() + b.len()` ni prouver que chaque élément ajouté en
+queue reste ≥ au maximum précédent de `out`.
 
 ## 6. Tests {#6-tests}
 
+`verum test` découvre les fonctions de premier niveau `@test` et `@property`
+dans les fichiers `.vr` situés sous `tests/`. Créez `tests/sorted_list_test.vr` :
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.*;
+// tests/sorted_list_test.vr
+mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
-    @test
-    fn insert_preserves_sort() {
-        let xs: SortedList<Int> = empty();
-        let xs = insert(xs, 3);
-        let xs = insert(xs, 1);
-        let xs = insert(xs, 2);
-        assert(is_sorted(&xs));
-        assert_eq(xs, [1, 2, 3]);
-    }
+@test
+fn insert_preserves_sort() {
+    let xs: SortedList<Int> = empty();
+    let xs = insert(xs, 3);
+    let xs = insert(xs, 1);
+    let xs = insert(xs, 2);
+    assert(is_sorted(&xs));
+    assert_eq(xs, [1, 2, 3]);
+}
 
-    @test
-    fn merge_produces_sorted() {
-        let a: SortedList<Int> = [1, 3, 5];
-        let b: SortedList<Int> = [2, 4, 6];
-        let c = merge(a, b);
-        assert_eq(c, [1, 2, 3, 4, 5, 6]);
-    }
+@test
+fn merge_produces_sorted() {
+    let a: SortedList<Int> = [1, 3, 5];
+    let b: SortedList<Int> = [2, 4, 6];
+    let c = merge(a, b);
+    assert_eq(c, [1, 2, 3, 4, 5, 6]);
+}
 
-    @property
-    fn insert_preserves_sort_forall(xs: SortedList<Int>, x: Int) {
-        let ys = insert(xs.clone(), x);
-        assert(is_sorted(&ys));
-        assert_eq(ys.len(), xs.len() + 1);
-    }
+@property
+fn insert_preserves_sort_forall(raw: List<Int>, x: Int) {
+    let xs: SortedList<Int> = raw.sorted();
+    let ys = insert(xs.clone(), x);
+    assert(is_sorted(&ys));
+    assert_eq(ys.len(), xs.len() + 1);
 }
 ```
 
-Les tests par propriétés sont particulièrement précieux pour le code typé par raffinement —
-ils valident les preuves du solveur face à des entrées aléatoires.
+Notez que `insert_preserves_sort_forall` génère une `List<Int>` ordinaire et
+la trie avant d'appeler `insert`. L'exécuteur `@property` dérive
+automatiquement des générateurs bornés pour les raffinements numériques `Int`
+(tels que `Int{ it >= 0 && it <= 100 }`), tandis que les prédicats structurels
+sur les collections comme `is_sorted(self)` se replient sur une génération sans
+contrainte s'ils sont placés directement sur le paramètre — construire une
+`SortedList<Int>` valide à partir d'une `List<Int>` générée garantit que chaque
+cas échantillonné satisfait la précondition et se réduit proprement.
 
 ## 7. Exécution {#7-run}
 
+Exécutez la vérification formelle avec `verum verify`, et exécutez les tests
+unitaires et par propriétés avec `verum test` :
+
 ```bash
+$ verum verify
+   [verify] sorted_list.empty      ✓ (formal)
+   [verify] sorted_list.singleton  ✓ (formal)
+   [verify] sorted_list.insert     ✓ (formal)
+   [verify] sorted_list.remove_at  ✓ (formal)
+   [verify] sorted_list.merge      ✓ (formal)
+
 $ verum test
-   [verify] SortedList.insert      ✓ (formal,  14 ms)
-   [verify] SortedList.remove_at   ✓ (formal,   9 ms)
-   [verify] SortedList.merge       ✓ (formal, 210 ms)
-   test tests.insert_preserves_sort          ... ok
-   test tests.merge_produces_sorted          ... ok
-   test tests.insert_preserves_sort_forall   ... ok (100 cases)
-   all 3 tests passed
+running 3 tests (tier=aot, threads=2)
+test sorted_list_test::insert_preserves_sort         ... ok
+test sorted_list_test::merge_produces_sorted         ... ok
+test sorted_list_test::insert_preserves_sort_forall  ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 3 total
 ```
+
+Par défaut, `@property` exécute 256 cas générés (configurable via
+`[test].proptest_cases` dans `verum.toml` ou `@property(runs = ...)`).
 
 ## Dépannage {#troubleshooting}
 

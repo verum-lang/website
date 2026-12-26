@@ -5,7 +5,7 @@ description: "Verum 侧的自举规则描述、其清单，以及审计策略与
 slug: "/zh/docs/verification/kernel-v0"
 locale: "zh"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "db0f07c57e84b569"
+canonicalSha256: "e7fce2c2b8d8a1f3"
 ---
 
 # `kernel_v0` — Verum 的自举元理论 {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -53,7 +53,7 @@ Verum 侧规则描述 → 自举清单与引文
 
 | 组件 | 信任贡献 |
 |---|---|
-| `proof_checker` 模块 | 扩展 CoC 检查器（带宇宙多态的 Π/Σ/Id）— 13 条规则，双向 `infer` + `check` |
+| `proof_checker` 模块 | 扩展 CoC 检查器（支持 Π/Σ/Id、一阶索引归纳类型以及带宇宙多态的透明局部定义）— 17 条规则，双向 `infer` + `check` |
 | `kernel_v0/` Verum 源码 | 可人工审计的 10 规则镜像；每条规则一个文件加上可靠性引理 |
 | 清单验证器 | 结构化类型检查 + 清单审计洁净度 + 元可靠性足迹 + 按规则的严格内在分发 |
 
@@ -73,7 +73,7 @@ Verum 侧的描述使判断和义务在语言内部变得可检查。完整的�
 
 ## 5. 文件布局 {#5-the-file-layout}
 
-```
+```text
 core/verify/kernel_v0/
 ├── README.md                 ← 架构概览
 ├── mod.vr                    ← 模块聚合器
@@ -82,7 +82,6 @@ core/verify/kernel_v0/
 ├── judgment.vr               ← Γ ⊢ t : T 判断（良类型性）
 ├── soundness.vr              ← 顶层可靠性引理
 ├── rules/
-│   ├── mod.vr                ← 规则聚合器
 │   ├── k_var.vr              ← K-Var
 │   ├── k_univ.vr             ← K-Univ
 │   ├── k_pi_form.vr          ← K-Pi-Form
@@ -94,6 +93,7 @@ core/verify/kernel_v0/
 │   ├── k_fwax.vr             ← K-FwAx
 │   └── k_pos.vr              ← K-Pos
 └── lemmas/
+    ├── README.md             ← 引理概览
     ├── mod.vr                ← 引理聚合器
     ├── beta.vr               ← β-合流性（Newman 引理）
     ├── eta.vr                ← η-合流性

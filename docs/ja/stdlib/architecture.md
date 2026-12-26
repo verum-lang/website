@@ -5,7 +5,7 @@ description: "ATS-V アーキテクチャ型システムライブラリ — 正�
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "f9aa41ca948c65fd"
+canonicalSha256: "59f8bbf8112d29f9"
 slug: "/ja/docs/stdlib/architecture"
 ---
 
@@ -70,7 +70,7 @@ fn check_arch_invariants() {
 
 ### 強制スコープ {#enforcement-scope}
 
-- **標準ライブラリカバレッジゲート:** `crates/verum_kernel/tests/k_arch_v_alignment.rs` の両側整合性テスト `pin_universal_arch_module_coverage_in_core` は、`core/` 配下の `.vr` ファイルを走査し、`module core;` または `module core.<path>;` のファイルヘッダを持つすべてのファイルを検査します。各モジュール境界には、有効にパースされた単一の `@arch_module(...)` 宣言が必要です。
+- **標準ライブラリカバレッジゲート:** `core/` 全体にわたる `@arch_module(...)` アテステーションカバレッジは完全であり、`module core;` または `module core.<path>;` ファイルヘッダを持つすべての `.vr` ファイルは有効にパースされた単一の `@arch_module(...)` モジュール境界を宣言しており、これは `crates/verum_kernel/tests/k_arch_v_alignment.rs` の両側整合性テスト `pin_universal_arch_module_coverage_in_core` によって継続的に強制されています。
 - **除外または拒否されるもの:** `module core...;` ヘッダを持たないファイルは、その標準ライブラリカバレッジゲートでは検査されません。`@arch_module` に言及するコメント、関数に付与された属性、およびインライン子モジュールに付与された属性はファイルレベルの宣言とはみなされません。同一モジュール境界に対する重複した `@arch_module(...)` 属性、または 1 つの属性内でのフィールド名の重複は、重複宣言として拒否されます。
 - **未アノテーションのユーザーモジュール:** コンパイル時、`@arch_module(...)` 宣言を持たないモジュールには `shape_default_for_unannotated()` が付与され、ソフトモード（`strict: false`）で空虚にチェックをパスします。
 - **チェックの範囲:** カバレッジゲートは属性の存在と引数構文を検証するものであり、モジュールのアーキテクチャ解析における機能的正しさや完全性を保証するものではありません。
@@ -142,7 +142,7 @@ module core.sys.windows.winerror;
 
 ### `ArchParseError` {#archparseerror}
 
-`core.architecture.parse` は 5 バリアントの `ArchParseError` 列挙型および `arch_parse_error_tag(e: ArchParseError) -> Text` を公開します。
+`core.architecture.parse` は、`Display`、`Debug`、`PartialEq`、および `Eq` を実装する 5 バリアントの `ArchParseError` 列挙型とともに、`arch_parse_error_tag(e: ArchParseError) -> Text` を公開します：
 
 | バリアント | `arch_parse_error_tag` | 発生条件 |
 | --- | --- | --- |

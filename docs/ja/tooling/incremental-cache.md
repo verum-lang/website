@@ -4,7 +4,7 @@ title: インクリメンタル検証キャッシュ
 description: "Verum ドキュメント：インクリメンタル検証キャッシュ。"
 locale: "ja"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "cf7c9756406682a0"
+canonicalSha256: "ce480252f48fc8d5"
 slug: "/ja/docs/tooling/incremental-cache"
 ---
 
@@ -29,7 +29,7 @@ ClosureFingerprint = blake3(
 
 - 定理のシグネチャが変更された場合（名前の変更、`requires` 句の追加、戻り値型の変更など）。
 - 証明本体が変更された場合（タクティックの追加、`apply` 対象の差し替えなど）。
-- 推移的な `@framework("…","…")` 引用集合が変更された場合（ハッシュ化の前にソートと重複排除が適用されるため、順序は影響しません）。
+- 推移的な `@framework(name, "citation")` 引用集合が変更された場合（ハッシュ化の前にソートと重複排除が適用されるため、順序は影響しません）。
 - **カーネルバージョンが変更された場合。** カーネルルールに何らかの変更があると固定されたカーネルバージョンが変わり、信頼境界が移動したことになるため、すべてのキャッシュが無条件に無効化されます。
 
 キャッシュルックアップは型付きの **決定（decision）** を返します。
@@ -71,15 +71,7 @@ Theorem verification: 142/142 verified, 0 failed, 0 axioms
 Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 ```
 
-`verum.toml` の `[verify]` ブロックでもキャッシュを設定できます。
-
-```toml
-[verify]
-closure_cache_enabled = true
-closure_cache_root = "/nfs/verum-cache/main"
-```
-
-CLI フラグは常にマニフェスト設定を上書きします。
+クロージャキャッシュは CLI フラグ（`verum verify` の `--closure-cache` と `--closure-cache-root`、および `verum cache-closure` の `--root`）で設定します。`verum.toml` の `[verify]` セクションには `closure_cache_*` キーは**存在せず**、その `cache_dir`、`cache_max_size`、`cache_ttl`、`distributed_cache`、および `distributed_cache_trust` キーは別の汎用検証キャッシュを設定します（[リファレンス → verum.toml](/ja/docs/reference/verum-toml) を参照）。
 
 ## サブコマンドリファレンス {#subcommand-reference}
 
@@ -202,7 +194,7 @@ JSON ファイルの構造は次のとおりです。
     "body_hash":      "a04c8d…",
     "citations_hash": "21f4e3…"
   },
-  "verdict": { "Ok": { "elapsed_ms": 142 } },
+  "verdict": { "Ok": { "elapsed_ms": 142, "admitted": false } },
   "recorded_at": 1714478400
 }
 ```
@@ -222,7 +214,7 @@ verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 ```
 
-この共有ルートパターンは、POSIX スタイルのファイルロックをサポートするあらゆるストレージバックエンド（NFS、ZFS、EFS）で動作します。S3 / GCS 対応アダプタは将来追加予定であり、クライアント側の変更なしに同じフラグで利用できるようになります。
+この共有ルートパターンは、POSIX ディレクトリを公開するあらゆるストレージバックエンド（ローカルディスク、NFS、ZFS、EFS）で動作します。オブジェクトストレージや Redis ベースの検証キャッシュには、別の `verum verify --distributed-cache URL`（`[verify].distributed_cache`）キャッシュレイヤーを使用してください。
 
 ## キャッシュ無効化ポリシー {#cache-invalidation-policies}
 

@@ -4,7 +4,7 @@ title: 一个服务，用遍核心特性
 description: 用 Verum 独有而大多数语言不具备的特性构建软件包注册表——每项特性都立足于一条真实规则。
 locale: "zh"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "9de46e245b328168"
+canonicalSha256: "2a47cf1b54d0705f"
 slug: "/zh/docs/guides/one-service-every-feature"
 ---
 
@@ -12,7 +12,7 @@ slug: "/zh/docs/guides/one-service-every-feature"
 
 软件包注册表是展示 Verum 适用场景的绝佳示例。它具备一系列重要且易于表述的业务规则：已发布的版本号绝不倒退、上传令牌只能消费一次、审计签名必须被记录、时间是显式输入而非隐含环境事实。下文的每一条规则都在类型系统中表达或由编译器证明，并且每一节都说明了替代方案会付出何种代价。
 
-这里没有任何空想——所有代码均可编译并运行。
+这里没有任何空想——下方的代码片段节选自一个已编译且可运行的软件包注册表服务，略去了与所展示特性无关的存储与辅助样板代码。
 
 ## 不变量存在于类型之中 {#the-invariant-lives-in-the-type}
 
@@ -115,7 +115,7 @@ pure fn c() -> Int { spawn { 1 }; 2 }        E503 … side effects: Spawns
 pure fn d(x: &mut Int) -> Int { *x = 1; 1 }  E503 … side effects: Mutates
 ```
 
-注意什么情况*不会*被拒绝：`pure fn` 可以对其自身的局部变量赋值。一个向 `let mut acc` 累积结果的循环与由它改写而来的折叠（fold）同样纯净，因为没有任何调用方能观测到该局部变更。该属性追踪的是可观测的效应，而非语法形式。
+注意什么情况*不会*被拒绝：`pure fn` 可以对其自身的局部变量赋值。一个向 `let mut acc` 累积结果的循环与由它改写而来的折叠（fold）同样纯净，因为没有任何调用方能观测到该局部变更。计算属性追踪的是可观测的副作用，而非语法上的可变性。
 
 在 Haskell 中，这种分层需要借助 monad transformer 手动拼装。而在 Verum 中，它会被自动推导，且注解会与推导结果相互核验。
 
@@ -203,6 +203,8 @@ theorem minor_outranks_any_patch(major: Int, minor: Int, patch: Int)
 Verum 将其变为每次引用各自决策，并附带安全的默认选项：
 
 ```verum
+type Blob is { name: Text, size: Int };
+
 // Tier 0 —— 无需额外注解，引用带有代际检查
 pure fn describe(b: &Blob) -> Text { b.name }
 
@@ -220,7 +222,7 @@ pure fn size_of(b: &checked Blob) -> Int { b.size }
 
 ```verum
 fn leak() -> &checked Blob {
-    let local = Blob { size: 1 };
+    let local = Blob { name: "pkg", size: 1 };
     &checked local        // error<E312>: `local` does not live long enough
 }
 ```

@@ -4,7 +4,7 @@ title: "テストレシピ集"
 description: "Verum ドキュメント: テストレシピ集。"
 locale: "ja"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "744bf0514ae493f2"
+canonicalSha256: "05542559ca4d96ee"
 slug: "/ja/docs/cookbook/testing-recipes"
 ---
 
@@ -59,13 +59,18 @@ fn matches_stdlib_sort(xs: List<Int>) {
 
 ```verum
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
-    List.with_capacity(len)        // `Bytes` は `List<Byte>` のエイリアス
+    let mut buf: List<Byte> = List.with_capacity(len);
+    for _ in 0..len {
+        buf.push(0 as Byte);
+    }
+    buf
 }
 
 @property
 fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
     let buf = buffer_for(len);
     assert_eq(buf.len(), len);
+    assert(buf.capacity() >= len);
 }
 ```
 
@@ -116,9 +121,17 @@ async fn fetch_completes_quickly() {
 ## モック化されたコンテキスト（DI） {#mocked-context-di}
 
 ```verum
+mount core.base.result.Error;
+mount core.context.standard.{Database, Logger};
+
 fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
     Logger.info(f"processing {id}");
-    let row = Database.query(f"select … where id = {id}")?;
+    let result = Database.query(
+        "select id, customer from orders where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"order {id} not found"))?;
     Order.from_row(&row)
 }
 
@@ -158,14 +171,12 @@ fn withdrawing_more_than_the_balance_panics() {
 }
 ```
 
-`catch_unwind` がこの用途に使うべきプリミティブであり、返り値は `Result<T, PanicInfo>` です（`Result<T, Text>` ではありません）。
+`catch_unwind` は `Result<T, PanicInfo>` を返します（`Result<T, Text>` ではありません）。これにより、捕捉された `PanicInfo` を検査して、パニックするパスとパニックしないパスの両方を検証できます。パニックが発生したことだけを確認すればよい単純な `Unit` を返すアサーションには、`core.base.panic.assert_panics(f)` が直接 `catch_unwind(f)` に委譲し、`f` が正常に戻った場合に失敗します。
 
-:::caution{title="パニック捕捉における 3 つの落とし穴"}
-**`assert_panics` は絶対に成功しません。** `core.base.panic.assert_panics` はいかにも適切な選択肢に見えますが、捕捉すべきパニックが外へ漏れてしまいます。本体がパニックすればテストが失敗し、パニックしなければアサーションが失敗します。この関数が成功する本体は存在しません。代わりに `catch_unwind` を使用してください。
+:::caution{title="パニック捕捉における 2 つの落とし穴"}
+**ランタイムトラップはパニックではありません。** `catch_unwind(|| { let _ = 10 / 0; })` は `Err` を返しません — ゼロ除算は巻き戻し（unwind）が始まる前に `Division by zero` でアボートします。捕捉可能なのは明示的な `panic(…)`（および `assert` や `unreachable` を含む、それを基盤に作られたアサーションヘルパー）だけです。
 
-**ランタイムトラップはパニックではありません。** `catch_unwind(|| { let _ = 10 / 0; })` は `Err` を返しません — ゼロ除算は巻き戻し（unwind）が始まる前に `Division by zero` でアボートします。捕捉可能なのは明示的な `panic(…)`（およびそれを基盤に作られたアサーションヘルパー）だけです。
-
-**文で終わるクロージャ本体。** `|| { something_bad(); }` はジェネリクスの戻り値型を束縛せず、`expected '_', found 'Unit'` で呼び出しが拒否されます。ブロックの末尾に明示的に `()` を置くか、`|| something_bad()` のように式として本体を書いてください。
+**文で終わるクロージャ本体。** ジェネリックな `catch_unwind<T, F: fn() -> T>` では、本体がセミコロンで終わるクロージャ（`|| { something_bad(); }`）は `T = Unit` の推論に失敗する場合があります。ブロックの末尾に明示的に `()` を置くか、`|| something_bad()` のように式として本体を書いてください。
 :::
 
 ## パラメータ化リグレッションテスト {#parametrised-regression}

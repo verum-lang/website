@@ -4,7 +4,7 @@ title: Руководство по стилю
 description: Именование, форматирование, импорты, идиомы — соглашения, которым следует стандартная библиотека.
 locale: "ru"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/ru/docs/guides/style-guide"
 ---
 
@@ -146,6 +146,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// Иллюстративные внешние коги
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -232,8 +233,12 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Условия контекста {#context-clauses}
 
-- Перечисляйте в логическом порядке: сначала ресурсы, затем побочные эффекты,
-  в конце измерения.
+- Перечисляйте внедряемые зависимости в логическом порядке: сначала ресурсы
+  данных, затем контексты журналирования или уведомлений, в конце
+  инструментарий и метрики. (Контексты объявляют внедрение зависимостей времени
+  выполнения через `using [...]`; выводимые компилятором вычислительные
+  свойства, такие как `Pure`, `IO`, `Async` или `Mutates`, отслеживаются отдельно
+  и никогда не указываются в `using`.)
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — типізований скриптинг оболонки"
 description: "Типізований фреймворк скриптингу оболонки Verum — теговані літерали sh#\"...\" типу ShellCommand, Executor із повторами/тайм-аутом/скасуванням, композиція Pipeline та Transducer, DSL-інтерфейси GitCmd/DockerCmd/KubectlCmd, керовані CBGR файлові дескриптори й блокування, чисті вбудовані утиліти, обробка тексту, запити, індикатори прогресу, сигнали та помічники скриптів."
 status: regression-only
-status_detail: "Тести відповідності інтерпретатора покривають ShellResult/ShellError та екранування ShellFlavour. Вбудовані утиліти, executor, jobs, потокова передача, текстові утиліти та DSL мають неверифіковані набори, а диспетчеризація впровадження залежностей ShellContext в exec ще не підключена."
+status_detail: "Тести відповідності інтерпретатора покривають ShellResult/ShellError та екранування ShellFlavour. Вбудовані утиліти, executor, jobs, потокова передача, текстові утиліти та DSL мають неверифіковані набори; стекова диспетчеризація DI для ShellContext підключена до core.shell.exec, ShellCommand та Executor."
 slug: "/uk/docs/stdlib/shell"
 locale: "uk"
 canonicalId: "stdlib/shell"
-canonicalSha256: "dbce575950f883dd"
+canonicalSha256: "8c640ee273bc4754"
 ---
 
 # `core.shell` — типізований скриптинг оболонки {#core-shell-typed-shell-scripting}
@@ -44,11 +44,11 @@ async fn main() -> Result<(), ShellError> {
 | Підмодуль | Основні експорти |
 | --- | --- |
 | `core.shell.command` | `ShellCommand` (тип значення літералів `sh#"..."`) |
-| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel` |
+| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
 | `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
-| `core.shell.context` | `ShellContext`, `MockLayer`, `MockResponse`, `cd`, `set_env`, `cwd` |
+| `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
 | `core.shell.pipeline` | `Pipeline<A, B>`, `PipelineStage`, `pipeline` |
 | `core.shell.transducer` | `mapping`, `filtering`, `taking`, `dropping`, `taking_while`, `dropping_while`, `dedup_consecutive`, `flat_mapping`, `tap`, `compose`, `compose3`, `identity`, `list_appender`, `counter`, `drain`, `transduce_list`, `transduce_into`, `transduce_stateful` (плюс `Reducer`, `ReduceResult`, `Transducer`, `StatefulTransducer` із `core.base.iterator`) |
@@ -72,19 +72,21 @@ async fn main() -> Result<(), ShellError> {
 
 ### Базові функції-виконавці {#core-executor-functions}
 
+Стандартні диспетчери визначають активний `ShellContext` зі стекового контексту області дії (`current_shell_context()`); їхні відповідники `*_in` приймають явний `&ShellContext` без зміни фонового стану:
+
 | Функція | Тип повернення | Поведінка |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | Запускає текст команди через `<shell> -c`; захоплює stdout, stderr і статус завершення. Помилки диспетчеризації дають синтезований результат із кодом виходу `255`. |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Запускає текст команди через `<shell> -c`; повертає помилки диспетчеризації як `Result.Err`. Завершений дочірній процес зберігає свій статус завершення (викличте `.ok()?`, щоб відхилити ненульовий код виходу). |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Прямий запуск із передаванням `args: List<Text>` без інтерпретації оболонкою. |
-| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | Виконання в оболонці з можливістю скасування; надсилає `SIGTERM`, а після `grace` (`0` використовує типові 5 с) надсилає `SIGKILL`. |
-| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Прямий запуск із можливістю скасування та ідентичним вікном завершення `grace`. |
+| `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | Запускає текст команди через `<shell> -c`; захоплює stdout, stderr і статус завершення. Помилки диспетчеризації дають синтезований результат із кодом виходу `255`. |
+| `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | Запускає текст команди через `<shell> -c`; повертає помилки диспетчеризації як `Result.Err`. Завершений дочірній процес зберігає свій статус завершення (викличте `.ok()?`, щоб відхилити ненульовий код виходу). |
+| `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | Прямий запуск із передаванням `args: List<Text>` без інтерпретації оболонкою. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Виконання в оболонці з можливістю скасування; надсилає `SIGTERM`, а після `grace` (`0` використовує типові 5 с) надсилає `SIGKILL`. |
+| `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Прямий запуск із можливістю скасування та ідентичним вікном завершення `grace`. |
 
 ### `ShellResult` і `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
 `ShellResult` зберігає сирі байти stdout та stderr (декодування UTF-8 є опціональним): `.stdout()`, `.text()` (обрізаний), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (перетворює ненульовий вихід на `ShellError.NonZeroExit`), а також `IntoIterator` по рядках stdout.
 
-Кожен варіант `ShellError` містить публічне поле `command: Text` (також доступне через `.command(&self) -> &Text`) і реалізує `Display`, `Debug`, `Clone` та `Send`:
+Кожен варіант `ShellError` містить публічне поле `command: Text` (також доступне через `.command(&self) -> &Text`) і реалізує `Display`, `Debug`, `Clone`, `PartialEq`, `Eq` та `Send` (`NonZeroExit` порівнює `command`, `status.code()` і `stderr`):
 
 | Варіант `ShellError` | Додаткові публічні поля |
 | --- | --- |
@@ -110,8 +112,10 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 | --- | --- | --- |
 | `new` | `fn(text: Text) -> ShellCommand` | Обгортає вже екранований текст команди |
 | `as_text` | `fn(&self) -> &Text` | Запозичує захоплений текст команди для діагностики |
-| `run` | `async fn(&self) -> ShellResult` | Виконує через `sh` |
-| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | Виконує через `sh_check` |
+| `run` | `async fn(&self) -> ShellResult` | Виконує через `sh` під активним `ShellContext` |
+| `run_in` | `async fn(&self, ctx: &ShellContext) -> ShellResult` | Виконує через `sh_in` під явним `ShellContext` |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | Виконує через `sh_check` під активним `ShellContext` |
+| `run_check_in` | `async fn(&self, ctx: &ShellContext) -> Result<ShellResult, ShellError>` | Виконує через `sh_check_in` під явним `ShellContext` |
 | `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | Виконує через `sh_with_cancel` |
 | `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | Скасовує після `after` з пільговим часом 5 с |
 | `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | Асинхронний генератор, що видає рядки stdout |
@@ -122,7 +126,7 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 
 ### `Executor` і повтори (`core.shell.executor`) {#executor-and-retries-core-shell-executor}
 
-`Executor` — незмінний будівник (`new`, `with_timeout`, `with_retry`, `with_cancel`, `with_grace`, `sh`, `run`, `run_idempotent`). Без політики повторів `Executor.sh` і `Executor.run` повертають статус завершеного дочірнього процесу, включно з ненульовими кодами виходу. З `with_retry(policy)` ненульові виходи перетворюються на `ShellError.NonZeroExit` і передаються в `policy.retry_on`, доки залишаються спроби (`max_attempts` включає початкову спробу).
+`Executor` — незмінний будівник (`new`, `with_timeout`, `with_retry`, `with_cancel`, `with_context`, `with_grace`, `sh`, `run`, `run_idempotent`). Виклик `with_context(ctx: ShellContext)` прив’язує явне перевизначення `ShellContext`, завдяки чому `Executor.sh` і `Executor.run` диспетчеризуються через `sh_with_cancel_in` / `run_with_cancel_in` без звернення до фонового стека й без його зміни; якщо це не задано, `Executor` читає активний стек `ShellContext`. Без політики повторів `Executor.sh` і `Executor.run` повертають статус завершеного дочірнього процесу, включно з ненульовими кодами виходу. З `with_retry(policy)` ненульові виходи перетворюються на `ShellError.NonZeroExit` і передаються в `policy.retry_on`, доки залишаються спроби (`max_attempts` включає початкову спробу).
 
 Конструктори `ShellRetryPolicy`: `simple(max)` (експоненціальна затримка з повним джиттером 1 с–30 с, повторює все, крім `PermissionDenied`), `on_exit_codes(max, codes)` (джиттер 500 мс–15 с) та `custom(max, backoff, retry_on)`.
 
@@ -304,18 +308,53 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 
 ## Контекст, повноваження та `MockLayer` (`context`, `permissions`) {#context-permissions-and-mocklayer-context-permissions}
 
-### `ShellContext` та вільні помічники (`core.shell.context`) {#shellcontext-and-free-helpers-core-shell-context}
+### `ShellContext`, стековий DI та вільні помічники (`core.shell.context`) {#shellcontext-scoped-di-stack-and-free-helpers-core-shell-context}
 
 `ShellContext` інкапсулює робочий каталог, адитивні перевизначення змінних середовища, діалект оболонки, двійковий файл оболонки, `PermissionSet`, опціональний `MockLayer`, `verbose` і `dry_run`:
 
 - **Конструктори:** `ShellContext.default()`, `ShellContext.for_tests()` (строгий порожній макет + `PermissionSet.deny_all()`), `ShellContext.at(path)`, `ShellContext.mock(responses)`, `ShellContext.lenient_mock(responses)`.
 - **Ланцюжкові будівники:** `with_cwd`, `with_env`, `with_flavour`, `with_shell`, `with_permissions`, `with_verbose`, `with_dry_run`.
 - **Помічники розв’язання:** `effective_cwd() -> Maybe<Text>`, `configure_command(&mut Command)`, `resolve_shell() -> Text`, `shell_command_flag() -> Text`.
-- **Вільні помічники:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext`.
+- **Вільні помічники:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext` — кожен читає активний `ShellContext` через `current_shell_context()` і виводить оновлену копію без мутації глобального стану процесу.
 
-:::note{title="Поточне підключення виконання ShellContext"}
-`core.shell.exec` наразі визначає свій контекст, викликаючи `ShellContext.default()` усередині, а `cd` / `set_env` / `cwd` так само конструюються з `ShellContext.default()`. Користувацьке обмеження області дії `provide ShellContext = ctx;` ще не перехоплює `sh()`, `sh_check()` або `run()`.
-:::
+`core.shell.context` підтримує потокобезпечний, захищений `Mutex` стек `ShellContext` з областю дії, до якого звертаються `sh`, `sh_check`, `run`, `sh_with_cancel`, `run_with_cancel`, `ShellCommand.{run, run_check}`, `Executor` (коли `.with_context(...)` не задано), а також `cwd` / `cd` / `set_env`:
+
+| Функція / Тип | Сигнатура | Поведінка |
+| --- | --- | --- |
+| `current_shell_context` | `fn() -> ShellContext` | Повертає клон-знімок верхнього `ShellContext`, відступаючи до `ShellContext.default()`, якщо стек порожній |
+| `push_shell_context` | `fn(ctx: ShellContext)` | Кладе `ctx` на вершину стека як активний `ShellContext` |
+| `pop_shell_context` | `fn() -> Maybe<ShellContext>` | Знімає й повертає останній покладений `ShellContext`, якщо такий є |
+| `set_shell_context` | `fn(ctx: ShellContext)` | Замінює активний `ShellContext` на вершині стека (або кладе його, якщо стек порожній) |
+| `reset_shell_context` | `fn()` | Очищає всі встановлені кадри, відновлюючи `ShellContext.default()` |
+| `ShellContextGuard` | `affine`; `enter(ctx) -> ShellContextGuard`, `release(mut self)` | Охоронець RAII, що кладе `ctx` на вході й автоматично знімає його при `Drop` (або достроково через `release()`) |
+| `with_shell_context<R>` | `fn(ctx: ShellContext, body: fn() -> R) -> R` | Виконує `body` усередині `ShellContextGuard.enter(ctx)`, відновлюючи попередній контекст при поверненні або розкручуванні стека |
+
+Для конкурентних асинхронних задач, які потребують по-задачної ізоляції без дотику до загальнопроцесного фонового стека, передавайте `&ctx` явно через `sh_in`, `sh_check_in`, `run_in`, `sh_with_cancel_in`, `run_with_cancel_in`, `ShellCommand.{run_in, run_check_in}` або `Executor.new().with_context(ctx)`.
+
+```verum
+mount core.shell.{
+    ShellContext, ShellContextGuard, with_shell_context,
+    cd, cwd, sh_check, sh_check_in, Executor, ShellError,
+};
+
+async fn run_in_subdir() -> Result<(), ShellError> {
+    // Встановлення за областю дії RAII на активному стеку ShellContext:
+    {
+        let _guard = ShellContextGuard.enter(cd(&"/tmp").with_env("APP_ENV", "ci"));
+        let _dir = cwd();
+        let _out = sh_check(&"pwd").await?.ok()?;
+    } // попередній ShellContext відновлюється тут
+
+    // Явний контекст на виклик (ізольований для задачі, без мутації фонового стека):
+    let ctx = ShellContext.at("/tmp").with_dry_run(true);
+    let _dry = sh_check_in(&ctx, &"rm -rf build").await?;
+    let _exec = Executor.new().with_context(ctx).sh(&"echo ok").await?;
+
+    // Синхронний помічник з областю дії:
+    let _synced_cwd = with_shell_context(ShellContext.at("/tmp"), || cwd());
+    Result.Ok(())
+}
+```
 
 ### Повноваження оболонки (`core.shell.permissions`) {#shell-permissions-core-shell-permissions}
 
@@ -343,19 +382,30 @@ fn main() {
 Створіть макетний контекст зі списку значень `MockResponse` за допомогою `MockResponse.success(pattern, stdout)` і `MockResponse.failure(pattern, stderr, code)`:
 
 ```verum
-mount core.shell.context.{ShellContext, MockResponse};
+mount core.shell.{
+    ShellContext, ShellContextGuard, MockResponse,
+    sh_check, sh_check_in, ShellError,
+};
 
-let ctx = ShellContext.mock([
-    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
-    MockResponse.success("docker ps", ""),
-]);
+async fn test_deploy_commands() -> Result<(), ShellError> {
+    let ctx = ShellContext.mock([
+        MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+        MockResponse.success("docker ps", ""),
+    ]);
+
+    // Явна диспетчеризація контексту (підпроцес не породжується):
+    let status = sh_check_in(&ctx, &"git status").await?.ok()?;
+    assert(status.stdout().contains("On branch main"));
+
+    // Або встановлення у фоновий стек з областю дії, щоб вкладені помічники успадкували макет:
+    let _guard = ShellContextGuard.enter(ctx);
+    let ps = sh_check(&"docker ps").await?.ok()?;
+    assert(ps.is_empty());
+    Result.Ok(())
+}
 ```
 
-`MockLayer.new(responses)` є строгим (`strict_no_match = true`, породжує `ShellError.SpawnFailed` на незіставлених командах); `MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` пропускає далі в разі промаху. Зіставлення перевіряє спочатку точну команду, потім входження підрядка, потім маску `"*"`; `recorded_calls()` повертає журнал диспетчеризованих команд.
-
-:::caution{title="Ще не підключено до системи контекстів"}
-Оскільки `core.shell.exec` наразі всередині розв’язує `ShellContext.default()`, `provide ShellContext = ctx;` ще не перехоплює `sh()` або `sh_check()`. Доки не з’явиться диспетчеризація контексту, конструюйте й викликайте `MockLayer.dispatch(&cmd)` явно в тестах та інспектуйте результати через аксесори `ShellResult`.
-:::
+`MockLayer.new(responses)` є строгим (`strict_no_match = true`, породжує `ShellError.SpawnFailed` на незіставлених командах); `MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` пропускає далі в разі промаху. Зіставлення перевіряє спочатку точну команду, потім входження підрядка, потім маску `"*"`. Коли `MockLayer` викликається напряму в модульних тестах через `mock.dispatch(&cmd)`, `mock.recorded_calls()` повертає журнал диспетчеризованих команд.
 
 ## Фонові задачі та потокова передача (`jobs`, `stream`) {#background-jobs-and-streaming-jobs-stream}
 

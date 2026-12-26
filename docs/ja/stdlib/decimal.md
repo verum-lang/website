@@ -7,7 +7,7 @@ status_detail: "インタプリタ適合性テストは 5 つのサブモジュ�
 slug: "/ja/docs/stdlib/decimal"
 locale: "ja"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "73d43dae17b063d8"
+canonicalSha256: "3c9b874daf73f417"
 ---
 
 # `core.text.numeric` — 厳密数値演算 {#core-text-numeric-exact-numeric-arithmetic}
@@ -104,6 +104,10 @@ public type RoundingMode is
     | Truncate;   // 0 方向への無条件切り捨て
 ```
 
+- `Decimal` は `Clone`、`Copy`、`Display`、`Debug`、`PartialEq`、`Eq`、および `Ord` を実装しています（`Display` は `to_text()` を出力し、`Debug` は `Decimal(<value>)` を出力し、等価性／順序比較は `compare` 経由で数値的に比較します）。
+- `RoundingMode` は `Clone`、`Copy`、`Display`、`Debug`、`PartialEq`、および `Eq` を実装しています。
+- `DecimalError` は `Clone`、`Display`、`Debug`、`PartialEq`、および `Eq` を実装しています。
+
 ### コンストラクタ、要素アクセサ、および述語 {#constructors-components-and-predicates}
 
 | メソッド | シグネチャ | 注記 |
@@ -187,6 +191,9 @@ public type BigIntError is
     | DivByZero;
 ```
 
+- `BigInt` は `Clone`、`Display`、`Debug`、`PartialEq`、`Eq`、および `Ord` を実装しています（`Display` は `to_text()` を出力し、`Debug` は `BigInt(<value>)` を出力し、等価性／順序比較は `compare` に委譲します）。
+- `BigIntError` は `Clone`、`Display`、`Debug`、`PartialEq`、および `Eq` を実装しています。
+
 ### API サマリー {#api-summary}
 
 | カテゴリ | シグネチャ | 注記 |
@@ -241,6 +248,9 @@ public type BigDecimalError is
 
 `BigInt` 仮数は無制限であるため、`BigDecimalError` には `Overflow` バリアントが存在しません。`mul` と `div` は、結果のスケールが `MAX_SCALE_BIG` を超えた場合にのみ `ScaleOutOfRange` を返します。
 
+- `BigDecimal` は `Clone`、`Display`、`Debug`、`PartialEq`、`Eq`、および `Ord` を実装しています（`Display` は `to_text()` を出力し、`Debug` は `BigDecimal(<value>)` を出力し、等価性／順序比較は `compare` 経由で異なるスケール間も数値的に比較します）。
+- `BigDecimalError` は `Clone`、`Display`、`Debug`、`PartialEq`、および `Eq` を実装しています。
+
 ### API サマリー {#api-summary-1}
 
 | カテゴリ | シグネチャ | 注記 |
@@ -274,6 +284,9 @@ public type RationalError is
     | ParseInvalidShape { public reason: Text }
     | ParseInvalidChar  { public byte_offset: Int, public byte: Int };
 ```
+
+- `Rational` は `Clone`、`Display`、`Debug`、`PartialEq`、`Eq`、および `Ord` を実装しています（`Display` は `to_text()` を出力し、`Debug` は `Rational(<value>)` を出力し、等価性／順序比較は `compare` に委譲します）。
+- `RationalError` は `Clone`、`Display`、`Debug`、`PartialEq`、および `Eq` を実装しています。
 
 ### API サマリー {#api-summary-2}
 
@@ -310,6 +323,8 @@ public type ModularError is
     | NotQuadraticResidue { reason: Text }
     | NotPrime            { reason: Text };
 ```
+
+`ModularError` は `Clone`、`Display`、`Debug`、`PartialEq`、および `Eq` を実装しています。
 
 ### 関数 {#functions}
 
@@ -361,6 +376,25 @@ fn modular_example() {
     assert(is_probable_prime(&BigInt.from_int(1_000_000_007), &witnesses));
 }
 ```
+
+---
+
+## 標準プロトコル実装 {#standard-protocol-implementations}
+
+`core.text.numeric` 内のすべての数値型およびエラー型は、標準的なフォーマット、クローン、および等価性プロトコルを実装しています（順序付き数値型のすべてで `Ord`、スタック割り当て型では `Copy` も実装）：
+
+| 型 | 実装されているプロトコル | 注記 |
+|---|---|---|
+| `Decimal` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `PartialEq`/`Eq`/`Ord` は `compare` 経由で異なるスケール間も数値的に比較；`Display` は `to_text()`、`Debug` は `Decimal(<value>)` を出力 |
+| `RoundingMode` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` | `Display` と `Debug` はバリアント名（`HalfEven`、`HalfUp`、`HalfDown`、`Truncate`）を出力 |
+| `BigInt` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | ヒープバックの `List<Int>`（`Copy` ではない）；`Display` は `to_text()`、`Debug` は `BigInt(<value>)` を出力 |
+| `BigDecimal` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `BigInt` バック（`Copy` ではない）；`PartialEq`/`Eq`/`Ord` は `compare` 経由で異なるスケール間も数値的に比較 |
+| `Rational` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `BigInt` バック（`Copy` ではない）；`Display` は `to_text()`、`Debug` は `Rational(<value>)` を出力 |
+| `DecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | バリアントとフィールドにわたる構造的等価性 |
+| `BigIntError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | バリアントとフィールドにわたる構造的等価性 |
+| `BigDecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | バリアントとフィールドにわたる構造的等価性 |
+| `RationalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | バリアントとフィールドにわたる構造的等価性 |
+| `ModularError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | バリアントとフィールドにわたる構造的等価性 |
 
 ---
 

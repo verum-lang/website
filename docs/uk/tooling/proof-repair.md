@@ -4,7 +4,7 @@ title: Виправлення доведень
 description: "Документація Verum: виправлення доведень."
 locale: "uk"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/uk/docs/tooling/proof-repair"
 ---
 
@@ -44,7 +44,7 @@ slug: "/uk/docs/tooling/proof-repair"
 - `applicability` — `machine_applicable` / `maybe_incorrect` /
   `has_placeholders` / `speculative`.
 - `score` — імовірність в інтервалі `[0, 1]`.
-- `doc_link` — необов’язкове глибоке посилання на документацію.
+- `doc_link` — необов’язковий символічний URI посилання (`null`, коли опущено).
 
 ## Підкоманда {#subcommand}
 
@@ -91,6 +91,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -109,6 +112,14 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="Символічні URI у doc_link"}
+Рядки `doc_link`, що видаються `DefaultRepairEngine` (наприклад,
+`https://docs.verum.lang/kernel/k-refine`), є символічними URI посилань на
+правила, а не чинними веб-адресами цього сайту. Актуальну документацію щодо
+правил ядра Verum див. у
+[Верифікація → Довірене ядро](/uk/docs/verification/trusted-kernel).
+:::
 
 ## Контракт валідації — `verum proof-repair` {#validation-contract}
 
@@ -151,9 +162,10 @@ K-Pos відхиляє нестрого позитивну рекурсію (т�
 1. **Перемістити рекурсивне посилання** (оцінка 0.9, `has_placeholders`) —
    перенесіть рекурсивний тип у суворо позитивну позицію (праворуч від
    кожної стрілки, ніколи всередині аргументу функціонального типу).
-2. **Перетворити на `@coinductive`** (оцінка 0.35, `speculative`) — якщо
-   потрібне продуктивне (а не фундоване) самопосилання, оголосіть тип
-   як коіндуктивний.
+2. **Оголосіть тип коіндуктивним** (оцінка 0.35, `speculative`) — якщо
+   потрібне продуктивне (а не фундоване) самопосилання, використовуйте
+   ключове слово `coinductive` (`type T is coinductive { ... };`) замість
+   індуктивного оголошення.
 
 ### `universe` {#universe}
 
@@ -167,8 +179,11 @@ K-Univ вимагає, щоб універсум джерела був ≤ оч�
 K-FwAx допускає лише тіла фреймворкових аксіом типу `Prop`. Будь-що
 інше дозволяло б користувачам постулювати довільні обчислювані функції.
 
-1. **Переформулювати як предикат зі значенням у `Prop`** АБО
-2. **Понизити до `@def`**, якщо потрібне визначувальне зв’язування.
+1. **Переформулювати як предикат зі значенням у `Prop`**, або
+2. **Використати звичайне визначувальне зв’язування** (`fn`, `const` або `type`)
+   замість оголошення `axiom`, якщо потрібне обчислюване визначення.
+   (Примітка: сирий фрагмент коментаря, що видається `DefaultRepairEngine`,
+   використовує `@def` як скорочення у прозі; у Verum немає атрибута `@def`.)
 
 ### `adjunction` {#adjunction}
 
@@ -190,8 +205,13 @@ K-Adj-Unit / K-Adj-Counit забезпечують тотожність круг
 Вказаний ідентифікатор не розв’язується в поточній області видимості.
 
 1. **Додати `mount`** (оцінка 0.8) — `mount <module>.{name};`.
-2. **Звернутися до рушія підказок** для пошуку близьких альтернатив через
-   `verum proof-draft --suggest`.
+2. **Звернутися до `verum proof-draft`** (оцінка 0.5, `speculative`) для
+   отримання ранжованих кандидатів лем/тактик за допомогою
+   `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>`
+   (примітка: сирий фрагмент коментаря, що видається `DefaultRepairEngine`,
+   друкує підказку-заповнювач `verum proof-draft --suggest`, яка не є
+   дійсним прапорцем CLI; див.
+   [Чернетка доведень](/uk/docs/tooling/proof-drafting)).
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -220,8 +240,9 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-Посилання на документацію в кожній пропозиції відкривається в браузері,
-коли користувач обирає «More info» у дії з кодом.
+Кожна пропозиція містить поле `doc_link` (`null` або символічний URI
+посилання на правило) поряд із `snippet`, `rationale`, `applicability` та
+`score` для відображення дій з кодом в IDE.
 
 ## Компонування власних рушіїв виправлення {#composing-custom-repair-engines}
 

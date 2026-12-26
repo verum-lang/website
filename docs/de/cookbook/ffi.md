@@ -3,7 +3,7 @@ title: Eine C-Bibliothek aufrufen
 description: '`extern "C"`-Blöcke, Grenzverträge, Typ-Marshalling.'
 locale: "de"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "f97168e9da3ed2e5"
+canonicalSha256: "4965692dc670c980"
 slug: "/de/docs/cookbook/ffi"
 ---
 
@@ -76,7 +76,7 @@ extern "C" {
 public fn foo_init_safe() -> Result<(), Error> {
     let rc = unsafe { foo_init() };
     if rc == 0 { Result.Ok(()) }
-    else { Result.Err(Error.new(&f"foo_init failed: {rc}")) }
+    else { Result.Err(Error.new(f"foo_init failed: {rc}")) }
 }
 
 public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
@@ -90,7 +90,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     };
     match rc {
         0 => Result.Ok(out),
-        n => Result.Err(Error.new(&f"foo_compute: {n}")),
+        n => Result.Err(Error.new(f"foo_compute: {n}")),
     }
 }
 ```
@@ -223,11 +223,12 @@ Oder `[ffi.foo] kind = "system"` für systemweit installierte Bibliotheken.
 
 ### Opake Handles {#opaque-handles}
 
-C-APIs, die opake Zeiger ausgeben:
+C-APIs, die opake `void *`-Zeiger ausgeben, verpacken `*mut Byte` in einen
+`@repr(transparent)`-Newtype:
 
 ```verum
 @repr(transparent)
-type FooHandle is (*mut Void);
+type FooHandle is (*mut Byte);
 
 @ffi("libfoo.so")
 extern "C" {

@@ -5,7 +5,7 @@ description: "Ring 5 の多目的 Redis クライアント — RESP2/RESP3 コ�
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/redis"
-canonicalSha256: "f37a04cbb98100be"
+canonicalSha256: "5ba8be8de5d2cf77"
 slug: "/ja/docs/stdlib/redis"
 ---
 
@@ -96,7 +96,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ### `RedisError` {#rediserror}
 
-`RedisError` は `Display` と `Debug` を実装します。バリアントは `NotFound(Text)`、`Network(Text)`、`Auth(Text)`、`InvalidReply(Text)`、`TypeMismatch { public expected: Text, public found: Text }`、`RedirectLoop { public hops: Int }`、および `Backend(Text)` です。
+`RedisError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装します。バリアントは `NotFound(Text)`、`Network(Text)`、`Auth(Text)`、`InvalidReply(Text)`、`TypeMismatch { public expected: Text, public found: Text }`、`RedirectLoop { public hops: Int }`、および `Backend(Text)` です。
 
 ## 型付きコマンド（`core.redis.commands`） {#typed-commands-core-redis-commands}
 
@@ -299,7 +299,7 @@ pub async fn run_simple(
 
 - **エンコード:** `encode(&RespValue) -> List<Byte>`、`encode_command(&List<List<Byte>>) -> List<Byte>`、`encode_command_text(&[Text]) -> List<Byte>`。
 - **デコード:** `cursor_new(bytes: List<Byte>) -> Cursor`、`decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`、および `Cursor.remaining_bytes(&self) -> List<Byte>`。ネスト深度の上限は 64、バルク文字列の上限は 512 MiB です。
-- **`RespError`（8 バリアント、`Display` + `Debug`）:** `UnexpectedEof`、`InvalidPrefix(Byte)`、`InvalidUtf8(Text)`、`InvalidInteger(Text)`、`InvalidBulkLength(Int)`、`InvalidArrayLength(Int)`、`TooDeep { depth: Int, limit: Int }`、`TooLarge { size: Int, limit: Int }`。
+- **`RespError`（8 バリアント、`Display`、`Debug`、`PartialEq`、`Eq`）:** `UnexpectedEof`、`InvalidPrefix(Byte)`、`InvalidUtf8(Text)`、`InvalidInteger(Text)`、`InvalidBulkLength(Int)`、`InvalidArrayLength(Int)`、`TooDeep { depth: Int, limit: Int }`、`TooLarge { size: Int, limit: Int }`。
 
 ## ステータス {#status}
 

@@ -3,7 +3,7 @@ title: "タスク間での状態の共有"
 description: "Mutex、RwLock、アクター、チャネル — 適切な手段の選び方。"
 locale: "ja"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "eb80ba32107fd026"
+canonicalSha256: "444b1df056ebd630"
 slug: "/ja/docs/cookbook/shared-state"
 ---
 
@@ -180,7 +180,7 @@ implement ActorHandle {
 ```verum
 // やってはいけない例
 let mut guard = mu.lock().unwrap();
-let response = Http.get(url).await?;     // await をまたいで呼び出し元をブロックする!
+let response = fetch_remote(&url).await?;     // await をまたいで呼び出し元をブロックする!
 guard.commit(response);
 ```
 
@@ -191,7 +191,7 @@ let req = {
     let g = mu.lock().unwrap();
     g.build_request()
 };
-let response = Http.get(req.url).await?;
+let response = fetch_remote(&req.url).await?;
 {
     let mut g = mu.lock().unwrap();
     g.commit(response);

@@ -3,7 +3,7 @@ title: "篩型による入力バリデーション"
 description: "散在する if/else の束ではなく、バリデーションを型の一部にする。"
 locale: "ja"
 canonicalId: "cookbook/validation"
-canonicalSha256: "898b40aeda3d6d8e"
+canonicalSha256: "f297a39e96d4e0fd"
 slug: "/ja/docs/cookbook/validation"
 ---
 
@@ -99,15 +99,15 @@ fn parse_form(raw: &JsonValue) -> Result<Registration, List<ValidationError>> {
 
     let mut errors: List<ValidationError> = List.new();
 
-    let email = match fields.get(&"email").and_then(|v| v.as_string()) {
+    let email = match fields.get("email").and_then(|v| v.as_string()) {
         Maybe.Some(e) => parse_email(&e).map_err(|err| { errors.push(err); }),
         Maybe.None    => { errors.push(ValidationError.MissingField("email")); Result.Err(()) }
     };
-    let age = match fields.get(&"age").and_then(|v| v.as_string()) {
+    let age = match fields.get("age").and_then(|v| v.as_string()) {
         Maybe.Some(a) => parse_age(&a).map_err(|err| { errors.push(err); }),
         Maybe.None    => { errors.push(ValidationError.MissingField("age")); Result.Err(()) }
     };
-    let name = match fields.get(&"name").and_then(|v| v.as_string()) {
+    let name = match fields.get("name").and_then(|v| v.as_string()) {
         Maybe.Some(n) => parse_name(&n).map_err(|err| { errors.push(err); }),
         Maybe.None    => { errors.push(ValidationError.MissingField("name")); Result.Err(()) }
     };

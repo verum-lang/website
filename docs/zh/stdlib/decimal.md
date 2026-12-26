@@ -7,7 +7,7 @@ status_detail: "解释器一致性测试覆盖全部五个子模块：bigint、r
 slug: "/zh/docs/stdlib/decimal"
 locale: "zh"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "73d43dae17b063d8"
+canonicalSha256: "3c9b874daf73f417"
 ---
 
 # `core.text.numeric` — 精确数值算术 {#core-text-numeric-exact-numeric-arithmetic}
@@ -104,6 +104,10 @@ public type RoundingMode is
     | Truncate;   // 无条件向零截断
 ```
 
+- `Decimal` 实现了 `Clone`、`Copy`、`Display`、`Debug`、`PartialEq`、`Eq` 和 `Ord`（`Display` 输出 `to_text()`，`Debug` 输出 `Decimal(<value>)`，相等性与序关系通过 `compare` 按数值比较）。
+- `RoundingMode` 实现了 `Clone`、`Copy`、`Display`、`Debug`、`PartialEq` 和 `Eq`。
+- `DecimalError` 实现了 `Clone`、`Display`、`Debug`、`PartialEq` 和 `Eq`。
+
 ### 构造器、分量与谓词 {#constructors-components-and-predicates}
 
 | 方法 | 签名 | 说明 |
@@ -187,6 +191,9 @@ public type BigIntError is
     | DivByZero;
 ```
 
+- `BigInt` 实现了 `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` 和 `Ord`（`Display` 输出 `to_text()`，`Debug` 输出 `BigInt(<value>)`，相等性与序关系委托给 `compare`）。
+- `BigIntError` 实现了 `Clone`、`Display`、`Debug`、`PartialEq` 和 `Eq`。
+
 ### API 摘要 {#api-summary}
 
 | 类别 | 签名 | 说明 |
@@ -241,6 +248,9 @@ public type BigDecimalError is
 
 请注意，`BigDecimalError` 没有 `Overflow` 变体，因为 `BigInt` 系数是无界的；`mul` 与 `div` 仅在结果标度超过 `MAX_SCALE_BIG` 时返回 `ScaleOutOfRange`。
 
+- `BigDecimal` 实现了 `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` 和 `Ord`（`Display` 输出 `to_text()`，`Debug` 输出 `BigDecimal(<value>)`，相等性与序关系通过 `compare` 跨标度按数值比较）。
+- `BigDecimalError` 实现了 `Clone`、`Display`、`Debug`、`PartialEq` 和 `Eq`。
+
 ### API 摘要 {#api-summary-1}
 
 | 类别 | 签名 | 说明 |
@@ -274,6 +284,9 @@ public type RationalError is
     | ParseInvalidShape { public reason: Text }
     | ParseInvalidChar  { public byte_offset: Int, public byte: Int };
 ```
+
+- `Rational` 实现了 `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` 和 `Ord`（`Display` 输出 `to_text()`，`Debug` 输出 `Rational(<value>)`，相等性与序关系委托给 `compare`）。
+- `RationalError` 实现了 `Clone`、`Display`、`Debug`、`PartialEq` 和 `Eq`。
 
 ### API 摘要 {#api-summary-2}
 
@@ -310,6 +323,8 @@ public type ModularError is
     | NotQuadraticResidue { reason: Text }
     | NotPrime            { reason: Text };
 ```
+
+`ModularError` 实现了 `Clone`、`Display`、`Debug`、`PartialEq` 和 `Eq`。
 
 ### 函数 {#functions}
 
@@ -361,6 +376,25 @@ fn modular_example() {
     assert(is_probable_prime(&BigInt.from_int(1_000_000_007), &witnesses));
 }
 ```
+
+---
+
+## 标准协议实现 {#standard-protocol-implementations}
+
+`core.text.numeric` 中的每一个数值类型与错误类型均实现了标准的格式化、克隆与相等性协议（其中所有有序数值类型实现了 `Ord`，栈上分配的类型实现了 `Copy`）：
+
+| 类型 | 已实现协议 | 说明 |
+|---|---|---|
+| `Decimal` | `Clone`、`Copy`、`Display`、`Debug`、`PartialEq`、`Eq`、`Ord` | `PartialEq`/`Eq`/`Ord` 通过 `compare` 跨标度按数值比较；`Display` 输出 `to_text()`，`Debug` 输出 `Decimal(<value>)` |
+| `RoundingMode` | `Clone`、`Copy`、`Display`、`Debug`、`PartialEq`、`Eq` | `Display` 与 `Debug` 输出变体名称（`HalfEven`、`HalfUp`、`HalfDown`、`Truncate`） |
+| `BigInt` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq`、`Ord` | 基于堆的 `List<Int>`（非 `Copy`）；`Display` 输出 `to_text()`，`Debug` 输出 `BigInt(<value>)` |
+| `BigDecimal` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq`、`Ord` | 由 `BigInt` 支撑（非 `Copy`）；`PartialEq`/`Eq`/`Ord` 通过 `compare` 跨标度按数值比较 |
+| `Rational` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq`、`Ord` | 由 `BigInt` 支撑（非 `Copy`）；`Display` 输出 `to_text()`，`Debug` 输出 `Rational(<value>)` |
+| `DecimalError` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` | 跨变体与字段的结构化相等性 |
+| `BigIntError` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` | 跨变体与字段的结构化相等性 |
+| `BigDecimalError` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` | 跨变体与字段的结构化相等性 |
+| `RationalError` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` | 跨变体与字段的结构化相等性 |
+| `ModularError` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` | 跨变体与字段的结构化相等性 |
 
 ---
 

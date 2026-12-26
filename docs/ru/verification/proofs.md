@@ -4,7 +4,7 @@ title: Доказательства
 description: "Документация Verum: Доказательства."
 locale: "ru"
 canonicalId: "verification/proofs"
-canonicalSha256: "f51d4da76e665320"
+canonicalSha256: "c7ec3f77159fe006"
 slug: "/ru/docs/verification/proofs"
 ---
 
@@ -65,7 +65,7 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 | `contradiction` | вывести ложь из набора гипотез |
 | `induction x`   | структурная индукция по `x` |
 | `cases x`       | разбор случаев по `x` |
-| `rewrite [= lemma]` | переписать с использованием леммы |
+| `rewrite lemma` / `rewrite < lemma` | переписать с использованием леммы (необязательный `<` обращает направление; необязательный `at h` нацелен на гипотезу; `rw` — сокращённая запись) |
 | `unfold name`   | развернуть определение |
 | `apply lemma`   | применить именованную лемму |
 | `exact term`    | закрыть указанным термом |
@@ -96,11 +96,12 @@ focus(n) { T }               // применить T только к цели с
 have   h : T by ...          // ввести локальное допущение с доказательством
 show   goal                  // заявить, что именно мы доказываем
 suffices T by ...            // свести к доказательству T
-obtain (a, b) by ex          // деструктурировать квантор существования
+obtain (a, b) from ex        // деструктурировать квантор существования
 qed                          // закрыть текущую цель (терминальный шаг)
 ```
 
-Пользовательские тактики расширяют этот набор через `@tactic meta fn` (см. **Расширяемость тактик** ниже).
+Пользовательские тактики расширяют этот набор через ключевое слово объявления
+`tactic` (см. **Расширяемость тактик** ниже).
 
 ## `calc` — эквациональное рассуждение {#calc-equational-reasoning}
 
@@ -123,11 +124,11 @@ theorem sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n+1) / 2 {
 
 ## Машинная проверка {#machine-checking}
 
-Каждый терм доказательства — написанный вручную, порождённый тактикой или сгенерированный из SMT-сертификата — попадает в **`verum_kernel`**, доверенное ядро в стиле LCF. Ядро перепроверяет терм доказательства относительно объявленного типа с помощью правила типизации для каждого конструктора `CoreTerm`: Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom плюс операторы Diakrisis ε/α + модальные + когезивные (∫ ⊣ ♭ ⊣ ♯). Полная таксономия правил перечисляет 38 именованных правил ядра (`KernelRule` в `proof_tree.rs::full_list()`); полный список и точные границы принудительной проверки см. в разделе [доверенное ядро](/ru/docs/architecture/trusted-kernel) (именованные `HComp` и `Glue` сейчас возвращают `UnsupportedCubical`, а `replay_smt_cert` проверяет оболочку сертификата и хеш обязательства, после чего возвращает `KernelError::UnsupportedSmtCertificate` до появления проверяемой пошаговой реконструкции). Переносимый реплей замкнутых доказательств (`verum-native/1` и опциональный `verum-native-funext/1`) выполняется двойным проверщиком подстановки и NbE в `verum_proof`, а точные теоремы верхнего уровня (включая гипотезы зависимых законов ранга 2 только с мета-параметрами `fn<i: meta X>() -> E(...)`, инстанцируемые через `law(j)`) элаборируются в `verum_source_proof`.
+Каждый терм доказательства — написанный вручную, порождённый тактикой или сгенерированный из SMT-сертификата — попадает в **`verum_kernel`**, доверенное ядро в стиле LCF. Ядро перепроверяет терм доказательства относительно объявленного типа с помощью правила типизации для каждого конструктора `CoreTerm`: Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom плюс операторы Diakrisis ε/α + модальные + когезивные (∫ ⊣ ♭ ⊣ ♯). Полная таксономия правил перечисляет 38 именованных правил ядра (`KernelRule` в `proof_tree.rs::full_list()`); полный список и точные границы принудительной проверки см. в разделе [доверенное ядро](/ru/docs/architecture/trusted-kernel) (именованные `HComp` и `Glue` сейчас возвращают `UnsupportedCubical`, а `replay_smt_cert` проверяет оболочку сертификата и хеш обязательства, после чего возвращает `Err(KernelError.UnsupportedSmtCertificate)` — сертификаты SMT не принимаются на веру и не воспроизводятся в ядре). Переносимый реплей замкнутых доказательств (`verum-native/1` и опциональный `verum-native-funext/1`) выполняется двойным проверщиком подстановки и NbE в `verum_proof`, а точные теоремы верхнего уровня (включая гипотезы зависимых законов ранга 2 только с мета-параметрами `fn<i: meta X>() -> E(...)`, инстанцируемые через `law(j)`) элаборируются в `verum_source_proof`.
 
 Именно поэтому тактики находятся *вне* доверенной вычислительной базы (TCB) Verum — ошибочная тактика либо не сможет построить терм доказательства, либо построит плохо типизированный терм, который ядро отклонит; она не сможет протащить ложную теорему через этот шлюз.
 
-`@verify(certified)` дополнительно запускает перекрёстную проверку с помощью ортогональной техники верификации (через `solve_cross_validate` в `verum_smt::backend_switcher`) и при успехе выпускает `.verum-cert`, содержащий терм доказательства и список его зависимостей от аксиом фреймворка. См. **[Архитектура → доверенное ядро](/ru/docs/architecture/trusted-kernel)** для полного набора правил и **[Аксиомы фреймворка](/ru/docs/verification/framework-axioms)** о том, как постулируемые результаты отображаются в конверте сертификата.
+`@verify(certified)` дополнительно запускает перекрёстную проверку с помощью ортогональной техники верификации (через `solve_cross_validate` в `verum_smt::backend_switcher`) и проверки построения в ядре. Замкнутые нативные сертификаты доказательств используют формат `.vproof` / `verum-native/1`, повторно проверяемый через `verum check-proof`. Обратите внимание, что `verum export` поддерживает `typed-ir` и `owl2-fs` и отклоняет форматы внешних ассистентов доказательств (Lean, Coq, Agda, Dedukti, Metamath) с кодом возврата `106` до записи каких-либо файлов — см. [Экспорт доказательств](./proof-export.md). См. **[Архитектура → доверенное ядро](/ru/docs/architecture/trusted-kernel)** для полного набора правил и **[Аксиомы фреймворка](/ru/docs/verification/framework-axioms)** о том, как постулируемые результаты проверяются по корпусу при аудите.
 
 ## Байткод, несущий доказательства {#proof-carrying-bytecode}
 
@@ -169,8 +170,8 @@ lemma map_length<A, B>(xs: List<A>, f: fn(A) -> B):
 ```verum
 lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
     proof by cases x {
-        case None    => qed
-        case Some(n) => qed
+        case Maybe.None    => qed
+        case Maybe.Some(n) => qed
     }
 }
 ```
@@ -189,16 +190,28 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## Расширяемость тактик {#tactic-extensibility}
 
-Пользователи могут определять собственные тактики через `meta fn` (см. **[Метапрограммирование](/ru/docs/language/meta/overview)**):
+Пользователи могут определять переиспользуемые пользовательские тактики с помощью
+ключевого слова объявления `tactic` (`tactic_decl` в `grammar/verum.ebnf`):
 
 ```verum
-@tactic
-meta fn my_tactic(goal: quote) -> quote { ... }
+tactic ring_then_smt() {
+    first {
+        ring;
+        simp;
+        smt
+    }
+}
 
-theorem foo() -> ... {
-    by my_tactic;
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_then_smt()
 }
 ```
+
+См. **[DSL тактик](./tactic-dsl.md)** для подробностей о параметризованных
+тактиках, алгебре комбинаторов, примитивах метапрограммирования и стандартной
+библиотеке тактик (`core.proof.tactics`).
 
 ## См. также {#see-also}
 

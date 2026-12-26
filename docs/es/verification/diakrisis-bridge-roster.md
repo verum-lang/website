@@ -4,7 +4,7 @@ title: Registro de puentes de Diakrisis
 description: "Superficie de frontera confiable: admisiones explícitas y nombradas que exponen en el núcleo de Verum resultados de teoría de tipos bloqueados por prepublicación."
 locale: "es"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "cdbc499168dc16f0"
+canonicalSha256: "974777c061c63547"
 slug: "/es/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -233,24 +233,31 @@ per-theorem footprint:
   ...
 ```
 
-## Implicaciones entre formatos {#cross-format-implications}
+## Frontera de exportación de pruebas externas {#foreign-proof-export-boundary}
 
-La tubería de exportación de pruebas en cinco formatos
-(`verum_codegen::proof_export`) emite términos para **Lean 4 / Coq / Agda /
-Dedukti / Metamath** por cada teorema exportable. Las admisiones de puente
-aparecen en el término exportado como:
+`verum export` actualmente **rechaza** los destinos de prueba externos
+(`lean`, `coq`, `agda`, `dedukti` y `metamath`) antes de crear o modificar
+archivos de salida (código de salida `106`), porque la traducción exacta de
+proyectos con preservación de enunciados aún no está habilitada. Véase
+[Exportación de pruebas](proof-export.md) para los requisitos de admisión y
+los destinos actualmente habilitados (`typed-ir` y `owl2-fs`).
 
-| Formato | Admisión de puente traducida a |
+Dentro de los componentes internos de renderizado de
+`verum_codegen::proof_export`, las admisiones de puente se representan como
+suposiciones explícitas a nivel de destino en lugar de derivaciones ocultas:
+
+| Renderizador destino | Representación de una admisión de puente |
 |---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` (con atributo `@axiom`) |
-| Coq | `Axiom diakrisis_16_10 : ...` (`Admitted.` a nivel de módulo) |
+| Lean 4 | `axiom diakrisis_16_10 : ...` |
+| Coq | `Axiom diakrisis_16_10 : ...` |
 | Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (sin cuerpo — símbolo de Dedukti) |
-| Metamath | `$a` (paso axiomático) en la etiqueta correspondiente |
+| Dedukti | `diakrisis_16_10 : ...` (símbolo sin cuerpo) |
+| Metamath | sentencia de axioma `$a` en la etiqueta correspondiente |
 
-Los verificadores externos ven exactamente la misma frontera de confianza que
-el auditor de Verum: toda verificación externa revalida la prueba módulo las
-mismas admisiones de puente.
+Hasta que la exportación de pruebas externas satisfaga la preservación completa
+de enunciados y la reproducción en el verificador destino,
+`verum audit --bridge-admits` constituye la pista de auditoría autoritativa para
+las suposiciones puente.
 
 ## Promoción de un puente a un algoritmo estructural {#v3-promotion-roadmap}
 
@@ -262,18 +269,17 @@ dentro del núcleo es un cambio localizado:
    registraba una admisión termina sin invocar `audit.record`.
 3. El recorrido `verum audit --bridge-admits` informa `0` para el puente
    descargado.
-4. Los archivos para verificadores externos emitidos mediante `proof_export`
-   dejan de referenciar el axioma correspondiente: el `axiom` de Lean pasa a
-   ser un `theorem`, `Admitted` de Coq pasa a `Qed` y el `postulate` de Agda
-   pasa a una definición.
+4. Las pistas de auditoría aguas abajo y cualquier futuro exportador de pruebas
+   externas dejan de portar una suposición puente para esa regla.
 
 La frontera de confianza se reduce de forma monótona.
 
 ## Informes de auditoría {#audit-reports}
 
-La auditoría de `bridge-admits` produce JSON analizable por máquina en
-`audit-reports/bridge-admits.json` (`schema_v=1`) cuando se invoca con
-`--format json`. Ejemplo:
+La auditoría de `bridge-admits` emite JSON analizable por máquina
+(`schema_version: 1`) por la salida estándar cuando se invoca con
+`--format json` (redirigible a un archivo como
+`audit-reports/bridge-admits.json`). Ejemplo:
 
 ```json
 {
@@ -310,5 +316,5 @@ Consumo en CI:
 
 - [Núcleo confiable](trusted-kernel.md) — referencia de reglas K centrales
 - [Honestidad de pruebas](proof-honesty.md) — auditoría de cuerpos de teoremas en todo el corpus
-- [Exportación de pruebas](proof-export.md) — emisión cruzada de verificadores en cinco formatos
+- [Exportación de pruebas](proof-export.md) — destinos de exportación habilitados, rechazo de destinos de prueba externos y fronteras de certificados
 - [Axiomas de marco](framework-axioms.md) — atribución `@framework(name, "citation")`

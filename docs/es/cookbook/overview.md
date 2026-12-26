@@ -5,7 +5,7 @@ description: Recetas orientadas a tareas — código real para tareas habituales
 slug: "/es/docs/cookbook"
 locale: "es"
 canonicalId: "cookbook/overview"
-canonicalSha256: "4039456d72d48ec8"
+canonicalSha256: "d12c166baf7975a2"
 ---
 
 # Recetario {#cookbook}
@@ -20,14 +20,14 @@ partida.
 
 - **[Leer un archivo línea por línea](/es/docs/cookbook/file-io)** — `BufReader`,
   variantes asíncronas, escritura segura.
-- **[Analizar JSON en registros tipados](/es/docs/cookbook/json)** —
-  literales JSON validados en tiempo de compilación, `@derive(Deserialize)`,
-  `json#"""..."""` interpolado y acceso dinámico con `Data`.
+- **[Analizar y validar JSON](/es/docs/cookbook/json)** — análisis estricto
+  en tiempo de ejecución hacia `JsonValue`, decodificación explícita de
+  registros tipados, gestión de errores y JSON Lines.
 - **[Validar en las fronteras](/es/docs/cookbook/validation)** — tipos de
   refinamiento en los bordes del sistema; respuestas de error tipadas.
-- **[Expresiones regulares](/es/docs/cookbook/regex)** — literales
-  `rx#"..."` validados en tiempo de compilación, grupos de captura y
-  anclaje.
+- **[Expresiones regulares](/es/docs/cookbook/regex)** — compilación de
+  patrones con `Regex.new`, extracción de coincidencias y capturas, reemplazo
+  y división.
 
 ## Comunicación con el exterior {#talking-to-the-world}
 
@@ -61,8 +61,9 @@ partida.
   obtención en paralelo, paralelismo acotado y semántica de cancelación.
 - **[Resiliencia](/es/docs/cookbook/resilience)** — reintentos,
   disyuntores y políticas de supervisión.
-- **[Planificador](/es/docs/cookbook/scheduler)** — intervalos,
-  disparadores estilo cron y colas de prioridad.
+- **[Planificador](/es/docs/cookbook/scheduler)** — bucles con
+  `TimerInterval` e `Interval`, temporizadores con fluctuación (*jitter*),
+  planificaciones `CronExpr` y montículos de plazos límite.
 
 ## Colecciones y estado {#collections-state}
 
@@ -101,8 +102,9 @@ partida.
 
 - **[Referencias en la práctica](/es/docs/cookbook/references)** — cuándo
   usar `&T` frente a `&checked T` frente a `&unsafe T`.
-- **[Arenas](/es/docs/cookbook/arenas)** — `GenerationalArena<T>`,
-  liberación en bloque y árboles de analizadores sintácticos.
+- **[Arenas](/es/docs/cookbook/arenas)** — `GenerationalArena`,
+  instantáneas y reinicio en bloque, `MemStackAllocator` y contextos de
+  asignación con ámbito.
 
 ## Metaprogramación {#metaprogramming}
 
@@ -111,9 +113,9 @@ partida.
 
 ## Sistemas {#systems}
 
-- **[Herramienta CLI](/es/docs/cookbook/cli-tool)** — análisis de
-  argumentos, subcomandos, archivos de configuración, errores en color y
-  códigos de salida.
+- **[Herramienta CLI](/es/docs/cookbook/cli-tool)** — aplicaciones y
+  subcomandos `core.cli`, archivos de configuración TOML, cadenas de errores,
+  códigos de salida e indicadores giratorios (*spinners*).
 - **[TUI con el bucle Elm](/es/docs/cookbook/tui)** — marco de terminal
   de 7 capas, escenas y gestión de eventos.
 - **[FFI](/es/docs/cookbook/ffi)** — invocación de bibliotecas C,

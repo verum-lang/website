@@ -4,7 +4,7 @@ title: Mejores prácticas de pruebas
 description: "Documentación de Verum: Mejores prácticas de pruebas."
 locale: "es"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/es/docs/guides/testing-best-practices"
 ---
 
@@ -62,7 +62,7 @@ my_cog/
 
 `verum test` recorre `tests/*.vr` recursivamente. Cada archivo se analiza y
 compila de forma independiente. El nombre base del archivo se convierte en la etiqueta de módulo
-en la salida de pruebas: `tests/arith.vr` → `arith.test_name`.
+en la salida de pruebas: `tests/arith.vr` → `arith::test_name`.
 
 ### Cómo nombrar las pruebas {#naming-tests}
 
@@ -132,12 +132,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 ¿La función recibe parámetros tipados que corresponden a generadores PBT
-(Bool, Int, Float, Text, Int refinado)?
+(Bool, Int, Int refinado, Float, Text, Maybe, Result, List, Ordering, tuplas)?
 ├── Sí
 │   ├── ¿La propiedad es "para TODAS las entradas en el dominio X, P se cumple"? →  @property
 │   ├── ¿Solo unos pocos casos concretos?                                      →  @test_case (parametrizar)
 │   └── ¿Un único caso elegido manualmente?                                    →  @test
-└── No (muta estado, dependiente de E/S, asíncrona, tipo no soportado por PBT)
+└── No (muta estado, dependiente de E/S, asíncrona, tipo personalizado no soportado por PBT)
     └── @test
 ```
 
@@ -150,13 +150,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// casos límite elegidos manualmente — @test_case (uno por fila)
+// casos límite elegidos manualmente — @test_case acepta literales escalares (Int, Float, Bool, Text)
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // el desbordamiento da la vuelta
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 da la vuelta a Int.MIN
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // muta estado, sin parámetros — @test simple
@@ -188,8 +188,13 @@ válidas**:
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// Bien — codifica la restricción en el tipo del parámetro, no en el cuerpo.
-// Stage 2 soportará `List<Int>{ it.len() > 0 }` de forma nativa.
+// Bien — construye una lista no vacía a partir de un elemento cabeza y una cola
+// separados para que toda entrada generada sea válida y `tail` se reduzca libremente a [].
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 En caso de duda, ejecuta `verum test --filter your_prop` dos veces y revisa
@@ -233,12 +238,12 @@ fn char_count(s: Text, expected: Int) {
 Salida:
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← fila del carácter compuesto
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← fila del carácter compuesto
 ```
 
 **Antipatrón: un bucle `for` dentro de una sola prueba:**
@@ -324,8 +329,8 @@ En `verum.toml`:
 
 ```toml
 [test]
-parallel     = true        # predeterminado: false (orden determinista)
-timeout_secs = 30          # 0 = sin límite de tiempo por prueba
+parallel     = true        # predeterminado: true (pon false para ejecución en serie)
+timeout_secs = 60          # predeterminado: 60; 0 = sin límite de tiempo por prueba
 ```
 
 Anulación por CLI para el número de hilos cuando `parallel = true` (por defecto,
@@ -337,10 +342,11 @@ verum test --test-threads 4    # limita a 4 trabajadores
 verum test --test-threads 1    # serializa a pesar de [test].parallel
 ```
 
-Las pruebas paralelas no deben compartir estado global. Si las tuyas lo hacen, fija
-`parallel = false` *y* documenta por qué en `verum.toml`. El valor predeterminado es
-en serie precisamente para que «¿el paralelismo rompió esto?» deje de ser una
-hipótesis de depuración.
+La ejecución en paralelo está habilitada por defecto (`parallel = true`), por lo
+que las pruebas no deben compartir estado global mutable. Si una batería depende
+de estado externo compartido, fija `parallel = false` en `verum.toml` (o pasa
+`--test-threads 1`) y documenta el motivo para poder descartar la concurrencia
+de inmediato durante el triaje.
 
 ### Pruebas asíncronas {#async-tests}
 
@@ -428,7 +434,7 @@ para ver el alcance exacto.
 
 ### Qué medir {#what-to-track}
 
-Cuando llegue la exportación de perfiles, prioriza la **cobertura de ramas**
+Al evaluar la exhaustividad de las pruebas, prioriza la **cobertura de ramas**
 sobre la cobertura de líneas sin más: una rama de `match` con una sola sentencia
 puede quedar cubierta por una entrada y aun así ocultar una rama no probada.
 Para proyectos orientados a verificación, combina pruebas de ramas con contratos
@@ -456,13 +462,15 @@ de refinamiento y generadores `@property`.
 ### Convenciones {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // amortiza la sobrecarga por iteración
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -606,7 +614,8 @@ anteriores prueban el auxiliar, no tu sistema.
   20 pruebas compartiendo un módulo montado compilan más rápido que 20 archivos
   montando cada uno su propia copia.
 - **`@property(runs = …)` por prueba, no a nivel de proyecto.** Sube las ejecuciones solo en
-  las que se benefician; el valor predeterminado de 100 es rápido y suficiente para la mayoría.
+  las que se benefician; el valor predeterminado de 256 casos (`[test].proptest_cases`)
+  es rápido y suficiente para la mayoría de las propiedades.
 
 ## Véase también {#see-also}
 

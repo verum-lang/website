@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 诊断、补全、悬停、精化反例、CBGR 提示。
 locale: "zh"
 canonicalId: "tooling/lsp"
-canonicalSha256: "46f5e4da64985a4c"
+canonicalSha256: "cd6d86c966da07cc"
 slug: "/zh/docs/tooling/lsp"
 ---
 
@@ -105,11 +105,11 @@ space_around_arrow = true
 - 区分**未使用** / 被修改 / 已移动的变量。
 - 为**携带能力的引用**着以不同颜色。
 - 指示**已验证**与未验证的代码路径。
-- 为**纯**函数与**带有副作用**的函数使用不同色调。
+- 为**纯**函数与**使用上下文或带有副作用**的函数使用不同色调。
 
 ## 配置 {#configuration}
 
-服务器会响应客户端通过 `initializationOptions`（启动时）**以及** `workspace/didChangeConfiguration`（实时生效，无需重启）发送的每一个配置项。VS Code 扩展将这些键直接连接到 `verum.lsp.*` / `verum.cbgr.*` / `verum.verification.*` / `verum.lint.*` / `verum.fmt.*` 设置 —— 编辑 `settings.json` 后服务器会即时应用更改。
+服务器会响应客户端通过 `initializationOptions`（启动时）**以及** `workspace/didChangeConfiguration`（实时生效，无需重启）发送的每一个配置项。通过 `workspace/didChangeConfiguration` 推送的嵌套 `{ "verum": { "lsp": {...}, "cbgr": {...}, "verification": {...}, "lint": {...}, "fmt": {...} } }` 对象会被展平到下方列出的同一组 `LspConfig` 键上。
 
 ### `initializationOptions` 键 {#initializationoptions-keys}
 
@@ -120,7 +120,7 @@ space_around_arrow = true
 | `showCounterexamples` | bool | `true` | 在诊断中包含具体反例。 |
 | `maxCounterexampleTraces` | int | `5` | 反例中执行轨迹步数的上限。 |
 | `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | 光标精化验证所采用的求解器无关验证策略（`"disabled"` 会禁用工作线程查询并返回 `unknown`）。 |
-| `verificationTimeout` | int (ms) | `50` | 实时光标验证的单次查询超时时间。 |
+| `verificationTimeout` | int (ms) | `50` | 实时光标验证的单次查询超时时间（也接受别名 `smtTimeout`）。 |
 | `cacheValidationResults` | bool | `true` | 缓存验证查询结果，使未变更的精化无需重新运行。 |
 | `cacheTtlSeconds` | int | `300` | 缓存条目生存时间（TTL）。 |
 | `cacheMaxEntries` | int | `1000` | 缓存容量。缩容时会淘汰最旧的条目。 |
@@ -128,15 +128,18 @@ space_around_arrow = true
 | `cbgrShowOptimizationHints` | bool | `false` | 可选开启的 CBGR 内嵌提示（`0ns` / `~1.5ns` 徽章）。 |
 | `verificationShowCostWarnings` | bool | `true` | 当函数验证耗时过长时发布诊断警告。 |
 | `verificationSlowThresholdMs` | int | `5000` | 函数被判定为“慢”的耗时阈值。 |
-| `lint.enabled` | bool | `true` | 在发布诊断时对已保存的文档运行 `verum lint`。 |
-| `lint.profile` | string \| null | `null` | 转发给 `verum lint` 的可选 `--profile NAME`。 |
-| `lint.binary` | string \| null | `null` | 用于 Lint 检查的 `verum` 二进制文件显式路径（`null` 表示使用 `PATH`）。 |
-| `fmt.enabled` | bool | `true` | 将 `textDocument/formatting` 路由至 `verum fmt`（`false` 时回退到 LSP 内置格式化器）。 |
-| `fmt.binary` | string \| null | `null` | 用于格式化的 `verum` 二进制文件显式路径（`null` 表示使用 `PATH`）。 |
+| `lint.enabled` | bool | `true` | 在发布诊断时对已保存的文档运行 `verum lint`（扁平别名：`lintEnabled`）。 |
+| `lint.profile` | string \| null | `null` | 转发给 `verum lint` 的可选 `--profile NAME`（扁平别名：`lintProfile`）。 |
+| `lint.binary` | string \| null | `null` | 用于 Lint 检查的 `verum` 二进制文件显式路径（`null` 表示使用 `PATH`；扁平别名：`lintBinary`）。 |
+| `fmt.enabled` | bool | `true` | 将 `textDocument/formatting` 路由至 `verum fmt`（`false` 时回退到 LSP 内置格式化器；扁平别名：`fmtEnabled`）。 |
+| `fmt.binary` | string \| null | `null` | 用于格式化的 `verum` 二进制文件显式路径（`null` 表示使用 `PATH`；扁平别名：`fmtBinary`）。 |
+| `libraryRoots` | Record\<string, string\> | `{}` | 可选的启动映射，从 cog 名称映射到源码库的绝对源码根目录。 |
 
 服务器会在 `initialize` 时应用一次这些键，并在每次收到 `workspace/didChangeConfiguration` 时重新应用。缓存会就地执行 `resize` —— 新容量允许范围内的热缓存条目将被保留。注意：`verum_lsp` 从 LSP 的 `initializationOptions` 与 `workspace/didChangeConfiguration` 读取配置，而不是从 `verum.toml` 中的 `[lsp]` 配置节读取。
 
 ### 编辑器侧覆盖配置（VS Code） {#editor-side-overrides-vs-code}
+
+VS Code 扩展会在 `settings.json` 中注册以下 `verum.*` 设置，并在启动及实时配置变更时将面向服务器的键转发给语言服务器：
 
 ```json
 {
@@ -145,22 +148,20 @@ space_around_arrow = true
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.verificationEngine": "auto",
-  "verum.lsp.verificationTimeout": 50,
+  "verum.lsp.smtTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000,
-  "verum.lint.enabled": true,
-  "verum.lint.profile": null,
-  "verum.lint.binary": null,
-  "verum.fmt.enabled": true,
-  "verum.fmt.binary": null
+  "verum.verification.slowThresholdMs": 5000
 }
 ```
+
+:::note{title="VS Code 配置模式与完整 LSP 初始化选项"}
+`verum.lsp.smtTimeout` 会作为 `smtTimeout` 转发（`verum lsp` 同时接受 `smtTimeout` 与 `verificationTimeout`）。其余服务端键 `verificationEngine`、`verificationTimeout`、`lint.*`、`fmt.*` 与 `libraryRoots` 则由 `verum lsp` 直接通过 LSP `initializationOptions` 接收（例如在 Neovim 或自定义 LSP 客户端中），而未在 VS Code 扩展清单中声明为配置项。
+:::
 
 ### 自定义 `verum/*` JSON-RPC 方法 — 架构 {#custom-verum-json-rpc-methods-architecture}
 
@@ -198,18 +199,18 @@ VS Code 扩展独有的功能：
 
 ```lua
 require('lspconfig').verum.setup{
-  cmd = {'verum', 'lsp'},
-  filetypes = {'verum'},
-  root_dir = require('lspconfig.util').root_pattern('verum.toml'),
-  settings = {
-    verum = {
-      verify = { strategy = "static" },
-      inlayHints = {
-        refinements = true,
-        cbgr = true,
-        contexts = true,
-      },
-    },
+  cmd = { 'verum', 'lsp' },
+  filetypes = { 'verum' },
+  root_dir = require('lspconfig.util').root_pattern('Verum.toml', 'verum.toml'),
+  init_options = {
+    enableRefinementValidation = true,
+    validationMode = 'quick',
+    verificationEngine = 'auto',
+    verificationTimeout = 50,
+    showCounterexamples = true,
+    cbgrShowOptimizationHints = false,
+    lint = { enabled = true },
+    fmt = { enabled = true },
   },
 }
 

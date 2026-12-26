@@ -4,7 +4,7 @@ title: メモリ安全性 (CBGR)
 description: Tier 0、Tier 1、Tier 2 参照を理解するために、双方向連結リストを 3 通りの方法で実装します。
 locale: "ja"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "d8477e3efabb9b81"
+canonicalSha256: "b79f47103863ad0a"
 slug: "/ja/docs/tutorials/memory-safety"
 ---
 
@@ -55,11 +55,11 @@ public type DllT0<T> is {       // Tier 0 — 全体を通して通常の &T を
 
 ## ステップ 2 — Tier 0: 管理された DLL {#step-2-tier-0-the-managed-dll}
 
-デフォルトの `DllT0` を実装します。
+`src/t0.vr` にデフォルトの `DllT0` を実装します。
 
 ```verum
 // src/t0.vr
-mount super.lib.*;
+mount cog.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
@@ -106,10 +106,35 @@ implement<T> DllT0<T> {
 }
 ```
 
+`src/main.vr` でモジュールを接続し、プロジェクトをビルドして実行できるようにします。
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
+fn sum(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() {
+        total += *v;
+    }
+    total
+}
+
+fn main() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(10);
+    list.push_front(20);
+    list.push_front(30);
+    print(f"len = {list.len()}, sum = {sum(&list)}");
+}
+```
+
 実行します。
 
 ```bash
 $ verum run
+len = 3, sum = 60
 ```
 
 `node_iter` 内のすべての `&self` とすべての `&Node<T>` は **Tier 0 参照** であり、CBGR の世代およびエポックチェックによって保護されています（15 ns 未満の設計目標）。DLL の走査において、手動のライフタイム注釈を避けながら、解放後使用（use-after-free）や無効化から安全に保護されます。
@@ -140,6 +165,9 @@ $ verum analyze --escape
 
 ```verum
 // src/t1.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
     for v in list.iter() {
@@ -157,8 +185,9 @@ C-ABI 互換の構造体へとコンパイルされる DLL レイアウトにす
 
 ```verum
 // src/t2.vr
-mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
-mount core.mem.{Layout, cbgr_alloc};
+mount core.base.protocols.Drop;
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_read, ptr_write};
+mount core.mem.{Layout, cbgr_alloc, cbgr_dealloc};
 
 @repr(C)
 public type RawNode<T> is {
@@ -184,7 +213,7 @@ implement<T> RawDll<T> {
     }
 
     // SAFETY: `self` への排他的アクセス下で呼び出され、`self.head` をエイリアスする外部ポインタは
-    //         存在せず、確保されたノードは `cbgr_dealloc` で解放される。
+    //         存在せず、確保されたノードは `Drop` 内で `cbgr_dealloc` により解放される。
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
         let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
@@ -202,6 +231,27 @@ implement<T> RawDll<T> {
         }
         self.head = new_node;
         self.len += 1;
+    }
+}
+
+implement<T> Drop for RawDll<T> {
+    fn drop(&mut self) {
+        let mut cur = self.head;
+        while !ptr_is_null(cur as *const RawNode<T>) {
+            // SAFETY: リスト内の各ノードは `cbgr_alloc` によって確保され、`ptr_write` で
+            //         初期化されている。`RawDll` がすべてのノードを排他所有しているため、
+            //         読み出しによって `T` のデストラクタを実行してから `cbgr_dealloc` で
+            //         バッキングブロックを解放できる。
+            unsafe {
+                let node = ptr_read(cur as *const RawNode<T>);
+                let next = node.next;
+                let _ = cbgr_dealloc(cur as &unsafe Byte);
+                cur = next;
+            }
+        }
+        self.head = null_ptr_mut<RawNode<T>>();
+        self.tail = null_ptr_mut<RawNode<T>>();
+        self.len = 0;
     }
 }
 ```

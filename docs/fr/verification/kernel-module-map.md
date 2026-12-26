@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: "Carte des modules du noyau — inventaire de l’infrastructure de confiance"
-description: "Chaque module de la crate `kernel`, son rôle, la confiance qu’il porte et la manière dont les portes d’audit le consomment."
+description: "Chaque module de la crate verum_kernel, son rôle, la confiance qu’il porte et la manière dont les portes d’audit le consomment."
 slug: "/fr/docs/verification/kernel-module-map"
 locale: "fr"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "2c99eefaea56449e"
+canonicalSha256: "6916bfc2844a01e8"
 ---
 
 # Carte des modules du noyau {#kernel-module-map}
@@ -32,16 +32,18 @@ Le minimum auquel il faut faire confiance pour la sûreté :
 
 | Module | Rôle |
 |--------|------|
-| `proof_checker` | Vérificateur Π/Σ/Id par substitution : `infer` / `check` bidirectionnel, gestion des univers, `whnf` borné en carburant et substitution évitant la capture. |
+| `proof_checker` | Vérificateur Π/Σ/Id, inductif indexé du premier ordre et `Let` transparent par substitution (17 règles) : `infer` / `check` bidirectionnel, gestion des univers, `whnf` borné en carburant et substitution évitant la capture. |
 | `proof_checker_nbe` | Vérificateur par normalisation par évaluation utilisant des fermetures et une citation indexée par niveau. Voir [test différentiel](./two-kernel-architecture.md) pour les contrôles de concordance sur les jugements fournis. |
-| `kernel_registry::KernelV0Kernel` | Vérificateur d’amorçage piloté par manifeste. Les contrôles structurels, les empreintes déclarées et les diagnostics intrinsèques ne remplacent pas le rejeu d’un terme de preuve natif. |
 | `proof_checker_meta` | Opérations de relèvement d’univers, y compris `shift_universes` et `shift_universes_in_context`. Une transformation de terme n’établit pas un théorème d’auto-cohérence. |
-| `support` | Famille partagée de normaliseurs de `CoreTerm` (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` sur un pilote borné par `NORMALIZE_STEP_LIMIT`), `substitute` évitant la capture, `definitional_eq` / `definitional_eq_with_axioms`, les marqueurs de face/intervalle cubiques (`is_face_top` / `is_face_bot` / `is_interval_one`), et la surface de rejeu de certificats SMT (`replay_smt_cert` / `replay_smt_cert_with_obligation`). Non fiable en couche A au sens Π/Σ/Id — mais fiable en couche A pour **toute** règle de noyau plus large qui consomme un normaliseur. |
-| `term` | Le type de données `CoreTerm` — représentation des termes de preuve. 31 constructeurs couvrant Π/Σ + cubique (PathTy/Refl/PathOver/HComp/Transport/Glue) + raffinement + quotient (Quotient/QuotIntro/QuotElim) + inductif (Inductive/Elim) + preuve SMT + axiome de cadre + Diakrisis (EpsilonOf/AlphaOf/ModalBox/ModalDiamond/ModalBigAnd/Shape/Flat/Sharp). |
+| `support` | Famille partagée de normaliseurs de `CoreTerm` (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` sur un pilote borné par `NORMALIZE_STEP_LIMIT`), `substitute` évitant la capture, `definitional_eq` / `definitional_eq_with_axioms`, les marqueurs de face/intervalle cubiques (`is_face_top` / `is_face_bot` / `is_interval_one`), et les validateurs d’enveloppe à échec fermé `replay_smt_cert` / `replay_smt_cert_with_obligation` (qui valident le schéma et le condensat d’enveloppe et renvoient `Err(KernelError::UnsupportedSmtCertificate)`). |
+| `term` | Le type de données `CoreTerm` — représentation des termes de preuve. 32 constructeurs couvrant `Var` / `Constructor` / `Universe` / Π / Σ + cubique (`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + raffinement + quotient (`Quotient` / `QuotIntro` / `QuotElim`) + inductif (`Inductive` / `Elim`) + enveloppe SMT (`SmtProof`) + axiome de cadre + Diakrisis (`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`). |
 | `ctx` | Contexte de typage (`Context`) + attribution d’axiomes de cadre (`FrameworkId`). Surface : `extend` / `lookup` / `depth` ; chaque axiome enregistré porte un `FrameworkId` afin que `verum audit --framework-axioms` puisse énumérer l’ensemble complet de confiance externe. |
 | `errors` | `CheckError` / `KernelError` — la surface d’erreurs du noyau. |
 | `verdict` | `VerificationVerdict` canonique, incluant `StructuralOnly`. L’agrégation préserve les obligations structurelles ; elles ne peuvent pas devenir des preuves déchargées par combinaison avec des jugements acceptés sans lien. |
 | `canonical_battery` | La batterie canonique de 24 certificats — source unique de vérité partagée par `verum audit --differential-kernel` (N-noyaux en processus) et `--differential-lean-checker` (Rust ↔ Lean). Chaque `CanonicalCert` porte son propre `expected_outcome` (aucune table de correspondance parallèle). |
+| `equivalence` | Alpha-équivalence de la syntaxe nommée `CoreTerm`, comparant les noms liés par position de lieur, y compris le masquage lexical, tout en préservant l’identité des noms libres. |
+| `antichain` | Canonicalisation partagée (`minimal`) pour les formes normales de treillis distributifs finis utilisées par les algèbres d’intervalles et de cofibrations. |
+| `record_telescope` | Opérations sur enregistrements nommés élaborées vers les règles Σ ordinaires du noyau via substitution ordonnée et plans d’écriture partielle. |
 
 Le chemin d’admission natif portable dans `verum_proof` utilise les vérificateurs
 par substitution et par normalisation pour un jugement exact. La certification de source
@@ -72,7 +74,6 @@ Ces modules font ressortir la confiance dans *l’implémentation du noyau* au m
 | `reflection_tower` | Empreintes déclarées et diagnostics de réflexion finis ; `StructuralOnly`, aucune décharge de preuve ([tour de réflexion](./reflection-tower.md)). |
 | `reflection` | Primitives de réflexion au méta-niveau (codage de Gödel, réflexion de termes). |
 | `godel_coding` | Numérotation de Gödel pour la manipulation de preuves au méta-niveau. |
-| `proof_checker_meta` | Enveloppe de décalage d’univers ; ses transformations exactes de termes et de contextes requièrent leurs propres contrôles. |
 
 Ces modules organisent la métathéorie visée et ses diagnostics. Un échantillon
 fini, une empreinte cardinale déclarée ou une entrée bibliographique n’est pas une
@@ -88,10 +89,12 @@ aucun contournement des théorèmes d’incomplétude de Gödel.
 | `arch` | Six primitives architecturales de haut niveau — `Capability` / `Boundary` / `Lifecycle` / `Foundation` / `Tier` / `Shape` (les relations de composition résident dans `arch_composition`, la classification par strate MSFS dans `MsfsStratum`). |
 | `arch_parse` | Analyseur d’arguments nommés `@arch_module(...)` → `Shape`. |
 | `arch_phase` | La phase de vérification de types architecturaux — la phase de vérification de types architecturaux câblée dans le pipeline du compilateur. |
-| `arch_anti_pattern` | Le catalogue de 40 anti-patrons (AP-001..AP-040) avec des codes d’erreur RFC stables. |
+| `arch_anti_pattern` | Le catalogue de 46 anti-patrons (`ATS-V-AP-001`..`ATS-V-AP-046`) avec des codes d’erreur stables couvrant l’architecture structurelle, MTAC, l’hygiène d’articulation et l’honnêteté des preuves. |
 | `arch_composition` | Algèbre de composition `Shape ⊗ Shape`. |
 | `arch_corpus` | Invariants de corpus inter-cog (détection de cycles, régression transitive du cycle de vie). |
 | `arch_mtac` | Primitives du calcul architectural modal-temporel (Decision / Observer / ModalAssertion / TimePoint / ArchProposition). |
+| `arch_probe` | Sondes de contre-exemples exécutables — une sonde falsifiable `Shape` + `DiagnosticContext` par code du catalogue d’anti-patrons. |
+| `arch_rows` | Algèbre de lignes de capacités pilotée par l’inférence (treillis sans sommet `⊤`, produit de provenance, composition `carry(T)` et contrôles de flot de domaine). |
 | `arch_counterfactual` | Moteur de raisonnement contrefactuel + extraction de métriques. |
 | `arch_adjunction` | Analyseur d’adjonctions pour la refactorisation (4 adjonctions canoniques). |
 | `arch_yoneda` | Vérificateur d’équivalence de Yoneda selon la spécification ATS-V §20.7. |
@@ -109,31 +112,33 @@ Pour la documentation de surface, voir
 |--------|------|
 | `verification_goal` | Type unifié `VerificationGoal` — la surface de vérification unique couvrant les contrats de fonctions, les propositions de théorèmes et les prédicats de types de raffinement. |
 | `separation_logic` | Primitives de logique de séparation sensibles au tas — la surface de vérification pour les programmes avec état ([logique de séparation](./separation-logic.md)). |
-| `cert` | Enveloppe `SmtCertificate` (versionnée par schéma) transportant une trace de preuve plus un condensat d’obligation ; le mécanisme qui sort les solveurs automatisés et les chercheurs de preuves **de la TCB** — la preuve fallacieuse d’un moteur bogué échoue au rejeu plutôt que de fuir dans les théorèmes acceptés. |
+| `cert` | Enveloppe de solveur non fiable `SmtCertificate` (versionnée par schéma, transportant des octets de trace opaques et un condensat d’obligation). `replay_smt_cert` valide les métadonnées d’enveloppe et rejette toutes les enveloppes reconnues avec `KernelError::UnsupportedSmtCertificate` car les traces opaques de solveurs sont dépourvues de reconstruction de preuve vérifiée ; les solveurs automatisés ne sont pas retirés de la TCB par cette enveloppe. |
 | `intrinsic_dispatch` | Répartition de diagnostics intrinsèques. Les drapeaux calculés et les citations produisent des indices structurels ; ils ne prouvent pas le théorème nommé par une annotation. |
 | `inductive` | Enregistrement des types inductifs + parcours de positivité stricte (`K-Pos`). |
 | `infer` | Mécanique d’inférence de types pour la surface élargie du noyau. |
 
 ---
 
-## 6. Infrastructure catégorique {#6-categorical-infrastructure}
+## 6. Infrastructure catégorique et cubique {#6-categorical-and-cubical-infrastructure}
 
-Une part substantielle du noyau embarque des primitives ∞-catégoriques
-utilisées par les corpus de preuves. Chaque module correspond à une structure
-mathématique nommée :
+Une part substantielle du noyau embarque des primitives ∞-catégoriques et
+cubiques utilisées par les corpus de preuves. Chaque module correspond à une
+structure mathématique nommée :
 
 | Module | Structure mathématique |
 |--------|------------------------|
 | `adjoint_functor` | Théorème du foncteur adjoint (HTT 5.5.2.9 / Special AFT) — règle de noyau algorithmique V0 construisant des paires adjointes L ⊣ R à partir de conditions d’ensemble solution. |
 | `cartesian_fibration` | Fibrations cartésiennes / cocartésiennes (HTT 3.1) + redressement / déredressement (HTT 3.2.0.1) — règles de noyau algorithmiques. |
-| `cofibration` | Calcul de cofibrations cubiques — subsomption d’intervalle + algèbre de formules de faces (M-VVA-FU Sub-2.4-cubical). |
+| `cofibration` | Calcul de cofibrations cubiques — subsomption d’intervalle et algèbre de formules de faces. |
 | `factorisation` | Systèmes de factorisation sur les (∞,1)-catégories — règle de noyau algorithmique V0 (HTT 5.2.8). |
 | `grothendieck` | Construction de ∞-Grothendieck (HTT 5.1.4) — règle de noyau algorithmique. |
 | `infinity_category` | Infrastructure native de noyau (∞,n)-catégorique. |
 | `infinity_topos` | Infrastructure de (∞,1)-topos — règle de noyau algorithmique (Lurie HTT 6.1). |
+| `interval` | Algèbre libre d’intervalles de De Morgan (`IntervalLiteral` / `IntervalExpr`), distincte des cofibrations d’extrémités et des termes d’univers fibrants. |
 | `limits_colimits` | Limites et colimites dans les (∞,1)-catégories — règle de noyau algorithmique (HTT 1.2.13 + HTT 5.5.3 + HTT 4.4). |
 | `pronk_fractions` | Bicatégorie de fractions de Pronk (Pronk 1996, *Compositio Mathematica* 102.3). |
 | `reflective_subcategory` | Sous-catégories réflexives (HTT 5.2.7) — règle de noyau algorithmique. |
+| `total_glue` (`total_glue.rs` + `total_glue/equivalence.rs`, `total_glue/partial.rs`, `total_glue/partial/substitution.rs`) | Règles `Glue` strictes dérivées sur une face totale ou un recouvrement partiel fini (`GlueCover`), y compris la projection de champ spécialisée `Equiv<T, A>` et la substitution d’intervalle sur une seule coordonnée. |
 | `truncation` | n-troncature τ_{≤n} pour les (∞,1)-catégories — règle de noyau algorithmique V0 (HTT 5.5.6). |
 | `universe_ascent` | Règle de noyau de cohérence catégorique `K-Universe-Ascent` + `UniverseTier` — vérifie que les applications du méta-classificateur `M_stack(α)` gravissent la hiérarchie d’univers de manière sûre. |
 | `whitehead` | Critère de Whitehead pour la (∞,n)-équivalence — règle de noyau algorithmique V0 (HTT 1.2.4.3 généralisé). |
@@ -230,10 +235,6 @@ avec perte de théorèmes étrangers est rejeté plutôt qu’émis sous forme d
 | `normalize_cache` | `NormalizeCache` — mémo DashMap pour `support::normalize` / `normalize_with_axioms` / `normalize_with_inductives` indexé par un condensat structurel stable ; le chemin rapide de `definitional_eq`. |
 | `ordinal` | Arithmétique ordinale native pour le noyau — forme normale de Cantor avec extensions aux grands cardinaux ; consommée par la mécanique de profondeur modale (`depth::m_depth_omega`) et la tour de réflexion. |
 
-(`support` était précédemment listé ici ; il est désormais dans la couche A —
-le pilote unifié `normalize_core` le rend porteur pour
-chaque règle du noyau qui consomme un normaliseur.)
-
 ---
 
 ## 12. Le point d’entrée de la bibliothèque {#12-the-library-entry-point}
@@ -246,21 +247,21 @@ chaque règle du noyau qui consomme un normaliseur.)
 
 ## 13. Résumé du décompte des modules {#13-module-count-summary}
 
-```
-Couche A — cœur irréductible                : 10 modules
-Couche B — différentiel / registre          :  3 modules
-Couche C — méta-sûreté                      :  4 modules (inclut proof_checker_meta)
-ATS-V                                       : 12 modules (incl. arch_capability_inference + arch_transitive)
-Objectifs de vérification / répartiteurs    :  6 modules
-Infrastructure catégorique                  : 14 modules
-Adaptateurs de sûreté                       :  8 modules + sous-module soundness/ (12 fichiers)
-Attestation de génération de code           :  1 module
-Tactiques / arbre de preuve                 :  5 modules
-Aller-retour / inter-format                 :  2 modules
-Performance / mise en cache                 :  2 modules
-Point d’entrée de la bibliothèque           :  1 module (lib.rs)
-                                            ─────
-                                              79 fichiers au total
+```text
+Couche A — cœur irréductible et syntaxe de base : 12 fichiers
+Couche B — différentiel / registre               :  3 fichiers (incl. KernelV0Kernel dans kernel_registry.rs)
+Couche C — méta-sûreté                           :  4 fichiers
+ATS-V                                            : 14 fichiers (incl. arch_probe, arch_rows, arch_capability_inference, arch_transitive)
+Objectifs de vérification / répartiteurs         :  6 fichiers
+Infrastructure catégorique et cubique            : 19 fichiers (16 au premier niveau + 3 fichiers sous total_glue/)
+Adaptateurs de sûreté                            : 20 fichiers (8 au premier niveau + 12 fichiers sous soundness/)
+Attestation de génération de code                :  1 fichier
+Tactiques / arbre de preuve                      :  5 fichiers
+Aller-retour / inter-format                      :  2 fichiers
+Performance / mise en cache                      :  2 fichiers
+Point d’entrée de la bibliothèque                :  1 fichier (lib.rs)
+                                                 ──────────
+                                                   89 fichiers .rs au total
 ```
 
 Le cœur irréductible de la couche A (`proof_checker.rs` + le pilote de support

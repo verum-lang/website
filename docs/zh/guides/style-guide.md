@@ -4,7 +4,7 @@ title: 代码风格指南
 description: 命名、格式化、导入与惯用法——标准库所遵循的编码规范。
 locale: "zh"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/zh/docs/guides/style-guide"
 ---
 
@@ -136,6 +136,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// 示例性外部 cog
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -209,7 +210,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## 上下文子句 {#context-clauses}
 
-- 按逻辑顺序排列：资源类在前，副作用类居中，度量监控类在后。
+- 按逻辑顺序排列注入的依赖：数据资源类在前，日志或通知上下文居中，仪表化/度量监控类在后。（上下文通过 `using [...]` 声明运行时依赖注入；编译器推断的计算属性如 `Pure`、`IO`、`Async` 或 `Mutates` 则单独追踪，绝不出现在 `using` 中。）
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

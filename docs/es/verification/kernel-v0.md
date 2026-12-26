@@ -5,7 +5,7 @@ description: "Descripciones de reglas de arranque del lado de Verum, su manifies
 slug: "/es/docs/verification/kernel-v0"
 locale: "es"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "db0f07c57e84b569"
+canonicalSha256: "e7fce2c2b8d8a1f3"
 ---
 
 # `kernel_v0` — metateoría de arranque de Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -77,7 +77,7 @@ a fin:
 
 | Componente | Contribución de confianza |
 |---|---|
-| módulo `proof_checker` | verificador CoC extendido (Π/Σ/Id con polimorfismo de universos) — 13 reglas, `infer` + `check` bidireccionales |
+| módulo `proof_checker` | verificador CoC extendido (Π/Σ/Id, inductivos indexados de primer orden y definiciones locales transparentes con polimorfismo de universos) — 17 reglas, `infer` + `check` bidireccionales |
 | fuente Verum `kernel_v0/` | espejo de 10 reglas auditable manualmente; un archivo por regla más lemas de solidez |
 | Verificador de manifiesto | comprobación estructural de tipos + limpieza de auditoría del manifiesto + huella de metasolidez + despacho estricto de intrínsecos por regla |
 
@@ -105,7 +105,7 @@ como de los resultados de la política.
 
 ## 5. La disposición de archivos {#5-the-file-layout}
 
-```
+```text
 core/verify/kernel_v0/
 ├── README.md                 ← descripción general de la arquitectura
 ├── mod.vr                    ← agregador de módulos
@@ -114,7 +114,6 @@ core/verify/kernel_v0/
 ├── judgment.vr               ← juicio Γ ⊢ t : T (buen tipado)
 ├── soundness.vr              ← lema de solidez de nivel superior
 ├── rules/
-│   ├── mod.vr                ← agregador de reglas
 │   ├── k_var.vr              ← K-Var
 │   ├── k_univ.vr             ← K-Univ
 │   ├── k_pi_form.vr          ← K-Pi-Form
@@ -126,6 +125,7 @@ core/verify/kernel_v0/
 │   ├── k_fwax.vr             ← K-FwAx
 │   └── k_pos.vr              ← K-Pos
 └── lemmas/
+    ├── README.md             ← resumen de lemas
     ├── mod.vr                ← agregador de lemas
     ├── beta.vr               ← β-confluencia (lema de Newman)
     ├── eta.vr                ← η-confluencia

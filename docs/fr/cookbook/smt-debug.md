@@ -3,7 +3,7 @@ title: Déboguer un échec SMT
 description: "Lorsque le solveur ne parvient pas à prouver votre obligation — un guide de diagnostic."
 locale: "fr"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e498a9611cf152aa"
+canonicalSha256: "37a6bc577dac9059"
 slug: "/fr/docs/cookbook/smt-debug"
 ---
 
@@ -24,10 +24,9 @@ page est votre guide d'intervention.
 
 ### Lire le contre-exemple {#read-the-counter-example}
 
-`verum verify` affiche un rapport par fonction, et non un diagnostic ancré
-sur les sources. Capturé directement (non reconstruit) à partir de
-`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`, une violation
-minimale de postcondition :
+`verum verify` affiche un rapport par fonction plutôt qu'un diagnostic ancré
+sur les sources. Par exemple, vérifier
+`fn abs_maybe(x: Int) -> Int where ensures result > 0 { x }` produit :
 
 ```
 Verification Report:
@@ -134,9 +133,10 @@ mais si cela ne suffit toujours pas, passez au niveau supérieur :
 @verify(thorough) fn nonlinear_fn(...) -> ... { ... }
 ```
 
-`thorough` met en concurrence les adaptateurs de solveurs disponibles et la recherche de preuve
-par tactiques en parallèle, et retient le premier succès. Sinon,
-fournissez des lemmes qui linéarisent le raisonnement.
+`@verify(thorough)` ajoute une synthèse d'invariants plus poussée par-dessus le
+portefeuille SMT formel, et `@verify(reliable)` effectue une validation croisée
+des verdicts de solveurs entre plusieurs adaptateurs. Sinon, fournissez des
+lemmes qui linéarisent le raisonnement.
 
 #### 6. L'auxiliaire n'a jamais été réfléchi {#6-the-helper-never-reflected}
 
@@ -170,8 +170,9 @@ plus petits sont plus faciles.
 3. **Passez à une stratégie supérieure** :
 
    ```verum
-   @verify(thorough)    // met en concurrence la couche SMT + recherche de preuve en parallèle
-   @verify(certified)   // thorough + validation croisée orthogonale
+   @verify(thorough)    // portefeuille SMT formel + vérification complète des invariants
+   @verify(reliable)    // accord inter-solveurs entre plusieurs adaptateurs
+   @verify(certified)   // certificat de preuve revérifié par le noyau de preuve
    ```
 
    Le routeur de capacités achemine déjà les buts non linéaires, sur chaînes ou
@@ -189,11 +190,16 @@ plus petits sont plus faciles.
    { by induction a { ... } }
    ```
 
-5. **Utilisez `assume` avec parcimonie** pour élaguer la recherche :
+5. **N'utilisez `assume` qu'en dernier recours comme prémisse `unsafe`** (préférez
+   un `lemma` prouvé ou un `assert(...)` vérifié chaque fois que possible — un
+   `assume` faux provoque un comportement indéfini à l'exécution) :
 
    ```verum
+   mount core.intrinsics.control.assume;
+
    if !likely_to_help { return result; }
-   assume(condition_that_holds);       // indication au solveur
+   // SAFETY: l'invariant de l'appelant garantit `condition_that_holds` ici.
+   unsafe { assume(condition_that_holds); }
    // ... reste de la fonction ...
    ```
 
@@ -210,16 +216,17 @@ plus petits sont plus faciles.
 - **Champ fantôme** : un champ dont la valeur n'est pas contrainte. Ajoutez un
   invariant le reliant à l'état observable.
 
-### Guide — « désaccord du portefeuille » {#playbook-portfolio-disagreement}
+### Guide — « désaccord entre solveurs » {#playbook-solver-disagreement}
 
-Avec `@verify(thorough)`, plusieurs adaptateurs concourent sur la même obligation. Si
-deux renvoient des verdicts contradictoires, il s'agit probablement d'un bogue de solveur plutôt
-que d'un défaut dans votre code. Marches à suivre :
+Avec `@verify(reliable)`, plusieurs adaptateurs de solveurs vérifient la même
+obligation et doivent s'accorder. Si deux renvoient des verdicts
+contradictoires, il s'agit probablement d'un bogue de solveur plutôt que d'un
+défaut dans votre code. Marches à suivre :
 
-1. **Relancez chaque stratégie isolément** pour voir quel adaptateur a produit
-   quel verdict.
-2. **Vérifiez les dépassements de délai** — parfois `unknown` est signalé comme `sat`
-   par un outil et comme `unsat` par un autre en raison des limites de ressources.
+1. **Inspectez les requêtes brutes et la trace de protocole** avec
+   `verum verify --dump-smt <DIR>` et `verum verify --solver-protocol`.
+2. **Vérifiez les dépassements de délai** — parfois `unknown` sous contraintes
+   de ressources remonte différemment d'un adaptateur à l'autre.
 3. **Signalez le bogue** avec le reproducteur minimal — à la fois à Verum et
    au mainteneur du solveur en amont.
 
@@ -231,8 +238,12 @@ que d'un défaut dans votre code. Marches à suivre :
   le théorème principal peut `apply`.
 - **Attention au cache** : si vous ne modifiez que le corps et que le solveur
   se plaint soudainement, essayez `verum smt-stats --reset`.
-- **Afficher les informations de débogage** : `verum verify --trace obligation_id=push_postcond#1`
-  montre l'interaction SMT étape par étape.
+- **Afficher les informations de débogage** : exécutez
+  `VERUM_TRACE_PROOFS=1 verum verify <file>` pour les traces de recherche de
+  tactiques, `verum verify --solver-protocol <file>` pour journaliser chaque
+  commande et réponse du solveur (`[→]` / `[←]`) sur stderr, ou
+  `verum verify --profile-obligation --function <name> <file>` pour mesurer le
+  temps de chaque clause de contrat sur une fonction.
 
 ### Voir aussi {#see-also}
 

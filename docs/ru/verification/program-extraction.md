@@ -4,7 +4,7 @@ title: "Извлечение программ"
 description: "Подъём конструктивных доказательств по изоморфизму Карри — Ховарда в исполняемый код (Verum / OCaml / Lean / Coq) с обёртками для нативных привязок через realize=."
 locale: "ru"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "1a1cc38e8f8c9352"
+canonicalSha256: "ff13958d58c250a6"
 slug: "/ru/docs/verification/program-extraction"
 ---
 
@@ -14,8 +14,9 @@ slug: "/ru/docs/verification/program-extraction"
 `@extract_contract` в вашем проекте и порождает **вычислительное
 содержание** каждого помеченного объявления в виде исполняемого кода
 на целевом языке. Это операционное дополнение к `verum export` (который
-выгружает *сертификаты доказательств* для повторной проверки внешним
-прувером); вместе они покрывают всю поверхность вывода из Verum вовне.
+экспортирует `typed-ir` и `owl2-fs`, отклоняя внешние форматы сертификатов
+ассистентов доказательств с кодом возврата `106`; см.
+[Экспорт доказательств](./proof-export.md)).
 
 ## 1. Теоретическая основа — соответствие Карри — Ховарда {#1-theoretical-underpinning-the-curry-howard-correspondence}
 
@@ -85,7 +86,9 @@ slug: "/ru/docs/verification/program-extraction"
 
 ```verum
 @extract
-public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
+public fn factorial(n: Int { self >= 0 }) -> Int
+    ensures result >= 1
+{
     if n == 0 { 1 } else { n * factorial(n - 1) }
 }
 ```
@@ -103,16 +106,16 @@ public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
 
 ```verum
 @extract_witness(coq)
-public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n &&
-                            (result + 1) * (result + 1) > n })
+public theorem isqrt(n: Int { self >= 0 }) -> Int
+    ensures result * result <= n
+    ensures (result + 1) * (result + 1) > n
 {
-    proof by induction(n) ...
+    proof by induction n
 }
 ```
 
 Выводом в Coq будет единственное определение `Definition`, возвращающее
-целочисленный квадратный корень; обязательства из предложения `where`
+целочисленный квадратный корень; обязательства из предложения `ensures`
 остаются в корпусе доказательств Verum.
 
 ### 2.3 `@extract_contract` — извлечение с сохранением контракта {#2-3-extractcontract-contract-preserving-extraction}
@@ -125,7 +128,7 @@ public theorem isqrt(n: Int { n >= 0 }) -> Int
 @extract_contract(ocaml)
 public fn safe_divide(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -364,31 +367,34 @@ extracted/blake3.lean:           -- Realize binding: delegates to native `Verum.
 
 | Критерий | `verum extract` | `verum export` |
 |----------|-----------------|----------------|
-| Вывод | исполняемый код | сертификаты доказательств |
+| Вывод | исполняемый код / заготовки | версионированный типизированный IR (`typed-ir`) или онтология OWL 2 Functional Syntax (`owl2-fs`) |
 | Цель по умолчанию | Verum (перепроверяемый) | нет (нужно передать `--to`) |
-| Цели | verum / ocaml / lean / coq | dedukti / coq / lean / agda / metamath / owl2-fs |
-| Драйвер на объявлении | типизированные атрибуты `@extract*` | обходит все axiom / theorem / lemma / corollary |
-| Каталог вывода | `extracted/` | `certificates/<format>/` |
-| Перепроверка в цели | да (Verum), частично (остальные) | да — перепроверка является целью |
+| Поддерживаемые цели | `verum` / `ocaml` / `lean` / `coq` | `typed-ir` / `owl2-fs` (внешние форматы ассистентов доказательств `dedukti`, `coq`, `lean`, `agda`, `metamath` отклоняются с кодом возврата `106` до записи) |
+| Драйвер на объявлении | типизированные атрибуты `@extract*` | один проверенный файл (`typed-ir`) или проектные атрибуты `@owl2_*` (`owl2-fs`) |
+| Путь вывода по умолчанию | `extracted/<decl>.<ext>` | `<source>.vtir` (`typed-ir`) или `certificates/owl2-fs/export.ofn` (`owl2-fs`) |
 | Поддержка `realize=` | да | нет |
 
-Используйте `extract`, когда вам нужен **исполняемый код**, и
-`export`, когда нужен **перепроверяемый артефакт доказательства**.
+Используйте `verum extract`, когда вам нужен **исполняемый код**, полученный из
+верифицированных объявлений. Используйте `verum export --to typed-ir` или
+`--to owl2-fs` для артефактов типизированного AST или онтологий OWL 2; о
+проверяемых нативных сертификатах доказательств (`verum-native/1` / `.vproof`)
+см. [Экспорт доказательств](./proof-export.md) и
+[Воспроизведение нативных доказательств](../tooling/native-proof-replay.md).
 
 ## 8. Типовые паттерны и рецепты {#8-common-patterns-and-recipes}
 
-### 8.1 Развёртывание корпуса доказательств для нескольких пруверов {#8-1-multi-prover-proof-corpus-deployment}
+### 8.1 Многоцелевое извлечение {#8-1-multi-target-extraction}
 
-Поставляйте одно и то же верифицированное определение в корпус
-доказательств для нескольких пруверов, объединяя маркеры `@extract`:
+Генерируйте одно и то же верифицированное определение для нескольких целевых
+языков, объединяя маркеры `@extract`:
 
 ```verum
 @extract(verum)
 @extract(coq)
 @extract(lean)
-public theorem div_uniqueness(
+public fn safe_div(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -396,9 +402,9 @@ public theorem div_uniqueness(
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/div_uniqueness.v
-lake build build/extracted/div_uniqueness.lean
-verum check build/extracted/div_uniqueness.vr
+coqc build/extracted/safe_div.v
+lake build build/extracted/safe_div.lean
+verum check build/extracted/safe_div.vr
 ```
 
 ### 8.2 Экспорт через FFI с сохранением уточнений {#8-2-refinement-preserving-ffi-export}
@@ -411,7 +417,7 @@ verum check build/extracted/div_uniqueness.vr
 @extract_contract(ocaml)
 public fn rope_index(
     r: Rope,
-    i: Int { 0 <= i && i < r.len() }
+    i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
 

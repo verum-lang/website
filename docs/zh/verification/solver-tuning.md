@@ -4,7 +4,7 @@ title: 求解器调优
 description: "Verum 形式化验证引擎调优完整参考——涵盖求解器无关的预算、策略、配置档、按模块覆盖、子系统参数以及常见工作流配置方案。"
 locale: "zh"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/zh/docs/verification/solver-tuning"
 ---
 
@@ -54,7 +54,7 @@ CLI 标志（--solver, --timeout）  ← 单次调用覆盖
 
 **最具体**的层级生效。完整优先级顺序（从高到低）：
 
-1. CLI 标志（`verum verify --timeout 60s`）
+1. CLI 标志（`verum verify --timeout 60`，单位为整数秒）
 2. 激活的清单配置文件（指定 `--verify-profile <name>` 时的 `[verify.profiles.<name>]`）
 3. 按模块的清单覆盖（`[verify.modules."<path>"]`）
 4. 顶层 `[verify]` / `[verify.solver]`
@@ -501,7 +501,7 @@ proof_based        = true
 
 ## 遥测与检查 {#telemetry-inspection}
 
-使用 `--smt-stats` 完成构建后，检查各项设置实际产生的效果：
+使用 `verum build --smt-stats` 完成构建或运行 `verum verify` 后，检查各项设置实际产生的效果：
 
 ```bash
 verum smt-stats              # 人类可读格式

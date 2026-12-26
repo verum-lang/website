@@ -4,7 +4,7 @@ title: Seguridad de memoria (CBGR)
 description: Construir una lista doblemente enlazada de tres maneras para comprender las referencias de Nivel 0, Nivel 1 y Nivel 2.
 locale: "es"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "d8477e3efabb9b81"
+canonicalSha256: "b79f47103863ad0a"
 slug: "/es/docs/tutorials/memory-safety"
 ---
 
@@ -68,11 +68,11 @@ mientras cada recorrido entrega referencias estándar de Nivel 0 `&Node<T>` y
 
 ## Paso 2 — Nivel 0: la DLL gestionada {#step-2-tier-0-the-managed-dll}
 
-Implementa el tipo predeterminado `DllT0`:
+Implementa el tipo predeterminado `DllT0` en `src/t0.vr`:
 
 ```verum
 // src/t0.vr
-mount super.lib.*;
+mount cog.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
@@ -119,10 +119,35 @@ implement<T> DllT0<T> {
 }
 ```
 
+Conecta los módulos en `src/main.vr` para que el proyecto compile y se ejecute:
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
+fn sum(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() {
+        total += *v;
+    }
+    total
+}
+
+fn main() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(10);
+    list.push_front(20);
+    list.push_front(30);
+    print(f"len = {list.len()}, sum = {sum(&list)}");
+}
+```
+
 Ejecución:
 
 ```bash
 $ verum run
+len = 3, sum = 60
 ```
 
 Cada `&self` y cada `&Node<T>` en `node_iter` es una **referencia de
@@ -161,6 +186,9 @@ análisis de escape:
 
 ```verum
 // src/t1.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
     for v in list.iter() {
@@ -184,8 +212,9 @@ de C, desciende a punteros en crudo (`*mut T`) y referencias de Nivel 2
 
 ```verum
 // src/t2.vr
-mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
-mount core.mem.{Layout, cbgr_alloc};
+mount core.base.protocols.Drop;
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_read, ptr_write};
+mount core.mem.{Layout, cbgr_alloc, cbgr_dealloc};
 
 @repr(C)
 public type RawNode<T> is {
@@ -211,7 +240,7 @@ implement<T> RawDll<T> {
     }
 
     // SAFETY: se invoca con acceso exclusivo a `self`; ningún puntero externo
-    //         aliasa `self.head`; los nodos asignados se reclaman vía `cbgr_dealloc`.
+    //         aliasa `self.head`; los nodos asignados se reclaman en `Drop` vía `cbgr_dealloc`.
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
         let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
@@ -229,6 +258,27 @@ implement<T> RawDll<T> {
         }
         self.head = new_node;
         self.len += 1;
+    }
+}
+
+implement<T> Drop for RawDll<T> {
+    fn drop(&mut self) {
+        let mut cur = self.head;
+        while !ptr_is_null(cur as *const RawNode<T>) {
+            // SAFETY: cada nodo de la lista fue asignado mediante `cbgr_alloc` e
+            //         inicializado con `ptr_write`; `RawDll` posee cada nodo de forma
+            //         exclusiva, por lo que leerlo ejecuta el destructor de `T` antes
+            //         de liberar el bloque de respaldo con `cbgr_dealloc`.
+            unsafe {
+                let node = ptr_read(cur as *const RawNode<T>);
+                let next = node.next;
+                let _ = cbgr_dealloc(cur as &unsafe Byte);
+                cur = next;
+            }
+        }
+        self.head = null_ptr_mut<RawNode<T>>();
+        self.tail = null_ptr_mut<RawNode<T>>();
+        self.len = 0;
     }
 }
 ```

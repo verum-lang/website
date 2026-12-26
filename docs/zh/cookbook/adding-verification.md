@@ -3,7 +3,7 @@ title: "为现有函数添加 `@verify(formal)`"
 description: 逐步将普通函数沿着验证阶梯向上提升。
 locale: "zh"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "642fb694b3cd98a3"
+canonicalSha256: "48523f2f151a94aa"
 slug: "/zh/docs/cookbook/adding-verification"
 ---
 
@@ -95,16 +95,20 @@ fn sum_to(n: Int { self >= 0 }) -> Int
 - **`decreases`** 在每次迭代中严格递减——用于证明终止性。
 - 循环不变量加上循环退出条件 `!(i < n)` 蕴含后置条件。
 
-### 提升至组合求解（portfolio） {#graduating-to-portfolio}
+### 提升至深度验证与跨求解器验证 {#graduating-to-thorough-and-cross-solver-verification}
 
-针对代码中最关键的 1%：
+针对代码中最关键的 1%，超越 `@verify(formal)` 更进一步：
 
 ```verum
 @verify(thorough)
+fn invariant_heavy_function(...) -> ... { ... }
+
+@verify(reliable)
 fn critical_security_function(...) -> ... { ... }
 ```
 
-该模式会并行运行多个求解器适配器并确认它们的结果一致。仅在该单个函数上带来约 2× 的编译开销。若结果不一致，则直接导致 CI 失败并输出详细诊断信息。
+- **`@verify(thorough)`** 将完整 SMT 验证与更深度的循环及类型不变量检查结合在一起。
+- **`@verify(reliable)`** 会跨多个求解器适配器检查同一证明义务并要求它们结果一致；若出现分歧则验证失败并输出诊断信息。
 
 ### 当 SMT 验证失败时 {#when-smt-fails}
 
@@ -114,7 +118,7 @@ fn critical_security_function(...) -> ... { ... }
 
 - 添加中间断言：`assert(helper_lemma());`——拆分证明过程。
 - 将复杂谓词移入命名的反射函数（reflected function），以便求解器复用。
-- 升级至 `@verify(thorough)`——让可用的求解器适配器与基于策略（tactic）的证明搜索并行竞速；不同适配器在非线性算术和字符串处理上各有优势，竞速往往能攻克棘手的证明目标。
+- 升级至 `@verify(thorough)`（形式化验证 + 完整不变量检查）或 `@verify(reliable)`（跨求解器一致性校验），或通过 `@verify(proof)` 提供显式 `lemma` 提示与策略证明。
 - 限定量词范围：`forall x: Int. P(x)` → `forall x in 0..n. P(x)`。
 
 **"Counter-example: …"（反例：…）**：求解器找到了违反契约的输入。
@@ -133,10 +137,13 @@ fn critical_security_function(...) -> ... { ... }
 
 ```
 @verify(runtime)      →   原型阶段；仅运行时断言
-@verify(static)       →   默认模式；零开销
-@verify(formal)       →   标注不变量；由 SMT 层负责证明
-@verify(thorough)     →   安全关键代码；多适配器并行校验
-@verify(certified)    →   内核级验证；需要生成证明项
+@verify(static)       →   默认模式；保守的数据流分析
+@verify(fast)         →   有界 SMT
+@verify(formal)       →   完整 SMT 组合求解
+@verify(proof)        →   用户策略证明
+@verify(thorough)     →   形式化验证 + 完整不变量检查
+@verify(reliable)     →   跨求解器一致性校验
+@verify(certified)    →   由内核重新检查的证明证书
 ```
 
 随着代码不断成熟，持续将函数沿着上述列表向下推进。

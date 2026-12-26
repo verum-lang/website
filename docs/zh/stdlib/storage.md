@@ -5,7 +5,7 @@ description: "后端无关的对象存储子系统 —— ObjectStore 协议、�
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/storage"
-canonicalSha256: "58b1b6b06650ed2f"
+canonicalSha256: "173c51f0d153ac4d"
 slug: "/zh/docs/stdlib/storage"
 ---
 
@@ -148,7 +148,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## 错误分类 {#error-taxonomy}
 
-`StorageError` 实现了 `Display` 和 `Debug`（未实现 `PartialEq` 或 `Eq`）：
+`StorageError` 实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`（跨变体与载荷的结构相等性）：
 
 | 变体 | 载荷 | 含义 |
 | --- | --- | --- |

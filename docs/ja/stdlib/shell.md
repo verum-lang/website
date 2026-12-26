@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 型付きシェルスクリプト"
 description: "Verum の型付きシェルスクリプトフレームワーク — sh#\"...\" ShellCommand リテラル、リトライ・タイムアウト・キャンセル対応の Executor、Pipeline と Transducer の合成、GitCmd/DockerCmd/KubectlCmd DSL、CBGR 管理 FD とロック、純粋組み込み関数、テキストユーティリティ、プロンプト、プログレス、シグナル、およびスクリプトヘルパー。"
 status: regression-only
-status_detail: "インタプリタ適合性テストは ShellResult/ShellError および ShellFlavour エスケープをカバーしています。組み込み関数、executor、ジョブ、ストリーミング、テキストユーティリティ、および DSL には未検証のスイートがあり、exec への ShellContext 依存性注入ディスパッチはまだ接続されていません。"
+status_detail: "インタプリタ適合性テストは ShellResult/ShellError および ShellFlavour エスケープをカバーしています。組み込み関数、executor、ジョブ、ストリーミング、テキストユーティリティ、および DSL には未検証のスイートがあり、スコープ付き ShellContext DI ディスパッチは core.shell.exec、ShellCommand、および Executor に配線されています。"
 slug: "/ja/docs/stdlib/shell"
 locale: "ja"
 canonicalId: "stdlib/shell"
-canonicalSha256: "dbce575950f883dd"
+canonicalSha256: "8c640ee273bc4754"
 ---
 
 # `core.shell` — 型付きシェルスクリプト {#core-shell-typed-shell-scripting}
@@ -44,11 +44,11 @@ async fn main() -> Result<(), ShellError> {
 | サブモジュール | 主なエクスポート |
 | --- | --- |
 | `core.shell.command` | `ShellCommand`（`sh#"..."` リテラルの値型） |
-| `core.shell.exec` | `sh`、`sh_check`、`sh_with_cancel`、`run`、`run_with_cancel` |
+| `core.shell.exec` | `sh`、`sh_check`、`sh_with_cancel`、`run`、`run_with_cancel`、`sh_in`、`sh_check_in`、`sh_with_cancel_in`、`run_in`、`run_with_cancel_in` |
 | `core.shell.executor` | `Executor`、`ShellRetryPolicy` |
 | `core.shell.result` | `ShellResult`、`ShellError`、`ExitStatus`、`ShellLinesIter` |
 | `core.shell.escape` | `ShellFlavour`、`ShellEscape`、`ShellRaw`、`Escaper`、`default_flavour`、`shell_join`、`shell_join_for`、`validate_sh` |
-| `core.shell.context` | `ShellContext`、`MockLayer`、`MockResponse`、`cd`、`set_env`、`cwd` |
+| `core.shell.context` | `ShellContext`、`ShellContextGuard`、`MockLayer`、`MockResponse`、`current_shell_context`、`push_shell_context`、`pop_shell_context`、`set_shell_context`、`reset_shell_context`、`with_shell_context`、`cd`、`set_env`、`cwd` |
 | `core.shell.permissions` | `PermissionSet`、`PermissionKind`、`parse_frontmatter` |
 | `core.shell.pipeline` | `Pipeline<A, B>`、`PipelineStage`、`pipeline` |
 | `core.shell.transducer` | `mapping`、`filtering`、`taking`、`dropping`、`taking_while`、`dropping_while`、`dedup_consecutive`、`flat_mapping`、`tap`、`compose`、`compose3`、`identity`、`list_appender`、`counter`、`drain`、`transduce_list`、`transduce_into`、`transduce_stateful`（加えて `core.base.iterator` からの `Reducer`、`ReduceResult`、`Transducer`、`StatefulTransducer`） |
@@ -72,19 +72,21 @@ async fn main() -> Result<(), ShellError> {
 
 ### コア実行関数 {#core-executor-functions}
 
+標準のディスパッチャはスコープ付きコンテキストスタック（`current_shell_context()`）からアクティブな `ShellContext` を解決します。対応する `*_in` 関数は環境状態を変更せずに明示的な `&ShellContext` を受け取ります：
+
 | 関数 | 戻り値型 | 振る舞い |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | `<shell> -c` 経由でコマンドテキストを実行し、stdout、stderr、終了ステータスを捕捉します。ディスパッチエラー時は終了コード `255` の合成結果を生成します。 |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | `<shell> -c` 経由でコマンドテキストを実行し、ディスパッチエラーを `Result.Err` として返します。終了した子プロセスは終了ステータスを保持します（非ゼロ終了を拒否するには `.ok()?` を呼び出します）。 |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | シェル解釈を行わずに `args: List<Text>` を渡して直接 exec します。 |
-| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | キャンセル可能なシェル実行。`SIGTERM` を送信し、`grace`（`0` はデフォルト 5 秒）経過後に `SIGKILL` を送信します。 |
-| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | 同一の猶予時間終了処理を伴うキャンセル可能な直接 exec。 |
+| `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | `<shell> -c` 経由でコマンドテキストを実行し、stdout、stderr、終了ステータスを捕捉します。ディスパッチエラー時は終了コード `255` の合成結果を生成します。 |
+| `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | `<shell> -c` 経由でコマンドテキストを実行し、ディスパッチエラーを `Result.Err` として返します。終了した子プロセスは終了ステータスを保持します（非ゼロ終了を拒否するには `.ok()?` を呼び出します）。 |
+| `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | シェル解釈を行わずに `args: List<Text>` を渡して直接 exec します。 |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | キャンセル可能なシェル実行。`SIGTERM` を送信し、`grace`（`0` はデフォルト 5 秒）経過後に `SIGKILL` を送信します。 |
+| `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | 同一の猶予時間終了処理を伴うキャンセル可能な直接 exec。 |
 
 ### `ShellResult` と `ShellError`（`core.shell.result`） {#shellresult-and-shellerror-core-shell-result}
 
 `ShellResult` は生の stdout および stderr バイト列を保持します（UTF-8 デコードはオプトインです）：`.stdout()`、`.text()`（トリム済み）、`.lines()`、`.stderr()`、`.bytes()`、`.code()`、`.success()`、`.is_empty()`、`.elapsed()`、`.command_text()`、`.ok()`（非ゼロ終了を `ShellError.NonZeroExit` に変換）、および stdout 行に対する `IntoIterator`。
 
-すべての `ShellError` バリアントは公開 `command: Text` フィールド（`.command(&self) -> &Text` でも読み取り可能）を公開し、`Display`、`Debug`、`Clone`、および `Send` を実装しています：
+すべての `ShellError` バリアントは公開 `command: Text` フィールド（`.command(&self) -> &Text` でも読み取り可能）を公開し、`Display`、`Debug`、`Clone`、`PartialEq`、`Eq`、および `Send` を実装しています（`NonZeroExit` は `command`、`status.code()`、および `stderr` を比較します）：
 
 | `ShellError` バリアント | 追加の公開フィールド |
 | --- | --- |
@@ -110,8 +112,10 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 | --- | --- | --- |
 | `new` | `fn(text: Text) -> ShellCommand` | すでにエスケープ済みのコマンドテキストをラップします |
 | `as_text` | `fn(&self) -> &Text` | 診断用に捕捉されたコマンドテキストを借用します |
-| `run` | `async fn(&self) -> ShellResult` | `sh` 経由で実行します |
-| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | `sh_check` 経由で実行します |
+| `run` | `async fn(&self) -> ShellResult` | アクティブな `ShellContext` の下で `sh` 経由で実行します |
+| `run_in` | `async fn(&self, ctx: &ShellContext) -> ShellResult` | 明示的な `ShellContext` の下で `sh_in` 経由で実行します |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | アクティブな `ShellContext` の下で `sh_check` 経由で実行します |
+| `run_check_in` | `async fn(&self, ctx: &ShellContext) -> Result<ShellResult, ShellError>` | 明示的な `ShellContext` の下で `sh_check_in` 経由で実行します |
 | `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | `sh_with_cancel` 経由で実行します |
 | `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | `after` 経過後に 5 秒の猶予でキャンセルします |
 | `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | stdout 行を順次生成する非同期ジェネレータ |
@@ -122,7 +126,7 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 
 ### `Executor` とリトライ（`core.shell.executor`） {#executor-and-retries-core-shell-executor}
 
-`Executor` はイミュータブルなビルダーです（`new`、`with_timeout`、`with_retry`、`with_cancel`、`with_grace`、`sh`、`run`、`run_idempotent`）。リトライポリシーがない場合、`Executor.sh` および `Executor.run` は非ゼロ終了を含む完了した子プロセスのステータスを返します。`with_retry(policy)` を指定すると、試行回数が残っている間（`max_attempts` には初回試行が含まれます）、非ゼロ終了は `ShellError.NonZeroExit` に変換されて `policy.retry_on` に渡されます。
+`Executor` はイミュータブルなビルダーです（`new`、`with_timeout`、`with_retry`、`with_cancel`、`with_context`、`with_grace`、`sh`、`run`、`run_idempotent`）。`with_context(ctx: ShellContext)` を呼び出すと明示的な `ShellContext` 上書きがバインドされ、`Executor.sh` および `Executor.run` は環境スタックを参照したり変更したりせずに `sh_with_cancel_in` / `run_with_cancel_in` を通じてディスパッチされます。省略された場合、`Executor` はアクティブな `ShellContext` スタックを読み取ります。リトライポリシーがない場合、`Executor.sh` および `Executor.run` は非ゼロ終了を含む完了した子プロセスのステータスを返します。`with_retry(policy)` を指定すると、試行回数が残っている間（`max_attempts` には初回試行が含まれます）、非ゼロ終了は `ShellError.NonZeroExit` に変換されて `policy.retry_on` に渡されます。
 
 `ShellRetryPolicy` コンストラクタ：`simple(max)`（1 秒〜30 秒の指数フルジッター、および `PermissionDenied` 以外のすべてをリトライ）、`on_exit_codes(max, codes)`（500 ms〜15 秒ジッター）、および `custom(max, backoff, retry_on)`。
 
@@ -304,18 +308,53 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 
 ## コンテキスト、権限、および `MockLayer`（`context`、`permissions`） {#context-permissions-and-mocklayer-context-permissions}
 
-### `ShellContext` と自由ヘルパー（`core.shell.context`） {#shellcontext-and-free-helpers-core-shell-context}
+### `ShellContext`、スコープ付き DI スタック、および自由ヘルパー（`core.shell.context`） {#shellcontext-scoped-di-stack-and-free-helpers-core-shell-context}
 
 `ShellContext` は作業ディレクトリ、追加的環境変数上書き、シェル方言、シェルバイナリ、`PermissionSet`、任意の `MockLayer`、`verbose`、および `dry_run` をカプセル化します：
 
 - **コンストラクタ:** `ShellContext.default()`、`ShellContext.for_tests()`（厳格な空モック + `PermissionSet.deny_all()`）、`ShellContext.at(path)`、`ShellContext.mock(responses)`、`ShellContext.lenient_mock(responses)`。
 - **チェーン可能なビルダー:** `with_cwd`、`with_env`、`with_flavour`、`with_shell`、`with_permissions`、`with_verbose`、`with_dry_run`。
 - **解決ヘルパー:** `effective_cwd() -> Maybe<Text>`、`configure_command(&mut Command)`、`resolve_shell() -> Text`、`shell_command_flag() -> Text`。
-- **自由ヘルパー:** `cwd() -> Maybe<Text>`、`cd(path: &Text) -> ShellContext`、`set_env(key: &Text, value: &Text) -> ShellContext`。
+- **自由ヘルパー:** `cwd() -> Maybe<Text>`、`cd(path: &Text) -> ShellContext`、`set_env(key: &Text, value: &Text) -> ShellContext` — それぞれ `current_shell_context()` を通じてアクティブな `ShellContext` を読み取り、プロセスグローバルな状態を変更することなく更新されたコピーを導出します。
 
-:::note{title="現在の ShellContext 実行配線"}
-`core.shell.exec` は現在内部で `ShellContext.default()` を呼び出してコンテキストを解決しており、`cd` / `set_env` / `cwd` も同様に `ShellContext.default()` から構築します。カスタムの `provide ShellContext = ctx;` スコーピングはまだ `sh()`、`sh_check()`、または `run()` をインターセプトしません。
-:::
+`core.shell.context` は、`sh`、`sh_check`、`run`、`sh_with_cancel`、`run_with_cancel`、`ShellCommand.{run, run_check}`、`Executor`（`.with_context(...)` が設定されていない場合）、および `cwd` / `cd` / `set_env` によって参照されるスレッドセーフで `Mutex` 保護されたスコープ付き `ShellContext` スタックを維持します：
+
+| 関数 / 型 | シグネチャ | 振る舞い |
+| --- | --- | --- |
+| `current_shell_context` | `fn() -> ShellContext` | 先頭 `ShellContext` のスナップショットクローンを返します（スタックが空の場合は `ShellContext.default()` にフォールバックします） |
+| `push_shell_context` | `fn(ctx: ShellContext)` | `ctx` をアクティブな `ShellContext` としてプッシュします |
+| `pop_shell_context` | `fn() -> Maybe<ShellContext>` | 最も最近プッシュされた `ShellContext` があればポップして返します |
+| `set_shell_context` | `fn(ctx: ShellContext)` | スタック先頭のアクティブな `ShellContext` を置き換えます（スタックが空の場合はプッシュします） |
+| `reset_shell_context` | `fn()` | インストールされているすべてのフレームをクリアし、`ShellContext.default()` を復元します |
+| `ShellContextGuard` | `affine`; `enter(ctx) -> ShellContextGuard`, `release(mut self)` | エントリ時に `ctx` をプッシュし、`Drop` 時（または `release()` により早期）に自動的にポップする RAII ガード |
+| `with_shell_context<R>` | `fn(ctx: ShellContext, body: fn() -> R) -> R` | `ShellContextGuard.enter(ctx)` 内で `body` を実行し、リターンまたはアンワインド時に以前のコンテキストを復元します |
+
+プロセス全体の環境スタックに触れることなくタスクごとの分離を必要とする並行非同期タスクでは、`sh_in`、`sh_check_in`、`run_in`、`sh_with_cancel_in`、`run_with_cancel_in`、`ShellCommand.{run_in, run_check_in}`、または `Executor.new().with_context(ctx)` を使用して `&ctx` を明示的に渡してください。
+
+```verum
+mount core.shell.{
+    ShellContext, ShellContextGuard, with_shell_context,
+    cd, cwd, sh_check, sh_check_in, Executor, ShellError,
+};
+
+async fn run_in_subdir() -> Result<(), ShellError> {
+    // アクティブな ShellContext スタックへのスコープ付き RAII インストール:
+    {
+        let _guard = ShellContextGuard.enter(cd(&"/tmp").with_env("APP_ENV", "ci"));
+        let _dir = cwd();
+        let _out = sh_check(&"pwd").await?.ok()?;
+    } // 以前の ShellContext がここで復元される
+
+    // 明示的な呼び出しごとのコンテキスト（タスク分離、環境スタックの変更なし）:
+    let ctx = ShellContext.at("/tmp").with_dry_run(true);
+    let _dry = sh_check_in(&ctx, &"rm -rf build").await?;
+    let _exec = Executor.new().with_context(ctx).sh(&"echo ok").await?;
+
+    // 同期スコープ付きヘルパー:
+    let _synced_cwd = with_shell_context(ShellContext.at("/tmp"), || cwd());
+    Result.Ok(())
+}
+```
 
 ### シェル権限（`core.shell.permissions`） {#shell-permissions-core-shell-permissions}
 
@@ -343,19 +382,30 @@ fn main() {
 `MockResponse.success(pattern, stdout)` および `MockResponse.failure(pattern, stderr, code)` を用いて、`MockResponse` 値のリストからモックコンテキストを構築します：
 
 ```verum
-mount core.shell.context.{ShellContext, MockResponse};
+mount core.shell.{
+    ShellContext, ShellContextGuard, MockResponse,
+    sh_check, sh_check_in, ShellError,
+};
 
-let ctx = ShellContext.mock([
-    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
-    MockResponse.success("docker ps", ""),
-]);
+async fn test_deploy_commands() -> Result<(), ShellError> {
+    let ctx = ShellContext.mock([
+        MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+        MockResponse.success("docker ps", ""),
+    ]);
+
+    // 明示的なコンテキストディスパッチ（サブプロセスは起動されない）:
+    let status = sh_check_in(&ctx, &"git status").await?.ok()?;
+    assert(status.stdout().contains("On branch main"));
+
+    // または、ネストしたヘルパーがモックを継承するようスコープ付き環境スタックにインストール:
+    let _guard = ShellContextGuard.enter(ctx);
+    let ps = sh_check(&"docker ps").await?.ok()?;
+    assert(ps.is_empty());
+    Result.Ok(())
+}
 ```
 
-`MockLayer.new(responses)` は厳格です（`strict_no_match = true` であり、一致しないコマンドで `ShellError.SpawnFailed` を発生させます）。`MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` はミス時にフォールスルーします。マッチングでは最初に完全一致コマンド、次に部分文字列包含、最後に `"*"` ワイルドカードを確認します。`recorded_calls()` はディスパッチされたコマンドのログを返します。
-
-:::caution{title="コンテキストシステムにはまだ接続されていません"}
-`core.shell.exec` は現在内部で `ShellContext.default()` を解決するため、`provide ShellContext = ctx;` はまだ `sh()` や `sh_check()` をインターセプトしません。コンテキストディスパッチ配線が実装されるまでは、テスト内で `MockLayer.dispatch(&cmd)` を明示的に構築・呼び出し、`ShellResult` アクセサを通じて結果を検査してください。
-:::
+`MockLayer.new(responses)` は厳格です（`strict_no_match = true` であり、一致しないコマンドで `ShellError.SpawnFailed` を発生させます）。`MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` はミス時にフォールスルーします。マッチングでは最初に完全一致コマンド、次に部分文字列包含、最後に `"*"` ワイルドカードを確認します。ユニットテストで `mock.dispatch(&cmd)` を通じて `MockLayer` を直接駆動する場合、`mock.recorded_calls()` はディスパッチされたコマンドのログを返します。
 
 ## バックグラウンドジョブとストリーミング（`jobs`、`stream`） {#background-jobs-and-streaming-jobs-stream}
 

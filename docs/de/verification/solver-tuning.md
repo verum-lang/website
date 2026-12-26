@@ -4,7 +4,7 @@ title: Solver-Tuning
 description: "Vollständige Referenz zum Tuning der formalen Verifikations-Engine von Verum — solver-agnostische Budgets, Strategien, Profile, modulbezogene Überschreibungen, Subsystem-Parameter und Arbeitsablauf-Rezepte."
 locale: "de"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/de/docs/verification/solver-tuning"
 ---
 
@@ -83,7 +83,7 @@ CLI-Flag (--solver, --timeout)   ← Überschreibung pro Aufruf
 Die **spezifischste** Ebene gewinnt. Die vollständige Rangfolge
 (höchste → niedrigste):
 
-1. CLI-Flag (`verum verify --timeout 60s`)
+1. CLI-Flag (`verum verify --timeout 60`, in ganzzahligen Sekunden)
 2. Aktives Manifest-Profil (`[verify.profiles.<name>]` bei
    `--verify-profile <name>`)
 3. Modul-spezifische Manifest-Überschreibung (`[verify.modules."<path>"]`)
@@ -680,8 +680,8 @@ proof_based        = true
 
 ## Telemetrie & Inspektion {#telemetry-inspection}
 
-Nach einem Build mit `--smt-stats` können Sie prüfen, was jede Einstellung
-tatsächlich bewirkt hat:
+Nach einem Build mit `verum build --smt-stats` oder einem `verum verify`-Lauf
+können Sie prüfen, was jede Einstellung tatsächlich bewirkt hat:
 
 ```bash
 verum smt-stats              # menschenlesbar

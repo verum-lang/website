@@ -6,7 +6,7 @@ status: regression-only
 slug: "/uk/docs/stdlib/money"
 locale: "uk"
 canonicalId: "stdlib/money"
-canonicalSha256: "649343ab540f088a"
+canonicalSha256: "7e957e88d24be264"
 ---
 
 # `core.money` — грошові значення з урахуванням валюти {#core-money-currency-aware-monetary-values}
@@ -147,7 +147,7 @@ fn invoice_per_person() -> Result<List<Money>, MoneyError> {
 | `Underlying` | `source: BigDecimalError` | Базова операція `BigDecimal` зазнає невдачі (наприклад, `BigDecimalError.ScaleOutOfRange` для власної валюти поза `0..=1024`). |
 
 :::note{title="Рівність для MoneyError.Underlying"}
-`BigDecimalError` не реалізує `Eq`, тому `PartialEq` для `MoneyError` трактує будь-які два значення `MoneyError.Underlying` як рівні незалежно від обгорнутого поля `source`. Використовуйте зіставлення зі зразком над `MoneyError.Underlying { source }` безпосередньо, коли потрібно розрізнити причини `BigDecimalError`.
+Хоча `BigDecimalError` реалізує `PartialEq` і `Eq`, реалізація `PartialEq` для `MoneyError` наразі порівнює будь-які два варіанти `MoneyError.Underlying` як рівні без перевірки обгорнутого навантаження `source`. Використовуйте зіставлення зі зразком над `MoneyError.Underlying { source }` безпосередньо (і порівнюйте значення `source` за допомогою `==`), коли потрібно розрізнити причини `BigDecimalError`.
 :::
 
 ## Безпека, точність і семантика пам’яті {#safety-precision-and-memory-semantics}

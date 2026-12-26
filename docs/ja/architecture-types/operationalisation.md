@@ -5,7 +5,7 @@ description: "ATS-V の方法論的概念を Verum 側の `public fn` として�
 slug: "/ja/docs/architecture-types/operationalisation"
 locale: "ja"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "88cf78e2559ad943"
+canonicalSha256: "43859954f568006b"
 ---
 
 # 操作的実装 — 純粋データヘルパーと健全性ピン {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -279,7 +279,7 @@ public fn dump_for_debug(tx: Tx) -> ();
 public fn hash_block(block: &Block) -> Bytes32;
 ```
 
-`verum_kernel::arch_parse::parse_deterministic` によってパースされます（引数が渡された場合は `ArchParseError::InvalidValue` で拒否されます）。決定性は、リプレイ検証および決定的シミュレーションテスト（deterministic simulation testing）の基礎です。
+`verum_kernel::arch_parse::parse_deterministic` によってパースされます（引数が渡された場合は `ArchParseError.InvalidValue` で拒否されます）。決定性は、リプレイ検証および決定的シミュレーションテスト（deterministic simulation testing）の基礎です。
 
 ### 6.3 `@mtac_decision(point, by_observer, proposition, modality)` {#6-3-mtacdecision-point-byobserver-proposition-modality}
 
@@ -295,7 +295,7 @@ public fn hash_block(block: &Block) -> Bytes32;
 public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
-4 つのフィールドはすべて必須であり、いずれかが欠けると `ArchParseError::MissingRequired` が発生します。属性パーサはパラメータなしのバリアント表記（`TimePoint.Now`、5 つの正規 `Observer` バリアントすべて、`ArchProposition.FoundationStable` / `PublicApiUnchanged`、および 6 つの MAL 様相すべて：`Necessity`、`Possibility`、`Eventually`、`Always`、`Until`、`Counterfactual` / `CounterfactualImpl`）を受け付けます。
+4 つのフィールドはすべて必須であり、いずれかが欠けると `ArchParseError.MissingRequired` が発生します。属性パーサはパラメータなしのバリアント表記（`TimePoint.Now`、5 つの正規 `Observer` バリアントすべて、`ArchProposition.FoundationStable` / `PublicApiUnchanged`、および 6 つの MAL 様相すべて：`Necessity`、`Possibility`、`Eventually`、`Always`、`Until`、`Counterfactual` / `CounterfactualImpl`）を受け付けます。
 
 ### 6.4 `@arch_corpus(invariants, foundation_bridges)` {#6-4-archcorpus-invariants-foundationbridges}
 

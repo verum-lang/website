@@ -1,10 +1,10 @@
 ---
-title: "証明の誠実性監査（`verum audit --proof-honesty`）"
+title: "証明の誠実性監査"
 sidebar_position: 18
-description: "Verum ドキュメント: 証明の誠実性監査（`verum audit --proof-honesty`）。"
+description: "verum audit --proof-honesty を用いて、トップレベルの公理、定理、補題、および系を証明本体の形状ごとに分類します。"
 locale: "ja"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "60232cd4fc73be8f"
+canonicalSha256: "4033c33567865721"
 slug: "/ja/docs/verification/proof-honesty"
 ---
 
@@ -94,7 +94,7 @@ JSON 一覧に行が含まれている場合でも、ファイル検査が失敗
 
 証明を受理するには、一致する形式的な言明、明示的な仮定、および証明書のリプレイの成功を要求してください。結論、前提、または束縛変数を変更して拒否を要求するネガティブコントロールを追加してください。構文一覧と証明書ゲートは異なる目的を果たします。
 
-## `@axiom` から `@theorem` への昇格 {#promoting-axiom-to-theorem}
+## `axiom` から `theorem` への昇格 {#promoting-axiom-to-theorem}
 
 1. 元の数学的主張を、その完全なスコープおよび仮定とともに述べます。
 2. それらの語に形式的な意味を与えるキャリアおよび関係を定義します。
@@ -107,7 +107,7 @@ JSON 一覧に行が含まれている場合でも、ファイル検査が失敗
 
 `core.math.s_definable.class_s_s`、`core.math.absolute_layer`、`core.math.strata`、`core.math.diakrisis_primitive` などのモジュールは、キャリアインターフェースを提供します。それらの名前や真偽値アクセサは、対応する数学的結果を認証するものではありません。例えば、非負の閉包深度フィールドがあっても、表現と閉包の証明がなければ、意味論的閉包クラスに属することを確立したことにはなりません。
 
-## 集約 `@theorems` {#aggregator-theorems}
+## 集約 `theorem` 宣言 {#aggregator-theorem-declarations}
 
 名前付きの結果を組み合わせるには、それらの適用の正確な型と前提を検査する必要があります。`apply` グラフ内のすべての依存関係を解決することは有用ですが、集約された結論を証明するものではありません。一部の依存関係がすでに有効なネイティブ証明書を持っている場合でも同じ規則が適用されます。それらの判断は、集約証明で使用される言明と一致しなければなりません。
 

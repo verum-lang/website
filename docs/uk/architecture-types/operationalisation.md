@@ -5,7 +5,7 @@ description: "Як методологічні концепції ATS-V нада�
 slug: "/uk/docs/architecture-types/operationalisation"
 locale: "uk"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "88cf78e2559ad943"
+canonicalSha256: "43859954f568006b"
 ---
 
 # Операціоналізація — допоміжні функції над чистими даними та фіксатори коректності {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -348,7 +348,7 @@ public fn hash_block(block: &Block) -> Bytes32;
 ```
 
 Розбирається функцією `verum_kernel::arch_parse::parse_deterministic`
-(аргументи відхиляються з `ArchParseError::InvalidValue`). Детермінізм
+(аргументи відхиляються з `ArchParseError.InvalidValue`). Детермінізм
 є основою верифікації відтворення (replay verification) та
 детермінованого симуляційного тестування.
 
@@ -371,7 +371,7 @@ public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
 Усі чотири поля є обов'язковими; відсутність будь-якого з них спричиняє
-`ArchParseError::MissingRequired`. Парсер атрибутів приймає
+`ArchParseError.MissingRequired`. Парсер атрибутів приймає
 безпараметрові написання варіантів (`TimePoint.Now`, усі п'ять
 канонічних варіантів `Observer`, `ArchProposition.FoundationStable` /
 `PublicApiUnchanged` та всі шість модальностей MAL: `Necessity`,

@@ -5,7 +5,7 @@ description: "Ring 5 多用途 Redis 客户端 —— RESP2/RESP3 编解码器�
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/redis"
-canonicalSha256: "f37a04cbb98100be"
+canonicalSha256: "5ba8be8de5d2cf77"
 slug: "/zh/docs/stdlib/redis"
 ---
 
@@ -96,7 +96,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ### `RedisError` {#rediserror}
 
-`RedisError` 实现了 `Display` 与 `Debug`：`NotFound(Text)`、`Network(Text)`、`Auth(Text)`、`InvalidReply(Text)`、`TypeMismatch { public expected: Text, public found: Text }`、`RedirectLoop { public hops: Int }` 与 `Backend(Text)`。
+`RedisError` 实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`：`NotFound(Text)`、`Network(Text)`、`Auth(Text)`、`InvalidReply(Text)`、`TypeMismatch { public expected: Text, public found: Text }`、`RedirectLoop { public hops: Int }` 与 `Backend(Text)`。
 
 ## 类型化命令（`core.redis.commands`） {#typed-commands-core-redis-commands}
 
@@ -299,7 +299,7 @@ pub async fn run_simple(
 
 - **编码**：`encode(&RespValue) -> List<Byte>`、`encode_command(&List<List<Byte>>) -> List<Byte>`、`encode_command_text(&[Text]) -> List<Byte>`。
 - **解码**：`cursor_new(bytes: List<Byte>) -> Cursor`、`decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` 以及 `Cursor.remaining_bytes(&self) -> List<Byte>`。嵌套深度上限为 64，批量字符串上限为 512 MiB。
-- **`RespError`（8 个变体，`Display` + `Debug`）**：`UnexpectedEof`、`InvalidPrefix(Byte)`、`InvalidUtf8(Text)`、`InvalidInteger(Text)`、`InvalidBulkLength(Int)`、`InvalidArrayLength(Int)`、`TooDeep { depth: Int, limit: Int }`、`TooLarge { size: Int, limit: Int }`。
+- **`RespError`（8 个变体，`Display`、`Debug`、`PartialEq`、`Eq`）**：`UnexpectedEof`、`InvalidPrefix(Byte)`、`InvalidUtf8(Text)`、`InvalidInteger(Text)`、`InvalidBulkLength(Int)`、`InvalidArrayLength(Int)`、`TooDeep { depth: Int, limit: Int }`、`TooLarge { size: Int, limit: Int }`。
 
 ## 状态 {#status}
 

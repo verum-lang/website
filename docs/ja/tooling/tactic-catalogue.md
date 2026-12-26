@@ -4,7 +4,7 @@ title: タクティックカタログ
 description: "Verum ドキュメント: タクティックカタログ。"
 locale: "ja"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "87263d2c8927afd1"
+canonicalSha256: "ca204bf93fca29e7"
 slug: "/ja/docs/tooling/tactic-catalogue"
 ---
 
@@ -82,7 +82,7 @@ Verum は **LCF 原則**に従っています。すなわち、証明項を構�
 - LLM が生成した証明ステップ（**[LLM タクティックプロトコル](/ja/docs/tooling/llm-tactic)** を参照）もカーネルによって再チェックされるため、LLM のハルシネーションがコーパスを汚染することはありません。
 - 設定を誤った自動化（`auto` が誤った項を返す場合など）も、証明が確定した後ではなく境界で捕捉されます。
 
-カーネルは小さく保たれています（固定された推論規則の集合 — Verum の V0 サーフェスでは 18 個）。このページで解説するすべての要素 — タクティック、コンビネータ、簡約器、証明探索 — はカーネルの**外側**にあります。カーネルはどのタクティックが項を生成したかを気にせず、その項が整形式（well-formed）であることだけを検証します。この分離こそが、Verum の信頼境界（trust boundary）を強固にしている理由です。
+カーネルは小さく保たれています（固定された推論規則の集合 — 可搬なネイティブ `proof_checker` では 17 個の型付け・変換規則、`verum audit --kernel-rules` で列挙される監査済み規則が 25 個、`verum_kernel::proof_tree::KernelRule` には 38 個の型付きバリアントがあります。**[信頼カーネル](/ja/docs/verification/trusted-kernel)** を参照してください）。このページで解説するすべての要素 — タクティック、コンビネータ、簡約器、証明探索 — はカーネルの**外側**にあります。カーネルはどのタクティックが項を生成したかを気にせず、その項が整形式（well-formed）であることだけを検証します。この分離こそが、Verum の信頼境界（trust boundary）を強固にしている理由です。
 
 ---
 
@@ -187,8 +187,8 @@ if has_hypothesis(h) { intro } else { skip }
 常に失敗するタクティックです。`orelse` の単位元：`fail || t ≡ t`。「何もしない」にフォールバックするとバグになるような連鎖において、成功する分岐の提供を強制します。
 
 ```verum
-first { specialised_tactic | fail }
-//      ^^^^^^^^^^^^^^^^^^   ^^^^
+first { specialised_tactic; fail }
+//      ^^^^^^^^^^^^^^^^^^  ^^^^
 //      ゴールを必ず閉じなければならない。フォールバックなし。
 ```
 
@@ -218,8 +218,10 @@ ring || nlinarith
 
 リスト上の最初の成功を選択します。ネストされた `orelse` と等価ですが、3 つ以上の選択肢がある場合に読みやすくなります。単一要素形式は縮退します：`first_of([t]) ≡ t`。
 
-```text
-first { refl | assumption | auto | smt }
+```verum
+first { refl; assumption; auto; smt }
+// カンマ区切りのリスト形式も受理します:
+first [ refl, assumption, auto, smt ]
 ```
 
 ### 制御（Control） {#control}
@@ -451,20 +453,23 @@ unknown tactic 'X' — run `verum tactic list` for the full catalogue
 
 ## 標準ライブラリのマウントツリー {#standard-library-mount-tree}
 
-Verum 標準ライブラリは `core.proof.tactics` 配下にトピック別のモジュール群を提供しています。各モジュールは、標準コンビネータをドメイン固有の名前でラップした `tactic` 宣言をエクスポートします。
+Verum 標準ライブラリは `core.proof.tactics` 配下に 8 つのトピック別モジュールを提供しています。各モジュールは、標準コンビネータをドメイン固有の名前でラップした `tactic` 宣言をエクスポートします。
 
 ```verum
 mount core.proof.tactics.basic;        // refl, assumption, trivial, exact, by_axiom
-mount core.proof.tactics.arithmetic;   // ring, omega, linarith, nlinarith, field, norm_num
-mount core.proof.tactics.logical;      // intro, split, left, right, witness, auto, smt, blast
-mount core.proof.tactics.structural;   // induction, destruct, case_analysis, cases
-mount core.proof.tactics.rewrite;      // rewrite, simp, unfold, fold, change
+mount core.proof.tactics.arithmetic;   // omega, linarith, nlinarith, ring, field, norm_num
+mount core.proof.tactics.logical;      // intro, intro_as, split, left, right, witness,
+                                       // auto, smt, blast, by_contradiction
+mount core.proof.tactics.structural;   // induction, destruct, destruct_as, case, cases,
+                                       // induction_on
+mount core.proof.tactics.rewrite;      // simp, simp_with, rewrite, rewrite_reverse,
+                                       // unfold, fold, change, symm, trans, congr
 mount core.proof.tactics.combinators;  // skip, fail, seq, orelse, repeat_n,
                                        // repeat_until_done, first_of, all_goals,
                                        // focus, try_tactic, solve, case_focus,
                                        // per_goal_split
 mount core.proof.tactics.forward;      // have, apply_with
-mount core.proof.tactics.meta;         // quote, unquote, goal_intro
+mount core.proof.tactics.meta;         // quote, unquote, goal_intro, hypotheses_intro
 ```
 
 glob マウントを使うとライブラリ全体をスコープに取り込めます。
@@ -484,7 +489,7 @@ mount core.proof.tactics.*;
 ```verum
 // ドメイン固有のショートカット: ring、linarith、auto の順に試す。
 tactic algebra_try() {
-    first { ring | linarith | auto }
+    first { ring; linarith; auto }
 }
 
 // auto の完全解決または失敗バリアント。

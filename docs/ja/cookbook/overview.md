@@ -5,7 +5,7 @@ description: "タスク指向のレシピ集 — 一般的な Verum タスク向
 slug: "/ja/docs/cookbook"
 locale: "ja"
 canonicalId: "cookbook/overview"
-canonicalSha256: "4039456d72d48ec8"
+canonicalSha256: "d12c166baf7975a2"
 ---
 
 # クックブック {#cookbook}
@@ -18,13 +18,10 @@ canonicalSha256: "4039456d72d48ec8"
 
 - **[ファイルを 1 行ずつ読み込む](/ja/docs/cookbook/file-io)** — `BufReader`、
   非同期バリアント、安全な書き込み。
-- **[JSON を型付きレコードにパースする](/ja/docs/cookbook/json)** —
-  コンパイル時検証済み JSON リテラル、`@derive(Deserialize)`、
-  補間付き `json#"""..."""`、動的な `Data` アクセス。
+- **[JSON のパースと検証](/ja/docs/cookbook/json)** — `JsonValue` への厳格なランタイムパース、明示的な型付きレコードデコード、エラー処理、および JSON Lines。
 - **[境界でのバリデーション](/ja/docs/cookbook/validation)** — システム境界での篩型、
   型付きエラーレスポンス。
-- **[正規表現](/ja/docs/cookbook/regex)** — コンパイル時検証済み
-  `rx#"..."` リテラル、キャプチャグループ、アンカー指定。
+- **[正規表現](/ja/docs/cookbook/regex)** — `Regex.new` によるパターンのコンパイル、一致とキャプチャの抽出、置換、および分割。
 
 ## 外部との通信 {#talking-to-the-world}
 
@@ -53,8 +50,7 @@ canonicalSha256: "4039456d72d48ec8"
   並列フェッチ、有界並列性、キャンセルセマンティクス。
 - **[レジリエンス](/ja/docs/cookbook/resilience)** — リトライ、サーキットブレーカ、
   スーパービジョンポリシー。
-- **[スケジューラ](/ja/docs/cookbook/scheduler)** — インターバル、cron 風トリガー、
-  優先度付きキュー。
+- **[スケジューラ](/ja/docs/cookbook/scheduler)** — `TimerInterval` と `Interval` ループ、ジッター付きタイマー、`CronExpr` スケジュール、およびデッドラインヒープ。
 
 ## コレクションと状態 {#collections-state}
 
@@ -87,8 +83,7 @@ canonicalSha256: "4039456d72d48ec8"
 
 - **[実践における参照](/ja/docs/cookbook/references)** —
   `&T` vs `&checked T` vs `&unsafe T` の使い分け。
-- **[アリーナ](/ja/docs/cookbook/arenas)** — `GenerationalArena<T>`、一括解放、
-  パーサー木。
+- **[アリーナ](/ja/docs/cookbook/arenas)** — `GenerationalArena`、スナップショットと一括リセット、`MemStackAllocator`、およびスコープ付きアロケーションコンテキスト。
 
 ## メタプログラミング {#metaprogramming}
 
@@ -97,8 +92,7 @@ canonicalSha256: "4039456d72d48ec8"
 
 ## システム {#systems}
 
-- **[CLI ツール](/ja/docs/cookbook/cli-tool)** — 引数パース、
-  サブコマンド、設定ファイル、カラーエラー出力、終了コード。
+- **[CLI ツール](/ja/docs/cookbook/cli-tool)** — `core.cli` アプリケーションとサブコマンド、TOML 設定ファイル、エラーチェーン、終了コード、およびスピナー。
 - **[Elm ループを用いた TUI](/ja/docs/cookbook/tui)** — 7 層ターミナルフレームワーク、
   シーン、イベント処理。
 - **[FFI](/ja/docs/cookbook/ffi)** — C ライブラリの呼び出し、境界契約、

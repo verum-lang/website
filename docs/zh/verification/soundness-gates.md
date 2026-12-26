@@ -4,7 +4,7 @@ title: 证明校验中的可靠性门控
 description: "Verum 文档：证明校验中的可靠性门控。"
 locale: "zh"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "96312dd90a122c86"
+canonicalSha256: "bbbe3d02cd95c9a8"
 slug: "/zh/docs/verification/soundness-gates"
 ---
 
@@ -13,9 +13,9 @@ slug: "/zh/docs/verification/soundness-gates"
 证明校验器（`verum_verification::proof_validator`）位于用户提供的证明项与内核之间。它的职责是将每一条“信任用户”的路径转化为显式的验证门控（verification gate），要么基于充分理由接受证明，要么给出诊断信息拒绝证明。本页列举了守卫每条证明规则的可靠性门控、触发门控时的行为，以及在添加新规则时如何扩展门控集。
 
 :::note{title="两层独立的门控"}
-此处记录的门控是 **`proof_validator` 门控**——即高层的证明树检查器，负责将用户编写的策略与结构化证明精化（elaborate）为内核可检验的项。
+此处记录的门控是 **`proof_validator` 门控**——即高层的证明树检查器，负责将用户编写的策略和结构化证明精化（elaborate）为内核可检验的项。
 
-在可信内核本身内部（`verum_kernel::proof_checker` + `verum_kernel::proof_checker_nbe` + `verum_kernel::kernel_registry::KernelV0Kernel`）还存在**第二层**可靠性门控：四个 DEFECT 修复（η-完备性、宇宙层级溢出、燃料受限的 `whnf`、所声明类型本身必须为类型）、`Neutral::NStuck` 非函数应用门控，以及由[三内核差分检查](../architecture/three-kernel-differential.md)强制执行的一致同意契约。任一层中的缺陷都会被另一层独立捕获——两层共同实现了完整的可靠性流水线。
+在可信内核本身内部（`verum_kernel::proof_checker` + `verum_kernel::proof_checker_nbe` + `verum_kernel::kernel_registry::KernelV0Kernel`）还存在**第二层**可靠性门控：η-完备性、严格的宇宙层级溢出检查、燃料受限的 `whnf`、验证每个所声明类型本身是否良型为一个宇宙、`Neutral::NStuck` 拒绝非函数应用的检查，以及由[三内核差分检查](../architecture/three-kernel-differential.md)强制执行的一致同意契约。任一层中的缺陷都会被另一层独立捕获——两层共同实现了完整的可靠性流水线。
 :::
 
 贯穿每一个门控的架构规则是一致的：**除非证明项在结构上与其声称解除的目标相对应，否则校验器绝不会凭该证明项推进状态**。语法相似性不是数学性质的证明；错误运算符下的相同形状也不是相等。
@@ -81,9 +81,7 @@ slug: "/zh/docs/verification/soundness-gates"
 
 路径：`validate_quick_explain`。
 
-QuickExplain 的语义是：`unsat_core` 的合取不可满足，因此规则得出结论 `False`。无论核心大小如何，结论都是字面量 `false`。修复前仅空核心分支检查了 `expected == False`；非空核心分支则会落入无条件接受，导致用户可以提供任意不可满足核心列表并宣称任意命题。
-
-修复后，该门控统一处理：对空核心与非空核心均检查 `expr_eq(make_false(), expected)`。不匹配时会返回包含核心大小及用户所宣称内容的诊断信息。
+QuickExplain 的语义是：`unsat_core` 的合取不可满足，因此规则得出结论 `false`。无论核心大小如何，结论都必须是字面量 `false`。该门控对空核心与非空核心统一检查 `expr_eq(make_false(), expected)`，拒绝任何试图从非空 `unsat_core` 列表宣称任意命题的尝试。不匹配时会返回包含核心大小及用户所宣称内容的诊断信息。
 
 完整的不可满足核心可靠性——即使用 SMT 重新检查该合取以确认其确实不可满足——正在单独追踪。
 
@@ -91,35 +89,35 @@ QuickExplain 的语义是：`unsat_core` 的合取不可满足，因此规则得
 
 路径：`validate_apply_def`。
 
-该规则的语义是“在 `original` 中展开定义 `name` 以得到 `expected`”。该门控要求 `def_proof.conclusion()` 必须是 `Binary { op: Eq, .. }`——即定义性等式 `name == body` 的形态。没有此门控，用户可以将任意 `expected` 的证明与任意的 `original`/`name` 声明配对；修复前，只要 `def_proof` 的结论等于 `expected`，它就可以得出任何结论。
+该规则的语义是“在 `original` 中展开定义 `name` 以得到 `expected`”。该门控要求 `def_proof.conclusion()` 必须是 `Binary { op: Eq, .. }`——即定义性等式 `name == body` 的形态——从而拒绝结论不是定义性等式的证明，无论其是否匹配 `expected`。
 
-完整的 apply-def 可靠性——验证 `expected = original[name := body]`——需要替换机制，正在单独追踪。结构形状门控能捕获最常见的误用：即 `def_proof` 根本不是定义性等式的情况。
+完整的 apply-def 可靠性——验证 `expected = original[name := body]`——需要替换机制，正在单独追踪。结构形状门控能捕获 `def_proof` 根本不以等式为结论的误用情况。
 
 ### `SkHack { formula, skolemized }` — Skolem 化前提形态 {#skhack-formula-skolemized-skolemization-premise-shape}
 
 路径：`validate_sk_hack`。
 
-Skolem 化是指变换 `∃x. P(x) → P(f(free_vars))`。该门控要求 `formula.kind` 为 `ExprKind::Exists { .. }`——否则 SkHack 被应用到了非存在量词公式上，规则无法可靠地触发。修复前 `formula` 参数被绑定为 `_` 并被完全忽略，因此用户只要让 `skolemized == expected` 在语法上匹配，就可以对任意项（字面量 `true`、算术表达式或任何内容）执行 Skolem 化。
+Skolem 化是指变换 `∃x. P(x) → P(f(free_vars))`。该门控要求 `formula.kind` 为 `ExprKind::Exists { .. }`——即使 `skolemized == expected` 在语法上匹配，也会拒绝将字面量 `true` 或算术表达式等非存在量词公式进行 Skolem 化。
 
-完整的 Skolem 化可靠性——验证对某个新函数符号 `f` 有 `skolemized = body[x := f(free_vars)]`——需要高阶替换，正在单独追踪。结构形状门控覆盖了最常见的误用：对根本不是存在量词的公式应用 SkHack。
+完整的 Skolem 化可靠性——验证对某个新函数符号 `f` 有 `skolemized = body[x := f(free_vars)]`——需要高阶替换，正在单独追踪。结构形状门控确保输入公式确实是存在量词公式。
 
 ### `PullQuantifier` / `PushQuantifier` / `ElimUnusedVars` — 量词重写 {#pullquantifier-pushquantifier-elimunusedvars-quantifier-rewrites}
 
 路径：`validate_pull_quantifier`、`validate_push_quantifier`、`validate_elim_unused_vars`。
 
-每条规则对其输入公式都有结构前置条件：
+除 `result == expected` 外，每条规则还会校验其输入公式的结构前置条件：
 
 - **Pull**：`(∀x.P) ∧ Q → ∀x.(P ∧ Q)` 要求输入为 `Binary { left, right, .. }`，且至少有一个操作数是量词。否则无量词可向外提取。
 - **Push**：`∀x.(P ∧ Q) → (∀x.P) ∧ (∀x.Q)` 要求输入是一个主体为 `Binary { .. }` 的量词。否则没有可供量词推入的内部结构。
 - **ElimUnusedVars**：`∀x.P → P`（当 x ∉ FV(P) 时）要求输入是一个量词。非量词公式没有可消除的变量。
 
-修复前这三个校验器都将 `_formula` 参数绑定为 `_` 并彻底忽略；仅检查 `result == expected`。用户可以把这些“重写”应用到字面量 `true` 上且规则会通过。修复后每条规则都会拒绝形态不匹配的输入，并返回指出未通过形状检查的公式的诊断信息。完整的自由变量 / 新鲜性（freshness）检查正在单独追踪。
+每条规则都会拒绝形态不匹配的输入（例如字面量 `true` 或非量词项），并返回指出未通过形状检查的公式的诊断信息。完整的自由变量和新鲜性（freshness）检查正在单独追踪。
 
 ### `IffOEq { iff_proof, left, right }` — 双条件转定向等式 {#iffoeq-iffproof-left-right-biconditional-to-oriented-equality}
 
 路径：`validate_iff_oeq`。
 
-在内部校验完 `iff_proof` 并检查声明形态 `(left = right) == expected` 之后，门控会验证 `iff_proof.conclusion()` 在结构上是否为 `Binary { op: Iff | Eq, left: l, right: r }`，且满足 `l == left` 与 `r == right`。没有此门控，用户可以将 `P <=> Q` 的双条件证明与不相关的声明 `A = B` 配对——修复前由于 iff 证明内部合法且 `(A = B) == expected` 匹配，这种不匹配会被接受。
+在内部校验完 `iff_proof` 并检查声明形态 `(left = right) == expected` 之后，门控会验证 `iff_proof.conclusion()` 在结构上是否为 `Binary { op: Iff | Eq, left: l, right: r }`，且满足 `l == left` 与 `r == right`。这会拒绝将 `P <=> Q` 的合法双条件证明与不相关的等式声明 `A = B` 配对。
 
 对称性**不会**被静默推断：尽管等式满足交换律，但 `B <=> A` 并不能满足对 `A = B` 的声明，因为门控检查的是结构形状而非语义等价——显式对称必须来自一个独立的证明步骤。
 
@@ -156,13 +154,13 @@ Skolem 化是指变换 `∃x. P(x) → P(f(free_vars))`。该门控要求 `formu
 
 路径：`recheck_with_smt`。
 
-作用域中的每个假设都会通过共享翻译器翻译为 SMT 表达式并断言（assert）到求解器上。无法干净翻译的假设会被跳过（可靠保守策略——在缺少该假设的情况下运行，而不是断言空洞真值）。修复前，循环绑定了一个新的 `Bool::new_const(name)` 并断言**它**，彻底丢弃了假设的命题内容。无论假设内容是什么，求解器看到的每个假设都是 `h0 := true`；本应找出反例的重检会静默通过。
+作用域中的每个假设都会通过共享翻译器翻译为 SMT 表达式并断言（assert）到求解器上，保留假设所携带的实际命题内容，而不是断言一个不透明的占位符布尔变量。无法干净翻译的假设会被保守地跳过（在缺少该假设的情况下运行，而不是断言空洞真值）。
 
 ### `recheck_with_smt` — 自由变量的种类（sort）追踪 {#recheckwithsmt-sort-tracking-for-free-variables}
 
 路径：`interpolation::quantifier_eliminate`。
 
-通过 `collect_typed_variables_from_bool` 遍历公式 AST，以收集每个变量的实际种类（Int、Bool、Real、Bool 等）。绑定变量的构造使用 `Dynamic::fresh_const(name, &sort)`，从而使存在量词绑定与主体中自由出现的完全相同的 SMT 常量。修复前，所有变量默认均为 Bool，导致 QE 策略作用于一个空洞量词（SMT 通过名称**和**种类来区分常量，因此 `Bool::new_const("x")` 不会绑定自由的 `Int::new_const("x")`）。
+通过 `collect_typed_variables_from_bool` 遍历公式 AST，以收集每个变量的实际种类（`Int`、`Bool`、`Real` 等）。绑定变量的构造使用 `Dynamic::fresh_const(name, &sort)`，从而使存在量词精确绑定主体中自由出现的同一组 SMT 常量（同时匹配名称和种类），避免跨不匹配种类的空洞量化。
 
 ## 假设上下文 {#hypothesis-context}
 
@@ -210,7 +208,7 @@ Skolem 化是指变换 `∃x. P(x) → P(f(free_vars))`。该门控要求 `formu
 
 ## 回归测试语料库 {#regression-test-corpus}
 
-每个门控都由一项回归测试锁定：该测试构造一个在修复前会静默通过的证明项，并断言修复后会将其拒绝。该语料库位于 `verification` 测试套件下：
+每个门控都由负向回归测试锁定：这些测试构造畸形或不匹配的证明项，并断言校验器会拒绝它们。该语料库位于 `crates/verum_verification/tests/` 下：
 
 - `inference_rule_soundness.rs` — 未知规则 + 元数 + 量词形态门控。
 - `hypothesis_content_check.rs` — 假设内容门控。

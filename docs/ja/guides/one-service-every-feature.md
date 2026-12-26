@@ -4,7 +4,7 @@ title: 1つのサービスにすべての機能を
 description: ほとんどの言語にはなく Verum だけが備える機能群で構築したパッケージレジストリ — それぞれが現実のルールの上で存在意義を発揮します。
 locale: "ja"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "9de46e245b328168"
+canonicalSha256: "2a47cf1b54d0705f"
 slug: "/ja/docs/guides/one-service-every-feature"
 ---
 
@@ -12,7 +12,7 @@ slug: "/ja/docs/guides/one-service-every-feature"
 
 パッケージレジストリは、Verum が何のためにあるのかを示す好例です。ここには重要で記述しやすいルールが揃っています。公開されたバージョンは決して後退しないこと、アップロードトークンは 1 回だけ消費されること、署名は必ず記録されること、時刻は暗黙の環境状態ではなく入力であること。以下のすべてのルールは型システムで表現されるかコンパイラによって証明されており、各セクションでは代替手段をとった場合のコストもあわせて示しています。
 
-ここに絵空事はありません。コードはすべてコンパイルされ、実行されています。
+ここに絵空事はありません。以下のスニペットは、コンパイル済みで実行可能なパッケージレジストリサービスから焦点を絞って抜粋したものであり、紹介する機能に関係しないストレージやヘルパーの定型コードは省略しています。
 
 ## 不変条件は型の中に置く {#the-invariant-lives-in-the-type}
 
@@ -203,6 +203,8 @@ theorem minor_outranks_any_patch(major: Int, minor: Int, patch: Int)
 Verum はこれを安全なデフォルトを備えた、参照ごとの選択にします。
 
 ```verum
+type Blob is { name: Text, size: Int };
+
 // Tier 0 — 何も書かなくても、参照は世代チェックされる
 pure fn describe(b: &Blob) -> Text { b.name }
 
@@ -220,7 +222,7 @@ pure fn size_of(b: &checked Blob) -> Int { b.size }
 
 ```verum
 fn leak() -> &checked Blob {
-    let local = Blob { size: 1 };
+    let local = Blob { name: "pkg", size: 1 };
     &checked local        // error<E312>: `local` does not live long enough
 }
 ```

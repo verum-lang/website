@@ -4,7 +4,7 @@ title: "Portes de sûreté dans la validation de preuves"
 description: "Documentation Verum : portes de sûreté dans la validation de preuves."
 locale: "fr"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "96312dd90a122c86"
+canonicalSha256: "bbbe3d02cd95c9a8"
 slug: "/fr/docs/verification/soundness-gates"
 ---
 
@@ -28,11 +28,11 @@ vérifiables par le noyau.
 Il existe une **seconde** couche de portes de sûreté à l’intérieur même du
 noyau de confiance (`verum_kernel::proof_checker` +
 `verum_kernel::proof_checker_nbe` +
-`verum_kernel::kernel_registry::KernelV0Kernel`) : les quatre correctifs
-DEFECT (η-complétude, débordement d’univers, `whnf` borné par carburant,
-type-revendiqué-est-un-type), la porte `Neutral::NStuck` pour
-l’application d’une non-fonction, et le contrat d’accord unanime imposé
-par la
+`verum_kernel::kernel_registry::KernelV0Kernel`) : η-complétude,
+vérification stricte du débordement d’univers, `whnf` borné par carburant,
+vérification que chaque type revendiqué est lui-même bien typé comme un
+univers, contrôle `Neutral::NStuck` rejetant l’application de
+non-fonctions, et contrat d’accord unanime imposé par la
 [vérification différentielle à trois noyaux](../architecture/three-kernel-differential.md).
 Un bogue dans l’une ou l’autre couche est intercepté indépendamment — les
 deux couches réalisent ensemble la chaîne complète de sûreté.
@@ -154,17 +154,13 @@ fonctions commutatives spécifiques est une extension future.
 Chemin : `validate_quick_explain`.
 
 Sémantique de `QuickExplain` : la conjonction de `unsat_core` est
-insatisfiable, donc la règle conclut `False`. La conclusion est le littéral
-`false`, quelle que soit la taille du noyau. Avant le correctif, seule la
-branche du noyau vide vérifiait `expected == False` ; la branche non vide
-aboutissait à une acceptation inconditionnelle, si bien qu’un utilisateur
-pouvait fournir n’importe quelle liste de noyau insatisfiable et prétendre
-à des propositions arbitraires.
-
-Après le correctif, la porte est uniforme : `expr_eq(make_false(), expected)`
-pour les noyaux vides comme non vides. Une discordance renvoie un
-diagnostic précisant la taille du noyau et ce que l’utilisateur a
-revendiqué.
+insatisfiable, donc la règle conclut `false`. La conclusion doit être le
+littéral `false`, quelle que soit la taille du noyau. La porte vérifie
+uniformément `expr_eq(make_false(), expected)` pour les noyaux vides
+comme non vides, rejetant toute tentative de revendiquer une proposition
+arbitraire à partir d’une liste `unsat_core` non vide. Une discordance
+renvoie un diagnostic précisant la taille du noyau et ce que
+l’utilisateur a revendiqué.
 
 La sûreté complète du noyau insatisfiable — revérifier la conjonction via
 SMT pour confirmer qu’elle est réellement insatisfiable — fait l’objet d’un
@@ -177,42 +173,37 @@ Chemin : `validate_apply_def`.
 La sémantique de la règle est « déplier la définition `name` dans `original`
 pour obtenir `expected` ». La porte exige que `def_proof.conclusion()`
 soit un `Binary { op: Eq, .. }` — la forme d’une égalité définitionnelle
-`name == body`. Sans cette porte, un utilisateur pouvait associer n’importe
-quelle preuve de `expected` à des revendications arbitraires pour
-`original`/`name` ; avant le correctif, `def_proof` pouvait conclure
-n’importe quoi tant que cela égalait `expected`.
+`name == body` — rejetant les preuves dont la conclusion n’est pas une
+égalité définitionnelle, qu’elle corresponde ou non à `expected`.
 
 La sûreté complète de `apply-def` — vérifier que
 `expected = original[name := body]` — nécessite une mécanique de
 substitution et fait l’objet d’un suivi séparé. La porte de forme
-intercepte l’erreur d’usage la plus courante : une `def_proof` qui n’est
-pas du tout une égalité définitionnelle.
+intercepte les erreurs d’usage où `def_proof` ne conclut pas du tout une
+égalité.
 
 ### `SkHack { formula, skolemized }` — forme de prémisse de skolémisation {#skhack-formula-skolemized-skolemization-premise-shape}
 
 Chemin : `validate_sk_hack`.
 
 La skolémisation est la transformation `∃x. P(x) → P(f(free_vars))`.
-La porte exige que `formula.kind` soit `ExprKind::Exists { .. }` — sinon,
-`SkHack` est appliqué à une formule non existentielle et la règle ne peut
-pas se déclencher sainement. Avant le correctif, le paramètre `formula`
-était lié à `_` et totalement ignoré, de sorte qu’un utilisateur pouvait
-skolémiser n’importe quel terme (le littéral `true`, une expression
-arithmétique, n’importe quoi) tant que `skolemized == expected` coïncidait
-syntaxiquement.
+La porte exige que `formula.kind` soit `ExprKind::Exists { .. }` —
+rejetant la skolémisation de formules non existentielles telles que le
+littéral `true` ou les expressions arithmétiques même lorsque
+`skolemized == expected` coïncide syntaxiquement.
 
 La sûreté complète de la skolémisation — vérifier que
 `skolemized = body[x := f(free_vars)]` pour un `f` frais — requiert une
 substitution d’ordre supérieur et fait l’objet d’un suivi séparé. La porte
-de forme couvre l’erreur la plus courante : appliquer `SkHack` à une
-formule qui n’est pas du tout existentielle.
+de forme garantit que la formule d’entrée est authentiquement existentielle.
 
 ### `PullQuantifier` / `PushQuantifier` / `ElimUnusedVars` — réécritures de quantificateurs {#pullquantifier-pushquantifier-elimunusedvars-quantifier-rewrites}
 
 Chemin : `validate_pull_quantifier`, `validate_push_quantifier`,
 `validate_elim_unused_vars`.
 
-Chaque règle possède un prérequis structurel sur sa formule d’entrée :
+Chaque règle valide un prérequis structurel sur sa formule d’entrée en
+plus de `result == expected` :
 
 - **Pull** : `(∀x.P) ∧ Q → ∀x.(P ∧ Q)` exige que l’entrée soit un
   `Binary { left, right, .. }` dont au moins un opérande est un
@@ -224,14 +215,10 @@ Chaque règle possède un prérequis structurel sur sa formule d’entrée :
   soit un quantificateur. Les formules non quantifiées n’ont rien à
   éliminer.
 
-Avant le correctif, les trois validateurs liaient leur paramètre `_formula`
-à `_` et l’ignoraient entièrement ; seul `result == expected` était
-vérifié. Un utilisateur pouvait appliquer n’importe laquelle de ces
-« réécritures » à un littéral `true` et la règle réussissait. Après le
-correctif, chaque règle rejette les entrées de forme incompatible avec un
-diagnostic nommant la formule qui a échoué au contrôle de forme. Les
-vérifications complètes de variables libres et de fraîcheur font l’objet
-d’un suivi séparé.
+Chaque règle rejette les entrées de forme incompatible (telles que le
+littéral `true` ou des termes non quantifiés) avec un diagnostic nommant
+la formule qui a échoué au contrôle de forme. Les vérifications complètes
+de variables libres et de fraîcheur font l’objet d’un suivi séparé.
 
 ### `IffOEq { iff_proof, left, right }` — biconditionnel vers égalité orientée {#iffoeq-iffproof-left-right-biconditional-to-oriented-equality}
 
@@ -241,11 +228,8 @@ Après avoir validé `iff_proof` en interne et vérifié la forme de
 l’énoncé `(left = right) == expected`, la porte vérifie que
 `iff_proof.conclusion()` est structurellement
 `Binary { op: Iff | Eq, left: l, right: r }` où `l == left` et
-`r == right`. Sans cette porte, un utilisateur pouvait associer une preuve
-d’équivalence `P <=> Q` à un énoncé `A = B` pour des termes `A`, `B` sans
-rapport — avant le correctif, la discordance était acceptée puisque la
-preuve d’équivalence était validée en interne et que `(A = B) == expected`
-correspondait.
+`r == right`. Cela rejette l’association d’une preuve d’équivalence
+valide `P <=> Q` à un énoncé d’égalité sans rapport `A = B`.
 
 La symétrie n’est PAS inférée silencieusement : `B <=> A` ne satisfait pas
 un énoncé `A = B` même si l’égalité est commutative, car la porte vérifie
@@ -301,30 +285,23 @@ remédiation pointant vers `register_axiom` / `add_hypothesis`.
 Chemin : `recheck_with_smt`.
 
 Chaque hypothèse dans la portée est traduite en une expression SMT via le
-traducteur partagé et assertée sur le solveur. Les hypothèses qui ne se
-traduisent pas proprement sont ignorées (comportement conservateur sûr —
-fonctionne sans cette hypothèse plutôt que d’asserter une vérité
-vacuitaire). Avant le correctif, la boucle liait une nouvelle constante
-`Bool::new_const(name)` et assertait **celle-ci**, en écartant
-complètement la proposition de l’hypothèse. Le solveur voyait chaque
-hypothèse comme `h0 := true` quel que soit son contenu ; des
-revérifications qui auraient dû trouver des contre-exemples réussissaient
-silencieusement.
+traducteur partagé et assertée sur le solveur, préservant la proposition
+effective portée par l’hypothèse plutôt que d’asserter un booléen
+substitut opaque. Les hypothèses qui ne se traduisent pas proprement sont
+ignorées de manière conservatrice (fonctionnant sans cette hypothèse
+plutôt que d’asserter une vérité vacuitaire).
 
 ### `recheck_with_smt` — suivi des sortes pour les variables libres {#recheckwithsmt-sort-tracking-for-free-variables}
 
 Chemin : `interpolation::quantifier_eliminate`.
 
 Parcourt l’AST de la formule via `collect_typed_variables_from_bool` afin
-de recueillir la sorte réelle de chaque variable (Int, Bool, Real,
-Bool, …). La construction de variables liées utilise
+de recueillir la sorte réelle de chaque variable (`Int`, `Bool`,
+`Real`, …). La construction de variables liées utilise
 `Dynamic::fresh_const(name, &sort)` afin que le quantificateur existentiel
-lie les mêmes constantes SMT que celles qui apparaissent libres dans le
-corps. Avant le correctif, toutes les variables recevaient Bool par
-défaut, ce qui laissait la tactique de QE opérer sur un quantificateur
-vacuitaire (le SMT distingue les constantes par nom ET par sorte, de sorte
-que `Bool::new_const("x")` ne lie pas une constante libre
-`Int::new_const("x")`).
+lie exactement les constantes SMT (correspondant à la fois en nom et en
+sorte) qui apparaissent libres dans le corps, évitant toute
+quantification vacuitaire entre sortes incompatibles.
 
 ## Contexte d’hypothèses {#hypothesis-context}
 
@@ -413,10 +390,10 @@ Lors de l’implémentation de `validate_<new_rule>` :
 
 ## Corpus de tests de régression {#regression-test-corpus}
 
-Chaque porte est verrouillée par un test de régression qui construit un
-terme de preuve qui serait passé silencieusement avant le correctif et
-vérifie qu’il est rejeté après le correctif. Le corpus se trouve dans la
-suite de tests `verification` :
+Chaque porte est verrouillée par des tests de régression négatifs qui
+construisent des termes de preuve mal formés ou discordants et vérifient
+que le validateur les rejette. Le corpus se trouve sous
+`crates/verum_verification/tests/` :
 
 - `inference_rule_soundness.rs` — règles inconnues + arité + portes de
   forme des quantificateurs.

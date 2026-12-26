@@ -5,7 +5,7 @@ description: "Universeller Redis-Client auf Ring 5 — RESP2/RESP3-Codec, gepool
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/redis"
-canonicalSha256: "f37a04cbb98100be"
+canonicalSha256: "5ba8be8de5d2cf77"
 slug: "/de/docs/stdlib/redis"
 ---
 
@@ -113,7 +113,7 @@ und ihr Permit wird freigegeben.
 
 ### `RedisError` {#rediserror}
 
-`RedisError` implementiert `Display` und `Debug`: `NotFound(Text)`,
+`RedisError` implementiert `Display`, `Debug`, `PartialEq` und `Eq`: `NotFound(Text)`,
 `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`,
 `TypeMismatch { public expected: Text, public found: Text }`,
 `RedirectLoop { public hops: Int }` und `Backend(Text)`.
@@ -348,7 +348,7 @@ Präludium zu vermeiden. `NullBulk` (`$-1\r\n`), `NullArray` (`*-1\r\n`) und
   `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` und
   `Cursor.remaining_bytes(&self) -> List<Byte>`. Begrenzt Verschachtelungstiefe
   auf 64 und Bulk-Strings auf 512 MiB.
-- **`RespError` (8 Varianten, `Display` + `Debug`):** `UnexpectedEof`,
+- **`RespError` (8 Varianten, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`,
   `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`,
   `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`,
   `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.

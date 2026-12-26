@@ -4,7 +4,7 @@ title: スタイルガイド
 description: 命名、フォーマット、インポート、イディオム — 標準ライブラリが準拠する規約集。
 locale: "ja"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/ja/docs/guides/style-guide"
 ---
 
@@ -136,6 +136,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// 例示用の外部 cog
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -209,7 +210,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## コンテキスト節 {#context-clauses}
 
-- リソースを先頭、副作用を 2 番目、計測系を 3 番目という論理的順序で並べます。
+- 注入された依存関係を論理的順序で並べます：データリソースを先頭、ロギングや通知コンテキストを 2 番目、計測／メトリクスを 3 番目に配置します。（コンテキストは `using [...]` を通じて実行時の依存性注入を宣言するものであり、`Pure`、`IO`、`Async`、`Mutates` などのコンパイラ推論による計算特性は別個に追跡され、`using` には決して現れません。）
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

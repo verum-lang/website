@@ -4,7 +4,7 @@ title: "Количественные типы (QTT Атки)"
 description: "Документация Verum: Количественные типы (QTT Атки)."
 locale: "ru"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "e06405c8e85d8982"
+canonicalSha256: "5d7386af3a4932ce"
 slug: "/ru/docs/verification/quantitative-types"
 ---
 
@@ -37,7 +37,7 @@ slug: "/ru/docs/verification/quantitative-types"
 Каноническая форма — атрибут `@quantity(...)`, указываемый перед параметром:
 
 ```verum
-public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
+public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes, IoError>;
 public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
@@ -68,7 +68,7 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 | `@quantity(affine)` | отклонён — `affine` является модификатором *уровня типа* (см. §6), а не количеством связывателя в QTT Атки |
 | `@quantity` (без аргументов) | отклонён — отсутствует обязательный аргумент |
 | `@quantity(0, 1)` | отклонён — требуется ровно один аргумент |
-| `@inline(0)` | инертен — `from_attribute` возвращает `None`, поскольку имя атрибута не `quantity` |
+| `@inline(0)` | инертен — `from_attribute` возвращает `Maybe.None`, поскольку имя атрибута не `quantity` |
 
 Каждый путь отклонения выше покрыт тестовыми фикстурами парсера в наборе тестов обработки атрибутов компилятора, поэтому добавление нового псевдонима (или поддержка новой формы) требует как изменения кода, так и сопутствующего теста.
 
@@ -79,7 +79,6 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 ### 3.1 Линейность файлового дескриптора (q=1) {#3-1-file-handle-linearity-q-1}
 
 ```verum
-@quantity(1)
 public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     let bytes = read_all(f);   // f использован ровно один раз — ДОПУСТИМО
     bytes
@@ -165,7 +164,7 @@ public fn protocol_step(
 Количество ортогонально композируется с подтипами-уточнениями — количество отслеживает *число использований*, тогда как уточнение отслеживает *предикат значения*. Оба могут оформлять один и тот же связыватель:
 
 ```verum
-public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte> { self.len() <= 4096 }) -> Bytes;
 ```
 
 Проверка уточнений (`K-Refine` в `verum_kernel`) и обход использований QTT (`verum_types::qtt_usage`) работают с одним и тем же узлом AST без взаимного вмешательства.
@@ -176,12 +175,12 @@ public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 
 ```verum
 public fn debit_account(
-    @quantity(1) tx: Transaction{state == Open},
+    @quantity(1) tx: Transaction { self.state == TxState.Open },
     amount: Int,
-) -> Transaction{state == Closed};
+) -> Transaction { self.state == TxState.Closed };
 ```
 
-Линейная дисциплина гарантирует, что транзакция потребляется *ровно один раз* (без двойного списания); уточнение гарантирует состояние `Open` на входе и `Closed` на выходе. Сочетание в Verum даёт то, что F\* и Liquid Haskell делают по отдельности.
+Линейная дисциплина гарантирует, что транзакция потребляется *ровно один раз* (без двойного списания); уточнение гарантирует состояние `TxState.Open` на входе и `TxState.Closed` на выходе. Сочетание в Verum даёт то, что F\* и Liquid Haskell делают по отдельности.
 
 ### 5.3 Безопасность памяти CBGR {#5-3-cbgr-memory-safety}
 
@@ -191,7 +190,7 @@ public fn debit_account(
 public fn write_through(
     @quantity(1) handle: FileHandle,
     buf: &checked [Byte],
-) -> Result<()>;
+) -> Result<(), IoError>;
 ```
 
 ### 5.4 Система контекстов {#5-4-context-system}
@@ -231,8 +230,9 @@ public fn dispense(@quantity(1) cap: SerialCap) -> Bytes
 ## 7. Рабочий процесс CLI {#7-cli-workflow}
 
 ```bash
-verum check src/                     # разбирает @quantity(...) и запускает обход использований QTT после вывода типов
-verum verify src/                    # запускает формальную верификацию контрактов и уточнений
+verum check                          # разбирает @quantity(...) и запускает обход использований QTT после вывода типов
+verum verify                         # запускает формальную верификацию контрактов и уточнений в проекте
+verum verify src/main.vr             # верифицирует один файл .vr
 verum audit --epsilon                # @enact (Actic) не зависит от количества
 ```
 

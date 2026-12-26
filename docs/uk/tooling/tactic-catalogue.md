@@ -4,7 +4,7 @@ title: Каталог тактик
 description: "Документація Verum: каталог тактик."
 locale: "uk"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "87263d2c8927afd1"
+canonicalSha256: "ca204bf93fca29e7"
 slug: "/uk/docs/tooling/tactic-catalogue"
 ---
 
@@ -121,11 +121,14 @@ Verum дотримується **принципу LCF**: лише невелик
 - Неправильно налаштована автоматизація (`auto`, що повертає хибний терм)
   перехоплюється на межі довіри, а не після фіксації доведення.
 
-Ядро невелике (фіксований набір правил виведення — 18 у поверхні V0 Verum).
-Усе, про що йдеться на цій сторінці, перебуває **поза** ядром: тактики,
-комбінатори, спрощувачі, пошук доведень. Ядру байдуже, яка тактика породила
-терм; воно перевіряє лише коректність самого терма. Саме це розділення
-робить межу довіри Verum щільною.
+Ядро невелике (фіксований набір правил виведення — 17 правил типізації та
+перетворення в переносимому нативному `proof_checker`, 25 перевірюваних правил,
+які виводить `verum audit --kernel-rules`, і 38 типізованих варіантів у
+`verum_kernel::proof_tree::KernelRule`; див.
+**[Довірене ядро](/uk/docs/verification/trusted-kernel)**). Усе, про що йдеться на
+цій сторінці, перебуває **поза** ядром: тактики, комбінатори, спрощувачі, пошук
+доведень. Ядру байдуже, яка тактика породила терм; воно перевіряє лише
+коректність самого терма. Саме це розділення робить межу довіри Verum щільною.
 
 ---
 
@@ -255,8 +258,8 @@ if has_hypothesis(h) { intro } else { skip }
 прохід у «нічого не робити» був би помилкою:
 
 ```verum
-first { specialised_tactic | fail }
-//      ^^^^^^^^^^^^^^^^^^   ^^^^
+first { specialised_tactic; fail }
+//      ^^^^^^^^^^^^^^^^^^  ^^^^
 //      МАЄ закрити ціль; без запасного варіанта.
 ```
 
@@ -292,8 +295,10 @@ ring || nlinarith
 читається за трьох і більше альтернатив. Одноелементна форма згортається:
 `first_of([t]) ≡ t`.
 
-```text
-first { refl | assumption | auto | smt }
+```verum
+first { refl; assumption; auto; smt }
+// Також приймає спискову форму з комами:
+first [ refl, assumption, auto, smt ]
 ```
 
 ### Керування виконанням {#control}
@@ -580,22 +585,25 @@ unknown tactic 'X' — run `verum tactic list` for the full catalogue
 
 ## Дерево імпорту стандартної бібліотеки {#standard-library-mount-tree}
 
-Стандартна бібліотека Verum постачає сім тематичних модулів у межах
+Стандартна бібліотека Verum постачає вісім тематичних модулів у межах
 `core.proof.tactics`. Кожен модуль експортує оголошення `tactic`, які
 обгортають канонічні комбінатори в предметно-орієнтовані імена:
 
 ```verum
 mount core.proof.tactics.basic;        // refl, assumption, trivial, exact, by_axiom
-mount core.proof.tactics.arithmetic;   // ring, omega, linarith, nlinarith, field, norm_num
-mount core.proof.tactics.logical;      // intro, split, left, right, witness, auto, smt, blast
-mount core.proof.tactics.structural;   // induction, destruct, case_analysis, cases
-mount core.proof.tactics.rewrite;      // rewrite, simp, unfold, fold, change
+mount core.proof.tactics.arithmetic;   // omega, linarith, nlinarith, ring, field, norm_num
+mount core.proof.tactics.logical;      // intro, intro_as, split, left, right, witness,
+                                       // auto, smt, blast, by_contradiction
+mount core.proof.tactics.structural;   // induction, destruct, destruct_as, case, cases,
+                                       // induction_on
+mount core.proof.tactics.rewrite;      // simp, simp_with, rewrite, rewrite_reverse,
+                                       // unfold, fold, change, symm, trans, congr
 mount core.proof.tactics.combinators;  // skip, fail, seq, orelse, repeat_n,
                                        // repeat_until_done, first_of, all_goals,
                                        // focus, try_tactic, solve, case_focus,
                                        // per_goal_split
 mount core.proof.tactics.forward;      // have, apply_with
-mount core.proof.tactics.meta;         // quote, unquote, goal_intro
+mount core.proof.tactics.meta;         // quote, unquote, goal_intro, hypotheses_intro
 ```
 
 Імпорт через зірочку підключає всю бібліотеку в область видимості:
@@ -619,7 +627,7 @@ mount core.proof.tactics.*;
 ```verum
 // Предметне скорочення: спробувати ring, потім linarith, потім auto.
 tactic algebra_try() {
-    first { ring | linarith | auto }
+    first { ring; linarith; auto }
 }
 
 // Варіант auto із гарантованим повним закриттям.

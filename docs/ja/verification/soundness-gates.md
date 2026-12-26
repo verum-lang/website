@@ -4,7 +4,7 @@ title: 証明検証における健全性ゲート
 description: "Verum ドキュメント: 証明検証における健全性ゲート。"
 locale: "ja"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "96312dd90a122c86"
+canonicalSha256: "bbbe3d02cd95c9a8"
 slug: "/ja/docs/verification/soundness-gates"
 ---
 
@@ -28,10 +28,10 @@ slug: "/ja/docs/verification/soundness-gates"
 （`verum_kernel::proof_checker` +
 `verum_kernel::proof_checker_nbe` +
 `verum_kernel::kernel_registry::KernelV0Kernel`）の内部に
-**第2の**健全性ゲート層が存在します。具体的には、4つの DEFECT 修正
-（η 完全性、ユニバースオーバーフロー、fuel 制限付き `whnf`、
-主張された型が型であることの検査）、`Neutral::NStuck` による
-非関数への適用（App）ゲート、および
+**第2の**健全性ゲート層が存在します。具体的には、η 完全性、
+厳格なユニバースオーバーフロー検査、fuel 制限付き `whnf`、
+主張されたすべての型がそれ自体ユニバースとして正しく型付けされているかの検証、
+非関数への適用（App）を拒否する `Neutral::NStuck` 検査、および
 [3カーネル差分検証](../architecture/three-kernel-differential.md)
 によって強制される全会一致コントラクトです。
 どちらの層にバグがあっても独立して捕捉され、
@@ -146,13 +146,10 @@ Cast、Pipeline、NullCoalesce、Try）をカバーしているため、
 パス: `validate_quick_explain`。
 
 QuickExplain のセマンティクスは、`unsat_core` の連言が充足不能であるため
-規則が `False` を結論づけるというものです。結論はコアのサイズにかかわらず
-リテラル `false` になります。修正前は、空コアの分岐のみが
-`expected == False` を検査し、非空の分岐は無条件受理へと素通りしていたため、
-ユーザーは任意の unsat コアリストを与えて任意の命題を主張できてしまっていました。
-
-修正後のゲートは統一されており、空コアと非空コアの双方に対して
-`expr_eq(make_false(), expected)` を検査します。不一致の場合は、
+規則が `false` を結論づけるというものです。結論はコアのサイズにかかわらず
+リテラル `false` でなければなりません。ゲートは空コアと非空コアの双方に対して
+統一的に `expr_eq(make_false(), expected)` を検査し、非空の `unsat_core` リストから
+任意の命題を主張しようとする試みをすべて拒否します。不一致の場合は、
 コアのサイズとユーザーが主張した内容を示す診断情報が返されます。
 
 unsat コアの完全な健全性 — 連言が本当に充足不能であることを SMT で
@@ -164,41 +161,34 @@ unsat コアの完全な健全性 — 連言が本当に充足不能であるこ
 
 この規則のセマンティクスは「`original` 内の定義 `name` を展開して
 `expected` を得る」ことです。ゲートは `def_proof.conclusion()` が
-`Binary { op: Eq, .. }`（定義等式 `name == body` の形状）であることを
-要求します。このゲートがない場合、ユーザーは任意の `expected` の証明を
-任意の `original`/`name` の主張と組み合わせることができ、
-修正前は `def_proof` が `expected` と等しい限り何を結論づけても
-通ってしまっていました。
+`Binary { op: Eq, .. }`（定義等式 `name == body` の形状）であることを要求し、
+`expected` と一致するかどうかにかかわらず、結論が定義等式でない証明を拒否します。
 
 完全な apply-def の健全性 — `expected = original[name := body]` を
 検証すること — には置換機構が必要であり、別個に追跡されています。
-この形状ゲートは、そもそも定義等式になっていない `def_proof` という
-最も一般的な誤用を捕捉します。
+この形状ゲートは、そもそも `def_proof` が等式を結論づけていないという
+誤用を捕捉します。
 
 ### `SkHack { formula, skolemized }` — スコーレム化前提の形状 {#skhack-formula-skolemized-skolemization-premise-shape}
 
 パス: `validate_sk_hack`。
 
 スコーレム化は `∃x. P(x) → P(f(free_vars))` という変換です。
-ゲートは `formula.kind` が `ExprKind::Exists { .. }` であることを要求します。
-そうでなければ SkHack は存在記号のない論理式に適用されており、
-規則は健全に発火できません。修正前は `formula` パラメータが
-`_` に束縛されて完全に無視されていたため、ユーザーは `skolemized == expected`
-が構文的に一致しさえすれば、あらゆる項（リテラル `true`、算術式など何でも）を
-スコーレム化できてしまっていました。
+ゲートは `formula.kind` が `ExprKind::Exists { .. }` であることを要求し、
+`skolemized == expected` が構文的に一致する場合であっても、リテラル `true` や
+算術式などの非存在論理式のスコーレム化を拒否します。
 
 完全なスコーレム化の健全性 — ある新しい `f` について
 `skolemized = body[x := f(free_vars)]` を検証すること — には
 高階置換が必要であり、別個に追跡されています。この形状ゲートは、
-そもそも存在記号のない論理式に SkHack を適用するという
-最も一般的な誤用をカバーします。
+入力論理式が純粋に存在限量子であることを保証します。
 
 ### `PullQuantifier` / `PushQuantifier` / `ElimUnusedVars` — 量化子書き換え {#pullquantifier-pushquantifier-elimunusedvars-quantifier-rewrites}
 
 パス: `validate_pull_quantifier`、`validate_push_quantifier`、
 `validate_elim_unused_vars`。
 
-各規則には入力論理式に対する構造的な前提条件があります。
+各規則は、`result == expected` に加えて入力論理式に対する構造的な前提条件を検証します。
 
 - **Pull**: `(∀x.P) ∧ Q → ∀x.(P ∧ Q)` は、入力が
   `Binary { left, right, .. }` であり、かつ少なくとも一方のオペランドが
@@ -210,11 +200,8 @@ unsat コアの完全な健全性 — 連言が本当に充足不能であるこ
   入力が量化子であることを要求します。量化されていない論理式には
   除去すべきものがありません。
 
-修正前は3つのバリデータすべてで `_formula` パラメータが `_` に束縛されて
-完全に無視されており、`result == expected` のみが検査されていました。
-ユーザーはこれらの「書き換え」をリテラル `true` にさえ適用でき、
-規則は通過してしまっていました。修正後は、各規則が形状検査に失敗した
-論理式を示す診断情報とともに形状不一致の入力を拒否します。
+各規則は、形状検査に失敗した論理式を示す診断情報とともに、
+形状不一致の入力（リテラル `true` や非量化項など）を拒否します。
 完全な自由変数検査およびフレッシュ性検査は別個に追跡されています。
 
 ### `IffOEq { iff_proof, left, right }` — 双条件から有向等式へ {#iffoeq-iffproof-left-right-biconditional-to-oriented-equality}
@@ -224,10 +211,8 @@ unsat コアの完全な健全性 — 連言が本当に充足不能であるこ
 `iff_proof` を内部的に検証し、主張の形状 `(left = right) == expected` を
 検査した後、ゲートは `iff_proof.conclusion()` が構造的に
 `Binary { op: Iff | Eq, left: l, right: r }` であり、かつ `l == left` かつ
-`r == right` であることを検証します。このゲートがなければ、
-ユーザーは `P <=> Q` の iff 証明を無関係な `A`、`B` に対する `A = B` の
-主張と組み合わせることができてしまいました。修正前は iff 証明が内部で検証され
-`(A = B) == expected` が一致するため不一致が受理されていたのです。
+`r == right` であることを検証します。これにより、妥当な `P <=> Q` の
+iff 証明を無関係な等式主張 `A = B` と組み合わせることが拒否されます。
 
 対称性は暗黙には推論**されません**。等式が可換であっても、`B <=> A` は
 `A = B` の主張を満たしません。これはゲートが意味的等価性ではなく
@@ -280,26 +265,19 @@ unsat コアの完全な健全性 — 連言が本当に充足不能であるこ
 パス: `recheck_with_smt`。
 
 スコープ内の各仮定は共有トランスレータを介して SMT 式に変換され、
-ソルバにアサートされます。きれいに変換できない仮定はスキップされます
-（健全な保守的挙動 — 空虚な真をアサートするのではなく、
-その仮定なしで動作します）。修正前はループが新しい
-`Bool::new_const(name)` を束縛して**それ**をアサートしており、
-仮定の命題を完全に破棄していました。ソルバはすべての仮定を内容にかかわらず
-`h0 := true` として見ていたため、反例を見つけるべき再検査が
-静かに通過してしまっていたのです。
+不透明なプレースホルダ用のブール値をアサートするのではなく、仮定が保持する実際の
+命題を保持したままソルバにアサートされます。きれいに変換できない仮定は
+保守的にスキップされます（空虚な真をアサートするのではなく、その仮定なしで動作します）。
 
 ### `recheck_with_smt` — 自由変数のソート追跡 {#recheckwithsmt-sort-tracking-for-free-variables}
 
 パス: `interpolation::quantifier_eliminate`。
 
 `collect_typed_variables_from_bool` を介して論理式の AST を走査し、
-各変数の実際のソート（Int, Bool, Real, Bool, …）を収集します。
+各変数の実際のソート（`Int`、`Bool`、`Real`、…）を収集します。
 束縛変数の構築には `Dynamic::fresh_const(name, &sort)` を使用するため、
-存在量化子は本体に自由に出現するのと同じ SMT 定数を束縛します。
-修正前はすべての変数がデフォルトで Bool とされていたため、
-QE タクティクが空虚な量化子に対して動作することになっていました
-（SMT は定数を名前**および**ソートで区別するため、`Bool::new_const("x")` は
-自由な `Int::new_const("x")` を束縛しません）。
+存在量化子は本体に自由に出現する厳密な SMT 定数（名前とソートの双方に一致するもの）を束縛し、
+不一致なソート間での空虚な量化を防ぎます。
 
 ## 仮定コンテキスト {#hypothesis-context}
 
@@ -381,9 +359,9 @@ API 呼び出しを示します。バリデータは汎用的な "proof failed" 
 
 ## 回帰テストコーパス {#regression-test-corpus}
 
-各ゲートは、修正前には静かに通過していた証明項を構築し、
-修正後はそれが拒否されることをアサートする回帰テストによって固定されています。
-コーパスは `verification` テストスイート配下にあります。
+各ゲートは、不正な形式または不一致の証明項を構築し、バリデータがそれを
+拒否することをアサートする負の回帰テストによって固定されています。
+コーパスは `crates/verum_verification/tests/` 配下にあります。
 
 - `inference_rule_soundness.rs` — 未知の規則 + アリティ + 量化子形状ゲート。
 - `hypothesis_content_check.rs` — 仮定内容ゲート。

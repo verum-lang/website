@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet — �
 status: partial
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f4d3cc655e034a4e"
+canonicalSha256: "133b1ef06cf1ead6"
 slug: "/ja/docs/stdlib/collections"
 ---
 
@@ -1085,7 +1085,7 @@ fn main() -> Int {
 
 ### `LruCache<K, V>` {#lrucache}
 
-等しいキーを挿入すると値が置換され、以前の値が返されます。`get` は一致したエントリを最も最近使用された位置（MRU）へ移動します。`peek` は位置を変更しません。どちらも所有されたコピーを返すため `V: Clone` を要求します。キーには `Hash + Eq` が必要です。`remove` はアフィン値を含め、格納されていた値を呼び出し元へ移動します。
+等しいキーを挿入すると値が置換され、以前の値が返されます。`get(&mut self, key: &K) -> Maybe<V>` は一致したエントリを最も最近使用された位置（MRU）へ移動し、所有されたコピーを返します（`V: Clone` が必要）。`get_mut(&mut self, @noescape key: &K) -> Maybe<&mut V>` も同様に存在するキーを最も最近使用された位置としてマークし `hits()` / `misses()` を更新しますが、`V: Clone` を要求せずに格納された値をその場で可変借用します — インプレース更新や非 `Clone` の状態を持つ値に適しています（`@noescape` キー束縛により、返された `&mut V` は `&mut self` のみに紐づけられるため、`insert`、`remove`、`clear` でキャッシュを変更する前に借用を終了してください）。`peek` はエントリの位置を変更せず、所有されたコピー（`V: Clone`）を返します。キーには `Hash + Eq` が必要です。`remove` はアフィン値を含め、格納されていた値を呼び出し元へ移動します。
 
 ```verum
 mount core.collections.lru.LruCache;
@@ -1094,9 +1094,12 @@ fn main() -> Int {
     let mut cache: LruCache<Int, Int> = LruCache.new(2);
     cache.insert(10, 100);
     cache.insert(20, 200);
+    if let Maybe.Some(slot) = cache.get_mut(&10) {
+        *slot += 5;
+    }
     let value = cache.get(&10).unwrap_or(-1);
     cache.insert(30, 300);
-    if value == 100 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
+    if value == 105 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
         0
     } else { 1 }
 }

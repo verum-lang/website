@@ -4,7 +4,7 @@ title: "Artikulationshygiene"
 description: "Verum-Dokumentation: Artikulationshygiene."
 locale: "de"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "6f04547fd5cadb31"
+canonicalSha256: "347edc3619cbb704"
 slug: "/de/docs/verification/articulation-hygiene"
 ---
 
@@ -80,13 +80,13 @@ Faktorisierungstabelle in §13.2 beschränkt — acht Zeilen.
 | Oberflächenform | Faktorisierung `(Φ, κ, t)` |
 |---|---|
 | `Self` (im Protokollrumpf) | `(Id, 1, receiver_object)` |
-| `Self::Item` | `(AssocProj<Item>, 1, receiver_type)` |
+| `Self.Item` | `(AssocProj<Item>, 1, receiver_type)` |
 | `@recursive fn f(... -> Self) ...` | `(unfold_f, ω, fix_f)` |
 | Veränderliches `&mut self` | `(Id_via_write, 1, current)` |
 | Induktives `Rec(...)` in `type T is Base \| Rec(T)` | `(T_succ, ω, least_fp)` |
-| Koinduktives `Stream<A> = Cons(A, Stream<A>)` | `(T_prod_A, ω^op, greatest_fp)` |
+| Koinduktives `type Stream<A> is coinductive { ... }` | `(T_prod_A, ω^op, greatest_fp)` |
 | HIT `S1` mit `Loop() = Base..Base` | `(loop_action, ω, base)` |
-| Quote `` `expr `` (meta) | `(Meta_lift, 1, expr_ast)` |
+| Quote `quote { expr }` (meta) | `(Meta_lift, 1, expr_ast)` |
 
 **Lesart der Tripel.** Jedes Tripel ist so zu lesen: Die Oberflächenform
 bezeichnet die κ-te Iteration von Φ angewendet auf t.
@@ -124,14 +124,16 @@ Kompilierzeitfehler verwandelt.
 ### 3.1 Der Audit-Reporter {#3-1-the-audit-reporter}
 
 ```bash
-verum audit --hygiene src/
-verum audit --hygiene --format json src/   # CI-tauglich
+verum audit --hygiene
+verum audit --hygiene --format json   # CI-tauglich
 ```
 
-Der Reporter durchwandert jede Typ- und Funktionsdeklaration im Projekt
-und klassifiziert jede selbstreferenzielle Oberflächenform gemäß der
-Tabelle in §13.2. Er ist nicht verbindlich — sein Ziel ist es, das
-Hygieneprofil des Korpus offenzulegen, sodass Autoren es prüfen können.
+Der Reporter durchwandert jede `.vr`-Datei im Verzeichnis des aktuellen
+Projekt-Manifests (ein positionales Pfadargument wird nicht akzeptiert),
+inspiziert Typ- und Funktionsdeklarationen und klassifiziert jede
+selbstreferenzielle Oberflächenform gemäß der Tabelle in §13.2. Er ist nicht
+verbindlich — sein Ziel ist es, das Hygieneprofil des Korpus offenzulegen,
+sodass Autoren es prüfen können.
 
 Erkannte Oberflächenformen:
 
@@ -183,30 +185,30 @@ Articulation Hygiene factorisations
 Die JSON-Ausgabe spiegelt dieselben Daten mit `schema_version: 1` für
 eine deterministische Verarbeitung in der CI.
 
-### 3.2 Der Kernel-Pass {#3-2-the-kernel-pass}
+### 3.2 Das strikte Hygiene-Gate {#3-2-the-strict-hygiene-gate}
 
 ```bash
 verum audit --hygiene-strict
+verum audit --hygiene-strict --format json
 ```
 
-Der Kernel-Pass hebt das Hygieneprofil von beratenden Metadaten zu
-einer verbindlichen Invariante. Er:
+Das strikte Gate stuft die Hygieneprüfung von einem beratenden Bericht zu
+einem verbindlichen CI-Fehlschlag hoch. Es durchwandert jede `.vr`-Datei im
+Verzeichnis des Projekt-Manifests und inspiziert Funktionsrümpfe:
 
-1. Durchwandert *rohe* `self`-Vorkommen innerhalb von Funktionsrümpfen
-   (der Reporter betrachtet nur die AST-Oberfläche — der Kernel-Pass
-   benötigt einen Walker über Ausdrucksbäume).
-2. Löst die §13.2-Einträge auf, die eine typisierte Namensauflösung
-   erfordern: `Self::Item` (Projektion assoziierter Typen), `&mut self`
-   (referenzmodus-bewusste Faktorisierung) und `self` in
-   Protokoll-*Rumpf*-Positionen, an denen der Empfängertyp durch die
-   Protokolldeklaration bestimmt wird.
-3. Gibt `E_HYGIENE_UNFACTORED_SELF` für jede Selbstreferenz aus, deren
-   Faktorisierung sich nicht aus der Tabelle in §13.2 rekonstruieren
-   lässt.
+1. Methoden mit einem `self`-Empfängerparameter (bei denen `self` und
+   assoziierte Projektionen wie `Self.Item` oder `&mut self` legitim durch die
+   umschließende Deklaration gebunden sind) sind zulässig.
+2. Freie Funktionen werden rekursiv über ihre Ausdrucksbäume hinweg auf rohe,
+   unfaktorisierte `self`-Vorkommen geprüft.
+3. Jedes rohe `self` im Rumpf einer freien Funktion wird mit dem Code
+   `E_HYGIENE_UNFACTORED_SELF` gemeldet und führt dazu, dass
+   `verum audit --hygiene-strict` sich mit einem Exit-Code ungleich null beendet.
 
-Wenn der Kernel-Pass aktiviert ist, wird Hygiene mechanisch
-durchgesetzt; ohne ihn bleibt die Ausgabe des Reporters ein nützliches
-korpusweites Signal, auf das Autoren und Gutachter reagieren können.
+Wenn strikte Hygiene in der CI aktiviert ist, lassen unfaktorisierte
+`self`-Referenzen den Build mechanisch fehlschlagen; `--hygiene` liefert das
+begleitende beratende Profil über induktive, koinduktive, HIT-, Newtype-,
+rekursive und korekursive Oberflächenformen hinweg.
 
 ---
 
@@ -300,11 +302,11 @@ Hygienetabelle, bevor sie in der Oberflächensyntax zulässig sind.
 
 | Oberfläche | Quelle |
 |---------|--------|
-| Reporter — `verum audit --hygiene` | Modul `audit` |
+| Reporter — `verum audit --hygiene` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_with_format`) |
+| Striktes Gate — `verum audit --hygiene-strict` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_strict_with_format`), gegatet über `crates/verum_cli/src/commands/audit_gate.rs` |
+| Diagnose `E_HYGIENE_UNFACTORED_SELF` | `crates/verum_cli/src/commands/audit.rs` |
 | Regressionstest-Suite für Oberflächenformen | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
-| Kernel-Pass — `verum check --hygiene` | das `kernel`-Modul, `verum_types::hygiene_check` |
-| Diagnose `E_HYGIENE_UNFACTORED_SELF` | vom Kernel-Pass ausgegeben, wenn keine §13.2-Faktorisierung passt |
-| API zur Erweiterung der Hygienetabelle | Offen — für benutzerdefinierte selbstreferenzielle Konstrukte |
+| Kernel-seitige Primitive | `crates/verum_kernel/src/{factorisation,depth,truncation}.rs` |
 
 ---
 

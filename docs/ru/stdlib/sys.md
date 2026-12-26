@@ -5,7 +5,7 @@ description: "Начальная загрузка ядра V-LLSI: прямые 
 status: partial
 locale: "ru"
 canonicalId: "stdlib/sys"
-canonicalSha256: "cdb7fee0c030d339"
+canonicalSha256: "6c9bbe4880d46e3e"
 slug: "/ru/docs/stdlib/sys"
 ---
 
@@ -1299,7 +1299,8 @@ fn main() {
 разматывает стек (unwinds), охранник освобождает ячейку, а последующие
 обращения возвращают `InterruptCellError.Poisoned`. Вызывающий с
 исключительным доступом к ячейке может использовать `get_mut()`, чтобы
-получить `Result<&mut T, InterruptCellError>`.
+получить `Result<&mut T, InterruptCellError>`. `InterruptCellError` реализует
+`Display`, `Debug`, `PartialEq` и `Eq`.
 
 `with_disabled` применяет то же обновление внутри `CriticalSection`. Его
 охранник сохраняет и восстанавливает локальную маску прерываний на целевых
@@ -1413,6 +1414,17 @@ public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> //
 API, такие как `NtCreateFile`, объявлены в `core.sys.windows.ntdll`.
 Драйвер портов завершения ввода-вывода Windows доступен как
 `core.sys.windows.IocpDriver`.
+
+Сетевой стек Winsock2 (`core.sys.windows.winsock2`, опирающийся на
+`ws2_32.dll`) реэкспортируется из `core.sys.windows`. В то время как
+вспомогательные функции соединений, адресации и дейтаграмм используют
+POSIX-совместимые псевдонимы (`socket`, `connect`, `bind`, `listen`, `accept`,
+`accept4`, `send`, `recv`, `sendto`, `recvfrom`, `shutdown`, `getsockname`,
+`getpeername`), ввод-вывод сокетов и их закрытие доступны исключительно под
+явными именами `winsock_read`, `winsock_write` и `winsock_close` —
+`core.sys.windows` намеренно не экспортирует голые псевдонимы `read`, `write`
+и `close`, чтобы не перекрывать операции над файлами и дескрипторами в
+модулях.
 
 ---
 

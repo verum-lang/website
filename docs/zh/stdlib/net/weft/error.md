@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse、WeftError、WeftErrorCategory 与 ExtractRejection 已在 core.net.weft.error 中实现；INVENTORY.md 中尚未为该子模块设立独立一致性行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "90cce5424b5ee5eb"
+canonicalSha256: "257b77fb08ebd3d9"
 slug: "/zh/docs/stdlib/net/weft/error"
 ---
 
@@ -54,13 +54,15 @@ implement WeftErrorCategory {
 }
 ```
 
-| 变体 | 默认状态码 | 可重试 | 适用场景 |
-| --- | --- | :---: | --- |
-| `ErrTransient` | `503 Service Unavailable` | 是 | 容量耗尽、超时、瞬时网络抖动 |
-| `ErrPermanent` | `500 Internal Server Error` | 否 | 内部不变式违例、未处理状态 |
-| `ErrSecurity` | `403 Forbidden` | 否 | 认证或授权失败 — 绝不回显内部细节 |
-| `ErrClient` | `400 Bad Request` | 否 | 客户端输入畸形或校验失败 |
-| `ErrUpstream` | `502 Bad Gateway` | 是 | 下游服务错误或上游传输失败 |
+| 变体 | `Display` | `Debug` | 默认状态码 | 可重试 | 适用场景 |
+| --- | --- | --- | --- | :---: | --- |
+| `ErrTransient` | `"transient"` | `"ErrTransient"` | `503 Service Unavailable` | 是 | 容量耗尽、超时、瞬时网络抖动 |
+| `ErrPermanent` | `"permanent"` | `"ErrPermanent"` | `500 Internal Server Error` | 否 | 内部不变式违例、未处理状态 |
+| `ErrSecurity` | `"security"` | `"ErrSecurity"` | `403 Forbidden` | 否 | 认证或授权失败 — 绝不回显内部细节 |
+| `ErrClient` | `"client"` | `"ErrClient"` | `400 Bad Request` | 否 | 客户端输入畸形或校验失败 |
+| `ErrUpstream` | `"upstream"` | `"ErrUpstream"` | `502 Bad Gateway` | 是 | 下游服务错误或上游传输失败 |
+
+`WeftErrorCategory` 实现了 `Display`、`Debug`、`PartialEq`、`Eq`、`Copy` 与 `Clone`，因此错误类别可以直接在日志/指标中格式化并使用 `==` / `!=` 进行比较。
 
 中间件层直接检查 `category()`：
 
@@ -90,6 +92,7 @@ implement WeftError {
 - `Timeout` 映射至 `ErrTransient` / HTTP `504`。
 - `Overloaded` 映射至 `ErrTransient` / HTTP `503`。
 - `Internal(detail)` 映射至 `ErrPermanent` / HTTP `500`，并刻意在 `public_message()` 中省略 `detail`，以防内部诊断信息泄露给客户端。
+- `WeftError` 实现了 `Display`、`Debug`、`PartialEq`、`Eq` 与 `IntoResponse`。
 
 ## `ExtractRejection` — 类型化提取器失败 {#extractrejection-typed-extractor-failures}
 

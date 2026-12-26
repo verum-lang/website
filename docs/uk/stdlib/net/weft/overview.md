@@ -6,13 +6,13 @@ status: regression-only
 status_detail: "Парасольковий набір core-tests/net/weft має покриття лише для регресій (regression-only); окремі набори підмодулів Weft залишаються неверифікованими, а наскрізне нативне обслуговування слухача та завершення роботи потребує окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "4f2027619f856b43"
+canonicalSha256: "3d6838dc77e6ae0c"
 slug: "/uk/docs/stdlib/net/weft/overview"
 ---
 
 # `core.net.weft` — серверний фреймворк Weft {#core-net-weft-weft-server-framework}
 
-Weft (**Кільце 5 — domain** у `core/rings.toml`) — це типізований HTTP-серверний фреймворк і фреймворк проміжного ПЗ для Verum. Він поєднує компоновані конвеєри `Service`/`Layer` та маршрутизацію на базі префіксного дерева (radix tree) з предикатною валідацією шляхів (`refined_routes`), виведеними компілятором обчислювальними властивостями проміжного ПЗ, наглядом у стилі OTP (`core.runtime.supervisor`) та структурно конкурентними яслами (nurseries) для з’єднань.
+Weft (**Кільце 5 — domain** у `core/rings.toml`) — це типізований HTTP-серверний фреймворк і фреймворк проміжного ПЗ для Verum. Він поєднує компоновані конвеєри `Service`/`Layer` та маршрутизацію на базі префіксного дерева (radix tree) з предикатною валідацією шляхів (`refined_routes`), автентифікацію SPIFFE JWT-SVID і X.509-SVID чистим Verum (`spiffe`), виведеними компілятором обчислювальними властивостями проміжного ПЗ, наглядом у стилі OTP (`core.runtime.supervisor`) та структурно конкурентними яслами (nurseries) для з’єднань.
 
 :::caution{title="Покриття слухача та завершення роботи"}
 Сфокусовані контрольні тести інтерпретатора та нативного бекенда зберігають стан через `Shared<AtomicBool>` та `Shared<AtomicInt>`. Ці атомарні перевірки не підтверджують повноцінного життєвого циклу слухача, скасування або завершення роботи.
@@ -62,7 +62,7 @@ HTTP-тести інтерпретатора охоплюють бінарні �
 | `core.net.weft.listener` | [Слухач](/uk/docs/stdlib/net/weft/listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
 | `core.net.weft.backpressure` | [Зворотний тиск](/uk/docs/stdlib/net/weft/backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
 | `core.net.weft.adaptive` | [Зворотний тиск](/uk/docs/stdlib/net/weft/backpressure) | `AdaptiveConcurrencyLayer` (алгоритм Вегаса) |
-| `core.net.weft.spiffe` | [Ідентичність SPIFFE](/uk/docs/stdlib/net/weft/spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection` |
+| `core.net.weft.spiffe` | [Ідентичність SPIFFE](/uk/docs/stdlib/net/weft/spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection`, `validate_jwt_svid`, `validate_jwt_svid_at`, `validate_x509_svid`, `validate_x509_svid_at` |
 | `core.net.weft.dst` | [Симуляційне тестування](/uk/docs/stdlib/net/weft/dst) | `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `SimConfig`, `WeftSimulator` |
 
 ### Модулі застосунків, протоколів, телеметрії та ресурсів {#application-protocol-telemetry-resource-modules}
@@ -75,7 +75,7 @@ HTTP-тести інтерпретатора охоплюють бінарні �
 | `core.net.weft.timeout` | Дедлайни запитів | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
 | `core.net.weft.tls` | Обслуговування TLS 1.3 | `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` поверх `core.net.tls` |
 | `core.net.weft.http2` | HTTP/2 відкритим текстом / фреймування | `Http2Limits` (обмеження Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()` |
-| `core.net.weft.http3` / `h3` | Обслуговування HTTP/3 та QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WarpQuicConfig`, `WarpH3Server<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
+| `core.net.weft.http3` / `h3` | Обслуговування HTTP/3 та QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
 | `core.net.weft.zero_rtt_gate` | Захист від повтору 0-RTT | `ZeroRttGateLayer`, що типово відхиляє запити early-data з HTTP 425, зберігаючи помилки внутрішнього обробника |
 | `core.net.weft.websocket` | Сервер WebSocket | Рукостискання RFC 6455, повторне складання продовжень, авто-PONG, Close-echo, `WsServer<H>`, `WsHandler`, `WsSession` |
 | `core.net.weft.rpc` | RPC, сумісний із Connect / gRPC | 17 кодів стану з відображенням на HTTP, `rpc_unary()` |

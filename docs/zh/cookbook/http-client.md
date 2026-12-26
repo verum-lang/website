@@ -3,7 +3,7 @@ title: HTTP 客户端
 description: 使用 Http1Client、TLS、首部与重试发起类型化的 GET/POST 请求。
 locale: "zh"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "6dd0d6bcf90ef462"
+canonicalSha256: "358a77e28c90cf83"
 slug: "/zh/docs/cookbook/http-client"
 ---
 
@@ -211,7 +211,7 @@ type MockHttp is {
 implement HttpClient for MockHttp {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let (_method, url, _ver, _headers, _body) = request.into_parts();
-        match self.responses.get(&url) {
+        match self.responses.get(url.clone()) {
             Maybe.Some(resp) => Result.Ok(resp.clone()),
             Maybe.None => Result.Err(HttpError.InvalidResponse(f"unmocked URL: {url}")),
         }

@@ -5,7 +5,7 @@ description: "ATS-V 架构类型系统标准库 —— 规范原语、智能构�
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "f9aa41ca948c65fd"
+canonicalSha256: "59f8bbf8112d29f9"
 slug: "/zh/docs/stdlib/architecture"
 ---
 
@@ -70,7 +70,7 @@ fn check_arch_invariants() {
 
 ### 强制检查范围 {#enforcement-scope}
 
-- **标准库覆盖门禁：** `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的双端对齐测试 `pin_universal_arch_module_coverage_in_core` 会遍历 `core/` 下的 `.vr` 文件，并检查每个带有 `module core;` 或 `module core.<path>;` 文件头的文件。每个此类模块边界都必须携带单个可有效解析的 `@arch_module(...)` 声明。
+- **标准库覆盖门禁：** `core/` 下的 `@arch_module(...)` 证明（attestation）覆盖已完整——每个带有 `module core;` 或 `module core.<path>;` 文件头的 `.vr` 文件都声明了单个可有效解析的 `@arch_module(...)` 模块边界，由 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的双端对齐测试 `pin_universal_arch_module_coverage_in_core` 持续强制检查。
 - **排除或拒绝的情况：** 不含 `module core...;` 文件头的文件不受该标准库覆盖门禁检查。注释中提及的 `@arch_module`、放在函数上的属性以及放在内联子模块上的属性均不计为文件级声明。同一模块边界上重复的 `@arch_module(...)` 属性或同一属性内重复的字段名都会被作为重复声明拒绝。
 - **未注解的用户模块：** 在编译期间，未带 `@arch_module(...)` 声明的模块将获得 `shape_default_for_unannotated()`，并在软模式（`strict: false`）下空泛地通过检查。
 - **检查范围：** 该覆盖门禁仅验证属性的存在性与参数语法；它并不确立模块架构分析的功能正确性或完备性。
@@ -142,7 +142,7 @@ module core.sys.windows.winerror;
 
 ### `ArchParseError` {#archparseerror}
 
-`core.architecture.parse` 暴露五变体枚举 `ArchParseError` 以及 `arch_parse_error_tag(e: ArchParseError) -> Text`：
+`core.architecture.parse` 暴露了五变体枚举 `ArchParseError`——实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`——以及 `arch_parse_error_tag(e: ArchParseError) -> Text`：
 
 | 变体 | `arch_parse_error_tag` | 触发时机 |
 | --- | --- | --- |

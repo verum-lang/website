@@ -5,7 +5,7 @@ description: V-LLSI-Kernel-Bootstrap – direkte Systemaufrufe, I/O-Engine, Plat
 status: partial
 locale: "de"
 canonicalId: "stdlib/sys"
-canonicalSha256: "cdb7fee0c030d339"
+canonicalSha256: "6c9bbe4880d46e3e"
 slug: "/de/docs/stdlib/sys"
 ---
 
@@ -1099,7 +1099,7 @@ fn main() {
 }
 ```
 
-Ein rekursiver Aufruf oder ein weiterer Aufrufer, der dieselbe Zelle aktualisieren möchte, erhält sofort `Result.Err(InterruptCellError.Busy)`. Wickelt der Callback per Unwind ab, gibt der Guard die Zelle frei, und nachfolgende Zugriffe liefern `InterruptCellError.Poisoned`. Ein Aufrufer mit exklusivem Zugriff auf die Zelle kann `get_mut()` verwenden, um `Result<&mut T, InterruptCellError>` zu erhalten.
+Ein rekursiver Aufruf oder ein weiterer Aufrufer, der dieselbe Zelle aktualisieren möchte, erhält sofort `Result.Err(InterruptCellError.Busy)`. Wickelt der Callback per Unwind ab, gibt der Guard die Zelle frei, und nachfolgende Zugriffe liefern `InterruptCellError.Poisoned`. Ein Aufrufer mit exklusivem Zugriff auf die Zelle kann `get_mut()` verwenden, um `Result<&mut T, InterruptCellError>` zu erhalten. `InterruptCellError` implementiert `Display`, `Debug`, `PartialEq` und `Eq`.
 
 `with_disabled` führt dieselbe Aktualisierung innerhalb einer `CriticalSection` aus. Ihr Guard sichert die lokale Interrupt-Maske auf Zielen, die Hardware-Interrupt-Maskierung implementieren, und stellt sie wieder her. In einem gehosteten Prozess kontrolliert das Betriebssystem diese Maske, und die Sperre der Zelle serialisiert die Aktualisierungen.
 
@@ -1181,6 +1181,8 @@ public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> //
 Die Windows-Standardströme lösen `FileDesc.STDIN`, `FileDesc.STDOUT` und `FileDesc.STDERR` über `GetStdHandle` auf. Andere Dateideskriptoren tragen ihre bestehenden Win32-Handles. Synchrone Lese- und Schreibvorgänge übergeben einen Byte-Puffer an `ReadFile` oder `WriteFile` und melden die von Windows gelieferte Byteanzahl. Ein Lesevorgang, der auf das Dateiende oder eine unterbrochene Pipe stößt, liefert null Bytes zurück.
 
 `core.sys.windows.kernel32` importiert `GetStdHandle`, `GetLastError`, `ReadFile` und `WriteFile` aus `kernel32.dll` mit der System-Aufrufkonvention. Es deklariert außerdem Datei- und Virtuellspeicher-APIs wie `CreateFileW`, `VirtualAlloc` und `VirtualFree`. Native Datei-APIs wie `NtCreateFile` sind in `core.sys.windows.ntdll` deklariert. Der Windows-I/O-Completion-Port-Treiber ist als `core.sys.windows.IocpDriver` verfügbar.
+
+Winsock2-Netzwerkunterstützung (`core.sys.windows.winsock2`, gestützt durch `ws2_32.dll`) wird aus `core.sys.windows` re-exportiert. Während Verbindungs-, Adressierungs- und Datagramm-Helfer POSIX-kompatible Aliase verwenden (`socket`, `connect`, `bind`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`, `recvfrom`, `shutdown`, `getsockname`, `getpeername`), werden Socket-I/O und -Abbau ausschließlich unter ihren expliziten Namen `winsock_read`, `winsock_write` und `winsock_close` bereitgestellt — `core.sys.windows` lässt bloße Aliase wie `read`, `write` und `close` bewusst weg, um ein Überschatten von Datei-/Handle-Operationen über Module hinweg zu vermeiden.
 
 ---
 

@@ -4,7 +4,7 @@ locale: "ru"
 title: "Система контекстов (DI)"
 description: "Пошаговый рефакторинг функции с неявными глобальными переменными в чистый, тестируемый код на основе системы контекстов."
 canonicalId: "tutorials/context-system"
-canonicalSha256: "0562196155480661"
+canonicalSha256: "14a76e5bba3724dd"
 slug: "/ru/docs/tutorials/context-system"
 ---
 
@@ -40,7 +40,7 @@ fn order_total(order_id: Int) -> Float {
     let order = db.find_order(order_id).unwrap();
     let mut total = 0.0;
     for item in &order.items {
-        total = total + item.price * item.quantity.to_f64();
+        total = total + item.price * item.quantity.to_float();
     }
     logger.info(f"order {order_id} total = {total}");
     total
@@ -60,9 +60,32 @@ fn order_total(order_id: Int) -> Float {
 
 Исправим это.
 
-## Шаг 1 — Выявление зависимостей {#step-1-identify-the-dependencies}
+## Шаг 1 — Определение типов предметной области и зависимостей {#step-1-define-the-domain-types-and-dependencies}
 
-Объявите `Logger` и `Database` как контекстные протоколы, чтобы приложение
+Начните с записей предметной области и ошибок, общих для всего приложения:
+
+```verum
+// src/lib.vr
+@derive(Clone, Debug)
+public type Item is {
+    price:    Float,
+    quantity: Int,
+};
+
+@derive(Clone, Debug)
+public type Order is {
+    id:    Int,
+    items: List<Item>,
+};
+
+@derive(Debug)
+public type DbError is ConnectionLost | WriteFailed(Text);
+
+@derive(Debug)
+public type Error is OrderNotFound(Int) | Database(DbError);
+```
+
+Теперь объявите `Logger` и `Database` как контекстные протоколы, чтобы приложение
 могло подставлять конкретную реализацию для каждого из них (эквивалентная форма
 `context type Logger is protocol { ... };` обладает точно такой же семантикой).
 Отметим, что в `core.context.standard` поставляются универсальные контексты
@@ -70,13 +93,13 @@ fn order_total(order_id: Int) -> Float {
 рассчитанные на записи `Order`.
 
 ```verum
-context protocol Logger {
+public context protocol Logger {
     fn info(&self, msg: Text);
     fn warn(&self, msg: Text);
     fn error(&self, msg: Text);
 }
 
-context protocol Database {
+public context protocol Database {
     fn find_order(&self, id: Int) -> Maybe<Order>;
     fn save(&self, order: &Order) -> Result<(), DbError>;
 }
@@ -89,7 +112,7 @@ context protocol Database {
 ## Шаг 2 — Объявление зависимостей в сигнатуре {#step-2-declare-the-dependencies-in-the-signature}
 
 ```verum
-fn order_total(order_id: Int) -> Result<Float, Error>
+public fn order_total(order_id: Int) -> Result<Float, Error>
     using [Database, Logger]
 {
     Logger.info(f"computing total for order {order_id}");
@@ -97,7 +120,7 @@ fn order_total(order_id: Int) -> Result<Float, Error>
         .ok_or(Error.OrderNotFound(order_id))?;
     let mut total = 0.0;
     for item in &order.items {
-        total = total + item.price * item.quantity.to_f64();
+        total = total + item.price * item.quantity.to_float();
     }
     Logger.info(f"order {order_id} total = {total}");
     Result.Ok(total)
@@ -117,7 +140,7 @@ fn order_total(order_id: Int) -> Result<Float, Error>
 mount core.base.memory.Shared;
 mount core.sync.mutex.Mutex;
 
-type ConsoleLogger is { prefix: Text };
+public type ConsoleLogger is { prefix: Text };
 
 implement Logger for ConsoleLogger {
     fn info(&self, msg: Text) {
@@ -131,12 +154,12 @@ implement Logger for ConsoleLogger {
     }
 }
 
-type MemoryDatabase is {
+public type MemoryDatabase is {
     orders: Shared<Mutex<Map<Int, Order>>>,
 };
 
 implement MemoryDatabase {
-    fn seeded_with(orders: List<Order>) -> MemoryDatabase {
+    public fn seeded_with(orders: List<Order>) -> MemoryDatabase {
         let mut map: Map<Int, Order> = Map.new();
         for order in orders {
             map.insert(order.id, order);
@@ -181,7 +204,7 @@ fn main() {
             Database = db {
         match order_total(42) {
             Result.Ok(total) => print(f"total: {total}"),
-            Result.Err(e)    => print(f"error: {e}"),
+            Result.Err(e)    => print(f"error: {e:?}"),
         }
     }
 }
@@ -281,17 +304,32 @@ fn sum(xs: &List<Int>) -> Int using [!IO] {
 Подключаемые возможности через флаги времени компиляции:
 
 ```verum
+type Data  is { key: Text };
+type Value is { body: Text };
+
+context protocol QueryStore {
+    fn query(&self, x: &Data) -> Value;
+}
+
+context protocol Cache {
+    fn get(&self, key: &Text) -> Maybe<Value>;
+}
+
+context protocol Metrics {
+    fn increment(&self, name: &Text);
+}
+
 fn fast_path(x: &Data) -> Value
-    using [Database,
+    using [QueryStore,
            Cache if cfg.cache,
            Metrics if cfg.metrics]
 {
     if cfg.cache {
-        if let Maybe.Some(v) = Cache.get(x.key) { return v; }
+        if let Maybe.Some(v) = Cache.get(&x.key) { return v; }
     }
-    let result = Database.query(x);
+    let result = QueryStore.query(x);
     if cfg.metrics {
-        Metrics.increment("db_hits");
+        Metrics.increment(&"db_hits");
     }
     result
 }

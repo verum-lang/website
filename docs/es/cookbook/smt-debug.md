@@ -3,7 +3,7 @@ title: "Depuración de un fallo SMT"
 description: "Cuando el solucionador no puede demostrar tu obligación: una guía de diagnóstico."
 locale: "es"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e498a9611cf152aa"
+canonicalSha256: "37a6bc577dac9059"
 slug: "/es/docs/cookbook/smt-debug"
 ---
 
@@ -24,10 +24,9 @@ es tu guía de diagnóstico.
 
 ### Leer el contraejemplo {#read-the-counter-example}
 
-`verum verify` imprime un informe por función, no un diagnóstico anclado al
-código fuente. Capturado directamente (sin reconstruir) a partir de
-`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`, una violación mínima de
-postcondición:
+`verum verify` imprime un informe por función en lugar de un diagnóstico anclado
+al código fuente. Por ejemplo, verificar
+`fn abs_maybe(x: Int) -> Int where ensures result > 0 { x }` produce:
 
 ```
 Verification Report:
@@ -136,9 +135,10 @@ potente disponible, pero si aun así no basta, escala:
 @verify(thorough) fn nonlinear_fn(...) -> ... { ... }
 ```
 
-`thorough` hace competir en paralelo los adaptadores de solucionadores
-disponibles y la búsqueda de pruebas basada en tácticas, y toma el primer
-éxito. De lo contrario, aporta lemas que linealicen el razonamiento.
+`@verify(thorough)` añade una síntesis de invariantes más profunda sobre el
+portafolio formal SMT, y `@verify(reliable)` realiza una comprobación cruzada de
+los veredictos del solucionador entre múltiples adaptadores. De lo contrario,
+aporta lemas que linealicen el razonamiento.
 
 #### 6. El auxiliar nunca se reflejó {#6-the-helper-never-reflected}
 
@@ -171,8 +171,9 @@ objetivos más pequeños son más fáciles.
 3. **Escala la estrategia**:
 
    ```verum
-   @verify(thorough)    // compiten la capa SMT + búsqueda de pruebas en paralelo
-   @verify(certified)   // thorough + validación cruzada ortogonal
+   @verify(thorough)    // portafolio formal SMT + comprobación completa de invariantes
+   @verify(reliable)    // concordancia cruzada entre múltiples adaptadores de solucionador
+   @verify(certified)   // certificado de prueba recomprobado por el núcleo de pruebas
    ```
 
    El enrutador de capacidades ya dirige los objetivos no lineales / de cadenas
@@ -190,11 +191,16 @@ objetivos más pequeños son más fáciles.
    { by induction a { ... } }
    ```
 
-5. **Usa `assume` con moderación** para podar la búsqueda:
+5. **Usa `assume` solo como premisa `unsafe` de último recurso** (prefiere un
+   `lemma` demostrado o un `assert(...)` comprobado siempre que sea posible: un
+   `assume` falso es comportamiento indefinido en tiempo de ejecución):
 
    ```verum
+   mount core.intrinsics.control.assume;
+
    if !likely_to_help { return result; }
-   assume(condition_that_holds);       // pista para el solucionador
+   // SAFETY: el invariante del llamador garantiza `condition_that_holds` aquí.
+   unsafe { assume(condition_that_holds); }
    // ... resto de la función ...
    ```
 
@@ -211,16 +217,16 @@ objetivos más pequeños son más fáciles.
 - **Campo fantasma**: un campo cuyo valor queda sin restringir. Añade un
   invariante que lo vincule al estado observable.
 
-### Guía — «desacuerdo en el portafolio» {#playbook-portfolio-disagreement}
+### Guía — «desacuerdo de solucionadores» {#playbook-solver-disagreement}
 
-Con `@verify(thorough)` varios adaptadores compiten por la misma obligación.
-Si dos devuelven veredictos contradictorios, es un posible error del
-solucionador más que un defecto de tu código. Qué hacer:
+Con `@verify(reliable)` múltiples adaptadores de solucionador comprueban la misma
+obligación y deben coincidir. Si dos devuelven veredictos contradictorios, es un
+posible error del solucionador más que un defecto de tu código. Qué hacer:
 
-1. **Vuelve a ejecutar cada estrategia por separado** para ver qué adaptador
-   produjo qué veredicto.
-2. **Comprueba los tiempos de espera**: a veces una herramienta reporta
-   `unknown` como `sat` y otra como `unsat` debido a límites de recursos.
+1. **Inspecciona las consultas sin procesar y la traza de protocolo** con
+   `verum verify --dump-smt <DIR>` y `verum verify --solver-protocol`.
+2. **Comprueba los tiempos de espera**: a veces `unknown` bajo límites de
+   recursos se manifiesta de forma distinta entre adaptadores.
 3. **Reporta el error** con el reproductor mínimo, tanto a Verum como al
    mantenedor del solucionador correspondiente.
 
@@ -232,9 +238,12 @@ solucionador más que un defecto de tu código. Qué hacer:
   nombre que el teorema principal pueda usar con `apply`.
 - **Conciencia de caché**: si editas solo el cuerpo y el solucionador se
   queja de repente, prueba `verum smt-stats --reset`.
-- **Imprimir información de depuración**:
-  `verum verify --trace obligation_id=push_postcond#1` muestra la interacción
-  SMT paso a paso.
+- **Imprimir información de depuración**: ejecuta
+  `VERUM_TRACE_PROOFS=1 verum verify <file>` para trazas de búsqueda de
+  tácticas, `verum verify --solver-protocol <file>` para registrar cada comando
+  y respuesta del solucionador (`[→]` / `[←]`) en stderr, o
+  `verum verify --profile-obligation --function <name> <file>` para medir el
+  tiempo de cada cláusula de contrato en una función.
 
 ### Véase también {#see-also}
 

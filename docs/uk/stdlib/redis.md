@@ -5,7 +5,7 @@ description: "Багатоцільовий клієнт Redis на Кільці 
 status: regression-only
 locale: "uk"
 canonicalId: "stdlib/redis"
-canonicalSha256: "f37a04cbb98100be"
+canonicalSha256: "5ba8be8de5d2cf77"
 slug: "/uk/docs/stdlib/redis"
 ---
 
@@ -111,7 +111,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ### `RedisError` {#rediserror}
 
-`RedisError` реалізує `Display` і `Debug`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` і `Backend(Text)`.
+`RedisError` реалізує `Display`, `Debug`, `PartialEq` і `Eq`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` і `Backend(Text)`.
 
 ## Типізовані команди (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
@@ -314,7 +314,7 @@ pub async fn run_simple(
 
 - **Кодування:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Декодування:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` і `Cursor.remaining_bytes(&self) -> List<Byte>`. Обмежує глибину вкладення значенням 64, а bulk-рядки — 512 МіБ.
-- **`RespError` (8 варіантів, `Display` + `Debug`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 варіантів, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Статус {#status}
 

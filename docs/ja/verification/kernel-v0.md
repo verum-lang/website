@@ -5,7 +5,7 @@ description: "Verum 側のブートストラップ規則記述、そのマニフ
 slug: "/ja/docs/verification/kernel-v0"
 locale: "ja"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "db0f07c57e84b569"
+canonicalSha256: "e7fce2c2b8d8a1f3"
 ---
 
 # `kernel_v0` — Verum のブートストラップメタ理論 {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -53,7 +53,7 @@ Verum 側の規則記述 → ブートストラップマニフェストと引用
 
 | コンポーネント | 信頼への寄与 |
 |---|---|
-| `proof_checker` モジュール | 拡張 CoC チェッカー（宇宙多相を備えた Π/Σ/Id） — 13 規則、双方向の `infer` + `check` |
+| `proof_checker` モジュール | 拡張 CoC チェッカー（宇宙多相を備えた Π/Σ/Id、1 階添字付き帰納型、および透過的な局所定義） — 17 規則、双方向の `infer` + `check` |
 | `kernel_v0/` Verum ソース | 人間が監査可能な 10 規則ミラー。規則ごとに 1 ファイルと健全性補題 |
 | マニフェスト検証器 | 構造的型検査 + マニフェスト監査清浄性 + メタ健全性フットプリント + 規則ごとの厳密組み込みディスパッチ |
 
@@ -73,7 +73,7 @@ Verum 側の記述により、判断と義務を言語内で検査できるよ�
 
 ## 5. ファイルレイアウト {#5-the-file-layout}
 
-```
+```text
 core/verify/kernel_v0/
 ├── README.md                 ← アーキテクチャ概要
 ├── mod.vr                    ← モジュール集約
@@ -82,7 +82,6 @@ core/verify/kernel_v0/
 ├── judgment.vr               ← Γ ⊢ t : T 判断（well-typedness）
 ├── soundness.vr              ← トップレベル健全性補題
 ├── rules/
-│   ├── mod.vr                ← 規則集約
 │   ├── k_var.vr              ← K-Var
 │   ├── k_univ.vr             ← K-Univ
 │   ├── k_pi_form.vr          ← K-Pi-Form
@@ -94,6 +93,7 @@ core/verify/kernel_v0/
 │   ├── k_fwax.vr             ← K-FwAx
 │   └── k_pos.vr              ← K-Pos
 └── lemmas/
+    ├── README.md             ← 補題概要
     ├── mod.vr                ← 補題集約
     ├── beta.vr               ← β 合流性（ニューマンの補題）
     ├── eta.vr                ← η 合流性

@@ -4,7 +4,7 @@ title: Caché de verificación incremental
 description: "Documentación de Verum: Caché de verificación incremental."
 locale: "es"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "cf7c9756406682a0"
+canonicalSha256: "ce480252f48fc8d5"
 slug: "/es/docs/tooling/incremental-cache"
 ---
 
@@ -35,7 +35,7 @@ La huella digital cambia cuando:
 - Cambia la signatura del teorema (renombrar, añadir una cláusula `requires`,
   cambiar un tipo de retorno).
 - Cambia el cuerpo de la prueba (añadir una táctica, intercambiar un destino de `apply`).
-- Cambia el conjunto transitivo de citas `@framework("…","…")` (se aplica ordenación
+- Cambia el conjunto transitivo de citas `@framework(name, "citation")` (se aplica ordenación
   + deduplicación antes del hash; el orden es irrelevante).
 - **Cambia la versión del núcleo.** Cualquier modificación en las reglas del núcleo cambia la
   versión fijada del núcleo, lo que invalida TODAS las cachés
@@ -84,16 +84,13 @@ Theorem verification: 142/142 verified, 0 failed, 0 axioms
 Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 ```
 
-También puede configurar la caché mediante el bloque `[verify]` en
-`verum.toml`:
-
-```toml
-[verify]
-closure_cache_enabled = true
-closure_cache_root = "/nfs/verum-cache/main"
-```
-
-Los indicadores de CLI siempre prevalecen sobre el manifiesto.
+La caché de clausura se configura mediante indicadores de CLI (`--closure-cache`
+y `--closure-cache-root` en `verum verify`, y `--root` en
+`verum cache-closure`). La sección `[verify]` de `verum.toml` **no** define
+claves `closure_cache_*`; sus claves `cache_dir`, `cache_max_size`, `cache_ttl`,
+`distributed_cache` y `distributed_cache_trust` configuran la caché general de
+verificación independiente (véase
+[Referencia → verum.toml](/es/docs/reference/verum-toml)).
 
 ## Referencia de subcomandos {#subcommand-reference}
 
@@ -232,7 +229,7 @@ Estructura del archivo JSON:
     "body_hash":      "a04c8d…",
     "citations_hash": "21f4e3…"
   },
-  "verdict": { "Ok": { "elapsed_ms": 142 } },
+  "verdict": { "Ok": { "elapsed_ms": 142, "admitted": false } },
   "recorded_at": 1714478400
 }
 ```
@@ -255,10 +252,11 @@ verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 ```
 
-El patrón de raíz compartida funciona para cualquier backend de almacenamiento que soporte
-bloqueos de archivos de estilo POSIX (NFS, ZFS, EFS). Los adaptadores respaldados por S3 / GCS
-son una incorporación futura y funcionarán mediante los mismos indicadores sin ningún
-cambio del lado del cliente.
+El patrón de raíz compartida funciona para cualquier backend de almacenamiento que
+exponga un directorio POSIX (disco local, NFS, ZFS, EFS). Para almacenamiento
+en caché de verificación respaldado por almacenamiento de objetos o Redis, use la
+capa de caché independiente `verum verify --distributed-cache URL`
+(`[verify].distributed_cache`).
 
 ## Políticas de invalidación de caché {#cache-invalidation-policies}
 

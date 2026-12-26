@@ -4,7 +4,7 @@ title: Diakrisis-Brückenregister
 description: "Vertrauensgrenz-Schnittstelle — explizite, benannte Admits, die durch Preprints blockierte typentheoretische Resultate im Verum-Kernel sichtbar machen."
 locale: "de"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "cdbc499168dc16f0"
+canonicalSha256: "974777c061c63547"
 slug: "/de/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -232,23 +232,30 @@ per-theorem footprint:
   ...
 ```
 
-## Formatübergreifende Auswirkungen {#cross-format-implications}
+## Grenze für fremdsprachigen Beweisexport {#foreign-proof-export-boundary}
 
-Die Fünf-Format-Beweisexport-Pipeline (`verum_codegen::proof_export`) erzeugt
-**Lean 4 / Coq / Agda / Dedukti / Metamath**-Terme für jedes exportierbare
-Theorem. Brücken-Admits erscheinen im exportierten Term wie folgt:
+`verum export` **lehnt** fremde Beweisziele (`lean`, `coq`, `agda`, `dedukti`
+und `metamath`) derzeit **ab**, bevor Ausgabedateien erstellt oder geändert
+werden (Exit-Code `106`), da eine exakte, aussageerhaltende Projektübersetzung
+noch nicht freigeschaltet ist. Siehe [Beweisexport](proof-export.md) für die
+Zulassungsanforderungen und die aktuell freigeschalteten Ziele (`typed-ir` und
+`owl2-fs`).
 
-| Format | Brücken-Admit abgesenkt auf |
+Innerhalb der internen Rendering-Komponenten von `verum_codegen::proof_export`
+werden Brücken-Admits als explizite Annahmen auf Zielebene statt als
+versteckte Ableitungen dargestellt:
+
+| Ziel-Renderer | Darstellung eines Brücken-Admits |
 |---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` (mit `@axiom`-Attribut) |
-| Coq | `Axiom diakrisis_16_10 : ...` (`Admitted.` auf Modulebene) |
+| Lean 4 | `axiom diakrisis_16_10 : ...` |
+| Coq | `Axiom diakrisis_16_10 : ...` |
 | Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (ohne Rumpf — Dedukti-Symbol) |
-| Metamath | `$a` (Axiomschritt) am entsprechenden Label |
+| Dedukti | `diakrisis_16_10 : ...` (Symbol ohne Rumpf) |
+| Metamath | `$a`-Axiomanweisung am entsprechenden Label |
 
-Nachgelagerte Verifizierer sehen dieselbe Vertrauensgrenze wie der
-Verum-Auditor — jede externe Verifikation prüft den Beweis modulo derselben
-Brücken-Admits erneut.
+Bis der fremdsprachige Beweisexport vollständige Aussageerhaltung und das Replay
+durch den Ziel-Prüfer erfüllt, bleibt `verum audit --bridge-admits` der
+maßgebliche Audit-Pfad für Brückenannahmen.
 
 ## Eine Brücke zu einem strukturellen Algorithmus befördern {#v3-promotion-roadmap}
 
@@ -260,18 +267,16 @@ Kernel-Algorithmus eine lokal begrenzte Änderung:
    zuvor ein Admit protokollierte, schließt ohne Aufruf von `audit.record` ab.
 3. Der Durchlauf `verum audit --bridge-admits` meldet `0` für die abgelöste
    Brücke.
-4. Über `proof_export` erzeugte externe Verifiziererdateien verweisen nicht
-   mehr auf das entsprechende Axiom — ein `axiom` in Lean wird zum `theorem`,
-   `Admitted` in Coq wird zu `Qed`, ein `postulate` in Agda wird zu einer
-   Definition.
+4. Nachgelagerte Audit-Pfade sowie künftige fremdsprachige Beweisexporter
+   führen für diese Regel keine Brückenannahme mehr mit.
 
 Die Vertrauensgrenze schrumpft monoton.
 
 ## Audit-Berichte {#audit-reports}
 
-Das Bridge-Admits-Audit erzeugt maschinenlesbares JSON unter
-`audit-reports/bridge-admits.json` (schema_v=1), wenn es mit `--format json`
-aufgerufen wird. Beispiel:
+Das Bridge-Admits-Audit gibt maschinenlesbares JSON (`schema_version: 1`) auf
+der Standardausgabe aus, wenn es mit `--format json` aufgerufen wird (etwa
+umleitbar in eine Datei wie `audit-reports/bridge-admits.json`). Beispiel:
 
 ```json
 {
@@ -308,6 +313,6 @@ In der CI konsumieren:
 
 - [Vertrauenswürdiger Kernel](trusted-kernel.md) — Referenz der zentralen K-Regeln
 - [Beweisehrlichkeit](proof-honesty.md) — korpusweites Audit der Beweisrümpfe
-- [Beweisexport](proof-export.md) — formatübergreifende Ausgabe in fünf Formaten
+- [Beweisexport](proof-export.md) — freigeschaltete Exportziele, Ablehnung fremdsprachiger Beweisziele und Zertifikatsgrenzen
 - [Framework-Axiome](framework-axioms.md) — Zurechnung über
   `@framework(name, "citation")`

@@ -4,7 +4,7 @@ title: 信頼カーネル
 description: "Verum ドキュメント：信頼カーネル。"
 locale: "ja"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "e1ac95be2167f2d3"
+canonicalSha256: "c6c410d9e8b1c620"
 slug: "/ja/docs/verification/trusted-kernel"
 ---
 
@@ -112,7 +112,8 @@ Verum は、同じクレート内に小さな証明項チェッカーと、よ�
 | `Snd(p)` | 対 | 第 2 射影 |
 | `Id { ty, lhs, rhs }` | 台型（carrier）+ 両端点 | 同一性型 `Id(A, a, b)` |
 | `Refl(value)` | 値 | 反射律の証明 `refl a` |
-| `J { motive, base, scrutinee }` | 述語 + 基本ケース + パス | パス帰納法 |
+| `J { motive, base, scrutinee }` | 述語 + 基本ケース + パス | 端点依存の等価性輸送（endpoint-dependent equality transport） |
+| `IdElim { motive, base, scrutinee }` | パス依存モチーフ + 基本ケース + パス | 基底付き同一性帰納法（`motive(b, scrutinee)`） |
 | `Data { name, level, indices, constructors }` | 完全な宣言とインデックステレスコープ | インデックス付きデータ型の同一性 |
 | `Construct { data, constructor, args }` | 宣言 + コンストラクタインデックス + フィールド | 所有コンストラクタの適用 |
 | `Induct { scrutinee, motive, cases }` | 値 + 結果族 + 分岐 | 通常の依存帰納法 |
@@ -140,9 +141,9 @@ Verum は、同じクレート内に小さな証明項チェッカーと、よ�
 
 多相スキーマ `λ(A : Type@u). λ(x : A). x` は、すべてのレベル変数 `u` に対して `Π(A : Type@u). Π(_ : A). A` で型検査を通ります — カーネルが `u` をインスタンス化する必要は一切ありません。
 
-最大値に飽和した `Concrete(MAX)` には後者が存在しないため、`Universe(Concrete(MAX))` は `Universe(Concrete(0))` にラップアラウンドするのではなく（DEFECT-2 が閉じた不健全なコーナーケース）、`UniverseOverflow` で拒否されます。
+最大値に飽和した `Concrete(MAX)` には表現可能な具象後者が存在しないため、`Universe(Concrete(MAX))` は `Universe(Concrete(0))` にラップアラウンドするのではなく `UniverseOverflow` で拒否され、厳格な宇宙階層化を保持します。
 
-カーネルは双方向 API を公開しています：`infer` はコンテキスト内で項の型を合成し、`check` は項が与えられた型を持つことを検証します。これらが一体となって、13 規則の完全な型検査規律を実装します。
+カーネルは双方向 API を公開しています：`infer` はコンテキスト内で項の型を合成し、`check` は項が与えられた型を持つことを検証します。これらが一体となって、17 規則の完全な型検査規律を実装します。
 
 ### 3.1 このレイヤーが行わないこと {#3-1-what-this-layer-does-not-do}
 
@@ -274,6 +275,6 @@ CompCert や Vellvm への言及は、それらの結果を Verum の実装に�
 - [反射タワー](./reflection-tower.md) — レイヤー C の上位にある、MSFS に基づくメタ健全性層。
 - [フレームワーク公理](./framework-axioms.md) — 引用インベントリ。
 - [健全性ゲート](./soundness-gates.md) — すべての監査ゲートの述語レベルでの形式化。
-- [監査プロトコル](../architecture-types/audit-protocol.md) — 約 45 個のゲートの完全カタログ。
+- [監査プロトコル](../architecture-types/audit-protocol.md) — 54 個の監査ゲートの完全カタログ。
 - [アーキテクチャ → 信頼カーネル](../architecture/trusted-kernel.md) — 個別の計算体系、ソルバ、および仮定の境界。
 - [アーキテクチャ → SMT 統合](../architecture/smt-integration.md) — バックエンド置換のための統合ポイント。

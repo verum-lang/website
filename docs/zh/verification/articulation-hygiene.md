@@ -4,7 +4,7 @@ title: "表述卫生性"
 description: "Verum 文档：表述卫生性。"
 locale: "zh"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "6f04547fd5cadb31"
+canonicalSha256: "347edc3619cbb704"
 slug: "/zh/docs/verification/articulation-hygiene"
 ---
 
@@ -47,13 +47,13 @@ Verum 的立场是：用一条单一规则（`K-Refine` 及其表层提升“表
 | 表层形式 | 分解 `(Φ, κ, t)` |
 |---|---|
 | `Self`（协议体中） | `(Id, 1, receiver_object)` |
-| `Self::Item` | `(AssocProj<Item>, 1, receiver_type)` |
+| `Self.Item` | `(AssocProj<Item>, 1, receiver_type)` |
 | `@recursive fn f(... -> Self) ...` | `(unfold_f, ω, fix_f)` |
 | 可变 `&mut self` | `(Id_via_write, 1, current)` |
 | 归纳 `type T is Base \| Rec(T)` 中的 `Rec(...)` | `(T_succ, ω, least_fp)` |
-| 余归纳 `Stream<A> = Cons(A, Stream<A>)` | `(T_prod_A, ω^op, greatest_fp)` |
+| 余归纳 `type Stream<A> is coinductive { ... }` | `(T_prod_A, ω^op, greatest_fp)` |
 | 带有 `Loop() = Base..Base` 的 HIT `S1` | `(loop_action, ω, base)` |
-| Quote `` `expr ``（元编程） | `(Meta_lift, 1, expr_ast)` |
+| Quote `quote { expr }`（元编程） | `(Meta_lift, 1, expr_ast)` |
 
 **解读三元组。** 每个三元组均应读作：该表层形式表示将 Φ 迭代 κ 次作用于 t。
 
@@ -74,11 +74,11 @@ Verum 的立场是：用一条单一规则（`K-Refine` 及其表层提升“表
 ### 3.1 审计报告器 {#3-1-the-audit-reporter}
 
 ```bash
-verum audit --hygiene src/
-verum audit --hygiene --format json src/   # CI 友好
+verum audit --hygiene
+verum audit --hygiene --format json   # CI 友好
 ```
 
-报告器遍历项目中的每个类型和函数声明，并依据 §13.2 表格对每个自指表层形式进行分类。它是非约束性的——其目标是呈现语料库的卫生性画像，供作者审阅。
+报告器遍历当前项目清单目录下的所有 `.vr` 文件（不接受位置路径参数），检查类型与函数声明，并依据 §13.2 表格对每个自指表层形式进行分类。它是非约束性的——其目标是呈现语料库的卫生性画像，供作者审阅。
 
 可识别的表层形式：
 
@@ -123,19 +123,20 @@ Articulation Hygiene factorisations
 
 JSON 输出以 `schema_version: 1` 镜像相同数据，用于确定性的 CI 消费。
 
-### 3.2 内核遍 {#3-2-the-kernel-pass}
+### 3.2 严格卫生性门控 {#3-2-the-strict-hygiene-gate}
 
 ```bash
 verum audit --hygiene-strict
+verum audit --hygiene-strict --format json
 ```
 
-内核遍将卫生性画像从建议性元数据提升为约束性不变量。它会：
+严格门控将卫生性检查从建议性报告提升为约束性的 CI 失败门控。它会遍历项目清单目录下的所有 `.vr` 文件并检查函数体：
 
-1. 遍历函数体内部*原始的* `self` 出现位置（报告器仅查看 AST 表层——内核遍需要表达式树遍历器）。
-2. 解析 §13.2 中需要类型化名称解析的条目：`Self::Item`（关联类型投影）、`&mut self`（引用模式感知分解），以及接收者类型由协议声明决定的协议*体*位置中的 `self`。
-3. 对任何无法从 §13.2 表重构出分解的自指发出 `E_HYGIENE_UNFACTORED_SELF`。
+1. 带有 `self` 接收者参数的方法（其中 `self` 以及诸如 `Self.Item` 或 `&mut self` 等关联投影由外围声明合法绑定）予以放行。
+2. 自由函数会跨其表达式树递归检查原始的、未分解的 `self` 出现位置。
+3. 自由函数体内的任何原始 `self` 均会以错误码 `E_HYGIENE_UNFACTORED_SELF` 报告，使 `verum audit --hygiene-strict` 以非零退出码退出。
 
-启用内核遍时，卫生性由机制强制执行；未启用时，报告器输出仍是作者和审阅者可据此采取行动的有价值的全语料库信号。
+在 CI 中启用严格卫生性时，未分解的 `self` 引用会由机制阻断构建；`--hygiene` 则跨归纳、余归纳、HIT、新类型、递归和余递归表层提供配套的建议性画像。
 
 ---
 
@@ -203,11 +204,11 @@ Verum 所做的权衡是*以统一性换取广度覆盖*：单条规则涵盖所
 
 | 表层接口 | 源码位置 |
 |---------|--------|
-| 报告器——`verum audit --hygiene` | `audit` 模块 |
+| 报告器——`verum audit --hygiene` | `crates/verum_cli/src/commands/audit.rs`（`audit_hygiene_with_format`） |
+| 严格门控——`verum audit --hygiene-strict` | `crates/verum_cli/src/commands/audit.rs`（`audit_hygiene_strict_with_format`），通过 `crates/verum_cli/src/commands/audit_gate.rs` 门控 |
+| `E_HYGIENE_UNFACTORED_SELF` 诊断 | `crates/verum_cli/src/commands/audit.rs` |
 | 表层形式回归套件 | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
-| 内核遍——`verum check --hygiene` | `kernel` 模块、`verum_types::hygiene_check` |
-| `E_HYGIENE_UNFACTORED_SELF` 诊断 | 当没有匹配的 §13.2 分解时由内核遍发出 |
-| 卫生性表扩展 API | Open — 用于用户自定义的自指结构 |
+| 内核侧原语 | `crates/verum_kernel/src/{factorisation,depth,truncation}.rs` |
 
 ---
 

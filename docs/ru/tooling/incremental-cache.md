@@ -4,7 +4,7 @@ title: Инкрементальный кэш верификации
 description: "Документация Verum: Инкрементальный кэш верификации."
 locale: "ru"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "cf7c9756406682a0"
+canonicalSha256: "ce480252f48fc8d5"
 slug: "/ru/docs/tooling/incremental-cache"
 ---
 
@@ -35,7 +35,7 @@ ClosureFingerprint = blake3(
 - Изменяется сигнатура теоремы (переименование, добавление клаузы `requires`,
   изменение возвращаемого типа).
 - Изменяется тело доказательства (добавление тактики, замена цели `apply`).
-- Изменяется транзитивное множество цитирований `@framework("…","…")` (перед хешированием
+- Изменяется транзитивное множество цитирований `@framework(name, "citation")` (перед хешированием
   выполняются сортировка + дедупликация — порядок не важен).
 - **Изменяется версия ядра.** Любая правка правил ядра изменяет
   зафиксированную версию ядра, что безусловно инвалидирует ВСЕ кэши —
@@ -84,16 +84,13 @@ Theorem verification: 142/142 verified, 0 failed, 0 axioms
 Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 ```
 
-Вы также можете настроить кэш через блок `[verify]` в
-`verum.toml`:
-
-```toml
-[verify]
-closure_cache_enabled = true
-closure_cache_root = "/nfs/verum-cache/main"
-```
-
-Флаги CLI всегда переопределяют манифест.
+Кэш замыканий настраивается через флаги CLI (`--closure-cache` и
+`--closure-cache-root` для `verum verify`, а также `--root` для
+`verum cache-closure`). Секция `[verify]` в `verum.toml` **не** определяет
+ключи `closure_cache_*`; её ключи `cache_dir`, `cache_max_size`,
+`cache_ttl`, `distributed_cache` и `distributed_cache_trust` настраивают
+отдельный общий кэш верификации (см.
+[Справочник → verum.toml](/ru/docs/reference/verum-toml)).
 
 ## Справочник подкоманд {#subcommand-reference}
 
@@ -232,7 +229,7 @@ target/.verum_cache/closure-hashes/
     "body_hash":      "a04c8d…",
     "citations_hash": "21f4e3…"
   },
-  "verdict": { "Ok": { "elapsed_ms": 142 } },
+  "verdict": { "Ok": { "elapsed_ms": 142, "admitted": false } },
   "recorded_at": 1714478400
 }
 ```
@@ -255,10 +252,10 @@ verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 ```
 
-Паттерн общего корня работает для любого бэкенда хранения, поддерживающего
-блокировки файлов в стиле POSIX (NFS, ZFS, EFS). Адаптеры на базе S3 / GCS
-планируются в будущем и будут работать через те же флаги без каких-либо
-изменений на стороне клиента.
+Паттерн общего корня работает для любого бэкенда хранения, предоставляющего
+каталог POSIX (локальный диск, NFS, ZFS, EFS). Для кэширования верификации на
+базе объектного хранилища или Redis используйте отдельный уровень кэша
+`verum verify --distributed-cache URL` (`[verify].distributed_cache`).
 
 ## Политики инвалидации кэша {#cache-invalidation-policies}
 

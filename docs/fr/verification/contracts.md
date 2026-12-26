@@ -4,7 +4,7 @@ title: Contrats
 description: "Documentation Verum : Contrats."
 locale: "fr"
 canonicalId: "verification/contracts"
-canonicalSha256: "89babe4124cec2d7"
+canonicalSha256: "e1d2c0fed440c1df"
 slug: "/fr/docs/verification/contracts"
 ---
 
@@ -29,11 +29,11 @@ sur celles-ci. Si vous essayez d’observer une violation de contrat et que
 
 Verum accepte les clauses de contrat sous deux formes équivalentes.
 
-**Forme nue** — chaque mot-clé de clause figure seul sur sa propre ligne
-de signature. Chaque précondition prend son propre `requires` ; chaque
-postcondition prend son propre `ensures`. C’est la forme utilisée dans
-toute la bibliothèque standard et dans les spécifications de conformité
-VCS sous `vcs/specs/L1-core/proof/contracts/` :
+**Forme nue** — chaque mot-clé de clause introduit un ou plusieurs prédicats
+séparés par des virgules (`requires_clause` / `ensures_clause` dans
+`grammar/verum.ebnf`). Répéter le mot-clé sur sa propre ligne est la convention
+utilisée dans toute la bibliothèque standard et dans les spécifications de
+conformité VCS sous `vcs/specs/L1-core/proof/contracts/` :
 
 ```verum
 fn foo(...) -> T
@@ -46,8 +46,11 @@ fn foo(...) -> T
 }
 ```
 
-**Forme `where`** — acceptée pour les signatures sur une seule ligne
-comportant un seul `ensures` :
+Les listes séparées par des virgules sur une même clause `requires` ou
+`ensures` (par ex. `requires pre1, pre2` ou `ensures post1, post2`) sont
+analysées par la même règle et mises en conjonction de façon identique.
+
+**Forme `where`** — acceptée pour les postconditions (`where ensures expr`) :
 
 ```verum
 fn abs(x: Int) -> Int where ensures result >= 0 {
@@ -55,14 +58,8 @@ fn abs(x: Int) -> Int where ensures result >= 0 {
 }
 ```
 
-Deux pièges que le compilateur impose aujourd’hui :
-
-1. `where requires` ne passe pas l’analyse syntaxique — utilisez le
-   mot-clé nu `requires` sur sa propre ligne de signature.
-2. Chaque précondition / postcondition prend son propre mot-clé ; la
-   jonction par virgule sur une même ligne (par ex. `requires a, b, c` ou
-   `ensures x, y`) échoue à l’analyse syntaxique. Répétez le mot-clé pour
-   chaque clause.
+Notez que `where requires` ne passe pas l’analyse syntaxique — écrivez toujours
+les préconditions avec le mot-clé nu `requires` dans la signature.
 
 ## `requires` — préconditions {#requires-preconditions}
 
@@ -74,8 +71,8 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Préconditions multiples : répétez le mot-clé `requires` (pas de jonction
-par virgule sur une seule ligne).
+Préconditions multiples : vous pouvez soit répéter le mot-clé `requires`, soit
+séparer les prédicats par des virgules sur une unique clause `requires` :
 
 ```verum
 fn middle(xs: &List<Int>, i: Int) -> Int
@@ -86,21 +83,18 @@ fn middle(xs: &List<Int>, i: Int) -> Int
 }
 ```
 
-Chaque appelant doit établir la conjonction de toutes les clauses
-`requires` — c’est l’affirmation que fait cette section, et elle ne se
-vérifie pas actuellement telle qu’elle a été testée.
-`fn divide(a: Int, b: Int) -> Int requires b != 0 { a / b }` appelée avec
-un argument littéral `0` a été vérifiée directement avec `verum verify` :
-`divide` et son appelant ont tous deux rapporté `Proved`, et non un
-échec. **La transcription qui figurait ici a été supprimée plutôt que
-corrigée** — elle n’a jamais correspondu dans sa forme à une véritable
-sortie de `verum verify` (un rapport par fonction avec un contre-exemple
-brut, et non un bloc `error[...]` ancré au source), et étant donné que
-l’affirmation elle-même ne se reproduit pas, afficher une transcription
-« corrigée » présenterait à tort une vérification réussie comme un échec.
-La question de savoir si l’établissement des préconditions côté appelant
-est appliqué ou non reste une question ouverte, et non une lacune de
-documentation.
+Sémantiquement, les clauses `requires` sont supposées comme hypothèses lors de
+la vérification du corps de la fonction appelée et énoncent la précondition
+attendue des appelants.
+
+:::note{title="Frontière actuelle d’application côté appelant"}
+`verum verify` suppose les clauses `requires` lors de la vérification du corps
+de l’appelé, mais la décharge côté appelant des clauses `requires` à travers
+des sites d’appel arbitraires n’est pas encore appliquée uniformément.
+Lorsqu’un rejet immédiat au site d’appel est requis, attachez un type de
+raffinement directement au paramètre (tel que `b: Int { self != 0 }`) ou
+protégez l’appel explicitement.
+:::
 
 Les préconditions se composent naturellement avec les types de
 raffinement. Ce qui précède est équivalent à :
@@ -131,9 +125,9 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Chaque mot-clé `ensures` prend une expression booléenne ; plusieurs
-clauses sont mises en conjonction en répétant le mot-clé. `result`
-désigne la valeur de retour.
+Chaque clause `ensures` accepte une ou plusieurs expressions booléennes
+séparées par des virgules ; répéter `ensures` met toutes les postconditions en
+conjonction. `result` désigne la valeur de retour.
 
 ## `invariant` et `decreases` de boucle {#loop-invariant-and-decreases}
 
@@ -166,7 +160,7 @@ fn parse_u32(s: Text) throws(ParseError) -> Int
     ensures result >= 0
     ensures result <= U32_MAX
 {
-    let n: Int64 = s.parse_int()?;
+    let n: Int = s.parse_int()?;
     if n < 0 || n > U32_MAX {
         throw ParseError.OutOfRange;
     }
@@ -214,8 +208,8 @@ type Stack<T> is protocol {
 
     fn pop(&mut self) -> Maybe<T>
         ensures match result {
-            Some(_) => self.len() == old(self.len()) - 1,
-            None    => self.len() == 0 && old(self.len()) == 0,
+            Maybe.Some(_) => self.len() == old(self.len()) - 1,
+            Maybe.None    => self.len() == 0 && old(self.len()) == 0,
         };
 };
 ```

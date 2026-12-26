@@ -4,7 +4,7 @@ title: "Types quantitatifs (Atkey QTT)"
 description: "Documentation Verum : Types quantitatifs (Atkey QTT)."
 locale: "fr"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "e06405c8e85d8982"
+canonicalSha256: "5d7386af3a4932ce"
 slug: "/fr/docs/verification/quantitative-types"
 ---
 
@@ -45,7 +45,7 @@ besoin de linéarité ne paient aucun coût ergonomique.
 La forme canonique est l’attribut `@quantity(...)`, attaché avant un paramètre :
 
 ```verum
-public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
+public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes, IoError>;
 public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
@@ -79,7 +79,7 @@ une autre quantité.
 | `@quantity(affine)` | rejeté — `affine` est un modificateur *au niveau du type* (voir §6), mais pas une quantité de lieur dans Atkey QTT |
 | `@quantity` (sans arguments) | rejeté — argument requis manquant |
 | `@quantity(0, 1)` | rejeté — exactement un argument requis |
-| `@inline(0)` | inerte — `from_attribute` retourne `None` car le nom de l’attribut n’est pas `quantity` |
+| `@inline(0)` | inerte — `from_attribute` retourne `Maybe.None` car le nom de l’attribut n’est pas `quantity` |
 
 Chaque chemin de rejet ci-dessus est couvert par des jeux de tests de
 l’analyseur dans la suite de tests de gestion des attributs du compilateur, de
@@ -93,7 +93,6 @@ exige à la fois une modification du code et un test compagnon.
 ### 3.1 Linéarité des descripteurs de fichiers (q=1) {#3-1-file-handle-linearity-q-1}
 
 ```verum
-@quantity(1)
 public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     let bytes = read_all(f);   // f utilisé exactement une fois — VALIDE
     bytes
@@ -211,7 +210,7 @@ quantité suit le *nombre d’utilisations* tandis que le raffinement suit le
 *prédicat de valeur*. Les deux peuvent décorer le même lieur :
 
 ```verum
-public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte> { self.len() <= 4096 }) -> Bytes;
 ```
 
 La vérification de raffinement (`K-Refine` dans `verum_kernel`) et le parcours
@@ -225,14 +224,14 @@ d’utilisation :
 
 ```verum
 public fn debit_account(
-    @quantity(1) tx: Transaction{state == Open},
+    @quantity(1) tx: Transaction { self.state == TxState.Open },
     amount: Int,
-) -> Transaction{state == Closed};
+) -> Transaction { self.state == TxState.Closed };
 ```
 
 La discipline linéaire garantit que la transaction est consommée *exactement
 une fois* (pas de double dépense) ; le raffinement garantit que l’état vaut
-`Open` à l’entrée et `Closed` à la sortie. La combinaison offerte par Verum
+`TxState.Open` à l’entrée et `TxState.Closed` à la sortie. La combinaison offerte par Verum
 réunit ce que F\* et Liquid Haskell font chacun séparément.
 
 ### 5.3 Sécurité mémoire CBGR {#5-3-cbgr-memory-safety}
@@ -247,7 +246,7 @@ référence CBGR et une valeur linéaire :
 public fn write_through(
     @quantity(1) handle: FileHandle,
     buf: &checked [Byte],
-) -> Result<()>;
+) -> Result<(), IoError>;
 ```
 
 ### 5.4 Système de contextes {#5-4-context-system}
@@ -298,8 +297,9 @@ pas contraints).
 ## 7. Flux de travail CLI {#7-cli-workflow}
 
 ```bash
-verum check src/                     # analyse @quantity(...) et exécute le parcours d'utilisation QTT post-inférence
-verum verify src/                    # exécute la vérification formelle sur les contrats et raffinements
+verum check                          # analyse @quantity(...) et exécute le parcours d'utilisation QTT post-inférence
+verum verify                         # exécute la vérification formelle sur les contrats et raffinements dans le projet
+verum verify src/main.vr             # vérifie un unique fichier .vr
 verum audit --epsilon                # @enact (Actic) est indépendant de la quantité
 ```
 

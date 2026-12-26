@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Модульні та регресійні тести інтерпретатора покривають типи та форматування помилок core.storage.types; підписання S3 SigV4 та клієнт S3 мають неверифіковані набори в інвентарі відповідності."
 locale: "uk"
 canonicalId: "stdlib/storage"
-canonicalSha256: "58b1b6b06650ed2f"
+canonicalSha256: "173c51f0d153ac4d"
 slug: "/uk/docs/stdlib/storage"
 ---
 
@@ -149,7 +149,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Таксономія помилок {#error-taxonomy}
 
-`StorageError` реалізує `Display` і `Debug` (не реалізує `PartialEq` чи `Eq`):
+`StorageError` реалізує `Display`, `Debug`, `PartialEq` та `Eq` (структурна рівність для всіх варіантів і корисних навантажень):
 
 | Варіант | Корисне навантаження | Значення |
 | --- | --- | --- |

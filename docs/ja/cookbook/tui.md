@@ -3,7 +3,7 @@ title: "Elm ループによるシンプルな TUI"
 description: "Model / update / view — core.term で作る対話型カウンタ。"
 locale: "ja"
 canonicalId: "cookbook/tui"
-canonicalSha256: "a7f49f744395e277"
+canonicalSha256: "855502c851096642"
 slug: "/ja/docs/cookbook/tui"
 ---
 
@@ -109,7 +109,7 @@ $ verum run --release
 
 **3. `view`**。純粋な描画関数です。状態を受け取り `Frame` へ描画します。ステートレスなウィジェットは `f.render_widget(&widget, area)` で描画し、領域分割には `core.term.layout` を使います。
 
-ターミナル入力（キーボード、マウス、リサイズ、ペースト、フォーカス）は `handle_event(&self, event: Event) -> Maybe<Self.Msg>` に届きます。タイマーやストリーム由来のイベントソースには `subscriptions(&self) -> Subscription<Self.Msg>` を使い、`core.term.app.subscription.interval(1.secs(), on_tick)`、`every`、`once`、`sub_from_stream`、`sub_batch` を組み合わせます。
+ターミナル入力（キーボード、マウス、リサイズ、ペースト、フォーカス）は `handle_event(&self, event: Event) -> Maybe<Self.Msg>` に届きます。タイマーやストリーム由来のイベントソースには `subscriptions(&self) -> Subscription<Self.Msg>` を使い、`core.term.app.subscription.{interval, every, once, from_stream, batch}`（`core.term.app` から `interval`、`every`、`once`、`sub_from_stream`、`sub_batch` として再エクスポート）を組み合わせます。
 
 ### ウィジェットのレイアウト構成 {#layering-widgets}
 

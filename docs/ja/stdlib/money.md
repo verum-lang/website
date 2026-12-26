@@ -6,7 +6,7 @@ status: regression-only
 slug: "/ja/docs/stdlib/money"
 locale: "ja"
 canonicalId: "stdlib/money"
-canonicalSha256: "649343ab540f088a"
+canonicalSha256: "7e957e88d24be264"
 ---
 
 # `core.money` — 通貨対応の金額値 {#core-money-currency-aware-monetary-values}
@@ -147,7 +147,7 @@ fn invoice_per_person() -> Result<List<Money>, MoneyError> {
 | `Underlying` | `source: BigDecimalError` | 基礎となる `BigDecimal` 操作が失敗したとき（例：`0..=1024` 範囲外のカスタム通貨に対する `BigDecimalError.ScaleOutOfRange`）。 |
 
 :::note{title="MoneyError.Underlying 上の等価性"}
-`BigDecimalError` は `Eq` を実装していないため、`MoneyError` の `PartialEq` はラップされた `source` ペイロードにかかわらず、任意の 2 つの `MoneyError.Underlying` 値を等しいものとして扱います。`BigDecimalError` の原因を区別する必要がある場合は、`MoneyError.Underlying { source }` に直接マッチしてください。
+`BigDecimalError` は `PartialEq` および `Eq` を実装していますが、`MoneyError` の `PartialEq` 実装は現在、ラップされた `source` ペイロードを検査することなく任意の 2 つの `MoneyError.Underlying` バリアントを等しいものとして比較します。`BigDecimalError` の原因を区別する必要がある場合は、`MoneyError.Underlying { source }` に直接マッチしてください（そして `source` の値を `==` で比較してください）。
 :::
 
 ## 安全性、精度、およびメモリセマンティクス {#safety-precision-and-memory-semantics}

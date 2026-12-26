@@ -1,22 +1,18 @@
 ---
 sidebar_position: 11
 title: Identidad de carga de trabajo SPIFFE
-description: Configure TrustBundleProvider y SpiffeAuthLayer de Weft, interprete los rechazos HTTP de credenciales e inspeccione la semántica de coincidencia de Principal.
+description: Configure TrustBundleProvider, SpiffeAuthLayer, los validadores JWT-SVID y X.509-SVID en Verum puro, las denegaciones HTTP de credenciales y la semántica de coincidencia de Principal en Weft.
 status: unverified
-status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal y AuthRejection están implementados en core.net.weft.spiffe; la verificación criptográfica de SVID actualmente falla de forma cerrada a la espera de la integración del verificador, y no existe una fila de conformidad dedicada en INVENTORY.md."
+status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection y los validadores criptográficos JWT-SVID y X.509-SVID en Verum puro (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) están implementados en core.net.weft.spiffe; no existe una fila de conformidad dedicada en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "4b8f98e2ecf6ac7a"
+canonicalSha256: "fbc0a1db1fd50be6"
 slug: "/es/docs/stdlib/net/weft/spiffe"
 ---
 
 # `core.net.weft.spiffe` {#core-net-weft-spiffe}
 
-`core.net.weft.spiffe` integra la identidad de carga de trabajo SPIFFE en una canalización de middleware de Weft mediante `SpiffeAuthLayer<P>` y `TrustBundleProvider`. Todos los elementos públicos se reexportan desde el paraguas `core.net.weft`.
-
-:::warning{title="Limitación actual de validación SVID con fallo cerrado"}
-Ambos puntos de entrada de validación en tiempo de ejecución (`runtime_validate_jwt_svid` y `runtime_validate_x509_svid` en `core/net/weft/spiffe.vr`) actualmente **fallan de forma cerrada** y devuelven `AuthRejection.InvalidCredential` siempre que haya presente un paquete de confianza coincidente. Como resultado, `SpiffeAuthLayer` rechaza actualmente toda petición con HTTP 401 (o 403 cuando no hay ningún paquete de confianza cargado), y ningún `Principal` autenticado alcanza el manejador interno hasta que se conecte la verificación criptográfica de SVID.
-:::
+`core.net.weft.spiffe` integra la identidad de carga de trabajo SPIFFE en una canalización de middleware de Weft mediante `SpiffeAuthLayer<P>` y `TrustBundleProvider`, respaldados por validadores criptográficos en Verum puro de Anillo 5 para credenciales tanto JWT-SVID (`validate_jwt_svid` / `validate_jwt_svid_at`) como X.509-SVID (`validate_x509_svid` / `validate_x509_svid_at`). Todos los elementos públicos se reexportan desde el paraguas `core.net.weft`.
 
 ## Tipos principales {#core-types}
 
@@ -41,20 +37,55 @@ public type TrustBundleProvider is protocol {
 - `SpiffeAuthLayer.jwt(provider)` y `SpiffeAuthLayer.mtls(provider)` toman posesión de un `TrustBundleProvider` dentro de `Shared<P>`. Envolver manejadores mediante `ServiceBuilder.layer(&auth)` comparte el mismo manejador de proveedor para que los paquetes de confianza puedan actualizarse en su sitio.
 - `JwtBundle` y `X509Bundle` provienen de `core.security.spiffe.svid`.
 
+## Validadores criptográficos de SVID {#cryptographic-svid-validators}
+
+Ambos modos de middleware delegan en validadores de Anillo 5 en Verum puro que también pueden llamarse directamente en código de aplicación o en pruebas unitarias deterministas:
+
+```verum
+public fn validate_jwt_svid(token: &Text, bundle: &JwtBundle)
+    -> Result<Principal, AuthRejection>;
+
+public fn validate_jwt_svid_at(token: &Text, bundle: &JwtBundle, now_unix: Int)
+    -> Result<Principal, AuthRejection>;
+
+public fn validate_x509_svid(cert_pem: &Text, bundle: &X509Bundle)
+    -> Result<Principal, AuthRejection>;
+
+public fn validate_x509_svid_at(cert_pem: &Text, bundle: &X509Bundle, now_unix: Int)
+    -> Result<Principal, AuthRejection>;
+```
+
+`validate_jwt_svid` y `validate_x509_svid` evalúan la caducidad respecto al tiempo de época actual del reloj de pared (`core.time.system_time.epoch_seconds()`). Sus homólogos `*_at` aceptan una marca temporal Unix explícita (`now_unix: Int`) para una verificación determinista sin dependencia del reloj.
+
+### Validación de JWT-SVID (`validate_jwt_svid` / `validate_jwt_svid_at`) {#jwt-svid-validation-validatejwtsvid-validatejwtsvidat}
+
+1. **Imposición de cabecera y algoritmo**: decodifica la cabecera protegida JWS mediante `core.security.jwt.decode_header_only`, rechaza `alg=none` (`JwtError.AlgNone`), HMAC simétrico y todos los algoritmos distintos de EdDSA, aceptando únicamente `JwtAlgorithm.EdDSA`.
+2. **Análisis JWKS Ed25519 según RFC 7517**: analiza `bundle.jwks()` con decodificación JSON estricta (`core.encoding.json.decode_bytes_strict`, limitada a 1 MiB) y extrae claves públicas `"kty": "OKP"` / `"crv": "Ed25519"` (respetando `"alg": "EdDSA"` y `"use": "sig"` opcionales, validando material de clave pública `"x"` canónico de 32 bytes en base64url sin relleno de 43 caracteres y rechazando entradas `"kid"` duplicadas o cualquier JWK que contenga el campo de clave privada `"d"`). La selección de clave coincide con el `kid` de la cabecera o recurre a la única clave en un paquete de una sola clave; paquetes mal formados, `kid` desconocidos o búsquedas ambiguas con múltiples claves devuelven `AuthRejection.UntrustedSource`.
+3. **Verificación de firma EdDSA y tiempo**: verifica criptográficamente el JWS compacto mediante `core.security.jwt.verify_compact` con `VerifyOptions.new([JwtAlgorithm.EdDSA], now_unix, 60)` (margen de desfase de reloj de 60 segundos en `exp` y `nbf`).
+4. **Reclamaciones SPIFFE obligatorias y vinculación al dominio de confianza**: exige una reclamación numérica `exp` (rechazando tokens expirados con `AuthRejection.Expired`) y una reclamación de cadena `sub` analizable mediante `SpiffeId.parse`. Verifica `spiffe_id.is_member_of(bundle.trust_domain())`, devolviendo `AuthRejection.UntrustedSource` si hay discrepancia de dominio de confianza.
+5. **Construcción de `Principal`**: copia reclamaciones JWT de nivel superior de tipo cadena, entero y booleano en `Principal.claims` (`Map<Text, Text>`, prevalece la primera clave vista) y establece `Principal.expires_at` a partir del tiempo de vida restante hasta `exp`.
+
+### Validación de X.509-SVID (`validate_x509_svid` / `validate_x509_svid_at`) {#x-509-svid-validation-validatex509svid-validatex509svidat}
+
+1. **Cadena PEM y decodificación DER**: decodifica el certificado hoja y los intermedios opcionales desde PEM mediante `Certificate.from_pem_chain(cert_pem)` y analiza cada certificado con `core.security.x509.certificate.parse_certificate`.
+2. **Comprobaciones SPIFFE de la hoja**: rechaza cualquier certificado hoja con `BasicConstraints cA=TRUE` (`leaf.is_ca()`), exige `leaf.allows_client_auth()` (EKU ausente o que permita `clientAuth` / `anyExtendedKeyUsage`) y exige que `leaf.uri_sans()` contenga **exactamente un** URI SAN analizable como un `SpiffeId` perteneciente a `bundle.trust_domain()` (devolviendo `AuthRejection.UntrustedSource` ante un dominio de confianza no coincidente).
+3. **Construcción y validación de rutas según RFC 5280 §6.1**: carga `bundle.cas()` en `core.security.x509.trust_store.TrustStore`, construye cadenas candidatas con `core.security.x509.path_building.build_paths(&leaf, &intermediates, &trust)` y ejecuta `core.security.x509.path_validation.validate_path` (`input_default(chain, now_unix)`) para verificar firmas, intervalos de validez, encadenamiento DN emisor/sujeto, límites de CA/keyCertSign/pathLen, restricciones de nombres y extensiones críticas. Si ninguna ruta candidata valida, cualquier `PathError.Expired` se mapea a `AuthRejection.Expired` y otros errores de validación se mapean a `AuthRejection.InvalidCredential`.
+4. **Construcción de `Principal`**: deriva `expires_at` de `leaf.validity_unix_bounds()` (`notAfter`) y puebla `Principal.claims` con `"spiffe.trust_domain"` y `"spiffe.path"`.
+
 ## Manejo de peticiones y mapeo de rechazos HTTP {#request-handling-and-http-rejection-mapping}
 
-- **`AuthMode.Jwt`**: lee la cabecera `authorization` y exige el prefijo `Bearer `.
-- **`AuthMode.Mtls`**: lee el texto del certificado del par desde `x-weft-client-cert` (trate esta cabecera como entrada no verificada salvo que sea eliminada y poblada exclusivamente por un terminador TLS de confianza).
+- **`AuthMode.Jwt`**: lee la cabecera `authorization`, exige el prefijo `Bearer ` y llama a `validate_jwt_svid` frente a `provider.jwt_bundle()`.
+- **`AuthMode.Mtls`**: lee la cadena de certificados PEM desde `x-weft-client-cert` y llama a `validate_x509_svid` frente a `provider.x509_bundle()` (trate esta cabecera como entrada no verificada salvo que sea eliminada y poblada exclusivamente por un terminador TLS de confianza).
 - Tras una validación exitosa, `SpiffeAuthHandler` estampa `x-weft-spiffe-id` con `principal.spiffe_id().to_uri()` antes de invocar el manejador interno.
 - En caso de rechazo, `SpiffeAuthHandler<P, H>` devuelve una `Response` HTTP completada (manteniendo `Handler.Error = H.Error`):
 
 | Condición de la petición | Variante de `AuthRejection` | Estado HTTP | Cuerpo de respuesta |
 | --- | --- | :---: | --- |
 | Falta la cabecera obligatoria | `MissingCredential` | `401` | `missing credential` |
-| La cabecera JWT carece del prefijo `Bearer ` | `InvalidCredential` | `401` | `invalid credential` |
-| Credencial presente, paquete de confianza coincidente ausente | `UntrustedSource` | `403` | `untrusted issuer` |
-| Credencial y paquete de confianza coincidente presentes (ruta actual de fallo cerrado) | `InvalidCredential` | `401` | `invalid credential` |
-| SVID expirado | `Expired` | `401` | `credential expired` |
+| La cabecera JWT carece del prefijo `Bearer `, usa `alg=none` o un algoritmo no compatible, falla la verificación EdDSA o falta/está mal formado `exp`/`sub` | `InvalidCredential` | `401` | `invalid credential` |
+| PEM/DER X.509 mal formado, la hoja tiene `cA=TRUE`, EKU prohíbe `clientAuth`, el recuento de URI SAN es distinto de 1 o el SPIFFE ID es inválido, o falla la validación de ruta RFC 5280 §6.1 | `InvalidCredential` | `401` | `invalid credential` |
+| JWT-SVID expirado (`exp` más allá del margen de 60 s) o cadena de certificados X.509-SVID expirada | `Expired` | `401` | `credential expired` |
+| Paquete de confianza ausente/mal formado, `kid` de JWK desconocido/ambiguo, sin ruta X.509 hacia una CA del paquete o SPIFFE ID fuera de `bundle.trust_domain()` | `UntrustedSource` | `403` | `untrusted issuer` |
 
 `AuthRejection` expone `http_status(&self) -> Int`, `public_message(&self) -> Text` e implementa `IntoResponse`.
 
@@ -123,6 +154,7 @@ async fn run_spiffe_server(bundles: StaticBundles) -> Result<(), Text> {
 
 ## Véase también {#see-also}
 
+- [`core.security.spiffe`](/es/docs/stdlib/security/spiffe) — `SpiffeId`, `X509Svid`, `JwtSvid`, paquetes de confianza y ayudantes `X509Certificate.{allows_client_auth, uri_sans}`.
 - [Manejador y extractores FromRequest](./handler)
 - [Servicio / Capa / ServiceBuilder](./service)
 - [Modelo de errores](./error)

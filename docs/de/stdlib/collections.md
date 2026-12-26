@@ -5,7 +5,7 @@ description: List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — jede sema
 status: partial
 locale: "de"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f4d3cc655e034a4e"
+canonicalSha256: "133b1ef06cf1ead6"
 slug: "/de/docs/stdlib/collections"
 ---
 
@@ -1330,10 +1330,19 @@ Unter macOS kann die native Kompilierung auch das Slice-Methodenziel für
 ### `LruCache<K, V>` {#lrucache}
 
 Das Einfügen eines gleichen Schlüssels ersetzt seinen Wert und gibt den vorherigen Wert zurück.
-`get` verschiebt den passenden Eintrag an die zuletzt verwendete Position.
-`peek` lässt seine Position unverändert. Beide geben eine eigene Kopie zurück und
-erfordern `V: Clone`. Schlüssel erfordern `Hash + Eq`. `remove` überträgt den
-gespeicherten Wert an den Aufrufer, einschließlich affiner Werte.
+`get(&mut self, key: &K) -> Maybe<V>` verschiebt den passenden Eintrag an die
+zuletzt verwendete Position und gibt eine eigene Kopie zurück (erfordert
+`V: Clone`). `get_mut(&mut self, @noescape key: &K) -> Maybe<&mut V>` markiert
+einen vorhandenen Schlüssel ebenfalls als zuletzt verwendet und aktualisiert
+`hits()` / `misses()`, leiht den gespeicherten Wert jedoch direkt an Ort und
+Stelle veränderlich aus, ohne `V: Clone` zu verlangen — geeignet für
+In-Place-Aktualisierungen oder nicht-`Clone`-fähige zustandsbehaftete Werte
+(die `@noescape`-Bindung auf `key` hält das zurückgegebene `&mut V` allein an
+`&mut self` gebunden; beenden Sie die Ausleihe, bevor Sie den Cache über
+`insert`, `remove` oder `clear` verändern). `peek` lässt die Position des
+Eintrags unverändert und gibt eine eigene Kopie zurück (`V: Clone`). Schlüssel
+erfordern `Hash + Eq`. `remove` überträgt den gespeicherten Wert an den
+Aufrufer, einschließlich affiner Werte.
 
 ```verum
 mount core.collections.lru.LruCache;
@@ -1342,9 +1351,12 @@ fn main() -> Int {
     let mut cache: LruCache<Int, Int> = LruCache.new(2);
     cache.insert(10, 100);
     cache.insert(20, 200);
+    if let Maybe.Some(slot) = cache.get_mut(&10) {
+        *slot += 5;
+    }
     let value = cache.get(&10).unwrap_or(-1);
     cache.insert(30, 300);
-    if value == 100 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
+    if value == 105 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
         0
     } else { 1 }
 }

@@ -5,7 +5,7 @@ description: "ATS-V 方法论概念如何在 Verum 侧以 `public fn` 暴露：�
 slug: "/zh/docs/architecture-types/operationalisation"
 locale: "zh"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "88cf78e2559ad943"
+canonicalSha256: "43859954f568006b"
 ---
 
 # 操作化——纯数据辅助函数与可靠性锚点 {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -279,7 +279,7 @@ public fn dump_for_debug(tx: Tx) -> ();
 public fn hash_block(block: &Block) -> Bytes32;
 ```
 
-由 `verum_kernel::arch_parse::parse_deterministic` 解析（携带参数会被以 `ArchParseError::InvalidValue` 拒绝）。确定性是回放验证与确定性模拟测试的基础。
+由 `verum_kernel::arch_parse::parse_deterministic` 解析（携带参数会被以 `ArchParseError.InvalidValue` 拒绝）。确定性是回放验证与确定性模拟测试的基础。
 
 ### 6.3 `@mtac_decision(point, by_observer, proposition, modality)` {#6-3-mtacdecision-point-byobserver-proposition-modality}
 
@@ -295,7 +295,7 @@ public fn hash_block(block: &Block) -> Bytes32;
 public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
-这四个字段均为必填项；缺少任意一个都会引发 `ArchParseError::MissingRequired`。属性解析器接受无参变体拼写形式（`TimePoint.Now`、全部五种规范 `Observer` 变体、`ArchProposition.FoundationStable` / `PublicApiUnchanged`，以及全部六种 MAL 模态 `Necessity`、`Possibility`、`Eventually`、`Always`、`Until`、`Counterfactual` / `CounterfactualImpl`）。
+这四个字段均为必填项；缺少任意一个都会引发 `ArchParseError.MissingRequired`。属性解析器接受无参变体拼写形式（`TimePoint.Now`、全部五种规范 `Observer` 变体、`ArchProposition.FoundationStable` / `PublicApiUnchanged`，以及全部六种 MAL 模态 `Necessity`、`Possibility`、`Eventually`、`Always`、`Until`、`Counterfactual` / `CounterfactualImpl`）。
 
 ### 6.4 `@arch_corpus(invariants, foundation_bridges)` {#6-4-archcorpus-invariants-foundationbridges}
 

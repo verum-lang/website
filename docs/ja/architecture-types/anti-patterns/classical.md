@@ -5,7 +5,7 @@ description: "最初の 10 個の ATS-V アンチパターン: ケイパビリ�
 slug: "/ja/docs/architecture-types/anti-patterns/classical"
 locale: "ja"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "0317d19613f3f533"
+canonicalSha256: "3b834e9daff1f655"
 ---
 
 # ケイパビリティ / 合成コア（AP-001 .. AP-010） {#capability-composition-core-ap-001-ap-010}
@@ -98,7 +98,7 @@ ATS-V-AP-003 [error] in cog `my_app.alpha`:
 
 **重大度:** エラー · **フェーズ:** arch-check · **バンド:** core
 
-**述語.** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`。ティア互換性（`Tier::compatible_with` / `tier_compatible_with` に基づく）:
+**述語.** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`。ティア互換性（`tier_compatible_with` およびカーネルの `verum_kernel::arch::Tier::compatible_with` に基づく）:
 
 - 同一ティアの合成は常に互換性があります。
 - `MultiTier(allowed)` は `allowed` に含まれるすべてのティアと互換性があります。
@@ -164,7 +164,7 @@ ATS-V-AP-003 [error] in cog `my_app.alpha`:
 
 **重大度:** エラー · **フェーズ:** post-arch · **バンド:** core
 
-**述語.** `forall (citing, cited) ∈ citations. citing.lifecycle.rank() ≤ cited.lifecycle.rank()`。より上位の成果物は、厳密に下位の成果物を引用してはなりません（`citing.lifecycle.rank() > cited.lifecycle.rank()` となる場合に違反が発火します）。順位は固定されています（`Lifecycle::rank` / `lifecycle_rank` に基づく）:
+**述語.** `forall (citing, cited) ∈ citations. citing.lifecycle.rank() ≤ cited.lifecycle.rank()`。より上位の成果物は、厳密に下位の成果物を引用してはなりません（`citing.lifecycle.rank() > cited.lifecycle.rank()` となる場合に違反が発火します）。順位は固定されています（`lifecycle_rank` およびカーネルの `verum_kernel::arch::Lifecycle::rank` に基づく）:
 
 `Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3) > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)`。
 
@@ -192,7 +192,7 @@ ATS-V-AP-009 [error] in cog `my_app.checkout`:
 - **V** — 検証戦略（Verification strategy: 9 つの `@verify(...)` ラダー段階のいずれか）。
 - **E** — 実行可能成果物（Executable artefact: エントリポイントまたは監査コマンド）。
 
-`arch_anti_pattern.rs` において、`check_cve_incomplete` は `strict: true` のときに `Error` を出力し（非 strict の cog では `None` を返す）、対になる AT-2 閉包チェック `check_theorem_cve_required_v` は `strict` にかかわらず `Lifecycle.Theorem(…)` に対して `Error` 重大度で `CveIncomplete` を出力します（[Lifecycle §4.1](../primitives/lifecycle.md) および[レッドチーム閉包](../red-team.md)を参照）。`AntiPatternCode::CveIncomplete` は未充足責務（`is_unmet_obligation()`）として分類されるため、通常のコンパイルでは同一の安定コードを持つ警告として表示される一方、`verum arch check --strict` および `verum audit` では失敗エラーとして扱われます。なお、`@arch_module(strict: true)` はパース時にも 3 つの CVE 軸すべてを要求します（`ArchParseError::MissingRequired`）。
+`arch_anti_pattern.rs` において、`check_cve_incomplete` は `strict: true` のときに `Error` を出力し（非 strict の cog では `None` を返す）、対になる AT-2 閉包チェック `check_theorem_cve_required_v` は `strict` にかかわらず `Lifecycle.Theorem(…)` に対して `Error` 重大度で `CveIncomplete` を出力します（[Lifecycle §4.1](../primitives/lifecycle.md) および[レッドチーム閉包](../red-team.md)を参照）。`AntiPatternCode.CveIncomplete` は未充足責務（`is_unmet_obligation()`）として分類されるため、通常のコンパイルでは同一の安定コードを持つ警告として表示される一方、`verum arch check --strict` および `verum audit` では失敗エラーとして扱われます。なお、`@arch_module(strict: true)` はパース時にも 3 つの CVE 軸すべてを要求します（`ArchParseError.MissingRequired`）。
 
 **重要な理由.** CVE 閉包は運用上のエンジニアリング契約です。すべての主張には構成的証人、検証メカニズム、および実行可能成果物が伴います。軸が 1 つでも欠けていると、その主張は CVE 規律の下で合成できません。
 

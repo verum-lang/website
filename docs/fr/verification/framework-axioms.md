@@ -1,10 +1,10 @@
 ---
 sidebar_position: 7
 title: Axiomes de cadre
-description: "Postuler des résultats mathématiques externes en tant qu'axiomes de confiance avec attribution explicite, et énumérer la frontière de confiance résultante via `verum audit --framework-axioms`."
+description: "Postuler des résultats mathématiques externes en tant qu'axiomes de confiance avec attribution explicite, et énumérer la frontière de confiance résultante via verum audit --framework-axioms."
 locale: "fr"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "5e05a2dd06216496"
+canonicalSha256: "e27bb420c5bd6723"
 slug: "/fr/docs/verification/framework-axioms"
 ---
 
@@ -13,8 +13,8 @@ slug: "/fr/docs/verification/framework-axioms"
 > Certains théorèmes proviennent du reste des mathématiques. Verum vous permet de
 > les postuler comme axiomes tout en gardant la frontière de confiance
 > **absolument explicite** — chaque résultat externe sur lequel repose une preuve
-> apparaît par son nom et sa citation dans `verum audit --framework-axioms`,
-> et chaque `.verum-cert` exporté transporte la même liste de dépendances.
+> apparaît par son nom et sa citation dans `verum audit --framework-axioms` et
+> `verum audit --coord`.
 
 ## Pourquoi les axiomes de cadre existent {#why-framework-axioms-exist}
 
@@ -81,8 +81,9 @@ Deux arguments, toujours dans cet ordre :
    | `diakrisis_extensions`    | Extensions fondationnelles de Diakrisis                   | `core/math/frameworks/diakrisis_extensions.vr`       | 4       |
    | `diakrisis_stack_model`   | Théorèmes de modèle en champs de Diakrisis                | `core/math/frameworks/diakrisis_stack_model.vr`      | 6       |
 
-   La bibliothèque standard fournit **71 axiomes de cadre répartis sur 11 cadres**
-   sous `core/math/frameworks/`.
+   La bibliothèque standard fournit **71 axiomes de cadre répartis sur 11 cadres monofichiers**
+   sous `core/math/frameworks/`, aux côtés de paquets de cadres multimodules
+   (`owl2_fs/`, `msfs/` et `bounded_arithmetic/`).
    Ajouter un nouveau cadre consiste simplement à déposer un nouveau fichier dans
    `core/math/frameworks/` et à le citer depuis les preuves. L’outil CLI d’audit
    les découvre automatiquement ; `verum audit --framework-axioms`
@@ -167,19 +168,24 @@ Framework-axiom trusted boundary
   1
   ```
 
-## Export de certificats {#certificate-export}
+## Export et frontières des certificats {#export-and-certificate-boundaries}
 
-Lorsque vous exportez une preuve vers `.verum-cert` pour une vérification indépendante
-(`verum export --to {coq, lean, isabelle, dedukti, metamath}`), la
-liste des dépendances aux axiomes de cadre est transportée dans l’enveloppe du certificat.
-Les outils externes consommant le certificat doivent soit :
+`verum export` n’active actuellement que deux cibles : `--to typed-ir` (AST
+typé versionné) et `--to owl2-fs` (syntaxe fonctionnelle OWL 2). Les cibles
+de preuves externes (`coq`, `lean`, `dedukti`, `agda` et `metamath`) sont
+refusées en mode fail-closed avec le code de sortie `106` avant d’écrire toute
+sortie, et `isabelle` n’est pas une cible CLI reconnue. Consultez
+[Export de preuves](./proof-export.md) pour la politique de refus exacte et les
+critères d’admission.
 
-- fournir les axiomes de cadre cités dans le système cible (un importateur Coq
-  peut les réémettre comme `Axiom ...`), soit
-- rejeter le certificat comme « dépend de l’ensemble d’axiomes X que l’environnement
-  local n’admet pas ».
-
-Dans les deux cas, la dépendance est mise au jour, jamais silencieuse.
+Lors de l’exportation d’une ontologie OWL 2 avec
+`verum export --to owl2-fs --with-provenance`, le fichier compagnon
+`<output>.provenance.json` consigne `framework_name` et
+`framework_citation` pour chaque déclaration en tant que métadonnées
+d’attribution (et non en tant que certificat de preuve rejoué). Dans le calcul
+minimal de certificats natifs (`.vproof` / `verum-native/1`), il n’existe
+aucun constructeur d’axiome de cadre — toute prémisse supposée doit être
+énoncée explicitement dans le jugement clos ou vérifiée sous un profil distinct.
 
 ## Étiquettes de théorèmes stratifiés {#stratified-theorem-tags}
 
@@ -267,7 +273,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos()
 {
-    proof by {
+    proof {
         apply htt_6_2_2_7;
     }
 }

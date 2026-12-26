@@ -4,7 +4,7 @@ title: Ein Dienst, jedes Feature
 description: Eine Paket-Registry, gebaut mit den Features, die Verum bietet und die meisten Sprachen nicht haben — jedes verdient sich seinen Platz anhand einer realen Regel.
 locale: "de"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "9de46e245b328168"
+canonicalSha256: "2a47cf1b54d0705f"
 slug: "/de/docs/guides/one-service-every-feature"
 ---
 
@@ -17,7 +17,10 @@ Zeit ist ein Eingabeparameter statt einer impliziten Umgebungsgröße. Jede Rege
 im Typsystem ausgedrückt oder vom Compiler bewiesen, und jeder Abschnitt
 nennt, was die Alternative gekostet hätte.
 
-Nichts davon ist bloße Wunschvorstellung — der Code wird kompiliert und ausgeführt.
+Nichts davon ist bloße Wunschvorstellung — die Snippets unten sind fokussierte
+Auszüge aus einem kompilierten, ausführbaren Paket-Registry-Dienst ohne
+Speicher- und Hilfs-Boilerplate, soweit er für das gezeigte Feature nicht
+relevant ist.
 
 ## Die Invariante lebt im Typ {#the-invariant-lives-in-the-type}
 
@@ -142,8 +145,8 @@ pure fn d(x: &mut Int) -> Int { *x = 1; 1 }  E503 … side effects: Mutates
 
 Beachten Sie, was *nicht* abgelehnt wird: Eine `pure fn` darf ihren eigenen lokalen Variablen zuweisen. Eine
 Schleife, die in `let mut acc` akkumuliert, ist genauso rein wie das `fold`, zu dem sie sich
-umschreiben lässt, weil kein Aufrufer das beobachten kann. Die Eigenschaft verfolgt
-beobachtbare Effekte, nicht Syntax.
+umschreiben lässt, weil kein Aufrufer das beobachten kann. Berechnungseigenschaften
+verfolgen beobachtbare Seiteneffekte, nicht syntaktische Veränderlichkeit.
 
 In Haskell erfolgt diese Schichtung von Hand mit Monad-Transformern. Hier wird sie
 inferiert, und die Annotation wird gegen die Inferenz geprüft.
@@ -255,6 +258,8 @@ Sprachen beantworten das einmal, für das gesamte Programm:
 Verum macht daraus eine Entscheidung pro Referenz, mit einem sicheren Standard:
 
 ```verum
+type Blob is { name: Text, size: Int };
+
 // Stufe 0 — nichts hingeschrieben, und die Referenz ist generationsgeprüft
 pure fn describe(b: &Blob) -> Text { b.name }
 
@@ -273,7 +278,7 @@ die der Compiler nicht beweisen kann, **lässt sich so nicht schreiben**.
 
 ```verum
 fn leak() -> &checked Blob {
-    let local = Blob { size: 1 };
+    let local = Blob { name: "pkg", size: 1 };
     &checked local        // error<E312>: `local` does not live long enough
 }
 ```

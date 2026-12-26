@@ -5,7 +5,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят для идентификаторов, атрибутов, контекста, ресурса, спанов, сэмплеров, экспортёров, процессоров и сквозного конвейера доставки. Пользовательские этапы на объектах протоколов, пути среды выполнения для пакетного воркера и полный паритет с нативным AOT остаются частичными."
 locale: "ru"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "0dcd60378cd4ee6d"
+canonicalSha256: "b12b722c065be23c"
 slug: "/ru/docs/stdlib/tracing"
 ---
 
@@ -336,12 +336,27 @@ span.end();
 ### Структурированные ошибки конвейера {#structured-pipeline-errors}
 
 `TraceExportResult` имеет вид `Success | Failure(ExportError)` с методами
-`is_success()`, `is_failure()` и объединением по первому сбою
-`combine(other)`. `ExportError` несёт `kind: ExportErrorKind` (`Timeout`,
-`Transport`, `Serialization`, `QueueFull`, `ShutDown`, `Internal`),
-`message: Text` и `retryable: Bool` (конструкторы `timeout`, `transport` и
-`queue_full` выставляют `retryable = true`; `serialization`, `shut_down` и
-`internal` выставляют `retryable = false`).
+`is_success()`, `is_failure()`, `clone()` и объединением по первому сбою
+`combine(other)`.
+
+`ExportErrorKind` классифицирует сбои экспорта и реализует `Display`, `Debug`,
+`PartialEq` и `Eq`:
+
+| Вариант | `Display` | `Debug` | Конструктор `retryable` по умолчанию |
+| --- | --- | --- | :---: |
+| `Timeout` | `"timeout"` | `"Timeout"` | `ExportError.timeout(msg)` (`true`) |
+| `Transport` | `"transport"` | `"Transport"` | `ExportError.transport(msg)` (`true`) |
+| `Serialization` | `"serialization"` | `"Serialization"` | `ExportError.serialization(msg)` (`false`) |
+| `QueueFull` | `"queue-full"` | `"QueueFull"` | `ExportError.queue_full()` (`true`) |
+| `ShutDown` | `"shut-down"` | `"ShutDown"` | `ExportError.shut_down()` (`false`) |
+| `Internal` | `"internal"` | `"Internal"` | `ExportError.internal(msg)` (`false`) |
+
+`ExportError` несёт `kind: ExportErrorKind`, `message: Text` и `retryable: Bool`
+(доступны через `kind()`, `message()`, `is_retryable()`, `clone()`, а также
+`ExportError.new(kind, message, retryable)`). `ExportError` реализует `Display`,
+`Debug`, `PartialEq` и `Eq`: и `Display`, и `Debug` форматируются как
+`export error [<kind>, <retryable|permanent>]: <message>`, а равенство
+сравнивает `(kind, message, retryable)` структурно.
 
 ## Передача W3C Trace Context (`core.tracing.propagation`) {#w3c-trace-context-propagation-core-tracing-propagation}
 

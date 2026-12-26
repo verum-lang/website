@@ -4,7 +4,7 @@ title: "Доведення"
 description: "Документація Verum: Доведення."
 locale: "uk"
 canonicalId: "verification/proofs"
-canonicalSha256: "f51d4da76e665320"
+canonicalSha256: "c7ec3f77159fe006"
 slug: "/uk/docs/verification/proofs"
 ---
 
@@ -68,7 +68,7 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 | `contradiction` | вивести суперечність із множини гіпотез |
 | `induction x`   | структурна індукція за `x` |
 | `cases x`       | розбір випадків за `x` |
-| `rewrite [= lemma]` | переписати з використанням леми |
+| `rewrite lemma` / `rewrite < lemma` | переписати з використанням леми (необов'язкове `<` змінює напрямок на зворотний; необов'язкове `at h` націлюється на гіпотезу; `rw` — скорочення) |
 | `unfold name`   | розгорнути визначення |
 | `apply lemma`   | застосувати іменовану лему |
 | `exact term`    | закрити зазначеним термом |
@@ -99,11 +99,12 @@ focus(n) { T }               // застосувати T лише до цілі 
 have   h : T by ...          // ввести локальне припущення з доведенням
 show   goal                  // ствердити, що ми доводимо
 suffices T by ...            // звести до доведення T
-obtain (a, b) by ex          // деструктурувати екзистенційне твердження
+obtain (a, b) from ex        // деструктурувати екзистенційне твердження
 qed                          // закрити поточну ціль (термінальне)
 ```
 
-Користувацькі тактики розширюють цей набір через `@tactic meta fn` (див. **Розширюваність тактик** нижче).
+Користувацькі тактики розширюють цей набір через ключове слово оголошення
+`tactic` (див. **Розширюваність тактик** нижче).
 
 ## `calc` — еквівалентні міркування {#calc-equational-reasoning}
 
@@ -139,8 +140,8 @@ Axiom плюс оператори Diakrisis ε/α + модальні + коге�
 перевірки див. у [довірене ядро](/uk/docs/architecture/trusted-kernel)
 (іменовані `HComp` і `Glue` наразі повертають `UnsupportedCubical`, а
 `replay_smt_cert` перевіряє оболонку сертифіката й хеш зобов'язання, після
-чого повертає `KernelError::UnsupportedSmtCertificate`, доки не буде доступне
-перевірене покрокове відновлення). Портативне відтворення замкнутих доведень
+чого повертає `Err(KernelError.UnsupportedSmtCertificate)` — SMT-сертифікатам не довіряють
+і їх не відтворюють у ядрі). Портативне відтворення замкнутих доведень
 (`verum-native/1` та опціональне `verum-native-funext/1`) виконується подвійним
 перевірячем підстановки та NbE у `verum_proof`, а точні теореми верхнього рівня
 (включно з гіпотезами залежних законів рангу 2 лише з мета-параметрами
@@ -154,12 +155,16 @@ Axiom плюс оператори Diakrisis ε/α + модальні + коге�
 
 `@verify(certified)` додатково виконує перехресну валідацію за допомогою
 ортогональної техніки верифікації (через `solve_cross_validate` у
-`verum_smt::backend_switcher`) і, у разі успіху, випускає
-`.verum-cert`, що містить терм доведення разом зі списком його залежностей від аксіом фреймворку.
-Див. **[Архітектура → довірене ядро](/uk/docs/architecture/trusted-kernel)**
+`verum_smt::backend_switcher`) та перевірок сформованості в ядрі. Замкнені
+нативні сертифікати доведення використовують формат `.vproof` / `verum-native/1`,
+що повторно перевіряється через `verum check-proof`. Зауважте, що `verum export`
+підтримує `typed-ir` і `owl2-fs` та відхиляє формати зовнішніх асистентів
+доведення (Lean, Coq, Agda, Dedukti, Metamath) із кодом виходу `106` до
+запису будь-яких файлів — див. [Експорт доведень](./proof-export.md). Див.
+**[Архітектура → довірене ядро](/uk/docs/architecture/trusted-kernel)**
 щодо повного набору правил та
 **[Аксіоми фреймворку](/uk/docs/verification/framework-axioms)** щодо того, як
-постульовані результати відображаються в конверті сертифіката.
+постульовані результати проходять аудит у межах корпусу.
 
 ## Байткод із доведенням (Proof-carrying bytecode) {#proof-carrying-bytecode}
 
@@ -205,8 +210,8 @@ lemma map_length<A, B>(xs: List<A>, f: fn(A) -> B):
 ```verum
 lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
     proof by cases x {
-        case None    => qed
-        case Some(n) => qed
+        case Maybe.None    => qed
+        case Maybe.Some(n) => qed
     }
 }
 ```
@@ -225,17 +230,28 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## Розширюваність тактик {#tactic-extensibility}
 
-Користувачі можуть визначати власні тактики через `meta fn` (див.
-**[Метапрограмування](/uk/docs/language/meta/overview)**):
+Користувачі можуть визначати багаторазові власні тактики за допомогою
+ключового слова оголошення `tactic` (`tactic_decl` у `grammar/verum.ebnf`):
 
 ```verum
-@tactic
-meta fn my_tactic(goal: quote) -> quote { ... }
+tactic ring_then_smt() {
+    first {
+        ring;
+        simp;
+        smt
+    }
+}
 
-theorem foo() -> ... {
-    by my_tactic;
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_then_smt()
 }
 ```
+
+Див. **[DSL тактик](./tactic-dsl.md)** щодо параметризованих тактик,
+алгебри комбінаторів, примітивів метапрограмування та стандартної
+бібліотеки тактик (`core.proof.tactics`).
 
 ## Дивіться також {#see-also}
 

@@ -4,7 +4,7 @@ title: VS-Code-Erweiterung
 description: Verum-Sprachunterstützung für Visual Studio Code — Syntax, LSP, Inlay-Hinweise, Debugger, Profil-Dashboard.
 locale: "de"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "47b634f3baa6017c"
+canonicalSha256: "f1e374f23bbb6881"
 slug: "/de/docs/tooling/vscode-extension"
 ---
 
@@ -56,8 +56,8 @@ die Toolchain gemäß [Installation](/de/docs/getting-started/installation).
 Die Erweiterung wird aktiviert bei:
 
 - Öffnen einer `.vr`-Datei (`onLanguage:verum`).
-- Öffnen eines Arbeitsbereichs, der `verum.toml` oder mindestens eine `.vr`-Datei enthält.
-- Starten einer Debug-Sitzung vom Typ `type: verum`.
+- Starten oder Auflösen einer Debug-Sitzung vom Typ `type: verum` (`onDebugResolve:verum`).
+- Ausführen oder Auflösen eines Verum-Tasks (`onTaskType:verum`).
 
 Bei der Aktivierung startet die Erweiterung:
 
@@ -100,19 +100,28 @@ Alle Befehle befinden sich in der Kategorie **`Verum`** (Ctrl/Cmd-Shift-P):
 
 | Befehl | Standard-Tastenkürzel | Wirkung |
 |--------|-----------------------|---------|
-| `Verum: Run Current File` | `Cmd+Shift+R` | `verum run <file>` in einem Editor-Terminal. |
-| `Verum: Run Test` | — | `verum test <file> --filter <fn>` am Cursor. |
-| `Verum: Verify Function Contracts` | — | Funktionsweite Vertragsverifikation wird vom Sprachserver nicht bereitgestellt; verwenden Sie den Beweis-Workflow des Compilers. |
-| `Verum: Show Escape Analysis` | — | Zeigt den CBGR-Escape-Analyse-Bericht für das `&`-Sigil am Cursor. Leitet erneut an `editor.action.showHover` weiter; die Hover-Blase enthält bereits das strukturierte Markdown (Stufe, Mutabilität, Escape-Urteil, Verfügbarkeit der Hochstufung). Wird von der LSP-Code-Aktion „View escape analysis details“ ausgelöst. |
-| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` | Fordert den Server auf, `&T` → `&checked T` mit Beweiskommentar hochzustufen. |
-| `Verum: Add Runtime Check (Result<T, E>)` | — | Kapselt in einen Laufzeit-Fallback, wenn die Escape-Analyse fehlschlägt. |
-| `Verum: Infer Refinement Type` | `Cmd+Alt+R` | Fragt den Server nach einem Verfeinerungsvorschlag für das Symbol am Cursor. |
-| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` | Einmalige SMT-Validierung der Verfeinerung am Cursor. |
-| `Verum: Profile Current File` | — | Führt Profiling aus; die Ergebnisse füllen das Dashboard. |
-| `Verum: Open Profile Dashboard` | — | Fokussiert die Webview im Explorer-Bereich. |
-| `Verum: Restart Language Server` | — | Beendet `verum lsp` und startet den Prozess neu. |
-| `Verum: Show Language Server Status` | — | Aktueller Zustand + Absturzanzahl. |
-| `Verum: Format Document` | `Cmd+Shift+F` | Delegiert an den LSP-Formatierer. |
+| `Verum: Run Current File` | `Cmd+Shift+R` / `Ctrl+Shift+R` | Führt `verum run <file>` als VS-Code-Task aus (hängt `-- <args>` an, wenn `verum.run.defaultArgs` nicht leer ist). |
+| `Verum: Run Test` | — | Führt `verum test --filter <fn>` aus, wenn der Cursor auf einer `fn`-Deklaration steht, oder `verum test` im gesamten Projekt (`verum test` erkennt Projekttests automatisch und nimmt kein positionelles `<file>`-Argument entgegen). |
+| `Verum: Show Architecture` | — | Fokussiert die Explorer-Ansicht `Verum Architecture` auf Basis von `verum/documentSnapshot`. |
+| `Verum: Show Escape Analysis` | — | Zeigt den CBGR-Escape-Analyse-Bericht für das `&`-Sigil am Cursor durch Auslösen von `editor.action.showHover` (die Hover-Blase rendert Stufe, Mutabilität, Escape-Urteil und Verfügbarkeit der Hochstufung). Wird von der LSP-Code-Aktion „View escape analysis details“ ausgelöst. |
+| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` / `Ctrl+Alt+C` | Fordert `verum/promoteToChecked` an, um `&T` → `&checked T` mit Beweiskommentar hochzustufen. |
+| `Verum: Show Quick Fixes` | — | Löst Quick-Fix-Aktionen im Editor aus (einschließlich Laufzeitprüfungs-Fallbacks, wenn eine Hochstufung durch die Escape-Analyse nicht verfügbar ist). |
+| `Verum: Infer Refinement Type` | `Cmd+Alt+R` / `Ctrl+Alt+R` | Fordert `verum/inferRefinement` für das Symbol am Cursor an. |
+| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` / `Ctrl+Alt+V` | Fordert `verum/validateRefinement` für die explizite einmalige Validierung der Verfeinerung am Cursor an. |
+| `Verum: Profile Current File` | — | Fordert `verum/getProfile` für die aktive Datei an und befüllt das Profil-Dashboard. |
+| `Verum: Open Profile Dashboard` | — | Fokussiert die Explorer-Webview `Verum Profile`. |
+| `Verum: Show CBGR Performance Profile` | — | Zeigt die CBGR-Aufschlüsselung aus dem Profil der aktiven Datei an. |
+| `Verum: Show Verification Timing Availability` | — | Meldet, ob für die aktive Datei Verifikations-Timing-Daten pro Funktion verfügbar sind. |
+| `Verum: Show Type Hierarchy` | — | Öffnet die LSP-Typhierarchie-Ansicht für das Symbol am Cursor. |
+| `Verum: Find All References` | — | Öffnet die LSP-Referenzen-Ansicht für das Symbol am Cursor. |
+| `Verum: Show Implementations` | — | Öffnet die LSP-Implementierungen-Ansicht für das Symbol am Cursor. |
+| `Verum: Restart Language Server` | — | Stoppt `verum lsp` und startet den Prozess neu. |
+| `Verum: Show Language Server Status` | — | Protokolliert den aktuellen Server-Zustand im Ausgabekanal *Verum Language Server*. |
+| `Verum: Format Document` | `Cmd+Shift+F` | Delegiert über den LSP-Formatierer an `editor.action.formatDocument`. |
+
+Funktionsweite Vertragsverifikation (`verum.verifyFunction`) wird vom
+Sprachserver nicht bereitgestellt; nutzen Sie `verum verify` über die CLI für
+Beweisverpflichtungen ganzer Funktionen.
 
 Die unterstützten `verum/*`-JSON-RPC-Methoden für die Sprachinspektion werden
 mit Studio geteilt; der Server leitet sie über
@@ -132,54 +141,61 @@ entsprechen den Empfehlungen in [CLI](/de/docs/tooling/cli) und
 
 | Einstellung | Standard | Bedeutung |
 |-------------|----------|-----------|
-| `verum.lsp.enable` | `true` | Hauptschalter. |
-| `verum.lsp.serverPath` | `"verum"` | Pfad zum `verum`-Binary. |
-| `verum.lsp.validationMode` | `"quick"` | `quick` (100 ms Frist) / `thorough` (1 s) / `complete` (konfiguriertes Timeout). |
+| `verum.lsp.enable` | `true` | Hauptschalter für den Verum-Sprachserver. |
+| `verum.lsp.serverPath` | `"verum"` | Pfad zur ausführbaren `verum`-CLI-Datei (`verum lsp --transport stdio`). |
+| `verum.lsp.validationMode` | `"quick"` | `quick` (< 100 ms Frist) / `thorough` (< 1 s) / `complete` (verwendet das konfigurierte Timeout). |
 | `verum.lsp.enableRefinementValidation` | `true` | Explizite Cursor-Verfeinerungsvalidierung aktivieren; Standard-Compiler-Diagnosen bleiben unabhängig. |
 | `verum.lsp.showCounterexamples` | `true` | Konkrete Zeugenwerte an Verfeinerungsfehler anhängen. |
-| `verum.lsp.showInlayHints` | `true` | Inferierte Typen und CBGR-Stufen inline anzeigen. |
-| `verum.lsp.diagnosticDelay` | `200` ms | Entprellzeit für die Aktualisierung der Architekturansicht nach einer Bearbeitung. |
-| `verum.lsp.verificationEngine` | `"auto"` | Solver-agnostischer Verifikationsmodus (`auto` / `fast` / `balanced` / `thorough` / `disabled`). Zugrunde liegende Verifikations-Engines sind Compiler-Interna. |
-| `verum.lsp.verificationTimeout` | `50` ms | Verifikations-Timeout pro Verifikationsverpflichtung für Live-Cursor-Validierung (Build-Zeit-Timeout ist separat; siehe `verum.toml [verify] solver_timeout_ms`). |
+| `verum.lsp.showInlayHints` | `true` | Inferierte Typen und standardmäßige LSP-Inlay-Hinweise inline anzeigen. |
+| `verum.lsp.diagnosticDelay` | `200` ms | Entprellzeit (`0`–`2000` ms) vor der Aktualisierung der Architecture-Ansicht nach einer Bearbeitung. |
+| `verum.lsp.smtTimeout` | `50` ms | Verifikations-Timeout pro Verpflichtung (`10`–`1000` ms) für Live-Cursor-Validierung, weitergereicht an `verum lsp` (Build-Zeit-Timeout ist separat; siehe `verum.toml [verify] solver_timeout_ms`). |
 | `verum.lsp.cacheValidationResults` | `true` | Cursor-Ergebnisse nach Quelltextinhalt, Position, Modus und Konfiguration zwischenspeichern. |
-| `verum.lsp.cacheTtlSeconds` | `300` | Lebensdauer (TTL) der Cache-Einträge. Der Server übernimmt Kapazität/TTL im laufenden Betrieb bei `workspace/didChangeConfiguration` — kein Neustart nötig. |
-| `verum.lsp.cacheMaxEntries` | `1000` | Cache-Kapazität. Bei Verkleinerung werden älteste Einträge verdrängt. |
-| `verum.lsp.maxCounterexampleTraces` | `5` | Maximale Anzahl an Ausführungs-Trace-Schritten, die an ein Gegenbeispiel angehängt werden. |
-| `verum.lsp.trace.server` | `"off"` | `messages` / `verbose` protokolliert den LSP-Datenverkehr im Ausgabekanal. |
+| `verum.lsp.cacheTtlSeconds` | `300` | Lebensdauer (TTL) der Cache-Einträge (`60`–`3600` s). Der Server übernimmt Kapazität/TTL im laufenden Betrieb bei `workspace/didChangeConfiguration` — kein Neustart nötig. |
+| `verum.lsp.cacheMaxEntries` | `1000` | Cache-Kapazität (`100`–`10000`). Bei Verkleinerung werden älteste Einträge verdrängt. |
+| `verum.lsp.maxCounterexampleTraces` | `5` | Maximale Anzahl an Ausführungs-Trace-Schritten (`1`–`20`), die an ein Gegenbeispiel angehängt werden. |
+| `verum.lsp.showBreakingFixes` | `true` | Quick-Fixes einschließen, die bestehende Aufrufer brechen können. |
+| `verum.lsp.trace.server` | `"off"` | `off` / `messages` / `verbose` protokolliert den LSP-Datenverkehr im Ausgabekanal. |
+
+:::note{title="Erweiterungseinstellungen vs. Initialisierungsoptionen des LSP-Servers"}
+`verum lsp` akzeptiert zusätzliche serverseitige Schlüssel in den
+LSP-`initializationOptions` und `workspace/didChangeConfiguration` —
+darunter `verificationEngine` (`"auto"` / `"fast"` / `"balanced"` /
+`"thorough"` / `"disabled"`), `verificationTimeout` (das `smtTimeout` als
+Alias akzeptiert), `lint.{enabled, profile, binary}` sowie
+`fmt.{enabled, binary}` (siehe
+[LSP → Konfiguration](/de/docs/tooling/lsp#configuration)). Das aktuelle
+Schema der VS-Code-Erweiterung deklariert oben `verum.lsp.smtTimeout` und
+deklariert keine Einstellungen `verum.lsp.verificationEngine`,
+`verum.lsp.verificationTimeout`, `verum.lint.*` oder `verum.fmt.*`; in
+VS Code bleiben diese serverseitigen Schalter auf den Standardwerten von
+`verum lsp` (`verificationEngine: "auto"`, `lint.enabled: true`,
+`fmt.enabled: true`).
+:::
 
 ### CBGR {#cbgr}
 
 | Einstellung | Standard | Bedeutung |
 |-------------|----------|-----------|
-| `verum.cbgr.enableProfiling` | `false` | CBGR-Profiling pro Dereferenzierung aktivieren (Ziel `< 15 ns` pro Prüfung). |
-| `verum.cbgr.showOptimizationHints` | `false` | Optionale Inlay-Hinweise an jeder `&`-Referenz — kompakte Plaketten (`0ns` für hochstufbare Referenzen, `~1.5ns` für CBGR-Stufe 0, nichts bei `&checked` / `&unsafe`). In Typpositionen (`fn f(p: &T)`) übersprungen. Standardmäßig deaktiviert; die Hover-Blase zeigt diese Information bereits bei Bedarf. |
+| `verum.cbgr.enableProfiling` | `false` | Detaillierte CBGR-Schätzungen vom Sprachserver aktivieren (Ziel `< 15 ns` pro Prüfung). |
+| `verum.cbgr.showOptimizationHints` | `false` | Optionale Inlay-Hinweise an jeder `&`-Referenz, die eine Hochstufung zu `&checked T` vorschlagen. Standardmäßig deaktiviert; die Hover-Blase zeigt diese Information bereits bei Bedarf. |
 
 ### Verifikation {#verification}
 
 | Einstellung | Standard | Bedeutung |
 |-------------|----------|-----------|
 | `verum.verification.showCostWarnings` | `true` | Warnen, wenn eine einzelne Verpflichtung den Langsamkeits-Schwellenwert überschreitet. |
-| `verum.verification.slowThresholdMs` | `5000` | Schwellenwert für langsame Verifikation. |
+| `verum.verification.slowThresholdMs` | `5000` | Schwellenwert für langsame Verifikation (`100`–`60000` ms). |
 
-### Lint- und Formatierungsintegration {#lint-and-formatting-integration}
-
-| Einstellung | Standard | Bedeutung |
-|-------------|----------|-----------|
-| `verum.lint.enabled` | `true` | `verum lint` bei der Veröffentlichung von Diagnosen für gespeicherte Puffer ausführen. |
-| `verum.lint.profile` | `null` | Optionales `--profile NAME`, das an `verum lint` weitergereicht wird. |
-| `verum.lint.binary` | `null` | Pfad zur `verum`-Binärdatei für das Linting (`null` löst über `PATH` auf). |
-| `verum.fmt.enabled` | `true` | `verum fmt` als maßgebliche Quelle für `textDocument/formatting` nutzen (`false` fällt auf den In-LSP-Formatierer zurück). |
-| `verum.fmt.binary` | `null` | Pfad zur `verum`-Binärdatei für die Formatierung (`null` löst über `PATH` auf). |
-
-### Code-Lens / Formatierung / Debugging {#code-lens-formatting-debug}
+### Code-Lens, Ausführen, Formatierung und Debugging {#code-lens-run-formatting-and-debug}
 
 | Einstellung | Standard | Bedeutung |
 |-------------|----------|-----------|
 | `verum.codeLens.enable` | `true` | Alle Code-Lenses ein-/ausschalten. |
 | `verum.codeLens.showRunButton` | `true` | „▶ Run“ über `fn main`. |
 | `verum.codeLens.showTestButton` | `true` | „▶ Test“ über `@test fn`. |
-| `verum.codeLens.showReferences` | `true` | Referenzanzahl über jedem Top-Level-Symbol. |
-| `verum.formatting.enable` | `true` | Beim Speichern formatieren. |
+| `verum.codeLens.showReferences` | `true` | Referenzanzahl über Top-Level-Symbolen. |
+| `verum.run.defaultArgs` | `[]` | Standard-Befehlszeilenargumente, die von `Verum: Run Current File` nach `--` übergeben werden. |
+| `verum.formatting.enable` | `true` | Formatierung über den Verum-Sprachserver aktivieren (nutzen Sie `editor.formatOnSave` zum Formatieren beim Speichern). |
 | `verum.semanticHighlighting.enable` | `true` | LSP-Semantik-Tokens zusätzlich zu TextMate verwenden. |
 | `verum.debug.defaultTier` | `"interpreter"` | `interpreter` (VBC, vollständige Schritt-/Haltepunkt-Unterstützung) oder `aot` (LLVM, eingeschränkt). |
 | `verum.debug.dapServerPath` | `""` | DAP-Server-Pfad überschreiben; leer fällt auf `verum.lsp.serverPath` zurück. |
@@ -282,8 +298,13 @@ Die Erweiterung registriert einen Task-Typ `verum`. In `.vscode/tasks.json`:
 }
 ```
 
-Der Problem-Matcher `$verum` parst Ausgaben im Format `error[V####]: …` /
-`--> file.vr:L:C` und stellt sie als Diagnosen im Probleme-Panel dar.
+Der Problem-Matcher `$verum` erkennt Diagnoseköpfe in eckigen Klammern der
+Form `(error|warning|info)[A-Z\d+]: …`, gefolgt von `--> file.vr:L:C`. Da die
+aktuelle Verum-CLI Diagnosecodes in spitzen Klammern formatiert (etwa
+`error<E400>: …`), erfasst der Task-Ausgabe-Abgleich nur Zeilen mit eckigen
+Klammern; nutzen Sie die Live-LSP-Diagnosen im Probleme-Panel oder die
+anklickbaren Terminal-Links der Erweiterung (`file.vr:L:C`), um direkt zu
+CLI-Fehlern zu springen.
 
 ## Fehlerbehebung {#troubleshooting}
 
@@ -299,13 +320,16 @@ Ursachen:
   herunter und ersetzen Sie `/usr/local/bin/verum`.
 - Firmen-VPN schreibt Zertifikate um — ohne Belang; LSP nutzt stdio.
 
-### `verum.lsp.verificationEngine` auf `fast` oder `disabled` gesetzt überspringt komplexe Verfeinerungen {#verum-lsp-verificationengine-set-to-fast-or-disabled-skips-complex-refinements}
+### Live-Cursor-Validierung liefert `unknown` oder überspringt komplexe Verfeinerungen {#cursor-refinement-validation-returns-unknown-or-skips-complex-refinements}
 
-Erwartetes Verhalten — `fast` verwendet ein reduziertes Verifikationsbudget für
-interaktive Latenz, während `disabled` Cursor-Verfeinerungsabfragen deaktiviert
-(und `unknown` zurückgibt). Verwenden Sie `auto` oder `balanced` für die
-tägliche Verfeinerungsprüfung oder `thorough`, wenn Sie aktiv anspruchsvollere
-Verpflichtungen beweisen. Siehe
+Wenn die Live-Cursor-Validierung bei einer komplexen Verfeinerung `unknown`
+zurückgibt, erhöhen Sie `verum.lsp.validationMode` von `"quick"` (< 100 ms)
+auf `"thorough"` (< 1 s) oder `"complete"` und heben Sie `verum.lsp.smtTimeout`
+an (Standard `50` ms, bis `1000` ms). In eigenen LSP-Clients, die
+`verificationEngine` direkt konfigurieren, nutzt `"fast"` ein reduziertes
+Budget und `"disabled"` schaltet Worker-Abfragen ab (und liefert stets
+`unknown`). Für vollständige Solver-Budgets führen Sie `verum verify` über
+die CLI aus. Siehe
 [Verifikation / SMT-Routing](/de/docs/verification/smt-routing).
 
 ### `@verify(formal)`-Verpflichtungen laufen während der Eingabe in einen Timeout {#verify-formal-obligations-time-out-while-typing}
@@ -321,8 +345,9 @@ Taktik. Für volle Solver-Budgets verifizieren Sie zur Build-Zeit über
 `Verum: Promote to &checked Reference` weist den Compiler an, eine
 CBGR-Referenz auf die kostenfreie Stufe hochzustufen. Wenn die Escape-Analyse
 nicht beweisen kann, dass die Referenz stack-lokal ist, wird die Hochstufung
-abgelehnt. Verwenden Sie stattdessen `Verum: Add Runtime Check (Result<T, E>)`,
-das die Dereferenzierung in ein fehlbares Ergebnis kapselt.
+abgelehnt. Verwenden Sie stattdessen `Verum: Show Quick Fixes`, um einen
+Laufzeitprüfungs-Fallback einzufügen, sofern einer für diese Referenz angeboten
+wird.
 
 ## Siehe auch {#see-also}
 

@@ -6,11 +6,11 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory и ExtractRejection реализованы в core.net.weft.error; в INVENTORY.md отсутствует отдельная строка соответствия для этого подмодуля."
 locale: "ru"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "90cce5424b5ee5eb"
+canonicalSha256: "257b77fb08ebd3d9"
 slug: "/ru/docs/stdlib/net/weft/error"
 ---
 
-# `core.net.weft.error`
+# `core.net.weft.error` {#core-net-weft-error}
 
 Модель ошибок Weft превращает принцип «каждая ошибка преобразуется в
 HTTP-ответ» в типизированный контракт, проверяемый на этапе компиляции через
@@ -63,13 +63,17 @@ implement WeftErrorCategory {
 }
 ```
 
-| Вариант | Статус по умолчанию | Повторяема | Когда возникает |
-| --- | --- | :---: | --- |
-| `ErrTransient` | `503 Service Unavailable` | Да | Исчерпание ёмкости, таймаут, кратковременный сбой сети |
-| `ErrPermanent` | `500 Internal Server Error` | Нет | Нарушение внутреннего инварианта, необработанное состояние |
-| `ErrSecurity` | `403 Forbidden` | Нет | Ошибка аутентификации или авторизации — никогда не раскрывайте внутренние подробности |
-| `ErrClient` | `400 Bad Request` | Нет | Некорректный клиентский ввод или ошибка валидации |
-| `ErrUpstream` | `502 Bad Gateway` | Да | Ошибка нижестоящего сервиса или сбой транспорта upstream |
+| Вариант | `Display` | `Debug` | Статус по умолчанию | Повторяема | Когда возникает |
+| --- | --- | --- | --- | :---: | --- |
+| `ErrTransient` | `"transient"` | `"ErrTransient"` | `503 Service Unavailable` | Да | Исчерпание ёмкости, таймаут, кратковременный сбой сети |
+| `ErrPermanent` | `"permanent"` | `"ErrPermanent"` | `500 Internal Server Error` | Нет | Нарушение внутреннего инварианта, необработанное состояние |
+| `ErrSecurity` | `"security"` | `"ErrSecurity"` | `403 Forbidden` | Нет | Ошибка аутентификации или авторизации — никогда не раскрывайте внутренние подробности |
+| `ErrClient` | `"client"` | `"ErrClient"` | `400 Bad Request` | Нет | Некорректный клиентский ввод или ошибка валидации |
+| `ErrUpstream` | `"upstream"` | `"ErrUpstream"` | `502 Bad Gateway` | Да | Ошибка нижестоящего сервиса или сбой транспорта upstream |
+
+`WeftErrorCategory` реализует `Display`, `Debug`, `PartialEq`, `Eq`, `Copy` и
+`Clone`, поэтому категории можно форматировать в журналах и метриках и
+напрямую сравнивать с помощью `==` / `!=`.
 
 Слои промежуточного ПО проверяют `category()` напрямую:
 
@@ -105,6 +109,7 @@ implement WeftError {
 - `Internal(detail)` отображается в `ErrPermanent` / HTTP `500` и намеренно
   исключает `detail` из `public_message()`, чтобы внутренняя диагностика не
   утекала клиентам.
+- `WeftError` реализует `Display`, `Debug`, `PartialEq`, `Eq` и `IntoResponse`.
 
 ## `ExtractRejection` — типизированные ошибки экстракторов {#extractrejection-typed-extractor-failures}
 

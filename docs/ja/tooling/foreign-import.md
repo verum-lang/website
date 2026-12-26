@@ -4,19 +4,19 @@ title: 外部システムからのインポート
 description: "Verum ドキュメント：外部システムからのインポート。"
 locale: "ja"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "3e308847fcb1c900"
+canonicalSha256: "76e6fba28f6bb8f5"
 slug: "/ja/docs/tooling/foreign-import"
 ---
 
-# `verum foreign-import` — Coq / Lean4 / Mizar / Isabelle 定理の読み込み {#verum-foreign-import-read-coq-lean4-mizar-isabelle-theorems}
+# `verum foreign-import` — Coq / Lean 4 / Mizar / Isabelle 定理の読み込み {#verum-foreign-import-read-coq-lean-4-mizar-isabelle-theorems}
 
-`verum foreign-import` は**クロスフォーマットエクスポートの逆操作**です。Coq / Lean4 / Mizar / Isabelle のソースファイルを読み込み、インポートされた定理ごとに `@axiom` 本体の宣言を 1 つ持つ Verum の `.vr` スケルトンを出力し、`@framework(<system>, "<source>:<line>")` を通じて元のソースへの帰属を付与します。
+`verum foreign-import` は Coq、Lean 4、Mizar、または Isabelle のソースファイルを読み込み、抽出された各命題文に対して Verum の `.vr` 宣言スケルトンを出力し、`@framework(<tag>, "<source>:<line>")` を通じて元のソースファイルおよび行番号への帰属を付与します。
 
-その後、ユーザーまたは LLM タクティックが Verum のタクティックで証明本体を埋めるか、あるいは `@axiom` を残して外部システムを信頼境界として扱います。いずれの場合も**引用チェーンは保持され**、`verum audit --framework-axioms` によってコーパス内の外部システム帰属定理をすべて抽出できます。
+theorem、lemma、および corollary のスケルトンは、プレースホルダーの `proof by axiom;` 本体付きで出力されます。その後、（コメントとして保持されている）元の外部命題文を Verum の命題へと翻訳し、`proof by axiom;` を Verum の証明で置き換えるか、あるいは宣言を公理として認めたまま残し、外部システムを信頼境界として扱います。いずれの場合も**引用チェーンは保持され**、`verum audit --framework-axioms` によってコーパス内の外部システム帰属宣言をすべて抽出できます。
 
 ## メンタルモデル {#mental-model}
 
-Verum のコーパスと外部コーパスは、同じ定理を異なる基礎論的視点から記述しています。インポートにより外部コーパスが **Verum ソースから到達可能**になります。Lean4 の `Mathlib.Algebra.Group.Basic` ファイルは、Lean の定理ごとに 1 つの Verum 定理スケルトンを持つ `.vr` ファイルに変換され、（a）Verum のタクティックで証明を完了する、または（b）Lean を信頼境界として維持しつつ `@axiom` 経由で公理として認める準備が整います。
+Verum のコーパスと外部コーパスは、同じ定理を異なる基礎論的視点から記述しています。インポートにより外部の定理インベントリが **Verum ソースから到達可能**になります。Lean 4 の `Mathlib.Algebra.Group.Basic` ファイルは、抽出された Lean の定理ごとに 1 つの Verum 宣言スケルトンを持つ `.vr` ファイルに変換され、（a）翻訳して Verum の証明で解消する、または（b）Lean を明示的な信頼境界としつつ外部帰属の認容（admission）として保持する準備が整います。
 
 ## サブコマンド {#subcommand}
 
@@ -27,14 +27,16 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
 
 ### `--from` システムタグ {#from-system-tag}
 
-正規名とエイリアスは次のとおりです。
+正規名、受け入れられるエイリアス、および出力される `@framework` タグは次のとおりです：
 
-| 正規名 | エイリアス | ソース拡張子 |
-|---|---|---|
-| `coq` | `rocq` | `.v` |
-| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` |
-| `mizar` | `mml` | `.miz` |
-| `isabelle` | `isabelle/hol`, `hol` | `.thy` |
+| 正規名 | エイリアス | ソース拡張子 | 出力される `@framework` タグ |
+|---|---|---|---|
+| `coq` | `rocq` | `.v` | `coq` |
+| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` | `lean_mathlib4` |
+| `mizar` | `mml` | `.miz` | `mizar_mml` |
+| `isabelle` | `isabelle/hol`, `hol` | `.thy` | `isabelle_hol` |
+
+命題文インポーターを備えているのはこれら 4 つのシステムのみです（`verum foreign-import` は Agda、Dedukti、Metamath のソースファイルはインポートしません）。
 
 ### `--format` {#format}
 
@@ -64,8 +66,8 @@ Axiom choice : forall {A : Type}, (exists x : A, True) -> A.
 
 $ verum foreign-import --from coq algebra.v
 // Auto-imported from coq source: algebra.v
-// 3 declaration(s) extracted.  Proof bodies admitted as
-// `@axiom`; replace with a Verum proof to discharge
+// 3 declaration(s) extracted. Translate each statement and
+// replace `proof by axiom;` with a Verum proof to discharge
 // each citation.
 
 // imported from coq: algebra.v:1
@@ -89,22 +91,25 @@ public lemma succ_pos()
 //   forall {A : Type}, (exists x : A, True) -> A
 @framework(coq, "algebra.v:7")
 public axiom choice()
-    ensures /* TODO: translate the foreign statement above */ true
-    proof by axiom;
+    ensures /* TODO: translate the foreign statement above */ true;
 ```
 
-次に、（コメントとして保持されている）元の Coq の命題文を Verum の命題へと翻訳し、`proof by axiom` を Verum のタクティック本体で置き換えます。
+:::warning{title="インポートされた axiom 宣言の編集"}
+Verum 文法（`axiom_decl`）では、`axiom` 宣言は `;` で直接終端し、`proof by` 節を取りません（証明本体を取るのは `theorem`、`lemma`、および `corollary` 宣言のみです）。現在のスケルトン出力器は、`public axiom` スケルトンを含むすべての出力宣言に一律に `proof by axiom;` を付加し、生成されるヘッダーコメント内で `@axiom` に言及します（Verum には `@axiom` 属性はなく、`axiom` は単独の宣言キーワードです）。`public axiom` エントリを含むインポート済みファイルをコンパイルする際は、各 `axiom` が `;` で終わるように末尾の `proof by axiom;` 節を取り除いてください。
+:::
 
-### Lean4 / Mathlib ファイルのインポート {#importing-a-lean4-mathlib-file}
+次に、（コメントとして保持されている）元の Coq の命題文を Verum の命題へと翻訳し、theorem や lemma 上の `proof by axiom;` を Verum のタクティック本体で置き換えます。
+
+### Lean 4 / Mathlib ファイルのインポート {#importing-a-lean-4-mathlib-file}
 
 ```bash
 $ verum foreign-import --from lean4 \
     Mathlib/Algebra/Group/Basic.lean \
     --out imports/algebra-group-basic.vr
 
-# imports/algebra-group-basic.vr には Mathlib の各定理に対応する
-# `@axiom` 本体の Verum 宣言が 1 つずつ格納され、元の行番号への
-# 帰属情報が保持されます。
+# imports/algebra-group-basic.vr には抽出された Mathlib 項目ごとに
+# 1 つのスケルトン Verum 宣言が格納され、
+# @framework(lean_mathlib4, "<source>:<line>") を通じて帰属が付与されます。
 ```
 
 ### ツール向けの JSON 出力 {#json-output-for-tooling}
@@ -143,7 +148,7 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 
 ## システムごとの抽出コントラクト {#per-system-extraction-contract}
 
-インポーターは**命題文（statement）**（シグネチャ + 命題）を抽出し、証明本体は `@axiom` として扱われます。命題文レベルの抽出により外部の定理インベントリを Verum コーパスに取り込めますが、完全な証明項の変換は未実装です。
+インポーターは**命題文（statement）**（宣言種別、名前、スコープパス、ソース行、およびそのままの外部命題文テキスト）を抽出します。証明本体は変換されず、`proof by axiom;` プレースホルダーとして出力されます（`Definition` / `def` 項目は不透明な `axiom` スケルトンへマッピングされます）。命題文レベルの抽出により外部の定理インベントリを Verum コーパスに取り込めますが、完全な証明項の変換は未実装です。
 
 ### Coq {#coq}
 
@@ -173,23 +178,20 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 
 `@framework(<system>, "<source>:<line>")` による帰属情報は Verum の監査パイプラインまで引き継がれます。`verum audit --framework-axioms` はインポートされたすべての定理をソースシステム別にグループ化して一覧表示するため、査読者は Verum がどの定理をどの外部基礎体系に委譲しているかを正確に把握できます。自動論文ジェネレーターと組み合わせることで、公開される成果物は外部システムのソースを第一級の信頼境界として引用します。
 
-## 双方向の再現性 {#bidirectional-reproducibility}
+## `verum export` との関係 {#relationship-to-verum-export}
 
-`verum export` と組み合わせることで、このコマンドは基礎体系に中立なループを閉じます。
+`verum foreign-import` は、外部の Coq、Lean 4、Mizar、および Isabelle ファイルから Verum `.vr` スケルトンへの**単方向の命題文インポートワークフロー**です：
 
 ```text
-   外部ソース                     Verum コーパス                 外部ターゲット
-   (Coq / Lean4 /                                                (Coq / Lean4 /
-    Mizar / Isabelle)                                             Dedukti / Metamath)
+   外部ソース                     Verum コーパス                   Verum ネイティブ検査
+   (Coq / Lean 4 /                (@framework 帰属付きの            (verum verify /
+    Mizar / Isabelle)              .vr スケルトン)                  ネイティブ証明リプレイ)
        │                              │                                │
-       │  verum foreign-import        │  verum export                  │
-       └────────────────────────────► │ ─────────────────────────────► │
-                                      │
-                                      │  Verum 側の証明本体
-                                      │  （または @axiom として保持）
+       │  verum foreign-import        │  命題文を翻訳し、               │
+       └────────────────────────────► │  `proof by axiom;` を置換 ───► │
 ```
 
-Verum で証明された定理は Lean にエクスポートでき、Lean で証明された定理は Verum にインポートして Verum のカーネルで（再）証明できます。どの段階であれ不一致が生じればチェーンのどこかにバグがあることを意味するため、**クロスシステム整合性チェック**ではこのラウンドトリップ恒等性を利用して、どちらかのシステムのカーネルに潜むバグを炙り出します。
+これは現在、`verum export` との双方向ラウンドトリップループを形成して**いません**。厳密に命題文を保存する証明変換がまだ実装されていないため、`verum export` は `typed-ir` と `owl2-fs` を有効にし、出力ファイルを作成する前に外部証明ターゲット（`coq`、`lean`、`dedukti`、`agda`、および `metamath`）を**拒否**します。エクスポートの境界については **[検証 → 証明のエクスポート](/ja/docs/verification/proof-export)** を、翻訳した証明を Verum でネイティブに再検査する方法については **[ネイティブ証明リプレイ](/ja/docs/tooling/native-proof-replay)** を参照してください。
 
 ## CI での利用 {#ci-usage}
 
@@ -206,7 +208,7 @@ diff yesterday.json today.json
 
 ## 相互参照 {#cross-references}
 
-- **[検証 → 証明のエクスポート](/ja/docs/verification/proof-export)** — 逆方向（Verum → 外部）の処理です。
+- **[検証 → 証明のエクスポート](/ja/docs/verification/proof-export)** — 現在のエクスポート境界（`verum export` は `typed-ir` と `owl2-fs` を有効にし、書き込み前に外部証明ターゲット `coq`、`lean`、`dedukti`、`agda`、`metamath` を拒否します）。
 - **[検証 → フレームワーク公理](/ja/docs/verification/framework-axioms)** — `@framework(...)` による帰属の意味と、監査機能がそれをどのように利用するかを説明します。
 - **[自動論文ジェネレーター](/ja/docs/tooling/auto-paper)** — インポートされたすべての定理は、ソースシステムの帰属情報付きでレンダリングされた論文に掲載されます。
 - **[検証 → 証明コーパス](/ja/docs/verification/proof-corpora)** — コーパスレベルの規約（ファイルレイアウト、帰属、ハイジーン）です。

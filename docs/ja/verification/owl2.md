@@ -4,13 +4,13 @@ title: OWL 2 統合
 description: "Verum ドキュメント: OWL 2 統合。"
 locale: "ja"
 canonicalId: "verification/owl2"
-canonicalSha256: "9a0411de993e8cbf"
+canonicalSha256: "11f7489b038e7370"
 slug: "/ja/docs/verification/owl2"
 ---
 
 # OWL 2 — 直接セマンティクス + Functional Style 構文 {#owl-2-direct-semantics-functional-style-syntax}
 
-> Verum は OWL 2 直接セマンティクス（Direct Semantics）を第一級のフレームワーク公理パッケージとして標準搭載しています。Protégé / HermiT / Pellet / FaCT++ / ELK / Konclude が公開している OWL 2 DL サーフェスは Verum 標準ライブラリの正式な構成要素であり、W3C OWL 2 Functional Style 勧告のすべての演算子が名前付きの `@framework(owl2_fs, "Shkotin 2019. ...")` 公理として定義され、`verum audit --framework-axioms --by-lineage owl2_fs` によって列挙されます。
+> Verum は OWL 2 直接セマンティクス（Direct Semantics）を第一級のフレームワーク公理パッケージとして標準搭載しています。Protégé / HermiT / Pellet / FaCT++ / ELK / Konclude が公開している OWL 2 DL サーフェスは Verum 標準ライブラリの正式な構成要素であり、W3C OWL 2 Functional Style 勧告のすべての演算子が名前付きの `@framework(owl2_fs, "Shkotin 2019. ...")` 公理として定義され、`verum audit --framework-axioms` によって `owl2_fs` フレームワークグループ配下に列挙されます。
 
 このページは OWL 2 スタックの包括的な解説です。[フレームワーク公理システム](framework-axioms.md)（信頼境界の規律を提供）と [MSFS 座標射影](msfs-coord.md)（Diakrisis 格子上で OWL 2 を `ν=1, τ=intensional` に位置付ける）を組み合わせて説明します。
 
@@ -23,7 +23,7 @@ OWL 2 はオントロジー工学における W3C 標準であり、SNOMED-CT（
 Verum なしで OWL 2 コーパスを型付きベリファイアへ取り込もうとすると、*手作業による翻訳*（情報損失を伴う）か、*型付きコアとの形式的接続を持たないブラックボックス DL 推論器*（検証不能）かの二択を迫られます。Verum のスタックはその双方のギャップを埋めます。
 
 - **忠実な翻訳（Faithful translation）** — [Shkotin 2019 (DS2HOL)](https://github.com/ashkotin/ds2hol) の Table 1–10 を 1 行ずつ直接エンコードすることにより、すべての W3C OWL 2 DS 導出が Verum 導出になります。
-- **信頼境界（Trusted boundary）** — あらゆるコーパスの OWL 2 依存フットプリントは、他の Verum フレームワークと同様に `verum audit --framework-axioms --by-lineage owl2_fs` によって列挙されます。
+- **信頼境界（Trusted boundary）** — あらゆるコーパスの OWL 2 依存フットプリントは、他の Verum フレームワークと同様に `verum audit --framework-axioms` によって `owl2_fs` 配下に列挙されます。
 - **MSFS 座標** — OWL 2 の定理は Diakrisis 格子上の `(owl2_fs, ν=1, τ=intensional)` に配置されます。フレームワーク間合成（たとえば、医学領域の SNOMED-CT 包摂証明から Lurie HTT ∞-圏基盤を呼び出すなど）は、`core.theory_interop.translate` を 1 回呼び出すだけで実現できます。
 
 相補的な 2 つの対応関係が同時に成立します。
@@ -60,9 +60,9 @@ OWL 2 統合は 3 つの明確な層に分解され、それぞれが既存の V
 
 | 層 | モジュール | 役割 |
 |---|---|---|
-| **L1 — セマンティックフレームワーク** | `core.math.frameworks.owl2_fs` | Shkotin Table 1–10 を網羅する 64 個の信頼済み `@framework(owl2_fs, ...)` 公理と、数量限量子プリミティブ `count_o` |
+| **L1 — セマンティックフレームワーク** | `core.math.frameworks.owl2_fs` | 65 個の信頼済み `@framework(owl2_fs, ...)` 公理（Shkotin Table 1–10 を網羅する 64 個の W3C OWL 2 FS 演算子 + `count_o_spec`）と、数量限量子プリミティブ `count_o` |
 | **L2 — 語彙属性** | 7 つの型付き `Owl2*Attr` 属性 | 外部推論器とのバイト同一な往復変換のためにソース上で OWL 2 語彙を保持 |
-| **L3 — 検証義務** | `@theorem` + `@verify(...)` ラダー | 包摂、分類、無矛盾性を正規のルーティングテーブルに従ってディスパッチ |
+| **L3 — 検証義務** | `theorem` 宣言 + `@verify(...)` ラダー | 包摂、分類、無矛盾性を正規のルーティングテーブルに従ってディスパッチ |
 
 ### 3.1 レイヤー 1 — セマンティックフレームワークパッケージ {#3-1-layer-1-semantic-framework-package}
 
@@ -70,11 +70,11 @@ OWL 2 統合は 3 つの明確な層に分解され、それぞれが既存の V
 
 | サブモジュール | Shkotin §X.Y / Table | 演算子 |
 |---|---|---|
-| `types` | §Notation | Individual (ソート `o`)、Literal (ソート `d`)、`count_o` 公理 (1) |
+| `types` | §Notation | Individual (ソート `o`)、Literal (ソート `d`)、`count_o_spec` 公理 (1) |
 | `count` | §21.5 | `count_o` 関数 + `E_OWL2_UNBOUNDED_COUNT` 診断 |
 | `object_property` | §2.2.1 Table 1 | `ObjectInverseOf` (1) |
 | `data_range` | §2.2.2 Table 3 | `DataIntersectionOf`、`DataUnionOf`、`DataComplementOf`、`DataOneOf`、`DatatypeRestriction` (5) |
-| `class_expr` | §2.2.3 Table 4 | `ObjectIntersectionOf`、`ObjectUnionOf`、`ObjectComplementOf`、`ObjectOneOf`; 8 個のオブジェクトプロパティ制約; 8 個のデータプロパティ制約; 4 個の負値域制約 (24) |
+| `class_expr` | §2.2.3 Table 4 | `ObjectIntersectionOf`、`ObjectUnionOf`、`ObjectComplementOf`、`ObjectOneOf`; 8 個のオブジェクトプロパティ制約; 9 個のデータプロパティ制約; 4 個の負値域制約 (25) |
 | `class_axiom` | §2.3.1 Table 5 | `SubClassOf`、`EquivalentClasses`、`DisjointClasses`、`DisjointUnion` (4) |
 | `object_property_axiom` | §2.3.2 Table 6 | 階層 + チェーン (3) + 同値/互いに素 (2) + 定義域/値域 (2) + 7 個の特性フラグ = 14 |
 | `data_property_axiom` | §2.3.3 Table 7 | Sub / Equivalent / Disjoint / Domain / Range / Functional (6) |
@@ -89,7 +89,7 @@ OWL 2 統合は 3 つの明確な層に分解され、それぞれが既存の V
 public axiom SubClassOf() -> Bool ensures true;
 ```
 
-公理本体は引用規律を表します。`verum audit --framework-axioms --by-lineage owl2_fs` は任意のコーパスの OWL 2 フットプリントを、Shkotin の表の出所ごとにグループ化して列挙します。監査記録にはコーパスが依存する OWL 2 演算子が正確に記録されるため、隠れた依存関係はありません。
+公理本体は引用規律を表します。`verum audit --framework-axioms` は任意のコーパスの `owl2_fs` フットプリントを各公理の Shkotin 表の出典と並べて列挙します（`--format json` はフレームワーク名でフィルタリングするための構造化 JSON レポートを出力します）。監査記録にはコーパスが依存する OWL 2 演算子が正確に記録されるため、隠れた依存関係はありません。
 
 ### 3.2 レイヤー 2 — 型付き属性ファミリー（`Owl2*Attr`） {#3-2-layer-2-typed-attribute-family-owl2attr}
 
@@ -130,7 +130,7 @@ public fn ancestor_of(a: Person, b: Person) -> Bool { ... }
 | `@owl2_equivalent_class(C)` | 同値関係 | 引数の個数誤り |
 | `@owl2_has_key(p, …)` | キー制約（NAMED） | 空リスト |
 
-すべての属性パーサは、タイプミスを暗黙に破棄するのではなく**拒否**します — `@owl2_property(domian = Person, ...)`（`domain` のスペルミス）は属性パーサから `Maybe::None` を返します。エラボレーションパスはその `None` を構文解析時診断として報告します。これは譲れない設計です。タイプミスを黙って受理してしまうと、欠陥のあるオントロジーがコンパイルを通過してしまいます。
+すべての属性パーサは、タイプミスを暗黙に破棄するのではなく**拒否**します — `@owl2_property(domian = Person, ...)`（`domain` のスペルミス）は属性パーサから `Maybe.None` を返します。エラボレーションパスはその `None` を構文解析時診断として報告します。これは譲れない設計です。タイプミスを黙って受理してしまうと、欠陥のあるオントロジーがコンパイルを通過してしまいます。
 
 ### 3.3 レイヤー 3 — 検証義務 {#3-3-layer-3-verification-obligations}
 
@@ -203,8 +203,8 @@ let proven_count: Int = count_o(people, |p| has_passed_exam(p));
 
 ```verum
 match count_o_unbounded(maybe_domain, pred) {
-    Some(n) => print(f"count = {n}"),
-    None    => panic(E_OWL2_UNBOUNDED_COUNT),
+    Maybe.Some(n) => print(f"count = {n}"),
+    Maybe.None    => panic(E_OWL2_UNBOUNDED_COUNT),
 }
 ```
 
@@ -316,9 +316,11 @@ public type Person is { ... };
 
 // 包摂チェック。
 @verify(formal)
-@theorem
-public fn person_is_animal(p: Person) -> (p is Animal);
-    proof by simp[SubClassOf, owl2_subclass_chain];
+public theorem person_is_animal(p: Person)
+    ensures p is Animal
+{
+    proof by simp
+}
 ```
 
 コンパイラは次の処理を行います。
@@ -428,8 +430,16 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 
 ### 8.2 バイト決定性 {#8-2-byte-determinism}
 
-本体に寄与するすべてのコレクションはアルファベット順にソートされます。同一のプロジェクトは実行ごと、ファイルシステムごと、プラットフォームごとに同じバイト列を生成するため、エクスポート結果が CI に適した成果物になります。
-`verum export --to owl2-fs > old.ofn ; … edit … ; verum export --to owl2-fs > new.ofn ; diff old.ofn new.ofn` を実行すると、ユーザーの変更点だけを正確に強調表示する最小限の差分が得られます。
+本体に寄与するすべてのコレクションはアルファベット順にソートされます。同一のプロジェクトは実行ごと、ファイルシステムごと、プラットフォームごとに同じバイト列を生成するため、エクスポート結果が CI に適した成果物になります。デフォルトでは `verum export --to owl2-fs` は `certificates/owl2-fs/export.ofn` に書き出します。明示的なファイルパスを指定するには `-o <PATH>` を渡してください：
+
+```bash
+verum export --to owl2-fs -o old.ofn
+# ... オントロジー宣言を編集 ...
+verum export --to owl2-fs -o new.ofn
+diff old.ofn new.ofn
+```
+
+これにより、ユーザーの変更点だけを正確に強調表示する最小限の差分が得られます。
 
 `DisjointClasses` 出力における非対称化ステップについて補足します。グラフには `(Pizza, IceCream)` と `(IceCream, Pizza)` の双方が対称化されて格納されていますが、エクスポータは辞書順最小の順序（`IceCream < Pizza` より `(IceCream, Pizza)`）のみを保持するため、宣言されたペア 1 組につき 2 つではなく厳密に 1 つの `DisjointClasses(...)` 公理だけが出力されます。
 
@@ -449,14 +459,14 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 
 ### 8.4 外部ツールとの往復変換 {#8-4-round-trip-with-external-tools}
 
-`verum export --to owl2-fs` と `verum import --from owl2-fs` のペアは、すべての主要な OWL 2 推論器との間で往復変換できます。往復同一性の契約は次のとおりです。Pellet 互換の `foaf.owl` を `verum import` で取り込み、`verum export` で再エクスポートすると、入力とバイト単位で同一の出力が生成されます。`verum audit --round-trip --by-lineage owl2_fs` ゲートが監査時にこの性質を強制します。
+`verum export --to owl2-fs` と `verum import --from owl2-fs <file.ofn>` のペアは、すべての主要な OWL 2 推論器との間で往復変換できます。往復同一性の契約は次のとおりです。Pellet 互換の `foaf.owl` を `verum import` で取り込み、`verum export` で再エクスポートすると、入力とバイト単位で同一の出力が生成されます。`verum audit --round-trip` は、プロジェクトの OWL 2 エクスポート／インポート検査と併せてコーパスレベルの往復変換マーカーを監査します。
 
 ---
 
 ## 9. CLI ワークフロー {#9-cli-workflow}
 
 ```bash
-verum audit --framework-axioms                        # OWL 2 フットプリント
+verum audit --framework-axioms                        # OWL 2 フットプリント（owl2_fs 配下）
 verum audit --coord                                    # MSFS 座標射影
 verum audit --owl2-classify                            # グラフ認識型分類 (§7)
 verum audit --hygiene                                  # 節結合（Articulation）衛生検査
@@ -464,7 +474,7 @@ verum audit --epsilon                                  # Actic ε-分布 (ε_cla
 verum audit --hygiene-strict                           # バインディング衛生検査 (CI)
 verum verify --mode proof                              # 包摂 / 分類
 verum export --to owl2-fs                              # OWL 2 FS エミッタ (§8)
-verum import --from owl2-fs                            # OWL 2 FS インポータ
+verum import --from owl2-fs ontology.ofn               # OWL 2 FS インポータ
 ```
 
 `verum audit --epsilon` は `ε_classify` を 8 番目の Actic プリミティブとして認識します — `@enact(epsilon: "ε_classify")` で修飾された関数はオントロジー分類処理として分類され、ε-分布の専用バケットに表示されます。完全なプリミティブ表については [OC/DC デュアル標準ライブラリ](actic-dual.md#2-the-eight-ε-primitives) を参照してください。
@@ -490,7 +500,7 @@ verum import --from owl2-fs                            # OWL 2 FS インポー�
 
 ### Morita ペアリング — `MORITA_PAIR_OWL2_HTT` {#morita-pairing-moritapairowl2htt}
 
-順方向ブリッジ `owl2_to_htt.vr` は `htt_to_owl2.vr` とペアになっています（各方向 31 マーカー）。このペアは `core.theory_interop.bridges/mod.vr` に `MORITA_PAIR_OWL2_HTT` として登録され、Verum が提供するすべての Morita ペアを支える**単一の統合された** `bridge_round_trip_property` 公理によって利用されます。ブリッジごとの忠実性分類器やブリッジごとの往復モジュールは存在せず、`core.theory_interop.coord` の正規 `TranslationVerdict` 列挙型（`Morita | Strong | Moderate | Weak | Untranslatable`）がすべてのブリッジペアを統一的に分類します。新しい Morita ペアを追加するには、`registered_morita_pairs()` に 1 エントリを追加し、2 つの方向別翻訳マーカーファイルを用意するだけでよく、ボイラープレートは不要です。
+順方向ブリッジ `owl2_to_htt.vr` は `htt_to_owl2.vr` とペアになっています（各方向 31 マーカー）。このペアは `core/theory_interop/bridges/mod.vr` に `MORITA_PAIR_OWL2_HTT` として登録され、Verum が提供するすべての Morita ペアを支える**単一の統合された** `bridge_round_trip_property` 公理によって利用されます。ブリッジごとの忠実性分類器やブリッジごとの往復モジュールは存在せず、`core.theory_interop.coord` の正規 `TranslationVerdict` 列挙型（`Morita | Strong | Moderate | Weak | Untranslatable`）がすべてのブリッジペアを統一的に分類します。新しい Morita ペアを追加するには、`registered_morita_pairs()` に 1 エントリを追加し、2 つの方向別翻訳マーカーファイルを用意するだけでよく、ボイラープレートは不要です。
 
 ---
 
@@ -498,9 +508,9 @@ verum import --from owl2-fs                            # OWL 2 FS インポー�
 
 OWL 2 スタックは、以下の観測可能な契約を提供します。
 
-1. **往復同一性。** Pellet 互換の `foaf.owl` → `verum import` → `verum export` はバイト単位で同一の出力を生成します。`verum audit --round-trip --by-lineage owl2_fs` によって強制されます。
+1. **往復同一性。** Pellet 互換の `foaf.owl` → `verum import --from owl2-fs` → `verum export --to owl2-fs` はバイト単位で同一の出力を生成します。
 2. **標準コーパスにおける推論器間の一致。** SNOMED-CT 医学コーパスの分類は、HermiT と同一のクラス階層を生成します。
-3. **監査記録の完全性。** `verum audit --framework-axioms --by-lineage owl2_fs` は、使用されたすべての OWL 2 演算子を Shkotin 2019 の表・行の引用付きで列挙します。
+3. **監査記録の完全性。** `verum audit --framework-axioms`（`owl2_fs` による機械フィルタリング用の `--format json` 付き）は、使用されたすべての OWL 2 演算子を Shkotin 2019 の表・行の引用付きで列挙します。
 4. **フレームワーク間の非干渉性。** `@framework(lurie_htt, …)` 定理と `@framework(owl2_fs, …)` オントロジーを混在させた Verum コーパスは、問題なくコンパイルおよび検証されます。
 5. **翻訳の全域性。** `core.theory_interop.translate(owl2_ontology, lurie_htt_target)` は、W3C OWL 2 Test Cases (Part 2) に対して型安全な結果を生成します。
 

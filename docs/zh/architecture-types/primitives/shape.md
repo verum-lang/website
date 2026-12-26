@@ -5,7 +5,7 @@ description: "Shape 记录：汇总 cog 所声明全部架构原语的聚合体�
 slug: "/zh/docs/architecture-types/primitives/shape"
 locale: "zh"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "7214823b90675ed7"
+canonicalSha256: "d813240279892854"
 ---
 
 # Shape——聚合载体 {#shape-aggregate-carrier}
@@ -62,7 +62,7 @@ public type CveClosure is {
 
 在 `strict: true` 模式下：
 
-- **解析期 CVE 闭包**：`parse_arch_module` 要求提供全部三个 CVE 闭包字段（`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`，或完整的 `cve_closure: CveClosure { ... }`）；省略任意一项都会引发 `ArchParseError::MissingRequired`。
+- **解析期 CVE 闭包**：`parse_arch_module` 要求提供全部三个 CVE 闭包字段（`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`，或完整的 `cve_closure: CveClosure { ... }`）；省略任意一项都会引发 `ArchParseError.MissingRequired`。
 - **禁止过渡状态**：`Lifecycle.Interpretation` 会通过 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) 被拒绝。
 - **强制 CVE 声明**：省略 `declarations.purpose` 会触发 [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)；对于 `Lifecycle.Theorem(...)`，省略 `declarations.substrate` 会触发 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)。
 - **严重级别升级**：在宽松模式下发出 `Warning` 的四项检查——`AP-001 CapabilityEscalation`、`AP-034 HypothesisWithoutMaturationPlan`、`AP-039 AnchoringOverextension` 与 `AP-040 SelfReferenceWithoutOperator`——会升级为 `Error`。
@@ -115,7 +115,7 @@ public type CveClosure is {
 module payment.settlement;
 ```
 
-在宽松模式下，每个字段均为可选，并回退到 `shape_default_for_unannotated()`（`Shape::default_for_unannotated()`）：
+在宽松模式下，每个字段均为可选，并回退到 `shape_default_for_unannotated()`（内核 `verum_kernel::arch::Shape::default_for_unannotated()`）：
 
 | 字段 | 默认值 |
 |------|--------|
@@ -132,7 +132,7 @@ module payment.settlement;
 | `strict` | `false` |
 | `declarations` | `Maybe.None` |
 
-`core.architecture.parse.arch_module_canonical_fields()` 锚定了 13 个基础属性字段名（`exposes`、`requires`、`preserves`、`consumes`、`at_tier`、`foundation`、`stratum`、`lifecycle`、`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`、`composes_with`、`strict`），且 `parse_arch_module` 额外接受记录字段 `cve_closure` 与 `declarations`。重复字段名或向同一模块边界附加两个 `@arch_module` 属性会以 `ArchParseError::DuplicateDeclaration` 失败。
+`core.architecture.parse.arch_module_canonical_fields()` 锚定了 13 个基础属性字段名（`exposes`、`requires`、`preserves`、`consumes`、`at_tier`、`foundation`、`stratum`、`lifecycle`、`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`、`composes_with`、`strict`），且 `parse_arch_module` 额外接受记录字段 `cve_closure` 与 `declarations`。重复字段名或向同一模块边界附加两个 `@arch_module` 属性会在 `parse_arch_module` 中以 `ArchParseError.DuplicateDeclaration`（内核侧解析器错误）失败。
 
 解析器会记录每个能力字段是否显式出现。显式编写 `requires: []` 会将所需能力约束为空集；省略该字段则不做此类声明。`exposes` 拥有独立的存在性标志。Verum 的 `ModuleShape` 载体在 `capability_fields` 中保留这两个标志；由推断得出的列表不会成为作者主动声明的意图。
 

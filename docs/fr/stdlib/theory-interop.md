@@ -5,7 +5,7 @@ description: "Registre de théories, traduction par extension de Kan, audit de c
 status: partial
 locale: "fr"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "295414a86889a8e1"
+canonicalSha256: "13634c4c31a68fc3"
 slug: "/fr/docs/stdlib/theory-interop"
 ---
 
@@ -272,7 +272,7 @@ directionnels en tant qu’entrées unifiées `MoritaBridgePair` auditées par
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `true` ssi `pair.forward_markers == pair.inverse_markers` |
 | `bridge_round_trip_property` | `axiom` `@framework(diakrisis, ...)` | Assertion générique de sûreté affirmant un appariement équilibré et un aller-retour admissible |
 | `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, marqueurs `1` / `1` | Paire de Morita AC/OC enregistrée |
-| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, marqueurs `31` / `31` (voir la note ci-dessous) | Paire de Morita OWL 2 ↔ HTT enregistrée pour le fragment décidable DL |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, marqueurs `31` / `31` | Paire de Morita OWL 2 ↔ HTT enregistrée pour le fragment décidable DL |
 | `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | Retourne `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` |
 
 ### `bridges.owl2_to_htt` et `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
@@ -282,25 +282,21 @@ OWL 2 (`core.math.frameworks.owl2_fs`) vers les images catégorielles HTT de
 Lurie (préfaisceaux, monomorphismes, paires adjointes, limites/colimites et
 foncteurs enrichis), et le pont inverse (`htt_to_owl2.vr`) projette ces images
 HTT en retour vers les pré-images OWL 2 pour le fragment décidable DL. Les deux
-fichiers déclarent **30 axiomes publics** répartis sur six strates : 5 axiomes
-de niveau classe, 6 axiomes de propriété d’objet, 8 axiomes de drapeaux
-caractéristiques, 7 axiomes d’expression de classe, 2 axiomes d’individu et 2
-axiomes de propriété de données.
+ponts déclarent **31 axiomes publics appariés de traduction** correspondant à
+`MORITA_PAIR_OWL2_HTT` (`forward_markers: 31`, `inverse_markers: 31`) répartis
+sur six strates : 5 axiomes de niveau classe, 6 axiomes de propriété d’objet,
+8 axiomes de drapeaux caractéristiques, 7 axiomes d’expression de classe,
+2 axiomes d’individu et 3 axiomes de propriété de données (`DataProperty`,
+`DataSomeValuesFrom` et `DataAllValuesFrom`).
 
-:::note{title="Réserves actuelles sur le pont OWL 2 ↔ HTT"}
-1. **Métadonnées du nombre de marqueurs :** `owl2_to_htt.vr` et
-   `htt_to_owl2.vr` déclarent tous deux **30** axiomes de traduction publics,
-   tandis que la constante de métadonnées `MORITA_PAIR_OWL2_HTT` dans
-   `bridges/mod.vr` enregistre actuellement `forward_markers: 31` et
-   `inverse_markers: 31`.
-2. **Asymétrie de paramétrisation par témoins :** `owl2_to_htt.vr` déclare des
-   axiomes paramétrés par témoins quantifiés sur `Interpretation` et les
-   expressions sources OWL 2, alors que `htt_to_owl2.vr` déclare encore des
-   axiomes substitutifs sans paramètres `() -> Bool ensures true` en attente
-   d’un renforcement paramétré par témoins.
-3. **Portée du fragment :** la traduction est fidèle pour le fragment de
-   sémantique directe OWL 2 DL sans injecter d’hypothèse de monde clos ; les
-   objets HTT supérieurs hors du fragment décidable DL ne sont qu’approximés.
+Chaque axiome dans `owl2_to_htt.vr` comme dans `htt_to_owl2.vr` est paramétré
+par témoins sur le protocole `Interpretation` d’OWL 2 et les expressions sources
+avec des clauses `ensures` non vacuitaires conditionnées par `Interpretation`.
+
+:::note{title="Portée du fragment OWL 2 ↔ HTT"}
+L’équivalence de Morita est fidèle pour le fragment de sémantique directe
+OWL 2 DL sans injecter d’hypothèse de monde clos ; les objets HTT supérieurs
+hors du fragment décidable DL ne sont qu’approximés.
 :::
 
 ### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
@@ -455,7 +451,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Six méthodes JSON-RPC et analyseurs de paramètres typés — aucune suite `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Fermeture de congruence par table de signatures — aucune suite `core-tests/` |
 | `coord.vr` | **unverified** | Algèbre d’ordinaux, coordonnées MSFS et verdicts — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) et [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) couvre `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` et `registered_morita_pairs()` ; `htt_to_owl2` ne couvre que le fragment décidable DL et porte actuellement des axiomes substitutifs |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) couvre `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` et `registered_morita_pairs()` ; `htt_to_owl2` est fidèle sur le fragment décidable DL avec 31 marqueurs inverses paramétrés par témoins appariés 1 à 1 avec `owl2_to_htt` |
 
 ## Voir aussi {#see-also}
 

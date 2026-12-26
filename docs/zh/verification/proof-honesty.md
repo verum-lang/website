@@ -1,10 +1,10 @@
 ---
-title: "证明诚实性审计（`verum audit --proof-honesty`）"
+title: "证明诚实性审计"
 sidebar_position: 18
-description: "Verum 文档：证明诚实性审计（`verum audit --proof-honesty`）。"
+description: "使用 verum audit --proof-honesty 按证明体形态对顶层公理、定理、引理和推论进行分类。"
 locale: "zh"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "60232cd4fc73be8f"
+canonicalSha256: "4033c33567865721"
 slug: "/zh/docs/verification/proof-honesty"
 ---
 
@@ -96,7 +96,7 @@ verum audit --proof-honesty --format json > honesty.json
 
 若要准入证明，请要求匹配的形式化语句、显式假设以及成功的证书回放。添加反例对照测试（negative controls），通过修改结论、前提或绑定变量来验证门控能够将其拒绝。语法清单与证书门控服务于不同的目的。
 
-## 将 `@axiom` 提升为 `@theorem` {#promoting-axiom-to-theorem}
+## 将 `axiom` 提升为 `theorem` {#promoting-axiom-to-theorem}
 
 1. 完整陈述原始数学命题及其全部作用域与假设。
 2. 定义赋予这些术语形式化意义的载体（carriers）与关系（relations）。
@@ -110,7 +110,7 @@ verum audit --proof-honesty --format json > honesty.json
 诸如 `core.math.s_definable.class_s_s`、`core.math.absolute_layer`、`core.math.strata` 与
 `core.math.diakrisis_primitive` 等模块提供了载体接口。它们的名称和布尔访问器并不认证相应的数学结果。例如，非负的闭包深度字段在没有表示证明与闭包证明的情况下，并不能确立其属于某语义闭包类。
 
-## 聚合型 `@theorems` {#aggregator-theorems}
+## 聚合型 `theorem` 声明 {#aggregator-theorem-declarations}
 
 组合多个具名结果需要检查它们在应用处的精确类型与前提。解析 `apply` 图中的每一项依赖固然有用，但并不能证明聚合后的结论。当部分依赖项已经拥有有效的原生证书时，同样适用此规则：它们的判断必须与聚合证明所使用的语句相匹配。
 

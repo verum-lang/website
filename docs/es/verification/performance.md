@@ -4,7 +4,7 @@ title: Ajuste de rendimiento
 description: "Documentación de Verum: Ajuste de rendimiento."
 locale: "es"
 canonicalId: "verification/performance"
-canonicalSha256: "479b6a15f4c4b8d4"
+canonicalSha256: "041336a0e0c0574d"
 slug: "/es/docs/verification/performance"
 ---
 
@@ -14,8 +14,8 @@ slug: "/es/docs/verification/performance"
 
 Si su ejecución de `verum verify` termina en segundos, esta página aún no es para usted. Si tarda minutos, horas o no logra terminar, empiece aquí.
 
-:::note
-Cada indicador mencionado en esta página —`--profile`, `--profile-obligation`, `--show-costs`, `--dump-smt`, `--solver-protocol`, `--check-smt-formula`, `verum smt-stats`— forma parte de la superficie CLI distribuida.
+:::note{title="Indicadores de CLI en esta página"}
+Cada indicador mencionado en esta página —`--profile`, `--profile-obligation`, `--show-cost`, `--dump-smt`, `--solver-protocol`, `--check-smt-formula`, `verum smt-stats`— forma parte de la superficie CLI distribuida.
 :::
 
 ---
@@ -28,11 +28,12 @@ Toda obligación atraviesa cinco etapas:
 2. **Traducción** — IR → SMT-LIB mediante `verum_smt::translate`. Lineal en el tamaño de la proposición, más un axioma definicional por cada función reflejada que la proposición alcance.
 3. **Enrutamiento** — clasificación de capacidades. Económica, O(1) sobre la mezcla de teorías de la fórmula traducida.
 4. **Resolución** — el coste dominante para la mayoría de las obligaciones. No lineal en el tamaño de la fórmula; exponencial en el peor caso.
-5. **Reproducción en el núcleo** — solo para la estrategia `Certified`. Económica; dominada por la deserialización del certificado y la búsqueda de etiquetas de confianza.
+5. **Validación cruzada y comprobaciones del núcleo** — bajo `Certified`, ejecutar técnicas de verificación ortogonales añade tiempo de reloj real del solucionador; comprobar términos de prueba nativos cerrados (`.vproof` / `verum-native/1`) en `verum_kernel` es lineal en el tamaño del término (tenga en cuenta que `replay_smt_cert` valida campos del envoltorio y devuelve `Err(KernelError.UnsupportedSmtCertificate)` en lugar de reproducir trazas opacas del solucionador).
 
-El comando `smt-stats --top 10` saca a la luz las obligaciones donde dominó la resolución. Empiece por ahí.
+Use `verum verify FILE --profile-obligation` para sacar a la luz hasta las diez obligaciones más lentas, y `verum smt-stats` / `verum smt-stats --json` para el enrutamiento agregado y las estadísticas por teoría.
 
 ```bash
+verum verify src/main.vr --profile-obligation
 verum smt-stats --json
 ```
 
@@ -40,7 +41,7 @@ verum smt-stats --json
 
 ## 2. Perfil de coste de la taxonomía de teorías {#2-theory-taxonomy-cost-profile}
 
-Bajo `--solver auto`, el enrutador elige el backend más económico para cada clase de teoría. Costes típicos medidos en una máquina de escritorio ejecutando el par estándar solucionador-adaptador:
+Bajo `--solver auto`, el enrutador elige el backend más económico para cada clase de teoría. Presupuestos típicos del solucionador por obligación en cada clase de teoría:
 
 | Teoría                     | Tiempo típico por obligación | Backend              | Coste de escalado                    |
 |----------------------------|------------------------------|----------------------|--------------------------------------|
@@ -50,7 +51,7 @@ Bajo `--solver auto`, el enrutador elige el backend más económico para cada cl
 | Arreglos + LIA             | 10–50 ms                     | adaptador primario   | Extensionalidad ~ 200 ms.            |
 | Cadenas (básicas)          | 20–200 ms                    | adaptador con cadenas | Las cadenas cuantificadas pueden llegar a segundos. |
 | Aritmética no lineal       | 50–5,000 ms                  | adaptador con NLA    | Muy dependiente del grado.           |
-| Cuantificadores FMF        | 100–10,000 ms                | adaptador con FMF    | Añadir disparadores; suele reducir 10×. |
+| Cuantificadores FMF        | 100–10,000 ms                | adaptador con FMF    | Acotar dominios o usar auxiliares puros; suele reducir 10×. |
 | Mixta + cuantificadores    | 500+ ms                      | Portafolio           | Las mayores ganancias provienen de pistas de reflexión. |
 
 Si su obligación se encuentra en las dos filas superiores, ya es rápida. Si se encuentra en las dos inferiores, aplican los patrones de remediación de §5.
@@ -81,64 +82,57 @@ Véase [Reflexión de refinamiento](./refinement-reflection.md) para el fragment
 
 ## 4. Costes de los disparadores de cuantificadores {#4-quantifier-trigger-costs}
 
-Los cuantificadores universales (`forall x. P(x)`) son la mayor fuente individual de desbordamiento del solucionador. Los solucionadores SMT los manejan mediante *instanciación*: cada vez que el solucionador encuentra un término que coincide con el patrón del disparador, instancia el cuantificador en ese término.
+Los cuantificadores universales (`forall x. P(x)`) son la mayor fuente individual de desbordamiento del solucionador. Los solucionadores SMT los manejan mediante *instanciación*: cada vez que el solucionador encuentra un término que coincide con un patrón de disparador, instancia el cuantificador en ese término.
 
-Sin disparadores manuales, el solucionador elige disparadores heurísticamente —y a menudo los elige mal, sobre-instanciando hasta provocar una explosión en la búsqueda de pruebas.
+El traductor de Verum (`verum_smt::translate::PatternExtractor`) extrae disparadores automáticamente de los cuerpos de los cuantificadores — no existe un atributo manual de disparador en la sintaxis superficial. Cuando un cuerpo de cuantificador solo contiene operadores interpretados o ligadores no acotados anidados, la extracción automática de disparadores puede no encontrar un buen patrón o sobre-instanciarse hasta provocar una explosión en la búsqueda de pruebas.
 
-**Diagnóstico**: `verum smt-stats --by-theory | grep quantifier` expone el tiempo por cuantificador.
+**Diagnóstico**: ejecute `verum smt-stats` (o inspeccione `per_theory` en `verum smt-stats --json`) para comprobar los recuentos de objetivos por teoría y los tiempos medios de resolución.
 
 **Patrones de solución**:
 
 ```verum
-// Mal: sin pista de disparador; el solucionador elige cualquier término que contenga `f`.
-ensures forall x: Int. f(x) >= 0
+// Prefiera dominios acotados frente a cuantificadores no acotados siempre que sea posible:
+ensures forall i in 0..xs.len(). xs[i] >= 0
 
-// Bien: el disparador explícito indica al solucionador que instancie solo
-// cuando vea un término de la forma `f(?)`.
-@trigger(f(x))
-ensures forall x: Int. f(x) >= 0
+// Envuelva expresiones aritméticas interpretadas en un auxiliar puro reflejado para que
+// la extracción automática de patrones disponga de una cabeza de función no interpretada
+// sobre la cual instanciar:
+public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-// También bien: el disparador multipatrón significa que x debe coincidir en AMBAS
-// posiciones antes de la instanciación.
-@trigger(f(x), g(x))
-ensures forall x: Int. f(x) >= g(x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 
-// Peor caso: cuantificador sobre otro cuantificador sin disparador.
-// El solucionador a menudo se rendirá con `unknown`.
-ensures forall x: Int. forall y: Int. P(x, y)
+// Evite cuantificadores no acotados anidados (`forall x: Int. forall y: Int. ...`);
+// descomponga en lemas o inducción explícita en su lugar.
 ```
-
-El atributo `@trigger` es la perilla de rendimiento de mayor impacto en la verificación de Verum. Apréndalo.
 
 ### 4.1 Diagnósticos de disparadores (W502 / W503 / W504) {#4-1-trigger-diagnostics-w502-w503-w504}
 
-Verum aplica validación estructural de los disparadores de cuantificadores. Tanto los disparadores extraídos automáticamente como las expresiones `@trigger(…)` proporcionadas por el usuario se comprueban frente a tres defectos de forma —el mismo catálogo que la literatura de SMT-LIB / Simplify señala como «el disparador fallará silenciosamente al activarse»:
+Verum aplica validación estructural a cada disparador de cuantificador extraído (`verum_smt::translate::TriggerDiagnostic`). Los disparadores se comprueban frente a tres defectos de forma —el mismo catálogo que la literatura de SMT-LIB / Simplify señala como «el disparador fallará silenciosamente al activarse»:
 
 | Código | Defecto                                       | Solución                                                 |
 |--------|-----------------------------------------------|----------------------------------------------------------|
-| W502   | Sin referencias a variables ligadas           | El disparador no menciona ninguna variable del cuantificador — nunca se activa. Normalmente significa que la sintaxis es incorrecta; el término de ámbito externo que pretendía emparejar no es el objetivo del disparador. |
-| W503   | Faltan variables ligadas                      | Cobertura parcial — las variables listadas no se mencionan. El solucionador no puede instanciarlas solo a través de este disparador. Añádalas al patrón o proporcione un segundo disparador. |
-| W504   | Cabeza interpretada                           | La cabeza más externa del disparador es `+` / `<=` / `=` / combinadores booleanos. Los solucionadores SMT nunca instancian sobre cabezas interpretadas — el disparador es código muerto. Envuelva el operando en una función no interpretada o elimine el disparador por completo. |
+| W502   | Sin referencias a variables ligadas           | El disparador no menciona ninguna variable del cuantificador — nunca se activa. Reestructure el cuerpo del cuantificador para que sus subtérminos referencien las variables ligadas. |
+| W503   | Faltan variables ligadas                      | Cobertura parcial — algunas variables ligadas no están cubiertas por el patrón extraído. Introduzca un predicado auxiliar que cubra todas las variables ligadas o divida el cuantificador. |
+| W504   | Cabeza interpretada                           | La cabeza más externa del disparador es `+` / `<=` / `=` / combinadores booleanos. Los solucionadores SMT nunca instancian sobre cabezas interpretadas — envuelva el operando en una función auxiliar pura reflejada o acote el dominio. |
 
 La validación se ejecuta incondicionalmente sobre cada disparador extraído: un proyecto que emite miles de disparadores ve cualquier defecto estructural de inmediato. Los diagnósticos con código W llevan `tag()` + `summary()` para su consumo por el renderizador de CLI / LSP.
 
-Ejemplo del antipatrón W504:
+Ejemplo del antipatrón `W504`:
 
 ```verum
-@trigger(x + y)   // INCORRECTO — `+` es interpretado; el disparador
-                  // nunca se activa.
-ensures forall x, y: Int. x + y == y + x
+// Cabeza interpretada `+`: la extracción automática de patrones sobre `x + y`
+// dispara W504 porque `+` es un operador interpretado.
+ensures forall x: Int, y: Int. x + y == y + x
 ```
 
 Reescritura:
 
 ```verum
-// Use una función auxiliar reflejada para que el solucionador tenga
-// algo sobre lo cual instanciar.
+// Use una función auxiliar pura reflejada para que el patrón extraído
+// tenga una cabeza de función no interpretada (`sum(x, y)`).
 public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-@trigger(sum(x, y))
-ensures forall x, y: Int. sum(x, y) == sum(y, x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 ```
 
 ---
@@ -155,10 +149,10 @@ verum verify --solver portfolio --timeout 300 <target>
 
 Si sigue devolviendo `unknown`, aplique una de estas opciones:
 
-1. Añada atributos `@trigger` a los cuantificadores.
+1. Acote los dominios de los cuantificadores (`forall i in 0..n`) o envuelva las cabezas interpretadas en funciones auxiliares puras reflejadas para que la extracción automática de disparadores produzca patrones limpios.
 2. Dé a un predicado recursivo una formulación no recursiva, o déjelo sin reflejar y declare su garantía como `requires` / `ensures` explícitos.
 3. Divida la obligación en subobjetivos mediante pasos `have` en un bloque de prueba estructurada.
-4. Escale a `--strategy thorough` (carrera de portafolio + mayor tiempo límite) si la prueba es real pero el solucionador único falla heurísticamente.
+4. Escale a `--mode thorough` (o `@verify(thorough)`) para una carrera de portafolio con mayor tiempo límite si la prueba es real pero un solucionador único falla heurísticamente.
 
 ### 5.2 "Mi prueba es lenta en CI" {#5-2-my-proof-is-slow-in-ci}
 
@@ -217,15 +211,15 @@ Los axiomas de refinamiento autorregistrados por la biblioteca estándar cambian
 
 ## 6. Almacenamiento en caché {#6-caching}
 
-Verum almacena en caché los resultados SMT en dos niveles:
+Verum almacena en caché los resultados de verificación en múltiples niveles:
 
-1. **Intrasesión**: cada ejecución de `verum verify` recuerda las soluciones a obligaciones cuyo hash SMT-LIB coincide con una consulta previa. Habilitado por defecto.
-2. **Intersesión**: `target/smt_cache/` almacena las mismas asignaciones entre invocaciones. Habilitado por defecto; desactívelo con `[verify] cache = false`.
+1. **Intrasesión**: cada ejecución de `verum verify` recuerda las soluciones a obligaciones cuyo hash SMT-LIB coincide con una consulta previa.
+2. **Intersesión**: pase `--cache` a `verum verify` (o `--closure-cache` / `--closure-cache-root PATH` para caché de hash de clausura por teorema en modo proyecto) y configure el almacenamiento y desalojo de la caché en `verum.toml` mediante `[verify]` (`cache_dir`, `cache_max_size`, `cache_ttl`, `distributed_cache`) y `[verify.solver.cache]` (`max_size`, `max_size_bytes`, `ttl`, `statistics_driven`). Véase [Ajuste del solucionador](./solver-tuning.md) para todas las perillas de caché.
 
-La tasa de aciertos de caché la informa `smt-stats`. Un proyecto saludable tiene >40 % de aciertos tras el calentamiento. Si su tasa de aciertos es baja:
+Si la reutilización de caché es inferior a la esperada:
 
 - Compruebe que los `obligation_hash` sean estables: dependen de la canonicalización de SMT-LIB. Identificadores inestables (p. ej., constantes `Skolem_<n>` frescas en código de usuario) impiden el almacenamiento en caché.
-- Compruebe que no esté pasando `--no-cache`.
+- Confirme que `--cache` o `--closure-cache` esté habilitado en la invocación y que `[verify.solver.static] enable_caching` no esté establecido en `false`.
 
 ### 6.1 Invalidación de caché {#6-1-cache-invalidation}
 
@@ -269,7 +263,7 @@ Los tres siguen el principio de **pagar solo por lo que se usa**: los motores de
 La salida de `--dump-smt` es directamente reproducible:
 
 ```bash
-verum verify --dump-smt /tmp/queries src/
+verum verify --dump-smt /tmp/queries src/main.vr
 # … consultas volcadas en /tmp/queries/query-*.smt2 …
 
 verum verify --check-smt-formula /tmp/queries/query-00042.smt2
@@ -288,55 +282,53 @@ Algunas obligaciones son genuinamente costosas. Ejemplos:
 - **Invariantes de estado grande** en estructuras de datos concurrentes —la combinación de teorías no es trivial.
 - **Cadenas de refinamiento** de profundidad 5+ —el predicado desplegado transitivamente se vuelve grande.
 
-La válvula de escape es la **degradación de estrategia**: ejecutar esta obligación con la estrategia `Formal` en CI (compilación rápida) y con la estrategia `Certified` solo en ramas de lanzamiento. Configúrelo por archivo en `verum.toml`:
+La válvula de escape es la **degradación de estrategia**: ejecutar esta obligación con la estrategia `Formal` en CI (compilación rápida) y con la estrategia `Certified` solo en ramas de lanzamiento. Configúrelo por módulo en `verum.toml`:
 
 ```toml
-[[verify.override]]
-path = "src/foundations/*"
+[verify.modules."foundations"]
 strategy = "certified"
-timeout = 600
+solver_timeout_ms = 600_000
 ```
 
 ---
 
 ## 9. Ejemplo práctico: optimización de una prueba lenta {#9-worked-example-optimising-a-slow-proof}
 
-Suponga que `verum verify` informa:
+Suponga que `verum verify src/sort.vr --profile-obligation` informa:
 
-```
+```text
 Slowest obligation: sort_preserves_length (8,421 ms)
 ```
 
 **Paso 1** — vuelque la obligación:
 
 ```bash
-verum verify --dump-smt target/dump --function sort_preserves_length
+verum verify src/sort.vr --dump-smt target/dump --function sort_preserves_length
 ```
 
-**Paso 2** — inspeccione `target/dump/sort_preserves_length.smt2`. Busque:
+**Paso 2** — inspeccione el archivo `.smt2` volcado bajo `target/dump/`. Busque:
 
 - Profundidad de cuantificadores no acotada.
 - Definiciones reflejadas — un `(declare-fun …)` más su `(assert (forall …))` por cada predicado que el objetivo alcance.
-- Pistas de disparador faltantes en cláusulas `forall`.
+- Falta de descomposición estructural o cabezas de cuantificador interpretadas (`W504`).
 
-**Paso 3** — añada disparadores:
+**Paso 3** — sustituya el cuantificador externo no acotado por inducción explícita parametrizada sobre `xs`:
 
 ```verum
-@trigger(length(sort(xs)), length(xs))
-theorem sort_preserves_length():
-    forall xs: List<Int>. length(sort(xs)) == length(xs)
+theorem sort_preserves_length(xs: List<Int>):
+    length(sort(xs)) == length(xs)
 {
-    proof by induction
+    proof by induction xs
 }
 ```
 
-**Paso 4** — reverifique:
+**Paso 4** — reverifique la función individual:
 
 ```bash
-verum verify sort_preserves_length
+verum verify src/sort.vr --function sort_preserves_length --profile-obligation
 ```
 
-El tiempo cae a 142 ms. Documente los disparadores como un comentario para que futuros lectores sepan por qué están ahí.
+Inspeccione la fila de tiempo actualizada para confirmar que la obligación ahora se descarga dentro del presupuesto.
 
 ---
 

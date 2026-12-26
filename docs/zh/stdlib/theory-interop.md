@@ -5,7 +5,7 @@ description: 理论注册表、Kan 扩张翻译、下降一致性审计、JSON-R
 status: partial
 locale: "zh"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "295414a86889a8e1"
+canonicalSha256: "13634c4c31a68fc3"
 slug: "/zh/docs/stdlib/theory-interop"
 ---
 
@@ -209,17 +209,17 @@ public type AuditResult is {
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | 当且仅当 `pair.forward_markers == pair.inverse_markers` 时为 `true` |
 | `bridge_round_trip_property` | `@framework(diakrisis, ...)` `axiom` | 断言平衡配对与允许往返的通用可靠性声明 |
 | `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`、`inverse: "dc_enactment"`、`1` / `1` 标记 | 已注册的 AC/OC Morita 对 |
-| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`、`inverse: "lurie_htt"`、`31` / `31` 标记（参见下方说明） | 针对 DL 可判定片段注册的 OWL 2 ↔ HTT Morita 对 |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`、`inverse: "lurie_htt"`、`31` / `31` 标记 | 针对 DL 可判定片段注册的 OWL 2 ↔ HTT Morita 对 |
 | `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | 返回 `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` |
 
 ### `bridges.owl2_to_htt` 与 `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
 
-前向桥接（`owl2_to_htt.vr`）将 OWL 2 直接语义算子（`core.math.frameworks.owl2_fs`）映射为 Lurie HTT 范畴像（预层、单态射、伴随对、极限/余极限与丰富函子），而逆向桥接（`htt_to_owl2.vr`）则针对 DL 可判定片段将这些 HTT 像映射回 OWL 2 原像。两个文件跨越六个层级声明了 **30 条公开公理**：5 条类级别公理、6 条对象属性公理、8 条特征标志公理、7 条类表达式公理、2 条个体公理与 2 条数据属性公理。
+前向桥接（`owl2_to_htt.vr`）将 OWL 2 直接语义算子（`core.math.frameworks.owl2_fs`）映射为 Lurie HTT 范畴像（预层、单态射、伴随对、极限/余极限与丰富函子），而逆向桥接（`htt_to_owl2.vr`）则针对 DL 可判定片段将这些 HTT 像映射回 OWL 2 原像。两个桥接文件跨越六个层级声明了 **31 对配对的公开翻译公理**，与 `MORITA_PAIR_OWL2_HTT`（`forward_markers: 31`、`inverse_markers: 31`）一致：5 条类级别公理、6 条对象属性公理、8 条特征标志公理、7 条类表达式公理、2 条个体公理与 3 条数据属性公理（`DataProperty`、`DataSomeValuesFrom` 与 `DataAllValuesFrom`）。
 
-:::note{title="当前 OWL 2 ↔ HTT 桥接注意事项"}
-1. **标记数量元数据：**`owl2_to_htt.vr` 与 `htt_to_owl2.vr` 均声明了 **30** 条公开翻译公理，而 `bridges/mod.vr` 中的 `MORITA_PAIR_OWL2_HTT` 元数据常量目前记录的则是 `forward_markers: 31` 与 `inverse_markers: 31`。
-2. **见证参数化不对称：**`owl2_to_htt.vr` 声明了对 `Interpretation` 与 OWL 2 源表达式进行量化的见证参数化公理，而 `htt_to_owl2.vr` 仍声明无参数的 `() -> Bool ensures true` 占位公理，尚待见证参数化加强。
-3. **片段范围：**该翻译在不注入闭世界假设的前提下对 OWL 2 DL 直接语义片段保持忠实；DL 可判定片段之外的高阶 HTT 对象仅作近似。
+`owl2_to_htt.vr` 与 `htt_to_owl2.vr` 中的每一条公理均在 OWL 2 的 `Interpretation` 协议与源表达式上进行了见证参数化，并带有非空洞的、受 `Interpretation` 门控的 `ensures` 子句。
+
+:::note{title="OWL 2 ↔ HTT 片段范围"}
+Morita 等价性在不注入闭世界假设的前提下对 OWL 2 DL 直接语义片段保持忠实；DL 可判定片段之外的高阶 HTT 对象仅作近似。
 :::
 
 ### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
@@ -348,7 +348,7 @@ fn main() {
 | `protocol.vr` | **unverified** | 六个 JSON-RPC 方法与类型化参数解析器 — 尚无 `core-tests/` 套件 |
 | `congruence_closure.vr` | **unverified** | 签名表同余闭包 — 尚无 `core-tests/` 套件 |
 | `coord.vr` | **unverified** | 序数代数、MSFS 坐标与裁决 — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) 与 [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) 覆盖 `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT` 与 `registered_morita_pairs()`；`htt_to_owl2` 仅覆盖 DL 可判定片段且当前携带占位公理 |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) 覆盖 `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT` 与 `registered_morita_pairs()`；`htt_to_owl2` 在 DL 可判定片段上保持忠实，包含 31 个与 `owl2_to_htt` 一一配对的见证参数化逆向标记 |
 
 ## 另请参阅 {#see-also}
 

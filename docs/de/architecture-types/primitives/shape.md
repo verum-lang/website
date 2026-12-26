@@ -5,7 +5,7 @@ description: "Der Shape-Record: das Aggregat aller architektonischen Primitive, 
 slug: "/de/docs/architecture-types/primitives/shape"
 locale: "de"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "7214823b90675ed7"
+canonicalSha256: "d813240279892854"
 ---
 
 # Shape — aggregierender Träger {#shape-aggregate-carrier}
@@ -94,7 +94,7 @@ Im Modus `strict: true`:
 - **CVE-Closure zur Parse-Zeit:** `parse_arch_module` verlangt alle drei
   CVE-Closure-Felder (`cve_closure_C`, `cve_closure_V_strategy`,
   `cve_closure_E` oder ein vollständiges `cve_closure: CveClosure { ... }`);
-  das Auslassen eines Feldes führt zu `ArchParseError::MissingRequired`.
+  das Auslassen eines Feldes führt zu `ArchParseError.MissingRequired`.
 - **Verbotener Übergangsstatus:** `Lifecycle.Interpretation` wird über
   [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)
   zurückgewiesen.
@@ -160,7 +160,7 @@ module payment.settlement;
 ```
 
 Im Soft-Modus ist jedes Feld optional und fällt auf
-`shape_default_for_unannotated()` (`Shape::default_for_unannotated()`)
+`shape_default_for_unannotated()` (Kernel `verum_kernel::arch::Shape::default_for_unannotated()`)
 zurück:
 
 | Feld | Standardwert |
@@ -184,8 +184,9 @@ Basis-Attributfeldnamen (`exposes`, `requires`, `preserves`, `consumes`,
 `cve_closure_V_strategy`, `cve_closure_E`, `composes_with`, `strict`), und
 `parse_arch_module` akzeptiert zusätzlich die Record-Felder `cve_closure`
 und `declarations`. Das Wiederholen eines Feldnamens oder das Anbringen
-zweier `@arch_module`-Attribute an derselben Modulgrenze schlägt mit
-`ArchParseError::DuplicateDeclaration` fehl.
+zweier `@arch_module`-Attribute an derselben Modulgrenze schlägt in
+`parse_arch_module` mit `ArchParseError.DuplicateDeclaration` fehl
+(einem Parserfehler auf Kernel-Seite).
 
 Der Parser hält fest, ob jedes Capability-Feld vorhanden war. Ein
 explizites `requires: []` beschränkt erforderliche Capabilities auf die

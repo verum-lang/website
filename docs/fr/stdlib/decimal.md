@@ -7,7 +7,7 @@ status_detail: "La conformité sous l'interpréteur couvre les cinq sous-modules
 slug: "/fr/docs/stdlib/decimal"
 locale: "fr"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "73d43dae17b063d8"
+canonicalSha256: "3c9b874daf73f417"
 ---
 
 # `core.text.numeric` — Arithmétique numérique exacte {#core-text-numeric-exact-numeric-arithmetic}
@@ -122,6 +122,10 @@ public type RoundingMode is
     | Truncate;   // troncature inconditionnelle vers zéro
 ```
 
+- `Decimal` implémente `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` et `Ord` (`Display` écrit `to_text()`, `Debug` écrit `Decimal(<value>)`, et l’égalité/l’ordre comparent numériquement via `compare`).
+- `RoundingMode` implémente `Clone`, `Copy`, `Display`, `Debug`, `PartialEq` et `Eq`.
+- `DecimalError` implémente `Clone`, `Display`, `Debug`, `PartialEq` et `Eq`.
+
 ### Constructeurs, composantes et prédicats {#constructors-components-and-predicates}
 
 | Méthode | Signature | Notes |
@@ -227,6 +231,9 @@ public type BigIntError is
     | DivByZero;
 ```
 
+- `BigInt` implémente `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` et `Ord` (`Display` écrit `to_text()`, `Debug` écrit `BigInt(<value>)`, et l’égalité/l’ordre délèguent à `compare`).
+- `BigIntError` implémente `Clone`, `Display`, `Debug`, `PartialEq` et `Eq`.
+
 ### Résumé de l’API {#api-summary}
 
 | Catégorie | Signatures | Notes |
@@ -287,6 +294,9 @@ Remarquez que `BigDecimalError` n’a pas de variante `Overflow` car le
 coefficient `BigInt` est non borné ; `mul` et `div` ne retournent
 `ScaleOutOfRange` que lorsque l’échelle résultante dépasse `MAX_SCALE_BIG`.
 
+- `BigDecimal` implémente `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` et `Ord` (`Display` écrit `to_text()`, `Debug` écrit `BigDecimal(<value>)`, et l’égalité/l’ordre comparent numériquement à travers les échelles via `compare`).
+- `BigDecimalError` implémente `Clone`, `Display`, `Debug`, `PartialEq` et `Eq`.
+
 ### Résumé de l’API {#api-summary-1}
 
 | Catégorie | Signatures | Notes |
@@ -321,6 +331,9 @@ public type RationalError is
     | ParseInvalidShape { public reason: Text }
     | ParseInvalidChar  { public byte_offset: Int, public byte: Int };
 ```
+
+- `Rational` implémente `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` et `Ord` (`Display` écrit `to_text()`, `Debug` écrit `Rational(<value>)`, et l’égalité/l’ordre délèguent à `compare`).
+- `RationalError` implémente `Clone`, `Display`, `Debug`, `PartialEq` et `Eq`.
 
 ### Résumé de l’API {#api-summary-2}
 
@@ -364,6 +377,8 @@ public type ModularError is
     | NotQuadraticResidue { reason: Text }
     | NotPrime            { reason: Text };
 ```
+
+`ModularError` implémente `Clone`, `Display`, `Debug`, `PartialEq` et `Eq`.
 
 ### Fonctions {#functions}
 
@@ -415,6 +430,25 @@ fn modular_example() {
     assert(is_probable_prime(&BigInt.from_int(1_000_000_007), &witnesses));
 }
 ```
+
+---
+
+## Implémentations des protocoles standard {#standard-protocol-implementations}
+
+Chaque type de valeur numérique et chaque type d’erreur dans `core.text.numeric` implémente les protocoles standard de formatage, de clonage et d’égalité (avec `Ord` sur toutes les valeurs numériques ordonnées et `Copy` sur les types alloués sur la pile) :
+
+| Type | Protocoles implémentés | Notes |
+|---|---|---|
+| `Decimal` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `PartialEq`/`Eq`/`Ord` comparent numériquement à travers les échelles via `compare` ; `Display` écrit `to_text()`, `Debug` écrit `Decimal(<value>)` |
+| `RoundingMode` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` | `Display` et `Debug` écrivent le nom de la variante (`HalfEven`, `HalfUp`, `HalfDown`, `Truncate`) |
+| `BigInt` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Adossé à `List<Int>` sur le tas (non `Copy`) ; `Display` écrit `to_text()`, `Debug` écrit `BigInt(<value>)` |
+| `BigDecimal` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Adossé à `BigInt` (non `Copy`) ; `PartialEq`/`Eq`/`Ord` comparent numériquement à travers les échelles via `compare` |
+| `Rational` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Adossé à `BigInt` (non `Copy`) ; `Display` écrit `to_text()`, `Debug` écrit `Rational(<value>)` |
+| `DecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Égalité structurelle sur les variantes et les champs |
+| `BigIntError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Égalité structurelle sur les variantes et les champs |
+| `BigDecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Égalité structurelle sur les variantes et les champs |
+| `RationalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Égalité structurelle sur les variantes et les champs |
+| `ModularError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Égalité structurelle sur les variantes et les champs |
 
 ---
 

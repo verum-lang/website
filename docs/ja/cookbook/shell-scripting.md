@@ -3,7 +3,7 @@ title: "シェルスクリプト"
 description: "型安全なエスケープ、構造化並行性、型付きコマンド DSL、および検証を備えたプロダクション品質のシェルスクリプト。"
 locale: "ja"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "a3f074e93c2d0ec4"
+canonicalSha256: "9ded5bfbd692ab14"
 slug: "/ja/docs/cookbook/shell-scripting"
 ---
 
@@ -90,7 +90,7 @@ async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
         cause:   f"{e}",
     })?;
     let count = match &value {
-        JsonValue.JsonObject(fields) => match fields.get(&"items".to_text()) {
+        JsonValue.JsonObject(fields) => match fields.get("items") {
             Maybe.Some(JsonValue.JsonArray(items)) => items.len(),
             _ => 0,
         },
@@ -143,9 +143,9 @@ stream.for_each(|line| {
 ```verum
 let token = CancellationToken.with_timeout(d#"30s");
 match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
-    Ok(r)  => print(r.text()),
-    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
-    Err(e) => die(&f"{e}", 1),
+    Result.Ok(r)  => print(r.text()),
+    Result.Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
+    Result.Err(e) => die(&f"{e}", 1),
 }
 ```
 
@@ -169,8 +169,8 @@ let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
 ```verum
 let url = GitUrl.parse("https://github.com/user/repo.git".into())?;
 git(GitCmd.Clone {
-    url, dest: Some(PathBuf.from("/tmp/work")),
-    depth: Some(1), branch: Some(GitBranch.parse("main".into())?),
+    url, dest: Maybe.Some(PathBuf.from("/tmp/work")),
+    depth: Maybe.Some(1), branch: Maybe.Some(GitBranch.parse("main".into())?),
     recurse_submodules: false,
 }).await?;
 ```
@@ -190,24 +190,24 @@ docker(DockerCmd.Run {
     env: [("PORT".into(), "8080".into())],
     volumes: [VolumeMount.rw(PathBuf.from("/data"), PathBuf.from("/app/data"))],
     ports: [PortMapping.tcp(8080, 8080)],
-    rm: true, detach: true, name: Some("api".into()),
+    rm: true, detach: true, name: Maybe.Some("api".into()),
 }).await?;
 ```
 
 ### Kubectl {#kubectl}
 
-kubectl DSL はリソース種別でパラメータ化されているため、意味的に整合しない呼び出しは型チェックを通りません。
+kubectl DSL は `KubeResource` マーカー型（`Pod`、`Deployment`、`K8sService`、`ConfigMap`、`Secret`、`Namespace`）でパラメータ化されており、これがリソース名詞とケイパビリティフラグ（`supports_logs()`、`supports_exec()`）を提供します：
 
 ```verum
 let cmd: KubectlCmd<Pod> = KubectlCmd.Logs {
     pod: KubeName.parse("api-7d9f-xyz".into())?,
-    namespace: Some(KubeNamespace.parse("default".into())?),
-    container: None, follow: true, tail: Some(100), since: None,
+    namespace: Maybe.Some(KubeNamespace.parse("default".into())?),
+    container: Maybe.None, follow: true, tail: Maybe.Some(100), since: Maybe.None,
 };
 kubectl(cmd).await?;
-
-// KubectlCmd<ConfigMap> は .Logs をサポートしていないため、型エラーになります。
 ```
+
+`KubectlCmd.Logs` または `KubectlCmd.Exec` をレンダリングする際、`render()` は実行時に `R.supports_logs()` と `R.supports_exec()` を検査し、その操作をサポートしないリソース（たとえば `KubectlCmd<ConfigMap>.Logs`）に対して呼び出された場合はパニックします。
 
 ## 組み込み関数（プロセス生成なし） {#built-ins-no-spawning}
 
@@ -306,24 +306,44 @@ fn load_shell_policy() -> Result<ShellContext, ShellError> {
 }
 ```
 
-## テスタビリティ — モックコンテキスト {#testability-mock-context}
+## スコープ付き `ShellContext` とモックによるテスト {#scoped-shellcontext-and-testing-with-mocks}
 
-実際のプロセスを起動せずにシェルロジックをテストするため、`ShellContext.mock([...])` で固定応答を構築します。
+`core.shell.context` は、`sh`、`sh_check`、`run`、`sh_with_cancel`、`run_with_cancel`、および `sh#"..."` リテラルによって自動的に読み取られる `ShellContext` 値（作業ディレクトリ、追加的環境変数上書き、シェル方言、パーミッション、および `MockLayer`）のスレッドセーフなスタックを管理します：
+
+- **同期スコープ**: `with_shell_context(ctx, || { ... })` は `ctx` をプッシュし、クロージャを実行して、リターンまたはアンワインド時に以前のコンテキストを復元します。
+- **RAII ガード（`async fn` に最適）**: `let _guard = ShellContextGuard.enter(ctx);` は `ctx` をプッシュし、`_guard` がドロップされたとき（または `guard.release()` によって早期に）自動的にポップします。アクティブなスナップショットはいつでも `current_shell_context()` で読み取れます。
+- **明示的な呼び出し単位ディスパッチャ**: `run_in(&ctx, program, args)`、`sh_in(&ctx, &cmd)`、`sh_check_in(&ctx, &cmd)`、`run_with_cancel_in`、`sh_with_cancel_in`、および `ShellCommand.{run_in, run_check_in}` は、環境スタックに触れることなく明示的な `&ShellContext` の下で実行されるため、`nursery` 内の並行タスクに最適です。
+- **バインドされた `Executor`**: `Executor.new().with_context(ctx)` は `ShellContext` をエグゼキュータのタイムアウト、リトライ、およびキャンセルパイプラインに直接アタッチします。
+
+実際のプロセスを起動せずにシェルロジックを独立してテストするには、固定応答 `ShellContext.mock([...])` を構築します：
 
 ```verum
 @test
-fn mock_context_records_responses() {
+async fn mock_context_intercepts_commands() {
     let ctx = ShellContext.mock([
-        MockResponse.success("kubectl apply".into(), "created".into()),
-        MockResponse.success("kubectl rollout".into(), "rolled out".into()),
+        MockResponse.success("kubectl apply -f deploy.yaml".into(), "created".into()),
+        MockResponse.success("kubectl rollout status".into(), "rolled out".into()),
     ]);
-    // テスト対象のヘルパーへ `ctx` を明示的に渡します。
-    // `provide ShellContext = ctx` は `core.shell.exec` の
-    // `sh()` / `sh_check()` ディスパッチにはまだ接続されていません。
+
+    // 1. RAII ガードによるスコープ付き環境コンテキスト（sh#"..." / sh_check をインターセプト）:
+    {
+        let _guard = ShellContextGuard.enter(ctx.clone());
+        let out = sh#"kubectl apply -f deploy.yaml".run_check().await.unwrap();
+        assert_eq(out.text(), "created");
+    }
+
+    // 2. 明示的な呼び出し単位ディスパッチ（環境変更なし）:
+    let direct = sh_check_in(&ctx, &"kubectl rollout status").await.unwrap();
+    assert_eq(direct.text(), "rolled out");
+
+    // 3. モックコンテキストにバインドされた Executor:
+    let exec = Executor.new().with_context(ctx);
+    let via_exec = exec.sh(&"kubectl apply -f deploy.yaml").await.unwrap();
+    assert_eq(via_exec.text(), "created");
 }
 ```
 
-現在の `ShellContext` ディスパッチの制限については [stdlib → shell（`MockLayer`）](../stdlib/shell.md#8-mocklayer-testable-shell-scripts) を参照してください。
+`PermissionSet.deny_all()` と組み合わされた厳格な空モックレイヤーには `ShellContext.for_tests()` を使用し、`current_shell_context()` から変更済みコンテキストを派生させるには `cd(&path)` / `set_env(&key, &val)` を使用してください。マッチングの優先順位（完全一致 → 部分文字列 → `"*"` ワイルドカード）および `recorded_calls()` については、[stdlib → shell（`MockLayer`）](../stdlib/shell.md#8-mocklayer-testable-shell-scripts) を参照してください。
 
 ## 関連項目 {#see-also}
 

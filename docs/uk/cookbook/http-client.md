@@ -3,7 +3,7 @@ title: "HTTP-клієнт"
 description: "Виконання типізованих GET/POST-запитів із Http1Client, TLS, заголовками та повторними спробами."
 locale: "uk"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "6dd0d6bcf90ef462"
+canonicalSha256: "358a77e28c90cf83"
 slug: "/uk/docs/cookbook/http-client"
 ---
 
@@ -247,7 +247,7 @@ type MockHttp is {
 implement HttpClient for MockHttp {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let (_method, url, _ver, _headers, _body) = request.into_parts();
-        match self.responses.get(&url) {
+        match self.responses.get(url.clone()) {
             Maybe.Some(resp) => Result.Ok(resp.clone()),
             Maybe.None => Result.Err(HttpError.InvalidResponse(f"unmocked URL: {url}")),
         }

@@ -5,7 +5,7 @@ description: "Cliente Redis multipropósito en Ring 5 — códec RESP2/RESP3, cl
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/redis"
-canonicalSha256: "f37a04cbb98100be"
+canonicalSha256: "5ba8be8de5d2cf77"
 slug: "/es/docs/stdlib/redis"
 ---
 
@@ -96,7 +96,7 @@ Cada llamada a `exec`, `exec_bytes` o `exec_pipeline` adquiere un permiso del se
 
 ### `RedisError` {#rediserror}
 
-`RedisError` implementa `Display` y `Debug`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` y `Backend(Text)`.
+`RedisError` implementa `Display`, `Debug`, `PartialEq` y `Eq`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` y `Backend(Text)`.
 
 ## Comandos tipados (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
@@ -299,7 +299,7 @@ Los cinco auxiliares son `async` y se reexportan en `core.redis`:
 
 - **Codificación:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Decodificación:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, y `Cursor.remaining_bytes(&self) -> List<Byte>`. Limita la profundidad de anidamiento a 64 y las cadenas masivas (*bulk strings*) a 512 MiB.
-- **`RespError` (8 variantes, `Display` + `Debug`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 variantes, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Estado {#status}
 

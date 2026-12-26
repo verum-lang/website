@@ -1,65 +1,92 @@
 ---
-title: "Aufgabenplanung mit `Interval`"
-description: "Tick-basiertes Scheduling, Cron-ähnliche Wiederholung und Jitter."
+title: "Aufgabenplanung mit Intervallen und Cron"
+description: "Periodische Timer (TimerInterval, Interval, AsyncInterval), Cron-Zeitpläne, Jitter und Deadline-Heaps."
 locale: "de"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "29ff9edf99ca477d"
+canonicalSha256: "5f8517aacdabf1b1"
 slug: "/de/docs/cookbook/scheduler"
 ---
 
-# Scheduling mit `Interval` {#scheduling-with-interval}
+# Aufgabenplanung mit Intervallen und Cron {#scheduling-work-with-intervals-and-cron}
 
-Periodische Aufgaben — Heartbeats, Polling, Metrik-Flushes — bauen auf
-`Interval` auf.
+Periodische Aufgaben — Heartbeats, Polling, Metrik-Flushes und kalenderartige
+Zeitpläne — bauen auf drei Timer-Primitiven in `core.async` sowie
+5-stelligen POSIX-Cron-Ausdrücken in `core.time.cron` auf:
 
-### Einfache Tick-Schleife {#basic-tick-loop}
+| Primitiv | Modul | Tick-API | Einsatzbereich |
+|---|---|---|---|
+| `TimerInterval` | `core.async.timer` | `async fn tick(&mut self) -> Instant` | Asynchrone Schleifen und `select`-Zweige. |
+| `Interval` | `core.async.interval` | `fn tick(&mut self) -> Int` (blockierend) | Dedizierte Threads oder blockierende Schleifen, die verpasste Perioden prüfen. |
+| `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>` (`interval(period)`) | Stream-Pipelines (`StreamExt`-Kombinatoren). |
+| `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | Wiederkehrende Zeitpläne nach Wanduhrzeit. |
+
+### Einfache asynchrone Tick-Schleife {#basic-async-tick-loop}
+
+Verwenden Sie `TimerInterval` (`core.async.timer`, ebenfalls re-exportiert von
+`core.async`) für nicht-blockierende periodische Schleifen:
 
 ```verum
-mount core.async.*;
-mount core.time.*;
+mount core.async.timer.TimerInterval;
+mount core.context.standard.Logger;
+mount core.time.Instant;
 
 async fn heartbeat() using [Logger] {
-    let mut ticker = Interval.new(1.secs());
+    let mut ticker = TimerInterval.new(1.secs());
     loop {
-        ticker.tick().await;
-        Logger.info(&"still alive");
+        let _fired_at: Instant = ticker.tick().await;
+        Logger.info("still alive");
     }
 }
 ```
 
-`ticker.tick().await` gibt ein `Instant` zurück — den Zeitpunkt, zu dem
-der Tick ausgelöst wurde. Das Intervall ist präzise: Wenn `tick().await`
-50 ms verspätet ist, feuert der nächste Tick dennoch planmäßig (nicht
-50 ms später).
+`TimerInterval.tick().await` liefert die `Instant`-Frist zurück, zu der der
+Tick ausgelöst hat, und verschiebt die nächste Frist um `period`. Verwenden Sie
+`TimerInterval.immediate(period)`, wenn der erste Tick sofort auslösen soll,
+und `ticker.reset()`, um den Takt ab sofort neu zu starten.
 
-### „Verpasste Ticks nachholen“-Verhalten {#catch-up-on-missed-ticks-behaviour}
+### Umgang mit verpassten Ticks (blockierendes `Interval`) {#handling-missed-ticks-blocking-interval}
 
-`Interval` (`core.async.interval`) stellt `Interval.new(period)`,
-`Interval.immediate(period)`, `tick()`, `period()` und `reset()` bereit. Es
-gibt keinen konfigurierbaren Setter für verpasste Ticks
-(`set_missed_tick_behavior` existiert nicht). Stattdessen meldet `tick()`, wie
-viele Perioden seit dem vorherigen Tick vergangen sind — `1` bei rechtzeitigem
-Aufruf oder mehr als `1` bei Rückstand — sodass der Aufrufer direkt entscheiden
-kann, den Rückstand zu überspringen, jede verpasste Periode nachzuholen oder
-den Takt ab sofort neu zu starten:
+Wenn Sie einen dedizierten blockierenden Thread ausführen — oder genau wissen
+müssen, wie viele Perioden vergangen sind, während die Schleife beschäftigt war
+—, verwenden Sie das blockierende `Interval` aus `core.async.interval`. Dessen
+`tick()` arbeitet synchron und gibt die Anzahl verstrichener Perioden (`Int`)
+zurück: `1` bei pünktlicher Ausführung, oder größer als `1`, wenn der Aufrufer
+in Rückstand geraten ist.
+
+Es gibt keinen Setter `set_missed_tick_behavior`; der Aufrufer entscheidet
+direkt, ob ein Rückstau übersprungen wird, jede verpasste Periode nachgeholt
+wird oder der Takt mit `reset()` neu gestartet wird:
 
 ```verum
-let mut ticker = Interval.new(100.millis());
-let elapsed = ticker.tick();    // 1 im Takt, >1 im Rückstand
-if elapsed > 1 {
-    // Rückstand überspringen (einmal verarbeiten), `elapsed` Ticks für
-    // Event-Sourcing nachholen oder den Zeitplan ab sofort neu starten:
-    ticker.reset();
+mount core.async.interval.Interval;
+
+fn run_blocking_poller() {
+    let mut ticker = Interval.new(100.millis());
+    loop {
+        let elapsed = ticker.tick();    // 1 wenn pünktlich, >1 bei Rückstand
+        if elapsed > 1 {
+            // Rückstau überspringen (einmal behandeln), `elapsed` Ticks in einer Schleife
+            // für Event-Sourcing nachholen oder den Zeitplan ab sofort neu starten:
+            ticker.reset();
+        }
+        poll_once();
+    }
 }
 ```
+
+Für Stream-Kombinatoren liefert `core.async.interval.{interval, interval_ms}`
+ein `AsyncInterval`, das `Stream<Item = ()>` implementiert.
 
 ### Mehrere Zeitpläne nebenläufig ausführen {#running-several-schedules-concurrently}
 
 ```verum
+mount core.async.timer.TimerInterval;
+mount core.context.standard.Logger;
+
 async fn scheduler() using [Logger] {
-    let mut fast = Interval.new(500.millis());
-    let mut slow = Interval.new(10.secs());
-    let mut hourly = Interval.new(1.hours());
+    let mut fast = TimerInterval.new(500.millis());
+    let mut slow = TimerInterval.new(10.secs());
+    let mut hourly = TimerInterval.new(1.hours());
 
     loop {
         select {
@@ -71,15 +98,20 @@ async fn scheduler() using [Logger] {
 }
 ```
 
-### Mit Stopp-Signal {#with-stop-signal}
+### Mit Stopp-Signal {#with-a-stop-signal}
 
 ```verum
+mount core.async.timer.{TimerInterval, sleep};
+mount core.base.memory.Shared;
+mount core.context.standard.Logger;
+mount core.sync.{AtomicBool, MemoryOrdering};
+
 async fn run_until_stop(stop: Shared<AtomicBool>) using [Logger] {
-    let mut ticker = Interval.new(1.secs());
-    while !stop.load(MemoryOrdering.Acquire) {
+    let mut ticker = TimerInterval.new(1.secs());
+    while !stop.get().load(MemoryOrdering.Acquire) {
         select {
-            _ = ticker.tick().await => do_work().await,
-            _ = sleep(50.millis()).await => continue,     // schnelle Prüfung des Flags
+            _ = ticker.tick().await      => do_work().await,
+            _ = sleep(50.millis()).await => continue,   // schnelle Prüfung des Flags
         }
     }
 }
@@ -87,78 +119,120 @@ async fn run_until_stop(stop: Shared<AtomicBool>) using [Logger] {
 
 ### Timer mit Jitter {#jittered-timers}
 
-Thundering Herds (viele Clients, die exakt im selben Moment neu laden)
-schaden nachgelagerten Servern. Fügen Sie Jitter hinzu:
+Thundering Herds (viele Clients, die gleichzeitig neu laden) überlasten
+nachgelagerte Server. Fügen Sie zufälligen Jitter um das Basisintervall hinzu:
 
 ```verum
+mount core.async.timer.sleep;
+mount core.context.standard.{Logger, Random};
+
 async fn reload_with_jitter() using [Logger, Random] {
-    let base = 30.secs();
     loop {
-        // ±5 Sekunden Jitter
-        let jitter_ms = Random.int_range(-5000, 5000);
-        sleep(base + jitter_ms.millis()).await;   // `millis`, nicht `milliseconds`
+        // 30s ± 5s Jitter
+        let delay_ms = 30_000 + Random.int_range(-5_000, 5_000);
+        sleep(delay_ms.millis()).await;
         reload_config().await;
     }
 }
 ```
 
-### Cron-ähnliche Wiederholung {#cron-like-recurrence}
+### Cron-Zeitpläne {#cron-schedules}
 
-Die Standardbibliothek liefert keinen vollständigen Cron-Parser aus, aber
-für einfache Fälle gilt:
+`core.time.cron` (ebenfalls aus `core.time` re-exportiert) bietet einen
+5-stelligen POSIX-Cron-Parser und -Auswerter (`CronExpr`, `CronError`). Die
+Felder lauten `minute hour day-of-month month day-of-week` und unterstützen `*`,
+Literale, `a-b`, `a-b/s`, `*/s`, kommagetrennte Listen,
+groß-/kleinschreibungsunabhängiges `JAN..DEC` und `SUN..SAT` sowie die
+Standard-Vixie-Cron-ODER-Semantik, wenn sowohl Tag des Monats als auch
+Wochentag eingeschränkt sind.
 
 ```verum
-/// Führt `task` jeden Tag um HH:MM (Ortszeit) aus.
-async fn daily_at(hour: Int, minute: Int, task: fn() -> Future<()>)
+mount core.async.future.Future;
+mount core.async.timer.sleep;
+mount core.context.standard.Clock;
+mount core.time.{CronError, CronExpr, Duration};
+
+/// Führt `task` bei jedem Auslösen eines 5-stelligen UTC-Cron-Ausdrucks aus.
+async fn run_cron<F: Future<Output = ()>>(
+    spec: &Text,
+    task: fn() -> F,
+) -> Result<(), CronError>
     using [Clock]
 {
+    let cron = CronExpr.parse(spec)?;
     loop {
-        // `SystemTime` bietet UNIX_EPOCH / checked_add / checked_sub /
-        // duration_since / duration_since_epoch / elapsed /
-        // from_timestamp / from_timestamp_millis / now / timestamp /
-        // timestamp_millis / timestamp_nanos. Es gibt kein `next_at`,
-        // und `core/time` liefert gar keinen Kalendertyp aus — kein `Date`,
-        // kein `DateTime` — daher ist „das nächste HH:MM“ eine Arithmetik,
-        // die Sie selbst auf der Epoch-Sekunde ausführen, einschließlich
-        // der Fragen zu lokalem Offset und Sommerzeit, die Ihnen die
-        // Standardbibliothek nicht abnimmt.
-        let now  = Clock.system_time();
-        let secs = now.timestamp();
-        let today_midnight = secs - (secs % 86_400);          // UTC
-        let mut target = today_midnight + hour * 3600 + minute * 60;
-        if target <= secs { target = target + 86_400; }
-        let wait = Duration.secs(target - secs);
-        sleep(wait).await;
+        let now_unix = Clock.system_time().timestamp();
+        let next_unix = cron.next_after_unix(now_unix)?;
+        let wait_secs = next_unix - now_unix;
+        if wait_secs > 0 {
+            sleep(Duration.secs(wait_secs)).await;
+        }
         task().await;
+    }
+}
+
+// Beispiel: alle 5 Minuten während der Geschäftszeiten unter der Woche (UTC)
+// run_cron(&"*/5 8-18 * * MON-FRI", || sync_metrics()).await?;
+```
+
+`next_after_unix` zerlegt Unix-Sekunden in UTC ohne Abfragen einer
+Zeitzonendatenbank; verschieben Sie `after_unix` um Ihren lokalen UTC-Versatz,
+wenn Ihr Zeitplan in Ortszeit definiert ist. `core.time` liefert außerdem
+`Rfc3339Time` (`core.time.rfc3339`) zum Parsen und Formatieren von
+ISO-8601-/RFC-3339-Zeitstempeln sowie `core.time.julian` für
+julianische Kalenderarithmetik.
+
+### Hochpräzises Scheduling {#high-precision-scheduling}
+
+Für Fristen im Sub-Millisekundenbereich ist die Timer-Auflösung des
+Betriebssystems zu grob. Verwenden Sie eine auf `Instant` basierende
+Spin-Schleife in kurzen Bursts:
+
+```verum
+mount core.intrinsics.platform.spin_hint;
+mount core.time.Instant;
+
+fn spin_until(deadline: Instant) {
+    while Instant.now() < deadline {
+        spin_hint();
     }
 }
 ```
 
-### Hochpräzises Scheduling {#high-precision-scheduling}
+Führen Sie eine Spin-Schleife niemals auf einem gemeinsam genutzten Worker des
+asynchronen Executors aus — sie hungert andere Tasks aus. Lagern Sie sie über
+`core.async.task.spawn_blocking` auf einen dedizierten Thread aus.
 
-Für Sub-Millisekunden-Scheduling ist `Interval` nicht ideal — wegen der
-Auflösung der OS-Timer. Verwenden Sie `Instant`-basierte Spin-Schleifen in
-kurzen Bursts:
+### Viele unabhängige Deadlines verwalten {#managing-many-independent-deadlines}
+
+Wenn ein einzelner Scheduler Hunderte oder Tausende unabhängiger Fristen
+verfolgt (wie Verbindungs-Timeouts oder Retry-Warteschlangen), speichern Sie
+`(deadline, id)`-Paare in einem Min-Heap über
+`core.collections.heap.{BinaryHeap, Reverse}` und aktivieren Sie einen einzigen
+`sleep_until` für den frühesten Eintrag:
 
 ```verum
-fn spin_until(deadline: Instant) {
-    while Instant.now() < deadline { spin_hint(); }
+mount core.async.timer.sleep_until;
+mount core.collections.heap.{BinaryHeap, Reverse};
+mount core.time.Instant;
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
+    while let Maybe.Some(Reverse((deadline, task_id))) = queue.pop() {
+        sleep_until(deadline).await;
+        fire_timeout(task_id).await;
+    }
 }
 ```
 
-Tun Sie dies nicht auf einem geteilten Executor — es blockiert den Worker.
-Reservieren Sie dafür einen eigenen Thread (`spawn_blocking`).
-
-### Timer-Wheels {#timer-wheels}
-
-Wenn Sie tausende unabhängige Deadlines benötigen (z. B.
-TCP-Retransmission-Timer), siehe `time.TimerWheel` (auf
-Bibliotheksebene): O(1)-Einfügen und -Ablaufen statt O(n) pro Timer.
+Das Einfügen einer neuen Deadline und das Entnehmen der als Nächstes fälligen
+Deadline laufen beide in `O(log n)`, ohne für jeden ausstehenden Eintrag einen
+eigenen Timer-Task zu starten.
 
 ### Siehe auch {#see-also}
 
-- **[time](/de/docs/stdlib/time)** — `Duration`, `Instant`, `Interval`.
-- **[async → Timer](/de/docs/stdlib/async#timers)** — `sleep`,
-  `timeout` usw.
-- **[Nursery](/de/docs/cookbook/nursery)** — falls Ihr Zeitplan Tasks
-  spawnt.
+- **[time](/de/docs/stdlib/time)** — `Duration`, `Instant`, `SystemTime`,
+  `CronExpr`, `Rfc3339Time`.
+- **[async → timer](/de/docs/stdlib/async#timers)** — `sleep`,
+  `sleep_until`, `timeout`, `TimerInterval`, `Debounce`, `Throttle`.
+- **[Nursery](/de/docs/cookbook/nursery)** — wenn Ihr Zeitplan Kind-Tasks
+  startet.

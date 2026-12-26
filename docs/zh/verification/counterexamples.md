@@ -4,7 +4,7 @@ title: 反例
 description: "Verum 文档：反例。"
 locale: "zh"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "76b8e2785694fa44"
+canonicalSha256: "4495b3ac34eb2716"
 slug: "/zh/docs/verification/counterexamples"
 ---
 
@@ -18,17 +18,15 @@ slug: "/zh/docs/verification/counterexamples"
 
 ## 1. 何时生成反例 {#1-when-a-counterexample-is-emitted}
 
-以下策略在验证失败时均会生成反例：
-
-| 策略         | 失败时是否生成反例？                                                     |
-|--------------|--------------------------------------------------------------------------|
-| `Runtime`    | 否 —— 运行时断言会直接带着违规值触发 panic。                             |
-| `Static`     | 是 —— 产生带有反例的构建错误。                                           |
-| `Formal`     | 是 —— 产生带有反例的构建错误。                                           |
-| `Fast`       | 是 —— 但跳过最小化阶段（以保持较短的构建时间）。                         |
-| `Thorough`   | 是 —— 启用最小化与假设约简（hypothesis-reduction）阶段。                 |
-| `Certified`  | 是 —— 启用最小化，并附带说明哪些后端达成一致的注释。                     |
-| `Synthesize` | 综合器不返回候选实现；此处的“反例”指不存在闭式函数体的一类输入。         |
+| 策略 | 失败时是否生成求解器反例？ |
+|---|---|
+| `runtime` | 否 —— 运行时断言会在执行期间直接带着违规值触发 panic。 |
+| `static` | 无 SMT 模型 —— 不调用求解器，直接报告语法/数据流诊断信息。 |
+| `fast` / `complexity_typed` / `formal` | 是 —— 当求解器对取反后的目标返回 `sat` 时，`verum verify` 报告提取出的反例。 |
+| `proof` | 无 SMT 模型，除非某条策略委派给了 SMT；策略失败会报告失败的策略和剩余目标。 |
+| `thorough` / `reliable` / `certified` | 是 —— 在 `sat` 时报告提取出的反例（并标记任何交叉验证分歧）。 |
+| `coherent_static` / `coherent_runtime` / `coherent` | 在经 SMT 消解的 α-义务上生成；ε-监视器 / 一致性失败会报告其自身的一致性诊断信息。 |
+| `synthesize` | 无反例模型；综合器会在没有候选函数体满足规约时报告失败。 |
 
 返回 `unknown`（求解器超时或达到资源限制）的验证义务**不会**生成反例——求解器未能作出判定，因此未构造出违规实例。`unknown` 结果会通过专门的诊断信息单独报告，以将其与 `sat` 区分开来。
 
@@ -36,112 +34,63 @@ slug: "/zh/docs/verification/counterexamples"
 
 ## 2. 反例剖析 {#2-anatomy-of-a-counterexample}
 
-在 `--counterexample=full` 下，一个完整的反例包含以下部分：
+当 `verum verify` 遇到可证伪的契约或安全验证义务时，会通过 `CounterExample::format_with_suggestions` 渲染提取出的模型：
 
 ```text
-error<E500>: contract violation — ensures clause failed
-  --> core/math/arith.vr:42:5
-   |
-40 | fn safe_div(a: Int, b: Int) -> Int
-41 |     requires b != 0
-42 |     ensures result == a / b
-   |     ^^^^^^^^^^^^^^^^^^^^^^^ this ensures clause is falsifiable
-43 | {
-44 |     a / b
-45 | }
-   |
-
 Counterexample:
-    a = -3
-    b = 2
-    result = -1   (expected: -2 for floor division, got -1 for truncation)
+  b = 0
 
-Contradiction:
-    a / b computes via truncation: -3 / 2 == -1
-    The ensures clause reads a / b symbolically as floor: -3 / 2 == -2
-    The two disagree at negative dividends.
+Violates: divisor is non-zero (division by zero)
 
-Source chain:
-    - `result == a / b`   at line 42:13 (ensures clause)
-    - body evaluates `a / b` via Int.div(a, b)  at line 44
-    - Int.div is truncating; floor_div available as separate intrinsic
-
-Suggested fixes:
-  1. Use `a.floor_div(b)` if you meant floor division.
-  2. Weaken the ensures to `a / b == result && (a < 0 && b > 0 ⇒ result * b >= a)`.
-  3. Extract a pure helper that models truncation correctly, so it
-     reflects.
-
-help: run `verum verify --counterexample=minimal core/math/arith.vr`
-      for the single-page version without source-chain detail.
+Suggestions:
+  • Add precondition: requires b != 0
 ```
 
-这四个字段（自由变量赋值、矛盾点、源码链路、修复建议）由流水线的不同阶段按顺序生成；实现路径见 §4。
+每个渲染后的反例最多包含三个区块：
+
+1. **变量赋值（`Counterexample:`）** —— 从求解器模型中提取并排序的 `name = value` 对（当被违反的验证义务仅包含常量时省略）。
+2. **违反的约束（`Violates:`）** —— 被该模型证伪的验证义务文本。
+3. **修复建议（`Suggestions:`）** —— 基于违反的约束与赋值推导出的可选通俗语言修复建议。
 
 ---
 
-## 3. 模式 {#3-modes}
+## 3. CLI 与 JSON 报告 {#3-cli-and-json-reporting}
 
-### 3.1 `none` {#3-1-none}
+`verum verify` 在失败时会直接于终端报告中打印反例（退出码为 `105`）。若要在 CI 仪表盘或编辑器集成中捕获相同的机器可读 JSON 结果，可在验证文件时传入 `--export <PATH>`：
 
-禁止打印反例；仍会触发错误报告。适用于单独收集产物（artefacts）的 CI 流水线。
-
-### 3.2 `minimal`（`Fast` 模式下的默认值） {#3-2-minimal-default-in-fast}
-
-仅包含自由变量赋值。每个变量占一至两行：
-
-```text
-Counterexample:
-    a = -3, b = 2, result = -1
+```bash
+verum verify src/arith.vr --function quotient --export report.json
 ```
 
-### 3.3 `standard`（`Static`、`Formal` 模式下的默认值） {#3-3-standard-default-in-static-formal}
-
-自由变量赋值 + 一行矛盾陈述。不包含源码链路，也不包含修复建议。
-
-### 3.4 `full`（`Thorough`、`Certified` 模式下的默认值） {#3-4-full-default-in-thorough-certified}
-
-包含 §2 中展示的全部四个字段。
-
-### 3.5 `json` {#3-5-json}
-
-机器可读格式。其结构跨版本保持稳定（带模式版本号）。适用于 IDE 集成与 CI 仪表盘。
+`results[]` 中的每个失败条目都会在其 `counterexample` 文本字段中携带渲染后的模型：
 
 ```json
 {
-  "schema_version": 1,
-  "file": "core/math/arith.vr",
-  "span": { "start": { "line": 42, "col": 5 }, "end": { "line": 42, "col": 28 } },
-  "clause": "ensures",
-  "assignments": [
-    { "name": "a", "value": -3, "type": "Int" },
-    { "name": "b", "value": 2, "type": "Int" },
-    { "name": "result", "value": -1, "type": "Int" }
-  ],
-  "contradiction": "a / b computes via truncation; ensures reads a / b as floor division",
-  "source_chain": [
-    { "file": "core/math/arith.vr", "line": 42, "col": 13, "reason": "ensures clause body" },
-    { "file": "core/math/arith.vr", "line": 44, "col": 5,  "reason": "body evaluates via Int.div" }
-  ],
-  "suggested_fixes": [ "use .floor_div", "weaken ensures", "extract a pure helper" ]
+  "function": "quotient",
+  "status": "failed",
+  "counterexample": "Counterexample:\n  b = 0\n\nViolates: divisor is non-zero (division by zero)\n"
 }
 ```
+
+`inconclusive` 或 `timeout` 条目不携带反例，因为求解器未生成证伪模型。完整的 `--export` 报告模式参见 [CLI 工作流](./cli-workflow.md)。
+
+在 Rust 库层（`verum_smt::counterexample`），调用方可以直接检查 `CounterExample` 上的结构化字段（`assignments: Map<Text, CounterExampleValue>`、`description: Text`、`violated_constraint: Text`），并通过 `FailureCategory::meta()` 对运行时安全违例进行分类。
 
 ---
 
 ## 4. 提取流水线 {#4-extraction-pipeline}
 
-反例通过三个步骤构建完成。本节涉及的所有内容均位于 `verum_smt::counterexample`。
+反例在 `verum_smt::counterexample` 中分五个阶段构建。
 
-### 4.1 第 1 步与第 2 步 — 模型提取与命名 {#4-1-steps-1-and-2-model-extraction-and-naming}
+### 4.1 模型提取与命名 {#4-1-model-extraction-and-naming}
 
-当 SMT 层返回 `sat` 时，`CounterExampleExtractor::new` 接收求解器的模型，并由 `extract(var_names, constraint)` 对其遍历一次，保留声明名称与所请求变量之一匹配的常量，并将每个解释值转换为 `CounterExampleValue`（`Int`、`Bool`、`Float`、`Text`、数组）。
+当 SMT 层返回 `sat` 时，`CounterExampleExtractor::new` 接收求解器的模型，并由 `extract(var_names, constraint)` 对其遍历一次，保留声明名称与所请求变量之一匹配的常量，并将每个解释值转换为 `CounterExampleValue`（`Int`、`Bool`、`Float`、`Text`、`Array`、`Record` 或 `Unknown`）。
 
 提取与命名是**同一个遍历阶段**，而非两个独立阶段：`extract_value` 直接**按变量的 Verum 名称**在模型声明中查找常量，因此不存在需要回译的单独原始阶段。
 
 实现位置：`verum_smt::counterexample::CounterExampleExtractor` —— 先调用 `new(&model)`，再调用 `extract(&var_names, constraint)`。
 
-### 4.2 第 3 步 — 矛盾行 {#4-2-step-3-the-contradiction-line}
+### 4.2 描述格式化 {#4-2-description-formatting}
 
 `CounterExample::new` 根据赋值与被违反的约束派生其 `description`：若赋值映射为空，则生成 `Constraint '<c>' is always false`；否则，描述文本会按排序后的顺序列出 `name = value` 对以及对应约束。
 
@@ -149,21 +98,21 @@ Counterexample:
 
 实现位置：`CounterExample::new`（其私有方法 `generate_description`）；由 `CounterExample::format_with_suggestions` 负责面向用户的渲染输出。
 
-### 4.4 第 4 阶段 — 最小化 {#4-4-stage-4-minimization}
+### 4.3 最小化 {#4-3-minimization}
 
 Verum 分两阶段执行最小化——一阶段纯静态处理，一阶段由求解器支撑：
 
-**阶段 4a：语法最小化**（始终启用）。这是一个无回调的纯静态阶段，会丢弃所有变量名未出现在被违反约束字符串中的赋值。SMT 求解器经常报告用户从未编写过的辅助谓词常量；语法最小化阶段会移除这些常量，使反例仅提及违反约束实际依赖的变量。
+**阶段 1：语法最小化**（始终启用）。这是一个无回调的纯静态阶段（`CounterExample::minimize_syntactic`），会丢弃所有变量名未出现在被违反约束字符串中的赋值。SMT 求解器经常报告用户从未编写过的辅助谓词常量；语法最小化阶段会移除这些常量，使反例仅提及违反约束实际依赖的变量。
 
 单词边界匹配：仅当约束中将 `x` 作为完整标识符标记（token）包含时才保留 `x` —— `xyz` 中的子串匹配**不计入**。这使裁剪器在漏报（false negatives）方面保持保守（误报代价很低——只是多保留一个未使用的变量；而漏报则是 bug——可能会隐藏一个真正相关的变量）。
 
-**阶段 4b：增量调试最小化（delta-debugging minimization）**（`CounterExampleMinimizer::minimize`，通过 `CounterExampleAnalyzer::minimize` 进入）。它接收调用方提供的 `is_failing` 谓词并逐个尝试丢弃赋值，仅当移除某个变量会导致验证义务不再失败时才保留该变量。由于重新求解发生在谓词内部，因此求解开销归属于调用方而非本阶段。
+**阶段 2：增量调试最小化（delta-debugging minimization）**（`CounterExampleMinimizer::minimize`，通过 `CounterExampleAnalyzer::minimize` 进入）。它接收调用方提供的 `is_failing` 谓词并逐个尝试丢弃赋值，仅当移除某个变量会导致验证义务不再失败时才保留该变量。由于重新求解发生在谓词内部，因此求解开销及任何单次查询超时均归属于调用方，而非 `CounterExampleMinimizer` 本身。
 
 流水线组合：`extract → minimize_syntactic → minimize`。语法阶段为增量调试阶段缩小输入域；未提供谓词的调用方仅运行语法最小化阶段（无重新求解开销）。
 
-约简是以**每个赋值（per-ASSIGNMENT）**为单位进行的（丢弃一个变量并重新测试）。变量内部的值收缩——例如将整数二分搜索趋近于零，或逐元素收缩 `List<T>`——尚未实现，且该阶段也没有设置超时限制。
+约简是以**每个赋值（per-ASSIGNMENT）**为单位进行的（丢弃一个变量并重新测试）。变量内部的值收缩——例如将整数二分搜索趋近于零，或逐元素收缩 `List<T>`——尚未实现，最小化阶段本身也没有单独的内置超时限制。
 
-### 4.5 第 4 步 — 修复建议 {#4-5-step-4-suggestions}
+### 4.4 修复建议 {#4-4-suggestions}
 
 `verum_smt::counterexample::generate_suggestions(counterexample, constraint)` 读取**约束文本**及赋值，并给出通俗语言的建议。它当前包含的规则有：
 
@@ -176,7 +125,7 @@ Verum 分两阶段执行最小化——一阶段纯静态处理，一阶段由�
 
 规则库是一个基于约束字符串的固定 `if` 链，并非插件接口，也不由 AST 驱动；不存在可扩展的规则模块。
 
-### 4.6 失败类别分类 {#4-6-failure-category-classification}
+### 4.5 失败类别分类 {#4-5-failure-category-classification}
 
 每个反例都携带一个结构化的 `FailureCategory` 标签，用于对运行时安全失败模式进行分类。该类别驱动 IDE 快速修复（quick-fix）分发、遥测计数器以及文档链接——消费方直接基于该类别分支处理，而非解析人类可读的矛盾字符串。
 
@@ -248,7 +197,7 @@ Source chain:
 ```text
 error<E500>: theorem proof failed
     bridge_to_n_7
-    proof required framework axiom: baez_dolan_hda::aut_o_is_g2
+    proof required framework axiom: baez_dolan.aut_o_is_g2
 
   note: the framework axiom itself was trusted;
         the failure is in the non-axiom portion of the proof.
@@ -268,7 +217,7 @@ error<E500>: theorem proof failed
 |------------------------------------|-------------------------------------------------------------------|
 | 超时                               | 使用 `--timeout 120`（或采用 `Thorough` 策略）。                  |
 | 非线性算术爆炸                     | 切换至 `--solver portfolio` 或 `--mode thorough`；或手动分解目标。  |
-| 无界量词实例化                     | 添加 `@trigger` 以辅助求解器选取匹配模式。                        |
+| 无界量词实例化                     | 限制量词域（`forall i in 0..n`），将表达式包裹在纯反射辅助函数中以使自动模式提取得到非解释头部，或使用 `have` 步骤手动分解。 |
 | 谓词未被反射                       | 检查反射警告——被跳过的条目会指明具体叶子节点。                    |
 | 处于理论组合的困难边界             | 使用 Certified 策略让两个后端并发竞争求解。                       |
 
@@ -306,9 +255,9 @@ error<E500>: theorem proof failed
 ## 9. 反例不是什么 {#9-what-counterexamples-are-not}
 
 - **不是测试。** 在反例值上运行该函数未必会导致崩溃；反例是针对*规范*的逻辑反例，而不一定是运行时崩溃。
-- **不保证是最小的。** 最小化受时间限制（默认 30 秒）。对于大型验证义务，报告出的实例仍可能可以继续约简。
+- **不保证是最小的。** 语法最小化仅丢弃未被引用的变量，而按赋值的增量调试（delta-debugging）不会将单个标量或列表值向零收缩（任何重新求解均受调用方 `--timeout` 控制）。对于大型验证义务，报告出的值仍可能可以继续约简。
 - **不是对所有其他 `x` 证明 `P(x)`。** 反例仅证明 `¬∀ P`，即存在一个证伪实例。它**并不**意味着“几乎所有输入都会证伪该命题”。
-- **跨求解器版本不稳定。** 对于同一个可满足（非不可满足）查询，不同的求解器适配器可能挑选出不同的模型；报告的反例是在组合竞争中率先返回的那个模型。
+- **跨求解器版本不稳定。** 对于同一个可满足（`sat`）的可证伪查询，不同的求解器适配器可能挑选出不同的模型；报告的反例是在组合竞争中率先返回的那个模型。
 
 ---
 
@@ -316,7 +265,7 @@ error<E500>: theorem proof failed
 
 - **AST 级别的增量调试**：不仅最小化输入，还对程序本身进行最小化，以隔离矛盾点。
 - **反例差异对比**：当某个证明开始失败时，将新反例与最后一次已知成功的记录进行对比。
-- **反例回放**：将反例作为基于属性的测试（property-test）种子；将其接入 `cargo run` / `verum run` 在真实机器上执行。
+- **反例回放**：将反例作为基于属性的测试（property-test）种子；将其接入 `verum run` 在真实机器上执行。
 - **重度量化目标的反例**：改进 Skolem 化报告，使 `exists x` 失败时直接命名量词绑定变量，而非合成的 Skolem 常量。
 - **IDE 集成**：在 VS Code 中以行内悬停提示（hover tooltips）形式展示反例（参见 [LSP](../tooling/lsp.md)）。
 

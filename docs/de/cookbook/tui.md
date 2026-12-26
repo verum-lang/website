@@ -3,7 +3,7 @@ title: Eine einfache TUI mit der Elm-Schleife
 description: "Model / Update / View — ein interaktiver Zähler mit core.term."
 locale: "de"
 canonicalId: "cookbook/tui"
-canonicalSha256: "a7f49f744395e277"
+canonicalSha256: "855502c851096642"
 slug: "/de/docs/cookbook/tui"
 ---
 
@@ -123,8 +123,9 @@ und Bereiche werden mit `core.term.layout` aufgeteilt.
 Terminaleingaben (Tastatur, Maus, Größenänderung, Einfügen, Fokus) treffen über
 `handle_event(&self, event: Event) -> Maybe<Self.Msg>` ein. Zeit- und
 Stream-basierte Quellen nutzen `subscriptions(&self) -> Subscription<Self.Msg>`
-mit `core.term.app.subscription.interval(1.secs(), on_tick)`, `every`, `once`,
-`sub_from_stream` und `sub_batch`.
+mit `core.term.app.subscription.{interval, every, once, from_stream, batch}`
+(in `core.term.app` re-exportiert als `interval`, `every`, `once`,
+`sub_from_stream` und `sub_batch`).
 
 ### Widgets schichten {#layering-widgets}
 

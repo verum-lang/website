@@ -1,10 +1,10 @@
 ---
-title: "Аудит чесності доведень (`verum audit --proof-honesty`)"
+title: "Аудит чесності доведень"
 sidebar_position: 18
-description: "Документація Verum: Аудит чесності доведень (`verum audit --proof-honesty`)."
+description: "Класифікація аксіом, теорем, лем і наслідків верхнього рівня за формою тіла доведення за допомогою verum audit --proof-honesty."
 locale: "uk"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "60232cd4fc73be8f"
+canonicalSha256: "4033c33567865721"
 slug: "/uk/docs/verification/proof-honesty"
 ---
 
@@ -138,7 +138,7 @@ verum audit --proof-honesty --format json > honesty.json
 змінюють висновок, засновок або зв'язану змінну, і вимагайте їх відхилення.
 Синтаксичний інвентар і сертифікатний шлюз служать різним цілям.
 
-## Підвищення `@axiom` до `@theorem` {#promoting-axiom-to-theorem}
+## Підвищення `axiom` до `theorem` {#promoting-axiom-to-theorem}
 
 1. Сформулюйте оригінальне математичне твердження з його повною областю дії та припущеннями.
 2. Визначте носії та відношення, які надають цим словам формального значення.
@@ -161,7 +161,7 @@ verum audit --proof-honesty --format json > honesty.json
 Наприклад, невід'ємне поле глибини замикання не встановлює належність
 до класу семантичного замикання без доведень репрезентації та замикання.
 
-## Агрегаційні `@theorems` {#aggregator-theorems}
+## Агрегаційні оголошення `theorem` {#aggregator-theorem-declarations}
 
 Поєднання іменованих результатів вимагає перевірки точних типів і засновків
 їхніх аплікацій. Розв'язання кожної залежності у графі `apply` корисне,

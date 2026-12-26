@@ -4,659 +4,587 @@ title: DSL тактик
 description: "Документация Verum: DSL тактик."
 locale: "ru"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "2625c56638b7ed1a"
+canonicalSha256: "aee81c500cf093cf"
 slug: "/ru/docs/verification/tactic-dsl"
 ---
 
 # DSL тактик {#tactic-dsl}
 
-> Тактика — это небольшая программа, которая принимает цель доказательства
-> и порождает терм ядра либо ноль и более меньших целей. DSL тактик Verum
-> является полноправным и рефлексивным: тактики пишутся на самом Verum
-> (как `@tactic meta fn`), видят цели как данные, доступные для интроспекции,
-> и порождают значения `CoreTerm`, которые проверяет ядро.
+> Тактика — это структурированная стратегия доказательства, которая
+> преобразует или закрывает цель доказательства. DSL тактик Verum
+> встроен непосредственно в грамматику через ключевое слово `tactic`,
+> компонуется с помощью алгебраического слоя комбинаторов и поставляется со
+> стандартной библиотекой из 56 тактик в восьми тематических модулях
+> пространства имён `core.proof.tactics`.
 
-Встроенные тактики, описанные в [Доказательствах](./proofs.md), — лишь ядро
-DSL; всё, что может написать пользователь, может написать и стандартная
-библиотека. Эта страница предназначена для авторов пользовательских тактик —
-разработчиков библиотек, интеграторов фреймворков и всех, кому нужен шаблон
-доказательства, отсутствующий в стандартном наборе.
+Встроенные тактики, описанные в разделе [Доказательства](./proofs.md),
+образуют примитивы DSL; пользовательские библиотеки и стандартная
+библиотека строят стратегии более высокого уровня поверх ровно той же
+поверхности языка. Эта страница охватывает объявления пользовательских
+`tactic`, типы состояния доказательства, алгебру комбинаторов, примитивы
+метапрограммирования и структуру стандартной библиотеки.
 
-:::note
-DSL тактик композиционален на нескольких уровнях гранулярности:
-поверхностные выражения тактик (`auto; simp`), объявления `@tactic` для
-переиспользуемых именованных тактик и `@tactic meta fn` для
-метапрограммируемых тактик, которые инспектируют и преобразуют форму цели.
-Двустороннее преобразование quote/unquote структурно обеспечивается для
-пропозициональных и первопорядковых термов; более богатая цитация для
-зависимых (Π/Σ/Path) термов является естественным расширением.
+:::note{title="Поверхностные формы и граница доверия"}
+Пользовательские тактики объявляются с помощью ключевого слова `tactic`
+(`tactic name(...) { ... }`), а не атрибутами. Все тактики — встроенные,
+из стандартной библиотеки и написанные пользователем — находятся вне
+доверенной вычислительной базы Verum: любой построенный тактикой терм
+доказательства повторно проверяется в `verum_kernel`, а тактики с опорой
+на SMT остаются в рамках границы доверия решателя (`replay_smt_cert`
+возвращает `Err(KernelError.UnsupportedSmtCertificate)` вместо того, чтобы
+принимать непрозрачные трассы решателя как выводы ядра).
 :::
 
 ---
 
 ## 1. Модель выполнения {#1-the-execution-model}
 
-Тактика выполняется на **стадии 1** — стадии метапрограммирования. Она
-запускается на этапе поиска доказательства в `verum verify` после того,
-как система проверки типов разработала утверждение теоремы, и до того,
-как ядро проверит терм доказательства.
+Тактика выполняется на этапе поиска доказательства команды `verum verify`
+после того, как система проверки типов разработала утверждение теоремы,
+и до валидации терма доказательства.
 
 ```mermaid
 flowchart LR
-    A["Утверждение теоремы<br/>разработанный AST"] --> B["Оркестратор поиска доказательств"]
-    B --> C["Среда выполнения DSL тактик"]
-    C --> D{"Результат тактики"}
-    D -->|одна подцель| B
-    D -->|много подцелей| B
-    D -->|закрыта| E["Значение CoreTerm"]
-    E --> F["Валидация ядром"]
-    F --> G["Теорема принята"]
+    A["Утверждение теоремы<br/>разработанный AST"] --> B["Парсер тактик<br/>TacticExpr"]
+    B --> C["compile_tactic +<br/>tactic_laws::normalize"]
+    C --> D["Исполнитель<br/>TacticCombinator"]
+    D -->|подцели| D
+    D -->|терм доказательства| E["Валидация ядром"]
+    E --> F["Теорема проверена"]
 ```
 
-Среда выполнения тактик передаёт каждой тактике:
+Поверхностные выражения тактик (`tactic_expr` в `grammar/verum.ebnf`)
+разбираются в `verum_smt::user_tactic::TacticExpr`, компилируются во
+внутренние деревья `TacticCombinator` через `compile_tactic` и перед
+выполнением нормализуются с помощью `verum_smt::tactic_laws::normalize()`.
 
-- **Цель.** Текущее обязательство доказательства: `Proposition` и список
-  допущений `Hypothesis`.
-- **Контекст.** Сведения об области видимости — параметры типов в области
-  видимости, доступные отражённые предикаты, перечислимые аксиомы
-  фреймворков.
-- **Кэш.** Таблицу мемоизации для ранее доказанных подцелей (в пределах
-  данного поиска доказательства).
+На уровне стандартной библиотеки Verum (`core.math.tactics`) выполнение
+тактик моделируется через `ProofState` и `TacticResult`:
 
-Тактика возвращает один из четырёх исходов:
-
-| Исход | Семантика |
-|-------|-----------|
-| `Closed(ct)` | Тактика нашла доказательство. `ct` — это `CoreTerm`, который проверяет ядро. |
-| `Subgoals(g)` | Тактика разложила цель на ноль или более подцелей. |
-| `Unknown` | Тактика неприменима к этой цели. Пробовать следующую. |
-| `Failed(r)` | Тактика применима, но не может продолжить. `r` — диагностическое сообщение. |
+| Вариант | Семантика |
+|---|---|
+| `TacticResult.Success { remaining_goals }` | Тактика завершилась успешно; пустой список `remaining_goals` закрывает доказательство, а непустые элементы представляют открытые подцели. |
+| `TacticResult.Failure { reason }` | Тактика не смогла закрыть или продвинуть цель; `reason` содержит диагностический текст. |
 
 ---
 
 ## 2. Написание тактики {#2-writing-a-tactic}
 
+### 2.1 Грамматика объявлений {#2-1-declaration-grammar}
+
+Пользовательские тактики объявляются с помощью ключевого слова `tactic`
+(`tactic_decl` в `grammar/verum.ebnf`):
+
 ```verum
-@tactic
-meta fn my_tactic(goal: &Goal) -> TacticResult {
-    // интроспекция; вернуть Subgoals или Closed
+tactic name<T: Bound>(param: Type = default) {
+    // связывания let, if/else, match, fail(...) и выражения тактик
 }
 ```
 
-`meta fn` помечает функцию как метапрограмму стадии 1. `@tactic`
-регистрирует её в оркестраторе поиска доказательств, делая её доступной
-по имени в `proof by my_tactic`.
-
-### 2.1 Интроспекция цели {#2-1-goal-introspection}
-
-У `Goal` есть три поля:
+Параметры принимают как типы DSL тактик (`Expr`, `Type`, `Tactic`,
+`Hypothesis`, `Int`, `Prop`), так и произвольные конкретные типы Verum
+(например, `Float`, `Text`, `List<Expr>`, `Maybe<TacticProp>`) с
+необязательными значениями по умолчанию.
 
 ```verum
-// Источник: `core/math/tactics.vr`.
-public type Goal is {
-    /// Суждение, которое требуется доказать.
-    proposition: TacticProp,
-    /// Локальные гипотезы в области видимости, индексированные по имени.
-    hypotheses:  List<Hypothesis>,
-    /// Необязательная подсказка отображения для интерактивного режима.
-    label:       Maybe<Text>,
-};
+tactic trivial_close() {
+    first {
+        refl;
+        assumption;
+        simp
+    }
+}
 
-public type Hypothesis is { name: Text, hyp: TacticProp };
+tactic rewrite_then_smt(eq: Expr) {
+    rewrite(eq);
+    try { simp } else { skip };
+    smt
+}
+```
 
+Параметризованные полиморфные тактики могут накладывать ограничения на
+параметры типов и компоновать другие именованные тактики:
+
+```verum
+tactic category_law<C: Category>() {
+    repeat {
+        first {
+            rewrite(C.assoc);
+            rewrite(C.id_left);
+            rewrite(C.id_right);
+        }
+    };
+    simp
+}
+```
+
+Внутри блока доказательства теоремы вызывайте пользовательскую тактику по
+имени (с необязательными аргументами типа и круглыми скобками):
+
+```verum
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_law()
+}
+```
+
+### 2.2 Состояние доказательства и типы целей (`core.math.tactics`) {#2-2-proof-state-and-goal-types-core-math-tactics}
+
+Стандартная библиотека предоставляет модель данных состояния доказательства
+в `core/math/tactics.vr`:
+
+```verum
+// Источник: `core/math/tactics.vr`
 public type TacticProp is (Int);
 
 public type TacticResult is
     | Success { remaining_goals: List<TacticProp> }
     | Failure { reason: Text };
+
+public type Hypothesis is {
+    name: Text,
+    hyp:  TacticProp,
+};
+
+public type Goal is {
+    proposition: TacticProp,
+    hypotheses:  List<Hypothesis>,
+    label:       Maybe<Text>,
+};
+
+public type ProofState is {
+    goals:       List<Goal>,
+    focus_depth: Int,
+    dirty:       Bool,
+};
+
+public type ProofContext is {
+    module_path: Text,
+    verbosity:   Int,
+    auto_smt:    Bool,
+};
 ```
 
-:::caution{title="Этот блок не совпадал с библиотекой ни по одному полю"}
-Ранее в нём значились `prop: Proposition`, `hyps: List<Hypothesis>` и
-`scope: ScopeInfo`. В объявлении используются имена `proposition`,
-`hypotheses` и `label`; объявленный тип — `TacticProp` (тип-обёртка над
-`Int`, а не богатый суммарный тип `Proposition`, описанный ниже); а
-**`ScopeInfo` нигде не объявлен** — ни в `core/`, ни на этой странице, —
-поэтому у читателя, скопировавшего блок, поле ссылалось на несуществующий
-тип. У `Hypothesis` также два поля (`name`, `hyp`), а не три, и
-`HypSource` не существует.
+Вспомогательные функции в `core.math.tactics` работают с `ProofState`
+напрямую:
 
-Сумма типов `Proposition`, показанная в следующем блоке, — это
-ПРОЕКТНЫЙ НАБРОСОК более богатого представления суждений, а не тип,
-который `Goal` несёт в настоящее время. Воспринимайте его как направление
-развития DSL; сегодня тактика получает `TacticProp`.
-:::
+- `new_proof_state(goals: List<TacticProp>) -> ProofState` — построить
+  начальное состояние доказательства из утверждений верхнего уровня.
+- `apply_tactic(state: ProofState, tactic_fn: fn(ProofState) -> TacticResult) -> TacticResult`
+  — применить функцию тактики, преобразующую состояние.
+- `all_solved(state: ProofState) -> Bool` — вернуть `true`, если список
+  `state.goals` пуст.
+- `push_hypothesis(state: ProofState, name: Text, hyp: TacticProp) -> ProofState`
+  — добавить локальную гипотезу в начало списка текущей сфокусированной цели.
+- `close_goal(state: ProofState) -> ProofState` — удалить сфокусированную
+  цель после её закрытия.
 
-`Proposition` — это размеченное представление над `CoreTerm`:
+### 2.3 Поток управления внутри блоков тактик {#2-3-control-flow-inside-tactic-blocks}
 
-```verum
-public type Proposition is
-    | Eq(Proposition, Proposition)         // пропозициональное равенство
-    | And(List<Proposition>)
-    | Or(List<Proposition>)
-    | Imp(Proposition, Proposition)
-    | ForAll(Text, Ty, Proposition)
-    | Exists(Text, Ty, Proposition)
-    | Atomic(CoreTerm);                    // выход на сырой уровень
-```
-
-`@quote` поднимает выражение Verum в `CoreTerm`:
+Тела блоков тактик (`tactic_stmt` в `grammar/verum.ebnf`) поддерживают
+локальные связывания `let`, цепочки `if`/`else`, диспетчеризацию `match`
+и явный выход через `fail(expr)`:
 
 ```verum
-@tactic
-meta fn refl_if_identical(goal: &Goal) -> TacticResult {
-    match goal.prop {
-        Eq(lhs, rhs) if prop_eq(lhs, rhs) => {
-            TacticResult.Closed(quote { refl(?{goal.ty}) })
-        }
-        _ => TacticResult.Unknown
+tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
+    let candidates = @llm_oracle(goal);
+    let best = sample_above(candidates, confidence);
+    match best {
+        Maybe.Some(proof_term) => {
+            apply(proof_term);
+            all_goals {
+                try { smt } else {
+                    fail("oracle candidate rejected by SMT backend")
+                }
+            }
+        },
+        Maybe.None => fail(f"oracle confidence below threshold ({confidence})"),
     }
 }
 ```
 
-`quote { expr }` строит `CoreTerm`, представляющий `expr` с подставленными
-интерполяциями `?{…}`. `prop_eq` — вспомогательная функция стандартной
-библиотеки для структурного равенства на `Proposition`.
+### 2.4 Композиция и комбинаторы {#2-4-composition-and-combinators}
 
-### 2.2 Порождение подцелей {#2-2-subgoal-emission}
-
-Структурные тактики декомпозируют цель:
+Тактики компонуются с помощью блочных и списочных комбинаторов,
+определённых в `grammar/verum.ebnf` (`tactic_expr`):
 
 ```verum
-@tactic
-meta fn split_conjunction(goal: &Goal) -> TacticResult {
-    match goal.prop {
-        And(conjuncts) => {
-            let subgoals = conjuncts.iter().map(|p| Goal {
-                prop: p.clone(),
-                hyps: goal.hyps.clone(),
-                scope: goal.scope.clone(),
-            }).collect();
-            TacticResult.Subgoals(subgoals)
-        }
-        _ => TacticResult.Unknown
-    }
-}
+// Пробовать альтернативы по порядку; побеждает первый успех (блочная форма использует `;`).
+proof by first { refl; assumption; simp; smt }
+
+// Списочная форма использует `,` внутри квадратных скобок.
+proof by first [refl, assumption, simp, smt]
+
+// Последовательная композиция: применить первую тактику, затем вторую к подцелям.
+proof by split; auto
+
+// Попытка с явным запасным вариантом.
+proof by try { ring } else { smt }
+
+// Повторять до неподвижной точки или ограничить N итерациями.
+proof by repeat { simp }
+proof by repeat(5) { simp }
+
+// Применить ко всем оставшимся открытым целям или сфокусироваться на одной цели (с нуля).
+proof by all_goals { auto }
+proof by focus(0) { assumption }
 ```
-
-Список подцелей потребляется оркестратором; каждая подцель затем
-доказывается оставшимся сценарием тактик.
-
-### 2.3 Композиция {#2-3-composition}
-
-Тактики комбинируются с помощью комбинаторов:
-
-```verum
-// Пробовать каждую тактику по очереди; побеждает первый успех.
-proof by first(refl_if_identical, split_conjunction, smt)
-
-// Применить первую, затем применить вторую к каждой полученной подцели.
-proof by split_conjunction; auto
-
-// Применять, пока не прекратится прогресс.
-proof by repeat(split_conjunction)
-
-// Применить не более N раз.
-proof by repeat(n: 5, simp)
-```
-
-Комбинаторы сами являются тактиками. Встроенный набор
-(см. [Доказательства](./proofs.md) §«Combinators») можно расширять.
-
-### 2.4 Переписывание {#2-4-rewriting}
-
-Тактика переписывания применяет лемму как переписывание слева направо:
-
-```verum
-@tactic
-meta fn rewrite_with(goal: &Goal, lemma_name: &Text) -> TacticResult {
-    // Найти утверждение леммы.
-    let lemma_prop = goal.scope.lookup_lemma(lemma_name)?;
-    // Ожидаем равенство l == r.
-    let (lhs, rhs) = match lemma_prop {
-        ForAll(_, _, Eq(l, r)) => (l, r),
-        Eq(l, r) => (l, r),
-        _ => return TacticResult.Failed("lemma_name is not an equality"),
-    };
-    // Найти вхождения lhs в цели; заменить на rhs.
-    let rewritten = goal.prop.replace(lhs, rhs);
-    if rewritten == goal.prop {
-        TacticResult.Unknown   // нечего переписывать
-    } else {
-        TacticResult.Subgoals([Goal { prop: rewritten, ..goal.clone() }])
-    }
-}
-```
-
-Встроенная тактика `rewrite` в Verum — специализация этого шаблона;
-пользовательские варианты (однонаправленные, с ограниченной глубиной,
-условные) следуют тому же рецепту.
 
 ---
 
 ## 3. Комбинаторы тактик: алгебра {#3-tactic-combinators-the-algebra}
 
-Оркестратор трактует тактики как значения типа `Tactic` с компактной
-алгеброй:
+Внутри компилятора `compile_tactic` понижает поверхностные выражения
+тактик в деревья `TacticCombinator` (`Single`, `AndThen`, `OrElse`,
+`Repeat`, `TryFor`, `WithParams`, `IfThenElse`, `ParOr`).
 
-```text
-Tactic ::= atomic        -- любая @tactic meta fn
-        |  Tactic ; Tactic     -- последовательность
-        |  Tactic | Tactic     -- выбор (побеждает первый успех)
-        |  repeat(Tactic)
-        |  try(Tactic)         -- никогда не завершается ошибкой; Unknown при Failed
-        |  all(Tactic)         -- применить к каждой подцели
-        |  first(ts: List<Tactic>)
-        |  then(Tactic, Tactic)
-        |  orelse(Tactic, Tactic)  -- Failed → попробовать вторую
-        |  fail(msg: Text)     -- никогда не завершается успехом
-```
+Этими комбинаторами управляют двенадцать семантических законов. Полный
+список приведён в [каталоге тактик](/ru/docs/tooling/tactic-catalogue#the-12-algebraic-laws)
+и опирается на `crates/verum_smt/src/tactic_laws.rs` — единый источник
+истины, который используют упроститель, команда CLI `verum tactic laws` и
+модуль `verum_verification::tactic_combinator`.
 
-Выполняются двенадцать семантических законов. Они перечислены один раз в
-[каталоге тактик](/ru/docs/tooling/tactic-catalogue#the-12-algebraic-laws),
-который генерируется из `crates/verum_smt/src/tactic_laws.rs` — единого
-источника истины, из которого читают и упроститель, и CLI
-`verum tactic laws`, и `verum_verification::tactic_combinator`.
+Особенно важны два алгебраических нейтральных элемента:
 
-Два важных момента при чтении тактик здесь:
+- Нейтральный элемент для последовательной композиции (`;`) — **`skip`**
+  (повтор `Simplify` с нулём итераций: завершается успешно без эффекта).
+- Нейтральный элемент для альтернативы (`|`) — **`fail`**
+  (`Single(Custom("fail"))`: всегда завершается неудачей).
 
-- Единичным элементом является **`skip`**, а не `ok`. `skip` — это 0-кратное
-  повторение тождественного упрощения.
-- Последовательная композиция и `orelse` образуют моноиды: `;` с единицей
-  `skip`, `||` с единицей `fail`. Именно это позволяет оркестратору выносить
-  общие префиксы и выравнивать цепочки альтернатив.
-
-`tactic_laws::normalize()` — это переписывание до неподвижной точки,
-применяющее каждый закон из `SIMPLIFIER_APPLIES`, и каждая пользовательская
-тактика нормализуется через него на этапе компиляции — поэтому выполняется
-каноническая форма, а не буквально то, что вы написали.
+Последовательная композиция `(; , skip)` и альтернатива `(| , fail)`
+образуют моноиды, что позволяет выполнять каноническую нормализацию без
+изменения семантики доказательства.
 
 ---
 
-## 4. Тактики стандартной библиотеки {#4-stdlib-tactics}
+## 4. Алгебраические законы и нормализация {#4-algebraic-laws-and-normalization}
 
-Стандартная библиотека поставляет несколько семейств тактик. Все они
-находятся в `core.proof.tactics`:
+`verum_smt::tactic_laws::normalize()` — это упроститель до неподвижной
+точки, вызываемый для каждого результата `Ok` функции `compile_tactic`.
+К моменту, когда скомпилированная тактика доходит до исполнителя,
+правоассоциативное приведение и устранение нейтральных элементов уже
+выполнены.
 
-| Семейство | Файл | Назначение |
-|-----------|------|------------|
-| `basic` | `basic.vr` | refl, assumption, intro, split, left, right. |
-| `decision` | `decision.vr` | auto, smt, omega, ring, field, simp, blast. |
-| `structural` | `structural.vr` | exists, witness, case, induction. |
-| `cubical` | `cubical.vr` | transport, path, glue, hcomp. |
-| `combinators` | `combinators.vr` | first, repeat, try, all, fail, orelse. |
-| `scaffolding` | `scaffolding.vr` | have, show, suffices, let, obtain, calc. |
-| `unfolding` | `unfolding.vr` | rewrite, unfold, reduce. |
+### 4.1 Базовые законы переписывания {#4-1-core-rewrite-laws}
 
-Каждый файл можно рецензировать независимо. Пользовательские тактики
-размещаются в пользовательских когах (`cog`); тактики, заслуживающие стать
-«стандартными», проходят процесс RFC для стандартной библиотеки.
+| Закон | Утверждение |
+|---|---|
+| L1 Левая единица AndThen | `skip ; t ≡ t` |
+| L2 Правая единица AndThen | `t ; skip ≡ t` |
+| L3 Ассоциативность AndThen | `(a ; b) ; c ≡ a ; (b ; c)` (правоассоциативная каноническая форма) |
+| L4 Левая единица OrElse | `fail \| t ≡ t` |
+| L5 Правая единица OrElse | `t \| fail ≡ t` |
+| L6 Ассоциативность OrElse | `(a \| b) \| c ≡ a \| (b \| c)` (правоассоциативная каноническая форма) |
+| L7 Развёртывание Repeat в нуле | `Repeat(t, 0) ≡ skip` |
+| L8 Развёртывание Repeat в единице | `Repeat(t, 1) ≡ t` |
+| L9 Идемпотентность OrElse (Single) | `Single(k) \| Single(k) ≡ Single(k)` |
+
+**Не** упрощается: `t ; t ≡ t`. Побочные эффекты трассы решателя и
+счётчики статистики могут различаться при повторных вызовах, поэтому
+идемпотентность `AndThen` намеренно опущена. Закон L9 применяется только к
+листовым тактикам `Single`, где вычисление по короткой схеме гарантирует,
+что вторая ветвь никогда не выполнится, если первая завершилась успешно.
+
+### 4.2 Зачем нужна нормализация {#4-2-why-normalization-matters}
+
+Узлы метапрограммирования, такие как `Quote` и `GoalIntro`, на уровне
+комбинаторов компилируются в шаги `skip`. Вызов `normalize()` внутри
+`compile_tactic` устраняет избыточные обёртки `AndThen(skip, body)` и
+порождает детерминированные канонические деревья комбинаторов, благодаря
+чему структурно эквивалентные тактики сравниваются как равные между
+разными пакетами.
 
 ---
 
-## 5. Тактики с учётом аксиом фреймворков {#5-framework-axiom-aware-tactics}
+## 5. Примитивы метапрограммирования {#5-meta-programming-primitives}
 
-Тактика может ссылаться на аксиому `@framework` в качестве закрывающего
-шага:
+Четыре метатактики стандартной библиотеки находятся в
+`core/proof/tactics/meta.vr` и отображаются на варианты `Quote`, `Unquote`
+и `GoalIntro` типа `verum_smt::user_tactic::TacticExpr`:
+
+### 5.1 `quote { ... }` {#5-1-quote}
 
 ```verum
-@tactic
-@framework("baez_dolan", "HDA §4.2")
-meta fn g2_symmetry(goal: &Goal) -> TacticResult {
-    // Порождает теорему Баэза — Долана как утверждённую аксиому.
-    let axiom_term = quote { baez_dolan_aut_g2 };
-    TacticResult.Closed(axiom_term)
-}
-```
-
-Атрибут `@framework` на тактике **наследуется** каждой теоремой, которую
-эта тактика закрывает — то есть любая теорема, заканчивающаяся на
-`proof by g2_symmetry`, несёт в своём сертификате зависимость от фреймворка
-`baez_dolan`. `verum audit --framework-axioms --cone <mod>` подхватывает
-её автоматически.
-
-Модель доверия см. в разделе [Аксиомы фреймворков](./framework-axioms.md).
-
----
-
-## 6. Диагностика {#6-diagnostics}
-
-### 6.1 Диагностика сбоя тактики {#6-1-tactic-failure-diagnostic}
-
-Когда `Failed(reason)` поднимается наверх, ошибка сборки включает
-отказавшую тактику и её остаточную цель:
-
-```text
-error<E501>: tactic failed
-  --> core/math/proofs/sort.vr:19:18
-   |
-17 |   ensures is_sorted(result)
-18 | {
-19 |     proof by split; all(induction_on_length)
-   |                         ^^^^^^^^^^^^^^^^^^^^^ this tactic failed on subgoal 2
-20 | }
-
-Tactic stack:
-    1. split               (produced 3 subgoals)
-    2. all                 (applied induction_on_length to each)
-    3. induction_on_length (failed at subgoal 2)
-
-Residual goal:
-    forall xs: List<Int>, x: Int.
-        is_sorted(xs) -> length(xs) == 3
-        -> is_sorted(insert_sorted(x, xs))
-
-Hypotheses in scope:
-    * xs: List<Int>         (from forall)
-    * x: Int                (from forall)
-    * h_sorted: is_sorted(xs)
-    * h_len: length(xs) == 3
-
-Suggested next tactics:
-    - proof by split; cases(xs); all(auto)   (base + step manually)
-    - proof by smt                           (brute force; may timeout)
-    - proof by rewrite(insert_sorted_length); auto
-```
-
-«Предлагаемые следующие тактики» (Suggested next tactics) — это эвристики из
-`tactic_heuristics.rs`; они не гарантируют закрытие цели — это отправные
-точки для человека.
-
-### 6.2 Телеметрия {#6-2-telemetry}
-
-`verum smt-stats --tactics` показывает разбивку использования по тактикам:
-
-```text
-Tactic telemetry — session 2026-04-24
-    auto           3,421  avg 12 ms
-    smt              897  avg 847 ms
-    induction        142  avg 312 ms
-    rewrite          421  avg  8 ms
-    simp             89   avg 4 ms
-    ...
-```
-
-Полезно для выбора тактик, заслуживающих оптимизации, или для
-обнаружения того, что новая тактика получила широкое распространение.
-
----
-
-## 7. Расширение оркестратора {#7-extending-the-orchestrator}
-
-В редких случаях, когда одного `@tactic meta fn` недостаточно (например,
-для скоординированного многошагового поиска с откатом), можно
-зарегистрировать **поставщик тактик** — метафункцию стадии 1, которая
-регистрирует несколько тактик на этапе компиляции:
-
-```verum
-@tactic_provider
-meta fn register_ring_axioms() {
-    for law in RING_LAWS {
-        register_tactic(
-            format("ring_{}", law.name),
-            rewrite_one_way(law.lhs, law.rhs),
-        );
-    }
-}
-```
-
-Поставщик выполняется на этапе инициализации поиска доказательств, и его
-регистрации видны последующим сценариям тактик. Семантику стадий см. в
-[Метапрограммирование → стадии](../language/meta/staging.md).
-
----
-
-## 8. Тестирование тактик {#8-testing-tactics}
-
-Тактики тестируются как любой другой код на Verum:
-
-```verum
-@test
-fn test_split_conjunction() {
-    let goal = Goal {
-        prop: And([Atomic(quote { true }), Atomic(quote { true })]),
-        hyps: List.new(),
-        scope: ScopeInfo.empty(),
-    };
-    match split_conjunction(&goal) {
-        TacticResult.Subgoals(sub) => assert_eq(sub.len(), 2),
-        _ => panic("expected Subgoals"),
-    }
-}
-```
-
-Тесты тактик выполняются на стадии 1 (мета-выполнение) через
-`verum test --meta`; они не порождают исполняемых файлов времени выполнения.
-
----
-
-## 9. Антипаттерны {#9-anti-patterns}
-
-Пять шаблонов, которых следует избегать при написании тактик.
-
-:::caution{title="Ни один линтер пока не отслеживает это"}
-Ничто в `verum_smt` или `verum_verification` не проверяет дерево тактик
-на эти формы, а код `W501` отсутствует в каком-либо реестре кодов
-ошибок. Каждое вхождение этой строки в компиляторе является
-doc-комментарием в одном файле и обозначает предупреждение о мягком
-отказе с переходом на запасной вариант — совершенно другую диагностику:
-
-```
-grep -rn W501 crates/ --include='*.rs'
-# verum_verification/src/level.rs:181, :264, :305 — все три это ///
-```
-Воспринимайте этот список как руководство для авторов, а не как то, что
-компилятор перехватит за вас.
-:::
-
-1. **Неограниченный `repeat` без проверки прогресса** — `repeat(smt)` может
-   зациклиться на неизвестных целях. Всегда ограничивайте через
-   `repeat(n: 10, smt)` или используйте `try(repeat(smt))`.
-2. **Тактика, зависящая от абсолютных имён гипотез** — пользователи
-   переименовывают гипотезы; тактика молча ломается. Вместо этого
-   используйте `hyps.find(|h| h.ty == expected_ty)`.
-3. **Побочные эффекты из `@tactic meta fn`** — метафункции по определению
-   должны быть чистыми; любой ввод-вывод или мутация является нарушением
-   разделения стадий. Средство проверки стадий отклоняет нечистые тела
-   тактик.
-4. **Тактика без диагностики при `Failed`** — всегда указывайте строку
-   причины; одно слово `"failed"` бесполезно.
-5. **Атрибут `@framework` без ссылки на источник** — пустая ссылка
-   означает, что границу доверия невозможно перечислить; `verum audit`
-   помечает это как регрессию.
-
----
-
-## 10. Примитивы метапрограммирования {#10-meta-programming-primitives}
-
-Три варианта выражений тактик для метапрограммирования образуют основу
-времени компиляции для генерации сценариев доказательств в стиле Ltac2:
-
-### 10.1 `Quote` / `` ` `` {#10-1-quote}
-
-```verum
-fn build() {
+tactic defer_auto() {
     let handle = quote { auto; simp };
+    unquote(handle)
 }
 ```
 
-Сокращения с обратным апострофом нет: `` `(auto; simp) `` — это не токен,
-который знает лексер, а `quote { … }` — форма, определяемая грамматикой
-и используемая в `core/` в 105 файлах.
+`quote { ... }` захватывает выражение тактики как первоклассное значение,
+не выполняя его. (Сокращённой записи с обратными кавычками в лексере нет;
+единственная грамматическая форма — `quote { ... }`.) При компиляции
+`Quote(t)` понижается в `skip()` — эффекты внутренней тактики не
+срабатывают до тех пор, пока её не выполнит соответствующий `unquote`.
 
-`Quote(t)` возвращает первоклассное значение, представляющее `t`,
-*не* выполняя его. Этот дескриптор можно передать в качестве аргумента
-пользовательской тактике, скомбинировать с другими дескрипторами или
-позже выполнить через `Unquote`. При компиляции узел `Quote` компилируется
-в комбинатор `skip_strategy()` — побочные эффекты внутренней тактики не
-срабатывают до выполнения соответствующего `Unquote`.
-
-Семантический контракт: `Quote(t)` инертен относительно `t`. Решатель не
-наблюдает эффектов `t` до `Unquote`.
-
-### 10.2 `Unquote` / `$(…)` {#10-2-unquote}
+### 5.2 `unquote(handle)` {#5-2-unquote-handle}
 
 ```verum
 tactic run_with_fallback(handle: Tactic) {
-    try { handle } else { smt }
+    try { unquote(handle) } else { smt }
 }
 ```
 
-`Unquote(handle)` подставляет внутреннюю тактику в текущий контекст
-доказательства и выполняет её. Инвариант двустороннего преобразования
-`Unquote(Quote(t)) ≡ t` обеспечивается структурно — `compile_tactic`
-сопоставляет с образцом `Unquote(Quote(_))` и снимает промежуточную
-обёртку, порождая вывод уровня комбинаторов, идентичный прямой компиляции `t`.
+`unquote(handle)` подставляет цитированную тактику в текущий контекст
+доказательства и выполняет её. Инвариант прямого-обратного преобразования
+`Unquote(Quote(t)) ≡ t` обеспечивается структурно функцией
+`compile_tactic`, которая напрямую снимает избыточные обёртки
+quote/unquote.
 
-### 10.3 `GoalIntro` / `goal_intro()` {#10-3-goalintro-goalintro}
+### 5.3 `goal_intro` и `hypotheses_intro` {#5-3-goalintro-and-hypothesesintro}
 
 ```verum
-tactic meta dispatch_by_shape() {
-    let g = goal_intro();
+tactic dispatch_by_shape() {
+    let g = goal_intro;
     if g is Forall(_) {
         intro
     } else if g is Exists(_) {
-        witness(...)
+        witness(0)
     } else {
         smt
     }
 }
 ```
 
-`goal_intro()` захватывает снимок выражения текущей цели и возвращает
-дескриптор, который метатактики могут деструктурировать, инспектировать или
-передавать другой метатактике. Последующие тактики, изменяющие цель, не
-обновляют снимок задним числом — это значение, а не представление.
+`goal_intro` снимает снимок текущей цели доказательства в локальный
+дескриптор, который можно инспектировать или передавать вспомогательным
+тактикам; `hypotheses_intro` снимает снимок локального списка гипотез.
+Последующие тактики, преобразующие состояние доказательства, не изменяют
+задним числом уже снятый снимок.
 
 ---
 
-## 11. Алгебраические законы и нормализация {#11-algebraic-laws-and-normalization}
+## 6. Тактики с учётом аксиом фреймворков {#6-framework-axiom-aware-tactics}
 
-`verum_smt::tactic_laws` предоставляет алгебраические законы, которым
-подчиняется каждый комбинатор, а также упроститель до неподвижной точки
-`normalize()`, через который на горячем пути проходит `compile_tactic`.
-Каждая скомпилированная тактика к моменту попадания к исполнителю
-находится в канонической форме.
+Тактика может ссылаться на аксиому `@framework` в качестве закрывающего
+шага:
 
-### 11.1 Законы {#11-1-the-laws}
+```verum
+@framework(baez_dolan, "HDA §4.2")
+tactic g2_symmetry() {
+    by_axiom("baez_dolan_aut_g2")
+}
+```
 
-| Закон | Утверждение |
-|-------|-------------|
-| L1 левая единица `AndThen` | `skip ; t ≡ t` |
-| L2 правая единица `AndThen` | `t ; skip ≡ t` |
-| L3 ассоциативность `AndThen` | `(a;b);c ≡ a;(b;c)` (каноническая форма: правоассоциативная) |
-| L4 левая единица `OrElse` | `fail \| t ≡ t` |
-| L5 правая единица `OrElse` | `t \| fail ≡ t` |
-| L7 развёртывание нуля для `Repeat` | `Repeat(t, 0) ≡ skip` |
-| L8 развёртывание единицы для `Repeat` | `Repeat(t, 1) ≡ t` |
-| L9 идемпотентность `OrElse` (`Single`) | `Single(k) \| Single(k) ≡ Single(k)` |
+Идентификатор фреймворка в `@framework(id, "citation")` является
+незакавыченным идентификатором (а не строковым литералом). Чтобы
+проинспектировать все цитирования фреймворков в проекте и отследить,
+какие теоремы зависят от заданной аксиомы, выполните:
 
-**Не** применяется: `t ; t ≡ t`. Побочные эффекты трассировки решателя
-могут различаться между вызовами, поэтому идемпотентность `AndThen`
-небезопасна. L9 применяется только к листовым `Single`, где второй вызов
-на практике никогда не запустится (`OrElse` завершается по короткой схеме
-при успехе).
+```bash
+verum audit --framework-axioms
+verum audit --dependent-theorems baez_dolan_aut_g2
+```
 
-### 11.2 Почему важна нормализация {#11-2-why-normalization-matters}
-
-Написанная пользователем тактика `Seq(GoalIntro, body)` до исправления
-компилируется в `AndThen(skip, body)`, и исполнитель диспетчеризует пустой
-шаг `skip` перед `body`. С подключённой нормализацией любой вывод
-компиляции становится правоассоциативным с удалёнными единицами `skip`/`fail` —
-форма, которую видит исполнитель, совпадает с формой, которую написал
-пользователь.
-
-### 11.3 Единичные элементы {#11-3-identity-elements}
-
-  * `skip()` — 0-итерационный `Repeat` от `Simplify` (завершается успехом, без эффекта)
-  * `fail()` — `Single(Custom("fail"))` (всегда завершается отказом)
-
-`skip` и `fail` намеренно имеют разные формы, поскольку являются
-поглощающими/единичными элементами для *разных* моноидов (`AndThen` и
-`OrElse` соответственно).
+Модель доверия и правила цитирования описаны в разделе
+[Аксиомы фреймворков](./framework-axioms.md).
 
 ---
 
-## 12. Структура библиотеки тактик стандартной библиотеки {#12-stdlib-tactic-library-layout}
+## 7. Диагностика и профилирование {#7-diagnostics-and-profiling}
 
-Стандартная библиотека тактик организована в семь тематических файлов в
-`core.proof.tactics`:
+### 7.1 Диагностика сбоя тактики {#7-1-tactic-failure-diagnostics}
+
+Когда тактика не может закрыть цель, верификатор сообщает о сбившемся
+шаге тактики вместе с остаточной целью и гипотезами в области видимости:
+
+```text
+error<E501>: tactic failed
+  --> core/math/proofs/sort.vr:19:18
+   |
+17 |     ensures is_sorted(result)
+18 | {
+19 |     proof by split; all_goals { induction_on(xs) }
+   |                                 ^^^^^^^^^^^^^^^^ this tactic failed on subgoal 2
+20 | }
+```
+
+### 7.2 Профилирование времени верификации {#7-2-profiling-verification-time}
+
+Используйте `--profile-obligation` для инспекции времени верификации
+каждого обязательства (включая доказательства теорем и проверки
+контрактов), а также `verum smt-stats` для получения агрегированной
+статистики решателей и теорий:
+
+```bash
+verum verify src/sort.vr --profile-obligation --export report.json
+verum smt-stats
+verum smt-stats --json
+```
+
+---
+
+## 8. Модульная упаковка тактик {#8-modular-tactic-packaging}
+
+Чтобы разделять семейство предметно-ориентированных тактик между
+модулями или когами, объявите параметризованные элементы `tactic` в
+выделенном модуле и реэкспортируйте их через `public mount`:
+
+```verum
+module my_cog.ring_tactics;
+
+public tactic apply_ring_law(law: Expr) {
+    rewrite(law);
+    simp
+}
+
+public tactic ring_normalize() {
+    repeat {
+        first {
+            rewrite(ring_add_comm);
+            rewrite(ring_mul_comm);
+            rewrite(ring_distributive_left);
+        }
+    };
+    simp
+}
+```
+
+Нижестоящие модули подключают всё семейство с помощью
+`mount my_cog.ring_tactics.*;`, точно так же, как `core.proof.tactics`
+реэкспортирует восемь своих подмодулей.
+
+---
+
+## 9. Тестирование тактик {#9-testing-tactics}
+
+Проверяйте вспомогательные функции состояния доказательства обычными
+функциями `@test`, а пользовательские объявления `tactic` — на
+репрезентативных объявлениях `theorem`:
+
+```verum
+mount core.math.tactics.{
+    TacticProp, TacticResult, ProofState,
+    new_proof_state, close_goal, all_solved,
+};
+
+@test
+fn test_close_single_goal() {
+    let st = new_proof_state([TacticProp(1)]);
+    assert(!all_solved(st));
+    let done = close_goal(st);
+    assert(all_solved(done));
+}
+
+theorem ring_smoke(a: Int, b: Int): a + b == b + a {
+    proof by ring_law()
+}
+```
+
+Запускайте модульные тесты через `verum test` (с фильтрацией по `--filter`)
+и верифицируйте теоремы, закрываемые тактиками, через `verum verify`:
+
+```bash
+verum test --filter test_close_single_goal
+verum verify src/tactics_test.vr
+```
+
+---
+
+## 10. Рекомендации по написанию {#10-authoring-guidelines}
+
+Делайте пользовательские тактики предсказуемыми и удобными в поддержке,
+следуя пяти практическим правилам:
+
+1. **Ограничивайте циклы `repeat`.** Неограниченный `repeat { smt }`
+   может зациклиться на неразрешимых целях; предпочитайте
+   `repeat(10) { simp }` или оборачивайте шаги, которые могут завершиться
+   неудачей, в `try { ... } else { ... }`.
+2. **Избегайте хрупкой привязки к именам гипотез.** Пользователи
+   переименовывают локальные связывания; предпочитайте тактики, ищущие
+   по форме утверждения (`assumption`, `contradiction`, `rewrite`), а не
+   жёстко заданным именам локальных переменных.
+3. **Сохраняйте тактики чистыми.** Тактики выполняются во время
+   элаборации и поиска доказательств; не полагайтесь на внешний ввод-вывод
+   или скрытое изменяемое состояние.
+4. **Возвращайте понятные причины сбоя.** Вызывая `fail(...)`,
+   указывайте отсутствующую предпосылку или неподдерживаемую форму цели,
+   чтобы вызывающая сторона могла отреагировать на диагностику.
+5. **Всегда цитируйте аксиомы фреймворков.** Каждый маркер
+   `@framework(id, "citation")` обязан содержать непустую строку ссылки;
+   некорректно оформленные маркеры не проходят `verum audit --framework-axioms`.
+
+---
+
+## 11. Структура библиотеки тактик стандартной библиотеки {#11-stdlib-tactic-library-layout}
+
+Стандартная библиотека тактик (`core/proof/tactics/`) организована в
+**восьми** тематических файлах, объявляющих **56** тактик (все публично
+реэкспортируются через `core/proof/tactics/mod.vr`):
 
 | Файл | Тактики | Количество |
-|------|---------|------------|
+|---|---|:---:|
 | `basic.vr` | `refl`, `assumption`, `trivial`, `exact`, `by_axiom` | 5 |
 | `arithmetic.vr` | `omega`, `linarith`, `nlinarith`, `ring`, `field`, `norm_num` | 6 |
 | `logical.vr` | `intro`, `intro_as`, `split`, `left`, `right`, `witness`, `auto`, `smt`, `blast`, `by_contradiction` | 10 |
 | `structural.vr` | `induction`, `destruct`, `destruct_as`, `case`, `cases`, `induction_on` | 6 |
 | `rewrite.vr` | `simp`, `simp_with`, `rewrite`, `rewrite_reverse`, `unfold`, `fold`, `change`, `symm`, `trans`, `congr` | 10 |
-| `combinators.vr` | `skip`, `fail`, `seq`, `orelse`, `repeat_n`, `repeat_until_done`, `first_of`, `all_goals`, `focus`, `try_tactic` | 10 |
+| `combinators.vr` | `skip`, `fail`, `seq`, `orelse`, `repeat_n`, `repeat_until_done`, `first_of`, `all_goals`, `focus`, `try_tactic`, `solve`, `case_focus`, `per_goal_split` | 13 |
+| `forward.vr` | `have`, `apply_with` | 2 |
 | `meta.vr` | `quote`, `unquote`, `goal_intro`, `hypotheses_intro` | 4 |
 
-Итого: 51 объявленная тактика. `mount core.proof.tactics.*` подключает всю
-библиотеку целиком; когда нужна только часть, идиоматично указывать
-тематический импорт `mount core.proof.tactics.arithmetic.*`.
+Итого: **56 объявленных тактик** в **8 файлах**.
+Директива `mount core.proof.tactics.*;` вводит в область видимости всю
+библиотеку целиком; когда нужно только одно семейство, идиоматично
+использовать тематический импорт, например
+`mount core.proof.tactics.arithmetic.*;`.
+
+Предметные алгебраические, категорные и HoTT-тактики (`ring_law`,
+`field_law`, `group_law`, `lattice_law`, `category_law`, `category_simp`,
+`functor_law`, `cubical`, `descent_check`, `topos_simp`, `homotopy`,
+`oracle`, `norm_num`, `decide`, `assumption`, `contradiction`)
+дополнительно находятся в `core.math.tactics`.
 
 ---
 
-## 13. Реестр пакетов тактик {#13-tactic-package-registry}
+## 12. Реестр пакетов тактик {#12-tactic-package-registry}
 
-Реестр пакетов тактик на уровне кога (`cog`) связывает имена тактик на
-уровне зависимостей, а не на уровне интринсиков. Четыре класса
-потребителей:
+`verum_smt::tactic_registry::TacticPackageRegistry` связывает имена тактик
+на уровне зависимостей когов, а не в виде жёстко зашитых интринсиков
+компилятора. Он обслуживает четыре области видимости потребителей:
 
-  1. **stdlib** (область `Stdlib`) — `core.proof.tactics.*`
-  2. **пользовательский проект** (область `Project`) — локальные объявления `@tactic`
-  3. **импортированные коги** (область `ImportedCog`) — сторонние пакеты тактик
-  4. **verify CLI** — поиск имён для каждой ссылки в DSL
+1. **Стандартная библиотека (область `Stdlib`)** — `core.proof.tactics.*`.
+2. **Пользовательский проект (область `Project`)** — локальные объявления
+   `tactic` в `.vr`-файлах текущего проекта.
+3. **Импортированные коги (область `ImportedCog`)** — сторонние пакеты
+   тактик, добавленные в манифест проекта (например, через
+   `verum deps add <package>`).
+4. **CLI верификатора** — разрешение имён для ссылок на тактики в
+   сценариях доказательств.
 
-### 13.1 Затенение {#13-1-shadowing}
+### 12.1 Затенение {#12-1-shadowing}
 
-Порядок поиска:
+Поиск просматривает области видимости в детерминированном порядке
+приоритета:
 
-```
+```text
 Project > ImportedCog (порядок регистрации) > Stdlib
 ```
 
-Побеждает первое совпадение. Локальная для проекта тактика всегда затеняет
-стандартную библиотеку или импортированный ког с тем же именем. Затенение
-является явным, а не случайным — два импортированных кога, определяющих
-`auto`, не конфликтуют; детерминированно побеждает ког, зарегистрированный
-раньше.
+Побеждает первое совпадение. Локальная тактика проекта затеняет
+одноимённую тактику из импортированного кога или стандартной библиотеки,
+а среди импортированных когов детерминированно побеждает пакет,
+зарегистрированный раньше.
 
-### 13.2 Повторная регистрация {#13-2-duplicate-registration}
+### 12.2 Повторная регистрация и конфликты областей {#12-2-duplicate-registration-and-scope-conflicts}
 
-Повторная регистрация пары `(package, name)` завершается ошибкой
-`E701 duplicate_tactic_registration`. Регистрация пакета в двух разных
-областях (например, один раз как `Project`, один раз как `Stdlib`)
-завершается ошибкой `E702 package_scope_conflict` — обычно это ошибка
-слияния манифестов.
+Повторная регистрация одной и той же пары `(package, name)` возвращает
+ошибку `E701 duplicate_tactic_registration`. Регистрация пакета в двух
+разных областях (например, один раз как `Project` и один раз как
+`Stdlib`) возвращает ошибку `E702 package_scope_conflict`.
 
 ---
 
-## 14. Точки расширения {#14-extension-points}
+## 13. См. также {#13-see-also}
 
-- **Пакеты тактик через манифесты когов**: `cog add @math/ring-proofs`
-  автоматически подключает импортированный пакет тактик в область
-  `ImportedCog`.
-- **Синтез тактик на основе SyGuS**: стратегия `synthesize` расширяется с
-  синтеза тел функций на предложение целых композиций тактик.
-- **Quote/unquote для зависимых типов**: текущая цитация поддерживает
-  суждения и первопорядковые термы; более богатая цитация для термов
-  Π / Σ / Path является естественным расширением.
-- **Профилирование тактик**: флеймграф по тактикам для прогона
-  доказательства, выявляющий тактики, которые доминируют во времени поиска
-  доказательств.
-
----
-
-## 11. См. также {#11-see-also}
-
-- [Доказательства](./proofs.md) — справочник по встроенным тактикам.
-- [Доверенное ядро](./trusted-kernel.md) — что в конечном счёте порождает
-  каждая тактика.
-- [Аксиомы фреймворков](./framework-axioms.md) — система тегов доверия,
-  наследуемая тактиками.
-- [Метапрограммирование](../language/meta/overview.md) — модель выполнения
-  стадии 1, запускающая тактики.
+- [Доказательства](./proofs.md) — встроенные тактики и синтаксис
+  структурированных доказательств.
+- [Инструментарий → Каталог тактик](../tooling/tactic-catalogue.md) — 12
+  алгебраических законов комбинаторов и подкоманды CLI `verum tactic`.
+- [Доверенное ядро](./trusted-kernel.md) — правила ядра, проверяющие
+  нативные термы доказательств.
+- [Аксиомы фреймворков](./framework-axioms.md) — явные ссылки доверия,
+  проверяемые по корпусу при аудите.
 - [Справочник → тактики](../reference/tactics.md) — синтаксический
   справочник по блокам `proof by …`.

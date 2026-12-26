@@ -4,7 +4,7 @@ title: FAQ
 description: Antworten auf Fragen, die Sie sich noch vor der Installation gestellt haben.
 locale: "de"
 canonicalId: "guides/faq"
-canonicalSha256: "447b7e531c7b521b"
+canonicalSha256: "3ce12e93edbaab4b"
 slug: "/de/docs/guides/faq"
 ---
 
@@ -14,47 +14,56 @@ slug: "/de/docs/guides/faq"
 
 ### Wie ist der aktuelle Stabilitätsstand? {#what-is-the-current-stability}
 
-Der dokumentierte Funktionsumfang ist implementiert und getestet: Verfeinerungstypen,
-abhängige Typen, kubische HoTT, SMT-Verifikation, VBC-Interpreter,
-LLVM-AOT — alles wird in einem einzigen `verum`-Binary ausgeliefert.
-1 506 von 1 507 Konformitätsprüfungen bestehen (99,93 %). Ecken und Kanten
-bestehen noch bei neueren Features (kubische Normalisierung, MLIR-GPU).
-Rechnen Sie mit Reibungspunkten für Early Adopters.
+Der dokumentierte Kernfunktionsumfang ist implementiert und wird von der
+Konformitätssuite geprüft: Verfeinerungstypen, abhängige Typen, kubische HoTT,
+SMT-Verifikation, VBC-Interpreter und LLVM-AOT werden allesamt in einem einzigen
+`verum`-Binary ausgeliefert. Ecken und Kanten bestehen noch bei neueren Features
+(kubische Normalisierung, MLIR-GPU). Rechnen Sie mit Reibungspunkten für Early
+Adopters.
 
 ### Wie schnell ist Verum? {#how-fast-is-it}
 
 LLVM-AOT-Builds orientieren sich an einer **Parität zu nativem C (1×)** — eine Workload,
 die unter Parität läuft, wird als zu schließender Defekt behandelt, nicht als hinzunehmende
 Spanne. Das
-[CBGR-Referenzmodell](/de/docs/language/cbgr) fügt nicht hochgestuften Dereferenzierungen 1,2–1,7 ns
-hinzu (gemessen im Benchmark `production_targets`, deutlich unter dem
-Designziel von ≤ 15 ns) — im Großteil des Codes unsichtbar;
-messbar in engen Schleifen (wo die Escape-Analyse sie
-typischerweise ohnehin eliminiert).
+[CBGR-Referenzmodell](/de/docs/language/cbgr) trägt ein **< 15 ns**-Designziel
+für nicht hochgestufte Stufe-0-Dereferenzierungen — im Großteil des Codes
+unsichtbar und vollständig eliminiert (`0 ns`), wo die Escape-Analyse Referenzen
+zu `&checked T` hochstuft.
 
 ### Kann ich es für Embedded- / Bare-Metal-Entwicklung nutzen? {#can-i-use-it-for-embedded-bare-metal-work}
 
-Ja. `verum.toml` unterstützt `runtime = "embedded"` (Stack-Allokator,
-kein Heap) und `runtime = "no_runtime"` (Kernel / Bootloader). Generierte AOT-Programme
-erfordern direkte Syscalls unter Linux/FreeBSD, libSystem unter macOS,
-kernel32/ntdll unter Windows sowie Bare-Metal-Einrichtungen für Embedded-Ziele.
-Native Implementierungslücken bestehen weiterhin; konsultieren Sie den [AOT-Zero-libc-Status](/de/docs/architecture/no-libc-architecture),
-bevor Sie sich für ein Freestanding-Deployment auf ein Artefakt verlassen. Die Host-CLI
-und der Interpreter unterliegen einer separaten Clean-OS-Kompatibilitätsanforderung und
-dürfen libc verwenden.
+Ja. Die Standardbibliothek trennt freistehende und minimale Ziele mit
+`@cfg(runtime = "embedded")` (nur Stack, kein Heap) und
+`@cfg(runtime = "none")` (keine Laufzeitumgebung, `core/sys/no_runtime.vr`); in
+`verum.toml` konfiguriert `[runtime]` das Laufzeitverhalten (`cbgr_mode`,
+`async_scheduler`, `heap_policy` usw.), statt einen String-Schlüssel
+`runtime = "..."` entgegenzunehmen — siehe
+[Laufzeitstufen und Profile](/de/docs/architecture/runtime-tiers#axis-3-runtime-profiles)
+für die genaue Profilmatrix und aktuelle Einschränkungen des CLI-Selektors.
+Generierte AOT-Programme erfordern direkte Syscalls unter Linux/FreeBSD,
+libSystem unter macOS, kernel32/ntdll unter Windows sowie Bare-Metal-Einrichtungen
+für Embedded-Ziele. Native Implementierungslücken bestehen weiterhin;
+konsultieren Sie den
+[AOT-Zero-libc-Status](/de/docs/architecture/no-libc-architecture),
+bevor Sie sich für ein Freestanding-Deployment auf ein Artefakt verlassen.
+Die Host-CLI und der Interpreter unterliegen einer separaten
+Clean-OS-Kompatibilitätsanforderung und dürfen libc verwenden.
 
 ### Gibt es eine Garbage Collection? {#does-it-have-garbage-collection}
 
 Nein. CBGR (Capability-basierte Generationenreferenzen) ist das Speichermodell: eindeutiger Besitz (`Heap<T>`),
 atomar referenzgezähltes Teilen (`Shared<T>`) und geliehene Referenzen
 (`&T`), die einen Generationenzähler tragen, der beim Dereferenzieren geprüft wird
-(1,2–1,7 ns). Keine GC-Pausen.
+(`< 15 ns`-Designziel oder `0 ns`, wenn durch die Escape-Analyse hochgestuft).
+Keine GC-Pausen.
 
 ### Wie steht es um Async? {#what-about-async}
 
 Erstklassig: `async fn`, `.await`, Work-Stealing-Executor, asynchrone
-Channels / Mutexe / RwLocks, strukturierte Nebenläufigkeit über `nursery`,
-`select` als Schlüsselwort-Ausdruck. Siehe
+Channels, Broadcast und Semaphore, strukturierte Nebenläufigkeit über
+`nursery` und `select` als Schlüsselwort-Ausdruck (neben synchronem `Mutex`
+und `RwLock` in `core.sync`). Siehe
 [Async](/de/docs/stdlib/async).
 
 ### Läuft es unter Windows / macOS / Linux? {#does-it-work-on-windows-macos-linux}
@@ -92,7 +101,7 @@ Siehe [SMT-Routing](/de/docs/verification/smt-routing).
 
 ### Was passiert, wenn der Solver in ein Timeout läuft? {#what-happens-when-the-solver-times-out}
 
-Standardmäßig 5 s pro Beweisverpflichtung. Bei einem Timeout wiederholt der Fallback den Versuch mit einem
+Standardmäßig 10 s pro Beweisverpflichtung (`solver_timeout_ms = 10000`). Bei einem Timeout wiederholt der Fallback den Versuch mit einem
 anderen Solver. Konfigurierbar in `verum.toml [verify]` über
 `solver_timeout_ms` und pro Modul über `[verify.modules."my.module"]`-Überschreibungen.
 
@@ -117,12 +126,14 @@ ein `Int` (oder welcher Basistyp auch immer zugrunde liegt).
 Das ist der Haupteinsatzzweck:
 
 ```verum
-type Port     is Int  { 1 <= self && self <= 65535 };
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type NonEmpty is List { self.len() > 0 };
+type Port        is Int     { 1 <= self && self <= 65535 };
+type AsciiToken  is Text    { self.len() > 0 && self.is_ascii() };
+type NonEmpty<T> is List<T> { self.len() > 0 };
 ```
 
-Siehe [Verfeinerungsmuster](/de/docs/cookbook/refinements).
+Für vollständige reguläre Ausdrucksformate wie E-Mail-Adressen validieren Sie
+an der Grenze mit `core.text.regex.Regex.new` und verpacken das Ergebnis in
+einem Newtype. Siehe [Verfeinerungsmuster](/de/docs/cookbook/refinements).
 
 ### Was ist der Unterschied zwischen `List<T>` und `Vec<T>`? {#what-s-the-difference-between-list-and-vec}
 
@@ -216,18 +227,19 @@ Sie zwingt.
 
 ### Warum drei Referenzstufen? {#why-three-reference-tiers}
 
-Weil eine einzige Stufe entweder die Prüfung immer bezahlt (1,2–1,7 ns — klein,
-aber in einer heißen Schleife nicht kostenlos) oder immer null Prüfungskosten hat (zu unsicher als Standard).
+Weil eine einzige Stufe entweder die Prüfung immer bezahlt (`< 15 ns`-Designziel —
+klein, aber in einer heißen Schleife nicht kostenlos) oder immer null Prüfungskosten hat (zu unsicher als Standard).
 Die Escape-Analyse
 stuft `&T` automatisch zu `&checked T` hoch, wenn dies beweisbar sicher ist; Sie
 behalten die Ergonomie, der Compiler leistet die Arbeit.
 
 ### Warum `@` statt `!` für Makros? {#why-not-for-macros}
 
-Weil `!` wie in Rust in Verum das logische NICHT ist und es keine Makro-Argumente gibt,
-die positionell übergeben werden; das `@`-Präfix ist konsistent mit
-anderen Compile-Time-Konstrukten (`@derive`, `@cfg`, `@verify` und
-benutzerdefinierten Makros wie `@sql_query`).
+Weil `!` für das logische NICHT und den Never-Typ reserviert ist, verwendet
+Verum das `@`-Präfix einheitlich für Kompilierzeitkonstrukte (`@derive`,
+`@cfg`, `@verify` und benutzerdefinierte Makros wie `@sql_query`), während
+eingebaute Operationen wie `print(...)` und `assert(...)` gewöhnliche
+Funktionen sind und `f"..."` ein Format-Literal ist.
 
 ### Warum heißt der Paketmanager `cog`? {#why-name-the-package-manager-cog}
 

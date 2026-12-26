@@ -4,7 +4,7 @@ title: 量的型（Atkey QTT）
 description: "Verum ドキュメント: 量的型（Atkey QTT）。"
 locale: "ja"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "e06405c8e85d8982"
+canonicalSha256: "5d7386af3a4932ce"
 slug: "/ja/docs/verification/quantitative-types"
 ---
 
@@ -37,7 +37,7 @@ Verum のカーネルにおけるデフォルトは `Many` です。明示的な
 正規の形式は、パラメータの前に付与される `@quantity(...)` 属性です。
 
 ```verum
-public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
+public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes, IoError>;
 public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
@@ -68,7 +68,7 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 | `@quantity(affine)` | 拒否 — `affine` は*型レベル*の修飾子（§6 参照）であり、Atkey QTT の束縛子の量ではない |
 | `@quantity`（引数なし） | 拒否 — 必須引数の欠落 |
 | `@quantity(0, 1)` | 拒否 — 厳密に 1 つの引数が必要 |
-| `@inline(0)` | 無効（inert） — 属性名が `quantity` ではないため `from_attribute` は `None` を返す |
+| `@inline(0)` | 無効（inert） — 属性名が `quantity` ではないため `from_attribute` は `Maybe.None` を返す |
 
 上記のすべての拒否パスは、コンパイラの属性処理テストスイート内のパーサーテストフィクスチャで網羅されているため、新しい別名を追加（または新しい形状を受理）するにはコードの変更と対になるテストの両方が必要です。
 
@@ -79,7 +79,6 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 ### 3.1 ファイルハンドルの線形性 (q=1) {#3-1-file-handle-linearity-q-1}
 
 ```verum
-@quantity(1)
 public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     let bytes = read_all(f);   // f を厳密に 1 回使用 — 有効
     bytes
@@ -164,7 +163,7 @@ public fn protocol_step(
 量は篩部分型と直交して合成されます — 量は*使用回数*を追跡し、篩型は*値の述語*を追跡します。両方で同じ束縛子を修飾できます。
 
 ```verum
-public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte> { self.len() <= 4096 }) -> Bytes;
 ```
 
 篩チェック（`verum_kernel` 内の `K-Refine`）と QTT 使用量ウォーク（`verum_types::qtt_usage`）は、相互作用することなく同じ AST ノード上で動作します。
@@ -175,12 +174,12 @@ public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 
 ```verum
 public fn debit_account(
-    @quantity(1) tx: Transaction{state == Open},
+    @quantity(1) tx: Transaction { self.state == TxState.Open },
     amount: Int,
-) -> Transaction{state == Closed};
+) -> Transaction { self.state == TxState.Closed };
 ```
 
-線形規律はトランザクションが*厳密に 1 回*消費されること（二重使用の防止）を保証し、篩型は入口で状態が `Open` であり出口で `Closed` であることを保証します。Verum の組み合わせは、F\* と Liquid Haskell がそれぞれ別々に実現していることを 1 つで提供します。
+線形規律はトランザクションが*厳密に 1 回*消費されること（二重使用の防止）を保証し、篩型は入口で状態が `TxState.Open` であり出口で `TxState.Closed` であることを保証します。Verum の組み合わせは、F\* と Liquid Haskell がそれぞれ別々に実現していることを 1 つで提供します。
 
 ### 5.3 CBGR（ケイパビリティ付き世代参照）によるメモリ安全性 {#5-3-cbgr-memory-safety}
 
@@ -190,7 +189,7 @@ public fn debit_account(
 public fn write_through(
     @quantity(1) handle: FileHandle,
     buf: &checked [Byte],
-) -> Result<()>;
+) -> Result<(), IoError>;
 ```
 
 ### 5.4 コンテキストシステム {#5-4-context-system}
@@ -230,8 +229,9 @@ Verum には線形性に関連する*2 つ*の表層があり、混同しやす�
 ## 7. CLI ワークフロー {#7-cli-workflow}
 
 ```bash
-verum check src/                     # @quantity(...) を構文解析し、推論後に QTT 使用量ウォークを実行
-verum verify src/                    # コントラクトと篩型に対して形式検証を実行
+verum check                          # @quantity(...) を構文解析し、推論後に QTT 使用量ウォークを実行
+verum verify                         # プロジェクト内のコントラクトと篩型に対して形式検証を実行
+verum verify src/main.vr             # 単一の .vr ファイルを検証
 verum audit --epsilon                # @enact (Actic) は量とは独立
 ```
 

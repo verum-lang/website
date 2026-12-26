@@ -3,7 +3,7 @@ title: Спільний доступ до стану між завданнями
 description: Mutex, RwLock, актори, канали — як обрати правильний примітив.
 locale: "uk"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "eb80ba32107fd026"
+canonicalSha256: "444b1df056ebd630"
 slug: "/uk/docs/cookbook/shared-state"
 ---
 
@@ -196,7 +196,7 @@ implement ActorHandle {
 ```verum
 // НЕ РОБІТЬ ТАК
 let mut guard = mu.lock().unwrap();
-let response = Http.get(url).await?;     // блокує викликачів на час await!
+let response = fetch_remote(&url).await?;     // блокує викликачів на час await!
 guard.commit(response);
 ```
 
@@ -207,7 +207,7 @@ let req = {
     let g = mu.lock().unwrap();
     g.build_request()
 };
-let response = Http.get(req.url).await?;
+let response = fetch_remote(&req.url).await?;
 {
     let mut g = mu.lock().unwrap();
     g.commit(response);

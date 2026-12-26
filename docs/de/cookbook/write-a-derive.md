@@ -3,7 +3,7 @@ title: Ein Derive schreiben
 description: Eine kleine `meta fn`, die eine Protokollimplementierung generiert.
 locale: "de"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "4ef4f7d40ac1dc0e"
+canonicalSha256: "a0014ed7cadf27d1"
 slug: "/de/docs/cookbook/write-a-derive"
 ---
 
@@ -19,7 +19,6 @@ Feld eines Records ausgibt.
 ```verum
 mount core.meta.*;
 
-@meta_macro
 public meta fn derive_display_all<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag]
 {
@@ -28,8 +27,8 @@ public meta fn derive_display_all<T>() -> TokenStream
 
     if fields.is_empty() {
         CompileDiag.emit_warning(
-            Span.call_site(),
-            &f"DisplayAll has nothing to display for unit type {name}",
+            f"DisplayAll has nothing to display for unit type {name}",
+            MetaSpan.call_site(),
         );
     }
 
@@ -56,29 +55,36 @@ public meta fn derive_display_all<T>() -> TokenStream
 ### Verwendung {#using-it}
 
 ```verum
-mount .self.derives.derive_display_all;
+mount self.derives.derive_display_all;
 
 @derive(DisplayAll)
 type User is { id: Int, name: Text, email: Text };
 
 fn main() {
-    let u = User { id: 42, name: "Alice".to_string(), email: "a@b.c".to_string() };
-    println(&f"{u}");
+    let u = User { id: 42, name: "Alice", email: "a@b.c" };
+    print(f"{u}");
     // => User {id: 42, name: Alice, email: a@b.c}
 }
 ```
 
 ### Funktionsweise {#how-it-works}
 
+**`public meta fn`** kennzeichnet direkt eine Kompilierzeit-Funktion — ein
+zusätzliches Makro-Deklarationsattribut ist nicht erforderlich.
+
 **`using [TypeInfo, AstAccess, CompileDiag]`** deklariert die drei
-benötigten Capability-Kontexte:
+vom Compiler bereitgestellten Capability-Kontexte:
 
 - `TypeInfo`: Name und Felder des Typs auslesen.
 - `AstAccess`: die generierten Tokens mit `quote` aufbauen.
-- `CompileDiag`: Warnungen ausgeben, wenn das Derive falsch angewendet wird.
+- `CompileDiag`: Kompilierzeit-Diagnosen ausgeben (`emit_warning(message, span)`,
+  `emit_error(message, span)`, `emit_note(message, span)`,
+  `emit_help(message, span)`), unter Übergabe eines `MetaSpan` wie
+  `MetaSpan.call_site()` oder `field.span`.
 
 **`TypeInfo.fields_of<T>()`** gibt `List<FieldInfo>` zurück — jeder
-Eintrag besitzt `.name`, `.type_name`, `.type_kind`, `.visibility` usw.
+Eintrag besitzt `.name`, `.index`, `.type_name`, `.type_kind`, `.visibility`,
+`.is_mutable`, `.attributes`, `.doc` und `.span`.
 
 **`quote { … }`** arbeitet hygienisch. Interpolationsformen:
 
@@ -86,19 +92,21 @@ Eintrag besitzt `.name`, `.type_name`, `.type_kind`, `.visibility` usw.
 - `$var` — Kurzform für `${var}`.
 - `$[for x in iter { … }]` — Wiederholung.
 - `$[if cond { … }]` — Bedingung.
-- `lift(v)` — wandelt einen Laufzeitwert (`Text`, `Int` usw.) in ein
+- `lift(v)` — wandelt einen Kompilierzeit-Wert (`Text`, `Int` usw.) in ein
   einfügbares Token um.
 
 ### Debuggen der Expansion {#debugging-the-expansion}
 
 Es gibt keinen Befehl `verum expand-macros` und keinen eigenständigen Dump
-der Makro-Expansion. Nutzen Sie stattdessen die Compiler-Diagnosen und prüfen
-Sie das resultierende Deklarationsverhalten mit `verum check` und `verum run`.
+der Makro-Expansion. Nutzen Sie stattdessen die Compiler-Diagnosen
+(`CompileDiag`) und prüfen Sie das resultierende Deklarationsverhalten mit
+`verum check` und `verum run`.
 
 ### Ein nützlicheres Beispiel — `@derive(Getters)` {#a-more-useful-example-derive-getters}
 
 ```verum
-@meta_macro
+mount core.meta.*;
+
 public meta fn derive_getters<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
@@ -135,7 +143,7 @@ module tests {
     @test
     fn renders_pair() {
         let p = Pair { a: 1, b: 2 };
-        assert_eq(f"{p}", "Pair {a: 1, b: 2}".to_string());
+        assert_eq(f"{p}", "Pair {a: 1, b: 2}");
     }
 }
 ```
@@ -144,15 +152,15 @@ module tests {
 
 - **Minimale Capability-Menge verwenden**. Die meisten Derives benötigen
   `[TypeInfo, AstAccess]`; fügen Sie `CompileDiag` hinzu, wenn Sie Warnungen
-  brauchen, und `MacroState` für das Caching über Aufrufe hinweg.
+  oder Fehler brauchen, und `MacroState` für das Caching über Aufrufe hinweg.
 - **Klare Diagnosen bei Fehlgebrauch ausgeben**. Ein Derive, das stillschweigend
   fehlerhaften Code erzeugt, kostet später Stunden beim Debuggen.
 - **`quote` verwenden — keinen Verum-Quellcode über Strings zusammenbauen**.
   Das Quote-System kümmert sich um die Makrohygiene, Strings nicht.
-- **`lift(value)` gegenüber `format!` im Quote bevorzugen**. Das ist sauberer
-  und erhält die korrekten Spans.
+- **`lift(value)` gegenüber String-Interpolation (`f"..."`) im Quote bevorzugen**.
+  Das ist sauberer und bewahrt die `MetaSpan`-Herkunft.
 
 ### Siehe auch {#see-also}
 
 - **[Sprache → Metaprogrammierung](/de/docs/language/meta/overview)**
-- **[meta](/de/docs/stdlib/meta)** — Kontexte, Reflexion, TokenStream.
+- **[meta](/de/docs/stdlib/meta)** — Kontexte, Reflexion, `MetaSpan`, `TokenStream`.

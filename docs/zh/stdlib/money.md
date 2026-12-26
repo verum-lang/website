@@ -6,7 +6,7 @@ status: regression-only
 slug: "/zh/docs/stdlib/money"
 locale: "zh"
 canonicalId: "stdlib/money"
-canonicalSha256: "649343ab540f088a"
+canonicalSha256: "7e957e88d24be264"
 ---
 
 # `core.money` — 具备货币感知的货币金额类型 {#core-money-currency-aware-monetary-values}
@@ -147,7 +147,7 @@ fn invoice_per_person() -> Result<List<Money>, MoneyError> {
 | `Underlying` | `source: BigDecimalError` | 底层 `BigDecimal` 运算失败（例如自定义货币的标度超出 `0..=1024` 导致 `BigDecimalError.ScaleOutOfRange`）。 |
 
 :::note{title="MoneyError.Underlying 的相等性"}
-`BigDecimalError` 未实现 `Eq`，因此 `MoneyError` 的 `PartialEq` 将任意两个 `MoneyError.Underlying` 值视为相等，无论其内部包装的 `source` 负载是什么。当需要区分具体 `BigDecimalError` 原因时，请直接模式匹配 `MoneyError.Underlying { source }`。
+尽管 `BigDecimalError` 实现了 `PartialEq` 与 `Eq`，`MoneyError` 当前的 `PartialEq` 实现仍会将任意两个 `MoneyError.Underlying` 变体视为相等，而不检查其内部包装的 `source` 负载。当需要区分具体 `BigDecimalError` 原因时，请直接模式匹配 `MoneyError.Underlying { source }`（并使用 `==` 比较 `source` 值）。
 :::
 
 ## 安全性、精度与内存语义 {#safety-precision-and-memory-semantics}

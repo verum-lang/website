@@ -5,7 +5,7 @@ description: "Подсистема конфигурации, независим�
 status: regression-only
 locale: "ru"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/ru/docs/stdlib/configuration"
 ---
 
@@ -180,7 +180,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | Строка RFC 3339 (`coerced_to: "string"`). |
 | `ConfigDuration` | `has_duration` | Компактный текст длительности (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
 | `ConfigTagged(tag, payload)` | *(всегда с потерями)* | Отбрасывает тег и рекурсивно приводит `payload` (`coerced_to: "untagged-payload"`). |
-| Разнородный `ConfigArray` | `has_heterogeneous_arrays` | Массив строк `type_name` элементов (`coerced_to: "string-array"`). |
+| Разнородный `ConfigArray` | `has_heterogeneous_arrays` | Массив строковых представлений значений элементов через `stringify_config_value` (`""` для null, `"true"`/`"false"` для булевых значений, десятичный текст для целых/чисел с плавающей запятой, исходный текст для строк, Base64 для байтов, RFC 3339 для временных типов, компактный текст для длительностей, полезная нагрузка без тега для тегированных значений, `[a, b]` для вложенных массивов и `{k=v}` для вложенных таблиц; `coerced_to: "string-array"`). |
 
 ## Встроенные адаптеры форматов {#built-in-format-adapters}
 

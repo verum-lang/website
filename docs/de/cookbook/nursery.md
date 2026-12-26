@@ -3,7 +3,7 @@ title: Strukturierte Nebenläufigkeit mit nursery
 description: Kind-Tasks gruppieren, am Blockende zusammenführen und einen typisierten Fehler abfangen.
 locale: "de"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "a0db337f54fd4326"
+canonicalSha256: "c0fdc5b6140660f5"
 slug: "/de/docs/cookbook/nursery"
 ---
 
@@ -121,6 +121,11 @@ Spezifikation — `ChildSpec` trägt nur Richtlinien: `name`, `restart`,
 `priority`.
 
 ```verum
+mount core.context.standard.Logger;
+mount core.runtime.supervisor.{
+    ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
+};
+
 async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 

@@ -3,7 +3,7 @@ title: 在任务间共享状态
 description: Mutex、RwLock、Actor 与通道——如何选择合适的原语。
 locale: "zh"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "eb80ba32107fd026"
+canonicalSha256: "444b1df056ebd630"
 slug: "/zh/docs/cookbook/shared-state"
 ---
 
@@ -180,7 +180,7 @@ implement ActorHandle {
 ```verum
 // 切勿这样写
 let mut guard = mu.lock().unwrap();
-let response = Http.get(url).await?;     // 跨越 await 阻塞其他调用方！
+let response = fetch_remote(&url).await?;     // 跨越 await 阻塞其他调用方！
 guard.commit(response);
 ```
 
@@ -191,7 +191,7 @@ let req = {
     let g = mu.lock().unwrap();
     g.build_request()
 };
-let response = Http.get(req.url).await?;
+let response = fetch_remote(&req.url).await?;
 {
     let mut g = mu.lock().unwrap();
     g.commit(response);

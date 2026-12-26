@@ -5,7 +5,7 @@ status: partial
 status_detail: "Наборы тестов зонтичного модуля, балансировщика нагрузки, ограничителя скорости и пула апстримов имеют только регрессионное покрытие в интерпретаторе (regression-only); наборы предохранителя, проверок работоспособности и повторных попыток имеют частичное покрытие в ожидании фикстур живых часов и апстрим-транспорта."
 locale: "ru"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "2c100717561bc111"
+canonicalSha256: "6acd09110ed2a450"
 slug: "/ru/docs/stdlib/proxy"
 ---
 
@@ -35,7 +35,7 @@ slug: "/ru/docs/stdlib/proxy"
 | Балансировщик нагрузки | `core.net.proxy.loadbalancer` | `LoadBalancer` (`RoundRobin`, `Random`, `WeightedLeastConn`), `UpstreamEntry`, `LbPool` |
 | Предохранитель | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`, `CircuitBreakerHandler` — трёхсостоянийный размыкатель при сбоях |
 | Повторные попытки | `core.net.proxy.retry` | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` |
-| Ограничение скорости | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` |
+| Ограничение скорости | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter`, `LimiterFactory`, `DEFAULT_MAX_KEYS` |
 
 ## Пул исходящих подключений (`upstream_pool`) {#upstream-connection-pool-upstreampool}
 
@@ -268,23 +268,60 @@ fn check_quota(bucket: &mut TokenBucket) -> Bool {
 
 ### Ключевые ограничители (`KeyedRateLimiter`) {#keyed-limiters-keyedratelimiter}
 
+`KeyedRateLimiter<K: Hash + Eq, L>` лениво создаёт независимый ограничитель на
+ключ (например, IP-адрес клиента, арендатора или API-токен) при первом допуске
+и ограничивает кардинальность ключей за время O(1) через
+[`core.collections.lru.LruCache<K, L>`](/ru/docs/stdlib/collections#caches):
+
 ```verum
+public const DEFAULT_MAX_KEYS: Int = 65_536;
+
 public type LimiterFactory<L> is protocol {
     fn build(&self) -> L;
 };
 
 public type KeyedRateLimiter<K: Hash + Eq, L> is {
-    limiters: Map<K, L>,
-    factory:  Heap<dyn LimiterFactory<L>>,
+    limiters: LruCache<K, L>,
+    factory:  KeyedFactory<L>,
 };
 ```
 
-`KeyedRateLimiter<K, L>` в настоящее время является неограниченным каркасом на
-базе `Map<K, L>`, предоставляющим `new(factory)`, `len(&self) -> Int` и
-`keys(&self) -> Int`. Он **пока не** реализует вытеснение LRU/по ёмкости или
-метод диспетчеризации `try_admit`. Не открывайте неограниченную карту по IP или
-токену для недоверенного пространства ключей без явной обёртки с ограничением
-или вытеснением ключей.
+| Метод | Сигнатура | Поведение |
+| --- | --- | --- |
+| `new` | `fn(factory: Heap<dyn LimiterFactory<L>>) -> KeyedRateLimiter<K, L>` | Конструирует ключевой ограничитель с ёмкостью `DEFAULT_MAX_KEYS` (`65_536`) |
+| `with_max_keys` | `fn(factory: Heap<dyn LimiterFactory<L>>, max_keys: Int) -> KeyedRateLimiter<K, L>` | Конструирует ключевой ограничитель с явным ограничением LRU (`max_keys < 1` приводится к `1`) |
+| `from_fn` | `fn(builder: fn() -> L, max_keys: Int) -> KeyedRateLimiter<K, L>` | Конструирует ключевой ограничитель из обычной функции-строителя без упаковки в `dyn LimiterFactory<L>` |
+| `try_admit` | `fn(&mut self, key: K, cost: UInt64, now: Instant) -> RateDecision` *(требует `K: Hash + Eq + Clone`, `L: RateLimiter`)* | Обновляет давность использования и делегирует существующему ограничителю через `LruCache.get_mut`; лениво создаёт новый ограничитель для ранее не встречавшихся ключей, вытесняя наименее недавно использованный ключ при достижении `max_keys` |
+| `len` / `keys` | `fn(&self) -> Int` | Возвращает число удерживаемых в данный момент живых ключей |
+| `max_keys` | `fn(&self) -> Int` | Возвращает настроенную ёмкость ключей LRU |
+| `evictions` | `fn(&self) -> UInt64` | Возвращает накопленное число ключей, вытесненных из-за давления ёмкости LRU |
+| `contains_key` | `fn(&self, key: &K) -> Bool` | Проверяет принадлежность ключа без изменения порядка давности |
+| `remove` | `fn(&mut self, key: &K) -> Bool` | Немедленно удаляет `key`; возвращает `true`, если он присутствовал |
+| `clear` | `fn(&mut self)` | Удаляет все отслеживаемые ключи и сбрасывает порядок LRU, сохраняя значение `evictions()` |
+
+```verum
+mount core.net.proxy.rate_limit.{
+    KeyedRateLimiter, TokenBucket, RateDecision, CHEAP_COST,
+};
+mount core.time.instant.{Instant};
+
+fn make_bucket() -> TokenBucket {
+    TokenBucket.new(10_u64, 5_u64)
+}
+
+fn admit_client(client_ip: Text) -> Bool {
+    let mut limiter: KeyedRateLimiter<Text, TokenBucket> =
+        KeyedRateLimiter.from_fn(make_bucket, 4_096);
+    match limiter.try_admit(client_ip, CHEAP_COST, Instant.now()) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_) => false,
+    }
+}
+```
+
+Как и автономные ограничители, `KeyedRateLimiter` является типом с единоличным
+владением `&mut self`; оборачивайте его в `Shared<Mutex<KeyedRateLimiter<K, L>>>`
+при совместном использовании между конкурентными задачами.
 
 ## Композиция в конвейере Weft {#composition-in-a-weft-pipeline}
 
@@ -335,6 +372,7 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 | Компонент | Модель синхронизации | Стоимость на горячем пути |
 | --- | --- | --- |
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Единоличное владение `&mut self` (без атомиков) | Целочисленная арифметика + переданный `Instant` |
+| `KeyedRateLimiter.try_admit` | Единоличное владение `&mut self` (для совместного использования оборачивайте в `Shared<Mutex<...>>`) | В среднем O(1) обращение `LruCache.get_mut` + O(1) вытеснение LRU при переполнении ёмкости |
 | `RateLimitLayer` (`weft.backpressure`) | Неблокирующий атомарный цикл CAS (`AcqRel` / `Acquire`) | Субтокеновое атомарное пополнение + списание через CAS |
 | `CircuitBreakerLayer` | Разделяемые атомики (`Acquire` / `Release` / `AcqRel`) | Одна атомарная загрузка состояния в `Closed` |
 | `RetryBudget.try_consume` | Разделяемый `AtomicInt` (`AcqRel` fetch-sub, откат при уходе в минус) | Один атомарный RMW на попытку повтора |
@@ -346,7 +384,6 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 
 | Возможность | Текущее состояние |
 | --- | --- |
-| Диспетчеризация и вытеснение `KeyedRateLimiter` | Только каркас с неограниченной картой (`new`, `len`, `keys`); нет `try_admit` или вытеснения LRU |
 | Согласованное хеширование Maglev и power-of-two-choices | Не реализованы |
 | Мультиплексирование HTTP/2 на одно апстрим-соединение | Не реализовано — `UpstreamPool` выдаёт по одному потоку TCP за раз |
 | Обновление до TLS внутри `UpstreamPool` | Только открытый TCP; оборачивайте арендованные потоки в `core.net.tls.TlsStream` |

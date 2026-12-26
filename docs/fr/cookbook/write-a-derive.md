@@ -3,13 +3,13 @@ title: Écrire un derive
 description: Une petite `meta fn` qui génère une implémentation de protocole.
 locale: "fr"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "4ef4f7d40ac1dc0e"
+canonicalSha256: "a0014ed7cadf27d1"
 slug: "/fr/docs/cookbook/write-a-derive"
 ---
 
 # Écrire un derive {#writing-a-derive}
 
-Nous allons construire `@derive(DisplayAll)` — une implémentation Display qui affiche chaque champ d'un enregistrement.
+Nous allons construire `@derive(DisplayAll)` — une implémentation de `Display` qui affiche chaque champ d'un enregistrement.
 
 ### La macro {#the-macro}
 
@@ -18,7 +18,6 @@ Nous allons construire `@derive(DisplayAll)` — une implémentation Display qui
 ```verum
 mount core.meta.*;
 
-@meta_macro
 public meta fn derive_display_all<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag]
 {
@@ -27,8 +26,8 @@ public meta fn derive_display_all<T>() -> TokenStream
 
     if fields.is_empty() {
         CompileDiag.emit_warning(
-            Span.call_site(),
-            &f"DisplayAll has nothing to display for unit type {name}",
+            f"DisplayAll has nothing to display for unit type {name}",
+            MetaSpan.call_site(),
         );
     }
 
@@ -55,27 +54,29 @@ public meta fn derive_display_all<T>() -> TokenStream
 ### Utilisation {#using-it}
 
 ```verum
-mount .self.derives.derive_display_all;
+mount self.derives.derive_display_all;
 
 @derive(DisplayAll)
 type User is { id: Int, name: Text, email: Text };
 
 fn main() {
-    let u = User { id: 42, name: "Alice".to_string(), email: "a@b.c".to_string() };
-    println(&f"{u}");
+    let u = User { id: 42, name: "Alice", email: "a@b.c" };
+    print(f"{u}");
     // => User {id: 42, name: Alice, email: a@b.c}
 }
 ```
 
 ### Fonctionnement {#how-it-works}
 
-**`using [TypeInfo, AstAccess, CompileDiag]`** déclare les trois contextes de capacité dont nous avons besoin :
+**`public meta fn`** marque directement une fonction exécutée à la compilation — aucun attribut de déclaration de macro supplémentaire n'est requis.
+
+**`using [TypeInfo, AstAccess, CompileDiag]`** déclare les trois contextes de capacité fournis par le compilateur dont nous avons besoin :
 
 - `TypeInfo` : lire le nom et les champs du type.
 - `AstAccess` : construire les tokens générés avec `quote`.
-- `CompileDiag` : émettre des avertissements si le derive est mal appliqué.
+- `CompileDiag` : émettre des diagnostics à la compilation (`emit_warning(message, span)`, `emit_error(message, span)`, `emit_note(message, span)`, `emit_help(message, span)`), en passant un `MetaSpan` tel que `MetaSpan.call_site()` ou `field.span`.
 
-**`TypeInfo.fields_of<T>()`** renvoie `List<FieldInfo>` — chaque entrée possède `.name`, `.type_name`, `.type_kind`, `.visibility`, etc.
+**`TypeInfo.fields_of<T>()`** renvoie `List<FieldInfo>` — chaque entrée possède `.name`, `.index`, `.type_name`, `.type_kind`, `.visibility`, `.is_mutable`, `.attributes`, `.doc` et `.span`.
 
 **`quote { … }`** est hygiénique. Formes d'interpolation :
 
@@ -83,16 +84,17 @@ fn main() {
 - `$var` — raccourci pour `${var}`.
 - `$[for x in iter { … }]` — répétition.
 - `$[if cond { … }]` — conditionnelle.
-- `lift(v)` — convertit une valeur d'exécution (`Text`, `Int`, etc.) en un token intégrable.
+- `lift(v)` — convertit une valeur de compilation (`Text`, `Int`, etc.) en un token intégrable.
 
 ### Déboguer l'expansion {#debugging-the-expansion}
 
-Il n'existe pas de commande `verum expand-macros` ni d'export autonome de l'expansion des macros. Utilisez les diagnostics du compilateur et vérifiez le comportement de la déclaration résultante avec `verum check` et `verum run`.
+Il n'existe pas de commande `verum expand-macros` ni d'export autonome de l'expansion des macros. Utilisez les diagnostics du compilateur (`CompileDiag`) et vérifiez le comportement de la déclaration résultante avec `verum check` et `verum run`.
 
 ### Un exemple plus utile — `@derive(Getters)` {#a-more-useful-example-derive-getters}
 
 ```verum
-@meta_macro
+mount core.meta.*;
+
 public meta fn derive_getters<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
@@ -128,19 +130,19 @@ module tests {
     @test
     fn renders_pair() {
         let p = Pair { a: 1, b: 2 };
-        assert_eq(f"{p}", "Pair {a: 1, b: 2}".to_string());
+        assert_eq(f"{p}", "Pair {a: 1, b: 2}");
     }
 }
 ```
 
 ### Bonnes pratiques pour les derives {#best-practices-for-derives}
 
-- **Utilisez l'ensemble minimal de capacités**. La plupart des derives n'ont besoin que de `[TypeInfo, AstAccess]` ; ajoutez `CompileDiag` si vous avez besoin d'avertissements ; `MacroState` pour la mise en cache entre invocations.
+- **Utilisez l'ensemble minimal de capacités**. La plupart des derives n'ont besoin que de `[TypeInfo, AstAccess]` ; ajoutez `CompileDiag` si vous avez besoin d'avertissements ou d'erreurs ; `MacroState` pour la mise en cache entre invocations.
 - **Émettez des diagnostics clairs en cas de mauvaise utilisation**. Un derive qui produit silencieusement du code erroné représente une heure de débogage à venir.
 - **Utilisez `quote` — ne concaténez pas de chaînes de source Verum**. Le système `quote` gère l'hygiène ; pas les chaînes de caractères.
-- **Préférez `lift(value)` à `format!` dans le `quote`**. C'est plus propre, et cela préserve correctement les spans.
+- **Préférez `lift(value)` à l'interpolation de chaîne (`f"..."`) dans le `quote`**. C'est plus propre, et cela préserve la provenance `MetaSpan`.
 
 ### Voir aussi {#see-also}
 
 - **[Langage → métaprogrammation](/fr/docs/language/meta/overview)**
-- **[meta](/fr/docs/stdlib/meta)** — contextes, réflexion, TokenStream.
+- **[meta](/fr/docs/stdlib/meta)** — contextes, réflexion, `MetaSpan`, `TokenStream`.

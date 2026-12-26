@@ -4,7 +4,7 @@ title: Styleguide
 description: Benennung, Formatierung, Importe, Idiome – die Konventionen, denen die Standardbibliothek folgt.
 locale: "de"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/de/docs/guides/style-guide"
 ---
 
@@ -147,6 +147,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// Beispielhafte externe Cogs
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -232,8 +233,12 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Kontextklauseln {#context-clauses}
 
-- In logischer Reihenfolge auflisten: Ressourcen zuerst, Seiteneffekte als Zweites,
-  Messung als Drittes.
+- Injizierte Abhängigkeiten in logischer Reihenfolge auflisten: Datenressourcen zuerst,
+  Logging- oder Benachrichtigungskontexte als Zweites, Instrumentierung/Metriken als Drittes.
+  (Kontexte deklarieren Laufzeit-Dependency-Injection über `using [...]`;
+  vom Compiler inferierte Berechnungseigenschaften wie `Pure`, `IO`,
+  `Async` oder `Mutates` werden getrennt verfolgt und erscheinen niemals in
+  `using`.)
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

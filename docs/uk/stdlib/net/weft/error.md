@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory і ExtractRejection реалізовано в core.net.weft.error; окремого рядка відповідності для підмодуля в INVENTORY.md наразі немає."
 locale: "uk"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "90cce5424b5ee5eb"
+canonicalSha256: "257b77fb08ebd3d9"
 slug: "/uk/docs/stdlib/net/weft/error"
 ---
 
@@ -54,13 +54,15 @@ implement WeftErrorCategory {
 }
 ```
 
-| Варіант | Стандартний статус | Повторна спроба | Коли виникає |
-| --- | --- | :---: | --- |
-| `ErrTransient` | `503 Service Unavailable` | Так | Вичерпання ємності, тайм-аут, тимчасовий збій мережі |
-| `ErrPermanent` | `500 Internal Server Error` | Ні | Порушення внутрішнього інваріанта, необроблений стан |
-| `ErrSecurity` | `403 Forbidden` | Ні | Збій автентифікації або авторизації — ніколи не віддавайте внутрішні деталі |
-| `ErrClient` | `400 Bad Request` | Ні | Некоректний клієнтський ввід або помилка валідації |
-| `ErrUpstream` | `502 Bad Gateway` | Так | Помилка нижчестоящого сервісу або збій транспорту upstream |
+| Варіант | `Display` | `Debug` | Стандартний статус | Повторна спроба | Коли виникає |
+| --- | --- | --- | --- | :---: | --- |
+| `ErrTransient` | `"transient"` | `"ErrTransient"` | `503 Service Unavailable` | Так | Вичерпання ємності, тайм-аут, тимчасовий збій мережі |
+| `ErrPermanent` | `"permanent"` | `"ErrPermanent"` | `500 Internal Server Error` | Ні | Порушення внутрішнього інваріанта, необроблений стан |
+| `ErrSecurity` | `"security"` | `"ErrSecurity"` | `403 Forbidden` | Ні | Збій автентифікації або авторизації — ніколи не віддавайте внутрішні деталі |
+| `ErrClient` | `"client"` | `"ErrClient"` | `400 Bad Request` | Ні | Некоректний клієнтський ввід або помилка валідації |
+| `ErrUpstream` | `"upstream"` | `"ErrUpstream"` | `502 Bad Gateway` | Так | Помилка нижчестоящого сервісу або збій транспорту upstream |
+
+`WeftErrorCategory` реалізує `Display`, `Debug`, `PartialEq`, `Eq`, `Copy` та `Clone`, тож категорії можна форматувати в журналах і метриках та порівнювати безпосередньо за допомогою `==` / `!=`.
 
 Шари проміжного ПЗ безпосередньо перевіряють `category()`:
 
@@ -90,6 +92,7 @@ implement WeftError {
 - `Timeout` відображається на `ErrTransient` / HTTP `504`.
 - `Overloaded` відображається на `ErrTransient` / HTTP `503`.
 - `Internal(detail)` відображається на `ErrPermanent` / HTTP `500` і навмисно не включає `detail` до `public_message()`, щоб внутрішня діагностика не потрапляла клієнтам.
+- `WeftError` реалізує `Display`, `Debug`, `PartialEq`, `Eq` та `IntoResponse`.
 
 ## `ExtractRejection` — типізовані відмови екстракторів {#extractrejection-typed-extractor-failures}
 

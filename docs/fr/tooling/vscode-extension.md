@@ -4,7 +4,7 @@ title: Extension VS Code
 description: Support du langage Verum pour Visual Studio Code — syntaxe, LSP, indicateurs contextuels (inlay hints), débogueur, tableau de bord de profilage.
 locale: "fr"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "47b634f3baa6017c"
+canonicalSha256: "f1e374f23bbb6881"
 slug: "/fr/docs/tooling/vscode-extension"
 ---
 
@@ -56,8 +56,8 @@ selon [Installation](/fr/docs/getting-started/installation).
 L’extension s’active dans l’un des cas suivants :
 
 - Ouverture d’un fichier `.vr` (`onLanguage:verum`).
-- Ouverture d’un espace de travail contenant `verum.toml` ou un fichier `.vr` quelconque.
-- Démarrage d’une session de débogage de `type: verum`.
+- Démarrage ou résolution d’une session de débogage de `type: verum` (`onDebugResolve:verum`).
+- Exécution ou résolution d’une tâche Verum (`onTaskType:verum`).
 
 À l’activation, l’extension lance :
 
@@ -95,19 +95,28 @@ Toutes les commandes se trouvent dans la catégorie **`Verum`** (Ctrl/Cmd-Maj-P)
 
 | Commande | Raccourci par défaut | Effet |
 |----------|----------------------|-------|
-| `Verum: Run Current File` | `Cmd+Shift+R` | Exécute `verum run <file>` dans un terminal de l’éditeur. |
-| `Verum: Run Test` | — | Exécute `verum test <file> --filter <fn>` à la position du curseur. |
-| `Verum: Verify Function Contracts` | — | La vérification des contrats à l’échelle d’une fonction n’est pas exposée par le serveur de langage ; utilisez le workflow de preuve du compilateur. |
-| `Verum: Show Escape Analysis` | — | Affiche le rapport d’analyse d’échappement CBGR pour le sigle `&` au curseur. Redirige vers `editor.action.showHover` ; l’infobulle de survol contient déjà le markdown structuré (niveau, mutabilité, verdict d’échappement, disponibilité de promotion). Émis par l’action de code LSP « View escape analysis details ». |
-| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` | Demande au serveur de promouvoir `&T` → `&checked T` avec commentaire de preuve. |
-| `Verum: Add Runtime Check (Result<T, E>)` | — | Enveloppe dans un repli à l’exécution lorsque l’analyse d’échappement échoue. |
-| `Verum: Infer Refinement Type` | `Cmd+Alt+R` | Demande au serveur une suggestion de type de raffinement pour le symbole au curseur. |
-| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` | Validation SMT ponctuelle du raffinement au curseur. |
-| `Verum: Profile Current File` | — | Lance le profilage ; les résultats alimentent le tableau de bord. |
-| `Verum: Open Profile Dashboard` | — | Donne le focus à la webview du panneau explorateur. |
-| `Verum: Restart Language Server` | — | Termine et relance `verum lsp`. |
-| `Verum: Show Language Server Status` | — | État actuel + compteur de plantages. |
-| `Verum: Format Document` | `Cmd+Shift+F` | Délègue au formateur LSP. |
+| `Verum: Run Current File` | `Cmd+Shift+R` / `Ctrl+Shift+R` | Exécute `verum run <file>` comme tâche VS Code (en ajoutant `-- <args>` lorsque `verum.run.defaultArgs` est non vide). |
+| `Verum: Run Test` | — | Exécute `verum test --filter <fn>` lorsque le curseur est sur une déclaration `fn`, ou `verum test` sur l’ensemble du projet (`verum test` découvre les tests du projet et ne prend pas d’argument positionnel `<file>`). |
+| `Verum: Show Architecture` | — | Donne le focus à la vue explorateur `Verum Architecture` adossée à `verum/documentSnapshot`. |
+| `Verum: Show Escape Analysis` | — | Affiche le rapport d’analyse d’échappement CBGR pour le sigle `&` au curseur en déclenchant `editor.action.showHover` (l’infobulle affiche niveau, mutabilité, verdict d’échappement et disponibilité de promotion). Émis par l’action de code LSP « View escape analysis details ». |
+| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` / `Ctrl+Alt+C` | Demande `verum/promoteToChecked` pour promouvoir `&T` → `&checked T` avec commentaire de preuve. |
+| `Verum: Show Quick Fixes` | — | Déclenche les actions de correction rapide de l’éditeur (y compris les replis par vérification à l’exécution lorsque la promotion par analyse d’échappement n’est pas disponible). |
+| `Verum: Infer Refinement Type` | `Cmd+Alt+R` / `Ctrl+Alt+R` | Demande `verum/inferRefinement` pour le symbole au curseur. |
+| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` / `Ctrl+Alt+V` | Demande `verum/validateRefinement` pour une validation ponctuelle explicite du raffinement au curseur. |
+| `Verum: Profile Current File` | — | Demande `verum/getProfile` pour le fichier actif et alimente le tableau de bord de profilage. |
+| `Verum: Open Profile Dashboard` | — | Donne le focus à la webview explorateur `Verum Profile`. |
+| `Verum: Show CBGR Performance Profile` | — | Affiche la répartition CBGR à partir du profil du fichier actif. |
+| `Verum: Show Verification Timing Availability` | — | Indique si des données de temps de vérification par fonction sont disponibles pour le fichier actif. |
+| `Verum: Show Type Hierarchy` | — | Ouvre la vue LSP de hiérarchie des types pour le symbole au curseur. |
+| `Verum: Find All References` | — | Ouvre la vue LSP des références pour le symbole au curseur. |
+| `Verum: Show Implementations` | — | Ouvre la vue LSP des implémentations pour le symbole au curseur. |
+| `Verum: Restart Language Server` | — | Arrête et relance `verum lsp`. |
+| `Verum: Show Language Server Status` | — | Journalise l’état actuel du serveur dans le canal de sortie *Verum Language Server*. |
+| `Verum: Format Document` | `Cmd+Shift+F` | Délègue à `editor.action.formatDocument` via le formateur LSP. |
+
+La vérification des contrats à l’échelle d’une fonction (`verum.verifyFunction`)
+n’est pas exposée par le serveur de langage ; utilisez `verum verify` en ligne de
+commande pour les obligations de preuve de fonctions entières.
 
 Les méthodes JSON-RPC `verum/*` prises en charge qui sous-tendent l’inspection du langage sont partagées avec Studio ;
 le serveur les achemine via
@@ -127,54 +136,59 @@ recommandations de [CLI](/fr/docs/tooling/cli) et
 
 | Paramètre | Défaut | Signification |
 |-----------|--------|---------------|
-| `verum.lsp.enable` | `true` | Interrupteur principal. |
-| `verum.lsp.serverPath` | `"verum"` | Chemin vers le binaire `verum`. |
-| `verum.lsp.validationMode` | `"quick"` | `quick` (échéance de 100 ms) / `thorough` (1 s) / `complete` (délai configuré). |
+| `verum.lsp.enable` | `true` | Interrupteur principal pour le serveur de langage Verum. |
+| `verum.lsp.serverPath` | `"verum"` | Chemin vers l’exécutable CLI `verum` (`verum lsp --transport stdio`). |
+| `verum.lsp.validationMode` | `"quick"` | `quick` (échéance < 100 ms) / `thorough` (< 1 s) / `complete` (utilise le délai configuré). |
 | `verum.lsp.enableRefinementValidation` | `true` | Active la validation explicite des raffinements au curseur ; les diagnostics standard du compilateur restent indépendants. |
 | `verum.lsp.showCounterexamples` | `true` | Joint des valeurs témoins concrètes aux erreurs de raffinement. |
-| `verum.lsp.showInlayHints` | `true` | Affiche en ligne les types inférés et les niveaux CBGR. |
-| `verum.lsp.diagnosticDelay` | `200` ms | Temporisation (debounce) avant actualisation de la vue d’architecture après une modification. |
-| `verum.lsp.verificationEngine` | `"auto"` | Mode de vérification indépendant du solveur (`auto` / `fast` / `balanced` / `thorough` / `disabled`). Les moteurs de vérification sous-jacents sont des composants internes du compilateur. |
-| `verum.lsp.verificationTimeout` | `50` ms | Délai maximal de vérification par obligation pour la validation en direct au curseur (le délai au moment de la compilation est distinct ; voir `verum.toml [verify] solver_timeout_ms`). |
+| `verum.lsp.showInlayHints` | `true` | Affiche en ligne les types inférés et les indicateurs contextuels LSP standard. |
+| `verum.lsp.diagnosticDelay` | `200` ms | Temporisation (`0`–`2000` ms) avant actualisation de la vue Architecture après une modification. |
+| `verum.lsp.smtTimeout` | `50` ms | Délai maximal de vérification par obligation (`10`–`1000` ms) pour la validation en direct au curseur, transmis à `verum lsp` (le délai au moment de la compilation est distinct ; voir `verum.toml [verify] solver_timeout_ms`). |
 | `verum.lsp.cacheValidationResults` | `true` | Met en cache les résultats au curseur par contenu source, position, mode et configuration. |
-| `verum.lsp.cacheTtlSeconds` | `300` | Durée de vie (TTL) des entrées en cache. Le serveur permute à chaud la capacité/TTL sur `workspace/didChangeConfiguration` — sans redémarrage. |
-| `verum.lsp.cacheMaxEntries` | `1000` | Capacité du cache. En cas de réduction, les entrées les plus anciennes sont évincées. |
-| `verum.lsp.maxCounterexampleTraces` | `5` | Nombre maximal d’étapes de trace d’exécution jointes à un contre-exemple. |
-| `verum.lsp.trace.server` | `"off"` | `messages` / `verbose` journalise le trafic LSP dans le canal de sortie. |
+| `verum.lsp.cacheTtlSeconds` | `300` | Durée de vie (TTL) des entrées en cache (`60`–`3600` s). Le serveur permute à chaud la capacité/TTL sur `workspace/didChangeConfiguration` — sans redémarrage. |
+| `verum.lsp.cacheMaxEntries` | `1000` | Capacité du cache (`100`–`10000`). En cas de réduction, les entrées les plus anciennes sont évincées. |
+| `verum.lsp.maxCounterexampleTraces` | `5` | Nombre maximal d’étapes de trace d’exécution (`1`–`20`) jointes à un contre-exemple. |
+| `verum.lsp.showBreakingFixes` | `true` | Inclut des corrections rapides susceptibles de casser des appelants existants. |
+| `verum.lsp.trace.server` | `"off"` | `off` / `messages` / `verbose` journalise le trafic LSP dans le canal de sortie. |
+
+:::note{title="Paramètres de l’extension vs options d’initialisation du serveur LSP"}
+`verum lsp` accepte des clés supplémentaires côté serveur dans `initializationOptions`
+LSP et `workspace/didChangeConfiguration` — notamment `verificationEngine`
+(`"auto"` / `"fast"` / `"balanced"` / `"thorough"` / `"disabled"`),
+`verificationTimeout` (qui accepte `smtTimeout` comme alias),
+`lint.{enabled, profile, binary}` et `fmt.{enabled, binary}` (voir
+[LSP → Configuration](/fr/docs/tooling/lsp#configuration)). Le schéma actuel de
+l’extension VS Code déclare `verum.lsp.smtTimeout` ci-dessus et ne déclare pas les
+paramètres `verum.lsp.verificationEngine`, `verum.lsp.verificationTimeout`,
+`verum.lint.*` ou `verum.fmt.*` ; dans VS Code, ces réglages côté serveur
+conservent les valeurs par défaut de `verum lsp` (`verificationEngine: "auto"`,
+`lint.enabled: true`, `fmt.enabled: true`).
+:::
 
 ### CBGR {#cbgr}
 
 | Paramètre | Défaut | Signification |
 |-----------|--------|---------------|
-| `verum.cbgr.enableProfiling` | `false` | Active le profilage CBGR par déréférencement (objectif `< 15 ns` par vérification). |
-| `verum.cbgr.showOptimizationHints` | `false` | Indicateurs contextuels optionnels sur chaque référence `&` — badges compacts (`0ns` si éligible à la promotion, `~1.5ns` pour le niveau 0 CBGR, rien sur `&checked` / `&unsafe`). Ignorés en position de type (`fn f(p: &T)`). Désactivés par défaut ; l’infobulle de survol affiche déjà cette information à la demande. |
+| `verum.cbgr.enableProfiling` | `false` | Active les estimations CBGR détaillées depuis le serveur de langage (objectif `< 15 ns` par vérification). |
+| `verum.cbgr.showOptimizationHints` | `false` | Indicateurs contextuels optionnels sur chaque référence `&` suggérant la promotion vers `&checked T`. Désactivés par défaut ; l’infobulle de survol affiche déjà cette information à la demande. |
 
 ### Vérification {#verification}
 
 | Paramètre | Défaut | Signification |
 |-----------|--------|---------------|
 | `verum.verification.showCostWarnings` | `true` | Avertit lorsqu’une obligation unique dépasse le seuil de lenteur. |
-| `verum.verification.slowThresholdMs` | `5000` | Seuil de vérification lente. |
+| `verum.verification.slowThresholdMs` | `5000` | Seuil de vérification lente (`100`–`60000` ms). |
 
-### Intégration du linter et du formatage {#lint-and-formatting-integration}
-
-| Paramètre | Défaut | Signification |
-|-----------|--------|---------------|
-| `verum.lint.enabled` | `true` | Exécute `verum lint` lors de la publication des diagnostics sur les tampons enregistrés. |
-| `verum.lint.profile` | `null` | Option `--profile NAME` facultative transmise à `verum lint`. |
-| `verum.lint.binary` | `null` | Chemin vers le binaire `verum` utilisé pour le lint (`null` résout via `PATH`). |
-| `verum.fmt.enabled` | `true` | Utilise `verum fmt` comme source de vérité pour `textDocument/formatting` (`false` revient au formateur intégré au LSP). |
-| `verum.fmt.binary` | `null` | Chemin vers le binaire `verum` utilisé pour le formatage (`null` résout via `PATH`). |
-
-### CodeLens / formatage / débogage {#code-lens-formatting-debug}
+### CodeLens, exécution, formatage et débogage {#code-lens-run-formatting-and-debug}
 
 | Paramètre | Défaut | Signification |
 |-----------|--------|---------------|
 | `verum.codeLens.enable` | `true` | Active/désactive tous les CodeLens. |
 | `verum.codeLens.showRunButton` | `true` | « ▶ Run » au-dessus de `fn main`. |
 | `verum.codeLens.showTestButton` | `true` | « ▶ Test » au-dessus de `@test fn`. |
-| `verum.codeLens.showReferences` | `true` | Nombre de références au-dessus de chaque symbole de haut niveau. |
-| `verum.formatting.enable` | `true` | Formate à l’enregistrement. |
+| `verum.codeLens.showReferences` | `true` | Nombre de références au-dessus des symboles de haut niveau. |
+| `verum.run.defaultArgs` | `[]` | Arguments de ligne de commande par défaut passés après `--` par `Verum: Run Current File`. |
+| `verum.formatting.enable` | `true` | Active le formatage via le serveur de langage Verum (utilisez `editor.formatOnSave` pour formater à l’enregistrement). |
 | `verum.semanticHighlighting.enable` | `true` | Utilise les jetons sémantiques LSP par-dessus TextMate. |
 | `verum.debug.defaultTier` | `"interpreter"` | `interpreter` (VBC (Verum Bytecode), prise en charge complète du pas-à-pas et des points d’arrêt) ou `aot` (LLVM, prise en charge réduite). |
 | `verum.debug.dapServerPath` | `""` | Remplace le chemin du serveur DAP ; vide, utilise `verum.lsp.serverPath` par défaut. |
@@ -276,8 +290,14 @@ L’extension enregistre un type de tâche `verum`. Dans `.vscode/tasks.json` :
 }
 ```
 
-Le détecteur de problèmes `$verum` analyse les sorties `error[V####]: …` / `--> file.vr:L:C`
-et les fait remonter en tant que diagnostics dans le panneau Problèmes.
+Le détecteur de problèmes `$verum` reconnaît les en-têtes de diagnostics entre
+crochets de la forme `(error|warning|info)[A-Z\d+]: …` suivis de
+`--> file.vr:L:C`. Comme la CLI Verum actuelle formate les codes de diagnostic
+entre chevrons (par exemple `error<E400>: …`), la mise en correspondance des
+sorties de tâches ne capture que les lignes entre crochets ; utilisez les
+diagnostics LSP en direct dans le panneau Problèmes ou les liens cliquables du
+terminal fournis par l’extension (`file.vr:L:C`) pour accéder directement aux
+erreurs de la CLI.
 
 ## Dépannage {#troubleshooting}
 
@@ -292,9 +312,16 @@ pour voir la sortie stderr réelle. Causes les plus probables :
   et remplacez `/usr/local/bin/verum`.
 - Un VPN d’entreprise réécrit les certificats — sans rapport ; le LSP utilise stdio.
 
-### `verum.lsp.verificationEngine` défini sur `fast` ou `disabled` ignore les raffinements complexes {#verum-lsp-verificationengine-set-to-fast-or-disabled-skips-complex-refinements}
+### La validation de raffinement au curseur renvoie `unknown` ou ignore les raffinements complexes {#cursor-refinement-validation-returns-unknown-or-skips-complex-refinements}
 
-Comportement attendu — `fast` utilise un budget de vérification réduit pour préserver la latence interactive, tandis que `disabled` désactive les requêtes de raffinement au curseur (en renvoyant `unknown`). Utilisez `auto` ou `balanced` pour la vérification quotidienne des raffinements, ou `thorough` lorsque vous prouvez activement des obligations plus complexes. Consultez
+Lorsque la validation en direct au curseur renvoie `unknown` pour un
+raffinement complexe, faites passer `verum.lsp.validationMode` de `"quick"`
+(< 100 ms) à `"thorough"` (< 1 s) ou `"complete"`, et augmentez
+`verum.lsp.smtTimeout` (par défaut `50` ms, jusqu’à `1000` ms). Dans les
+clients LSP personnalisés qui configurent directement `verificationEngine`,
+notez que `"fast"` utilise un budget réduit et que `"disabled"` désactive les
+requêtes des travailleurs (en renvoyant toujours `unknown`). Pour des budgets
+de solveur complets, exécutez `verum verify` depuis la CLI. Consultez
 [Vérification / Routage SMT](/fr/docs/verification/smt-routing).
 
 ### Les obligations `@verify(formal)` expirent pendant la saisie {#verify-formal-obligations-time-out-while-typing}
@@ -310,8 +337,8 @@ la frappe.
 `Verum: Promote to &checked Reference` demande au compilateur de promouvoir
 une référence CBGR vers le niveau sans coût. Si l’analyse d’échappement ne parvient pas à
 prouver que la référence reste locale à la pile, la promotion est refusée.
-Utilisez plutôt `Verum: Add Runtime Check (Result<T, E>)`, qui enveloppe
-le déréférencement dans un résultat faillible.
+Utilisez plutôt `Verum: Show Quick Fixes` pour insérer un repli par
+vérification à l’exécution lorsqu’un tel repli est proposé pour cette référence.
 
 ## Voir aussi {#see-also}
 

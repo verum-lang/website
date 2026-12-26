@@ -5,7 +5,7 @@ slug: "/de/docs/category/verification"
 description: "Verum-Dokumentation: Verifikation."
 locale: "de"
 canonicalId: "verification/index"
-canonicalSha256: "47b7731735646eeb"
+canonicalSha256: "a9c7e34f83028011"
 ---
 
 # Verifikation in Verum {#verification-in-verum}
@@ -76,7 +76,7 @@ Dreiwertiges Enum, definiert in `verum_verification::level`:
 
 Die Stufenauswahl gilt pro Deklaration, pro Datei oder pro Projekt. Der Compiler
 wählt standardmäßig `Static` für Code mit Verfeinerungen und sonst `Runtime`;
-Überschreibungen stehen in `verum.toml` (Projekt), `@verify(level = …)`
+Überschreibungen stehen in `verum.toml` (Projekt), `@verify(<strategy>)`
 (Deklaration) oder `--mode` (CLI).
 
 ### Schicht 2 — `VerifyStrategy` {#layer-2-verifystrategy}
@@ -94,7 +94,7 @@ geordnet entlang einer monotonen Leiter (mit orthogonalem `Synthesize`):
 | `Proof`           | Expliziter Taktikblock `proof { … }`, vom Kernel erneut geprüft (unterstützt Induktion).                  |
 | `Thorough`        | `Formal` plus verpflichtende Klauseln `decreases`, `invariant` und `frame`.                               |
 | `Reliable`        | `Thorough` plus Dual-Solver-Kreuzvalidierung, die Einigkeit über `unsat` verlangt.                        |
-| `Certified`       | `Reliable` plus Zertifikatsmaterialisierung, Kernel-Replay und Export.                                    |
+| `Certified`       | `Reliable` plus Kreuzvalidierung und Kernel-Prüfungen (native Beweisterme nutzen `.vproof` / `verum-native/1`; `verum export` unterstützt `typed-ir` und `owl2-fs` und lehnt externe Beweisassistenten-Formate mit Exit-Code `106` ab). |
 | `CoherentStatic`  | Zertifizierte Artikulationsprüfung gekoppelt mit symbolischer Aktionskohärenz-Aussage.                    |
 | `CoherentRuntime` | Zertifizierte Artikulationsprüfung gekoppelt mit einem Laufzeit-Kohärenzmonitor.                          |
 | `Coherent`        | Bidirektionale Artikulations- und Aktionskohärenz-Verifikation zur Kompilierzeit.                         |
@@ -184,8 +184,10 @@ SMT-LIB-Formel. Zentrale Aufgaben:
   Register der Varianten-Tags pro Typ, sodass Muster wie `x is Cons(_, _)` zu
   korrekten Axiomen werden.
 - **Auswahl von Quantor-Triggern.** `forall`- / `exists`-Klauseln erhalten
-  Trigger, die anhand passender Termformen gewählt werden; manuelle Trigger über
-  `@trigger(pattern)` werden respektiert.
+  Trigger, die automatisch aus Termformen durch
+  `verum_smt::translate::PatternExtractor` extrahiert und strukturell gegen die
+  Diagnosen `W502` / `W503` / `W504` validiert werden (Trigger werden automatisch
+  inferiert; es gibt kein manuelles Trigger-Attribut).
 - **Kanal für verzögerte Axiome.** Längenadditivität bei Konkatenation,
   Identität für leere Sammlungen, Array-Read-Through (`arr.update(i, v).at(i) == v`)
   und ähnliche generische algebraische Gesetze werden erst dann verzögert
@@ -222,33 +224,39 @@ Jede Strategie übersetzt sich in einen konkreten Solver-Aufruf:
 - `Thorough`: ein **Portfolio-Rennen** — mehrere Solver-Worker werden parallel
   gestartet, der erste mit `unsat` gewinnt; bei Abweichungen wird das Ergebnis
   als `Split` protokolliert und eskaliert.
-- `Certified`: Portfolio + Beweisterm-Extraktion vom siegreichen Backend +
-  Kernel-Replay + Zertifikatsausgabe.
+- `Certified`: kreuzvalidierte Portfolio-Verifikation plus
+  Kernel-Formationsprüfungen auf unterstützten Beweisverpflichtungen.
 - `Synthesize`: Funktionssynthese im SyGuS-Stil aus der `ensures`-Klausel;
   liefert einen Kandidaten-Rumpf + ein Korrektheitszertifikat.
 
 Jeder Aufruf schreibt Telemetrie (Theorie-Taxonomie, Backend, Ergebnis, Zeit)
 in den Sitzungs-Statistikcache; siehe `verum smt-stats`.
 
-### 3.5 Kernel-Replay {#3-5-kernel-replay}
+### 3.5 Kernel-Prüfung und SMT-Zertifikate {#3-5-kernel-checking-and-smt-certificates}
 
-Es gibt zwei unterschiedliche Zertifikatspfade.
+Es gibt zwei unterschiedliche Verifikationsartefakt-Pfade:
 
-- Ein geschlossenes `.vproof` trägt einen Term und den beanspruchten Typ für den
+- Ein geschlossenes `.vproof`-Zertifikat (oder portables `verum-native/1`-Urteil)
+  trägt einen expliziten Beweisterm und den beanspruchten Typ für den
   minimalen Π/Σ/Identitätstyp-Checker. `verum check-proof` prüft dieses Urteil
-  erneut.
-- `SmtCertificate` trägt einen Solver-Envelope, das Backend, ein Regel-Tag und
-  einen Verpflichtungs-Hash. `replay_smt_cert` validiert diese Felder und
-  erzeugt einen dem Solver zugeschriebenen Axiom-Zeugen. Die Variante
-  `replay_smt_cert_with_obligation` prüft zusätzlich den erwarteten Hash des
-  konsumierenden Ziels.
+  direkt innerhalb von `verum_kernel` erneut.
+- `SmtCertificate` trägt einen opaken Solver-Trace, einen Backend-Namen, ein
+  Regel-Tag und einen Verpflichtungs-Hash. `replay_smt_cert` validiert die
+  Schemaversion, das bekannte Backend, den nichtleeren Trace, das Regel-Tag und
+  den Verpflichtungs-Hash und gibt anschließend
+  `Err(KernelError.UnsupportedSmtCertificate)` zurück — SMT-Zertifikate
+  werden im Kernel **nicht** als Herleitungen vertraut oder wiedergegeben
+  (replayed). Der Wrapper `replay_smt_cert_with_obligation` prüft zusätzlich,
+  ob der Verpflichtungs-Hash des Zertifikats mit dem erwarteten Hash des
+  Aufrufers übereinstimmt, bevor er an `replay_smt_cert` delegiert.
 
 Die Hash-Zuordnung verhindert das Vertauschen von Artefakten zwischen benannten
-Verpflichtungen. Sie beweist jedoch nicht die Korrektheit eines Solver-Traces.
-Dieser SMT-Pfad behält das Vertrauen in Solver und Übersetzung bei, weil
-einzelne Inferenzschritte des Solvers nicht unabhängig rekonstruiert und
-geprüft werden. Weder eine Strategie namens `Certified` noch ein erfolgreiches
-Audit benennen diese Evidenz in eine minimale Beweisterm-Herleitung um.
+Verpflichtungen, beweist jedoch nicht die Korrektheit eines Solver-Traces.
+Durch SMT entlastete Verpflichtungen behalten das Vertrauen in den Solver und
+die Übersetzungsschicht bei, da Inferenzschritte des Solvers nicht unabhängig
+in `verum_kernel` rekonstruiert und geprüft werden. Weder eine Strategie
+namens `Certified` noch ein erfolgreiches Audit verwandelt ein opakes
+SMT-Ergebnis in eine minimale Beweisterm-Herleitung.
 
 Siehe [Kernel-Vertrauensgrenzen](../architecture/trusted-kernel.md) für die
 implementierten Prüfungen und [Beweisterm-Regeln](./trusted-kernel.md) für den
@@ -270,11 +278,10 @@ flowchart TB
     Adapter1 --> Certificate[SmtCertificate]
     Adapter2 --> Certificate
     Portfolio --> Certificate
-    Certificate --> Kernel[verum_kernel<br/>SMT-Envelope-Replay]
-    Kernel --> Axiom[CoreTerm::Axiom]
-    Axiom --> Module[Modulexport]
+    Certificate --> Kernel["verum_kernel::replay_smt_cert<br/>validiert Envelope, liefert Err(UnsupportedSmtCertificate)"]
 
-    TacticDSL[Taktik-DSL<br/>verum_smt::proof_search] --> Certificate
+    TacticDSL[Taktik-DSL<br/>verum_smt::proof_search] --> NativeProof[Nativer Beweisterm<br/>verum_kernel::verify_full]
+    NativeProof --> Module[geprüftes Urteil]
     Logic[reine Prädikate<br/>Verfeinerungsreflektion] --> Translate
     Framework[Framework-Axiome] --> Registry[Erweiterte CoreTerm-Registry]
     Cubical[kubische/HoTT-Terme] --> Registry
@@ -284,7 +291,7 @@ flowchart TB
   kodiert; für den Kernel unsichtbar (sie schränken uninterpretierte Symbole ein,
   keine Kernterme).
 - **`theorem`/`lemma`-Deklarationen** → Elaboration und Erzeugung von
-  Verpflichtungen. Unterstützte Beweisterm-Exporte werden gegen ihren formal
+  Verpflichtungen. Unterstützte native Beweisterme werden gegen ihren formal
   beanspruchten Typ geprüft; nicht unterstützte Exporte und die
   Quell-zu-Ziel-Korrespondenz bleiben explizit. Die minimalen AST-Konverter
   lehnen parametrisierte oder prämissenbehaftete Theoreme, Funktionsverträge und
@@ -296,8 +303,11 @@ flowchart TB
 - **Kubisch / HoTT** → Konstruktoren und Prüfregeln in der erweiterten
   `CoreTerm`-Infrastruktur. Sie liegen außerhalb des minimalen `.vproof`-Kalküls;
   die Bewahrung bei der Codegenerierung ist eine separate Verpflichtung.
-- **SMT-Zertifikate** → mit Vertrauens-Tag versehen; das Beweis-Replay
-  rekonstruiert ein `CoreTerm::Axiom` mit Backend+Regel als Framework-Tag.
+- **SMT-Zertifikate** → `SmtCertificate`-Envelopes werden durch
+  `replay_smt_cert` auf Schema, Backend, Regel-Tag und
+  Verpflichtungs-Hash-Integrität validiert, das dann
+  `Err(KernelError.UnsupportedSmtCertificate)` zurückgibt, statt einen
+  ungeprüften Solver-Trace in den Kernel aufzunehmen.
 
 ---
 
@@ -370,10 +380,12 @@ Kernel-Term erzeugt. Die Grammatik erkennt 22 eingebaute Taktikformen
 `verum audit --framework-axioms`, um zugelassene Verpflichtungen und
 vertrauenswürdige Framework-Abhängigkeiten aufzuzählen.
 
-Die Taktik-DSL ist selbst verifizierbar — mit `@tactic meta fn` geschriebene
-Taktiken sind Stufe-1-Metaprogramme, die die Zielstruktur quotieren und
-`CoreTerm`-Werte ausgeben. Siehe [Taktik-DSL](./tactic-dsl.md) für das
-Schreiben eigener Taktiken.
+Die Taktik-DSL ist erweiterbar — benutzerdefinierte Taktiken werden mit dem
+Schlüsselwort `tactic` deklariert (`tactic name(...) { ... }`), komponieren
+eingebaute und Bibliotheks-Taktiken über algebraische Kombinatoren und bleiben
+außerhalb des vertrauenswürdigen Kernels, weil erzeugte Beweisterme erneut
+geprüft werden. Siehe [Taktik-DSL](./tactic-dsl.md) für das Verfassen
+benutzerdefinierter Taktiken.
 
 ---
 
@@ -386,9 +398,9 @@ zitiert vielleicht Luries HTT. Verum macht diese Abhängigkeit **explizit und
 aufzählbar**:
 
 ```verum
-@framework("baez_dolan", "Higher-Dimensional Algebra: An Octonionic
-Hopf Algebra, §4.2")
-public axiom baez_dolan_3brane_mass_unit(...): ...;
+@framework(baez_dolan, "Higher-Dimensional Algebra: An Octonionic Hopf Algebra, §4.2")
+public axiom baez_dolan_3brane_mass_unit(m: Int)
+    ensures m >= 0;
 ```
 
 Der Aufruf von `verum audit --framework-axioms` listet jedes Framework-Axiom
@@ -397,10 +409,12 @@ Quellenangaben. Die Ausgabe unter `--format json` ist maschinenlesbar für die
 CI-Durchsetzung (z. B. „PR ist unzulässig, wenn ein neues Framework-Axiom
 hinzugefügt wird“).
 
-Elf Framework-Familien werden mit der Stdlib ausgeliefert (insgesamt 71 Axiome):
-`lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`,
-`arnold_catastrophe`, `baez_dolan`, `diakrisis`, `diakrisis_acts`,
-`diakrisis_biadjunction`, `diakrisis_extensions`, `diakrisis_stack_model`. Siehe
+Die Standardbibliothek liefert Framework-Axiom-Module unter
+`core/math/frameworks/` aus, darunter `lurie_htt`, `schreiber_dcct`,
+`connes_reconstruction`, `petz_classification`, `arnold_catastrophe`,
+`baez_dolan`, `owl2_fs`, `diakrisis`, `diakrisis_acts`,
+`diakrisis_biadjunction`, `diakrisis_extensions`,
+`diakrisis_stack_model`, `bounded_arithmetic` und `msfs`. Siehe
 [Framework-Axiome](./framework-axioms.md) für das vollständige Inventar und
 zum Verfassen neuer Axiome.
 
@@ -415,23 +429,25 @@ lässt Sie schrittweise aufsteigen:
    und `run` funktionieren ohne einen einzigen SMT-Aufruf.
 2. **Verfeinerungen hinzufügen** — `Int { > 0 }` an einem zentralen Parameter.
    Der Standard eskaliert auf Stufe `Static` mit Strategie `Formal`;
-   fehlschlagende Beweise erscheinen als Build-Fehler. Über `@verify(level = Runtime)`
-   lassen sich einzelne Fehlschläge vorerst zurückstellen.
+   fehlschlagende Beweise erscheinen als Build-Fehler. Das Markieren einzelner
+   Deklarationen mit `@verify(runtime)` ermöglicht es, Fehlschläge während der
+   Iteration zurückzustellen.
 3. **Verträge hinzufügen** — `requires` / `ensures` an Funktionssignaturen.
    Beweisverpflichtungen wachsen an; ein Hilfsprädikat reflektiert automatisch,
    sofern es rein und als einzelner Ausdruck formuliert ist. Reflektion ist
    kostengünstig.
-4. **Theoreme schreiben** — `theorem sort_is_stable { proof by … }`. Nun
-   schreiben Sie echte Beweise, nicht mehr nur Annotationen.
-5. **Zertifizieren** — `@verify(strategy = Certified)` an den wichtigsten
-   Theoremen. Zertifikate landen in `target/proofs/` und bleiben in der
-   CI-Artefaktspeicherung erhalten.
+4. **Theoreme schreiben** — `theorem sort_is_stable(xs: List<Int>): is_sorted(sort(xs)) { proof by … }`.
+   Nun schreiben Sie echte Beweise, nicht mehr nur Annotationen.
+5. **Zertifizieren** — `@verify(certified)` an den Theoremen und Funktionen,
+   die eine kreuzvalidierte Prüfung und eine Verifikation der Kernel-Formation
+   erfordern.
 6. **Replay & Audit** — `verum check-proof <file.vproof>`, um native
    Zertifikate erneut über den vertrauenswürdigen Kernel zu verifizieren, sowie
    `verum audit --external-prover-replay` für unterstützte Schemaprüfungen in
-   externen Beweisern. (Hinweis: `verum export` unterstützt `typed-ir` und
-   `owl2-fs`; Exportziele für fremde Beweisdateien werden abgelehnt, sofern
-   keine exakte aussagenerhaltende Übersetzung verfügbar ist.)
+   externen Beweisern. Beachten Sie, dass `verum export` `typed-ir` und
+   `owl2-fs` unterstützt und externe Beweisassistenten-Formate (`lean`, `coq`,
+   `agda`, `dedukti`, `metamath`) mit Exit-Code `106` ablehnt, bevor Dateien
+   geschrieben werden.
 
 Siehe [CLI-Arbeitsablauf](./cli-workflow.md) für den vollständigen Befehlssatz;
 siehe [Beweiskorpora](./proof-corpora.md) dazu, wie groß angelegte Korpora in
@@ -446,13 +462,19 @@ Ehrlichkeit ist Teil des Designs. Der Compiler **leistet Folgendes nicht**:
 - **Jeden Fehler beseitigen.** Verifikation beweist die *Eigenschaften, die Sie
   niederschreiben*. Die Korrektheit der Spezifikation selbst liegt außerhalb des
   Systems.
-- **Den Solver standardmäßig aus der TCB entfernen.** Die Strategien `Formal` und
-  `Thorough` vertrauen dem SMT-Ergebnis. Nur die Strategie `Certified` führt ein
-  Beweis-Replay über den Kernel aus. Wählen Sie entsprechend.
+- **Den Solver für SMT-Verpflichtungen aus der TCB entfernen.** `Fast`,
+  `Formal`, `Thorough`, `Reliable` und `Certified` verlassen sich bei
+  SMT-entlasteten Verpflichtungen auf den SMT-Solver und die
+  Übersetzungsschicht, weil `replay_smt_cert`
+  `Err(KernelError.UnsupportedSmtCertificate)` zurückgibt, statt opake
+  Solver-Traces als Kernel-Herleitungen zu akzeptieren. Unabhängige
+  Kernel-Prüfung gilt für geschlossene native Beweisterme (`.vproof` /
+  `verum-native/1`).
 - **Unbeschränkten nebenläufigen Nichtdeterminismus behandeln.** Asynchrones
   Schließen ist sequenziell (Happens-Before + wohlfundiertes Scheduling);
   beliebige Präemption ist kein erstklassiges Verifikationsziel. Verwenden Sie
-  `@lock_ordering`, um Deadlock-Freiheit für bestimmte Strukturen zu beweisen.
+  `@lock_level(level: N)` und `@lock_order`, um die Sperren-Erwerbsreihenfolge
+  für Deadlock-Freiheit zu prüfen.
 - **Tests ersetzen.** Beweise decken die abstrakte Maschine ab; Tests decken die
   konkrete ab (Gleitkomma-Präzision, OS-Eigenheiten, ABI-Randfälle). Führen Sie
   beides aus.
@@ -564,9 +586,13 @@ können.
 ## 13. Der vollständige Katalog der Audit-Gates {#13-the-full-audit-gate-catalog}
 
 Jede Verifikationsbehauptung ist mechanisch inspizierbar. `verum audit`
-stellt **54 Gates** bereit, die in neun Bändern organisiert sind (zusammen mit
-sechs Ausgabe- und Auswahlmodifikatoren: `--backend`, `--color`, `--details`,
-`--direct-only`, `--format` und `--strict`).
+stellt **51 einzelne Audit-Gates** über acht Inspektionsbänder hinweg sowie
+den Aggregator `--bundle` bereit (insgesamt 52 Gate-Flags), zusammen mit
+sieben befehlsspezifischen Ausgabe- und Auswahlmodifikatoren: `--backend`,
+`--details`, `--direct-only`, `--docker` (Container-Backend-Modifikator für
+`--cross-format-roundtrip`), `--format`, `--no-coord` (überspringt das
+standardmäßig aktive Koordinaten-Audit pro Theorem beim einfachen
+`verum audit`) und `--strict`.
 
 **Band Kernel-Korrektheit** (12 Gates): `--kernel-rules` ·
 `--kernel-recheck` · `--kernel-soundness` ·
@@ -583,12 +609,12 @@ sechs Ausgabe- und Auswahlmodifikatoren: `--backend`, `--color`, `--details`,
 **Band Framework + Zitation** (10 Gates): `--framework-axioms` ·
 `--framework-conflicts` · `--framework-soundness` ·
 `--foundation-profiles` · `--accessibility` · `--soundness-iou` ·
-`--dependent-theorems &lt;axiom&gt;` · `--apply-graph` ·
+`--dependent-theorems <axiom>` · `--apply-graph` ·
 `--bridge-discharge` · `--bridge-admits`.
 
-**Band Hygiene + Kohärenz** (8 Gates): `--hygiene` ·
+**Band Hygiene + Kohärenz** (7 Gates): `--hygiene` ·
 `--hygiene-strict` · `--coord` · `--coord-consistency` ·
-`--no-coord` · `--coherent` · `--epsilon` · `--proof-honesty`.
+`--coherent` · `--epsilon` · `--proof-honesty`.
 
 **Band Cross-Format + Export** (3 Gates): `--round-trip` ·
 `--cross-format` · `--owl2-classify`.
@@ -597,14 +623,14 @@ sechs Ausgabe- und Auswahlmodifikatoren: `--backend`, `--color`, `--details`,
 `--ar-roadmap` · `--manifest-coverage` · `--mls-coverage` ·
 `--verify-ladder` · `--ladder-monotonicity`.
 
-**Band Tooling** (3 Gates): `--proof-term-library` ·
-`--signatures` · `--docker`.
+**Band Tooling** (2 Gates): `--proof-term-library` ·
+`--signatures`.
 
 **Band Vorkompilierte Stdlib + Registry** (5 Gates):
 `--stdlib-layers` (Schichtenklassifikation über dem eingebetteten Archiv) ·
 `--proof-archive` (dekodiert die `theorems`-Tabelle des Archivs und löst jedes
 erneut auf) · `--cross-format-roundtrip` (Theorem-für-Theorem-Roundtrip über
-jedes `@theorem` / `@lemma` / `@corollary`) ·
+jedes `theorem` / `lemma` / `corollary`) ·
 `--trust-extension-report` (Snapshot pro Regel mit proved/admitted) ·
 `--attribute-registry` (exportiert jedes dem Compiler bekannte Attribut mit
 Zielen und Stelligkeit).
@@ -657,8 +683,11 @@ Zusammenfassung der Verifikationskomponenten dieses Abschnitts:
   seine Autorität ist von den erweiterten `CoreTerm`-Mechanismen getrennt.
 - **NbE-Vergleich** — ein alternativer Algorithmus mit geteilter Syntax und
   Hilfsfunktionen auf Universumsebene.
-- **SMT-Testierung** — Envelope- und Verpflichtungsprüfungen mit explizitem
-  Solver-Vertrauen, wo eine unabhängige Herleitungsrekonstruktion fehlt.
+- **SMT-Zertifikats-Envelopes** — `replay_smt_cert` validiert das
+  Envelope-Schema, Backend, Regel-Tag und Verpflichtungs-Hash, bevor
+  `Err(KernelError.UnsupportedSmtCertificate)` zurückgegeben wird;
+  Solver-Traces werden nicht erneut ausgeführt oder als
+  Kernel-Beweisherleitungen vertraut.
 - **Grundlagen- und Reflektionsinventare** — deklarierte Anforderungen und
   Richtlinienprüfungen, getrennt von Konsistenzbeweisen.
 - **Separationslogik und Compiler-Testierung** — explizite Brücken- und
@@ -668,13 +697,15 @@ Zusammenfassung der Verifikationskomponenten dieses Abschnitts:
 
 **Ausgaben**
 
-- **Beweisexport** — zielspezifische Deklarationen und unterstützte
-  Rumpfübersetzungen unter Beibehaltung von Platzhaltern und Verpflichtungen zur
-  Aussagenkorrespondenz; siehe [Beweisexport](./proof-export.md).
+- **Export (`verum export`)** — unterstützt `typed-ir` (einzeldateibasiertes
+  versioniertes typisiertes AST) und `owl2-fs` (OWL-2-Ontologie); lehnt
+  externe Beweisassistenten-Formate (`lean`, `coq`, `agda`, `dedukti`,
+  `metamath`) mit Exit-Code `106` ab, bevor eine Ausgabe geschrieben wird;
+  siehe [Beweisexport](./proof-export.md).
 - **Programmextraktion** — Curry-Howard-Lifting konstruktiver Beweise in
   ausführbaren Code (Verum / OCaml / Lean / Coq) über `@extract` /
   `@extract_witness` / `@extract_contract` sowie die Direktive
-  `realize="&lt;fn&gt;"` für native Binding-Wrapper.
+  `realize="<fn>"` für native Binding-Wrapper.
 
 **Beobachtbarkeit**
 
@@ -684,13 +715,15 @@ Zusammenfassung der Verifikationskomponenten dieses Abschnitts:
   `--lsp-mode`, durch jeden Solver-Adapter durchgereicht.
 - **`core.verify`-Stdlib** — benutzerseitige Oberfläche als Spiegelbild der
   Compiler-Typen für `VerificationLevel` / `ProofAttempt` /
-  `VerificationOutcome` / Zertifikats-Envelope.
+  `VerificationOutcome` / `CoherenceCert` / Zertifikats-Envelope.
 - **SmtCertificate-Envelope (Schema v1)** — `schema_version`-Gate,
   `verum_version` + `created_at` + frei formbare `metadata`, maschinengeprüfte
-  Schemavalidierung beim Beweis-Replay.
-- **54-Gate-Audit-Katalog** — neun Inspektionsbänder mit strukturierten
-  JSON-Berichten sowie ein `--bundle`-Aggregator, der Ausführungsbelege pro
-  Lauf erfasst (`l4_load_bearing: false`).
+  Schemavalidierung vor der Ablehnung mit `UnsupportedSmtCertificate` beim
+  Replay.
+- **Audit-Gate-Katalog** — 51 einzelne Inspektions-Gates über acht Bänder
+  hinweg sowie der Aggregator `--bundle`, der Ausführungsbelege pro Lauf
+  erfasst (`l4_load_bearing: false`), und sieben befehlsspezifische
+  Modifikatoren.
 
 ## Siehe auch {#see-also}
 

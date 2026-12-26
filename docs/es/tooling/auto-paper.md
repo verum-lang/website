@@ -4,7 +4,7 @@ title: Generador automático de artículos
 description: "Documentación de Verum: Generador automático de artículos."
 locale: "es"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "61ccad16b17c32cf"
+canonicalSha256: "f701dc7fbabbc1d5"
 slug: "/es/docs/tooling/auto-paper"
 ---
 
@@ -301,5 +301,8 @@ antes de regenerar las salidas renderizadas.
   — convenciones a nivel de corpus (organización de archivos, atribución de marcos,
   honestidad de pruebas).
 - **[Verificación → exportación de pruebas](/es/docs/verification/proof-export)**
-  — canalización ortogonal de exportación (certificados solo de enunciados para
-  Coq / Lean / Dedukti / Metamath).
+  — estado de exportación y fronteras de artefactos (`verum export` habilita
+  actualmente `typed-ir` y `owl2-fs` y rechaza objetivos de prueba externos
+  como Coq, Lean, Dedukti, Agda y Metamath antes de escribir; use la
+  [reproducción nativa de pruebas](/es/docs/tooling/native-proof-replay) para
+  términos de prueba nativos comprobados).

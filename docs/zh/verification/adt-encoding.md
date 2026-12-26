@@ -4,7 +4,7 @@ title: "代数数据类型"
 description: "Verum 文档：代数数据类型。"
 locale: "zh"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "4649293076f791b0"
+canonicalSha256: "af1665157e7c3cd4"
 slug: "/zh/docs/verification/adt-encoding"
 ---
 
@@ -117,7 +117,7 @@ fn color_to_int(c: Color) -> Int
 
 **当前限制**（不由零元构造器编码处理）：
 
-* 带负载参数的变体——`Some(T)`、`Cons(T, List<T>)`。当前编码可以陈述 `None != Some`，因为构造器引用是不同的 SMT 符号，但它无法解构 `Some(v)` 项并对 `v` 进行推理。
+* 带负载参数的变体——`Maybe.Some(T)`、`Cons(T, List<T>)`。当前编码可以陈述 `Maybe.None != Maybe.Some`，因为构造器引用是不同的 SMT 符号，但它无法解构 `Maybe.Some(v)` 项并对 `v` 进行推理。
 * 模构造器参数的结构相等——两个 `Cons(1, [2,3])` 项因各自成员相等而相等。
 * 归纳递归原理——将 `∀c: T. P(c)` 归约为逐情况推理。
 
@@ -138,9 +138,11 @@ fn color_to_int(c: Color) -> Int
 
 * 不相交性公理陈述 `T.A != T.B`——对于任何将不同语法构造器映射为不同值的解释而言这都是可靠的，而这正是语言的既定语义。
 * 穷尽性公理陈述在已声明构造器上的析取——对于任何封闭变体类型而言都是可靠的。Verum 在这一层不存在开放/可扩展变体。
-* 假命题必然失败：`theorem c: Color => c == Red || c == Green`（缺少 Blue）会正确地报告反例 `c = Blue`。
+* 假命题必然失败：
+  `theorem missing_blue(c: Color): c == Color.Red || c == Color.Green { proof by auto }`
+  （遗漏 `Color.Blue`）会正确地报告反例 `c = Color.Blue`。
 
-每一次触及该编码的提交都附带有假定理可靠性回归测试，以确认其拒绝行为。
+假定理可靠性回归测试会验证遗漏任何已声明的构造器都会导致该证明义务被拒绝，并以缺失的变体作为反例。
 
 ## 实现指引 {#implementation-pointers}
 

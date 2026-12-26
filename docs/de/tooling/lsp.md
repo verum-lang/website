@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — Diagnosen, Vervollständigung, Hover, Verfeinerungs-Gegenbeispiele, CBGR-Hinweise.
 locale: "de"
 canonicalId: "tooling/lsp"
-canonicalSha256: "46f5e4da64985a4c"
+canonicalSha256: "cd6d86c966da07cc"
 slug: "/de/docs/tooling/lsp"
 ---
 
@@ -247,18 +247,18 @@ Feingranulare Syntaxhervorhebung auf Basis statischer Analyse:
 - Unterscheidet **ungenutzte** / mutierte / verschobene Variablen.
 - Färbt **Capability-tragende Referenzen** unterschiedlich ein.
 - Kennzeichnet **verifizierte** gegenüber unverifizierten Codepfaden.
-- Unterschiedliche Farbgebung für **reine** gegenüber effektbehafteten
-  Funktionen.
+- Unterschiedliche Farbgebung für **reine** gegenüber kontextnutzenden oder
+  seiteneffektbehafteten Funktionen.
 
 ## Konfiguration {#configuration}
 
 Der Server berücksichtigt jede Konfigurationsoption, die der Client über
 `initializationOptions` (beim Start) **und** über
 `workspace/didChangeConfiguration` (im laufenden Betrieb, ohne Neustart)
-sendet. Die VS-Code-Erweiterung verdrahtet diese Schlüssel direkt mit den
-Einstellungen `verum.lsp.*` / `verum.cbgr.*` / `verum.verification.*` /
-`verum.lint.*` / `verum.fmt.*` — bearbeiten Sie `settings.json`, und der
-Server übernimmt Änderungen sofort.
+sendet. Verschachtelte Objekte der Form
+`{ "verum": { "lsp": {...}, "cbgr": {...}, "verification": {...}, "lint": {...}, "fmt": {...} } }`,
+die über `workspace/didChangeConfiguration` gesendet werden, werden auf
+dieselben unten gezeigten `LspConfig`-Schlüssel verflacht.
 
 ### Schlüssel für `initializationOptions` {#initializationoptions-keys}
 
@@ -269,7 +269,7 @@ Server übernimmt Änderungen sofort.
 | `showCounterexamples` | bool | `true` | Konkrete Gegenbeispiele in Diagnosen aufnehmen. |
 | `maxCounterexampleTraces` | int | `5` | Obergrenze für Ausführungsspur-Schritte in einem Gegenbeispiel. |
 | `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | Solver-agnostische Verifikationsstrategie für die Cursor-Verfeinerungsvalidierung (`"disabled"` deaktiviert Worker-Abfragen und liefert `unknown`). |
-| `verificationTimeout` | int (ms) | `50` | Verifikationszeitlimit pro Abfrage für die Live-Cursor-Validierung. |
+| `verificationTimeout` | int (ms) | `50` | Verifikationszeitlimit pro Abfrage für die Live-Cursor-Validierung (akzeptiert auch das Alias `smtTimeout`). |
 | `cacheValidationResults` | bool | `true` | Verifikationsabfragen zwischenspeichern, damit unveränderte Verfeinerungen nicht erneut ausgeführt werden. |
 | `cacheTtlSeconds` | int | `300` | Gültigkeitsdauer (TTL) eines Cache-Eintrags. |
 | `cacheMaxEntries` | int | `1000` | Cache-Kapazität. Bei Verkleinerung werden die ältesten Einträge verdrängt. |
@@ -277,11 +277,12 @@ Server übernimmt Änderungen sofort.
 | `cbgrShowOptimizationHints` | bool | `false` | Opt-in-CBGR-Inlay-Hints (`0ns`- / `~1.5ns`-Badges). |
 | `verificationShowCostWarnings` | bool | `true` | Diagnosen veröffentlichen, wenn die Verifikation einer Funktion langsam ist. |
 | `verificationSlowThresholdMs` | int | `5000` | Schwellenwert, ab dem eine Funktion als „langsam“ gilt. |
-| `lint.enabled` | bool | `true` | `verum lint` beim Veröffentlichen von Diagnosen auf gespeicherten Dokumenten ausführen. |
-| `lint.profile` | string \| null | `null` | Optionales `--profile NAME`, das an `verum lint` weitergereicht wird. |
-| `lint.binary` | string \| null | `null` | Expliziter Pfad zur `verum`-Binärdatei für das Linting (`null` nutzt `PATH`). |
-| `fmt.enabled` | bool | `true` | `textDocument/formatting` über `verum fmt` leiten (`false` fällt auf den In-LSP-Formatierer zurück). |
-| `fmt.binary` | string \| null | `null` | Expliziter Pfad zur `verum`-Binärdatei für die Formatierung (`null` nutzt `PATH`). |
+| `lint.enabled` | bool | `true` | `verum lint` beim Veröffentlichen von Diagnosen auf gespeicherten Dokumenten ausführen (flaches Alias: `lintEnabled`). |
+| `lint.profile` | string \| null | `null` | Optionales `--profile NAME`, das an `verum lint` weitergereicht wird (flaches Alias: `lintProfile`). |
+| `lint.binary` | string \| null | `null` | Expliziter Pfad zur `verum`-Binärdatei für das Linting (`null` nutzt `PATH`; flaches Alias: `lintBinary`). |
+| `fmt.enabled` | bool | `true` | `textDocument/formatting` über `verum fmt` leiten (`false` fällt auf den In-LSP-Formatierer zurück; flaches Alias: `fmtEnabled`). |
+| `fmt.binary` | string \| null | `null` | Expliziter Pfad zur `verum`-Binärdatei für die Formatierung (`null` nutzt `PATH`; flaches Alias: `fmtBinary`). |
+| `libraryRoots` | Record\<string, string\> | `{}` | Optionale Startzuordnung von Cog-Name auf das absolute Quellwurzelverzeichnis für Quellbibliotheken. |
 
 Der Server wendet diese Schlüssel einmal zur `initialize`-Zeit an und erneut,
 sobald er `workspace/didChangeConfiguration` empfängt. Der Cache wird direkt
@@ -293,6 +294,10 @@ Konfiguration aus den LSP-`initializationOptions` und
 
 ### Editorseitige Überschreibungen (VS Code) {#editor-side-overrides-vs-code}
 
+Die VS-Code-Erweiterung stellt diese `verum.*`-Einstellungen in
+`settings.json` bereit und leitet ihre serverseitigen Schlüssel beim Start
+sowie bei Konfigurationsänderungen im laufenden Betrieb weiter:
+
 ```json
 {
   "verum.lsp.serverPath": "verum",
@@ -300,22 +305,25 @@ Konfiguration aus den LSP-`initializationOptions` und
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.verificationEngine": "auto",
-  "verum.lsp.verificationTimeout": 50,
+  "verum.lsp.smtTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000,
-  "verum.lint.enabled": true,
-  "verum.lint.profile": null,
-  "verum.lint.binary": null,
-  "verum.fmt.enabled": true,
-  "verum.fmt.binary": null
+  "verum.verification.slowThresholdMs": 5000
 }
 ```
+
+:::note{title="VS-Code-Schema vs. vollständige LSP-Initialisierungsoptionen"}
+`verum.lsp.smtTimeout` wird als `smtTimeout` weitergereicht (das `verum lsp`
+neben `verificationTimeout` akzeptiert). Die zusätzlichen serverseitigen
+Schlüssel `verificationEngine`, `verificationTimeout`, `lint.*`, `fmt.*` und
+`libraryRoots` werden von `verum lsp` direkt über LSP-`initializationOptions`
+akzeptiert (z. B. in Neovim oder eigenen LSP-Clients), statt im Manifest der
+VS-Code-Erweiterung als Einstellungen deklariert zu sein.
+:::
 
 ### Benutzerdefinierte `verum/*`-JSON-RPC-Methoden — Architektur {#custom-verum-json-rpc-methods-architecture}
 
@@ -368,18 +376,18 @@ Funktionen speziell in der VS-Code-Erweiterung:
 
 ```lua
 require('lspconfig').verum.setup{
-  cmd = {'verum', 'lsp'},
-  filetypes = {'verum'},
-  root_dir = require('lspconfig.util').root_pattern('verum.toml'),
-  settings = {
-    verum = {
-      verify = { strategy = "static" },
-      inlayHints = {
-        refinements = true,
-        cbgr = true,
-        contexts = true,
-      },
-    },
+  cmd = { 'verum', 'lsp' },
+  filetypes = { 'verum' },
+  root_dir = require('lspconfig.util').root_pattern('Verum.toml', 'verum.toml'),
+  init_options = {
+    enableRefinementValidation = true,
+    validationMode = 'quick',
+    verificationEngine = 'auto',
+    verificationTimeout = 50,
+    showCounterexamples = true,
+    cbgrShowOptimizationHints = false,
+    lint = { enabled = true },
+    fmt = { enabled = true },
   },
 }
 

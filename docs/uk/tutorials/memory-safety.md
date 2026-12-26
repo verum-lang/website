@@ -4,7 +4,7 @@ title: Безпека пам'яті (CBGR)
 description: Реалізуйте двозв'язний список трьома способами, щоб зрозуміти посилання Рівня 0, Рівня 1 та Рівня 2.
 locale: "uk"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "d8477e3efabb9b81"
+canonicalSha256: "b79f47103863ad0a"
 slug: "/uk/docs/tutorials/memory-safety"
 ---
 
@@ -66,11 +66,11 @@ public type DllT0<T> is {       // Рівень 0 — звичайні &T скр
 
 ## Крок 2 — Рівень 0: керований DLL {#step-2-tier-0-the-managed-dll}
 
-Реалізуйте стандартний `DllT0`:
+Реалізуйте стандартний `DllT0` у `src/t0.vr`:
 
 ```verum
 // src/t0.vr
-mount super.lib.*;
+mount cog.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
@@ -117,10 +117,35 @@ implement<T> DllT0<T> {
 }
 ```
 
+З'єднайте модулі разом у `src/main.vr`, щоб проєкт збирався і запускався:
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
+fn sum(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() {
+        total += *v;
+    }
+    total
+}
+
+fn main() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(10);
+    list.push_front(20);
+    list.push_front(30);
+    print(f"len = {list.len()}, sum = {sum(&list)}");
+}
+```
+
 Запустіть:
 
 ```bash
 $ verum run
+len = 3, sum = 60
 ```
 
 Кожне `&self` і кожне `&Node<T>` у `node_iter` є **посиланням Рівня 0**,
@@ -158,6 +183,9 @@ $ verum analyze --escape
 
 ```verum
 // src/t1.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
     for v in list.iter() {
@@ -180,8 +208,9 @@ public fn sum_t1(list: &checked DllT0<Int>) -> Int {
 
 ```verum
 // src/t2.vr
-mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
-mount core.mem.{Layout, cbgr_alloc};
+mount core.base.protocols.Drop;
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_read, ptr_write};
+mount core.mem.{Layout, cbgr_alloc, cbgr_dealloc};
 
 @repr(C)
 public type RawNode<T> is {
@@ -207,7 +236,7 @@ implement<T> RawDll<T> {
     }
 
     // SAFETY: викликається з ексклюзивним доступом до `self`; жодні зовнішні вказівники
-    //         не псевдонімують `self.head`; виділені вузли звільняються через `cbgr_dealloc`.
+    //         не псевдонімують `self.head`; виділені вузли звільняються в `Drop` через `cbgr_dealloc`.
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
         let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
@@ -225,6 +254,27 @@ implement<T> RawDll<T> {
         }
         self.head = new_node;
         self.len += 1;
+    }
+}
+
+implement<T> Drop for RawDll<T> {
+    fn drop(&mut self) {
+        let mut cur = self.head;
+        while !ptr_is_null(cur as *const RawNode<T>) {
+            // SAFETY: кожен вузол у списку був виділений через `cbgr_alloc` та
+            //         ініціалізований через `ptr_write`; `RawDll` ексклюзивно володіє
+            //         кожним вузлом, тож його зчитування запускає деструктор `T` перед
+            //         звільненням базового блока за допомогою `cbgr_dealloc`.
+            unsafe {
+                let node = ptr_read(cur as *const RawNode<T>);
+                let next = node.next;
+                let _ = cbgr_dealloc(cur as &unsafe Byte);
+                cur = next;
+            }
+        }
+        self.head = null_ptr_mut<RawNode<T>>();
+        self.tail = null_ptr_mut<RawNode<T>>();
+        self.len = 0;
     }
 }
 ```

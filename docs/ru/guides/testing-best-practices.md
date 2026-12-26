@@ -4,7 +4,7 @@ title: Лучшие практики тестирования
 description: "Документация Verum: лучшие практики тестирования."
 locale: "ru"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/ru/docs/guides/testing-best-practices"
 ---
 
@@ -62,7 +62,7 @@ my_cog/
 
 `verum test` рекурсивно обходит `tests/*.vr`. Каждый файл разбирается и
 компилируется независимо. Базовое имя файла становится меткой модуля
-в выводе тестов: `tests/arith.vr` → `arith.test_name`.
+в выводе тестов: `tests/arith.vr` → `arith::test_name`.
 
 ### Именование тестов {#naming-tests}
 
@@ -132,12 +132,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 Принимает ли функция типизированные параметры, отображаемые в генераторы PBT
-(Bool, Int, Float, Text, уточнённый Int)?
+(Bool, Int, уточнённый Int, Float, Text, Maybe, Result, List, Ordering, кортежи)?
 ├── Да
 │   ├── Свойство звучит как «для ВСЕХ входных данных области X выполняется P»? → @property
 │   ├── Всего несколько конкретных случаев?                                     → @test_case (параметризация)
 │   └── Один подобранный вручную случай?                                         → @test
-└── Нет (изменение состояния, IO, async, тип не поддерживается PBT)
+└── Нет (изменение состояния, IO, async, пользовательский тип не поддерживается PBT)
     └── @test
 ```
 
@@ -150,13 +150,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// подобранные вручную граничные случаи — @test_case (по одному на строку)
+// подобранные вручную граничные случаи — @test_case принимает скалярные литералы (Int, Float, Bool, Text)
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // переполнение заворачивается
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 заворачивается в Int.MIN
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // изменение состояния, без параметров — обычный @test
@@ -187,8 +187,13 @@ fn cache_grows_with_writes() {
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// Хорошо — кодируйте ограничение в типе параметра, а не в теле.
-// Stage 2 будет поддерживать `List<Int>{ it.len() > 0 }` нативно.
+// Хорошо — постройте непустой список из отдельного первого элемента и хвоста,
+// чтобы любой сгенерированный ввод был валиден, а `tail` свободно сжимался до [].
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 Если сомневаетесь, запустите `verum test --filter your_prop` дважды и посмотрите
@@ -232,12 +237,12 @@ fn char_count(s: Text, expected: Int) {
 Вывод:
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← строка с составным символом
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← строка с составным символом
 ```
 
 **Антипаттерн: цикл `for` внутри одного теста:**
@@ -322,8 +327,8 @@ verum test --filter parser --skip slow_parse --skip wip_parser
 
 ```toml
 [test]
-parallel     = true        # по умолчанию: false (детерминированный порядок)
-timeout_secs = 30          # 0 = без таймаута на тест
+parallel     = true        # по умолчанию: true (установите false для последовательного выполнения)
+timeout_secs = 60          # по умолчанию: 60; 0 = без таймаута на тест
 ```
 
 Переопределение числа потоков из CLI, когда `parallel = true` (по умолчанию
@@ -335,10 +340,11 @@ verum test --test-threads 4    # ограничить 4 воркерами
 verum test --test-threads 1    # сериализовать вопреки [test].parallel
 ```
 
-Параллельные тесты не должны разделять глобальное состояние. Если ваши тесты это делают,
-установите `parallel = false` *и* задокументируйте причину в `verum.toml`. По умолчанию
-выполнение последовательно именно для того, чтобы вопрос «не сломал ли это параллелизм?»
-не становился гипотезой при отладке.
+Параллельное выполнение включено по умолчанию (`parallel = true`), поэтому тесты
+не должны разделять изменяемое глобальное состояние. Если набор зависит от общего
+внешнего состояния, установите `parallel = false` в `verum.toml` (или передавайте
+`--test-threads 1`) и задокументируйте причину, чтобы при разборе сбоев
+конкурентность можно было исключить сразу.
 
 ### Асинхронные тесты {#async-tests}
 
@@ -426,7 +432,7 @@ verum test --aot --coverage
 
 ### Что отслеживать {#what-to-track}
 
-Когда появится экспорт профилей, отдавайте приоритет **покрытию ветвлений (branch coverage)**
+При оценке полноты тестирования отдавайте приоритет **покрытию ветвлений (branch coverage)**
 перед простым покрытием строк: ветка `match` с одним оператором может быть покрыта
 одним входом и при этом скрывать непроверенную ветку. Для проектов, ориентированных
 на верификацию, сочетайте тестирование ветвлений с контрактами уточнения и
@@ -454,13 +460,15 @@ verum test --aot --coverage
 ### Соглашения {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // амортизация накладных расходов на итерацию
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -600,8 +608,8 @@ fn make_request(...) { /* 60 строк настройки */ }
   20 тестов, разделяющих один подключённый модуль, компилируются быстрее, чем 20 файлов,
   каждый из которых подключает свою копию.
 - **`@property(runs = …)` задавайте для конкретного теста, а не для всего проекта.**
-  Увеличивайте прогоны только там, где это приносит пользу; значения 100 по умолчанию
-  быстро и достаточно в большинстве случаев.
+  Увеличивайте прогоны только там, где это приносит пользу; значения 256 по умолчанию
+  (`[test].proptest_cases`) быстро и достаточно для большинства свойств.
 
 ## См. также {#see-also}
 

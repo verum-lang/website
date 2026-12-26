@@ -5,7 +5,7 @@ description: "Subsistema de configuración independiente del formato — modelo 
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/es/docs/stdlib/configuration"
 ---
 
@@ -180,7 +180,7 @@ Cuando `policy` es `Accept` o `AcceptWithWarnings`, las características ausente
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | Cadena RFC 3339 (`coerced_to: "string"`). |
 | `ConfigDuration` | `has_duration` | Texto compacto de duración (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
 | `ConfigTagged(tag, payload)` | *(siempre con pérdida)* | Elimina la etiqueta y convierte recursivamente `payload` (`coerced_to: "untagged-payload"`). |
-| `ConfigArray` heterogéneo | `has_heterogeneous_arrays` | Arreglo de cadenas `type_name` de los elementos (`coerced_to: "string-array"`). |
+| `ConfigArray` heterogéneo | `has_heterogeneous_arrays` | Arreglo de valores de elementos convertidos a cadena mediante `stringify_config_value` (`""` para nulo, `"true"`/`"false"` para booleanos, texto decimal para enteros/flotantes, texto sin procesar para cadenas, Base64 para bytes, RFC 3339 para temporales, texto compacto para duraciones, cargas útiles sin etiqueta para valores etiquetados, `[a, b]` para arreglos anidados y `{k=v}` para tablas anidadas; `coerced_to: "string-array"`). |
 
 ## Adaptadores de formato integrados {#built-in-format-adapters}
 

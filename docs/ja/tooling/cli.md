@@ -4,7 +4,7 @@ title: CLI
 description: "Verum ドキュメント: CLI。"
 locale: "ja"
 canonicalId: "tooling/cli"
-canonicalSha256: "a111c350ac39e8c3"
+canonicalSha256: "987ff1ed9a97ec59"
 slug: "/ja/docs/tooling/cli"
 ---
 
@@ -172,7 +172,7 @@ verum fmt [--check]
 
 ### 監査サブコマンド — `verum audit` {#audit-subcommands}
 
-`verum audit` はプロジェクト全体の信頼境界チェックツールです。9 つのバンドに整理された **54 のゲート** と `--bundle` アグリゲータを提供しています。各ゲートは人間が読める形式と構造化 JSON 出力（`target/audit-reports/*.json` 配下）の両方を出力し、JSON はアーカイブ利用のため `schema_version` で固定されています。述語レベルの形式化については [検証 → 健全性ゲート](../verification/soundness-gates.md)、ワークフローについては [ATS-V → 監査プロトコル](../architecture-types/audit-protocol.md) を参照してください。
+`verum audit` はプロジェクト全体の信頼境界チェックツールです。**52 のゲート**（9 つのバンドに整理された 51 の個別ゲートと `--bundle` アグリゲータ）に加え、ゲート修飾フラグ（`--no-coord`、`--docker`、`--backend`、および `--strict`）を提供しています。各ゲートは人間が読める形式と構造化 JSON 出力（`target/audit-reports/*.json` 配下）の両方を出力し、JSON はアーカイブ利用のため `schema_version` で固定されています。述語レベルの形式化については [検証 → 健全性ゲート](../verification/soundness-gates.md)、ワークフローについては [ATS-V → 監査プロトコル](../architecture-types/audit-protocol.md) を参照してください。
 
 #### カーネル健全性バンド（13 ゲート） {#kernel-soundness-band-13-gates}
 
@@ -196,7 +196,7 @@ verum fmt [--check]
 
 | フラグ | 検証対象 |
 |--------|----------|
-| `--arch-discharges` | 40 パターンのアンチパターンカタログ（AP-001..AP-040） |
+| `--arch-discharges` | 46 パターンのアンチパターンカタログ（`ATS-V-AP-001`..`ATS-V-AP-046`） |
 | `--arch-coverage` | アノテーション密度 + Shape 欠落レポート |
 | `--arch-corpus` | アノテーション付き cog のライフサイクル別インベントリ |
 | `--counterfactual` | Shape に対する非破壊シナリオバッテリー |
@@ -215,18 +215,17 @@ verum fmt [--check]
 | `--soundness-iou` | 未解決規則をカテゴリ別に列挙し、明示的認容、未検証参照、未サポート操作、モデル外のネイティブ検査を区別します。 |
 | `--dependent-theorems <axiom>` | 下流への影響を調べる apply-graph ウォーカー |
 | `--apply-graph` | 依存関係解決と未検証定理インベントリ（解決は適用の証明ではありません） |
-| `--bridge-discharge` | Diakrisis ブリッジ `@effect(...)` マーカーの解消 |
+| `--bridge-discharge` | 証明本体内の `apply kernel_*_strict(args)` 呼び出しを走査し、`verum_kernel::dispatch_intrinsic` を介してリテラル引数呼び出しをリプレイ |
 | `--bridge-admits` | ブリッジマーカーの認容とそれらの引用 IOU |
 
-#### 衛生と一貫性バンド（8 ゲート） {#hygiene-coherence-band-8-gates}
+#### 衛生と一貫性バンド（7 ゲート） {#hygiene-coherence-band-7-gates}
 
 | フラグ | 検証対象 |
 |--------|----------|
 | `--hygiene` | 自己参照表層形式の分類（因数分解レポート） |
 | `--hygiene-strict` | 自由関数内の生の `self` を拒否（CI ゲート） |
-| `--coord` | 定理ごとの `(Framework, ν, τ)` MSFS 座標 |
+| `--coord` | 定理ごとの `(Framework, ν, τ)` MSFS 座標（依存関係監査をスキップする座標専用モード） |
 | `--coord-consistency` | 定理ごとの引用座標上限（supremum）ゲート |
-| `--no-coord` | MSFS 座標宣言が欠落している cog |
 | `--coherent` | 定理ごとの `@verify(coherent*)` α-cert ⟺ ε-cert ステータス |
 | `--epsilon` | ε-プリミティブごとにグループ化されたすべての `@enact(epsilon = …)` マーカー |
 | `--proof-honesty` | 定理ごとの証明本体形状分類 |
@@ -245,18 +244,28 @@ verum fmt [--check]
 |--------|----------|
 | `--htt-roadmap` | Lurie HTT 機械化カバレッジのステータス |
 | `--ar-roadmap` | Adámek-Rosický 機械化カバレッジのステータス |
-| `--manifest-coverage` | カーネルコンポーネントマニフェストごとのマニフェスト対ファイルシステムカバレッジ |
-| `--mls-coverage` | MSFS コーパスカバレッジ分類 |
+| `--manifest-coverage` | すべての `verum.toml` マニフェストフィールドを監査し、コンパイラへの組み込み状態（`load-bearing` / `partial` / `forward-looking`）を報告 |
+| `--mls-coverage` | `.vr` ソース全体のマルチレベルセキュリティカバレッジ（`@declassify` 境界、機密分類された関数およびパラメータ、シンクコンテキストのコンシューマ）を監査 |
 | `--verify-ladder` | cog ごとの検証戦略ラダー列挙 |
 | `--ladder-monotonicity` | 検証ラダー上の ν-順序数単調性検査 |
 
-#### ツールバンド（3 ゲート） {#tooling-band-3-gates}
+#### ツールバンド（2 ゲート） {#tooling-band-2-gates}
 
 | フラグ | 検証対象 |
 |--------|----------|
 | `--proof-term-library` | 標準証明項サンプルのインベントリ |
 | `--signatures` | クロスフォーマットラウンドトリップ署名監査 |
-| `--docker` | コンテナイメージ再現性チェック |
+
+#### ゲート修飾フラグ {#gate-modifier-flags}
+
+これらのフラグは独立した監査ゲートとして動作するのではなく、特定の監査モードを修飾します：
+
+| フラグ | 修飾対象 | 効果 |
+|--------|----------|------|
+| `--no-coord` | 引数なしの `verum audit` | 引数なしの `verum audit` が依存関係監査と並行してデフォルトで実行する定理ごとの座標パスをスキップします。特定の監査ゲートフラグが設定されている場合は無視されます。 |
+| `--docker` | `--cross-format-roundtrip` | ホストの `PATH` バイナリではなくコンテナイメージ内で外部証明ツールを実行します（`VERUM_FOREIGN_TOOL_BACKEND=docker` と同等）。 |
+| `--backend <lean\|coq\|all>` | `--external-prover-replay` | 呼び出す証明器バックエンドを選択します（複数回指定可能、デフォルトは `all`）。 |
+| `--strict` | `--external-prover-replay` | ハードエラーだけでなく利用できない証明器がある場合にもゲートを失敗させます。 |
 
 #### プリコンパイル済み標準ライブラリとレジストリバンド（4 ゲート） {#precompiled-stdlib-registry-band-4-gates}
 
@@ -363,7 +372,7 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
                      [--out <PATH>] [--format skeleton|json|summary]
 ```
 
-Coq / Lean4 / Mizar / Isabelle のソースファイルを読み込み、インポートされた定理ごとに `@axiom` 本体の宣言を 1 つずつ持つ Verum `.vr` スケルトンを出力し、`@framework(<system>, "<source>:<line>")` によって元のソースへ帰属させます。`verum export` の逆操作です。完全なガイドは **[ツール → 外部システムインポート](/ja/docs/tooling/foreign-import)** を参照してください。
+Coq / Lean 4 / Mizar / Isabelle のソースファイルを読み込み、インポートされた定理ごとに `proof by axiom;` で admit された宣言を 1 つずつ持つ Verum `.vr` スケルトンを出力し、`@framework(<system>, "<source>:<line>")` によって元のソースへ帰属させます。なお、`verum export` は現在外部証明ターゲット（`coq`、`lean`、`dedukti`、`agda`、`metamath`）を拒否することに注意してください。完全なワークフローおよび `axiom` スケルトンの注意点については **[ツール → 外部システムインポート](/ja/docs/tooling/foreign-import)** を参照してください。
 
 ## LLM タクティクプロトコル {#llm-tactic-protocol}
 
@@ -442,7 +451,7 @@ verum doc-render graph      [--format dot|json] [--public]
 verum doc-render check-refs [--format plain|json] [--public]
 ```
 
-すべての公開 `@theorem` / `@lemma` / `@corollary` / `@axiom` 宣言を走査し、コーパスから直接 Markdown / LaTeX / HTML をレンダリングします。ソース二重管理問題（`paper.tex` + `verum-corpus`）を解消し、コーパスそのものが論文ドラフトとなります。完全なガイドは **[ツール → 自動論文生成](/ja/docs/tooling/auto-paper)** を参照してください。
+プロジェクト内のすべての `theorem`、`lemma`、`corollary`、および `axiom` 宣言を走査し（`--public` を指定した場合は `public` 宣言のみ）、コーパスから直接 Markdown / LaTeX / HTML をレンダリングします。ソース二重管理問題（`paper.tex` + Verum コーパス）を解消し、コーパスそのものが論文ドラフトとなります。完全なガイドは **[ツール → 自動論文生成](/ja/docs/tooling/auto-paper)** を参照してください。
 
 ## プロファイリング — `verum profile` {#profiling}
 
@@ -527,6 +536,19 @@ verum package install <name> [--version X]
 verum tree [--duplicates] [--depth N]
 ```
 
+## Cog プリコンパイルと再現性（`verum cog`） {#cog-precompilation-reproducibility-verum-cog}
+
+```bash
+verum cog precompile [--cog-dir DIR] [-o|--out FILE] [--target TRIPLE] [--verbose]
+verum cog reproduce  [SPEC] [--source-dir DIR | --source-tar TARBALL] \
+                     [--reference-vbca FILE] [--registry URL] \
+                     [--keep-workdir] [--verbose]
+```
+
+`verum cog precompile` は、ローカル cog のソースツリー（`--cog-dir` またはカレントディレクトリの `Verum.toml` から）をコンパイルし、`--out` で上書きされない限り `<cog>/target/cog-vbca/<name>-<version>-verum-<compiler>.vbca` に `.vbca` アーカイブを出力します。
+
+`verum cog reproduce` は、参照用の `.vbca` アーカイブがそのソースをローカルでプリコンパイルした結果とバイト単位で同一であることを検証します。ローカルソースツリー（`--source-dir` + `--reference-vbca`）、ローカルソース tarball（`--source-tar` + `--reference-vbca`）、またはリモートレジストリ指定（`<name>@<version> [--registry URL]`）の 3 つのモードで動作します。比較完了後に一時ビルドディレクトリを保持するには `--keep-workdir` を渡します。
+
 ## ワークスペース {#workspace}
 
 ```bash
@@ -551,7 +573,7 @@ verum arch check   <file.vr> [--format plain|json] [--strict]
 |---|---|
 | `query`   | 「このパスのコードは何を行えるか？」— 推論されたケイパビリティサーフェス（行多相解決、推移的）、`@arch_module` ピン、および両者の判定。`--json` は追記専用の機械契約です。 |
 | `explain` | cog に対する構造化アーキテクチャ型情報：`Shape` + アンチパターン違反 + 提案。 |
-| `catalog` | 安定コード `ATS-V-AP-NNN` 付きのアンチパターンカタログ。40 エントリ。カタログテーブルに絞った `verum audit --arch-discharges` と同等です。 |
+| `catalog` | 安定コード `ATS-V-AP-NNN` 付きのアンチパターンカタログ。46 エントリ（`ATS-V-AP-001`..`ATS-V-AP-046`）。カタログテーブルに絞った `verum audit --arch-discharges` と同等です。 |
 | `check`   | 1 つの `.vr` ファイルに対する ATS-V 不変条件検査：構文解析し、すべてのモジュール宣言を走査し、`@arch_module(...)` を読み取り、カタログを実行して違反を報告します。アノテーションのないモジュールは自明に（vacuously）通過します。 |
 
 カーネル推論規則の一覧には `verum audit --kernel-rules` を使用してください。カタログ本体については **[アーキテクチャ型 → アンチパターン概要](/ja/docs/architecture-types/anti-patterns)** を参照してください。
@@ -560,8 +582,9 @@ verum arch check   <file.vr> [--format plain|json] [--strict]
 
 ```bash
 verum cubical primitives  [--output plain|json] [--category CAT]
+verum cubical explain <name> [--output plain|json]
 verum cubical rules       [--output plain|json]
-verum cubical face <formula> [--output ...]
+verum cubical face <formula> [--output plain|json]
 ```
 
 型付き Cubical / HoTT プリミティブ（Path / Refl / J / Transp / Coe / Hcomp / Comp / Glue / Equiv / Univalence + 他 7 種）、計算規則レジストリ、および面論理式バリデータのインベントリです。Verum における基盤中立（foundation-neutral）なキュービカル型理論のアーキテクチャ基盤となります。**[ツール → Cubical](/ja/docs/tooling/cubical)** を参照してください。
@@ -587,13 +610,13 @@ verum extract [INPUT] [--output DIR]
 ## 証明項の検証 {#proof-term-verification}
 
 ```bash
-verum check-proof    <FILE.vproof>
-verum elaborate-proof <FILE> [--output-dir DIR]
+verum check-proof     <FILE.vproof> [--meta-mode | --meta-lift N]
+verum elaborate-proof <FILE> [--output-dir DIR] [--allow-empty]
 ```
 
-`check-proof` は信頼基盤カーネル経由で `.vproof` JSON 証明書（`{ term, claimed_type, metadata }`）を再検証します。項が主張された型を持つ場合に限り終了コード 0 で終了します。カーネルの 13 規則（宇宙多相を持つ Π/Σ/Id）はそれ以上還元できない信頼基盤を構成しており、他のすべての解消経路は、このコマンドが再検査できる一連の規則適用へと帰着します。
+`check-proof` は可搬なネイティブチェッカー（`proof_checker`）経由で `.vproof` JSON 証明書（`{ term, claimed_type, metadata }`）を再検証します。項が主張された型を持つ場合に限り終了コード 0 で終了します。チェッカーは 17 個の型付け規則および変換規則（`T-Var`..`T-Conv`、ならびに `T-Data`、`T-Construct`、`T-Induct`、および `T-Let` を含み、宇宙多相を伴う Π、Σ、Id、一階帰納型、透過的ローカル定義をカバー）を実装しています。すべての `Universe(n)` を `Universe(n + N)` にシフトして証明書を再検証するには、`--meta-mode`（`--meta-lift 1` と同等）または `--meta-lift N` を渡します。
 
-`elaborate-proof` は `<FILE>` 内のすべての theorem / lemma / corollary を走査し、宣言ごとに `<theorem-name>.vproof` ファイルを `<output-dir>`（デフォルト：`<source-dir>/elaborated/`）に出力します。出力は `check-proof` で消費できます。
+`elaborate-proof` は `<FILE>` 内のすべての `theorem`、`lemma`、および `corollary` を走査し、エラボレートされた宣言ごとに `<theorem-name>.vproof` ファイルを `<output-dir>`（デフォルト：`<source-dir>/elaborated/`）に出力します。出力は `check-proof` で消費できます。`--allow-empty` を指定しない場合、証明書を 1 つも生成しない全スキップ実行は非ゼロで終了します。
 
 ## スクリプトモードキャッシュ（`verum cache`） {#script-mode-cache-verum-cache}
 
@@ -660,7 +683,7 @@ verum completions <bash|elvish|fish|powershell|zsh> > <DEST>
 ## サービス {#services}
 
 ```bash
-verum lsp --transport stdio|socket [--port N]
+verum lsp --transport stdio|socket|pipe [--port N]
 verum dap --transport stdio|socket [--port N]
 verum serve --agent
 ```

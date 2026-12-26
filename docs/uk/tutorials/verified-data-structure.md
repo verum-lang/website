@@ -4,7 +4,7 @@ title: Верифікована структура даних
 description: Реалізуйте відсортований список — і доведіть інваріант впорядкованості за допомогою SMT.
 locale: "uk"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "496cb43a04995bb3"
+canonicalSha256: "d1ce9a8a295488c7"
 slug: "/uk/docs/tutorials/verified-data-structure"
 ---
 
@@ -37,21 +37,21 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
 ## 2. Побудова {#2-construction}
 
 ```verum
-fn empty<T: Ord>() -> SortedList<T>
+public fn empty<T: Ord>() -> SortedList<T>
     where ensures is_sorted(result)
 {
     // Порожньо-істинно (vacuously true): порожній список не має суміжних пар.
     List.new()
 }
 
-fn singleton<T: Ord>(x: T) -> SortedList<T>
+public fn singleton<T: Ord>(x: T) -> SortedList<T>
     where ensures is_sorted(result)
 {
     [x]
 }
 ```
 
-Компілятор перевіряє обидві умови `ensures`. Порожні квантори доводяться миттєво — перше доведення займає в розв'язувача ~8 мс.
+Компілятор перевіряє обидві умови `ensures`. Порожні квантори доводяться миттєво.
 
 ## 3. Вставка {#3-insertion}
 
@@ -59,7 +59,7 @@ fn singleton<T: Ord>(x: T) -> SortedList<T>
 
 ```verum
 @verify(formal)
-fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
+public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == xs.len() + 1
 {
@@ -87,7 +87,7 @@ SMT-бекенд виводить це з:
 
 ```verum
 @verify(formal)
-fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
+public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
     where ensures is_sorted(result.0),
           ensures result.0.len() == xs.len() - 1
@@ -104,7 +104,7 @@ fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len(
 
 ```verum
 @verify(formal)
-fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
+public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == a.len() + b.len()
 {
@@ -130,14 +130,24 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
         }
     }
     while i < a.len()
+        invariant 0 <= i && i <= a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant i == a.len() || j == b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in i..a.len(). out[k] <= a[m]
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases a.len() - i
     {
         out.push(a[i]);
         i += 1;
     }
     while j < b.len()
+        invariant i == a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases b.len() - j
     {
         out.push(b[j]);
@@ -147,63 +157,88 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
 }
 ```
 
-Основну роботу виконують інваріанти. Кожен рядок кодує:
-1. Індекси циклу перебувають у межах.
-2. Довжина виходу дорівнює сумі спожитих індексів.
+Основну роботу виконують інваріанти. Кожен цикл несе індуктивні факти,
+необхідні для збереження як `is_sorted(&out)`, так і `out.len() == i + j`:
+1. Індекси циклу залишаються в межах (`0 <= i <= a.len()`, `0 <= j <= b.len()`),
+   а після виходу з основного циклу щонайменше один вхід вичерпано (`i == a.len() || j == b.len()`).
+2. Довжина виходу дорівнює сумі спожитих індексів (`out.len() == i + j`).
 3. Вихід наразі є відсортованим.
-4. Кожен елемент у виході ≤ кожного ще не спожитого елемента з `a`.
-5. Те саме для `b`.
+4. Кожен елемент у виході ≤ кожного ще не спожитого елемента
+   з `a` (і з `b`, доки в `b` ще можуть залишатися елементи).
 
-За наявності всіх п'яти інваріантів розв'язувач може довести післяумову. Без (4) і (5) — не зможе, оскільки додавання останнього елемента залишило б недоведену суміжність.
+Обидва хвостові цикли також повинні зберігати інваріанти довжини та верхньої межі —
+без них розв'язувач не може довести `result.len() == a.len() + b.len()`
+або показати, що кожен доданий у хвіст елемент залишається ≥ попереднього максимуму `out`.
 
 ## 6. Тести {#6-tests}
 
+`verum test` знаходить функції верхнього рівня з `@test` та `@property` у файлах `.vr`
+під `tests/`. Створіть `tests/sorted_list_test.vr`:
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.*;
+// tests/sorted_list_test.vr
+mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
-    @test
-    fn insert_preserves_sort() {
-        let xs: SortedList<Int> = empty();
-        let xs = insert(xs, 3);
-        let xs = insert(xs, 1);
-        let xs = insert(xs, 2);
-        assert(is_sorted(&xs));
-        assert_eq(xs, [1, 2, 3]);
-    }
+@test
+fn insert_preserves_sort() {
+    let xs: SortedList<Int> = empty();
+    let xs = insert(xs, 3);
+    let xs = insert(xs, 1);
+    let xs = insert(xs, 2);
+    assert(is_sorted(&xs));
+    assert_eq(xs, [1, 2, 3]);
+}
 
-    @test
-    fn merge_produces_sorted() {
-        let a: SortedList<Int> = [1, 3, 5];
-        let b: SortedList<Int> = [2, 4, 6];
-        let c = merge(a, b);
-        assert_eq(c, [1, 2, 3, 4, 5, 6]);
-    }
+@test
+fn merge_produces_sorted() {
+    let a: SortedList<Int> = [1, 3, 5];
+    let b: SortedList<Int> = [2, 4, 6];
+    let c = merge(a, b);
+    assert_eq(c, [1, 2, 3, 4, 5, 6]);
+}
 
-    @property
-    fn insert_preserves_sort_forall(xs: SortedList<Int>, x: Int) {
-        let ys = insert(xs.clone(), x);
-        assert(is_sorted(&ys));
-        assert_eq(ys.len(), xs.len() + 1);
-    }
+@property
+fn insert_preserves_sort_forall(raw: List<Int>, x: Int) {
+    let xs: SortedList<Int> = raw.sorted();
+    let ys = insert(xs.clone(), x);
+    assert(is_sorted(&ys));
+    assert_eq(ys.len(), xs.len() + 1);
 }
 ```
 
-Тести властивостей особливо цінні для коду з типами-уточненнями — вони перевіряють доведення розв'язувача на випадкових вхідних даних.
+Зверніть увагу, що `insert_preserves_sort_forall` генерує звичайний `List<Int>`
+і сортує його перед викликом `insert`. Виконавець `@property` виводить
+обмежені генератори автоматично для числових уточнень `Int` (наприклад,
+`Int{ it >= 0 && it <= 100 }`), тоді як структурні предикати колекцій на кшталт
+`is_sorted(self)` при розміщенні безпосередньо на параметрі відкочуються до
+необмеженої генерації — конструювання дійсного `SortedList<Int>` зі
+згенерованого `List<Int>` гарантує, що кожен випадок вибірки задовольняє
+передумову й чисто стискається.
 
 ## 7. Запуск {#7-run}
 
+Запустіть формальну верифікацію через `verum verify`, а модульні тести й
+тести властивостей — через `verum test`:
+
 ```bash
+$ verum verify
+   [verify] sorted_list.empty      ✓ (formal)
+   [verify] sorted_list.singleton  ✓ (formal)
+   [verify] sorted_list.insert     ✓ (formal)
+   [verify] sorted_list.remove_at  ✓ (formal)
+   [verify] sorted_list.merge      ✓ (formal)
+
 $ verum test
-   [verify] SortedList.insert      ✓ (formal,  14 ms)
-   [verify] SortedList.remove_at   ✓ (formal,   9 ms)
-   [verify] SortedList.merge       ✓ (formal, 210 ms)
-   test tests.insert_preserves_sort          ... ok
-   test tests.merge_produces_sorted          ... ok
-   test tests.insert_preserves_sort_forall   ... ok (100 cases)
-   all 3 tests passed
+running 3 tests (tier=aot, threads=2)
+test sorted_list_test::insert_preserves_sort         ... ok
+test sorted_list_test::merge_produces_sorted         ... ok
+test sorted_list_test::insert_preserves_sort_forall  ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 3 total
 ```
+
+Типово `@property` запускає 256 згенерованих випадків (налаштовується через
+`[test].proptest_cases` у `verum.toml` або `@property(runs = ...)`).
 
 ## Усунення проблем {#troubleshooting}
 

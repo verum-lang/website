@@ -4,7 +4,7 @@ title: Автоматичний генератор публікацій
 description: "Документація Verum: Автоматичний генератор публікацій."
 locale: "uk"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "61ccad16b17c32cf"
+canonicalSha256: "f701dc7fbabbc1d5"
 slug: "/uk/docs/tooling/auto-paper"
 ---
 
@@ -237,4 +237,4 @@ verum doc-render graph  --format dot   --public | dot -Tsvg -opaper/figs/citatio
 - **[Каталог тактик](/uk/docs/tooling/tactic-catalogue)** — довідник комбінаторів тактик, що використовуються в тілах доведень (типовий генератор виводить кроки доведення як звичайні елементи коду).
 - **[Інкрементальний кеш](/uk/docs/tooling/incremental-cache)** — хеш замикання, що забезпечує роботу конверта відтворюваності.
 - **[Верифікація → корпуси доведень](/uk/docs/verification/proof-corpora)** — домовленості на рівні корпусу (структура файлів, атрибуція фреймворків, чесність доведень).
-- **[Верифікація → експорт доведень](/uk/docs/verification/proof-export)** — ортогональний конвеєр експорту (сертифікати лише для тверджень для Coq / Lean / Dedukti / Metamath).
+- **[Верифікація → експорт доведень](/uk/docs/verification/proof-export)** — статус експорту та межі артефактів (`verum export` наразі вмикає `typed-ir` і `owl2-fs` та відхиляє сторонні цілі доведень, як-от Coq, Lean, Dedukti, Agda й Metamath, ще до запису; для перевірених нативних термів доведення використовуйте [відтворення нативних доведень](/uk/docs/tooling/native-proof-replay)).

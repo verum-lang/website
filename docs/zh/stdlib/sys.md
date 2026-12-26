@@ -5,7 +5,7 @@ description: V-LLSI 内核引导 — 直接系统调用、I/O 引擎与平台抽
 status: partial
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "cdb7fee0c030d339"
+canonicalSha256: "6c9bbe4880d46e3e"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -1036,7 +1036,7 @@ fn main() {
 }
 ```
 
-递归调用或另一个尝试更新同一单元格的调用方会立即收到 `Result.Err(InterruptCellError.Busy)`。如果回调发生栈展开，守卫会释放单元格，后续访问将返回 `InterruptCellError.Poisoned`。拥有单元格独占访问权的调用方可以使用 `get_mut()` 获取 `Result<&mut T, InterruptCellError>`。
+递归调用或另一个尝试更新同一单元格的调用方会立即收到 `Result.Err(InterruptCellError.Busy)`。如果回调发生栈展开，守卫会释放单元格，后续访问将返回 `InterruptCellError.Poisoned`。拥有单元格独占访问权的调用方可以使用 `get_mut()` 获取 `Result<&mut T, InterruptCellError>`。`InterruptCellError` 实现了 `Display`、`Debug`、`PartialEq` 和 `Eq`。
 
 `with_disabled` 在 `CriticalSection` 内应用同样的更新。在实现了硬件中断屏蔽的目标平台上，其守卫会保存并恢复本地中断掩码。在宿主进程中，该掩码由操作系统控制，单元格自身的锁会对更新进行序列化。
 
@@ -1117,6 +1117,8 @@ public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> //
 Windows 标准流通过 `GetStdHandle` 解析 `FileDesc.STDIN`、`FileDesc.STDOUT` 和 `FileDesc.STDERR`。其他文件描述符携带其既有的 Win32 句柄。同步读写将字节缓冲区传递给 `ReadFile` 或 `WriteFile`，并报告 Windows 提供的字节计数。遇到文件末尾或管道破裂的读操作返回零字节。
 
 `core.sys.windows.kernel32` 使用系统调用约定从 `kernel32.dll` 导入 `GetStdHandle`、`GetLastError`、`ReadFile` 和 `WriteFile`。它还声明了 `CreateFileW`、`VirtualAlloc` 和 `VirtualFree` 等文件与虚拟内存 API。诸如 `NtCreateFile` 等原生文件 API 声明在 `core.sys.windows.ntdll` 中。Windows I/O 完成端口驱动可通过 `core.sys.windows.IocpDriver` 使用。
+
+Winsock2 网络支持（`core.sys.windows.winsock2`，由 `ws2_32.dll` 支撑）通过 `core.sys.windows` 重新导出。尽管连接、寻址与数据报辅助函数使用与 POSIX 兼容的别名（`socket`、`connect`、`bind`、`listen`、`accept`、`accept4`、`send`、`recv`、`sendto`、`recvfrom`、`shutdown`、`getsockname`、`getpeername`），但套接字 I/O 与关闭仅以其显式名称 `winsock_read`、`winsock_write` 和 `winsock_close` 暴露——`core.sys.windows` 有意省略了裸露的 `read`、`write` 与 `close` 别名，以避免在跨模块时遮蔽文件或句柄操作。
 
 ---
 

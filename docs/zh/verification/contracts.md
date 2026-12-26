@@ -4,7 +4,7 @@ title: 契约
 description: "Verum 文档：契约。"
 locale: "zh"
 canonicalId: "verification/contracts"
-canonicalSha256: "89babe4124cec2d7"
+canonicalSha256: "e1d2c0fed440c1df"
 slug: "/zh/docs/verification/contracts"
 ---
 
@@ -20,7 +20,7 @@ slug: "/zh/docs/verification/contracts"
 
 Verum 接受两种等价形式的契约子句。
 
-**独立行形式（Bare form）** —— 每个子句关键字各自独占一行签名。每个前置条件使用各自的 `requires`；每个后置条件使用各自的 `ensures`。这是整个标准库以及 `vcs/specs/L1-core/proof/contracts/` 下 VCS 一致性规范所采用的形式：
+**独立行形式（Bare form）** —— 每个子句关键字可引出一条或多条以逗号分隔的谓词（对应 `grammar/verum.ebnf` 中的 `requires_clause` / `ensures_clause`）。在各自独立签名行上重复该关键字，是整个标准库以及 `vcs/specs/L1-core/proof/contracts/` 下 VCS 一致性规范所采用的约定：
 
 ```verum
 fn foo(...) -> T
@@ -33,7 +33,9 @@ fn foo(...) -> T
 }
 ```
 
-**`where` 形式** —— 适用于带单个 `ensures` 的单行签名：
+在单个 `requires` 或 `ensures` 子句中以逗号分隔多个谓词（例如 `requires pre1, pre2` 或 `ensures post1, post2`）由同一语法规则解析，并同样取合取。
+
+**`where` 形式** —— 适用于后置条件（`where ensures expr`）：
 
 ```verum
 fn abs(x: Int) -> Int where ensures result >= 0 {
@@ -41,10 +43,7 @@ fn abs(x: Int) -> Int where ensures result >= 0 {
 }
 ```
 
-当前编译器强制执行的两条注意事项：
-
-1. `where requires` 无法通过语法解析——请在独立签名行上使用裸 `requires` 关键字。
-2. 每个前置条件 / 后置条件都必须使用各自的关键字；在同一行用逗号拼接（例如 `requires a, b, c` 或 `ensures x, y`）会导致解析失败。请为每条子句重复关键字。
+注意，`where requires` 无法通过语法解析——请始终在签名上使用裸 `requires` 关键字编写前置条件。
 
 ## `requires` — 前置条件 {#requires-preconditions}
 
@@ -56,7 +55,7 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-多个前置条件：重复 `requires` 关键字（不要在同一行用逗号拼接）。
+多个前置条件既可以重复使用 `requires` 关键字，也可以在一条 `requires` 子句中用逗号分隔多个谓词：
 
 ```verum
 fn middle(xs: &List<Int>, i: Int) -> Int
@@ -67,7 +66,11 @@ fn middle(xs: &List<Int>, i: Int) -> Int
 }
 ```
 
-每个调用方都必须满足所有 `requires` 子句的合取——这是本节所作的声明，但按目前实测结果来看，该行为尚未兑现。我们曾直接用 `verum verify` 检查以字面量 `0` 参数调用 `fn divide(a: Int, b: Int) -> Int requires b != 0 { a / b }` 的情形：`divide` 与其调用方均报告 `Proved`，而非失败。**此处原有的示例输出记录已被移除，而非进行“修正”**——该输出在形态上从未与真实的 `verum verify` 输出一致（真实输出为带有原始反例的逐函数报告，而非锚定源码的 `error[...]` 代码块），且鉴于该声明本身无法复现，展示一份“修正后”的输出记录反而会将实际通过检查的结果误报为失败。调用方侧的前置条件履行是否真正受到强制检查仍是一个悬而未决的问题，而非文档遗漏。
+从语义上讲，`requires` 子句在验证被调用方函数体时会被假定为前提条件，并陈述对调用方的期望前置条件。
+
+:::note{title="当前调用方侧强制检查边界"}
+`verum verify` 在检查被调用方函数体时会假定 `requires` 子句成立，但在任意调用点上对 `requires` 子句的调用方侧履行消解目前尚未统一强制实施。若需要立即在调用点拒绝非法实参，请直接将精化类型附加到参数上（例如 `b: Int { self != 0 }`）或显式守卫该调用。
+:::
 
 前置条件可以自然地与精化类型组合。上述定义等价于：
 
@@ -95,7 +98,7 @@ fn abs(x: Int) -> Int
 }
 ```
 
-每个 `ensures` 关键字接收一个布尔表达式；通过重复该关键字来对多条子句取合取。`result` 指代返回值。
+每条 `ensures` 子句接收一个或多个以逗号分隔的布尔表达式；重复 `ensures` 会对所有后置条件取合取。`result` 指代返回值。
 
 ## 循环 `invariant` 与 `decreases` {#loop-invariant-and-decreases}
 
@@ -124,7 +127,7 @@ fn parse_u32(s: Text) throws(ParseError) -> Int
     ensures result >= 0
     ensures result <= U32_MAX
 {
-    let n: Int64 = s.parse_int()?;
+    let n: Int = s.parse_int()?;
     if n < 0 || n > U32_MAX {
         throw ParseError.OutOfRange;
     }
@@ -168,8 +171,8 @@ type Stack<T> is protocol {
 
     fn pop(&mut self) -> Maybe<T>
         ensures match result {
-            Some(_) => self.len() == old(self.len()) - 1,
-            None    => self.len() == 0 && old(self.len()) == 0,
+            Maybe.Some(_) => self.len() == old(self.len()) - 1,
+            Maybe.None    => self.len() == 0 && old(self.len()) == 0,
         };
 };
 ```

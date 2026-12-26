@@ -4,7 +4,7 @@ title: 自動論文生成ツール
 description: "Verum ドキュメント：自動論文生成ツール。"
 locale: "ja"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "61ccad16b17c32cf"
+canonicalSha256: "f701dc7fbabbc1d5"
 slug: "/ja/docs/tooling/auto-paper"
 ---
 
@@ -281,4 +281,4 @@ verum doc-render graph  --format dot   --public | dot -Tsvg -opaper/figs/citatio
 - **[検証 → 証明コーパス](/ja/docs/verification/proof-corpora)**
   — コーパスレベルの規約（ファイル配置、フレームワーク帰属、証明の誠実性）です。
 - **[検証 → 証明エクスポート](/ja/docs/verification/proof-export)**
-  — 直交するエクスポートパイプライン（Coq / Lean / Dedukti / Metamath 向けの命題のみの証明書）です。
+  — エクスポートの現状と成果物の境界（`verum export` は現在 `typed-ir` と `owl2-fs` を有効化しており、Coq、Lean、Dedukti、Agda、Metamath などの外部証明ターゲットは書き込み前に拒否します。検査済みネイティブ証明項には[ネイティブ証明リプレイ](/ja/docs/tooling/native-proof-replay)を使用してください）。

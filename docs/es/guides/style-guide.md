@@ -4,7 +4,7 @@ title: Guía de estilo
 description: "Nomenclatura, formato, importaciones y modismos: las convenciones que sigue la biblioteca estándar."
 locale: "es"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/es/docs/guides/style-guide"
 ---
 
@@ -147,6 +147,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// Cogs externos ilustrativos
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -233,8 +234,12 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Cláusulas de contexto {#context-clauses}
 
-- Enumera en orden lógico: primero recursos, segundo efectos secundarios y
-  tercero medición.
+- Enumera las dependencias inyectadas en orden lógico: primero los recursos
+  de datos, segundo los contextos de registro o notificación y tercero la
+  instrumentación y métricas. (Los contextos declaran inyección de
+  dependencias en tiempo de ejecución mediante `using [...]`; las propiedades
+  computacionales inferidas por el compilador como `Pure`, `IO`, `Async` o
+  `Mutates` se rastrean por separado y nunca aparecen en `using`.)
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

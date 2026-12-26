@@ -4,7 +4,7 @@ title: "REPL"
 description: "Session de terminal interactive Verum reposant sur le vérificateur de types complet, la bibliothèque standard, le prélude de script et l’interpréteur VBC."
 locale: "fr"
 canonicalId: "tooling/repl"
-canonicalSha256: "e7680187e7a8fb18"
+canonicalSha256: "ee0fbedc8fa10176"
 slug: "/fr/docs/tooling/repl"
 ---
 
@@ -75,12 +75,34 @@ L’invite passe à `...` tant que des parenthèses `()`, crochets `[]` ou accol
 
 Une évaluation réussie dans le REPL est une preuve d’exécution, et non une preuve formelle. Utilisez la [vérification CLI](../verification/gradual-verification.md) pour vérifier formellement les contrats de fonctions.
 
+## Options CLI et surcharges de fonctionnalités du langage {#cli-options-and-language-feature-overrides}
+
+```bash
+verum repl [--preload FILE] [--skip-verify] [LANGUAGE_FEATURE_FLAGS...]
+```
+
+| Drapeau | Effet |
+| --- | --- |
+| `--preload FILE` | Analyse, valide et charge les déclarations de `FILE` avant d’afficher la première invite. |
+| `--skip-verify` | Démarre la session en mode de vérification à l’exécution au lieu du mode automatique, en ignorant la décharge statique de preuves pour accélérer l’itération interactive. |
+| `--tier interpret\|aot\|check` | Remplace `[codegen].tier`. |
+| `--cbgr managed\|checked\|mixed\|unsafe` | Remplace `[runtime].cbgr_mode`. |
+| `--scheduler single_threaded\|multi_threaded\|work_stealing` | Remplace `[runtime].async_scheduler`. |
+| `--gpu` / `--no-gpu`, `--gpu-backend metal\|cuda\|rocm\|vulkan\|auto` | Active/désactive la génération de code GPU et la sélection du backend. |
+| `--no-refinement`, `--no-cubical`, `--no-dependent`, `--universe-poly` | Active/désactive les portes de fonctionnalités du système de types (`[types]`). |
+| `--no-unsafe`, `--capabilities`, `--mls public\|secret\|top_secret` | Remplace les contraintes de sûreté (`[safety]`). |
+| `--no-compile-time`, `--no-derive` | Désactive l’évaluation à la compilation ou l’expansion `@derive(...)` (`[meta]`). |
+| `--dap` / `--no-dap`, `--dap-port PORT` | Configure les drapeaux d’intégration DAP (`[debug]`). |
+| `-Z KEY=VAL` / `--set KEY=VAL` | Surcharge répétable de style manifeste appliquée par-dessus les drapeaux de haut niveau (par exemple `-Z types.universe_polymorphism=true` ou `-Z runtime.cbgr_mode=checked`). |
+
+`verum repl` synthétise un ensemble de fonctionnalités de référence de profil Application et applique les drapeaux de haut niveau suivis des surcharges `-Z` (`-Z` l’emportant en cas de conflit).
+
 ## Préchargement de fichiers {#preloading-files}
 
 Chargez des déclarations avant la première invite avec `--preload`, ou dynamiquement en cours de session avec `:load` :
 
 ```bash
-verum repl --preload helpers.vr
+verum repl --preload helpers.vr --skip-verify
 ```
 
 ```text

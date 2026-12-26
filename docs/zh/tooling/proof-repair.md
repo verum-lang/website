@@ -4,7 +4,7 @@ title: 证明修复
 description: "Verum 文档：证明修复。"
 locale: "zh"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/zh/docs/tooling/proof-repair"
 ---
 
@@ -37,7 +37,7 @@ slug: "/zh/docs/tooling/proof-repair"
 - `applicability` — `machine_applicable` / `maybe_incorrect` /
   `has_placeholders` / `speculative`。
 - `score` — 位于 `[0, 1]` 区间内的可能性评分。
-- `doc_link` — 可选的文档深度链接。
+- `doc_link` — 可选的符号引用 URI（省略时为 `null`）。
 
 ## 子命令 {#subcommand}
 
@@ -83,6 +83,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -101,6 +104,13 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="占位 `doc_link` URI"}
+`DefaultRepairEngine` 发出的 `doc_link` 字符串（例如
+`https://docs.verum.lang/kernel/k-refine`）是符号化的规则引用 URI，
+而非本网站上的可访问网页 URL。关于 Verum 内核规则的在线文档，请参阅
+[验证 → 可信内核](/zh/docs/verification/trusted-kernel)。
+:::
 
 ## 验证契约 — `verum proof-repair` {#validation-contract}
 
@@ -132,7 +142,7 @@ $ verum proof-repair --kind refine-depth \
 K-Pos 会拒绝非严格正性递归（Berardi 1998 表明任何负位置出现都可推导出 `False`）。
 
 1. **调整递归引用的位置**（评分 0.9，`has_placeholders`）——将递归类型移至严格正性位置（位于所有箭头的右侧，且永不出现在函数类型参数内部）。
-2. **转换为 `@coinductive`**（评分 0.35，`speculative`）——若您需要的是生产性（productive）而非良基（well-founded）自引用，请改将该类型声明为余归纳（coinductive）类型。
+2. **将该类型声明为余归纳类型**（评分 0.35，`speculative`）——若您需要的是生产性（productive）而非良基（well-founded）自引用，请使用 `coinductive` 关键字（`type T is coinductive { ... };`），而非归纳类型声明。
 
 ### `universe` {#universe}
 
@@ -145,7 +155,7 @@ K-Univ 要求源类型的宇宙层级 ≤ 期望宇宙层级。
 K-FwAx 仅允许 `Prop` 类型的框架公理体。任何其他类型都会允许用户公设任意可计算函数。
 
 1. **重构为 `Prop` 值谓词**，或者
-2. **降级为 `@def`**（若您需要的是定义性绑定）。
+2. **使用常规定义性绑定**（`fn`、`const` 或 `type`）替代 `axiom` 声明，若您需要的是可计算定义。（注：`DefaultRepairEngine` 输出的原始注释片段将 `@def` 用作简写散文；Verum 并没有 `@def` 属性。）
 
 ### `adjunction` {#adjunction}
 
@@ -164,7 +174,7 @@ K-Adj-Unit / K-Adj-Counit 强制执行 α ⊣ ε 往返恒等式。
 所引用的标识符在当前作用域中无法解析。
 
 1. **添加 `mount`**（评分 0.8）——`mount <module>.{name};`。
-2. **查询建议引擎**以通过 `verum proof-draft --suggest` 获取近似匹配候选项。
+2. **查询 `verum proof-draft`**（评分 0.5，`speculative`），使用 `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>` 获取按排名排序的引理/策略候选项（注：`DefaultRepairEngine` 输出的原始注释片段会打印一个占位的 `verum proof-draft --suggest` 提示，该标志并非有效的 CLI 标志；参见[证明起草](/zh/docs/tooling/proof-drafting)）。
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -188,7 +198,7 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-当用户在代码操作上选择“More info（更多信息）”时，每条建议中的文档链接会在浏览器中打开。
+每条建议都会携带一个 `doc_link` 字段（`null` 或符号化规则引用 URI），连同 `snippet`、`rationale`、`applicability` 与 `score` 一并供 IDE 代码操作渲染使用。
 
 ## 组合自定义修复引擎 {#composing-custom-repair-engines}
 

@@ -4,7 +4,7 @@ title: 可信内核
 description: "Verum 文档：可信内核。"
 locale: "zh"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "e1ac95be2167f2d3"
+canonicalSha256: "c6c410d9e8b1c620"
 slug: "/zh/docs/verification/trusted-kernel"
 ---
 
@@ -146,7 +146,8 @@ Verum 在同一个 crate 中包含一个精简的证明项检查器以及一套�
 | `Snd(p)` | 依赖对 | 第二投影 |
 | `Id { ty, lhs, rhs }` | 载体 + 端点 | 恒等类型 `Id(A, a, b)` |
 | `Refl(value)` | 值 | 自反性证明 `refl a` |
-| `J { motive, base, scrutinee }` | 谓词 + 基础情形 + 路径 | 路径归纳 |
+| `J { motive, base, scrutinee }` | 谓词 + 基础情形 + 路径 | 端点依赖的相等性传输 |
+| `IdElim { motive, base, scrutinee }` | 路径依赖动机 + 基础情形 + 路径 | 基于起点的恒等归纳（`motive(b, scrutinee)`） |
 | `Data { name, level, indices, constructors }` | 完整声明与索引望远镜 | 索引数据类型标识 |
 | `Construct { data, constructor, args }` | 声明 + 构造子索引 + 字段 | 所属构造子应用 |
 | `Induct { scrutinee, motive, cases }` | 值 + 结果族 + 分支 | 普通依赖归纳 |
@@ -206,12 +207,12 @@ Verum 在同一个 crate 中包含一个精简的证明项检查器以及一套�
 多态模式 `λ(A : Type@u). λ(x : A). x` 可以在无需内核实例化 `u` 的情况下，
 对每个层级变量 `u` 类型检查为 `Π(A : Type@u). Π(_ : A). A`。
 
-达到最大饱和值的 `Concrete(MAX)` 没有后继，因此 `Universe(Concrete(MAX))`
-会以 `UniverseOverflow` 被拒绝，而不会回绕到 `Universe(Concrete(0))`（即
-DEFECT-2 所修复的那个不可靠边界情形）。
+达到最大饱和值的 `Concrete(MAX)` 没有可表示的具体后继，因此
+`Universe(Concrete(MAX))` 会以 `UniverseOverflow` 被拒绝，而不会回绕到
+`Universe(Concrete(0))`，从而保持严格的宇宙分层。
 
 内核暴露了一个双向 API：`infer` 在上下文中为项综合（synthesises）类型；
-`check` 验证项是否具有给定类型。两者共同实现了这十三条规则的完整类型检查约束。
+`check` 验证项是否具有给定类型。两者共同实现了这十七条规则的完整类型检查约束。
 
 ### 3.1 该层不负责的功能 {#3-1-what-this-layer-does-not-do}
 
@@ -423,7 +424,7 @@ trait（`name()` + `description()` + `verify(cert) -> Result<(), CheckError>`）
   元可靠性层。
 - [框架公理](./framework-axioms.md) —— 引用清单。
 - [可靠性门控](./soundness-gates.md) —— 每个审计门控的谓词级形式化。
-- [审计协议](../architecture-types/audit-protocol.md) —— 约 45 个门控的完整目录。
+- [审计协议](../architecture-types/audit-protocol.md) —— 完整的 54 个门控审计目录。
 - [架构 → 可信内核](../architecture/trusted-kernel.md) —— 彼此区分的
   演算、求解器与假设边界。
 - [架构 → SMT 集成](../architecture/smt-integration.md) —— 用于替换后端的

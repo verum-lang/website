@@ -4,7 +4,7 @@ title: 最佳实践
 description: 标准库与生产级 Verum 代码共同遵循的设计模式。
 locale: "zh"
 canonicalId: "guides/best-practices"
-canonicalSha256: "d214b10ea179bef4"
+canonicalSha256: "eeaa67f1dcfd6845"
 slug: "/zh/docs/guides/best-practices"
 ---
 
@@ -16,10 +16,15 @@ slug: "/zh/docs/guides/best-practices"
 
 Verum 为你提供了精化类型、和类型、记录类型与新类型（newtype）。在塑造新领域模型时，按以下顺序选用：
 
-1. **精化类型**用于刻画不变量：`Port is Int { 1..=65535 }`、`NonEmpty<T> is List<T> { self.len() > 0 }`。
-2. **和类型**用于刻画必须穷尽处理的分支选项：`type Outcome is Success(Data) | Failure(Reason)`。
-3. **记录类型**用于打包具名字段：`type User is { id, name, email }`。
-4. **新类型**用于区分结构相同但语义不同的基础类型：`type UserId is (Int) { self > 0 }`。
+1. **精化类型**用于刻画不变量：
+   `type Port is Int { 1 <= self && self <= 65535 };`、
+   `type NonEmpty<T> is List<T> { self.len() > 0 };`。
+2. **和类型**用于刻画必须穷尽处理的分支选项：
+   `type Outcome is Success(Data) | Failure(Reason);`。
+3. **记录类型**用于打包具名字段：
+   `type User is { id: UserId, name: Text, email: Text };`。
+4. **新类型**用于区分结构相同但语义不同的基础类型：
+   `type UserId is (Int) { self > 0 };`。
 
 如果新类型就能胜任，就不要直接使用裸 `Int` / `Text`。
 
@@ -62,14 +67,14 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 ## 优先使用 `&T`，其次 `&checked T`，最后 `&unsafe T` {#prefer-t-to-checked-t-to-unsafe-t}
 
 - **默认使用 `&T`。** 逃逸分析会提升其中绝大多数引用。
-- **仅当连 1.2–1.7 ns 开销也至关重要**且你希望编译器证明可以跳过检查时，显式请求 `&checked T`。
+- **仅当连 `< 15 ns` 的 CBGR 检查也至关重要**且你希望编译器证明可以跳过检查时，显式请求 `&checked T`。
 - **仅当需要 FFI 或底层原语时才使用 `&unsafe T`**，并务必附上 `// SAFETY: ...` 注释。
 
 ## 返回 `Result<T, E>`，并使用 `?` 传播错误 {#return-result-propagate-with}
 
 不要对可恢复错误触发 panic。在遇到无效输入时直接 panic 的库，远不如返回 `Result` 的库易于组合。
 
-## 在库边界使用带类型的错误枚举 {#use-typed-error-enums-for-library-boundaries}
+## 在库边界使用带类型的错误和类型 {#use-typed-error-enums-for-library-boundaries}
 
 ```verum
 type ApiError is
@@ -107,18 +112,19 @@ for x in xs.iter() {
 
 迭代器易于组合、具备边界安全性，且无需重构即可切换至并行或惰性变体。
 
-## 将 `@test` 写在被测代码附近 {#write-test-near-the-code-under-test}
+## 将 `@test` 测试套件统一组织在 `tests/` 下 {#write-test-near-the-code-under-test}
 
-使用 `@test` 的单元测试放在被测代码的同一文件中（或同级 `_test.vr` 文件中）。集成测试放在 `tests/` 目录下。切勿在未加 `@cfg(test)` 条件编译门控的情况下，将仅用于测试的代码留在主源码中。
+`verum test` 会递归发现 `tests/` 目录下 `.vr` 文件中的顶层 `@test`、`@test_case` 与 `@property` 函数（`src/` 内部的内联 `@cfg(test)` 模块不会被 `verum test` 发现）。请在 `tests/` 中镜像 `src/` 的模块结构——例如 `src/date.vr` 对应 `tests/date_test.vr`——这样既能轻松定位单元测试，又不会把仅限测试的辅助代码混入生产源码。
 
 ```verum
-public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+// tests/date_test.vr
+mount my_cog.date.{parse_date};
 
-@cfg(test)
-module tests {
-    @test fn parses_iso_8601() { ... }
-    @test fn rejects_invalid() { ... }
-}
+@test
+fn parses_iso_8601() { ... }
+
+@test
+fn rejects_invalid() { ... }
 ```
 
 ## 为具有代数性质的功能编写属性测试 {#property-tests-for-anything-algebraic}
@@ -131,18 +137,32 @@ fn sort_is_idempotent(xs: List<Int>) {
 
 @property
 fn reverse_reverse_is_identity(xs: List<Int>) {
-    assert_eq(xs.reversed().reversed(), xs);
+    let mut ys = xs.clone();
+    ys.reverse();
+    ys.reverse();
+    assert_eq(ys, xs);
 }
 ```
 
-Verum 的 VCS 内置了属性测试框架。请用它来验证数据结构不变量、解析器往返一致性，以及任何规范可表达为数学恒等式的逻辑。
+Verum 的测试运行器内置了基于属性的测试。请用它来验证数据结构不变量、解析器往返一致性，以及任何规范可表达为数学恒等式的逻辑。
 
-## 基准测试应紧邻其所测量的代码 {#benchmarks-belong-next-to-the-code-they-measure}
+## 保持 `@bench` 测试套件聚焦 {#keep-bench-harnesses-focused}
+
+`verum bench` 会发现 `benches/`、`tests/` 与 `src/` 下的零参数 `@bench` 函数（将它们放在 `benches/` 中可以将基准测试配置与库代码分离开来）：
 
 ```verum
+// benches/fib_bench.vr
+mount my_cog.fib.{fibonacci_iterative};
+
+const ITERS: Int = 1_000;
+
 @bench
-fn bench_fibonacci_iter(b: &mut Bencher) {
-    b.iter(|| fibonacci_iterative(30));
+fn bench_fibonacci_iter() {
+    let mut i = 0;
+    while i < ITERS {
+        let _ = fibonacci_iterative(30);
+        i += 1;
+    }
 }
 ```
 

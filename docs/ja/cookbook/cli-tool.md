@@ -1,19 +1,20 @@
 ---
 title: CLI ツールの構築
-description: 引数、サブコマンド、設定ファイル、エラー報告。
+description: 引数、core.cli を使ったサブコマンド、設定ファイル、エラーチェーン、終了コード、およびスピナー。
 locale: "ja"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "e3b98b77082b299c"
+canonicalSha256: "2859b6c173d15e6a"
 slug: "/ja/docs/cookbook/cli-tool"
 ---
 
 # CLI ツールの構築 {#building-a-cli-tool}
 
-### 最小構成 {#minimal}
+Verum は、小さなスクリプト向けの低レベルプロセスプリミティブ（`core.base.env`、`core.io.stdio`）と、サブコマンド、永続フラグ、環境変数フォールバック、自動生成ヘルプ、`sysexits.h` 準拠の終了コードを備えた構造化 CLI フレームワーク（`core.cli`）の双方を提供しています。
 
-:::note{title="`env` には `mount` が必要で、未指定時のエラーは別のシンボルを指します"}
+### 最小構成（直接 `env.args` を使用） {#minimal-direct-env-args}
 
-`core.base.env` は `args() -> List<Text>` を宣言しており、現在次の 3 通りの書き方がすべてコンパイルできます。
+:::note{title="`env` には明示的な `mount` が必要です"}
+`core.base.env` は `args() -> List<Text>` を宣言しており、次の 3 通りの書き方がすべて機能します。
 
 | `mount` | 呼び出し箇所 |
 |---|---|
@@ -21,7 +22,7 @@ slug: "/ja/docs/cookbook/cli-tool"
 | `mount core.base.env.{args};` | `args()` |
 | *（不要）* | `core.base.env.args()` |
 
-mount を省略しても、単なる `env` は未定義の名前として失敗するわけでは**ありません**。プレリュードによって可視になっている `core/meta/contexts.vr` の `fn env(key: Text) -> Maybe<Text>` に解決されるため、エラーは `no method named 'args' found for type 'fn(Text) -> Maybe<Text>'` — すなわちまったく別の `env` に対する型エラーになります。この注記の以前の版では、これをモジュールに対する名前解決の不具合と解釈していましたが、そうではなく単に mount が不足していただけです。
+`core.base.env` を mount しないまま単なる `env` を使うと、プレリュードの `core.meta.contexts` 由来のメタヘルパー `fn env(key: Text) -> Maybe<Text>` に解決されるため、未定義識別子エラーではなく `fn(Text) -> Maybe<Text>` に対するメソッド未検出の型エラーが発生します。
 :::
 
 ```verum
@@ -50,10 +51,81 @@ fn print_help() {
 }
 ```
 
-### サブコマンド付き {#with-subcommands}
+### `core.cli` による構造化 CLI {#structured-cli-with-core-cli}
+
+サブコマンド、フラグ、環境変数フォールバック、使用例、および `--help` / `--version` 描画を備えたツールには、`core.cli` を使用します。
+
+```verum
+mount core.cli.{
+    App, AppBuilder, ArgBuilder, CommandSpec, ExitCode,
+    FlagBuilder, HandlerContext, HandlerRef,
+};
+mount core.io.stdio;
+
+fn build_spec() -> CommandSpec {
+    let verbose = FlagBuilder.switch("verbose", "Enable verbose output")
+        .short('v')
+        .persistent()
+        .build();
+
+    let build_cmd = AppBuilder.new("build", "Build the project")
+        .arg(ArgBuilder.new("target", "Build target name").build())
+        .flag(FlagBuilder.switch("release", "Build with optimisations").build())
+        .handler(HandlerRef.NamedHandler("build_handler"))
+        .build();
+
+    let test_cmd = AppBuilder.new("test", "Run tests")
+        .flag(
+            FlagBuilder.value("filter", "Only run matching tests")
+                .env("MYTOOL_TEST_FILTER")
+                .build(),
+        )
+        .handler(HandlerRef.NamedHandler("test_handler"))
+        .build();
+
+    AppBuilder.new("mytool", "Project automation CLI")
+        .version("1.0.0")
+        .flag(verbose)
+        .subcommand(build_cmd)
+        .subcommand(test_cmd)
+        .require_subcommand()
+        .build()
+}
+
+fn build_handler(ctx: &HandlerContext) -> ExitCode {
+    let target = ctx.arg_value(&"target").unwrap_or("default");
+    let release = ctx.switch_set(&"release");
+    if ctx.switch_set(&"verbose") {
+        stdio.println(&f"[mytool] building {target} (release={release})");
+    }
+    stdio.println(&f"Built {target}");
+    ExitCode.ok()
+}
+
+fn test_handler(ctx: &HandlerContext) -> ExitCode {
+    let filter = ctx.flag_value(&"filter").unwrap_or("all");
+    stdio.println(&f"Running tests: {filter}");
+    ExitCode.ok()
+}
+
+fn main() {
+    App.from_spec(build_spec())
+        .register("build_handler", build_handler)
+        .register("test_handler", test_handler)
+        .run_or_exit();
+}
+```
+
+`App.run_or_exit()` は `env.args()` をパースし、`--help` と `--version` を処理し、編集距離による「もしかして」診断付きのパースエラーを描画し、一致するハンドラへディスパッチして、返された `ExitCode` で終了します。テスト内でプロセスを終了させずに `Result<ExitCode, ParseError>` を検査するには `app.try_run(argv)` を使用します。
+
+### 手書きのサブコマンドパース {#hand-rolled-subcommand-parsing}
+
+フレームワークのオーバーヘッドをゼロにしたい場合は、`env.args()` を直和型へと直接パースします。
 
 ```verum
 mount core.base.env;
+mount core.base.result.Error;
+mount core.io.stdio.{eprintln};
 
 type Command is
     | Build { release: Bool, target: Maybe<Text> }
@@ -61,110 +133,174 @@ type Command is
     | Version;
 
 fn parse_args(args: &List<Text>) -> Result<Command, Error> {
-    match args.get(1).map(|s| s.as_str()) {
-        Maybe.Some("build") => {
+    match args.get(1) {
+        Maybe.Some(cmd) if cmd == "build" => {
             let mut release = false;
-            let mut target = Maybe.None;
+            let mut target: Maybe<Text> = Maybe.None;
             for a in args.iter().skip(2) {
-                match a.as_str() {
-                    "--release"              => release = true,
-                    s if s.starts_with("--target=")
-                        => target = Maybe.Some(s[9..].to_string()),
-                    _ => return Result.Err(Error.new(&f"unknown flag {a}")),
+                if a == "--release" {
+                    release = true;
+                } else if let Maybe.Some(val) = a.strip_prefix(&"--target=") {
+                    target = Maybe.Some(val);
+                } else {
+                    return Result.Err(Error.new(f"unknown flag: {a}"));
                 }
             }
             Result.Ok(Command.Build { release, target })
         }
-        Maybe.Some("test") => {
-            let filter = args.get(2).cloned();
+        Maybe.Some(cmd) if cmd == "test" => {
+            let filter = args.get(2);
             Result.Ok(Command.Test { filter })
         }
-        Maybe.Some("version") => Result.Ok(Command.Version),
-        Maybe.Some(c) => Result.Err(Error.new(&f"unknown command: {c}")),
-        Maybe.None    => Result.Err(Error.new(&"no command given")),
+        Maybe.Some(cmd) if cmd == "version" => Result.Ok(Command.Version),
+        Maybe.Some(c) => Result.Err(Error.new(f"unknown command: {c}")),
+        Maybe.None    => Result.Err(Error.new("no command given")),
     }
 }
 
 fn main() {
     match parse_args(&env.args()).and_then(dispatch) {
         Result.Ok(()) => (),
-        Result.Err(e) => { eprintln(&f"error: {e}"); env.exit(1); }
+        Result.Err(e) => {
+            eprintln(&f"error: {e}");
+            env.exit(1);
+        }
     }
 }
 ```
 
+`List<T>.get(index)` は値で `Maybe<T>` を返し、`Text.strip_prefix(&prefix)` は手動のバイトスライスなしで `Maybe<Text>` を返す点に注目してください（明示的な境界がある場合は `Text.slice(start, end)` も利用可能です）。
+
 ### 設定ファイルの読み込み {#reading-config-files}
 
+`core.configuration.toml` は TOML パーサー（`parse` および `parse_table`）を提供し、`core.encoding.json` は JSON 設定向けの `parse_strict` を提供します。
+
 ```verum
+mount core.base.env;
+mount core.base.result.Error;
+mount core.configuration.toml;
+mount core.io.fs;
+mount core.io.path.Path;
+mount core.io.protocols.IoErrorKind;
+
 fn load_config() -> Result<Config, Error> {
-    let home = env.home_dir().unwrap_or(Text.from("."));
-    let path = match env.var_opt(&Text.from("MYTOOL_CONFIG")) {
-        Some(p) => p,
-        None    => f"{home}/.mytool/config.toml",
-    };
+    let home = env.home_dir().unwrap_or(".");
+    let path = env.var_opt(&"MYTOOL_CONFIG")
+        .unwrap_or_else(|| f"{home}/.mytool/config.toml");
 
     match fs.read_to_string(&Path.from(&path)) {
-        Result.Ok(text) => toml_parse(&text).map_err(Error.from),
-        Result.Err(e) if e.kind == IoErrorKind.NotFound => Result.Ok(Config.default()),
-        Result.Err(e) => Result.Err(Error.from(e)),
+        Result.Ok(text) => {
+            let table = toml.parse_table(&text)
+                .map_err(|e| Error.new(f"invalid config at {path}: {e}"))?;
+            Config.from_toml(&table)
+        }
+        Result.Err(e) if e.kind() == IoErrorKind.NotFound => Result.Ok(Config.default()),
+        Result.Err(e) => Result.Err(Error.new(f"cannot read {path}: {e}")),
     }
 }
 ```
 
 補足：
 
-- Verum には `format!` マクロはありません — 文字列補間には `f"..."` リテラルを使います。
-- `Maybe<T>`（`Option` に相当する型）は、Rust 風の `.unwrap_or_else(closure)` ではなく `match` で分解します。先行評価のデフォルト値を使う場合は `.unwrap_or(default)` を使用してください。
+- Verum はフォーマットマクロではなく `f"..."` 文字列補間を使用します。
+- `Maybe<T>` は、`match` に加えて、先行評価のデフォルト値向けの `.unwrap_or(default)` と遅延評価のデフォルト値向けの `.unwrap_or_else(|| ...)` の双方をサポートしています。
+- `StreamError`（`IoError`）は `.kind()` メソッドで種別を公開します。`core.base.result.Error` を返す際は `.map_err(...)` で `IoError` および `TomlError` を明示的に変換してください。
 
-### カラー付きエラー出力 {#coloured-error-output}
+### カラー付きエラー出力とエラーチェーン {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` はそれ自体でレンダリングされません"}
-`Style` は端末レンダラー用の属性セットを記述する型です（`core.term.render.buffer.set_style` がセルバッファへ描画します）。`paint` も `to_ansi` も持たず、`Style` と `Text` からエスケープシーケンス付きの文字列を生成する機能はありません（25 個のメソッドすべてで確認済みです）。
-
-ストリームへ直接色を出力するには、エスケープシーケンスを自分で出力する必要があります。`core/cli/help.vr` もそのように実装されています。
+:::caution{title="`Style` は ANSI 文字列を直接レンダリングしません"}
+`core.term.style.Style` はターミナルのセルバッファ（`core.term.render.buffer.set_style`）用の属性を記述する型であり、`Text` を ANSI エスケープコードでラップするメソッドは公開していません。stderr へ直接色を出力するには、エスケープシーケンスをそのまま出力する必要があります。
 :::
 
+`ErrorSource` を実装する任意のエラーに対して `core.base.error.ErrorChain` で因果チェーンを走査します（または `format_error_chain(e)` を 1 回呼び出してチェーン全体をフォーマットします）。
+
 ```verum
+mount core.base.error.ErrorChain;
+mount core.base.protocols.ErrorSource;
+mount core.io.stdio.{eprint, eprintln};
+
 const RED_BOLD: Text = "\x1b[1;31m";
 const RESET:    Text = "\x1b[0m";
 
-fn report_error(e: &Error) {
-    eprint(&f"{RED_BOLD}error: {RESET}");
-    eprintln(&e.to_string());
-    for src in e.chain().skip(1) {
-        eprintln(&f"  caused by: {src}");
+fn report_error(e: &dyn ErrorSource) {
+    let mut chain = ErrorChain.new(e);
+    if let Maybe.Some(top) = chain.next() {
+        eprint(&f"{RED_BOLD}error: {RESET}");
+        eprintln(&top);
+    }
+    for cause in chain {
+        eprintln(&f"  caused by: {cause}");
     }
 }
 ```
 
 ### 終了コード {#exit-codes}
 
+ドメインエラーのバリアントを `core.cli.error.ExitCode`（`.code()` で `Int` に変換される `sysexits.h` 準拠の値）へきれいにマッピングします。
+
 ```verum
+mount core.base.env;
+mount core.base.result.Error;
+mount core.cli.error.ExitCode;
+mount core.io.stdio.eprintln;
+
+type AppError is
+    | Usage(Text)
+    | Config(Text)
+    | Runtime(Error);
+
 fn main() {
     match run() {
-        Result.Ok(())                                  => env.exit_success(),
-        Result.Err(e) if e.is_user_error()             => { report_error(&e); env.exit(1); }
-        Result.Err(e) if e.is_config_error()           => { report_error(&e); env.exit(78); }  // sysexits EX_CONFIG
-        Result.Err(e)                                  => { report_error(&e); env.exit(1); }
+        Result.Ok(()) => env.exit_success(),
+        Result.Err(AppError.Usage(msg)) => {
+            eprintln(&f"usage error: {msg}");
+            env.exit(ExitCode.Usage.code());      // 2
+        }
+        Result.Err(AppError.Config(msg)) => {
+            eprintln(&f"config error: {msg}");
+            env.exit(ExitCode.ConfigErr.code());  // 78 (EX_CONFIG)
+        }
+        Result.Err(AppError.Runtime(e)) => {
+            report_error(&e);
+            env.exit(ExitCode.GenericError.code()); // 1
+        }
     }
 }
 ```
 
 ### プログレスバーとスピナー {#progress-bars-spinners}
 
-```verum
-mount term.widget.{Spinner, SpinnerFrames};
+CLI のプログレスバーとスピナーは `core.shell.progress`（`Progress`、`ProgressStyle`、`Spinner`、`SpinnerStop`）に置かれています。どちらも stdout が TTY でない場合はクリーンに縮退します。
 
-async fn slow_task() {
-    let mut spin = Spinner.new(SpinnerFrames.dots());
-    spin.start(&"loading");
-    let result = heavy_compute().await;
-    spin.stop(&f"done in {result.elapsed:?}");
+```verum
+mount core.shell.progress.{Progress, ProgressStyle, Spinner};
+mount core.time.Instant;
+
+async fn run_with_spinner() {
+    let started = Instant.now();
+    let spin = Spinner.start("loading index");
+    let _result = heavy_compute().await;
+    spin.stop(f"done in {started.elapsed().as_millis()}ms").await;
+}
+
+fn run_with_progress(items: &List<Item>) {
+    let mut bar = Progress.new("uploading", items.len())
+        .with_style(ProgressStyle.Bar2);
+    for item in items {
+        upload(item);
+        bar.advance();
+    }
+    bar.done("upload complete");
 }
 ```
 
+`Spinner.start(label)` は現在の非同期ランタイム上でアニメーションタスクをスポーンし、`spin.stop(message)` はそれをキャンセルして、アニメーション終了時に行をクリアして最終メッセージを出力する `SpinnerStop` Future を返します。（フルスクリーン TUI 向けには、`core.term.widget.Spinner` が `Buffer` に描画される `StatefulWidget` として提供されています。）
+
 ### 関連項目 {#see-also}
 
-- **[base → env](/ja/docs/stdlib/base)** — CLI 引数、環境変数、パス。
+- **[cli](/ja/docs/stdlib/cli)** — `AppBuilder`、`FlagBuilder`、`ArgBuilder`、`ExitCode`、およびヘルプ描画。
+- **[configuration](/ja/docs/stdlib/configuration)** — `core.configuration.toml` およびフォーマット非依存の設定読み込み。
+- **[shell](/ja/docs/stdlib/shell)** — `Progress`、`Spinner`、およびシェルコマンド実行。
+- **[base → env](/ja/docs/stdlib/base)** — CLI 引数、環境変数、終了コード。
 - **[io → process](/ja/docs/stdlib/io)** — 外部コマンドの実行。
-- **[term](/ja/docs/stdlib/term)** — カラー出力、スピナー、フル TUI。
+- **[term](/ja/docs/stdlib/term)** — フル TUI ウィジェットおよびスタイル。

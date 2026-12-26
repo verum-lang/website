@@ -4,7 +4,7 @@ title: 从零编写解析器
 description: "使用 &Text 切片与精化类型结果实现组合子风格解析。"
 locale: "zh"
 canonicalId: "tutorials/parser"
-canonicalSha256: "bc868581eee67029"
+canonicalSha256: "31783fa1c2334d24"
 slug: "/zh/docs/tutorials/parser"
 ---
 
@@ -23,18 +23,18 @@ number = integer | float
 
 在此过程中，我们将完成以下内容：
 
-- 将解析器表示为函数类型 `fn(&Text, Int) -> Maybe<(T, Int)>`。
+- 将解析器表示为函数类型 `fn(&Text, Int) -> Maybe<(T, Int)>`，其中游标为 UTF-8 字节偏移量。
 - 构建组合子（`map`、`alt`、`seq`、`many`、`opt`）。
-- 对游标使用精化类型，使“输入范围内位置”始终可靠。
-- 添加全面测试与一个小型 REPL。
+- 导出清晰的 `parser` 模块层级。
+- 在 `tests/` 下添加单元测试和属性测试，并编写一个小型 REPL。
 
-## 1. 类型定义 {#1-the-types}
+## 1. 类型与模块根 {#1-the-types-and-module-root}
 
 `src/parser/types.vr`：
 
 ```verum
-/// 解析器从 `pos` 开始消费切片，返回
-/// `Some((value, new_pos))` 或 `None`（当前位置不匹配）。
+/// 解析器从 UTF-8 字节偏移量 `pos` 开始消费输入，返回
+/// `Maybe.Some((value, new_pos))` 或 `Maybe.None`（当前位置不匹配）。
 public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// 我们的 AST。
@@ -45,55 +45,67 @@ public type Expr is
     | Mul  { left: Heap<Expr>, right: Heap<Expr> }
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
-/// 解析错误携带位置与期望信息。
+/// 解析错误携带字节位置与期望描述。
 public type ParseError is { pos: Int, expected: Text };
+```
+
+`src/parser/mod.vr` 重新导出 `parser` 模块的公开接口：
+
+```verum
+public mount .types.*;
+public mount .atoms.*;
+public mount .combinators.*;
+public mount .grammar.parse;
+public mount .eval.eval;
 ```
 
 ## 2. 原子组合子 {#2-atomic-combinators}
 
+`Text.len()` 返回 UTF-8 字节长度，`Text.char_at(byte_pos)` 解码位于 UTF-8 字节边界处的标量值（在输入末尾或码位中间返回 `Maybe.None`），`Char.len_utf8()` 给出该字符的字节宽度，而 `Text.slice(start, end)` 按字节范围切片。始终以 UTF-8 字节为单位维护 `pos`，可使每个组合子在任意 Unicode 输入上均保持正确性。
+
 `src/parser/atoms.vr`：
 
 ```verum
-mount .super.types.*;
+mount .super.types.Parser;
 
 /// 精确匹配单个字符。
-fn char(c: Char) -> Parser<Char> {
-    |input, pos| {
-        if pos < input.len() && input.chars().nth(pos).unwrap() == c {
-            Maybe.Some((c, pos + 1))
-        } else {
-            Maybe.None
+public fn char(c: Char) -> Parser<Char> {
+    move |input, pos| {
+        match input.char_at(pos) {
+            Maybe.Some(ch) if ch == c => Maybe.Some((ch, pos + ch.len_utf8())),
+            _ => Maybe.None,
         }
     }
 }
 
 /// 匹配满足谓词的任意字符。
-fn satisfy(pred: fn(Char) -> Bool) -> Parser<Char> {
-    |input, pos| {
-        if pos < input.len() {
-            let c = input.chars().nth(pos).unwrap();
-            if pred(c) { Maybe.Some((c, pos + 1)) } else { Maybe.None }
-        } else { Maybe.None }
+public fn satisfy(pred: fn(Char) -> Bool) -> Parser<Char> {
+    move |input, pos| {
+        match input.char_at(pos) {
+            Maybe.Some(ch) if pred(ch) => Maybe.Some((ch, pos + ch.len_utf8())),
+            _ => Maybe.None,
+        }
     }
 }
 
-/// 匹配一段空白字符（可以为空）。
-fn whitespace() -> Parser<()> {
+/// 匹配一段空白符（可以为空）。
+public fn whitespace() -> Parser<()> {
     |input, pos| {
         let mut p = pos;
-        while p < input.len() && input.chars().nth(p).unwrap().is_whitespace() {
-            p += 1;
+        while let Maybe.Some(ch) = input.char_at(p) {
+            if !ch.is_whitespace() { break; }
+            p += ch.len_utf8();
         }
         Maybe.Some(((), p))
     }
 }
 
-/// 匹配指定关键字（非空精确匹配）。
-fn keyword(k: &Text) -> Parser<Text> {
-    let k = k.to_string();
+/// 匹配特定关键字（非空精确匹配）。
+public fn keyword(k: &Text) -> Parser<Text> {
+    let k = k.clone();
     move |input, pos| {
         let end = pos + k.len();
-        if end <= input.len() && &input[pos..end] == &k {
+        if end <= input.len() && input.slice(pos, end) == k {
             Maybe.Some((k.clone(), end))
         } else {
             Maybe.None
@@ -104,34 +116,37 @@ fn keyword(k: &Text) -> Parser<Text> {
 
 ### 数字解析器 {#number-parser}
 
+将 `number` 添加到 `src/parser/atoms.vr`：
+
 ```verum
-fn number() -> Parser<Float> {
+public fn number() -> Parser<Float> {
     |input, pos| {
         let start = pos;
         let mut p = pos;
 
-        // 可选正负号
-        if p < input.len() {
-            let c = input.chars().nth(p).unwrap();
-            if c == '-' || c == '+' { p += 1; }
+        // 可选符号位
+        if let Maybe.Some(c) = input.char_at(p) {
+            if c == '-' || c == '+' { p += c.len_utf8(); }
         }
 
         // 小数点前的数字
         let int_start = p;
-        while p < input.len() && input.chars().nth(p).unwrap().is_ascii_digit() {
-            p += 1;
+        while let Maybe.Some(c) = input.char_at(p) {
+            if !c.is_ascii_digit() { break; }
+            p += c.len_utf8();
         }
         if p == int_start { return Maybe.None; }
 
-        // 可选小数点与后续数字
-        if p < input.len() && input.chars().nth(p).unwrap() == '.' {
+        // 可选小数点 + 更多数字
+        if input.char_at(p) == Maybe.Some('.') {
             p += 1;
-            while p < input.len() && input.chars().nth(p).unwrap().is_ascii_digit() {
-                p += 1;
+            while let Maybe.Some(c) = input.char_at(p) {
+                if !c.is_ascii_digit() { break; }
+                p += c.len_utf8();
             }
         }
 
-        let text = &input[start..p];
+        let text = input.slice(start, p);
         text.parse_float().ok().map(|f| (f, p))
     }
 }
@@ -142,15 +157,15 @@ fn number() -> Parser<Float> {
 `src/parser/combinators.vr`：
 
 ```verum
-mount .super.types.*;
+mount .super.types.Parser;
 
-/// 转换解析得到的值。
-fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
+/// 转换已解析的值。
+public fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
     move |input, pos| p(input, pos).map(|(v, p)| (f(v), p))
 }
 
-/// 先尝试 `a`；若失败，在同一位置尝试 `b`。
-fn alt<T>(a: Parser<T>, b: Parser<T>) -> Parser<T> {
+/// 先尝试 `a`；若失败，则在同一位置尝试 `b`。
+public fn alt<T>(a: Parser<T>, b: Parser<T>) -> Parser<T> {
     move |input, pos| match a(input, pos) {
         Maybe.Some(r) => Maybe.Some(r),
         Maybe.None    => b(input, pos),
@@ -158,7 +173,7 @@ fn alt<T>(a: Parser<T>, b: Parser<T>) -> Parser<T> {
 }
 
 /// 顺序组合：先运行 `a`，再从其结束位置运行 `b`。
-fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
+public fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
     move |input, pos| {
         let (va, p1) = a(input, pos)?;
         let (vb, p2) = b(input, p1)?;
@@ -167,17 +182,17 @@ fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
 }
 
 /// 顺序组合，仅保留左侧值。
-fn left<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<A> {
+public fn left<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<A> {
     map(seq(a, b), |(av, _)| av)
 }
 
 /// 顺序组合，仅保留右侧值。
-fn right<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<B> {
+public fn right<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<B> {
     map(seq(a, b), |(_, bv)| bv)
 }
 
 /// 匹配零次或多次。
-fn many<T>(p: Parser<T>) -> Parser<List<T>> {
+public fn many<T>(p: Parser<T>) -> Parser<List<T>> {
     move |input, mut pos| {
         let mut out = [];
         loop {
@@ -194,7 +209,7 @@ fn many<T>(p: Parser<T>) -> Parser<List<T>> {
 }
 
 /// 匹配一次或多次。
-fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
+public fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
     move |input, pos| {
         let (first, p1) = p(input, pos)?;
         let (rest, p2) = many(p)(input, p1)?;
@@ -205,20 +220,20 @@ fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
 }
 
 /// 可选匹配。
-fn opt<T>(p: Parser<T>) -> Parser<Maybe<T>> {
+public fn opt<T>(p: Parser<T>) -> Parser<Maybe<T>> {
     move |input, pos| match p(input, pos) {
         Maybe.Some((v, new_pos)) => Maybe.Some((Maybe.Some(v), new_pos)),
         Maybe.None               => Maybe.Some((Maybe.None,    pos)),
     }
 }
 
-/// 匹配被左右分隔 token 包裹的内容，并丢弃两侧包裹 token。
-fn between<A, B, T>(open: Parser<A>, p: Parser<T>, close: Parser<B>) -> Parser<T> {
+/// 使用包裹标记定界，并丢弃两侧包裹标记。
+public fn between<A, B, T>(open: Parser<A>, p: Parser<T>, close: Parser<B>) -> Parser<T> {
     right(open, left(p, close))
 }
 
 /// 解析由 `sep` 分隔的 `p`，至少匹配一次。
-fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
+public fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
     move |input, pos| {
         let (first, p1) = p(input, pos)?;
         let rest_parser = many(right(sep, p));
@@ -230,17 +245,17 @@ fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
 }
 ```
 
-## 4. 文法规则 {#4-the-grammar}
+## 4. 文法 {#4-the-grammar}
 
 `src/parser/grammar.vr`：
 
 ```verum
-mount .super.types.*;
-mount .super.atoms.*;
-mount .super.combinators.*;
+mount .super.types.{Expr, ParseError, Parser};
+mount .super.atoms.{char, number, whitespace};
+mount .super.combinators.{alt, left, map, right};
 
 /// 表达式：term ((+|-) term)*
-fn expr() -> Parser<Expr> {
+public fn expr() -> Parser<Expr> {
     let add_op = map(right(whitespace(), char('+')), |_| "add");
     let sub_op = map(right(whitespace(), char('-')), |_| "sub");
     let op     = alt(add_op, sub_op);
@@ -269,7 +284,7 @@ fn expr() -> Parser<Expr> {
 }
 
 /// 项：factor ((*|/) factor)*
-fn term() -> Parser<Expr> {
+public fn term() -> Parser<Expr> {
     move |input, pos| {
         let (first, mut p) = factor()(input, pos)?;
         let mut acc = first;
@@ -295,10 +310,10 @@ fn term() -> Parser<Expr> {
 }
 
 /// 因子：number | '(' expr ')'
-fn factor() -> Parser<Expr> {
+public fn factor() -> Parser<Expr> {
     move |input, pos| {
         let (_, p1) = whitespace()(input, pos).unwrap();
-        if p1 < input.len() && input.chars().nth(p1).unwrap() == '(' {
+        if input.char_at(p1) == Maybe.Some('(') {
             let (e, p2) = right(char('('), left(expr(), right(whitespace(), char(')'))))(input, p1)?;
             Maybe.Some((e, p2))
         } else {
@@ -307,19 +322,19 @@ fn factor() -> Parser<Expr> {
     }
 }
 
-/// 顶层入口：解析完整输入；失败时返回带位置的错误。
-fn parse(input: &Text) -> Result<Expr, ParseError> {
+/// 顶层入口：解析完整输入；失败时返回包含字节位置的错误。
+public fn parse(input: &Text) -> Result<Expr, ParseError> {
     match expr()(input, 0) {
         Maybe.Some((e, p)) => {
-            // 消费末尾空白字符
+            // 消费尾部空白
             let (_, end) = whitespace()(input, p).unwrap();
             if end == input.len() {
                 Result.Ok(e)
             } else {
-                Result.Err(ParseError { pos: end, expected: "end of input".to_string() })
+                Result.Err(ParseError { pos: end, expected: "end of input" })
             }
         }
-        Maybe.None => Result.Err(ParseError { pos: 0, expected: "expression".to_string() }),
+        Maybe.None => Result.Err(ParseError { pos: 0, expected: "expression" }),
     }
 }
 ```
@@ -331,7 +346,7 @@ fn parse(input: &Text) -> Result<Expr, ParseError> {
 ```verum
 mount .super.types.Expr;
 
-fn eval(e: &Expr) -> Float {
+public fn eval(e: &Expr) -> Float {
     match e {
         Expr.Num(n) => *n,
         Expr.Add { left, right } => eval(left) + eval(right),
@@ -345,70 +360,78 @@ fn eval(e: &Expr) -> Float {
 ## 6. `src/main.vr` 中的 REPL {#6-repl-in-src-main-vr}
 
 ```verum
-mount .self.parser.*;
+mount core.io.stdio.{eprintln, print, println, stdin};
+mount .self.parser.{eval, parse};
 
 fn main() {
-    let stdin = stdin();
+    let mut input = stdin();
     loop {
         print(&"> ");
-        let line = stdin.read_line().unwrap_or("".to_string());
+        let mut line = Text.new();
+        match input.read_line(&mut line) {
+            Result.Ok(0) | Result.Err(_) => break,   // EOF 或 I/O 错误
+            Result.Ok(_) => {}
+        }
+
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed == "quit" { break; }
 
-        match parse(&trimmed.to_string()) {
-            Result.Ok(e)  => print(&f"{eval(&e)}"),
-            Result.Err(err) => eprint(&f"error at pos {err.pos}: expected {err.expected}"),
+        match parse(&trimmed) {
+            Result.Ok(e)    => println(&f"{eval(&e)}"),
+            Result.Err(err) => eprintln(&f"error at byte {err.pos}: expected {err.expected}"),
         }
     }
 }
 ```
 
+对于无需区分 EOF 与空行的单行快速提示，`core.io.stdio.read_line()` 也提供了一个无参辅助函数，返回 `IoResult<Text>`。
+
 ## 7. 测试 {#7-tests}
 
+`verum test` 会自动发现 `tests/` 目录下文件中的顶层 `@test` 和 `@property` 函数。将解析器测试放入 `tests/parser_test.vr`：
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.parser.*;
+mount cog.parser.{Expr, eval, parse};
 
-    fn p(s: &'static str) -> Float { eval(&parse(&s.to_string()).unwrap()) }
+fn p(s: &Text) -> Float { eval(&parse(s).unwrap()) }
 
-    @test fn numbers() {
-        assert_eq(p("42"), 42.0);
-        assert_eq(p("3.14"), 3.14);
-        assert_eq(p("-7"), -7.0);
-    }
+@test fn numbers() {
+    assert_eq(p(&"42"), 42.0);
+    assert_eq(p(&"3.14"), 3.14);
+    assert_eq(p(&"-7"), -7.0);
+}
 
-    @test fn precedence() {
-        assert_eq(p("2 + 3 * 4"), 14.0);
-        assert_eq(p("(2 + 3) * 4"), 20.0);
-        assert_eq(p("10 - 2 - 3"), 5.0);       // 左结合
-    }
+@test fn precedence() {
+    assert_eq(p(&"2 + 3 * 4"), 14.0);
+    assert_eq(p(&"(2 + 3) * 4"), 20.0);
+    assert_eq(p(&"10 - 2 - 3"), 5.0);       // 左结合
+}
 
-    @test fn whitespace_tolerance() {
-        assert_eq(p("  1  +  2  *  3  "), 7.0);
-    }
+@test fn whitespace_tolerance() {
+    assert_eq(p(&"  1  +  2  *  3  "), 7.0);
+}
 
-    @test fn parens() {
-        assert_eq(p("(((42)))"), 42.0);
-    }
+@test fn parens() {
+    assert_eq(p(&"(((42)))"), 42.0);
+}
 
-    @test fn rejects_unbalanced() {
-        assert(parse(&"(1 + 2".to_string()).is_err());
-        assert(parse(&"1 + 2)".to_string()).is_err());
-    }
+@test fn rejects_unbalanced() {
+    assert(parse(&"(1 + 2").is_err());
+    assert(parse(&"1 + 2)").is_err());
+}
 
-    @property
-    fn round_trip(n: Float) {
-        // 解析格式化后的浮点数；期望还原出相同数值。
-        let s = n.to_text();
-        let parsed = parse(&s).unwrap();
-        match parsed {
-            Expr.Num(got) => {
-                // 在浮点舍入误差范围内相等。
-                assert((got - n).abs() < 0.0001);
-            }
-            _ => unreachable(),
+@property
+fn round_trip(n: Float) {
+    if !n.is_finite() { return; }
+    // 解析格式化后的有限浮点数；期望还原出相同数值。
+    let s = n.to_text();
+    let parsed = parse(&s).unwrap();
+    match parsed {
+        Expr.Num(got) => {
+            // 在浮点舍入误差范围内相等。
+            assert((got - n).abs() < 0.0001);
         }
+        _ => unreachable(),
     }
 }
 ```
@@ -417,12 +440,12 @@ module tests {
 
 ```bash
 $ verum test
-   test tests.numbers                 ... ok
-   test tests.precedence               ... ok
-   test tests.whitespace_tolerance     ... ok
-   test tests.parens                   ... ok
-   test tests.rejects_unbalanced       ... ok
-   test tests.round_trip               ... ok (100 cases)
+   test parser_test::numbers                 ... ok
+   test parser_test::precedence              ... ok
+   test parser_test::whitespace_tolerance    ... ok
+   test parser_test::parens                  ... ok
+   test parser_test::rejects_unbalanced      ... ok
+   test parser_test::round_trip              ... ok (256 cases)
    all 6 tests passed
 
 $ verum run
@@ -435,7 +458,7 @@ $ verum run
 
 ## 设计说明 {#design-notes}
 
-### 为什么使用闭包而非协议（trait）？ {#why-closures-not-a-trait}
+### 为什么使用闭包而非协议？ {#why-closures-not-a-protocol}
 
 我们将 `Parser<T>` 定义为函数类型（`fn(&Text, Int) -> Maybe<(T, Int)>`）。
 这为我们带来了以下优势：
@@ -445,7 +468,7 @@ $ verum run
 
 ### 为什么不用精化类型追踪 `pos`？ {#why-not-track-pos-with-refinements}
 
-你完全可以将位置精化为 `pos: Int { self <= input.len() }`——求解器会证明索引始终保持在边界内，从而使 `input[pos]` 无需运行时检查即可保证安全。出于教学简明考虑，这里略去了这一步；但在生产级解析器中这是非常值得的做法。
+你完全可以将位置精化为 `pos: Int { 0 <= self && self <= input.len() }`——求解器会证明索引始终保持在边界内，从而使 `input.slice(...)` 的边界检查可以在静态阶段消解。出于教学简明考虑，这里略去了这一步；但在生产级解析器中这是非常值得的做法。
 
 ### 为什么在递归变体中使用 `Heap<Expr>`？ {#why-heap-in-recursive-variants}
 
@@ -453,14 +476,15 @@ $ verum run
 
 ### 错误消息 {#error-messages}
 
-真正的解析器会累积错误上下文（期望的 token 集合、最远错误位置、带有插入符标注的格式化源码）。当前这个入门版本已经足以支撑一个 REPL；下一步可以引入类似 `combine` 风格的错误追踪单子。
+真正的解析器会累积错误上下文（期望的 token 集合、最远错误位置、带有插入符标注的格式化源码）。当前这个入门版本已经足以支撑一个 REPL；下一步可以实现一个能够累积错误信息的组合子结果类型。
 
 ## 你学到了什么 {#what-you-learned}
 
 - **解析器组合子**：一等函数 + 泛型 + 闭包。
+- **UTF-8 安全的游标追踪**：`Text.char_at`、`Char.len_utf8` 与 `Text.slice`。
 - **递归 AST 形态**：和类型 + `Heap<T>` 间接引用。
 - **基于模式的解释器**：对 `Expr` 变体使用 `match`。
-- **基于属性的测试**：往返（round-trip）不变量。
+- **基于属性的测试**：`tests/` 目录下的往返（round-trip）不变量测试。
 
 ## 下一步 {#next}
 

@@ -5,7 +5,7 @@ description: "Theorie-Registry, Kan-Erweiterungs-Übersetzung, Descent-Kohärenz
 status: partial
 locale: "de"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "295414a86889a8e1"
+canonicalSha256: "13634c4c31a68fc3"
 slug: "/de/docs/stdlib/theory-interop"
 ---
 
@@ -269,7 +269,7 @@ als einheitliche `MoritaBridgePair`-Einträge, die durch
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | Genau dann `true`, wenn `pair.forward_markers == pair.inverse_markers` |
 | `bridge_round_trip_property` | `@framework(diakrisis, ...)` `axiom` | Generische Korrektheitsaussage, die ausgewogene Paarung und zulässigen Round-Trip zusichert |
 | `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, `1` / `1` Marker | Registriertes AC/OC-Morita-Paar |
-| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, `31` / `31` Marker (siehe Hinweis unten) | Registriertes OWL-2-↔-HTT-Morita-Paar für das DL-entscheidbare Fragment |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, `31` / `31` Marker | Registriertes OWL-2-↔-HTT-Morita-Paar für das DL-entscheidbare Fragment |
 | `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | Liefert `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` |
 
 ### `bridges.owl2_to_htt` und `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
@@ -279,23 +279,21 @@ Die Vorwärtsbrücke (`owl2_to_htt.vr`) bildet Operatoren der direkten OWL-2-Sem
 (Prägarben, Monomorphismen, adjungierte Paare, Limites/Kolimites und
 angereicherte Funktoren), und die Rückwärtsbrücke (`htt_to_owl2.vr`) bildet diese
 HTT-Bilder für das DL-entscheidbare Fragment zurück auf OWL-2-Urbilder ab. Beide
-Dateien deklarieren **30 öffentliche Axiome** über sechs Stufen hinweg: 5
-Klassen-Axiome, 6 Objekt-Property-Axiome, 8 Charakteristik-Flag-Axiome, 7
-Klassenausdrucks-Axiome, 2 Individuen-Axiome und 2 Daten-Property-Axiome.
+Brücken deklarieren **31 gepaarte öffentliche Übersetzungsaxiome** passend zu
+`MORITA_PAIR_OWL2_HTT` (`forward_markers: 31`, `inverse_markers: 31`) über
+sechs Stufen hinweg: 5 Klassen-Axiome, 6 Objekt-Property-Axiome, 8
+Charakteristik-Flag-Axiome, 7 Klassenausdrucks-Axiome, 2 Individuen-Axiome und
+3 Daten-Property-Axiome (`DataProperty`, `DataSomeValuesFrom` und
+`DataAllValuesFrom`).
 
-:::note{title="Aktuelle Hinweise zur OWL-2-↔-HTT-Brücke"}
-1. **Metadaten zur Markeranzahl:** Sowohl `owl2_to_htt.vr` als auch
-   `htt_to_owl2.vr` deklarieren **30** öffentliche Übersetzungsaxiome, während
-   die Metadatenkonstante `MORITA_PAIR_OWL2_HTT` in `bridges/mod.vr` derzeit
-   `forward_markers: 31` und `inverse_markers: 31` verzeichnet.
-2. **Asymmetrie bei der Zeugenparametrisierung:** `owl2_to_htt.vr` deklariert
-   zeugenparametrisierte Axiome, die über `Interpretation` und
-   OWL-2-Quellausdrücke quantifiziert sind, während `htt_to_owl2.vr` noch
-   parameterlose `() -> Bool ensures true`-Platzhalteraxiome deklariert, die auf
-   eine zeugenparametrisierte Verschärfung warten.
-3. **Fragmentumfang:** Die Übersetzung ist für das Fragment der direkten
-   OWL-2-DL-Semantik treu, ohne eine Closed-World-Annahme einzuführen; höhere
-   HTT-Objekte außerhalb des DL-entscheidbaren Fragments werden nur approximiert.
+Jedes Axiom sowohl in `owl2_to_htt.vr` als auch in `htt_to_owl2.vr` ist über
+das OWL-2-Protokoll `Interpretation` und Quellausdrücke zeugenparametrisiert
+mit nicht-vakuen, durch `Interpretation` geschützten `ensures`-Klauseln.
+
+:::note{title="Fragmentumfang OWL 2 ↔ HTT"}
+Die Morita-Äquivalenz ist für das Fragment der direkten OWL-2-DL-Semantik
+treu, ohne eine Closed-World-Annahme einzuführen; höhere HTT-Objekte
+außerhalb des DL-entscheidbaren Fragments werden nur approximiert.
 :::
 
 ### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
@@ -451,7 +449,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Sechs JSON-RPC-Methoden und typisierte Parameter-Parser — keine `core-tests/`-Suite |
 | `congruence_closure.vr` | **unverified** | Signaturtabellen-Kongruenzabschluss — keine `core-tests/`-Suite |
 | `coord.vr` | **unverified** | Ordinalalgebra, MSFS-Koordinaten und Urteile — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) und [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) deckt `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` und `registered_morita_pairs()` ab; `htt_to_owl2` deckt nur das DL-entscheidbare Fragment ab und enthält derzeit Platzhalteraxiome |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) deckt `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` und `registered_morita_pairs()` ab; `htt_to_owl2` ist auf dem DL-entscheidbaren Fragment treu mit 31 zeugenparametrisierten Rückwärtsmarkern in 1-zu-1-Paarung mit `owl2_to_htt` |
 
 ## Siehe auch {#see-also}
 

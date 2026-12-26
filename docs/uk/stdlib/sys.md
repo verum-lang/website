@@ -5,7 +5,7 @@ description: Початкове завантаження ядра V-LLSI — п�
 status: partial
 locale: "uk"
 canonicalId: "stdlib/sys"
-canonicalSha256: "cdb7fee0c030d339"
+canonicalSha256: "6c9bbe4880d46e3e"
 slug: "/uk/docs/stdlib/sys"
 ---
 
@@ -1111,7 +1111,7 @@ fn main() {
 }
 ```
 
-Рекурсивний виклик або інший викликач, який намагається оновити ту саму комірку, негайно отримує `Result.Err(InterruptCellError.Busy)`. Якщо callback розкручує стек (unwinds), охоронець звільняє комірку, а наступний доступ повертає `InterruptCellError.Poisoned`. Викликач з ексклюзивним доступом до комірки може використати `get_mut()`, щоб отримати `Result<&mut T, InterruptCellError>`.
+Рекурсивний виклик або інший викликач, який намагається оновити ту саму комірку, негайно отримує `Result.Err(InterruptCellError.Busy)`. Якщо callback розкручує стек (unwinds), охоронець звільняє комірку, а наступний доступ повертає `InterruptCellError.Poisoned`. Викликач з ексклюзивним доступом до комірки може використати `get_mut()`, щоб отримати `Result<&mut T, InterruptCellError>`. `InterruptCellError` реалізує `Display`, `Debug`, `PartialEq` та `Eq`.
 
 `with_disabled` застосовує те саме оновлення всередині `CriticalSection`. Його охоронець зберігає та відновлює локальну маску переривань на цільових платформах, що реалізують апаратне маскування переривань. У хостовому процесі цією маскою керує операційна система, а блокування комірки серіалізує оновлення.
 
@@ -1210,6 +1210,8 @@ public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> //
 Стандартні потоки Windows розв'язують `FileDesc.STDIN`, `FileDesc.STDOUT` і `FileDesc.STDERR` за допомогою `GetStdHandle`. Інші файлові дескриптори містять свої наявні дескриптори Win32. Синхронне читання та запис передають буфер байтів до `ReadFile` або `WriteFile` та повідомляють кількість байтів, яку повертає Windows. Читання, яке натрапляє на кінець файлу або розірваний канал (broken pipe), повертає нуль байтів.
 
 `core.sys.windows.kernel32` імпортує `GetStdHandle`, `GetLastError`, `ReadFile` та `WriteFile` з `kernel32.dll` із системною конвенцією виклику. Він також оголошує API для файлів і віртуальної пам'яті, такі як `CreateFileW`, `VirtualAlloc` і `VirtualFree`. Нативні файлові API, як-от `NtCreateFile`, оголошено в `core.sys.windows.ntdll`. Драйвер портів завершення введення-виведення Windows доступний як `core.sys.windows.IocpDriver`.
+
+Робота з мережею Winsock2 (`core.sys.windows.winsock2`, на базі `ws2_32.dll`) реекспортується з `core.sys.windows`. Тоді як помічники з'єднання, адресації та датаграм використовують сумісні з POSIX псевдоніми (`socket`, `connect`, `bind`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`, `recvfrom`, `shutdown`, `getsockname`, `getpeername`), операції введення-виведення сокетів і їх закриття відкриті виключно під явними іменами `winsock_read`, `winsock_write` та `winsock_close` — `core.sys.windows` навмисно пропускає голі псевдоніми `read`, `write` і `close`, щоб уникнути затінення операцій із файлами/дескрипторами між модулями.
 
 ---
 

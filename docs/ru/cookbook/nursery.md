@@ -3,7 +3,7 @@ title: "Структурированная конкурентность с nurse
 description: "Группируйте дочерние задачи, дожидайтесь их завершения в конце блока и восстанавливайте типизированные сбои."
 locale: "ru"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "a0db337f54fd4326"
+canonicalSha256: "c0fdc5b6140660f5"
 slug: "/ru/docs/cookbook/nursery"
 ---
 
@@ -117,6 +117,11 @@ let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 `restart_window_secs`, `priority`.
 
 ```verum
+mount core.context.standard.Logger;
+mount core.runtime.supervisor.{
+    ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
+};
+
 async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 

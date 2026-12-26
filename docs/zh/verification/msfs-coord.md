@@ -4,7 +4,7 @@ title: "MSFS 坐标 (Framework, ν, τ)"
 description: "Verum 文档：MSFS 坐标 (Framework, ν, τ)。"
 locale: "zh"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "4b79b71dc914b354"
+canonicalSha256: "71ee8cbf4b770a9c"
 slug: "/zh/docs/verification/msfs-coord"
 ---
 
@@ -28,9 +28,11 @@ slug: "/zh/docs/verification/msfs-coord"
 该坐标通过以下命令计算并输出：
 
 ```bash
-verum audit --coord src/   # 纯文本输出
-verum audit --coord --format json src/   # 适合 CI
+verum audit --coord               # 纯文本输出
+verum audit --coord --format json # 适合 CI
 ```
+
+该命令会遍历当前项目清单目录下的所有 `.vr` 文件（不接受位置路径参数）。
 
 ---
 
@@ -71,13 +73,13 @@ ord_omega_times_plus(n, k)   // ω·n + k
 
 比较 `ord_lt(a, b)` 对该序对采用字典序——在 ε₀ 以下严格忠实于序数 `<` 关系：`ω·a₁ + b₁ < ω·a₂ + b₂  ⇔  a₁ < a₂ ∨ (a₁ = a₂ ∧ b₁ < b₂)`。`ord_max` 返回字典序最大值；`ord_eq` 为结构相等。
 
-相同的编码也位于 `<implementation> commands/audit.rs::CliOrdinal` 中，从而使 `.vr` 标准库与 CLI 在 ν 的呈现上逐字节一致。该共享编码是单一事实来源。
+相同的编码也位于 `crates/verum_cli/src/commands/audit.rs`（`CliOrdinal`）中，从而使 `.vr` 标准库与 CLI 在 ν 的呈现上逐字节一致。该共享编码是单一事实来源。
 
 ---
 
 ## 3. 标准六元组 ν-表 {#3-the-standard-six-pack-ν-table}
 
-`core.theory_interop.coord::known_ordinal` 提供了针对 VVA 标准六元组（[验证接口](framework-axioms.md)）以及中性 Actic 表达的精选 `(framework, ν)` 查找表：
+`core.theory_interop.coord.coord_for_framework`（由 `core.theory_interop.coord.coord_of` 调用）提供了针对标准基础理论包（[验证接口](framework-axioms.md)）以及 `owl2_fs` 和中性 Actic 表达的精选 `(framework, ν, τ)` 查找表：
 
 | 框架 | ν | 理据 |
 |---|---|---|
@@ -218,25 +220,35 @@ JSON 输出（节选）：
 
 ## 7. 三个理论互操作操作 {#7-the-three-theory-interop-operations}
 
-`core.theory_interop.core` 提供了验证接口中的三个操作：
+`core.theory_interop.core` 提供了三项核心理论互操作操作：
 
 ```verum
-public fn load_theory(T: TheoryDescriptor) -> Articulation;        // §10.1
-public fn translate(source, target, partial)                       // §10.2
-    -> Result<ArticulationFunctor, ObstructionReport>;
-public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
-    -> Result<DescentWitness, CoherenceFailure>;
+public fn load_theory(
+    registry: &mut TheoryRegistry,
+    theory: Theory,
+) -> Maybe<LoadedTheory>;                                    // §10.1
+
+public fn translate(
+    source: &LoadedTheory,
+    target: &LoadedTheory,
+    partial_map: &List<(Int, Int)>,
+) -> Maybe<TranslationResult>;                               // §10.2
+
+public fn check_coherence(
+    registry: &TheoryRegistry,
+    translation_pairs: &List<(Text, Text)>,
+) -> CoherenceResult;                                        // §10.3
 ```
 
 ### 7.1 `load_theory` — 米田嵌入 {#7-1-loadtheory-yoneda-embedding}
 
-加载外部理论 `T`（公理 + 签名 + 可选模型范畴），并通过米田嵌入 `y: T → PSh(T)` 将其注册为一个 Articulation。该嵌入是全忠实的，因此已注册的 Articulation 在范畴意义上等价于输入理论。
+将具名的 `Theory`（命题及其依赖图）注册到 `TheoryRegistry` 中，并返回带有单调注册表句柄的 `Maybe.Some(LoadedTheory)`（若名称为空或已注册，则返回 `Maybe.None`）。
 
 ### 7.2 `translate` — Kan 扩张 {#7-2-translate-kan-extension}
 
-计算部分函子 `F₀: source.generators → target`，然后计算逐点左 Kan 扩张 `Lan F₀`。返回 `ArticulationFunctor`（见证）或带有度量 `Obs(F) ∈ [0, 1]` 的 `ObstructionReport`。
+根据 `source` 与 `target` 之间的部分命题索引映射 `partial_map`，计算保守/乐观命题界以及阻碍严重度 `Obs(F) ∈ [0, 1]`，并返回 `Maybe.Some(TranslationResult)`（若索引无效或存在重复源索引，则返回 `Maybe.None`）。
 
-§10.2 裁定阈值划分（由 `core.theory_interop.coord::TranslationVerdict` 提供）：
+§10.2 裁定阈值划分（位于 `core.theory_interop.coord.TranslationVerdict`）：
 
 | 范围 | 裁定 | 是否准入？ |
 |---|---|---|
@@ -249,16 +261,16 @@ public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
 ```verum
 let verdict: TranslationVerdict = verdict_of(0.10);
 match verdict {
-    Moderate => print("translation admitted with caveats"),
-    _        => panic("expected Moderate"),
+    TranslationVerdict.Moderate => print("translation admitted with caveats"),
+    _                           => panic("expected Moderate"),
 }
-assert(verdict_admits(Moderate));
-assert(!verdict_admits(Untranslatable));
+assert(verdict_admits(TranslationVerdict.Moderate));
+assert(!verdict_admits(TranslationVerdict.Untranslatable));
 ```
 
 ### 7.3 `check_coherence` — Čech 下降 {#7-3-checkcoherence-čech-descent}
 
-从一组翻译构建成对交集的余单纯形图，并在三重重叠上验证上循环条件。返回 `DescentWitness`（成功）或 `CoherenceFailure`（附带失败的具体上循环）。
+对照 `registry` 检查 `translation_pairs` 中列出的已注册成对翻译，并验证重叠部分上的三角/复合相干性，返回包含已记录违例与阻碍严重度的 `CoherenceResult`。
 
 这是使理论翻译*网络*形成全局一致图景的**下降操作**：翻译在三重重叠上达成一致，因此它们粘合成单一的全局截面。
 
@@ -268,16 +280,14 @@ assert(!verdict_admits(Untranslatable));
 
 | 接口 | 源码 |
 |------|------|
-| §10.1 `load_theory`（米田） | `core/theory_interop/core.vr` |
-| §10.2 `translate`（Kan 扩张）与 `TranslationVerdict` | `core/theory_interop/core.vr`、`core/theory_interop/coord.vr` |
-| §10.3 `check_coherence`（Čech 下降） | `core/theory_interop/core.vr` |
-| §10.4 `coord_of(α)` 单条表达投影 | `core/theory_interop/coord.vr` |
+| §10.1 `load_theory` | `core/theory_interop/core.vr` |
+| §10.2 `translate` 与 `TranslationVerdict` | `core/theory_interop/core.vr`、`core/theory_interop/coord.vr` |
+| §10.3 `check_coherence` | `core/theory_interop/core.vr` |
+| §10.4 `coord_of(α)` 与 `msfs_coord(...)` | `core/theory_interop/coord.vr` |
 | §10.4 `theorem_coord` 多框架上界 | `core/theory_interop/coord.vr` |
-| `verum audit --coord` 纯文本 + JSON 输出 | `audit` 模块 |
+| `verum audit --coord` 纯文本 + JSON 输出 | `crates/verum_cli/src/commands/audit.rs` |
 | 结构化 `Ordinal` 类型（康托尔范式） | `core/theory_interop/coord.vr` |
-| 面向用户自定义框架的 `register_framework_coord` API | `core/theory_interop/coord.vr` |
-
-`verum self-verify --corpus-coord` 在功能上由 `verum audit --coord` 覆盖；两者发射相同的产物。
+| 自动诱导 ε(α) 保持辅助函数 | `core/theory_interop/coord.vr`（`auto_induced_epsilon_coord`、`auto_induced_epsilon_coord_preserves`） |
 
 ---
 
@@ -287,5 +297,4 @@ assert(!verdict_admits(Untranslatable));
 - [OC / DC 对偶标准库](actic-dual.md) — 对偶中以依赖为中心的一侧；`Articulation` 与 `Enactment` 的来源。
 - [表达卫生性](articulation-hygiene.md) — 与框架公理层交互的自指构造的表面卫生性。
 - [可信内核](trusted-kernel.md) — 消费框架公理的内核规则（`K-FwAx`、`K-Refine`）。
-- 
 - MSFS 规范 — 定义了本模块 API 所遵循的模 2-stack `𝔐` 以及 `(Fw, ν, τ)` 投影。上游文档（Sereda 预印本，MSFS）是四个层级 `L_Fnd ⊋ L_Cls ⊋ L_Cls_top ⊋ L_Abs` 以及 `L_Abs == ∅` 的 AFN-T 证明的规范性参考。

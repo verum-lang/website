@@ -4,7 +4,7 @@ title: Diakrisis 桥接清单
 description: 可信边界接口——将受预印本阻塞的类型论结果以显式、具名公认（admit）的形式引入 Verum 内核。
 locale: "zh"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "cdbc499168dc16f0"
+canonicalSha256: "974777c061c63547"
 slug: "/zh/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -140,19 +140,21 @@ per-theorem footprint:
   ...
 ```
 
-## 跨格式影响 {#cross-format-implications}
+## 外部证明导出边界 {#foreign-proof-export-boundary}
 
-五格式证明导出流水线（`verum_codegen::proof_export`）为每个可导出定理生成 **Lean 4 / Coq / Agda / Dedukti / Metamath** 项。桥接公认在导出项中呈现为：
+`verum export` 目前会在创建或修改输出文件之前**拒绝**外部证明目标（`lean`、`coq`、`agda`、`dedukti` 与 `metamath`，退出码 `106`），因为精确保持原命题语义的项目级翻译尚未启用。有关准入要求与当前启用的目标（`typed-ir` 与 `owl2-fs`），请参阅[证明导出](proof-export.md)。
 
-| 格式 | 桥接公认降级结果 |
+在内部的 `verum_codegen::proof_export` 渲染组件中，桥接公认被表示为显式的目标级假设，而非隐藏推导：
+
+| 目标渲染器 | 桥接公认的表示形式 |
 |---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...`（附带 `@axiom` 属性） |
-| Coq | `Axiom diakrisis_16_10 : ...`（模块级 `Admitted.`） |
+| Lean 4 | `axiom diakrisis_16_10 : ...` |
+| Coq | `Axiom diakrisis_16_10 : ...` |
 | Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...`（无定义体 —— Dedukti 符号） |
-| Metamath | 对应标签处的 `$a`（公理步骤） |
+| Dedukti | `diakrisis_16_10 : ...`（无定义体符号） |
+| Metamath | 对应标签处的 `$a` 公理语句 |
 
-下游验证器看到与 Verum 审计工具完全一致的可信边界表面——每一次外部验证都会在相同的桥接公认前提下重新检验该证明。
+在外部证明导出满足完整命题语义保持与目标检查器回放之前，`verum audit --bridge-admits` 是记录桥接假设的权威审计轨迹。
 
 ## 将桥接升级为结构化算法 {#v3-promotion-roadmap}
 
@@ -161,13 +163,13 @@ per-theorem footprint:
 1. 将 `admit_<bridge>` 的函数体替换为结构化算法。
 2. `BridgeAudit` 机制保持不变——此前记录公认的每个调用点现在无需调用 `audit.record` 即可完成。
 3. `verum audit --bridge-admits` 遍历器对该已消解桥接报告 `0`。
-4. 通过 `proof_export` 导出的外部验证器文件不再引用相应公理——Lean 中的 `axiom` 变为 `theorem`，Coq 中的 `Admitted` 变为 `Qed`，Agda 中的 `postulate` 变为正式定义。
+4. 下游审计轨迹及任何未来的外部证明导出器均不再为该规则携带桥接假设。
 
 可信边界单调缩小。
 
 ## 审计报告 {#audit-reports}
 
-使用 `--format json` 调用时，桥接公认审计会在 `audit-reports/bridge-admits.json` 生成机器可解析的 JSON（schema_v=1）。示例：
+使用 `--format json` 调用时，桥接公认审计会在标准输出上发射机器可解析的 JSON（`schema_version: 1`），可重定向至文件（例如 `audit-reports/bridge-admits.json`）。示例：
 
 ```json
 {
@@ -204,5 +206,5 @@ per-theorem footprint:
 
 - [可信内核](trusted-kernel.md) —— 核心 K-规则参考
 - [证明诚实性](proof-honesty.md) —— 全语料库定理体审计
-- [证明导出](proof-export.md) —— 五格式跨验证器导出
+- [证明导出](proof-export.md) —— 已启用的导出目标、外部证明目标拒绝策略与证书边界
 - [框架公理](framework-axioms.md) —— `@framework(name, "citation")` 归属标注

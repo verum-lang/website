@@ -1,16 +1,16 @@
 ---
 sidebar_position: 7
 title: "フレームワーク公理"
-description: "外部の数学的結果を明示的な帰属表示付きの信頼公理として要請し、それによって生じる信頼境界を `verum audit --framework-axioms` で列挙する仕組み。"
+description: "外部の数学的結果を明示的な帰属表示付きの信頼公理として要請し、それによって生じる信頼境界を verum audit --framework-axioms で列挙する仕組み。"
 locale: "ja"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "5e05a2dd06216496"
+canonicalSha256: "e27bb420c5bd6723"
 slug: "/ja/docs/verification/framework-axioms"
 ---
 
 # フレームワーク公理 {#framework-axioms}
 
-> 定理の中には、既存の数学体系から持ち込まれるものがあります。Verum では、信頼境界を**完全に明示的**に保ったまま、それらを公理として要請できます。証明が依存するすべての外部結果は名前と出典付きで `verum audit --framework-axioms` に表示され、エクスポートされるすべての `.verum-cert` にも同じ依存リストが含まれます。
+> 定理の中には、既存の数学体系から持ち込まれるものがあります。Verum では、信頼境界を**完全に明示的**に保ったまま、それらを公理として要請できます。証明が依存するすべての外部結果は名前と出典付きで `verum audit --framework-axioms` および `verum audit --coord` に表示されます。
 
 ## フレームワーク公理が存在する理由 {#why-framework-axioms-exist}
 
@@ -62,7 +62,7 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
    | `diakrisis_extensions`    | Diakrisis 基礎拡張                                        | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
    | `diakrisis_stack_model`   | Diakrisis スタックモデル定理群                            | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
 
-   標準ライブラリは `core/math/frameworks/` 配下で **11 個のフレームワークにまたがる 71 個のフレームワーク公理**を提供しています。新しいフレームワークを追加するには、`core/math/frameworks/` に新しいファイルを配置し、証明からそれを参照するだけです。監査 CLI が自動的に検出し、`verum audit --framework-axioms` が完全なインベントリを列挙します。
+   標準ライブラリは `core/math/frameworks/` 配下で **11 個の単一ファイルフレームワークにまたがる 71 個のフレームワーク公理**を提供しており、これに加えてマルチモジュールフレームワークパッケージ（`owl2_fs/`、`msfs/`、および `bounded_arithmetic/`）も備えています。新しいフレームワークを追加するには、`core/math/frameworks/` に新しいファイルを配置し、証明からそれを参照するだけです。監査 CLI が自動的に検出し、`verum audit --framework-axioms` が完全なインベントリを列挙します。
 
    各標準ライブラリファイルは共通の構造に従います。
 
@@ -121,14 +121,11 @@ Framework-axiom trusted boundary
   1
   ```
 
-## 証明書のエクスポート {#certificate-export}
+## エクスポートと証明書の境界 {#export-and-certificate-boundaries}
 
-独立した検査のために証明を `.verum-cert` へエクスポートするとき（`verum export --to {coq, lean, isabelle, dedukti, metamath}`）、フレームワーク公理の依存リストは証明書エンベロープに同梱されます。証明書を消費する外部ツールは、次のいずれかを行わなければなりません。
+`verum export` は現在、`--to typed-ir`（バージョン付き型付き AST）と `--to owl2-fs`（OWL 2 Functional-Style Syntax）の 2 つのターゲットのみを有効化しています。外部証明ターゲット（`coq`、`lean`、`dedukti`、`agda`、および `metamath`）はいかなる出力も書き出す前に終了コード `106` でフェイルクローズに拒否され、`isabelle` は認識される CLI ターゲットではありません。正確な拒否ポリシーと受理基準については[証明エクスポート](./proof-export.md)を参照してください。
 
-- 対象システム側で引用されたフレームワーク公理を供給する（Coq インポータであれば `Axiom ...` として再出力できる）、または
-- 「ローカル環境が認めていない公理集合 X に依存している」として証明書を拒否する。
-
-いずれにせよ、依存関係は暗黙のままにされず、必ず表面化されます。
+`verum export --to owl2-fs --with-provenance` で OWL 2 オントロジーをエクスポートすると、付随する `<output>.provenance.json` サイドカーに各宣言の `framework_name` と `framework_citation` が帰属メタデータとして（リプレイされた証明証明書としてではなく）記録されます。最小のネイティブ証明書計算体系（`.vproof` / `verum-native/1`）にはフレームワーク公理コンストラクタが存在しないため、仮定される前提はすべて閉判断内で明示的に述べるか、別のプロファイルの下で検査する必要があります。
 
 ## 階層化された定理タグ {#stratified-theorem-tags}
 
@@ -187,7 +184,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos()
 {
-    proof by {
+    proof {
         apply htt_6_2_2_7;
     }
 }

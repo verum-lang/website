@@ -5,7 +5,7 @@ title: "caché"
 description: "Subsistema de caché independiente del backend — protocolo CacheBackend, modelos CacheValue y CacheTtl, utilidades asíncronas tipadas y RedisCacheAdapter sobre core.redis."
 status: regression-only
 canonicalId: "stdlib/cache"
-canonicalSha256: "b4b1452954d3c45e"
+canonicalSha256: "95544922af5a7715"
 slug: "/es/docs/stdlib/cache"
 ---
 
@@ -111,7 +111,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## Taxonomía de errores {#error-taxonomy}
 
-`CacheError` implementa `Display` y `Debug` (no implementa `PartialEq` ni `Eq`):
+`CacheError` implementa `Display`, `Debug`, `PartialEq` y `Eq` (igualdad estructural entre variantes y cargas útiles):
 
 | Variante | Campos / Carga útil | Significado |
 | --- | --- | --- |

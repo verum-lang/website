@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 診断、補完、ホバー、篩型の反例、CBGR ヒント。
 locale: "ja"
 canonicalId: "tooling/lsp"
-canonicalSha256: "46f5e4da64985a4c"
+canonicalSha256: "cd6d86c966da07cc"
 slug: "/ja/docs/tooling/lsp"
 ---
 
@@ -105,11 +105,11 @@ space_around_arrow = true
 - **未使用** / 変更された / ムーブされた変数を区別します。
 - **ケイパビリティ付き参照**を異なる色で表示します。
 - **検証済み**のコードパスと未検証のコードパスを区別して示します。
-- **純粋**関数と副作用を持つ関数で異なる色調を用います。
+- **純粋**関数とコンテキスト使用または副作用を持つ関数で異なる色調を用います。
 
 ## 設定 {#configuration}
 
-サーバーは、クライアントが `initializationOptions`（起動時）**および** `workspace/didChangeConfiguration`（再起動不要でライブ反映）を通じて送信するすべての設定ノブを尊重します。VS Code 拡張機能はこれらのキーを `verum.lsp.*` / `verum.cbgr.*` / `verum.verification.*` / `verum.lint.*` / `verum.fmt.*` 設定に直接接続しているため、`settings.json` を編集するとサーバーが即座に変更を取り込みます。
+サーバーは、クライアントが `initializationOptions`（起動時）**および** `workspace/didChangeConfiguration`（再起動不要でライブ反映）を通じて送信するすべての設定ノブを尊重します。`workspace/didChangeConfiguration` 経由で送信された入れ子の `{ "verum": { "lsp": {...}, "cbgr": {...}, "verification": {...}, "lint": {...}, "fmt": {...} } }` オブジェクトは、以下に示す同じ `LspConfig` キーにフラット化されます。
 
 ### `initializationOptions` キー {#initializationoptions-keys}
 
@@ -120,7 +120,7 @@ space_around_arrow = true
 | `showCounterexamples` | bool | `true` | 診断情報に具体的な反例を含めます。 |
 | `maxCounterexampleTraces` | int | `5` | 反例内の実行トレースステップ数の上限。 |
 | `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | カーソル位置の篩型検証におけるソルバー非依存の検証戦略（`"disabled"` はワーカークエリを無効化し `unknown` を返します）。 |
-| `verificationTimeout` | int (ms) | `50` | ライブカーソル検証におけるクエリごとの検証タイムアウト。 |
+| `verificationTimeout` | int (ms) | `50` | ライブカーソル検証におけるクエリごとの検証タイムアウト（エイリアス `smtTimeout` も受け付けます）。 |
 | `cacheValidationResults` | bool | `true` | 変更されていない篩型が再実行されないよう検証クエリをキャッシュします。 |
 | `cacheTtlSeconds` | int | `300` | キャッシュエントリの TTL。 |
 | `cacheMaxEntries` | int | `1000` | キャッシュ容量。縮小時には最も古いエントリから破棄されます。 |
@@ -128,15 +128,18 @@ space_around_arrow = true
 | `cbgrShowOptimizationHints` | bool | `false` | オプトインの CBGR インレイヒント（`0ns` / `~1.5ns` バッジ）。 |
 | `verificationShowCostWarnings` | bool | `true` | 関数の検証に時間がかかる場合に診断を公開します。 |
 | `verificationSlowThresholdMs` | int | `5000` | 関数が「遅い」とみなされるしきい値。 |
-| `lint.enabled` | bool | `true` | 診断の公開時に、保存済みドキュメントに対して `verum lint` を実行します。 |
-| `lint.profile` | string \| null | `null` | `verum lint` に転送される任意の `--profile NAME`。 |
-| `lint.binary` | string \| null | `null` | Lint に使用する `verum` バイナリの明示的なパス（`null` の場合は `PATH` を使用）。 |
-| `fmt.enabled` | bool | `true` | `textDocument/formatting` を `verum fmt` にルーティングします（`false` の場合は LSP 内蔵フォーマッタにフォールバック）。 |
-| `fmt.binary` | string \| null | `null` | フォーマットに使用する `verum` バイナリの明示的なパス（`null` の場合は `PATH` を使用）。 |
+| `lint.enabled` | bool | `true` | 診断の公開時に、保存済みドキュメントに対して `verum lint` を実行します（フラットエイリアス: `lintEnabled`）。 |
+| `lint.profile` | string \| null | `null` | `verum lint` に転送される任意の `--profile NAME`（フラットエイリアス: `lintProfile`）。 |
+| `lint.binary` | string \| null | `null` | Lint に使用する `verum` バイナリの明示的なパス（`null` の場合は `PATH` を使用、フラットエイリアス: `lintBinary`）。 |
+| `fmt.enabled` | bool | `true` | `textDocument/formatting` を `verum fmt` にルーティングします（`false` の場合は LSP 内蔵フォーマッタにフォールバック、フラットエイリアス: `fmtEnabled`）。 |
+| `fmt.binary` | string \| null | `null` | フォーマットに使用する `verum` バイナリの明示的なパス（`null` の場合は `PATH` を使用、フラットエイリアス: `fmtBinary`）。 |
+| `libraryRoots` | Record\<string, string\> | `{}` | ソースライブラリ向けに cog 名から絶対ソースルートディレクトリへ対応付ける任意の起動時マップ。 |
 
 サーバーは `initialize` 時にこれらのキーを一度適用し、`workspace/didChangeConfiguration` を受け取るたびに再適用します。キャッシュはその場で `resize` されるため、新しい容量が許す限りウォームエントリは維持されます。なお、`verum_lsp` は `verum.toml` の `[lsp]` セクションではなく、LSP の `initializationOptions` および `workspace/didChangeConfiguration` から設定を読み取ります。
 
 ### エディタ側のオーバーライド（VS Code） {#editor-side-overrides-vs-code}
+
+VS Code 拡張機能は `settings.json` で次の `verum.*` 設定を提供し、起動時およびライブ設定変更時にサーバー向けのキーを転送します。
 
 ```json
 {
@@ -145,22 +148,20 @@ space_around_arrow = true
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.verificationEngine": "auto",
-  "verum.lsp.verificationTimeout": 50,
+  "verum.lsp.smtTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000,
-  "verum.lint.enabled": true,
-  "verum.lint.profile": null,
-  "verum.lint.binary": null,
-  "verum.fmt.enabled": true,
-  "verum.fmt.binary": null
+  "verum.verification.slowThresholdMs": 5000
 }
 ```
+
+:::note{title="VS Code スキーマ対完全な LSP 初期化オプション"}
+`verum.lsp.smtTimeout` は `smtTimeout` として転送されます（`verum lsp` は `verificationTimeout` と併せてこれを受け付けます）。追加のサーバー側キーである `verificationEngine`、`verificationTimeout`、`lint.*`、`fmt.*`、および `libraryRoots` は、VS Code 拡張機能マニフェストの設定として宣言されるのではなく、LSP の `initializationOptions` を通じて `verum lsp` が直接受け付けます（たとえば Neovim やカスタム LSP クライアントなど）。
+:::
 
 ### カスタム `verum/*` JSON-RPC メソッド — アーキテクチャ {#custom-verum-json-rpc-methods-architecture}
 
@@ -198,18 +199,18 @@ VS Code 拡張機能固有の機能：
 
 ```lua
 require('lspconfig').verum.setup{
-  cmd = {'verum', 'lsp'},
-  filetypes = {'verum'},
-  root_dir = require('lspconfig.util').root_pattern('verum.toml'),
-  settings = {
-    verum = {
-      verify = { strategy = "static" },
-      inlayHints = {
-        refinements = true,
-        cbgr = true,
-        contexts = true,
-      },
-    },
+  cmd = { 'verum', 'lsp' },
+  filetypes = { 'verum' },
+  root_dir = require('lspconfig.util').root_pattern('Verum.toml', 'verum.toml'),
+  init_options = {
+    enableRefinementValidation = true,
+    validationMode = 'quick',
+    verificationEngine = 'auto',
+    verificationTimeout = 50,
+    showCounterexamples = true,
+    cbgrShowOptimizationHints = false,
+    lint = { enabled = true },
+    fmt = { enabled = true },
   },
 }
 

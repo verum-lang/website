@@ -4,7 +4,7 @@ title: Protokolle
 description: "Bauen Sie ein kleines Serialize/Deserialize-Framework und lernen Sie das Schnittstellensystem von Verum praxisnah kennen."
 locale: "de"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "5c46c5452d3eeac2"
+canonicalSha256: "abe8dec29a051d62"
 slug: "/de/docs/tutorials/protocols"
 ---
 
@@ -27,7 +27,7 @@ zusammenspielen.
 // src/serialize.vr
 public type Serialize is protocol {
     fn write(&self, out: &mut SerializeBuf);
-}
+};
 
 public type SerializeBuf is { bytes: List<Byte> };
 
@@ -41,7 +41,7 @@ implement SerializeBuf {
     }
 
     public fn push_bytes(&mut self, b: &[Byte]) {
-        self.bytes.extend(b);
+        self.bytes.extend_from_slice(b);
     }
 
     public fn into_bytes(self) -> List<Byte> {
@@ -64,7 +64,7 @@ mount .self.serialize.*;
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
         let bytes = self.to_le_bytes();       // Little-Endian, 8 Bytes
-        out.push_bytes(&bytes);
+        out.push_bytes(&bytes[..]);
     }
 }
 
@@ -123,7 +123,7 @@ fn main() {
 
 ```bash
 $ verum run
-wrote 26 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
+wrote 30 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
 ```
 
 ## Schritt 5 — Für `List<T>` implementieren {#step-5-implement-for-list}
@@ -144,16 +144,24 @@ serialisiert — der Compiler baut die passende Implementierungskette auf.
 
 ## Schritt 6 — Für benutzerdefinierte Typen ableiten {#step-6-derive-for-user-types}
 
-`Serialize` für jeden Record von Hand zu schreiben, wäre mühsam. Verwenden Sie
-`@derive(Serialize)`, damit der Compiler es generiert:
+Für unser eigenes `Serialize`-Protokoll in `src/serialize.vr` setzt die
+Implementierung für einen Record die Feld-Implementierungen in
+Deklarationsreihenfolge zusammen:
 
 ```verum
-@derive(Serialize)
 type User is {
     id:    Int,
     name:  Text,
     admin: Bool,
 };
+
+implement Serialize for User {
+    fn write(&self, out: &mut SerializeBuf) {
+        self.id.write(out);
+        self.name.write(out);
+        self.admin.write(out);
+    }
+}
 
 fn main() {
     let u = User { id: 42, name: "Alice", admin: true };
@@ -163,9 +171,43 @@ fn main() {
 }
 ```
 
-`@derive(Serialize)` synthetisiert die naheliegende Implementierung: jedes Feld
-in Deklarationsreihenfolge schreiben. Bei Varianten schreibt das Derive zusätzlich ein
-Tag-Byte für die Diskriminante.
+Diesen Boilerplate für jeden Record von Hand zu schreiben, wäre mühsam.
+Für das `core.base.serde.Serialize`-Protokoll der Standardbibliothek liefert
+der Compiler ein eingebautes `@derive(Serialize)`-Makro mit:
+
+```verum
+mount core.base.serde.{Serialize as StdSerialize, Serializer};
+
+@derive(Serialize)
+type ApiUser is {
+    id:    Int,
+    name:  Text,
+    admin: Bool,
+};
+```
+
+Das eingebaute `@derive(Serialize)` zielt auf `core.base.serde.Serialize` ab —
+es generiert:
+
+```verum
+// Erweitert durch eingebautes @derive(Serialize):
+implement StdSerialize for ApiUser {
+    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
+        state.end()
+    }
+}
+```
+
+Bei Summentypen gibt das eingebaute `@derive(Serialize)` das Varianten-Tag und
+die Nutzlast über die Serializer-Schnittstelle aus. Da es auf
+`core.base.serde.Serialize` abzielt (und nicht auf eine eigene Methode
+`write(&mut SerializeBuf)`), verwendet das Ableiten eines *eigenen*
+Wire-Protokolls wie in den Schritten 1–5 ein benutzerdefiniertes
+`@meta_macro`-Derive.
 
 Siehe [cookbook/write-a-derive](/de/docs/cookbook/write-a-derive) für eine Anleitung, wie
 Sie Ihr eigenes Derive-Makro schreiben — es nutzt dieselbe Maschinerie.
@@ -175,7 +217,7 @@ Sie Ihr eigenes Derive-Makro schreiben — es nutzt dieselbe Maschinerie.
 ```verum
 public type Deserialize is protocol {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError>;
-}
+};
 
 public type DeserializeBuf is {
     bytes: List<Byte>,
@@ -214,8 +256,8 @@ Und der Round-Trip:
 ```verum
 implement Deserialize for Int {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError> {
-        let bytes = input.read_bytes(8)?;
-        Result.Ok(Int.from_le_bytes(bytes.try_into().unwrap()))
+        let b = input.read_bytes(8)?;
+        Result.Ok(Int.from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]))
     }
 }
 ```
@@ -228,7 +270,7 @@ Kombinieren Sie Protokolle mit `extends`:
 public type Serde is protocol extends Serialize + Deserialize {
     // Jeder Typ, der sowohl Serialize als auch Deserialize implementiert,
     // implementiert automatisch Serde.
-}
+};
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -247,23 +289,25 @@ Nützlich, um an einer Schnittstellengrenze den vollständigen Round-Trip zu ver
 Für ein Protokoll, das einen bestimmten Typ erzeugt:
 
 ```verum
+public type IntParseError is InvalidInt(Text);
+
 public type Parser is protocol {
     type Output;
-    fn parse(&self, input: &Text) -> Result<Self.Output, ParseError>;
-}
+    fn parse(&self, input: &Text) -> Result<Self.Output, IntParseError>;
+};
 
 type IntParser is ();
 
 implement Parser for IntParser {
     type Output = Int;
-    fn parse(&self, input: &Text) -> Result<Int, ParseError> {
-        input.trim().parse_int().ok_or(ParseError.InvalidInt)
+    fn parse(&self, input: &Text) -> Result<Int, IntParseError> {
+        input.trim().parse_int().map_err(|e| IntParseError.InvalidInt(e.message))
     }
 }
 ```
 
 `Self.Output` in der Signatur verweist auf den vom Implementierer gewählten
-Typ. Der Aufruf `IntParser.parse("42")` liefert `Result<Int, ParseError>`
+Typ. Der Aufruf `IntParser.parse(&"42")` liefert `Result<Int, IntParseError>`
 — das Typsystem propagiert diese Wahl.
 
 ## Schritt 10 — Generische assoziierte Typen (GATs) {#step-10-generic-associated-types-gats}
@@ -310,9 +354,8 @@ Version nur für `List<Byte>`.
 
 Ein minimales, aber echtes Serialisierungs-Framework:
 
-- `Serialize`- / `Deserialize`-Protokolle.
-- Implementierungen für primitive Typen, Tupel, `List<T>`.
-- `@derive(Serialize)` für benutzerdefinierte Typen.
+- `Serialize`- / `Deserialize`-Protokolle für einen konkreten Bytepuffer.
+- Implementierungen für primitive Typen, Tupel, `List<T>` und Benutzer-Records sowie wie eingebautes `@derive(Serialize)` auf `core.base.serde.Serialize` abzielt.
 - `Serde` als Marker-Protokoll, das beide erweitert.
 - Assoziierte Typen (`Parser.Output`).
 - Spezialisierung für `List<Byte>`.

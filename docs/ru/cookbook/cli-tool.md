@@ -1,20 +1,25 @@
 ---
 title: Создание CLI-утилиты
-description: Аргументы, подкоманды, конфигурация, вывод ошибок.
+description: Аргументы, подкоманды с core.cli, файлы конфигурации, цепочки ошибок, коды завершения и индикаторы выполнения.
 locale: "ru"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "e3b98b77082b299c"
+canonicalSha256: "2859b6c173d15e6a"
 slug: "/ru/docs/cookbook/cli-tool"
 ---
 
 # Создание CLI-утилиты {#building-a-cli-tool}
 
-### Минимальный пример {#minimal}
+Verum поставляет как низкоуровневые примитивы процесса (`core.base.env`,
+`core.io.stdio`) для небольших скриптов, так и структурированный CLI-фреймворк
+(`core.cli`) с подкомандами, постоянными флагами, резервными переменными
+окружения, автогенерацией справки и кодами завершения, согласованными с
+`sysexits.h`.
 
-:::note{title="`env` требует `mount`, а ошибка указывает на другое"}
+### Минимальный пример (прямой `env.args`) {#minimal-direct-env-args}
 
-`core.base.env` объявляет `args() -> List<Text>`, и все три
-варианта записи компилируются:
+:::note{title="`env` требует явного `mount`"}
+`core.base.env` объявляет `args() -> List<Text>`, и все три варианта записи
+работают:
 
 | `mount` | место вызова |
 |---|---|
@@ -22,13 +27,10 @@ slug: "/ru/docs/cookbook/cli-tool"
 | `mount core.base.env.{args};` | `args()` |
 | *(не требуется)* | `core.base.env.args()` |
 
-Если опустить `mount`, голое имя `env` **не** вызовет ошибку неизвестного имени.
-Оно разрешится в `fn env(key: Text) -> Maybe<Text>` из `core/meta/contexts.vr`,
-которую делает видимой прелюдия, поэтому ошибка будет
-`no method named 'args' found for type 'fn(Text) -> Maybe<Text>'` —
-ошибка типизации совершенно другого `env`. Предыдущая версия
-этой заметки трактовала это как поломку разрешения имён для модуля. Это
-не так; просто не хватало `mount`.
+Без подключения `core.base.env` голое имя `env` разрешится в мета-помощник
+прелюдии `fn env(key: Text) -> Maybe<Text>` из `core.meta.contexts`, что даст
+ошибку отсутствующего метода у типа `fn(Text) -> Maybe<Text>`, а не ошибку
+неизвестного идентификатора.
 :::
 
 ```verum
@@ -57,10 +59,87 @@ fn print_help() {
 }
 ```
 
-### С подкомандами {#with-subcommands}
+### Структурированный CLI с `core.cli` {#structured-cli-with-core-cli}
+
+Для утилит с подкомандами, флагами, резервными переменными окружения,
+примерами использования и выводом `--help` / `--version` используйте `core.cli`:
+
+```verum
+mount core.cli.{
+    App, AppBuilder, ArgBuilder, CommandSpec, ExitCode,
+    FlagBuilder, HandlerContext, HandlerRef,
+};
+mount core.io.stdio;
+
+fn build_spec() -> CommandSpec {
+    let verbose = FlagBuilder.switch("verbose", "Enable verbose output")
+        .short('v')
+        .persistent()
+        .build();
+
+    let build_cmd = AppBuilder.new("build", "Build the project")
+        .arg(ArgBuilder.new("target", "Build target name").build())
+        .flag(FlagBuilder.switch("release", "Build with optimisations").build())
+        .handler(HandlerRef.NamedHandler("build_handler"))
+        .build();
+
+    let test_cmd = AppBuilder.new("test", "Run tests")
+        .flag(
+            FlagBuilder.value("filter", "Only run matching tests")
+                .env("MYTOOL_TEST_FILTER")
+                .build(),
+        )
+        .handler(HandlerRef.NamedHandler("test_handler"))
+        .build();
+
+    AppBuilder.new("mytool", "Project automation CLI")
+        .version("1.0.0")
+        .flag(verbose)
+        .subcommand(build_cmd)
+        .subcommand(test_cmd)
+        .require_subcommand()
+        .build()
+}
+
+fn build_handler(ctx: &HandlerContext) -> ExitCode {
+    let target = ctx.arg_value(&"target").unwrap_or("default");
+    let release = ctx.switch_set(&"release");
+    if ctx.switch_set(&"verbose") {
+        stdio.println(&f"[mytool] building {target} (release={release})");
+    }
+    stdio.println(&f"Built {target}");
+    ExitCode.ok()
+}
+
+fn test_handler(ctx: &HandlerContext) -> ExitCode {
+    let filter = ctx.flag_value(&"filter").unwrap_or("all");
+    stdio.println(&f"Running tests: {filter}");
+    ExitCode.ok()
+}
+
+fn main() {
+    App.from_spec(build_spec())
+        .register("build_handler", build_handler)
+        .register("test_handler", test_handler)
+        .run_or_exit();
+}
+```
+
+`App.run_or_exit()` разбирает `env.args()`, обрабатывает `--help` и
+`--version`, выводит ошибки разбора с подсказками «возможно, вы имели в виду»,
+передаёт управление подходящему обработчику и завершает процесс с возвращённым
+`ExitCode`. В тестах используйте `app.try_run(argv)`, чтобы проверить
+`Result<ExitCode, ParseError>` без завершения процесса.
+
+### Ручной разбор подкоманд {#hand-rolled-subcommand-parsing}
+
+Если накладные расходы фреймворка нежелательны, разбирайте `env.args()`
+непосредственно в тип-сумму:
 
 ```verum
 mount core.base.env;
+mount core.base.result.Error;
+mount core.io.stdio.{eprintln};
 
 type Command is
     | Build { release: Bool, target: Maybe<Text> }
@@ -68,117 +147,197 @@ type Command is
     | Version;
 
 fn parse_args(args: &List<Text>) -> Result<Command, Error> {
-    match args.get(1).map(|s| s.as_str()) {
-        Maybe.Some("build") => {
+    match args.get(1) {
+        Maybe.Some(cmd) if cmd == "build" => {
             let mut release = false;
-            let mut target = Maybe.None;
+            let mut target: Maybe<Text> = Maybe.None;
             for a in args.iter().skip(2) {
-                match a.as_str() {
-                    "--release"              => release = true,
-                    s if s.starts_with("--target=")
-                        => target = Maybe.Some(s[9..].to_string()),
-                    _ => return Result.Err(Error.new(&f"unknown flag {a}")),
+                if a == "--release" {
+                    release = true;
+                } else if let Maybe.Some(val) = a.strip_prefix(&"--target=") {
+                    target = Maybe.Some(val);
+                } else {
+                    return Result.Err(Error.new(f"unknown flag: {a}"));
                 }
             }
             Result.Ok(Command.Build { release, target })
         }
-        Maybe.Some("test") => {
-            let filter = args.get(2).cloned();
+        Maybe.Some(cmd) if cmd == "test" => {
+            let filter = args.get(2);
             Result.Ok(Command.Test { filter })
         }
-        Maybe.Some("version") => Result.Ok(Command.Version),
-        Maybe.Some(c) => Result.Err(Error.new(&f"unknown command: {c}")),
-        Maybe.None    => Result.Err(Error.new(&"no command given")),
+        Maybe.Some(cmd) if cmd == "version" => Result.Ok(Command.Version),
+        Maybe.Some(c) => Result.Err(Error.new(f"unknown command: {c}")),
+        Maybe.None    => Result.Err(Error.new("no command given")),
     }
 }
 
 fn main() {
     match parse_args(&env.args()).and_then(dispatch) {
         Result.Ok(()) => (),
-        Result.Err(e) => { eprintln(&f"error: {e}"); env.exit(1); }
+        Result.Err(e) => {
+            eprintln(&f"error: {e}");
+            env.exit(1);
+        }
     }
 }
 ```
 
+Обратите внимание, что `List<T>.get(index)` возвращает `Maybe<T>` по значению, а
+`Text.strip_prefix(&prefix)` возвращает `Maybe<Text>` без ручного взятия
+байтовых срезов (`Text.slice(start, end)` также доступен при явных границах).
+
 ### Чтение файлов конфигурации {#reading-config-files}
 
+`core.configuration.toml` предоставляет парсер TOML (`parse` и `parse_table`),
+а `core.encoding.json` предоставляет `parse_strict` для JSON-конфигураций:
+
 ```verum
+mount core.base.env;
+mount core.base.result.Error;
+mount core.configuration.toml;
+mount core.io.fs;
+mount core.io.path.Path;
+mount core.io.protocols.IoErrorKind;
+
 fn load_config() -> Result<Config, Error> {
-    let home = env.home_dir().unwrap_or(Text.from("."));
-    let path = match env.var_opt(&Text.from("MYTOOL_CONFIG")) {
-        Some(p) => p,
-        None    => f"{home}/.mytool/config.toml",
-    };
+    let home = env.home_dir().unwrap_or(".");
+    let path = env.var_opt(&"MYTOOL_CONFIG")
+        .unwrap_or_else(|| f"{home}/.mytool/config.toml");
 
     match fs.read_to_string(&Path.from(&path)) {
-        Result.Ok(text) => toml_parse(&text).map_err(Error.from),
-        Result.Err(e) if e.kind == IoErrorKind.NotFound => Result.Ok(Config.default()),
-        Result.Err(e) => Result.Err(Error.from(e)),
+        Result.Ok(text) => {
+            let table = toml.parse_table(&text)
+                .map_err(|e| Error.new(f"invalid config at {path}: {e}"))?;
+            Config.from_toml(&table)
+        }
+        Result.Err(e) if e.kind() == IoErrorKind.NotFound => Result.Ok(Config.default()),
+        Result.Err(e) => Result.Err(Error.new(f"cannot read {path}: {e}")),
     }
 }
 ```
 
 Примечания:
 
-- В Verum нет макроса `format!` — для интерполяции строк используется
-  литерал `f"..."`.
-- `Maybe<T>` (аналог `Option`) деконструируется через `match`,
-  а не в стиле Rust через `.unwrap_or_else(closure)`. Для энергичного значения
-  по умолчанию используйте `.unwrap_or(default)`.
+- Verum использует строковую интерполяцию `f"..."`, а не макрос форматирования.
+- `Maybe<T>` поддерживает как `.unwrap_or(default)` для энергичных значений по
+  умолчанию, так и `.unwrap_or_else(|| ...)` для ленивых, а также `match`.
+- `StreamError` (`IoError`) предоставляет свой вид через метод `.kind()`.
+  При возврате `core.base.result.Error` явно преобразуйте `IoError` и
+  `TomlError` через `.map_err(...)`.
 
-### Цветной вывод ошибок {#coloured-error-output}
+### Цветной вывод ошибок и цепочки ошибок {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` не рендерит сам себя"}
-`Style` описывает набор атрибутов для терминального РЕНДЕРЕРА
-(`core.term.render.buffer.set_style` отрисовывает его в буфер ячеек). У него
-нет ни `paint`, ни `to_ansi`, ни чего-либо ещё, превращающего пару `Style` и
-`Text` в строку с escape-последовательностями — проверено по всем 25 его методам.
-
-Вывод цвета напрямую в поток означает самостоятельную запись escape-кода,
-именно так делает `core/cli/help.vr`.
+:::caution{title="`Style` не формирует ANSI-строки напрямую"}
+`core.term.style.Style` описывает атрибуты для ячеек буфера терминала
+(`core.term.render.buffer.set_style`). У него нет метода, оборачивающего `Text`
+в escape-последовательности ANSI. Для цветного вывода напрямую в stderr
+последовательности нужно выводить явно.
 :::
 
+Обходите причинные цепочки у любой ошибки, реализующей `ErrorSource`, с помощью
+`core.base.error.ErrorChain` (либо форматируйте всю цепочку одним вызовом
+`format_error_chain(e)`):
+
 ```verum
+mount core.base.error.ErrorChain;
+mount core.base.protocols.ErrorSource;
+mount core.io.stdio.{eprint, eprintln};
+
 const RED_BOLD: Text = "\x1b[1;31m";
 const RESET:    Text = "\x1b[0m";
 
-fn report_error(e: &Error) {
-    eprint(&f"{RED_BOLD}error: {RESET}");
-    eprintln(&e.to_string());
-    for src in e.chain().skip(1) {
-        eprintln(&f"  caused by: {src}");
+fn report_error(e: &dyn ErrorSource) {
+    let mut chain = ErrorChain.new(e);
+    if let Maybe.Some(top) = chain.next() {
+        eprint(&f"{RED_BOLD}error: {RESET}");
+        eprintln(&top);
+    }
+    for cause in chain {
+        eprintln(&f"  caused by: {cause}");
     }
 }
 ```
 
 ### Коды завершения {#exit-codes}
 
+Чётко сопоставляйте варианты доменных ошибок со значениями
+`core.cli.error.ExitCode` (согласованными с `sysexits.h` и приводимыми к `Int`
+через `.code()`):
+
 ```verum
+mount core.base.env;
+mount core.base.result.Error;
+mount core.cli.error.ExitCode;
+mount core.io.stdio.eprintln;
+
+type AppError is
+    | Usage(Text)
+    | Config(Text)
+    | Runtime(Error);
+
 fn main() {
     match run() {
-        Result.Ok(())                                  => env.exit_success(),
-        Result.Err(e) if e.is_user_error()             => { report_error(&e); env.exit(1); }
-        Result.Err(e) if e.is_config_error()           => { report_error(&e); env.exit(78); }  // sysexits EX_CONFIG
-        Result.Err(e)                                  => { report_error(&e); env.exit(1); }
+        Result.Ok(()) => env.exit_success(),
+        Result.Err(AppError.Usage(msg)) => {
+            eprintln(&f"usage error: {msg}");
+            env.exit(ExitCode.Usage.code());      // 2
+        }
+        Result.Err(AppError.Config(msg)) => {
+            eprintln(&f"config error: {msg}");
+            env.exit(ExitCode.ConfigErr.code());  // 78 (EX_CONFIG)
+        }
+        Result.Err(AppError.Runtime(e)) => {
+            report_error(&e);
+            env.exit(ExitCode.GenericError.code()); // 1
+        }
     }
 }
 ```
 
 ### Индикаторы прогресса и спиннеры {#progress-bars-spinners}
 
-```verum
-mount term.widget.{Spinner, SpinnerFrames};
+Индикаторы прогресса и спиннеры для CLI находятся в `core.shell.progress`
+(`Progress`, `ProgressStyle`, `Spinner`, `SpinnerStop`). Оба корректно
+деградируют, если stdout не является TTY:
 
-async fn slow_task() {
-    let mut spin = Spinner.new(SpinnerFrames.dots());
-    spin.start(&"loading");
-    let result = heavy_compute().await;
-    spin.stop(&f"done in {result.elapsed:?}");
+```verum
+mount core.shell.progress.{Progress, ProgressStyle, Spinner};
+mount core.time.Instant;
+
+async fn run_with_spinner() {
+    let started = Instant.now();
+    let spin = Spinner.start("loading index");
+    let _result = heavy_compute().await;
+    spin.stop(f"done in {started.elapsed().as_millis()}ms").await;
+}
+
+fn run_with_progress(items: &List<Item>) {
+    let mut bar = Progress.new("uploading", items.len())
+        .with_style(ProgressStyle.Bar2);
+    for item in items {
+        upload(item);
+        bar.advance();
+    }
+    bar.done("upload complete");
 }
 ```
 
-### См. также {#see-also}
+`Spinner.start(label)` запускает задачу анимации в текущем асинхронном
+рантайме; `spin.stop(message)` отменяет её и возвращает футуру `SpinnerStop`,
+которая очищает строку и печатает итоговое сообщение после завершения
+анимации. (Для полноэкранных TUI в `core.term.widget.Spinner` есть
+`StatefulWidget`, отрисовываемый в `Buffer`.)
 
-- **[base → env](/ru/docs/stdlib/base)** — аргументы CLI, переменные окружения, пути.
+### Смотрите также {#see-also}
+
+- **[cli](/ru/docs/stdlib/cli)** — `AppBuilder`, `FlagBuilder`,
+  `ArgBuilder`, `ExitCode` и отрисовка справки.
+- **[configuration](/ru/docs/stdlib/configuration)** — `core.configuration.toml`
+  и загрузка конфигураций независимо от формата.
+- **[shell](/ru/docs/stdlib/shell)** — `Progress`, `Spinner` и выполнение
+  команд оболочки.
+- **[base → env](/ru/docs/stdlib/base)** — аргументы CLI, переменные
+  окружения, коды завершения.
 - **[io → process](/ru/docs/stdlib/io)** — запуск внешних команд.
-- **[term](/ru/docs/stdlib/term)** — цвета, спиннеры, полноценный TUI.
+- **[term](/ru/docs/stdlib/term)** — полноэкранные TUI-виджеты и стили.

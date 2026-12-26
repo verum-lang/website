@@ -4,7 +4,7 @@ title: Vertrauenswürdiger Kernel
 description: "Verum-Dokumentation: Vertrauenswürdiger Kernel."
 locale: "de"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "e1ac95be2167f2d3"
+canonicalSha256: "c6c410d9e8b1c620"
 slug: "/de/docs/verification/trusted-kernel"
 ---
 
@@ -173,7 +173,8 @@ Die Sprache `Term` trägt folgende Varianten:
 | `Snd(p)` | das Paar | zweite Projektion |
 | `Id { ty, lhs, rhs }` | Trägertyp + Endpunkte | Identitätstyp `Id(A, a, b)` |
 | `Refl(value)` | der Wert | Reflexivitätsbeweis `refl a` |
-| `J { motive, base, scrutinee }` | Prädikat + Basisfall + Pfad | Pfadinduktion |
+| `J { motive, base, scrutinee }` | Prädikat + Basisfall + Pfad | endpunktabhängiger Gleichheitstransport |
+| `IdElim { motive, base, scrutinee }` | pfadabhängiges Motiv + Basisfall + Pfad | basierte Identitätsinduktion (`motive(b, scrutinee)`) |
 | `Data { name, level, indices, constructors }` | vollständige Deklaration und Index-Teleskop | Identität eines indizierten Datentyps |
 | `Construct { data, constructor, args }` | Deklaration + Konstruktorindex + Felder | Konstruktorapplikation im Eigentum des Typs |
 | `Induct { scrutinee, motive, cases }` | Wert + Ergebnisfamilie + Zweige | gewöhnliche abhängige Induktion |
@@ -261,15 +262,15 @@ Ein polymorphes Schema `λ(A : Type@u). λ(x : A). x` prüft typkorrekt zu
 `Π(A : Type@u). Π(_ : A). A` für jede Level-Variable `u` —
 der Kernel muss `u` niemals instanziieren.
 
-Ein maximal gesättigtes `Concrete(MAX)` besitzt keinen Nachfolger, sodass
-`Universe(Concrete(MAX))` mit `UniverseOverflow` abgewiesen wird,
-statt auf `Universe(Concrete(0))` umzubrechen (der inkorrekte
-Grenzfall, den DEFECT-2 geschlossen hat).
+Ein maximal gesättigtes `Concrete(MAX)` besitzt keinen darstellbaren
+konkreten Nachfolger, sodass `Universe(Concrete(MAX))` mit `UniverseOverflow`
+abgewiesen wird, statt auf `Universe(Concrete(0))` umzubrechen, wodurch die
+strikte Universenstratifizierung gewahrt bleibt.
 
 Der Kernel stellt eine bidirektionale API bereit: `infer` synthetisiert einen
 Typ für einen Term in einem Kontext; `check` verifiziert, dass ein Term einen
 gegebenen Typ besitzt. Zusammen implementieren sie die vollständige
-Typprüfungsdisziplin der dreizehn Regeln.
+Typprüfungsdisziplin der siebzehn Regeln.
 
 ### 3.1 Was diese Schicht NICHT tut {#3-1-what-this-layer-does-not-do}
 
@@ -542,7 +543,7 @@ entsprechenden Belegvertrag.
 - [Korrektheits-Gates](./soundness-gates.md) — die Prädikat-Ebene-Formalisierung
   jedes Audit-Gates.
 - [Audit-Protokoll](../architecture-types/audit-protocol.md) — der
-  vollständige Katalog mit rund 45 Gates.
+  vollständige Katalog mit 54 Gates.
 - [Architektur → Vertrauenswürdiger Kernel](../architecture/trusted-kernel.md)
   — die getrennten Kalkül-, Solver- und Annahmengrenzen.
 - [Architektur → SMT-Integration](../architecture/smt-integration.md)

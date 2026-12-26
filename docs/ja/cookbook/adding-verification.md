@@ -3,7 +3,7 @@ title: "既存関数への `@verify(formal)` の追加"
 description: 通常の関数を検証ラダーの上位段階へ引き上げる手順を解説します。
 locale: "ja"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "642fb694b3cd98a3"
+canonicalSha256: "48523f2f151a94aa"
 slug: "/ja/docs/cookbook/adding-verification"
 ---
 
@@ -95,16 +95,20 @@ fn sum_to(n: Int { self >= 0 }) -> Int
 - **`decreases`** は各反復で厳密に減少し、停止性を証明します。
 - 不変条件とループ終了条件 `!(i < n)` の組み合わせから事後条件が導かれます。
 
-### ポートフォリオ検証への引き上げ {#graduating-to-portfolio}
+### thorough およびクロスソルバー検証への引き上げ {#graduating-to-thorough-and-cross-solver-verification}
 
-コードの中で特に重要な 1% の部分には次のように指定します。
+コードの中で特に重要な 1% の部分には、`@verify(formal)` からさらに段階を引き上げます。
 
 ```verum
 @verify(thorough)
+fn invariant_heavy_function(...) -> ... { ... }
+
+@verify(reliable)
 fn critical_security_function(...) -> ... { ... }
 ```
 
-複数のソルバアダプターを並列実行し、結果が一致することを確認します。この関数単体でのコンパイルコストは約 2 倍になります。結果が不一致の場合は、詳細な診断情報とともに CI が失敗します。
+- **`@verify(thorough)`** は完全な SMT 検証に、より深いループおよび型不変条件の検査を組み合わせます。
+- **`@verify(reliable)`** は複数のソルバアダプターにわたって証明義務を検査し、一致することを要求します。不一致の場合は診断情報とともに検証が失敗します。
 
 ### SMT が失敗した場合 {#when-smt-fails}
 
@@ -114,7 +118,7 @@ fn critical_security_function(...) -> ... { ... }
 
 - 中間アサーション `assert(helper_lemma());` を追加して、証明を分割します。
 - 複雑な述語を名前付きの反映（reflected）関数に切り出し、ソルバが再利用できるようにします。
-- `@verify(thorough)` に引き上げます — 利用可能なソルバアダプターとタクティクベースの証明探索を並列で競合実行します。非線形算術や文字列など得意分野がアダプターごとに異なるため、競合実行によって難解なゴールが解けることがよくあります。
+- `@verify(thorough)`（形式検証 + 完全な不変条件検査）または `@verify(reliable)`（クロスソルバー合意）に引き上げるか、`@verify(proof)` を介して明示的な `lemma` ヒントとタクティク証明を与えます。
 - 限量子に境界を設けます: `forall x: Int. P(x)` → `forall x in 0..n. P(x)`。
 
 **"Counter-example: …"**: ソルバが契約に違反する入力を発見しました。
@@ -132,11 +136,14 @@ fn critical_security_function(...) -> ... { ... }
 最初は厳格に始め、必要に応じて緩めます。
 
 ```
-@verify(runtime)      →   プロトタイプ向け。アサーションのみ
-@verify(static)       →   デフォルト。追加コストなし
-@verify(formal)          →   不変条件を注釈し、SMT レイヤーで証明
-@verify(thorough)    →   安全性が極めて重要な箇所向け。複数アダプター
-@verify(certified)    →   カーネル級。証明項が必須
+@verify(runtime)      →   プロトタイプ向け。実行時アサーションのみ
+@verify(static)       →   デフォルト。保守的なデータフロー解析
+@verify(fast)         →   有界 SMT
+@verify(formal)       →   完全な SMT ポートフォリオ
+@verify(proof)        →   ユーザーによるタクティク証明
+@verify(thorough)     →   formal + 完全な不変条件
+@verify(reliable)     →   クロスソルバー合意
+@verify(certified)    →   カーネルによって再検査される証明証明書
 ```
 
 コードが成熟するにつれて、リストの下位レベルへと段階的に移行してください。

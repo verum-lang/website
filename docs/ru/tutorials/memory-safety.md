@@ -4,7 +4,7 @@ title: Безопасность памяти (CBGR)
 description: Реализуйте двусвязный список тремя способами, чтобы разобраться в ссылках Уровня 0, Уровня 1 и Уровня 2.
 locale: "ru"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "d8477e3efabb9b81"
+canonicalSha256: "b79f47103863ad0a"
 slug: "/ru/docs/tutorials/memory-safety"
 ---
 
@@ -56,11 +56,11 @@ public type DllT0<T> is {       // Уровень 0 — везде обычны�
 
 ## Шаг 2 — Уровень 0: управляемый двусвязный список {#step-2-tier-0-the-managed-dll}
 
-Реализуйте `DllT0` по умолчанию:
+Реализуйте `DllT0` по умолчанию в `src/t0.vr`:
 
 ```verum
 // src/t0.vr
-mount super.lib.*;
+mount cog.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
@@ -107,10 +107,35 @@ implement<T> DllT0<T> {
 }
 ```
 
+Свяжите модули в `src/main.vr`, чтобы проект собирался и запускался:
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
+fn sum(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() {
+        total += *v;
+    }
+    total
+}
+
+fn main() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(10);
+    list.push_front(20);
+    list.push_front(30);
+    print(f"len = {list.len()}, sum = {sum(&list)}");
+}
+```
+
 Запустите:
 
 ```bash
 $ verum run
+len = 3, sum = 60
 ```
 
 Каждая `&self` и каждая `&Node<T>` в `node_iter` — это **ссылка Уровня 0**, защищённая проверкой поколения и эпохи CBGR (с целевым порогом < 15 нс). Для обхода двусвязного списка это защищает от use-after-free и инвалидации без ручных аннотаций времён жизни.
@@ -141,6 +166,9 @@ $ verum analyze --escape
 
 ```verum
 // src/t1.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
     for v in list.iter() {
@@ -158,8 +186,9 @@ public fn sum_t1(list: &checked DllT0<Int>) -> Int {
 
 ```verum
 // src/t2.vr
-mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
-mount core.mem.{Layout, cbgr_alloc};
+mount core.base.protocols.Drop;
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_read, ptr_write};
+mount core.mem.{Layout, cbgr_alloc, cbgr_dealloc};
 
 @repr(C)
 public type RawNode<T> is {
@@ -185,7 +214,7 @@ implement<T> RawDll<T> {
     }
 
     // SAFETY: вызывается при исключительном доступе к `self`; ни один внешний указатель
-    //         не алиасит `self.head`; выделенные узлы освобождаются через `cbgr_dealloc`.
+    //         не алиасит `self.head`; выделенные узлы освобождаются в `Drop` через `cbgr_dealloc`.
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
         let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
@@ -203,6 +232,27 @@ implement<T> RawDll<T> {
         }
         self.head = new_node;
         self.len += 1;
+    }
+}
+
+implement<T> Drop for RawDll<T> {
+    fn drop(&mut self) {
+        let mut cur = self.head;
+        while !ptr_is_null(cur as *const RawNode<T>) {
+            // SAFETY: каждый узел в списке был выделен через `cbgr_alloc` и
+            //         инициализирован с помощью `ptr_write`; `RawDll` единолично
+            //         владеет каждым узлом, поэтому чтение вызывает деструктор `T`
+            //         до освобождения блока памяти через `cbgr_dealloc`.
+            unsafe {
+                let node = ptr_read(cur as *const RawNode<T>);
+                let next = node.next;
+                let _ = cbgr_dealloc(cur as &unsafe Byte);
+                cur = next;
+            }
+        }
+        self.head = null_ptr_mut<RawNode<T>>();
+        self.tail = null_ptr_mut<RawNode<T>>();
+        self.len = 0;
     }
 }
 ```

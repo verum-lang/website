@@ -4,7 +4,7 @@ title: 証明
 description: "Verum ドキュメント: 証明。"
 locale: "ja"
 canonicalId: "verification/proofs"
-canonicalSha256: "f51d4da76e665320"
+canonicalSha256: "c7ec3f77159fe006"
 slug: "/ja/docs/verification/proofs"
 ---
 
@@ -65,7 +65,7 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 | `contradiction` | 仮説集合から偽を導く |
 | `induction x`   | `x` に対する構造的帰納法 |
 | `cases x`       | `x` に対する場合分け |
-| `rewrite [= lemma]` | 補題を用いて書き換える |
+| `rewrite lemma` / `rewrite < lemma` | 補題を用いて書き換える（任意の `<` で方向を反転；任意の `at h` で特定の仮定を対象化；`rw` は省略形） |
 | `unfold name`   | 定義を展開する |
 | `apply lemma`   | 名前付き補題を適用する |
 | `exact term`    | 指定した項でゴールを閉じる |
@@ -96,11 +96,11 @@ focus(n) { T }               // 番号 n のゴールにのみ T を適用する
 have   h : T by ...          // 証明付きでローカルな仮定を導入する
 show   goal                  // 証明対象を明示する
 suffices T by ...            // T を示すことに帰着させる
-obtain (a, b) by ex          // 存在量化を分解する
+obtain (a, b) from ex        // 存在量化を分解する
 qed                          // 現在のゴールを閉じる（終端）
 ```
 
-ユーザー定義タクティクは `@tactic meta fn` を通じてこのセットを拡張できます（下記の**タクティクの拡張性**を参照）。
+ユーザー定義タクティクは `tactic` 宣言キーワードを通じてこのセットを拡張できます（下記の**タクティクの拡張性**を参照）。
 
 ## `calc` — 等式推論 {#calc-equational-reasoning}
 
@@ -123,11 +123,11 @@ theorem sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n+1) / 2 {
 
 ## 機械検査 {#machine-checking}
 
-手書きされたもの、タクティクが生成したもの、あるいは SMT 証明書から生成されたものの別を問わず、すべての証明項は LCF スタイルの信頼カーネルである **`verum_kernel`** に到達します。カーネルは各 `CoreTerm` コンストラクタ — Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom に加え、Diakrisis の ε/α + 様相 + 密着（∫ ⊣ ♭ ⊣ ♯）演算子 — に対応する型付け規則を用いて、宣言された型に対して証明項を再検査します。完全な規則分類では 38 個の名前付きカーネル規則（`proof_tree.rs::full_list()` 内の `KernelRule`）が列挙されています。完全な一覧と正確な強制境界は[信頼カーネル](/ja/docs/architecture/trusted-kernel)を参照してください（名前付き `HComp` と `Glue` は現在 `UnsupportedCubical` を返し、`replay_smt_cert` は検証済みの規則単位再構築が利用可能になるまで証明書エンベロープと義務ハッシュを検証したうえで `KernelError::UnsupportedSmtCertificate` を返します）。ポータブルな閉証明リプレイ（`verum-native/1` およびオプトインの `verum-native-funext/1`）は `verum_proof` の代入＋NbE 二重チェッカで実行され、厳密なトップレベル定理（`law(j)` で具体化されるメタ専用ランク 2 依存法則仮定 `fn<i: meta X>() -> E(...)` を含む）は `verum_source_proof` を通じてエラボレートされます。
+手書きされたもの、タクティクが生成したもの、あるいは SMT 証明書から生成されたものの別を問わず、すべての証明項は LCF スタイルの信頼カーネルである **`verum_kernel`** に到達します。カーネルは各 `CoreTerm` コンストラクタ — Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom に加え、Diakrisis の ε/α + 様相 + 密着（∫ ⊣ ♭ ⊣ ♯）演算子 — に対応する型付け規則を用いて、宣言された型に対して証明項を再検査します。完全な規則分類では 38 個の名前付きカーネル規則（`proof_tree.rs::full_list()` 内の `KernelRule`）が列挙されています。完全な一覧と正確な強制境界は[信頼カーネル](/ja/docs/architecture/trusted-kernel)を参照してください（名前付き `HComp` と `Glue` は現在 `UnsupportedCubical` を返し、`replay_smt_cert` は検証済みの規則単位再構築が利用可能になるまで証明書エンベロープと義務ハッシュを検証したうえで `Err(KernelError.UnsupportedSmtCertificate)` を返します — SMT 証明書はカーネル内で信頼もリプレイもされません）。ポータブルな閉証明リプレイ（`verum-native/1` およびオプトインの `verum-native-funext/1`）は `verum_proof` の代入＋NbE 二重チェッカで実行され、厳密なトップレベル定理（`law(j)` で具体化されるメタ専用ランク 2 依存法則仮定 `fn<i: meta X>() -> E(...)` を含む）は `verum_source_proof` を通じてエラボレートされます。
 
 これが、タクティクが Verum の信頼計算基盤（TCB）の*外側*に位置する理由です。バグのあるタクティクは、証明項の構築に失敗するか、カーネルが拒否する不正な型付きの項を構築するかのいずれかであり、偽の定理をゲートに通すことはできません。
 
-`@verify(certified)` はさらに、直交する検証手法による交差検証（`verum_smt::backend_switcher` 内の `solve_cross_validate` 経由）を実行し、成功時には証明項とそのフレームワーク公理の依存関係リストを含む `.verum-cert` を出力します。完全な規則セットについては **[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel)** を、仮定された結果が証明書エンベロープにどのように現れるかについては **[フレームワーク公理](/ja/docs/verification/framework-axioms)** を参照してください。
+`@verify(certified)` はさらに、直交する検証手法による交差検証（`verum_smt::backend_switcher` 内の `solve_cross_validate` 経由）とカーネル形成チェックを実行します。閉じたネイティブ証明証明書は `verum check-proof` で再検査される `.vproof` / `verum-native/1` 形式を使用します。なお、`verum export` は `typed-ir` と `owl2-fs` をサポートしており、外部証明支援系形式（Lean、Coq、Agda、Dedukti、Metamath）はファイルを書き出す前に終了コード `106` で拒否します — [証明のエクスポート](./proof-export.md)を参照してください。完全な規則セットについては **[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel)** を、仮定された結果がコーパス全体でどのように監査されるかについては **[フレームワーク公理](/ja/docs/verification/framework-axioms)** を参照してください。
 
 ## 証明付きバイトコード {#proof-carrying-bytecode}
 
@@ -169,8 +169,8 @@ lemma map_length<A, B>(xs: List<A>, f: fn(A) -> B):
 ```verum
 lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
     proof by cases x {
-        case None    => qed
-        case Some(n) => qed
+        case Maybe.None    => qed
+        case Maybe.Some(n) => qed
     }
 }
 ```
@@ -189,16 +189,25 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## タクティクの拡張性 {#tactic-extensibility}
 
-ユーザーは `meta fn` を通じてカスタムタクティクを定義できます（**[メタプログラミング](/ja/docs/language/meta/overview)** を参照）。
+ユーザーは `tactic` 宣言キーワード（`grammar/verum.ebnf` の `tactic_decl`）を用いて、再利用可能なカスタムタクティクを定義できます：
 
 ```verum
-@tactic
-meta fn my_tactic(goal: quote) -> quote { ... }
+tactic ring_then_smt() {
+    first {
+        ring;
+        simp;
+        smt
+    }
+}
 
-theorem foo() -> ... {
-    by my_tactic;
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_then_smt()
 }
 ```
+
+パラメータ化タクティク、コンビネータ代数、メタプログラミングプリミティブ、および標準タクティクライブラリ（`core.proof.tactics`）については、**[タクティク DSL](./tactic-dsl.md)** を参照してください。
 
 ## 関連項目 {#see-also}
 

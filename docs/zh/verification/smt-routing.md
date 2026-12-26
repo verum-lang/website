@@ -4,7 +4,7 @@ title: SMT 路由
 description: "Verum 文档：SMT 路由。"
 locale: "zh"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "287184286f30d7a5"
+canonicalSha256: "5fce98da43f8c77d"
 slug: "/zh/docs/verification/smt-routing"
 ---
 
@@ -61,11 +61,11 @@ Verum 的**能力路由器**根据每项义务所使用的理论对其进行分�
 
 ### `@verify(certified)` —— 组合并行加正交交叉验证 {#verify-certified-portfolio-plus-orthogonal-cross-validation}
 
-运行 `thorough`，并额外使用一种正交技术对生成的证明进行复核。出现分歧将导致硬性构建错误。所得证明项会作为可导出证书（Coq / Lean / Dedukti / Metamath）嵌入 VBC（Verum 字节码）归档中。超时倍率为 3×。
+运行 `thorough`，并额外使用一种正交技术对生成的验证义务进行复核（`solve_cross_validate`）。出现分歧将导致硬性构建错误。闭合的原生证明项通过 `verum check-proof`（`.vproof` / `verum-native/1`）进行检验。请注意，`verum export` 支持 `typed-ir` 与 `owl2-fs`，并会在写入任何输出前拒绝外部证明助手格式（Lean、Coq、Agda、Dedukti、Metamath），以退出码 `106` 退出——参见[证明导出](./proof-export.md)。超时倍率为 3×。
 
 ### `@verify(synthesize)` —— 综合 {#verify-synthesize-synthesis}
 
-将验证义务视为*综合问题*——给定规约，验证器应当生成一个满足规约的项，而不是检查已有的项。路由器会将其分发给配置文件覆盖综合接口的后端。该义务必须至少携带一个 `synth-fun` 声明（通过 `@synth_fun` 或显式构造 `SyGuSProblem`）；缺少目标函数签名的综合请求会被清晰报错拒绝，而不会静默转入可满足性求解。用于不变式生成、空洞填充与策略编写。超时倍率为 5×。
+将验证义务视为*综合问题*——给定规约，验证器应当生成一个满足规约的项，而不是检查已有的项。路由器会将其分发给配置文件覆盖综合接口的后端。该义务必须携带显式的 `SyGuSProblem` 综合目标规约；缺少目标函数签名的综合请求会被清晰报错拒绝，而不会静默转入可满足性求解。用于不变式生成、空洞填充与策略搜索。超时倍率为 5×。
 
 ## 分类机制 {#classification}
 
@@ -83,18 +83,22 @@ Verum 的**能力路由器**根据每项义务所使用的理论对其进行分�
 3. 计算理论并集。
 4. 在能力表中查找 `(theory-set, preference) → backend profile`。
 
-最终路由决策的统计信息可通过 `--report smt` 输出：
+使用 `verum smt-stats`（或 `verum smt-stats --json`）查看聚合路由决策与按理论统计的信息：
 
-```
-profile                obligations   avg-ms   p95-ms   cache-hit
-arith-core                   3,281      12       48     88.2%
-strings + nlra                  502     34      120     76.1%
-portfolio                        47     56      210     50.0%
+```text
+  Strategy dispatch
+    Single-engine routing:     3783  ( 98.8%)
+    Parallel (thorough):         47  (  1.2%)
+    Cross-validated:              0  (  0.0%)
+
+  Per-theory breakdown
+    LIA        3281 goals,  100.0% solved,    12.00 ms avg
+    String      502 goals,   98.4% solved,    34.00 ms avg
 ```
 
 ## 回退机制 {#fallback}
 
-Verum 并不把次选后端视为“退而求其次”，而是视其为**互补的判定过程组合**。不同后端各有擅长：当一个后端在某项义务上返回 `unknown` 时，另一个后端往往有相当大的概率能够判定它（在标准库验证套件上实测如此），反之亦然。回退是自动且透明的——用户从不需要手动指定后端。
+Verum 并不把次选后端视为“退而求其次”，而是视其为**互补的判定过程组合**。不同后端各有擅长：当一个后端在某项义务上返回 `unknown` 时，另一个后端往往能成功判定它，反之亦然。回退是自动且透明的——用户从不需要手动指定后端。
 
 ### 两级路由 {#two-levels-of-routing}
 
@@ -102,11 +106,11 @@ Verum 并不把次选后端视为“退而求其次”，而是视其为**互补
 
 **第 2 级 —— 证明路径消解回退。** 在定理证明流水线内部触发（`proof by auto`、`proof by smt`、策略级 SMT 分发）。流水线首先把目标提交给主后端。遇到 `Unknown` 时，回退机制会将*同一项义务*重新提交给采用不同判定过程的互补后端。结果如下：
 
-- 任意后端返回 `Unsat` → 目标有效；证明项记录是哪一个后端完成了判定。
+- 任意后端返回 `Unsat` → 目标有效；证明记录会标注是哪一个后端配置文件完成了判定。
 - `Sat` → 发现反例，拒绝。
 - 全部返回 `Unknown` → `SmtTimeout`，回落到下一条策略或报告为未证明。
 
-证书消费方（`verum audit --framework-axioms`、LCF 回放、Coq/Lean 导出）都能在每个 `SmtProof` 项上看到后端标签，从而清楚自己依赖了哪一个判定过程的可靠性。
+遥测与信封元数据都会保留作出判定的后端标签，使审计人员能够清楚了解是哪一种判定过程消解了该验证义务。
 
 ### 回退触发条件 {#fallback-triggers}
 
@@ -166,24 +170,22 @@ $ verum smt-stats --reset      # 强制全面重新验证
 
 ## 路由器、内核与 TCB {#the-router-the-kernel-and-the-tcb}
 
-能力路由器只决定分发给*哪个*后端；它并不决定*是否信任*该结果。每一次 SMT 成功都会产生一个 `SmtCertificate`——由证明提取层规范化后的后端无关证明轨迹。内核中的 `replay_smt_cert` 会从该证书重建一个 `CoreTerm` 见证项，且这一重建过程完全运行在可信内核内部。
+能力路由器只决定分发给*哪个*后端；它并不会将求解器结果接纳进最小证明内核。`SmtCertificate` 信封携带不透明的求解器轨迹字节、后端标签、规则标签以及验证义务哈希。在 `verum_kernel` 内部，`replay_smt_cert` 会校验这些信封字段（模式版本、已知后端、非空轨迹、规则标签以及验证义务哈希），随后无条件返回 `Err(KernelError.UnsupportedSmtCertificate)`——SMT 求解器轨迹**不会**由证明内核进行独立重建或信任。
 
-正因如此，路由器分发到的每一个后端都位于 Verum 可信计算基（TCB）**之外**。即使被路由的后端存在缺陷而给出了虚假的 `unsat`，它也无法通过内核的证明回放，因而绝不会接纳错误定理。完整的结构性保证请参阅**[架构 → 可信内核](/zh/docs/architecture/trusted-kernel)**。
+因此，经 SMT 消解的验证义务仍然依赖于所路由的求解器后端及 `verum_smt::translate` 翻译层（`@verify(reliable)` / `@verify(certified)` 下的交叉验证通过要求独立达成一致来缓解单求解器缺陷，而非在内核中回放求解器步骤）。独立的内核准入仅适用于由 `verum check-proof` 与 `verum_proof` 检验的闭合原生证明项（`.vproof` / `verum-native/1`）。完整的信任边界划分请参阅**[架构 → 可信内核](/zh/docs/architecture/trusted-kernel)**。
 
 ## `SolverChoice` 决策接口 {#the-solverchoice-decision-surface}
 
-路由器的裁决是一个带类型的 `SolverChoice` 值。其变体覆盖所有分发结果：
+在内部，`verum_smt::capability_router::SolverChoice` 将每项分发结果分为四类路由：
 
-| 变体 | 路由器何时选择它 |
-|---------|--------------------------|
-| `Primary { confidence, reason }` | 义务匹配某单一主后端即可高效处理的配置文件（例如 LIA、位向量、数组、MaxSMT、插值） |
-| `Complementary { confidence, reason }` | 字符串、FMF、综合、溯因推理、带量词的非线性算术——更适合互补后端的配置文件 |
-| `Portfolio { timeout_ms, tie_breaker }` | 并行启动两个后端，先返回 `unsat` 者胜出；`tie_breaker` 用于对同时返回的结果排序 |
-| `CrossValidate { strictness, ... }` | `@verify(reliable)` 与 `@verify(certified)` —— 两个后端必须独立达成一致，`strictness` 控制严格程度 |
+| 类别 | 路由器何时选择它 |
+|---|---|
+| 单一主后端（`confidence`、`reason`） | 义务匹配主后端即可高效处理的配置文件（LIA、位向量、数组、MaxSMT、插值）。 |
+| 单一互补后端（`confidence`、`reason`） | 字符串、序列、有限模型查找、综合、溯因推理，或更适合互补后端的带量词非线性算术。 |
+| `Portfolio { timeout_ms, tie_breaker }` | 并行运行两个后端，先返回确定性结论者胜出；`tie_breaker`（`TieBreaker`）用于对同时返回的结果排序。 |
+| `CrossValidate { strictness, timeout_ms }` | `@verify(reliable)` 与 `@verify(certified)` —— 两个后端必须依据 `CrossValidationStrictness`（`ResultOnly`、`WithModel` 或 `WithProof`）独立达成一致。 |
 
-`confidence` 字段是一个位于 `[0.0, 1.0]` 区间的标量，会在 `verum smt-stats --explain` 中显示，方便用户了解路由器做出该决策的原因。`reason` 则是自由格式的自然语言解释，会写入审计纪要（audit chronicle）。
-
-`TieBreaker` 与 `CrossValidationStrictness` 会在 `--explain` 输出中枚举；审计门控 `verum smt-stats --routing-protocol` 会按 `SolverChoice` 变体统计分发次数。
+`confidence`（`[0.0, 1.0]`）与 `reason` 字段记录在内部的 `SolverChoice` 结构体上，用于路由诊断和日志输出。在 CLI 中，可使用 `verum smt-stats` 与 `verum smt-stats --json` 查看聚合路由计数（单引擎、并行组合、交叉验证）以及按理论分类的统计信息（使用 `verum smt-stats --reset` 清除）。
 
 ## 通用池之外的专用后端 {#specialised-backends-beyond-the-general-purpose-pool}
 
@@ -227,4 +229,4 @@ $ verum smt-stats --reset      # 强制全面重新验证
 - **[架构 → SMT 集成](/zh/docs/architecture/smt-integration)**
   —— 编译器内部对验证义务的处理方式。
 - **[架构 → 可信内核](/zh/docs/architecture/trusted-kernel)**
-  —— `SmtCertificate` 回放如何将每一个 SMT 后端都隔离在 TCB 之外。
+  —— 将原生证明项检查与 SMT 信封校验（`Err(KernelError.UnsupportedSmtCertificate)`）隔离开的信任边界。

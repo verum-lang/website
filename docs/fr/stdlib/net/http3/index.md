@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.net.h3.error et core.net.http3.qpack sont stables sous l'interpréteur ; les suites parapluie net/h3 et net/http3 sont partielles avec des vérifications AOT ciblées, tandis que les sous-suites granulaires QPACK, priority, frame et push restent non vérifiées."
 locale: "fr"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "a962daa3af252992"
+canonicalSha256: "9dc1c26a7c2e85b8"
 slug: "/fr/docs/stdlib/net/http3"
 ---
 
@@ -28,7 +28,7 @@ continu et WebTransport au-dessus de [`core.net.quic`](/fr/docs/stdlib/net/quic/
 
 ## `core.net.h3` vs `core.net.http3` {#core-net-h3-vs-core-net-http3}
 
-La pile HTTP/3 est scindée en deux espaces de noms coopérants :
+La pile HTTP/3 est scindée en deux espaces de noms coopérants partageant une source de vérité unique pour les constantes filaires et les codes d’erreur :
 
 - **`core.net.h3`** est le **moteur de protocole sans E/S** : trames filaires
   RFC 9114 (`H3Frame`), `H3Settings`, machine à états `H3Connection`,
@@ -44,12 +44,17 @@ La pile HTTP/3 est scindée en deux espaces de noms coopérants :
   `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`,
   `Http3RequestHandle`, `ALPN = "h3"` et les adaptateurs
   `QpackEncoder`/`QpackDecoder` acceptant des valeurs `HeaderField` HTTP/2.
+  Son type de code d’erreur est directement unifié via
+  `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`, et
+  `core.net.http3.frame` puise ses constantes RFC 9114 de type de trame
+  (`FT_*`) et `SETTINGS` (`SETTING_*`) directement depuis `core.net.h3.frame`.
 
 Utilisez `core.net.http3.{Http3Client, Http3Server}` lors de l’ouverture de
 véritables connexions réseau QUIC. Utilisez `core.net.h3.*` directement pour
 piloter un transport personnalisé, effectuer des tests déterministes ou embarquer
 les codecs HTTP/3 et QPACK dans des mandataires et frameworks tels que
-`core.net.weft.{h3, http3}`.
+`core.net.weft.h3` (`WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`)
+et `core.net.weft.http3` (`WeftQuicConfig`, `Http3WeftServer<H>`).
 
 ## Carte des modules {#module-map}
 
@@ -71,7 +76,7 @@ les codecs HTTP/3 et QPACK dans des mandataires et frameworks tels que
 | Erreurs | `core.net.h3.error` | `H3Error`, `H3ErrorCode` (`H3_NO_ERROR` .. `H3_VERSION_FALLBACK`, codes QPACK `0x0200`–`0x0202`) |
 | Client d’exécution QUIC en direct | `core.net.http3.client` | `Http3Client`, `Http3Response` |
 | Serveur d’exécution QUIC en direct | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
-| Adaptateurs d’exécution | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` |
+| Adaptateurs d’exécution | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `H3_SETTINGS_*` (puisés dans `core.net.h3.frame`), `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` (réexportation de `core.net.h3.error.H3ErrorCode`) |
 
 ## Données de requête et de réponse {#request-and-response-data}
 
@@ -122,6 +127,14 @@ lectures de tableaux compactés à travers les flots de contrôle dans la
 conversion Weft.
 :::
 
+## Codes d’erreur et constantes filaires unifiés {#unified-error-codes-and-wire-constants}
+
+`core.net.http3` réutilise directement les définitions protocolaires de
+`core.net.h3` plutôt que de dupliquer les tables filaires :
+
+- **`core.net.http3.error`** : unifie les codes d’erreur via `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`, de sorte que `Http3ErrorCode` et `H3ErrorCode` forment un type identique portant toutes les constantes RFC 9114 §8.1 (`0x0100`–`0x0110`) et RFC 9204 §6 (`0x0200`–`0x0202`) ainsi que `Display`, `Debug`, `PartialEq` et `Eq`.
+- **`core.net.http3.frame`** : monte les constantes de type de trame RFC 9114 (`FT_DATA`, `FT_HEADERS`, `FT_CANCEL_PUSH`, `FT_SETTINGS`, `FT_PUSH_PROMISE`, `FT_GOAWAY`, `FT_MAX_PUSH_ID`) depuis `core.net.h3.frame` pour `H3FrameType.to_u64` et associe directement par alias `H3_SETTINGS_QPACK_MAX_TABLE_CAPACITY`, `H3_SETTINGS_MAX_FIELD_SECTION_SIZE` et `H3_SETTINGS_QPACK_BLOCKED_STREAMS` à `core.net.h3.frame.{SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE, SETTING_QPACK_BLOCKED_STREAMS}`.
+
 ## Réglages de connexion et façades de transport {#connection-settings-and-transport-facades}
 
 - `H3Settings.defaults()` omet `MAX_FIELD_SECTION_SIZE` (`0x06`) ; appelez
@@ -131,7 +144,11 @@ conversion Weft.
 - Dans `core.net.h3`, `H3Server.bind` ouvre un véritable point de terminaison
   UDP (le port `0` attribue un port éphémère, inspecté via `local_addr()`,
   libéré via `close().await`), en répartissant chaque requête achevée vers une
-  fermeture (`run`) ou `H3Handler.serve` (`run_with`). À l’inverse,
+  fermeture (`run`) ou `H3Handler.serve` (`run_with`). Pour les applications
+  Weft, `core.net.weft.h3` enveloppe `H3Server` avec `WeftH3Config` (`server`,
+  `with_max_concurrent_requests`, `with_alpn`, `with_idle_timeout`),
+  `WeftH3Server<H>` (`bind`, `shutdown_token`, `shutdown`, `serve`) et
+  `WeftH3RequestHandler<H>` (implémentant `H3Handler`). À l’inverse,
   `core.net.h3.client.H3Client` câble actuellement une paire de lecture/écriture
   de transport simulée — utilisez **`core.net.http3.Http3Client`** pour les
   E/S client QUIC en direct sur UDP.

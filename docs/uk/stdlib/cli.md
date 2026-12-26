@@ -7,7 +7,7 @@ status_detail: "Модульні тести інтерпретатора пок�
 slug: "/uk/docs/stdlib/cli"
 locale: "uk"
 canonicalId: "stdlib/cli"
-canonicalSha256: "80040f8c1fb4b387"
+canonicalSha256: "690e208b498297eb"
 ---
 
 # `core.cli` — декларативний фреймворк CLI {#core-cli-declarative-cli-framework}
@@ -407,7 +407,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 | Тип | Поля / Варіанти | Примітки |
 | --- | --- | --- |
 | `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` або `verum`), `requires_cogs: List<Text>` (`requires-cogs` або `dependencies`), `extras: Map<Text, Text>`; конструктор `Frontmatter.empty()` | Плоска підмножина ключ/значення та рядкових масивів (не універсальний парсер TOML) |
-| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; метод `to_text(&self) -> Text` | Повертається за відсутності маркерів, некоректних рядків або дублікатів ключів |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; метод `to_text(&self) -> Text` | Реалізує `Display`, `Debug`, `PartialEq` та `Eq`; повертається за відсутності маркерів, некоректних рядків або дублікатів ключів |
 
 ## Інтерактивний хост REPL (`core.cli.repl`) {#interactive-repl-host-core-cli-repl}
 

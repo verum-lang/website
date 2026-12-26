@@ -7,7 +7,7 @@ status_detail: "Відповідність в інтерпретаторі ох�
 slug: "/uk/docs/stdlib/decimal"
 locale: "uk"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "73d43dae17b063d8"
+canonicalSha256: "3c9b874daf73f417"
 ---
 
 # `core.text.numeric` — точна числова арифметика {#core-text-numeric-exact-numeric-arithmetic}
@@ -122,6 +122,10 @@ public type RoundingMode is
     | Truncate;   // безумовне відсікання до нуля
 ```
 
+- `Decimal` реалізує `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` та `Ord` (`Display` записує `to_text()`, `Debug` записує `Decimal(<value>)`, а рівність і впорядкування порівнюють числово через `compare`).
+- `RoundingMode` реалізує `Clone`, `Copy`, `Display`, `Debug`, `PartialEq` та `Eq`.
+- `DecimalError` реалізує `Clone`, `Display`, `Debug`, `PartialEq` та `Eq`.
+
 ### Конструктори, компоненти та предикати {#constructors-components-and-predicates}
 
 | Метод | Сигнатура | Примітки |
@@ -227,6 +231,9 @@ public type BigIntError is
     | DivByZero;
 ```
 
+- `BigInt` реалізує `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` та `Ord` (`Display` записує `to_text()`, `Debug` записує `BigInt(<value>)`, а рівність і впорядкування делегують до `compare`).
+- `BigIntError` реалізує `Clone`, `Display`, `Debug`, `PartialEq` та `Eq`.
+
 ### Огляд API {#api-summary}
 
 | Категорія | Сигнатури | Примітки |
@@ -286,6 +293,9 @@ public type BigDecimalError is
 коефіцієнт `BigInt` необмежений; `mul` і `div` повертають `ScaleOutOfRange`
 лише тоді, коли результуючий масштаб перевищує `MAX_SCALE_BIG`.
 
+- `BigDecimal` реалізує `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` та `Ord` (`Display` записує `to_text()`, `Debug` записує `BigDecimal(<value>)`, а рівність і впорядкування порівнюють числово між масштабами через `compare`).
+- `BigDecimalError` реалізує `Clone`, `Display`, `Debug`, `PartialEq` та `Eq`.
+
 ### Огляд API {#api-summary-1}
 
 | Категорія | Сигнатури | Примітки |
@@ -320,6 +330,9 @@ public type RationalError is
     | ParseInvalidShape { public reason: Text }
     | ParseInvalidChar  { public byte_offset: Int, public byte: Int };
 ```
+
+- `Rational` реалізує `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` та `Ord` (`Display` записує `to_text()`, `Debug` записує `Rational(<value>)`, а рівність і впорядкування делегують до `compare`).
+- `RationalError` реалізує `Clone`, `Display`, `Debug`, `PartialEq` та `Eq`.
 
 ### Огляд API {#api-summary-2}
 
@@ -362,6 +375,8 @@ public type ModularError is
     | NotQuadraticResidue { reason: Text }
     | NotPrime            { reason: Text };
 ```
+
+`ModularError` реалізує `Clone`, `Display`, `Debug`, `PartialEq` та `Eq`.
 
 ### Функції {#functions}
 
@@ -413,6 +428,25 @@ fn modular_example() {
     assert(is_probable_prime(&BigInt.from_int(1_000_000_007), &witnesses));
 }
 ```
+
+---
+
+## Реалізації стандартних протоколів {#standard-protocol-implementations}
+
+Кожен числовий тип значень і тип помилки в `core.text.numeric` реалізує стандартні протоколи форматування, клонування та рівності (з `Ord` на всіх упорядкованих числових значеннях і `Copy` на стекових типах):
+
+| Тип | Реалізовані протоколи | Примітки |
+|---|---|---|
+| `Decimal` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `PartialEq`/`Eq`/`Ord` порівнюють числово між масштабами через `compare`; `Display` записує `to_text()`, `Debug` записує `Decimal(<value>)` |
+| `RoundingMode` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` | `Display` і `Debug` записують назву варіанта (`HalfEven`, `HalfUp`, `HalfDown`, `Truncate`) |
+| `BigInt` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Спирається на `List<Int>` у купі (не `Copy`); `Display` записує `to_text()`, `Debug` записує `BigInt(<value>)` |
+| `BigDecimal` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Спирається на `BigInt` (не `Copy`); `PartialEq`/`Eq`/`Ord` порівнюють числово між масштабами через `compare` |
+| `Rational` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Спирається на `BigInt` (не `Copy`); `Display` записує `to_text()`, `Debug` записує `Rational(<value>)` |
+| `DecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Структурна рівність за варіантами та полями |
+| `BigIntError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Структурна рівність за варіантами та полями |
+| `BigDecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Структурна рівність за варіантами та полями |
+| `RationalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Структурна рівність за варіантами та полями |
+| `ModularError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Структурна рівність за варіантами та полями |
 
 ---
 

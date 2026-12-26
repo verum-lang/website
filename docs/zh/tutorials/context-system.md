@@ -4,7 +4,7 @@ title: "上下文系统（依赖注入）"
 description: "将充斥隐式全局状态的杂乱函数逐步重构为清晰、可测试、由上下文驱动的代码。"
 locale: "zh"
 canonicalId: "tutorials/context-system"
-canonicalSha256: "0562196155480661"
+canonicalSha256: "14a76e5bba3724dd"
 slug: "/zh/docs/tutorials/context-system"
 ---
 
@@ -35,7 +35,7 @@ fn order_total(order_id: Int) -> Float {
     let order = db.find_order(order_id).unwrap();
     let mut total = 0.0;
     for item in &order.items {
-        total = total + item.price * item.quantity.to_f64();
+        total = total + item.price * item.quantity.to_float();
     }
     logger.info(f"order {order_id} total = {total}");
     total
@@ -51,18 +51,41 @@ fn order_total(order_id: Int) -> Float {
 
 下面我们来逐一解决这些问题。
 
-## 第 1 步 — 识别依赖 {#step-1-identify-the-dependencies}
+## 第 1 步 — 定义领域类型与依赖 {#step-1-define-the-domain-types-and-dependencies}
 
-将 `Logger` 和 `Database` 声明为上下文协议，以便应用程序为它们分别提供具体实现（等价写法 `context type Logger is protocol { ... };` 具有完全相同的语义）。注意，`core.context.standard` 已经内置了通用的 `Logger` 与 `Database` 上下文；这里我们为 `Order` 记录定义领域专用的上下文协议。
+首先定义在整个应用中共享的领域记录与错误类型：
 
 ```verum
-context protocol Logger {
+// src/lib.vr
+@derive(Clone, Debug)
+public type Item is {
+    price:    Float,
+    quantity: Int,
+};
+
+@derive(Clone, Debug)
+public type Order is {
+    id:    Int,
+    items: List<Item>,
+};
+
+@derive(Debug)
+public type DbError is ConnectionLost | WriteFailed(Text);
+
+@derive(Debug)
+public type Error is OrderNotFound(Int) | Database(DbError);
+```
+
+现在将 `Logger` 和 `Database` 声明为上下文协议，以便应用程序为它们分别提供具体实现（等价写法 `context type Logger is protocol { ... };` 具有完全相同的语义）。注意，`core.context.standard` 已经内置了通用的 `Logger` 与 `Database` 上下文；这里我们为 `Order` 记录定义领域专用的上下文协议。
+
+```verum
+public context protocol Logger {
     fn info(&self, msg: Text);
     fn warn(&self, msg: Text);
     fn error(&self, msg: Text);
 }
 
-context protocol Database {
+public context protocol Database {
     fn find_order(&self, id: Int) -> Maybe<Order>;
     fn save(&self, order: &Order) -> Result<(), DbError>;
 }
@@ -73,7 +96,7 @@ context protocol Database {
 ## 第 2 步 — 在函数签名中声明依赖 {#step-2-declare-the-dependencies-in-the-signature}
 
 ```verum
-fn order_total(order_id: Int) -> Result<Float, Error>
+public fn order_total(order_id: Int) -> Result<Float, Error>
     using [Database, Logger]
 {
     Logger.info(f"computing total for order {order_id}");
@@ -81,7 +104,7 @@ fn order_total(order_id: Int) -> Result<Float, Error>
         .ok_or(Error.OrderNotFound(order_id))?;
     let mut total = 0.0;
     for item in &order.items {
-        total = total + item.price * item.quantity.to_f64();
+        total = total + item.price * item.quantity.to_float();
     }
     Logger.info(f"order {order_id} total = {total}");
     Result.Ok(total)
@@ -98,7 +121,7 @@ fn order_total(order_id: Int) -> Result<Float, Error>
 mount core.base.memory.Shared;
 mount core.sync.mutex.Mutex;
 
-type ConsoleLogger is { prefix: Text };
+public type ConsoleLogger is { prefix: Text };
 
 implement Logger for ConsoleLogger {
     fn info(&self, msg: Text) {
@@ -112,12 +135,12 @@ implement Logger for ConsoleLogger {
     }
 }
 
-type MemoryDatabase is {
+public type MemoryDatabase is {
     orders: Shared<Mutex<Map<Int, Order>>>,
 };
 
 implement MemoryDatabase {
-    fn seeded_with(orders: List<Order>) -> MemoryDatabase {
+    public fn seeded_with(orders: List<Order>) -> MemoryDatabase {
         let mut map: Map<Int, Order> = Map.new();
         for order in orders {
             map.insert(order.id, order);
@@ -160,7 +183,7 @@ fn main() {
             Database = db {
         match order_total(42) {
             Result.Ok(total) => print(f"total: {total}"),
-            Result.Err(e)    => print(f"error: {e}"),
+            Result.Err(e)    => print(f"error: {e:?}"),
         }
     }
 }
@@ -246,17 +269,32 @@ fn sum(xs: &List<Int>) -> Int using [!IO] {
 借助编译期特性标志按需启用依赖：
 
 ```verum
+type Data  is { key: Text };
+type Value is { body: Text };
+
+context protocol QueryStore {
+    fn query(&self, x: &Data) -> Value;
+}
+
+context protocol Cache {
+    fn get(&self, key: &Text) -> Maybe<Value>;
+}
+
+context protocol Metrics {
+    fn increment(&self, name: &Text);
+}
+
 fn fast_path(x: &Data) -> Value
-    using [Database,
+    using [QueryStore,
            Cache if cfg.cache,
            Metrics if cfg.metrics]
 {
     if cfg.cache {
-        if let Maybe.Some(v) = Cache.get(x.key) { return v; }
+        if let Maybe.Some(v) = Cache.get(&x.key) { return v; }
     }
-    let result = Database.query(x);
+    let result = QueryStore.query(x);
     if cfg.metrics {
-        Metrics.increment("db_hits");
+        Metrics.increment(&"db_hits");
     }
     result
 }

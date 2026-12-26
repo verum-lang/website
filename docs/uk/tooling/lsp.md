@@ -4,7 +4,7 @@ title: LSP
 description: "Language Server Protocol 3.17 — діагностика, автодоповнення, підказки при наведенні, контрприклади уточнень, підказки CBGR."
 locale: "uk"
 canonicalId: "tooling/lsp"
-canonicalSha256: "46f5e4da64985a4c"
+canonicalSha256: "cd6d86c966da07cc"
 slug: "/uk/docs/tooling/lsp"
 ---
 
@@ -219,16 +219,16 @@ space_around_arrow = true
 - Розрізняє **невикористані** / змінені / переміщені змінні.
 - Інакше забарвлює **посилання з повноваженнями**.
 - Позначає **верифіковані** й неверифіковані шляхи виконання коду.
-- Різне затінення для **чистих** функцій і функцій із побічними діями.
+- Різне затінення для **чистих** функцій і функцій, що використовують контексти або мають побічні дії.
 
 ## Налаштування {#configuration}
 
 Сервер враховує кожен параметр конфігурації, який клієнт надсилає через
 `initializationOptions` (під час запуску) **та** через
-`workspace/didChangeConfiguration` (наживо, без перезапуску). Розширення VS Code
-безпосередньо пов'язує ці ключі з налаштуваннями `verum.lsp.*` / `verum.cbgr.*` /
-`verum.verification.*` / `verum.lint.*` / `verum.fmt.*` — відредагуйте
-`settings.json`, і сервер підхопить зміни на льоту.
+`workspace/didChangeConfiguration` (наживо, без перезапуску). Вкладені
+об'єкти `{ "verum": { "lsp": {...}, "cbgr": {...}, "verification": {...}, "lint": {...}, "fmt": {...} } }`,
+що передаються через `workspace/didChangeConfiguration`, розгортаються на ті
+самі ключі `LspConfig`, наведені нижче.
 
 ### Ключі `initializationOptions` {#initializationoptions-keys}
 
@@ -239,7 +239,7 @@ space_around_arrow = true
 | `showCounterexamples` | bool | `true` | Включати конкретні контрприклади в діагностику. |
 | `maxCounterexampleTraces` | int | `5` | Обмеження на кількість кроків трасування виконання у контрприкладі. |
 | `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | Незалежна від розв'язувача стратегія верифікації для валідації уточнень під курсором (`"disabled"` вимикає запити воркера й повертає `unknown`). |
-| `verificationTimeout` | int (мс) | `50` | Таймаут верифікації на один запит для живої валідації під курсором. |
+| `verificationTimeout` | int (мс) | `50` | Таймаут верифікації на один запит для живої валідації під курсором (також приймає псевдонім `smtTimeout`). |
 | `cacheValidationResults` | bool | `true` | Кешувати запити верифікації, щоб незмінені уточнення не запускалися повторно. |
 | `cacheTtlSeconds` | int | `300` | Час життя запису в кеші (TTL). |
 | `cacheMaxEntries` | int | `1000` | Місткість кешу. При зменшенні найстаріші записи витісняються. |
@@ -247,11 +247,12 @@ space_around_arrow = true
 | `cbgrShowOptimizationHints` | bool | `false` | Опційні вбудовані підказки CBGR (значки `0ns` / `~1.5ns`). |
 | `verificationShowCostWarnings` | bool | `true` | Публікувати діагностику, коли функція повільно верифікується. |
 | `verificationSlowThresholdMs` | int | `5000` | Поріг, вище якого функція вважається «повільною». |
-| `lint.enabled` | bool | `true` | Запускати `verum lint` для збережених документів під час публікації діагностики. |
-| `lint.profile` | string \| null | `null` | Необов'язковий параметр `--profile NAME`, що передається до `verum lint`. |
-| `lint.binary` | string \| null | `null` | Явний шлях до бінарника `verum` для лінтингу (`null` шукає в `PATH`). |
-| `fmt.enabled` | bool | `true` | Спрямовувати `textDocument/formatting` через `verum fmt` (`false` перемикається на вбудований у LSP форматувальник). |
-| `fmt.binary` | string \| null | `null` | Явний шлях до бінарника `verum` для форматування (`null` шукає в `PATH`). |
+| `lint.enabled` | bool | `true` | Запускати `verum lint` для збережених документів під час публікації діагностики (плоский псевдонім: `lintEnabled`). |
+| `lint.profile` | string \| null | `null` | Необов'язковий параметр `--profile NAME`, що передається до `verum lint` (плоский псевдонім: `lintProfile`). |
+| `lint.binary` | string \| null | `null` | Явний шлях до бінарника `verum` для лінтингу (`null` шукає в `PATH`; плоский псевдонім: `lintBinary`). |
+| `fmt.enabled` | bool | `true` | Спрямовувати `textDocument/formatting` через `verum fmt` (`false` перемикається на вбудований у LSP форматувальник; плоский псевдонім: `fmtEnabled`). |
+| `fmt.binary` | string \| null | `null` | Явний шлях до бінарника `verum` для форматування (`null` шукає в `PATH`; плоский псевдонім: `fmtBinary`). |
+| `libraryRoots` | Record\<string, string\> | `{}` | Необов'язкова карта запуску від імені кога до абсолютного кореневого каталогу вихідного коду для вихідних бібліотек. |
 
 Сервер застосовує ці ключі один раз під час `initialize` і повторно застосовує їх
 щоразу, коли отримує `workspace/didChangeConfiguration`. Кеш
@@ -262,6 +263,10 @@ space_around_arrow = true
 
 ### Перевизначення з боку редактора (VS Code) {#editor-side-overrides-vs-code}
 
+Розширення VS Code додає ці налаштування `verum.*` у `settings.json` і
+передає ключі, призначені для сервера, під час запуску та при живих змінах
+конфігурації:
+
 ```json
 {
   "verum.lsp.serverPath": "verum",
@@ -269,22 +274,25 @@ space_around_arrow = true
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.verificationEngine": "auto",
-  "verum.lsp.verificationTimeout": 50,
+  "verum.lsp.smtTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000,
-  "verum.lint.enabled": true,
-  "verum.lint.profile": null,
-  "verum.lint.binary": null,
-  "verum.fmt.enabled": true,
-  "verum.fmt.binary": null
+  "verum.verification.slowThresholdMs": 5000
 }
 ```
+
+:::note{title="Схема VS Code проти повних параметрів ініціалізації LSP"}
+`verum.lsp.smtTimeout` передається як `smtTimeout` (який `verum lsp` приймає
+поряд із `verificationTimeout`). Додаткові серверні ключі
+`verificationEngine`, `verificationTimeout`, `lint.*`, `fmt.*` і `libraryRoots`
+приймаються `verum lsp` безпосередньо через `initializationOptions` LSP
+(наприклад, у Neovim або власних клієнтах LSP), а не оголошуються як
+налаштування в маніфесті розширення VS Code.
+:::
 
 
 ### Архітектура користувацьких методів JSON-RPC `verum/*` {#custom-verum-json-rpc-methods-architecture}
@@ -334,18 +342,18 @@ code --install-extension MaximSereda.verum-vscode
 
 ```lua
 require('lspconfig').verum.setup{
-  cmd = {'verum', 'lsp'},
-  filetypes = {'verum'},
-  root_dir = require('lspconfig.util').root_pattern('verum.toml'),
-  settings = {
-    verum = {
-      verify = { strategy = "static" },
-      inlayHints = {
-        refinements = true,
-        cbgr = true,
-        contexts = true,
-      },
-    },
+  cmd = { 'verum', 'lsp' },
+  filetypes = { 'verum' },
+  root_dir = require('lspconfig.util').root_pattern('Verum.toml', 'verum.toml'),
+  init_options = {
+    enableRefinementValidation = true,
+    validationMode = 'quick',
+    verificationEngine = 'auto',
+    verificationTimeout = 50,
+    showCounterexamples = true,
+    cbgrShowOptimizationHints = false,
+    lint = { enabled = true },
+    fmt = { enabled = true },
   },
 }
 

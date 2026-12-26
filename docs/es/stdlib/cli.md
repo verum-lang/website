@@ -7,7 +7,7 @@ status_detail: "Las pruebas unitarias del intérprete cubren ExitCode, ParseErro
 slug: "/es/docs/stdlib/cli"
 locale: "es"
 canonicalId: "stdlib/cli"
-canonicalSha256: "80040f8c1fb4b387"
+canonicalSha256: "690e208b498297eb"
 ---
 
 # `core.cli` — marco declarativo de CLI {#core-cli-declarative-cli-framework}
@@ -379,7 +379,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 | Tipo | Campos / Variantes | Notas |
 | --- | --- | --- |
 | `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` o `verum`), `requires_cogs: List<Text>` (`requires-cogs` o `dependencies`), `extras: Map<Text, Text>`; constructor `Frontmatter.empty()` | Subconjunto plano de clave/valor y arreglos de cadenas (no es un analizador TOML general) |
-| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; método `to_text(&self) -> Text` | Se devuelve ante marcadores ausentes, líneas malformadas o claves duplicadas |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; método `to_text(&self) -> Text` | Implementa `Display`, `Debug`, `PartialEq` y `Eq`; se devuelve ante marcadores ausentes, líneas malformadas o claves duplicadas |
 
 ## Anfitrión REPL interactivo (`core.cli.repl`) {#interactive-repl-host-core-cli-repl}
 

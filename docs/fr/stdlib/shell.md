@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — scripts shell typés"
 description: "Framework de scripts shell typés de Verum — littéraux ShellCommand sh#\"...\", Executor avec tentatives/délai/annulation, composition Pipeline et Transducer, DSL GitCmd/DockerCmd/KubectlCmd, descripteurs de fichiers et verrous gérés par CBGR, utilitaires intégrés purs, outils textuels, invites, progression, signaux et utilitaires de script."
 status: regression-only
-status_detail: "Les tests de conformité de l'interpréteur couvrent ShellResult/ShellError et l'échappement ShellFlavour. Les utilitaires intégrés, l'exécuteur, les tâches, le streaming, les outils textuels et les DSL portent des suites non vérifiées, et la répartition par injection de dépendances de ShellContext dans exec n'est pas encore câblée."
+status_detail: "Les tests de conformité de l'interpréteur couvrent ShellResult/ShellError et l'échappement ShellFlavour. Les utilitaires intégrés, l'exécuteur, les tâches, le streaming, les outils textuels et les DSL portent des suites non vérifiées ; la répartition par injection de dépendances de portée de ShellContext est câblée dans core.shell.exec, ShellCommand et Executor."
 slug: "/fr/docs/stdlib/shell"
 locale: "fr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "dbce575950f883dd"
+canonicalSha256: "8c640ee273bc4754"
 ---
 
 # `core.shell` — scripts shell typés {#core-shell-typed-shell-scripting}
@@ -56,11 +56,11 @@ async fn main() -> Result<(), ShellError> {
 | Sous-module | Exportations principales |
 | --- | --- |
 | `core.shell.command` | `ShellCommand` (le type valeur des littéraux `sh#"..."`) |
-| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel` |
+| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
 | `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
-| `core.shell.context` | `ShellContext`, `MockLayer`, `MockResponse`, `cd`, `set_env`, `cwd` |
+| `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
 | `core.shell.pipeline` | `Pipeline<A, B>`, `PipelineStage`, `pipeline` |
 | `core.shell.transducer` | `mapping`, `filtering`, `taking`, `dropping`, `taking_while`, `dropping_while`, `dedup_consecutive`, `flat_mapping`, `tap`, `compose`, `compose3`, `identity`, `list_appender`, `counter`, `drain`, `transduce_list`, `transduce_into`, `transduce_stateful` (ainsi que `Reducer`, `ReduceResult`, `Transducer`, `StatefulTransducer` depuis `core.base.iterator`) |
@@ -84,13 +84,17 @@ async fn main() -> Result<(), ShellError> {
 
 ### Fonctions centrales d'exécution {#core-executor-functions}
 
+Les répartiteurs standard résolvent le `ShellContext` actif depuis la pile de
+contextes de portée (`current_shell_context()`) ; leurs homologues `*_in`
+acceptent un `&ShellContext` explicite sans modifier l'état ambiant :
+
 | Fonction | Type de retour | Comportement |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | Exécute le texte de commande via `<shell> -c` ; capture stdout, stderr et le statut de sortie. Les erreurs de répartition produisent un résultat synthétique avec le code de sortie `255`. |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Exécute le texte de commande via `<shell> -c` ; fait remonter les erreurs de répartition sous forme de `Result.Err`. Un processus enfant terminé conserve son statut de sortie (appelez `.ok()?` pour rejeter les codes de sortie non nuls). |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Exécution directe passant `args: List<Text>` sans interprétation shell. |
-| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | Exécution shell annulable ; envoie `SIGTERM` puis, après `grace` (`0` utilise 5 s par défaut), envoie `SIGKILL`. |
-| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Exécution directe annulable avec une fenêtre de grâce d'arrêt identique. |
+| `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | Exécute le texte de commande via `<shell> -c` ; capture stdout, stderr et le statut de sortie. Les erreurs de répartition produisent un résultat synthétique avec le code de sortie `255`. |
+| `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | Exécute le texte de commande via `<shell> -c` ; fait remonter les erreurs de répartition sous forme de `Result.Err`. Un processus enfant terminé conserve son statut de sortie (appelez `.ok()?` pour rejeter les codes de sortie non nuls). |
+| `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | Exécution directe passant `args: List<Text>` sans interprétation shell. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Exécution shell annulable ; envoie `SIGTERM` puis, après `grace` (`0` utilise 5 s par défaut), envoie `SIGKILL`. |
+| `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Exécution directe annulable avec une fenêtre de grâce d'arrêt identique. |
 
 ### `ShellResult` et `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
@@ -101,8 +105,9 @@ est optionnel) : `.stdout()`, `.text()` (rogne les espaces), `.lines()`,
 `ShellError.NonZeroExit`) et `IntoIterator` sur les lignes de stdout.
 
 Chaque variante de `ShellError` expose un champ public `command: Text` (également
-lisible via `.command(&self) -> &Text`) et implémente `Display`, `Debug`, `Clone`
-et `Send` :
+lisible via `.command(&self) -> &Text`) et implémente `Display`, `Debug`, `Clone`,
+`PartialEq`, `Eq` et `Send` (`NonZeroExit` compare `command`, `status.code()` et
+`stderr`) :
 
 | Variante `ShellError` | Champs publics supplémentaires |
 | --- | --- |
@@ -132,8 +137,10 @@ d'un bloc `unsafe`.
 | --- | --- | --- |
 | `new` | `fn(text: Text) -> ShellCommand` | Encapsule un texte de commande déjà échappé |
 | `as_text` | `fn(&self) -> &Text` | Emprunte le texte de commande capturé pour les diagnostics |
-| `run` | `async fn(&self) -> ShellResult` | Exécute via `sh` |
-| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | Exécute via `sh_check` |
+| `run` | `async fn(&self) -> ShellResult` | Exécute via `sh` sous le `ShellContext` actif |
+| `run_in` | `async fn(&self, ctx: &ShellContext) -> ShellResult` | Exécute via `sh_in` sous un `ShellContext` explicite |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | Exécute via `sh_check` sous le `ShellContext` actif |
+| `run_check_in` | `async fn(&self, ctx: &ShellContext) -> Result<ShellResult, ShellError>` | Exécute via `sh_check_in` sous un `ShellContext` explicite |
 | `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | Exécute via `sh_with_cancel` |
 | `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | Annule après `after` avec une grâce de 5 s |
 | `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | Générateur asynchrone produisant les lignes de stdout |
@@ -145,12 +152,16 @@ d'un bloc `unsafe`.
 ### `Executor` et reprises (`core.shell.executor`) {#executor-and-retries-core-shell-executor}
 
 `Executor` est un constructeur immuable (`new`, `with_timeout`, `with_retry`,
-`with_cancel`, `with_grace`, `sh`, `run`, `run_idempotent`). Sans politique de
-reprise, `Executor.sh` et `Executor.run` renvoient le statut du processus enfant
-terminé, y compris les codes de sortie non nuls. Avec `with_retry(policy)`, les
-sorties non nulles sont converties en `ShellError.NonZeroExit` et passées à
-`policy.retry_on` tant qu'il reste des tentatives (`max_attempts` inclut la
-tentative initiale).
+`with_cancel`, `with_context`, `with_grace`, `sh`, `run`, `run_idempotent`).
+Appeler `with_context(ctx: ShellContext)` lie une surcharge explicite de
+`ShellContext` afin que `Executor.sh` et `Executor.run` passent par
+`sh_with_cancel_in` / `run_with_cancel_in` sans consulter ni faire muter la pile
+ambiante ; lorsqu'il est omis, `Executor` lit la pile active de `ShellContext`.
+Sans politique de reprise, `Executor.sh` et `Executor.run` renvoient le statut
+du processus enfant terminé, y compris les codes de sortie non nuls. Avec
+`with_retry(policy)`, les sorties non nulles sont converties en
+`ShellError.NonZeroExit` et passées à `policy.retry_on` tant qu'il reste des
+tentatives (`max_attempts` inclut la tentative initiale).
 
 Constructeurs de `ShellRetryPolicy` : `simple(max)` (gigue complète
 exponentielle de 1 s à 30 s, réessaie tout sauf `PermissionDenied`),
@@ -385,7 +396,7 @@ partage par comptage de références entre tâches asynchrones.
 
 ## Contexte, permissions et `MockLayer` (`context`, `permissions`) {#context-permissions-and-mocklayer-context-permissions}
 
-### `ShellContext` et utilitaires libres (`core.shell.context`) {#shellcontext-and-free-helpers-core-shell-context}
+### `ShellContext`, pile DI de portée et utilitaires libres (`core.shell.context`) {#shellcontext-scoped-di-stack-and-free-helpers-core-shell-context}
 
 `ShellContext` encapsule le répertoire de travail, les surcharges additives
 d'environnement, le dialecte de shell, le binaire shell, `PermissionSet`, un
@@ -401,15 +412,54 @@ d'environnement, le dialecte de shell, le binaire shell, `PermissionSet`, un
   `shell_command_flag() -> Text`.
 - **Utilitaires libres :** `cwd() -> Maybe<Text>`,
   `cd(path: &Text) -> ShellContext`,
-  `set_env(key: &Text, value: &Text) -> ShellContext`.
+  `set_env(key: &Text, value: &Text) -> ShellContext` — chacun lit le
+  `ShellContext` actif via `current_shell_context()` et dérive une copie mise à
+  jour sans faire muter l'état global du processus.
 
-:::note{title="Câblage actuel d'exécution de ShellContext"}
-`core.shell.exec` résout actuellement son contexte en appelant
-`ShellContext.default()` en interne, et `cd` / `set_env` / `cwd` construisent
-également à partir de `ShellContext.default()`. Une portée personnalisée
-`provide ShellContext = ctx;` n'intercepte pas encore `sh()`, `sh_check()` ou
-`run()`.
-:::
+`core.shell.context` maintient une pile de `ShellContext` de portée sûre vis-à-vis
+des fils, protégée par `Mutex`, consultée par `sh`, `sh_check`, `run`,
+`sh_with_cancel`, `run_with_cancel`, `ShellCommand.{run, run_check}`, `Executor`
+(lorsque `.with_context(...)` n'est pas défini) et `cwd` / `cd` / `set_env` :
+
+| Fonction / Type | Signature | Comportement |
+| --- | --- | --- |
+| `current_shell_context` | `fn() -> ShellContext` | Renvoie un clone instantané du `ShellContext` au sommet, en se repliant sur `ShellContext.default()` lorsque la pile est vide |
+| `push_shell_context` | `fn(ctx: ShellContext)` | Empile `ctx` comme `ShellContext` actif |
+| `pop_shell_context` | `fn() -> Maybe<ShellContext>` | Dépile et renvoie le `ShellContext` empilé le plus récemment, s'il y en a un |
+| `set_shell_context` | `fn(ctx: ShellContext)` | Remplace le `ShellContext` actif au sommet de la pile (ou l'empile lorsqu'elle est vide) |
+| `reset_shell_context` | `fn()` | Efface tous les cadres installés, restaurant `ShellContext.default()` |
+| `ShellContextGuard` | `affine` ; `enter(ctx) -> ShellContextGuard`, `release(mut self)` | Garde RAII qui empile `ctx` à l'entrée et le dépile automatiquement à `Drop` (ou plus tôt via `release()`) |
+| `with_shell_context<R>` | `fn(ctx: ShellContext, body: fn() -> R) -> R` | Exécute `body` dans `ShellContextGuard.enter(ctx)`, en restaurant le contexte précédent au retour ou lors du déroulement de pile |
+
+Pour les tâches asynchrones concurrentes nécessitant une isolation par tâche
+sans toucher à la pile ambiante du processus, passez `&ctx` explicitement avec
+`sh_in`, `sh_check_in`, `run_in`, `sh_with_cancel_in`, `run_with_cancel_in`,
+`ShellCommand.{run_in, run_check_in}` ou `Executor.new().with_context(ctx)`.
+
+```verum
+mount core.shell.{
+    ShellContext, ShellContextGuard, with_shell_context,
+    cd, cwd, sh_check, sh_check_in, Executor, ShellError,
+};
+
+async fn run_in_subdir() -> Result<(), ShellError> {
+    // Installation RAII de portée sur la pile ShellContext active :
+    {
+        let _guard = ShellContextGuard.enter(cd(&"/tmp").with_env("APP_ENV", "ci"));
+        let _dir = cwd();
+        let _out = sh_check(&"pwd").await?.ok()?;
+    } // ShellContext précédent restauré ici
+
+    // Contexte explicite par appel (isolé par tâche, sans mutation de la pile ambiante) :
+    let ctx = ShellContext.at("/tmp").with_dry_run(true);
+    let _dry = sh_check_in(&ctx, &"rm -rf build").await?;
+    let _exec = Executor.new().with_context(ctx).sh(&"echo ok").await?;
+
+    // Utilitaire synchrone de portée :
+    let _synced_cwd = with_shell_context(ShellContext.at("/tmp"), || cwd());
+    Result.Ok(())
+}
+```
 
 ### Permissions shell (`core.shell.permissions`) {#shell-permissions-core-shell-permissions}
 
@@ -450,28 +500,37 @@ l'aide de `MockResponse.success(pattern, stdout)` et
 `MockResponse.failure(pattern, stderr, code)` :
 
 ```verum
-mount core.shell.context.{ShellContext, MockResponse};
+mount core.shell.{
+    ShellContext, ShellContextGuard, MockResponse,
+    sh_check, sh_check_in, ShellError,
+};
 
-let ctx = ShellContext.mock([
-    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
-    MockResponse.success("docker ps", ""),
-]);
+async fn test_deploy_commands() -> Result<(), ShellError> {
+    let ctx = ShellContext.mock([
+        MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+        MockResponse.success("docker ps", ""),
+    ]);
+
+    // Répartition avec contexte explicite (aucun sous-processus lancé) :
+    let status = sh_check_in(&ctx, &"git status").await?.ok()?;
+    assert(status.stdout().contains("On branch main"));
+
+    // Ou installation sur la pile ambiante de portée pour que les utilitaires imbriqués héritent du mock :
+    let _guard = ShellContextGuard.enter(ctx);
+    let ps = sh_check(&"docker ps").await?.ok()?;
+    assert(ps.is_empty());
+    Result.Ok(())
+}
 ```
 
 `MockLayer.new(responses)` est strict (`strict_no_match = true`, levant
 `ShellError.SpawnFailed` sur les commandes non appariées) ;
 `MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` laisse passer
 en cas d'absence de correspondance. L'appariement vérifie d'abord la commande
-exacte, puis l'inclusion comme sous-chaîne, puis le joker `"*"` ;
-`recorded_calls()` renvoie le journal des commandes réparties.
-
-:::caution{title="Pas encore câblé au système de contextes"}
-Comme `core.shell.exec` résout actuellement `ShellContext.default()` en interne,
-`provide ShellContext = ctx;` n'intercepte pas encore `sh()` ou `sh_check()`.
-En attendant le câblage de la répartition par contexte, construisez et
-invoquez `MockLayer.dispatch(&cmd)` explicitement dans les tests, et inspectez
-les résultats via les accesseurs de `ShellResult`.
-:::
+exacte, puis l'inclusion comme sous-chaîne, puis le joker `"*"`. Lorsque vous
+pilotez un `MockLayer` directement dans des tests unitaires via
+`mock.dispatch(&cmd)`, `mock.recorded_calls()` renvoie le journal des commandes
+réparties.
 
 ## Tâches d'arrière-plan et streaming (`jobs`, `stream`) {#background-jobs-and-streaming-jobs-stream}
 

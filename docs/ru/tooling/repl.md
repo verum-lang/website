@@ -4,7 +4,7 @@ title: "REPL"
 description: "Интерактивная терминальная сессия Verum на базе полного проверщика типов, стандартной библиотеки, прелюдии скриптов и интерпретатора VBC."
 locale: "ru"
 canonicalId: "tooling/repl"
-canonicalSha256: "e7680187e7a8fb18"
+canonicalSha256: "ee0fbedc8fa10176"
 slug: "/ru/docs/tooling/repl"
 ---
 
@@ -75,12 +75,36 @@ Goodbye!
 
 Успешное выполнение в REPL подтверждает поведение в рантайме, но не является формальным доказательством. Используйте [CLI-верификацию](../verification/gradual-verification.md) для формальной проверки контрактов функций.
 
+## Параметры CLI и переопределения возможностей языка {#cli-options-and-language-feature-overrides}
+
+```bash
+verum repl [--preload FILE] [--skip-verify] [LANGUAGE_FEATURE_FLAGS...]
+```
+
+| Флаг | Эффект |
+| --- | --- |
+| `--preload FILE` | Разобрать, проверить и загрузить объявления из `FILE` перед показом первого приглашения. |
+| `--skip-verify` | Запустить сессию в режиме верификации во время выполнения вместо автоматического режима верификации, пропуская статическое закрытие доказательств для более быстрой интерактивной итерации. |
+| `--tier interpret\|aot\|check` | Переопределить `[codegen].tier`. |
+| `--cbgr managed\|checked\|mixed\|unsafe` | Переопределить `[runtime].cbgr_mode`. |
+| `--scheduler single_threaded\|multi_threaded\|work_stealing` | Переопределить `[runtime].async_scheduler`. |
+| `--gpu` / `--no-gpu`, `--gpu-backend metal\|cuda\|rocm\|vulkan\|auto` | Переключить генерацию кода для GPU и выбор бэкенда. |
+| `--no-refinement`, `--no-cubical`, `--no-dependent`, `--universe-poly` | Переключить флаги возможностей системы типов (`[types]`). |
+| `--no-unsafe`, `--capabilities`, `--mls public\|secret\|top_secret` | Переопределить ограничения безопасности (`[safety]`). |
+| `--no-compile-time`, `--no-derive` | Отключить вычисления времени компиляции или раскрытие `@derive(...)` (`[meta]`). |
+| `--dap` / `--no-dap`, `--dap-port PORT` | Настроить флаги интеграции DAP (`[debug]`). |
+| `-Z KEY=VAL` / `--set KEY=VAL` | Повторяемое переопределение в стиле манифеста, применяемое поверх высокоуровневых флагов (например, `-Z types.universe_polymorphism=true` или `-Z runtime.cbgr_mode=checked`). |
+
+`verum repl` формирует базовый набор возможностей профиля Application и
+применяет все высокоуровневые флаги, а затем переопределения `-Z` (при
+конфликте побеждает `-Z`).
+
 ## Предзагрузка файлов {#preloading-files}
 
 Загрузите объявления до первого приглашения с помощью `--preload` или прямо внутри сессии через `:load`:
 
 ```bash
-verum repl --preload helpers.vr
+verum repl --preload helpers.vr --skip-verify
 ```
 
 ```text

@@ -4,7 +4,7 @@ title: 协议
 description: "构建一个小型 Serialize/Deserialize 框架，动手学习 Verum 的接口系统。"
 locale: "zh"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "5c46c5452d3eeac2"
+canonicalSha256: "abe8dec29a051d62"
 slug: "/zh/docs/tutorials/protocols"
 ---
 
@@ -22,7 +22,7 @@ slug: "/zh/docs/tutorials/protocols"
 // src/serialize.vr
 public type Serialize is protocol {
     fn write(&self, out: &mut SerializeBuf);
-}
+};
 
 public type SerializeBuf is { bytes: List<Byte> };
 
@@ -36,7 +36,7 @@ implement SerializeBuf {
     }
 
     public fn push_bytes(&mut self, b: &[Byte]) {
-        self.bytes.extend(b);
+        self.bytes.extend_from_slice(b);
     }
 
     public fn into_bytes(self) -> List<Byte> {
@@ -56,7 +56,7 @@ mount .self.serialize.*;
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
         let bytes = self.to_le_bytes();       // 小端序，8 字节
-        out.push_bytes(&bytes);
+        out.push_bytes(&bytes[..]);
     }
 }
 
@@ -113,7 +113,7 @@ fn main() {
 
 ```bash
 $ verum run
-wrote 26 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
+wrote 30 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
 ```
 
 ## 第 5 步 — 为 `List<T>` 实现协议 {#step-5-implement-for-list}
@@ -133,15 +133,22 @@ implement<T: Serialize> Serialize for List<T> {
 
 ## 第 6 步 — 为用户类型派生协议 {#step-6-derive-for-user-types}
 
-为每条记录类型手写 `Serialize` 会很繁琐。使用 `@derive(Serialize)` 让编译器为你生成它：
+对于 `src/serialize.vr` 中自定义的 `Serialize` 协议，为记录类型实现该协议只需按字段声明顺序组合各字段的实现：
 
 ```verum
-@derive(Serialize)
 type User is {
     id:    Int,
     name:  Text,
     admin: Bool,
 };
+
+implement Serialize for User {
+    fn write(&self, out: &mut SerializeBuf) {
+        self.id.write(out);
+        self.name.write(out);
+        self.admin.write(out);
+    }
+}
 
 fn main() {
     let u = User { id: 42, name: "Alice", admin: true };
@@ -151,7 +158,35 @@ fn main() {
 }
 ```
 
-`@derive(Serialize)` 会合成最直观的实现：按声明顺序依次写入每个字段。对于变体，派生宏还会为判别标签写入一个标签字节。
+为每条记录类型手写这样的样板代码会很繁琐。对于标准库的 `core.base.serde.Serialize` 协议，编译器内置了 `@derive(Serialize)` 宏：
+
+```verum
+mount core.base.serde.{Serialize as StdSerialize, Serializer};
+
+@derive(Serialize)
+type ApiUser is {
+    id:    Int,
+    name:  Text,
+    admin: Bool,
+};
+```
+
+内置的 `@derive(Serialize)` 面向 `core.base.serde.Serialize`——它会生成如下代码：
+
+```verum
+// 由内置 @derive(Serialize) 展开：
+implement StdSerialize for ApiUser {
+    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
+        state.end()
+    }
+}
+```
+
+对于和类型，内置 `@derive(Serialize)` 会通过序列化器接口输出变体标签及其载荷。由于它面向的是 `core.base.serde.Serialize`（而非自定义的 `write(&mut SerializeBuf)` 方法），若要为第 1–5 步中那样的*自定义*线协议派生实现，需要使用用户自定义的 `@meta_macro` 派生宏。
 
 请参阅 [cookbook/write-a-derive](/zh/docs/cookbook/write-a-derive) 了解如何编写自己的派生宏——底层采用完全相同的机制。
 
@@ -160,7 +195,7 @@ fn main() {
 ```verum
 public type Deserialize is protocol {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError>;
-}
+};
 
 public type DeserializeBuf is {
     bytes: List<Byte>,
@@ -199,8 +234,8 @@ type DeserializeError is Eof | InvalidData(Text);
 ```verum
 implement Deserialize for Int {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError> {
-        let bytes = input.read_bytes(8)?;
-        Result.Ok(Int.from_le_bytes(bytes.try_into().unwrap()))
+        let b = input.read_bytes(8)?;
+        Result.Ok(Int.from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]))
     }
 }
 ```
@@ -213,7 +248,7 @@ implement Deserialize for Int {
 public type Serde is protocol extends Serialize + Deserialize {
     // 任何同时实现了 Serialize 和 Deserialize 的类型
     // 都会自动实现 Serde。
-}
+};
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -230,22 +265,24 @@ fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
 对于产出特定类型结果的协议：
 
 ```verum
+public type IntParseError is InvalidInt(Text);
+
 public type Parser is protocol {
     type Output;
-    fn parse(&self, input: &Text) -> Result<Self.Output, ParseError>;
-}
+    fn parse(&self, input: &Text) -> Result<Self.Output, IntParseError>;
+};
 
 type IntParser is ();
 
 implement Parser for IntParser {
     type Output = Int;
-    fn parse(&self, input: &Text) -> Result<Int, ParseError> {
-        input.trim().parse_int().ok_or(ParseError.InvalidInt)
+    fn parse(&self, input: &Text) -> Result<Int, IntParseError> {
+        input.trim().parse_int().map_err(|e| IntParseError.InvalidInt(e.message))
     }
 }
 ```
 
-签名中的 `Self.Output` 引用实现者所选定的类型。调用 `IntParser.parse("42")` 会得到 `Result<Int, ParseError>`——类型系统会将你的选择一路传播出去。
+签名中的 `Self.Output` 引用实现者所选定的类型。调用 `IntParser.parse(&"42")` 会得到 `Result<Int, IntParseError>`——类型系统会将你的选择一路传播出去。
 
 ## 第 10 步 — 泛型关联类型（GAT） {#step-10-generic-associated-types-gats}
 
@@ -282,9 +319,8 @@ implement Serialize for List<Byte> {
 
 一个精简但真实可用的序列化框架：
 
-- `Serialize` / `Deserialize` 协议。
-- 基础类型、元组与 `List<T>` 的实现。
-- 在用户类型上使用 `@derive(Serialize)`。
+- 面向具体字节缓冲区的 `Serialize` / `Deserialize` 协议。
+- 基础类型、元组、`List<T>` 与用户记录的实现，以及内置 `@derive(Serialize)` 如何面向 `core.base.serde.Serialize`。
 - 作为同时扩展两者的标记协议 `Serde`。
 - 关联类型（`Parser.Output`）。
 - 针对 `List<Byte>` 的特化实现。

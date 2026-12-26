@@ -4,7 +4,7 @@ title: Enrutamiento SMT
 description: "Documentación de Verum: Enrutamiento SMT."
 locale: "es"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "287184286f30d7a5"
+canonicalSha256: "5fce98da43f8c77d"
 slug: "/es/docs/verification/smt-routing"
 ---
 
@@ -93,11 +93,14 @@ crítico para la seguridad.
 
 ### `@verify(certified)` — portafolio más validación cruzada ortogonal {#verify-certified-portfolio-plus-orthogonal-cross-validation}
 
-Ejecuta `thorough` y además vuelve a comprobar la prueba resultante
-con una técnica ortogonal. El desacuerdo es un error duro de
-compilación. El término de prueba resultante se incrusta en el archivo VBC
-como un certificado exportable (Coq / Lean / Dedukti / Metamath).
-Multiplicador de tiempo límite: 3×.
+Ejecuta `thorough` y además vuelve a comprobar la obligación resultante
+con una técnica ortogonal (`solve_cross_validate`). El desacuerdo es un error duro de
+compilación. Los términos de prueba nativos cerrados se comprueban mediante
+`verum check-proof` (`.vproof` / `verum-native/1`). Ten en cuenta que
+`verum export` admite `typed-ir` y `owl2-fs` y rechaza formatos de asistentes
+de pruebas externos (Lean, Coq, Agda, Dedukti, Metamath) con el código de
+salida `106` antes de escribir cualquier salida — véase
+[Exportación de pruebas](./proof-export.md). Multiplicador de tiempo límite: 3×.
 
 ### `@verify(synthesize)` — síntesis {#verify-synthesize-synthesis}
 
@@ -105,12 +108,11 @@ Trata la obligación como un *problema de síntesis*: dada una
 especificación, el verificador debe generar un término que
 la satisfaga en lugar de comprobar uno proporcionado. El enrutador
 despacha a un backend cuyo perfil de capacidad cubra la
-superficie de síntesis. La obligación debe portar al menos una
-declaración `synth-fun` (mediante `@synth_fun` o construcción
-explícita de `SyGuSProblem`); las solicitudes de síntesis sin una
+superficie de síntesis. La obligación debe portar una especificación explícita
+de objetivo de síntesis `SyGuSProblem`; las solicitudes de síntesis sin una
 signatura de función objetivo se rechazan con un error claro
 en lugar de enrutarse silenciosamente a través de satisfacibilidad. Se usa para
-generación de invariantes, relleno de huecos y escritura de tácticas.
+generación de invariantes, relleno de huecos y búsqueda de tácticas.
 Multiplicador de tiempo límite: 5×.
 
 ## Clasificación {#classification}
@@ -131,14 +133,18 @@ AST:
 4. Consultar `(theory-set, preference) → backend profile` en la
    tabla de capacidades.
 
-Las estadísticas sobre las decisiones finales de enrutamiento se emiten con
-`--report smt`:
+Inspeccione las decisiones de enrutamiento agregadas y las estadísticas por
+teoría con `verum smt-stats` (o `verum smt-stats --json`):
 
-```
-profile                obligations   avg-ms   p95-ms   cache-hit
-arith-core                   3,281      12       48     88.2%
-strings + nlra                  502     34      120     76.1%
-portfolio                        47     56      210     50.0%
+```text
+  Strategy dispatch
+    Single-engine routing:     3783  ( 98.8%)
+    Parallel (thorough):         47  (  1.2%)
+    Cross-validated:              0  (  0.0%)
+
+  Per-theory breakdown
+    LIA        3281 goals,  100.0% solved,    12.00 ms avg
+    String      502 goals,   98.4% solved,    34.00 ms avg
 ```
 
 ## Respaldo (fallback) {#fallback}
@@ -146,8 +152,7 @@ portfolio                        47     56      210     50.0%
 Verum no trata a los backends secundarios como una «segunda opción», sino como
 un **portafolio complementario de procedimientos de decisión**. Distintos
 backends tienen fortalezas disjuntas: cuando uno devuelve `unknown` en
-una obligación, otro tiene una probabilidad sustancial de decidirla
-(medida en toda la suite de verificación de stdlib), y viceversa.
+una obligación, otro la decide con frecuencia, y viceversa.
 El respaldo es automático y transparente: los usuarios nunca
 seleccionan backends manualmente.
 
@@ -166,16 +171,15 @@ backend primario. Ante `Unknown`, el respaldo
 vuelve a enviar la *misma obligación* a un backend complementario
 con un procedimiento de decisión diferente. Resultados:
 
-- `Unsat` de cualquier backend → el objetivo es válido; el término de prueba
-  registra qué backend lo decidió.
+- `Unsat` de cualquier backend → el objetivo es válido; el registro de prueba
+  anota qué perfil de backend lo decidió.
 - `Sat` → contraejemplo, rechazar.
 - Todos `Unknown` → `SmtTimeout`, pasa a la siguiente
   táctica o se informa como no demostrado.
 
-Los consumidores de certificados (`verum audit --framework-axioms`,
-reproducción LCF, exportación Coq/Lean) ven la etiqueta de backend en cada
-término `SmtProof` para saber en la solidez de qué procedimiento de decisión
-se están apoyando.
+La telemetría y los metadatos de la envolvente conservan la etiqueta del backend
+decisor para que los auditores sepan qué procedimiento de decisión descargó una
+obligación.
 
 ### Disparadores de respaldo {#fallback-triggers}
 
@@ -251,41 +255,45 @@ se envía como retroalimentación.
 ## El enrutador, el núcleo y la TCB {#the-router-the-kernel-and-the-tcb}
 
 El enrutador de capacidades elige a *qué* backend despachar; no
-decide *si* confiar en el resultado. Cada éxito de SMT
-produce un `SmtCertificate`: una traza de prueba neutral al backend
-normalizada por la capa de extracción de pruebas. El método
-`replay_smt_cert` del núcleo reconstruye un testigo `CoreTerm` a partir del
-certificado, y esa reconstrucción se ejecuta dentro del núcleo
-confiable.
+admite el resultado de un solucionador en el núcleo mínimo de pruebas. Una
+envolvente `SmtCertificate` transporta bytes opacos de traza del solucionador, una
+etiqueta de backend, una etiqueta de regla y un hash de obligación. Dentro de
+`verum_kernel`, `replay_smt_cert` valida esos campos de la envolvente (versión
+del esquema, backend conocido, traza no vacía, etiqueta de regla y hash de
+obligación) y luego devuelve incondicionalmente
+`Err(KernelError.UnsupportedSmtCertificate)` — las trazas de solucionadores SMT
+**no** son reconstruidas de forma independiente ni confiables para el núcleo de
+pruebas.
 
-Esta es la razón por la que todo backend al que despacha el enrutador vive
-**fuera** de la base de cómputo confiable de Verum. Un error en un backend
-enrutado que produjera un `unsat` espurio falla en la reproducción del
-núcleo; no puede aceptar un teorema falso. Consulte
+En consecuencia, las obligaciones descargadas por SMT conservan la confianza en
+el backend de solucionador enrutado y en la capa de traducción
+`verum_smt::translate` (la validación cruzada bajo `@verify(reliable)` /
+`@verify(certified)` mitiga los defectos de un único solucionador exigiendo un
+acuerdo independiente, en lugar de reproducir pasos del solucionador en el
+núcleo). La admisión independiente en el núcleo se aplica a términos de prueba
+nativos cerrados (`.vproof` / `verum-native/1`) comprobados por
+`verum check-proof` y `verum_proof`. Consulte
 **[Arquitectura → núcleo confiable](/es/docs/architecture/trusted-kernel)**
-para ver la garantía estructural completa.
+para ver el desglose completo de fronteras de confianza.
 
 ## La superficie de decisión `SolverChoice` {#the-solverchoice-decision-surface}
 
-El veredicto del enrutador es un valor tipado `SolverChoice`. Sus variantes
-cubren cada resultado de despacho:
+Internamente, `verum_smt::capability_router::SolverChoice` clasifica cada
+resultado de despacho en cuatro categorías de enrutamiento:
 
-| Variante | Cuándo la elige el enrutador |
-|---------|--------------------------|
-| `Primary { confidence, reason }` | la obligación coincide con un perfil que un único backend primario maneja eficientemente (p. ej. LIA, vectores de bits, arreglos, MaxSMT, interpolación) |
-| `Complementary { confidence, reason }` | cadenas, FMF, síntesis, razonamiento abductivo, no lineal con cuantificadores — perfiles donde se prefiere un backend complementario |
-| `Portfolio { timeout_ms, tie_breaker }` | ambos backends lanzados en paralelo, el primer `unsat` gana; `tie_breaker` ordena retornos simultáneos |
-| `CrossValidate { strictness, ... }` | `@verify(reliable)` y `@verify(certified)` — ambos backends deben coincidir independientemente, `strictness` controla cuán estricto |
+| Categoría | Cuándo la elige el enrutador |
+|---|---|
+| Backend primario único (`confidence`, `reason`) | La obligación coincide con un perfil que el backend primario maneja eficientemente (LIA, vectores de bits, arreglos, MaxSMT, interpolación). |
+| Backend complementario único (`confidence`, `reason`) | Cadenas, secuencias, búsqueda de modelos finitos, síntesis, razonamiento abductivo o no lineal con cuantificadores donde se prefiere el backend complementario. |
+| `Portfolio { timeout_ms, tie_breaker }` | Ambos backends se ejecutan en paralelo y gana la primera respuesta definitiva; `tie_breaker` (`TieBreaker`) ordena retornos simultáneos. |
+| `CrossValidate { strictness, timeout_ms }` | `@verify(reliable)` y `@verify(certified)` — ambos backends deben coincidir independientemente según `CrossValidationStrictness` (`ResultOnly`, `WithModel` o `WithProof`). |
 
-El campo `confidence` es un escalar `[0.0, 1.0]` expuesto en
-`verum smt-stats --explain` para que los usuarios vean por qué el enrutador
-tomó esa decisión. `reason` es una explicación legible por humanos de forma libre
-que pasa a la crónica de auditoría.
-
-`TieBreaker` y `CrossValidationStrictness` se enumeran en la
-salida de `--explain`; la puerta de auditoría
-`verum smt-stats --routing-protocol` enumera los conteos de despacho
-por variante de `SolverChoice`.
+Los campos `confidence` (`[0.0, 1.0]`) y `reason` se registran en la
+estructura interna `SolverChoice` para diagnósticos y registro de enrutamiento.
+En la CLI, los conteos agregados de enrutamiento (motor único, portafolio
+paralelo, validación cruzada) y las estadísticas por teoría se inspeccionan con
+`verum smt-stats` y `verum smt-stats --json` (y se limpian con
+`verum smt-stats --reset`).
 
 ## Backends especializados más allá del grupo de propósito general {#specialised-backends-beyond-the-general-purpose-pool}
 
@@ -352,5 +360,6 @@ depender estrictamente de un solucionador externo específico.
 - **[Arquitectura → integración con SMT](/es/docs/architecture/smt-integration)**
   — el manejo interno de las obligaciones por parte del compilador.
 - **[Arquitectura → núcleo confiable](/es/docs/architecture/trusted-kernel)**
-  — cómo la reproducción de `SmtCertificate` mantiene todo backend SMT fuera
-  de la TCB.
+  — fronteras de confianza que separan la comprobación de términos de prueba
+  nativos de la validación de envolventes SMT
+  (`Err(KernelError.UnsupportedSmtCertificate)`).

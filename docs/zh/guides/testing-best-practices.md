@@ -4,7 +4,7 @@ title: 测试最佳实践
 description: "Verum 文档：测试最佳实践。"
 locale: "zh"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/zh/docs/guides/testing-best-practices"
 ---
 
@@ -44,7 +44,7 @@ my_cog/
 └── verum.toml
 ```
 
-`verum test` 会递归扫描 `tests/*.vr`。每个文件独立解析与编译。文件的基本名会成为测试输出中的模块标签：`tests/arith.vr` → `arith.test_name`。
+`verum test` 会递归扫描 `tests/*.vr`。每个文件独立解析与编译。文件的基本名会成为测试输出中的模块标签：`tests/arith.vr` → `arith::test_name`。
 
 ### 测试命名 {#naming-tests}
 
@@ -109,12 +109,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 函数是否接收可映射到 PBT 生成器的带类型参数
-（Bool、Int、Float、Text、精化 Int）？
+（Bool、Int、精化 Int、Float、Text、Maybe、Result、List、Ordering、元组）？
 ├── 是
 │   ├── 性质是否为“对域 X 中的所有输入，P 均成立”？   →  @property
 │   ├── 仅需少量特定用例？                            →  @test_case（参数化）
 │   └── 单个手动挑选的用例？                          →  @test
-└── 否（变更状态、IO 密集、异步、或 PBT 不支持的类型）
+└── 否（变更状态、IO 密集、异步、或 PBT 不支持的自定义类型）
     └── @test
 ```
 
@@ -127,13 +127,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// 手动挑选的边界用例 —— @test_case（每行一条）
+// 手动挑选的边界用例 —— @test_case 接收标量字面量（Int、Float、Bool、Text）
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // 溢出回绕
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 溢出回绕为 Int.MIN
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // 修改状态、无参数 —— 普通 @test
@@ -163,8 +163,13 @@ fn cache_grows_with_writes() {
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// 良好 —— 将约束编码在参数类型中，而非函数体内。
-// Stage 2 将原生支持 `List<Int>{ it.len() > 0 }`。
+// 良好 —— 由独立的首元素与尾部列表构造非空列表，使每个生成输入均有效，
+// 且 `tail` 可自由缩减至 []。
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 若有疑问，连续运行两次 `verum test --filter your_prop` 并观察回归数据库中的种子。如果重复失败都能缩减到相同的最小值，说明你的属性定义良好。
@@ -205,12 +210,12 @@ fn char_count(s: Text, expected: Int) {
 输出：
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← 组合字符所在行
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← 组合字符所在行
 ```
 
 **反模式：在单个测试内写 `for` 循环：**
@@ -291,8 +296,8 @@ verum test --filter parser --skip slow_parse --skip wip_parser
 
 ```toml
 [test]
-parallel     = true        # 默认值：false（确定性顺序）
-timeout_secs = 30          # 0 = 单个测试不设超时
+parallel     = true        # 默认值：true（设为 false 可串行执行）
+timeout_secs = 60          # 默认值：60；0 = 单个测试不设超时
 ```
 
 当 `parallel = true` 时，通过 CLI 覆盖线程数（默认情况下，`--aot` 使用 2 个工作线程以限制并发 LLVM 内存占用，而 `--interp` 使用宿主机 CPU 核心数）：
@@ -302,7 +307,7 @@ verum test --test-threads 4    # 上限设为 4 个工作线程
 verum test --test-threads 1    # 尽管配置了 [test].parallel，仍串行执行
 ```
 
-并行测试不应共享全局状态。如果你的测试确实共享了全局状态，请设置 `parallel = false` *并*在 `verum.toml` 中注释说明原因。默认采用串行，正是为了彻底杜绝“是不是并行跑坏了？”这种调试猜想。
+默认启用并行执行（`parallel = true`），因此测试不应共享可变全局状态。如果某套测试依赖共享外部状态，请在 `verum.toml` 中设置 `parallel = false`（或传入 `--test-threads 1`）并注释说明原因，以便在排查问题时立即排除并发因素。
 
 ### 异步测试 {#async-tests}
 
@@ -382,7 +387,7 @@ verum test --aot --coverage
 
 ### 应该追踪什么指标 {#what-to-track}
 
-一旦分析文件导出落地，请优先关注**分支覆盖率**而非单纯的行覆盖率：一条包含单条语句的 `match` 分支可能被单个输入覆盖，但仍可能掩盖未经测试的分支。对于注重形式化验证的项目，请将分支测试与精化契约及 `@property` 生成器结合使用。
+在评估测试充分性时，请优先关注**分支覆盖率**而非单纯的行覆盖率：一条包含单条语句的 `match` 分支可能被单个输入覆盖，但仍可能掩盖未经测试的分支。对于注重形式化验证的项目，请将分支测试与精化契约及 `@property` 生成器结合使用。
 
 ## 基准测试——何时写、测什么、怎么写 {#benchmarking-when-what-how}
 
@@ -401,13 +406,15 @@ verum test --aot --coverage
 ### 编写规范 {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // 摊销每次迭代的框架开销
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -518,7 +525,7 @@ fn make_request(...) { /* 60 行初始化配置 */ }
 - **仅在 `--release` 下检查的断言**应放在 `@cfg(debug_assertions)` 中，而不是普通测试里。保持开发期测试的高速运行。
 - **大型测试夹具数据**应存放在 `tests/fixtures/` 中，通过 `fs.read_to_string` 加载。不要把上万行的 JSON 字面量直接粘贴进测试文件——每次重新编译时解析器都要为此付出代价。
 - **将相关测试归组**，使单文件保持较少的导入数量。20 个共享同一已挂载模块的测试，其编译速度远快于 20 个各自重复挂载一份拷贝的文件。
-- **按测试单独配置 `@property(runs = …)`，而非全项目拉高。** 只对真正受益的测试调高运行次数；默认的 100 次速度很快，且对绝大多数场景已足够。
+- **按测试单独配置 `@property(runs = …)`，而非全项目拉高。** 只对真正受益的测试调高运行次数；默认的 256 个用例（`[test].proptest_cases`）速度很快，且对绝大多数性质已足够。
 
 ## 另请参阅 {#see-also}
 

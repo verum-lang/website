@@ -1,10 +1,10 @@
 ---
-title: "Auditoría de honestidad de pruebas (`verum audit --proof-honesty`)"
+title: "Auditoría de honestidad de pruebas"
 sidebar_position: 18
-description: "Documentación de Verum: Auditoría de honestidad de pruebas (`verum audit --proof-honesty`)."
+description: "Clasifica axiomas, teoremas, lemas y corolarios de nivel superior según la forma del cuerpo de prueba con verum audit --proof-honesty."
 locale: "es"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "60232cd4fc73be8f"
+canonicalSha256: "4033c33567865721"
 slug: "/es/docs/verification/proof-honesty"
 ---
 
@@ -138,7 +138,7 @@ explícitas y reproducción de certificados exitosa. Agregue controles negativos
 cambien la conclusión, una premisa o una variable ligada y exijan el rechazo.
 El inventario sintáctico y la puerta de certificados sirven a propósitos diferentes.
 
-## Promoción de `@axiom` a `@theorem` {#promoting-axiom-to-theorem}
+## Promoción de `axiom` a `theorem` {#promoting-axiom-to-theorem}
 
 1. Enuncie la afirmación matemática original con todo su alcance y suposiciones.
 2. Defina los portadores y relaciones que dan significado formal a esas palabras.
@@ -161,7 +161,7 @@ descriptores de acceso booleanos no certifican los resultados matemáticos corre
 Por ejemplo, un campo de profundidad de clausura no negativo no demuestra la pertenencia
 a una clase de clausura semántica sin las demostraciones de representación y clausura.
 
-## `@theorems` agregadores {#aggregator-theorems}
+## Declaraciones `theorem` agregadoras {#aggregator-theorem-declarations}
 
 Combinar resultados nombrados requiere comprobar los tipos y premisas exactos de
 sus aplicaciones. Resolver cada dependencia en un grafo `apply` es útil,

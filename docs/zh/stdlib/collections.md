@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet ——
 status: partial
 locale: "zh"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f4d3cc655e034a4e"
+canonicalSha256: "133b1ef06cf1ead6"
 slug: "/zh/docs/stdlib/collections"
 ---
 
@@ -1155,9 +1155,7 @@ fn main() -> Int {
 
 ### `LruCache<K, V>` {#lrucache}
 
-插入相等的键会替换其值并返回先前的值。`get` 会将匹配条目移至最近使用位置。
-`peek` 保持其位置不变。两者均返回拥有所有权的副本，并要求 `V: Clone`。
-键需要实现 `Hash + Eq`。`remove` 将所存储的值转移给调用者，包括仿射值。
+插入相等的键会替换其值并返回先前的值。`get(&mut self, key: &K) -> Maybe<V>` 会将匹配条目移至最近使用位置并返回拥有所有权的副本（要求 `V: Clone`）。`get_mut(&mut self, @noescape key: &K) -> Maybe<&mut V>` 同样会将存在的键标记为最近使用并更新 `hits()` / `misses()`，但会就地可变借用所存储的值而无需 `V: Clone`——适用于就地更新或非 `Clone` 的有状态值（`@noescape` 键约束使返回的 `&mut V` 仅绑定于 `&mut self`；请在通过 `insert`、`remove` 或 `clear` 修改缓存之前结束该借用）。`peek` 保持条目位置不变并返回拥有所有权的副本（`V: Clone`）。键需要实现 `Hash + Eq`。`remove` 将所存储的值转移给调用者，包括仿射值。
 
 ```verum
 mount core.collections.lru.LruCache;
@@ -1166,9 +1164,12 @@ fn main() -> Int {
     let mut cache: LruCache<Int, Int> = LruCache.new(2);
     cache.insert(10, 100);
     cache.insert(20, 200);
+    if let Maybe.Some(slot) = cache.get_mut(&10) {
+        *slot += 5;
+    }
     let value = cache.get(&10).unwrap_or(-1);
     cache.insert(30, 300);
-    if value == 100 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
+    if value == 105 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
         0
     } else { 1 }
 }

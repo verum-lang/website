@@ -4,7 +4,7 @@ title: "篩型"
 description: "検証済みの有界リングバッファを構築し、SMT ソルバーがあらゆる不変条件を解消する様子を確認します。"
 locale: "ja"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "6c4a549a0b258355"
+canonicalSha256: "fb1dbed2c8b3bb89"
 slug: "/ja/docs/tutorials/refinement-types"
 ---
 
@@ -96,7 +96,7 @@ where self.data.len() == self.capacity,
 implement RingBuffer {
     public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
-            data:     List.with_capacity(capacity).fill(0, capacity),
+            data:     List.from_elem(0, capacity),
             capacity,
             head:     0,
             tail:     0,
@@ -108,13 +108,13 @@ implement RingBuffer {
 
 SMT ソルバーは、返却する値について**5 つすべての**不変条件を証明しなければなりません。
 
-1. `self.data.len() == self.capacity` → そのように構築したばかり。
+1. `self.data.len() == self.capacity` → `List.from_elem(0, capacity)` は長さ `capacity` のリストを確保する。
 2. `0 <= 0 && 0 < self.capacity` → `self.capacity > 0` より成立。
 3. `tail` についても同様。
 4. `0 <= 0 && 0 <= self.capacity` → 自明。
 5. `(0 + 0) % self.capacity == 0` → 自明。
 
-すべて `omega` によって証明可能です。コンパイラはこれを受理します。
+5 つのゴールはすべて線形整数算術であり、自動的に解消されます。
 
 ## ステップ 5 — `requires` / `ensures` 付きの `push` {#step-5-push-with-requires-ensures}
 
@@ -122,8 +122,8 @@ SMT ソルバーは、返却する値について**5 つすべての**不変条�
 implement RingBuffer {
     public fn push(&mut self, value: Int)
         requires self.len < self.capacity
-        ensures        self.len == old(self.len) + 1
-        ensures        self.capacity == old(self.capacity)
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
     {
         self.data[self.tail] = value;
         self.tail = (self.tail + 1) % self.capacity;
@@ -159,7 +159,7 @@ fn stuff(buf: &mut RingBuffer) {
 }
 ```
 
-あるいは、自分で不変条件を維持するようにもできます。
+あるいは、ブール値を返すようにもできます。
 
 ```verum
 fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
@@ -172,13 +172,13 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 }
 ```
 
-## ステップ 7 — `pop` と `let else` による篩のフロー {#step-7-pop-and-let-else-refinement-flow}
+## ステップ 7 — `pop` と条件付き事後条件 {#step-7-pop-and-conditional-postconditions}
 
 ```verum
 implement RingBuffer {
     public fn pop(&mut self) -> Maybe<Int>
-        ensures       result.is_some() => self.len == old(self.len) - 1
-        ensures       result.is_none() => self.len == old(self.len)
+        ensures result.is_some() implies self.len == old(self.len) - 1
+        ensures result.is_none() implies self.len == old(self.len)
     {
         if self.len == 0 {
             return Maybe.None;
@@ -191,7 +191,7 @@ implement RingBuffer {
 }
 ```
 
-`ensures` 節は*条件付き*です。「結果が `Some` なら `len` は 1 減少し、`None` なら `len` は変わらない」ことを表します。SMT ソルバーは各分岐を検査します。
+`ensures` 節は仕様の含意演算子 `implies` を使用しています。「結果が `Some` なら `len` は 1 減少し、`None` なら `len` は変わらない」ことを表します。SMT ソルバーは各分岐を検査します。
 
 ## ステップ 8 — ループ不変条件を追加する {#step-8-add-a-loop-invariant}
 
@@ -221,7 +221,7 @@ implement RingBuffer {
 
 ## ステップ 9 — `@verify(formal)` へ昇格する {#step-9-promote-to-verify-formal}
 
-デフォルトでは、注釈のない関数は `@verify(static)` のもとで検証されます。コンパイラは容易なものを静的に検査し、難しいゴールは実行時パニックへと降格させます。すべての証明義務を SMT ソルバーに通すよう強制してみましょう。
+デフォルトでは、`verum check` は型検査を実行し、静的に解消できない証明義務に対しては実行時チェックにフォールバックします。すべての証明義務を SMT ソルバーに通すには、実装に `@verify(formal)` を付与して `verum verify` を実行します。
 
 ```verum
 @verify(formal)
@@ -231,14 +231,19 @@ implement RingBuffer {
 ```
 
 ```bash
-$ verum check
-   compiling ring-buffer v0.1.0
-   verifying  30 obligations (formal)
-      ✓ 30 / 30 discharged  (median 42 ms per obligation)
-    finished in 1.8s
+$ verum verify
+
+Verification Report:
+============================================================
+  ✓ RingBuffer.new: Proved in 12.400ms
+  ✓ RingBuffer.push: Proved in 38.100ms
+  ✓ RingBuffer.pop: Proved in 24.700ms
+  ✓ RingBuffer.sum: Proved in 51.200ms
+
+Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
 ```
 
-30 個の証明すべてが、ゴールあたり中央値 42 ms で SMT レイヤーによって解消されました。
+`verum verify` は検証された各項目を報告し、実行結果を要約します。
 
 ## ステップ 10 — 拒否例を確認する {#step-10-see-a-rejection}
 
@@ -247,43 +252,44 @@ $ verum check
 ```verum
 public fn push(&mut self, value: Int)
     // 削除: requires self.len < self.capacity
-    ensures       self.len == old(self.len) + 1
+    ensures  self.len == old(self.len) + 1
 {
     ...
 }
 ```
 
-`verum check` は SMT 証明義務パスを実行しません。それは別のエントリーポイントである `verum verify` の役割です（`verum check` は静的に処理できないものに対して実行時アサーションにフォールバックします）。`verum verify` の出力はソース位置に紐づいた診断ではなく、関数ごとのレポートになります。最も近い最小の同等例 `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }` から直接取得した出力（再構成ではない）は次のとおりです。
+`verum verify` を実行すると、証明義務が失敗したときに具体的な反例を添えた関数ごとのレポートが出力されます。違反を引き起こす最小の関数例である `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }` の場合、レポートは次の形式になります。
 
 ```bash
 $ verum verify
-```
-```
+
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
 ```
 
-`push` の場合も同様に、`result`/`x` の代わりに `self.len`/`self.capacity` を用いた同じ形式の出力になります。ソース行もキャレットもなく、反例は `Counterexample:` の下に束縛のフラットなリストとして表示され、ソルバーが見つけた*最も弱い*違反入力であり、必ずしも「バッファが満杯」という特定のケースとは限りません。出力形式にかかわらず本質は同じです。型のレコード全体の不変条件は `len <= capacity` を要求しており、事前条件がなければ満杯のバッファに `push` を呼び出して不変条件を破壊できてしまいます。
+事前条件のない `push` についても、レポートは同じ構造で `self.len` と `self.capacity` の束縛を出力し、`self.len` をインクリメントした後にレコード全体の不変条件 `self.len <= self.capacity` に違反する満杯のバッファ（`self.len == self.capacity`）を示します。反例にはソルバーが見つけた最も弱い違反割り当てが列挙されるため、どの事前条件が欠けているかを即座に把握できます。
 
 ## ステップ 11 — 篩付き入力のためのタグ付きリテラル {#step-11-tagged-literals-for-refined-input}
 
-篩はタグ付きリテラルとも相性よく連携します。
+篩付きの値を構築する前に、境界で信頼できないテキストを検証します。
 
 ```verum
 fn parse_positive(input: &Text) -> Maybe<PositiveInt> {
-    let n = input.parse_int()?;
+    // `Text.parse_int()` は `Result<Int, ParseError>` を返す；`.ok()?` で
+    // `Maybe<Int>` へ変換する。
+    let n = input.parse_int().ok()?;
     if n > 0 { Maybe.Some(n) } else { Maybe.None }
 }
 
-// あるいはコンパイル時検証フォーマット経由で:
+// コンパイル時定数は篩に対して直接検査される:
 type Port is Int { 1 <= self && self <= 65535 };
 const HTTP_PORT: Port = 80;       // 範囲内であることが自明
 ```
@@ -296,9 +302,9 @@ const HTTP_PORT: Port = 80;       // 範囲内であることが自明
 - **インデックス**が範囲内に留まること（レコード全体の篩）。
 - **長さ**が有界であること（レコード全体の篩）。
 - **`push`** が事前条件（`requires`）と 2 つの事後条件を持つこと。
-- **`pop`** が条件付き事後条件を持つこと。
+- **`pop`** が `implies` を用いた条件付き事後条件を持つこと。
 - **`sum`** がループ不変条件と停止性の証拠を持つこと。
-- すべての証明義務がコンパイル時に SMT ソルバーによって解消されること。
+- すべての証明義務が `verum verify` を通じて SMT ソルバーによって解消されること。
 - 述語はビルド時に消去されるため、すべて実行時コストゼロであること。
 
 ## 次のステップ {#where-to-go-next}

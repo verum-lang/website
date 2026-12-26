@@ -5,7 +5,7 @@ description: "V-LLSI カーネルブートストラップ — 直接システム
 status: partial
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "cdb7fee0c030d339"
+canonicalSha256: "6c9bbe4880d46e3e"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -1042,7 +1042,7 @@ fn main() {
 }
 ```
 
-再帰呼び出しや別の呼び出し元が同じセルを更新しようとすると、即座に `Result.Err(InterruptCellError.Busy)` を受け取ります。コールバックが巻き戻し（unwind）を起こすと、ガードがセルを解放し、後続のアクセスは `InterruptCellError.Poisoned` を返します。セルへの排他アクセスを持つ呼び出し側は `get_mut()` を使用して `Result<&mut T, InterruptCellError>` を取得できます。
+再帰呼び出しや別の呼び出し元が同じセルを更新しようとすると、即座に `Result.Err(InterruptCellError.Busy)` を受け取ります。コールバックが巻き戻し（unwind）を起こすと、ガードがセルを解放し、後続のアクセスは `InterruptCellError.Poisoned` を返します。セルへの排他アクセスを持つ呼び出し側は `get_mut()` を使用して `Result<&mut T, InterruptCellError>` を取得できます。`InterruptCellError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装しています。
 
 `with_disabled` は `CriticalSection` 内で同じ更新を適用します。そのガードは、ハードウェア割り込みマスクを実装するターゲット上でローカル割り込みマスクを保存および復元します。ホスト環境プロセスでは、オペレーティングシステムがそのマスクを制御し、セルのロックが更新をシリアライズします。
 
@@ -1123,6 +1123,8 @@ public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> //
 Windows の標準ストリームは、`GetStdHandle` を用いて `FileDesc.STDIN`、`FileDesc.STDOUT`、および `FileDesc.STDERR` を解決します。その他のファイルディスクリプタは既存の Win32 ハンドルを保持します。同期的な読み取りおよび書き込みはバイトバッファを `ReadFile` または `WriteFile` に渡し、Windows が提供するバイト数を報告します。ファイル終端（EOF）または壊れたパイプ（broken pipe）に遭遇した読み取りは 0 バイトを返します。
 
 `core.sys.windows.kernel32` はシステム呼び出し規約を用いて `kernel32.dll` から `GetStdHandle`、`GetLastError`、`ReadFile`、および `WriteFile` をインポートします。また、`CreateFileW`、`VirtualAlloc`、`VirtualFree` などのファイルおよび仮想メモリ API も宣言します。`NtCreateFile` などのネイティブファイル API は `core.sys.windows.ntdll` で宣言されています。Windows の I/O 完了ポートドライバは `core.sys.windows.IocpDriver` として利用可能です。
+
+Winsock2 ネットワーキング（`ws2_32.dll` に裏打ちされた `core.sys.windows.winsock2`）は `core.sys.windows` から再エクスポートされています。接続、アドレッシング、およびデータグラムのヘルパーは POSIX 互換エイリアス（`socket`、`connect`、`bind`、`listen`、`accept`、`accept4`、`send`、`recv`、`sendto`、`recvfrom`、`shutdown`、`getsockname`、`getpeername`）を使用しますが、ソケット I/O とティアダウンは明示的な `winsock_read`、`winsock_write`、および `winsock_close` という名前でのみ公開されています — `core.sys.windows` はモジュールを跨いだファイル／ハンドル操作のシャドウイングを避けるため、意図的にベアな `read`、`write`、および `close` エイリアスを省略しています。
 
 ---
 

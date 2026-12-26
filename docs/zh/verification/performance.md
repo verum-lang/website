@@ -4,7 +4,7 @@ title: 性能调优
 description: "Verum 文档：性能调优。"
 locale: "zh"
 canonicalId: "verification/performance"
-canonicalSha256: "479b6a15f4c4b8d4"
+canonicalSha256: "041336a0e0c0574d"
 slug: "/zh/docs/verification/performance"
 ---
 
@@ -17,9 +17,9 @@ slug: "/zh/docs/verification/performance"
 如果你的 `verum verify` 运行在几秒内完成，那么现在还不需要阅读本页。
 如果它需要几分钟、几小时，或者无法完成——请从这里开始。
 
-:::note
+:::note{title="本页上的 CLI 标志"}
 本页引用的每一个标志——`--profile`、`--profile-obligation`、
-`--show-costs`、`--dump-smt`、`--solver-protocol`、`--check-smt-formula`、
+`--show-cost`、`--dump-smt`、`--solver-protocol`、`--check-smt-formula`、
 `verum smt-stats`——均属于已发布的 CLI 接口。
 :::
 
@@ -35,12 +35,17 @@ slug: "/zh/docs/verification/performance"
 3. **路由（Routing）** —— 能力分类。开销极低，对转换后公式的理论组合而言为 O(1)。
 4. **求解（Solving）** —— 对大多数义务而言是主要耗时来源。
    与公式大小呈非线性关系；在最坏情况下呈指数级。
-5. **内核回放（Kernel replay）** —— 仅适用于 `Certified` 策略。开销低；
-   主要消耗在证书反序列化与信任标签查找上。
+5. **交叉验证与内核检查（Cross-validation and kernel checks）** —— 在 `Certified` 策略下，
+   运行正交的验证技术会增加求解器的挂钟时间；在 `verum_kernel` 中检查
+   封闭原生证明项（`.vproof` / `verum-native/1`）耗时与项大小呈线性关系
+   （注意 `replay_smt_cert` 仅校验信封字段，并返回
+   `Err(KernelError.UnsupportedSmtCertificate)`，而不会回放不透明的求解器轨迹）。
 
-`smt-stats --top 10` 命令会列出求解阶段耗时占主导的验证义务。请从这里开始排查。
+使用 `verum verify FILE --profile-obligation` 列出最多十条最慢的验证义务，
+并使用 `verum smt-stats` / `verum smt-stats --json` 查看聚合路由与按理论分类的统计信息。
 
 ```bash
+verum verify src/main.vr --profile-obligation
 verum smt-stats --json
 ```
 
@@ -49,7 +54,7 @@ verum smt-stats --json
 ## 2. 理论分类开销特征 {#2-theory-taxonomy-cost-profile}
 
 在 `--solver auto` 下，路由器会为每个理论类别选择开销最低的后端。
-在运行标准求解器适配器组合的桌面级机器上测得的典型耗时如下：
+各类理论的典型单条义务求解器预算如下：
 
 | 理论 | 每条义务的典型耗时 | 后端 | 升级开销 |
 |------|--------------------|------|----------|
@@ -59,7 +64,7 @@ verum smt-stats --json
 | 数组 + LIA | 10–50 ms | 主适配器 | 外延性约 ~ 200 ms。 |
 | 字符串（基础） | 20–200 ms | 支持字符串的适配器 | 带量词的字符串可能达到数秒。 |
 | 非线性算术 | 50–5,000 ms | 支持 NLA 的适配器 | 高度依赖于多项式次数。 |
-| FMF 量词 | 100–10,000 ms | 支持 FMF 的适配器 | 添加触发器；通常可提速 10×。 |
+| FMF 量词 | 100–10,000 ms | 支持 FMF 的适配器 | 限定域范围或使用纯辅助函数；通常可提速 10×。 |
 | 混合理论 + 量词 | 500+ ms | 组合求解（Portfolio） | 来自反射提示的收益最大。 |
 
 如果你的义务处于前两行，它已经很快了。
@@ -99,68 +104,63 @@ verum smt-stats --json
 ## 4. 量词触发器开销 {#4-quantifier-trigger-costs}
 
 全称量词（`forall x. P(x)`）是求解器失控的最大单一来源。
-SMT 求解器通过*实例化（instantiation）*处理它们：每当求解器发现与触发器模式匹配的项时，
+SMT 求解器通过*实例化（instantiation）*处理它们：每当求解器发现与某个触发器模式匹配的项时，
 就会在该项上实例化该量词。
 
-如果没有手动触发器，求解器会启发式地选择触发器——
-而且往往选得不好，从而过度实例化并导致证明搜索爆炸。
+Verum 的转换器（`verum_smt::translate::PatternExtractor`）会自动从量词函数体中提取触发器——
+表层语法中没有手动触发器属性。当量词函数体仅包含已解释运算符或嵌套的无界绑定器时，
+自动触发器提取可能无法找到良好模式，或过度实例化从而引发证明搜索爆炸。
 
-**诊断方法**：`verum smt-stats --by-theory | grep quantifier`
-会显示每个量词的耗时。
+**诊断方法**：运行 `verum smt-stats`（或检查 `verum smt-stats --json` 中的 `per_theory`）
+以查看按理论分类的目标数量与平均求解耗时。
 
 **修复模式**：
 
 ```verum
-// 差：没有触发器提示；求解器会任意选取包含 `f` 的项。
-ensures forall x: Int. f(x) >= 0
+// 尽量优先使用有界域，而非无界量词：
+ensures forall i in 0..xs.len(). xs[i] >= 0
 
-// 好：显式触发器告诉求解器仅在看到形如 `f(?)` 的项时才实例化。
-@trigger(f(x))
-ensures forall x: Int. f(x) >= 0
+// 将已解释的算术表达式包装在纯被反射辅助函数中，使自动模式提取
+// 拥有可供实例化的未解释函数头部：
+public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-// 同样好：多模式触发器意味着 x 必须同时匹配这两个位置才会触发实例化。
-@trigger(f(x), g(x))
-ensures forall x: Int. f(x) >= g(x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 
-// 最差：无触发器的嵌套量词。
-// 求解器往往会以 `unknown` 放弃。
-ensures forall x: Int. forall y: Int. P(x, y)
+// 避免嵌套的无界量词（`forall x: Int. forall y: Int. ...`）；
+// 请改为拆分为引理或显式归纳。
 ```
-
-`@trigger` 属性是 Verum 验证中最具影响力的性能调节旋钮。请务必掌握它。
 
 ### 4.1 触发器诊断（W502 / W503 / W504） {#4-1-trigger-diagnostics-w502-w503-w504}
 
-Verum 会对量词触发器执行结构化校验。
-无论是自动提取的触发器还是用户提供的 `@trigger(…)` 表达式，
-都会针对三类结构层面缺陷进行检查——这正是 SMT-LIB / Simplify 文献中标记为
+Verum 会对每一个提取出的量词触发器（`verum_smt::translate::TriggerDiagnostic`）执行结构化校验。
+触发器会针对三类结构层面缺陷进行检查——这正是 SMT-LIB / Simplify 文献中标记为
 “触发器将悄无声息地失效”的同一组清单：
 
 | 代码 | 缺陷 | 修复方法 |
 |------|------|----------|
-| W502 | 无约束变量引用 | 触发器未提及任何量词变量——它永远不会触发。通常意味着语法有误；你本想匹配的外层作用域项并非该触发器的目标。 |
-| W503 | 缺少约束变量 | 覆盖不完整——列出的变量未被提及。求解器无法仅通过此触发器完成实例化。请将它们添加到模式中，或提供第二个触发器。 |
-| W504 | 已解释头部（Interpreted head） | 触发器的最外层头部是 `+` / `<=` / `=` / 布尔组合子。SMT 求解器绝不会在已解释头部上进行实例化——该触发器是死代码。请将操作数包装在未解释函数中，或直接删除该触发器。 |
+| W502 | 无约束变量引用 | 触发器未提及任何量词变量——它永远不会触发。请重构量词函数体，使其子项引用约束变量。 |
+| W503 | 缺少约束变量 | 覆盖不完整——部分约束变量未被提取出的模式覆盖。请引入覆盖所有约束变量的辅助谓词或拆分该量词。 |
+| W504 | 已解释头部（Interpreted head） | 触发器的最外层头部是 `+` / `<=` / `=` / 布尔组合子。SMT 求解器绝不会在已解释头部上进行实例化——请将操作数包装在纯被反射辅助函数中或限定域范围。 |
 
 该校验会对每一个提取出的触发器无条件运行——生成数千个触发器的项目
 能立即看到任何结构性缺陷。W 编码的诊断信息携带 `tag()` + `summary()`，
 供 CLI / LSP 渲染器使用。
 
-W504 反模式示例：
+`W504` 反模式示例：
 
 ```verum
-@trigger(x + y)   // 错误 —— `+` 是已解释符号；触发器永远不会触发。
-ensures forall x, y: Int. x + y == y + x
+// 已解释头部 `+`：对 `x + y` 进行自动模式提取会触发 W504，
+// 因为 `+` 是已解释运算符。
+ensures forall x: Int, y: Int. x + y == y + x
 ```
 
 重写方式：
 
 ```verum
-// 使用辅助的被反射函数，使求解器有可供实例化的对象。
+// 使用辅助的纯被反射函数，使提取出的模式拥有未解释函数头部（`sum(x, y)`）。
 public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-@trigger(sum(x, y))
-ensures forall x, y: Int. sum(x, y) == sum(y, x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 ```
 
 ---
@@ -177,10 +177,10 @@ verum verify --solver portfolio --timeout 300 <target>
 
 如果仍返回 `unknown`，可采取以下任一措施：
 
-1. 为量词添加 `@trigger` 属性。
+1. 限定量词域（`forall i in 0..n`）或将已解释头部包装在纯被反射辅助函数中，以便自动触发器提取生成干净的模式。
 2. 为递归谓词提供非递归表述，或者保持其不被反射并将其保证声明为显式的 `requires` / `ensures`。
 3. 在结构化证明块中通过 `have` 步骤将义务拆分为子目标。
-4. 如果证明本身成立但单一求解器因启发式策略失败，可升级至 `--strategy thorough`（组合求解竞速 + 更长超时）。
+4. 如果证明本身成立但单一求解器因启发式策略失败，可升级至 `--mode thorough`（或 `@verify(thorough)`），以执行组合求解竞速并伴随更长的超时。
 
 ### 5.2 “我的证明在 CI 中很慢” {#5-2-my-proof-is-slow-in-ci}
 
@@ -243,17 +243,16 @@ verum verify --diff HEAD~1
 
 ## 6. 缓存 {#6-caching}
 
-Verum 在两个层级上缓存 SMT 结果：
+Verum 在多个层级上缓存验证结果：
 
-1. **会话内缓存**：每次 `verum verify` 运行都会记住 SMT-LIB 哈希值与先前查询相匹配的义务解答。默认启用。
-2. **跨会话缓存**：`target/smt_cache/` 在多次调用之间保存相同的映射。默认启用；可通过 `[verify] cache = false` 禁用。
+1. **会话内缓存**：每次 `verum verify` 运行都会记住 SMT-LIB 哈希值与先前查询相匹配的义务解答。
+2. **跨会话缓存**：在 `verum.toml` 中通过 `[verify]`（`cache_dir`、`cache_max_size`、`cache_ttl`、`distributed_cache`）与 `[verify.solver.cache]`（`max_size`、`max_size_bytes`、`ttl`、`statistics_driven`）配置缓存存储与淘汰策略，并在命令行上向 `verum verify` 传入 `--cache`（或在项目模式下使用 `--closure-cache` / `--closure-cache-root PATH` 以启用逐定理闭包哈希缓存）。所有缓存旋钮请参阅 [求解器调优](./solver-tuning.md)。
 
-缓存命中率由 `smt-stats` 报告。健康的项目在预热后命中率应 >40%。
-如果你的缓存命中率偏低：
+如果缓存复用率低于预期：
 
 - 检查 `obligation_hash` 是否稳定——它们依赖于 SMT-LIB 规范化。
   不稳定的标识符（例如用户代码中新生成的 `Skolem_<n>` 常量）会破坏缓存。
-- 检查是否传入了 `--no-cache`。
+- 确认本次调用启用了 `--cache` 或 `--closure-cache`，且 `[verify.solver.static] enable_caching` 未被设为 `false`。
 
 ### 6.1 缓存失效 {#6-1-cache-invalidation}
 
@@ -300,7 +299,7 @@ verum verify src/main.vr --profile-obligation --export report.json
 `--dump-smt` 的输出可直接重放：
 
 ```bash
-verum verify --dump-smt /tmp/queries src/
+verum verify --dump-smt /tmp/queries src/main.vr
 # … 查询已转储至 /tmp/queries/query-*.smt2 …
 
 verum verify --check-smt-formula /tmp/queries/query-00042.smt2
@@ -322,56 +321,54 @@ verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 - **深度达到 5 层以上的精化链** —— 传递展开后的谓词会变得很庞大。
 
 逃生阀是**策略降级（strategy demotion）**：在 CI 中以 `Formal` 策略运行该义务（快速构建），
-仅在发布分支上以 `Certified` 策略运行。可在 `verum.toml` 中按文件配置：
+仅在发布分支上以 `Certified` 策略运行。可在 `verum.toml` 中按模块覆盖配置：
 
 ```toml
-[[verify.override]]
-path = "src/foundations/*"
+[verify.modules."foundations"]
 strategy = "certified"
-timeout = 600
+solver_timeout_ms = 600_000
 ```
 
 ---
 
 ## 9. 实战示例：优化慢证明 {#9-worked-example-optimising-a-slow-proof}
 
-假设 `verum verify` 报告：
+假设 `verum verify src/sort.vr --profile-obligation` 报告：
 
-```
+```text
 Slowest obligation: sort_preserves_length (8,421 ms)
 ```
 
 **第 1 步** —— 转储该义务：
 
 ```bash
-verum verify --dump-smt target/dump --function sort_preserves_length
+verum verify src/sort.vr --dump-smt target/dump --function sort_preserves_length
 ```
 
-**第 2 步** —— 检查 `target/dump/sort_preserves_length.smt2`。
+**第 2 步** —— 检查 `target/dump/` 下转储的 `.smt2` 文件。
 重点排查：
 
 - 无界量词嵌套深度。
 - 被反射的定义 —— 目标触及的每个谓词对应一个 `(declare-fun …)` 及其 `(assert (forall …))`。
-- `forall` 子句上缺失的触发器提示。
+- 缺失结构分解或已解释量词头部（`W504`）。
 
-**第 3 步** —— 添加触发器：
+**第 3 步** —— 用对 `xs` 的显式参数化归纳替换外层无界量词：
 
 ```verum
-@trigger(length(sort(xs)), length(xs))
-theorem sort_preserves_length():
-    forall xs: List<Int>. length(sort(xs)) == length(xs)
+theorem sort_preserves_length(xs: List<Int>):
+    length(sort(xs)) == length(xs)
 {
-    proof by induction
+    proof by induction xs
 }
 ```
 
-**第 4 步** —— 重新验证：
+**第 4 步** —— 重新验证单个函数：
 
 ```bash
-verum verify sort_preserves_length
+verum verify src/sort.vr --function sort_preserves_length --profile-obligation
 ```
 
-耗时降至 142 ms。将触发器说明记录为注释，以便后续读者理解它们存在的原因。
+检查更新后的计时行，确认该义务现在已在预算内完成消解。
 
 ---
 

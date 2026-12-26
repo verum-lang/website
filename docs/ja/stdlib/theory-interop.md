@@ -5,7 +5,7 @@ description: "理論レジストリ、Kan 拡張翻訳、降下整合性監査�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "295414a86889a8e1"
+canonicalSha256: "13634c4c31a68fc3"
 slug: "/ja/docs/stdlib/theory-interop"
 ---
 
@@ -209,17 +209,17 @@ public type AuditResult is {
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.forward_markers == pair.inverse_markers` の場合に限り `true` |
 | `bridge_round_trip_property` | `@framework(diakrisis, ...)` `axiom` | バランスの取れたペアリングと許容可能な往復変換を主張する汎用健全性主張 |
 | `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, `1` / `1` マーカー | 登録済み AC/OC Morita ペア |
-| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, `31` / `31` マーカー（下記注記参照） | DL 決定可能フラグメントに対する登録済み OWL 2 ↔ HTT Morita ペア |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, `31` / `31` マーカー | DL 決定可能フラグメントに対する登録済み OWL 2 ↔ HTT Morita ペア |
 | `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` を返す |
 
 ### `bridges.owl2_to_htt` と `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
 
-順方向ブリッジ（`owl2_to_htt.vr`）は OWL 2 Direct Semantics 演算子（`core.math.frameworks.owl2_fs`）を Lurie HTT 圏論的像（前層、モノ射、随伴対、極限／余極限、および豊穣関手）へ写像し、逆方向ブリッジ（`htt_to_owl2.vr`）は DL 決定可能フラグメントに対してそれらの HTT 像を OWL 2 原像へ戻します。両ファイルとも 6 つの階層にわたって **30 個の公開公理**（クラスレベル公理 5 個、オブジェクトプロパティ公理 6 個、特性フラグ公理 8 個、クラス式公理 7 個、個体公理 2 個、データプロパティ公理 2 個）を宣言しています。
+順方向ブリッジ（`owl2_to_htt.vr`）は OWL 2 Direct Semantics 演算子（`core.math.frameworks.owl2_fs`）を Lurie HTT 圏論的像（前層、モノ射、随伴対、極限／余極限、および豊穣関手）へ写像し、逆方向ブリッジ（`htt_to_owl2.vr`）は DL 決定可能フラグメントに対してそれらの HTT 像を OWL 2 原像へ戻します。両ブリッジとも 6 つの階層にわたって `MORITA_PAIR_OWL2_HTT`（`forward_markers: 31`、`inverse_markers: 31`）と一致する **31 組の対になった公開翻訳公理**を宣言しています：クラスレベル公理 5 個、オブジェクトプロパティ公理 6 個、特性フラグ公理 8 個、クラス式公理 7 個、個体公理 2 個、データプロパティ公理 3 個（`DataProperty`、`DataSomeValuesFrom`、および `DataAllValuesFrom`）。
 
-:::note{title="現在の OWL 2 ↔ HTT ブリッジに関する注意点"}
-1. **マーカー数のメタデータ：** `owl2_to_htt.vr` と `htt_to_owl2.vr` はどちらも **30 個**の公開翻訳公理を宣言していますが、`bridges/mod.vr` 内の `MORITA_PAIR_OWL2_HTT` メタデータ定数は現在 `forward_markers: 31` および `inverse_markers: 31` を記録しています。
-2. **証人パラメータ化の非対称性：** `owl2_to_htt.vr` は `Interpretation` および OWL 2 ソース式上で全称量化された証人パラメータ付き公理を宣言しているのに対し、`htt_to_owl2.vr` は依然として証人パラメータ付きの強化を待つ無引数 `() -> Bool ensures true` のプレースホルダ公理を宣言しています。
-3. **フラグメント適用範囲：** 翻訳は閉世界仮定を注入することなく OWL 2 DL Direct Semantics フラグメントに対して忠実です。DL 決定可能フラグメント外の高次 HTT 対象は近似のみとなります。
+`owl2_to_htt.vr` と `htt_to_owl2.vr` の両方におけるすべての公理は、OWL 2 の `Interpretation` プロトコルおよびソース式上で証人パラメータ化されており、空虚でない `Interpretation` ゲート付きの `ensures` 節を備えています。
+
+:::note{title="OWL 2 ↔ HTT フラグメント適用範囲"}
+Morita 同値は閉世界仮定を注入することなく OWL 2 DL Direct Semantics フラグメントに対して忠実です。DL 決定可能フラグメント外の高次 HTT 対象は近似のみとなります。
 :::
 
 ### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
@@ -348,7 +348,7 @@ fn main() {
 | `protocol.vr` | **unverified** | 6 つの JSON-RPC メソッドおよび型付きパラメータパーサー — `core-tests/` スイートなし |
 | `congruence_closure.vr` | **unverified** | シグネチャテーブル一致閉包 — `core-tests/` スイートなし |
 | `coord.vr` | **unverified** | 順序数代数、MSFS 座標、および判定 — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) および [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) が `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT`、および `registered_morita_pairs()` をカバー；`htt_to_owl2` は DL 決定可能フラグメントのみをカバーし、現在プレースホルダ公理を保持 |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) が `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT`、および `registered_morita_pairs()` をカバー；`htt_to_owl2` は DL 決定可能フラグメントに対して忠実であり、`owl2_to_htt` と 1 対 1 で対になる 31 個の証人パラメータ化済み逆方向マーカーを備えています |
 
 ## 関連項目 {#see-also}
 

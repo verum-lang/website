@@ -1,10 +1,10 @@
 ---
 sidebar_position: 7
 title: Entrena una pequeña red neuronal
-description: Clasificador MNIST con math.nn, autodiff y literales de tensor.
+description: Clasificador MNIST con math.nn, autodiff y tensores dinámicos.
 locale: "es"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "04fed77101e707d1"
+canonicalSha256: "b46b2665d9f73a4e"
 slug: "/es/docs/tutorials/small-nn"
 ---
 
@@ -13,9 +13,10 @@ slug: "/es/docs/tutorials/small-nn"
 **Tiempo: 45 minutos. Prerrequisitos: [Hola, mundo](/es/docs/getting-started/hello-world),
 [resumen de la biblioteca estándar matemática](/es/docs/stdlib/math).**
 
-Construiremos un clasificador MNIST — un MLP de dos capas con softmax — y
-lo entrenaremos con SGD. `math.nn` de Verum nos proporciona las capas, `math.autodiff`
-calcula los gradientes y `math.tensor` maneja los datos.
+Construiremos un clasificador MNIST —un MLP de dos capas con softmax— y
+lo entrenaremos con AdamW. `core.math.nn` de Verum proporciona las capas y
+el optimizador, `core.math.autodiff` calcula los gradientes y
+`core.math.tensor` maneja las operaciones tensoriales por lotes.
 
 ## 1. Estructura inicial {#1-scaffold}
 
@@ -30,76 +31,87 @@ $ cd mnist
 [cog]
 name    = "mnist"
 version = "0.1.0"
-edition = "2026"
+
+[language]
 profile = "application"
 
 [dependencies]
-# Todo lo que necesitamos viene incluido en la stdlib.
+# Todo lo que necesitamos viene incluido en la biblioteca estándar.
 
-[build]
-optimize = "aggressive"
-target-cpu = "native"        # habilita vectorización AVX2 / NEON para tensores
+[optimization]
+level = 3
+
+[llvm]
+target_cpu = "native"        # habilita la vectorización AVX2 / NEON para tensores
 
 [runtime]
-kind = "full"
+async_scheduler = "work_stealing"
 ```
 
-## 2. Carga el conjunto de datos {#2-load-the-dataset}
+## 2. Carga del conjunto de datos {#2-load-the-dataset}
 
 `src/data.vr`:
 
 ```verum
-mount core.io.*;
-mount core.math.tensor.*;
+mount core.io.{fs, Path, IoResult};
+mount core.math.gpu.ComputeDevice;
+mount core.math.tensor.DynTensor;
 
 public type Dataset is {
-    images: Tensor<Float32>,      // [N, 784]
-    labels: Tensor<Int32>,         // [N]
+    images: DynTensor<Float>,      // [N, 784]
+    labels: List<USize>,           // [N]
 };
 
-/// Carga datos MNIST en formato IDX (el formato clásico de Yann LeCun).
-fn load_images(path: &Path) -> IoResult<Tensor<Float32>> {
+/// Carga imágenes MNIST en formato IDX (formato clásico de Yann LeCun).
+public fn load_images(path: &Path) -> IoResult<DynTensor<Float>>
+    using [ComputeDevice]
+{
     let bytes = fs.read(path)?;
     // Número mágico + cabecera
     let magic = u32_from_be(&bytes[0..4]);
     assert_eq(magic, 0x00000803);
-    let n = u32_from_be(&bytes[4..8]) as Int;
-    let rows = u32_from_be(&bytes[8..12]) as Int;
-    let cols = u32_from_be(&bytes[12..16]) as Int;
+    let n = u32_from_be(&bytes[4..8]) as USize;
+    let rows = u32_from_be(&bytes[8..12]) as USize;
+    let cols = u32_from_be(&bytes[12..16]) as USize;
 
-    let total = n * rows * cols;
-    let mut data = List<Float32>.with_capacity(total);
+    let total = (n * rows * cols) as Int;
+    let mut data = List<Float>.with_capacity(total);
     for i in 0..total {
-        data.push(bytes[16 + i] as Float32 / 255.0);
+        data.push((bytes[16 + i] as Float) / 255.0);
     }
     // Aplanar a [n, 784]
-    Result.Ok(Tensor.from_slice<Float32, [n, 784]>(&data))
+    Result.Ok(DynTensor.from_slice(data.as_slice(), &[n, rows * cols]))
 }
 
-fn load_labels(path: &Path) -> IoResult<Tensor<Int32>> {
+/// Carga etiquetas de clase MNIST en formato IDX (0..9).
+public fn load_labels(path: &Path) -> IoResult<List<USize>> {
     let bytes = fs.read(path)?;
     assert_eq(u32_from_be(&bytes[0..4]), 0x00000801);
     let n = u32_from_be(&bytes[4..8]) as Int;
-    let data: List<Int32> = bytes[8..8 + n].iter().map(|b| *b as Int32).collect();
-    Result.Ok(Tensor.from_slice<Int32, [n]>(&data))
+    let mut labels = List<USize>.with_capacity(n);
+    for i in 0..n {
+        labels.push(bytes[8 + i] as USize);
+    }
+    Result.Ok(labels)
 }
 
 fn u32_from_be(bytes: &[Byte]) -> UInt32 {
-    (bytes[0] as UInt32) << 24
-    | (bytes[1] as UInt32) << 16
-    | (bytes[2] as UInt32) << 8
-    | (bytes[3] as UInt32)
+    ((bytes[0] as UInt32) << 24)
+        | ((bytes[1] as UInt32) << 16)
+        | ((bytes[2] as UInt32) << 8)
+        | (bytes[3] as UInt32)
 }
 ```
 
-## 3. Define el modelo {#3-define-the-model}
+## 3. Definición del modelo {#3-define-the-model}
 
 `src/model.vr`:
 
 ```verum
-mount core.math.nn.*;
-mount core.math.tensor.*;
-mount core.random.deterministic.*;
+mount core.context.random.Random;
+mount core.math.gpu.ComputeDevice;
+mount core.math.nn.{Linear, Module, Parameter, Parameterized, relu};
+mount core.math.tensor.DynTensor;
 
 public type MNISTNet is {
     fc1: Linear,
@@ -107,7 +119,7 @@ public type MNISTNet is {
 };
 
 implement MNISTNet {
-    fn new() -> MNISTNet using [Random, ComputeDevice] {
+    public fn new() -> MNISTNet using [Random, ComputeDevice] {
         MNISTNet {
             fc1: Linear.new(784, 128, true),   // true = con sesgo
             fc2: Linear.new(128, 10,  true),
@@ -115,36 +127,53 @@ implement MNISTNet {
     }
 }
 
-implement Module for MNISTNet {
-    fn forward(&self, x: &Tensor<Float32>) -> Tensor<Float32> {
-        // x: [batch, 784]  ->  [batch, 10]
+implement Module<DynTensor<Float>, DynTensor<Float>> for MNISTNet {
+    fn forward(&self, x: DynTensor<Float>) -> DynTensor<Float> {
+        // x: [batch, 784] -> [batch, 10]
         let h = self.fc1.forward(x);
         let h = relu(&h);
-        self.fc2.forward(&h)
+        self.fc2.forward(h)
     }
 
-    fn parameters(&self) -> List<&Parameter<Tensor<Float32>>> {
-        let mut ps = [];
-        ps.extend(self.fc1.parameters());
+    fn parameters(&self) -> List<&DynTensor<Float>> {
+        let mut ps = self.fc1.parameters();
         ps.extend(self.fc2.parameters());
+        ps
+    }
+
+    fn parameters_mut(&mut self) -> List<&mut DynTensor<Float>> {
+        let mut ps = self.fc1.parameters_mut();
+        ps.extend(self.fc2.parameters_mut());
+        ps
+    }
+}
+
+implement Parameterized for MNISTNet {
+    fn params(&self) -> List<&Parameter> {
+        let mut ps = self.fc1.params();
+        ps.extend(self.fc2.params());
+        ps
+    }
+
+    fn params_mut(&mut self) -> List<&mut Parameter> {
+        let mut ps = self.fc1.params_mut();
+        ps.extend(self.fc2.params_mut());
         ps
     }
 }
 ```
 
 :::note{title="De dónde proviene la aleatoriedad"}
-`Linear.new(in, out, use_bias)` obtiene sus pesos iniciales del
-**contexto `Random`**, no de un `Rng` que pases a través del
-constructor — por eso `MNISTNet.new` declara
-`using [Random, ComputeDevice]` y no toma argumentos. Siembra el contexto
-una vez al principio (`provide Random = Rng.new(42);`) y todo el modelo será
-reproducible.
+`Linear.new(in_features, out_features, use_bias)` obtiene sus pesos
+iniciales del **contexto `Random`** y los asigna en **`ComputeDevice`**,
+razón por la cual `MNISTNet.new` declara `using [Random, ComputeDevice]` y
+no recibe ningún argumento de generador aleatorio. Proporciona una
+implementación de `Random` con semilla una sola vez en el punto de entrada
+y todo el modelo será reproducible.
 
-La inicialización es **Kaiming uniforme**, escalada por `in_features`. Una
-versión anterior de esta página llamaba a `Linear.new_xavier(in, out, rng)`;
-no existe tal constructor. Xavier está disponible un nivel más abajo como
-`Parameter.xavier_uniform(fan_in, fan_out)`, de modo que una capa que deba usarlo
-se construye con `Linear.new` y luego se reinicializa a través de
+`Linear.new` utiliza inicialización **uniforme de Kaiming** escalada por
+`in_features`. Cuando una capa necesite escalado de Xavier en su lugar,
+llama a `Parameter.xavier_uniform(&mut self, fan_in, fan_out)` sobre
 `layer.weight`.
 :::
 
@@ -153,36 +182,84 @@ se construye con `Linear.new` y luego se reinicializa a través de
 `src/train.vr`:
 
 ```verum
-mount core.math.nn.*;
-mount core.math.tensor.*;
-mount core.math.autodiff.*;
+mount core.math.autodiff.value_and_grad;
+mount core.math.nn.{
+    AdamW, Module, Optimizer, Parameter, Parameterized,
+    clip_grad_norm, relu,
+};
+mount core.math.tensor.{
+    DynTensor, add, cross_entropy, matmul, one_hot,
+    top_k_accuracy, transpose,
+};
 mount .self.model.MNISTNet;
 
-fn train_step(
-    model: &mut MNISTNet,
-    optimiser: &mut AdamW,
-    images: &Tensor<Float32>,        // [batch, 784]
-    labels: &Tensor<Int32>,          // [batch]
-) -> Float {
-    // Propagación hacia adelante + pérdida (entropía cruzada)
-    let (loss, grads) = value_and_grad(|params| {
-        let logits = model.forward(images);
-        cross_entropy(&logits, labels)
-    }, model.parameters());
-
-    // Recorte y paso del optimizador
-    clip_grad_norm(&grads, 5.0);
-    optimiser.step(&grads);
-
-    loss.to_scalar()
+fn forward_with_weights(
+    images: &DynTensor<Float>,
+    w1: &DynTensor<Float>,
+    b1: &DynTensor<Float>,
+    w2: &DynTensor<Float>,
+    b2: &DynTensor<Float>,
+) -> DynTensor<Float> {
+    let h = relu(&add(&matmul(images, &transpose(w1)), b1));
+    add(&matmul(&h, &transpose(w2)), b2)
 }
 
-fn accuracy(model: &MNISTNet, images: &Tensor<Float32>, labels: &Tensor<Int32>) -> Float {
-    let logits = model.forward(images);         // [N, 10]
-    let preds = argmax_axis(&logits, 1);        // [N] — función libre, y la
-                                            // forma con eje tiene su propio nombre
-    let correct = preds.eq(labels).sum().to_scalar() as Int;
-    correct as Float / (labels.shape().dim(0) as Float)
+public fn train_step(
+    model: &mut MNISTNet,
+    optimiser: &mut AdamW,
+    images: &DynTensor<Float>,        // [batch, 784]
+    labels: &DynTensor<USize>,        // [batch]
+) -> Float {
+    let targets: DynTensor<Float> = one_hot<Float>(labels, 10);
+
+    let w1 = model.fc1.weight.data.clone();
+    let b1 = model.fc1.bias.as_ref().unwrap().data.clone();
+    let w2 = model.fc2.weight.data.clone();
+    let b2 = model.fc2.bias.as_ref().unwrap().data.clone();
+
+    // `value_and_grad` transforma una función con valor escalar `fn(In) -> Float`
+    // en `fn(In) -> (Float, In.Cotangent)`.
+    let (loss, d_w1) = value_and_grad(|w: DynTensor<Float>| {
+        let logits = forward_with_weights(images, &w, &b1, &w2, &b2);
+        cross_entropy(&logits, &targets, -1)
+    })(w1.clone());
+
+    let (_, d_b1) = value_and_grad(|b: DynTensor<Float>| {
+        let logits = forward_with_weights(images, &w1, &b, &w2, &b2);
+        cross_entropy(&logits, &targets, -1)
+    })(b1.clone());
+
+    let (_, d_w2) = value_and_grad(|w: DynTensor<Float>| {
+        let logits = forward_with_weights(images, &w1, &b1, &w, &b2);
+        cross_entropy(&logits, &targets, -1)
+    })(w2.clone());
+
+    let (_, d_b2) = value_and_grad(|b: DynTensor<Float>| {
+        let logits = forward_with_weights(images, &w1, &b1, &w2, &b);
+        cross_entropy(&logits, &targets, -1)
+    })(b2.clone());
+
+    // Registra los gradientes en cada Parameter, recorta la norma global y avanza.
+    model.fc1.weight.accumulate_grad(&d_w1);
+    model.fc1.bias.as_mut().unwrap().accumulate_grad(&d_b1);
+    model.fc2.weight.accumulate_grad(&d_w2);
+    model.fc2.bias.as_mut().unwrap().accumulate_grad(&d_b2);
+
+    let mut params: List<&mut Parameter> = model.params_mut();
+    let _norm = clip_grad_norm(&mut params, 5.0);
+    optimiser.step(&mut params);
+    optimiser.zero_grad(&mut params);
+
+    loss
+}
+
+public fn accuracy(
+    model: &MNISTNet,
+    images: &DynTensor<Float>,
+    labels: &DynTensor<USize>,
+) -> Float {
+    let logits = model.forward(images.clone());   // [N, 10]
+    top_k_accuracy(&logits, labels, 1)
 }
 ```
 
@@ -191,97 +268,180 @@ fn accuracy(model: &MNISTNet, images: &Tensor<Float32>, labels: &Tensor<Int32>) 
 `src/main.vr`:
 
 ```verum
-mount core.io.*;
-mount core.random.deterministic.{Rng, PCG};
+mount core.context.random.Random;
+mount core.io.Path;
+mount core.math.gpu.{CPUDevice, ComputeDevice};
 mount core.math.nn.AdamW;
-mount core.math.tensor.*;
-mount .self.data.*;
+mount core.math.tensor.{DynTensor, index_select};
+mount core.random.deterministic.Rng;
+mount core.sync.Mutex;
+mount core.time.Instant;
+mount .self.data.{load_images, load_labels};
 mount .self.model.MNISTNet;
-mount .self.train.*;
+mount .self.train.{accuracy, train_step};
 
-const BATCH_SIZE: Int = 64;
+const BATCH_SIZE: USize = 64;
 const EPOCHS: Int = 10;
 const LR: Float = 0.001;
-const DATA_DIR: &str = "./data";
+const DATA_DIR: &Text = &"./data";
+
+/// Proveedor determinista del contexto `Random` respaldado por `Rng`.
+public type SeededRandom is {
+    rng: Mutex<Rng>,
+};
+
+implement SeededRandom {
+    public fn new(seed: UInt64) -> SeededRandom {
+        SeededRandom { rng: Mutex.new(Rng.new(seed)) }
+    }
+
+    public fn int(&self, max: Int) -> Int {
+        let mut g = self.rng.lock().expect("rng poisoned");
+        g.uniform_int(max as UInt64) as Int
+    }
+
+    public fn int_range(&self, min: Int, max: Int) -> Int {
+        min + self.int(max - min)
+    }
+
+    public fn float(&self) -> Float {
+        let mut g = self.rng.lock().expect("rng poisoned");
+        g.uniform_01()
+    }
+
+    public fn bytes(&self, count: Int) -> List<Byte> {
+        let mut g = self.rng.lock().expect("rng poisoned");
+        let mut out = List<Byte>.with_capacity(count);
+        for _ in 0..count {
+            out.push(g.uniform_int(256) as Byte);
+        }
+        out
+    }
+
+    public fn bool(&self) -> Bool {
+        let mut g = self.rng.lock().expect("rng poisoned");
+        g.bernoulli(0.5)
+    }
+}
+
+fn gather_labels(labels: &List<USize>, indices: &[USize]) -> DynTensor<USize> {
+    let mut batch = List<USize>.with_capacity(indices.len());
+    for i in 0..indices.len() {
+        batch.push(labels[indices[i] as Int]);
+    }
+    DynTensor<USize>.from_indices(batch.as_slice(), &[indices.len() as USize])
+}
 
 fn main() {
-    print(&"loading data…");
-    let train_images = load_images(&Path.from(&f"{DATA_DIR}/train-images-idx3-ubyte")).unwrap();
-    let train_labels = load_labels(&Path.from(&f"{DATA_DIR}/train-labels-idx1-ubyte")).unwrap();
-    let test_images = load_images(&Path.from(&f"{DATA_DIR}/t10k-images-idx3-ubyte")).unwrap();
-    let test_labels = load_labels(&Path.from(&f"{DATA_DIR}/t10k-labels-idx1-ubyte")).unwrap();
+    provide Random = SeededRandom.new(42),
+            ComputeDevice = CPUDevice {
+        run_training();
+    }
+}
 
-    print(&f"train: {train_images.shape().dim(0)} examples");
-    print(&f"test:  {test_images.shape().dim(0)} examples");
+fn run_training() using [Random, ComputeDevice] {
+    print("loading data…");
+    let train_images = load_images(&Path.from_str(&f"{DATA_DIR}/train-images-idx3-ubyte")).unwrap();
+    let train_labels = load_labels(&Path.from_str(&f"{DATA_DIR}/train-labels-idx1-ubyte")).unwrap();
+    let test_images = load_images(&Path.from_str(&f"{DATA_DIR}/t10k-images-idx3-ubyte")).unwrap();
+    let test_labels_list = load_labels(&Path.from_str(&f"{DATA_DIR}/t10k-labels-idx1-ubyte")).unwrap();
+    let test_labels = DynTensor<USize>.from_indices(
+        test_labels_list.as_slice(),
+        &[test_labels_list.len() as USize],
+    );
+
+    print(f"train: {train_images.dim(0)} examples");
+    print(f"test:  {test_images.dim(0)} examples");
 
     let mut rng = Rng.new(42);
     let mut model = MNISTNet.new();
-    // AdamW solo toma la tasa de aprendizaje y el decaimiento de pesos; los
-    // betas son fijos en 0.9 / 0.999 y los parámetros se entregan a
-    // `step`, no al constructor.
+    // `AdamW.new(lr, weight_decay)` usa por defecto beta1 = 0.9, beta2 = 0.999
+    // (configurable con `.with_betas(...)` y `.with_eps(...)`); `step`
+    // recibe `&mut List<&mut Parameter>`.
     let mut optimiser = AdamW.new(LR, 0.0001);
 
-    let num_batches = train_images.shape().dim(0) / BATCH_SIZE;
+    let num_samples = train_images.dim(0);
+    let num_batches = num_samples / BATCH_SIZE;
 
     for epoch in 1..=EPOCHS {
-        // Mezclar índices
-        let mut indices: List<Int> = (0..train_images.shape().dim(0)).collect();
-        rng.shuffle_vec(&mut indices);
+        // Barajar los índices de entrenamiento
+        let mut indices = List<USize>.with_capacity(num_samples as Int);
+        for i in 0..num_samples {
+            indices.push(i);
+        }
+        rng.shuffle(&mut indices);
 
         let mut total_loss = 0.0;
         let start = Instant.now();
 
         for batch_id in 0..num_batches {
-            let start_idx = batch_id * BATCH_SIZE;
-            let batch_indices = &indices[start_idx..start_idx + BATCH_SIZE];
+            let start_idx = (batch_id * BATCH_SIZE) as Int;
+            let end_idx = start_idx + (BATCH_SIZE as Int);
+            let batch_slice = &indices[start_idx..end_idx];
 
-            let batch_x = train_images.index_select(batch_indices);
-            let batch_y = train_labels.index_select(batch_indices);
+            let batch_idx = DynTensor<USize>.from_indices(batch_slice, &[BATCH_SIZE]);
+            let batch_x = index_select(&train_images, 0, &batch_idx);
+            let batch_y = gather_labels(&train_labels, batch_slice);
 
             total_loss += train_step(&mut model, &mut optimiser, &batch_x, &batch_y);
         }
 
-        let avg_loss = total_loss / num_batches as Float;
+        let avg_loss = total_loss / (num_batches as Float);
         let test_acc = accuracy(&model, &test_images, &test_labels);
-        print(&f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc:.2%}  ({start.elapsed().as_secs()}s)");
+        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc:.2%}  ({start.elapsed().as_secs()}s)");
     }
 
-    print(&f"final test accuracy: {accuracy(&model, &test_images, &test_labels):.2%}");
+    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels):.2%}");
 }
 ```
 
 ## 6. Pruebas {#6-tests}
 
+`verum test` descubre funciones `@test` y `@property` de nivel superior en
+archivos bajo `tests/`. Coloca las pruebas del modelo en `tests/mnist_test.vr`:
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.model.MNISTNet;
-    mount core.math.tensor.*;
-    mount core.random.deterministic.PCG;
+mount core.context.random.Random;
+mount core.math.autodiff.value_and_grad;
+mount core.math.gpu.{CPUDevice, ComputeDevice};
+mount core.math.nn.{Module, Parameterized};
+mount core.math.tensor.{DynTensor, add, cross_entropy, matmul, one_hot, sum, transpose};
+mount core.math.nn.relu;
+mount cog.main.SeededRandom;
+mount cog.model.MNISTNet;
 
-    @test
-    fn forward_shape() {
-        let mut rng = Rng.new(0);
-        let m = MNISTNet.new(&mut rng);
-        let x = Tensor.zeros<Float32, [16, 784]>();
-        let out = m.forward(&x);
-        assert_eq(out.shape().dim(0), 16);
-        assert_eq(out.shape().dim(1), 10);
+@test
+fn forward_shape() {
+    provide Random = SeededRandom.new(0),
+            ComputeDevice = CPUDevice {
+        let m = MNISTNet.new();
+        let x = DynTensor<Float>.zeros(&[16, 784]);
+        let out = m.forward(x);
+        assert_eq(out.dim(0), 16);
+        assert_eq(out.dim(1), 10);
     }
+}
 
-    @test
-    fn parameters_have_gradients() {
-        let mut rng = Rng.new(0);
-        let m = MNISTNet.new(&mut rng);
-        let x = Tensor.randn<Float32, [4, 784]>(&mut rng);
-        let y = Tensor.from_slice<Int32, [4]>(&[0, 1, 2, 3]);
+@test
+fn output_layer_produces_finite_gradients() {
+    provide Random = SeededRandom.new(0),
+            ComputeDevice = CPUDevice {
+        let m = MNISTNet.new();
+        let x = DynTensor<Float>.randn(&[4, 784]);
+        let y = DynTensor<USize>.from_indices(&[0, 1, 2, 3], &[4]);
+        let targets: DynTensor<Float> = one_hot<Float>(&y, 10);
 
-        let (_loss, grads) = value_and_grad(
-            |params| cross_entropy(&m.forward(&x), &y),
-            m.parameters(),
-        );
+        let h = relu(&m.fc1.forward(x));
+        let b2 = m.fc2.bias.as_ref().unwrap().data.clone();
+        let (loss, grad_w2) = value_and_grad(|w2: DynTensor<Float>| {
+            let logits = add(&matmul(&h, &transpose(&w2)), &b2);
+            cross_entropy(&logits, &targets, -1)
+        })(m.fc2.weight.data.clone());
 
-        for g in &grads { assert(!g.has_nan()); }
+        assert(loss.is_finite());
+        assert_eq(grad_w2.dim(0), 10);
+        assert_eq(grad_w2.dim(1), 128);
+        assert(sum(&grad_w2).is_finite());
     }
 }
 ```
@@ -299,9 +459,14 @@ $ for f in train-images-idx3-ubyte train-labels-idx1-ubyte \
   done
 ```
 
-Entrena:
+Ejecuta las pruebas y entrena:
 
 ```bash
+$ verum test
+   test mnist_test::forward_shape                             ... ok
+   test mnist_test::output_layer_produces_finite_gradients    ... ok
+   all 2 tests passed
+
 $ verum run --release
 loading data…
 train: 60000 examples
@@ -313,49 +478,58 @@ epoch 10/10 loss=0.0294  test_acc=97.82%  (3s)
 final test accuracy: 97.82%
 ```
 
-(Tiempos en un M3 Max con ruta NEON equivalente a AVX2.)
+(Salida y tiempos ilustrativos en una CPU de estación de trabajo con vectorización NEON/AVX2.)
 
 ## Cómo funciona la fontanería de autodiff {#how-the-autodiff-plumbing-works}
 
 ```verum
-let (loss, grads) = value_and_grad(|params| {
-    cross_entropy(&model.forward(images), labels)
-}, model.parameters());
+let evaluate = value_and_grad(|w: DynTensor<Float>| {
+    let logits = forward_with_weights(images, &w, &b1, &w2, &b2);
+    cross_entropy(&logits, &targets, -1)
+});
+let (loss, grad_w) = evaluate(w1.clone());
 ```
 
-1. Se llama una vez a la clausura para calcular la pérdida escalar.
-2. El sistema de autodiff de Verum construye un grafo computacional en **modo inverso**
-   sobre la marcha (cada operación de tensor registra su paso hacia atrás).
-3. `value_and_grad` inicia la pasada hacia atrás desde el escalar de pérdida
-   hasta cada parámetro.
-4. `grads` es una lista de tensores, uno por parámetro, con formas coincidentes.
-
-`AdamW.step(&grads)` aplica luego las actualizaciones de AdamW en el sitio.
+1. `value_and_grad` acepta una función escalar `f: fn(In) -> Float`
+   y devuelve una función diferenciada `fn(In) -> (Float, In.Cotangent)`.
+2. Evaluar esa función registra una cinta en **modo inverso** para el
+   cómputo primal e inicializa la pasada hacia atrás con `1.0`.
+3. El gradiente de cada parámetro se acumula en su registro `Parameter`
+   mediante `Parameter.accumulate_grad`.
+4. `clip_grad_norm(&mut params, 5.0)` recorta la norma L2 global en
+   `model.params_mut()`, `AdamW.step(&mut params)` aplica decaimiento de
+   pesos desacoplado y actualizaciones de momentos in situ, y
+   `AdamW.zero_grad(&mut params)` limpia los gradientes para el siguiente lote.
 
 ## Escalar más {#going-bigger}
 
-- **Redes convolucionales**: reemplaza `Linear` por `Conv2d`. MNIST con una
-  red convolucional de 4 capas alcanza 99.3% en 5 épocas.
-- **Entrenamiento en GPU**: añade `@device(gpu)` a la propagación hacia adelante; el
-  compilador enruta las operaciones de tensor a través de `math.gpu`. Consulta
+- **Redes convolucionales**: sustituye `Linear` por `Conv2d`.
+- **Entrenamiento en GPU**: proporciona `GPUDevice.best_available()` para
+  `ComputeDevice` y anota los kernels con `@device(gpu)` para enrutar las
+  operaciones tensoriales mediante `core.math.gpu`. Consulta
   [simd.gpu](/es/docs/stdlib/simd#gpu-simd-gpu).
-- **Precisión mixta**: usa `Float16` para las activaciones; AdamW mantiene
-  pesos maestros en `Float32`.
-- **Guardar / cargar**: serializa tensores `Parameter` mediante
-  `@derive(Serialize)`.
+- **Control explícito de cinta**: usa `TensorTape` de `core.math.autodiff`
+  para acumulación de gradientes en múltiples pasos (`accumulated_backward`)
+  y reglas VJP personalizadas (`register_vjp`).
+- **Guardar / cargar**: implementa `Serializable` (`state_dict` /
+  `load_state_dict`) de `core.math.nn` para exportar y restaurar los pesos
+  del modelo.
 
 ## Lo que aprendiste {#what-you-learned}
 
-- **Literales de tensor y formas estáticas** mediante `shape![N, 784]`.
-- **Protocolos `Module` + `Parameter`** de `math.nn`.
-- **`value_and_grad` y `clip_grad_norm`** para el bucle de entrenamiento.
-- **Optimizador AdamW** con decaimiento de pesos.
-- **Propagación hacia adelante/atrás por lotes eficiente** mediante autovectorización con
-  `target-cpu = "native"`.
+- **Tensores dinámicos y formas explícitas** mediante `DynTensor.zeros(&[n, 784])`,
+  `DynTensor.from_slice` y `DynTensor<USize>.from_indices`.
+- **Protocolos `Module<In, Out>` y `Parameterized`** de `core.math.nn`.
+- **`value_and_grad`, `cross_entropy` y `clip_grad_norm`** para el
+  bucle de entrenamiento.
+- **Optimizador `AdamW`** con betas configurables y decaimiento de pesos
+  desacoplado.
+- **Vectorización SIMD nativa** mediante `[optimization] level = 3` y
+  `[llvm] target_cpu = "native"` en `verum.toml`.
 
 ## Véase también {#see-also}
 
 - **[math → autodiff](/es/docs/stdlib/math#layer-6-automatic-differentiation)**
 - **[math → nn](/es/docs/stdlib/math#layer-7-neural-networks)**
 - **[math → tensor](/es/docs/stdlib/math#layer-4-tensor-system)**
-- **[simd](/es/docs/stdlib/simd)** — las rutas SIMD que impulsan las operaciones con tensores.
+- **[simd](/es/docs/stdlib/simd)** — las rutas SIMD que impulsan las operaciones tensoriales.

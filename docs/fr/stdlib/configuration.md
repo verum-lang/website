@@ -5,7 +5,7 @@ description: "Sous-système de configuration indépendant du format — modèle 
 status: regression-only
 locale: "fr"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/fr/docs/stdlib/configuration"
 ---
 
@@ -180,7 +180,7 @@ Lorsque `policy` vaut `Accept` ou `AcceptWithWarnings`, les fonctionnalités abs
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | Chaîne RFC 3339 (`coerced_to: "string"`). |
 | `ConfigDuration` | `has_duration` | Texte de durée compact (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
 | `ConfigTagged(tag, payload)` | *(toujours avec perte)* | Retire l’étiquette et coerce récursivement `payload` (`coerced_to: "untagged-payload"`). |
-| `ConfigArray` hétérogène | `has_heterogeneous_arrays` | Tableau des chaînes `type_name` des éléments (`coerced_to: "string-array"`). |
+| `ConfigArray` hétérogène | `has_heterogeneous_arrays` | Tableau des valeurs d’éléments mises en chaîne via `stringify_config_value` (`""` pour nul, `"true"`/`"false"` pour les booléens, texte décimal pour les entiers/flottants, texte brut pour les chaînes, Base64 pour les octets, RFC 3339 pour les types temporels, texte compact pour les durées, charges utiles sans étiquette pour les valeurs étiquetées, `[a, b]` pour les tableaux imbriqués et `{k=v}` pour les tables imbriquées ; `coerced_to: "string-array"`). |
 
 ## Adaptateurs de formats intégrés {#built-in-format-adapters}
 

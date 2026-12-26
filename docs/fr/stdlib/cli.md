@@ -7,7 +7,7 @@ status_detail: "Les tests unitaires sous l’interpréteur couvrent ExitCode, Pa
 slug: "/fr/docs/stdlib/cli"
 locale: "fr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "80040f8c1fb4b387"
+canonicalSha256: "690e208b498297eb"
 ---
 
 # `core.cli` — framework CLI déclaratif {#core-cli-declarative-cli-framework}
@@ -379,7 +379,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 | Type | Champs / Variantes | Notes |
 | --- | --- | --- |
 | `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` ou `verum`), `requires_cogs: List<Text>` (`requires-cogs` ou `dependencies`), `extras: Map<Text, Text>` ; constructeur `Frontmatter.empty()` | Sous-ensemble plat clé/valeur et tableaux de chaînes (pas un analyseur TOML général) |
-| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)` ; méthode `to_text(&self) -> Text` | Renvoyé en cas de marqueurs manquants, lignes mal formées ou clés dupliquées |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)` ; méthode `to_text(&self) -> Text` | Implémente `Display`, `Debug`, `PartialEq` et `Eq` ; renvoyé en cas de marqueurs manquants, lignes mal formées ou clés dupliquées |
 
 ## Hôte REPL interactif (`core.cli.repl`) {#interactive-repl-host-core-cli-repl}
 

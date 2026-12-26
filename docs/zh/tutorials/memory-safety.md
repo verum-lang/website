@@ -4,7 +4,7 @@ title: 内存安全（CBGR）
 description: 用三种方式构建双向链表，以理解 Tier 0、Tier 1 和 Tier 2 引用。
 locale: "zh"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "d8477e3efabb9b81"
+canonicalSha256: "b79f47103863ad0a"
 slug: "/zh/docs/tutorials/memory-safety"
 ---
 
@@ -55,11 +55,11 @@ public type DllT0<T> is {       // Tier 0 —— 全程使用普通的 &T
 
 ## 第 2 步——Tier 0：托管式双向链表 {#step-2-tier-0-the-managed-dll}
 
-实现默认的 `DllT0`：
+在 `src/t0.vr` 中实现默认的 `DllT0`：
 
 ```verum
 // src/t0.vr
-mount super.lib.*;
+mount cog.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
@@ -106,10 +106,35 @@ implement<T> DllT0<T> {
 }
 ```
 
+将各个模块组装到 `src/main.vr` 中，使项目可以构建并运行：
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
+fn sum(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() {
+        total += *v;
+    }
+    total
+}
+
+fn main() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(10);
+    list.push_front(20);
+    list.push_front(30);
+    print(f"len = {list.len()}, sum = {sum(&list)}");
+}
+```
+
 运行：
 
 ```bash
 $ verum run
+len = 3, sum = 60
 ```
 
 `node_iter` 中的每一个 `&self` 和每一个 `&Node<T>` 都是 **Tier 0 引用**——受 CBGR 代际与纪元检查保护（设计目标 < 15 ns）。对于双向链表遍历而言，这能够保护你免受释放后使用（use-after-free）与失效引用的影响，同时免去了手动生命周期标注。
@@ -140,6 +165,9 @@ $ verum analyze --escape
 
 ```verum
 // src/t1.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
     for v in list.iter() {
@@ -157,8 +185,9 @@ public fn sum_t1(list: &checked DllT0<Int>) -> Int {
 
 ```verum
 // src/t2.vr
-mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
-mount core.mem.{Layout, cbgr_alloc};
+mount core.base.protocols.Drop;
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_read, ptr_write};
+mount core.mem.{Layout, cbgr_alloc, cbgr_dealloc};
 
 @repr(C)
 public type RawNode<T> is {
@@ -184,7 +213,7 @@ implement<T> RawDll<T> {
     }
 
     // SAFETY: 调用时独占访问 `self`；不存在与 `self.head` 别名的外部指针；
-    //         已分配的节点通过 `cbgr_dealloc` 回收。
+    //         已分配的节点在 `Drop` 中通过 `cbgr_dealloc` 回收。
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
         let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
@@ -202,6 +231,26 @@ implement<T> RawDll<T> {
         }
         self.head = new_node;
         self.len += 1;
+    }
+}
+
+implement<T> Drop for RawDll<T> {
+    fn drop(&mut self) {
+        let mut cur = self.head;
+        while !ptr_is_null(cur as *const RawNode<T>) {
+            // SAFETY: 链表中的每个节点均由 `cbgr_alloc` 分配并使用 `ptr_write` 初始化；
+            //         `RawDll` 独占所有节点，因此读出节点会先运行 `T` 的析构函数，
+            //         然后再用 `cbgr_dealloc` 释放底层内存块。
+            unsafe {
+                let node = ptr_read(cur as *const RawNode<T>);
+                let next = node.next;
+                let _ = cbgr_dealloc(cur as &unsafe Byte);
+                cur = next;
+            }
+        }
+        self.head = null_ptr_mut<RawNode<T>>();
+        self.tail = null_ptr_mut<RawNode<T>>();
+        self.len = 0;
     }
 }
 ```

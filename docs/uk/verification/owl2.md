@@ -4,7 +4,7 @@ title: Інтеграція з OWL 2
 description: "Документація Verum: інтеграція з OWL 2."
 locale: "uk"
 canonicalId: "verification/owl2"
-canonicalSha256: "9a0411de993e8cbf"
+canonicalSha256: "11f7489b038e7370"
 slug: "/uk/docs/verification/owl2"
 ---
 
@@ -15,8 +15,8 @@ slug: "/uk/docs/verification/owl2"
 > HermiT / Pellet / FaCT++ / ELK / Konclude, є повноцінним громадянином
 > стандартної бібліотеки Verum — кожен оператор із рекомендації W3C OWL 2
 > Functional Style існує як іменована аксіома
-> `@framework(owl2_fs, "Shkotin 2019. ...")`, яку перелічує команда
-> `verum audit --framework-axioms --by-lineage owl2_fs`.
+> `@framework(owl2_fs, "Shkotin 2019. ...")`, яку команда
+> `verum audit --framework-axioms` перелічує в групі фреймворку `owl2_fs`.
 
 Ця сторінка є вичерпним оглядом стека OWL 2. Вона поєднує
 [систему аксіом фреймворків](framework-axioms.md) (яка забезпечує
@@ -42,7 +42,7 @@ BFO (онтологія буття) та FIBO (фінансове регулюв
   DS є виведенням у Verum завдяки прямому порядоковому кодуванню
   таблиць 1–10 із [Shkotin 2019 (DS2HOL)](https://github.com/ashkotin/ds2hol).
 - **Довірена межа** — слід залежностей OWL 2 будь-якого корпусу
-  перелічується командою `verum audit --framework-axioms --by-lineage owl2_fs`,
+  перелічується в групі `owl2_fs` командою `verum audit --framework-axioms`,
   так само як для будь-якого іншого фреймворку Verum.
 - **Координата MSFS** — теореми OWL 2 потрапляють у точку
   `(owl2_fs, ν=1, τ=intensional)` решітки Diakrisis; міжфреймворкова
@@ -108,9 +108,9 @@ Verum націлений **лише на DS**. Три причини:
 
 | Шар | Модуль | Роль |
 |---|---|---|
-| **L1 — Семантичний фреймворк** | `core.math.frameworks.owl2_fs` | 64 довірені аксіоми `@framework(owl2_fs, ...)`, що покривають таблиці 1–10 Шкотіна, плюс примітив квантора кількості `count_o` |
+| **L1 — Семантичний фреймворк** | `core.math.frameworks.owl2_fs` | 65 довірених аксіом `@framework(owl2_fs, ...)` (64 оператори W3C OWL 2 FS, що покривають таблиці 1–10 Шкотіна, плюс `count_o_spec`) і примітив квантора кількості `count_o` |
 | **L2 — Атрибути словника** | сім типізованих атрибутів `Owl2*Attr` | зберігають словник OWL 2 у вихідному коді для побайтно ідентичного зворотного циклу із зовнішніми різонерами |
-| **L3 — Зобов’язання верифікації** | сходи `@theorem` + `@verify(...)` | підсумація, класифікація, узгодженість, що диспетчеризуються за канонічною таблицею маршрутизації |
+| **L3 — Зобов’язання верифікації** | оголошення `theorem` + сходи `@verify(...)` | підсумація, класифікація, узгодженість, що диспетчеризуються за канонічною таблицею маршрутизації |
 
 ### 3.1 Шар 1 — пакет семантичного фреймворку {#3-1-layer-1-semantic-framework-package}
 
@@ -119,11 +119,11 @@ OWL 2 FS як іменовану аксіому:
 
 | Підмодуль | Shkotin §X.Y / Таблиця | Оператори |
 |---|---|---|
-| `types` | §Notation | Individual (сорт `o`), Literal (сорт `d`), аксіома `count_o` (1) |
+| `types` | §Notation | Individual (сорт `o`), Literal (сорт `d`), аксіома `count_o_spec` (1) |
 | `count` | §21.5 | функція `count_o` + діагностика `E_OWL2_UNBOUNDED_COUNT` |
 | `object_property` | §2.2.1 Таблиця 1 | `ObjectInverseOf` (1) |
 | `data_range` | §2.2.2 Таблиця 3 | `DataIntersectionOf`, `DataUnionOf`, `DataComplementOf`, `DataOneOf`, `DatatypeRestriction` (5) |
-| `class_expr` | §2.2.3 Таблиця 4 | `ObjectIntersectionOf`, `ObjectUnionOf`, `ObjectComplementOf`, `ObjectOneOf`; 8 обмежень об’єктних властивостей; 8 обмежень властивостей даних; 4 заперечні обмеження діапазону (24) |
+| `class_expr` | §2.2.3 Таблиця 4 | `ObjectIntersectionOf`, `ObjectUnionOf`, `ObjectComplementOf`, `ObjectOneOf`; 8 обмежень об’єктних властивостей; 9 обмежень властивостей даних; 4 заперечні обмеження діапазону (25) |
 | `class_axiom` | §2.3.1 Таблиця 5 | `SubClassOf`, `EquivalentClasses`, `DisjointClasses`, `DisjointUnion` (4) |
 | `object_property_axiom` | §2.3.2 Таблиця 6 | ієрархія + ланцюг (3) + еквівалентність/неперетинність (2) + домен/діапазон (2) + 7 прапорців характеристик = 14 |
 | `data_property_axiom` | §2.3.3 Таблиця 7 | Sub / Equivalent / Disjoint / Domain / Range / Functional (6) |
@@ -138,10 +138,12 @@ OWL 2 FS як іменовану аксіому:
 public axiom SubClassOf() -> Bool ensures true;
 ```
 
-Тіло аксіоми задає дисципліну цитування: `verum audit --framework-axioms
---by-lineage owl2_fs` перелічує слід OWL 2 будь-якого корпусу, згрупований
-за походженням із таблиць Шкотіна. Хроніка аудиту фіксує, від яких саме
-операторів OWL 2 залежить корпус — жодних прихованих залежностей немає.
+Тіло аксіоми задає дисципліну цитування: `verum audit --framework-axioms`
+перелічує слід `owl2_fs` будь-якого корпусу поряд із посиланням на
+таблицю Шкотіна для кожної аксіоми (а `--format json` формує
+структурований звіт JSON для фільтрації за назвою фреймворку). Хроніка
+аудиту фіксує, від яких саме операторів OWL 2 залежить корпус — жодних
+прихованих залежностей немає.
 
 ### 3.2 Шар 2 — типізоване сімейство атрибутів (`Owl2*Attr`) {#3-2-layer-2-typed-attribute-family-owl2attr}
 
@@ -186,7 +188,7 @@ public fn ancestor_of(a: Person, b: Person) -> Bool { ... }
 
 Кожен парсер атрибутів **відхиляє** одруківки замість того, щоб мовчки їх
 відкидати — `@owl2_property(domian = Person, ...)` (одруківка у `domain`)
-повертає `Maybe::None` із парсера атрибутів. Прохід елаборації виводить
+повертає `Maybe.None` із парсера атрибутів. Прохід елаборації виводить
 `None` як діагностику часу розбору. Це принципово: мовчазне прийняття
 одруківки дозволило б скомпілювати хибну онтологію.
 
@@ -295,8 +297,8 @@ let proven_count: Int = count_o(people, |p| has_passed_exam(p));
 
 ```verum
 match count_o_unbounded(maybe_domain, pred) {
-    Some(n) => print(f"count = {n}"),
-    None    => panic(E_OWL2_UNBOUNDED_COUNT),
+    Maybe.Some(n) => print(f"count = {n}"),
+    Maybe.None    => panic(E_OWL2_UNBOUNDED_COUNT),
 }
 ```
 
@@ -444,9 +446,11 @@ public type Person is { ... };
 
 // Перевірка підсумації.
 @verify(formal)
-@theorem
-public fn person_is_animal(p: Person) -> (p is Animal);
-    proof by simp[SubClassOf, owl2_subclass_chain];
+public theorem person_is_animal(p: Person)
+    ensures p is Animal
+{
+    proof by simp
+}
 ```
 
 Компілятор:
@@ -616,10 +620,18 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 
 Кожна колекція, що формує тіло, сортується за абеткою. Один і той самий
 проєкт видає ті самі байти між запусками, файловими системами та
-платформами — це робить експорт зручним артефактом для CI.
-`verum export --to owl2-fs > old.ofn ; … edit … ;
-verum export --to owl2-fs > new.ofn ; diff old.ofn new.ofn`
-формує мінімальний diff, який точно підсвічує зміну користувача.
+платформами — це робить експорт зручним артефактом для CI. За замовчуванням
+`verum export --to owl2-fs` записує в `certificates/owl2-fs/export.ofn`;
+передайте `-o <PATH>`, щоб вибрати явний шлях до файлу:
+
+```bash
+verum export --to owl2-fs -o old.ofn
+# ... відредагуйте оголошення онтології ...
+verum export --to owl2-fs -o new.ofn
+diff old.ofn new.ofn
+```
+
+Це формує мінімальний diff, який точно підсвічує зміну користувача.
 
 Крок десиметризації при генерації `DisjointClasses` заслуговує на
 уточнення: граф зберігає симетризовано як `(Pizza, IceCream)`, так і
@@ -647,20 +659,20 @@ verum export --to owl2-fs > new.ofn ; diff old.ofn new.ofn`
 
 ### 8.4 Зворотний цикл із зовнішніми інструментами {#8-4-round-trip-with-external-tools}
 
-Пара `verum export --to owl2-fs` / `verum import --from owl2-fs` проходить
-зворотний цикл через кожен провідний різонер OWL 2. Контракт тотожності
-зворотного циклу: сумісний із Pellet файл `foaf.owl`, спожитий через
-`verum import` і повторно експортований через `verum export`, дає
-побайтно ідентичний входу результат. Шлюз
-`verum audit --round-trip --by-lineage owl2_fs` примусово перевіряє цю
-властивість під час аудиту.
+Пара `verum export --to owl2-fs` / `verum import --from owl2-fs <file.ofn>`
+проходить зворотний цикл через кожен провідний різонер OWL 2. Контракт
+тотожності зворотного циклу: сумісний із Pellet файл `foaf.owl`, спожитий
+через `verum import` і повторно експортований через `verum export`, дає
+побайтно ідентичний входу результат. `verum audit --round-trip` проводить
+аудит маркерів зворотного циклу на рівні корпусу поряд із перевірками
+експорту/імпорту OWL 2 для проєкту.
 
 ---
 
 ## 9. Робочий процес CLI {#9-cli-workflow}
 
 ```bash
-verum audit --framework-axioms                        # слід OWL 2
+verum audit --framework-axioms                        # слід OWL 2 (у групі owl2_fs)
 verum audit --coord                                    # проєкція координат MSFS
 verum audit --owl2-classify                            # графова класифікація (§7)
 verum audit --hygiene                                  # гігієна артикуляції
@@ -668,7 +680,7 @@ verum audit --epsilon                                  # розподіл Actic 
 verum audit --hygiene-strict                           # гігієна зв’язування (CI)
 verum verify --mode proof                              # підсумація / класифікація
 verum export --to owl2-fs                              # генератор OWL 2 FS (§8)
-verum import --from owl2-fs                            # імпортер OWL 2 FS
+verum import --from owl2-fs ontology.ofn               # імпортер OWL 2 FS
 ```
 
 `verum audit --epsilon` розпізнає `ε_classify` як восьмий примітив
@@ -707,7 +719,7 @@ MSFS `(owl2_fs, ν=1, τ=intensional)` — розв’язний фрагмен�
 
 Прямий міст `owl2_to_htt.vr` спарено з `htt_to_owl2.vr` (по 31 маркеру в
 кожному напрямку). Пару зареєстровано як `MORITA_PAIR_OWL2_HTT` у
-`core.theory_interop.bridges/mod.vr`, і її використовує **єдина
+`core/theory_interop/bridges/mod.vr`, і її використовує **єдина
 уніфікована** аксіома `bridge_round_trip_property`, що підтримує кожну
 пару Моріти у постачанні Verum. Немає окремого класифікатора точності для
 кожного моста чи окремого модуля зворотного циклу для моста — канонічний
@@ -724,15 +736,14 @@ MSFS `(owl2_fs, ν=1, τ=intensional)` — розв’язний фрагмен�
 Стек OWL 2 забезпечує такі спостережувані контракти:
 
 1. **Тотожність зворотного циклу.** Сумісний із Pellet `foaf.owl` →
-   `verum import` → `verum export` дає побайтно ідентичний вивід.
-   Примусово перевіряється через
-   `verum audit --round-trip --by-lineage owl2_fs`.
+   `verum import --from owl2-fs` → `verum export --to owl2-fs` дає
+   побайтно ідентичний вивід.
 2. **Згода різонерів на стандартних корпусах.** Класифікація медичного
    корпусу SNOMED-CT дає ту саму ієрархію класів, що й HermiT.
 3. **Повнота хроніки аудиту.**
-   `verum audit --framework-axioms --by-lineage owl2_fs` перелічує
-   кожен використаний оператор OWL 2 із посиланням на таблицю/рядок
-   Shkotin 2019.
+   `verum audit --framework-axioms` (із `--format json` для машинної
+   фільтрації за `owl2_fs`) перелічує кожен використаний оператор OWL 2 із
+   посиланням на таблицю/рядок Shkotin 2019.
 4. **Міжфреймворкова невтручальність.** Корпус Verum, що поєднує
    теореми `@framework(lurie_htt, …)` з онтологіями
    `@framework(owl2_fs, …)`, компілюється та верифікується чисто.

@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` はツリー内で最も脆弱なモジュールです — 整数レシーバに対する負符号（negation）がディスパッチされず、それに起因して下流の失敗が連鎖しています。`bigint` は完全です。"
 locale: "ja"
 canonicalId: "stdlib/text"
-canonicalSha256: "f5c60aceb6bb37c6"
+canonicalSha256: "4bb4f28371832dd5"
 slug: "/ja/docs/stdlib/text"
 ---
 
@@ -861,15 +861,22 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 ## 数値テキスト表現 {#numeric-text-representations}
 
-`core.text.numeric` 配下の 5 つのサブモジュール：
+`core.text.numeric` 配下の 5 つのサブモジュール（完全なリファレンスは [`core.text.numeric`](./decimal.md) を参照）：
 
 | モジュール | 型 | 用途 |
 |---|---|---|
 | `decimal` | `Decimal { coefficient: Int, scale: Int }` | 固定精度（スケール 0..=18、64 ビット符号付き `Int` 仮数）。PostgreSQL `NUMERIC` コーデック。金融系ワークロード向け。 |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | 任意精度符号付き整数（基数 `10^9` チャンク、リトルエンディアン）。 |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | `BigInt` を仮数とする `Decimal` の兄弟型。スケール上限は 1024。 |
-| `rational` | `Rational { num: BigInt, den: BigInt }` | 正規既約形式（ユークリッドの互除法による GCD）での厳密有理数演算。 |
+| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | 正規既約形式（ユークリッドの互除法による GCD）での厳密有理数演算。 |
 | `modular` | （フリー関数群） | `gcd`、`lcm`、`ext_gcd`、`mod_pow`、`mod_inverse`、`mod_sqrt`、`is_probable_prime`、`crt`、`crt2` |
+
+`core.text.numeric` 全体の標準プロトコルカバレッジ：
+
+- `Decimal` は `Clone`、`Copy`、`Display`、`Debug`、`PartialEq`、`Eq`、および `Ord` を実装しています。
+- `RoundingMode` は `Clone`、`Copy`、`Display`、`Debug`、`PartialEq`、および `Eq` を実装しています。
+- `BigInt`、`BigDecimal`、および `Rational` はそれぞれ `Clone`、`Display`、`Debug`、`PartialEq`、`Eq`、および `Ord` を実装しています。
+- 5 つのエラー型すべて（`DecimalError`、`BigIntError`、`BigDecimalError`、`RationalError`、`ModularError`）が `Clone`、`Display`、`Debug`、`PartialEq`、および `Eq` を実装しています。
 
 ### `Decimal` {#decimal}
 
@@ -930,7 +937,7 @@ parse_bigint(text: &Text) -> Result<BigInt, BigIntError>
 
 ### `Rational` {#rational}
 
-厳密有理数演算です。常に正規形式（GCD 約分済み）を保ちます。API には `add` / `sub` / `mul` / `div` / `inv` および `parse_rational` が含まれます。
+厳密有理数演算です。常に正規形式（GCD 約分済み）を保ちます。API には `add` / `sub` / `mul` / `div` / `reciprocal` および `parse_rational` が含まれます。
 
 ### `modular` {#modular}
 

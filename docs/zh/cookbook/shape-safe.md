@@ -3,7 +3,7 @@ title: 形状安全的依赖类型数组
 description: 具备编译期形状检查的固定维度向量与矩阵，以及运行时确定形状的 `DynTensor<T>`。
 locale: "zh"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "3111813056ae5ae7"
+canonicalSha256: "6df7a12b8cb76bdf"
 slug: "/zh/docs/cookbook/shape-safe"
 ---
 
@@ -25,11 +25,11 @@ mount core.math.linalg.{StaticVector, StaticMatrix};
 // type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-如果需要更紧凑的领域类型名，也可以定义自定义的 `const` 泛型别名：
+如果需要更紧凑的领域类型名，也可以定义自定义的元参数化（meta-parameterised）别名：
 
 ```verum
 /// 编译期已知形状的 M x N 阶 T 类型矩阵。
-type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+type Matrix2D<M: meta USize{M > 0}, N: meta USize{N > 0}, T> is StaticMatrix<T, M, N>;
 ```
 
 ### 构造 {#construction}
@@ -57,7 +57,11 @@ let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
 mount core.math.linalg.{StaticMatrix};
 
 /// 矩阵乘法：(M x K) x (K x N) -> (M x N)
-fn matmul_static<const M: Int, const K: Int, const N: Int>(
+fn matmul_static<
+    M: meta USize{M > 0},
+    K: meta USize{K > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M, K>,
     b: &StaticMatrix<Float, K, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -81,16 +85,15 @@ let c = matmul_static(&a, &b);   // c: StaticMatrix<Float, 2, 2>
 
 ### 形状维度的精化约束 {#refinement-on-shape-dimensions}
 
-当操作仅对非空或方形矩阵有意义时，可以为维度参数附加精化谓词：
+当操作仅对非空或方形矩阵有意义时，可以为 `meta USize` 维度参数附加精化谓词：
 
 ```verum
 mount core.math.linalg.{StaticMatrix};
 
 /// 尺寸 N 严格为正的方阵。
-type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
-    where N > 0;
+type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 
-fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
         sum += m.data[i][i];
@@ -105,7 +108,7 @@ fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
 mount core.math.linalg.{StaticMatrix, StaticVector};
 
 /// 将长度为 N 的行向量加到 M x N 矩阵的每一行。
-fn add_row_bias<const M: Int, const N: Int>(
+fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     a: &StaticMatrix<Float, M, N>,
     bias: &StaticVector<Float, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -119,7 +122,7 @@ fn add_row_bias<const M: Int, const N: Int>(
 }
 ```
 
-由于两个参数共享同一个 `const N: Int`，长度与矩阵列数不匹配的偏置向量会在编译期被拒绝。
+由于两个参数共享同一个 `N: meta USize{N > 0}`，长度与矩阵列数不匹配的偏置向量会在编译期被拒绝。
 
 ### 带类型级算术的拼接 {#concatenation-with-type-level-arithmetic}
 
@@ -127,7 +130,11 @@ fn add_row_bias<const M: Int, const N: Int>(
 mount core.math.linalg.{StaticMatrix};
 
 /// 按行堆叠两个矩阵：(M1 x N) + (M2 x N) -> ((M1 + M2) x N)。
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
+fn vstack<
+    M1: meta USize{M1 > 0},
+    M2: meta USize{M2 > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M1, N>,
     b: &StaticMatrix<Float, M2, N>,
 ) -> StaticMatrix<Float, M1 + M2, N> {
@@ -148,7 +155,7 @@ fn vstack<const M1: Int, const M2: Int, const N: Int>(
 
 ```verum
 /// 返回编译期长度为 N 的零向量。
-fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+fn zeros_vec<N: meta USize>() -> [Float; N] {
     [0.0; N]
 }
 
@@ -160,6 +167,7 @@ let z: [Float; 10] = zeros_vec<10>();
 当形状来自文件、用户输入或任意秩的 N 维张量图时，使用 `core.math.tensor` 中的 `DynTensor<T>`（别名 `Tensor<T>`）。`matmul`、`add`（支持 NumPy 风格广播）、`expand`、`cat` 与 `det` 等张量操作均为作用于 `&DynTensor<T>` 的自由函数，形状检查在运行时进行：
 
 ```verum
+mount core.base.result.Error;
 mount core.math.tensor.{DynTensor, matmul, add, cat};
 
 /// 对运行时形状的二维张量执行带检查的矩阵乘法。
@@ -184,7 +192,7 @@ fn combine_dyn(
 }
 ```
 
-可使用 `DynTensor.from_slice(data, shape)`（需要 `using [ComputeDevice]`）或 `DynTensor.zeros(shape)` 从扁平数据构造 `DynTensor<Float>`。
+可使用 `DynTensor.from_slice(data, shape)` 从扁平数据构造 `DynTensor<Float>`，或使用 `DynTensor.zeros(shape)` 分配零填充张量——这两个构造函数均需要 `using [ComputeDevice]`。
 
 ### 常见模式 {#common-patterns}
 

@@ -4,7 +4,7 @@ title: Types de raffinement
 description: "Construire un tampon circulaire borné vérifié et voir le solveur SMT décharger chaque invariant."
 locale: "fr"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "6c4a549a0b258355"
+canonicalSha256: "fb1dbed2c8b3bb89"
 slug: "/fr/docs/tutorials/refinement-types"
 ---
 
@@ -107,7 +107,7 @@ vérifiera cela à la construction et lors de chaque mutation.
 implement RingBuffer {
     public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
-            data:     List.with_capacity(capacity).fill(0, capacity),
+            data:     List.from_elem(0, capacity),
             capacity,
             head:     0,
             tail:     0,
@@ -120,13 +120,13 @@ implement RingBuffer {
 Le solveur SMT doit prouver **les cinq** invariants pour la valeur que nous
 renvoyons :
 
-1. `self.data.len() == self.capacity` → nous venons de la créer ainsi.
+1. `self.data.len() == self.capacity` → `List.from_elem(0, capacity)` alloue une liste de longueur `capacity`.
 2. `0 <= 0 && 0 < self.capacity` → puisque `self.capacity > 0`.
 3. De même pour `tail`.
 4. `0 <= 0 && 0 <= self.capacity` → trivial.
 5. `(0 + 0) % self.capacity == 0` → trivial.
 
-Tout est prouvable par `omega`. Le compilateur l'accepte.
+Les cinq buts relèvent de l'arithmétique linéaire entière et se déchargent automatiquement.
 
 ## Étape 5 — `push` avec `requires` / `ensures` {#step-5-push-with-requires-ensures}
 
@@ -134,8 +134,8 @@ Tout est prouvable par `omega`. Le compilateur l'accepte.
 implement RingBuffer {
     public fn push(&mut self, value: Int)
         requires self.len < self.capacity
-        ensures        self.len == old(self.len) + 1
-        ensures        self.capacity == old(self.capacity)
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
     {
         self.data[self.tail] = value;
         self.tail = (self.tail + 1) % self.capacity;
@@ -177,7 +177,7 @@ fn stuff(buf: &mut RingBuffer) {
 }
 ```
 
-Ou en maintenant un invariant nous-mêmes :
+Ou en renvoyant un booléen :
 
 ```verum
 fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
@@ -190,13 +190,13 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 }
 ```
 
-## Étape 7 — `pop` et flux de raffinement avec `let else` {#step-7-pop-and-let-else-refinement-flow}
+## Étape 7 — `pop` et postconditions conditionnelles {#step-7-pop-and-conditional-postconditions}
 
 ```verum
 implement RingBuffer {
     public fn pop(&mut self) -> Maybe<Int>
-        ensures       result.is_some() => self.len == old(self.len) - 1
-        ensures       result.is_none() => self.len == old(self.len)
+        ensures result.is_some() implies self.len == old(self.len) - 1
+        ensures result.is_none() implies self.len == old(self.len)
     {
         if self.len == 0 {
             return Maybe.None;
@@ -209,9 +209,9 @@ implement RingBuffer {
 }
 ```
 
-Les clauses `ensures` sont *conditionnelles* : « si le résultat est `Some`,
-alors `len` a diminué de 1 ; si `None`, `len` est inchangé. » Le solveur
-SMT vérifie chaque branche.
+Les clauses `ensures` utilisent l'opérateur d'implication de spécification
+`implies` : « si le résultat est `Some`, alors `len` a diminué de 1 ; si
+`None`, `len` est inchangé. » Le solveur SMT vérifie chaque branche.
 
 ## Étape 8 — Ajouter un invariant de boucle {#step-8-add-a-loop-invariant}
 
@@ -246,9 +246,10 @@ le résultat spécifié.
 
 ## Étape 9 — Promouvoir vers `@verify(formal)` {#step-9-promote-to-verify-formal}
 
-Par défaut, les fonctions non annotées s'exécutent sous `@verify(static)` — le
-compilateur vérifie ce qui est facile et rétrograde les buts difficiles vers des
-paniques à l'exécution. Forcez toutes les obligations à passer par le solveur SMT :
+Par défaut, `verum check` effectue la vérification de types et se replie sur des
+contrôles à l'exécution pour les obligations qui ne peuvent pas être déchargées
+statiquement. Pour forcer toutes les obligations à passer par le solveur SMT,
+annotez l'implémentation avec `@verify(formal)` et exécutez `verum verify` :
 
 ```verum
 @verify(formal)
@@ -258,14 +259,19 @@ implement RingBuffer {
 ```
 
 ```bash
-$ verum check
-   compiling ring-buffer v0.1.0
-   verifying  30 obligations (formal)
-      ✓ 30 / 30 discharged  (median 42 ms per obligation)
-    finished in 1.8s
+$ verum verify
+
+Verification Report:
+============================================================
+  ✓ RingBuffer.new: Proved in 12.400ms
+  ✓ RingBuffer.push: Proved in 38.100ms
+  ✓ RingBuffer.pop: Proved in 24.700ms
+  ✓ RingBuffer.sum: Proved in 51.200ms
+
+Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
 ```
 
-30 preuves — toutes déchargées par la couche SMT avec une médiane de 42 ms par but.
+`verum verify` rend compte de chaque élément vérifié et résume l'exécution.
 
 ## Étape 10 — Observer un rejet {#step-10-see-a-rejection}
 
@@ -274,55 +280,52 @@ Retirez le `requires` de `push` :
 ```verum
 public fn push(&mut self, value: Int)
     // retiré : requires self.len < self.capacity
-    ensures       self.len == old(self.len) + 1
+    ensures  self.len == old(self.len) + 1
 {
     ...
 }
 ```
 
-`verum check` n'exécute jamais la passe d'obligations SMT — c'est un point d'entrée
-distinct, `verum verify` (`verum check` se replie sur une assertion à l'exécution
-pour tout ce qu'il ne peut pas traiter statiquement). Sa sortie est un
-rapport par fonction, et non un diagnostic ancré dans le source. Capturé
-directement (sans reconstruction) à partir de l'équivalent minimal le plus proche,
-`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }` :
+Exécuter `verum verify` affiche un rapport par fonction accompagné d'un
+contre-exemple concret lorsqu'une obligation échoue. Pour une fonction minimale
+violant la spécification telle que `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`,
+le rapport a cette forme :
 
 ```bash
 $ verum verify
-```
-```
+
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
 ```
 
-Pour `push`, vous liriez la même forme avec `self.len`/`self.capacity`
-à la place de `result`/`x` — pas de ligne source, pas de curseur ; le contre-exemple
-est une liste plate de liaisons sous `Counterexample:`, et c'est
-l'entrée *la plus faible* violant la propriété trouvée par le solveur, pas nécessairement
-« tampon plein » en particulier. Le point fondamental demeure quelle que soit la
-forme de la trace : l'invariant sur l'enregistrement entier du type indique
-`len <= capacity`, et sans la précondition, vous pouvez appeler `push`
-sur un tampon plein et le casser.
+Pour `push` sans sa précondition, le rapport affiche la même structure avec les
+liaisons `self.len` et `self.capacity` montrant un tampon plein
+(`self.len == self.capacity`) qui viole l'invariant sur l'enregistrement entier
+`self.len <= self.capacity` après incrémentation de `self.len`. Le
+contre-exemple énumère l'affectation violante la plus faible trouvée par le
+solveur afin que vous puissiez voir immédiatement quelle précondition manque.
 
 ## Étape 11 — Littéraux étiquetés pour les entrées raffinées {#step-11-tagged-literals-for-refined-input}
 
-Les raffinements se combinent naturellement avec les littéraux étiquetés :
+Validez le texte non fiable à la frontière avant de construire une valeur raffinée :
 
 ```verum
 fn parse_positive(input: &Text) -> Maybe<PositiveInt> {
-    let n = input.parse_int()?;
+    // `Text.parse_int()` renvoie `Result<Int, ParseError>` ; `.ok()?`
+    // le convertit en `Maybe<Int>`.
+    let n = input.parse_int().ok()?;
     if n > 0 { Maybe.Some(n) } else { Maybe.None }
 }
 
-// Ou via un format validé à la compilation :
+// Les constantes à la compilation sont vérifiées directement par rapport au raffinement :
 type Port is Int { 1 <= self && self <= 65535 };
 const HTTP_PORT: Port = 80;       // trivialement dans l'intervalle
 ```
@@ -335,9 +338,9 @@ Un tampon circulaire borné dont :
 - Les **indices** restent dans l'intervalle (raffinement sur l'enregistrement entier).
 - La **longueur** est bornée (raffinement sur l'enregistrement entier).
 - **`push`** possède une précondition (`requires`) et deux postconditions.
-- **`pop`** possède des postconditions conditionnelles.
+- **`pop`** possède des postconditions conditionnelles utilisant `implies`.
 - **`sum`** possède un invariant de boucle et un témoin de terminaison.
-- Chaque obligation est déchargée par le solveur SMT à la compilation.
+- Chaque obligation est déchargée par le solveur SMT via `verum verify`.
 - Le tout à coût nul à l'exécution — les prédicats sont effacés lors de la compilation.
 
 ## Pour aller plus loin {#where-to-go-next}

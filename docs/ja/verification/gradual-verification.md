@@ -4,7 +4,7 @@ title: "段階的検証"
 description: "Verum ドキュメント: 段階的検証"
 locale: "ja"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "4ef3fbfe54a0e5f2"
+canonicalSha256: "76f195c6927bff58"
 slug: "/ja/docs/verification/gradual-verification"
 ---
 
@@ -24,7 +24,7 @@ Verum における検証の意図は、**2 つの明確に分かれた層**を�
 
 ### 第 2 層 — 運用戦略（`VerifyStrategy`） {#layer-2-operational-strategy-verifystrategy}
 
-これは *ソルバ* の判断（どのバックエンドを使うか、タイムアウトをどの程度厳しくするか、ポートフォリオ競合を走らせるか、クロス検証を要求するか、ゴールを合成問題として扱うか）を駆動する、検証義務ごとの 7 値戦略 `Runtime | Static | Formal | Fast | Thorough | Certified | Synthesize` です。`verum_smt::verify_strategy` に定義されており、ディスパッチは `BackendSwitcher::solve_with_strategy` に置かれています。
+これは *ソルバと検証* の判断（どのバックエンドを使うか、タイムアウトをどの程度厳しくするか、ポートフォリオ競合を走らせるか、クロス検証を要求するか、運用的コヒーレンスを強制するか、ゴールを合成問題として扱うか）を駆動する、検証義務ごとの 13 戦略の列挙型 `Runtime | Static | Fast | ComplexityTyped | Formal | Proof | Thorough | Reliable | Certified | CoherentStatic | CoherentRuntime | Coherent | Synthesize` です。`verum_smt::verify_strategy` に定義されており、ディスパッチは `BackendSwitcher::solve_with_strategy` に置かれています。
 
 記述したすべての `@verify(strategy)` 属性は、*両方*の層へと射影されます — 大まかなグラデーションがパイプラインを制御し、細かな戦略がソルバを制御します。
 
@@ -37,12 +37,12 @@ Verum における検証の意図は、**2 つの明確に分かれた層**を�
 | `runtime`           | 0              | Runtime  | 実行時アサーションチェックのみ。SMT は使わない | プロトタイピング、開発ビルド |
 | `static`            | 1              | Static   | 静的型レベル検証。高速パスではソルバ呼び出しなし | デフォルトの高速パス |
 | `fast`              | 2              | Proof    | タイムアウト 0.3× のケイパビリティルータ。unknown でもブロックしない | 反復的開発 |
-| `complexity_typed`  | < ω (n)        | Proof    | 有界算術検証（V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0）。多項式時間。CI 予算 ≤ 30 s | 暗号プロトコル、リアルタイム、組み込み |
+| `complexity_typed`  | 3              | Proof    | 有界算術検証（V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0）。多項式時間。CI 予算 ≤ 30 s | 暗号プロトコル、リアルタイム、組み込み |
 | `formal`            | ω              | Proof    | 完全な SMT 検証。ケイパビリティルータがバックエンドを選択 | 推奨される本番デフォルト |
 | `proof`             | ω + 1          | Proof    | ユーザー提供のタクティクブロック。カーネルが再検査。SMT より優位であり帰納法を許容 | 定理、基礎補題 |
 | `thorough`          | ω · 2          | Proof    | 2× タイムアウトでのポートフォリオ競合 — 最初に成功したものを採用。`decreases` / `invariant` / `frame` が必須 | 難しい検証義務 |
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` に加え、2 つのソルバアダプタ双方が UNSAT を返す必要あり。不一致なら UNKNOWN | 重要コード、セキュリティ監査 |
-| `certified`         | ω · 2 + 2      | Proof    | `reliable` + 証明書の具体化、カーネル再検査、マルチフォーマットエクスポート | セキュリティ最重要箇所、外部監査、`.verum-cert` エクスポート |
+| `certified`         | ω · 2 + 2      | Proof    | `reliable` + クロス検証とカーネル形成チェック（ネイティブ証明書は `.vproof` / `verum-native/1` を使用） | セキュリティ最重要コード、クロス検証付き監査 |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α 証明書 + 記号的 ε 主張。`\|P\|·\|φ\|` に対して多項式時間。CI ≤ 60 s | 弱コヒーレンス。本番フォールバック |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α 証明書 + 実行時 ε モニタ。トレース有界。CI ≤ 5 min | ハイブリッドコヒーレンス。実行時監視 |
 | `coherent`          | ω · 2 + 5      | Proof    | 108.T ブリッジを介した α/ε 双方向チェック。単一指数時間。CI ≤ 30 min | 完全な運用的コヒーレンスを要する安全性最重要コード |
@@ -51,12 +51,12 @@ Verum における検証の意図は、**2 つの明確に分かれた層**を�
 **狭義単調性。** ν-順序数は、ラダーが狭義単調になるように固定されています。
 
 ```text
-ν-rank:   0 < 1 < 2 < n<ω < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
+ν-rank:   0 < 1 < 2 < 3 < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
 strategy: runtime < static < fast < complexity_typed < formal < proof < thorough <
           reliable < certified < coherent_static < coherent_runtime < coherent < synthesize
 ```
 
-**コヒーレンス三組。** `coherent_*` ファミリは定理 18.T1（運用的コヒーレンス）を実現します。性質 `φ` を持つプログラム `P` に対して、厳格な `coherent` 戦略は静的 α 証明書と双対 `T_108(φ)` に対する実行時 ε モニタの**両方**を検証し、いずれか一方が失敗するか両者が不一致の場合に限り判定を拒否します。多項式版およびトレース有界版は実用的なフォールバックを提供します。完全な意味論については VFE の foundational-extensions.md §6 を参照してください。
+**コヒーレンス三組。** `coherent_*` ファミリは定理 18.T1（運用的コヒーレンス）を実現します。性質 `φ` を持つプログラム `P` に対して、厳格な `coherent` 戦略は静的 α 証明書と双対 `T_108(φ)` に対する実行時 ε モニタの**両方**を検証し、いずれか一方が失敗するか両者が不一致の場合に限り判定を拒否します。多項式版およびトレース有界版は実用的なフォールバックを提供します。標準ライブラリのキャリア型と意味論については [運用的コヒーレンス](./coherence.md) を参照してください。
 
 **`complexity_typed` 戦略。** ゴールを有界算術階層（`core.math.frameworks.bounded_arithmetic` に従う V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0）へルーティングします。検証はそのシステムの計算量クラスに応じた*多項式時間*で行われ、弱 AFN-T 結果（定理 137.T）により弱階層内部で L_Abs が実現できないことが保証されます — 有界算術検証は完全算術検証より厳密に弱いものの、扱いやすい性能予算に収まります。
 
@@ -131,23 +131,31 @@ solver_timeout_ms = 60000
 - **CBGR（ケイパビリティ付き世代参照）**: 世代チェック省略、エスケープ解析、参照ティア昇格（**[cbgr internals](/ja/docs/architecture/cbgr-internals#compile-time-analysis-suite)** で文書化）。
 - **篩型付け**: 述語は部分型付け規則によって検査され、高速パスではソルバ呼び出しを行いません。
 
-### `formal` / `proof` {#formal-proof}
+### `formal` {#formal}
 
 篩や契約を構文的に解消できない場合、コンパイラはそれを SMT-LIB に変換し、**ケイパビリティルータ**（**[SMT ルーティング](/ja/docs/verification/smt-routing)** を参照）を通じてディスパッチします。ルータは検証義務に含まれる理論の組み合わせに基づいてアダプタを選択します。
 
 結果は SMT-LIB フィンガープリントをキーとしてキャッシュされるため、関数やその依存先が変更されない限り証明は有効なまま保たれます。コンパイル時間は*新しい*検証義務の数に比例して線形にスケールします。
 
+### `proof` {#proof}
+
+純粋に自動的な SMT 解消を超えた帰納法や構造化されたステップをサポートし、証明カーネルによって検査される明示的なユーザー提供の `proof { … }` / `proof by …` タクティクブロックを使用します。
+
 ### `fast` {#fast}
 
 `formal` と同様ですが、ソルバのタイムアウトが基本値の 30% に短縮され、非自明な戦略（ポートフォリオ、証明抽出）はスキップされます。数百ミリ秒以上を要するゴールは、ビルドをブロックするのではなく「unknown」として返されます。
 
-### `thorough` / `reliable` {#thorough-reliable}
+### `thorough` {#thorough}
 
-利用可能な戦略 — 直接 SMT、量化子ヒント付き SMT、証明探索、合同閉包 — を並列に競合させ、最初の成功を採用します。タイムアウトは基本値の 2× です。
+利用可能な戦略 — 直接 SMT、量化子ヒント付き SMT、証明探索、合同閉包 — を並列に競合させ、最初の成功を採用するとともに、必須の `decreases`、`invariant`、`frame` 仕様を強制します。タイムアウトは基本値の 2× です。
+
+### `reliable` {#reliable}
+
+`thorough` を実行し、独立したソルバアダプタが `unsat` で合意することを要求します。バックエンド間に不一致がある場合は、一方を暗黙に採用するのではなく `unknown` となります。
 
 ### `certified` {#certified}
 
-`thorough` を実行した*うえで*、直交する検証手法によって結果をクロス検証します。2 つのパイプライン間で不一致が生じた場合はハードなビルドエラーになります。得られた証明は、Coq、Lean、Dedukti、Metamath へエクスポート可能な証明書として VBC（Verum バイトコード）アーカイブに埋め込まれます。外部監査の対象となるコードに使用してください。
+`reliable` に加えて直交する検証手法（`solve_cross_validate`）によるクロス検証とカーネル形成チェックを実行します。2 つのパイプライン間で不一致が生じた場合はハードなビルドエラーになります。閉じたネイティブ証明項は `verum check-proof`（`.vproof`）およびポータブルな `verum-native/1` チェッカーで検査されます。なお、`verum export` は `typed-ir` と `owl2-fs` をサポートし、外部証明支援系形式（Lean、Coq、Agda、Dedukti、Metamath）は出力を書き込む前に終了コード `106` で拒否します — [証明のエクスポート](./proof-export.md) を参照してください。
 
 ### `synthesize` {#synthesize}
 
@@ -246,23 +254,23 @@ Framework-axiom trusted boundary
 |---------------------|------|
 | `infer`             | `CoreTerm` と公理レジストリを受け取り、その項の推論された型または型付きの `KernelError` を返す。 |
 | `verify_full`       | `CoreTerm` と*期待される*型を受け取り、`infer` が期待される型と一致することを確認する。 |
-| `replay_smt_cert`   | `SmtCertificate` から検査可能な証明項を再導出する。証明書をリプレイできなければフェイルクローズする。 |
+| `replay_smt_cert`   | `SmtCertificate` エンベロープ（スキーマバージョン、既知のバックエンド、非空トレース、規則タグ、検証義務ハッシュ）を検証したうえで、不透明なソルバトレースはカーネル内で独立に再構築または信頼されないため `Err(KernelError.UnsupportedSmtCertificate)` を返す。（`replay_smt_cert_with_obligation` は `replay_smt_cert` を呼び出す前に、期待される検証義務ハッシュを追加で検証する。） |
 
 いずれも型付けコンテキストと公理レジストリを読み取り専用入力として受け取ります。
 
-この境界から次の 2 つの帰結が導かれます。
+この境界から次の 2 つの境界特性が直接導かれます。
 
-1. **SMT は TCB（信頼計算基盤）の外部にある。** すべてのソルバアダプタは `SmtCertificate` を生成し、カーネルが `replay_smt_cert` を通じてその証明書から検査可能な証明項を再導出します。ソルバのバグによって偽の「証明」が出力されても、ここでのリプレイで失敗するため、受理された定理へ漏れ出すことはありません。
+1. **SMT 証明書はカーネルによって信頼されない。** `replay_smt_cert` はエンベロープ検査の後に不透明なソルバトレースを無条件で `Err(KernelError.UnsupportedSmtCertificate)` で拒否するため、SMT の結果が黙ってカーネル検査済みの証明項へと変換されることはありません。SMT のみで解消される検証義務（`fast`、`formal`、`thorough`、`reliable`、および SMT バックエンドによる `certified` 検査）は SMT ソルバおよび変換パイプラインへの信頼を保持します。独立したカーネル受理には、`infer` と `verify_full` で検査される閉じたネイティブ証明項（`.vproof` / `verum-native/1`）が必要です。
 
-2. **タクティクは TCB の外部にある。** 22 個の組み込みタクティクのすべてを含むすべてのタクティクは `CoreTerm` を生成し、カーネルがそれを再検査します。バグのあるタクティクは構築に失敗するか不正な型の項を構築することはあっても、カーネルに嘘をつくことは決してできません。
+2. **タクティクは TCB の外部にある。** `CoreTerm` を構築するすべてのタクティクは、型検査のためにその項をカーネルへ提出します。バグのあるタクティクは構築に失敗するか不正な型の項を構築することはあっても、不正な型の導出を `verum_kernel` に受理させることは決してできません。
 
-したがって、明示的な信頼計算基盤は厳密に次のものだけになります。
+したがって、ネイティブ証明項検証における明示的な信頼計算基盤は次のとおりです。
 
 - ホストコンパイラとそのリンク済み依存関係（不可避）、
 - `verum_kernel::{check, infer, verify_full}` ループとそのサブルーチン（`substitute`、`structural_eq`、宇宙規則）、および
 - `AxiomRegistry::register` を介して登録された公理（それぞれが `FrameworkId` 帰属を保持する）。
 
-その他のすべてのサブシステム — エラボレータ、22 個のタクティク、SMT バックエンド、キュービカル NbE 評価器、エクスポータ — にはバグがあり得ますが、それらのバグは「エラボレータが正当なプログラムを拒否した」または「SMT 証明書のリプレイが失敗した」として現れるだけで、「偽の定理が受理された」として現れることは決してありません。
+ネイティブ `CoreTerm` ではなく SMT によって解消された検証義務については、SMT ソルババックエンドおよび `verum_smt::translate` 変換パスがそれらの検証義務に対する信頼境界の一部となります。信頼境界の完全な内訳については [アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel) を参照してください。
 
 ## ラダーを登る {#moving-up-the-ladder}
 
@@ -271,8 +279,8 @@ Framework-axiom trusted boundary
 1. `@verify(runtime)` で記述する。
 2. 不変条件を注釈する。コンパイラは `@verify(static)` で何が証明できたかを報告する。
 3. 関心のある不変条件に対して `ensures` / 篩型を記入し、`@verify(formal)` を追加する。
-4. 証明が難しい不変条件については、`@verify(thorough)` へエスカレートする。
-5. 最重要の 0.01% には `@verify(certified)` を使用し、エクスポートされた証明をレビューする。
+4. 証明が難しい不変条件については、`@verify(thorough)` または `@verify(reliable)` へエスカレートする。
+5. 最重要の 0.01% にはクロス検証チェックのために `@verify(certified)` を使用し、閉じたネイティブ証明項を `verum check-proof` で再検査し、`verum audit` で仮定を監査する。
 
 ## `core.verify` 標準ライブラリサーフェス {#the-core-verify-stdlib-surface}
 
@@ -283,6 +291,9 @@ Framework-axiom trusted boundary
 | `core.verify.level`         | [`VerificationLevel` 戦略](../stdlib/verify.md#verification-levels) + `parse_level` / `to_annotation` / `requires_smt` / `allows_runtime_fallback` |
 | `core.verify.attempt`       | `ProofAttempt { Proven \| Failed(Text) \| Unattempted }` + `VerificationOutcome { ElideCheck \| EmitRuntimeCheck \| FallbackWithWarning(Text) \| HardFail(Text) }` + `evaluate_attempt` ポリシーディスパッチ |
 | `core.verify.certificate`   | `CertificateSummary`（`verum_kernel::SmtCertificate` エンベロープフィールドの読み取り専用ビュー）+ `validate_schema` + `get_metadata` |
+| `core.verify.coherence`     | `CoherenceCert` プロトコル、`CoherenceVerdict { Decidable \| SemiDecidable \| Undecidable }`、`RoundTripWitness`、`IdentityCoherenceCert`、および `verify_alpha_epsilon_correspondence`（[運用的コヒーレンス](./coherence.md)を参照） |
+
+`core.verify` 配下のメタ理論的検証モジュール（`kernel_soundness`、`kernel_v0`、`kernel_self_soundness`、`codegen_soundness`、`separation_soundness`）は、`core.verify.*` アンブレラで再エクスポートされるのではなく、修飾パスでマウントされます。
 
 コンパイラが強制するのと同じ「証明またはフォールバック」の意味論を求める呼び出し元は、`evaluate_attempt(level, attempt) -> outcome` を経由します。結果表は次のとおりです。
 

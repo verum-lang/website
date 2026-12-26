@@ -1,112 +1,195 @@
 ---
 locale: "ru"
 title: "HTTP/3-клиент"
-description: "Настройка параметров HTTP/3-клиента, формирование запросов и чтение ответов с помощью `core.net.h3.client.H3Client` поверх стека QUIC на чистом Verum."
+description: "Отправка HTTP/3-запросов поверх QUIC через core.net.http3.Http3Client и настройка низкоуровневых параметров HTTP/3, кадрирования и запросов с помощью core.net.h3."
 canonicalId: "cookbook/h3-client"
-canonicalSha256: "18e7e772273ec313"
+canonicalSha256: "cde6222a74d44e29"
 slug: "/ru/docs/cookbook/h3-client"
 ---
 
 # HTTP/3-клиент {#http-3-client}
 
-Программные интерфейсы сообщений и кадров HTTP/3 работают поверх байтов потоков
-QUIC. `H3Client` разрешает адрес удалённого узла и ставит в очередь начальные
-однонаправленные управляющий и QPACK-потоки HTTP/3 внутри находящегося в памяти
-`H3Connection`, при этом сетевые хуки отправки и приёма QUIC-транспорта ещё не
-подключены для обмена байтами с удалённым узлом. Приведённые ниже примеры
-показывают настройку параметров клиента и соединений, конструирование запросов и
-инспекцию ответов в памяти.
+Verum предоставляет инструментарий HTTP/3-клиента на двух уровнях:
 
-## Настройка ограничения на секцию полей {#configure-a-field-section-limit}
+- **`core.net.http3.client.Http3Client`** — сквозной HTTP/3-клиент на чистом Verum поверх `QuicConnection` (RFC 9114 + RFC 9204 QPACK), готовый устанавливать соединения с реальными QUIC-серверами и обмениваться HTTP/3-запросами и ответами.
+- **`core.net.h3`** — каноническое сетевое кадрирование HTTP/3 (`core.net.h3.frame`), `SETTINGS` (`H3Settings`), `H3Request` / `H3Response`, `H3Connection` и находящийся в памяти фасад `core.net.h3.client.H3Client`.
 
-Объявление ограничения в 32 КиБ на размер несжатых секций полей, принимаемых от
-удалённой стороны. `H3Settings.defaults()` не включает этот параметр
+`core.net.http3.error.Http3ErrorCode` является прямым реэкспортом
+`core.net.h3.error.H3ErrorCode`, а сетевые константы кадров и `SETTINGS`
+находятся в `core.net.h3.frame`.
+
+## Сквозные HTTP/3-запросы с помощью `Http3Client` {#end-to-end-http-3-requests-with-http3client}
+
+`Http3Client.connect(&peer, config).await?` устанавливает соединение QUIC
+(автоматически добавляя ALPN `"h3"`, если `config.alpn` пуст), открывает три
+однонаправленных потока согласно RFC 9114 §6.2 (управляющий поток с `SETTINGS`,
+кодировщик QPACK и декодировщик QPACK) и возвращает переиспользуемый дескриптор
+клиента.
+
+Отправляйте запросы с помощью `client.request(method, &path, &headers, body_slice).await?`
+и корректно закрывайте соединение через `client.close().await?`:
+
+```verum
+mount core.collections.list.{List};
+mount core.net.addr.{SocketAddr};
+mount core.net.dns.{resolve_async};
+mount core.net.http.{Method};
+mount core.net.http2.hpack.{HeaderField};
+mount core.net.http3.client.{Http3Client, Http3Response};
+mount core.net.quic.{QuicConfig};
+mount core.time.duration.{Duration};
+
+async fn fetch_and_post(host: &Text, port: Int) -> Result<Text, Text> {
+    let addrs = resolve_async(host, port).await.map_err(|e| f"dns: {e}")?;
+    let peer: SocketAddr = addrs.first()
+        .ok_or("dns returned no addresses")?;
+
+    let alpn: [Text; 1] = ["h3"];
+    let config = QuicConfig.client(host)
+        .with_alpn(&alpn)
+        .with_max_idle_timeout(Duration.from_secs(30));
+
+    let client = Http3Client.connect(&peer, config)
+        .await
+        .map_err(|e| f"h3 connect: {e}")?;
+
+    // 1. GET-запрос
+    let get_headers: List<HeaderField> = [
+        HeaderField.new("accept", "application/json"),
+    ];
+    let get_resp: Http3Response = client
+        .request(Method.Get, &"/v1/health", &get_headers, &[])
+        .await
+        .map_err(|e| f"h3 GET: {e}")?;
+    print(f"GET /v1/health -> {get_resp.status.code()} ({get_resp.body.len()} bytes)");
+
+    // 2. POST-запрос с полезной нагрузкой JSON
+    let payload: Text = "{\"name\":\"widget\"}";
+    let post_headers: List<HeaderField> = [
+        HeaderField.new("content-type", "application/json"),
+        HeaderField.new("accept", "application/json"),
+    ];
+    let post_resp: Http3Response = client
+        .request(Method.Post, &"/v1/items", &post_headers, payload.as_bytes())
+        .await
+        .map_err(|e| f"h3 POST: {e}")?;
+
+    let body_text = Text.from_utf8_lossy(post_resp.body.as_slice());
+
+    client.close().await.map_err(|e| f"h3 close: {e}")?;
+    Result.Ok(body_text)
+}
+```
+
+Инспектируйте `Http3Response` напрямую через его публичные поля:
+
+| Поле | Тип | Описание |
+| --- | --- | --- |
+| `status` | `StatusCode` | Декодированный HTTP-статус (`resp.status.code()`, `resp.status.is_success()`). |
+| `headers` | `List<HeaderField>` | Заголовки ответа в сетевом порядке (`h.name()`, `h.value()`). |
+| `body` | `List<Byte>` | Полная полезная нагрузка ответа, собранная из кадров `DATA`. |
+| `trailers` | `List<HeaderField>` | Трейлерные заголовки, отправленные после `DATA`, при наличии. |
+
+## Обработка `Http3Error` и сетевых кодов ошибок {#handling-http3error-and-wire-error-codes}
+
+Операции `Http3Client` возвращают `Result<T, Http3Error>` (`core.net.http3.error`).
+Выполняйте сопоставление по вариантам `Http3Error` и сравнивайте `Http3ErrorCode`
+с константами RFC 9114 §8.1 и RFC 9204 §6:
+
+```verum
+mount core.net.http3.error.{Http3Error, Http3ErrorCode};
+
+fn is_retryable_h3(err: &Http3Error) -> Bool {
+    match err {
+        Http3Error.StreamError { code, .. } =>
+            code.value() == Http3ErrorCode.H3_REQUEST_REJECTED
+                || code.value() == Http3ErrorCode.H3_REQUEST_CANCELLED,
+        Http3Error.ConnectionError { code, .. } =>
+            code.value() == Http3ErrorCode.H3_EXCESSIVE_LOAD,
+        _ => false,
+    }
+}
+```
+
+Варианты `Http3Error`: `ConnectionError { code, reason }`,
+`StreamError { stream_id, code, reason }`, `FrameError(Text)`,
+`QpackError(Text)`, `ResponseWriter(H3Error)`, `NeedMore` и `Closed`.
+
+## Низкоуровневые настройки, запросы и кадрирование `core.net.h3` {#low-level-core-net-h3-settings-requests-and-framing}
+
+Используйте `core.net.h3` напрямую при создании собственных конечных автоматов
+HTTP/3, тестировании сетевых кодеков QPACK / кадров или управлении `H3Connection`
+поверх собственного транспорта.
+
+### Настройка ограничения на секцию полей {#configure-a-field-section-limit}
+
+Объявите ограничение в 32 КиБ на размер несжатых секций полей, отправляемых
+удалённой стороной. `H3Settings.defaults()` опускает этот параметр
 (`field_section_limit()` возвращает `Maybe.None`). Передача `0_u64` объявляет
-конечное нулевое ограничение; значения выше `QUIC_VARINT_MAX` (`2⁶² − 1`)
+конечное нулевое ограничение; значения выше `QUIC_VARINT_MAX` (2⁶² − 1)
 возвращают `H3Error.SettingOutOfRange`.
 
 ```verum
-mount core.net.h3.settings.H3Settings;
-mount core.net.h3.error.H3Error;
+mount core.net.h3.settings.{H3Settings};
+mount core.net.h3.error.{H3Error};
 
 fn limited_settings() -> Result<H3Settings, H3Error> {
     H3Settings.defaults().with_field_section_limit(32768_u64)
 }
 ```
 
-Передайте полученные настройки в `ClientOptions.default().with_settings(settings)`
-перед созданием клиента. `ClientOptions.default()` запускается с пустым
-хранилищем доверенных сертификатов (`TrustStore.empty()`), ALPN `[b"h3"]`,
-`idle_timeout` равным 30 секундам, `connect_timeout` равным 10 секундам и
+Передайте возвращённые настройки в `ClientOptions.default().with_settings(settings)`
+при конфигурации структуры параметров `core.net.h3.client`. `ClientOptions.default()`
+начинает с пустого хранилища доверия (`TrustStore.empty()`), ALPN `[b"h3"]`,
+`idle_timeout` в 30 секунд, `connect_timeout` в 10 секунд и
 `verify_hostname: true`; вызовите `ClientOptions.with_system_trust()`, чтобы
-загрузить системные корневые сертификаты при их наличии.
+загрузить системные корневые сертификаты доверия при их наличии.
 
-## Построение запроса {#build-a-request}
+### Построение `H3Request` и инспекция `H3Response` {#build-an-h3request-and-inspect-an-h3response}
 
-`H3Request.get(authority, path)` создаёт HTTPS GET-запрос. Используйте
-`H3Request.post(authority, path, body)` для тела запроса `List<Byte>` с
-передачей владения и добавляйте `content-type` или другие заголовки цепочкой
-вызовов `with_header(name, value)`. Метод `to_field_list()` выдаёт сначала
-четыре псевдозаголовка запроса (`:method`, `:scheme`, `:authority`, `:path`), а
-затем обычные заголовки в порядке их добавления.
+`H3Request.get(authority, path)` строит HTTPS-запрос GET. Используйте
+`H3Request.post(authority, path, body)` для владеемого тела `List<Byte>` и
+добавляйте обычные заголовки цепочкой `with_header(name, value)`.
+`to_field_list()` сначала выдаёт четыре псевдозаголовка запроса (`:method`,
+`:scheme`, `:authority`, `:path`), а затем обычные заголовки в порядке добавления.
 
 ```verum
-mount core.net.h3.request.H3Request;
+mount core.net.h3.request.{H3Request, H3Response};
 
 fn build_json_post(payload: List<Byte>) -> H3Request {
     H3Request.post("api.example.com", "/v1/items", payload)
         .with_header("content-type", "application/json")
 }
-```
-
-У `H3Client` вызов `send(&req).await` ставит запрос в очередь на следующем
-двунаправленном клиентском потоке и продолжает опрос до прихода ответа или
-истечения `idle_timeout`. Вспомогательные методы `get(path).await` и
-`post(path, content_type, body).await` повторно используют `authority`,
-извлечённый из URL соединения.
-
-## Чтение ответа {#read-a-response}
-
-Обращайтесь к публичным полям `H3Response` напрямую: `status` имеет тип
-`UInt16`, `body` — собственный буфер `List<Byte>`, а `headers` и `trailers` —
-списки значений `QpackHeaderField` (текстовые поля `name` и `value`). Обходите
-их в порядке списка, когда важны повторяющиеся имена полей. Пустой список
-`trailers` означает ответ без завершающей секции заголовков.
-
-```verum
-mount core.net.h3.request.H3Response;
 
 fn response_size(response: &H3Response) -> (UInt16, Int) {
     (response.status, response.body.len())
 }
 ```
 
-Для создания ответа используйте `H3Response.ok(body)` со статусом `200_u16` или
-`H3Response.status(code)` с явным кодом состояния. Заголовки добавляются через
-`with_header(name, value)`. Поля `body` и `trailers` можно задать до передачи
-ответа в `H3Connection.send_response`. См.
-[обзор модуля HTTP/3](/ru/docs/stdlib/net/http3/).
+У `H3Response` поле `status` имеет тип `UInt16`, `body` — `List<Byte>`, а
+`headers` / `trailers` — `List<QpackHeaderField>`. Создавайте ответы с помощью
+`H3Response.ok(body)` или `H3Response.status(code)` с добавлением `.with_header(name, value)`.
 
-## Транспорт и возобновление сеанса {#transport-and-resumption}
+### Фасад в памяти `H3Client` и проверки возобновления {#h3client-in-memory-facade-and-resumption-checks}
 
-`H3Client.connect(url_text, opts).await` разбирает URL со схемой `https`
-(возвращая `H3ClientError.UnsupportedScheme` для любой другой схемы), разрешает
-адрес узла через `core.net.dns.resolve_async` (или напрямую разбирает
-IPv6-литерал в квадратных скобках) и создаёт в памяти
-`H3Connection.new_client(opts.settings)`. Полученное состояние можно проверить
-методами `authority()`, `peer_addr()` и `selected_alpn()`.
+:::note{title="Http3Client против core.net.h3.client.H3Client"}
 
-`H3Client.connect_resumed(url_text, opts, session, early_data).await` сначала
-сверяет `early_data.len()` с `session.early_data_limit()`, возвращая
-`H3ClientError.EarlyDataTooLarge` при превышении, и затем делегирует вызов в
-`H3Client.connect`. Отправка запросов, получение ответов от удалённого узла и
-подтверждение приёма ранних данных (early data) требуют подключённого потокового
-QUIC-транспорта; без него `send`, `get` и `post` ждут истечения
-`opts.idle_timeout` и возвращают `H3ClientError.Timeout`. Ограничение на секцию
-полей управляет размером заголовков HTTP/3 независимо от лимита ранних данных
-билета сеанса.
+Для живых сетевых запросов поверх QUIC используйте `core.net.http3.client.Http3Client`
+(первый раздел выше). `core.net.h3.client.H3Client` разрешает адрес удалённого
+узла и подготавливает находящийся в памяти `H3Connection.new_client(opts.settings)`
+(предоставляя `authority()`, `peer_addr()` и `selected_alpn()`), тогда как его
+транспортные хуки отправки и приёма QUIC не подключены к обмену байтами с узлом —
+вызовы `send`, `get` и `post` ждут истечения `opts.idle_timeout` и возвращают
+`H3ClientError.Timeout`.
 
-## Ошибки {#errors}
+:::
+
+`H3Client.connect(url_text, opts).await` проверяет URL со схемой `https` (возвращая
+`H3ClientError.UnsupportedScheme` для любой другой схемы) и разрешает адрес
+узла через `core.net.dns.resolve_async` (или напрямую разбирает литерал IPv6
+в квадратных скобках). `H3Client.connect_resumed(url_text, opts, session, early_data).await`
+сначала сверяет `early_data.len()` с `session.early_data_limit()`, возвращая
+`H3ClientError.EarlyDataTooLarge` при переполнении до делегирования в `connect`.
 
 ```verum
 public type H3ClientError is
@@ -122,13 +205,10 @@ public type H3ClientError is
     | Closed;
 ```
 
-Вариант `H3Layer(_)` оборачивает модель ошибок RFC 9114 §8.1 — см.
-[каталог ошибок HTTP/3](/ru/docs/stdlib/net/http3/).
-
 ## См. также {#see-also}
 
-- [Кадры HTTP/3](/ru/docs/stdlib/net/http3/frames) — сетевой уровень кадров,
-  формируемых `H3Client`.
-- [QPACK](/ru/docs/stdlib/net/http3/qpack) — сжатие заголовков запросов.
-- [`core.net.quic.api.QuicClient`](/ru/docs/cookbook/quic-client) —
-  нижележащий транспорт.
+- [Обзор модуля HTTP/3](/ru/docs/stdlib/net/http3/) — коды ошибок и конечный автомат соединения.
+- [Кадры HTTP/3](/ru/docs/stdlib/net/http3/frames) — сетевое кодирование кадров и константы `SETTINGS`.
+- [QPACK](/ru/docs/stdlib/net/http3/qpack) — как сжимаются заголовки запросов и ответов.
+- [QUIC-клиент](/ru/docs/cookbook/quic-client) — нижележащий транспорт `QuicConnection`.
+- [HTTP/3-сервер](/ru/docs/cookbook/h3-server) — серверная сторона.

@@ -4,7 +4,7 @@ title: "Исправление доказательств"
 description: "Документация Verum: исправление доказательств."
 locale: "ru"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/ru/docs/tooling/proof-repair"
 ---
 
@@ -36,7 +36,7 @@ slug: "/ru/docs/tooling/proof-repair"
 - `rationale` — однострочное обоснование.
 - `applicability` — `machine_applicable` / `maybe_incorrect` / `has_placeholders` / `speculative`.
 - `score` — вероятность в диапазоне `[0, 1]`.
-- `doc_link` — необязательная прямая ссылка на документацию.
+- `doc_link` — необязательный символический URI ссылки (`null`, если опущен).
 
 ## Подкоманда {#subcommand}
 
@@ -82,6 +82,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -100,6 +103,14 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="Символические URI-заглушки doc_link"}
+Строки `doc_link`, выдаваемые `DefaultRepairEngine` (например,
+`https://docs.verum.lang/kernel/k-refine`), являются символическими URI
+ссылок на правила, а не рабочими веб-URL на этом сайте. Актуальную
+документацию по правилам ядра Verum см. в разделе
+[Верификация → Доверенное ядро](/ru/docs/verification/trusted-kernel).
+:::
 
 ## Контракт валидации — `verum proof-repair` {#validation-contract}
 
@@ -131,7 +142,10 @@ $ verum proof-repair --kind refine-depth \
 Правило `K-Pos` отклоняет не строго позитивную рекурсию (конструкция Берарди 1998 года позволяет вывести `False` из любого негативного вхождения).
 
 1. **Переместить рекурсивную ссылку** (оценка 0.9, `has_placeholders`) — перенесите рекурсивный тип в строго позитивную позицию (справа от каждой стрелки, никогда внутри аргумента функционального типа).
-2. **Преобразовать в `@coinductive`** (оценка 0.35, `speculative`) — если требуется продуктивная (а не фундированная) самоссылка, объявите тип коиндуктивным.
+2. **Объявить тип коиндуктивным** (оценка 0.35, `speculative`) — если
+   требуется продуктивная (а не фундированная) самоссылка, используйте ключевое
+   слово `coinductive` (`type T is coinductive { ... };`) вместо индуктивного
+   объявления.
 
 ### `universe` {#universe}
 
@@ -143,8 +157,11 @@ $ verum proof-repair --kind refine-depth \
 
 Правило `K-FwAx` допускает только тела аксиом фреймворка с типом `Prop`. Всё остальное позволило бы пользователям постулировать произвольные вычислимые функции.
 
-1. **Переформулировать как предикат со значением в `Prop`** ИЛИ
-2. **Понизить до `@def`**, если вам нужно определительное связывание.
+1. **Переформулировать как предикат со значением в `Prop`** или
+2. **Использовать обычное определительное связывание** (`fn`, `const` или
+   `type`) вместо объявления `axiom`, если требуется вычислимое определение.
+   (Примечание: сырой фрагмент комментария, выдаваемый `DefaultRepairEngine`,
+   использует `@def` как сокращение в тексте; в Verum нет атрибута `@def`.)
 
 ### `adjunction` {#adjunction}
 
@@ -163,7 +180,13 @@ $ verum proof-repair --kind refine-depth \
 Указанный идентификатор не разрешается в текущей области видимости.
 
 1. **Добавить `mount`** (оценка 0.8) — `mount <module>.{name};`.
-2. **Запросить у движка предложений** близкие по написанию варианты через `verum proof-draft --suggest`.
+2. **Запросить `verum proof-draft`** (оценка 0.5, `speculative`) для получения
+   ранжированных кандидатов лемм и тактик с помощью
+   `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>`
+   (примечание: сырой фрагмент комментария, выдаваемый `DefaultRepairEngine`,
+   печатает заглушку-подсказку `verum proof-draft --suggest`, которая не
+   является допустимым флагом CLI; см.
+   [Черновики доказательств](/ru/docs/tooling/proof-drafting)).
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -188,7 +211,9 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-Ссылка `doc_link` в каждом предложении открывается в браузере, когда пользователь выбирает «Подробнее» в code-action.
+Каждое предложение содержит поле `doc_link` (`null` или символический URI ссылки
+на правило) наряду с `snippet`, `rationale`, `applicability` и `score` для
+отрисовки code-actions в IDE.
 
 ## Композиция пользовательских движков исправления {#composing-custom-repair-engines}
 

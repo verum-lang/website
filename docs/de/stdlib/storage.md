@@ -5,7 +5,7 @@ description: "Backend-agnostisches Objektspeicher-Subsystem — ObjectStore-Prot
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/storage"
-canonicalSha256: "58b1b6b06650ed2f"
+canonicalSha256: "173c51f0d153ac4d"
 slug: "/de/docs/stdlib/storage"
 ---
 
@@ -162,8 +162,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Fehlertaxonomie {#error-taxonomy}
 
-`StorageError` implementiert `Display` und `Debug` (es implementiert weder
-`PartialEq` noch `Eq`):
+`StorageError` implementiert `Display`, `Debug`, `PartialEq` und `Eq` (strukturelle Gleichheit über Varianten und Nutzlasten hinweg):
 
 | Variante | Nutzlast | Bedeutung |
 | --- | --- | --- |

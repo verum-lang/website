@@ -3,7 +3,7 @@ title: Масиви з безпекою форм на основі залежн�
 description: "Вектори й матриці фіксованих розмірностей із перевіркою форм під час компіляції поряд із динамічно формованим `DynTensor<T>`."
 locale: "uk"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "3111813056ae5ae7"
+canonicalSha256: "6df7a12b8cb76bdf"
 slug: "/uk/docs/cookbook/shape-safe"
 ---
 
@@ -34,12 +34,12 @@ mount core.math.linalg.{StaticVector, StaticMatrix};
 // type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-Ви також можете оголосити власний `const`-узагальнений псевдонім, коли
+Ви також можете оголосити власний метапараметризований псевдонім, коли
 потрібен компактніший доменний тип:
 
 ```verum
 /// Матриця M x N елементів T, форма відома на етапі компіляції.
-type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+type Matrix2D<M: meta USize{M > 0}, N: meta USize{N > 0}, T> is StaticMatrix<T, M, N>;
 ```
 
 ### Побудова {#construction}
@@ -69,7 +69,11 @@ let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
 mount core.math.linalg.{StaticMatrix};
 
 /// Множення матриць: (M x K) x (K x N) -> (M x N)
-fn matmul_static<const M: Int, const K: Int, const N: Int>(
+fn matmul_static<
+    M: meta USize{M > 0},
+    K: meta USize{K > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M, K>,
     b: &StaticMatrix<Float, K, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -96,17 +100,16 @@ let c = matmul_static(&a, &b);   // c: StaticMatrix<Float, 2, 2>
 
 ### Уточнення розмірностей форми {#refinement-on-shape-dimensions}
 
-Додайте предикат уточнення до параметра розмірності, коли операція має
-сенс лише для непорожніх або квадратних форм:
+Додайте предикат уточнення до параметра розмірності `meta USize`, коли
+операція має сенс лише для непорожніх або квадратних форм:
 
 ```verum
 mount core.math.linalg.{StaticMatrix};
 
 /// Квадратна матриця суворо додатного розміру N.
-type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
-    where N > 0;
+type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 
-fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
         sum += m.data[i][i];
@@ -121,7 +124,7 @@ fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
 mount core.math.linalg.{StaticMatrix, StaticVector};
 
 /// Додати вектор-рядок довжини N до кожного рядка матриці M x N.
-fn add_row_bias<const M: Int, const N: Int>(
+fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     a: &StaticMatrix<Float, M, N>,
     bias: &StaticVector<Float, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -135,7 +138,7 @@ fn add_row_bias<const M: Int, const N: Int>(
 }
 ```
 
-Оскільки обидва параметри поділяють той самий `const N: Int`, вектор
+Оскільки обидва параметри поділяють `N: meta USize{N > 0}`, вектор
 зміщення, довжина якого не збігається з кількістю стовпців матриці,
 відхиляється під час компіляції.
 
@@ -145,7 +148,11 @@ fn add_row_bias<const M: Int, const N: Int>(
 mount core.math.linalg.{StaticMatrix};
 
 /// Скласти дві матриці по рядках: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
+fn vstack<
+    M1: meta USize{M1 > 0},
+    M2: meta USize{M2 > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M1, N>,
     b: &StaticMatrix<Float, M2, N>,
 ) -> StaticMatrix<Float, M1 + M2, N> {
@@ -167,7 +174,7 @@ fn vstack<const M1: Int, const M2: Int, const N: Int>(
 
 ```verum
 /// Повернути нульовий вектор довжини N часу компіляції.
-fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+fn zeros_vec<N: meta USize>() -> [Float; N] {
     [0.0; N]
 }
 
@@ -184,6 +191,7 @@ N-вимірних тензорних графів, використовуйте
 виконання:
 
 ```verum
+mount core.base.result.Error;
 mount core.math.tensor.{DynTensor, matmul, add, cat};
 
 /// Перевірене множення 2D-тензорів із динамічною формою.
@@ -209,8 +217,9 @@ fn combine_dyn(
 ```
 
 Створюйте `DynTensor<Float>` із плоских даних через
-`DynTensor.from_slice(data, shape)` (потребує `using [ComputeDevice]`) або
-`DynTensor.zeros(shape)`.
+`DynTensor.from_slice(data, shape)` або виділяйте заповнений нулями
+тензор через `DynTensor.zeros(shape)` — обидва конструктори потребують
+`using [ComputeDevice]`.
 
 ### Поширені патерни {#common-patterns}
 

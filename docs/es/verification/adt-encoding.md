@@ -4,7 +4,7 @@ title: Tipos de datos algebraicos
 description: "Documentación de Verum: Tipos de datos algebraicos."
 locale: "es"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "4649293076f791b0"
+canonicalSha256: "af1665157e7c3cd4"
 slug: "/es/docs/verification/adt-encoding"
 ---
 
@@ -137,10 +137,10 @@ través de cada rama.
 
 **Limitaciones actuales** (no gestionadas por la codificación de constructores nulares):
 
-* Variantes con argumentos de carga útil — `Some(T)`, `Cons(T, List<T>)`.
-  La codificación actual puede afirmar `None != Some` porque las
+* Variantes con argumentos de carga útil — `Maybe.Some(T)`, `Cons(T, List<T>)`.
+  La codificación actual puede afirmar `Maybe.None != Maybe.Some` porque las
   referencias a constructores son símbolos SMT distintos, pero no puede
-  descomponer un término `Some(v)` ni razonar sobre `v`.
+  descomponer un término `Maybe.Some(v)` ni razonar sobre `v`.
 * Igualdad estructural módulo argumentos de constructor — dos términos
   `Cons(1, [2,3])` que son iguales porque sus componentes lo son.
 * Principios de recursión inductiva — `∀c: T. P(c)` reducido a
@@ -185,12 +185,13 @@ La codificación es conservadora por construcción:
   constructores declarados — sólido para cualquier tipo de variante
   cerrado. Verum no dispone de variantes abiertas/extensibles en esta
   capa.
-* Las afirmaciones falsas fallan: `theorem c: Color => c == Red || c == Green`
-  (omitiendo `Blue`) informa correctamente un contraejemplo `c = Blue`.
+* Las afirmaciones falsas fallan:
+  `theorem missing_blue(c: Color): c == Color.Red || c == Color.Green { proof by auto }`
+  (omitiendo `Color.Blue`) informa correctamente un contraejemplo `c = Color.Blue`.
 
-Cada confirmación que modificó esta codificación fue acompañada de una
-prueba de regresión de solidez con teoremas falsos para confirmar el
-comportamiento de rechazo.
+Las pruebas de regresión de solidez con teoremas falsos verifican que omitir
+cualquier constructor declarado hace que la obligación sea rechazada con la
+variante faltante como contraejemplo.
 
 ## Punteros de implementación {#implementation-pointers}
 

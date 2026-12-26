@@ -5,7 +5,7 @@ description: "Bibliothek des ATS-V Architectural Type System — kanonische Prim
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "f9aa41ca948c65fd"
+canonicalSha256: "59f8bbf8112d29f9"
 slug: "/de/docs/stdlib/architecture"
 ---
 
@@ -90,12 +90,12 @@ fn check_arch_invariants() {
 
 ### Durchsetzungsbereich {#enforcement-scope}
 
-- **Standardbibliotheks-Abdeckungs-Gate:** Der zweiseitige Abgleichtest
-  `pin_universal_arch_module_coverage_in_core` in
-  `crates/verum_kernel/tests/k_arch_v_alignment.rs` durchläuft `.vr`-Dateien
-  unter `core/` und prüft jede Datei, die einen Dateikopf `module core;` oder
-  `module core.<path>;` trägt. Jede solche Modulgrenze muss eine einzelne,
-  gültig geparste `@arch_module(...)`-Deklaration tragen.
+- **Standardbibliotheks-Abdeckungs-Gate:** Die `@arch_module(...)`-Attestierungsabdeckung
+  über `core/` hinweg ist vollständig — jede `.vr`-Datei, die einen Dateikopf
+  `module core;` oder `module core.<path>;` trägt, deklariert eine einzelne,
+  gültig geparste `@arch_module(...)`-Modulgrenze, kontinuierlich durchgesetzt
+  vom zweiseitigen Abgleichtest `pin_universal_arch_module_coverage_in_core` in
+  `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 - **Was ausgeschlossen oder zurückgewiesen wird:** Dateien ohne
   `module core...;`-Header werden von diesem Stdlib-Abdeckungs-Gate nicht
   geprüft. Kommentare, die `@arch_module` erwähnen, Attribute auf Funktionen
@@ -198,7 +198,8 @@ Beweispflichten.
 ### `ArchParseError` {#archparseerror}
 
 `core.architecture.parse` stellt die fünfvariantige Aufzählung `ArchParseError`
-sowie `arch_parse_error_tag(e: ArchParseError) -> Text` bereit:
+— die `Display`, `Debug`, `PartialEq` und `Eq` implementiert — zusammen mit
+`arch_parse_error_tag(e: ArchParseError) -> Text` bereit:
 
 | Variante | `arch_parse_error_tag` | Wann ausgelöst |
 | --- | --- | --- |

@@ -5,7 +5,7 @@ description: 面向任务的实用配方——常见 Verum 任务的真实代码
 slug: "/zh/docs/cookbook"
 locale: "zh"
 canonicalId: "cookbook/overview"
-canonicalSha256: "4039456d72d48ec8"
+canonicalSha256: "d12c166baf7975a2"
 ---
 
 # 实用指南 {#cookbook}
@@ -17,10 +17,9 @@ canonicalSha256: "4039456d72d48ec8"
 ## 数据输入 {#getting-data-in}
 
 - **[逐行读取文件](/zh/docs/cookbook/file-io)** —— `BufReader`、异步变体以及安全写入。
-- **[将 JSON 解析为强类型记录](/zh/docs/cookbook/json)** ——
-  编译期校验的 JSON 字面量、`@derive(Deserialize)`、插值 `json#"""..."""`，以及动态 `Data` 访问。
+- **[解析与验证 JSON](/zh/docs/cookbook/json)** —— 严格运行期解析为 `JsonValue`、显式类型化记录解码、错误处理与 JSON Lines。
 - **[在边界处进行校验](/zh/docs/cookbook/validation)** —— 系统边界处的精化类型；带类型的错误响应。
-- **[正则表达式](/zh/docs/cookbook/regex)** —— 编译期校验的 `rx#"..."` 字面量、捕获组与锚点匹配。
+- **[正则表达式](/zh/docs/cookbook/regex)** —— 使用 `Regex.new` 编译模式、匹配与捕获提取、替换以及分割。
 
 ## 与外部世界通信 {#talking-to-the-world}
 
@@ -41,7 +40,7 @@ canonicalSha256: "4039456d72d48ec8"
 - **[使用 `nursery` 的结构化并发](/zh/docs/cookbook/nursery)** ——
   并行抓取、有界并行与取消语义。
 - **[弹性容错](/zh/docs/cookbook/resilience)** —— 重试、熔断器与监督策略。
-- **[调度器](/zh/docs/cookbook/scheduler)** —— 定时区间、类 Cron 触发器与优先级队列。
+- **[调度器](/zh/docs/cookbook/scheduler)** —— `TimerInterval` 与 `Interval` 循环、带抖动定时器、`CronExpr` 调度以及截止时间堆。
 
 ## 集合与状态 {#collections-state}
 
@@ -67,7 +66,7 @@ canonicalSha256: "4039456d72d48ec8"
 ## 内存 {#memory}
 
 - **[引用实践](/zh/docs/cookbook/references)** —— 何时使用 `&T`、`&checked T` 与 `&unsafe T`。
-- **[内存池（Arena）](/zh/docs/cookbook/arenas)** —— `GenerationalArena<T>`、批量释放与解析器树。
+- **[内存池（Arena）](/zh/docs/cookbook/arenas)** —— `GenerationalArena`、快照与批量重置、`MemStackAllocator` 以及作用域分配上下文。
 
 ## 元编程 {#metaprogramming}
 
@@ -76,7 +75,7 @@ canonicalSha256: "4039456d72d48ec8"
 
 ## 系统编程 {#systems}
 
-- **[CLI 工具](/zh/docs/cookbook/cli-tool)** —— 参数解析、子命令、配置文件、彩色错误与退出码。
+- **[CLI 工具](/zh/docs/cookbook/cli-tool)** —— `core.cli` 应用与子命令、TOML 配置文件、错误链、退出码与旋转指示器（spinner）。
 - **[使用 Elm 循环构建 TUI](/zh/docs/cookbook/tui)** —— 7 层终端框架、场景与事件处理。
 - **[FFI](/zh/docs/cookbook/ffi)** —— 调用 C 语言库、边界契约与所有权转移。
 - **[Shell 脚本编程](/zh/docs/cookbook/shell-scripting)** —— 类型安全转义、结构化并发与强类型命令 DSL。

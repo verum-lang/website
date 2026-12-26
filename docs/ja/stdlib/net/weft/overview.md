@@ -6,13 +6,13 @@ status: regression-only
 status_detail: "アンブレラの core-tests/net/weft は regression-only カバレッジを保持しています。個々の Weft サブモジュールスイートは未検証のままであり、エンドツーエンドのネイティブリスナー／シャットダウンサービングには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "4f2027619f856b43"
+canonicalSha256: "3d6838dc77e6ae0c"
 slug: "/ja/docs/stdlib/net/weft/overview"
 ---
 
 # `core.net.weft` — Weft サーバフレームワーク {#core-net-weft-weft-server-framework}
 
-Weft（`core/rings.toml` における **Ring 5 — domain**）は、Verum の型付き HTTP サーバおよびミドルウェアフレームワークです。合成可能な `Service`/`Layer` パイプラインと基数木ルーティングに、述語検証付きパスバリデーション（`refined_routes`）、ミドルウェアに対するコンパイラ推論の計算特性、OTP スタイルのスーパービジョン（`core.runtime.supervisor`）、および構造的に並行なコネクションナーサリーを組み合わせています。
+Weft（`core/rings.toml` における **Ring 5 — domain**）は、Verum の型付き HTTP サーバおよびミドルウェアフレームワークです。合成可能な `Service`/`Layer` パイプラインと基数木ルーティングに、述語検証付きパスバリデーション（`refined_routes`）、ピュア Verum による SPIFFE JWT-SVID および X.509-SVID 認証（`spiffe`）、ミドルウェアに対するコンパイラ推論の計算特性、OTP スタイルのスーパービジョン（`core.runtime.supervisor`）、および構造的に並行なコネクションナーサリーを組み合わせています。
 
 :::caution{title="リスナーおよびシャットダウンのカバー範囲"}
 焦点を絞ったインタプリタ制御およびネイティブ制御では、`Shared<AtomicBool>` と `Shared<AtomicInt>` を通じて格納された状態が保持されます。これらのアトミックチェックは、完全なリスナー、キャンセル、またはシャットダウンのライフサイクルを確立するものではありません。
@@ -62,7 +62,7 @@ Weft（`core/rings.toml` における **Ring 5 — domain**）は、Verum の型
 | `core.net.weft.listener` | [Listener](./listener) | `ListenerConfig`、`ConnectionRunner`、`PlainHttp1Runner`、`accept_loop`、`Server<H>` |
 | `core.net.weft.backpressure` | [Backpressure](./backpressure) | `ConcurrencyLimitLayer`、`RateLimitLayer`、`LoadShedLayer`、`CoDelLayer`、`WfqLayer` |
 | `core.net.weft.adaptive` | [Backpressure](./backpressure) | `AdaptiveConcurrencyLayer`（Vegas アルゴリズム） |
-| `core.net.weft.spiffe` | [SPIFFE identity](./spiffe) | `Principal`、`SpiffeAuthLayer<P>`、`TrustBundleProvider`、`AuthMode`、`AuthRejection` |
+| `core.net.weft.spiffe` | [SPIFFE identity](./spiffe) | `Principal`、`SpiffeAuthLayer<P>`、`TrustBundleProvider`、`AuthMode`、`AuthRejection`、`validate_jwt_svid`、`validate_jwt_svid_at`、`validate_x509_svid`、`validate_x509_svid_at` |
 | `core.net.weft.dst` | [シミュレーションテスト](./dst) | `TestClock`、`SeededRng`、`SimNetworkConfig`、`TaskSchedule`、`SimConfig`、`WeftSimulator` |
 
 ### アプリケーション、プロトコル、テレメトリ＆リソースモジュール {#application-protocol-telemetry-resource-modules}
@@ -75,7 +75,7 @@ Weft（`core/rings.toml` における **Ring 5 — domain**）は、Verum の型
 | `core.net.weft.timeout` | リクエストデッドライン | `TimeoutLayer.{ms, secs, new}`、`TimeoutHandler<H>` |
 | `core.net.weft.tls` | TLS 1.3 サービング | `core.net.tls` 上の `TlsTransport`、`TlsHttp1Runner`、`Server<H>.serve_tls(cfg)` |
 | `core.net.weft.http2` | HTTP/2 平文 / フレーミング | `Http2Limits`（Rapid-Reset 上限）、`Http2cRunner`、`Server.serve_h2c()` |
-| `core.net.weft.http3` / `h3` | HTTP/3 & QUIC サービング | `WeftQuicConfig`、`Http3WeftServer<H>`、`emit_streaming_response`、`WarpQuicConfig`、`WarpH3Server<H>`、`h3_conversion`、`h3_priority`（`PrioritySlot`） |
+| `core.net.weft.http3` / `h3` | HTTP/3 & QUIC サービング | `WeftQuicConfig`、`Http3WeftServer<H>`、`emit_streaming_response`、`WeftH3Config`、`WeftH3Server<H>`、`WeftH3RequestHandler<H>`、`h3_conversion`、`h3_priority`（`PrioritySlot`） |
 | `core.net.weft.zero_rtt_gate` | 0-RTT リプレイ防御 | 内部ハンドラのエラーを保持しつつ early-data リクエストをデフォルトで HTTP 425 で拒否する `ZeroRttGateLayer` |
 | `core.net.weft.websocket` | WebSocket サーバ | RFC 6455 ハンドシェイク、継続フレーム再構成、自動 PONG、Close エコー、`WsServer<H>`、`WsHandler`、`WsSession` |
 | `core.net.weft.rpc` | Connect / gRPC 互換 RPC | HTTP マッピング付き 17 種のステータスコード、`rpc_unary()` |

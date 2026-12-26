@@ -4,7 +4,7 @@ title: 增量验证缓存
 description: "Verum 文档：增量验证缓存。"
 locale: "zh"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "cf7c9756406682a0"
+canonicalSha256: "ce480252f48fc8d5"
 slug: "/zh/docs/tooling/incremental-cache"
 ---
 
@@ -29,7 +29,7 @@ ClosureFingerprint = blake3(
 
 - 定理签名发生变化（重命名、添加 `requires` 子句、修改返回类型）。
 - 证明体发生变化（添加策略、替换 `apply` 目标）。
-- 传递性的 `@framework("…","…")` 引用集合发生变化（哈希前会先排序并去重——顺序无关）。
+- 传递性的 `@framework(name, "citation")` 引用集合发生变化（哈希前会先排序并去重——顺序无关）。
 - **内核版本发生变化。** 对内核规则的任何修改都会改变固定的内核版本号，从而无条件使所有缓存失效——因为信任边界已经发生改变。
 
 缓存查询会返回一个带类型的**决策**：
@@ -71,15 +71,7 @@ Theorem verification: 142/142 verified, 0 failed, 0 axioms
 Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 ```
 
-你也可以通过 `verum.toml` 中的 `[verify]` 块来配置缓存：
-
-```toml
-[verify]
-closure_cache_enabled = true
-closure_cache_root = "/nfs/verum-cache/main"
-```
-
-CLI 标志始终覆盖清单文件中的配置。
+闭包缓存通过 CLI 标志进行配置（`verum verify` 上的 `--closure-cache` 与 `--closure-cache-root`，以及 `verum cache-closure` 上的 `--root`）。`verum.toml` 的 `[verify]` 配置节**不**定义 `closure_cache_*` 键；其中的 `cache_dir`、`cache_max_size`、`cache_ttl`、`distributed_cache` 与 `distributed_cache_trust` 键用于配置独立的通用验证缓存（参见[参考 → verum.toml](/zh/docs/reference/verum-toml)）。
 
 ## 子命令参考 {#subcommand-reference}
 
@@ -201,7 +193,7 @@ JSON 文件结构：
     "body_hash":      "a04c8d…",
     "citations_hash": "21f4e3…"
   },
-  "verdict": { "Ok": { "elapsed_ms": 142 } },
+  "verdict": { "Ok": { "elapsed_ms": 142, "admitted": false } },
   "recorded_at": 1714478400
 }
 ```
@@ -221,7 +213,7 @@ verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 ```
 
-共享根目录模式适用于任何支持 POSIX 风格文件锁的存储后端（NFS、ZFS、EFS）。基于 S3 / GCS 的适配器将在后续版本中提供，届时无需客户端侧变更即可通过相同的标志使用。
+共享根目录模式适用于任何提供 POSIX 目录的存储后端（本地磁盘、NFS、ZFS、EFS）。若需基于对象存储或 Redis 的验证缓存，请使用独立的 `verum verify --distributed-cache URL`（`[verify].distributed_cache`）缓存层。
 
 ## 缓存失效策略 {#cache-invalidation-policies}
 

@@ -3,7 +3,7 @@ title: "Зависимо типизированные массивы с пров
 description: "Векторы и матрицы фиксированных размерностей с проверкой форм на этапе компиляции наряду с динамически формованным `DynTensor<T>`."
 locale: "ru"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "3111813056ae5ae7"
+canonicalSha256: "6df7a12b8cb76bdf"
 slug: "/ru/docs/cookbook/shape-safe"
 ---
 
@@ -34,12 +34,12 @@ mount core.math.linalg.{StaticVector, StaticMatrix};
 // type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-При желании можно определить собственный псевдоним с `const`-параметрами
+При желании можно определить собственный псевдоним с метапараметрами
 для более компактной записи доменного типа:
 
 ```verum
 /// Матрица размера M x N из элементов типа T, форма известна на этапе компиляции.
-type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+type Matrix2D<M: meta USize{M > 0}, N: meta USize{N > 0}, T> is StaticMatrix<T, M, N>;
 ```
 
 ### Конструирование {#construction}
@@ -68,7 +68,11 @@ let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
 mount core.math.linalg.{StaticMatrix};
 
 /// Умножение матриц: (M x K) x (K x N) -> (M x N)
-fn matmul_static<const M: Int, const K: Int, const N: Int>(
+fn matmul_static<
+    M: meta USize{M > 0},
+    K: meta USize{K > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M, K>,
     b: &StaticMatrix<Float, K, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -95,17 +99,16 @@ let c = matmul_static(&a, &b);   // c: StaticMatrix<Float, 2, 2>
 
 ### Уточнения на размерности форм {#refinement-on-shape-dimensions}
 
-Добавляйте предикат-уточнение к параметру размерности, когда операция имеет
-смысл только для непустых или квадратных форм:
+Добавляйте предикат-уточнение к параметру размерности `meta USize`, когда
+операция имеет смысл только для непустых или квадратных форм:
 
 ```verum
 mount core.math.linalg.{StaticMatrix};
 
 /// Квадратная матрица строго положительного размера N.
-type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
-    where N > 0;
+type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 
-fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
         sum += m.data[i][i];
@@ -120,7 +123,7 @@ fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
 mount core.math.linalg.{StaticMatrix, StaticVector};
 
 /// Прибавить вектор-строку длины N к каждой строке матрицы M x N.
-fn add_row_bias<const M: Int, const N: Int>(
+fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     a: &StaticMatrix<Float, M, N>,
     bias: &StaticVector<Float, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -134,7 +137,7 @@ fn add_row_bias<const M: Int, const N: Int>(
 }
 ```
 
-Поскольку оба параметра разделяют один и тот же `const N: Int`, вектор
+Поскольку оба параметра разделяют один и тот же `N: meta USize{N > 0}`, вектор
 смещения, длина которого не совпадает с числом столбцов матрицы, отвергается
 на этапе компиляции.
 
@@ -144,7 +147,11 @@ fn add_row_bias<const M: Int, const N: Int>(
 mount core.math.linalg.{StaticMatrix};
 
 /// Сложить две матрицы по строкам: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
+fn vstack<
+    M1: meta USize{M1 > 0},
+    M2: meta USize{M2 > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M1, N>,
     b: &StaticMatrix<Float, M2, N>,
 ) -> StaticMatrix<Float, M1 + M2, N> {
@@ -166,7 +173,7 @@ fn vstack<const M1: Int, const M2: Int, const N: Int>(
 
 ```verum
 /// Вернуть нулевой вектор длины N времени компиляции.
-fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+fn zeros_vec<N: meta USize>() -> [Float; N] {
     [0.0; N]
 }
 
@@ -182,6 +189,7 @@ N-мерных тензорных графов, используйте `DynTenso
 над `&DynTensor<T>`, а проверка форм выполняется во время исполнения:
 
 ```verum
+mount core.base.result.Error;
 mount core.math.tensor.{DynTensor, matmul, add, cat};
 
 /// Проверяемое умножение двумерных тензоров с динамической формой.
@@ -207,8 +215,9 @@ fn combine_dyn(
 ```
 
 Создавайте `DynTensor<Float>` из плоских данных с помощью
-`DynTensor.from_slice(data, shape)` (требует `using [ComputeDevice]`) или
-`DynTensor.zeros(shape)`.
+`DynTensor.from_slice(data, shape)` или выделяйте заполненный нулями тензор
+с помощью `DynTensor.zeros(shape)` — оба конструктора требуют
+`using [ComputeDevice]`.
 
 ### Типовые паттерны {#common-patterns}
 

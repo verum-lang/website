@@ -5,7 +5,7 @@ description: "Запис Shape: сукупність усіх архітекту
 slug: "/uk/docs/architecture-types/primitives/shape"
 locale: "uk"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "7214823b90675ed7"
+canonicalSha256: "d813240279892854"
 ---
 
 # Форма (Shape) — агрегований носій {#shape-aggregate-carrier}
@@ -94,7 +94,7 @@ public type CveClosure is {
 - **CVE-замикання на етапі розбору**: `parse_arch_module` вимагає всі
   три поля CVE-замикання (`cve_closure_C`, `cve_closure_V_strategy`,
   `cve_closure_E` або повний запис `cve_closure: CveClosure { ... }`);
-  пропуск будь-якого з них піднімає `ArchParseError::MissingRequired`.
+  пропуск будь-якого з них піднімає `ArchParseError.MissingRequired`.
 - **Заборонений перехідний статус**: `Lifecycle.Interpretation`
   відхиляється через
   [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035).
@@ -159,7 +159,7 @@ module payment.settlement;
 
 У м'якому режимі кожне поле є необов'язковим і за замовчуванням набуває
 значення з `shape_default_for_unannotated()`
-(`Shape::default_for_unannotated()`):
+(ядрового `verum_kernel::arch::Shape::default_for_unannotated()`):
 
 | Поле | За замовчуванням |
 |------|------------------|
@@ -183,7 +183,8 @@ module payment.settlement;
 `composes_with`, `strict`), а `parse_arch_module` додатково приймає
 записні поля `cve_closure` та `declarations`. Повторення імені поля або
 прикріплення двох атрибутів `@arch_module` до однієї межі модуля
-завершується помилкою `ArchParseError::DuplicateDeclaration`.
+завершується в `parse_arch_module` помилкою `ArchParseError.DuplicateDeclaration`
+(помилкою парсера на боці ядра).
 
 Парсер зберігає інформацію про те, чи було присутнє кожне поле
 повноважень. Явне `requires: []` обмежує потрібні повноваження

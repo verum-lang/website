@@ -4,7 +4,7 @@ title: OWL-2-Integration
 description: "Verum-Dokumentation: OWL-2-Integration."
 locale: "de"
 canonicalId: "verification/owl2"
-canonicalSha256: "9a0411de993e8cbf"
+canonicalSha256: "11f7489b038e7370"
 slug: "/de/docs/verification/owl2"
 ---
 
@@ -16,8 +16,8 @@ slug: "/de/docs/verification/owl2"
 > ist ein erstklassiger Bürger der Verum-Stdlib — jeder Operator der
 > W3C-Empfehlung zu OWL 2 Functional Style existiert als benanntes
 > `@framework(owl2_fs, "Shkotin 2019. ...")`-Axiom, das
-> `verum audit --framework-axioms --by-lineage owl2_fs`
-> aufzählt.
+> `verum audit --framework-axioms` unter der Framework-Gruppe
+> `owl2_fs` aufzählt.
 
 Diese Seite ist die umfassende Übersicht über den OWL-2-Stack. Sie
 verbindet das [Framework-Axiomsystem](framework-axioms.md) (das die
@@ -47,9 +47,8 @@ schließt beide Lücken:
   [Shkotin 2019 (DS2HOL)](https://github.com/ashkotin/ds2hol)
   Tabellen 1–10.
 - **Vertrauenswürdige Grenze** — der OWL-2-Abhängigkeitsfußabdruck
-  jedes Korpus wird durch
-  `verum audit --framework-axioms --by-lineage owl2_fs` aufgezählt,
-  genau wie bei jedem anderen Verum-Framework.
+  jedes Korpus wird durch `verum audit --framework-axioms` unter
+  `owl2_fs` aufgezählt, genau wie bei jedem anderen Verum-Framework.
 - **MSFS-Koordinate** — OWL-2-Theoreme landen bei
   `(owl2_fs, ν=1, τ=intensional)` im Diakrisis-Verband;
   frameworkübergreifende Komposition (z. B. medizinische
@@ -118,9 +117,9 @@ einzuführen.
 
 | Schicht | Modul | Rolle |
 |---|---|---|
-| **L1 — Semantisches Framework** | `core.math.frameworks.owl2_fs` | 64 vertrauenswürdige `@framework(owl2_fs, ...)`-Axiome für Shkotin Tabellen 1–10 plus das Mengenquantor-Primitiv `count_o` |
+| **L1 — Semantisches Framework** | `core.math.frameworks.owl2_fs` | 65 vertrauenswürdige `@framework(owl2_fs, ...)`-Axiome (64 Operatoren von W3C OWL 2 FS für Shkotin Tabellen 1–10 plus `count_o_spec`) und das Mengenquantor-Primitiv `count_o` |
 | **L2 — Vokabularattribute** | sieben typisierte `Owl2*Attr`-Attribute | bewahren OWL-2-Vokabular im Quelltext für byte-identischen Roundtrip mit externen Reasonern |
-| **L3 — Verifikationsverpflichtungen** | `@theorem` + `@verify(...)`-Leiter | Subsumtion, Klassifikation, Konsistenz werden gemäß der kanonischen Routing-Tabelle verteilt |
+| **L3 — Verifikationsverpflichtungen** | `theorem`-Deklarationen + `@verify(...)`-Leiter | Subsumtion, Klassifikation, Konsistenz werden gemäß der kanonischen Routing-Tabelle verteilt |
 
 ### 3.1 Schicht 1 — semantisches Framework-Paket {#3-1-layer-1-semantic-framework-package}
 
@@ -129,11 +128,11 @@ W3C-OWL-2-FS-Empfehlung als benanntes Axiom aus:
 
 | Untermodul | Shkotin §X.Y / Tabelle | Operatoren |
 |---|---|---|
-| `types` | §Notation | Individual (Sorte `o`), Literal (Sorte `d`), `count_o`-Axiom (1) |
+| `types` | §Notation | Individual (Sorte `o`), Literal (Sorte `d`), `count_o_spec`-Axiom (1) |
 | `count` | §21.5 | `count_o`-Funktion + Diagnose `E_OWL2_UNBOUNDED_COUNT` |
 | `object_property` | §2.2.1 Tabelle 1 | `ObjectInverseOf` (1) |
 | `data_range` | §2.2.2 Tabelle 3 | `DataIntersectionOf`, `DataUnionOf`, `DataComplementOf`, `DataOneOf`, `DatatypeRestriction` (5) |
-| `class_expr` | §2.2.3 Tabelle 4 | `ObjectIntersectionOf`, `ObjectUnionOf`, `ObjectComplementOf`, `ObjectOneOf`; 8 Objekt-Property-Restriktionen; 8 Daten-Property-Restriktionen; 4 negative Bereichsbedingungen (24) |
+| `class_expr` | §2.2.3 Tabelle 4 | `ObjectIntersectionOf`, `ObjectUnionOf`, `ObjectComplementOf`, `ObjectOneOf`; 8 Objekt-Property-Restriktionen; 9 Daten-Property-Restriktionen; 4 negative Bereichsbedingungen (25) |
 | `class_axiom` | §2.3.1 Tabelle 5 | `SubClassOf`, `EquivalentClasses`, `DisjointClasses`, `DisjointUnion` (4) |
 | `object_property_axiom` | §2.3.2 Tabelle 6 | Hierarchie + Kette (3) + Äquivalenz/Disjunktheit (2) + Domäne/Wertebereich (2) + 7 Charakteristik-Flags = 14 |
 | `data_property_axiom` | §2.3.3 Tabelle 7 | Sub / Equivalent / Disjoint / Domain / Range / Functional (6) |
@@ -148,12 +147,12 @@ Jedes Axiom ist ein **Marker für die vertrauenswürdige Grenze**:
 public axiom SubClassOf() -> Bool ensures true;
 ```
 
-Der Axiomkörper ist eine Zitationsdisziplin: `verum audit
---framework-axioms --by-lineage owl2_fs` zählt den
-OWL-2-Fußabdruck jedes Korpus gruppiert nach Herkunft aus den
-Shkotin-Tabellen auf. Die Audit-Chronik zeichnet exakt auf, von
-welchen OWL-2-Operatoren ein Korpus abhängt — es gibt keine
-versteckten Abhängigkeiten.
+Der Axiomkörper ist eine Zitationsdisziplin: `verum audit --framework-axioms`
+zählt den `owl2_fs`-Fußabdruck jedes Korpus zusammen mit der
+Shkotin-Tabellen-Zitation jedes Axioms auf (und `--format json` gibt den
+strukturierten JSON-Bericht zum Filtern nach Framework-Name aus). Die
+Audit-Chronik zeichnet exakt auf, von welchen OWL-2-Operatoren ein Korpus
+abhängt — es gibt keine versteckten Abhängigkeiten.
 
 ### 3.2 Schicht 2 — typisierte Attributfamilie (`Owl2*Attr`) {#3-2-layer-2-typed-attribute-family-owl2attr}
 
@@ -198,7 +197,7 @@ public fn ancestor_of(a: Person, b: Person) -> Bool { ... }
 
 Jeder Attribut-Parser **lehnt** Tippfehler ab, statt sie stillschweigend
 zu verwerfen — `@owl2_property(domian = Person, ...)` (Tippfehler bei
-`domain`) liefert vom Attribut-Parser `Maybe::None` zurück. Der
+`domain`) liefert vom Attribut-Parser `Maybe.None` zurück. Der
 Elaborationspass meldet das `None` als Parse-Zeit-Diagnose. Dies ist
 nicht verhandelbar: Stilles Akzeptieren eines Tippfehlers würde eine
 fehlerhafte Ontologie kompilieren lassen.
@@ -313,8 +312,8 @@ die Begleitfunktion `count_o_unbounded` ein `Maybe<Int>`:
 
 ```verum
 match count_o_unbounded(maybe_domain, pred) {
-    Some(n) => print(f"count = {n}"),
-    None    => panic(E_OWL2_UNBOUNDED_COUNT),
+    Maybe.Some(n) => print(f"count = {n}"),
+    Maybe.None    => panic(E_OWL2_UNBOUNDED_COUNT),
 }
 ```
 
@@ -468,9 +467,11 @@ public type Person is { ... };
 
 // Eine Subsumtionsprüfung.
 @verify(formal)
-@theorem
-public fn person_is_animal(p: Person) -> (p is Animal);
-    proof by simp[SubClassOf, owl2_subclass_chain];
+public theorem person_is_animal(p: Person)
+    ensures p is Animal
+{
+    proof by simp
+}
 ```
 
 Der Compiler:
@@ -646,10 +647,18 @@ Wiederholung der IRI pro Axiom korrekt aufgelöst werden.
 Jede Sammlung, die zum Körper beiträgt, wird alphabetisch sortiert.
 Dasselbe Projekt erzeugt über Läufe, Dateisysteme und Plattformen
 hinweg exakt dieselben Bytes — was den Export zu einem
-CI-freundlichen Artefakt macht.
-`verum export --to owl2-fs > old.ofn ; … edit … ;
-verum export --to owl2-fs > new.ofn ; diff old.ofn new.ofn`
-erzeugt ein minimales Diff, das exakt die Änderung des Benutzers
+CI-freundlichen Artefakt. Standardmäßig schreibt `verum export --to owl2-fs`
+nach `certificates/owl2-fs/export.ofn`; übergeben Sie `-o <PATH>`, um einen
+expliziten Dateipfad festzulegen:
+
+```bash
+verum export --to owl2-fs -o old.ofn
+# ... Ontologie-Deklarationen bearbeiten ...
+verum export --to owl2-fs -o new.ofn
+diff old.ofn new.ofn
+```
+
+Dies erzeugt ein minimales Diff, das exakt die Änderung des Benutzers
 hervorhebt.
 
 Der De-Symmetrisierungsschritt bei der `DisjointClasses`-Ausgabe
@@ -679,20 +688,20 @@ Tabelle 6).
 
 ### 8.4 Roundtrip mit externen Werkzeugen {#8-4-round-trip-with-external-tools}
 
-Das Paar `verum export --to owl2-fs` / `verum import --from owl2-fs`
+Das Paar `verum export --to owl2-fs` / `verum import --from owl2-fs <file.ofn>`
 durchläuft einen Roundtrip mit jedem gängigen OWL-2-Reasoner. Der
 Vertrag für Roundtrip-Identität: Eine Pellet-kompatible `foaf.owl`,
 eingelesen über `verum import` und erneut exportiert über
-`verum export`, erzeugt eine zur Eingabe byte-identische Ausgabe. Das
-Gate `verum audit --round-trip --by-lineage owl2_fs` erzwingt diese
-Eigenschaft zur Audit-Zeit.
+`verum export`, erzeugt eine zur Eingabe byte-identische Ausgabe.
+`verum audit --round-trip` auditiert Roundtrip-Marker auf Korpusebene
+zusammen mit den OWL-2-Export-/-Import-Prüfungen des Projekts.
 
 ---
 
 ## 9. CLI-Workflow {#9-cli-workflow}
 
 ```bash
-verum audit --framework-axioms                        # OWL-2-Fußabdruck
+verum audit --framework-axioms                        # OWL-2-Fußabdruck (unter owl2_fs)
 verum audit --coord                                    # MSFS-Koordinatenprojektion
 verum audit --owl2-classify                            # graphbewusste Klassifikation (§7)
 verum audit --hygiene                                  # Artikulationshygiene
@@ -700,7 +709,7 @@ verum audit --epsilon                                  # Actic-ε-Verteilung (in
 verum audit --hygiene-strict                           # Bindungshygiene (CI)
 verum verify --mode proof                              # Subsumtion / Klassifikation
 verum export --to owl2-fs                              # OWL-2-FS-Emitter (§8)
-verum import --from owl2-fs                            # OWL-2-FS-Importer
+verum import --from owl2-fs ontology.ofn               # OWL-2-FS-Importer
 ```
 
 `verum audit --epsilon` erkennt `ε_classify` als das achte
@@ -742,7 +751,7 @@ wird im Zielframework interpretierbar.
 
 Die Vorwärtsbrücke `owl2_to_htt.vr` ist mit `htt_to_owl2.vr` gepaart
 (31 Marker in jeder Richtung). Das Paar ist als `MORITA_PAIR_OWL2_HTT`
-in `core.theory_interop.bridges/mod.vr` registriert und wird von dem
+in `core/theory_interop/bridges/mod.vr` registriert und wird von dem
 **einzigen, vereinheitlichten** `bridge_round_trip_property`-Axiom
 konsumiert, das jedes von Verum ausgelieferte Morita-Paar trägt. Es
 gibt keinen Brücken-spezifischen Treueklassifikator und kein
@@ -760,15 +769,15 @@ in `registered_morita_pairs()` plus die beiden gerichteten
 Der OWL-2-Stack liefert folgende beobachtbare Verträge:
 
 1. **Roundtrip-Identität.** Pellet-kompatible `foaf.owl` →
-   `verum import` → `verum export` erzeugt byte-identische Ausgabe.
-   Erzwungen durch `verum audit --round-trip --by-lineage owl2_fs`.
+   `verum import --from owl2-fs` → `verum export --to owl2-fs`
+   erzeugt byte-identische Ausgabe.
 2. **Reasoner-Übereinstimmung auf Standardkorpora.** Die
    Klassifikation des medizinischen SNOMED-CT-Korpus erzeugt dieselbe
    Klassenhierarchie wie HermiT.
 3. **Vollständigkeit der Audit-Chronik.**
-   `verum audit --framework-axioms --by-lineage owl2_fs` zählt jeden
-   verwendeten OWL-2-Operator mit Shkotin-2019-Tabellen-/Zeilenzitat
-   auf.
+   `verum audit --framework-axioms` (mit `--format json` zum
+   maschinellen Filtern nach `owl2_fs`) zählt jeden verwendeten
+   OWL-2-Operator mit Shkotin-2019-Tabellen-/Zeilenzitat auf.
 4. **Frameworkübergreifende Nicht-Interferenz.** Ein Verum-Korpus,
    das `@framework(lurie_htt, …)`-Theoreme mit
    `@framework(owl2_fs, …)`-Ontologien mischt, kompiliert und

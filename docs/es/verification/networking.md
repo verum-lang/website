@@ -4,193 +4,229 @@ title: "Redes con tipos de refinamiento — V1–V10"
 description: "Cómo la pila warp de TLS 1.3 + QUIC + X.509 descarga diez obligaciones de verificación a través de la capa SMT."
 locale: "es"
 canonicalId: "verification/networking"
-canonicalSha256: "e31a8992e63afe61"
+canonicalSha256: "252128d2a94586a6"
 slug: "/es/docs/verification/networking"
 ---
 
 # Redes con tipos de refinamiento — V1–V10 {#refinement-typed-networking-v1-v10}
 
-La pila de TLS 1.3 + QUIC + X.509 en Verum puro (nombre en clave **warp**) incluye
-**diez** obligaciones de verificación que su diseño exige que se cumplan.
-Cada una tiene un tipo de refinamiento en el sitio de llamada, de modo que la capa SMT las descarga
-en tiempo de compilación — no son aserciones en tiempo de ejecución ni pruebas unitarias.
+La pila TLS 1.3 + QUIC + X.509 en Verum puro (nombre en clave **warp**) incluye
+**diez** obligaciones de verificación cuyo diseño exige que se cumplan. Cada
+obligación se formula como declaraciones `theorem` verificadas por la capa SMT
+en tiempo de compilación, complementando las pruebas en tiempo de ejecución en
+lugar de depender únicamente de aserciones dinámicas.
 
 Las diez obligaciones provienen del contrato de corrección de protocolo que la
-pila debe mantener frente a la red circundante: buena formación de la máquina de estados
-del protocolo de enlace TLS 1.3, monotonicidad de los números de paquete QUIC,
-límites de ventana no degenerados del control de congestión, contabilidad antiamplificación,
-monotonicidad estricta de la secuencia AEAD, límites de parámetros
-de transporte y validación de cadenas X.509. La matriz siguiente nombra cada una
-y enlaza su prueba.
-
-Esta página mapea cada obligación con su archivo de teorema, el tipo que
-porta el contrato y la táctica de prueba que utiliza el solucionador.
+pila debe mantener frente a la red circundante: distinción de etiquetas de la
+planificación de claves de TLS 1.3, monotonicidad de generación de KeyUpdate,
+invariantes de rangos ACK de QUIC, monotonicidad de números de paquete, límites
+de ventana de control de congestión, límites de identificadores de conexión,
+contabilidad antiamplificación, monotonicidad estricta de secuencia AEAD, límites
+de parámetros de transporte y validación de cadenas X.509. La matriz siguiente
+nombra cada obligación y enlaza su archivo de teorema en
+`vcs/specs/L2-standard/`.
 
 ## Matriz de descarga {#discharge-matrix}
 
-| Teorema | Materia | Archivo | Tiempo de prueba |
-|:-------:|---------|---------|:----------------:|
-| V1 | Distinción de etiquetas `derive_secret` de TLS 1.3 | [`v1_derive_secret_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr) | ~2.4 s |
-| V2 | Monotonicidad de generación de KeyUpdate | [`v2_key_update_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr) | ~2.7 s |
-| V3 | Preservación del invariante `AckRanges.insert` | [`v3_ackranges_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr) | ~3.1 s |
-| V4 | Por espacio de PN `next_pn > largest_acked` | [`v4_pn_monotonic_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr) | ~1.8 s |
-| V5 | NewReno `cwnd ≥ MIN_WINDOW` | [`v5_newreno_window_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr) | ~2.2 s |
-| V6 | Recuento de CID activos ≤ límite | [`v6_cid_cap_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v6_cid_cap_theorem.vr) | ~1.9 s |
-| V7 | Amplificación de ruta ≤ 3× bytes recibidos | [`v7_anti_amp_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr) | ~2.0 s |
-| V8 | Monotonicidad estricta de `seq` AEAD | [`v8_aead_seq_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr) | ~1.6 s |
-| V9 | Límites de parámetros de transporte | [`v9_transport_params_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v9_transport_params_theorem.vr) | ~2.5 s |
-| V10 | Validación de cadena X.509 | [`v10_chain_validation_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr) | ~3.4 s |
+| Teorema | Materia | Módulo | Archivo |
+|:------:|---------|--------|------|
+| V1 | Distinción de etiquetas `derive_secret` de TLS 1.3 | `core.net.tls` | [`v1_derive_secret_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr) |
+| V2 | Monotonicidad de generación de KeyUpdate | `core.net.tls` | [`v2_key_update_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr) |
+| V3 | Preservación del invariante `AckRanges` | `core.net.quic` | [`v3_ackranges_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr) |
+| V4 | Por espacio de PN `next_pn > largest_acked` | `core.net.quic` | [`v4_pn_monotonic_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr) |
+| V5 | NewReno `cwnd ≥ MIN_WINDOW` | `core.net.quic` | [`v5_newreno_window_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr) |
+| V6 | Recuento de CID activos ≤ límite | `core.net.quic` | [`v6_cid_cap_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v6_cid_cap_theorem.vr) |
+| V7 | Amplificación de ruta ≤ 3× bytes recibidos | `core.net.quic` | [`v7_anti_amp_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr) |
+| V8 | Monotonicidad estricta de `seq` AEAD | `core.net.tls` | [`v8_aead_seq_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr) |
+| V9 | Límites de parámetros de transporte RFC 9000 | `core.net.quic` | [`v9_transport_params_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v9_transport_params_theorem.vr) |
+| V10 | Invariantes de validación de cadena X.509 | `core.security.x509` | [`v10_chain_validation_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr) |
 
 ## Cómo se descarga un teorema {#how-a-theorem-is-discharged}
 
-Tome **V3** — el invariante de rangos ACK — como el patrón canónico.
+Toma **V3** —el invariante de rangos ACK de QUIC— como el patrón canónico.
 
-El tipo `AckRanges` porta su invariante en un refinamiento:
-
-```verum
-public type AckRange is { smallest: UInt64, largest: UInt64 }
-    where smallest <= largest;
-
-public type AckRanges is List<AckRange>
-    where forall i in 0..self.len()-1.
-        self[i].smallest > self[i+1].largest + 1;     // estrictamente desc., brecha ≥ 2
-```
-
-:::note{title="Sintaxis cuantificada `forall` frente a descarga por pares"}
-
-Los cuantificadores universales usan la sintaxis sin prefijo `forall i in 0..n. p`
-dentro de `requires`, `ensures`, cláusulas `where` sobre tipos y bloques
-`@verify(...)` (nunca `@forall`). Aunque la forma cuantificada se analiza y
-comprueba de tipos directamente, `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr`
-enuncia explícitamente el paso de invariante por pares `(i, i + 1)` sobre rangos
-adyacentes concretos para que el verificador formal descargue la obligación de
-forma fiable sin agotar el tiempo por instanciación de cuantificadores.
-
-:::
-
-`AckRanges.insert(pn)` porta una poscondición:
+En `core/net/quic/ack_ranges.vr`, `AckRanges` envuelve `List<AckRange>` y
+expone `is_valid(&self) -> Bool` junto con la inserción que preserva el
+invariante (`insert_pn`):
 
 ```verum
+public type AckRanges is {
+    inner: List<AckRange>,
+};
+
 implement AckRanges {
-    public fn insert(&mut self, pn: UInt64) -> Result<(), AckError>
-        ensures forall i in 0..self.len()-1.
-            self[i].smallest > self[i+1].largest + 1;
-}
-```
+    public fn is_valid(&self) -> Bool {
+        let mut i = 0;
+        while i < self.inner.len() {
+            let range = &self.inner[i];
+            if range.first() > range.last() { return false; }
+            if i > 0 {
+                let above = self.inner[i - 1].first();
+                if above <= range.last() || above - range.last() <= 1_u64 {
+                    return false;
+                }
+            }
+            i = i + 1;
+        }
+        true
+    }
 
-`v3_ackranges_theorem.vr` declara la obligación:
-
-```verum
-@verify(formal)
-theorem v3_insert_preserves_invariant
-    (ranges: AckRanges, pn: UInt64) -> Bool
-{
-    let mut copy = ranges.clone();
-    match copy.insert(pn) {
-        Ok(_) => well_formed(&copy),
-        Err(_) => true,
+    public fn insert_pn(mut self, pn: UInt64) -> AckRanges {
+        self.record(pn);
+        self
     }
 }
 ```
 
-`well_formed` es el mismo predicado `forall` que porta el tipo. El
-verificador toma el AST de `insert` (que vive en
-`core/net/quic/ack_ranges.vr`), lo codifica mediante `verum_smt::backend`
-y emite la condición de verificación
-sobre `(ranges, pn)`. El compilador lo enruta a través de la
-estrategia `refinement_reflection` de
-[`verification/smt-routing`](/es/docs/verification/smt-routing) y
-devuelve `unsat` (la negación de la poscondición es insatisfacible),
-lo cual es la prueba de validez.
+:::note{title="Sintaxis cuantificada `forall` frente a descarga por pares"}
+Los cuantificadores universales utilizan la sintaxis sin prefijo
+`forall i in 0..n. p` dentro de `requires`, `ensures`, cláusulas `where` de
+tipos y bloques `@verify(...)` (nunca `@forall`). Aunque la forma cuantificada se
+analiza y supera la comprobación de tipos directamente,
+`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` enuncia el paso de
+invariante por pares `(i, i + 1)` de forma explícita sobre rangos adyacentes
+concretos para que el verificador formal descargue la obligación de manera
+fiable sin agotar el tiempo de instanciación de cuantificadores.
+:::
 
-## V7 en detalle — antiamplificación {#v7-in-detail-anti-amplification}
-
-`Path` rastrea `bytes_sent` y `bytes_received` y controla la emisión
-saliente:
+`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` declara los teoremas
+de paso inductivo por pares, inserción de singleton y fusión de rangos con
+`requires` / `ensures` y `{ proof by auto }`:
 
 ```verum
-public type Path is {
-    state:           PathState,
-    bytes_sent:      UInt64,
-    bytes_received:  UInt64,
-    // ...
-};
+theorem pairwise_desc_gap_preserved(
+    a_small: UInt64, a_large: UInt64,
+    b_small: UInt64, b_large: UInt64,
+)
+    requires a_small <= a_large
+    requires b_small <= b_large
+    requires a_small > b_large + 1_u64
+    ensures  a_small > b_large + 1_u64
+    ensures  a_small >= b_small
+{
+    proof by auto
+}
 
-implement Path {
-    public fn can_send(&self, requested: UInt64) -> Result<(), PathError>
-        ensures match state {
-            PathState.Validated => true,
-            _ => self.bytes_sent + requested <= 3 * self.bytes_received,
-        };
+theorem singleton_range_is_valid(pn: UInt64)
+    ensures pn <= pn
+{
+    proof by auto
+}
+
+theorem coalesce_adjacent_valid(a: UInt64, b: UInt64, c: UInt64, d: UInt64)
+    requires a <= b
+    requires c <= d
+    requires b + 1_u64 == c
+    ensures  a <= d
+{
+    proof by auto
 }
 ```
 
-V7 dice: mientras la ruta no esté validada, ningún `can_send` puede devolver
-`Ok(_)` si empujaría `bytes_sent` por encima del techo de 3×. El
-solucionador descarga esto demostrando la implicación: `requested ≤
-3*bytes_received - bytes_sent` (la única rama que devuelve Ok).
+El verificador codifica cada obligación mediante `verum_smt`, comprueba el
+objetivo negado y acepta el teorema cuando el solucionador devuelve `unsat`
+(ninguna asignación viola la poscondición bajo las precondiciones indicadas).
 
-Compañero en tiempo de ejecución: `path_anti_amp.vr` ejercita la misma propiedad
-a través de decenas de secuencias de inserción para una defensa en profundidad
-con doble lectura visual.
+## V7 en detalle — antiamplificación {#v7-in-detail-anti-amplification}
+
+En `core/net/quic/path.vr`, `QuicPath` rastrea el estado de validación de la
+ruta mediante `PathState`, manteniendo `(received_bytes, sent_bytes)` mientras la
+ruta está en `Unvalidated`:
+
+```verum
+public type PathState is
+      Unvalidated { received_bytes: UInt64, sent_bytes: UInt64 }
+    | Validating { challenge: [Byte; 8], sent_at: Instant, attempts: UInt32 }
+    | Validated
+    | Failed;
+
+public type PathError is
+      AmplificationLimitExceeded
+    | ChallengeTimeout
+    | UnexpectedResponse;
+```
+
+`vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr` demuestra el paso
+antiamplificación de RFC 9000 §21.1.1.3: antes de que una ruta alcance
+`PathState.Validated`, emitir `n` bytes preserva el techo de `3 × received` sin
+desbordamiento sin signo:
+
+```verum
+theorem can_send_preserves_amp_budget(
+    received: UInt64,
+    sent_before: UInt64,
+    n: UInt64,
+)
+    requires sent_before <= 3_u64 * received
+    requires sent_before + n <= 3_u64 * received
+    requires n <= 18446744073709551615_u64 - sent_before
+    ensures  sent_before + n <= 3_u64 * received
+{
+    proof by auto
+}
+```
+
+El compañero en tiempo de ejecución
+`vcs/specs/L2-standard/net/quic/path_anti_amp.vr` ejercita el mismo presupuesto
+a lo largo de secuencias concretas de envío y recepción como defensa en
+profundidad.
 
 ## V10 — cadena X.509 {#v10-x-509-chain}
 
-El más estructural de los diez. `VerifiedChain` porta:
+`core/security/x509/chain.vr` aplica la validación de ruta de RFC 5280 §6.1 con
+un tope de profundidad contra cadenas hostiles (`MAX_CHAIN_LENGTH = 16`).
+`vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr` descarga
+los invariantes estructurales y aritméticos:
 
-```verum
-public type VerifiedChain is List<Certificate>
-    where self.len() > 0
-       && forall i in 0..self.len()-2.
-              self[i+1].public_key.verify(
-                  self[i].tbs_signed,
-                  self[i].signature,
-                  self[i].signature_alg)
-       && (self[self.len()-1] in trust_store);
-```
-
-Tres subcondiciones: no vacía, cada arista adyacente con firma válida,
-ancla en el almacén de confianza. `chain.validate(chain, &trust)` es la
-función constructiva cuyo tipo de retorno es el `VerifiedChain` refinado
-— de modo que llamarla y desenvolverla es el artefacto de prueba.
+- **Cadena acotada no vacía** (`verified_chain_nonempty`,
+  `chain_bounded_depth`): `1 <= len <= 16`.
+- **Cotas de arista de firma por pares**
+  (`pairwise_signature_edge_bounded`): todo índice de emisor adyacente `i + 1`
+  para `0 <= i <= len - 2` cae dentro de `1..=len - 1`.
+- **Índice de ancla autofirmada** (`self_signed_anchor_index`): `len - 1` es un
+  índice final válido siempre que `len > 0`.
+- **Ventanas de validez y anidamiento** (`validity_window_contains_now`,
+  `issuer_validity_contains_subject`): `not_before <= now <= not_after`, y cada
+  ventana del emisor encierra la ventana de su sujeto.
 
 ## Dependencias {#dependencies}
 
-Cada llamada de verificación pasa por la capa SMT sobre QF_AUFLIA módulo
-la codificación del AST tipado del lenguaje. Contexto adicional:
+Cada llamada de verificación pasa por la capa SMT sobre la codificación del AST
+tipado del lenguaje. Contexto:
 
-- [Tubería de verificación](/es/docs/architecture/verification-pipeline)
-- [Enrutamiento SMT](/es/docs/verification/smt-routing) — cuándo usar SMT frente a
-  reflexión de refinamientos frente al intérprete abstracto de respaldo.
-- [Contraejemplos](/es/docs/verification/counterexamples) — cómo
-  leer un fallo de `unsat` cuando uno de estos teoremas no logra
-  descargarse tras un cambio en el código.
+- [Pipeline de verificación](/es/docs/architecture/verification-pipeline)
+- [Enrutamiento SMT](/es/docs/verification/smt-routing) — cómo se clasifican y
+  enrutan las obligaciones entre perfiles de solucionadores.
+- [Contraejemplos](/es/docs/verification/counterexamples) — cómo leer un
+  contraejemplo `sat` cuando uno de estos teoremas deja de descargarse tras un
+  cambio en el código.
 
 ## Reproducción local {#reproducing-locally}
 
+Verifica directamente un archivo individual de teoremas de redes con
+`verum verify`:
+
 ```bash
-$ cd vcs
-$ make test-l2-net
-[…]
-v1_derive_secret_theorem.vr      verify-pass   (2412 ms)
-v2_key_update_theorem.vr         verify-pass   (2737 ms)
-v3_ackranges_theorem.vr          verify-pass   (3104 ms)
-v4_pn_monotonic_theorem.vr       verify-pass   (1851 ms)
-v5_newreno_window_theorem.vr     verify-pass   (2189 ms)
-v6_cid_cap_theorem.vr            verify-pass   (1923 ms)
-v7_anti_amp_theorem.vr           verify-pass   (2037 ms)
-v8_aead_seq_theorem.vr           verify-pass   (1647 ms)
-v9_transport_params_theorem.vr   verify-pass   (2519 ms)
-v10_chain_validation_theorem.vr  verify-pass   (3389 ms)
+verum verify vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr
+verum verify vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr
+verum verify vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr
+verum verify vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr
 ```
 
-Si cualquiera de los diez cambia a `verify-fail` tras una modificación en su
-módulo subyacente, el cambio se rechaza en tiempo de compilación — con la misma
-disciplina que un error de tipos. La compuerta de CI ejecuta cada obligación contra
-el corpus de redes `warp` en cada commit.
+O ejecuta toda la suite de conformidad estándar L2 mediante VCS:
+
+```bash
+cd vcs
+make test-l2
+```
+
+Si algún teorema falla la verificación tras un cambio en su módulo subyacente,
+`verum verify` sale con código `105` e informa de la obligación fallida y del
+contraejemplo.
 
 ## Véase también {#see-also}
 
-- [Referencia de QUIC](/es/docs/stdlib/net/quic/) — estructura de módulos a la que
-  se aplica cada teorema.
-- [Referencia de TLS 1.3](/es/docs/stdlib/net/tls/) — lado del protocolo de enlace.
+- [Referencia de QUIC](/es/docs/stdlib/net/quic/) — estructura de módulos a la
+  que aplica cada teorema de QUIC.
+- [Referencia de TLS 1.3](/es/docs/stdlib/net/tls/) — módulos del protocolo de
+  enlace y de planificación de claves.

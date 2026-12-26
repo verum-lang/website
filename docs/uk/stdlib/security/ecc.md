@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Реалізації Ed25519, NIST P-256, X25519, ECVRF та BLS12-381 чистою мовою Verum. Набори тестів відповідності в core-tests/security/ecc/* залишаються неверифікованими в інвентарі; X25519 відтворює тестові вектори RFC 7748 під інтерпретатором, а BLS12-381 виконується нативно на Рівні 1 AOT."
 locale: "uk"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "3671fdd4973d7c34"
+canonicalSha256: "1dfd361837922c22"
 slug: "/uk/docs/stdlib/security/ecc"
 ---
 
@@ -706,6 +706,22 @@ fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 // Агрегована перевірка (кожен підписувач має власне повідомлення).
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
 ```
+
+### `BlsError` {#blserror}
+
+```verum
+public type BlsError is
+    | InvalidPoint(Text)
+    | InvalidScalar
+    | InvalidPublicKey
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | AggregateMismatch(Text)
+    | ThresholdRebuildFailed(Text)
+    | BackendNotReady;
+```
+
+`BlsError` реалізує `Display`, `Debug`, `PartialEq` та `Eq`, забезпечуючи прямі перевірки рівності (`==` / `!=`) і форматовану діагностику для всіх восьми варіантів помилок.
 
 ### Порогові підписи (t-із-n Шаміра) {#threshold-t-of-n-shamir}
 

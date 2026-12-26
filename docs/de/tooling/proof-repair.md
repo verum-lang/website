@@ -4,7 +4,7 @@ title: Beweisreparatur
 description: "Verum-Dokumentation: Beweisreparatur."
 locale: "de"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/de/docs/tooling/proof-repair"
 ---
 
@@ -36,7 +36,7 @@ Für jede Fehlerart gibt die Engine 1–4 nach Rang sortierte **Reparaturvorschl
 - `rationale` — einzeilige Begründung.
 - `applicability` — `machine_applicable` / `maybe_incorrect` / `has_placeholders` / `speculative`.
 - `score` — Wahrscheinlichkeit in `[0, 1]`.
-- `doc_link` — optionaler Deep-Link.
+- `doc_link` — optionale symbolische Referenz-URI (`null`, wenn ausgelassen).
 
 ## Unterbefehl {#subcommand}
 
@@ -82,6 +82,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -100,6 +103,14 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="Platzhalter-`doc_link`-URIs"}
+Die von `DefaultRepairEngine` ausgegebenen `doc_link`-Strings (zum Beispiel
+`https://docs.verum.lang/kernel/k-refine`) sind symbolische Regelreferenz-URIs
+und keine Live-Web-URLs auf dieser Website. Eine Live-Dokumentation zu Verums
+Kernel-Regeln finden Sie unter
+[Verifikation → Vertrauenswürdiger Kernel](/de/docs/verification/trusted-kernel).
+:::
 
 ## Validierungsvertrag — `verum proof-repair` {#validation-contract}
 
@@ -131,7 +142,10 @@ K-Refine lehnt eine tiefenstrenge Verfeinerung ab, wenn die modale Tiefe des Pr�
 K-Pos lehnt nicht streng positive Rekursion ab (nach Berardi 1998 lässt sich aus jedem negativen Vorkommen `False` ableiten).
 
 1. **Rekursive Referenz neu positionieren** (Score 0.9, `has_placeholders`) — verschieben Sie den rekursiven Typ an eine streng positive Position (rechts von jedem Pfeil, niemals innerhalb eines funktionswertigen Arguments).
-2. **In `@coinductive` umwandeln** (Score 0.35, `speculative`) — wenn Sie eine produktive (statt fundierte) Selbstreferenz wünschen, deklarieren Sie den Typ stattdessen als koinduktiv.
+2. **Typ als koinduktiv deklarieren** (Score 0.35, `speculative`) — wenn
+   Sie eine produktive (statt fundierte) Selbstreferenz wünschen, verwenden Sie
+   das Schlüsselwort `coinductive` (`type T is coinductive { ... };`) statt
+   einer induktiven Deklaration.
 
 ### `universe` {#universe}
 
@@ -143,8 +157,12 @@ K-Univ verlangt, dass das Universum der Quelle ≤ dem erwarteten Universum ist.
 
 K-FwAx lässt nur `Prop`-typisierte Rümpfe für Framework-Axiome zu. Alles andere würde es erlauben, beliebige berechenbare Funktionen zu postulieren.
 
-1. **Als `Prop`-wertiges Prädikat neu formulieren** ODER
-2. **Zu `@def` herabstufen**, wenn eine definitorische Bindung gewünscht ist.
+1. **Als `Prop`-wertiges Prädikat neu formulieren**, oder
+2. **Eine reguläre definitorische Bindung** (`fn`, `const` oder `type`)
+   statt einer `axiom`-Deklaration verwenden, wenn Sie eine berechenbare
+   Definition wünschen. (Hinweis: Das rohe Kommentar-Snippet von
+   `DefaultRepairEngine` verwendet `@def` als verkürzte Prosa; Verum besitzt
+   kein `@def`-Attribut.)
 
 ### `adjunction` {#adjunction}
 
@@ -163,7 +181,12 @@ Der inferierte Typ und der erwartete Typ unterscheiden sich.
 Der angegebene Bezeichner lässt sich im aktuellen Gültigkeitsbereich nicht auflösen.
 
 1. **Ein `mount` hinzufügen** (Score 0.8) — `mount <module>.{name};`.
-2. **Die Vorschlags-Engine abfragen** für ähnliche Alternativen über `verum proof-draft --suggest`.
+2. **`verum proof-draft` abfragen** (Score 0.5, `speculative`) für nach Rang
+   sortierte Lemma-/Taktik-Kandidaten mithilfe von
+   `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>`
+   (Hinweis: Das rohe Kommentar-Snippet von `DefaultRepairEngine` gibt einen
+   Platzhalterhinweis `verum proof-draft --suggest` aus, was kein gültiges
+   CLI-Flag ist; siehe [Beweisentwurf](/de/docs/tooling/proof-drafting)).
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -188,7 +211,9 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-Der `doc_link` in jedem Vorschlag öffnet sich im Browser, wenn der Benutzer bei der Code-Action „More info“ auswählt.
+Jeder Vorschlag trägt für die Darstellung als IDE-Code-Action ein
+`doc_link`-Feld (`null` oder eine symbolische Regelreferenz-URI) neben
+`snippet`, `rationale`, `applicability` und `score`.
 
 ## Komposition eigener Reparatur-Engines {#composing-custom-repair-engines}
 

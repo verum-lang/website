@@ -4,13 +4,13 @@ title: プログラム抽出
 description: "構成的証明を実行可能コード（Verum / OCaml / Lean / Coq）へ Curry-Howard 持ち上げし、realize= によるネイティブバインディングラッパーを生成する機能。"
 locale: "ja"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "1a1cc38e8f8c9352"
+canonicalSha256: "ff13958d58c250a6"
 slug: "/ja/docs/verification/program-extraction"
 ---
 
 # プログラム抽出 {#program-extraction}
 
-`verum extract` はプロジェクト内のすべての `@extract` / `@extract_witness` / `@extract_contract` マーカーを走査し、マークされた各宣言の**計算内容（computational content）**を実行可能なターゲット言語コードとして出力します。これは `verum export`（外部証明支援系による再検証のために*証明証明書*を出力するもの）と対をなす操作上の補完機能であり、両者を合わせることで Verum から外部環境への完全な出力サーフェスを構成します。
+`verum extract` はプロジェクト内のすべての `@extract` / `@extract_witness` / `@extract_contract` マーカーを走査し、マークされた各宣言の**計算内容（computational content）**を実行可能なターゲット言語コードとして出力します。これは `verum export`（`typed-ir` と `owl2-fs` をエクスポートし、外部証明支援系証明書形式は終了コード `106` で拒否する。[証明エクスポート](./proof-export.md)を参照）と対をなす操作上の補完機能です。
 
 ## 1. 理論的基盤 — Curry-Howard 対応 {#1-theoretical-underpinning-the-curry-howard-correspondence}
 
@@ -62,7 +62,9 @@ slug: "/ja/docs/verification/program-extraction"
 
 ```verum
 @extract
-public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
+public fn factorial(n: Int { self >= 0 }) -> Int
+    ensures result >= 1
+{
     if n == 0 { 1 } else { n * factorial(n - 1) }
 }
 ```
@@ -75,15 +77,15 @@ public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
 
 ```verum
 @extract_witness(coq)
-public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n &&
-                            (result + 1) * (result + 1) > n })
+public theorem isqrt(n: Int { self >= 0 }) -> Int
+    ensures result * result <= n
+    ensures (result + 1) * (result + 1) > n
 {
-    proof by induction(n) ...
+    proof by induction n
 }
 ```
 
-Coq の出力は整数平方根を返す単一の `Definition` となり、`where` 節の証明義務は Verum の証明コーパス側に留まります。
+Coq の出力は整数平方根を返す単一の `Definition` となり、`ensures` 節の証明義務は Verum の証明コーパス側に留まります。
 
 ### 2.3 `@extract_contract` — 契約保持抽出 {#2-3-extractcontract-contract-preserving-extraction}
 
@@ -93,7 +95,7 @@ Coq の出力は整数平方根を返す単一の `Definition` となり、`wher
 @extract_contract(ocaml)
 public fn safe_divide(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -292,29 +294,28 @@ Realize バインディングは信頼境界の一部です — ベリファイ�
 
 | 軸 | `verum extract` | `verum export` |
 |----|-----------------|----------------|
-| 出力 | 実行可能コード | 証明証明書 |
+| 出力 | 実行可能コード / スキャフォールド | バージョン付き型付き IR (`typed-ir`) または OWL 2 Functional Syntax オントロジー (`owl2-fs`) |
 | デフォルトターゲット | Verum（再検証可能） | なし（`--to` の指定が必須） |
-| ターゲット | verum / ocaml / lean / coq | dedukti / coq / lean / agda / metamath / owl2-fs |
-| 宣言ごとのドライバ | `@extract*` 型付き属性 | すべての axiom / theorem / lemma / corollary を走査 |
-| 出力ディレクトリ | `extracted/` | `certificates/<format>/` |
-| ターゲットでの再検証 | 可能 (Verum)、部分的 (その他) | 可能 — 再検証こそが目的 |
+| サポート対象ターゲット | `verum` / `ocaml` / `lean` / `coq` | `typed-ir` / `owl2-fs`（外部証明支援系形式 `dedukti`、`coq`、`lean`、`agda`、`metamath` は書き出し前に終了コード `106` で拒否） |
+| 宣言ごとのドライバ | `@extract*` 型付き属性 | 単一の検証済みファイル (`typed-ir`) またはプロジェクトの `@owl2_*` 属性 (`owl2-fs`) |
+| デフォルト出力パス | `extracted/<decl>.<ext>` | `<source>.vtir` (`typed-ir`) または `certificates/owl2-fs/export.ofn` (`owl2-fs`) |
 | `realize=` サポート | あり | なし |
 
-**実行可能コード**が欲しいときは `extract` を、**再検証可能な証明成果物**が欲しいときは `export` を使用してください。
+検証済み宣言から導出された**実行可能コード**が欲しいときは `verum extract` を使用してください。型付き AST や OWL 2 オントロジー成果物には `verum export --to typed-ir` または `--to owl2-fs` を使用します。チェック済みのネイティブ証明証明書（`verum-native/1` / `.vproof`）については、[証明エクスポート](./proof-export.md)および[ネイティブ証明リプレイ](../tooling/native-proof-replay.md)を参照してください。
 
 ## 8. 一般的なパターンとレシピ {#8-common-patterns-and-recipes}
 
-### 8.1 マルチ証明支援系での証明コーパス展開 {#8-1-multi-prover-proof-corpus-deployment}
+### 8.1 マルチターゲット抽出 {#8-1-multi-target-extraction}
 
-`@extract` マーカーを重ねることで、同じ検証済み定義を複数の証明支援系向けコーパスへ展開できます。
+`@extract` マーカーを重ねることで、同じ検証済み定義を複数のターゲット言語へ出力できます。
 
 ```verum
 @extract(verum)
 @extract(coq)
 @extract(lean)
-public theorem div_uniqueness(
+public fn safe_div(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -322,9 +323,9 @@ CI パイプライン:
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/div_uniqueness.v
-lake build build/extracted/div_uniqueness.lean
-verum check build/extracted/div_uniqueness.vr
+coqc build/extracted/safe_div.v
+lake build build/extracted/safe_div.lean
+verum check build/extracted/safe_div.vr
 ```
 
 ### 8.2 篩型を保持した FFI エクスポート {#8-2-refinement-preserving-ffi-export}
@@ -335,7 +336,7 @@ verum check build/extracted/div_uniqueness.vr
 @extract_contract(ocaml)
 public fn rope_index(
     r: Rope,
-    i: Int { 0 <= i && i < r.len() }
+    i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
 

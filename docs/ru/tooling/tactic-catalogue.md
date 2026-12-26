@@ -4,7 +4,7 @@ title: "Каталог тактик"
 description: "Документация Verum: каталог тактик."
 locale: "ru"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "87263d2c8927afd1"
+canonicalSha256: "ca204bf93fca29e7"
 slug: "/ru/docs/tooling/tactic-catalogue"
 ---
 
@@ -82,7 +82,15 @@ Verum следует **принципу LCF**: только небольшому
 - Шаг доказательства, сгенерированный LLM (см. **[Протокол LLM-тактик](/ru/docs/tooling/llm-tactic)**), повторно проверяется ядром; галлюцинации LLM не могут загрязнить корпус.
 - Неверно настроенная автоматизация (`auto`, возвращающая неверный терм) перехватывается на границе, а не после фиксации доказательства.
 
-Ядро невелико (фиксированный набор правил вывода — 18 в поверхности V0 языка Verum). Всё, о чём вы читаете на этой странице, находится **вне** ядра: тактики, комбинаторы, упростители, поиск доказательств. Ядру не важно, какая тактика породила терм; оно проверяет только, что терм корректно построен. Именно это разделение делает границу доверия Verum строгой.
+Ядро невелико (фиксированный набор правил вывода — 17 правил типизации и
+конверсии в переносимом нативном `proof_checker`, 25 аудируемых правил,
+выводимых командой `verum audit --kernel-rules`, и 38 типизированных вариантов в
+`verum_kernel::proof_tree::KernelRule`; см.
+**[Доверенное ядро](/ru/docs/verification/trusted-kernel)**). Всё, о чём вы
+читаете на этой странице, находится **вне** ядра: тактики, комбинаторы,
+упростители, поиск доказательств. Ядру не важно, какая тактика породила терм;
+оно проверяет только, что терм корректно построен. Именно это разделение делает
+границу доверия Verum строгой.
 
 ---
 
@@ -188,8 +196,8 @@ if has_hypothesis(h) { intro } else { skip }
 Всегда завершающаяся сбоем тактика. Нейтральный элемент для `orelse`: `fail || t ≡ t`. Заставляет пользователя предоставить успешную ветвь в цепочках, где провал в «ничегонеделание» был бы ошибкой:
 
 ```verum
-first { specialised_tactic | fail }
-//      ^^^^^^^^^^^^^^^^^^   ^^^^
+first { specialised_tactic; fail }
+//      ^^^^^^^^^^^^^^^^^^  ^^^^
 //      ДОЛЖНА закрыть цель; отката нет.
 ```
 
@@ -219,8 +227,10 @@ ring || nlinarith
 
 Выбор первого успеха по списку. Эквивалентен вложенным `orelse`, но читается лучше при трёх и более альтернативах. Одноэлементная форма сворачивается: `first_of([t]) ≡ t`.
 
-```text
-first { refl | assumption | auto | smt }
+```verum
+first { refl; assumption; auto; smt }
+// Также допускает списочную форму с запятыми:
+first [ refl, assumption, auto, smt ]
 ```
 
 ### Управление (control) {#control}
@@ -452,20 +462,23 @@ unknown tactic 'X' — run `verum tactic list` for the full catalogue
 
 ## Дерево подключения стандартной библиотеки {#standard-library-mount-tree}
 
-Стандартная библиотека Verum поставляет семь тематических модулей в `core.proof.tactics`. Каждый модуль экспортирует объявления `tactic`, оборачивающие канонические комбинаторы в предметно-ориентированные имена:
+Стандартная библиотека Verum поставляет восемь тематических модулей в `core.proof.tactics`. Каждый модуль экспортирует объявления `tactic`, оборачивающие канонические комбинаторы в предметно-ориентированные имена:
 
 ```verum
 mount core.proof.tactics.basic;        // refl, assumption, trivial, exact, by_axiom
-mount core.proof.tactics.arithmetic;   // ring, omega, linarith, nlinarith, field, norm_num
-mount core.proof.tactics.logical;      // intro, split, left, right, witness, auto, smt, blast
-mount core.proof.tactics.structural;   // induction, destruct, case_analysis, cases
-mount core.proof.tactics.rewrite;      // rewrite, simp, unfold, fold, change
+mount core.proof.tactics.arithmetic;   // omega, linarith, nlinarith, ring, field, norm_num
+mount core.proof.tactics.logical;      // intro, intro_as, split, left, right, witness,
+                                       // auto, smt, blast, by_contradiction
+mount core.proof.tactics.structural;   // induction, destruct, destruct_as, case, cases,
+                                       // induction_on
+mount core.proof.tactics.rewrite;      // simp, simp_with, rewrite, rewrite_reverse,
+                                       // unfold, fold, change, symm, trans, congr
 mount core.proof.tactics.combinators;  // skip, fail, seq, orelse, repeat_n,
                                        // repeat_until_done, first_of, all_goals,
                                        // focus, try_tactic, solve, case_focus,
                                        // per_goal_split
 mount core.proof.tactics.forward;      // have, apply_with
-mount core.proof.tactics.meta;         // quote, unquote, goal_intro
+mount core.proof.tactics.meta;         // quote, unquote, goal_intro, hypotheses_intro
 ```
 
 Подключение с подстановочным знаком вводит в область видимости всю библиотеку:
@@ -485,7 +498,7 @@ mount core.proof.tactics.*;
 ```verum
 // Предметно-ориентированное сокращение: попробовать ring, затем linarith, затем auto.
 tactic algebra_try() {
-    first { ring | linarith | auto }
+    first { ring; linarith; auto }
 }
 
 // Вариант auto с полным закрытием или сбоем.

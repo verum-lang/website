@@ -4,7 +4,7 @@ title: テストのベストプラクティス
 description: "Verum ドキュメント: テストのベストプラクティス。"
 locale: "ja"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/ja/docs/guides/testing-best-practices"
 ---
 
@@ -44,7 +44,7 @@ my_cog/
 └── verum.toml
 ```
 
-`verum test` は `tests/*.vr` を再帰的に探索します。各ファイルは独立してパース・コンパイルされます。ファイルのベース名がテスト出力のモジュールラベルになります: `tests/arith.vr` → `arith.test_name`。
+`verum test` は `tests/*.vr` を再帰的に探索します。各ファイルは独立してパース・コンパイルされます。ファイルのベース名がテスト出力のモジュールラベルになります: `tests/arith.vr` → `arith::test_name`。
 
 ### テストの命名 {#naming-tests}
 
@@ -109,12 +109,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 その関数は PBT ジェネレータに対応した型付きパラメータ
-（Bool, Int, Float, Text, 篩付き Int）を取るか？
+（Bool, Int, 篩付き Int, Float, Text, Maybe, Result, List, Ordering, タプル）を取るか？
 ├── はい
 │   ├── 性質は「ドメイン X のすべての入力に対して P が成り立つ」か？ →  @property
 │   ├── 特定の数ケースだけか？                                      →  @test_case（パラメータ化）
 │   └── 手動で選んだ 1 ケースだけか？                               →  @test
-└── いいえ（状態変更、IO 依存、非同期、PBT 未対応の型）
+└── いいえ（状態変更、IO 依存、非同期、PBT 未対応のカスタム型）
     └── @test
 ```
 
@@ -127,13 +127,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// 手動で選んだコーナーケース — @test_case（1 行 1 ケース）
+// 手動で選んだコーナーケース — @test_case はスカラーリテラル（Int, Float, Bool, Text）を取る
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // オーバーフロー時はラップする
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 は Int.MIN にラップする
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // 状態変更を伴い、引数なし — 通常の @test
@@ -163,8 +163,13 @@ fn cache_grows_with_writes() {
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// 良い例 — 制約は本体ではなくパラメータ型にエンコードする。
-// Stage 2 では `List<Int>{ it.len() > 0 }` をネイティブにサポート予定。
+// 良い例 — 先頭要素と残りのテールを別々に受け取って非空リストを構成する。
+// こうすると生成されるすべての入力が有効になり、`tail` も [] へ自由にシュリンクできる。
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 迷ったときは `verum test --filter your_prop` を 2 回実行し、回帰 DB に記録されたシードを確認してください。何度失敗しても同じ最小値へシュリンクするなら、そのプロパティは適切に設計されています。
@@ -205,12 +210,12 @@ fn char_count(s: Text, expected: Int) {
 出力:
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← 合成文字の行
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← 合成文字の行
 ```
 
 **アンチパターン: 1 つのテスト内での `for` ループ:**
@@ -291,8 +296,8 @@ AOT とインタプリタの結果が食い違った場合、その食い違い*
 
 ```toml
 [test]
-parallel     = true        # デフォルト: false（決定的な実行順序）
-timeout_secs = 30          # 0 = テストごとのタイムアウトなし
+parallel     = true        # デフォルト: true（直列実行にする場合は false を設定）
+timeout_secs = 60          # デフォルト: 60; 0 = テストごとのタイムアウトなし
 ```
 
 `parallel = true` の場合に CLI からスレッド数を上書きする方法（デフォルトでは、並列 LLVM メモリ使用量を抑えるため `--aot` は 2 ワーカー、`--interp` はホスト CPU 数を使用します）:
@@ -302,7 +307,7 @@ verum test --test-threads 4    # 最大 4 ワーカーに制限
 verum test --test-threads 1    # [test].parallel の設定にかかわらず直列実行
 ```
 
-並列実行されるテストはグローバル状態を共有してはなりません。共有せざるを得ない場合は `parallel = false` を設定し、*その理由*を `verum.toml` に明記してください。デフォルトが直列実行なのは、「並列化で壊れたのか？」という疑いをデバッグ時の仮説から排除するためです。
+並列実行はデフォルトで有効（`parallel = true`）になっているため、テスト間で可変なグローバル状態を共有してはなりません。スイートが共有の外部状態に依存している場合は、トリアージ時に並行性の影響を即座に除外できるよう、`verum.toml` に `parallel = false` を設定（または `--test-threads 1` を指定）し、その理由を明記してください。
 
 ### 非同期テスト {#async-tests}
 
@@ -382,7 +387,7 @@ verum test --aot --coverage
 
 ### 追跡すべき指標 {#what-to-track}
 
-プロファイルエクスポートが実装されたら、単純な行カバレッジではなく **分岐（branch）カバレッジ** を優先してください。単一の文を持つ `match` アームは 1 つの入力でカバー済みになっても、未テストの分岐を隠している場合があります。検証を意識するプロジェクトでは、分岐テストを篩契約や `@property` ジェネレータと組み合わせてください。
+テストの網羅性を評価する際は、単純な行カバレッジではなく **分岐（branch）カバレッジ** を優先してください。単一の文を持つ `match` アームは 1 つの入力でカバー済みになっても、未テストの分岐を隠している場合があります。検証を意識するプロジェクトでは、分岐テストを篩契約や `@property` ジェネレータと組み合わせてください。
 
 ## ベンチマーク — いつ、何を、どう測るか {#benchmarking-when-what-how}
 
@@ -401,13 +406,15 @@ verum test --aot --coverage
 ### 規約 {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // 反復ごとのオーバーヘッドを償却する
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -519,7 +526,7 @@ fn make_request(...) { /* 60 行のセットアップ */ }
 - **`--release` 専用のアサーション** はテスト内ではなく `@cfg(debug_assertions)` に置きます。開発中はテストを高速に保ちましょう。
 - **大きなフィクスチャデータ** は `tests/fixtures/` に置き、`fs.read_to_string` で読み込みます。1 万行の JSON リテラルをテストファイルに直接貼り付けないでください — 再コンパイルのたびにパーサがコストを払うことになります。
 - **関連するテストをグループ化し**、1 ファイルあたりのインポート数を少なく抑えます。1 つのモジュールをマウントして 20 個のテストで共有する方が、20 個のファイルがそれぞれ個別にマウントするより高速にコンパイルできます。
-- **`@property(runs = …)` はプロジェクト全体ではなくテスト単位で指定する。** 恩恵のあるテストだけ回数を引き上げてください。デフォルトの 100 回で十分高速かつ大半のケースに有効です。
+- **`@property(runs = …)` はプロジェクト全体ではなくテスト単位で指定する。** 恩恵のあるテストだけ回数を引き上げてください。デフォルトの 256 ケース（`[test].proptest_cases`）で十分高速かつ大半の性質に有効です。
 
 ## 関連項目 {#see-also}
 

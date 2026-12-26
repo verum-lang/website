@@ -4,7 +4,7 @@ title: FAQ
 description: Réponses aux questions que vous vous posiez avant l'installation.
 locale: "fr"
 canonicalId: "guides/faq"
-canonicalSha256: "447b7e531c7b521b"
+canonicalSha256: "3ce12e93edbaab4b"
 slug: "/fr/docs/guides/faq"
 ---
 
@@ -14,11 +14,11 @@ slug: "/fr/docs/guides/faq"
 
 ### Quelle est la stabilité actuelle ? {#what-is-the-current-stability}
 
-L'ensemble des fonctionnalités documentées est implémenté et testé : types de raffinement,
-types dépendants, HoTT cubique, vérification SMT, interpréteur VBC,
-compilation AOT LLVM — le tout livré dans un unique binaire `verum`.
-1 506 vérifications de conformité sur 1 507 réussissent (99,93 %). Des aspérités
-subsistent autour des fonctionnalités les plus récentes (normalisation cubique, GPU MLIR).
+L'ensemble des fonctionnalités de base documentées est implémenté et exercé par
+la suite de conformité : types de raffinement, types dépendants, HoTT cubique,
+vérification SMT, interpréteur VBC et compilation AOT LLVM sont tous livrés
+dans un unique binaire `verum`. Des aspérités subsistent autour des
+fonctionnalités les plus récentes (normalisation cubique, GPU MLIR).
 Attendez-vous à quelques frottements propres aux premiers utilisateurs.
 
 ### Quelle est sa rapidité ? {#how-fast-is-it}
@@ -26,19 +26,25 @@ Attendez-vous à quelques frottements propres aux premiers utilisateurs.
 Les compilations LLVM-AOT maintiennent un **seuil de parité avec le C natif (1×)** : toute charge
 de travail en deçà de la parité est traitée comme un défaut à corriger, et non comme une plage
 acceptable. Le
-[modèle de références CBGR](/fr/docs/language/cbgr) ajoute 1,2–1,7 ns
-(mesurés sur le benchmark `production_targets`, bien en dessous de la
-cible de conception ≤ 15 ns) aux déréférencements non promus — imperceptible
-dans la plupart du code ; mesurable dans les boucles serrées (où l'analyse d'échappement
-l'élimine généralement de toute façon).
+[modèle de références CBGR](/fr/docs/language/cbgr) vise un objectif de
+conception **< 15 ns** pour les déréférencements de niveau 0 non promus —
+imperceptible dans la plupart du code et entièrement éliminé (`0 ns`) lorsque
+l'analyse d'échappement promeut les références en `&checked T`.
 
 ### Puis-je l'utiliser pour l'embarqué / le bare-metal ? {#can-i-use-it-for-embedded-bare-metal-work}
 
-Oui. `verum.toml` prend en charge `runtime = "embedded"` (allocateur sur pile,
-sans tas) et `runtime = "no_runtime"` (noyau / chargeur d'amorçage). Les programmes AOT générés
-requièrent des appels système directs sous Linux/FreeBSD, libSystem sous macOS,
-kernel32/ntdll sous Windows, et des primitives bare-metal pour les cibles embarquées.
-Des lacunes d'implémentation native subsistent ; consultez le [statut AOT sans libc](/fr/docs/architecture/no-libc-architecture)
+Oui. La bibliothèque standard sépare les cibles autonomes et minimales avec
+`@cfg(runtime = "embedded")` (pile uniquement, sans tas) et
+`@cfg(runtime = "none")` (sans runtime, `core/sys/no_runtime.vr`) ; dans
+`verum.toml`, `[runtime]` configure le comportement à l'exécution (`cbgr_mode`,
+`async_scheduler`, `heap_policy`, etc.) plutôt que de prendre une clé chaîne
+`runtime = "..."` — consultez
+[Niveaux et profils d'exécution](/fr/docs/architecture/runtime-tiers#axis-3-runtime-profiles)
+pour la matrice exacte des profils et les limitations actuelles des sélecteurs
+CLI. Les programmes AOT générés requièrent des appels système directs sous
+Linux/FreeBSD, libSystem sous macOS, kernel32/ntdll sous Windows, et des
+primitives bare-metal pour les cibles embarquées. Des lacunes d'implémentation
+native subsistent ; consultez le [statut AOT sans libc](/fr/docs/architecture/no-libc-architecture)
 avant de compter sur un artefact pour un déploiement autonome. La CLI hôte
 et l'interpréteur ont une exigence distincte de compatibilité sur OS propre et
 peuvent utiliser la libc.
@@ -48,13 +54,15 @@ peuvent utiliser la libc.
 Non. CBGR (références générationnelles à capacités) constitue le modèle mémoire : possession unique (`Heap<T>`),
 partage à comptage de références atomique (`Shared<T>`) et références empruntées
 (`&T`) portant un compteur de génération vérifié au déréférencement
-(1,2–1,7 ns). Aucune pause de GC.
+(objectif de conception `< 15 ns`, ou `0 ns` en cas de promotion par l'analyse
+d'échappement). Aucune pause de GC.
 
 ### Qu'en est-il de l'asynchrone ? {#what-about-async}
 
-Pris en charge nativement : `async fn`, `.await`, exécuteur à vol de travail, canaux /
-mutex / verrous lecture-écriture asynchrones, concurrence structurée via `nursery`,
-`select` comme expression mot-clé. Voir
+Pris en charge nativement : `async fn`, `.await`, exécuteur à vol de travail, canaux
+asynchrones, diffusion (`broadcast`) et sémaphores, concurrence structurée via
+`nursery`, et `select` comme expression mot-clé (aux côtés des primitives
+synchrones `Mutex` et `RwLock` dans `core.sync`). Voir
 [async](/fr/docs/stdlib/async).
 
 ### Cela fonctionne-t-il sous Windows / macOS / Linux ? {#does-it-work-on-windows-macos-linux}
@@ -92,9 +100,10 @@ Voir [routage SMT](/fr/docs/verification/smt-routing).
 
 ### Que se passe-t-il lorsque le solveur expire ? {#what-happens-when-the-solver-times-out}
 
-5 s par défaut par obligation. En cas d'expiration, le mécanisme de repli réessaie avec un
-autre solveur. Configurable dans `verum.toml [verify]` via
-`solver_timeout_ms` ainsi que par des surcharges par module `[verify.modules."my.module"]`.
+10 s par défaut par obligation (`solver_timeout_ms = 10000`). En cas
+d'expiration, le mécanisme de repli réessaie avec un autre solveur.
+Configurable dans `verum.toml [verify]` via `solver_timeout_ms` ainsi que par
+des surcharges par module `[verify.modules."my.module"]`.
 
 ### Puis-je vérifier les preuves d'une bibliothèque externe sans revérifier ? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 
@@ -117,12 +126,14 @@ un `Int` (ou le type de base concerné) à l'exécution.
 C'est leur usage principal :
 
 ```verum
-type Port     is Int  { 1 <= self && self <= 65535 };
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type NonEmpty is List { self.len() > 0 };
+type Port        is Int     { 1 <= self && self <= 65535 };
+type AsciiToken  is Text    { self.len() > 0 && self.is_ascii() };
+type NonEmpty<T> is List<T> { self.len() > 0 };
 ```
 
-Voir [modèles de raffinement](/fr/docs/cookbook/refinements).
+Pour les formats d'expressions régulières complets tels que les adresses
+e-mail, validez à la frontière avec `core.text.regex.Regex.new` et enveloppez
+le résultat dans un newtype. Voir [modèles de raffinement](/fr/docs/cookbook/refinements).
 
 ### Quelle est la différence entre `List<T>` et `Vec<T>` ? {#what-s-the-difference-between-list-and-vec}
 
@@ -218,18 +229,21 @@ Parce que la nullabilité par défaut mène à des erreurs à un milliard de dol
 
 ### Pourquoi trois niveaux de référence ? {#why-three-reference-tiers}
 
-Parce qu'avec un seul niveau, soit on paie toujours la vérification (1,2–1,7 ns — faible,
-mais pas gratuit dans une boucle chaude), soit on ne paie jamais rien (trop peu sûr par défaut).
+Parce qu'avec un seul niveau, soit on paie toujours la vérification (objectif de
+conception `< 15 ns` — faible, mais pas gratuit dans une boucle chaude), soit on
+ne paie jamais rien (trop peu sûr par défaut).
 L'analyse d'échappement
 promeut automatiquement `&T` en `&checked T` lorsque c'est prouvablement sûr ; vous
 gardez l'ergonomie, le compilateur fait le travail.
 
 ### Pourquoi `@` et non `!` pour les macros ? {#why-not-for-macros}
 
-Parce que `!` en Rust est le NON logique de Verum, et qu'il n'y a pas d'arguments de macro
-à passer de manière positionnelle ; le préfixe `@` est cohérent avec les
-autres constructions à la compilation (`@derive`, `@cfg`, `@verify`, et les
-macros définies par l'utilisateur `@sql_query`).
+Parce que `!` est réservé au NON logique et au type jamais (`never`), Verum
+utilise le préfixe `@` de façon uniforme pour les constructions à la compilation
+(`@derive`, `@cfg`, `@verify` et les macros définies par l'utilisateur telles que
+`@sql_query`), tandis que les opérations intégrées comme `print(...)` et
+`assert(...)` sont des fonctions ordinaires et que `f"..."` est un littéral de
+format.
 
 ### Pourquoi nommer le gestionnaire de paquets `cog` ? {#why-name-the-package-manager-cog}
 

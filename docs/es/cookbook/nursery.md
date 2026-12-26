@@ -3,7 +3,7 @@ title: Concurrencia estructurada con nursery
 description: Agrupa tareas hijas, únelas al final de un bloque y recupera un fallo tipado.
 locale: "es"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "a0db337f54fd4326"
+canonicalSha256: "c0fdc5b6140660f5"
 slug: "/es/docs/cookbook/nursery"
 ---
 
@@ -119,6 +119,11 @@ especificación — `ChildSpec` solo transporta la política: `name`,
 y `priority`.
 
 ```verum
+mount core.context.standard.Logger;
+mount core.runtime.supervisor.{
+    ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
+};
+
 async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 

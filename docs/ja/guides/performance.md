@@ -4,7 +4,7 @@ title: パフォーマンス
 description: Verum のパフォーマンスを計測し、理解し、改善するためのガイド。
 locale: "ja"
 canonicalId: "guides/performance"
-canonicalSha256: "d41a32ef8b94e960"
+canonicalSha256: "741822b300f68ccc"
 slug: "/ja/docs/guides/performance"
 ---
 
@@ -40,20 +40,28 @@ verum analyze --refinement               # 篩型のカバレッジ
 verum build --timings                    # フェーズごとのビルド時間
 ```
 
-ベンチマークは `Bencher` ヘルパーを使って記述します。
+ベンチマークは引数を取らない `@bench` 関数として記述します（`verum bench` が `benches/`、`tests/`、`src/` 配下から自動検出します）。
 
 ```verum
+const ITERS: Int = 200;
+
 @bench
-fn bench_sort_10k(b: &mut Bencher) {
-    let data = generate_test_vec(10_000);
-    b.iter(|| data.clone().sorted());
+fn bench_sort_10k() {
+    let data = generate_test_list(10_000);
+    let mut i = 0;
+    while i < ITERS {
+        let _ = data.sorted();
+        i += 1;
+    }
 }
 ```
+
+`verum bench` は引数を取らない各 `@bench` 関数をウォームアップフェーズおよび計測フェーズにわたって呼び出し、中央値と信頼区間を算出します（`verum bench` 以外のコード内計測ハーネスをプログラムから利用する場合は、`core.runtime.Bencher` が `Bencher.new()` と `.iter(...)` を提供しています）。
 
 プロファイリングする前にマイクロ最適化を行わないでください。特に次の点を押さえておきましょう。
 
 - **CBGR のオーバーヘッドは多くの場合ゼロです**（`&checked T` へ昇格されます）。
-- **`optimize = "aggressive"` では LLVM が積極的にインライン展開します。**
+- **`[optimization] level = 3`（リリースビルド）では LLVM が積極的にインライン展開します。**
 - **`Iterator.fold` は概して手書きのループと同等の速度になります。**
 
 ## 効果の大きいトップ 5 の改善策 {#the-top-5-wins}
@@ -70,8 +78,13 @@ verum build --release
 
 ```toml
 [profile.release]
-lto = "thin"           # あるいは、コンパイルコスト増を許容してさらに数％削るなら "full"
-codegen-units = 1      # 翻訳単位を減らし、より良好なインライン展開を得る
+opt_level = 3
+lto = true
+codegen_units = 1      # 翻訳単位を減らし、より良好なインライン展開を得る
+
+[lto]
+enabled = true
+mode = "thin"          # あるいは、コンパイルコスト増を許容してさらに数％削るなら "full"
 ```
 
 `thin` LTO は LTO なしの約 2 倍のコンパイル時間でメリットの大半を得られます。`full` LTO はコンパイル時間が 5〜10 倍になる代わりに数パーセントの追加改善をもたらします。
@@ -79,10 +92,10 @@ codegen-units = 1      # 翻訳単位を減らし、より良好なインライ�
 ### 3. ターゲット固有の CPU を指定する {#3-target-specific-cpu}
 
 ```toml
-[build]
-target-cpu = "native"       # デプロイ先のマシン向けにビルドする場合
+[llvm]
+target_cpu = "native"       # デプロイ先のマシン向けにビルドする場合
 # または特定の ISA ベースラインを指定する場合:
-target-cpu = "x86_64-v3"
+target_cpu = "x86_64-v3"
 ```
 
 `native` を指定すると、ターゲットが備える AVX2 / AVX-512 / BMI / FMA などの命令セットが解放されます。異種混在のハードウェアへ配布するリリースバイナリでは、ホットな関数に `@multiversion` を使ってください（後述）。
@@ -114,13 +127,13 @@ target-cpu = "x86_64-v3"
 ### `@multiversion` による実行時 CPU ディスパッチ {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
 :::caution{title="単一バージョンコンパイル"}
 
-この属性は受理され、バリアントも記録されますが、コンパイラは実行時 CPUID ディスパッチを行わず単一のコンパイル済み本体のみを出力します。実行されるのはその単一バージョンのみであるため、デフォルト実装単体で完全かつ正しく動作するように記述してください。
+`@multiversion` には少なくとも 1 つの名前付き `variant = "features"` エントリが必要です。バリアントはフロントエンドで記録されますが、コンパイラは実行時 CPUID ディスパッチを行わず単一のコンパイル済み本体のみを出力します。実行されるのはその単一バージョンのみであるため、デフォルト実装単体で完全かつ正しく動作するように記述してください。
 
 :::
 
@@ -128,7 +141,7 @@ fn hot_kernel(data: &[Float]) -> Float { ... }
 
 ```verum
 @inline(always)
-fn bounds_check(xs: &[T], i: Int) { assert(i < xs.len()); }
+fn bounds_check<T>(xs: &[T], i: Int) { assert(i < xs.len()); }
 
 @hot
 fn ray_intersect(...) { ... }
@@ -142,14 +155,14 @@ fn handle_unlikely_error(e: Error) { ... }
 ### ループ展開とベクトル化のヒント {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(factor = 4)
+@unroll(4)                  // 位置引数としての展開回数 N、または @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
     for x in xs { s += x; }
     s
 }
 
-@vectorize(lanes = 8)
+@vectorize(width = 8)       // または位置引数として @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
@@ -173,7 +186,7 @@ verum build --profile release --lto thin
 `Heap.new` や `Shared.new` の呼び出しはすべてメモリ割り当てを伴います。短命なヒープ値を大量に生成するホットパスでは、次の選択肢を検討してください。
 
 1. **ローカルバッファ** を反復間で再利用する。
-2. **アリーナ**（`GenerationalArena<T>`）— 最初に 1 回だけ割り当て、$O(1)$ で一括解放する。
+2. **アリーナ**（`core.mem.arena.GenerationalArena`）— チャンク単位のピン留め拡張と $O(1)$ 一括リセットを備えた、非ジェネリックなバイトバンプアリーナです。
 
 ### 引数では `List<T>` より `&[T]` を優先する {#prefer-t-over-list-in-parameters}
 
@@ -198,23 +211,23 @@ let out: List<_> = iter.map(transform).collect();   // size_hint() によって�
 
 ### `Mutex` ガード内で `await` しない {#don-t-await-inside-a-mutex-guard}
 
-ロックを通じてすべての処理が直列化されてしまいます。代わりに、必要な作業データを集めてガードを解放してから `await` してください。
+`core.sync.mutex.Mutex.lock()` は同期型であり OS スレッドをブロックします。`.await` ポイントを跨いでその `MutexGuard` を保持すると、ワーカースレッドがブロックされ他のタスクが直列化されてしまいます。必要な作業データを集めてガードを解放してから `await` してください。
 
 ```verum
 // 非推奨
-let mut guard = mu.lock().await;
-let data = guard.fetch_or_load().await;     // 他の呼び出し元をブロックする
+let mut guard = mu.lock().unwrap();
+let data = guard.fetch_or_load().await;     // .await を跨いでワーカースレッドをブロックする
 guard.commit(data);
 
 // 推奨
 let info;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     info = g.take_request_info();
 }
 let data = remote_fetch(info).await;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     g.commit(data);
 }
 ```
@@ -229,7 +242,7 @@ let result = spawn_blocking(|| heavy_compute(data)).await;
 
 ### 適切なエグゼキュータを選ぶ {#pick-the-right-executor}
 
-デフォルトは `full` です。レイテンシに敏感なシングルスレッドのワークロード（ゲーム、GUI、組み込み）では `single_thread` を試してください。タスク起床ごとの同期オーバーヘッドが取り除かれます。
+`verum.toml` の `[runtime].async_scheduler` で非同期スケジューラを設定します。デフォルトは `work_stealing` です（`multi_threaded` も利用可能です）。レイテンシに敏感なシングルスレッドのワークロード（ゲーム、GUI、組み込み）では `single_threaded` を選択してください — タスク起床ごとのスレッド間同期オーバーヘッドが取り除かれます。
 
 ## 検証パフォーマンス {#verification-performance}
 
@@ -255,13 +268,17 @@ verum smt-stats
 
 ```toml
 [profile.dev]
-codegen-units = 256      # 並列度を上げる
-lto = "off"
+codegen_units = 256      # 並列度を上げる
+lto = false
 incremental = true
 
 [profile.release]
-codegen-units = 16
-lto = "thin"
+codegen_units = 16
+lto = true
+
+[lto]
+enabled = true
+mode = "thin"
 ```
 
 `verum build --timings` で時間の内訳を確認できます。典型的なホットスポットは次のとおりです。

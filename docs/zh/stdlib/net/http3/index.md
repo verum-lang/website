@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.net.h3.error 与 core.net.http3.qpack 在解释器下已稳定；伞形 net/h3 与 net/http3 套件在有针对性的 AOT 检查下为部分覆盖，而细粒度的 QPACK、优先级、帧与推送子套件仍未验证。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "a962daa3af252992"
+canonicalSha256: "9dc1c26a7c2e85b8"
 slug: "/zh/docs/stdlib/net/http3"
 ---
 
@@ -25,12 +25,12 @@ Verum 纯 Verum 实现的 HTTP/3 协议栈（`core/rings.toml` 中的 **Ring 5 �
 
 ## `core.net.h3` 与 `core.net.http3` {#core-net-h3-vs-core-net-http3}
 
-HTTP/3 协议栈拆分为两个协同工作的命名空间：
+HTTP/3 协议栈拆分为两个共享同一线缆常量与错误码单一事实来源的协同命名空间：
 
 - **`core.net.h3`** 是**无 I/O（sans-I/O）协议引擎**：包含 RFC 9114 线缆帧（`H3Frame`）、`H3Settings`、`H3Connection` 状态机、`H3Request`/`H3Response`、完整 QPACK 编解码器（`static_table`、`dynamic_table`、`integer`、`huffman`、`instructions`、`encoder`、`decoder`、`session`）、RFC 9218 优先级（`H3Priority`）、服务端推送（`PushEmitter`）、带背压的流式传输（`H3DataSink`/`H3StreamingResponse`）、WebTransport 会话原语（`WtSession`）以及类型化协议外观（`H3Client`/`H3Server`）。
-- **`core.net.http3`** 是直接构建于 `core.net.h3` 与 `core.net.quic.{QuicConnection, QuicListener, QuicStream}` 之上的**实时 QUIC 运行时层**：它导出 `Http3Client`、`Http3Server`、`Http3Request`、`Http3Response`、`Http3RequestHandle`、`ALPN = "h3"`，以及接受 HTTP/2 `HeaderField` 值的 `QpackEncoder`/`QpackDecoder` 适配器。
+- **`core.net.http3`** 是直接构建于 `core.net.h3` 与 `core.net.quic.{QuicConnection, QuicListener, QuicStream}` 之上的**实时 QUIC 运行时层**：它导出 `Http3Client`、`Http3Server`、`Http3Request`、`Http3Response`、`Http3RequestHandle`、`ALPN = "h3"`，以及接受 HTTP/2 `HeaderField` 值的 `QpackEncoder`/`QpackDecoder` 适配器。其错误码类型直接通过 `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;` 实现统一，且 `core.net.http3.frame` 直接从 `core.net.h3.frame` 引入 RFC 9114 帧类型（`FT_*`）与 `SETTINGS`（`SETTING_*`）常量。
 
-打开真实 QUIC 网络连接时，请使用 `core.net.http3.{Http3Client, Http3Server}`。驱动自定义传输、执行确定性测试或在代理及 `core.net.weft.{h3, http3}` 等框架内嵌入 HTTP/3 与 QPACK 编解码器时，请直接使用 `core.net.h3.*`。
+打开真实 QUIC 网络连接时，请使用 `core.net.http3.{Http3Client, Http3Server}`。驱动自定义传输、执行确定性测试或在代理及 `core.net.weft.h3`（`WeftH3Config`、`WeftH3Server<H>`、`WeftH3RequestHandler<H>`）与 `core.net.weft.http3`（`WeftQuicConfig`、`Http3WeftServer<H>`）等框架内嵌入 HTTP/3 与 QPACK 编解码器时，请直接使用 `core.net.h3.*`。
 
 ## 模块地图 {#module-map}
 
@@ -52,7 +52,7 @@ HTTP/3 协议栈拆分为两个协同工作的命名空间：
 | 错误 | `core.net.h3.error` | `H3Error`、`H3ErrorCode`（`H3_NO_ERROR` .. `H3_VERSION_FALLBACK`、QPACK 错误码 `0x0200`–`0x0202`） |
 | 实时 QUIC 运行时客户端 | `core.net.http3.client` | `Http3Client`、`Http3Response` |
 | 实时 QUIC 运行时服务端 | `core.net.http3.server` | `Http3Server`、`Http3Request`、`Http3RequestHandle` |
-| 运行时适配器 | `core.net.http3.{frame, qpack, error}` | `Http3Frame`、`H3FrameType`、`QpackEncoder`、`QpackDecoder`、`Http3Error`、`Http3ErrorCode` |
+| 运行时适配器 | `core.net.http3.{frame, qpack, error}` | `H3Frame`、`H3FrameType`、`H3_SETTINGS_*`（源自 `core.net.h3.frame`）、`QpackEncoder`、`QpackDecoder`、`Http3Error`、`Http3ErrorCode`（`core.net.h3.error.H3ErrorCode` 的重导出） |
 
 ## 请求与响应数据 {#request-and-response-data}
 
@@ -81,10 +81,17 @@ fn example_response() -> H3Response {
 HTTP/3 响应转换与 QPACK 霍夫曼解码路径可在解释器中正常运行；原生 macOS AOT 编译目前会拒绝霍夫曼解码器的定长工作数组以及 Weft 转换中跨控制流的紧缩数组读取。
 :::
 
+## 统一错误码与线缆常量 {#unified-error-codes-and-wire-constants}
+
+`core.net.http3` 直接复用 `core.net.h3` 中的协议定义，而非重复维护线缆常量表：
+
+- **`core.net.http3.error`**：通过 `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;` 统一错误码，因此 `Http3ErrorCode` 与 `H3ErrorCode` 为完全相同的类型，承载全部 RFC 9114 §8.1（`0x0100`–`0x0110`）与 RFC 9204 §6（`0x0200`–`0x0202`）常量，并实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`。
+- **`core.net.http3.frame`**：从 `core.net.h3.frame` 挂载 RFC 9114 帧类型常量（`FT_DATA`、`FT_HEADERS`、`FT_CANCEL_PUSH`、`FT_SETTINGS`、`FT_PUSH_PROMISE`、`FT_GOAWAY`、`FT_MAX_PUSH_ID`）用于 `H3FrameType.to_u64`，并将 `H3_SETTINGS_QPACK_MAX_TABLE_CAPACITY`、`H3_SETTINGS_MAX_FIELD_SECTION_SIZE` 与 `H3_SETTINGS_QPACK_BLOCKED_STREAMS` 直接别名为 `core.net.h3.frame.{SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE, SETTING_QPACK_BLOCKED_STREAMS}`。
+
 ## 连接设置与传输外观 {#connection-settings-and-transport-facades}
 
 - `H3Settings.defaults()` 省略了 `MAX_FIELD_SECTION_SIZE`（`0x06`）；调用 `with_field_section_limit(max)` 可通告显式上限（包括 `0`）。将设置传入 `ClientOptions.with_settings` 或 `ServerOptions.with_settings`。
-- 在 `core.net.h3` 中，`H3Server.bind` 打开一个真实的 UDP 端点（端口 `0` 会分配一个临时端口，可通过 `local_addr()` 查看，通过 `close().await` 释放），并将每个已完成的请求分发给闭包（`run`）或 `H3Handler.serve`（`run_with`）。相比之下，`core.net.h3.client.H3Client` 目前接入的是一对桩传输读写接口——基于 UDP 的实时 QUIC 客户端 I/O 请使用 **`core.net.http3.Http3Client`**。
+- 在 `core.net.h3` 中，`H3Server.bind` 打开一个真实的 UDP 端点（端口 `0` 会分配一个临时端口，可通过 `local_addr()` 查看，通过 `close().await` 释放），并将每个已完成的请求分发给闭包（`run`）或 `H3Handler.serve`（`run_with`）。对于 Weft 应用，`core.net.weft.h3` 使用 `WeftH3Config`（`server`、`with_max_concurrent_requests`、`with_alpn`、`with_idle_timeout`）、`WeftH3Server<H>`（`bind`、`shutdown_token`、`shutdown`、`serve`）以及 `WeftH3RequestHandler<H>`（实现 `H3Handler`）对 `H3Server` 进行了封装。相比之下，`core.net.h3.client.H3Client` 目前接入的是一对桩传输读写接口——基于 UDP 的实时 QUIC 客户端 I/O 请使用 **`core.net.http3.Http3Client`**。
 - 两个客户端构造器都会校验带有主机的 HTTPS URL（默认端口 `443`，处理方括号包裹的 IPv6 字面量，从 `:authority` 中剥离 userinfo 与路径），并在解析对端前拒绝超出会话票据限额的恢复早期数据（early data）。
 
 ## QPACK（`core.net.h3.qpack` 与 `core.net.http3.qpack`） {#qpack-core-net-h3-qpack-core-net-http3-qpack}

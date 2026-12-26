@@ -4,7 +4,7 @@ title: 测试实战演练
 description: "Verum 文档：测试实战演练。"
 locale: "zh"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "dd02b68203500900"
+canonicalSha256: "8dfe7dcf61791037"
 slug: "/zh/docs/tutorials/testing-walkthrough"
 ---
 
@@ -86,7 +86,7 @@ fn reverse_hello() {
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, threads=4)
+running 1 test (tier=aot, threads=2)
 test reverse::reverse_hello ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
@@ -335,10 +335,10 @@ fn title_case_idempotent_regression(s: Text) {
 verum test --interp                       # 开发迭代周期
 verum test --interp --filter title_case   # 聚焦单个模块
 verum test --aot                          # 合并前健全性检查
-verum test --aot --coverage               # 生成 profraw 覆盖率文件
+verum test --aot --coverage               # 为每个函数插桩入口计数器
 ```
 
-无论 `--tier` 设置为何，属性测试**始终**通过解释器运行——参见 **[工具链 → 属性测试](/zh/docs/tooling/property-testing#how-a-property-is-run)**。
+`--coverage` 会为 AOT 测试二进制文件插桩每个函数的入口计数器，并报告已插桩的函数数量（导出为 `.profraw` / `llvm-cov` 等外部格式尚未实现）。无论 `--tier` 设置为何，属性测试**始终**通过解释器运行——参见 **[工具链 → 属性测试](/zh/docs/tooling/property-testing#how-a-property-is-run)**。
 
 ## 第 9 步 — 接入 CI {#step-9-wire-it-into-ci}
 

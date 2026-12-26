@@ -5,7 +5,7 @@ slug: "/ja/docs/category/verification"
 description: "Verum ドキュメント: 検証"
 locale: "ja"
 canonicalId: "verification/index"
-canonicalSha256: "47b7731735646eeb"
+canonicalSha256: "a9c7e34f83028011"
 ---
 
 # Verum における検証 {#verification-in-verum}
@@ -78,7 +78,7 @@ Noesis やその他の理論管理システム向けにこの規律を明示し�
 コンパイラは篩を持つコードではデフォルトで `Static`、
 それ以外では `Runtime` となります。
 上書き設定は `verum.toml`（プロジェクト）、
-`@verify(level = …)`（宣言）、または `--mode`（CLI）に置きます。
+`@verify(<strategy>)`（宣言）、または `--mode`（CLI）に置きます。
 
 ### 第 2 層 — `VerifyStrategy` {#layer-2-verifystrategy}
 
@@ -94,7 +94,7 @@ Noesis やその他の理論管理システム向けにこの規律を明示し�
 | `Proof`           | カーネルによって再検査される明示的な `proof { … }` タクティクブロック（帰納法をサポート）。       |
 | `Thorough`        | `Formal` に加えて `decreases`、`invariant`、`frame` 節を必須とする。                              |
 | `Reliable`        | `Thorough` に加えて、`unsat` での合意を要求するデュアルソルバクロス検証を行う。                   |
-| `Certified`       | `Reliable` に加えて、証明書の具現化、カーネルリプレイ、およびエクスポートを行う。                 |
+| `Certified`       | `Reliable` に加えて、クロス検証およびカーネル検査（ネイティブ証明項は `.vproof` / `verum-native/1` を使用；`verum export` は `typed-ir` と `owl2-fs` をサポートし、外部証明支援系形式は終了コード `106` で拒否する）。 |
 | `CoherentStatic`  | 認証済みアーティキュレーション検査と記号的な動作コヒーレンス主張の組。                            |
 | `CoherentRuntime` | 認証済みアーティキュレーション検査と実行時コヒーレンスモニタの組。                                |
 | `Coherent`        | コンパイル時の双方向アーティキュレーションおよび動作コヒーレンス検証。                            |
@@ -174,8 +174,9 @@ flowchart LR
   説明されている互いに素性・網羅性スキームを使用します。
   変換器は型ごとのバリアントタグのレジストリを保持し、
   `x is Cons(_, _)` のようなパターンが健全な公理になるようにします。
-- **量化子トリガ選択。** `forall` / `exists` 節には項形状のマッチングによって
-  トリガが選ばれます。`@trigger(pattern)` による手動トリガも尊重されます。
+- **量化子トリガ選択。** `forall` / `exists` 節には、`verum_smt::translate::PatternExtractor`
+  によって項形状から自動的に抽出され、`W502` / `W503` / `W504` 診断に対して構造的に検証された
+  トリガが付与されます（トリガは自動推論され、手動のトリガ属性はありません）。
 - **遅延公理チャネル。** 連結に対する長さの加法性、空コレクションの単位元、
   配列の読み通し（`arr.update(i, v).at(i) == v`）、
   および同様の汎用代数的法則は、検証義務がそれらを参照したときにのみ遅延出力されます。
@@ -210,33 +211,35 @@ Nonlinear + quantifier  primary adapter (portfolio)      fallback adapter (rlimi
 - `Thorough`: **ポートフォリオ競合** — 複数のソルバワーカーを並列起動し、
   最初に `unsat` を返したものが勝ちます。
   不一致が生じた場合、結果は `Split` として記録されエスカレートされます。
-- `Certified`: ポートフォリオ + 勝者バックエンドからの証明項抽出 +
-  カーネルリプレイ + 証明書書き出し。
+- `Certified`: クロス検証されたポートフォリオ検証に加えて、
+  サポート対象の証明義務に対するカーネル形成検査。
 - `Synthesize`: `ensures` 節からの SyGuS スタイル関数合成。
   候補となる本体と、その正当性の証明書を返します。
 
 すべての呼び出しはテレメトリ（理論分類、バックエンド、結果、所要時間）を
 セッション統計キャッシュに書き込みます。`verum smt-stats` を参照してください。
 
-### 3.5 カーネルリプレイ {#3-5-kernel-replay}
+### 3.5 カーネル検査と SMT 証明書 {#3-5-kernel-checking-and-smt-certificates}
 
-証明書ルートには異なる 2 種類があります。
+検証成果物には異なる 2 種類のルートが存在します。
 
-- 閉じた `.vproof` は最小 Π/Σ/同一性型チェッカー向けの項と主張型を持ちます。
-  `verum check-proof` はその判断を再検査します。
-- `SmtCertificate` はソルバエンベロープ、バックエンド、規則タグ、
-  および検証義務ハッシュを持ちます。
-  `replay_smt_cert` はこれらのフィールドを検証し、
-  ソルバ帰属の公理証人を作成します。
-  `replay_smt_cert_with_obligation` バリアントは、
-  消費側ゴールに期待されるハッシュを追加で検査します。
+- 閉じた `.vproof` 証明書（またはポータブルな `verum-native/1` 判断）は、
+  最小 Π/Σ/同一性型チェッカー向けの明示的な証明項と主張型を持ちます。
+  `verum check-proof` は `verum_kernel` 内部でその判断を直接再検査します。
+- `SmtCertificate` は不透明なソルバトレース、バックエンド名、規則タグ、
+  および検証義務ハッシュを持ちます。`replay_smt_cert` はスキーマバージョン、
+  既知のバックエンド、非空トレース、規則タグ、および検証義務ハッシュを検証したうえで
+  `Err(KernelError.UnsupportedSmtCertificate)` を返します — SMT 証明書は
+  カーネル導出として**信頼もリプレイもされません**。
+  `replay_smt_cert_with_obligation` ラッパーは、`replay_smt_cert` を呼び出す前に、
+  証明書の検証義務ハッシュが呼び出し側の期待するハッシュと一致することを追加で検証します。
 
 ハッシュの関連付けは名前付き検証義務間での成果物の取り違えを防ぎますが、
 ソルバのトレースが健全であることを証明するわけではありません。
-個別のソルバ推論ステップが独立に再構築・検査されないため、
-この SMT ルートはソルバと変換への信頼を保持します。
+`verum_kernel` 内でソルバの推論ステップが独立に再構築・検査されないため、
+SMT によって解消された検証義務はソルバおよび変換レイヤーへの信頼を保持します。
 `Certified` という名前の戦略も、成功した監査も、
-その証拠を最小証明項導出へと呼び換えるわけではありません。
+不透明な SMT の結果を最小証明項導出へと変えるわけではありません。
 
 実装されている検査については [カーネル信頼境界](../architecture/trusted-kernel.md) を、
 別個の最小計算体系については [証明項規則](./trusted-kernel.md) を参照してください。
@@ -256,11 +259,10 @@ flowchart TB
     Adapter1 --> Certificate["SmtCertificate"]
     Adapter2 --> Certificate
     Portfolio --> Certificate
-    Certificate --> Kernel["verum_kernel<br/>SMT エンベロープのリプレイ"]
-    Kernel --> Axiom["CoreTerm::Axiom"]
-    Axiom --> Module["モジュールエクスポート"]
+    Certificate --> Kernel["verum_kernel::replay_smt_cert<br/>エンベロープを検証し Err(UnsupportedSmtCertificate) を返す"]
 
-    TacticDSL["タクティク DSL<br/>verum_smt::proof_search"] --> Certificate
+    TacticDSL["タクティク DSL<br/>verum_smt::proof_search"] --> NativeProof["ネイティブ証明項<br/>verum_kernel::verify_full"]
+    NativeProof --> Module["検査済み判断"]
     Logic["純粋述語<br/>篩リフレクション"] --> Translate
     Framework["フレームワーク公理"] --> Registry["より広範な CoreTerm レジストリ"]
     Cubical["キュービカル / HoTT 項"] --> Registry
@@ -269,7 +271,7 @@ flowchart TB
 - **篩型と反射された述語** → 変換器内で公理として符号化され、
   カーネルからは不可視です（コア項ではなく非解釈記号を制約します）。
 - **`theorem`/`lemma` 宣言** → エラボレーションと検証義務の生成。
-  サポートされる証明項エクスポートは形式的な主張型に対して検査されます。
+  サポートされるネイティブ証明項は形式的な主張型に対して検査されます。
   未サポートのエクスポートおよびソースからゴールへの対応は明示的なまま残されます。
   最小 AST 変換器はパラメータ化された定理や前提を持つ定理、関数契約、篩型を拒否します。
   明示的な形式ゴールとコンパイラの SMT 検証義務は依然として別個のインターフェースです。
@@ -278,8 +280,10 @@ flowchart TB
   実行信頼境界や変換信頼境界のすべての構成要素を網羅するわけではありません。
 - **キュービカル / HoTT** → より広範な `CoreTerm` インフラ内のコンストラクタおよび検査規則。
   最小 `.vproof` 計算体系の外側にあり、コード生成の保存は独立した義務です。
-- **SMT 証明書** → 信頼タグ付き。
-  リプレイによりバックエンド+規則をフレームワークタグとする `CoreTerm::Axiom` が再構築されます。
+- **SMT 証明書** → `SmtCertificate` エンベロープは、スキーマ、バックエンド、規則タグ、
+  および検証義務ハッシュの整合性が `replay_smt_cert` によって検証された後、
+  未検査のソルバトレースをカーネルへ受け入れるのではなく
+  `Err(KernelError.UnsupportedSmtCertificate)` を返します。
 
 ---
 
@@ -351,8 +355,9 @@ HoTT パス、一価性（univalence）、Glue 型。SMT では解消されず�
 `sorry`（ゴールを仮定）。認容された検証義務および信頼しているフレームワーク依存関係を列挙するには、
 `verum audit --proof-honesty` および `verum audit --framework-axioms` を使用してください。
 
-タクティク DSL 自体も検証可能です — `@tactic meta fn` で記述されたタクティクは、
-ゴール構造をクォートして `CoreTerm` 値を出力するステージ 1 メタプログラムです。
+タクティク DSL は拡張可能です — カスタムタクティクは `tactic` キーワード
+（`tactic name(...) { ... }`）で宣言され、代数的コンビネータを通じて組み込みおよび
+ライブラリのタクティクを合成し、生成された証明項が再検査されるため信頼カーネルの外側に留まります。
 カスタムタクティクの作成については [タクティク DSL](./tactic-dsl.md) を参照してください。
 
 ---
@@ -365,9 +370,9 @@ HoTT パス、一価性（univalence）、Glue 型。SMT では解消されず�
 Verum はこの依存関係を**明示的かつ列挙可能**にします。
 
 ```verum
-@framework("baez_dolan", "Higher-Dimensional Algebra: An Octonionic
-Hopf Algebra, §4.2")
-public axiom baez_dolan_3brane_mass_unit(...): ...;
+@framework(baez_dolan, "Higher-Dimensional Algebra: An Octonionic Hopf Algebra, §4.2")
+public axiom baez_dolan_3brane_mass_unit(m: Int)
+    ensures m >= 0;
 ```
 
 `verum audit --framework-axioms` を実行すると、
@@ -376,11 +381,12 @@ public axiom baez_dolan_3brane_mass_unit(...): ...;
 CI での強制（「新しいフレームワーク依存を追加する PR は禁止」など）のために
 機械パース可能です。
 
-標準ライブラリには 11 個のフレームワークファミリ（合計 71 公理）が同梱されています：
+標準ライブラリには `core/math/frameworks/` 配下にフレームワーク公理モジュールが同梱されており、
 `lurie_htt`、`schreiber_dcct`、`connes_reconstruction`、
 `petz_classification`、`arnold_catastrophe`、`baez_dolan`、
-`diakrisis`、`diakrisis_acts`、`diakrisis_biadjunction`、
-`diakrisis_extensions`、`diakrisis_stack_model`。
+`owl2_fs`、`diakrisis`、`diakrisis_acts`、`diakrisis_biadjunction`、
+`diakrisis_extensions`、`diakrisis_stack_model`、
+`bounded_arithmetic`、および `msfs` が含まれます。
 完全なインベントリおよび新規作成方法については
 [フレームワーク公理](./framework-axioms.md) を参照してください。
 
@@ -396,21 +402,20 @@ Verum のグラデーションにより段階的に引き上げることがで�
 2. **篩の追加** — 主要なパラメータに `Int { > 0 }` を付与します。
    デフォルトが `Formal` 戦略の `Static` レベルへ昇格し、
    失敗する証明はビルドエラーとして表面化します。
-   `@verify(level = Runtime)` を介したサンプリングにより、
-   個々の失敗を先送りできます。
+   個々の宣言を `@verify(runtime)` でマークすると、
+   反復開発中に失敗を先送りできます。
 3. **契約の追加** — 関数シグネチャに `requires` / `ensures` を付与します。
    証明義務が拡大し、ヘルパー述語が純粋かつ単一式であれば
    自動的にリフレクションされます。リフレクションは低コストです。
-4. **定理の記述** — `theorem sort_is_stable { proof by … }`。
+4. **定理の記述** — `theorem sort_is_stable(xs: List<Int>): is_sorted(sort(xs)) { proof by … }`。
    ここからは単なる注釈ではなく証明そのものを記述します。
-5. **保証付き証明（Certify）** — 最も重要な定理に
-   `@verify(strategy = Certified)` を付与します。
-   証明書は `target/proofs/` に出力され、CI 成果物ストレージに残ります。
+5. **保証付き証明（Certify）** — クロス検証済みのチェックおよび
+   カーネル形成検証を必要とする定理や関数に `@verify(certified)` を付与します。
 6. **リプレイと監査** — `verum check-proof <file.vproof>` により信頼カーネルを通じて
    ネイティブ証明書を再検証し、`verum audit --external-prover-replay` により
-   外部証明器でサポート対象のスキーマ検査を実行します。（注：`verum export` が
-   サポートするのは `typed-ir` と `owl2-fs` であり、命題を厳密に保存する変換が
-   利用できない限り、外部証明ファイルのエクスポートターゲットは拒否されます。）
+   外部証明器でサポート対象のスキーマ検査を実行します。なお、`verum export` は
+   `typed-ir` と `owl2-fs` をサポートしており、外部証明支援系形式（`lean`、`coq`、
+   `agda`、`dedukti`、`metamath`）はファイルを書き出す前に終了コード `106` で拒否します。
 
 完全なコマンド群については [CLI ワークフロー](./cli-workflow.md) を、
 Verum 上での大規模コーパスの構造化については
@@ -424,15 +429,17 @@ Verum 上での大規模コーパスの構造化については
 
 - **すべてのバグをなくすこと。** 検証が証明するのは*あなたが記述した性質*です。
   仕様そのものの正当性はシステムの範囲外です。
-- **デフォルトでソルバを TCB（信頼計算基盤）から除外すること。**
-  `Formal` と `Thorough` 戦略は SMT の結果を信頼します。
-  カーネルを通じたリプレイを行うのは `Certified` 戦略のみです。
-  目的に応じて選択してください。
+- **SMT 検証義務についてソルバを TCB（信頼計算基盤）から除外すること。**
+  `Fast`、`Formal`、`Thorough`、`Reliable`、および `Certified` は、
+  `replay_smt_cert` が不透明なソルバトレースをカーネル導出として受理せずに
+  `Err(KernelError.UnsupportedSmtCertificate)` を返すため、SMT で解消された検証義務に
+  ついては SMT ソルバおよび変換レイヤーに依存します。
+  独立したカーネル検査が適用されるのは、閉じたネイティブ証明項（`.vproof` / `verum-native/1`）です。
 - **非有界な並行非決定性を扱うこと。** 非同期推論は逐次的
   （happens-before + 整礎スケジューリング）であり、
   任意のプリエンプションは第一級の検証対象ではありません。
-  特定の構造に対するデッドロックフリー性を証明するには
-  `@lock_ordering` を使用してください。
+  デッドロックフリー性のためのロック取得順序を検査するには、
+  `@lock_level(level: N)` および `@lock_order` を使用してください。
 - **テストを置き換えること。** 証明は抽象マシンを対象とし、
   テストは具象マシン（浮動小数点精度、OS 固有の挙動、ABI の境界）を対象とします。
   両方を実行してください。
@@ -535,9 +542,12 @@ Verum は直接証明項検査を Normalisation-by-Evaluation（NbE）実装と�
 
 ## 13. 完全監査ゲートカタログ {#13-the-full-audit-gate-catalog}
 
-すべての検証主張は機械的に検査可能です。`verum audit` は 9 つのバンドに整理された
-**54 個のゲート**を公開しています（加えて 6 つの出力・選択修飾子 `--backend`、
-`--color`、`--details`、`--direct-only`、`--format`、`--strict` があります）。
+すべての検証主張は機械的に検査可能です。`verum audit` は 8 つの検査バンドにわたる
+**51 個の個別監査ゲート**と `--bundle` アグリゲータ（合計 52 個のゲートフラグ）に加え、
+7 つのコマンド固有の出力・選択修飾子を公開しています：`--backend`、`--details`、
+`--direct-only`、`--docker`（`--cross-format-roundtrip` 用のコンテナバックエンド修飾子）、
+`--format`、`--no-coord`（素の `verum audit` 実行時にデフォルトで有効な定理ごとの座標監査をスキップ）、
+および `--strict`。
 
 **カーネル健全性バンド**（12 ゲート）: `--kernel-rules` ·
 `--kernel-recheck` · `--kernel-soundness` ·
@@ -554,12 +564,12 @@ Verum は直接証明項検査を Normalisation-by-Evaluation（NbE）実装と�
 **フレームワーク + 出典バンド**（10 ゲート）: `--framework-axioms` ·
 `--framework-conflicts` · `--framework-soundness` ·
 `--foundation-profiles` · `--accessibility` · `--soundness-iou` ·
-`--dependent-theorems &lt;axiom&gt;` · `--apply-graph` ·
+`--dependent-theorems <axiom>` · `--apply-graph` ·
 `--bridge-discharge` · `--bridge-admits`。
 
-**衛生 + コヒーレンスバンド**（8 ゲート）: `--hygiene` ·
+**衛生 + コヒーレンスバンド**（7 ゲート）: `--hygiene` ·
 `--hygiene-strict` · `--coord` · `--coord-consistency` ·
-`--no-coord` · `--coherent` · `--epsilon` · `--proof-honesty`。
+`--coherent` · `--epsilon` · `--proof-honesty`。
 
 **クロスフォーマット + エクスポートバンド**（3 ゲート）: `--round-trip` ·
 `--cross-format` · `--owl2-classify`。
@@ -568,13 +578,13 @@ Verum は直接証明項検査を Normalisation-by-Evaluation（NbE）実装と�
 `--ar-roadmap` · `--manifest-coverage` · `--mls-coverage` ·
 `--verify-ladder` · `--ladder-monotonicity`。
 
-**ツールバンド**（3 ゲート）: `--proof-term-library` ·
-`--signatures` · `--docker`。
+**ツールバンド**（2 ゲート）: `--proof-term-library` ·
+`--signatures`。
 
 **プリコンパイル済み標準ライブラリ + レジストリバンド**（5 ゲート）:
 `--stdlib-layers`（埋め込みアーカイブ上の層分類）·
 `--proof-archive`（アーカイブの `theorems` テーブルをデコードし各要素を再解決）·
-`--cross-format-roundtrip`（すべての `@theorem` / `@lemma` / `@corollary`
+`--cross-format-roundtrip`（すべての `theorem` / `lemma` / `corollary`
 に対する定理単位のラウンドトリップ）·
 `--trust-extension-report`（規則単位の proved/admitted スナップショット）·
 `--attribute-registry`（コンパイラが認識するすべての属性を
@@ -623,8 +633,9 @@ Verum は直接証明項検査を Normalisation-by-Evaluation（NbE）実装と�
 - **最小証明書チェッカー** — 閉じた Π/Σ/同一性型項。
   その権限はより広範な `CoreTerm` 機構とは分離されています。
 - **NbE 比較** — 構文と宇宙レベルヘルパーを共有する代替アルゴリズム。
-- **SMT 証明（attestation）** — 独立した導出再構築が存在しない箇所での
-  明示的なソルバ信頼を伴う、エンベロープおよび検証義務検査。
+- **SMT 証明書エンベロープ** — `replay_smt_cert` は `Err(KernelError.UnsupportedSmtCertificate)`
+  を返す前に、エンベロープのスキーマ、バックエンド、規則タグ、および検証義務ハッシュを検証します。
+  ソルバのトレースはカーネル証明導出としてリプレイされたり信頼されたりすることはありません。
 - **基盤およびリフレクションインベントリ** — 無矛盾性証明とは区別される、
   宣言された要件とポリシー検査。
 - **分離論理およびコンパイラ証明（attestation）** — 個々の証拠ステータスを伴う、
@@ -634,11 +645,12 @@ Verum は直接証明項検査を Normalisation-by-Evaluation（NbE）実装と�
 
 **出力**
 
-- **証明エクスポート** — プレースホルダおよび命題対応義務を保持した、
-  ターゲット固有の宣言およびサポート対象本体変換。
+- **エクスポート (`verum export`)** — `typed-ir`（単一ファイルのバージョン管理された型付き AST）と
+  `owl2-fs`（OWL 2 オントロジー）をサポートし、外部証明支援系形式（`lean`、`coq`、
+  `agda`、`dedukti`、`metamath`）は出力を一切書き込む前に終了コード `106` で拒否します。
   [証明エクスポート](./proof-export.md) を参照してください。
 - **プログラム抽出** — `@extract` / `@extract_witness` / `@extract_contract`、
-  およびネイティブバインディングラッパー用の `realize="&lt;fn&gt;"` ディレクティブを介した、
+  およびネイティブバインディングラッパー用の `realize="<fn>"` ディレクティブを介した、
   構成的証明の実行可能コード（Verum / OCaml / Lean / Coq）へのカリー＝ハワード持ち上げ。
 
 **可観測性**
@@ -648,13 +660,14 @@ Verum は直接証明項検査を Normalisation-by-Evaluation（NbE）実装と�
 - **ソルバ診断サイドチャネル** — すべてのソルバアダプタに通された
   `--dump-smt` / `--solver-protocol` / `--lsp-mode`。
 - **`core.verify` 標準ライブラリ** — コンパイラの `VerificationLevel` /
-  `ProofAttempt` / `VerificationOutcome` / 証明書エンベロープ型を
+  `ProofAttempt` / `VerificationOutcome` / `CoherenceCert` / 証明書エンベロープ型を
   ミラーするユーザー向けサーフェス。
 - **SmtCertificate エンベロープ（スキーマ v1）** — `schema_version` ゲート、
   `verum_version` + `created_at` + 自由形式 `metadata`、
-  リプレイ時の機械検査済みスキーマ検証。
-- **54 ゲート監査カタログ** — 構造化 JSON レポートを備えた 9 つの検査バンドと、
-  実行ごとの実行レシート（`l4_load_bearing: false`）を記録する `--bundle` アグリゲータ。
+  リプレイ時の `UnsupportedSmtCertificate` 拒否に先立つ機械検査済みスキーマ検証。
+- **監査ゲートカタログ** — 8 つのバンドにわたる 51 個の個別検査ゲートに加え、
+  実行ごとの実行レシート（`l4_load_bearing: false`）を記録する `--bundle` アグリゲータと
+  7 つのコマンド固有修飾子。
 
 ## 関連項目 {#see-also}
 

@@ -4,7 +4,7 @@ title: Verfeinerungstypen
 description: "Bauen Sie einen verifizierten begrenzten Ringpuffer und beobachten Sie, wie der SMT-Solver jede Invariante nachweist."
 locale: "de"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "6c4a549a0b258355"
+canonicalSha256: "fb1dbed2c8b3bb89"
 slug: "/de/docs/tutorials/refinement-types"
 ---
 
@@ -107,7 +107,7 @@ verifiziert dies bei der Konstruktion und bei jeder Mutation.
 implement RingBuffer {
     public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
-            data:     List.with_capacity(capacity).fill(0, capacity),
+            data:     List.from_elem(0, capacity),
             capacity,
             head:     0,
             tail:     0,
@@ -120,13 +120,13 @@ implement RingBuffer {
 Der SMT-Solver muss **alle fünf** Invarianten für den zurückgegebenen Wert
 beweisen:
 
-1. `self.data.len() == self.capacity` → wir haben es genau so erzeugt.
+1. `self.data.len() == self.capacity` → `List.from_elem(0, capacity)` allokiert eine Liste der Länge `capacity`.
 2. `0 <= 0 && 0 < self.capacity` → da `self.capacity > 0`.
 3. Dasselbe für `tail`.
 4. `0 <= 0 && 0 <= self.capacity` → trivial.
 5. `(0 + 0) % self.capacity == 0` → trivial.
 
-Alles durch `omega` beweisbar. Der Compiler akzeptiert es.
+Alle fünf Ziele sind lineare Ganzzahlarithmetik und werden automatisch entlastet.
 
 ## Schritt 5 — `push` mit `requires` / `ensures` {#step-5-push-with-requires-ensures}
 
@@ -134,8 +134,8 @@ Alles durch `omega` beweisbar. Der Compiler akzeptiert es.
 implement RingBuffer {
     public fn push(&mut self, value: Int)
         requires self.len < self.capacity
-        ensures        self.len == old(self.len) + 1
-        ensures        self.capacity == old(self.capacity)
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
     {
         self.data[self.tail] = value;
         self.tail = (self.tail + 1) % self.capacity;
@@ -177,7 +177,7 @@ fn stuff(buf: &mut RingBuffer) {
 }
 ```
 
-Oder indem wir selbst eine Invariante aufrechterhalten:
+Oder indem wir einen Booleschen Wert zurückgeben:
 
 ```verum
 fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
@@ -190,13 +190,13 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 }
 ```
 
-## Schritt 7 — `pop` und `let else`-Verfeinerungsfluss {#step-7-pop-and-let-else-refinement-flow}
+## Schritt 7 — `pop` und bedingte Nachbedingungen {#step-7-pop-and-conditional-postconditions}
 
 ```verum
 implement RingBuffer {
     public fn pop(&mut self) -> Maybe<Int>
-        ensures       result.is_some() => self.len == old(self.len) - 1
-        ensures       result.is_none() => self.len == old(self.len)
+        ensures result.is_some() implies self.len == old(self.len) - 1
+        ensures result.is_none() implies self.len == old(self.len)
     {
         if self.len == 0 {
             return Maybe.None;
@@ -209,9 +209,9 @@ implement RingBuffer {
 }
 ```
 
-Die `ensures`-Klauseln sind *bedingt*: „Wenn das Ergebnis `Some` ist,
-dann hat sich `len` um 1 verringert; wenn `None`, ist `len` unverändert.“ Der SMT-Solver
-prüft jeden Zweig.
+Die `ensures`-Klauseln verwenden den Spezifikations-Implikationsoperator
+`implies`: „Wenn das Ergebnis `Some` ist, dann hat sich `len` um 1 verringert;
+wenn `None`, ist `len` unverändert.“ Der SMT-Solver prüft jeden Zweig.
 
 ## Schritt 8 — Eine Schleifeninvariante hinzufügen {#step-8-add-a-loop-invariant}
 
@@ -246,9 +246,10 @@ spezifizierte Ergebnis liefert.
 
 ## Schritt 9 — Auf `@verify(formal)` hochstufen {#step-9-promote-to-verify-formal}
 
-Standardmäßig laufen unannotierte Funktionen unter `@verify(static)` — der
-Compiler prüft, was leicht ist, und stuft schwierige Ziele zu Laufzeit-Panics
-herab. Zwingen Sie alle Verifikationspflichten durch den SMT-Solver:
+Standardmäßig führt `verum check` eine Typprüfung durch und fällt für
+Verpflichtungen, die sich nicht statisch entlasten lassen, auf Laufzeitprüfungen
+zurück. Um alle Verpflichtungen durch den SMT-Solver zu erzwingen, annotieren
+Sie die Implementierung mit `@verify(formal)` und führen `verum verify` aus:
 
 ```verum
 @verify(formal)
@@ -258,14 +259,19 @@ implement RingBuffer {
 ```
 
 ```bash
-$ verum check
-   compiling ring-buffer v0.1.0
-   verifying  30 obligations (formal)
-      ✓ 30 / 30 discharged  (median 42 ms per obligation)
-    finished in 1.8s
+$ verum verify
+
+Verification Report:
+============================================================
+  ✓ RingBuffer.new: Proved in 12.400ms
+  ✓ RingBuffer.push: Proved in 38.100ms
+  ✓ RingBuffer.pop: Proved in 24.700ms
+  ✓ RingBuffer.sum: Proved in 51.200ms
+
+Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
 ```
 
-30 Beweise — alle von der SMT-Schicht mit einem Median von 42 ms pro Ziel nachgewiesen.
+`verum verify` meldet jedes verifizierte Element und fasst den Lauf zusammen.
 
 ## Schritt 10 — Eine Ablehnung beobachten {#step-10-see-a-rejection}
 
@@ -274,55 +280,53 @@ Entfernen Sie `requires` aus `push`:
 ```verum
 public fn push(&mut self, value: Int)
     // entfernt: requires self.len < self.capacity
-    ensures       self.len == old(self.len) + 1
+    ensures  self.len == old(self.len) + 1
 {
     ...
 }
 ```
 
-`verum check` führt den SMT-Verifikationsdurchlauf nie aus — dafür gibt es einen eigenen
-Einstiegspunkt, `verum verify` (`verum check` fällt auf eine Laufzeit-Assertion
-für alles zurück, was es nicht statisch auflösen kann). Seine Ausgabe ist ein
-Bericht pro Funktion, keine quelltextverankerte Diagnose. Direkt
-erfasst (nicht rekonstruiert) vom nächstgelegenen minimalen Äquivalent,
-`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`:
+Der Aufruf von `verum verify` gibt einen Bericht pro Funktion mit einem
+konkreten Gegenbeispiel aus, wenn eine Verpflichtung fehlschlägt. Für eine
+minimale verletzende Funktion wie `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`
+hat der Bericht diese Form:
 
 ```bash
 $ verum verify
-```
-```
+
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
 ```
 
-Für `push` würden Sie dieselbe Form mit `self.len`/`self.capacity`
-anstelle von `result`/`x` sehen — keine Quelltextzeile, kein Caret; das
-Gegenbeispiel ist eine flache Liste von Bindungen unter `Counterexample:`, und es ist
-die *schwächste* verletzende Eingabe, die der Solver gefunden hat, nicht zwingend
-speziell „Puffer voll“. Der zugrundeliegende Punkt gilt unabhängig von der
-Ausgabeform: Die Gesamt-Record-Invariante des Typs besagt
-`len <= capacity`, und ohne die Vorbedingung können Sie `push`
-auf einem vollen Puffer aufrufen und sie brechen.
+Für `push` ohne seine Vorbedingung gibt der Bericht dieselbe Struktur mit
+Bindungen für `self.len` und `self.capacity` aus, die einen vollen Puffer
+(`self.len == self.capacity`) zeigen, der nach dem Inkrementieren von
+`self.len` die Gesamt-Record-Invariante `self.len <= self.capacity` verletzt.
+Das Gegenbeispiel listet die schwächste verletzende Belegung auf, die der
+Solver gefunden hat, sodass Sie sofort sehen, welche Vorbedingung fehlt.
 
 ## Schritt 11 — Getaggte Literale für verfeinerte Eingaben {#step-11-tagged-literals-for-refined-input}
 
-Verfeinerungstypen harmonieren gut mit getaggten Literalen:
+Validieren Sie nicht vertrauenswürdigen Text an der Grenze, bevor Sie einen
+verfeinerten Wert konstruieren:
 
 ```verum
 fn parse_positive(input: &Text) -> Maybe<PositiveInt> {
-    let n = input.parse_int()?;
+    // `Text.parse_int()` liefert `Result<Int, ParseError>`; `.ok()?`
+    // konvertiert es in `Maybe<Int>`.
+    let n = input.parse_int().ok()?;
     if n > 0 { Maybe.Some(n) } else { Maybe.None }
 }
 
-// Oder über ein zur Kompilierzeit validiertes Format:
+// Kompilierzeitkonstanten werden direkt gegen die Verfeinerung geprüft:
 type Port is Int { 1 <= self && self <= 65535 };
 const HTTP_PORT: Port = 80;       // trivial im Bereich
 ```
@@ -335,9 +339,9 @@ Einen begrenzten Ringpuffer, dessen:
 - **Indizes** im gültigen Bereich bleiben (Gesamt-Record-Verfeinerung).
 - **Länge** begrenzt ist (Gesamt-Record-Verfeinerung).
 - **`push`** eine Vorbedingung (`requires`) und zwei Nachbedingungen hat.
-- **`pop`** bedingte Nachbedingungen hat.
+- **`pop`** bedingte Nachbedingungen mit `implies` hat.
 - **`sum`** eine Schleifeninvariante und einen Terminierungszeugen hat.
-- Jede Verifikationspflicht zur Kompilierzeit vom SMT-Solver nachgewiesen wird.
+- Jede Verifikationspflicht über `verum verify` vom SMT-Solver nachgewiesen wird.
 - Alles ohne Laufzeitkosten — die Prädikate werden beim Build gelöscht.
 
 ## Wie es weitergeht {#where-to-go-next}

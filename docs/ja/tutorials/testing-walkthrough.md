@@ -4,7 +4,7 @@ title: "テスト実践ガイド"
 description: "Verum ドキュメント: テスト実践ガイド。"
 locale: "ja"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "dd02b68203500900"
+canonicalSha256: "8dfe7dcf61791037"
 slug: "/ja/docs/tutorials/testing-walkthrough"
 ---
 
@@ -86,7 +86,7 @@ fn reverse_hello() {
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, threads=4)
+running 1 test (tier=aot, threads=2)
 test reverse::reverse_hello ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
@@ -335,10 +335,10 @@ fn title_case_idempotent_regression(s: Text) {
 verum test --interp                       # 開発サイクル
 verum test --interp --filter title_case   # 1 つの領域に集中
 verum test --aot                          # マージ前の健全性チェック
-verum test --aot --coverage               # profraw ファイルの生成
+verum test --aot --coverage               # 関数単位のエントリカウンタを計装
 ```
 
-プロパティテストは `--tier` の指定にかかわらず**常に**インタプリタ経由で実行されます。詳細は **[ツール → プロパティテスト](/ja/docs/tooling/property-testing#how-a-property-is-run)** を参照してください。
+`--coverage` は AOT テストバイナリに関数単位のエントリカウンタを計装し、計装された関数数を報告します（`.profraw` や `llvm-cov` などの外部形式へのエクスポートはまだ実装されていません）。プロパティテストは `--tier` の指定にかかわらず**常に**インタプリタ経由で実行されます。詳細は **[ツール → プロパティテスト](/ja/docs/tooling/property-testing#how-a-property-is-run)** を参照してください。
 
 ## ステップ 9 — CI に組み込む {#step-9-wire-it-into-ci}
 

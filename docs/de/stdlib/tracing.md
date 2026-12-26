@@ -5,7 +5,7 @@ status: partial
 status_detail: "Interpreter-Konformitätssuites bestehen für Identifikatoren, Attribute, Kontext, Ressource, Span, Sampler, Exporter, Prozessor und die Ende-zu-Ende-Auslieferungspipeline. Benutzerdefinierte Protokollobjekt-Stufen, Laufzeitpfade des Batch-Workers und vollständige native AOT-Parität bleiben partiell."
 locale: "de"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "0dcd60378cd4ee6d"
+canonicalSha256: "b12b722c065be23c"
 slug: "/de/docs/stdlib/tracing"
 ---
 
@@ -332,11 +332,26 @@ Ausgegebenes Zeilenformat von `StdoutExporter`, `InMemoryExporter` und `FileExpo
 ### Strukturierte Pipeline-Fehler {#structured-pipeline-errors}
 
 `TraceExportResult` ist `Success | Failure(ExportError)` mit `is_success()`,
-`is_failure()` und erstfehlerbewahrendem `combine(other)`. `ExportError` trägt
-`kind: ExportErrorKind` (`Timeout`, `Transport`, `Serialization`, `QueueFull`,
-`ShutDown`, `Internal`), `message: Text` und `retryable: Bool` (die
-Konstruktoren `timeout`, `transport` und `queue_full` setzen `retryable = true`;
-`serialization`, `shut_down` und `internal` setzen `retryable = false`).
+`is_failure()`, `clone()` und erstfehlerbewahrendem `combine(other)`.
+
+`ExportErrorKind` klassifiziert Exportfehler und implementiert `Display`,
+`Debug`, `PartialEq` und `Eq`:
+
+| Variante | `Display` | `Debug` | Standard-`retryable`-Konstruktor |
+| --- | --- | --- | :---: |
+| `Timeout` | `"timeout"` | `"Timeout"` | `ExportError.timeout(msg)` (`true`) |
+| `Transport` | `"transport"` | `"Transport"` | `ExportError.transport(msg)` (`true`) |
+| `Serialization` | `"serialization"` | `"Serialization"` | `ExportError.serialization(msg)` (`false`) |
+| `QueueFull` | `"queue-full"` | `"QueueFull"` | `ExportError.queue_full()` (`true`) |
+| `ShutDown` | `"shut-down"` | `"ShutDown"` | `ExportError.shut_down()` (`false`) |
+| `Internal` | `"internal"` | `"Internal"` | `ExportError.internal(msg)` (`false`) |
+
+`ExportError` trägt `kind: ExportErrorKind`, `message: Text` und `retryable: Bool`
+(abrufbar über `kind()`, `message()`, `is_retryable()`, `clone()`, sowie
+`ExportError.new(kind, message, retryable)`). `ExportError` implementiert
+`Display`, `Debug`, `PartialEq` und `Eq`: Sowohl `Display` als auch `Debug`
+formatieren als `export error [<kind>, <retryable|permanent>]: <message>`, und
+Gleichheit vergleicht `(kind, message, retryable)` strukturell.
 
 ## W3C-Trace-Context-Propagierung (`core.tracing.propagation`) {#w3c-trace-context-propagation-core-tracing-propagation}
 

@@ -7,7 +7,7 @@ status_detail: "Interpreter-Unit-Tests decken ExitCode, ParseErrorKind und Parse
 slug: "/de/docs/stdlib/cli"
 locale: "de"
 canonicalId: "stdlib/cli"
-canonicalSha256: "80040f8c1fb4b387"
+canonicalSha256: "690e208b498297eb"
 ---
 
 # `core.cli` — deklaratives CLI-Framework {#core-cli-declarative-cli-framework}
@@ -481,7 +481,7 @@ sowohl `//! ---` ... `//! ---`-Blöcke als auch `// /// script` ... `// ///`-Bl�
 | Typ | Felder / Varianten | Hinweise |
 | --- | --- | --- |
 | `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` oder `verum`), `requires_cogs: List<Text>` (`requires-cogs` oder `dependencies`), `extras: Map<Text, Text>`; Konstruktor `Frontmatter.empty()` | Flache Schlüssel/Wert- und String-Array-Teilmenge (kein allgemeiner TOML-Parser) |
-| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; Methode `to_text(&self) -> Text` | Wird bei fehlenden Markern, fehlerhaften Zeilen oder doppelten Schlüsseln zurückgegeben |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; Methode `to_text(&self) -> Text` | Implementiert `Display`, `Debug`, `PartialEq` und `Eq`; wird bei fehlenden Markern, fehlerhaften Zeilen oder doppelten Schlüsseln zurückgegeben |
 
 ## Interaktiver REPL-Host (`core.cli.repl`) {#interactive-repl-host-core-cli-repl}
 

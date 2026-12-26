@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` ist das schwächste Modul im Baum — die Negation auf einem Ganzzahl-Empfänger wird nicht dispatcht, und die nachgelagerten Fehler ergeben sich daraus. `bigint` ist vollständig."
 locale: "de"
 canonicalId: "stdlib/text"
-canonicalSha256: "f5c60aceb6bb37c6"
+canonicalSha256: "4bb4f28371832dd5"
 slug: "/de/docs/stdlib/text"
 ---
 
@@ -935,15 +935,22 @@ welches die Kollation ist, die der native SQLite-Port standardmäßig bereitstel
 
 ## Numerische Textdarstellungen {#numeric-text-representations}
 
-Fünf Untermodule unter `core.text.numeric`:
+Fünf Untermodule unter `core.text.numeric` (siehe [`core.text.numeric`](./decimal.md) für die vollständige Referenz):
 
 | Modul | Typ | Zweck |
 |---|---|---|
 | `decimal` | `Decimal { coefficient: Int, scale: Int }` | Festkommazahl (Skala 0..=18, vorzeichenbehafteter 64-Bit-`Int`-Koeffizient). PG-`NUMERIC`-Codec. Finanz-Workloads. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Vorzeichenbehaftete Ganzzahl beliebiger Genauigkeit (Blöcke zur Basis `10^9`, Little-Endian). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Schwestertyp zu `Decimal` mit `BigInt`-Koeffizient. Skala bis 1024. |
-| `rational` | `Rational { num: BigInt, den: BigInt }` | Exakte rationale Arithmetik in kanonischer gekürzter Form (euklidischer ggT). |
+| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | Exakte rationale Arithmetik in kanonischer gekürzter Form (euklidischer ggT). |
 | `modular` | (freie Funktionen) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
+
+Abdeckung der Standardprotokolle in `core.text.numeric`:
+
+- `Decimal` implementiert `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` und `Ord`.
+- `RoundingMode` implementiert `Clone`, `Copy`, `Display`, `Debug`, `PartialEq` und `Eq`.
+- `BigInt`, `BigDecimal` und `Rational` implementieren jeweils `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` und `Ord`.
+- Alle fünf Fehlertypen (`DecimalError`, `BigIntError`, `BigDecimalError`, `RationalError`, `ModularError`) implementieren `Clone`, `Display`, `Debug`, `PartialEq` und `Eq`.
 
 ### `Decimal` {#decimal}
 
@@ -1005,7 +1012,7 @@ Gleiche Oberfläche wie `Decimal`, jedoch mit `BigInt`-Koeffizient. `MAX_SCALE_B
 ### `Rational` {#rational}
 
 Exakte rationale Arithmetik. Immer kanonisch (ggT-gekürzt). Die API umfasst
-`add` / `sub` / `mul` / `div` / `inv` sowie `parse_rational`.
+`add` / `sub` / `mul` / `div` / `reciprocal` sowie `parse_rational`.
 
 ### `modular` {#modular}
 

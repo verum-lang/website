@@ -4,7 +4,7 @@ title: "MSFS 座標 (Framework, ν, τ)"
 description: "Verum ドキュメント：MSFS 座標 (Framework, ν, τ)。"
 locale: "ja"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "4b79b71dc914b354"
+canonicalSha256: "71ee8cbf4b770a9c"
 slug: "/ja/docs/verification/msfs-coord"
 ---
 
@@ -28,9 +28,11 @@ slug: "/ja/docs/verification/msfs-coord"
 座標は以下のコマンドで計算および表示されます。
 
 ```bash
-verum audit --coord src/   # プレーン出力
-verum audit --coord --format json src/   # CI 向け出力
+verum audit --coord               # プレーン出力
+verum audit --coord --format json # CI 向け出力
 ```
+
+このコマンドは現在のプロジェクトマニフェストディレクトリ配下のすべての `.vr` ファイルを走査します（位置引数としてのパスは受け付けません）。
 
 ---
 
@@ -73,14 +75,13 @@ ord_omega_times_plus(n, k)   // ω·n + k
 `ω·a₁ + b₁ < ω·a₂ + b₂  ⇔  a₁ < a₂ ∨ (a₁ = a₂ ∧ b₁ < b₂)`。
 `ord_max` は辞書式最大値を返し、`ord_eq` は構造的等価性を表します。
 
-同じエンコーディングは `<implementation>
-commands/audit.rs::CliOrdinal` にも存在するため、`.vr` 標準ライブラリと CLI は ν のレンダリングにおいてバイト単位で一致します。この共有エンコーディングが単一の信頼情報源です。
+同じエンコーディングは `crates/verum_cli/src/commands/audit.rs`（`CliOrdinal`）にも存在するため、`.vr` 標準ライブラリと CLI は ν のレンダリングにおいてバイト単位で一致します。この共有エンコーディングが単一の信頼情報源です。
 
 ---
 
 ## 3. 標準 6 種（six-pack）の ν テーブル {#3-the-standard-six-pack-ν-table}
 
-`core.theory_interop.coord::known_ordinal` は、VVA 標準 6 種（[検証インターフェース](framework-axioms.md)）と中立的な Actic 分節（articulation）に対するキュレーション済み `(framework, ν)` ルックアップテーブルを提供します。
+`core.theory_interop.coord.coord_for_framework`（`core.theory_interop.coord.coord_of` から利用）は、標準基礎パッケージ群（[検証インターフェース](framework-axioms.md)）と `owl2_fs`、および中立的な Actic 分節（articulation）に対するキュレーション済み `(framework, ν, τ)` ルックアップテーブルを提供します。
 
 | フレームワーク | ν | 根拠 |
 |---|---|---|
@@ -221,25 +222,35 @@ JSON 出力（一部省略）：
 
 ## 7. 3 つの理論相互運用操作 {#7-the-three-theory-interop-operations}
 
-`core.theory_interop.core` は、検証インターフェースから 3 つの操作を提供します。
+`core.theory_interop.core` は 3 つの主要な理論相互運用操作を提供します。
 
 ```verum
-public fn load_theory(T: TheoryDescriptor) -> Articulation;        // §10.1
-public fn translate(source, target, partial)                       // §10.2
-    -> Result<ArticulationFunctor, ObstructionReport>;
-public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
-    -> Result<DescentWitness, CoherenceFailure>;
+public fn load_theory(
+    registry: &mut TheoryRegistry,
+    theory: Theory,
+) -> Maybe<LoadedTheory>;                                    // §10.1
+
+public fn translate(
+    source: &LoadedTheory,
+    target: &LoadedTheory,
+    partial_map: &List<(Int, Int)>,
+) -> Maybe<TranslationResult>;                               // §10.2
+
+public fn check_coherence(
+    registry: &TheoryRegistry,
+    translation_pairs: &List<(Text, Text)>,
+) -> CoherenceResult;                                        // §10.3
 ```
 
 ### 7.1 `load_theory` — 米田埋め込み {#7-1-loadtheory-yoneda-embedding}
 
-外部理論 `T`（公理 + シグネチャ + 任意のモデル圏）を読み込み、米田埋め込み `y: T → PSh(T)` を通じて Articulation として登録します。この埋め込みは充満忠実（fully faithful）であるため、登録された Articulation は入力理論と圏同値になります。
+名前付き `Theory`（主張と依存グラフ）を `TheoryRegistry` に登録し、単調なレジストリハンドルとともに `Maybe.Some(LoadedTheory)` を返します（名前が空であるか登録済みの場合は `Maybe.None` を返します）。
 
 ### 7.2 `translate` — カン拡張 {#7-2-translate-kan-extension}
 
-部分関手 `F₀: source.generators → target` を計算し、続いて各点左カン拡張 `Lan F₀` を計算します。`ArticulationFunctor`（証人）またはメトリクス `Obs(F) ∈ [0, 1]` を伴う `ObstructionReport` のいずれかを返します。
+`source` と `target` の間の部分主張インデックス対応 `partial_map` から、保守的／楽観的な主張境界と障害深刻度 `Obs(F) ∈ [0, 1]` を計算し、`Maybe.Some(TranslationResult)` を返します（無効なインデックスや重複ソースの場合は `Maybe.None`）。
 
-§10.2 判定しきい値（`core.theory_interop.coord::TranslationVerdict` に収録）：
+§10.2 判定しきい値（`core.theory_interop.coord.TranslationVerdict`）：
 
 | 範囲 | 判定 | 受理するか |
 |---|---|---|
@@ -252,16 +263,16 @@ public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
 ```verum
 let verdict: TranslationVerdict = verdict_of(0.10);
 match verdict {
-    Moderate => print("translation admitted with caveats"),
-    _        => panic("expected Moderate"),
+    TranslationVerdict.Moderate => print("translation admitted with caveats"),
+    _                           => panic("expected Moderate"),
 }
-assert(verdict_admits(Moderate));
-assert(!verdict_admits(Untranslatable));
+assert(verdict_admits(TranslationVerdict.Moderate));
+assert(!verdict_admits(TranslationVerdict.Untranslatable));
 ```
 
 ### 7.3 `check_coherence` — チェック降下（Čech descent） {#7-3-checkcoherence-čech-descent}
 
-翻訳リストから対ごとの交差からなる余単体的図式を構築し、3 重の重なり上のコサイクル条件を検証します。`DescentWitness`（成功）または `CoherenceFailure`（失敗した具体的なコサイクルを含む）のいずれかを返します。
+`translation_pairs` に列挙された登録済みの対ごとの翻訳を `registry` に対して検査し、重なり部分にわたる三角／合成の一貫性を検証して、記録された違反と障害深刻度を含む `CoherenceResult` を返します。
 
 これは理論翻訳の*ウェブ*が大域的に整合的な描像を形成できるようにする**降下操作**です。翻訳が 3 重の重なり上で一致するため、それらは単一の大域的切断（global section）へと貼り合わされます。
 
@@ -271,16 +282,14 @@ assert(!verdict_admits(Untranslatable));
 
 | インターフェース | ソース |
 |---------|--------|
-| §10.1 `load_theory`（米田） | `core/theory_interop/core.vr` |
-| §10.2 `translate`（カン拡張）および `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
-| §10.3 `check_coherence`（チェック降下） | `core/theory_interop/core.vr` |
-| §10.4 `coord_of(α)` 分節ごとの射影 | `core/theory_interop/coord.vr` |
+| §10.1 `load_theory` | `core/theory_interop/core.vr` |
+| §10.2 `translate` および `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
+| §10.3 `check_coherence` | `core/theory_interop/core.vr` |
+| §10.4 `coord_of(α)` および `msfs_coord(...)` | `core/theory_interop/coord.vr` |
 | §10.4 `theorem_coord` 複数フレームワーク上限 | `core/theory_interop/coord.vr` |
-| `verum audit --coord` プレーン + JSON 出力 | `audit` モジュール |
+| `verum audit --coord` プレーン + JSON 出力 | `crates/verum_cli/src/commands/audit.rs` |
 | 構造化 `Ordinal` 型（カントール標準形） | `core/theory_interop/coord.vr` |
-| ユーザー定義フレームワーク向け `register_framework_coord` API | `core/theory_interop/coord.vr` |
-
-`verum self-verify --corpus-coord` は機能的に `verum audit --coord` でカバーされており、どちらの名前も同じ成果物を出力します。
+| 自動誘導 ε(α) 保存ヘルパー | `core/theory_interop/coord.vr` (`auto_induced_epsilon_coord`, `auto_induced_epsilon_coord_preserves`) |
 
 ---
 
@@ -290,5 +299,4 @@ assert(!verdict_admits(Untranslatable));
 - [OC / DC 双対標準ライブラリ](actic-dual.md) — 双対性の依存関係中心側であり、`Articulation` と `Enactment` の源泉。
 - [分節の健全な取り扱い](articulation-hygiene.md) — フレームワーク公理レイヤーと相互作用する自己言及的構成要素の表面健全性ルール。
 - [信頼カーネル](trusted-kernel.md) — フレームワーク公理を消費するカーネル規則（`K-FwAx`, `K-Refine`）。
-- 
 - MSFS 仕様 — 本モジュールの API が従うモジュライ 2-スタック `𝔐` および `(Fw, ν, τ)` 射影を定義しています。アップストリームの文書（Sereda プレプリント、MSFS）は、4 つの階層 `L_Fnd ⊋ L_Cls ⊋ L_Cls_top ⊋ L_Abs` および `L_Abs == ∅` を示す AFN-T 証明に対する規範的リファレンスです。

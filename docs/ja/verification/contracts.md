@@ -4,7 +4,7 @@ title: "契約"
 description: "Verum ドキュメント: 契約。"
 locale: "ja"
 canonicalId: "verification/contracts"
-canonicalSha256: "89babe4124cec2d7"
+canonicalSha256: "e1d2c0fed440c1df"
 slug: "/ja/docs/verification/contracts"
 ---
 
@@ -20,7 +20,7 @@ slug: "/ja/docs/verification/contracts"
 
 Verum は契約節を 2 つの等価な形式で受け付けます。
 
-**ベア形式（Bare form）** — 各節のキーワードをシグネチャの独立した行に記述します。事前条件ごとにそれぞれ `requires` を、事後条件ごとにそれぞれ `ensures` を指定します。標準ライブラリ全体および `vcs/specs/L1-core/proof/contracts/` 配下の VCS 適合性仕様で用いられているのはこの形式です。
+**ベア形式（Bare form）** — 各節のキーワードは 1 つ以上のカンマ区切り述語を導入します（`grammar/verum.ebnf` における `requires_clause` / `ensures_clause`）。独立した行にキーワードを繰り返すのが、標準ライブラリ全体および `vcs/specs/L1-core/proof/contracts/` 配下の VCS 適合性仕様で用いられている規約です：
 
 ```verum
 fn foo(...) -> T
@@ -33,7 +33,9 @@ fn foo(...) -> T
 }
 ```
 
-**`where` 形式** — 単一の `ensures` を持つ 1 行シグネチャで受け付けられます。
+単一の `requires` または `ensures` 節におけるカンマ区切りリスト（例：`requires pre1, pre2` や `ensures post1, post2`）も同じ規則でパースされ、同様に連言として結合されます。
+
+**`where` 形式** — 事後条件（`where ensures expr`）に対して受け付けられます：
 
 ```verum
 fn abs(x: Int) -> Int where ensures result >= 0 {
@@ -41,10 +43,7 @@ fn abs(x: Int) -> Int where ensures result >= 0 {
 }
 ```
 
-現在のコンパイラが課す 2 つの注意点があります。
-
-1. `where requires` はパースされません — 独立したシグネチャ行にベアな `requires` キーワードを使ってください。
-2. 各事前条件 / 事後条件にはそれぞれ独自のキーワードが必要です。1 行でカンマ区切りにする記述（例: `requires a, b, c` や `ensures x, y`）はパースに失敗します。節ごとにキーワードを繰り返してください。
+なお、`where requires` はパースされません — 事前条件には常にシグネチャ上でベアな `requires` キーワードを使用してください。
 
 ## `requires` — 事前条件 {#requires-preconditions}
 
@@ -56,7 +55,7 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-複数の事前条件: `requires` キーワードを繰り返します（1 行でのカンマ区切りは不可）。
+複数の事前条件は、`requires` キーワードを繰り返すか、1 つの `requires` 節で述語をカンマ区切りで並べることで指定できます：
 
 ```verum
 fn middle(xs: &List<Int>, i: Int) -> Int
@@ -67,7 +66,11 @@ fn middle(xs: &List<Int>, i: Int) -> Int
 }
 ```
 
-すべての呼び出し元がすべての `requires` 節の連言を成立させなければならない — というのが本節での主張ですが、テストされた範囲では現在その通りには動作していません。`fn divide(a: Int, b: Int) -> Int requires b != 0 { a / b }` をリテラル `0` の引数で呼び出して `verum verify` で直接チェックしたところ、`divide` と呼び出し元の両方が失敗ではなく `Proved` を報告しました。**ここにあったトランスクリプトは修正ではなく削除されました** — もともと実際の `verum verify` の出力形式（ソースにアンカーされた `error[...]` ブロックではなく、生の反例を含む関数単位のレポート）と一致しておらず、主張自体が再現しない以上、「修正済み」トランスクリプトを示すと通過するチェックを失敗するかのように誤認させてしまうためです。呼び出し元側での事前条件成立がそもそも強制されているかどうかは未解決の課題であり、ドキュメントの不備ではありません。
+意味論上、`requires` 節は呼び出し先の本体を検証する際の仮定（hypotheses）として前提に置かれ、呼び出し元に期待される事前条件を示します。
+
+:::note{title="現在の呼び出し側強制境界"}
+`verum verify` は呼び出し先の本体を検査するときに `requires` 節を仮定しますが、任意の呼び出し箇所にわたる `requires` 節の呼び出し側での解消はまだ一様には強制されていません。呼び出し箇所での即時拒否が必要な場合は、パラメータに直接篩型を付与する（`b: Int { self != 0 }` など）か、呼び出しを明示的にガードしてください。
+:::
 
 事前条件は篩型と自然に合成できます。上記のコードは次と等価です。
 
@@ -95,7 +98,7 @@ fn abs(x: Int) -> Int
 }
 ```
 
-各 `ensures` キーワードは 1 つの真偽値式を受け取ります。複数の節はキーワードを繰り返すことで連言として結合されます。`result` は戻り値を指します。
+各 `ensures` 節は 1 つ以上のカンマ区切りの真偽値式を受け取ります。`ensures` を繰り返すとすべての事後条件が連言として結合されます。`result` は戻り値を指します。
 
 ## ループの `invariant` と `decreases` {#loop-invariant-and-decreases}
 
@@ -124,7 +127,7 @@ fn parse_u32(s: Text) throws(ParseError) -> Int
     ensures result >= 0
     ensures result <= U32_MAX
 {
-    let n: Int64 = s.parse_int()?;
+    let n: Int = s.parse_int()?;
     if n < 0 || n > U32_MAX {
         throw ParseError.OutOfRange;
     }
@@ -168,8 +171,8 @@ type Stack<T> is protocol {
 
     fn pop(&mut self) -> Maybe<T>
         ensures match result {
-            Some(_) => self.len() == old(self.len()) - 1,
-            None    => self.len() == 0 && old(self.len()) == 0,
+            Maybe.Some(_) => self.len() == old(self.len()) - 1,
+            Maybe.None    => self.len() == 0 && old(self.len()) == 0,
         };
 };
 ```

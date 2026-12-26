@@ -5,7 +5,7 @@ description: "Первые десять антипаттернов ATS-V: дис
 slug: "/ru/docs/architecture-types/anti-patterns/classical"
 locale: "ru"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "0317d19613f3f533"
+canonicalSha256: "3b834e9daff1f655"
 ---
 
 # Ядро возможностей и композиции (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -133,7 +133,7 @@ ATS-V-AP-003 [error] in cog `my_app.alpha`:
 **Серьёзность:** ошибка · **Фаза:** arch-check · **Полоса:** core
 
 **Предикат.** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`.
-Совместимость уровней (согласно `Tier::compatible_with` / `tier_compatible_with`):
+Совместимость уровней (согласно `tier_compatible_with` и `verum_kernel::arch::Tier::compatible_with` в ядре):
 
 - Композиции внутри одного уровня всегда совместимы.
 - `MultiTier(allowed)` совместим с каждым уровнем из `allowed`.
@@ -247,8 +247,7 @@ ATS-V-AP-003 [error] in cog `my_app.alpha`:
 **Предикат.** `forall (citing, cited) ∈ citations. citing.lifecycle.rank() ≤ cited.lifecycle.rank()`.
 Артефакт более высокого ранга не должен цитировать артефакт строго более низкого
 ранга (нарушение срабатывает всякий раз, когда
-`citing.lifecycle.rank() > cited.lifecycle.rank()`). Ранжирование фиксировано
-(согласно `Lifecycle::rank` / `lifecycle_rank`):
+`citing.lifecycle.rank() > cited.lifecycle.rank()`). Ранжирование фиксировано (согласно `lifecycle_rank` и `verum_kernel::arch::Lifecycle::rank` в ядре):
 
 `Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3) > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)`.
 
@@ -288,12 +287,12 @@ ATS-V-AP-009 [error] in cog `my_app.checkout`:
 серьёзностью `Error` для `Lifecycle.Theorem(…)` независимо от `strict` (см.
 [Lifecycle §4.1](../primitives/lifecycle.md) и
 [Состязательное моделирование угроз](../red-team.md)). Поскольку
-`AntiPatternCode::CveIncomplete` классифицируется как незакрытое обязательство
+`AntiPatternCode.CveIncomplete` классифицируется как незакрытое обязательство
 (`is_unmet_obligation()`), обычная компиляция отображает его как предупреждение
 с тем же стабильным кодом, тогда как `verum arch check --strict` и `verum audit`
 трактуют его как критическую ошибку. Учтите также, что
 `@arch_module(strict: true)` требует все три оси CVE уже на этапе разбора
-(`ArchParseError::MissingRequired`).
+(`ArchParseError.MissingRequired`).
 
 **Почему это важно.** CVE-замыкание — это операционный инженерный контракт:
 каждое утверждение имеет конструктивное свидетельство, механизм верификации и

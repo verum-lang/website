@@ -5,7 +5,7 @@ description: "バックエンド非依存のオブジェクトストレージサ
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/storage"
-canonicalSha256: "58b1b6b06650ed2f"
+canonicalSha256: "173c51f0d153ac4d"
 slug: "/ja/docs/stdlib/storage"
 ---
 
@@ -148,7 +148,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## エラー分類体系 {#error-taxonomy}
 
-`StorageError` は `Display` と `Debug` を実装しています（`PartialEq` および `Eq` は実装していません）：
+`StorageError` は `Display`、`Debug`、`PartialEq`、および `Eq`（バリアントとペイロードにわたる構造的等価性）を実装しています：
 
 | バリアント | ペイロード | 意味 |
 | --- | --- | --- |

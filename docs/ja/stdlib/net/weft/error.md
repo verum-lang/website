@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse、WeftError、WeftErrorCategory、および ExtractRejection は core.net.weft.error に実装されています。INVENTORY.md にはサブモジュール別の専用適合性行がありません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "90cce5424b5ee5eb"
+canonicalSha256: "257b77fb08ebd3d9"
 slug: "/ja/docs/stdlib/net/weft/error"
 ---
 
@@ -54,13 +54,15 @@ implement WeftErrorCategory {
 }
 ```
 
-| バリアント | デフォルトステータス | リトライ可能 | 発生状況 |
-| --- | --- | :---: | --- |
-| `ErrTransient` | `503 Service Unavailable` | はい | キャパシティ枯渇、タイムアウト、一時的なネットワーク瞬断 |
-| `ErrPermanent` | `500 Internal Server Error` | いいえ | 内部不変条件の違反、未処理の状態 |
-| `ErrSecurity` | `403 Forbidden` | いいえ | 認証または認可の失敗 — 内部詳細を決してエコーしない |
-| `ErrClient` | `400 Bad Request` | いいえ | 不正なクライアント入力またはバリデーション失敗 |
-| `ErrUpstream` | `502 Bad Gateway` | はい | 下流サービスのエラーまたはアップストリームのトランスポート失敗 |
+| バリアント | `Display` | `Debug` | デフォルトステータス | リトライ可能 | 発生状況 |
+| --- | --- | --- | --- | :---: | --- |
+| `ErrTransient` | `"transient"` | `"ErrTransient"` | `503 Service Unavailable` | はい | キャパシティ枯渇、タイムアウト、一時的なネットワーク瞬断 |
+| `ErrPermanent` | `"permanent"` | `"ErrPermanent"` | `500 Internal Server Error` | いいえ | 内部不変条件の違反、未処理の状態 |
+| `ErrSecurity` | `"security"` | `"ErrSecurity"` | `403 Forbidden` | いいえ | 認証または認可の失敗 — 内部詳細を決してエコーしない |
+| `ErrClient` | `"client"` | `"ErrClient"` | `400 Bad Request` | いいえ | 不正なクライアント入力またはバリデーション失敗 |
+| `ErrUpstream` | `"upstream"` | `"ErrUpstream"` | `502 Bad Gateway` | はい | 下流サービスのエラーまたはアップストリームのトランスポート失敗 |
+
+`WeftErrorCategory` は `Display`、`Debug`、`PartialEq`、`Eq`、`Copy`、および `Clone` を実装しているため、カテゴリをログやメトリクスでフォーマットしたり、`==` / `!=` で直接比較したりできます。
 
 ミドルウェアレイヤーは `category()` を直接検査します：
 
@@ -90,6 +92,7 @@ implement WeftError {
 - `Timeout` は `ErrTransient` / HTTP `504` にマップされます。
 - `Overloaded` は `ErrTransient` / HTTP `503` にマップされます。
 - `Internal(detail)` は `ErrPermanent` / HTTP `500` にマップされ、内部診断情報がクライアントへ漏洩しないよう `public_message()` から意図的に `detail` を省略します。
+- `WeftError` は `Display`、`Debug`、`PartialEq`、`Eq`、および `IntoResponse` を実装しています。
 
 ## `ExtractRejection` — 型付きエクストラクタの失敗 {#extractrejection-typed-extractor-failures}
 

@@ -4,7 +4,7 @@ title: 量化类型（Atkey QTT）
 description: "Verum 文档：量化类型（Atkey QTT）。"
 locale: "zh"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "e06405c8e85d8982"
+canonicalSha256: "5d7386af3a4932ce"
 slug: "/zh/docs/verification/quantitative-types"
 ---
 
@@ -36,7 +36,7 @@ Verum 内核的默认值为 `Many`——在没有显式数量标注时，绑定�
 规范写法是在参数前附着 `@quantity(...)` 属性：
 
 ```verum
-public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
+public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes, IoError>;
 public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
@@ -67,7 +67,7 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 | `@quantity(affine)` | 拒绝 —— `affine` 是*类型级*修饰符（见 §6），而非 Atkey QTT 中的绑定器数量 |
 | `@quantity`（无参数） | 拒绝 —— 缺少必需参数 |
 | `@quantity(0, 1)` | 拒绝 —— 要求恰好一个参数 |
-| `@inline(0)` | 无效但无此属性行为 —— `from_attribute` 返回 `None`，因为属性名不是 `quantity` |
+| `@inline(0)` | 无效但无此属性行为 —— `from_attribute` 返回 `Maybe.None`，因为属性名不是 `quantity` |
 
 上述每条拒绝路径在编译器属性处理测试套件中均有解析器测试夹具覆盖，因此新增别名（或接受新写法）都必须同时修改代码并补充配套测试。
 
@@ -78,7 +78,6 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 ### 3.1 文件句柄线性性（q=1） {#3-1-file-handle-linearity-q-1}
 
 ```verum
-@quantity(1)
 public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     let bytes = read_all(f);   // f 恰好使用一次 —— 合法
     bytes
@@ -163,7 +162,7 @@ public fn protocol_step(
 数量与精化子类型正交组合——数量追踪*使用次数*，而精化类型追踪*值谓词*。两者可以修饰同一个绑定器：
 
 ```verum
-public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte> { self.len() <= 4096 }) -> Bytes;
 ```
 
 精化检查（`verum_kernel` 中的 `K-Refine`）与 QTT 使用量遍历（`verum_types::qtt_usage`）作用于同一 AST 节点，彼此互不干扰。
@@ -174,12 +173,12 @@ public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 
 ```verum
 public fn debit_account(
-    @quantity(1) tx: Transaction{state == Open},
+    @quantity(1) tx: Transaction { self.state == TxState.Open },
     amount: Int,
-) -> Transaction{state == Closed};
+) -> Transaction { self.state == TxState.Closed };
 ```
 
-线性约束确保事务*恰好被消费一次*（避免双花）；精化约束确保入口状态为 `Open`、出口状态为 `Closed`。Verum 将两者结合，兼得了 F\* 与 Liquid Haskell 各自擅长的能力。
+线性约束确保事务*恰好被消费一次*（避免双花）；精化约束确保入口状态为 `TxState.Open`、出口状态为 `TxState.Closed`。Verum 将两者结合，兼得了 F\* 与 Liquid Haskell 各自擅长的能力。
 
 ### 5.3 CBGR（基于能力与代际的引用）内存安全 {#5-3-cbgr-memory-safety}
 
@@ -189,7 +188,7 @@ public fn debit_account(
 public fn write_through(
     @quantity(1) handle: FileHandle,
     buf: &checked [Byte],
-) -> Result<()>;
+) -> Result<(), IoError>;
 ```
 
 ### 5.4 上下文系统 {#5-4-context-system}
@@ -229,8 +228,9 @@ Verum 具有*两种*容易混淆的线性相关表面语法：
 ## 7. CLI 工作流 {#7-cli-workflow}
 
 ```bash
-verum check src/                     # 解析 @quantity(...) 并运行推导后的 QTT 使用量遍历
-verum verify src/                    # 对契约与精化类型运行形式化验证
+verum check                          # 解析 @quantity(...) 并运行推导后的 QTT 使用量遍历
+verum verify                         # 对项目中的契约与精化类型运行形式化验证
+verum verify src/main.vr             # 验证单个 .vr 文件
 verum audit --epsilon                # @enact (Actic) 独立于数量
 ```
 

@@ -4,7 +4,7 @@ title: Test-Rezepte
 description: "Verum-Dokumentation: Test-Rezepte."
 locale: "de"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "744bf0514ae493f2"
+canonicalSha256: "05542559ca4d96ee"
 slug: "/de/docs/cookbook/testing-recipes"
 ---
 
@@ -66,13 +66,18 @@ ab.
 
 ```verum
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
-    List.with_capacity(len)        // `Bytes` ist ein Alias für `List<Byte>`
+    let mut buf: List<Byte> = List.with_capacity(len);
+    for _ in 0..len {
+        buf.push(0 as Byte);
+    }
+    buf
 }
 
 @property
 fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
     let buf = buffer_for(len);
     assert_eq(buf.len(), len);
+    assert(buf.capacity() >= len);
 }
 ```
 
@@ -128,9 +133,17 @@ Der Runner behandelt `async fn` automatisch; die Manifest-Einstellung
 ## Gemockter Kontext (DI) {#mocked-context-di}
 
 ```verum
+mount core.base.result.Error;
+mount core.context.standard.{Database, Logger};
+
 fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
     Logger.info(f"processing {id}");
-    let row = Database.query(f"select … where id = {id}")?;
+    let result = Database.query(
+        "select id, customer from orders where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"order {id} not found"))?;
     Order.from_row(&row)
 }
 
@@ -173,26 +186,25 @@ fn withdrawing_more_than_the_balance_panics() {
 }
 ```
 
-`catch_unwind` ist das richtige Primitiv, und es antwortet mit
-`Result<T, PanicInfo>` — niemals `Result<T, Text>`.
+`catch_unwind` gibt `Result<T, PanicInfo>` zurück — niemals `Result<T, Text>` —
+sodass Sie das abgefangene `PanicInfo` inspizieren und sowohl den Panic-Pfad
+als auch den regulären Pfad verifizieren können. Für einfache Zusicherungen mit
+Rückgabetyp `Unit`, die lediglich bestätigen sollen, dass ein Panic aufgetreten
+ist, delegiert `core.base.panic.assert_panics(f)` direkt an
+`catch_unwind(f)` und schlägt fehl, falls `f` normal zurückkehrt.
 
-:::caution{title="Drei Fallstricke beim Abfangen von Panics"}
-**`assert_panics` besteht niemals.** `core.base.panic.assert_panics` liest
-sich wie die naheliegende Wahl, aber der Panic, den es abfangen soll,
-entkommt ihm: Ein Rumpf, der in einen Panic läuft, lässt den Test
-fehlschlagen, und ein Rumpf ohne Panic lässt die Zusicherung fehlschlagen.
-Es gibt keinen Rumpf, für den es besteht. Verwenden Sie `catch_unwind`.
-
+:::caution{title="Zwei Fallstricke beim Abfangen von Panics"}
 **Ein Laufzeit-Trap ist kein Panic.** `catch_unwind(|| { let _ = 10 / 0; })`
 liefert NICHT `Err` — Division durch null bricht mit `Division by zero` ab,
-bevor irgendein Unwind beginnt. Nur ein explizites `panic(…)` (und die
-darauf aufbauenden Assertion-Helfer) ist abfangbar.
+bevor irgendein Unwind beginnt. Nur ein explizites `panic(…)` (und die darauf
+aufbauenden Assertion-Helfer, einschließlich `assert` und `unreachable`) ist
+abfangbar.
 
-**Ein Closure-Rumpf, der mit einer Anweisung endet.**
-`|| { something_bad(); }` bindet den Rückgabetyp des Generics nicht, und der
-Aufruf wird mit `expected '_', found 'Unit'` abgewiesen. Beenden Sie den
-Block mit einem expliziten `()`, oder schreiben Sie den Rumpf als
-Ausdruck — `|| something_bad()`.
+**Ein Closure-Rumpf, der mit einer Anweisung endet.** Bei generischem
+`catch_unwind<T, F: fn() -> T>` kann bei einer Closure, deren Rumpf mit einem
+Semikolon endet (`|| { something_bad(); }`), die Inferenz für `T = Unit`
+fehlschlagen. Beenden Sie den Block mit einem expliziten `()`, oder schreiben
+Sie den Rumpf als Ausdruck — `|| something_bad()`.
 :::
 
 ## Parametrisierte Regression {#parametrised-regression}

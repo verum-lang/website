@@ -4,7 +4,7 @@ title: "Extraction de programmes"
 description: "Élévation par correspondance de Curry-Howard des preuves constructives vers du code exécutable (Verum / OCaml / Lean / Coq), avec des enveloppes de liaison native via realize=."
 locale: "fr"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "1a1cc38e8f8c9352"
+canonicalSha256: "ff13958d58c250a6"
 slug: "/fr/docs/verification/program-extraction"
 ---
 
@@ -14,9 +14,9 @@ slug: "/fr/docs/verification/program-extraction"
 `@extract_contract` dans votre projet et émet le **contenu
 computationnel** de chaque déclaration marquée sous forme de code
 exécutable dans le langage cible. C'est le complément opérationnel de
-`verum export` (qui émet des *certificats de preuve* destinés à être
-re-vérifiés par un prouveur externe) ; ensemble, les deux couvrent
-l'intégralité de la surface d'exportation de Verum.
+`verum export` (qui exporte `typed-ir` et `owl2-fs`, tout en refusant
+les formats de certificats d'assistants de preuve externes avec le code de
+sortie `106` ; voir [Exportation de preuves](./proof-export.md)).
 
 ## 1. Fondement théorique — la correspondance de Curry-Howard {#1-theoretical-underpinning-the-curry-howard-correspondence}
 
@@ -86,7 +86,9 @@ code exécutable :
 
 ```verum
 @extract
-public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
+public fn factorial(n: Int { self >= 0 }) -> Int
+    ensures result >= 1
+{
     if n == 0 { 1 } else { n * factorial(n - 1) }
 }
 ```
@@ -104,16 +106,16 @@ de preuve sont déchargées sur l'échelle de vérification Verum, sans
 
 ```verum
 @extract_witness(coq)
-public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n &&
-                            (result + 1) * (result + 1) > n })
+public theorem isqrt(n: Int { self >= 0 }) -> Int
+    ensures result * result <= n
+    ensures (result + 1) * (result + 1) > n
 {
-    proof by induction(n) ...
+    proof by induction n
 }
 ```
 
 La sortie Coq est un unique `Definition` renvoyant la racine carrée
-entière ; les obligations de la clause `where` restent dans le corpus
+entière ; les obligations de la clause `ensures` restent dans le corpus
 de preuves Verum.
 
 ### 2.3 `@extract_contract` — extraction avec préservation de contrat {#2-3-extractcontract-contract-preserving-extraction}
@@ -126,7 +128,7 @@ ne peut pas exécuter le vérificateur :
 @extract_contract(ocaml)
 public fn safe_divide(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -370,31 +372,34 @@ Suivez-les explicitement dans votre audit de chaîne logistique.
 
 | Axe | `verum extract` | `verum export` |
 |-----|-----------------|----------------|
-| Sortie | code exécutable | certificats de preuve |
+| Sortie | code exécutable / squelettes | IR typée versionnée (`typed-ir`) ou ontologie en syntaxe fonctionnelle OWL 2 (`owl2-fs`) |
 | Cible par défaut | Verum (re-vérifiable) | aucune (doit passer `--to`) |
-| Cibles | verum / ocaml / lean / coq | dedukti / coq / lean / agda / metamath / owl2-fs |
-| Pilote par décl. | attributs typés `@extract*` | parcourt tout axiom / theorem / lemma / corollary |
-| Rép. de sortie | `extracted/` | `certificates/<format>/` |
-| Re-vérification dans la cible | oui (Verum), partiellement (autres) | oui — la re-vérification est l'objectif |
+| Cibles prises en charge | `verum` / `ocaml` / `lean` / `coq` | `typed-ir` / `owl2-fs` (les formats d'assistants de preuve externes `dedukti`, `coq`, `lean`, `agda`, `metamath` sont refusés avec le code de sortie `106` avant toute écriture) |
+| Pilote par décl. | attributs typés `@extract*` | fichier unique vérifié (`typed-ir`) ou attributs `@owl2_*` du projet (`owl2-fs`) |
+| Chemin de sortie par défaut | `extracted/<decl>.<ext>` | `<source>.vtir` (`typed-ir`) ou `certificates/owl2-fs/export.ofn` (`owl2-fs`) |
 | Prise en charge `realize=` | oui | non |
 
-Utilisez `extract` lorsque vous voulez du **code exécutable**, utilisez
-`export` lorsque vous voulez **un artefact de preuve re-vérifiable**.
+Utilisez `verum extract` lorsque vous voulez du **code exécutable** dérivé de
+déclarations vérifiées. Utilisez `verum export --to typed-ir` ou
+`--to owl2-fs` pour des artefacts d'AST typé ou d'ontologie OWL 2 ; pour des
+certificats de preuve natifs vérifiés (`verum-native/1` / `.vproof`), consultez
+[Exportation de preuves](./proof-export.md) et
+[Rejeu natif de preuves](../tooling/native-proof-replay.md).
 
 ## 8. Schémas et recettes courants {#8-common-patterns-and-recipes}
 
-### 8.1 Déploiement de corpus de preuves multi-prouveurs {#8-1-multi-prover-proof-corpus-deployment}
+### 8.1 Extraction multi-cibles {#8-1-multi-target-extraction}
 
-Livrez la même définition vérifiée dans un corpus de preuves
-multi-prouveurs en empilant les marqueurs `@extract` :
+Émettez la même définition vérifiée vers plusieurs langages cibles en
+empilant les marqueurs `@extract` :
 
 ```verum
 @extract(verum)
 @extract(coq)
 @extract(lean)
-public theorem div_uniqueness(
+public fn safe_div(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -402,9 +407,9 @@ Pipeline CI :
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/div_uniqueness.v
-lake build build/extracted/div_uniqueness.lean
-verum check build/extracted/div_uniqueness.vr
+coqc build/extracted/safe_div.v
+lake build build/extracted/safe_div.lean
+verum check build/extracted/safe_div.vr
 ```
 
 ### 8.2 Exportation FFI préservant les raffinements {#8-2-refinement-preserving-ffi-export}
@@ -417,7 +422,7 @@ l'exécution :
 @extract_contract(ocaml)
 public fn rope_index(
     r: Rope,
-    i: Int { 0 <= i && i < r.len() }
+    i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
 

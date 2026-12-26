@@ -5,7 +5,7 @@ description: "フォーマット非依存の設定サブシステム — ConfigV
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/ja/docs/stdlib/configuration"
 ---
 
@@ -180,7 +180,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC 3339 文字列（`coerced_to: "string"`）。 |
 | `ConfigDuration` | `has_duration` | コンパクトな期間テキスト（`"0s"`、`"Xns"`、`"Xms"`、`"Xs"`、`"Xm"`、`"Xh"`）。 |
 | `ConfigTagged(tag, payload)` | *(常に損失あり)* | タグを剥がして `payload` を再帰的に強制変換します（`coerced_to: "untagged-payload"`）。 |
-| 異種混在の `ConfigArray` | `has_heterogeneous_arrays` | 要素の `type_name` 文字列の配列（`coerced_to: "string-array"`）。 |
+| 異種混在の `ConfigArray` | `has_heterogeneous_arrays` | `stringify_config_value` による文字列化された要素値の配列（null は `""`、真偽値は `"true"`/`"false"`、整数/浮動小数点数は十進テキスト、文字列は生のテキスト、バイト列は Base64、日時型は RFC 3339、期間はコンパクトテキスト、タグ付き値はタグなしペイロード、ネストされた配列は `[a, b]`、ネストされたテーブルは `{k=v}`、`coerced_to: "string-array"`）。 |
 
 ## 組み込みフォーマットアダプタ {#built-in-format-adapters}
 

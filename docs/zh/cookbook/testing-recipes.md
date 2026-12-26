@@ -4,7 +4,7 @@ title: 测试实战配方
 description: "Verum 文档：测试实战配方。"
 locale: "zh"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "744bf0514ae493f2"
+canonicalSha256: "05542559ca4d96ee"
 slug: "/zh/docs/cookbook/testing-recipes"
 ---
 
@@ -59,13 +59,18 @@ fn matches_stdlib_sort(xs: List<Int>) {
 
 ```verum
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
-    List.with_capacity(len)        // `Bytes` 是 `List<Byte>` 的别名
+    let mut buf: List<Byte> = List.with_capacity(len);
+    for _ in 0..len {
+        buf.push(0 as Byte);
+    }
+    buf
 }
 
 @property
 fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
     let buf = buffer_for(len);
     assert_eq(buf.len(), len);
+    assert(buf.capacity() >= len);
 }
 ```
 
@@ -116,9 +121,17 @@ async fn fetch_completes_quickly() {
 ## Mock 上下文（依赖注入） {#mocked-context-di}
 
 ```verum
+mount core.base.result.Error;
+mount core.context.standard.{Database, Logger};
+
 fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
     Logger.info(f"processing {id}");
-    let row = Database.query(f"select … where id = {id}")?;
+    let result = Database.query(
+        "select id, customer from orders where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"order {id} not found"))?;
     Order.from_row(&row)
 }
 
@@ -158,14 +171,12 @@ fn withdrawing_more_than_the_balance_panics() {
 }
 ```
 
-`catch_unwind` 才是应当使用的原语，并且它返回 `Result<T, PanicInfo>`——绝不是 `Result<T, Text>`。
+`catch_unwind` 返回 `Result<T, PanicInfo>` —— 绝不是 `Result<T, Text>` —— 以便你检查捕获到的 `PanicInfo`，并同时验证发生 panic 的路径与不发生 panic 的路径。对于仅需确认是否发生了 panic 的简单 `Unit` 返回值断言，`core.base.panic.assert_panics(f)` 会直接委托给 `catch_unwind(f)`，并在 `f` 正常返回时失败。
 
-:::caution{title="捕获 Panic 时的三个常见陷阱"}
-**`assert_panics` 永远无法通过。** `core.base.panic.assert_panics` 看起来像是显而易见的选择，但它本应捕获的 panic 会从其内部逃逸：发生 panic 的函数体会使测试失败，而不发生 panic 的函数体又会使断言失败。没有任何函数体能让它通过。请使用 `catch_unwind`。
+:::caution{title="捕获 Panic 时的两个常见陷阱"}
+**运行时陷阱（trap）不是 panic。** `catch_unwind(|| { let _ = 10 / 0; })` **不会**返回 `Err`——除以零会在展开（unwind）开始之前直接以 `Division by zero` 中止。只有显式的 `panic(…)`（以及构建在其上的断言辅助函数，包括 `assert` 与 `unreachable`）才是可捕获的。
 
-**运行时陷阱（trap）不是 panic。** `catch_unwind(|| { let _ = 10 / 0; })` **不会**返回 `Err`——除以零会在展开（unwind）开始之前直接以 `Division by zero` 中止。只有显式的 `panic(…)`（以及构建在其上的断言辅助函数）才是可捕获的。
-
-**以语句结尾的闭包体。** `|| { something_bad(); }` 无法绑定泛型返回类型，调用会被拒绝并报错 `expected '_', found 'Unit'`。请以显式 `()` 结尾，或将闭包体写成表达式——`|| something_bad()`。
+**以语句结尾的闭包体。** 对于泛型 `catch_unwind<T, F: fn() -> T>`，闭包体若以分号结尾（`|| { something_bad(); }`），可能无法推导出 `T = Unit`。请以显式 `()` 结尾，或将闭包体写成表达式——`|| something_bad()`。
 :::
 
 ## 参数化回归测试 {#parametrised-regression}

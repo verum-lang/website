@@ -3,7 +3,7 @@ title: "Arreglos con tipos dependientes seguros por forma"
 description: "Vectores y matrices de dimensiones fijas con comprobación de formas en tiempo de compilación junto a `DynTensor<T>` con forma en tiempo de ejecución."
 locale: "es"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "3111813056ae5ae7"
+canonicalSha256: "6df7a12b8cb76bdf"
 slug: "/es/docs/cookbook/shape-safe"
 ---
 
@@ -34,12 +34,12 @@ mount core.math.linalg.{StaticVector, StaticMatrix};
 // type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-También puedes definir un alias propio con genéricos `const` cuando quieras
-un tipo de dominio más compacto:
+También puedes definir un alias propio parametrizado con `meta` cuando
+quieras un tipo de dominio más compacto:
 
 ```verum
 /// Matriz M x N de T, forma conocida en tiempo de compilación.
-type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+type Matrix2D<M: meta USize{M > 0}, N: meta USize{N > 0}, T> is StaticMatrix<T, M, N>;
 ```
 
 ### Construcción {#construction}
@@ -69,7 +69,11 @@ antes de ejecutar código.
 mount core.math.linalg.{StaticMatrix};
 
 /// Multiplicación de matrices: (M x K) x (K x N) -> (M x N)
-fn matmul_static<const M: Int, const K: Int, const N: Int>(
+fn matmul_static<
+    M: meta USize{M > 0},
+    K: meta USize{K > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M, K>,
     b: &StaticMatrix<Float, K, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -96,17 +100,16 @@ internas incompatibles.
 
 ### Refinamiento sobre dimensiones de forma {#refinement-on-shape-dimensions}
 
-Añade un predicado de refinamiento al parámetro de dimensión cuando una
-operación solo tenga sentido para formas no vacías o cuadradas:
+Añade un predicado de refinamiento al parámetro de dimensión `meta USize`
+cuando una operación solo tenga sentido para formas no vacías o cuadradas:
 
 ```verum
 mount core.math.linalg.{StaticMatrix};
 
 /// Matriz cuadrada de tamaño estrictamente positivo N.
-type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
-    where N > 0;
+type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 
-fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
         sum += m.data[i][i];
@@ -121,7 +124,7 @@ fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
 mount core.math.linalg.{StaticMatrix, StaticVector};
 
 /// Sumar un vector fila de longitud N a cada fila de una matriz M x N.
-fn add_row_bias<const M: Int, const N: Int>(
+fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     a: &StaticMatrix<Float, M, N>,
     bias: &StaticVector<Float, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -135,8 +138,8 @@ fn add_row_bias<const M: Int, const N: Int>(
 }
 ```
 
-Como ambos parámetros comparten `const N: Int`, un vector de sesgo cuya
-longitud no coincida con el número de columnas de la matriz es rechazado en
+Como ambos parámetros comparten `N: meta USize{N > 0}`, un vector de sesgo
+cuya longitud no coincida con el número de columnas de la matriz es rechazado en
 tiempo de compilación.
 
 ### Concatenación con aritmética a nivel de tipos {#concatenation-with-type-level-arithmetic}
@@ -145,7 +148,11 @@ tiempo de compilación.
 mount core.math.linalg.{StaticMatrix};
 
 /// Apilar dos matrices por filas: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
+fn vstack<
+    M1: meta USize{M1 > 0},
+    M2: meta USize{M2 > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M1, N>,
     b: &StaticMatrix<Float, M2, N>,
 ) -> StaticMatrix<Float, M1 + M2, N> {
@@ -167,7 +174,7 @@ combinado de filas durante la monomorfización.
 
 ```verum
 /// Devuelve un vector de ceros de longitud N conocida en compilación.
-fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+fn zeros_vec<N: meta USize>() -> [Float; N] {
     [0.0; N]
 }
 
@@ -183,6 +190,7 @@ NumPy), `expand`, `cat` y `det` son funciones libres sobre `&DynTensor<T>`,
 y la comprobación de formas ocurre en tiempo de ejecución:
 
 ```verum
+mount core.base.result.Error;
 mount core.math.tensor.{DynTensor, matmul, add, cat};
 
 /// Multiplicación matricial comprobada sobre tensores 2D de forma dinámica.
@@ -208,8 +216,8 @@ fn combine_dyn(
 ```
 
 Construye un `DynTensor<Float>` a partir de datos planos con
-`DynTensor.from_slice(data, shape)` (requiere `using [ComputeDevice]`) o
-`DynTensor.zeros(shape)`.
+`DynTensor.from_slice(data, shape)` o asigna un tensor inicializado a ceros con
+`DynTensor.zeros(shape)` — ambos constructores requieren `using [ComputeDevice]`.
 
 ### Patrones habituales {#common-patterns}
 

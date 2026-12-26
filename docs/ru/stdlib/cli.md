@@ -7,7 +7,7 @@ status_detail: "Модульные тесты в интерпретаторе п
 slug: "/ru/docs/stdlib/cli"
 locale: "ru"
 canonicalId: "stdlib/cli"
-canonicalSha256: "80040f8c1fb4b387"
+canonicalSha256: "690e208b498297eb"
 ---
 
 # `core.cli` — декларативный фреймворк для CLI {#core-cli-declarative-cli-framework}
@@ -462,7 +462,7 @@ groff/troff с разделами `NAME`, `SYNOPSIS`, `DESCRIPTION`, `OPTIONS`,
 | Тип | Поля / Варианты | Примечания |
 | --- | --- | --- |
 | `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` или `verum`), `requires_cogs: List<Text>` (`requires-cogs` или `dependencies`), `extras: Map<Text, Text>`; конструктор `Frontmatter.empty()` | Плоское подмножество пар ключ/значение и массивов строк (не является общим парсером TOML) |
-| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; метод `to_text(&self) -> Text` | Возвращается при отсутствии маркеров, некорректных строках или дублирующихся ключах |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; метод `to_text(&self) -> Text` | Реализует `Display`, `Debug`, `PartialEq` и `Eq`; возвращается при отсутствии маркеров, некорректных строках или дублирующихся ключах |
 
 ## Интерактивный хост REPL (`core.cli.repl`) {#interactive-repl-host-core-cli-repl}
 

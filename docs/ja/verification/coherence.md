@@ -1,20 +1,20 @@
 ---
-title: "運用上のコヒーレンス（VVA-6 標準ライブラリ・プレビュー）"
+title: "運用上のコヒーレンス（VVA-6 標準ライブラリ・サーフェス）"
 sidebar_position: 20
-description: "Verum ドキュメント: 運用上のコヒーレンス（VVA-6 標準ライブラリ・プレビュー）。"
+description: "α-cert / ε-cert の運用上のコヒーレンスに向けた標準ライブラリキャリア、3 値の決定可能性判定、および検証レベル。"
 locale: "ja"
 canonicalId: "verification/coherence"
-canonicalSha256: "26eb6cd71c3339b1"
+canonicalSha256: "57d4b9c9585abee3"
 slug: "/ja/docs/verification/coherence"
 ---
 
-# 運用上のコヒーレンス（VVA-6 標準ライブラリ・プレビュー、M4.E） {#operational-coherence-vva-6-stdlib-preview-m4-e}
+# 運用上のコヒーレンス（VVA-6 標準ライブラリ・サーフェス） {#operational-coherence-vva-6-stdlib-surface}
 
-VVA Part B の **VVA-6** 章では、α-cert ⟺ ε-cert の対応関係（MSFS §10 および Diakrisis 18.T₁ / 18.T₂ / 18.T₃ における AC/OC 双対性）を決定するカーネル規則が要求されています。完全なカーネル規則はカーネル層でプレプリント待ち（preprint-blocked）となっていますが、**M4.E** では、その規則が着地した際に接続するための標準ライブラリ側のサーフェスを提供します。
+VVA Part B の **VVA-6** 章では、α-証明書（α-cert）と ε-証明書（ε-cert）を関連付ける運用上のコヒーレンス規律（MSFS §10 および Diakrisis 18.T₁ / 18.T₂ / 18.T₃ における AC/OC 双対性）が規定されています。完全なカーネルレベルの決定規則は未実装のままですが、標準ライブラリはユーザーコードと監査ウォーカーの双方が利用する型付きキャリアプロトコル、ラウンドトリップ証人表現、3 値の決定可能性判定、および検証レベルサーフェスを提供しています。
 
-## 3 段階の検証ラダー {#three-strategy-verify-ladder}
+## 検証ラダー上のコヒーレント戦略 {#coherent-strategies-on-the-verification-ladder}
 
-対応する `@verify(...)` 戦略はすでに Rust 側（`verum_ast::attr::VerificationMode`）に着地しており、今回 Verum 標準ライブラリ（`core/verify/level.vr::VerificationLevel`）にもミラーリングされました。
+3 つの運用コヒーレンス戦略は、コンパイラの AST（`verum_ast::attr::VerificationMode`）と標準ライブラリ（`core.verify.level.VerificationLevel`）で同一に定義されています。
 
 | 戦略 | ν | 振る舞い |
 |---|:-:|---|
@@ -22,16 +22,23 @@ VVA Part B の **VVA-6** 章では、α-cert ⟺ ε-cert の対応関係（MSFS 
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + 実行時 ε-モニター。トレース境界付き。≤ 5 分 |
 | `@verify(coherent)` | ω·2+5 | α/ε 双方向チェック（厳密）。単一指数時間。≤ 30 分 |
 
-M4.E 以前、標準ライブラリの `VerificationLevel` には 9 つの基本戦略しかなく、Coherent の 3 つ組は Rust 側にのみ存在していたため、標準ライブラリと Rust の間に乖離が生じていました。M4.E 以降では、両側が 12 個のバリアント（Runtime / Static / Fast / Formal / Proof / Thorough / Reliable / Certified / **CoherentStatic / CoherentRuntime / Coherent** / Synthesize）で一致しています。
+両側とも 12 個の検証レベルバリアントすべて（`Runtime`、`Static`、`Fast`、`Formal`、`Proof`、`Thorough`、`Reliable`、`Certified`、`CoherentStatic`、`CoherentRuntime`、`Coherent`、`Synthesize`）を公開しています。
 
-新しい述語 `requires_coherence_checker(level)` は、レベルが 3 つの Coherent バリアントのいずれかである場合にのみ `true` を返します。これは SMT ディスパッチ分岐 `verum_smt::coherence` によって使用され、標準ポートフォリオではなく運用上のコヒーレンスチェッカーへルーティングします。
+述語 `requires_coherence_checker(level)` は、`level` が 3 つの Coherent バリアントのいずれかである場合にのみ `true` を返します。これにより、検証ディスパッチ（`verum_smt::coherence`）は標準の SMT ポートフォリオとは別に運用コヒーレンスの証明義務をルーティングできます。
 
 ## `core/verify/coherence.vr` — 標準ライブラリ・サーフェス {#core-verify-coherence-vr-stdlib-surface}
 
-このモジュールは次の要素を提供します。
+`core.verify.coherence` モジュールは、ラウンドトリップ証人、判定分類器、双方向キャリアプロトコル、ヘルパー射影、および恒等参照インスタンスをエクスポートします。
 
 ```verum
 mount core.verify.coherence;
+
+// Diakrisis 108.T ラウンドトリップ恒等性
+// α → ε(α) → α(ε(α)) ≃ α および双対 ε → α(ε) → ε(α(ε)) ≃ ε の構成的証人。
+@derive(Clone)
+public type RoundTripWitness is
+    | Identity
+    | Explicit { alpha_tag: Text, epsilon_tag: Text };
 
 // α-cert ⟺ ε-cert 対応のための 3 値分類器。
 public type CoherenceVerdict is
@@ -39,11 +46,17 @@ public type CoherenceVerdict is
     | SemiDecidable { public bound: Text }
     | Undecidable { public reason: Text };
 
+public pure fn coherence_verdict_is_decidable(v: CoherenceVerdict) -> Bool;
+public pure fn coherence_verdict_tag(v: CoherenceVerdict) -> Text;
+
 public type CoherenceCert is protocol {
     fn theorem_identifier(&self) -> Text;
     fn articulation_witness(&self) -> &Articulation;
     fn enactment_witness(&self) -> &Enactment;
-    pure fn is_round_trip_id(&self) -> Bool;
+    pure fn round_trip_witness(&self) -> Maybe<RoundTripWitness>;
+    pure fn is_round_trip_id(&self) -> Bool {
+        self.round_trip_witness() is Maybe.Some(_)
+    }
     pure fn verdict(&self) -> CoherenceVerdict;
 };
 
@@ -54,27 +67,39 @@ public pure fn verify_alpha_epsilon_correspondence<C: CoherenceCert>(
 public pure fn cert_is_production_ready<C: CoherenceCert>(cert: &C) -> Bool;
 ```
 
+`CoherenceVerdict` は `PartialEq`、`Eq`、`Display`、および `Debug` も実装しています。
+
+### `RoundTripWitness` バリアント {#roundtripwitness-variants}
+
+* **`RoundTripWitness.Identity`** — α-cert と ε-cert が構成上一致する場合（たとえば自動誘導された `epsilon(α)` 具現化）の自明な構成的恒等証人。
+* **`RoundTripWitness.Explicit { alpha_tag, epsilon_tag }`** — ラウンドトリップ同値性を確立する分節化（articulation）タグと具現化（enactment）タグのペアを保持する明示的証人。
+
 ### `CoherenceVerdict` バリアント {#coherenceverdict-variants}
 
-* **`Decidable`** — 有限公理化された定理。Diakrisis 18.T₂ に従い、α/ε の双方が単一指数時間で停止します。コーパスの `audit-reports/round-trip.json` が「本番利用可能（ready for production）」な行に期待する判定です。
-* **`SemiDecidable { bound }`** — 半決定手続きは存在するが、一様な停止境界がない状態。典型的なケースは、フレームワークの公理化が到達不可能基数にまたがる場合（Lurie HTT、Schreiber DCCT）です。`bound` は半決定手続きの形状を説明する引用テキストです。
-* **`Undecidable { reason }`** — 一般には α-cert / ε-cert 対応が決定不能である状態。典型的なケースは、ゲージ同値チェッカーが co-RE となる分類スタック認識の MSFS 定理です。
+* **`CoherenceVerdict.Decidable`** — 有限公理化された定理。Diakrisis 18.T₂ に従い、α/ε の双方が単一指数時間で停止します。本番利用可能なコヒーレンス行に期待される判定です。
+* **`CoherenceVerdict.SemiDecidable { bound }`** — 一様な停止境界を持たない半決定手続きが存在する状態（例：Lurie HTT や Schreiber DCCT のように到達不可能基数にまたがるフレームワークの公理化）。`bound` は半決定手続きの形状を説明する引用テキストを保持します。
+* **`CoherenceVerdict.Undecidable { reason }`** — 一般には α-cert / ε-cert 対応が決定不能である状態（例：ゲージ同値性チェックが co-RE となる分類スタック認識の MSFS 定理）。
+
+`coherence_verdict_is_decidable` は `CoherenceVerdict.Decidable` の場合にのみ `true` を返します。`coherence_verdict_tag` は構造化監査出力向けに `"Decidable"`、`"SemiDecidable"`、または `"Undecidable"` をレンダリングします。
 
 ### `CoherenceCert` アクセサ {#coherencecert-accessors}
 
-各アクセサは証明書を借用します。その分節化（articulation）および具現化（enactment）への参照は、その借用に紐づいたままとなります。具象証明書と借用された `dyn CoherenceCert` のいずれも分類をサポートします。実装では `is_round_trip_id` と `verdict` を純粋（pure）に保つ必要があります。1 つ目の検証関数は証明書が宣言した判定を返します。本番準備完了のチェックでは、ラウンドトリップ恒等性と決定可能な判定の双方が必要です。
+各アクセサは証明書を借用し、その分節化（articulation）および具現化（enactment）への参照はその借用に紐づいたままとなります。具象証明書と借用された `dyn CoherenceCert` 値のいずれも分類をサポートします。実装では `round_trip_witness`、`is_round_trip_id`、および `verdict` を純粋（pure）に保つ必要があります。
+
+`verify_alpha_epsilon_correspondence` は証明書が宣言した判定を返し、`cert_is_production_ready` はラウンドトリップ証人の存在（`is_round_trip_id()`）と `CoherenceVerdict.Decidable` 判定の双方を要求します。
 
 | アクセサ | 戻り値 | 証明対象 |
 |---|---|---|
 | `theorem_identifier()` | `Text` | 証明済み定理の安定識別子（監査ウォーカーが相互参照に使用） |
 | `articulation_witness()` | `&Articulation` | AC 側の α-cert 射影（フレームワーク + 引用） |
 | `enactment_witness()` | `&Enactment` | DC 側の ε-cert 射影（推論された α + ε） |
-| `is_round_trip_id()` | `Bool` | `α(ε(α)) ≃ α` かつ `ε(α(ε)) ≃ ε` のときのみ `true`（Diakrisis 16.T₁₀ + 108.T） |
+| `round_trip_witness()` | `Maybe<RoundTripWitness>` | `α(ε(α)) ≃ α` および `ε(α(ε)) ≃ ε` の構成的証人。ラウンドトリップ証人が確立されていない場合は `Maybe.None` |
+| `is_round_trip_id()` | `Bool` | 導出クエリ：`round_trip_witness()` が `Maybe.Some(_)` のときのみ `true` |
 | `verdict()` | `CoherenceVerdict` | 3 値の決定可能性分類 |
 
 ## 具象リファレンスインスタンス {#concrete-reference-instance}
 
-`IdentityCoherenceCert` は、自明にコヒーレントな恒等ケース — すなわち α-cert と ε-cert が同一である定理（例：VVA §11.3 に従い ε が自動誘導された `epsilon(α)` であり、`α(epsilon(α)) = α` が Diakrisis 108.T の自動誘導ラウンドトリップとなる定理）向けのドロップイン・インスタンスです。
+`IdentityCoherenceCert` は、自明にコヒーレントな恒等ケース — すなわち α-cert と ε-cert が一致する定理（例：VVA §11.3 に従い ε が自動誘導された `epsilon(α)` であり、`α(epsilon(α)) = α` が Diakrisis 108.T の自動誘導ラウンドトリップとなる定理）向けのドロップイン・インスタンスです。
 
 ```verum
 public fn identity_coherence_cert(
@@ -84,21 +109,22 @@ public fn identity_coherence_cert(
 ) -> IdentityCoherenceCert;
 ```
 
-このインスタンスは常に `is_round_trip_id() == true` および `verdict() == Decidable` を報告します — Diakrisis 18.T₂ により、自動誘導された具現化は有限公理化されているためです。
+`IdentityCoherenceCert` は、`round_trip_witness()` から `Maybe.Some(RoundTripWitness.Identity)`、`is_round_trip_id()` から `true`、`verdict()` から `CoherenceVerdict.Decidable` を返します。
 
-## アーキテクチャノート — カーネル規則のドッキング {#architectural-note-kernel-rule-docking}
+## 監査ウォーカーとカーネル規則の境界 {#audit-walker-and-kernel-rule-boundary}
 
-M4.E 以前は、MSFS / Diakrisis コーパス内の対応する `@verify(coherent)` マーカーは `verum audit --coherent` を通じてディスパッチされ、すべての行に対して `Status::Pending` を報告していました — 標準ライブラリのキャリアより先に監査サーフェスが出荷されていたためです。M4.E 以降は以下の状態になっています。
+`verum audit --coherent`（および `--format json`）は、プロジェクト宣言をスキャンして `@verify(coherent)`、`@verify(coherent_static)`、および `@verify(coherent_runtime)` アノテーションを探索します。カーネルレベルの双方向対応規則が未実装である間、監査ウォーカーは一致する各宣言を `"status": "Pending"` として一覧表示します。
 
-1. キャリアプロトコルが整備されています。
-2. ユーザーコードから具象インスタンスを構築できます。
-3. カーネル規則が着地した際、監査ウォーカーは決定可能性を適切に分類できるようになります。
+```bash
+verum audit --coherent
+verum audit --coherent --format json
+```
 
-VVA-6 の完全なカーネル規則が着地すると（プレプリント依存）、純粋関数 `verify_alpha_epsilon_correspondence` はカーネルによって再チェックされる判断となります。規則導入前は監査ウォーカーがディスパッチ対象とする標準ライブラリ形状のサーフェスであり、規則導入後も同じ関数のまま、すべての呼び出し箇所でカーネル再チェックが行われるようになります。
+現在ユーザーコードは `core.verify.coherence` を通じて具象の `CoherenceCert` インスタンスを構築でき、`verify_alpha_epsilon_correspondence` はカーネルによって再チェックされる対応検査が接続するための安定した呼び出しシグネチャを提供します。
 
-## `core/verify/level.vr` — 拡張された VerificationLevel {#core-verify-level-vr-extended-verificationlevel}
+## `core/verify/level.vr` — `VerificationLevel` {#core-verify-level-vr-verificationlevel}
 
-Verum 標準ライブラリの `VerificationLevel` 列挙型は、M4.E において 9 個から 12 個のバリアントに拡張されました。
+`core.verify.level.VerificationLevel` は 12 個の検証戦略すべてを単調な ν-順序数順で公開しています。
 
 ```verum
 public type VerificationLevel is
@@ -110,13 +136,13 @@ public type VerificationLevel is
     | Thorough         // ν = ω·2
     | Reliable         // ν = ω·2+1
     | Certified        // ν = ω·2+2
-    | CoherentStatic   // ν = ω·2+3  (M4.E で新規追加)
-    | CoherentRuntime  // ν = ω·2+4  (M4.E で新規追加)
-    | Coherent         // ν = ω·2+5  (M4.E で新規追加)
+    | CoherentStatic   // ν = ω·2+3
+    | CoherentRuntime  // ν = ω·2+4
+    | Coherent         // ν = ω·2+5
     | Synthesize;      // ν ≤ ω·3+1
 ```
 
-`level.vr` 内のすべての `match` ブロック（`parse_level`、`to_annotation`、`nu_omega_coeff`、`nu_finite_offset`、`emits_certificate`）は網羅性を再検証済みです。新しい述語 `requires_coherence_checker` は、3 つの Coherent バリアントに対して `true` を返します。
+`core/verify/level.vr` 内のすべての射影ヘルパー（`parse_level`、`to_annotation`、`nu_omega_coeff`、`nu_finite_offset`、`nu_render`、`requires_smt`、`allows_runtime_fallback`、`emits_certificate`、`requires_coherence_checker`、および `is_stricter_than`）が 12 個すべてのバリアントを処理します。
 
 ```verum
 public fn requires_coherence_checker(level: VerificationLevel) -> Bool {
@@ -129,11 +155,14 @@ public fn requires_coherence_checker(level: VerificationLevel) -> Bool {
 }
 ```
 
-`emits_certificate` も更新され、`Coherent` は `true`（`CoherenceCert` を出力する）を報告し、`CoherentStatic` / `CoherentRuntime` は `false`（SMT 判定 / トレース境界のみ）を報告するようになりました。
+`emits_certificate` では次のようになります。
+
+* `VerificationLevel.Coherent` は `true` を返します（`CoherenceCert` 双方向証人を出力）。
+* `VerificationLevel.CoherentStatic` と `VerificationLevel.CoherentRuntime` は `false` を返します（記号的 SMT 判定または実行時トレース境界付き監視のみ）。
 
 ## 関連サーフェス {#related-surfaces}
 
-* **[段階的検証](./gradual-verification.md)** — 9 段階の戦略ラダーの完全なリファレンス（現在 Coherent バリアントにより 12 段階へ拡張）。
-* **[`verum audit --coherent`](./actic-dual)** — 運用上のコヒーレンス監査ウォーカー（`CoherenceCert` のコンシューマー）。
-* **[AC/OC 双対層](./actic-dual)** — 双方向証人の基盤となる `core.action.*` の Articulation / Enactment キャリア。
-* **[MSFS 座標](./msfs-coord)** — Coherent 検証レベルを持つ定理に対する `(Framework, ν, τ)` 射影。
+* **[段階的検証](./gradual-verification.md)** — Coherent バリアントを含む完全な検証戦略ラダー。
+* **[監査プロトコル](../architecture-types/audit-protocol.md)** — `verum audit --coherent` を含む `verum audit` ゲートのカタログ。
+* **[AC/OC 双対層](./actic-dual.md)** — 双方向証人の基盤となる `core.action.*` の Articulation / Enactment キャリア。
+* **[MSFS 座標](./msfs-coord.md)** — Coherent 検証レベルを持つ定理に対する `(Framework, ν, τ)` 射影。

@@ -3,7 +3,7 @@ title: "Ajouter `@verify(formal)` à une fonction existante"
 description: "Faire monter une fonction ordinaire le long de l'échelle de vérification."
 locale: "fr"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "642fb694b3cd98a3"
+canonicalSha256: "48523f2f151a94aa"
 slug: "/fr/docs/cookbook/adding-verification"
 ---
 
@@ -97,18 +97,23 @@ Trois ingrédients :
 - **`decreases`** décroît strictement à chaque itération — prouve la terminaison.
 - L'invariant + la condition de sortie de boucle `!(i < n)` impliquent la postcondition.
 
-### Passer au portefeuille de solveurs {#graduating-to-portfolio}
+### Passer à la vérification approfondie et inter-solveurs {#graduating-to-thorough-and-cross-solver-verification}
 
-Pour le 1 % critique de votre code :
+Pour le 1 % critique de votre code, passez au-delà de `@verify(formal)` :
 
 ```verum
 @verify(thorough)
+fn invariant_heavy_function(...) -> ... { ... }
+
+@verify(reliable)
 fn critical_security_function(...) -> ... { ... }
 ```
 
-Exécute plusieurs adaptateurs de solveurs en parallèle et confirme qu'ils concordent. Coût de
-compilation ~2× sur cette seule fonction. Désaccord → échec en CI avec diagnostics
-détaillés.
+- **`@verify(thorough)`** associe une vérification SMT complète à un contrôle
+  plus approfondi des invariants de boucles et de types.
+- **`@verify(reliable)`** vérifie l'obligation sur plusieurs adaptateurs de
+  solveurs et exige qu'ils concordent ; tout désaccord fait échouer la
+  vérification avec des diagnostics.
 
 ### En cas d'échec SMT {#when-smt-fails}
 
@@ -121,10 +126,10 @@ non-linéarité ou prédicat que le solveur ne parvient pas à décomposer.
   la preuve.
 - Déplacez un prédicat complexe dans une fonction nommée et réfléchie que le solveur
   puisse réutiliser.
-- Passez à `@verify(thorough)` — met en concurrence les adaptateurs de solveurs disponibles
-  et la recherche de preuves par tactiques en parallèle ; différents adaptateurs gèrent
-  l'arithmétique non linéaire et les chaînes avec des forces différentes, de sorte que la
-  mise en concurrence débloque souvent les buts difficiles.
+- Passez à `@verify(thorough)` (vérification formelle + vérification complète
+  des invariants) ou à `@verify(reliable)` (accord inter-solveurs), ou
+  fournissez des indications `lemma` explicites et des preuves par tactiques
+  via `@verify(proof)`.
 - Bornez les quantificateurs : `forall x: Int. P(x)` → `forall x in 0..n. P(x)`.
 
 **« Counter-example: … »** : le solveur a trouvé une entrée qui viole
@@ -145,11 +150,14 @@ le contrat.
 Commencez strict, relâchez si nécessaire :
 
 ```
-@verify(runtime)      →   prototype ; assertions uniquement
-@verify(static)       →   par défaut ; gratuit
-@verify(formal)       →   annotez les invariants ; la couche SMT prouve
-@verify(thorough)     →   critique pour la sûreté ; plusieurs adaptateurs
-@verify(certified)    →   niveau noyau ; terme de preuve requis
+@verify(runtime)      →   prototype ; assertions à l'exécution uniquement
+@verify(static)       →   par défaut ; analyse conservatrice de flux de données
+@verify(fast)         →   SMT borné
+@verify(formal)       →   portefeuille SMT complet
+@verify(proof)        →   preuve utilisateur par tactiques
+@verify(thorough)     →   formel + invariants complets
+@verify(reliable)     →   accord inter-solveurs
+@verify(certified)    →   certificat de preuve revérifié par le noyau
 ```
 
 Et continuez à faire descendre les éléments dans la liste à mesure que le code mûrit.

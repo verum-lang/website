@@ -4,522 +4,455 @@ title: タクティク DSL
 description: "Verum ドキュメント: タクティク DSL。"
 locale: "ja"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "2625c56638b7ed1a"
+canonicalSha256: "aee81c500cf093cf"
 slug: "/ja/docs/verification/tactic-dsl"
 ---
 
 # タクティク DSL {#tactic-dsl}
 
-> タクティクとは、証明ゴールを受け取り、カーネル項 — または 0 個以上のより小さなゴール — を生成する小さなプログラムです。Verum のタクティク DSL はファーストクラスかつリフレクティブです。タクティクは Verum 自身で（`@tactic meta fn` として）記述され、ゴールをイントロスペクション可能なデータとして扱い、カーネルが検証する `CoreTerm` 値を出力します。
+> タクティク（tactic）とは、証明ゴールを変換または閉じるための構造化された証明戦略です。Verum のタクティク DSL は `tactic` キーワードによって文法に直接組み込まれており、代数的コンビネータ層を通じて合成され、`core.proof.tactics` 配下の 8 つのトピック別モジュールにわたる 56 個の標準ライブラリタクティクを備えています。
 
-[証明](./proofs.md) で説明されている組み込みタクティクは DSL の核にすぎません。ユーザーが書けるものは、標準ライブラリでも書けるのです。このページはカスタムタクティクの作成者 — ライブラリ開発者、フレームワーク統合担当者、および標準セットに含まれない証明パターンを必要とするすべての人 — を対象としています。
+[証明](./proofs.md)で説明されている組み込みタクティクは DSL のプリミティブを構成します。ユーザーライブラリおよび標準ライブラリは、まったく同じ表層の上により高レベルな戦略を構築します。このページでは、カスタム `tactic` 宣言、証明状態の型、コンビネータ代数、メタプログラミングプリミティブ、および標準ライブラリの構成を解説します。
 
-:::note
-タクティク DSL は複数の粒度で合成可能です。表層のタクティク式（`auto; simp`）、再利用可能な名前付きタクティクのための `@tactic` 宣言、そしてゴールの形状を検査・操作するメタプログラムされたタクティクのための `@tactic meta fn` があります。quote/unquote の往復変換は命題項および一階項に対して構造的に強制されており、依存型（Π/Σ/Path）項に対するより豊かなクォート機能はその自然な拡張となります。
+:::note{title="表層構文と信頼境界"}
+カスタムタクティクは属性としてではなく、`tactic` キーワード（`tactic name(...) { ... }`）で宣言します。組み込み、標準ライブラリ、ユーザー作成を問わず、すべてのタクティクは Verum の信頼計算基盤（TCB）の外部に位置します。タクティクが構築した証明項はいずれも `verum_kernel` によって再検査され、SMT バックエンドのタクティクも引き続きソルバの信頼境界に従います（`replay_smt_cert` は不透明なソルバトレースをカーネル導出として受理するのではなく、`Err(KernelError.UnsupportedSmtCertificate)` を返します）。
 :::
 
 ---
 
 ## 1. 実行モデル {#1-the-execution-model}
 
-タクティクは**ステージ 1** — メタプログラミングステージ — で実行されます。型チェッカーが定理の文をエラボレートした後、カーネルが証明項を検証する前の `verum verify` の証明探索フェーズ中に実行されます。
+タクティクは、型チェッカーが定理の文をエラボレートした後、証明項を検証する前の `verum verify` の証明探索フェーズ中に実行されます。
 
 ```mermaid
 flowchart LR
-    A["定理文<br/>エラボレート済み AST"] --> B["証明探索オーケストレータ"]
-    B --> C["タクティク DSL ランタイム"]
-    C --> D{"タクティク出力"}
-    D -->|1つのサブゴール| B
-    D -->|複数のサブゴール| B
-    D -->|解消済み| E["CoreTerm 値"]
-    E --> F["カーネル検証"]
-    F --> G["定理の受理"]
+    A["定理文<br/>エラボレート済み AST"] --> B["タクティクパーサ<br/>TacticExpr"]
+    B --> C["compile_tactic +<br/>tactic_laws::normalize"]
+    C --> D["TacticCombinator<br/>エグゼキュータ"]
+    D -->|サブゴール| D
+    D -->|証明項| E["カーネル検証"]
+    E --> F["定理の検査完了"]
 ```
 
-タクティクランタイムは各タクティクに以下を供給します。
+表層のタクティク式（`grammar/verum.ebnf` の `tactic_expr`）は `verum_smt::user_tactic::TacticExpr` にパースされ、`compile_tactic` を通じて内部の `TacticCombinator` 木へとコンパイルされ、実行前に `verum_smt::tactic_laws::normalize()` によって正規化されます。
 
-- **Goal.** 現在の証明義務: `Proposition` と `Hypothesis` 仮定のリスト。
-- **Context.** スコープ情報 — スコープ内の型パラメータ、利用可能なリフレクト済み述語、列挙可能なフレームワーク公理。
-- **Cache.** すでに証明されたサブゴールのメモテーブル（この証明探索にスコープ限定）。
+Verum の標準ライブラリレベル（`core.math.tactics`）では、タクティクの実行は `ProofState` と `TacticResult` を通じてモデル化されます。
 
-タクティクは次の4つの結果のいずれかを返します。
-
-| 結果 | セマンティクス |
-|---------------|----------------------------------------------------------------|
-| `Closed(ct)` | タクティクが証明を発見しました。`ct` はカーネルが検証する `CoreTerm` です。 |
-| `Subgoals(g)` | タクティクがゴールを 0 個以上のサブゴールに分解しました。 |
-| `Unknown` | タクティクはこのゴールに適用できません。次のものを試行します。 |
-| `Failed(r)` | タクティクは適用可能ですが続行できません。`r` は診断情報です。 |
+| バリアント | セマンティクス |
+|---|---|
+| `TacticResult.Success { remaining_goals }` | タクティクが成功しました。`remaining_goals` リストが空であれば証明が閉じ、非空のエントリは未解決のサブゴールを表します。 |
+| `TacticResult.Failure { reason }` | タクティクがゴールを閉じることも進めることもできませんでした。`reason` が診断テキストを保持します。 |
 
 ---
 
 ## 2. タクティクの記述 {#2-writing-a-tactic}
 
+### 2.1 宣言構文 {#2-1-declaration-grammar}
+
+カスタムタクティクは `tactic` キーワード（`grammar/verum.ebnf` の `tactic_decl`）で宣言します。
+
 ```verum
-@tactic
-meta fn my_tactic(goal: &Goal) -> TacticResult {
-    // イントロスペクションを行い、Subgoals または Closed を出力する
+tactic name<T: Bound>(param: Type = default) {
+    // let 束縛、if/else、match、fail(...)、およびタクティク式
 }
 ```
 
-`meta fn` は関数をステージ 1 のメタプログラムとしてマークします。`@tactic` はそれを証明探索オーケストレータに登録し、`proof by my_tactic` で名前により参照できるようにします。
-
-### 2.1 ゴールのイントロスペクション {#2-1-goal-introspection}
-
-`Goal` には3つのアクセサがあります。
+パラメータには、タクティク DSL の種類（`Expr`、`Type`、`Tactic`、`Hypothesis`、`Int`、`Prop`）と、任意の具象 Verum 型（`Float`、`Text`、`List<Expr>`、`Maybe<TacticProp>` など）の双方を指定でき、オプションのデフォルト値を設定できます。
 
 ```verum
-// Source: `core/math/tactics.vr`.
-public type Goal is {
-    /// 証明すべき命題
-    proposition: TacticProp,
-    /// スコープ内のローカル仮定（名前をキーとする）
-    hypotheses:  List<Hypothesis>,
-    /// 対話モードで使用されるオプションの表示ヒント
-    label:       Maybe<Text>,
-};
+tactic trivial_close() {
+    first {
+        refl;
+        assumption;
+        simp
+    }
+}
 
-public type Hypothesis is { name: Text, hyp: TacticProp };
+tactic rewrite_then_smt(eq: Expr) {
+    rewrite(eq);
+    try { simp } else { skip };
+    smt
+}
+```
 
+パラメータ化された多相タクティクは、型パラメータに境界を課し、他の名前付きタクティクを合成できます。
+
+```verum
+tactic category_law<C: Category>() {
+    repeat {
+        first {
+            rewrite(C.assoc);
+            rewrite(C.id_left);
+            rewrite(C.id_right);
+        }
+    };
+    simp
+}
+```
+
+定理の証明ブロック内部では、カスタムタクティクを名前（必要に応じて型引数と括弧を付加）で呼び出します。
+
+```verum
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_law()
+}
+```
+
+### 2.2 証明状態とゴール型（`core.math.tactics`） {#2-2-proof-state-and-goal-types-core-math-tactics}
+
+標準ライブラリは `core/math/tactics.vr` において証明状態のデータモデルを公開しています。
+
+```verum
+// Source: `core/math/tactics.vr`
 public type TacticProp is (Int);
 
 public type TacticResult is
     | Success { remaining_goals: List<TacticProp> }
     | Failure { reason: Text };
+
+public type Hypothesis is {
+    name: Text,
+    hyp:  TacticProp,
+};
+
+public type Goal is {
+    proposition: TacticProp,
+    hypotheses:  List<Hypothesis>,
+    label:       Maybe<Text>,
+};
+
+public type ProofState is {
+    goals:       List<Goal>,
+    focus_depth: Int,
+    dirty:       Bool,
+};
+
+public type ProofContext is {
+    module_path: Text,
+    verbosity:   Int,
+    auto_smt:    Bool,
+};
 ```
 
-:::caution{title="このブロックはすべてのフィールドでライブラリと一致していませんでした"}
-以前は `prop: Proposition`、`hyps: List<Hypothesis>`、および `scope: ScopeInfo` と書かれていました。宣言されている名前は `proposition`、`hypotheses`、`label` です。宣言されている型は `TacticProp`（下記で説明する豊かな `Proposition` 直和型ではなく `Int` 上のニュータイプ）であり、**`ScopeInfo` はどこにも宣言されていません** — `core/` にもこのページにも存在しないため、ブロックをコピーした読者は存在しない型を参照するフィールドを抱えることになっていました。`Hypothesis` も同様に3つではなく2つのフィールド（`name`、`hyp`）を持ち、`HypSource` は存在しません。
+`core.math.tactics` のヘルパー関数は `ProofState` を直接操作します。
 
-次のブロックに示す `Proposition` 直和型は、現在 `Goal` が保持している型ではなく、より豊かな命題ビューの**設計スケッチ**です。DSL が目指している形状として読んでください。現在タクティクが受け取るのは `TacticProp` です。
-:::
+- `new_proof_state(goals: List<TacticProp>) -> ProofState` — トップレベル命題から初期証明状態を構築します。
+- `apply_tactic(state: ProofState, tactic_fn: fn(ProofState) -> TacticResult) -> TacticResult` — 状態変換を行うタクティク関数を適用します。
+- `all_solved(state: ProofState) -> Bool` — `state.goals` が空のときに `true` を返します。
+- `push_hypothesis(state: ProofState, name: Text, hyp: TacticProp) -> ProofState` — フォーカス中のゴールにローカル仮定を先頭追加します。
+- `close_goal(state: ProofState) -> ProofState` — ゴール解消後にフォーカス中のゴールを取り除きます。
 
-`Proposition` は `CoreTerm` 上の判別可能なビューです。
+### 2.3 タクティクブロック内の制御フロー {#2-3-control-flow-inside-tactic-blocks}
 
-```verum
-public type Proposition is
-    | Eq(Proposition, Proposition)         // 命題的等価性
-    | And(List<Proposition>)
-    | Or(List<Proposition>)
-    | Imp(Proposition, Proposition)
-    | ForAll(Text, Ty, Proposition)
-    | Exists(Text, Ty, Proposition)
-    | Atomic(CoreTerm);                    // エスケープハッチ
-```
-
-`@quote` は Verum 式を `CoreTerm` へとリフトします。
+タクティクブロック本体（`grammar/verum.ebnf` の `tactic_stmt`）は、ローカルの `let` 束縛、`if`/`else` 連鎖、`match` ディスパッチ、および明示的な `fail(expr)` 終了をサポートします。
 
 ```verum
-@tactic
-meta fn refl_if_identical(goal: &Goal) -> TacticResult {
-    match goal.prop {
-        Eq(lhs, rhs) if prop_eq(lhs, rhs) => {
-            TacticResult.Closed(quote { refl(?{goal.ty}) })
-        }
-        _ => TacticResult.Unknown
+tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
+    let candidates = @llm_oracle(goal);
+    let best = sample_above(candidates, confidence);
+    match best {
+        Maybe.Some(proof_term) => {
+            apply(proof_term);
+            all_goals {
+                try { smt } else {
+                    fail("oracle candidate rejected by SMT backend")
+                }
+            }
+        },
+        Maybe.None => fail(f"oracle confidence below threshold ({confidence})"),
     }
 }
 ```
 
-`quote { expr }` は `?{…}` 補間を置換した `expr` を表す `CoreTerm` を構築します。`prop_eq` は命題上の構造的等価性を判定する標準ライブラリヘルパーです。
+### 2.4 合成とコンビネータ {#2-4-composition-and-combinators}
 
-### 2.2 サブゴールの出力 {#2-2-subgoal-emission}
-
-構造的タクティクはゴールを分解します。
+タクティクは `grammar/verum.ebnf`（`tactic_expr`）で定義されたブロック形式およびリスト形式のコンビネータで合成されます。
 
 ```verum
-@tactic
-meta fn split_conjunction(goal: &Goal) -> TacticResult {
-    match goal.prop {
-        And(conjuncts) => {
-            let subgoals = conjuncts.iter().map(|p| Goal {
-                prop: p.clone(),
-                hyps: goal.hyps.clone(),
-                scope: goal.scope.clone(),
-            }).collect();
-            TacticResult.Subgoals(subgoals)
-        }
-        _ => TacticResult.Unknown
-    }
-}
+// 候補を順に試し、最初に成功したものを採用する（ブロック形式では `;` を使用）。
+proof by first { refl; assumption; simp; smt }
+
+// リスト形式では角括弧内で `,` を使用する。
+proof by first [refl, assumption, simp, smt]
+
+// 逐次合成: 1番目を適用し、その結果生じたサブゴールに2番目を適用する。
+proof by split; auto
+
+// 明示的なフォールバック付きで試行する。
+proof by try { ring } else { smt }
+
+// 不動点に達するまで繰り返すか、N 回の反復上限を指定する。
+proof by repeat { simp }
+proof by repeat(5) { simp }
+
+// 残っているすべての未解決ゴールに適用するか、0 始まりの単一ゴールにフォーカスする。
+proof by all_goals { auto }
+proof by focus(0) { assumption }
 ```
-
-サブゴールリストはオーケストレータによって消費され、各サブゴールは残りのタクティクスクリプトによって証明されます。
-
-### 2.3 合成 {#2-3-composition}
-
-タクティクはコンビネータを介して合成されます。
-
-```verum
-// 各タクティクを順に試し、最初に成功したものを採用する。
-proof by first(refl_if_identical, split_conjunction, smt)
-
-// 1番目を適用し、その結果生じた各サブゴールに2番目を適用する。
-proof by split_conjunction; auto
-
-// それ以上進まなくなるまで適用する。
-proof by repeat(split_conjunction)
-
-// 最大 N 回まで適用する。
-proof by repeat(n: 5, simp)
-```
-
-コンビネータ自体もタクティクです。組み込みのセット（[証明](./proofs.md) §"Combinators" を参照）は拡張できます。
-
-### 2.4 書き換え {#2-4-rewriting}
-
-書き換えタクティクは補題を左から右への書き換えとして適用します。
-
-```verum
-@tactic
-meta fn rewrite_with(goal: &Goal, lemma_name: &Text) -> TacticResult {
-    // 補題の文を検索する。
-    let lemma_prop = goal.scope.lookup_lemma(lemma_name)?;
-    // 等式 l == r であることを期待する。
-    let (lhs, rhs) = match lemma_prop {
-        ForAll(_, _, Eq(l, r)) => (l, r),
-        Eq(l, r) => (l, r),
-        _ => return TacticResult.Failed("lemma_name is not an equality"),
-    };
-    // ゴール内の lhs の出現箇所を見つけ、rhs に置換する。
-    let rewritten = goal.prop.replace(lhs, rhs);
-    if rewritten == goal.prop {
-        TacticResult.Unknown   // 書き換えるものがない
-    } else {
-        TacticResult.Subgoals([Goal { prop: rewritten, ..goal.clone() }])
-    }
-}
-```
-
-Verum の組み込み `rewrite` はこのパターンの特殊化であり、ユーザー定義の変種（一方向、深さ制限付き、条件付き）も同じレシピに従います。
 
 ---
 
 ## 3. タクティクコンビネータ: 代数構造 {#3-tactic-combinators-the-algebra}
 
-オーケストレータはタクティクを小さな代数を備えた `Tactic` 型の値として扱います。
+内部的には、`compile_tactic` は表層のタクティク式を `TacticCombinator` 木（`Single`、`AndThen`、`OrElse`、`Repeat`、`TryFor`、`WithParams`、`IfThenElse`、`ParOr`）へとローワリングします。
 
-```text
-Tactic ::= atomic        -- 任意の @tactic meta fn
-        |  Tactic ; Tactic     -- 逐次合成（sequence）
-        |  Tactic | Tactic     -- 選択（choice、最初の成功が優先）
-        |  repeat(Tactic)
-        |  try(Tactic)         -- 決して失敗しない; Failed 時に Unknown
-        |  all(Tactic)         -- すべてのサブゴールに適用
-        |  first(ts: List<Tactic>)
-        |  then(Tactic, Tactic)
-        |  orelse(Tactic, Tactic)  -- Failed → 2番目を試行
-        |  fail(msg: Text)     -- 決して成功しない
-```
+12 個の意味論的法則がこれらのコンビネータを規定しています。完全な一覧は[タクティクカタログ](/ja/docs/tooling/tactic-catalogue#the-12-algebraic-laws)にあり、`crates/verum_smt/src/tactic_laws.rs` によって裏付けられています。これは簡約器、`verum tactic laws` CLI、および `verum_verification::tactic_combinator` のすべてが参照する単一の信頼情報源です。
 
-12個の意味論的法則が成り立ちます。これらは [タクティクカタログ](/ja/docs/tooling/tactic-catalogue#the-12-algebraic-laws) に一括記載されており、これは `crates/verum_smt/src/tactic_laws.rs` から生成されます — 簡約器、`verum tactic laws` CLI、および `verum_verification::tactic_combinator` のすべてが参照する単一の信頼できる情報源（single source of truth）です。
+特に重要な 2 つの代数的単位元があります。
 
-ここでタクティクを読む際に重要な点が2つあります。
+- 逐次合成（`;`）の単位元は **`skip`** です（`Simplify` の 0 回反復: 効果なしで成功します）。
+- 選択（`|`）の単位元は **`fail`** です（`Single(Custom("fail"))`: 常に失敗します）。
 
-- 単位元は `ok` ではなく **`skip`** です。`skip` は恒等簡約の 0 回反復です。
-- 逐次合成と `orelse` はそれぞれモノイドを形成します。`;` は単位元 `skip`、`||` は単位元 `fail` を持ちます。これによりオーケストレータは共通プレフィックスの括り出しと選択チェーンの平坦化を行えます。
-
-`tactic_laws::normalize()` は `SIMPLIFIER_APPLIES` 内のすべての法則を適用する不動点書き換えであり、すべてのユーザータクティクはコンパイル時にこれを通じて正規化されます — そのため、実際に実行されるのはあなたが書いたままの形ではなく正規形です。
+逐次合成 `(; , skip)` と選択 `(| , fail)` はそれぞれモノイドを形成するため、証明の意味論を変えることなく正準な正規化が可能になります。
 
 ---
 
-## 4. 標準ライブラリタクティク {#4-stdlib-tactics}
+## 4. 代数的法則と正規化 {#4-algebraic-laws-and-normalization}
 
-標準ライブラリには複数のタクティクファミリーが同梱されています。すべて `core.proof.tactics` にあります。
+`verum_smt::tactic_laws::normalize()` は、`compile_tactic` のすべての `Ok` 出力に対して呼び出される不動点簡約器です。コンパイル済みタクティクがエグゼキュータに到達する時点では、右結合化と単位元除去はすでに完了しています。
 
-| ファミリー | ファイル | 目的 |
-|-----------------------|------------------------------|----------------------------------------------|
-| `basic` | `basic.vr` | refl、assumption、intro、split、left、right。 |
-| `decision` | `decision.vr` | auto、smt、omega、ring、field、simp、blast。 |
-| `structural` | `structural.vr` | exists、witness、case、induction。 |
-| `cubical` | `cubical.vr` | transport、path、glue、hcomp。 |
-| `combinators` | `combinators.vr` | first、repeat、try、all、fail、orelse。 |
-| `scaffolding` | `scaffolding.vr` | have、show、suffices、let、obtain、calc。 |
-| `unfolding` | `unfolding.vr` | rewrite、unfold、reduce。 |
+### 4.1 基本書換え法則 {#4-1-core-rewrite-laws}
 
-各ファイルは独立してレビュー可能です。ユーザー作成のタクティクはユーザーの cog に配置され、「標準」とするに値するタクティクは標準ライブラリ RFC プロセスを経ます。
+| 法則 | 言明 |
+|---|---|
+| L1 AndThen 左単位元 | `skip ; t ≡ t` |
+| L2 AndThen 右単位元 | `t ; skip ≡ t` |
+| L3 AndThen 結合律 | `(a ; b) ; c ≡ a ; (b ; c)`（右結合の正準形） |
+| L4 OrElse 左単位元 | `fail \| t ≡ t` |
+| L5 OrElse 右単位元 | `t \| fail ≡ t` |
+| L6 OrElse 結合律 | `(a \| b) \| c ≡ a \| (b \| c)`（右結合の正準形） |
+| L7 Repeat 0 回展開 | `Repeat(t, 0) ≡ skip` |
+| L8 Repeat 1 回展開 | `Repeat(t, 1) ≡ t` |
+| L9 OrElse べき等性 (Single) | `Single(k) \| Single(k) ≡ Single(k)` |
+
+簡約**されない**もの: `t ; t ≡ t`。ソルバトレースの副作用や統計カウンタは呼び出しを重ねるごとに異なる可能性があるため、AndThen のべき等性は意図的に省かれています。L9 は、1 番目の分岐が成功すれば 2 番目の分岐が決して実行されない短絡評価が保証される葉の `Single` タクティクにのみ適用されます。
+
+### 4.2 なぜ正規化が重要なのか {#4-2-why-normalization-matters}
+
+`Quote` や `GoalIntro` などのメタプログラミングノードは、コンビネータ層では `skip` ステップへとコンパイルされます。`compile_tactic` 内で `normalize()` を実行することで冗長な `AndThen(skip, body)` ラッパーが除去され、決定論的な正準コンビネータ木が生成されるため、構造的に等価なタクティクがパッケージ間で等しいものとして比較できるようになります。
 
 ---
 
-## 5. フレームワーク公理対応タクティク {#5-framework-axiom-aware-tactics}
+## 5. メタプログラミングプリミティブ {#5-meta-programming-primitives}
 
-タクティクはその終了ステップとして `@framework` 公理を引用できます。
+4 つの標準ライブラリメタタクティクが `core/proof/tactics/meta.vr` に置かれており、`verum_smt::user_tactic::TacticExpr` の `Quote`、`Unquote`、および `GoalIntro` バリアントに対応付けられます。
+
+### 5.1 `quote { ... }` {#5-1-quote}
 
 ```verum
-@tactic
-@framework("baez_dolan", "HDA §4.2")
-meta fn g2_symmetry(goal: &Goal) -> TacticResult {
-    // Baez-Dolan 定理をアサート済み公理として出力する。
-    let axiom_term = quote { baez_dolan_aut_g2 };
-    TacticResult.Closed(axiom_term)
-}
-```
-
-タクティク上の `@framework` 属性は、そのタクティクが閉じるすべての定理に**継承**されます — すなわち、`proof by g2_symmetry` で終わる任意の定理はその証明書に `baez_dolan` フレームワーク依存を保持します。`verum audit --framework-axioms --cone <mod>` はこれを自動的に検出します。
-
-信頼モデルについては [フレームワーク公理](./framework-axioms.md) を参照してください。
-
----
-
-## 6. 診断情報 {#6-diagnostics}
-
-### 6.1 タクティク失敗時の診断 {#6-1-tactic-failure-diagnostic}
-
-`Failed(reason)` がトップまで伝播すると、ビルドエラーには失敗したタクティクとその残余ゴールが含まれます。
-
-```text
-error<E501>: tactic failed
-  --> core/math/proofs/sort.vr:19:18
-   |
-17 |   ensures is_sorted(result)
-18 | {
-19 |     proof by split; all(induction_on_length)
-   |                         ^^^^^^^^^^^^^^^^^^^^^ this tactic failed on subgoal 2
-20 | }
-
-Tactic stack:
-    1. split               (produced 3 subgoals)
-    2. all                 (applied induction_on_length to each)
-    3. induction_on_length (failed at subgoal 2)
-
-Residual goal:
-    forall xs: List<Int>, x: Int.
-        is_sorted(xs) -> length(xs) == 3
-        -> is_sorted(insert_sorted(x, xs))
-
-Hypotheses in scope:
-    * xs: List<Int>         (from forall)
-    * x: Int                (from forall)
-    * h_sorted: is_sorted(xs)
-    * h_len: length(xs) == 3
-
-Suggested next tactics:
-    - proof by split; cases(xs); all(auto)   (base + step manually)
-    - proof by smt                           (brute force; may timeout)
-    - proof by rewrite(insert_sorted_length); auto
-```
-
-「Suggested next tactics」は `tactic_heuristics.rs` からのヒューリスティックであり、ゴールを閉じることを保証するものではありません — あくまで人間のための出発点です。
-
-### 6.2 テレメトリ {#6-2-telemetry}
-
-`verum smt-stats --tactics` はタクティクごとの使用状況の内訳を表示します。
-
-```text
-Tactic telemetry — session 2026-04-24
-    auto           3,421  avg 12 ms
-    smt              897  avg 847 ms
-    induction        142  avg 312 ms
-    rewrite          421  avg  8 ms
-    simp             89   avg 4 ms
-    ...
-```
-
-どのタクティクに最適化の労力を注ぐべきかを判断したり、新しいタクティクの使用状況から広く採用されつつあることを把握したりするのに役立ちます。
-
----
-
-## 7. オーケストレータの拡張 {#7-extending-the-orchestrator}
-
-単一の `@tactic meta fn` では不十分なまれなケース（例: バックトラッキングを必要とする協調的なマルチステップ探索）では、**タクティクプロバイダ（tactic provider）** — コンパイル時に複数のタクティクを登録するステージ 1 メタ関数 — を登録できます。
-
-```verum
-@tactic_provider
-meta fn register_ring_axioms() {
-    for law in RING_LAWS {
-        register_tactic(
-            format("ring_{}", law.name),
-            rewrite_one_way(law.lhs, law.rhs),
-        );
-    }
-}
-```
-
-プロバイダは証明探索の初期化フェーズ中に実行され、その登録内容は後続のタクティクスクリプトから可視になります。ステージのセマンティクスについては [メタプログラミング → ステージング](../language/meta/staging.md) を参照してください。
-
----
-
-## 8. タクティクのテスト {#8-testing-tactics}
-
-タクティクは他の Verum コードと同様にテスト可能です。
-
-```verum
-@test
-fn test_split_conjunction() {
-    let goal = Goal {
-        prop: And([Atomic(quote { true }), Atomic(quote { true })]),
-        hyps: List.new(),
-        scope: ScopeInfo.empty(),
-    };
-    match split_conjunction(&goal) {
-        TacticResult.Subgoals(sub) => assert_eq(sub.len(), 2),
-        _ => panic("expected Subgoals"),
-    }
-}
-```
-
-タクティクテストは `verum test --meta` を通じてステージ 1（メタ実行）で実行され、ランタイムバイナリは生成しません。
-
----
-
-## 9. アンチパターン {#9-anti-patterns}
-
-タクティクを作成する際に避けるべき5つのパターンです。
-
-:::caution{title="現在これらを警告するリンタはありません"}
-`verum_smt` にも `verum_verification` にもこれらの形状についてタクティク木を検査する機能はなく、`W501` はどのエラーコードレジストリにも存在しません。コンパイラ内でその文字列が出現するのは1つのファイル内のドキュメントコメントのみであり、それもソフトフェイルフォールバック警告 — まったく別の診断 — を指しています。
-
-```
-grep -rn W501 crates/ --include='*.rs'
-# verum_verification/src/level.rs:181, :264, :305 — 3つとも /// です
-```
-
-この一覧はコンパイラが自動的に捕捉してくれるものではなく、作成者向けのガイダンスとしてお読みください。
-:::
-
-1. **進捗チェックのない無制限の `repeat`** — `repeat(smt)` は unknown ゴールに対して永遠にループする可能性があります。常に `repeat(n: 10, smt)` のように上限を定めるか、`try(repeat(smt))` を使用してください。
-2. **絶対的な仮定名に依存するタクティク** — ユーザーは仮定の名前を変更するため、タクティクが静かに壊れます。代わりに `hyps.find(|h| h.ty == expected_ty)` を使用してください。
-3. **`@tactic meta fn` からの副作用** — メタ関数は定義上純粋でなければなりません。I/O やミューテーションはステージング違反となります。ステージチェッカーは不純なタクティク本体を拒否します。
-4. **`Failed` 時に診断情報を持たないタクティク** — 常に理由文字列を含めてください。「failed」だけでは役に立ちません。
-5. **引用元のない `@framework` 属性** — 引用元が空であると信頼境界を列挙できなくなります。`verum audit` はこれをリグレッションとして報告します。
-
----
-
-## 10. メタプログラミングプリミティブ {#10-meta-programming-primitives}
-
-3つのメタプログラミング用タクティク式バリアントが、Ltac2 スタイルの証明スクリプト生成におけるコンパイル時の基盤を形成します。
-
-### 10.1 `Quote` / `` ` `` {#10-1-quote}
-
-```verum
-fn build() {
+tactic defer_auto() {
     let handle = quote { auto; simp };
+    unquote(handle)
 }
 ```
 
-バッククォートによる省略記法はありません。`` `(auto; simp) `` はレキサーが認識するトークンではなく、`quote { … }` が文法で定義され `core/` の 105 ファイルで使用されている形式です。
+`quote { ... }` はタクティク式を実行することなくファーストクラスの値として捕捉します（レキサーにバッククォートによる省略記法はなく、`quote { ... }` が文法上の形式です）。コンパイル時には、`Quote(t)` は `skip()` へとローワリングされ、対応する `unquote` が実行されるまで内側のタクティクの効果は発火しません。
 
-`Quote(t)` は、`t` を実行する*ことなく* `t` を表すファーストクラスの値を返します。そのハンドルはユーザー定義タクティクへの引数として渡したり、他のハンドルと合成したり、後で `Unquote` を介して呼び出したりできます。コンパイル時には、Quote ノードは `skip_strategy()` コンビネータへとコンパイルされます — 内側のタクティクの副作用は、対応する Unquote が実行されるまで発火しません。
-
-意味的コントラクト: `Quote(t)` は `t`-不活性です。ソルバは Unquote されるまで `t` の効果を観測しません。
-
-### 10.2 `Unquote` / `$(…)` {#10-2-unquote}
+### 5.2 `unquote(handle)` {#5-2-unquote-handle}
 
 ```verum
 tactic run_with_fallback(handle: Tactic) {
-    try { handle } else { smt }
+    try { unquote(handle) } else { smt }
 }
 ```
 
-`Unquote(handle)` は内側のタクティクを現在の証明コンテキストにスプライスして実行します。往復不変条件 `Unquote(Quote(t)) ≡ t` は構造的に強制されます — `compile_tactic` は `Unquote(Quote(_))` をパターンマッチして中間のラッピングを取り除き、`t` を直接コンパイルした場合と同一のコンビネータ層出力を生成します。
+`unquote(handle)` はクォートされたタクティクを現在の証明コンテキストへスプライスして実行します。往復不変条件 `Unquote(Quote(t)) ≡ t` は `compile_tactic` によって構造的に強制され、冗長な quote/unquote ラッパーが直接取り除かれます。
 
-### 10.3 `GoalIntro` / `goal_intro()` {#10-3-goalintro-goalintro}
+### 5.3 `goal_intro` と `hypotheses_intro` {#5-3-goalintro-and-hypothesesintro}
 
 ```verum
-tactic meta dispatch_by_shape() {
-    let g = goal_intro();
+tactic dispatch_by_shape() {
+    let g = goal_intro;
     if g is Forall(_) {
         intro
     } else if g is Exists(_) {
-        witness(...)
+        witness(0)
     } else {
         smt
     }
 }
 ```
 
-`goal_intro()` は現在のゴールの式のスナップショットを捕捉し、メタタクティクが構造分解や検査を行ったり、別のメタタクティクに渡したりできるハンドルを返します。後続のタクティクがゴールを変更しても、スナップショットが遡及的に更新されることはありません — これはビューではなく値です。
+`goal_intro` は現在の証明ゴールを、検査したりヘルパータクティクへ渡したりできるローカルハンドルへとスナップショット捕捉します。`hypotheses_intro` はローカル仮定リストをスナップショット捕捉します。後続のタクティクが証明状態を変換しても、以前のスナップショットが遡及的に変更されることはありません。
 
 ---
 
-## 11. 代数的法則と正規化 {#11-algebraic-laws-and-normalization}
+## 6. フレームワーク公理対応タクティク {#6-framework-axiom-aware-tactics}
 
-`verum_smt::tactic_laws` は、すべてのコンビネータが従う代数的法則と、ホットパス上で `compile_tactic` を経由して適用される `normalize()` 不動点簡約器を提供します。コンパイルされたすべてのタクティクは、エグゼキュータに到達する時点で正規形になっています。
+タクティクは終了ステップとして `@framework` 公理を引用できます。
 
-### 11.1 法則一覧 {#11-1-the-laws}
+```verum
+@framework(baez_dolan, "HDA §4.2")
+tactic g2_symmetry() {
+    by_axiom("baez_dolan_aut_g2")
+}
+```
 
-| 法則 | 言明 |
-|-----|-----------|
-| L1 AndThen 左単位元 | `skip ; t ≡ t` |
-| L2 AndThen 右単位元 | `t ; skip ≡ t` |
-| L3 AndThen 結合律 | `(a;b);c ≡ a;(b;c)`（正規形: 右結合） |
-| L4 OrElse 左単位元 | `fail \| t ≡ t` |
-| L5 OrElse 右単位元 | `t \| fail ≡ t` |
-| L7 Repeat 0回展開 | `Repeat(t, 0) ≡ skip` |
-| L8 Repeat 1回展開 | `Repeat(t, 1) ≡ t` |
-| L9 OrElse べき等性 (Single) | `Single(k) \| Single(k) ≡ Single(k)` |
+`@framework(id, "citation")` のフレームワーク識別子は、文字列リテラルではなく引用符なしの識別子です。プロジェクト全体のすべてのフレームワーク引用を検査し、特定の公理にどの定理が依存しているかを追跡するには、次を実行します。
 
-適用**されない**もの: `t ; t ≡ t`。ソルバトレースの副作用は呼び出しごとに異なる可能性があるため、AndThen のべき等性は安全ではありません。L9 は、実際には 2 回目の呼び出しが決して実行されない葉の Single にのみ適用されます（OrElse は成功時に短絡評価するため）。
+```bash
+verum audit --framework-axioms
+verum audit --dependent-theorems baez_dolan_aut_g2
+```
 
-### 11.2 なぜ正規化が重要なのか {#11-2-why-normalization-matters}
-
-ユーザーが記述したタクティク `Seq(GoalIntro, body)` は、パッチ適用前は `AndThen(skip, body)` にコンパイルされ、エグゼキュータは `body` の前に no-op の skip ステップをディスパッチしていました。normalize が組み込まれたことで、すべてのコンパイル出力は skip/fail の単位元が除去された右結合の形になり、エグゼキュータが見る形状とユーザーが書いた形状が一致します。
-
-### 11.3 単位元 {#11-3-identity-elements}
-
-  * `skip()` — Simplify の 0 回反復 Repeat（成功し、効果なし）
-  * `fail()` — `Single(Custom("fail"))`（常に失敗する）
-
-`skip` と `fail` が意図的に異なる形状をしているのは、それぞれが*異なる*モノイド（AndThen と OrElse）の吸収元／単位元であるためです。
+信頼モデルと引用規則については[フレームワーク公理](./framework-axioms.md)を参照してください。
 
 ---
 
-## 12. 標準ライブラリタクティクの構成 {#12-stdlib-tactic-library-layout}
+## 7. 診断情報とプロファイリング {#7-diagnostics-and-profiling}
 
-標準タクティクライブラリは、`core.proof.tactics` 配下の7つのトピック別ファイルに整理されています。
+### 7.1 タクティク失敗時の診断 {#7-1-tactic-failure-diagnostics}
+
+タクティクがゴールを閉じるのに失敗すると、ベリファイアは失敗したタクティクステップとともに残余ゴールおよびスコープ内の仮定を報告します。
+
+```text
+error<E501>: tactic failed
+  --> core/math/proofs/sort.vr:19:18
+   |
+17 |     ensures is_sorted(result)
+18 | {
+19 |     proof by split; all_goals { induction_on(xs) }
+   |                                 ^^^^^^^^^^^^^^^^ this tactic failed on subgoal 2
+20 | }
+```
+
+### 7.2 検証時間のプロファイリング {#7-2-profiling-verification-time}
+
+定理証明および契約検査を含む検証義務ごとの検証時間を調べるには `--profile-obligation` を、ソルバおよび理論ごとの集計統計には `verum smt-stats` を使用します。
+
+```bash
+verum verify src/sort.vr --profile-obligation --export report.json
+verum smt-stats
+verum smt-stats --json
+```
+
+---
+
+## 8. モジュール化されたタクティクのパッケージング {#8-modular-tactic-packaging}
+
+ドメイン固有のタクティク群をモジュールや cog 間で共有するには、専用のモジュールでパラメータ化された `tactic` 項目を宣言し、`public mount` で再エクスポートします。
+
+```verum
+module my_cog.ring_tactics;
+
+public tactic apply_ring_law(law: Expr) {
+    rewrite(law);
+    simp
+}
+
+public tactic ring_normalize() {
+    repeat {
+        first {
+            rewrite(ring_add_comm);
+            rewrite(ring_mul_comm);
+            rewrite(ring_distributive_left);
+        }
+    };
+    simp
+}
+```
+
+下流のモジュールは、`core.proof.tactics` が 8 つのサブモジュールを再エクスポートするのと同様に、`mount my_cog.ring_tactics.*;` でそのファミリー全体を取り込めます。
+
+---
+
+## 9. タクティクのテスト {#9-testing-tactics}
+
+標準の `@test` 関数で証明状態ヘルパー関数をテストし、代表的な `theorem` 宣言上でカスタム `tactic` 宣言を実行して検証します。
+
+```verum
+mount core.math.tactics.{
+    TacticProp, TacticResult, ProofState,
+    new_proof_state, close_goal, all_solved,
+};
+
+@test
+fn test_close_single_goal() {
+    let st = new_proof_state([TacticProp(1)]);
+    assert(!all_solved(st));
+    let done = close_goal(st);
+    assert(all_solved(done));
+}
+
+theorem ring_smoke(a: Int, b: Int): a + b == b + a {
+    proof by ring_law()
+}
+```
+
+単体テストは `verum test`（`--filter` で絞り込み）で実行し、タクティクによって解消される定理は `verum verify` で検証します。
+
+```bash
+verum test --filter test_close_single_goal
+verum verify src/tactics_test.vr
+```
+
+---
+
+## 10. 作成ガイドライン {#10-authoring-guidelines}
+
+次の 5 つの実践的なルールに従うことで、カスタムタクティクを予測可能で保守しやすい状態に保てます。
+
+1. **`repeat` ループに上限を設ける。** 無制限の `repeat { smt }` は決定不能なゴールで回転し続ける可能性があります。`repeat(10) { simp }` を優先するか、失敗し得るステップを `try { ... } else { ... }` で囲んでください。
+2. **壊れやすい仮定名への依存を避ける。** ユーザーはローカル束縛の名前を変更するため、ローカル変数名をハードコードするのではなく、命題の形状で探索するタクティク（`assumption`、`contradiction`、`rewrite`）を優先してください。
+3. **タクティクを純粋に保つ。** タクティクは証明のエラボレーションと探索時に実行されます。外部 I/O や隠れた可変状態に依存しないでください。
+4. **明確な失敗理由を提供する。** `fail(...)` を呼び出す際は、呼び出し側が診断に対処できるよう、不足している前提や未対応のゴール形状を含めてください。
+5. **フレームワーク公理には必ず出典を明記する。** すべての `@framework(id, "citation")` マーカーには空でない引用文字列が必要です。不正な形式のマーカーは `verum audit --framework-axioms` で失敗します。
+
+---
+
+## 11. 標準ライブラリタクティクの構成 {#11-stdlib-tactic-library-layout}
+
+標準タクティクライブラリ（`core/proof/tactics/`）は、**56 個**のタクティクを宣言する **8 つ**のトピック別ファイルに整理されています（すべて `core/proof/tactics/mod.vr` によって公開再エクスポートされます）。
 
 | ファイル | タクティク | 件数 |
-|------|---------|-------|
-| `basic.vr` | `refl`、`assumption`、`trivial`、`exact`、`by_axiom` | 5 |
-| `arithmetic.vr` | `omega`、`linarith`、`nlinarith`、`ring`、`field`、`norm_num` | 6 |
-| `logical.vr` | `intro`、`intro_as`、`split`、`left`、`right`、`witness`、`auto`、`smt`、`blast`、`by_contradiction` | 10 |
-| `structural.vr` | `induction`、`destruct`、`destruct_as`、`case`、`cases`、`induction_on` | 6 |
-| `rewrite.vr` | `simp`、`simp_with`、`rewrite`、`rewrite_reverse`、`unfold`、`fold`、`change`、`symm`、`trans`、`congr` | 10 |
-| `combinators.vr` | `skip`、`fail`、`seq`、`orelse`、`repeat_n`、`repeat_until_done`、`first_of`、`all_goals`、`focus`、`try_tactic` | 10 |
-| `meta.vr` | `quote`、`unquote`、`goal_intro`、`hypotheses_intro` | 4 |
+|---|---|:---:|
+| `basic.vr` | `refl`, `assumption`, `trivial`, `exact`, `by_axiom` | 5 |
+| `arithmetic.vr` | `omega`, `linarith`, `nlinarith`, `ring`, `field`, `norm_num` | 6 |
+| `logical.vr` | `intro`, `intro_as`, `split`, `left`, `right`, `witness`, `auto`, `smt`, `blast`, `by_contradiction` | 10 |
+| `structural.vr` | `induction`, `destruct`, `destruct_as`, `case`, `cases`, `induction_on` | 6 |
+| `rewrite.vr` | `simp`, `simp_with`, `rewrite`, `rewrite_reverse`, `unfold`, `fold`, `change`, `symm`, `trans`, `congr` | 10 |
+| `combinators.vr` | `skip`, `fail`, `seq`, `orelse`, `repeat_n`, `repeat_until_done`, `first_of`, `all_goals`, `focus`, `try_tactic`, `solve`, `case_focus`, `per_goal_split` | 13 |
+| `forward.vr` | `have`, `apply_with` | 2 |
+| `meta.vr` | `quote`, `unquote`, `goal_intro`, `hypotheses_intro` | 4 |
 
-合計: 51 個の宣言済みタクティク。`mount core.proof.tactics.*` はライブラリ全体を取り込みます。サブセットのみが必要な場合は、トピック別の `mount core.proof.tactics.arithmetic.*` が慣用的です。
+合計: **8 ファイル**にわたる **56 個の宣言済みタクティク**。
+`mount core.proof.tactics.*;` はライブラリ全体をスコープに取り込みます。1 つのファミリーのみが必要な場合は、`mount core.proof.tactics.arithmetic.*;` のようなトピック別のインポートが慣用的です。
+
+ドメイン固有の代数的、圏論的、および HoTT タクティク（`ring_law`、`field_law`、`group_law`、`lattice_law`、`category_law`、`category_simp`、`functor_law`、`cubical`、`descent_check`、`topos_simp`、`homotopy`、`oracle`、`norm_num`、`decide`、`assumption`、`contradiction`）は、さらに `core.math.tactics` に配置されています。
 
 ---
 
-## 13. タクティクパッケージレジストリ {#13-tactic-package-registry}
+## 12. タクティクパッケージレジストリ {#12-tactic-package-registry}
 
-cog レベルのタクティクパッケージレジストリは、組込み層ではなく依存関係層でタクティク名を束縛します。4つのコンシューマクラスがあります。
+`verum_smt::tactic_registry::TacticPackageRegistry` は、ハードコードされたコンパイラ組み込み関数としてではなく、cog 依存関係レイヤーでタクティク名を束縛します。これは 4 つのコンシューマスコープにサービスを提供します。
 
-  1. **標準ライブラリ**（`Stdlib` スコープ） — `core.proof.tactics.*`
-  2. **ユーザープロジェクト**（`Project` スコープ） — ローカルの `@tactic` 宣言
-  3. **インポートされた cog**（`ImportedCog` スコープ） — サードパーティ製タクティクパッケージ
-  4. **verify CLI** — すべての DSL 参照に対する名前検索
+1. **標準ライブラリ（`Stdlib` スコープ）** — `core.proof.tactics.*`。
+2. **ユーザープロジェクト（`Project` スコープ）** — 現在のプロジェクトの `.vr` ファイル内のローカル `tactic` 宣言。
+3. **インポートされた cog（`ImportedCog` スコープ）** — プロジェクトマニフェストに追加されたサードパーティ製タクティクパッケージ（例: `verum deps add <package>` 経由）。
+4. **Verifier CLI** — 証明スクリプト内のタクティク参照の名前解決。
 
-### 13.1 シャドウイング {#13-1-shadowing}
+### 12.1 シャドウイング {#12-1-shadowing}
 
-検索順序:
+検索は決定論的な優先順位でスコープを探索します。
 
-```
+```text
 Project > ImportedCog (登録順) > Stdlib
 ```
 
-最初の一致が優先されます。プロジェクトローカルのタクティクは、同じ名前の標準ライブラリやインポートされた cog を常にシャドウイングします。シャドウイングは偶発的ではなく明示的です — どちらも `auto` を定義する2つのインポート済み cog は競合せず、先に登録された cog が決定論的に優先されます。
+最初の一致が優先されます。プロジェクトローカルのタクティクは同名のインポート済み cog や標準ライブラリタクティクをシャドウイングし、インポート済み cog 同士の間では先に登録されたパッケージが決定論的に優先されます。
 
-### 13.2 重複登録 {#13-2-duplicate-registration}
+### 12.2 重複登録とスコープ競合 {#12-2-duplicate-registration-and-scope-conflicts}
 
-同じ `(package, name)` を2回登録すると `E701 duplicate_tactic_registration` で失敗します。あるパッケージを2つの異なるスコープ（例: 一方を `Project`、もう一方を `Stdlib`）に登録すると `E702 package_scope_conflict` で失敗します — 通常はマニフェストマージのバグです。
-
----
-
-## 14. 拡張ポイント {#14-extension-points}
-
-- **cog マニフェスト経由のタクティクパッケージ**: `cog add @math/ring-proofs` はインポートされたタクティクパッケージを `ImportedCog` スコープに自動的に組み込みます。
-- **SyGuS 駆動のタクティク合成**: `synthesize` 戦略は、関数本体の合成からタクティク合成全体の提案へと拡張されます。
-- **依存型向けの Quote/unquote**: 現在のクォートは命題と一階項をサポートしています。Π / Σ / Path 項に対するより豊かなクォートがその自然な拡張です。
-- **タクティクプロファイリング**: 証明実行からタクティクごとのフレームグラフを生成し、証明探索時間を支配しているタクティクを特定します。
+同じ `(package, name)` の組を 2 回登録すると `E701 duplicate_tactic_registration` が返されます。1 つのパッケージを 2 つの異なるスコープ（たとえば一度は `Project`、もう一度は `Stdlib`）で登録すると `E702 package_scope_conflict` が返されます。
 
 ---
 
-## 11. 関連項目 {#11-see-also}
+## 13. 関連項目 {#13-see-also}
 
-- [証明](./proofs.md) — 組み込みタクティクリファレンス。
-- [信頼カーネル](./trusted-kernel.md) — すべてのタクティクが最終的に生成するもの。
-- [フレームワーク公理](./framework-axioms.md) — タクティクが継承する信頼タグシステム。
-- [メタプログラミング](../language/meta/overview.md) — タクティクを実行するステージ 1 実行モデル。
+- [証明](./proofs.md) — 組み込みタクティクおよび構造化証明構文。
+- [ツール → タクティクカタログ](../tooling/tactic-catalogue.md) — 12 の代数的コンビネータ法則および `verum tactic` CLI サブコマンド。
+- [信頼カーネル](./trusted-kernel.md) — ネイティブ証明項を検査するカーネル規則。
+- [フレームワーク公理](./framework-axioms.md) — コーパス全体で監査される明示的な信頼引用。
 - [リファレンス → タクティク](../reference/tactics.md) — `proof by …` ブロックの構文リファレンス。

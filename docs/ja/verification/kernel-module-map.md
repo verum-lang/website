@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: "カーネルモジュールマップ — 信頼基盤インベントリ"
-description: "`kernel` クレート内の各モジュールの役割、担う信頼の範囲、および監査ゲートでの利用方法。"
+description: "`verum_kernel` クレート内の各モジュールの役割、担う信頼の範囲、および監査ゲートでの利用方法。"
 slug: "/ja/docs/verification/kernel-module-map"
 locale: "ja"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "2c99eefaea56449e"
+canonicalSha256: "6916bfc2844a01e8"
 ---
 
 # カーネルモジュールマップ {#kernel-module-map}
@@ -26,16 +26,18 @@ canonicalSha256: "2c99eefaea56449e"
 
 | モジュール | 役割 |
 |--------|------|
-| `proof_checker` | 代入ベースの Π/Σ/Id チェッカー：双方向の `infer` / `check`、宇宙レベル処理、fuel 制限付き `whnf`、および変数捕捉回避代入。 |
+| `proof_checker` | 代入ベースの Π/Σ/Id、一階添字付き帰納型、および透過的 `Let` チェッカー（17 規則）：双方向の `infer` / `check`、宇宙レベル処理、fuel 制限付き `whnf`、および変数捕捉回避代入。 |
 | `proof_checker_nbe` | クロージャとレベル添字付きクォーテーションを用いる NbE（正規化による評価）チェッカー。与えられた判断に対する一致検査については[差分テスト](./two-kernel-architecture.md)を参照してください。 |
-| `kernel_registry::KernelV0Kernel` | マニフェスト駆動のブートストラップ検証器。構造検査、宣言されたフットプリント、および組み込み診断は、ネイティブ証明項のリプレイを代替するものではありません。 |
 | `proof_checker_meta` | `shift_universes` および `shift_universes_in_context` を含む宇宙レベル引き上げ（universe-lift）操作。項変換は自己無矛盾性の定理を確立するものではありません。 |
-| `support` | 共通の CoreTerm 正規化器ファミリー（`NORMALIZE_STEP_LIMIT` で制限されたドライバー上の `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`）、変数捕捉回避 `substitute`、`definitional_eq` / `definitional_eq_with_axioms`、キュービカル面/区間マーカー（`is_face_top` / `is_face_bot` / `is_interval_one`）、および SMT 証明書リプレイインターフェース（`replay_smt_cert` / `replay_smt_cert_with_obligation`）。Π/Σ/Id の意味でのレイヤー A 信頼対象ではありませんが、正規化器を利用する**すべて**のより広範なカーネル規則にとってはレイヤー A 信頼対象です。 |
-| `term` | `CoreTerm` データ型 — 証明項の表現。Π/Σ + キュービカル（PathTy/Refl/PathOver/HComp/Transport/Glue）+ 篩（refinement）+ 商型（Quotient/QuotIntro/QuotElim）+ 帰納型（Inductive/Elim）+ SMT 証明 + フレームワーク公理 + Diakrisis（EpsilonOf/AlphaOf/ModalBox/ModalDiamond/ModalBigAnd/Shape/Flat/Sharp）を網羅する 31 個のコンストラクタ。 |
+| `support` | 共通の `CoreTerm` 正規化器ファミリー（`NORMALIZE_STEP_LIMIT` で制限されたドライバー上の `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`）、変数捕捉回避 `substitute`、`definitional_eq` / `definitional_eq_with_axioms`、キュービカル面/区間マーカー（`is_face_top` / `is_face_bot` / `is_interval_one`）、およびフェイルクローズの `replay_smt_cert` / `replay_smt_cert_with_obligation` エンベロープ検証器（エンベロープのスキーマ／ハッシュを検証し `Err(KernelError::UnsupportedSmtCertificate)` を返す）。 |
+| `term` | `CoreTerm` データ型 — 証明項の表現。`Var` / `Constructor` / `Universe` / Π / Σ + キュービカル（`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`）+ 篩（refinement）+ 商型（`Quotient` / `QuotIntro` / `QuotElim`）+ 帰納型（`Inductive` / `Elim`）+ SMT エンベロープ（`SmtProof`）+ フレームワーク公理 + Diakrisis（`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`）を網羅する 32 個のコンストラクタ。 |
 | `ctx` | 型付けコンテキスト（`Context`）+ フレームワーク公理の帰属（`FrameworkId`）。インターフェースは `extend` / `lookup` / `depth`。登録されたすべての公理は `FrameworkId` を保持するため、`verum audit --framework-axioms` で外部信頼集合の全体を列挙できます。 |
 | `errors` | `CheckError` / `KernelError` — カーネルのエラーインターフェース。 |
 | `verdict` | `StructuralOnly` を含む標準の `VerificationVerdict`。集約では構造的義務が保持され、無関係な受理済み判断と組み合わせることで解消済み証明に変換されることはありません。 |
 | `canonical_battery` | 24 個の証明書からなる標準テスト群（canonical battery） — `verum audit --differential-kernel`（インプロセス N カーネル）と `--differential-lean-checker`（Rust ↔ Lean）で共有される単一の信頼情報源（single source of truth）。各 `CanonicalCert` は自身の `expected_outcome` を保持します（並列のルックアップテーブルはありません）。 |
+| `equivalence` | 名前付き `CoreTerm` 構文のアルファ同値性。自由名の同一性を保持しつつ、レキシカルなシャドウイングを含めて束縛子位置によって束縛名を比較します。 |
+| `antichain` | 区間代数および余ファイブレーション代数で使用される有限分配束標準形の共通正規化（`minimal`）。 |
+| `record_telescope` | 順序付き代入と部分書き込み計画を通じて、カーネルの通常の Σ 規則へとエラボレートされる名前付きレコード操作。 |
 
 `verum_proof` におけるポータブルなネイティブ受理パスでは、正確な判断に対して代入チェッカーと正規化チェッカーを使用します。ソース認証では、そのパスにパーサーとスコープ付きエラボレータが追加されます。その他の `CoreTerm` 規則、ソルバーアダプター、およびブートストラップマニフェストにはそれぞれ独立した信頼義務があり、ネイティブチェッカーを参照してもそれらのアダプターの正しさが確立されるわけではありません。
 
@@ -61,7 +63,6 @@ canonicalSha256: "2c99eefaea56449e"
 | `reflection_tower` | 宣言されたフットプリントと有限リフレクション診断。`StructuralOnly` であり、証明の解消（discharge）は行いません（[リフレクションタワー](./reflection-tower.md)）。 |
 | `reflection` | メタレベルのリフレクションプリミティブ（ゲーデル符号化、項リフレクション）。 |
 | `godel_coding` | メタレベルの証明操作のためのゲーデル数化。 |
-| `proof_checker_meta` | 宇宙レベルシフトラッパー。正確な項変換およびコンテキスト変換にはそれぞれ独自の検査が必要です。 |
 
 これらのモジュールは、意図されたメタ理論とその診断情報を整理します。有限サンプル、宣言された基数フットプリント、または文献エントリは、名付けられた数学的定理の証明ではありません。特に、このレジストリはゲーデルの不完全性定理を回避する手段を確立するものではありません。
 
@@ -74,10 +75,12 @@ canonicalSha256: "2c99eefaea56449e"
 | `arch` | 6 つのトップレベルアーキテクチャプリミティブ — `Capability` / `Boundary` / `Lifecycle` / `Foundation` / `Tier` / `Shape`（合成関係は `arch_composition`、MSFS 階層分類は `MsfsStratum` に配置）。 |
 | `arch_parse` | `@arch_module(...)` 名前付き引数 → `Shape` パーサー。 |
 | `arch_phase` | アーキテクチャ型検査フェーズ — コンパイラパイプラインに組み込まれたアーキテクチャ型検査フェーズ。 |
-| `arch_anti_pattern` | 安定した RFC エラーコード付きの 40 パターンからなるアンチパターンカタログ（AP-001..AP-040）。 |
+| `arch_anti_pattern` | 構造的アーキテクチャ、MTAC、分節衛生、および証明の誠実性を網羅する安定したエラーコード付きの 46 パターンからなるアンチパターンカタログ（`ATS-V-AP-001`..`ATS-V-AP-046`）。 |
 | `arch_composition` | 合成代数 `Shape ⊗ Shape`。 |
 | `arch_corpus` | クロス cog コーパス不変条件（循環検出、推移的ライフサイクル回帰）。 |
 | `arch_mtac` | 様相時相アーキテクチャ計算（Modal-Temporal Architectural Calculus）プリミティブ（Decision / Observer / ModalAssertion / TimePoint / ArchProposition）。 |
+| `arch_probe` | 実行可能な反例プローブ — アンチパターン一覧コードごとに 1 つの反証可能な `Shape` + `DiagnosticContext` プローブ。 |
+| `arch_rows` | 推論ファーストのケーパビリティ行代数（トップ元 `⊤` のない束、プロベナンス積、`carry(T)` 合成、およびドメインフロー検査）。 |
 | `arch_counterfactual` | 反事実推論エンジン + メトリクス抽出。 |
 | `arch_adjunction` | リファクタリング用随伴解析器（4 つの標準随伴）。 |
 | `arch_yoneda` | ATS-V 仕様 §20.7 に基づく米田同値チェッカー。 |
@@ -94,29 +97,31 @@ canonicalSha256: "2c99eefaea56449e"
 |--------|------|
 | `verification_goal` | 統合型 `VerificationGoal` — 関数コントラクト、定理命題、および篩型述語を網羅する単一の検証インターフェース。 |
 | `separation_logic` | ヒープ認識分離論理プリミティブ — 状態を持つプログラム向けの検証インターフェース（[分離論理](./separation-logic.md)）。 |
-| `cert` | 証明トレースと義務ハッシュを運ぶ `SmtCertificate` エンベロープ（スキーマバージョン管理済み）。自動ソルバーや証明探索器を **TCB から外す**仕組みであり、バグのあるエンジンによる不正な証明は受理済み定理に漏洩することなくリプレイ時に失敗します。 |
+| `cert` | 信頼されない `SmtCertificate` ソルバエンベロープ（スキーマバージョン管理済み、不透明なトレースバイト列と検証義務ハッシュを運ぶ）。不透明なソルバトレースには検証済み証明再構築が欠如しているため、`replay_smt_cert` はエンベロープメタデータを検証したうえで認識されたすべてのエンベロープを `KernelError::UnsupportedSmtCertificate` で拒否します。このエンベロープによって自動ソルバーが TCB から外されるわけではありません。 |
 | `intrinsic_dispatch` | 組み込み診断ディスパッチ。計算されたフラグと引用は構造的証拠を生成しますが、アノテーションで名付けられた定理を証明するものではありません。 |
 | `inductive` | 帰納型登録 + 厳密正値性ウォーカー（`K-Pos`）。 |
 | `infer` | より広範なカーネルインターフェース向けの型推論機構。 |
 
 ---
 
-## 6. 圏論インフラストラクチャ {#6-categorical-infrastructure}
+## 6. 圏論およびキュービカルインフラストラクチャ {#6-categorical-and-cubical-infrastructure}
 
-カーネルの大部分は、証明コーパスで使用される ∞-圏論プリミティブを備えています。各モジュールは特定の数学的構造に対応しています。
+カーネルの大部分は、証明コーパスで使用される ∞-圏論およびキュービカルプリミティブを備えています。各モジュールは特定の数学的構造に対応しています。
 
 | モジュール | 数学的構造 |
 |--------|----------------------|
 | `adjoint_functor` | 随伴関手定理（HTT 5.5.2.9 / 特殊 AFT） — 解集合条件から随伴対 L ⊣ R を構成する V0 アルゴリズミックカーネル規則。 |
 | `cartesian_fibration` | デカルト / 余デカルトファイブレーション（HTT 3.1）+ 直線化 / 非直線化（HTT 3.2.0.1） — アルゴリズミックカーネル規則。 |
-| `cofibration` | キュービカル余ファイブレーション計算 — 区間包摂 + 面論理式代数（M-VVA-FU Sub-2.4-cubical）。 |
+| `cofibration` | キュービカル余ファイブレーション計算 — 区間包摂および面論理式代数。 |
 | `factorisation` | (∞,1)-圏上の分解系（factorisation systems） — V0 アルゴリズミックカーネル規則（HTT 5.2.8）。 |
 | `grothendieck` | ∞-グロタンディーク構成（HTT 5.1.4） — アルゴリズミックカーネル規則。 |
 | `infinity_category` | ネイティブ (∞,n)-圏論カーネルインフラストラクチャ。 |
 | `infinity_topos` | (∞,1)-トポスインフラストラクチャ — アルゴリズミックカーネル規則（Lurie HTT 6.1）。 |
+| `interval` | 自由ド・モルガン区間代数（`IntervalLiteral` / `IntervalExpr`）。端点余ファイブレーションおよびファイブラント宇宙項とは区別される。 |
 | `limits_colimits` | (∞,1)-圏における極限および余極限 — アルゴリズミックカーネル規則（HTT 1.2.13 + HTT 5.5.3 + HTT 4.4）。 |
 | `pronk_fractions` | Pronk の分数双圏（Pronk 1996, *Compositio Mathematica* 102.3）。 |
 | `reflective_subcategory` | 反射的部分圏（HTT 5.2.7） — アルゴリズミックカーネル規則。 |
+| `total_glue` (`total_glue.rs` + `total_glue/equivalence.rs`, `total_glue/partial.rs`, `total_glue/partial/substitution.rs`) | 特殊な `Equiv<T, A>` フィールド射影および単一座標区間代入を含む、全面（total face）または有限部分被覆（`GlueCover`）上の導出された厳密 `Glue` 規則。 |
 | `truncation` | (∞,1)-圏の n-切断 τ_{≤n} — V0 アルゴリズミックカーネル規則（HTT 5.5.6）。 |
 | `universe_ascent` | 圏論的整合性規則 `K-Universe-Ascent` カーネル規則 + `UniverseTier` — メタ分類子適用 `M_stack(α)` が宇宙階層を健全に上昇することを検証します。 |
 | `whitehead` | (∞,n)-同値のための Whitehead 判定基準 — V0 アルゴリズミックカーネル規則（HTT 1.2.4.3 一般化）。 |
@@ -200,8 +205,6 @@ canonicalSha256: "2c99eefaea56449e"
 | `normalize_cache` | `NormalizeCache` — 安定した構造ハッシュをキーとする `support::normalize` / `normalize_with_axioms` / `normalize_with_inductives` 用の DashMap メモ化キャッシュ。`definitional_eq` の高速パス。 |
 | `ordinal` | カーネル向けのネイティブ順序数演算 — 巨大基数拡張付きのカントール標準形。様相深度機構（`depth::m_depth_omega`）およびリフレクションタワーで利用されます。 |
 
-（`support` は以前はここに挙げられていましたが、現在はレイヤー A に含まれています。統合された `normalize_core` ドライバーにより、正規化器を利用するすべてのカーネル規則の基盤となっているためです。）
-
 ---
 
 ## 12. ライブラリエントリポイント {#12-the-library-entry-point}
@@ -214,21 +217,21 @@ canonicalSha256: "2c99eefaea56449e"
 
 ## 13. モジュール数の要約 {#13-module-count-summary}
 
-```
-レイヤー A — 既約コア                   : 10 モジュール
-レイヤー B — 差分テスト / レジストリ    :  3 モジュール
-レイヤー C — メタ健全性                 :  4 モジュール（proof_checker_meta を含む）
-ATS-V                                   : 12 モジュール（arch_capability_inference + arch_transitive を含む）
-検証ゴール / ディスパッチャ             :  6 モジュール
-圏論インフラストラクチャ                : 14 モジュール
-健全性アダプター                        :  8 モジュール + soundness/ サブモジュール（12 ファイル）
-コード生成アテステーション              :  1 モジュール
-タクティク / 証明木                     :  5 モジュール
-ラウンドトリップ / クロスフォーマット   :  2 モジュール
-パフォーマンス / キャッシュ             :  2 モジュール
-ライブラリエントリポイント                :  1 モジュール（lib.rs）
-                                        ─────
-                                          合計 79 ファイル
+```text
+レイヤー A — 既約コアとコア構文              : 12 ファイル
+レイヤー B — 差分テスト / レジストリ          :  3 ファイル（kernel_registry.rs の KernelV0Kernel を含む）
+レイヤー C — メタ健全性                       :  4 ファイル
+ATS-V                                         : 14 ファイル（arch_probe、arch_rows、arch_capability_inference、arch_transitive を含む）
+検証ゴール / ディスパッチャ                   :  6 ファイル
+圏論およびキュービカルインフラストラクチャ    : 19 ファイル（トップレベル 16 + total_glue/ 配下 3 ファイル）
+健全性アダプター                              : 20 ファイル（トップレベル 8 + soundness/ 配下 12 ファイル）
+コード生成アテステーション                    :  1 ファイル
+タクティク / 証明木                           :  5 ファイル
+ラウンドトリップ / クロスフォーマット         :  2 ファイル
+パフォーマンス / キャッシュ                   :  2 ファイル
+ライブラリエントリポイント                      :  1 ファイル（lib.rs）
+                                              ──────────
+                                                合計 89 .rs ファイル
 ```
 
 レイヤー A の既約コア（`proof_checker.rs` + すべてのカーネル規則が正規化と定義的等価性のために利用するサポート用 `support.rs` ドライバー）が、監査者が可読な信頼基盤です。それ以外のすべては、レイヤー A を参照するかその出力を消費します。`cargo test -p verum_kernel --lib` により、この境界に対して広範なライブラリテストスイートおよび統合テストが固定されています。

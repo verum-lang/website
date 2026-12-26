@@ -4,7 +4,7 @@ title: Taktikkatalog
 description: "Verum-Dokumentation: Taktikkatalog."
 locale: "de"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "87263d2c8927afd1"
+canonicalSha256: "ca204bf93fca29e7"
 slug: "/de/docs/tooling/tactic-catalogue"
 ---
 
@@ -82,7 +82,7 @@ Das bedeutet:
 - Ein von einem LLM erzeugter Beweisschritt (siehe **[LLM-Taktik-Protokoll](/de/docs/tooling/llm-tactic)**) wird vom Kernel erneut geprüft; LLM-Halluzinationen können den Korpus nicht verunreinigen.
 - Eine fehlkonfigurierte Automatisierung (`auto` gibt einen falschen Term zurück) wird an der Grenze abgefangen, nicht erst nachdem der Beweis übernommen wurde.
 
-Der Kernel ist klein (eine feste Menge von Inferenzregeln — 18 in Verums V0-Oberfläche). Alles, worüber Sie auf dieser Seite lesen, liegt **außerhalb** des Kernels: Taktiken, Kombinatoren, Vereinfacher, Beweissuche. Dem Kernel ist es gleichgültig, welche Taktik einen Term erzeugt hat; er prüft nur, ob der Term wohlgeformt ist. Diese Trennung macht Verums Vertrauensgrenze so eng.
+Der Kernel ist klein (eine feste Menge von Inferenzregeln — 17 Typisierungs- und Konversionsregeln im portablen nativen `proof_checker`, 25 auditierte Regeln, die über `verum audit --kernel-rules` ausgegeben werden, sowie 38 typisierte Varianten in `verum_kernel::proof_tree::KernelRule`; siehe **[Vertrauenswürdiger Kernel](/de/docs/verification/trusted-kernel)**). Alles, worüber Sie auf dieser Seite lesen, liegt **außerhalb** des Kernels: Taktiken, Kombinatoren, Vereinfacher, Beweissuche. Dem Kernel ist es gleichgültig, welche Taktik einen Term erzeugt hat; er prüft nur, ob der Term wohlgeformt ist. Diese Trennung macht Verums Vertrauensgrenze so eng.
 
 ---
 
@@ -188,8 +188,8 @@ Ist `h` im Gültigkeitsbereich, läuft `intro`; andernfalls kollabiert das Kondi
 Immer fehlschlagende Taktik. Neutrales Element für `orelse`: `fail || t ≡ t`. Zwingt den Autor dazu, einen erfolgreichen Zweig in Ketten bereitzustellen, in denen ein Durchfallen auf „nichts tun“ ein Fehler wäre:
 
 ```verum
-first { specialised_tactic | fail }
-//      ^^^^^^^^^^^^^^^^^^   ^^^^
+first { specialised_tactic; fail }
+//      ^^^^^^^^^^^^^^^^^^  ^^^^
 //      MUSS das Beweisziel schließen; kein Fallback.
 ```
 
@@ -219,8 +219,10 @@ ring || nlinarith
 
 First-Success-Auswahl über eine Liste. Äquivalent zu verschachteltem `orelse`, liest sich aber ab drei Alternativen deutlich besser. Die einelementige Form kollabiert: `first_of([t]) ≡ t`.
 
-```text
-first { refl | assumption | auto | smt }
+```verum
+first { refl; assumption; auto; smt }
+// Akzeptiert ebenfalls die Listenform mit Kommas:
+first [ refl, assumption, auto, smt ]
 ```
 
 ### Steuerung (`control`) {#control}
@@ -452,20 +454,23 @@ Die 12 kanonischen algebraischen Gesetze als strukturierte Liste. Jedes Gesetz, 
 
 ## Mount-Baum der Standardbibliothek {#standard-library-mount-tree}
 
-Die Verum-Standardbibliothek liefert sieben themenspezifische Module unter `core.proof.tactics`. Jedes Modul exportiert `tactic`-Deklarationen, die die kanonischen Kombinatoren in domänenspezifische Namen verpacken:
+Die Verum-Standardbibliothek liefert acht themenspezifische Module unter `core.proof.tactics`. Jedes Modul exportiert `tactic`-Deklarationen, die die kanonischen Kombinatoren in domänenspezifische Namen verpacken:
 
 ```verum
 mount core.proof.tactics.basic;        // refl, assumption, trivial, exact, by_axiom
-mount core.proof.tactics.arithmetic;   // ring, omega, linarith, nlinarith, field, norm_num
-mount core.proof.tactics.logical;      // intro, split, left, right, witness, auto, smt, blast
-mount core.proof.tactics.structural;   // induction, destruct, case_analysis, cases
-mount core.proof.tactics.rewrite;      // rewrite, simp, unfold, fold, change
+mount core.proof.tactics.arithmetic;   // omega, linarith, nlinarith, ring, field, norm_num
+mount core.proof.tactics.logical;      // intro, intro_as, split, left, right, witness,
+                                       // auto, smt, blast, by_contradiction
+mount core.proof.tactics.structural;   // induction, destruct, destruct_as, case, cases,
+                                       // induction_on
+mount core.proof.tactics.rewrite;      // simp, simp_with, rewrite, rewrite_reverse,
+                                       // unfold, fold, change, symm, trans, congr
 mount core.proof.tactics.combinators;  // skip, fail, seq, orelse, repeat_n,
                                        // repeat_until_done, first_of, all_goals,
                                        // focus, try_tactic, solve, case_focus,
                                        // per_goal_split
 mount core.proof.tactics.forward;      // have, apply_with
-mount core.proof.tactics.meta;         // quote, unquote, goal_intro
+mount core.proof.tactics.meta;         // quote, unquote, goal_intro, hypotheses_intro
 ```
 
 Ein Glob-Mount holt die gesamte Bibliothek in den Gültigkeitsbereich:
@@ -485,7 +490,7 @@ Benutzerdefinierte Taktiken, die mit `tactic` deklariert werden, sind First-Clas
 ```verum
 // Domänenspezifische Abkürzung: erst ring, dann linarith, dann auto versuchen.
 tactic algebra_try() {
-    first { ring | linarith | auto }
+    first { ring; linarith; auto }
 }
 
 // Solve-or-fail-Variante von auto.

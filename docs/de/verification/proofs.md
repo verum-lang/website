@@ -4,7 +4,7 @@ title: Beweise
 description: "Verum-Dokumentation: Beweise."
 locale: "de"
 canonicalId: "verification/proofs"
-canonicalSha256: "f51d4da76e665320"
+canonicalSha256: "c7ec3f77159fe006"
 slug: "/de/docs/verification/proofs"
 ---
 
@@ -68,7 +68,7 @@ Die Produktion `tactic_name` der Grammatik listet diese Namen auf:
 | `contradiction` | `false` aus der Hypothesenmenge ableiten |
 | `induction x`   | strukturelle Induktion über `x` |
 | `cases x`       | Fallunterscheidung über `x` |
-| `rewrite [= lemma]` | mit einem Lemma umschreiben |
+| `rewrite lemma` / `rewrite < lemma` | mit einem Lemma umschreiben (optionales `<` kehrt die Richtung um; optionales `at h` zielt auf eine Hypothese; `rw` ist eine Kurzform) |
 | `unfold name`   | eine Definition entfalten |
 | `apply lemma`   | ein benanntes Lemma anwenden |
 | `exact term`    | mit dem angegebenen Term schließen |
@@ -99,12 +99,12 @@ focus(n) { T }               // T nur auf Ziel Nummer n anwenden
 have   h : T by ...          // lokale Annahme mit Beweis einführen
 show   goal                  // zusichern, was wir beweisen
 suffices T by ...            // auf den Nachweis von T reduzieren
-obtain (a, b) by ex          // eine Existenzaussage destrukturieren
+obtain (a, b) from ex        // eine Existenzaussage destrukturieren
 qed                          // das aktuelle Ziel schließen (terminal)
 ```
 
-Benutzerdefinierte Taktiken erweitern diese Menge über `@tactic meta fn`
-(siehe **Erweiterbarkeit von Taktiken** unten).
+Benutzerdefinierte Taktiken erweitern diese Menge über das Deklarations-Schlüsselwort
+`tactic` (siehe **Erweiterbarkeit von Taktiken** unten).
 
 ## `calc` — Gleichungsbasiertes Schließen {#calc-equational-reasoning}
 
@@ -140,8 +140,8 @@ zählt 38 benannte Kernel-Regeln auf (`KernelRule` in
 Prüfgrenzen finden Sie unter [vertrauenswürdiger Kernel](/de/docs/architecture/trusted-kernel)
 (benannte `HComp`- und `Glue`-Terme liefern derzeit `UnsupportedCubical`, und
 `replay_smt_cert` prüft Zertifikatsumschlag und Verpflichtungs-Hash, bevor
-`KernelError::UnsupportedSmtCertificate` zurückgegeben wird, solange keine
-geprüfte Regel-für-Regel-Rekonstruktion verfügbar ist). Das portable Replay
+`Err(KernelError.UnsupportedSmtCertificate)` zurückgegeben wird — SMT-Zertifikate
+werden im Kernel nicht vertraut oder wiedergegeben (replayed)). Das portable Replay
 geschlossener Beweise (`verum-native/1` und das explizit gewählte
 `verum-native-funext/1`) läuft über die dualen Substitutions- und NbE-Prüfer in
 `verum_proof`, und exakte Top-Level-Theoreme (einschließlich rein
@@ -156,12 +156,16 @@ falsches Theorem am Gate vorbeischmuggeln.
 
 `@verify(certified)` führt zusätzlich eine Kreuzvalidierung durch eine
 orthogonale Verifikationstechnik aus (über `solve_cross_validate` in
-`verum_smt::backend_switcher`) und gibt bei Erfolg eine `.verum-cert`-Datei aus,
-die den Beweisterm samt seiner Abhängigkeitsliste von Framework-Axiomen trägt.
-Siehe **[Architektur → Vertrauenswürdiger Kernel](/de/docs/architecture/trusted-kernel)**
+`verum_smt::backend_switcher`) sowie Kernel-Formationsprüfungen. Geschlossene
+native Beweiszertifikate verwenden das Format `.vproof` / `verum-native/1`, das
+über `verum check-proof` erneut geprüft wird. Beachten Sie, dass `verum export`
+`typed-ir` und `owl2-fs` unterstützt und externe Beweisassistenten-Formate
+(Lean, Coq, Agda, Dedukti, Metamath) mit Exit-Code `106` ablehnt, bevor Dateien
+geschrieben werden — siehe [Beweisexport](./proof-export.md). Siehe
+**[Architektur → Vertrauenswürdiger Kernel](/de/docs/architecture/trusted-kernel)**
 für den vollständigen Regelsatz und
 **[Framework-Axiome](/de/docs/verification/framework-axioms)** dafür, wie
-postulierte Ergebnisse im Zertifikatsumschlag erscheinen.
+postulierte Ergebnisse über einen Korpus hinweg auditiert werden.
 
 ## Proof-Carrying Bytecode {#proof-carrying-bytecode}
 
@@ -206,8 +210,8 @@ lemma map_length<A, B>(xs: List<A>, f: fn(A) -> B):
 ```verum
 lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
     proof by cases x {
-        case None    => qed
-        case Some(n) => qed
+        case Maybe.None    => qed
+        case Maybe.Some(n) => qed
     }
 }
 ```
@@ -226,17 +230,29 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## Erweiterbarkeit von Taktiken {#tactic-extensibility}
 
-Benutzer können benutzerdefinierte Taktiken über `meta fn` definieren (siehe
-**[Metaprogrammierung](/de/docs/language/meta/overview)**):
+Benutzer können wiederverwendbare benutzerdefinierte Taktiken mit dem
+Deklarations-Schlüsselwort `tactic` definieren (`grammar/verum.ebnf`
+`tactic_decl`):
 
 ```verum
-@tactic
-meta fn my_tactic(goal: quote) -> quote { ... }
+tactic ring_then_smt() {
+    first {
+        ring;
+        simp;
+        smt
+    }
+}
 
-theorem foo() -> ... {
-    by my_tactic;
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_then_smt()
 }
 ```
+
+Siehe **[Taktik-DSL](./tactic-dsl.md)** für parametrisierte Taktiken,
+Kombinatoralgebra, Metaprogrammierungs-Primitive und die
+Standard-Taktikbibliothek (`core.proof.tactics`).
 
 ## Siehe auch {#see-also}
 

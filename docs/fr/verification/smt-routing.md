@@ -4,7 +4,7 @@ title: "Routage SMT"
 description: "Documentation Verum : Routage SMT."
 locale: "fr"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "287184286f30d7a5"
+canonicalSha256: "5fce98da43f8c77d"
 slug: "/fr/docs/verification/smt-routing"
 ---
 
@@ -88,23 +88,26 @@ sûreté.
 
 ### `@verify(certified)` — portefeuille plus validation croisée orthogonale {#verify-certified-portfolio-plus-orthogonal-cross-validation}
 
-Exécute `thorough` et revérifie en plus la preuve résultante avec une
-technique orthogonale. Un désaccord constitue une erreur bloquante de
-compilation. Le terme de preuve résultant est embarqué dans l’archive VBC en
-tant que certificat exportable (Coq / Lean / Dedukti / Metamath).
-Multiplicateur de délai : 3×.
+Exécute `thorough` et revérifie en plus l’obligation résultante avec une
+technique orthogonale (`solve_cross_validate`). Un désaccord constitue une
+erreur bloquante de compilation. Les termes de preuve natifs clos sont
+vérifiés via `verum check-proof` (`.vproof` / `verum-native/1`). Notez que
+`verum export` prend en charge `typed-ir` et `owl2-fs` et refuse les formats
+d’assistants de preuve externes (Lean, Coq, Agda, Dedukti, Metamath) avec le
+code de sortie `106` avant d’écrire toute sortie — voir
+[Export de preuves](./proof-export.md). Multiplicateur de délai : 3×.
 
 ### `@verify(synthesize)` — synthèse {#verify-synthesize-synthesis}
 
 Traite l’obligation comme un *problème de synthèse* — étant donné une
 spécification, le vérificateur doit générer un terme qui la satisfait plutôt
 que d’en vérifier un fourni. Le routeur répartit vers un dorsal dont le profil
-de capacité couvre la surface de synthèse. L’obligation doit porter au moins
-une déclaration `synth-fun` (via `@synth_fun` ou une construction explicite de
-`SyGuSProblem`) ; les requêtes de synthèse sans signature de fonction cible
-sont rejetées avec une erreur claire plutôt que d’être silencieusement routées
-via la satisfiabilité. Utilisé pour la génération d’invariants, le remplissage
-de trous et l’écriture de tactiques.
+de capacité couvre la surface de synthèse. L’obligation doit porter une
+spécification explicite de cible de synthèse `SyGuSProblem` ; les requêtes
+de synthèse sans signature de fonction cible sont rejetées avec une erreur
+claire plutôt que d’être silencieusement routées via la satisfiabilité.
+Utilisé pour la génération d’invariants, le remplissage de trous et la
+recherche de tactiques.
 Multiplicateur de délai : 5×.
 
 ## Classification {#classification}
@@ -124,14 +127,18 @@ Le routeur de capacités classe chaque obligation en parcourant son AST :
 4. Consulter `(ensemble-de-théories, préférence) → profil de dorsal` dans la
    table des capacités.
 
-Les statistiques des décisions finales de routage sont émises avec
-`--report smt` :
+Inspectez les décisions agrégées de routage et les statistiques par théorie
+avec `verum smt-stats` (ou `verum smt-stats --json`) :
 
-```
-profile                obligations   avg-ms   p95-ms   cache-hit
-arith-core                   3,281      12       48     88.2%
-strings + nlra                  502     34      120     76.1%
-portfolio                        47     56      210     50.0%
+```text
+  Strategy dispatch
+    Single-engine routing:     3783  ( 98.8%)
+    Parallel (thorough):         47  (  1.2%)
+    Cross-validated:              0  (  0.0%)
+
+  Per-theory breakdown
+    LIA        3281 goals,  100.0% solved,    12.00 ms avg
+    String      502 goals,   98.4% solved,    34.00 ms avg
 ```
 
 ## Repli {#fallback}
@@ -139,8 +146,7 @@ portfolio                        47     56      210     50.0%
 Verum traite les dorsaux secondaires non comme un « second choix », mais comme
 un **portefeuille complémentaire de procédures de décision**. Différents
 dorsaux ont des forces disjointes : lorsque l’un retourne `unknown` sur une
-obligation, un autre a une chance substantielle de la décider (mesurée sur la
-suite de vérification de la bibliothèque standard), et inversement. Le repli
+obligation, un autre la décide fréquemment, et inversement. Le repli
 est automatique et transparent — les utilisateurs ne sélectionnent jamais les
 dorsaux manuellement.
 
@@ -158,15 +164,15 @@ d’abord le but au dorsal primaire. Sur `Unknown`, le repli soumet à nouveau l
 *même obligation* à un dorsal complémentaire doté d’une procédure de décision
 différente. Résultats :
 
-- `Unsat` de n’importe quel dorsal → le but est valide ; le terme de preuve
-  enregistre quel dorsal l’a décidé.
+- `Unsat` de n’importe quel dorsal → le but est valide ; l’enregistrement de
+  preuve note quel profil de dorsal l’a décidé.
 - `Sat` → contre-exemple, rejet.
 - Tous `Unknown` → `SmtTimeout`, passe à la tactique suivante ou rapporte
   comme non prouvé.
 
-Les consommateurs de certificats (`verum audit --framework-axioms`, rejeu LCF,
-export Coq/Lean) voient l’étiquette du dorsal sur chaque terme `SmtProof` afin
-de savoir sur la sûreté de quelle procédure de décision ils s’appuient.
+La télémétrie et les métadonnées d’enveloppe conservent l’étiquette du dorsal
+décideur afin que les auditeurs sachent quelle procédure de décision a
+déchargé une obligation.
 
 ### Déclencheurs de repli {#fallback-triggers}
 
@@ -240,40 +246,46 @@ soumis comme retour.
 
 ## Le routeur, le noyau et la TCB {#the-router-the-kernel-and-the-tcb}
 
-Le routeur de capacités choisit *vers quel* dorsal répartir ; il ne décide pas
-*s’il faut* faire confiance au résultat. Chaque succès SMT produit un
-`SmtCertificate` — une trace de preuve neutre vis-à-vis du dorsal, normalisée
-par la couche d’extraction de preuves. La fonction `replay_smt_cert` du noyau
-reconstruit un témoin `CoreTerm` à partir du certificat, et cette
-reconstruction s’exécute à l’intérieur du noyau de confiance.
+Le routeur de capacités choisit *vers quel* dorsal répartir ; il n’admet pas
+le résultat d’un solveur dans le noyau de preuve minimal. Une enveloppe
+`SmtCertificate` transporte des octets de trace de solveur opaques, une
+étiquette de dorsal, une étiquette de règle et un hachage d’obligation. À
+l’intérieur de `verum_kernel`, `replay_smt_cert` valide ces champs
+d’enveloppe (version de schéma, dorsal connu, trace non vide, étiquette de
+règle et hachage d’obligation), puis renvoie inconditionnellement
+`Err(KernelError.UnsupportedSmtCertificate)` — les traces des solveurs SMT ne
+sont **pas** reconstruites indépendamment ni tenues pour fiables par le noyau
+de preuve.
 
-C’est pourquoi chaque dorsal vers lequel le routeur répartit vit **en dehors**
-de la base de confiance de Verum. Un bogue dans un dorsal routé ayant produit
-un `unsat` erroné échoue au rejeu du noyau ; il ne peut pas accepter un faux
-théorème. Voir
+Par conséquent, les obligations déchargées par SMT conservent une confiance
+envers le dorsal solveur routé et la couche de traduction
+`verum_smt::translate` (la validation croisée sous `@verify(reliable)` /
+`@verify(certified)` atténue les défauts d’un solveur unique en exigeant un
+accord indépendant, plutôt qu’en rejouant les étapes du solveur dans le
+noyau). L’admission indépendante par le noyau s’applique aux termes de preuve
+natifs clos (`.vproof` / `verum-native/1`) vérifiés par `verum check-proof` et
+`verum_proof`. Voir
 **[Architecture → noyau de confiance](/fr/docs/architecture/trusted-kernel)**
-pour la garantie structurelle complète.
+pour le bilan complet des frontières de confiance.
 
 ## La surface de décision `SolverChoice` {#the-solverchoice-decision-surface}
 
-Le verdict du routeur est une valeur typée `SolverChoice`. Les variantes
-couvrent chaque issue de répartition :
+En interne, `verum_smt::capability_router::SolverChoice` classe chaque issue
+de répartition en quatre catégories de routage :
 
-| Variante | Quand le routeur la choisit |
+| Catégorie | Quand le routeur la choisit |
 |---|---|
-| `Primary { confidence, reason }` | l’obligation correspond à un profil qu’un unique dorsal primaire traite efficacement (par ex. LIA, vecteurs de bits, tableaux, MaxSMT, interpolation) |
-| `Complementary { confidence, reason }` | chaînes, FMF, synthèse, raisonnement abductif, non-linéaire avec quantificateurs — des profils où un dorsal complémentaire est préféré |
-| `Portfolio { timeout_ms, tie_breaker }` | les deux dorsaux lancés en parallèle, le premier `unsat` l’emporte ; `tie_breaker` départage les retours simultanés |
-| `CrossValidate { strictness, ... }` | `@verify(reliable)` et `@verify(certified)` — les deux dorsaux doivent s’accorder indépendamment, `strictness` contrôle le degré d’exigence |
+| Dorsal primaire unique (`confidence`, `reason`) | L’obligation correspond à un profil que le dorsal primaire traite efficacement (LIA, vecteurs de bits, tableaux, MaxSMT, interpolation). |
+| Dorsal complémentaire unique (`confidence`, `reason`) | Chaînes, séquences, recherche de modèles finis, synthèse, raisonnement abductif ou non-linéaire avec quantificateurs où le dorsal complémentaire est préféré. |
+| `Portfolio { timeout_ms, tie_breaker }` | Les deux dorsaux s’exécutent en parallèle et la première réponse définitive l’emporte ; `tie_breaker` (`TieBreaker`) départage les retours simultanés. |
+| `CrossValidate { strictness, timeout_ms }` | `@verify(reliable)` et `@verify(certified)` — les deux dorsaux doivent s’accorder indépendamment selon `CrossValidationStrictness` (`ResultOnly`, `WithModel` ou `WithProof`). |
 
-Le champ `confidence` est un scalaire dans `[0.0, 1.0]` exposé dans
-`verum smt-stats --explain` afin que les utilisateurs voient pourquoi le
-routeur a pris cette décision. `reason` est une explication lisible en texte
-libre qui est transmise à la chronique d’audit.
-
-`TieBreaker` et `CrossValidationStrictness` sont énumérés dans la sortie de
-`--explain` ; la porte d’audit `verum smt-stats --routing-protocol` énumère
-les décomptes de répartition par variante de `SolverChoice`.
+Les champs `confidence` (`[0.0, 1.0]`) et `reason` sont enregistrés sur la
+structure interne `SolverChoice` pour les diagnostics et la journalisation de
+routage. En ligne de commande, les décomptes agrégés de routage (moteur
+unique, portefeuille parallèle, validé par croisement) et les statistiques par
+théorie s’inspectent avec `verum smt-stats` et `verum smt-stats --json` (et
+s’effacent avec `verum smt-stats --reset`).
 
 ## Dorsaux spécialisés au-delà du vivier généraliste {#specialised-backends-beyond-the-general-purpose-pool}
 
@@ -337,5 +349,6 @@ spécifique.
 - **[Architecture → intégration SMT](/fr/docs/architecture/smt-integration)**
   — la gestion interne des obligations par le compilateur.
 - **[Architecture → noyau de confiance](/fr/docs/architecture/trusted-kernel)**
-  — comment le rejeu de `SmtCertificate` maintient chaque dorsal SMT en dehors
-  de la TCB.
+  — frontières de confiance séparant la vérification des termes de preuve
+  natifs de la validation d’enveloppe SMT
+  (`Err(KernelError.UnsupportedSmtCertificate)`).

@@ -4,7 +4,7 @@ title: Catalogue des tactiques
 description: "Documentation Verum : Catalogue des tactiques."
 locale: "fr"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "87263d2c8927afd1"
+canonicalSha256: "ca204bf93fca29e7"
 slug: "/fr/docs/tooling/tactic-catalogue"
 ---
 
@@ -130,12 +130,16 @@ Cela signifie que :
 - Une automatisation mal configurée (`auto` renvoyant un mauvais terme) est
   interceptée à la frontière, et non après validation de la preuve.
 
-Le noyau est petit (un ensemble fixe de règles d’inférence — 18 dans la surface
-V0 de Verum). Tout ce que vous lisez sur cette page se situe **en dehors** du
-noyau : tactiques, combinateurs, simplificateurs, recherche de preuves. Le noyau
-ne se soucie pas de la tactique qui a produit un terme ; il vérifie uniquement
-que ce terme est bien formé. Cette séparation est ce qui rend la frontière de
-confiance de Verum aussi stricte.
+Le noyau est petit (un ensemble fixe de règles d’inférence — 17 règles de typage
+et de conversion dans le vérificateur natif portable `proof_checker`, 25 règles
+auditées exposées par `verum audit --kernel-rules`, et 38 variantes typées dans
+`verum_kernel::proof_tree::KernelRule` ; voir **[Noyau de
+confiance](/fr/docs/verification/trusted-kernel)**). Tout ce que vous lisez sur
+cette page se situe **en dehors** du noyau : tactiques, combinateurs,
+simplificateurs, recherche de preuves. Le noyau ne se soucie pas de la tactique
+qui a produit un terme ; il vérifie uniquement que ce terme est bien formé.
+Cette séparation est ce qui rend la frontière de confiance de Verum aussi
+stricte.
 
 ---
 
@@ -268,8 +272,8 @@ Contraint l’utilisateur à fournir une branche qui réussit dans les chaînes 
 tomber sur « ne rien faire » constituerait un bogue :
 
 ```verum
-first { specialised_tactic | fail }
-//      ^^^^^^^^^^^^^^^^^^   ^^^^
+first { specialised_tactic; fail }
+//      ^^^^^^^^^^^^^^^^^^  ^^^^
 //      DOIT clore le but ; aucun repli.
 ```
 
@@ -307,8 +311,10 @@ Choix au premier succès sur une liste. Équivalent à des `orelse` imbriqués m
 plus lisible à partir de trois alternatives. La forme singleton se réduit :
 `first_of([t]) ≡ t`.
 
-```text
-first { refl | assumption | auto | smt }
+```verum
+first { refl; assumption; auto; smt }
+// Accepte également la forme en liste avec virgules :
+first [ refl, assumption, auto, smt ]
 ```
 
 ### Contrôle {#control}
@@ -600,22 +606,25 @@ documentation que pour le simplificateur de preuves.
 
 ## Arborescence d’importation de la bibliothèque standard {#standard-library-mount-tree}
 
-La bibliothèque standard de Verum fournit sept modules thématiques sous
+La bibliothèque standard de Verum fournit huit modules thématiques sous
 `core.proof.tactics`. Chaque module exporte des déclarations `tactic` qui
 enveloppent les combinateurs canoniques sous des noms propres au domaine :
 
 ```verum
 mount core.proof.tactics.basic;        // refl, assumption, trivial, exact, by_axiom
-mount core.proof.tactics.arithmetic;   // ring, omega, linarith, nlinarith, field, norm_num
-mount core.proof.tactics.logical;      // intro, split, left, right, witness, auto, smt, blast
-mount core.proof.tactics.structural;   // induction, destruct, case_analysis, cases
-mount core.proof.tactics.rewrite;      // rewrite, simp, unfold, fold, change
+mount core.proof.tactics.arithmetic;   // omega, linarith, nlinarith, ring, field, norm_num
+mount core.proof.tactics.logical;      // intro, intro_as, split, left, right, witness,
+                                       // auto, smt, blast, by_contradiction
+mount core.proof.tactics.structural;   // induction, destruct, destruct_as, case, cases,
+                                       // induction_on
+mount core.proof.tactics.rewrite;      // simp, simp_with, rewrite, rewrite_reverse,
+                                       // unfold, fold, change, symm, trans, congr
 mount core.proof.tactics.combinators;  // skip, fail, seq, orelse, repeat_n,
                                        // repeat_until_done, first_of, all_goals,
                                        // focus, try_tactic, solve, case_focus,
                                        // per_goal_split
 mount core.proof.tactics.forward;      // have, apply_with
-mount core.proof.tactics.meta;         // quote, unquote, goal_intro
+mount core.proof.tactics.meta;         // quote, unquote, goal_intro, hypotheses_intro
 ```
 
 Une importation globale met toute la bibliothèque dans la portée :
@@ -639,7 +648,7 @@ combinateur du catalogue :
 ```verum
 // Raccourci propre au domaine : essaie ring, puis linarith, puis auto.
 tactic algebra_try() {
-    first { ring | linarith | auto }
+    first { ring; linarith; auto }
 }
 
 // Variante « résoudre ou échouer » de auto.

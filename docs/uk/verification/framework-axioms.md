@@ -1,10 +1,10 @@
 ---
 sidebar_position: 7
 title: Аксіоми фреймворків
-description: "Постулювання зовнішніх математичних результатів як довірених аксіом із явною атрибуцією та перелік сформованої межі довіри через `verum audit --framework-axioms`."
+description: "Постулювання зовнішніх математичних результатів як довірених аксіом із явною атрибуцією та перелік сформованої межі довіри через verum audit --framework-axioms."
 locale: "uk"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "5e05a2dd06216496"
+canonicalSha256: "e27bb420c5bd6723"
 slug: "/uk/docs/verification/framework-axioms"
 ---
 
@@ -13,8 +13,8 @@ slug: "/uk/docs/verification/framework-axioms"
 > Деякі теореми походять з решти математики. Verum дозволяє
 > постулювати їх як аксіоми, зберігаючи межу довіри
 > **абсолютно явною** — кожен зовнішній результат, на який спирається доведення,
-> фігурує за назвою та посиланням у `verum audit --framework-axioms`,
-> а кожен експортований файл `.verum-cert` містить той самий список залежностей.
+> фігурує за назвою та посиланням у `verum audit --framework-axioms` і
+> `verum audit --coord`.
 
 ## Навіщо потрібні аксіоми фреймворків {#why-framework-axioms-exist}
 
@@ -81,8 +81,9 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
    | `diakrisis_extensions`    | Фундаментальні розширення Diakrisis                       | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
    | `diakrisis_stack_model`   | Теореми стекової моделі Diakrisis                         | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
 
-   Стандартна бібліотека надає **71 аксіому фреймворків у межах 11 фреймворків**
-   у каталозі `core/math/frameworks/`.
+   Стандартна бібліотека надає **71 аксіому фреймворків у межах 11 однофайлових фреймворків**
+   у каталозі `core/math/frameworks/`, поряд із багатомодульними пакетами
+   фреймворків (`owl2_fs/`, `msfs/` і `bounded_arithmetic/`).
    Додати новий фреймворк так само просто, як покласти новий файл до
    `core/math/frameworks/` і посилатися на нього з доведень. Інтерфейс командного рядка аудиту
    виявляє їх автоматично; `verum audit --framework-axioms`
@@ -166,19 +167,24 @@ Framework-axiom trusted boundary
   1
   ```
 
-## Експорт сертифікатів {#certificate-export}
+## Межі експорту та сертифікатів {#export-and-certificate-boundaries}
 
-Коли ви експортуєте доведення у `.verum-cert` для незалежної перевірки
-(`verum export --to {coq, lean, isabelle, dedukti, metamath}`),
-список залежностей від аксіом фреймворків переноситься в конверті сертифіката.
-Зовнішні інструменти, що споживають сертифікат, мають або:
+`verum export` наразі вмикає лише дві цілі: `--to typed-ir` (версіонований
+типізований AST) та `--to owl2-fs` (OWL 2 Functional-Style Syntax). Цільові
+формати зовнішніх доведень (`coq`, `lean`, `dedukti`, `agda` та `metamath`)
+відхиляються за принципом fail-closed з кодом завершення `106` перед записом
+будь-якого виводу, а `isabelle` не є розпізнаваною ціллю CLI. Див.
+[Експорт доведень](./proof-export.md) щодо точної політики відмови та критеріїв
+допуску.
 
-- надати вказані аксіоми фреймворку в цільовій системі (імпортер Coq
-  може повторно породити їх як `Axiom ...`), або
-- відхилити сертифікат з вердиктом «залежить від набору аксіом X, якого локальне
-  середовище не допускає».
-
-У будь-якому разі залежність стає явною, а не прихованою.
+Під час експорту онтології OWL 2 за допомогою
+`verum export --to owl2-fs --with-provenance` супровідний файл
+`<output>.provenance.json` фіксує `framework_name` та `framework_citation`
+кожного оголошення як метадані атрибуції (а не як відтворений сертифікат
+доведення). У мінімальному нативному численні сертифікатів
+(`.vproof` / `verum-native/1`) немає конструктора фреймворкової аксіоми —
+будь-який прийнятий засновок має бути явно зазначений у замкненому судженні
+або перевірений в окремому профілі.
 
 ## Стратифіковані теги теорем {#stratified-theorem-tags}
 
@@ -265,7 +271,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos()
 {
-    proof by {
+    proof {
         apply htt_6_2_2_7;
     }
 }

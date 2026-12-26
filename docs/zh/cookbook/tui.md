@@ -3,7 +3,7 @@ title: 基于 Elm 循环的简易 TUI
 description: "Model / update / view —— 使用 core.term 构建交互式计数器。"
 locale: "zh"
 canonicalId: "cookbook/tui"
-canonicalSha256: "a7f49f744395e277"
+canonicalSha256: "855502c851096642"
 slug: "/zh/docs/cookbook/tui"
 ---
 
@@ -109,7 +109,7 @@ $ verum run --release
 
 **3. `view`**。纯渲染函数：状态 → 绘制好的 `Frame`。无状态组件通过 `f.render_widget(&widget, area)` 渲染，区域划分使用 `core.term.layout`。
 
-终端输入（键盘、鼠标、窗口尺寸变化、粘贴、焦点）通过 `handle_event(&self, event: Event) -> Maybe<Self.Msg>` 传入。定时与流事件源通过 `subscriptions(&self) -> Subscription<Self.Msg>` 声明，配合 `core.term.app.subscription.interval(1.secs(), on_tick)`、`every`、`once`、`sub_from_stream` 和 `sub_batch` 使用。
+终端输入（键盘、鼠标、窗口尺寸变化、粘贴、焦点）通过 `handle_event(&self, event: Event) -> Maybe<Self.Msg>` 传入。定时与流事件源通过 `subscriptions(&self) -> Subscription<Self.Msg>` 声明，配合 `core.term.app.subscription.{interval, every, once, from_stream, batch}`（在 `core.term.app` 中重导出为 `interval`、`every`、`once`、`sub_from_stream` 与 `sub_batch`）使用。
 
 ### 分层布局组件 {#layering-widgets}
 

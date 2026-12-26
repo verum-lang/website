@@ -4,7 +4,7 @@ title: ベストプラクティス
 description: 標準ライブラリと本番環境の Verum コードが収斂するパターン集。
 locale: "ja"
 canonicalId: "guides/best-practices"
-canonicalSha256: "d214b10ea179bef4"
+canonicalSha256: "eeaa67f1dcfd6845"
 slug: "/ja/docs/guides/best-practices"
 ---
 
@@ -18,13 +18,15 @@ slug: "/ja/docs/guides/best-practices"
 Verum には篩型、直和型、レコード型、およびニュータイプ（newtype）があります。
 新しいドメインを設計する際は、この順番で活用してください。
 
-1. **篩型** で不変条件を表現します: `Port is Int { 1..=65535 }`、
-   `NonEmpty<T> is List<T> { self.len() > 0 }`。
+1. **篩型** で不変条件を表現します:
+   `type Port is Int { 1 <= self && self <= 65535 };`、
+   `type NonEmpty<T> is List<T> { self.len() > 0 };`。
 2. **直和型** で網羅的な処理が求められる選択肢を表現します:
-   `type Outcome is Success(Data) | Failure(Reason)`。
-3. **レコード型** で名前付きフィールドをまとめます: `type User is { id, name, email }`。
+   `type Outcome is Success(Data) | Failure(Reason);`。
+3. **レコード型** で名前付きフィールドをまとめます:
+   `type User is { id: UserId, name: Text, email: Text };`。
 4. **ニュータイプ** で構造上同一のプリミティブ型を区別します:
-   `type UserId is (Int) { self > 0 }`。
+   `type UserId is (Int) { self > 0 };`。
 
 ニュータイプで済む場面で、生の `Int` や `Text` を安易に使わないでください。
 
@@ -75,7 +77,7 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 ## `&T` を優先し、次に `&checked T`、最後に `&unsafe T` {#prefer-t-to-checked-t-to-unsafe-t}
 
 - **デフォルトは `&T` にします。** エスケープ解析によってほとんどの参照が昇格されます。
-- **1.2〜1.7 ns のコストさえ問題になり**、チェックを省略できることをコンパイラに証明させたい場合にのみ、明示的に `&checked T` を指定します。
+- **15 ns 未満の CBGR チェックさえ問題になり**、チェックを省略できることをコンパイラに証明させたい場合にのみ、明示的に `&checked T` を指定します。
 - **`&unsafe T` を使うのは** FFI やプリミティブ実装が必要な場合のみにし、必ず `// SAFETY: ...` コメントを添えてください。
 
 ## `Result<T, E>` を返し、`?` で伝播する {#return-result-propagate-with}
@@ -123,19 +125,19 @@ for x in xs.iter() {
 
 イテレータは合成しやすく、境界チェックが安全で、リファクタリングなしに並列版や遅延評価版へ切り替えられます。
 
-## `@test` はテスト対象のコードの近くに書く {#write-test-near-the-code-under-test}
+## `@test` スイートは `tests/` 配下に整理する {#write-test-near-the-code-under-test}
 
-`@test` を付けた単体テストは、テスト対象のコードと同じファイル（または同じ場所の `_test.vr`）に置きます。
-結合テストは `tests/` に配置します。テスト専用コードを `@cfg(test)` ゲートなしでメインソースに溜め込まないでください。
+`verum test` は `tests/` 配下の `.vr` ファイルにあるトップレベルの `@test`、`@test_case`、および `@property` 関数を再帰的に検出します（`src/` 内のインライン `@cfg(test)` モジュールは `verum test` では検出されません）。`src/` のモジュール構成を `tests/` 内にミラーリング（たとえば `src/date.vr` に対して `tests/date_test.vr` を配置）することで、本番ソースにテスト専用ヘルパーを混ぜることなくユニットテストを見つけやすく保てます。
 
 ```verum
-public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+// tests/date_test.vr
+mount my_cog.date.{parse_date};
 
-@cfg(test)
-module tests {
-    @test fn parses_iso_8601() { ... }
-    @test fn rejects_invalid() { ... }
-}
+@test
+fn parses_iso_8601() { ... }
+
+@test
+fn rejects_invalid() { ... }
 ```
 
 ## 代数的な性質にはプロパティテストを使う {#property-tests-for-anything-algebraic}
@@ -148,19 +150,33 @@ fn sort_is_idempotent(xs: List<Int>) {
 
 @property
 fn reverse_reverse_is_identity(xs: List<Int>) {
-    assert_eq(xs.reversed().reversed(), xs);
+    let mut ys = xs.clone();
+    ys.reverse();
+    ys.reverse();
+    assert_eq(ys, xs);
 }
 ```
 
-Verum の VCS にはプロパティテストフレームワークが組み込まれています。
+Verum のテストランナーにはプロパティベーステストが組み込まれています。
 データ構造の不変条件、パーサの往復変換（ラウンドトリップ）、その他数学的恒等式が仕様となるあらゆる対象に活用してください。
 
-## ベンチマークは計測対象のコードの隣に置く {#benchmarks-belong-next-to-the-code-they-measure}
+## `@bench` ハーネスは焦点を絞る {#keep-bench-harnesses-focused}
+
+`verum bench` は `benches/`、`tests/`、`src/` 配下の引数を取らない `@bench` 関数を検出します（`benches/` に配置することでベンチマークのセットアップをライブラリコードから分離できます）:
 
 ```verum
+// benches/fib_bench.vr
+mount my_cog.fib.{fibonacci_iterative};
+
+const ITERS: Int = 1_000;
+
 @bench
-fn bench_fibonacci_iter(b: &mut Bencher) {
-    b.iter(|| fibonacci_iterative(30));
+fn bench_fibonacci_iter() {
+    let mut i = 0;
+    while i < ITERS {
+        let _ = fibonacci_iterative(30);
+        i += 1;
+    }
 }
 ```
 

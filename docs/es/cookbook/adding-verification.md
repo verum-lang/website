@@ -3,7 +3,7 @@ title: "Cómo añadir `@verify(formal)` a una función existente"
 description: Lleva una función normal a lo largo de la escalera de verificación.
 locale: "es"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "642fb694b3cd98a3"
+canonicalSha256: "48523f2f151a94aa"
 slug: "/es/docs/cookbook/adding-verification"
 ---
 
@@ -97,18 +97,23 @@ Tres ingredientes:
 - **`decreases`** decrece estrictamente en cada iteración, lo que demuestra la terminación.
 - El invariante más la condición de salida del bucle `!(i < n)` implica la poscondición.
 
-### Cómo graduar al modo portafolio {#graduating-to-portfolio}
+### Cómo graduar a verificación exhaustiva y entre solucionadores {#graduating-to-thorough-and-cross-solver-verification}
 
-Para el 1 % crítico de tu código:
+Para el 1 % crítico de tu código, sube un peldaño más allá de `@verify(formal)`:
 
 ```verum
 @verify(thorough)
+fn invariant_heavy_function(...) -> ... { ... }
+
+@verify(reliable)
 fn critical_security_function(...) -> ... { ... }
 ```
 
-Ejecuta múltiples adaptadores de solucionadores en paralelo y confirma que coinciden. Tiene aproximadamente 2× de costo
-de compilación en esa única función. Cualquier desacuerdo → fallo de CI con diagnósticos
-detallados.
+- **`@verify(thorough)`** combina verificación SMT completa con una comprobación
+  más profunda de bucles e invariantes de tipo.
+- **`@verify(reliable)`** comprueba la obligación a través de múltiples
+  adaptadores de solucionadores y exige que coincidan; el desacuerdo hace fallar
+  la verificación con diagnósticos.
 
 ### Cuando SMT falla {#when-smt-fails}
 
@@ -121,10 +126,9 @@ pesada o un predicado que el solucionador no puede descomponer.
   la demostración.
 - Mueve un predicado complejo a una función reflejada con nombre que el solucionador
   pueda reutilizar.
-- Escala a `@verify(thorough)`: compite en paralelo con los adaptadores de solucionadores disponibles
-  y búsqueda de pruebas basada en tácticas; los distintos adaptadores manejan
-  aritmética no lineal y cadenas con distintas fortalezas, por lo que la
-  carrera a menudo desbloquea metas difíciles.
+- Escala a `@verify(thorough)` (verificación formal + comprobación completa de
+  invariantes) o `@verify(reliable)` (acuerdo entre solucionadores), o suministra
+  pistas explícitas de `lemma` y pruebas por tácticas mediante `@verify(proof)`.
 - Acota los cuantificadores: `forall x: Int. P(x)` → `forall x in 0..n. P(x)`.
 
 **"Counter-example: …"**: el solucionador encontró una entrada que viola
@@ -145,11 +149,14 @@ el contrato.
 Empieza estricto y relaja si hace falta:
 
 ```
-@verify(runtime)      →   prototipo; solo aserciones
-@verify(static)       →   predeterminado; gratuito
-@verify(formal)       →   anota invariantes; la capa SMT demuestra
-@verify(thorough)     →   crítico para la seguridad; múltiples adaptadores
-@verify(certified)    →   clase núcleo; requiere término de prueba
+@verify(runtime)      →   prototipo; solo aserciones en tiempo de ejecución
+@verify(static)       →   predeterminado; análisis conservador de flujo de datos
+@verify(fast)         →   SMT acotado
+@verify(formal)       →   portafolio SMT completo
+@verify(proof)        →   prueba por tácticas del usuario
+@verify(thorough)     →   formal + invariantes completos
+@verify(reliable)     →   acuerdo entre solucionadores
+@verify(certified)    →   certificado de prueba recomprobado por el núcleo
 ```
 
 Y sigue bajando elementos por la lista conforme el código madura.

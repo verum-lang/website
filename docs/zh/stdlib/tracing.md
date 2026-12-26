@@ -5,7 +5,7 @@ status: partial
 status_detail: "标识符、属性、上下文、资源、Span、采样器、导出器、处理器以及端到端投递流水线均已通过解释器一致性测试套件。自定义协议对象阶段、批量工作线程运行时路径以及完整的原生 AOT 对等性仍为部分支持。"
 locale: "zh"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "0dcd60378cd4ee6d"
+canonicalSha256: "b12b722c065be23c"
 slug: "/zh/docs/stdlib/tracing"
 ---
 
@@ -251,7 +251,20 @@ span.end();
 
 ### 结构化流水线错误 {#structured-pipeline-errors}
 
-`TraceExportResult` 为 `Success | Failure(ExportError)`，支持 `is_success()`、`is_failure()` 以及首个失败优先的 `combine(other)`。`ExportError` 携带 `kind: ExportErrorKind`（`Timeout`、`Transport`、`Serialization`、`QueueFull`、`ShutDown`、`Internal`）、`message: Text` 与 `retryable: Bool`（`timeout`、`transport` 与 `queue_full` 构造器将 `retryable` 设为 `true`；`serialization`、`shut_down` 与 `internal` 设为 `false`）。
+`TraceExportResult` 为 `Success | Failure(ExportError)`，支持 `is_success()`、`is_failure()`、`clone()` 以及首个失败优先的 `combine(other)`。
+
+`ExportErrorKind` 对导出失败进行分类，并实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`：
+
+| 变体 | `Display` | `Debug` | 默认 `retryable` 构造器 |
+| --- | --- | --- | :---: |
+| `Timeout` | `"timeout"` | `"Timeout"` | `ExportError.timeout(msg)`（`true`） |
+| `Transport` | `"transport"` | `"Transport"` | `ExportError.transport(msg)`（`true`） |
+| `Serialization` | `"serialization"` | `"Serialization"` | `ExportError.serialization(msg)`（`false`） |
+| `QueueFull` | `"queue-full"` | `"QueueFull"` | `ExportError.queue_full()`（`true`） |
+| `ShutDown` | `"shut-down"` | `"ShutDown"` | `ExportError.shut_down()`（`false`） |
+| `Internal` | `"internal"` | `"Internal"` | `ExportError.internal(msg)`（`false`） |
+
+`ExportError` 携带 `kind: ExportErrorKind`、`message: Text` 与 `retryable: Bool`（可通过 `kind()`、`message()`、`is_retryable()`、`clone()` 访问，另提供 `ExportError.new(kind, message, retryable)`）。`ExportError` 实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`：`Display` 与 `Debug` 均格式化为 `export error [<kind>, <retryable|permanent>]: <message>`，相等性则按结构比较 `(kind, message, retryable)`。
 
 ## W3C Trace Context 传播（`core.tracing.propagation`） {#w3c-trace-context-propagation-core-tracing-propagation}
 

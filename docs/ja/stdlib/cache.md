@@ -5,7 +5,7 @@ description: "バックエンド非依存のキャッシュサブシステム �
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/cache"
-canonicalSha256: "b4b1452954d3c45e"
+canonicalSha256: "95544922af5a7715"
 slug: "/ja/docs/stdlib/cache"
 ---
 
@@ -111,7 +111,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## エラー分類体系 {#error-taxonomy}
 
-`CacheError` は `Display` および `Debug` を実装します（`PartialEq` および `Eq` は実装しません）。
+`CacheError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装します（バリアントとペイロードにわたる構造的等価性）：
 
 | バリアント | フィールド / ペイロード | 意味 |
 | --- | --- | --- |

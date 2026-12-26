@@ -4,7 +4,7 @@ title: Higiene de articulación
 description: "Documentación de Verum: Higiene de articulación."
 locale: "es"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "6f04547fd5cadb31"
+canonicalSha256: "347edc3619cbb704"
 slug: "/es/docs/verification/articulation-hygiene"
 ---
 
@@ -81,13 +81,13 @@ el tamaño de la tabla de factorización de §13.2 — ocho filas.
 | Forma de superficie | Factorización `(Φ, κ, t)` |
 |---|---|
 | `Self` (en cuerpo de protocolo) | `(Id, 1, receiver_object)` |
-| `Self::Item` | `(AssocProj<Item>, 1, receiver_type)` |
+| `Self.Item` | `(AssocProj<Item>, 1, receiver_type)` |
 | `@recursive fn f(... -> Self) ...` | `(unfold_f, ω, fix_f)` |
 | `&mut self` mutable | `(Id_via_write, 1, current)` |
 | Inductivo `Rec(...)` en `type T is Base \| Rec(T)` | `(T_succ, ω, least_fp)` |
-| Coinductivo `Stream<A> = Cons(A, Stream<A>)` | `(T_prod_A, ω^op, greatest_fp)` |
+| Coinductivo `type Stream<A> is coinductive { ... }` | `(T_prod_A, ω^op, greatest_fp)` |
 | HIT `S1` con `Loop() = Base..Base` | `(loop_action, ω, base)` |
-| Cita `` `expr `` (meta) | `(Meta_lift, 1, expr_ast)` |
+| Cita `quote { expr }` (meta) | `(Meta_lift, 1, expr_ast)` |
 
 **Lectura de las ternas.** Cada terna debe leerse así: la forma de
 superficie denota el κ-ésimo iterado de Φ aplicado a `t`.
@@ -125,14 +125,15 @@ compilación.
 ### 3.1 El informador de auditoría {#3-1-the-audit-reporter}
 
 ```bash
-verum audit --hygiene src/
-verum audit --hygiene --format json src/   # Apto para CI
+verum audit --hygiene
+verum audit --hygiene --format json   # Apto para CI
 ```
 
-El informador recorre cada declaración de tipo y de función del proyecto
-y clasifica cada forma superficial autorreferencial según la tabla de
-§13.2. No es vinculante — su objetivo es exponer el perfil de higiene
-del corpus para que los autores puedan revisarlo.
+El informador recorre cada archivo `.vr` bajo el directorio del manifiesto del
+proyecto actual (no se acepta ningún argumento posicional de ruta), inspeccionando
+las declaraciones de tipo y función y clasificando cada forma superficial
+autorreferencial según la tabla de §13.2. No es vinculante — su objetivo es
+exponer el perfil de higiene del corpus para que los autores puedan revisarlo.
 
 Superficies reconocidas:
 
@@ -183,30 +184,30 @@ Articulation Hygiene factorisations
 La salida JSON refleja los mismos datos con `schema_version: 1` para
 consumo determinista en CI.
 
-### 3.2 La pasada del núcleo {#3-2-the-kernel-pass}
+### 3.2 La compuerta estricta de higiene {#3-2-the-strict-hygiene-gate}
 
 ```bash
 verum audit --hygiene-strict
+verum audit --hygiene-strict --format json
 ```
 
-La pasada del núcleo promueve el perfil de higiene de metadatos
-informativos a un invariante vinculante. Realiza lo siguiente:
+La compuerta estricta promueve la comprobación de higiene de informe informativo
+a un fallo vinculante en CI. Recorre cada archivo `.vr` bajo el directorio del
+manifiesto del proyecto e inspecciona los cuerpos de las funciones:
 
-1. Recorre ocurrencias *crudas* de `self` dentro de los cuerpos de
-   función (el informador solo mira la superficie del AST — la pasada
-   del núcleo necesita un analizador del árbol de expresiones).
-2. Resuelve las entradas de §13.2 que requieren resolución de nombres con
-   tipos: `Self::Item` (proyección de tipo asociado), `&mut self`
-   (factorización consciente del modo de referencia) y `self` en
-   posiciones de *cuerpo* de protocolo donde el tipo receptor está
-   determinado por la declaración del protocolo.
-3. Emite `E_HYGIENE_UNFACTORED_SELF` para cualquier autorreferencia cuya
-   factorización no pueda reconstruirse a partir de la tabla de §13.2.
+1. Se permiten los métodos con un parámetro receptor `self` (donde `self` y las
+   proyecciones asociadas como `Self.Item` o `&mut self` están legítimamente
+   ligados por la declaración envolvente).
+2. Las funciones libres se comprueban recursivamente a lo largo de sus árboles
+   de expresiones en busca de ocurrencias crudas y no factorizadas de `self`.
+3. Cualquier `self` crudo en el cuerpo de una función libre se reporta con el
+   código `E_HYGIENE_UNFACTORED_SELF`, haciendo que `verum audit --hygiene-strict`
+   salga con código distinto de cero.
 
-Cuando la pasada del núcleo está activada, la higiene se exige
-mecánicamente; sin ella, la salida del informador sigue siendo una señal
-útil a nivel de todo el corpus sobre la que autores y revisores pueden
-actuar.
+Cuando la higiene estricta está habilitada en CI, las referencias a `self` no
+factorizadas hacen fallar la compilación mecánicamente; `--hygiene` proporciona el
+perfil informativo complementario sobre superficies inductivas, coinductivas,
+HIT, newtype, recursivas y correcusivas.
 
 ---
 
@@ -299,11 +300,11 @@ tabla de higiene antes de poder ser válidas en sintaxis de superficie.
 
 | Superficie | Origen |
 |---|---|
-| Informador — `verum audit --hygiene` | módulo `audit` |
+| Informador — `verum audit --hygiene` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_with_format`) |
+| Compuerta estricta — `verum audit --hygiene-strict` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_strict_with_format`), controlada mediante `crates/verum_cli/src/commands/audit_gate.rs` |
+| Diagnóstico `E_HYGIENE_UNFACTORED_SELF` | `crates/verum_cli/src/commands/audit.rs` |
 | Suite de regresión de formas de superficie | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
-| Pasada del núcleo — `verum check --hygiene` | el módulo `kernel`, `verum_types::hygiene_check` |
-| Diagnóstico `E_HYGIENE_UNFACTORED_SELF` | emitido por la pasada del núcleo cuando ninguna factorización de §13.2 coincide |
-| API de extensión de la tabla de higiene | Abierta — para construcciones autorreferenciales definidas por el usuario |
+| Primitivas del lado del núcleo | `crates/verum_kernel/src/{factorisation,depth,truncation}.rs` |
 
 ---
 

@@ -5,7 +5,7 @@ description: Aufgabenorientierte Rezepte – praxisnaher Code für typische Veru
 slug: "/de/docs/cookbook"
 locale: "de"
 canonicalId: "cookbook/overview"
-canonicalSha256: "4039456d72d48ec8"
+canonicalSha256: "d12c166baf7975a2"
 ---
 
 # Kochbuch {#cookbook}
@@ -21,13 +21,14 @@ Suchen Sie ausführlichere geführte Projekte? Siehe
 
 - **[Datei zeilenweise lesen](/de/docs/cookbook/file-io)** — `BufReader`,
   asynchrone Varianten, sicheres Schreiben.
-- **[JSON in typisierte Records parsen](/de/docs/cookbook/json)** —
-  zur Kompilierzeit validierte JSON-Literale, `@derive(Deserialize)`,
-  interpoliertes `json#"""..."""`, dynamischer `Data`-Zugriff.
+- **[JSON parsen und validieren](/de/docs/cookbook/json)** —
+  striktes Laufzeit-Parsing in `JsonValue`, explizite Dekodierung
+  typisierter Records, Fehlerbehandlung und JSON Lines.
 - **[An Grenzen validieren](/de/docs/cookbook/validation)** —
   Verfeinerungstypen an Systemgrenzen; typisierte Fehlerantworten.
-- **[Reguläre Ausdrücke](/de/docs/cookbook/regex)** — zur Kompilierzeit
-  validierte `rx#"..."`-Literale, Capture-Gruppen, Verankerung.
+- **[Reguläre Ausdrücke](/de/docs/cookbook/regex)** — Muster mit
+  `Regex.new` kompilieren, Treffer- und Capture-Extraktion, Ersetzung und
+  Zerlegung.
 
 ## Kommunikation nach außen {#talking-to-the-world}
 
@@ -61,8 +62,9 @@ Suchen Sie ausführlichere geführte Projekte? Siehe
   paralleles Abrufen, begrenzte Parallelität, Abbruchsemantik.
 - **[Resilienz](/de/docs/cookbook/resilience)** — Wiederholungsversuche,
   Circuit Breaker, Supervisions-Richtlinien.
-- **[Scheduler](/de/docs/cookbook/scheduler)** — Intervalle,
-  Cron-ähnliche Trigger, Prioritätswarteschlangen.
+- **[Scheduler](/de/docs/cookbook/scheduler)** — `TimerInterval`- und
+  `Interval`-Schleifen, gejitterte Timer, `CronExpr`-Zeitpläne und
+  Deadline-Heaps.
 
 ## Kollektionen und Zustand {#collections-state}
 
@@ -99,8 +101,9 @@ Suchen Sie ausführlichere geführte Projekte? Siehe
 
 - **[Referenzen in der Praxis](/de/docs/cookbook/references)** — wann
   man `&T` vs. `&checked T` vs. `&unsafe T` einsetzt.
-- **[Arenas](/de/docs/cookbook/arenas)** — `GenerationalArena<T>`,
-  gesammelte Freigabe, Parser-Bäume.
+- **[Arenas](/de/docs/cookbook/arenas)** — `GenerationalArena`,
+  Snapshots und Massenfreigabe, `MemStackAllocator` und bereichsgebundene
+  Allokationskontexte.
 
 ## Metaprogrammierung {#metaprogramming}
 
@@ -110,8 +113,9 @@ Suchen Sie ausführlichere geführte Projekte? Siehe
 
 ## Systemprogrammierung {#systems}
 
-- **[CLI-Werkzeug](/de/docs/cookbook/cli-tool)** — Argument-Parsing,
-  Unterbefehle, Konfigurationsdateien, farbige Fehler, Exit-Codes.
+- **[CLI-Werkzeug](/de/docs/cookbook/cli-tool)** — `core.cli`-Apps und
+  Unterbefehle, TOML-Konfigurationsdateien, Fehlerketten, Exit-Codes und
+  Spinner.
 - **[TUI mit der Elm-Schleife](/de/docs/cookbook/tui)** — 7-Schichten-
   Terminal-Framework, Szenen, Ereignisbehandlung.
 - **[FFI](/de/docs/cookbook/ffi)** — C-Bibliotheken aufrufen,

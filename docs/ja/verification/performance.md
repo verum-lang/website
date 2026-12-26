@@ -4,7 +4,7 @@ title: パフォーマンスチューニング
 description: "Verum ドキュメント: パフォーマンスチューニング。"
 locale: "ja"
 canonicalId: "verification/performance"
-canonicalSha256: "479b6a15f4c4b8d4"
+canonicalSha256: "041336a0e0c0574d"
 slug: "/ja/docs/verification/performance"
 ---
 
@@ -17,8 +17,8 @@ slug: "/ja/docs/verification/performance"
 
 `verum verify` の実行が数秒で完了するなら、このページはまだ不要です。数分や数時間かかる、あるいは完了しない場合は、ここから始めてください。
 
-:::note
-このページで参照するすべてのフラグ — `--profile`、`--profile-obligation`、`--show-costs`、`--dump-smt`、`--solver-protocol`、`--check-smt-formula`、`verum smt-stats` — は出荷されている CLI サーフェスの一部です。
+:::note{title="このページで使用する CLI フラグ"}
+このページで参照するすべてのフラグ — `--profile`、`--profile-obligation`、`--show-cost`、`--dump-smt`、`--solver-protocol`、`--check-smt-formula`、`verum smt-stats` — は出荷されている CLI サーフェスの一部です。
 :::
 
 ---
@@ -31,11 +31,12 @@ slug: "/ja/docs/verification/performance"
 2. **変換（Translation）** — `verum_smt::translate` を介した IR → SMT-LIB 変換。命題サイズに対して線形であり、命題が到達するリフレクション対象関数ごとに定義公理が 1 つ追加されます。
 3. **ルーティング（Routing）** — ケイパビリティ分類。変換された論理式の理論の組み合わせに対して $O(1)$ で低コスト。
 4. **ソルビング（Solving）** — ほとんどの証明義務で支配的なコスト。論理式サイズに対して非線形であり、最悪の場合は指数関数的になります。
-5. **カーネルリプレイ（Kernel replay）** — `Certified` 戦略のみ。低コストであり、証明書のデシリアライズと信頼タグ参照が支配的です。
+5. **交差検証とカーネルチェック（Cross-validation and kernel checks）** — `Certified` の下では、直交する検証手法を実行することでソルバの実時間が追加されます。`verum_kernel` における閉じたネイティブ証明項（`.vproof` / `verum-native/1`）のチェックは項サイズに対して線形です（なお、`replay_smt_cert` はエンベロープフィールドを検証し、不透明なソルバトレースをリプレイするのではなく `Err(KernelError.UnsupportedSmtCertificate)` を返します）。
 
-`smt-stats --top 10` コマンドは、ソルビングが支配的になっている証明義務を表示します。まずはここから確認してください。
+最も遅い最大 10 件の証明義務を表示するには `verum verify FILE --profile-obligation` を使用し、集約されたルーティング統計や理論ごとの統計を確認するには `verum smt-stats` / `verum smt-stats --json` を使用してください。
 
 ```bash
+verum verify src/main.vr --profile-obligation
 verum smt-stats --json
 ```
 
@@ -43,7 +44,7 @@ verum smt-stats --json
 
 ## 2. 理論分類ごとのコストプロファイル {#2-theory-taxonomy-cost-profile}
 
-`--solver auto` の下では、ルータは各理論クラスに対して最も低コストなバックエンドを選択します。標準的なソルバ・アダプタの組み合わせを実行しているデスクトップ級マシンで測定された典型的なコストは次のとおりです。
+`--solver auto` の下では、ルータは各理論クラスに対して最も低コストなバックエンドを選択します。理論クラスごとの典型的な証明義務単位のソルババジェットは次のとおりです。
 
 | 理論                       | 証明義務あたりの典型的な時間 | バックエンド         | エスカレーションコスト               |
 |----------------------------|------------------------------|----------------------|--------------------------------------|
@@ -53,7 +54,7 @@ verum smt-stats --json
 | 配列 + LIA                 | 10–50 ms                     | プライマリアダプタ   | 外延性（Extensionality）で約 200 ms。|
 | 文字列（基本）             | 20–200 ms                    | 文字列対応アダプタ   | 限量子付き文字列は数秒に達する場合あり。 |
 | 非線形算術                 | 50–5,000 ms                  | NLA 対応アダプタ     | 次数に強く依存。                     |
-| FMF 限量子                 | 100–10,000 ms                | FMF 対応アダプタ     | トリガーを追加すると 10 倍速くなることが多い。 |
+| FMF 限量子                 | 100–10,000 ms                | FMF 対応アダプタ     | ドメインを有界化するか純粋なヘルパーを使用。10 倍速くなることが多い。 |
 | 混合 + 限量子              | 500+ ms                      | Portfolio            | リフレクションヒントによる改善効果が最大。 |
 
 対象の証明義務が上 2 行に収まっているなら、すでに十分高速です。下 2 行に位置している場合は、§5 の改善パターンが適用できます。
@@ -86,61 +87,54 @@ verum smt-stats --json
 
 全称限量子（`forall x. P(x)`）は、ソルバ暴走の最大の原因です。SMT ソルバはこれを*インスタンス化*によって処理します。トリガーパターンに一致する項をソルバが見つけるたびに、その項で限量子をインスタンス化します。
 
-手動トリガーがない場合、ソルバはヒューリスティックにトリガーを選択します — そしてしばしば不適切な選択をして過剰なインスタンス化を引き起こし、証明探索の爆発を招きます。
+Verum のトランスレータ（`verum_smt::translate::PatternExtractor`）は限量子本体から自動的にトリガーを抽出します — 表面構文に手動のトリガー属性はありません。限量子本体に解釈済み演算子のみが含まれている場合や、ネストされた非有界な束縛子が含まれている場合、自動トリガー抽出が適切なパターンを見つけられなかったり、過剰なインスタンス化を起こして証明探索の爆発を招いたりすることがあります。
 
-**診断**: `verum smt-stats --by-theory | grep quantifier` により、限量子ごとの消費時間が表示されます。
+**診断**: 理論ごとのゴール数と平均解決時間を確認するには、`verum smt-stats` を実行してください（または `verum smt-stats --json` の `per_theory` を確認してください）。
 
 **改善パターン**:
 
 ```verum
-// 悪い例: トリガーヒントがないため、ソルバは `f` を含む任意の項を拾ってしまう。
-ensures forall x: Int. f(x) >= 0
+// 可能な限り、非有界な限量子よりも有界なドメインを優先する:
+ensures forall i in 0..xs.len(). xs[i] >= 0
 
-// 良い例: 明示的トリガーにより、`f(?)` 形式の項を見たときだけ
-// インスタンス化するようソルバに指示する。
-@trigger(f(x))
-ensures forall x: Int. f(x) >= 0
+// 自動パターン抽出がインスタンス化対象とする未解釈関数ヘッドを持てるよう、
+// 解釈済み算術式を純粋なリフレクション対象ヘルパーでラップする:
+public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-// こちらも良い例: マルチパターントリガーは、インスタンス化の前に
-// x が両方の位置で一致する必要があることを意味する。
-@trigger(f(x), g(x))
-ensures forall x: Int. f(x) >= g(x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 
-// 最悪の例: トリガーなしの限量子上の限量子。
-// ソルバは多くの場合 `unknown` で諦める。
-ensures forall x: Int. forall y: Int. P(x, y)
+// ネストされた非有界な限量子（`forall x: Int. forall y: Int. ...`）は避け、
+// 代わりに補題や明示的な帰納法へ分解する。
 ```
-
-`@trigger` 属性は、Verum 検証において最も影響力の大きいパフォーマンス調整手段です。ぜひ習得してください。
 
 ### 4.1 トリガー診断（W502 / W503 / W504） {#4-1-trigger-diagnostics-w502-w503-w504}
 
-Verum は限量子トリガーの構造的検証を適用します。自動抽出されたトリガーとユーザー指定の `@trigger(…)` 式の双方が、3 つの形状レベルの欠陥に対して検査されます — これは SMT-LIB / Simplify 文献が「トリガーが暗黙のうちに発火しなくなる」と指摘している同じカタログです。
+Verum は抽出されたすべての限量子トリガー（`verum_smt::translate::TriggerDiagnostic`）に対して構造的検証を適用します。トリガーは 3 つの形状レベルの欠陥に対して検査されます — これは SMT-LIB / Simplify 文献が「トリガーが暗黙のうちに発火しなくなる」と指摘している同じカタログです。
 
 | コード | 欠陥                           | 修正方法                                                 |
 |--------|--------------------------------|----------------------------------------------------------|
-| W502   | 束縛変数参照なし               | トリガーが限量子変数を一切参照していないため、決して発火しません。通常は構文の誤りであり、マッチさせたかった外側のスコープの項がトリガーの対象になっていません。 |
-| W503   | 束縛変数の欠落                 | 部分的な網羅 — 列挙された変数が言及されていません。ソルバはこのトリガーだけではそれらをインスタンス化できません。パターンに追加するか、2 つ目のトリガーを指定してください。 |
-| W504   | 解釈済み演算子が先頭           | トリガーの最外殻の先頭が `+` / `<=` / `=` / ブール結合子になっています。SMT ソルバは解釈済み先頭記号上では決してインスタンス化しないため、このトリガーはデッドコードになります。オペランドを未解釈関数でラップするか、トリガーを完全に削除してください。 |
+| W502   | 束縛変数参照なし               | トリガーが限量子変数を一切参照していないため、決して発火しません。部分項が束縛変数を参照するよう限量子本体を再構成してください。 |
+| W503   | 束縛変数の欠落                 | 部分的な網羅 — 一部の束縛変数が抽出されたパターンでカバーされていません。すべての束縛変数をカバーするヘルパー述語を導入するか、限量子を分割してください。 |
+| W504   | 解釈済み演算子が先頭           | トリガーの最外殻の先頭が `+` / `<=` / `=` / ブール結合子になっています。SMT ソルバは解釈済み先頭記号上では決してインスタンス化しないため、オペランドを純粋なリフレクション対象ヘルパー関数でラップするか、ドメインを有界化してください。 |
 
 この検証は抽出されたすべてのトリガーに対して無条件に実行されます — 何千ものトリガーを出力するプロジェクトであっても、構造的な欠陥を即座に検出できます。W コードの診断には、CLI / LSP レンダラが利用する `tag()` と `summary()` が付与されます。
 
-W504 アンチパターンの例:
+`W504` アンチパターンの例:
 
 ```verum
-@trigger(x + y)   // 誤り — `+` は解釈済み記号であり、トリガーは
-                  // 決して発火しない。
-ensures forall x, y: Int. x + y == y + x
+// 解釈済み先頭記号 `+`: `+` は解釈済み演算子であるため、
+// `x + y` に対する自動パターン抽出は W504 を発火する。
+ensures forall x: Int, y: Int. x + y == y + x
 ```
 
 書き換え例:
 
 ```verum
-// ソルバがインスタンス化の対象にできるよう、補助的なリフレクション関数を使う。
+// 抽出されるパターンが未解釈関数ヘッド（`sum(x, y)`）を持つよう、
+// 補助的な純粋リフレクション関数を使う。
 public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-@trigger(sum(x, y))
-ensures forall x, y: Int. sum(x, y) == sum(y, x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 ```
 
 ---
@@ -157,10 +151,10 @@ verum verify --solver portfolio --timeout 300 <target>
 
 それでも unknown のままなら、次のいずれかを行います。
 
-1. 限量子に `@trigger` 属性を追加する。
+1. 自動トリガー抽出がクリーンなパターンを生成できるよう、限定子ドメインを有界化する（`forall i in 0..n`）か、解釈済み先頭記号を純粋なリフレクション対象ヘルパー関数でラップする。
 2. 再帰的述語に非再帰的な定式化を与えるか、リフレクション対象外にしたままその保証を明示的な `requires` / `ensures` として記述する。
 3. 構造化証明ブロック内の `have` ステップを使って、証明義務をサブゴールに分割する。
-4. 証明自体は成り立つが単一ソルバがヒューリスティックで失敗している場合は、`--strategy thorough`（ポートフォリオ競争 + より長いタイムアウト）へエスカレートする。
+4. 証明自体は成り立つが単一ソルバがヒューリスティックで失敗している場合は、`--mode thorough`（または `@verify(thorough)`）へエスカレートしてより長いタイムアウトでのポートフォリオ競争を行う。
 
 ### 5.2 「CI で証明が遅い」 {#5-2-my-proof-is-slow-in-ci}
 
@@ -215,15 +209,15 @@ stdlib によって自動登録される篩型の公理は、リリース間で�
 
 ## 6. キャッシュ {#6-caching}
 
-Verum は SMT の結果を 2 つのレベルでキャッシュします。
+Verum は検証結果を複数のレベルでキャッシュします。
 
-1. **セッション内（Intra-session）**: 各 `verum verify` 実行は、SMT-LIB ハッシュが以前のクエリと一致する証明義務の解を記憶します。デフォルトで有効です。
-2. **セッション間（Cross-session）**: `target/smt_cache/` に呼び出しをまたいで同じマッピングを保存します。デフォルトで有効です。`[verify] cache = false` で無効化できます。
+1. **セッション内（Intra-session）**: 各 `verum verify` 実行は、SMT-LIB ハッシュが以前のクエリと一致する証明義務の解を記憶します。
+2. **セッション間（Cross-session）**: `verum verify` に `--cache`（またはプロジェクトモードにおける定理ごとのクロージャハッシュキャッシュ用に `--closure-cache` / `--closure-cache-root PATH`）を渡し、`verum.toml` の `[verify]`（`cache_dir`、`cache_max_size`、`cache_ttl`、`distributed_cache`）および `[verify.solver.cache]`（`max_size`、`max_size_bytes`、`ttl`、`statistics_driven`）でキャッシュの格納と退避を設定します。すべてのキャッシュ設定項目については[ソルバーチューニング](./solver-tuning.md)を参照してください。
 
-キャッシュヒット率は `smt-stats` によって報告されます。健全なプロジェクトでは、ウォームアップ後に 40% 超のヒット率になります。キャッシュヒット率が低い場合:
+キャッシュの再利用率が想定より低い場合:
 
 - `obligation_hash` が安定しているか確認してください — これは SMT-LIB 正規化に依存します。ユーザーコード内の不安定な識別子（例: 毎回新規生成される `Skolem_<n>` 定数）はキャッシュを無効化します。
-- `--no-cache` を渡していないか確認してください。
+- その実行で `--cache` または `--closure-cache` が有効になっており、`[verify.solver.static] enable_caching` が `false` に設定されていないか確認してください。
 
 ### 6.1 キャッシュの無効化 {#6-1-cache-invalidation}
 
@@ -267,7 +261,7 @@ verum verify src/main.vr --profile-obligation --export report.json
 `--dump-smt` の出力はそのまま直接リプレイ可能です:
 
 ```bash
-verum verify --dump-smt /tmp/queries src/
+verum verify --dump-smt /tmp/queries src/main.vr
 # … クエリが /tmp/queries/query-*.smt2 にダンプされる …
 
 verum verify --check-smt-formula /tmp/queries/query-00042.smt2
@@ -286,55 +280,53 @@ verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 - 並行データ構造における**大規模状態の不変条件** — 理論の組み合わせが非自明になります。
 - 深さ 5 以上の**篩型チェーン** — 推移的に展開された述語が大きくなります。
 
-回避策は**戦略の降格（strategy demotion）**です。CI（高速ビルド）ではその証明義務を `Formal` 戦略で実行し、リリースブランチでのみ `Certified` 戦略で実行します。`verum.toml` でファイル単位に設定します。
+回避策は**戦略の降格（strategy demotion）**です。CI（高速ビルド）ではその証明義務を `Formal` 戦略で実行し、リリースブランチでのみ `Certified` 戦略で実行します。`verum.toml` でモジュール単位のオーバーライドを設定します。
 
 ```toml
-[[verify.override]]
-path = "src/foundations/*"
+[verify.modules."foundations"]
 strategy = "certified"
-timeout = 600
+solver_timeout_ms = 600_000
 ```
 
 ---
 
 ## 9. 実例: 遅い証明の最適化 {#9-worked-example-optimising-a-slow-proof}
 
-`verum verify` が次のように報告したとします。
+`verum verify src/sort.vr --profile-obligation` が次のように報告したとします。
 
-```
+```text
 Slowest obligation: sort_preserves_length (8,421 ms)
 ```
 
 **ステップ 1** — 証明義務をダンプします:
 
 ```bash
-verum verify --dump-smt target/dump --function sort_preserves_length
+verum verify src/sort.vr --dump-smt target/dump --function sort_preserves_length
 ```
 
-**ステップ 2** — `target/dump/sort_preserves_length.smt2` を確認します。次の点を探してください。
+**ステップ 2** — `target/dump/` 配下にダンプされた `.smt2` ファイルを確認します。次の点を探してください。
 
 - 無制限の限量子深度。
 - リフレクションされた定義 — ゴールが到達する述語ごとの `(declare-fun …)` とその `(assert (forall …))`。
-- `forall` 節におけるトリガーヒントの欠如。
+- 構造的分解の欠如、または解釈済み先頭記号を持つ限量子（`W504`）。
 
-**ステップ 3** — トリガーを追加します:
+**ステップ 3** — 外側の非有界な限量子を、`xs` 上の明示的なパラメータ付き帰納法に置き換えます:
 
 ```verum
-@trigger(length(sort(xs)), length(xs))
-theorem sort_preserves_length():
-    forall xs: List<Int>. length(sort(xs)) == length(xs)
+theorem sort_preserves_length(xs: List<Int>):
+    length(sort(xs)) == length(xs)
 {
-    proof by induction
+    proof by induction xs
 }
 ```
 
-**ステップ 4** — 再検証します:
+**ステップ 4** — 単一関数を再検証します:
 
 ```bash
-verum verify sort_preserves_length
+verum verify src/sort.vr --function sort_preserves_length --profile-obligation
 ```
 
-所要時間は 142 ms まで短縮されます。将来の読み手が意図を理解できるよう、トリガーを付けた理由をコメントとして記録しておいてください。
+更新されたタイミング行を確認し、証明義務が予算内に収まって解消されるようになったことを確かめます。
 
 ---
 

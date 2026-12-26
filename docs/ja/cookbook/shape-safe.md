@@ -3,7 +3,7 @@ title: "シェイプ安全な依存型付き配列"
 description: "コンパイル時の次元チェックを備えた固定次元ベクトル・行列と、実行時シェイプの `DynTensor<T>` の使い分け。"
 locale: "ja"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "3111813056ae5ae7"
+canonicalSha256: "6df7a12b8cb76bdf"
 slug: "/ja/docs/cookbook/shape-safe"
 ---
 
@@ -25,11 +25,11 @@ mount core.math.linalg.{StaticVector, StaticMatrix};
 // type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-簡潔なドメイン型が欲しい場合は、`const` ジェネリクスを用いた独自エイリアスを定義することもできます：
+簡潔なドメイン型が欲しい場合は、`meta` パラメータ化された独自エイリアスを定義することもできます：
 
 ```verum
 /// コンパイル時にシェイプが既知である M x N の T 型行列。
-type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+type Matrix2D<M: meta USize{M > 0}, N: meta USize{N > 0}, T> is StaticMatrix<T, M, N>;
 ```
 
 ### 構築 {#construction}
@@ -57,7 +57,11 @@ let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
 mount core.math.linalg.{StaticMatrix};
 
 /// 行列乗算: (M x K) x (K x N) -> (M x N)
-fn matmul_static<const M: Int, const K: Int, const N: Int>(
+fn matmul_static<
+    M: meta USize{M > 0},
+    K: meta USize{K > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M, K>,
     b: &StaticMatrix<Float, K, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -81,16 +85,15 @@ let c = matmul_static(&a, &b);   // c: StaticMatrix<Float, 2, 2>
 
 ### シェイプ次元に対する篩 {#refinement-on-shape-dimensions}
 
-空でない形状や正方行列でのみ意味を持つ演算では、次元パラメータに篩述語を付与します：
+空でない形状や正方行列でのみ意味を持つ演算では、`meta USize` 次元パラメータに篩述語を付与します：
 
 ```verum
 mount core.math.linalg.{StaticMatrix};
 
 /// 厳密に正のサイズ N を持つ正方行列。
-type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
-    where N > 0;
+type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 
-fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
         sum += m.data[i][i];
@@ -105,7 +108,7 @@ fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
 mount core.math.linalg.{StaticMatrix, StaticVector};
 
 /// 長さ N の行ベクトルを M x N 行列のすべての行に加算する。
-fn add_row_bias<const M: Int, const N: Int>(
+fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     a: &StaticMatrix<Float, M, N>,
     bias: &StaticVector<Float, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -119,7 +122,7 @@ fn add_row_bias<const M: Int, const N: Int>(
 }
 ```
 
-両パラメータが同じ `const N: Int` を共有しているため、行列の列数と一致しない長さのバイアスベクトルはコンパイル時に拒否されます。
+両パラメータが同じ `N: meta USize{N > 0}` を共有しているため、行列の列数と一致しない長さのバイアスベクトルはコンパイル時に拒否されます。
 
 ### 型レベル算術による連結 {#concatenation-with-type-level-arithmetic}
 
@@ -127,7 +130,11 @@ fn add_row_bias<const M: Int, const N: Int>(
 mount core.math.linalg.{StaticMatrix};
 
 /// 2 つの行列を行方向に結合: (M1 x N) + (M2 x N) -> ((M1 + M2) x N)。
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
+fn vstack<
+    M1: meta USize{M1 > 0},
+    M2: meta USize{M2 > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M1, N>,
     b: &StaticMatrix<Float, M2, N>,
 ) -> StaticMatrix<Float, M1 + M2, N> {
@@ -148,7 +155,7 @@ fn vstack<const M1: Int, const M2: Int, const N: Int>(
 
 ```verum
 /// コンパイル時長さ N のゼロベクトルを返す。
-fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+fn zeros_vec<N: meta USize>() -> [Float; N] {
     [0.0; N]
 }
 
@@ -160,6 +167,7 @@ let z: [Float; 10] = zeros_vec<10>();
 シェイプがファイル、ユーザー入力、あるいは任意ランクのテンソルグラフから与えられる場合は、`core.math.tensor` の `DynTensor<T>`（エイリアス `Tensor<T>`）を使用します。`matmul`、`add`（NumPy 形式のブロードキャスト対応）、`expand`、`cat`、`det` などのテンソル演算は `&DynTensor<T>` に対する自由関数であり、シェイプ検査は実行時に行われます：
 
 ```verum
+mount core.base.result.Error;
 mount core.math.tensor.{DynTensor, matmul, add, cat};
 
 /// 実行時シェイプの 2D テンソルに対する検査付き行列乗算。
@@ -184,7 +192,7 @@ fn combine_dyn(
 }
 ```
 
-フラットなデータから `DynTensor<Float>` を構築するには、`DynTensor.from_slice(data, shape)`（`using [ComputeDevice]` が必要）または `DynTensor.zeros(shape)` を使用します。
+フラットなデータから `DynTensor<Float>` を構築するには `DynTensor.from_slice(data, shape)` を、ゼロ埋めされたテンソルを確保するには `DynTensor.zeros(shape)` を使用します — どちらのコンストラクタも `using [ComputeDevice]` が必要です。
 
 ### よくあるパターン {#common-patterns}
 

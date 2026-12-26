@@ -4,7 +4,7 @@ title: Покроковий вступ до тестування
 description: "Документація Verum: покроковий вступ до тестування."
 locale: "uk"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "dd02b68203500900"
+canonicalSha256: "8dfe7dcf61791037"
 slug: "/uk/docs/tutorials/testing-walkthrough"
 ---
 
@@ -86,7 +86,7 @@ fn reverse_hello() {
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, threads=4)
+running 1 test (tier=aot, threads=2)
 test reverse::reverse_hello ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
@@ -335,10 +335,10 @@ fn title_case_idempotent_regression(s: Text) {
 verum test --interp                       # цикл розробки
 verum test --interp --filter title_case   # фокус на одній ділянці
 verum test --aot                          # перевірка перед злиттям
-verum test --aot --coverage               # генерація файлів profraw
+verum test --aot --coverage               # інструментування лічильників входу для кожної функції
 ```
 
-Тести властивостей **завжди** виконуються через інтерпретатор незалежно від `--tier` — дивіться **[Інструментарій → Тестування властивостей](/uk/docs/tooling/property-testing#how-a-property-is-run)**.
+`--coverage` інструментує тестові бінарні файли AOT лічильниками входу в кожну функцію та звітує, скільки функцій було інструментовано (експорт у зовнішні формати на кшталт `.profraw` / `llvm-cov` ще не реалізовано). Тести властивостей **завжди** виконуються через інтерпретатор незалежно від `--tier` — дивіться **[Інструментарій → Тестування властивостей](/uk/docs/tooling/property-testing#how-a-property-is-run)**.
 
 ## Крок 9 — інтеграція в CI {#step-9-wire-it-into-ci}
 

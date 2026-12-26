@@ -3,37 +3,40 @@ title: Внутренняя изменяемость
 description: "Изменение через неизменяемую ссылку — Cell, RefCell, OnceCell, LazyCell, атомарные типы, Mutex, RwLock, OnceLock."
 locale: "ru"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "ce4c5acc7319096a"
+canonicalSha256: "d351fc37a8d32e84"
 slug: "/ru/docs/cookbook/interior-mutability"
 ---
 
 # Внутренняя изменяемость {#interior-mutability}
 
-Иногда требуется изменять данные через ссылку `&T` — кэши, ленивая
-инициализация, подсчёт ссылок, мемоизация и эпизодическое разделяемое
-изменяемое состояние. Verum предоставляет подходящую ячейку для каждого сценария.
+Иногда требуется изменять данные через ссылку `&T` — для кэшей, ленивой
+инициализации, подсчёта ссылок, мемоизации и эпизодического разделяемого
+изменяемого состояния. Verum предоставляет подходящую ячейку для каждого
+сценария.
 
-Общее правило: **предпочитайте обычное владение; используйте ячейку только тогда, когда
-иначе нельзя**. Внутренняя изменяемость — это явный отказ от стандартных
-правил неизменяемости, и каждый такой отказ добавляет когнитивные и накладные расходы во время выполнения.
+Общее правило: **предпочитайте обычное владение; используйте ячейку только
+тогда, когда иначе нельзя**. Внутренняя изменяемость — это явный отказ от
+обычных правил неизменяемости, и каждый такой отказ добавляет когнитивные
+и накладные расходы во время выполнения.
 
 ## Матрица выбора {#decision-matrix}
 
 | Ячейка            | Sync? | Когда использовать                                           |
 |-------------------|-------|--------------------------------------------------------------|
-| `Cell<T>`         | Нет   | `T: Copy`, однопоточный код, простое замещение значений.     |
+| `Cell<T>`         | Нет   | `T: Clone`, однопоточный код, замещение значений.            |
 | `RefCell<T>`      | Нет   | Однопоточный код, проверка заимствований во время выполнения.|
 | `OnceCell<T>`     | Нет   | Однопоточный код, **однократная запись**.                    |
 | `LazyCell<T>`     | Нет   | Однопоточный код, инициализация при первом обращении.        |
-| `AtomicU64`, …    | Да    | Многопоточный код, примитивные типы.                         |
-| `Mutex<T>`        | Да    | Многопоточный код, любой `T: Send`; один писатель за раз.    |
+| `AtomicInt`, `AtomicU64`, … | Да | Многопоточный код, скаляр примитивного типа или сырой указатель. |
+| `Mutex<T>`        | Да    | Многопоточный код, любой `T: Send`; один владелец за раз.    |
 | `RwLock<T>`       | Да    | Многопоточный код, преобладает чтение.                       |
 | `OnceLock<T>`     | Да    | Многопоточный код, однократная запись.                       |
-| `AtomicArc<T>`    | Да    | Многопоточный код, атомарная подмена целых значений.         |
 
-## `Cell<T>` — обмен копируемым значением {#cell-copy-swap}
+## `Cell<T>` — замещение значений {#cell-value-replacement}
 
 ```verum
+mount core.base.cell.Cell;
+
 type Counter is { n: Cell<Int> };
 
 implement Counter {
@@ -44,21 +47,27 @@ implement Counter {
 }
 ```
 
-Обратите внимание на `inc(&self)` — метод принимает разделяемую ссылку, а не `&mut`. Методы `set` и `get` у `Cell`
-работают через `&self`, поскольку сама ячейка является точкой явного отступления от неизменяемости.
+Обратите внимание на `inc(&self)` — метод принимает разделяемую ссылку, а
+не `&mut`. Методы `get`, `set`, `replace`, `update` и `swap` у `Cell`
+работают через `&self`, поскольку сама ячейка является точкой явного
+отступления от неизменяемости.
 
-**`T` должен реализовывать `Copy`** для вызова `.get()`. Для `Clone` используйте `.take()`
-(заменяет значение в ячейке на `Default.default()`) с последующим восстановлением:
+**`T` должен реализовывать `Clone`** для операций `Cell<T>` (`.get()`
+возвращает клонированное значение). Когда нужно переместить значение `Default`
+наружу и изменить его без клонирования, используйте `.take()` (заменяет
+значение в ячейке на `T.default()`) и восстановите его через `.set()`:
 
 ```verum
-let v: Text = cell.take();               // перемещает значение наружу, оставляет ""
-process(&v);
+let mut v: Text = cell.take();            // перемещает значение наружу, оставляет ""
+process(&mut v);
 cell.set(v);                              // восстановление
 ```
 
 ## `RefCell<T>` — проверка заимствований во время выполнения {#refcell-runtime-borrow-check}
 
 ```verum
+mount core.base.cell.RefCell;
+
 type Notes is { entries: RefCell<List<Text>> };
 
 implement Notes {
@@ -76,12 +85,12 @@ implement Notes {
 }
 ```
 
-`RefCell` гарантирует **одно `borrow_mut` или много `borrow`** во время выполнения.
-Нарушение вызывает панику. Держите области действия заимствований короткими; при необходимости
-освобождайте их явно:
+`RefCell` гарантирует **одно `borrow_mut` или много `borrow`** во время
+выполнения. Нарушение вызывает панику. Держите области действия заимствований
+короткими; при необходимости освобождайте их явно:
 
 ```verum
-let r = cell.borrow_mut();
+let mut r = cell.borrow_mut();
 // ... обновление r ...
 drop(r);
 // ... следующее заимствование теперь допустимо ...
@@ -99,170 +108,233 @@ match notes.entries.try_borrow_mut() {
 ## `OnceCell<T>` — однократная инициализация {#oncecell-initialise-once}
 
 ```verum
-static LOG_LEVEL: OnceCell<LogLevel> = OnceCell.new();
+mount core.base.cell.OnceCell;
+mount core.base.env;
 
-fn log_level() -> LogLevel {
-    *LOG_LEVEL.get_or_init(|| {
-        env.var("LOG_LEVEL")
-            .and_then(|s| LogLevel.parse(&s).ok())
-            .unwrap_or(LogLevel.Info)
-    })
+type LogSettings is {
+    level: OnceCell<LogLevel>,
+};
+
+implement LogSettings {
+    public fn new() -> LogSettings {
+        LogSettings { level: OnceCell.new() }
+    }
+
+    public fn level(&self) -> LogLevel {
+        self.level.get_or_init(|| {
+            env.var_opt(&"LOG_LEVEL")
+                .and_then(|s| LogLevel.parse(&s).ok())
+                .unwrap_or(LogLevel.Info)
+        })
+    }
 }
 ```
 
 `.get_or_init(|| ...)` идемпотентен — инициализатор выполняется не более
-одного раза, а результат кэшируется.
+одного раза, результат кэшируется, а метод возвращает `T` по значению
+(требуя `T: Clone`). Используйте `OnceLock<T>` (`core.sync.once`) для
+потокобезопасных глобальных объектов или инициализации с возможностью ошибки.
 
-### `.set()` против `.get_or_init()` {#set-vs-getorinit}
+### Операции `OnceCell` {#oncecell-operations}
 
-- `.set(v)` — установить, если ещё не инициализировано; иначе возвращает `Err(v)`.
-- `.get_or_init(|| compute())` — инициализировать при необходимости, вернуть `&T`.
-- `.get_or_try_init(|| compute_result())` — то же самое, но с `Result<T, E>`.
+- `.set(v)` — устанавливает значение, если ячейка ещё не инициализирована;
+  возвращает `Result.Ok(())`, либо `Result.Err(v)`, если значение уже задано.
+- `.get()` — возвращает `Maybe<T>` (клонируя при наличии значения; `T: Clone`).
+- `.get_or_init(|| compute())` — инициализирует, если ячейка пуста, и
+  возвращает `T` по значению (`T: Clone`).
+- `.take()` — извлекает `Maybe<T>` и сбрасывает ячейку в пустое состояние (`T: Clone`).
+
+`OnceCell` не предоставляет `get_or_try_init`. Если инициализация может
+завершиться ошибкой и вам нужен `Result<&T, E>`, используйте
+`core.sync.once.OnceLock.get_or_try_init`.
 
 ## `LazyCell<T>` — ленивая инициализация с кэшированием {#lazycell-lazy-cached}
 
 ```verum
+mount core.base.cell.LazyCell;
+
 type Config is { data: LazyCell<Data> };
 
 implement Config {
     public fn new() -> Config {
         Config { data: LazyCell.new(|| load_config_from_disk()) }
     }
-    public fn get(&self) -> &Data { self.data.force() }
+
+    // Клонирование по значению (требует Data: Clone):
+    public fn get(&self) -> Data { self.data.force() }
+
+    // Заимствование по ссылке через Deref (не требует Clone):
+    public fn as_ref(&self) -> &Data { &*self.data }
 }
 ```
 
 Похоже на `OnceCell.get_or_init`, но инициализатор зашит внутрь самой
-ячейки. Удобно для дорогих вычислений, которые могут вообще не понадобиться.
+ячейки. `force()` возвращает `T` по значению (`T: Clone`); разыменование
+(`*cell` / `&*cell`) принудительно вычисляет значение при первом обращении
+и заимствует `&T` на месте, не требуя `Clone`.
 
 ## Потокобезопасные аналоги (`core.sync`) {#thread-safe-equivalents-core-sync}
 
 ```verum
-// Однопоточный Cell<u64>   ->   многопоточный AtomicU64
+mount core.base.memory.Shared;
+mount core.sync.{AtomicU64, MemoryOrdering, Mutex, RwLock};
+mount core.sync.once.OnceLock;
+
+// Однопоточный Cell<UInt64>  →  многопоточный AtomicU64
 static HITS: AtomicU64 = AtomicU64.new(0);
 HITS.fetch_add(1, MemoryOrdering.Relaxed);
 
-// Однопоточный RefCell<T>  ->   многопоточный Mutex<T>
+// Однопоточный RefCell<T>    →  многопоточный Mutex<T>
 let state = Shared.new(Mutex.new(State.default()));
 
-// Однопоточный OnceCell<T> ->   многопоточный OnceLock<T>
+// Однопоточный OnceCell<T>   →  многопоточный OnceLock<T>
 static CONFIG: OnceLock<Config> = OnceLock.new();
-let cfg = CONFIG.get_or_init(|| load_config());
+let cfg: &Config = CONFIG.get_or_init(|| load_config());
 
-// Разделяемое состояние с преобладанием чтения -> RwLock<T>
-let cache = Shared.new(RwLock.new(Map.new()));
+// Разделяемое состояние с преобладанием чтения → RwLock<T>
+let cache = Shared.new(RwLock.new(Map<Text, Value>.new()));
 ```
 
 Формы API намеренно повторяют друг друга — код переходит от
-однопоточного к многопоточному заменой типов и
-(иногда) добавлением `.await`.
+однопоточного к многопоточному заменой типов из `core.base.cell` их
+аналогами из `core.sync`.
 
 ## Атомарные операции {#atomics}
 
-Атомарные операции размером с примитив работают через типы `AtomicT` из
+Атомарные операции размером с примитив выполняются через типы из
 `core.sync.atomic`:
 
 ```verum
-type AtomicInt32  is core.sync.atomic.AtomicI32;
-type AtomicInt64  is core.sync.atomic.AtomicI64;
-type AtomicU64    is core.sync.atomic.AtomicU64;
-type AtomicBool   is core.sync.atomic.AtomicBool;
-type AtomicUsize  is core.sync.atomic.AtomicUsize;
+mount core.sync.atomic.{
+    AtomicInt,     // 64-битный знаковый Int
+    AtomicU8,      // 8-битный беззнаковый Byte
+    AtomicU16,     // 16-битный беззнаковый UInt16
+    AtomicU32,     // 32-битный беззнаковый UInt32
+    AtomicU64,     // 64-битный беззнаковый UInt64
+    AtomicBool,    // Bool
+    AtomicPtr,     // сырой указатель (&unsafe T)
+    MemoryOrdering,
+};
 ```
 
 API:
 
 ```verum
 counter.fetch_add(1, MemoryOrdering.Relaxed);
-counter.compare_exchange(old, new, MemoryOrdering.AcqRel, MemoryOrdering.Acquire);
+let _ = counter.compare_exchange(
+    old,
+    new,
+    MemoryOrdering.AcqRel,
+    MemoryOrdering.Acquire,
+);
 flag.store(true, MemoryOrdering.Release);
 let v = flag.load(MemoryOrdering.Acquire);
 ```
 
-Порядки памяти — `Relaxed`, `Acquire`, `Release`, `AcqRel`,
-`SeqCst` — следуют модели C++. Используйте `SeqCst`, если не уверены,
-какой порядок вам нужен; это консервативный выбор.
+Порядки памяти — `Relaxed`, `Acquire`, `Release`, `AcqRel`, `SeqCst` —
+следуют модели C++. Используйте `SeqCst`, если не уверены, какой порядок
+вам нужен; это консервативный выбор.
 
-## `Mutex<T>` — один писатель, много потребителей {#mutex-single-writer-multi-consumer}
+## `Mutex<T>` — один владелец, много потребителей {#mutex-single-holder-multi-consumer}
 
 ```verum
-let cache = Shared.new(Mutex.new(Map.new()));
+mount core.base.memory.Shared;
+mount core.sync.Mutex;
 
-async fn record(key: Text, value: Int, cache: &Shared<Mutex<Map<Text, Int>>>) {
-    let mut guard = cache.lock().await;
+let cache = Shared.new(Mutex.new(Map<Text, Int>.new()));
+
+fn record(key: Text, value: Int, cache: &Shared<Mutex<Map<Text, Int>>>) {
+    let mut guard = cache.get().lock().unwrap();
     guard.insert(key, value);
 }                                           // guard уничтожается, блокировка снимается
 ```
 
-В Verum **мьютексы асинхронны по умолчанию** — попытка захватить занятую
-блокировку приостанавливает текущую задачу вместо блокировки потока ОС.
-Используйте `.lock_blocking()` только в неасинхронном коде (и предварительно дважды подумайте).
+`core.sync.Mutex` — это **синхронная блокировка на основе системного
+futex**. `lock()` блокирует вызывающий поток до освобождения блокировки и
+возвращает `LockResult<MutexGuard<T>>`
+(`Result<MutexGuard<T>, PoisonError<MutexGuard<T>>>`). Для неблокирующей
+попытки используйте `try_lock()`. Держите критические секции короткими и
+никогда не удерживайте `MutexGuard` через точку `.await`; для состояния,
+которое должно оставаться защищённым во время асинхронной работы,
+используйте актор поверх канала (см.
+[Разделение состояния между задачами](/ru/docs/cookbook/shared-state)).
 
 ### Отравление (poisoning) {#poisoning}
 
-Если задача паникует, удерживая `Mutex`, мьютекс становится **отравленным** (poisoned).
-Последующие вызовы `lock()` возвращают `Err(PoisonError)`, содержащий
-всё ещё доступное (но, возможно, несогласованное) внутреннее значение. Вы сами решаете,
-восстанавливаться ли после этого.
+`Mutex` несёт рекомендательный флаг отравления. Вызов `mutex.poison()`
+помечает блокировку как отравленную, после чего последующие вызовы
+`lock()` и `try_lock()` возвращают `Result.Err(PoisonError)` (несущую
+страж через `.into_inner()`, `.get_ref()` или `.get_mut()`) до вызова
+`mutex.clear_poison()`. `MutexGuard.drop` не отравляет блокировку
+автоматически при раскрутке паники; вызывающий код, обнаруживший
+несогласованное состояние перед паникой или прерыванием операции, должен
+вызвать `mutex.poison()` явно.
 
 ## `RwLock<T>` — много читателей, один писатель {#rwlock-many-readers-one-writer}
 
 ```verum
-context Settings {
-    fn read() -> Shared<RwLock<SettingsData>>;
-    fn write() -> Shared<RwLock<SettingsData>>;
-}
+mount core.base.memory.Shared;
+mount core.sync.RwLock;
 
-async fn read_setting(key: &Text) -> Maybe<Value>
-    using [Settings]
-{
-    Settings.read().await.get(key).cloned()
-}
+type SettingsStore is {
+    entries: Shared<RwLock<Map<Text, Text>>>,
+};
 
-async fn write_setting(key: Text, value: Value)
-    using [Settings]
-{
-    Settings.write().await.set(key, value);
+implement SettingsStore {
+    public fn new() -> SettingsStore {
+        SettingsStore { entries: Shared.new(RwLock.new(Map.new())) }
+    }
+
+    public fn get(&self, key: &Text) -> Maybe<Text> {
+        let guard = self.entries.get().read().unwrap();
+        guard.get(key.clone())
+    }
+
+    public fn set(&self, key: Text, value: Text) {
+        let mut guard = self.entries.get().write().unwrap();
+        guard.insert(key, value);
+    }
 }
 ```
 
-Конкретное значение задаётся там, где предоставляется контекст, а не в предложении
-`using` — `provide Settings = Shared.new(RwLock.new(...));`. Предложение
-`using` перечисляет контексты (необязательно с псевдонимом через `as`); оно не
-привязывает их типы.
-
-`read()` возвращает защитника (guard) только для чтения; их может сосуществовать много. `write()`
-возвращает эксклюзивного защитника. Голодание писателей предотвращается политикой
-планирования по умолчанию.
+Как и `Mutex.lock()`, методы `RwLock.read()` и `RwLock.write()`
+синхронны и возвращают `LockResult<RwLockReadGuard<T>>` и
+`LockResult<RwLockWriteGuard<T>>`. Одновременно могут сосуществовать
+множество стражей чтения, тогда как страж записи является эксклюзивным.
+`core.sync.RwLock` использует политику справедливости с приоритетом
+писателя, поэтому входящие читатели уступают очередь при ожидании писателя.
 
 ## Замена целых значений — состояние с преобладанием чтения {#swapping-whole-values-read-heavy-state}
 
 :::caution{title="`AtomicArc<T>` не существует"}
-В `core/sync/atomic.vr` есть `AtomicBool`, `AtomicInt`, `AtomicU8` …
-`AtomicU64` и `AtomicPtr<T>` — скалярные ячейки и сырой указатель.
-Атомарно подменяемого разделяемого указателя нет, поэтому для целого значения
-нет пути читателя без ожидания (wait-free).
+`core.sync.atomic` предоставляет `AtomicBool`, `AtomicInt`, `AtomicU8`,
+`AtomicU16`, `AtomicU32`, `AtomicU64` и `AtomicPtr<T>` — скалярные ячейки
+и сырой указатель. Атомарно подменяемого разделяемого указателя нет,
+поэтому для целого значения нет пути читателя без ожидания (wait-free).
 :::
 
 Библиотека предоставляет `RwLock<Shared<T>>`: читатели разделяют доступ,
-писатель заменяет дескриптор, а старое значение остаётся живым до тех пор, пока хотя бы один
-читатель удерживает свой `Shared<_>`.
+писатель заменяет дескриптор, а старое значение остаётся живым до тех пор,
+пока хотя бы один читатель удерживает свой `Shared<T>`.
 
 ```verum
+mount core.base.memory.Shared;
+mount core.sync.RwLock;
+
 let config = RwLock.new(Shared.new(Config.default()));
 
-// Читатель — разделяемый и дешёвый, но не wait-free:
+// Читатель — разделяемый и дешёвый, хотя и не wait-free:
 {
-    let snapshot = config.read().clone();     // клонируем дескриптор, а не сам Config
+    let snapshot = config.read().unwrap().clone(); // клонируем дескриптор Shared, а не Config
     process(&snapshot);
 }
 
 // Писатель — редкий, заменяет весь дескриптор:
-let fresh = Config.new();          // конструктор, объявленный выше на этой странице
-*config.write() = Shared.new(fresh);
+let fresh = load_config();
+*config.write().unwrap() = Shared.new(fresh);
 ```
 
-Клонирование `Shared` внутри читающего защитника и немедленный сброс защитника
+Клонирование `Shared` внутри стража чтения и немедленный сброс стража
 являются ключевым приёмом: работа в `process` затем выполняется вне
 блокировки, поэтому медленный читатель не блокирует писателя.
 
@@ -275,36 +347,49 @@ let r = cell.borrow_mut();
 let q = cell.borrow_mut();       // ПАНИКА — второе изменяемое заимствование
 ```
 
-Держите области видимости заимствований короткими; завершайте их (`drop(r);`) до следующего
-`borrow_mut`. Либо перестройте код так, чтобы полностью избежать вложенного изменения.
+Держите области видимости заимствований короткими; завершайте их
+(`drop(r);`) до следующего `borrow_mut`. Либо перестройте код так, чтобы
+полностью избежать вложенного изменения.
 
-### Удержание блокировки `Mutex` через `.await` {#holding-a-mutex-guard-across-await}
-
-```verum
-let guard = cache.lock().await;
-let resp = Http.get(&url).await?;     // УДЕРЖИВАЕТ МЬЮТЕКС на время ввода-вывода
-guard.insert(key, resp);
-```
-
-Это задерживает всех остальных вызывающих, пока не завершится HTTP-запрос. Перестройте код так,
-чтобы вычисления шли вне блокировки:
+### Удержание стража `Mutex` через `.await` {#holding-a-mutex-guard-across-await}
 
 ```verum
-let resp = Http.get(&url).await?;
-cache.lock().await.insert(key, resp);
+// НЕ ДЕЛАЙТЕ ТАК — удерживает синхронную блокировку ОС через точку асинхронного ожидания
+let mut guard = cache.get().lock().unwrap();
+let value = fetch_value(&url).await?;
+guard.insert(key, value);
 ```
 
-### `Cell` для типов без `Copy` и `Clone` {#cell-for-non-copy-non-clone-types}
+Это задерживает всех остальных вызывающих до завершения ввода-вывода и
+может привести к взаимной блокировке рабочего потока. Перестройте код так,
+чтобы вычисления выполнялись вне блокировки:
 
-`Cell<Large>` при `Large: !Copy` вынуждает делать `.take() + restore` — это
-неудобно. Для таких типов предпочитайте `RefCell`.
+```verum
+let value = fetch_value(&url).await?;
+cache.get().lock().unwrap().insert(key, value);
+```
 
-### Паника инициализатора `OnceLock` {#oncelock-initialiser-panicking}
+### `Cell` для больших типов или типов без `Clone` {#cell-for-large-or-non-clone-types}
 
-Если инициализатор, переданный в `OnceLock.get_or_init`, паникует, ячейка
-**остаётся неинициализированной** — следующий вызов повторит попытку. Если вам нужно состояние
-«окончательно завершилось ошибкой», используйте `OnceLock.get_or_try_init(|| ...)` и
-обрабатывайте `Err`.
+`Cell<T>` требует `T: Clone`, а `.get()` клонирует хранимое значение при
+каждом чтении. Для крупных структур или типов без `Clone` предпочитайте
+`RefCell<T>`, чтобы читатели могли заимствовать `&T` на месте без
+клонирования.
+
+### Паника инициализатора `OnceLock` против возврата `Err` {#oncelock-initialiser-panicking-vs-returning-err}
+
+Если замыкание, переданное в `OnceLock.get_or_init`, паникует,
+нижележащий `Once` переходит в состояние `OnceState.Poisoned`, и
+последующие вызовы `get_or_init` паникуют с сообщением
+`"Once initializer panicked"`. Только эксклюзивный доступ через
+`OnceLock.take(&mut self)` сбрасывает ячейку обратно в
+неинициализированное состояние.
+
+Если инициализация может завершиться восстановимой ошибкой и вы хотите,
+чтобы последующие вызывающие могли повторить попытку, используйте
+`OnceLock.get_or_try_init(|| ...)` и возвращайте `Result.Err`: возврат
+ошибки сбрасывает ячейку в неинициализированное состояние, позволяя
+следующему вызывающему попробовать снова.
 
 ## Смотрите также {#see-also}
 
@@ -314,6 +399,6 @@ cache.lock().await.insert(key, resp);
 - **[Разделяемое состояние](/ru/docs/cookbook/shared-state)** — стратегии
   разделения состояния между задачами.
 - **[Разделяемое владение](/ru/docs/cookbook/shared-ownership)** — `Shared`,
-  `Rc`, `Weak`.
+  `Weak`, `Heap`.
 - **[language/memory-model](/ru/docs/language/memory-model)** — основы
   владения, от которых отступает внутренняя изменяемость.

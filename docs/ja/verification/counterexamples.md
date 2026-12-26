@@ -4,7 +4,7 @@ title: "反例"
 description: "Verum ドキュメント: 反例。"
 locale: "ja"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "76b8e2785694fa44"
+canonicalSha256: "4495b3ac34eb2716"
 slug: "/ja/docs/verification/counterexamples"
 ---
 
@@ -18,17 +18,15 @@ slug: "/ja/docs/verification/counterexamples"
 
 ## 1. 反例が出力されるタイミング {#1-when-a-counterexample-is-emitted}
 
-以下の戦略はいずれも、失敗時に反例を生成します。
-
-| 戦略         | 失敗時に反例を出力するか？                                                       |
-|--------------|----------------------------------------------------------------------------------|
-| `Runtime`    | いいえ — 実行時アサーションが違反値そのものを伴って直接パニックします。          |
-| `Static`     | はい — 反例付きのビルドエラーになります。                                        |
-| `Formal`     | はい — 反例付きのビルドエラーになります。                                        |
-| `Fast`       | はい — ただしビルド時間を抑えるため最小化はスキップされます。                    |
-| `Thorough`   | はい — 最小化および仮説削減パスを伴います。                                      |
-| `Certified`  | はい — 最小化およびどのバックエンドが合意したかを示す注記を伴います。            |
-| `Synthesize` | 合成器が候補を返しません。「反例」は閉形式の本体が存在しない入力のクラスとなります。 |
+| 戦略 | 失敗時にソルバー反例を出力するか？ |
+|---|---|
+| `runtime` | いいえ — 実行時アサーションが違反値を伴って実行中にパニックします。 |
+| `static` | SMT モデルなし — ソルバーを呼び出すことなく構文/データフロー診断が報告されます。 |
+| `fast` / `complexity_typed` / `formal` | はい — 否定されたゴールに対してソルバーが `sat` を返すと、`verum verify` が抽出された反例を報告します。 |
+| `proof` | タクティクが SMT に委譲しない限り SMT モデルはありません。タクティクの失敗では、失敗したタクティクと残余ゴールが報告されます。 |
+| `thorough` / `reliable` / `certified` | はい — `sat` 時に抽出された反例を報告します（交差検証での不一致がある場合はフラグも立てます）。 |
+| `coherent_static` / `coherent_runtime` / `coherent` | SMT で解消される α-証明義務では出力します。ε-モニター / コヒーレンス失敗では独自のコヒーレンス診断を報告します。 |
+| `synthesize` | 反例モデルはありません。合成では、仕様を満たす候補本体が存在しない場合にその旨を報告します。 |
 
 `unknown` を返した証明義務（ソルバーがタイムアウトしたかリソース上限に達した場合）は反例を**生成しません** — ソルバーが決定できなかったため、反証インスタンスは構築されていません。`unknown` の結果は、`sat` と区別する診断情報とともに別途報告されます。
 
@@ -36,112 +34,63 @@ slug: "/ja/docs/verification/counterexamples"
 
 ## 2. 反例の構造 {#2-anatomy-of-a-counterexample}
 
-完全な反例（`--counterexample=full` 指定時）には以下が含まれます。
+`verum verify` が反証可能な契約または安全性義務に遭遇すると、抽出されたモデルを `CounterExample::format_with_suggestions` 経由でレンダリングします。
 
 ```text
-error<E500>: contract violation — ensures clause failed
-  --> core/math/arith.vr:42:5
-   |
-40 | fn safe_div(a: Int, b: Int) -> Int
-41 |     requires b != 0
-42 |     ensures result == a / b
-   |     ^^^^^^^^^^^^^^^^^^^^^^^ this ensures clause is falsifiable
-43 | {
-44 |     a / b
-45 | }
-   |
-
 Counterexample:
-    a = -3
-    b = 2
-    result = -1   (expected: -2 for floor division, got -1 for truncation)
+  b = 0
 
-Contradiction:
-    a / b computes via truncation: -3 / 2 == -1
-    The ensures clause reads a / b symbolically as floor: -3 / 2 == -2
-    The two disagree at negative dividends.
+Violates: divisor is non-zero (division by zero)
 
-Source chain:
-    - `result == a / b`   at line 42:13 (ensures clause)
-    - body evaluates `a / b` via Int.div(a, b)  at line 44
-    - Int.div is truncating; floor_div available as separate intrinsic
-
-Suggested fixes:
-  1. Use `a.floor_div(b)` if you meant floor division.
-  2. Weaken the ensures to `a / b == result && (a < 0 && b > 0 ⇒ result * b >= a)`.
-  3. Extract a pure helper that models truncation correctly, so it
-     reflects.
-
-help: run `verum verify --counterexample=minimal core/math/arith.vr`
-      for the single-page version without source-chain detail.
+Suggestions:
+  • Add precondition: requires b != 0
 ```
 
-4 つのフィールド（自由変数の割り当て、矛盾、ソースチェーン、修正提案）は、それぞれ異なるパイプラインステージによって順番に生成されます。実装経路については §4 を参照してください。
+レンダリングされる各反例は、最大 3 つのブロックで構成されます。
+
+1. **変数の割り当て** (`Counterexample:`) — ソルバーモデルから抽出された、ソート済みの `name = value` ペア（違反した義務に定数のみが含まれる場合は省略されます）。
+2. **違反した制約** (`Violates:`) — モデルが反証する証明義務のテキスト。
+3. **提案** (`Suggestions:`) — 違反した制約と割り当てから導出された、平易な言語による任意の修正案。
 
 ---
 
-## 3. モード {#3-modes}
+## 3. CLI および JSON レポート {#3-cli-and-json-reporting}
 
-### 3.1 `none` {#3-1-none}
+`verum verify` は失敗時にターミナルレポートへ直接反例を出力します（終了コード `105` で終了）。CI ダッシュボードやエディタ統合向けに同じ結果を機械可読な JSON として取得するには、ファイル検証時に `--export <PATH>` を指定します。
 
-反例の出力を抑制しますが、エラー自体は引き続き出力します。成果物を別途収集する CI パイプラインで使用します。
-
-### 3.2 `minimal`（`Fast` のデフォルト） {#3-2-minimal-default-in-fast}
-
-自由変数の割り当てのみを表示します。変数あたり 1〜2 行になります。
-
-```text
-Counterexample:
-    a = -3, b = 2, result = -1
+```bash
+verum verify src/arith.vr --function quotient --export report.json
 ```
 
-### 3.3 `standard`（`Static`、`Formal` のデフォルト） {#3-3-standard-default-in-static-formal}
-
-自由変数の割り当てと 1 行の矛盾説明を表示します。ソースチェーンや修正提案は含まれません。
-
-### 3.4 `full`（`Thorough`、`Certified` のデフォルト） {#3-4-full-default-in-thorough-certified}
-
-§2 に示した 4 つのフィールドすべてを表示します。
-
-### 3.5 `json` {#3-5-json}
-
-機械可読な形式です。形状はバージョン間で安定しています（スキーマバージョン管理されています）。IDE 統合や CI ダッシュボードに便利です。
+`results[]` 内の失敗した各エントリは、`counterexample` テキストフィールドにレンダリング済みモデルを保持します。
 
 ```json
 {
-  "schema_version": 1,
-  "file": "core/math/arith.vr",
-  "span": { "start": { "line": 42, "col": 5 }, "end": { "line": 42, "col": 28 } },
-  "clause": "ensures",
-  "assignments": [
-    { "name": "a", "value": -3, "type": "Int" },
-    { "name": "b", "value": 2, "type": "Int" },
-    { "name": "result", "value": -1, "type": "Int" }
-  ],
-  "contradiction": "a / b computes via truncation; ensures reads a / b as floor division",
-  "source_chain": [
-    { "file": "core/math/arith.vr", "line": 42, "col": 13, "reason": "ensures clause body" },
-    { "file": "core/math/arith.vr", "line": 44, "col": 5,  "reason": "body evaluates via Int.div" }
-  ],
-  "suggested_fixes": [ "use .floor_div", "weaken ensures", "extract a pure helper" ]
+  "function": "quotient",
+  "status": "failed",
+  "counterexample": "Counterexample:\n  b = 0\n\nViolates: divisor is non-zero (division by zero)\n"
 }
 ```
+
+`inconclusive` または `timeout` エントリではソルバーが反証モデルを生成していないため、反例は含まれません。`--export` レポートの完全なスキーマについては [CLI ワークフロー](./cli-workflow.md) を参照してください。
+
+Rust ライブラリ層（`verum_smt::counterexample`）では、呼び出し側は `CounterExample` 上の構造化フィールド（`assignments: Map<Text, CounterExampleValue>`、`description: Text`、`violated_constraint: Text`）を直接検査し、`FailureCategory::meta()` を通じて実行時安全性違反を分類できます。
 
 ---
 
 ## 4. 抽出パイプライン {#4-extraction-pipeline}
 
-反例は 3 つのステップで構築されます。このセクションのすべては `verum_smt::counterexample` に実装されています。
+反例は `verum_smt::counterexample` 内部の 5 つのステージで構築されます。
 
-### 4.1 ステップ 1 および 2 — モデルの抽出と命名 {#4-1-steps-1-and-2-model-extraction-and-naming}
+### 4.1 モデルの抽出と命名 {#4-1-model-extraction-and-naming}
 
-SMT 層が `sat` を返すと、`CounterExampleExtractor::new` がソルバーのモデルを受け取り、`extract(var_names, constraint)` がモデルを 1 回走査して、宣言名が要求された変数のいずれかと一致する定数を保持し、各解釈を `CounterExampleValue`（`Int`、`Bool`、`Float`、`Text`、配列）へと変換します。
+SMT 層が `sat` を返すと、`CounterExampleExtractor::new` がソルバーのモデルを受け取り、`extract(var_names, constraint)` がモデルを 1 回走査して、宣言名が要求された変数のいずれかと一致する定数を保持し、各解釈を `CounterExampleValue`（`Int`、`Bool`、`Float`、`Text`、`Array`、`Record`、または `Unknown`）へと変換します。
 
 抽出と命名は 2 つの別ステージではなく**同一のパス**です。`extract_value` はモデルの宣言から **Verum の名前によって**定数を検索するため、生の表現から後から変換し直す独立したステージは存在しません。
 
 実装: `verum_smt::counterexample::CounterExampleExtractor` — `new(&model)` の後に `extract(&var_names, constraint)`。
 
-### 4.2 ステップ 3 — 矛盾行 {#4-2-step-3-the-contradiction-line}
+### 4.2 説明のフォーマット {#4-2-description-formatting}
 
 `CounterExample::new` は割り当てと違反した制約から `description` を導出します。割り当てマップが空の場合は `Constraint '<c>' is always false` となり、それ以外の場合は制約とともに `name = value` の組をソート順で列挙します。
 
@@ -149,21 +98,21 @@ SMT 層が `sat` を返すと、`CounterExampleExtractor::new` がソルバー�
 
 実装: `CounterExample::new`（非公開メソッド `generate_description`）。ユーザー向けには `CounterExample::format_with_suggestions` でレンダリングされます。
 
-### 4.4 ステージ 4 — 最小化 {#4-4-stage-4-minimization}
+### 4.3 最小化 {#4-3-minimization}
 
 Verum は 2 つのフェーズで最小化を適用します — 1 つは純粋な処理、もう 1 つはソルバーを伴う処理です。
 
-**フェーズ 4a: 構文的最小化**（常に適用）。違反した制約文字列に変数名が現れない割り当てをすべて除外する、コールバックなしの純粋なパスです。SMT ソルバーはユーザーが記述していないヘルパー述語定数を頻繁に報告するため、構文パスがこれらを除去し、反例が実際に違反に関与する変数のみに言及するようにします。
+**フェーズ 1: 構文的最小化**（常に適用）。違反した制約文字列に変数名が現れない割り当てをすべて除外する、コールバックなしの純粋なパス（`CounterExample::minimize_syntactic`）です。SMT ソルバーはユーザーが記述していないヘルパー述語定数を頻繁に報告するため、構文パスがこれらを除去し、反例が実際に違反に関与する変数のみに言及するようにします。
 
 単語境界マッチング: `x` は制約内に完全な識別子トークンとして `x` が含まれる場合にのみ保持されます — `xyz` 内の部分文字列一致はカウントされません。これにより、プルーナーは偽陰性（false negative）に対して保守的になります（偽陽性は未使用変数を 1 つ残すだけなので安価ですが、偽陰性は関連変数を隠してしまうバグになるためです）。
 
-**フェーズ 4b: デルタデバッグ最小化**（`CounterExampleAnalyzer::minimize` 経由で到達する `CounterExampleMinimizer::minimize`）。呼び出し元が提供する `is_failing` 述語を受け取り、割り当てを 1 つずつ除外して、除外すると義務が失敗しなくなる変数だけを保持します。この述語の中で再解決が行われるため、コストはこのパスではなく呼び出し元側に属します。
+**フェーズ 2: デルタデバッグ最小化**（`CounterExampleAnalyzer::minimize` 経由で到達する `CounterExampleMinimizer::minimize`）。呼び出し元が提供する `is_failing` 述語を受け取り、割り当てを 1 つずつ除外して、除外すると義務が失敗しなくなる変数だけを保持します。この述語の中で再解決が行われるため、コストとクエリごとのタイムアウトはいずれも `CounterExampleMinimizer` 自体ではなく呼び出し元側に属します。
 
 パイプライン構成: `extract → minimize_syntactic → minimize`。構文パスはデルタデバッグパスの入力領域を縮小します。述語を提供しない呼び出し元は構文パスのみを実行します（再解決のコストはかかりません）。
 
-削減は**割り当て単位**（変数を 1 つ落として再テストする）で行われます。変数内部の値の狭小化 — 整数を 0 に向かって二分探索したり、`List<T>` を要素ごとに縮小したりする処理 — は実装されておらず、このパスに対するタイムアウトもありません。
+削減は**割り当て単位**（変数を 1 つ落として再テストする）で行われます。変数内部の値の狭小化 — 整数を 0 に向かって二分探索したり、`List<T>` を要素ごとに縮小したりする処理 — は実装されておらず、最小化パスに対する独立した組み込みタイムアウトもありません。
 
-### 4.5 ステップ 4 — 提案 {#4-5-step-4-suggestions}
+### 4.4 提案 {#4-4-suggestions}
 
 `verum_smt::counterexample::generate_suggestions(counterexample, constraint)` は**制約テキスト**と割り当てを読み取り、平易な言語でアドバイスを出力します。現在備えているルールは次のとおりです。
 
@@ -176,7 +125,7 @@ Verum は 2 つのフェーズで最小化を適用します — 1 つは純粋�
 
 ルールベースは制約文字列に対する固定の `if`-チェーンであり、プラグインサーフェスでも AST 駆動でもありません。拡張するためのルールモジュールはありません。
 
-### 4.6 失敗カテゴリの分類 {#4-6-failure-category-classification}
+### 4.5 失敗カテゴリの分類 {#4-5-failure-category-classification}
 
 すべての反例には、実行時安全性失敗モードを分類する構造化された `FailureCategory` タグが付与されます。このカテゴリは IDE のクイックフィックス・ディスパッチ、テレメトリカウンタ、およびドキュメントリンクを駆動します — コンシューマーは人間可読な矛盾文字列をパースするのではなく、このカテゴリに基づいて分岐します。
 
@@ -248,7 +197,7 @@ Source chain:
 ```text
 error<E500>: theorem proof failed
     bridge_to_n_7
-    proof required framework axiom: baez_dolan_hda::aut_o_is_g2
+    proof required framework axiom: baez_dolan.aut_o_is_g2
 
   note: the framework axiom itself was trusted;
         the failure is in the non-axiom portion of the proof.
@@ -268,7 +217,7 @@ error<E500>: theorem proof failed
 |------------------------------------|-------------------------------------------------------------------|
 | タイムアウト                       | `--timeout 120`（または `Thorough` 戦略）。                       |
 | 非線形算術の爆発                   | `--solver portfolio` または `--mode thorough` に切り替えるか、手動で分解する。 |
-| 非有界限量子のインスタンス化       | `@trigger` を追加してソルバーのパターン選択を助ける。             |
+| 非有界限量子のインスタンス化       | 限量子の領域を有界化（`forall i in 0..n`）する、自動パターン抽出が非解釈先頭記号を生成するよう式を純粋なリフレクション済みヘルパー関数でラップする、または `have` ステップで手動分解する。 |
 | 述語がリフレクションされていない   | リフレクション警告を確認する — スキップされた項目がリーフを名指しする。 |
 | 困難な境界における理論の組み合わせ | `Certified` 戦略を使用して両バックエンドを競争させる。            |
 
@@ -306,9 +255,9 @@ error<E500>: theorem proof failed
 ## 9. 反例ではないもの {#9-what-counterexamples-are-not}
 
 - **テストではありません。** 反例の値で関数を実行してもクラッシュするとは限りません。反例は必ずしも実行時クラッシュではなく、*仕様*に対する論理的反例です。
-- **最小であることは保証されません。** 最小化には時間制限（デフォルト 30 秒）があります。大規模な証明義務では、報告されたインスタンスがさらに縮小可能である場合があります。
+- **最小であることは保証されません。** 構文的最小化は参照されていない変数のみを除外し、割り当て単位のデルタデバッグは個々のスカラー値やリスト値をゼロに向かって縮小しません（再解決はすべて呼び出し側の `--timeout` に従います）。大規模な証明義務では、報告された値がさらに縮小可能である場合があります。
 - **他のすべての `x` に対する `P(x)` の証明ではありません。** 反例は `¬∀ P`、すなわち反証例が 1 つ存在することを証明するものであり、「ほぼすべての入力が反証する」という意味ではありません。
-- **ソルバーのバージョン間で安定ではありません。** 異なるソルバーアダプタは同じ unsat クエリに対して異なるモデルを選ぶことがあり、報告される反例はポートフォリオ競争で最初に返されたものです。
+- **ソルバーのバージョン間で安定ではありません。** 異なるソルバーアダプタは同じ反証可能な（`sat`）クエリに対して異なるモデルを選ぶことがあり、報告される反例はポートフォリオ競争で最初に返されたものです。
 
 ---
 
@@ -316,7 +265,7 @@ error<E500>: theorem proof failed
 
 - **AST レベルでのデルタデバッグ**: 入力だけでなくプログラム自体を最小化し、矛盾を分離します。
 - **反例の差分比較（diffing）**: 証明が失敗し始めたとき、新しい反例を最後に成功が知られていたものと差分比較します。
-- **反例のリプレイ**: 反例をプロパティテストのシードとして扱い、`cargo run` / `verum run` に渡して実機で実行します。
+- **反例のリプレイ**: 反例をプロパティテストのシードとして扱い、`verum run` に渡して実機で実行します。
 - **限量子を多用するゴールの反例**: スコーレム化（Skolemization）レポートを改善し、「exists x」の失敗が合成された Skolem 定数ではなく限量子に束縛された変数名を指すようにします。
 - **IDE 統合**: VS Code 上でのインラインホバーツールチップとしての反例表示（[LSP](../tooling/lsp.md) を参照）。
 

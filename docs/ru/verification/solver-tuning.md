@@ -4,7 +4,7 @@ title: Настройка решателя
 description: "Полный справочник по настройке движка формальной верификации Verum — не зависящие от решателя бюджеты, стратегии, профили, помодульные переопределения, параметры подсистем и рецепты рабочих процессов."
 locale: "ru"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/ru/docs/verification/solver-tuning"
 ---
 
@@ -80,7 +80,7 @@ CLI flag (--solver, --timeout)   ← переопределение на оди�
 Побеждает **наиболее специфичный** уровень. Полный порядок приоритета
 (от высшего к низшему):
 
-1. Флаг CLI (`verum verify --timeout 60s`)
+1. Флаг CLI (`verum verify --timeout 60`, в целых секундах)
 2. Активный профиль манифеста (`[verify.profiles.<name>]` при указании
    `--verify-profile <name>`)
 3. Переопределение для конкретного модуля в манифесте (`[verify.modules."<path>"]`)
@@ -697,8 +697,8 @@ proof_based        = true
 
 ## Телеметрия и инспекция {#telemetry-inspection}
 
-После сборки с флагом `--smt-stats` проверьте, что именно дала каждая
-настройка:
+После сборки с `verum build --smt-stats` или запуска `verum verify` проверьте,
+что именно дала каждая настройка:
 
 ```bash
 verum smt-stats              # человекочитаемый вывод

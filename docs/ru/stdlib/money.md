@@ -6,7 +6,7 @@ status: regression-only
 slug: "/ru/docs/stdlib/money"
 locale: "ru"
 canonicalId: "stdlib/money"
-canonicalSha256: "649343ab540f088a"
+canonicalSha256: "7e957e88d24be264"
 ---
 
 # `core.money` — денежные значения с учётом валюты {#core-money-currency-aware-monetary-values}
@@ -176,11 +176,12 @@ $|r|$ элементов:
 | `Underlying` | `source: BigDecimalError` | Отказывает нижележащая операция `BigDecimal` (например, `BigDecimalError.ScaleOutOfRange` для пользовательской валюты вне `0..=1024`). |
 
 :::note{title="Равенство для MoneyError.Underlying"}
-`BigDecimalError` не реализует `Eq`, поэтому `PartialEq` для `MoneyError`
-считает любые два значения `MoneyError.Underlying` равными независимо от
-обёрнутой полезной нагрузки `source`. Выполняйте сопоставление с образцом по
-`MoneyError.Underlying { source }` напрямую, когда нужно различать причины
-`BigDecimalError`.
+Хотя `BigDecimalError` реализует `PartialEq` и `Eq`, реализация `PartialEq` для
+`MoneyError` в настоящее время считает любые два варианта
+`MoneyError.Underlying` равными без проверки обёрнутой полезной нагрузки
+`source`. Выполняйте сопоставление с образцом по
+`MoneyError.Underlying { source }` напрямую (и сравнивайте значения `source`
+через `==`), когда нужно различать причины `BigDecimalError`.
 :::
 
 ## Безопасность, точность и семантика памяти {#safety-precision-and-memory-semantics}

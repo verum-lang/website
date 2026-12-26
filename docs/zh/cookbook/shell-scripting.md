@@ -3,7 +3,7 @@ title: Shell 脚本编程
 description: 具备类型安全转义、结构化并发、类型化命令 DSL 与形式化验证的生产级 Shell 脚本。
 locale: "zh"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "a3f074e93c2d0ec4"
+canonicalSha256: "9ded5bfbd692ab14"
 slug: "/zh/docs/cookbook/shell-scripting"
 ---
 
@@ -90,7 +90,7 @@ async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
         cause:   f"{e}",
     })?;
     let count = match &value {
-        JsonValue.JsonObject(fields) => match fields.get(&"items".to_text()) {
+        JsonValue.JsonObject(fields) => match fields.get("items") {
             Maybe.Some(JsonValue.JsonArray(items)) => items.len(),
             _ => 0,
         },
@@ -143,9 +143,9 @@ stream.for_each(|line| {
 ```verum
 let token = CancellationToken.with_timeout(d#"30s");
 match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
-    Ok(r)  => print(r.text()),
-    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
-    Err(e) => die(&f"{e}", 1),
+    Result.Ok(r)  => print(r.text()),
+    Result.Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
+    Result.Err(e) => die(&f"{e}", 1),
 }
 ```
 
@@ -169,8 +169,8 @@ let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
 ```verum
 let url = GitUrl.parse("https://github.com/user/repo.git".into())?;
 git(GitCmd.Clone {
-    url, dest: Some(PathBuf.from("/tmp/work")),
-    depth: Some(1), branch: Some(GitBranch.parse("main".into())?),
+    url, dest: Maybe.Some(PathBuf.from("/tmp/work")),
+    depth: Maybe.Some(1), branch: Maybe.Some(GitBranch.parse("main".into())?),
     recurse_submodules: false,
 }).await?;
 ```
@@ -190,24 +190,24 @@ docker(DockerCmd.Run {
     env: [("PORT".into(), "8080".into())],
     volumes: [VolumeMount.rw(PathBuf.from("/data"), PathBuf.from("/app/data"))],
     ports: [PortMapping.tcp(8080, 8080)],
-    rm: true, detach: true, name: Some("api".into()),
+    rm: true, detach: true, name: Maybe.Some("api".into()),
 }).await?;
 ```
 
 ### Kubectl {#kubectl}
 
-kubectl DSL 按资源类型参数化，因此语义上不自洽的调用无法通过类型检查：
+kubectl DSL 基于 `KubeResource` 标记类型（`Pod`、`Deployment`、`K8sService`、`ConfigMap`、`Secret`、`Namespace`）进行参数化，该标记类型提供资源名词以及能力标志（`supports_logs()`、`supports_exec()`）：
 
 ```verum
 let cmd: KubectlCmd<Pod> = KubectlCmd.Logs {
     pod: KubeName.parse("api-7d9f-xyz".into())?,
-    namespace: Some(KubeNamespace.parse("default".into())?),
-    container: None, follow: true, tail: Some(100), since: None,
+    namespace: Maybe.Some(KubeNamespace.parse("default".into())?),
+    container: Maybe.None, follow: true, tail: Maybe.Some(100), since: Maybe.None,
 };
 kubectl(cmd).await?;
-
-// KubectlCmd<ConfigMap> 不支持 .Logs——会导致类型错误。
 ```
+
+在渲染 `KubectlCmd.Logs` 或 `KubectlCmd.Exec` 时，`render()` 会在运行时检查 `R.supports_logs()` 与 `R.supports_exec()`，并在对不支持该操作的资源（例如 `KubectlCmd<ConfigMap>.Logs`）调用时触发 panic。
 
 ## 内置命令（无需派生进程） {#built-ins-no-spawning}
 
@@ -306,23 +306,44 @@ fn load_shell_policy() -> Result<ShellContext, ShellError> {
 }
 ```
 
-## 可测试性——Mock 上下文 {#testability-mock-context}
+## 作用域 `ShellContext` 与使用 Mock 进行测试 {#scoped-shellcontext-and-testing-with-mocks}
 
-构造预设响应 `ShellContext.mock([...])`，以便在不派生真实进程的情况下测试 Shell 逻辑：
+`core.shell.context` 维护一个线程安全的 `ShellContext` 栈（包含工作目录、增量环境变量覆盖、Shell 方言、权限与 `MockLayer`），`sh`、`sh_check`、`run`、`sh_with_cancel`、`run_with_cancel` 以及 `sh#"..."` 字面量会自动读取该栈：
+
+- **同步作用域**：`with_shell_context(ctx, || { ... })` 压入 `ctx`，运行闭包，并在返回或展开时恢复先前的上下文。
+- **RAII 守卫（非常适合 `async fn`）**：`let _guard = ShellContextGuard.enter(ctx);` 压入 `ctx`，并在 `_guard` 丢弃时自动弹出（或通过 `guard.release()` 提前释放）。随时可通过 `current_shell_context()` 读取活动快照。
+- **显式按调用分发器**：`run_in(&ctx, program, args)`、`sh_in(&ctx, &cmd)`、`sh_check_in(&ctx, &cmd)`、`run_with_cancel_in`、`sh_with_cancel_in` 以及 `ShellCommand.{run_in, run_check_in}` 在显式的 `&ShellContext` 下执行，不会触动环境栈——非常适合 `nursery` 中的并发任务。
+- **绑定 `Executor`**：`Executor.new().with_context(ctx)` 将一个 `ShellContext` 直接附加到执行器的超时、重试与取消流水线上。
+
+构造预设响应 `ShellContext.mock([...])`，以便在不派生真实进程的情况下对 Shell 逻辑进行密封测试：
 
 ```verum
 @test
-fn mock_context_records_responses() {
+async fn mock_context_intercepts_commands() {
     let ctx = ShellContext.mock([
-        MockResponse.success("kubectl apply".into(), "created".into()),
-        MockResponse.success("kubectl rollout".into(), "rolled out".into()),
+        MockResponse.success("kubectl apply -f deploy.yaml".into(), "created".into()),
+        MockResponse.success("kubectl rollout status".into(), "rolled out".into()),
     ]);
-    // 将 `ctx` 显式传递给待测辅助函数；`provide ShellContext = ctx`
-    // 尚未接入 `core.shell.exec` 中的 `sh()` / `sh_check()` 分派。
+
+    // 1. 通过 RAII 守卫使用作用域环境上下文（拦截 sh#"..." / sh_check）：
+    {
+        let _guard = ShellContextGuard.enter(ctx.clone());
+        let out = sh#"kubectl apply -f deploy.yaml".run_check().await.unwrap();
+        assert_eq(out.text(), "created");
+    }
+
+    // 2. 显式按调用分发（零环境状态修改）：
+    let direct = sh_check_in(&ctx, &"kubectl rollout status").await.unwrap();
+    assert_eq(direct.text(), "rolled out");
+
+    // 3. 绑定到 mock 上下文的 Executor：
+    let exec = Executor.new().with_context(ctx);
+    let via_exec = exec.sh(&"kubectl apply -f deploy.yaml").await.unwrap();
+    assert_eq(via_exec.text(), "created");
 }
 ```
 
-当前 `ShellContext` 分派限制详见 [stdlib → shell（`MockLayer`）](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)。
+使用 `ShellContext.for_tests()` 可获得搭配 `PermissionSet.deny_all()` 的严格空 mock 层，使用 `cd(&path)` / `set_env(&key, &val)` 则可从 `current_shell_context()` 派生修改后的上下文。匹配优先级（精确匹配 → 子串 → `"*"` 通配符）以及 `recorded_calls()` 详见 [stdlib → shell（`MockLayer`）](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)。
 
 ## 延伸阅读 {#see-also}
 

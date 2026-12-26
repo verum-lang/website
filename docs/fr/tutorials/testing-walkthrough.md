@@ -4,7 +4,7 @@ title: Guide pratique des tests
 description: "Documentation Verum : Guide pratique des tests."
 locale: "fr"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "dd02b68203500900"
+canonicalSha256: "8dfe7dcf61791037"
 slug: "/fr/docs/tutorials/testing-walkthrough"
 ---
 
@@ -95,7 +95,7 @@ Exécutez-le :
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, threads=4)
+running 1 test (tier=aot, threads=2)
 test reverse::reverse_hello ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
@@ -365,11 +365,15 @@ Le niveau par défaut est AOT. Utilisez `--interp` pour un retour rapide pendant
 verum test --interp                       # cycle de développement
 verum test --interp --filter title_case   # cibler un domaine précis
 verum test --aot                          # vérification avant fusion
-verum test --aot --coverage               # générer les fichiers profraw
+verum test --aot --coverage               # instrumenter des compteurs d'entrée par fonction
 ```
 
-Les tests par propriétés s'exécutent **toujours** via l'interpréteur quel que soit
-`--tier` — voir **[Outillage → Tests par propriétés](/fr/docs/tooling/property-testing#how-a-property-is-run)**.
+`--coverage` instrumente les binaires de test AOT avec des compteurs d'entrée
+par fonction et indique combien de fonctions ont été instrumentées (l'exportation
+vers des formats externes tels que `.profraw` / `llvm-cov` n'est pas encore
+implémentée). Les tests par propriétés s'exécutent **toujours** via
+l'interpréteur quel que soit `--tier` — voir
+**[Outillage → Tests par propriétés](/fr/docs/tooling/property-testing#how-a-property-is-run)**.
 
 ## Étape 9 — l'intégrer dans la CI {#step-9-wire-it-into-ci}
 

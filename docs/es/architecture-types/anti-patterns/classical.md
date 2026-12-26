@@ -5,7 +5,7 @@ description: "Los diez primeros antipatrones de ATS-V: disciplina de capacidades
 slug: "/es/docs/architecture-types/anti-patterns/classical"
 locale: "es"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "0317d19613f3f533"
+canonicalSha256: "3b834e9daff1f655"
 ---
 
 # Núcleo de capacidades y composición (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -134,7 +134,7 @@ responsabilidad compartida a un tercer cog.
 **Severidad:** error · **Fase:** arch-check · **Banda:** core
 
 **Predicado.** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`.
-Compatibilidad de niveles (según `Tier::compatible_with` / `tier_compatible_with`):
+Compatibilidad de niveles (según `tier_compatible_with` y `verum_kernel::arch::Tier::compatible_with` del núcleo):
 
 - Las composiciones del mismo nivel siempre son compatibles.
 - Un `MultiTier(allowed)` es compatible con cada nivel incluido en `allowed`.
@@ -250,7 +250,7 @@ al invocador mediante `@quantity(1)`.
 Un artefacto de rango superior no debe citar uno de rango estrictamente
 inferior (se dispara una infracción siempre que
 `citing.lifecycle.rank() > cited.lifecycle.rank()`). La jerarquía es fija
-(según `Lifecycle::rank` / `lifecycle_rank`):
+(según `lifecycle_rank` y `verum_kernel::arch::Lifecycle::rank` del núcleo):
 
 `Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3) > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)`.
 
@@ -294,13 +294,13 @@ de cierre complementaria AT-2 `check_theorem_cve_required_v` emite
 `CveIncomplete` con severidad `Error` para `Lifecycle.Theorem(…)` con
 independencia de `strict` (véase
 [Lifecycle §4.1](../primitives/lifecycle.md) y
-[Cierre de equipo rojo](../red-team.md)). Como `AntiPatternCode::CveIncomplete`
+[Cierre de equipo rojo](../red-team.md)). Como `AntiPatternCode.CveIncomplete`
 se clasifica como una obligación no satisfecha (`is_unmet_obligation()`), la
 compilación ordinaria lo presenta como una advertencia con el mismo código
 estable, mientras que `verum arch check --strict` y `verum audit` lo tratan
 como un error bloqueante. Ten en cuenta además que `@arch_module(strict: true)`
 exige los tres ejes CVE en tiempo de análisis sintáctico
-(`ArchParseError::MissingRequired`).
+(`ArchParseError.MissingRequired`).
 
 **Por qué importa.** El cierre CVE es el contrato operativo de ingeniería:
 toda afirmación tiene un testigo constructivo, un mecanismo de verificación y

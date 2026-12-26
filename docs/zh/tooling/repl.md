@@ -4,7 +4,7 @@ title: "REPL"
 description: "基于完整类型检查器、标准库、脚本预导入和 VBC 解释器的 Verum 交互式终端会话。"
 locale: "zh"
 canonicalId: "tooling/repl"
-canonicalSha256: "e7680187e7a8fb18"
+canonicalSha256: "ee0fbedc8fa10176"
 slug: "/zh/docs/tooling/repl"
 ---
 
@@ -75,12 +75,34 @@ Goodbye!
 
 REPL 求值成功仅表示运行时执行结果，不构成形式化证明。形式化验证函数契约请使用 [CLI 验证](../verification/gradual-verification.md)。
 
+## CLI 选项与语言特性覆盖 {#cli-options-and-language-feature-overrides}
+
+```bash
+verum repl [--preload FILE] [--skip-verify] [LANGUAGE_FEATURE_FLAGS...]
+```
+
+| 标志 | 作用 |
+| --- | --- |
+| `--preload FILE` | 在显示首个提示符之前解析、校验并加载 `FILE` 中的声明。 |
+| `--skip-verify` | 以运行时验证模式而非自动验证模式启动会话，跳过静态证明消解以加快交互式迭代。 |
+| `--tier interpret\|aot\|check` | 覆盖 `[codegen].tier`。 |
+| `--cbgr managed\|checked\|mixed\|unsafe` | 覆盖 `[runtime].cbgr_mode`。 |
+| `--scheduler single_threaded\|multi_threaded\|work_stealing` | 覆盖 `[runtime].async_scheduler`。 |
+| `--gpu` / `--no-gpu`、`--gpu-backend metal\|cuda\|rocm\|vulkan\|auto` | 切换 GPU 代码生成开关与后端选择。 |
+| `--no-refinement`、`--no-cubical`、`--no-dependent`、`--universe-poly` | 切换类型系统特性门控（`[types]`）。 |
+| `--no-unsafe`、`--capabilities`、`--mls public\|secret\|top_secret` | 覆盖安全性约束（`[safety]`）。 |
+| `--no-compile-time`、`--no-derive` | 禁用编译期求值或 `@derive(...)` 展开（`[meta]`）。 |
+| `--dap` / `--no-dap`、`--dap-port PORT` | 配置 DAP 集成标志（`[debug]`）。 |
+| `-Z KEY=VAL` / `--set KEY=VAL` | 可重复使用的清单风格覆盖项，在高层标志之上生效（例如 `-Z types.universe_polymorphism=true` 或 `-Z runtime.cbgr_mode=checked`）。 |
+
+`verum repl` 会构造一套 Application 配置基线特性集，并依次应用高层标志与 `-Z` 覆盖项（发生冲突时以 `-Z` 为准）。
+
 ## 预加载文件 {#preloading-files}
 
 在首次提示前通过 `--preload` 加载声明，或在会话中使用 `:load` 动态加载：
 
 ```bash
-verum repl --preload helpers.vr
+verum repl --preload helpers.vr --skip-verify
 ```
 
 ```text

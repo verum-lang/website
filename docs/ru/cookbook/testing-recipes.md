@@ -4,7 +4,7 @@ title: "Рецепты тестирования"
 description: "Документация Verum: Рецепты тестирования."
 locale: "ru"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "744bf0514ae493f2"
+canonicalSha256: "05542559ca4d96ee"
 slug: "/ru/docs/cookbook/testing-recipes"
 ---
 
@@ -59,13 +59,18 @@ fn matches_stdlib_sort(xs: List<Int>) {
 
 ```verum
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
-    List.with_capacity(len)        // `Bytes` — это псевдоним для `List<Byte>`
+    let mut buf: List<Byte> = List.with_capacity(len);
+    for _ in 0..len {
+        buf.push(0 as Byte);
+    }
+    buf
 }
 
 @property
 fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
     let buf = buffer_for(len);
     assert_eq(buf.len(), len);
+    assert(buf.capacity() >= len);
 }
 ```
 
@@ -116,9 +121,17 @@ async fn fetch_completes_quickly() {
 ## Мокированный контекст (DI) {#mocked-context-di}
 
 ```verum
+mount core.base.result.Error;
+mount core.context.standard.{Database, Logger};
+
 fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
     Logger.info(f"processing {id}");
-    let row = Database.query(f"select … where id = {id}")?;
+    let result = Database.query(
+        "select id, customer from orders where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"order {id} not found"))?;
     Order.from_row(&row)
 }
 
@@ -159,14 +172,24 @@ fn withdrawing_more_than_the_balance_panics() {
 }
 ```
 
-Именно `catch_unwind` является нужным примитивом, и он возвращает `Result<T, PanicInfo>` — никогда `Result<T, Text>`.
+`catch_unwind` возвращает `Result<T, PanicInfo>` — никогда `Result<T, Text>` —
+чтобы вы могли проинспектировать перехваченный `PanicInfo` и проверить как
+паникующий, так и непаникующий пути. Для простых проверок с возвращаемым типом
+`Unit`, которым нужно лишь подтвердить факт паники,
+`core.base.panic.assert_panics(f)` делегирует напрямую в `catch_unwind(f)` и
+завершается ошибкой, если `f` возвращается штатно.
 
-:::caution{title="Три подводных камня при перехвате паник"}
-**`assert_panics` никогда не проходит.** Имя `core.base.panic.assert_panics` кажется очевидным выбором, но паника, которую она должна перехватить, ускользает из неё: паникующее тело роняет тест, а непаникующее проваливает утверждение. Не существует тела функции, при котором она пройдёт. Используйте `catch_unwind`.
+:::caution{title="Два подводных камня при перехвате паник"}
+**Ловушка времени выполнения — это не паника.** `catch_unwind(|| { let _ = 10 / 0; })`
+НЕ возвращает `Err` — деление на ноль аварийно завершает выполнение с
+`Division by zero` до начала раскрутки стека. Перехватить можно только явный
+`panic(…)` (и построенные на нём вспомогательные утверждения, включая `assert`
+и `unreachable`).
 
-**Ловушка времени выполнения — это не паника.** `catch_unwind(|| { let _ = 10 / 0; })` НЕ возвращает `Err` — деление на ноль аварийно завершает выполнение с `Division by zero` до начала раскрутки стека. Перехватить можно только явный `panic(…)` (и построенные на нём вспомогательные утверждения).
-
-**Тело замыкания, заканчивающееся инструкцией.** `|| { something_bad(); }` не связывает возвращаемый тип обобщённого параметра, и вызов отклоняется с ошибкой `expected '_', found 'Unit'`. Завершайте блок явным `()` или пишите тело в виде выражения — `|| something_bad()`.
+**Тело замыкания, заканчивающееся инструкцией.** Для обобщённой
+`catch_unwind<T, F: fn() -> T>` замыкание, тело которого заканчивается точкой с
+запятой (`|| { something_bad(); }`), может не вывести `T = Unit`. Завершайте
+блок явным `()` или пишите тело в виде выражения — `|| something_bad()`.
 :::
 
 ## Параметризованная регрессия {#parametrised-regression}

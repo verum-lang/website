@@ -7,7 +7,7 @@ status_detail: "インタプリタの単体テストは core.cli.error 内の Ex
 slug: "/ja/docs/stdlib/cli"
 locale: "ja"
 canonicalId: "stdlib/cli"
-canonicalSha256: "80040f8c1fb4b387"
+canonicalSha256: "690e208b498297eb"
 ---
 
 # `core.cli` — 宣言的 CLI フレームワーク {#core-cli-declarative-cli-framework}
@@ -379,7 +379,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 | 型 | フィールド / バリアント | 備考 |
 | --- | --- | --- |
 | `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` または `verum`), `requires_cogs: List<Text>` (`requires-cogs` または `dependencies`), `extras: Map<Text, Text>`; コンストラクタ `Frontmatter.empty()` | フラットなキー/値および文字列配列のサブセット（汎用 TOML パーサーではない） |
-| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; メソッド `to_text(&self) -> Text` | マーカー欠落、不正な行、または重複キーで返される |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; メソッド `to_text(&self) -> Text` | `Display`、`Debug`、`PartialEq`、および `Eq` を実装。マーカー欠落、不正な行、または重複キーで返される |
 
 ## 対話型 REPL ホスト（`core.cli.repl`） {#interactive-repl-host-core-cli-repl}
 

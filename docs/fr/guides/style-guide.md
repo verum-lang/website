@@ -4,7 +4,7 @@ title: Guide de style
 description: Nommage, formatage, importations, idiomes — les conventions suivies par la bibliothèque standard.
 locale: "fr"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/fr/docs/guides/style-guide"
 ---
 
@@ -147,6 +147,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// Cogs externes illustratifs
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -232,8 +233,13 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Clauses de contexte {#context-clauses}
 
-- Listez dans l'ordre logique : les ressources d'abord, les effets de bord ensuite,
-  la mesure en dernier.
+- Listez les dépendances injectées dans l'ordre logique : les ressources de
+  données d'abord, les contextes de journalisation ou de notification ensuite,
+  l'instrumentation/métriques en dernier. (Les contextes déclarent l'injection
+  de dépendances à l'exécution via `using [...]` ; les propriétés
+  computationnelles inférées par le compilateur telles que `Pure`, `IO`,
+  `Async` ou `Mutates` sont suivies séparément et n'apparaissent jamais dans
+  `using`.)
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

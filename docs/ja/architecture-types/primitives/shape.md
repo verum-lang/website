@@ -5,7 +5,7 @@ description: "Shape レコード：cog が宣言するすべてのアーキテ�
 slug: "/ja/docs/architecture-types/primitives/shape"
 locale: "ja"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "7214823b90675ed7"
+canonicalSha256: "d813240279892854"
 ---
 
 # Shape — 集約担い手 {#shape-aggregate-carrier}
@@ -62,7 +62,7 @@ public type CveClosure is {
 
 `strict: true` モードでは以下が適用されます。
 
-- **パース時の CVE 閉包**：`parse_arch_module` は 3 つの CVE 閉包フィールドすべて（`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`、または完全な `cve_closure: CveClosure { ... }`）を要求し、いずれかが欠落していると `ArchParseError::MissingRequired` を発生させます。
+- **パース時の CVE 閉包**：`parse_arch_module` は 3 つの CVE 閉包フィールドすべて（`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`、または完全な `cve_closure: CveClosure { ... }`）を要求し、いずれかが欠落していると `ArchParseError.MissingRequired` を発生させます。
 - **過渡的ステータスの禁止**：`Lifecycle.Interpretation` は [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) によって拒否されます。
 - **CVE 宣言の必須化**：`declarations.purpose` の省略は [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037) を発火させます。また `Lifecycle.Theorem(...)` では、`declarations.substrate` の省略が [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) を発火させます。
 - **重大度の昇格**：ソフトモードでは `Warning` を発行する 4 つの検査 — `AP-001 CapabilityEscalation`、`AP-034 HypothesisWithoutMaturationPlan`、`AP-039 AnchoringOverextension`、および `AP-040 SelfReferenceWithoutOperator` — が `Error` に昇格します。
@@ -115,7 +115,7 @@ public type CveClosure is {
 module payment.settlement;
 ```
 
-ソフトモードではすべてのフィールドが省略可能であり、`shape_default_for_unannotated()`（`Shape::default_for_unannotated()`）にフォールバックします。
+ソフトモードではすべてのフィールドが省略可能であり、`shape_default_for_unannotated()`（カーネルの `verum_kernel::arch::Shape::default_for_unannotated()`）にフォールバックします。
 
 | フィールド | デフォルト |
 |------------|------------|
@@ -132,7 +132,7 @@ module payment.settlement;
 | `strict` | `false` |
 | `declarations` | `Maybe.None` |
 
-`core.architecture.parse.arch_module_canonical_fields()` は 13 個の基本属性フィールド名（`exposes`、`requires`、`preserves`、`consumes`、`at_tier`、`foundation`、`stratum`、`lifecycle`、`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`、`composes_with`、`strict`）を固定しており、`parse_arch_module` はさらにレコードフィールド `cve_closure` および `declarations` も受け付けます。フィールド名を重複させたり、1 つのモジュール境界に 2 つの `@arch_module` 属性を付与したりすると `ArchParseError::DuplicateDeclaration` で失敗します。
+`core.architecture.parse.arch_module_canonical_fields()` は 13 個の基本属性フィールド名（`exposes`、`requires`、`preserves`、`consumes`、`at_tier`、`foundation`、`stratum`、`lifecycle`、`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`、`composes_with`、`strict`）を固定しており、`parse_arch_module` はさらにレコードフィールド `cve_closure` および `declarations` も受け付けます。フィールド名を重複させたり、1 つのモジュール境界に 2 つの `@arch_module` 属性を付与したりすると `parse_arch_module` 内で `ArchParseError.DuplicateDeclaration`（カーネル側のパーサエラー）により失敗します。
 
 パーサは各ケイパビリティフィールドが存在したかどうかを保持します。明示的な `requires: []` は必須ケイパビリティを空集合に制約しますが、フィールドを省略した場合はそのような主張を行いません。`exposes` にも独自の存在フラグがあります。Verum の `ModuleShape` 担い手は両方のフラグを `capability_fields` に保持しており、推論されたリストが記述された意図に変わることはありません。
 

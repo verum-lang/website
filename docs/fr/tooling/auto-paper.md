@@ -4,7 +4,7 @@ title: "Générateur automatique d’articles"
 description: "Documentation Verum : générateur automatique d’articles."
 locale: "fr"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "61ccad16b17c32cf"
+canonicalSha256: "f701dc7fbabbc1d5"
 slug: "/fr/docs/tooling/auto-paper"
 ---
 
@@ -300,5 +300,9 @@ avant de régénérer les sorties rendues.
   — conventions au niveau du corpus (organisation des fichiers, attribution de cadre,
   honnêteté des preuves).
 - **[Vérification → export de preuves](/fr/docs/verification/proof-export)**
-  — pipeline d’export orthogonal (certificats d’énoncés seuls pour
-  Coq / Lean / Dedukti / Metamath).
+  — statut d’export et frontières des artefacts (`verum export` active
+  actuellement `typed-ir` et `owl2-fs` et refuse les cibles de preuve
+  externes telles que Coq, Lean, Dedukti, Agda et Metamath avant toute
+  écriture ; utilisez
+  [rejeu natif de preuves](/fr/docs/tooling/native-proof-replay) pour les
+  termes de preuve natifs vérifiés).

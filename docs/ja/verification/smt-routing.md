@@ -4,7 +4,7 @@ title: SMT ルーティング
 description: "Verum ドキュメント: SMT ルーティング。"
 locale: "ja"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "287184286f30d7a5"
+canonicalSha256: "5fce98da43f8c77d"
 slug: "/ja/docs/verification/smt-routing"
 ---
 
@@ -61,12 +61,11 @@ Verum の**ケイパビリティルーター**は、各証明義務が使用す�
 
 ### `@verify(certified)` — ポートフォリオと直交交差検証 {#verify-certified-portfolio-plus-orthogonal-cross-validation}
 
-`thorough` を実行し、さらに得られた証明を直交する手法で再検査します。不一致はビルドのハードエラーになります。得られた証明項は、エクスポート可能な証明書（Coq / Lean / Dedukti / Metamath）として VBC（Verum バイトコード）アーカイブに埋め込まれます。
-タイムアウト倍率: 3 倍。
+`thorough` を実行し、さらに得られた証明義務を直交する手法（`solve_cross_validate`）で再検査します。不一致はビルドのハードエラーになります。閉じられたネイティブ証明項は `verum check-proof`（`.vproof` / `verum-native/1`）を通じて検証されます。なお、`verum export` は `typed-ir` と `owl2-fs` をサポートしており、外部の証明支援系フォーマット（Lean、Coq、Agda、Dedukti、Metamath）は出力を一切書き出す前に終了コード `106` で拒否します — [証明のエクスポート](./proof-export.md) を参照してください。タイムアウト倍率: 3 倍。
 
 ### `@verify(synthesize)` — 合成 {#verify-synthesize-synthesis}
 
-証明義務を*合成問題*として扱います — 仕様が与えられたとき、検証器は提示された項を検査するのではなく、仕様を満たす項を生成すべきものとして動きます。ルーターは、合成サーフェスをカバーするケイパビリティプロファイルを持つバックエンドへディスパッチします。証明義務には（`@synth_fun` または明示的な `SyGuSProblem` 構築を通じて）少なくとも 1 つの `synth-fun` 宣言が含まれていなければなりません。ターゲット関数シグネチャのない合成リクエストは、暗黙的に充足可能性判定へルーティングされるのではなく、明確なエラーで拒否されます。不変条件生成、ホール埋め、およびタクティク記述に使用されます。
+証明義務を*合成問題*として扱います — 仕様が与えられたとき、検証器は提示された項を検査するのではなく、仕様を満たす項を生成すべきものとして動きます。ルーターは、合成サーフェスをカバーするケイパビリティプロファイルを持つバックエンドへディスパッチします。証明義務には明示的な `SyGuSProblem` 合成ターゲット仕様が含まれていなければなりません。ターゲット関数シグネチャのない合成リクエストは、暗黙的に充足可能性判定へルーティングされるのではなく、明確なエラーで拒否されます。不変条件生成、ホール埋め、およびタクティク探索に使用されます。
 タイムアウト倍率: 5 倍。
 
 ## 分類 {#classification}
@@ -85,18 +84,22 @@ Verum の**ケイパビリティルーター**は、各証明義務が使用す�
 3. 理論の和集合を計算します。
 4. ケイパビリティテーブルから `(theory-set, preference) → backend profile` を検索します。
 
-最終的なルーティング決定に関する統計は `--report smt` で出力されます。
+全体のルーティング決定および理論ごとの統計は `verum smt-stats`（または `verum smt-stats --json`）で確認できます。
 
-```
-profile                obligations   avg-ms   p95-ms   cache-hit
-arith-core                   3,281      12       48     88.2%
-strings + nlra                  502     34      120     76.1%
-portfolio                        47     56      210     50.0%
+```text
+  Strategy dispatch
+    Single-engine routing:     3783  ( 98.8%)
+    Parallel (thorough):         47  (  1.2%)
+    Cross-validated:              0  (  0.0%)
+
+  Per-theory breakdown
+    LIA        3281 goals,  100.0% solved,    12.00 ms avg
+    String      502 goals,   98.4% solved,    34.00 ms avg
 ```
 
 ## フォールバック {#fallback}
 
-Verum はセカンダリのバックエンドを「次善の策」ではなく、**相補的な決定手続きポートフォリオ**として扱います。異なるバックエンドは互いに素な強みを持っています。あるバックエンドが証明義務に対して `unknown` を返したとき、別のバックエンドがそれを決定できるかなりの確率があり（標準ライブラリ検証スイート全体で計測）、逆もまた同様です。フォールバックは自動的かつ透過的であり、ユーザーがバックエンドを手動で選択することはありません。
+Verum はセカンダリのバックエンドを「次善の策」ではなく、**相補的な決定手続きポートフォリオ**として扱います。異なるバックエンドは互いに素な強みを持っています。あるバックエンドが証明義務に対して `unknown` を返したとき、別のバックエンドがそれを決定できることが頻繁にあり、逆もまた同様です。フォールバックは自動的かつ透過的であり、ユーザーがバックエンドを手動で選択することはありません。
 
 ### 2 段階のルーティング {#two-levels-of-routing}
 
@@ -104,11 +107,11 @@ Verum はセカンダリのバックエンドを「次善の策」ではなく�
 
 **レベル 2 — 証明パス解消フォールバック。** 定理証明パイプライン（`proof by auto`、`proof by smt`、タクティクレベルの SMT ディスパッチ）の内部で発火します。パイプラインはまずプライマリバックエンドへゴールを送信します。`Unknown` になった場合、フォールバックは*同じ証明義務*を異なる決定手続きを持つ相補的バックエンドへ再送信します。結果は以下のとおりです。
 
-- いずれかのバックエンドから `Unsat` → ゴールは有効。証明項にはどのバックエンドが決定したかが記録されます。
+- いずれかのバックエンドから `Unsat` → ゴールは有効。証明記録にはどのバックエンドプロファイルが決定したかが記録されます。
 - `Sat` → 反例あり、拒否。
 - すべて `Unknown` → `SmtTimeout` となり、次のタクティクへフォールスルーするか未証明として報告します。
 
-証明書の利用者（`verum audit --framework-axioms`、LCF リプレイ、Coq/Lean エクスポート）は、すべての `SmtProof` 項に付与されたバックエンドタグを確認できるため、どの決定手続きの健全性に依拠しているかを把握できます。
+テレメトリとエンベロープのメタデータには決定したバックエンドタグが保持されるため、監査者はどの決定手続きがその証明義務を解消したかを把握できます。
 
 ### フォールバックのトリガー {#fallback-triggers}
 
@@ -168,24 +171,22 @@ Verum チームがルーターを調整するために使用し、フィード�
 
 ## ルーター・カーネル・TCB {#the-router-the-kernel-and-the-tcb}
 
-ケイパビリティルーターは*どの*バックエンドにディスパッチするかを選択しますが、結果を*信頼するかどうか*を決定するわけではありません。SMT のすべての成功は `SmtCertificate`（証明抽出レイヤーによって正規化された、バックエンド非依存の証明トレース）を生成します。カーネルの `replay_smt_cert` がその証明書から `CoreTerm` の証人を再構築し、その再構築は信頼カーネルの内部で実行されます。
+ケイパビリティルーターは*どの*バックエンドにディスパッチするかを選択しますが、ソルバーの結果を最小証明カーネルに受け入れるわけではありません。`SmtCertificate` エンベロープは、不透明なソルバートレースバイト列、バックエンドタグ、規則タグ、および証明義務ハッシュを保持します。`verum_kernel` の内部では、`replay_smt_cert` がこれらのエンベロープフィールド（スキーマバージョン、既知のバックエンド、非空トレース、規則タグ、証明義務ハッシュ）を検証した上で、無条件に `Err(KernelError.UnsupportedSmtCertificate)` を返します — すなわち、SMT ソルバートレースは証明カーネルによって独立して再構築されたり信頼されたりすることは**ありません**。
 
-これが、ルーターがディスパッチするすべてのバックエンドが Verum の信頼計算基盤（TCB）の**外側**に位置する理由です。ルーティングされたバックエンドのバグによって偽の `unsat` が生成されたとしても、カーネルのリプレイで失敗するため、偽の定理が受理されることはありません。完全な構造的保証については **[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel)** を参照してください。
+したがって、SMT によって解消された証明義務は、ルーティングされたソルバーバックエンドおよび `verum_smt::translate` 変換レイヤーへの信頼を保持します（`@verify(reliable)` / `@verify(certified)` における交差検証は、カーネル内でソルバーステップをリプレイするのではなく、独立した合意を要求することで単一ソルバーの欠陥を緩和します）。独立したカーネル受け入れは、`verum check-proof` および `verum_proof` によって検査される閉じたネイティブ証明項（`.vproof` / `verum-native/1`）に適用されます。完全な信頼境界の内訳については **[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel)** を参照してください。
 
 ## `SolverChoice` 決定サーフェス {#the-solverchoice-decision-surface}
 
-ルーターの判定は型付きの `SolverChoice` 値です。バリアントはすべてのディスパッチ結果を網羅します。
+内部的には、`verum_smt::capability_router::SolverChoice` がすべてのディスパッチ結果を 4 つのルーティングカテゴリに分類します。
 
-| バリアント | ルーターがそれを選択する条件 |
+| カテゴリ | ルーターがそれを選択する条件 |
 |---|---|
-| `Primary { confidence, reason }` | 証明義務が、単一のプライマリバックエンドで効率的に処理できるプロファイル（LIA、ビットベクタ、配列、MaxSMT、補間など）に一致する場合 |
-| `Complementary { confidence, reason }` | 文字列、FMF、合成、アブダクション推論、量化子付き非線形算術など、相補的バックエンドが優先されるプロファイルの場合 |
-| `Portfolio { timeout_ms, tie_breaker }` | 両方のバックエンドを並列起動し、最初の `unsat` が勝つ場合。同時返却時の順序付けは `tie_breaker` が決める |
-| `CrossValidate { strictness, ... }` | `@verify(reliable)` および `@verify(certified)` — 両方のバックエンドが独立して一致しなければならず、厳格度は `strictness` で制御される |
+| 単一プライマリバックエンド（`confidence`、`reason`） | 証明義務が、プライマリバックエンドで効率的に処理できるプロファイル（LIA、ビットベクタ、配列、MaxSMT、補間）に一致する場合。 |
+| 単一相補バックエンド（`confidence`、`reason`） | 文字列、シーケンス、有限モデル探索、合成、アブダクション推論、または量化子付き非線形算術など、相補的バックエンドが優先されるプロファイルの場合。 |
+| `Portfolio { timeout_ms, tie_breaker }` | 両方のバックエンドを並列実行し、最初の確定的な回答が勝つ場合。同時返却時の順序付けは `tie_breaker`（`TieBreaker`）が決めます。 |
+| `CrossValidate { strictness, timeout_ms }` | `@verify(reliable)` および `@verify(certified)` — 両方のバックエンドが `CrossValidationStrictness`（`ResultOnly`、`WithModel`、または `WithProof`）に従って独立して一致しなければなりません。 |
 
-`confidence` フィールドは `[0.0, 1.0]` のスカラー値であり、`verum smt-stats --explain` に出力されるため、ユーザーはなぜルーターがその判断を下したのかを確認できます。`reason` は自由形式の人間が読める説明文であり、監査記録に出力されます。
-
-`TieBreaker` と `CrossValidationStrictness` は `--explain` 出力に列挙され、監査ゲート `verum smt-stats --routing-protocol` は `SolverChoice` バリアントごとのディスパッチ回数を列挙します。
+`confidence`（`[0.0, 1.0]`）と `reason` フィールドは、ルーティング診断およびロギングのために内部の `SolverChoice` 構造体に記録されます。CLI 上では、集計ルーティング回数（単一エンジン、並列ポートフォリオ、交差検証済み）および理論ごとの統計を `verum smt-stats` や `verum smt-stats --json` で検査（および `verum smt-stats --reset` でクリア）できます。
 
 ## 汎用プール以外の特化型バックエンド {#specialised-backends-beyond-the-general-purpose-pool}
 
@@ -229,4 +230,4 @@ Verum チームがルーターを調整するために使用し、フィード�
 - **[アーキテクチャ → SMT 統合](/ja/docs/architecture/smt-integration)**
   — コンパイラ内部における証明義務の扱い。
 - **[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel)**
-  — `SmtCertificate` のリプレイがすべての SMT バックエンドを TCB の外側に保つ仕組み。
+  — ネイティブ証明項の検査と SMT エンベロープ検証（`Err(KernelError.UnsupportedSmtCertificate)`）を分離する信頼境界。

@@ -4,7 +4,7 @@ title: 自动论文生成器
 description: "Verum 文档：自动论文生成器。"
 locale: "zh"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "61ccad16b17c32cf"
+canonicalSha256: "f701dc7fbabbc1d5"
 slug: "/zh/docs/tooling/auto-paper"
 ---
 
@@ -237,4 +237,4 @@ verum doc-render graph  --format dot   --public | dot -Tsvg -opaper/figs/citatio
 - **[策略目录](/zh/docs/tooling/tactic-catalogue)** —— 证明体中使用的策略组合子参考（默认渲染器将证明步骤输出为普通代码条目）。
 - **[增量缓存](/zh/docs/tooling/incremental-cache)** —— 支撑可复现性信封的闭包哈希机制。
 - **[验证 → 证明语料库](/zh/docs/verification/proof-corpora)** —— 语料库级规范（文件布局、框架归属、证明诚实性）。
-- **[验证 → 证明导出](/zh/docs/verification/proof-export)** —— 正交的导出流水线（面向 Coq / Lean / Dedukti / Metamath 的仅陈述证书）。
+- **[验证 → 证明导出](/zh/docs/verification/proof-export)** —— 导出状态与产物边界（`verum export` 当前启用 `typed-ir` 与 `owl2-fs`，并在写入前拒绝 Coq、Lean、Dedukti、Agda、Metamath 等外部证明目标；经检查的原生证明项请使用[原生证明回放](/zh/docs/tooling/native-proof-replay)）。

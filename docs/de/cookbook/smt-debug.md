@@ -3,7 +3,7 @@ title: Einen SMT-Fehlschlag debuggen
 description: "Wenn der Solver Ihre Beweispflicht nicht beweisen kann — ein Diagnose-Leitfaden."
 locale: "de"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e498a9611cf152aa"
+canonicalSha256: "37a6bc577dac9059"
 slug: "/de/docs/cookbook/smt-debug"
 ---
 
@@ -24,10 +24,9 @@ wissen nicht warum. Diese Seite ist der Leitfaden dafür.
 
 ### Das Gegenbeispiel lesen {#read-the-counter-example}
 
-`verum verify` gibt einen Bericht pro Funktion aus, keine quellzeilenverankerte
-Diagnose. Direkt erfasst (nicht rekonstruiert) von
-`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`, einer minimalen
-Verletzung einer Nachbedingung:
+`verum verify` gibt einen Bericht pro Funktion statt einer quellzeilenverankerten
+Diagnose aus. Beispielsweise erzeugt die Verifikation von
+`fn abs_maybe(x: Int) -> Int where ensures result > 0 { x }`:
 
 ```
 Verification Report:
@@ -139,9 +138,10 @@ nicht aus, eskalieren Sie:
 @verify(thorough) fn nonlinear_fn(...) -> ... { ... }
 ```
 
-`thorough` lässt die verfügbaren Solver-Adapter und die taktikbasierte
-Beweissuche parallel gegeneinander antreten und übernimmt den ersten
-Erfolg. Andernfalls liefern Sie Lemmata, die das Schließen linearisieren.
+`@verify(thorough)` fügt auf dem formalen SMT-Portfolio eine tiefere
+Invarianten-Synthese hinzu, und `@verify(reliable)` gleicht Solver-Urteile
+über mehrere Adapter hinweg ab. Andernfalls liefern Sie Lemmata, die das
+Schließen linearisieren.
 
 #### 6. Der Helfer wurde nie reflektiert {#6-the-helper-never-reflected}
 
@@ -174,8 +174,9 @@ kleinere Ziele sind leichter.
 3. **Strategie eskalieren**:
 
    ```verum
-   @verify(thorough)    // lässt SMT-Schicht + Beweissuche parallel laufen
-   @verify(certified)   // thorough + orthogonale Kreuzvalidierung
+   @verify(thorough)    // formales SMT-Portfolio + vollständige Invariantenprüfung
+   @verify(reliable)    // Solver-übergreifende Übereinstimmung über mehrere Adapter
+   @verify(certified)   // Beweiszertifikat, erneut vom Beweiskernel geprüft
    ```
 
    Der Capability-Router leitet nichtlineare Ziele sowie String- und
@@ -194,11 +195,17 @@ kleinere Ziele sind leichter.
    { by induction a { ... } }
    ```
 
-5. **`assume` sparsam einsetzen**, um den Suchraum zu beschneiden:
+5. **`assume` nur als letztes Mittel als `unsafe`-Prämisse einsetzen**
+   (bevorzugen Sie wann immer möglich ein bewiesenes `lemma` oder ein
+   geprüftes `assert(...)` — ein falsches `assume` führt zur Laufzeit zu
+   undefiniertem Verhalten):
 
    ```verum
+   mount core.intrinsics.control.assume;
+
    if !likely_to_help { return result; }
-   assume(condition_that_holds);       // Hinweis an den Solver
+   // SAFETY: Aufrufer-Invariante garantiert hier `condition_that_holds`.
+   unsafe { assume(condition_that_holds); }
    // ... Rest der Funktion ...
    ```
 
@@ -215,17 +222,17 @@ kleinere Ziele sind leichter.
 - **Ghost-Feld**: ein Feld, dessen Wert unbeschränkt ist. Fügen Sie eine
   Invariante hinzu, die es mit beobachtbarem Zustand verknüpft.
 
-### Leitfaden — „Portfolio-Widerspruch“ {#playbook-portfolio-disagreement}
+### Leitfaden — „Solver-Widerspruch“ {#playbook-solver-disagreement}
 
-Bei `@verify(thorough)` treten mehrere Adapter gegen dieselbe
-Beweispflicht an. Liefern zwei widersprüchliche Urteile, deutet das eher
-auf einen potenziellen Solver-Bug als auf einen Fehler in Ihrem Code hin.
-Vorgehen:
+Bei `@verify(reliable)` prüfen mehrere Solver-Adapter dieselbe
+Beweispflicht und müssen übereinstimmen. Liefern zwei widersprüchliche
+Urteile, deutet das eher auf einen potenziellen Solver-Bug als auf einen
+Fehler in Ihrem Code hin. Vorgehen:
 
-1. **Jede Strategie einzeln erneut ausführen**, um zu sehen, welcher Adapter
-   welches Urteil geliefert hat.
-2. **Auf Timeouts prüfen** — manchmal wird `unknown` wegen Ressourcenlimits
-   von einem Werkzeug als `sat` und von einem anderen als `unsat` gemeldet.
+1. **Rohe Abfragen und Protokoll-Trace inspizieren** mit
+   `verum verify --dump-smt <DIR>` und `verum verify --solver-protocol`.
+2. **Auf Timeouts prüfen** — manchmal tritt `unknown` unter Ressourcenlimits
+   bei den verschiedenen Adaptern unterschiedlich zutage.
 3. **Einen Bug-Report** mit dem minimalen Reproduzierer melden — sowohl bei
    Verum als auch beim jeweiligen Upstream-Solver-Maintainer.
 
@@ -237,9 +244,12 @@ Vorgehen:
   `lemma`s, auf die das Haupttheorem `apply` anwenden kann.
 - **Cache-Bewusstsein**: Wenn Sie nur den Rumpf ändern und der Solver
   plötzlich klagt, versuchen Sie `verum smt-stats --reset`.
-- **Debug-Infos ausgeben**:
-  `verum verify --trace obligation_id=push_postcond#1` zeigt die
-  SMT-Interaktion Schritt für Schritt.
+- **Debug-Infos ausgeben**: Führen Sie `VERUM_TRACE_PROOFS=1 verum verify <file>`
+  für Taktiksuch-Traces aus, `verum verify --solver-protocol <file>`, um
+  jeden Solver-Befehl und jede Antwort (`[→]` / `[←]`) auf `stderr` zu
+  protokollieren, oder
+  `verum verify --profile-obligation --function <name> <file>`, um jede
+  Vertragsklausel einer Funktion zeitlich zu vermessen.
 
 ### Siehe auch {#see-also}
 

@@ -4,7 +4,7 @@ title: Налаштування розв'язувача
 description: Повний довідник із налаштування рушія формальної верифікації Verum — незалежні від розв'язувача бюджети, стратегії, профілі, помодульні перевизначення, параметри підсистем та рецепти робочих процесів.
 locale: "uk"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/uk/docs/verification/solver-tuning"
 ---
 
@@ -81,7 +81,7 @@ CLI flag (--solver, --timeout)   ← перевизначення для одн�
 Перемагає **найбільш специфічний** шар. Повний порядок пріоритету
 (від найвищого до найнижчого):
 
-1. Прапорець CLI (`verum verify --timeout 60s`)
+1. Прапорець CLI (`verum verify --timeout 60`, у цілих секундах)
 2. Активний профіль маніфесту (`[verify.profiles.<name>]`, коли передано
    `--verify-profile <name>`)
 3. Помодульне перевизначення в маніфесті (`[verify.modules."<path>"]`)
@@ -701,8 +701,8 @@ proof_based        = true
 
 ## Телеметрія та інспекція {#telemetry-inspection}
 
-Після збірки з `--smt-stats` перевірте, чого насправді досягло кожне
-налаштування:
+Після збірки з `verum build --smt-stats` або запуску `verum verify`
+перевірте, чого насправді досягло кожне налаштування:
 
 ```bash
 verum smt-stats              # людиночитний формат

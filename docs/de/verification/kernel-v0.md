@@ -5,7 +5,7 @@ description: "Verum-seitige Bootstrap-Regelbeschreibungen, ihr Manifest und die 
 slug: "/de/docs/verification/kernel-v0"
 locale: "de"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "db0f07c57e84b569"
+canonicalSha256: "e7fce2c2b8d8a1f3"
 ---
 
 # `kernel_v0` — Verums Bootstrap-Metatheorie {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -76,7 +76,7 @@ durchgehend lesen kann:
 
 | Komponente | Vertrauensbeitrag |
 |---|---|
-| Modul `proof_checker` | Extended-CoC-Prüfer (Π/Σ/Id mit Universumspolymorphie) — 13 Regeln, bidirektionales `infer` + `check` |
+| Modul `proof_checker` | Extended-CoC-Prüfer (Π/Σ/Id, indizierte Induktivtypen erster Ordnung und transparente lokale Definitionen mit Universumspolymorphie) — 17 Regeln, bidirektionales `infer` + `check` |
 | Verum-Quelle `kernel_v0/` | von Hand auditierbares 10-Regel-Spiegelbild; eine Datei pro Regel plus Korrektheits-Lemmata |
 | Manifest-Verifizierer | strukturelle Typprüfung + Manifest-Audit-Sauberkeit + Meta-Korrektheits-Footprint + strikter intrinsischer Dispatch pro Regel |
 
@@ -103,7 +103,7 @@ als auch der Richtlinien-Ergebnisse.
 
 ## 5. Das Dateilayout {#5-the-file-layout}
 
-```
+```text
 core/verify/kernel_v0/
 ├── README.md                 ← Architekturüberblick
 ├── mod.vr                    ← Modul-Aggregator
@@ -112,7 +112,6 @@ core/verify/kernel_v0/
 ├── judgment.vr               ← Γ ⊢ t : T Urteil (Wohlgetyptheit)
 ├── soundness.vr              ← Top-Level-Korrektheits-Lemma
 ├── rules/
-│   ├── mod.vr                ← Regel-Aggregator
 │   ├── k_var.vr              ← K-Var
 │   ├── k_univ.vr             ← K-Univ
 │   ├── k_pi_form.vr          ← K-Pi-Form
@@ -124,6 +123,7 @@ core/verify/kernel_v0/
 │   ├── k_fwax.vr             ← K-FwAx
 │   └── k_pos.vr              ← K-Pos
 └── lemmas/
+    ├── README.md             ← Lemma-Überblick
     ├── mod.vr                ← Lemma-Aggregator
     ├── beta.vr               ← β-Konfluenz (Newmans Lemma)
     ├── eta.vr                ← η-Konfluenz

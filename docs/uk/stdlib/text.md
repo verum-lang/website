@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` — найслабший модуль у дереві: заперечення (negation) на цілочисельному отримувачі не диспетчеризується, і подальші збої випливають саме з цього. `bigint` завершено."
 locale: "uk"
 canonicalId: "stdlib/text"
-canonicalSha256: "f5c60aceb6bb37c6"
+canonicalSha256: "4bb4f28371832dd5"
 slug: "/uk/docs/stdlib/text"
 ---
 
@@ -931,15 +931,22 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 ## Числові текстові представлення {#numeric-text-representations}
 
-П'ять підмодулів у складі `core.text.numeric`:
+П'ять підмодулів у складі `core.text.numeric` (див. [`core.text.numeric`](./decimal.md) щодо повного довідника):
 
 | Модуль | Тип | Призначення |
 |---|---|---|
 | `decimal` | `Decimal { coefficient: Int, scale: Int }` | Фіксована точність (масштаб 0..=18, 64-бітне знакове ціле `Int` як коефіцієнт). Кодек PG `NUMERIC`. Фінансові навантаження. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Знакове ціле довільної точності (фрагменти з основою `10^9`, little-endian). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Аналог `Decimal` із коефіцієнтом `BigInt`. Масштаб до 1024. |
-| `rational` | `Rational { num: BigInt, den: BigInt }` | Точна раціональна арифметика в канонічній скоротній формі (НСД Евкліда). |
+| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | Точна раціональна арифметика в канонічній скоротній формі (НСД Евкліда). |
 | `modular` | (вільні функції) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
+
+Покриття стандартних протоколів у `core.text.numeric`:
+
+- `Decimal` реалізує `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` та `Ord`.
+- `RoundingMode` реалізує `Clone`, `Copy`, `Display`, `Debug`, `PartialEq` та `Eq`.
+- `BigInt`, `BigDecimal` і `Rational` реалізують `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` та `Ord`.
+- Усі п'ять типів помилок (`DecimalError`, `BigIntError`, `BigDecimalError`, `RationalError`, `ModularError`) реалізують `Clone`, `Display`, `Debug`, `PartialEq` та `Eq`.
 
 ### `Decimal` {#decimal}
 
@@ -1001,7 +1008,7 @@ parse_bigint(text: &Text) -> Result<BigInt, BigIntError>
 ### `Rational` {#rational}
 
 Точна раціональна арифметика. Завжди в канонічному (скороченому за НСД) вигляді. API включає
-`add` / `sub` / `mul` / `div` / `inv`, а також `parse_rational`.
+`add` / `sub` / `mul` / `div` / `reciprocal`, а також `parse_rational`.
 
 ### `modular` {#modular}
 

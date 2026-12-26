@@ -4,152 +4,178 @@ title: "精化类型网络编程 — V1–V10"
 description: "warp TLS 1.3 + QUIC + X.509 协议栈如何通过 SMT 层解除十项验证义务。"
 locale: "zh"
 canonicalId: "verification/networking"
-canonicalSha256: "e31a8992e63afe61"
+canonicalSha256: "252128d2a94586a6"
 slug: "/zh/docs/verification/networking"
 ---
 
 # 精化类型网络编程 — V1–V10 {#refinement-typed-networking-v1-v10}
 
-纯 Verum 实现的 TLS 1.3 + QUIC + X.509 协议栈（代号 **warp**）在设计上要求**十项**验证义务必须成立。每一项都在调用点进行了精化类型约束，因此 SMT 层会在编译时解除它们——它们既不是运行时断言，也不是单元测试。
+纯 Verum 实现的 TLS 1.3 + QUIC + X.509 协议栈（代号 **warp**）在设计上要求**十项**验证义务必须成立。每一项义务都表述为 `theorem` 声明，在编译时由 SMT 层进行验证——与运行时测试相辅相成，而非仅仅依赖动态断言。
 
-这十项义务源自该协议栈必须对周边网络履行的协议正确性契约：TLS 1.3 握手状态机良构性、QUIC 数据包编号单调性、拥塞控制非退化窗口边界、抗放大记账、AEAD 序列严格单调性、传输参数边界以及 X.509 证书链校验。下表列出了每一项义务并链接到其证明。
-
-本页将每项义务映射到其定理文件、承载该契约的类型以及求解器使用的证明策略。
+这十项义务源自该协议栈必须对周边网络履行的协议正确性契约：TLS 1.3 密钥调度标签可区分性、KeyUpdate 代次单调性、QUIC ACK 范围不变量、数据包编号单调性、拥塞控制窗口边界、连接 ID 上限、抗放大记账、AEAD 序列严格单调性、传输参数边界以及 X.509 证书链校验。下表列出了每项义务的名称，并链接到位于 `vcs/specs/L2-standard/` 下的对应定理文件。
 
 ## 解除矩阵 {#discharge-matrix}
 
-| 定理 | 主题 | 文件 | 证明耗时 |
-|:------:|---------|------|:----------:|
-| V1 | TLS 1.3 `derive_secret` 标签可区分性 | [`v1_derive_secret_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr) | ~2.4 s |
-| V2 | KeyUpdate 代次单调性 | [`v2_key_update_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr) | ~2.7 s |
-| V3 | `AckRanges.insert` 不变量保持 | [`v3_ackranges_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr) | ~3.1 s |
-| V4 | 按 PN 空间划分的 `next_pn > largest_acked` | [`v4_pn_monotonic_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr) | ~1.8 s |
-| V5 | NewReno `cwnd ≥ MIN_WINDOW` | [`v5_newreno_window_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr) | ~2.2 s |
-| V6 | 活跃 CID 数量 ≤ 上限 | [`v6_cid_cap_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v6_cid_cap_theorem.vr) | ~1.9 s |
-| V7 | 路径放大 ≤ 已接收字节数的 3 倍 | [`v7_anti_amp_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr) | ~2.0 s |
-| V8 | AEAD `seq` 严格单调 | [`v8_aead_seq_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr) | ~1.6 s |
-| V9 | 传输参数边界 | [`v9_transport_params_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v9_transport_params_theorem.vr) | ~2.5 s |
-| V10 | X.509 证书链校验 | [`v10_chain_validation_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr) | ~3.4 s |
+| 定理 | 主题 | 模块 | 文件 |
+|:------:|---------|--------|------|
+| V1 | TLS 1.3 `derive_secret` 标签可区分性 | `core.net.tls` | [`v1_derive_secret_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr) |
+| V2 | KeyUpdate 代次单调性 | `core.net.tls` | [`v2_key_update_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr) |
+| V3 | `AckRanges` 不变量保持 | `core.net.quic` | [`v3_ackranges_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr) |
+| V4 | 按 PN 空间划分的 `next_pn > largest_acked` | `core.net.quic` | [`v4_pn_monotonic_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr) |
+| V5 | NewReno `cwnd ≥ MIN_WINDOW` | `core.net.quic` | [`v5_newreno_window_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr) |
+| V6 | 活跃 CID 数量 ≤ 上限 | `core.net.quic` | [`v6_cid_cap_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v6_cid_cap_theorem.vr) |
+| V7 | 路径放大 ≤ 已接收字节数的 3 倍 | `core.net.quic` | [`v7_anti_amp_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr) |
+| V8 | AEAD `seq` 严格单调 | `core.net.tls` | [`v8_aead_seq_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr) |
+| V9 | RFC 9000 传输参数边界 | `core.net.quic` | [`v9_transport_params_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v9_transport_params_theorem.vr) |
+| V10 | X.509 证书链校验不变量 | `core.security.x509` | [`v10_chain_validation_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr) |
 
 ## 定理是如何被解除的 {#how-a-theorem-is-discharged}
 
-以 **V3**——ACK 范围不变量——作为典型模式。
+以 **V3**——QUIC ACK 范围不变量——作为典型模式。
 
-`AckRanges` 类型在精化中携带了其不变量：
-
-```verum
-public type AckRange is { smallest: UInt64, largest: UInt64 }
-    where smallest <= largest;
-
-public type AckRanges is List<AckRange>
-    where forall i in 0..self.len()-1.
-        self[i].smallest > self[i+1].largest + 1;     // 严格递减，间隔 ≥ 2
-```
-
-:::note{title="量化 `forall` 语法与成对消解"}
-
-全称量词在 `requires`、`ensures`、类型的 `where` 子句以及 `@verify(...)` 块中均使用不带前缀的 `forall i in 0..n. p` 语法（绝非 `@forall`）。虽然量化形式可以直接解析并通过类型检查，但 `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` 针对具体的相邻区间显式陈述成对的 `(i, i + 1)` 不变量步进，以便形式化验证器能够稳定消解该义务而不会触发量词实例化超时。
-
-:::
-
-`AckRanges.insert(pn)` 携带有后置条件：
+在 `core/net/quic/ack_ranges.vr` 中，`AckRanges` 包装了 `List<AckRange>`，并暴露了 `is_valid(&self) -> Bool` 以及保持不变量的插入方法（`insert_pn`）：
 
 ```verum
+public type AckRanges is {
+    inner: List<AckRange>,
+};
+
 implement AckRanges {
-    public fn insert(&mut self, pn: UInt64) -> Result<(), AckError>
-        ensures forall i in 0..self.len()-1.
-            self[i].smallest > self[i+1].largest + 1;
-}
-```
+    public fn is_valid(&self) -> Bool {
+        let mut i = 0;
+        while i < self.inner.len() {
+            let range = &self.inner[i];
+            if range.first() > range.last() { return false; }
+            if i > 0 {
+                let above = self.inner[i - 1].first();
+                if above <= range.last() || above - range.last() <= 1_u64 {
+                    return false;
+                }
+            }
+            i = i + 1;
+        }
+        true
+    }
 
-`v3_ackranges_theorem.vr` 声明了该义务：
-
-```verum
-@verify(formal)
-theorem v3_insert_preserves_invariant
-    (ranges: AckRanges, pn: UInt64) -> Bool
-{
-    let mut copy = ranges.clone();
-    match copy.insert(pn) {
-        Ok(_) => well_formed(&copy),
-        Err(_) => true,
+    public fn insert_pn(mut self, pn: UInt64) -> AckRanges {
+        self.record(pn);
+        self
     }
 }
 ```
 
-`well_formed` 即该类型所携带的同一个 `forall` 谓词。验证器获取 `insert`（位于 `core/net/quic/ack_ranges.vr`）的 AST，通过 `verum_smt::backend` 对其编码，并发射关于 `(ranges, pn)` 的验证条件 (VC)。编译器通过来自 [`verification/smt-routing`](/zh/docs/verification/smt-routing) 的 `refinement_reflection` 策略进行路由并返回 `unsat`（后置条件的否定不可满足），即构成有效性证明。
+:::note{title="量化 `forall` 语法与成对消解"}
+全称量词在 `requires`、`ensures`、类型的 `where` 子句以及 `@verify(...)` 块中均使用不带前缀的 `forall i in 0..n. p` 语法（绝非 `@forall`）。虽然量化形式可以直接解析并通过类型检查，但 `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` 针对具体的相邻区间显式陈述成对的 `(i, i + 1)` 不变量步进，以便形式化验证器能够稳定消解该义务而不会触发量词实例化超时。
+:::
 
-## V7 详解 — 抗放大 {#v7-in-detail-anti-amplification}
-
-`Path` 追踪 `bytes_sent` 和 `bytes_received` 并门控出站发送：
+`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` 使用 `requires` / `ensures` 和 `{ proof by auto }` 声明了成对归纳步、单元素插入以及区间合并定理：
 
 ```verum
-public type Path is {
-    state:           PathState,
-    bytes_sent:      UInt64,
-    bytes_received:  UInt64,
-    // ...
-};
+theorem pairwise_desc_gap_preserved(
+    a_small: UInt64, a_large: UInt64,
+    b_small: UInt64, b_large: UInt64,
+)
+    requires a_small <= a_large
+    requires b_small <= b_large
+    requires a_small > b_large + 1_u64
+    ensures  a_small > b_large + 1_u64
+    ensures  a_small >= b_small
+{
+    proof by auto
+}
 
-implement Path {
-    public fn can_send(&self, requested: UInt64) -> Result<(), PathError>
-        ensures match state {
-            PathState.Validated => true,
-            _ => self.bytes_sent + requested <= 3 * self.bytes_received,
-        };
+theorem singleton_range_is_valid(pn: UInt64)
+    ensures pn <= pn
+{
+    proof by auto
+}
+
+theorem coalesce_adjacent_valid(a: UInt64, b: UInt64, c: UInt64, d: UInt64)
+    requires a <= b
+    requires c <= d
+    requires b + 1_u64 == c
+    ensures  a <= d
+{
+    proof by auto
 }
 ```
 
-V7 指出：当路径尚未验证时，若会使 `bytes_sent` 超过 3 倍上限，则任何 `can_send` 都不能返回 `Ok(_)`。求解器通过证明蕴涵式 `requested ≤ 3*bytes_received - bytes_sent`（唯一返回 Ok 的分支）来解除该义务。
+验证器通过 `verum_smt` 对每条义务进行编码，检查取反后的目标；当求解器返回 `unsat`（在所声明的前置条件下没有任何赋值会违反后置条件）时，即认可该定理成立。
 
-运行时配套测试：`path_anti_amp.vr` 通过数十个插入序列演练同一性质，实现人工复核级的纵深防御。
+## V7 详解 — 抗放大 {#v7-in-detail-anti-amplification}
+
+在 `core/net/quic/path.vr` 中，`QuicPath` 通过 `PathState` 追踪路径验证状态，并在路径处于 `Unvalidated` 状态时持有 `(received_bytes, sent_bytes)`：
+
+```verum
+public type PathState is
+      Unvalidated { received_bytes: UInt64, sent_bytes: UInt64 }
+    | Validating { challenge: [Byte; 8], sent_at: Instant, attempts: UInt32 }
+    | Validated
+    | Failed;
+
+public type PathError is
+      AmplificationLimitExceeded
+    | ChallengeTimeout
+    | UnexpectedResponse;
+```
+
+`vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr` 证明了 RFC 9000 §21.1.1.3 的抗放大步进——在路径达到 `PathState.Validated` 之前，发送 `n` 字节始终保持 `3 × received` 上限而不会发生无符号整数溢出：
+
+```verum
+theorem can_send_preserves_amp_budget(
+    received: UInt64,
+    sent_before: UInt64,
+    n: UInt64,
+)
+    requires sent_before <= 3_u64 * received
+    requires sent_before + n <= 3_u64 * received
+    requires n <= 18446744073709551615_u64 - sent_before
+    ensures  sent_before + n <= 3_u64 * received
+{
+    proof by auto
+}
+```
+
+运行时配套测试 `vcs/specs/L2-standard/net/quic/path_anti_amp.vr` 在具体的发送/接收序列上演练了相同的预算检查，实现纵深防御。
 
 ## V10 — X.509 证书链 {#v10-x-509-chain}
 
-十项中最具结构性的一项。`VerifiedChain` 携带：
+`core/security/x509/chain.vr` 强制执行 RFC 5280 §6.1 路径校验，并设置恶意链深度上限（`MAX_CHAIN_LENGTH = 16`）。`vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr` 消解了结构和算术不变量：
 
-```verum
-public type VerifiedChain is List<Certificate>
-    where self.len() > 0
-       && forall i in 0..self.len()-2.
-              self[i+1].public_key.verify(
-                  self[i].tbs_signed,
-                  self[i].signature,
-                  self[i].signature_alg)
-       && (self[self.len()-1] in trust_store);
-```
-
-三个子条件：非空、每条相邻边签名有效、锚点位于信任库中。`chain.validate(chain, &trust)` 是返回类型为精化类型 `VerifiedChain` 的构造函数——因此调用它并解包即构成证明产物。
+- **非空有界链**（`verified_chain_nonempty`、`chain_bounded_depth`）：`1 <= len <= 16`。
+- **成对签名边边界**（`pairwise_signature_edge_bounded`）：对于 `0 <= i <= len - 2`，每个相邻颁发者索引 `i + 1` 均位于 `1..=len - 1` 范围内。
+- **自签名锚点索引**（`self_signed_anchor_index`）：只要 `len > 0`，`len - 1` 即为有效尾部索引。
+- **有效期窗口与嵌套**（`validity_window_contains_now`、`issuer_validity_contains_subject`）：`not_before <= now <= not_after`，且每个颁发者的有效期窗口包含其主体证书的有效期窗口。
 
 ## 依赖项 {#dependencies}
 
-每次验证调用都通过模语言类型化 AST 编码的 QF_AUFLIA 上的 SMT 层路由。背景知识：
+每次验证调用都通过基于语言类型化 AST 编码的 SMT 层进行路由。背景知识：
 
 - [验证流水线](/zh/docs/architecture/verification-pipeline)
-- [SMT 路由](/zh/docs/verification/smt-routing) — 何时使用 SMT、精化反射或回退抽象解释器。
-- [反例](/zh/docs/verification/counterexamples) — 当某条定理在代码修改后未能解除时，如何阅读 `unsat` 失败信息。
+- [SMT 路由](/zh/docs/verification/smt-routing) — 义务如何跨求解器配置档进行分类和路由。
+- [反例](/zh/docs/verification/counterexamples) — 当某条定理在代码修改后未能解除时，如何解读 `sat` 反例。
 
 ## 本地复现 {#reproducing-locally}
 
+使用 `verum verify` 直接验证单个网络定理文件：
+
 ```bash
-$ cd vcs
-$ make test-l2-net
-[…]
-v1_derive_secret_theorem.vr      verify-pass   (2412 ms)
-v2_key_update_theorem.vr         verify-pass   (2737 ms)
-v3_ackranges_theorem.vr          verify-pass   (3104 ms)
-v4_pn_monotonic_theorem.vr       verify-pass   (1851 ms)
-v5_newreno_window_theorem.vr     verify-pass   (2189 ms)
-v6_cid_cap_theorem.vr            verify-pass   (1923 ms)
-v7_anti_amp_theorem.vr           verify-pass   (2037 ms)
-v8_aead_seq_theorem.vr           verify-pass   (1647 ms)
-v9_transport_params_theorem.vr   verify-pass   (2519 ms)
-v10_chain_validation_theorem.vr  verify-pass   (3389 ms)
+verum verify vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr
+verum verify vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr
+verum verify vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr
+verum verify vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr
 ```
 
-如果在修改底层模块后这十项中的任何一项翻转为 `verify-fail`，该变更会在编译时被拒绝——与类型错误的纪律完全相同。CI 门控在每次提交时都会针对 `warp` 网络语料库运行每项义务。
+或者通过 VCS 运行完整的 L2 标准一致性套件：
+
+```bash
+cd vcs
+make test-l2
+```
+
+如果在修改底层模块后任何定理未能通过验证，`verum verify` 会以退出码 `105` 退出并报告失败的义务与反例。
 
 ## 另请参阅 {#see-also}
 
-- [QUIC 参考](/zh/docs/stdlib/net/quic/) — 每条定理所适用的模块结构。
-- [TLS 1.3 参考](/zh/docs/stdlib/net/tls/) — 握手侧。
+- [QUIC 参考](/zh/docs/stdlib/net/quic/) — 每条 QUIC 定理所适用的模块结构。
+- [TLS 1.3 参考](/zh/docs/stdlib/net/tls/) — 握手与密钥调度模块。

@@ -4,7 +4,7 @@ title: Типы-уточнения
 description: Постройте верифицированный ограниченный кольцевой буфер и посмотрите, как SMT-решатель доказывает каждый инвариант.
 locale: "ru"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "6c4a549a0b258355"
+canonicalSha256: "fb1dbed2c8b3bb89"
 slug: "/ru/docs/tutorials/refinement-types"
 ---
 
@@ -107,7 +107,7 @@ where self.data.len() == self.capacity,
 implement RingBuffer {
     public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
-            data:     List.with_capacity(capacity).fill(0, capacity),
+            data:     List.from_elem(0, capacity),
             capacity,
             head:     0,
             tail:     0,
@@ -120,13 +120,13 @@ implement RingBuffer {
 SMT-решатель должен доказать **все пять** инвариантов для возвращаемого
 значения:
 
-1. `self.data.len() == self.capacity` → мы только что так его создали.
+1. `self.data.len() == self.capacity` → `List.from_elem(0, capacity)` выделяет список длины `capacity`.
 2. `0 <= 0 && 0 < self.capacity` → поскольку `self.capacity > 0`.
 3. То же самое для `tail`.
 4. `0 <= 0 && 0 <= self.capacity` → тривиально.
 5. `(0 + 0) % self.capacity == 0` → тривиально.
 
-Всё доказуемо тактикой `omega`. Компилятор принимает код.
+Все пять целей относятся к линейной целочисленной арифметике и закрываются автоматически.
 
 ## Шаг 5 — `push` с `requires` / `ensures` {#step-5-push-with-requires-ensures}
 
@@ -134,8 +134,8 @@ SMT-решатель должен доказать **все пять** инва�
 implement RingBuffer {
     public fn push(&mut self, value: Int)
         requires self.len < self.capacity
-        ensures        self.len == old(self.len) + 1
-        ensures        self.capacity == old(self.capacity)
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
     {
         self.data[self.tail] = value;
         self.tail = (self.tail + 1) % self.capacity;
@@ -177,7 +177,7 @@ fn stuff(buf: &mut RingBuffer) {
 }
 ```
 
-Либо поддерживая инвариант самостоятельно:
+Или возвращая булево значение:
 
 ```verum
 fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
@@ -190,13 +190,13 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 }
 ```
 
-## Шаг 7 — `pop` и поток уточнений с `let else` {#step-7-pop-and-let-else-refinement-flow}
+## Шаг 7 — `pop` и условные постусловия {#step-7-pop-and-conditional-postconditions}
 
 ```verum
 implement RingBuffer {
     public fn pop(&mut self) -> Maybe<Int>
-        ensures       result.is_some() => self.len == old(self.len) - 1
-        ensures       result.is_none() => self.len == old(self.len)
+        ensures result.is_some() implies self.len == old(self.len) - 1
+        ensures result.is_none() implies self.len == old(self.len)
     {
         if self.len == 0 {
             return Maybe.None;
@@ -209,9 +209,9 @@ implement RingBuffer {
 }
 ```
 
-Условия `ensures` здесь *условные*: «если результат равен `Some`,
-то `len` уменьшился на 1; если `None`, `len` не изменился». SMT-решатель
-проверяет каждую ветвь.
+Условия `ensures` используют оператор импликации спецификации `implies`: «если
+результат равен `Some`, то `len` уменьшился на 1; если `None`, `len` не
+изменился». SMT-решатель проверяет каждую ветвь.
 
 ## Шаг 8 — Добавьте инвариант цикла {#step-8-add-a-loop-invariant}
 
@@ -246,9 +246,10 @@ implement RingBuffer {
 
 ## Шаг 9 — Повышение до `@verify(formal)` {#step-9-promote-to-verify-formal}
 
-По умолчанию неаннотированные функции проверяются в режиме `@verify(static)` —
-компилятор проверяет простые вещи и переводит сложные цели в проверки
-во время выполнения с паникой. Направьте все обязательства в SMT-решатель:
+По умолчанию `verum check` выполняет проверку типов и откатывается к
+проверкам во время выполнения для обязательств, которые не удаётся доказать
+статически. Чтобы направить все обязательства в SMT-решатель, аннотируйте
+реализацию с помощью `@verify(formal)` и запустите `verum verify`:
 
 ```verum
 @verify(formal)
@@ -258,14 +259,20 @@ implement RingBuffer {
 ```
 
 ```bash
-$ verum check
-   compiling ring-buffer v0.1.0
-   verifying  30 obligations (formal)
-      ✓ 30 / 30 discharged  (median 42 ms per obligation)
-    finished in 1.8s
+$ verum verify
+
+Verification Report:
+============================================================
+  ✓ RingBuffer.new: Proved in 12.400ms
+  ✓ RingBuffer.push: Proved in 38.100ms
+  ✓ RingBuffer.pop: Proved in 24.700ms
+  ✓ RingBuffer.sum: Proved in 51.200ms
+
+Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
 ```
 
-30 доказательств — все закрыты SMT-слоем с медианой 42 мс на цель.
+`verum verify` отчитывается по каждому верифицированному элементу и выводит
+итоговую сводку запуска.
 
 ## Шаг 10 — Посмотрите на отклонение {#step-10-see-a-rejection}
 
@@ -274,55 +281,53 @@ $ verum check
 ```verum
 public fn push(&mut self, value: Int)
     // убрано: requires self.len < self.capacity
-    ensures       self.len == old(self.len) + 1
+    ensures  self.len == old(self.len) + 1
 {
     ...
 }
 ```
 
-`verum check` никогда не запускает проход SMT-обязательств — для этого есть
-отдельная точка входа, `verum verify` (`verum check` откатывается к проверке
-во время выполнения для всего, что не удаётся доказать статически). Его вывод —
-отчёт по каждой функции, а не диагностика с привязкой к строкам исходника. Снято
-напрямую (без реконструкции) с ближайшего минимального эквивалента,
-`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`:
+Запуск `verum verify` выводит отчёт по каждой функции с конкретным
+контрпримером, если обязательство не проходит. Для минимальной нарушающей
+функции вроде `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }` отчёт
+имеет следующий вид:
 
 ```bash
 $ verum verify
-```
-```
+
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
 ```
 
-Для `push` вы увидели бы ту же структуру с `self.len`/`self.capacity`
-вместо `result`/`x` — без строки исходного кода и каретки; контрпример
-представляет собой плоский список связываний под `Counterexample:`, и это
-*наислабейший* нарушающий вход, найденный решателем, не обязательно
-конкретно «буфер полон». Сама суть остаётся прежней независимо от
-формата вывода: инвариант всей записи типа утверждает
-`len <= capacity`, и без предусловия вы можете вызвать `push`
-для полного буфера и нарушить его.
+Для `push` без предусловия отчёт выведет ту же структуру со связываниями
+`self.len` и `self.capacity`, показывающими полный буфер
+(`self.len == self.capacity`), который нарушает инвариант всей записи
+`self.len <= self.capacity` после инкремента `self.len`. Контрпример
+перечисляет наислабейшее нарушающее присваивание, найденное решателем, чтобы
+вы могли сразу увидеть, какого предусловия не хватает.
 
 ## Шаг 11 — Тегированные литералы для уточнённого ввода {#step-11-tagged-literals-for-refined-input}
 
-Уточнения хорошо сочетаются с тегированными литералами:
+Проверяйте недоверенный текст на границе перед конструированием уточнённого
+значения:
 
 ```verum
 fn parse_positive(input: &Text) -> Maybe<PositiveInt> {
-    let n = input.parse_int()?;
+    // `Text.parse_int()` возвращает `Result<Int, ParseError>`; `.ok()?`
+    // преобразует его в `Maybe<Int>`.
+    let n = input.parse_int().ok()?;
     if n > 0 { Maybe.Some(n) } else { Maybe.None }
 }
 
-// Или через формат, валидируемый на этапе компиляции:
+// Константы времени компиляции проверяются непосредственно на соответствие уточнению:
 type Port is Int { 1 <= self && self <= 65535 };
 const HTTP_PORT: Port = 80;       // тривиально в допустимом диапазоне
 ```
@@ -335,9 +340,9 @@ const HTTP_PORT: Port = 80;       // тривиально в допустимо�
 - **Индексы** остаются в пределах границ (уточнение всей записи).
 - **Длина** ограничена (уточнение всей записи).
 - **`push`** имеет предусловие (`requires`) и два постусловия.
-- **`pop`** имеет условные постусловия.
+- **`pop`** имеет условные постусловия с использованием `implies`.
 - **`sum`** имеет инвариант цикла и свидетельство завершения.
-- Каждое обязательство доказывается SMT-решателем на этапе компиляции.
+- Каждое обязательство доказывается SMT-решателем через `verum verify`.
 - Всё это с нулевой стоимостью во время выполнения — предикаты стираются при сборке.
 
 ## Что изучить дальше {#where-to-go-next}

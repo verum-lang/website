@@ -3,7 +3,7 @@ title: "Простой TUI с циклом Elm"
 description: "Model / update / view — интерактивный счётчик на core.term."
 locale: "ru"
 canonicalId: "cookbook/tui"
-canonicalSha256: "a7f49f744395e277"
+canonicalSha256: "855502c851096642"
 slug: "/ru/docs/cookbook/tui"
 ---
 
@@ -121,8 +121,9 @@ $ verum run --release
 Ввод терминала (клавиатура, мышь, изменение размера, вставка, фокус) поступает
 в `handle_event(&self, event: Event) -> Maybe<Self.Msg>`. Источники по таймеру
 и потокам подключаются через `subscriptions(&self) -> Subscription<Self.Msg>` с
-помощью `core.term.app.subscription.interval(1.secs(), on_tick)`, `every`,
-`once`, `sub_from_stream` и `sub_batch`.
+помощью `core.term.app.subscription.{interval, every, once, from_stream, batch}`
+(реэкспортируемых из `core.term.app` как `interval`, `every`, `once`,
+`sub_from_stream` и `sub_batch`).
 
 ### Компоновка виджетов {#layering-widgets}
 

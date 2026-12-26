@@ -4,7 +4,7 @@ title: 证明
 description: "Verum 文档：证明。"
 locale: "zh"
 canonicalId: "verification/proofs"
-canonicalSha256: "f51d4da76e665320"
+canonicalSha256: "c7ec3f77159fe006"
 slug: "/zh/docs/verification/proofs"
 ---
 
@@ -65,7 +65,7 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 | `contradiction` | 从假设集合中导出矛盾 |
 | `induction x`   | 对 `x` 进行结构归纳 |
 | `cases x`       | 对 `x` 进行分情况讨论 |
-| `rewrite [= lemma]` | 使用引理进行重写 |
+| `rewrite lemma` / `rewrite < lemma` | 使用引理进行重写（可选的 `<` 反转方向；可选的 `at h` 针对特定假设；`rw` 为简写） |
 | `unfold name`   | 展开定义 |
 | `apply lemma`   | 应用具名引理 |
 | `exact term`    | 用给定的证明项直接关闭目标 |
@@ -96,11 +96,11 @@ focus(n) { T }               // 仅对第 n 个目标应用 T
 have   h : T by ...          // 引入带有证明的局部假设
 show   goal                  // 断言当前正在证明的目标
 suffices T by ...            // 归约为证明 T
-obtain (a, b) by ex          // 解构存在量词
+obtain (a, b) from ex        // 解构存在量词
 qed                          // 关闭当前目标（终结符）
 ```
 
-用户可以通过 `@tactic meta fn` 扩展此策略集（参见下方的**策略可扩展性**）。
+用户可以通过 `tactic` 声明关键字扩展此策略集（参见下方的**策略可扩展性**）。
 
 ## `calc` —— 等式推理 {#calc-equational-reasoning}
 
@@ -123,11 +123,11 @@ theorem sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n+1) / 2 {
 
 ## 机器检查 {#machine-checking}
 
-每一个证明项——无论是手写的、由策略生成的，还是从 SMT 证书重建的——最终都会到达 **`verum_kernel`**，即 LCF 风格的可信检查器。内核针对每一个 `CoreTerm` 构造子（Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom，外加 Diakrisis ε/α、模态及凝聚（∫ ⊣ ♭ ⊣ ♯）算子）使用对应的类型规则，对其声明类型重新进行类型检查。完整的规则分类体系共列举了 38 条具名内核规则（`proof_tree.rs::full_list()` 中的 `KernelRule`）；完整列表与精确的执行边界请参阅[可信内核](/zh/docs/architecture/trusted-kernel)（具名 `HComp` 与 `Glue` 目前返回 `UnsupportedCubical`，而 `replay_smt_cert` 在校验完证书信封与义务哈希后会返回 `KernelError::UnsupportedSmtCertificate`，直至逐规则经校验的重建可用）。可移植的封闭证明重放（`verum-native/1` 与可选启用的 `verum-native-funext/1`）由 `verum_proof` 的替换 + NbE 双检查器执行，精确顶层定理（包括通过 `law(j)` 实例化的纯元参数二阶依值定律假设 `fn<i: meta X>() -> E(...)`）则通过 `verum_source_proof` 繁饰。
+每一个证明项——无论是手写的、由策略生成的，还是从 SMT 证书重建的——最终都会到达 **`verum_kernel`**，即 LCF 风格的可信检查器。内核针对每一个 `CoreTerm` 构造子（Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom，外加 Diakrisis ε/α、模态及凝聚（∫ ⊣ ♭ ⊣ ♯）算子）使用对应的类型规则，对其声明类型重新进行类型检查。完整的规则分类体系共列举了 38 条具名内核规则（`proof_tree.rs::full_list()` 中的 `KernelRule`）；完整列表与精确的执行边界请参阅[可信内核](/zh/docs/architecture/trusted-kernel)（具名 `HComp` 与 `Glue` 目前返回 `UnsupportedCubical`，而 `replay_smt_cert` 在校验完证书信封与义务哈希后会返回 `Err(KernelError.UnsupportedSmtCertificate)`——SMT 证书在内核中不被信任或回放）。可移植的封闭证明重放（`verum-native/1` 与可选启用的 `verum-native-funext/1`）由 `verum_proof` 的替换 + NbE 双检查器执行，精确顶层定理（包括通过 `law(j)` 实例化的纯元参数二阶依值定律假设 `fn<i: meta X>() -> E(...)`）则通过 `verum_source_proof` 繁饰。
 
 正因如此，所有策略都位于 Verum 的可信计算基（TCB）*之外*——有缺陷的策略要么无法构造出证明项，要么构造出类型错误、被内核拒绝的证明项；它绝不可能把虚假的定理偷渡过这道门控。
 
-`@verify(certified)` 还会通过正交验证技术额外执行交叉验证（经由 `verum_smt::backend_switcher` 中的 `solve_cross_validate`），并在成功后输出 `.verum-cert`，其中携带证明项及其框架公理依赖列表。完整规则集请参阅**[架构 → 可信内核](/zh/docs/architecture/trusted-kernel)**，关于公设结果如何在证书信封中体现请参阅**[框架公理](/zh/docs/verification/framework-axioms)**。
+`@verify(certified)` 还会通过正交验证技术额外执行交叉验证（经由 `verum_smt::backend_switcher` 中的 `solve_cross_validate`）以及内核构造检查。闭合的原生证明证书使用可通过 `verum check-proof` 重新检查的 `.vproof` / `verum-native/1` 格式。请注意，`verum export` 支持 `typed-ir` 与 `owl2-fs`，并在写出任何文件前以退出码 `106` 拒绝外部证明助手格式（Lean、Coq、Agda、Dedukti、Metamath）——参见[证明导出](./proof-export.md)。完整规则集请参阅**[架构 → 可信内核](/zh/docs/architecture/trusted-kernel)**，关于公设结果如何在语料库中接受审计请参阅**[框架公理](/zh/docs/verification/framework-axioms)**。
 
 ## 携带证明的字节码 {#proof-carrying-bytecode}
 
@@ -169,8 +169,8 @@ lemma map_length<A, B>(xs: List<A>, f: fn(A) -> B):
 ```verum
 lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
     proof by cases x {
-        case None    => qed
-        case Some(n) => qed
+        case Maybe.None    => qed
+        case Maybe.Some(n) => qed
     }
 }
 ```
@@ -189,16 +189,25 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## 策略可扩展性 {#tactic-extensibility}
 
-用户可以通过 `meta fn` 定义自定义策略（参见**[元编程](/zh/docs/language/meta/overview)**）：
+用户可以通过 `tactic` 声明关键字（`grammar/verum.ebnf` 中的 `tactic_decl`）定义可复用的自定义策略：
 
 ```verum
-@tactic
-meta fn my_tactic(goal: quote) -> quote { ... }
+tactic ring_then_smt() {
+    first {
+        ring;
+        simp;
+        smt
+    }
+}
 
-theorem foo() -> ... {
-    by my_tactic;
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_then_smt()
 }
 ```
+
+关于带参数的策略、组合子代数、元编程原语以及标准策略库（`core.proof.tactics`），请参阅**[策略 DSL](./tactic-dsl.md)**。
 
 ## 另请参阅 {#see-also}
 

@@ -5,7 +5,7 @@ status: partial
 status_detail: "識別子、属性、コンテキスト、リソース、スパン、サンプラー、エクスポーター、プロセッサ、およびエンドツーエンド配信パイプラインについてインタプリタ適合性スイートがパスしています。カスタムプロトコルオブジェクトステージ、バッチワーカー実行時パス、および完全なネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "0dcd60378cd4ee6d"
+canonicalSha256: "b12b722c065be23c"
 slug: "/ja/docs/stdlib/tracing"
 ---
 
@@ -251,7 +251,20 @@ span.end();
 
 ### 構造化されたパイプラインエラー {#structured-pipeline-errors}
 
-`TraceExportResult` は `Success | Failure(ExportError)` であり、`is_success()`、`is_failure()`、および先着失敗の `combine(other)` を持ちます。`ExportError` は `kind: ExportErrorKind`（`Timeout`、`Transport`、`Serialization`、`QueueFull`、`ShutDown`、`Internal`）、`message: Text`、および `retryable: Bool`（`timeout`、`transport`、`queue_full` コンストラクタは `retryable = true`、`serialization`、`shut_down`、`internal` は `retryable = false`）を保持します。
+`TraceExportResult` は `Success | Failure(ExportError)` であり、`is_success()`、`is_failure()`、`clone()`、および先着失敗の `combine(other)` を持ちます。
+
+`ExportErrorKind` はエクスポート失敗を分類し、`Display`、`Debug`、`PartialEq`、および `Eq` を実装します：
+
+| バリアント | `Display` | `Debug` | デフォルトの `retryable` コンストラクタ |
+| --- | --- | --- | :---: |
+| `Timeout` | `"timeout"` | `"Timeout"` | `ExportError.timeout(msg)` (`true`) |
+| `Transport` | `"transport"` | `"Transport"` | `ExportError.transport(msg)` (`true`) |
+| `Serialization` | `"serialization"` | `"Serialization"` | `ExportError.serialization(msg)` (`false`) |
+| `QueueFull` | `"queue-full"` | `"QueueFull"` | `ExportError.queue_full()` (`true`) |
+| `ShutDown` | `"shut-down"` | `"ShutDown"` | `ExportError.shut_down()` (`false`) |
+| `Internal` | `"internal"` | `"Internal"` | `ExportError.internal(msg)` (`false`) |
+
+`ExportError` は `kind: ExportErrorKind`、`message: Text`、および `retryable: Bool` を保持します（`kind()`、`message()`、`is_retryable()`、`clone()`、および `ExportError.new(kind, message, retryable)` でアクセス／構築できます）。`ExportError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装しており、`Display` と `Debug` はどちらも `export error [<kind>, <retryable|permanent>]: <message>` としてフォーマットし、等価性比較は `(kind, message, retryable)` を構造的に比較します。
 
 ## W3C Trace Context 伝播 (`core.tracing.propagation`) {#w3c-trace-context-propagation-core-tracing-propagation}
 

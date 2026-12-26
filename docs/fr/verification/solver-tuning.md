@@ -4,7 +4,7 @@ title: "Réglage du solveur"
 description: "Référence complète pour le réglage du moteur de vérification formelle de Verum — budgets, stratégies, profils, surcharges par module, paramètres de sous-systèmes indépendants du solveur et recettes de flux de travail."
 locale: "fr"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/fr/docs/verification/solver-tuning"
 ---
 
@@ -86,7 +86,7 @@ Attribut @verify(strategy)       ← surcharge par fonction
 La couche la **plus spécifique** l’emporte. L’ordre complet de priorité
 (de la plus haute à la plus basse) est :
 
-1. Option CLI (`verum verify --timeout 60s`)
+1. Option CLI (`verum verify --timeout 60`, en secondes entières)
 2. Profil actif du manifeste (`[verify.profiles.<name>]` avec
    `--verify-profile <name>`)
 3. Surcharge par module dans le manifeste (`[verify.modules."<path>"]`)
@@ -726,8 +726,8 @@ proof_based        = true
 
 ## Télémétrie et inspection {#telemetry-inspection}
 
-Après une compilation avec `--smt-stats`, inspectez ce que chaque
-réglage a réellement produit :
+Après une compilation avec `verum build --smt-stats` ou une exécution de
+`verum verify`, inspectez ce que chaque réglage a réellement produit :
 
 ```bash
 verum smt-stats              # lisible par un humain

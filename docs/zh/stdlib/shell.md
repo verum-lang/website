@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 类型化 Shell 脚本编程"
 description: "Verum 的类型化 Shell 脚本框架 —— sh#\"...\" ShellCommand 字面量、支持重试/超时/取消的 Executor、Pipeline 与 Transducer 组合、GitCmd/DockerCmd/KubectlCmd DSL、CBGR 管理的 FD 与锁、纯内置工具、文本工具、交互提示、进度条、信号与脚本辅助函数。"
 status: regression-only
-status_detail: "解释器一致性测试覆盖了 ShellResult/ShellError 与 ShellFlavour 转义。内置命令、executor、jobs、stream、text_utils 与 DSL 拥有 unverified 测试套件，且 ShellContext 依赖注入到 exec 的分发尚未接入。"
+status_detail: "解释器一致性测试覆盖了 ShellResult/ShellError 与 ShellFlavour 转义。内置命令、executor、jobs、stream、text_utils 与 DSL 拥有 unverified 测试套件；作用域化的 ShellContext 依赖注入分发已接入 core.shell.exec、ShellCommand 与 Executor。"
 slug: "/zh/docs/stdlib/shell"
 locale: "zh"
 canonicalId: "stdlib/shell"
-canonicalSha256: "dbce575950f883dd"
+canonicalSha256: "8c640ee273bc4754"
 ---
 
 # `core.shell` — 类型化 Shell 脚本编程 {#core-shell-typed-shell-scripting}
@@ -44,11 +44,11 @@ async fn main() -> Result<(), ShellError> {
 | 子模块 | 主要导出项 |
 | --- | --- |
 | `core.shell.command` | `ShellCommand`（`sh#"..."` 字面量的值类型） |
-| `core.shell.exec` | `sh`、`sh_check`、`sh_with_cancel`、`run`、`run_with_cancel` |
+| `core.shell.exec` | `sh`、`sh_check`、`sh_with_cancel`, `run`、`run_with_cancel`、`sh_in`、`sh_check_in`、`sh_with_cancel_in`、`run_in`、`run_with_cancel_in` |
 | `core.shell.executor` | `Executor`、`ShellRetryPolicy` |
 | `core.shell.result` | `ShellResult`、`ShellError`、`ExitStatus`、`ShellLinesIter` |
 | `core.shell.escape` | `ShellFlavour`、`ShellEscape`、`ShellRaw`、`Escaper`、`default_flavour`、`shell_join`、`shell_join_for`、`validate_sh` |
-| `core.shell.context` | `ShellContext`、`MockLayer`、`MockResponse`、`cd`、`set_env`、`cwd` |
+| `core.shell.context` | `ShellContext`、`ShellContextGuard`、`MockLayer`、`MockResponse`、`current_shell_context`、`push_shell_context`、`pop_shell_context`、`set_shell_context`、`reset_shell_context`、`with_shell_context`、`cd`、`set_env`、`cwd` |
 | `core.shell.permissions` | `PermissionSet`、`PermissionKind`、`parse_frontmatter` |
 | `core.shell.pipeline` | `Pipeline<A, B>`、`PipelineStage`、`pipeline` |
 | `core.shell.transducer` | `mapping`、`filtering`、`taking`、`dropping`、`taking_while`、`dropping_while`、`dedup_consecutive`、`flat_mapping`、`tap`、`compose`、`compose3`、`identity`、`list_appender`、`counter`、`drain`、`transduce_list`、`transduce_into`、`transduce_stateful`（以及来自 `core.base.iterator` 的 `Reducer`、`ReduceResult`、`Transducer`、`StatefulTransducer`） |
@@ -72,19 +72,21 @@ async fn main() -> Result<(), ShellError> {
 
 ### 核心执行函数 {#core-executor-functions}
 
+标准分发函数从作用域上下文栈（`current_shell_context()`）解析活动的 `ShellContext`；对应的 `*_in` 版本则接收显式的 `&ShellContext`，不会修改环境状态：
+
 | 函数 | 返回类型 | 行为 |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | 通过 `<shell> -c` 运行命令文本；捕获标准输出、标准错误输出及退出状态。分发错误会生成退出码为 `255` 的合成结果。 |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | 通过 `<shell> -c` 运行命令文本；将分发错误暴露为 `Result.Err`。正常退出的子进程保留其退出状态（调用 `.ok()?` 可将非零退出转为错误）。 |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | 直接执行程序，传递 `args: List<Text>`，不经过 Shell 解释器。 |
-| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | 可取消的 Shell 执行；发送 `SIGTERM`，并在 `grace` 宽限期（`0` 表示使用 5 s 默认值）后发送 `SIGKILL`。 |
-| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | 可取消的直接执行，具有相同的宽限期终止语义。 |
+| `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | 通过 `<shell> -c` 运行命令文本；捕获标准输出、标准错误输出及退出状态。分发错误会生成退出码为 `255` 的合成结果。 |
+| `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | 通过 `<shell> -c` 运行命令文本；将分发错误暴露为 `Result.Err`。正常退出的子进程保留其退出状态（调用 `.ok()?` 可将非零退出转为错误）。 |
+| `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | 直接执行程序，传递 `args: List<Text>`，不经过 Shell 解释器。 |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | 可取消的 Shell 执行；发送 `SIGTERM`，并在 `grace` 宽限期（`0` 表示使用 5 s 默认值）后发送 `SIGKILL`。 |
+| `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | 可取消的直接执行，具有相同的宽限期终止语义。 |
 
 ### `ShellResult` 与 `ShellError`（`core.shell.result`） {#shellresult-and-shellerror-core-shell-result}
 
 `ShellResult` 保留原始 stdout 和 stderr 字节（UTF-8 解码需显式触发）：`.stdout()`、`.text()`（去除首尾空白）、`.lines()`、`.stderr()`、`.bytes()`、`.code()`、`.success()`、`.is_empty()`、`.elapsed()`、`.command_text()`、`.ok()`（将非零退出转换为 `ShellError.NonZeroExit`），以及针对 stdout 行的 `IntoIterator`。
 
-每个 `ShellError` 变体都暴露公开的 `command: Text` 字段（也可通过 `.command(&self) -> &Text` 读取），并实现了 `Display`、`Debug`、`Clone` 和 `Send`：
+每个 `ShellError` 变体都暴露公开的 `command: Text` 字段（也可通过 `.command(&self) -> &Text` 读取），并实现了 `Display`、`Debug`、`Clone`、`PartialEq`、`Eq` 和 `Send`（`NonZeroExit` 比较 `command`、`status.code()` 与 `stderr`）：
 
 | `ShellError` 变体 | 额外公开字段 |
 | --- | --- |
@@ -110,8 +112,10 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 | --- | --- | --- |
 | `new` | `fn(text: Text) -> ShellCommand` | 包装已转义的命令文本 |
 | `as_text` | `fn(&self) -> &Text` | 借用捕获的命令文本用于诊断 |
-| `run` | `async fn(&self) -> ShellResult` | 通过 `sh` 执行 |
-| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | 通过 `sh_check` 执行 |
+| `run` | `async fn(&self) -> ShellResult` | 在活动的 `ShellContext` 下通过 `sh` 执行 |
+| `run_in` | `async fn(&self, ctx: &ShellContext) -> ShellResult` | 在显式 `ShellContext` 下通过 `sh_in` 执行 |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | 在活动的 `ShellContext` 下通过 `sh_check` 执行 |
+| `run_check_in` | `async fn(&self, ctx: &ShellContext) -> Result<ShellResult, ShellError>` | 在显式 `ShellContext` 下通过 `sh_check_in` 执行 |
 | `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | 通过 `sh_with_cancel` 执行 |
 | `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | 在 `after` 后以 5 s 宽限期取消 |
 | `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | 产出 stdout 行的异步生成器 |
@@ -122,7 +126,7 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 
 ### `Executor` 与重试（`core.shell.executor`） {#executor-and-retries-core-shell-executor}
 
-`Executor` 是一个不可变构建器（`new`、`with_timeout`、`with_retry`、`with_cancel`、`with_grace`、`sh`、`run`、`run_idempotent`）。未设置重试策略时，`Executor.sh` 和 `Executor.run` 返回已完成子进程的状态（包括非零退出）。配置 `with_retry(policy)` 后，非零退出会转换为 `ShellError.NonZeroExit`，并在仍有剩余次数（`max_attempts` 包含初始尝试）时交给 `policy.retry_on` 判断。
+`Executor` 是一个不可变构建器（`new`、`with_timeout`、`with_retry`、`with_cancel`、`with_context`、`with_grace`、`sh`、`run`、`run_idempotent`）。调用 `with_context(ctx: ShellContext)` 会绑定一个显式的 `ShellContext` 覆盖值，使 `Executor.sh` 和 `Executor.run` 通过 `sh_with_cancel_in` / `run_with_cancel_in` 分发，而不读取或修改环境栈；省略时，`Executor` 会读取活动的 `ShellContext` 栈。未设置重试策略时，`Executor.sh` 和 `Executor.run` 返回已完成子进程的状态（包括非零退出）。配置 `with_retry(policy)` 后，非零退出会转换为 `ShellError.NonZeroExit`，并在仍有剩余次数（`max_attempts` 包含初始尝试）时交给 `policy.retry_on` 判断。
 
 `ShellRetryPolicy` 构造函数：`simple(max)`（1 s–30 s 全抖动指数退避，重试除 `PermissionDenied` 之外的所有错误）、`on_exit_codes(max, codes)`（500 ms–15 s 抖动），以及 `custom(max, backoff, retry_on)`。
 
@@ -304,18 +308,53 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 
 ## 上下文、权限与 `MockLayer`（`context`、`permissions`） {#context-permissions-and-mocklayer-context-permissions}
 
-### `ShellContext` 与自由辅助函数（`core.shell.context`） {#shellcontext-and-free-helpers-core-shell-context}
+### `ShellContext`、作用域 DI 栈与自由辅助函数（`core.shell.context`） {#shellcontext-scoped-di-stack-and-free-helpers-core-shell-context}
 
 `ShellContext` 封装了工作目录、增量环境变量覆盖、Shell 方言、Shell 可执行文件、`PermissionSet`、可选的 `MockLayer`、`verbose` 与 `dry_run`：
 
 - **构造函数：** `ShellContext.default()`、`ShellContext.for_tests()`（严格的空 mock + `PermissionSet.deny_all()`）、`ShellContext.at(path)`、`ShellContext.mock(responses)`、`ShellContext.lenient_mock(responses)`。
 - **链式构建器：** `with_cwd`、`with_env`、`with_flavour`、`with_shell`、`with_permissions`、`with_verbose`、`with_dry_run`。
 - **解析辅助函数：** `effective_cwd() -> Maybe<Text>`、`configure_command(&mut Command)`、`resolve_shell() -> Text`、`shell_command_flag() -> Text`。
-- **自由辅助函数：** `cwd() -> Maybe<Text>`、`cd(path: &Text) -> ShellContext`、`set_env(key: &Text, value: &Text) -> ShellContext`。
+- **自由辅助函数：** `cwd() -> Maybe<Text>`、`cd(path: &Text) -> ShellContext`、`set_env(key: &Text, value: &Text) -> ShellContext` — 各自通过 `current_shell_context()` 读取活动的 `ShellContext`，并派生更新后的副本，而不会修改进程全局状态。
 
-:::note{title="当前 ShellContext 执行接线状况"}
-`core.shell.exec` 目前通过在内部调用 `ShellContext.default()` 来解析上下文，`cd` / `set_env` / `cwd` 同样基于 `ShellContext.default()` 构造。自定义的 `provide ShellContext = ctx;` 作用域目前尚不会拦截 `sh()`、`sh_check()` 或 `run()`。
-:::
+`core.shell.context` 维护一个线程安全的、受 `Mutex` 保护的作用域化 `ShellContext` 栈，供 `sh`、`sh_check`、`run`、`sh_with_cancel`、`run_with_cancel`、`ShellCommand.{run, run_check}`、`Executor`（未设置 `.with_context(...)` 时）以及 `cwd` / `cd` / `set_env` 读取：
+
+| 函数 / 类型 | 签名 | 行为 |
+| --- | --- | --- |
+| `current_shell_context` | `fn() -> ShellContext` | 返回栈顶 `ShellContext` 的快照克隆；当栈为空时回退为 `ShellContext.default()` |
+| `push_shell_context` | `fn(ctx: ShellContext)` | 将 `ctx` 压入作为当前活动的 `ShellContext` |
+| `pop_shell_context` | `fn() -> Maybe<ShellContext>` | 弹出并返回最近压入的 `ShellContext`（如有） |
+| `set_shell_context` | `fn(ctx: ShellContext)` | 替换栈顶活动的 `ShellContext`（若栈为空则压入） |
+| `reset_shell_context` | `fn()` | 清除所有已安装的帧，恢复为 `ShellContext.default()` |
+| `ShellContextGuard` | `affine`；`enter(ctx) -> ShellContextGuard`, `release(mut self)` | RAII 守卫，进入时压入 `ctx`，在 `Drop` 时自动弹出（或通过 `release()` 提前释放） |
+| `with_shell_context<R>` | `fn(ctx: ShellContext, body: fn() -> R) -> R` | 在 `ShellContextGuard.enter(ctx)` 内运行 `body`，并在返回或展开时恢复先前的上下文 |
+
+对于需要按任务隔离、且不想触动进程级环境栈的并发异步任务，请使用 `sh_in`、`sh_check_in`、`run_in`、`sh_with_cancel_in`、`run_with_cancel_in`、`ShellCommand.{run_in, run_check_in}` 或 `Executor.new().with_context(ctx)` 显式传递 `&ctx`。
+
+```verum
+mount core.shell.{
+    ShellContext, ShellContextGuard, with_shell_context,
+    cd, cwd, sh_check, sh_check_in, Executor, ShellError,
+};
+
+async fn run_in_subdir() -> Result<(), ShellError> {
+    // 在活动的 ShellContext 栈上安装作用域 RAII 守卫：
+    {
+        let _guard = ShellContextGuard.enter(cd(&"/tmp").with_env("APP_ENV", "ci"));
+        let _dir = cwd();
+        let _out = sh_check(&"pwd").await?.ok()?;
+    } // 此处恢复先前的 ShellContext
+
+    // 显式按调用上下文（任务隔离，不修改环境栈）：
+    let ctx = ShellContext.at("/tmp").with_dry_run(true);
+    let _dry = sh_check_in(&ctx, &"rm -rf build").await?;
+    let _exec = Executor.new().with_context(ctx).sh(&"echo ok").await?;
+
+    // 同步作用域辅助函数：
+    let _synced_cwd = with_shell_context(ShellContext.at("/tmp"), || cwd());
+    Result.Ok(())
+}
+```
 
 ### Shell 权限（`core.shell.permissions`） {#shell-permissions-core-shell-permissions}
 
@@ -343,19 +382,30 @@ fn main() {
 使用 `MockResponse.success(pattern, stdout)` 和 `MockResponse.failure(pattern, stderr, code)` 从 `MockResponse` 列表构造 mock 上下文：
 
 ```verum
-mount core.shell.context.{ShellContext, MockResponse};
+mount core.shell.{
+    ShellContext, ShellContextGuard, MockResponse,
+    sh_check, sh_check_in, ShellError,
+};
 
-let ctx = ShellContext.mock([
-    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
-    MockResponse.success("docker ps", ""),
-]);
+async fn test_deploy_commands() -> Result<(), ShellError> {
+    let ctx = ShellContext.mock([
+        MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+        MockResponse.success("docker ps", ""),
+    ]);
+
+    // 显式上下文分发（不会派生子进程）：
+    let status = sh_check_in(&ctx, &"git status").await?.ok()?;
+    assert(status.stdout().contains("On branch main"));
+
+    // 或安装到作用域环境栈上，使嵌套辅助函数继承该 mock：
+    let _guard = ShellContextGuard.enter(ctx);
+    let ps = sh_check(&"docker ps").await?.ok()?;
+    assert(ps.is_empty());
+    Result.Ok(())
+}
 ```
 
-`MockLayer.new(responses)` 为严格模式（`strict_no_match = true`，未匹配命令时返回 `ShellError.SpawnFailed`）；`MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` 在未命中时透传放行。匹配依次检查精确命令匹配、子串包含，以及 `"*"` 通配符；`recorded_calls()` 返回已分发命令的记录。
-
-:::caution{title="尚未接入上下文系统"}
-由于 `core.shell.exec` 目前在内部解析 `ShellContext.default()`，`provide ShellContext = ctx;` 尚无法拦截 `sh()` 或 `sh_check()`。在上下文分发接线完成之前，请在测试中显式构造并调用 `MockLayer.dispatch(&cmd)`，并通过 `ShellResult` 访问器检查结果。
-:::
+`MockLayer.new(responses)` 为严格模式（`strict_no_match = true`，未匹配命令时返回 `ShellError.SpawnFailed`）；`MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` 在未命中时透传放行。匹配依次检查精确命令匹配、子串包含，以及 `"*"` 通配符。当在单元测试中直接通过 `mock.dispatch(&cmd)` 驱动 `MockLayer` 时，`mock.recorded_calls()` 会返回已分发命令的记录。
 
 ## 后台作业与流式读取（`jobs`、`stream`） {#background-jobs-and-streaming-jobs-stream}
 

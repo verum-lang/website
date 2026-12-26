@@ -5,7 +5,7 @@ description: "Amorçage du noyau V-LLSI — appels système directs, moteur d'E/
 status: partial
 locale: "fr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "cdb7fee0c030d339"
+canonicalSha256: "6c9bbe4880d46e3e"
 slug: "/fr/docs/stdlib/sys"
 ---
 
@@ -1305,7 +1305,8 @@ cellule reçoit immédiatement `Result.Err(InterruptCellError.Busy)`. Si le
 rappel déroule la pile, la garde libère la cellule et tout accès ultérieur
 renvoie `InterruptCellError.Poisoned`. Un appelant disposant d'un accès
 exclusif à la cellule peut utiliser `get_mut()` pour obtenir
-`Result<&mut T, InterruptCellError>`.
+`Result<&mut T, InterruptCellError>`. `InterruptCellError` implémente `Display`,
+`Debug`, `PartialEq` et `Eq`.
 
 `with_disabled` applique la même mise à jour à l'intérieur d'une
 `CriticalSection`. Sa garde sauvegarde et restaure le masque d'interruption
@@ -1419,6 +1420,16 @@ déclare également des API de fichiers et de mémoire virtuelle telles que
 telles que `NtCreateFile` sont déclarées dans `core.sys.windows.ntdll`. Le
 pilote de port d'achèvement d'E/S Windows est disponible en tant que
 `core.sys.windows.IocpDriver`.
+
+Le réseautage Winsock2 (`core.sys.windows.winsock2`, adossé à `ws2_32.dll`) est
+réexporté depuis `core.sys.windows`. Tandis que les utilitaires de connexion,
+d'adressage et de datagrammes emploient des alias compatibles POSIX (`socket`,
+`connect`, `bind`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`,
+`recvfrom`, `shutdown`, `getsockname`, `getpeername`), les E/S sur socket et
+la fermeture sont exposées uniquement sous leurs noms explicites `winsock_read`,
+`winsock_write` et `winsock_close` — `core.sys.windows` omet volontairement les
+alias nus `read`, `write` et `close` pour éviter de masquer les opérations sur
+fichiers et descripteurs entre modules.
 
 ---
 

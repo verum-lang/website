@@ -4,7 +4,7 @@ title: 程序提取
 description: 将构造性证明通过 Curry-Howard 提升为可运行代码（Verum / OCaml / Lean / Coq），并通过 realize= 提供原生绑定包装器。
 locale: "zh"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "1a1cc38e8f8c9352"
+canonicalSha256: "ff13958d58c250a6"
 slug: "/zh/docs/verification/program-extraction"
 ---
 
@@ -12,8 +12,7 @@ slug: "/zh/docs/verification/program-extraction"
 
 `verum extract` 会遍历项目中的每一个 `@extract` / `@extract_witness` /
 `@extract_contract` 标记，并将每个被标记声明的**计算内容**生成为可运行的目标语言代码。
-它是 `verum export`（生成供外部证明器复检的*证明证书*）在操作层面上的互补工具；
-两者共同构成了完整的 Verum 对外输出接口。
+它是 `verum export`（导出 `typed-ir` 与 `owl2-fs`，而对外部证明助手证书格式以退出码 `106` 拒绝；参见[证明导出](./proof-export.md)）在操作层面上的互补工具。
 
 ## 1. 理论基础——Curry-Howard 对应 {#1-theoretical-underpinning-the-curry-howard-correspondence}
 
@@ -71,7 +70,9 @@ slug: "/zh/docs/verification/program-extraction"
 
 ```verum
 @extract
-public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
+public fn factorial(n: Int { self >= 0 }) -> Int
+    ensures result >= 1
+{
     if n == 0 { 1 } else { n * factorial(n - 1) }
 }
 ```
@@ -86,16 +87,16 @@ public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
 
 ```verum
 @extract_witness(coq)
-public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n &&
-                            (result + 1) * (result + 1) > n })
+public theorem isqrt(n: Int { self >= 0 }) -> Int
+    ensures result * result <= n
+    ensures (result + 1) * (result + 1) > n
 {
-    proof by induction(n) ...
+    proof by induction n
 }
 ```
 
 Coq 输出是一个返回整数平方根的单个 `Definition`；
-`where` 子句的义务则保留在 Verum 证明语料库中。
+`ensures` 子句的义务则保留在 Verum 证明语料库中。
 
 ### 2.3 `@extract_contract` —— 保留契约的提取 {#2-3-extractcontract-contract-preserving-extraction}
 
@@ -106,7 +107,7 @@ Coq 输出是一个返回整数平方根的单个 `Definition`；
 @extract_contract(ocaml)
 public fn safe_divide(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -316,29 +317,28 @@ realize 绑定属于可信边界的一部分——验证器证明的是*接口�
 
 | 维度 | `verum extract` | `verum export` |
 |------|-----------------|----------------|
-| 输出 | 可运行代码 | 证明证书 |
+| 输出 | 可运行代码 / 脚手架 | 带版本的类型化 IR（`typed-ir`）或 OWL 2 函数式语法本体（`owl2-fs`） |
 | 默认目标 | Verum（可重新检查） | 无（必须传入 `--to`） |
-| 支持目标 | verum / ocaml / lean / coq | dedukti / coq / lean / agda / metamath / owl2-fs |
-| 按声明驱动方式 | `@extract*` 类型化属性 | 遍历所有 axiom / theorem / lemma / corollary |
-| 输出目录 | `extracted/` | `certificates/<format>/` |
-| 在目标中复检 | 是（Verum），部分支持（其他目标） | 是——复检正是其核心目的 |
+| 支持目标 | `verum` / `ocaml` / `lean` / `coq` | `typed-ir` / `owl2-fs`（外部证明助手格式 `dedukti`、`coq`、`lean`、`agda`、`metamath` 会在写入前以退出码 `106` 拒绝） |
+| 按声明驱动方式 | `@extract*` 类型化属性 | 单个已检查文件（`typed-ir`）或项目 `@owl2_*` 属性（`owl2-fs`） |
+| 默认输出路径 | `extracted/<decl>.<ext>` | `<source>.vtir`（`typed-ir`）或 `certificates/owl2-fs/export.ofn`（`owl2-fs`） |
 | `realize=` 支持 | 是 | 否 |
 
-当你需要**可运行代码**时使用 `extract`；当你需要**可复检的证明产物**时使用 `export`。
+当你需要从已验证声明派生**可运行代码**时，请使用 `verum extract`。需要类型化 AST 或 OWL 2 本体产物时，请使用 `verum export --to typed-ir` 或 `--to owl2-fs`；关于经检查的原生证明证书（`verum-native/1` / `.vproof`），请参阅[证明导出](./proof-export.md)与[原生证明回放](../tooling/native-proof-replay.md)。
 
 ## 8. 常见模式与配方 {#8-common-patterns-and-recipes}
 
-### 8.1 多证明器证明语料库部署 {#8-1-multi-prover-proof-corpus-deployment}
+### 8.1 多目标提取 {#8-1-multi-target-extraction}
 
-通过堆叠 `@extract` 标记，将同一条已验证定义分发到多证明器证明语料库中：
+通过堆叠 `@extract` 标记，将同一条已验证定义生成到多个目标语言中：
 
 ```verum
 @extract(verum)
 @extract(coq)
 @extract(lean)
-public theorem div_uniqueness(
+public fn safe_div(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -346,9 +346,9 @@ CI 流水线：
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/div_uniqueness.v
-lake build build/extracted/div_uniqueness.lean
-verum check build/extracted/div_uniqueness.vr
+coqc build/extracted/safe_div.v
+lake build build/extracted/safe_div.lean
+verum check build/extracted/safe_div.vr
 ```
 
 ### 8.2 保留精化的 FFI 导出 {#8-2-refinement-preserving-ffi-export}
@@ -359,7 +359,7 @@ verum check build/extracted/div_uniqueness.vr
 @extract_contract(ocaml)
 public fn rope_index(
     r: Rope,
-    i: Int { 0 <= i && i < r.len() }
+    i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
 

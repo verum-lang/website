@@ -4,7 +4,7 @@ title: 証明修復
 description: "Verum ドキュメント: 証明修復。"
 locale: "ja"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/ja/docs/tooling/proof-repair"
 ---
 
@@ -36,7 +36,7 @@ slug: "/ja/docs/tooling/proof-repair"
 - `rationale` — 1 行の根拠説明。
 - `applicability` — `machine_applicable` / `maybe_incorrect` / `has_placeholders` / `speculative`。
 - `score` — `[0, 1]` 範囲の可能性スコア。
-- `doc_link` — オプションのディープリンク。
+- `doc_link` — 任意指定のシンボリック参照 URI（省略時は `null`）。
 
 ## サブコマンド {#subcommand}
 
@@ -82,6 +82,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -100,6 +103,10 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="プレースホルダー doc_link URI"}
+`DefaultRepairEngine` が出力する `doc_link` 文字列（例: `https://docs.verum.lang/kernel/k-refine`）は、このサイト上のライブ Web URL ではなくシンボリックな規則参照 URI です。Verum のカーネル規則に関するライブドキュメントについては、[検証 → 信頼カーネル](/ja/docs/verification/trusted-kernel)を参照してください。
+:::
 
 ## 検証契約 — `verum proof-repair` {#validation-contract}
 
@@ -131,7 +138,7 @@ K-Refine は、述語のモーダル深さが台型（carrier type）の深さ +
 K-Pos は厳密に正値でない再帰を拒否します（Berardi 1998 は任意の負の出現から `False` を導出します）。
 
 1. **再帰参照の位置を変更する**（スコア 0.9、`has_placeholders`）— 再帰型を厳密に正の位置（すべての矢印の右側、関数型引数の内部ではない位置）へ移動します。
-2. **`@coinductive` に変換する**（スコア 0.35、`speculative`）— 整礎的（well-founded）ではなく生産的（productive）な自己参照を意図している場合、代わりに余帰納型（coinductive）として宣言します。
+2. **型を余帰納型（coinductive）として宣言する**（スコア 0.35、`speculative`）— 整礎的（well-founded）ではなく生産的（productive）な自己参照を意図している場合、帰納型宣言の代わりに `coinductive` キーワード（`type T is coinductive { ... };`）を使用します。
 
 ### `universe` {#universe}
 
@@ -144,7 +151,7 @@ K-Univ は、ソースの宇宙レベルが期待される宇宙レベル以下�
 K-FwAx は、`Prop` 型を持つフレームワーク公理の本体のみを許容します。それ以外を許すと、利用者が任意の計算可能関数を公理として仮定できてしまいます。
 
 1. **`Prop` 値の述語として再定式化する**、または
-2. **定義束縛（definitional binding）が必要な場合は `@def` にダウングレードする**。
+2. 計算可能な定義が必要な場合は、`axiom` 宣言の代わりに**通常の定義束縛**（`fn`、`const`、または `type`）を使用する（注意：`DefaultRepairEngine` が出力する生コメント断片では短縮表現として `@def` が使われていますが、Verum には `@def` 属性はありません）。
 
 ### `adjunction` {#adjunction}
 
@@ -163,7 +170,7 @@ K-Adj-Unit / K-Adj-Counit は、α ⊣ ε のラウンドトリップ恒等式�
 参照された識別子が現在のスコープ内で解決できません。
 
 1. **`mount` を追加する**（スコア 0.8）— `mount <module>.{name};`。
-2. **`verum proof-draft --suggest` を通じて提案エンジンに照会**し、近似候補を取得します。
+2. **`verum proof-draft` に照会する**（スコア 0.5、`speculative`）— `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>` を使ってランク付けされた補題・タクティク候補を取得します（注意：`DefaultRepairEngine` が出力する生コメント断片ではプレースホルダーの `verum proof-draft --suggest` ヒントが表示されますが、これは有効な CLI フラグではありません。[証明の起草](/ja/docs/tooling/proof-drafting)を参照してください）。
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -187,7 +194,7 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-各提案に含まれる doc-link は、ユーザーがコードアクションの「詳細（More info）」を選択した際にブラウザで開かれます。
+各提案は IDE コードアクションの描画用に、`snippet`、`rationale`、`applicability`、`score` とともに `doc_link` フィールド（`null` またはシンボリックな規則参照 URI）を保持しています。
 
 ## カスタム修復エンジンの合成 {#composing-custom-repair-engines}
 

@@ -5,7 +5,7 @@ title: "Кэш (cache)"
 description: "Независимая от бэкенда подсистема кэширования — протокол CacheBackend, модели CacheValue и CacheTtl, типизированные асинхронные помощники и RedisCacheAdapter поверх core.redis."
 status: regression-only
 canonicalId: "stdlib/cache"
-canonicalSha256: "b4b1452954d3c45e"
+canonicalSha256: "95544922af5a7715"
 slug: "/ru/docs/stdlib/cache"
 ---
 
@@ -111,7 +111,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## Таксономия ошибок {#error-taxonomy}
 
-`CacheError` реализует `Display` и `Debug` (но не реализует `PartialEq` или `Eq`):
+`CacheError` реализует `Display`, `Debug`, `PartialEq` и `Eq` (структурное равенство вариантов и их полезных нагрузок):
 
 | Вариант | Поля / Полезная нагрузка | Смысл |
 | --- | --- | --- |

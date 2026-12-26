@@ -3,7 +3,7 @@ title: Tableaux à types dépendants sûrs vis-à-vis des dimensions
 description: "Vecteurs et matrices de dimensions fixes avec vérification à la compilation, aux côtés de `DynTensor<T>` à forme dynamique."
 locale: "fr"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "3111813056ae5ae7"
+canonicalSha256: "6df7a12b8cb76bdf"
 slug: "/fr/docs/cookbook/shape-safe"
 ---
 
@@ -35,12 +35,12 @@ mount core.math.linalg.{StaticVector, StaticMatrix};
 // type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-Vous pouvez aussi définir un alias `const`-générique personnalisé lorsque
+Vous pouvez aussi définir un alias méta-paramétré personnalisé lorsque
 vous souhaitez un type métier plus compact :
 
 ```verum
 /// Matrice M x N de T, dimensions connues à la compilation.
-type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+type Matrix2D<M: meta USize{M > 0}, N: meta USize{N > 0}, T> is StaticMatrix<T, M, N>;
 ```
 
 ### Construction {#construction}
@@ -70,7 +70,11 @@ toute exécution.
 mount core.math.linalg.{StaticMatrix};
 
 /// Multiplication matricielle : (M x K) x (K x N) -> (M x N)
-fn matmul_static<const M: Int, const K: Int, const N: Int>(
+fn matmul_static<
+    M: meta USize{M > 0},
+    K: meta USize{K > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M, K>,
     b: &StaticMatrix<Float, K, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -97,17 +101,16 @@ internes incompatibles.
 
 ### Raffinement sur les dimensions {#refinement-on-shape-dimensions}
 
-Ajoutez un prédicat de raffinement au paramètre de dimension lorsqu’une
-opération n’a de sens que pour des formes non vides ou carrées :
+Ajoutez un prédicat de raffinement au paramètre de dimension `meta USize`
+lorsqu’une opération n’a de sens que pour des formes non vides ou carrées :
 
 ```verum
 mount core.math.linalg.{StaticMatrix};
 
 /// Matrice carrée de taille strictement positive N.
-type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
-    where N > 0;
+type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 
-fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
         sum += m.data[i][i];
@@ -122,7 +125,7 @@ fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
 mount core.math.linalg.{StaticMatrix, StaticVector};
 
 /// Ajouter un vecteur ligne de longueur N à chaque ligne d'une matrice M x N.
-fn add_row_bias<const M: Int, const N: Int>(
+fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     a: &StaticMatrix<Float, M, N>,
     bias: &StaticVector<Float, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -136,8 +139,8 @@ fn add_row_bias<const M: Int, const N: Int>(
 }
 ```
 
-Puisque les deux paramètres partagent `const N: Int`, un vecteur de biais
-dont la longueur ne correspond pas au nombre de colonnes de la matrice est
+Puisque les deux paramètres partagent `N: meta USize{N > 0}`, un vecteur de
+biais dont la longueur ne correspond pas au nombre de colonnes de la matrice est
 rejeté à la compilation.
 
 ### Concaténation avec arithmétique au niveau des types {#concatenation-with-type-level-arithmetic}
@@ -146,7 +149,11 @@ rejeté à la compilation.
 mount core.math.linalg.{StaticMatrix};
 
 /// Empiler deux matrices par lignes : (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
+fn vstack<
+    M1: meta USize{M1 > 0},
+    M2: meta USize{M2 > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M1, N>,
     b: &StaticMatrix<Float, M2, N>,
 ) -> StaticMatrix<Float, M1 + M2, N> {
@@ -168,7 +175,7 @@ le nombre de lignes combiné lors de la monomorphisation.
 
 ```verum
 /// Retourne un vecteur de zéros de longueur N connue à la compilation.
-fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+fn zeros_vec<N: meta USize>() -> [Float; N] {
     [0.0; N]
 }
 
@@ -185,6 +192,7 @@ fonctions libres sur `&DynTensor<T>`, et les vérifications de forme ont lieu
 à l’exécution :
 
 ```verum
+mount core.base.result.Error;
 mount core.math.tensor.{DynTensor, matmul, add, cat};
 
 /// Produit matriciel vérifié sur des tenseurs 2D à forme dynamique.
@@ -210,8 +218,9 @@ fn combine_dyn(
 ```
 
 Construisez un `DynTensor<Float>` à partir de données à plat avec
-`DynTensor.from_slice(data, shape)` (nécessite `using [ComputeDevice]`) ou
-`DynTensor.zeros(shape)`.
+`DynTensor.from_slice(data, shape)` ou allouez un tenseur rempli de zéros
+avec `DynTensor.zeros(shape)` — les deux constructeurs exigent
+`using [ComputeDevice]`.
 
 ### Motifs courants {#common-patterns}
 

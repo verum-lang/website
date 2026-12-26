@@ -4,7 +4,7 @@ title: CLI
 description: "Документация Verum: интерфейс командной строки (CLI)."
 locale: "ru"
 canonicalId: "tooling/cli"
-canonicalSha256: "a111c350ac39e8c3"
+canonicalSha256: "987ff1ed9a97ec59"
 slug: "/ru/docs/tooling/cli"
 ---
 
@@ -289,8 +289,9 @@ verum fmt [--check]
 ### Подкоманды аудита — `verum audit` {#audit-subcommands}
 
 `verum audit` — это инструмент проверки границ доверия на уровне всего проекта.
-Он предоставляет **54 шлюза**, сгруппированных в девять полос, плюс агрегатор
-`--bundle`. Каждый шлюз формирует как человекочитаемый, так и структурированный
+Он предоставляет **52 шлюза** (51 отдельный шлюз, сгруппированный в девять полос,
+плюс агрегатор `--bundle`), а также модификаторы шлюзов (`--no-coord`,
+`--docker`, `--backend` и `--strict`). Каждый шлюз формирует как человекочитаемый, так и структурированный
 вывод JSON (в `target/audit-reports/*.json`); формат JSON привязан к
 `schema_version` для архивного хранения. Формализацию на уровне предикатов см.
 в [Верификация → Шлюзы корректности](../verification/soundness-gates.md);
@@ -319,7 +320,7 @@ verum fmt [--check]
 
 | Флаг | Что проверяет |
 |------|---------------|
-| `--arch-discharges` | Каталог 40 антипаттернов (AP-001..AP-040) |
+| `--arch-discharges` | Каталог 46 антипаттернов (`ATS-V-AP-001`..`ATS-V-AP-046`) |
 | `--arch-coverage` | Плотность аннотирования + отчёт об отсутствующих `Shape` |
 | `--arch-corpus` | Реестр аннотированных cog-пакетов в разрезе `Lifecycle` |
 | `--counterfactual` | Неразрушающий набор контрфактических сценариев поверх `Shape` |
@@ -338,18 +339,17 @@ verum fmt [--check]
 | `--soundness-iou` | Перечисляет неразрешённые правила по категориям, различая явные допущения, неверифицированные ссылки, неподдерживаемые операции и нативные проверки вне модели. |
 | `--dependent-theorems <axiom>` | обходчик графа применения для оценки нижестоящего влияния |
 | `--apply-graph` | Разрешение зависимостей и реестр неверифицированных теорем; разрешение не доказывает корректность применений |
-| `--bridge-discharge` | Закрытие маркеров `@effect(...)` моста Diakrisis |
+| `--bridge-discharge` | Обходит вызовы `apply kernel_*_strict(args)` в телах доказательств и воспроизводит вызовы с литеральными аргументами через `verum_kernel::dispatch_intrinsic` |
 | `--bridge-admits` | Допущения мостовых маркеров и их долговые расписки цитирования |
 
-#### Полоса гигиены и когерентности (8 шлюзов) {#hygiene-coherence-band-8-gates}
+#### Полоса гигиены и когерентности (7 шлюзов) {#hygiene-coherence-band-7-gates}
 
 | Флаг | Что проверяет |
 |------|---------------|
 | `--hygiene` | классификация самореферентных поверхностных форм (отчёт о факторизации) |
 | `--hygiene-strict` | отклонение необработанного `self` в свободных функциях (шлюз CI) |
-| `--coord` | координата MSFS `(Framework, ν, τ)` для каждой теоремы |
+| `--coord` | координата MSFS `(Framework, ν, τ)` для каждой теоремы (режим только координат с пропуском аудита зависимостей) |
 | `--coord-consistency` | шлюз супремума цитируемых координат для каждой теоремы |
-| `--no-coord` | cog-пакеты без объявлений координат MSFS |
 | `--coherent` | статус α-cert ⟺ ε-cert для каждой теоремы с `@verify(coherent*)` |
 | `--epsilon` | каждый маркер `@enact(epsilon = …)`, сгруппированный по ε-примитиву |
 | `--proof-honesty` | классификация формы тела доказательства для каждой теоремы |
@@ -368,18 +368,28 @@ verum fmt [--check]
 |------|---------------|
 | `--htt-roadmap` | статус покрытия механизации Lurie HTT |
 | `--ar-roadmap` | статус покрытия механизации Адамека — Росицкого (Adámek-Rosický) |
-| `--manifest-coverage` | покрытие манифест-файловая система для каждого манифеста компонента ядра |
-| `--mls-coverage` | классификация покрытия корпуса MSFS |
+| `--manifest-coverage` | Выполняет аудит каждого поля манифеста `verum.toml` и сообщает статус его подключения в компиляторе (`load-bearing` / `partial` / `forward-looking`) |
+| `--mls-coverage` | Выполняет аудит покрытия многоуровневой безопасности (Multi-Level Security) в исходниках `.vr` (границы `@declassify`, классифицированные функции и параметры, а также потребители контекстов-приёмников) |
 | `--verify-ladder` | перечисление лестницы стратегий верификации для каждого cog-пакета |
 | `--ladder-monotonicity` | проверка монотонности ν-ординала на лестнице верификации |
 
-#### Полоса инструментария (3 шлюза) {#tooling-band-3-gates}
+#### Полоса инструментария (2 шлюза) {#tooling-band-2-gates}
 
 | Флаг | Что проверяет |
 |------|---------------|
 | `--proof-term-library` | реестр канонических примеров термов доказательства |
 | `--signatures` | аудит подписей кросс-форматного кругового преобразования |
-| `--docker` | проверка воспроизводимости контейнерного образа |
+
+#### Флаги-модификаторы шлюзов {#gate-modifier-flags}
+
+Эти флаги модифицируют конкретный режим аудита, а не выступают самостоятельными шлюзами аудита:
+
+| Флаг | Модифицирует | Действие |
+|------|--------------|----------|
+| `--no-coord` | Обычный `verum audit` | Пропускает включённый по умолчанию проход по координатам каждой теоремы, который обычный `verum audit` запускает наряду с аудитом зависимостей; игнорируется при указании любого конкретного флага шлюза аудита. |
+| `--docker` | `--cross-format-roundtrip` | Запускает внешние инструменты доказательства внутри образов контейнеров вместо бинарных файлов из `PATH` хоста (эквивалентно `VERUM_FOREIGN_TOOL_BACKEND=docker`). |
+| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Выбирает бэкенды пруверов для запуска (допускает повторное указание; по умолчанию `all`). |
+| `--strict` | `--external-prover-replay` | Проваливает шлюз при недоступности пруверов наряду с критическими ошибками. |
 
 #### Полоса предкомпилированной стандартной библиотеки и реестра (4 шлюза) {#precompiled-stdlib-registry-band-4-gates}
 
@@ -512,10 +522,13 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
                      [--out <PATH>] [--format skeleton|json|summary]
 ```
 
-Читает исходный файл Coq / Lean4 / Mizar / Isabelle и создаёт каркас на Verum
-(`.vr`) с одним объявлением с телом `@axiom` на каждую импортированную теорему,
-со ссылкой на первоисточник через `@framework(<system>, "<source>:<line>")`.
-Обратная операция для `verum export`. Полное руководство см. в
+Читает исходный файл Coq / Lean 4 / Mizar / Isabelle и создаёт каркас на Verum
+(`.vr`) с одним объявлением, принятым через `proof by axiom;`, на каждую
+импортированную теорему, со ссылкой на первоисточник через
+`@framework(<system>, "<source>:<line>")`. Обратите внимание, что `verum export`
+в настоящее время отклоняет внешние цели доказательств (`coq`, `lean`,
+`dedukti`, `agda`, `metamath`); полный рабочий процесс и оговорку о каркасе
+с `axiom` см. в разделе
 **[Инструменты → Импорт из внешних систем](/ru/docs/tooling/foreign-import)**.
 
 ## Протокол тактик LLM {#llm-tactic-protocol}
@@ -628,10 +641,11 @@ verum doc-render graph      [--format dot|json] [--public]
 verum doc-render check-refs [--format plain|json] [--public]
 ```
 
-Обходит каждое публичное объявление `@theorem` / `@lemma` / `@corollary` /
-`@axiom` и генерирует Markdown / LaTeX / HTML напрямую из корпуса. Устраняет
-проблему дублирования источников (`paper.tex` + `verum-corpus`): сам корпус
-ЯВЛЯЕТСЯ черновиком статьи. Полное руководство см. в
+Обходит каждое объявление `theorem`, `lemma`, `corollary` и `axiom` в
+проекте (либо только `public`-объявления при передаче `--public`) и генерирует
+Markdown / LaTeX / HTML напрямую из корпуса. Устраняет проблему дублирования
+источников (`paper.tex` + корпус Verum): сам корпус ЯВЛЯЕТСЯ черновиком статьи.
+Полное руководство см. в
 **[Инструменты → Генератор авто-статей](/ru/docs/tooling/auto-paper)**.
 
 ## Профилирование — `verum profile` {#profiling}
@@ -774,6 +788,28 @@ verum package install <name> [--version X]
 verum tree [--duplicates] [--depth N]
 ```
 
+## Предкомпиляция и воспроизводимость cog-пакетов (`verum cog`) {#cog-precompilation-reproducibility-verum-cog}
+
+```bash
+verum cog precompile [--cog-dir DIR] [-o|--out FILE] [--target TRIPLE] [--verbose]
+verum cog reproduce  [SPEC] [--source-dir DIR | --source-tar TARBALL] \
+                     [--reference-vbca FILE] [--registry URL] \
+                     [--keep-workdir] [--verbose]
+```
+
+`verum cog precompile` компилирует дерево исходников локального cog-пакета (из
+`--cog-dir` или `Verum.toml` текущего каталога) в архив `.vbca` по пути
+`<cog>/target/cog-vbca/<name>-<version>-verum-<compiler>.vbca`, если не задан
+явный путь через `--out`.
+
+`verum cog reproduce` проверяет, что эталонный архив `.vbca` побайтово
+идентичен результату локальной предкомпиляции его исходного кода. Команда
+работает в трёх режимах: локальное дерево исходников (`--source-dir` +
+`--reference-vbca`), локальный архив исходников (`--source-tar` +
+`--reference-vbca`) или спецификация удалённого реестра (`<name>@<version>
+[--registry URL]`). Передайте `--keep-workdir`, чтобы сохранить временный
+каталог сборки после завершения сравнения.
+
 ## Рабочая область {#workspace}
 
 ```bash
@@ -800,7 +836,7 @@ verum arch check   <file.vr> [--format plain|json] [--strict]
 |---|---|
 | `query`   | «Что позволено делать коду по этому пути?» — выведенная поверхность возможностей (выведенная через строковый полиморфизм, транзитивная), закрепление `@arch_module` и суждение между ними. `--json` — расширяемый только добавлением машинный контракт. |
 | `explain` | Структурированная информация архитектурных типов для cog-пакета: `Shape` + нарушения антипаттернов + предложения. |
-| `catalog` | Каталог антипаттернов со стабильными кодами `ATS-V-AP-NNN`. 40 записей. Эквивалентно `verum audit --arch-discharges` с фильтрацией до таблицы каталога. |
+| `catalog` | Каталог антипаттернов со стабильными кодами `ATS-V-AP-NNN`. 46 записей (`ATS-V-AP-001`..`ATS-V-AP-046`). Эквивалентно `verum audit --arch-discharges` с фильтрацией до таблицы каталога. |
 | `check`   | Инварианты ATS-V для одного файла `.vr`: разбирает его, обходит каждое объявление модуля, читает `@arch_module(...)`, прогоняет каталог и сообщает о нарушениях. Модуль без аннотации проходит проверку тривиально (vacuously). |
 
 Для получения реестра правил вывода ядра используйте
@@ -811,8 +847,9 @@ verum arch check   <file.vr> [--format plain|json] [--strict]
 
 ```bash
 verum cubical primitives  [--output plain|json] [--category CAT]
+verum cubical explain <name> [--output plain|json]
 verum cubical rules       [--output plain|json]
-verum cubical face <formula> [--output ...]
+verum cubical face <formula> [--output plain|json]
 ```
 
 Реестр типизированных кубических примитивов / примитивов HoTT (`Path` / `Refl` /
@@ -851,21 +888,26 @@ verum extract [INPUT] [--output DIR]
 ## Верификация термов доказательства {#proof-term-verification}
 
 ```bash
-verum check-proof    <FILE.vproof>
-verum elaborate-proof <FILE> [--output-dir DIR]
+verum check-proof     <FILE.vproof> [--meta-mode | --meta-lift N]
+verum elaborate-proof <FILE> [--output-dir DIR] [--allow-empty]
 ```
 
 `check-proof` повторно верифицирует JSON-сертификат `.vproof`
-(`{ term, claimed_type, metadata }`) через ядро доверенной базы. Завершается с
-кодом 0 тогда и только тогда, когда терм имеет заявленный тип. Тринадцать правил
-ядра (Π/Σ/Id с полиморфизмом универсумов) образуют неприводимую доверенную базу
-— любой другой способ закрытия обязательства сводится к последовательности
-применений правил, которую эта команда может перепроверить.
+(`{ term, claimed_type, metadata }`) через переносимый нативный проверщик
+(`proof_checker`). Завершается с кодом 0 тогда и только тогда, когда терм имеет
+заявленный тип. Проверщик реализует 17 правил типизации и конверсии
+(`T-Var`..`T-Conv`, а также `T-Data`, `T-Construct`, `T-Induct` и `T-Let`,
+охватывающие Π, Σ, Id, индуктивные типы первого порядка и прозрачные локальные
+определения с полиморфизмом универсумов). Передайте `--meta-mode` (эквивалентно
+`--meta-lift 1`) или `--meta-lift N`, чтобы повторно проверить сертификат со
+сдвигом каждого `Universe(n)` в `Universe(n + N)`.
 
-`elaborate-proof` обходит каждую теорему / лемму / следствие в `<FILE>` и
-создаёт файл `<theorem-name>.vproof` для каждого объявления в `<output-dir>` (по
-умолчанию: `<source-dir>/elaborated/`). Выходные данные пригодны для
-`check-proof`.
+`elaborate-proof` обходит каждую `theorem`, `lemma` и `corollary` в `<FILE>` и
+создаёт файл `<theorem-name>.vproof` для каждого элаборированного объявления в
+`<output-dir>` (по умолчанию: `<source-dir>/elaborated/`). Выходные данные
+пригодны для `check-proof`. Без `--allow-empty` запуск, при котором все
+объявления пропущены и не создано ни одного сертификата, завершается с
+ненулевым кодом возврата.
 
 ## Кэш режима сценариев (`verum cache`) {#script-mode-cache-verum-cache}
 
@@ -971,7 +1013,7 @@ verum completions <bash|elvish|fish|powershell|zsh> > <DEST>
 ## Службы {#services}
 
 ```bash
-verum lsp --transport stdio|socket [--port N]
+verum lsp --transport stdio|socket|pipe [--port N]
 verum dap --transport stdio|socket [--port N]
 verum serve --agent
 ```

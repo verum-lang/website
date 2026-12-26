@@ -1,10 +1,10 @@
 ---
-title: "Audit d’honnêteté des preuves (`verum audit --proof-honesty`)"
+title: "Audit d’honnêteté des preuves"
 sidebar_position: 18
-description: "Documentation Verum : Audit d’honnêteté des preuves (`verum audit --proof-honesty`)."
+description: "Classer les axiomes, théorèmes, lemmes et corollaires de premier niveau selon la forme de leur corps de preuve avec verum audit --proof-honesty."
 locale: "fr"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "60232cd4fc73be8f"
+canonicalSha256: "4033c33567865721"
 slug: "/fr/docs/verification/proof-honesty"
 ---
 
@@ -147,7 +147,7 @@ négatifs qui modifient la conclusion, une prémisse ou une variable liée et
 exigez leur rejet. L’inventaire syntaxique et la porte de certificat servent
 des objectifs différents.
 
-## Promouvoir `@axiom` en `@theorem` {#promoting-axiom-to-theorem}
+## Promouvoir `axiom` en `theorem` {#promoting-axiom-to-theorem}
 
 1. Énoncez l’affirmation mathématique d’origine avec toute sa portée et ses hypothèses.
 2. Définissez les porteurs et les relations qui donnent un sens formel à ces termes.
@@ -172,7 +172,7 @@ correspondants. Par exemple, un champ de profondeur de clôture positif ou nul
 n’établit pas l’appartenance à une classe de clôture sémantique sans les
 preuves de représentation et de clôture.
 
-## `@theorems` agrégateurs {#aggregator-theorems}
+## Déclarations `theorem` agrégatrices {#aggregator-theorem-declarations}
 
 Combiner des résultats nommés exige de vérifier les types exacts et les
 prémisses de leurs applications. Résoudre chaque dépendance dans un graphe

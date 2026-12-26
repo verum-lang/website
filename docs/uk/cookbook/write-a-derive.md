@@ -3,13 +3,13 @@ title: Написання derive
 description: Невелика `meta fn`, що генерує реалізацію протоколу.
 locale: "uk"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "4ef4f7d40ac1dc0e"
+canonicalSha256: "a0014ed7cadf27d1"
 slug: "/uk/docs/cookbook/write-a-derive"
 ---
 
 # Написання derive {#writing-a-derive}
 
-Ми створимо `@derive(DisplayAll)` — реалізацію Display, яка виводить кожне
+Ми створимо `@derive(DisplayAll)` — реалізацію `Display`, яка виводить кожне
 поле запису.
 
 ### Макрос {#the-macro}
@@ -19,7 +19,6 @@ slug: "/uk/docs/cookbook/write-a-derive"
 ```verum
 mount core.meta.*;
 
-@meta_macro
 public meta fn derive_display_all<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag]
 {
@@ -28,8 +27,8 @@ public meta fn derive_display_all<T>() -> TokenStream
 
     if fields.is_empty() {
         CompileDiag.emit_warning(
-            Span.call_site(),
-            &f"DisplayAll has nothing to display for unit type {name}",
+            f"DisplayAll has nothing to display for unit type {name}",
+            MetaSpan.call_site(),
         );
     }
 
@@ -56,29 +55,35 @@ public meta fn derive_display_all<T>() -> TokenStream
 ### Використання {#using-it}
 
 ```verum
-mount .self.derives.derive_display_all;
+mount self.derives.derive_display_all;
 
 @derive(DisplayAll)
 type User is { id: Int, name: Text, email: Text };
 
 fn main() {
-    let u = User { id: 42, name: "Alice".to_string(), email: "a@b.c".to_string() };
-    println(&f"{u}");
+    let u = User { id: 42, name: "Alice", email: "a@b.c" };
+    print(f"{u}");
     // => User {id: 42, name: Alice, email: a@b.c}
 }
 ```
 
 ### Як це працює {#how-it-works}
 
+**`public meta fn`** позначає функцію етапу компіляції безпосередньо —
+жоден додатковий атрибут оголошення макросу не потрібен.
+
 **`using [TypeInfo, AstAccess, CompileDiag]`** оголошує три
-контексти можливостей, які нам потрібні:
+контексти можливостей, які надає компілятор і які нам потрібні:
 
 - `TypeInfo`: читання імені та полів типу.
 - `AstAccess`: побудова згенерованих токенів за допомогою `quote`.
-- `CompileDiag`: видача попереджень у разі неправильного застосування derive.
+- `CompileDiag`: видача діагностики етапу компіляції (`emit_warning(message, span)`,
+  `emit_error(message, span)`, `emit_note(message, span)`, `emit_help(message, span)`),
+  із передаванням `MetaSpan`, як-от `MetaSpan.call_site()` або `field.span`.
 
 **`TypeInfo.fields_of<T>()`** повертає `List<FieldInfo>` — кожен
-елемент містить `.name`, `.type_name`, `.type_kind`, `.visibility` тощо.
+елемент містить `.name`, `.index`, `.type_name`, `.type_kind`, `.visibility`,
+`.is_mutable`, `.attributes`, `.doc` і `.span`.
 
 **`quote { … }`** є гігієнічним. Форми інтерполяції:
 
@@ -86,19 +91,20 @@ fn main() {
 - `$var` — скорочений запис для `${var}`.
 - `$[for x in iter { … }]` — повторення.
 - `$[if cond { … }]` — умова.
-- `lift(v)` — перетворити значення часу виконання (`Text`, `Int` тощо) на
+- `lift(v)` — перетворити значення етапу компіляції (`Text`, `Int` тощо) на
   токен, придатний для підстановки.
 
 ### Налагодження розгортання {#debugging-the-expansion}
 
 Команди `verum expand-macros` чи окремого дампу розгортання макросів немає.
-Використовуйте діагностику компілятора та перевіряйте поведінку отриманого
-оголошення за допомогою `verum check` і `verum run`.
+Використовуйте діагностику компілятора (`CompileDiag`) та перевіряйте
+поведінку отриманого оголошення за допомогою `verum check` і `verum run`.
 
 ### Корисніший приклад — `@derive(Getters)` {#a-more-useful-example-derive-getters}
 
 ```verum
-@meta_macro
+mount core.meta.*;
+
 public meta fn derive_getters<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
@@ -135,7 +141,7 @@ module tests {
     @test
     fn renders_pair() {
         let p = Pair { a: 1, b: 2 };
-        assert_eq(f"{p}", "Pair {a: 1, b: 2}".to_string());
+        assert_eq(f"{p}", "Pair {a: 1, b: 2}");
     }
 }
 ```
@@ -143,16 +149,16 @@ module tests {
 ### Найкращі практики для derive {#best-practices-for-derives}
 
 - **Використовуйте мінімальний набір можливостей**. Більшості derive достатньо
-  `[TypeInfo, AstAccess]`; додайте `CompileDiag`, якщо потрібні попередження;
-  `MacroState` — для кешування між викликами.
+  `[TypeInfo, AstAccess]`; додайте `CompileDiag`, якщо потрібні попередження
+  або помилки; `MacroState` — для кешування між викликами.
 - **Видавайте зрозумілу діагностику в разі неправильного використання**. Derive,
   який мовчки генерує хибний код, обернеться годиною налагодження в майбутньому.
 - **Використовуйте `quote` — не конкатенуйте вихідний код Verum як рядки**.
   Система quote забезпечує гігієнічність, на відміну від рядків.
-- **Надавайте перевагу `lift(value)` замість `format!` усередині quote**. Так чистіше,
-  і діапазони коду (spans) зберігаються коректно.
+- **Надавайте перевагу `lift(value)` замість рядкової інтерполяції (`f"..."`) усередині quote**.
+  Так чистіше, і походження `MetaSpan` зберігається коректно.
 
 ### Дивіться також {#see-also}
 
 - **[Мова → метапрограмування](/uk/docs/language/meta/overview)**
-- **[meta](/uk/docs/stdlib/meta)** — контексти, рефлексія, TokenStream.
+- **[meta](/uk/docs/stdlib/meta)** — контексти, рефлексія, `MetaSpan`, `TokenStream`.

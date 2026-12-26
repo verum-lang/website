@@ -4,7 +4,7 @@ title: Réparation de preuves
 description: "Documentation Verum : Réparation de preuves."
 locale: "fr"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/fr/docs/tooling/proof-repair"
 ---
 
@@ -44,7 +44,7 @@ Chaque suggestion comporte :
 - `applicability` — `machine_applicable` / `maybe_incorrect` /
   `has_placeholders` / `speculative`.
 - `score` — vraisemblance dans `[0, 1]`.
-- `doc_link` — lien profond optionnel.
+- `doc_link` — URI de référence symbolique optionnel (`null` lorsqu’il est omis).
 
 ## Sous-commande {#subcommand}
 
@@ -91,6 +91,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -109,6 +112,14 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="URI doc_link symboliques"}
+Les chaînes `doc_link` émises par `DefaultRepairEngine` (par exemple
+`https://docs.verum.lang/kernel/k-refine`) sont des URI symboliques de référence
+aux règles plutôt que des URL web actives sur ce site. Pour la documentation
+en ligne des règles du noyau de Verum, consultez
+[Vérification → Noyau de confiance](/fr/docs/verification/trusted-kernel).
+:::
 
 ## Contrat de validation — `verum proof-repair` {#validation-contract}
 
@@ -151,9 +162,10 @@ de toute occurrence négative).
 1. **Repositionner la référence récursive** (score 0.9,
    `has_placeholders`) — déplacer le type récursif vers une position strictement
    positive (à droite de chaque flèche, jamais à l’intérieur d’un argument de type fonction).
-2. **Convertir en `@coinductive`** (score 0.35, `speculative`) — si vous souhaitez
-   une autoréférence productive (plutôt que bien fondée), déclarez plutôt le type
-   comme coinductif.
+2. **Déclarer le type comme coinductif** (score 0.35, `speculative`) — si vous souhaitez
+   une autoréférence productive (plutôt que bien fondée), utilisez le mot-clé
+   `coinductive` (`type T is coinductive { ... };`) au lieu d’une déclaration
+   inductive.
 
 ### `universe` {#universe}
 
@@ -167,8 +179,12 @@ K-Univ exige que l’univers source soit ≤ à l’univers attendu.
 K-FwAx n’admet que des corps d’axiomes de cadre typés `Prop`. Tout autre type
 permettrait aux utilisateurs de postuler des fonctions calculables arbitraires.
 
-1. **Reformuler en prédicat à valeurs dans `Prop`** OU
-2. **Rétrograder vers `@def`** si vous souhaitez une liaison définitionnelle.
+1. **Reformuler en prédicat à valeurs dans `Prop`**, ou
+2. **Utiliser une liaison définitionnelle ordinaire** (`fn`, `const` ou `type`)
+   à la place d’une déclaration `axiom` si vous souhaitez une définition
+   calculable. (Note : l’extrait de commentaire brut émis par
+   `DefaultRepairEngine` emploie `@def` comme abréviation informelle ; Verum
+   ne possède pas d’attribut `@def`.)
 
 ### `adjunction` {#adjunction}
 
@@ -190,8 +206,13 @@ Le type inféré et le type attendu diffèrent.
 L’identifiant cité ne se résout pas dans la portée courante.
 
 1. **Ajouter un `mount`** (score 0.8) — `mount <module>.{name};`.
-2. **Interroger le moteur de suggestions** pour obtenir des alternatives proches
-   via `verum proof-draft --suggest`.
+2. **Interroger `verum proof-draft`** (score 0.5, `speculative`) pour obtenir
+   des candidats de lemmes/tactiques classés à l’aide de
+   `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>`
+   (note : l’extrait de commentaire brut émis par `DefaultRepairEngine` affiche
+   une indication factice `verum proof-draft --suggest`, qui n’est pas une
+   option CLI valide ; consultez
+   [Ébauche de preuves](/fr/docs/tooling/proof-drafting)).
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -220,8 +241,9 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-Le lien `doc_link` de chaque suggestion s’ouvre dans le navigateur lorsque
-l’utilisateur sélectionne « Plus d’infos » sur l’action de code.
+Chaque suggestion porte un champ `doc_link` (`null` ou un URI symbolique de
+référence à une règle) aux côtés de `snippet`, `rationale`, `applicability`
+et `score` pour le rendu des actions de code dans l’IDE.
 
 ## Composition de moteurs de réparation personnalisés {#composing-custom-repair-engines}
 

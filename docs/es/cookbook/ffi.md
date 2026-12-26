@@ -3,7 +3,7 @@ title: Cómo llamar a una biblioteca C
 description: 'Bloques extern "C", contratos de frontera y serialización de tipos.'
 locale: "es"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "f97168e9da3ed2e5"
+canonicalSha256: "4965692dc670c980"
 slug: "/es/docs/cookbook/ffi"
 ---
 
@@ -77,7 +77,7 @@ extern "C" {
 public fn foo_init_safe() -> Result<(), Error> {
     let rc = unsafe { foo_init() };
     if rc == 0 { Result.Ok(()) }
-    else { Result.Err(Error.new(&f"foo_init failed: {rc}")) }
+    else { Result.Err(Error.new(f"foo_init failed: {rc}")) }
 }
 
 public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
@@ -91,7 +91,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     };
     match rc {
         0 => Result.Ok(out),
-        n => Result.Err(Error.new(&f"foo_compute: {n}")),
+        n => Result.Err(Error.new(f"foo_compute: {n}")),
     }
 }
 ```
@@ -218,11 +218,12 @@ O `[ffi.foo] kind = "system"` para bibliotecas instaladas a nivel de sistema.
 
 ### Manejadores opacos {#opaque-handles}
 
-APIs de C que entregan punteros opacos:
+APIs de C que entregan punteros `void *` opacos envuelven `*mut Byte` en un
+newtype `@repr(transparent)`:
 
 ```verum
 @repr(transparent)
-type FooHandle is (*mut Void);
+type FooHandle is (*mut Byte);
 
 @ffi("libfoo.so")
 extern "C" {

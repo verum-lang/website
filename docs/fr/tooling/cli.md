@@ -4,7 +4,7 @@ title: CLI
 description: "Documentation Verum : CLI."
 locale: "fr"
 canonicalId: "tooling/cli"
-canonicalSha256: "a111c350ac39e8c3"
+canonicalSha256: "987ff1ed9a97ec59"
 slug: "/fr/docs/tooling/cli"
 ---
 
@@ -268,7 +268,9 @@ Vérification graduelle](/fr/docs/verification/gradual-verification)**.
 ### Sous-commandes d'audit — `verum audit` {#audit-subcommands}
 
 `verum audit` est l'outil de frontière de confiance à l'échelle du projet. Il
-expose **54 garde-fous** organisés en neuf bandes plus l'agrégateur `--bundle`.
+expose **52 garde-fous** (51 garde-fous individuels organisés en neuf bandes
+plus l'agrégateur `--bundle`), ainsi que des modificateurs de garde-fous
+(`--no-coord`, `--docker`, `--backend` et `--strict`).
 Chaque garde-fou émet à la fois une sortie lisible par l'humain et une sortie
 JSON structurée (sous `target/audit-reports/*.json`) ; le JSON est épinglé par
 `schema_version` pour l'archivage. Pour la formalisation au niveau des prédicats, consultez
@@ -298,7 +300,7 @@ pour le flux de travail, consultez
 
 | Indicateur | Vérifie |
 |------------|---------|
-| `--arch-discharges` | Le catalogue des 40 anti-patrons (AP-001..AP-040) |
+| `--arch-discharges` | Le catalogue des 46 anti-patrons (`ATS-V-AP-001`..`ATS-V-AP-046`) |
 | `--arch-coverage` | Densité d'annotations + rapport sur les `Shape` manquants |
 | `--arch-corpus` | Inventaire par `Lifecycle` des cogs annotés |
 | `--counterfactual` | Batterie de scénarios non destructifs sur les `Shape` |
@@ -317,18 +319,17 @@ pour le flux de travail, consultez
 | `--soundness-iou` | Liste les règles non résolues par catégorie, en distinguant les admissions explicites, les références non vérifiées, les opérations non prises en charge et les vérifications natives hors du modèle. |
 | `--dependent-theorems <axiom>` | parcours du graphe d'application pour l'impact en aval |
 | `--apply-graph` | Résolution des dépendances et inventaire des théorèmes non vérifiés ; la résolution ne prouve pas les applications |
-| `--bridge-discharge` | décharge du marqueur `@effect(...)` du pont Diakrisis |
+| `--bridge-discharge` | Parcourt les appels `apply kernel_*_strict(args)` dans les corps de preuve et rejoue les appels à arguments littéraux via `verum_kernel::dispatch_intrinsic` |
 | `--bridge-admits` | admissions de marqueurs de pont + leurs dettes de citation |
 
-#### Bande hygiène et cohérence (8 garde-fous) {#hygiene-coherence-band-8-gates}
+#### Bande hygiène et cohérence (7 garde-fous) {#hygiene-coherence-band-7-gates}
 
 | Indicateur | Vérifie |
 |------------|---------|
 | `--hygiene` | classification des formes de surface auto-référentielles (rapport de factorisation) |
 | `--hygiene-strict` | rejette le `self` brut dans les fonctions libres (garde-fou CI) |
-| `--coord` | coordonnée MSFS `(Framework, ν, τ)` par théorème |
+| `--coord` | coordonnée MSFS `(Framework, ν, τ)` par théorème (mode coord uniquement, ignorant l'audit de dépendances) |
 | `--coord-consistency` | garde-fou du supremum des coordonnées citées par théorème |
-| `--no-coord` | cogs dépourvus de déclarations de coordonnées MSFS |
 | `--coherent` | statut α-cert ⟺ ε-cert `@verify(coherent*)` par théorème |
 | `--epsilon` | chaque marqueur `@enact(epsilon = …)` regroupé par ε-primitive |
 | `--proof-honesty` | classification de la forme du corps de preuve par théorème |
@@ -347,18 +348,28 @@ pour le flux de travail, consultez
 |------------|---------|
 | `--htt-roadmap` | statut de couverture de mécanisation HTT de Lurie |
 | `--ar-roadmap` | statut de couverture de mécanisation d'Adámek-Rosický |
-| `--manifest-coverage` | couverture manifeste par rapport au système de fichiers par manifeste de composant du noyau |
-| `--mls-coverage` | classification de couverture du corpus MSFS |
+| `--manifest-coverage` | Audite chaque champ de manifeste `verum.toml` et signale son état de raccordement au compilateur (`load-bearing` / `partial` / `forward-looking`) |
+| `--mls-coverage` | Audite la couverture de sécurité multiniveau dans les sources `.vr` (frontières `@declassify`, fonctions et paramètres classifiés, et consommateurs à contexte puits) |
 | `--verify-ladder` | énumération par cog de l'échelle des stratégies de vérification |
 | `--ladder-monotonicity` | vérification de monotonie de l'ordinal ν sur l'échelle de vérification |
 
-#### Bande outillage (3 garde-fous) {#tooling-band-3-gates}
+#### Bande outillage (2 garde-fous) {#tooling-band-2-gates}
 
 | Indicateur | Vérifie |
 |------------|---------|
 | `--proof-term-library` | inventaire des exemples canoniques de termes de preuve |
 | `--signatures` | audit des signatures d'aller-retour inter-formats |
-| `--docker` | vérification de reproductibilité de l'image de conteneur |
+
+#### Indicateurs modificateurs de garde-fou {#gate-modifier-flags}
+
+Ces indicateurs modifient un mode d'audit spécifique plutôt que d'agir comme des garde-fous d'audit autonomes :
+
+| Indicateur | Modifie | Effet |
+|------------|---------|-------|
+| `--no-coord` | `verum audit` nu | Ignore la passe par théorème `--coord` activée par défaut qu'exécute `verum audit` nu en parallèle de l'audit de dépendances ; ignoré lorsqu'un indicateur de garde-fou d'audit spécifique est défini. |
+| `--docker` | `--cross-format-roundtrip` | Exécute les outils de preuve externes dans des images de conteneur plutôt que via les binaires du `PATH` hôte (équivalent à `VERUM_FOREIGN_TOOL_BACKEND=docker`). |
+| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Sélectionne les backends de prouveurs à invoquer (répétable ; `all` par défaut). |
+| `--strict` | `--external-prover-replay` | Fait échouer le garde-fou en cas de prouveurs indisponibles ainsi que sur les erreurs bloquantes. |
 
 #### Bande bibliothèque standard précompilée et registre (4 garde-fous) {#precompiled-stdlib-registry-band-4-gates}
 
@@ -486,12 +497,14 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
                      [--out <PATH>] [--format skeleton|json|summary]
 ```
 
-Lit un fichier source Coq / Lean4 / Mizar / Isabelle et émet un
-squelette Verum `.vr` avec une déclaration à corps `@axiom` par
-théorème importé, attribué à la source via
-`@framework(<system>, "<source>:<line>")`. L'inverse de
-`verum export`. Guide complet dans **[Outillage → Importation de systèmes
-externes](/fr/docs/tooling/foreign-import)**.
+Lit un fichier source Coq / Lean 4 / Mizar / Isabelle et émet un
+squelette Verum `.vr` avec une déclaration admise par `proof by axiom;` par
+théorème importé, attribuée à la source via
+`@framework(<system>, "<source>:<line>")`. Notez que `verum export`
+refuse actuellement les cibles de preuves externes (`coq`, `lean`, `dedukti`,
+`agda`, `metamath`) ; consultez **[Outillage → Importation de systèmes
+externes](/fr/docs/tooling/foreign-import)** pour le flux de travail complet et
+la mise en garde sur les squelettes `axiom`.
 
 ## Protocole de tactique LLM {#llm-tactic-protocol}
 
@@ -599,10 +612,11 @@ verum doc-render graph      [--format dot|json] [--public]
 verum doc-render check-refs [--format plain|json] [--public]
 ```
 
-Parcourt chaque déclaration publique `@theorem` / `@lemma` / `@corollary` / `@axiom`
-et génère du Markdown / LaTeX / HTML directement à partir du
-corpus. Élimine le problème des sources dupliquées (paper.tex +
-verum-corpus) : le corpus EST le brouillon de l'article. Guide complet dans
+Parcourt chaque déclaration `theorem`, `lemma`, `corollary` et `axiom`
+du projet (ou uniquement les déclarations `public` lorsque `--public` est
+passé) et génère du Markdown / LaTeX / HTML directement à partir du corpus.
+Élimine le problème des sources dupliquées (`paper.tex` + corpus Verum) :
+le corpus EST le brouillon de l'article. Guide complet dans
 **[Outillage → Générateur auto-article](/fr/docs/tooling/auto-paper)**.
 
 ## Profilage — `verum profile` {#profiling}
@@ -740,6 +754,28 @@ verum package install <name> [--version X]
 verum tree [--duplicates] [--depth N]
 ```
 
+## Précompilation et reproductibilité des cogs (`verum cog`) {#cog-precompilation-reproducibility-verum-cog}
+
+```bash
+verum cog precompile [--cog-dir DIR] [-o|--out FILE] [--target TRIPLE] [--verbose]
+verum cog reproduce  [SPEC] [--source-dir DIR | --source-tar TARBALL] \
+                     [--reference-vbca FILE] [--registry URL] \
+                     [--keep-workdir] [--verbose]
+```
+
+`verum cog precompile` compile l'arborescence source d'un cog local (depuis
+`--cog-dir` ou le `Verum.toml` du répertoire courant) en une archive `.vbca` à
+`<cog>/target/cog-vbca/<name>-<version>-verum-<compiler>.vbca`, sauf
+remplacement via `--out`.
+
+`verum cog reproduce` vérifie qu'une archive `.vbca` de référence est
+identique octet pour octet à la précompilation locale de sa source. Elle opère
+selon trois modes : une arborescence source locale (`--source-dir` +
+`--reference-vbca`), une archive source locale (`--source-tar` +
+`--reference-vbca`) ou une spécification de registre distant
+(`<name>@<version> [--registry URL]`). Passez `--keep-workdir` pour conserver
+le répertoire de compilation temporaire une fois la comparaison terminée.
+
 ## Espace de travail {#workspace}
 
 ```bash
@@ -766,7 +802,7 @@ les agents de codage parallèlement à une sortie CLI conviviale pour l'humain (
 |---|---|
 | `query`   | « Que peut faire le code à ce chemin ? » — la surface de capacités inférée (résolue par rangées, transitive), le verrou `@arch_module` et le jugement entre eux. `--json` est le contrat machine en ajout uniquement. |
 | `explain` | Informations structurées de type architectural pour un cog : `Shape` + violations d'anti-patrons + suggestions. |
-| `catalog` | Le catalogue d'anti-patrons avec des codes stables `ATS-V-AP-NNN`. 40 entrées. Équivalent à `verum audit --arch-discharges` filtré sur la table du catalogue. |
+| `catalog` | Le catalogue d'anti-patrons avec des codes stables `ATS-V-AP-NNN`. 46 entrées (`ATS-V-AP-001`..`ATS-V-AP-046`). Équivalent à `verum audit --arch-discharges` filtré sur la table du catalogue. |
 | `check`   | Invariants ATS-V sur un fichier `.vr` : l'analyse, parcourt chaque déclaration de module, lit `@arch_module(...)`, exécute le catalogue et signale les violations. Un module sans l'annotation passe de façon vacue (*vacuously*). |
 
 Pour l'inventaire des règles d'inférence du noyau, utilisez `verum audit --kernel-rules`.
@@ -777,8 +813,9 @@ Pour le catalogue lui-même, consultez
 
 ```bash
 verum cubical primitives  [--output plain|json] [--category CAT]
+verum cubical explain <name> [--output plain|json]
 verum cubical rules       [--output plain|json]
-verum cubical face <formula> [--output ...]
+verum cubical face <formula> [--output plain|json]
 ```
 
 Inventaire des primitives cubiques / HoTT typées (Path / Refl /
@@ -818,21 +855,26 @@ Le répertoire de sortie par défaut est `extracted/`. Consultez
 ## Vérification de termes de preuve {#proof-term-verification}
 
 ```bash
-verum check-proof    <FILE.vproof>
-verum elaborate-proof <FILE> [--output-dir DIR]
+verum check-proof     <FILE.vproof> [--meta-mode | --meta-lift N]
+verum elaborate-proof <FILE> [--output-dir DIR] [--allow-empty]
 ```
 
 `check-proof` re-vérifie un certificat JSON `.vproof`
-(`{ term, claimed_type, metadata }`) via le noyau de la base de
-confiance. Se termine avec le code 0 si et seulement si le terme possède le type revendiqué. Les
-treize règles du noyau (Π/Σ/Id avec polymorphisme d'univers) forment
-la base de confiance irréductible — toute autre voie de décharge se réduit
-à une séquence d'applications de règles que cette commande peut re-vérifier.
+(`{ term, claimed_type, metadata }`) via le vérificateur natif portable
+(`proof_checker`). Se termine avec le code 0 si et seulement si le terme possède
+le type revendiqué. Le vérificateur implémente 17 règles de typage et de
+conversion (`T-Var`..`T-Conv`, plus `T-Data`, `T-Construct`, `T-Induct` et
+`T-Let`, couvrant Π, Σ, Id, les types inductifs du premier ordre et les
+définitions locales transparentes avec polymorphisme d'univers). Passez
+`--meta-mode` (équivalent à `--meta-lift 1`) ou `--meta-lift N` pour
+re-vérifier le certificat avec chaque `Universe(n)` décalé en `Universe(n + N)`.
 
-`elaborate-proof` parcourt chaque theorem / lemma / corollary dans
-`<FILE>` et émet un fichier `<theorem-name>.vproof` par déclaration
-dans `<output-dir>` (par défaut : `<source-dir>/elaborated/`). La
-sortie est consommable par `check-proof`.
+`elaborate-proof` parcourt chaque `theorem`, `lemma` et `corollary` dans
+`<FILE>` et émet un fichier `<theorem-name>.vproof` par déclaration élaborée
+dans `<output-dir>` (par défaut : `<source-dir>/elaborated/`).
+La sortie est consommable par `check-proof`. Sans `--allow-empty`,
+une exécution où tout est ignoré et qui produit zéro certificat se termine avec
+un code non nul.
 
 ## Cache en mode script (`verum cache`) {#script-mode-cache-verum-cache}
 
@@ -936,7 +978,7 @@ pour activer la complétion par tabulation pour chaque sous-commande et indicate
 ## Services {#services}
 
 ```bash
-verum lsp --transport stdio|socket [--port N]
+verum lsp --transport stdio|socket|pipe [--port N]
 verum dap --transport stdio|socket [--port N]
 verum serve --agent
 ```

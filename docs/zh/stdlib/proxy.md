@@ -5,7 +5,7 @@ status: partial
 status_detail: "在解释器下，伞状模块、负载均衡器、限流器与上游连接池套件为 regression-only；熔断器、健康检查与重试套件具有部分覆盖，尚待实时时钟与上游传输测试夹具。"
 locale: "zh"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "2c100717561bc111"
+canonicalSha256: "6acd09110ed2a450"
 slug: "/zh/docs/stdlib/proxy"
 ---
 
@@ -24,7 +24,7 @@ slug: "/zh/docs/stdlib/proxy"
 | 负载均衡器 | `core.net.proxy.loadbalancer` | `LoadBalancer`（`RoundRobin`、`Random`、`WeightedLeastConn`）、`UpstreamEntry`、`LbPool` |
 | 熔断器 | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`、`CircuitBreakerHandler` —— 三态故障熔断器 |
 | 重试 | `core.net.proxy.retry` | `RetryLayer`、`RetryHandler`、`RetryBudget`、`NonIdempotentPolicy` |
-| 限流 | `core.net.proxy.rate_limit` | `RateLimiter`、`RateDecision`、`TokenBucket`、`LeakyBucket`、`SlidingWindow`、`KeyedRateLimiter` |
+| 限流 | `core.net.proxy.rate_limit` | `RateLimiter`、`RateDecision`、`TokenBucket`、`LeakyBucket`、`SlidingWindow`、`KeyedRateLimiter`、`LimiterFactory`、`DEFAULT_MAX_KEYS` |
 
 ## 上游连接池（`upstream_pool`） {#upstream-connection-pool-upstreampool}
 
@@ -200,18 +200,55 @@ fn check_quota(bucket: &mut TokenBucket) -> Bool {
 
 ### 按键限流器（`KeyedRateLimiter`） {#keyed-limiters-keyedratelimiter}
 
+`KeyedRateLimiter<K: Hash + Eq, L>` 会在首次准入时为每个键（例如客户端 IP、租户或 API 令牌）惰性创建一个独立的限流器，并通过 [`core.collections.lru.LruCache<K, L>`](/zh/docs/stdlib/collections#caches) 以 O(1) 时间复杂度限制键的基数：
+
 ```verum
+public const DEFAULT_MAX_KEYS: Int = 65_536;
+
 public type LimiterFactory<L> is protocol {
     fn build(&self) -> L;
 };
 
 public type KeyedRateLimiter<K: Hash + Eq, L> is {
-    limiters: Map<K, L>,
-    factory:  Heap<dyn LimiterFactory<L>>,
+    limiters: LruCache<K, L>,
+    factory:  KeyedFactory<L>,
 };
 ```
 
-`KeyedRateLimiter<K, L>` 目前是一个无界 `Map<K, L>` 脚手架，暴露了 `new(factory)`、`len(&self) -> Int` 与 `keys(&self) -> Int`。它**尚未**实现 LRU/容量逐出或 `try_admit` 分派方法。请勿在未包裹显式键数限制或逐出层的情况下，将无界的单 IP 或单令牌映射暴露给不可信的键空间。
+| 方法 | 签名 | 行为 |
+| --- | --- | --- |
+| `new` | `fn(factory: Heap<dyn LimiterFactory<L>>) -> KeyedRateLimiter<K, L>` | 构造具有 `DEFAULT_MAX_KEYS`（`65_536`）容量的按键限流器 |
+| `with_max_keys` | `fn(factory: Heap<dyn LimiterFactory<L>>, max_keys: Int) -> KeyedRateLimiter<K, L>` | 构造具有显式 LRU 上限的按键限流器（`max_keys < 1` 会被钳制为 `1`） |
+| `from_fn` | `fn(builder: fn() -> L, max_keys: Int) -> KeyedRateLimiter<K, L>` | 直接基于普通构建函数构造按键限流器，无需装箱 `dyn LimiterFactory<L>` |
+| `try_admit` | `fn(&mut self, key: K, cost: UInt64, now: Instant) -> RateDecision` *（要求 `K: Hash + Eq + Clone`、`L: RateLimiter`）* | 更新最近使用顺序并通过 `LruCache.get_mut` 委派给现有限流器；对于未见过的键惰性构建新限流器，并在达到 `max_keys` 时逐出最近最少使用的键 |
+| `len` / `keys` | `fn(&self) -> Int` | 返回当前保留的活跃键数量 |
+| `max_keys` | `fn(&self) -> Int` | 返回配置的 LRU 键容量 |
+| `evictions` | `fn(&self) -> UInt64` | 返回因 LRU 容量压力而被逐出的键累计数量 |
+| `contains_key` | `fn(&self, key: &K) -> Bool` | 检查键是否存在，且不改变最近使用顺序 |
+| `remove` | `fn(&mut self, key: &K) -> Bool` | 立即移除 `key`；若原本存在则返回 `true` |
+| `clear` | `fn(&mut self)` | 丢弃所有被追踪的键并重置 LRU 顺序，同时保留 `evictions()` 计数 |
+
+```verum
+mount core.net.proxy.rate_limit.{
+    KeyedRateLimiter, TokenBucket, RateDecision, CHEAP_COST,
+};
+mount core.time.instant.{Instant};
+
+fn make_bucket() -> TokenBucket {
+    TokenBucket.new(10_u64, 5_u64)
+}
+
+fn admit_client(client_ip: Text) -> Bool {
+    let mut limiter: KeyedRateLimiter<Text, TokenBucket> =
+        KeyedRateLimiter.from_fn(make_bucket, 4_096);
+    match limiter.try_admit(client_ip, CHEAP_COST, Instant.now()) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_) => false,
+    }
+}
+```
+
+与独立限流器一样，`KeyedRateLimiter` 也是单所有者 `&mut self` 类型；在并发任务之间共享时请将其包装在 `Shared<Mutex<KeyedRateLimiter<K, L>>>` 中。
 
 ## 在 Weft 管道中的组合 {#composition-in-a-weft-pipeline}
 
@@ -253,6 +290,7 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 | 组件 | 同步模型 | 热路径开销 |
 | --- | --- | --- |
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | 单所有者 `&mut self`（无原子操作） | 整数算术 + 调用方提供的 `Instant` |
+| `KeyedRateLimiter.try_admit` | 单所有者 `&mut self`（共享时包装在 `Shared<Mutex<...>>` 中） | 平均 O(1) 的 `LruCache.get_mut` 访问 + 容量溢出时的 O(1) LRU 逐出 |
 | `RateLimitLayer`（`weft.backpressure`） | 无锁原子 CAS 循环（`AcqRel` / `Acquire`） | 亚令牌级原子补充 + CAS 扣减 |
 | `CircuitBreakerLayer` | 共享原子操作（`Acquire` / `Release` / `AcqRel`） | `Closed` 状态下仅一次原子状态读取 |
 | `RetryBudget.try_consume` | 共享 `AtomicInt`（`AcqRel` fetch-sub，下溢时恢复） | 每次重试尝试一次原子 RMW |
@@ -264,7 +302,6 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 
 | 特性 | 当前状态 |
 | --- | --- |
-| `KeyedRateLimiter` 分派与逐出 | 仅无界映射脚手架（`new`、`len`、`keys`）；尚无 `try_admit` 或 LRU 逐出 |
 | Maglev / 一致性哈希与二选一幂次法则（power-of-two-choices） | 未实现 |
 | 单上游连接上的 HTTP/2 多路复用 | 未实现 —— `UpstreamPool` 每次借出一条 TCP 流 |
 | `UpstreamPool` 内部 TLS 升级 | 仅明文 TCP；请使用 `core.net.tls.TlsStream` 包装借出的流 |

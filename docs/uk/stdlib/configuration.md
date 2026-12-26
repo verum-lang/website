@@ -5,7 +5,7 @@ description: "Підсистема конфігурації, незалежна 
 status: regression-only
 locale: "uk"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/uk/docs/stdlib/configuration"
 ---
 
@@ -180,7 +180,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | Рядок RFC 3339 (`coerced_to: "string"`). |
 | `ConfigDuration` | `has_duration` | Компактний текст тривалості (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
 | `ConfigTagged(tag, payload)` | *(завжди зі втратами)* | Знімає тег і рекурсивно приводить `payload` (`coerced_to: "untagged-payload"`). |
-| Гетерогенний `ConfigArray` | `has_heterogeneous_arrays` | Масив рядків `type_name` елементів (`coerced_to: "string-array"`). |
+| Гетерогенний `ConfigArray` | `has_heterogeneous_arrays` | Масив рядкових значень елементів через `stringify_config_value` (`""` для null, `"true"`/`"false"` для булевих значень, десятковий текст для цілих/чисел із рухомою комою, сирий текст для рядків, Base64 для байтів, RFC 3339 для часових типів, компактний текст для тривалостей, нетеговане корисне навантаження для тегованих значень, `[a, b]` для вкладених масивів і `{k=v}` для вкладених таблиць; `coerced_to: "string-array"`). |
 
 ## Вбудовані адаптери форматів {#built-in-format-adapters}
 

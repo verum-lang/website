@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Документація Verum: аудити узгодженості координат і обґрунтованості каркасів."
 locale: "uk"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "f77e6a2b6c646b53"
+canonicalSha256: "ca8fd70c6dd1c336"
 slug: "/uk/docs/verification/coord-consistency-audit"
 ---
 
@@ -16,56 +16,63 @@ slug: "/uk/docs/verification/coord-consistency-audit"
 
 | Аудит | Вхідні дані | Що виявляє |
 |---|---|---|
-| `verum audit --framework-soundness` | Синтаксис тверджень публічних аксіом | Літерал `true` та кон'юнкції, складені виключно з `true` |
+| `verum audit --framework-soundness` | Синтаксис тверджень аксіом і чесність контрактів | Заповнювачі з літералом `true`, відлуння `requires == ensures` або суперечливих передумов та помилки розбору |
 | `verum audit --coord-consistency` | Цитування каркасів та анотації верифікації | Анотації верифікації без зафіксованого походження каркаса, а також класифікації координат |
 
 Обидві команди підтримують текстовий вивід і JSON у стандартний потік виводу.
 Коли потрібен файл звіту, перенаправте JSON. Аудит координат завершується з
-помилкою на рядках без каркаса; аудит каркасів звітує про класифікації без
-помилки на заповнювачах.
+помилкою на рядках без каркаса; аудит каркасів завершується з помилкою на
+помилках розбору (непридатні для розбору файли `.vr` ніколи не пропускаються
+мовчки) і звітує про класифікації аксіом без помилки на заповнювачах.
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 
-Обходить кожну `public axiom` у проєкті та класифікує її **твердження**
-(утворену парсером кон'юнкцію `requires`-ТА-`ensures`, що зберігається в
-`AxiomDecl::proposition: Heap<Expr>`):
+Обходить кожне оголошення `axiom` у проєкті та класифікує його твердження
+і контрактні умови через `check_axiom_honesty` та `expr_is_trivially_true`:
 
-| Класифікація | Визначення | Що це означає |
-|---|---|---|
-| `sound` | твердження не є літералом `true` чи кон'юнкцією, складеною виключно з `true` | Синтаксична класифікація; істинність і несуперечність не встановлюються |
-| `trivial-placeholder` | твердження є лише `Literal::Bool(true)` (або ланцюгом `AND` із літералів `true`) | Твердження не несе жодної вимоги понад `true`; перегляньте його задуманий зміст |
+| Класифікація | Ключ `totals` у JSON | Визначення | Що це означає |
+|---|---|---|---|
+| `sound` | `sound` | Нетривіальне твердження без відлуння припущень і без суперечливих передумов | Синтаксична класифікація; істинність і несуперечність не встановлюються |
+| `trivial-placeholder` | `trivial_placeholder` | Твердження є `true` (або ланцюгом `&&` із літералів `true`) або позначене як тривіальний контракт | Твердження не несе жодної вимоги понад `true`; перегляньте його задуманий зміст |
+| `tautological-echo` | `tautological_echo` | `requires == ensures` (відлуння припущень) або суперечливі умови `requires` | Аксіома є порожньо істинною за формою контракту; підсильте або переформулюйте її |
 
-Реалізація — це `expr_is_trivially_true` у
-`crates/verum_cli/src/commands/audit.rs`. Вона не викликає перевірки ядра
-`AxiomRegistry::register`. Навіть літерал `false` отримує класифікацію
-`sound`, оскільки це не тривіальний вираз `true`; ця мітка не є вердиктом
-доведення.
+Реалізація міститься в `crates/verum_cli/src/commands/audit.rs`
+(`audit_framework_soundness_with_format` і `expr_is_trivially_true`), викликаючи
+`verum_verification::contract_honesty::check_axiom_honesty`. Вона не викликає
+перевірки ядра `AxiomRegistry::register`. Навіть літерал `false` отримує
+класифікацію `sound`, оскільки це ані тривіальний вираз `true`, ані відлуння
+припущень; ця мітка не є вердиктом доведення.
 
-### Ілюстративний вивід {#illustrative-output}
+### Ілюстративний вивід {#framework-soundness-output}
 
 ```text
 $ verum audit --framework-soundness
 --> Framework-soundness audit (corpus-side K-FwAx light gate)
-scanned 33 files, 85 axioms classified
+scanned 33 files (33 parsed, 0 parse errors), 85 axioms classified
   sound                   38
   trivial_placeholder     47
+  tautological_echo       0
 
-trivial-placeholder axioms (consider strengthening or promoting to @theorem):
+trivial-placeholder axioms (consider strengthening or promoting to theorem):
   msfs_definition_7_5_lawvere_scope                            [msfs] in theorems/msfs/07_five_axis/...
   msfs_theorem_5_1_proof_template                              [msfs] in theorems/msfs/05_afnt_alpha/...
   ... (etc.)
 ```
 
-### Схема JSON (v1) {#json-schema-v1}
+### Схема JSON (v2) {#json-schema-v2}
 
 ```jsonc
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "scanned_files": 33,
+  "parsed_files": 33,
+  "parse_errors": 0,
+  "parse_error_details": [],
   "total_axioms": 85,
   "totals": {
     "sound": 38,
-    "trivial_placeholder": 47
+    "trivial_placeholder": 47,
+    "tautological_echo": 0
   },
   "rows": [
     {
@@ -109,7 +116,7 @@ trivial-placeholder axioms (consider strengthening or promoting to @theorem):
 проходять цю перевірку політики координат; сама по собі класифікація аудиту
 не встановлює коректність доведення.
 
-### Ілюстративний вивід {#illustrative-output-1}
+### Ілюстративний вивід {#coord-consistency-output}
 
 ```text
 $ verum audit --coord-consistency
@@ -159,9 +166,9 @@ audit-coord-consistency:
 
 * **[Аудит чесності доведень](./proof-honesty.md)** — обхідник `verum audit --proof-honesty`
   для класифікації форми тіла доведення.
-* **[`verum audit --coord`](./msfs-coord)** — потереоремна координата MSFS
+* **[`verum audit --coord`](./msfs-coord.md)** — потереоремна координата MSFS
   `(Framework, ν, τ)` (субстрат, який валідує цей аудит).
-* **[`verum audit --coherent`](./actic-dual)** — операційна когерентність
+* **[`verum audit --coherent`](./coherence.md)** — операційна когерентність
   (відповідність α-cert ⟺ ε-cert).
-* **[Довірене ядро](./trusted-kernel)** — ядро LCF + шлюз допуску `K-FwAx`
+* **[Довірене ядро](./trusted-kernel.md)** — ядро LCF + шлюз допуску `K-FwAx`
   у модулі `axiom`.

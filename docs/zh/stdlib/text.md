@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` 是代码树中最薄弱的模块——整数接收器上的取反（negation）未能分派，其下游的失败均由此引发。`bigint` 已完整实现。"
 locale: "zh"
 canonicalId: "stdlib/text"
-canonicalSha256: "f5c60aceb6bb37c6"
+canonicalSha256: "4bb4f28371832dd5"
 slug: "/zh/docs/stdlib/text"
 ---
 
@@ -898,15 +898,22 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 ## 数值文本表示 {#numeric-text-representations}
 
-`core.text.numeric` 下包含五个子模块：
+`core.text.numeric` 下包含五个子模块（完整参考见 [`core.text.numeric`](./decimal.md)）：
 
 | 模块 | 类型 | 用途 |
 |---|---|---|
 | `decimal` | `Decimal { coefficient: Int, scale: Int }` | 定点数（标度 0..=18，64 位有符号 `Int` 尾数）。PG `NUMERIC` 编解码器。适用于金融计算。 |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | 任意精度有符号整数（以 `10^9` 为基数的分块，小端序）。 |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | 采用 `BigInt` 尾数的 `Decimal` 姊妹类型。标度最高支持 1024。 |
-| `rational` | `Rational { num: BigInt, den: BigInt }` | 以规范约分形式表示的精确有理数算术（欧几里得 GCD）。 |
+| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | 以规范约分形式表示的精确有理数算术（欧几里得 GCD）。 |
 | `modular` | （自由函数） | `gcd`、`lcm`、`ext_gcd`、`mod_pow`、`mod_inverse`、`mod_sqrt`、`is_probable_prime`、`crt`、`crt2` |
+
+`core.text.numeric` 跨模块的标准协议覆盖情况：
+
+- `Decimal` 实现了 `Clone`、`Copy`、`Display`、`Debug`、`PartialEq`、`Eq` 与 `Ord`。
+- `RoundingMode` 实现了 `Clone`、`Copy`、`Display`、`Debug`、`PartialEq` 与 `Eq`。
+- `BigInt`、`BigDecimal` 与 `Rational` 各自实现了 `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` 与 `Ord`。
+- 全部五种错误类型（`DecimalError`、`BigIntError`、`BigDecimalError`、`RationalError`、`ModularError`）均实现了 `Clone`、`Display`、`Debug`、`PartialEq` 与 `Eq`。
 
 ### `Decimal` {#decimal}
 
@@ -968,7 +975,7 @@ parse_bigint(text: &Text) -> Result<BigInt, BigIntError>
 ### `Rational` {#rational}
 
 精确有理数算术。始终保持规范形式（经 GCD 约分）。API 包含
-`add` / `sub` / `mul` / `div` / `inv` 以及 `parse_rational`。
+`add` / `sub` / `mul` / `div` / `reciprocal` 以及 `parse_rational`。
 
 ### `modular` {#modular}
 

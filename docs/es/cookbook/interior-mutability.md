@@ -1,9 +1,9 @@
 ---
-title: Mutabilidad interior
-description: Mutar a través de una referencia inmutable — Cell, RefCell, OnceCell, LazyCell, Atomics, Mutex, RwLock y OnceLock.
+title: "Mutabilidad interior"
+description: "Mutar a través de una referencia inmutable — Cell, RefCell, OnceCell, LazyCell, atómicos, Mutex, RwLock y OnceLock."
 locale: "es"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "ce4c5acc7319096a"
+canonicalSha256: "d351fc37a8d32e84"
 slug: "/es/docs/cookbook/interior-mutability"
 ---
 
@@ -13,27 +13,29 @@ A veces necesitas mutar a través de un `&T` — cachés, inicialización
 perezosa, conteo de referencias, memoización y estado compartido mutable
 ocasional. Verum incluye una celda para cada escenario.
 
-La regla general: **prefiere la propiedad ordinaria; usa una celda solo cuando no
-puedas**. La mutabilidad interior es una vía de escape explícita frente a las reglas habituales de
-inmutabilidad, y cada escape añade coste cognitivo y en tiempo de ejecución.
+La regla general: **prefiere la propiedad ordinaria; usa una celda solo cuando
+no puedas**. La mutabilidad interior es una vía de escape explícita frente a
+las reglas habituales de inmutabilidad, y cada escape añade coste cognitivo y
+en tiempo de ejecución.
 
 ## Matriz de decisión {#decision-matrix}
 
 | Celda             | ¿Sync? | Cuándo usarla                                                |
 |-------------------|--------|--------------------------------------------------------------|
-| `Cell<T>`         | No     | `T: Copy`, monohilo, solo intercambiar valores.              |
+| `Cell<T>`         | No     | `T: Clone`, monohilo, reemplazo de valores.                  |
 | `RefCell<T>`      | No     | Monohilo, préstamos comprobados en tiempo de ejecución.      |
 | `OnceCell<T>`     | No     | Monohilo, **escritura única**.                             |
 | `LazyCell<T>`     | No     | Monohilo, inicializar en el primer acceso.                   |
-| `AtomicU64`, …    | Sí     | Multihilo, de tipo primitivo.                                |
-| `Mutex<T>`        | Sí     | Multihilo, cualquier `T: Send`; un escritor a la vez.        |
+| `AtomicInt`, `AtomicU64`, … | Sí | Multihilo, escalar de tipo primitivo o puntero en bruto. |
+| `Mutex<T>`        | Sí     | Multihilo, cualquier `T: Send`; un titular a la vez.         |
 | `RwLock<T>`       | Sí     | Multihilo, predominio de lecturas.                           |
 | `OnceLock<T>`     | Sí     | Multihilo, escritura única.                                  |
-| `AtomicArc<T>`    | Sí     | Multihilo, intercambiar valores completos atómicamente.      |
 
-## `Cell<T>` — intercambio por copia {#cell-copy-swap}
+## `Cell<T>` — reemplazo de valores {#cell-value-replacement}
 
 ```verum
+mount core.base.cell.Cell;
+
 type Counter is { n: Cell<Int> };
 
 implement Counter {
@@ -44,28 +46,33 @@ implement Counter {
 }
 ```
 
-Observa `inc(&self)` — toma una referencia compartida, no `&mut`. `set` /
-`get` de `Cell` funcionan a través de `&self` porque la celda es la exclusión explícita.
+Observa `inc(&self)` — recibe una referencia compartida, no `&mut`. Los métodos
+`get`, `set`, `replace`, `update` y `swap` de `Cell` funcionan a través de
+`&self` porque la celda es la excepción explícita.
 
-**`T` debe implementar `Copy`** para `.get()`. Para `Clone`, usa `.take()`
-(reemplaza el valor de la celda por `Default.default()`) + restaurar.
+**`T` debe implementar `Clone`** para las operaciones de `Cell<T>` (`.get()`
+devuelve un valor clonado). Cuando quieras mover un valor `Default` hacia fuera
+y mutarlo sin clonar, usa `.take()` (reemplaza el valor de la celda con
+`T.default()`) y restaura con `.set()`:
 
 ```verum
-let v: Text = cell.take();               // extrae por movimiento, deja ""
-process(&v);
+let mut v: Text = cell.take();            // extrae por movimiento, deja ""
+process(&mut v);
 cell.set(v);                              // restaura
 ```
 
 ## `RefCell<T>` — comprobación de préstamos en tiempo de ejecución {#refcell-runtime-borrow-check}
 
 ```verum
+mount core.base.cell.RefCell;
+
 type Notes is { entries: RefCell<List<Text>> };
 
 implement Notes {
     public fn new() -> Notes { Notes { entries: RefCell.new(List.new()) } }
 
     public fn add(&self, note: Text) {
-        self.entries.borrow_mut().push(note);     // entra en pánico si hay préstamo concurrente
+        self.entries.borrow_mut().push(note);     // pánico en préstamo concurrente
     }
     public fn count(&self) -> Int {
         self.entries.borrow().len()
@@ -76,13 +83,13 @@ implement Notes {
 }
 ```
 
-`RefCell` hace cumplir **un `borrow_mut` o muchos `borrow`** en tiempo de ejecución.
-Su violación provoca pánico. Mantén los ámbitos de préstamo pequeños; descarta explícitamente (`drop`) si
-hace falta:
+`RefCell` impone **un `borrow_mut` o muchos `borrow`** en tiempo de ejecución.
+Su infracción provoca un pánico. Mantén los ámbitos de préstamo pequeños;
+descarta explícitamente si es necesario:
 
 ```verum
-let r = cell.borrow_mut();
-// ... actualiza r ...
+let mut r = cell.borrow_mut();
+// ... actualizar r ...
 drop(r);
 // ... el siguiente préstamo ya es legal ...
 ```
@@ -99,222 +106,292 @@ match notes.entries.try_borrow_mut() {
 ## `OnceCell<T>` — inicializar una sola vez {#oncecell-initialise-once}
 
 ```verum
-static LOG_LEVEL: OnceCell<LogLevel> = OnceCell.new();
+mount core.base.cell.OnceCell;
+mount core.base.env;
 
-fn log_level() -> LogLevel {
-    *LOG_LEVEL.get_or_init(|| {
-        env.var("LOG_LEVEL")
-            .and_then(|s| LogLevel.parse(&s).ok())
-            .unwrap_or(LogLevel.Info)
-    })
+type LogSettings is {
+    level: OnceCell<LogLevel>,
+};
+
+implement LogSettings {
+    public fn new() -> LogSettings {
+        LogSettings { level: OnceCell.new() }
+    }
+
+    public fn level(&self) -> LogLevel {
+        self.level.get_or_init(|| {
+            env.var_opt(&"LOG_LEVEL")
+                .and_then(|s| LogLevel.parse(&s).ok())
+                .unwrap_or(LogLevel.Info)
+        })
+    }
 }
 ```
 
-`.get_or_init(|| ...)` es idempotente — el inicializador se ejecuta como máximo
-una vez y el resultado queda en caché.
+`.get_or_init(|| ...)` es idempotente — el inicializador se ejecuta como
+máximo una vez, el resultado se almacena en caché y el método devuelve `T` por
+valor (requiriendo `T: Clone`). Usa `OnceLock<T>` (`core.sync.once`) para
+globales seguros entre hilos o inicialización falible.
 
-### `.set()` vs. `.get_or_init()` {#set-vs-getorinit}
+### Operaciones de `OnceCell` {#oncecell-operations}
 
-- `.set(v)` — establece si no está inicializado; en caso contrario devuelve `Err(v)`.
-- `.get_or_init(|| compute())` — inicializa si es necesario y devuelve `&T`.
-- `.get_or_try_init(|| compute_result())` — ídem, pero con
-  `Result<T, E>`.
+- `.set(v)` — asigna si no está inicializada; devuelve `Result.Ok(())`, o
+  `Result.Err(v)` si ya estaba asignada.
+- `.get()` — devuelve `Maybe<T>` (clonando cuando está inicializada; `T: Clone`).
+- `.get_or_init(|| compute())` — inicializa si está vacía y devuelve `T` por
+  valor (`T: Clone`).
+- `.take()` — extrae `Maybe<T>` y restablece la celda a vacía (`T: Clone`).
 
-## `LazyCell<T>` — perezoso + en caché {#lazycell-lazy-cached}
+`OnceCell` no proporciona `get_or_try_init`. Cuando la inicialización puede
+fallar y necesitas `Result<&T, E>`, usa `core.sync.once.OnceLock.get_or_try_init`.
+
+## `LazyCell<T>` — perezosa y en caché {#lazycell-lazy-cached}
 
 ```verum
+mount core.base.cell.LazyCell;
+
 type Config is { data: LazyCell<Data> };
 
 implement Config {
     public fn new() -> Config {
         Config { data: LazyCell.new(|| load_config_from_disk()) }
     }
-    public fn get(&self) -> &Data { self.data.force() }
+
+    // Clon por valor (requiere Data: Clone):
+    public fn get(&self) -> Data { self.data.force() }
+
+    // Préstamo por referencia mediante Deref (no requiere Clone):
+    public fn as_ref(&self) -> &Data { &*self.data }
 }
 ```
 
-Como `OnceCell.get_or_init`, pero el inicializador viene integrado en la
-celda. Útil para cálculos costosos que quizá nunca necesites.
+Igual que `OnceCell.get_or_init`, pero el inicializador viene integrado en la
+celda. `force()` devuelve `T` por valor (`T: Clone`); desreferenciar
+(`*cell` / `&*cell`) fuerza la evaluación en el primer acceso y toma prestado
+`&T` en el sitio sin requerir `Clone`.
 
-## Equivalentes seguros para hilos (`core.sync`) {#thread-safe-equivalents-core-sync}
+## Equivalentes seguros entre hilos (`core.sync`) {#thread-safe-equivalents-core-sync}
 
 ```verum
-// Monohilo Cell<u64>   →   multihilo AtomicU64
+mount core.base.memory.Shared;
+mount core.sync.{AtomicU64, MemoryOrdering, Mutex, RwLock};
+mount core.sync.once.OnceLock;
+
+// Monohilo Cell<UInt64>       →  multihilo AtomicU64
 static HITS: AtomicU64 = AtomicU64.new(0);
 HITS.fetch_add(1, MemoryOrdering.Relaxed);
 
-// Monohilo RefCell<T>  →   multihilo Mutex<T>
+// Monohilo RefCell<T>        →  multihilo Mutex<T>
 let state = Shared.new(Mutex.new(State.default()));
 
-// Monohilo OnceCell<T> →   multihilo OnceLock<T>
+// Monohilo OnceCell<T>       →  multihilo OnceLock<T>
 static CONFIG: OnceLock<Config> = OnceLock.new();
-let cfg = CONFIG.get_or_init(|| load_config());
+let cfg: &Config = CONFIG.get_or_init(|| load_config());
 
-// Estado compartido con predominio de lecturas → RwLock<T>
-let cache = Shared.new(RwLock.new(Map.new()));
+// Estado compartido de lecturas mayoritarias → RwLock<T>
+let cache = Shared.new(RwLock.new(Map<Text, Value>.new()));
 ```
 
-Las formas de las API se reflejan mutuamente de forma deliberada — el código pasa de
-monohilo a multihilo sustituyendo tipos y
-(ocasionalmente) esperando con `await`.
+Las formas de las API se reflejan entre sí deliberadamente: el código pasa de
+monohilo a multihilo sustituyendo los tipos de `core.base.cell` por sus
+homólogos en `core.sync`.
 
 ## Atómicos {#atomics}
 
-Las operaciones atómicas de tamaño primitivo pasan por los tipos `AtomicT` en
+Las operaciones atómicas de tamaño primitivo pasan por los tipos de
 `core.sync.atomic`:
 
 ```verum
-type AtomicInt32  is core.sync.atomic.AtomicI32;
-type AtomicInt64  is core.sync.atomic.AtomicI64;
-type AtomicU64    is core.sync.atomic.AtomicU64;
-type AtomicBool   is core.sync.atomic.AtomicBool;
-type AtomicUsize  is core.sync.atomic.AtomicUsize;
+mount core.sync.atomic.{
+    AtomicInt,     // Int con signo de 64 bits
+    AtomicU8,      // Byte sin signo de 8 bits
+    AtomicU16,     // UInt16 sin signo de 16 bits
+    AtomicU32,     // UInt32 sin signo de 32 bits
+    AtomicU64,     // UInt64 sin signo de 64 bits
+    AtomicBool,    // Bool
+    AtomicPtr,     // puntero en bruto (&unsafe T)
+    MemoryOrdering,
+};
 ```
 
 API:
 
 ```verum
 counter.fetch_add(1, MemoryOrdering.Relaxed);
-counter.compare_exchange(old, new, MemoryOrdering.AcqRel, MemoryOrdering.Acquire);
+let _ = counter.compare_exchange(
+    old,
+    new,
+    MemoryOrdering.AcqRel,
+    MemoryOrdering.Acquire,
+);
 flag.store(true, MemoryOrdering.Release);
 let v = flag.load(MemoryOrdering.Acquire);
 ```
 
-Los ordenamientos de memoria — `Relaxed`, `Acquire`, `Release`, `AcqRel`,
-`SeqCst` — siguen el modelo de C++. Usa `SeqCst` si no sabes
-qué ordenamiento necesitas; es la opción conservadora.
+Los ordenamientos de memoria —`Relaxed`, `Acquire`, `Release`, `AcqRel`,
+`SeqCst`— siguen el modelo de C++. Usa `SeqCst` si no sabes qué ordenamiento
+necesitas; es la opción conservadora.
 
-## `Mutex<T>` — escritor único, múltiples consumidores {#mutex-single-writer-multi-consumer}
+## `Mutex<T>` — un titular, múltiples consumidores {#mutex-single-holder-multi-consumer}
 
 ```verum
-let cache = Shared.new(Mutex.new(Map.new()));
+mount core.base.memory.Shared;
+mount core.sync.Mutex;
 
-async fn record(key: Text, value: Int, cache: &Shared<Mutex<Map<Text, Int>>>) {
-    let mut guard = cache.lock().await;
+let cache = Shared.new(Mutex.new(Map<Text, Int>.new()));
+
+fn record(key: Text, value: Int, cache: &Shared<Mutex<Map<Text, Int>>>) {
+    let mut guard = cache.get().lock().unwrap();
     guard.insert(key, value);
-}                                           // el guardia se descarta, el cerrojo se libera
+}                                           // guard se descarta, bloqueo liberado
 ```
 
-En Verum, **los mutex son asíncronos por defecto** — adquirir un cerrojo en contienda
-suspende la tarea actual en lugar de bloquear el hilo del sistema operativo.
-Usa `.lock_blocking()` únicamente dentro de código no asíncrono (y piénsalo dos veces).
+`core.sync.Mutex` es un **bloqueo síncrono respaldado por futex del SO**.
+`lock()` bloquea el hilo invocador hasta que el bloqueo esté disponible y
+devuelve `LockResult<MutexGuard<T>>`
+(`Result<MutexGuard<T>, PoisonError<MutexGuard<T>>>`). Usa `try_lock()` para
+un intento no bloqueante. Mantén las secciones críticas cortas y nunca
+mantengas un `MutexGuard` a través de un punto `.await`; para estado que deba
+permanecer bloqueado a lo largo de trabajo asíncrono, usa un actor sobre un
+canal (consulta [Compartir estado entre tareas](/es/docs/cookbook/shared-state)).
 
-### Envenenamiento (`poisoning`) {#poisoning}
+### Envenenamiento {#poisoning}
 
-Si una tarea entra en pánico mientras sostiene un `Mutex`, el mutex queda **envenenado**.
-Las llamadas posteriores a `lock()` devuelven `Err(PoisonError)` portando el valor
-interno aún accesible (pero posiblemente inconsistente). Tú decides
-si recuperarlo.
+`Mutex` lleva una bandera consultiva de envenenamiento. Llamar a
+`mutex.poison()` marca el bloqueo como envenenado para que las llamadas
+posteriores a `lock()` y `try_lock()` devuelvan `Result.Err(PoisonError)`
+(portando el guarda mediante `.into_inner()`, `.get_ref()` o `.get_mut()`)
+hasta que se llame a `mutex.clear_poison()`. `MutexGuard.drop` no envenena
+automáticamente al desenrollar un pánico; quienes llamen y detecten un estado
+inconsistente antes de lanzar un pánico o abortar una operación deben llamar a
+`mutex.poison()` explícitamente.
 
 ## `RwLock<T>` — muchos lectores, un escritor {#rwlock-many-readers-one-writer}
 
 ```verum
-context Settings {
-    fn read() -> Shared<RwLock<SettingsData>>;
-    fn write() -> Shared<RwLock<SettingsData>>;
-}
+mount core.base.memory.Shared;
+mount core.sync.RwLock;
 
-async fn read_setting(key: &Text) -> Maybe<Value>
-    using [Settings]
-{
-    Settings.read().await.get(key).cloned()
-}
+type SettingsStore is {
+    entries: Shared<RwLock<Map<Text, Text>>>,
+};
 
-async fn write_setting(key: Text, value: Value)
-    using [Settings]
-{
-    Settings.write().await.set(key, value);
+implement SettingsStore {
+    public fn new() -> SettingsStore {
+        SettingsStore { entries: Shared.new(RwLock.new(Map.new())) }
+    }
+
+    public fn get(&self, key: &Text) -> Maybe<Text> {
+        let guard = self.entries.get().read().unwrap();
+        guard.get(key.clone())
+    }
+
+    public fn set(&self, key: Text, value: Text) {
+        let mut guard = self.entries.get().write().unwrap();
+        guard.insert(key, value);
+    }
 }
 ```
 
-El valor concreto se suministra donde se provee el contexto, no en la
-cláusula `using` — `provide Settings = Shared.new(RwLock.new(...));`. Una
-cláusula `using` nombra contextos (opcionalmente con alias mediante `as`); no
-vincula sus tipos.
+Al igual que `Mutex.lock()`, `RwLock.read()` y `RwLock.write()` son síncronos
+y devuelven `LockResult<RwLockReadGuard<T>>` y `LockResult<RwLockWriteGuard<T>>`.
+Pueden coexistir muchos guardas de lectura, mientras que un guarda de
+escritura es exclusivo. `core.sync.RwLock` usa equidad con preferencia al
+escritor para que los lectores entrantes cedan cuando hay un escritor en cola.
 
-`read()` devuelve un guardia de solo lectura; muchos pueden coexistir. `write()`
-devuelve un guardia exclusivo. La inanición de escritores se evita mediante la
-política de planificación por defecto.
-
-## Intercambio de valores completos — estado con predominio de lecturas {#swapping-whole-values-read-heavy-state}
+## Intercambio de valores completos — estado de lecturas intensivas {#swapping-whole-values-read-heavy-state}
 
 :::caution{title="`AtomicArc<T>` no existe"}
-`core/sync/atomic.vr` tiene `AtomicBool`, `AtomicInt`, `AtomicU8` …
-`AtomicU64` y `AtomicPtr<T>` — celdas escalares y un puntero crudo. No
-existe un puntero compartido intercambiable atómicamente, así que no hay ruta de lector
-libre de esperas (`wait-free`) para un valor completo.
+`core.sync.atomic` proporciona `AtomicBool`, `AtomicInt`, `AtomicU8`,
+`AtomicU16`, `AtomicU32`, `AtomicU64` y `AtomicPtr<T>` — celdas escalares y un
+puntero en bruto. No existe ningún puntero compartido intercambiable
+atómicamente, por lo que no hay una ruta de lectura libre de espera para un
+valor completo.
 :::
 
-Lo que la biblioteca te da es `RwLock<Shared<T>>`: los lectores comparten, el
-escritor reemplaza el manejador y el valor antiguo sigue vivo mientras algún
-lector conserve su `Shared<_>`.
+Lo que te ofrece la biblioteca es `RwLock<Shared<T>>`: los lectores comparten,
+el escritor reemplaza el manejador y el valor antiguo sigue vivo mientras algún
+lector conserve su `Shared<T>`.
 
 ```verum
+mount core.base.memory.Shared;
+mount core.sync.RwLock;
+
 let config = RwLock.new(Shared.new(Config.default()));
 
-// Lector — compartido y económico, pero no libre de esperas:
+// Lector — compartido y económico, aunque no libre de espera:
 {
-    let snapshot = config.read().clone();     // clona el manejador, no el Config
+    let snapshot = config.read().unwrap().clone(); // clona el manejador Shared, no Config
     process(&snapshot);
 }
 
-// Escritor — poco frecuente, reemplaza todo el manejador:
-let fresh = Config.new();          // el constructor que declara esta página arriba
-*config.write() = Shared.new(fresh);
+// Escritor — infrecuente, reemplaza el manejador completo:
+let fresh = load_config();
+*config.write().unwrap() = Shared.new(fresh);
 ```
 
-Clonar el `Shared` dentro del guardia de lectura y descartar el guardia
-de inmediato es la clave: el trabajo en `process` se ejecuta entonces fuera del
-cerrojo, por lo que un lector lento no bloquea al escritor.
+Clonar el `Shared` dentro del guarda de lectura y descartar el guarda de
+inmediato es la clave: el trabajo en `process` se ejecuta entonces fuera del
+bloqueo, de modo que un lector lento no bloquea al escritor.
 
-## Errores frecuentes {#pitfalls}
+## Trampas habituales {#pitfalls}
 
-### Dos `borrow_mut` en `RefCell` {#two-borrowmut-on-refcell}
+### Dos `borrow_mut` sobre `RefCell` {#two-borrowmut-on-refcell}
 
 ```verum
 let r = cell.borrow_mut();
 let q = cell.borrow_mut();       // PÁNICO — segundo préstamo mutable
 ```
 
-Mantén pequeños los ámbitos de préstamo; finalízalos (`drop(r);`) antes del siguiente
-`borrow_mut`. O reestructura para evitar por completo la mutación anidada.
+Mantén los ámbitos de préstamo pequeños; termínalos (`drop(r);`) antes del
+siguiente `borrow_mut`. O reestructura para evitar por completo la mutación
+anidada.
 
-### Mantener un guardia de `Mutex` a través de `.await` {#holding-a-mutex-guard-across-await}
-
-```verum
-let guard = cache.lock().await;
-let resp = Http.get(&url).await?;     // MANTIENE EL MUTEX a través de E/S
-guard.insert(key, resp);
-```
-
-Esto detiene a todos los demás llamadores hasta que termina el HTTP. Reestructura
-para calcular fuera del cerrojo:
+### Mantener un guarda de `Mutex` a través de `.await` {#holding-a-mutex-guard-across-await}
 
 ```verum
-let resp = Http.get(&url).await?;
-cache.lock().await.insert(key, resp);
+// NO HAGAS ESTO — mantiene un bloqueo síncrono del SO a través de un punto de suspensión asíncrono
+let mut guard = cache.get().lock().unwrap();
+let value = fetch_value(&url).await?;
+guard.insert(key, value);
 ```
 
-### `Cell` para tipos que no implementan `Copy` ni `Clone` {#cell-for-non-copy-non-clone-types}
+Esto detiene a todos los demás llamadores hasta que termina la E/S y puede
+bloquear indefinidamente (*deadlock*) un hilo trabajador. Reestructura para
+calcular fuera del bloqueo:
 
-`Cell<Large>` donde `Large: !Copy` obliga a usar `.take() + restaurar` —
-incómodo. Prefiere `RefCell` para esos tipos.
+```verum
+let value = fetch_value(&url).await?;
+cache.get().lock().unwrap().insert(key, value);
+```
 
-### Pánico en el inicializador de `OnceLock` {#oncelock-initialiser-panicking}
+### `Cell` para tipos grandes o que no implementan `Clone` {#cell-for-large-or-non-clone-types}
 
-Si el inicializador pasado a `OnceLock.get_or_init` entra en pánico, la
-celda **permanece sin inicializar** — la siguiente llamada lo reintenta. Si quieres
-«falló permanentemente», usa `OnceLock.get_or_try_init(|| ...)` y
-maneja `Err`.
+`Cell<T>` requiere `T: Clone`, y `.get()` clona el valor almacenado en cada
+lectura. Para estructuras grandes o tipos sin `Clone`, prefiere `RefCell<T>`
+para que los lectores puedan tomar prestado `&T` en su lugar sin clonar.
+
+### Pánico del inicializador de `OnceLock` frente a devolver `Err` {#oncelock-initialiser-panicking-vs-returning-err}
+
+Si el cierre pasado a `OnceLock.get_or_init` entra en pánico, el `Once`
+subyacente pasa a `OnceState.Poisoned` y las llamadas posteriores a
+`get_or_init` entran en pánico con `"Once initializer panicked"`. Solo el
+acceso exclusivo mediante `OnceLock.take(&mut self)` restablece la celda a sin
+inicializar.
+
+Si la inicialización puede fallar de forma recuperable y quieres que
+llamadores posteriores lo reintenten, usa `OnceLock.get_or_try_init(|| ...)` y
+devuelve `Result.Err`: devolver un error restablece la celda a sin inicializar
+para que un llamador posterior pueda intentarlo de nuevo.
 
 ## Véase también {#see-also}
 
 - **[`stdlib/base`](/es/docs/stdlib/base)** — `Cell`, `RefCell`,
   `OnceCell`, `LazyCell`.
-- **[`stdlib/sync`](/es/docs/stdlib/sync)** — primitivas seguras para hilos.
-- **[Estado compartido](/es/docs/cookbook/shared-state)** — estrategias de
-  compartición multitarea.
+- **[`stdlib/sync`](/es/docs/stdlib/sync)** — primitivas seguras entre hilos.
+- **[Estado compartido](/es/docs/cookbook/shared-state)** — estrategias para
+  compartir entre múltiples tareas.
 - **[Propiedad compartida](/es/docs/cookbook/shared-ownership)** — `Shared`,
-  `Rc`, `Weak`.
+  `Weak`, `Heap`.
 - **[language/memory-model](/es/docs/language/memory-model)** — la base de
-  propiedad de la que la mutabilidad interior opta por apartarse.
+  propiedad de la que la mutabilidad interior prescinde explícitamente.

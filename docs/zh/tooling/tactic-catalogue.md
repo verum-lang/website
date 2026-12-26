@@ -4,7 +4,7 @@ title: 策略目录
 description: "Verum 文档：策略目录。"
 locale: "zh"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "87263d2c8927afd1"
+canonicalSha256: "ca204bf93fca29e7"
 slug: "/zh/docs/tooling/tactic-catalogue"
 ---
 
@@ -82,7 +82,7 @@ Verum 遵循 **LCF 原则**：只有一小块核心代码（即证明内核）�
 - LLM 生成的证明步骤（参见 **[LLM 策略协议](/zh/docs/tooling/llm-tactic)**）会经过内核重新检查；LLM 幻觉无法污染语料库。
 - 配置错误的自动化策略（例如 `auto` 返回了错误的项）会在边界处被拦截，而不会在证明提交后才酿成大祸。
 
-内核非常小巧（一套固定数量的推理规则——在 Verum 的 V0 接口中共有 18 条）。您在本页读到的一切都位于内核**之外**：策略、组合子、化简器、证明搜索。内核不关心是哪条策略生成了某个项；它只检查该项是否良构（well-formed）。正是这种分离使 Verum 的信任边界保持紧致。
+内核非常小巧（一套固定数量的推理规则——可移植原生 `proof_checker` 中有 17 条类型检查与转换规则，`verum audit --kernel-rules` 暴露 25 条经过审计的规则，`verum_kernel::proof_tree::KernelRule` 中共有 38 个类型化变体；请参阅 **[可信内核](/zh/docs/verification/trusted-kernel)**）。您在本页读到的一切都位于内核**之外**：策略、组合子、化简器、证明搜索。内核不关心是哪条策略生成了某个项；它只检查该项是否良构（well-formed）。正是这种分离使 Verum 的信任边界保持紧致。
 
 ---
 
@@ -187,8 +187,8 @@ if has_hypothesis(h) { intro } else { skip }
 恒失败策略。`orelse` 的单位元：`fail || t ≡ t`。在绝不允许静默退化为“什么都不做”的链式调用中，强迫用户提供一条成功的分支：
 
 ```verum
-first { specialised_tactic | fail }
-//      ^^^^^^^^^^^^^^^^^^   ^^^^
+first { specialised_tactic; fail }
+//      ^^^^^^^^^^^^^^^^^^  ^^^^
 //      必须关闭目标；不允许回退。
 ```
 
@@ -218,8 +218,10 @@ ring || nlinarith
 
 对列表执行首个成功选择。等价于嵌套的 `orelse`，但在三个及以上备选项时可读性更好。单元素形式会自动折叠：`first_of([t]) ≡ t`。
 
-```text
-first { refl | assumption | auto | smt }
+```verum
+first { refl; assumption; auto; smt }
+// 也支持带逗号的列表形式：
+first [ refl, assumption, auto, smt ]
 ```
 
 ### 控制类（Control） {#control}
@@ -451,20 +453,23 @@ unknown tactic 'X' — run `verum tactic list` for the full catalogue
 
 ## 标准库挂载树 {#standard-library-mount-tree}
 
-Verum 标准库在 `core.proof.tactics` 下提供了七个按主题划分的模块。每个模块导出 `tactic` 声明，将规范组合子封装为领域特定名称：
+Verum 标准库在 `core.proof.tactics` 下提供了八个按主题划分的模块。每个模块导出 `tactic` 声明，将规范组合子封装为领域特定名称：
 
 ```verum
 mount core.proof.tactics.basic;        // refl, assumption, trivial, exact, by_axiom
-mount core.proof.tactics.arithmetic;   // ring, omega, linarith, nlinarith, field, norm_num
-mount core.proof.tactics.logical;      // intro, split, left, right, witness, auto, smt, blast
-mount core.proof.tactics.structural;   // induction, destruct, case_analysis, cases
-mount core.proof.tactics.rewrite;      // rewrite, simp, unfold, fold, change
+mount core.proof.tactics.arithmetic;   // omega, linarith, nlinarith, ring, field, norm_num
+mount core.proof.tactics.logical;      // intro, intro_as, split, left, right, witness,
+                                       // auto, smt, blast, by_contradiction
+mount core.proof.tactics.structural;   // induction, destruct, destruct_as, case, cases,
+                                       // induction_on
+mount core.proof.tactics.rewrite;      // simp, simp_with, rewrite, rewrite_reverse,
+                                       // unfold, fold, change, symm, trans, congr
 mount core.proof.tactics.combinators;  // skip, fail, seq, orelse, repeat_n,
                                        // repeat_until_done, first_of, all_goals,
                                        // focus, try_tactic, solve, case_focus,
                                        // per_goal_split
 mount core.proof.tactics.forward;      // have, apply_with
-mount core.proof.tactics.meta;         // quote, unquote, goal_intro
+mount core.proof.tactics.meta;         // quote, unquote, goal_intro, hypotheses_intro
 ```
 
 使用通配符挂载可将整个策略库引入作用域：
@@ -484,7 +489,7 @@ mount core.proof.tactics.*;
 ```verum
 // 领域特定快捷方式：依次尝试 ring、linarith、auto。
 tactic algebra_try() {
-    first { ring | linarith | auto }
+    first { ring; linarith; auto }
 }
 
 // auto 的“要么解出要么失败”变体。

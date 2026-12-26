@@ -4,7 +4,7 @@ title: Bewährte Testpraktiken
 description: "Verum-Dokumentation: Bewährte Testpraktiken."
 locale: "de"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/de/docs/guides/testing-best-practices"
 ---
 
@@ -62,7 +62,7 @@ my_cog/
 
 `verum test` durchläuft `tests/*.vr` rekursiv. Jede Datei wird unabhängig geparst und
 kompiliert. Der Basisname der Datei wird in der Testausgabe zum Modul-Label:
-`tests/arith.vr` → `arith.test_name`.
+`tests/arith.vr` → `arith::test_name`.
 
 ### Tests benennen {#naming-tests}
 
@@ -132,12 +132,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 Nimmt die Funktion typisierte Parameter entgegen, die auf PBT-Generatoren abbilden
-(Bool, Int, Float, Text, verfeinertes Int)?
+(Bool, Int, verfeinertes Int, Float, Text, Maybe, Result, List, Ordering, Tupel)?
 ├── Ja
 │   ├── Lautet die Eigenschaft „für ALLE Eingaben in Domäne X gilt P“?  →  @property
 │   ├── Nur wenige spezifische Fälle?                                 →  @test_case (parametrisieren)
 │   └── Ein einzelner handverlesener Fall?                              →  @test
-└── Nein (zustandsverändernd, I/O-gebunden, async, Typ von PBT nicht unterstützt)
+└── Nein (zustandsverändernd, I/O-gebunden, async, benutzerdefinierter Typ von PBT nicht unterstützt)
     └── @test
 ```
 
@@ -150,13 +150,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// handverlesene Grenzfälle — @test_case (einer pro Zeile)
+// handverlesene Grenzfälle — @test_case nimmt skalare Literale (Int, Float, Bool, Text)
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // Überlauf bricht um (Wrap-around)
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 bricht auf Int.MIN um
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // zustandsverändernd, keine Parameter — einfaches @test
@@ -188,8 +188,13 @@ gültig sind**:
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// Gut — kodieren Sie die Einschränkung im Parametertyp, nicht im Rumpf.
-// Stage 2 wird `List<Int>{ it.len() > 0 }` nativ unterstützen.
+// Gut — konstruieren Sie eine nicht-leere Liste aus einem separaten Kopfelement
+// und einem Rest, damit jede erzeugte Eingabe gültig ist und `tail` frei auf [] shrinkt.
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 Im Zweifel führen Sie `verum test --filter your_prop` zweimal aus und schauen sich
@@ -233,12 +238,12 @@ fn char_count(s: Text, expected: Int) {
 Ausgabe:
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← Zeile mit zusammengesetztem Zeichen
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← Zeile mit zusammengesetztem Zeichen
 ```
 
 **Anti-Muster: eine `for`-Schleife innerhalb eines einzigen Tests:**
@@ -324,8 +329,8 @@ In `verum.toml`:
 
 ```toml
 [test]
-parallel     = true        # Standard: false (deterministische Reihenfolge)
-timeout_secs = 30          # 0 = kein Timeout pro Test
+parallel     = true        # Standard: true (für serielle Ausführung auf false setzen)
+timeout_secs = 60          # Standard: 60; 0 = kein Timeout pro Test
 ```
 
 CLI-Überschreibung für die Thread-Anzahl bei `parallel = true` (standardmäßig
@@ -337,10 +342,12 @@ verum test --test-threads 4    # auf 4 Worker begrenzen
 verum test --test-threads 1    # trotz [test].parallel serialisieren
 ```
 
-Parallele Tests sollten keinen globalen Zustand teilen. Falls Ihre dies doch tun, setzen Sie
-`parallel = false` *und* dokumentieren Sie warum in `verum.toml`. Der Standardwert ist
-genau deshalb seriell, damit „hat Parallelität das kaputtgemacht?“ als
-Debugging-Hypothese entfällt.
+Parallele Ausführung ist standardmäßig aktiviert (`parallel = true`), daher
+sollten Tests keinen veränderlichen globalen Zustand teilen. Hängt eine Suite
+von gemeinsamem externem Zustand ab, setzen Sie `parallel = false` in
+`verum.toml` (oder übergeben Sie `--test-threads 1`) und dokumentieren Sie
+warum, damit Nebenläufigkeit bei der Fehleranalyse sofort ausgeschlossen
+werden kann.
 
 ### Asynchrone Tests {#async-tests}
 
@@ -428,7 +435,7 @@ Sie unter **[Tooling → Testen (Abdeckung)](/de/docs/tooling/testing#coverage)*
 
 ### Was verfolgt werden sollte {#what-to-track}
 
-Sobald der Profilexport verfügbar ist, priorisieren Sie **Branch-Coverage** vor
+Bei der Bewertung der Testgründlichkeit priorisieren Sie **Branch-Coverage** vor
 reiner Line-Coverage: Ein `match`-Zweig mit einer einzigen Anweisung kann durch
 eine Eingabe abgedeckt sein und dennoch einen ungetesteten Zweig verbergen.
 Kombinieren Sie für verifikationsbewusste Projekte Zweigtests mit
@@ -456,13 +463,15 @@ Verfeinerungsverträgen und `@property`-Generatoren.
 ### Konventionen {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // Overhead pro Iteration amortisieren
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -605,7 +614,9 @@ Tests oben den Helfer, nicht Ihr System.
   20 Tests, die ein gemeinsam gemountetes Modul teilen, kompilieren schneller als 20 Dateien,
   von denen jede ihre eigene Kopie einbindet.
 - **`@property(runs = …)` pro Test, nicht projektweit.** Drehen Sie nur
-  die hoch, die davon profitieren; der Standardwert 100 ist schnell und für die meisten ausreichend.
+  die hoch, die davon profitieren; der Standardwert von 256 Fällen
+  (`[test].proptest_cases`) ist schnell und für die meisten Eigenschaften
+  ausreichend.
 
 ## Siehe auch {#see-also}
 

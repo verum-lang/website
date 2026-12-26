@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — усі �
 status: partial
 locale: "uk"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f4d3cc655e034a4e"
+canonicalSha256: "133b1ef06cf1ead6"
 slug: "/uk/docs/stdlib/collections"
 ---
 
@@ -1332,10 +1332,19 @@ fn main() -> Int {
 ### `LruCache<K, V>` {#lrucache}
 
 Вставка рівного ключа замінює його значення та повертає попереднє.
-`get` переміщує відповідний запис на позицію найбільш недавно використаного.
-`peek` залишає його позицію незмінною. Обидва методи повертають копію у власності та
-вимагають `V: Clone`. Ключі вимагають `Hash + Eq`. `remove` передає
-збережене значення викликачу, включно з афінними значеннями.
+`get(&mut self, key: &K) -> Maybe<V>` переміщує відповідний запис на
+позицію найбільш недавно використаного та повертає копію у власності
+(вимагаючи `V: Clone`).
+`get_mut(&mut self, @noescape key: &K) -> Maybe<&mut V>` так само позначає
+присутній ключ як найбільш недавно використаний і оновлює `hits()` /
+`misses()`, але запозичує збережене значення мутабельно на місці без
+вимоги `V: Clone` — це зручно для оновлень на місці або значень зі станом
+без `Clone` (зв’язування `@noescape` для ключа прив’язує повернене
+`&mut V` виключно до `&mut self`; завершіть запозичення перед мутацією
+кешу через `insert`, `remove` або `clear`).
+`peek` залишає позицію запису незмінною і повертає копію у власності
+(`V: Clone`). Ключі вимагають `Hash + Eq`. `remove` передає збережене
+значення викликачу, включно з афінними значеннями.
 
 ```verum
 mount core.collections.lru.LruCache;
@@ -1344,9 +1353,12 @@ fn main() -> Int {
     let mut cache: LruCache<Int, Int> = LruCache.new(2);
     cache.insert(10, 100);
     cache.insert(20, 200);
+    if let Maybe.Some(slot) = cache.get_mut(&10) {
+        *slot += 5;
+    }
     let value = cache.get(&10).unwrap_or(-1);
     cache.insert(30, 300);
-    if value == 100 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
+    if value == 105 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
         0
     } else { 1 }
 }

@@ -4,7 +4,7 @@ title: VS Code 拡張機能
 description: "Visual Studio Code 用 Verum 言語サポート — シンタックス、LSP、インレイヒント、デバッガー、プロファイルダッシュボード。"
 locale: "ja"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "47b634f3baa6017c"
+canonicalSha256: "f1e374f23bbb6881"
 slug: "/ja/docs/tooling/vscode-extension"
 ---
 
@@ -48,8 +48,8 @@ code --install-extension MaximSereda.verum-vscode
 拡張機能は次のいずれかで有効化されます：
 
 - `.vr` ファイルを開いたとき（`onLanguage:verum`）。
-- `verum.toml` または任意の `.vr` ファイルを含むワークスペースを開いたとき。
-- `type: verum` のデバッグセッションを開始したとき。
+- `type: verum` のデバッグセッションを開始または解決するとき（`onDebugResolve:verum`）。
+- Verum タスクを実行または解決するとき（`onTaskType:verum`）。
 
 有効化されると、拡張機能は次のコマンドを起動します：
 
@@ -73,19 +73,26 @@ ${verum.lsp.serverPath} lsp --transport stdio
 
 | コマンド | デフォルトのキーバインド | 効果 |
 |----------|--------------------------|------|
-| `Verum: Run Current File` | `Cmd+Shift+R` | エディターターミナルで `verum run <file>` を実行します。 |
-| `Verum: Run Test` | — | カーソル位置で `verum test <file> --filter <fn>` を実行します。 |
-| `Verum: Verify Function Contracts` | — | 関数全体の契約検証は言語サーバーでは公開されていません。コンパイラの証明ワークフローを使用してください。 |
-| `Verum: Show Escape Analysis` | — | カーソル位置の `&` シジルに対する CBGR エスケープ解析レポートを表示します。`editor.action.showHover` へ再ディスパッチされます。ホバーバブルにはすでに構造化 Markdown（Tier、可変性、エスケープ判定、昇格の可否）が含まれています。LSP コードアクション「View escape analysis details」から発行されます。 |
-| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` | 証明コメント付きで `&T` → `&checked T` へアップグレードするようサーバーに要求します。 |
-| `Verum: Add Runtime Check (Result<T, E>)` | — | エスケープ解析が失敗した場合に実行時フォールバックでラップします。 |
-| `Verum: Infer Refinement Type` | `Cmd+Alt+R` | カーソル位置のシンボルに対する篩型の提案をサーバーに要求します。 |
-| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` | カーソル位置の篩に対するワンショット SMT 検証を実行します。 |
-| `Verum: Profile Current File` | — | プロファイリングを実行し、結果をダッシュボードに表示します。 |
-| `Verum: Open Profile Dashboard` | — | エクスプローラーペインの Webview にフォーカスを移動します。 |
-| `Verum: Restart Language Server` | — | `verum lsp` を終了して再起動します。 |
-| `Verum: Show Language Server Status` | — | 現在の状態とクラッシュ回数を表示します。 |
-| `Verum: Format Document` | `Cmd+Shift+F` | LSP フォーマッターに委譲します。 |
+| `Verum: Run Current File` | `Cmd+Shift+R` / `Ctrl+Shift+R` | VS Code タスクとして `verum run <file>` を実行します（`verum.run.defaultArgs` が空でない場合は `-- <args>` を付加します）。 |
+| `Verum: Run Test` | — | カーソルが `fn` 宣言上にある場合は `verum test --filter <fn>` を、それ以外の場合はプロジェクト全体で `verum test` を実行します（`verum test` はプロジェクトテストを探索するため位置引数 `<file>` を取りません）。 |
+| `Verum: Show Architecture` | — | `verum/documentSnapshot` に裏付けられた `Verum Architecture` エクスプローラービューにフォーカスを移動します。 |
+| `Verum: Show Escape Analysis` | — | `editor.action.showHover` をディスパッチすることでカーソル位置の `&` シジルに対する CBGR エスケープ解析レポートを表示します（ホバーバブルが Tier、可変性、エスケープ判定、昇格の可否を描画します）。LSP コードアクション「View escape analysis details」から発行されます。 |
+| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` / `Ctrl+Alt+C` | 証明コメント付きで `&T` → `&checked T` へアップグレードするために `verum/promoteToChecked` をリクエストします。 |
+| `Verum: Show Quick Fixes` | — | エディターのクイックフィックスアクションをトリガーします（エスケープ解析による昇格が利用できない場合の実行時チェックフォールバックを含む）。 |
+| `Verum: Infer Refinement Type` | `Cmd+Alt+R` / `Ctrl+Alt+R` | カーソル位置のシンボルに対する `verum/inferRefinement` をリクエストします。 |
+| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` / `Ctrl+Alt+V` | カーソル位置の篩に対する明示的なワンショット検証のために `verum/validateRefinement` をリクエストします。 |
+| `Verum: Profile Current File` | — | アクティブなファイルに対して `verum/getProfile` をリクエストし、プロファイルダッシュボードを更新します。 |
+| `Verum: Open Profile Dashboard` | — | `Verum Profile` エクスプローラー Webview にフォーカスを移動します。 |
+| `Verum: Show CBGR Performance Profile` | — | アクティブなファイルのプロファイルから CBGR の内訳を表示します。 |
+| `Verum: Show Verification Timing Availability` | — | アクティブなファイルで関数ごとの検証タイミングデータが利用可能かどうかを報告します。 |
+| `Verum: Show Type Hierarchy` | — | カーソル位置のシンボルに対する LSP 型階層ビューを開きます。 |
+| `Verum: Find All References` | — | カーソル位置のシンボルに対する LSP 参照一覧ビューを開きます。 |
+| `Verum: Show Implementations` | — | カーソル位置のシンボルに対する LSP 実装一覧ビューを開きます。 |
+| `Verum: Restart Language Server` | — | `verum lsp` を停止して再起動します。 |
+| `Verum: Show Language Server Status` | — | *Verum Language Server* 出力チャンネルに現在のサーバー状態をログ出力します。 |
+| `Verum: Format Document` | `Cmd+Shift+F` | LSP フォーマッター経由で `editor.action.formatDocument` に委譲します。 |
+
+関数全体の契約検証（`verum.verifyFunction`）は言語サーバーでは公開されていません。関数全体の証明責務には CLI から `verum verify` を使用してください。
 
 言語インスペクションを支えるサポート対象の `verum/*` JSON-RPC メソッドは Studio と共有されており、サーバーはそれらを `LspService.build(...).custom_method(...)` 経由でルーティングします。ハンドラーの future が `Send` になるよう、SMT レイヤーは専用の `verum-smt-worker` OS スレッドの背後に分離されています。呼び出しパスの全体については[LSP → カスタム `verum/*` JSON-RPC メソッド — アーキテクチャ](/ja/docs/tooling/lsp#custom-verum-json-rpc-methods-architecture)を参照してください。
 
@@ -97,54 +104,49 @@ ${verum.lsp.serverPath} lsp --transport stdio
 
 | 設定 | デフォルト | 意味 |
 |------|------------|------|
-| `verum.lsp.enable` | `true` | マスタースイッチ。 |
-| `verum.lsp.serverPath` | `"verum"` | `verum` バイナリへのパス。 |
-| `verum.lsp.validationMode` | `"quick"` | `quick`（100 ms 期限）/ `thorough`（1 s）/ `complete`（設定されたタイムアウト）。 |
+| `verum.lsp.enable` | `true` | Verum 言語サーバーのマスタースイッチ。 |
+| `verum.lsp.serverPath` | `"verum"` | `verum` CLI 実行ファイルへのパス（`verum lsp --transport stdio`）。 |
+| `verum.lsp.validationMode` | `"quick"` | `quick`（100 ms 未満の期限）/ `thorough`（1 s 未満）/ `complete`（設定されたタイムアウトを使用）。 |
 | `verum.lsp.enableRefinementValidation` | `true` | 明示的なカーソル位置の篩検証を有効にします。標準のコンパイラ診断は独立したままです。 |
 | `verum.lsp.showCounterexamples` | `true` | 篩エラーに具体的な反例値（witness）を添付します。 |
-| `verum.lsp.showInlayHints` | `true` | 推論された型と CBGR Tier をインライン表示します。 |
-| `verum.lsp.diagnosticDelay` | `200` ms | 編集後にアーキテクチャビューを更新するためのデバウンス時間。 |
-| `verum.lsp.verificationEngine` | `"auto"` | ソルバー非依存の検証モード（`auto` / `fast` / `balanced` / `thorough` / `disabled`）。基盤となる検証エンジンはコンパイラ内部の実装です。 |
-| `verum.lsp.verificationTimeout` | `50` ms | ライブカーソル検証における検証義務あたりの検証タイムアウト（ビルド時のタイムアウトは別設定です。`verum.toml [verify] solver_timeout_ms` を参照してください）。 |
+| `verum.lsp.showInlayHints` | `true` | 推論された型と標準の LSP インレイヒントをインライン表示します。 |
+| `verum.lsp.diagnosticDelay` | `200` ms | 編集後に Architecture ビューを更新するまでのデバウンス時間（`0`〜`2000` ms）。 |
+| `verum.lsp.smtTimeout` | `50` ms | `verum lsp` に転送されるライブカーソル検証の検証義務ごとの検証タイムアウト（`10`〜`1000` ms。ビルド時のタイムアウトは別設定です。`verum.toml [verify] solver_timeout_ms` を参照してください）。 |
 | `verum.lsp.cacheValidationResults` | `true` | ソース内容、位置、モード、設定ごとにカーソル結果をキャッシュします。 |
-| `verum.lsp.cacheTtlSeconds` | `300` | キャッシュエントリの TTL。サーバーは `workspace/didChangeConfiguration` 時に容量と TTL を再起動なしでホットスワップします。 |
-| `verum.lsp.cacheMaxEntries` | `1000` | キャッシュ容量。縮小時には最も古いエントリが削除されます。 |
-| `verum.lsp.maxCounterexampleTraces` | `5` | 反例に添付される実行トレースステップの最大数。 |
-| `verum.lsp.trace.server` | `"off"` | `messages` / `verbose` を設定すると LSP トラフィックが出力チャンネルにダンプされます。 |
+| `verum.lsp.cacheTtlSeconds` | `300` | キャッシュエントリの TTL（`60`〜`3600` s）。サーバーは `workspace/didChangeConfiguration` 時に容量と TTL を再起動なしでホットスワップします。 |
+| `verum.lsp.cacheMaxEntries` | `1000` | キャッシュ容量（`100`〜`10000`）。縮小時には最も古いエントリが削除されます。 |
+| `verum.lsp.maxCounterexampleTraces` | `5` | 反例に添付される実行トレースステップの最大数（`1`〜`20`）。 |
+| `verum.lsp.showBreakingFixes` | `true` | 既存の呼び出し元を壊す可能性のあるクイックフィックスを含めます。 |
+| `verum.lsp.trace.server` | `"off"` | `off` / `messages` / `verbose` を設定すると LSP トラフィックが出力チャンネルにダンプされます。 |
+
+:::note{title="拡張機能の設定と LSP サーバーの初期化オプション"}
+`verum lsp` は、LSP の `initializationOptions` および `workspace/didChangeConfiguration` において追加のサーバー側キー — `verificationEngine`（`"auto"` / `"fast"` / `"balanced"` / `"thorough"` / `"disabled"`）、`verificationTimeout`（`smtTimeout` を別名として受理）、`lint.{enabled, profile, binary}`、および `fmt.{enabled, binary}`（[LSP → 設定](/ja/docs/tooling/lsp#configuration)を参照） — を受け付けます。現在の VS Code 拡張機能スキーマでは上記の `verum.lsp.smtTimeout` のみを宣言しており、`verum.lsp.verificationEngine`、`verum.lsp.verificationTimeout`、`verum.lint.*`、`verum.fmt.*` の各設定は宣言していません。VS Code 内では、これらのサーバー側設定は `verum lsp` のデフォルト値（`verificationEngine: "auto"`、`lint.enabled: true`、`fmt.enabled: true`）のまま動作します。
+:::
 
 ### CBGR {#cbgr}
 
 | 設定 | デフォルト | 意味 |
 |------|------------|------|
-| `verum.cbgr.enableProfiling` | `false` | 参照外しごとの CBGR プロファイリングを有効にします（目標：チェックあたり `< 15 ns`）。 |
-| `verum.cbgr.showOptimizationHints` | `false` | すべての `&` 参照にオプトインのインレイヒントを表示します — コンパクトなバッジ（昇格可能は `0ns`、CBGR Tier 0 は `~1.5ns`、`&checked` / `&unsafe` には表示なし）。型位置（`fn f(p: &T)`）ではスキップされます。デフォルトではオフであり、必要に応じてホバーバブルがすでにこの情報を表示します。 |
+| `verum.cbgr.enableProfiling` | `false` | 言語サーバーからの詳細な CBGR 推定値を有効にします（目標：チェックあたり `< 15 ns`）。 |
+| `verum.cbgr.showOptimizationHints` | `false` | `&checked T` への昇格を提案するオプトインのインレイヒントをすべての `&` 参照に表示します。デフォルトではオフであり、必要に応じてホバーバブルがすでにこの情報を表示します。 |
 
 ### 検証 {#verification}
 
 | 設定 | デフォルト | 意味 |
 |------|------------|------|
 | `verum.verification.showCostWarnings` | `true` | 単一の検証義務が低速しきい値を超えた場合に警告します。 |
-| `verum.verification.slowThresholdMs` | `5000` | 低速検証とみなすしきい値。 |
+| `verum.verification.slowThresholdMs` | `5000` | 低速検証とみなすしきい値（`100`〜`60000` ms）。 |
 
-### Lint とフォーマットの統合 {#lint-and-formatting-integration}
-
-| 設定 | デフォルト | 意味 |
-|------|------------|------|
-| `verum.lint.enabled` | `true` | 保存済みバッファーに対する診断の公開時に `verum lint` を実行します。 |
-| `verum.lint.profile` | `null` | `verum lint` に転送される任意の `--profile NAME`。 |
-| `verum.lint.binary` | `null` | Lint に使用する `verum` バイナリへのパス（`null` の場合は `PATH` から解決されます）。 |
-| `verum.fmt.enabled` | `true` | `textDocument/formatting` の基準実装として `verum fmt` を使用します（`false` の場合は LSP 内蔵フォーマッターにフォールバックします）。 |
-| `verum.fmt.binary` | `null` | フォーマットに使用する `verum` バイナリへのパス（`null` の場合は `PATH` から解決されます）。 |
-
-### コードレンズ / フォーマット / デバッグ {#code-lens-formatting-debug}
+### コードレンズ、実行、フォーマット、デバッグ {#code-lens-run-formatting-and-debug}
 
 | 設定 | デフォルト | 意味 |
 |------|------------|------|
 | `verum.codeLens.enable` | `true` | すべてのコードレンズのオン / オフ。 |
 | `verum.codeLens.showRunButton` | `true` | `fn main` の上に「▶ Run」を表示します。 |
 | `verum.codeLens.showTestButton` | `true` | `@test fn` の上に「▶ Test」を表示します。 |
-| `verum.codeLens.showReferences` | `true` | すべてのトップレベルシンボルの上に参照数を表示します。 |
-| `verum.formatting.enable` | `true` | 保存時にフォーマットを実行します。 |
+| `verum.codeLens.showReferences` | `true` | トップレベルシンボルの上に参照数を表示します。 |
+| `verum.run.defaultArgs` | `[]` | `Verum: Run Current File` によって `--` の後に渡されるデフォルトのコマンドライン引数。 |
+| `verum.formatting.enable` | `true` | Verum 言語サーバー経由でのフォーマットを有効にします（保存時フォーマットには `editor.formatOnSave` を使用してください）。 |
 | `verum.semanticHighlighting.enable` | `true` | TextMate に加えて LSP セマンティックトークンを使用します。 |
 | `verum.debug.defaultTier` | `"interpreter"` | `interpreter`（VBC（Verum バイトコード）、完全なステップ実行 / ブレークポイント対応）または `aot`（LLVM、制限付き）。 |
 | `verum.debug.dapServerPath` | `""` | DAP サーバーのパスを上書きします。空の場合は `verum.lsp.serverPath` にフォールバックします。 |
@@ -218,7 +220,7 @@ ${verum.lsp.serverPath} lsp --transport stdio
 }
 ```
 
-`$verum` 問題マッチャーは `error[V####]: …` / `--> file.vr:L:C` 出力を解析し、問題パネルに診断として表示します。
+`$verum` 問題マッチャーは、`(error|warning|info)[A-Z\d+]: …` に続いて `--> file.vr:L:C` が現れる角括弧形式の診断ヘッダにマッチします。現在の Verum CLI は診断コードを山括弧（例: `error<E400>: …`）でフォーマットするため、タスク出力のマッチングでは角括弧の行のみが捕捉されます。CLI エラーへ直接ジャンプするには、問題パネルのライブ LSP 診断、または拡張機能のクリック可能なターミナルリンク（`file.vr:L:C`）を使用してください。
 
 ## トラブルシューティング {#troubleshooting}
 
@@ -230,9 +232,9 @@ LSP サーバーの起動に失敗しています。実際の stderr 出力を�
 - 使用している `verum` のバージョンがファイル内の文法に対して古すぎる — [GitHub Releases](https://github.com/verum-lang/verum/releases) からバイナリを再ダウンロードし、`/usr/local/bin/verum` を置き換えてください。
 - 企業 VPN が証明書を書き換えている — 無関係です。LSP は stdio を使用します。
 
-### `verum.lsp.verificationEngine` を `fast` または `disabled` に設定すると複雑な篩型がスキップされる {#verum-lsp-verificationengine-set-to-fast-or-disabled-skips-complex-refinements}
+### カーソル位置の篩検証が `unknown` を返す、または複雑な篩型をスキップする {#cursor-refinement-validation-returns-unknown-or-skips-complex-refinements}
 
-これは仕様どおりの動作です — `fast` は対話時のレイテンシを抑えるために縮小された検証予算を使用し、`disabled` はカーソル位置の篩型クエリを無効化します（`unknown` を返します）。日常的な篩型チェックには `auto` または `balanced` を使用し、より高度な検証義務を積極的に証明する際は `thorough` を使用してください。[検証 / SMT ルーティング](/ja/docs/verification/smt-routing)を参照してください。
+ライブカーソル検証が複雑な篩型に対して `unknown` を返す場合は、`verum.lsp.validationMode` を `"quick"`（100 ms 未満）から `"thorough"`（1 s 未満）または `"complete"` に引き上げ、`verum.lsp.smtTimeout`（デフォルト `50` ms、最大 `1000` ms）を増やしてください。`verificationEngine` を直接設定するカスタム LSP クライアントでは、`"fast"` が縮小された予算を使用し、`"disabled"` がワーカークエリを無効にする（常に `unknown` を返す）点に注意してください。完全なソルバー予算を使用するには、CLI から `verum verify` を実行してください。[検証 / SMT ルーティング](/ja/docs/verification/smt-routing)を参照してください。
 
 ### 入力中に `@verify(formal)` の検証義務がタイムアウトする {#verify-formal-obligations-time-out-while-typing}
 
@@ -240,7 +242,7 @@ LSP サーバーの起動に失敗しています。実際の stderr 出力を�
 
 ### "Cannot promote: escape analysis could not prove safety" {#cannot-promote-escape-analysis-could-not-prove-safety}
 
-`Verum: Promote to &checked Reference` は、CBGR 参照をゼロコスト Tier にアップグレードするようコンパイラに要求します。エスケープ解析で参照がスタックローカルであることを証明できない場合、昇格は拒否されます。代わりに、参照外しを失敗可能な結果でラップする `Verum: Add Runtime Check (Result<T, E>)` を使用してください。
+`Verum: Promote to &checked Reference` は、CBGR 参照をゼロコスト Tier にアップグレードするようコンパイラに要求します。エスケープ解析で参照がスタックローカルであることを証明できない場合、昇格は拒否されます。代わりに、その参照に対して実行時チェックフォールバックが提示されている場合は `Verum: Show Quick Fixes` を使用して挿入してください。
 
 ## 関連項目 {#see-also}
 

@@ -2,7 +2,7 @@
 sidebar_position: 7
 locale: "de"
 canonicalId: "stdlib/cache"
-canonicalSha256: "b4b1452954d3c45e"
+canonicalSha256: "95544922af5a7715"
 slug: "/de/docs/stdlib/cache"
 title: "cache"
 description: "Backend-unabhängiges Cache-Subsystem — CacheBackend-Protokoll, CacheValue- und CacheTtl-Modelle, typisierte asynchrone Hilfsfunktionen und RedisCacheAdapter über core.redis."
@@ -121,8 +121,8 @@ Ganzzahl-Nutzlasten weisen nichtpositive Ablaufzeiten zurück:
 
 ## Fehlertaxonomie {#error-taxonomy}
 
-`CacheError` implementiert `Display` und `Debug` (es implementiert weder
-`PartialEq` noch `Eq`):
+`CacheError` implementiert `Display`, `Debug`, `PartialEq` und `Eq`
+(strukturelle Gleichheit über Varianten und Nutzlasten hinweg):
 
 | Variante | Felder / Nutzlast | Bedeutung |
 | --- | --- | --- |

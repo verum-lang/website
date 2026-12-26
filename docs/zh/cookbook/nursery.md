@@ -3,7 +3,7 @@ title: 使用 nursery 的结构化并发
 description: 将子任务分组，在块结束时汇合它们，并恢复带类型的失败。
 locale: "zh"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "a0db337f54fd4326"
+canonicalSha256: "c0fdc5b6140660f5"
 slug: "/zh/docs/cookbook/nursery"
 ---
 
@@ -101,6 +101,11 @@ let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 `Supervisor` 是一个在代码树中暂无实现者的**协议**；`SupervisorHandle` 才是具体的实现类型。子任务的启动函数是传给 `supervise` 的参数，而不是其规格中的字段——`ChildSpec` 仅携带策略配置：`name`、`restart`、`shutdown_timeout_ms`、`max_restarts`、`restart_window_secs`、`priority`。
 
 ```verum
+mount core.context.standard.Logger;
+mount core.runtime.supervisor.{
+    ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
+};
+
 async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 

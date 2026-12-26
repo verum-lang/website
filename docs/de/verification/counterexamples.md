@@ -4,7 +4,7 @@ title: Gegenbeispiele
 description: "Verum-Dokumentation: Gegenbeispiele."
 locale: "de"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "76b8e2785694fa44"
+canonicalSha256: "4495b3ac34eb2716"
 slug: "/de/docs/verification/counterexamples"
 ---
 
@@ -25,17 +25,15 @@ Solver-Modellausschriften.
 
 ## 1. Wann ein Gegenbeispiel ausgegeben wird {#1-when-a-counterexample-is-emitted}
 
-Jede dieser Strategien erzeugt bei einem Fehlschlag Gegenbeispiele:
-
-| Strategie    | Gibt bei Fehlschlag ein Gegenbeispiel aus?                               |
-|--------------|--------------------------------------------------------------------------|
-| `Runtime`    | Nein — Laufzeit-Assertion bricht direkt mit dem verletzenden Wert ab.    |
-| `Static`     | Ja — Build-Fehler mit Gegenbeispiel.                                     |
-| `Formal`     | Ja — Build-Fehler mit Gegenbeispiel.                                     |
-| `Fast`       | Ja — aber die Minimierung wird übersprungen (geringe Build-Zeiten).      |
-| `Thorough`   | Ja — mit Minimierung und Durchlauf zur Hypothesenreduktion.              |
-| `Certified`  | Ja — mit Minimierung und Hinweis, welche Backends übereinstimmten.       |
-| `Synthesize` | Der Synthesizer liefert keinen Kandidaten; ein „Gegenbeispiel“ ist eine Klasse von Eingaben, für die kein geschlossener Rumpf existiert. |
+| Strategie | Gibt bei Fehlschlag ein Solver-Gegenbeispiel aus? |
+|---|---|
+| `runtime` | Nein — Laufzeit-Assertions brechen während der Ausführung direkt mit dem verletzenden Wert ab. |
+| `static` | Kein SMT-Modell — syntaktische/Datenfluss-Diagnosen werden ohne Aufruf des Solvers gemeldet. |
+| `fast` / `complexity_typed` / `formal` | Ja — liefert der Solver für das negierte Ziel `sat`, meldet `verum verify` das extrahierte Gegenbeispiel. |
+| `proof` | Kein SMT-Modell, sofern keine Taktik an SMT delegiert; Taktikfehlschläge melden die fehlgeschlagene Taktik und das Restziel. |
+| `thorough` / `reliable` / `certified` | Ja — meldet bei `sat` das extrahierte Gegenbeispiel (und kennzeichnet eventuelle Widersprüche bei der Kreuzvalidierung). |
+| `coherent_static` / `coherent_runtime` / `coherent` | Ja bei SMT-entlasteten α-Verpflichtungen; ε-Monitor- / Kohärenzfehlschläge melden ihre eigene Kohärenzdiagnose. |
+| `synthesize` | Kein Gegenbeispielmodell; die Synthese meldet, wenn kein Kandidatenrumpf die Spezifikation erfüllt. |
 
 Verpflichtungen, die `unknown` liefern (Solver hat das Zeitlimit oder sein
 Ressourcenlimit erreicht), erzeugen KEINE Gegenbeispiele — der Solver konnte
@@ -47,116 +45,79 @@ unterscheidet.
 
 ## 2. Aufbau eines Gegenbeispiels {#2-anatomy-of-a-counterexample}
 
-Ein vollständiges Gegenbeispiel (mit `--counterexample=full`) enthält:
+Stößt `verum verify` auf eine falsifizierbare Vertrags- oder
+Sicherheitsverpflichtung, rendert es das extrahierte Modell über
+`CounterExample::format_with_suggestions`:
 
 ```text
-error<E500>: contract violation — ensures clause failed
-  --> core/math/arith.vr:42:5
-   |
-40 | fn safe_div(a: Int, b: Int) -> Int
-41 |     requires b != 0
-42 |     ensures result == a / b
-   |     ^^^^^^^^^^^^^^^^^^^^^^^ this ensures clause is falsifiable
-43 | {
-44 |     a / b
-45 | }
-   |
-
 Counterexample:
-    a = -3
-    b = 2
-    result = -1   (expected: -2 for floor division, got -1 for truncation)
+  b = 0
 
-Contradiction:
-    a / b computes via truncation: -3 / 2 == -1
-    The ensures clause reads a / b symbolically as floor: -3 / 2 == -2
-    The two disagree at negative dividends.
+Violates: divisor is non-zero (division by zero)
 
-Source chain:
-    - `result == a / b`   at line 42:13 (ensures clause)
-    - body evaluates `a / b` via Int.div(a, b)  at line 44
-    - Int.div is truncating; floor_div available as separate intrinsic
-
-Suggested fixes:
-  1. Use `a.floor_div(b)` if you meant floor division.
-  2. Weaken the ensures to `a / b == result && (a < 0 && b > 0 ⇒ result * b >= a)`.
-  3. Extract a pure helper that models truncation correctly, so it
-     reflects.
-
-help: run `verum verify --counterexample=minimal core/math/arith.vr`
-      for the single-page version without source-chain detail.
+Suggestions:
+  • Add precondition: requires b != 0
 ```
 
-Die vier Felder (Belegungen freier Variablen, Widerspruch, Quellkette,
-Korrekturvorschläge) werden der Reihe nach von separaten Pipeline-Stufen
-erzeugt; siehe §4 für den Implementierungspfad.
+Jedes gerenderte Gegenbeispiel besteht aus bis zu drei Blöcken:
+
+1. **Variablenbelegungen** (`Counterexample:`) — sortierte Paare `name = value`,
+   die aus dem Solver-Modell extrahiert wurden (entfällt, wenn die verletzte
+   Verpflichtung nur Konstanten enthält).
+2. **Verletzte Nebenbedingung** (`Violates:`) — der Verpflichtungstext, den das
+   Modell falsifiziert.
+3. **Vorschläge** (`Suggestions:`) — optionale Korrekturvorschläge in klarer
+   Sprache, abgeleitet aus der verletzten Nebenbedingung und den Belegungen.
 
 ---
 
-## 3. Modi {#3-modes}
+## 3. CLI- und JSON-Berichterstattung {#3-cli-and-json-reporting}
 
-### 3.1 `none` {#3-1-none}
+`verum verify` gibt Gegenbeispiele bei einem Fehlschlag direkt im
+Terminalbericht aus (mit Exit-Code `105`). Um dieselben Ergebnisse als
+maschinenlesbares JSON für CI-Dashboards oder Editor-Integrationen zu erfassen,
+übergeben Sie beim Verifizieren einer Datei `--export <PATH>`:
 
-Unterdrückt die Ausgabe von Gegenbeispielen; emittiert weiterhin den Fehler.
-Für CI-Pipelines verwenden, in denen Artefakte getrennt gesammelt werden.
-
-### 3.2 `minimal` (Standard in `Fast`) {#3-2-minimal-default-in-fast}
-
-Nur die Belegungen freier Variablen. Ein oder zwei Zeilen pro Variable:
-
-```text
-Counterexample:
-    a = -3, b = 2, result = -1
+```bash
+verum verify src/arith.vr --function quotient --export report.json
 ```
 
-### 3.3 `standard` (Standard in `Static`, `Formal`) {#3-3-standard-default-in-static-formal}
-
-Belegungen freier Variablen + eine einzeilige Widerspruchsaussage. Keine
-Quellkette, keine Korrekturvorschläge.
-
-### 3.4 `full` (Standard in `Thorough`, `Certified`) {#3-4-full-default-in-thorough-certified}
-
-Alle vier Felder wie in §2 gezeigt.
-
-### 3.5 `json` {#3-5-json}
-
-Maschinenlesbar. Die Struktur ist über Versionen hinweg stabil
-(schemaversioniert). Nützlich für IDE-Integrationen und CI-Dashboards.
+Jeder fehlgeschlagene Eintrag in `results[]` trägt das gerenderte Modell in
+seinem Textfeld `counterexample`:
 
 ```json
 {
-  "schema_version": 1,
-  "file": "core/math/arith.vr",
-  "span": { "start": { "line": 42, "col": 5 }, "end": { "line": 42, "col": 28 } },
-  "clause": "ensures",
-  "assignments": [
-    { "name": "a", "value": -3, "type": "Int" },
-    { "name": "b", "value": 2, "type": "Int" },
-    { "name": "result", "value": -1, "type": "Int" }
-  ],
-  "contradiction": "a / b computes via truncation; ensures reads a / b as floor division",
-  "source_chain": [
-    { "file": "core/math/arith.vr", "line": 42, "col": 13, "reason": "ensures clause body" },
-    { "file": "core/math/arith.vr", "line": 44, "col": 5,  "reason": "body evaluates via Int.div" }
-  ],
-  "suggested_fixes": [ "use .floor_div", "weaken ensures", "extract a pure helper" ]
+  "function": "quotient",
+  "status": "failed",
+  "counterexample": "Counterexample:\n  b = 0\n\nViolates: divisor is non-zero (division by zero)\n"
 }
 ```
+
+Ein Eintrag mit `inconclusive` oder `timeout` enthält kein Gegenbeispiel, da
+der Solver kein falsifizierendes Modell erzeugt hat. Siehe
+[CLI-Arbeitsablauf](./cli-workflow.md) für das vollständige `--export`-Berichtsschema.
+
+Auf der Rust-Bibliotheksebene (`verum_smt::counterexample`) können Aufrufer die
+strukturierten Felder direkt auf `CounterExample` inspizieren
+(`assignments: Map<Text, CounterExampleValue>`, `description: Text`,
+`violated_constraint: Text`) und Laufzeitsicherheits-Verletzungen über
+`FailureCategory::meta()` klassifizieren.
 
 ---
 
 ## 4. Extraktions-Pipeline {#4-extraction-pipeline}
 
-Ein Gegenbeispiel wird in drei Schritten aufgebaut. Alles in diesem Abschnitt
-liegt in `verum_smt::counterexample`.
+Ein Gegenbeispiel wird in fünf Stufen innerhalb von
+`verum_smt::counterexample` aufgebaut.
 
-### 4.1 Schritte 1 und 2 — Modellextraktion und Benennung {#4-1-steps-1-and-2-model-extraction-and-naming}
+### 4.1 Modellextraktion und Benennung {#4-1-model-extraction-and-naming}
 
 Wenn die SMT-Schicht `sat` zurückgibt, nimmt `CounterExampleExtractor::new` das
 Modell des Solvers entgegen, und `extract(var_names, constraint)` durchläuft es
 einmalig, behält diejenigen Konstanten, deren Deklarationsname zu einer der
 angeforderten Variablen passt, und konvertiert jede Interpretation in ein
-`CounterExampleValue` (`Int`, `Bool`, `Float`, `Text`, Arrays).
+`CounterExampleValue` (`Int`, `Bool`, `Float`, `Text`, `Array`, `Record` oder
+`Unknown`).
 
 Extraktion und Benennung sind DERSELBE Durchlauf, nicht zwei getrennte:
 `extract_value` findet eine Konstante ÜBER IHREN VERUM-NAMEN in den
@@ -166,7 +127,7 @@ zurückübersetzt werden müsste.
 Implementierung: `verum_smt::counterexample::CounterExampleExtractor` —
 `new(&model)` gefolgt von `extract(&var_names, constraint)`.
 
-### 4.2 Schritt 3 — Die Widerspruchszeile {#4-2-step-3-the-contradiction-line}
+### 4.2 Formatierung der Beschreibung {#4-2-description-formatting}
 
 `CounterExample::new` leitet seine `description` aus den Belegungen und der
 verletzten Nebenbedingung ab: Eine leere Belegungszuordnung ergibt
@@ -179,17 +140,18 @@ Interpretation des Ziels.
 Implementierung: `CounterExample::new` (dessen privates `generate_description`);
 für den Benutzer aufbereitet durch `CounterExample::format_with_suggestions`.
 
-### 4.4 Stufe 4 — Minimierung {#4-4-stage-4-minimization}
+### 4.3 Minimierung {#4-3-minimization}
 
 Verum wendet die Minimierung in zwei Phasen an — eine rein syntaktische, eine
 solver-gestützte:
 
-**Phase 4a: syntaktische Minimierung** (immer angewendet). Reiner Durchlauf
-ohne Rückrufe, der jede Belegung verwirft, deren Variablenname nicht in der
-verletzten Nebenbedingungs-Zeichenkette vorkommt. SMT-Solver melden häufig
-Hilfsprädikat-Konstanten, die der Benutzer nie geschrieben hat; der syntaktische
-Durchlauf entfernt diese, sodass das Gegenbeispiel nur die Variablen nennt, von
-denen die Verletzung tatsächlich abhängt.
+**Phase 1: syntaktische Minimierung** (immer angewendet). Reiner Durchlauf
+ohne Rückrufe (`CounterExample::minimize_syntactic`), der jede Belegung verwirft,
+deren Variablenname nicht in der verletzten Nebenbedingungs-Zeichenkette
+vorkommt. SMT-Solver melden häufig Hilfsprädikat-Konstanten, die der Benutzer
+nie geschrieben hat; der syntaktische Durchlauf entfernt diese, sodass das
+Gegenbeispiel nur die Variablen nennt, von denen die Verletzung tatsächlich
+abhängt.
 
 Wortgrenzen-Abgleich: `x` wird nur behalten, wenn die Nebenbedingung `x` als
 ganzes Bezeichner-Token enthält — ein Teilstring-Treffer in `xyz` zählt NICHT.
@@ -197,13 +159,14 @@ Das hält den Pruner bei falsch-negativen Fällen konservativ (Falsch-Positive
 sind billig — wir behalten eine ungenutzte Variable; Falsch-Negative sind Bugs —
 wir würden eine relevante verbergen).
 
-**Phase 4b: Delta-Debugging-Minimierung**
+**Phase 2: Delta-Debugging-Minimierung**
 (`CounterExampleMinimizer::minimize`, erreicht über
 `CounterExampleAnalyzer::minimize`). Sie nimmt ein vom Aufrufer bereitgestelltes
 `is_failing`-Prädikat entgegen und lässt Belegungen einzeln weg, wobei eine
 Variable nur behalten wird, wenn ihr Entfernen dazu führt, dass die
 Verpflichtung nicht mehr fehlschlägt. Im Prädikat findet das erneute Lösen
-statt, sodass die Kosten beim Aufrufer statt in diesem Durchlauf liegen.
+statt, sodass sowohl die Kosten als auch jedes Abfrage-Timeout beim Aufrufer
+liegen und nicht bei `CounterExampleMinimizer` selbst.
 
 Pipeline-Komposition: `extract → minimize_syntactic → minimize`. Der syntaktische
 Durchlauf verkleinert den Eingabebereich für den Delta-Debugging-Durchlauf; ein
@@ -213,9 +176,10 @@ aus (ohne Kosten für erneutes Lösen).
 Die Reduktionen arbeiten pro BELEGUNG (eine Variable weglassen und erneut
 testen). Eine Werteverengung innerhalb einer Variablen — binäre Suche einer
 Ganzzahl Richtung null, Verkleinern einer `List<T>` Element für Element — ist
-nicht implementiert, ebenso wenig wie ein Timeout für den Durchlauf.
+nicht implementiert, ebenso wenig wie ein separates eingebautes Timeout für den
+Minimierungsdurchlauf.
 
-### 4.5 Schritt 4 — Vorschläge {#4-5-step-4-suggestions}
+### 4.4 Vorschläge {#4-4-suggestions}
 
 `verum_smt::counterexample::generate_suggestions(counterexample, constraint)`
 liest den NEBENBEDINGUNGSTEXT und die Belegungen und gibt Hinweise in klarer
@@ -236,7 +200,7 @@ Die Regelbasis ist eine feste `if`-Kette über der
 Nebenbedingungs-Zeichenkette, keine Plugin-Schnittstelle und nicht
 AST-gesteuert; es gibt kein erweiterbares Regelmodul.
 
-### 4.6 Klassifikation nach Fehlerkategorien {#4-6-failure-category-classification}
+### 4.5 Klassifikation nach Fehlerkategorien {#4-5-failure-category-classification}
 
 Jedes Gegenbeispiel trägt ein strukturiertes `FailureCategory`-Tag, das den
 Fehlermodus der Laufzeitsicherheit klassifiziert. Die Kategorie steuert das
@@ -343,7 +307,7 @@ fehlschlägt, führt die Diagnose die Framework-Abhängigkeit auf:
 ```text
 error<E500>: theorem proof failed
     bridge_to_n_7
-    proof required framework axiom: baez_dolan_hda::aut_o_is_g2
+    proof required framework axiom: baez_dolan.aut_o_is_g2
 
   note: the framework axiom itself was trusted;
         the failure is in the non-axiom portion of the proof.
@@ -365,7 +329,7 @@ Diagnosen:
 |--------------------------------------|----------------------------------------------------------------|
 | Timeout                              | `--timeout 120` (oder Strategie `Thorough`).                   |
 | Explosion nichtlinearer Arithmetik   | Auf `--solver portfolio` oder `--mode thorough` wechseln oder manuell zerlegen. |
-| Unbeschränkte Quantoren-Instanziierung | `@trigger` hinzufügen, um dem Solver bei der Musterauswahl zu helfen. |
+| Unbeschränkte Quantoren-Instanziierung | Quantoren-Domäne begrenzen (`forall i in 0..n`), Ausdrücke in reine reflektierte Hilfsfunktionen kapseln, damit die automatische Musterextraktion nicht-interpretierte Köpfe liefert, oder manuell mit `have`-Schritten zerlegen. |
 | Prädikat nie reflektiert             | Reflektionswarnungen prüfen — ein übersprungener Eintrag nennt das Blatt. |
 | Theoriekombination an harter Grenze  | Die Strategie `Certified` verwenden, um beide Backends gegeneinander antreten zu lassen. |
 
@@ -411,15 +375,18 @@ Implementierung: `verum_cli::commands::verify::execute_interactive`.
 - **Keine Tests.** Das Ausführen der Funktion mit dem Gegenbeispielwert kann
   abstürzen oder auch nicht; das Gegenbeispiel ist ein logisches Gegenbeispiel
   zur *Spezifikation*, nicht notwendigerweise ein Laufzeitabsturz.
-- **Nicht garantiert minimal.** Die Minimierung ist zeitlich begrenzt (Standard
-  30s). Bei großen Verpflichtungen lässt sich die gemeldete Instanz
-  möglicherweise weiter reduzieren.
+- **Nicht garantiert minimal.** Die syntaktische Minimierung verwirft nur
+  unreferenzierte Variablen, und Delta-Debugging pro Belegung schrumpft
+  einzelne Skalar- oder Listenwerte nicht Richtung null (wobei ein erneutes
+  Lösen durch das `--timeout` des Aufrufers begrenzt ist). Bei großen
+  Verpflichtungen lassen sich gemeldete Werte möglicherweise weiter reduzieren.
 - **Kein Beweis für `P(x)` für alle anderen `x`.** Ein Gegenbeispiel beweist
   `¬∀ P`, d. h., es existiert ein Falsifikator. Es besagt NICHT, dass „fast alle
   Eingaben falsifizieren“.
 - **Nicht stabil über Solver-Versionen hinweg.** Verschiedene Solver-Adapter
-  können für dieselbe unsat-Anfrage unterschiedliche Modelle wählen; das
-  gemeldete Gegenbeispiel ist dasjenige, das im Portfolio-Wettlauf zuerst kam.
+  können für dieselbe falsifizierbare (`sat`) Anfrage unterschiedliche Modelle
+  wählen; das gemeldete Gegenbeispiel ist dasjenige, das im Portfolio-Wettlauf
+  zuerst kam.
 
 ---
 
@@ -430,7 +397,7 @@ Implementierung: `verum_cli::commands::verify::execute_interactive`.
 - **Diffing von Gegenbeispielen**: Wenn ein Beweis zu scheitern beginnt, das
   neue Gegenbeispiel gegen das zuletzt bekannte gültige vergleichen.
 - **Gegenbeispiel-Replay**: Das Gegenbeispiel als Property-Test-Seed behandeln;
-  in `cargo run` / `verum run` einspeisen, um die konkrete Maschine zu
+  in `verum run` einspeisen, um die konkrete Maschine zu
   erproben.
 - **Gegenbeispiele für quantorenlastige Ziele**: Verbesserte
   Skolemisierungs-Berichterstattung, sodass „exists x“-Fehlschläge die

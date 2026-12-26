@@ -4,7 +4,7 @@ title: Автогенератор статей
 description: "Документация Verum: автогенератор статей."
 locale: "ru"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "61ccad16b17c32cf"
+canonicalSha256: "f701dc7fbabbc1d5"
 slug: "/ru/docs/tooling/auto-paper"
 ---
 
@@ -237,4 +237,4 @@ verum doc-render graph  --format dot   --public | dot -Tsvg -opaper/figs/citatio
 - **[Каталог тактик](/ru/docs/tooling/tactic-catalogue)** — справочник комбинаторов тактик, используемых внутри тел доказательств (рендерер по умолчанию выводит шаги доказательства как обычные элементы кода).
 - **[Инкрементальный кэш](/ru/docs/tooling/incremental-cache)** — хеш замыкания, обеспечивающий работу конверта воспроизводимости.
 - **[Верификация → корпусы доказательств](/ru/docs/verification/proof-corpora)** — соглашения на уровне корпуса (структура файлов, атрибуция фреймворков, честность доказательств).
-- **[Верификация → экспорт доказательств](/ru/docs/verification/proof-export)** — ортогональный конвейер экспорта (сертификаты только для утверждений для Coq / Lean / Dedukti / Metamath).
+- **[Верификация → экспорт доказательств](/ru/docs/verification/proof-export)** — статус экспорта и границы артефактов (`verum export` в настоящее время включает `typed-ir` и `owl2-fs` и отклоняет внешние цели доказательств, такие как Coq, Lean, Dedukti, Agda и Metamath, до записи на диск; для проверяемых нативных термов доказательств используйте [воспроизведение нативных доказательств](/ru/docs/tooling/native-proof-replay)).

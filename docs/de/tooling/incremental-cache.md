@@ -4,7 +4,7 @@ title: Inkrementeller Verifikationscache
 description: "Verum-Dokumentation: Inkrementeller Verifikationscache."
 locale: "de"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "cf7c9756406682a0"
+canonicalSha256: "ce480252f48fc8d5"
 slug: "/de/docs/tooling/incremental-cache"
 ---
 
@@ -36,8 +36,9 @@ Der Fingerabdruck ändert sich, wenn:
   `requires`-Klausel, Änderung eines Rückgabetyps);
 - sich der Beweisrumpf ändert (Hinzufügen einer Taktik, Austausch eines
   `apply`-Ziels);
-- sich die transitive `@framework("…","…")`-Zitationsmenge ändert (Sortierung +
-  Deduplizierung erfolgt vor dem Hashing — die Reihenfolge spielt keine Rolle);
+- sich die transitive `@framework(name, "citation")`-Zitationsmenge ändert
+  (Sortierung + Deduplizierung erfolgt vor dem Hashing — die Reihenfolge spielt
+  keine Rolle);
 - **sich die Kernel-Version ändert.** Jede Änderung einer Kernel-Regel verändert
   die fixierte Kernel-Version und invalidiert damit bedingungslos ALLE Caches —
   die Vertrauensgrenze hat sich verschoben.
@@ -87,16 +88,14 @@ Theorem verification: 142/142 verified, 0 failed, 0 axioms
 Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 ```
 
-Sie können den Cache auch über den Block `[verify]` in `verum.toml`
-konfigurieren:
-
-```toml
-[verify]
-closure_cache_enabled = true
-closure_cache_root = "/nfs/verum-cache/main"
-```
-
-CLI-Flags überschreiben stets das Manifest.
+Der Closure-Cache wird über CLI-Flags konfiguriert (`--closure-cache` und
+`--closure-cache-root` bei `verum verify` sowie `--root` bei
+`verum cache-closure`). Der Abschnitt `[verify]` in `verum.toml` definiert
+**keine** `closure_cache_*`-Schlüssel; seine Schlüssel `cache_dir`,
+`cache_max_size`, `cache_ttl`, `distributed_cache` und
+`distributed_cache_trust` konfigurieren den separaten allgemeinen
+Verifikationscache (siehe
+[Referenz → verum.toml](/de/docs/reference/verum-toml)).
 
 ## Unterbefehl-Referenz {#subcommand-reference}
 
@@ -236,7 +235,7 @@ Aufbau der JSON-Datei:
     "body_hash":      "a04c8d…",
     "citations_hash": "21f4e3…"
   },
-  "verdict": { "Ok": { "elapsed_ms": 142 } },
+  "verdict": { "Ok": { "elapsed_ms": 142, "admitted": false } },
   "recorded_at": 1714478400
 }
 ```
@@ -260,10 +259,11 @@ verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 ```
 
-Das Shared-Root-Muster funktioniert mit jedem Speicher-Backend, das
-POSIX-ähnliche Dateisperren unterstützt (NFS, ZFS, EFS). S3-/GCS-gestützte
-Adapter sind eine künftige Erweiterung und werden über dieselben Flags ohne
-clientseitige Änderungen funktionieren.
+Das Shared-Root-Muster funktioniert für jedes Speicher-Backend, das ein
+POSIX-Verzeichnis bereitstellt (lokale Festplatte, NFS, ZFS, EFS). Für
+objektspeicher- oder Redis-gestütztes Verifikations-Caching verwenden Sie die
+separate Cache-Schicht `verum verify --distributed-cache URL`
+(`[verify].distributed_cache`).
 
 ## Cache-Invalidierungsrichtlinien {#cache-invalidation-policies}
 

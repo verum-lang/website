@@ -4,13 +4,13 @@ title: Extracción de programas
 description: "Elevación Curry-Howard de pruebas constructivas a código ejecutable (Verum / OCaml / Lean / Coq), con envoltorios de enlace nativo mediante realize=."
 locale: "es"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "1a1cc38e8f8c9352"
+canonicalSha256: "ff13958d58c250a6"
 slug: "/es/docs/verification/program-extraction"
 ---
 
 # Extracción de programas {#program-extraction}
 
-`verum extract` recorre cada marcador `@extract` / `@extract_witness` / `@extract_contract` en su proyecto y emite el **contenido computacional** de cada declaración marcada como código ejecutable del lenguaje destino. Es el complemento operativo de `verum export` (que emite *certificados de prueba* para su reverificación por un demostrador externo); juntos cubren toda la superficie de exportación desde Verum.
+`verum extract` recorre cada marcador `@extract` / `@extract_witness` / `@extract_contract` en su proyecto y emite el **contenido computacional** de cada declaración marcada como código ejecutable del lenguaje destino. Es el complemento operativo de `verum export` (que exporta `typed-ir` y `owl2-fs`, mientras rechaza formatos de certificados de asistentes de pruebas externos con código de salida `106`; véase [Exportación de pruebas](./proof-export.md)).
 
 ## 1. Fundamento teórico: la correspondencia de Curry-Howard {#1-theoretical-underpinning-the-curry-howard-correspondence}
 
@@ -62,7 +62,9 @@ Una misma declaración puede llevar múltiples marcadores `@extract`; cada uno e
 
 ```verum
 @extract
-public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
+public fn factorial(n: Int { self >= 0 }) -> Int
+    ensures result >= 1
+{
     if n == 0 { 1 } else { n * factorial(n - 1) }
 }
 ```
@@ -75,15 +77,15 @@ Tras `verum extract`, `extracted/factorial.vr` se vuelve a validar mediante `ver
 
 ```verum
 @extract_witness(coq)
-public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n &&
-                            (result + 1) * (result + 1) > n })
+public theorem isqrt(n: Int { self >= 0 }) -> Int
+    ensures result * result <= n
+    ensures (result + 1) * (result + 1) > n
 {
-    proof by induction(n) ...
+    proof by induction n
 }
 ```
 
-La salida en Coq es una única `Definition` que devuelve la raíz cuadrada entera; las obligaciones de la cláusula `where` permanecen en el corpus de pruebas de Verum.
+La salida en Coq es una única `Definition` que devuelve la raíz cuadrada entera; las obligaciones de la cláusula `ensures` permanecen en el corpus de pruebas de Verum.
 
 ### 2.3 `@extract_contract`: extracción con preservación de contratos {#2-3-extractcontract-contract-preserving-extraction}
 
@@ -93,7 +95,7 @@ La salida en Coq es una única `Definition` que devuelve la raíz cuadrada enter
 @extract_contract(ocaml)
 public fn safe_divide(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -294,29 +296,33 @@ Los enlaces realize forman parte de la frontera de confianza: el verificador dem
 
 | Eje | `verum extract` | `verum export` |
 |-----|-----------------|----------------|
-| Salida | código ejecutable | certificados de prueba |
+| Salida | código ejecutable / andamiajes | IR tipado con versión (`typed-ir`) u ontología en sintaxis funcional OWL 2 (`owl2-fs`) |
 | Destino predeterminado | Verum (reverificable) | ninguno (debe pasar `--to`) |
-| Destinos | verum / ocaml / lean / coq | dedukti / coq / lean / agda / metamath / owl2-fs |
-| Controlador por decl. | atributos tipados `@extract*` | recorre todo axiom / theorem / lemma / corollary |
-| Directorio de salida | `extracted/` | `certificates/<format>/` |
-| Se reverifica en destino | sí (Verum), parcialmente (otros) | sí — reverificar es el propósito |
+| Destinos soportados | `verum` / `ocaml` / `lean` / `coq` | `typed-ir` / `owl2-fs` (los formatos de asistentes de pruebas externos `dedukti`, `coq`, `lean`, `agda`, `metamath` se rechazan con código de salida `106` antes de escribir) |
+| Controlador por decl. | atributos tipados `@extract*` | un único archivo verificado (`typed-ir`) o atributos `@owl2_*` del proyecto (`owl2-fs`) |
+| Ruta de salida predeterminada | `extracted/<decl>.<ext>` | `<source>.vtir` (`typed-ir`) o `certificates/owl2-fs/export.ofn` (`owl2-fs`) |
 | Soporte de `realize=` | sí | no |
 
-Use `extract` cuando quiera **código ejecutable**; use `export` cuando quiera **un artefacto de prueba reverificable**.
+Use `verum extract` cuando quiera **código ejecutable** derivado de
+declaraciones verificadas. Use `verum export --to typed-ir` o
+`--to owl2-fs` para artefactos de AST tipado u ontología OWL 2; para
+certificados de prueba nativos verificados (`verum-native/1` / `.vproof`),
+véase [Exportación de pruebas](./proof-export.md) y
+[Reproducción nativa de pruebas](../tooling/native-proof-replay.md).
 
 ## 8. Patrones y recetas comunes {#8-common-patterns-and-recipes}
 
-### 8.1 Despliegue de corpus de pruebas multidemostrador {#8-1-multi-prover-proof-corpus-deployment}
+### 8.1 Extracción multidestino {#8-1-multi-target-extraction}
 
-Distribuya la misma definición verificada en un corpus de pruebas multidemostrador apilando marcadores `@extract`:
+Emita la misma definición verificada en múltiples lenguajes destino apilando marcadores `@extract`:
 
 ```verum
 @extract(verum)
 @extract(coq)
 @extract(lean)
-public theorem div_uniqueness(
+public fn safe_div(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -324,9 +330,9 @@ Canalización de CI:
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/div_uniqueness.v
-lake build build/extracted/div_uniqueness.lean
-verum check build/extracted/div_uniqueness.vr
+coqc build/extracted/safe_div.v
+lake build build/extracted/safe_div.lean
+verum check build/extracted/safe_div.vr
 ```
 
 ### 8.2 Exportación FFI con preservación de refinamientos {#8-2-refinement-preserving-ffi-export}
@@ -337,7 +343,7 @@ Cuando el consumidor no puede ejecutar el verificador, use `@extract_contract` p
 @extract_contract(ocaml)
 public fn rope_index(
     r: Rope,
-    i: Int { 0 <= i && i < r.len() }
+    i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
 

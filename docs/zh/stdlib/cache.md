@@ -5,7 +5,7 @@ description: "后端无关的缓存子系统 —— CacheBackend 协议、CacheV
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/cache"
-canonicalSha256: "b4b1452954d3c45e"
+canonicalSha256: "95544922af5a7715"
 slug: "/zh/docs/stdlib/cache"
 ---
 
@@ -111,7 +111,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## 错误分类体系 {#error-taxonomy}
 
-`CacheError` 实现了 `Display` 与 `Debug`（未实现 `PartialEq` 或 `Eq`）：
+`CacheError` 实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`（跨越变体与载荷的结构相等）：
 
 | 变体 | 字段 / 载荷 | 含义 |
 | --- | --- | --- |

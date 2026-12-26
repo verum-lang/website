@@ -4,7 +4,7 @@ title: "REPL"
 description: "完全な型検査器、標準ライブラリ、スクリプトプレリュード、VBC インタプリタを備えた対話型 Verum ターミナルセッション。"
 locale: "ja"
 canonicalId: "tooling/repl"
-canonicalSha256: "e7680187e7a8fb18"
+canonicalSha256: "ee0fbedc8fa10176"
 slug: "/ja/docs/tooling/repl"
 ---
 
@@ -75,12 +75,34 @@ Goodbye!
 
 REPL での評価成功は実行時の動作確認であり、形式証明ではありません。関数契約の形式検証には [CLI 検証](../verification/gradual-verification.md) を使用してください。
 
+## CLI オプションと言語機能のオーバーライド {#cli-options-and-language-feature-overrides}
+
+```bash
+verum repl [--preload FILE] [--skip-verify] [LANGUAGE_FEATURE_FLAGS...]
+```
+
+| フラグ | 効果 |
+| --- | --- |
+| `--preload FILE` | 最初のプロンプトを表示する前に `FILE` の宣言をパース・検証・読み込みます。 |
+| `--skip-verify` | 高速な対話的反復のために、自動検証モードではなく実行時検証モードでセッションを開始し、静的証明の解消をスキップします。 |
+| `--tier interpret\|aot\|check` | `[codegen].tier` を上書きします。 |
+| `--cbgr managed\|checked\|mixed\|unsafe` | `[runtime].cbgr_mode` を上書きします。 |
+| `--scheduler single_threaded\|multi_threaded\|work_stealing` | `[runtime].async_scheduler` を上書きします。 |
+| `--gpu` / `--no-gpu`, `--gpu-backend metal\|cuda\|rocm\|vulkan\|auto` | GPU コード生成とバックエンド選択を切り替えます。 |
+| `--no-refinement`, `--no-cubical`, `--no-dependent`, `--universe-poly` | 型システム機能ゲート（`[types]`）を切り替えます。 |
+| `--no-unsafe`, `--capabilities`, `--mls public\|secret\|top_secret` | 安全性制約（`[safety]`）を上書きします。 |
+| `--no-compile-time`, `--no-derive` | コンパイル時評価や `@derive(...)` 展開（`[meta]`）を無効化します。 |
+| `--dap` / `--no-dap`, `--dap-port PORT` | DAP 統合フラグ（`[debug]`）を設定します。 |
+| `-Z KEY=VAL` / `--set KEY=VAL` | 高レベルフラグの上に重ねて適用される繰り返し可能なマニフェスト形式の上書き（例: `-Z types.universe_polymorphism=true` や `-Z runtime.cbgr_mode=checked`）。 |
+
+`verum repl` は Application プロファイルのベースライン機能セットを合成し、任意の高レベルフラグを適用した後に `-Z` による上書きを適用します（競合時は `-Z` が優先されます）。
+
 ## ファイルの事前読み込み {#preloading-files}
 
 最初のプロンプト前に `--preload` で読み込むか、セッション中に `:load` で動的に読み込めます:
 
 ```bash
-verum repl --preload helpers.vr
+verum repl --preload helpers.vr --skip-verify
 ```
 
 ```text

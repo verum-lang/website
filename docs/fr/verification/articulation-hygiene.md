@@ -4,7 +4,7 @@ title: "Hygiène d'articulation"
 description: "Documentation Verum : Hygiène d'articulation."
 locale: "fr"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "6f04547fd5cadb31"
+canonicalSha256: "347edc3619cbb704"
 slug: "/fr/docs/verification/articulation-hygiene"
 ---
 
@@ -80,13 +80,13 @@ taille de la table de factorisation §13.2 — huit lignes.
 | Forme de surface | Factorisation `(Φ, κ, t)` |
 |---|---|
 | `Self` (dans un corps de protocole) | `(Id, 1, receiver_object)` |
-| `Self::Item` | `(AssocProj<Item>, 1, receiver_type)` |
+| `Self.Item` | `(AssocProj<Item>, 1, receiver_type)` |
 | `@recursive fn f(... -> Self) ...` | `(unfold_f, ω, fix_f)` |
 | `&mut self` mutable | `(Id_via_write, 1, current)` |
 | Inductif `Rec(...)` dans `type T is Base \| Rec(T)` | `(T_succ, ω, least_fp)` |
-| Co-inductif `Stream<A> = Cons(A, Stream<A>)` | `(T_prod_A, ω^op, greatest_fp)` |
+| Co-inductif `type Stream<A> is coinductive { ... }` | `(T_prod_A, ω^op, greatest_fp)` |
 | HIT `S1` avec `Loop() = Base..Base` | `(loop_action, ω, base)` |
-| Citation `` `expr `` (`meta`) | `(Meta_lift, 1, expr_ast)` |
+| Citation `quote { expr }` (`meta`) | `(Meta_lift, 1, expr_ast)` |
 
 **Lecture des triplets.** Chaque triplet doit se lire comme : la forme
 de surface dénote la κ-ième itérée de Φ appliquée à t.
@@ -123,14 +123,16 @@ autoréférences non factorisables en erreurs de compilation.
 ### 3.1 Le rapporteur d'audit {#3-1-the-audit-reporter}
 
 ```bash
-verum audit --hygiene src/
-verum audit --hygiene --format json src/   # Adapté à l'intégration continue (CI)
+verum audit --hygiene
+verum audit --hygiene --format json   # Adapté à l'intégration continue (CI)
 ```
 
-Le rapporteur parcourt chaque déclaration de type et de fonction du
-projet et classe chaque forme de surface autoréférentielle selon la
-table §13.2. Il n'est pas bloquant — son objectif est d'exposer le profil
-d'hygiène du corpus afin que les auteurs puissent l'examiner.
+Le rapporteur parcourt chaque fichier `.vr` sous le répertoire du manifeste du
+projet courant (aucun argument positionnel de chemin n'est accepté), inspecte
+les déclarations de types et de fonctions et classe chaque forme de surface
+autoréférentielle selon la table §13.2. Il n'est pas bloquant — son objectif
+est d'exposer le profil d'hygiène du corpus afin que les auteurs puissent
+l'examiner.
 
 Surfaces reconnues :
 
@@ -182,31 +184,31 @@ Articulation Hygiene factorisations
 La sortie JSON reflète exactement les mêmes données avec
 `schema_version: 1` pour une consommation déterministe en CI.
 
-### 3.2 La passe noyau {#3-2-the-kernel-pass}
+### 3.2 La porte d'hygiène stricte {#3-2-the-strict-hygiene-gate}
 
 ```bash
 verum audit --hygiene-strict
+verum audit --hygiene-strict --format json
 ```
 
-La passe noyau élève le profil d'hygiène du statut de métadonnée
-informative à celui d'invariant contraignant. Elle :
+La porte stricte élève la vérification d'hygiène d'un rapport informatif à un
+échec bloquant en CI. Elle parcourt chaque fichier `.vr` sous le répertoire du
+manifeste du projet et inspecte les corps de fonctions :
 
-1. Parcourt les occurrences *brutes* de `self` à l'intérieur des corps de
-   fonction (le rapporteur n'examine que la surface de l'AST — la passe
-   noyau nécessite un parcours de l'arbre d'expressions).
-2. Résout les entrées du §13.2 qui exigent une résolution de noms typée :
-   `Self::Item` (projection de type associé), `&mut self` (factorisation
-   sensible au mode de référence), et `self` dans les positions de *corps*
-   de protocole où le type du récepteur est déterminé par la déclaration
-   du protocole.
-3. Émet `E_HYGIENE_UNFACTORED_SELF` pour toute autoréférence dont la
-   factorisation ne peut pas être reconstruite à partir de la table
-   §13.2.
+1. Les méthodes dotées d'un paramètre récepteur `self` (où `self` et les
+   projections associées telles que `Self.Item` ou `&mut self` sont
+   légitimement liés par la déclaration englobante) sont autorisées.
+2. Les fonctions libres sont vérifiées récursivement à travers leurs arbres
+   d'expressions à la recherche d'occurrences brutes et non factorisées de
+   `self`.
+3. Toute occurrence brute de `self` dans le corps d'une fonction libre est
+   signalée avec le code `E_HYGIENE_UNFACTORED_SELF`, ce qui fait quitter
+   `verum audit --hygiene-strict` avec un code de sortie non nul.
 
-Lorsque la passe noyau est activée, l'hygiène est appliquée
-mécaniquement ; sans elle, la sortie du rapporteur demeure un signal
-utile à l'échelle du corpus sur lequel auteurs et relecteurs peuvent
-agir.
+Lorsque l'hygiène stricte est activée en CI, les références `self` non
+factorisées font échouer la compilation mécaniquement ; `--hygiene` fournit le
+profil informatif complémentaire sur les surfaces inductives, co-inductives,
+HIT, newtype, récursives et corécursives.
 
 ---
 
@@ -301,11 +303,11 @@ de la table d'hygiène avant d'être légales en syntaxe de surface.
 
 | Surface | Source |
 |---------|--------|
-| Rapporteur — `verum audit --hygiene` | module `audit` |
+| Rapporteur — `verum audit --hygiene` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_with_format`) |
+| Porte stricte — `verum audit --hygiene-strict` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_strict_with_format`), contrôlée via `crates/verum_cli/src/commands/audit_gate.rs` |
+| Diagnostic `E_HYGIENE_UNFACTORED_SELF` | `crates/verum_cli/src/commands/audit.rs` |
 | Suite de régression des formes de surface | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
-| Passe noyau — `verum check --hygiene` | le module `kernel`, `verum_types::hygiene_check` |
-| Diagnostic `E_HYGIENE_UNFACTORED_SELF` | émis par la passe noyau lorsqu'aucune factorisation §13.2 ne correspond |
-| API d'extension de la table d'hygiène | Ouverte — pour les constructions autoréférentielles définies par l'utilisateur |
+| Primitives côté noyau | `crates/verum_kernel/src/{factorisation,depth,truncation}.rs` |
 
 ---
 

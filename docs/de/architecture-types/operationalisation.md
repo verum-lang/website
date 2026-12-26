@@ -5,7 +5,7 @@ description: "Wie methodologische Konzepte von ATS-V auf der Verum-Seite als `pu
 slug: "/de/docs/architecture-types/operationalisation"
 locale: "de"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "88cf78e2559ad943"
+canonicalSha256: "43859954f568006b"
 ---
 
 # Operationalisierung — reine Daten-Hilfsfunktionen und Soundness-Pins {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -346,7 +346,7 @@ public fn hash_block(block: &Block) -> Bytes32;
 ```
 
 Geparst durch `verum_kernel::arch_parse::parse_deterministic` (Argumente
-werden mit `ArchParseError::InvalidValue` zurückgewiesen). Determinismus
+werden mit `ArchParseError.InvalidValue` zurückgewiesen). Determinismus
 ist das Fundament für Replay-Verifikation und deterministische
 Simulationstests.
 
@@ -368,7 +368,7 @@ public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
 Alle vier Felder sind Pflichtfelder; fehlt eines, wird
-`ArchParseError::MissingRequired` ausgelöst. Der Attribut-Parser
+`ArchParseError.MissingRequired` ausgelöst. Der Attribut-Parser
 akzeptiert parameterfreie Variantenschreibweisen (`TimePoint.Now`, alle
 fünf kanonischen `Observer`-Varianten, `ArchProposition.FoundationStable`
 / `PublicApiUnchanged` sowie alle sechs MAL-Modalitäten `Necessity`,

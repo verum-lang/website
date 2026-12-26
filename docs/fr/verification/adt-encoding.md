@@ -4,7 +4,7 @@ title: "Types de données algébriques"
 description: "Documentation Verum : Types de données algébriques."
 locale: "fr"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "4649293076f791b0"
+canonicalSha256: "af1665157e7c3cd4"
 slug: "/fr/docs/verification/adt-encoding"
 ---
 
@@ -138,11 +138,11 @@ chaque branche.
 
 **Limitations actuelles** (non prises en charge par l'encodage de constructeurs nullaires) :
 
-* Variantes avec arguments de charge utile — `Some(T)`,
-  `Cons(T, List<T>)`. L'encodage actuel peut énoncer `None != Some` parce
-  que les références de constructeur sont des symboles SMT distincts,
-  mais il ne peut pas décomposer un terme `Some(v)` ni raisonner sur
-  `v`.
+* Variantes avec arguments de charge utile — `Maybe.Some(T)`,
+  `Cons(T, List<T>)`. L'encodage actuel peut énoncer
+  `Maybe.None != Maybe.Some` parce que les références de constructeur
+  sont des symboles SMT distincts, mais il ne peut pas décomposer un
+  terme `Maybe.Some(v)` ni raisonner sur `v`.
 * Égalité structurelle modulo les arguments de constructeur — deux termes
   `Cons(1, [2,3])` étant égaux parce que leurs composants le sont.
 * Principes de récursion inductive — `∀c: T. P(c)` réduit à un
@@ -189,12 +189,13 @@ L'encodage est conservateur par construction :
   Verum ne possède pas de variantes ouvertes ou extensibles à cette
   couche.
 * Les assertions fausses échouent :
-  `theorem c: Color => c == Red || c == Green` (omettant `Blue`) signale
-  correctement un contre-exemple `c = Blue`.
+  `theorem missing_blue(c: Color): c == Color.Red || c == Color.Green { proof by auto }`
+  (omettant `Color.Blue`) signale correctement un contre-exemple
+  `c = Color.Blue`.
 
-Chaque commit ayant touché cet encodage s'est accompagné d'un test de
-régression de correction sur un théorème faux confirmant le comportement
-de rejet.
+Des tests de régression de correction sur des théorèmes faux vérifient
+que l'omission de tout constructeur déclaré entraîne le rejet de
+l'obligation avec la variante manquante comme contre-exemple.
 
 ## Pointeurs d'implémentation {#implementation-pointers}
 

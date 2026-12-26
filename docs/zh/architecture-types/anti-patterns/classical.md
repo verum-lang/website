@@ -5,7 +5,7 @@ description: "前十项 ATS-V 反模式：能力规范、组合代数、生命�
 slug: "/zh/docs/architecture-types/anti-patterns/classical"
 locale: "zh"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "0317d19613f3f533"
+canonicalSha256: "3b834e9daff1f655"
 ---
 
 # 能力 / 组合核心（AP-001 .. AP-010） {#capability-composition-core-ap-001-ap-010}
@@ -98,7 +98,7 @@ ATS-V-AP-003 [error] in cog `my_app.alpha`:
 
 **严重级别：** error · **阶段：** arch-check · **分组：** core
 
-**谓词。** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`。层级兼容性规则（依据 `Tier::compatible_with` / `tier_compatible_with`）：
+**谓词。** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`。层级兼容性规则（依据 `tier_compatible_with` 与内核 `verum_kernel::arch::Tier::compatible_with`）：
 
 - 同层级（same-tier）组合始终兼容。
 - `MultiTier(allowed)` 与 `allowed` 中的每个层级均兼容。
@@ -164,7 +164,7 @@ ATS-V-AP-003 [error] in cog `my_app.alpha`:
 
 **严重级别：** error · **阶段：** post-arch · **分组：** core
 
-**谓词。** `forall (citing, cited) ∈ citations. citing.lifecycle.rank() ≤ cited.lifecycle.rank()`。高等级制品不得引用严格更低等级的制品（只要满足 `citing.lifecycle.rank() > cited.lifecycle.rank()` 即触发违规）。排序等级固定如下（依据 `Lifecycle::rank` / `lifecycle_rank`）：
+**谓词。** `forall (citing, cited) ∈ citations. citing.lifecycle.rank() ≤ cited.lifecycle.rank()`。高等级制品不得引用严格更低等级的制品（只要满足 `citing.lifecycle.rank() > cited.lifecycle.rank()` 即触发违规）。排序等级固定如下（依据 `lifecycle_rank` 与内核 `verum_kernel::arch::Lifecycle::rank`）：
 
 `Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3) > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)`。
 
@@ -192,7 +192,7 @@ ATS-V-AP-009 [error] in cog `my_app.checkout`:
 - **V** —— 验证策略（Verification strategy，九级 `@verify(...)` 阶梯之一）。
 - **E** —— 可执行制品（Executable artefact，入口点或审计命令）。
 
-在 `arch_anti_pattern.rs` 中，`check_cve_incomplete` 会在 `strict: true` 时发出 `Error`（对非 strict cog 返回 `None`），而配套的 AT-2 闭合检查 `check_theorem_cve_required_v` 无论 `strict` 取值如何，都会对 `Lifecycle.Theorem(…)` 以 `Error` 级别发出 `CveIncomplete`（参见[生命周期 §4.1](../primitives/lifecycle.md)和[红队闭合](../red-team.md)）。由于 `AntiPatternCode::CveIncomplete` 被归类为未满足义务（`is_unmet_obligation()`），常规编译会以相同的稳定编码将其作为警告呈现，而 `verum arch check --strict` 与 `verum audit` 则会将其视为导致失败的错误。另请注意，`@arch_module(strict: true)` 在解析阶段即要求提供全部三条 CVE 坐标轴（`ArchParseError::MissingRequired`）。
+在 `arch_anti_pattern.rs` 中，`check_cve_incomplete` 会在 `strict: true` 时发出 `Error`（对非 strict cog 返回 `None`），而配套的 AT-2 闭合检查 `check_theorem_cve_required_v` 无论 `strict` 取值如何，都会对 `Lifecycle.Theorem(…)` 以 `Error` 级别发出 `CveIncomplete`（参见[生命周期 §4.1](../primitives/lifecycle.md)和[红队闭合](../red-team.md)）。由于 `AntiPatternCode.CveIncomplete` 被归类为未满足义务（`is_unmet_obligation()`），常规编译会以相同的稳定编码将其作为警告呈现，而 `verum arch check --strict` 与 `verum audit` 则会将其视为导致失败的错误。另请注意，`@arch_module(strict: true)` 在解析阶段即要求提供全部三条 CVE 坐标轴（`ArchParseError.MissingRequired`）。
 
 **为何重要。** CVE 闭包是一项可落地的工程契约：每一项声明都必须具备构造性见证、验证机制以及可执行制品。缺失任何一条坐标轴都意味着该声明无法在 CVE 规范下进行组合。
 

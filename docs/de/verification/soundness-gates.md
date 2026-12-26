@@ -4,7 +4,7 @@ title: Soundness-Gates in der Beweisvalidierung
 description: "Verum-Dokumentation: Soundness-Gates in der Beweisvalidierung."
 locale: "de"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "96312dd90a122c86"
+canonicalSha256: "bbbe3d02cd95c9a8"
 slug: "/de/docs/verification/soundness-gates"
 ---
 
@@ -22,16 +22,17 @@ Regel erweitert wird.
 
 :::note{title="Zwei getrennte Gate-Schichten"}
 Die hier dokumentierten Gates sind die **`proof_validator`-Gates** —
-der High-Level-Beweisbaumprüfer, der vom Benutzer geschriebene Taktiken +
+der High-Level-Beweisbaumprüfer, der vom Benutzer geschriebene Taktiken und
 strukturierte Beweise in vom Kernel prüfbare Terme elaboriert.
 
 Es gibt eine **zweite** Soundness-Gate-Schicht innerhalb des vertrauenswürdigen
 Kernels selbst (`verum_kernel::proof_checker` +
 `verum_kernel::proof_checker_nbe` +
-`verum_kernel::kernel_registry::KernelV0Kernel`): die vier
-DEFECT-Korrekturen (η-Vollständigkeit, Universum-Überlauf, fuel-begrenztes
-`whnf`, behaupteter-Typ-ist-ein-Typ), das `Neutral::NStuck`-Gate für App auf
-Nicht-Funktionen und der Einstimmigkeitsvertrag, der durch das
+`verum_kernel::kernel_registry::KernelV0Kernel`): η-Vollständigkeit,
+strikte Universum-Überlauf-Prüfung, fuel-begrenztes `whnf`, die Prüfung,
+dass jeder behauptete Typ selbst als Universum wohlgetypt ist, die
+`Neutral::NStuck`-Prüfung, die die Anwendung von Nicht-Funktionen zurückweist,
+und der Einstimmigkeitsvertrag, der durch das
 [Drei-Kernel-Differential](../architecture/three-kernel-differential.md)
 durchgesetzt wird. Ein Fehler in jeder der beiden Schichten wird unabhängig
 abgefangen — beide Schichten zusammen implementieren die vollständige
@@ -150,15 +151,13 @@ ist eine zukünftige Erweiterung.
 Pfad: `validate_quick_explain`.
 
 Semantik von QuickExplain: Die Konjunktion von `unsat_core` ist
-unerfüllbar, daher schließt die Regel auf `False`. Die Konklusion ist
-unabhängig von der Core-Größe das Literal `false`. Vor dem Fix prüfte nur
-der Zweig für leere Cores `expected == False`; der nicht-leere Zweig fiel
-auf bedingungsloses Akzeptieren durch, sodass ein Benutzer eine beliebige
-Unsat-Core-Liste übergeben und beliebige Propositionen behaupten konnte.
-
-Nach dem Fix ist das Gate einheitlich: `expr_eq(make_false(), expected)`
-sowohl für leere als auch für nicht-leere Cores. Eine Abweichung liefert
-eine Diagnose, die die Core-Größe und die Behauptung des Benutzers nennt.
+unerfüllbar, daher schließt die Regel auf `false`. Die Konklusion muss
+unabhängig von der Core-Größe das Literal `false` sein. Das Gate prüft
+`expr_eq(make_false(), expected)` einheitlich sowohl für leere als auch für
+nicht-leere Cores und weist jeden Versuch zurück, aus einer nicht-leeren
+`unsat_core`-Liste eine beliebige Proposition abzuleiten. Eine Abweichung
+liefert eine Diagnose, die die Core-Größe und die Behauptung des Benutzers
+nennt.
 
 Vollständige Unsat-Core-Soundness — die Konjunktion erneut mit SMT zu prüfen,
 um zu bestätigen, dass sie tatsächlich unerfüllbar ist — wird separat verfolgt.
@@ -170,14 +169,13 @@ Pfad: `validate_apply_def`.
 Die Semantik der Regel lautet: „Entfalte Definition `name` in `original`,
 um `expected` zu erhalten.“ Das Gate verlangt, dass `def_proof.conclusion()`
 ein `Binary { op: Eq, .. }` ist — die Form einer definitionalen Gleichheit
-`name == body`. Ohne dieses Gate konnte ein Benutzer jeden beliebigen Beweis
-von `expected` mit beliebigen `original`/`name`-Behauptungen paaren; vor dem
-Fix konnte `def_proof` alles Mögliche folgern, solange es gleich `expected` war.
+`name == body` — und weist Beweise zurück, deren Konklusion keine definitionale
+Gleichheit ist, unabhängig davon, ob sie mit `expected` übereinstimmt.
 
 Vollständige Apply-Def-Soundness — die Prüfung von
 `expected = original[name := body]` — erfordert Substitutionsmaschinerie
-und wird separat verfolgt. Das Form-Gate fängt den häufigsten Missbrauch ab:
-ein `def_proof`, das überhaupt keine definitionale Gleichheit ist.
+und wird separat verfolgt. Das Form-Gate fängt Missbräuche ab, bei denen
+`def_proof` überhaupt keine Gleichheit folgert.
 
 ### `SkHack { formula, skolemized }` — Prämissenform der Skolemisierung {#skhack-formula-skolemized-skolemization-premise-shape}
 
@@ -185,24 +183,22 @@ Pfad: `validate_sk_hack`.
 
 Skolemisierung ist die Transformation `∃x. P(x) → P(f(free_vars))`.
 Das Gate verlangt, dass `formula.kind` gleich `ExprKind::Exists { .. }` ist —
-andernfalls wird SkHack auf eine nicht-existentielle Formel angewendet
-und die Regel kann nicht sound greifen. Vor dem Fix war der Parameter
-`formula` an `_` gebunden und wurde vollständig ignoriert, sodass ein Benutzer
-jeden beliebigen Term (das Literal `true`, einen arithmetischen Ausdruck, alles)
-skolemisieren konnte, solange `skolemized == expected` syntaktisch passte.
+und weist die Skolemisierung nicht-existentieller Formeln wie des Literals
+`true` oder arithmetischer Ausdrücke zurück, selbst wenn
+`skolemized == expected` syntaktisch übereinstimmt.
 
 Vollständige Skolemisierungs-Soundness — die Prüfung von
 `skolemized = body[x := f(free_vars)]` für ein frisches `f` — erfordert
-Substitution höherer Ordnung und wird separat verfolgt. Das Form-Gate deckt
-den häufigsten Missbrauch ab: SkHack auf eine Formel anzuwenden, die gar nicht
-existentiell ist.
+Substitution höherer Ordnung und wird separat verfolgt. Das Form-Gate stellt
+sicher, dass die Eingabeformel tatsächlich existentiell ist.
 
 ### `PullQuantifier` / `PushQuantifier` / `ElimUnusedVars` — Quantor-Umschreibungen {#pullquantifier-pushquantifier-elimunusedvars-quantifier-rewrites}
 
 Pfad: `validate_pull_quantifier`, `validate_push_quantifier`,
 `validate_elim_unused_vars`.
 
-Jede Regel stellt eine strukturelle Vorbedingung an ihre Eingabeformel:
+Jede Regel validiert zusätzlich zu `result == expected` eine strukturelle
+Vorbedingung an ihrer Eingabeformel:
 
 - **Pull**: `(∀x.P) ∧ Q → ∀x.(P ∧ Q)` verlangt, dass die Eingabe ein
   `Binary { left, right, .. }` ist, bei dem mindestens ein Operand ein
@@ -214,13 +210,10 @@ Jede Regel stellt eine strukturelle Vorbedingung an ihre Eingabeformel:
   Eingabe ein Quantor ist. Nicht-quantifizierte Formeln haben nichts
   zu eliminieren.
 
-Vor dem Fix hatten alle drei Validatoren ihren Parameter `_formula` an `_`
-gebunden und ignorierten ihn vollständig; lediglich `result == expected` wurde
-geprüft. Ein Benutzer konnte jede dieser „Umschreibungen“ auf ein Literal `true`
-anwenden und die Regel passierte. Nach dem Fix weist jede Regel
-forminkompatible Eingaben mit einer Diagnose zurück, die die Formel benennt,
+Jede Regel weist forminkompatible Eingaben (wie das Literal `true` oder
+nicht-quantifizierte Terme) mit einer Diagnose zurück, die die Formel benennt,
 welche die Formprüfung nicht bestanden hat. Vollständige Prüfungen auf freie
-Variablen / Frische werden separat verfolgt.
+Variablen und Frische werden separat verfolgt.
 
 ### `IffOEq { iff_proof, left, right }` — Bikonditional zu orientierter Gleichheit {#iffoeq-iffproof-left-right-biconditional-to-oriented-equality}
 
@@ -229,11 +222,9 @@ Pfad: `validate_iff_oeq`.
 Nachdem `iff_proof` intern validiert und die Behauptungsform
 `(left = right) == expected` geprüft wurde, verifiziert das Gate, dass
 `iff_proof.conclusion()` strukturell `Binary { op: Iff | Eq,
-left: l, right: r }` mit `l == left` und `r == right` ist. Ohne dieses
-Gate konnte ein Benutzer einen Iff-Beweis von `P <=> Q` mit einer Behauptung
-`A = B` für unzusammenhängende `A`, `B` paaren — vor dem Fix wurde diese
-Abweichung akzeptiert, da der Iff-Beweis intern validierte und `(A = B) ==
-expected` übereinstimmte.
+left: l, right: r }` mit `l == left` und `r == right` ist. Dies verhindert,
+dass ein gültiger Bikonditional-Beweis von `P <=> Q` mit einer nicht
+zugehörigen Gleichheitsbehauptung `A = B` gepaart wird.
 
 Symmetrie wird NICHT stillschweigend abgeleitet: `B <=> A` erfüllt keine
 Behauptung `A = B`, obwohl Gleichheit kommutativ ist, weil das Gate
@@ -287,14 +278,11 @@ Abhilfehinweis auf `register_axiom` / `add_hypothesis` zurückgewiesen.
 Pfad: `recheck_with_smt`.
 
 Jede Hypothese im Gültigkeitsbereich wird über den gemeinsamen Übersetzer in
-einen SMT-Ausdruck übersetzt und auf dem Solver behauptet. Hypothesen, die
-sich nicht sauber übersetzen lassen, werden übersprungen (sound-konservativ —
-arbeitet ohne diese Annahme, anstatt eine vakuume Wahrheit zu behaupten).
-Vor dem Fix band die Schleife ein frisches `Bool::new_const(name)` und
-behauptete **dieses**, wodurch die Proposition der Hypothese vollständig
-verworfen wurde. Der Solver sah jede Hypothese unabhängig vom Inhalt als
-`h0 := true`; erneute Prüfungen, die Gegenbeispiele hätten finden müssen,
-gingen stillschweigend durch.
+einen SMT-Ausdruck übersetzt und auf dem Solver behauptet, sodass die
+tatsächliche von der Hypothese getragene Proposition erhalten bleibt, statt ein
+opakes Platzhalter-Boolean zu behaupten. Hypothesen, die sich nicht sauber
+übersetzen lassen, werden konservativ übersprungen (arbeiten ohne diese
+Annahme, anstatt eine vakuume Wahrheit zu behaupten).
 
 ### `recheck_with_smt` — Sortenverfolgung für freie Variablen {#recheckwithsmt-sort-tracking-for-free-variables}
 
@@ -302,13 +290,11 @@ Pfad: `interpolation::quantifier_eliminate`.
 
 Durchläuft den AST der Formel über
 `collect_typed_variables_from_bool`, um die tatsächliche Sorte jeder
-Variablen zu erfassen (`Int`, `Bool`, `Real`, `Bool`, …). Die Konstruktion
+Variablen zu erfassen (`Int`, `Bool`, `Real`, …). Die Konstruktion
 gebundener Variablen verwendet `Dynamic::fresh_const(name, &sort)`, sodass
-der Existenzquantor dieselben SMT-Konstanten bindet, die frei im Rumpf
-vorkommen. Vor dem Fix wurden alle Variablen standardmäßig auf Bool gesetzt,
-wodurch die QE-Taktik auf einem vakuumen Quantor operierte (SMT unterscheidet
-Konstanten nach Name UND Sorte, sodass `Bool::new_const("x")` ein freies
-`Int::new_const("x")` nicht bindet).
+der Existenzquantor genau dieselben SMT-Konstanten (sowohl nach Name als auch
+nach Sorte übereinstimmend) bindet, die frei im Rumpf vorkommen, und damit eine
+vakuume Quantifizierung über nicht zusammenpassende Sorten verhindert.
 
 ## Hypothesenkontext {#hypothesis-context}
 
@@ -401,10 +387,9 @@ Bei der Implementierung von `validate_<new_rule>`:
 
 ## Regressionstest-Korpus {#regression-test-corpus}
 
-Jedes Gate ist durch einen Regressionstest abgesichert, der einen Beweisterm
-konstruiert, welcher vor dem Fix stillschweigend durchgelaufen wäre, und
-zusichert, dass er nach dem Fix zurückgewiesen wird. Der Korpus liegt in der
-Testsuite `verification`:
+Jedes Gate ist durch negative Regressionstests abgesichert, die fehlerhafte
+oder nicht zusammenpassende Beweisterme konstruieren und zusichern, dass der
+Validator sie zurückweist. Der Korpus liegt unter `crates/verum_verification/tests/`:
 
 - `inference_rule_soundness.rs` — unbekannte Regeln + Stelligkeits- +
   Quantorenform-Gates.

@@ -4,7 +4,7 @@ title: "Посібник зі стилю"
 description: "Іменування, форматування, імпорти, ідіоми — конвенції, яких дотримується стандартна бібліотека."
 locale: "uk"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/uk/docs/guides/style-guide"
 ---
 
@@ -147,6 +147,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// Ілюстративні зовнішні cog-пакети
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -232,8 +233,12 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Умови контекстів {#context-clauses}
 
-- Перелічуйте в логічному порядку: спершу ресурси, далі побічні ефекти,
-  потім вимірювання.
+- Перелічуйте впроваджені залежності в логічному порядку: спершу ресурси даних,
+  далі контексти журналювання або сповіщень, потім інструментування/метрики.
+  (Контексти оголошують впровадження залежностей часу виконання через `using [...]`;
+  обчислювальні властивості, які виводить компілятор — такі як `Pure`, `IO`,
+  `Async` або `Mutates` — відстежуються окремо й ніколи не з'являються в
+  `using`.)
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

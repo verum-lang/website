@@ -3,7 +3,7 @@ title: Concurrence structurée avec nursery
 description: Regrouper des tâches enfants, les joindre à la fin d’un bloc et récupérer une erreur typée.
 locale: "fr"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "a0db337f54fd4326"
+canonicalSha256: "c0fdc5b6140660f5"
 slug: "/fr/docs/cookbook/nursery"
 ---
 
@@ -117,6 +117,11 @@ enfant est un argument de `supervise`, et non un champ de sa spécification —
 `max_restarts`, `restart_window_secs`, `priority`.
 
 ```verum
+mount core.context.standard.Logger;
+mount core.runtime.supervisor.{
+    ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
+};
+
 async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 

@@ -4,7 +4,7 @@ title: "REPL"
 description: "Interaktive Verum-Terminalsitzung auf Basis des vollständigen Typprüfers, der Standardbibliothek, der Skript-Präludium-Umgebung und des VBC-Interpreters."
 locale: "de"
 canonicalId: "tooling/repl"
-canonicalSha256: "e7680187e7a8fb18"
+canonicalSha256: "ee0fbedc8fa10176"
 slug: "/de/docs/tooling/repl"
 ---
 
@@ -75,12 +75,36 @@ Die Eingabeaufforderung wechselt auf `...`, solange runde `()`, eckige `[]` oder
 
 Eine erfolgreiche REPL-Auswertung liefert Laufzeit-Evidenz, keinen formalen Beweis. Nutzen Sie die [CLI-Verifikation](../verification/gradual-verification.md) zur formalen Prüfung von Funktionsverträgen.
 
+## CLI-Optionen und Sprachfeature-Überschreibungen {#cli-options-and-language-feature-overrides}
+
+```bash
+verum repl [--preload FILE] [--skip-verify] [LANGUAGE_FEATURE_FLAGS...]
+```
+
+| Flag | Wirkung |
+| --- | --- |
+| `--preload FILE` | Parst, validiert und lädt Deklarationen aus `FILE`, bevor der erste Prompt angezeigt wird. |
+| `--skip-verify` | Startet die Sitzung im Laufzeit-Verifikationsmodus statt im automatischen Verifikationsmodus und überspringt die statische Beweisentlastung für schnellere interaktive Iteration. |
+| `--tier interpret\|aot\|check` | Überschreibt `[codegen].tier`. |
+| `--cbgr managed\|checked\|mixed\|unsafe` | Überschreibt `[runtime].cbgr_mode`. |
+| `--scheduler single_threaded\|multi_threaded\|work_stealing` | Überschreibt `[runtime].async_scheduler`. |
+| `--gpu` / `--no-gpu`, `--gpu-backend metal\|cuda\|rocm\|vulkan\|auto` | Schaltet GPU-Codegenerierung und Backend-Auswahl um. |
+| `--no-refinement`, `--no-cubical`, `--no-dependent`, `--universe-poly` | Schaltet Feature-Gates des Typsystems um (`[types]`). |
+| `--no-unsafe`, `--capabilities`, `--mls public\|secret\|top_secret` | Überschreibt Sicherheitsbeschränkungen (`[safety]`). |
+| `--no-compile-time`, `--no-derive` | Deaktiviert Kompilierzeitauswertung oder `@derive(...)`-Expansion (`[meta]`). |
+| `--dap` / `--no-dap`, `--dap-port PORT` | Konfiguriert DAP-Integrations-Flags (`[debug]`). |
+| `-Z KEY=VAL` / `--set KEY=VAL` | Wiederholbare Überschreibung im Manifest-Stil, die zusätzlich zu den High-Level-Flags angewendet wird (z. B. `-Z types.universe_polymorphism=true` oder `-Z runtime.cbgr_mode=checked`). |
+
+`verum repl` synthetisiert einen Baseline-Featuresatz des Application-Profils
+und wendet alle High-Level-Flags gefolgt von `-Z`-Überschreibungen an (wobei
+`-Z` im Konfliktfall gewinnt).
+
 ## Dateien vorladen {#preloading-files}
 
 Laden Sie Deklarationen vor der ersten Eingabe mit `--preload` oder während einer Sitzung mit `:load`:
 
 ```bash
-verum repl --preload helpers.vr
+verum repl --preload helpers.vr --skip-verify
 ```
 
 ```text

@@ -5,7 +5,7 @@ description: "Client Redis polyvalent à l’anneau 5 — codec RESP2/RESP3, cli
 status: regression-only
 locale: "fr"
 canonicalId: "stdlib/redis"
-canonicalSha256: "f37a04cbb98100be"
+canonicalSha256: "5ba8be8de5d2cf77"
 slug: "/fr/docs/stdlib/redis"
 ---
 
@@ -96,7 +96,7 @@ Chaque appel à `exec`, `exec_bytes` ou `exec_pipeline` acquiert un permis du s�
 
 ### `RedisError` {#rediserror}
 
-`RedisError` implémente `Display` et `Debug` : `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` et `Backend(Text)`.
+`RedisError` implémente `Display`, `Debug`, `PartialEq` et `Eq` : `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` et `Backend(Text)`.
 
 ## Commandes typées (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
@@ -299,7 +299,7 @@ Les cinq utilitaires sont `async` et réexportés dans `core.redis` :
 
 - **Encodage :** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Décodage :** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, et `Cursor.remaining_bytes(&self) -> List<Byte>`. Plafonne la profondeur d’imbrication à 64 et les chaînes en bloc à 512 Mio.
-- **`RespError` (8 variantes, `Display` + `Debug`) :** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 variantes, `Display`, `Debug`, `PartialEq`, `Eq`) :** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Statut {#status}
 

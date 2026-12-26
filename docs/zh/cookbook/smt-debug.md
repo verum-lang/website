@@ -3,7 +3,7 @@ title: 调试 SMT 验证失败
 description: "当求解器无法证明你的义务时——一份诊断排障手册。"
 locale: "zh"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e498a9611cf152aa"
+canonicalSha256: "37a6bc577dac9059"
 slug: "/zh/docs/cookbook/smt-debug"
 ---
 
@@ -22,7 +22,7 @@ slug: "/zh/docs/cookbook/smt-debug"
 
 ### 解读反例 {#read-the-counter-example}
 
-`verum verify` 打印的是按函数分组的报告，而非锚定到源码行号的诊断信息。下面是从 `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }` 直接捕获（而非重构）的最小后置条件违反示例：
+`verum verify` 打印的是按函数分组的报告，而非锚定到源码行号的诊断信息。例如，验证 `fn abs_maybe(x: Int) -> Int where ensures result > 0 { x }` 会生成：
 
 ```
 Verification Report:
@@ -112,7 +112,7 @@ forall x: Int where 0 <= x && x <= max. P(x)
 @verify(thorough) fn nonlinear_fn(...) -> ... { ... }
 ```
 
-`thorough` 会并行竞速执行可用的求解器适配器与基于策略的证明搜索，并采用最先成功的结果。否则，请提供引理来将推理过程线性化。
+`@verify(thorough)` 在形式化 SMT 组合求解之上增加了更深入的不变量合成，而 `@verify(reliable)` 会跨多个适配器交叉核验求解器结论。否则，请提供引理来将推理过程线性化。
 
 #### 6. 辅助函数未被反射 {#6-the-helper-never-reflected}
 
@@ -138,8 +138,9 @@ forall x: Int where 0 <= x && x <= max. P(x)
 3. **升级验证策略**：
 
    ```verum
-   @verify(thorough)    // 并行竞速运行 SMT 层与证明搜索
-   @verify(certified)   // thorough + 正交交叉验证
+   @verify(thorough)    // 形式化 SMT 组合求解 + 完整不变量检查
+   @verify(reliable)    // 跨多个适配器的交叉求解器一致性校验
+   @verify(certified)   // 由证明内核重新检查的证明证书
    ```
 
    能力路由器已经会将非线性 / 字符串 / 有限模型查找目标路由到最强的可用适配器，并将 LIA / 位向量 / 数组目标路由到开销最低的适配器，因此你无需手动固定后端——升级验证策略才是正确的调节手段。
@@ -154,11 +155,14 @@ forall x: Int where 0 <= x && x <= max. P(x)
    { by induction a { ... } }
    ```
 
-5. **谨慎使用 `assume`** 来裁剪搜索空间：
+5. **仅将 `assume` 用作最后的 `unsafe` 前提**（只要可能，始终优先使用已证明的 `lemma` 或受检的 `assert(...)` —— 虚假的 `assume` 在运行时属于未定义行为）：
 
    ```verum
+   mount core.intrinsics.control.assume;
+
    if !likely_to_help { return result; }
-   assume(condition_that_holds);       // 给求解器的提示
+   // SAFETY: 调用方不变量保证此处 `condition_that_holds` 成立。
+   unsafe { assume(condition_that_holds); }
    // ... 函数的其余部分 ...
    ```
 
@@ -171,12 +175,12 @@ forall x: Int where 0 <= x && x <= max. P(x)
 - **空集合**：长度为零会破坏许多不变量。请添加 `self.len() > 0` 精化约束或显式处理空集合分支。
 - **幽灵字段（Ghost field）**：某个字段的值未受约束。请添加不变量将其与可观测状态关联起来。
 
-### 排障手册——“组合求解结果不一致” {#playbook-portfolio-disagreement}
+### 排障手册——“求解器结论不一致” {#playbook-solver-disagreement}
 
-使用 `@verify(thorough)` 时，多个适配器会竞速求解同一条义务。如果其中两个返回了相互矛盾的结论，这可能是求解器本身的缺陷，而非你代码的问题。处理步骤：
+使用 `@verify(reliable)` 时，多个求解器适配器会检查同一条义务且必须达成一致。如果其中两个返回了相互矛盾的结论，这可能是求解器本身的缺陷，而非你代码的问题。处理步骤：
 
-1. **单独重新运行每种策略**，查看是哪个适配器给出了哪个结论。
-2. **检查是否超时**——有时由于资源限制，`unknown` 会被一个工具报告为 `sat`，被另一个工具报告为 `unsat`。
+1. **使用 `verum verify --dump-smt <DIR>` 与 `verum verify --solver-protocol` 检查原始查询与协议追踪**。
+2. **检查是否超时**——有时由于资源限制，`unknown` 会在不同适配器间表现出不同的结果。
 3. **提交缺陷报告**并附上最小复现用例——同时提交给 Verum 与上游求解器维护者。
 
 ### 通用建议 {#general-tips}
@@ -184,7 +188,7 @@ forall x: Int where 0 <= x && x <= max. P(x)
 - **从小处着手**：在全项目启用 `@verify(formal)` 之前，先完整验证一个短小函数。
 - **增量证明**：将子结论证明为具名 `lemma`，再在主定理中用 `apply` 引用。
 - **留意缓存**：如果你只修改了函数体而求解器突然报错，尝试执行 `verum smt-stats --reset`。
-- **打印调试信息**：`verum verify --trace obligation_id=push_postcond#1` 会逐步展示 SMT 交互过程。
+- **打印调试信息**：运行 `VERUM_TRACE_PROOFS=1 verum verify <file>` 查看策略搜索追踪，运行 `verum verify --solver-protocol <file>` 在 stderr 上记录每条求解器命令与响应（`[→]` / `[←]`），或运行 `verum verify --profile-obligation --function <name> <file>` 对单个函数的每条契约子句进行耗时分析。
 
 ### 延伸阅读 {#see-also}
 

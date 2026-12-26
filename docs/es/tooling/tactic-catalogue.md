@@ -4,7 +4,7 @@ title: Catálogo de tácticas
 description: "Documentación de Verum: Catálogo de tácticas."
 locale: "es"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "87263d2c8927afd1"
+canonicalSha256: "ca204bf93fca29e7"
 slug: "/es/docs/tooling/tactic-catalogue"
 ---
 
@@ -130,12 +130,15 @@ Esto significa que:
 - Una automatización mal configurada (`auto` devolviendo un término erróneo)
   se detecta en la frontera, no después de consolidar la prueba.
 
-El núcleo es pequeño (un conjunto fijo de reglas de inferencia: 18 en la
-superficie V0 de Verum). Todo lo que lees en esta página está **fuera** del
-núcleo: tácticas, combinadores, simplificadores, búsqueda de pruebas. Al núcleo
-no le importa qué táctica produjo un término; únicamente verifica que el término
-esté bien formado. Esta separación es lo que mantiene estrecha la frontera de
-confianza de Verum.
+El núcleo es pequeño (un conjunto fijo de reglas de inferencia: 17 reglas de
+tipado y conversión en el `proof_checker` nativo portátil, 25 reglas auditadas
+expuestas por `verum audit --kernel-rules` y 38 variantes tipadas en
+`verum_kernel::proof_tree::KernelRule`; consulta **[Núcleo confiable](/es/docs/verification/trusted-kernel)**).
+Todo lo que lees en esta página está **fuera** del núcleo: tácticas,
+combinadores, simplificadores, búsqueda de pruebas. Al núcleo no le importa qué
+táctica produjo un término; únicamente verifica que el término esté bien
+formado. Esta separación es lo que mantiene estrecha la frontera de confianza
+de Verum.
 
 ---
 
@@ -267,8 +270,8 @@ Obliga al usuario a proporcionar una rama exitosa en cadenas donde continuar
 sin hacer nada sería un error:
 
 ```verum
-first { specialised_tactic | fail }
-//      ^^^^^^^^^^^^^^^^^^   ^^^^
+first { specialised_tactic; fail }
+//      ^^^^^^^^^^^^^^^^^^  ^^^^
 //      DEBE cerrar la meta; sin alternativa de respaldo.
 ```
 
@@ -305,8 +308,10 @@ Elección por primer éxito sobre una lista. Equivale a `orelse` anidados, pero
 se lee mejor a partir de tres alternativas. La forma unitaria colapsa:
 `first_of([t]) ≡ t`.
 
-```text
-first { refl | assumption | auto | smt }
+```verum
+first { refl; assumption; auto; smt }
+// También acepta la forma de lista con comas:
+first [ refl, assumption, auto, smt ]
 ```
 
 ### Control {#control}
@@ -596,22 +601,25 @@ documentación como para el simplificador de pruebas.
 
 ## Árbol de montaje de la biblioteca estándar {#standard-library-mount-tree}
 
-La biblioteca estándar de Verum incluye siete módulos temáticos específicos
+La biblioteca estándar de Verum incluye ocho módulos temáticos específicos
 bajo `core.proof.tactics`. Cada módulo exporta declaraciones `tactic` que
 envuelven los combinadores canónicos en nombres específicos de dominio:
 
 ```verum
 mount core.proof.tactics.basic;        // refl, assumption, trivial, exact, by_axiom
-mount core.proof.tactics.arithmetic;   // ring, omega, linarith, nlinarith, field, norm_num
-mount core.proof.tactics.logical;      // intro, split, left, right, witness, auto, smt, blast
-mount core.proof.tactics.structural;   // induction, destruct, case_analysis, cases
-mount core.proof.tactics.rewrite;      // rewrite, simp, unfold, fold, change
+mount core.proof.tactics.arithmetic;   // omega, linarith, nlinarith, ring, field, norm_num
+mount core.proof.tactics.logical;      // intro, intro_as, split, left, right, witness,
+                                       // auto, smt, blast, by_contradiction
+mount core.proof.tactics.structural;   // induction, destruct, destruct_as, case, cases,
+                                       // induction_on
+mount core.proof.tactics.rewrite;      // simp, simp_with, rewrite, rewrite_reverse,
+                                       // unfold, fold, change, symm, trans, congr
 mount core.proof.tactics.combinators;  // skip, fail, seq, orelse, repeat_n,
                                        // repeat_until_done, first_of, all_goals,
                                        // focus, try_tactic, solve, case_focus,
                                        // per_goal_split
 mount core.proof.tactics.forward;      // have, apply_with
-mount core.proof.tactics.meta;         // quote, unquote, goal_intro
+mount core.proof.tactics.meta;         // quote, unquote, goal_intro, hypotheses_intro
 ```
 
 Un montaje glob incorpora toda la biblioteca al ámbito:
@@ -635,7 +643,7 @@ combinador del catálogo:
 ```verum
 // Atajo específico de dominio: intentar ring, luego linarith y después auto.
 tactic algebra_try() {
-    first { ring | linarith | auto }
+    first { ring; linarith; auto }
 }
 
 // Variante de auto que resuelve o falla.

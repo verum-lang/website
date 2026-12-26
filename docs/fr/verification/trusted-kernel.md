@@ -4,7 +4,7 @@ title: "Noyau de confiance"
 description: "Documentation Verum : Noyau de confiance."
 locale: "fr"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "e1ac95be2167f2d3"
+canonicalSha256: "c6c410d9e8b1c620"
 slug: "/fr/docs/verification/trusted-kernel"
 ---
 
@@ -174,7 +174,8 @@ Le langage `Term` comporte ces variantes :
 | `Snd(p)` | la paire | seconde projection |
 | `Id { ty, lhs, rhs }` | porteur + extrémités | type d’identité `Id(A, a, b)` |
 | `Refl(value)` | la valeur | preuve de réflexivité `refl a` |
-| `J { motive, base, scrutinee }` | prédicat + cas de base + chemin | induction sur les chemins |
+| `J { motive, base, scrutinee }` | prédicat + cas de base + chemin | transport d’égalité dépendant des extrémités |
+| `IdElim { motive, base, scrutinee }` | motif dépendant du chemin + cas de base + chemin | induction d’identité basée (`motive(b, scrutinee)`) |
 | `Data { name, level, indices, constructors }` | déclaration complète et télescope d’indices | identité de type de données indexé |
 | `Construct { data, constructor, args }` | déclaration + indice de constructeur + champs | application de constructeur possédé |
 | `Induct { scrutinee, motive, cases }` | valeur + famille résultat + branches | induction dépendante ordinaire |
@@ -261,15 +262,15 @@ Un schéma polymorphe `λ(A : Type@u). λ(x : A). x` se type à
 `Π(A : Type@u). Π(_ : A). A` pour toute variable de niveau `u` — le noyau n’a
 jamais besoin d’instancier `u`.
 
-Un `Concrete(MAX)` maximalement saturé n’a pas de successeur, si bien que
-`Universe(Concrete(MAX))` est rejeté avec `UniverseOverflow` plutôt que de
-boucler vers `Universe(Concrete(0))` (le cas limite non sain que DEFECT-2 a
-corrigé).
+Un `Concrete(MAX)` maximalement saturé n’a pas de successeur concret
+représentable, si bien que `Universe(Concrete(MAX))` est rejeté avec
+`UniverseOverflow` plutôt que de boucler vers `Universe(Concrete(0))`, ce qui
+préserve la stratification stricte des univers.
 
 Le noyau expose une API bidirectionnelle : `infer` synthétise un type pour un
 terme dans un contexte ; `check` vérifie qu’un terme possède un type donné.
 Ensemble, elles implémentent l’intégralité de la discipline de typage des
-treize règles.
+dix-sept règles.
 
 ### 3.1 Ce que cette couche NE fait PAS {#3-1-what-this-layer-does-not-do}
 
@@ -539,7 +540,7 @@ correspondant.
 - [Contrôles de sûreté](./soundness-gates.md) — la formalisation au niveau des
   prédicats de chaque contrôle d’audit.
 - [Protocole d’audit](../architecture-types/audit-protocol.md) — le catalogue
-  complet d’environ 45 contrôles.
+  complet d’audit à 54 contrôles.
 - [Architecture → noyau de confiance](../architecture/trusted-kernel.md) — les
   frontières distinctes des calculs, solveurs et hypothèses.
 - [Architecture → intégration SMT](../architecture/smt-integration.md) — points

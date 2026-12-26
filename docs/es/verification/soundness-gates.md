@@ -4,7 +4,7 @@ title: "Puertas de solidez en la validación de pruebas"
 description: "Documentación de Verum: Puertas de solidez en la validación de pruebas."
 locale: "es"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "96312dd90a122c86"
+canonicalSha256: "bbbe3d02cd95c9a8"
 slug: "/es/docs/verification/soundness-gates"
 ---
 
@@ -27,11 +27,11 @@ pruebas estructuradas escritas por el usuario en términos comprobables por el n
 Existe una **segunda** capa de puertas de solidez dentro del propio núcleo
 confiable (`verum_kernel::proof_checker` +
 `verum_kernel::proof_checker_nbe` +
-`verum_kernel::kernel_registry::KernelV0Kernel`): las cuatro correcciones
-DEFECT (completitud η, desbordamiento de universo, `whnf` acotado por
-combustible, tipo reclamado es un tipo), la puerta `Neutral::NStuck` de
-aplicación (`App`) sobre no-función, y el contrato de acuerdo unánime
-impuesto por el
+`verum_kernel::kernel_registry::KernelV0Kernel`): completitud η,
+comprobación estricta de desbordamiento de universo, `whnf` acotado por
+combustible, verificación de que cada tipo reclamado está bien tipado como
+universo, la comprobación `Neutral::NStuck` que rechaza la aplicación de
+no-funciones y el contrato de acuerdo unánime impuesto por el
 [diferencial de tres núcleos](../architecture/three-kernel-differential.md).
 Un fallo en cualquiera de las capas se detecta de forma independiente —
 ambas capas juntas implementan la cadena completa de solidez.
@@ -148,15 +148,11 @@ específicas es una extensión futura.
 Ruta: `validate_quick_explain`.
 
 Semántica de `QuickExplain`: la conjunción de `unsat_core` es
-insatisfacible, por lo que la regla concluye `False`. La conclusión es el
-literal `false` independientemente del tamaño del núcleo. Antes de la
-corrección, solo la rama de núcleo vacío comprobaba `expected == False`;
-la rama no vacía continuaba hasta una aceptación incondicional, por lo que
-un usuario podía suministrar cualquier lista de núcleo insatisfacible y
-afirmar proposiciones arbitrarias.
-
-Tras la corrección, la puerta es uniforme: `expr_eq(make_false(), expected)`
-tanto para núcleos vacíos como no vacíos. Un desajuste devuelve un
+insatisfacible, por lo que la regla concluye `false`. La conclusión debe ser el
+literal `false` independientemente del tamaño del núcleo. La puerta comprueba
+`expr_eq(make_false(), expected)` de forma uniforme tanto para núcleos vacíos
+como no vacíos, rechazando cualquier intento de afirmar una proposición arbitraria
+a partir de una lista `unsat_core` no vacía. Un desajuste devuelve un
 diagnóstico que indica el tamaño del núcleo y lo que afirmó el usuario.
 
 La solidez completa del núcleo insatisfacible — volver a comprobar la
@@ -170,41 +166,36 @@ Ruta: `validate_apply_def`.
 La semántica de la regla es «desplegar la definición `name` en `original`
 para obtener `expected`». La puerta exige que `def_proof.conclusion()` sea
 un `Binary { op: Eq, .. }` — la forma de una igualdad definicional
-`name == body`. Sin esta puerta, un usuario podía emparejar cualquier prueba
-de `expected` con afirmaciones arbitrarias de `original`/`name`; antes de
-la corrección, `def_proof` podía concluir cualquier cosa mientras igualara a
-`expected`.
+`name == body` — rechazando las pruebas cuya conclusión no sea una igualdad
+definicional independientemente de si coincide con `expected`.
 
 La solidez completa de `apply-def` — verificar que
 `expected = original[name := body]` — requiere maquinaria de sustitución y
-se sigue por separado. La puerta de forma detecta el mal uso más habitual:
-un `def_proof` que ni siquiera es una igualdad definicional.
+se sigue por separado. La puerta de forma detecta los usos indebidos en los que
+`def_proof` no concluye una igualdad en absoluto.
 
 ### `SkHack { formula, skolemized }` — forma de premisa de Skolemización {#skhack-formula-skolemized-skolemization-premise-shape}
 
 Ruta: `validate_sk_hack`.
 
 La Skolemización es la transformación `∃x. P(x) → P(f(free_vars))`.
-La puerta exige que `formula.kind` sea `ExprKind::Exists { .. }` — de lo
-contrario `SkHack` se está aplicando a una fórmula no existencial y la regla
-no puede dispararse de forma sólida. Antes de la corrección, el parámetro
-`formula` estaba ligado a `_` y se ignoraba por completo, de modo que un
-usuario podía Skolemizar cualquier término (el literal `true`, una
-expresión aritmética, cualquier cosa) siempre que `skolemized == expected`
-coincidiera sintácticamente.
+La puerta exige que `formula.kind` sea `ExprKind::Exists { .. }` — rechazando
+la Skolemización de fórmulas no existenciales como el literal `true` o
+expresiones aritméticas incluso cuando `skolemized == expected` coincide
+sintácticamente.
 
 La solidez completa de la Skolemización — verificar que
 `skolemized = body[x := f(free_vars)]` para algún `f` fresco — requiere
 sustitución de orden superior y se sigue por separado. La puerta de forma
-cubre el mal uso más habitual: aplicar `SkHack` a una fórmula que no es
-existencial en absoluto.
+garantiza que la fórmula de entrada sea genuinamente existencial.
 
 ### `PullQuantifier` / `PushQuantifier` / `ElimUnusedVars` — reescrituras de cuantificadores {#pullquantifier-pushquantifier-elimunusedvars-quantifier-rewrites}
 
 Ruta: `validate_pull_quantifier`, `validate_push_quantifier`,
 `validate_elim_unused_vars`.
 
-Cada regla tiene un prerrequisito estructural sobre su fórmula de entrada:
+Cada regla valida un prerrequisito estructural sobre su fórmula de entrada
+además de `result == expected`:
 
 - **Pull**: `(∀x.P) ∧ Q → ∀x.(P ∧ Q)` exige que la entrada sea un
   `Binary { left, right, .. }` donde al menos un operando es un cuantificador.
@@ -216,13 +207,10 @@ Cada regla tiene un prerrequisito estructural sobre su fórmula de entrada:
   sea un cuantificador. Las fórmulas no cuantificadas no tienen nada que
   eliminar.
 
-Antes de la corrección, los tres validadores tenían su parámetro `_formula`
-ligado a `_` y lo ignoraban por completo; solo se comprobaba
-`result == expected`. Un usuario podía aplicar cualquiera de estas
-«reescrituras» a un literal `true` y la regla pasaba. Tras la corrección,
-cada regla rechaza las entradas con forma incompatible mediante un
-diagnóstico que nombra la fórmula que falló la comprobación de forma. Las
-comprobaciones completas de variables libres y frescura se siguen por separado.
+Cada regla rechaza las entradas con forma incompatible (como el literal `true`
+o términos no cuantificados) mediante un diagnóstico que nombra la fórmula que
+falló la comprobación de forma. Las comprobaciones completas de variables libres
+y frescura se siguen por separado.
 
 ### `IffOEq { iff_proof, left, right }` — bicondicional a igualdad orientada {#iffoeq-iffproof-left-right-biconditional-to-oriented-equality}
 
@@ -231,11 +219,9 @@ Ruta: `validate_iff_oeq`.
 Después de validar `iff_proof` internamente y comprobar la forma de la
 afirmación `(left = right) == expected`, la puerta verifica que
 `iff_proof.conclusion()` sea estructuralmente `Binary { op: Iff | Eq,
-left: l, right: r }` donde `l == left` y `r == right`. Sin esta puerta, un
-usuario podía emparejar una prueba de equivalencia de `P <=> Q` con una
-afirmación `A = B` para `A`, `B` no relacionados — antes de la corrección
-se aceptaba el desajuste porque la prueba de equivalencia validaba
-internamente y `(A = B) == expected` coincidía.
+left: l, right: r }` donde `l == left` y `r == right`. Esto rechaza emparejar
+una prueba bicondicional válida de `P <=> Q` con una afirmación de igualdad no
+relacionada `A = B`.
 
 La simetría NO se infiere silenciosamente: `B <=> A` no satisface una
 afirmación de `A = B` aunque la igualdad sea conmutativa, porque la puerta
@@ -290,13 +276,10 @@ que apunta a `register_axiom` / `add_hypothesis`.
 Ruta: `recheck_with_smt`.
 
 Cada hipótesis en ámbito se traduce a una expresión SMT mediante el traductor
-compartido y se afirma en el solucionador. Las hipótesis que no se traducen
-limpiamente se omiten (conservador sólido — opera sin esa suposición en lugar
-de afirmar una verdad vacua). Antes de la corrección, el bucle ligaba una
-nueva constante `Bool::new_const(name)` y afirmaba **eso**, descartando por
-completo la proposición de la hipótesis. El solucionador veía cada hipótesis
-como `h0 := true` sin importar su contenido; las recomprobaciones que debían
-haber encontrado contraejemplos pasaban en silencio.
+compartido y se afirma en el solucionador, preservando la proposición real
+transportada por la hipótesis en lugar de afirmar un booleano marcador de
+posición opaco. Las hipótesis que no se traducen limpiamente se omiten de forma
+conservadora (operando sin esa suposición en lugar de afirmar una verdad vacua).
 
 ### `recheck_with_smt` — seguimiento de géneros para variables libres {#recheckwithsmt-sort-tracking-for-free-variables}
 
@@ -304,13 +287,11 @@ Ruta: `interpolation::quantifier_eliminate`.
 
 Recorre el AST de la fórmula mediante
 `collect_typed_variables_from_bool` para recopilar el género real de cada
-variable (`Int`, `Bool`, `Real`, `Bool`, …). La construcción de variables
+variable (`Int`, `Bool`, `Real`, …). La construcción de variables
 ligadas utiliza `Dynamic::fresh_const(name, &sort)` para que el
-cuantificador existencial ligue las mismas constantes SMT que aparecen libres
-en el cuerpo. Antes de la corrección, todas las variables tomaban `Bool` por
-defecto, lo que dejaba la táctica QE operando sobre un cuantificador vacuo
-(SMT distingue las constantes por nombre Y género, así que `Bool::new_const("x")`
-no liga a una `Int::new_const("x")` libre).
+cuantificador existencial ligue las constantes SMT exactas (coincidiendo tanto en
+nombre como en género) que aparecen libres en el cuerpo, evitando la
+cuantificación vacua entre géneros incompatibles.
 
 ## Contexto de hipótesis {#hypothesis-context}
 
@@ -394,10 +375,9 @@ Al implementar `validate_<new_rule>`:
 
 ## Corpus de pruebas de regresión {#regression-test-corpus}
 
-Cada puerta queda fijada por una prueba de regresión que construye un
-término de prueba que antes de la corrección habría pasado en silencio y
-afirma que tras la corrección es rechazado. El corpus reside en la suite de
-pruebas de `verification`:
+Cada puerta queda fijada por pruebas de regresión negativas que construyen
+términos de prueba malformados o incompatibles y afirman que el validador
+los rechaza. El corpus reside en `crates/verum_verification/tests/`:
 
 - `inference_rule_soundness.rs` — reglas desconocidas + aridad + puertas de
   forma de cuantificadores.

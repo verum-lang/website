@@ -4,7 +4,7 @@ title: 検証済み HTTP サービスを作る
 description: 篩型、nursery による並行処理、注入されたストレージを備えた小さな URL 短縮サービス。
 locale: "ja"
 canonicalId: "tutorials/http-service"
-canonicalSha256: "4b53ed5c09d2ff89"
+canonicalSha256: "9cd1572755fec0fc"
 slug: "/ja/docs/tutorials/http-service"
 ---
 
@@ -19,14 +19,13 @@ slug: "/ja/docs/tutorials/http-service"
 
 :::
 
-
 ここでは URL 短縮サービス `shortl` を構築します。POST で URL を受け取り、短縮コードに紐づけて保存し、`/s/<code>` への訪問者を元の URL へリダイレクトします。その過程で次のことを行います。
 
-- 文字列ではなく篩型でドメインをモデル化します。
+- 生の文字列ではなく篩型でドメインをモデル化します。
 - テスト時にモックへ差し替えられるよう、コンテキストシステムを通じてストアを注入します。
-- `nursery` で境界付けられたワーカープールを用いてリクエストを並行処理します。
-- コード生成器に `@verify(formal)` を付与して衝突しないことを証明します。
-- 実際の HTTP レイヤを使用する統合テストを作成します。
+- 接続数の上限付き並行処理と `nursery` によるグレースフルシャットダウンでリクエストを並行処理します。
+- コード生成器に `@verify(formal)` を付与して、生成されるすべてのコードが不変条件を満たすことを証明します。
+- `tests/` 配下に、ストアと HTTP ハンドラを検証するテストを作成します。
 
 ## 1. ひな形を作る {#1-scaffold}
 
@@ -41,11 +40,12 @@ $ cd shortl
 [cog]
 name    = "shortl"
 version = "0.1.0"
-edition = "2026"
+
+[language]
 profile = "application"
 
 [dependencies]
-http = "0.8"
+# ここで使用するモジュールはすべて `core` に同梱されています。
 
 [verify]
 default_strategy  = "formal"
@@ -58,38 +58,61 @@ solver_timeout_ms = 5000
 
 ```verum
 mount core.text.Text;
+mount core.text.regex.Regex;
+mount core.time.Instant;
 
 /// 短縮コード: [a-z0-9] の 6〜10 文字、紛らわしい文字 (0/o/1/l) を除外。
 public type Code is Text {
     6 <= self.len() && self.len() <= 10 &&
-    self.matches(rx#"^[a-hj-km-np-z2-9]+$")
+    rx#"^[a-hj-km-np-z2-9]+$".is_match(self.clone())
 };
 
-/// 短縮対象として許可する URL: http(s)、2048 文字以下。
+/// 短縮対象として許可する URL: http(s)、2048 バイト以下。
 public type TargetUrl is Text {
     self.len() <= 2048 &&
-    (self.starts_with("http://") || self.starts_with("https://")) &&
-    self.matches(rx#"^https?://[^\s<>\"]+$")
+    (self.starts_with(&"http://") || self.starts_with(&"https://")) &&
+    rx#"^https?://[^\s<>\"]+$".is_match(self.clone())
 };
 
 /// 保存されるマッピング。
+@derive(Clone)
 public type Link is {
-    code:   Code,
-    target: TargetUrl,
+    code:    Code,
+    target:  TargetUrl,
     created: Instant,
-    hits:   Int { self >= 0 },
+    hits:    Int { self >= 0 },
 };
+
+public fn parse_code(raw: Text) -> Result<Code, Text> {
+    let re = Regex.new("^[a-hj-km-np-z2-9]+$").unwrap();
+    if 6 <= raw.len() && raw.len() <= 10 && re.is_match(raw.clone()) {
+        Result.Ok(raw)
+    } else {
+        Result.Err("invalid short code")
+    }
+}
+
+public fn parse_target_url(raw: Text) -> Result<TargetUrl, Text> {
+    let re = Regex.new("^https?://[^\\s<>\"]+$").unwrap();
+    if raw.len() <= 2048
+        && (raw.starts_with(&"http://") || raw.starts_with(&"https://"))
+        && re.is_match(raw.clone())
+    {
+        Result.Ok(raw)
+    } else {
+        Result.Err("invalid target URL")
+    }
+}
 ```
 
-これらにより、`Code` と `TargetUrl` の値は自身の不変条件を保持します。`&Code` を受け取る関数に「不正な」入力が渡されることはあり得ません。コンパイラが境界での変換を強制します。
+これらの篩型により、`Code` と `TargetUrl` の値は自身の不変条件を保持します。`Text.matches` は単なる部分文字列イテレータであるため、正規表現チェックには `Regex.is_match`（`rx#"..."` または `Regex.new` 経由）を使用します。`&Code` を受け取る関数に未検証の入力が渡されることはありません — 検証は境界で一度だけ行われます。
 
 ## 3. ストア — 具象ではなくプロトコルとして {#3-the-store-a-protocol-not-a-concrete}
 
 `src/store.vr`:
 
 ```verum
-mount core.context.*;
-mount .self.domain.*;
+mount .self.domain.{Code, Link};
 
 /// URL 短縮サービスのストレージ — サービス層に触れることなく
 /// 実装（インメモリ / Postgres / Redis）を差し替えられるよう抽象化。
@@ -106,12 +129,13 @@ public type StoreError is
     | Internal(Text);
 ```
 
-## 4. コード生成器 — 衝突しないことを証明する {#4-the-code-generator-prove-no-collisions}
+## 4. コード生成器 — 有効性を証明する {#4-the-code-generator-prove-validity}
 
 `src/codegen.vr`:
 
 ```verum
-mount core.text.*;
+mount core.text.Text;
+mount core.text.regex.Regex;
 mount .self.domain.Code;
 
 const ALPHABET: &Text =
@@ -120,10 +144,10 @@ const ALPHABET: &Text =
 /// シードからの決定論的なコード生成。
 /// @verify(formal) は結果が常に有効な Code であることを証明する。
 @verify(formal)
-fn generate(seed: UInt64, length: Int { 6 <= self && self <= 10 })
+public fn generate(seed: UInt64, length: Int { 6 <= self && self <= 10 })
     -> Code
     where ensures result.len() == length,
-          ensures result.matches(rx#"^[a-hj-km-np-z2-9]+$")
+          ensures rx#"^[a-hj-km-np-z2-9]+$".is_match(result.clone())
 {
     let mut out = Text.with_capacity(length);
     let mut s = seed;
@@ -133,12 +157,12 @@ fn generate(seed: UInt64, length: Int { 6 <= self && self <= 10 })
     while i < length
         invariant 0 <= i && i <= length
         invariant out.len() == i
-        invariant out.matches(rx#"^[a-hj-km-np-z2-9]*$")
+        invariant rx#"^[a-hj-km-np-z2-9]*$".is_match(out.clone())
         decreases length - i
     {
         let idx = (s % n) as Int;
-        let ch = ALPHABET.chars().nth(idx).unwrap();
-        out.push_char(ch);
+        let ch = ALPHABET.char_at(idx).unwrap();
+        out.push(ch);
         s = s.wrapping_div(n);
         if s == 0 { s = seed.wrapping_add(i as UInt64 + 1); }
         i += 1;
@@ -154,16 +178,17 @@ fn generate(seed: UInt64, length: Int { 6 <= self && self <= 10 })
 `src/store_memory.vr`:
 
 ```verum
-mount core.sync.*;
-mount .self.domain.*;
-mount .self.store.*;
+mount core.collections.map.{Map, MapEntry};
+mount core.sync.rwlock.RwLock;
+mount .self.domain.{Code, Link};
+mount .self.store.{Store, StoreError};
 
 public type MemoryStore is {
     inner: Shared<RwLock<Map<Code, Link>>>,
 };
 
 implement MemoryStore {
-    fn new() -> MemoryStore {
+    public fn new() -> MemoryStore {
         MemoryStore {
             inner: Shared.new(RwLock.new(Map.new())),
         }
@@ -172,7 +197,9 @@ implement MemoryStore {
 
 implement Store for MemoryStore {
     async fn insert(&self, link: Link) -> Result<(), StoreError> {
-        let mut w = self.inner.write().await;
+        // `core.sync.rwlock.RwLock` は同期型です。ロックスコープを短く保ち、
+        // `.await` を跨いでガードを保持しないでください。
+        let mut w = self.inner.get().write().expect("store rwlock poisoned");
         match w.entry(link.code.clone()) {
             MapEntry.Occupied(e) => Result.Err(StoreError.Conflict { code: e.key().clone() }),
             MapEntry.Vacant(e)   => { e.insert(link); Result.Ok(()) }
@@ -180,21 +207,21 @@ implement Store for MemoryStore {
     }
 
     async fn lookup(&self, code: &Code) -> Result<Maybe<Link>, StoreError> {
-        let r = self.inner.read().await;
-        Result.Ok(r.get(code).cloned())
+        let r = self.inner.get().read().expect("store rwlock poisoned");
+        Result.Ok(r.get(code.clone()))
     }
 
     async fn increment_hits(&self, code: &Code) -> Result<(), StoreError> {
-        let mut w = self.inner.write().await;
+        let mut w = self.inner.get().write().expect("store rwlock poisoned");
         match w.get_mut(code) {
             Maybe.Some(link) => { link.hits += 1; Result.Ok(()) }
             Maybe.None       => Result.Err(StoreError.Internal(
-                f"link {code} disappeared".to_string())),
+                f"link {code} disappeared")),
         }
     }
 
     async fn total_count(&self) -> Result<Int, StoreError> {
-        let r = self.inner.read().await;
+        let r = self.inner.get().read().expect("store rwlock poisoned");
         Result.Ok(r.len())
     }
 }
@@ -205,25 +232,45 @@ implement Store for MemoryStore {
 `src/http.vr`:
 
 ```verum
-mount core.net.http.*;
-mount core.text.*;
+mount core.base.result.Error;
+mount core.context.standard.{Clock, Logger};
+mount core.encoding.json.{JsonMap, JsonValue, decode_bytes, stringify};
+mount core.net.http.{Method, Response, StatusCode};
+mount core.net.weft.error.WeftError;
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.text.Text;
 mount core.time.Instant;
-mount .self.domain.*;
-mount .self.store.*;
 mount .self.codegen;
+mount .self.domain.{Link, parse_code, parse_target_url};
+mount .self.store.Store;
+
+fn extract_target(body: &[Byte]) -> Result<Text, Error> {
+    let doc = decode_bytes(body)
+        .map_err(|e| Error.new(f"invalid JSON: {e.message}"))?;
+    match doc {
+        JsonValue.JsonObject(fields) => match fields.get("target") {
+            Maybe.Some(JsonValue.JsonString(raw)) => Result.Ok(raw),
+            _ => Result.Err(Error.new("missing string field 'target'")),
+        },
+        _ => Result.Err(Error.new("request body must be a JSON object")),
+    }
+}
+
+fn json_object_field(key: Text, value: JsonValue) -> List<Byte> {
+    let mut fields: JsonMap = Map.new();
+    fields.insert(key, value);
+    stringify(&JsonValue.JsonObject(fields)).into_bytes()
+}
 
 /// URL を短縮する — JSON ボディ `{"target": "..."}` を受け取る。
 public async fn handle_shorten(body: &[Byte]) -> Result<Response, Error>
     using [Store, Clock]
 {
-    let obj = parse_json(&Text.from_utf8(body)?)?;
-    let raw = obj.get(&"target").and_then(Data.as_text)
-        .ok_or(Error.new(&"missing 'target'"))?;
+    let raw = extract_target(body)?;
+    let target = parse_target_url(raw)
+        .map_err(|msg| Error.new(msg))?;
 
-    let target: TargetUrl = TargetUrl.try_from(raw.clone())
-        .map_err(|_| Error.new(&"invalid URL"))?;
-
-    let seed = Clock.now().as_nanos();
+    let seed = Clock.now().as_nanos() as UInt64;
     let code = codegen.generate(seed, 7);
 
     let link = Link {
@@ -232,26 +279,29 @@ public async fn handle_shorten(body: &[Byte]) -> Result<Response, Error>
         created: Instant.now(),
         hits:    0,
     };
-    Store.insert(link).await.map_err(|e| Error.new(&f"store: {e:?}"))?;
+    Store.insert(link).await
+        .map_err(|e| Error.new(f"store: {e:?}"))?;
 
-    let body = json#"""{"code": "${code}"}""".into_bytes();
+    // 動的な JSON は `JsonValue` + `stringify` で構築する（`json#` タグ付きリテラルは
+    // 逐語テンプレートを出力するため `${...}` を補間しない）。
+    let resp_body = json_object_field("code", JsonValue.JsonString(code));
     Result.Ok(Response.new(StatusCode.created())
-        .header("Content-Type", "application/json")
-        .body(body))
+        .header("content-type", "application/json")
+        .body(resp_body))
 }
 
 /// /s/:code 向けのリダイレクトハンドラ
 public async fn handle_redirect(code_str: &Text) -> Result<Response, Error>
     using [Store]
 {
-    let code: Code = Code.try_from(code_str.to_string())
-        .map_err(|_| Error.new(&"bad code"))?;
+    let code = parse_code(code_str.clone())
+        .map_err(|msg| Error.new(msg))?;
 
-    match Store.lookup(&code).await? {
+    match Store.lookup(&code).await.map_err(|e| Error.new(f"store: {e:?}"))? {
         Maybe.Some(link) => {
-            Store.increment_hits(&code).await.ok();   // ベストエフォート
+            let _ = Store.increment_hits(&code).await;   // ベストエフォート
             Result.Ok(Response.new(StatusCode.new(302))
-                .header("Location", link.target)
+                .header("location", link.target)
                 .body(List.new()))
         }
         Maybe.None => Result.Ok(Response.new(StatusCode.not_found())),
@@ -260,30 +310,48 @@ public async fn handle_redirect(code_str: &Text) -> Result<Response, Error>
 
 public async fn handle_health() -> Response using [Store] {
     let count = Store.total_count().await.unwrap_or(0);
+    let body = json_object_field("count", JsonValue.JsonInt(count));
     Response.new(StatusCode.ok())
-        .body(f"""{{"count": {count}}}""".into_bytes())
+        .header("content-type", "application/json")
+        .body(body)
 }
 
-/// リクエストを適切なハンドラへルーティングする。
-public async fn route(req: Request) -> Response
+/// Weft リクエストを対応するハンドラへルーティングする。
+public async fn route(req: WeftRequest) -> Response
     using [Store, Clock, Logger]
 {
-    match (req.method, req.url) {
-        (Method.Post, "/shorten") => match handle_shorten(&req.body).await {
+    match (req.method, req.path.as_str()) {
+        (Method.Post, "/shorten") => match handle_shorten(req.body_bytes()).await {
             Result.Ok(r) => r,
             Result.Err(e) => {
-                Logger.warn(&f"shorten failed: {e}");
+                Logger.warn(f"shorten failed: {e}");
+                let body = json_object_field("error", JsonValue.JsonString(f"{e}"));
                 Response.new(StatusCode.bad_request())
-                    .body(f"""{{"error": "{e}"}}""".into_bytes())
+                    .header("content-type", "application/json")
+                    .body(body)
             }
         },
-        (Method.Get, path) if path.starts_with("/s/") => {
-            let code = &path[3..];
-            handle_redirect(&code.to_string()).await
+        (Method.Get, path) if path.starts_with(&"/s/") => {
+            let code = path.slice(3, path.len());
+            handle_redirect(&code).await
                 .unwrap_or_else(|_| Response.new(StatusCode.not_found()))
         }
         (Method.Get, "/health") => handle_health().await,
         _ => Response.new(StatusCode.not_found()),
+    }
+}
+
+/// `route` へ委譲する Weft `Handler` アダプタ。
+public type ShortlHandler is {};
+
+implement Handler for ShortlHandler {
+    type Error = WeftError;
+
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError>
+        using [Store, Clock, Logger]
+    {
+        Logger.info(f"{req.method} {req.path}");
+        Result.Ok(route(req).await)
     }
 }
 ```
@@ -293,46 +361,76 @@ public async fn route(req: Request) -> Response
 `src/main.vr`:
 
 ```verum
-mount core.net.*;
-mount core.async.*;
-mount core.sync.Semaphore;
+mount core.async.executor.RuntimeBuilder;
+mount core.async.timer.sleep;
+mount core.base.result.Error;
+mount core.context.standard.{Clock, ContextLogLevel, ContextLogRecord, Logger};
+mount core.net.weft.app.WeftApp;
+mount core.signal.ctrl_c;
+mount core.time.{Duration, Instant, SystemTime};
+mount .self.http.ShortlHandler;
+mount .self.store.Store;
 mount .self.store_memory.MemoryStore;
-mount .self.http.route;
 
-const MAX_INFLIGHT: Int = 1024;     // 同時実行タスク数の上限
+const MAX_INFLIGHT: Int = 1024;     // 同時接続数の上限
 
-async fn serve() using [Store, Clock, Logger] {
-    let listener = TcpListener.bind(&"0.0.0.0:8080").await?;
-    Logger.info(&"listening on :8080");
+/// `Instant` と `SystemTime` をバックエンドとする本番用 `Clock` プロバイダ。
+public type WallClock is {};
 
-    let sem = Shared.new(Semaphore.new(MAX_INFLIGHT));
-
-    nursery(on_error: wait_all) {
-        loop {
-            let (stream, peer) = listener.accept_async().await?;
-            // `Semaphore` には `acquire_owned` も非同期 acquire もない:
-            // `acquire(&self)` はブロックし、`acquire_guard(&self)` は
-            // ドロップ時に解放される `SemaphoreGuard` を返す。接続の生存期間中は
-            // このガードを保持する。
-            let permit = sem.acquire_guard();
-
-            spawn async move {
-                let _p = permit;                     // 接続の間保持される
-                if let Result.Err(e) = serve_one(stream, peer).await {
-                    Logger.warn(&f"{peer}: {e}");
-                }
-            };
-        }
+implement WallClock {
+    public fn now(&self) -> Instant { Instant.now() }
+    public fn system_time(&self) -> SystemTime { SystemTime.now() }
+    public fn sleep(&self, duration: Duration) {
+        let _ = sleep(duration);
     }
 }
 
-async fn serve_one(mut stream: TcpStream, peer: SocketAddr) -> Result<(), Error>
-    using [Store, Clock, Logger]
-{
-    let req = read_request(&mut stream).await?;
-    Logger.info(&f"{peer} {req.method:?} {req.url}");
-    let resp = route(req).await;
-    write_response(&mut stream, &resp).await?;
+/// `core.context.standard.Logger` 向けの最小限の標準出力 `Logger` プロバイダ。
+public type StdoutLogger is {
+    min_level: ContextLogLevel,
+};
+
+implement StdoutLogger {
+    public fn new(min_level: ContextLogLevel) -> StdoutLogger {
+        StdoutLogger { min_level }
+    }
+
+    public fn log(&self, level: ContextLogLevel, message: Text) {
+        if self.is_enabled(level) {
+            print(f"[{level.name()}] {message}");
+        }
+    }
+    public fn log_record(&self, record: ContextLogRecord) { self.log(record.level, record.message); }
+    public fn is_enabled(&self, level: ContextLogLevel) -> Bool { level.is_enabled(self.min_level) }
+    public fn trace(&self, message: Text) { self.log(ContextLogLevel.Trace, message); }
+    public fn debug(&self, message: Text) { self.log(ContextLogLevel.Debug, message); }
+    public fn info(&self, message: Text)  { self.log(ContextLogLevel.Info, message); }
+    public fn warn(&self, message: Text)  { self.log(ContextLogLevel.Warn, message); }
+    public fn error(&self, message: Text) { self.log(ContextLogLevel.Error, message); }
+    public fn fatal(&self, message: Text) { self.log(ContextLogLevel.Fatal, message); }
+}
+
+async fn serve() -> Result<(), Error> using [Store, Clock, Logger] {
+    let server = WeftApp.new(ShortlHandler {})
+        .with_max_connections(MAX_INFLIGHT)
+        .bind("0.0.0.0:8080")
+        .map_err(|msg| Error.new(msg))?;
+
+    let drain_token = server.shutdown_token();
+    Logger.info("listening on :8080");
+
+    nursery(on_error: wait_all) {
+        // Ctrl+C を監視し、サーバーのシャットダウンを発火する。
+        spawn async move {
+            let _ = ctrl_c().await;
+            Logger.info("Ctrl+C received; draining connections…");
+            drain_token.cancel();
+        };
+
+        // キャンセルされるまで HTTP/1.1 の accept およびディスパッチループを実行する。
+        server.serve().await.map_err(|msg| Error.new(msg))?;
+    }
+
     Result.Ok(())
 }
 
@@ -344,12 +442,11 @@ fn main() {
         .build();
 
     rt.block_on(async {
-        // 複数のコンテキストを同時に指定: カンマ区切りの束縛と 1 つのブロック。
-        // `in` は単一の束縛に対するスコープを導入する (`provide X = v in { … }`);
-        // 連鎖はできないため、`provide A = x in provide B = y in { … }` はパースされない。
+        // 複数コンテキストの `provide`: カンマ区切りの束縛が 1 つのブロックを共有する。
+        // （`in` は単一の束縛にのみスコープを導入する。）
         provide Store = MemoryStore.new(),
-                Clock = SystemClock.new(),
-                Logger = ConsoleLogger.new(LogLevel.Info) {
+                Clock = WallClock {},
+                Logger = StdoutLogger.new(ContextLogLevel.Info) {
             serve().await.expect("server");
         }
     });
@@ -358,95 +455,122 @@ fn main() {
 
 注目すべき 3 つのポイント:
 
-- **`Semaphore.new(MAX_INFLIGHT)`** が同時接続数を制限します。1024 を超えると `acquire().await` が中断し、バックプレッシャーが働きます。
-- **`nursery`** により、シャットダウン時には受け付け済みのすべての接続が完了するかキャンセルされてから `serve()` が戻ることが保証されます。
-- **`provide X = v in ...`** によってエントリポイントでコンテキストが階層化されます。下流のすべての関数は `using [...]` を通じてそれらを参照します。
+- **`WeftApp.with_max_connections(MAX_INFLIGHT)`** は Weft の `ConnectionLimiter` を介して同時処理中の接続数を制限します（同期型の `TcpListener.bind` を用いる独自の同期ループでは、`core.sync.Semaphore.acquire_guard()` がブロッキング RAII パーミットを提供します）。
+- **`nursery`** はシグナル監視タスクとサーバーループが有界な生存期間を共有することを保証し、`serve()` が戻る前にシャットダウンがクリーンにドレインされるようにします。
+- **`provide A = x, B = y { ... }`** は 1 つのレキシカルスコープに対して複数のコンテキストを束縛します。下流のすべての関数は必要なコンテキストを `using [...]` で宣言します。
 
 ## 8. テスト {#8-tests}
 
-`src/tests.vr`:
+`verum test` は `tests/` 配下のファイル内にあるトップレベルの `@test` および `@property` 関数を検出します。テストを `tests/shortl_test.vr` に配置します:
 
 ```verum
-@cfg(test)
-module tests {
-    mount .super.domain.*;
-    mount .super.codegen;
-    mount .super.store.*;
-    mount .super.store_memory.MemoryStore;
-    mount .super.http.*;
+mount core.context.standard.{Clock, ContextLogLevel, ContextLogRecord, Logger};
+mount core.encoding.json.{JsonValue, decode_bytes};
+mount core.text.regex.Regex;
+mount core.time.{Duration, Instant, SystemTime};
+mount cog.codegen;
+mount cog.domain.{Link, parse_code, parse_target_url};
+mount cog.http.{handle_redirect, handle_shorten};
+mount cog.main.WallClock;
+mount cog.store.Store;
+mount cog.store_memory.MemoryStore;
 
-    @test
-    fn codegen_produces_valid_code() {
-        let c = codegen.generate(12345, 7);
-        assert_eq(c.len(), 7);
-        assert(c.matches(rx#"^[a-hj-km-np-z2-9]+$"));
-    }
+type SilentLogger is {};
 
-    @property
-    fn codegen_is_always_valid(seed: UInt64, length: Int { 6 <= self && self <= 10 }) {
-        let c = codegen.generate(seed, length);
-        assert_eq(c.len(), length);
-        assert(c.matches(rx#"^[a-hj-km-np-z2-9]+$"));
-    }
+implement SilentLogger {
+    public fn log(&self, level: ContextLogLevel, message: Text) {}
+    public fn log_record(&self, record: ContextLogRecord) {}
+    public fn is_enabled(&self, level: ContextLogLevel) -> Bool { false }
+    public fn trace(&self, message: Text) {}
+    public fn debug(&self, message: Text) {}
+    public fn info(&self, message: Text) {}
+    public fn warn(&self, message: Text) {}
+    public fn error(&self, message: Text) {}
+    public fn fatal(&self, message: Text) {}
+}
 
-    @test
-    async fn memory_store_round_trip() using [Clock] {
+@test
+fn codegen_produces_valid_code() {
+    let c = codegen.generate(12345, 7);
+    assert_eq(c.len(), 7);
+    assert(rx#"^[a-hj-km-np-z2-9]+$".is_match(c));
+}
+
+@property
+fn codegen_is_always_valid(seed: UInt64, length: Int { 6 <= self && self <= 10 }) {
+    let c = codegen.generate(seed, length);
+    assert_eq(c.len(), length);
+    assert(rx#"^[a-hj-km-np-z2-9]+$".is_match(c));
+}
+
+@test
+async fn memory_store_round_trip() {
+    provide Clock = WallClock {} {
         let store = MemoryStore.new();
         let link = Link {
-            code: Code.try_from("abc123x".to_string()).unwrap(),
-            target: TargetUrl.try_from("https://example.com".to_string()).unwrap(),
+            code:    parse_code("abc234x").unwrap(),
+            target:  parse_target_url("https://example.com").unwrap(),
             created: Clock.now(),
-            hits: 0,
+            hits:    0,
         };
         store.insert(link.clone()).await.unwrap();
         let got = store.lookup(&link.code).await.unwrap().unwrap();
         assert_eq(got.code, link.code);
         assert_eq(got.target, link.target);
     }
+}
 
-    @test
-    async fn shorten_then_redirect() using [Clock] {
-        let store = MemoryStore.new();
-        let logger = NullLogger.new();
+@test
+async fn shorten_then_redirect() {
+    provide Store = MemoryStore.new(),
+            Clock = WallClock {},
+            Logger = SilentLogger {} {
+        let body = "{\"target\": \"https://example.com\"}".into_bytes();
+        let resp = handle_shorten(body.as_slice()).await.unwrap();
+        assert(resp.status_code().is_success());
 
-        provide Store = store,
-                Logger = logger {
-            let body = json#"""{"target": "https://example.com"}""".into_bytes();
-            let resp = handle_shorten(&body).await.unwrap();
-            assert(resp.status.is_success());
+        let doc = decode_bytes(resp.body_bytes()).unwrap();
+        let code_str = match doc {
+            JsonValue.JsonObject(fields) => match fields.get("code") {
+                Maybe.Some(JsonValue.JsonString(s)) => s,
+                _ => panic("missing 'code' field"),
+            },
+            _ => panic("expected JSON object"),
+        };
 
-            let text = Text.from_utf8(&resp.body).unwrap();
-            let obj = parse_json(&text).unwrap();
-            let code_str = obj.get(&"code").and_then(Data.as_text).unwrap();
-
-            let r = handle_redirect(&code_str.to_string()).await.unwrap();
-            assert_eq(r.status.code(), 302);
-            let location = r.headers.get(&"Location").unwrap();
-            assert_eq(location.as_str(), "https://example.com");
-        }
+        let r = handle_redirect(&code_str).await.unwrap();
+        assert_eq(r.status_code().code(), 302);
+        let location = r.headers().get(&"location").unwrap();
+        assert_eq(location.as_str(), &"https://example.com");
     }
 }
 ```
 
-実行します。
+テストと形式検証を実行します:
 
 ```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ codegen.generate: Proved in 28.000ms
+
+Summary: 1 proved, 0 failed, 0 timeout, 0 skipped
+
 $ verum test
-   [verify] codegen.generate  ✓ (formal, 28 ms)
-   test tests.codegen_produces_valid_code          ... ok
-   test tests.codegen_is_always_valid              ... ok (100 cases)
-   test tests.memory_store_round_trip              ... ok
-   test tests.shorten_then_redirect                ... ok
+   test shortl_test::codegen_produces_valid_code          ... ok
+   test shortl_test::codegen_is_always_valid              ... ok (256 cases)
+   test shortl_test::memory_store_round_trip              ... ok
+   test shortl_test::shorten_then_redirect                ... ok
    all 4 tests passed
 ```
 
-`[verify]` 行に注目してください。ケイパビリティルータが処理を SMT レイヤへディスパッチし、**コンパイル時に** `codegen.generate` が事後条件を満たすことを証明しました。その後、プロパティテストがランダムな入力で健全性を確認しています。
+`verum verify` は `codegen.generate` を SMT ソルバーへディスパッチし、**コンパイル時に**その事後条件を証明します。続いて `verum test` がユニットテストおよびプロパティテスト（`@property` ごとにデフォルト 256 ケースを生成）を実行します。
 
 ## 9. 実行する {#9-run-it}
 
 ```bash
 $ verum run --release
-   listening on :8080
+[INFO] listening on :8080
 
 # 別のシェルで
 $ curl -XPOST localhost:8080/shorten -d '{"target":"https://example.com"}'
@@ -454,7 +578,7 @@ $ curl -XPOST localhost:8080/shorten -d '{"target":"https://example.com"}'
 
 $ curl -v localhost:8080/s/xk8q3mr
 < HTTP/1.1 302 Found
-< Location: https://example.com
+< location: https://example.com
 
 $ curl localhost:8080/health
 {"count":1}
@@ -463,16 +587,16 @@ $ curl localhost:8080/health
 ## 10. 次のステップ {#10-what-s-next}
 
 - **永続ストア**: `Store` プロトコルを実装する `PostgresStore` を書きます。他のコードの変更は不要です。
-- **TLS**: `TcpListener` を `TlsAcceptor` でラップします（[net → TLS](/ja/docs/stdlib/net/tls/) を参照）。
-- **レート制限**: `RateLimiter` コンテキストを追加します。セマフォで所有される許可パターンがそのまま拡張できます。
-- **可観測性**: `Metrics` コンテキストを追加し、`Instant.elapsed()` でリクエストレイテンシを記録します。
+- **TLS**: `TlsConfig.server()` を `server.serve_tls(tls)` に渡します（[net → TLS](/ja/docs/stdlib/net/tls/) を参照）。
+- **レート制限**: `RateLimiter` コンテキストを追加するか、`ListenerConfig.with_per_ip_max` で IP ごとの上限を設定します。
+- **可観測性**: `ShortlHandler` を `core.net.weft.metrics` の `MetricsLayer` でラップし、リクエスト数とレイテンシのヒストグラムを記録します。
 
 ## 学んだこと {#what-you-learned}
 
 - **ドメイン境界としての篩型。** `Code` と `TargetUrl` は構築時に不正な値を拒否するため、下流のコードで再チェックする必要がありません。
 - **DI のためのコンテキストプロトコル。** 1 つの `Store` プロトコルに対してテスト用のインメモリ実装を用意し、本番用に差し替えます — モックフレームワークは不要です。
-- **ループ不変条件付き `@verify(formal)`。** コード生成器の事後条件はテストではなく SMT レイヤによって証明されます。
-- **バックプレッシャー付き構造化並行性。** `nursery` がタスクの生存期間を制限し、`Semaphore` が総同時実行数を制限します。
+- **ループ不変条件付き `@verify(formal)`。** コード生成器の事後条件はテストだけでなく `verum verify` によって証明されます。
+- **負荷上限付きの構造化並行性。** `WeftApp` が処理中の同時接続数を制限し、`nursery` がグレースフルシャットダウンのスコープを管理します。
 
 ## 関連項目 {#see-also}
 

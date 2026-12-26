@@ -5,7 +5,7 @@ description: "Biblioteca del Sistema de Tipos Arquitectónicos ATS-V — primiti
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "f9aa41ca948c65fd"
+canonicalSha256: "59f8bbf8112d29f9"
 slug: "/es/docs/stdlib/architecture"
 ---
 
@@ -91,12 +91,13 @@ fn check_arch_invariants() {
 
 ### Alcance de la verificación {#enforcement-scope}
 
-- **Puerta de cobertura de la biblioteca estándar:** la prueba de alineación
-  cruzada `pin_universal_arch_module_coverage_in_core` en
-  `crates/verum_kernel/tests/k_arch_v_alignment.rs` recorre los archivos `.vr`
-  bajo `core/` y comprueba cada archivo que lleve una cabecera de archivo
-  `module core;` o `module core.<path>;`. Cada uno de esos límites de módulo
-  debe llevar una única declaración `@arch_module(...)` válida y analizada.
+- **Puerta de cobertura de la biblioteca estándar:** la cobertura de
+  atestación `@arch_module(...)` en `core/` es completa — cada archivo `.vr`
+  que lleva una cabecera de archivo `module core;` o `module core.<path>;`
+  declara un único límite de módulo `@arch_module(...)` válido y analizado,
+  impuesto de forma continua por la prueba de alineación cruzada
+  `pin_universal_arch_module_coverage_in_core` en
+  `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 - **Qué se excluye o rechaza:** los archivos sin una cabecera `module core...;`
   no son comprobados por esa puerta de cobertura de stdlib. Los comentarios que
   mencionan `@arch_module`, los atributos colocados en funciones y los atributos
@@ -197,7 +198,8 @@ aceptados dentro de `@arch_module(...)`, fijados por
 ### `ArchParseError` {#archparseerror}
 
 `core.architecture.parse` expone el enumerado de cinco variantes `ArchParseError`
-y `arch_parse_error_tag(e: ArchParseError) -> Text`:
+— que implementa `Display`, `Debug`, `PartialEq` y `Eq` — junto con
+`arch_parse_error_tag(e: ArchParseError) -> Text`:
 
 | Variante | `arch_parse_error_tag` | Cuándo se produce |
 | --- | --- | --- |

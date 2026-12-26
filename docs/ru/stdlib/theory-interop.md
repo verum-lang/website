@@ -5,7 +5,7 @@ description: "Реестр теорий, трансляция расширени
 status: partial
 locale: "ru"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "295414a86889a8e1"
+canonicalSha256: "13634c4c31a68fc3"
 slug: "/ru/docs/stdlib/theory-interop"
 ---
 
@@ -266,7 +266,7 @@ JSON, так и вложенно в виде строки в кодировке 
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `true` тогда и только тогда, когда `pair.forward_markers == pair.inverse_markers` |
 | `bridge_round_trip_property` | `axiom` с `@framework(diakrisis, ...)` | Обобщённое утверждение корректности о сбалансированном спаривании и допустимом полном цикле |
 | `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, маркеры `1` / `1` | Зарегистрированная пара Мориты AC/OC |
-| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, маркеры `31` / `31` (см. примечание ниже) | Зарегистрированная пара Мориты OWL 2 ↔ HTT для разрешимого фрагмента DL |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, маркеры `31` / `31` | Зарегистрированная пара Мориты OWL 2 ↔ HTT для разрешимого фрагмента DL |
 | `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | Возвращает `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` |
 
 ### `bridges.owl2_to_htt` и `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
@@ -275,24 +275,21 @@ JSON, так и вложенно в виде строки в кодировке 
 (`core.math.frameworks.owl2_fs`) в категориальные образы HTT Лури (предпучки,
 мономорфизмы, сопряжённые пары, пределы/копределы и обогащённые функторы), а
 обратный мост (`htt_to_owl2.vr`) отображает эти образы HTT обратно в прообразы
-OWL 2 для разрешимого фрагмента DL. Оба файла объявляют **30 публичных аксиом**
-в шести категориях: 5 аксиом уровня классов, 6 аксиом объектных свойств, 8
-аксиом характеристических флагов, 7 аксиом выражений классов, 2 аксиомы
-индивидов и 2 аксиомы свойств данных.
+OWL 2 для разрешимого фрагмента DL. Оба моста объявляют **31 спаренную
+публичную аксиому трансляции**, соответствующую `MORITA_PAIR_OWL2_HTT`
+(`forward_markers: 31`, `inverse_markers: 31`), в шести категориях: 5 аксиом
+уровня классов, 6 аксиом объектных свойств, 8 аксиом характеристических
+флагов, 7 аксиом выражений классов, 2 аксиомы индивидов и 3 аксиомы свойств
+данных (`DataProperty`, `DataSomeValuesFrom` и `DataAllValuesFrom`).
 
-:::note{title="Текущие оговорки для моста OWL 2 ↔ HTT"}
-1. **Метаданные числа маркеров:** и `owl2_to_htt.vr`, и `htt_to_owl2.vr`
-   объявляют **30** публичных аксиом трансляции, тогда как константа метаданных
-   `MORITA_PAIR_OWL2_HTT` в `bridges/mod.vr` в настоящее время фиксирует
-   `forward_markers: 31` и `inverse_markers: 31`.
-2. **Асимметрия параметризации свидетелями:** `owl2_to_htt.vr` объявляет
-   параметризованные свидетелями аксиомы с квантификацией по `Interpretation` и
-   исходным выражениям OWL 2, тогда как `htt_to_owl2.vr` всё ещё объявляет
-   аксиомы-заглушки без параметров вида `() -> Bool ensures true`, ожидающие
-   усиления с параметризацией свидетелями.
-3. **Область фрагмента:** трансляция точна для фрагмента прямой семантики
-   OWL 2 DL без внесения предположения замкнутого мира; высшие объекты HTT за
-   пределами разрешимого фрагмента DL лишь аппроксимируются.
+Каждая аксиома и в `owl2_to_htt.vr`, и в `htt_to_owl2.vr` параметризована
+свидетелями над протоколом OWL 2 `Interpretation` и исходными выражениями
+с непустыми предложениями `ensures`, привязанными к `Interpretation`.
+
+:::note{title="Область фрагмента OWL 2 ↔ HTT"}
+Эквивалентность Мориты точна для фрагмента прямой семантики OWL 2 DL без
+внесения предположения замкнутого мира; высшие объекты HTT за пределами
+разрешимого фрагмента DL лишь аппроксимируются.
 :::
 
 ### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
@@ -448,7 +445,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Шесть методов JSON-RPC и типизированные парсеры параметров — нет набора `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Замыкание конгруэнтности по таблице сигнатур — нет набора `core-tests/` |
 | `coord.vr` | **unverified** | Ординальная алгебра, координаты MSFS и вердикты — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) и [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) покрывает `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` и `registered_morita_pairs()`; `htt_to_owl2` охватывает только разрешимый фрагмент DL и в настоящее время содержит аксиомы-заглушки |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) покрывает `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` и `registered_morita_pairs()`; `htt_to_owl2` точна на разрешимом фрагменте DL с 31 параметризованным свидетелями обратным маркером, сопоставленным 1-к-1 с `owl2_to_htt` |
 
 ## См. также {#see-also}
 

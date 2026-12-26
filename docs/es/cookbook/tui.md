@@ -3,7 +3,7 @@ title: "Una TUI sencilla con el bucle Elm"
 description: "Model / update / view: un contador interactivo con core.term."
 locale: "es"
 canonicalId: "cookbook/tui"
-canonicalSha256: "a7f49f744395e277"
+canonicalSha256: "855502c851096642"
 slug: "/es/docs/cookbook/tui"
 ---
 
@@ -122,8 +122,9 @@ particionan con `core.term.layout`.
 La entrada del terminal (teclado, ratón, cambio de tamaño, pegado, foco) llega
 a través de `handle_event(&self, event: Event) -> Maybe<Self.Msg>`. Las fuentes
 temporizadas y de flujos usan `subscriptions(&self) -> Subscription<Self.Msg>`
-con `core.term.app.subscription.interval(1.secs(), on_tick)`, `every`, `once`,
-`sub_from_stream` y `sub_batch`.
+con `core.term.app.subscription.{interval, every, once, from_stream, batch}`
+(reexportados desde `core.term.app` como `interval`, `every`, `once`,
+`sub_from_stream` y `sub_batch`).
 
 ### Composición de widgets por capas {#layering-widgets}
 

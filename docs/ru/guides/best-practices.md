@@ -4,7 +4,7 @@ title: Лучшие практики
 description: Паттерны, к которым приходят стандартная библиотека и промышленный код на Verum.
 locale: "ru"
 canonicalId: "guides/best-practices"
-canonicalSha256: "d214b10ea179bef4"
+canonicalSha256: "eeaa67f1dcfd6845"
 slug: "/ru/docs/guides/best-practices"
 ---
 
@@ -18,13 +18,15 @@ slug: "/ru/docs/guides/best-practices"
 Verum предоставляет типы-уточнения, суммы типов, записи и ньютайпы (newtypes).
 При проектировании новой предметной области используйте их именно в таком порядке.
 
-1. **Типы-уточнения** фиксируют инварианты: `Port is Int { 1..=65535 }`,
-   `NonEmpty<T> is List<T> { self.len() > 0 }`.
+1. **Типы-уточнения** фиксируют инварианты:
+   `type Port is Int { 1 <= self && self <= 65535 };`,
+   `type NonEmpty<T> is List<T> { self.len() > 0 };`.
 2. **Суммы типов** описывают альтернативы, которые должны обрабатываться исчерпывающе:
-   `type Outcome is Success(Data) | Failure(Reason)`.
-3. **Записи** объединяют именованные поля: `type User is { id, name, email }`.
+   `type Outcome is Success(Data) | Failure(Reason);`.
+3. **Записи** объединяют именованные поля:
+   `type User is { id: UserId, name: Text, email: Text };`.
 4. **Ньютайпы** различают структурно идентичные примитивы:
-   `type UserId is (Int) { self > 0 }`.
+   `type UserId is (Int) { self > 0 };`.
 
 Не берите обычный `Int` или `Text` там, где уместен ньютайп.
 
@@ -81,8 +83,8 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 ## Предпочитайте `&T`, затем `&checked T`, затем `&unsafe T` {#prefer-t-to-checked-t-to-unsafe-t}
 
 - **По умолчанию используйте `&T`.** Анализ ускользания продвигает большинство таких ссылок автоматически.
-- **Запрашивайте `&checked T` явно**, когда важны даже 1.2–1.7 нс и вы хотите,
-  чтобы компилятор доказал возможность пропустить проверку.
+- **Запрашивайте `&checked T` явно**, когда важна даже проверка CBGR длительностью `< 15 нс`
+  и вы хотите, чтобы компилятор доказал возможность пропустить её.
 - **Прибегайте к `&unsafe T` только** для FFI или примитивов, обязательно сопровождая
   комментарием `// SAFETY: ...`.
 
@@ -91,7 +93,7 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 Не паникуйте при восстановимых ошибках. Библиотеку, которая паникует на неверных
 входных данных, гораздо сложнее комбинировать с другим кодом, чем ту, что возвращает `Result`.
 
-## Используйте типизированные перечисления ошибок на границах библиотек {#use-typed-error-enums-for-library-boundaries}
+## Используйте типизированные суммы типов ошибок на границах библиотек {#use-typed-error-enums-for-library-boundaries}
 
 ```verum
 type ApiError is
@@ -134,20 +136,24 @@ for x in xs.iter() {
 Итераторы легко комбинируются, безопасны по границам и позволяют переходить к
 параллельным или ленивым вариантам без переписывания логики.
 
-## Размещайте `@test` рядом с тестируемым кодом {#write-test-near-the-code-under-test}
+## Организуйте наборы `@test` в каталоге `tests/` {#write-test-near-the-code-under-test}
 
-Модульные тесты с `@test` живут в том же файле, что и тестируемый код (или в
-соседнем файле `_test.vr`). Интеграционные тесты располагаются в `tests/`. Не
-оставляйте тестовый код в основном модуле без ограничения `@cfg(test)`.
+`verum test` рекурсивно обнаруживает функции верхнего уровня с атрибутами `@test`,
+`@test_case` и `@property` в файлах `.vr` внутри `tests/` (встроенные модули
+`@cfg(test)` внутри `src/` командой `verum test` не обнаруживаются). Повторяйте
+структуру модулей `src/` внутри `tests/` — например, `src/date.vr` в паре с
+`tests/date_test.vr`, — чтобы модульные тесты оставались легко находимыми и не
+смешивали тестовые вспомогательные функции с рабочим исходным кодом.
 
 ```verum
-public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+// tests/date_test.vr
+mount my_cog.date.{parse_date};
 
-@cfg(test)
-module tests {
-    @test fn parses_iso_8601() { ... }
-    @test fn rejects_invalid() { ... }
-}
+@test
+fn parses_iso_8601() { ... }
+
+@test
+fn rejects_invalid() { ... }
 ```
 
 ## Тесты свойств для всего алгебраического {#property-tests-for-anything-algebraic}
@@ -160,20 +166,36 @@ fn sort_is_idempotent(xs: List<Int>) {
 
 @property
 fn reverse_reverse_is_identity(xs: List<Int>) {
-    assert_eq(xs.reversed().reversed(), xs);
+    let mut ys = xs.clone();
+    ys.reverse();
+    ys.reverse();
+    assert_eq(ys, xs);
 }
 ```
 
-В VCS (наборе соответствия Verum) встроен фреймворк тестирования свойств. Используйте
+В раннер тестов Verum встроено тестирование на основе свойств. Используйте
 его для инвариантов структур данных, обратимости парсеров и всего остального,
 чья спецификация выражается математическим тождеством.
 
-## Бенчмарки должны находиться рядом с измеряемым кодом {#benchmarks-belong-next-to-the-code-they-measure}
+## Сосредотачивайте обвязки `@bench` на измерениях {#keep-bench-harnesses-focused}
+
+`verum bench` обнаруживает функции `@bench` без аргументов в каталогах
+`benches/`, `tests/` и `src/` (размещение в `benches/` отделяет настройку
+бенчмарков от библиотечного кода):
 
 ```verum
+// benches/fib_bench.vr
+mount my_cog.fib.{fibonacci_iterative};
+
+const ITERS: Int = 1_000;
+
 @bench
-fn bench_fibonacci_iter(b: &mut Bencher) {
-    b.iter(|| fibonacci_iterative(30));
+fn bench_fibonacci_iter() {
+    let mut i = 0;
+    while i < ITERS {
+        let _ = fibonacci_iterative(30);
+        i += 1;
+    }
 }
 ```
 

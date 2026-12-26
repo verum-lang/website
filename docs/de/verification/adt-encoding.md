@@ -4,7 +4,7 @@ title: "Algebraische Datentypen"
 description: "Verum-Dokumentation: Algebraische Datentypen."
 locale: "de"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "4649293076f791b0"
+canonicalSha256: "af1665157e7c3cd4"
 slug: "/de/docs/verification/adt-encoding"
 ---
 
@@ -137,10 +137,10 @@ Zweig zu propagieren.
 
 **Aktuelle Einschränkungen** (nicht von der Kodierung nullärer Konstruktoren abgedeckt):
 
-* Varianten mit Nutzlast-Argumenten — `Some(T)`, `Cons(T, List<T>)`.
-  Die aktuelle Kodierung kann `None != Some` ausdrücken, da die
-  Konstruktorreferenzen verschiedene SMT-Symbole sind, sie kann
-  jedoch keinen Term `Some(v)` zerlegen und über `v` schlussfolgern.
+* Varianten mit Nutzlast-Argumenten — `Maybe.Some(T)`, `Cons(T, List<T>)`.
+  Die aktuelle Kodierung kann `Maybe.None != Maybe.Some` ausdrücken, da die
+  Konstruktorreferenzen verschiedene SMT-Symbole sind, sie kann jedoch keinen
+  Term `Maybe.Some(v)` zerlegen und über `v` schlussfolgern.
 * Strukturelle Gleichheit modulo Konstruktorargumenten — also dass
   zwei `Cons(1, [2,3])`-Terme gleich sind, weil ihre Komponenten
   gleich sind.
@@ -188,12 +188,14 @@ Die Kodierung ist konstruktionsbedingt konservativ:
   deklarierten Konstruktoren — korrekt für jeden geschlossenen
   Variantentyp. Verum kennt auf dieser Ebene keine offenen oder
   erweiterbaren Varianten.
-* Falsche Behauptungen schlagen fehl: `theorem c: Color => c == Red || c == Green`
-  (ohne `Blue`) meldet korrekterweise ein Gegenbeispiel `c = Blue`.
+* Falsche Behauptungen schlagen fehl:
+  `theorem missing_blue(c: Color): c == Color.Red || c == Color.Green { proof by auto }`
+  (ohne `Color.Blue`) meldet korrekterweise ein Gegenbeispiel
+  `c = Color.Blue`.
 
-Jeder Commit, der diese Kodierung berührt hat, wurde von einem
-Regressionstest zur Korrektheit falscher Theoreme begleitet, der das
-Ablehnungsverhalten bestätigt.
+Regressionstests zur Korrektheit falscher Theoreme prüfen, dass das Auslassen
+eines beliebigen deklarierten Konstruktors zur Ablehnung der Verpflichtung mit
+der fehlenden Variante als Gegenbeispiel führt.
 
 ## Implementierungshinweise {#implementation-pointers}
 

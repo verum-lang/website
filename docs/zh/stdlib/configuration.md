@@ -5,7 +5,7 @@ description: "格式无关的配置子系统 —— ConfigValue 模型中心、F
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/zh/docs/stdlib/configuration"
 ---
 
@@ -180,7 +180,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC 3339 字符串（`coerced_to: "string"`）。 |
 | `ConfigDuration` | `has_duration` | 紧凑时长文本（`"0s"`、`"Xns"`、`"Xms"`、`"Xs"`、`"Xm"`、`"Xh"`）。 |
 | `ConfigTagged(tag, payload)` | *（总是有损）* | 剥离标签并递归强制转换 `payload`（`coerced_to: "untagged-payload"`）。 |
-| 异构 `ConfigArray` | `has_heterogeneous_arrays` | 由元素 `type_name` 字符串组成的数组（`coerced_to: "string-array"`）。 |
+| 异构 `ConfigArray` | `has_heterogeneous_arrays` | 通过 `stringify_config_value` 转换为字符串化元素值数组（null 为 `""`、布尔值为 `"true"`/`"false"`、整数/浮点数为十进制文本、字符串为原始文本、字节数组为 Base64、时间类型为 RFC 3339、时长为紧凑文本、带标签值为无标签载荷、嵌套数组为 `[a, b]`、嵌套表为 `{k=v}`；`coerced_to: "string-array"`）。 |
 
 ## 内置格式适配器 {#built-in-format-adapters}
 

@@ -3,7 +3,7 @@ title: "Scripting de shell"
 description: "Scripts de shell con calidad de producción, escape seguro por tipos, concurrencia estructurada, DSL de comandos tipados y verificación."
 locale: "es"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "a3f074e93c2d0ec4"
+canonicalSha256: "9ded5bfbd692ab14"
 slug: "/es/docs/cookbook/shell-scripting"
 ---
 
@@ -111,7 +111,7 @@ async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
         cause:   f"{e}",
     })?;
     let count = match &value {
-        JsonValue.JsonObject(fields) => match fields.get(&"items".to_text()) {
+        JsonValue.JsonObject(fields) => match fields.get("items") {
             Maybe.Some(JsonValue.JsonArray(items)) => items.len(),
             _ => 0,
         },
@@ -168,9 +168,9 @@ stream.for_each(|line| {
 ```verum
 let token = CancellationToken.with_timeout(d#"30s");
 match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
-    Ok(r)  => print(r.text()),
-    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
-    Err(e) => die(&f"{e}", 1),
+    Result.Ok(r)  => print(r.text()),
+    Result.Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
+    Result.Err(e) => die(&f"{e}", 1),
 }
 ```
 
@@ -198,8 +198,8 @@ tipos de refinamiento y un método `render()`.
 ```verum
 let url = GitUrl.parse("https://github.com/user/repo.git".into())?;
 git(GitCmd.Clone {
-    url, dest: Some(PathBuf.from("/tmp/work")),
-    depth: Some(1), branch: Some(GitBranch.parse("main".into())?),
+    url, dest: Maybe.Some(PathBuf.from("/tmp/work")),
+    depth: Maybe.Some(1), branch: Maybe.Some(GitBranch.parse("main".into())?),
     recurse_submodules: false,
 }).await?;
 ```
@@ -219,25 +219,30 @@ docker(DockerCmd.Run {
     env: [("PORT".into(), "8080".into())],
     volumes: [VolumeMount.rw(PathBuf.from("/data"), PathBuf.from("/app/data"))],
     ports: [PortMapping.tcp(8080, 8080)],
-    rm: true, detach: true, name: Some("api".into()),
+    rm: true, detach: true, name: Maybe.Some("api".into()),
 }).await?;
 ```
 
 ### Kubectl {#kubectl}
 
-El DSL de `kubectl` está parametrizado por la clase de recurso, de modo que las
-llamadas semánticamente incoherentes no superan la comprobación de tipos:
+El DSL de `kubectl` está parametrizado por un tipo marcador `KubeResource` (`Pod`,
+`Deployment`, `K8sService`, `ConfigMap`, `Secret`, `Namespace`), que aporta el
+sustantivo del recurso y los indicadores de capacidad (`supports_logs()`,
+`supports_exec()`):
 
 ```verum
 let cmd: KubectlCmd<Pod> = KubectlCmd.Logs {
     pod: KubeName.parse("api-7d9f-xyz".into())?,
-    namespace: Some(KubeNamespace.parse("default".into())?),
-    container: None, follow: true, tail: Some(100), since: None,
+    namespace: Maybe.Some(KubeNamespace.parse("default".into())?),
+    container: Maybe.None, follow: true, tail: Maybe.Some(100), since: Maybe.None,
 };
 kubectl(cmd).await?;
-
-// KubectlCmd<ConfigMap> NO admite .Logs — sería un error de tipos.
 ```
+
+Al renderizar `KubectlCmd.Logs` o `KubectlCmd.Exec`, `render()` comprueba
+`R.supports_logs()` y `R.supports_exec()` en tiempo de ejecución y entra en
+pánico si se invoca sobre un recurso que no admite esa operación (por ejemplo,
+`KubectlCmd<ConfigMap>.Logs`).
 
 ## Funciones integradas (sin crear subprocesos) {#built-ins-no-spawning}
 
@@ -354,26 +359,63 @@ fn load_shell_policy() -> Result<ShellContext, ShellError> {
 }
 ```
 
-## Comprobabilidad: contexto simulado (mock) {#testability-mock-context}
+## `ShellContext` con ámbito y pruebas con mocks {#scoped-shellcontext-and-testing-with-mocks}
 
-Construye respuestas simuladas `ShellContext.mock([...])` para probar lógica de
-shell sin lanzar procesos reales:
+`core.shell.context` gestiona una pila segura entre hilos de valores
+`ShellContext` (directorio de trabajo, anulaciones aditivas de entorno, dialecto
+de shell, permisos y `MockLayer`) leída automáticamente por `sh`, `sh_check`,
+`run`, `sh_with_cancel`, `run_with_cancel` y los literales `sh#"..."`:
+
+- **Ámbito síncrono**: `with_shell_context(ctx, || { ... })` apila `ctx`, ejecuta
+  la clausura y restaura el contexto anterior al retornar o desenrollar.
+- **Guarda RAII (ideal para `async fn`)**: `let _guard = ShellContextGuard.enter(ctx);`
+  apila `ctx` y lo desapila automáticamente cuando `_guard` se descarta (o antes
+  mediante `guard.release()`). Lee la instantánea activa en cualquier momento con
+  `current_shell_context()`.
+- **Despachadores explícitos por llamada**: `run_in(&ctx, program, args)`,
+  `sh_in(&ctx, &cmd)`, `sh_check_in(&ctx, &cmd)`, `run_with_cancel_in`,
+  `sh_with_cancel_in` y `ShellCommand.{run_in, run_check_in}` se ejecutan bajo
+  un `&ShellContext` explícito sin tocar la pila ambiental — ideal para tareas
+  concurrentes en un `nursery`.
+- **`Executor` vinculado**: `Executor.new().with_context(ctx)` adjunta un
+  `ShellContext` directamente al pipeline de tiempo límite, reintento y
+  cancelación de un ejecutor.
+
+Construye respuestas simuladas `ShellContext.mock([...])` para probar la lógica
+de shell de forma hermética sin lanzar procesos reales:
 
 ```verum
 @test
-fn mock_context_records_responses() {
+async fn mock_context_intercepts_commands() {
     let ctx = ShellContext.mock([
-        MockResponse.success("kubectl apply".into(), "created".into()),
-        MockResponse.success("kubectl rollout".into(), "rolled out".into()),
+        MockResponse.success("kubectl apply -f deploy.yaml".into(), "created".into()),
+        MockResponse.success("kubectl rollout status".into(), "rolled out".into()),
     ]);
-    // Pasa `ctx` explícitamente a las funciones auxiliares bajo prueba;
-    // `provide ShellContext = ctx` todavía no está conectado al despacho
-    // de `sh()` / `sh_check()` en `core.shell.exec`.
+
+    // 1. Contexto ambiental con ámbito mediante guarda RAII (intercepta sh#"..." / sh_check):
+    {
+        let _guard = ShellContextGuard.enter(ctx.clone());
+        let out = sh#"kubectl apply -f deploy.yaml".run_check().await.unwrap();
+        assert_eq(out.text(), "created");
+    }
+
+    // 2. Despacho explícito por llamada (cero mutación ambiental):
+    let direct = sh_check_in(&ctx, &"kubectl rollout status").await.unwrap();
+    assert_eq(direct.text(), "rolled out");
+
+    // 3. Executor vinculado a un contexto simulado:
+    let exec = Executor.new().with_context(ctx);
+    let via_exec = exec.sh(&"kubectl apply -f deploy.yaml").await.unwrap();
+    assert_eq(via_exec.text(), "created");
 }
 ```
 
+Usa `ShellContext.for_tests()` para obtener una capa simulada vacía estricta
+emparejada con `PermissionSet.deny_all()`, y `cd(&path)` / `set_env(&key, &val)`
+para derivar contextos modificados a partir de `current_shell_context()`.
 Consulta [stdlib → shell (`MockLayer`)](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)
-para ver las limitaciones actuales del despacho de `ShellContext`.
+para ver el orden de precedencia de coincidencia (exacta → subcadena → comodín
+`"*"`) y `recorded_calls()`.
 
 ## Véase también {#see-also}
 

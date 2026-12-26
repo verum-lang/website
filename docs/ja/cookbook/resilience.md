@@ -1,102 +1,144 @@
 ---
 title: "タイムアウト、リトライ、サーキットブレーカー、バルクヘッド"
-description: "不安定なリモートサービスに対して優雅に失敗処理を行うためのパターン。"
+description: "不安定なリモートサービスに対して優雅に失敗処理を行うためのパターン — タイムアウト、指数バックオフ、サーキットブレーカー、バルクヘッド、および有界なキー単位レートリミッター。"
 locale: "ja"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "b90cf00b25183310"
+canonicalSha256: "d74fe7e7c05cf188"
 slug: "/ja/docs/cookbook/resilience"
 ---
 
 # レジリエンス {#resilience}
 
-堅牢なクライアントは、次の 5 つのプリミティブを組み合わせて構成します。
+堅牢なクライアントとサービスは、次の 5 つのプリミティブを組み合わせて構成します。
 
 - **タイムアウト（Timeout）** — 一定時間後に諦めます。
-- **リトライ（Retry）** — バックオフ後に再試行します。
-- **サーキットブレーカー（Circuit breaker）** — 不健全なサービスへの連続アクセスを遮断します。
+- **リトライ（Retry）** — ジッター付きバックオフ後に再試行します。
+- **サーキットブレーカー（Circuit breaker）** — 不健全なアップストリームへの連続アクセスを遮断します。
 - **バルクヘッド（Bulkhead）** — 障害を起こしているサブシステムを健全な部分から分離します。
-- **レートリミッター（Rate limiter）** — 送信リクエストの頻度に上限を設けます。
+- **レートリミッター（Rate limiter）** — 送信リクエストやクライアント単位のリクエスト頻度に上限を設けます。
 
-このページでは、それぞれを個別に示したあと、それらを多層に積み重ねる方法を説明します。
+このページでは、各プリミティブを個別に示したあと、それらを多層に積み重ねる方法を説明します。
+
+## 共有 HTTP シームとエラー型 {#shared-http-seam-and-error-type}
+
+`core.context.standard` にはグローバルな `Http` コンテキストは含まれていません。アプリケーションでは通常、本番環境では `core.net.Http1Client`、テストではインメモリスタブを背後に持つ薄い `context Http` を宣言し、あわせてドメインエラーの直和型を定義します：
+
+```verum
+mount core.collections.list.{List};
+mount core.net.http.{HttpError, Request, Response};
+
+context Http {
+    async fn send(req: Request) -> Result<Response, HttpError>;
+}
+
+type ServiceError is
+    | Timeout
+    | Deadline
+    | CircuitOpen
+    | Overloaded
+    | Http(HttpError)
+    | Status(Int)
+    | Database(Text);
+```
 
 ## 1. タイムアウト {#1-timeouts}
 
+`core.net.http.Response` は返却前にボディをバッファリングするため、ペイロードの読み取り（`resp.into_body()` または `resp.body_bytes()`）は同期処理です。非同期 HTTP 呼び出し自体を `core.async.timeout` で包みます：
+
 ```verum
 mount core.async.{timeout};
-mount core.net.http.{HttpError, Response};
-mount core.net.url.{Url};
+mount core.collections.list.{List};
+mount core.net.http.{Request};
 
-async fn call_with_budget(url: &Url) -> Result<Bytes, Error>
+async fn call_with_budget(url: Text) -> Result<List<Byte>, ServiceError>
     using [Http]
 {
-    match timeout(5.secs(), Http.get(url)).await {
-        Result.Ok(Result.Ok(resp)) => resp.body().await.map_err(Error.from),
-        Result.Ok(Result.Err(e))   => Result.Err(Error.from(e)),
-        Result.Err(_)              => Result.Err(Error.Timeout),
+    match timeout(5.secs(), Http.send(Request.get(url))).await {
+        Result.Ok(Result.Ok(resp)) => {
+            if resp.is_success() {
+                Result.Ok(resp.into_body())
+            } else {
+                Result.Err(ServiceError.Status(resp.status_code().code()))
+            }
+        }
+        Result.Ok(Result.Err(e)) => Result.Err(ServiceError.Http(e)),
+        Result.Err(_)            => Result.Err(ServiceError.Timeout),
     }
 }
 ```
 
-`timeout(duration, future)` は、`duration` 以内に完了しなかった場合、内部の future をキャンセルして `Result<F.Output, TimeoutError>` を返します。このキャンセルは協調的（cooperative）であり、内部の future 自身の `.await` ポイントでキャンセルが発火します。
+`timeout(duration, future)` は、`duration` までに内部の future が完了しなかった場合にそれをキャンセルし、`Result<F.Output, TimeoutError>` を返します。キャンセルは協調的（cooperative）であり、内部の future の `.await` ポイントで発火します。
 
-### デッドラインの伝播 {#deadline-propagation}
+### デッドライン伝播 {#deadline-propagation}
 
-**デッドライン（deadline）** とは、呼び出しごとに新規設定されるタイムアウトではなく、呼び出しチェーン全体が完了しなければならない絶対時刻のことです。RPC チェーンで役立ちます。
+**デッドライン（deadline）**とは、呼び出しごとの新しいタイムアウトではなく、呼び出しチェーン全体が完了しなければならない絶対時刻を指します。`Deadline` コンテキストを宣言し、`provide` 文で具象プロバイダーをバインドし、下流の呼び出しで残り時間バジェットを読み取ります：
 
 ```verum
 mount core.async.{timeout};
+mount core.collections.list.{List};
 mount core.context.standard.{Clock, Database};
+mount core.net.http.{Response};
+mount core.net.weft.handler.{WeftRequest};
 mount core.time.{Duration, Instant};
 
 context Deadline {
     fn get() -> Instant;
 }
 
-async fn handle(req: Request) -> Result<Response, Error>
+type FixedDeadline is {
+    at: Instant,
+};
+
+implement Deadline for FixedDeadline {
+    fn get() -> Instant { self.at }
+}
+
+async fn handle(req: WeftRequest) -> Result<Response, ServiceError>
     using [Database, Clock]
 {
     let budget = parse_timeout_header(&req.headers).unwrap_or(3.secs());
     let deadline = Clock.now() + budget;
 
-    provide Deadline = deadline in {
-        let user = lookup_user(req.id).await?;      // デッドラインを参照する
-        let orders = fetch_orders(user.id).await?;  // デッドラインを参照する
-        Result.Ok(compose(user, orders))
-    }
+    provide Deadline = FixedDeadline { at: deadline };
+
+    let user = lookup_user(&req).await?;        // Deadline を参照
+    let orders = fetch_orders(user.id).await?;  // Deadline を参照
+    Result.Ok(compose(user, orders))
 }
 
-async fn fetch_orders(uid: UserId) -> Result<List<Order>, Error>
+async fn fetch_orders(uid: UserId) -> Result<List<Order>, ServiceError>
     using [Database, Clock, Deadline]
 {
     let remaining = Deadline.get() - Clock.now();
     if remaining <= Duration.zero() {
-        return Result.Err(Error.Deadline);
+        return Result.Err(ServiceError.Deadline);
     }
     match timeout(remaining, query_orders(uid)).await {
         Result.Ok(res) => res,
-        Result.Err(_)  => Result.Err(Error.Deadline),
+        Result.Err(_)  => Result.Err(ServiceError.Deadline),
     }
 }
 ```
 
-`Deadline` コンテキストは、ネストされた呼び出し全体にわたって単一の時間バジェットを配分します。最も外側の呼び出しがデッドラインを設定し、内部のすべての呼び出しがそれを遵守します。
+`Deadline` コンテキストは 1 つのバジェットをネストした呼び出し全体に配分します。最上位のハンドラが `provide` でこれを設定し、下流のすべての呼び出し先が残余時間を尊重します。
 
 ## 2. 指数バックオフ付きリトライ {#2-retry-with-exponential-backoff}
 
-非同期処理には、`core.async.backoff.Backoff` と `core.async.timer.sleep` を組み合わせて使用します：
+非同期操作には、`core.async.backoff.Backoff` と `core.async.timer.sleep` を組み合わせます：
 
 ```verum
 mount core.async.backoff.{Backoff};
 mount core.async.timer.{sleep};
+mount core.collections.list.{List};
 
-async fn robust(url: &Url) -> Result<Bytes, Error>
+async fn robust(url: &Text) -> Result<List<Byte>, ServiceError>
     using [Http]
 {
     let mut backoff = Backoff.exponential_full_jitter(200.millis(), 10.secs())
         .with_max_attempts(5);
 
     loop {
-        match fetch_body(url).await {
+        match call_with_budget(url.clone()).await {
             Result.Ok(bytes) => return Result.Ok(bytes),
             Result.Err(err) if !is_transient(&err) => return Result.Err(err),
             Result.Err(err) => match backoff.next_delay() {
@@ -115,7 +157,7 @@ async fn robust(url: &Url) -> Result<Bytes, Error>
 
 ### ジッター {#jitter}
 
-`Backoff.exponential_full_jitter` または `Backoff.exponential_decorrelated`（同期リトライでは `RetryBackoff.ExponentialJitter`）を優先して使用してください。ジッターがないと、同じ瞬間に失敗した *N* 個のクライアントがすべて同じ瞬間にリトライし、サーバーに負荷を集中させてしまいます。ジッターを使うことで、各クライアントはウィンドウ内にリトライを分散できます。
+`Backoff.exponential_full_jitter` または `Backoff.exponential_decorrelated`（同期リトライでは `RetryBackoff.ExponentialJitter`）を優先して使用してください。ジッターがないと、同じ瞬間に失敗した *N* 個のクライアントがすべて足並みを揃えてリトライし、回復中のアップストリームへの負荷を増幅させてしまいます。
 
 ### リトライ判定述語 {#retry-predicate}
 
@@ -124,20 +166,20 @@ async fn robust(url: &Url) -> Result<Bytes, Error>
 ```verum
 mount core.net.http.{HttpError};
 
-fn is_transient(e: &Error) -> Bool {
+fn is_transient(e: &ServiceError) -> Bool {
     match e {
-        Error.Timeout => true,
-        Error.Http(HttpError.Timeout) => true,
-        Error.Http(HttpError.ConnectionFailed(_)) => true,
-        Error.Http(HttpError.IoFailure(_)) => true,
-        Error.Status(429 | 502 | 503 | 504) => true,
-        Error.Status(_) => false,     // 恒久的な 4xx / リトライ不可なステータス
+        ServiceError.Timeout => true,
+        ServiceError.Http(HttpError.Timeout) => true,
+        ServiceError.Http(HttpError.ConnectionFailed(_)) => true,
+        ServiceError.Http(HttpError.IoFailure(_)) => true,
+        ServiceError.Status(429 | 502 | 503 | 504) => true,
+        ServiceError.Status(_) => false,     // 恒久的な 4xx / リトライ不可なステータス
         _ => false,
     }
 }
 ```
 
-4xx レスポンス（429 を除く）は通常、呼び出し側の恒久的なバグを示しているため、リトライしないでください。
+4xx レスポンス（`429` を除く）は通常、呼び出し側の恒久的なエラーを示しているため、リトライしないでください。
 
 ## 3. サーキットブレーカー {#3-circuit-breaker}
 
@@ -145,14 +187,15 @@ fn is_transient(e: &Error) -> Bool {
 
 ```verum
 mount core.async.{CircuitBreaker, CircuitBreakerConfig};
+mount core.collections.list.{List};
 mount core.sync.{Mutex};
 
 let breaker = Shared.new(Mutex.new(CircuitBreaker.new(
     CircuitBreakerConfig.new(5, 30_000, 1),
 )));
 
-async fn call_breaker(b: &Mutex<CircuitBreaker>, url: &Url)
-    -> Result<Bytes, Error>
+async fn call_breaker(b: &Mutex<CircuitBreaker>, url: &Text)
+    -> Result<List<Byte>, ServiceError>
     using [Http]
 {
     let allowed = {
@@ -160,10 +203,10 @@ async fn call_breaker(b: &Mutex<CircuitBreaker>, url: &Url)
         guard.is_call_allowed()
     };
     if !allowed {
-        return Result.Err(Error.CircuitOpen);
+        return Result.Err(ServiceError.CircuitOpen);
     }
 
-    match fetch_body(url).await {
+    match call_with_budget(url.clone()).await {
         Result.Ok(v) => {
             let mut guard = b.lock().unwrap_or_else(|p| p.into_inner());
             guard.record_success();
@@ -195,50 +238,50 @@ stateDiagram-v2
 - **Open**：`reset_timeout_ms` が経過するまで、呼び出しを即座に失敗させます（fail fast）。
 - **HalfOpen**：最大 `half_open_max_calls` 回の試行呼び出しを許可します。成功すれば **Closed** に戻り、失敗すれば再び **Open** に戻ります。
 
-しきい値は SLO に合わせて調整してください。`CircuitBreakerConfig.new(5, 30_000, 1)` は、5 回失敗すると遮断（trip）し、**HalfOpen** に遷移するまで 30 秒待機し、一度に 1 回の試行呼び出しを許可します。
+`CircuitBreakerConfig.new(5, 30_000, 1)` は、5 回失敗すると遮断（trip）し、**HalfOpen** に遷移するまで 30 秒待機し、一度に 1 回の試行呼び出しを許可します。
 
 ## 4. バルクヘッド — 分離 {#4-bulkhead-isolation}
 
-バルクヘッドとは、1 つのサブシステムがすべてのリソースを消費し尽くすのを防ぐ同時実行数の上限です。非同期コードでは `core.async.semaphore.AsyncSemaphore` を使用します（スレッドをブロックする同期版は `core.sync.semaphore.Semaphore` です）：
+バルクヘッドとは、1 つの遅いサブシステムが健全なサブシステムを飢餓状態に陥らせるのを防ぐ同時実行数の上限です。非同期コードでは `core.async.semaphore.AsyncSemaphore` を使用します（スレッドをブロックする同期版は `core.sync.semaphore.Semaphore` です）：
 
 ```verum
 mount core.async.semaphore.{AsyncSemaphore};
-mount core.context.standard.{Database};
+mount core.context.standard.{Database, QueryResult};
+mount core.net.http.{Response};
+mount core.net.weft.response_ext.{resp_json};
 
 context Summarizer {
-    async fn summarise(rows: &QueryResult) -> Result<Summary, Error>;
+    async fn summarise(rows: &QueryResult) -> Result<Summary, ServiceError>;
 }
-
-let db_sem = AsyncSemaphore.new(20);    // 同時実行中の DB 呼び出しは最大 20 件
-let ai_sem = AsyncSemaphore.new(2);     // AI 呼び出しは最大 2 件（高コスト）
 
 async fn handle_request(
     sql: Text,
     db_sem: &AsyncSemaphore,
     ai_sem: &AsyncSemaphore,
-) -> Result<Response, Error>
+) -> Result<Response, ServiceError>
     using [Database, Summarizer]
 {
-    let db_permit = db_sem.acquire().await.map_err(|_| Error.Overloaded)?;
-    let rows = Database.query(sql, List.new()).map_err(Error.from)?;
+    let db_permit = db_sem.acquire().await.map_err(|_| ServiceError.Overloaded)?;
+    let rows = Database.query(sql, List.new())
+        .map_err(|msg| ServiceError.Database(msg))?;
     drop(db_permit);
 
-    let ai_permit = ai_sem.acquire().await.map_err(|_| Error.Overloaded)?;
+    let ai_permit = ai_sem.acquire().await.map_err(|_| ServiceError.Overloaded)?;
     let summary = Summarizer.summarise(&rows).await?;
     drop(ai_permit);
 
-    Result.Ok(Response.new(summary))
+    Result.Ok(resp_json(summary.to_json()))
 }
 ```
 
-`AsyncSemaphore` は共有状態を内部で管理しており、drop 時に許可を返却する RAII の `SemaphorePermit` を払い出します。`ai_sem` がなければ、遅い要約呼び出しのバーストによってデータベースハンドラが飢餓状態に陥る可能性があります。これを導入することで、超過した呼び出しは許可を待機し、データベース側は応答性を維持できます。
+`AsyncSemaphore` は共有状態を内部で管理しており、drop 時に許可を返却する RAII の `SemaphorePermit` を払い出します。`db_sem`（たとえば 20 許可）を `ai_sem`（たとえば 2 許可）から分離しておくことで、遅い要約呼び出しのバーストが発生してもデータベースの同時実行性が枯渇するのを防げます。
 
 ## 5. レートリミッター {#5-rate-limiter}
 
-`RateLimiter` は単一の同期メソッドを持つプロトコルであり、標準ライブラリは `core.net.proxy.rate_limit` に具象実装を提供しています：
+`RateLimiter`（`core.net.proxy.rate_limit`）は、`RateDecision` を返す単一の同期メソッドを持つプロトコルです：
 
 ```verum
-mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket};
+mount core.net.proxy.rate_limit.{RateDecision, RateLimiter, TokenBucket};
 mount core.time.{Duration, Instant};
 
 public type RateLimiter is protocol {
@@ -248,32 +291,71 @@ public type RateLimiter is protocol {
 public type RateDecision is Admit | NotNow(Duration);
 ```
 
+### 単一キートークンバケット、リーキーバケット、スライディングウィンドウ {#single-key-token-bucket-leaky-bucket-and-sliding-window}
+
 `TokenBucket.new(capacity, rate_per_s)` は第 1 引数にバースト許容量、第 2 引数に補充レートを受け取るため、「バースト 10 で 100/秒」は `TokenBucket.new(10_u64, 100_u64)` となります：
 
 ```verum
 mount core.async.timer.{sleep};
+mount core.net.http.{Request, Response};
 mount core.net.proxy.rate_limit.{RateDecision, TokenBucket};
 mount core.time.{Instant};
 
-let mut limiter = TokenBucket.new(10_u64, 100_u64);
-
-async fn outbound(req: &Request, limiter: &mut TokenBucket)
-    -> Result<Response, Error>
+async fn outbound(req: Request, limiter: &mut TokenBucket)
+    -> Result<Response, ServiceError>
     using [Http]
 {
     match limiter.try_admit(1_u64, Instant.now()) {
-        RateDecision.Admit        => Http.send(req).await,
+        RateDecision.Admit        => Http.send(req).await.map_err(ServiceError.Http),
         RateDecision.NotNow(wait) => {
             sleep(wait).await;          // 呼び出し側がペーシング方針を選択
-            Http.send(req).await
+            Http.send(req).await.map_err(ServiceError.Http)
         }
     }
 }
 ```
 
-`try_admit` は純粋な判定のみを行い、ブロック、キューイング、タスクのパークは一切行いません。バケットが空のときは、次のトークンが利用可能になるまでの時間を示す `RateDecision.NotNow(Duration)` を返すため、スリープするか、負荷を間引くか、HTTP 429 で即座に失敗させるかを呼び出し側で選択できます。非同期タスク間で共有する場合は、`Shared<Mutex<TokenBucket>>` でリミッターを保護し、`sleep(wait).await` の前にロックを解放してください。
+`try_admit` はタスクをブロックしたりパークしたりしません。バケットが空のときは `RateDecision.NotNow(Duration)` を返すため、スリープするか、負荷を間引くか、HTTP `429` を返すかを呼び出し側が決定できます。非同期タスク間で共有する場合は、`Shared<Mutex<TokenBucket>>` でリミッターを保護し、`sleep(wait).await` の前にロックを解放してください。
 
-同じプロトコルを実装する型として、出力平滑化向けの `LeakyBucket.new(capacity, rate_per_s)` やスライディングウィンドウ計測向けの `SlidingWindow.new(limit, window_ms)` があり、`KeyedRateLimiter` はキーごとにリミッターを振り分けます。
+`LeakyBucket.new(capacity, rate_per_s)` は出力を一定の排出レートに平滑化し、`SlidingWindow.new(limit, window_ms)` は `limit` を超えるバーストを許さない厳格な 2 バケット方式のスライディングウィンドウ上限を適用します。
+
+### `KeyedRateLimiter` による有界なキー単位レート制限 {#bounded-per-key-rate-limiting-with-keyedratelimiter}
+
+IP アドレスごと、ユーザーごと、または API キーごとのクォータには、`KeyedRateLimiter<K, L>`（`core.net.proxy.rate_limit`）がキーごとにリミッターを遅延生成し、O(1) の LRU キャッシュ（`DEFAULT_MAX_KEYS = 65_536`）によってメモリ使用量に上限を設けます。
+
+構築には、プレーンなビルダー関数を使う `KeyedRateLimiter.from_fn(builder, max_keys)`、またはボックス化された `Heap<dyn LimiterFactory<L>>` を使う `KeyedRateLimiter.new(factory)` / `KeyedRateLimiter.with_max_keys(factory, max_keys)` のいずれかを使用します：
+
+```verum
+mount core.net.proxy.rate_limit.{
+    CHEAP_COST, KeyedRateLimiter, RateDecision, TokenBucket,
+};
+mount core.time.{Instant};
+
+fn build_tenant_limiter() -> KeyedRateLimiter<Text, TokenBucket> {
+    KeyedRateLimiter.from_fn(
+        || TokenBucket.new(20_u64, 100_u64),
+        4_096,
+    )
+}
+
+fn admit_tenant(
+    limiters: &mut KeyedRateLimiter<Text, TokenBucket>,
+    tenant_id: Text,
+) -> RateDecision {
+    limiters.try_admit(tenant_id, CHEAP_COST, Instant.now())
+}
+```
+
+アクティブなキーテーブルの参照と管理には以下を使用します：
+
+| メソッド | 用途 |
+| --- | --- |
+| `try_admit(key, cost, now)` | `key` を許可または拒否します。必要に応じてリミッターを遅延構築し、満杯のときは最も最近使われていないキーを退避します。 |
+| `keys()` / `len()` | 現在追跡中のキー数。 |
+| `max_keys()` | 設定された LRU 容量上限（`DEFAULT_MAX_KEYS` は `65_536`）。 |
+| `evictions()` | LRU 容量圧力によって退避されたキーの累計 `UInt64` カウント。 |
+| `contains_key(&key)` | `key` が現在キャッシュされているかを確認します。 |
+| `remove(&key)` / `clear()` | 単一のキーを明示的に削除するか、キャッシュをリセットします（`evictions()` は保持されます）。 |
 
 ## フルスタック — すべての組み合わせ {#the-full-stack-composing-everything}
 
@@ -281,15 +363,16 @@ async fn outbound(req: &Request, limiter: &mut TokenBucket)
 mount core.async.{CircuitBreaker, timeout};
 mount core.async.backoff.{Backoff};
 mount core.async.timer.{sleep};
+mount core.collections.list.{List};
 mount core.net.proxy.rate_limit.{RateDecision, TokenBucket};
 mount core.sync.{Mutex};
 mount core.time.{Instant};
 
 async fn resilient_call(
-    url: &Url,
+    url: &Text,
     breaker: &Mutex<CircuitBreaker>,
     limiter: &Mutex<TokenBucket>,
-) -> Result<Bytes, Error>
+) -> Result<List<Byte>, ServiceError>
     using [Http]
 {
     let mut backoff = Backoff.exponential_full_jitter(200.millis(), 5.secs())
@@ -308,7 +391,7 @@ async fn resilient_call(
         // サーキットブレーカーで保護された呼び出しを試行ごとのタイムアウトで包む
         let attempt = match timeout(10.secs(), call_breaker(breaker, url)).await {
             Result.Ok(res) => res,
-            Result.Err(_)  => Result.Err(Error.Timeout),
+            Result.Err(_)  => Result.Err(ServiceError.Timeout),
         };
 
         match attempt {
@@ -323,19 +406,18 @@ async fn resilient_call(
 }
 ```
 
-内側から外側への順序は **サーキットブレーカー → 試行ごとのタイムアウト → リトライ → レート制限** です。各試行でレートリミッターを確認することで、リトライの嵐が発生しても送信バジェット内に収められます。各試行を `timeout` で包むことで試行ごとに独自の時間バジェットを与えられます。エンドツーエンドで単一のデッドラインが必要な場合は、代わりに `loop` 全体を `timeout` で包んでください。
+内側から外側への順序は **サーキットブレーカー → 試行ごとのタイムアウト → リトライ → レート制限** です。各試行でレートリミッターを確認することで、リトライの嵐が発生しても送信バジェット内に収められます。各試行を `timeout` で包むことで試行ごとに独自の時間バジェットを与えられます。エンドツーエンドで単一のデッドラインが必要な場合は、`loop` 全体を `timeout` で包んでください。
 
 ## キャンセルとの協調 {#cancellation-plays-nicely}
 
-これら 5 つのプリミティブはすべて、Verum の構造化キャンセルと協調して動作します。
+これら 5 つのプリミティブはすべて、構造化キャンセルと協調して動作します：
 
 ```verum
 nursery(timeout: 30.secs()) {
     spawn resilient_call(&url_a, &breaker, &limiter);
     spawn resilient_call(&url_b, &breaker, &limiter);
 }
-// タイムアウト時: 両方の呼び出しがキャンセルされ、sleep・タイムアウト・リトライは
-// 次の .await ポイントでキャンセルを遵守します。
+// タイムアウト時: 両方の呼び出しが次の .await ポイントでクリーンにキャンセルされます。
 ```
 
 ## 可観測性 {#observability}
@@ -359,7 +441,7 @@ fn report_breaker(breaker: &CircuitBreaker)
 }
 ```
 
-`try_admit` が `RateDecision.NotNow(_)` を返したときやリトライが発火したときにカウンタをインクリメントし（`Metrics.increment("upstream.rate_limited")`）、`Metrics` をダッシュボードエクスポータへルーティングしてください（[`stdlib/context`](/ja/docs/stdlib/context) を参照）。
+`try_admit` が `RateDecision.NotNow(_)` を返したときやリトライが発火したときにカウンタをインクリメントし（`Metrics.increment("upstream.rate_limited")`）、`KeyedRateLimiter` の `limiters.evictions()` を監視してカーディナリティ飽和を早期に検知してください。[`stdlib/context`](/ja/docs/stdlib/context) を参照してください。
 
 ## レジリエンスコードのテスト {#testing-resilience-code}
 
@@ -382,12 +464,13 @@ fn breaker_trips_after_five_failures() {
 }
 ```
 
-エンドツーエンドの非同期テストでは、`provide ... in { ... }` を通じて `Clock` と `Http` のスタブ実装を注入することで、実時間スリープなしでデッドラインや障害モードを再現できます。
+エンドツーエンドの非同期テストでは、`provide Clock = mock_clock, Http = mock_http { ... }`（文ブロック形式）で `Clock` と `Http` のスタブ実装をインストールすることで、実時間スリープなしでデッドラインや障害モードを決定的に再現できます。
 
 ## 関連項目 {#see-also}
 
 - **[`stdlib/async`](/ja/docs/stdlib/async)** — `timeout`、`AsyncSemaphore`、`Backoff`、`CircuitBreaker`、`execute_with_retry_config`。
 - **[HTTP クライアント](/ja/docs/cookbook/http-client)** — 実際のリクエストでのリトライ。
+- **[HTTP サーバー](/ja/docs/cookbook/http-server)** — サーバー側のバックプレッシャーとミドルウェアレイヤー。
 - **[TCP](/ja/docs/cookbook/tcp)** — より低レベルなソケットのレジリエンス。
 - **[スケジューラ](/ja/docs/cookbook/scheduler)** — タスクレベルでのバルクヘッド合成。
 - **[パフォーマンス](/ja/docs/guides/performance)** — レジリエンスとテールレイテンシの関係。

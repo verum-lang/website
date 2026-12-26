@@ -5,7 +5,7 @@ description: "Не зависящая от бэкенда подсистема �
 status: regression-only
 locale: "ru"
 canonicalId: "stdlib/storage"
-canonicalSha256: "58b1b6b06650ed2f"
+canonicalSha256: "173c51f0d153ac4d"
 slug: "/ru/docs/stdlib/storage"
 ---
 
@@ -163,7 +163,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Таксономия ошибок {#error-taxonomy}
 
-`StorageError` реализует `Display` и `Debug` (не реализует `PartialEq` или `Eq`):
+`StorageError` реализует `Display`, `Debug`, `PartialEq` и `Eq` (структурное равенство по вариантам и полезной нагрузке):
 
 | Вариант | Полезная нагрузка | Значение |
 | --- | --- | --- |

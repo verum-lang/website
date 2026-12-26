@@ -4,7 +4,7 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "a111c350ac39e8c3"
+canonicalSha256: "987ff1ed9a97ec59"
 slug: "/zh/docs/tooling/cli"
 ---
 
@@ -172,7 +172,7 @@ verum fmt [--check]
 
 ### 审计子命令 —— `verum audit` {#audit-subcommands}
 
-`verum audit` 是全项目范围的信任边界工具。它提供 **54 个门控（gate）**，按九个分段组织，并附带 `--bundle` 聚合器。每个门控同时输出人类可读文本和结构化 JSON（位于 `target/audit-reports/*.json` 下）；JSON 受 `schema_version` 钉选以供归档使用。谓词级形式化定义见[验证 → 可信度门控](../verification/soundness-gates.md)；工作流程见[ATS-V → 审计协议](../architecture-types/audit-protocol.md)。
+`verum audit` 是全项目范围的信任边界工具。它提供 **52 个门控（gate）**（按九个分段组织的 51 个独立门控加上 `--bundle` 聚合器），以及门控修饰标志（`--no-coord`、`--docker`、`--backend` 与 `--strict`）。每个门控同时输出人类可读文本和结构化 JSON（位于 `target/audit-reports/*.json` 下）；JSON 受 `schema_version` 钉选以供归档使用。谓词级形式化定义见[验证 → 可信度门控](../verification/soundness-gates.md)；工作流程见[ATS-V → 审计协议](../architecture-types/audit-protocol.md)。
 
 #### 内核可信度分段（13 个门控） {#kernel-soundness-band-13-gates}
 
@@ -196,7 +196,7 @@ verum fmt [--check]
 
 | 标志 | 验证内容 |
 |------|----------|
-| `--arch-discharges` | 40 项反模式目录（AP-001..AP-040） |
+| `--arch-discharges` | 46 项反模式目录（`ATS-V-AP-001`..`ATS-V-AP-046`） |
 | `--arch-coverage` | 注解密度 + 缺失 Shape 报告 |
 | `--arch-corpus` | 按生命周期统计已注解 cog 的清单 |
 | `--counterfactual` | 针对 Shape 的非破坏性反事实场景测试集 |
@@ -215,18 +215,17 @@ verum fmt [--check]
 | `--soundness-iou` | 按类别列出未解决规则，区分显式公理引入、未验证引用、不支持操作以及模型外原生检查 |
 | `--dependent-theorems <axiom>` | 用于评估下游影响的应用图遍历器 |
 | `--apply-graph` | 依赖解析与未验证定理清单；解析成功并不代表证明了应用 |
-| `--bridge-discharge` | Diakrisis 桥接 `@effect(...)` 标记消解 |
+| `--bridge-discharge` | 遍历证明体中的 `apply kernel_*_strict(args)` 调用，并通过 `verum_kernel::dispatch_intrinsic` 重放字面量参数调用 |
 | `--bridge-admits` | 桥接标记公理引入及其引文欠条（IOU） |
 
-#### 卫生性与相干性分段（8 个门控） {#hygiene-coherence-band-8-gates}
+#### 卫生性与相干性分段（7 个门控） {#hygiene-coherence-band-7-gates}
 
 | 标志 | 验证内容 |
 |------|----------|
 | `--hygiene` | 自指表层形式分类（因式分解报告） |
 | `--hygiene-strict` | 拒绝自由函数中的原始 `self`（CI 门控） |
-| `--coord` | 按定理划分的 `(Framework, ν, τ)` MSFS 坐标 |
+| `--coord` | 按定理划分的 `(Framework, ν, τ)` MSFS 坐标（仅坐标模式，跳过依赖审计） |
 | `--coord-consistency` | 按定理划分的所引坐标上确界（supremum）门控 |
-| `--no-coord` | 缺少 MSFS 坐标声明的 cog |
 | `--coherent` | 按定理划分的 `@verify(coherent*)` α-证书 ⟺ ε-证书状态 |
 | `--epsilon` | 按 ε-原语分组列出每一处 `@enact(epsilon = …)` 标记 |
 | `--proof-honesty` | 按定理划分的证明体形态分类 |
@@ -245,18 +244,28 @@ verum fmt [--check]
 |------|----------|
 | `--htt-roadmap` | Lurie HTT 机械化覆盖率状态 |
 | `--ar-roadmap` | Adámek-Rosický 机械化覆盖率状态 |
-| `--manifest-coverage` | 按内核组件清单对比清单与文件系统的覆盖率 |
-| `--mls-coverage` | MSFS 语料库覆盖率分类 |
+| `--manifest-coverage` | 审计每一个 `verum.toml` 清单字段并报告其编译器接入状态（`load-bearing` / `partial` / `forward-looking`） |
+| `--mls-coverage` | 审计 `.vr` 源码中的多级安全（MLS）覆盖率（`@declassify` 边界、密级函数与参数以及汇上下文消费方） |
 | `--verify-ladder` | 按 cog 枚举验证策略阶梯（ladder） |
 | `--ladder-monotonicity` | 验证阶梯上的 ν-序数单调性检查 |
 
-#### 工具链分段（3 个门控） {#tooling-band-3-gates}
+#### 工具链分段（2 个门控） {#tooling-band-2-gates}
 
 | 标志 | 验证内容 |
 |------|----------|
 | `--proof-term-library` | 规范证明项示例清单 |
 | `--signatures` | 跨格式往返签名审计 |
-| `--docker` | 容器镜像可复现性检查 |
+
+#### 门控修饰标志 {#gate-modifier-flags}
+
+以下标志用于修饰特定审计模式，而非作为独立审计门控：
+
+| 标志 | 修饰对象 | 效果 |
+|------|----------|------|
+| `--no-coord` | 裸调用 `verum audit` | 跳过裸调用 `verum audit` 在依赖审计之外默认运行的按定理坐标检查；当指定任何具体审计门控标志时会被忽略。 |
+| `--docker` | `--cross-format-roundtrip` | 在容器镜像内部而非宿主机 `PATH` 二进制文件中运行外部证明工具（等价于 `VERUM_FOREIGN_TOOL_BACKEND=docker`）。 |
+| `--backend <lean\|coq\|all>` | `--external-prover-replay` | 选择要调用的证明器后端（可重复指定；默认为 `all`）。 |
+| `--strict` | `--external-prover-replay` | 在证明器不可用以及硬错误时均使该门控失败。 |
 
 #### 预编译标准库与注册表分段（4 个门控） {#precompiled-stdlib-registry-band-4-gates}
 
@@ -363,7 +372,7 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
                      [--out <PATH>] [--format skeleton|json|summary]
 ```
 
-读取 Coq / Lean4 / Mizar / Isabelle 源文件，并生成一份 Verum `.vr` 骨架文件，为每条导入的定理生成一条以 `@axiom` 为主体的声明，并通过 `@framework(<system>, "<source>:<line>")` 溯源回原文件。它是 `verum export` 的逆操作。完整指南见 **[工具链 → 外部系统导入](/zh/docs/tooling/foreign-import)**。
+读取 Coq / Lean 4 / Mizar / Isabelle 源文件，并生成一份 Verum `.vr` 骨架文件，为每条导入的定理生成一条以 `proof by axiom;` 承认的声明，并通过 `@framework(<system>, "<source>:<line>")` 溯源回原文件。请注意，`verum export` 当前会拒绝外部证明目标（`coq`、`lean`、`dedukti`、`agda`、`metamath`）；完整工作流及 `axiom` 骨架注意事项见 **[工具链 → 外部系统导入](/zh/docs/tooling/foreign-import)**。
 
 ## LLM 策略协议 {#llm-tactic-protocol}
 
@@ -442,7 +451,7 @@ verum doc-render graph      [--format dot|json] [--public]
 verum doc-render check-refs [--format plain|json] [--public]
 ```
 
-遍历每一处公开的 `@theorem` / `@lemma` / `@corollary` / `@axiom` 声明，直接从语料库渲染 Markdown / LaTeX / HTML。消除双重来源问题（paper.tex + verum-corpus）：语料库本身就是论文草稿。完整指南见 **[工具链 → 自动论文生成器](/zh/docs/tooling/auto-paper)**。
+遍历项目中的每一处 `theorem`、`lemma`、`corollary` 与 `axiom` 声明（若传入 `--public` 则仅遍历 `public` 声明），直接从语料库渲染 Markdown / LaTeX / HTML。消除双重来源问题（`paper.tex` + Verum 语料库）：语料库本身就是论文草稿。完整指南见 **[工具链 → 自动论文生成器](/zh/docs/tooling/auto-paper)**。
 
 ## 性能分析 —— `verum profile` {#profiling}
 
@@ -527,6 +536,19 @@ verum package install <name> [--version X]
 verum tree [--duplicates] [--depth N]
 ```
 
+## Cog 预编译与可复现性（`verum cog`） {#cog-precompilation-reproducibility-verum-cog}
+
+```bash
+verum cog precompile [--cog-dir DIR] [-o|--out FILE] [--target TRIPLE] [--verbose]
+verum cog reproduce  [SPEC] [--source-dir DIR | --source-tar TARBALL] \
+                     [--reference-vbca FILE] [--registry URL] \
+                     [--keep-workdir] [--verbose]
+```
+
+`verum cog precompile` 将本地 cog 的源码树（来自 `--cog-dir` 或当前目录的 `Verum.toml`）编译为 `.vbca` 归档，除非通过 `--out` 覆盖，否则输出至 `<cog>/target/cog-vbca/<name>-<version>-verum-<compiler>.vbca`。
+
+`verum cog reproduce` 用于验证参考 `.vbca` 归档与本地预编译其源码的结果是否逐字节一致。它支持三种模式：本地源码树（`--source-dir` + `--reference-vbca`）、本地源码 tarball（`--source-tar` + `--reference-vbca`），或远程注册表规格（`<name>@<version> [--registry URL]`）。传入 `--keep-workdir` 可在比较完成后保留临时构建目录。
+
 ## 工作区 {#workspace}
 
 ```bash
@@ -551,7 +573,7 @@ verum arch check   <file.vr> [--format plain|json] [--strict]
 |---|---|
 | `query`   | “该路径下的代码允许做什么？”——推断出的能力表面（行多态求解、可传递）、`@arch_module` 钉选以及两者之间的判定。`--json` 是只追加（append-only）的机器契约。 |
 | `explain` | 面向 cog 的结构化架构类型信息：`Shape` + 反模式违规 + 修复建议。 |
-| `catalog` | 带有稳定编码 `ATS-V-AP-NNN` 的反模式目录，共 40 项。等价于过滤至目录表的 `verum audit --arch-discharges`。 |
+| `catalog` | 带有稳定编码 `ATS-V-AP-NNN` 的反模式目录，共 46 项（`ATS-V-AP-001`..`ATS-V-AP-046`）。等价于过滤至目录表的 `verum audit --arch-discharges`。 |
 | `check`   | 检查单个 `.vr` 文件上的 ATS-V 不变量：解析文件，遍历每条模块声明，读取 `@arch_module(...)`，运行目录检查并报告违规。未标注该注解的模块将空洞通过（vacuously）。 |
 
 内核推理规则清单请使用 `verum audit --kernel-rules`。目录本身见 **[架构即类型 → 反模式概览](/zh/docs/architecture-types/anti-patterns)**。
@@ -560,8 +582,9 @@ verum arch check   <file.vr> [--format plain|json] [--strict]
 
 ```bash
 verum cubical primitives  [--output plain|json] [--category CAT]
+verum cubical explain <name> [--output plain|json]
 verum cubical rules       [--output plain|json]
-verum cubical face <formula> [--output ...]
+verum cubical face <formula> [--output plain|json]
 ```
 
 强类型 Cubical / HoTT 原语清单（Path / Refl / J / Transp / Coe / Hcomp / Comp / Glue / Equiv / Univalence 以及另外 7 项）、计算规则注册表和面公式（face-formula）验证器。这是 Verum 中基础中立（foundation-neutral）立方类型论的架构基础。见 **[工具链 → Cubical](/zh/docs/tooling/cubical)**。
@@ -587,13 +610,13 @@ verum extract [INPUT] [--output DIR]
 ## 证明项验证 {#proof-term-verification}
 
 ```bash
-verum check-proof    <FILE.vproof>
-verum elaborate-proof <FILE> [--output-dir DIR]
+verum check-proof     <FILE.vproof> [--meta-mode | --meta-lift N]
+verum elaborate-proof <FILE> [--output-dir DIR] [--allow-empty]
 ```
 
-`check-proof` 通过可信基础内核重新验证 `.vproof` JSON 证书（`{ term, claimed_type, metadata }`）。当且仅当该项具有所声称的类型时退出码为 0。内核的十三条规则（带宇宙多态的 Π/Σ/Id）构成了不可再约简的可信基础——其他所有消解路径最终都归约为本命令可重新检查的一系列规则应用。
+`check-proof` 通过可移植原生检查器（`proof_checker`）重新验证 `.vproof` JSON 证书（`{ term, claimed_type, metadata }`）。当且仅当该项具有所声称的类型时退出码为 0。检查器实现了 17 条类型检查与转换规则（`T-Var`..`T-Conv`，以及 `T-Data`、`T-Construct`、`T-Induct` 与 `T-Let`，覆盖带宇宙多态的 Π、Σ、Id、一阶归纳类型以及透明局部定义）。传入 `--meta-mode`（等价于 `--meta-lift 1`）或 `--meta-lift N` 可在将每个 `Universe(n)` 提升为 `Universe(n + N)` 后重新检查证书。
 
-`elaborate-proof` 遍历 `<FILE>` 中的每一条定理 / 引理 / 推论，并为每条声明向 `<output-dir>`（默认：`<source-dir>/elaborated/`）输出一个 `<theorem-name>.vproof` 文件。其输出可供 `check-proof` 消费。
+`elaborate-proof` 遍历 `<FILE>` 中的每一条 `theorem`、`lemma` 与 `corollary`，并为每条完成繁饰的声明向 `<output-dir>`（默认：`<source-dir>/elaborated/`）输出一个 `<theorem-name>.vproof` 文件。其输出可供 `check-proof` 消费。若未传入 `--allow-empty`，当全跳过运行导致生成零份证书时会以非零退出码退出。
 
 ## 脚本模式缓存（`verum cache`） {#script-mode-cache-verum-cache}
 
@@ -660,7 +683,7 @@ verum completions <bash|elvish|fish|powershell|zsh> > <DEST>
 ## 服务 {#services}
 
 ```bash
-verum lsp --transport stdio|socket [--port N]
+verum lsp --transport stdio|socket|pipe [--port N]
 verum dap --transport stdio|socket [--port N]
 verum serve --agent
 ```

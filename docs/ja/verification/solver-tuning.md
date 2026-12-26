@@ -4,7 +4,7 @@ title: ソルバチューニング
 description: Verum の形式検証エンジンをチューニングするための完全リファレンス — ソルバ非依存の予算、戦略、プロファイル、モジュールごとのオーバーライド、サブシステムパラメータ、およびワークフローレシピ。
 locale: "ja"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/ja/docs/verification/solver-tuning"
 ---
 
@@ -54,7 +54,7 @@ CLI フラグ (--solver, --timeout)  ← 呼び出しごとのオーバーライ
 
 **最も具体的な**層が優先されます。完全な優先順位（高 → 低）は次のとおりです。
 
-1. CLI フラグ（`verum verify --timeout 60s`）
+1. CLI フラグ（`verum verify --timeout 60`、整数秒指定）
 2. アクティブなマニフェストプロファイル（`--verify-profile <name>` 指定時の `[verify.profiles.<name>]`）
 3. モジュールごとのマニフェストオーバーライド（`[verify.modules."<path>"]`）
 4. トップレベルの `[verify]` / `[verify.solver]`
@@ -501,7 +501,7 @@ proof_based        = true
 
 ## テレメトリと検査 {#telemetry-inspection}
 
-`--smt-stats` を付けてビルドした後、各設定が実際に何を達成したかを検査します。
+`verum build --smt-stats` でのビルド後、または `verum verify` の実行後に、各設定が実際に何を達成したかを検査します。
 
 ```bash
 verum smt-stats              # 人間が読みやすい形式

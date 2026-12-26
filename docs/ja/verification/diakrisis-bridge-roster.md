@@ -4,7 +4,7 @@ title: "Diakrisis ブリッジ・ロスター"
 description: "信頼境界サーフェス — プレプリント待ちの型理論的結果を Verum カーネルへ公開する、明示的で名前付きの admit 機構。"
 locale: "ja"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "cdbc499168dc16f0"
+canonicalSha256: "974777c061c63547"
 slug: "/ja/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -140,19 +140,21 @@ per-theorem footprint:
   ...
 ```
 
-## フォーマット横断の影響 {#cross-format-implications}
+## 外部証明エクスポート境界 {#foreign-proof-export-boundary}
 
-5 フォーマット証明エクスポートパイプライン（`verum_codegen::proof_export`）は、エクスポート可能なすべての定理について **Lean 4 / Coq / Agda / Dedukti / Metamath** 項を出力します。ブリッジ admit はエクスポートされた項に次のように現れます。
+`verum export` は現在、厳密な言明保存型のプロジェクト変換がまだ有効化されていないため、出力ファイルを作成・変更する前に外部証明ターゲット（`lean`、`coq`、`agda`、`dedukti`、および `metamath`）を**拒否**します（終了コード `106`）。受理要件および現在有効なターゲット（`typed-ir` と `owl2-fs`）については[証明エクスポート](proof-export.md)を参照してください。
 
-| フォーマット | ブリッジ admit のローワリング先 |
+内部の `verum_codegen::proof_export` レンダリングコンポーネント内では、ブリッジ admit は暗黙の導出ではなく明示的なターゲットレベルの仮定として表現されます：
+
+| ターゲットレンダラ | ブリッジ admit の表現 |
 |---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...`（`@axiom` 属性付き） |
-| Coq | `Axiom diakrisis_16_10 : ...`（モジュールレベルの `Admitted.`） |
+| Lean 4 | `axiom diakrisis_16_10 : ...` |
+| Coq | `Axiom diakrisis_16_10 : ...` |
 | Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...`（本体なし — Dedukti シンボル） |
-| Metamath | 対応するラベルにおける `$a`（公理ステップ） |
+| Dedukti | `diakrisis_16_10 : ...`（本体なしシンボル） |
+| Metamath | 対応するラベルにおける `$a` 公理文 |
 
-下流の検証器は Verum 監査者と同一の信頼境界サーフェスを観測します。外部検証はいずれも同一のブリッジ admit を法として証明を再検証します。
+外部証明エクスポートが完全な言明保存とターゲットチェッカーのリプレイを満たすまで、`verum audit --bridge-admits` がブリッジ仮定に関する権威ある監査証跡となります。
 
 ## ブリッジを構造アルゴリズムへ昇格させる {#v3-promotion-roadmap}
 
@@ -161,13 +163,13 @@ Diakrisis ブリッジが機械化可能になったとき、カーネル内ア�
 1. `admit_<bridge>` の本体を構造アルゴリズムで置き換えます。
 2. `BridgeAudit` の仕組みは変更不要です。以前に admit を記録していた各呼び出し箇所は、`audit.record` を呼ばずに完了します。
 3. `verum audit --bridge-admits` ウォーカーは、解消されたブリッジについて `0` を報告します。
-4. `proof_export` で出力される外部検証器ファイルは対応する公理を参照しなくなり、Lean の `axiom` は `theorem` に、Coq の `Admitted` は `Qed` に、Agda の `postulate` は定義になります。
+4. 下流の監査証跡および将来の外部証明エクスポータが、その規則に対するブリッジ仮定を保持しなくなります。
 
 信頼境界は単調に縮小します。
 
 ## 監査レポート {#audit-reports}
 
-ブリッジ admit 監査は、`--format json` 付きで呼び出されると、`audit-reports/bridge-admits.json`（`schema_v=1`）に機械解析可能な JSON を生成します。サンプルは以下のとおりです。
+ブリッジ admit 監査は、`--format json` 付きで呼び出されると、標準出力に機械解析可能な JSON（`schema_version: 1`）を出力します（`audit-reports/bridge-admits.json` などのファイルへリダイレクト可能です）。サンプルは以下のとおりです。
 
 ```json
 {
@@ -204,5 +206,5 @@ CI での利用例：
 
 - [信頼カーネル](trusted-kernel.md) — 中核 K-規則リファレンス
 - [証明の誠実性](proof-honesty.md) — コーパス全体の定理本体監査
-- [証明エクスポート](proof-export.md) — 5 フォーマット横断検証器出力
+- [証明エクスポート](proof-export.md) — 有効なエクスポートターゲット、外部証明ターゲットの拒否、および証明書境界
 - [フレームワーク公理](framework-axioms.md) — `@framework(name, "citation")` の帰属表示

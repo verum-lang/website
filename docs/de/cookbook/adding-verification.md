@@ -3,7 +3,7 @@ title: "`@verify(formal)` zu einer bestehenden Funktion hinzufügen"
 description: Eine einfache Funktion schrittweise auf der Verifikationsleiter nach oben führen.
 locale: "de"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "642fb694b3cd98a3"
+canonicalSha256: "48523f2f151a94aa"
 slug: "/de/docs/cookbook/adding-verification"
 ---
 
@@ -97,18 +97,23 @@ Drei Bestandteile:
 - **`decreases`** nimmt bei jeder Iteration strikt ab — das beweist die Terminierung.
 - Die Invariante + die Schleifenabbruchbedingung `!(i < n)` impliziert die Nachbedingung.
 
-### Auf Portfolio-Verifikation hochstufen {#graduating-to-portfolio}
+### Auf tiefgehende und solverübergreifende Verifikation hochstufen {#graduating-to-thorough-and-cross-solver-verification}
 
-Für das kritische 1 % Ihres Codes:
+Für das kritische 1 % Ihres Codes gehen Sie über `@verify(formal)` hinaus:
 
 ```verum
 @verify(thorough)
+fn invariant_heavy_function(...) -> ... { ... }
+
+@verify(reliable)
 fn critical_security_function(...) -> ... { ... }
 ```
 
-Führt mehrere Solver-Adapter parallel aus und prüft, ob sie übereinstimmen. Etwa 2× Kompilierkosten
-für diese eine Funktion. Abweichungen → CI-Fehler mit detaillierter
-Diagnose.
+- **`@verify(thorough)`** verbindet vollständige SMT-Verifikation mit
+  tiefergehender Prüfung von Schleifen- und Typinvarianten.
+- **`@verify(reliable)`** prüft die Verpflichtung über mehrere Solver-Adapter
+  hinweg und verlangt deren Übereinstimmung; Uneinigkeit lässt die Verifikation
+  mit Diagnosen fehlschlagen.
 
 ### Wenn SMT fehlschlägt {#when-smt-fails}
 
@@ -121,10 +126,10 @@ Nichtlinearität oder ein Prädikat, das der Solver nicht zerlegen kann.
   den Beweis auf.
 - Lagern Sie ein komplexes Prädikat in eine benannte reflektierte Funktion aus, die der Solver
   wiederverwenden kann.
-- Eskalieren Sie zu `@verify(thorough)` — lässt verfügbare Solver-Adapter
-  und taktikbasierte Beweissuche parallel gegeneinander antreten; verschiedene Adapter gehen
-  unterschiedlich gut mit nichtlinearer Arithmetik und Strings um, sodass das parallele Rennen
-  schwierige Beweisziele oft löst.
+- Eskalieren Sie zu `@verify(thorough)` (formale Verifikation + vollständige
+  Invariantenprüfung) oder `@verify(reliable)` (solverübergreifende
+  Übereinstimmung), oder liefern Sie explizite `lemma`-Hinweise und
+  Taktikbeweise über `@verify(proof)`.
 - Quantoren eingrenzen: `forall x: Int. P(x)` → `forall x in 0..n. P(x)`.
 
 **"Counter-example: …"**: Der Solver hat eine Eingabe gefunden, die
@@ -145,11 +150,14 @@ den Vertrag verletzt.
 Beginnen Sie streng und lockern Sie bei Bedarf:
 
 ```
-@verify(runtime)      →   Prototyp; nur Laufzeit-Asserts
-@verify(static)       →   Standard; ohne Zusatzkosten
-@verify(formal)       →   Invarianten annotieren; die SMT-Schicht beweist
-@verify(thorough)     →   sicherheitskritisch; mehrere Adapter
-@verify(certified)    →   Kernel-Klasse; Beweisterm erforderlich
+@verify(runtime)      →   Prototyp; nur Laufzeit-Assertions
+@verify(static)       →   Standard; konservative Datenflussanalyse
+@verify(fast)         →   begrenztes SMT
+@verify(formal)       →   vollständiges SMT-Portfolio
+@verify(proof)        →   benutzerdefinierter Taktikbeweis
+@verify(thorough)     →   formal + vollständige Invarianten
+@verify(reliable)     →   solverübergreifende Übereinstimmung
+@verify(certified)    →   Beweiszertifikat, vom Kernel nachgeprüft
 ```
 
 Und führen Sie Elemente schrittweise weiter nach unten in der Liste, während der Code reift.
