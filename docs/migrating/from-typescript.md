@@ -19,7 +19,7 @@ erased after verification.
 | `type Foo = { x: number }` | `type Foo is { x: Int };` (same syntactic form) |
 | `type Status = "ok" \| "error"` | `type Status is Ok \| Error;` — proper sum types |
 | `class Foo { constructor(x) {} greet() {} }` | `type Foo is { x: Int }; implement Foo { fn new(x: Int) -> Foo; fn greet(&self); }` |
-| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); }` |
+| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); };` |
 | `class Impl implements Greeter` | `implement Greeter for Impl` |
 | `array.map(f)`, `array.filter(p)` | `xs.iter().map(f).collect()`, `xs.iter().filter(p).collect()` |
 | `async function / await` | `async fn` / `.await` (same) |
@@ -35,15 +35,15 @@ erased after verification.
 | `any` | `unknown` — top type, must be narrowed |
 | `unknown` | `unknown` (same intent) |
 | `never` | `!` — the never type |
-| `keyof T`, `T[K]` | type-level reflection via `@type_fields(T)` |
+| `keyof T`, `T[K]` | compile-time reflection via `core.meta.contexts.TypeInfo` in a `meta fn` |
 | `as const` | `const NAME: T = ...;` at the binding site |
 | `readonly` | `&T` — references are immutable by default; use `&mut T` |
 | `throw new Error("msg")` | `throw Error.new("msg")` (in a `throws`-declared fn) |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo` (or `mount bar.{foo, baz}`) |
 | `export default` | `public fn / type / const` |
-| `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
-| `JSON.stringify(v)` | `json::to_string(&v)` |
+| `JSON.parse(s)` | `json.parse(&s) -> Result<JsonValue, JsonError>` (or `parse_json(s) -> Result<Data, DataError>` with owned `Text`) |
+| `JSON.stringify(v)` | `json.stringify(&v)` (or `json.stringify_pretty(&v)` / `data.to_json()`) |
 | template literal `` `hi ${x}` `` | `f"hi {x}"` (format literal) |
 
 ---
@@ -144,11 +144,11 @@ implement Counter {
 ```verum
 type Serializable is protocol {
     fn serialize(&self) -> Text;
-}
+};
 
 implement Serializable for User {
     fn serialize(&self) -> Text {
-        f"""{"id": {self.id}, "name": "{self.name}"}"""
+        f"""{{"id": {self.id}, "name": "{self.name}"}}"""
     }
 }
 ```
@@ -165,8 +165,11 @@ Interfaces can extend other interfaces — `extends Base1 + Base2`.
 - **Negative bounds**: `<T: Send + !Sync>` — no TS equivalent.
 - **Higher-kinded**: `<F<_>: Functor>` — TS can sort-of do this with
   conditional types; Verum supports it directly.
-- `keyof`, `typeof`, mapped types → use `@type_fields`, `@type_name`,
-  etc., at compile time via meta functions.
+- `keyof`, `typeof`, mapped types → use compile-time reflection via
+  `core.meta.contexts.TypeInfo` (`TypeInfo.fields_of<T>()`,
+  `TypeInfo.name_of<T>()`, etc.) inside a `meta fn`. (Expression-position
+  `@type_fields` and `@type_name` shorthands are currently unimplemented
+  and rejected at compile time.)
 
 ---
 
@@ -177,7 +180,7 @@ Nearly identical:
 - `async function` → `async fn`.
 - `await` → `.await` (postfix).
 - `Promise<T>` → `Future<Output = T>`.
-- `Promise.all([p1, p2])` → `join_all(&[p1, p2]).await` or
+- `Promise.all([p1, p2])` → `join_all([p1, p2]).await` or
   `join(p1, p2).await` (returns a tuple).
 - `Promise.race([p1, p2])` → `race(p1, p2).await`.
 
@@ -200,14 +203,14 @@ export const bar = 42;
 Verum:
 
 ```verum
-mount .self.util.{foo, bar};
+mount self.util.{foo, bar};
 
 public type Foo is { ... };
 public const BAR: Int = 42;
 ```
 
-No default exports — named exports only. `.self` for current cog;
-`.super` for parent module; `.crate` for cog root.
+No default exports — named exports only. `self` for the current module;
+`super` for the parent module; `cog` for the current cog root.
 
 ---
 
@@ -227,8 +230,8 @@ try {
 
 ```verum
 // Verum: Result + `?`
-fn load(input: &Text) -> Result<Output, Error> {
-    let x = parse_json(input)?;
+fn load(input: &Text) -> Result<Output, JsonError> {
+    let x = json.parse(input)?;
     process(x)
 }
 
@@ -251,12 +254,12 @@ fn load_or_default(input: &Text) -> Output {
 | `tsc` / `tsc --noEmit` | `verum build` / `verum check` |
 | `jest` / `vitest` | `verum test` (libtest-style flag set) |
 | `fast-check` | `@property` (built in — refinement types feed the generator) |
-| `jest --coverage` | `verum test --coverage` (LLVM source-based coverage) |
+| `jest --coverage` | `verum test --coverage` (instruments function counters; disk export not yet implemented) |
 | `jest-junit` | `verum test --format junit` (built in) |
 | `eslint` | `verum lint` |
 | `prettier` | `verum fmt` |
-| `tsconfig.json` | `verum.toml` |
-| `package.json` | `verum.toml` (same file) |
+| `tsconfig.json` | `Verum.toml` (also accepts `verum.toml`) |
+| `package.json` | `Verum.toml` (same file) |
 
 ---
 
@@ -305,7 +308,7 @@ Notable mappings:
 - **`describe` blocks** → split into separate `tests/*.vr` files.
 - **`expect(...).toBe(...)`** → `assert_eq(left, right)`.
 - **`expect(...).toBeCloseTo(x, digits)`** → `assert_approx_eq(a, b, tol)`.
-- **`expect(fn).toThrow()`** → `catch_unwind(\|\| fn())` and assert the `Result` is `Err`. (`assert_panics` reads as the closer match and does not currently work — see the testing guide.)
+- **`expect(fn).toThrow()`** → `catch_unwind(|| f())` and assert the `Result` is `Result.Err`. (`assert_panics` reads as the closer match and does not currently work — see the testing guide.)
 - **`test.each(...)`** → `@test_case(...)` (one attribute per row).
 - **`fc.assert(fc.property(...))`** → `@property` on a typed fn.
 - **`it.skip` / `xit`** → `@ignore(reason = "…")`.
@@ -328,7 +331,9 @@ Walkthrough: **[Tutorials → Testing walkthrough](/docs/tutorials/testing-walkt
    intentionally — it would defeat the type system.
 3. **"Where's structural typing?"** — Verum uses nominal typing for
    safety. Two structurally-identical records are different types.
-   Use `@derive(From, Into)` to convert explicitly.
+   Write an explicit `implement From<A> for B { fn from(value: A) -> B { ... } }`
+   block to convert explicitly (which also provides `Into<B>` via the
+   standard blanket implementation).
 4. **"Where's method chaining on strings?"** — `s.trim().to_uppercase().replace(&"A", &"B")`.
    Same shape; some methods take a `&Text` where TS takes a plain string.
 5. **"Why `List<T>` not `T[]`?"** — `[T; N]` is a fixed-size array;

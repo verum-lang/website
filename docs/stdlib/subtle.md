@@ -15,9 +15,9 @@ Ordinary code is specified by the value it computes. The primitives in
 it — which is why naive rewrites pass unit tests while leaking secrets
 in production.
 
-- `core.subtle.constant_time` — byte-slice equality and three-way
-  comparison structured with branchless bit-masking rather than
-  short-circuiting `==`.
+- `core.subtle.constant_time` — byte-slice equality, UTF-8 `Text`
+  equality, and three-way byte-slice comparison structured with
+  branchless bit-masking rather than short-circuiting `==`.
 - `core.subtle.zeroize` — volatile memory wipes (`secure_zero`,
   `secure_zero_text`, `secure_zero_bytes`) that survive dead-store
   elimination across optimization levels.
@@ -29,6 +29,7 @@ generator (`core.random.deterministic`) is explicit at the mount line.
 | Need | Naive alternative that fails | Use instead |
 |---|---|---|
 | Compare a secret tag or key against untrusted bytes | `==` (exits on first differing byte) | [`constant_time_eq`](#constant-time-equality) |
+| Compare secret UTF-8 strings (hex digests, bearer tokens, base64 MACs) | `==` on `Text` (short-circuits on first differing byte) | [`constant_time_eq_text`](#constant-time-equality) |
 | Compare big-integer or fixed-length secret byte arrays | Lexicographic `<` / `==` loop | [`constant_time_compare`](#constant-time-equality) |
 | Erase secret bytes or `Text` before drop | Plain assignment or non-volatile `memset` (deleted by DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
@@ -51,6 +52,10 @@ secret-indexed memory lookups at the Verum source level:
 - `constant_time_eq(a, b)` checks public lengths first, then loops over
   every byte accumulating `diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32))`
   and tests `diff == 0` once after the loop.
+- `constant_time_eq_text(a, b)` delegates directly to
+  `constant_time_eq(a.as_bytes(), b.as_bytes())` over the underlying
+  UTF-8 byte slices so secret string comparisons share the same
+  branchless accumulator.
 - `constant_time_compare(a, b)` iterates across every byte of
   equal-length slices and uses the branchless zero-mask
   `let nonzero_mask = (diff | (0 - diff)) >> 63; let zero_mask = !nonzero_mask; diff = diff | (d & zero_mask);`
@@ -63,11 +68,15 @@ secret-indexed memory lookups at the Verum source level:
 ```verum
 mount core.subtle.constant_time.{
     constant_time_eq,
+    constant_time_eq_text,
     constant_time_compare,
 };
 
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
+
+@verify(constant_time)
+public fn constant_time_eq_text(a: &Text, b: &Text) -> Bool;
 
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
@@ -76,25 +85,29 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | Function | Return | Behavior on unequal lengths |
 |---|---|---|
 | `constant_time_eq(a: &[Byte], b: &[Byte])` | `Bool` | Returns `false` immediately; length is treated as public |
+| `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Returns `false` immediately; UTF-8 byte length is treated as public |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Compares lengths immediately (`-1` if `a.len() < b.len()`, `1` otherwise) |
 
 :::warning{title="Current codegen boundary for `@verify(constant_time)`"}
-Both functions carry `@verify(constant_time)` in source to document the
-intent and use pure-Verum bit-mask algorithms that avoid secret-dependent
-branches at the source level. **Automatic compiler/codegen verification
-of constant-time machine lowering is not yet enforced**: LLVM
-optimization passes are not currently gated or audited automatically by
-`@verify(constant_time)` to prove that no target instruction introduces
-a secret-dependent branch. Where hardware-level timing guarantees are
-critical, inspect the generated target assembly for your platform and
-optimization level.
+All three functions carry `@verify(constant_time)` in source to document
+the intent and use pure-Verum bit-mask algorithms that avoid
+secret-dependent branches at the source level. **Automatic
+compiler/codegen verification of constant-time machine lowering is not
+yet enforced**: LLVM optimization passes are not currently gated or
+audited automatically by `@verify(constant_time)` to prove that no
+target instruction introduces a secret-dependent branch. Where
+hardware-level timing guarantees are critical, inspect the generated
+target assembly for your platform and optimization level.
 :::
 
 ### When to use
 
-Always use `constant_time_eq` instead of `==` when comparing:
+Always use `constant_time_eq` (for byte slices) or
+`constant_time_eq_text` (for UTF-8 `Text` values) instead of `==` when
+comparing:
 
-- HMAC, Poly1305, or BLAKE3-keyed authentication tags.
+- HMAC, Poly1305, or BLAKE3-keyed authentication tags (raw bytes, hex,
+  or base64).
 - Password hashes, bearer tokens, API keys, and session identifiers.
 - Certificate fingerprints and signature byte components.
 
@@ -105,11 +118,15 @@ common fixed length before comparing.
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
-mount core.subtle.constant_time.{constant_time_eq};
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
 
 fn verify_tag(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
     constant_time_eq(&expected, tag)
+}
+
+fn verify_bearer_token(expected: &Text, provided: &Text) -> Bool {
+    constant_time_eq_text(expected, provided)
 }
 ```
 
@@ -183,7 +200,7 @@ fn use_ephemeral_secret() {
 | File | Role |
 |---|---|
 | `core/subtle/mod.vr` | Umbrella module exporting `constant_time` and `zeroize` |
-| `core/subtle/constant_time.vr` | `constant_time_eq` and `constant_time_compare` |
+| `core/subtle/constant_time.vr` | `constant_time_eq`, `constant_time_eq_text`, and `constant_time_compare` |
 | `core/subtle/zeroize.vr` | `secure_zero`, `secure_zero_text`, and `secure_zero_bytes` |
 
 ## See also

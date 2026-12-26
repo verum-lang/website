@@ -36,7 +36,7 @@ ATS-V's primitives live in `core.architecture.types`. Its actual
 )
 module core.architecture.types;
 
-// `Bool`, `Int`, `Maybe`, `List`, and `Text` are built-in prelude types.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -75,8 +75,13 @@ public type Lifecycle is
 (`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`,
 `counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`,
 `phase`, `parse`) — declares itself as `Lifecycle.Definition`,
-`Foundation.ZfcTwoInacc`, and `MsfsStratum.LFnd`. The compiler checks
-these claims against the module just as it checks any other annotated
+`Foundation.ZfcTwoInacc`, and `MsfsStratum.LFnd`. That self-attestation
+discipline extends across the entire standard library: **100%** of
+module-bearing `.vr` files under `core/` carry `@arch_module(...)`
+declarations, enforced structurally by
+`pin_universal_arch_module_coverage_in_core` in
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`. The compiler checks
+these claims against each module just as it checks any other annotated
 cog.
 
 ## 2. The discipline — no privileged escape

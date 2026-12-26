@@ -1,5 +1,5 @@
 ---
-title: "`Shared<T>` and cycle-breaking with `Weak<T>`"
+title: "Shared<T> and cycle-breaking with Weak<T>"
 description: "Multi-owner heap, reference counting, breaking cycles without leaks."
 ---
 

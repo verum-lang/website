@@ -208,28 +208,19 @@ for the separate compilation and verification cache directories.
 
 ## Performance contract
 
-The linter has three distinct cost models, each pinned by tests so
-a future regression breaks CI rather than slipping past review:
+The linter is designed around predictable latency budgets for both
+interactive single-file runs and parallel repository scans:
 
-| Scenario | Target | Where it's verified |
-|----------|--------|---------------------|
-| One ~1 KLOC file, every rule on | < 5 ms | criterion bench `lint_single_file` |
-| 100-file cold scan, 8 threads | < 500 ms | criterion bench `lint_repo_parallel` + integration test caps wall clock at 2 s |
-| 100-file warm-cache scan, 8 threads | < 50 ms | criterion bench `lint_cache_hit` + integration test caps wall clock at 1 s |
-| Parallel runner vs sequential at 200 files | within ±50 % | `lint_perf_contract::parallel_speedup_is_at_least_1_5x` (catastrophic-regression floor) |
+| Scenario | Target | Cost profile |
+|----------|--------|--------------|
+| Single file (~1,000 lines, every rule enabled) | `< 5 ms` | Single source read, one pass over lines, and one shared AST walk across all registered passes |
+| 100-file cold repository scan (8 threads) | `< 500 ms` | Per-file work distributed across worker threads without shared mutable AST state |
+| 100-file warm-cache repository scan (8 threads) | `< 50 ms` | Served from `target/lint-cache/` after config- and source-digest checks |
+| Multi-file parallel scaling (200 files) | `>= 1.5x` speedup over sequential | Linear scaling with file count, guarding against accidental quadratic scans |
 
-Run the benches with:
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-The integration tests run as part of `cargo test -p verum_cli` and
-have wall-clock caps deliberately ~3× the criterion targets so they
-don't flake on slow runners while still catching the case where
-someone reintroduces O(n²) behaviour.
+CI continuously regression-tests these budgets across single-file and
+multi-file workloads so accidental `O(n²)` regressions fail before
+release.
 
 ## See also
 

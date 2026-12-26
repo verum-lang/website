@@ -164,7 +164,7 @@ SMT-backed spec checks:
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -226,7 +226,7 @@ If the SMT router gives up, consider switching to `@verify(thorough)`
 A few rules of thumb:
 
 1. **Prefer bounded domains.** `forall i in 0..n. ...` is almost always
-   easier than `forall i: Int. 0 <= i < n => ...`.
+   easier than `forall i: Int. (0 <= i && i < n) => ...`.
 2. **Unfold nested quantifiers.** `forall i. exists j. P` is harder
    than `exists j. forall i. P` when the choice is independent of `i`.
    Reorder if the math allows.

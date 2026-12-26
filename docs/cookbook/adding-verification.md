@@ -1,5 +1,5 @@
 ---
-title: Adding `@verify(formal)` to an existing function
+title: Adding @verify(formal) to an existing function
 description: Walk a plain function up the verification ladder.
 ---
 

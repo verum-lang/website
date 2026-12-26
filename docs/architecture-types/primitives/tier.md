@@ -37,7 +37,7 @@ Incompatible tier compositions and cross-tier calls trigger
 :::note{title="Cross-side alignment"}
 The check-only variant is spelled `Tier.Check` in both
 `core.architecture.types.Tier` and `verum_kernel::arch::Tier::Check`,
-and parsed by `arch_parse::parse_tier`. Any unrecognized variant name
+and parsed by `verum_kernel::arch_parse::parse_tier`. Any unrecognized variant name
 fails parsing with `ArchParseError.UnknownVariant`. See the
 [cross-side pin test](../cross-side-pin.md) for the alignment
 discipline.
@@ -134,7 +134,8 @@ math library used both at Tier-0 (for REPL evaluation) and
 Tier-1 (for production) — declares `Tier.MultiTier([Tier.Interp,
 Tier.Aot])`.
 
-Under `tier_compatible_with` (and kernel `Tier::compatible_with`),
+Under `tier_compatible_with` (and kernel
+`verum_kernel::arch::Tier::compatible_with`),
 a `MultiTier` cog composes directly with any cog whose tier appears in
 its allowed list without triggering `AP-004`. When two `MultiTier`
 shapes compose under `A ⊗ B`, their allowed tier lists intersect.
@@ -185,7 +186,7 @@ and produces a `verum_kernel::arch::BridgeTier` value.
 `@bridge_tier(...)` is parsed and validated as architectural metadata,
 but the compiler does not automatically synthesize a runtime AOT-to-interpreter
 transition thunk at the call site, and `check_tier_mixing` checks
-`Tier::compatible_with` over declared module shapes and resolved peer
+`verum_kernel::arch::Tier::compatible_with` over declared module shapes and resolved peer
 `callee_tiers`. For code shared across interpreter and native builds,
 prefer `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 :::
@@ -240,7 +241,8 @@ alone does not prove that the linked output satisfies it.
 ## 11. Cross-references
 
 - [Stratum primitive](./stratum.md) — the logical-admissibility
-  stratum that participates in `AP-006 RegisterMixing`.
+  stratum enforced by `AP-011 AbsoluteBoundaryAttempt` (and
+  `CorpusInvariant.NoLAbsClaim`).
 - [Lifecycle primitive](./lifecycle.md) — the CVE 7-symbol
   taxonomy that interacts with Tier.
 - [Foundation primitive](./foundation.md) — the meta-theoretic

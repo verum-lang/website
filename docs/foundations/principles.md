@@ -198,7 +198,7 @@ research theorem corpus (`@verify(proof)` across the whole
 module) — *in the same project*. **See [Verification →
 gradual verification](/docs/verification/gradual-verification).**
 
-## 5. No hidden state, no hidden effects
+## 5. No hidden state, no hidden dependencies
 
 Every dependency is **explicit**. A function that needs a
 `Database` declares `using [Database]`. A function that needs a
@@ -320,8 +320,8 @@ and audit requires enumeration.
 engineering decision visible in the audit chronicle. Removing a
 cited axiom is a measurable trust-base reduction. Promoting an
 admitted-with-IOU rule to discharged-by-framework is a
-concrete, attributable improvement. **See [Verification →
-trusted kernel](/docs/verification/trusted-kernel).**
+concrete, attributable improvement. **See [Architecture →
+trusted kernel](/docs/architecture/trusted-kernel).**
 
 ## 8. Single source, no fork between dialects
 
@@ -402,10 +402,11 @@ where it earns its keep". The language admits:
   discharges the predicates at use sites; the runtime never sees
   the refinement.
 - **Dependent types** with Σ, Π, identity types, and cubical
-  paths. A length-indexed array `[T; n]` (or `List<T, n>`) whose
-  length is a type-level integer composes with normal generic
-  call sites. A path `Path<A>(a, b)` between two values is a
-  first-class proof of their equality.
+  paths. A length-indexed array `[T; n]` (or a dependent pair
+  `type SizedVec is n: Int, data: [Int; n];`) whose length is a
+  type-level integer composes with normal generic call sites. A path
+  `Path<A>(a, b)` between two values is a first-class proof of their
+  equality.
 - **Linear and affine types** for resources that must be used
   exactly once or at most once. The `@quantity(0)`, `@quantity(1)`,
   and `@quantity(omega)` binder attributes select substructural

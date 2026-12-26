@@ -280,7 +280,7 @@ signature:
 type Iterator is protocol {
     type Item;
     fn fold<U>(self, init: U, f: fn(U, Self.Item) -> U) -> U;
-}
+};
 ```
 
 `Self.Item` comes from the iterator implementation. Each call chooses

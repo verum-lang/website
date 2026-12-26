@@ -166,9 +166,15 @@ handles (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`,
 ### Literal handlers
 
 Tagged literals (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`, `sh#"..."`)
-are parsed and validated at compile time through the compiler's
-`LiteralRegistry`. User-defined handlers are declared with
+assign nominal domain types in `verum_types` and pair with compile-time parsers
+in `LiteralRegistry` (invoked during `MacroExpansionPhase` in
+`verum_compiler::api::compile_with_config`). In the default CLI
+`CompilationPipeline` (`verum check`, `verum run`, `verum build`),
+`LiteralRegistry` content validation is not run — `json#` and `sh#` receive
+basic parse-time structural checks and `sh#` lowers directly to
+`ShellCommand.new(...)`. User-defined handlers are declared with
 `@tagged_literal("tag")` and `@interpolation_handler("name")`. See
+[Tagged literals](/docs/language/tagged-literals) and
 [Literal handlers](./literal-handlers).
 
 ### The four macro kinds
@@ -243,7 +249,7 @@ reproducible builds and incremental caching. See
 | Add `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord`, or `Default` | `@derive(...)` |
 | Define a custom derive handler | `@derive_macro("Name")` on a `meta fn` |
 | Inline compile-time evaluation into a constant | `@const(expr)` or a `meta fn` |
-| Validate a typed SQL, regex, JSON, URI, or shell literal | Built-in tagged literal (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| Write a domain-typed SQL, regex, JSON, URI, or shell literal | Built-in tagged literal (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
 | Add a domain-specific tagged literal | `@tagged_literal("tag")` on a `meta fn` |
 | Escape interpolated values automatically | `@interpolation_handler("name")` on a `meta fn` |
 | Pattern-match syntax into simpler syntax | Declarative `meta name(params) { pattern => expr }` |

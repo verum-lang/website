@@ -20,13 +20,13 @@ says so.
 | SMT-driven                           | yes (routed)      | via kani      | no                | no              | LH (external)| no           | yes          | yes         |
 | Ownership / borrow                   | three-tier + CBGR | borrow-ck     | ARC               | no              | no           | linear opt.  | GC           | F\*→C       |
 | Lifetimes in signatures              | no                | yes           | no                | no              | no           | no           | no           | no          |
-| Effects visible in signature         | contexts + throws | no*           | throws            | effects (OCaml 5)| IO / effect types | effects      | specs        | effects     |
+| Side effects / dependencies in signature | contexts (`using`) + `throws` + inferred computational properties (no algebraic effects) | no* | throws | effects (OCaml 5) | IO / effect types | effects | specs | effects |
 | First-class async                    | yes               | yes           | yes               | yes (OCaml 5)   | IO           | no           | no           | no          |
 | Structured concurrency (nursery)     | built-in          | tokio crate   | task groups       | lwt / eio       | stm          | no           | no           | no          |
 | Capability-based attenuation         | built-in          | no            | no                | no              | no           | no           | no           | no          |
 | Semantic-honest stdlib names         | yes               | `Vec` etc.    | `Array` etc.      | `list` / `array`| `[]`         | `List`       | `seq` etc.   | `list`      |
-| Reserved keywords                    | 3                 | 52            | 70+               | 42              | ~50          | ~40          | ~50          | ~40         |
-| Tagged literals (`sql#`, `rx#`)      | 40+ built-in      | no            | no                | no              | TH           | no           | no           | no          |
+| Reserved keywords                    | 3 core (54 unbindable in binding position)‡ | 52 | 70+ | 42 | ~50 | ~40 | ~50 | ~40 |
+| Tagged literals (`sql#`, `rx#`)      | 40+ built-in§     | no            | no                | no              | TH           | no           | no           | no          |
 | Zero-cost default for safety         | tier-1 automatic  | debug_assert  | ARC elision       | —               | —            | linear opt.  | —            | —           |
 | Native binary via LLVM               | yes               | yes           | yes               | yes (flambda)   | GHC→LLVM     | LLVM backend | —            | extract→C   |
 | Proof certificates                   | yes (cert strat)  | no            | no                | no              | LH (external)| yes          | no           | yes         |
@@ -40,6 +40,14 @@ has no first-class *effect* annotation that covers IO, state, etc.
 check arbitrary cubical derivations. Source elaboration, proof export and
 execution coverage must be assessed separately. See the
 [kernel boundary reference](../architecture/trusted-kernel.md).
+
+‡ Only 3 keywords (`let`, `fn`, `is`) are core reserved everywhere, but
+the parser rejects 54 keyword tokens in variable-binding positions. See
+[Keywords reference](/docs/reference/keywords).
+
+§ The compiler lexes 71 tag spellings mapping to 48 target types, of
+which 16 currently have declarations in `core/`; see the warning under
+[Verum vs Rust](#verum-vs-rust).
 
 ---
 
@@ -56,7 +64,7 @@ not a runtime-checked newtype. Rust's nearest equivalents are
 [`kani`](https://model-checking.github.io/kani/) and
 [`creusot`](https://github.com/creusot-rs/creusot).
 
-**Dependent types.** `type Vec is n: Int, data: [Int; n];` expresses
+**Dependent types.** `type SizedVec is n: Int, data: [Int; n];` expresses
 "length `n`, payload of exactly `n` `Int`s" — the compiler can prove
 index accesses safe. Rust has const generics with significant
 restrictions (no dependent return types, no refinement interaction).
@@ -68,7 +76,7 @@ obligations to solver adapters behind a capability router.) In Rust,
 SMT-based verification lives in external tools that re-parse source.
 
 **Three-tier references.** Verum has `&T` (managed, CBGR-checked,
-**1.2–1.7 ns measured**), `&checked T` (compiler-proven, 0 ns), `&unsafe T`
+`< 15 ns` design budget), `&checked T` (compiler-proven, 0 ns), `&unsafe T`
 (programmer-proven, 0 ns). Rust has `&T` (borrow-checked, 0 ns) and
 `unsafe` (programmer-proven). Rust's single tier is more restrictive
 at the source level — CBGR admits patterns Rust's borrow checker
@@ -103,13 +111,13 @@ are external macros and `proc-macro`-driven validation, per crate.
 
 :::warning{title="Most of them do not produce a usable value yet"}
 
-the compiler recognises 71 tag spellings mapping to
+The compiler recognises 71 tag spellings mapping to
 48 distinct types, and **16 of those types exist in `core/` — 32 do
 not**. `d#"2026-04-17"` types as `DateTime`, which `core/time/` does not
 declare, so nothing can be called on it; `sql#"..."` types as
 `SqlQuery`, likewise absent. Even for the sixteen that do exist, the
 literal stores a plain string at run time, so a method call dispatches
-against a `Text` — with measured consequences on
+against a `Text` — with documented consequences on
 [cookbook/regex](/docs/cookbook/regex).
 
 Three of the five forms named in this paragraph are in that group.
@@ -153,7 +161,10 @@ mostly is not.
 - **SMT verification.** Swift has none.
 - **Semantic-honest stdlib.** Swift's `Array`, `String`,
   `Dictionary` are closer to operational-honest.
-- **3 reserved keywords.** Swift has 70+; Verum has 3.
+- **3 core reserved keywords.** Swift has 70+; Verum reserves 3 core
+  keywords (`let`, `fn`, `is`), while 54 keyword tokens are unbindable
+  in variable-binding position (see
+  [Keywords reference](/docs/reference/keywords)).
 
 ### When Swift is the right call
 
@@ -174,7 +185,7 @@ expressiveness.
   three reference tiers with no GC.
 - **Refinement types.** OCaml has none.
 - **Dependent types.** OCaml has GADTs but no Σ/Π/path types.
-- **Effects.** OCaml 5 has algebraic effects with resumable handlers
+- **Algebraic effects vs contexts.** OCaml 5 has algebraic effects with resumable handlers
   and fibre-based stack switching. Verum has **capability-based
   contexts** (`using [...]`) plus explicit `throws` — a deliberately
   lighter alternative. Contexts are vtable dispatch on task-local
@@ -373,7 +384,9 @@ These Dafny mechanisms are specified in its
   explicitly. Verum has CBGR + three tiers.
 - **Async.** Zig removed async in 0.11; Verum's async is
   structured-concurrency-first.
-- **Reserved keywords.** Verum 3, Zig ~40.
+- **Reserved keywords.** Verum reserves 3 core keywords (54 unbindable
+  in binding position; see
+  [Keywords reference](/docs/reference/keywords)); Zig ~40.
 
 ### When Zig is the right call
 
@@ -425,8 +438,8 @@ algorithm that is not verified sometimes *is*. Choose accordingly.
 
 ## See also
 
-- **[Design Principles](/docs/foundations/principles)** — the six
-  constraints Verum imposes on itself.
+- **[Engineering Principles](/docs/foundations/principles)** — the ten
+  engineering principles Verum enforces.
 - **[Semantic Honesty](/docs/foundations/semantic-honesty)** — the
   naming philosophy that shapes the stdlib.
 - **[Gradual Verification](/docs/foundations/gradual-verification)** —

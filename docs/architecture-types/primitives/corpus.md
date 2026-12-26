@@ -190,7 +190,7 @@ module my_app.root;
 ```
 
 Passing unrecognised field names to `@arch_corpus(...)` produces
-`ArchParseError::UnknownField`. When `invariants` is omitted, the full
+`ArchParseError.UnknownField`. When `invariants` is omitted, the full
 canonical 4-invariant roster applies by default.
 
 ## 5. Transitive peer-walker (AP-019 / AP-024)

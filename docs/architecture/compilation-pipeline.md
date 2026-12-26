@@ -9,7 +9,7 @@ description: End-to-end phases of Verum's VBC-first compiler — direct-to-AST p
 The compiler has a **VBC-first architecture**: every program lowers
 to VBC bytecode, and VBC is either interpreted (Tier 0) or compiled
 to native code via LLVM (Tier 1). Orchestration lives in
-`verum_compiler::pipeline::Pipeline`.
+`verum_compiler::pipeline::CompilationPipeline`.
 
 ## High-level shape
 
@@ -68,6 +68,7 @@ flowchart TD
 | 3a  | Contract verification (SMT)            | per-obligation         | `phases/contract_verification.rs` (+ `contract_verification_diagnostics.rs`) |
 | 3b  | Safety gate re-check                   | per-module             | Same gate as 2.9, re-run inside `phase_type_check` for defense in depth |
 | 4   | Semantic analysis (types + CBGR)       | per-module             | `verum_types::infer`, `phases/semantic_analysis.rs` |
+| 4 (ATS-V) | Architectural type checking      | per-module             | `pipeline/ats_v_phase.rs` (`CompilationPipeline::phase_ats_v`) — checks `@arch_module(...)` declarations via `verum_kernel::arch_phase` |
 | 4a  | Autodiff compilation                   | per `@differentiable`  | `phases/autodiff_compilation.rs` |
 | 4b  | Context-system validation              | per-function           | `phases/context_validation.rs` — gated by `[context].enabled` |
 | 4c  | Send/Sync validation                   | per-module             | `phases/send_sync_validation.rs` |
@@ -82,8 +83,8 @@ flowchart TD
 | 6   | VBC monomorphization                   | per-specialisation     | `phases/vbc_mono.rs` |
 | 6a  | Optimisation (verification track)      | per-function           | `phases/optimization.rs` over `phases/mir_lowering.rs` MIR — bounds-elim / CBGR-elim / SMT-VC obligations live here, NOT on the main path |
 | 6b  | Verification phase                     | per-obligation         | `phases/verification_phase.rs` — drives gradual-verification gradient + capability-router dispatch |
-| 7   | Execution — Tier 0 (interpret)         | per-target             | `pipeline::phase_interpret` |
-| 7   | Execution — Tier 1 (AOT)               | per-target             | `pipeline::run_native_compilation`, `phases/codegen_tiers.rs` |
+| 7   | Execution — Tier 0 (interpret)         | per-target             | `CompilationPipeline::phase_interpret` (`pipeline/interpreter.rs`) |
+| 7   | Execution — Tier 1 (AOT)               | per-target             | `CompilationPipeline::run_native_compilation` (`pipeline/interpreter.rs`), `phases/codegen_tiers.rs` |
 | 7.5 | Final linking                          | sequential             | `phases/linking.rs` + embedded LLD |
 
 :::note{title="MIR is *not* in the main pipeline"}

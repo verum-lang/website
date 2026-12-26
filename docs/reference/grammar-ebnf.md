@@ -228,7 +228,7 @@ tagged_interpolated  = format_tag , '#' , tagged_interpolated_content ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 
-The format tag enables **compile-time content validation** by category:
+The format tag assigns a dedicated nominal semantic type by category:
 
 | Category | Tags |
 |---|---|
@@ -244,10 +244,14 @@ The format tag enables **compile-time content validation** by category:
 | Scientific | `chem`, `music`, `geo` |
 | Custom | any `identifier` |
 
-`json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` — the parser dispatches
-to the tag's validator and constructs the corresponding semantic type
-(`JsonValue`, `SqlQuery`, `Regex`, `Url`, …) at compile time. Invalid
-content is a **compile error**, not a runtime exception.
+During type checking, tags such as `json#"…"`, `sql#"""…"""`, `rx#"…"`,
+and `url#"…"` receive their corresponding semantic types (`JsonValue`,
+`SqlQuery`, `Regex`, `Url`, …) rather than `Text`. Compile-time content
+validation via `LiteralRegistry` runs in `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`), whereas the default CLI
+`verum check` / `verum run` pipeline currently assigns the nominal type
+without validating the literal content; see
+[Tagged Literals](/docs/language/tagged-literals).
 
 #### 1.4.5 Composite & context-adaptive literals
 
@@ -394,12 +398,8 @@ strictly monotone ν-ordinal ladder (see
 [Gradual verification](/docs/verification/gradual-verification) for
 the full ladder). The list-form chains a fallback sequence:
 `@verify([proof, static, runtime])` runs `proof` first; on failure
-falls back to `static`, then `runtime`. Chains are written
-most-trusted to least-trusted; the kernel rejects monotonicity-violating
-chains like `@verify([runtime, proof])`. `assume` is the off-ladder
-escape hatch — using it in a chain disables verification for the
-remainder of the chain and is audit-tracked via
-`verum audit --assumptions`.
+falls back to `static`, then `runtime`. Chains are written most-trusted to least-trusted; the kernel rejects
+monotonicity-violating chains like `@verify([runtime, proof])`.
 
 #### Attribute classification
 
@@ -672,7 +672,7 @@ copattern_arm       = '.' , identifier , '=>' , expression ;
 |---|---|
 | `pure` | Compiler-verified pure computational property (no I/O or external mutation) |
 | `meta`, `meta(N)` | Compile-time execution; staged at level `N` |
-| `async` | Returns `Future<T>` |
+| `async` | Async function context permitting `.await` in its body (calls execute eagerly and return the declared result type; use `spawn` or explicit `Future<Output = T>` values for deferred execution) |
 | `cofix` | Coinductive fixpoint; body must be `copattern_body` |
 | `unsafe` | Permits unsafe operations requiring manual safety proofs |
 
@@ -834,10 +834,13 @@ writes the dependent function itself and lets it elaborate:
 ```verum
 fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] { [x; n] }
 
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T>(v: List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v;
+    out.push(x);
+    out
+}
 ```
 
 Both forms elaborate to the same `Ty::Pi` node. `type X is Pi (n: Int) . T;`
@@ -859,18 +862,17 @@ universe_level_expr = integer_lit | identifier
 
 See [language/universes.md](../language/universes.md).
 
-#### Tensor types (shape-typed arrays)
+#### Tensor literals and standard-library tensors
 
-In type position, tensors use the canonical generic type syntax
-`Tensor<Element, [Shape]>`, where each shape dimension is an integer literal,
-a bound dimension identifier, or a meta-arithmetic expression. Tensor *values*
-can be constructed with the `tensor<shape> Element { ... }` literal expression
-(`tensor_literal_expr`, §2.11):
+Fixed-shape CPU tensor literals use the `tensor<shape> Element { ... }`
+expression production (`tensor_literal_expr`, §2.11), where concrete extents
+are inferred and shape-checked across `let` bindings and elementwise
+operations. Dynamically shaped tensors in the standard library use
+`core.math.tensor.Tensor<T>` (an alias of `DynTensor<T>`):
 
 ```verum
-let weights: Tensor<Float, [N, M]> = ...;
-let image: Tensor<Float32, [3, 224, 224]> = ...;
-let vec3: Tensor<Float, [3]> = tensor<3> Float { 1.0, 2.0, 3.0 };
+let vec3 = tensor<3> Float { 1.0, 2.0, 3.0 };
+let matrix = tensor<2, 3> Float32 { { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
 ```
 
 See [language/tensor-types.md](../language/tensor-types.md).

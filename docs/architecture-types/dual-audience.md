@@ -125,7 +125,7 @@ error: [ATS-V ATS-V-AP-001] CapabilityEscalation (in `payment.settlement`): Capa
 note: cog declares
         @arch_module(requires: [Capability.Read(ResourceTag.Database("ledger"))])
 note: Suggested fix: Add to @arch_module(requires: [..., Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)])
-note: docs: https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001
+note: docs: https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001
 ```
 
 Compact, span-pointed, with remediation guidance and a stable

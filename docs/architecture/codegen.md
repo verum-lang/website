@@ -72,6 +72,7 @@ lowering module:
 | `static_initialization.ll` | Once-initialisation coordination for module statics | `static_initialization.rs` |
 | `recording_guards.ll` | Autodiff gradient recording guards | `recording_guards.rs` |
 | `dense_hessian.ll` | Dense Hessian autodiff helpers | `dense_hessian.rs` |
+| `reverse_tape.ll` | Scalar reverse-mode autodiff tape recording and VJP replay | `dense_hessian.rs` |
 
 See **[Intrinsic and ABI contracts](/docs/architecture/intrinsic-and-abi-contracts)**
 for the complete intrinsic dispatch authority, returned-reference
@@ -179,8 +180,8 @@ functions.
 `asm.rs` lowers Verum's `@asm(...)` expression directly to LLVM inline
 assembly for kernels and drivers, with typed constraint operands
 (`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) and options
-(`nostack`, `nomem`, `preserves_flags`, `noreturn`, `att_syntax`,
-`raw`):
+(`pure`, `volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`,
+`noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`):
 
 ```verum
 let result: Int = unsafe {
@@ -244,9 +245,12 @@ passes to run before dropping to `linalg`.
 ### VBC → dialect mapping (selected)
 
 All tensor operations flow through primary opcode `TensorExtended`
-(`0xFC`), dispatching on a second-byte `TensorSubOpcode` (or
-`TensorExtSubOpcode` overflow sub-opcode) defined in
-`crates/verum_vbc/src/instruction.rs`:
+(`0xFC`), dispatching on a second-byte `TensorSubOpcode` defined in
+`crates/verum_vbc/src/instruction.rs`. Overflow operations in
+`TensorExtSubOpcode` use the reserved escape byte
+`TENSOR_EXT_ESCAPE_SUB_OP = 0xFF` in a length-prefixed envelope
+(`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`, shown
+below by opcode prefix `0xFC 0xFF <ext_sub_op>`):
 
 | VBC sub-opcode (`TensorExtended`, `0xFC`) | Encoding | `verum.tensor` / MLIR op | Target lowering |
 |-------------------------------------------|----------|--------------------------|-----------------|
@@ -256,11 +260,11 @@ All tensor operations flow through primary opcode `TensorExtended`
 | `TensorSubOpcode::Einsum` | `0xFC 0xF7` | `linalg.generic` | target-specific contraction |
 | `TensorSubOpcode::Softmax` | `0xFC 0xFD` | `scf.for` + `arith` | online softmax |
 | `TensorSubOpcode::LayerNorm` | `0xFC 0xFE` | custom | fused kernel |
-| `TensorSubOpcode::BatchNorm` | `0xFC 0xFF` | custom | fused kernel |
-| `TensorExtSubOpcode::RmsNorm` | `0xFC 0x00` | custom | fused kernel |
-| `TensorExtSubOpcode::FlashAttention` | `0xFC 0x01` | `verum.tensor.flash_attention` | vendor intrinsic |
+| `TensorSubOpcode::BatchNorm` | `0xFC 0xB9` | custom | fused kernel |
+| `TensorExtSubOpcode::RmsNorm` | `0xFC 0xFF 0x00` | custom | fused kernel |
+| `TensorExtSubOpcode::FlashAttention` | `0xFC 0xFF 0x01` | `verum.tensor.flash_attention` | vendor intrinsic |
 
-Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0x01`)
+Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`)
 stays a single `verum.tensor.flash_attention` op all the way to the
 target — the lowering emits vendor intrinsics directly rather than
 reconstructing the pattern from `linalg`.

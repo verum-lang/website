@@ -118,7 +118,7 @@ A pattern that returns `Maybe<T>` is **partial**: on match, it produces
 a `T` that the match arm can bind:
 
 ```verum
-pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int();
+pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int().ok();
 
 match input {
     ParseInt()(n) => print(f"parsed {n}"),
@@ -132,13 +132,18 @@ pattern that binds whatever the partial pattern extracted.
 Parameterised partial patterns work the same way:
 
 ```verum
+mount core.text.regex.Regex;
+
 pattern RegexMatch(re: Text)(s: &Text) -> Maybe<List<Text>> =
-    Regex.new(re).captures(s).map(|caps| caps.groups());
+    match Regex.new(re) {
+        Result.Ok(compiled) => compiled.captures(s.clone()),
+        Result.Err(_) => Maybe.None,
+    };
 
 fn describe(email: &Text) {
     match email {
         RegexMatch("^([^@]+)@([^@]+)$")(groups) =>
-            print(f"user = {groups[0]}, domain = {groups[1]}"),
+            print(f"user = {groups[1]}, domain = {groups[2]}"),
         _ => print("invalid email"),
     }
 }
@@ -149,7 +154,7 @@ Or the lean form without parameters:
 ```verum
 pattern HeadTail<T>(xs: &List<T>) -> Maybe<(T, List<T>)> =
     if xs.is_empty() { Maybe.None }
-    else { Maybe.Some((xs[0], xs.slice_from(1))) };
+    else { Maybe.Some((xs[0], xs.slice(1, xs.len()))) };
 
 match items {
     HeadTail()((h, t)) => process(h, t),
@@ -166,7 +171,7 @@ top level in `match`:
 let [Positive() & Even() & first, ..] = numbers
     else { fallback() };
 
-for (InRange(0, 255)(byte), offset) in stream.enumerate() {
+for (InRange(0, 255)() & byte, offset) in stream.enumerate() {
     write_at(offset, byte);
 }
 
@@ -202,19 +207,18 @@ multiple sites; prefer guards for one-off checks.
 
 ## Visibility
 
-A `public pattern` is exported like any other item. Private patterns are
-module-local. Patterns can be defined in implement blocks and inherit
-the implementer's generic parameters.
+A `public pattern` is exported like any other top-level item. Private
+patterns are module-local. Active patterns are always top-level
+declarations — `implement` blocks admit functions, associated types,
+constants, and proof clauses, not `pattern` items — so a pattern
+scoped to a generic type declares its own type parameters:
 
 ```verum
-// A pattern is a top-level item: `impl_item` in the grammar admits
-// `fn`, a type alias, a const and a proof clause — not `pattern` — so
-// a pattern scoped to a type carries its type parameter itself.
 public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
-    forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1];
 
 match numbers {
-    List.Sorted() => "already sorted",
+    Sorted() => "already sorted",
     _ => "needs sort",
 }
 ```
@@ -257,13 +261,13 @@ arms are complete under an `@verify(formal)` function — see
 
 ## Declaration cheatsheet
 
-| Shape                                | Declaration                                               | Match-site usage         |
-|--------------------------------------|-----------------------------------------------------------|--------------------------|
-| Total, no params                     | `pattern Even(n) -> Bool = n%2==0;`                       | `Even()`                 |
-| Total, with params                   | `pattern InRange(lo, hi)(n) -> Bool = lo<=n<=hi;`          | `InRange(0, 100)()`      |
-| Partial, no params                   | `pattern Parse(s) -> Maybe<Int> = s.parse_int();`          | `Parse()(n)`             |
-| Partial, with params                 | `pattern Match(re)(s) -> Maybe<Text> = re.find(s);`        | `Match(rx#"...")(g)`     |
-| Generic partial                      | `pattern First<T>(xs) -> Maybe<T> = xs.first();`           | `First()(h)`             |
+| Shape                                | Declaration                                                               | Match-site usage     |
+|--------------------------------------|---------------------------------------------------------------------------|----------------------|
+| Total, no params                     | `pattern Even(n: Int) -> Bool = n % 2 == 0;`                              | `Even()`             |
+| Total, with params                   | `pattern InRange(lo: Int, hi: Int)(n: Int) -> Bool = lo <= n && n <= hi;` | `InRange(0, 100)()`  |
+| Partial, no params                   | `pattern Parse(s: &Text) -> Maybe<Int> = s.parse_int().ok();`             | `Parse()(n)`         |
+| Partial, with params                 | `pattern Match(re: Regex)(s: &Text) -> Maybe<Text> = re.find(s.clone());` | `Match(rx#"...")(g)` |
+| Generic partial                      | `pattern First<T>(xs: &List<T>) -> Maybe<T> = xs.first();`                | `First()(h)`         |
 
 ## Grammar
 

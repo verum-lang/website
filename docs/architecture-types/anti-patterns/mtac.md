@@ -155,7 +155,7 @@ cover all five canonical observers (`EndUser`, `PeerCog`, `Stakeholder`,
 
 **Why it matters.** By the architectural Yoneda principle, two
 architectures are Yoneda-equivalent iff every canonical observer's
-projection agrees (see [`core.architecture.yoneda`](../../verification/proofs)).
+projection agrees (see [`core.architecture.yoneda`](../operationalisation.md#2-10-core-architecture-yoneda)).
 A refactoring claimed Yoneda-equivalent while changing the projection
 for any observer — or omitting canonical observers from the check — is
 an unsound equivalence claim.

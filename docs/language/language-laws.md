@@ -100,7 +100,7 @@ fn flagged() -> SomeOtherEnum {
 }
 ```
 
-### Why
+### Why {#why}
 
 Two different library modules may legitimately reuse variant
 spellings (`UoInsert` as an update-hook op *and* as an audit event; a
@@ -158,7 +158,7 @@ fn vacuous(a: Bool) -> Bool
 Ordinary comparisons are untouched — `x == a || x == b` and
 `n >= 0 && flag == true` remain exactly as they are.
 
-### Why
+### Why {#why-1}
 
 `==` binds tighter than `&&` in Verum, as in most languages, and that
 is not changing — a precedence change would silently re-parse
@@ -199,46 +199,37 @@ set{ pair.1
      let pair = email.split_once(&"@").unwrap() }
 ```
 
-### Why
+### Why {#why-2}
 
-A pattern that does not match binds nothing, and nothing says so. The
-parameter case was measured first: `fn handle(Event.Keypress(code):
-Event)` called with `Event.Click(999)` returned a raw variant handle
-from a function declared to return `Int` — not a panic, not the payload,
-a wrong value of the wrong type. The comprehension case is worse,
-because its lowering is an unconditional bind with no match test: the
-binding holds an unchecked payload slot and the first field read on it
-dereferences null.
+A pattern that does not match binds nothing, and nothing says so. In
+parameter position, an unchecked match such as `fn handle(Event.Keypress(code): Event)`
+called with `Event.Click(999)` would expose a raw variant handle as an
+`Int` rather than a valid payload. In a comprehension, a refutable `let`
+clause lowers to an unconditional bind with no match test, leaving the
+binding holding an unchecked payload slot where the first field read
+dereferences an invalid address.
 
-Unlike Laws 1 and 2 this one is not staged — E429 is an error in all
+Unlike Laws 1 and 2 this one is not staged — `E429` is an error in all
 three positions, with no warn mode, because there is no reading under
 which the program was meant to work.
 
 :::caution{title="The variant half is not enforced yet"}
-`let Maybe.Some(x) = v;` without an `else` is still accepted and still
-binds an unchecked payload. Deciding refutability for a variant needs
-the resolved type — `let UserId(n) = id;` on a single-variant newtype
-always matches and must stay legal — while the check that raises E429
-reads the pattern's syntax. the tree carries no
-qualified `let Type.Variant(…)` without an `else` at all, and the five
-places that destructure one already use `let … else`. The census is one
-line, and the number it prints is the one that matters:
-
-```bash
-grep -rnE '^\s*let\s+[A-Z][A-Za-z0-9_]*\.[A-Z][A-Za-z0-9_]*\(' \
-     --include='*.vr' core vcs core-tests tests \
-  | tee /dev/stderr | grep -vc else
-```
-
-Five lines to stderr, and `0` — none of them without an `else`. Write it
-that way whenever the type has more than one variant.
+`let Maybe.Some(x) = v;` without an `else` is still accepted and binds
+an unchecked payload. Deciding refutability for a variant requires the
+resolved type — `let UserId(n) = id;` on a single-variant newtype
+always matches and must stay legal — whereas the syntactic check that
+raises `E429` inspects only the pattern syntax. Always write
+`let Type.Variant(...) = v else { ... };` whenever the scrutinee type
+has more than one variant.
 :::
 
 ## Interaction with verification
 
 Laws 1 and 2 exist first for the proof surface. A vacuous `ensures` is
 worse than a failing one; a constructor bound to the wrong owner
-makes an obligation about the wrong type. Under
-`@verify(thorough)` and the deterministic profile, the strict mode of
-these laws is implied. Law 3 needs no staging — a binding that did not
-happen cannot carry a proof obligation about its own value.
+makes an obligation about the wrong type. When verifying code with
+`@verify(thorough)` or the `research` profile, run with
+`VERUM_LANGUAGE_LAWS=strict` so constructor-horizon and boolean-equality
+violations are rejected as hard errors. Law 3 needs no staging — a
+binding that did not happen cannot carry a proof obligation about its
+own value.

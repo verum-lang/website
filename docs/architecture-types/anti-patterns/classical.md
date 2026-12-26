@@ -314,14 +314,14 @@ spelling
     cve_closure: CveClosure {
         constructive:        Maybe.Some("explicit_constructor_path"),
         verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
-        executable:          Maybe.Some("verum extract --target=rust"),
+        executable:          Maybe.Some("verum build"),
     },
 )
 module my_app.checkout;
 ```
 
 or the flat fields `cve_closure_C: "…", cve_closure_V_strategy:
-Certified, cve_closure_E: "…"` (both spellings feed the same
+VerifyStrategy.Certified, cve_closure_E: "…"` (both spellings feed the same
 triple) — **or** demote the lifecycle to the honest status
 (`Definition` / `Conditional` / `Postulate` / `Plan` /
 `Hypothesis`).

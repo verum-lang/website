@@ -100,7 +100,7 @@ cross-side pin test compares both sides.
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | Stable audit tag. |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | Chronological partial order; `false` for incomparable pairs. |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | True iff `d.chosen` is `Some(_)`. |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | True iff `d.chosen` is `Maybe.Some(_)`. |
 | `observer_tag(o)`                  | `Observer → Text`                | Stable audit tag. |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | The canonical 5-roster (`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`). |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | Stable audit tag. |
@@ -157,6 +157,13 @@ cross-side pin test compares both sides.
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | Stable audit tag. |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | The 13 pinned base field names of `@arch_module(...)`. |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | Pin: base roster size is exactly 13. |
+
+`core.architecture.parse.ArchParseError` exposes the 5 canonical Verum
+error variants (`UnknownField`, `InvalidValue`, `MissingRequired`,
+`UnknownVariant`, `NotAnArchModuleAttribute`) and implements `Display`,
+`Debug`, `PartialEq`, and `Eq` (while
+`verum_kernel::arch_parse::ArchParseError` adds a 6th kernel-only
+`DuplicateDeclaration` variant for repeated declarations or fields).
 
 In addition to the 13 pinned base field names (`exposes`,
 `requires`, `preserves`, `consumes`, `at_tier`, `foundation`,
@@ -282,7 +289,7 @@ helpers above all satisfy this:
   finite case analysis.
 - `tier_compatible_with` is essentially the same shape with a
   bounded inner `tier_list_contains` walk.
-- `cve_closure_degree` counts `Some` discriminants on a
+- `cve_closure_degree` counts `Maybe.Some` discriminants on a
   three-field record.
 - `time_point_precedes` matches on the pair — branching futures
   are explicitly incomparable.
@@ -431,6 +438,6 @@ Both `core.architecture.types.Tier` and `verum_kernel::arch::Tier`
 name the type-check-only execution tier `Check` (not `TierCheck`).
 The kernel parser `verum_kernel::arch_parse::parse_tier` accepts
 `Tier.Check` in `@arch_module(at_tier: Tier.Check)` and rejects
-`Tier.TierCheck` with `UnknownVariant { kind: "Tier", value: "TierCheck" }`.
+`Tier.TierCheck` with `ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }`.
 The cross-side alignment test `pin_tier_variants_aligned` enforces
 that both sides keep the identifier `Check`.

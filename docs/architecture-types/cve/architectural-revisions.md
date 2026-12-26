@@ -36,7 +36,7 @@ ShapeDeclarations {
 
 `Lifecycle`: `[T]` Theorem (the chronicle's own §1 proves CVE
 closure of the chronicle artefact — see §1 below). The
-`self_reference` declaration is non-`None` because this
+`self_reference` declaration is non-`Maybe.None` because this
 document **is** the operator's fixed point under itself.
 
 A CVE-L4 architectural law without an explicit revision
@@ -99,9 +99,9 @@ closure:
   L2-refinement modify the methodology layer without touching
   L4. The Verum-side
   [`AntiPatternCode` roster](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)
-  (`core/architecture/anti_patterns.vr::AntiPatternCode`)
+  (`core.architecture.anti_patterns.AntiPatternCode`)
   and [`ArchitecturalDefect` record](#defect-record)
-  (`core/architecture/types.vr::ArchitecturalDefect`) make the
+  (`core.architecture.types.ArchitecturalDefect`) make the
   procedure machine-tractable.
 
 This closes the recursion of the architectural law: its
@@ -563,7 +563,7 @@ and a dedicated anti-pattern across both sides:
    exhibits a self-X pattern (`self_path` in `composes_with`,
    `Read`/`Write` resource tags, or `CustomCapability` tags in
    `exposes`/`requires`) while `declarations.self_reference` is
-   `None`.
+   `Maybe.None`.
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    kernel-discharge bridge in `core/architecture/anti_patterns.vr`.
 

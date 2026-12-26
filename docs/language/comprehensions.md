@@ -151,9 +151,10 @@ fn main() {
 The laziest of the container forms — no materialisation, no stream
 plumbing, just the iterator protocol. A `gen{…}` expression evaluates
 to a `Generator<T>`; a function can return it under that concrete
-name or hide it behind an existential `some I: Iterator<Item = T>` —
-Verum has no `impl Trait`-in-return-position sugar, `some` is the
-real keyword (see
+name or hide it behind the canonical existential return-type syntax
+`some I: Iterator<Item = T>` (the grammar also accepts `implement Protocol`
+and `impl Protocol` for static protocol types, while `some` is the
+idiomatic existential form; see
 [Generics → Existential types](/docs/language/generics#existential-types)).
 
 ```verum
@@ -175,7 +176,7 @@ Although `core.async.generator.Generator<T>` implements `Iterator`, the
 generic `Generator<T>` type inferred for a `gen{...}` expression does not
 yet wire `Iterator` method dispatch in the type checker: calling
 `.collect()` or `.next()` produces `error<E400>` and driving it with
-`for` produces `error<E405>`. For runnable lazy iterators today, use the
+`for` produces `error<E405>`. For runnable lazy iterators, use the
 constructors in `core.async.generator` (`Generator.from_fn`,
 `generator_from_fn`, `generator_unfold`, `generator_range`,
 `generator_repeat`, `generator_successors`) or define a generator
@@ -254,7 +255,7 @@ let inc    = stream[0..=100];            // lazy [0, 100]
 
 Stream literals are accepted by the parser (`stream_literal_expr`) and
 have VBC lowering, though standalone type inference for stream literals
-currently requires additional type context. For runnable streams today,
+currently requires additional type context. For runnable streams,
 use the constructors in `core.async.stream` (`iter`, `stream_once`,
 `stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`,
 `stream_unfold`, `interval`; see [`stdlib/async`](/docs/stdlib/async)).

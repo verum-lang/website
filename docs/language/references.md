@@ -32,10 +32,9 @@ For unsized types (slices, `dyn Protocol`), the reference is a 32-byte
 `FatRef<T>` carrying an additional length or vtable pointer.
 
 **Each dereference** performs one CBGR check against the object's
-header — re-measured at 1.2–1.7 ns on the `production_targets` bench
-(x86_64, release build), well under the ≤ 15 ns design target. If
-the generation has advanced, the check aborts with a
-`UseAfterFreeError`.
+header, with a `< 15 ns` design target budget (elided to `0 ns` when
+escape analysis promotes the reference to `&checked T`). If the
+generation has advanced, the check aborts with a `UseAfterFreeError`.
 
 ```verum
 fn first<T>(xs: &List<T>) -> &T { &xs[0] }
@@ -70,7 +69,7 @@ safe, and it does not remove the caller's obligations when the pointer
 originated in unsafe code.
 
 `&checked T` is typically used:
-- on hot paths where even the 1.2–1.7 ns per deref compounds into
+- on hot paths where even a per-dereference CBGR check compounds into
   measurable overhead (billions of iterations per frame);
 - at function boundaries where the caller naturally provides a short-lived reference;
 - in generic numeric / iterator code where the compiler's escape
@@ -373,7 +372,7 @@ lazy initialisation). The standard library exposes this via:
 - `Cell<T>` — copy-based interior mutability, `!Sync`.
 - `RefCell<T>` — borrow-checked at runtime, `!Sync`.
 - `OnceCell<T>` — write-once, `!Sync`.
-- `AtomicCell<T>` — atomic, `Sync`.
+- `AtomicInt`, `AtomicBool`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64`, `AtomicPtr<T>` — lock-free atomics (`core.sync.atomic`), `Sync`.
 - `Mutex<T>` / `RwLock<T>` — locked, `Sync`.
 
 These types carry the mutation API; their reference is still `&T` on
@@ -537,10 +536,10 @@ survives all the way from the compiler to the executor:
 
 | Opcode | Hex | Tier | Runtime behaviour |
 |--------|-----|------|-------------------|
-| `Ref` | 0x70 | 0 | CBGR-validated deref (1.2–1.7 ns) |
-| `RefMut` | 0x71 | 0 | mutable CBGR-validated |
-| `Deref` | 0x72 | — | deref with validation |
-| `DerefMut` | 0x73 | — | mutable deref with validation |
+| `Ref` | 0x70 | 0 | create Tier 0 managed reference (`&src`) |
+| `RefMut` | 0x71 | 0 | create Tier 0 mutable managed reference (`&mut src`) |
+| `Deref` | 0x72 | — | dereference with CBGR validation (`< 15 ns` target) |
+| `DerefMut` | 0x73 | — | mutable dereference with CBGR validation |
 | `ChkRef` | 0x74 | — | explicit validation guard |
 | `RefChecked` | 0x75 | 1 | 0 ns — compiler-proven safe |
 | `RefUnsafe` | 0x76 | 2 | 0 ns — unsafe, user-attested |
@@ -554,7 +553,7 @@ are not a substitute for its address. See
 
 ## Escape-analysis promotion model
 
-The compiler's 11-module analysis suite (`verum_cbgr`) classifies
+The compiler's escape-analysis suite (`verum_cbgr`) classifies
 every reference into one of four escape states:
 
 | State | Meaning | Tier decision |
@@ -571,7 +570,7 @@ are inconclusive. Typical promotion rate on idiomatic code: 60–95 %.
 ## Worked example — all three tiers
 
 ```verum
-fn process_batch(data: &List<Record>) using [Database, Logger] {
+fn process_batch(data: &List<Record>) -> Result<(), DbError> using [Database, Logger] {
     // Tier 0 (&T): the reference `data` may escape into Logger
     Logger.info(f"processing {data.len()} records");
 
@@ -579,16 +578,18 @@ fn process_batch(data: &List<Record>) using [Database, Logger] {
         // Tier 1 (&checked): the compiler proves `record` cannot
         // escape the loop body. No CBGR overhead here.
         let id: &checked Int = &checked record.id;
-        insert_record(*id);
+        insert_record(*id)?;
     }
+    Result.Ok(())
 }
 
-fn insert_record(id: Int) using [Database] {
+fn insert_record(id: Int) -> Result<(), DbError> using [Database] {
     // Tier 2 (&unsafe): raw pointer into a memory-mapped buffer.
     // We know the buffer outlives this call because the caller
     // holds the mmap guard.
     let buf: &unsafe Byte = unsafe { mmap_region.as_ptr() };
     Database.execute("INSERT INTO log(id) VALUES($1)", [f"{id}"])?;
+    Result.Ok(())
 }
 ```
 

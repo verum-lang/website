@@ -564,21 +564,42 @@ extending the CVE law beyond the Curry-Howard-Lawvere anchoring
 systems, institutional design) requires explicit declaration so the
 artefact does not silently inherit CHL semantics it does not satisfy.
 
-**Remediation.** Add `anchoring` to `@arch_module(declarations: ...)`:
+**Remediation.** Supply `anchoring` inside `ShapeDeclarations` whenever a
+`Lifecycle.Theorem(...)` cog operates under a non-CHL custom foundation.
+Because `verum_kernel::arch_parse::parse_foundation` currently accepts
+only the six canonical CHL bare variants (`ZfcTwoInacc`, `Hott`,
+`Cubical`, `Cic`, `Mltt`, `Eff`) in `@arch_module(foundation: ...)` and
+rejects `CustomFoundation(...)` with `ArchParseError.UnknownVariant`, a
+custom foundation is constructed programmatically on `ModuleShape` (or
+cited via `@framework(<corpus>, "<citation>")` alongside the attribute
+declaration):
 
 ```verum
-@arch_module(
-    lifecycle: Lifecycle.Theorem("v1.0"),
-    foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
-    declarations: ShapeDeclarations {
-        anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
-        // ... or ControlTheory, DistributedProtocols, FunctionalSystems,
-        //     InstitutionalDesign, CustomAnchoring("...")
-        ..shape_declarations_empty()
-    },
-)
-module my_app.automaton;
+mount core.architecture.types.{
+    FormalAnchoring, Foundation, Lifecycle, ModuleShape,
+    ShapeDeclarations, shape_declarations_empty,
+    shape_default_for_unannotated,
+};
+
+public fn automaton_shape() -> ModuleShape {
+    ModuleShape {
+        lifecycle:  Lifecycle.Theorem("v1.0"),
+        foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
+        declarations: Maybe.Some(ShapeDeclarations {
+            anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
+            // ... or ControlTheory, DistributedProtocols, FunctionalSystems,
+            //     InstitutionalDesign, CustomAnchoring("...")
+            ..shape_declarations_empty()
+        }),
+        ..shape_default_for_unannotated()
+    }
+}
 ```
+
+When using `@arch_module(...)` on a module whose external corpus lives
+outside CHL, attach `@framework(dfa_corpus, "...")` and declare
+`declarations: ShapeDeclarations { anchoring: Maybe.Some(FormalAnchoring.AutomataTheory), ..shape_declarations_empty() }`
+directly on the attribute.
 
 ---
 

@@ -311,14 +311,16 @@ fn maybe_log(msg: &Text)
            Metrics if cfg.metrics_enabled]
 {
     Logger.info(msg);
-    if cfg.analytics_enabled { Analytics.track(msg); }
-    if cfg.metrics_enabled   { Metrics.increment("msgs"); }
+    @cfg(feature = "analytics_enabled") { Analytics.track(msg); }
+    @cfg(feature = "metrics_enabled")   { Metrics.increment("msgs"); }
 }
 ```
 
-`cfg.flag` is a compile-time boolean from `Verum.toml` features.
-Compiling with `--features analytics` enables the conditional
-capability; without it the context is neither required nor emitted.
+Inside `using [...]`, `cfg.<flag>` is a compile-time condition backed by
+`Verum.toml` `[features]`; inside function bodies, use `@cfg(feature = "...")`
+(see [Attributes → Conditional compilation](/docs/language/attributes#conditional-compilation-cfg)).
+Compiling with `--features analytics_enabled` enables the conditional
+capability; without it, the context is neither required nor emitted.
 
 The condition can also be:
 
@@ -538,7 +540,7 @@ a structural sketch, not a standalone programme: `ConsoleLogger`,
 `core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
-fn main() {
+async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
             Clock    = SystemClock.new(),
@@ -548,15 +550,16 @@ fn main() {
         let mut server = HttpServer.bind(&":8080").await?;
         server.serve(|req| handle(req)).await?;
     }
+    Result.Ok(())
 }
 
-async fn handle(req: Request) -> Response
+async fn handle(req: Request) -> Result<Response, AppError>
     using [Database, Logger, Clock, Metrics]
 {
     let now = Clock.now();
     Logger.info(&f"req {req.path} at {now}");
     Metrics.increment("requests.total");
-    ok_response(&Database.find_user(req.auth)?)
+    Result.Ok(ok_response(&Database.find_user(req.auth)?))
 }
 ```
 
@@ -597,7 +600,7 @@ async fn test_handler() {
             Clock    = FakeClock.at(epoch()),
             Metrics  = NullMetrics.new() {
         let req = Request.get("/users/42");
-        let resp = handle(req).await;
+        let resp = handle(req).await.unwrap();
         assert_eq(resp.status.code(), 200);
     }
 }
@@ -619,8 +622,9 @@ type NullMetrics is {};
 ```
 :::
 
-No mocking framework. No DI container. Contexts are just types;
-`provide` is just assignment; the compiler does the rest.
+No mocking framework. No DI container. Contexts are declared capability
+interfaces (not ordinary value types); `provide` binds a concrete
+implementation for a lexical scope, and the compiler verifies the rest.
 
 Full build in [HTTP service tutorial](/docs/tutorials/http-service).
 

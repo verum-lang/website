@@ -39,16 +39,30 @@ handlers regardless of file or declaration order.
 
 ### Pass 2 — Expand Macros
 
-Using the Pass-1 registries, the macro-expansion phase expands compile-time
-constructs:
+Using the Pass-1 registries, `MacroExpansionPhase`
+(`crates/verum_compiler/src/phases/macro_expansion.rs`, wired into
+`verum_compiler::api::compile_with_config`) expands compile-time constructs:
 
 1. Built-in source derives (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`,
    `MysqlTypedRow`, plus project `Ord` and `Default`) generate ordinary
    `implement` blocks.
-2. Tagged literals are parsed and validated through `LiteralRegistry`.
+2. Tagged literals (`LiteralKind::Tagged`) are parsed and validated through
+   `LiteralRegistry`.
 3. `MetaLinter` analyses meta functions for unsafe patterns (`@safe`/`@unsafe`).
 4. Quote splices are expanded under the hygiene system, followed by a
    post-splice hygiene check to catch accidental capture.
+
+:::note{title="Default CLI pipeline vs `MacroExpansionPhase`"}
+
+The default CLI `CompilationPipeline` (`verum check`, `verum run`,
+`verum build`) does not invoke `LiteralRegistry::parse_literal` on tagged
+literals: `verum_fast_parser` checks basic structure for `json#` and `sh#`,
+`verum_types` assigns nominal tag types, and `verum_vbc` lowers `sh#` directly
+to `ShellCommand.new(...)`. See
+**[Tagged literals](/docs/language/tagged-literals)** and
+**[Literal handlers](./literal-handlers)** for the exact pipeline boundary.
+
+:::
 
 ### Pass 3 — Semantic Analysis
 

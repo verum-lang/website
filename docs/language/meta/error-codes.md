@@ -7,8 +7,7 @@ description: Complete reference of meta-system error codes (`M0xx`–`M6xx`), ex
 # Meta subsystem diagnostics
 
 The metaprogramming subsystem emits structured diagnostics through the standard
-compiler diagnostic pipeline (`verum build`, `verum check`, LSP, and
-`--format json`).
+compiler diagnostic pipeline (`verum build`, `verum check`, and the LSP).
 
 This page documents every code emitted by:
 
@@ -34,7 +33,7 @@ type inference:
 | `E0444` | Meta-function argument violates its `ArgKind` (`TextLiteral`, `Ident`, `Numeric`, `Float`, `Interval`), or a cubical type marker is used in value position. |
 | `E0445` | Compile-time error raised by the program's own `@error("...")` call. |
 | `E0446` | Non-zero-arity meta-function named bare without parentheses (cannot be passed as a value; wrap in a lambda). |
-| `E0000` / `W0000` | Diagnostic raised directly by compile-time code (`@compile_error` / `@compile_warning`). |
+| `E0000` / `W0000` | Diagnostic raised inside a `meta fn` via the `compile_error` / `compile_warning` builtins (`using [CompileDiag]`); in expression position, use `@error("...")` (`E0445`) or `@warning("...")`. |
 
 ## Declaration attribute, derive, and stage warnings
 
@@ -207,8 +206,12 @@ error[M402]: Hygiene violation for 'x': accidental capture of caller binding
    = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-Passing `--format json` to `verum build` or `verum check` emits machine-
-readable JSON diagnostic objects suitable for editor tooling and CI pipelines.
+`verum build` and `verum check` render diagnostics in human-readable form on
+stderr (neither command currently accepts a `--format json` flag). Machine-readable
+JSON diagnostics are available through the LSP and on commands that support
+JSON output, such as `verum lint --format json`, `verum test --format json`,
+`verum bench --format json`, `verum audit --format json`, and
+`verum verify --lsp-mode`.
 
 ## See also
 

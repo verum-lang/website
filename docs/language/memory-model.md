@@ -375,24 +375,25 @@ Heap (thread-local)  →  Segment (32 MiB)  →  Page (64 KiB / 512 KiB)
   thread-local (`free`), deferred-local (`local_free`), and
   cross-thread (`xthread_free`, atomic).
 
-### 73 size classes (12.5 % spacing)
+### 73 size classes (4 sub-bins per octave) {#73-size-classes-12-5-spacing}
 
 | Range            | Classes | Spacing |
 |------------------|---------|---------|
 | 8 – 64 B         | 8       | exact 8-byte bins |
-| 80 – 1 024 B     | 16      | logarithmic, 12.5 % |
-| 1 280 B – 64 KiB | 32      | logarithmic |
-| 80 KiB – 4 MiB   | 16      | logarithmic |
-| > 5 MiB          | 1       | `huge` bin — dedicated segment |
+| 80 – 1 024 B     | 16      | logarithmic, 4 bins per octave |
+| 1 280 B – 64 KiB | 24      | logarithmic, 4 bins per octave |
+| 80 KiB – 4 MiB   | 24      | logarithmic, 4 bins per octave |
+| 5 MiB            | 1       | top regular bin (`5 242 880` B) |
+| > 5 MiB          | —       | `huge` bin — dedicated segment |
 
 Allocation classes:
 
-| Class  | Size      | Page size |
-|--------|-----------|-----------|
-| small  | ≤ 8 KiB   | 64 KiB |
-| medium | ≤ 64 KiB  | 512 KiB |
-| large  | ≤ 16 MiB  | dedicated |
-| huge   | > 16 MiB  | dedicated segment |
+| Class  | Size     | Page size |
+|--------|----------|-----------|
+| small  | ≤ 8 KiB  | 64 KiB |
+| medium | ≤ 64 KiB | 512 KiB |
+| large  | ≤ 5 MiB  | dedicated |
+| huge   | > 5 MiB  | dedicated segment |
 
 ### Fast path (~7 instructions)
 

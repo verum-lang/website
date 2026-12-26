@@ -75,7 +75,7 @@ signature. You choose how much checking each reference carries:
 |------|--------|-----------------|---------------------------|
 | Tier 0 (default) | `&T`, `&mut T` | `< 15 ns` | Generation check on dereference; no lifetime annotations required. |
 | Tier 1 | `&checked T` | `0 ns` | Escape analysis proves statically that the referent outlives the reference. |
-| Tier 2 | `&unsafe T` | `0 ns` | Manual safety proof required inside `unsafe` code (`systems` / `research` profiles). |
+| Tier 2 | `&unsafe T` | `0 ns` | Manual safety proof required inside `unsafe` code (`systems` profile). |
 
 Write ordinary `&T` first. When profiling identifies a hot inner loop,
 promote proven references to `&checked T` without rewriting your data

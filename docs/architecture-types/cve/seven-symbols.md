@@ -72,7 +72,7 @@ for the canonical disambiguation:
 | **Post-factum chronicle** | Accumulated history of past execution | Material for §15 antifragility chronicle, NOT the E axis |
 
 The Verum-side `ExecutabilitySense` enum
-(`core/architecture/types.vr::ExecutabilitySense`) exposes all
+(`core.architecture.types.ExecutabilitySense`) exposes all
 three; the soundness pin `executability_sense_canonical_unique`
 (`core/architecture/types.vr`) enforces that exactly one
 (`StructuralReadiness`) anchors CVE-E. Conflating the senses
@@ -152,7 +152,7 @@ module my_app.crypto.aead;
 
 public fn encrypt(key: Key32, nonce: Nonce, plaintext: &Bytes)
     -> Bytes
-    where ensures (decrypt(key, nonce, result) == Some(plaintext))
+    where ensures (decrypt(key, nonce, result) == Maybe.Some(plaintext))
 { … }
 ```
 
@@ -217,7 +217,7 @@ auditors can verify them at the call site.
 module my_app.fs.canonical;
 
 public fn canonicalise(path: &Text) -> Result<Text, Error>
-    where ensures (result is Ok(c) => is_absolute(c) && no_dotdot(c))
+    where ensures (result is Result.Ok(c) => is_absolute(c) && no_dotdot(c))
 { … }
 ```
 
@@ -353,11 +353,15 @@ variants exist for migration.
 |---|---|
 | Source code (Verum) | `Lifecycle.Theorem("v1.0")` |
 | Diagnostic message | `[T]` |
-| Kernel `Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
+| Kernel `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | Audit corpus JSON (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
 | LSP hover | `[T] theorem · since v1.0` |
-| Coq export | `Theorem … : … . Proof. … Qed.` |
-| Lean export | `theorem …` |
+
+`verum export` supports only `typed-ir` and `owl2-fs` and refuses
+external proof-assistant theorem export (`coq`, `lean`, `agda`,
+`dedukti`, `metamath`) fail-closed with exit code `106` (only the
+abstract kernel-rule schema catalogue is emitted separately by
+`verum audit --kernel-soundness`).
 
 Renderings are stable across versions. The canonical glyph tokens
 are `"T"`, `"D"`, `"C"`, `"P"`, `"H"`, `"I"`, `"✗"` (Unicode
@@ -368,7 +372,8 @@ for legacy `Plan`.
 
 On the **Rust kernel side**, `verum_kernel::arch::Lifecycle`
 exposes `.cve_glyph() -> &'static str`, `.tag() -> &'static str`,
-and `.rank() -> u8` (all thin projections over `Lifecycle::meta()`).
+and `.rank() -> u8` (all thin projections over
+`verum_kernel::arch::Lifecycle::meta()`).
 
 On the **Verum stdlib side**, `core.architecture.types` exposes
 the matching pure-data functions `lifecycle_cve_glyph`,

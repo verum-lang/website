@@ -1,5 +1,5 @@
 ---
-title: When to use `&checked T` vs `&T` vs `&unsafe T`
+title: When to use &checked T vs &T vs &unsafe T
 description: Three reference tiers, one decision.
 ---
 

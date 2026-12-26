@@ -192,7 +192,7 @@ else:
 | `ghost` | Proof-only erased contract clause prefix in `theorem` and `lemma` declarations. |
 | `some` | Existential type prefix (`some I: Iterator<Item = Int>`). |
 | `dyn` | Dynamic protocol object type prefix (`dyn Display`). |
-| `universe` | Universe-level parameter in generics (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `universe` | Universe-level parameter in generics (`fn retain_at<universe u>(value: Type(u)) -> Type(u)`). |
 | `Type` | Type universe (`Type`, `Type(0)`, `Type(u)`) and kind annotation (`F: Type -> Type`). |
 | `Prop` | Universe of proof-irrelevant propositions (`Prop : Type(1)`). |
 | `Level` | Universe-level kind annotation (`u: Level`). |

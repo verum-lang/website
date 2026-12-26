@@ -97,8 +97,9 @@ operations the compiler infers a function performs*.
 - **[Row Polymorphism](/docs/language/row-polymorphism)** — open record
   types `{ x: Int | r }` and current implementation boundaries.
 - **[Tensor Types](/docs/language/tensor-types)** — shape-typed
-  multi-dimensional arrays (`Tensor<Float32, [3, H, W]>`) with
-  compile-time shape checking and zero runtime overhead for shape.
+  CPU tensors (`tensor<3, 224, 224> Float32`) with compile-time shape
+  and broadcast checking, alongside dynamic runtime-shaped
+  `Tensor<Float32>` in `core.math.tensor`.
 - **[Protocols](/docs/language/protocols)** — Verum's interfaces:
   methods, associated types, GATs, specialisation, and negative bounds.
 - **[Generics](/docs/language/generics)** — type parameters, bounds,

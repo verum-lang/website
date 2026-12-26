@@ -41,7 +41,8 @@ fn main() {
 }
 ```
 
-Save this as `order.vr` and run `verum run --interp order.vr` (prints
+Save this as `order.vr` and run `verum run --interp order.vr`
+(`--interp` is shorthand for `--tier interpret`, printing
 `Order 1 paid: 42`) or `verum verify order.vr` to discharge the
 `Positive` refinements statically. One unified `type ... is` form
 covers refinement types, records and sum types; `implement` attaches
@@ -82,13 +83,15 @@ that bytecode directly, while LLVM AOT compiles it to a native program.
 Use explicit modes when comparing behaviour:
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # shorthand: verum run --interp events.vr
+verum run --tier aot events.vr         # shorthand: verum run --aot events.vr
 ```
 
-The modes share a language and intermediate representation, but their
-implementation coverage must be evaluated for the workload you use.
-The [runtime guide](/docs/architecture/runtime-tiers) explains mode
+`--interp` and `--aot` are shorthands for `--tier interpret` and
+`--tier aot`. The modes share a language and intermediate
+representation, but their implementation coverage must be evaluated for
+the workload you use. The
+[runtime guide](/docs/architecture/runtime-tiers) explains mode
 selection and limitations.
 
 Reference qualifiers describe access and checking policy. They are
@@ -133,10 +136,13 @@ claims and their lifecycle status make the intended structure inspectable.
 ### Tools and the development loop
 
 The CLI brings compilation and execution together with commands for
-formatting, testing and analysis. Editor integration uses the language
-server. Start with [CLI tooling](/docs/tooling/cli),
-[editor support](/docs/tooling/lsp), or the
-[command reference](/docs/reference/cli-commands).
+formatting, testing and analysis. For an integrated local workspace
+with an editor, source-architecture view, and source-bound run results,
+launch **Verum Studio** with `verum studio .` (see the
+[Studio overview](/studio) and [Studio manual](/docs/tooling/studio)).
+Editor integration uses the language server. Start with
+[CLI tooling](/docs/tooling/cli), [editor support](/docs/tooling/lsp),
+or the [command reference](/docs/reference/cli-commands).
 
 ## Current implementation
 

@@ -39,15 +39,15 @@ this declaration:
 @arch_module(
     lifecycle: Lifecycle.Theorem("v1.0"),
     declarations: ShapeDeclarations {
-        purpose: Some(Purpose {
+        purpose: Maybe.Some(Purpose {
             role: "payment.checkout fan-out router",
             k_min: CveThresholdK.FullWitness,
             v_min: CveThresholdV.TypecheckPlusTests,
             e_min: CveThresholdE.StructurallyReady,
         }),
-        substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-        anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-        e_sense: Some(ExecutabilitySense.StructuralReadiness),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense: Maybe.Some(ExecutabilitySense.StructuralReadiness),
     },
 )
 module my_app.payment.checkout;
@@ -89,10 +89,13 @@ combinations are explicit. The catalog organizes its gates into eight bands:
 | `--kernel-rules` | The trusted-base inference rule list (one row per rule with citation) | `kernel-rules.json` |
 | `--kernel-recheck` | Re-checks every theorem in the project against the trusted base | `kernel-recheck.json` |
 | `--kernel-soundness` | Abstract rule inventory, per-backend coverage and Lean / Coq schema files | `kernel-soundness/` (multi-file) |
-| `--kernel-v0-roster` | The kernel_v0 Verum-self-hosted manifest vs filesystem | `kernel-v0-roster.json` |
+| `--trust-extension-report` | Per-rule snapshot classifying every kernel rule by discharge / citation status | `trust-extension/report.json` |
+| `--external-prover-replay` | Drives the kernel-soundness schema catalogue through Lake (Lean 4) and `coqc` (Coq/Rocq); supports `--backend` and `--strict` | `external-prover-replay.json` |
+| `--differential-lean-checker` | Cert-by-cert Rust ↔ Lean `ReferenceChecker` agreement over the canonical battery | `differential-lean/{battery,agreement}.json` |
+| `--kernel-v0-roster` | The `kernel_v0` Verum-self-hosted manifest vs filesystem | `kernel-v0-roster.json` |
 | `--kernel-intrinsics` | Kernel intrinsic registry — every `kernel_*` dispatch entry | `kernel-intrinsics.json` |
 | `--kernel-discharged-axioms` | Intrinsic evidence inventory; structural status and zero proof discharges | `kernel-discharged-axioms.json` |
-| `--differential-kernel` | Two-kernel agreement (trusted base vs NbE) | `differential-kernel.json` |
+| `--differential-kernel` | Three-slot kernel agreement (`proof_checker`, `proof_checker_nbe`, `kernel_v0`) | `differential-kernel.json` |
 | `--differential-kernel-fuzz` | Mutation property fuzzer over the kernel registry | `differential-kernel-fuzz.json` |
 | `--reflection-tower` | Declared footprints and finite reflection diagnostics, without theorem replay | `reflection-tower.json` |
 | `--codegen-attestation` | Per-pass codegen kernel-discharge status (6 codegen passes) | `codegen-attestation.json` |
@@ -101,7 +104,7 @@ combinations are explicit. The catalog organizes its gates into eight bands:
 
 | Flag | Verifies | Output |
 |------|----------|--------|
-| `--arch-discharges` | The 40-pattern anti-pattern catalog | `arch-discharges.json` |
+| `--arch-discharges` | The 46-pattern anti-pattern catalog and 20 ATS-V kernel intrinsics | `arch-discharges.json` |
 | `--arch-coverage` | Annotation density + missing-Shape report | `arch-coverage.json` |
 | `--arch-corpus` | Per-Lifecycle inventory of annotated cogs | `arch-corpus.json` |
 | `--counterfactual` | Non-destructive scenario battery over Shapes | `counterfactual.json` |
@@ -120,7 +123,7 @@ combinations are explicit. The catalog organizes its gates into eight bands:
 | `--soundness-iou` | Unresolved rules by category, with distinct counts for admissions, unverified references, unsupported operations and missing model judgments | `soundness-iou.json` |
 | `--dependent-theorems <axiom>` | Apply-graph walker for downstream theorem impact | `dependent-theorems-<axiom>.json` |
 | `--apply-graph` | Dependency resolution, separately reported unverified theorem obligations | `apply-graph.json` |
-| `--bridge-discharge` | Diakrisis-bridge `@effect(...)` marker discharge | `bridge-discharge.json` |
+| `--bridge-discharge` | Proof-body `apply kernel_*_strict(...)` call-site replay through `verum_kernel::dispatch_intrinsic` | `bridge-discharge.json` |
 | `--bridge-admits` | Bridge-marker admits + their citation IOUs | `bridge-admits.json` |
 
 ### 1.4 Hygiene + coherence band
@@ -130,9 +133,9 @@ combinations are explicit. The catalog organizes its gates into eight bands:
 | `--hygiene` | Articulation-hygiene check: every self-X factorises as `(Φ, κ, t)` | `hygiene.json` |
 | `--hygiene-strict` | Strict-mode hygiene; warnings promoted to errors | `hygiene-strict.json` |
 | `--coord` | MSFS coord enumeration per cog (Foundation × Stratum) | `coord.json` |
-| `--coord-consistency` | Cross-cog MSFS-coord consistency (M4.B; supremum-of-cited-coords gate) | `coord-consistency.json` |
+| `--coord-consistency` | Cross-cog MSFS-coord consistency (supremum-of-cited-coords gate) | `coord-consistency.json` |
 | `--no-coord` | Cogs missing MSFS-coord declarations | `no-coord.json` |
-| `--coherent` | Operational coherence (M4.E): α/ε bidirectional certificate verdicts | `coherent.json` |
+| `--coherent` | Operational coherence: α/ε bidirectional certificate verdicts | `coherent.json` |
 | `--epsilon` | ε-side enactment audit (Diakrisis 108.T duality) | `epsilon.json` |
 | `--proof-honesty` | Syntactic proof-body classification across 9 categories (no proof replay); pairs with `verum_verification::contract_honesty` (`ARH-001..004`) | `proof-honesty.json` |
 
@@ -140,8 +143,9 @@ combinations are explicit. The catalog organizes its gates into eight bands:
 
 | Flag | Verifies | Output |
 |------|----------|--------|
-| `--round-trip` | Lean / Coq / Dedukti / Metamath / Isabelle proof-export round-trip | `round-trip.json` |
-| `--cross-format` | Cross-format coverage matrix (which proofs export to which prover) | `cross-format.json` |
+| `--round-trip` | 108.T AC/OC duality round-trip status classification (`Decidable` / `SemiDecidable` / `Undecidable`) | `round-trip.json` |
+| `--cross-format-roundtrip` | Per-theorem Coq (`.v`) and Lean 4 (`.lean`) emission checked by `coqc` / `lean` (supports `--docker`) | `cross-format-roundtrip/cross-format-roundtrip.json` |
+| `--cross-format` | Cross-format CI hard gate across required foreign backends (Coq, Lean 4, Isabelle, Dedukti) | stdout / JSON (`--format json`) |
 | `--owl2-classify` | OWL 2 FS ontology classification graph for the corpus | `owl2-classify.json` |
 
 ### 1.6 Mechanisation and coverage band {#16-roadmap-coverage-band}
@@ -160,8 +164,11 @@ combinations are explicit. The catalog organizes its gates into eight bands:
 | Flag | Verifies | Output |
 |------|----------|--------|
 | `--proof-term-library` | Inventory of canonical proof-term examples | `proof-term-library.json` |
-| `--signatures` | Cross-format-roundtrip signatures audit | `signatures.json` |
-| `--docker` | Container-image reproducibility check | `docker.json` |
+| `--signatures` | Cross-format-roundtrip provenance signatures audit | `signatures.json` |
+| `--attribute-registry` | Compiler attribute registry export (every known attribute, target, and arity) | `attribute-registry.json` |
+| `--stdlib-layers` | Embedded stdlib layer classification (`runtime` / `proof` / `meta`) | `stdlib-layers.{md,json}` |
+| `--proof-archive` | Embedded VBC proof-archive theorem receipt and integrity audit | `proof-archive.{md,json}` |
+| `--docker` | Container backend modifier for `--cross-format-roundtrip` (runs `coqc` / `lean` in canonical images) | modifier for `--cross-format-roundtrip` |
 
 ### 1.8 Aggregator
 
@@ -184,7 +191,7 @@ proof evidence or an implicit replay of every theorem in a repository. See
 The meaning of success is specific to each gate. Dependency resolution,
 metadata consistency, finite diagnostic samples, and certificate replay
 answer different questions. A positive result in one does not discharge an
-unverified obligation in another. `VerificationVerdict::StructuralOnly`
+unverified obligation in another. `verum_kernel::verdict::VerificationVerdict::StructuralOnly`
 keeps that distinction during verdict aggregation.
 
 For a proof-admission workflow, archive the exact source statement, its
@@ -196,17 +203,19 @@ a generated scaffold cannot replace those artifacts.
 
 ### 3.1 `--arch-discharges` — the catalog gate
 
-Runs every entry in the [40-pattern catalog](./anti-patterns/overview.md)
-against every annotated cog. Verdict per pattern:
+Dispatches the 20 ATS-V kernel-discharge intrinsics (8 base, 4
+surface, 4 operational-engine, and 4 adversarial-closure intrinsics)
+and enumerates all 46 entries in the
+[46-pattern catalog](./anti-patterns/overview.md)
+(`AP-001`..`AP-046`) with stable RFC codes and documentation URLs,
+writing `target/audit-reports/arch-discharges.json`. The gate exits
+non-zero if any listed intrinsic fails to dispatch.
 
-- `ok` — no occurrences in the project.
-- `violations` — at least one occurrence; the JSON lists each.
-- `suppressed` — pattern was suppressed via `@suppress(...)` with
-  a documented rationale.
-
-Severity respects per-project overrides in `verum.toml`. An
-`error`-severity violation fails the gate; `warning` and `hint`
-do not (but are reported).
+Per-cog anti-pattern checking runs in `phase_ats_v` during compilation
+and across the whole corpus under `--arch-corpus`. ATS-V has **no**
+suppression attribute and no global suppression override:
+intentional crossings are declared via typed bridges or witnesses (see
+[Explicit bridges and witnesses](./anti-patterns/overview.md#6-suppressions-and-exceptions)).
 
 ### 3.2 `--counterfactual` — non-destructive scenario battery
 
@@ -221,35 +230,46 @@ Each battery entry asks:
 
 The gate verdict is `stable` when every battery entry returns
 `HoldsBoth` (the invariant holds in both base and counterfactual).
-A `HoldsBaseOnly` entry indicates a *fragile* invariant — it
-holds on the base Shape but breaks under the counterfactual change. A
-`HoldsNeither` entry indicates the invariant is *fundamentally
-unstable* — the gate fails.
+A `HoldsBaseOnly` or `HoldsAltOnly` entry indicates a *fragile*
+invariant — its truth depends on which decision is chosen. A
+`HoldsNeither` entry indicates the invariant fails in both
+branches — the gate fails.
 
 The output JSON carries each battery entry's `InvariantStatus`
-(four arms: `HoldsBoth` / `HoldsBaseOnly` / `HoldsVarOnly` /
+(four arms: `HoldsBoth` / `HoldsBaseOnly` / `HoldsAltOnly` /
 `HoldsNeither`) so auditors can spot fragile invariants without
 re-running the gate.
 
-### 3.3 `--differential-kernel` — two-kernel agreement
+### 3.3 `--differential-kernel` — three-slot kernel agreement {#3-3-differential-kernel-two-kernel-agreement}
 
-Runs the canonical certificate battery through distinct checking
-implementations. The substitution and normalization paths are:
+Runs the canonical certificate battery through the **3-slot**
+`verum_kernel::kernel_registry::KernelRegistry::default()` registry:
 
-1. The **trusted-base** kernel (`verum_kernel::proof_checker`),
-   the LCF-style implementation Verum considers authoritative.
-2. The **NbE kernel** (`verum_kernel::proof_checker_nbe`), an
-   independent normalisation-by-evaluation implementation written
-   to a different algorithmic specification.
+1. **`proof_checker`** (Algorithm A) — bidirectional type-checking
+   with explicit substitution + WHNF (`verum_proof::proof_checker`,
+   re-exported at `verum_kernel::proof_checker`), the LCF-style
+   trusted base.
+2. **`proof_checker_nbe`** (Algorithm B) — independent
+   normalisation-by-evaluation with closures + level-indexed quote
+   (`verum_proof::proof_checker_nbe`, re-exported at
+   `verum_kernel::proof_checker_nbe`).
+3. **`kernel_v0`** (Slot C) — bootstrap metadata consistency wrapper
+   around Algorithm A (`verum_kernel::kernel_registry::KernelV0Kernel`),
+   checking certificate acceptance plus manifest cleanliness, bounded
+   foundational footprint, and strict-intrinsic dispatch (not an
+   independent term-checking implementation).
 
-Per rule, the gate reports:
+Per certificate, the gate emits `verum_kernel::kernel_registry::AgreementVerdict`:
 
-- `BothAccept` — both kernels admit the certificate (accepted).
-- `BothReject` — both kernels reject (intentional negative).
-- `Disagreement` — kernels disagree (fails the gate; indicates a
-  kernel-implementation bug).
-- `NotYetSelfHosting` — observability only when one kernel has no
-  certificate to check.
+- `Unanimous` (JSON tag `"unanimous_accept"`) — all registered
+  kernels accept the certificate.
+- `UnanimousReject` (JSON tag `"unanimous_reject"`) — all registered
+  kernels reject (intentional negative control).
+- `Disagreement` (JSON tag `"disagreement"`) — kernels disagree,
+  listing `accepting` and `rejecting` kernel names (fails the gate;
+  indicates a checker divergence bug).
+- `Incomplete` (JSON tag `"incomplete"`) — a checker failed to
+  complete operationally or fewer than two distinct kernels ran.
 
 Agreement concerns the supplied certificates. It does not mean that every
 source theorem was elaborated and checked, and does not constitute a proof
@@ -318,9 +338,13 @@ inventory. This *is* the project's external trust boundary.
 
 Auditors reading the inventory should be able to enumerate, by
 citation, exactly which external corpora the project's proof
-soundness depends on. There is no implicit framework axiom — a
-proof that uses an uncited classical axiom (e.g., AC, LEM)
-triggers `AP-014 UndisclosedDependency`.
+soundness depends on. Foundation and citation mismatches are caught
+by [`AP-023 FoundationForgery`](./anti-patterns/articulation.md#ap-023)
+(declared foundation contradicts cited `@framework` corpus) and
+[`AP-026 FoundationContentMismatch`](./anti-patterns/articulation.md#ap-026)
+(code body uses constructs from a foreign foundation without a
+bridge), while `--coord-consistency` flags verified theorems that
+lack `@framework(...)` citations.
 
 ### 3.8 `--kernel-soundness` — external rule models
 
@@ -374,7 +398,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo install verum-cli
+      - name: Install Verum CLI (workspace crate verum_cli)
+        run: cargo install --path crates/verum_cli
       - run: verum audit --bundle
       - uses: actions/upload-artifact@v4
         with:
@@ -513,8 +538,8 @@ peer graph before resolving.
 
 ### 10.3 Verifying the layer
 
-The cross-side pin band has four entries dedicated to this
-layer (raising the alignment count from **39 → 43**); see
+The cross-side pin suite includes four pins dedicated to this
+layer; see
 [Cross-side pin tests §7](./cross-side-pin#7-transitive-peer-walker-pins)
 for the full contract.
 
@@ -543,9 +568,9 @@ Cross-cog anti-patterns that require depth-aware traversal can share this
 walker so that cycle prevention and the 32-hop depth bound stay uniform
 across the audit catalog:
 
-- AP-018 `CompositionPathDeception` — inspects direct edges; transitive
-  capability handoffs across intermediate cogs are outside its direct-edge
-  check.
+- AP-018 `MissingHandoff` — inspects direct edges for required peer
+  capabilities missing from `exposes`; transitive capability handoffs
+  across intermediate cogs are outside its direct-edge check.
 - AP-022 `CapabilityLaundering` — performs its own multi-hop walk on the
   privilege chain rather than sharing the transitive peer walker.
 
@@ -556,7 +581,7 @@ graphs.
 ## 11. Cross-references
 
 - [Anti-pattern overview](./anti-patterns/overview.md) —
-  the 40-pattern catalog the `--arch-discharges` gate consumes.
+  the 46-pattern catalog the `--arch-discharges` gate consumes.
 - [Adversarial threat modelling](./red-team.md) — detailed
   exposition of AT-1..AT-10 attack vectors and their closures.
 - [Cross-side pin tests](./cross-side-pin.md) — kernel ↔ Verum

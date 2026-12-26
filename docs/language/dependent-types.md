@@ -59,18 +59,12 @@ stdlib declaration site, so inference gives any name under it a *fresh
 type variable* — which unifies with `Int`, with `Wrapped`, with anything
 the surrounding signature happens to declare.
 
-The `warning<E0410>: unknown meta-function` that used to accompany these
-calls is gone, and it was never the right diagnostic:
-the parser lacked the prefix rule the type checker and the attribute
-validator both carry, so it reported names the compiler deliberately
-accepts. What replaced it speaks only when nothing implements a name, and
-it speaks from codegen, where that is knowable.
-
-So the VALUES are real now — `@builtin_refl(x)` reaches its
-`CubicalExtended` arm rather than compiling to `nil`. The TYPE is still
-the fresh variable above, which is why the example below type-checks
-where it should not. Read the guarantee, not the acceptance, as design
-intent.
+Although `@builtin_refl(x)` compiles to its `CubicalExtended` bytecode
+arm without emitting `E0410`, inference still assigns `@builtin_*` calls
+that fresh type variable — so a mismatched signature such as `let x: Int
+= myrefl(7);` is not rejected at type-check time. Treat the type-level
+guarantees in the HoTT examples below as design intent until `@builtin_*`
+typing is wired to its stdlib declarations.
 :::
 
 ## Sigma types (dependent pairs)
@@ -109,7 +103,7 @@ depends on the _value_ `n`, not on a type-level numeral.
 
 Verum lets you write a dependent function in two equivalent ways.
 Both elaborate to the same core dependent-function (`Π`) type in the
-kernel. Both were compiled before being written here.
+kernel.
 
 **1. Value-dependent `fn` signature** — the everyday form:
 
@@ -119,14 +113,18 @@ fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
 }
 ```
 
-**2. `where` / `ensures` clause** — preferred when the relation is
-complex or when you want a separate name for the proof:
+**2. `requires` / `ensures` contract clause** — preferred when the
+relation is complex or when you want to relate inputs and outputs
+explicitly:
 
 ```verum
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v.clone();
+    out.push(x);
+    out
+}
 ```
 
 :::caution{title="There is no explicit `Pi` surface syntax"}
@@ -181,10 +179,10 @@ Refinements and dependent types are **two syntaxes for one machinery**.
 ```verum
 type Apply<F<_>, A> is F<A>;
 
-type Matrix<const R: Int, const C: Int, T> is
+type Matrix<R: meta Int, C: meta Int, T> is
     { data: [[T; C]; R] };
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     m1: &Matrix<A, B, T>,
     m2: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -243,11 +241,12 @@ of this page for what that costs you.
 
 ## Interval type
 
-The interval `I` is the domain of paths: `I` has two endpoints
-`i0, i1` and a continuous structure.
+The built-in primitive `Interval` (aliased as `I` in `core.math.hott`) is
+the domain of paths: it has two endpoints `i0` and `i1` and a continuous
+De Morgan algebra structure.
 
 ```verum
-type PathLike<A> is fn(i: I) -> A;
+type PathLike<A> is fn(i: Interval) -> A;
 // where p(i0) = a and p(i1) = b
 ```
 
@@ -277,7 +276,8 @@ type Interval is
 ```
 
 The **type-annotation form** mirrors the mathematical `Path<C>(a, b)`
-presentation and is the spelling used throughout `core/math/hott.vr`:
+presentation (and uses `HottPath<...>` in `core/math/hott.vr`, as in
+`Pushout`):
 
 ```verum
 type S1 is
@@ -292,7 +292,7 @@ type Susp<A> is
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
-    | push(c: C): Path<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
+    | push(c: C): HottPath<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
 ```
 
 Both forms lower to the same `PathConstructor` metadata on the
@@ -314,7 +314,7 @@ transport along that path behaves operationally.
 postulate) and lives in `core/math/hott.vr`:
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> Path<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
 ```
 
 Because it's an axiom rather than a meta-intrinsic, any use of `ua`
@@ -323,7 +323,7 @@ equivalence you can then transport:
 
 ```verum
 // Now we can transport a value along the equivalence:
-let p: Path<Type>(A, B) = ua(e);
+let p: HottPath<Type>(A, B) = ua(e);
 let b: B = transport(p, a);
 // And the cubical normaliser computes what transport does —
 //   transport(ua(e), x)       ↦ e.forward(x)
@@ -331,7 +331,7 @@ let b: B = transport(p, a);
 //   transport(refl, x)        ↦ x
 // — so there is no runtime proxy; the equivalence is computationally
 // eliminated by the cubical reduction rules in
-// verum_smt.cubical_tactic.
+// verum_types::cubical and verum_smt::cubical_tactic.
 ```
 
 ## Proof erasure
@@ -353,8 +353,8 @@ identity operations in the bytecode. The cost model:
   before it can accept another request".
 - **Zero-cost validation**: `Vec` with length in the type means no
   bounds check is ever needed.
-- **HoTT-style reasoning**: quotient types, localisations, effect
-  handlers expressed as equivalences.
+- **HoTT-style reasoning**: quotient types, localisations, and algebraic
+  structures expressed up to equivalence.
 
 ## When not to
 
@@ -362,63 +362,79 @@ identity operations in the bytecode. The cost model:
 - First-time reading of Verum. Start with refinements, graduate when
   you have a reason.
 
-## Tensors — shape in the type
+## Tensors — static and runtime shapes {#tensors-shape-in-the-type}
 
-The stdlib's `Tensor<T: Numeric, meta Shape: [USize]>` is the
-production use of dependent types. The shape is a compile-time list
-of sizes; the compiler checks every operation against it.
+Verum separates compile-time shape tracking from runtime-shaped
+N-dimensional tensor computation across three surfaces:
+
+1. **Language-level CPU tensor literals** (`tensor<D1, D2> Float32 { ... }`) —
+   concrete extents are tracked directly by the compiler, flagging
+   broadcasting mismatches before execution (see
+   **[Tensor types](/docs/language/tensor-types)**).
+2. **Compile-time-shaped arrays and matrices** (`[T; N]`, plus
+   `StaticVector<T, N>` and `StaticMatrix<T, M, N>` in `core.math.linalg`) —
+   dimensions are `meta` parameters (`N: meta USize`), and user code can
+   build statically-shaped wrappers parameterised by `Shape: meta [USize]`.
+3. **Runtime-shaped N-dimensional tensors** (`core.math.tensor`) —
+   `public type Tensor<T> is DynTensor<T>;` takes a single element-type
+   parameter and exposes free operations (`matmul`, `transpose`, `permute`,
+   `softmax`, `reshape`) that validate shapes dynamically.
+
+A scaled dot-product attention kernel over `core.math.tensor.Tensor<T>`
+uses those runtime-shaped free functions:
 
 ```verum
-mount core.math.tensor.{Tensor, matmul, softmax, reshape};
+mount core.math.tensor.{Tensor, matmul, permute, softmax};
 
-fn attention<
-    T: Numeric,
-    const B: USize,          // batch
-    const H: USize,          // heads
-    const L: USize,          // sequence length
-    const D: USize,          // per-head dimension
->(
-    q: &Tensor<T, [B, H, L, D]>,
-    k: &Tensor<T, [B, H, L, D]>,
-    v: &Tensor<T, [B, H, L, D]>,
-) -> Tensor<T, [B, H, L, D]> {
-    let kt = k.transpose<[0, 1, 3, 2]>();              // [B, H, D, L]
-    let scores: Tensor<T, [B, H, L, L]> = matmul(q, &kt);
-    let probs = softmax<_, _, 3>(&scores);             // softmax on last dim
-    matmul(&probs, v)
+fn attention(
+    q: &Tensor<Float>,   // shape [B, H, L, D]
+    k: &Tensor<Float>,   // shape [B, H, L, D]
+    v: &Tensor<Float>,   // shape [B, H, L, D]
+) -> Tensor<Float> {
+    let kt = permute(k, &[0, 1, 3, 2]);          // [B, H, D, L]
+    let scores = matmul(q, &kt);                 // [B, H, L, L]
+    let probs = softmax(&scores, 3);             // softmax on last axis
+    matmul(&probs, v)                            // [B, H, L, D]
 }
 ```
 
-Everything load-bearing is *type-checked*:
+When you want shape invariants checked statically across custom rank-N
+wrappers, parameterise a wrapper type with canonical `name: meta Type`
+syntax and attach `where meta` constraints:
 
-- `matmul(a: [M, K], b: [K, N]) -> [M, N]` — a dimensions mismatch
-  would be a compile error, not a runtime `DimensionError`.
-- `transpose<Perm>` carries `where meta Perm.is_permutation_of(0..ndim)`.
-- `softmax<_, _, Dim>` carries `where meta Dim < ndim`.
-- `reshape<NewShape>` carries `where meta Shape.product() == NewShape.product()`.
+```verum
+type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
+    inner: Tensor<T>,
+};
 
-The same `Tensor` type is the code path for CPU SIMD, GPU (MLIR),
-and autodiff (`@differentiable`). Dropping down to runtime shapes is
-explicit — `DynTensor<T>` with a `try_static<Shape>() ->
-Maybe<Tensor<T, Shape>>` conversion at boundaries.
+fn reshape_static<
+    T: Numeric,
+    OldShape: meta [USize],
+    NewShape: meta [USize],
+>(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
+    where meta OldShape.product() == NewShape.product()
+{
+    ShapedTensor { inner: reshape(&t.inner, &NewShape) }
+}
+```
 
 ## Worked example — a shape-safe matrix API
 
 ```verum
-type Matrix<const R: Int, const C: Int, T: Numeric> is
+type Matrix<R: meta Int, C: meta Int, T: Numeric> is
     { data: [[T; C]; R] };
 
-fn zeros<const R: Int, const C: Int, T: Numeric>() -> Matrix<R, C, T> {
+fn zeros<R: meta Int, C: meta Int, T: Numeric>() -> Matrix<R, C, T> {
     Matrix { data: [[T.zero(); C]; R] }
 }
 
-fn identity<const N: Int, T: Numeric>() -> Matrix<N, N, T> {
+fn identity<N: meta Int, T: Numeric>() -> Matrix<N, N, T> {
     let mut m = zeros<N, N, T>();
     for i in 0..N { m.data[i][i] = T.one(); }
     m
 }
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     x: &Matrix<A, B, T>,
     y: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -443,7 +459,8 @@ fn caller() {
 
 The shape error is a type mismatch, not a runtime `DimensionError`.
 See **[Cookbook → shape-safe tensors](/docs/cookbook/shape-safe)**
-for the stdlib `Tensor<Dims, T>` that generalises this pattern.
+for `StaticMatrix<T, M, N>` in `core.math.linalg` alongside
+runtime-shaped `DynTensor<T>` / `Tensor<T>` in `core.math.tensor`.
 
 ## Relation to the trusted kernel
 

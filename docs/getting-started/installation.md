@@ -322,14 +322,17 @@ Either path does the same end-to-end work the first time:
   automatically (~30–60 min on a 4-core box, fully silent except
   for cargo `warning:` lines);
 - every workspace crate compiles with the full default feature
-  set (`verification`, `parallel-compilation`, `incremental`,
-  `profiling`, `distributed-cache`, `redis-cache`, `ipfs`).
+  set (`default = ["runtime", "embedded-aot", "embedded-studio"]`,
+  where `runtime` enables `parallel-compilation`, `incremental`,
+  `profiling`, `verification`, `distributed-cache`, `redis-cache`,
+  and `ipfs`).
 
-Every user-visible capability is ON by default — there is no
-`--features verification` opt-in to remember. Disable individual
-features only if you have a specific reason to ship a
-restricted binary (e.g. `--no-default-features --features
-parallel-compilation` for a verification-free build).
+Every user-visible capability — including the bundled SMT engine
+(`verum_smt`), embedded LLVM AOT codegen (`embedded-aot`), and embedded
+Verum Studio (`embedded-studio`) — is ON by default. Omitting
+`embedded-aot` or `embedded-studio` builds a CLI without built-in AOT
+compilation or Studio, requiring companion `verum-aot` / `verum-studio`
+binaries if you still need those features.
 
 Expect **10–25 minutes** for the Rust workspace itself, on top of
 the one-time LLVM build. Later builds reuse unchanged dependencies.
@@ -348,23 +351,30 @@ component summary.
 
 ### Custom Cargo feature builds
 
-The default build enables every optional CLI capability
-(`parallel-compilation`, `incremental`, `profiling`, `verification`,
-`distributed-cache`, `redis-cache`, `ipfs`). Both the LLVM codegen
-backend and the formal verification engine (`verum_smt`) are unconditional
-dependencies of `verum_cli`. To omit optional cache or IPFS features in a
-minimal source build, pass `--no-default-features` and enable only the
-features you need:
+`verum_cli` defines `default = ["runtime", "embedded-aot", "embedded-studio"]`,
+where `runtime` enables `parallel-compilation`, `incremental`, `profiling`,
+`verification`, `distributed-cache`, `redis-cache`, and `ipfs`. The formal
+verification engine (`verum_smt`) is an unconditional dependency of
+`verum_cli`, whereas LLVM AOT codegen (`verum_codegen`, `verum_llvm`,
+`verum_llvm_sys`, `verum_compiler/aot`) is optional behind `embedded-aot`
+and Verum Studio (`verum_workbench`) is optional behind `embedded-studio`.
+Omitting `embedded-aot` or `embedded-studio` builds a CLI without built-in
+AOT compilation or Studio (requiring sibling `verum-aot` / `verum-studio`
+binaries if you use those workflows).
+
+To omit optional distributed-cache, Redis, and IPFS features while keeping
+built-in AOT codegen and Studio, pass `--no-default-features` and enable
+the exact features you want:
 
 ```bash
 cargo build --release -p verum_cli \
     --no-default-features \
-    --features parallel-compilation,incremental,profiling
+    --features embedded-aot,embedded-studio,parallel-compilation,incremental,profiling
 ```
 
-To skip the in-tree LLVM build when compiling from source, point at a
-prebuilt LLVM 23.1.8 installation via `VERUM_LLVM_DIR` or install a prebuilt
-`dev` archive.
+Drop `embedded-aot` if you intentionally want an interpreter-only host CLI
+without LLVM, or keep `embedded-aot` and point `VERUM_LLVM_DIR` at a
+prebuilt LLVM 23.1.8 installation to skip the in-tree LLVM build.
 
 ## Choose a release {#versioned-releases-once-tagged}
 
@@ -470,16 +480,23 @@ solver_timeout_ms = 5000
 # target_cpu = "generic-rv32"
 # target_features = "+m,+c"
 
-[build]
-# build-time knobs
+[profile.release]
+# opt_level = 3
+# verification = "runtime"
 ```
 
-Other real sections: `[dev_dependencies]`, `[build_dependencies]`,
+Other active sections include `[dev_dependencies]`, `[build_dependencies]`,
 `[features]`, `[profile]`, `[workspace]`, `[lsp]`, `[registry]`,
-`[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`, `[types]`,
+`[linker]` (including `[linker].lto = "thin" | "full"`), `[types]`,
 `[runtime]`, `[codegen]`, `[meta]`, `[protocols]`, `[context]`,
-`[safety]`, `[test]`, `[debug]`. Only the fields you override need
+`[safety]`, `[test]`, and `[debug]`. Only the fields you override need
 to be present; defaults are built in.
+
+The manifest parser also accepts `[build]`, `[optimization]`, `[lto]`,
+`[pgo]`, and `[cross_compile]` as forward-looking sections, but they are
+currently inert in codegen — use `[profile.*]`, `[llvm].target_triple`
+(or CLI `--target`), and `[linker].lto` for active optimization, target,
+and LTO controls.
 
 Pinning a specific `verum` toolchain version inside `verum.toml` is not
 supported — pin the binary at the installation layer instead.
@@ -643,10 +660,12 @@ Raise the per-obligation timeout in your manifest:
 solver_timeout_ms = 10000
 ```
 
-or on a single function:
+pass a higher CLI timeout in seconds (`verum verify --timeout 180`,
+default `120` s), or annotate a single function with `timeout` (in
+milliseconds):
 
 ```verum
-@verify(formal, timeout_ms = 10000)
+@verify(formal, timeout = 10000)
 fn hard_to_prove() { ... }
 ```
 

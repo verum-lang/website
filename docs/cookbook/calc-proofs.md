@@ -1,5 +1,5 @@
 ---
-title: Writing a small proof with `calc`
+title: Writing a small proof with calc
 description: Equational proofs that read like algebra — step by step.
 ---
 

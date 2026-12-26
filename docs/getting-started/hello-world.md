@@ -1,5 +1,5 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: Hello, World
 description: Your first Verum program — the canonical print, a refinement type, and SMT in action.
 ---
@@ -72,7 +72,7 @@ the full manifest schema.
 
 ```verum
 // hello — Verum application
-// Profile: application (safe by default, no `unsafe` blocks)
+// Profile: application (safe by default, no @unsafe)
 
 mount core.base.{List, Text, Maybe};
 
@@ -109,8 +109,11 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp` compiles to VBC bytecode and executes it without linking a
-native executable. The CLI also reports timing, which depends on your
+`--interp` (shorthand for `--tier interpret`) compiles to VBC bytecode
+and executes it immediately without linking a native executable. Although
+`verum new` lists `verum build` and `verum run` as next steps, starting
+with `--interp` skips the initial LLVM AOT compile when you just want
+fast feedback. The CLI also reports timing, which depends on your
 machine and program.
 
 Without an explicit mode, project execution follows `[codegen].tier`
@@ -232,7 +235,7 @@ error: compilation failed with 1 error
 `verum build` in the `application` profile falls back to runtime
 checks for refinements the static check cannot dispatch. The separate
 `verum verify` entry point runs the dedicated SMT pipeline — routed
-through `verum_smt.BackendSwitcher`, which picks an adapter or a
+through `verum_smt::SmtBackendSwitcher`, which picks an adapter or a
 portfolio based on the theory mix of the predicate. Refinements that
 the solver proves are erased at runtime; refinements it cannot
 discharge fall through to runtime assertions under `application`.
@@ -341,5 +344,5 @@ That is the whole shape of day-to-day Verum. Every program:
   `verum.toml`, modules, cog packages, workspace layout.
 - **[Typed CLI tool tutorial](/docs/tutorials/cli-tool)** — build a
   small, real program from scratch (30 min).
-- **[Philosophy](/docs/foundations/principles)** — the six design
-  principles that shape every Verum decision.
+- **[Engineering Principles](/docs/foundations/principles)** — the ten
+  engineering principles that shape every Verum decision.

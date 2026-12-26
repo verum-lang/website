@@ -73,7 +73,7 @@ See [derived protocol implementations](/docs/language/meta/derives).
 | `@repr(transparent)` | type (one field) | identical layout to the inner field |
 | `@repr(align(N))` | type | force alignment to `N` bytes |
 | `@repr(packed)` | type | no padding between fields |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | sum type | select the discriminant width |
+| `@repr(UInt8)`, `@repr(UInt16)`, `@repr(UInt32)`, `@repr(UInt64)` | sum type | select the discriminant width (signed `Int8`..`Int64`, `Byte`, `USize`/`ISize`, and lowercase aliases such as `u8`..`u64` are also accepted) |
 | `@align(N)` | type, field | force alignment to `N` bytes |
 | `@packed` | type | remove padding between fields (conflicts with `@bitfield`) |
 | `@bitfield` | type | declare a packed bitfield container (conflicts with `@repr` and `@packed`) |
@@ -114,7 +114,6 @@ The complete set admitted by the grammar:
 | `@verify(coherent_runtime)` | fn, type | ω · 2 + 4 | hybrid operational coherence — α-cert + runtime ε-monitor; trace-bounded; CI ≤ 5 min |
 | `@verify(coherent)` | fn, type | ω · 2 + 5 | strict operational coherence — α/ε bidirectional check; single-exponential; CI ≤ 30 min. Use for critical-safety code requiring full operational coherence |
 | `@verify(synthesize)` | fn, type | ≤ ω · 3 + 1 | synthesis mode — generate a term satisfying the spec rather than checking it; capability router dispatches to a synthesis-capable adapter (SyGuS-based) |
-| `@verify(assume)` | fn, type | — | escape hatch — trust the programmer; **no verification is performed**. Off-ladder; audit-tracked via `verum audit --assumptions` |
 | `@framework(name, "citation")` | axiom, theorem, lemma | — | mark a statement as a trusted axiom borrowed from an external framework. Surfaced by `verum audit --framework-axioms`. |
 | `@framework_translate(src, dst, "citation")` | axiom, theorem, lemma | — | cross-framework translation bridge citation. |
 
@@ -131,7 +130,7 @@ is rejected as an ill-formed chain.
 |-----------|---------|-----------|
 | `@trusted` | fn | mark function as verified-safe despite unsafe ops (audit-tracked) |
 | `@unsafe_fn` | fn | mark function as requiring an unsafe context |
-| `@must_use` / `@must_use("msg")` | fn, type, param | warn if return value is unused |
+| `@must_use` / `@must_use("msg")` | fn, type | warn if return value is unused |
 | `@must_consume` | type | alias for `type linear` — value must be consumed exactly once |
 | `@must_handle` | type | error/result type that callers must handle |
 | `@noescape` | param | restrict a managed parameter borrow to the synchronous call |
@@ -217,7 +216,7 @@ public fn double(n: Int) -> Int { n + n }
 // Witness-only extraction (Coq).
 @extract_witness(coq)
 public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n })
+    ensures result * result <= n
 { ... }
 
 // Contract-preserving extraction across an FFI boundary.
@@ -263,8 +262,8 @@ section of `verum.toml` — see
 | `@no_mangle` | fn, static | preserve symbol name for linking |
 | `@link_name("name")` | fn | override linker symbol name |
 | `@link_section("name")` | fn | place symbol in a named ELF / Mach-O / PE section |
-| `@ownership(transfer_to = "caller" \| "callee")` | ffi item | ownership transfer at boundary |
-| `@ownership(borrow = [...])` | ffi item | parameters are borrowed, not transferred |
+| `@ownership(transfer_to = "ptr")` / `@ownership(transfer_from = "ptr")` | ffi item | ownership transfer at boundary |
+| `@ownership(borrow)` / `@ownership(shared)` | ffi item | borrowed or shared ownership across the boundary |
 | `@console` | `fn main` | Windows PE `/SUBSYSTEM:CONSOLE` (default; ignored on non-Windows) |
 | `@gui` | `fn main` | Windows PE `/SUBSYSTEM:WINDOWS` (no console window; ignored on non-Windows) |
 
@@ -293,8 +292,8 @@ section of `verum.toml` — see
 | `@inline(always)` | fn | force inlining at every call site |
 | `@inline(never)` | fn | forbid inlining (for cold error paths) |
 | `@inline(release)` | fn | inline only in release builds; treated as `suggest` in debug builds |
-| `@hot` | fn, match arm | mark as hot path; bias optimisation / layout (conflicts with `@cold`) |
-| `@cold` | fn, match arm | mark as cold path; bias away (conflicts with `@hot` and `@inline`) |
+| `@hot` | fn | mark as hot path; bias optimisation / layout (conflicts with `@cold`) |
+| `@cold` | fn | mark as cold path; bias away (conflicts with `@hot` and `@inline`) |
 | `@likely` | expr, match arm | branch-prediction hint — taken-likely (conflicts with `@unlikely`) |
 | `@unlikely` | expr, match arm | branch-prediction hint — taken-unlikely (conflicts with `@likely`) |
 
@@ -315,7 +314,7 @@ section of `verum.toml` — see
 | `@parallel` | loop | mark for parallel loop execution |
 | `@reduce(op)` | loop | declare a reduction operator (`add`, `multiply`, `min`, `max`, `bitand`, `bitor`, `bitxor`, `and`, `or`, or the corresponding operator tokens) |
 | `@prefetch(access = read \| write, locality = N)` | stmt, expr | cache-prefetch hint; `locality` is 0–3 (0 = streaming; 3 = high temporal locality) |
-| `@assume(expr)` | stmt, expr, fn | supply an optimisation assumption predicate |
+| `@assume(expr)` | stmt, expr | supply an optimisation assumption predicate |
 | `@access_pattern(sequential \| random \| streaming)` | field, expr | declare access pattern for layout / prefetch optimisations |
 
 ### Code generation
@@ -368,7 +367,7 @@ section of `verum.toml` — see
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
 | `@test` | fn (no args) | register as a unit test; passes iff it returns without panicking |
-| `@property` | fn (typed params) | property-based test — harness feeds random inputs (default 100) and shrinks on failure. See **[Tooling → Property testing](/docs/tooling/property-testing)**. |
+| `@property` | fn (typed params) | property-based test — harness feeds random inputs (default 256) and shrinks on failure. See **[Tooling → Property testing](/docs/tooling/property-testing)**. |
 | `@property(runs = N)` | fn | override per-property iteration count (positive integer). |
 | `@property(seed = 0x…)` | fn | pin a single deterministic seed for CI or reproduction. |
 | `@test_case(args…)` | fn (positional params) | parametrise a test. Repeating the attribute expands into separate test cases accepting `Int`, `Bool`, `Text`, and `Float` literals. |
@@ -392,7 +391,7 @@ section of `verum.toml` — see
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
 | `@unused` | param, field, item | silence unused warnings |
-| `@must_use` | fn, type, param | warn if result is discarded |
+| `@must_use` | fn, type | warn if result is discarded |
 | `@validate(min_length = N, max_length = N, min = X, max = Y)` | type, field | validation constraints |
 | `@range(min = X, max = Y)` | field | numeric range constraint |
 | `@length(min = N, max = N, exact = N)` | field | text or collection length constraint |
@@ -430,7 +429,7 @@ section of `verum.toml` — see
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@std` / `@std(Group)` | fn, type | automatic standard context provisioning |
+| `@std` / `@std(Group)` | fn | automatic standard context provisioning |
 | `@specialize` / `@specialize(negative = ..., rank = N)` | impl | protocol implementation specialization |
 | `@marker` | protocol | mark protocol as a marker protocol (no methods) |
 | `@auto` | protocol | auto-implement protocol for qualifying types |

@@ -485,10 +485,15 @@ the concrete type leaking into the signature.
 ## Dynamic (protocol) objects
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P` is a runtime-polymorphic protocol object. `List<T>` is
+`dyn P` is an unsized runtime-polymorphic protocol object, so
+heterogeneous collections store boxed owning handles (`Heap<dyn P>`) or
+borrowed references (`&dyn P`) rather than unboxed values. `List<T>` is
 constructed directly from an array literal `[a, b, c]` — no collection
 macro needed. See **[Protocols](/docs/language/protocols)** for when to
 prefer a static generic bound over `dyn`.

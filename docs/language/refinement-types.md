@@ -39,6 +39,7 @@ The refinement language is intentionally small and decidable:
 - **Boolean connectives**: `&&`, `||`, `!`.
 - **Arithmetic**: `+`, `-`, `*`, `/`, `%` (with nonlinearity routed to the backend with the stronger nonlinear core).
 - **Bitwise**: `&`, `|`, `^`, `<<`, `>>`.
+
 :::info{title="What names the value, and what happens to a typo"}
 The predicate's form determines which names bind the value:
 
@@ -219,17 +220,21 @@ type Octet        is Int   { 0 <= self && self <= 255 };
 ### Length-refined collections
 
 ```verum
-type NonEmpty<T>          is List<T> { self.len() > 0 };
-type AtLeast<T, const N: Int>  is List<T> { self.len() >= N };
-type ExactLen<T, const N: Int> is List<T> { self.len() == N };
+type NonEmpty<T>              is List<T> { self.len() > 0 };
+type AtLeast<T, N: meta Int>  is List<T> { self.len() >= N };
+type ExactLen<T, N: meta Int> is List<T> { self.len() == N };
 ```
 
 ### Sortedness / structure
 
 ```verum
-type Sorted<T: Ord>       is List<T> { self.is_sorted() };
-type Unique<T: Eq + Hash> is List<T> { self.is_unique() };
-type Palindrome           is Text   { self == self.reversed() };
+type Sorted<T: Ord> is List<T> { self.is_sorted() };
+type Unique<T: Eq>  is List<T> {
+    forall i in 0..self.len().
+        forall j in (i + 1)..self.len().
+            self[i] != self[j]
+};
+type Palindrome     is Text    { self == self.reverse() };
 ```
 
 ### Textual shape
@@ -418,11 +423,11 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
     forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
 }
 
-type Sorted<T: Ord> is List<T> { is_sorted(self) };
+type Sorted<T: Ord> is List<T> { is_sorted(&self) };
 
 @verify(formal)
 fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     let mut out = xs.clone();
     let pos = out.partition_point(|y| *y < x);
@@ -437,7 +442,7 @@ walks this full example with loop invariants and merge.
 ## Relation to the trusted kernel
 
 Refinement types reach the kernel as the `Refine { base, binder,
-predicate }` constructor in `verum_kernel.CoreTerm`. The kernel's
+predicate }` constructor in `verum_kernel::CoreTerm`. The kernel's
 rule is:
 
 > `base` inhabits some `Universe(u)`; `predicate` is well-typed under

@@ -110,9 +110,9 @@ type_def        = visibility , 'type' , [ linearity_qualifier ] , identifier , [
                 , 'is' , type_definition_body ;
 ```
 
-Both `linear` and `affine` are **contextual** keywords — the three
-reserved words of Verum remain `let`, `fn`, `is`. You can still
-name a variable `linear` if you really want to.
+Although Verum designates only `let`, `fn`, and `is` as its core
+vocabulary keywords, both `linear` and `affine` are reserved tokens in
+the lexer and are rejected in variable-binding position (`E071`).
 
 ### Worked syntax
 
@@ -301,9 +301,9 @@ rules make the right kind fall out.
 
 ## Linearity and async
 
-`async fn` that takes a linear parameter is fine — the parameter is
-consumed at most once per `Future`. But **awaiting a linear future
-more than once** is a type error:
+An `async fn` that takes a linear parameter consumes it once when
+called. Spawning a task that captures linear data produces a task handle
+that cannot be awaited or duplicated more than once:
 
 ```verum
 type linear AuthToken is { bytes: List<Byte> };
@@ -312,14 +312,15 @@ async fn fetch(tok: AuthToken) -> Response using [Net] {
     http_get_with(tok).await
 }
 
-fn bad(t: AuthToken) {
-    let fut = fetch(t);
-    let r1 = fut.await;
-    // let r2 = fut.await; // ERROR: fut is linear, already awaited
+async fn bad(t: AuthToken) using [Net] {
+    let task = spawn fetch(t);
+    let r1 = task.await;
+    // let r2 = task.await; // ERROR: task captures linear data and was already awaited
 }
 ```
 
-`Future<T>` is itself linear when its task captures linear data.
+A task or `Future<T>` that captures linear data inherits linearity and
+must be consumed once.
 
 ## Patterns: canonical linear APIs
 
@@ -353,10 +354,11 @@ connection or close twice.
 ### Builder with compile-time completeness
 
 ```verum
-type linear BuilderWithHost<S>    is { url: Text, host: Text };
-type linear BuilderWithAuth<S>    is { url: Text, host: Text, auth: Auth };
+type linear BuilderEmpty    is { url: Text };
+type linear BuilderWithHost is { url: Text, host: Text };
+type linear BuilderWithAuth is { url: Text, host: Text, auth: Auth };
 
-fn start() -> BuilderEmpty { ... }
+fn start(url: Text) -> BuilderEmpty { BuilderEmpty { url } }
 
 implement BuilderEmpty {
     fn host(self, h: Text) -> BuilderWithHost { ... }
@@ -381,10 +383,10 @@ type linear Receiver<T> is { ... };
 
 fn oneshot<T>() -> (Sender<T>, Receiver<T>) { ... }
 
-implement Sender<T> {
+implement<T> Sender<T> {
     fn send(self, value: T) { ... }  // consumes Sender, cannot send twice
 }
-implement Receiver<T> {
+implement<T> Receiver<T> {
     async fn recv(self) -> T { ... }
 }
 ```
@@ -394,7 +396,7 @@ implement Receiver<T> {
 ```verum
 type linear Nonce is { bytes: [Byte; 12] };
 
-fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> [Byte] {
+fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> List<Byte> {
     // n consumed; impossible to reuse
     ...
 }
@@ -423,8 +425,8 @@ resource tracker. Neither subsumes the other.
 A linear value flowing through a context boundary is still linear:
 
 ```verum
-fn run<C>(action: fn(Tx) -> Result using C) -> Result
-    using [Database]
+fn run<T, E, using C>(action: fn(Tx) -> Result<T, E> using C) -> Result<T, E>
+    using [Database, C]
 {
     let tx = db_begin();
     action(tx)  // tx consumed by action, or action errors

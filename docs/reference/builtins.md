@@ -75,6 +75,21 @@ eprint(f"Error: could not open {path}");
 For lower-level stream handles (`stdout()`, `stderr()`, `stdin()`, `read_line()`),
 mount `core.io.stdio`.
 
+### `dbg`
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+Formats `value` using its `Debug` implementation, writes it to standard error
+followed by a newline, and returns `value` unchanged so it can be inserted
+directly into an expression. Exported from `core.base.panic` and included in
+`core.prelude`.
+
+```verum
+let total = dbg(a + b) * 2;
+```
+
 ---
 
 ## Assertions
@@ -240,8 +255,10 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // Compiler built-in supports 2+ futures; core.async also exports join3, join4, join5.
 ```
 
-Polls all futures concurrently and resolves to a tuple of their outputs once
-every future completes.
+`join(...)` is a compiler-handled **variadic** built-in: it accepts two or
+more futures, polls them concurrently, and resolves to a tuple of their outputs
+with matching arity once every future completes (distinct from the fixed-arity
+`join3`, `join4`, and `join5` functions exported by `core.async`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -517,5 +534,5 @@ than silently returning `nil`; use type properties (`T.name`, `T.size`,
 - **[Async & Concurrency](/docs/language/async-concurrency)** — `select`,
   `nursery`, `spawn`, and `core.async`.
 - **[Tagged Literals](/docs/language/tagged-literals)** — `f"..."` and
-  compile-time validated literals (`json#"..."`, `sql#"..."`, `rx#"..."`).
+  tagged literals (`json#"..."`, `sql#"..."`, `rx#"..."`).
 - **[Grammar (EBNF)](/docs/reference/grammar-ebnf)** — full syntax specification.

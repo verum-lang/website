@@ -67,12 +67,12 @@ The layering of `core/` is declared as data in `core/rings.toml`. Rings use nume
 
 ```mermaid
 flowchart BT
-    R0["Ring 0 · primitive (cohesive)<br/>base, types, intrinsics, collections.{list,map,set}, text.text"]
+    R0["Ring 0 · primitive (cohesive)<br/>base, types, intrinsics, collections.{list,map,set,slice}, text.{text,char,binary64}"]
     R05["Ring 0.5 · contract<br/>context.random, base.serde"]
-    R1["Ring 1 · platform (cohesive)<br/>sys, mem, sync.atomic, intrinsics.lowlevel, net.addr, base.env"]
+    R1["Ring 1 · platform (cohesive)<br/>sys, mem, target, sync.atomic, intrinsics.lowlevel, simd, net.addr, base.env"]
     R15["Ring 1.5 · byte-primitive<br/>hash, mac, random, subtle, security.{ecc,cipher,aead,kdf.hkdf,kdf.pbkdf2}"]
-    R2["Ring 2 · data<br/>collections, text, encoding, math, simd, logic, io, time, sync, configuration, id, ..."]
-    R3["Ring 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, cache, action, eval, ..."]
+    R2["Ring 2 · data<br/>collections, text, encoding, math, simd.bytes, logic, io, time, sync, net.url, sys.interrupt, configuration, id, ..."]
+    R3["Ring 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, sys.signal, cache, action, eval, ..."]
     R4["Ring 4 · language-services<br/>meta, cog, proof, verify, archive, script, diagnostics"]
     R5["Ring 5 · domain<br/>database, net, security, term, shell, cli, mesh, storage, redis, protobuf, search, compress, money, ..."]
     R55["Ring 5.5 · integration-client<br/>security.{sigstore,tuf,oidc,secrets,transparency_log,spiffe.workload_api,x509.{crl,ocsp,verifier}}, mesh.{xds.client,k8s}"]
@@ -93,12 +93,12 @@ Every standard-library module and submodule override declared in `core/rings.tom
 
 | Ring | Name | Cohesive | Declared Modules (`core/rings.toml`) | Architectural Role |
 |---|---|---|---|---|
-| `0` | `primitive` | Yes (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `text.text` | Language vocabulary named by the grammar, type checker, `@derive`, and prelude |
+| `0` | `primitive` | Yes (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `collections.slice`, `text.text`, `text.char`, `text.binary64` | Language vocabulary named by the grammar, type checker, `@derive`, and prelude |
 | `0.5` | `contract` | No | `context.random`, `base.serde` | Pure protocol and `context` contracts depending only on Ring `0`, with no platform or I/O implementation |
-| `1` | `platform` | Yes | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` | Hardware, syscall, CBGR allocator, memory-ordering, process-environment, and address-value boundary |
+| `1` | `platform` | Yes | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` | Hardware, target metadata, SIMD primitives, syscall, CBGR allocator, memory-ordering, process-environment, and address-value boundary |
 | `1.5` | `byte-primitive` | No | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.hkdf`, `security.kdf.pbkdf2`, `security.cipher`, `security.aead` | Pure computation over bytes: digests, keyed MACs, entropy, constant-time ops, elliptic curves, KDFs, ciphers, and AEADs |
-| `2` | `data` | No | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Container, formatting, serialization, algebraic math, SIMD, synchronous I/O, wall/monotonic clocks, locks, and value algorithms |
-| `3` | `runtime` | No | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Execution services: async executors, tasks, channels, structured supervision, DI context scopes, observability, and runtime-backed math |
+| `2` | `data` | No | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Container, formatting, serialization, algebraic math, byte-level SIMD helpers, URL parsing, interrupt helpers, synchronous I/O, wall/monotonic clocks, locks, and value algorithms |
+| `3` | `runtime` | No | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Execution services: async executors, tasks, channels, structured supervision, DI context scopes, signal watches, observability, and runtime-backed math |
 | `4` | `language-services` | No | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` | Compile-time metaprogramming, package manifests/signing, proof-kernel bridges, verification APIs, embedded scripting, and diagnostics |
 | `5` | `domain` | No | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.frameworks`, `math.foundations`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` | Full application subsystems: SQLite/Postgres/MySQL clients, HTTP/TLS/QUIC networking, X.509/policy security, TUI, CLI/shell DSLs, adapters |
 | `5.5` | `integration-client` | No | `security.spiffe.workload_api`, `security.x509.crl_client`, `security.x509.ocsp_client`, `security.x509.verifier`, `security.sigstore`, `security.tuf`, `security.oidc`, `security.transparency_log`, `security.secrets`, `mesh.xds.client`, `mesh.k8s` | Network-calling integration clients that sit strictly above `net` (Ring `5`) |
@@ -144,8 +144,8 @@ Cycle checking skips *only* rings explicitly marked `cohesive = true`. Every oth
 
 A file's ring is resolved by **longest declared prefix** in `core/rings.toml`. This lets a single user-facing directory span multiple rings cleanly:
 
-- **Lowered overrides**: `collections.list`, `collections.map`, `collections.set`, and `text.text` drop to Ring `0` while specialized containers (`deque`, `btree`, `bloom`) and regex/formatting remain in Ring `2`; `sync.atomic` and `net.addr` drop to Ring `1` while mutexes stay in Ring `2` and DNS resolution (`net.resolve`) stays in Ring `5`.
-- **Raised overrides**: `base.serde` rises to Ring `0.5` (serialization protocols unused by Ring `0`), `base.env` rises to Ring `1` (OS environment queries), and value algorithms (`base.semver`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) rise to Ring `2`.
+- **Lowered overrides**: `collections.{list,map,set,slice}` and `text.{text,char,binary64}` drop to Ring `0` while specialized containers (`deque`, `btree`, `bloom`) and regex/formatting remain in Ring `2`; `sync.atomic` and `net.addr` drop to Ring `1` while mutexes stay in Ring `2` and DNS resolution (`net.resolve`) stays in Ring `5`; `net.url` drops to Ring `2`.
+- **Raised overrides**: `base.serde` rises to Ring `0.5` (serialization protocols unused by Ring `0`), `base.env` rises to Ring `1` (OS environment queries), `simd.bytes`, `sys.interrupt`, and value algorithms (`base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) rise to Ring `2`, and `sys.signal` rises to Ring `3` alongside `signal`.
 
 Because prefix resolution sees umbrellas at their own ring, Ring `0` files must import defining submodules (`mount core.collections.list.List;`) rather than the Ring `2` umbrella (`mount core.collections.List;`), which would introduce an upward dependency.
 

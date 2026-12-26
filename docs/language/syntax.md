@@ -78,9 +78,10 @@ keywords refused in binding position, and all contextual keywords):
 | **Contracts**       | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some`    |
 | **Proof**           | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **Types**           | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **Values**          | `true`, `false`, `null`                                              |
+| **Values**          | `true`, `false`                                                      |
 
-The complete enumeration is normative and lives in
+Verum has no `null` keyword or literal; absence is represented by
+`Maybe.None`. The complete enumeration is normative and lives in
 **[Keywords](/docs/reference/keywords)**.
 
 ### Identifiers
@@ -215,12 +216,14 @@ but format-specifier lowering does not yet dispatch to them.
 :::
 
 Raw multiline strings (`"""..."""`) do not process escape sequences and
-do not interpolate; a literal `"""` inside the body is escaped by
-doubling to `""""`:
+do not interpolate. Embedded `"` and `""` need no escaping; a run of
+three or more consecutive `"` closes the literal, with any excess quotes
+beyond the closing `"""` retained as literal trailing quotes:
 
 ```verum
-let r1 = """content with " inside""";        // single quotes need no escaping
-let r2 = """""value""""";                    // literal """ doubled as """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value" (4 closing quotes -> 1 literal " + """)
+let r3 = """""double-quoted""""";            // ""double-quoted"" (5 closing quotes -> 2 literal "" + """)
 ```
 
 For multiline strings with interpolation, use `f"""..."""` (with
@@ -235,11 +238,15 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-Tagged literals are **compile-time validated** by the tag's grammar
-and produce typed values (`JsonValue`, `SqlQuery`, `Regex`, `Url`,
-`DateTime`, `IpAddress`…). See
+Tagged literals carry a domain tag that assigns a nominal type
+(`Json`, `SqlQuery`, `Regex`, `Uri`, `DateTime`, `IpAddr`,
+`ShellCommand`, …) rather than plain `Text`. In the default CLI pipeline,
+`json#` and `sh#` receive parse-time structural checks and `sh#` lowers
+directly to `ShellCommand`; full compile-time content parsing via
+`LiteralRegistry` runs in `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`). See
 **[Tagged Literals](/docs/language/tagged-literals)** for the full
-registry.
+registry and current validation boundaries.
 
 ### Character literals
 

@@ -71,8 +71,8 @@ Use the 64-bit specifier, or narrow the value yourself before the call.
 fn win_api_call(x: Int) -> Int;
 ```
 
-Calling conventions: `C`, `stdcall`, `fastcall`, `aapcs`, `swiftcall`,
-and `naked` (for assembly interop).
+Calling conventions: `C`, `stdcall`, `fastcall`, `sysv64`, `system`,
+`interrupt`, and `naked` (for assembly interop).
 
 ## Exposing Verum to C
 
@@ -107,7 +107,7 @@ ffi MyLib {
     memory_effects = Writes(out);
     thread_safe   = true;
     errors_via    = ReturnCode(result < 0);
-    @ownership(transfer_to = "caller", borrow = [input])
+    @ownership(transfer_to = "caller")
 }
 ```
 
@@ -135,9 +135,11 @@ The contract components:
     it equals `expr`, the error was signalled. Optional `with Errno`
     suffix says errno carries the error code:
     `ReturnValue(null) with Errno`.
-  - `Exception` — C++ exception (for `extern "C++"`).
-- **`@ownership(...)`** — who owns allocations, what is borrowed, what
-  is transferred. Modes:
+  - `Exception` — foreign unwind/exception boundary in the FFI error
+    protocol grammar (`extern "C++"` itself is unsupported; wrap C++
+    libraries in an `extern "C"` shim).
+- **`@ownership(...)`** — declares a single ownership mode for the
+  boundary:
   - `transfer_to = "caller"` — the call returns an owned resource;
     the caller must release it.
   - `transfer_from = "caller"` — the call takes ownership of an
@@ -209,8 +211,7 @@ fabricating pointer-sized fields:
 - Fixed arrays `[T; N]` (directly or through a type alias) cannot be passed
   or returned by value in foreign function signatures. Pass a pointer or
   reference instead: `&[T; N]`, `&mut [T; N]`, `&unsafe [T; N]`,
-  `*const [T; N]`, and `*mut [T; N]` remain valid pointer parameters
-  (`CType::Ptr`).
+  `*const [T; N]`, and `*mut [T; N]` remain valid pointer parameters.
 
 On 64-bit ARM and x86 targets, an AOT caller can lend a locally constructed
 flat `@repr(C)` record of Boolean and integer fields to a fixed-signature
@@ -276,12 +277,19 @@ A callback can take raw pointers and supported scalar values. Its arguments and 
 `verum.toml`:
 
 ```toml
-[dependencies]
-openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+[linker]
+library_paths = ["/usr/local/lib"]
+libraries = ["ssl", "crypto"]
+extra_flags = ["-Wl,--as-needed"]
 
-[build]
-link-search = ["/usr/local/lib"]
-c-flags = ["-DOPENSSL_VERSION=3"]
+[linker.linux]
+libraries = ["ssl", "crypto"]
+
+[linker.macos]
+extra_flags = ["-framework", "Security"]
+
+[linker.windows]
+libraries = ["kernel32", "user32"]
 ```
 
 Or use a build script for complex setups. See **[Build system](/docs/tooling/build-system)**.
@@ -319,7 +327,7 @@ ffi Sodium {
     memory_effects = Writes(ciphertext);
     thread_safe   = true;
     errors_via    = ReturnCode(result != 0);
-    @ownership(borrow = [message, nonce, key, ciphertext])
+    @ownership(borrow)
 }
 
 const KEY_BYTES:    Int = 32;
@@ -329,23 +337,23 @@ const MAC_BYTES:    Int = 16;
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce = [0u8; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
     unsafe {
-        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+        Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
     out.resize(message.len() + MAC_BYTES, 0);
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
             out.as_mut_ptr(), message.as_ptr(), message.len(),
-            nonce.as_ptr(), key.as_ptr(),
+            (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
     let mut framed = List.from(nonce);
-    framed.extend(out);
+    framed.extend(out.into_iter());
     framed
 }
 ```

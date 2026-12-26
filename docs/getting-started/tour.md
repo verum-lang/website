@@ -1,5 +1,5 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: Language Tour
 description: A ten-minute tour of Verum — types, protocols, refinements, references, contexts, concurrency, verification, and metaprogramming.
 ---
@@ -81,7 +81,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 Refinement predicates are part of the type. They are checked at the
 boundaries where values flow from unconstrained to refined, and erased
 at runtime when the proof succeeds. The SMT capability router
-(`verum_smt.BackendSwitcher`) picks the backend — a single adapter or
+(`verum_smt::SmtBackendSwitcher`) picks the backend — a single adapter or
 a portfolio — based on the theory mix of the predicate.
 
 ## 5. Three-tier references
@@ -177,7 +177,9 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
   `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
   `reliable`, `certified`, `coherent_static`, `coherent_runtime`,
   `coherent`, and `synthesize` — plus the audit-tracked `assume` escape
-  hatch (`verum audit --assumptions`). See
+  hatch (inspect proof and axiom inventories with
+  `verum audit --proof-honesty` and external postulates with
+  `verum audit --framework-axioms`). See
   [Gradual verification](/docs/verification/gradual-verification).
 
 ## 9. Dependent types and theorems

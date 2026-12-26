@@ -54,7 +54,7 @@ reading it as if it did sends you to the wrong phase: `E0101` is a
 | `E01xx` | Memory | 3 | `E0101` use-after-free detected |
 | `E02xx` | Type | 5 | `E0203` `?` operand error type does not convert |
 | `E03xx` | Type / Context / Verification | 19 | `E0307` advanced protocol constraint unsatisfied |
-| `E04xx` | Module / Name / Parse / Type | 9 | `E0401` stdlib bootstrap could not resolve a module surface |
+| `E04xx` | Module / Name / Parse / Type | 15 | `E0401` stdlib bootstrap could not resolve a module surface |
 | `E05xx` | Lint / Verification | 2 | `E0500` denied lint (general) |
 | `E06xx` | Type | 2 | `E0601` non-exhaustive patterns |
 | `E07xx` | Context / Internal | 3 | `E0700` VBC codegen received the wrong input form |
@@ -90,11 +90,11 @@ wide — a Rust keyword (`E0E0`), a Rust type name (`E0E1`), a `name!(...)`
 macro call (`E0E2`). They are the only three codes in the whole registry whose
 description mentions Rust at all.
 
-The registry contains 361 codes in all — 202
-three-digit, 111 four-digit, 48 hexadecimal. The sections below cover the
-three-digit families, which are the ones ordinary programs hit; for any code
-in any of the three schemes, `verum explain <code>` prints its entry, and for
-`E0E2` it prints the whole Rust-to-Verum mapping table.
+The registry covers three error-code schemes — three-digit, four-digit, and
+hexadecimal parse codes — alongside warning codes (`W…`). The sections below
+cover the three-digit families, which are the ones ordinary programs hit; for
+any code in any of the three schemes, `verum explain <code>` prints its entry,
+and for `E0E2` it prints the full Rust-to-Verum mapping table.
 
 ## Parse — `E0xx`
 
@@ -135,10 +135,9 @@ match s { ... }
 | `E105` | ambiguous name — it could refer to several protocols, or be imported from more than one module | yes |
 | `E106` | unresolved type placeholder | yes |
 
-`E104` has no emit site — a redeclaration is reported by the type codes.
-`E106` was missing from this table and does fire: it is the one you get
-when a type is *referenced but never defined*, as distinct from `E101`
-(undefined type at a use site).
+`E104` has no emit site — a redeclaration is reported under the type codes.
+`E106` fires when a type is *referenced but never defined*, as distinct from
+`E101` (an undefined type name at a use site).
 
 `E102` also covers calling a function with too few arguments — the message
 names the arity:
@@ -269,20 +268,18 @@ set{ pair.1
      let pair = email.split_once(&"@").unwrap() }  // then bind
 ```
 
-:::caution{title="A variant pattern is not yet caught"}
-`let Maybe.Some(x) = v;` without an `else` is still accepted, and binds
+:::caution{title="Variant patterns in plain let bindings"}
+`let Maybe.Some(x) = v;` without an `else` is currently accepted and binds
 an unchecked payload — reading a field of `x` then dereferences null.
-Deciding refutability for a variant needs the resolved type, and the
-check that raises E429 works on the pattern's syntax: a single-variant
-newtype destructured by name (`let UserId(n) = id;`) always matches and
-must stay legal. Until that half lands, write `let … else` whenever the
-type has more than one variant.
+Deciding refutability for a variant requires the resolved type, while the
+check that raises `E429` inspects pattern syntax so that destructuring a
+single-variant newtype (`let UserId(n) = id;`) remains legal. Always write
+`let … else` whenever the matched type has more than one variant.
 :::
 
-A code with three meanings cannot be looked up the way this page is
-meant to be used — you read the message, not the number. The overload
-is why `E200`/`E203` above are dead: their conditions were folded into
-`E401`/`E402` and the module namespace was left standing.
+Because `E401` and `E402` carry module lookup failures alongside type errors,
+read the diagnostic message as well as the code. `E200` and `E203` remain
+reserved registry entries with no emit sites.
 
 For `E400`, read the message to identify which type information is available.
 
@@ -399,36 +396,13 @@ is an `E400`, not an `E407`.
 | `E505` | corecursive function is non-productive |
 | `E506` | meta argument violates its refinement |
 
-`E501` **is** a rejection of your program, and this paragraph used to say
-the opposite — that the solver had run out of budget. That was the
-registry's wording, not the compiler's. The code
-has exactly two emit sites and neither mentions a timeout:
-
-```
-grep -rn 'invalid refinement predicate' crates/verum_types/src/lib.rs
-grep -rn 'must be pure but has side effects' crates/verum_types/src/lib.rs
-```
-
-Grepping for the code itself is the obvious command and the wrong one:
-`.code("E501")` and the message it carries sit on different lines, so a
-line-oriented search shows you the code without the text or the text
-without the code. The two messages above are what the emit sites build.
-
-So read it as "the predicate itself is not a valid refinement", or as a
-purity violation in a meta function. See
+`E501` rejects the program when a refinement predicate is ill-formed
+(`invalid refinement predicate`) or when a `meta fn` performs side effects
+(`must be pure but has side effects`). See
 [Refinement types](../language/refinement-types.md).
 
-`E504` was corrected in the same pass and for the same reason. The
-registry calls it "postcondition not established"; its single producer
-in the type checker reports
-
-> `` `.await` can only be used inside an async context (async fn, async
-> block, or async closure) ``
-
-which is what a reader will actually see. That one is invisible to the
-site's error-code gate, because the message is assembled as
-`format!("E504: {}", message)` with the text supplied from elsewhere —
-worth knowing if you are relying on that gate to catch this class.
+`E504` is emitted by the type checker when `.await` appears outside an
+async context (`async fn`, `async` block, or `async` closure).
 
 ## Context — `E6xx`
 
@@ -452,20 +426,16 @@ worth knowing if you are relying on that gate to catch this class.
 `E600` means a function declared `using [Database]` was called from a scope
 with no `provide` for it. See [Context system](../language/context-system.md).
 
-`E601` and `E602` are reserved rather than live. Both used to be emitted —
-but for conditions belonging to other categories: `E601` reported a
-visibility violation and `E602` an ambiguous name, neither of which is a
-context error. They now report under the codes that already meant them,
-[`E202`](#module-e2xx) and [`E105`](#name-resolution-e1xx), so the range
-contract this page opens with — `E1xx` a name, `E6xx` the context system —
-holds for them too. Nothing emits `E601` or `E602` today.
+`E601` and `E602` are reserved registry entries with no active emit sites.
+Visibility errors report under [`E202`](#module-e2xx), and ambiguous names
+report under [`E105`](#name-resolution-e1xx).
 
 ## Async — `E7xx`, FFI — `E8xx`, Internal — `E9xx`
 
-:::warning{title="None of these nine has an emit site"}
-every code below is a registry entry that no part
-of the compiler produces. Three whole categories are reserved rather
-than live.
+:::warning{title="Most codes in these ranges are reserved"}
+Only three codes in this table (`E803`, `E804`, and `E808`) are actively
+emitted by the compiler. The other nine (`E700`–`E702`, `E800`–`E802`, and
+`E900`–`E902`) are reserved registry entries with no emit site.
 
 | Code | Meaning | Emitted? |
 |------|---------|----------|
@@ -482,14 +452,11 @@ than live.
 | `E901` | compiler assertion failed | no |
 | `E902` | unexpected compiler state | no |
 
-They are listed because the registry has them and `verum --explain`
-will answer for them — not because a program can provoke one. An async
-misuse or an FFI mistake surfaces today as an ordinary `E4xx` type
-error, and an internal failure as a panic with a backtrace rather than
-a coded diagnostic.
-
-`make check-doc-error-codes` holds this at fourteen cited-but-unemitted
-codes, so the list cannot quietly grow.
+The reserved codes are listed because they exist in the diagnostic registry
+and `verum explain <code>` documents them. Async and FFI errors outside
+`E803`, `E804`, and `E808` surface as `E4xx` type errors or `E504`
+(`.await` outside an async context), and internal compiler failures abort
+with a backtrace rather than a coded diagnostic.
 :::
 
 An `E9xx`, if one ever appears, is a compiler bug and never a problem

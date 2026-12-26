@@ -52,7 +52,7 @@ language can manipulate as a first-class entity.
 | Mode | Meaning | Verum surface |
 |------|---------|---------------|
 | **Present** | Constructor realised; witness computable. | `fn id<T>(x: T) -> T { x }` — the polymorphic identity is a constructor. |
-| **Partial** | Constructor formulated; witness type exists but no inhabitant exhibited. | `type Halts(p: Program);` (no constructor) |
+| **Partial** | Constructor formulated; witness type exists but no inhabitant exhibited. | `type Halts is (Program);` (no constructor) |
 | **Absent** | No constructor, even partial; the claim is purely descriptive. | "This problem is hard." |
 
 ### 1.2 Why constructiveness matters
@@ -66,9 +66,13 @@ distinction has real consequences:
 - A non-constructive proof tells the program the witness exists
   but offers no way to obtain it.
 
-Verum's `verum extract` + program-extraction pipeline relies on
-constructiveness. A `[T]` Theorem with classical-only proof
-content extracts to the meta-theory but not to runnable code.
+Verum's `verum extract` + program-extraction design relies on
+constructiveness (`verum extract` currently emits per-target source
+scaffolds — `.vr`, `.ml`, `.lean`, `.v` — from `@extract` /
+`@extract_witness` / `@extract_contract` attributes rather than
+performing full elaborated proof-term extraction). A `[T]` Theorem
+with classical-only proof content remains meta-theoretic rather
+than reducing to runnable code.
 
 ### 1.3 Constructiveness vs proof relevance
 
@@ -155,7 +159,7 @@ source of unclear judgements that mask the real state of an
 artefact. The CVE-E axis rests on **one** of these senses and
 must distinguish it from its neighbours. Verum's
 `ExecutabilitySense` enum
-(`core/architecture/types.vr::ExecutabilitySense`)
+(`core.architecture.types.ExecutabilitySense`)
 exposes all three; the soundness pin
 `executability_sense_canonical_unique`
 (`core/architecture/types.vr`)
@@ -192,7 +196,7 @@ register collision — an audit that reads "executable" while the
 artefact is not redeployable.
 
 The Verum helper `executability_sense_is_canonical_e` (mirroring
-the kernel method `ExecutabilitySense::is_canonical_e`) confirms
+the kernel method `verum_kernel::arch::ExecutabilitySense::is_canonical_e`) confirms
 that among its three constructors only `StructuralReadiness` is
 canonical-E:
 
@@ -234,8 +238,11 @@ proofs because those are the ones that ship.
 
 This is also why Verum's [program-extraction
 pipeline](../../verification/program-extraction.md) is a
-first-class subsystem rather than a side feature: the extraction
-*is* the E axis made operational.
+first-class subsystem rather than a side feature: extraction is
+designed to make the E axis operational (with `verum extract`
+currently emitting per-target `.vr`, `.ml`, `.lean`, and `.v`
+source scaffolds from `@extract` attributes while full elaborated
+proof-term lowering remains separate).
 
 ### 3.3 Executability vs efficiency
 

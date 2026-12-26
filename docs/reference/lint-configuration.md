@@ -136,7 +136,7 @@ report-glob-imports      = true         # `mount foo.*` matching nothing
 [lint.rules.missing-error-context]
 required-fns        = ["?", "Result.context"]
 
-[lint.rules.public-api-must-have-doc]
+[lint.rules.public-must-have-doc]
 require-since-tag    = false
 require-example-block = false
 ```
@@ -194,10 +194,10 @@ strict_layering = true                 # error on any banned import
 report_metrics  = true                 # surface fan-in / fan-out hints
 
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
-ui      = { allow_imports = ["core", "std", "domain", "adapter", "ui"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
+ui      = { allow_imports = ["core", "domain", "adapter", "ui"] }
 
 [lint.architecture.bans]
 # direction-aware: "X cannot import from Y"
@@ -279,15 +279,16 @@ specific path wins).
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
+measurements     = "target/cbgr-profile.json"
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
 "core.runtime.*" = { max_check_ns = 0 }    # 0 ⇒ &checked / &unsafe required
 ```
 
-Read by `cbgr-hotspot`. When profiler data is available
-(`target/profile/last.json`), the lint compares the measured cost to
-the budget; otherwise falls back to a static estimate.
+Read by `cbgr-budget-exceeded`. When a valid profile file is configured via
+`measurements`, the lint compares the recorded `deref_ns_p99` value to
+the budget; otherwise it falls back to the static 15 ns per-deref estimate.
 
 ### `[lint.verification_policy]`
 
@@ -331,7 +332,7 @@ emit_disabled_summary     = true
 error_on_unknown_rule     = true           # typo guard
 
 [lint.output]
-format     = "pretty"        # pretty | json | sarif | github-actions | tap
+format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
 colour     = "auto"
 file       = ""              # "" = stdout
 ```
@@ -470,17 +471,19 @@ GitHub's line-oriented annotation parser.
 
 ## In-source attributes
 
-Override for one item without touching `verum.toml`:
+Override for one item without touching `verum.toml`. Kebab-case rule
+names must be quoted as string literals (without quotes, `unused-import`
+parses as the subtraction `unused - import`):
 
 ```verum
-@allow(unused-import, reason = "needed by derive macro")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "needed by derive macro")
+mount core.base.protocols.*;
 
-@deny(todo-in-code)
-public fn ship_critical() { … }
+@deny("todo-in-code")
+public fn ship_critical() { /* ... */ }
 
-@warn(deprecated-syntax)
-fn experiment() { … }
+@warn("deprecated-syntax")
+fn experiment() { /* ... */ }
 ```
 
 `reason = "..."` is required when `require_allow_reason = true`
@@ -489,10 +492,10 @@ output so reviewers see *why* a lint was silenced.
 
 Attribute scope:
 
-- on a fn → covers the function body
-- on a `type` → covers the type and any `implement` blocks attached
-  to it
-- on a `module` declaration → covers every item in the file
+- on a `fn` → covers the function's source span
+- on a `type` → covers the type declaration's source span
+- on a `theorem`, `lemma`, `corollary`, or `axiom` → covers that declaration's source span
+- at module (file) level → covers every line in the file
 
 ## Rule deprecations & migration
 
@@ -676,33 +679,46 @@ Implementation: see `LintPreset.level_for` in
 
 ## Precedence stack
 
-When the linter resolves the effective severity for `(rule, file,
-item)`, it walks this list top-down — the highest matching rule
-wins:
+When `verum lint` resolves the effective severity for `(rule, file,
+item)`, it applies rules in this order — highest priority first:
 
-1. **CLI flag** — `-D rule`, `-W rule`, `-A rule`, `-F rule`.
-2. **In-source attribute** — `@allow`, `@deny`, `@warn` on the item
-   or any enclosing scope.
-3. **Active profile** — selected via `--profile <name>`.
-4. **Per-file override** — `[lint.per_file_overrides]`.
-5. **Per-rule severity** — `[lint.severity]`.
-6. **Allow / deny / warn / disable lists** — top-level `[lint]`.
-7. **Extends preset** — `recommended` / `strict` / etc.
-8. **Built-in default** — the rule's intrinsic level.
+1. **In-source attributes** — `@allow("rule")`, `@deny("rule")`,
+   `@warn("rule")` on the item or enclosing file (smallest matching
+   line span wins). `@allow` drops matching diagnostics before
+   configuration severity lookup runs; `@deny` and `@warn` set the
+   item's diagnostic level unless overridden by a file or rule config
+   entry.
+2. **Active profile** — selected via `--profile <name>` or
+   `$VERUM_LINT_PROFILE` (`[lint.profiles.<name>]`), merged on top of
+   the base configuration.
+3. **Per-file override** — `[lint.per_file_overrides]` (longest
+   matching glob pattern wins).
+4. **Per-rule severity** — `[lint.severity]`.
+5. **Allow / deny / warn / disable lists** — top-level `[lint]`
+   (`disabled`, `allowed`, `denied`, `warned`).
+6. **Extends preset or group** — `recommended` / `strict` / `minimal` /
+   `relaxed` or `verum::<group>`.
+7. **Built-in default** — the rule's intrinsic level.
 
-Empty / unset entries fall through. Explicit `off` stops the cascade
-at that layer.
+Empty or unset entries fall through. Explicit `off` (or `allow` /
+`disable`) suppresses the rule at that layer. After per-rule severity
+is resolved, CLI run-time options apply: `--severity <level>` filters
+output to diagnostics at or above that threshold, `--baseline` silences
+baselined issues, and `--deny-warnings` / `--max-warnings <N>` control
+exit status.
 
 ## CLI surface
 
-Beyond the existing `--fix` and `--deny-warnings`:
+Beyond `--fix` and `--deny-warnings`:
 
 ```bash
 verum lint --profile ci                  # active profile
 verum lint --explain unused-import       # docs + examples for a rule
 verum lint --list-rules                  # every known rule + category
+verum lint --list-groups                 # every lint group + member rules
 verum lint --validate-config             # config-only validation, exits 0/non-0
 verum lint --since origin/main           # only files changed vs ref
+verum lint --new-only-since origin/main  # only new issues introduced vs ref
 verum lint --severity error              # report at this level or higher
 verum lint --format human                # span-underlined human output
 verum lint --format sarif > x.sarif      # machine-readable
@@ -714,8 +730,12 @@ verum lint --watch                       # watch for changes, re-lint on save
 verum lint --threads 4                   # worker count (0 = sequential)
 ```
 
-`-D`, `-W`, `-A`, `-F` from `verum build` continue to work as
-single-rule overrides.
+`verum lint` does **not** accept `-D`, `-W`, `-A`, or `-F` flags — those
+flags belong to `verum build` for compiler build lints (such as
+`missing_intrinsic`, `missing_docs`, `missing_param_docs`, and
+`doc_integrity`). To adjust individual `verum lint` rules, use
+`[lint.severity]`, `[lint.per_file_overrides]`, `[lint.profiles.*]`, or
+in-source `@allow` / `@deny` / `@warn` attributes.
 
 ### `--max-warnings N` budget — `verum lint` {#--max-warnings-n-budget}
 
@@ -792,9 +812,9 @@ require_cap_for_ffi    = true
 [lint.architecture]
 strict_layering = true
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
 public_must_have_doc     = true

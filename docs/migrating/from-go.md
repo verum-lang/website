@@ -23,7 +23,7 @@ sum types are real, errors are values but better).
 | `chan T` (buffered) | `let (tx, rx) = bounded<T>(N)` |
 | `chan T` (unbuffered) | closest is `bounded<T>(1)` — capacity must be positive |
 | `go f()` | `spawn f()` |
-| `select { case ... }` | `select { arm.await => ... }` (keyword expression) |
+| `select { case ... }` | `select { v = arm.await => ... }` (keyword expression) |
 | `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
 | `sync.WaitGroup` | `WaitGroup` |
 | `sync.Once` | `Once`, `OnceLock<T>` |
@@ -33,7 +33,7 @@ sum types are real, errors are values but better).
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | `?` operator |
 | `errors.Is` / `errors.As` | pattern matching on error sum types |
-| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Printf("x=%d", x)` | `print(f"x={x}")` |
 | `fmt.Sprintf(...)` | `f"..."` format literal |
 | `import "foo/bar"` | `mount foo.bar` |
 | `package foo` | module path determined by directory structure |
@@ -276,8 +276,8 @@ currently emit a `[coherence]` warning.
 type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
 
 match user.manager {
-    Maybe.Some(m) => print(&f"manager: {m.name}"),
-    Maybe.None    => print(&"top-level"),
+    Maybe.Some(m) => print(f"manager: {m.name}"),
+    Maybe.None    => print("top-level"),
 }
 ```
 
@@ -287,12 +287,12 @@ No `nil`-pointer dereferences by construction.
 
 ## Performance
 
-- **CBGR references (1.2–1.7 ns per check)** are roughly the
-  cost of a Go bounds-check — far cheaper than a refcount bump.
-  Escape analysis eliminates the check entirely for references
-  that can be promoted to `&checked T`.
-- **Native binaries via LLVM** with aggressive optimisation — expect
-  0.9–1.0× C speeds.
+- **CBGR references (< 15 ns design budget, typically low single-digit
+  nanoseconds per check)** are roughly the cost of a Go bounds-check —
+  far cheaper than a refcount bump. Escape analysis eliminates the
+  check entirely for references that can be promoted to `&checked T`.
+- **Native binaries via LLVM** with aggressive optimisation — targeting
+  native C parity.
 - **No GC.** Memory management via RAII + CBGR. No GC pauses.
 - **`Mutex<T>` is OS-backed (futex)**: `core.sync.mutex.Mutex<T>` blocks
   the OS thread on contention, with low uncontended overhead and no
@@ -315,7 +315,7 @@ No `nil`-pointer dereferences by construction.
 | `pprof` | `verum profile` (compiler phase timing and static CBGR cost model) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (built in) |
-| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `go test -coverprofile=cover.out` | `verum test --coverage` (instruments function counters; file export not yet implemented) |
 | `delve` (debugger) | `verum dap` (DAP server) |
 
 ---

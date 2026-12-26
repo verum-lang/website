@@ -1,5 +1,5 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: Your First Hour
 description: Open a Studio workspace, run a program and a script, and verify a bounded function contract.
 ---
@@ -43,10 +43,12 @@ fn main() {
 }
 ```
 
-Choose **Check module**, then **Run**. The program prints `49`. With the editor
-focused, Command/Ctrl + Shift + Enter checks the module and Command/Ctrl + Enter
-runs it. Both actions use the submitted editor buffer, so an unsaved edit can have
-its own result. Command/Ctrl + S saves the source to disk.
+Choose **Check source** (the **Check** button), then **Run source**
+(**Run**). The program prints `49`. With the editor focused,
+Command/Ctrl + Shift + Enter runs **Check source** and
+Command/Ctrl + Enter runs **Run source**. Both actions use the submitted
+editor buffer, so an unsaved edit can have its own result.
+Command/Ctrl + S saves the source to disk.
 
 The equivalent terminal commands use the saved file:
 
@@ -70,7 +72,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-Choose **Run** to print `42`. The shebang selects script parsing, allowing
+Choose **Run source** (**Run**) to print `42`. The shebang selects script parsing, allowing
 top-level statements without `fn main()`. The same saved script runs directly:
 
 ```bash
@@ -107,7 +109,10 @@ than the input. In the terminal, request verification of this function:
 verum verify increment.vr --function increment --timeout 15
 ```
 
-The report should contain **1 proved, 0 failed, 0 timeout, 0 skipped**. This is a
+The summary line reports each outcome bucket separately — for this file:
+`Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`
+(where `1 without obligations` is `main`). Check that `proved` is `1` and
+that `failed`, `timeout`, and `skipped` are all `0`. This is a
 formal-verification-engine result for the selected function and its stated
 contract under the verifier's model. It is not a proof of the entire application,
 the compiler or all runtime behavior. A timeout or skipped obligation is not a

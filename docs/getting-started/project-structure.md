@@ -1,5 +1,5 @@
 ---
-sidebar_position: 4
+sidebar_position: 6
 title: Project Structure
 description: Anatomy of a Verum project — files, modules, visibility, and workspaces.
 ---
@@ -48,8 +48,8 @@ Optional project-level subtrees picked up by the build system:
 | `tests/`      | Integration tests — one file per binary             |
 | `benches/`    | Built-in statistical benchmarks runnable with `verum bench` |
 | `examples/`   | Executable examples runnable with `verum run examples/<name>.vr` |
-| `proofs/`     | Exported `.verum-cert` bundles (produced by `@verify(certified)`) |
-| `target/`     | Build artefacts (gitignored). `debug/`, `release/`, plus `target/smt-cache/` — content-addressed SMT result cache. |
+| `proofs/`     | Optional directory for theorem certificates (`verum elaborate-proof` defaults to `<source-dir>/elaborated/*.vproof`; override with `--output-dir`; general foreign project proof export is unavailable) |
+| `target/`     | Build artefacts (gitignored): `debug/`, `release/`, `doc/`, plus `target/.verum_cache/closure-hashes/` when `--closure-cache` is used. The default verification cache lives at `.verum/verify-cache` (configurable via `[verify].cache_dir`). |
 | `verum.lock`  | Dependency lock file (capitalised `Verum.lock` is also recognised) |
 
 Only three things are required: `verum.toml`, `src/`, and either
@@ -92,7 +92,7 @@ tls          = []
 metrics      = ["dep:optional-dep"]
 
 [verify]
-default_strategy       = "formal"   # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
+default_strategy       = "formal"   # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
 solver_timeout_ms      = 10000
 enable_telemetry       = true
 persist_stats          = true
@@ -100,8 +100,10 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-target       = ""              # "" = host
-opt_level    = 0               # 0..3
+# Forward-looking section (active controls today: [llvm].target_triple / --target,
+# [profile.*], and [linker].lto).
+target       = "native"        # "native" = host
+opt_level    = 2               # 0..3
 incremental  = false
 lto          = false
 panic        = "unwind"        # unwind | abort
@@ -115,7 +117,7 @@ overflow_checks = false
 lto             = true
 
 [runtime]
-cbgr_mode            = "mixed"   # all | mixed | optimized
+cbgr_mode            = "mixed"   # managed | checked | mixed | unsafe
 async_scheduler      = "work_stealing"
 async_worker_threads = 0         # 0 = CPU count
 futures              = true
@@ -139,14 +141,21 @@ additional sections for `[codegen]`, `[meta]`, `[protocols]`,
 `[context]`, `[safety]`, `[test]`, `[debug]`, `[lsp]`, `[registry]`,
 and `[verify.modules]`.
 
-All thirteen verification strategies — `runtime`, `static`, `fast`,
-`complexity_typed`, `formal`, `proof`, `thorough`, `reliable`,
-`certified`, `coherent_static`, `coherent_runtime`, `coherent`, and
-`synthesize` — plus the audit-tracked `assume` escape hatch and the
-manifest-only `none` sentinel are accepted in `default_strategy` and
-profile `verification` fields. See
+`[verify].default_strategy` accepts the nine values `runtime`, `static`,
+`formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, and
+`synthesize` (any other value fails manifest validation).
+`[profile.*].verification` accepts `none`, those same nine strategies,
+and the lowercase non-underscored spellings `complexitytyped`,
+`coherentstatic`, `coherentruntime`, and `coherent` (there is no
+`assume` profile level). All thirteen strategies — including the
+underscored `complexity_typed`, `coherent_static`, `coherent_runtime`,
+and `coherent` spellings — plus the audit-tracked `assume` escape hatch
+are available on source-level `@verify(...)` / `@assume(...)`
+attributes. (For CBGR policy, `[runtime].cbgr_mode` accepts `managed`,
+`checked`, `mixed`, or `unsafe`, whereas `[profile.*].cbgr_checks`
+accepts `all`, `optimized`, `proven`, or `audit-points`.) See
 [gradual verification](/docs/verification/gradual-verification) for
-what each one does.
+what each strategy does.
 
 See [reference/verum-toml](/docs/reference/verum-toml) for the full
 schema and every configurable field.
@@ -160,10 +169,10 @@ verification settings for the project:
 |---------|-----------------|------------------------------------------|-------------|
 | `application` (default) | Disallowed | `runtime` / `runtime` | Services, CLIs, web APIs (safe by default). |
 | `systems` | Allowed | `runtime` / `runtime` | Allocators, drivers, FFI, OS and low-level code. |
-| `research` | Allowed | `formal` / `certified` | Dependent types, formal proofs, SMT-heavy work. |
+| `research` | Disallowed | `formal` / `certified` | Dependent types, formal proofs, SMT-heavy work. |
 
-Override any individual setting in `[verify]`, `[safety]`, `[build]`,
-or `[profile.*]`.
+Override any individual setting in `[verify]`, `[safety]`, `[llvm]`,
+`[linker]`, or `[profile.*]`.
 
 ## The module system
 
@@ -309,8 +318,8 @@ fn addition_commutes() {
     assert(1 + 2 == 2 + 1);
 }
 
-// Property-based test — harness picks 100 random (Int, Int) pairs and
-// shrinks any failure to a minimal counterexample.
+// Property-based test — harness generates 256 random List<Int> inputs
+// by default and shrinks any failure to a minimal counterexample.
 @property
 fn sort_is_idempotent(xs: List<Int>) {
     assert_eq(xs.sorted().sorted(), xs.sorted());
@@ -351,13 +360,15 @@ baselines. Benchmarks live in `benches/`:
 
 ```verum
 @bench
-fn sort_1000_random() using [Benchmark] {
-    // The context is `Benchmark`; `Bencher` is what it hands you.
-    let xs = random_ints(1000);
-    let mut b = Benchmark.new("sort_1000_random");
-    b.iter(|| xs.clone().sort());
+fn sort_1000_random() {
+    let mut xs = random_ints(1000);
+    xs.sort();
 }
 ```
+
+`verum bench` discovers zero-argument `@bench` functions and times them
+directly (in-process on Tier 0 with `--interp`, or via a synthesized
+driver binary on Tier 1 AOT by default).
 
 Run:
 
@@ -485,18 +496,19 @@ needs to emit code returns a `TokenStream` — see
 
 ```
 target/
-├── debug/              # `verum build` output
-│   ├── my-project      # binary (or my-project.cog for libraries)
-│   └── deps/           # per-cog object files
-├── release/            # `verum build --release` output
-├── doc/                # `verum doc` output (HTML docs)
-├── proof-cache/        # SMT solver memos (speed up re-verification)
-└── expand/             # `verum expand` outputs (macro expansions)
+├── debug/                      # `verum build` output
+│   ├── my-project              # binary (or my-project.cog for libraries)
+│   └── deps/                   # per-cog object files
+├── release/                    # `verum build --release` output
+├── doc/                        # `verum doc` output (HTML docs)
+└── .verum_cache/
+    └── closure-hashes/         # `verum verify --closure-cache` incremental cache
 ```
 
-`target/` is safe to delete; it regenerates from scratch.
-`proof-cache/` is worth keeping — it holds cached SMT results that
-speed up subsequent verifications.
+`target/` is safe to delete; it regenerates from scratch. The default
+on-disk verification cache lives outside `target/` at
+`.verum/verify-cache` (configurable via `[verify].cache_dir`) — keeping
+it speeds up subsequent verifications.
 
 ## Ignore patterns
 

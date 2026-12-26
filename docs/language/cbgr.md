@@ -50,23 +50,25 @@ pointer for `dyn`), a 4-byte offset (for interior references), and a
 
 ## What a header looks like
 
-**`AllocationHeader` — 32 bytes, cache-line (32-byte) aligned, placed immediately before the object payload:**
+**`AllocationHeader` — 32 bytes, `@repr(C, align(32))`, placed immediately before the object payload (`core/mem/header.vr`):**
 
-| Offset | Size  | Field           | Purpose                              |
-|-------:|------:|-----------------|--------------------------------------|
-|      0 | `u32` | `size`          | payload size in bytes                |
-|      4 | `u32` | `align`         | payload alignment                    |
-|      8 | `u32` | `generation`    | bumped on free/revoke                |
-|     12 | `u16` | `epoch`         | scope epoch                          |
-|     14 | `u16` | `capabilities`  | capability bits                      |
-|     16 | `u32` | `type_id`       | runtime type identifier              |
-|     20 | `u32` | `flags`         | mark/pin/frozen bits                 |
-|     24 | `u64` | `reserved`      | reserved for future use              |
+| Offset | Type | Field | Purpose |
+|-------:|------|-------|---------|
+| 0 | `UInt32` | `size` | payload size in bytes (excluding header) |
+| 4 | `UInt16` | `alignment` | requested user alignment (validated ≤ 4096) |
+| 6 | `UInt16` | `base_offset` | header address − malloc base (front alignment slack) |
+| 8 | `UInt32` | `generation` | current generation counter (atomic; bumped on free/revoke) |
+| 12 | `UInt32` | `epoch_and_caps` | packed atomic word: `UInt16` epoch (offset 12, low 16 bits) + `UInt16` capabilities (offset 14, high 16 bits) |
+| 16 | `UInt32` | `type_id` | runtime type identifier |
+| 20 | `UInt32` | `flags` | allocation state flags |
+| 24 | `UInt32` | `ref_count` | atomic reference count (starts at 1) |
+| 28 | `UInt32` | `total` | full malloc extent (front slack + 32-byte header + user size) |
 
-`generation` (u32) and `epoch` (u16) are laid out so they fit into a
-single 64-bit atomic load on the fast path; freeing an object
-`Release`-increments that word, and every reader does an `Acquire`
-load before comparing. See **[architecture → CBGR internals](/docs/architecture/cbgr-internals#allocationheader)**
+`generation` (`UInt32` at offset 8) and `epoch_and_caps` (`UInt32` at
+offset 12) sit adjacent on an 8-byte boundary so they fit into a single
+64-bit `Acquire` atomic load on the hot path; freeing or revoking an
+object updates them with `Release`/`AcqRel` ordering. See
+**[architecture → CBGR internals](/docs/architecture/cbgr-internals#allocationheader)**
 for the exact bit layout.
 
 ## The check
@@ -81,12 +83,10 @@ fn deref(r: ThinRef<T>) -> &T {
 }
 ```
 
-Three loads, one compare, one conditional branch. On the
-`production_targets` bench (x86_64, release build) this measures
-**1.2–1.7 ns** — well under the ≤ 15 ns design target, which is stated
-in the project's own [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)
-(Three-Tier Reference Model). The mechanism itself is described in
-[Architecture → CBGR internals](../architecture/cbgr-internals.md).
+Three loads, one compare, one conditional branch — keeping Tier 0
+validation well within Verum's `< 15 ns` design budget (three-tier
+reference model). The mechanism itself is described in
+[Architecture → CBGR internals](/docs/architecture/cbgr-internals).
 
 In Tier 1 native AOT, runtime validation (`verum_cbgr_validate_ref`,
 `verum_cbgr_check`, `verum_cbgr_check_write`, `verum_cbgr_check_fat`) and
@@ -147,7 +147,8 @@ This is how `Database with [Read]` becomes a value at runtime — the
 `Database.write(...)` fails a capability check that is one AND plus
 one branch (~1 ns).
 
-At compile time the direction is checked, and both halves were checked with a control:
+At compile time, capability subtyping enforces monotonic attenuation in
+one direction only:
 
     a [ReadWrite] value where [Read] is required    accepted
     a [Read] value where [ReadWrite] is required    error<E411>
@@ -173,7 +174,7 @@ from an immutable borrow cannot bypass read-only protection.
 
 ## When the check is elided
 
-The compiler emits the full CBGR check (1.2–1.7 ns) for
+The compiler emits the full CBGR check (targeting `< 15 ns`) for
 `&T`. It emits **nothing** for `&checked T` — escape analysis
 (one of eleven compile-time analyses in `verum_cbgr`) has proved
 the check unnecessary. The proof is witnessed in the compilation
@@ -199,7 +200,7 @@ operate on a separate memory arena with statically checked accesses).
 
 ## Performance numbers
 
-Reported on an Apple M3 Max, release build with LTO:
+Representative cost profile on modern 64-bit hardware (release build with LTO):
 
 | Operation | Cycles | Nanoseconds |
 |-----------|--------|-------------|
@@ -217,8 +218,8 @@ already hot.
 
 Think of CBGR as **trading a small constant-factor overhead on every
 reference dereference for the complete elimination of an entire class
-of CVEs**. At 1.2–1.7 ns that is invisible in most code. For hot
-loops, escape
+of CVEs**. At a few nanoseconds per check that overhead is invisible in
+most code. For hot loops, escape
 analysis elides the check. For code where it cannot, you can be
 explicit about wanting `&checked T` and let the compiler tell you what
 needs refactoring.

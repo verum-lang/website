@@ -34,10 +34,10 @@ module evil.cog;
 
 In `core.architecture.types`, custom capabilities use
 `Capability.CustomCapability(Text)`, mirrored on the kernel side as
-`Capability::Custom { tag, schema }` with a `CapabilitySchema` record
+`verum_kernel::arch::Capability::Custom { tag, schema }` with a `CapabilitySchema` record
 (`description`, `transfers_privilege`, `subsumed_by`). At parse time,
 `@arch_module(...)` parses `Capability.Custom("admin")` (and any
-unrecognized capability expression) into `Capability::Custom` with
+unrecognized capability expression) into `verum_kernel::arch::Capability::Custom` with
 conservative schema defaults (`transfers_privilege: false`).
 
 **Why it would work without closure.** The kernel parser fills
@@ -361,9 +361,9 @@ built-in CHL variants (`ZfcTwoInacc`, `Cic`, `Mltt`, `Hott`, `Cubical`,
 `Eff`) — that is, `Foundation.CustomFoundation(...)` — when
 `declarations.anchoring` is `Maybe.None` (`Severity.Error` when
 `strict: true`, `Severity.Warning` when `strict: false`). Note that
-`arch_parse::parse_foundation` currently parses only the six built-in
+`verum_kernel::arch_parse::parse_foundation` currently parses only the six built-in
 CHL variants on `@arch_module(...)`; `AP-039` enforces the boundary
-whenever a `Foundation::Custom` shape enters kernel anti-pattern
+whenever a `verum_kernel::arch::Foundation::Custom` shape enters kernel anti-pattern
 checking.
 
 ## How new vectors get added

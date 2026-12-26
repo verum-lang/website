@@ -47,7 +47,7 @@ below gets you writing code quickly; subtleties are flagged with
 | `async fn f() -> T` | `async fn f() -> T` (same) |
 | `.await` | `.await` (same) |
 | `use std::collections::*;` | `mount core.collections.*;` |
-| `mod foo;` | `module foo;` |
+| `mod foo;` | `module foo;` (submodule; dotted `module a.b;` declares the current file's module path) |
 | `pub`, `pub(crate)`, `pub(super)` | `public` (`pub` is an accepted synonym), `public(cog)`, `public(super)` |
 | (no equivalent) | `public(in path)` — restrict to a named subtree |
 | (no equivalent) | `protected` — limited to the defining module by the access checker |
@@ -81,11 +81,11 @@ an escape hatch for a case CBGR cannot express. Use `&checked T` when
 you want the compiler to refuse code that would need a runtime check.
 
 **Three reference tiers.** `&T` is CBGR-checked (< 15 ns design budget,
-typically 1–2 ns per deref — a single cacheline-local generation+epoch
-compare). Escape analysis promotes most `&T` to `&checked T` (zero cost)
-at compile time. Use `&checked T` **explicitly** when you want the
-compiler to refuse code that would otherwise force a runtime check.
-`&unsafe T` is for FFI and primitives.
+typically low single-digit nanoseconds per deref — a single
+cacheline-local generation+epoch compare). Escape analysis promotes most
+`&T` to `&checked T` (zero cost) at compile time. Use `&checked T`
+**explicitly** when you want the compiler to refuse code that would
+otherwise force a runtime check. `&unsafe T` is for FFI and primitives.
 
 **No "fighting the borrow checker."** Most of what a Rust developer
 had to restructure for lifetimes, Verum accepts directly — at a small
@@ -145,10 +145,13 @@ type Ord is protocol extends Eq {
 ```
 
 **Coherence**: same "orphan rule" as Rust — at least one of the
-protocol or the type should belong to the cog providing the impl. One
-difference to know before you port: Verum *warns* on a violation where
-rustc errors, so an orphan impl that `cargo` refused will compile here.
-Treat the warning as an error you should resolve.
+protocol or the type should belong to the cog providing the impl.
+Overlapping implementations without `@specialize` are hard errors
+(`error<E405>`) under default `strict` coherence, whereas
+non-overlapping orphan implementations currently emit a `[coherence]`
+warning rather than failing compilation. Treat that warning as an error
+you should resolve (use a newtype wrapper when bridging foreign types
+and protocols).
 
 ---
 
@@ -223,7 +226,7 @@ See [metaprogramming](/docs/language/meta/overview).
 
 ## No-std / embedded
 
-`verum.toml`:
+`Verum.toml` (also accepts `verum.toml`):
 
 ```toml
 [language]
@@ -296,14 +299,14 @@ See [gradual verification](/docs/verification/gradual-verification).
 | `cargo test` | `verum test` (libtest-compatible flag set; see below) |
 | `cargo bench` | `verum bench` (time-budget sampling, baselines) |
 | `proptest!` macro | `@property fn(args)` attribute — built-in, no crate |
-| `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
+| `cargo-llvm-cov` | `verum test --coverage` (instruments function counters; disk/`llvm-cov` export not yet implemented) |
 | `cargo check` | `verum check` |
 | `cargo doc` | `verum doc` |
 | `cargo fmt` | `verum fmt` |
 | `cargo clippy` | `verum lint` |
 | `cargo publish` | `verum package publish` |
-| `Cargo.toml` | `verum.toml` |
-| `Cargo.lock` | `Verum.lock` |
+| `Cargo.toml` | `Verum.toml` (also accepts `verum.toml`) |
+| `Cargo.lock` | `Verum.lock` (also accepts `verum.lock`) |
 | `rustup` | not needed — `verum` is a single self-contained binary |
 
 ---
@@ -311,8 +314,10 @@ See [gradual verification](/docs/verification/gradual-verification).
 ## Testing
 
 Verum's testing surface is built into the `verum` binary — no
-separate `proptest`, `criterion`, `insta`, or `cargo-llvm-cov` crates
-to install. The mental mapping is roughly libtest-shaped, with
+separate `proptest`, `criterion`, or `insta` crates to install
+(`verum test --coverage` also adds basic function-counter
+instrumentation, though disk/`llvm-cov` export is not yet
+implemented). The mental mapping is roughly libtest-shaped, with
 property testing native:
 
 ```rust
@@ -397,7 +402,7 @@ mirrors the test-driven development loop a Rust dev would expect.
 ## See also
 
 - **[Language tour](/docs/getting-started/tour)** — 10-minute crash course.
-- **[Philosophy](/docs/foundations/principles)** — why Verum made
+- **[Engineering Principles](/docs/foundations/principles)** — why Verum made
   different design choices.
 - **[Verification spectrum](/docs/verification/gradual-verification)**
   — the feature Rust doesn't have.

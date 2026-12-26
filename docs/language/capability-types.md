@@ -147,7 +147,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -178,32 +178,40 @@ demand. The common pattern:
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 A `Mutation` cannot accept a `DatabaseReadOnly` — the protocol bound
 forbids it.
 
-## Capability assertion at call sites
+## Capability checks at boundaries {#capability-assertion-at-call-sites}
 
-For cross-boundary APIs (FFI, untyped context boundaries), the
-**`assert_capability`** intrinsic performs a one-time runtime check
-and narrows the type:
+Inside normal Verum code, capability checking is purely static — function
+parameter types (`db: Database with [Read, Write]`) enforce attenuation at
+compile time without any runtime macro or cast.
+
+At untyped boundaries (such as FFI handles or external descriptors), wrap the
+boundary in a checked constructor that validates permissions and returns a
+`Result` carrying the narrowed capability type:
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // panics if missing
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-Inside normal Verum code this escape hatch is rarely needed — the
-static subtype relation carries capabilities through.
+Once constructed, the static subtype relation carries the capability set
+through every downstream call automatically.
 
 ## Relationship with `&T`, `&mut T`, and tiers
 

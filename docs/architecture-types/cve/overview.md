@@ -321,7 +321,7 @@ maturity criteria govern. Compatibility, not concession.
 | **`TraditionTransmitting`** | The artefact's identity is in multi-generational reproduction. | CVE captures the transmission lineage's articulable invariants. |
 
 The Verum-side `CognitiveSubstrate` enum
-(`core/architecture/types.vr::CognitiveSubstrate`) exposes all
+(`core.architecture.types.CognitiveSubstrate`) exposes all
 four. In strict-mode `[T]` cogs, omitting an explicit substrate
 declaration triggers
 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038):
@@ -415,7 +415,7 @@ CHL is the eponym, **not** the only valid anchoring. CVE applies
 in two regimes: **methodological CVE** (before formal anchoring in
 a domain) and **anchored-formal CVE** (after). A `[T]` Theorem cog
 under a non-CHL foundation (`CustomFoundation`) without a declared
-`FormalAnchoring` (`core/architecture/types.vr::FormalAnchoring`)
+`FormalAnchoring` (`core.architecture.types.FormalAnchoring`)
 triggers [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
 (`Error` in strict mode, `Warning` otherwise; predicate
 `check_anchoring_overextension` in

@@ -107,15 +107,15 @@ Implementations can themselves be generic over bounds:
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -174,20 +174,20 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 ```
 
 Four clause forms stack on one function — two under `where`
-(bounds / meta) and two as bare keywords on their own signature
-lines (contract clauses):
+(bounds / meta) and two contract clauses (bare keywords, plus
+`where ensures` for postconditions):
 
 - `where T: Bound` — generic constraints (after the `where` keyword).
 - `where meta <expr>` — compile-time predicates on generics.
-- `requires <expr>` — runtime precondition. Bare, on its own
-  signature line; repeat the keyword for multiple preconditions
-  (no comma-joining).
-- `ensures <expr>` — runtime postcondition. Bare; one keyword per
-  clause (no comma-joining).
+- `requires <expr>` — precondition clause. Bare, on its own signature
+  line; multiple predicates may be comma-separated (`requires a, b`) or
+  written by repeating the `requires` keyword.
+- `ensures <expr>` — postcondition clause. Bare (`ensures p, q` or
+  repeated `ensures` clauses), or written with `where ensures <expr>`
+  (comma-separated `ensures` items).
 
-`where requires` / `where ensures` forms that combine a `where`
-prefix with the contract keyword do **not** parse today — use the
-bare forms.
+`where requires` does **not** parse — always write preconditions with
+the bare `requires` keyword.
 
 See [language/functions](/docs/language/functions#contracts) and
 [verification → contracts](/docs/verification/contracts) for the
@@ -368,7 +368,9 @@ they don't know the concrete type. Three related but distinct things:
 - A plain generic bound, `<T: P>` (parameter position) — the caller
   chooses the concrete type; the function is monomorphised per type,
   same as [Static vs dynamic dispatch](/docs/language/protocols#static-vs-dynamic-dispatch).
-  Verum has no `impl Trait`-in-argument-position sugar for this.
+  Explicit `<T: P>` parameters are the idiomatic style, while the
+  grammar also accepts static protocol types written `implement P`
+  (or the contextual alias `impl P`).
 - `dyn T` — runtime polymorphism via vtable; less efficient but
   heterogeneous collections work.
 
@@ -385,9 +387,9 @@ See [language/types](/docs/language/types#existential-opaque-types).
 Compute types from types at compile time:
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 The right side is a type expression using the parameters; there's

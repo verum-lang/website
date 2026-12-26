@@ -103,7 +103,7 @@ cancellation support or insert a join-error layer. See
 for the distinction, especially when `T` is itself a `Result`.
 
 **Known limitation:** awaiting the same handle twice
-was accepted. Do not rely on the checker to enforce a single-consumer
+is currently accepted. Do not rely on the checker to enforce a single-consumer
 handle discipline. Consume handles by value when collecting task results.
 
 ### Context forwarding
@@ -419,8 +419,11 @@ CLI flags. The proposed runtime profiles are described in
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

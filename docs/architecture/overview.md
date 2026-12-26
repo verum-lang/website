@@ -22,7 +22,7 @@ Tier 0 (VBC interpreter) and Tier 1 (LLVM AOT native compiler). CBGR
 tiers are the three reference kinds — `&T` (checked at run time),
 `&checked T` and `&unsafe T` (zero dereference-check overhead under
 AOT) — and they are what `CbgrTier::Tier0/1/2` in `verum_vbc` names.
-The compiler is a 42-member Rust workspace organised into five layers,
+The compiler is a 43-member Rust workspace organised into five layers,
 plus a thin Layer 1.5 of shared protocol-type definitions to break what
 would otherwise be a circular dependency between the type system and
 the SMT backend.
@@ -132,6 +132,8 @@ The table highlights the primary components. Supporting crates include:
 - the seven in-tree LLVM / MLIR binding crates under `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — the project does not use `inkwell` or `melior`;
+- two internal SMT solver binding crates (`cvc5-sys`, `z3-src`)
+  behind `verum_smt`;
 - the five runner crates under `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
@@ -215,7 +217,12 @@ verifier and advanced optimisation passes. Full phase detail:
 - MLIR GPU AOT path (`verum.tensor` → `linalg` → `gpu` → PTX / HSACO /
   SPIR-V / Metal) triggered by `@device(gpu)`.
 - Proof-carrying VBC archives with `verum-native/1` dual substitution +
-  NbE replay (`verum_proof`) and Coq / Lean / Isabelle / Agda export.
+  NbE replay (`verum_proof`). `verum export` supports `typed-ir` and
+  `owl2-fs` and refuses external proof-assistant theorem export
+  fail-closed (exit code `106`), while `verum audit --kernel-soundness`
+  and `--external-prover-replay` export the abstract 38-rule
+  kernel-soundness schema catalogue for Lean, Coq, Isabelle (structural
+  fragment), and Agda (inventory).
 - Autodiff (VJP) generation for `@differentiable` functions.
 - Coinductive types with productivity analysis.
 
@@ -323,8 +330,10 @@ function signature:
 - **Context System (runtime dependency injection)** — declared with
   `context`, installed with `provide`, and requested via
   `using [Logger, Database, ...]`. Standard-library contexts in
-  `core/context/standard.vr` (`Logger`, `Database`, `Clock`, `Metrics`,
-  `RateLimiter`) and user-defined contexts are never ambient; a call
+  `core/context/standard.vr` (`Logger`, `Database`, `Auth`, `Config`,
+  `Cache`, `Metrics`, `Tracer`, `Clock`, `FileSystem`, plus the
+  re-exported `Random` from `core/context/random.vr`) and user-defined
+  contexts are never ambient; a call
   site sees every required runtime dependency in the signature.
 - **Computational Properties (compile-time side-effect tracking)** —
   `Pure`, `IO`, `Async`, `Fallible`, and `Mutates` are tracked at
@@ -474,5 +483,5 @@ implementations.
   — fingerprinting and cache strategy.
 - **[Execution environment (θ+)](/docs/architecture/execution-environment)**
   — per-task unified memory / capabilities / recovery / concurrency.
-- **[Crate map](/docs/architecture/crate-map)** — all 42 workspace
+- **[Crate map](/docs/architecture/crate-map)** — all 43 workspace
   crates with key files and build order.

@@ -185,7 +185,7 @@ implicitly available context declarations. See
 Parameter patterns, not just names:
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -445,7 +445,9 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Multiple preconditions comma-join on a single `requires` line.
+Multiple preconditions can be comma-separated on a single `requires`
+clause or conjoined by repeating the `requires` keyword on separate
+lines.
 
 ### `ensures` — postconditions
 
@@ -458,12 +460,12 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Each `ensures` keyword takes one boolean expression; multiple
-clauses are conjoined by repeating the keyword. `result` refers
-to the return value. See
-**[verification → contracts](/docs/verification/contracts)** for
-the two-gotchas summary (no `where requires`; one `ensures` per
-clause).
+Multiple postconditions may be written either comma-separated on a
+single `ensures` clause or by repeating the `ensures` keyword; `where
+ensures <expr>` is also accepted for postconditions (`where requires`
+does not parse). `result` refers to the return value. See
+**[verification → contracts](/docs/verification/contracts)** for the
+full clause grammar.
 
 ### `old(expr)` in postconditions
 
@@ -474,7 +476,7 @@ for "delta" contracts:
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -534,7 +536,10 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 
 - `?` propagates a `Result.Err` or `Maybe.None` through the callable's
   return conversion or its local `try` handler.
-- `throw E` constructs and propagates an error, valid only when `throws(...)` is declared.
+- `throw E` constructs and propagates an error. Outside a `try ... recover`
+  block, using `throw` in a function without a matching `throws(...)`
+  clause emits a compiler warning (declare `throws(...)` on the signature
+  or handle the error in `try ... recover`).
 
 ## Closures
 
@@ -693,5 +698,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

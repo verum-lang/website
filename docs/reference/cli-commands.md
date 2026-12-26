@@ -13,11 +13,25 @@ Complete `verum` command reference. For a usage-first overview, see
 
 ### `verum new <name>`
 
-Create a new project.
+Create a new Verum project.
 
-### `verum init [path]`
+Flags:
+- `-p, --profile <application|systems|research>` — language profile controlling available features.
+- `-t, --template <binary|library|web-api|cli-app>` — project template to scaffold (default `binary`).
+- `--lib` — create a library project (shorthand for `--template library`).
+- `--vcs <git|none>` — version control system to initialise (default `git`).
+- `--path <DIR>` — create the project at a custom directory instead of `./<name>`.
 
-Initialise an existing directory.
+### `verum init --profile <PROFILE>`
+
+Initialise a Verum project in the current directory.
+
+Flags:
+- `-p, --profile <application|systems|research>` (required) — language profile controlling available features.
+- `-t, --template <binary|library|web-api|cli-app>` — project template to scaffold (default `binary`).
+- `--lib` — create a library project (shorthand for `--template library`).
+- `--force` — overwrite an existing `verum.toml`.
+- `--name <NAME>` — override project name (default: current directory name).
 
 ### `verum deps add <name>`
 
@@ -242,6 +256,10 @@ Flags (extending the existing `--fix` / `--deny-warnings`):
   also via `VERUM_LINT_PROFILE` env var.
 - `--explain <RULE>` — print the rule's documentation, examples of
   violations, and the recommended fix.
+- `--open` — open the rule's online documentation page in the system
+  browser (requires `--explain <RULE>`).
+- `--inspect` — inspect saved workspace sources and emit a revision-bound
+  JSON report with reviewed edits (mutually exclusive with standard lint flags).
 - `--list-rules` — every known rule + its category and default
   severity.
 - `--validate-config` — run only the config-loader's validator;
@@ -250,11 +268,8 @@ Flags (extending the existing `--fix` / `--deny-warnings`):
   (`HEAD~1`, `origin/main`, `abc123`, …).
 - `--severity <LEVEL>` — report at this level or higher
   (`error | warn | info | hint`).
-- `--format <FMT>` — `pretty` (default) | `json` | `sarif` |
-  `github-actions` | `tap`.
-- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — single-rule
-  override (deny / warn / allow / forbid). Same convention as the
-  build-time flags.
+- `--format <FMT>` — `pretty` (default) | `human` | `json` | `sarif` |
+  `github-actions` (`gha`) | `tap`.
 - `--watch` — re-lint on file changes. Initial scan runs, then
   the watcher debounces FS events (300 ms) and re-runs the
   pipeline. Banner lines (`Watching for changes`, `change detected`)
@@ -278,9 +293,16 @@ Flags (extending the existing `--fix` / `--deny-warnings`):
   identical to `--deny-warnings`).
 - `--new-only-since <GIT_REF>` — like `--since`, but additionally
   filters out issues that were also present at `<GIT_REF>` —
-  surfaces only issues introduced by the current branch.
-- `--list-groups` — list every preset / group (`verum.strict`,
-  `verum.pedantic`, etc.) and the rules each contains.
+  surfaces only issues introduced by the current branch (mutually
+  exclusive with `--since`).
+- `--list-groups` — list every lint group (`verum::correctness`,
+  `verum::strict`, `verum::pedantic`, `verum::nursery`,
+  `verum::deprecated`) and the rules each contains.
+
+Per-rule severity overrides for `verum lint` are configured in
+`[lint.severity]` in `verum.toml` or with in-source `@allow` / `@warn` /
+`@deny` attributes; the `-D` / `-W` / `-A` / `-F` flags apply to
+`verum build` compiler lints rather than `verum lint`.
 
 #### Output ordering with `--format json`
 

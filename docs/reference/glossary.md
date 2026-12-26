@@ -26,24 +26,31 @@ as `@derive(Clone)` or `@verify(formal)`.
 
 ## C
 
-**Capability** — (1) In the context system, a typed effect like
-`Database` or `Logger`. (2) In CBGR, one of eight bits indicating a
-reference's allowed operations (`READ`, `WRITE`, `EXECUTE`,
+**Capability** — (1) In the context system, a declared runtime dependency or
+permission (such as `Database` or `Database with [Read]`) provided via
+`provide` and requested via `using [...]`. (2) In CBGR, one of eight bits
+indicating a reference's allowed operations (`READ`, `WRITE`, `EXECUTE`,
 `DELEGATE`, `REVOKE`, `BORROWED`, `MUTABLE`, `NO_ESCAPE`), subject to
 monotonic attenuation.
 
 **CBGR** — Capability-Based Generational References. Verum's default
-memory safety mechanism: 1.2–1.7 ns runtime check per deref
-(≤ 15 ns design target).
+memory safety mechanism, targeting `< 15 ns` runtime check overhead per
+dereference.
 
 **Cog** — A Verum package. Distributable archive containing VBC,
 metadata, and optional proof certificates.
 
-**Context** — A typed capability requested via `using [...]` and
-provided via `provide`. Replaces globals / thread-locals.
+**Computational property** — A compile-time side-effect classification
+inferred by the type checker (`Pure`, `IO`, `Async`, `Fallible`, `Mutates`,
+`Divergent`) with zero runtime overhead. Distinct from runtime contexts
+(`using [...]`); Verum does not have algebraic effects.
 
-**Contract** — A function specification: `where requires`, `where
-ensures`, loop `invariant`, `decreases`.
+**Context** — A declared runtime dependency interface requested via
+`using [...]` and provided via `provide`. Replaces globals and
+thread-locals.
+
+**Contract** — A function or loop specification: `requires`, `ensures`
+(or `where ensures`), loop `invariant`, and `decreases`.
 
 **Cubical** — Cubical type theory. Verum's foundation for path types
 and higher-inductive types with computational univalence.
@@ -72,10 +79,10 @@ instant startup) or AOT (VBC lowered through LLVM for CPU, or
 MLIR for `@device(gpu)` code). Verum does not have a JIT tier.
 See **[Runtime tiers](/docs/architecture/runtime-tiers)**.
 
-**Execution tier** — The CBGR safety tier attached to each
-reference: `Tier0_Full` (≤ 15 ns design target; 1.2–1.7 ns),
-`Tier1_Epoch` (1.2–1.7 ns), `Tier2_Gen` (< Tier1_Epoch),
-`Tier3_Unchecked` (0 ns). Independent of execution mode.
+**Execution tier** — One of Verum's two compilation and execution tiers:
+**Tier 0** (direct VBC bytecode interpreter) and **Tier 1** (LLVM AOT
+native binary compilation). Independent of reference tier. See
+**[Runtime tiers](/docs/architecture/runtime-tiers)**.
 
 ## F
 
@@ -120,15 +127,7 @@ Stronger than affine.
 
 ## M
 
-**Theory interop** — `core.theory_interop`, the research-facing
-stdlib module that organises formally-represented theories as
-objects in an ∞-topos, translates between them via Kan
-extensions, and audits coherence via descent conditions.
-
 **Meta function** — `meta fn` — a function that runs at compile time.
-
-**MIR** — Mid-level IR used during optimisation phases, between AST
-and VBC.
 
 **Module** — A `.vr` file or a directory with `mod.vr`. Imported with
 `mount`.
@@ -156,9 +155,16 @@ in type `A`, treated as data that can be transported.
 the same obligation and cross-validating.
 
 **Protocol** — Verum's name for what other languages call a trait
-or interface. Declared as `type P is protocol { ... }`.
+or interface. Declared as `type P is protocol { ... };`.
 
 ## R
+
+**Reference tier** — One of Verum's three CBGR reference-safety tiers:
+**Tier 0** (`&T` / `&mut T`, default managed CBGR reference with `< 15 ns`
+validation target), **Tier 1** (`&checked T` / `&checked mut T`,
+compiler-proven escape-safe reference with `0 ns` runtime check), and
+**Tier 2** (`&unsafe T` / `&unsafe mut T`, unchecked reference with `0 ns`
+overhead requiring a manual safety proof). Independent of execution tier.
 
 **Refinement type** — A type plus a predicate that every value must
 satisfy: `Int { self > 0 }`.
@@ -187,6 +193,11 @@ solver adapters behind the capability router.
 a `JoinHandle`.
 
 **Theorem** — A proved statement declared with the `theorem` keyword.
+
+**Theory interop** — `core.theory_interop`, the research-facing
+stdlib module that organises formally-represented theories as
+objects in an ∞-topos, translates between them via Kan
+extensions, and audits coherence via descent conditions.
 
 **ThinRef** — 16-byte reference for sized types.
 

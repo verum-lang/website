@@ -187,7 +187,7 @@ When `AllocationHeader.increment_generation` reaches `GEN_MAX`, it:
    panicking on `UInt16` overflow at `0xFFFF` rather than silently
    wrapping and creating ABA aliasing).
 2. Resets `generation` back to `GEN_INITIAL` via CAS.
-3. Notifies the global epoch manager (`core/mem/epoch.vr::notify_generation_wraparound`).
+3. Notifies the global epoch manager (`core.mem.epoch.notify_generation_wraparound` in `core/mem/epoch.vr`).
 
 Any stale reference carrying the previous epoch fails validation on
 its next dereference even if the 32-bit generation counter reaches the

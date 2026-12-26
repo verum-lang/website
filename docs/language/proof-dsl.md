@@ -213,18 +213,23 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` is not a meta-function the compiler knows"}
+:::warning{title="`@llm_oracle` is not a registered compiler meta-function"}
 
-The name is declared nowhere in the compiler, so the call
-above draws
+Every `@name(...)` in expression position is checked against the single
+`verum_ast::meta_fn::REGISTRY` authority before type inference. Because
+`@llm_oracle` is neither a registered compiler meta-function nor a `meta`
+declaration in scope, calling it in checked code is refused outright with
 
-    warning<E0410>: unknown meta-function `@llm_oracle`
+    error<E0410>: unknown meta-function `@llm_oracle`
 
-and the expression takes the type `Unit` — which will not unify with
-`Giry<Prop>`, so the example stops at the type check. The standard library
-calls it too, in `core/math/tactics.vr`, behind a `@cfg(feature =
-"llm_oracle")` gate that is off by default. Read the block as the intended
-shape of an oracle tactic, not as one that runs.
+rather than typed as `Unit` or lowered to `nil` (calls to an unexpanded
+local `meta` declaration are similarly refused with `error<E0441>`).
+Inside a `tactic` body, type checking does not enter the body (as noted
+above), so only the parser's `E0410` warning applies there. The standard
+library references `@llm_oracle` in `core/math/tactics.vr` behind a
+`@cfg(feature = "llm_oracle")` gate that is off by default. Read the
+block above as the intended shape of an oracle tactic rather than
+runnable code.
 :::
 
 See **[reference/tactics — User-defined tactics](/docs/reference/tactics#user-defined-tactics)**
@@ -284,9 +289,11 @@ A proof term — an explicit expression of the proposition's type. Used
 when you already have a constructive witness.
 
 ```verum
-theorem refl<T>(x: T) -> Path<T>(x, x)
+mount core.math.hott.{HottPath, refl};
+
+theorem eq_refl<T>(x: T) -> HottPath<T>(x, x)
 {
-    proof = path_refl(x)
+    proof = refl(x)
 }
 ```
 

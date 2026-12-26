@@ -19,7 +19,7 @@ ATS-V splits its implementation across two sides:
   discharges architectural invariants through intrinsics.
 
 Both sides must agree. The parser accepts the variant string
-`"Check"` to build `Tier::Check`; if the Verum-side type were
+`"Check"` to build `verum_kernel::arch::Tier::Check`; if the Verum-side type were
 named `Tier.TierCheck`, no cog could produce a parseable
 declaration. The cross-side pin test suite eliminates this
 category of silent drift.
@@ -104,6 +104,14 @@ and `crates/verum_kernel/src/arch*.rs` modules.
 | `CorpusInvariant` | `core.architecture.corpus.CorpusInvariant` | `verum_kernel::arch_corpus::CorpusInvariant` | 4 |
 | `CorpusViolation` | `core.architecture.corpus.CorpusViolation` | `verum_kernel::arch_corpus::CorpusViolation` | record |
 | `CorpusReport` | `core.architecture.corpus.CorpusReport` | `verum_kernel::arch_corpus::CorpusReport` | record |
+
+For attribute parsing, `core.architecture.parse.ArchParseError` mirrors
+the 5 canonical Verum error variants (`UnknownField`, `InvalidValue`,
+`MissingRequired`, `UnknownVariant`, `NotAnArchModuleAttribute`) and
+implements `Display`, `Debug`, `PartialEq`, and `Eq`, while
+`verum_kernel::arch_parse::ArchParseError` adds a 6th kernel-only
+`DuplicateDeclaration` variant for repeated declarations or fields with
+no implicit override precedence.
 
 ### 1.6 Helper-function alignment
 
@@ -190,7 +198,7 @@ a diagnostic naming the missing or mismatched element.
 Comments asserting "cross-side alignment is pinned" without an
 executable test create a *lying invariant*: the Verum-side
 declaration can diverge silently from the kernel parser (for
-example, declaring `| TierCheck` when `arch_parse::parse_tier`
+example, declaring `| TierCheck` when `verum_kernel::arch_parse::parse_tier`
 only accepts `"Check"`). `pin_tier_variants_aligned` explicitly
 asserts both that `| Check` is present and that `| TierCheck` is
 absent, turning the alignment rule into a build-enforced check
@@ -289,14 +297,16 @@ must carry an `@arch_module(...)` self-attestation declaration.
 
 ### `pin_universal_arch_module_coverage_in_core`
 
-Every `.vr` file recursively under `core/` (excluding `target/`)
-that parses with a `module core...;` header must carry valid
-module-boundary `@arch_module(...)` metadata accepted by
-`verum_fast_parser::FastParser` and
-`verum_kernel::arch_parse::declared_arch_shape_of_module`. This
-asserts declaration coverage (not proof coverage or module
-conformance) and pins a sanity floor of at least 1500 annotated
-cogs against accidental directory deletion. Files without a
+The `core/` standard library maintains **100% `@arch_module` coverage**
+across all module-bearing `.vr` files: every `.vr` file recursively
+under `core/` (excluding `target/`) that parses with a `module core...;`
+header must carry valid module-boundary `@arch_module(...)` metadata
+accepted by `verum_fast_parser::FastParser` and
+`verum_kernel::arch_parse::declared_arch_shape_of_module`. This asserts
+complete declaration coverage with zero unannotated module-bearing
+files (not proof coverage or module conformance), backed by the
+regression sanity floor in `k_arch_v_alignment.rs` (at least 1500
+annotated cogs) against accidental directory deletion. Files without a
 `module core...;` header are skipped automatically.
 
 ### `pin_counterfactual_helpers_present` / `pin_adjunction_helpers_present` / `pin_yoneda_helpers_present`
@@ -461,7 +471,7 @@ across ten paired modules:
 | `anti_patterns.vr` ↔ `arch_anti_pattern.rs` | 4 | `AntiPatternCode`, `Severity`, `AntiPatternViolation`, `DiagnosticContext` |
 | `corpus.vr` ↔ `arch_corpus.rs` | 3 | `CorpusInvariant`, `CorpusViolation`, `CorpusReport` |
 | `composition.vr` ↔ `arch_composition.rs` | 1 | `CompositionResult` |
-| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` |
+| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` (5 Verum variants implementing `Display`, `Debug`, `PartialEq`, `Eq`; kernel adds 6th `DuplicateDeclaration` variant) |
 | `phase.vr` ↔ `arch_phase.rs` | 4 | `ModuleArchResult`, `ArchPhaseReport`, `CompositionStep`, `CompositionVerificationReport` |
 | `mtac.vr` ↔ `arch_mtac.rs` | 11 | `TimePoint`, `DecisionOption`, `Decision`, `Observer`, `ArchProposition`, `ModalAssertion`, `ComplexityClass`, `Reversibility`, `ArchEvolution`, `CounterfactualPair`, `AdjunctionWitness` |
 | `counterfactual.vr` ↔ `arch_counterfactual.rs` | 6 | `ArchMetric`, `MetricValue`, `InvariantStatus`, `MetricComparison`, `InvariantEvaluation`, `CounterfactualReport` |

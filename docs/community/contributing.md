@@ -66,12 +66,14 @@ Prerequisites:
 - **Rust toolchain**: pinned by `rust-toolchain.toml` (Rust edition 2024; `rustup` auto-installs the pinned nightly channel when you run `cargo`).
 - **LLVM 23.1.8**: built locally under `llvm/install/` via `./llvm/build.sh` (`verum_llvm_sys` and `verum_codegen` link against it).
 - The default build compiles Z3 5.5.0 from `vendor/z3`. The optional cvc5 backend uses cvc5 1.5.0.
-- **Host OS**: macOS or Linux.
+- **Host OS**: macOS or Linux natively; Windows is supported via MSVC or WSL2.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
 git submodule update --init --depth 1 -- vendor/z3
+# Optional: if working on the cvc5 backend, also initialize its submodule:
+# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
 ./llvm/build.sh                  # builds local LLVM 23.1.8 under llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
@@ -158,8 +160,11 @@ verification gates.
 - **`verum fmt`** before committing.
 - **`verum lint --deny-warnings`** must pass.
 - **Refinement types** wherever the invariant is load-bearing.
-- **`@verify(static)`** is the default; graduate to `@verify(formal)` for
-  safety-critical functions.
+- **Verification annotations**: project profiles default to `runtime`
+  (`application` and `systems`) or `formal` / `certified` (`research`),
+  and `[verify].default_strategy` defaults to `"formal"`; annotate
+  safety-critical stdlib functions explicitly with `@verify(formal)`
+  (or higher).
 
 ### Commit messages
 

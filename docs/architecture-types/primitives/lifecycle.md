@@ -161,7 +161,7 @@ fully-closed CVE triple triggers
 severity in `verum_kernel::arch_anti_pattern` **regardless of the
 `strict` flag** (AT-2 closure `check_theorem_cve_required_v`). Because
 `CveIncomplete` is classified as an unmet obligation
-(`AntiPatternCode::is_unmet_obligation()`), ordinary compilation
+(`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`), ordinary compilation
 surfaces it as a warning carrying `ATS-V-AP-010` so proof debt does not
 cascade across dependents, while `verum arch check --strict` and
 `verum audit` treat it as a failing error (and `strict: true` requires
@@ -389,7 +389,7 @@ checks in `verum_kernel::arch_anti_pattern` and `verum_kernel::arch_parse`:
 |-------|--------------|---------------|
 | Citing cog has strictly higher rank than cited cog | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) (`ATS-V-AP-009`) | direct citation |
 | Transitive chain (`depth ≥ 2`) reaches a lower-rank cog | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | transitive peer walk |
-| `Lifecycle.Theorem(...)` without complete CVE closure (or `strict: true` missing CVE axes) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError::MissingRequired` | declaration / arch-check |
+| `Lifecycle.Theorem(...)` without complete CVE closure (or `strict: true` missing CVE axes) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | declaration / arch-check |
 | Active cog cites a `[✗]` `Retracted` cog | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | direct citation |
 | `[H]` `Hypothesis` without `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | declaration site |
 | `[I]` `Interpretation` in `strict: true` or mature corpus | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | declaration site |

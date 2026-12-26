@@ -84,11 +84,13 @@ fn experimental(x: Int) -> Int
 - Refinement typing where the predicate is SMT-native and decidable.
 - No solver runs for non-trivial obligations — those become runtime
   checks.
-- Cost: compile-time only; the default for *unannotated* code.
+- Cost: compile-time only; opt into it via `@verify(static)`,
+  `[verify].default_strategy = "static"`, or `verification = "static"`
+  in a build profile.
 - Use: everywhere the compiler's static checks suffice.
 
 ```verum
-// Implicit @verify(static) for any fn without @verify annotation:
+@verify(static)
 fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
     a / b                // no division-by-zero check needed
 }
@@ -99,8 +101,9 @@ fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
 **Intent**: "prove every obligation with the SMT engine".
 
 - All SMT-dischargeable goals are sent to the solver.
-- The solver runs with the default timeout (500 ms per obligation by
-  default; configurable per-build).
+- The solver runs with the configured timeout (`[verify].solver_timeout_ms`
+  defaults to 10 000 ms in `verum.toml`; `verum verify --timeout`
+  defaults to 120 s on the CLI).
 - Unsatisfiable goals become compile errors with a counter-example.
 - Cost: 10 ms – 10 s per obligation.
 - Use: business logic, domain invariants, critical functions in
@@ -138,9 +141,10 @@ Historically an alias of `formal`; today a **distinct** strategy:
 **Intent**: "prove as much as we can quickly; degrade the rest to
 runtime".
 
-- SMT with a tight timeout (default 100 ms per obligation).
+- SMT with a tight timeout (`0.3×` the base `[verify].solver_timeout_ms`).
 - Obligations that time out are silently demoted to runtime checks.
-- The compiler records which ones demoted (see `verum verify --report`).
+- The compiler records verification timings and cost breakdowns (see
+  `verum verify --profile --show-cost`).
 - Cost: 3× quicker than `formal` on compilation; zero extra runtime
   cost for proved obligations, small cost for demoted ones.
 - Use: iterative development loops, CI on branches, low-critical
@@ -227,9 +231,10 @@ attached at `@enact(epsilon = ...)`):
   the ε-side is discharged through the *symbolic* ε-claim; no runtime
   monitor. Polynomial; CI budget ≤ 60 s (ν = ω·2 + 3).
 - **`coherent_runtime`** — α-side `certified`, ε-side checked at
-  runtime through the monitor wired by
-  `core.action.coherence_monitor`. Trace-bounded; CI budget ≤ 5 min
-  (ν = ω·2 + 4).
+  runtime through the runtime ε-monitor layer (note that
+  `verum audit --coherent` currently reports a pending status while
+  the full coherent-rule kernel verification is completed).
+  Trace-bounded; CI budget ≤ 5 min (ν = ω·2 + 4).
 - **`coherent`** — the strict form: **both** the α-articulation and
   the ε-coordinate are discharged at compile time and the kernel
   re-checks both certificates. Single-exponential; CI budget ≤ 30 min
@@ -273,17 +278,20 @@ and using `formal` unless the function is genuinely mechanical.
 
 ## Default without a `@verify` annotation
 
-An unannotated function runs at **`static`** by default. You get
-dataflow, CBGR, and refinement typing for free; you *don't* get
-SMT-discharged `ensures` clauses until you opt in.
+Unannotated functions follow the active project profile and manifest
+defaults: the `application` and `systems` profiles default to
+**`runtime`** in both `dev` and `release`, while the `research` profile
+defaults to **`formal`** (`dev` / `test`) and **`certified`**
+(`release`). Separately, `[verify].default_strategy` in `verum.toml`
+defaults to **`"formal"`** (with `solver_timeout_ms = 10000`).
 
-To change the project-wide default:
+To configure the project-wide verification defaults explicitly:
 
 ```toml
 # verum.toml
 [verify]
 default_strategy = "formal"
-default_timeout_ms = 500
+solver_timeout_ms = 10000
 ```
 
 ## A realistic mixture
@@ -302,7 +310,7 @@ public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
-// Ordinary code — static by default
+// Ordinary code — follows the active profile default
 public fn format_duration(d: Duration) -> Text { ... }
 
 // Prototype code; refine later
@@ -319,9 +327,10 @@ deserve `certified`?".
 Promotion is **mechanical**:
 
 1. Start at `runtime`. Write assertions. Test.
-2. Inspect `verum verify --report` — it shows which runtime
-   assertions would be dischargeable statically.
-3. Annotate those with refinement types or `ensures` clauses.
+2. Inspect `verum verify --profile --show-cost` (or
+   `verum verify --ladder`) — it reports per-function timing, cost
+   breakdowns, and strategy verdicts.
+3. Annotate hot invariants with refinement types or `ensures` clauses.
 4. Upgrade to `@verify(formal)`; the compiler emits SMT obligations.
 5. For the critical slice, escalate to `@verify(thorough)` or
    `@verify(certified)`.
@@ -363,8 +372,8 @@ Gradual is also not a **continuity** of trust: a `runtime` function
 is not partially-trusted by a `formal` caller. The caller's own
 `formal` annotation means "prove your obligations"; if some come from
 a `runtime` callee, the solver will see them as axioms — which is
-clearly marked in the proof output and in the `.verum-cert`
-certificate.
+clearly marked in the proof output and in any elaborated `.vproof`
+certificate (re-checked via `verum check-proof`).
 
 ## Interaction with `@verify` strategies across call boundaries
 
@@ -382,11 +391,14 @@ but their signatures feed the core's proofs.
 
 ## Tooling
 
-- **`verum check`** — run the verifier at the current strategy.
-- **`verum check --strategy formal`** — temporarily upgrade all
-  unannotated functions.
-- **`verum verify --report`** — print per-function verification
-  status, solver times, and upgrade suggestions.
+- **`verum check`** — type-check and run static checks under the active
+  configuration.
+- **`verum check -Z verify.default_strategy=formal`** (or
+  **`verum build --verify formal`**) — temporarily override the default
+  verification strategy from the CLI.
+- **`verum verify --profile` / `--show-cost` / `--ladder`** — report
+  per-function verification times, cost breakdowns, and 13-strategy
+  ladder verdicts (pass `--export <PATH>` to save JSON).
 - **[Native proof replay](/docs/tooling/native-proof-replay)** — check an
   exact native judgment or a supported source declaration under an explicit
   profile.
@@ -395,7 +407,7 @@ See [tooling/cli](/docs/tooling/cli) for the full command surface.
 
 ## See also
 
-- **[Design Principles](/docs/foundations/principles)** — principle 2.
+- **[Engineering Principles](/docs/foundations/principles)** — principle 4.
 - **[verification/gradual-verification](/docs/verification/gradual-verification)** —
   the mechanics of how strategies compose.
 - **[verification/smt-routing](/docs/verification/smt-routing)** —

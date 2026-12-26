@@ -138,7 +138,7 @@ proof terms.
 
 **Remediation.** Replace bare boolean witness fields with a typed
 kernel-checkable proof term, or classify the module explicitly as
-`MechanisationStatus::SkeletonOnly`.
+`verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly`.
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
 
@@ -163,7 +163,8 @@ proof authority without statement-bound kernel verification or replay.
 
 **Remediation.** Replay the proof term through
 `verum_kernel::verify_full`, or record the dependency explicitly as an
-unverified citation rather than `Evidence::Computed`.
+unverified citation rather than
+`verum_kernel::intrinsic_dispatch::Evidence::Computed`.
 
 ### AP-046 — MissingNegativeControl {#ap-046}
 
@@ -210,7 +211,7 @@ Three properties are load-bearing:
    the code as a permanent identifier.
 2. **The predicate is published.** Every check invoked by
    `check_all_anti_patterns` maps to a registered entry in
-   `AntiPatternCode::full_list()`.
+   `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`.
 3. **Every pattern has an executable probe.** `verum_kernel::arch_probe`
    pairs each code with both a violating counterexample (positive
    control) and the clean default baseline (negative control), preventing
@@ -233,30 +234,33 @@ Severity selection is encoded per `check_*` function in
 `AP-039`, `AP-040`) escalate from `Warning` to `Error` when
 `@arch_module(strict: true)` is set. `AP-010` (`CveIncomplete`) is
 additionally classified as an unmet obligation via
-`AntiPatternCode::is_unmet_obligation()`: ordinary compilation surfaces
-it as a warning with the same stable code so owed proof debt does not
-cascade across dependent modules, while `verum arch check --strict` and
-`verum audit` treat it as a failing error.
+`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`:
+ordinary compilation surfaces it as a warning with the same stable code so
+owed proof debt does not cascade across dependent modules, while
+`verum arch check --strict` and `verum audit` treat it as a failing error.
 
 ## 5. Phases
 
 Patterns trigger across three architectural checking phases:
 
-- **arch-check** — during `phase_ats_v` (Phase 6.5 in the compilation
-  pipeline), cog-by-cog. Core capability/CVE checks, ontology checks,
-  local CVE-AH checks, and proof-honesty checks fire here.
+- **arch-check** — during `phase_ats_v`
+  (`verum_compiler::pipeline::ats_v_phase`, invoked once each module is
+  parsed via `on_module_parsed` and before codegen/execution), cog-by-cog.
+  Core capability/CVE checks, ontology checks, local CVE-AH checks, and
+  proof-honesty checks fire here.
 - **post-arch** — walking the cross-cog peer registry and transitive
   dependency graph (`AP-003`, `AP-005`, `AP-009`, `AP-012`, `AP-018`,
   `AP-019`, `AP-022`, `AP-023`, `AP-024`, `AP-033`, `AP-036`).
 - **bundle** — at audit time, when `verum audit --bundle` exercises
   project-wide modal-temporal inputs (`AP-027` .. `AP-032` via
-  `DiagnosticContext::temporal_samples`, `counterfactual_pairs`,
+  `verum_kernel::arch_anti_pattern::DiagnosticContext` fields
+  `temporal_samples`, `counterfactual_pairs`,
   `refactorings_without_adjoint`, `claimed_universal_property`,
   `declared_evolutions`, and `yoneda_observer_diff`).
 
 ## 6. Explicit bridges and witnesses (no silent suppressions) {#6-suppressions-and-exceptions}
 
-ATS-V has no global suppression flag and no `#[allow(...)]` escape hatch;
+ATS-V has no global suppression flag and no `@allow(...)` escape hatch;
 architectural defects remain observable in compiler and audit output.
 Where a crossing or structural pattern is intentional, the author
 declares the corresponding typed bridge or witness instead of silencing
@@ -288,7 +292,8 @@ The catalog is append-only:
 ## 8. The audit gate
 
 `verum audit --arch-discharges` dispatches the ATS-V kernel-discharge
-intrinsics, enumerates `AntiPatternCode::full_list()`, and writes
+intrinsics, enumerates
+`verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`, and writes
 `target/audit-reports/arch-discharges.json`:
 
 ```json
@@ -311,7 +316,7 @@ intrinsics, enumerates `AntiPatternCode::full_list()`, and writes
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -463,9 +468,10 @@ pattern's canonical counterexample against the live driver
 
 - the violating counterexample must be reported with that pattern's code,
   so a deleted, unwired, or vacuous check fails (`CheckerSilent`);
-- the clean baseline (`Shape::default_for_unannotated()` with an empty
-  `DiagnosticContext`) must remain silent, so an indiscriminate check
-  fails (`CheckerIndiscriminate`).
+- the clean baseline
+  (`verum_kernel::arch::Shape::default_for_unannotated()` with an empty
+  `verum_kernel::arch_anti_pattern::DiagnosticContext`) must remain silent,
+  so an indiscriminate check fails (`CheckerIndiscriminate`).
 
 All 46 patterns are therefore separately falsifiable diagnostic probes.
 The verdict distinguishes *computed* diagnostic checks from formal proof

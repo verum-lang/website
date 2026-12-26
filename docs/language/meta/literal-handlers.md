@@ -1,39 +1,58 @@
 ---
 sidebar_position: 8
 title: Literal Handlers
-description: Compile-time tagged literals (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), tagged interpolation (`${expr}`), `@tagged_literal`, and `@interpolation_handler`.
+description: Tagged literals (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), `LiteralRegistry` parsers, tagged interpolation (`${expr}`), `@tagged_literal`, and `@interpolation_handler`.
 ---
 
 # Literal handlers
 
-Verum validates domain-specific literals at compile time rather than leaving
-SQL queries, regular expressions, dates, URIs, JSON documents, or shell
-commands as unchecked `Text` strings.
+Verum's literal-handler architecture separates domain-specific literals — SQL
+queries, regular expressions, dates, URIs, JSON documents, and shell commands —
+from untyped `Text` strings via nominal domain types and compile-time parsers
+in `LiteralRegistry`.
 
 The grammar (`grammar/verum.ebnf`) supports:
 
 - **Tagged literals** — `tag#"content"` (plain string with escapes) and
   `tag#"""content"""` (raw multiline string).
 - **Tagged interpolated literals** — `tag#"prefix ${expr} suffix"` and
-  `tag#"""... ${expr} ..."""`, combining compile-time domain parsing with
-  safe `${expr}` interpolation.
+  `tag#"""... ${expr} ..."""`, combining domain tags with `${expr}`
+  interpolation.
 - **Format strings and safe interpolation handlers** — built-in `f"..."` /
   `fmt"..."` and custom handlers declared with `@interpolation_handler("name")`.
+
+:::warning{title="Pipeline scope: `MacroExpansionPhase` vs default CLI"}
+
+Full compile-time parsing through `LiteralRegistry::parse_literal` runs in
+`MacroExpansionPhase` (`verum_compiler::api::compile_with_config`) when
+processing `LiteralKind::Tagged` nodes.
+
+The default CLI `CompilationPipeline` (`verum check`, `verum run`,
+`verum build`) does **not** currently invoke `LiteralRegistry::parse_literal`:
+it runs basic parse-time structural checks on `json#` and `sh#`
+(`verum_fast_parser`), assigns nominal tag types in `verum_types`, and lowers
+`sh#` directly to `core.shell.command.ShellCommand.new(...)` with POSIX
+escaping (`Escaper.posix`), without validating content in other tags. See
+**[Tagged literals](/docs/language/tagged-literals)** for the complete default
+CLI type table and lowering behavior.
+
+:::
 
 ## Why literal handlers
 
 ```verum
-// Without tagged literals — plain Text, errors wait until runtime:
+// Plain Text — no domain type:
 let raw_sql: Text = "SELECT * FROM users WHERE id = ?";
 let raw_re: Text = """^[a-z]+@[a-z]+\.[a-z]+$""";
 
-// With tagged literals — parsed and validated at compile time:
+// Tagged literals — nominal domain types, with LiteralRegistry parsers:
 let q = sql#"SELECT * FROM users WHERE id = ${user_id}";
 let re = rx#"^[a-z]+@[a-z]+\.[a-z]+$";
 let created = d#"2025-01-15T10:30:00Z";
 ```
 
-Syntax errors inside a tagged literal are reported at compile time with the
+When `MacroExpansionPhase` invokes `LiteralRegistry::parse_literal`, syntax
+errors inside a supported tagged literal are reported at compile time with the
 literal's source span.
 
 ## Tagged literals
@@ -51,8 +70,9 @@ tagged_interpolation = '${' , expression , '}' ;
 ### Multi-line form
 
 Triple quotes `"""..."""` are raw multiline strings (no backslash escape
-processing; write `""""` for a literal triple quote) while still permitting
-`${expr}` interpolation in tagged interpolated literals:
+processing; embedded `"` and `""` are literal, and a run of `N >= 3`
+consecutive quotes closes the literal with `N - 3` trailing literal quotes)
+while still permitting `${expr}` interpolation in tagged interpolated literals:
 
 ```verum
 let payload = json#"""
@@ -70,26 +90,27 @@ let query = sql#"""
 """;
 ```
 
-### Built-in tagged literals shipped with the compiler
+### Built-in tagged literals in `LiteralRegistry` {#built-in-tagged-literals-shipped-with-the-compiler}
 
-The compiler pre-registers these built-in tagged literal parsers in
-`LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`):
+`LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`)
+pre-registers these built-in tagged literal parsers for `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`):
 
-| Tag(s) | Parsed representation | Description |
-|--------|-----------------------|-------------|
+| Tag(s) | `ParsedLiteral` variant | Description |
+|--------|-------------------------|-------------|
 | `d#`, `date#`, `datetime#` | `DateTime` (Unix timestamp) | ISO 8601 date / datetime (e.g. `d#"2025-01-15T10:30:00Z"`) |
 | `duration#`, `dur#` | `Duration` (nanoseconds) | Duration literal (e.g. `dur#"500ms"`, `duration#"2h30m"`) |
-| `rx#`, `regex#` | `Regex` | Compile-time validated regular expression |
+| `rx#`, `regex#` | `Regex` | Regular expression validator |
 | `interval#` | `Interval` | Numeric interval with inclusive/exclusive bounds (e.g. `interval#"[0, 100)"`) |
 | `mat#`, `matrix#` | `Matrix` | Floating-point matrix in row-major order (e.g. `mat#"[[1, 2], [3, 4]]"`) |
-| `url#`, `uri#` | `Uri` | RFC 3986 validated URI / URL |
-| `email#` | `Email` | Validated email address |
-| `uuid#`, `guid#` | `Uuid` | Validated, normalized UUID |
-| `json#` | `Json` | Compile-time validated JSON value |
-| `xml#` | `Xml` | Compile-time validated XML document |
-| `yaml#`, `yml#` | `Yaml` | Compile-time validated YAML document |
-| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Compile-time validated SQL with dialect tag, `${expr}` parameter slots, and 64-bit statement fingerprint |
-| `sh#` | `ShellCmd` | Shell command template lowered to `core.shell.exec.sh()` with `${expr}` auto-escaped via `core.shell.escape.Escaper.posix` (`$unsafe{...}` bypasses escaping inside `unsafe`) |
+| `url#`, `uri#` | `Uri` | RFC 3986 URI / URL parser |
+| `email#` | `Email` | Email address parser |
+| `uuid#`, `guid#` | `Uuid` | Normalized UUID parser |
+| `json#` | `Json` | JSON parser (also structurally checked at parse time in the default CLI) |
+| `xml#` | `Xml` | XML document parser |
+| `yaml#`, `yml#` | `Yaml` | YAML document parser |
+| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | SQL parser with dialect tag, `${expr}` parameter slots, and 64-bit statement fingerprint |
+| `sh#` | `ShellCmd` | Shell command template; in VBC codegen (`verum_vbc`) lowers directly to `core.shell.command.ShellCommand.new(...)` with `${expr}` auto-escaped via `core.shell.escape.Escaper.posix` (`$unsafe{...}` bypasses escaping) |
 
 In addition, `contract#"..."` is recognised in the grammar for formal
 verification contract annotations.
@@ -125,13 +146,20 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Current dispatch for custom `@tagged_literal` handlers"}
+:::note{title="Current dispatch for built-in and custom `@tagged_literal` handlers"}
 
-The built-in tags listed above run full compile-time parsers in
-`LiteralRegistry`. User-defined `@tagged_literal("tag")` handlers are
-validated and registered in `LiteralRegistry` during Pass 1, while
-compile-time invocation of arbitrary user Verum handler functions currently
-produces `ParsedLiteral::Custom` rather than executing the user body inline.
+In `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), the
+built-in tags listed above run their compile-time parsers in `LiteralRegistry`
+for `LiteralKind::Tagged` nodes, while user-defined `@tagged_literal("tag")`
+handlers are validated and registered during Pass 1 and currently produce
+`ParsedLiteral::Custom` rather than executing the user Verum body inline.
+
+In the default CLI `CompilationPipeline` (`verum check`, `verum run`,
+`verum build`), `LiteralRegistry::parse_literal` is not invoked: tagged
+literals receive nominal types in `verum_types`, basic parse-time structural
+checks run for `json#` and `sh#`, and `sh#` lowers directly to
+`ShellCommand.new(...)`. See
+**[Tagged literals](/docs/language/tagged-literals)**.
 
 :::
 
@@ -159,10 +187,12 @@ public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStrea
 }
 ```
 
-For SQL and shell templates in ordinary code today, prefer the built-in tagged
-interpolated forms `sql#"SELECT * FROM users WHERE id = ${id}"` and
-`sh#"ls -la ${dir}"`, which perform compile-time parsing, parameterization, and
-POSIX escaping directly in the compiler.
+In executable code on the default CLI pipeline, `sh#"ls -la ${dir}"` lowers
+directly to `ShellCommand.new(...)` with automatic POSIX escaping on `${expr}`
+across both Tier 0 and Tier 1 AOT; `sql#"SELECT * FROM users WHERE id = ${id}"`
+parameter-slot parsing runs in `LiteralRegistry` under `MacroExpansionPhase`
+(outside `MacroExpansionPhase`, use parameterized query APIs in `core.database`
+when executing queries at runtime).
 
 ## Linter safety annotations (`@safe` / `@unsafe`)
 

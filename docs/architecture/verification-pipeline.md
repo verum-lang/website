@@ -43,11 +43,11 @@ internal stages — the solver work, not the public pipeline phases.
 | **5.4**   | Executor                      | synchronous / portfolio / cross-validate, per-obligation timeout            |
 | **5.5**   | Proof extraction & replay boundary | diagnostic solver log extraction; kernel refuses opaque SMT traces (`UnsupportedSmtCertificate`) |
 | **5.6**   | Caching                       | SMT-LIB fingerprint → result, `target/smt-cache/`                           |
-| **5.7**   | Bounds elim. & CBGR hints     | inform Phase 6 about provably-safe array accesses and reference tiers       |
+| **5.7**   | Bounds elim. & CBGR hints     | inform Phase 5 VBC codegen and Phase 6 monomorphization about provably-safe array accesses and reference tiers |
 
 ```mermaid
 flowchart TD
-    IN[["Verified HIR<br/>(from Phase 4)"]]
+    IN[["TypedAST<br/>(from Phase 4)"]]
     S1["5.1 · Obligation collection<br/><i>refinements, ensures/requires,<br/>loop invariants, CBGR hints</i>"]
     S2["5.2 · SMT encoding<br/><i>expr_to_smtlib + reflected definitions</i>"]
     S3["5.3 · Capability router<br/><i>theory classification →<br/>adapter / portfolio</i>"]
@@ -55,14 +55,14 @@ flowchart TD
     S5["5.5 · Proof extraction & replay boundary<br/><i>solver log extraction · explicit kernel boundary</i>"]
     S6["5.6 · Caching<br/><i>SMT-LIB fingerprint → result</i>"]
     S7["5.7 · Bounds elimination & CBGR hints<br/><i>safe array accesses · tiers</i>"]
-    OUT[["Annotated HIR + verification evidence"]]
+    OUT[["Annotated TypedAST + verification evidence"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
 
 ## 5.1 — Obligation collection
 
-Walks the typed HIR and emits one `VerificationObligation` per
+Walks the `TypedAST` (and verification-track MIR where lowered) and emits one `VerificationObligation` per
 logical claim that must hold:
 
 Each `VerificationObligation` carries an identifier, a kind, the

@@ -14,7 +14,7 @@ notation:
 ```verum
 let s = Int.size;          // 8
 let a = Float.alignment;   // 8
-let m = u32.max;           // 4294967295
+let m = UInt32.max;        // 4294967295
 let n = Int.name;          // "Int"
 ```
 
@@ -63,9 +63,9 @@ work on user-defined types as well as primitives.
 ```verum
 // Primitives
 Int.size                       // 8
-i32.size                       // 4
-i32.bits                       // 32
-i32.max                        // 2147483647
+Int32.size                     // 4
+Int32.bits                     // 32
+Int32.max                      // 2147483647
 Float.alignment                // 8
 Bool.size                      // 1
 Char.size                      // 4 (Unicode scalar value)
@@ -240,7 +240,7 @@ bounds:
 
 ```verum
 type ChunkBuffer is [Byte; 4096]
-    where ensures self.len() % Int.size == 0;
+    where self.len() % Int.size == 0;
 
 fn pack(x: Int) -> [Byte; Int.size] { ... }
 
@@ -256,8 +256,14 @@ concrete numeric literals during verification.
 ### Arena sizing
 
 ```verum
-fn arena_for<T>(n: Int) -> Arena<T> {
-    Arena.with_capacity(n * T.stride, T.alignment)
+mount core.mem.arena.GenerationalArena;
+
+fn arena_for<T>(n: Int) -> GenerationalArena {
+    GenerationalArena.new(n * T.stride)
+}
+
+fn alloc_slot<T>(arena: &mut GenerationalArena) -> Int {
+    arena.alloc_aligned(T.size, T.alignment)
 }
 ```
 
@@ -278,7 +284,7 @@ fn main() {
 ### Compile-time assertion
 
 ```verum
-const _: () = if Int.size != 8 { @error("Expected 8-byte Int") };
+const _CHECK_INT_SIZE: () = if Int.size != 8 { @error("Expected 8-byte Int") };
 ```
 
 ## See also

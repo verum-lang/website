@@ -65,8 +65,7 @@ Closes any goal if the hypotheses include a logical contradiction
 
 ```verum
 theorem ex_falso(p: Bool)
-    given h: p
-    given nh: !p
+    requires p, !p
     ensures forall x: Int. x == x
 {
     proof by contradiction
@@ -101,9 +100,9 @@ implication. A common opening move.
 Provides the exact proof term — used when the caller has a witness.
 
 ```verum
-theorem refl<T>(x: T): Path<T>(x, x)
+theorem refl_eq<T>(x: T): HottPath<T>(x, x)
 {
-    proof by exact(path_refl(x))
+    proof by exact(refl(x))
 }
 ```
 
@@ -129,8 +128,8 @@ proof {
 
 ### `simp`
 
-Rewrite-based simplifier. Applies a curated lemma set — *simp lemmas*
-— plus user-marked rewrites (`@simp`) until a fixed point is reached.
+Rewrite-based simplifier. Applies the built-in simplification lemma set
+and in-scope equalities until a fixed point is reached.
 
 ```text
 proof by simp
@@ -139,11 +138,11 @@ proof by simp
 `simp` is the first thing to try for algebraic identities, trivial
 containers, and standard-library lemmas.
 
-Parameterised form: `simp(on = [lemma1, lemma2])` restricts to a lemma
-set; `simp(off = [lemma3])` excludes specific lemmas from the default
-set. The tactic backend refuses `simp at hypothesis` until it can check the
-transformation of that particular hypothesis; it does not substitute unfolding
-or goal simplification for the requested operation.
+Verum has no named-argument call syntax; to supply extra lemmas to
+simplification, use `simp_with([lemma1, lemma2])`. The tactic backend
+refuses `simp at hypothesis` until it can check the transformation of
+that particular hypothesis; it does not substitute unfolding or goal
+simplification for the requested operation.
 
 ### `unfold(name)`
 
@@ -160,12 +159,15 @@ proof {
 
 ### `rewrite(eq)`
 
-Rewrites the goal left-to-right by the given equality. Right-to-left
-is `rewrite(eq, ltr = false)`.
+Rewrites the goal left-to-right by the given equality (`rewrite` or its
+short alias `rw`). For right-to-left (reverse) rewriting, place `<`
+before the equality term (`rewrite < eq`). An optional `at hyp` clause
+targets a hypothesis where supported by the proof backend:
 
 ```text
 proof {
     rewrite add_comm(a, b);    // replaces `a + b` with `b + a`
+    rewrite < add_zero(a);     // reverse direction
     simp
 }
 ```
@@ -181,7 +183,7 @@ Solves:
 
 ```text
 ensures 2 * (a + b) == 2 * a + 2 * b
-ensures forall i in 0..n. 0 <= i < n
+ensures forall i in 0..n. 0 <= i && i < n
 ```
 
 Does **not** solve non-linear goals (`a * b == b * a` may fail,
@@ -203,8 +205,8 @@ hypotheses that denominators are nonzero.
 
 ```verum
 theorem div_dist(a: Float, b: Float, c: Float)
-    given h: c != 0.0
-    ensures (a + b) / c == a/c + b/c
+    requires c != 0.0
+    ensures (a + b) / c == a / c + b / c
 {
     proof by field
 }
@@ -304,13 +306,13 @@ steers it.
 
 Solves equalities by cubical reasoning: `transport`, `hcomp`, and
 coherence laws in cubical type theory. Required for proofs involving
-`Path<T>(a, b)` paths.
+`HottPath<T>(a, b)` paths.
 
 See [verification/cubical-hott](/docs/verification/cubical-hott).
 
 ```verum
-theorem loop_equiv<T>(p: Path<T>(a, b))
-    ensures transport(p, transport(p.inv(), x)) == x
+theorem transport_roundtrip<A, B>(p: HottPath<Type>(A, B), x: A)
+    ensures transport(sym_type(p), transport(p, x)) == x
 {
     proof by cubical
 }
@@ -325,7 +327,7 @@ Simplifies commutative diagrams and categorical identities. Knows
 adjunction laws.
 
 ```verum
-theorem unit_law<F: Monad>(m: F<T>)
+theorem unit_law<F<_>: Monad, T>(m: F<T>)
     ensures m.bind(F.pure) == m
 {
     proof by category_simp
@@ -509,18 +511,14 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` is not a meta-function the compiler knows"}
+:::warning{title="`@llm_oracle` is not a registered meta-function"}
 
-The name is declared nowhere in the compiler, so the call
-in the block above draws
-
-    warning<E0410>: unknown meta-function `@llm_oracle`
-
-and the expression takes the type `Unit`, which will not unify with
-`Giry<Prop>` — so the example stops at the type check. The standard library
-calls it too, in `core/math/tactics.vr`, behind a `@cfg(feature =
-"llm_oracle")` gate that is off by default. Read the block as the intended
-shape of an oracle tactic; the parameter-kind table below is unaffected.
+`@llm_oracle` is not registered in `verum_ast::meta_fn::REGISTRY`. In
+ordinary expression position, calling an unknown `@name(...)` is refused
+with `error<E0410>: unknown meta-function`. Inside a `tactic` body (such
+as `core/math/tactics.vr`, which uses `TacticProp`), the body is parsed
+without type checking. Read the block above as the intended shape of an
+oracle tactic; the parameter-kind table below is unaffected.
 :::
 
 | Parameter kind | Meaning                                                     |
@@ -584,9 +582,9 @@ tactic_stmt =
 | Polynomial identity                         | `ring`          | `field`, `smt`     |
 | Signed integer induction                    | `induction`     | `auto` on each generated obligation |
 | One-shot case split                         | `cases`         | `blast`            |
-| Rewrite by a known lemma                    | `rewrite`       | `simp(on = [...])` |
+| Rewrite by a known lemma                    | `rewrite`       | `simp_with([...])` |
 | Expand a named definition                   | `unfold`        | `simp`             |
-| Unknown — general SMT theory                 | `smt`           | `auto(depth = 12)` |
+| Unknown — general SMT theory                 | `smt`           | `auto`             |
 | Cubical path / HoTT                         | `cubical`       | —                  |
 | Category / functor / monad law              | `category_simp` | `category_law`     |
 | "I have a witness"                           | `exact`         | `apply`            |

@@ -185,8 +185,8 @@ deserialisation.
 
 ### Archive compatibility and field visibility
 
-The current VBC binary module format is **`2.148`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 148` in `crates/verum_vbc/src/format.rs`). The outer
+The current VBC binary module format is **`2.155`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 155` in `crates/verum_vbc/src/format.rs`). The outer
 `.vbca` archive container carries its own version, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` in
 `crates/verum_vbc/src/archive.rs`), which adds compressed shared
@@ -237,7 +237,7 @@ requirement checks whether an argument satisfies the declared call
 contract; it does not replace that argument's identity with the
 signature. VBC preserves this distinction in retained function, type
 and implementation declarations (introduced in VBC 2.64 and carried
-forward in 2.148). Older carriers that cannot establish the
+forward in 2.155). Older carriers that cannot establish the
 distinction are rejected; unrelated, unambiguous declarations do not
 require that newer source representation.
 

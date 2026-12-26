@@ -71,7 +71,10 @@ fn log_result(x: Int) -> Int
 
 - **Capability:** the *cog* declares
   `Capability.Read(ResourceTag.Logger)` (or the canonical custom
-  tag `Capability.Custom("logger")`) in its `requires` when
+  capability spelled `Capability.Custom("logger")` inside
+  `@arch_module(...)`, corresponding to the Verum variant
+  `Capability.CustomCapability("logger")` in
+  `core.architecture.types.Capability`) in its `requires` when
   pinning its architectural capability surface. The function itself
   does not introduce a new architectural declaration.
 - **Property:** `{IO}` — the body performs I/O via `Logger`.
@@ -123,8 +126,10 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 - **Capability:** the cog pins
   `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`
   (for outbound gRPC), `Capability.Read(ResourceTag.Logger)`, and
-  `Capability.Custom("tracing")` (from the canonical capability
-  ontology in `core.architecture.capability_ontology`).
+  `Capability.Custom("tracing")` in `@arch_module(...)`
+  (represented as `Capability.CustomCapability("tracing")` on the
+  Verum `Capability` enum and registered in
+  `core.architecture.capability_ontology`).
 - **Property:** `{Async, Fallible, IO}`.
 - **Context:** `using [FraudClient, Logger, Tracer]`.
 
@@ -368,8 +373,10 @@ to *one call*.
 No. `using [Logger]` is a *runtime DI binding* — a `Logger`
 provider must be supplied via `provide` at the call site. The
 corresponding architectural capability is
-`Capability.Read(ResourceTag.Logger)` (or
-`Capability.Custom("logger")`), which is a compile-time
+`Capability.Read(ResourceTag.Logger)` (or the `@arch_module(...)`
+spelling `Capability.Custom("logger")`, represented as
+`Capability.CustomCapability("logger")` in
+`core.architecture.types.Capability`), which is a compile-time
 architectural permission in `@arch_module(...)`. The two live at
 different layers and answer different questions.
 

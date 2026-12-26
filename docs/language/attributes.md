@@ -83,15 +83,19 @@ combined with `@repr` or `@packed`.
 ### Verification — `@verify`
 
 ```verum
-@verify(runtime)      // runtime assertions only
-@verify(static)       // static type-level and CBGR checks
-@verify(formal)       // full SMT verification (recommended production default)
-@verify(fast)         // short timeout; may give up on hard goals
-@verify(proof)        // user-supplied tactic proof, kernel-rechecked
-@verify(thorough)     // portfolio race with extended timeout + termination checks
-@verify(reliable)     // thorough + dual-solver unanimous agreement
-@verify(certified)    // reliable + kernel-rechecked exportable proof certificate
-@verify(synthesize)   // synthesise a term from the specification
+@verify(runtime)           // runtime assertions only
+@verify(static)            // static type-level and CBGR checks
+@verify(formal)            // full SMT verification (recommended production default)
+@verify(fast)              // short timeout; may give up on hard goals
+@verify(proof)             // user-supplied tactic proof, kernel-rechecked
+@verify(thorough)          // portfolio race with extended timeout + termination checks
+@verify(reliable)          // thorough + dual-solver unanimous agreement
+@verify(certified)         // reliable + kernel-rechecked exportable proof certificate
+@verify(synthesize)        // synthesise a term from the specification
+@verify(complexity_typed)  // bounded-arithmetic polynomial-time verification
+@verify(coherent_static)   // static operational-coherence checks
+@verify(coherent_runtime)  // coherent_static + runtime monitor emission
+@verify(coherent)          // full bidirectional static + runtime coherence verification
 ```
 
 The strategy controls **what kind of guarantee** you want; the solver
@@ -105,10 +109,16 @@ router.
 | `runtime` | — | n/a | — | — | dev / debug, accept runtime cost |
 | `static` | — | n/a | — | — | structural / CBGR-only checks |
 | `formal` | ✓ | 1× | — | — | default for refinement obligations |
+| `proof` | ✓ / tactic | 1× | kernel-recheck | — | user-supplied tactic proofs |
 | `fast` | ✓ | 0.3× | — | — | IDE / on-type, accept partial coverage |
-| `thorough` | ✓ | 2× | portfolio | — | release builds, extended completeness |
-| `certified` | ✓ | 3× | portfolio + kernel-replay | ✓ | shipping proof certificates |
+| `thorough` | ✓ | 2× | portfolio | — | release builds, mandatory invariants & termination |
+| `reliable` | ✓ | 2× | dual-solver agreement | — | high-assurance code requiring solver agreement |
+| `certified` | ✓ | 3× | portfolio + kernel-replay | ✓ | shipping exportable proof certificates |
 | `synthesize` | ✓ | 5× | — | — | derive function bodies from specs |
+| `complexity_typed` | ✓ | bounded | — | — | bounded-arithmetic polynomial-time fragments |
+| `coherent_static` | ✓ | 1× | — | — | compile-time operational-coherence checks |
+| `coherent_runtime` | ✓ | 1× | — | — | `coherent_static` plus runtime monitor emission |
+| `coherent` | ✓ | 2× | bidirectional | — | full static + runtime coherence validation |
 
 Solver-side knobs (timeouts, memory caps, quantifier strategy, caching) live
 in `verum.toml` under `[verify.solver]` — see
@@ -117,12 +127,19 @@ in `verum.toml` under `[verify.solver]` — see
 
 **Precedence** (highest → lowest):
 
-1. CLI flag (`verum verify --strategy thorough`).
+1. CLI flag (`verum verify --mode thorough` or `-m thorough`).
 2. `[verify.profiles.<name>]` if `--verify-profile <name>` is set.
-3. `[verify.modules."<path>"]` for functions in that module subtree.
-4. `@verify(<strategy>)` attribute on the item.
-5. Top-level `[verify].default_strategy`.
-6. Built-in default (`formal`).
+3. `@verify(<strategy>)` attribute on the item.
+4. Top-level `[verify].default_strategy`.
+5. Built-in default (`formal`).
+
+:::note{title="Per-module manifest overrides"}
+`[verify.modules."<path>"]` is accepted by the `verum.toml` manifest parser as
+a reserved forward-looking section, but per-module dispatch is not yet wired
+into the verification pipeline. Use item-level `@verify(...)` attributes or
+named `[verify.profiles.<name>]` profiles with `--verify-profile` for active
+overrides.
+:::
 
 `@verify` is non-repeatable (`W0403` if stacked twice on one item). Chain
 fallback strategies in a single attribute (`@verify([proof, static, runtime])`):
@@ -134,14 +151,22 @@ fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
 }
 ```
 
-The phase-level `VerificationConfig.mode` (in `[verify]`) acts as the fallback
-for unannotated functions:
+Project-wide fallback verification is configured in `verum.toml` via
+`[verify].default_strategy` (for the verification pipeline) and
+`[profile.<name>].verification` (for build profiles):
 
-| `[verify].mode` | Effect on `fn` without `@verify` |
-|---|---|
-| `runtime` | skip SMT entirely (mirror of `@verify(runtime)`) |
-| `auto` | proceed with SMT (default `formal`-equivalent) |
-| `proof` | route to tactic proof / kernel replay |
+```toml
+[verify]
+default_strategy = "formal"       # any of the 13 grammar strategies
+
+[profile.release]
+verification = "certified"        # any strategy or "none" (lowercase, no underscores)
+```
+
+| Setting | Default | Accepted values |
+|---|---|---|
+| `[verify].default_strategy` | `"formal"` | Any of the 13 grammar strategies (`runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize`, `complexity_typed`, `coherent_static`, `coherent_runtime`, `coherent`). |
+| `[profile.<name>].verification` | `"runtime"` | `"none"` or any verification level serialized in lowercase (`runtime`, `static`, `fast`, `formal`, `proof`, `thorough`, `reliable`, `certified`, `synthesize`, `complexitytyped`, `coherentstatic`, `coherentruntime`, `coherent`). |
 
 ### Determinism — `@deterministic_fp`
 

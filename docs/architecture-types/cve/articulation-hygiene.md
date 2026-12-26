@@ -329,7 +329,7 @@ $$
 $$
 
 The Verum-side `FixpointClass`
-(`core/architecture/types.vr::FixpointClass`, mirrored by
+(`core.architecture.types.FixpointClass`, mirrored by
 `verum_kernel::arch::FixpointClass`) inhabits this universal
 classifier directly: it is the record type
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$
@@ -373,7 +373,8 @@ $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$ triples:
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | as cited |
 
 A witness is constructed ergonomically by calling
-`fixpoint_class_banach()` (matching `FixpointClass::banach()` on
+`fixpoint_class_banach()` (matching
+`verum_kernel::arch::FixpointClass::banach()` on
 the kernel side), while exposing the category and endomorphism
 class as first-class queryable fields rather than hiding them
 inside a flat tag.
@@ -394,7 +395,7 @@ enum variant is pin-tested by
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 **`SelfReferenceWitness`**
-(`core/architecture/types.vr::SelfReferenceWitness`) packages the
+(`core.architecture.types.SelfReferenceWitness`) packages the
 operator + fixed-point pair plus the cited fixpoint class:
 
 ```verum
@@ -407,7 +408,7 @@ public type SelfReferenceWitness is {
 
 The witness lives in `ShapeDeclarations.self_reference:
 Maybe<SelfReferenceWitness>`
-(`core/architecture/types.vr::ShapeDeclarations`) alongside
+(`core.architecture.types.ShapeDeclarations`) alongside
 `purpose`, `substrate`, `anchoring`, and `e_sense`. `AP-040`'s
 predicate `check_self_reference_without_operator` in
 `crates/verum_kernel/src/arch_anti_pattern.rs` enforces that any

@@ -119,7 +119,7 @@ checked `Interval` operands:
 
 ### `Glue` on the empty face {#empty-face-glue}
 
-`@builtin_glue_empty(@builtin_i0, family, evidence, base)` constructs a value of `Glue<A>(@builtin_i0, family, evidence)`. Pass the primitive endpoint directly. A variable named `i0` cannot establish that the face is empty. The compiler checks `family: pure fn(I) -> Type`, `evidence: fn(i: I) -> Equiv<family(i), A>` and `base: A`. There are no walls on this face, so no equivalence map runs.
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` constructs a value of `Glue<A>(@builtin_i0, family, evidence)`. Pass the primitive endpoint directly. A variable named `i0` cannot establish that the face is empty. The compiler checks `family: pure fn(Interval) -> Type`, `evidence: fn(i: Interval) -> Equiv<family(i), A>` (where `core.math.hott.I` is the stdlib alias for `Interval`), and `base: A`. There are no walls on this face, so no equivalence map runs.
 
 Repeated projections can return the same base. To preserve ownership, `@builtin_glue_empty` rejects an affine base or an exclusive borrow with `E405`.
 
@@ -440,7 +440,7 @@ generic type argument.
   properties `T.size`, `T.alignment`, and `T.id`.
 
 ```verum
-// Intended reflection shape inside a meta fn (use TypeInfo methods today):
+// Intended reflection shape inside a meta fn (using TypeInfo methods):
 meta fn describe<T>() using [TypeInfo] {
     for field in TypeInfo.fields_of<T>() {
         print(f"  {field.name}: {field.type_name}");
@@ -490,8 +490,10 @@ directories:
 ### Version-stamping builtins (`ProjectInfo`)
 
 The pipeline populates project metadata (`Verum.toml` version, git revision,
-and build timestamp) with deterministic fallbacks for reproducible builds
-(`--no-version-stamp` yields `""` for git revision and `0` for build time):
+and build timestamp) into the meta context. When git revision or system clock
+capture is unavailable (or not populated in the meta context),
+`project_git_revision()` falls back to `""` and `project_build_time_ms()`
+falls back to `0`:
 
 | Builtin | Signature | Fallback | `@`-expr status |
 |---------|-----------|----------|-----------------|
@@ -501,8 +503,9 @@ and build timestamp) with deterministic fallbacks for reproducible builds
 
 ## Complete registry summary {#complete-registry-summary-all-66-rows-builtin}
 
-Every entry below matches `crates/verum_ast/src/meta_fn.rs::REGISTRY` verbatim.
-Rows marked **Unimplemented** are refused with `E0442` at call time.
+All 68 registered entries below match `crates/verum_ast/src/meta_fn.rs::REGISTRY`
+verbatim (plus the open `@builtin_*` namespace). Rows marked **Unimplemented**
+are refused with `E0442` at call time.
 
 | Meta function | Arity | Arg kinds | Grammar list | Returns | Status |
 |---------------|-------|-----------|--------------|---------|--------|

@@ -6,7 +6,7 @@ description: "Verum documentation: Crate Map."
 
 # Crate Map
 
-Every crate in the Verum compiler workspace — all 42 members declared in
+Every crate in the Verum compiler workspace — all 43 members declared in
 the root `Cargo.toml` — with its role and representative entry points.
 The workspace is a single Cargo workspace rooted at the repository; the
 `Layer 0 → Layer 4` partition below reflects build dependency order
@@ -45,7 +45,7 @@ rather than directory layout.
 | `verum_smt`          | Capability-routed SMT layer: portfolio executor over a pluggable solver-adapter trait, certificate store, proof-replay bridge, refinement / dependent / exhaustiveness backends, cubical tactics, separation-kernel bridge. The backend interface is solver-agnostic; concrete adapters live behind feature flags. | `capability_router.rs`, `portfolio_executor.rs`, `solver_adapters.rs`, `solver_capability.rs`, `proof_search.rs`, `cubical_tactic.rs`, `cert_store.rs`, `refinement_backend.rs`, `dependent_backend.rs`, `exhaustiveness_backend.rs`, `separation_kernel_bridge.rs` |
 | `verum_verification` | Hoare logic, VCGen, gradual verification levels, tactic evaluation, dependent verifier, certificate replay, kernel re-check entry point. | `hoare_logic.rs`, `vcgen.rs`, `level.rs`, `proof_validator.rs`, `tactic_evaluation.rs`, `dependent_verification.rs`, `cert_replay.rs`, `kernel_recheck.rs`, `passes/` |
 | `verum_proof`        | Portable, `#![forbid(unsafe_code)]` native proof-term checker with zero compiler or SMT solver dependencies. Owns the `verum-native/1` (and `verum-native-funext/1`) dual substitution (`proof_checker.rs`) + NbE (`proof_checker_nbe.rs`) certificate checkers, bounded replay admission and worker-process isolation, Lean export, and the standalone `verum-proof` binary. | `proof_checker.rs`, `proof_checker_nbe.rs`, `admission.rs`, `derivation.rs`, `limits.rs`, `process.rs`, `lean_export.rs`, `main.rs` |
-| `verum_kernel`       | **LCF-style trusted proof kernel core.** Re-exports `verum_proof`'s dual substitution + NbE checkers (`proof_checker.rs`, `proof_checker_nbe.rs`) and provides the meta universe-lift checker, proof trees, axiom registry, canonical-rule battery, differential kernel registry, intrinsic dispatch, ATS-V architectural type checking, separation logic, and soundness exporters for Lean / Coq / Isabelle / Agda. Audit budget: a single reviewer in one session. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
+| `verum_kernel`       | **LCF-style trusted proof kernel core.** Re-exports `verum_proof`'s dual substitution + NbE checkers (`proof_checker.rs`, `proof_checker_nbe.rs`) and provides the meta universe-lift checker, proof trees, axiom registry, canonical-rule battery, differential kernel registry, intrinsic dispatch, ATS-V architectural type checking, separation logic, and soundness-schema exporters that emit the abstract 38-rule kernel-soundness schema catalogue for Lean, Coq, Isabelle (structural fragment), and Agda (inventory) — distinct from `verum export`, which refuses external proof-assistant theorem export fail-closed with exit code `106`. Audit budget: a single reviewer in one session. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
 | `verum_source_proof` | Out-of-process source-proof verification and scoped elaboration (`verum-source-replay` binary). Elaborates exact Verum source through `verum_fast_parser` into portable `verum_proof` native judgments and runs untrusted replay inside a resource-bounded host worker process. | `lib.rs`, `main.rs`, `profile.rs`, `scoped.rs`, `finite.rs` |
 | `verum_core`         | Typed pipeline IR — the stable contract between `verum_ast` and `verum_kernel`, extracted so verification stages share one IR rather than re-deriving facts from raw AST nodes. | `expr.rs`, `ty.rs`, `module.rs`, `obligation.rs` |
 | `verum_diagnostics`  | Error formatting, spans, labels, code frames, and rich diagnostic renderers. | `diagnostic.rs`, `renderer.rs`, `rich_renderer.rs` |
@@ -64,7 +64,7 @@ rather than directory layout.
 |-------|---------|-----------|
 | `verum_compiler`    | Compilation pipeline orchestration: phases, derives, hygiene, archive context loader, embedded-stdlib bootstrap, `VRMETA2` metadata sidecar loading, content-addressed storage, incremental compiler, single-module path, staged pipeline, lint engine, semantic query, target spec, linker config, profile system. | `pipeline.rs`, `pipeline/`, `phases/`, `derives/`, `hygiene/`, `passes/`, `archive_ctx_loader.rs`, `archive_metadata.rs`, `embedded_stdlib.rs`, `embedded_stdlib_metadata.rs`, `core_source.rs`, `core_compiler.rs`, `core_cache.rs`, `precompile.rs`, `incremental_compiler.rs`, `staged_pipeline.rs`, `linker_config.rs`, `lint.rs`, `quote.rs` |
 | `verum_stdlib_precompiler` | Standalone binary that produces `target/precompiled-stdlib/runtime.vbca` and its `VRMETA2` metadata companion. Invoked by `verum_compiler/build.rs` when the cached archive's BLAKE3 checksum is stale. Stays out of `verum_cli` to avoid the chicken-and-egg of a CLI that needs an embedded archive in order to build. | `main.rs` |
-| `verum_lsp`         | Language Server Protocol implementation (LSP 3.17): completion, diagnostics, hover, code actions, semantic tokens, refinement validation, exhaustiveness hints, CBGR hints, inline values, type hierarchy, workspace index, script-mode parsing. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `script/` |
+| `verum_lsp`         | Language Server Protocol implementation (LSP 3.17): completion, diagnostics, hover, code actions, semantic tokens, refinement validation, exhaustiveness hints, CBGR hints, inline values, type hierarchy, workspace index, script-mode parsing. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Debug Adapter Protocol server. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Studio host, project analysis, reviewed agent operations, out-of-process source-proof integration, and browser workspace UI. | `src/`, `ui/` |
 | `verum_cli`         | Command-line frontend (binary `verum`). Houses every subcommand: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
@@ -101,9 +101,12 @@ exactly the LLVM 23.1.8 API it relies on.
 | `verum_mlir_macro`    | Procedural macros for `verum_mlir`. |
 | `verum_tblgen`        | Safe Rust bindings to TableGen. |
 
-Underlying verification-engine bindings are internal to `verum_smt`; the
-public verification layer is solver-agnostic and does not bind language
-semantics to any external solver vendor.
+Two additional workspace members (`crates/cvc5-sys` and
+`crates/z3-src`, bringing the workspace total to 43 members alongside
+the 41 crates listed in the tables above) provide internal SMT solver
+bindings consumed exclusively by `verum_smt`. The public verification
+layer remains solver-agnostic and does not bind language semantics to
+any external solver vendor.
 
 ## Build order
 
@@ -138,8 +141,10 @@ wrappers) and is consumed by `verum_codegen` (and `verum_mlir` by
   — phases in execution order.
 - **[Trusted kernel](/docs/architecture/trusted-kernel)** —
   what is and is not in the TCB, and how `verum_proof` and `verum_kernel`
-  keep the checking core small while supporting Lean / Coq / Isabelle / Agda
-  re-checking.
+  keep the checking core small while exporting the abstract 38-rule
+  kernel-soundness schema catalogue for Lean, Coq, Isabelle (structural
+  fragment), and Agda (inventory) (distinct from `verum export`, which
+  refuses external proof-assistant theorem export with exit code `106`).
 - **[CBGR internals](/docs/architecture/cbgr-internals)** —
   the analysis suite inside `verum_cbgr`.
 - **[VBC bytecode](/docs/architecture/vbc-bytecode)** —

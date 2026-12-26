@@ -92,7 +92,9 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### Variants
 
-Variant destructuring combines record and tuple forms:
+Variant destructuring combines record and tuple forms. Because a
+multi-variant sum type is **refutable**, bare `let` is rejected — use
+`let ... else`, `if let`, or `match`:
 
 ```verum
 type Event is
@@ -100,10 +102,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // tuple variant
-let Event.Keypress { code, modifiers } = ev; // record variant
-let Event.Tick = ev;                         // unit variant
+let Event.Click(pos) = ev else { return; };  // refutable tuple variant
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+A bare `let` is valid only for an irrefutable single-variant type.
 
 ## Destructuring assignment
 
@@ -120,11 +128,14 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // array-position assignment
 ```
 
-Record destructuring assignment:
+Record destructuring assignment reassigns existing mutable variables
+named by the pattern:
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // update timeout field
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // reassigns local `timeout`
+cfg.timeout = timeout;
 ```
 
 ### Compound assignment with destructuring
@@ -145,7 +156,7 @@ When a destructuring may fail — a refutable pattern — use `let else`
 to force a diverging fallback:
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -174,8 +185,8 @@ at scope exit across both Tier 0 and Tier 1 AOT.
 Several refutable patterns can chain with `&&` in `if`/`while`:
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -189,7 +200,7 @@ pattern, and both are in scope in the body. An `else` branch sees
 `while let` works the same way:
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -216,22 +227,26 @@ for (i, item) in items.enumerate() {
 
 ## Destructuring in function parameters
 
-A parameter's pattern is any pattern:
+A parameter's pattern can be any **irrefutable** pattern (tuples,
+records, fixed-length arrays):
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// Rejected — a variant of a multi-variant sum type is refutable:
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
 Patterns on parameters must be **irrefutable** — they must always
-match. A refutable pattern (e.g. a variant) in a parameter position
-is a compile error. Use `match` inside the body instead when you
-need a refutable shape.
+match. A refutable pattern (such as a variant of a multi-variant sum
+type) in a parameter position is a compile error. Use `match` inside
+the body instead when you need a refutable shape.
 
 ## Rest and ignore
 
@@ -265,14 +280,21 @@ Destructuring, assignment, and `let else` all support nested forms.
 
 ## Attributes on patterns
 
-Individual pattern bindings can carry attributes, for optimisation
-hints or documentation:
+Function parameter patterns can carry parameter-valid attributes such as
+`@unused`, `@noescape`, or `@no_alias`:
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+Function- or type-targeted attributes such as `@must_use` and `@cold`
+attach to the function or type declaration rather than to individual
+parameters (`W0401`) or `let` bindings (`let` statements do not accept
+attributes between `let` and the pattern).
 
 ## Grammar
 

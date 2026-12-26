@@ -237,7 +237,7 @@ match value {
 }
 ```
 
-`x is T` is a pattern that matches values of the compile-time type `T`
+`x is T` is a pattern that matches values whose runtime type is `T`
 and narrows the binding. It also exists as an expression for boolean
 predicates:
 
@@ -274,11 +274,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -347,11 +347,11 @@ match.
 
 ### Guard verification with SMT
 
-Opt in to SMT verification of boolean/arithmetic guards with
-`@verify(exhaustiveness)`:
+Opt in to formal SMT verification of boolean and arithmetic guards
+with `@verify(formal)` when SMT guard verification is enabled:
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -411,14 +411,12 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### Configuration knobs
 
-The exhaustiveness checker exposes four config surfaces; every
-documented field on each is honoured by the consumer (no inert
-defenses). The user-facing contract is "set the field, observe
-the difference". The main `ExhaustivenessConfig` and the
-dependent-pattern variant share the same emission semantics —
-toggling `warn_all_guarded` or `max_witnesses` produces
-identical observable effects regardless of which checker the
-orchestrator routes through.
+The exhaustiveness checker exposes four configuration surfaces, each
+of whose fields directly controls analysis behavior. The main
+`ExhaustivenessConfig` and the dependent-pattern variant share the
+same emission semantics — toggling `warn_all_guarded` or
+`max_witnesses` produces the same observable behavior through either
+checker.
 
 #### `ExhaustivenessConfig` (main path)
 
@@ -449,7 +447,7 @@ orchestrator routes through.
 | `check_redundancy`        | `true`  | Toggles the redundancy pass over the matrix.    |
 | `warn_all_guarded`        | `true`  | Emits the W0603 `AllGuarded` diagnostic when every pattern carries a guard. Surfaced via `warn_all_guarded_enabled()`. |
 | `use_smt_for_guards`      | `false` | Surfaced via `use_smt_for_guards_enabled()`. Downstream orchestrators that wrap the checker with an `SmtGuardVerifier` (from `verum_smt`) consult this to decide whether to feed guarded patterns through SMT before declaring the match exhaustive. |
-| `track_index_refinements` | `true`  | Phase 4 (compute per-pattern index refinements). |
+| `track_index_refinements` | `true`  | Tracks per-pattern index refinements for dependent and indexed scrutinees. |
 
 #### `SmtGuardConfig` (verum_types interface, verum_smt implementation)
 

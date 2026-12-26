@@ -50,7 +50,8 @@ The same file can appear under two dotted paths:
 Both must resolve to the same key. Setting `cog_name` on
 `ModuleLoader` and `ModuleRegistry` enforces this: any path whose
 first segment matches the cog name is canonicalised by stripping
-that segment. `Pipeline::new_core` and `Pipeline::new` both pin
+that segment. `CompilationPipeline::new_core` and
+`CompilationPipeline::new` both pin
 `cog_name = "core"` on the session-wide registry and on every loader
 derived from the session, so every loader sees the same
 canonicalisation rule.
@@ -73,7 +74,7 @@ so independent loaders never mint colliding IDs:
   every loader it creates.
 - `Session::module_id_allocator()` and `Session::file_id_allocator()`
   hand out the `Shared<AtomicU32>` handles to secondary loaders
-  created elsewhere (such as `Pipeline::new`'s `lazy_resolver`).
+  created elsewhere (such as `CompilationPipeline::new`'s `lazy_resolver`).
 
 The practical rule: **every `ModuleLoader` created during a
 compilation must be constructed via

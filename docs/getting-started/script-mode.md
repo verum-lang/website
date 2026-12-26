@@ -1,5 +1,5 @@
 ---
-sidebar_position: 5
+sidebar_position: 7
 title: Script mode
 description: Single-file Verum scripts with zero boilerplate, inline evaluation, demand-driven prelude, exit-code propagation, granular permissions, and interpreter or native AOT execution.
 ---
@@ -39,7 +39,7 @@ The execution backend selects whether that entry runs in the VBC interpreter
 | **Interpreter** | Script | `verum file.vr [args…]` *or* `./file.vr` | `#!` shebang at byte 0 |
 | **Interpreter** | Script | `verum run [--interp] file.vr [-- args…]` | `#!` or `// /// script` |
 | **AOT** | Script | `verum run --aot file.vr [-- args…]` | `#!` or `// /// script` |
-| **Standalone binary** | Script | `verum build file.vr [-o bin]` | `#!` or `// /// script` |
+| **Standalone binary** | Script | `verum build file.vr` | `#!` or `// /// script` |
 | **Inline / Stdin** | Script | `verum -e '<code_or_expr>'` / `verum -` | Implicit script mode |
 | **Watch** | Script | `verum watch file.vr [--aot] [--clear] [-- args…]` | Re-runs on save |
 
@@ -73,8 +73,12 @@ chmod +x hello.vr
 ./hello.vr                  # OS shebang exec
 verum hello.vr              # bare invocation (Tier 0, cached VBC)
 verum run --aot hello.vr    # native binary (Tier 1, cached AOT with execve)
-verum build hello.vr -o hi  # standalone native executable
+verum build hello.vr        # standalone native executable
 ```
+
+(`-o <FILE>` on `verum build` is reserved for terminal emissions with
+`--emit-obj` or `--emit-asm`; building a standalone native executable
+writes to the default output path printed by `verum build`.)
 
 Compiled bytecode is cached in `~/.verum/script-cache/` (LZ4-compressed with
 automatic LRU eviction) and compiled native binaries are cached in

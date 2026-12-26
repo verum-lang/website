@@ -60,6 +60,9 @@ fn_keyword      = 'fn' , [ '*' ] ;
 function_modifiers = [ 'pure' ] , [ meta_modifier ] , [ 'async' ]
                    , [ 'cofix' ] , [ 'unsafe' ] | epsilon ;
 
+coinductive_def = ( 'coinductive' | 'codata' ) ,
+                  ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
+
 copattern_body  = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , '}' ;
 copattern_arm   = '.' , identifier , '=>' , expression ;
 ```
@@ -103,9 +106,10 @@ for both productive and unproductive definitions before productivity checking
 runs.
 :::
 
-## Coinductive protocols
+## Coinductive protocols and types {#coinductive-protocols}
 
-The protocol a `cofix` function answers against is ordinary:
+The protocol a `cofix` function answers against can be declared as an
+ordinary protocol:
 
 ```verum
 type Stream<T> is protocol {
@@ -120,8 +124,25 @@ type Conway is protocol {
 };
 ```
 
-Any protocol whose methods return the same protocol (or another
-coinductive type) is admissible as a `cofix` target.
+The grammar also provides dedicated `coinductive` and `codata` type
+definitions (`coinductive_def`) for declaring types directly by their
+observations (either as method destructors or as record fields):
+
+```verum
+type Stream<A> is coinductive {
+    fn head(&self) -> A;
+    fn tail(&self) -> Stream<A>;
+};
+
+// Record-form spelling (`codata` is a contextual identifier):
+type StreamRecord<A> is codata {
+    head: A,
+    tail: StreamRecord<A>,
+};
+```
+
+Any protocol or coinductive type whose observations return the same
+type (or another coinductive type) is admissible as a `cofix` target.
 
 ## Worked example: Hamming numbers
 
@@ -172,8 +193,13 @@ cofix fn zip<A, B>(a: Stream<A>, b: Stream<B>) -> Stream<(A, B)> {
 }
 
 fn take<T>(s: Stream<T>, n: Int) -> List<T> {
-    if n == 0 { List.new() }
-    else      { List.prepend(s.head(), take(s.tail(), n - 1)) }
+    if n <= 0 {
+        List.new()
+    } else {
+        let mut rest = take(s.tail(), n - 1);
+        rest.insert(0, s.head());
+        rest
+    }
 }
 ```
 
@@ -201,7 +227,7 @@ a `Stream` whose observations perform I/O:
 
 ```verum
 async cofix fn readings() -> AsyncStream<Reading>
-    using [SensorBus]
+    using [bus: SensorBus]
 {
     .head => bus.read().await,
     .tail => readings(),
