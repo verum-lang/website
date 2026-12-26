@@ -293,5 +293,8 @@ before regenerating rendered outputs.
   — corpus-level conventions (file layout, framework attribution,
   proof-honesty).
 - **[Verification → proof export](/docs/verification/proof-export)**
-  — orthogonal export pipeline (statement-only certificates for
-  Coq / Lean / Dedukti / Metamath).
+  — export status and artifact boundaries (`verum export` currently
+  enables `typed-ir` and `owl2-fs` and refuses foreign proof targets
+  such as Coq, Lean, Dedukti, Agda, and Metamath before writing; use
+  [native proof replay](/docs/tooling/native-proof-replay) for
+  checked native proof terms).

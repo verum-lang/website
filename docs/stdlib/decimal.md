@@ -118,6 +118,10 @@ public type RoundingMode is
     | Truncate;   // unconditional truncation toward zero
 ```
 
+- `Decimal` implements `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, and `Ord` (`Display` writes `to_text()`, `Debug` writes `Decimal(<value>)`, and equality/ordering compare numerically via `compare`).
+- `RoundingMode` implements `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, and `Eq`.
+- `DecimalError` implements `Clone`, `Display`, `Debug`, `PartialEq`, and `Eq`.
+
 ### Constructors, components, and predicates
 
 | Method | Signature | Notes |
@@ -220,6 +224,9 @@ public type BigIntError is
     | DivByZero;
 ```
 
+- `BigInt` implements `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, and `Ord` (`Display` writes `to_text()`, `Debug` writes `BigInt(<value>)`, and equality/ordering delegate to `compare`).
+- `BigIntError` implements `Clone`, `Display`, `Debug`, `PartialEq`, and `Eq`.
+
 ### API summary
 
 | Category | Signatures | Notes |
@@ -279,6 +286,9 @@ Notice that `BigDecimalError` has no `Overflow` variant because the `BigInt`
 coefficient is unbounded; `mul` and `div` only return `ScaleOutOfRange` when the
 resulting scale exceeds `MAX_SCALE_BIG`.
 
+- `BigDecimal` implements `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, and `Ord` (`Display` writes `to_text()`, `Debug` writes `BigDecimal(<value>)`, and equality/ordering compare numerically across scales via `compare`).
+- `BigDecimalError` implements `Clone`, `Display`, `Debug`, `PartialEq`, and `Eq`.
+
 ### API summary
 
 | Category | Signatures | Notes |
@@ -313,6 +323,9 @@ public type RationalError is
     | ParseInvalidShape { public reason: Text }
     | ParseInvalidChar  { public byte_offset: Int, public byte: Int };
 ```
+
+- `Rational` implements `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, and `Ord` (`Display` writes `to_text()`, `Debug` writes `Rational(<value>)`, and equality/ordering delegate to `compare`).
+- `RationalError` implements `Clone`, `Display`, `Debug`, `PartialEq`, and `Eq`.
 
 ### API summary
 
@@ -355,6 +368,8 @@ public type ModularError is
     | NotQuadraticResidue { reason: Text }
     | NotPrime            { reason: Text };
 ```
+
+`ModularError` implements `Clone`, `Display`, `Debug`, `PartialEq`, and `Eq`.
 
 ### Functions
 
@@ -406,6 +421,25 @@ fn modular_example() {
     assert(is_probable_prime(&BigInt.from_int(1_000_000_007), &witnesses));
 }
 ```
+
+---
+
+## Standard protocol implementations
+
+Every numeric value type and error type in `core.text.numeric` implements standard formatting, cloning, and equality protocols (with `Ord` on all ordered numeric values and `Copy` on the stack-allocated types):
+
+| Type | Protocols implemented | Notes |
+|---|---|---|
+| `Decimal` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `PartialEq`/`Eq`/`Ord` compare numerically across scales via `compare`; `Display` writes `to_text()`, `Debug` writes `Decimal(<value>)` |
+| `RoundingMode` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` | `Display` and `Debug` write the variant name (`HalfEven`, `HalfUp`, `HalfDown`, `Truncate`) |
+| `BigInt` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Heap-backed `List<Int>` (not `Copy`); `Display` writes `to_text()`, `Debug` writes `BigInt(<value>)` |
+| `BigDecimal` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Backed by `BigInt` (not `Copy`); `PartialEq`/`Eq`/`Ord` compare numerically across scales via `compare` |
+| `Rational` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Backed by `BigInt` (not `Copy`); `Display` writes `to_text()`, `Debug` writes `Rational(<value>)` |
+| `DecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Structural equality across variants and fields |
+| `BigIntError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Structural equality across variants and fields |
+| `BigDecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Structural equality across variants and fields |
+| `RationalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Structural equality across variants and fields |
+| `ModularError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Structural equality across variants and fields |
 
 ---
 

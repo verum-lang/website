@@ -708,6 +708,22 @@ fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
 ```
 
+### `BlsError`
+
+```verum
+public type BlsError is
+    | InvalidPoint(Text)
+    | InvalidScalar
+    | InvalidPublicKey
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | AggregateMismatch(Text)
+    | ThresholdRebuildFailed(Text)
+    | BackendNotReady;
+```
+
+`BlsError` implements `Display`, `Debug`, `PartialEq`, and `Eq`, enabling direct equality assertions (`==` / `!=`) and formatted diagnostics across all eight error variants.
+
 ### Threshold (t-of-n Shamir)
 
 ```verum

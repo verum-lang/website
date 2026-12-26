@@ -21,12 +21,12 @@ Verum's pure-Verum HTTP/3 stack (**Ring 5 — domain** in `core/rings.toml`) imp
 
 ## `core.net.h3` vs `core.net.http3`
 
-The HTTP/3 stack is split into two cooperating namespaces:
+The HTTP/3 stack is split into two cooperating namespaces sharing a single wire-constant and error-code source of truth:
 
 - **`core.net.h3`** is the **sans-I/O protocol engine**: RFC 9114 wire frames (`H3Frame`), `H3Settings`, `H3Connection` state machine, `H3Request`/`H3Response`, full QPACK codecs (`static_table`, `dynamic_table`, `integer`, `huffman`, `instructions`, `encoder`, `decoder`, `session`), RFC 9218 priorities (`H3Priority`), server push (`PushEmitter`), backpressured streaming (`H3DataSink`/`H3StreamingResponse`), WebTransport session primitives (`WtSession`), and typed protocol facades (`H3Client`/`H3Server`).
-- **`core.net.http3`** is the **live QUIC runtime layer** built directly on top of `core.net.h3` and `core.net.quic.{QuicConnection, QuicListener, QuicStream}`: it exports `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"`, and `QpackEncoder`/`QpackDecoder` adapters accepting HTTP/2 `HeaderField` values.
+- **`core.net.http3`** is the **live QUIC runtime layer** built directly on top of `core.net.h3` and `core.net.quic.{QuicConnection, QuicListener, QuicStream}`: it exports `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"`, and `QpackEncoder`/`QpackDecoder` adapters accepting HTTP/2 `HeaderField` values. Its error-code type is directly unified as `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`, and `core.net.http3.frame` sources its RFC 9114 frame-type (`FT_*`) and `SETTINGS` (`SETTING_*`) constants directly from `core.net.h3.frame`.
 
-Use `core.net.http3.{Http3Client, Http3Server}` when opening real QUIC network connections. Use `core.net.h3.*` directly when driving a custom transport, testing deterministically, or embedding HTTP/3 and QPACK codecs inside proxies and frameworks such as `core.net.weft.{h3, http3}`.
+Use `core.net.http3.{Http3Client, Http3Server}` when opening real QUIC network connections. Use `core.net.h3.*` directly when driving a custom transport, testing deterministically, or embedding HTTP/3 and QPACK codecs inside proxies and frameworks such as `core.net.weft.h3` (`WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`) and `core.net.weft.http3` (`WeftQuicConfig`, `Http3WeftServer<H>`).
 
 ## Module map
 
@@ -48,7 +48,7 @@ Use `core.net.http3.{Http3Client, Http3Server}` when opening real QUIC network c
 | Errors | `core.net.h3.error` | `H3Error`, `H3ErrorCode` (`H3_NO_ERROR` .. `H3_VERSION_FALLBACK`, QPACK codes `0x0200`–`0x0202`) |
 | Live QUIC runtime client | `core.net.http3.client` | `Http3Client`, `Http3Response` |
 | Live QUIC runtime server | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
-| Runtime adapters | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` |
+| Runtime adapters | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `H3_SETTINGS_*` (sourced from `core.net.h3.frame`), `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` (re-export of `core.net.h3.error.H3ErrorCode`) |
 
 ## Request and response data
 
@@ -77,10 +77,17 @@ When bridging to Weft (`core.net.weft.h3_conversion`), targets split at the firs
 The HTTP/3 response conversion and QPACK Huffman decode paths run in the interpreter; native macOS AOT compilation currently rejects the Huffman decoder's fixed-size working array and packed-array reads across control flow in Weft conversion.
 :::
 
+## Unified error codes and wire constants
+
+`core.net.http3` reuses the protocol definitions in `core.net.h3` directly rather than duplicating wire tables:
+
+- **`core.net.http3.error`**: unifies error codes via `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`, so `Http3ErrorCode` and `H3ErrorCode` are the identical type carrying all RFC 9114 §8.1 (`0x0100`–`0x0110`) and RFC 9204 §6 (`0x0200`–`0x0202`) constants along with `Display`, `Debug`, `PartialEq`, and `Eq`.
+- **`core.net.http3.frame`**: mounts the RFC 9114 frame-type constants (`FT_DATA`, `FT_HEADERS`, `FT_CANCEL_PUSH`, `FT_SETTINGS`, `FT_PUSH_PROMISE`, `FT_GOAWAY`, `FT_MAX_PUSH_ID`) from `core.net.h3.frame` for `H3FrameType.to_u64` and aliases `H3_SETTINGS_QPACK_MAX_TABLE_CAPACITY`, `H3_SETTINGS_MAX_FIELD_SECTION_SIZE`, and `H3_SETTINGS_QPACK_BLOCKED_STREAMS` directly to `core.net.h3.frame.{SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE, SETTING_QPACK_BLOCKED_STREAMS}`.
+
 ## Connection settings and transport facades
 
 - `H3Settings.defaults()` omits `MAX_FIELD_SECTION_SIZE` (`0x06`); call `with_field_section_limit(max)` to advertise an explicit limit (including `0`). Pass settings to `ClientOptions.with_settings` or `ServerOptions.with_settings`.
-- In `core.net.h3`, `H3Server.bind` opens a real UDP endpoint (`port 0` assigns an ephemeral port, inspected via `local_addr()`, released via `close().await`), dispatching each completed request to a closure (`run`) or `H3Handler.serve` (`run_with`). By contrast, `core.net.h3.client.H3Client` currently wires a stub transport read/write pair — use **`core.net.http3.Http3Client`** for live QUIC client I/O over UDP.
+- In `core.net.h3`, `H3Server.bind` opens a real UDP endpoint (`port 0` assigns an ephemeral port, inspected via `local_addr()`, released via `close().await`), dispatching each completed request to a closure (`run`) or `H3Handler.serve` (`run_with`). For Weft applications, `core.net.weft.h3` wraps `H3Server` with `WeftH3Config` (`server`, `with_max_concurrent_requests`, `with_alpn`, `with_idle_timeout`), `WeftH3Server<H>` (`bind`, `shutdown_token`, `shutdown`, `serve`), and `WeftH3RequestHandler<H>` (implementing `H3Handler`). By contrast, `core.net.h3.client.H3Client` currently wires a stub transport read/write pair — use **`core.net.http3.Http3Client`** for live QUIC client I/O over UDP.
 - Both client constructors validate HTTPS URLs with a host (defaulting to port `443`, handling bracketed IPv6 literals, stripping userinfo and path from `:authority`) and reject resumed early data exceeding the session ticket's allowance before peer resolution.
 
 ## QPACK (`core.net.h3.qpack` & `core.net.http3.qpack`)

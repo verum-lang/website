@@ -90,7 +90,7 @@ In `strict: true` mode:
 - **Parse-time CVE closure**: `parse_arch_module` requires all three
   CVE-closure fields (`cve_closure_C`, `cve_closure_V_strategy`,
   `cve_closure_E`, or a complete `cve_closure: CveClosure { ... }`);
-  omitting any raises `ArchParseError::MissingRequired`.
+  omitting any raises `ArchParseError.MissingRequired`.
 - **Forbidden transitional status**: `Lifecycle.Interpretation` is
   rejected via
   [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035).
@@ -153,7 +153,7 @@ module payment.settlement;
 ```
 
 In soft mode, every field is optional and falls back to
-`shape_default_for_unannotated()` (`Shape::default_for_unannotated()`):
+`shape_default_for_unannotated()` (kernel `verum_kernel::arch::Shape::default_for_unannotated()`):
 
 | Field | Default |
 |-------|---------|
@@ -177,7 +177,8 @@ base attribute field names (`exposes`, `requires`, `preserves`,
 `composes_with`, `strict`), and `parse_arch_module` additionally
 accepts the record fields `cve_closure` and `declarations`. Repeating a
 field name or attaching two `@arch_module` attributes to one module
-boundary fails with `ArchParseError::DuplicateDeclaration`.
+boundary fails in `parse_arch_module` with `ArchParseError.DuplicateDeclaration`
+(a kernel-side parser error).
 
 The parser retains whether each capability field was present. Explicit
 `requires: []` constrains required capabilities to the empty set; omitting

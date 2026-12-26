@@ -99,13 +99,37 @@ A successful REPL evaluation is runtime execution evidence, not a formal proof.
 Use [CLI verification](../verification/gradual-verification.md) to verify
 function contracts formally.
 
+## CLI options and language-feature overrides
+
+```bash
+verum repl [--preload FILE] [--skip-verify] [LANGUAGE_FEATURE_FLAGS...]
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--preload FILE` | Parse, validate, and load declarations from `FILE` before showing the first prompt. |
+| `--skip-verify` | Start the session in runtime verification mode instead of automatic verification mode, skipping static proof discharge for faster interactive iteration. |
+| `--tier interpret\|aot\|check` | Override `[codegen].tier`. |
+| `--cbgr managed\|checked\|mixed\|unsafe` | Override `[runtime].cbgr_mode`. |
+| `--scheduler single_threaded\|multi_threaded\|work_stealing` | Override `[runtime].async_scheduler`. |
+| `--gpu` / `--no-gpu`, `--gpu-backend metal\|cuda\|rocm\|vulkan\|auto` | Toggle GPU code generation and backend selection. |
+| `--no-refinement`, `--no-cubical`, `--no-dependent`, `--universe-poly` | Toggle type-system feature gates (`[types]`). |
+| `--no-unsafe`, `--capabilities`, `--mls public\|secret\|top_secret` | Override safety constraints (`[safety]`). |
+| `--no-compile-time`, `--no-derive` | Disable compile-time evaluation or `@derive(...)` expansion (`[meta]`). |
+| `--dap` / `--no-dap`, `--dap-port PORT` | Configure DAP integration flags (`[debug]`). |
+| `-Z KEY=VAL` / `--set KEY=VAL` | Repeatable manifest-style override applied on top of high-level flags (for example `-Z types.universe_polymorphism=true` or `-Z runtime.cbgr_mode=checked`). |
+
+`verum repl` synthesizes an Application-profile baseline feature set and
+applies any high-level flags followed by `-Z` overrides (with `-Z` winning on
+conflict).
+
 ## Preloading files
 
 Load declarations before the first prompt with `--preload`, or dynamically
 inside a session with `:load`:
 
 ```bash
-verum repl --preload helpers.vr
+verum repl --preload helpers.vr --skip-verify
 ```
 
 ```text

@@ -93,18 +93,23 @@ Three ingredients:
 - **`decreases`** strictly decreases each iteration — proves termination.
 - The invariant + loop exit condition `!(i < n)` implies the postcondition.
 
-### Graduating to portfolio
+### Graduating to thorough and cross-solver verification
 
-For the critical 1% of your code:
+For the critical 1% of your code, step up beyond `@verify(formal)`:
 
 ```verum
 @verify(thorough)
+fn invariant_heavy_function(...) -> ... { ... }
+
+@verify(reliable)
 fn critical_security_function(...) -> ... { ... }
 ```
 
-Runs multiple solver adapters in parallel and confirms they agree. ~2× compile
-cost on that one function. Disagreement → CI failure with detailed
-diagnostics.
+- **`@verify(thorough)`** pairs full SMT verification with deeper loop
+  and type invariant checking.
+- **`@verify(reliable)`** checks the obligation across multiple solver
+  adapters and requires them to agree; disagreement fails verification
+  with diagnostics.
 
 ### When SMT fails
 
@@ -115,12 +120,11 @@ nonlinearity, or a predicate the solver can't decompose.
 
 - Add an intermediate assertion: `assert(helper_lemma());` — splits
   the proof.
-- Move a complex predicate into a named a reflected function that the solver
+- Move a complex predicate into a named reflected function that the solver
   can reuse.
-- Escalate to `@verify(thorough)` — races available solver adapters
-  and tactic-based proof search in parallel; different adapters handle
-  nonlinear arithmetic and strings with different strengths, so the
-  race often unblocks hard goals.
+- Escalate to `@verify(thorough)` (formal verification + full invariant
+  checking) or `@verify(reliable)` (cross-solver agreement), or supply
+  explicit `lemma` hints and tactic proofs via `@verify(proof)`.
 - Bound quantifiers: `forall x: Int. P(x)` → `forall x in 0..n. P(x)`.
 
 **"Counter-example: …"**: the solver found an input that violates
@@ -141,11 +145,14 @@ the contract.
 Start strict, loosen if needed:
 
 ```
-@verify(runtime)      →   prototype; asserts only
-@verify(static)       →   default; free
-@verify(formal)          →   annotate invariants; the SMT layer proves
-@verify(thorough)    →   safety-critical; multiple adapters
-@verify(certified)    →   kernel-class; proof term required
+@verify(runtime)      →   prototype; runtime assertions only
+@verify(static)       →   default; conservative dataflow analysis
+@verify(fast)         →   bounded SMT
+@verify(formal)       →   full SMT portfolio
+@verify(proof)        →   user tactic proof
+@verify(thorough)     →   formal + full invariants
+@verify(reliable)     →   cross-solver agreement
+@verify(certified)    →   proof certificate re-checked by the kernel
 ```
 
 And keep moving items down the list as the code matures.

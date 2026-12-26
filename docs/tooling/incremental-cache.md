@@ -31,7 +31,7 @@ The fingerprint changes when:
 - The theorem's signature changes (rename, add a `requires` clause,
   change a return type).
 - The proof body changes (add a tactic, swap an `apply` target).
-- The transitive `@framework("…","…")` citation set changes (sort
+- The transitive `@framework(name, "citation")` citation set changes (sort
   + dedup applies before hashing — order is irrelevant).
 - **The kernel version changes.** Any kernel-rule edit changes the
   pinned kernel version, which invalidates ALL caches
@@ -80,16 +80,13 @@ Theorem verification: 142/142 verified, 0 failed, 0 axioms
 Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 ```
 
-You can also configure the cache via the `[verify]` block in
-`verum.toml`:
-
-```toml
-[verify]
-closure_cache_enabled = true
-closure_cache_root = "/nfs/verum-cache/main"
-```
-
-CLI flags always override the manifest.
+The closure cache is configured via CLI flags (`--closure-cache` and
+`--closure-cache-root` on `verum verify`, and `--root` on
+`verum cache-closure`). `verum.toml`'s `[verify]` section does **not**
+define `closure_cache_*` keys; its `cache_dir`, `cache_max_size`,
+`cache_ttl`, `distributed_cache`, and `distributed_cache_trust` keys
+configure the separate general verification cache (see
+[Reference → verum.toml](/docs/reference/verum-toml)).
 
 ## Subcommand reference
 
@@ -228,7 +225,7 @@ JSON file shape:
     "body_hash":      "a04c8d…",
     "citations_hash": "21f4e3…"
   },
-  "verdict": { "Ok": { "elapsed_ms": 142 } },
+  "verdict": { "Ok": { "elapsed_ms": 142, "admitted": false } },
   "recorded_at": 1714478400
 }
 ```
@@ -251,10 +248,11 @@ verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 ```
 
-The shared-root pattern works for any storage backend that supports
-POSIX-style file locks (NFS, ZFS, EFS).  S3 / GCS-backed adapters
-are a future addition and will work via the same flags without any
-client-side changes.
+The shared-root pattern works for any storage backend that exposes a
+POSIX directory (local disk, NFS, ZFS, EFS). For object-storage or
+Redis-backed verification caching, use the separate
+`verum verify --distributed-cache URL` (`[verify].distributed_cache`)
+cache layer.
 
 ## Cache invalidation policies
 

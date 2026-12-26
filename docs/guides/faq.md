@@ -10,31 +10,36 @@ description: Answers to questions you asked before you installed.
 
 ### What is the current stability?
 
-The documented feature set is implemented and tested: refinement
-types, dependent types, cubical HoTT, SMT verification, VBC
-interpreter, LLVM AOT — all ship in a single `verum` binary.
-1 506 of 1 507 conformance checks pass (99.93 %). Rough edges
-remain around newer features (cubical normalisation, MLIR GPU).
-Expect early-adopter friction.
+The documented core feature set is implemented and exercised by the
+conformance suite: refinement types, dependent types, cubical HoTT, SMT
+verification, VBC interpreter, and LLVM AOT all ship in a single `verum`
+binary. Rough edges remain around newer features (cubical normalisation,
+MLIR GPU). Expect early-adopter friction.
 
 ### How fast is it?
 
 LLVM-AOT builds hold a **native-C parity bar (1×)** — a workload
 running below parity is treated as a defect to close, not a range
 to accept. The
-[CBGR reference model](/docs/language/cbgr) adds 1.2–1.7 ns
-(measured on the `production_targets` bench, well under the
-≤ 15 ns design target) to non-promoted dereferences — invisible
-in most code; measurable in tight loops (where escape analysis
-typically eliminates it anyway).
+[CBGR reference model](/docs/language/cbgr) carries a **< 15 ns**
+design target for non-promoted Tier-0 dereferences — invisible
+in most code and eliminated entirely (`0 ns`) where escape analysis
+promotes references to `&checked T`.
 
 ### Can I use it for embedded / bare-metal work?
 
-Yes. `verum.toml` supports `runtime = "embedded"` (stack allocator,
-no heap) and `runtime = "no_runtime"` (kernel / bootloader). Generated AOT
-programs require direct syscalls on Linux/FreeBSD, libSystem on macOS,
-kernel32/ntdll on Windows, and bare-metal facilities for embedded targets.
-Native implementation gaps remain; consult the [AOT no-libc status](/docs/architecture/no-libc-architecture)
+Yes. The standard library separates freestanding and minimal targets with
+`@cfg(runtime = "embedded")` (stack-only, no heap) and
+`@cfg(runtime = "none")` (no runtime, `core/sys/no_runtime.vr`); in
+`verum.toml`, `[runtime]` configures runtime behaviour (`cbgr_mode`,
+`async_scheduler`, `heap_policy`, etc.) rather than taking a string
+`runtime = "..."` key — see
+[Runtime tiers and profiles](/docs/architecture/runtime-tiers#axis-3-runtime-profiles)
+for the exact profile matrix and current CLI selector limitations.
+Generated AOT programs require direct syscalls on Linux/FreeBSD, libSystem
+on macOS, kernel32/ntdll on Windows, and bare-metal facilities for embedded
+targets. Native implementation gaps remain; consult the
+[AOT no-libc status](/docs/architecture/no-libc-architecture)
 before relying on an artifact for freestanding deployment. The host CLI
 and interpreter have a separate clean-OS compatibility requirement and
 may use libc.
@@ -44,13 +49,15 @@ may use libc.
 No. CBGR is the memory model: unique ownership (`Heap<T>`),
 atomically ref-counted sharing (`Shared<T>`), and borrowed references
 (`&T`) that carry a generation counter checked on deref
-(1.2–1.7 ns). No GC pauses.
+(`< 15 ns` design target, or `0 ns` when promoted by escape analysis).
+No GC pauses.
 
 ### What about async?
 
 First-class: `async fn`, `.await`, work-stealing executor, async
-channels / mutexes / rwlocks, structured concurrency via `nursery`,
-`select` as a keyword expression. See
+channels, broadcast, and semaphores, structured concurrency via `nursery`,
+and `select` as a keyword expression (alongside synchronous `Mutex` and
+`RwLock` in `core.sync`). See
 [async](/docs/stdlib/async).
 
 ### Does it work on Windows / macOS / Linux?
@@ -88,9 +95,9 @@ See [SMT routing](/docs/verification/smt-routing).
 
 ### What happens when the solver times out?
 
-Default 5 s per obligation. On timeout, the fallback retries with a
-different solver. Configurable in `verum.toml [verify]` via
-`solver_timeout_ms` and per-module `[verify.modules."my.module"]`
+Default 10 s per obligation (`solver_timeout_ms = 10000`). On timeout, the
+fallback retries with a different solver. Configurable in `verum.toml [verify]`
+via `solver_timeout_ms` and per-module `[verify.modules."my.module"]`
 overrides.
 
 ### Can I check proofs of an external library without re-verifying?
@@ -114,12 +121,14 @@ an `Int` (or whatever the base type is) at runtime.
 That's the primary use:
 
 ```verum
-type Port     is Int  { 1 <= self && self <= 65535 };
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type NonEmpty is List { self.len() > 0 };
+type Port        is Int     { 1 <= self && self <= 65535 };
+type AsciiToken  is Text    { self.len() > 0 && self.is_ascii() };
+type NonEmpty<T> is List<T> { self.len() > 0 };
 ```
 
-See [refinement patterns](/docs/cookbook/refinements).
+For full regular-expression formats such as email addresses, validate at
+the boundary with `core.text.regex.Regex.new` and wrap the result in a
+newtype. See [refinement patterns](/docs/cookbook/refinements).
 
 ### What's the difference between `List<T>` and `Vec<T>`?
 
@@ -215,18 +224,19 @@ you to handle.
 
 ### Why three reference tiers?
 
-Because one tier either pays the check always (1.2–1.7 ns — small,
-but not free in a hot loop) or zero always (too unsafe for default).
+Because one tier either pays the check always (`< 15 ns` design target —
+small, but not free in a hot loop) or zero always (too unsafe for default).
 Escape analysis
 automatically promotes `&T` to `&checked T` when provably safe; you
 keep the ergonomics, the compiler does the work.
 
 ### Why `@` not `!` for macros?
 
-Because `!` in Rust is Verum's logical NOT, and there are no macro
-arguments to pass positionally; the `@` prefix is consistent with
-other compile-time constructs (`@derive`, `@cfg`, `@verify`, and
-user-defined macros `@sql_query`).
+Because `!` is reserved for logical NOT and the never type, Verum uses the
+`@` prefix uniformly for compile-time constructs (`@derive`, `@cfg`,
+`@verify`, and user-defined macros such as `@sql_query`), while built-in
+operations like `print(...)` and `assert(...)` are ordinary functions and
+`f"..."` is a format literal.
 
 ### Why name the package manager `cog`?
 

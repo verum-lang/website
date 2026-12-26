@@ -43,9 +43,12 @@ A theorem T has a *coordinate* `(Fw, ν, τ)` in `𝔐`:
 The coordinate is computed and surfaced through:
 
 ```bash
-verum audit --coord src/   # plain output
-verum audit --coord --format json src/   # CI-friendly
+verum audit --coord               # plain output
+verum audit --coord --format json # CI-friendly
 ```
+
+The command walks every `.vr` file under the current project manifest directory
+(no positional path argument is accepted).
 
 ---
 
@@ -93,19 +96,19 @@ strictly faithful to the ordinal `<` relation up to ε₀:
 `ω·a₁ + b₁ < ω·a₂ + b₂  ⇔  a₁ < a₂ ∨ (a₁ = a₂ ∧ b₁ < b₂)`.
 `ord_max` returns the lex-max; `ord_eq` is structural equality.
 
-The same encoding lives in `<implementation>
-commands/audit.rs::CliOrdinal` so the `.vr` stdlib and the CLI
-agree byte-for-byte on the ν-rendering. The shared encoding is
-the single source of truth.
+The same encoding lives in `crates/verum_cli/src/commands/audit.rs`
+(`CliOrdinal`) so the `.vr` stdlib and the CLI agree byte-for-byte on the
+ν-rendering. The shared encoding is the single source of truth.
 
 ---
 
 ## 3. The standard six-pack ν-table
 
-`core.theory_interop.coord::known_ordinal` ships the curated
-`(framework, ν)` lookup for the VVA standard six-pack
-([the verification surface](framework-axioms.md)) plus the neutral Actic
-articulation:
+`core.theory_interop.coord.coord_for_framework` (consumed by
+`core.theory_interop.coord.coord_of`) provides the curated `(framework, ν, τ)`
+lookup for the standard foundational packages
+([the verification surface](framework-axioms.md)) plus `owl2_fs` and the
+neutral Actic articulation:
 
 | Framework | ν | Justification |
 |---|---|---|
@@ -278,33 +281,43 @@ ordinal_finite_offset)` lets dashboards sort
 
 ## 7. The three theory-interop operations
 
-`core.theory_interop.core` ships three operations from the verification surface:
+`core.theory_interop.core` provides the three core theory-interoperability
+operations:
 
 ```verum
-public fn load_theory(T: TheoryDescriptor) -> Articulation;        // §10.1
-public fn translate(source, target, partial)                       // §10.2
-    -> Result<ArticulationFunctor, ObstructionReport>;
-public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
-    -> Result<DescentWitness, CoherenceFailure>;
+public fn load_theory(
+    registry: &mut TheoryRegistry,
+    theory: Theory,
+) -> Maybe<LoadedTheory>;                                    // §10.1
+
+public fn translate(
+    source: &LoadedTheory,
+    target: &LoadedTheory,
+    partial_map: &List<(Int, Int)>,
+) -> Maybe<TranslationResult>;                               // §10.2
+
+public fn check_coherence(
+    registry: &TheoryRegistry,
+    translation_pairs: &List<(Text, Text)>,
+) -> CoherenceResult;                                        // §10.3
 ```
 
 ### 7.1 `load_theory` — Yoneda embedding
 
-Loads an external theory `T` (axioms + signature + optional model
-category) and registers it as an Articulation via the Yoneda
-embedding `y: T → PSh(T)`. The embedding is fully faithful, so
-the registered Articulation is categorically equivalent to the
-input theory.
+Registers a named `Theory` (claims and dependency graph) into a
+`TheoryRegistry` and returns `Maybe.Some(LoadedTheory)` with a monotonic
+registry handle (returning `Maybe.None` if the name is empty or already
+registered).
 
 ### 7.2 `translate` — Kan extension
 
-Computes a partial functor `F₀: source.generators → target` then
-the pointwise left Kan extension `Lan F₀`. Returns either an
-`ArticulationFunctor` (the witness) or an `ObstructionReport`
-with metric `Obs(F) ∈ [0, 1]`.
+Computes conservative/optimistic claim bounds and obstruction severity
+`Obs(F) ∈ [0, 1]` from a partial claim index mapping `partial_map` between
+`source` and `target`, returning `Maybe.Some(TranslationResult)` (or
+`Maybe.None` on invalid indices or duplicate sources).
 
-The §10.2 verdict thresholding (shipped in
-`core.theory_interop.coord::TranslationVerdict`):
+The §10.2 verdict thresholding (in
+`core.theory_interop.coord.TranslationVerdict`):
 
 | Range | Verdict | Admits? |
 |---|---|---|
@@ -317,19 +330,19 @@ The §10.2 verdict thresholding (shipped in
 ```verum
 let verdict: TranslationVerdict = verdict_of(0.10);
 match verdict {
-    Moderate => print("translation admitted with caveats"),
-    _        => panic("expected Moderate"),
+    TranslationVerdict.Moderate => print("translation admitted with caveats"),
+    _                           => panic("expected Moderate"),
 }
-assert(verdict_admits(Moderate));
-assert(!verdict_admits(Untranslatable));
+assert(verdict_admits(TranslationVerdict.Moderate));
+assert(!verdict_admits(TranslationVerdict.Untranslatable));
 ```
 
 ### 7.3 `check_coherence` — Čech descent
 
-Builds the cosimplicial diagram of pairwise intersections from a
-list of translations and verifies the cocycle condition on triple
-overlaps. Returns either a `DescentWitness` (success) or a
-`CoherenceFailure` (with the specific cocycle that failed).
+Inspects the registered pairwise translations listed in `translation_pairs`
+against `registry` and verifies triangle/composition coherence across overlaps,
+returning a `CoherenceResult` with recorded violations and obstruction
+severity.
 
 This is the **descent operation** that lets a *web* of theory
 translations form a globally consistent picture: the translations
@@ -342,17 +355,14 @@ section.
 
 | Surface | Source |
 |---------|--------|
-| §10.1 `load_theory` (Yoneda) | `core/theory_interop/core.vr` |
-| §10.2 `translate` (Kan extension) and `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
-| §10.3 `check_coherence` (Čech descent) | `core/theory_interop/core.vr` |
-| §10.4 `coord_of(α)` per-articulation projection | `core/theory_interop/coord.vr` |
+| §10.1 `load_theory` | `core/theory_interop/core.vr` |
+| §10.2 `translate` and `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
+| §10.3 `check_coherence` | `core/theory_interop/core.vr` |
+| §10.4 `coord_of(α)` and `msfs_coord(...)` | `core/theory_interop/coord.vr` |
 | §10.4 `theorem_coord` multi-framework upper bound | `core/theory_interop/coord.vr` |
-| `verum audit --coord` plain + JSON output | `audit` module |
+| `verum audit --coord` plain + JSON output | `crates/verum_cli/src/commands/audit.rs` |
 | Structured `Ordinal` type (Cantor normal form) | `core/theory_interop/coord.vr` |
-| `register_framework_coord` API for user-defined frameworks | `core/theory_interop/coord.vr` |
-
-`verum self-verify --corpus-coord` is functionally covered by
-`verum audit --coord`; both names emit the same artefact.
+| Auto-induced ε(α) preservation helpers | `core/theory_interop/coord.vr` (`auto_induced_epsilon_coord`, `auto_induced_epsilon_coord_preserves`) |
 
 ---
 
@@ -367,7 +377,6 @@ section.
   framework-axiom layer.
 - [Trusted kernel](trusted-kernel.md) — the kernel rules
   (`K-FwAx`, `K-Refine`) that consume framework axioms.
-- 
 - The MSFS specification — defines the moduli 2-stack `𝔐` and the
   `(Fw, ν, τ)` projection that this module's API follows. The
   upstream document (Sereda preprint, MSFS) is the normative

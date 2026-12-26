@@ -247,7 +247,20 @@ Rendered line format produced by `StdoutExporter`, `InMemoryExporter`, and `File
 
 ### Structured pipeline errors
 
-`TraceExportResult` is `Success | Failure(ExportError)` with `is_success()`, `is_failure()`, and first-failure `combine(other)`. `ExportError` carries `kind: ExportErrorKind` (`Timeout`, `Transport`, `Serialization`, `QueueFull`, `ShutDown`, `Internal`), `message: Text`, and `retryable: Bool` (`timeout`, `transport`, and `queue_full` constructors set `retryable = true`; `serialization`, `shut_down`, and `internal` set `retryable = false`).
+`TraceExportResult` is `Success | Failure(ExportError)` with `is_success()`, `is_failure()`, `clone()`, and first-failure `combine(other)`.
+
+`ExportErrorKind` classifies export failures and implements `Display`, `Debug`, `PartialEq`, and `Eq`:
+
+| Variant | `Display` | `Debug` | Default `retryable` constructor |
+| --- | --- | --- | :---: |
+| `Timeout` | `"timeout"` | `"Timeout"` | `ExportError.timeout(msg)` (`true`) |
+| `Transport` | `"transport"` | `"Transport"` | `ExportError.transport(msg)` (`true`) |
+| `Serialization` | `"serialization"` | `"Serialization"` | `ExportError.serialization(msg)` (`false`) |
+| `QueueFull` | `"queue-full"` | `"QueueFull"` | `ExportError.queue_full()` (`true`) |
+| `ShutDown` | `"shut-down"` | `"ShutDown"` | `ExportError.shut_down()` (`false`) |
+| `Internal` | `"internal"` | `"Internal"` | `ExportError.internal(msg)` (`false`) |
+
+`ExportError` carries `kind: ExportErrorKind`, `message: Text`, and `retryable: Bool` (accessible via `kind()`, `message()`, `is_retryable()`, `clone()`, plus `ExportError.new(kind, message, retryable)`). `ExportError` implements `Display`, `Debug`, `PartialEq`, and `Eq`: both `Display` and `Debug` format as `export error [<kind>, <retryable|permanent>]: <message>`, and equality compares `(kind, message, retryable)` structurally.
 
 ## W3C Trace Context propagation (`core.tracing.propagation`)
 

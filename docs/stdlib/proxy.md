@@ -20,7 +20,7 @@ Each primitive can be used on its own — for example, wrapping a backend client
 | Load balancer | `core.net.proxy.loadbalancer` | `LoadBalancer` (`RoundRobin`, `Random`, `WeightedLeastConn`), `UpstreamEntry`, `LbPool` |
 | Circuit breaker | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`, `CircuitBreakerHandler` — three-state failure breaker |
 | Retry | `core.net.proxy.retry` | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` |
-| Rate limiting | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` |
+| Rate limiting | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter`, `LimiterFactory`, `DEFAULT_MAX_KEYS` |
 
 ## Upstream connection pool (`upstream_pool`)
 
@@ -196,18 +196,55 @@ fn check_quota(bucket: &mut TokenBucket) -> Bool {
 
 ### Keyed limiters (`KeyedRateLimiter`)
 
+`KeyedRateLimiter<K: Hash + Eq, L>` lazily creates an independent limiter per key (such as client IP, tenant, or API token) on first admission and bounds key cardinality in O(1) time via [`core.collections.lru.LruCache<K, L>`](/docs/stdlib/collections#caches):
+
 ```verum
+public const DEFAULT_MAX_KEYS: Int = 65_536;
+
 public type LimiterFactory<L> is protocol {
     fn build(&self) -> L;
 };
 
 public type KeyedRateLimiter<K: Hash + Eq, L> is {
-    limiters: Map<K, L>,
-    factory:  Heap<dyn LimiterFactory<L>>,
+    limiters: LruCache<K, L>,
+    factory:  KeyedFactory<L>,
 };
 ```
 
-`KeyedRateLimiter<K, L>` is currently an unbounded `Map<K, L>` scaffold exposing `new(factory)`, `len(&self) -> Int`, and `keys(&self) -> Int`. It does **not** yet implement LRU/capacity eviction or a `try_admit` dispatch method. Do not expose an unbounded per-IP or per-token map to untrusted key spaces without wrapping it in an explicit key-bounding or eviction layer.
+| Method | Signature | Behavior |
+| --- | --- | --- |
+| `new` | `fn(factory: Heap<dyn LimiterFactory<L>>) -> KeyedRateLimiter<K, L>` | Constructs a keyed limiter with `DEFAULT_MAX_KEYS` (`65_536`) capacity |
+| `with_max_keys` | `fn(factory: Heap<dyn LimiterFactory<L>>, max_keys: Int) -> KeyedRateLimiter<K, L>` | Constructs a keyed limiter with an explicit LRU bound (`max_keys < 1` clamps to `1`) |
+| `from_fn` | `fn(builder: fn() -> L, max_keys: Int) -> KeyedRateLimiter<K, L>` | Constructs a keyed limiter from a plain builder function without boxing `dyn LimiterFactory<L>` |
+| `try_admit` | `fn(&mut self, key: K, cost: UInt64, now: Instant) -> RateDecision` *(requires `K: Hash + Eq + Clone`, `L: RateLimiter`)* | Updates recency and delegates to the existing limiter via `LruCache.get_mut`; lazily builds a fresh limiter for unseen keys, evicting the least-recently-used key when at `max_keys` |
+| `len` / `keys` | `fn(&self) -> Int` | Returns the number of live keys currently retained |
+| `max_keys` | `fn(&self) -> Int` | Returns the configured LRU key capacity |
+| `evictions` | `fn(&self) -> UInt64` | Returns the cumulative count of keys evicted by LRU capacity pressure |
+| `contains_key` | `fn(&self, key: &K) -> Bool` | Checks membership without altering recency |
+| `remove` | `fn(&mut self, key: &K) -> Bool` | Removes `key` immediately; returns `true` if it existed |
+| `clear` | `fn(&mut self)` | Drops all tracked keys and resets LRU order while preserving `evictions()` |
+
+```verum
+mount core.net.proxy.rate_limit.{
+    KeyedRateLimiter, TokenBucket, RateDecision, CHEAP_COST,
+};
+mount core.time.instant.{Instant};
+
+fn make_bucket() -> TokenBucket {
+    TokenBucket.new(10_u64, 5_u64)
+}
+
+fn admit_client(client_ip: Text) -> Bool {
+    let mut limiter: KeyedRateLimiter<Text, TokenBucket> =
+        KeyedRateLimiter.from_fn(make_bucket, 4_096);
+    match limiter.try_admit(client_ip, CHEAP_COST, Instant.now()) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_) => false,
+    }
+}
+```
+
+Like the standalone limiters, `KeyedRateLimiter` is a single-owner `&mut self` type; wrap it in `Shared<Mutex<KeyedRateLimiter<K, L>>>` when sharing across concurrent tasks.
 
 ## Composition in a Weft pipeline
 
@@ -249,6 +286,7 @@ Key architectural boundaries when composing layers:
 | Component | Synchronization model | Hot-path cost |
 | --- | --- | --- |
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Single-owner `&mut self` (no atomics) | Integer arithmetic + caller-supplied `Instant` |
+| `KeyedRateLimiter.try_admit` | Single-owner `&mut self` (wrap in `Shared<Mutex<...>>` for sharing) | O(1) avg `LruCache.get_mut` touch + O(1) LRU eviction on capacity overflow |
 | `RateLimitLayer` (`weft.backpressure`) | Lock-free atomic CAS loop (`AcqRel` / `Acquire`) | Sub-token atomic refill + CAS withdrawal |
 | `CircuitBreakerLayer` | Shared atomics (`Acquire` / `Release` / `AcqRel`) | One atomic state load when `Closed` |
 | `RetryBudget.try_consume` | Shared `AtomicInt` (`AcqRel` fetch-sub, restore on underflow) | One atomic RMW per retry attempt |
@@ -260,7 +298,6 @@ Key architectural boundaries when composing layers:
 
 | Feature | Current state |
 | --- | --- |
-| `KeyedRateLimiter` dispatch & eviction | Unbounded map scaffold only (`new`, `len`, `keys`); no `try_admit` or LRU eviction |
 | Maglev / consistent hashing & power-of-two-choices | Not implemented |
 | HTTP/2 multiplexing per upstream connection | Not implemented — `UpstreamPool` leases one TCP stream at a time |
 | TLS upgrade inside `UpstreamPool` | Plain TCP only; wrap leased streams with `core.net.tls.TlsStream` |

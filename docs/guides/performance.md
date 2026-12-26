@@ -43,20 +43,32 @@ verum analyze --refinement               # refinement coverage
 verum build --timings                    # per-phase compile time
 ```
 
-Write benchmarks with the `Bencher` helper:
+Write benchmarks as zero-argument `@bench` functions (discovered across
+`benches/`, `tests/`, and `src/` by `verum bench`):
 
 ```verum
+const ITERS: Int = 200;
+
 @bench
-fn bench_sort_10k(b: &mut Bencher) {
-    let data = generate_test_vec(10_000);
-    b.iter(|| data.clone().sorted());
+fn bench_sort_10k() {
+    let data = generate_test_list(10_000);
+    let mut i = 0;
+    while i < ITERS {
+        let _ = data.sorted();
+        i += 1;
+    }
 }
 ```
+
+`verum bench` invokes each zero-argument `@bench` function across warm-up
+and measurement phases and computes median and confidence intervals. (For
+programmatic in-code timing harnesses outside `verum bench`,
+`core.runtime.Bencher` provides `Bencher.new()` and `.iter(...)`.)
 
 Never micro-optimise before profiling. In particular:
 
 - **CBGR overhead is often zero** (promoted to `&checked T`).
-- **LLVM inlines aggressively** at `optimize = "aggressive"`.
+- **LLVM inlines aggressively** at `[optimization] level = 3` (release builds).
 - **`Iterator.fold` is generally as fast as a hand-written loop.**
 
 ## The top 5 wins
@@ -74,8 +86,13 @@ gain, always measure on release builds.
 
 ```toml
 [profile.release]
-lto = "thin"           # or "full" for one more percent at much higher compile cost
-codegen-units = 1      # fewer translation units = better inlining
+opt_level = 3
+lto = true
+codegen_units = 1      # fewer translation units = better inlining
+
+[lto]
+enabled = true
+mode = "thin"          # or "full" for one more percent at much higher compile cost
 ```
 
 `thin` LTO gives most of the benefit at ~2× the compile time of no
@@ -84,10 +101,10 @@ LTO. `full` LTO adds a few extra percent at 5–10× compile time.
 ### 3. Target-specific CPU
 
 ```toml
-[build]
-target-cpu = "native"       # for machines you'll deploy on
+[llvm]
+target_cpu = "native"       # for machines you'll deploy on
 # or for a specific ISA baseline:
-target-cpu = "x86_64-v3"
+target_cpu = "x86_64-v3"
 ```
 
 `native` unlocks AVX2 / AVX-512 / BMI / FMA / whatever the target
@@ -134,16 +151,17 @@ See [`simd`](/docs/stdlib/simd).
 ### Runtime CPU dispatch with `@multiversion`
 
 ```verum
-@multiversion
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
 :::caution{title="Single-version compilation"}
 
-The attribute is accepted and its variants are recorded, but the compiler
-emits a single compiled body without runtime CPUID dispatch. Write the
-default implementation so that it is complete and correct on its own, as it
-is the only version executed.
+`@multiversion` requires at least one named `variant = "features"` entry;
+its variants are recorded by the front end, but the compiler emits a single
+compiled body without runtime CPUID dispatch. Write the default
+implementation so that it is complete and correct on its own, as it is the
+only version executed.
 
 :::
 
@@ -151,7 +169,7 @@ is the only version executed.
 
 ```verum
 @inline(always)
-fn bounds_check(xs: &[T], i: Int) { assert(i < xs.len()); }
+fn bounds_check<T>(xs: &[T], i: Int) { assert(i < xs.len()); }
 
 @hot
 fn ray_intersect(...) { ... }
@@ -166,14 +184,14 @@ for cases profiling shows mattering.
 ### Loop unrolling and vectorisation hints
 
 ```verum
-@unroll(factor = 4)
+@unroll(4)                  // positional count N, or @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
     for x in xs { s += x; }
     s
 }
 
-@vectorize(lanes = 8)
+@vectorize(width = 8)       // or positional @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
@@ -198,8 +216,8 @@ Every `Heap.new` / `Shared.new` is an allocation. For a hot path
 that creates many short-lived heap values, consider:
 
 1. **A local buffer** reused across iterations.
-2. **An arena** (`GenerationalArena<T>`) — one allocation up front,
-   O(1) bulk free.
+2. **An arena** (`core.mem.arena.GenerationalArena`) — a non-generic
+   byte bump arena with chunked pinning growth and O(1) bulk reset.
 
 ### Prefer `&[T]` over `List<T>` in parameters
 
@@ -227,24 +245,26 @@ size hint. Profile both.
 
 ### Don't `await` inside a `Mutex` guard
 
-Serialises everything through the lock. Instead: gather the work you
-need, drop the guard, then `await`.
+`core.sync.mutex.Mutex.lock()` is synchronous and blocks the OS thread.
+Holding its `MutexGuard` across an `.await` point blocks the worker thread
+and serialises other tasks. Gather the work you need, drop the guard, then
+`await`:
 
 ```verum
 // Don't
-let mut guard = mu.lock().await;
-let data = guard.fetch_or_load().await;     // blocks other callers
+let mut guard = mu.lock().unwrap();
+let data = guard.fetch_or_load().await;     // blocks worker thread across .await
 guard.commit(data);
 
 // Do
 let info;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     info = g.take_request_info();
 }
 let data = remote_fetch(info).await;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     g.commit(data);
 }
 ```
@@ -260,9 +280,11 @@ other tasks.
 
 ### Pick the right executor
 
-`full` is the default. For latency-sensitive single-threaded
-workloads (games, GUIs, embedded), try `single_thread` — removes
-the synchronisation overhead on every task wake.
+Configure the async scheduler under `[runtime].async_scheduler` in
+`verum.toml`. `work_stealing` is the default (`multi_threaded` is also
+available). For latency-sensitive single-threaded workloads (games, GUIs,
+embedded), select `single_threaded` — it removes cross-thread
+synchronisation overhead on every task wake.
 
 ## Verification performance
 
@@ -292,13 +314,17 @@ If `verum build` is slow on clean builds:
 
 ```toml
 [profile.dev]
-codegen-units = 256      # more parallelism
-lto = "off"
+codegen_units = 256      # more parallelism
+lto = false
 incremental = true
 
 [profile.release]
-codegen-units = 16
-lto = "thin"
+codegen_units = 16
+lto = true
+
+[lto]
+enabled = true
+mode = "thin"
 ```
 
 `verum build --timings` shows where the time goes. Typical hotspots:

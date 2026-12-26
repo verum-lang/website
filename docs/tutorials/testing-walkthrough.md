@@ -91,7 +91,7 @@ Run it:
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, threads=4)
+running 1 test (tier=aot, threads=2)
 test reverse::reverse_hello ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
@@ -361,11 +361,14 @@ Default tier is AOT. Use `--interp` for fast feedback during dev,
 verum test --interp                       # dev cycle
 verum test --interp --filter title_case   # focus on one area
 verum test --aot                          # pre-merge sanity
-verum test --aot --coverage               # generate profraw files
+verum test --aot --coverage               # instrument per-function entry counters
 ```
 
-Property tests **always** run through the interpreter regardless of
-`--tier` — see **[Tooling → Property testing](/docs/tooling/property-testing#how-a-property-is-run)**.
+`--coverage` instruments AOT test binaries with per-function entry counters
+and reports how many functions were instrumented (exporting to external
+formats such as `.profraw` / `llvm-cov` is not yet implemented). Property
+tests **always** run through the interpreter regardless of `--tier` — see
+**[Tooling → Property testing](/docs/tooling/property-testing#how-a-property-is-run)**.
 
 ## Step 9 — wire it into CI
 

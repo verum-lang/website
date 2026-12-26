@@ -134,7 +134,7 @@ or by extracting the shared concern into a third cog.
 **Severity:** error · **Phase:** arch-check · **Band:** core
 
 **Predicate.** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`.
-Tier compatibility (per `Tier::compatible_with` / `tier_compatible_with`):
+Tier compatibility (per `tier_compatible_with` and kernel `verum_kernel::arch::Tier::compatible_with`):
 
 - Same-tier compositions are always compatible.
 - A `MultiTier(allowed)` is compatible with every tier in `allowed`.
@@ -251,7 +251,7 @@ to the caller via `@quantity(1)`.
 **Predicate.** `forall (citing, cited) ∈ citations. citing.lifecycle.rank() ≤ cited.lifecycle.rank()`.
 A higher-rank artefact must not cite a strictly lower-rank one (a
 violation fires whenever `citing.lifecycle.rank() > cited.lifecycle.rank()`).
-The ranking is fixed (per `Lifecycle::rank` / `lifecycle_rank`):
+The ranking is fixed (per `lifecycle_rank` and kernel `verum_kernel::arch::Lifecycle::rank`):
 
 `Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3) > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)`.
 
@@ -294,12 +294,12 @@ In `arch_anti_pattern.rs`, `check_cve_incomplete` emits `Error` when
 AT-2 closure check `check_theorem_cve_required_v` emits `CveIncomplete`
 at `Error` severity for `Lifecycle.Theorem(…)` regardless of `strict`
 (see [Lifecycle §4.1](../primitives/lifecycle.md) and
-[Red-team closure](../red-team.md)). Because `AntiPatternCode::CveIncomplete`
+[Red-team closure](../red-team.md)). Because `AntiPatternCode.CveIncomplete`
 is classified as an unmet obligation (`is_unmet_obligation()`), ordinary
 compilation surfaces it as a warning with the same stable code, while
 `verum arch check --strict` and `verum audit` treat it as a failing error.
 Note also that `@arch_module(strict: true)` requires all three CVE axes
-at parse time (`ArchParseError::MissingRequired`).
+at parse time (`ArchParseError.MissingRequired`).
 
 **Why it matters.** CVE-closure is the operational engineering
 contract: every claim has a constructive witness, a verification

@@ -64,7 +64,7 @@ The grammar's `tactic_name` production lists these names:
 | `contradiction` | derive false from the hypothesis set |
 | `induction x`   | structural induction on `x` |
 | `cases x`       | case-split on `x` |
-| `rewrite [= lemma]` | rewrite using a lemma |
+| `rewrite lemma` / `rewrite < lemma` | rewrite using a lemma (optional `<` reverses direction; optional `at h` targets a hypothesis; `rw` is a shorthand) |
 | `unfold name`   | unfold a definition |
 | `apply lemma`   | apply a named lemma |
 | `exact term`    | close with the given term |
@@ -95,12 +95,12 @@ focus(n) { T }               // apply T only to goal number n
 have   h : T by ...          // introduce a local assumption with proof
 show   goal                  // assert what we're proving
 suffices T by ...            // reduce to showing T
-obtain (a, b) by ex          // destructure an existential
+obtain (a, b) from ex        // destructure an existential
 qed                          // close the current goal (terminal)
 ```
 
-User tactics extend this set via `@tactic meta fn` (see **Tactic
-extensibility** below).
+User tactics extend this set via the `tactic` declaration keyword
+(see **Tactic extensibility** below).
 
 ## `calc` — equational reasoning
 
@@ -137,8 +137,8 @@ rules (`KernelRule` in `proof_tree.rs::full_list()`); see
 complete list and exact enforcement boundaries (named `HComp` and `Glue`
 currently return `UnsupportedCubical`, and `replay_smt_cert` validates the
 certificate envelope and obligation hash before returning
-`KernelError::UnsupportedSmtCertificate` until checked rule-by-rule
-reconstruction is available). Portable closed proof replay (`verum-native/1`
+`Err(KernelError.UnsupportedSmtCertificate)` — SMT certificates are not
+trusted or replayed in the kernel). Portable closed proof replay (`verum-native/1`
 and opt-in `verum-native-funext/1`) runs through `verum_proof`'s dual
 substitution + NbE checkers, and exact top-level theorems (including meta-only
 rank-2 dependent law hypotheses `fn<i: meta X>() -> E(...)` instantiated via
@@ -151,13 +151,16 @@ theorem past the gate.
 
 `@verify(certified)` additionally runs cross-validation through an
 orthogonal verification technique (via `solve_cross_validate` in
-`verum_smt::backend_switcher`) and, on success, emits a
-`.verum-cert` carrying the proof-term plus its framework-axiom
-dependency list. See
+`verum_smt::backend_switcher`) and kernel formation checks. Closed
+native proof certificates use the `.vproof` / `verum-native/1` format
+rechecked via `verum check-proof`. Note that `verum export` supports
+`typed-ir` and `owl2-fs` and refuses external proof-assistant formats
+(Lean, Coq, Agda, Dedukti, Metamath) with exit code `106` before writing
+any files — see [Proof export](./proof-export.md). See
 **[Architecture → trusted kernel](/docs/architecture/trusted-kernel)**
 for the full rule set and
 **[Framework axioms](/docs/verification/framework-axioms)** for how
-postulated results surface in the certificate envelope.
+postulated results are audited across a corpus.
 
 ## Proof-carrying bytecode
 
@@ -203,8 +206,8 @@ lemma map_length<A, B>(xs: List<A>, f: fn(A) -> B):
 ```verum
 lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
     proof by cases x {
-        case None    => qed
-        case Some(n) => qed
+        case Maybe.None    => qed
+        case Maybe.Some(n) => qed
     }
 }
 ```
@@ -223,17 +226,28 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## Tactic extensibility
 
-Users can define custom tactics via `meta fn` (see
-**[Metaprogramming](/docs/language/meta/overview)**):
+Users can define reusable custom tactics with the `tactic` declaration
+keyword (`grammar/verum.ebnf` `tactic_decl`):
 
 ```verum
-@tactic
-meta fn my_tactic(goal: quote) -> quote { ... }
+tactic ring_then_smt() {
+    first {
+        ring;
+        simp;
+        smt
+    }
+}
 
-theorem foo() -> ... {
-    by my_tactic;
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_then_smt()
 }
 ```
+
+See **[Tactic DSL](./tactic-dsl.md)** for parameterized tactics,
+combinator algebra, meta-programming primitives, and the standard
+tactic library (`core.proof.tactics`).
 
 ## See also
 

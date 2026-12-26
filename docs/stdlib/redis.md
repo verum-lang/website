@@ -92,7 +92,7 @@ Each `exec`, `exec_bytes`, or `exec_pipeline` call acquires one semaphore permit
 
 ### `RedisError`
 
-`RedisError` implements `Display` and `Debug`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }`, and `Backend(Text)`.
+`RedisError` implements `Display`, `Debug`, `PartialEq`, and `Eq`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }`, and `Backend(Text)`.
 
 ## Typed commands (`core.redis.commands`)
 
@@ -295,7 +295,7 @@ All five helpers are `async` and re-exported at `core.redis`:
 
 - **Encoding:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Decoding:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, and `Cursor.remaining_bytes(&self) -> List<Byte>`. Caps nesting depth at 64 and bulk strings at 512 MiB.
-- **`RespError` (8 variants, `Display` + `Debug`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 variants, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Status
 

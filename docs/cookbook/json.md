@@ -77,14 +77,14 @@ fn parse_config(source: &Text) -> Result<ServerConfig, ConfigError> {
         Maybe.Some(fields) => fields,
         Maybe.None => return Result.Err(ConfigError.Schema("expected an object")),
     };
-    let host = match fields.get(&"host") {
+    let host = match fields.get("host") {
         Maybe.Some(item) => match item.as_string() {
             Maybe.Some(text) => text,
             Maybe.None => return Result.Err(ConfigError.Schema("host must be a string")),
         },
         Maybe.None => return Result.Err(ConfigError.Schema("host is required")),
     };
-    let port = match fields.get(&"port") {
+    let port = match fields.get("port") {
         Maybe.Some(item) => match item.as_int() {
             Maybe.Some(number) => number,
             Maybe.None => return Result.Err(ConfigError.Schema("port must be an integer")),

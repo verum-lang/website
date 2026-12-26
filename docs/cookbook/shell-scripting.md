@@ -107,7 +107,7 @@ async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
         cause:   f"{e}",
     })?;
     let count = match &value {
-        JsonValue.JsonObject(fields) => match fields.get(&"items".to_text()) {
+        JsonValue.JsonObject(fields) => match fields.get("items") {
             Maybe.Some(JsonValue.JsonArray(items)) => items.len(),
             _ => 0,
         },
@@ -163,9 +163,9 @@ stream.for_each(|line| {
 ```verum
 let token = CancellationToken.with_timeout(d#"30s");
 match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
-    Ok(r)  => print(r.text()),
-    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
-    Err(e) => die(&f"{e}", 1),
+    Result.Ok(r)  => print(r.text()),
+    Result.Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
+    Result.Err(e) => die(&f"{e}", 1),
 }
 ```
 
@@ -192,8 +192,8 @@ free-form `sh#`. Each DSL provides refinement-typed argument atoms and a
 ```verum
 let url = GitUrl.parse("https://github.com/user/repo.git".into())?;
 git(GitCmd.Clone {
-    url, dest: Some(PathBuf.from("/tmp/work")),
-    depth: Some(1), branch: Some(GitBranch.parse("main".into())?),
+    url, dest: Maybe.Some(PathBuf.from("/tmp/work")),
+    depth: Maybe.Some(1), branch: Maybe.Some(GitBranch.parse("main".into())?),
     recurse_submodules: false,
 }).await?;
 ```
@@ -213,25 +213,29 @@ docker(DockerCmd.Run {
     env: [("PORT".into(), "8080".into())],
     volumes: [VolumeMount.rw(PathBuf.from("/data"), PathBuf.from("/app/data"))],
     ports: [PortMapping.tcp(8080, 8080)],
-    rm: true, detach: true, name: Some("api".into()),
+    rm: true, detach: true, name: Maybe.Some("api".into()),
 }).await?;
 ```
 
 ### Kubectl
 
-The kubectl DSL is parameterised over the resource kind, so semantically
-incoherent calls don't typecheck:
+The kubectl DSL is parameterised over a `KubeResource` marker type (`Pod`,
+`Deployment`, `K8sService`, `ConfigMap`, `Secret`, `Namespace`), which supplies
+the resource noun and capability flags (`supports_logs()`, `supports_exec()`):
 
 ```verum
 let cmd: KubectlCmd<Pod> = KubectlCmd.Logs {
     pod: KubeName.parse("api-7d9f-xyz".into())?,
-    namespace: Some(KubeNamespace.parse("default".into())?),
-    container: None, follow: true, tail: Some(100), since: None,
+    namespace: Maybe.Some(KubeNamespace.parse("default".into())?),
+    container: Maybe.None, follow: true, tail: Maybe.Some(100), since: Maybe.None,
 };
 kubectl(cmd).await?;
-
-// KubectlCmd<ConfigMap> does NOT support .Logs — would be a type error.
 ```
+
+When rendering `KubectlCmd.Logs` or `KubectlCmd.Exec`, `render()` checks
+`R.supports_logs()` and `R.supports_exec()` at runtime and panics if invoked on
+a resource that does not support that operation (for example,
+`KubectlCmd<ConfigMap>.Logs`).
 
 ## Built-ins (no spawning)
 
@@ -342,25 +346,63 @@ fn load_shell_policy() -> Result<ShellContext, ShellError> {
 }
 ```
 
-## Testability — mock context
+## Scoped `ShellContext` and testing with mocks
 
-Construct canned `ShellContext.mock([...])` responses for testing shell logic
-without spawning real processes:
+`core.shell.context` manages a thread-safe stack of `ShellContext` values
+(working directory, additive environment overrides, shell flavour, permissions,
+and `MockLayer`) read automatically by `sh`, `sh_check`, `run`,
+`sh_with_cancel`, `run_with_cancel`, and `sh#"..."` literals:
+
+- **Synchronous scope**: `with_shell_context(ctx, || { ... })` pushes `ctx`,
+  runs the closure, and restores the previous context on return or unwind.
+- **RAII guard (ideal for `async fn`)**: `let _guard = ShellContextGuard.enter(ctx);`
+  pushes `ctx` and pops it automatically when `_guard` drops (or earlier via
+  `guard.release()`). Read the active snapshot at any time with
+  `current_shell_context()`.
+- **Explicit per-call dispatchers**: `run_in(&ctx, program, args)`,
+  `sh_in(&ctx, &cmd)`, `sh_check_in(&ctx, &cmd)`, `run_with_cancel_in`,
+  `sh_with_cancel_in`, and `ShellCommand.{run_in, run_check_in}` execute under
+  an explicit `&ShellContext` without touching the ambient stack — ideal for
+  concurrent tasks in a `nursery`.
+- **Bound `Executor`**: `Executor.new().with_context(ctx)` attaches a
+  `ShellContext` directly to an executor's timeout, retry, and cancellation
+  pipeline.
+
+Construct canned `ShellContext.mock([...])` responses to test shell logic
+hermetically without spawning real processes:
 
 ```verum
 @test
-fn mock_context_records_responses() {
+async fn mock_context_intercepts_commands() {
     let ctx = ShellContext.mock([
-        MockResponse.success("kubectl apply".into(), "created".into()),
-        MockResponse.success("kubectl rollout".into(), "rolled out".into()),
+        MockResponse.success("kubectl apply -f deploy.yaml".into(), "created".into()),
+        MockResponse.success("kubectl rollout status".into(), "rolled out".into()),
     ]);
-    // Pass `ctx` explicitly to helpers under test; `provide ShellContext = ctx`
-    // is not yet wired into `core.shell.exec`'s `sh()` / `sh_check()` dispatch.
+
+    // 1. Scoped ambient context via RAII guard (intercepts sh#"..." / sh_check):
+    {
+        let _guard = ShellContextGuard.enter(ctx.clone());
+        let out = sh#"kubectl apply -f deploy.yaml".run_check().await.unwrap();
+        assert_eq(out.text(), "created");
+    }
+
+    // 2. Explicit per-call dispatch (zero ambient mutation):
+    let direct = sh_check_in(&ctx, &"kubectl rollout status").await.unwrap();
+    assert_eq(direct.text(), "rolled out");
+
+    // 3. Executor bound to a mock context:
+    let exec = Executor.new().with_context(ctx);
+    let via_exec = exec.sh(&"kubectl apply -f deploy.yaml").await.unwrap();
+    assert_eq(via_exec.text(), "created");
 }
 ```
 
-See [stdlib → shell (`MockLayer`)](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)
-for current `ShellContext` dispatch limitations.
+Use `ShellContext.for_tests()` for a strict empty mock layer paired with
+`PermissionSet.deny_all()`, and `cd(&path)` / `set_env(&key, &val)` to derive
+modified contexts from `current_shell_context()`. See
+[stdlib → shell (`MockLayer`)](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)
+for matching precedence (exact → substring → `"*"` wildcard) and
+`recorded_calls()`.
 
 ## See also
 

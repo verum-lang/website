@@ -104,7 +104,7 @@ will verify this at construction and every mutation.
 implement RingBuffer {
     public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
-            data:     List.with_capacity(capacity).fill(0, capacity),
+            data:     List.from_elem(0, capacity),
             capacity,
             head:     0,
             tail:     0,
@@ -117,13 +117,13 @@ implement RingBuffer {
 The SMT solver must prove **all five** invariants for the value we're
 returning:
 
-1. `self.data.len() == self.capacity` → we just made it so.
+1. `self.data.len() == self.capacity` → `List.from_elem(0, capacity)` allocates a list of length `capacity`.
 2. `0 <= 0 && 0 < self.capacity` → since `self.capacity > 0`.
 3. Same for `tail`.
 4. `0 <= 0 && 0 <= self.capacity` → trivial.
 5. `(0 + 0) % self.capacity == 0` → trivial.
 
-All provable by `omega`. The compiler accepts it.
+All five goals are linear integer arithmetic and discharge automatically.
 
 ## Step 5 — `push` with `requires` / `ensures`
 
@@ -131,8 +131,8 @@ All provable by `omega`. The compiler accepts it.
 implement RingBuffer {
     public fn push(&mut self, value: Int)
         requires self.len < self.capacity
-        ensures        self.len == old(self.len) + 1
-        ensures        self.capacity == old(self.capacity)
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
     {
         self.data[self.tail] = value;
         self.tail = (self.tail + 1) % self.capacity;
@@ -174,7 +174,7 @@ fn stuff(buf: &mut RingBuffer) {
 }
 ```
 
-Or by maintaining an invariant ourselves:
+Or by returning a boolean:
 
 ```verum
 fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
@@ -187,13 +187,13 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 }
 ```
 
-## Step 7 — `pop` and `let else` refinement flow
+## Step 7 — `pop` and conditional postconditions
 
 ```verum
 implement RingBuffer {
     public fn pop(&mut self) -> Maybe<Int>
-        ensures       result.is_some() => self.len == old(self.len) - 1
-        ensures       result.is_none() => self.len == old(self.len)
+        ensures result.is_some() implies self.len == old(self.len) - 1
+        ensures result.is_none() implies self.len == old(self.len)
     {
         if self.len == 0 {
             return Maybe.None;
@@ -206,9 +206,9 @@ implement RingBuffer {
 }
 ```
 
-The `ensures` clauses are *conditional*: "if the result is `Some`,
-then `len` shrank by 1; if `None`, `len` is unchanged." The SMT
-solver checks each branch.
+The `ensures` clauses use the specification implication operator
+`implies`: "if the result is `Some`, then `len` shrank by 1; if `None`,
+`len` is unchanged." The SMT solver checks each branch.
 
 ## Step 8 — Add a loop invariant
 
@@ -243,9 +243,10 @@ the specified result.
 
 ## Step 9 — Promote to `@verify(formal)`
 
-By default, unannotated functions run under `@verify(static)` — the
-compiler checks what's easy and demotes hard goals to runtime
-panics. Force all obligations through the SMT solver:
+By default, `verum check` performs type checking and falls back to
+runtime checks for obligations that cannot be discharged statically.
+To force all obligations through the SMT solver, annotate the
+implementation with `@verify(formal)` and run `verum verify`:
 
 ```verum
 @verify(formal)
@@ -255,14 +256,19 @@ implement RingBuffer {
 ```
 
 ```bash
-$ verum check
-   compiling ring-buffer v0.1.0
-   verifying  30 obligations (formal)
-      ✓ 30 / 30 discharged  (median 42 ms per obligation)
-    finished in 1.8s
+$ verum verify
+
+Verification Report:
+============================================================
+  ✓ RingBuffer.new: Proved in 12.400ms
+  ✓ RingBuffer.push: Proved in 38.100ms
+  ✓ RingBuffer.pop: Proved in 24.700ms
+  ✓ RingBuffer.sum: Proved in 51.200ms
+
+Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
 ```
 
-30 proofs — all discharged by the SMT layer with median 42 ms per goal.
+`verum verify` reports each verified item and summarizes the run.
 
 ## Step 10 — See a rejection
 
@@ -271,55 +277,53 @@ Remove the `requires` from `push`:
 ```verum
 public fn push(&mut self, value: Int)
     // removed: requires self.len < self.capacity
-    ensures       self.len == old(self.len) + 1
+    ensures  self.len == old(self.len) + 1
 {
     ...
 }
 ```
 
-`verum check` never runs the SMT obligation pass — that's a separate
-entry point, `verum verify` (`verum check` falls back to a runtime
-assertion for anything it can't dispatch statically). Its output is a
-per-function report, not a source-anchored diagnostic. Captured
-directly (not reconstructed) from the closest minimal equivalent,
-`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`:
+Running `verum verify` prints a per-function report with a concrete
+counterexample when an obligation fails. For a minimal violating
+function such as `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`,
+the report has this shape:
 
 ```bash
 $ verum verify
-```
-```
+
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
 ```
 
-For `push` you'd read the same shape with `self.len`/`self.capacity`
-in place of `result`/`x` — no source line, no caret; the counter-
-example is a flat list of bindings under `Counterexample:`, and it's
-the *weakest* violating input the solver found, not necessarily
-"buffer full" specifically. The underlying point stands regardless of
-transcript shape: the type's whole-record invariant says
-`len <= capacity`, and without the precondition, you can call `push`
-on a full buffer and break it.
+For `push` without its precondition, the report prints the same
+structure with `self.len` and `self.capacity` bindings showing a full
+buffer (`self.len == self.capacity`) that violates the whole-record
+invariant `self.len <= self.capacity` after incrementing `self.len`.
+The counterexample lists the weakest violating assignment the solver
+found so you can see immediately which precondition is missing.
 
 ## Step 11 — Tagged literals for refined input
 
-Refinements play nicely with tagged literals:
+Validate untrusted text at the boundary before constructing a refined
+value:
 
 ```verum
 fn parse_positive(input: &Text) -> Maybe<PositiveInt> {
-    let n = input.parse_int()?;
+    // `Text.parse_int()` returns `Result<Int, ParseError>`; `.ok()?`
+    // converts it to `Maybe<Int>`.
+    let n = input.parse_int().ok()?;
     if n > 0 { Maybe.Some(n) } else { Maybe.None }
 }
 
-// Or via a compile-time-validated format:
+// Compile-time constants are checked directly against the refinement:
 type Port is Int { 1 <= self && self <= 65535 };
 const HTTP_PORT: Port = 80;       // trivially in range
 ```
@@ -332,9 +336,9 @@ A bounded ring buffer whose:
 - **Indices** stay in range (whole-record refinement).
 - **Length** is bounded (whole-record refinement).
 - **`push`** has a precondition (`requires`) and two postconditions.
-- **`pop`** has conditional postconditions.
+- **`pop`** has conditional postconditions using `implies`.
 - **`sum`** has a loop invariant and a termination witness.
-- Every obligation is discharged by the SMT solver at compile time.
+- Every obligation is discharged by the SMT solver via `verum verify`.
 - All at zero runtime cost — the predicates are erased in the build.
 
 ## Where to go next

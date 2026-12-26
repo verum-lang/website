@@ -190,7 +190,7 @@ executor:
 ```verum
 // DO NOT
 let mut guard = mu.lock().unwrap();
-let response = Http.get(url).await?;     // blocks callers across await!
+let response = fetch_remote(&url).await?;     // blocks callers across await!
 guard.commit(response);
 ```
 
@@ -201,7 +201,7 @@ let req = {
     let g = mu.lock().unwrap();
     g.build_request()
 };
-let response = Http.get(req.url).await?;
+let response = fetch_remote(&req.url).await?;
 {
     let mut g = mu.lock().unwrap();
     g.commit(response);

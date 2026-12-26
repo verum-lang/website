@@ -24,11 +24,11 @@ check` reports nothing, that's expected — reach for `verum verify`.
 
 Verum accepts contract clauses in two equivalent shapes.
 
-**Bare form** — each clause keyword stands alone on its own
-signature line. Each precondition takes its own `requires`; each
-postcondition takes its own `ensures`. This is the form used
-throughout the stdlib and the VCS conformance specs under
-`vcs/specs/L1-core/proof/contracts/`:
+**Bare form** — each clause keyword introduces one or more
+comma-separated predicates (`requires_clause` / `ensures_clause` in
+`grammar/verum.ebnf`). Repeating the keyword on its own line is the
+convention used throughout the stdlib and the VCS conformance specs
+under `vcs/specs/L1-core/proof/contracts/`:
 
 ```verum
 fn foo(...) -> T
@@ -41,8 +41,11 @@ fn foo(...) -> T
 }
 ```
 
-**`where` form** — accepted for single-line signatures with one
-`ensures`:
+Comma-separated lists on a single `requires` or `ensures` clause
+(e.g. `requires pre1, pre2` or `ensures post1, post2`) are parsed by
+the same rule and conjoined identically.
+
+**`where` form** — accepted for postconditions (`where ensures expr`):
 
 ```verum
 fn abs(x: Int) -> Int where ensures result >= 0 {
@@ -50,13 +53,8 @@ fn abs(x: Int) -> Int where ensures result >= 0 {
 }
 ```
 
-Two gotchas the compiler enforces today:
-
-1. `where requires` does not parse — use the bare `requires`
-   keyword on its own signature line.
-2. Each precondition / postcondition takes its own keyword;
-   comma-joining on one line (e.g. `requires a, b, c` or
-   `ensures x, y`) fails to parse. Repeat the keyword per clause.
+Note that `where requires` does not parse — always write preconditions
+with the bare `requires` keyword on the signature.
 
 ## `requires` — preconditions
 
@@ -68,8 +66,8 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Multiple preconditions: repeat the `requires` keyword (no
-comma-joining on a single line).
+Multiple preconditions can either repeat the `requires` keyword or
+separate predicates with commas on one `requires` clause:
 
 ```verum
 fn middle(xs: &List<Int>, i: Int) -> Int
@@ -80,19 +78,17 @@ fn middle(xs: &List<Int>, i: Int) -> Int
 }
 ```
 
-Every caller must establish the conjunction of all `requires`
-clauses — that's the claim this section makes, and it does not
-currently hold as tested. `fn divide(a: Int, b: Int) -> Int requires
-b != 0 { a / b }` called with a literal `0` argument was checked
-directly with `verum verify`: both `divide` and its caller reported
-`Proved`, not a failure. **The transcript that was here has been
-removed rather than corrected** — it never matched real `verum
-verify` output in shape (a per-function report with a raw
-counter-example, not a source-anchored `error[...]` block), and given
-the claim itself doesn't reproduce, showing a "corrected" transcript
-would misrepresent a passing check as a failing one. Whether
-caller-side precondition establishment is enforced at all is an open
-question, not a documentation gap.
+Semantically, `requires` clauses are assumed as hypotheses when
+verifying the callee body and state the precondition expected of
+callers.
+
+:::note{title="Current caller-side enforcement boundary"}
+`verum verify` assumes `requires` clauses when checking the callee
+body, but caller-side discharge of `requires` clauses across arbitrary
+call sites is not yet uniformly enforced. When immediate call-site
+rejection is required, attach a refinement type directly to the
+parameter (such as `b: Int { self != 0 }`) or guard the call explicitly.
+:::
 
 Preconditions compose naturally with refinement types. The above is
 equivalent to:
@@ -123,9 +119,9 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Each `ensures` keyword takes one boolean expression; multiple
-clauses are conjoined by repeating the keyword. `result` refers
-to the return value.
+Each `ensures` clause accepts one or more comma-separated boolean
+expressions; repeating `ensures` conjoins all postconditions. `result`
+refers to the return value.
 
 ## Loop `invariant` and `decreases`
 
@@ -157,7 +153,7 @@ fn parse_u32(s: Text) throws(ParseError) -> Int
     ensures result >= 0
     ensures result <= U32_MAX
 {
-    let n: Int64 = s.parse_int()?;
+    let n: Int = s.parse_int()?;
     if n < 0 || n > U32_MAX {
         throw ParseError.OutOfRange;
     }
@@ -203,8 +199,8 @@ type Stack<T> is protocol {
 
     fn pop(&mut self) -> Maybe<T>
         ensures match result {
-            Some(_) => self.len() == old(self.len()) - 1,
-            None    => self.len() == 0 && old(self.len()) == 0,
+            Maybe.Some(_) => self.len() == old(self.len()) - 1,
+            Maybe.None    => self.len() == 0 && old(self.len()) == 0,
         };
 };
 ```

@@ -132,10 +132,10 @@ each branch.
 
 **Current limitations** (not handled by the nullary-constructor encoding):
 
-* Variants with payload arguments — `Some(T)`, `Cons(T, List<T>)`.
-  The current encoding can state `None != Some` because the
+* Variants with payload arguments — `Maybe.Some(T)`, `Cons(T, List<T>)`.
+  The current encoding can state `Maybe.None != Maybe.Some` because the
   constructor references are distinct SMT symbols, but it cannot
-  decompose a `Some(v)` term and reason over `v`.
+  decompose a `Maybe.Some(v)` term and reason over `v`.
 * Structural equality modulo constructor arguments — two
   `Cons(1, [2,3])` terms being equal because their components
   are.
@@ -180,12 +180,13 @@ The encoding is conservative by construction:
 * Exhaustiveness axioms state a disjunction over the declared
   constructors — sound for any closed variant type. Verum does
   not have open/extensible variants at this layer.
-* False claims fail: `theorem c: Color => c == Red || c == Green`
-  (missing Blue) correctly reports a counterexample `c = Blue`.
+* False claims fail:
+  `theorem missing_blue(c: Color): c == Color.Red || c == Color.Green { proof by auto }`
+  (omitting `Color.Blue`) correctly reports a counterexample `c = Color.Blue`.
 
-Every commit that touched this encoding was accompanied by a
-false-theorem soundness regression test confirming the rejection
-behaviour.
+False-theorem soundness regression tests verify that omitting any
+declared constructor causes the obligation to be rejected with the
+missing variant as a counterexample.
 
 ## Implementation pointers
 

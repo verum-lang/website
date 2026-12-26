@@ -35,14 +35,14 @@ compiler requires every value of this type to satisfy `is_sorted`.
 ## 2. Construction
 
 ```verum
-fn empty<T: Ord>() -> SortedList<T>
+public fn empty<T: Ord>() -> SortedList<T>
     where ensures is_sorted(result)
 {
     // Vacuously true: empty list has no adjacent pairs.
     List.new()
 }
 
-fn singleton<T: Ord>(x: T) -> SortedList<T>
+public fn singleton<T: Ord>(x: T) -> SortedList<T>
     where ensures is_sorted(result)
 {
     [x]
@@ -50,7 +50,7 @@ fn singleton<T: Ord>(x: T) -> SortedList<T>
 ```
 
 The compiler checks both `ensures` clauses. Vacuous quantifiers
-discharge immediately — the first proof takes the solver ~8 ms.
+discharge immediately.
 
 ## 3. Insertion
 
@@ -59,7 +59,7 @@ position preserves sortedness.
 
 ```verum
 @verify(formal)
-fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
+public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == xs.len() + 1
 {
@@ -87,7 +87,7 @@ The SMT backend gets this from:
 
 ```verum
 @verify(formal)
-fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
+public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
     where ensures is_sorted(result.0),
           ensures result.0.len() == xs.len() - 1
@@ -106,7 +106,7 @@ the solver proves that deleting one element preserves sortedness
 
 ```verum
 @verify(formal)
-fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
+public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == a.len() + b.len()
 {
@@ -132,14 +132,24 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
         }
     }
     while i < a.len()
+        invariant 0 <= i && i <= a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant i == a.len() || j == b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in i..a.len(). out[k] <= a[m]
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases a.len() - i
     {
         out.push(a[i]);
         i += 1;
     }
     while j < b.len()
+        invariant i == a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases b.len() - j
     {
         out.push(b[j]);
@@ -149,67 +159,88 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
 }
 ```
 
-The invariants are the real work. Each line encodes:
-1. Loop indices are in bounds.
-2. The output's length is the sum of consumed indices.
+The invariants are the real work. Each loop carries the inductive
+facts needed to preserve both `is_sorted(&out)` and `out.len() == i + j`:
+1. Loop indices stay in bounds (`0 <= i <= a.len()`, `0 <= j <= b.len()`),
+   and once the main loop exits at least one input is exhausted (`i == a.len() || j == b.len()`).
+2. The output's length equals the sum of consumed indices (`out.len() == i + j`).
 3. The output is sorted so far.
 4. Every element in the output is ≤ every not-yet-consumed element
-   from `a`.
-5. Same for `b`.
+   from `a` (and from `b` while `b` may still have remaining elements).
 
-With all five invariants, the solver can discharge the postcondition.
-Without (4) and (5), it can't — the final element push would leave
-unproven adjacency.
+Both tail loops must preserve the length and upper-bound invariants too —
+without them, the solver cannot discharge `result.len() == a.len() + b.len()`
+or prove that each appended tail element stays ≥ the previous maximum of `out`.
 
 ## 6. Tests
 
+`verum test` discovers top-level `@test` and `@property` functions in `.vr`
+files under `tests/`. Create `tests/sorted_list_test.vr`:
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.*;
+// tests/sorted_list_test.vr
+mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
-    @test
-    fn insert_preserves_sort() {
-        let xs: SortedList<Int> = empty();
-        let xs = insert(xs, 3);
-        let xs = insert(xs, 1);
-        let xs = insert(xs, 2);
-        assert(is_sorted(&xs));
-        assert_eq(xs, [1, 2, 3]);
-    }
+@test
+fn insert_preserves_sort() {
+    let xs: SortedList<Int> = empty();
+    let xs = insert(xs, 3);
+    let xs = insert(xs, 1);
+    let xs = insert(xs, 2);
+    assert(is_sorted(&xs));
+    assert_eq(xs, [1, 2, 3]);
+}
 
-    @test
-    fn merge_produces_sorted() {
-        let a: SortedList<Int> = [1, 3, 5];
-        let b: SortedList<Int> = [2, 4, 6];
-        let c = merge(a, b);
-        assert_eq(c, [1, 2, 3, 4, 5, 6]);
-    }
+@test
+fn merge_produces_sorted() {
+    let a: SortedList<Int> = [1, 3, 5];
+    let b: SortedList<Int> = [2, 4, 6];
+    let c = merge(a, b);
+    assert_eq(c, [1, 2, 3, 4, 5, 6]);
+}
 
-    @property
-    fn insert_preserves_sort_forall(xs: SortedList<Int>, x: Int) {
-        let ys = insert(xs.clone(), x);
-        assert(is_sorted(&ys));
-        assert_eq(ys.len(), xs.len() + 1);
-    }
+@property
+fn insert_preserves_sort_forall(raw: List<Int>, x: Int) {
+    let xs: SortedList<Int> = raw.sorted();
+    let ys = insert(xs.clone(), x);
+    assert(is_sorted(&ys));
+    assert_eq(ys.len(), xs.len() + 1);
 }
 ```
 
-Property tests are especially valuable for refinement-typed code —
-they validate the solver's proofs against random inputs.
+Notice that `insert_preserves_sort_forall` generates a plain `List<Int>`
+and sorts it before calling `insert`. The `@property` runner derives
+bounded generators automatically for numeric `Int` refinements (such as
+`Int{ it >= 0 && it <= 100 }`), while structural collection predicates
+like `is_sorted(self)` fall back to unconstrained generation if placed
+directly on the parameter — constructing a valid `SortedList<Int>` from
+a generated `List<Int>` ensures every sampled case satisfies the
+precondition and shrinks cleanly.
 
 ## 7. Run
 
+Run formal verification with `verum verify`, and execute the unit and
+property tests with `verum test`:
+
 ```bash
+$ verum verify
+   [verify] sorted_list.empty      ✓ (formal)
+   [verify] sorted_list.singleton  ✓ (formal)
+   [verify] sorted_list.insert     ✓ (formal)
+   [verify] sorted_list.remove_at  ✓ (formal)
+   [verify] sorted_list.merge      ✓ (formal)
+
 $ verum test
-   [verify] SortedList.insert      ✓ (formal,  14 ms)
-   [verify] SortedList.remove_at   ✓ (formal,   9 ms)
-   [verify] SortedList.merge       ✓ (formal, 210 ms)
-   test tests.insert_preserves_sort          ... ok
-   test tests.merge_produces_sorted          ... ok
-   test tests.insert_preserves_sort_forall   ... ok (100 cases)
-   all 3 tests passed
+running 3 tests (tier=aot, threads=2)
+test sorted_list_test::insert_preserves_sort         ... ok
+test sorted_list_test::merge_produces_sorted         ... ok
+test sorted_list_test::insert_preserves_sort_forall  ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 3 total
 ```
+
+By default, `@property` runs 256 generated cases (configurable via
+`[test].proptest_cases` in `verum.toml` or `@property(runs = ...)`).
 
 ## Troubleshooting
 

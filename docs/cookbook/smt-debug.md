@@ -20,10 +20,9 @@ page is the playbook.
 
 ### Read the counter-example
 
-`verum verify` prints a per-function report, not a source-anchored
-diagnostic. Captured directly (not reconstructed) from
-`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`, a minimal
-postcondition violation:
+`verum verify` prints a per-function report rather than a source-anchored
+diagnostic. For example, verifying
+`fn abs_maybe(x: Int) -> Int where ensures result > 0 { x }` produces:
 
 ```
 Verification Report:
@@ -131,9 +130,10 @@ adapter, but if that's still not enough, escalate:
 @verify(thorough) fn nonlinear_fn(...) -> ... { ... }
 ```
 
-`thorough` races the available solver adapters and tactic-based
-proof search in parallel and takes the first success. Otherwise,
-supply lemmas that linearise the reasoning.
+`@verify(thorough)` adds deeper invariant synthesis on top of the
+formal SMT portfolio, and `@verify(reliable)` cross-checks solver
+verdicts across multiple adapters. Otherwise, supply lemmas that
+linearise the reasoning.
 
 #### 6. The helper never reflected
 
@@ -167,8 +167,9 @@ goals are easier.
 3. **Escalate the strategy**:
 
    ```verum
-   @verify(thorough)    // races the SMT layer + proof search in parallel
-   @verify(certified)   // thorough + orthogonal cross-validation
+   @verify(thorough)    // formal SMT portfolio + full invariant checking
+   @verify(reliable)    // cross-solver agreement across multiple adapters
+   @verify(certified)   // proof certificate re-checked by the proof kernel
    ```
 
    The capability router already routes nonlinear / string /
@@ -186,11 +187,16 @@ goals are easier.
    { by induction a { ... } }
    ```
 
-5. **Use `assume` sparingly** to prune search:
+5. **Use `assume` only as a last-resort `unsafe` premise** (prefer a
+   proved `lemma` or a checked `assert(...)` whenever possible — a
+   false `assume` is undefined behaviour at runtime):
 
    ```verum
+   mount core.intrinsics.control.assume;
+
    if !likely_to_help { return result; }
-   assume(condition_that_holds);       // hint to solver
+   // SAFETY: caller invariant guarantees `condition_that_holds` here.
+   unsafe { assume(condition_that_holds); }
    // ... rest of function ...
    ```
 
@@ -207,16 +213,16 @@ goals are easier.
 - **Ghost field**: a field whose value is unconstrained. Add an
   invariant linking it to observable state.
 
-### Playbook — "portfolio disagreement"
+### Playbook — "solver disagreement"
 
-With `@verify(thorough)` several adapters race the same obligation. If
-two return conflicting verdicts, that is a potential solver bug rather
-than a defect in your code. Action:
+With `@verify(reliable)` multiple solver adapters check the same
+obligation and must agree. If two return conflicting verdicts, that is
+a potential solver bug rather than a defect in your code. Action:
 
-1. **Re-run each strategy on its own** to see which adapter produced
-   which verdict.
-2. **Check for timeouts** — sometimes `unknown` is reported as `sat`
-   by one tool and `unsat` by another due to resource limits.
+1. **Inspect the raw queries and protocol trace** with
+   `verum verify --dump-smt <DIR>` and `verum verify --solver-protocol`.
+2. **Check for timeouts** — sometimes `unknown` under resource limits
+   surfaces differently across adapters.
 3. **File a bug** with the minimal reproducer — both to Verum and
    to the upstream solver maintainer.
 
@@ -228,8 +234,11 @@ than a defect in your code. Action:
   the main theorem can `apply`.
 - **Cache awareness**: if you edit only the body and the solver
   suddenly complains, try `verum smt-stats --reset`.
-- **Print debug info**: `verum verify --trace obligation_id=push_postcond#1`
-  shows the SMT interaction step by step.
+- **Print debug info**: run `VERUM_TRACE_PROOFS=1 verum verify <file>`
+  for tactic-search traces, `verum verify --solver-protocol <file>` to
+  log every solver command and response (`[→]` / `[←]`) on stderr, or
+  `verum verify --profile-obligation --function <name> <file>` to time
+  each contract clause on one function.
 
 ### See also
 

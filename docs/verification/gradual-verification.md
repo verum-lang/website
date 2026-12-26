@@ -33,11 +33,12 @@ certificate is produced. Defined in `verum_verification::level`.
 
 ### Layer 2 — operational strategy (`VerifyStrategy`)
 
-This is the seven-way per-obligation strategy
-`Runtime | Static | Formal | Fast | Thorough | Certified | Synthesize`
-that drives *solver* decisions: which backend, how aggressive the
-timeout, whether to race a portfolio, whether to require cross-
-validation, whether to treat the goal as synthesis. Defined in
+This is the thirteen-strategy per-obligation enum
+`Runtime | Static | Fast | ComplexityTyped | Formal | Proof | Thorough | Reliable | Certified | CoherentStatic | CoherentRuntime | Coherent | Synthesize`
+that drives *solver and verification* decisions: which backend, how
+aggressive the timeout, whether to race a portfolio, whether to require
+cross-validation, whether to enforce operational coherence, or whether
+to treat the goal as synthesis. Defined in
 `verum_smt::verify_strategy`; dispatch lives in
 `BackendSwitcher::solve_with_strategy`.
 
@@ -59,12 +60,12 @@ admits thirteen canonical keywords, covering the nine core strategies, three
 | `runtime`           | 0              | Runtime  | runtime assertion check only; no SMT | prototyping, dev builds |
 | `static`            | 1              | Static   | static type-level verification; no solver calls on the fast path | the default fast path |
 | `fast`              | 2              | Proof    | capability router with 0.3× timeout; unknowns don't block | iterative development |
-| `complexity_typed`  | < ω (n)        | Proof    | bounded-arithmetic verification (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0); polynomial-time; CI budget ≤ 30 s | crypto protocols, real-time, embedded |
+| `complexity_typed`  | 3              | Proof    | bounded-arithmetic verification (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0); polynomial-time; CI budget ≤ 30 s | crypto protocols, real-time, embedded |
 | `formal`            | ω              | Proof    | full SMT verification, capability router picks backend | recommended production default |
 | `proof`             | ω + 1          | Proof    | user-supplied tactic block; kernel rechecks. Dominates SMT and admits induction. | theorems, foundational lemmas |
 | `thorough`          | ω · 2          | Proof    | portfolio race with 2× timeout — first success wins; mandatory `decreases` / `invariant` / `frame` | hard obligations |
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + two solver adapters must both return UNSAT; any disagreement → UNKNOWN | critical code, security audits |
-| `certified`         | ω · 2 + 2      | Proof    | `reliable` + certificate materialisation, kernel re-check, multi-format export | security-critical, external audit, `.verum-cert` export |
+| `certified`         | ω · 2 + 2      | Proof    | `reliable` + cross-validation and kernel formation checks (native certificates use `.vproof` / `verum-native/1`) | security-critical code, cross-validated audits |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α-cert + symbolic ε-claim; polynomial in `\|P\|·\|φ\|`; CI ≤ 60 s | weak coherence; production fallback |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-cert + runtime ε-monitor; trace-bounded; CI ≤ 5 min | hybrid coherence; runtime monitoring |
 | `coherent`          | ω · 2 + 5      | Proof    | α/ε bidirectional check via 108.T-bridge; single-exponential; CI ≤ 30 min | critical-safety code requiring full operational coherence |
@@ -74,7 +75,7 @@ admits thirteen canonical keywords, covering the nine core strategies, three
 ladder strictly monotone:
 
 ```text
-ν-rank:   0 < 1 < 2 < n<ω < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
+ν-rank:   0 < 1 < 2 < 3 < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
 strategy: runtime < static < fast < complexity_typed < formal < proof < thorough <
           reliable < certified < coherent_static < coherent_runtime < coherent < synthesize
 ```
@@ -84,8 +85,9 @@ strategy: runtime < static < fast < complexity_typed < formal < proof < thorough
 the strict `coherent` strategy verifies BOTH the static α-certificate
 AND the runtime ε-monitor for the dual `T_108(φ)` and rejects the
 verdict iff either side fails or they disagree. The polynomial /
-trace-bound variants give practical fallbacks. See VFE foundational-
-extensions.md §6 for full semantics.
+trace-bound variants give practical fallbacks. See
+[Operational coherence](./coherence.md) for the stdlib carrier types and
+semantics.
 
 **`complexity_typed` strategy.** Routes the goal through the
 bounded-arithmetic stratum (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0
@@ -194,7 +196,7 @@ rapid iteration.
 - **Refinement typing**: predicates checked via subtyping rules; no
   solver calls on the fast path.
 
-### `formal` / `proof`
+### `formal`
 
 When a refinement or contract cannot be discharged syntactically, the
 compiler translates it to SMT-LIB and dispatches through the
@@ -205,6 +207,12 @@ Results are cached keyed on the SMT-LIB fingerprint — a proof stays
 valid until the function or its dependencies change. Compile time
 scales linearly with the number of *new* obligations.
 
+### `proof`
+
+Uses an explicit user-supplied `proof { … }` / `proof by …` tactic block
+checked by the proof kernel, supporting induction and structured steps
+beyond purely automated SMT discharge.
+
 ### `fast`
 
 Like `formal` but the solver timeout is reduced to 30 % of the base,
@@ -212,19 +220,30 @@ and non-trivial strategies (portfolio, proof extraction) are skipped.
 Goals that need more than a few hundred milliseconds are returned as
 "unknown" rather than blocking the build.
 
-### `thorough` / `reliable`
+### `thorough`
 
 Races the available strategies in parallel — direct SMT, SMT with
 quantifier hints, proof search, congruence closure — and accepts the
-first success. Timeout is 2× the base.
+first success, while enforcing mandatory `decreases`, `invariant`, and
+`frame` specifications. Timeout is 2× the base.
+
+### `reliable`
+
+Runs `thorough` and requires independent solver adapters to agree on
+`unsat`. Any disagreement between backends becomes `unknown` rather
+than silently accepting one side.
 
 ### `certified`
 
-Runs `thorough` *and* cross-validates the result with an orthogonal
-verification technique. A disagreement between the two pipelines is a
-hard build error. The resulting proof is embedded in the VBC archive
-as a certificate exportable to Coq, Lean, Dedukti, or Metamath. Use
-this for code subject to external audit.
+Runs `reliable` with cross-validation through an orthogonal
+verification technique (`solve_cross_validate`) and kernel formation
+checks. A disagreement between the two pipelines is a hard build
+error. Closed native proof terms are checked through `verum check-proof`
+(`.vproof`) and the portable `verum-native/1` checker. Note that
+`verum export` supports `typed-ir` and `owl2-fs` and refuses external
+proof-assistant formats (Lean, Coq, Agda, Dedukti, Metamath) with exit
+code `106` before writing output — see
+[Proof export](./proof-export.md).
 
 ### `synthesize`
 
@@ -356,25 +375,30 @@ The kernel exposes three entry points:
 |---------------------|------|
 | `infer`             | Given a `CoreTerm` and an axiom registry, return the term's inferred type or a typed `KernelError`. |
 | `verify_full`       | Given a `CoreTerm` and an *expected* type, confirm that `infer` agrees with the expected type. |
-| `replay_smt_cert`   | Re-derive a checkable proof term from an `SmtCertificate`; fails closed if the certificate cannot be replayed. |
+| `replay_smt_cert`   | Validates an `SmtCertificate` envelope (schema version, known backend, non-empty trace, rule tag, obligation hash) and then returns `Err(KernelError.UnsupportedSmtCertificate)` because opaque solver traces are not independently reconstructed or trusted in the kernel. (`replay_smt_cert_with_obligation` additionally verifies the expected obligation hash before calling `replay_smt_cert`.) |
 
 Each takes the typing context and the axiom registry as
 read-only inputs.
 
-Two implications flow from this boundary:
+Two boundary properties follow directly:
 
-1. **SMT is outside the TCB.** Every solver adapter produces an
-   `SmtCertificate`; the kernel re-derives a checkable proof term
-   from the certificate via `replay_smt_cert`. A bug in a solver
-   that emits a spurious "proof" fails the replay here — it
-   cannot leak into an accepted theorem.
+1. **SMT certificates are not trusted by the kernel.** Because
+   `replay_smt_cert` unconditionally rejects opaque solver traces with
+   `Err(KernelError.UnsupportedSmtCertificate)` after envelope checks,
+   an SMT result cannot be silently turned into a kernel-checked proof
+   term. Obligations discharged solely by SMT (`fast`, `formal`,
+   `thorough`, `reliable`, and SMT-backed `certified` checks) retain
+   trust in the SMT solver and translation pipeline; independent kernel
+   admission requires a closed native proof term (`.vproof` /
+   `verum-native/1`) checked via `infer` and `verify_full`.
 
-2. **Tactics are outside the TCB.** Every tactic — including every
-   one of the 22 built-ins — produces a `CoreTerm`, which the kernel
-   re-checks. A buggy tactic can refuse to build, or build an
-   ill-typed term, but it can never lie to the kernel.
+2. **Tactics are outside the TCB.** Every tactic that constructs a
+   `CoreTerm` submits that term to the kernel for type checking. A
+   buggy tactic can refuse to build, or build an ill-typed term, but it
+   can never persuade `verum_kernel` to accept an ill-typed derivation.
 
-The explicit trusted computing base is therefore exactly:
+For native proof-term verification, the explicit trusted computing base
+is therefore:
 
 - the host compiler and its linked dependencies (unavoidable),
 - the `verum_kernel::{check, infer, verify_full}` loop and its
@@ -382,11 +406,11 @@ The explicit trusted computing base is therefore exactly:
 - the axioms registered via `AxiomRegistry::register` (each one
   carries its `FrameworkId` attribution).
 
-Every other subsystem — the elaborator, the 22 tactics, the
-SMT backends, the cubical NbE evaluator, the exporters — can have
-bugs, but those bugs manifest as "the elaborator refused a valid
-program" or "the SMT cert replay failed", never as "a false theorem
-was accepted".
+For obligations discharged by SMT instead of a native `CoreTerm`, the
+SMT solver backend and `verum_smt::translate` translation pass are part
+of the trust boundary for those obligations. See
+[Architecture → trusted kernel](/docs/architecture/trusted-kernel) for
+the full trust-boundary accounting.
 
 ## Moving up the ladder
 
@@ -397,9 +421,11 @@ There is no flag-day — functions upgrade independently:
    `@verify(static)`.
 3. Fill in `ensures` / refinement types for the invariants you care
    about, and add `@verify(formal)`.
-4. For hard-to-prove invariants, escalate to `@verify(thorough)`.
-5. For the critical 0.01 %, use `@verify(certified)` and review the
-   exported proof.
+4. For hard-to-prove invariants, escalate to `@verify(thorough)` or
+   `@verify(reliable)`.
+5. For the critical 0.01 %, use `@verify(certified)` for cross-validated
+   checking, recheck closed native proof terms with `verum check-proof`,
+   and audit assumptions with `verum audit`.
 
 ## The `core.verify` stdlib surface
 
@@ -412,6 +438,12 @@ types exposed under `core.verify`:
 | `core.verify.level`         | [`VerificationLevel` strategies](../stdlib/verify.md#verification-levels) + `parse_level` / `to_annotation` / `requires_smt` / `allows_runtime_fallback` |
 | `core.verify.attempt`       | `ProofAttempt { Proven \| Failed(Text) \| Unattempted }` + `VerificationOutcome { ElideCheck \| EmitRuntimeCheck \| FallbackWithWarning(Text) \| HardFail(Text) }` + `evaluate_attempt` policy dispatch |
 | `core.verify.certificate`   | `CertificateSummary` (read-only view of `verum_kernel::SmtCertificate` envelope fields) + `validate_schema` + `get_metadata` |
+| `core.verify.coherence`     | `CoherenceCert` protocol, `CoherenceVerdict { Decidable \| SemiDecidable \| Undecidable }`, `RoundTripWitness`, `IdentityCoherenceCert`, and `verify_alpha_epsilon_correspondence` (see [Operational coherence](./coherence.md)) |
+
+Meta-theoretic verification modules under `core.verify`
+(`kernel_soundness`, `kernel_v0`, `kernel_self_soundness`,
+`codegen_soundness`, `separation_soundness`) are mounted by qualified
+path rather than re-exported at the `core.verify.*` umbrella.
 
 Callers that want the same "prove or fall-back" semantics the
 compiler enforces go through `evaluate_attempt(level, attempt)

@@ -11,55 +11,63 @@ not prove propositions, establish consistency, or replace proof checking.
 
 | Audit | Inputs | What it surfaces |
 |---|---|---|
-| `verum audit --framework-soundness` | Public axiom proposition syntax | Literal `true` and conjunctions made entirely of `true` |
+| `verum audit --framework-soundness` | Axiom proposition syntax and contract honesty | Literal `true` placeholders, `requires == ensures` or contradictory-precondition echoes, and parse errors |
 | `verum audit --coord-consistency` | Framework citations and verification annotations | Verification annotations without recorded framework lineage, plus coordinate classifications |
 
 Both commands support text and JSON output on standard output. Redirect JSON
 when a report file is needed. The coordinate audit fails on missing-framework
-rows; the framework audit reports classifications without failing on placeholders.
+rows; the framework audit fails on parse errors (unparseable `.vr` files are
+never silently skipped) and reports axiom classifications without failing on
+placeholders.
 
 ## `verum audit --framework-soundness`
 
-Walks every `public axiom` in the project and classifies its
-**proposition** (the parser's requires-AND-ensures conjunction stored
-on `AxiomDecl::proposition: Heap<Expr>`):
+Walks every `axiom` declaration in the project and classifies its proposition
+and contract clauses via `check_axiom_honesty` and `expr_is_trivially_true`:
 
-| Classification | Definition | What it means |
-|---|---|---|
-| `sound` | proposition is not a literal `true` or conjunction made entirely of `true` | A syntax classification; truth and consistency are not established |
-| `trivial-placeholder` | proposition is just `Literal::Bool(true)` (or an AND-chain of `true` literals) | The proposition carries no claim beyond `true`; review its intended meaning |
+| Classification | JSON `totals` key | Definition | What it means |
+|---|---|---|---|
+| `sound` | `sound` | Non-trivial proposition without assumption echoing or contradictory preconditions | A syntax classification; truth and consistency are not established |
+| `trivial-placeholder` | `trivial_placeholder` | Proposition is `true` (or an `&&`-chain of `true` literals) or flagged as a trivial contract | The proposition carries no claim beyond `true`; review its intended meaning |
+| `tautological-echo` | `tautological_echo` | `requires == ensures` (assumption echoing) or contradictory `requires` clauses | The axiom is vacuously true by contract shape; strengthen or restate it |
 
-The implementation is `expr_is_trivially_true` in
-`crates/verum_cli/src/commands/audit.rs`. It does not invoke the kernel's
-`AxiomRegistry::register` checks. Even literal `false` receives the `sound`
-classification because it is not a trivial `true` expression; that label is
-not a proof verdict.
+The implementation lives in `crates/verum_cli/src/commands/audit.rs`
+(`audit_framework_soundness_with_format` and `expr_is_trivially_true`), calling
+`verum_verification::contract_honesty::check_axiom_honesty`. It does not
+invoke the kernel's `AxiomRegistry::register` checks. Even literal `false`
+receives the `sound` classification because it is neither a trivial `true`
+expression nor an assumption echo; that label is not a proof verdict.
 
-### Illustrative output
+### Illustrative output {#framework-soundness-output}
 
 ```text
 $ verum audit --framework-soundness
 --> Framework-soundness audit (corpus-side K-FwAx light gate)
-scanned 33 files, 85 axioms classified
+scanned 33 files (33 parsed, 0 parse errors), 85 axioms classified
   sound                   38
   trivial_placeholder     47
+  tautological_echo       0
 
-trivial-placeholder axioms (consider strengthening or promoting to @theorem):
+trivial-placeholder axioms (consider strengthening or promoting to theorem):
   msfs_definition_7_5_lawvere_scope                            [msfs] in theorems/msfs/07_five_axis/...
   msfs_theorem_5_1_proof_template                              [msfs] in theorems/msfs/05_afnt_alpha/...
   ... (etc.)
 ```
 
-### JSON schema (v1)
+### JSON schema (v2)
 
 ```jsonc
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "scanned_files": 33,
+  "parsed_files": 33,
+  "parse_errors": 0,
+  "parse_error_details": [],
   "total_axioms": 85,
   "totals": {
     "sound": 38,
-    "trivial_placeholder": 47
+    "trivial_placeholder": 47,
+    "tautological_echo": 0
   },
   "rows": [
     {
@@ -102,7 +110,7 @@ Unannotated axioms and callers without a theorem coordinate do not receive this
 coordinate policy check; an audit classification alone does not establish proof
 validity.
 
-### Illustrative output
+### Illustrative output {#coord-consistency-output}
 
 ```text
 $ verum audit --coord-consistency
@@ -150,10 +158,10 @@ expected to be nonzero on a corpus containing such markers).
 
 * **[Proof-honesty audit](./proof-honesty.md)** — `verum audit
   --proof-honesty` walker for proof-body shape classification.
-* **[`verum audit --coord`](./msfs-coord)** — per-theorem
+* **[`verum audit --coord`](./msfs-coord.md)** — per-theorem
   `(Framework, ν, τ)` MSFS coordinate (the substrate this audit
   validates).
-* **[`verum audit --coherent`](./actic-dual)** — operational
+* **[`verum audit --coherent`](./coherence.md)** — operational
   coherence (α-cert ⟺ ε-cert correspondence).
-* **[Trusted kernel](./trusted-kernel)** — the LCF core +
-  `K-FwAx` admission gate at `axiom` module.
+* **[Trusted kernel](./trusted-kernel.md)** — the LCF core +
+  `K-FwAx` admission gate at the `axiom` module.

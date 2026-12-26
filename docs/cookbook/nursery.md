@@ -112,6 +112,11 @@ only policy: `name`, `restart`, `shutdown_timeout_ms`, `max_restarts`,
 `restart_window_secs`, `priority`.
 
 ```verum
+mount core.context.standard.Logger;
+mount core.runtime.supervisor.{
+    ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
+};
+
 async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 

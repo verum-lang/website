@@ -176,7 +176,7 @@ When `policy` is `Accept` or `AcceptWithWarnings`, features absent from the dest
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC 3339 string (`coerced_to: "string"`). |
 | `ConfigDuration` | `has_duration` | Compact duration text (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
 | `ConfigTagged(tag, payload)` | *(always lossy)* | Strips tag and recursively coerces `payload` (`coerced_to: "untagged-payload"`). |
-| Heterogeneous `ConfigArray` | `has_heterogeneous_arrays` | Array of element `type_name` strings (`coerced_to: "string-array"`). |
+| Heterogeneous `ConfigArray` | `has_heterogeneous_arrays` | Array of stringified element values via `stringify_config_value` (`""` for null, `"true"`/`"false"` for booleans, decimal text for ints/floats, raw text for strings, Base64 for bytes, RFC 3339 for temporals, compact text for durations, untagged payloads for tagged values, `[a, b]` for nested arrays, and `{k=v}` for nested tables; `coerced_to: "string-array"`). |
 
 ## Built-in format adapters
 

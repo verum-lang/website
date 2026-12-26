@@ -117,8 +117,9 @@ partitioned with `core.term.layout`.
 Terminal input (keyboard, mouse, resize, paste, focus) arrives through
 `handle_event(&self, event: Event) -> Maybe<Self.Msg>`. Time-based and
 stream-based sources use `subscriptions(&self) -> Subscription<Self.Msg>` with
-`core.term.app.subscription.interval(1.secs(), on_tick)`, `every`, `once`,
-`sub_from_stream`, and `sub_batch`.
+`core.term.app.subscription.{interval, every, once, from_stream, batch}`
+(re-exported from `core.term.app` as `interval`, `every`, `once`,
+`sub_from_stream`, and `sub_batch`).
 
 ### Layering widgets
 

@@ -344,7 +344,7 @@ public fn hash_block(block: &Block) -> Bytes32;
 ```
 
 Parsed by `verum_kernel::arch_parse::parse_deterministic`
-(arguments are rejected with `ArchParseError::InvalidValue`).
+(arguments are rejected with `ArchParseError.InvalidValue`).
 Determinism is the foundation of replay verification and
 deterministic simulation testing.
 
@@ -366,7 +366,7 @@ public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
 All four fields are required; missing any raises
-`ArchParseError::MissingRequired`. The attribute parser accepts
+`ArchParseError.MissingRequired`. The attribute parser accepts
 parameter-free variant spellings (`TimePoint.Now`, all five
 canonical `Observer` variants, `ArchProposition.FoundationStable`
 / `PublicApiUnchanged`, and all six MAL modalities `Necessity`,

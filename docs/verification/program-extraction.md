@@ -10,9 +10,9 @@ description: Curry-Howard lifting of constructive proofs into runnable code (Ver
 `@extract_contract` marker in your project and emits the
 **computational content** of each marked declaration as runnable
 target-language code. It is the operational complement of `verum
-export` (which emits *proof certificates* for re-checking by an
-external prover); together the two cover the full Verum-to-elsewhere
-surface.
+export` (which exports `typed-ir` and `owl2-fs`, while refusing
+external proof-assistant certificate formats with exit code `106`; see
+[Proof export](./proof-export.md)).
 
 ## 1. Theoretical underpinning — the Curry-Howard correspondence
 
@@ -80,7 +80,9 @@ computational content you want as runnable code:
 
 ```verum
 @extract
-public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
+public fn factorial(n: Int { self >= 0 }) -> Int
+    ensures result >= 1
+{
     if n == 0 { 1 } else { n * factorial(n - 1) }
 }
 ```
@@ -98,16 +100,16 @@ the target file.
 
 ```verum
 @extract_witness(coq)
-public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n &&
-                            (result + 1) * (result + 1) > n })
+public theorem isqrt(n: Int { self >= 0 }) -> Int
+    ensures result * result <= n
+    ensures (result + 1) * (result + 1) > n
 {
-    proof by induction(n) ...
+    proof by induction n
 }
 ```
 
 The Coq output is a single `Definition` returning the integer
-square root; the `where`-clause obligations stay in the Verum
+square root; the `ensures`-clause obligations stay in the Verum
 proof corpus.
 
 ### 2.3 `@extract_contract` — contract-preserving extraction
@@ -120,7 +122,7 @@ verifier:
 @extract_contract(ocaml)
 public fn safe_divide(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -357,31 +359,34 @@ explicitly in your supply-chain audit.
 
 | Axis | `verum extract` | `verum export` |
 |------|-----------------|----------------|
-| Output | runnable code | proof certificates |
+| Output | runnable code / scaffolds | versioned typed IR (`typed-ir`) or OWL 2 Functional Syntax ontology (`owl2-fs`) |
 | Default target | Verum (re-checkable) | none (must pass `--to`) |
-| Targets | verum / ocaml / lean / coq | dedukti / coq / lean / agda / metamath / owl2-fs |
-| Per-decl driver | `@extract*` typed attrs | walks all axiom / theorem / lemma / corollary |
-| Output dir | `extracted/` | `certificates/<format>/` |
-| Re-checks in target | yes (Verum), partially (others) | yes — re-check is the point |
+| Supported targets | `verum` / `ocaml` / `lean` / `coq` | `typed-ir` / `owl2-fs` (external proof-assistant formats `dedukti`, `coq`, `lean`, `agda`, `metamath` are refused with exit code `106` before writing) |
+| Per-decl driver | `@extract*` typed attrs | single checked file (`typed-ir`) or project `@owl2_*` attributes (`owl2-fs`) |
+| Default output path | `extracted/<decl>.<ext>` | `<source>.vtir` (`typed-ir`) or `certificates/owl2-fs/export.ofn` (`owl2-fs`) |
 | `realize=` support | yes | no |
 
-Use `extract` when you want **runnable code**, use `export` when
-you want **a re-checkable proof artefact**.
+Use `verum extract` when you want **runnable code** derived from
+verified declarations. Use `verum export --to typed-ir` or
+`--to owl2-fs` for typed-AST or OWL 2 ontology artifacts; for checked
+native proof certificates (`verum-native/1` / `.vproof`), see
+[Proof export](./proof-export.md) and
+[Native proof replay](../tooling/native-proof-replay.md).
 
 ## 8. Common patterns and recipes
 
-### 8.1 Multi-prover proof-corpus deployment
+### 8.1 Multi-target extraction
 
-Ship the same verified definition into a multi-prover proof
-corpus by stacking `@extract` markers:
+Emit the same verified definition into multiple target languages by
+stacking `@extract` markers:
 
 ```verum
 @extract(verum)
 @extract(coq)
 @extract(lean)
-public theorem div_uniqueness(
+public fn safe_div(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -389,9 +394,9 @@ CI pipeline:
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/div_uniqueness.v
-lake build build/extracted/div_uniqueness.lean
-verum check build/extracted/div_uniqueness.vr
+coqc build/extracted/safe_div.v
+lake build build/extracted/safe_div.lean
+verum check build/extracted/safe_div.vr
 ```
 
 ### 8.2 Refinement-preserving FFI export
@@ -403,7 +408,7 @@ When the consumer can't run the verifier, use
 @extract_contract(ocaml)
 public fn rope_index(
     r: Rope,
-    i: Int { 0 <= i && i < r.len() }
+    i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
 

@@ -61,13 +61,18 @@ the bug; the property covers the entire input space.
 
 ```verum
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
-    List.with_capacity(len)        // `Bytes` is an alias for `List<Byte>`
+    let mut buf: List<Byte> = List.with_capacity(len);
+    for _ in 0..len {
+        buf.push(0 as Byte);
+    }
+    buf
 }
 
 @property
 fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
     let buf = buffer_for(len);
     assert_eq(buf.len(), len);
+    assert(buf.capacity() >= len);
 }
 ```
 
@@ -122,9 +127,17 @@ manifest setting is the outer guardrail.
 ## Mocked context (DI)
 
 ```verum
+mount core.base.result.Error;
+mount core.context.standard.{Database, Logger};
+
 fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
     Logger.info(f"processing {id}");
-    let row = Database.query(f"select … where id = {id}")?;
+    let result = Database.query(
+        "select id, customer from orders where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"order {id} not found"))?;
     Order.from_row(&row)
 }
 
@@ -167,24 +180,24 @@ fn withdrawing_more_than_the_balance_panics() {
 }
 ```
 
-`catch_unwind` is the primitive to reach for, and it answers
-`Result<T, PanicInfo>` — never `Result<T, Text>`.
+`catch_unwind` returns `Result<T, PanicInfo>` — never `Result<T, Text>` —
+so you can inspect the caught `PanicInfo` and verify both the panicking
+and non-panicking paths. For simple `Unit`-returning assertions that only
+need to confirm a panic occurred, `core.base.panic.assert_panics(f)`
+delegates directly to `catch_unwind(f)` and fails if `f` returns normally.
 
-:::caution{title="Three pitfalls when catching panics"}
-**`assert_panics` never passes.** `core.base.panic.assert_panics` reads
-as the obvious choice, but the panic it is meant to catch escapes it: a body that panics fails the test, and a
-body that does not fails the assertion. There is no body for which it
-passes. Use `catch_unwind`.
-
+:::caution{title="Two pitfalls when catching panics"}
 **A runtime trap is not a panic.** `catch_unwind(|| { let _ = 10 / 0; })`
 does NOT return `Err` — division by zero aborts with
 `Division by zero` before any unwind begins. Only an explicit `panic(…)`
-(and the assertion helpers built on it) is catchable.
+(and the assertion helpers built on it, including `assert` and
+`unreachable`) is catchable.
 
-**A closure body that ends in a statement.** `|| { something_bad(); }`
-does not bind the generic's return type and the call is refused with
-`expected '_', found 'Unit'`. End the block with an explicit `()`, or
-write the body as an expression — `|| something_bad()`.
+**A closure body that ends in a statement.** With generic
+`catch_unwind<T, F: fn() -> T>`, a closure whose body ends in a semicolon
+(`|| { something_bad(); }`) may fail to infer `T = Unit`. End the block
+with an explicit `()`, or write the body as an expression —
+`|| something_bad()`.
 :::
 
 ## Parametrised regression

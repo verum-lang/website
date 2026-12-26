@@ -50,13 +50,15 @@ implement WeftErrorCategory {
 }
 ```
 
-| Variant | Default status | Retryable | When |
-| --- | --- | :---: | --- |
-| `ErrTransient` | `503 Service Unavailable` | Yes | Capacity exhaustion, timeout, transient network blip |
-| `ErrPermanent` | `500 Internal Server Error` | No | Internal invariant violation, unhandled state |
-| `ErrSecurity` | `403 Forbidden` | No | Authentication or authorization failure — never echo internal details |
-| `ErrClient` | `400 Bad Request` | No | Malformed client input or validation failure |
-| `ErrUpstream` | `502 Bad Gateway` | Yes | Downstream service error or upstream transport failure |
+| Variant | `Display` | `Debug` | Default status | Retryable | When |
+| --- | --- | --- | --- | :---: | --- |
+| `ErrTransient` | `"transient"` | `"ErrTransient"` | `503 Service Unavailable` | Yes | Capacity exhaustion, timeout, transient network blip |
+| `ErrPermanent` | `"permanent"` | `"ErrPermanent"` | `500 Internal Server Error` | No | Internal invariant violation, unhandled state |
+| `ErrSecurity` | `"security"` | `"ErrSecurity"` | `403 Forbidden` | No | Authentication or authorization failure — never echo internal details |
+| `ErrClient` | `"client"` | `"ErrClient"` | `400 Bad Request` | No | Malformed client input or validation failure |
+| `ErrUpstream` | `"upstream"` | `"ErrUpstream"` | `502 Bad Gateway` | Yes | Downstream service error or upstream transport failure |
+
+`WeftErrorCategory` implements `Display`, `Debug`, `PartialEq`, `Eq`, `Copy`, and `Clone`, so categories can be formatted in logs/metrics and compared directly with `==` / `!=`.
 
 Middleware layers inspect `category()` directly:
 
@@ -86,6 +88,7 @@ implement WeftError {
 - `Timeout` maps to `ErrTransient` / HTTP `504`.
 - `Overloaded` maps to `ErrTransient` / HTTP `503`.
 - `Internal(detail)` maps to `ErrPermanent` / HTTP `500` and deliberately omits `detail` from `public_message()` so internal diagnostics do not leak to clients.
+- `WeftError` implements `Display`, `Debug`, `PartialEq`, `Eq`, and `IntoResponse`.
 
 ## `ExtractRejection` — typed extractor failures
 

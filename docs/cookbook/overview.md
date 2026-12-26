@@ -16,13 +16,14 @@ Looking for longer guided builds? See **[Tutorials](/docs/tutorials)**.
 
 - **[Read a file, line by line](/docs/cookbook/file-io)** — `BufReader`,
   async variants, write safely.
-- **[Parse JSON into typed records](/docs/cookbook/json)** —
-  compile-time-validated JSON literals, `@derive(Deserialize)`,
-  interpolated `json#"""..."""`, dynamic `Data` access.
+- **[Parse and validate JSON](/docs/cookbook/json)** — strict runtime
+  parsing into `JsonValue`, explicit typed record decoding, error
+  handling, and JSON Lines.
 - **[Validate at boundaries](/docs/cookbook/validation)** — refinement
   types at system edges; typed error responses.
-- **[Regular expressions](/docs/cookbook/regex)** — compile-time-
-  validated `rx#"..."` literals, capture groups, anchoring.
+- **[Regular expressions](/docs/cookbook/regex)** — compiling patterns
+  with `Regex.new`, match and capture extraction, replacement, and
+  splitting.
 
 ## Talking to the world
 
@@ -55,8 +56,9 @@ Looking for longer guided builds? See **[Tutorials](/docs/tutorials)**.
   parallel fetch, bounded parallelism, cancellation semantics.
 - **[Resilience](/docs/cookbook/resilience)** — retries, circuit
   breakers, supervision policies.
-- **[Scheduler](/docs/cookbook/scheduler)** — intervals, cron-like
-  triggers, priority queues.
+- **[Scheduler](/docs/cookbook/scheduler)** — `TimerInterval` and
+  `Interval` loops, jittered timers, `CronExpr` schedules, and
+  deadline heaps.
 
 ## Collections & state
 
@@ -93,8 +95,8 @@ Looking for longer guided builds? See **[Tutorials](/docs/tutorials)**.
 
 - **[References in practice](/docs/cookbook/references)** — when to
   use `&T` vs `&checked T` vs `&unsafe T`.
-- **[Arenas](/docs/cookbook/arenas)** — `GenerationalArena<T>`, bulk
-  free, parser trees.
+- **[Arenas](/docs/cookbook/arenas)** — `GenerationalArena`, snapshots
+  and bulk reset, `MemStackAllocator`, and scoped allocation contexts.
 
 ## Metaprogramming
 
@@ -103,8 +105,9 @@ Looking for longer guided builds? See **[Tutorials](/docs/tutorials)**.
 
 ## Systems
 
-- **[CLI tool](/docs/cookbook/cli-tool)** — argument parsing,
-  subcommands, config files, coloured errors, exit codes.
+- **[CLI tool](/docs/cookbook/cli-tool)** — `core.cli` apps and
+  subcommands, TOML config files, error chains, exit codes, and
+  spinners.
 - **[TUI with the Elm loop](/docs/cookbook/tui)** — 7-layer terminal
   framework, scenes, event handling.
 - **[FFI](/docs/cookbook/ffi)** — calling C libraries, boundary

@@ -23,7 +23,7 @@ bounds compose.
 // src/serialize.vr
 public type Serialize is protocol {
     fn write(&self, out: &mut SerializeBuf);
-}
+};
 
 public type SerializeBuf is { bytes: List<Byte> };
 
@@ -37,7 +37,7 @@ implement SerializeBuf {
     }
 
     public fn push_bytes(&mut self, b: &[Byte]) {
-        self.bytes.extend(b);
+        self.bytes.extend_from_slice(b);
     }
 
     public fn into_bytes(self) -> List<Byte> {
@@ -60,7 +60,7 @@ mount .self.serialize.*;
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
         let bytes = self.to_le_bytes();       // little-endian, 8 bytes
-        out.push_bytes(&bytes);
+        out.push_bytes(&bytes[..]);
     }
 }
 
@@ -119,7 +119,7 @@ fn main() {
 
 ```bash
 $ verum run
-wrote 26 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
+wrote 30 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
 ```
 
 ## Step 5 — Implement for `List<T>`
@@ -140,16 +140,23 @@ serialize — the compiler builds the right implementation chain.
 
 ## Step 6 — Derive for user types
 
-Writing `Serialize` for every record would be tedious. Use
-`@derive(Serialize)` to have the compiler generate it:
+For our custom `Serialize` protocol in `src/serialize.vr`, implementing it
+for a record composes the field implementations in declaration order:
 
 ```verum
-@derive(Serialize)
 type User is {
     id:    Int,
     name:  Text,
     admin: Bool,
 };
+
+implement Serialize for User {
+    fn write(&self, out: &mut SerializeBuf) {
+        self.id.write(out);
+        self.name.write(out);
+        self.admin.write(out);
+    }
+}
 
 fn main() {
     let u = User { id: 42, name: "Alice", admin: true };
@@ -159,9 +166,42 @@ fn main() {
 }
 ```
 
-`@derive(Serialize)` synthesises the obvious impl: write each field
-in declaration order. For variants, the derive also writes a tag
-byte for the discriminant.
+Writing that boilerplate by hand for every record would be tedious.
+For the standard library's `core.base.serde.Serialize` protocol, the
+compiler ships a built-in `@derive(Serialize)` macro:
+
+```verum
+mount core.base.serde.{Serialize as StdSerialize, Serializer};
+
+@derive(Serialize)
+type ApiUser is {
+    id:    Int,
+    name:  Text,
+    admin: Bool,
+};
+```
+
+Built-in `@derive(Serialize)` targets `core.base.serde.Serialize` — it
+generates:
+
+```verum
+// Expanded by built-in @derive(Serialize):
+implement StdSerialize for ApiUser {
+    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
+        state.end()
+    }
+}
+```
+
+For sum types, built-in `@derive(Serialize)` emits the variant tag and
+payload via the serializer interface. Because it targets
+`core.base.serde.Serialize` (and not a custom `write(&mut SerializeBuf)`
+method), deriving a *custom* wire protocol like the one in Steps 1–5 uses
+a user-defined `@meta_macro` derive.
 
 See [cookbook/write-a-derive](/docs/cookbook/write-a-derive) for how
 to write your own derive macro — it's the same machinery.
@@ -171,7 +211,7 @@ to write your own derive macro — it's the same machinery.
 ```verum
 public type Deserialize is protocol {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError>;
-}
+};
 
 public type DeserializeBuf is {
     bytes: List<Byte>,
@@ -210,8 +250,8 @@ And the round-trip:
 ```verum
 implement Deserialize for Int {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError> {
-        let bytes = input.read_bytes(8)?;
-        Result.Ok(Int.from_le_bytes(bytes.try_into().unwrap()))
+        let b = input.read_bytes(8)?;
+        Result.Ok(Int.from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]))
     }
 }
 ```
@@ -224,7 +264,7 @@ Combine protocols with `extends`:
 public type Serde is protocol extends Serialize + Deserialize {
     // Any type that implements both Serialize and Deserialize
     // automatically implements Serde.
-}
+};
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -243,23 +283,25 @@ Useful for demanding the whole round-trip at a boundary.
 For a protocol that produces a specific type:
 
 ```verum
+public type IntParseError is InvalidInt(Text);
+
 public type Parser is protocol {
     type Output;
-    fn parse(&self, input: &Text) -> Result<Self.Output, ParseError>;
-}
+    fn parse(&self, input: &Text) -> Result<Self.Output, IntParseError>;
+};
 
 type IntParser is ();
 
 implement Parser for IntParser {
     type Output = Int;
-    fn parse(&self, input: &Text) -> Result<Int, ParseError> {
-        input.trim().parse_int().ok_or(ParseError.InvalidInt)
+    fn parse(&self, input: &Text) -> Result<Int, IntParseError> {
+        input.trim().parse_int().map_err(|e| IntParseError.InvalidInt(e.message))
     }
 }
 ```
 
 `Self.Output` in the signature references the implementer's chosen
-type. Using `IntParser.parse("42")` gives you `Result<Int, ParseError>`
+type. Calling `IntParser.parse(&"42")` gives you `Result<Int, IntParseError>`
 — the type system propagates the choice.
 
 ## Step 10 — Generic associated types (GATs)
@@ -306,9 +348,8 @@ version only for `List<Byte>`.
 
 A minimal but real serialisation framework:
 
-- `Serialize` / `Deserialize` protocols.
-- Implementations for primitives, tuples, `List<T>`.
-- `@derive(Serialize)` on user types.
+- `Serialize` / `Deserialize` protocols for a concrete byte buffer.
+- Implementations for primitives, tuples, `List<T>`, and user records, plus how built-in `@derive(Serialize)` targets `core.base.serde.Serialize`.
 - `Serde` as a marker protocol extending both.
 - Associated types (`Parser.Output`).
 - Specialisation for `List<Byte>`.

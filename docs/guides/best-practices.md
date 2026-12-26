@@ -14,13 +14,15 @@ Short, opinionated, with reasons.
 Verum gives you refinement types, sum types, records, and newtypes.
 Use them in that order when shaping a new domain.
 
-1. **Refinement types** capture invariants: `Port is Int { 1..=65535 }`,
-   `NonEmpty<T> is List<T> { self.len() > 0 }`.
+1. **Refinement types** capture invariants:
+   `type Port is Int { 1 <= self && self <= 65535 };`,
+   `type NonEmpty<T> is List<T> { self.len() > 0 };`.
 2. **Sum types** capture alternatives that must be handled exhaustively:
-   `type Outcome is Success(Data) | Failure(Reason)`.
-3. **Records** bundle named fields: `type User is { id, name, email }`.
+   `type Outcome is Success(Data) | Failure(Reason);`.
+3. **Records** bundle named fields:
+   `type User is { id: UserId, name: Text, email: Text };`.
 4. **Newtypes** distinguish structurally-identical primitives:
-   `type UserId is (Int) { self > 0 }`.
+   `type UserId is (Int) { self > 0 };`.
 
 Don't reach for a plain `Int` / `Text` when a newtype would do.
 
@@ -76,8 +78,8 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 ## Prefer `&T` to `&checked T` to `&unsafe T`
 
 - **Default to `&T`.** Escape analysis promotes most of them.
-- **Ask for `&checked T` explicitly** when even 1.2–1.7 ns matters and
-  you want the compiler to prove you can skip it.
+- **Ask for `&checked T` explicitly** when even a `< 15 ns` CBGR check
+  matters and you want the compiler to prove you can skip it.
 - **Reach for `&unsafe T` only** when you need FFI or primitives; pair
   it with a `// SAFETY: ...` comment.
 
@@ -86,7 +88,7 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 Don't panic on recoverable errors. A library that panics on invalid
 input is harder to compose than one that returns `Result`.
 
-## Use typed error enums for library boundaries
+## Use typed error sum types for library boundaries {#use-typed-error-enums-for-library-boundaries}
 
 ```verum
 type ApiError is
@@ -129,21 +131,24 @@ for x in xs.iter() {
 Iterators compose, are bounds-safe, and enable parallel / lazy
 variants without refactoring.
 
-## Write `@test` near the code under test
+## Keep `@test` suites organised under `tests/` {#write-test-near-the-code-under-test}
 
-Unit tests with `@test` live in the same file as the tested code (or
-a co-located `_test.vr`). Integration tests go in `tests/`. Don't
-accumulate test-only code in the main source without an `@cfg(test)`
-gate.
+`verum test` discovers top-level `@test`, `@test_case`, and `@property`
+functions in `.vr` files recursively under `tests/` (inline `@cfg(test)`
+modules inside `src/` are not discovered by `verum test`). Mirror your
+`src/` module structure inside `tests/` — for example `src/date.vr` paired
+with `tests/date_test.vr` — so unit tests stay easy to locate without
+mixing test-only helpers into production sources.
 
 ```verum
-public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+// tests/date_test.vr
+mount my_cog.date.{parse_date};
 
-@cfg(test)
-module tests {
-    @test fn parses_iso_8601() { ... }
-    @test fn rejects_invalid() { ... }
-}
+@test
+fn parses_iso_8601() { ... }
+
+@test
+fn rejects_invalid() { ... }
 ```
 
 ## Property tests for anything algebraic
@@ -156,20 +161,36 @@ fn sort_is_idempotent(xs: List<Int>) {
 
 @property
 fn reverse_reverse_is_identity(xs: List<Int>) {
-    assert_eq(xs.reversed().reversed(), xs);
+    let mut ys = xs.clone();
+    ys.reverse();
+    ys.reverse();
+    assert_eq(ys, xs);
 }
 ```
 
-Verum's VCS has a property-testing framework built in. Use it for
+Verum's test runner has property-based testing built in. Use it for
 data-structure invariants, parser round-trips, and anything else
 whose spec is a mathematical identity.
 
-## Benchmarks belong next to the code they measure
+## Keep `@bench` harnesses focused
+
+`verum bench` discovers zero-argument `@bench` functions under `benches/`,
+`tests/`, and `src/` (keeping them in `benches/` separates benchmark setup
+from library code):
 
 ```verum
+// benches/fib_bench.vr
+mount my_cog.fib.{fibonacci_iterative};
+
+const ITERS: Int = 1_000;
+
 @bench
-fn bench_fibonacci_iter(b: &mut Bencher) {
-    b.iter(|| fibonacci_iterative(30));
+fn bench_fibonacci_iter() {
+    let mut i = 0;
+    while i < ITERS {
+        let _ = fibonacci_iterative(30);
+        i += 1;
+    }
 }
 ```
 

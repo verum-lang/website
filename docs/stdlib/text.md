@@ -929,15 +929,22 @@ which is the collation the native SQLite port exposes out-of-the-box.
 
 ## Numeric text representations
 
-Five sub-modules under `core.text.numeric`:
+Five sub-modules under `core.text.numeric` (see [`core.text.numeric`](./decimal.md) for the full reference):
 
 | Module | Type | Purpose |
 |---|---|---|
 | `decimal` | `Decimal { coefficient: Int, scale: Int }` | Fixed-precision (scale 0..=18, 64-bit signed `Int` coefficient). PG `NUMERIC` codec. Financial workloads. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Arbitrary-precision signed integer (base `10^9` chunks, little-endian). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Sibling of Decimal with BigInt coefficient. Scale up to 1024. |
-| `rational` | `Rational { num: BigInt, den: BigInt }` | Exact-rational arithmetic in canonical reduced form (Euclidean GCD). |
+| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | Exact-rational arithmetic in canonical reduced form (Euclidean GCD). |
 | `modular` | (free fns) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
+
+Standard protocol coverage across `core.text.numeric`:
+
+- `Decimal` implements `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, and `Ord`.
+- `RoundingMode` implements `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, and `Eq`.
+- `BigInt`, `BigDecimal`, and `Rational` each implement `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, and `Ord`.
+- All five error types (`DecimalError`, `BigIntError`, `BigDecimalError`, `RationalError`, `ModularError`) implement `Clone`, `Display`, `Debug`, `PartialEq`, and `Eq`.
 
 ### `Decimal`
 
@@ -999,7 +1006,7 @@ Same surface as `Decimal` but with BigInt coefficient. `MAX_SCALE_BIG = 1024`.
 ### `Rational`
 
 Exact-rational arithmetic. Always canonical (gcd-reduced). API includes
-`add` / `sub` / `mul` / `div` / `inv` plus `parse_rational`.
+`add` / `sub` / `mul` / `div` / `reciprocal` plus `parse_rational`.
 
 ### `modular`
 

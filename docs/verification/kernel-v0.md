@@ -74,7 +74,7 @@ end:
 
 | Component | Trust contribution |
 |---|---|
-| `proof_checker` module | extended-CoC checker (Π/Σ/Id with universe polymorphism) — 13 rules, bidirectional `infer` + `check` |
+| `proof_checker` module | extended-CoC checker (Π/Σ/Id, first-order indexed inductives, and transparent local definitions with universe polymorphism) — 17 rules, bidirectional `infer` + `check` |
 | `kernel_v0/` Verum source | hand-auditable 10-rule mirror; one file per rule plus soundness lemmas |
 | Manifest verifier | structural type-check + manifest audit-cleanness + meta-soundness footprint + per-rule strict-intrinsic dispatch |
 
@@ -102,7 +102,7 @@ and policy outcomes.
 
 ## 5. The file layout
 
-```
+```text
 core/verify/kernel_v0/
 ├── README.md                 ← architectural overview
 ├── mod.vr                    ← module aggregator
@@ -111,7 +111,6 @@ core/verify/kernel_v0/
 ├── judgment.vr               ← Γ ⊢ t : T judgment (well-typedness)
 ├── soundness.vr              ← top-level soundness lemma
 ├── rules/
-│   ├── mod.vr                ← rule aggregator
 │   ├── k_var.vr              ← K-Var
 │   ├── k_univ.vr             ← K-Univ
 │   ├── k_pi_form.vr          ← K-Pi-Form
@@ -123,6 +122,7 @@ core/verify/kernel_v0/
 │   ├── k_fwax.vr             ← K-FwAx
 │   └── k_pos.vr              ← K-Pos
 └── lemmas/
+    ├── README.md             ← lemma overview
     ├── mod.vr                ← lemma aggregator
     ├── beta.vr               ← β-confluence (Newman's lemma)
     ├── eta.vr                ← η-confluence

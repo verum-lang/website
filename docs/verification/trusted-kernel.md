@@ -163,7 +163,8 @@ The `Term` language carries these variants:
 | `Snd(p)` | the pair | second projection |
 | `Id { ty, lhs, rhs }` | carrier + endpoints | identity type `Id(A, a, b)` |
 | `Refl(value)` | the value | reflexivity proof `refl a` |
-| `J { motive, base, scrutinee }` | predicate + base case + path | path induction |
+| `J { motive, base, scrutinee }` | predicate + base case + path | endpoint-dependent equality transport |
+| `IdElim { motive, base, scrutinee }` | path-dependent motive + base case + path | based identity induction (`motive(b, scrutinee)`) |
 | `Data { name, level, indices, constructors }` | complete declaration and index telescope | indexed datatype identity |
 | `Construct { data, constructor, args }` | declaration + constructor index + fields | owned constructor application |
 | `Induct { scrutinee, motive, cases }` | value + result family + branches | ordinary dependent induction |
@@ -242,15 +243,15 @@ A polymorphic schema `λ(A : Type@u). λ(x : A). x` typechecks at
 `Π(A : Type@u). Π(_ : A). A` for every level variable `u` —
 the kernel never needs to instantiate `u`.
 
-A maximally-saturated `Concrete(MAX)` has no successor, so
-`Universe(Concrete(MAX))` is rejected with `UniverseOverflow`
-rather than wrapping to `Universe(Concrete(0))` (the unsound
-corner that DEFECT-2 closed).
+A maximally-saturated `Concrete(MAX)` has no representable
+concrete successor, so `Universe(Concrete(MAX))` is rejected with
+`UniverseOverflow` rather than wrapping to `Universe(Concrete(0))`,
+preserving strict universe stratification.
 
 The kernel exposes a bidirectional API: `infer` synthesises a
 type for a term in a context; `check` verifies that a term has
 a given type. Together they implement the full type-checking
-discipline of the thirteen rules.
+discipline of the seventeen rules.
 
 ### 3.1 What this layer DOES NOT do
 
@@ -507,7 +508,7 @@ receipt contract.
 - [Soundness gates](./soundness-gates.md) — the predicate-level
   formalisation of every audit gate.
 - [Audit protocol](../architecture-types/audit-protocol.md) — the
-  full ~45-gate catalog.
+  full 54-gate audit catalog.
 - [Architecture → trusted kernel](../architecture/trusted-kernel.md)
   — the distinct calculus, solver and assumption boundaries.
 - [Architecture → SMT integration](../architecture/smt-integration.md)

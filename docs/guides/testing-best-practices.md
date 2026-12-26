@@ -58,7 +58,7 @@ my_cog/
 
 `verum test` walks `tests/*.vr` recursively. Each file is parsed and
 compiled independently. The file's basename becomes the module label
-in test output: `tests/arith.vr` → `arith.test_name`.
+in test output: `tests/arith.vr` → `arith::test_name`.
 
 ### Naming tests
 
@@ -128,12 +128,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 Does the function take typed parameters that map to PBT generators
-(Bool, Int, Float, Text, refined Int)?
+(Bool, Int, refined Int, Float, Text, Maybe, Result, List, Ordering, tuples)?
 ├── Yes
 │   ├── Is the property "for ALL inputs in domain X, P holds"?  →  @property
 │   ├── Just a few specific cases?                              →  @test_case (parametrise)
 │   └── A single hand-picked case?                              →  @test
-└── No (state-mutating, IO-bound, async, type unsupported by PBT)
+└── No (state-mutating, IO-bound, async, custom type unsupported by PBT)
     └── @test
 ```
 
@@ -146,13 +146,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// hand-picked corner cases — @test_case (one per row)
+// hand-picked corner cases — @test_case takes scalar literals (Int, Float, Bool, Text)
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // overflow wraps
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 wraps to Int.MIN
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // state-mutating, no params — plain @test
@@ -184,8 +184,13 @@ valid**:
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// Good — encode the constraint in the parameter type, not the body.
-// Stage 2 will support `List<Int>{ it.len() > 0 }` natively.
+// Good — construct a non-empty list from a separate head element and tail
+// so every generated input is valid and `tail` shrinks freely to [].
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 When in doubt, run `verum test --filter your_prop` twice and look at
@@ -229,12 +234,12 @@ fn char_count(s: Text, expected: Int) {
 Output:
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← composed-char row
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← composed-char row
 ```
 
 **Anti-pattern: a `for` loop inside one test:**
@@ -320,8 +325,8 @@ In `verum.toml`:
 
 ```toml
 [test]
-parallel     = true        # default: false (deterministic order)
-timeout_secs = 30          # 0 = no timeout per test
+parallel     = true        # default: true (set false for serial execution)
+timeout_secs = 60          # default: 60; 0 = no timeout per test
 ```
 
 CLI override for thread count when `parallel = true` (by default, `--aot` uses
@@ -333,10 +338,10 @@ verum test --test-threads 4    # cap at 4 workers
 verum test --test-threads 1    # serialize despite [test].parallel
 ```
 
-Parallel tests should not share global state. If yours do, set
-`parallel = false` *and* document why in `verum.toml`. The default is
-serial precisely so that "did parallel break this?" stops being a
-debugging hypothesis.
+Parallel execution is enabled by default (`parallel = true`), so tests should
+not share mutable global state. If a suite depends on shared external state,
+set `parallel = false` in `verum.toml` (or pass `--test-threads 1`) and
+document why so concurrency can be ruled out immediately during triage.
 
 ### Async tests
 
@@ -424,7 +429,7 @@ for exact scope.
 
 ### What to track
 
-Once profile export lands, prioritise **branch coverage** over raw line
+When evaluating test thoroughness, prioritise **branch coverage** over raw line
 coverage: a `match` arm with a single statement can be covered by one input
 while still hiding an untested branch. For verification-aware projects,
 combine branch testing with refinement contracts and `@property` generators.
@@ -451,13 +456,15 @@ combine branch testing with refinement contracts and `@property` generators.
 ### Conventions
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // amortise per-iter overhead
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -601,7 +608,8 @@ above test the helper, not your system.
   20 tests sharing one mounted module compile faster than 20 files
   each mounting their own copy.
 - **`@property(runs = …)` per-test, not project-wide.** Crank up only
-  the ones that benefit; default 100 is fast and good enough for most.
+  the ones that benefit; the default of 256 cases (`[test].proptest_cases`)
+  is fast and sufficient for most properties.
 
 ## See also
 

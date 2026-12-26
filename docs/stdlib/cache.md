@@ -107,7 +107,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## Error taxonomy
 
-`CacheError` implements `Display` and `Debug` (it does not implement `PartialEq` or `Eq`):
+`CacheError` implements `Display`, `Debug`, `PartialEq`, and `Eq` (structural equality across variants and payloads):
 
 | Variant | Fields / Payload | Meaning |
 | --- | --- | --- |

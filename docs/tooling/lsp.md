@@ -216,16 +216,16 @@ Fine-grained syntax highlighting based on static analysis:
 - Distinguishes **unused** / mutated / moved variables.
 - Colours **capability-bearing references** differently.
 - Indicates **verified** vs unverified code paths.
-- Different shade for **pure** versus effectful functions.
+- Different shade for **pure** versus context-using or side-effecting functions.
 
 ## Configuration
 
 The server honours every configuration knob the client sends through
 `initializationOptions` (on startup) **and** through
-`workspace/didChangeConfiguration` (live, no restart). The VS Code
-extension wires these keys directly to `verum.lsp.*` / `verum.cbgr.*` /
-`verum.verification.*` / `verum.lint.*` / `verum.fmt.*` settings — edit
-`settings.json` and the server picks up changes on the fly.
+`workspace/didChangeConfiguration` (live, no restart). Nested
+`{ "verum": { "lsp": {...}, "cbgr": {...}, "verification": {...}, "lint": {...}, "fmt": {...} } }`
+objects pushed over `workspace/didChangeConfiguration` are flattened onto the
+same `LspConfig` keys shown below.
 
 ### `initializationOptions` keys
 
@@ -236,7 +236,7 @@ extension wires these keys directly to `verum.lsp.*` / `verum.cbgr.*` /
 | `showCounterexamples` | bool | `true` | Include concrete counter-examples in diagnostics. |
 | `maxCounterexampleTraces` | int | `5` | Cap on execution-trace steps in a counter-example. |
 | `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | Solver-agnostic verification strategy for cursor refinement validation (`"disabled"` disables worker queries and returns `unknown`). |
-| `verificationTimeout` | int (ms) | `50` | Per-query verification timeout for live cursor validation. |
+| `verificationTimeout` | int (ms) | `50` | Per-query verification timeout for live cursor validation (also accepts alias `smtTimeout`). |
 | `cacheValidationResults` | bool | `true` | Cache verification queries so unchanged refinements don't re-run. |
 | `cacheTtlSeconds` | int | `300` | Cache entry TTL. |
 | `cacheMaxEntries` | int | `1000` | Cache capacity. On downsize, oldest entries are evicted. |
@@ -244,11 +244,12 @@ extension wires these keys directly to `verum.lsp.*` / `verum.cbgr.*` /
 | `cbgrShowOptimizationHints` | bool | `false` | Opt-in CBGR inlay hints (`0ns` / `~1.5ns` badges). |
 | `verificationShowCostWarnings` | bool | `true` | Publish diagnostics when a function is slow to verify. |
 | `verificationSlowThresholdMs` | int | `5000` | Threshold above which a function counts as "slow". |
-| `lint.enabled` | bool | `true` | Run `verum lint` on saved documents during diagnostic publication. |
-| `lint.profile` | string \| null | `null` | Optional `--profile NAME` forwarded to `verum lint`. |
-| `lint.binary` | string \| null | `null` | Explicit path to the `verum` binary for linting (`null` uses `PATH`). |
-| `fmt.enabled` | bool | `true` | Route `textDocument/formatting` through `verum fmt` (`false` falls back to in-LSP formatter). |
-| `fmt.binary` | string \| null | `null` | Explicit path to the `verum` binary for formatting (`null` uses `PATH`). |
+| `lint.enabled` | bool | `true` | Run `verum lint` on saved documents during diagnostic publication (flat alias: `lintEnabled`). |
+| `lint.profile` | string \| null | `null` | Optional `--profile NAME` forwarded to `verum lint` (flat alias: `lintProfile`). |
+| `lint.binary` | string \| null | `null` | Explicit path to the `verum` binary for linting (`null` uses `PATH`; flat alias: `lintBinary`). |
+| `fmt.enabled` | bool | `true` | Route `textDocument/formatting` through `verum fmt` (`false` falls back to in-LSP formatter; flat alias: `fmtEnabled`). |
+| `fmt.binary` | string \| null | `null` | Explicit path to the `verum` binary for formatting (`null` uses `PATH`; flat alias: `fmtBinary`). |
+| `libraryRoots` | Record\<string, string\> | `{}` | Optional startup map from cog name to absolute source root directory for source libraries. |
 
 The server applies these keys once at `initialize` time and re-applies
 them every time it sees `workspace/didChangeConfiguration`. The cache
@@ -259,6 +260,10 @@ allows. Note that `verum_lsp` reads its configuration from LSP
 
 ### Editor-side overrides (VS Code)
 
+The VS Code extension contributes these `verum.*` settings in `settings.json`
+and forwards its server-facing keys on startup and on live configuration
+changes:
+
 ```json
 {
   "verum.lsp.serverPath": "verum",
@@ -266,22 +271,25 @@ allows. Note that `verum_lsp` reads its configuration from LSP
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.verificationEngine": "auto",
-  "verum.lsp.verificationTimeout": 50,
+  "verum.lsp.smtTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000,
-  "verum.lint.enabled": true,
-  "verum.lint.profile": null,
-  "verum.lint.binary": null,
-  "verum.fmt.enabled": true,
-  "verum.fmt.binary": null
+  "verum.verification.slowThresholdMs": 5000
 }
 ```
+
+:::note{title="VS Code schema vs. full LSP initialization options"}
+`verum.lsp.smtTimeout` is forwarded as `smtTimeout` (which `verum lsp` accepts
+alongside `verificationTimeout`). The additional server-side keys
+`verificationEngine`, `verificationTimeout`, `lint.*`, `fmt.*`, and
+`libraryRoots` are accepted directly by `verum lsp` via LSP
+`initializationOptions` (for example in Neovim or custom LSP clients) rather
+than declared as settings in the VS Code extension manifest.
+:::
 
 ### Custom `verum/*` JSON-RPC methods — architecture
 
@@ -330,18 +338,18 @@ Features unique to the VS Code extension:
 
 ```lua
 require('lspconfig').verum.setup{
-  cmd = {'verum', 'lsp'},
-  filetypes = {'verum'},
-  root_dir = require('lspconfig.util').root_pattern('verum.toml'),
-  settings = {
-    verum = {
-      verify = { strategy = "static" },
-      inlayHints = {
-        refinements = true,
-        cbgr = true,
-        contexts = true,
-      },
-    },
+  cmd = { 'verum', 'lsp' },
+  filetypes = { 'verum' },
+  root_dir = require('lspconfig.util').root_pattern('Verum.toml', 'verum.toml'),
+  init_options = {
+    enableRefinementValidation = true,
+    validationMode = 'quick',
+    verificationEngine = 'auto',
+    verificationTimeout = 50,
+    showCounterexamples = true,
+    cbgrShowOptimizationHints = false,
+    lint = { enabled = true },
+    fmt = { enabled = true },
   },
 }
 

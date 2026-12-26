@@ -13,7 +13,9 @@ time is an input rather than an ambient fact. Every rule below is
 expressed in the type system or proved by the compiler, and each section
 says what the alternative would have cost.
 
-Nothing here is aspirational — the code is compiled and run.
+Nothing here is aspirational — the snippets below are focused excerpts from
+a compiled, runnable package-registry service, omitting storage and helper
+boilerplate where it does not bear on the feature shown.
 
 ## The invariant lives in the type
 
@@ -139,8 +141,8 @@ pure fn d(x: &mut Int) -> Int { *x = 1; 1 }  E503 … side effects: Mutates
 
 Note what is *not* refused: a `pure fn` may assign to its own locals. A
 loop accumulating into `let mut acc` is as pure as the fold it is written
-out from, because no caller can observe it. The property tracks
-observable effects, not syntax.
+out from, because no caller can observe it. Computational properties track
+observable side effects, not syntactic mutability.
 
 In Haskell this layering is done by hand with monad transformers. Here it
 is inferred, and the annotation is checked against the inference.
@@ -252,6 +254,8 @@ languages answer that once, for the whole program:
 Verum makes it a decision per reference, with a safe default:
 
 ```verum
+type Blob is { name: Text, size: Int };
+
 // tier 0 — nothing written, and the reference is generation-checked
 pure fn describe(b: &Blob) -> Text { b.name }
 
@@ -270,7 +274,7 @@ the compiler cannot prove **cannot be spelled that way**.
 
 ```verum
 fn leak() -> &checked Blob {
-    let local = Blob { size: 1 };
+    let local = Blob { name: "pkg", size: 1 };
     &checked local        // error<E312>: `local` does not live long enough
 }
 ```

@@ -77,7 +77,7 @@ CLI flag (--solver, --timeout)   ← per-invocation override
 The **most-specific** layer wins. The full precedence order
 (highest → lowest):
 
-1. CLI flag (`verum verify --timeout 60s`)
+1. CLI flag (`verum verify --timeout 60`, in integer seconds)
 2. Active manifest profile (`[verify.profiles.<name>]` when
    `--verify-profile <name>`)
 3. Per-module manifest override (`[verify.modules."<path>"]`)
@@ -673,8 +673,8 @@ proof_based        = true
 
 ## Telemetry & inspection
 
-After a build with `--smt-stats`, inspect what each setting
-actually accomplished:
+After a build with `verum build --smt-stats` or a `verum verify` run,
+inspect what each setting actually accomplished:
 
 ```bash
 verum smt-stats              # human-readable

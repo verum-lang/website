@@ -231,23 +231,29 @@ per-theorem footprint:
   ...
 ```
 
-## Cross-Format Implications
+## Foreign Proof Export Boundary
 
-The five-format proof-export pipeline (`verum_codegen::proof_export`)
-emits **Lean 4 / Coq / Agda / Dedukti / Metamath** terms for every
-exportable theorem. Bridge admits surface in the exported term as:
+`verum export` currently **refuses** foreign proof targets (`lean`, `coq`,
+`agda`, `dedukti`, and `metamath`) before creating or modifying output files
+(exit code `106`), because exact statement-preserving project translation is
+not yet enabled. See [Proof Export](proof-export.md) for the admission
+requirements and currently enabled targets (`typed-ir` and `owl2-fs`).
 
-| Format | Bridge admit lowered to |
-|--------|-------------------------|
-| Lean 4 | `axiom diakrisis_16_10 : ...` (with `@axiom` attribute) |
-| Coq | `Axiom diakrisis_16_10 : ...` (Module-level `Admitted.`) |
+Inside the internal `verum_codegen::proof_export` rendering components, bridge
+admits are represented as explicit target-level assumptions rather than hidden
+derivations:
+
+| Target renderer | Representation of a bridge admit |
+|---|---|
+| Lean 4 | `axiom diakrisis_16_10 : ...` |
+| Coq | `Axiom diakrisis_16_10 : ...` |
 | Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (no body — Dedukti's symbol) |
-| Metamath | `$a` (axiom-step) at the corresponding label |
+| Dedukti | `diakrisis_16_10 : ...` (unbodied symbol) |
+| Metamath | `$a` axiom statement at the corresponding label |
 
-Downstream verifiers see the same trusted-boundary surface as
-the Verum auditor — every external verification re-validates the
-proof modulo the same bridge admits.
+Until foreign proof export satisfies full statement preservation and target
+checker replay, `verum audit --bridge-admits` is the authoritative audit trail
+for bridge assumptions.
 
 ## Promoting a Bridge to a Structural Algorithm {#v3-promotion-roadmap}
 
@@ -259,18 +265,16 @@ in-kernel algorithm is a localized change:
    previously recorded an admit completes without invoking `audit.record`.
 3. The `verum audit --bridge-admits` walker reports `0` for the
    discharged bridge.
-4. External verifier files emitted via `proof_export` no longer
-   reference the corresponding axiom — Lean's `axiom` becomes a
-   `theorem`, Coq's `Admitted` becomes `Qed`, Agda's `postulate`
-   becomes a definition.
+4. Downstream audit trails and any future foreign proof exporter no longer
+   carry a bridge assumption for that rule.
 
 The trusted boundary shrinks monotonically.
 
 ## Audit Reports
 
-The bridge-admits audit produces machine-parseable JSON at
-`audit-reports/bridge-admits.json` (schema_v=1) when invoked with
-`--format json`. Sample:
+The bridge-admits audit emits machine-parseable JSON (`schema_version: 1`) on
+standard output when invoked with `--format json` (redirectable to a file such
+as `audit-reports/bridge-admits.json`). Sample:
 
 ```json
 {
@@ -307,5 +311,5 @@ Consume in CI:
 
 - [Trusted Kernel](trusted-kernel.md) — core K-rule reference
 - [Proof Honesty](proof-honesty.md) — corpus-wide theorem-body audit
-- [Proof Export](proof-export.md) — five-format cross-verifier emit
+- [Proof Export](proof-export.md) — enabled export targets, foreign proof target refusal, and certificate boundaries
 - [Framework Axioms](framework-axioms.md) — `@framework(name, "citation")` attribution

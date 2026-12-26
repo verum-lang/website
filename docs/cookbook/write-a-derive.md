@@ -5,8 +5,8 @@ description: A small `meta fn` that generates a protocol implementation.
 
 # Writing a derive
 
-We'll build `@derive(DisplayAll)` — a Display impl that prints every
-field of a record.
+We'll build `@derive(DisplayAll)` — a `Display` implementation that
+prints every field of a record.
 
 ### The macro
 
@@ -15,7 +15,6 @@ field of a record.
 ```verum
 mount core.meta.*;
 
-@meta_macro
 public meta fn derive_display_all<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag]
 {
@@ -24,8 +23,8 @@ public meta fn derive_display_all<T>() -> TokenStream
 
     if fields.is_empty() {
         CompileDiag.emit_warning(
-            Span.call_site(),
-            &f"DisplayAll has nothing to display for unit type {name}",
+            f"DisplayAll has nothing to display for unit type {name}",
+            MetaSpan.call_site(),
         );
     }
 
@@ -52,29 +51,35 @@ public meta fn derive_display_all<T>() -> TokenStream
 ### Using it
 
 ```verum
-mount .self.derives.derive_display_all;
+mount self.derives.derive_display_all;
 
 @derive(DisplayAll)
 type User is { id: Int, name: Text, email: Text };
 
 fn main() {
-    let u = User { id: 42, name: "Alice".to_string(), email: "a@b.c".to_string() };
-    println(&f"{u}");
+    let u = User { id: 42, name: "Alice", email: "a@b.c" };
+    print(f"{u}");
     // => User {id: 42, name: Alice, email: a@b.c}
 }
 ```
 
 ### How it works
 
+**`public meta fn`** marks a compile-time function directly — no extra
+macro-declaration attribute is required.
+
 **`using [TypeInfo, AstAccess, CompileDiag]`** declares the three
-capability contexts we need:
+compiler-provided capability contexts we need:
 
 - `TypeInfo`: read the type's name and fields.
 - `AstAccess`: build the generated tokens with `quote`.
-- `CompileDiag`: emit warnings if the derive is misapplied.
+- `CompileDiag`: emit compile-time diagnostics (`emit_warning(message, span)`,
+  `emit_error(message, span)`, `emit_note(message, span)`, `emit_help(message, span)`),
+  passing a `MetaSpan` such as `MetaSpan.call_site()` or `field.span`.
 
-**`TypeInfo.fields_of<T>()`** returns `List<FieldInfo>` — each
-entry has `.name`, `.type_name`, `.type_kind`, `.visibility`, etc.
+**`TypeInfo.fields_of<T>()`** returns `List<FieldInfo>` — each entry
+has `.name`, `.index`, `.type_name`, `.type_kind`, `.visibility`,
+`.is_mutable`, `.attributes`, `.doc`, and `.span`.
 
 **`quote { … }`** is hygienic. Interpolation forms:
 
@@ -82,19 +87,20 @@ entry has `.name`, `.type_name`, `.type_kind`, `.visibility`, etc.
 - `$var` — shorthand for `${var}`.
 - `$[for x in iter { … }]` — repetition.
 - `$[if cond { … }]` — conditional.
-- `lift(v)` — convert a runtime value (`Text`, `Int`, etc.) to a
+- `lift(v)` — convert a compile-time value (`Text`, `Int`, etc.) to a
   splice-able token.
 
 ### Debugging the expansion
 
 There is no `verum expand-macros` command or standalone macro-expansion dump.
-Use compiler diagnostics and check the resulting declaration behavior with
-`verum check` and `verum run`.
+Use compiler diagnostics (`CompileDiag`) and check the resulting
+declaration behavior with `verum check` and `verum run`.
 
 ### A more useful example — `@derive(Getters)`
 
 ```verum
-@meta_macro
+mount core.meta.*;
+
 public meta fn derive_getters<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
@@ -131,7 +137,7 @@ module tests {
     @test
     fn renders_pair() {
         let p = Pair { a: 1, b: 2 };
-        assert_eq(f"{p}", "Pair {a: 1, b: 2}".to_string());
+        assert_eq(f"{p}", "Pair {a: 1, b: 2}");
     }
 }
 ```
@@ -139,16 +145,16 @@ module tests {
 ### Best practices for derives
 
 - **Use the minimum capability set**. Most derives need
-  `[TypeInfo, AstAccess]`; add `CompileDiag` if you need warnings;
-  `MacroState` for caching across invocations.
+  `[TypeInfo, AstAccess]`; add `CompileDiag` if you need warnings or
+  errors; `MacroState` for caching across invocations.
 - **Emit clear diagnostics on misuse**. A derive that silently
   produces wrong code is a future hour of debugging.
 - **Use `quote` — don't string-concatenate Verum source**. The quote
   system handles hygiene; strings don't.
-- **Prefer `lift(value)` over `format!` into the quote**. Cleaner,
-  and it keeps spans right.
+- **Prefer `lift(value)` over string interpolation (`f"..."`) into the quote**.
+  Cleaner, and it preserves `MetaSpan` provenance.
 
 ### See also
 
 - **[Language → metaprogramming](/docs/language/meta/overview)**
-- **[meta](/docs/stdlib/meta)** — contexts, reflection, TokenStream.
+- **[meta](/docs/stdlib/meta)** — contexts, reflection, `MetaSpan`, `TokenStream`.

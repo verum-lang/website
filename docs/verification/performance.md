@@ -16,11 +16,11 @@ If your `verum verify` run completes in seconds, this page is
 not for you yet. If it takes minutes, hours, or fails to finish
 — start here.
 
-:::note
+:::note{title="CLI flags on this page"}
 Every flag referenced on this page — `--profile`,
-`--profile-obligation`, `--show-costs`, `--dump-smt`,
-`--solver-protocol`, `--check-smt-formula`, `verum
-smt-stats` — is part of the shipping CLI surface.
+`--profile-obligation`, `--show-cost`, `--dump-smt`,
+`--solver-protocol`, `--check-smt-formula`, `verum smt-stats` — is
+part of the shipping CLI surface.
 :::
 
 ---
@@ -38,13 +38,20 @@ Every obligation passes through five stages:
    translated formula's theory mix.
 4. **Solving** — the dominant cost for most obligations.
    Non-linear in formula size; exponential in the worst case.
-5. **Kernel replay** — for `Certified` strategy only. Cheap;
-   dominated by certificate deserialisation + trust-tag lookup.
+5. **Cross-validation and kernel checks** — under `Certified`, running
+   orthogonal verification techniques adds solver wall-clock time;
+   checking closed native proof terms (`.vproof` / `verum-native/1`)
+   in `verum_kernel` is linear in term size (note that
+   `replay_smt_cert` validates envelope fields and returns
+   `Err(KernelError.UnsupportedSmtCertificate)` rather than replaying
+   opaque solver traces).
 
-The `smt-stats --top 10` command surfaces the obligations where
-solving dominated. Start there.
+Use `verum verify FILE --profile-obligation` to surface the up to ten
+slowest obligations, and `verum smt-stats` / `verum smt-stats --json`
+for aggregate routing and per-theory statistics.
 
 ```bash
+verum verify src/main.vr --profile-obligation
 verum smt-stats --json
 ```
 
@@ -53,8 +60,8 @@ verum smt-stats --json
 ## 2. Theory taxonomy cost profile
 
 Under `--solver auto`, the router picks the cheapest backend for
-each theory class. Typical costs measured on a desktop-class
-machine running the standard solver-adapter pair:
+each theory class. Typical per-obligation solver budgets across theory
+classes:
 
 | Theory                     | Typical time per obligation | Backend             | Escalation cost                     |
 |----------------------------|------------------------------|---------------------|--------------------------------------|
@@ -64,7 +71,7 @@ machine running the standard solver-adapter pair:
 | Arrays + LIA               | 10–50 ms                     | primary adapter     | Extensionality ~ 200 ms.             |
 | Strings (basic)            | 20–200 ms                    | string-capable adapter | Quantified strings can hit seconds. |
 | Nonlinear arith            | 50–5,000 ms                  | NLA-capable adapter | Highly dependent on degree.          |
-| FMF quantifiers            | 100–10,000 ms                | FMF-capable adapter | Add triggers; often cuts 10×.        |
+| FMF quantifiers            | 100–10,000 ms                | FMF-capable adapter | Bound domains or use pure helpers; often cuts 10×. |
 | Mixed + quantifiers        | 500+ ms                      | Portfolio           | Biggest wins from reflection hints.  |
 
 If your obligation sits in the top two rows, it's already fast.
@@ -116,53 +123,50 @@ fragment, the sorts and the emitted SMT-LIB.
 
 Universal quantifiers (`forall x. P(x)`) are the single biggest
 source of solver runaway. SMT solvers handle them via
-*instantiation*: each time the solver finds a term matching the
+*instantiation*: each time the solver finds a term matching a
 trigger pattern, it instantiates the quantifier at that term.
 
-Without manual triggers, the solver picks triggers heuristically
-— and often picks badly, over-instantiating into a proof-search
-explosion.
+Verum's translator (`verum_smt::translate::PatternExtractor`)
+extracts triggers automatically from quantifier bodies — there is no
+manual trigger attribute in the surface syntax. When a quantifier body
+only contains interpreted operators or nested unbounded binders,
+automatic trigger extraction can either fail to find a good pattern or
+over-instantiate into a proof-search explosion.
 
-**Diagnostic**: `verum smt-stats --by-theory | grep quantifier`
-exposes the per-quantifier time.
+**Diagnostic**: run `verum smt-stats` (or inspect `per_theory` in
+`verum smt-stats --json`) to check per-theory goal counts and average
+solve times.
 
 **Fix patterns**:
 
 ```verum
-// Bad: no trigger hint; solver picks whatever term contains `f`.
-ensures forall x: Int. f(x) >= 0
+// Prefer bounded domains over unbounded quantifiers whenever possible:
+ensures forall i in 0..xs.len(). xs[i] >= 0
 
-// Good: explicit trigger tells the solver to instantiate only
-// when it sees a term of the form `f(?)`.
-@trigger(f(x))
-ensures forall x: Int. f(x) >= 0
+// Wrap interpreted arithmetic expressions in a pure reflected helper so
+// automatic pattern extraction has an uninterpreted function head to
+// instantiate on:
+public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-// Also good: multi-pattern trigger means x must match in BOTH
-// positions before instantiation.
-@trigger(f(x), g(x))
-ensures forall x: Int. f(x) >= g(x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 
-// Worst: quantifier over a quantifier with no trigger.
-// The solver will often give up with `unknown`.
-ensures forall x: Int. forall y: Int. P(x, y)
+// Avoid nested unbounded quantifiers (`forall x: Int. forall y: Int. ...`);
+// decompose into lemmas or explicit induction instead.
 ```
-
-The `@trigger` attribute is the single most impactful performance
-knob in Verum verification. Learn it.
 
 ### 4.1 Trigger diagnostics (W502 / W503 / W504)
 
-Verum applies structural validation of quantifier triggers.
-Both auto-extracted triggers and user-provided `@trigger(…)`
-expressions are checked against three shape-level defects —
-the same catalogue the SMT-LIB / Simplify literature flags
-as "trigger will silently fail to fire":
+Verum applies structural validation to every extracted quantifier
+trigger (`verum_smt::translate::TriggerDiagnostic`). Triggers are
+checked against three shape-level defects — the same catalogue the
+SMT-LIB / Simplify literature flags as "trigger will silently fail to
+fire":
 
 | Code  | Defect                                        | Fix                                                      |
 |-------|-----------------------------------------------|----------------------------------------------------------|
-| W502  | No bound-var references                       | Trigger mentions no quantifier variable — it never fires. Usually means the syntax is off; the outer-scope term you meant to match isn't the trigger's target. |
-| W503  | Missing bound vars                            | Partial coverage — the listed variables aren't mentioned. The solver can't instantiate them through this trigger alone. Add them to the pattern or provide a second trigger. |
-| W504  | Interpreted head                              | Trigger's outermost head is `+` / `<=` / `=` / Boolean combinators. SMT solvers never instantiate on interpreted heads — the trigger is dead code. Wrap the operand in an uninterpreted function or drop the trigger entirely. |
+| W502  | No bound-var references                       | Trigger mentions no quantifier variable — it never fires. Restructure the quantifier body so its subterms reference the bound variables. |
+| W503  | Missing bound vars                            | Partial coverage — some bound variables are not covered by the extracted pattern. Introduce a helper predicate covering all bound variables or split the quantifier. |
+| W504  | Interpreted head                              | Trigger's outermost head is `+` / `<=` / `=` / Boolean combinators. SMT solvers never instantiate on interpreted heads — wrap the operand in a pure reflected helper function or bound the domain. |
 
 The validation runs unconditionally on every extracted
 trigger — a project that emits thousands of triggers sees
@@ -170,23 +174,22 @@ any structural defect immediately. The W-coded diagnostics
 carry `tag()` + `summary()` for consumption by the CLI /
 LSP renderer.
 
-Example of the W504 anti-pattern:
+Example of the `W504` anti-pattern:
 
 ```verum
-@trigger(x + y)   // WRONG — `+` is interpreted; trigger
-                  // never fires.
-ensures forall x, y: Int. x + y == y + x
+// Interpreted head `+`: automatic pattern extraction over `x + y`
+// triggers W504 because `+` is an interpreted operator.
+ensures forall x: Int, y: Int. x + y == y + x
 ```
 
 Rewrite:
 
 ```verum
-// Use an auxiliary reflected function so the solver has
-// something to instantiate on.
+// Use an auxiliary pure reflected function so the extracted pattern
+// has an uninterpreted function head (`sum(x, y)`).
 public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-@trigger(sum(x, y))
-ensures forall x, y: Int. sum(x, y) == sum(y, x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 ```
 
 ---
@@ -203,15 +206,17 @@ verum verify --solver portfolio --timeout 300 <target>
 
 If still unknown, one of:
 
-1. Add `@trigger` attributes to quantifiers.
+1. Bound quantifier domains (`forall i in 0..n`) or wrap interpreted
+   heads in pure reflected helper functions so automatic trigger
+   extraction produces clean patterns.
 2. Give a recursive predicate a non-recursive formulation, or
    leave it unreflected and state its guarantee as an explicit
    `requires` / `ensures`.
 3. Split the obligation into subgoals via `have` steps in a
    structured proof block.
-4. Escalate to `--strategy thorough` (portfolio race + longer
-   timeout) if the proof is real but the single solver is
-   failing heuristically.
+4. Escalate to `--mode thorough` (or `@verify(thorough)`) for a
+   portfolio race with a longer timeout if the proof is real but a
+   single solver is failing heuristically.
 
 ### 5.2 "My proof is slow in CI"
 
@@ -287,22 +292,28 @@ each release.
 
 ## 6. Caching
 
-Verum caches SMT results at two levels:
+Verum caches verification results at multiple levels:
 
 1. **Intra-session**: each `verum verify` run remembers
    solutions to obligations whose SMT-LIB hash matches a prior
-   query. Enabled by default.
-2. **Cross-session**: `target/smt_cache/` stores the same
-   mappings across invocations. Enabled by default; disable with
-   `[verify] cache = false`.
+   query.
+2. **Cross-session**: pass `--cache` on `verum verify` (or
+   `--closure-cache` / `--closure-cache-root PATH` for per-theorem
+   closure-hash caching in project mode) and configure cache storage
+   and eviction in `verum.toml` via `[verify]` (`cache_dir`,
+   `cache_max_size`, `cache_ttl`, `distributed_cache`) and
+   `[verify.solver.cache]` (`max_size`, `max_size_bytes`, `ttl`,
+   `statistics_driven`). See [Solver tuning](./solver-tuning.md) for
+   all cache knobs.
 
-Cache hit rate is reported by `smt-stats`. A healthy project has
->40% hits after warm-up. If your cache hit rate is low:
+If cache reuse is lower than expected:
 
 - Check that `obligation_hash`es are stable — they depend on
   SMT-LIB canonicalization. Unstable identifiers (e.g. fresh
   `Skolem_<n>` constants in user code) defeat caching.
-- Check that you're not passing `--no-cache`.
+- Confirm that `--cache` or `--closure-cache` is enabled for the
+  invocation and that `[verify.solver.static] enable_caching` is not
+  set to `false`.
 
 ### 6.1 Cache invalidation
 
@@ -352,7 +363,7 @@ consume diagnostic output uniformly without special-casing.
 The `--dump-smt` output is directly replayable:
 
 ```bash
-verum verify --dump-smt /tmp/queries src/
+verum verify --dump-smt /tmp/queries src/main.vr
 # … queries dumped to /tmp/queries/query-*.smt2 …
 
 verum verify --check-smt-formula /tmp/queries/query-00042.smt2
@@ -380,59 +391,59 @@ Some obligations are genuinely expensive. Examples:
 
 The escape valve is **strategy demotion**: run this obligation
 at `Formal` strategy in CI (fast build) and at `Certified`
-strategy only on release branches. Configure per-file in
+strategy only on release branches. Configure per-module overrides in
 `verum.toml`:
 
 ```toml
-[[verify.override]]
-path = "src/foundations/*"
+[verify.modules."foundations"]
 strategy = "certified"
-timeout = 600
+solver_timeout_ms = 600_000
 ```
 
 ---
 
 ## 9. Worked example: optimising a slow proof
 
-Suppose `verum verify` reports:
+Suppose `verum verify src/sort.vr --profile-obligation` reports:
 
-```
+```text
 Slowest obligation: sort_preserves_length (8,421 ms)
 ```
 
 **Step 1** — dump the obligation:
 
 ```bash
-verum verify --dump-smt target/dump --function sort_preserves_length
+verum verify src/sort.vr --dump-smt target/dump --function sort_preserves_length
 ```
 
-**Step 2** — inspect `target/dump/sort_preserves_length.smt2`.
+**Step 2** — inspect the dumped `.smt2` file under `target/dump/`.
 Look for:
 
 - Unbounded quantifier depth.
 - Reflected definitions — a `(declare-fun …)` plus its
   `(assert (forall …))` per predicate the goal reaches.
-- Missing trigger hints on `forall` clauses.
+- Missing structural decomposition or interpreted quantifier heads
+  (`W504`).
 
-**Step 3** — add triggers:
+**Step 3** — replace the outer unbounded quantifier with explicit
+parameterized induction on `xs`:
 
 ```verum
-@trigger(length(sort(xs)), length(xs))
-theorem sort_preserves_length():
-    forall xs: List<Int>. length(sort(xs)) == length(xs)
+theorem sort_preserves_length(xs: List<Int>):
+    length(sort(xs)) == length(xs)
 {
-    proof by induction
+    proof by induction xs
 }
 ```
 
-**Step 4** — re-verify:
+**Step 4** — re-verify the single function:
 
 ```bash
-verum verify sort_preserves_length
+verum verify src/sort.vr --function sort_preserves_length --profile-obligation
 ```
 
-Time drops to 142 ms. Document the triggers as a comment so
-future readers know why they're there.
+Inspect the updated timing row to confirm the obligation now
+discharges within budget.
 
 ---
 

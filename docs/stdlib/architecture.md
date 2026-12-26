@@ -86,12 +86,13 @@ fn check_arch_invariants() {
 
 ### Enforcement scope
 
-- **Standard-library coverage gate:** the cross-side alignment test
+- **Standard-library coverage gate:** `@arch_module(...)` attestation
+  coverage across `core/` is complete — every `.vr` file carrying a
+  `module core;` or `module core.<path>;` file header declares a
+  single valid parsed `@arch_module(...)` module boundary, enforced
+  continuously by the cross-side alignment test
   `pin_universal_arch_module_coverage_in_core` in
-  `crates/verum_kernel/tests/k_arch_v_alignment.rs` walks `.vr` files
-  under `core/` and checks every file carrying a `module core;` or
-  `module core.<path>;` file header. Each such module boundary must
-  carry a single valid parsed `@arch_module(...)` declaration.
+  `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 - **What is excluded or rejected:** files without a `module core...;`
   header are not checked by that stdlib coverage gate. Comments
   mentioning `@arch_module`, attributes placed on functions, and
@@ -194,7 +195,8 @@ accepted inside `@arch_module(...)`, pinned by
 ### `ArchParseError`
 
 `core.architecture.parse` exposes the five-variant `ArchParseError`
-enum and `arch_parse_error_tag(e: ArchParseError) -> Text`:
+enum — implementing `Display`, `Debug`, `PartialEq`, and `Eq` —
+together with `arch_parse_error_tag(e: ArchParseError) -> Text`:
 
 | Variant | `arch_parse_error_tag` | When raised |
 | --- | --- | --- |

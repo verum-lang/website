@@ -73,7 +73,7 @@ extern "C" {
 public fn foo_init_safe() -> Result<(), Error> {
     let rc = unsafe { foo_init() };
     if rc == 0 { Result.Ok(()) }
-    else { Result.Err(Error.new(&f"foo_init failed: {rc}")) }
+    else { Result.Err(Error.new(f"foo_init failed: {rc}")) }
 }
 
 public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
@@ -87,7 +87,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     };
     match rc {
         0 => Result.Ok(out),
-        n => Result.Err(Error.new(&f"foo_compute: {n}")),
+        n => Result.Err(Error.new(f"foo_compute: {n}")),
     }
 }
 ```
@@ -214,11 +214,12 @@ Or `[ffi.foo] kind = "system"` for libraries installed system-wide.
 
 ### Opaque handles
 
-C APIs that hand out opaque pointers:
+C APIs that hand out opaque `void *` pointers wrap `*mut Byte` in a
+`@repr(transparent)` newtype:
 
 ```verum
 @repr(transparent)
-type FooHandle is (*mut Void);
+type FooHandle is (*mut Byte);
 
 @ffi("libfoo.so")
 extern "C" {

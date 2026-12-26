@@ -74,13 +74,13 @@ factorisation table — eight rows.
 | Surface form | Factorisation `(Φ, κ, t)` |
 |---|---|
 | `Self` (in protocol body) | `(Id, 1, receiver_object)` |
-| `Self::Item` | `(AssocProj<Item>, 1, receiver_type)` |
+| `Self.Item` | `(AssocProj<Item>, 1, receiver_type)` |
 | `@recursive fn f(... -> Self) ...` | `(unfold_f, ω, fix_f)` |
 | Mutable `&mut self` | `(Id_via_write, 1, current)` |
 | Inductive `Rec(...)` in `type T is Base \| Rec(T)` | `(T_succ, ω, least_fp)` |
-| Coinductive `Stream<A> = Cons(A, Stream<A>)` | `(T_prod_A, ω^op, greatest_fp)` |
+| Coinductive `type Stream<A> is coinductive { ... }` | `(T_prod_A, ω^op, greatest_fp)` |
 | HIT `S1` with `Loop() = Base..Base` | `(loop_action, ω, base)` |
-| Quote `` `expr `` (meta) | `(Meta_lift, 1, expr_ast)` |
+| Quote `quote { expr }` (meta) | `(Meta_lift, 1, expr_ast)` |
 
 **Reading the triples.** Each triple is to be read as: the surface
 form denotes the κ-th iterate of Φ applied to t.
@@ -117,14 +117,15 @@ unfactorable self-references into compile-time errors.
 ### 3.1 The audit reporter
 
 ```bash
-verum audit --hygiene src/
-verum audit --hygiene --format json src/   # CI-friendly
+verum audit --hygiene
+verum audit --hygiene --format json   # CI-friendly
 ```
 
-The reporter walks every type and function declaration in the
-project and classifies each self-referential surface form per the
-§13.2 table. It is non-binding — its goal is to surface the
-hygiene profile of the corpus so authors can review it.
+The reporter walks every `.vr` file under the current project manifest
+directory (no positional path argument is accepted), inspecting type and
+function declarations and classifying each self-referential surface form per
+the §13.2 table. It is non-binding — its goal is to surface the hygiene
+profile of the corpus so authors can review it.
 
 Recognised surfaces:
 
@@ -176,29 +177,29 @@ Articulation Hygiene factorisations
 JSON output mirrors the same data with `schema_version: 1` for
 deterministic CI consumption.
 
-### 3.2 The kernel pass
+### 3.2 The strict hygiene gate
 
 ```bash
 verum audit --hygiene-strict
+verum audit --hygiene-strict --format json
 ```
 
-The kernel pass promotes the hygiene profile from advisory metadata
-to a binding invariant. It:
+The strict gate promotes hygiene checking from advisory reporting to a
+binding CI failure. It walks every `.vr` file under the project manifest
+directory and inspects function bodies:
 
-1. Walks *raw* `self` occurrences inside function bodies (the
-   reporter looks only at the AST surface — the kernel pass needs
-   an expression-tree walker).
-2. Resolves the §13.2 entries that require typed name resolution:
-   `Self::Item` (associated-type projection), `&mut self`
-   (reference-mode-aware factorisation), and `self` in protocol
-   *body* positions where the receiver type is determined by the
-   protocol declaration.
-3. Emits `E_HYGIENE_UNFACTORED_SELF` for any self-reference whose
-   factorisation cannot be reconstructed from the §13.2 table.
+1. Methods with a `self` receiver parameter (where `self` and associated
+   projections such as `Self.Item` or `&mut self` are legitimately bound by
+   the enclosing declaration) are permitted.
+2. Free functions are checked recursively across their expression trees for
+   raw, unfactored `self` occurrences.
+3. Any raw `self` in a free function body is reported with code
+   `E_HYGIENE_UNFACTORED_SELF`, causing `verum audit --hygiene-strict` to exit
+   non-zero.
 
-When the kernel pass is enabled, hygiene is enforced mechanically;
-without it, the reporter output remains a useful corpus-wide signal
-that authors and reviewers can act on.
+When strict hygiene is enabled in CI, unfactored `self` references fail the
+build mechanically; `--hygiene` provides the companion advisory profile across
+inductive, coinductive, HIT, newtype, recursive, and corecursive surfaces.
 
 ---
 
@@ -292,11 +293,11 @@ surface-syntax legal.
 
 | Surface | Source |
 |---------|--------|
-| Reporter — `verum audit --hygiene` | `audit` module |
+| Reporter — `verum audit --hygiene` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_with_format`) |
+| Strict gate — `verum audit --hygiene-strict` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_strict_with_format`), gated via `crates/verum_cli/src/commands/audit_gate.rs` |
+| `E_HYGIENE_UNFACTORED_SELF` diagnostic | `crates/verum_cli/src/commands/audit.rs` |
 | Surface-form regression suite | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
-| Kernel pass — `verum check --hygiene` | the `kernel` module, `verum_types::hygiene_check` |
-| `E_HYGIENE_UNFACTORED_SELF` diagnostic | emitted by the kernel pass when no §13.2 factorisation matches |
-| Hygiene-table extension API | Open — for user-defined self-referential constructs |
+| Kernel-side primitives | `crates/verum_kernel/src/{factorisation,depth,truncation}.rs` |
 
 ---
 

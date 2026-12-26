@@ -144,7 +144,7 @@ The sum of the returned shares always equals the original `Money` value identica
 | `Underlying` | `source: BigDecimalError` | An underlying `BigDecimal` operation fails (such as `BigDecimalError.ScaleOutOfRange` for a custom currency outside `0..=1024`). |
 
 :::note{title="Equality on MoneyError.Underlying"}
-`BigDecimalError` does not implement `Eq`, so `PartialEq` for `MoneyError` treats any two `MoneyError.Underlying` values as equal regardless of their wrapped `source` payload. Match on `MoneyError.Underlying { source }` directly when you need to distinguish `BigDecimalError` causes.
+Although `BigDecimalError` implements `PartialEq` and `Eq`, `MoneyError`'s `PartialEq` implementation currently compares any two `MoneyError.Underlying` variants as equal without inspecting their wrapped `source` payload. Match on `MoneyError.Underlying { source }` directly (and compare `source` values with `==`) when you need to distinguish `BigDecimalError` causes.
 :::
 
 ## Safety, precision, and memory semantics

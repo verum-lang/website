@@ -1,7 +1,7 @@
 ---
 sidebar_position: 7
 title: Framework Axioms
-description: Postulating external mathematical results as trusted axioms with explicit attribution, and enumerating the resulting trusted boundary via `verum audit --framework-axioms`.
+description: "Postulating external mathematical results as trusted axioms with explicit attribution, and enumerating the resulting trusted boundary via verum audit --framework-axioms."
 ---
 
 # Framework Axioms
@@ -9,8 +9,8 @@ description: Postulating external mathematical results as trusted axioms with ex
 > Some theorems come from the rest of mathematics. Verum lets you
 > postulate them as axioms while keeping the trusted boundary
 > **absolutely explicit** — every external result a proof relies on
-> appears by name and citation in `verum audit --framework-axioms`,
-> and every exported `.verum-cert` carries the same dependency list.
+> appears by name and citation in `verum audit --framework-axioms` and
+> `verum audit --coord`.
 
 ## Why framework axioms exist
 
@@ -77,8 +77,9 @@ Two arguments, always in this order:
    | `diakrisis_extensions`    | Diakrisis foundational extensions                         | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
    | `diakrisis_stack_model`   | Diakrisis stack-model theorems                            | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
 
-   The stdlib provides **71 framework axioms across 11 frameworks**
-   under `core/math/frameworks/`.
+   The stdlib provides **71 framework axioms across 11 single-file frameworks**
+   under `core/math/frameworks/`, alongside multi-module framework packages
+   (`owl2_fs/`, `msfs/`, and `bounded_arithmetic/`).
    Adding a new framework is a matter of dropping a new file into
    `core/math/frameworks/` and citing it from proofs. The audit CLI
    discovers them automatically; `verum audit --framework-axioms`
@@ -163,19 +164,23 @@ Framework-axiom trusted boundary
   1
   ```
 
-## Certificate export
+## Export and certificate boundaries
 
-When you export a proof to `.verum-cert` for independent checking
-(`verum export --to {coq, lean, isabelle, dedukti, metamath}`), the
-framework-axiom dependency list is carried along in the certificate
-envelope. External tooling consuming the certificate must either:
+`verum export` currently enables only two targets: `--to typed-ir` (versioned
+typed AST) and `--to owl2-fs` (OWL 2 Functional-Style Syntax). Foreign proof
+targets (`coq`, `lean`, `dedukti`, `agda`, and `metamath`) are refused
+fail-closed with exit code `106` before writing any output, and `isabelle` is
+not a recognized CLI target. See [Proof export](./proof-export.md) for the
+exact refusal policy and admission criteria.
 
-- supply the cited framework axioms in the target system (a Coq
-  importer can re-emit them as `Axiom ...`), or
-- reject the certificate as "depends on axiom set X that the local
-  environment does not admit".
-
-Either way the dependency is surfaced, not silent.
+When exporting an OWL 2 ontology with
+`verum export --to owl2-fs --with-provenance`, the accompanying
+`<output>.provenance.json` sidecar records each declaration's
+`framework_name` and `framework_citation` as attribution metadata (not as a
+replayed proof certificate). In the minimal native certificate calculus
+(`.vproof` / `verum-native/1`), there is no framework-axiom constructor — any
+assumed premise must be stated explicitly in the closed judgment or checked
+under a separate profile.
 
 ## Stratified theorem tags
 
@@ -263,7 +268,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos()
 {
-    proof by {
+    proof {
         apply htt_6_2_2_7;
     }
 }

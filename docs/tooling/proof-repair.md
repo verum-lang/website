@@ -40,7 +40,7 @@ Each suggestion carries:
 - `applicability` — `machine_applicable` / `maybe_incorrect` /
   `has_placeholders` / `speculative`.
 - `score` — likelihood in `[0, 1]`.
-- `doc_link` — optional deep-link.
+- `doc_link` — optional symbolic reference URI (`null` when omitted).
 
 ## Subcommand
 
@@ -87,6 +87,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -105,6 +108,14 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="Placeholder doc_link URIs"}
+The `doc_link` strings emitted by `DefaultRepairEngine` (for example
+`https://docs.verum.lang/kernel/k-refine`) are symbolic rule-reference
+URIs rather than live web URLs on this site. For live documentation of
+Verum's kernel rules, see
+[Verification → Trusted kernel](/docs/verification/trusted-kernel).
+:::
 
 ## Validation contract — `verum proof-repair` {#validation-contract}
 
@@ -148,9 +159,10 @@ K-Pos rejects non-strictly-positive recursion (Berardi 1998 derives
    `has_placeholders`) — move the recursive type to a strictly-
    positive position (right of every arrow, never inside a
    function-typed argument).
-2. **Convert to `@coinductive`** (score 0.35, `speculative`) — if
+2. **Declare the type coinductive** (score 0.35, `speculative`) — if
    you want a productive (rather than well-founded) self-reference,
-   declare the type coinductive instead.
+   use the `coinductive` keyword (`type T is coinductive { ... };`)
+   instead of an inductive declaration.
 
 ### `universe`
 
@@ -164,8 +176,12 @@ K-Univ requires the source's universe to be ≤ expected.
 K-FwAx admits only `Prop`-typed framework-axiom bodies.  Anything
 else lets users postulate arbitrary computable functions.
 
-1. **Reformulate as `Prop`-valued predicate** OR
-2. **Downgrade to `@def`** if you want a definitional binding.
+1. **Reformulate as a `Prop`-valued predicate**, or
+2. **Use a regular definitional binding** (`fn`, `const`, or `type`)
+   instead of an `axiom` declaration if you want a computable
+   definition. (Note: the raw comment snippet emitted by
+   `DefaultRepairEngine` uses `@def` as shorthand prose; Verum has no
+   `@def` attribute.)
 
 ### `adjunction`
 
@@ -187,8 +203,13 @@ The inferred type and the expected type differ.
 The cited identifier doesn't resolve in the current scope.
 
 1. **Add a `mount`** (score 0.8) — `mount <module>.{name};`.
-2. **Query the suggestion engine** for near-miss alternatives via
-   `verum proof-draft --suggest`.
+2. **Query `verum proof-draft`** (score 0.5, `speculative`) for ranked
+   lemma/tactic candidates using
+   `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>`
+   (note: the raw comment snippet emitted by `DefaultRepairEngine`
+   prints a placeholder `verum proof-draft --suggest` hint, which is
+   not a valid CLI flag; see
+   [Proof drafting](/docs/tooling/proof-drafting)).
 
 ### `apply-mismatch`
 
@@ -217,8 +238,9 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-The doc-link in each suggestion opens in-browser when the user
-selects "More info" on the code-action.
+Each suggestion carries a `doc_link` field (`null` or a symbolic rule
+reference URI) alongside `snippet`, `rationale`, `applicability`, and
+`score` for IDE code-action rendering.
 
 ## Composing custom repair engines
 

@@ -143,6 +143,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// Illustrative external cogs
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -228,8 +229,12 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Context clauses
 
-- List in logical order: resources first, side-effects second,
-  measurement third.
+- List injected dependencies in logical order: data resources first,
+  logging or notification contexts second, instrumentation/metrics third.
+  (Contexts declare runtime dependency injection via `using [...]`;
+  compiler-inferred computational properties such as `Pure`, `IO`,
+  `Async`, or `Mutates` are tracked separately and never appear in
+  `using`.)
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

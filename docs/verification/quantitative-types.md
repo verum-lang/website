@@ -41,7 +41,7 @@ The canonical form is the `@quantity(...)` attribute, attached
 before a parameter:
 
 ```verum
-public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
+public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes, IoError>;
 public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
@@ -74,7 +74,7 @@ Unknown spellings (`@quantity(2)`, `@quantity(affine)`,
 | `@quantity(affine)` | rejected — `affine` is a *type-level* modifier (see §6) but not a binder quantity in Atkey QTT |
 | `@quantity` (no args) | rejected — missing required argument |
 | `@quantity(0, 1)` | rejected — exactly one argument required |
-| `@inline(0)` | inert — `from_attribute` returns `None` because the attribute name is not `quantity` |
+| `@inline(0)` | inert — `from_attribute` returns `Maybe.None` because the attribute name is not `quantity` |
 
 Every rejection path above is covered by parser-test fixtures in the
 compiler's attribute-handling test suite, so adding a new alias
@@ -88,7 +88,6 @@ companion test.
 ### 3.1 File-handle linearity (q=1)
 
 ```verum
-@quantity(1)
 public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     let bytes = read_all(f);   // f used exactly once — VALID
     bytes
@@ -200,7 +199,7 @@ quantity tracks *use count* while the refinement tracks *value
 predicate*. Both can decorate the same binder:
 
 ```verum
-public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte> { self.len() <= 4096 }) -> Bytes;
 ```
 
 The refinement check (`K-Refine` in `verum_kernel`) and the QTT usage walk
@@ -213,14 +212,14 @@ further:
 
 ```verum
 public fn debit_account(
-    @quantity(1) tx: Transaction{state == Open},
+    @quantity(1) tx: Transaction { self.state == TxState.Open },
     amount: Int,
-) -> Transaction{state == Closed};
+) -> Transaction { self.state == TxState.Closed };
 ```
 
 The linear discipline ensures the transaction is consumed *exactly
-once* (no double-spend); the refinement ensures the state is `Open`
-on entry and `Closed` on exit. Verum's combination delivers what
+once* (no double-spend); the refinement ensures the state is `TxState.Open`
+on entry and `TxState.Closed` on exit. Verum's combination delivers what
 F\* / Liquid Haskell each do separately.
 
 ### 5.3 CBGR memory safety
@@ -234,7 +233,7 @@ take both a CBGR reference and a linear value:
 public fn write_through(
     @quantity(1) handle: FileHandle,
     buf: &checked [Byte],
-) -> Result<()>;
+) -> Result<(), IoError>;
 ```
 
 ### 5.4 Context system
@@ -287,8 +286,9 @@ constrained).
 ## 7. CLI workflow
 
 ```bash
-verum check src/                     # parses @quantity(...) and runs post-inference QTT usage walk
-verum verify src/                    # runs formal verification on contracts and refinements
+verum check                          # parses @quantity(...) and runs post-inference QTT usage walk
+verum verify                         # runs formal verification on contracts and refinements in the project
+verum verify src/main.vr             # verifies a single .vr file
 verum audit --epsilon                # @enact (Actic) is independent of quantity
 ```
 

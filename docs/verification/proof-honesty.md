@@ -1,7 +1,7 @@
 ---
-title: Proof-honesty audit (`verum audit --proof-honesty`)
+title: "Proof-honesty audit"
 sidebar_position: 18
-description: "Verum documentation: Proof-honesty audit (`verum audit --proof-honesty`)."
+description: "Classify top-level axioms, theorems, lemmas and corollaries by proof-body shape with verum audit --proof-honesty."
 ---
 
 # Proof-honesty audit
@@ -134,7 +134,7 @@ assumptions and successful certificate replay. Add negative controls that
 change the conclusion, a premise or a bound variable and require rejection.
 The syntactic inventory and the certificate gate serve different purposes.
 
-## Promoting `@axiom` to `@theorem`
+## Promoting `axiom` to `theorem`
 
 1. State the original mathematical claim with its full scope and assumptions.
 2. Define the carriers and relations that give those words formal meaning.
@@ -157,7 +157,7 @@ Boolean accessors do not certify the corresponding mathematical results.
 For example, a nonnegative closure-depth field does not establish membership
 in a semantic closure class without the representation and closure proofs.
 
-## Aggregator `@theorems`
+## Aggregator `theorem` declarations
 
 Combining named results requires checking the exact types and premises of
 their applications. Resolving every dependency in an `apply` graph is useful,

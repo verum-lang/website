@@ -144,7 +144,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Error taxonomy
 
-`StorageError` implements `Display` and `Debug` (it does not implement `PartialEq` or `Eq`):
+`StorageError` implements `Display`, `Debug`, `PartialEq`, and `Eq` (structural equality across variants and payloads):
 
 | Variant | Payload | Meaning |
 | --- | --- | --- |

@@ -63,11 +63,11 @@ and unambiguous while every traversal yields plain Tier-0 `&Node<T>` and
 
 ## Step 2 — Tier 0: the managed DLL
 
-Implement the default `DllT0`:
+Implement the default `DllT0` in `src/t0.vr`:
 
 ```verum
 // src/t0.vr
-mount super.lib.*;
+mount cog.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
@@ -114,10 +114,35 @@ implement<T> DllT0<T> {
 }
 ```
 
+Wire the modules together in `src/main.vr` so the project builds and runs:
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
+fn sum(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() {
+        total += *v;
+    }
+    total
+}
+
+fn main() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(10);
+    list.push_front(20);
+    list.push_front(30);
+    print(f"len = {list.len()}, sum = {sum(&list)}");
+}
+```
+
 Run:
 
 ```bash
 $ verum run
+len = 3, sum = 60
 ```
 
 Every `&self` and every `&Node<T>` in `node_iter` is a **tier 0
@@ -155,6 +180,9 @@ analysis visible:
 
 ```verum
 // src/t1.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
     for v in list.iter() {
@@ -176,8 +204,9 @@ raw pointers (`*mut T`) and Tier-2 `&unsafe` references:
 
 ```verum
 // src/t2.vr
-mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
-mount core.mem.{Layout, cbgr_alloc};
+mount core.base.protocols.Drop;
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_read, ptr_write};
+mount core.mem.{Layout, cbgr_alloc, cbgr_dealloc};
 
 @repr(C)
 public type RawNode<T> is {
@@ -203,7 +232,7 @@ implement<T> RawDll<T> {
     }
 
     // SAFETY: called with exclusive access to `self`; no external pointers
-    //         alias `self.head`; allocated nodes are reclaimed via `cbgr_dealloc`.
+    //         alias `self.head`; allocated nodes are reclaimed in `Drop` via `cbgr_dealloc`.
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
         let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
@@ -221,6 +250,27 @@ implement<T> RawDll<T> {
         }
         self.head = new_node;
         self.len += 1;
+    }
+}
+
+implement<T> Drop for RawDll<T> {
+    fn drop(&mut self) {
+        let mut cur = self.head;
+        while !ptr_is_null(cur as *const RawNode<T>) {
+            // SAFETY: each node in the list was allocated by `cbgr_alloc` and
+            //         initialised with `ptr_write`; `RawDll` owns every node
+            //         exclusively, so reading it out runs `T`'s destructor before
+            //         freeing the backing block with `cbgr_dealloc`.
+            unsafe {
+                let node = ptr_read(cur as *const RawNode<T>);
+                let next = node.next;
+                let _ = cbgr_dealloc(cur as &unsafe Byte);
+                cur = next;
+            }
+        }
+        self.head = null_ptr_mut<RawNode<T>>();
+        self.tail = null_ptr_mut<RawNode<T>>();
+        self.len = 0;
     }
 }
 ```

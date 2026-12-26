@@ -77,8 +77,11 @@ Three files in `core/security/spiffe/`:
 | `workload_api.vr` | SPIRE Workload API client — fetches SVIDs, streams rotation updates |
 
 Plus a higher-level Weft middleware
-([`net/weft/spiffe.vr`](/docs/stdlib/net/weft/overview) — not in this
-subtree) that wraps these into an HTTP authentication layer.
+([`core.net.weft.spiffe`](/docs/stdlib/net/weft/spiffe) — not in this
+subtree) that wraps these types in `SpiffeAuthLayer<P>` and provides Ring-5
+pure-Verum cryptographic validators for both JWT-SVIDs
+(`validate_jwt_svid` / `validate_jwt_svid_at`) and X.509-SVIDs
+(`validate_x509_svid` / `validate_x509_svid_at`).
 
 ---
 
@@ -223,6 +226,40 @@ Use case — **mutual TLS with SPIFFE identity in the cert SAN**.
 The TLS handshake's client-cert is an `X509Svid`; the server
 verifies it against its `X509BundleSet`. Peer identity = SPIFFE
 URI SAN in the verified cert.
+
+#### X.509 certificate helpers for SPIFFE verification (`core.security.x509`)
+
+`X509Certificate` in `core.security.x509.certificate` (re-exported from `core.security.x509`) exposes two high-level accessors used during SPIFFE X.509-SVID validation alongside `is_ca()` and RFC 5280 §6.1 path verification:
+
+| Method | Signature | Semantics |
+| --- | --- | --- |
+| `allows_client_auth` | `public fn allows_client_auth(&self) -> Bool` | Returns `true` when the `extendedKeyUsage` extension is absent (permissive) or includes `ExtKeyUsagePurpose.ClientAuth` / `ExtKeyUsagePurpose.AnyPurpose`. |
+| `uri_sans` | `public fn uri_sans(&self) -> List<Text>` | Returns all `uniformResourceIdentifier` (`GeneralName.Uri`) Subject Alternative Names (RFC 5280 §4.2.1.6). SPIFFE X.509-SVID leaf certificates must carry exactly one URI SAN encoding a valid `SpiffeId`. |
+
+```verum
+mount core.security.x509.{parse_certificate};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn inspect_svid_leaf(leaf_der: &[Byte]) -> Result<SpiffeId, Text> {
+    let cert = match parse_certificate(leaf_der) {
+        Result.Ok(c)  => c,
+        Result.Err(e) => return Result.Err(f"bad certificate DER: {e}"),
+    };
+    if cert.is_ca() || !cert.allows_client_auth() {
+        return Result.Err("leaf certificate is not eligible for SPIFFE clientAuth");
+    }
+    let uris = cert.uri_sans();
+    if uris.len() != 1 {
+        return Result.Err("X.509-SVID leaf must contain exactly one URI SAN");
+    }
+    match SpiffeId.parse(&uris[0]) {
+        Result.Ok(id) => Result.Ok(id),
+        Result.Err(e) => Result.Err(f"invalid SPIFFE URI SAN: {e}"),
+    }
+}
+```
+
+For full trust-bundle verification — combining `allows_client_auth()`, `uri_sans()`, trust-domain binding, and RFC 5280 §6.1 `build_paths` / `validate_path` — see [`core.net.weft.spiffe`](/docs/stdlib/net/weft/spiffe).
 
 ### `JwtSvid` — token-based
 
@@ -421,10 +458,10 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), Workload
 }
 ```
 
-This is the pattern behind
-[`net/weft/spiffe.vr`](/docs/stdlib/net/weft/overview)'s `SpiffeAuthLayer`
-and `SpiffeClientTransport` — they manage the SVID stream in the
-background and hand fresh credentials to the TLS stack.
+Pair this rotation stream with a `TrustBundleProvider` implementation for
+[`core.net.weft.spiffe`](/docs/stdlib/net/weft/spiffe)'s `SpiffeAuthLayer`
+so incoming requests are verified against continuously refreshed JWT and
+X.509 trust bundles.
 
 ---
 
@@ -523,9 +560,12 @@ to start with a clock > 5 min off.
 - It doesn't manage trust-bundle distribution. Bundles come from
   the SPIRE agent (same workload-API), with bundle-federation
   handled at the server level.
-- It's not a replacement for standard TLS cert validation in
-  higher-layer code — use it as the source of material for
-  `TlsConfig`, not a separate verifier.
+- `core.security.spiffe` supplies the identity, SVID, trust-bundle, and
+  Workload API client types; cryptographic SVID verification for HTTP and
+  mTLS workloads lives in
+  [`core.net.weft.spiffe`](/docs/stdlib/net/weft/spiffe) (`validate_jwt_svid`
+  / `validate_jwt_svid_at` and `validate_x509_svid` / `validate_x509_svid_at`)
+  built on `core.security.jwt` and `core.security.x509`.
 
 ---
 
@@ -540,8 +580,10 @@ to start with a clock > 5 min off.
 
 ## Related modules
 
-- [`net.weft.spiffe`](/docs/stdlib/net/weft/spiffe) — HTTP middleware
-  that wraps these types for per-request SPIFFE auth.
+- [`core.net.weft.spiffe`](/docs/stdlib/net/weft/spiffe) — Weft HTTP
+  middleware (`SpiffeAuthLayer`) and Ring-5 pure-Verum JWT-SVID
+  (`validate_jwt_svid` / `validate_jwt_svid_at`) and X.509-SVID
+  (`validate_x509_svid` / `validate_x509_svid_at`) cryptographic validators.
 - [`core.net.tls`](/docs/stdlib/net/tls/) — consumes `X509Svid` as
   identity cert + `X509BundleSet` as trust roots.
 - [`core.security.secrets`](/docs/stdlib/security/secrets) — if you

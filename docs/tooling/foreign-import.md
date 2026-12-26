@@ -4,28 +4,30 @@ title: Foreign-system import
 description: "Verum documentation: Foreign-system import."
 ---
 
-# `verum foreign-import` — Read Coq / Lean4 / Mizar / Isabelle theorems
+# `verum foreign-import` — Read Coq / Lean 4 / Mizar / Isabelle theorems
 
-`verum foreign-import` is the **inverse of cross-format export**.
-It reads a Coq / Lean4 / Mizar / Isabelle source file and emits a
-Verum `.vr` skeleton with one `@axiom`-bodied declaration per
-imported theorem, attributed back to the original source via
-`@framework(<system>, "<source>:<line>")`.
+`verum foreign-import` reads a Coq, Lean 4, Mizar, or Isabelle source
+file and emits a Verum `.vr` declaration skeleton for each extracted
+statement, attributed back to the original source file and line via
+`@framework(<tag>, "<source>:<line>")`.
 
-The user / LLM-tactic then fills in the proof body with Verum
-tactics, or keeps the `@axiom` and treats the foreign system as the
-trust boundary.  Either way, the **citation chain is preserved**:
-`verum audit --framework-axioms` surfaces every foreign-attributed
-theorem in the corpus.
+Theorem, lemma, and corollary skeletons are emitted with a placeholder
+`proof by axiom;` body. You then translate each foreign statement
+(preserved as comments) into a Verum proposition and replace
+`proof by axiom;` with a Verum proof — or leave the declaration
+admitted and treat the foreign system as the trust boundary. Either
+way, the **citation chain is preserved**: `verum audit --framework-axioms`
+surfaces every foreign-attributed declaration in the corpus.
 
 ## Mental model
 
 A Verum corpus and a foreign corpus describe the same theorems from
-different foundational angles.  Importing makes the foreign corpus
-**reachable from Verum source**: a Lean4 `Mathlib.Algebra.Group.Basic`
-file becomes a `.vr` file with one Verum theorem skeleton per Lean
-theorem, ready to be (a) discharged with a Verum tactic, or (b)
-admitted via `@axiom` while keeping Lean as the trust boundary.
+different foundational angles. Importing makes a foreign theorem
+inventory **reachable from Verum source**: a Lean 4
+`Mathlib.Algebra.Group.Basic` file becomes a `.vr` file with one
+Verum declaration skeleton per extracted Lean theorem, ready to be
+(a) translated and discharged with a Verum proof, or (b) kept as a
+foreign-attributed admission with Lean as the explicit trust boundary.
 
 ## Subcommand
 
@@ -36,14 +38,17 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
 
 ### `--from` system tag
 
-Canonical names + aliases:
+Canonical names, accepted aliases, and emitted `@framework` tags:
 
-| Canonical | Aliases | Source extension |
-|---|---|---|
-| `coq` | `rocq` | `.v` |
-| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` |
-| `mizar` | `mml` | `.miz` |
-| `isabelle` | `isabelle/hol`, `hol` | `.thy` |
+| Canonical | Aliases | Source extension | Emitted `@framework` tag |
+|---|---|---|---|
+| `coq` | `rocq` | `.v` | `coq` |
+| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` | `lean_mathlib4` |
+| `mizar` | `mml` | `.miz` | `mizar_mml` |
+| `isabelle` | `isabelle/hol`, `hol` | `.thy` | `isabelle_hol` |
+
+Only these four systems ship a statement importer (`verum foreign-import`
+does not import Agda, Dedukti, or Metamath source files).
 
 ### `--format`
 
@@ -74,8 +79,8 @@ Axiom choice : forall {A : Type}, (exists x : A, True) -> A.
 
 $ verum foreign-import --from coq algebra.v
 // Auto-imported from coq source: algebra.v
-// 3 declaration(s) extracted.  Proof bodies admitted as
-// `@axiom`; replace with a Verum proof to discharge
+// 3 declaration(s) extracted. Translate each statement and
+// replace `proof by axiom;` with a Verum proof to discharge
 // each citation.
 
 // imported from coq: algebra.v:1
@@ -99,24 +104,36 @@ public lemma succ_pos()
 //   forall {A : Type}, (exists x : A, True) -> A
 @framework(coq, "algebra.v:7")
 public axiom choice()
-    ensures /* TODO: translate the foreign statement above */ true
-    proof by axiom;
+    ensures /* TODO: translate the foreign statement above */ true;
 ```
 
-You then translate the original Coq statements (preserved as
-comments) into Verum propositions and replace `proof by axiom`
-with a Verum tactic body.
+:::warning{title="Editing imported axiom declarations"}
+In the Verum grammar (`axiom_decl`), an `axiom` declaration terminates
+directly with `;` and does **not** take a `proof by` clause (only
+`theorem`, `lemma`, and `corollary` declarations take proof bodies).
+The current skeleton emitter appends `proof by axiom;` uniformly to
+all emitted declarations — including `public axiom` skeletons — and
+refers to `@axiom` in its generated header comment (Verum has no
+`@axiom` attribute; `axiom` is a bare declaration keyword). When
+compiling an imported file that contains `public axiom` entries,
+remove the trailing `proof by axiom;` clause so each `axiom` ends
+with `;`.
+:::
 
-### Importing a Lean4 / Mathlib file
+You then translate the original Coq statements (preserved as
+comments) into Verum propositions and replace `proof by axiom;` on
+theorems and lemmas with a Verum tactic body.
+
+### Importing a Lean 4 / Mathlib file
 
 ```bash
 $ verum foreign-import --from lean4 \
     Mathlib/Algebra/Group/Basic.lean \
     --out imports/algebra-group-basic.vr
 
-# imports/algebra-group-basic.vr now contains one `@axiom`-bodied
-# Verum declaration per Mathlib theorem, attributed back to the
-# original line numbers.
+# imports/algebra-group-basic.vr now contains one skeleton
+# Verum declaration per extracted Mathlib item, attributed via
+# @framework(lean_mathlib4, "<source>:<line>").
 ```
 
 ### JSON output for tooling
@@ -155,10 +172,12 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 
 ## Per-system extraction contract
 
-The importers extract **statements** (signature + proposition);
-proof bodies are admitted as `@axiom`.  Statement-level extraction
-populates a Verum corpus with the foreign theorem inventory; full
-proof-term translation is not yet implemented.
+The importers extract **statements** (declaration kind, name, scope
+path, source line, and verbatim foreign statement text); proof bodies
+are not translated and are emitted as `proof by axiom;` placeholders
+(with `Definition` / `def` items mapped to opaque `axiom` skeletons).
+Statement-level extraction populates a Verum corpus with the foreign
+theorem inventory; full proof-term translation is not implemented.
 
 ### Coq
 
@@ -205,28 +224,31 @@ foundation.  Combined with the auto-paper generator, your published
 artefacts cite the foreign-system source as a first-class trust
 boundary.
 
-## Bidirectional reproducibility
+## Relationship to `verum export`
 
-Together with `verum export`, this command closes the
-foundation-neutral loop:
+`verum foreign-import` is a **one-way statement-import workflow** from
+external Coq, Lean 4, Mizar, and Isabelle files into Verum `.vr`
+skeletons:
 
 ```text
-   foreign source                 Verum corpus                   foreign target
-   (Coq / Lean4 /                                                (Coq / Lean4 /
-    Mizar / Isabelle)                                             Dedukti / Metamath)
+   foreign source                 Verum corpus                    Verum native check
+   (Coq / Lean 4 /                (.vr skeleton with              (verum verify /
+    Mizar / Isabelle)              @framework attribution)         native proof replay)
        │                              │                                │
-       │  verum foreign-import        │  verum export                  │
-       └────────────────────────────► │ ─────────────────────────────► │
-                                      │
-                                      │  Verum-side proof body
-                                      │  (or kept as @axiom)
+       │  verum foreign-import        │  translate statement &         │
+       └────────────────────────────► │  replace `proof by axiom;` ──► │
 ```
 
-A theorem proved in Verum can be exported to Lean; a theorem proved
-in Lean can be imported to Verum and (re-)proved by Verum's kernel.
-Disagreement at any step is a bug somewhere in the chain — the
-**cross-system consistency check** uses the round-trip identity to
-shake out bugs in either system's kernel.
+It does **not** currently form a bidirectional round-trip loop with
+`verum export`. `verum export` enables `typed-ir` and `owl2-fs` and
+**refuses** foreign proof targets (`coq`, `lean`, `dedukti`, `agda`,
+and `metamath`) before creating output files because exact
+statement-preserving proof translation to those targets is not yet
+implemented. See
+**[Verification → proof export](/docs/verification/proof-export)**
+for the export boundaries and
+**[Native proof replay](/docs/tooling/native-proof-replay)** for
+re-checking translated proofs natively in Verum.
 
 ## CI usage
 
@@ -244,7 +266,9 @@ diff yesterday.json today.json
 ## Cross-references
 
 - **[Verification → proof export](/docs/verification/proof-export)**
-  — the inverse direction (Verum → foreign).
+  — current export boundaries (`verum export` enables `typed-ir` and
+  `owl2-fs` and refuses foreign proof targets `coq`, `lean`, `dedukti`,
+  `agda`, and `metamath` before writing).
 - **[Verification → framework axioms](/docs/verification/framework-axioms)**
   — what `@framework(...)` attribution means and how the audit
   surfaces consume it.

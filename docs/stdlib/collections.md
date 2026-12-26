@@ -1334,10 +1334,17 @@ On macOS, native compilation can also reject the slice method target for
 ### `LruCache<K, V>`
 
 Inserting an equal key replaces its value and returns the previous value.
-`get` moves the matching entry to the most recently used position.
-`peek` leaves its position unchanged. Both return an owned copy and
-require `V: Clone`. Keys require `Hash + Eq`. `remove` transfers the
-stored value to the caller, including affine values.
+`get(&mut self, key: &K) -> Maybe<V>` moves the matching entry to the most
+recently used position and returns an owned copy (requiring `V: Clone`).
+`get_mut(&mut self, @noescape key: &K) -> Maybe<&mut V>` likewise marks a
+present key as most recently used and updates `hits()` / `misses()`, but
+borrows the stored value mutably in place without requiring `V: Clone` —
+suitable for in-place updates or non-`Clone` stateful values (the `@noescape`
+key bound keeps the returned `&mut V` tied solely to `&mut self`; finish the
+borrow before mutating the cache via `insert`, `remove`, or `clear`).
+`peek` leaves the entry's position unchanged and returns an owned copy
+(`V: Clone`). Keys require `Hash + Eq`. `remove` transfers the stored value
+to the caller, including affine values.
 
 ```verum
 mount core.collections.lru.LruCache;
@@ -1346,9 +1353,12 @@ fn main() -> Int {
     let mut cache: LruCache<Int, Int> = LruCache.new(2);
     cache.insert(10, 100);
     cache.insert(20, 200);
+    if let Maybe.Some(slot) = cache.get_mut(&10) {
+        *slot += 5;
+    }
     let value = cache.get(&10).unwrap_or(-1);
     cache.insert(30, 300);
-    if value == 100 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
+    if value == 105 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
         0
     } else { 1 }
 }

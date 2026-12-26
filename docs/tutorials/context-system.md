@@ -36,7 +36,7 @@ fn order_total(order_id: Int) -> Float {
     let order = db.find_order(order_id).unwrap();
     let mut total = 0.0;
     for item in &order.items {
-        total = total + item.price * item.quantity.to_f64();
+        total = total + item.price * item.quantity.to_float();
     }
     logger.info(f"order {order_id} total = {total}");
     total
@@ -54,22 +54,45 @@ Problems:
 
 Let's fix it.
 
-## Step 1 — Identify the dependencies
+## Step 1 — Define the domain types and dependencies
 
-Declare `Logger` and `Database` as context protocols so the application can
+Start with the domain records and errors shared across the application:
+
+```verum
+// src/lib.vr
+@derive(Clone, Debug)
+public type Item is {
+    price:    Float,
+    quantity: Int,
+};
+
+@derive(Clone, Debug)
+public type Order is {
+    id:    Int,
+    items: List<Item>,
+};
+
+@derive(Debug)
+public type DbError is ConnectionLost | WriteFailed(Text);
+
+@derive(Debug)
+public type Error is OrderNotFound(Int) | Database(DbError);
+```
+
+Now declare `Logger` and `Database` as context protocols so the application can
 supply a concrete implementation of each (the equivalent form
 `context type Logger is protocol { ... };` has identical semantics). Note that
 `core.context.standard` ships general-purpose `Logger` and `Database` contexts;
 here we define domain-specific context protocols tailored to `Order` records.
 
 ```verum
-context protocol Logger {
+public context protocol Logger {
     fn info(&self, msg: Text);
     fn warn(&self, msg: Text);
     fn error(&self, msg: Text);
 }
 
-context protocol Database {
+public context protocol Database {
     fn find_order(&self, id: Int) -> Maybe<Order>;
     fn save(&self, order: &Order) -> Result<(), DbError>;
 }
@@ -82,7 +105,7 @@ checks that the supplied value implements the selected protocol.
 ## Step 2 — Declare the dependencies in the signature
 
 ```verum
-fn order_total(order_id: Int) -> Result<Float, Error>
+public fn order_total(order_id: Int) -> Result<Float, Error>
     using [Database, Logger]
 {
     Logger.info(f"computing total for order {order_id}");
@@ -90,7 +113,7 @@ fn order_total(order_id: Int) -> Result<Float, Error>
         .ok_or(Error.OrderNotFound(order_id))?;
     let mut total = 0.0;
     for item in &order.items {
-        total = total + item.price * item.quantity.to_f64();
+        total = total + item.price * item.quantity.to_float();
     }
     Logger.info(f"order {order_id} total = {total}");
     Result.Ok(total)
@@ -110,7 +133,7 @@ through `Shared.get()`.
 mount core.base.memory.Shared;
 mount core.sync.mutex.Mutex;
 
-type ConsoleLogger is { prefix: Text };
+public type ConsoleLogger is { prefix: Text };
 
 implement Logger for ConsoleLogger {
     fn info(&self, msg: Text) {
@@ -124,12 +147,12 @@ implement Logger for ConsoleLogger {
     }
 }
 
-type MemoryDatabase is {
+public type MemoryDatabase is {
     orders: Shared<Mutex<Map<Int, Order>>>,
 };
 
 implement MemoryDatabase {
-    fn seeded_with(orders: List<Order>) -> MemoryDatabase {
+    public fn seeded_with(orders: List<Order>) -> MemoryDatabase {
         let mut map: Map<Int, Order> = Map.new();
         for order in orders {
             map.insert(order.id, order);
@@ -174,7 +197,7 @@ fn main() {
             Database = db {
         match order_total(42) {
             Result.Ok(total) => print(f"total: {total}"),
-            Result.Err(e)    => print(f"error: {e}"),
+            Result.Err(e)    => print(f"error: {e:?}"),
         }
     }
 }
@@ -271,17 +294,32 @@ appear in `using`.
 Opt-in features via compile-time flags:
 
 ```verum
+type Data  is { key: Text };
+type Value is { body: Text };
+
+context protocol QueryStore {
+    fn query(&self, x: &Data) -> Value;
+}
+
+context protocol Cache {
+    fn get(&self, key: &Text) -> Maybe<Value>;
+}
+
+context protocol Metrics {
+    fn increment(&self, name: &Text);
+}
+
 fn fast_path(x: &Data) -> Value
-    using [Database,
+    using [QueryStore,
            Cache if cfg.cache,
            Metrics if cfg.metrics]
 {
     if cfg.cache {
-        if let Maybe.Some(v) = Cache.get(x.key) { return v; }
+        if let Maybe.Some(v) = Cache.get(&x.key) { return v; }
     }
-    let result = Database.query(x);
+    let result = QueryStore.query(x);
     if cfg.metrics {
-        Metrics.increment("db_hits");
+        Metrics.increment(&"db_hits");
     }
     result
 }

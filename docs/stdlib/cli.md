@@ -376,7 +376,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 | Type | Fields / Variants | Notes |
 | --- | --- | --- |
 | `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` or `verum`), `requires_cogs: List<Text>` (`requires-cogs` or `dependencies`), `extras: Map<Text, Text>`; constructor `Frontmatter.empty()` | Flat key/value and string-array subset (not a general TOML parser) |
-| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; method `to_text(&self) -> Text` | Returned on missing markers, malformed lines, or duplicate keys |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; method `to_text(&self) -> Text` | Implements `Display`, `Debug`, `PartialEq`, and `Eq`; returned on missing markers, malformed lines, or duplicate keys |
 
 ## Interactive REPL host (`core.cli.repl`)
 

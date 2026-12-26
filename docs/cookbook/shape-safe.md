@@ -29,12 +29,12 @@ mount core.math.linalg.{StaticVector, StaticMatrix};
 // type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-You can also define a custom const-generic alias when you want a compact
-domain type:
+You can also define a custom meta-parameterised alias when you want a
+compact domain type:
 
 ```verum
 /// M x N matrix of T, shape known at compile time.
-type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+type Matrix2D<M: meta USize{M > 0}, N: meta USize{N > 0}, T> is StaticMatrix<T, M, N>;
 ```
 
 ### Construction
@@ -63,7 +63,11 @@ number of rows or columns is a type error before any code runs.
 mount core.math.linalg.{StaticMatrix};
 
 /// Matrix multiply: (M x K) x (K x N) -> (M x N)
-fn matmul_static<const M: Int, const K: Int, const N: Int>(
+fn matmul_static<
+    M: meta USize{M > 0},
+    K: meta USize{K > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M, K>,
     b: &StaticMatrix<Float, K, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -89,17 +93,16 @@ needed to rule out mismatched inner dimensions.
 
 ### Refinement on shape dimensions
 
-Attach a refinement predicate to the dimension parameter when an operation
-only makes sense for non-empty or square shapes:
+Attach a refinement predicate to the `meta USize` dimension parameter
+when an operation only makes sense for non-empty or square shapes:
 
 ```verum
 mount core.math.linalg.{StaticMatrix};
 
 /// Square matrix of strictly positive size N.
-type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
-    where N > 0;
+type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 
-fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
         sum += m.data[i][i];
@@ -114,7 +117,7 @@ fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
 mount core.math.linalg.{StaticMatrix, StaticVector};
 
 /// Add a length-N row vector to every row of an M x N matrix.
-fn add_row_bias<const M: Int, const N: Int>(
+fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     a: &StaticMatrix<Float, M, N>,
     bias: &StaticVector<Float, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -128,8 +131,8 @@ fn add_row_bias<const M: Int, const N: Int>(
 }
 ```
 
-Because both parameters share `const N: Int`, a bias vector whose length does
-not match the matrix column count is rejected at compile time.
+Because both parameters share `N: meta USize{N > 0}`, a bias vector whose
+length does not match the matrix column count is rejected at compile time.
 
 ### Concatenation with type-level arithmetic
 
@@ -137,7 +140,11 @@ not match the matrix column count is rejected at compile time.
 mount core.math.linalg.{StaticMatrix};
 
 /// Stack two matrices row-wise: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
+fn vstack<
+    M1: meta USize{M1 > 0},
+    M2: meta USize{M2 > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M1, N>,
     b: &StaticMatrix<Float, M2, N>,
 ) -> StaticMatrix<Float, M1 + M2, N> {
@@ -159,7 +166,7 @@ count at monomorphisation.
 
 ```verum
 /// Return a zero vector of compile-time length N.
-fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+fn zeros_vec<N: meta USize>() -> [Float; N] {
     [0.0; N]
 }
 
@@ -175,6 +182,7 @@ operations such as `matmul`, `add` (with NumPy-style broadcasting), `expand`,
 happen at runtime:
 
 ```verum
+mount core.base.result.Error;
 mount core.math.tensor.{DynTensor, matmul, add, cat};
 
 /// Checked matrix multiply over runtime-shaped 2D tensors.
@@ -199,8 +207,9 @@ fn combine_dyn(
 }
 ```
 
-Construct a `DynTensor<Float>` from flat data with `DynTensor.from_slice(data, shape)`
-(requiring `using [ComputeDevice]`) or `DynTensor.zeros(shape)`.
+Construct a `DynTensor<Float>` from flat data with
+`DynTensor.from_slice(data, shape)` or allocate a zero-filled tensor with
+`DynTensor.zeros(shape)` — both constructors require `using [ComputeDevice]`.
 
 ### Common patterns
 

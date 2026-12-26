@@ -1254,7 +1254,7 @@ fn main() {
 }
 ```
 
-A recursive call or another caller trying to update the same cell receives `Result.Err(InterruptCellError.Busy)` immediately. If the callback unwinds, the guard releases the cell and subsequent access returns `InterruptCellError.Poisoned`. A caller with exclusive access to the cell can use `get_mut()` to obtain `Result<&mut T, InterruptCellError>`.
+A recursive call or another caller trying to update the same cell receives `Result.Err(InterruptCellError.Busy)` immediately. If the callback unwinds, the guard releases the cell and subsequent access returns `InterruptCellError.Poisoned`. A caller with exclusive access to the cell can use `get_mut()` to obtain `Result<&mut T, InterruptCellError>`. `InterruptCellError` implements `Display`, `Debug`, `PartialEq`, and `Eq`.
 
 `with_disabled` applies the same update inside a `CriticalSection`. Its guard saves and restores the local interrupt mask on targets that implement hardware interrupt masking. In a hosted process, the operating system controls that mask and the cell's lock serializes updates.
 
@@ -1352,6 +1352,8 @@ public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> //
 The Windows standard streams resolve `FileDesc.STDIN`, `FileDesc.STDOUT`, and `FileDesc.STDERR` with `GetStdHandle`. Other file descriptors carry their existing Win32 handles. Synchronous reads and writes pass a byte buffer to `ReadFile` or `WriteFile` and report the byte count that Windows supplies. A read that encounters end of file or a broken pipe returns zero bytes.
 
 `core.sys.windows.kernel32` imports `GetStdHandle`, `GetLastError`, `ReadFile`, and `WriteFile` from `kernel32.dll` with the system calling convention. It also declares file and virtual-memory APIs such as `CreateFileW`, `VirtualAlloc`, and `VirtualFree`. Native file APIs such as `NtCreateFile` are declared in `core.sys.windows.ntdll`. The Windows I/O completion port driver is available as `core.sys.windows.IocpDriver`.
+
+Winsock2 networking (`core.sys.windows.winsock2`, backed by `ws2_32.dll`) is re-exported from `core.sys.windows`. While connection, addressing, and datagram helpers use POSIX-compatible aliases (`socket`, `connect`, `bind`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`, `recvfrom`, `shutdown`, `getsockname`, `getpeername`), socket I/O and teardown are exposed solely under their explicit `winsock_read`, `winsock_write`, and `winsock_close` names — `core.sys.windows` intentionally omits bare `read`, `write`, and `close` aliases to avoid shadowing file/handle operations across modules.
 
 ---
 

@@ -89,11 +89,14 @@ code.
 
 ### `@verify(certified)` — portfolio plus orthogonal cross-validation
 
-Runs `thorough` and additionally re-checks the resulting proof
-with an orthogonal technique. Disagreement is a hard build
-error. The resulting proof term is embedded in the VBC archive
-as an exportable certificate (Coq / Lean / Dedukti / Metamath).
-Timeout multiplier: 3×.
+Runs `thorough` and additionally re-checks the resulting obligation
+with an orthogonal technique (`solve_cross_validate`). Disagreement is
+a hard build error. Closed native proof terms are checked through
+`verum check-proof` (`.vproof` / `verum-native/1`). Note that
+`verum export` supports `typed-ir` and `owl2-fs` and refuses external
+proof-assistant formats (Lean, Coq, Agda, Dedukti, Metamath) with exit
+code `106` before writing any output — see
+[Proof export](./proof-export.md). Timeout multiplier: 3×.
 
 ### `@verify(synthesize)` — synthesis
 
@@ -101,12 +104,11 @@ Treats the obligation as a *synthesis problem* — given a
 specification, the verifier should generate a term that
 satisfies it rather than check a provided one. The router
 dispatches to a backend whose capability profile covers the
-synthesis surface. The obligation must carry at least one
-`synth-fun` declaration (via `@synth_fun` or explicit
-`SyGuSProblem` construction); synthesis requests without a
-target function signature are rejected with a clear error
+synthesis surface. The obligation must carry an explicit
+`SyGuSProblem` synthesis target specification; synthesis requests
+without a target function signature are rejected with a clear error
 rather than silently routed through satisfiability. Used for
-invariant generation, hole filling, and tactic writing.
+invariant generation, hole filling, and tactic search.
 Timeout multiplier: 5×.
 
 ## Classification
@@ -127,14 +129,18 @@ AST:
 4. Look up `(theory-set, preference) → backend profile` in the
    capability table.
 
-Stats on the final routing decisions are emitted at
-`--report smt`:
+Inspect aggregate routing decisions and per-theory statistics with
+`verum smt-stats` (or `verum smt-stats --json`):
 
-```
-profile                obligations   avg-ms   p95-ms   cache-hit
-arith-core                   3,281      12       48     88.2%
-strings + nlra                  502     34      120     76.1%
-portfolio                        47     56      210     50.0%
+```text
+  Strategy dispatch
+    Single-engine routing:     3783  ( 98.8%)
+    Parallel (thorough):         47  (  1.2%)
+    Cross-validated:              0  (  0.0%)
+
+  Per-theory breakdown
+    LIA        3281 goals,  100.0% solved,    12.00 ms avg
+    String      502 goals,   98.4% solved,    34.00 ms avg
 ```
 
 ## Fallback
@@ -142,8 +148,7 @@ portfolio                        47     56      210     50.0%
 Verum treats secondary backends not as a "second choice" but as
 a **complementary decision-procedure portfolio**. Different
 backends have disjoint strengths: when one returns `unknown` on
-an obligation, another has a substantial chance of deciding it
-(measured across the stdlib verification suite), and vice
+an obligation, another frequently decides it, and vice
 versa. The fallback is automatic and transparent — users never
 select backends manually.
 
@@ -162,16 +167,14 @@ the primary backend first. On `Unknown`, the fallback
 re-submits the *same obligation* to a complementary backend
 with a different decision procedure. Results:
 
-- `Unsat` from any backend → goal is valid; the proof term
-  records which backend decided it.
+- `Unsat` from any backend → goal is valid; the proof record
+  notes which backend profile decided it.
 - `Sat` → counterexample, reject.
 - All `Unknown` → `SmtTimeout`, falls through to the next
   tactic or reports as unproved.
 
-Certificate consumers (`verum audit --framework-axioms`,
-LCF replay, Coq/Lean export) see the backend tag on every
-`SmtProof` term so they know which decision procedure's
-soundness they're relying on.
+Telemetry and envelope metadata retain the deciding backend tag so
+auditors know which decision procedure discharged an obligation.
 
 ### Fallback triggers
 
@@ -246,42 +249,44 @@ submitted as feedback.
 
 ## The router, the kernel, and the TCB
 
-The capability router picks *which* backend to dispatch to; it
-does not decide *whether* to trust the result. Every SMT
-success produces an `SmtCertificate` — a backend-neutral proof
-trace normalised by the proof-extraction layer. The kernel's
-`replay_smt_cert` reconstructs a `CoreTerm` witness from the
-certificate, and that reconstruction runs inside the trusted
-kernel.
+The capability router picks *which* backend to dispatch to; it does
+not admit a solver result into the minimal proof kernel. An
+`SmtCertificate` envelope carries opaque solver trace bytes, a backend
+tag, a rule tag, and an obligation hash. Inside `verum_kernel`,
+`replay_smt_cert` validates those envelope fields (schema version,
+known backend, non-empty trace, rule tag, and obligation hash) and
+then unconditionally returns `Err(KernelError.UnsupportedSmtCertificate)`
+— SMT solver traces are **not** independently reconstructed or trusted
+by the proof kernel.
 
-This is why every backend the router dispatches to lives
-**outside** Verum's trusted computing base. A bug in a routed
-backend that produced a spurious `unsat` fails the kernel's
-replay; it cannot accept a false theorem. See
+Consequently, SMT-discharged obligations retain trust in the routed
+solver backend and `verum_smt::translate` translation layer (cross-
+validation under `@verify(reliable)` / `@verify(certified)` mitigates
+single-solver defects by requiring independent agreement, rather than
+replaying solver steps in the kernel). Independent kernel admission
+applies to closed native proof terms (`.vproof` / `verum-native/1`)
+checked by `verum check-proof` and `verum_proof`. See
 **[Architecture → trusted kernel](/docs/architecture/trusted-kernel)**
-for the full structural guarantee.
+for the full trust-boundary accounting.
 
 ## The `SolverChoice` decision surface
 
-The router's verdict is a typed `SolverChoice` value. Variants
-cover every dispatch outcome:
+Internally, `verum_smt::capability_router::SolverChoice` classifies
+every dispatch outcome into four routing categories:
 
-| Variant | When the router picks it |
-|---------|--------------------------|
-| `Primary { confidence, reason }` | the obligation matches a profile a single primary backend handles efficiently (e.g. LIA, bitvectors, arrays, MaxSMT, interpolation) |
-| `Complementary { confidence, reason }` | strings, FMF, synthesis, abductive reasoning, nonlinear-with-quantifiers — profiles where a complementary backend is preferred |
-| `Portfolio { timeout_ms, tie_breaker }` | both backends launched in parallel, first `unsat` wins; `tie_breaker` orders simultaneous returns |
-| `CrossValidate { strictness, ... }` | `@verify(reliable)` and `@verify(certified)` — both backends must independently agree, `strictness` controls how strict |
+| Category | When the router picks it |
+|---|---|
+| Single primary backend (`confidence`, `reason`) | The obligation matches a profile the primary backend handles efficiently (LIA, bitvectors, arrays, MaxSMT, interpolation). |
+| Single complementary backend (`confidence`, `reason`) | Strings, sequences, finite model finding, synthesis, abductive reasoning, or nonlinear-with-quantifiers where the complementary backend is preferred. |
+| `Portfolio { timeout_ms, tie_breaker }` | Both backends run in parallel and the first definitive answer wins; `tie_breaker` (`TieBreaker`) orders simultaneous returns. |
+| `CrossValidate { strictness, timeout_ms }` | `@verify(reliable)` and `@verify(certified)` — both backends must independently agree according to `CrossValidationStrictness` (`ResultOnly`, `WithModel`, or `WithProof`). |
 
-The `confidence` field is a `[0.0, 1.0]` scalar surfaced in
-`verum smt-stats --explain` so users can see why the router
-made the call. `reason` is a free-form human-readable
-explanation that ships into the audit chronicle.
-
-`TieBreaker` and `CrossValidationStrictness` are enumerated in
-the `--explain` output; the audit gate
-`verum smt-stats --routing-protocol` enumerates dispatch
-counts per `SolverChoice` variant.
+The `confidence` (`[0.0, 1.0]`) and `reason` fields are recorded on
+the internal `SolverChoice` struct for routing diagnostics and logging.
+On the CLI, aggregate routing counts (single-engine, parallel
+portfolio, cross-validated) and per-theory statistics are inspected
+with `verum smt-stats` and `verum smt-stats --json` (and cleared with
+`verum smt-stats --reset`).
 
 ## Specialised backends beyond the general-purpose pool
 
@@ -348,5 +353,5 @@ hard-depending on a specific external solver.
 - **[Architecture → SMT integration](/docs/architecture/smt-integration)**
   — the compiler's internal handling of obligations.
 - **[Architecture → trusted kernel](/docs/architecture/trusted-kernel)**
-  — how `SmtCertificate` replay keeps every SMT backend outside
-  the TCB.
+  — trust boundaries separating native proof-term checking from SMT
+  envelope validation (`Err(KernelError.UnsupportedSmtCertificate)`).

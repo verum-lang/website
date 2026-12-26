@@ -130,12 +130,15 @@ This means:
 - A misconfigured automation (`auto` returning a wrong term) is
   caught at the boundary, not after the proof is committed.
 
-The kernel is small (a fixed set of inference rules — 18 in
-Verum's V0 surface).  Everything you read about in this page is
-**outside** the kernel: tactics, combinators, simplifiers, proof
-search.  The kernel doesn't care which tactic produced a term; it
-only checks that the term is well-formed.  This separation is what
-makes Verum's trust boundary tight.
+The kernel is small (a fixed set of inference rules — 17 typing and
+conversion rules in the portable native `proof_checker`, 25 audited
+rules surfaced by `verum audit --kernel-rules`, and 38 typed variants
+in `verum_kernel::proof_tree::KernelRule`; see
+**[Trusted kernel](/docs/verification/trusted-kernel)**). Everything
+you read about in this page is **outside** the kernel: tactics,
+combinators, simplifiers, proof search. The kernel doesn't care which
+tactic produced a term; it only checks that the term is well-formed.
+This separation is what makes Verum's trust boundary tight.
 
 ---
 
@@ -269,8 +272,8 @@ Always-failing tactic.  Identity element for `orelse`: `fail || t
 chains where falling through to "do nothing" would be a bug:
 
 ```verum
-first { specialised_tactic | fail }
-//      ^^^^^^^^^^^^^^^^^^   ^^^^
+first { specialised_tactic; fail }
+//      ^^^^^^^^^^^^^^^^^^  ^^^^
 //      MUST close the goal; no fallback.
 ```
 
@@ -307,8 +310,10 @@ First-success choice over a list.  Equivalent to nested `orelse`
 but reads better at three+ alternatives.  Singleton form
 collapses: `first_of([t]) ≡ t`.
 
-```text
-first { refl | assumption | auto | smt }
+```verum
+first { refl; assumption; auto; smt }
+// Also accepts the list form with commas:
+first [ refl, assumption, auto, smt ]
 ```
 
 ### Control
@@ -600,23 +605,26 @@ generator and the proof simplifier.
 
 ## Standard-library mount tree
 
-The Verum standard library ships seven topic-specific modules
-under `core.proof.tactics`.  Each module exports `tactic`
+The Verum standard library ships eight topic-specific modules
+under `core.proof.tactics`. Each module exports `tactic`
 declarations that wrap the canonical combinators in
 domain-specific names:
 
 ```verum
 mount core.proof.tactics.basic;        // refl, assumption, trivial, exact, by_axiom
-mount core.proof.tactics.arithmetic;   // ring, omega, linarith, nlinarith, field, norm_num
-mount core.proof.tactics.logical;      // intro, split, left, right, witness, auto, smt, blast
-mount core.proof.tactics.structural;   // induction, destruct, case_analysis, cases
-mount core.proof.tactics.rewrite;      // rewrite, simp, unfold, fold, change
+mount core.proof.tactics.arithmetic;   // omega, linarith, nlinarith, ring, field, norm_num
+mount core.proof.tactics.logical;      // intro, intro_as, split, left, right, witness,
+                                       // auto, smt, blast, by_contradiction
+mount core.proof.tactics.structural;   // induction, destruct, destruct_as, case, cases,
+                                       // induction_on
+mount core.proof.tactics.rewrite;      // simp, simp_with, rewrite, rewrite_reverse,
+                                       // unfold, fold, change, symm, trans, congr
 mount core.proof.tactics.combinators;  // skip, fail, seq, orelse, repeat_n,
                                        // repeat_until_done, first_of, all_goals,
                                        // focus, try_tactic, solve, case_focus,
                                        // per_goal_split
 mount core.proof.tactics.forward;      // have, apply_with
-mount core.proof.tactics.meta;         // quote, unquote, goal_intro
+mount core.proof.tactics.meta;         // quote, unquote, goal_intro, hypotheses_intro
 ```
 
 A glob mount brings the whole library into scope:
@@ -640,7 +648,7 @@ the catalogue:
 ```verum
 // Domain-specific shortcut: try ring, then linarith, then auto.
 tactic algebra_try() {
-    first { ring | linarith | auto }
+    first { ring; linarith; auto }
 }
 
 // Solve-or-fail variant of auto.

@@ -305,13 +305,14 @@ async fn resolve_many(hosts: &List<Text>, concurrency: Int) -> Map<Text, List<Ip
             let out_ref = out.clone();
             let host_owned = host.clone();
             spawn {
-                let _permit = sem_ref.acquire().await;
-                let ips = match lookup_host_async(&host_owned).await {
-                    Result.Ok(found) => found,
-                    Result.Err(_) => List.new(),
-                };
-                let mut guard = out_ref.lock().unwrap();
-                guard.insert(host_owned, ips);
+                if let Result.Ok(_permit) = sem_ref.acquire().await {
+                    let ips = match lookup_host_async(&host_owned).await {
+                        Result.Ok(found) => found,
+                        Result.Err(_) => List.new(),
+                    };
+                    let mut guard = out_ref.lock().unwrap();
+                    guard.insert(host_owned, ips);
+                }
             };
         }
     }
