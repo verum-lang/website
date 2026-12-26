@@ -1,10 +1,11 @@
 ---
 title: "core.protobuf — Protocol Buffers ワイヤフォーマットコーデック"
 description: "varint、ZigZag、固定長、および有界の長さ区切りプリミティブを備えた、低レベル Protocol Buffers ワイヤフォーマットエンコーダとストリーミング ProtobufCursor デコーダ。"
-status: regression-only
+status: partial
+status_detail: "core-tests/protobuf/wire はインタープリタ下で stable であり、core-tests/protobuf/error は regression-only カバレッジを持ちます。完全なネイティブ AOT パリティは引き続き追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "3850675744460df0"
+canonicalSha256: "b3155e8dbd519248"
 slug: "/ja/docs/stdlib/protobuf"
 ---
 

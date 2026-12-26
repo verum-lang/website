@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentazione di Verum: Verum.toml."
 locale: "it"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c75b162bbdf55100"
+canonicalSha256: "ec8d717f8e912e03"
 slug: "/it/docs/reference/verum-toml"
 ---
 
@@ -243,9 +243,8 @@ strategia.
 ```toml
 [verify]
 # Comportamento di base
-default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
-                                          # proof | thorough | reliable | certified |
-                                          # coherent_static | coherent_runtime | coherent | synthesize
+default_strategy      = "formal"          # runtime | static | fast | formal |
+                                          # proof | thorough | reliable | certified | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # scrive .verum/state/smt-stats.json
 persist_stats         = true

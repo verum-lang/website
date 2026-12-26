@@ -1,10 +1,11 @@
 ---
 title: "core.compress — códecs de compresión"
 description: "Códecs en Verum puro para Gzip, DEFLATE sin procesar, zlib, Brotli, Zstd (con diccionarios) y LZ4 con decodificación acotada, protección contra bombas de descompresión y despacho de algoritmos en tiempo de ejecución."
-status: regression-only
+status: partial
+status_detail: "Las pruebas de conformidad del intérprete pasan para mod_gzip, mod_lz4, mod_brotli y mod_zstd (stable) y cubren la superficie de despacho de nivel superior Algorithm y CompressError en core-tests/compress/mod (regression-only); la paridad nativa AOT completa sigue bajo seguimiento."
 locale: "es"
 canonicalId: "stdlib/compress"
-canonicalSha256: "1b97a9dd87e413c7"
+canonicalSha256: "6078448ab7bcf297"
 slug: "/es/docs/stdlib/compress"
 ---
 

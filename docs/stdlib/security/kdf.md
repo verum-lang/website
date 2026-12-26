@@ -291,7 +291,7 @@ throughput.
 TLS 1.3 defines a layer on top of HKDF-Expand with a specific
 `info` encoding:
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

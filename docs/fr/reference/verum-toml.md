@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentation Verum : Verum.toml."
 locale: "fr"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c75b162bbdf55100"
+canonicalSha256: "ec8d717f8e912e03"
 slug: "/fr/docs/reference/verum-toml"
 ---
 
@@ -181,9 +181,8 @@ Voir [Vérification graduelle](/fr/docs/verification/gradual-verification) pour 
 ```toml
 [verify]
 # Comportement de base
-default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
-                                          # proof | thorough | reliable | certified |
-                                          # coherent_static | coherent_runtime | coherent | synthesize
+default_strategy      = "formal"          # runtime | static | fast | formal |
+                                          # proof | thorough | reliable | certified | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # écrit .verum/state/smt-stats.json
 persist_stats         = true

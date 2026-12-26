@@ -4,7 +4,7 @@ title: Crate 地图
 description: "Verum 文档：Crate 地图。"
 locale: "zh"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "7711ae75592d62ee"
+canonicalSha256: "8614fb3271c51989"
 slug: "/zh/docs/architecture/crate-map"
 ---
 
@@ -67,7 +67,7 @@ Verum 编译器工作区中的每一个 crate——根 `Cargo.toml` 中声明的
 | `verum_lsp`         | 语言服务器协议实现（LSP 3.17）：补全、诊断、悬停提示、代码操作、语义标记、精化验证、穷尽性提示、CBGR 提示、内联值、类型层次结构、工作区索引、脚本模式解析。 | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | 调试适配器协议（DAP）服务器。 | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Verum Studio 宿主、项目分析、受审查的 Agent 操作、进程外源码证明集成以及浏览器工作区 UI。 | `src/`, `ui/` |
-| `verum_cli`         | 命令行前端（二进制程序 `verum`）。容纳所有子命令：`build`、`run`、`test`、`check`、`lint`、`fmt`、`lsp`、`dap`、`studio`、`repl`、`bench`、`audit`、`audit_gate`、`cache`、`cog_*`、`cubical`、`doc`、`doctor`、`explain`、`export`、`extract`、`fuzz`、`import`、`init`、`lex_mask`、`lint_*`、`llm_tactic`、`owl2`、`proof_*`、`property`、`publish`、`search`、`smt_check` 等。 | `main.rs`, `commands/` |
+| `verum_cli`         | 命令行前端（二进制程序 `verum`）。容纳所有子命令：`build`、`run`、`test`、`check`、`lint`、`fmt`、`lsp`、`dap`、`studio`、`repl`、`bench`、`analyze`、`audit`、`cache`、`cog-registry`、`doc`、`doctor`、`explain`、`init`、`llm-tactic`、`package`（`publish`/`search`）、`proof-draft`、`proof-repair`、`proof-repl`、`stdlib`、`verify`、`watch` 等。 | `main.rs`, `commands/` |
 | `verum_integration_tests` | 跨工作区的端到端集成测试套件。 | `lib.rs` |
 | `verum_test_support` | 测试套件所基于的共享辅助工具，使夹具（fixtures）与计时测试框架只需编写一次而非按 crate 重复编写。 | `lib.rs` |
 

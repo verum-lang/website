@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF 和 PBKDF2 位于 Ring 1.5（字节原语层）；Argon2id 位于 Ring 5（领域层）。三者均为纯 Verum 实现，core-tests/security/kdf/* 下对应的测试套件在一致性清单中仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/zh/docs/stdlib/security/kdf"
 ---
 
@@ -250,7 +250,7 @@ OKM  = T(1) || T(2) || ... || T(N), truncated to L bytes
 
 TLS 1.3 在 HKDF-Expand 之上定义了一层特定的 `info` 编码：
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

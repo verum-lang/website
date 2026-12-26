@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum belgelendirmesi: CBGR."
 locale: "tr"
 canonicalId: "language/cbgr"
-canonicalSha256: "ddaa91b5cbf15823"
+canonicalSha256: "7cc13f7a1ebb9248"
 slug: "/tr/docs/language/cbgr"
 ---
 
@@ -77,14 +77,35 @@ yerleşimi için bkz.
 
 ## Denetim {#the-check}
 
-```
-fn deref(r: ThinRef<T>) -> &T {
-    let hdr = header_of(r.pointer);
-    if hdr.generation != r.generation {
-        panic_use_after_free();
-    }
-    unsafe { &*r.pointer }
+Kullanıcı kodunda, olağan `&T` ve `&mut T` referansları CBGR doğrulamasını
+otomatik olarak taşır; `&checked T` ise kaçış analizi güvenliği
+kanıtladığında çalışma zamanı denetimlerini eler:
+
+```verum
+fn read_point(p: &Int) -> Int {
+    *p
 }
+
+fn add_checked(a: &checked Int, b: &checked Int) -> Int {
+    *a + *b
+}
+
+fn main() {
+    let x = Heap.new(40);
+    let y = 2;
+    assert_eq(read_point(&*x) + add_checked(&checked y, &checked 0), 42);
+}
+```
+
+Kavramsal olarak her Katman 0 referans çözme işlemi bir nesil ve dönem
+denetimi gerçekleştirir:
+
+```text
+deref(r: ThinRef<T>) -> &T:
+    hdr = allocation_header(r.pointer)
+    if hdr.generation != r.generation || hdr.epoch != r.epoch:
+        panic("use after free / expired reference")
+    return &*r.pointer
 ```
 
 Üç yükleme, bir karşılaştırma, bir koşullu dallanma — Katman 0 doğrulamasını
@@ -125,10 +146,11 @@ mekanizmalarıdır — ve Verum ikisini de kullanır.
 
 Nesiller 32 bittir. Nanosaniye başına nesne başına bir tahsiste taşma ~4,3
 saniye sürer. Eski referanslar hâlâ işaret ederken bir neslin yeniden
-kullanılmasını önlemek için ayırıcı **dönemler** (epochs) kullanır: iş
-parçacığı yerel bir dönem sayacı periyodik olarak ilerler ve referanslar dönem
-sınırları boyunca geçersiz kılınır. Bu çalışma zamanı tarafından otomatik olarak
-ele alınır.
+kullanılmasını önlemek için ayırıcı **dönemler** (epochs) kullanır: 32 bitlik
+bir nesil taştığında, atomik bir CAS 16 bitlik dönemi ilerletir ve nesli
+sıfırlar (dönemler periyodik bir arka plan saatinde değil, taşma anında açıkça
+ilerler), böylece önceki dönemlerle damgalanmış referanslar geçersiz kılınır.
+Bu çalışma zamanı tarafından otomatik olarak ele alınır.
 
 ## Yetki bitleri {#capability-bits}
 
@@ -187,9 +209,10 @@ Kanıt derleme çıktılarında tanıklanır; hangi referansların terfi ettiği
 
 ```bash
 $ verum analyze --escape ./src/main.vr
-function     total   tier0   tier1   tier2   promoted
-process        42       3      39       0          39/42 (92.9%)
-tight_loop      8       0       8       0           8/8  (100%)
+CBGR Escape Analysis Report
+  Functions analyzed: 12
+  Tier 1 (0ns):       47 references promoted (94.0%)
+  Tier 0 (~1.5ns):     3 references retained (6.0%)
 ```
 
 Veya `verum analyze --all` ile tam analiz paketini dökün. İdyomatik kodda
@@ -206,19 +229,21 @@ daraltılırlar. GPU çekirdeklerinde CBGR tasarım gereği devre dışıdır
 
 ## Performans değerleri {#performance-numbers}
 
-Modern 64 bit donanımda temsili maliyet profili (LTO ile release derlemesi):
+Katman 0 CBGR doğrulaması için Verum'un mimari tasarım bütçesi denetim başına
+`< 15 ns` değerindedir. `crates/verum_cbgr/benches/production_targets.rs`
+içindeki Criterion mikro ölçütleri sıcak yol doğrulama yordamlarını bu
+bütçenin oldukça altında ölçer:
 
-| İşlem | Döngü | Nanosaniye |
-|-----------|--------|-------------|
-| Denetimsiz işaretçi çözme | 2 | 0.5 |
-| `&checked T` çözme | 2 | 0.5 |
-| `&T` CBGR denetimi + çözme | 55 | 13.8 |
-| `&T` denetimi + başlıkta önbellek ıskalaması | 220 | 55 |
-| Serbest bırakma + nesil artırma | 80 | 20 |
+| İşlem | Ölçülen / hedef | Notlar |
+|-----------|-------------------|-------|
+| `&checked T` / `&unsafe T` çözme | `0 ns` denetim ek yükü | Derleme zamanında doğrulandı veya el ile kanıt; CBGR başlık yüklemesi yok |
+| `&T` geçerli CBGR denetimi | `~1.6 ns` (hedef `< 15 ns`) | Sıcak başlık üzerinde nesil + dönem doğrulaması |
+| `&T` geçersiz CBGR denetimi | `~1.2 ns` | Nesil uyuşmazlığında hızlı yol reddi |
+| `&T` 100 denetimlik yığın | `~1.25 ns` / denetim | Amorti edilmiş sıcak önbellek başlık doğrulaması |
 
-"Önbellek ıskalaması" satırı en kötü durumdur — başlık nesneyle bir önbellek
-satırını paylaşacak şekilde tasarlanmıştır, bu nedenle tipik erişim
-kalıplarında zaten sıcaktır.
+Hedef donanımınızda `cargo bench -p verum_cbgr --bench production_targets`
+ile yeniden ölçüm yapın. Başlık tahsisatın bitişiğine yerleştirilir; böylece
+tipik erişim kalıpları onu yük ile aynı önbellek satırında tutar.
 
 ## Zihinsel model {#mental-model}
 

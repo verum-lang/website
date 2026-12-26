@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uyumluluk kapsamı API'ye ve arka uca göre değişir. Bazı asenkron programlar yerel (native) olarak derlenip çalışır; ancak bu durum her yürütücü, son tarih, iptal veya temizleme yolu için eşitlik sağlamaz. Bu sayfanın önerdiği LocalExecutor dizisi sürülecek bir görev alır almaz panik verir ve block_on da başarısız olur; spawn ve ardından tutamacı await etmek çalışır — LocalExecutor bölümüne bakın."
 locale: "tr"
 canonicalId: "stdlib/async"
-canonicalSha256: "51bd78da6683f3bc"
+canonicalSha256: "01ff3df53cbeff78"
 slug: "/tr/docs/stdlib/async"
 ---
 
@@ -62,7 +62,7 @@ hem de `verum test --aot` (Katman 1 LLVM AOT, `--test-threads 1`) altında
 | `spawn_with.vr`    | **partial**  | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — `CircuitState` devre kesici yaşam döngüsü (`Closed` → `Open` → `HalfOpen` → `Closed`) ve deneme sınıflandırması. |
 | `executor.vr`      | **partial** (yapılandırma yüzeyi) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — yapılandırma yüzeyi `--interp` altında geçer: `RuntimeBuilder` oluşturma, ayarlayıcıları (setter) ve tam oluşturucu zincirleri, `AsyncRuntimeConfig` ön ayarları (`default` / `cpu_bound` / `io_bound`) ve ayarlayıcı yüzeyi, yığın oluşturucu konteynerleri ve ön ayarların uyduğu cebirsel yasalar. Canlı `block_on(future)` gidiş-dönüşleri yerel çalışma zamanı eşitliğinden yoksundur. |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — birim, özellik, entegrasyon ve regresyon paketleri `--interp` altında geçer; `empty` / `once` / `repeat` sınırlarındaki `size_hint` yasalarını, yoklama döngüsü tükenme yapışkanlığını, `stream_from_fn` aracılığıyla üreteç güdümlü sonlanmayı, elle bir yoklama sürücüsü üzerinden bir `List`'in boşaltılmasını ve genel öğelerin klonlanmasını kapsar. Zincirlenmiş bağdaştırıcıların (birbiri üzerine `map` / `filter` / `take`) kapsamı kısıtlı `implement` yönlendirmesi arkasında kısmi kalmaktadır. |
-| `generator.vr`     | **unverified** | — çalışma zamanına bağlıdır; yürütücü test düzeneği kapsamı gerektirir |
+| `generator.vr`     | **unverified** | [core-tests/async/generator](https://github.com/verum-lang/verum/tree/main/core-tests/async/generator) — çalışma zamanına bağlıdır; yürütücü test düzeneği kapsamı gerektirir |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`, `SleepUntil` ve `Delay` için oluşturma yüzeyi, `TimerInterval`'ın anlık-karşılık-ilk-tik ayrımı, sıçrama önleme (debounce) ve hız sınırlama (throttle) durum makinesi gidiş-dönüşleri, monotonik olmayan bir anın reddedilmesi, temsili aralıklar boyunca sıfırlayıp-edinme ve `TimeoutError` eşitliği. |
 | `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — engelleyici `Interval.tick()` kayma telafisi ve negatif periyot sıkıştırması; canlı `AsyncInterval` akış yoklaması etkin bir yürütücü gerektirir. |
 | `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — bekleme, kısmi ilerleme, `WriteZero` ve G/Ç hataları boyunca `AsyncRead`, `AsyncWrite`, `AsyncBufRead` ve sahip olunan `WriteFuture<W>` yoklaması. |

@@ -1,11 +1,12 @@
 ---
 sidebar_position: 3
 title: eval
-description: "Algèbre de termes Call-by-Push-Value — fondements pour les effets et les stratégies d'évaluation."
+description: "Algèbre de termes Call-by-Push-Value — fondements pour les propriétés computationnelles et les stratégies d'évaluation."
 status: regression-only
+status_detail: "Les tests de conformité de l'interpréteur dans core-tests/eval/cbpv couvrent l'algèbre CbpvTerm, la classification en catégories syntaxiques, la substitution évitant la capture, la réduction à petits pas, la normalisation à budget borné et l'alpha-équivalence."
 locale: "fr"
 canonicalId: "stdlib/eval"
-canonicalSha256: "88b85369e01a3cfc"
+canonicalSha256: "b3fd9e68ed364f71"
 slug: "/fr/docs/stdlib/eval"
 ---
 

@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: "CBGR(권한 기반 세대 참조) — Heap, Shared, 할당자, 원시 연산."
 status: partial
+status_detail: "CBGR ThinRef/FatRef 레이아웃, 역량(capability) 마스크, 세대 아레나, 해저드 포인터, 에포크 회수 및 할당기 크기 클래스는 core-tests/mem/* 전반에서 부분적인 인터프리터 및 네이티브 커버리지를 보유합니다."
 locale: "ko"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/ko/docs/stdlib/mem"
 ---
 

@@ -4,15 +4,15 @@ title: Testowanie aplikacji TUI
 description: "Testy jednostkowe funkcji `update`, testy migawkowe funkcji `view` oraz testy integracyjne z wirtualnym terminalem."
 locale: "pl"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "a4d9d1a7eba5d18f"
+canonicalSha256: "61d550f39f88fbd9"
 slug: "/pl/docs/stdlib/term/guides/testing-tui"
-status: unverified
-status_detail: "Przewodnik po testowaniu modeli core.term oraz migawek Buffer; zestawy testów zgodności dla Layer 3 i Layer 6 pozostają niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "Przewodnik po testowaniu modeli core.term oraz migawek Buffer; core-tests/term/app/command ma status stable i core-tests/term/app/accessibility ma status complete, natomiast zestawy renderowania Layer 3 i pełnej pętli aplikacji pozostają niezweryfikowane w INVENTORY.md."
 ---
 
 # Testowanie aplikacji TUI {#testing-tui-applications}
 
-Ponieważ architektura Elm urzeczywistnia wszystkie efekty uboczne jako wartości `Command`, a
+Ponieważ architektura Elm urzeczywistnia akcje czasu wykonania ze skutkami ubocznymi jako wartości `Command`, a
 `view` jest czystą funkcją, aplikacje TUI w języku Verum są wyjątkowo podatne na
 testowanie. Cały stos pokrywają trzy warstwy testów:
 

@@ -4,7 +4,7 @@ title: Kompilierungspipeline
 description: "Durchgängige Phasen des VBC-first-Compilers von Verum — Direkt-zu-AST-Parsing, Meta-Registrierung, Verifikation, semantische Analyse, VBC-Lowering, Monomorphisierung, Ausführung und Linking."
 locale: "de"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "8dae2e57ec498785"
+canonicalSha256: "36abc5de3571f32d"
 slug: "/de/docs/architecture/compilation-pipeline"
 ---
 
@@ -152,9 +152,12 @@ getypt oder stillschweigend abgesenkt zu werden.
 ## Phase 3 — Makroexpansion & Literalverarbeitung {#phase-3-macro-expansion-literal-processing}
 
 - Prozedurale Makros (`@derive`, über `@meta_macro` registrierte Funktionen).
-- Parsing von Tagged Literals (`json#`, `sql#`, `rx#`, `url#`, …). Jedes
-  Tag validiert seinen Inhalt zur Kompilierzeit; ungültiger Inhalt führt
-  zu einem **Kompilierungsfehler**, nicht zu einem Laufzeitfehler.
+- Parsing von Tagged Literals (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). In der
+  Standard-CLI-Pipeline erhalten `json#` und `sh#` strukturelle Prüfungen zur
+  Parse-Zeit, und `sh#` wird mit automatischem Shell-Argument-Escaping
+  abgesenkt; andere Tags erfordern explizite Kompilierzeit-Handler oder
+  Parser auf Bibliotheksebene statt einer automatischen Ablehnung durch die
+  Pipeline (siehe **[Tagged Literals](/de/docs/language/tagged-literals)**).
 - Durchsetzung der Hygiene für `quote` / Splice / `lift` (siehe
   **[Metaprogrammierung](/de/docs/language/meta/quote-and-hygiene)**).
 
@@ -238,8 +241,10 @@ Differentiation.
 
 Validiert, dass jede `using [...]`-Klausel auf jedem Aufrufpfad ein
 passendes `provide` besitzt, erzwingt Capability-Abschwächung und weist
-verbotene Kontexte ab, die über negative Beschränkungen im `!IO`-Stil
-deklariert wurden.
+verbotene Laufzeitkontexte ab, die über negative Beschränkungen mit
+`!Context` deklariert wurden (wie `!Network` oder `!Database`; die
+Reinheit zur Kompilierzeit wird gesondert über Berechnungseigenschaften
+mit `pure fn` geprüft).
 
 Führt außerdem die `Send`/`Sync`-Durchsetzung für Werte durch, die eine
 `spawn`-Grenze überschreiten.
@@ -277,7 +282,8 @@ verwendet Spezialisierungen über inkrementelle Builds hinweg wieder.
 
 `phase_interpret` führt das VBC direkt mit vollständigen
 Sicherheitsprüfungen aus. Wird verwendet für Einzeldatei-Aufrufe wie
-`verum run app.vr`, `verum run --interp`, `verum test`, `verum bench`, die
+`verum run app.vr`, `verum run --interp`, `verum test --interp`,
+`verum bench --interp`, standardmäßig für `@property`-Tests, die
 Ausführung in Verum Studio sowie die Auswertung von `meta fn` innerhalb
 der Phasen 2–4.
 
@@ -287,11 +293,11 @@ der Phasen 2–4.
 `verum_codegen::llvm::VbcToLlvmLowering` ab, führt die
 Optimierungspipeline von LLVM aus, emittiert Objektdateien und übergibt
 unten an **Phase 7.5 Linking**. Ausgelöst durch `verum build`,
-`verum run --aot` oder `[codegen] tier = "aot"` in `verum.toml` (der
-Standard für die Projektausführung; setzen Sie
-`[codegen] tier = "interpret"` oder übergeben Sie `--interp`, um ein
-Projekt über den Interpreter auszuführen; explizite CLI-Flags überschreiben
-Manifest-Einstellungen).
+`verum run --aot`, standardmäßige `verum test`- und `verum bench`-Läufe
+oder `[codegen] tier = "aot"` in `Verum.toml` (der Standard für die
+Projektausführung; setzen Sie `[codegen] tier = "interpret"` oder
+übergeben Sie `--interp`, um ein Projekt über den Interpreter
+auszuführen; explizite CLI-Flags überschreiben Manifest-Einstellungen).
 
 :::note{title="Worker-Zaun vor LLVM"}
 LLVM initialisiert seine Backend-Pass-Registry verzögert über

@@ -4,7 +4,7 @@ title: Tipos lineales y afines
 description: Recursos de exactamente una vez y de a lo sumo una vez a nivel de tipos, aplicados en tiempo de compilación sin costo en tiempo de ejecución.
 locale: "es"
 canonicalId: "language/linearity"
-canonicalSha256: "e9465ba4cb3c9217"
+canonicalSha256: "a943b37979380212"
 slug: "/es/docs/language/linearity"
 ---
 
@@ -562,9 +562,11 @@ proporcionar el método.
 | Destrucción nativa automática | Incompleto | un modificador de recurso no es garantía de ejecución de destructor nativo |
 | Flechas polimórficas en linealidad | No soportado | — |
 
-Los casos de conformidad están en `vcs/specs/L1-core/linearity/`. Las comprobaciones
-de uso en tiempo de compilación y la limpieza en tiempo de ejecución son requisitos separados; aprobar uno no
-establece el otro.
+Los casos de conformidad se encuentran bajo `vcs/specs/L0-critical/memory-safety/`
+(incluidos `cbgr-analysis/linear_types.vr` y
+`linear_unconsumed_on_one_branch.vr`). Las comprobaciones de uso en tiempo de
+compilación y la limpieza en tiempo de ejecución son requisitos separados;
+aprobar uno no establece el otro.
 
 ## Preguntas frecuentes {#faq}
 

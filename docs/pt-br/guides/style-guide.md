@@ -4,7 +4,7 @@ title: Guia de estilo
 description: Nomenclatura, formatação, importações, idiomas — as convenções que a stdlib segue.
 locale: "pt-br"
 canonicalId: "guides/style-guide"
-canonicalSha256: "63d809d8d859de5d"
+canonicalSha256: "dd9ca5ee77cad33e"
 slug: "/pt-br/docs/guides/style-guide"
 ---
 
@@ -203,8 +203,10 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 - Reserve `core.base.Error` (o tipo genérico baseado em texto) para scripts
   rápidos e o invólucro mais interno.
-- Anexe implementações de exibição e protocolo de erro via
-  `@derive(Debug, Display, Error)` para que cadeias de erro sejam renderizadas corretamente.
+- Implemente `Display` (e `Debug` onde for útil) explicitamente para seus tipos de erro
+  para que cadeias de erro sejam renderizadas claramente, e use `@derive(Clone, Eq)` para
+  igualdade estrutural e clonagem (evite `@derive(Debug, Display, Error)` no
+  caminho comum de código-fonte, pois emite `W0507`).
 
 ## Convenções de refinamento {#refinement-conventions}
 

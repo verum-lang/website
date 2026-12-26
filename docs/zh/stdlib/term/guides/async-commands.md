@@ -4,10 +4,10 @@ title: "异步命令与订阅"
 description: "以 Verum 的方式处理副作用——具象化、可取消、全异步。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "2149403bc1108a65"
+canonicalSha256: "02bfb8d41f5a4fd1"
 slug: "/zh/docs/stdlib/term/guides/async-commands"
-status: unverified
-status_detail: "core.term.app 中 Command 与 Subscription 的使用指南；Layer 6 一致性测试套件在 INVENTORY.md 中仍处于未验证状态。"
+status: partial
+status_detail: "core.term.app 中 Command 与 Subscription 的使用指南；core-tests/term/app/command 为 stable，而订阅与完整事件循环执行在 INVENTORY.md 中仍处于 unverified 状态。"
 ---
 
 # 异步命令与订阅 {#async-commands-subscriptions}

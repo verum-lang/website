@@ -3,9 +3,10 @@ sidebar_position: 3
 title: "Interoperacyjność teorii"
 description: "Rejestr teorii, tłumaczenie przez rozszerzenia Kana, audyt spójności zstępowania, protokół wymiany JSON-RPC, współrzędne MSFS, domknięcie kongruencyjne Nieuwenhuisa-Oliverasa oraz międzyframeworkowe mosty Mority."
 status: partial
+status_detail: "core-tests/theory_interop/bridges ma status complete w interpreterze; coord i coord_ordinal posiadają niezweryfikowane zestawy testów, a core/protocol/congruence_closure oczekują na samodzielne zestawy."
 locale: "pl"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "9cfcb4b82efccaea"
+canonicalSha256: "989964aa629c4c97"
 slug: "/pl/docs/stdlib/theory-interop"
 ---
 
@@ -465,7 +466,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Sześć metod JSON-RPC i typowane parsery parametrów — brak zestawu `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Domknięcie kongruencyjne z tablicą sygnatur — brak zestawu `core-tests/` |
 | `coord.vr` | **unverified** | Algebra liczb porządkowych, współrzędne MSFS i werdykty — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) i [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) obejmuje `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` oraz `registered_morita_pairs()`; `htt_to_owl2` jest wierny dla rozstrzygalnego fragmentu DL z 31 sparametryzowanymi świadkiem znacznikami odwrotnymi sparowanymi 1-do-1 z `owl2_to_htt` |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) obejmuje `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` oraz `registered_morita_pairs()`; `htt_to_owl2` jest wierny dla rozstrzygalnego fragmentu DL z 31 sparametryzowanymi świadkiem znacznikami odwrotnymi sparowanymi 1-do-1 z `owl2_to_htt` |
 
 ## Zobacz także {#see-also}
 

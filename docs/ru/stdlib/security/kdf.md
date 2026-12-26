@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF и PBKDF2 находятся на уровне Ring 1.5 (байтовые примитивы); Argon2id находится на уровне Ring 5 (доменный уровень). Все три реализации написаны на чистом Verum, а их наборы тестов в core-tests/security/kdf/* остаются непроверенными в реестре соответствия."
 locale: "ru"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/ru/docs/stdlib/security/kdf"
 ---
 
@@ -295,7 +295,7 @@ HKDF-SHA-512 удваивает максимальный бюджет вывод
 TLS 1.3 определяет надстройку над HKDF-Expand со специальным
 кодированием `info`:
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

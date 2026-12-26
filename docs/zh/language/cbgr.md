@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum 文档：CBGR（基于能力与代际的引用）。"
 locale: "zh"
 canonicalId: "language/cbgr"
-canonicalSha256: "ddaa91b5cbf15823"
+canonicalSha256: "7cc13f7a1ebb9248"
 slug: "/zh/docs/language/cbgr"
 ---
 
@@ -56,14 +56,32 @@ Verum 希望同时兼得控制权*与*安全性。CBGR 正是这一权衡的产�
 
 ## 检查过程 {#the-check}
 
-```
-fn deref(r: ThinRef<T>) -> &T {
-    let hdr = header_of(r.pointer);
-    if hdr.generation != r.generation {
-        panic_use_after_free();
-    }
-    unsafe { &*r.pointer }
+在用户代码中，普通的 `&T` 与 `&mut T` 引用会自动携带 CBGR 校验，而一旦逃逸分析证明安全，`&checked T` 就会省略运行时检查：
+
+```verum
+fn read_point(p: &Int) -> Int {
+    *p
 }
+
+fn add_checked(a: &checked Int, b: &checked Int) -> Int {
+    *a + *b
+}
+
+fn main() {
+    let x = Heap.new(40);
+    let y = 2;
+    assert_eq(read_point(&*x) + add_checked(&checked y, &checked 0), 42);
+}
+```
+
+从概念上讲，每次 Tier 0 解引用都会执行代际与纪元检查：
+
+```text
+deref(r: ThinRef<T>) -> &T:
+    hdr = allocation_header(r.pointer)
+    if hdr.generation != r.generation || hdr.epoch != r.epoch:
+        panic("use after free / expired reference")
+    return &*r.pointer
 ```
 
 三次加载、一次比较、一次条件分支——使 Tier 0 校验充分控制在 Verum 的 `< 15 ns` 设计预算内（三层引用模型）。机制本身则详细描述于[架构 → CBGR 内部原理](/zh/docs/architecture/cbgr-internals)。
@@ -78,7 +96,7 @@ fn deref(r: ThinRef<T>) -> &T {
 
 ## 代际回绕 {#generation-wraparound}
 
-代际计数器为 32 位。若按每纳秒分配一个对象计算，大约 4.3 秒就会发生回绕。为了防止在旧引用仍指向某一代际时复用该代际号，分配器引入了**纪元**（epoch）：线程局部的纪元计数器会周期性推进，跨越纪元边界的引用会被统一判为失效。这一切均由运行时自动处理。
+代际计数器为 32 位。若按每纳秒分配一个对象计算，大约 4.3 秒就会发生回绕。为了防止在旧引用仍指向某一代际时复用该代际号，分配器引入了**纪元**（epoch）：当 32 位代际发生回绕时，一次原子 CAS 操作会推进 16 位纪元并重置代际（纪元是在回绕时显式推进的，而非按周期性的后台时钟推进），从而使带有更早纪元戳记的引用失效。这一切均由运行时自动处理。
 
 ## 能力位 {#capability-bits}
 
@@ -112,9 +130,10 @@ fn deref(r: ThinRef<T>) -> &T {
 
 ```bash
 $ verum analyze --escape ./src/main.vr
-function     total   tier0   tier1   tier2   promoted
-process        42       3      39       0          39/42 (92.9%)
-tight_loop      8       0       8       0           8/8  (100%)
+CBGR Escape Analysis Report
+  Functions analyzed: 12
+  Tier 1 (0ns):       47 references promoted (94.0%)
+  Tier 0 (~1.5ns):     3 references retained (6.0%)
 ```
 
 或者使用 `verum analyze --all` 转储完整的分析套件报告。在符合惯用法的代码中，典型的提升率在 60–95 % 之间。
@@ -125,17 +144,16 @@ tight_loop      8       0       8       0           8/8  (100%)
 
 ## 性能数据 {#performance-numbers}
 
-现代 64 位硬件上的代表性开销分布（启用 LTO 的 release 构建）：
+Verum 对 Tier 0 CBGR 校验的架构设计预算是每次检查 `< 15 ns`。`crates/verum_cbgr/benches/production_targets.rs` 中的 Criterion 微基准测试测得热路径校验例程远低于该预算：
 
-| 操作 | 周期数 | 纳秒 |
-|------|--------|------|
-| 未检查指针解引用 | 2 | 0.5 |
-| `&checked T` 解引用 | 2 | 0.5 |
-| `&T` CBGR 检查 + 解引用 | 55 | 13.8 |
-| `&T` 检查 + 头部缓存未命中 | 220 | 55 |
-| 释放 + 递增代际 | 80 | 20 |
+| 操作 | 实测 / 目标 | 说明 |
+|------|-------------|------|
+| `&checked T` / `&unsafe T` 解引用 | `0 ns` 检查开销 | 编译期已验证或人工证明；无 CBGR 头部加载 |
+| `&T` 有效 CBGR 检查 | `~1.6 ns`（目标 `< 15 ns`） | 热头部上的代际 + 纪元校验 |
+| `&T` 无效 CBGR 检查 | `~1.2 ns` | 代际不匹配时的快速路径拒绝 |
+| `&T` 100 次检查批处理 | 每次 `~1.25 ns` | 均摊后的热缓存头部校验 |
 
-“缓存未命中”一行属于最坏情况——头部在设计上与对象共享同一个缓存行，因此在典型访问模式下它往往已经是热的。
+请使用 `cargo bench -p verum_cbgr --bench production_targets` 在你的目标硬件上重新测量。头部紧邻分配对象放置，因此典型访问模式会将其保留在与载荷相同的缓存行中。
 
 ## 心智模型 {#mental-model}
 

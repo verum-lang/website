@@ -4,7 +4,7 @@ title: CBGR
 description: "Documentazione di Verum: CBGR."
 locale: "it"
 canonicalId: "language/cbgr"
-canonicalSha256: "ddaa91b5cbf15823"
+canonicalSha256: "7cc13f7a1ebb9248"
 slug: "/it/docs/language/cbgr"
 ---
 
@@ -83,14 +83,35 @@ per il layout esatto dei bit.
 
 ## Il controllo {#the-check}
 
-```
-fn deref(r: ThinRef<T>) -> &T {
-    let hdr = header_of(r.pointer);
-    if hdr.generation != r.generation {
-        panic_use_after_free();
-    }
-    unsafe { &*r.pointer }
+Nel codice utente, i riferimenti ordinari `&T` e `&mut T` includono
+automaticamente la validazione CBGR, mentre `&checked T` elide i controlli a
+runtime una volta che l'analisi di escape dimostra la sicurezza:
+
+```verum
+fn read_point(p: &Int) -> Int {
+    *p
 }
+
+fn add_checked(a: &checked Int, b: &checked Int) -> Int {
+    *a + *b
+}
+
+fn main() {
+    let x = Heap.new(40);
+    let y = 2;
+    assert_eq(read_point(&*x) + add_checked(&checked y, &checked 0), 42);
+}
+```
+
+Concettualmente, ogni dereferenziazione di Livello 0 esegue un controllo di
+generazione ed epoca:
+
+```text
+deref(r: ThinRef<T>) -> &T:
+    hdr = allocation_header(r.pointer)
+    if hdr.generation != r.generation || hdr.epoch != r.epoch:
+        panic("use after free / expired reference")
+    return &*r.pointer
 ```
 
 Tre letture, un confronto, un salto condizionale — mantenendo la validazione di
@@ -135,9 +156,11 @@ meccanismi di sicurezza ortogonali — e Verum li usa entrambi.
 Le generazioni sono a 32 bit. Al ritmo di un'allocazione per oggetto al
 nanosecondo, il wraparound richiede ~4,3 secondi. Per impedire il
 riutilizzo di una generazione mentre vecchi riferimenti vi puntano ancora,
-l'allocatore usa le **epoche**: un contatore di epoca thread-local avanza
-periodicamente e i riferimenti vengono invalidati attraverso i confini di
-epoca. Questo è gestito automaticamente dal runtime.
+l'allocatore usa le **epoche**: quando una generazione a 32 bit va in
+wraparound, una CAS atomica fa avanzare l'epoca a 16 bit e azzera la
+generazione (le epoche avanzano esplicitamente al wraparound, non su un clock
+periodico in background), invalidando i riferimenti marcati con epoche
+precedenti. Questo è gestito automaticamente dal runtime.
 
 ## Bit di capability {#capability-bits}
 
@@ -201,9 +224,10 @@ compilazione; puoi ispezionare quali riferimenti sono stati promossi con:
 
 ```bash
 $ verum analyze --escape ./src/main.vr
-function     total   tier0   tier1   tier2   promoted
-process        42       3      39       0          39/42 (92.9%)
-tight_loop      8       0       8       0           8/8  (100%)
+CBGR Escape Analysis Report
+  Functions analyzed: 12
+  Tier 1 (0ns):       47 references promoted (94.0%)
+  Tier 0 (~1.5ns):     3 references retained (6.0%)
 ```
 
 Oppure stampa l'intera suite di analisi con `verum analyze --all`. Su
@@ -220,19 +244,21 @@ verificati staticamente).
 
 ## Dati sulle prestazioni {#performance-numbers}
 
-Profilo di costo rappresentativo su hardware moderno a 64 bit (build release con LTO):
+Il budget architetturale di progetto di Verum per la validazione CBGR di
+Livello 0 è `< 15 ns` per controllo. I microbenchmark Criterion in
+`crates/verum_cbgr/benches/production_targets.rs` misurano le routine di
+validazione sul percorso critico ben al di sotto di tale budget:
 
-| Operazione | Cicli | Nanosecondi |
-|------------|-------|-------------|
-| Dereferenziazione puntatore non controllato | 2 | 0.5 |
-| Dereferenziazione `&checked T` | 2 | 0.5 |
-| Controllo CBGR `&T` + dereferenziazione | 55 | 13.8 |
-| Controllo `&T` + cache miss sull'header | 220 | 55 |
-| Liberazione + incremento generazione | 80 | 20 |
+| Operazione | Misurato / obiettivo | Note |
+|------------|----------------------|------|
+| Dereferenziazione `&checked T` / `&unsafe T` | `0 ns` overhead di controllo | Verificato a compile-time o prova manuale; nessuna lettura dell'header CBGR |
+| Controllo CBGR `&T` valido | `~1.6 ns` (obiettivo `< 15 ns`) | Validazione di generazione + epoca su header caldo in cache |
+| Controllo CBGR `&T` non valido | `~1.2 ns` | Rifiuto sul percorso veloce su disallineamento di generazione |
+| Batch da 100 controlli `&T` | `~1.25 ns` / controllo | Validazione dell'header ammortizzata in cache calda |
 
-La riga «cache miss» rappresenta il caso peggiore — l'header è progettato
-per condividere una cache line con l'oggetto, quindi nei pattern di
-accesso tipici è già caldo in cache.
+Rimisura sul tuo hardware target con `cargo bench -p verum_cbgr --bench production_targets`.
+L'header è posizionato adiacente all'allocazione affinché i pattern di accesso
+tipici lo mantengano nella stessa cache line del payload.
 
 ## Modello mentale {#mental-model}
 

@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Yedi katmanlı TUI çatısı — ham terminal G/Ç, ANSI olayları, uyarlanabilir renk ve stiller, çift tamponlu işleme, kısıt/flex/ızgara yerleşimi, 19 bileşen ve Elm mimarili çalışma zamanı."
 status: partial
-status_detail: "core-tests/term/raw/escape ve core-tests/term/layout/constraint kısmi kapsama, core-tests/term/style/color ise yorumlayıcı altında regression-only kapsama sahiptir; kalan olay, işleme, bileşen ve uygulama paketleri doğrulanmamıştır."
+status_detail: "core-tests/term/raw/capabilities ve core-tests/term/app/accessibility complete durumdadır, core-tests/term/app/command stable durumdadır, core-tests/term/raw/escape ve core-tests/term/layout/constraint kısmi kapsama, core-tests/term/style/color ise yorumlayıcı altında regression-only kapsama sahiptir; kalan olay, işleme, bileşen ve uygulama döngüsü paketleri doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/term"
-canonicalSha256: "44534a798baa89b0"
+canonicalSha256: "e73556ee2a15b01a"
 slug: "/tr/docs/stdlib/term"
 ---
 

@@ -4,7 +4,7 @@ title: 代码风格指南
 description: 命名、格式化、导入与惯用法——标准库所遵循的编码规范。
 locale: "zh"
 canonicalId: "guides/style-guide"
-canonicalSha256: "63d809d8d859de5d"
+canonicalSha256: "dd9ca5ee77cad33e"
 slug: "/zh/docs/guides/style-guide"
 ---
 
@@ -185,7 +185,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
   ```
 
 - 将 `core.base.Error`（基于文本的通用兜底错误）留给快速脚本和最内层的包装器。
-- 通过 `@derive(Debug, Display, Error)` 附着显示和错误协议实现，以确保错误链能够正确渲染。
+- 为你的错误类型显式实现 `Display`（以及在有用时实现 `Debug`），以确保错误链清晰渲染，并使用 `@derive(Clone, Eq)` 实现结构相等性与克隆（避免在普通源码路径上使用 `@derive(Debug, Display, Error)`，这会触发 `W0507`）。
 
 ## 精化规范 {#refinement-conventions}
 

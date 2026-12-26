@@ -4,15 +4,15 @@ title: Elm パターン
 description: 完全な非同期統合を備えた、Verum における Model / update / view / subscriptions。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "53a9e2a5f7ed3e0a"
+canonicalSha256: "2ca7c0be08c31d84"
 slug: "/ja/docs/stdlib/term/concepts/elm-pattern"
-status: unverified
-status_detail: "core.term.app の Model / Command / Subscription アーキテクチャの概念ガイドです。INVENTORY.md では Layer 6 適合性スイートが未検証のままとなっています。"
+status: partial
+status_detail: "core.term.app の Model / Command / Subscription アーキテクチャの概念ガイドです。INVENTORY.md において core-tests/term/app/command は stable、core-tests/term/app/accessibility は complete である一方、完全なイベントループとプロンプトは未検証のままとなっています。"
 ---
 
 # Verum における Elm パターン {#the-elm-pattern-in-verum}
 
-Verum の TUI フレームワークは、The Elm Architecture（TEA）を中心に構築されています。すなわち、純粋な状態遷移関数、純粋なビュー関数、そしてランタイムが実行すべき副作用の具象化された記述です。TEA は単なるスタイルの選択ではありません。フレームワークが構造化並行性、決定論的なテスト、そして安全なキャンセルを標準で提供できるのは、このアーキテクチャのおかげです。
+Verum の TUI フレームワークは、The Elm Architecture（TEA）を中心に構築されています。すなわち、純粋な状態遷移関数、純粋なビュー関数、そしてランタイムが実行すべき副作用を伴うランタイムアクション（コマンド）の具象化された記述です（Verum のコンパイル時計算特性とは区別されます）。TEA は単なるスタイルの選択ではありません。フレームワークが構造化並行性、決定論的なテスト、そして安全なキャンセルを標準で提供できるのは、このアーキテクチャのおかげです。
 
 ```mermaid
 flowchart LR
@@ -72,7 +72,7 @@ public type Model is protocol {
 
 イベントループが終了した後、端末が復元される前に呼び出されます。状態のフラッシュや最終サマリーのログ出力などに使用します。
 
-## コマンド — 外部への作用 {#commands-out-going-effects}
+## コマンド — 外部へのランタイムアクション {#commands-out-going-effects}
 
 ```verum
 public type Command<Msg> is

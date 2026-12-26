@@ -4,10 +4,10 @@ title: "API-Referenz – Raw-Terminal"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, Zwischenablage."
 locale: "de"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "de07b8cf3759e521"
+canonicalSha256: "296e6478c3be895c"
 slug: "/de/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "core-tests/term/raw/escape weist unter dem Interpreter eine Teilabdeckung auf; die Suiten backend, capability und clipboard sind weiterhin unverifiziert."
+status_detail: "core-tests/term/raw/capabilities ist complete und core-tests/term/raw/escape weist unter dem Interpreter partial-Abdeckung auf; die Suiten backend und clipboard sind weiterhin unverified."
 ---
 
 # API-Referenz – Raw-Terminal {#api-reference-raw-terminal}

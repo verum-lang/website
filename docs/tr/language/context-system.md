@@ -4,7 +4,7 @@ title: Bağlam Sistemi
 description: "Verum belgeleri: Bağlam Sistemi."
 locale: "tr"
 canonicalId: "language/context-system"
-canonicalSha256: "c5aa409ab416952c"
+canonicalSha256: "b5a78921a7fcae60"
 slug: "/tr/docs/language/context-system"
 ---
 
@@ -197,7 +197,7 @@ nesnesi olabilir.
 
 ```verum
 fn f_req() using [A, B, C] { /* ... */ }           // gerekli bağlamlar
-fn f_neg() using [A, !IO] { /* ... */ }            // A gerekli, IO yasak
+fn f_neg() using [A, !Network] { /* ... */ }       // A gerekli, Network yasak
 fn f_cfg() using [A if cfg.debug] { /* ... */ }    // koşullu
 fn f_tr()  using [A.readonly()] { /* ... */ }      // dönüştürülmüş yetenek
 fn f_als() using [A as primary] { /* ... */ }      // takma adlı
@@ -241,13 +241,17 @@ sessiz bir işlem yapmayan durum değil `error<E605>: undefined context`
 hatasıdır; böylece bir yazım hatası güvence gibi okunamaz.
 :::
 
-Verum'un "saf" (pure) kodu kodlama biçimi budur:
+Olumsuz bağlamlar bildirilmiş çalışma zamanı bağlamlarını (`Network` veya `Database` gibi) dışlar; bunlar derleme zamanı saflığının yerine **geçmez**. Yan etkisiz işlevleri `pure fn` (derleme zamanı hesaplama özelliği) ile işaretleyin ve belirli enjekte edilmiş çalışma zamanı bağımlılıklarını yasaklamak için olumsuz bağlam gruplarını kullanın:
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+using NoExternalIO = [!Network, !Database];
 
-fn sum(xs: &List<Int>) -> Int using Pure {
+pure fn sum(xs: &List<Int>) -> Int {
     xs.iter().sum()
+}
+
+fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
+    f"total={sum(xs)}"
 }
 ```
 

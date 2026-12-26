@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: Referencia de API — marco de aplicaciones
 description: Model, Command, Subscription, run, run_async, avisos interactivos y marcadores de accesibilidad OSC 133.
-status: unverified
-status_detail: "Model, Command, Subscription, run, run_async, los avisos interactivos y los auxiliares de accesibilidad OSC 133 están implementados en core.term.app; core-tests/term/app/prompt figura actualmente como unverified en INVENTORY.md."
+status: partial
+status_detail: "core-tests/term/app/accessibility es complete y core-tests/term/app/command es stable bajo el intérprete; core-tests/term/app/prompt y el bucle de eventos completo siguen unverified en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "78e4803247645bc4"
+canonicalSha256: "d46a46870f1f4ab3"
 slug: "/es/docs/stdlib/term/reference/api-app"
 ---
 

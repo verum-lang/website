@@ -4,7 +4,7 @@ title: 선형 및 아핀 타입
 description: "정확히 한 번(linear) 또는 최대 한 번(affine) 사용하는 리소스를 타입 수준에서 표현하며, 런타임 비용 없이 컴파일 타임에 강제합니다."
 locale: "ko"
 canonicalId: "language/linearity"
-canonicalSha256: "e9465ba4cb3c9217"
+canonicalSha256: "a943b37979380212"
 slug: "/ko/docs/language/linearity"
 ---
 
@@ -464,7 +464,7 @@ implement File {
 | 네이티브 자동 소멸 | 미완료 | 리소스 수식자가 네이티브 소멸자 실행을 보장하지는 않음 |
 | 선형성 다형 화살표 | 미지원 | — |
 
-적합성 픽스처는 `vcs/specs/L1-core/linearity/`에 있습니다. 컴파일 타임 사용 검사와 런타임 정리는 별개의 요구사항이므로, 한쪽을 통과한다고 해서 다른 쪽이 보장되지는 않습니다.
+적합성 픽스처는 `vcs/specs/L0-critical/memory-safety/`(`cbgr-analysis/linear_types.vr` 및 `linear_unconsumed_on_one_branch.vr` 포함)에 있습니다. 컴파일 타임 사용 검사와 런타임 정리는 별개의 요구사항이므로, 한쪽을 통과한다고 해서 다른 쪽이 보장되지는 않습니다.
 
 ## 자주 묻는 질문(FAQ) {#faq}
 

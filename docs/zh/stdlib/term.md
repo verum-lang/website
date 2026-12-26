@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "term（终端 / TUI 框架）"
 description: "七层 TUI 框架 —— 原始终端 I/O、ANSI 事件、自适应色彩与样式、双缓冲渲染、约束/弹性/网格布局、19 种组件以及 Elm 架构运行时。"
 status: partial
-status_detail: "在解释器下，core-tests/term/raw/escape 与 core-tests/term/layout/constraint 具备部分覆盖，core-tests/term/style/color 仅具回归测试覆盖；其余事件、渲染、组件与应用测试套件处于未验证（unverified）状态。"
+status_detail: "在解释器下，core-tests/term/raw/capabilities 与 core-tests/term/app/accessibility 已为 complete，core-tests/term/app/command 为 stable，core-tests/term/raw/escape 与 core-tests/term/layout/constraint 具备 partial 覆盖，core-tests/term/style/color 仅具 regression-only 覆盖；其余事件、渲染、组件与应用循环测试套件处于 unverified 状态。"
 locale: "zh"
 canonicalId: "stdlib/term"
-canonicalSha256: "44534a798baa89b0"
+canonicalSha256: "e73556ee2a15b01a"
 slug: "/zh/docs/stdlib/term"
 ---
 

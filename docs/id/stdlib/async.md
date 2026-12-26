@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cakupan kesesuaian bervariasi menurut API dan backend. Beberapa program asinkron dikompilasi dan berjalan secara natif, tetapi ini tidak menetapkan paritas untuk setiap eksekutor, tenggat waktu, pembatalan, atau jalur pembersihan. Urutan LocalExecutor yang dijelaskan halaman ini mengalami panic segera setelah memiliki tugas untuk dijalankan, dan block_on juga gagal; spawn disertai menunggu handle-nya berfungsi — lihat bagian LocalExecutor."
 locale: "id"
 canonicalId: "stdlib/async"
-canonicalSha256: "51bd78da6683f3bc"
+canonicalSha256: "01ff3df53cbeff78"
 slug: "/id/docs/stdlib/async"
 ---
 
@@ -63,7 +63,7 @@ diuji oleh `core-tests/async/<module>/` di bawah `verum test --interp`
 | `spawn_with.vr`    | **partial**  | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — siklus hidup pemutus sirkuit `CircuitState` (`Closed` → `Open` → `HalfOpen` → `Closed`) dan klasifikasi percobaan. |
 | `executor.vr`      | **partial** (permukaan konfigurasi) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — permukaan konfigurasi lulus di bawah `--interp`: konstruksi `RuntimeBuilder`, setter dan rantai builder penuhnya, preset `AsyncRuntimeConfig` (`default` / `cpu_bound` / `io_bound`) dan permukaan setter-nya, kontainer massal dari builder, serta hukum aljabar yang dipatuhi preset. Round-trip `block_on(future)` langsung belum memiliki paritas runtime natif. |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — rangkaian unit, properti, integrasi, dan regresi lulus di bawah `--interp`, mencakup hukum `size_hint` pada batas empty / once / repeat, kelekatan kelelahan loop poll, terminasi yang digerakkan generator melalui `stream_from_fn`, pengurasan `List` melalui penggerak poll manual, dan pengklonaan elemen generik. Cakupan adaptor berantai (`map` / `filter` / `take` satu di atas yang lain) tetap parsial di balik dispatch `implement` berkendala. |
-| `generator.vr`     | unverified   | — terikat runtime; memerlukan cakupan test-bed eksekutor |
+| `generator.vr`     | **unverified** | [core-tests/async/generator](https://github.com/verum-lang/verum/tree/main/core-tests/async/generator) — terikat runtime; memerlukan cakupan test-bed eksekutor |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — permukaan konstruksi untuk `Sleep`, `SleepUntil` dan `Delay`, partisi langsung-versus-tick-pertama dari `TimerInterval`, round-trip mesin status debounce dan throttle, penolakan instant non-monotonik, reset-lalu-acquire di berbagai interval representatif, dan kesetaraan `TimeoutError`. |
 | `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — kompensasi hanyutan (drift) pemblokiran `Interval.tick()` dan pembatasan (clamp) periode negatif; polling aliran `AsyncInterval` langsung memerlukan eksekutor aktif. |
 | `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, dan polling `WriteFuture<W>` milik sendiri di seluruh status tertunda, kemajuan parsial, `WriteZero`, dan galat I/O. |

@@ -2,12 +2,12 @@
 sidebar_position: 26
 title: "core.shell — tür güvenli kabuk betikleme"
 description: "Verum'un tür güvenli kabuk betikleme çerçevesi — sh#\"...\" ShellCommand sabitleri, yeniden deneme/zaman aşımı/iptal destekli Executor, Pipeline ve Transducer bileşimi, GitCmd/DockerCmd/KubectlCmd DSL'leri, CBGR yönetimli dosya tanımlayıcıları ve kilitler, saf yerleşikler, metin araçları, istemler, ilerleme, sinyaller ve betik yardımcıları."
-status: regression-only
-status_detail: "Yorumlayıcı uyumluluk testleri ShellResult/ShellError ve ShellFlavour kaçışlamayı kapsar. Yerleşikler, yürütücü, işler, akış, metin araçları ve DSL'ler doğrulanmamış paketler taşır; kapsamlı ShellContext bağımlılık enjeksiyonu dağıtımı core.shell.exec, ShellCommand ve Executor içine bağlanmıştır."
+status: partial
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/shell/escape (complete) ve core-tests/shell/result (regression-only) modüllerini kapsar. Yerleşikler, yürütücü, işler, ardışık düzen, akış, metin araçları ve DSL'ler core-tests/shell içinde paketler taşır; kapsamlı ShellContext bağımlılık enjeksiyonu dağıtımı core.shell.exec, ShellCommand ve Executor içine bağlanmıştır."
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "3921432eb7e03143"
+canonicalSha256: "32e710665b6f65be"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}
@@ -511,17 +511,18 @@ async fn main() {
 
 | Alt modül | Durum | Uyumluluk paketi |
 | --- | --- | --- |
-| `core.shell.escape` | **kısmi** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` ve `default_flavour` kapsanır; `Escaper` karakter-yineleme yöntemleri ayrı sınanır) |
+| `core.shell.escape` | **complete** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` ve `default_flavour` kapsanır; `Escaper` karakter-yineleme yöntemleri dil düzeyinde sınanır) |
 | `core.shell.result` | **yalnızca gerileme** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
 | `core.shell.builtins` | **doğrulanmamış** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
 | `core.shell.executor` | **doğrulanmamış** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
 | `core.shell.jobs` | **doğrulanmamış** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
+| `core.shell.pipeline` | **unverified** | [core-tests/shell/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/shell/pipeline) |
 | `core.shell.stream` | **doğrulanmamış** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
 | `core.shell.text_utils` | **doğrulanmamış** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
 | `core.shell.dsl.git` | **doğrulanmamış** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **doğrulanmamış** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **doğrulanmamış** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `pipeline`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **doğrulanmamış** | Henüz bağımsız paket dizini yok |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **doğrulanmamış** | Henüz bağımsız paket dizini yok |
 
 ## Ayrıca bkz. {#see-also}
 

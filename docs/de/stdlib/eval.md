@@ -1,11 +1,12 @@
 ---
 sidebar_position: 3
 title: Auswertung
-description: Call-by-Push-Value-Termalgebra — Grundlagen für Effekte und Auswertungsstrategien.
+description: Call-by-Push-Value-Termalgebra — Grundlagen für Berechnungseigenschaften und Auswertungsstrategien.
 status: regression-only
+status_detail: "Interpreter-Konformitätstests in core-tests/eval/cbpv decken die CbpvTerm-Algebra, Kind-Klassifizierung, Capture-vermeidende Substitution, Kleinschritt-Reduktion, budgetierte Normalisierung und Alpha-Äquivalenz ab."
 locale: "de"
 canonicalId: "stdlib/eval"
-canonicalSha256: "88b85369e01a3cfc"
+canonicalSha256: "b3fd9e68ed364f71"
 slug: "/de/docs/stdlib/eval"
 ---
 

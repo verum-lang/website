@@ -4,10 +4,10 @@ title: Asynchrone Commands & Subscriptions
 description: "Seiteneffekte auf Verum-Art — reifiziert, abbrechbar, asynchron."
 locale: "de"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "2149403bc1108a65"
+canonicalSha256: "02bfb8d41f5a4fd1"
 slug: "/de/docs/stdlib/term/guides/async-commands"
-status: unverified
-status_detail: "Leitfaden zu Command und Subscription in core.term.app; die Konformitätssuiten für Layer 6 sind in INVENTORY.md weiterhin unverifiziert."
+status: partial
+status_detail: "Leitfaden zu Command und Subscription in core.term.app; core-tests/term/app/command ist stable, während Subscriptions und die vollständige Event-Loop-Ausführung in INVENTORY.md weiterhin unverified sind."
 ---
 
 # Asynchrone Commands & Subscriptions {#async-commands-subscriptions}

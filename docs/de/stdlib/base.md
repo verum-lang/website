@@ -3,9 +3,10 @@ sidebar_position: 1
 title: base
 description: Das Verum-Präludium — Maybe, Result, Iterator, Operatorprotokolle, panic, env, Zellen.
 status: partial
+status_detail: "Interpreter-Konformitätssuiten bestehen über alle Submodule von core.base hinweg (wobei base/env und base/coercion in INVENTORY.md als complete und Kerntypen als partial markiert sind); native AOT-Parität sowie verbleibende Randfälle bei Iterator, Data und Display werden weiterhin pro Submodul verfolgt."
 locale: "de"
 canonicalId: "stdlib/base"
-canonicalSha256: "cf3fd74f5a934442"
+canonicalSha256: "9985c703f909208d"
 slug: "/de/docs/stdlib/base"
 ---
 

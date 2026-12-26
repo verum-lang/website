@@ -4,7 +4,7 @@ title: "Các lệnh CLI"
 description: "Tài liệu Verum: Các lệnh CLI."
 locale: "vi"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "220aa63b27801ba4"
+canonicalSha256: "080b5ba08a1dfb50"
 slug: "/vi/docs/reference/cli-commands"
 ---
 
@@ -239,6 +239,10 @@ Lấy mẫu:
 
 Các cờ:
 - `--check` — báo lỗi nếu chưa được định dạng chuẩn (chế độ CI).
+- `--stdin` — đọc mã nguồn từ đầu vào chuẩn và ghi kết quả đã định dạng ra stdout.
+- `--stdin-filename <PATH>` — tên tệp dùng cho chẩn đoán khi đọc từ `--stdin`.
+- `--threads <N>` — số lượng luồng worker khi định dạng nhiều tệp.
+- `--on-parse-error <MODE>` — hành vi khi một tệp không thể phân tích cú pháp (skip hoặc error).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -574,8 +578,7 @@ Các cờ:
   và quy kết lịch sử).
 - `--goal <GOAL>` — biểu diễn mệnh đề của mục tiêu đang tập trung; truyền qua
   stdin bằng `--goal -` cho các mục tiêu nhiều dòng.
-- `--lemma <NAME:::SIGNATURE>` — một bổ đề trong phạm vi (có thể lặp lại), hoặc
-  `--lemmas-from <file>` cho một danh sách phân tách bằng dòng mới.
+- `--lemma <NAME:::SIGNATURE>` — một bổ đề trong phạm vi (có thể lặp lại).
 - `--max <MAX>` — số lượng gợi ý tối đa (mặc định 5).
 - `--format <plain|json>`.
 

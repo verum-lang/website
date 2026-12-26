@@ -4,10 +4,10 @@ title: "Лічильник"
 description: "«Hello world» архітектури TEA — інтерактивний лічильник з інкрементом."
 locale: "uk"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "28334293aae88b82"
+canonicalSha256: "756f5b2c5491684e"
 slug: "/uk/docs/stdlib/term/examples/counter"
 status: unverified
-status_detail: "Покроковий приклад використання core.term.app та core.term.widget; набори тестів відповідності Layer 5 та Layer 6 залишаються неперевіреними в INVENTORY.md."
+status_detail: "Покроковий приклад використання core.term.app та core.term.widget; core-tests/term/app/command має статус stable, тоді як набори тестів віджетів Layer 5 і циклу подій Layer 6 залишаються зі статусом unverified в INVENTORY.md."
 ---
 
 # Лічильник {#counter}

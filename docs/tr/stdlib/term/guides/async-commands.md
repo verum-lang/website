@@ -4,10 +4,10 @@ title: Async komutlar ve abonelikler
 description: "Verum usulü yan etkiler — somutlaştırılmış, iptal edilebilir, eşzamansız (async)."
 locale: "tr"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "2149403bc1108a65"
+canonicalSha256: "02bfb8d41f5a4fd1"
 slug: "/tr/docs/stdlib/term/guides/async-commands"
-status: unverified
-status_detail: "core.term.app içindeki Command ve Subscription kılavuzu; Layer 6 uyumluluk paketleri INVENTORY.md'de doğrulanmamış durumdadır."
+status: partial
+status_detail: "core.term.app içindeki Command ve Subscription kılavuzu; core-tests/term/app/command stable durumdadır, abonelikler ve tam olay döngüsü yürütmesi ise INVENTORY.md'de doğrulanmamış durumdadır."
 ---
 
 # Async komutlar ve abonelikler {#async-commands-subscriptions}

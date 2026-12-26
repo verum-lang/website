@@ -88,7 +88,10 @@ native binary compilation). Independent of reference tier. See
 
 **FatRef** — 32-byte reference for unsized types (slices, `dyn`).
 
-**FFI** — Foreign Function Interface. `extern "C"` blocks; C ABI only.
+**FFI** — Foreign Function Interface. Contract-bearing `ffi Name { ... }`
+blocks and `@extern(...)` declarations supporting `"C"`, `"stdcall"`,
+`"fastcall"`, `"sysv64"`, `"system"`, `"interrupt"`, and `"naked"` calling
+conventions. See **[Language → FFI](/docs/language/ffi)**.
 
 ## G
 

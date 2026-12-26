@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "API-Referenz — App-Framework"
 description: "Model, Command, Subscription, run, run_async, interaktive Prompts und OSC-133-Barrierefreiheitsmarker."
-status: unverified
-status_detail: "Model, Command, Subscription, run, run_async, Prompts und OSC-133-Barrierefreiheitshelfer sind in core.term.app implementiert; core-tests/term/app/prompt ist in INVENTORY.md derzeit unverifiziert."
+status: partial
+status_detail: "core-tests/term/app/accessibility ist complete und core-tests/term/app/command ist unter dem Interpreter stable; core-tests/term/app/prompt und die vollständige Event-Loop sind in INVENTORY.md weiterhin unverified."
 locale: "de"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "78e4803247645bc4"
+canonicalSha256: "d46a46870f1f4ab3"
 slug: "/de/docs/stdlib/term/reference/api-app"
 ---
 

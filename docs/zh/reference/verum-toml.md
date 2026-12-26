@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 文档：Verum.toml。"
 locale: "zh"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c75b162bbdf55100"
+canonicalSha256: "ec8d717f8e912e03"
 slug: "/zh/docs/reference/verum-toml"
 ---
 
@@ -179,9 +179,8 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 ```toml
 [verify]
 # 基本行为
-default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
-                                          # proof | thorough | reliable | certified |
-                                          # coherent_static | coherent_runtime | coherent | synthesize
+default_strategy      = "formal"          # runtime | static | fast | formal |
+                                          # proof | thorough | reliable | certified | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # 写入 .verum/state/smt-stats.json
 persist_stats         = true

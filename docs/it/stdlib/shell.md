@@ -2,12 +2,12 @@
 sidebar_position: 26
 title: "core.shell — scripting di shell tipizzato"
 description: "Il framework di scripting di shell tipizzato di Verum — letterali ShellCommand sh#\"...\", Executor con retry/timeout/cancellazione, composizione Pipeline e Transducer, DSL GitCmd/DockerCmd/KubectlCmd, descrittori di file e lock gestiti da CBGR, funzioni integrate pure, utilità di testo, prompt, avanzamento, segnali e helper per script."
-status: regression-only
-status_detail: "I test di conformità dell'interprete coprono ShellResult/ShellError e l'escaping di ShellFlavour. Funzioni integrate, esecutore, job, streaming, utilità di testo e DSL hanno suite non verificate; il dispatch DI con ambito di ShellContext è collegato in core.shell.exec, ShellCommand ed Executor."
+status: partial
+status_detail: "I test di conformità dell'interprete coprono core-tests/shell/escape (complete) e core-tests/shell/result (regression-only). Funzioni integrate, esecutore, job, pipeline, streaming, utilità di testo e DSL dispongono di suite in core-tests/shell; il dispatch DI con ambito di ShellContext è collegato in core.shell.exec, ShellCommand ed Executor."
 slug: "/it/docs/stdlib/shell"
 locale: "it"
 canonicalId: "stdlib/shell"
-canonicalSha256: "3921432eb7e03143"
+canonicalSha256: "32e710665b6f65be"
 ---
 
 # `core.shell` — scripting di shell tipizzato {#core-shell-typed-shell-scripting}
@@ -511,17 +511,18 @@ async fn main() {
 
 | Sottomodulo | Stato | Suite di conformità |
 | --- | --- | --- |
-| `core.shell.escape` | **partial** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` e `default_flavour` coperti; metodi di iterazione sui caratteri di `Escaper` testati separatamente) |
+| `core.shell.escape` | **complete** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` e `default_flavour` coperti; metodi di iterazione sui caratteri di `Escaper` testati a livello di linguaggio) |
 | `core.shell.result` | **regression-only** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
 | `core.shell.builtins` | **unverified** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
 | `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
 | `core.shell.jobs` | **unverified** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
+| `core.shell.pipeline` | **unverified** | [core-tests/shell/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/shell/pipeline) |
 | `core.shell.stream` | **unverified** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
 | `core.shell.text_utils` | **unverified** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
 | `core.shell.dsl.git` | **unverified** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **unverified** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **unverified** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `pipeline`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Nessuna directory di suite autonoma al momento |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Nessuna directory di suite autonoma al momento |
 
 ## Vedi anche {#see-also}
 

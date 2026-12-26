@@ -3,9 +3,10 @@ sidebar_position: 1
 title: base
 description: "Prelud Verum — Maybe, Result, Iterator, protokol operator, panic, env, sel."
 status: partial
+status_detail: "Rangkaian uji kesesuaian interpreter lulus di seluruh submodul core.base (dengan base/env dan base/coercion berstatus complete serta tipe inti berstatus partial dalam INVENTORY.md); paritas AOT natif dan kasus tepi iterator/data/display yang tersisa tetap dilacak per submodul."
 locale: "id"
 canonicalId: "stdlib/base"
-canonicalSha256: "cf3fd74f5a934442"
+canonicalSha256: "9985c703f909208d"
 slug: "/id/docs/stdlib/base"
 ---
 

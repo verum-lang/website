@@ -4,7 +4,7 @@ title: "Comandos da CLI"
 description: "Documentação do Verum: Comandos da CLI."
 locale: "pt-br"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "220aa63b27801ba4"
+canonicalSha256: "080b5ba08a1dfb50"
 slug: "/pt-br/docs/reference/cli-commands"
 ---
 
@@ -236,6 +236,10 @@ Linhas de base (baselines):
 
 Flags:
 - `--check` — retorna erro se houver arquivos não formatados (modo CI).
+- `--stdin` — lê código-fonte da entrada padrão e grava a saída formatada em stdout.
+- `--stdin-filename <PATH>` — nome de arquivo usado para diagnósticos ao ler de `--stdin`.
+- `--threads <N>` — contagem de threads trabalhadoras para formatação de múltiplos arquivos.
+- `--on-parse-error <MODE>` — comportamento quando um arquivo falha na análise sintática (skip ou error).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -573,8 +577,7 @@ Flags:
   e atribuição de histórico).
 - `--goal <GOAL>` — representação da proposição do objetivo focado; passe via
   stdin com `--goal -` para objetivos de múltiplas linhas.
-- `--lemma <NAME:::SIGNATURE>` — um lema em escopo (repetível), ou
-  `--lemmas-from <file>` para uma lista separada por quebras de linha.
+- `--lemma <NAME:::SIGNATURE>` — um lema em escopo (repetível).
 - `--max <MAX>` — número máximo de sugestões (padrão 5).
 - `--format <plain|json>`.
 

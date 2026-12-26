@@ -4,7 +4,7 @@ title: "Quy trình biên dịch"
 description: "Các pha từ đầu đến cuối của trình biên dịch ưu tiên VBC trong Verum — phân tích cú pháp trực tiếp thành AST, đăng ký meta, kiểm chứng, phân tích ngữ nghĩa, hạ bậc VBC, đơn hình hóa, thực thi và liên kết."
 locale: "vi"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "8dae2e57ec498785"
+canonicalSha256: "36abc5de3571f32d"
 slug: "/vi/docs/architecture/compilation-pipeline"
 ---
 
@@ -151,9 +151,12 @@ hạ bậc âm thầm.
 ## Pha 3 — Mở rộng macro & xử lý literal {#phase-3-macro-expansion-literal-processing}
 
 - Macro thủ tục (các hàm được đăng ký qua `@derive`, `@meta_macro`).
-- Phân tích cú pháp tagged-literal (`json#`, `sql#`, `rx#`, `url#`, …).
-  Mỗi thẻ kiểm tra hợp lệ nội dung ngay tại thời điểm biên dịch; nội dung
-  không hợp lệ là **lỗi biên dịch**, không phải lỗi lúc chạy.
+- Phân tích cú pháp tagged-literal (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …).
+  Trên quy trình CLI mặc định, `json#` và `sh#` được kiểm tra cấu trúc tại
+  thời điểm phân tích cú pháp và `sh#` hạ bậc kèm cơ chế tự động thoát
+  đối số shell; các thẻ khác đòi hỏi trình xử lý thời điểm biên dịch tường
+  minh hoặc bộ phân tích ở tầng thư viện thay vì bị quy trình tự động từ
+  chối (xem **[literal gắn thẻ](/vi/docs/language/tagged-literals)**).
 - Thực thi tính vệ sinh (hygiene) cho `quote` / splice / `lift` (xem
   **[siêu lập trình](/vi/docs/language/meta/quote-and-hygiene)**).
 
@@ -235,7 +238,9 @@ phân mã gốc.
 
 Kiểm tra hợp lệ rằng mọi mệnh đề `using [...]` đều có `provide` tương
 ứng trên mọi đường gọi, thực thi việc suy giảm quyền năng và từ chối các
-ngữ cảnh bị cấm khai báo qua ràng buộc phủ định kiểu `!IO`.
+ngữ cảnh thời gian chạy bị cấm khai báo qua ràng buộc phủ định `!Context`
+(chẳng hạn `!Network` hoặc `!Database`; tính thuần khiết tại thời điểm
+biên dịch được kiểm tra riêng thông qua các thuộc tính tính toán `pure fn`).
 
 Đồng thời chạy kiểm tra thực thi Send/Sync cho các giá trị đi qua `spawn`.
 
@@ -273,19 +278,20 @@ tái sử dụng các bản chuyên biệt hóa giữa các lần dựng tăng d
 
 `phase_interpret` chạy trực tiếp VBC với đầy đủ kiểm tra an toàn. Được
 sử dụng cho `verum run app.vr` một tệp, `verum run --interp`,
-`verum test`, `verum bench`, thực thi trong Studio, và đánh giá `meta fn`
-bên trong các Pha 2–4.
+`verum test --interp`, `verum bench --interp`, mặc định cho các bài kiểm
+thử `@property`, thực thi trong Studio, và đánh giá `meta fn` bên trong
+các Pha 2–4.
 
 ### Tầng 1 — AOT {#tier-1-aot}
 
 `run_native_compilation` hạ bậc VBC → LLVM IR thông qua
 `verum_codegen::llvm::VbcToLlvmLowering`, chạy quy trình tối ưu hóa của
 LLVM, phát ra các tệp đối tượng và chuyển tiếp cho **Pha 7.5 liên kết**
-bên dưới. Được kích hoạt bởi `verum build`, `verum run --aot`, hoặc
-`[codegen] tier = "aot"` trong `verum.toml` (mặc định cho thực thi dự án;
-đặt `[codegen] tier = "interpret"` hoặc truyền `--interp` để chạy dự án
-qua trình thông dịch; các cờ CLI tường minh ghi đè cấu hình trong
-manifest).
+bên dưới. Được kích hoạt bởi `verum build`, `verum run --aot`, các lần chạy
+`verum test` và `verum bench` mặc định, hoặc `[codegen] tier = "aot"`
+trong `Verum.toml` (mặc định cho thực thi dự án; đặt
+`[codegen] tier = "interpret"` hoặc truyền `--interp` để chạy dự án qua
+trình thông dịch; các cờ CLI tường minh ghi đè cấu hình trong manifest).
 
 :::note{title="Hàng rào đồng bộ worker trước LLVM"}
 LLVM khởi tạo bộ đăng ký pass ở back-end một cách lười biếng thông qua

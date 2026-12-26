@@ -236,6 +236,10 @@ Baselines:
 
 Flags:
 - `--check` — error if unformatted (CI mode).
+- `--stdin` — read source from standard input and write formatted output to stdout.
+- `--stdin-filename <PATH>` — filename used for diagnostics when reading from `--stdin`.
+- `--threads <N>` — worker thread count for multi-file formatting.
+- `--on-parse-error <MODE>` — behavior when a file fails to parse (skip or error).
 - `--verbose`.
 
 ### `verum lint`
@@ -573,8 +577,7 @@ Flags:
   and history attribution).
 - `--goal <GOAL>` — the focused goal's proposition rendering; pipe via
   stdin with `--goal -` for multi-line goals.
-- `--lemma <NAME:::SIGNATURE>` — a lemma in scope (repeatable), or
-  `--lemmas-from <file>` for a newline-separated list.
+- `--lemma <NAME:::SIGNATURE>` — a lemma in scope (repeatable).
 - `--max <MAX>` — maximum number of suggestions (default 5).
 - `--format <plain|json>`.
 

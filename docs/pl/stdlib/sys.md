@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: "Inicjalizacja jądra V-LLSI — bezpośrednie wywołania systemowe, silnik I/O, abstrakcje platformowe."
 status: partial
+status_detail: "Wiązania wywołań systemowych platformy, pomosty czasu/procesów/pamięci systemu operacyjnego oraz abstrakcje V-LLSI mają częściowe pokrycie w interpreterze i kodzie natywnym w systemach Linux, macOS oraz Windows; moduły wbudowane (embedded) i bez środowiska uruchomieniowego (no-runtime) są bramkowane przy kompilacji i testowane osobno."
 locale: "pl"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/pl/docs/stdlib/sys"
 ---
 

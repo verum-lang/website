@@ -3,9 +3,10 @@ sidebar_position: 1
 title: math
 description: "Ngăn xếp toán học phân tầng — libm, đại số tuyến tính, giải tích, tensor, đạo hàm tự động, mạng nơ-ron, SSM, tác tử, toán học thuần túy."
 status: partial
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed và autodiff có độ bao phủ partial; simple, checked và category_finite ở mức regression-only; các cây con toán học còn lại mang các bộ kiểm thử unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/math"
-canonicalSha256: "f671a010e958d8f8"
+canonicalSha256: "17cfed763ada2be2"
 slug: "/vi/docs/stdlib/math"
 ---
 
@@ -34,6 +35,30 @@ tại của CPU.
   việc chia ô tường minh, bộ đệm và nhân CPU tùy chỉnh, `core.simd` cho các làn
   SIMD khả chuyển thô, và `core.random` cho bộ sinh giả ngẫu nhiên vô hướng hoặc
   ngẫu nhiên an toàn mật mã.
+
+## Trạng thái mô-đun {#module-status}
+
+Mỗi mô-đun `core.math.*` đã kiểm toán theo dõi mức độ tuân thủ trong `core-tests/math/`
+theo [quy ước trạng thái chung](./status-convention.md#status-keywords):
+
+| Mô-đun | Trạng thái | Bộ kiểm thử tuân thủ |
+|---|---|---|
+| `integers.vr` | **complete** | [core-tests/math/integers](https://github.com/verum-lang/verum/tree/main/core-tests/math/integers) — các biến thể `DivMode`, phép chia Euclid/sàn/trần, GCD/LCM và số học mô-đun |
+| `random.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — khởi tạo `RandomKey` và các thao tác khóa PRNG có thể tách |
+| `agent.vr` | **complete** | [core-tests/math/agent](https://github.com/verum-lang/verum/tree/main/core-tests/math/agent) — `AgentRole` và các nguyên thủy trạng thái tác tử |
+| `big_uint.vr` | **complete** | [core-tests/math/big_uint](https://github.com/verum-lang/verum/tree/main/core-tests/math/big_uint) — số học không dấu độ chính xác tùy ý `BigUint` |
+| `bitvec.vr` | **complete** | [core-tests/math/bitvec](https://github.com/verum-lang/verum/tree/main/core-tests/math/bitvec) — các hàm tạo và phép toán vectơ bit độ rộng cố định |
+| `linalg.vr` | **complete** | [core-tests/math/linalg](https://github.com/verum-lang/verum/tree/main/core-tests/math/linalg) — chuyển vị ma trận và bề mặt dữ liệu đại số tuyến tính |
+| `observational.vr` | **complete** | [core-tests/math/observational](https://github.com/verum-lang/verum/tree/main/core-tests/math/observational) — bề mặt `OttType` của lý thuyết kiểu quan sát |
+| `strata.vr` | **complete** | [core-tests/math/strata](https://github.com/verum-lang/verum/tree/main/core-tests/math/strata) — các biến thể và thẻ `Stratum` phân tầng MSFS |
+| `tensor.vr` | **partial** | [core-tests/math/tensor](https://github.com/verum-lang/verum/tree/main/core-tests/math/tensor) — khoảng byte, vật mang số nguyên, quyền sở hữu lưu trữ, ép kiểu, khung nhìn theo bước nhảy và kiểm tra biên trên trình thông dịch và AOT |
+| `ieee754_deterministic.vr` | **partial** | [core-tests/math/ieee754_deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/math/ieee754_deterministic) — so sánh chính xác từng bit cho `exp`, `exp2`, `expm1`, `ln` và `log2` |
+| `autodiff.vr` | **partial** | [core-tests/math/autodiff](https://github.com/verum-lang/verum/tree/main/core-tests/math/autodiff) — tập con đạo hàm tự động xuôi/ngược |
+| `distributed.vr` | **partial** | [core-tests/math/distributed](https://github.com/verum-lang/verum/tree/main/core-tests/math/distributed) — các kiểu và siêu dữ liệu giao tiếp tập thể |
+| `simple.vr` | **regression-only** | [core-tests/math/simple](https://github.com/verum-lang/verum/tree/main/core-tests/math/simple) — cực trị có dấu, hòa giá trị và độ lớn dưới trình thông dịch và AOT |
+| `checked.vr` | **regression-only** | [core-tests/math/checked](https://github.com/verum-lang/verum/tree/main/core-tests/math/checked) — `CheckedResult` và các phép toán `Int64` có kiểm tra/bão hòa |
+| `category_finite.vr` | **regression-only** | [core-tests/math/category_finite](https://github.com/verum-lang/verum/tree/main/core-tests/math/category_finite) — phạm trù hữu hạn, đối tượng, cấu xạ và tra cứu hợp thành |
+| `bits.vr`, `bytecode.vr`, `complex.vr`, `constants.vr`, `examples.vr`, `ffi.vr`, `mlir.vr`, `tactics.vr`, `frameworks/owl2_fs`, `frameworks/registry` | **unverified** | [core-tests/math/bits](https://github.com/verum-lang/verum/tree/main/core-tests/math/bits), [core-tests/math/bytecode](https://github.com/verum-lang/verum/tree/main/core-tests/math/bytecode), [core-tests/math/complex](https://github.com/verum-lang/verum/tree/main/core-tests/math/complex), [core-tests/math/constants](https://github.com/verum-lang/verum/tree/main/core-tests/math/constants), [core-tests/math/examples](https://github.com/verum-lang/verum/tree/main/core-tests/math/examples), [core-tests/math/ffi](https://github.com/verum-lang/verum/tree/main/core-tests/math/ffi), [core-tests/math/mlir](https://github.com/verum-lang/verum/tree/main/core-tests/math/mlir), [core-tests/math/tactics](https://github.com/verum-lang/verum/tree/main/core-tests/math/tactics), [core-tests/math/frameworks/owl2_fs](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/owl2_fs), [core-tests/math/frameworks/registry](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/registry) |
 
 ## Tổng quan các tầng {#layer-overview}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "적합성 커버리지는 API와 백엔드에 따라 다릅니다. 일부 비동기 프로그램은 네이티브로 컴파일되고 실행되지만, 이것이 모든 실행기, 데드라인, 취소 또는 정리 경로의 동등성을 보장하지는 않습니다. 이 문서에서 설명하는 LocalExecutor 호출 순서는 구동할 태스크가 생기는 즉시 패닉하며, block_on 역시 실패합니다. spawn 호출 후 핸들을 await하는 방식은 동작하므로 LocalExecutor 섹션을 참고하시기 바랍니다."
 locale: "ko"
 canonicalId: "stdlib/async"
-canonicalSha256: "51bd78da6683f3bc"
+canonicalSha256: "01ff3df53cbeff78"
 slug: "/ko/docs/stdlib/async"
 ---
 
@@ -60,7 +60,7 @@ slug: "/ko/docs/stdlib/async"
 | `spawn_with.vr`    | **partial**  | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — `CircuitState` 브레이커 생명주기(`Closed` → `Open` → `HalfOpen` → `Closed`)와 시도 분류를 다룹니다. |
 | `executor.vr`      | **partial** (설정 표면) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 설정 표면이 `--interp`에서 통과합니다: `RuntimeBuilder` 생성, 세터(setter)와 전체 빌더 체인, `AsyncRuntimeConfig` 프리셋(`default` / `cpu_bound` / `io_bound`) 및 세터 표면, 빌더의 대량 컨테이너, 그리고 프리셋이 따르는 대수적 법칙을 다룹니다. 실제 `block_on(future)` 왕복에는 네이티브 런타임 동등성이 없습니다. |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — 단위, 속성, 통합 및 회귀 스위트가 `--interp`에서 통과하며, empty / once / repeat 경계에서의 `size_hint` 법칙, 폴(poll) 루프 소진 고착성, `stream_from_fn`을 통한 제너레이터 기반 종료, 수동 폴 드라이버를 통한 `List` 드레인, 제네릭 원소 복제를 다룹니다. 연쇄 어댑터(`map` / `filter` / `take` 중첩) 커버리지는 제약된 `implement` 디스패치로 인해 부분적으로만 지원됩니다. |
-| `generator.vr`     | unverified   | — 런타임에 결합되어 있어 실행기 테스트베드 커버리지가 필요합니다. |
+| `generator.vr`     | **unverified** | [core-tests/async/generator](https://github.com/verum-lang/verum/tree/main/core-tests/async/generator) — 런타임에 결합되어 있어 실행기 테스트베드 커버리지가 필요합니다. |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`, `SleepUntil`, `Delay` 생성 표면, `TimerInterval`의 즉시 대 첫 틱(first-tick) 분할, 디바운스 및 스로틀 상태 머신 왕복, 비단조 시각(non-monotonic instant) 거부, 대표 간격에 걸친 리셋 후 획득, `TimeoutError` 동등성을 다룹니다. |
 | `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — 블로킹 `Interval.tick()` 드리프트 보정 및 음수 주기 클램핑; 실제 `AsyncInterval` 스트림 폴링에는 활성 실행기가 필요합니다. |
 | `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — 대기(pending), 부분 진행, `WriteZero` 및 I/O 오류 전반에 걸친 `AsyncRead`, `AsyncWrite`, `AsyncBufRead` 및 소유된 `WriteFuture<W>` 폴링을 다룹니다. |

@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: "Amorçage du noyau V-LLSI — appels système directs, moteur d'E/S et abstractions de plateforme."
 status: partial
+status_detail: "Les liaisons d'appels système de plateforme, les passerelles temps/processus/mémoire de l'OS et les abstractions V-LLSI disposent d'une couverture partielle en interpréteur et en natif sur Linux, macOS et Windows ; les modules embarqués et no-runtime sont conditionnés à la compilation et testés séparément."
 locale: "fr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/fr/docs/stdlib/sys"
 ---
 

@@ -4,7 +4,7 @@ title: CBGR
 description: "Tài liệu Verum: CBGR."
 locale: "vi"
 canonicalId: "language/cbgr"
-canonicalSha256: "ddaa91b5cbf15823"
+canonicalSha256: "7cc13f7a1ebb9248"
 slug: "/vi/docs/language/cbgr"
 ---
 
@@ -83,14 +83,35 @@ một đối tượng sẽ cập nhật chúng với thứ tự `Release`/`AcqRe
 
 ## Phép kiểm tra {#the-check}
 
-```
-fn deref(r: ThinRef<T>) -> &T {
-    let hdr = header_of(r.pointer);
-    if hdr.generation != r.generation {
-        panic_use_after_free();
-    }
-    unsafe { &*r.pointer }
+Trong mã người dùng, các tham chiếu `&T` và `&mut T` thông thường tự động
+mang kiểm tra hợp lệ CBGR, trong khi `&checked T` lược bỏ phép kiểm tra lúc
+chạy một khi phân tích thoát chứng minh được tính an toàn:
+
+```verum
+fn read_point(p: &Int) -> Int {
+    *p
 }
+
+fn add_checked(a: &checked Int, b: &checked Int) -> Int {
+    *a + *b
+}
+
+fn main() {
+    let x = Heap.new(40);
+    let y = 2;
+    assert_eq(read_point(&*x) + add_checked(&checked y, &checked 0), 42);
+}
+```
+
+Về mặt khái niệm, mỗi phép giải tham chiếu Tầng 0 thực hiện một phép kiểm tra
+thế hệ và kỷ nguyên:
+
+```text
+deref(r: ThinRef<T>) -> &T:
+    hdr = allocation_header(r.pointer)
+    if hdr.generation != r.generation || hdr.epoch != r.epoch:
+        panic("use after free / expired reference")
+    return &*r.pointer
 ```
 
 Ba lệnh nạp, một phép so sánh, một nhánh điều kiện — giữ cho bước xác thực
@@ -133,9 +154,11 @@ hai cơ chế an toàn trực giao — và Verum sử dụng cả hai.
 Số thế hệ có kích thước 32-bit. Ở tốc độ một cấp phát trên một đối tượng
 mỗi nano-giây, hiện tượng tràn vòng mất ~4,3 giây. Để ngăn việc tái sử
 dụng lại một số thế hệ trong khi các tham chiếu cũ vẫn trỏ tới nó, bộ
-cấp phát sử dụng **kỷ nguyên (epochs)**: một bộ đếm kỷ nguyên cục bộ
-theo luồng tiến lên định kỳ, và các tham chiếu bị vô hiệu hóa khi vượt
-qua ranh giới kỷ nguyên. Việc này được môi trường chạy xử lý tự động.
+cấp phát sử dụng **kỷ nguyên (epochs)**: khi số thế hệ 32-bit bị tràn vòng,
+một phép CAS nguyên tử sẽ tăng kỷ nguyên 16-bit lên và đặt lại số thế hệ
+(kỷ nguyên tiến lên một cách tường minh khi tràn vòng, không dựa vào đồng hồ
+chạy nền định kỳ), làm mất hiệu lực các tham chiếu mang dấu kỷ nguyên trước
+đó. Việc này được môi trường chạy xử lý tự động.
 
 ## Các bit quyền năng {#capability-bits}
 
@@ -199,9 +222,10 @@ tra xem những tham chiếu nào đã được thăng hạng bằng lệnh:
 
 ```bash
 $ verum analyze --escape ./src/main.vr
-function     total   tier0   tier1   tier2   promoted
-process        42       3      39       0          39/42 (92.9%)
-tight_loop      8       0       8       0           8/8  (100%)
+CBGR Escape Analysis Report
+  Functions analyzed: 12
+  Tier 1 (0ns):       47 references promoted (94.0%)
+  Tier 0 (~1.5ns):     3 references retained (6.0%)
 ```
 
 Hoặc kết xuất toàn bộ bộ phân tích với `verum analyze --all`. Trên mã
@@ -219,19 +243,21 @@ truy cập đã được kiểm tra tĩnh).
 
 ## Số liệu hiệu năng {#performance-numbers}
 
-Hồ sơ chi phí tiêu biểu trên phần cứng 64-bit hiện đại (bản dựng phát hành có bật LTO):
+Ngân sách thiết kế kiến trúc của Verum cho phép xác thực CBGR Tầng 0 là
+`< 15 ns` mỗi lần kiểm tra. Các vi chuẩn (microbenchmark) Criterion trong
+`crates/verum_cbgr/benches/production_targets.rs` đo được các thủ tục xác
+thực trên đường dẫn nóng thấp hơn nhiều so với ngân sách đó:
 
-| Thao tác | Số chu kỳ | Nano-giây |
-|-----------|--------|-------------|
-| Giải tham chiếu con trỏ không kiểm tra | 2 | 0,5 |
-| Giải tham chiếu `&checked T` | 2 | 0,5 |
-| Kiểm tra CBGR `&T` + giải tham chiếu | 55 | 13,8 |
-| Kiểm tra `&T` + trượt cache trên tiêu đề | 220 | 55 |
-| Giải phóng + tăng bộ đếm thế hệ | 80 | 20 |
+| Thao tác | Đo được / mục tiêu | Ghi chú |
+|-----------|-------------------|---------|
+| Giải tham chiếu `&checked T` / `&unsafe T` | Chi phí kiểm tra `0 ns` | Đã kiểm chứng lúc biên dịch hoặc chứng minh thủ công; không nạp header CBGR |
+| Kiểm tra CBGR `&T` hợp lệ | `~1.6 ns` (mục tiêu `< 15 ns`) | Xác thực thế hệ + kỷ nguyên trên header nóng trong cache |
+| Kiểm tra CBGR `&T` không hợp lệ | `~1.2 ns` | Từ chối đường dẫn nhanh khi lệch thế hệ |
+| Lô 100 phép kiểm tra `&T` | `~1.25 ns` / phép kiểm tra | Xác thực header được khấu hao trên cache nóng |
 
-Dòng "trượt cache" là trường hợp xấu nhất — tiêu đề được thiết kế để
-dùng chung một dòng cache với đối tượng, nên trong các mẫu truy cập điển
-hình nó thường đã nóng sẵn trong bộ đệm.
+Hãy đo lại trên phần cứng mục tiêu của bạn bằng `cargo bench -p verum_cbgr --bench production_targets`.
+Header được đặt liền kề với vùng cấp phát để các mẫu truy cập điển hình giữ
+nó nằm cùng một dòng cache với phần tải (payload).
 
 ## Mô hình tư duy {#mental-model}
 

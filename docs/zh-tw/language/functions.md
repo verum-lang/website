@@ -4,7 +4,7 @@ title: 函式
 description: "Verum 文件：函式。"
 locale: "zh-tw"
 canonicalId: "language/functions"
-canonicalSha256: "71f5af3ab4411e53"
+canonicalSha256: "62ce9219b1b6ccb0"
 slug: "/zh-tw/docs/language/functions"
 ---
 
@@ -106,10 +106,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 接收者（receiver）參數使用專用形式：
 
 ```verum
-fn method(&self) { ... }          // 不可變借用
-fn mutate(&mut self) { ... }      // 可變借用
-fn consume(self) { ... }          // 傳值消耗
-fn checked(&checked self) { ... } // 經證明安全的借用
+fn method(&self) { ... }               // 不可變借用
+fn mutate(&mut self) { ... }           // 可變借用
+fn consume(self) { ... }               // 傳值消耗
+fn read_checked(&checked self) { ... } // 經證明安全的借用
 ```
 
 在安全的同步函式上，具名 `&T` 或 `&mut T` 參數上的 `@noescape` 會將借用限制於該次呼叫期間。實作可以讀取被參考物件，也能透過可變參考修改它；但回傳該借用、將其存入存活更久的物件，或在回傳的閉包中擷取它，皆會構成生命期錯誤。原本已儲存在被參考物件中的參考在複製時仍保有自身原有的生命期。

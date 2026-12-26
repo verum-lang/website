@@ -4,7 +4,7 @@ title: Derleme Hattı
 description: "Verum'un VBC öncelikli derleyicisinin uçtan uca aşamaları — doğrudan AST'ye ayrıştırma, meta kaydı, doğrulama, anlamsal analiz, VBC alçaltma, tekbiçimlendirme, yürütme ve bağlama."
 locale: "tr"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "8dae2e57ec498785"
+canonicalSha256: "36abc5de3571f32d"
 slug: "/tr/docs/architecture/compilation-pipeline"
 ---
 
@@ -149,9 +149,12 @@ sessizce alçaltılmak yerine çağrı noktasında reddedilir.
 ## Aşama 3 — Makro genişletme ve değişmez işleme {#phase-3-macro-expansion-literal-processing}
 
 - Yordamsal makrolar (`@derive`, `@meta_macro` ile kaydedilmiş işlevler).
-- Etiketli değişmez ayrıştırması (`json#`, `sql#`, `rx#`, `url#`, …). Her
-  etiket içeriğini derleme zamanında doğrular; geçersiz içerik çalışma
-  zamanı başarısızlığı değil, **derleme hatasıdır**.
+- Etiketli değişmez ayrıştırması (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …).
+  Varsayılan CLI hattında `json#` ve `sh#` ayrıştırma zamanı yapısal
+  denetimlerinden geçer ve `sh#` otomatik kabuk argümanı kaçışıyla alçaltılır;
+  diğer etiketler otomatik hat reddi yerine açık derleme zamanı işleyicileri
+  veya kütüphane düzeyi ayrıştırıcılar gerektirir (bkz.
+  **[etiketli değişmezler](/tr/docs/language/tagged-literals)**).
 - `quote` / splice / `lift` hijyen zorlaması (bkz.
   **[meta programlama](/tr/docs/language/meta/quote-and-hygiene)**).
 
@@ -229,8 +232,10 @@ eşlikçilerini veya yerel türevlemeyi doğrulamaz.
 
 Her `using [...]` yan tümcesinin her çağrı yolunda eşleşen bir
 `provide` ifadesine sahip olduğunu doğrular, yetenek zayıflatmayı
-(capability attenuation) zorunlu kılar ve `!IO` biçimindeki negatif
-kısıtlarla bildirilen yasaklı bağlamları reddeder.
+(capability attenuation) zorunlu kılar ve `!Context` negatif
+kısıtlarıyla bildirilen yasaklı çalışma zamanı bağlamlarını (`!Network`
+veya `!Database` gibi; derleme zamanı saflığı `pure fn` hesaplama
+özellikleri üzerinden ayrı olarak denetlenir) reddeder.
 
 Ayrıca `spawn` sınırını geçen değerler için Send/Sync zorlamasını
 çalıştırır.
@@ -270,16 +275,18 @@ artımlı derlemelerde özelleştirmeleri yeniden kullanır.
 
 `phase_interpret`, VBC'yi tam güvenlik denetimleriyle doğrudan
 çalıştırır. Tek dosyalı `verum run app.vr`, `verum run --interp`,
-`verum test`, `verum bench`, Verum Studio yürütmesi ve Aşama 2–4
-içindeki `meta fn` değerlendirmesi tarafından kullanılır.
+`verum test --interp`, `verum bench --interp`, varsayılan olarak
+`@property` testleri, Verum Studio yürütmesi ve Aşama 2–4 içindeki
+`meta fn` değerlendirmesi tarafından kullanılır.
 
 ### Katman 1 — AOT {#tier-1-aot}
 
 `run_native_compilation`, `verum_codegen::llvm::VbcToLlvmLowering`
 aracılığıyla VBC → LLVM IR alçaltmasını yapar, LLVM'nin eniyileme
 hattını çalıştırır, nesne dosyalarını üretir ve aşağıdaki **Aşama 7.5
-bağlamaya** devreder. `verum build`, `verum run --aot` veya `verum.toml`
-içindeki `[codegen] tier = "aot"` ile tetiklenir (proje yürütmesi için
+bağlamaya** devreder. `verum build`, `verum run --aot`, varsayılan
+`verum test` ve `verum bench` çalıştırmaları veya `Verum.toml` içindeki
+`[codegen] tier = "aot"` ile tetiklenir (proje yürütmesi için
 varsayılan budur; bir projeyi yorumlayıcı üzerinden çalıştırmak için
 `[codegen] tier = "interpret"` ayarlayın veya `--interp` bayrağını geçin;
 açık CLI bayrakları bildirim ayarlarını geçersiz kılar).

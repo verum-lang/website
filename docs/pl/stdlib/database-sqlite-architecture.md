@@ -6,7 +6,7 @@ status_detail: "Pierścień 5 (domain). Natywne warstwy SQLite od L0 do L7 są z
 sidebar_position: 2
 locale: "pl"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/pl/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -939,9 +939,11 @@ Aby konkretnie pokazać, „co faktycznie robi silnik”:
 
 Jeśli cokolwiek zawiedzie w warstwach L1..L4, błąd propaguje się w górę jako
 `ExecError(code, msg)`, zostaje opakowany przez L6 jako `StmtError`, a L7
-ujawnia go jako `DbError.DbStmtError(_)` (lub jeden z bardziej szczegółowych
-wariantów, jeśli kod odpowiada dobrze znanej klasie — `DbConstraint`, `DbBusy`,
-`DbReadonly`).
+ujawnia go jako `SqliteApiDbError.DbStmtError(_)` (lub jeden z bardziej szczegółowych
+wariantów L7, jeśli kod odpowiada dobrze znanej klasie — `SqliteApiDbError.DbConstraint`,
+`SqliteApiDbError.DbBusy`, `SqliteApiDbError.DbReadonly`). Warstwa adaptera w
+`core.database.sqlite.error` mapuje te wewnętrzne warianty L7 na wspólne
+warianty `DbError.Adapter` oraz `DbError.QueryFailed` w Spindle.
 
 ## Strategia testowania poszczególnych warstw {#testing-strategy-per-layer}
 

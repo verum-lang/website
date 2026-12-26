@@ -1,11 +1,12 @@
 ---
 sidebar_position: 3
 title: eval
-description: "Call-by-Push-Value 항 대수 — 효과와 평가 전략을 위한 기반."
+description: "Call-by-Push-Value 항 대수 — 계산 속성과 평가 전략을 위한 기반."
 status: regression-only
+status_detail: "core-tests/eval/cbpv의 인터프리터 적합성 테스트는 CbpvTerm 대수, 카인드 분류, 포획 회피 치환, 작은 단계 축약, 예산 제한 정규화 및 알파 동치를 다룹니다."
 locale: "ko"
 canonicalId: "stdlib/eval"
-canonicalSha256: "88b85369e01a3cfc"
+canonicalSha256: "b3fd9e68ed364f71"
 slug: "/ko/docs/stdlib/eval"
 ---
 

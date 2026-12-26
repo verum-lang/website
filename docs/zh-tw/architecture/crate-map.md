@@ -4,7 +4,7 @@ title: Crate 對照表
 description: "Verum 技術文件：Crate 對照表。"
 locale: "zh-tw"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "7711ae75592d62ee"
+canonicalSha256: "8614fb3271c51989"
 slug: "/zh-tw/docs/architecture/crate-map"
 ---
 
@@ -67,7 +67,7 @@ Verum 編譯器工作區中的每一個 crate——宣告於根目錄 `Cargo.tom
 | `verum_lsp`         | Language Server Protocol 實作（LSP 3.17）：自動補全、診斷、懸停提示、程式碼動作、語意標記、精化驗證、窮舉性提示、CBGR 提示、行內數值、型別階層、工作區索引、指令碼模式剖析。 | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | 除錯配接器協定（Debug Adapter Protocol）伺服器。 | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Verum Studio 宿主端、專案分析、經審查的代理操作、行程外原始碼證明整合，以及瀏覽器工作區 UI。 | `src/`, `ui/` |
-| `verum_cli`         | 命令列前端（`verum` 二進位檔）。容納所有子指令：`build`、`run`、`test`、`check`、`lint`、`fmt`、`lsp`、`dap`、`studio`、`repl`、`bench`、`audit`、`audit_gate`、`cache`、`cog_*`、`cubical`、`doc`、`doctor`、`explain`、`export`、`extract`、`fuzz`、`import`、`init`、`lex_mask`、`lint_*`、`llm_tactic`、`owl2`、`proof_*`、`property`、`publish`、`search`、`smt_check` 等。 | `main.rs`, `commands/` |
+| `verum_cli`         | 命令列前端（`verum` 二進位檔）。容納所有子指令：`build`、`run`、`test`、`check`、`lint`、`fmt`、`lsp`、`dap`、`studio`、`repl`、`bench`、`analyze`、`audit`、`cache`、`cog-registry`、`doc`、`doctor`、`explain`、`init`、`llm-tactic`、`package`（`publish`/`search`）、`proof-draft`、`proof-repair`、`proof-repl`、`stdlib`、`verify`、`watch` 等。 | `main.rs`, `commands/` |
 | `verum_integration_tests` | 跨整個工作區的端對端整合測試套件。 | `lib.rs` |
 | `verum_test_support` | 測試套件建置所依據的共享輔助工具，讓測試夾具與計時測試架能集中撰寫一次，而不必分散於各個 crate。 | `lib.rs` |
 

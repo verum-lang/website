@@ -3,9 +3,10 @@ sidebar_position: 1
 title: math
 description: "Багатошаровий математичний стек — libm, лінійна алгебра, математичний аналіз, тензори, автодиференціювання, нейронні мережі, моделі простору станів, агенти, чиста математика."
 status: partial
+status_detail: "Тести відповідності в інтерпретаторі проходять для core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed та autodiff мають часткове покриття (partial); simple, checked і category_finite мають статус regression-only; решта піддерев math мають неверифіковані (unverified) набори в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/math"
-canonicalSha256: "f671a010e958d8f8"
+canonicalSha256: "17cfed763ada2be2"
 slug: "/uk/docs/stdlib/math"
 ---
 
@@ -19,6 +20,30 @@ slug: "/uk/docs/stdlib/math"
   - **Кільце 5 (`domain`)**: зовнішні каталоги аксіом фреймворків і саморозпізнавання (`core.math.frameworks`, `core.math.foundations`).
 - **Шляхи підключення:** `core.math` реекспортує найуживаніші сутності з шарів 0–7, або підключайте окремі підмодулі безпосередньо (такі як `core.math.linalg`, `core.math.calculus`, `core.math.big_uint`, `core.math.coding`, `core.math.hott` чи `core.math.frameworks`).
 - **Коли обирати `core.math` замість альтернатив:** використовуйте `core.math.simple` для зручних допоміжних засобів тензорів і навчання, `core.math.advanced` для явного тайлінгу, буферів і власних ядер CPU, `core.simd` для сирих переносимих ліній SIMD, а `core.random` для скалярної псевдовипадкової або криптографічно стійкої генерації випадкових чисел.
+
+## Статус модулів {#module-status}
+
+Кожен перевірений модуль `core.math.*` відстежує відповідність у `core-tests/math/`
+згідно зі [спільною конвенцією статусів](./status-convention.md#status-keywords):
+
+| Модуль | Статус | Набір тестів відповідності |
+|---|---|---|
+| `integers.vr` | **complete** | [core-tests/math/integers](https://github.com/verum-lang/verum/tree/main/core-tests/math/integers) — варіанти `DivMode`, ділення Евкліда / з округленням вниз / вгору, НСД/НСК та модульна арифметика |
+| `random.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — конструювання `RandomKey` і операції з розщеплюваними ключами ГПВЧ |
+| `agent.vr` | **complete** | [core-tests/math/agent](https://github.com/verum-lang/verum/tree/main/core-tests/math/agent) — `AgentRole` і примітиви стану агентів |
+| `big_uint.vr` | **complete** | [core-tests/math/big_uint](https://github.com/verum-lang/verum/tree/main/core-tests/math/big_uint) — беззнакова арифметика довільної точності `BigUint` |
+| `bitvec.vr` | **complete** | [core-tests/math/bitvec](https://github.com/verum-lang/verum/tree/main/core-tests/math/bitvec) — конструктори та операції бітових векторів фіксованої ширини |
+| `linalg.vr` | **complete** | [core-tests/math/linalg](https://github.com/verum-lang/verum/tree/main/core-tests/math/linalg) — транспонування матриць та інтерфейс даних лінійної алгебри |
+| `observational.vr` | **complete** | [core-tests/math/observational](https://github.com/verum-lang/verum/tree/main/core-tests/math/observational) — інтерфейс `OttType` спостережної теорії типів |
+| `strata.vr` | **complete** | [core-tests/math/strata](https://github.com/verum-lang/verum/tree/main/core-tests/math/strata) — варіанти й теги `Stratum` стратифікації MSFS |
+| `tensor.vr` | **partial** | [core-tests/math/tensor](https://github.com/verum-lang/verum/tree/main/core-tests/math/tensor) — байтові діапазони, цілочисельні носії, володіння сховищем, приведення типів, розріджені (strided) представлення та перевірка меж в інтерпретаторі й AOT |
+| `ieee754_deterministic.vr` | **partial** | [core-tests/math/ieee754_deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/math/ieee754_deterministic) — побітово точні порівняння для `exp`, `exp2`, `expm1`, `ln` та `log2` |
+| `autodiff.vr` | **partial** | [core-tests/math/autodiff](https://github.com/verum-lang/verum/tree/main/core-tests/math/autodiff) — підмножина прямого та зворотного автоматичного диференціювання |
+| `distributed.vr` | **partial** | [core-tests/math/distributed](https://github.com/verum-lang/verum/tree/main/core-tests/math/distributed) — типи та метадані колективної комунікації |
+| `simple.vr` | **regression-only** | [core-tests/math/simple](https://github.com/verum-lang/verum/tree/main/core-tests/math/simple) — знакові екстремуми, рівності (ties) та модулі в інтерпретаторі й AOT |
+| `checked.vr` | **regression-only** | [core-tests/math/checked](https://github.com/verum-lang/verum/tree/main/core-tests/math/checked) — `CheckedResult` і перевірені/насичувані операції над `Int64` |
+| `category_finite.vr` | **regression-only** | [core-tests/math/category_finite](https://github.com/verum-lang/verum/tree/main/core-tests/math/category_finite) — скінченні категорії, об’єкти, морфізми та пошук композиції |
+| `bits.vr`, `bytecode.vr`, `complex.vr`, `constants.vr`, `examples.vr`, `ffi.vr`, `mlir.vr`, `tactics.vr`, `frameworks/owl2_fs`, `frameworks/registry` | **unverified** | [core-tests/math/bits](https://github.com/verum-lang/verum/tree/main/core-tests/math/bits), [core-tests/math/bytecode](https://github.com/verum-lang/verum/tree/main/core-tests/math/bytecode), [core-tests/math/complex](https://github.com/verum-lang/verum/tree/main/core-tests/math/complex), [core-tests/math/constants](https://github.com/verum-lang/verum/tree/main/core-tests/math/constants), [core-tests/math/examples](https://github.com/verum-lang/verum/tree/main/core-tests/math/examples), [core-tests/math/ffi](https://github.com/verum-lang/verum/tree/main/core-tests/math/ffi), [core-tests/math/mlir](https://github.com/verum-lang/verum/tree/main/core-tests/math/mlir), [core-tests/math/tactics](https://github.com/verum-lang/verum/tree/main/core-tests/math/tactics), [core-tests/math/frameworks/owl2_fs](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/owl2_fs), [core-tests/math/frameworks/registry](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/registry) |
 
 ## Огляд шарів {#layer-overview}
 

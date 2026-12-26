@@ -3,9 +3,10 @@ sidebar_position: 2
 title: Koleksi
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — setiap koleksi yang jujur secara semantik."
 status: partial
+status_detail: "Rangkaian uji kesesuaian interpreter mencakup List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList, dan ByteTrie; BTree, TtlCache, dan AliasSampler berstatus regression-only, serta Reservoir/Toposort/UnionFind tetap berstatus unverified dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9bbceb8122e8edbc"
+canonicalSha256: "f0535257643e3c23"
 slug: "/id/docs/stdlib/collections"
 ---
 

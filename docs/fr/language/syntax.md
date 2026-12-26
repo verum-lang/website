@@ -4,7 +4,7 @@ title: Syntaxe
 description: "La surface lexicale et syntaxique complète de Verum."
 locale: "fr"
 canonicalId: "language/syntax"
-canonicalSha256: "96b8c9db9f03730f"
+canonicalSha256: "622f1f6496bd26cb"
 slug: "/fr/docs/language/syntax"
 ---
 
@@ -418,7 +418,7 @@ les limitations d’importation et d’accès qualifié.
 Les éléments peuvent être préfixés par un ou plusieurs attributs `@` :
 
 ```verum
-@derive(Debug, Clone, Eq)
+@derive(Clone, Eq)
 @repr(C)
 public type Point is { x: Float, y: Float };
 

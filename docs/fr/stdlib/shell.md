@@ -2,12 +2,12 @@
 sidebar_position: 26
 title: "core.shell — scripts shell typés"
 description: "Framework de scripts shell typés de Verum — littéraux ShellCommand sh#\"...\", Executor avec tentatives/délai/annulation, composition Pipeline et Transducer, DSL GitCmd/DockerCmd/KubectlCmd, descripteurs de fichiers et verrous gérés par CBGR, utilitaires intégrés purs, outils textuels, invites, progression, signaux et utilitaires de script."
-status: regression-only
-status_detail: "Les tests de conformité de l'interpréteur couvrent ShellResult/ShellError et l'échappement ShellFlavour. Les utilitaires intégrés, l'exécuteur, les tâches, le streaming, les outils textuels et les DSL portent des suites non vérifiées ; la répartition par injection de dépendances de portée de ShellContext est câblée dans core.shell.exec, ShellCommand et Executor."
+status: partial
+status_detail: "Les tests de conformité de l'interpréteur couvrent core-tests/shell/escape (complete) et core-tests/shell/result (regression-only). Les utilitaires intégrés, l'exécuteur, les tâches, le pipeline, le streaming, les outils textuels et les DSL portent des suites dans core-tests/shell ; la répartition par injection de dépendances de portée de ShellContext est câblée dans core.shell.exec, ShellCommand et Executor."
 slug: "/fr/docs/stdlib/shell"
 locale: "fr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "3921432eb7e03143"
+canonicalSha256: "32e710665b6f65be"
 ---
 
 # `core.shell` — scripts shell typés {#core-shell-typed-shell-scripting}
@@ -666,17 +666,18 @@ async fn main() {
 
 | Sous-module | Statut | Suite de conformité |
 | --- | --- | --- |
-| `core.shell.escape` | **partial** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` et `default_flavour` couverts ; les méthodes d'itération par caractère d'`Escaper` sont testées séparément) |
+| `core.shell.escape` | **complete** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` et `default_flavour` couverts ; les méthodes d'itération par caractère d'`Escaper` sont testées au niveau du langage) |
 | `core.shell.result` | **regression-only** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
 | `core.shell.builtins` | **unverified** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
 | `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
 | `core.shell.jobs` | **unverified** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
+| `core.shell.pipeline` | **unverified** | [core-tests/shell/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/shell/pipeline) |
 | `core.shell.stream` | **unverified** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
 | `core.shell.text_utils` | **unverified** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
 | `core.shell.dsl.git` | **unverified** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **unverified** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **unverified** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `pipeline`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Aucun répertoire de suite autonome pour l'instant |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Aucun répertoire de suite autonome pour l'instant |
 
 ## Voir aussi {#see-also}
 

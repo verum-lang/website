@@ -4,7 +4,7 @@ title: "Các tầng và hồ sơ thời gian chạy"
 description: "Các chế độ thực thi (trình thông dịch so với AOT), các tầng an toàn CBGR và sáu hồ sơ thời gian chạy dùng để tổ chức thư viện chuẩn — kèm đánh dấu rõ phần nào đã được triển khai trên từng trục."
 locale: "vi"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "3a6db56e33902c4a"
+canonicalSha256: "fb15b98b6b60910a"
 slug: "/vi/docs/architecture/runtime-tiers"
 ---
 
@@ -205,8 +205,8 @@ dự định sử dụng. Thư viện chuẩn đánh dấu các nhóm này bằn
 `target_pointer_width`, `target_endian`, `target_env`, `target_vendor`, và
 `feature`, đồng thời ủy quyền mọi khóa khác cho một ánh xạ `custom` chỉ được điền
 thông qua `CompilerOptions::with_cfg_custom`. `verum_cli` không có cờ `--cfg`,
-và mục `[build]` trong `verum.toml` không có trường `runtime` (các trường của nó là
-`target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`, và `subsystem`).
+và mục `[build]` trong `Verum.toml` không có trường `runtime` (các trường của nó là
+`target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`, `windows_subsystem`, và `strict_codegen`).
 
 Trong quá trình biên dịch trước thư viện chuẩn, `DEFAULT_EXCLUDED_RUNTIMES =
 ["embedded", "none"]` trong `verum_compiler::module_utils` loại trừ các tệp mang

@@ -1,11 +1,12 @@
 ---
 sidebar_position: 3
 title: eval
-description: Алгебра термов call-by-push-value — основы для работы с эффектами и стратегиями вычислений.
+description: Алгебра термов call-by-push-value — основы для работы с вычислительными свойствами и стратегиями вычислений.
 status: regression-only
+status_detail: "Тесты соответствия в интерпретаторе в core-tests/eval/cbpv покрывают алгебру CbpvTerm, классификацию родов, подстановку с предотвращением захвата, малошаговую редукцию, нормализацию с бюджетом шагов и альфа-эквивалентность."
 locale: "ru"
 canonicalId: "stdlib/eval"
-canonicalSha256: "88b85369e01a3cfc"
+canonicalSha256: "b3fd9e68ed364f71"
 slug: "/ru/docs/stdlib/eval"
 ---
 

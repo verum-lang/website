@@ -4,17 +4,17 @@ title: Das Elm-Muster
 description: "Model / update / view / subscriptions in Verum, mit vollständiger Async-Integration."
 locale: "de"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "53a9e2a5f7ed3e0a"
+canonicalSha256: "2ca7c0be08c31d84"
 slug: "/de/docs/stdlib/term/concepts/elm-pattern"
-status: unverified
-status_detail: "Konzeptleitfaden zur Architektur (Model / Command / Subscription) von core.term.app; die Konformitätssuiten für Layer 6 sind in INVENTORY.md weiterhin unverifiziert."
+status: partial
+status_detail: "Konzeptleitfaden zur Architektur (Model / Command / Subscription) von core.term.app; core-tests/term/app/command ist stable und core-tests/term/app/accessibility ist complete, während die vollständige Event-Loop und Prompts in INVENTORY.md weiterhin unverified sind."
 ---
 
 # Das Elm-Muster in Verum {#the-elm-pattern-in-verum}
 
 Verums TUI-Framework basiert auf The Elm Architecture (TEA): einer reinen
 Zustandsübergangsfunktion, einer reinen View-Funktion und einer reifizierten
-Beschreibung der Effekte, welche die Laufzeitumgebung ausführen soll. TEA ist
+Beschreibung der seiteneffektbehafteten Laufzeitaktionen (Commands), welche die Laufzeitumgebung ausführen soll — abgegrenzt von Verums Berechnungseigenschaften zur Kompilierzeit. TEA ist
 nicht bloß eine Stilentscheidung — es ist das Fundament, das Ihnen strukturierte
 Nebenläufigkeit, deterministische Tests und sicheres Abbrechen (Cancellation)
 ohne Zusatzaufwand ermöglicht.
@@ -93,7 +93,7 @@ Wird aufgerufen, nachdem die Event-Loop beendet wurde und bevor das Terminal
 wiederhergestellt wird. Nutzen Sie die Methode, um Zustände zu speichern, eine
 abschließende Zusammenfassung zu protokollieren usw.
 
-## Commands — ausgehende Effekte {#commands-out-going-effects}
+## Commands — ausgehende Laufzeitaktionen {#commands-out-going-effects}
 
 ```verum
 public type Command<Msg> is

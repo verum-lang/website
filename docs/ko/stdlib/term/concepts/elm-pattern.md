@@ -4,16 +4,17 @@ title: Elm 패턴
 description: "완전한 비동기 통합을 갖춘 Verum의 Model / update / view / 구독 구조입니다."
 locale: "ko"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "53a9e2a5f7ed3e0a"
+canonicalSha256: "2ca7c0be08c31d84"
 slug: "/ko/docs/stdlib/term/concepts/elm-pattern"
-status: unverified
-status_detail: "core.term.app의 Model / Command / Subscription 아키텍처 개념 가이드이며, Layer 6 적합성 스위트는 INVENTORY.md에서 미검증 상태입니다."
+status: partial
+status_detail: "core.term.app의 Model / Command / Subscription 아키텍처 개념 가이드입니다. core-tests/term/app/command는 stable 상태이고 core-tests/term/app/accessibility는 complete 상태이지만, 전체 이벤트 루프와 프롬프트는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
 ---
 
 # Verum의 Elm 패턴 {#the-elm-pattern-in-verum}
 
 Verum의 TUI 프레임워크는 TEA(The Elm Architecture)를 중심으로 설계되었습니다.
-순수한 상태 전이 함수, 순수한 뷰 함수, 그리고 런타임이 수행해야 할 효과를
+순수한 상태 전이 함수, 순수한 뷰 함수, 그리고 런타임이 수행해야 할 부수 효과를
+일으키는 런타임 액션(명령) — Verum의 컴파일 타임 계산 속성과는 구별됨 — 을
 구체화한 서술 값으로 구성됩니다. TEA는 단순한 스타일 선택이 아닙니다.
 덕분에 프레임워크가 구조화된 동시성, 결정론적 테스트, 안전한 취소를 무료로 제공할 수 있습니다.
 
@@ -83,7 +84,7 @@ public type Model is protocol {
 이벤트 루프가 종료된 후 터미널이 복원되기 전에 호출됩니다.
 상태 플러시, 최종 요약 로깅 등에 사용하십시오.
 
-## 명령 — 외부로 나가는 효과 {#commands-out-going-effects}
+## 명령 — 외부로 나가는 런타임 액션 {#commands-out-going-effects}
 
 ```verum
 public type Command<Msg> is

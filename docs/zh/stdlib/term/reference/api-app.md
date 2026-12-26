@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "API 参考 —— 应用框架"
 description: "Model、Command、Subscription、run、run_async、交互式提示以及 OSC 133 无障碍标记。"
-status: unverified
-status_detail: "Model、Command、Subscription、run、run_async、交互式提示与 OSC 133 无障碍辅助函数已在 core.term.app 中实现；INVENTORY.md 中 core-tests/term/app/prompt 目前处于未验证状态。"
+status: partial
+status_detail: "在解释器下，core-tests/term/app/accessibility 为 complete 且 core-tests/term/app/command 为 stable；core-tests/term/app/prompt 与完整事件循环在 INVENTORY.md 中仍处于 unverified 状态。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "78e4803247645bc4"
+canonicalSha256: "d46a46870f1f4ab3"
 slug: "/zh/docs/stdlib/term/reference/api-app"
 ---
 

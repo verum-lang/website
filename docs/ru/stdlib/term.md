@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Семиуровневый TUI-фреймворк — низкоуровневый ввод-вывод терминала, события ANSI, адаптивные цвета и стили, рендеринг с двойной буферизацией, компоновка на ограничениях/flex/grid, 19 виджетов и среда выполнения в архитектуре Elm."
 status: partial
-status_detail: "core-tests/term/raw/escape и core-tests/term/layout/constraint имеют частичное покрытие, а core-tests/term/style/color — покрытие только регрессионными тестами в интерпретаторе; остальные наборы тестов для событий, рендеринга, виджетов и приложений остаются непроверенными."
+status_detail: "core-tests/term/raw/capabilities и core-tests/term/app/accessibility имеют полный охват, core-tests/term/app/command стабилен, core-tests/term/raw/escape и core-tests/term/layout/constraint имеют частичное покрытие, а core-tests/term/style/color — покрытие только регрессионными тестами в интерпретаторе; остальные наборы тестов для событий, рендеринга, виджетов и цикла приложения остаются непроверенными."
 locale: "ru"
 canonicalId: "stdlib/term"
-canonicalSha256: "44534a798baa89b0"
+canonicalSha256: "e73556ee2a15b01a"
 slug: "/ru/docs/stdlib/term"
 ---
 

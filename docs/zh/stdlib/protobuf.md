@@ -1,10 +1,11 @@
 ---
 title: "core.protobuf — Protocol Buffers 线格式编解码器"
 description: "低级 Protocol Buffers 线格式编码器与流式 ProtobufCursor 解码器，提供 varint、ZigZag、定宽整数与有界长度前缀原语。"
-status: regression-only
+status: partial
+status_detail: "core-tests/protobuf/wire 在解释器下为 stable，core-tests/protobuf/error 具有 regression-only 覆盖率；完整的原生 AOT 对等性仍在跟进中。"
 locale: "zh"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "3850675744460df0"
+canonicalSha256: "b3155e8dbd519248"
 slug: "/zh/docs/stdlib/protobuf"
 ---
 

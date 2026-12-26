@@ -3,9 +3,10 @@ sidebar_position: 1
 title: context
 description: "Kapsamlar, sağlayıcılar, katmanlar, 10 standart bağlam, eşzamansız yayılım — `using` / `provide` yapılarının çalışma zamanı tarafı."
 status: partial
+status_detail: "Yorumlayıcı uyumluluğu core.context.{scope,error,provider,standard,mod} modüllerini kapsar (seçili provider ve mod durumları çift katmanlı olarak doğrulanmıştır); katman birleştirme derleyici tarafından indirgenir ve dil uyumluluk paketinde test edilir."
 locale: "tr"
 canonicalId: "stdlib/context"
-canonicalSha256: "f224b31023591376"
+canonicalSha256: "2875e3450e7cb6e0"
 slug: "/tr/docs/stdlib/context"
 ---
 

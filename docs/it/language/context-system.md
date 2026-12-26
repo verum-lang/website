@@ -4,7 +4,7 @@ title: Sistema di contesti
 description: "Documentazione di Verum: Sistema di contesti."
 locale: "it"
 canonicalId: "language/context-system"
-canonicalSha256: "c5aa409ab416952c"
+canonicalSha256: "b5a78921a7fcae60"
 slug: "/it/docs/language/context-system"
 ---
 
@@ -190,7 +190,7 @@ per ogni richiesta; un contesto `Metrics` può essere un singleton a tempo di co
 
 ```verum
 fn f_req() using [A, B, C] { /* ... */ }           // contesti richiesti
-fn f_neg() using [A, !IO] { /* ... */ }            // A richiesto, IO vietato
+fn f_neg() using [A, !Network] { /* ... */ }       // A richiesto, Network vietato
 fn f_cfg() using [A if cfg.debug] { /* ... */ }    // condizionale
 fn f_tr()  using [A.readonly()] { /* ... */ }      // capability trasformata
 fn f_als() using [A as primary] { /* ... */ }      // con alias
@@ -233,13 +233,17 @@ Anche l'esclusione nomina un contesto reale: `using [!Databse]` produce
 apparire come una garanzia.
 :::
 
-È così che Verum codifica il codice «puro»:
+I contesti negativi escludono i contesti di runtime dichiarati (come `Network` o `Database`); **non** sostituiscono la purezza a tempo di compilazione. Contrassegna le funzioni prive di effetti collaterali con `pure fn` (una proprietà computazionale a tempo di compilazione) e usa i gruppi di contesti negativi per vietare specifiche dipendenze di runtime iniettate:
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+using NoExternalIO = [!Network, !Database];
 
-fn sum(xs: &List<Int>) -> Int using Pure {
+pure fn sum(xs: &List<Int>) -> Int {
     xs.iter().sum()
+}
+
+fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
+    f"total={sum(xs)}"
 }
 ```
 

@@ -4,15 +4,15 @@ title: Tester les applications TUI
 description: "Tests unitaires pour `update`, tests par instantané pour `view` et tests d’intégration avec un terminal virtuel."
 locale: "fr"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "a4d9d1a7eba5d18f"
+canonicalSha256: "61d550f39f88fbd9"
 slug: "/fr/docs/stdlib/term/guides/testing-tui"
-status: unverified
-status_detail: "Guide pour tester les modèles core.term et les instantanés Buffer ; les suites de conformité Layer 3 et Layer 6 restent non vérifiées dans INVENTORY.md."
+status: partial
+status_detail: "Guide pour tester les modèles core.term et les instantanés Buffer ; core-tests/term/app/command est stable et core-tests/term/app/accessibility est complete, tandis que les suites Layer 3 rendu et boucle d'application complète restent non vérifiées dans INVENTORY.md."
 ---
 
 # Tester les applications TUI {#testing-tui-applications}
 
-Parce que l’architecture Elm réifie tous les effets sous forme de valeurs `Command` et que
+Parce que l’architecture Elm réifie les actions d’exécution à effets de bord sous forme de valeurs `Command` et que
 `view` est une fonction pure, les applications TUI Verum se prêtent remarquablement bien aux
 tests. Trois couches de tests couvrent l’ensemble de la pile :
 

@@ -4,7 +4,7 @@ title: Pipeline di compilazione
 description: "Fasi end-to-end del compilatore VBC-first di Verum: parsing diretto su AST, registrazione meta, verifica, analisi semantica, lowering a VBC, monomorfizzazione, esecuzione e linking."
 locale: "it"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "8dae2e57ec498785"
+canonicalSha256: "36abc5de3571f32d"
 slug: "/it/docs/architecture/compilation-pipeline"
 ---
 
@@ -151,9 +151,12 @@ o abbassata silenziosamente.
 ## Fase 3 — Espansione delle macro ed elaborazione dei letterali {#phase-3-macro-expansion-literal-processing}
 
 - Macro procedurali (`@derive`, funzioni registrate con `@meta_macro`).
-- Parsing dei letterali con tag (`json#`, `sql#`, `rx#`, `url#`, …). Ogni
-  tag valida il proprio contenuto a tempo di compilazione; un contenuto non
-  valido è un **errore di compilazione**, non un fallimento a runtime.
+- Parsing dei letterali con tag (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). Nella
+  pipeline CLI predefinita, `json#` e `sh#` ricevono controlli strutturali al
+  momento del parsing e `sh#` viene abbassato con escaping automatico degli
+  argomenti shell; gli altri tag richiedono gestori espliciti a tempo di
+  compilazione o parser a livello di libreria anziché un rifiuto automatico
+  nella pipeline (vedi **[letterali con tag](/it/docs/language/tagged-literals)**).
 - Applicazione dell'igiene per `quote` / splice / `lift` (vedi
   **[metaprogrammazione](/it/docs/language/meta/quote-and-hygiene)**).
 
@@ -236,7 +239,9 @@ differenziazione nativa.
 
 Valida che ogni clausola `using [...]` abbia un `provide` corrispondente su
 ogni percorso di chiamata, applica l'attenuazione delle capability e rifiuta
-i contesti vietati dichiarati tramite vincoli negativi in stile `!IO`.
+i contesti di runtime vietati dichiarati tramite vincoli negativi `!Context`
+(come `!Network` o `!Database`; la purezza a tempo di compilazione viene
+verificata separatamente tramite le proprietà computazionali di `pure fn`).
 
 Esegue inoltre l'applicazione di Send/Sync per i valori che attraversano
 `spawn`.
@@ -277,7 +282,8 @@ tra build incrementali.
 
 `phase_interpret` esegue direttamente il VBC con controlli di sicurezza
 completi. Usato per singolo file `verum run app.vr`, `verum run --interp`,
-`verum test`, `verum bench`, l'esecuzione in Studio e la valutazione di
+`verum test --interp`, `verum bench --interp`, i test `@property` per
+impostazione predefinita, l'esecuzione in Studio e la valutazione di
 `meta fn` all'interno delle Fasi 2–4.
 
 ### Livello 1 — AOT {#tier-1-aot}
@@ -285,8 +291,9 @@ completi. Usato per singolo file `verum run app.vr`, `verum run --interp`,
 `run_native_compilation` esegue il lowering VBC → LLVM IR tramite
 `verum_codegen::llvm::VbcToLlvmLowering`, esegue la pipeline di
 ottimizzazione di LLVM, emette i file oggetto e passa alla **Fase 7.5 linking**
-descritta di seguito. Viene attivato da `verum build`, `verum run --aot`
-oppure `[codegen] tier = "aot"` in `verum.toml` (impostazione predefinita
+descritta di seguito. Viene attivato da `verum build`, `verum run --aot`,
+dalle esecuzioni predefinite di `verum test` e `verum bench`, oppure da
+`[codegen] tier = "aot"` in `Verum.toml` (impostazione predefinita
 per l'esecuzione di progetti; impostare `[codegen] tier = "interpret"` o
 passare `--interp` per eseguire un progetto tramite l'interprete; i flag
 espliciti da riga di comando prevalgono sulle impostazioni del manifest).

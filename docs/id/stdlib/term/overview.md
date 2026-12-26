@@ -4,10 +4,10 @@ title: Ikhtisar
 description: Kerangka kerja TUI Verum — tujuh lapisan dari terminal mentah hingga runtime aplikasi.
 locale: "id"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "2620ea13b314ab1e"
+canonicalSha256: "698e4cf80d340f98"
 slug: "/id/docs/stdlib/term/overview"
 status: partial
-status_detail: "core-tests/term/raw/escape dan core-tests/term/layout/constraint memiliki cakupan parsial, dan core-tests/term/style/color hanya memiliki cakupan regresi pada interpreter; submodul TUI lainnya belum terverifikasi."
+status_detail: "core-tests/term/raw/capabilities dan core-tests/term/app/accessibility berstatus complete, core-tests/term/app/command berstatus stable, core-tests/term/raw/escape dan core-tests/term/layout/constraint memiliki cakupan partial, dan core-tests/term/style/color memiliki cakupan regression-only di bawah interpreter; submodul TUI lainnya masih unverified."
 ---
 
 # `core.term` — Kerangka kerja Terminal / TUI {#core-term-terminal-tui-framework}

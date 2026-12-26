@@ -19,7 +19,7 @@ status_defects:
     summary: "Thăm dò I/O bất đồng bộ qua IoEngine.poll vẫn mới hoàn thiện một phần trên các nền tảng"
 locale: "vi"
 canonicalId: "stdlib/io"
-canonicalSha256: "6d957c8cb5fc2633"
+canonicalSha256: "7ff2d966db50edfa"
 slug: "/vi/docs/stdlib/io"
 ---
 
@@ -46,6 +46,33 @@ mount core.io.prelude.*;
 Ở tầng mô-đun gộp `core.io`, `core.io.copy` là hàm trợ giúp sao chép luồng từ
 `core.io.buffer` (dùng `core.io.fs.copy` để sao chép tệp sang tệp), và
 `Cursor<T>` được gắn kết từ `core.io.buffer`.
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.io.path.{Path, PathBuf};
+mount core.io.buffer.{BufferCursor, DEFAULT_BUF_CAPACITY};
+mount core.io.protocols.{IoErrorKind, StreamError, SeekFrom};
+
+fn main() {
+    let mut dir = PathBuf.from(&"/var/log");
+    dir.push(&Path.from_str(&"verum"));
+    dir.push(&Path.from_str(&"app.log"));
+    let path = dir.as_path();
+    assert_eq(path.file_name().unwrap(), "app.log");
+    assert_eq(path.extension().unwrap(), "log");
+
+    let mut cursor = BufferCursor.new([0x48_u8, 0x69_u8]);
+    assert_eq(cursor.position(), 0);
+    cursor.set_position(2);
+    assert_eq(cursor.position(), 2);
+
+    let err = StreamError.new(IoErrorKind.NotFound);
+    assert(err.kind() is IoErrorKind.NotFound);
+    let _seek = SeekFrom.Start(0);
+    assert_eq(DEFAULT_BUF_CAPACITY, 8192);
+}
+```
 
 ## Trạng thái mô-đun con {#submodule-status}
 
@@ -356,7 +383,7 @@ const O_APPEND: Int = 0x0008;
 ```
 
 Các bit bổ từ (CREAT/EXCL/TRUNC/APPEND) mỗi cái đặt đúng một bit đơn lẻ và
-rời nhau theo từng cặp — được kiểm chứng bởi `core-tests/io/file/property_test.vr::law_modifier_flags_pairwise_disjoint`.
+rời nhau theo từng cặp — được kiểm chứng bởi `law_modifier_flags_pairwise_disjoint` trong `core-tests/io/file/property_test.vr`.
 
 ---
 

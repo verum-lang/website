@@ -4,10 +4,10 @@ title: Panel monitorowania
 description: Panel metryk na żywo z wykresami, asynchronicznymi strumieniami subskrypcji i dzielonymi panelami.
 locale: "pl"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e41ee33eda06ccc6"
+canonicalSha256: "e2279153e965326b"
 slug: "/pl/docs/stdlib/term/examples/dashboard"
 status: unverified
-status_detail: "Szczegółowy przykład wykorzystujący układ, widżety i subskrypcje core.term; zestawy testów zgodności dla Layer 5 i Layer 6 pozostają niezweryfikowane w INVENTORY.md."
+status_detail: "Szczegółowy przykład wykorzystujący układ, widżety i subskrypcje core.term; core-tests/term/app/command ma status stable, natomiast zestawy widżetów Layer 5 oraz subskrypcji i pętli zdarzeń Layer 6 pozostają niezweryfikowane w INVENTORY.md."
 ---
 
 # Panel monitorowania {#dashboard}

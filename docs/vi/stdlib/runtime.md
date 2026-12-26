@@ -19,7 +19,7 @@ status_defects:
     summary: "Việc đo thời gian trôi qua trong khoảng tạm ngủ (sleep) không đáng tin cậy dưới trình thông dịch. Hãy đọc trực tiếp đồng hồ ở cả hai đầu thay thế."
 locale: "vi"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c0ed3ea13ff58b06"
+canonicalSha256: "ea4f787d96622cda"
 slug: "/vi/docs/stdlib/runtime"
 ---
 
@@ -58,7 +58,7 @@ cung cấp các nguyên thủy luồng hệ điều hành và nhóm worker nền
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — tái xuất các khe cục bộ theo luồng |
 | `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — một cặp phân loại chữ hoa/thường Unicode bị phân loại sai |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — thời gian trôi qua đo được trong khoảng tạm ngủ không đáng tin cậy dưới trình thông dịch |
-| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — ghi song song vào cùng một khe ngữ cảnh không nhất quán |
+| `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — các kiểm thử đang hoạt động trên trình thông dịch và native đều vượt qua; việc ghi song song vào cùng một khe ngữ cảnh vẫn đang được theo dõi |
 | `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit và join chạy được; `ThreadPool` chấp nhận các hàm gọi lại `fn(Int) -> Int` / `fn(Int)` |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — được giới hạn trong `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; luồng gốc macOS hỗ trợ spawn/join/detach trong khi trình thông dịch từ chối tạo luồng gốc |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — cấu hình hồ sơ (`RuntimeConfig`, `IoOp`); hai đường dẫn hiển thị chưa hoàn thiện |

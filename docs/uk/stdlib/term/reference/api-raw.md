@@ -4,10 +4,10 @@ title: "Довідник API — сирий термінал"
 description: RawTerminal, EscapeWriter, TermCapabilities, CursorShape, буфер обміну.
 locale: "uk"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "de07b8cf3759e521"
+canonicalSha256: "296e6478c3be895c"
 slug: "/uk/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "core-tests/term/raw/escape має часткове покриття під інтерпретатором; набори тестів backend, capability та clipboard залишаються неперевіреними."
+status_detail: "core-tests/term/raw/capabilities має статус complete, а core-tests/term/raw/escape має часткове покриття під інтерпретатором; набори тестів backend та clipboard залишаються зі статусом unverified."
 ---
 
 # Довідник API — сирий термінал {#api-reference-raw-terminal}

@@ -13,7 +13,7 @@ status_defects:
     summary: "原生编译可能会拒绝通过泛型初始化器发起的调用。当调用方读取字段时，转发指向已存储记录的引用的包装器可能会失败。"
 locale: "zh"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a9750d3da3f9521e"
+canonicalSha256: "565690a8eed93ea3"
 slug: "/zh/docs/stdlib/sync"
 ---
 
@@ -340,7 +340,7 @@ latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
 ```
 
-`wait_for_zero_timeout` 在互斥锁保护下对谓词进行循环检查，每次迭代都会根据绝对单调截止时间重新计算 `remaining_ns`。发生虚假唤醒时必须重新检查谓词，而不能直接报告超时。参见 `core/sync/barrier.vr::CountDownLatch.wait_for_zero_timeout`。
+`wait_for_zero_timeout` 在互斥锁保护下对谓词进行循环检查，每次迭代都会根据绝对单调截止时间重新计算 `remaining_ns`。发生虚假唤醒时必须重新检查谓词，而不能直接报告超时。参见 `core/sync/barrier.vr` 中的 `CountDownLatch.wait_for_zero_timeout`。
 
 ---
 

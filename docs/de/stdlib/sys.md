@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: V-LLSI-Kernel-Bootstrap – direkte Systemaufrufe, I/O-Engine, Plattformabstraktionen.
 status: partial
+status_detail: "Plattform-Syscall-Bindungen, OS-Zeit-/Prozess-/Speicherbrücken und V-LLSI-Abstraktionen verfügen über partielle Interpreter- und native Abdeckung unter Linux, macOS und Windows; Embedded- und No-Runtime-Module sind Build-gesteuert und werden separat getestet."
 locale: "de"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/de/docs/stdlib/sys"
 ---
 

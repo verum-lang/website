@@ -1,11 +1,12 @@
 ---
 sidebar_position: 3
 title: "eval"
-description: "Call-by-Push-Value（値呼び・プッシュ型）項代数 — 副作用と評価戦略の基盤。"
+description: "Call-by-Push-Value（値呼び・プッシュ型）項代数 — 計算プロパティと評価戦略の基盤。"
 status: regression-only
+status_detail: "core-tests/eval/cbpv のインタープリタ適合性テストが CbpvTerm 代数、カインド分類、変数捕獲を回避する代入、小ステップ簡約、ステップ上限付きの正規化、および α同値性をカバーしています。"
 locale: "ja"
 canonicalId: "stdlib/eval"
-canonicalSha256: "88b85369e01a3cfc"
+canonicalSha256: "b3fd9e68ed364f71"
 slug: "/ja/docs/stdlib/eval"
 ---
 

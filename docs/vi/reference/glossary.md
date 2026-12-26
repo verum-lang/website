@@ -4,7 +4,7 @@ title: "Bảng thuật ngữ"
 description: "Tài liệu Verum: Bảng thuật ngữ."
 locale: "vi"
 canonicalId: "reference/glossary"
-canonicalSha256: "1e9cf5bf9c7f6469"
+canonicalSha256: "7acf579ff3ccd10f"
 slug: "/vi/docs/reference/glossary"
 ---
 
@@ -58,7 +58,10 @@ Các thuật ngữ xuất hiện xuyên suốt tài liệu Verum, kèm theo ý n
 
 **FatRef** — Tham chiếu 32 byte dành cho các kiểu không có kích thước cố định (slice, `dyn`).
 
-**FFI** — Giao diện hàm ngoại (Foreign Function Interface). Các khối `extern "C"`; chỉ hỗ trợ ABI C.
+**FFI** — Giao diện hàm ngoại (Foreign Function Interface). Các khối `ffi Name { ... }`
+mang khế ước và các khai báo `@extern(...)` hỗ trợ các quy ước gọi `"C"`,
+`"stdcall"`, `"fastcall"`, `"sysv64"`, `"system"`, `"interrupt"`, và `"naked"`.
+Xem **[Ngôn ngữ → FFI](/vi/docs/language/ffi)**.
 
 ## G {#g}
 

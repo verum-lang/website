@@ -3,9 +3,10 @@ sidebar_position: 1
 title: "수학"
 description: "계층형 수학 스택 — libm, 선형대수, 미적분, 텐서, 자동 미분, 신경망(NN), SSM, 에이전트, 순수 수학."
 status: partial
+status_detail: "core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}에 대한 인터프리터 적합성 테스트가 통과(complete)했고, tensor, ieee754_deterministic, distributed 및 autodiff는 partial 커버리지를 가지며, simple, checked 및 category_finite는 regression-only이고, 나머지 수학 하위 트리는 INVENTORY.md에서 unverified 스위트를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/math"
-canonicalSha256: "f671a010e958d8f8"
+canonicalSha256: "17cfed763ada2be2"
 slug: "/ko/docs/stdlib/math"
 ---
 
@@ -33,6 +34,30 @@ CPU 인트린직 위에서 순수 Verum으로 구현됩니다.
   `core.math.advanced`를, 원시 이식 가능 SIMD 레인이 필요하면 `core.simd`를,
   스칼라 의사난수 또는 암호학적으로 안전한 난수 생성이 필요하면
   `core.random`을 사용하세요.
+
+## 모듈 상태 {#module-status}
+
+감사된 각 `core.math.*` 모듈은 [공통 상태 규약](./status-convention.md#status-keywords)에
+따라 `core-tests/math/`에서 적합성을 추적합니다:
+
+| 모듈 | 상태 | 적합성 스위트 |
+|---|---|---|
+| `integers.vr` | **complete** | [core-tests/math/integers](https://github.com/verum-lang/verum/tree/main/core-tests/math/integers) — `DivMode` 배리언트, 유클리드/내림/올림 나눗셈, GCD/LCM 및 모듈러 산술 |
+| `random.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — `RandomKey` 생성 및 분할 가능한 PRNG 키 연산 |
+| `agent.vr` | **complete** | [core-tests/math/agent](https://github.com/verum-lang/verum/tree/main/core-tests/math/agent) — `AgentRole` 및 에이전트 상태 프리미티브 |
+| `big_uint.vr` | **complete** | [core-tests/math/big_uint](https://github.com/verum-lang/verum/tree/main/core-tests/math/big_uint) — `BigUint` 임의 정밀도 부호 없는 산술 |
+| `bitvec.vr` | **complete** | [core-tests/math/bitvec](https://github.com/verum-lang/verum/tree/main/core-tests/math/bitvec) — 고정 너비 비트벡터 생성자 및 연산 |
+| `linalg.vr` | **complete** | [core-tests/math/linalg](https://github.com/verum-lang/verum/tree/main/core-tests/math/linalg) — 행렬 전치 및 선형대수 데이터 표면 |
+| `observational.vr` | **complete** | [core-tests/math/observational](https://github.com/verum-lang/verum/tree/main/core-tests/math/observational) — 관측 타입 이론 `OttType` 표면 |
+| `strata.vr` | **complete** | [core-tests/math/strata](https://github.com/verum-lang/verum/tree/main/core-tests/math/strata) — MSFS 계층화 `Stratum` 배리언트 및 태그 |
+| `tensor.vr` | **partial** | [core-tests/math/tensor](https://github.com/verum-lang/verum/tree/main/core-tests/math/tensor) — 인터프리터 및 AOT에서의 바이트 스팬, 정수 캐리어, 저장소 소유권, 캐스트, 스트라이드 뷰 및 경계 검사 |
+| `ieee754_deterministic.vr` | **partial** | [core-tests/math/ieee754_deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/math/ieee754_deterministic) — `exp`, `exp2`, `expm1`, `ln` 및 `log2`에 대한 비트 단위 정확 비교 |
+| `autodiff.vr` | **partial** | [core-tests/math/autodiff](https://github.com/verum-lang/verum/tree/main/core-tests/math/autodiff) — 정방향/역방향 자동 미분 부분집합 |
+| `distributed.vr` | **partial** | [core-tests/math/distributed](https://github.com/verum-lang/verum/tree/main/core-tests/math/distributed) — 집합 통신 타입 및 메타데이터 |
+| `simple.vr` | **regression-only** | [core-tests/math/simple](https://github.com/verum-lang/verum/tree/main/core-tests/math/simple) — 인터프리터 및 AOT에서의 부호 있는 극값, 동점 처리 및 크기 |
+| `checked.vr` | **regression-only** | [core-tests/math/checked](https://github.com/verum-lang/verum/tree/main/core-tests/math/checked) — `CheckedResult` 및 검사/포화 `Int64` 연산 |
+| `category_finite.vr` | **regression-only** | [core-tests/math/category_finite](https://github.com/verum-lang/verum/tree/main/core-tests/math/category_finite) — 유한 범주, 대상, 사상 및 합성 조회 |
+| `bits.vr`, `bytecode.vr`, `complex.vr`, `constants.vr`, `examples.vr`, `ffi.vr`, `mlir.vr`, `tactics.vr`, `frameworks/owl2_fs`, `frameworks/registry` | **unverified** | [core-tests/math/bits](https://github.com/verum-lang/verum/tree/main/core-tests/math/bits), [core-tests/math/bytecode](https://github.com/verum-lang/verum/tree/main/core-tests/math/bytecode), [core-tests/math/complex](https://github.com/verum-lang/verum/tree/main/core-tests/math/complex), [core-tests/math/constants](https://github.com/verum-lang/verum/tree/main/core-tests/math/constants), [core-tests/math/examples](https://github.com/verum-lang/verum/tree/main/core-tests/math/examples), [core-tests/math/ffi](https://github.com/verum-lang/verum/tree/main/core-tests/math/ffi), [core-tests/math/mlir](https://github.com/verum-lang/verum/tree/main/core-tests/math/mlir), [core-tests/math/tactics](https://github.com/verum-lang/verum/tree/main/core-tests/math/tactics), [core-tests/math/frameworks/owl2_fs](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/owl2_fs), [core-tests/math/frameworks/registry](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/registry) |
 
 ## 계층 개요 {#layer-overview}
 

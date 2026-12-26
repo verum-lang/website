@@ -4,15 +4,15 @@ title: Menguji aplikasi TUI
 description: "Uji unit untuk `update`, uji snapshot untuk `view`, dan uji integrasi dengan terminal virtual."
 locale: "id"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "a4d9d1a7eba5d18f"
+canonicalSha256: "61d550f39f88fbd9"
 slug: "/id/docs/stdlib/term/guides/testing-tui"
-status: unverified
-status_detail: "Panduan pengujian model core.term dan snapshot Buffer; suite konformans Layer 3 dan Layer 6 masih belum terverifikasi di INVENTORY.md."
+status: partial
+status_detail: "Panduan pengujian model core.term dan snapshot Buffer; core-tests/term/app/command berstatus stable dan core-tests/term/app/accessibility berstatus complete, sementara suite perenderan Layer 3 dan suite app-loop penuh masih unverified di INVENTORY.md."
 ---
 
 # Menguji aplikasi TUI {#testing-tui-applications}
 
-Karena arsitektur Elm mereifikasi seluruh efek sebagai nilai `Command` dan
+Karena arsitektur Elm mereifikasi tindakan runtime berefek samping sebagai nilai `Command` dan
 `view` adalah fungsi murni, aplikasi TUI Verum sangat mudah untuk diuji.
 Tiga lapisan pengujian mencakup seluruh tumpukan:
 

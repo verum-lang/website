@@ -4,7 +4,7 @@ title: "Carte des crates"
 description: "Documentation Verum : Carte des crates."
 locale: "fr"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "7711ae75592d62ee"
+canonicalSha256: "8614fb3271c51989"
 slug: "/fr/docs/architecture/crate-map"
 ---
 
@@ -71,7 +71,7 @@ plutôt que l’organisation des répertoires.
 | `verum_lsp`         | Implémentation du protocole LSP (Language Server Protocol 3.17) : complétion, diagnostics, infobulles au survol, actions de code, jetons sémantiques, validation des raffinements, indications d’exhaustivité, indications CBGR, valeurs en ligne, hiérarchie des types, index d’espace de travail, analyse en mode script. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Serveur Debug Adapter Protocol (DAP). | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Hôte Verum Studio, analyse de projet, opérations d’agent contrôlées, intégration des preuves source hors processus et interface web de l’espace de travail. | `src/`, `ui/` |
-| `verum_cli`         | Interface en ligne de commande (binaire `verum`). Héberge toutes les sous-commandes : `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
+| `verum_cli`         | Interface en ligne de commande (binaire `verum`). Héberge toutes les sous-commandes : `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `analyze`, `audit`, `cache`, `cog-registry`, `doc`, `doctor`, `explain`, `init`, `llm-tactic`, `package` (`publish`/`search`), `proof-draft`, `proof-repair`, `proof-repl`, `stdlib`, `verify`, `watch`, … | `main.rs`, `commands/` |
 | `verum_integration_tests` | Suite de tests d’intégration de bout en bout à l’échelle de l’espace de travail. | `lib.rs` |
 | `verum_test_support` | Outils auxiliaires partagés sur lesquels s’appuient les suites de tests, afin que les fixtures et les harnais de mesure temporelle soient écrits une seule fois plutôt que par crate. | `lib.rs` |
 

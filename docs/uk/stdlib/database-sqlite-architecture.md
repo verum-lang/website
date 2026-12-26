@@ -6,7 +6,7 @@ status_detail: "Кільце 5 (domain). Нативні шари SQLite від L
 sidebar_position: 2
 locale: "uk"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/uk/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -928,9 +928,11 @@ BLOB за його індексом параметра з нумерацією �
 
 Якщо будь-що зазнає невдачі на L1..L4, помилка спливає як `ExecError(code,
 msg)`, обгортається на L6 як `StmtError`, а L7 виводить її на поверхню як
-`DbError.DbStmtError(_)` (або один із конкретніших варіантів, якщо
-код відповідає відомому класу — `DbConstraint`, `DbBusy`,
-`DbReadonly`).
+`SqliteApiDbError.DbStmtError(_)` (або один із конкретніших варіантів L7, якщо
+код відповідає відомому класу — `SqliteApiDbError.DbConstraint`,
+`SqliteApiDbError.DbBusy`, `SqliteApiDbError.DbReadonly`). Шар адаптера в
+`core.database.sqlite.error` відображає ці внутрішні варіанти L7 на спільні
+для Spindle варіанти `DbError.Adapter` і `DbError.QueryFailed`.
 
 ## Стратегія тестування за шарами {#testing-strategy-per-layer}
 

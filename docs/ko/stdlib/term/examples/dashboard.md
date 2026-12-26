@@ -4,10 +4,10 @@ title: 대시보드
 description: 차트, 비동기 구독 스트림, 분할 창을 갖춘 실시간 지표 대시보드입니다.
 locale: "ko"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e41ee33eda06ccc6"
+canonicalSha256: "e2279153e965326b"
 slug: "/ko/docs/stdlib/term/examples/dashboard"
 status: unverified
-status_detail: "core.term 레이아웃, 위젯 및 구독을 사용하는 단계별 예제이며, Layer 5 및 Layer 6 적합성 스위트는 INVENTORY.md에서 미검증 상태입니다."
+status_detail: "core.term 레이아웃, 위젯 및 구독을 사용하는 단계별 예제입니다. core-tests/term/app/command는 stable 상태이지만, Layer 5 위젯 및 Layer 6 구독/이벤트 루프 스위트는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
 ---
 
 # 대시보드 {#dashboard}

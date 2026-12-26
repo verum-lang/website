@@ -4,7 +4,7 @@ title: Bezpieczeństwo
 description: Tworzenie bezpiecznych programów w języku Verum — oraz na co należy zwracać uwagę.
 locale: "pl"
 canonicalId: "guides/security"
-canonicalSha256: "432391b2a3dc8a4f"
+canonicalSha256: "5c70bb8f32515d46"
 slug: "/pl/docs/guides/security"
 ---
 
@@ -44,8 +44,9 @@ tam pomiary dla poszczególnych prymitywów aktualizowane w miarę zamykania luk
 | Odczyt niezainicjalizowanej pamięci | `MaybeUninit<T>` + sprawdzanie ucieczki |
 | Pomylenie typów (type confusion) | Typy nominalne; jawne konwersje |
 | Wyścigi danych | `Send` / `Sync` wymuszają bezpieczeństwo wątkowe w czasie kompilacji |
-| Wstrzykiwanie SQL/HTML/powłoki | Tagowane literały (`sql#`, `html#`, `sh#`) z automatycznym escapowaniem |
-| Niezgodność deserializacji | Typowane `@derive(Deserialize)` z typami uściślającymi |
+| Wstrzykiwanie poleceń powłoki | `sh#"..."` automatycznie escapuje interpolowane argumenty; `Command.new(...).arg(...)` unika parsowania przez powłokę |
+| Wstrzykiwanie SQL / HTML | Parametryzowane API zapytań (`core.database`) oraz jawne kodery HTML (w domyślnym potoku CLI tylko `json#` i `sh#` wykonują sprawdzenia w czasie parsowania) |
+| Niezgodność deserializacji | Jawne implementacje `Deserialize` połączone z typami uściślającymi |
 | Niezwalidowane dane użytkownika | Typy uściślające wymuszają walidację na granicach systemu |
 
 ## Co nadal wymaga dyscypliny {#what-still-requires-discipline}
@@ -75,15 +76,36 @@ tam pomiary dla poszczególnych prymitywów aktualizowane w miarę zamykania luk
 
 ### Dane wejściowe {#inputs}
 
-- Wszystkie zewnętrzne dane wejściowe parsowane przez typowane `Deserialize` z
-  typami uściślającymi lub, dla dowolnych kształtów, przez `Data` + jawną
-  walidację.
-- Wyrażenia regularne w postaci tagowanej (`rx#"..."`) — sprawdzane w czasie
-  kompilacji.
-- Zapytania SQL w postaci tagowanej (`sql#"..."`) — odporne na wstrzyknięcia.
-- Polecenia powłoki przez `Command.new(...).arg(...)` — nigdy nie sklejaj
-  łańcuchów znaków.
-- Wyjście HTML przez `html#"""..."""` — domyślnie escapowane.
+- Wszystkie zewnętrzne dane wejściowe parsowane przez typowane implementacje
+  `Deserialize` z typami uściślającymi lub, dla dowolnych kształtów JSON,
+  przez `Data` + jawną walidację.
+- Waliduj wyrażenia regularne jawnie przez `core.text.regex` (domyślny potok
+  CLI nie uruchamia automatycznie walidacji `rx#`).
+- Używaj parametryzowanych zapytań poprzez `core.database` zamiast interpolowania
+  niezaufanego tekstu w ciągach SQL.
+- Uruchamiaj polecenia powłoki przez `Command.new(...).arg(...)` lub tagowane
+  literały `sh#"..."` (które automatycznie escapują interpolowane wartości) —
+  nigdy nie sklejaj łańcuchów znaków.
+- Escapuj niezaufany tekst jawnie przed renderowaniem HTML.
+
+### Przykład sprawdzeń stałoczasowych i zerowania sekretów {#constant-time-and-zeroize-example}
+
+```verum
+mount core.subtle.constant_time.constant_time_eq;
+mount core.subtle.zeroize.secure_zero;
+
+fn verify_mac(expected: &[Byte], candidate: &[Byte]) -> Bool {
+    constant_time_eq(expected, candidate)
+}
+
+fn main() {
+    let mut key_material: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    let probe: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    assert(verify_mac(&key_material[..], &probe[..]));
+    secure_zero(&mut key_material[..]);
+    assert_eq(key_material[0], 0_u8);
+}
+```
 
 ### Uwierzytelnianie i autoryzacja {#authentication-authorisation}
 

@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum-Dokumentation: CBGR."
 locale: "de"
 canonicalId: "language/cbgr"
-canonicalSha256: "ddaa91b5cbf15823"
+canonicalSha256: "7cc13f7a1ebb9248"
 slug: "/de/docs/language/cbgr"
 ---
 
@@ -82,14 +82,35 @@ für das genaue Bitlayout.
 
 ## Wie CBGR beim Dereferenzieren die Generation prüft {#the-check}
 
-```
-fn deref(r: ThinRef<T>) -> &T {
-    let hdr = header_of(r.pointer);
-    if hdr.generation != r.generation {
-        panic_use_after_free();
-    }
-    unsafe { &*r.pointer }
+In Benutzercode führen gewöhnliche `&T`- und `&mut T`-Referenzen automatisch
+eine CBGR-Validierung durch, während `&checked T` Laufzeitprüfungen
+auslässt, sobald die Escape-Analyse die Sicherheit bewiesen hat:
+
+```verum
+fn read_point(p: &Int) -> Int {
+    *p
 }
+
+fn add_checked(a: &checked Int, b: &checked Int) -> Int {
+    *a + *b
+}
+
+fn main() {
+    let x = Heap.new(40);
+    let y = 2;
+    assert_eq(read_point(&*x) + add_checked(&checked y, &checked 0), 42);
+}
+```
+
+Konzeptionell führt jede Stufe-0-Dereferenzierung eine Generations- und
+Epochenprüfung durch:
+
+```text
+deref(r: ThinRef<T>) -> &T:
+    hdr = allocation_header(r.pointer)
+    if hdr.generation != r.generation || hdr.epoch != r.epoch:
+        panic("use after free / expired reference")
+    return &*r.pointer
 ```
 
 Drei Loads, ein Vergleich, ein bedingter Sprung — damit bleibt die
@@ -133,10 +154,11 @@ orthogonale Sicherheitsmechanismen — und Verum nutzt beide.
 Generationen sind 32 Bit breit. Bei einer Allokation pro Objekt und
 Nanosekunde dauert ein Überlauf ~4,3 Sekunden. Um die Wiederverwendung
 einer Generation zu verhindern, während noch alte Referenzen auf sie
-zeigen, nutzt der Allokator **Epochen**: Ein thread-lokaler
-Epochenzähler rückt periodisch vor, und Referenzen werden über
-Epochengrenzen hinweg ungültig gemacht. Dies übernimmt die
-Laufzeitumgebung automatisch.
+zeigen, nutzt der Allokator **Epochen**: Wenn eine 32-Bit-Generation
+überläuft, erhöht ein atomares CAS die 16-Bit-Epoche und setzt die
+Generation zurück (Epochen schreiten explizit beim Überlauf voran, nicht
+über eine periodische Hintergrunduhr), wodurch Referenzen mit früheren
+Epochen ungültig werden. Dies übernimmt die Laufzeitumgebung automatisch.
 
 ## Capability-Bits {#capability-bits}
 
@@ -198,9 +220,10 @@ bezeugt; welche Referenzen hochgestuft wurden, können Sie prüfen mit:
 
 ```bash
 $ verum analyze --escape ./src/main.vr
-function     total   tier0   tier1   tier2   promoted
-process        42       3      39       0          39/42 (92.9%)
-tight_loop      8       0       8       0           8/8  (100%)
+CBGR Escape Analysis Report
+  Functions analyzed: 12
+  Tier 1 (0ns):       47 references promoted (94.0%)
+  Tier 0 (~1.5ns):     3 references retained (6.0%)
 ```
 
 Oder geben Sie die gesamte Analysesuite mit `verum analyze --all` aus.
@@ -217,19 +240,21 @@ geprüften Zugriffen).
 
 ## Leistungswerte {#performance-numbers}
 
-Repräsentatives Kostenprofil auf moderner 64-Bit-Hardware (Release-Build mit LTO):
+Verums Entwurfsbudget für die Stufe-0-CBGR-Validierung liegt bei
+`< 15 ns` pro Prüfung. Criterion-Mikrobenchmarks in
+`crates/verum_cbgr/benches/production_targets.rs` messen die
+Validierungsroutinen auf dem heißen Pfad deutlich unterhalb dieses Budgets:
 
-| Operation | Zyklen | Nanosekunden |
-|-----------|--------|--------------|
-| Ungeprüfte Zeiger-Dereferenzierung | 2 | 0,5 |
-| `&checked T`-Dereferenzierung | 2 | 0,5 |
-| `&T` CBGR-Prüfung + Dereferenzierung | 55 | 13,8 |
-| `&T` Prüfung + Cache-Miss auf Header | 220 | 55 |
-| Freigabe + Generation erhöhen | 80 | 20 |
+| Operation | Gemessen / Ziel | Hinweise |
+|-----------|-----------------|----------|
+| `&checked T` / `&unsafe T` Dereferenzierung | `0 ns` Prüfungs-Overhead | Zur Kompilierzeit verifiziert oder manueller Nachweis; kein CBGR-Header-Load |
+| `&T` gültige CBGR-Prüfung | `~1,6 ns` (Ziel `< 15 ns`) | Generations- + Epochenvalidierung bei warmem Header |
+| `&T` ungültige CBGR-Prüfung | `~1,2 ns` | Schnellpfad-Zurückweisung bei Generationsabweichung |
+| `&T` 100-Prüfungen-Batch | `~1,25 ns` / Prüfung | Amortisierte Warm-Cache-Header-Validierung |
 
-Die Zeile „Cache-Miss“ ist der ungünstigste Fall — der Header ist
-darauf ausgelegt, sich eine Cache-Line mit dem Objekt zu teilen, sodass
-er bei typischen Zugriffsmustern bereits warm ist.
+Messen Sie auf Ihrer Zielhardware erneut mit `cargo bench -p verum_cbgr --bench production_targets`.
+Der Header liegt direkt neben der Allokation, sodass ihn typische
+Zugriffsmuster in derselben Cache-Line wie die Nutzlast halten.
 
 ## Mentales Modell {#mental-model}
 

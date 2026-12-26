@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "term (터미널)"
 description: "7계층 TUI 프레임워크 — 원시 터미널 I/O, ANSI 이벤트, 적응형 색상 및 스타일, 이중 버퍼 렌더링, 제약/플렉스/그리드 레이아웃, 19개 위젯 및 Elm 아키텍처 런타임."
 status: partial
-status_detail: "인터프리터에서 core-tests/term/raw/escape와 core-tests/term/layout/constraint는 partial 커버리지를, core-tests/term/style/color는 regression-only 커버리지를 보유하며, 나머지 이벤트, 렌더링, 위젯 및 앱 스위트는 미검증 상태입니다."
+status_detail: "core-tests/term/raw/capabilities와 core-tests/term/app/accessibility는 complete 상태이고, core-tests/term/app/command는 stable 상태이며, 인터프리터에서 core-tests/term/raw/escape와 core-tests/term/layout/constraint는 partial 커버리지를, core-tests/term/style/color는 regression-only 커버리지를 보유합니다. 나머지 이벤트, 렌더링, 위젯 및 앱 루프 스위트는 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/term"
-canonicalSha256: "44534a798baa89b0"
+canonicalSha256: "e73556ee2a15b01a"
 slug: "/ko/docs/stdlib/term"
 ---
 

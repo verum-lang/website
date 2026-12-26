@@ -4,15 +4,15 @@ title: Kiểm thử ứng dụng TUI
 description: "Kiểm thử đơn vị cho `update`, kiểm thử ảnh chụp cho `view`, và kiểm thử tích hợp với terminal ảo."
 locale: "vi"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "a4d9d1a7eba5d18f"
+canonicalSha256: "61d550f39f88fbd9"
 slug: "/vi/docs/stdlib/term/guides/testing-tui"
-status: unverified
-status_detail: "Hướng dẫn kiểm thử các mô hình core.term và ảnh chụp nhanh Buffer; các bộ kiểm thử tuân thủ Layer 3 và Layer 6 vẫn chưa được xác minh trong INVENTORY.md."
+status: partial
+status_detail: "Hướng dẫn kiểm thử các mô hình core.term và ảnh chụp nhanh Buffer; core-tests/term/app/command ở mức stable và core-tests/term/app/accessibility đã complete, trong khi các bộ kiểm thử kết xuất Layer 3 và vòng lặp ứng dụng đầy đủ vẫn ở trạng thái unverified trong INVENTORY.md."
 ---
 
 # Kiểm thử ứng dụng TUI {#testing-tui-applications}
 
-Vì kiến trúc Elm cụ thể hóa mọi tác dụng phụ thành các giá trị `Command` và
+Vì kiến trúc Elm cụ thể hóa các hành động runtime có tác dụng phụ thành các giá trị `Command` và
 `view` là một hàm thuần túy, các ứng dụng TUI Verum đặc biệt dễ kiểm thử. Ba
 tầng kiểm thử bao phủ toàn bộ ngăn xếp:
 

@@ -4,10 +4,10 @@ title: Comandos e assinaturas assíncronos
 description: Efeitos colaterais no estilo Verum — reificados, canceláveis e assíncronos.
 locale: "pt-br"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "2149403bc1108a65"
+canonicalSha256: "02bfb8d41f5a4fd1"
 slug: "/pt-br/docs/stdlib/term/guides/async-commands"
-status: unverified
-status_detail: "Guia para Command e Subscription em core.term.app; as suítes de conformidade da Camada 6 permanecem não verificadas em INVENTORY.md."
+status: partial
+status_detail: "Guia para Command e Subscription em core.term.app; core-tests/term/app/command está stable, enquanto assinaturas e execução completa do loop de eventos permanecem não verificadas em INVENTORY.md."
 ---
 
 # Comandos e assinaturas assíncronos {#async-commands-subscriptions}

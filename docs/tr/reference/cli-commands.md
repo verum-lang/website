@@ -4,7 +4,7 @@ title: CLI Komutları
 description: "Verum dokümantasyonu: CLI Komutları."
 locale: "tr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "220aa63b27801ba4"
+canonicalSha256: "080b5ba08a1dfb50"
 slug: "/tr/docs/reference/cli-commands"
 ---
 
@@ -210,6 +210,10 @@ Temel değerler (Baselines):
 
 Bayraklar:
 - `--check` — biçimlendirilmemişse hata verir (CI kipi).
+- `--stdin` — kaynağı standart girdiden okur ve biçimlendirilmiş çıktıyı stdout'a yazar.
+- `--stdin-filename <PATH>` — `--stdin` üzerinden okuma yapılırken tanılama için kullanılan dosya adı.
+- `--threads <N>` — çok dosyalı biçimlendirme için çalışan iş parçacığı sayısı.
+- `--on-parse-error <MODE>` — bir dosya ayrıştırılamadığında davranış (skip veya error).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -425,7 +429,7 @@ Odaklanılmış bir hedef için kanıt yükümlülüğü önerileri taslağı ol
 Bayraklar:
 - `--theorem <THEOREM>` — teorem adı (tanılama etiketleme ve geçmiş ilişkilendirme için kullanılır).
 - `--goal <GOAL>` — odaklanılmış hedefin önerme gösterimi; çok satırlı hedefler için `--goal -` ile stdin üzerinden aktarın.
-- `--lemma <NAME:::SIGNATURE>` — kapsamdaki bir lemma (tekrarlanabilir) veya satır sonuyla ayrılmış bir liste için `--lemmas-from <file>`.
+- `--lemma <NAME:::SIGNATURE>` — kapsamdaki bir lemma (tekrarlanabilir).
 - `--max <MAX>` — maksimum öneri sayısı (varsayılan 5).
 - `--format <plain|json>`.
 

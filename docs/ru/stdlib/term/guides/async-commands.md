@@ -4,10 +4,10 @@ title: Асинхронные команды и подписки
 description: Побочные эффекты в стиле Verum — овеществлённые, отменяемые, асинхронные.
 locale: "ru"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "2149403bc1108a65"
+canonicalSha256: "02bfb8d41f5a4fd1"
 slug: "/ru/docs/stdlib/term/guides/async-commands"
-status: unverified
-status_detail: "Руководство по Command и Subscription в core.term.app; наборы тестов соответствия Layer 6 остаются непроверенными в INVENTORY.md."
+status: partial
+status_detail: "Руководство по Command и Subscription в core.term.app; core-tests/term/app/command стабилен, тогда как подписки и полное выполнение цикла событий остаются непроверенными в INVENTORY.md."
 ---
 
 # Асинхронные команды и подписки {#async-commands-subscriptions}

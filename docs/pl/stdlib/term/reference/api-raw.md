@@ -4,10 +4,10 @@ title: Dokumentacja API — surowy terminal
 description: RawTerminal, EscapeWriter, TermCapabilities, CursorShape, schowek.
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "de07b8cf3759e521"
+canonicalSha256: "296e6478c3be895c"
 slug: "/pl/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "core-tests/term/raw/escape ma częściowe pokrycie w interpreterze; zestawy backend, capability i clipboard pozostają niezweryfikowane."
+status_detail: "core-tests/term/raw/capabilities ma status complete, a core-tests/term/raw/escape ma częściowe pokrycie w interpreterze; zestawy backend i clipboard pozostają niezweryfikowane."
 ---
 
 # Dokumentacja API — surowy terminal {#api-reference-raw-terminal}

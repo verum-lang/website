@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: "V-LLSI カーネルブートストラップ — 直接システムコール、I/O エンジン、プラットフォーム抽象化。"
 status: partial
+status_detail: "プラットフォームのシステムコールバインディング、OS 時刻／プロセス／メモリブリッジ、および V-LLSI 抽象化は Linux、macOS、および Windows 全体でインタプリタおよびネイティブの partial カバレッジを持ちます。embedded および no-runtime モジュールはビルドゲートで保護され、個別にテストされています。"
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/ja/docs/stdlib/sys"
 ---
 

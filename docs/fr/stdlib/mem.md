@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: "Références générationnelles à capacités (CBGR) — Heap, Shared, allocateur, opérations brutes."
 status: partial
+status_detail: "La disposition CBGR ThinRef/FatRef, les masques de capacités, les arènes générationnelles, les pointeurs de danger, la récupération par époques et les classes de taille de l’allocateur disposent d’une couverture partielle en interpréteur et en natif à travers core-tests/mem/*."
 locale: "fr"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/fr/docs/stdlib/mem"
 ---
 

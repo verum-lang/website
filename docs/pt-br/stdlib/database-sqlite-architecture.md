@@ -6,7 +6,7 @@ status_detail: "Anel 5 (domain). As camadas nativas L0 a L7 do SQLite são imple
 sidebar_position: 2
 locale: "pt-br"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/pt-br/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1007,9 +1007,12 @@ Para fixar «o que o motor realmente faz»:
 
 Se qualquer coisa falhar em L1..L4, o erro sobe como `ExecError(code, msg)`,
 é envolvido por L6 como `StmtError`, e L7 o expõe como
-`DbError.DbStmtError(_)` (ou uma das variantes mais específicas se o código
-corresponder a uma classe conhecida — `DbConstraint`, `DbBusy`,
-`DbReadonly`).
+`SqliteApiDbError.DbStmtError(_)` (ou uma das variantes L7 mais específicas
+se o código corresponder a uma classe conhecida —
+`SqliteApiDbError.DbConstraint`, `SqliteApiDbError.DbBusy`,
+`SqliteApiDbError.DbReadonly`). A camada adaptadora em
+`core.database.sqlite.error` mapeia essas variantes internas L7 para as
+variantes comuns do Spindle `DbError.Adapter` e `DbError.QueryFailed`.
 
 ## Estratégia de testes por camada {#testing-strategy-per-layer}
 

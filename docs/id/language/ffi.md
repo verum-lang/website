@@ -4,7 +4,7 @@ title: FFI
 description: "Dokumentasi Verum: FFI."
 locale: "id"
 canonicalId: "language/ffi"
-canonicalSha256: "63a4b4137cae349a"
+canonicalSha256: "054986943d1a2907"
 slug: "/id/docs/language/ffi"
 ---
 
@@ -105,7 +105,7 @@ ffi MyLib {
     ) -> Int;
 
     requires      len >= 0 && len <= 1024;
-    requires      out != null;
+    requires      !out.is_null();
     ensures       result >= 0 => bytes_written_up_to(out, result);
     memory_effects = Reads(input);
     memory_effects = Writes(out);
@@ -138,7 +138,7 @@ Komponen kontrak:
   - `ReturnValue(expr)` — pemanggilan mengembalikan nilai khusus; jika
     sama dengan `expr`, kesalahan telah disinyalkan. Akhiran opsional `with Errno`
     menyatakan `errno` membawa kode kesalahan:
-    `ReturnValue(null) with Errno`.
+    `ReturnValue(0) with Errno` (atau memeriksa `result.is_null()` untuk nilai kembalian pointer).
   - `Exception` — batas *unwind*/eksepsi asing dalam tata bahasa protokol
     kesalahan FFI (`extern "C++"` sendiri tidak didukung; bungkus pustaka C++
     dalam *shim* `extern "C"`).
@@ -163,7 +163,7 @@ Kontrak-kontrak ini menjadi kewajiban SMT di setiap titik pemanggilan.
 ```
 
 - Dereferensi bersifat `unsafe`.
-- `null` adalah nilai yang sah; `ptr.is_null()` memeriksanya.
+- Pointer mentah dapat bernilai null — buat satu dengan `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` dan uji dengan `ptr.is_null()` (Verum tidak memiliki kata kunci `null`).
 - Tanpa perlindungan CBGR (referensi generasional berbasis kapabilitas) — ini adalah alamat murni.
 - **Parameter keluaran yang dapat diubah pada alias pointer**: mengambil
   `&mut handle as *mut Handle` pada variabel lokal atau parameter yang dapat diubah yang tipenya merupakan
@@ -334,30 +334,45 @@ ffi Sodium {
     @ownership(borrow)
 }
 
-const KEY_BYTES:    Int = 32;
-const NONCE_BYTES:  Int = 24;
-const MAC_BYTES:    Int = 16;
+const KEY_BYTES:     Int = 32;
+const NONCE_BYTES:   Int = 24;
+const MAC_BYTES:     Int = 16;
+const MAX_MSG_BYTES: Int = 1024;
 
+// Penyangga byte FFI HARUS melintasi batas C sebagai array `[Byte; N]` yang dikemas
+// (atau sub-irisan `&[Byte]` / `&mut [Byte]` yang didukung penyimpanan byte terkemas),
+// jangan pernah `List<Byte>.as_mut_ptr()`, karena `List<Byte>` menyimpan slot
+// NaN-boxed 8-byte alih-alih byte `uint8_t` yang bersebelahan.
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(message.len() <= MAX_MSG_BYTES);
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0_u8; NONCE_BYTES];
     unsafe {
         Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
-    out.resize(message.len() + MAC_BYTES, 0);
+    let out_len = message.len() + MAC_BYTES;
+    let mut out_buf: [Byte; MAX_MSG_BYTES + MAC_BYTES] = [0_u8; MAX_MSG_BYTES + MAC_BYTES];
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
-            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            (&mut out_buf[0..out_len]).as_mut_ptr(), message.as_ptr(), message.len(),
             (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
-    let mut framed = List.from(nonce);
-    framed.extend(out.into_iter());
+    let mut framed: List<Byte> = List.with_capacity(NONCE_BYTES + out_len);
+    let mut i = 0;
+    while i < NONCE_BYTES {
+        framed.push(nonce[i]);
+        i = i + 1;
+    }
+    let mut j = 0;
+    while j < out_len {
+        framed.push(out_buf[j]);
+        j = j + 1;
+    }
     framed
 }
 ```

@@ -19,7 +19,7 @@ status_defects:
     summary: "Das Messen der verstrichenen Zeit über ein sleep hinweg ist unter dem Interpreter unzuverlässig. Lesen Sie stattdessen die Uhr auf beiden Seiten direkt aus."
 locale: "de"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c0ed3ea13ff58b06"
+canonicalSha256: "ea4f787d96622cda"
 slug: "/de/docs/stdlib/runtime"
 ---
 
@@ -57,7 +57,7 @@ die zugrunde liegenden OS-Thread- und Worker-Pool-Primitive für `core.async` be
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — Re-Exporte thread-lokaler Slots |
 | `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — ein Unicode-Groß-/Kleinschreibungs-Kategorienpaar falsch klassifiziert |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — verstrichene Zeit über ein Sleep ist unter dem Interpreter unzuverlässig |
-| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — parallele Schreibzugriffe auf denselben Kontext-Slot sind nicht kohärent |
+| `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — aktive Interpreter- und native Tests bestehen; parallele Schreibzugriffe auf denselben Kontext-Slot werden weiterhin verfolgt |
 | `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — Submit und Join laufen; `ThreadPool` akzeptiert `fn(Int) -> Int`- / `fn(Int)`-Callbacks |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — begrenzt auf `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; native macOS-Threads unterstützen Spawn/Join/Detach, während der Interpreter native Thread-Erstellung ablehnt |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — Profilkonfiguration (`RuntimeConfig`, `IoOp`); zwei Display-Pfade unvollständig |

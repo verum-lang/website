@@ -6,7 +6,7 @@ status_detail: "Anneau 5 (domaine). Les couches SQLite natives L0 à L7 sont imp
 sidebar_position: 2
 locale: "fr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/fr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -929,9 +929,11 @@ Pour cerner « ce que fait réellement le moteur » :
 
 Si quoi que ce soit échoue en L1..L4, l'erreur remonte sous forme d'`ExecError(code,
 msg)`, est encapsulée par L6 en `StmtError`, et L7 l'expose comme
-`DbError.DbStmtError(_)` (ou l'une des variantes plus spécifiques si le
-code correspond à une classe bien connue — `DbConstraint`, `DbBusy`,
-`DbReadonly`).
+`SqliteApiDbError.DbStmtError(_)` (ou l'une des variantes L7 plus spécifiques si le
+code correspond à une classe bien connue — `SqliteApiDbError.DbConstraint`,
+`SqliteApiDbError.DbBusy`, `SqliteApiDbError.DbReadonly`). La couche d'adaptation dans
+`core.database.sqlite.error` associe ces variantes L7 internes aux variantes
+communes `DbError.Adapter` et `DbError.QueryFailed` de Spindle.
 
 ## Stratégie de test par couche {#testing-strategy-per-layer}
 

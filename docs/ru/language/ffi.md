@@ -4,7 +4,7 @@ title: FFI
 description: "Документация Verum: FFI."
 locale: "ru"
 canonicalId: "language/ffi"
-canonicalSha256: "63a4b4137cae349a"
+canonicalSha256: "054986943d1a2907"
 slug: "/ru/docs/language/ffi"
 ---
 
@@ -109,7 +109,7 @@ ffi MyLib {
     ) -> Int;
 
     requires      len >= 0 && len <= 1024;
-    requires      out != null;
+    requires      !out.is_null();
     ensures       result >= 0 => bytes_written_up_to(out, result);
     memory_effects = Reads(input);
     memory_effects = Writes(out);
@@ -143,7 +143,7 @@ ffi MyLib {
   - `ReturnValue(expr)` — вызов возвращает выделенное значение; если
     результат равен `expr`, сигнализируется ошибка. Необязательный
     суффикс `with Errno` указывает, что код ошибки хранится в `errno`:
-    `ReturnValue(null) with Errno`.
+    `ReturnValue(0) with Errno` (или проверка `result.is_null()` для возвращаемых указателей).
   - `Exception` — граница внешнего раскручивания стека/исключения в грамматике протокола ошибок FFI (сам `extern "C++"` не поддерживается; оборачивайте библиотеки C++ в прослойку `extern "C"`).
 - **`@ownership(...)`** — объявляет единый режим владения для границы:
   - `transfer_to = "caller"` — вызов возвращает ресурс во владение;
@@ -165,8 +165,9 @@ ffi MyLib {
 ```
 
 - Разыменование требует блока `unsafe`.
-- `null` является допустимым значением; проверка выполняется через
-  `ptr.is_null()`.
+- Сырой указатель может быть нулевым — создавайте его с помощью
+  `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` и проверяйте
+  через `ptr.is_null()` (в Verum нет ключевого слова `null`).
 - Защита CBGR отсутствует — это чистые адреса.
 - **Изменяемые выходные параметры для псевдонимов указателей**: взятие
   `&mut handle as *mut Handle` для изменяемой локальной переменной или
@@ -359,30 +360,45 @@ ffi Sodium {
     @ownership(borrow)
 }
 
-const KEY_BYTES:    Int = 32;
-const NONCE_BYTES:  Int = 24;
-const MAC_BYTES:    Int = 16;
+const KEY_BYTES:     Int = 32;
+const NONCE_BYTES:   Int = 24;
+const MAC_BYTES:     Int = 16;
+const MAX_MSG_BYTES: Int = 1024;
 
+// Буферы байтов FFI ДОЛЖНЫ пересекать границы C в виде упакованных массивов `[Byte; N]`
+// (или подсрезов `&[Byte]` / `&mut [Byte]`, опирающихся на упакованное байтовое хранилище),
+// а не `List<Byte>.as_mut_ptr()`, поскольку `List<Byte>` хранит 8-байтовые
+// NaN-упакованные слоты, а не непрерывные байты `uint8_t`.
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(message.len() <= MAX_MSG_BYTES);
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0_u8; NONCE_BYTES];
     unsafe {
         Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
-    out.resize(message.len() + MAC_BYTES, 0);
+    let out_len = message.len() + MAC_BYTES;
+    let mut out_buf: [Byte; MAX_MSG_BYTES + MAC_BYTES] = [0_u8; MAX_MSG_BYTES + MAC_BYTES];
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
-            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            (&mut out_buf[0..out_len]).as_mut_ptr(), message.as_ptr(), message.len(),
             (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
-    let mut framed = List.from(nonce);
-    framed.extend(out.into_iter());
+    let mut framed: List<Byte> = List.with_capacity(NONCE_BYTES + out_len);
+    let mut i = 0;
+    while i < NONCE_BYTES {
+        framed.push(nonce[i]);
+        i = i + 1;
+    }
+    let mut j = 0;
+    while j < out_len {
+        framed.push(out_buf[j]);
+        j = j + 1;
+    }
     framed
 }
 ```

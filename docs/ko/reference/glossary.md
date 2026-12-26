@@ -4,7 +4,7 @@ title: 용어집
 description: "Verum 문서: 용어집."
 locale: "ko"
 canonicalId: "reference/glossary"
-canonicalSha256: "1e9cf5bf9c7f6469"
+canonicalSha256: "7acf579ff3ccd10f"
 slug: "/ko/docs/reference/glossary"
 ---
 
@@ -58,7 +58,7 @@ Verum 문서 전반에 걸쳐 사용되는 용어와 그 정확한 의미입니�
 
 **FatRef** — 크기가 정해지지 않은 타입(슬라이스, `dyn`)을 위한 32바이트 참조입니다.
 
-**FFI(외부 함수 인터페이스, Foreign Function Interface)** — `extern "C"` 블록을 통해 사용하며, C ABI만 지원합니다.
+**FFI(외부 함수 인터페이스, Foreign Function Interface)** — `"C"`, `"stdcall"`, `"fastcall"`, `"sysv64"`, `"system"`, `"interrupt"`, `"naked"` 호출 규약을 지원하는 계약 기반 `ffi Name { ... }` 블록 및 `@extern(...)` 선언입니다. **[언어 → FFI](/ko/docs/language/ffi)**를 참고하십시오.
 
 ## G {#g}
 

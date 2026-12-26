@@ -13,7 +13,7 @@ status_defects:
     summary: "Die native Kompilierung kann Aufrufe über einen generischen Initialisierer ablehnen. Ein Wrapper, der eine Referenz auf einen gespeicherten Record weiterleitet, kann fehlschlagen, wenn der Aufrufer ein Feld liest."
 locale: "de"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a9750d3da3f9521e"
+canonicalSha256: "565690a8eed93ea3"
 slug: "/de/docs/stdlib/sync"
 ---
 
@@ -452,7 +452,7 @@ latch.wait_for_zero_timeout(timeout_ns) -> Bool
 berechnet `remaining_ns` in jeder Iteration gegen eine absolute monotone
 Frist neu. Falsche Aufwecksignale (Spurious Wakes) müssen das Prädikat erneut
 prüfen, anstatt ein Timeout zu melden. Siehe
-`core/sync/barrier.vr::CountDownLatch.wait_for_zero_timeout`.
+`CountDownLatch.wait_for_zero_timeout` in `core/sync/barrier.vr`.
 
 ---
 

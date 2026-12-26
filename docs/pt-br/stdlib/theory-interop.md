@@ -3,9 +3,10 @@ sidebar_position: 3
 title: "Interoperabilidade de teorias"
 description: "Registro de teorias, tradução por extensão de Kan, auditoria de coerência de descida, protocolo de intercâmbio JSON-RPC, coordenadas MSFS, fechamento de congruência de Nieuwenhuis-Oliveras e pontes de Morita entre frameworks."
 status: partial
+status_detail: "core-tests/theory_interop/bridges é complete no interpretador; coord e coord_ordinal possuem suítes unverified, e core/protocol/congruence_closure aguardam suítes independentes."
 locale: "pt-br"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "9cfcb4b82efccaea"
+canonicalSha256: "989964aa629c4c97"
 slug: "/pt-br/docs/stdlib/theory-interop"
 ---
 
@@ -467,7 +468,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Seis métodos JSON-RPC e parsers de parâmetros tipados — sem suíte em `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Fechamento de congruência por tabela de assinaturas — sem suíte em `core-tests/` |
 | `coord.vr` | **unverified** | Álgebra ordinal, coordenadas MSFS e vereditos — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) e [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) cobre `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` e `registered_morita_pairs()`; `htt_to_owl2` é fiel no fragmento decidível de DL com 31 marcadores inversos parametrizados por testemunha pareados 1-para-1 com `owl2_to_htt` |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) cobre `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` e `registered_morita_pairs()`; `htt_to_owl2` é fiel no fragmento decidível de DL com 31 marcadores inversos parametrizados por testemunha pareados 1-para-1 com `owl2_to_htt` |
 
 ## Veja também {#see-also}
 

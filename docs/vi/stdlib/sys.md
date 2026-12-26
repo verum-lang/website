@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: "Khởi động hạt nhân V-LLSI — lời gọi hệ thống trực tiếp, bộ máy I/O và lớp trừu tượng nền tảng."
 status: partial
+status_detail: "Các liên kết lời gọi hệ thống nền tảng, cầu nối thời gian/tiến trình/bộ nhớ của hệ điều hành và các lớp trừu tượng V-LLSI có độ bao phủ một phần trên trình thông dịch và native trên Linux, macOS và Windows; các mô-đun embedded và no-runtime được kiểm soát bằng cờ biên dịch và kiểm thử riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/vi/docs/stdlib/sys"
 ---
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF und PBKDF2 liegen in Ring 1.5 (Byte-Primitive); Argon2id liegt in Ring 5 (Domain). Alle drei sind reine Verum-Implementierungen, deren Suiten unter core-tests/security/kdf/* im Konformitätsinventar noch nicht verifiziert sind."
 locale: "de"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/de/docs/stdlib/security/kdf"
 ---
 
@@ -301,7 +301,7 @@ künftige Angriffe, kostet aber rund 2× Durchsatz.
 TLS 1.3 definiert auf Basis von HKDF-Expand eine Schicht mit einer
 spezifischen `info`-Kodierung:
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

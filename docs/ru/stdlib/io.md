@@ -19,7 +19,7 @@ status_defects:
     summary: "Асинхронный опрос ввода-вывода через IoEngine.poll остаётся частичным на разных платформах"
 locale: "ru"
 canonicalId: "stdlib/io"
-canonicalSha256: "6d957c8cb5fc2633"
+canonicalSha256: "7ff2d966db50edfa"
 slug: "/ru/docs/stdlib/io"
 ---
 
@@ -48,6 +48,33 @@ mount core.io.prelude.*;
 вспомогательная функция потокового копирования из `core.io.buffer` (для
 копирования файла в файл используйте `core.io.fs.copy`), а `Cursor<T>`
 подключается из `core.io.buffer`.
+
+## Быстрый старт {#quick-start}
+
+```verum
+mount core.io.path.{Path, PathBuf};
+mount core.io.buffer.{BufferCursor, DEFAULT_BUF_CAPACITY};
+mount core.io.protocols.{IoErrorKind, StreamError, SeekFrom};
+
+fn main() {
+    let mut dir = PathBuf.from(&"/var/log");
+    dir.push(&Path.from_str(&"verum"));
+    dir.push(&Path.from_str(&"app.log"));
+    let path = dir.as_path();
+    assert_eq(path.file_name().unwrap(), "app.log");
+    assert_eq(path.extension().unwrap(), "log");
+
+    let mut cursor = BufferCursor.new([0x48_u8, 0x69_u8]);
+    assert_eq(cursor.position(), 0);
+    cursor.set_position(2);
+    assert_eq(cursor.position(), 2);
+
+    let err = StreamError.new(IoErrorKind.NotFound);
+    assert(err.kind() is IoErrorKind.NotFound);
+    let _seek = SeekFrom.Start(0);
+    assert_eq(DEFAULT_BUF_CAPACITY, 8192);
+}
+```
 
 ## Статус подмодулей {#submodule-status}
 
@@ -359,7 +386,7 @@ const O_APPEND: Int = 0x0008;
 ```
 
 Модифицирующие биты (CREAT/EXCL/TRUNC/APPEND) заданы каждый одним битом и
-попарно не пересекаются — это проверено тестом `core-tests/io/file/property_test.vr::law_modifier_flags_pairwise_disjoint`.
+попарно не пересекаются — это проверено тестом `law_modifier_flags_pairwise_disjoint` в `core-tests/io/file/property_test.vr`.
 
 ---
 

@@ -4,7 +4,7 @@ title: "Poziomy i profile środowiska uruchomieniowego"
 description: "Tryby wykonania (interpreter vs AOT), poziomy bezpieczeństwa CBGR oraz sześć profili środowiska uruchomieniowego organizujących bibliotekę standardową — z oznaczeniem tego, co zaimplementowano na każdej osi."
 locale: "pl"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "3a6db56e33902c4a"
+canonicalSha256: "fb15b98b6b60910a"
 slug: "/pl/docs/architecture/runtime-tiers"
 ---
 
@@ -227,9 +227,9 @@ selektora profilu. `TargetConfig::matches` ocenia `target_os`,
 `target_endian`, `target_env`, `target_vendor` oraz `feature`,
 delegując wszystkie pozostałe klucze do mapy `custom` wypełnianej
 wyłącznie przez `CompilerOptions::with_cfg_custom`. `verum_cli` nie
-posiada flagi `--cfg`, a sekcja `[build]` w `verum.toml` nie ma pola
+posiada flagi `--cfg`, a sekcja `[build]` w `Verum.toml` nie ma pola
 `runtime` (jej pola to `target`, `opt_level`, `incremental`, `lto`,
-`codegen_units`, `panic` oraz `subsystem`).
+`codegen_units`, `panic`, `windows_subsystem` oraz `strict_codegen`).
 
 Podczas wstępnej kompilacji biblioteki standardowej
 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` w

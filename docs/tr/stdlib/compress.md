@@ -1,10 +1,11 @@
 ---
 title: "core.compress — sıkıştırma kodekleri"
 description: "Sınırlı kod çözme, açma-bombası koruması ve çalışma zamanı algoritma dağıtımı ile saf Verum Gzip, ham DEFLATE, zlib, Brotli, Zstd (sözlüklerle) ve LZ4 kodekleri."
-status: regression-only
+status: partial
+status_detail: "Yorumlayıcı uyumluluk testleri mod_gzip, mod_lz4, mod_brotli ve mod_zstd (stable) için geçer ve core-tests/compress/mod içindeki üst düzey Algorithm ve CompressError dağıtım yüzeyini (regression-only) kapsar; tam yerel AOT denkliği izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/compress"
-canonicalSha256: "1b97a9dd87e413c7"
+canonicalSha256: "6078448ab7bcf297"
 slug: "/tr/docs/stdlib/compress"
 ---
 

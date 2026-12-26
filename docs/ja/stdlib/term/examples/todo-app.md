@@ -4,10 +4,10 @@ title: TODO アプリ
 description: 入力、リスト、キーボードナビゲーション、非同期永続化 — 完全な TODO アプリ。
 locale: "ja"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "5dc68c48530e1f25"
+canonicalSha256: "d0e9b4d24faa5dec"
 slug: "/ja/docs/stdlib/term/examples/todo-app"
 status: unverified
-status_detail: "core.term のウィジェットと非同期コマンドを組み合わせたウォークスルー例です。INVENTORY.md では Layer 5 および Layer 6 適合性スイートが未検証のままとなっています。"
+status_detail: "core.term のウィジェットと非同期コマンドを組み合わせたウォークスルー例です。INVENTORY.md では core-tests/term/app/command は stable である一方、Layer 5 ウィジェットおよび Layer 6 イベントループスイートは未検証のままとなっています。"
 ---
 
 # TODO アプリ {#todo-app}

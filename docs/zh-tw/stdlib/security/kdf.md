@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF 與 PBKDF2 位於 Ring 1.5（位元組原語層）；Argon2id 位於 Ring 5（領域層）。三者皆為純 Verum 實作，其位於 core-tests/security/kdf/* 底下的測試套件在一致性清單中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/zh-tw/docs/stdlib/security/kdf"
 ---
 
@@ -251,7 +251,7 @@ OKM  = T(1) || T(2) || ... || T(N), 截斷至 L 位元組
 
 TLS 1.3 在 HKDF-Expand 之上定義了一層具有特定 `info` 編碼的介面：
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "220aa63b27801ba4"
+canonicalSha256: "080b5ba08a1dfb50"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -196,6 +196,10 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 
 フラグ:
 - `--check` — 未フォーマットの場合にエラー終了します（CI モード）。
+- `--stdin` — 標準入力からソースを読み込み、フォーマット済み出力を標準出力へ書き出します。
+- `--stdin-filename <PATH>` — `--stdin` から読み込む際の診断表示に使用するファイル名です。
+- `--threads <N>` — 複数ファイルフォーマット時のワーカースレッド数です。
+- `--on-parse-error <MODE>` — ファイルの構文解析が失敗した際の挙動（スキップまたはエラー）です。
 - `--verbose`。
 
 ### `verum lint` {#verum-lint}
@@ -402,7 +406,7 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 フラグ:
 - `--theorem <THEOREM>` — 定理名（診断ラベリングおよび履歴帰属に使用）。
 - `--goal <GOAL>` — フォーカスされたゴールの命題表現。複数行のゴールの場合は `--goal -` で標準入力からパイプ入力します。
-- `--lemma <NAME:::SIGNATURE>` — スコープ内の補題（複数回指定可能）。改行区切りリストには `--lemmas-from <file>` を使用します。
+- `--lemma <NAME:::SIGNATURE>` — スコープ内の補題（複数回指定可能）。
 - `--max <MAX>` — 提案の最大数（デフォルト 5）。
 - `--format <plain|json>`。
 

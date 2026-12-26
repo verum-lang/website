@@ -4,15 +4,15 @@ title: "TUI-Apps testen"
 description: "Unit-Tests für `update`, Snapshot-Tests für `view` und Integrationstests mit einem virtuellen Terminal."
 locale: "de"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "a4d9d1a7eba5d18f"
+canonicalSha256: "61d550f39f88fbd9"
 slug: "/de/docs/stdlib/term/guides/testing-tui"
-status: unverified
-status_detail: "Leitfaden zum Testen von Modellen aus core.term und Buffer-Snapshots; die Konformitätssuiten für Layer 3 und Layer 6 sind in INVENTORY.md weiterhin unverifiziert."
+status: partial
+status_detail: "Leitfaden zum Testen von Modellen aus core.term und Buffer-Snapshots; core-tests/term/app/command ist stable und core-tests/term/app/accessibility ist complete, während die Layer-3-Rendering- und vollständigen App-Loop-Suiten in INVENTORY.md weiterhin unverified sind."
 ---
 
 # TUI-Anwendungen testen {#testing-tui-applications}
 
-Da die Elm-Architektur alle Effekte als `Command`-Werte verdinglicht und
+Da die Elm-Architektur seiteneffektbehaftete Laufzeitaktionen als `Command`-Werte verdinglicht und
 `view` eine reine Funktion ist, lassen sich Verum-TUI-Apps außergewöhnlich gut
 testen. Drei Testschichten decken den gesamten Stack ab:
 

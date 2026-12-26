@@ -1,10 +1,11 @@
 ---
 title: "core.compress — 圧縮コーデック"
 description: "有界デコード、伸長爆弾対策、および実行時アルゴリズムディスパッチを備えた純粋 Verum 製の Gzip、生 DEFLATE、zlib、Brotli、Zstd（辞書対応）、および LZ4 コーデック。"
-status: regression-only
+status: partial
+status_detail: "インタープリタ適合性テストが mod_gzip、mod_lz4、mod_brotli、および mod_zstd（stable）で通過し、core-tests/compress/mod（regression-only）におけるトップレベルの Algorithm および CompressError ディスパッチサーフェスをカバーしています。完全なネイティブ AOT パリティは引き続き追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/compress"
-canonicalSha256: "1b97a9dd87e413c7"
+canonicalSha256: "6078448ab7bcf297"
 slug: "/ja/docs/stdlib/compress"
 ---
 

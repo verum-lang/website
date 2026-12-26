@@ -4,7 +4,7 @@ title: Styleguide
 description: Benennung, Formatierung, Importe, Idiome – die Konventionen, denen die Standardbibliothek folgt.
 locale: "de"
 canonicalId: "guides/style-guide"
-canonicalSha256: "63d809d8d859de5d"
+canonicalSha256: "dd9ca5ee77cad33e"
 slug: "/de/docs/guides/style-guide"
 ---
 
@@ -203,8 +203,11 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 - Reservieren Sie `core.base.Error` (den textbasierten Sammeltyp) für schnelle
   Skripte und den innersten Wrapper.
-- Fügen Sie Anzeige- und Fehlerprotokoll-Implementierungen über
-  `@derive(Debug, Display, Error)` hinzu, damit Fehlerketten sauber dargestellt werden.
+- Implementieren Sie `Display` (und wo sinnvoll `Debug`) explizit für Ihre
+  Fehlertypen, damit Fehlerketten klar dargestellt werden, und verwenden Sie
+  `@derive(Clone, Eq)` für strukturelle Gleichheit und Klonen (vermeiden Sie
+  `@derive(Debug, Display, Error)` auf dem regulären Quellpfad, da dies
+  `W0507` auslöst).
 
 ## Verfeinerungskonventionen {#refinement-conventions}
 

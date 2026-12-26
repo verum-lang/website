@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: "Referencje generacyjne oparte na uprawnieniach (CBGR) — Heap, Shared, alokator, operacje surowe."
 status: partial
+status_detail: "Układ ThinRef/FatRef w CBGR, maski uprawnień, areny generacyjne, wskaźniki zagrożenia, odzyskiwanie pamięci oparte na epokach oraz klasy rozmiarów alokatora mają częściowe pokrycie w interpreterze i kodzie natywnym w core-tests/mem/*."
 locale: "pl"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/pl/docs/stdlib/mem"
 ---
 

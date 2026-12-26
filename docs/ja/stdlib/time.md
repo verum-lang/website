@@ -3,9 +3,10 @@ sidebar_position: 2
 title: "time（時刻）"
 description: "Duration、Instant、SystemTime、RFC 3339、cron、時間長パース、およびユリウス日 — 単調増加時刻とウォールクロック時刻。"
 status: partial
+status_detail: "インタープリタ適合性テストが duration_parse、system_time、rfc3339、および cron（stable）で通過しています。duration および julian は partial カバレッジを持ち、instant、stopwatch、および mod は INVENTORY.md において unverified のスイートを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/time"
-canonicalSha256: "3fc8759742d05553"
+canonicalSha256: "e9786ff9651667bc"
 slug: "/ja/docs/stdlib/time"
 ---
 
@@ -47,7 +48,7 @@ Tier 0（インタプリタ）および Tier 1（AOT）の両方で `core-tests/
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — レコードベースのコンストラクタ／アクセサ、符号付き分解、負の値の Debug 出力、および `Int.MIN × -1` 乗算ガードにはリグレッションカバレッジがあります。レコードのソートとテストパイプラインの `d / Int` は既知の制限として固定されたままです。より広範なネイティブ再検証は保留中です。 |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — インタプリタで通過し、人間可読および ISO 8601 形式の時間長パースと構造化エラーパスをカバーしています。より広範な AOT パリティ検証は引き続き追跡中です。 |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` と `Time.monotonic` は `core.intrinsics.runtime.time.monotonic_nanos` を使用します。符号付き算術とレコードのラウンドトリップには重点的なコントロールがあり、レコードのソートは引き続き固定されています。クロックはプロセス相対であるため、減算コントロールはゼロから離れた値で開始する必要があります。 |
-| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `monotonic_nanos` と `Duration` に裏付けられたクロスプラットフォームの `Stopwatch` であり、`new`、`started`、`stopped`、`start`、`stop`、`reset`、`restart`、`elapsed`、`lap`、および `is_running` をカバーしています。 |
+| `stopwatch.vr` | **unverified** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `monotonic_nanos` と `Duration` に裏付けられたクロスプラットフォームの `Stopwatch` であり、`new`、`started`、`stopped`、`start`、`stop`、`reset`、`restart`、`elapsed`、`lap`、および `is_running` をカバーしています。 |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `nanos ∈ [0, 1e9)` を維持するキャリー正規化済み符号付き `checked_add`/`checked_sub`、`Maybe.None` が `Int64` オーバーフローを示す一方でエポック前のタイムスタンプも有効とする符号付きタイムライン意味論（`from_timestamp(-100)` と一貫）、および `from_timestamp_millis` での負入力のフロア正規化を備えます。レコードのソートは既知の制限事項のままです。 |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — インタプリタカバレッジには UTC およびオフセット形式のフォーマット、1970 年以前のユークリッド日分割、およびラウンドトリップパースが含まれます。 |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — インタプリタカバレッジには `decompose` のフロア意味論とエポック前の瞬間に対する分アライメントが含まれます。 |
@@ -304,14 +305,22 @@ Time.sleep_ms(ms)                       Time.sleep_secs(secs)
 
 ## 低レベル組み込み関数 {#low-level-intrinsics}
 
-```verum
-monotonic_nanos() -> UInt64              // CLOCK_MONOTONIC / 相当機能
-realtime_nanos() -> UInt64               // CLOCK_REALTIME / 相当機能
-realtime_secs() -> Int64
-sleep_ms(ms)                             sleep_ns(ns)
-```
+これらの `@requires_runtime` 組み込み関数は `core.intrinsics.runtime.time` にあり（`core.time` からは再エクスポートされません）、上位レベルの `Instant`、`SystemTime`、`Stopwatch`、および `Time` API の基盤となっています：
 
-これらは高レベル API の基盤となる `@requires_runtime` 組み込み関数です。
+```verum
+mount core.intrinsics.runtime.time.{
+    monotonic_nanos,
+    realtime_nanos,
+    realtime_secs,
+    sleep_ms,
+    sleep_ns,
+};
+
+// monotonic_nanos() -> UInt64           // CLOCK_MONOTONIC / 相当機能
+// realtime_nanos() -> UInt64            // CLOCK_REALTIME / 相当機能
+// realtime_secs() -> Int64
+// sleep_ms(ms: UInt64) / sleep_ns(ns: UInt64)
+```
 
 ---
 
@@ -488,7 +497,6 @@ public fn julian_from_mjd(mjd: Float64) -> Float64;
 | モジュール | 現在の制限事項 | 注記 |
 |---|---|---|
 | `cron.vr` | vixie-cron 拡張（`@hourly`/`W`/`L`/`#n`）のサポートはありません。 | 標準の 5 フィールド POSIX crontab 式のみがパースされます。 |
-| `rfc3339.vr` | 空の小数部、10 桁以上の小数切り捨て、および範囲外オフセットの境界チェックは部分的です。 | 厳格な拒否が必要な場合は、境界で信頼できない入力を検証してください。 |
 
 ## 関連項目 {#see-also}
 

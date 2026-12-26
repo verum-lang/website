@@ -3,9 +3,10 @@ sidebar_position: 5
 title: intrinsics
 description: "Интринсики компилятора — арифметика, побитовые операции, числа с плавающей точкой, память, атомарные операции, тензоры, GPU, рантайм и низкоуровневые аппаратные операции."
 status: partial
+status_detail: "Покрытие тестами соответствия в интерпретаторе и нативном бэкенде охватывает интринсики arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor и gpu, при этом задокументированные пробелы Tier-1 AOT по каждому подмодулю отслеживаются в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "27253e9fc5e98698"
+canonicalSha256: "bcb83fe23f436972"
 slug: "/ru/docs/stdlib/intrinsics"
 ---
 

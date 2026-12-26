@@ -4,7 +4,7 @@ title: Guía de estilo
 description: "Nomenclatura, formato, importaciones y modismos: las convenciones que sigue la biblioteca estándar."
 locale: "es"
 canonicalId: "guides/style-guide"
-canonicalSha256: "63d809d8d859de5d"
+canonicalSha256: "dd9ca5ee77cad33e"
 slug: "/es/docs/guides/style-guide"
 ---
 
@@ -203,9 +203,11 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 - Reserva `core.base.Error` (el comodín basado en texto) para scripts
   rápidos y el envoltorio más interno.
-- Adjunta implementaciones de visualización y del protocolo de errores mediante
-  `@derive(Debug, Display, Error)` para que las cadenas de errores se muestren
-  correctamente.
+- Implementa `Display` (y `Debug` cuando resulte útil) explícitamente para tus
+  tipos de error para que las cadenas de errores se muestren con claridad, y
+  usa `@derive(Clone, Eq)` para igualdad estructural y clonación (evita
+  `@derive(Debug, Display, Error)` en la ruta fuente ordinaria, ya que emite
+  `W0507`).
 
 ## Convenciones de refinamiento {#refinement-conventions}
 

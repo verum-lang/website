@@ -19,7 +19,7 @@ status_defects:
     summary: "Вимірювання часу, що минув під час sleep, є ненадійним в інтерпретаторі. Натомість зчитуйте годинник напряму з обох боків."
 locale: "uk"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c0ed3ea13ff58b06"
+canonicalSha256: "ea4f787d96622cda"
 slug: "/uk/docs/stdlib/runtime"
 ---
 
@@ -59,7 +59,7 @@ slug: "/uk/docs/stdlib/runtime"
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — реекспорти слотів локального сховища потоку |
 | `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — одна пара категорій регістру Unicode класифікується неправильно |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — вимірювання часу, що минув під час sleep, є ненадійним в інтерпретаторі |
-| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — паралельний запис в один слот контексту не є узгодженим |
+| `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — активні тести інтерпретатора та нативного виконання проходять; паралельний запис в один слот контексту відстежується окремо |
 | `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit і join виконуються; `ThreadPool` приймає колбеки `fn(Int) -> Int` / `fn(Int)` |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — обмежено межею `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; нативні потоки macOS підтримують spawn/join/detach, а інтерпретатор відхиляє створення нативних потоків |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — конфігурація профілів (`RuntimeConfig`, `IoOp`); два шляхи відображення неповні |

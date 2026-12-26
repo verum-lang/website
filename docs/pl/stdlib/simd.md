@@ -2,10 +2,11 @@
 sidebar_position: 2
 title: simd
 description: "Przenośne SIMD — Vec<T,N>, Mask<N>, arytmetyka, redukcja, tasowanie (shuffle), gather/scatter, GPU."
-status: regression-only
+status: partial
+status_detail: "core-tests/simd/bytes ma status stable w interpreterze, a core-tests/simd/gpu ma pokrycie regression-only dla typów metadanych; sprzętowe obniżanie wektorów oraz dowody pamięci zwracanych tablic natywnych pozostają śledzone."
 locale: "pl"
 canonicalId: "stdlib/simd"
-canonicalSha256: "5e696b30df8a1a77"
+canonicalSha256: "120107bc8894c527"
 slug: "/pl/docs/stdlib/simd"
 ---
 

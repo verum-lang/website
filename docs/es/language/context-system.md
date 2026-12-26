@@ -4,7 +4,7 @@ title: Sistema de contextos
 description: "Documentación de Verum: Sistema de contextos."
 locale: "es"
 canonicalId: "language/context-system"
-canonicalSha256: "c5aa409ab416952c"
+canonicalSha256: "b5a78921a7fcae60"
 slug: "/es/docs/language/context-system"
 ---
 
@@ -193,7 +193,7 @@ compilación.
 
 ```verum
 fn f_req() using [A, B, C] { /* ... */ }           // contextos requeridos
-fn f_neg() using [A, !IO] { /* ... */ }            // A requerido, IO prohibido
+fn f_neg() using [A, !Network] { /* ... */ }       // A requerido, Network prohibido
 fn f_cfg() using [A if cfg.debug] { /* ... */ }    // condicional
 fn f_tr()  using [A.readonly()] { /* ... */ }      // capacidad transformada
 fn f_als() using [A as primary] { /* ... */ }      // con alias
@@ -236,13 +236,17 @@ La exclusión también debe nombrar un contexto real: `using [!Databse]` es
 que un error tipográfico no pueda interpretarse como una garantía.
 :::
 
-Así es como Verum codifica código «puro»:
+Los contextos negativos excluyen contextos en tiempo de ejecución declarados (como `Network` o `Database`); **no** sustituyen la pureza en tiempo de compilación. Marca las funciones sin efectos secundarios con `pure fn` (una propiedad computacional en tiempo de compilación) y usa grupos de contextos negativos para prohibir dependencias inyectadas en tiempo de ejecución específicas:
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+using NoExternalIO = [!Network, !Database];
 
-fn sum(xs: &List<Int>) -> Int using Pure {
+pure fn sum(xs: &List<Int>) -> Int {
     xs.iter().sum()
+}
+
+fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
+    f"total={sum(xs)}"
 }
 ```
 

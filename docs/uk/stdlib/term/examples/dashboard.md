@@ -4,10 +4,10 @@ title: "Дашборд"
 description: "Живий дашборд метрик із графіками, асинхронними потоками підписок та розділеними панелями."
 locale: "uk"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e41ee33eda06ccc6"
+canonicalSha256: "e2279153e965326b"
 slug: "/uk/docs/stdlib/term/examples/dashboard"
 status: unverified
-status_detail: "Покроковий приклад використання компонування, віджетів та підписок у core.term; набори тестів відповідності Layer 5 та Layer 6 залишаються неперевіреними в INVENTORY.md."
+status_detail: "Покроковий приклад використання компонування, віджетів та підписок у core.term; core-tests/term/app/command має статус stable, тоді як набори тестів віджетів Layer 5 та підписок/циклу подій Layer 6 залишаються зі статусом unverified в INVENTORY.md."
 ---
 
 # Дашборд {#dashboard}

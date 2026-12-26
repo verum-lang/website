@@ -3,9 +3,10 @@ sidebar_position: 1
 title: math
 description: "Pilha matemática em camadas — libm, álgebra linear, cálculo, tensores, diferenciação automática, redes neurais, SSM, agentes e matemática pura."
 status: partial
+status_detail: "Testes de conformidade do interpretador passam para core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed e autodiff possuem cobertura partial; simple, checked e category_finite são regression-only; as subárvores matemáticas restantes possuem suítes unverified em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/math"
-canonicalSha256: "f671a010e958d8f8"
+canonicalSha256: "17cfed763ada2be2"
 slug: "/pt-br/docs/stdlib/math"
 ---
 
@@ -34,6 +35,30 @@ intrínsecos de CPU.
   para blocos explícitos (tiling), buffers e kernels de CPU personalizados,
   `core.simd` para pistas SIMD portáveis brutas e `core.random` para geração
   escalar pseudoaleatória ou criptograficamente segura.
+
+## Status dos módulos {#module-status}
+
+Cada módulo auditado de `core.math.*` rastreia conformidade em `core-tests/math/`
+sob a [convenção compartilhada de status](./status-convention.md#status-keywords):
+
+| Módulo | Status | Suíte de conformidade |
+|---|---|---|
+| `integers.vr` | **complete** | [core-tests/math/integers](https://github.com/verum-lang/verum/tree/main/core-tests/math/integers) — variantes de `DivMode`, divisão euclidiana/piso/teto, MDC/MMC e aritmética modular |
+| `random.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — construção de `RandomKey` e operações de chave PRNG divisível |
+| `agent.vr` | **complete** | [core-tests/math/agent](https://github.com/verum-lang/verum/tree/main/core-tests/math/agent) — `AgentRole` e primitivas de estado de agente |
+| `big_uint.vr` | **complete** | [core-tests/math/big_uint](https://github.com/verum-lang/verum/tree/main/core-tests/math/big_uint) — aritmética sem sinal de precisão arbitrária `BigUint` |
+| `bitvec.vr` | **complete** | [core-tests/math/bitvec](https://github.com/verum-lang/verum/tree/main/core-tests/math/bitvec) — construtores e operações de vetor de bits de largura fixa |
+| `linalg.vr` | **complete** | [core-tests/math/linalg](https://github.com/verum-lang/verum/tree/main/core-tests/math/linalg) — transposição de matrizes e superfície de dados de álgebra linear |
+| `observational.vr` | **complete** | [core-tests/math/observational](https://github.com/verum-lang/verum/tree/main/core-tests/math/observational) — superfície `OttType` da teoria observacional de tipos |
+| `strata.vr` | **complete** | [core-tests/math/strata](https://github.com/verum-lang/verum/tree/main/core-tests/math/strata) — variantes e tags `Stratum` de estratificação MSFS |
+| `tensor.vr` | **partial** | [core-tests/math/tensor](https://github.com/verum-lang/verum/tree/main/core-tests/math/tensor) — fatias de bytes, portadores inteiros, posse de armazenamento, conversões, visões com passo (strided) e limites no interpretador e em AOT |
+| `ieee754_deterministic.vr` | **partial** | [core-tests/math/ieee754_deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/math/ieee754_deterministic) — comparações exatas bit a bit para `exp`, `exp2`, `expm1`, `ln` e `log2` |
+| `autodiff.vr` | **partial** | [core-tests/math/autodiff](https://github.com/verum-lang/verum/tree/main/core-tests/math/autodiff) — subconjunto de diferenciação automática direta e reversa |
+| `distributed.vr` | **partial** | [core-tests/math/distributed](https://github.com/verum-lang/verum/tree/main/core-tests/math/distributed) — tipos e metadados de comunicação coletiva |
+| `simple.vr` | **regression-only** | [core-tests/math/simple](https://github.com/verum-lang/verum/tree/main/core-tests/math/simple) — extremos com sinal, empates e magnitudes no interpretador e em AOT |
+| `checked.vr` | **regression-only** | [core-tests/math/checked](https://github.com/verum-lang/verum/tree/main/core-tests/math/checked) — `CheckedResult` e operações verificadas/saturantes em `Int64` |
+| `category_finite.vr` | **regression-only** | [core-tests/math/category_finite](https://github.com/verum-lang/verum/tree/main/core-tests/math/category_finite) — categorias finitas, objetos, morfismos e consulta de composição |
+| `bits.vr`, `bytecode.vr`, `complex.vr`, `constants.vr`, `examples.vr`, `ffi.vr`, `mlir.vr`, `tactics.vr`, `frameworks/owl2_fs`, `frameworks/registry` | **unverified** | [core-tests/math/bits](https://github.com/verum-lang/verum/tree/main/core-tests/math/bits), [core-tests/math/bytecode](https://github.com/verum-lang/verum/tree/main/core-tests/math/bytecode), [core-tests/math/complex](https://github.com/verum-lang/verum/tree/main/core-tests/math/complex), [core-tests/math/constants](https://github.com/verum-lang/verum/tree/main/core-tests/math/constants), [core-tests/math/examples](https://github.com/verum-lang/verum/tree/main/core-tests/math/examples), [core-tests/math/ffi](https://github.com/verum-lang/verum/tree/main/core-tests/math/ffi), [core-tests/math/mlir](https://github.com/verum-lang/verum/tree/main/core-tests/math/mlir), [core-tests/math/tactics](https://github.com/verum-lang/verum/tree/main/core-tests/math/tactics), [core-tests/math/frameworks/owl2_fs](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/owl2_fs), [core-tests/math/frameworks/registry](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/registry) |
 
 ## Visão geral das camadas {#layer-overview}
 

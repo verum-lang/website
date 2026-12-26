@@ -13,7 +13,7 @@ status_defects:
     summary: "Kompilasi asli dapat menolak pemanggilan melalui penginisialisasi generik. Pembungkus yang meneruskan referensi ke rekaman tersimpan dapat gagal ketika pemanggilnya membaca suatu bidang."
 locale: "id"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a9750d3da3f9521e"
+canonicalSha256: "565690a8eed93ea3"
 slug: "/id/docs/stdlib/sync"
 ---
 
@@ -393,7 +393,7 @@ latch.wait_for_zero_timeout(timeout_ns) -> Bool
 `wait_for_zero_timeout` berulang pada predikat di bawah mutex,
 menghitung ulang `remaining_ns` terhadap tenggat monotonik absolut pada setiap
 iterasi. Bangun palsu (spurious wake) harus memeriksa ulang predikat alih-alih melaporkan
-batas waktu habis. Lihat `core/sync/barrier.vr::CountDownLatch.wait_for_zero_timeout`.
+batas waktu habis. Lihat `CountDownLatch.wait_for_zero_timeout` dalam `core/sync/barrier.vr`.
 
 ---
 

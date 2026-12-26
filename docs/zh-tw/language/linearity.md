@@ -4,7 +4,7 @@ title: "線性與仿射型別"
 description: "型別層級的恰一次與至多一次資源，於編譯期強制執行且零執行期成本。"
 locale: "zh-tw"
 canonicalId: "language/linearity"
-canonicalSha256: "e9465ba4cb3c9217"
+canonicalSha256: "a943b37979380212"
 slug: "/zh-tw/docs/language/linearity"
 ---
 
@@ -463,7 +463,7 @@ implement File {
 | 自動原生解構 | 未完成（Incomplete） | 資源修飾詞並不保證原生解構子會執行 |
 | 線性度多型箭頭 | 不支援（Not supported） | — |
 
-一致性測試夾具位於 `vcs/specs/L1-core/linearity/`。編譯期使用檢查與執行期清理是兩項獨立的要求；通過其中一項並不代表另一項也成立。
+一致性測試夾具位於 `vcs/specs/L0-critical/memory-safety/`（包含 `cbgr-analysis/linear_types.vr` 與 `linear_unconsumed_on_one_branch.vr`）。編譯期使用檢查與執行期清理是兩項獨立的要求；通過其中一項並不代表另一項也成立。
 
 ## 常見問題 {#faq}
 

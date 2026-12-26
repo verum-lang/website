@@ -4,7 +4,7 @@ title: Glossar
 description: "Verum-Dokumentation: Glossar."
 locale: "de"
 canonicalId: "reference/glossary"
-canonicalSha256: "1e9cf5bf9c7f6469"
+canonicalSha256: "7acf579ff3ccd10f"
 slug: "/de/docs/reference/glossary"
 ---
 
@@ -98,8 +98,10 @@ der Referenzstufe. Siehe **[Laufzeitstufen](/de/docs/architecture/runtime-tiers)
 **FatRef** — 32-Byte-Referenz für Typen ohne statisch bekannte Größe
 (Slices, `dyn`).
 
-**FFI** — Foreign Function Interface. `extern "C"`-Blöcke; ausschließlich
-C-ABI.
+**FFI** — Foreign Function Interface. Vertragsbehaftete `ffi Name { ... }`-Blöcke
+und `@extern(...)`-Deklarationen mit Unterstützung für die Aufrufkonventionen
+`"C"`, `"stdcall"`, `"fastcall"`, `"sysv64"`, `"system"`, `"interrupt"` und
+`"naked"`. Siehe **[Sprache → FFI](/de/docs/language/ffi)**.
 
 ## G {#g}
 

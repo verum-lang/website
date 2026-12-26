@@ -4,7 +4,7 @@ title: CBGR
 description: "Documentation Verum : CBGR (références générationnelles à capacités)."
 locale: "fr"
 canonicalId: "language/cbgr"
-canonicalSha256: "ddaa91b5cbf15823"
+canonicalSha256: "7cc13f7a1ebb9248"
 slug: "/fr/docs/language/cbgr"
 ---
 
@@ -77,14 +77,34 @@ pour la disposition exacte des bits.
 
 ## La vérification {#the-check}
 
-```
-fn deref(r: ThinRef<T>) -> &T {
-    let hdr = header_of(r.pointer);
-    if hdr.generation != r.generation {
-        panic_use_after_free();
-    }
-    unsafe { &*r.pointer }
+Dans le code utilisateur, les références ordinaires `&T` et `&mut T` embarquent
+automatiquement la validation CBGR, tandis que `&checked T` élide les vérifications à
+l'exécution dès que l'analyse d'échappement prouve la sûreté :
+
+```verum
+fn read_point(p: &Int) -> Int {
+    *p
 }
+
+fn add_checked(a: &checked Int, b: &checked Int) -> Int {
+    *a + *b
+}
+
+fn main() {
+    let x = Heap.new(40);
+    let y = 2;
+    assert_eq(read_point(&*x) + add_checked(&checked y, &checked 0), 42);
+}
+```
+
+Conceptuellement, chaque déréférencement de Niveau 0 effectue une vérification de génération et d'époque :
+
+```text
+deref(r: ThinRef<T>) -> &T:
+    hdr = allocation_header(r.pointer)
+    if hdr.generation != r.generation || hdr.epoch != r.epoch:
+        panic("use after free / expired reference")
+    return &*r.pointer
 ```
 
 Trois chargements, une comparaison, un branchement conditionnel — maintenant la
@@ -126,10 +146,11 @@ orthogonaux — et Verum utilise les deux.
 
 Les générations sont sur 32 bits. À raison d’une allocation par objet et par nanoseconde,
 le bouclage prend environ 4,3 secondes. Pour éviter la réutilisation d’une génération alors que
-d’anciennes références y pointent encore, l’allocateur utilise des **époques** : un
-compteur d’époque local au fil d’exécution avance périodiquement, et les références sont
-invalidées à travers les frontières d’époque. Ceci est géré automatiquement par
-le moteur d’exécution.
+d’anciennes références y pointent encore, l’allocateur utilise des **époques** : lorsqu’une
+génération sur 32 bits boucle, un CAS atomique fait avancer l’époque sur 16 bits et
+réinitialise la génération (les époques avancent explicitement lors du bouclage, et non
+sur une horloge périodique en arrière-plan), invalidant les références estampillées avec
+des époques antérieures. Ceci est géré automatiquement par le moteur d’exécution.
 
 ## Bits de capacité {#capability-bits}
 
@@ -191,9 +212,10 @@ compilation ; vous pouvez inspecter quelles références ont été promues avec 
 
 ```bash
 $ verum analyze --escape ./src/main.vr
-function     total   tier0   tier1   tier2   promoted
-process        42       3      39       0          39/42 (92.9%)
-tight_loop      8       0       8       0           8/8  (100%)
+CBGR Escape Analysis Report
+  Functions analyzed: 12
+  Tier 1 (0ns):       47 references promoted (94.0%)
+  Tier 0 (~1.5ns):     3 references retained (6.0%)
 ```
 
 Ou affichez toute la suite d’analyses avec `verum analyze --all`. Sur
@@ -209,19 +231,21 @@ opèrent sur une arène mémoire distincte avec des accès vérifiés statiqueme
 
 ## Chiffres de performance {#performance-numbers}
 
-Profil de coût représentatif sur matériel 64 bits moderne (compilation release avec LTO) :
+Le budget architectural de Verum pour la validation CBGR de Niveau 0 est
+`< 15 ns` par vérification. Les microbenchmarks Criterion dans
+`crates/verum_cbgr/benches/production_targets.rs` mesurent les routines de
+validation sur le chemin critique bien en deçà de ce budget :
 
-| Opération | Cycles | Nanosecondes |
-|-----------|--------|--------------|
-| Déréférencement de pointeur non vérifié | 2 | 0,5 |
-| Déréférencement `&checked T` | 2 | 0,5 |
-| Vérification CBGR `&T` + déréférencement | 55 | 13,8 |
-| Vérification `&T` + défaut de cache sur l’en-tête | 220 | 55 |
-| Libération + incrément de génération | 80 | 20 |
+| Opération | Mesuré / cible | Notes |
+|-----------|----------------|-------|
+| Déréférencement `&checked T` / `&unsafe T` | `0 ns` de surcoût de vérification | Vérifié à la compilation ou preuve manuelle ; aucun chargement d’en-tête CBGR |
+| Vérification CBGR `&T` valide | `~1,6 ns` (cible `< 15 ns`) | Validation génération + époque sur en-tête chaud |
+| Vérification CBGR `&T` invalide | `~1,2 ns` | Rejet sur chemin rapide lors d’une discordance de génération |
+| Lot de 100 vérifications `&T` | `~1,25 ns` / vérification | Validation d’en-tête amortie en cache chaud |
 
-La ligne « défaut de cache » correspond au pire cas — l’en-tête est conçu pour partager
-une ligne de cache avec l’objet, donc dans les schémas d’accès typiques il est
-déjà en cache.
+Re-mesurez sur votre matériel cible avec `cargo bench -p verum_cbgr --bench production_targets`.
+L’en-tête est placé de manière adjacente à l’allocation afin que les schémas d’accès typiques
+le maintiennent dans la même ligne de cache que la charge utile.
 
 ## Modèle mental {#mental-model}
 

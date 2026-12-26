@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: Початкове завантаження ядра V-LLSI — прямі системні виклики, рушій введення-виведення, платформні абстракції.
 status: partial
+status_detail: "Платформні прив'язки системних викликів, мости часу/процесів/пам'яті ОС і абстракції V-LLSI мають часткове (partial) покриття в інтерпретаторі та нативному виконанні на Linux, macOS і Windows; вбудовані модулі та модулі без середовища виконання обмежені прапорцями збирання й тестуються окремо."
 locale: "uk"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/uk/docs/stdlib/sys"
 ---
 

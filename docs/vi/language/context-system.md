@@ -4,7 +4,7 @@ title: Hệ thống ngữ cảnh
 description: "Tài liệu Verum: Hệ thống ngữ cảnh."
 locale: "vi"
 canonicalId: "language/context-system"
-canonicalSha256: "c5aa409ab416952c"
+canonicalSha256: "b5a78921a7fcae60"
 slug: "/vi/docs/language/context-system"
 ---
 
@@ -189,7 +189,7 @@ theo từng yêu cầu; ngữ cảnh `Metrics` có thể là một singleton th�
 
 ```verum
 fn f_req() using [A, B, C] { /* ... */ }           // các ngữ cảnh bắt buộc
-fn f_neg() using [A, !IO] { /* ... */ }            // bắt buộc A, cấm IO
+fn f_neg() using [A, !Network] { /* ... */ }       // bắt buộc A, cấm Network
 fn f_cfg() using [A if cfg.debug] { /* ... */ }    // có điều kiện
 fn f_tr()  using [A.readonly()] { /* ... */ }      // quyền năng được biến đổi
 fn f_als() using [A as primary] { /* ... */ }      // đặt bí danh
@@ -232,13 +232,21 @@ Phần loại trừ cũng phải nêu tên một ngữ cảnh có thật: `using
 không thể bị hiểu nhầm thành một bảo đảm.
 :::
 
-Đây là cách Verum mã hóa mã "thuần khiết" (pure):
+Các ngữ cảnh phủ định loại trừ các ngữ cảnh thời gian chạy đã khai báo (chẳng
+hạn `Network` hoặc `Database`); chúng **không** thay thế cho tính thuần khiết
+tại thời điểm biên dịch. Hãy đánh dấu các hàm không có tác dụng phụ bằng
+`pure fn` (một thuộc tính tính toán tại thời điểm biên dịch), và sử dụng các
+nhóm ngữ cảnh phủ định để cấm những phụ thuộc thời gian chạy được tiêm cụ thể:
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+using NoExternalIO = [!Network, !Database];
 
-fn sum(xs: &List<Int>) -> Int using Pure {
+pure fn sum(xs: &List<Int>) -> Int {
     xs.iter().sum()
+}
+
+fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
+    f"total={sum(xs)}"
 }
 ```
 

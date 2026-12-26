@@ -4,7 +4,7 @@ title: "Guida di stile"
 description: "Convenzioni su nomi, formattazione, importazioni e idiomi seguite dalla stdlib."
 locale: "it"
 canonicalId: "guides/style-guide"
-canonicalSha256: "63d809d8d859de5d"
+canonicalSha256: "dd9ca5ee77cad33e"
 slug: "/it/docs/guides/style-guide"
 ---
 
@@ -205,9 +205,11 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 - Riserva `core.base.Error` (il contenitore generico basato su testo) agli
   script rapidi e al wrapper più interno.
-- Associa le implementazioni di visualizzazione e del protocollo di errore
-  tramite `@derive(Debug, Display, Error)` affinché le catene di errori siano
-  formattate correttamente.
+- Implementa `Display` (e `Debug` dove utile) esplicitamente per i tuoi tipi di
+  errore affinché le catene di errori siano formattate in modo chiaro, e usa
+  `@derive(Clone, Eq)` per l'uguaglianza strutturale e la clonazione (evita
+  `@derive(Debug, Display, Error)` sul percorso sorgente ordinario, che emette
+  `W0507`).
 
 ## Convenzioni sui raffinamenti {#refinement-conventions}
 

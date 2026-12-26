@@ -4,15 +4,15 @@ title: "TUI アプリケーションのテスト"
 description: "`update` の単体テスト、`view` のスナップショットテスト、および仮想ターミナルを用いた結合テスト。"
 locale: "ja"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "a4d9d1a7eba5d18f"
+canonicalSha256: "61d550f39f88fbd9"
 slug: "/ja/docs/stdlib/term/guides/testing-tui"
-status: unverified
-status_detail: "core.term のモデルおよび Buffer スナップショットのテストガイドです。INVENTORY.md では Layer 3 および Layer 6 適合性スイートが未検証のままとなっています。"
+status: partial
+status_detail: "core.term のモデルおよび Buffer スナップショットのテストガイドです。INVENTORY.md では core-tests/term/app/command は stable、core-tests/term/app/accessibility は complete である一方、Layer 3 レンダリングと完全なアプリループスイートは未検証のままとなっています。"
 ---
 
 # TUI アプリケーションのテスト {#testing-tui-applications}
 
-Elm アーキテクチャではすべての副作用が `Command` 値として具象化され、`view` は純粋関数であるため、Verum の TUI アプリは極めてテストしやすい設計になっています。次の 3 つのテスト層によってスタック全体をカバーできます。
+Elm アーキテクチャでは副作用を伴うランタイムアクションが `Command` 値として具象化され、`view` は純粋関数であるため、Verum の TUI アプリは極めてテストしやすい設計になっています。次の 3 つのテスト層によってスタック全体をカバーできます。
 
 ## 1. `update` の単体テスト {#1-unit-test-update}
 

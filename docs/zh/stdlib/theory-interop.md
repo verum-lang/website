@@ -3,9 +3,10 @@ sidebar_position: 3
 title: 理论互操作
 description: 理论注册表、Kan 扩张翻译、下降一致性审计、JSON-RPC 互换协议、MSFS 坐标、Nieuwenhuis-Oliveras 同余闭包以及跨框架 Morita 桥接。
 status: partial
+status_detail: "core-tests/theory_interop/bridges 在解释器下为 complete；coord 与 coord_ordinal 具有 unverified 测试套件，而 core/protocol/congruence_closure 尚待补充独立测试套件。"
 locale: "zh"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "9cfcb4b82efccaea"
+canonicalSha256: "989964aa629c4c97"
 slug: "/zh/docs/stdlib/theory-interop"
 ---
 
@@ -353,7 +354,7 @@ fn main() {
 | `protocol.vr` | **unverified** | 六个 JSON-RPC 方法与类型化参数解析器 — 尚无 `core-tests/` 套件 |
 | `congruence_closure.vr` | **unverified** | 签名表同余闭包 — 尚无 `core-tests/` 套件 |
 | `coord.vr` | **unverified** | 序数代数、MSFS 坐标与裁决 — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) 与 [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) 覆盖 `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT` 与 `registered_morita_pairs()`；`htt_to_owl2` 在 DL 可判定片段上保持忠实，包含 31 个与 `owl2_to_htt` 一一配对的见证参数化逆向标记 |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) 覆盖 `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT` 与 `registered_morita_pairs()`；`htt_to_owl2` 在 DL 可判定片段上保持忠实，包含 31 个与 `owl2_to_htt` 一一配对的见证参数化逆向标记 |
 
 ## 另请参阅 {#see-also}
 

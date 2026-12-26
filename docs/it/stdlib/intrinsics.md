@@ -3,9 +3,10 @@ sidebar_position: 5
 title: intrinsics
 description: "Intrinseci del compilatore — aritmetica, bitwise, virgola mobile, memoria, operazioni atomiche, tensori, GPU, runtime e operazioni hardware di basso livello."
 status: partial
+status_detail: "La copertura di conformità su interprete e nativo abbraccia gli intrinseci arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor e gpu, con lacune documentate di livello Tier-1 AOT per singolo sottomodulo tracciate in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "27253e9fc5e98698"
+canonicalSha256: "bcb83fe23f436972"
 slug: "/it/docs/stdlib/intrinsics"
 ---
 

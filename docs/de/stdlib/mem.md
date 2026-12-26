@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: Capability-basierte Generationenreferenzen — Heap, Shared, Allokator, Rohoperationen.
 status: partial
+status_detail: "CBGR-ThinRef/FatRef-Layout, Capability-Masken, generationale Arenen, Hazard-Pointer, Epochen-Rückgewinnung und Allokator-Größenklassen verfügen über partielle Interpreter- und native Abdeckung in core-tests/mem/*."
 locale: "de"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/de/docs/stdlib/mem"
 ---
 

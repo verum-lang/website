@@ -3,6 +3,7 @@ sidebar_position: 1
 title: base
 description: The Verum prelude — Maybe, Result, Iterator, operator protocols, panic, env, cells.
 status: partial
+status_detail: "Interpreter conformance suites pass across core.base submodules (with base/env and base/coercion marked complete and core types partial in INVENTORY.md); native AOT parity and residual iterator/data/display edge cases remain tracked per submodule."
 ---
 
 # `core.base` — Foundational types and protocols

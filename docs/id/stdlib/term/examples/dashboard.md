@@ -4,10 +4,10 @@ title: Dasbor
 description: Dasbor metrik langsung dengan bagan, aliran langganan asinkron, dan panel terpisah.
 locale: "id"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e41ee33eda06ccc6"
+canonicalSha256: "e2279153e965326b"
 slug: "/id/docs/stdlib/term/examples/dashboard"
 status: unverified
-status_detail: "Contoh langkah demi langkah yang menggunakan layout, widget, dan subscription pada core.term; suite konformans Layer 5 dan Layer 6 masih belum terverifikasi di INVENTORY.md."
+status_detail: "Contoh langkah demi langkah yang menggunakan layout, widget, dan subscription pada core.term; core-tests/term/app/command berstatus stable sementara suite widget Layer 5 dan suite subscription/event-loop Layer 6 masih unverified di INVENTORY.md."
 ---
 
 # Dasbor {#dashboard}

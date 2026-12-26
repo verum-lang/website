@@ -4,7 +4,7 @@ title: "詞彙表"
 description: "Verum 文件：詞彙表。"
 locale: "zh-tw"
 canonicalId: "reference/glossary"
-canonicalSha256: "1e9cf5bf9c7f6469"
+canonicalSha256: "7acf579ff3ccd10f"
 slug: "/zh-tw/docs/reference/glossary"
 ---
 
@@ -58,7 +58,7 @@ slug: "/zh-tw/docs/reference/glossary"
 
 **FatRef** — 用於非固定大小型別（切片、`dyn`）的 32 位元組參考。
 
-**FFI** — 外部函式介面（Foreign Function Interface）。`extern "C"` 區塊；僅限 C ABI。
+**FFI** — 外部函式介面（Foreign Function Interface）。帶有契約的 `ffi Name { ... }` 區塊與 `@extern(...)` 宣告，支援 `"C"`、`"stdcall"`、`"fastcall"`、`"sysv64"`、`"system"`、`"interrupt"` 與 `"naked"` 呼叫慣例。請參閱**[語言 → FFI](/zh-tw/docs/language/ffi)**。
 
 ## G {#g}
 

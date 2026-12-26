@@ -4,10 +4,10 @@ title: Licznik
 description: „Hello world” architektury TEA — interaktywny licznik zwiększający i zmniejszający wartość.
 locale: "pl"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "28334293aae88b82"
+canonicalSha256: "756f5b2c5491684e"
 slug: "/pl/docs/stdlib/term/examples/counter"
 status: unverified
-status_detail: "Szczegółowy przykład wykorzystujący core.term.app i core.term.widget; zestawy testów zgodności dla Layer 5 i Layer 6 pozostają niezweryfikowane w INVENTORY.md."
+status_detail: "Szczegółowy przykład wykorzystujący core.term.app i core.term.widget; core-tests/term/app/command ma status stable, natomiast zestawy widżetów Layer 5 i pętli zdarzeń Layer 6 pozostają niezweryfikowane w INVENTORY.md."
 ---
 
 # Licznik {#counter}

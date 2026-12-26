@@ -4,7 +4,7 @@ title: "Typy liniowe i afiniczne"
 description: "Zasoby jednokrotnego i co najwyżej jednokrotnego użycia na poziomie typów, egzekwowane w czasie kompilacji przy zerowym narzucie w czasie wykonania."
 locale: "pl"
 canonicalId: "language/linearity"
-canonicalSha256: "e9465ba4cb3c9217"
+canonicalSha256: "a943b37979380212"
 slug: "/pl/docs/language/linearity"
 ---
 
@@ -470,7 +470,11 @@ Protokoły, które mają być implementowalne przez typy liniowe, muszą starann
 | Automatyczne niszczenie w kodzie natywnym | Niepełne | modyfikator zasobu nie stanowi gwarancji wykonania natywnego destruktora |
 | Strzałki polimorficzne pod względem liniowości | Nieobsługiwane | — |
 
-Przykłady testowe zgodności znajdują się w `vcs/specs/L1-core/linearity/`. Kontrola użycia w czasie kompilacji i zwalnianie zasobów w czasie wykonania to osobne wymagania; przejście jednego nie oznacza spełnienia drugiego.
+Przykłady testowe zgodności znajdują się w `vcs/specs/L0-critical/memory-safety/`
+(w tym `cbgr-analysis/linear_types.vr` oraz
+`linear_unconsumed_on_one_branch.vr`). Kontrola użycia w czasie kompilacji i
+zwalnianie zasobów w czasie wykonania to osobne wymagania; przejście jednego
+nie oznacza spełnienia drugiego.
 
 ## Często zadawane pytania {#faq}
 

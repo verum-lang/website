@@ -4,7 +4,7 @@ title: 编译管线
 description: Verum 以 VBC 为核心的编译器端到端阶段——直达 AST 解析、元编程注册、验证、语义分析、VBC 降级、单态化、执行与链接。
 locale: "zh"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "8dae2e57ec498785"
+canonicalSha256: "36abc5de3571f32d"
 slug: "/zh/docs/architecture/compilation-pipeline"
 ---
 
@@ -119,7 +119,7 @@ flowchart TD
 ## 阶段 3 — 宏展开与字面量处理 {#phase-3-macro-expansion-literal-processing}
 
 - 过程宏（`@derive`、`@meta_macro` 注册的函数）。
-- 带标签字面量解析（`json#`、`sql#`、`rx#`、`url#` 等）。每个标签都会在编译期校验其内容；无效内容将直接导致**编译错误**，而非运行时失败。
+- 带标签字面量解析（`json#`、`sh#`、`sql#`、`rx#`、`url#` 等）。在默认 CLI 管线上，`json#` 和 `sh#` 会进行解析期结构检查，且 `sh#` 在降级时会自动进行 Shell 参数转义；其他标签需要显式的编译期处理器或库级解析器，而非由管线自动拒绝（参见**[带标签字面量](/zh/docs/language/tagged-literals)**）。
 - `quote` / splice / `lift` 卫生性强制执行（参见**[元编程](/zh/docs/language/meta/quote-and-hygiene)**）。
 
 契约字面量（`contract#"..."`）在此处解析，并在阶段 3a 中进行验证。
@@ -159,7 +159,7 @@ API 请参见[自动微分](/zh/docs/stdlib/math#layer-6-automatic-differentiati
 
 ## 阶段 4b — 上下文系统验证 {#phase-4b-context-system-validation}
 
-验证每条调用路径上的每个 `using [...]` 子句都有与之匹配的 `provide`，强制执行能力衰减，并拒绝通过 `!IO` 风格负向约束声明的禁用上下文。
+验证每条调用路径上的每个 `using [...]` 子句都有与之匹配的 `provide`，强制执行能力衰减，并拒绝通过 `!Context` 负向约束声明的禁用运行时上下文（例如 `!Network` 或 `!Database`；编译期纯度则通过 `pure fn` 计算属性单独检查）。
 
 同时对跨越 `spawn` 边界的值执行 `Send`/`Sync` 强制检查。
 
@@ -183,11 +183,11 @@ API 请参见[自动微分](/zh/docs/stdlib/math#layer-6-automatic-differentiati
 
 ### Tier 0 — 解释执行 {#tier-0-interpretation}
 
-`phase_interpret` 直接运行 VBC，并执行完整的安全检查。用于单文件 `verum run app.vr`、`verum run --interp`、`verum test`、`verum bench`、Verum Studio 执行，以及在阶段 2–4 中对 `meta fn` 的求值。
+`phase_interpret` 直接运行 VBC，并执行完整的安全检查。用于单文件 `verum run app.vr`、`verum run --interp`、`verum test --interp`、`verum bench --interp`、默认 `@property` 测试、Verum Studio 执行，以及在阶段 2–4 中对 `meta fn` 的求值。
 
 ### Tier 1 — AOT {#tier-1-aot}
 
-`run_native_compilation` 通过 `verum_codegen::llvm::VbcToLlvmLowering` 将 VBC 降级为 LLVM IR，运行 LLVM 优化管线，发射目标文件，然后移交给下文的 **阶段 7.5 链接**。由 `verum build`、`verum run --aot` 或 `verum.toml` 中的 `[codegen] tier = "aot"` 触发（项目执行的默认设置；可设置 `[codegen] tier = "interpret"` 或传入 `--interp` 以通过解释器运行项目；显式 CLI 标志会覆盖清单配置）。
+`run_native_compilation` 通过 `verum_codegen::llvm::VbcToLlvmLowering` 将 VBC 降级为 LLVM IR，运行 LLVM 优化管线，发射目标文件，然后移交给下文的 **阶段 7.5 链接**。由 `verum build`、`verum run --aot`、默认 `verum test` 与 `verum bench` 运行，或 `Verum.toml` 中的 `[codegen] tier = "aot"` 触发（项目执行的默认设置；可设置 `[codegen] tier = "interpret"` 或传入 `--interp` 以通过解释器运行项目；显式 CLI 标志会覆盖清单配置）。
 
 :::note{title="LLVM 调用前的工作线程栅栏"}
 LLVM 通过函数局部静态变量延迟初始化其后端 Pass 注册表。为了在并行阶段池中保持该初始化过程无数据竞争，管线会在生成任何工作线程之前先在主线程上初始化目标，然后在代码生成前立即发出一次扇出 / 扇入（fan-out / fan-in）栅栏，以确保在接触 LLVM 时每个工作线程都已完成前一阶段的工作。这使所有受支持宿主平台上的重复 AOT 构建都保持确定性。

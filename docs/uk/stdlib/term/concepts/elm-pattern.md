@@ -4,15 +4,15 @@ title: "Шаблон Elm"
 description: "Model / update / view / subscriptions у Verum з повною асинхронною інтеграцією."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "53a9e2a5f7ed3e0a"
+canonicalSha256: "2ca7c0be08c31d84"
 slug: "/uk/docs/stdlib/term/concepts/elm-pattern"
-status: unverified
-status_detail: "Концептуальний посібник з архітектури Model / Command / Subscription у core.term.app; набори тестів відповідності Layer 6 залишаються неперевіреними в INVENTORY.md."
+status: partial
+status_detail: "Концептуальний посібник з архітектури Model / Command / Subscription у core.term.app; core-tests/term/app/command має статус stable, а core-tests/term/app/accessibility має статус complete, тоді як повний цикл подій і запити залишаються зі статусом unverified в INVENTORY.md."
 ---
 
 # Шаблон Elm у Verum {#the-elm-pattern-in-verum}
 
-TUI-фреймворк Verum побудовано навколо архітектури Elm (The Elm Architecture, TEA): чистої функції переходу стану, чистої функції подання та матеріалізованого опису ефектів, які має виконати середовище виконання. TEA — це не просто стилістичний вибір: саме завдяки їй фреймворк без додаткових зусиль забезпечує структуровану конкурентність, детерміноване тестування та безпечне скасування.
+TUI-фреймворк Verum побудовано навколо архітектури Elm (The Elm Architecture, TEA): чистої функції переходу стану, чистої функції подання та матеріалізованого опису дій середовища виконання з побічними ефектами (команд), які має виконати середовище виконання — на відміну від обчислювальних властивостей часу компіляції у Verum. TEA — це не просто стилістичний вибір: саме завдяки їй фреймворк без додаткових зусиль забезпечує структуровану конкурентність, детерміноване тестування та безпечне скасування.
 
 ```mermaid
 flowchart LR
@@ -72,7 +72,7 @@ public type Model is protocol {
 
 Викликається після завершення циклу подій і до відновлення стану термінала. Використовуйте цей метод для скидання стану на диск, запису підсумкового журналу тощо.
 
-## Команди — вихідні ефекти {#commands-out-going-effects}
+## Команди — вихідні дії середовища виконання {#commands-out-going-effects}
 
 ```verum
 public type Command<Msg> is

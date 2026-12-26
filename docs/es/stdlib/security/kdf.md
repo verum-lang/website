@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF y PBKDF2 residen en el Anillo 1.5 (primitivas de bytes); Argon2id reside en el Anillo 5 (dominio). Las tres son implementaciones en Verum puro cuyas suites bajo core-tests/security/kdf/* permanecen sin verificar en el inventario de conformidad."
 locale: "es"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/es/docs/stdlib/security/kdf"
 ---
 
@@ -296,7 +296,7 @@ rendimiento.
 TLS 1.3 define una capa sobre HKDF-Expand con una codificación específica
 de `info`:
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

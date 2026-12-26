@@ -4,17 +4,18 @@ title: Wzorzec Elm
 description: Model / update / view / subscriptions w języku Verum z pełną integracją asynchroniczności.
 locale: "pl"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "53a9e2a5f7ed3e0a"
+canonicalSha256: "2ca7c0be08c31d84"
 slug: "/pl/docs/stdlib/term/concepts/elm-pattern"
-status: unverified
-status_detail: "Przewodnik koncepcyjny po architekturze Model / Command / Subscription modułu core.term.app; zestawy testów zgodności dla Layer 6 pozostają niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "Przewodnik koncepcyjny po architekturze Model / Command / Subscription modułu core.term.app; core-tests/term/app/command ma status stable, a core-tests/term/app/accessibility ma status complete, natomiast pełna pętla zdarzeń i monity pozostają niezweryfikowane w INVENTORY.md."
 ---
 
 # Wzorzec Elm w języku Verum {#the-elm-pattern-in-verum}
 
 Szkielet TUI w języku Verum jest zbudowany wokół architektury Elm (TEA — The Elm Architecture): czystej
 funkcji przejścia stanu, czystej funkcji widoku oraz zreifikowanego opisu
-efektów, które powinno wykonać środowisko uruchomieniowe. TEA nie jest jedynie wyborem
+akcji czasu wykonania ze skutkami ubocznymi (poleceń), które powinno wykonać środowisko uruchomieniowe
+— odrębnych od właściwości obliczeniowych czasu kompilacji w Verum. TEA nie jest jedynie wyborem
 stylistycznym — to właśnie dzięki niej szkielet zapewnia za darmo współbieżność strukturalną,
 deterministyczne testy i bezpieczne anulowanie.
 
@@ -85,7 +86,7 @@ wynoszona do odłączonego zadania obserwującego globalny `CancellationToken`.
 Wywoływane po zakończeniu pętli zdarzeń, a przed przywróceniem stanu terminala.
 Użyj go do zapisania buforów stanu, zalogowania końcowego podsumowania itp.
 
-## Polecenia — efekty wychodzące {#commands-out-going-effects}
+## Polecenia — wychodzące akcje czasu wykonania {#commands-out-going-effects}
 
 ```verum
 public type Command<Msg> is

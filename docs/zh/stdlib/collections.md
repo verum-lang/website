@@ -3,9 +3,10 @@ sidebar_position: 2
 title: 集合
 description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet —— 全面覆盖语义诚实的集合类型。"
 status: partial
+status_detail: "解释器一致性测试套件已覆盖 List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList 与 ByteTrie；BTree、TtlCache 与 AliasSampler 为 regression-only，而 Reservoir/Toposort/UnionFind 在 INVENTORY.md 中仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9bbceb8122e8edbc"
+canonicalSha256: "f0535257643e3c23"
 slug: "/zh/docs/stdlib/collections"
 ---
 

@@ -3,9 +3,10 @@ sidebar_position: 3
 title: "interoperabilitas teori"
 description: "Registri teori, translasi ekstensi-Kan, audit koherensi descent, protokol pertukaran JSON-RPC, koordinat MSFS, penutupan kongruensi Nieuwenhuis-Oliveras, dan jembatan Morita lintas kerangka kerja."
 status: partial
+status_detail: "core-tests/theory_interop/bridges berstatus complete di bawah interpreter; coord dan coord_ordinal memiliki suite berstatus unverified, serta core/protocol/congruence_closure menunggu suite mandiri."
 locale: "id"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "9cfcb4b82efccaea"
+canonicalSha256: "989964aa629c4c97"
 slug: "/id/docs/stdlib/theory-interop"
 ---
 
@@ -462,7 +463,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Enam metode JSON-RPC dan pengurai parameter bertipe — belum ada rangkaian `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Penutupan kongruensi tabel-tanda-tangan — belum ada rangkaian `core-tests/` |
 | `coord.vr` | **unverified** | Aljabar ordinal, koordinat MSFS, dan putusan — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) dan [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) mencakup `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, dan `registered_morita_pairs()`; `htt_to_owl2` bersifat setia pada fragmen yang dapat diputuskan DL dengan 31 penanda invers berparameter saksi yang dipasangkan 1-ke-1 dengan `owl2_to_htt` |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) mencakup `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, dan `registered_morita_pairs()`; `htt_to_owl2` bersifat setia pada fragmen yang dapat diputuskan DL dengan 31 penanda invers berparameter saksi yang dipasangkan 1-ke-1 dengan `owl2_to_htt` |
 
 ## Lihat juga {#see-also}
 

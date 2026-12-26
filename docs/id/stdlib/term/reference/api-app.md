@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Referensi API — kerangka kerja aplikasi"
 description: "Model, Command, Subscription, run, run_async, prompt interaktif, dan penanda aksesibilitas OSC 133."
-status: unverified
-status_detail: "Model, Command, Subscription, run, run_async, prompt, dan pembantu aksesibilitas OSC 133 diimplementasikan dalam core.term.app; core-tests/term/app/prompt saat ini berstatus unverified di INVENTORY.md."
+status: partial
+status_detail: "core-tests/term/app/accessibility berstatus complete dan core-tests/term/app/command berstatus stable di bawah interpreter; core-tests/term/app/prompt dan loop event penuh masih unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "78e4803247645bc4"
+canonicalSha256: "d46a46870f1f4ab3"
 slug: "/id/docs/stdlib/term/reference/api-app"
 ---
 

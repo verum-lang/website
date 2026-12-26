@@ -1,5 +1,5 @@
 ---
-title: "Współbieżność strukturalna z `nursery`"
+title: "Współbieżność strukturalna z nursery"
 description: "Grupowanie zadań potomnych, łączenie ich na końcu bloku oraz obsługa typowanych błędów."
 locale: "pl"
 canonicalId: "cookbook/nursery"

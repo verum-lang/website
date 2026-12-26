@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "Funkcje wbudowane (intrinsics)"
 description: "Funkcje wbudowane kompilatora — operacje arytmetyczne, bitowe, zmiennoprzecinkowe, pamięciowe, atomowe, tensorowe, GPU, środowiska uruchomieniowego oraz niskopoziomowe operacje sprzętowe."
 status: partial
+status_detail: "Pokrycie zgodności w interpreterze i kodzie natywnym obejmuje intrynzyki arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor oraz gpu, z udokumentowanymi dla poszczególnych podmodułów brakami Poziomu 1 AOT śledzonymi w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "27253e9fc5e98698"
+canonicalSha256: "bcb83fe23f436972"
 slug: "/pl/docs/stdlib/intrinsics"
 ---
 

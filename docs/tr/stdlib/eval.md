@@ -1,11 +1,12 @@
 ---
 sidebar_position: 3
 title: eval
-description: "Call-by-push-value terim cebiri — etkiler ve değerlendirme stratejileri için temeller."
+description: "Call-by-push-value terim cebiri — hesaplamalı özellikler ve değerlendirme stratejileri için temeller."
 status: regression-only
+status_detail: "core-tests/eval/cbpv içindeki yorumlayıcı uyumluluk testleri CbpvTerm cebirini, tür (kind) sınıflandırmasını, yakalamadan kaçınan ikameyi, küçük adımlı indirgemeyi, bütçeli normalleştirmeyi ve alfa-eşdeğerliğini kapsar."
 locale: "tr"
 canonicalId: "stdlib/eval"
-canonicalSha256: "88b85369e01a3cfc"
+canonicalSha256: "b3fd9e68ed364f71"
 slug: "/tr/docs/stdlib/eval"
 ---
 

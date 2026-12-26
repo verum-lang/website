@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Семирівневий TUI-фреймворк — сирий термінальний ввід-вивід, події ANSI, адаптивні кольори та стилі, подвійно-буферизований рендеринг, компонування за обмеженнями/flex/сіткою, 19 віджетів і середовище виконання в архітектурі Elm."
 status: partial
-status_detail: "core-tests/term/raw/escape та core-tests/term/layout/constraint мають часткове покриття, а core-tests/term/style/color — покриття лише для регресій під інтерпретатором; решта наборів для подій, рендерингу, віджетів і застосунків залишаються неперевіреними."
+status_detail: "core-tests/term/raw/capabilities та core-tests/term/app/accessibility мають статус complete, core-tests/term/app/command має статус stable, core-tests/term/raw/escape та core-tests/term/layout/constraint мають статус partial, а core-tests/term/style/color має покриття regression-only під інтерпретатором; решта наборів для подій, рендерингу, віджетів і циклу застосунків залишаються зі статусом unverified."
 locale: "uk"
 canonicalId: "stdlib/term"
-canonicalSha256: "44534a798baa89b0"
+canonicalSha256: "e73556ee2a15b01a"
 slug: "/uk/docs/stdlib/term"
 ---
 

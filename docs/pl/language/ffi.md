@@ -4,7 +4,7 @@ title: FFI
 description: "Dokumentacja Verum: FFI."
 locale: "pl"
 canonicalId: "language/ffi"
-canonicalSha256: "63a4b4137cae349a"
+canonicalSha256: "054986943d1a2907"
 slug: "/pl/docs/language/ffi"
 ---
 
@@ -105,7 +105,7 @@ ffi MyLib {
     ) -> Int;
 
     requires      len >= 0 && len <= 1024;
-    requires      out != null;
+    requires      !out.is_null();
     ensures       result >= 0 => bytes_written_up_to(out, result);
     memory_effects = Reads(input);
     memory_effects = Writes(out);
@@ -138,7 +138,7 @@ Składniki kontraktu:
   - `ReturnValue(expr)` — wywołanie zwraca wyróżnioną wartość; jeśli jest
     równa `expr`, zasygnalizowano błąd. Opcjonalny przyrostek `with Errno`
     oznacza, że kod błędu przenosi zmienna errno:
-    `ReturnValue(null) with Errno`.
+    `ReturnValue(0) with Errno` (lub sprawdzenie `result.is_null()` dla zwracanych wskaźników).
   - `Exception` — obca granica odwijania stosu/wyjątków w gramatyce protokołu
     błędów FFI (samo `extern "C++"` nie jest obsługiwane; opakuj biblioteki
     C++ w warstwę pośrednią `extern "C"`).
@@ -162,7 +162,7 @@ Te kontrakty stają się zobowiązaniami SMT w każdym miejscu wywołania.
 ```
 
 - Dereferencja jest operacją `unsafe`.
-- `null` jest dozwoloną wartością; sprawdza się ją przez `ptr.is_null()`.
+- Surowy wskaźnik może mieć wartość null — utwórz go za pomocą `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` i sprawdzaj przez `ptr.is_null()` (Verum nie ma słowa kluczowego `null`).
 - Brak ochrony CBGR — są to czyste adresy.
 - **Mutowalne parametry wyjściowe na aliasach wskaźnikowych**: wzięcie
   `&mut handle as *mut Handle` na mutowalnej zmiennej lokalnej lub parametrze,
@@ -337,30 +337,45 @@ ffi Sodium {
     @ownership(borrow)
 }
 
-const KEY_BYTES:    Int = 32;
-const NONCE_BYTES:  Int = 24;
-const MAC_BYTES:    Int = 16;
+const KEY_BYTES:     Int = 32;
+const NONCE_BYTES:   Int = 24;
+const MAC_BYTES:     Int = 16;
+const MAX_MSG_BYTES: Int = 1024;
 
+// Bufory bajtów FFI MUSZĄ przekraczać granice C jako spakowane tablice `[Byte; N]`
+// (lub podwycinki `&[Byte]` / `&mut [Byte]` wsparte spakowaną pamięcią bajtów),
+// nigdy przez `List<Byte>.as_mut_ptr()`, ponieważ `List<Byte>` przechowuje 8-bajtowe
+// sloty w kodowaniu NaN-boxing zamiast ciągłych bajtów `uint8_t`.
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(message.len() <= MAX_MSG_BYTES);
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0_u8; NONCE_BYTES];
     unsafe {
         Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
-    out.resize(message.len() + MAC_BYTES, 0);
+    let out_len = message.len() + MAC_BYTES;
+    let mut out_buf: [Byte; MAX_MSG_BYTES + MAC_BYTES] = [0_u8; MAX_MSG_BYTES + MAC_BYTES];
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
-            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            (&mut out_buf[0..out_len]).as_mut_ptr(), message.as_ptr(), message.len(),
             (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
-    let mut framed = List.from(nonce);
-    framed.extend(out.into_iter());
+    let mut framed: List<Byte> = List.with_capacity(NONCE_BYTES + out_len);
+    let mut i = 0;
+    while i < NONCE_BYTES {
+        framed.push(nonce[i]);
+        i = i + 1;
+    }
+    let mut j = 0;
+    while j < out_len {
+        framed.push(out_buf[j]);
+        j = j + 1;
+    }
     framed
 }
 ```

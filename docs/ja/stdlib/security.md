@@ -3,9 +3,10 @@ sidebar_position: 2
 title: security
 description: セキュリティ標準ライブラリ — 暗号プリミティブ、実行時分類タグ、ワークロードアイデンティティ、シークレット、リージョン分離。
 status: partial
+status_detail: "暗号プリミティブ（KDF、共通鍵暗号、AEAD、ECC、耐量子暗号、ZK）、JWT、セキュリティラベル、ケイパビリティ、シークレット、リージョン、SPIFFE、および X.509／サプライチェーンモジュールは、core-tests/security/* 全体で partial および regression-only カバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/security"
-canonicalSha256: "a8db167dc67ec1bd"
+canonicalSha256: "104f45eda5d45161"
 slug: "/ja/docs/stdlib/security"
 ---
 

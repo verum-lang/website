@@ -3,9 +3,10 @@ sidebar_position: 1
 title: contexto
 description: "Escopos, provedores, camadas, 10 contextos padrão, propagação assíncrona — o lado de tempo de execução de `using` / `provide`."
 status: partial
+status_detail: "A conformidade do interpretador cobre core.context.{scope,error,provider,standard,mod} (com casos selecionados de provider e mod verificados em dois níveis); a composição de camadas é rebaixada pelo compilador e testada na suíte de conformidade da linguagem."
 locale: "pt-br"
 canonicalId: "stdlib/context"
-canonicalSha256: "f224b31023591376"
+canonicalSha256: "2875e3450e7cb6e0"
 slug: "/pt-br/docs/stdlib/context"
 ---
 

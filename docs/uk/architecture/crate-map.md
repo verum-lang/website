@@ -4,7 +4,7 @@ title: Карта крейтів
 description: "Документація Verum: Карта крейтів."
 locale: "uk"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "7711ae75592d62ee"
+canonicalSha256: "8614fb3271c51989"
 slug: "/uk/docs/architecture/crate-map"
 ---
 
@@ -71,7 +71,7 @@ slug: "/uk/docs/architecture/crate-map"
 | `verum_lsp`         | Реалізація Language Server Protocol (LSP 3.17): автодоповнення, діагностика, підказки при наведенні, дії над кодом, семантичні токени, валідація уточнень, підказки вичерпності, підказки CBGR, вбудовані значення, ієрархія типів, індекс робочого простору, парсинг у режимі скрипту. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Сервер Debug Adapter Protocol. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Хост Verum Studio, аналіз проєкту, рецензовані операції агентів, позапроцесна інтеграція доведень вихідного коду та вебінтерфейс робочого простору в браузері. | `src/`, `ui/` |
-| `verum_cli`         | Інтерфейс командного рядка (бінарний файл `verum`). Містить усі підкоманди: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
+| `verum_cli`         | Інтерфейс командного рядка (бінарний файл `verum`). Містить усі підкоманди: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `analyze`, `audit`, `cache`, `cog-registry`, `doc`, `doctor`, `explain`, `init`, `llm-tactic`, `package` (`publish`/`search`), `proof-draft`, `proof-repair`, `proof-repl`, `stdlib`, `verify`, `watch`, … | `main.rs`, `commands/` |
 | `verum_integration_tests` | Загальнопросторовий набір наскрізних інтеграційних тестів. | `lib.rs` |
 | `verum_test_support` | Спільні допоміжні засоби, на яких будуються набори тестів, щоб фікстури та інструменти вимірювання часу писалися один раз, а не в кожному крейті. | `lib.rs` |
 

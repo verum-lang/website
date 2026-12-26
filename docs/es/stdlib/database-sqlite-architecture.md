@@ -6,7 +6,7 @@ status_detail: "Ring 5 (domain). Las capas nativas de SQLite L0 a L7 están impl
 sidebar_position: 2
 locale: "es"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/es/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -930,9 +930,11 @@ Para fijar «qué hace realmente el motor»:
 
 Si algo falla en L1..L4, el error asciende como `ExecError(code,
 msg)`, es envuelto por L6 como `StmtError`, y L7 lo expone como
-`DbError.DbStmtError(_)` (o una de las variantes más específicas si el
-código coincide con una clase conocida — `DbConstraint`, `DbBusy`,
-`DbReadonly`).
+`SqliteApiDbError.DbStmtError(_)` (o una de las variantes L7 más específicas si el
+código coincide con una clase conocida — `SqliteApiDbError.DbConstraint`,
+`SqliteApiDbError.DbBusy`, `SqliteApiDbError.DbReadonly`). La capa adaptadora en
+`core.database.sqlite.error` asigna esas variantes internas de L7 a las variantes
+comunes `DbError.Adapter` y `DbError.QueryFailed` de Spindle.
 
 ## Estrategia de pruebas por capa {#testing-strategy-per-layer}
 

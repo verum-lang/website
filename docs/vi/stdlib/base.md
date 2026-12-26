@@ -3,9 +3,10 @@ sidebar_position: 1
 title: base
 description: "Phần mở đầu (prelude) của Verum — Maybe, Result, Iterator, các giao thức toán tử, panic, env, cell."
 status: partial
+status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch vượt qua trên các mô-đun con core.base (với base/env và base/coercion được đánh dấu complete và các kiểu lõi ở mức partial trong INVENTORY.md); sự tương đương native AOT và các trường hợp biên còn sót của iterator/data/display vẫn đang được theo dõi theo từng mô-đun con."
 locale: "vi"
 canonicalId: "stdlib/base"
-canonicalSha256: "cf3fd74f5a934442"
+canonicalSha256: "9985c703f909208d"
 slug: "/vi/docs/stdlib/base"
 ---
 

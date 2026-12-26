@@ -3,9 +3,10 @@ sidebar_position: 1
 title: base
 description: "Прелюдия Verum — Maybe, Result, Iterator, протоколы операторов, panic, env, ячейки."
 status: partial
+status_detail: "Наборы тестов соответствия в интерпретаторе проходят по подмодулям core.base (при этом base/env и base/coercion отмечены как complete, а базовые типы как partial в INVENTORY.md); паритет нативного AOT и остаточные граничные случаи для iterator/data/display отслеживаются по каждому подмодулю."
 locale: "ru"
 canonicalId: "stdlib/base"
-canonicalSha256: "cf3fd74f5a934442"
+canonicalSha256: "9985c703f909208d"
 slug: "/ru/docs/stdlib/base"
 ---
 

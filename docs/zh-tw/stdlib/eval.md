@@ -1,11 +1,12 @@
 ---
 sidebar_position: 3
 title: "eval（求值）"
-description: "推值呼叫（Call-by-push-value）項代數 — 效應與求值策略的基礎。"
+description: "推值呼叫（Call-by-push-value）項代數 — 計算性質與求值策略的基礎。"
 status: regression-only
+status_detail: "core-tests/eval/cbpv 中的直譯器一致性測試涵蓋 CbpvTerm 代數、種類（kind）分類、避免捕獲的替換、小步歸約、具預算上限的正規化與 α-等價判斷。"
 locale: "zh-tw"
 canonicalId: "stdlib/eval"
-canonicalSha256: "88b85369e01a3cfc"
+canonicalSha256: "b3fd9e68ed364f71"
 slug: "/zh-tw/docs/stdlib/eval"
 ---
 

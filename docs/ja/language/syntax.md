@@ -4,7 +4,7 @@ title: "構文"
 description: "Verum の字句構造および構文の全体像。"
 locale: "ja"
 canonicalId: "language/syntax"
-canonicalSha256: "96b8c9db9f03730f"
+canonicalSha256: "622f1f6496bd26cb"
 slug: "/ja/docs/language/syntax"
 ---
 
@@ -332,7 +332,7 @@ axiom infinity_topos_presentable<E: InfinityTopos>(e: E) -> Bool
 項目には 1 つ以上の `@`-属性を前置できます。
 
 ```verum
-@derive(Debug, Clone, Eq)
+@derive(Clone, Eq)
 @repr(C)
 public type Point is { x: Float, y: Float };
 

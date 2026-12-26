@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Kerangka kerja TUI tujuh lapisan — I/O terminal mentah, kejadian ANSI, warna dan gaya adaptif, perenderan penyangga ganda, tata letak constraint/flex/grid, 19 widget, dan runtime arsitektur Elm."
 status: partial
-status_detail: "core-tests/term/raw/escape dan core-tests/term/layout/constraint memiliki cakupan partial dan core-tests/term/style/color memiliki cakupan regression-only di bawah interpreter; rangkaian kejadian, perenderan, widget, dan aplikasi lainnya berstatus unverified."
+status_detail: "core-tests/term/raw/capabilities dan core-tests/term/app/accessibility berstatus complete, core-tests/term/app/command berstatus stable, core-tests/term/raw/escape dan core-tests/term/layout/constraint memiliki cakupan partial, dan core-tests/term/style/color memiliki cakupan regression-only di bawah interpreter; rangkaian kejadian, perenderan, widget, dan app-loop lainnya berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/term"
-canonicalSha256: "44534a798baa89b0"
+canonicalSha256: "e73556ee2a15b01a"
 slug: "/id/docs/stdlib/term"
 ---
 

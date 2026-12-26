@@ -4,7 +4,7 @@ title: CLI 指令
 description: "Verum 文件：CLI 指令。"
 locale: "zh-tw"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "220aa63b27801ba4"
+canonicalSha256: "080b5ba08a1dfb50"
 slug: "/zh-tw/docs/reference/cli-commands"
 ---
 
@@ -231,6 +231,10 @@ AOT；無論設定為何，屬性測試一律透過直譯器執行
 
 旗標：
 - `--check` — 若未格式化則回傳錯誤（CI 模式）。
+- `--stdin` — 從標準輸入讀取原始碼並將格式化後的輸出寫至標準輸出。
+- `--stdin-filename <PATH>` — 從 `--stdin` 讀取時用於診斷訊息的檔案名稱。
+- `--threads <N>` — 多檔案格式化時使用的工作執行緒數。
+- `--on-parse-error <MODE>` — 檔案剖析失敗時的行為（略過或報錯）。
 - `--verbose`。
 
 ### `verum lint` {#verum-lint}
@@ -540,8 +544,7 @@ Verum 的靜態分析套件。可透過 `verum.toml` 中的 `[lint]` 區塊進�
 - `--theorem <THEOREM>` — 定理名稱（用於診斷標記與歷史歸因）。
 - `--goal <GOAL>` — 聚焦目標的命題呈現；對於多行目標可使用 `--goal -`
   透過標準輸入管線傳入。
-- `--lemma <NAME:::SIGNATURE>` — 作用域內的引理（可重複指定），或使用
-  `--lemmas-from <file>` 指定以換行分隔的清單。
+- `--lemma <NAME:::SIGNATURE>` — 作用域內的引理（可重複指定）。
 - `--max <MAX>` — 最大建議數量（預設 5）。
 - `--format <plain|json>`。
 

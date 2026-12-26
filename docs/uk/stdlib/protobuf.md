@@ -1,10 +1,11 @@
 ---
 title: "core.protobuf — кодек дротового формату Protocol Buffers"
 description: "Низькорівневий кодер дротового формату Protocol Buffers і потоковий декодер ProtobufCursor із примітивами varint, ZigZag, фіксованої ширини та обмеженими полями з префіксом довжини."
-status: regression-only
+status: partial
+status_detail: "core-tests/protobuf/wire має статус stable в інтерпретаторі, а core-tests/protobuf/error має покриття regression-only; повний паритет із нативним AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "3850675744460df0"
+canonicalSha256: "b3155e8dbd519248"
 slug: "/uk/docs/stdlib/protobuf"
 ---
 

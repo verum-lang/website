@@ -3,9 +3,10 @@ sidebar_position: 2
 title: "Bộ sưu tập"
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — mọi bộ sưu tập trung thực về ngữ nghĩa."
 status: partial
+status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch bao phủ List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList và ByteTrie; BTree, TtlCache và AliasSampler ở mức regression-only, còn Reservoir/Toposort/UnionFind vẫn ở trạng thái unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9bbceb8122e8edbc"
+canonicalSha256: "f0535257643e3c23"
 slug: "/vi/docs/stdlib/collections"
 ---
 

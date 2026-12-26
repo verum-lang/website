@@ -3,9 +3,10 @@ sidebar_position: 1
 title: base
 description: "Verum プレリュード — Maybe、Result、Iterator、演算子プロトコル、panic、env、セル。"
 status: partial
+status_detail: "インタープリタ適合性スイートが core.base サブモジュール全体で通過しています（INVENTORY.md では base/env と base/coercion が complete、コア型が partial に分類されています）。ネイティブ AOT パリティおよび残りのイテレータ・data・display のエッジケースはサブモジュールごとに追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/base"
-canonicalSha256: "cf3fd74f5a934442"
+canonicalSha256: "9985c703f909208d"
 slug: "/ja/docs/stdlib/base"
 ---
 

@@ -4,7 +4,7 @@ title: Карта крейтов
 description: "Документация Verum: карта крейтов."
 locale: "ru"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "7711ae75592d62ee"
+canonicalSha256: "8614fb3271c51989"
 slug: "/ru/docs/architecture/crate-map"
 ---
 
@@ -71,7 +71,7 @@ slug: "/ru/docs/architecture/crate-map"
 | `verum_lsp`         | Реализация Language Server Protocol (LSP 3.17): автодополнение, диагностика, всплывающие подсказки, действия с кодом, семантические токены, валидация уточнений, подсказки исчерпываемости, подсказки CBGR, встроенные значения, иерархия типов, индекс рабочего пространства, разбор в режиме скриптов. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Сервер Debug Adapter Protocol. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Хост Verum Studio, анализ проектов, рецензируемые операции агента, интеграция межпроцессной верификации доказательств из исходного кода и веб-интерфейс рабочего пространства. | `src/`, `ui/` |
-| `verum_cli`         | Интерфейс командной строки (бинарный файл `verum`). Содержит все подкоманды: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
+| `verum_cli`         | Интерфейс командной строки (бинарный файл `verum`). Содержит все подкоманды: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `analyze`, `audit`, `cache`, `cog-registry`, `doc`, `doctor`, `explain`, `init`, `llm-tactic`, `package` (`publish`/`search`), `proof-draft`, `proof-repair`, `proof-repl`, `stdlib`, `verify`, `watch`, … | `main.rs`, `commands/` |
 | `verum_integration_tests` | Сквозной пакет интеграционных тестов всего рабочего пространства. | `lib.rs` |
 | `verum_test_support` | Общие вспомогательные средства, на которых строятся тестовые наборы, чтобы фикстуры и стенды замера времени создавались однократно, а не в каждом крейте. | `lib.rs` |
 

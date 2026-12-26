@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: 基于能力与代际的引用（CBGR）—— Heap、Shared、分配器、原始内存操作。
 status: partial
+status_detail: "CBGR ThinRef/FatRef 布局、能力掩码、代际分配区（arena）、危险指针、纪元回收与分配器尺寸分级在 core-tests/mem/* 中具有部分（partial）解释器与原生覆盖率。"
 locale: "zh"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/zh/docs/stdlib/mem"
 ---
 

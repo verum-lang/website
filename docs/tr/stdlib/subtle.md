@@ -3,10 +3,10 @@ sidebar_position: 8
 title: "subtle — sabit zamanlı işlemler, sıfırlama"
 description: "Makinenin YAPMAMASI gerekenlerle tanımlanan işlemler — zamanlamayı açığa çıkarmak veya bir silme işlemini atlamak."
 status: partial
-status_detail: "constant_time, core-tests/security/util/constant_time içinde kısmi yorumlayıcı ve yerel kapsama sahiptir; zeroize ise core-tests/security/util/zeroize içinde unverified olarak kalmaktadır (kod üretimi düzeyinde uçucu memset korunması sabitlenmiştir)."
+status_detail: "core-tests/subtle/constant_time stable durumundadır ve core-tests/security/util/constant_time kısmi yorumlayıcı ve yerel kapsama sahiptir; zeroize ise core-tests/security/util/zeroize içinde unverified olarak kalmaktadır (kod üretimi düzeyinde uçucu memset korunması sabitlenmiştir)."
 locale: "tr"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "e0a709fbb5c2b4ad"
+canonicalSha256: "43dc95e88e4612d2"
 slug: "/tr/docs/stdlib/subtle"
 ---
 

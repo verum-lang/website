@@ -19,7 +19,7 @@ status_defects:
     summary: "El sondeo de E/S asíncrona mediante IoEngine.poll sigue siendo parcial entre plataformas"
 locale: "es"
 canonicalId: "stdlib/io"
-canonicalSha256: "6d957c8cb5fc2633"
+canonicalSha256: "7ff2d966db50edfa"
 slug: "/es/docs/stdlib/io"
 ---
 
@@ -47,6 +47,33 @@ mount core.io.prelude.*;
 En el nivel paraguas de `core.io`, `core.io.copy` es el auxiliar de copia de
 flujos procedente de `core.io.buffer` (use `core.io.fs.copy` para copias de
 archivo a archivo), y `Cursor<T>` se monta desde `core.io.buffer`.
+
+## Inicio rápido {#quick-start}
+
+```verum
+mount core.io.path.{Path, PathBuf};
+mount core.io.buffer.{BufferCursor, DEFAULT_BUF_CAPACITY};
+mount core.io.protocols.{IoErrorKind, StreamError, SeekFrom};
+
+fn main() {
+    let mut dir = PathBuf.from(&"/var/log");
+    dir.push(&Path.from_str(&"verum"));
+    dir.push(&Path.from_str(&"app.log"));
+    let path = dir.as_path();
+    assert_eq(path.file_name().unwrap(), "app.log");
+    assert_eq(path.extension().unwrap(), "log");
+
+    let mut cursor = BufferCursor.new([0x48_u8, 0x69_u8]);
+    assert_eq(cursor.position(), 0);
+    cursor.set_position(2);
+    assert_eq(cursor.position(), 2);
+
+    let err = StreamError.new(IoErrorKind.NotFound);
+    assert(err.kind() is IoErrorKind.NotFound);
+    let _seek = SeekFrom.Start(0);
+    assert_eq(DEFAULT_BUF_CAPACITY, 8192);
+}
+```
 
 ## Estado de los submódulos {#submodule-status}
 
@@ -357,7 +384,7 @@ const O_APPEND: Int = 0x0008;
 ```
 
 Cada bit modificador (CREAT/EXCL/TRUNC/APPEND) tiene un único bit activo y es
-disjunto por pares — verificado por `core-tests/io/file/property_test.vr::law_modifier_flags_pairwise_disjoint`.
+disjunto por pares — verificado por `law_modifier_flags_pairwise_disjoint` en `core-tests/io/file/property_test.vr`.
 
 ---
 

@@ -3,9 +3,10 @@ sidebar_position: 1
 title: math
 description: "階層化数学スタック — libm、線形代数、微分積分、テンソル、自動微分、NN、SSM、エージェント、純粋数学。"
 status: partial
+status_detail: "インタープリタ適合性テストは core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}（complete）で通過しています。tensor、ieee754_deterministic、distributed、および autodiff は partial カバレッジを持ち、simple、checked、および category_finite は regression-only です。残りの math サブツリーは INVENTORY.md において unverified のスイートを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "f671a010e958d8f8"
+canonicalSha256: "17cfed763ada2be2"
 slug: "/ja/docs/stdlib/math"
 ---
 
@@ -19,6 +20,29 @@ slug: "/ja/docs/stdlib/math"
   - **Ring 5（`domain`）**: 外部フレームワーク公理カタログおよび自己認識（`core.math.frameworks`、`core.math.foundations`）。
 - **マウントパス:** `core.math` は Layer 0–7 でよく使われる項目を再エクスポートしています。また、`core.math.linalg`、`core.math.calculus`、`core.math.big_uint`、`core.math.coding`、`core.math.hott`、`core.math.frameworks` など個別のサブモジュールを直接インポートすることもできます。
 - **`core.math` と代替手段の使い分け:** 便利なテンソル・学習ヘルパーには `core.math.simple` を、明示的なタイリング・バッファ・カスタム CPU カーネルには `core.math.advanced` を、生のポータブル SIMD レーンには `core.simd` を、スカラー擬似乱数または暗号論的に安全な乱数生成には `core.random` を使用してください。
+
+## モジュールのステータス {#module-status}
+
+監査された各 `core.math.*` モジュールは、[共通ステータス規約](./status-convention.md#status-keywords)の下で `core-tests/math/` における適合性を追跡しています。
+
+| モジュール | ステータス | 適合性スイート |
+|---|---|---|
+| `integers.vr` | **complete** | [core-tests/math/integers](https://github.com/verum-lang/verum/tree/main/core-tests/math/integers) — `DivMode` バリアント、ユークリッド／フロア／天井除算、GCD/LCM、および剰余算術 |
+| `random.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — `RandomKey` 構築および分割可能 PRNG 鍵操作 |
+| `agent.vr` | **complete** | [core-tests/math/agent](https://github.com/verum-lang/verum/tree/main/core-tests/math/agent) — `AgentRole` およびエージェント状態プリミティブ |
+| `big_uint.vr` | **complete** | [core-tests/math/big_uint](https://github.com/verum-lang/verum/tree/main/core-tests/math/big_uint) — `BigUint` 任意精度符号なし算術 |
+| `bitvec.vr` | **complete** | [core-tests/math/bitvec](https://github.com/verum-lang/verum/tree/main/core-tests/math/bitvec) — 固定幅ビットベクトルコンストラクタおよび操作 |
+| `linalg.vr` | **complete** | [core-tests/math/linalg](https://github.com/verum-lang/verum/tree/main/core-tests/math/linalg) — 行列転置および線形代数データサーフェス |
+| `observational.vr` | **complete** | [core-tests/math/observational](https://github.com/verum-lang/verum/tree/main/core-tests/math/observational) — 観測的型理論 `OttType` サーフェス |
+| `strata.vr` | **complete** | [core-tests/math/strata](https://github.com/verum-lang/verum/tree/main/core-tests/math/strata) — MSFS 階層化 `Stratum` バリアントおよびタグ |
+| `tensor.vr` | **partial** | [core-tests/math/tensor](https://github.com/verum-lang/verum/tree/main/core-tests/math/tensor) — バイトスパン、整数キャリア、ストレージ所有権、キャスト、ストライドビュー、およびインタープリタ／AOT における境界チェック |
+| `ieee754_deterministic.vr` | **partial** | [core-tests/math/ieee754_deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/math/ieee754_deterministic) — `exp`、`exp2`、`expm1`、`ln`、および `log2` のビット単位の厳密比較 |
+| `autodiff.vr` | **partial** | [core-tests/math/autodiff](https://github.com/verum-lang/verum/tree/main/core-tests/math/autodiff) — フォワード／リバース自動微分のサブセット |
+| `distributed.vr` | **partial** | [core-tests/math/distributed](https://github.com/verum-lang/verum/tree/main/core-tests/math/distributed) — 集合通信型およびメタデータ |
+| `simple.vr` | **regression-only** | [core-tests/math/simple](https://github.com/verum-lang/verum/tree/main/core-tests/math/simple) — インタープリタおよび AOT における符号付き極値、同値、および大きさ |
+| `checked.vr` | **regression-only** | [core-tests/math/checked](https://github.com/verum-lang/verum/tree/main/core-tests/math/checked) — `CheckedResult` およびチェック付き／飽和 `Int64` 演算 |
+| `category_finite.vr` | **regression-only** | [core-tests/math/category_finite](https://github.com/verum-lang/verum/tree/main/core-tests/math/category_finite) — 有限圏、対象、射、および合成のルックアップ |
+| `bits.vr`, `bytecode.vr`, `complex.vr`, `constants.vr`, `examples.vr`, `ffi.vr`, `mlir.vr`, `tactics.vr`, `frameworks/owl2_fs`, `frameworks/registry` | **unverified** | [core-tests/math/bits](https://github.com/verum-lang/verum/tree/main/core-tests/math/bits), [core-tests/math/bytecode](https://github.com/verum-lang/verum/tree/main/core-tests/math/bytecode), [core-tests/math/complex](https://github.com/verum-lang/verum/tree/main/core-tests/math/complex), [core-tests/math/constants](https://github.com/verum-lang/verum/tree/main/core-tests/math/constants), [core-tests/math/examples](https://github.com/verum-lang/verum/tree/main/core-tests/math/examples), [core-tests/math/ffi](https://github.com/verum-lang/verum/tree/main/core-tests/math/ffi), [core-tests/math/mlir](https://github.com/verum-lang/verum/tree/main/core-tests/math/mlir), [core-tests/math/tactics](https://github.com/verum-lang/verum/tree/main/core-tests/math/tactics), [core-tests/math/frameworks/owl2_fs](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/owl2_fs), [core-tests/math/frameworks/registry](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/registry) |
 
 ## レイヤー概要 {#layer-overview}
 

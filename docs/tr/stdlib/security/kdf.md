@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF ve PBKDF2 Katman 1.5'te (bayt ilkeli); Argon2id ise Katman 5'te (alan) yer alır. Üçü de saf Verum gerçekleştirimleridir ve core-tests/security/kdf/* altındaki paketleri uyumluluk envanterinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/tr/docs/stdlib/security/kdf"
 ---
 
@@ -252,7 +252,7 @@ Yeni bir tasarım için **HKDF-SHA-256 neredeyse her zaman doğrudur**. HKDF-SHA
 
 TLS 1.3, belirli bir `info` kodlamasıyla HKDF-Expand üzerinde bir katman tanımlar:
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

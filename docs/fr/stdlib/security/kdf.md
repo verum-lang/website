@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF et PBKDF2 siègent dans l’Anneau 1.5 (primitive d’octets) ; Argon2id siège dans l’Anneau 5 (domaine). Tous trois sont des implémentations en Verum pur dont les suites sous core-tests/security/kdf/* restent non vérifiées dans l’inventaire de conformité."
 locale: "fr"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/fr/docs/stdlib/security/kdf"
 ---
 
@@ -301,7 +301,7 @@ sécurité contre les attaques futures, mais coûte environ 2× en débit.
 TLS 1.3 définit une couche au-dessus de HKDF-Expand avec un encodage `info`
 spécifique :
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

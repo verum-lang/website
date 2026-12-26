@@ -13,7 +13,7 @@ status_defects:
     summary: "Yerel derleme, genel bir başlatıcı üzerinden yapılan çağrıları reddedebilir. Saklanan bir kayda referans ileten bir sarmalayıcı, çağrıcı bir alanı okuduğunda başarısız olabilir."
 locale: "tr"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a9750d3da3f9521e"
+canonicalSha256: "565690a8eed93ea3"
 slug: "/tr/docs/stdlib/sync"
 ---
 
@@ -449,7 +449,7 @@ latch.wait_for_zero_timeout(timeout_ns) -> Bool
 `wait_for_zero_timeout` mutex altında yüklem üzerinde döngü kurar ve her
 yinelemede mutlak monotonik bir son tarihe göre kalan nanosaniyeyi
 yeniden hesaplar. Sahte uyanmalar zaman aşımı bildirmek yerine yüklemi
-yeniden denetlemelidir. Bkz. `core/sync/barrier.vr::CountDownLatch.wait_for_zero_timeout`.
+yeniden denetlemelidir. Bkz. `core/sync/barrier.vr` içindeki `CountDownLatch.wait_for_zero_timeout`.
 
 ---
 

@@ -4,7 +4,7 @@ title: Sözlük
 description: "Verum belgeleri: Sözlük."
 locale: "tr"
 canonicalId: "reference/glossary"
-canonicalSha256: "1e9cf5bf9c7f6469"
+canonicalSha256: "7acf579ff3ccd10f"
 slug: "/tr/docs/reference/glossary"
 ---
 
@@ -99,8 +99,10 @@ bağımsızdır. Bkz. **[Çalışma zamanı katmanları](/tr/docs/architecture/r
 
 **FatRef** — Boyutsuz türler (dilimler, `dyn`) için 32 baytlık referans.
 
-**FFI** — Yabancı Fonksiyon Arayüzü (Foreign Function Interface).
-`extern "C"` blokları; yalnızca C ABI.
+**FFI** — Yabancı Fonksiyon Arayüzü (Foreign Function Interface). `"C"`,
+`"stdcall"`, `"fastcall"`, `"sysv64"`, `"system"`, `"interrupt"` ve
+`"naked"` çağrı kurallarını destekleyen sözleşmeli `ffi Name { ... }` blokları
+ve `@extern(...)` bildirimleri. Bkz. **[Dil → FFI](/tr/docs/language/ffi)**.
 
 ## G {#g}
 

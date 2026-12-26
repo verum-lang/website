@@ -3,10 +3,10 @@ sidebar_position: 8
 title: "subtle — phép toán thời gian hằng, xóa trắng bộ nhớ"
 description: "Các phép toán được định nghĩa bởi những gì máy KHÔNG được phép làm — tiết lộ thời gian thực thi, hoặc bỏ qua thao tác xóa bộ nhớ."
 status: partial
-status_detail: "constant_time có độ bao phủ một phần trên trình thông dịch và mã gốc trong core-tests/security/util/constant_time; zeroize vẫn chưa được xác minh trong core-tests/security/util/zeroize (với việc bảo toàn volatile-memset được ghim ở cấp sinh mã)."
+status_detail: "core-tests/subtle/constant_time ở trạng thái stable và core-tests/security/util/constant_time có độ bao phủ một phần trên trình thông dịch và mã gốc; zeroize vẫn ở trạng thái unverified trong core-tests/security/util/zeroize (với việc bảo toàn volatile-memset được ghim ở cấp sinh mã)."
 locale: "vi"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "e0a709fbb5c2b4ad"
+canonicalSha256: "43dc95e88e4612d2"
 slug: "/vi/docs/stdlib/subtle"
 ---
 

@@ -4,7 +4,7 @@ title: Funktionen
 description: "Verum-Dokumentation: Funktionen."
 locale: "de"
 canonicalId: "language/functions"
-canonicalSha256: "71f5af3ab4411e53"
+canonicalSha256: "62ce9219b1b6ccb0"
 slug: "/de/docs/language/functions"
 ---
 
@@ -229,10 +229,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 Der Empfängerparameter verwendet die speziellen Formen:
 
 ```verum
-fn method(&self) { ... }          // unveränderliche Ausleihe
-fn mutate(&mut self) { ... }      // veränderliche Ausleihe
-fn consume(self) { ... }          // per Wert
-fn checked(&checked self) { ... } // nachweislich sichere Ausleihe
+fn method(&self) { ... }               // unveränderliche Ausleihe
+fn mutate(&mut self) { ... }           // veränderliche Ausleihe
+fn consume(self) { ... }               // per Wert
+fn read_checked(&checked self) { ... } // nachweislich sichere Ausleihe
 ```
 
 

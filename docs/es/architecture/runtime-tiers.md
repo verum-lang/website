@@ -4,7 +4,7 @@ title: Niveles y perfiles de ejecución
 description: "Modos de ejecución (intérprete frente a AOT), niveles de seguridad CBGR y los seis perfiles de ejecución según los cuales se organiza la stdlib — indicando qué está implementado en cada eje."
 locale: "es"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "3a6db56e33902c4a"
+canonicalSha256: "fb15b98b6b60910a"
 slug: "/es/docs/architecture/runtime-tiers"
 ---
 
@@ -211,9 +211,9 @@ atributos `@cfg(runtime = "…")`.
 `target_pointer_width`, `target_endian`, `target_env`, `target_vendor` y
 `feature`, y delega el resto de claves en un mapa `custom` que solo se rellena
 mediante `CompilerOptions::with_cfg_custom`. `verum_cli` no dispone de una
-opción `--cfg`, y `[build]` en `verum.toml` no tiene campo `runtime` (sus
+opción `--cfg`, y `[build]` en `Verum.toml` no tiene campo `runtime` (sus
 campos son `target`, `opt_level`, `incremental`, `lto`, `codegen_units`,
-`panic` y `subsystem`).
+`panic`, `windows_subsystem` y `strict_codegen`).
 
 Durante la precompilación de la biblioteca estándar,
 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` en

@@ -4,7 +4,7 @@ title: CBGR
 description: "Dokumentacja Verum: CBGR."
 locale: "pl"
 canonicalId: "language/cbgr"
-canonicalSha256: "ddaa91b5cbf15823"
+canonicalSha256: "7cc13f7a1ebb9248"
 slug: "/pl/docs/language/cbgr"
 ---
 
@@ -80,14 +80,34 @@ aby poznać dokładny układ bitów.
 
 ## Sprawdzenie {#the-check}
 
-```
-fn deref(r: ThinRef<T>) -> &T {
-    let hdr = header_of(r.pointer);
-    if hdr.generation != r.generation {
-        panic_use_after_free();
-    }
-    unsafe { &*r.pointer }
+W kodzie użytkownika zwykłe referencje `&T` oraz `&mut T` automatycznie
+przenoszą walidację CBGR, natomiast `&checked T` pomija sprawdzenia w czasie
+wykonania, gdy analiza ucieczki udowodni bezpieczeństwo:
+
+```verum
+fn read_point(p: &Int) -> Int {
+    *p
 }
+
+fn add_checked(a: &checked Int, b: &checked Int) -> Int {
+    *a + *b
+}
+
+fn main() {
+    let x = Heap.new(40);
+    let y = 2;
+    assert_eq(read_point(&*x) + add_checked(&checked y, &checked 0), 42);
+}
+```
+
+Konceptualnie każda dereferencja Poziomu 0 wykonuje sprawdzenie generacji oraz epoki:
+
+```text
+deref(r: ThinRef<T>) -> &T:
+    hdr = allocation_header(r.pointer)
+    if hdr.generation != r.generation || hdr.epoch != r.epoch:
+        panic("use after free / expired reference")
+    return &*r.pointer
 ```
 
 Trzy odczyty, jedno porównanie, jeden skok warunkowy — utrzymując walidację
@@ -132,9 +152,11 @@ nie sprawdza granic indeksów. Są to ortogonalne mechanizmy bezpieczeństwa
 Generacje są 32-bitowe. Przy jednej alokacji na obiekt na nanosekundę
 przekręcenie zajmuje ~4,3 sekundy. Aby zapobiec ponownemu użyciu generacji,
 gdy stare referencje nadal na nią wskazują, alokator wykorzystuje
-**epoki**: lokalny dla wątku licznik epoki przesuwa się okresowo naprzód,
-a referencje są unieważniane na granicach epok. Jest to obsługiwane
-automatycznie przez środowisko uruchomieniowe.
+**epoki**: gdy 32-bitowa generacja ulega przekręceniu, atomowa operacja CAS
+zwiększa 16-bitową epokę i zeruje generację (epoki przesuwają się jawnie przy
+przekręceniu, a nie na okresowym zegarze w tle), unieważniając referencje
+oznaczone wcześniejszymi epokami. Jest to obsługiwane automatycznie przez
+środowisko uruchomieniowe.
 
 ## Bity uprawnień {#capability-bits}
 
@@ -198,9 +220,10 @@ pomocą:
 
 ```bash
 $ verum analyze --escape ./src/main.vr
-function     total   tier0   tier1   tier2   promoted
-process        42       3      39       0          39/42 (92.9%)
-tight_loop      8       0       8       0           8/8  (100%)
+CBGR Escape Analysis Report
+  Functions analyzed: 12
+  Tier 1 (0ns):       47 references promoted (94.0%)
+  Tier 0 (~1.5ns):     3 references retained (6.0%)
 ```
 
 Lub zrzucić pełny pakiet analiz za pomocą `verum analyze --all`. W
@@ -217,19 +240,21 @@ statycznie sprawdzanymi dostępami).
 
 ## Liczby wydajnościowe {#performance-numbers}
 
-Reprezentatywny profil kosztów na współczesnym sprzęcie 64-bitowym (kompilacja release z LTO):
+Architektoniczny budżet projektowy Verum dla walidacji CBGR Poziomu 0 wynosi
+`< 15 ns` na sprawdzenie. Mikrobenchmarki Criterion w
+`crates/verum_cbgr/benches/production_targets.rs` mierzą procedury walidacji
+na gorącej ścieżce znacznie poniżej tego budżetu:
 
-| Operacja | Cykle | Nanosekundy |
-|----------|-------|-------------|
-| Niesprawdzana dereferencja wskaźnika | 2 | 0.5 |
-| Dereferencja `&checked T` | 2 | 0.5 |
-| Sprawdzenie CBGR `&T` + dereferencja | 55 | 13.8 |
-| Sprawdzenie `&T` + chybienie cache na nagłówku | 220 | 55 |
-| Zwolnienie + inkrementacja generacji | 80 | 20 |
+| Operacja | Zmierzono / cel | Uwagi |
+|----------|-----------------|-------|
+| Dereferencja `&checked T` / `&unsafe T` | `0 ns` narzutu sprawdzenia | Zweryfikowane w czasie kompilacji lub dowód ręczny; brak odczytu nagłówka CBGR |
+| Poprawne sprawdzenie CBGR `&T` | `~1.6 ns` (cel `< 15 ns`) | Walidacja generacji + epoki na gorącym nagłówku |
+| Niepoprawne sprawdzenie CBGR `&T` | `~1.2 ns` | Szybkie odrzucenie przy niezgodności generacji |
+| Seria 100 sprawdzeń `&T` | `~1.25 ns` / sprawdzenie | Zamortyzowana walidacja nagłówka przy gorącej pamięci podręcznej |
 
-Wiersz „chybienie cache” to najgorszy przypadek — nagłówek jest
-zaprojektowany tak, aby współdzielić linię pamięci podręcznej z obiektem,
-więc w typowych wzorcach dostępu jest już gorący.
+Ponownie zmierz na swoim docelowym sprzęcie za pomocą `cargo bench -p verum_cbgr --bench production_targets`.
+Nagłówek jest umieszczony obok alokacji, dzięki czemu typowe wzorce dostępu
+utrzymują go w tej samej linii pamięci podręcznej co ładunek.
 
 ## Model mentalny {#mental-model}
 

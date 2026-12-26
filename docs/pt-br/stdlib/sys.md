@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: Inicialização do núcleo V-LLSI — syscalls diretas, motor de E/S, abstrações de plataforma.
 status: partial
+status_detail: "Ligações de syscalls de plataforma, pontes de tempo/processo/memória do SO e abstrações V-LLSI possuem cobertura parcial no interpretador e em código nativo no Linux, macOS e Windows; módulos embedded e no-runtime são restritos por build e testados separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/pt-br/docs/stdlib/sys"
 ---
 

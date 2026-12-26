@@ -1,11 +1,11 @@
 ---
 title: "core.metrics — Prometheus- und OTel-kompatible Instrumentierung"
 description: "Sperrfreie Primitive für Counter, UpDownCounter, Gauge und Histogram, Registry-Momentaufnahmen mit begrenzter Kardinalität, AtomicF64, Prometheus-Textformat-Kodierung (0.0.4), erweiterbares MetricsExporter-Protokoll und EWMA-Ratenmesser im Dropwizard-Stil."
-status: regression-only
+status: partial
 status_detail: "Interpreter-Konformitätstests bestehen für core.metrics.ewma (stable), decken core.metrics.label ab (regression-only) und decken core.metrics.histogram sowie core.metrics.value partiell ab; Registry, Exporter, Instrument und Prometheus-Textkodierung sind noch nicht verifiziert."
 locale: "de"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "1bd567e09b9241bb"
+canonicalSha256: "46609849f1073a79"
 slug: "/de/docs/stdlib/metrics"
 ---
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF dan PBKDF2 berada di Ring 1.5 (primitif-bita); Argon2id berada di Ring 5 (domain). Ketiganya merupakan implementasi Verum murni yang rangkaiannya di bawah core-tests/security/kdf/* masih berstatus unverified dalam inventaris kesesuaian."
 locale: "id"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/id/docs/stdlib/security/kdf"
 ---
 
@@ -294,7 +294,7 @@ tinggi.
 TLS 1.3 mendefinisikan lapisan di atas HKDF-Expand dengan pengkodean `info`
 khusus:
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

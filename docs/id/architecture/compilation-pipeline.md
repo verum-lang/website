@@ -4,7 +4,7 @@ title: "Pipeline Kompilasi"
 description: "Fase menyeluruh dari kompilator Verum yang mengutamakan VBC (VBC-first) — penguraian langsung ke AST, registrasi meta, verifikasi, analisis semantik, penurunan VBC, monomorfisasi, eksekusi, dan penautan."
 locale: "id"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "8dae2e57ec498785"
+canonicalSha256: "36abc5de3571f32d"
 slug: "/id/docs/architecture/compilation-pipeline"
 ---
 
@@ -146,9 +146,12 @@ diturunkan secara diam-diam.
 ## Fase 3 — Ekspansi makro & pemrosesan literal {#phase-3-macro-expansion-literal-processing}
 
 - Makro prosedural (`@derive`, fungsi yang didaftarkan `@meta_macro`).
-- Penguraian tagged-literal (`json#`, `sql#`, `rx#`, `url#`, …). Setiap
-  tag memvalidasi kontennya pada waktu kompilasi; konten yang tidak valid adalah
-  **kesalahan kompilasi**, bukan kegagalan runtime.
+- Penguraian tagged-literal (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). Pada
+  pipeline CLI bawaan, `json#` dan `sh#` menerima pemeriksaan struktural pada
+  waktu penguraian dan `sh#` diturunkan dengan *escaping* argumen shell secara
+  otomatis; tag lainnya memerlukan penangan waktu-kompilasi eksplisit atau
+  pengurai tingkat pustaka alih-alih penolakan pipeline otomatis (lihat
+  **[literal bertag](/id/docs/language/tagged-literals)**).
 - Penegakan higienitas `quote` / splice / `lift` (lihat
   **[metapemrograman](/id/docs/language/meta/quote-and-hygiene)**).
 
@@ -226,7 +229,9 @@ memvalidasi pendamping turunan yang dihasilkan atau diferensiasi native.
 
 Memvalidasi bahwa setiap klausa `using [...]` memiliki `provide` yang cocok
 di setiap jalur pemanggilan, menegakkan pelemahan kapabilitas, dan menolak
-konteks terlarang yang dideklarasikan melalui batasan negatif bergaya `!IO`.
+konteks runtime terlarang yang dideklarasikan melalui batasan negatif `!Context`
+(seperti `!Network` atau `!Database`; kemurnian waktu-kompilasi diperiksa
+secara terpisah melalui properti komputasional `pure fn`).
 
 Juga menjalankan penegakan Send/Sync untuk nilai yang melintasi `spawn`.
 
@@ -263,17 +268,18 @@ spesialisasi di seluruh build inkremental.
 
 `phase_interpret` menjalankan VBC secara langsung dengan pemeriksaan keamanan penuh.
 Digunakan oleh `verum run app.vr` berkas tunggal, `verum run --interp`,
-`verum test`, `verum bench`, eksekusi Studio, dan evaluasi `meta fn`
-di dalam Fase 2–4.
+`verum test --interp`, `verum bench --interp`, pengujian `@property` secara
+default, eksekusi Studio, dan evaluasi `meta fn` di dalam Fase 2–4.
 
 ### Tingkat 1 — AOT {#tier-1-aot}
 
 `run_native_compilation` menurunkan VBC → LLVM IR melalui
 `verum_codegen::llvm::VbcToLlvmLowering`, menjalankan pipeline optimasi LLVM,
 memancarkan berkas objek, dan meneruskannya ke **Penautan Fase 7.5**
-di bawah ini. Dipicu oleh `verum build`, `verum run --aot`, atau
-`[codegen] tier = "aot"` di `verum.toml` (default untuk eksekusi proyek;
-atur `[codegen] tier = "interpret"` atau lewati `--interp` untuk menjalankan
+di bawah ini. Dipicu oleh `verum build`, `verum run --aot`, eksekusi
+bawaan `verum test` dan `verum bench`, atau `[codegen] tier = "aot"` di
+`Verum.toml` (default untuk eksekusi proyek; atur
+`[codegen] tier = "interpret"` atau lewati `--interp` untuk menjalankan
 proyek melalui interpreter; flag CLI eksplisit menimpa pengaturan manifes).
 
 :::note{title="Pembatas worker sebelum LLVM"}

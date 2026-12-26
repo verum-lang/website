@@ -4,7 +4,7 @@ title: セキュリティ
 description: 安全な Verum プログラムの構築と、注意すべきポイント。
 locale: "ja"
 canonicalId: "guides/security"
-canonicalSha256: "432391b2a3dc8a4f"
+canonicalSha256: "5c70bb8f32515d46"
 slug: "/ja/docs/guides/security"
 ---
 
@@ -40,8 +40,9 @@ Verum の型システムと検証パイプラインは、脆弱性のクラス�
 | 未初期化メモリの読み取り | `MaybeUninit<T>` + エスケープ検査 |
 | 型混同（Type confusion） | 公称型（Nominal types）、明示的な型変換 |
 | データ競合（Data races） | コンパイル時に `Send` / `Sync` がスレッド安全性を強制 |
-| SQL/HTML/シェルインジェクション | タグ付きリテラル（`sql#`、`html#`、`sh#`）による自動エスケープ |
-| デシリアライズ不整合 | 篩型を伴う型付き `@derive(Deserialize)` |
+| シェルコマンドインジェクション | `sh#"..."` が補間された引数を自動エスケープし、`Command.new(...).arg(...)` がシェル解釈を回避 |
+| SQL / HTML インジェクション | パラメータ化クエリ API（`core.database`）および明示的な HTML エンコーダ（デフォルトの CLI パイプラインで構文解析時チェックを行うのは `json#` と `sh#` のみ） |
+| デシリアライズ不整合 | 明示的な `Deserialize` 実装と篩型の組み合わせ |
 | 未検証のユーザー入力 | 篩型により境界でのバリデーションを強制 |
 
 ## 依然として規律が求められる領域 {#what-still-requires-discipline}
@@ -56,11 +57,30 @@ Verum の型システムと検証パイプラインは、脆弱性のクラス�
 
 ### 入力 {#inputs}
 
-- 外部入力はすべて篩型を伴う型付き `Deserialize` でパースするか、任意の形状であれば `Data` + 明示的なバリデーションで処理する。
-- 正規表現はコンパイル時チェックされるタグ付き形式（`rx#"..."`）で書く。
-- SQL はインジェクション安全なタグ付き形式（`sql#"..."`）で書く。
-- シェルコマンドは `Command.new(...).arg(...)` を使い、決して文字列連結しない。
-- HTML 出力にはデフォルトでエスケープされる `html#"""..."""` を使う。
+- 外部入力はすべて篩型を伴う明示的な `Deserialize` 実装でパースするか、任意の JSON 形状であれば `Data` + 明示的なバリデーションで処理する。
+- 正規表現は `core.text.regex` 経由で明示的に検証する（デフォルトの CLI パイプラインは `rx#` の検証を自動的には実行しない）。
+- 信頼できないテキストを SQL 文字列へ補間するのではなく、`core.database` を通じたパラメータ化クエリを使用する。
+- シェルコマンドは `Command.new(...).arg(...)` または `sh#"..."` タグ付きリテラル（補間値を自動エスケープする）経由で実行し、決して文字列連結しない。
+- HTML をレンダリングする前に、信頼できないテキストを明示的にエスケープする。
+
+### 定数時間チェックとシークレット消去の例 {#constant-time-and-zeroize-example}
+
+```verum
+mount core.subtle.constant_time.constant_time_eq;
+mount core.subtle.zeroize.secure_zero;
+
+fn verify_mac(expected: &[Byte], candidate: &[Byte]) -> Bool {
+    constant_time_eq(expected, candidate)
+}
+
+fn main() {
+    let mut key_material: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    let probe: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    assert(verify_mac(&key_material[..], &probe[..]));
+    secure_zero(&mut key_material[..]);
+    assert_eq(key_material[0], 0_u8);
+}
+```
 
 ### 認証 / 認可 {#authentication-authorisation}
 

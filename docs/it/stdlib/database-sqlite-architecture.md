@@ -6,7 +6,7 @@ status_detail: "Anello 5 (domain). Gli strati nativi di SQLite da L0 a L7 sono i
 sidebar_position: 2
 locale: "it"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/it/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -961,8 +961,11 @@ Per fissare «cosa fa effettivamente il motore»:
 
 Se qualcosa fallisce tra L1..L4, l'errore risale come `ExecError(code, msg)`,
 viene incapsulato da L6 come `StmtError` e L7 lo espone come
-`DbError.DbStmtError(_)` (o una delle varianti più specifiche se il codice
-corrisponde a una classe ben nota — `DbConstraint`, `DbBusy`, `DbReadonly`).
+`SqliteApiDbError.DbStmtError(_)` (o una delle varianti L7 più specifiche se il
+codice corrisponde a una classe ben nota — `SqliteApiDbError.DbConstraint`,
+`SqliteApiDbError.DbBusy`, `SqliteApiDbError.DbReadonly`). Il livello adattatore
+in `core.database.sqlite.error` mappa tali varianti interne L7 sulle varianti
+comuni `DbError.Adapter` e `DbError.QueryFailed` di Spindle.
 
 ## Strategia di test per strato {#testing-strategy-per-layer}
 

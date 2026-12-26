@@ -2,10 +2,11 @@
 sidebar_position: 2
 title: simd
 description: "SIMD khả chuyển — Vec<T,N>, Mask<N>, số học, phép rút gọn, xáo trộn, gather/scatter, GPU."
-status: regression-only
+status: partial
+status_detail: "core-tests/simd/bytes ở trạng thái stable dưới trình thông dịch và core-tests/simd/gpu có độ bao phủ regression-only cho các kiểu siêu dữ liệu; việc hạ bậc vector phần cứng và các chứng minh lưu trữ giá trị trả về mảng trên native vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/simd"
-canonicalSha256: "5e696b30df8a1a77"
+canonicalSha256: "120107bc8894c527"
 slug: "/vi/docs/stdlib/simd"
 ---
 

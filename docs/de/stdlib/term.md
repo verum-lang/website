@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Siebenschichtiges TUI-Framework — Rohe Terminal-E/A, ANSI-Ereignisse, adaptive Farben und Stile, doppelt gepuffertes Rendering, Constraint-/Flex-/Grid-Layout, 19 Widgets und Laufzeit im Stil der Elm-Architektur."
 status: partial
-status_detail: "core-tests/term/raw/escape und core-tests/term/layout/constraint verfügen im Interpreter über partielle Abdeckung und core-tests/term/style/color über Regression-only-Abdeckung; die übrigen Ereignis-, Rendering-, Widget- und App-Suiten sind noch nicht verifiziert."
+status_detail: "core-tests/term/raw/capabilities und core-tests/term/app/accessibility sind complete, core-tests/term/app/command ist stable, core-tests/term/raw/escape und core-tests/term/layout/constraint verfügen über partial-Abdeckung und core-tests/term/style/color über regression-only-Abdeckung im Interpreter; die übrigen Ereignis-, Rendering-, Widget- und App-Loop-Suiten sind unverified."
 locale: "de"
 canonicalId: "stdlib/term"
-canonicalSha256: "44534a798baa89b0"
+canonicalSha256: "e73556ee2a15b01a"
 slug: "/de/docs/stdlib/term"
 ---
 

@@ -4,15 +4,15 @@ title: Тестування TUI-застосунків
 description: Модульні тести для `update`, знімкові тести для `view` та інтеграційні тести з віртуальним терміналом.
 locale: "uk"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "a4d9d1a7eba5d18f"
+canonicalSha256: "61d550f39f88fbd9"
 slug: "/uk/docs/stdlib/term/guides/testing-tui"
-status: unverified
-status_detail: "Посібник із тестування моделей core.term та знімків стану Buffer; набори тестів відповідності Layer 3 та Layer 6 залишаються неперевіреними в INVENTORY.md."
+status: partial
+status_detail: "Посібник із тестування моделей core.term та знімків стану Buffer; core-tests/term/app/command має статус stable, а core-tests/term/app/accessibility має статус complete, тоді як набори рендерингу Layer 3 та повного циклу застосунків залишаються зі статусом unverified в INVENTORY.md."
 ---
 
 # Тестування TUI-застосунків {#testing-tui-applications}
 
-Оскільки архітектура Elm уречевлює всі ефекти як значення `Command`, а
+Оскільки архітектура Elm уречевлює дії середовища виконання з побічними ефектами як значення `Command`, а
 `view` є чистою функцією, TUI-застосунки на Verum надзвичайно зручні для
 тестування. Увесь стек охоплюють три рівні тестів:
 

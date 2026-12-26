@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "Hàm nội tại (intrinsics)"
 description: "Các hàm nội tại trình biên dịch — số học, xử lý bit, số thực, bộ nhớ, nguyên tử, tensor, GPU, thời gian chạy và các thao tác phần cứng cấp thấp."
 status: partial
+status_detail: "Độ bao phủ tuân thủ trên trình thông dịch và native trải rộng trên các hàm nội tại arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor và gpu, với các khoảng trống Tier-1 AOT theo từng mô-đun con đã được ghi nhận và theo dõi trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "27253e9fc5e98698"
+canonicalSha256: "bcb83fe23f436972"
 slug: "/vi/docs/stdlib/intrinsics"
 ---
 

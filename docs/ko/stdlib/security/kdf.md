@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF와 PBKDF2는 Ring 1.5(바이트 프리미티브)에, Argon2id는 Ring 5(도메인)에 위치합니다. 세 함수 모두 순수 Verum 구현이며 core-tests/security/kdf/* 아래의 스위트는 적합성 인벤토리에서 아직 검증되지 않았습니다."
 locale: "ko"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/ko/docs/stdlib/security/kdf"
 ---
 
@@ -289,7 +289,7 @@ HKDF-SHA-512는 출력 예산을 두 배로 늘리고 미래의 공격에 대해
 
 TLS 1.3은 특정 `info` 인코딩을 사용하는 계층을 HKDF-Expand 위에 정의합니다:
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

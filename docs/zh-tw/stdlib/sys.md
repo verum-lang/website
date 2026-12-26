@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: "V-LLSI 核心啟動與系統介面 — 直接系統呼叫、I/O 引擎與平台抽象層。"
 status: partial
+status_detail: "平台系統呼叫繫結、作業系統時間／行程／記憶體橋接，以及 V-LLSI 抽象在 Linux、macOS 與 Windows 上具備直譯器與原生的 partial 涵蓋率；嵌入式與無執行期（no-runtime）模組則受建置閘控並單獨測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/zh-tw/docs/stdlib/sys"
 ---
 

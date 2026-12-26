@@ -4,7 +4,7 @@ title: コンパイルパイプライン
 description: Verum の VBC ファーストコンパイラのエンドツーエンドフェーズ — AST への直接構文解析、メタ登録、検証、意味解析、VBC 降格、単相化、実行、およびリンク。
 locale: "ja"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "8dae2e57ec498785"
+canonicalSha256: "36abc5de3571f32d"
 slug: "/ja/docs/architecture/compilation-pipeline"
 ---
 
@@ -119,7 +119,7 @@ flowchart TD
 ## フェーズ 3 — マクロ展開とリテラル処理 {#phase-3-macro-expansion-literal-processing}
 
 - 手続き型マクロ（`@derive`、`@meta_macro` 登録関数）。
-- タグ付きリテラル構文解析（`json#`、`sql#`、`rx#`、`url#`、…）。各タグはコンパイル時に内容を検証するため、不正な内容は実行時エラーではなく**コンパイルエラー**になります。
+- タグ付きリテラル構文解析（`json#`、`sh#`、`sql#`、`rx#`、`url#`、…）。デフォルトの CLI パイプラインでは、`json#` と `sh#` が構文解析時の構造チェックを受け、`sh#` は自動シェル引数エスケープ付きで降格されます。その他のタグはパイプラインによる自動拒否ではなく、明示的なコンパイル時ハンドラまたはライブラリレベルのパーサを必要とします（**[タグ付きリテラル](/ja/docs/language/tagged-literals)** を参照）。
 - `quote` / スプライス / `lift` のハイジーン強制（**[メタプログラミング](/ja/docs/language/meta/quote-and-hygiene)** を参照）。
 
 コントラクトリテラル（`contract#"..."`）はここで構文解析され、フェーズ 3a で検証されます。
@@ -159,7 +159,7 @@ API については [自動微分](/ja/docs/stdlib/math#layer-6-automatic-differ
 
 ## フェーズ 4b — コンテキストシステム検証 {#phase-4b-context-system-validation}
 
-すべての `using [...]` 句に対応する `provide` がすべての呼び出しパス上に存在することを検証し、ケイパビリティ減衰を強制し、`!IO` スタイルの否定制約によって宣言された禁止コンテキストを拒否します。
+すべての `using [...]` 句に対応する `provide` がすべての呼び出しパス上に存在することを検証し、ケイパビリティ減衰を強制し、`!Context` 否定制約（`!Network` や `!Database` など。コンパイル時の純粋性は `pure fn` 計算特性を通じて別途検査されます）によって宣言された禁止実行時コンテキストを拒否します。
 
 また、`spawn` を越える値に対して Send/Sync 強制も実行します。
 
@@ -183,11 +183,11 @@ API については [自動微分](/ja/docs/stdlib/math#layer-6-automatic-differ
 
 ### Tier 0 — インタプリタ実行 {#tier-0-interpretation}
 
-`phase_interpret` は完全な安全性チェック付きで VBC を直接実行します。単一ファイルの `verum run app.vr`、`verum run --interp`、`verum test`、`verum bench`、Verum Studio での実行、およびフェーズ 2〜4 内部での `meta fn` 評価で使用されます。
+`phase_interpret` は完全な安全性チェック付きで VBC を直接実行します。単一ファイルの `verum run app.vr`、`verum run --interp`、`verum test --interp`、`verum bench --interp`、デフォルトの `@property` テスト、Verum Studio での実行、およびフェーズ 2〜4 内部での `meta fn` 評価で使用されます。
 
 ### Tier 1 — AOT {#tier-1-aot}
 
-`run_native_compilation` は `verum_codegen::llvm::VbcToLlvmLowering` 経由で VBC → LLVM IR へ降格し、LLVM の最適化パイプラインを実行してオブジェクトファイルを出力し、下記の **フェーズ 7.5 リンク** へ引き渡します。これは `verum build`、`verum run --aot`、または `verum.toml` の `[codegen] tier = "aot"`（プロジェクト実行時のデフォルト。プロジェクトをインタプリタで実行するには `[codegen] tier = "interpret"` を設定するか `--interp` を渡します。明示的な CLI フラグはマニフェスト設定を上書きします）によってトリガされます。
+`run_native_compilation` は `verum_codegen::llvm::VbcToLlvmLowering` 経由で VBC → LLVM IR へ降格し、LLVM の最適化パイプラインを実行してオブジェクトファイルを出力し、下記の **フェーズ 7.5 リンク** へ引き渡します。これは `verum build`、`verum run --aot`、デフォルトの `verum test` および `verum bench` の実行、または `Verum.toml` の `[codegen] tier = "aot"`（プロジェクト実行時のデフォルト。プロジェクトをインタプリタで実行するには `[codegen] tier = "interpret"` を設定するか `--interp` を渡します。明示的な CLI フラグはマニフェスト設定を上書きします）によってトリガされます。
 
 :::note{title="LLVM 前のワーカーフェンス"}
 LLVM は関数ローカル静的変数を通じてバックエンドのパスレジストリを遅延初期化します。並列フェーズプール全体でこの初期化を競合なしに保つため、パイプラインはワーカーが生成される前にメインスレッド上でターゲットを初期化し、コード生成の直前にファンアウト / ファンインのバリアを発行して、LLVM に触れる時点ですべてのワーカーが前のフェーズを完了しているようにします。これにより、サポートされているすべてのホスト上で繰り返しの AOT ビルドが決定論的になります。

@@ -1,10 +1,11 @@
 ---
 title: "core.protobuf — Protocol Buffers 와이어 포맷 코덱"
 description: "varint, ZigZag, 고정 너비 및 유계 길이 구분 프리미티브를 갖춘 저수준 Protocol Buffers 와이어 포맷 인코더 및 스트리밍 ProtobufCursor 디코더."
-status: regression-only
+status: partial
+status_detail: "core-tests/protobuf/wire는 인터프리터에서 stable 상태이며 core-tests/protobuf/error는 regression-only 커버리지를 가집니다. 전체 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "3850675744460df0"
+canonicalSha256: "b3155e8dbd519248"
 slug: "/ko/docs/stdlib/protobuf"
 ---
 

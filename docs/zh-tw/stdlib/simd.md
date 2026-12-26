@@ -2,10 +2,11 @@
 sidebar_position: 2
 title: "simd"
 description: "可攜式 SIMD — Vec<T,N>、Mask<N>、算術、規約、重排、gather/scatter 與 GPU。"
-status: regression-only
+status: partial
+status_detail: "core-tests/simd/bytes 在直譯器下為 stable，而 core-tests/simd/gpu 對中繼資料型別具 regression-only 涵蓋率；硬體向量降階與原生陣列回傳儲存空間證明仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/simd"
-canonicalSha256: "5e696b30df8a1a77"
+canonicalSha256: "120107bc8894c527"
 slug: "/zh-tw/docs/stdlib/simd"
 ---
 

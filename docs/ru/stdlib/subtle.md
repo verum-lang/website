@@ -3,10 +3,10 @@ sidebar_position: 8
 title: "subtle — операции за постоянное время, обнуление памяти"
 description: "Операции, определяемые тем, чего машина НЕ должна делать — раскрывать тайминги или пропускать очистку памяти."
 status: partial
-status_detail: "constant_time имеет частичное покрытие в интерпретаторе и нативном бэкенде в core-tests/security/util/constant_time; zeroize остаётся в статусе unverified в core-tests/security/util/zeroize (с сохранением volatile-memset на уровне кодогенерации)."
+status_detail: "core-tests/subtle/constant_time имеет статус stable, а core-tests/security/util/constant_time имеет частичное покрытие в интерпретаторе и нативном бэкенде; zeroize остаётся в статусе unverified в core-tests/security/util/zeroize (с сохранением volatile-memset на уровне кодогенерации)."
 locale: "ru"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "e0a709fbb5c2b4ad"
+canonicalSha256: "43dc95e88e4612d2"
 slug: "/ru/docs/stdlib/subtle"
 ---
 

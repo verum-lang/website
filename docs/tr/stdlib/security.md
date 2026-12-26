@@ -3,9 +3,10 @@ sidebar_position: 2
 title: security
 description: "Güvenlik stdlib'i — kriptografik temeller, çalışma zamanı sınıflandırma etiketleri, iş yükü kimliği, gizli bilgiler ve bölgeler."
 status: partial
+status_detail: "Kriptografik ilkeller (KDF, şifreleyiciler, AEAD, ECC, PQ, ZK), JWT, güvenlik etiketleri, yetkinlikler, gizli bilgiler, bölgeler, SPIFFE ve X.509/tedarik zinciri modülleri core-tests/security/* genelinde partial ve regression-only kapsama sahiptir."
 locale: "tr"
 canonicalId: "stdlib/security"
-canonicalSha256: "a8db167dc67ec1bd"
+canonicalSha256: "104f45eda5d45161"
 slug: "/tr/docs/stdlib/security"
 ---
 

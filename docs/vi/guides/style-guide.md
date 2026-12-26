@@ -4,7 +4,7 @@ title: Hướng dẫn phong cách
 description: Đặt tên, định dạng, import, thành ngữ — các quy ước mà thư viện chuẩn tuân theo.
 locale: "vi"
 canonicalId: "guides/style-guide"
-canonicalSha256: "63d809d8d859de5d"
+canonicalSha256: "dd9ca5ee77cad33e"
 slug: "/vi/docs/guides/style-guide"
 ---
 
@@ -202,8 +202,10 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 - Dành `core.base.Error` (kiểu gom chung dựa trên văn bản) cho các kịch bản ngắn
   và lớp bọc ở tận cùng bên trong.
-- Gắn triển khai hiển thị và giao thức lỗi thông qua
-  `@derive(Debug, Display, Error)` để chuỗi lỗi hiển thị đúng cách.
+- Triển khai `Display` (và `Debug` khi hữu ích) một cách tường minh cho các
+  kiểu lỗi của bạn để chuỗi lỗi hiển thị rõ ràng, và dùng `@derive(Clone, Eq)`
+  cho phép so sánh bằng cấu trúc và nhân bản (tránh `@derive(Debug, Display, Error)`
+  trên đường dẫn mã nguồn thông thường, vốn phát ra cảnh báo `W0507`).
 
 ## Quy ước tinh chỉnh {#refinement-conventions}
 

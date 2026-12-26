@@ -4,7 +4,7 @@ title: FFI
 description: "Verum dokümantasyonu: FFI."
 locale: "tr"
 canonicalId: "language/ffi"
-canonicalSha256: "63a4b4137cae349a"
+canonicalSha256: "054986943d1a2907"
 slug: "/tr/docs/language/ffi"
 ---
 
@@ -106,7 +106,7 @@ ffi MyLib {
     ) -> Int;
 
     requires      len >= 0 && len <= 1024;
-    requires      out != null;
+    requires      !out.is_null();
     ensures       result >= 0 => bytes_written_up_to(out, result);
     memory_effects = Reads(input);
     memory_effects = Writes(out);
@@ -138,7 +138,7 @@ Sözleşme bileşenleri:
     hatadır" anlamına gelir.
   - `ReturnValue(expr)` — çağrı ayırt edici bir değer döndürür; `expr` ile
     eşitse hata işaret edilmiştir. İsteğe bağlı `with Errno` son eki hata
-    kodunu errno’nun taşıdığını belirtir: `ReturnValue(null) with Errno`.
+    kodunu errno’nun taşıdığını belirtir: `ReturnValue(0) with Errno` (veya işaretçi dönüşleri için `result.is_null()` denetimi).
   - `Exception` — FFI hata protokolü dilbilgisindeki yabancı geri sarma/istisna
     sınırı (`extern "C++"` desteklenmez; C++ kütüphanelerini bir `extern "C"`
     ara katmanı içinde sarmalayın).
@@ -162,7 +162,7 @@ Bu sözleşmeler her çağrı noktasında SMT yükümlülüklerine dönüşür.
 ```
 
 - Referansı çözmek (dereferencing) `unsafe`’tir.
-- `null` geçerli bir değerdir; `ptr.is_null()` ile denetlenir.
+- Ham bir işaretçi boş (null) olabilir — `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` ile oluşturun ve `ptr.is_null()` ile denetleyin (Verum’da `null` anahtar sözcüğü yoktur).
 - CBGR koruması yoktur — bunlar saf adreslerdir.
 - **İşaretçi takma adlarında değiştirilebilir çıkış parametreleri**: türü bir
   ham işaretçi takma adı (`type Handle is *mut Byte;` veya `PthreadT` gibi)
@@ -348,30 +348,45 @@ ffi Sodium {
     @ownership(borrow)
 }
 
-const KEY_BYTES:    Int = 32;
-const NONCE_BYTES:  Int = 24;
-const MAC_BYTES:    Int = 16;
+const KEY_BYTES:     Int = 32;
+const NONCE_BYTES:   Int = 24;
+const MAC_BYTES:     Int = 16;
+const MAX_MSG_BYTES: Int = 1024;
 
+// FFI bayt arabellekleri C sınırlarını sıkıştırılmış `[Byte; N]` dizileri
+// (veya sıkıştırılmış bayt depolamasıyla desteklenen `&[Byte]` / `&mut [Byte]` alt dilimleri)
+// olarak geçmelidir; asla `List<Byte>.as_mut_ptr()` kullanılmamalıdır, çünkü `List<Byte>`
+// bitişik `uint8_t` baytları yerine 8 baytlık NaN-boxed yuvalar depolar.
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(message.len() <= MAX_MSG_BYTES);
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0_u8; NONCE_BYTES];
     unsafe {
         Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
-    out.resize(message.len() + MAC_BYTES, 0);
+    let out_len = message.len() + MAC_BYTES;
+    let mut out_buf: [Byte; MAX_MSG_BYTES + MAC_BYTES] = [0_u8; MAX_MSG_BYTES + MAC_BYTES];
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
-            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            (&mut out_buf[0..out_len]).as_mut_ptr(), message.as_ptr(), message.len(),
             (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
-    let mut framed = List.from(nonce);
-    framed.extend(out.into_iter());
+    let mut framed: List<Byte> = List.with_capacity(NONCE_BYTES + out_len);
+    let mut i = 0;
+    while i < NONCE_BYTES {
+        framed.push(nonce[i]);
+        i = i + 1;
+    }
+    let mut j = 0;
+    while j < out_len {
+        framed.push(out_buf[j]);
+        j = j + 1;
+    }
     framed
 }
 ```

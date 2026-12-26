@@ -3,10 +3,10 @@ sidebar_position: 8
 title: "subtle — 定数時間演算・ゼロ化"
 description: "機械が「してはならないこと」— タイミングの漏洩や消去の省略 — によって定義される演算。"
 status: partial
-status_detail: "constant_time は core-tests/security/util/constant_time においてインタプリタおよびネイティブの partial カバレッジを持ちます。zeroize は core-tests/security/util/zeroize 上で unverified のままです（コード生成レベルでは volatile memset の保持が固定されています）。"
+status_detail: "core-tests/subtle/constant_time は stable であり、core-tests/security/util/constant_time はインタプリタおよびネイティブの partial カバレッジを持ちます。zeroize は core-tests/security/util/zeroize 上で unverified のままです（コード生成レベルでは volatile memset の保持が固定されています）。"
 locale: "ja"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "e0a709fbb5c2b4ad"
+canonicalSha256: "43dc95e88e4612d2"
 slug: "/ja/docs/stdlib/subtle"
 ---
 

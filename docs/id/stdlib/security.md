@@ -3,9 +3,10 @@ sidebar_position: 2
 title: security
 description: "Pustaka standar keamanan — primitif kriptografi, tag klasifikasi waktu jalan, identitas beban kerja, rahasia, dan region."
 status: partial
+status_detail: "Primitif kriptografi (KDF, sandi, AEAD, ECC, PQ, ZK), JWT, label keamanan, kapabilitas, rahasia, region, SPIFFE, dan modul X.509/rantai pasok memiliki cakupan partial dan regression-only di seluruh core-tests/security/*."
 locale: "id"
 canonicalId: "stdlib/security"
-canonicalSha256: "a8db167dc67ec1bd"
+canonicalSha256: "104f45eda5d45161"
 slug: "/id/docs/stdlib/security"
 ---
 

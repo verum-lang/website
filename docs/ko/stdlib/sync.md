@@ -13,7 +13,7 @@ status_defects:
     summary: "네이티브 컴파일이 제네릭 초기화 함수를 통한 호출을 거부할 수 있습니다. 저장된 레코드에 대한 참조를 전달하는 래퍼는 호출자가 필드를 읽을 때 실패할 수 있습니다."
 locale: "ko"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a9750d3da3f9521e"
+canonicalSha256: "565690a8eed93ea3"
 slug: "/ko/docs/stdlib/sync"
 ---
 
@@ -338,7 +338,7 @@ latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
 ```
 
-`wait_for_zero_timeout`은 뮤텍스 아래에서 술어를 루프로 검사하며, 매 반복마다 절대 단조 데드라인(monotonic deadline)을 기준으로 `remaining_ns`를 다시 계산합니다. 허위 기상(spurious wake) 시에는 타임아웃을 보고하지 않고 술어를 다시 검사해야 합니다. `core/sync/barrier.vr::CountDownLatch.wait_for_zero_timeout`을 참고하십시오.
+`wait_for_zero_timeout`은 뮤텍스 아래에서 술어를 루프로 검사하며, 매 반복마다 절대 단조 데드라인(monotonic deadline)을 기준으로 `remaining_ns`를 다시 계산합니다. 허위 기상(spurious wake) 시에는 타임아웃을 보고하지 않고 술어를 다시 검사해야 합니다. `core/sync/barrier.vr`의 `CountDownLatch.wait_for_zero_timeout`을 참고하십시오.
 
 ---
 

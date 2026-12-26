@@ -4,10 +4,10 @@ title: Tableau de bord
 description: "Tableau de bord de métriques en direct avec graphiques, flux d'abonnements asynchrones et panneaux divisés."
 locale: "fr"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e41ee33eda06ccc6"
+canonicalSha256: "e2279153e965326b"
 slug: "/fr/docs/stdlib/term/examples/dashboard"
 status: unverified
-status_detail: "Exemple détaillé utilisant la mise en page, les widgets et les abonnements de core.term ; les suites de conformité Layer 5 et Layer 6 restent non vérifiées dans INVENTORY.md."
+status_detail: "Exemple détaillé utilisant la mise en page, les widgets et les abonnements de core.term ; core-tests/term/app/command est stable tandis que les suites Layer 5 widget et Layer 6 abonnements/boucle d'événements restent non vérifiées dans INVENTORY.md."
 ---
 
 # Tableau de bord {#dashboard}

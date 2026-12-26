@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: Referencias generacionales basadas en capacidades — Heap, Shared, asignador, operaciones en crudo.
 status: partial
+status_detail: "La disposición CBGR ThinRef/FatRef, las máscaras de capacidades, las arenas generacionales, los punteros de riesgo, la recuperación por épocas y las clases de tamaño del asignador cuentan con cobertura partial en intérprete y nativo en core-tests/mem/*."
 locale: "es"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/es/docs/stdlib/mem"
 ---
 

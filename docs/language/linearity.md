@@ -555,9 +555,10 @@ provide the method.
 | Automatic native destruction | Incomplete | a resource modifier is not a guarantee of native destructor execution |
 | Linearity-polymorphic arrows | Not supported | — |
 
-The conformance fixtures are in `vcs/specs/L1-core/linearity/`. Compile-time
-usage checks and runtime cleanup are separate requirements; passing one does
-not establish the other.
+The conformance fixtures live under `vcs/specs/L0-critical/memory-safety/`
+(including `cbgr-analysis/linear_types.vr` and
+`linear_unconsumed_on_one_branch.vr`). Compile-time usage checks and runtime
+cleanup are separate requirements; passing one does not establish the other.
 
 ## FAQ
 

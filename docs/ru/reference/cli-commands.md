@@ -4,7 +4,7 @@ title: Команды CLI
 description: "Документация Verum: команды CLI."
 locale: "ru"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "220aa63b27801ba4"
+canonicalSha256: "080b5ba08a1dfb50"
 slug: "/ru/docs/reference/cli-commands"
 ---
 
@@ -243,6 +243,10 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 
 Флаги:
 - `--check` — завершаться с ошибкой, если код не отформатирован (режим CI).
+- `--stdin` — читать исходный код из стандартного ввода и записывать отформатированный вывод в stdout.
+- `--stdin-filename <PATH>` — имя файла, используемое для диагностик при чтении из `--stdin`.
+- `--threads <N>` — количество рабочих потоков при форматировании нескольких файлов.
+- `--on-parse-error <MODE>` — поведение при ошибке разбора файла (skip или error).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -583,8 +587,7 @@ human / sarif / tap / gha) и ветки baseline / fix буферизуют в�
   и атрибуции истории).
 - `--goal <GOAL>` — текстовое представление утверждения сфокусированной цели; передавайте через
   stdin с помощью `--goal -` для многострочных целей.
-- `--lemma <NAME:::SIGNATURE>` — лемма в области видимости (можно указывать несколько раз) или
-  `--lemmas-from <file>` для списка, разделённого переводами строк.
+- `--lemma <NAME:::SIGNATURE>` — лемма в области видимости (можно указывать несколько раз).
 - `--max <MAX>` — максимальное число предложений (по умолчанию 5).
 - `--format <plain|json>`.
 

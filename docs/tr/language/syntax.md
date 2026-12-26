@@ -4,7 +4,7 @@ title: Sözdizimi
 description: Verum'un eksiksiz sözcüksel ve sözdizimsel yüzeyi.
 locale: "tr"
 canonicalId: "language/syntax"
-canonicalSha256: "96b8c9db9f03730f"
+canonicalSha256: "622f1f6496bd26cb"
 slug: "/tr/docs/language/syntax"
 ---
 
@@ -404,7 +404,7 @@ aktarma ve nitelikli erişim sınırlamaları için
 Öğelerin önüne bir veya daha fazla `@`-özniteliği getirilebilir:
 
 ```verum
-@derive(Debug, Clone, Eq)
+@derive(Clone, Eq)
 @repr(C)
 public type Point is { x: Float, y: Float };
 

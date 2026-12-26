@@ -4,7 +4,7 @@ title: 구문
 description: "Verum의 전체 어휘 및 구문 표면 사양."
 locale: "ko"
 canonicalId: "language/syntax"
-canonicalSha256: "96b8c9db9f03730f"
+canonicalSha256: "622f1f6496bd26cb"
 slug: "/ko/docs/language/syntax"
 ---
 
@@ -334,7 +334,7 @@ axiom infinity_topos_presentable<E: InfinityTopos>(e: E) -> Bool
 항목 앞에는 하나 이상의 `@`-어트리뷰트를 붙일 수 있습니다:
 
 ```verum
-@derive(Debug, Clone, Eq)
+@derive(Clone, Eq)
 @repr(C)
 public type Point is { x: Float, y: Float };
 

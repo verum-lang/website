@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "Khung TUI 7 tầng — I/O đầu cuối thô, sự kiện ANSI, màu sắc và kiểu dáng thích ứng, kết xuất đệm kép, bố cục ràng buộc/flex/lưới, 19 widget và runtime theo kiến trúc Elm."
 status: partial
-status_detail: "core-tests/term/raw/escape và core-tests/term/layout/constraint có độ bao phủ một phần và core-tests/term/style/color có độ bao phủ regression-only dưới trình thông dịch; các bộ kiểm thử sự kiện, kết xuất, widget và ứng dụng còn lại vẫn chưa được xác minh."
+status_detail: "core-tests/term/raw/capabilities và core-tests/term/app/accessibility đã complete, core-tests/term/app/command ở mức stable, core-tests/term/raw/escape và core-tests/term/layout/constraint có độ bao phủ partial, và core-tests/term/style/color có độ bao phủ regression-only dưới trình thông dịch; các bộ kiểm thử sự kiện, kết xuất, widget và vòng lặp ứng dụng còn lại vẫn ở trạng thái unverified."
 locale: "vi"
 canonicalId: "stdlib/term"
-canonicalSha256: "44534a798baa89b0"
+canonicalSha256: "e73556ee2a15b01a"
 slug: "/vi/docs/stdlib/term"
 ---
 

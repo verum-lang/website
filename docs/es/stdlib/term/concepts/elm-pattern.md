@@ -4,17 +4,19 @@ title: El patrón Elm
 description: Model / update / view / subscriptions en Verum, con integración asíncrona completa.
 locale: "es"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "53a9e2a5f7ed3e0a"
+canonicalSha256: "2ca7c0be08c31d84"
 slug: "/es/docs/stdlib/term/concepts/elm-pattern"
-status: unverified
-status_detail: "Guía conceptual sobre la arquitectura Model / Command / Subscription de core.term.app; las suites de conformidad de Capa 6 siguen sin verificar en INVENTORY.md."
+status: partial
+status_detail: "Guía conceptual sobre la arquitectura Model / Command / Subscription de core.term.app; core-tests/term/app/command es stable y core-tests/term/app/accessibility es complete, mientras que el bucle de eventos completo y los avisos interactivos permanecen unverified en INVENTORY.md."
 ---
 
 # El patrón Elm en Verum {#the-elm-pattern-in-verum}
 
 El marco TUI de Verum está construido en torno a The Elm Architecture (TEA): una
 función pura de transición de estado, una función de vista pura y una descripción
-reificada de las operaciones que el runtime debe ejecutar. TEA no es solo una
+reificada de las acciones con efectos secundarios en tiempo de ejecución (comandos)
+que el runtime debe ejecutar — distintas de las propiedades computacionales en
+tiempo de compilación de Verum. TEA no es solo una
 elección estilística; es lo que permite al marco ofrecerle concurrencia estructurada,
 pruebas deterministas y cancelación segura sin esfuerzo adicional.
 
@@ -86,7 +88,7 @@ eleva a una tarea desacoplada que observa el `CancellationToken` global.
 Se invoca después de que finaliza el bucle de eventos y antes de restaurar el terminal.
 Úselo para vaciar estado a disco, registrar un resumen final, etc.
 
-## Comandos — operaciones salientes {#commands-out-going-effects}
+## Comandos — acciones salientes en tiempo de ejecución {#commands-out-going-effects}
 
 ```verum
 public type Command<Msg> is

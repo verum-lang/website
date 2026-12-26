@@ -4,7 +4,7 @@ title: Laufzeitstufen und Profile
 description: "Ausführungsmodi (Interpreter vs. AOT), CBGR-Sicherheitsstufen und die sechs Laufzeitprofile, nach denen die Standardbibliothek organisiert ist — mit Kennzeichnung dessen, was auf jeder Achse implementiert ist."
 locale: "de"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "3a6db56e33902c4a"
+canonicalSha256: "fb15b98b6b60910a"
 slug: "/de/docs/architecture/runtime-tiers"
 ---
 
@@ -213,9 +213,9 @@ Profil-Selektor bereit. `TargetConfig::matches` wertet `target_os`,
 `target_env`, `target_vendor` und `feature` aus und delegiert alle anderen
 Schlüssel an eine `custom`-Map, die nur über
 `CompilerOptions::with_cfg_custom` befüllt wird. `verum_cli` besitzt kein
-`--cfg`-Flag, und `[build]` in `verum.toml` besitzt kein Feld `runtime`
+`--cfg`-Flag, und `[build]` in `Verum.toml` besitzt kein Feld `runtime`
 (seine Felder sind `target`, `opt_level`, `incremental`, `lto`,
-`codegen_units`, `panic` und `subsystem`).
+`codegen_units`, `panic`, `windows_subsystem` und `strict_codegen`).
 
 Bei der Vorkompilierung der Standardbibliothek schließt
 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` in

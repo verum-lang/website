@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "intrinsics（組み込み関数）"
 description: "コンパイラ組み込み関数 — 算術、ビット演算、浮動小数点、メモリ、アトミック、テンソル、GPU、ランタイム、および低レベルハードウェア演算。"
 status: partial
+status_detail: "インタープリタおよびネイティブの適合性カバレッジは arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor、および gpu 組み込み関数に及び、サブモジュールごとの Tier-1 AOT ギャップは INVENTORY.md に記録・追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "27253e9fc5e98698"
+canonicalSha256: "bcb83fe23f436972"
 slug: "/ja/docs/stdlib/intrinsics"
 ---
 

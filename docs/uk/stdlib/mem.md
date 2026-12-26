@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: "CBGR (посилання з поколіннями та повноваженнями) — Heap, Shared, алокатор, низькорівневі операції."
 status: partial
+status_detail: "Компонування CBGR ThinRef/FatRef, маски повноважень, арени з поколіннями, вказівники небезпеки, вивільнення пам'яті за епохами та класи розмірів алокатора мають часткове (partial) покриття в інтерпретаторі та нативному виконанні в межах core-tests/mem/*."
 locale: "uk"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/uk/docs/stdlib/mem"
 ---
 

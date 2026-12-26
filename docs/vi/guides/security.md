@@ -4,7 +4,7 @@ title: Bảo mật
 description: Xây dựng chương trình Verum an toàn — và những điều cần lưu ý.
 locale: "vi"
 canonicalId: "guides/security"
-canonicalSha256: "432391b2a3dc8a4f"
+canonicalSha256: "5c70bb8f32515d46"
 slug: "/vi/docs/guides/security"
 ---
 
@@ -45,8 +45,9 @@ nguyên thủy và được cập nhật khi các khiếm khuyết được đó
 | Đọc bộ nhớ chưa khởi tạo | `MaybeUninit<T>` + kiểm tra thoát |
 | Nhầm lẫn kiểu | Kiểu định danh (nominal types); chuyển đổi tường minh |
 | Tranh chấp dữ liệu (data race) | `Send` / `Sync` cưỡng chế an toàn luồng tại thời điểm biên dịch |
-| Tiêm SQL/HTML/shell | Literal gắn thẻ (`sql#`, `html#`, `sh#`) tự động thoát ký tự đặc biệt |
-| Sai lệch giải tuần tự hóa | `@derive(Deserialize)` định kiểu đi kèm tinh chỉnh |
+| Tiêm lệnh shell | `sh#"..."` tự động thoát các đối số nội suy; `Command.new(...).arg(...)` tránh phân tích cú pháp qua shell |
+| Tiêm SQL / HTML | Các API truy vấn tham số hóa (`core.database`) và bộ mã hóa HTML tường minh (chỉ `json#` và `sh#` thực hiện kiểm tra tại thời điểm phân tích cú pháp trên quy trình CLI mặc định) |
+| Sai lệch giải tuần tự hóa | Triển khai `Deserialize` tường minh kết hợp với kiểu tinh chỉnh |
 | Dữ liệu người dùng chưa xác thực | Kiểu tinh chỉnh buộc xác thực ngay tại ranh giới |
 
 ## Những gì vẫn đòi hỏi kỷ luật lập trình {#what-still-requires-discipline}
@@ -76,13 +77,37 @@ nguyên thủy và được cập nhật khi các khiếm khuyết được đó
 
 ### Đầu vào {#inputs}
 
-- Mọi đầu vào từ bên ngoài được phân tích qua `Deserialize` định kiểu kèm tinh chỉnh
-  hoặc, với cấu trúc tùy ý, qua `Data` + xác thực tường minh.
-- Biểu thức chính quy ở dạng gắn thẻ (`rx#"..."`) — được kiểm tra tại thời điểm biên dịch.
-- SQL ở dạng gắn thẻ (`sql#"..."`) — an toàn trước lỗi tiêm SQL.
-- Lệnh shell thông qua `Command.new(...).arg(...)` — không bao giờ nối
-  chuỗi thủ công.
-- Đầu ra HTML thông qua `html#"""..."""` — tự động thoát ký tự theo mặc định.
+- Mọi đầu vào từ bên ngoài được phân tích qua các triển khai `Deserialize` định
+  kiểu kèm kiểu tinh chỉnh hoặc, với cấu trúc JSON tùy ý, qua `Data` + xác
+  thực tường minh.
+- Xác thực biểu thức chính quy một cách tường minh qua `core.text.regex`
+  (quy trình CLI mặc định không tự động chạy kiểm tra hợp lệ `rx#`).
+- Dùng truy vấn tham số hóa thông qua `core.database` thay vì nội suy văn bản
+  chưa đáng tin cậy vào chuỗi SQL.
+- Chạy lệnh shell thông qua `Command.new(...).arg(...)` hoặc literal gắn thẻ
+  `sh#"..."` (tự động thoát các giá trị nội suy) — không bao giờ nối chuỗi
+  thủ công.
+- Thoát ký tự đặc biệt một cách tường minh cho văn bản chưa đáng tin cậy trước
+  khi kết xuất HTML.
+
+### Ví dụ kiểm tra thời gian hằng và xóa sạch bí mật {#constant-time-and-zeroize-example}
+
+```verum
+mount core.subtle.constant_time.constant_time_eq;
+mount core.subtle.zeroize.secure_zero;
+
+fn verify_mac(expected: &[Byte], candidate: &[Byte]) -> Bool {
+    constant_time_eq(expected, candidate)
+}
+
+fn main() {
+    let mut key_material: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    let probe: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    assert(verify_mac(&key_material[..], &probe[..]));
+    secure_zero(&mut key_material[..]);
+    assert_eq(key_material[0], 0_u8);
+}
+```
 
 ### Xác thực / phân quyền {#authentication-authorisation}
 

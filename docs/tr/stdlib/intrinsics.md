@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "intrinsics — Yerleşik işlevler"
 description: "Derleyici yerleşik işlevleri — aritmetik, bit düzeyi, kayan nokta, bellek, atomik, tensör, GPU, çalışma zamanı ve alt düzey donanım işlemleri."
 status: partial
+status_detail: "Yorumlayıcı ve yerel uyumluluk kapsamı arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor ve gpu yerleşik işlevlerine uzanır; alt modül başına belgelenen Katman-1 AOT boşlukları INVENTORY.md içinde izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "27253e9fc5e98698"
+canonicalSha256: "bcb83fe23f436972"
 slug: "/tr/docs/stdlib/intrinsics"
 ---
 

@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: "V-LLSI 커널 부트스트랩 — 직접 시스템 호출(syscall), I/O 엔진, 플랫폼 추상화."
 status: partial
+status_detail: "플랫폼 시스템 콜 바인딩, OS 시간/프로세스/메모리 브리지 및 V-LLSI 추상화는 Linux, macOS 및 Windows 전반에서 부분적인 인터프리터 및 네이티브 커버리지를 보유하며, 임베디드 및 no-runtime 모듈은 빌드 게이트로 구분되어 별도로 테스트됩니다."
 locale: "ko"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/ko/docs/stdlib/sys"
 ---
 

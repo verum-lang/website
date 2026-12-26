@@ -3,9 +3,10 @@ sidebar_position: 2
 title: "time（时间）"
 description: "Duration、Instant、SystemTime、RFC 3339、cron、时长解析与儒略日 —— 单调时间与挂钟时间。"
 status: partial
+status_detail: "解释器一致性测试已通过 duration_parse、system_time、rfc3339 与 cron（stable）；duration 与 julian 具有 partial 覆盖率；instant、stopwatch 与 mod 在 INVENTORY.md 中具有 unverified 测试套件。"
 locale: "zh"
 canonicalId: "stdlib/time"
-canonicalSha256: "3fc8759742d05553"
+canonicalSha256: "e9786ff9651667bc"
 slug: "/zh/docs/stdlib/time"
 ---
 
@@ -43,7 +44,7 @@ slug: "/zh/docs/stdlib/time"
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) —— 基于记录类型的构造器/访问器、有符号分解、负数 `Debug` 输出以及 `Int.MIN × -1` 乘法保护均已有回归测试覆盖。记录排序与测试流水线 `d / Int` 仍为已记录的限制。更广泛的原生后端重新验证尚待完成。 |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) —— 在解释器下通过，覆盖人类可读与 ISO 8601 时长解析及结构化错误路径；更广泛的 AOT 对等验证仍在跟进中。 |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) —— `Instant.now` 与 `Time.monotonic` 使用 `core.intrinsics.runtime.time.monotonic_nanos`。有符号算术与记录往返已有针对性对照测试；记录排序仍被锁定。该时钟是进程相对的，因此减法对照测试必须从非零起点开始。 |
-| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) —— 基于 `monotonic_nanos` 与 `Duration` 的跨平台 `Stopwatch`，覆盖 `new`、`started`、`stopped`、`start`、`stop`、`reset`、`restart`、`elapsed`、`lap` 与 `is_running`。 |
+| `stopwatch.vr` | **unverified** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) —— 基于 `monotonic_nanos` 与 `Duration` 的跨平台 `Stopwatch`，覆盖 `new`、`started`、`stopped`、`start`、`stop`、`reset`、`restart`、`elapsed`、`lap` 与 `is_running`。 |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) —— 带进位规范化且保持 `nanos ∈ [0, 1e9)` 的有符号 `checked_add`/`checked_sub`、以 `Maybe.None` 表示 `Int64` 溢出而纪元前时间戳依然有效的有符号时间线语义（与 `from_timestamp(-100)` 一致），以及 `from_timestamp_millis` 中对负输入的向下取整规范化。记录排序仍为已知限制。 |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) —— 解释器覆盖范围包括 UTC 与带偏移量格式化、1970 年之前的欧几里得天数拆分以及往返解析。 |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) —— 解释器覆盖范围包括 `decompose` 的向下取整语义以及纪元前时间点的分钟对齐。 |
@@ -279,14 +280,22 @@ Time.sleep_ms(ms)                       Time.sleep_secs(secs)
 
 ## 底层内建原语 {#low-level-intrinsics}
 
-```verum
-monotonic_nanos() -> UInt64              // CLOCK_MONOTONIC / 等价实现
-realtime_nanos() -> UInt64               // CLOCK_REALTIME / 等价实现
-realtime_secs() -> Int64
-sleep_ms(ms)                             sleep_ns(ns)
-```
+这些 `@requires_runtime` 内建原语位于 `core.intrinsics.runtime.time`（未从 `core.time` 重导出），用于支撑上层的 `Instant`、`SystemTime`、`Stopwatch` 与 `Time` API：
 
-这些是支撑高层 API 的 `@requires_runtime` 内建原语。
+```verum
+mount core.intrinsics.runtime.time.{
+    monotonic_nanos,
+    realtime_nanos,
+    realtime_secs,
+    sleep_ms,
+    sleep_ns,
+};
+
+// monotonic_nanos() -> UInt64           // CLOCK_MONOTONIC / 等价实现
+// realtime_nanos() -> UInt64            // CLOCK_REALTIME / 等价实现
+// realtime_secs() -> Int64
+// sleep_ms(ms: UInt64) / sleep_ns(ns: UInt64)
+```
 
 ---
 
@@ -443,7 +452,6 @@ public fn julian_from_mjd(mjd: Float64) -> Float64;
 | 模块 | 当前限制 | 备注 |
 |---|---|---|
 | `cron.vr` | 不支持 vixie-cron 扩展语法（`@hourly`/`W`/`L`/`#n`）。 | 仅解析标准 5 字段 POSIX crontab 表达式。 |
-| `rfc3339.vr` | 空小数部分、超过 10 位的小数截断及越界偏移量的边界检查仍为部分支持。 | 需要严格拒绝时请在边界处校验不可信输入。 |
 
 ## 另见 {#see-also}
 

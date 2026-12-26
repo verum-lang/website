@@ -3,9 +3,10 @@ sidebar_position: 1
 title: base
 description: "Verum 预导入模块（prelude）—— Maybe、Result、Iterator、运算符协议、panic、env 与内部可变性单元。"
 status: partial
+status_detail: "解释器一致性测试套件已通过 core.base 各子模块（其中 INVENTORY.md 将 base/env 与 base/coercion 标记为 complete，核心类型标记为 partial）；原生 AOT 对等性以及剩余的 iterator/data/display 边界情况仍在各子模块中跟进。"
 locale: "zh"
 canonicalId: "stdlib/base"
-canonicalSha256: "cf3fd74f5a934442"
+canonicalSha256: "9985c703f909208d"
 slug: "/zh/docs/stdlib/base"
 ---
 

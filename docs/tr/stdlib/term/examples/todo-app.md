@@ -4,10 +4,10 @@ title: TODO uygulaması
 description: "Girdi, liste, klavye gezintisi, async kalıcılık — eksiksiz bir TODO uygulaması."
 locale: "tr"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "5dc68c48530e1f25"
+canonicalSha256: "d0e9b4d24faa5dec"
 slug: "/tr/docs/stdlib/term/examples/todo-app"
 status: unverified
-status_detail: "core.term widget'ları ile asenkron komutları birleştiren adım adım örnek; Layer 5 ve Layer 6 uyumluluk paketleri INVENTORY.md'de doğrulanmamış durumdadır."
+status_detail: "core.term widget'ları ile asenkron komutları birleştiren adım adım örnek; core-tests/term/app/command stable durumdadır, Layer 5 bileşen ve Layer 6 olay döngüsü paketleri ise INVENTORY.md'de doğrulanmamış durumdadır."
 ---
 
 # TODO uygulaması {#todo-app}

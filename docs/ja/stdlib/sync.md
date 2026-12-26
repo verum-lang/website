@@ -13,7 +13,7 @@ status_defects:
     summary: "ネイティブコンパイルがジェネリック初期化子を介した呼び出しを拒否する場合があります。格納されたレコードへの参照を転送するラッパーでは、呼び出し元がフィールドを読み取る際に失敗することがあります。"
 locale: "ja"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a9750d3da3f9521e"
+canonicalSha256: "565690a8eed93ea3"
 slug: "/ja/docs/stdlib/sync"
 ---
 
@@ -341,7 +341,7 @@ latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
 ```
 
-`wait_for_zero_timeout` はミューテックスの下で述語をループし、各反復で絶対単調デッドラインに対する残余時間 `remaining_ns` を再計算します。スプリアスウェイクアップではタイムアウトを報告するのではなく、述語を再チェックする必要があります。詳細は `core/sync/barrier.vr::CountDownLatch.wait_for_zero_timeout` を参照してください。
+`wait_for_zero_timeout` はミューテックスの下で述語をループし、各反復で絶対単調デッドラインに対する残余時間 `remaining_ns` を再計算します。スプリアスウェイクアップではタイムアウトを報告するのではなく、述語を再チェックする必要があります。詳細は `core/sync/barrier.vr` の `CountDownLatch.wait_for_zero_timeout` を参照してください。
 
 ---
 

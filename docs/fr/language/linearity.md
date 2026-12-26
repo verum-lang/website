@@ -4,7 +4,7 @@ title: Types linéaires et affines
 description: Ressources consommées exactement une fois ou au plus une fois au niveau du système de types, appliquées à la compilation sans aucun coût à l’exécution.
 locale: "fr"
 canonicalId: "language/linearity"
-canonicalSha256: "e9465ba4cb3c9217"
+canonicalSha256: "a943b37979380212"
 slug: "/fr/docs/language/linearity"
 ---
 
@@ -549,8 +549,10 @@ fournir la méthode.
 | Destruction native automatique | Incomplet | un modificateur de ressource ne garantit pas l’exécution du destructeur natif |
 | Flèches polymorphes en linéarité | Non pris en charge | — |
 
-Les tests de conformité se trouvent dans `vcs/specs/L1-core/linearity/`. Les vérifications
-d’usage à la compilation et le nettoyage à l’exécution sont des exigences distinctes ; satisfaire l’une
+Les tests de conformité se trouvent sous `vcs/specs/L0-critical/memory-safety/`
+(y compris `cbgr-analysis/linear_types.vr` et
+`linear_unconsumed_on_one_branch.vr`). Les vérifications d’usage à la compilation
+et le nettoyage à l’exécution sont des exigences distinctes ; satisfaire l’une
 n’établit pas l’autre.
 
 ## FAQ {#faq}

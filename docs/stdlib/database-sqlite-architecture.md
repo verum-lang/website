@@ -926,9 +926,11 @@ To pin "what does the engine actually do":
 
 If anything fails at L1..L4, the error bubbles up as `ExecError(code,
 msg)`, gets wrapped by L6 as `StmtError`, and L7 surfaces it as
-`DbError.DbStmtError(_)` (or one of the more specific variants if the
-code matches a well-known class — `DbConstraint`, `DbBusy`,
-`DbReadonly`).
+`SqliteApiDbError.DbStmtError(_)` (or one of the more specific L7 variants if
+the code matches a well-known class — `SqliteApiDbError.DbConstraint`,
+`SqliteApiDbError.DbBusy`, `SqliteApiDbError.DbReadonly`). The adapter layer in
+`core.database.sqlite.error` maps those internal L7 variants onto Spindle's
+common `DbError.Adapter` and `DbError.QueryFailed` variants.
 
 ## Testing strategy per layer
 

@@ -186,7 +186,7 @@ per-request; a `Metrics` context might be a compile-time singleton.
 
 ```verum
 fn f_req() using [A, B, C] { /* ... */ }           // required contexts
-fn f_neg() using [A, !IO] { /* ... */ }            // required A, forbidden IO
+fn f_neg() using [A, !Network] { /* ... */ }       // required A, forbidden Network
 fn f_cfg() using [A if cfg.debug] { /* ... */ }    // conditional
 fn f_tr()  using [A.readonly()] { /* ... */ }      // transformed capability
 fn f_als() using [A as primary] { /* ... */ }      // aliased
@@ -229,13 +229,17 @@ The exclusion also names a real context: `using [!Databse]` is
 read as a guarantee.
 :::
 
-This is how Verum encodes "pure" code:
+Negative contexts exclude declared runtime contexts (such as `Network` or `Database`); they are **not** a substitute for compile-time purity. Mark side-effect-free functions with `pure fn` (a compile-time computational property), and use negative context groups to forbid specific injected runtime dependencies:
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+using NoExternalIO = [!Network, !Database];
 
-fn sum(xs: &List<Int>) -> Int using Pure {
+pure fn sum(xs: &List<Int>) -> Int {
     xs.iter().sum()
+}
+
+fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
+    f"total={sum(xs)}"
 }
 ```
 

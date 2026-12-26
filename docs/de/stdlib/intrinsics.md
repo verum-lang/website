@@ -3,9 +3,10 @@ sidebar_position: 5
 title: intrinsics
 description: "Compiler-Intrinsics — Arithmetik, Bitoperationen, Gleitkomma, Speicher, atomare Operationen, Tensoren, GPU, Laufzeit und Low-Level-Hardwareoperationen."
 status: partial
+status_detail: "Interpreter- und native Konformitätsabdeckung umfasst arithmetic-, bitwise-, conversion-, float-, memory-, atomic-, control-, type_info-, simd-, tensor- und gpu-Intrinsics, mit dokumentierten Tier-1-AOT-Lücken pro Submodul in INVENTORY.md."
 locale: "de"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "27253e9fc5e98698"
+canonicalSha256: "bcb83fe23f436972"
 slug: "/de/docs/stdlib/intrinsics"
 ---
 

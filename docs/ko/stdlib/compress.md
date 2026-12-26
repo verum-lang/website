@@ -1,10 +1,11 @@
 ---
 title: "core.compress — 압축 코덱"
 description: "상한이 지정된 디코딩, 압축 폭탄 방어 및 런타임 알고리즘 디스패치를 갖춘 순수 Verum Gzip, 원시 DEFLATE, zlib, Brotli, Zstd(사전 포함) 및 LZ4 코덱입니다."
-status: regression-only
+status: partial
+status_detail: "mod_gzip, mod_lz4, mod_brotli 및 mod_zstd에 대한 인터프리터 적합성 테스트가 통과(stable)했으며, core-tests/compress/mod에서 최상위 Algorithm 및 CompressError 디스패치 표면을 포괄합니다(regression-only). 전체 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/compress"
-canonicalSha256: "1b97a9dd87e413c7"
+canonicalSha256: "6078448ab7bcf297"
 slug: "/ko/docs/stdlib/compress"
 ---
 

@@ -4,7 +4,7 @@ title: 安全性
 description: 建構安全的 Verum 程式——以及需要注意的事項。
 locale: "zh-tw"
 canonicalId: "guides/security"
-canonicalSha256: "432391b2a3dc8a4f"
+canonicalSha256: "5c70bb8f32515d46"
 slug: "/zh-tw/docs/guides/security"
 ---
 
@@ -40,8 +40,9 @@ Verum 的型別系統與驗證管線從根本上消除了整類安全漏洞。�
 | 讀取未初始化記憶體 | `MaybeUninit<T>` + 逃逸檢查 |
 | 型別混淆 | 具名型別（nominal types）；必須顯式轉型 |
 | 資料競爭（Data race） | `Send` / `Sync` 於編譯期強制執行緒安全性 |
-| SQL/HTML/shell 注入攻擊 | 標籤字面值（`sql#`、`html#`、`sh#`）自動跳脫 |
-| 反序列化不匹配 | 搭配精化型別的強型別 `@derive(Deserialize)` |
+| Shell 指令注入攻擊 | `sh#"..."` 自動跳脫插值引數；`Command.new(...).arg(...)` 避開 Shell 剖析 |
+| SQL / HTML 注入攻擊 | 參數化查詢 API（`core.database`）與顯式 HTML 編碼器（預設 CLI 管線僅針對 `json#` 與 `sh#` 執行剖析期檢查） |
+| 反序列化不匹配 | 顯式 `Deserialize` 實作搭配精化型別 |
 | 未經驗證的使用者輸入 | 精化型別強制於邊界處進行驗證 |
 
 ## 仍需工程紀律把關的領域 {#what-still-requires-discipline}
@@ -59,11 +60,30 @@ Verum 的型別系統與驗證管線從根本上消除了整類安全漏洞。�
 
 ### 輸入 {#inputs}
 
-- 所有外部輸入皆應透過搭配精化型別的強型別 `Deserialize` 進行剖析，或針對任意結構使用 `Data` 搭配顯式驗證。
-- 以標籤形式撰寫正規表示式（`rx#"..."`）——於編譯期檢查語法。
-- 以標籤形式撰寫 SQL（`sql#"..."`）——防範注入攻擊。
-- 透過 `Command.new(...).arg(...)` 執行 Shell 指令——絕不進行字串串接。
-- 透過 `html#"""..."""` 輸出 HTML——預設自動跳脫。
+- 所有外部輸入皆應透過顯式 `Deserialize` 實作搭配精化型別進行剖析，或針對任意 JSON 結構使用 `Data` 搭配顯式驗證。
+- 透過 `core.text.regex` 顯式驗證正規表示式（預設 CLI 管線不會自動執行 `rx#` 驗證）。
+- 透過 `core.database` 使用參數化查詢，而非將未受信任的文字內插至 SQL 字串中。
+- 透過 `Command.new(...).arg(...)` 或 `sh#"..."` 標籤字面值（會自動跳脫內插值）執行 Shell 指令——絕不進行字串串接。
+- 在渲染 HTML 前顯式跳脫未受信任的文字。
+
+### 常數時間檢查與機密清除範例 {#constant-time-and-zeroize-example}
+
+```verum
+mount core.subtle.constant_time.constant_time_eq;
+mount core.subtle.zeroize.secure_zero;
+
+fn verify_mac(expected: &[Byte], candidate: &[Byte]) -> Bool {
+    constant_time_eq(expected, candidate)
+}
+
+fn main() {
+    let mut key_material: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    let probe: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    assert(verify_mac(&key_material[..], &probe[..]));
+    secure_zero(&mut key_material[..]);
+    assert_eq(key_material[0], 0_u8);
+}
+```
 
 ### 驗證／授權 {#authentication-authorisation}
 

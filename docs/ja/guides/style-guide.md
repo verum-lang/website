@@ -4,7 +4,7 @@ title: スタイルガイド
 description: 命名、フォーマット、インポート、イディオム — 標準ライブラリが準拠する規約集。
 locale: "ja"
 canonicalId: "guides/style-guide"
-canonicalSha256: "63d809d8d859de5d"
+canonicalSha256: "dd9ca5ee77cad33e"
 slug: "/ja/docs/guides/style-guide"
 ---
 
@@ -185,7 +185,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
   ```
 
 - `core.base.Error`（文字列ベースの万能型）は、ちょっとしたスクリプトや最内層のラッパーに限って使用します。
-- エラー連鎖が適切に表示されるよう、`@derive(Debug, Display, Error)` を通じて表示実装およびエラープロトコル実装を付与します。
+- エラー連鎖が明瞭に表示されるようエラー型に対して `Display`（および有用な箇所では `Debug`）を明示的に実装し、構造的等価性と複製には `@derive(Clone, Eq)` を使用します（通常のソースパスで `W0507` を発生させる `@derive(Debug, Display, Error)` は避けてください）。
 
 ## 篩型の規約 {#refinement-conventions}
 

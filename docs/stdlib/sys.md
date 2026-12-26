@@ -3,6 +3,7 @@ sidebar_position: 3
 title: sys
 description: V-LLSI kernel bootstrap — direct syscalls, I/O engine, platform abstractions.
 status: partial
+status_detail: "Platform syscall bindings, OS time/process/memory bridges, and V-LLSI abstractions carry partial interpreter and native coverage across Linux, macOS, and Windows; embedded and no-runtime modules are build-gated and tested separately."
 ---
 
 # `core.sys` — V-LLSI kernel bootstrap

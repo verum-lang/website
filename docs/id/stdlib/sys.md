@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: Bootstrap kernel V-LLSI — syscall langsung, mesin I/O, abstraksi platform.
 status: partial
+status_detail: "Pengikatan syscall platform, jembatan waktu/proses/memori OS, dan abstraksi V-LLSI memiliki cakupan interpreter dan natif berstatus partial di Linux, macOS, serta Windows; modul tertanam dan tanpa-runtime bergerbang-build dan diuji secara terpisah."
 locale: "id"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/id/docs/stdlib/sys"
 ---
 

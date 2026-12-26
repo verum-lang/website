@@ -41,8 +41,9 @@ measurement and is updated as the defects close.
 | Uninitialised-memory read | `MaybeUninit<T>` + escape check |
 | Type confusion | Nominal types; explicit conversions |
 | Data races | `Send` / `Sync` enforce thread-safety at compile time |
-| SQL/HTML/shell injection | Tagged literals (`sql#`, `html#`, `sh#`) auto-escape |
-| Deserialisation mismatch | Typed `@derive(Deserialize)` with refinements |
+| Shell command injection | `sh#"..."` auto-escapes interpolated arguments; `Command.new(...).arg(...)` avoids shell parsing |
+| SQL / HTML injection | Parameterized query APIs (`core.database`) and explicit HTML encoders (only `json#` and `sh#` perform parse-time checks on the default CLI pipeline) |
+| Deserialisation mismatch | Explicit `Deserialize` implementations combined with refinement types |
 | Unvalidated user input | Refinement types force validation at boundaries |
 
 ## What still requires discipline
@@ -72,13 +73,34 @@ measurement and is updated as the defects close.
 
 ### Inputs
 
-- All external inputs parsed via typed `Deserialize` with refinement
-  types or, for arbitrary shapes, `Data` + explicit validation.
-- Regex in tagged form (`rx#"..."`) — compile-time-checked.
-- SQL in tagged form (`sql#"..."`) — injection-safe.
-- Shell commands via `Command.new(...).arg(...)` — never string-
-  concatenate.
-- HTML output via `html#"""..."""` — escape-by-default.
+- All external inputs parsed via typed `Deserialize` implementations with
+  refinement types or, for arbitrary JSON shapes, `Data` + explicit validation.
+- Validate regexes explicitly via `core.text.regex` (the default CLI pipeline
+  does not run `rx#` validation automatically).
+- Use parameterized queries through `core.database` rather than interpolating
+  untrusted text into SQL strings.
+- Run shell commands via `Command.new(...).arg(...)` or `sh#"..."` tagged
+  literals (which auto-escape interpolated values) — never string-concatenate.
+- Escape untrusted text explicitly before rendering HTML.
+
+### Constant-time checks and secret erasure example {#constant-time-and-zeroize-example}
+
+```verum
+mount core.subtle.constant_time.constant_time_eq;
+mount core.subtle.zeroize.secure_zero;
+
+fn verify_mac(expected: &[Byte], candidate: &[Byte]) -> Bool {
+    constant_time_eq(expected, candidate)
+}
+
+fn main() {
+    let mut key_material: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    let probe: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    assert(verify_mac(&key_material[..], &probe[..]));
+    secure_zero(&mut key_material[..]);
+    assert_eq(key_material[0], 0_u8);
+}
+```
 
 ### Authentication / authorisation
 

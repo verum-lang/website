@@ -195,10 +195,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 The receiver parameter uses the dedicated forms:
 
 ```verum
-fn method(&self) { ... }          // immutable borrow
-fn mutate(&mut self) { ... }      // mutable borrow
-fn consume(self) { ... }          // by value
-fn checked(&checked self) { ... } // proven-safe borrow
+fn method(&self) { ... }               // immutable borrow
+fn mutate(&mut self) { ... }           // mutable borrow
+fn consume(self) { ... }               // by value
+fn read_checked(&checked self) { ... } // proven-safe borrow
 ```
 
 

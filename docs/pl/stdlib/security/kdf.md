@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF i PBKDF2 znajdują się w Pierścieniu 1.5 (prymitywy bajtowe); Argon2id znajduje się w Pierścieniu 5 (domena). Wszystkie trzy są implementacjami w czystym Verum, których zestawy testów w core-tests/security/kdf/* pozostają niezweryfikowane w inwentarzu zgodności."
 locale: "pl"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/pl/docs/stdlib/security/kdf"
 ---
 
@@ -293,7 +293,7 @@ bezpieczeństwa przed przyszłymi atakami, ale kosztuje około 2× przepustowoś
 
 TLS 1.3 definiuje warstwę nad HKDF-Expand ze specyficznym kodowaniem `info`:
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

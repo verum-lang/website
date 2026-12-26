@@ -13,7 +13,7 @@ status_defects:
     summary: "Kompilacja natywna może odrzucić wywołania przez generyczny inicjalizator. Opakowanie przekazujące referencję do przechowywanego rekordu może zawieść, gdy wywołujący odczytuje pole."
 locale: "pl"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a9750d3da3f9521e"
+canonicalSha256: "565690a8eed93ea3"
 slug: "/pl/docs/stdlib/sync"
 ---
 
@@ -394,7 +394,7 @@ latch.wait_for_zero_timeout(timeout_ns) -> Bool
 `wait_for_zero_timeout` zapętla się na predykacie pod muteksem,
 przeliczając `remaining_ns` względem bezwzględnego monotonicznego terminu w każdej
 iteracji. Fałszywe wybudzenia muszą ponownie sprawdzać predykat zamiast zgłaszać
-przekroczenie limitu czasu. Zobacz `core/sync/barrier.vr::CountDownLatch.wait_for_zero_timeout`.
+przekroczenie limitu czasu. Zobacz `CountDownLatch.wait_for_zero_timeout` w `core/sync/barrier.vr`.
 
 ---
 

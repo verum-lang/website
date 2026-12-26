@@ -4,7 +4,7 @@ title: Система контекстів
 description: "Документація Verum: Система контекстів."
 locale: "uk"
 canonicalId: "language/context-system"
-canonicalSha256: "c5aa409ab416952c"
+canonicalSha256: "b5a78921a7fcae60"
 slug: "/uk/docs/language/context-system"
 ---
 
@@ -138,7 +138,7 @@ fn scoped_reads() -> Int {
 
 ```verum
 fn f_req() using [A, B, C] { /* ... */ }           // необхідні контексти
-fn f_neg() using [A, !IO] { /* ... */ }            // необхідний A, заборонений IO
+fn f_neg() using [A, !Network] { /* ... */ }       // необхідний A, заборонений Network
 fn f_cfg() using [A if cfg.debug] { /* ... */ }    // умовний
 fn f_tr()  using [A.readonly()] { /* ... */ }      // трансформоване повноваження
 fn f_als() using [A as primary] { /* ... */ }      // із псевдонімом
@@ -175,13 +175,17 @@ extended_context_item = negative_context       (* !Context          *)
 Виключення також має називати реальний контекст: `using [!Databse]` видає `error<E605>: undefined context`, а не тихо ігнорується, щоб одрук не сприймався як гарантія.
 :::
 
-Саме так Verum кодує «чистий» (pure) код:
+Негативні контексти виключають оголошені контексти часу виконання (такі як `Network` або `Database`); вони **не** є заміною чистоти під час компіляції. Позначайте функції без побічних ефектів як `pure fn` (обчислювана властивість часу компіляції), а групи негативних контекстів використовуйте для заборони конкретних впроваджених залежностей часу виконання:
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+using NoExternalIO = [!Network, !Database];
 
-fn sum(xs: &List<Int>) -> Int using Pure {
+pure fn sum(xs: &List<Int>) -> Int {
     xs.iter().sum()
+}
+
+fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
+    f"total={sum(xs)}"
 }
 ```
 

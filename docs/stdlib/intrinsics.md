@@ -3,6 +3,7 @@ sidebar_position: 5
 title: intrinsics
 description: Compiler intrinsics — arithmetic, bitwise, float, memory, atomic, tensor, GPU, runtime, and low-level hardware operations.
 status: partial
+status_detail: "Interpreter and native conformance coverage spans arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor, and gpu intrinsics, with documented per-submodule Tier-1 AOT gaps tracked in INVENTORY.md."
 ---
 
 # `core.intrinsics` — Compiler intrinsics

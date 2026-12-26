@@ -3,9 +3,10 @@ sidebar_position: 2
 title: security
 description: "Thư viện chuẩn bảo mật — các nguyên thủy mật mã, thẻ phân loại thời điểm chạy, định danh khối lượng công việc, bí mật và vùng cô lập."
 status: partial
+status_detail: "Các nguyên thủy mật mã (KDF, bộ mã hóa, AEAD, ECC, PQ, ZK), JWT, nhãn bảo mật, quyền năng, bí mật, vùng cô lập, SPIFFE và các mô-đun X.509/chuỗi cung ứng có độ bao phủ partial và regression-only trên core-tests/security/*."
 locale: "vi"
 canonicalId: "stdlib/security"
-canonicalSha256: "a8db167dc67ec1bd"
+canonicalSha256: "104f45eda5d45161"
 slug: "/vi/docs/stdlib/security"
 ---
 

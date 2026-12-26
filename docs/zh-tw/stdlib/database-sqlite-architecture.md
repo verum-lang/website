@@ -6,7 +6,7 @@ status_detail: "Ring 5（領域層）。原生 SQLite 的 L0 至 L7 層皆以純
 sidebar_position: 2
 locale: "zh-tw"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -845,9 +845,11 @@ JSON 字串讀取即可還原原始文字，包括引號、反斜線、控制字
 14. **L7** 將 `Done` 映射為 `Result.Ok(())`。
 
 若 L1..L4 之間任何環節失敗，錯誤會以 `ExecError(code, msg)` 的形式向上冒
-泡，經由 L6 包裝為 `StmtError`，最後由 L7 以 `DbError.DbStmtError(_)` 的
-形式呈現給使用者（若代碼符合已知類別，則對應至更具體的變體——
-`DbConstraint`、`DbBusy`、`DbReadonly`）。
+泡，經由 L6 包裝為 `StmtError`，最後由 L7 以 `SqliteApiDbError.DbStmtError(_)` 的
+形式呈現給使用者（若代碼符合已知類別，則對應至更具體的 L7 變體——
+`SqliteApiDbError.DbConstraint`、`SqliteApiDbError.DbBusy`、`SqliteApiDbError.DbReadonly`）。位於
+`core.database.sqlite.error` 的配接器層會將這些內部 L7 變體映射至 Spindle 的
+通用 `DbError.Adapter` 與 `DbError.QueryFailed` 變體。
 
 ## 各層測試策略 {#testing-strategy-per-layer}
 

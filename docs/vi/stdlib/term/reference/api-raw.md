@@ -4,10 +4,10 @@ title: "Tham chiếu API — terminal thô"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, bảng tạm."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "de07b8cf3759e521"
+canonicalSha256: "296e6478c3be895c"
 slug: "/vi/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "core-tests/term/raw/escape có độ bao phủ một phần dưới trình thông dịch; các bộ kiểm thử backend, capability và clipboard vẫn chưa được xác minh."
+status_detail: "core-tests/term/raw/capabilities đã complete và core-tests/term/raw/escape có độ bao phủ partial dưới trình thông dịch; các bộ kiểm thử backend và clipboard vẫn ở trạng thái unverified."
 ---
 
 # Tham chiếu API — terminal thô {#api-reference-raw-terminal}

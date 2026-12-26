@@ -2,13 +2,13 @@
 sidebar_position: 5
 title: Testing TUI apps
 description: Unit tests for `update`, snapshot tests for `view`, and integration tests with a virtual terminal.
-status: unverified
-status_detail: "Guide to testing core.term models and Buffer snapshots; Layer 3 and Layer 6 conformance suites remain unverified in INVENTORY.md."
+status: partial
+status_detail: "Guide to testing core.term models and Buffer snapshots; core-tests/term/app/command is stable and core-tests/term/app/accessibility is complete, while Layer 3 rendering and full app-loop suites remain unverified in INVENTORY.md."
 ---
 
 # Testing TUI applications
 
-Because the Elm architecture reifies all effects as `Command` values and
+Because the Elm architecture reifies side-effecting runtime actions as `Command` values and
 `view` is a pure function, Verum TUI apps are unusually amenable to
 testing. Three layers of tests cover the whole stack:
 

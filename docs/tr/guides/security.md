@@ -4,7 +4,7 @@ title: "Güvenlik"
 description: "Güvenli Verum programları oluşturma — ve dikkat edilmesi gerekenler."
 locale: "tr"
 canonicalId: "guides/security"
-canonicalSha256: "432391b2a3dc8a4f"
+canonicalSha256: "5c70bb8f32515d46"
 slug: "/tr/docs/guides/security"
 ---
 
@@ -46,8 +46,9 @@ kapandıkça güncellenir.
 | Başlatılmamış bellek okuma | `MaybeUninit<T>` + kaçış denetimi |
 | Tür karışıklığı | Adsal (nominal) türler; açık dönüşümler |
 | Veri yarışları | `Send` / `Sync` derleme zamanında iş parçacığı güvenliğini zorunlu kılar |
-| SQL/HTML/kabuk enjeksiyonu | Etiketli değişmezler (`sql#`, `html#`, `sh#`) otomatik kaçar |
-| Seri kaldırma uyumsuzluğu | İyileştirmelerle türlendirilmiş `@derive(Deserialize)` |
+| Kabuk komutu enjeksiyonu | `sh#"..."` ara değerlenmiş argümanları otomatik kaçar; `Command.new(...).arg(...)` kabuk ayrıştırmasından kaçınır |
+| SQL / HTML enjeksiyonu | Parametreli sorgu API'leri (`core.database`) ve açık HTML kodlayıcıları (varsayılan CLI hattında yalnızca `json#` ve `sh#` ayrıştırma zamanı denetimleri yapar) |
+| Seri kaldırma uyumsuzluğu | İyileştirme türleriyle birleştirilmiş açık `Deserialize` gerçeklenimleri |
 | Doğrulanmamış kullanıcı girdisi | İyileştirme türleri sınırlarda doğrulamayı zorunlu kılar |
 
 ## Hâlâ disiplin gerektirenler {#what-still-requires-discipline}
@@ -77,15 +78,36 @@ kapandıkça güncellenir.
 
 ### Girdiler {#inputs}
 
-- Tüm harici girdiler iyileştirme türleriyle türlendirilmiş `Deserialize`
-  üzerinden veya keyfi biçimler için `Data` + açık doğrulama ile
-  ayrıştırılır.
-- Düzenli ifadeler etiketli biçimde (`rx#"..."`) — derleme zamanında
-  denetlenir.
-- SQL etiketli biçimde (`sql#"..."`) — enjeksiyona karşı güvenli.
-- Kabuk komutları `Command.new(...).arg(...)` üzerinden — asla metin
-  birleştirme yapmayın.
-- HTML çıktısı `html#"""..."""` üzerinden — varsayılan olarak kaçışlı.
+- Tüm harici girdiler iyileştirme türleriyle birlikte açık `Deserialize`
+  gerçeklenimleri üzerinden veya keyfi JSON biçimleri için `Data` + açık
+  doğrulama ile ayrıştırılır.
+- Düzenli ifadeleri `core.text.regex` üzerinden açıkça doğrulayın (varsayılan
+  CLI hattı `rx#` doğrulamasını otomatik olarak çalıştırmaz).
+- Güvenilmeyen metni SQL dizgelerine eklemek yerine `core.database` üzerinden
+  parametreli sorgular kullanın.
+- Kabuk komutlarını `Command.new(...).arg(...)` veya `sh#"..."` etiketli
+  değişmezleri (ara değerlenen değerleri otomatik kaçar) üzerinden
+  çalıştırın — asla metin birleştirme yapmayın.
+- HTML işlemeden önce güvenilmeyen metni açıkça kaçışlayın.
+
+### Sabit zamanlı denetimler ve gizli veri silme örneği {#constant-time-and-zeroize-example}
+
+```verum
+mount core.subtle.constant_time.constant_time_eq;
+mount core.subtle.zeroize.secure_zero;
+
+fn verify_mac(expected: &[Byte], candidate: &[Byte]) -> Bool {
+    constant_time_eq(expected, candidate)
+}
+
+fn main() {
+    let mut key_material: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    let probe: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    assert(verify_mac(&key_material[..], &probe[..]));
+    secure_zero(&mut key_material[..]);
+    assert_eq(key_material[0], 0_u8);
+}
+```
 
 ### Kimlik doğrulama / yetkilendirme {#authentication-authorisation}
 

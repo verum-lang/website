@@ -4,7 +4,7 @@ title: Команди CLI
 description: "Документація Verum: Команди CLI."
 locale: "uk"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "220aa63b27801ba4"
+canonicalSha256: "080b5ba08a1dfb50"
 slug: "/uk/docs/reference/cli-commands"
 ---
 
@@ -248,6 +248,10 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 
 Прапорці:
 - `--check` — повернути помилку, якщо код не відформатовано (режим CI).
+- `--stdin` — зчитувати вихідний код зі стандартного вводу й виводити відформатований результат у stdout.
+- `--stdin-filename <PATH>` — ім'я файлу, що використовується в діагностиці при читанні з `--stdin`.
+- `--threads <N>` — кількість робочих потоків для форматування кількох файлів.
+- `--on-parse-error <MODE>` — поведінка, коли файл не вдається розібрати (`skip` або `error`).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -588,7 +592,7 @@ sarif / tap / gha), а також шляхи з базовою лінією чи
 - `--goal <GOAL>` — подання твердження сфокусованої цілі; передавайте через
   стандартний ввід за допомогою `--goal -` для багаторядкових цілей.
 - `--lemma <NAME:::SIGNATURE>` — лема в області видимості (можна вказувати
-  кілька разів), або `--lemmas-from <file>` для списку, розділеного символами нового рядка.
+  кілька разів).
 - `--max <MAX>` — максимальна кількість пропозицій (типово 5).
 - `--format <plain|json>`.
 

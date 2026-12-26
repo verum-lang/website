@@ -3,7 +3,7 @@ sidebar_position: 4
 title: term
 description: Seven-layer TUI framework — raw terminal I/O, ANSI events, adaptive color and styles, double-buffered rendering, constraint/flex/grid layout, 19 widgets, and Elm-architecture runtime.
 status: partial
-status_detail: "core-tests/term/raw/escape and core-tests/term/layout/constraint carry partial coverage and core-tests/term/style/color carries regression-only coverage under the interpreter; remaining event, rendering, widget, and app suites are unverified."
+status_detail: "core-tests/term/raw/capabilities and core-tests/term/app/accessibility are complete, core-tests/term/app/command is stable, core-tests/term/raw/escape and core-tests/term/layout/constraint carry partial coverage, and core-tests/term/style/color carries regression-only coverage under the interpreter; remaining event, rendering, widget, and app-loop suites are unverified."
 ---
 
 # `core.term` — Terminal / TUI Framework

@@ -4,7 +4,7 @@ title: Çalışma Zamanı Katmanları ve Profilleri
 description: "Yürütme kipleri (yorumlayıcı ve AOT), CBGR güvenlik katmanları ve standart kütüphanenin düzenlendiği altı çalışma zamanı profili — her eksende nelerin gerçeklendiği belirtilerek."
 locale: "tr"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "3a6db56e33902c4a"
+canonicalSha256: "fb15b98b6b60910a"
 slug: "/tr/docs/architecture/runtime-tiers"
 ---
 
@@ -215,9 +215,9 @@ sunmaz. `TargetConfig::matches`; `target_os`, `target_arch`, `target_family`,
 `feature` anahtarlarını değerlendirir ve diğer tüm anahtarları yalnızca
 `CompilerOptions::with_cfg_custom` üzerinden doldurulan bir `custom`
 haritasına devreder. `verum_cli` içinde `--cfg` bayrağı yoktur ve
-`verum.toml` içindeki `[build]` bölümünün `runtime` alanı yoktur (alanları
-`target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic` ve
-`subsystem` şeklindedir).
+`Verum.toml` içindeki `[build]` bölümünün `runtime` alanı yoktur (alanları
+`target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`,
+`windows_subsystem` ve `strict_codegen` şeklindedir).
 
 Standart kütüphane ön derlemesi sırasında `verum_compiler::module_utils`
 içindeki `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]`, bu iki profil

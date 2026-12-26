@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "220aa63b27801ba4"
+canonicalSha256: "080b5ba08a1dfb50"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -243,6 +243,10 @@ Baselines:
 
 Flags:
 - `--check` — Fehler, wenn unformatiert (CI-Modus).
+- `--stdin` — liest Quelltext von der Standardeingabe und gibt die formatierte Ausgabe auf stdout aus.
+- `--stdin-filename <PATH>` — Dateiname für Diagnosen beim Lesen von `--stdin`.
+- `--threads <N>` — Anzahl der Worker-Threads für die Formatierung mehrerer Dateien.
+- `--on-parse-error <MODE>` — Verhalten, wenn eine Datei nicht geparst werden kann (skip oder error).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -581,8 +585,7 @@ Flags:
   und Verlaufszuordnung).
 - `--goal <GOAL>` — Aussagendarstellung des fokussierten Ziels; über `stdin`
   mit `--goal -` für mehrzeilige Ziele übergeben.
-- `--lemma <NAME:::SIGNATURE>` — ein im Gültigkeitsbereich befindliches Lemma (wiederholbar), oder
-  `--lemmas-from <file>` für eine zeilengetrennte Liste.
+- `--lemma <NAME:::SIGNATURE>` — ein im Gültigkeitsbereich befindliches Lemma (wiederholbar).
 - `--max <MAX>` — maximale Anzahl an Vorschlägen (Standard 5).
 - `--format <plain|json>`.
 

@@ -4,15 +4,15 @@ title: TUI uygulamalarını test etme
 description: "`update` için birim testleri, `view` için anlık görüntü testleri ve sanal terminal ile entegrasyon testleri."
 locale: "tr"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "a4d9d1a7eba5d18f"
+canonicalSha256: "61d550f39f88fbd9"
 slug: "/tr/docs/stdlib/term/guides/testing-tui"
-status: unverified
-status_detail: "core.term modellerini ve Buffer anlık görüntülerini test etme kılavuzu; Layer 3 ve Layer 6 uyumluluk paketleri INVENTORY.md'de doğrulanmamış durumdadır."
+status: partial
+status_detail: "core.term modellerini ve Buffer anlık görüntülerini test etme kılavuzu; core-tests/term/app/command stable ve core-tests/term/app/accessibility complete durumdadır, Layer 3 işleme ve tam uygulama döngüsü paketleri ise INVENTORY.md'de doğrulanmamış durumdadır."
 ---
 
 # TUI uygulamalarını test etme {#testing-tui-applications}
 
-Elm mimarisi tüm yan etkileri `Command` değerleri olarak somutlaştırdığı ve
+Elm mimarisi yan etkili çalışma zamanı eylemlerini `Command` değerleri olarak somutlaştırdığı ve
 `view` saf bir işlev olduğu için Verum TUI uygulamaları test edilmeye
 olağanüstü derecede uygundur. Üç test katmanı tüm yığını kapsar:
 

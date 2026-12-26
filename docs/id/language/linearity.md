@@ -4,7 +4,7 @@ title: "Tipe Linear & Afine"
 description: "Sumber daya tepat-satu-kali dan paling-banyak-satu-kali pada tingkat tipe, ditegakkan pada waktu kompilasi tanpa biaya waktu-jalan."
 locale: "id"
 canonicalId: "language/linearity"
-canonicalSha256: "e9465ba4cb3c9217"
+canonicalSha256: "a943b37979380212"
 slug: "/id/docs/language/linearity"
 ---
 
@@ -560,8 +560,10 @@ menyediakan metodenya.
 | Penghancuran asli otomatis | Belum lengkap | pengubah sumber daya bukan jaminan eksekusi destruktor asli |
 | Panah polimorfik-linearitas | Tidak didukung | — |
 
-Perlengkapan (*fixtures*) kesesuaian berada di `vcs/specs/L1-core/linearity/`. Pemeriksaan
-penggunaan waktu-kompilasi dan pembersihan waktu-jalan adalah persyaratan terpisah; lolos satu hal tidak
+Perlengkapan (*fixtures*) kesesuaian berada di bawah `vcs/specs/L0-critical/memory-safety/`
+(termasuk `cbgr-analysis/linear_types.vr` dan
+`linear_unconsumed_on_one_branch.vr`). Pemeriksaan penggunaan waktu-kompilasi dan
+pembersihan waktu-jalan adalah persyaratan terpisah; lolos satu hal tidak
 menetapkan hal lainnya.
 
 ## Tanya Jawab {#faq}

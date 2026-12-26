@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: Tham chiếu thế hệ dựa trên quyền năng (CBGR) — Heap, Shared, bộ cấp phát, thao tác thô.
 status: partial
+status_detail: "Bố cục ThinRef/FatRef của CBGR, mặt nạ quyền năng, arena theo thế hệ, con trỏ nguy hại (hazard pointer), thu hồi theo kỷ nguyên và các lớp kích thước bộ cấp phát có độ bao phủ một phần trên trình thông dịch và native trên core-tests/mem/*."
 locale: "vi"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/vi/docs/stdlib/mem"
 ---
 

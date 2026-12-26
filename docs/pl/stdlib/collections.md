@@ -3,9 +3,10 @@ sidebar_position: 2
 title: "Kolekcje"
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — wszystkie semantycznie uczciwe kolekcje."
 status: partial
+status_detail: "Zestawy testów zgodności w interpreterze obejmują List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList oraz ByteTrie; BTree, TtlCache i AliasSampler mają status regression-only, a Reservoir/Toposort/UnionFind pozostają niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9bbceb8122e8edbc"
+canonicalSha256: "f0535257643e3c23"
 slug: "/pl/docs/stdlib/collections"
 ---
 

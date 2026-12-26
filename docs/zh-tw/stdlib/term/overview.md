@@ -4,10 +4,10 @@ title: 概觀
 description: Verum TUI 框架——從原始終端機到應用程式執行期的七層架構。
 locale: "zh-tw"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "2620ea13b314ab1e"
+canonicalSha256: "698e4cf80d340f98"
 slug: "/zh-tw/docs/stdlib/term/overview"
 status: partial
-status_detail: "在直譯器下，core-tests/term/raw/escape 與 core-tests/term/layout/constraint 具部分涵蓋率，core-tests/term/style/color 僅具迴歸測試涵蓋率；其餘 TUI 子模組尚未驗證。"
+status_detail: "core-tests/term/raw/capabilities 與 core-tests/term/app/accessibility 為 complete，core-tests/term/app/command 為 stable，在直譯器下 core-tests/term/raw/escape 與 core-tests/term/layout/constraint 具 partial 涵蓋率，core-tests/term/style/color 僅具 regression-only 涵蓋率；其餘 TUI 子模組仍為 unverified。"
 ---
 
 # `core.term` — 終端機 / TUI 框架 {#core-term-terminal-tui-framework}

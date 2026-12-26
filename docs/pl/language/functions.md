@@ -4,7 +4,7 @@ title: Funkcje
 description: "Dokumentacja Verum: Funkcje."
 locale: "pl"
 canonicalId: "language/functions"
-canonicalSha256: "71f5af3ab4411e53"
+canonicalSha256: "62ce9219b1b6ccb0"
 slug: "/pl/docs/language/functions"
 ---
 
@@ -198,10 +198,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 Parametr odbiorcy używa dedykowanych form:
 
 ```verum
-fn method(&self) { ... }          // pożyczka niemutowalna
-fn mutate(&mut self) { ... }      // pożyczka mutowalna
-fn consume(self) { ... }          // przez wartość
-fn checked(&checked self) { ... } // pożyczka udowodniona jako bezpieczna
+fn method(&self) { ... }               // pożyczka niemutowalna
+fn mutate(&mut self) { ... }           // pożyczka mutowalna
+fn consume(self) { ... }               // przez wartość
+fn read_checked(&checked self) { ... } // pożyczka udowodniona jako bezpieczna
 ```
 
 

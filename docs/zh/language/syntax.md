@@ -4,7 +4,7 @@ title: "语法"
 description: "Verum 完整的词法与句法表层结构。"
 locale: "zh"
 canonicalId: "language/syntax"
-canonicalSha256: "96b8c9db9f03730f"
+canonicalSha256: "622f1f6496bd26cb"
 slug: "/zh/docs/language/syntax"
 ---
 
@@ -332,7 +332,7 @@ axiom infinity_topos_presentable<E: InfinityTopos>(e: E) -> Bool
 项可以带有前缀形式的单个或多个 `@`-属性：
 
 ```verum
-@derive(Debug, Clone, Eq)
+@derive(Clone, Eq)
 @repr(C)
 public type Point is { x: Float, y: Float };
 

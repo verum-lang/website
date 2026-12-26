@@ -4,7 +4,7 @@ title: "Синтаксис"
 description: "Полная лексическая и синтаксическая поверхность языка Verum."
 locale: "ru"
 canonicalId: "language/syntax"
-canonicalSha256: "96b8c9db9f03730f"
+canonicalSha256: "622f1f6496bd26cb"
 slug: "/ru/docs/language/syntax"
 ---
 
@@ -399,7 +399,7 @@ axiom infinity_topos_presentable<E: InfinityTopos>(e: E) -> Bool
 Перед элементами можно указывать один или несколько `@`-атрибутов:
 
 ```verum
-@derive(Debug, Clone, Eq)
+@derive(Clone, Eq)
 @repr(C)
 public type Point is { x: Float, y: Float };
 

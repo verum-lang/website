@@ -6,7 +6,7 @@ status_detail: "Кольцо 5 (domain). Нативные уровни SQLite с
 sidebar_position: 2
 locale: "ru"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/ru/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -996,9 +996,12 @@ BLOB по его индексу параметра, начиная с едини
 
 Если на уровнях L1..L4 происходит какой-либо сбой, ошибка всплывает как
 `ExecError(code, msg)`, оборачивается на L6 в `StmtError`, а L7 выводит её
-наружу как `DbError.DbStmtError(_)` (или один из более специфичных вариантов,
-если код соответствует известному классу — `DbConstraint`, `DbBusy`,
-`DbReadonly`).
+наружу как `SqliteApiDbError.DbStmtError(_)` (или один из более специфичных
+вариантов L7, если код соответствует известному классу —
+`SqliteApiDbError.DbConstraint`, `SqliteApiDbError.DbBusy`,
+`SqliteApiDbError.DbReadonly`). Слой адаптера в `core.database.sqlite.error`
+отображает эти внутренние варианты L7 на общие варианты Spindle
+`DbError.Adapter` и `DbError.QueryFailed`.
 
 ## Стратегия тестирования по уровням {#testing-strategy-per-layer}
 

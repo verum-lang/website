@@ -4,7 +4,7 @@ title: Glossário
 description: "Documentação do Verum: Glossário."
 locale: "pt-br"
 canonicalId: "reference/glossary"
-canonicalSha256: "1e9cf5bf9c7f6469"
+canonicalSha256: "7acf579ff3ccd10f"
 slug: "/pt-br/docs/reference/glossary"
 ---
 
@@ -100,7 +100,9 @@ referência. Veja **[Níveis de execução](/pt-br/docs/architecture/runtime-tie
 `dyn`).
 
 **FFI** — Foreign Function Interface (Interface de Função Estrangeira).
-Blocos `extern "C"`; apenas ABI C.
+Blocos `ffi Name { ... }` portadores de contratos e declarações `@extern(...)`
+com suporte às convenções de chamada `"C"`, `"stdcall"`, `"fastcall"`,
+`"sysv64"`, `"system"`, `"interrupt"` e `"naked"`. Veja **[Linguagem → FFI](/pt-br/docs/language/ffi)**.
 
 ## G {#g}
 

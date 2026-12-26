@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性涵蓋率依 API 與後端而異。部分非同步程式可編譯並在原生環境執行，但這並不代表每個執行器、期限、取消或資源清理路徑皆已達到同等支援。本頁所列的 LocalExecutor 呼叫順序一旦有任務需要驅動便會觸發 panic，且 block_on 亦會失敗；使用 spawn 並對控制代碼執行 await 則可正常運作——詳見 LocalExecutor 一節。"
 locale: "zh-tw"
 canonicalId: "stdlib/async"
-canonicalSha256: "51bd78da6683f3bc"
+canonicalSha256: "01ff3df53cbeff78"
 slug: "/zh-tw/docs/stdlib/async"
 ---
 
@@ -46,7 +46,7 @@ slug: "/zh-tw/docs/stdlib/async"
 | `spawn_with.vr`    | **partial**  | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — `CircuitState` 斷路器生命週期（`Closed` → `Open` → `HalfOpen` → `Closed`）與嘗試次數分類。 |
 | `executor.vr`      | **partial**（組態介面） | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 組態介面在 `--interp` 下通過：`RuntimeBuilder` 建構、其設定器與完整建構鏈、`AsyncRuntimeConfig` 預設組（`default` / `cpu_bound` / `io_bound`）及其設定器介面、建構器的批次容器，以及預設組所遵守的代數定律。即時 `block_on(future)` 來回測試則缺乏原生執行期同等支援。 |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — 單元、性質、整合與迴歸測試套件在 `--interp` 下通過，涵蓋 `size_hint` 在 empty / once / repeat 邊界的定律、輪詢迴圈耗盡後的黏著性、透過 `stream_from_fn` 由產生器驅動的終止、透過手動輪詢驅動器排空 `List`，以及複製泛型元素。對鏈式配接器（彼此套用的 `map` / `filter` / `take`）的涵蓋率仍受限於受約束的 `implement` 分派而維持為部分涵蓋。 |
-| `generator.vr`     | unverified   | — 與執行期綁定；需要執行器測試平台涵蓋 |
+| `generator.vr`     | **unverified** | [core-tests/async/generator](https://github.com/verum-lang/verum/tree/main/core-tests/async/generator) — 與執行期綁定；需要執行器測試平台涵蓋 |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`、`SleepUntil` 與 `Delay` 的建構介面、`TimerInterval` 的立即與首次滴答（tick）分割、防彈跳（debounce）與節流（throttle）狀態機來回測試、拒絕非單調遞增的時間點、跨代表性間隔的重設後取得，以及 `TimeoutError` 相等性。 |
 | `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — 阻塞式 `Interval.tick()` 的飄移補償與負週期夾限（clamp）；即時 `AsyncInterval` 串流輪詢需要作用中的執行器。 |
 | `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — `AsyncRead`、`AsyncWrite`、`AsyncBufRead`，以及擁有權 `WriteFuture<W>` 在待定、部分進展、`WriteZero` 與 I/O 錯誤下的輪詢。 |

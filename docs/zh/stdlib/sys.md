@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: V-LLSI 内核引导 — 直接系统调用、I/O 引擎与平台抽象。
 status: partial
+status_detail: "平台系统调用绑定、操作系统时间/进程/内存桥接以及 V-LLSI 抽象在 Linux、macOS 与 Windows 上具有部分（partial）解释器与原生覆盖率；嵌入式与无运行时（no-runtime）模块受构建条件限制并单独测试。"
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/zh/docs/stdlib/sys"
 ---
 

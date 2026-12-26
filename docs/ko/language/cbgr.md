@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum 문서: CBGR."
 locale: "ko"
 canonicalId: "language/cbgr"
-canonicalSha256: "ddaa91b5cbf15823"
+canonicalSha256: "7cc13f7a1ebb9248"
 slug: "/ko/docs/language/cbgr"
 ---
 
@@ -70,14 +70,33 @@ references)를 위해 런타임은 총 32바이트인 `FatRef<T>`를 사용합�
 
 ## 검사 과정 {#the-check}
 
-```
-fn deref(r: ThinRef<T>) -> &T {
-    let hdr = header_of(r.pointer);
-    if hdr.generation != r.generation {
-        panic_use_after_free();
-    }
-    unsafe { &*r.pointer }
+사용자 코드에서는 일반 `&T` 및 `&mut T` 참조가 자동으로 CBGR 검증을 수반하며,
+이스케이프 분석이 안전성을 증명하면 `&checked T`가 런타임 검사를 생략합니다:
+
+```verum
+fn read_point(p: &Int) -> Int {
+    *p
 }
+
+fn add_checked(a: &checked Int, b: &checked Int) -> Int {
+    *a + *b
+}
+
+fn main() {
+    let x = Heap.new(40);
+    let y = 2;
+    assert_eq(read_point(&*x) + add_checked(&checked y, &checked 0), 42);
+}
+```
+
+개념적으로 각 Tier 0 역참조는 세대 및 에포크 검사를 수행합니다:
+
+```text
+deref(r: ThinRef<T>) -> &T:
+    hdr = allocation_header(r.pointer)
+    if hdr.generation != r.generation || hdr.epoch != r.epoch:
+        panic("use after free / expired reference")
+    return &*r.pointer
 ```
 
 세 번의 로드, 한 번의 비교, 한 번의 조건 분기로 구성되어, Tier 0 검증을 Verum의 `< 15 ns` 설계 예산(3티어 참조 모델) 내로 충분히 유지합니다. 메커니즘 자체는 [아키텍처 → CBGR 내부 구조](/ko/docs/architecture/cbgr-internals)에 설명되어 있습니다.
@@ -111,9 +130,10 @@ Verum은 둘 다 사용합니다.
 
 세대는 32비트입니다. 나노초당 객체 하나씩 할당할 때 순환에는 약 4.3초가 걸립니다.
 오래된 참조가 여전히 가리키고 있는 상태에서 세대가 재사용되는 것을 방지하기 위해
-할당자는 **에포크(epoch)**를 사용합니다. 스레드 지역 에포크 카운터가 주기적으로
-전진하며, 에포크 경계를 넘어선 참조는 무효화됩니다. 이는 런타임이 자동으로
-처리합니다.
+할당자는 **에포크(epoch)**를 사용합니다. 32비트 세대가 순환(wrap around)할 때
+원자적 CAS가 16비트 에포크를 전진시키고 세대를 재설정하여(에포크는 주기적인
+백그라운드 클록이 아니라 순환 시점에 명시적으로 전진함), 이전 에포크가 찍힌
+참조들을 무효화합니다. 이는 런타임이 자동으로 처리합니다.
 
 ## 권한 비트 {#capability-bits}
 
@@ -167,9 +187,10 @@ Tier 0 디스패치, Tier 1 로어링 단계에서 명시적으로 거부됩니�
 
 ```bash
 $ verum analyze --escape ./src/main.vr
-function     total   tier0   tier1   tier2   promoted
-process        42       3      39       0          39/42 (92.9%)
-tight_loop      8       0       8       0           8/8  (100%)
+CBGR Escape Analysis Report
+  Functions analyzed: 12
+  Tier 1 (0ns):       47 references promoted (94.0%)
+  Tier 0 (~1.5ns):     3 references retained (6.0%)
 ```
 
 또는 `verum analyze --all`로 전체 분석 스위트를 덤프할 수 있습니다. 관용적인
@@ -184,18 +205,20 @@ VBC 인터프리터에서는 CBGR 검사가 소프트웨어로 실행됩니다. 
 
 ## 성능 수치 {#performance-numbers}
 
-최신 64비트 하드웨어에서의 대표적인 비용 프로파일(LTO 포함 릴리스 빌드):
+Tier 0 CBGR 검증에 대한 Verum의 아키텍처 설계 예산은 검사당 `< 15 ns`입니다.
+`crates/verum_cbgr/benches/production_targets.rs`의 Criterion 마이크로벤치마크는
+핫 경로 검증 루틴을 이 예산보다 훨씬 낮게 측정합니다:
 
-| 연산 | 사이클 | 나노초 |
+| 연산 | 측정치 / 목표 | 비고 |
 |---|---|---|
-| 비검사 포인터 역참조 | 2 | 0.5 |
-| `&checked T` 역참조 | 2 | 0.5 |
-| `&T` CBGR 검사 + 역참조 | 55 | 13.8 |
-| `&T` 검사 + 헤더 캐시 미스 | 220 | 55 |
-| 해제 + 세대 증가 | 80 | 20 |
+| `&checked T` / `&unsafe T` 역참조 | `0 ns` 검사 오버헤드 | 컴파일 타임 검증 또는 수동 증명; CBGR 헤더 로드 없음 |
+| `&T` 유효 CBGR 검사 | `~1.6 ns` (목표 `< 15 ns`) | 웜(warm) 헤더에서의 세대 + 에포크 검증 |
+| `&T` 무효 CBGR 검사 | `~1.2 ns` | 세대 불일치 시 빠른 경로 거부 |
+| `&T` 100회 검사 배치 | `~1.25 ns` / 검사 | 분할 상환된 웜 캐시 헤더 검증 |
 
-"캐시 미스" 행은 최악의 경우입니다 — 헤더는 객체와 캐시 라인을 공유하도록
-설계되었으므로 일반적인 접근 패턴에서는 이미 캐시에 올라와 있습니다.
+`cargo bench -p verum_cbgr --bench production_targets`로 대상 하드웨어에서
+다시 측정할 수 있습니다. 헤더는 할당 인접 위치에 배치되므로 일반적인 접근
+패턴에서는 페이로드와 같은 캐시 라인에 유지됩니다.
 
 ## 멘탈 모델 {#mental-model}
 

@@ -3,9 +3,10 @@ sidebar_position: 3
 title: "Teori birlikte çalışabilirliği"
 description: "Teori kayıt defteri, Kan uzantısı çevirisi, iniş tutarlılığı denetimi, JSON-RPC değişim protokolü, MSFS koordinatları, Nieuwenhuis-Oliveras denklik kapanışı ve çerçeveler arası Morita köprüleri."
 status: partial
+status_detail: "core-tests/theory_interop/bridges yorumlayıcı altında complete durumundadır; coord ve coord_ordinal unverified paketler taşır ve core/protocol/congruence_closure bağımsız paketleri beklemektedir."
 locale: "tr"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "9cfcb4b82efccaea"
+canonicalSha256: "989964aa629c4c97"
 slug: "/tr/docs/stdlib/theory-interop"
 ---
 
@@ -462,7 +463,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Altı JSON-RPC yöntemi ve türlendirilmiş parametre ayrıştırıcıları — `core-tests/` paketi yok |
 | `congruence_closure.vr` | **unverified** | İmza tablosu denklik kapanışı — `core-tests/` paketi yok |
 | `coord.vr` | **unverified** | Sıra sayısı cebiri, MSFS koordinatları ve hükümler — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) ve [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges), `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` ve `registered_morita_pairs()` öğelerini kapsar; `htt_to_owl2`, `owl2_to_htt` ile 1'e 1 eşlenmiş 31 tanık-parametreli ters işaretçiyle DL-karar verilebilir parça üzerinde sadıktır |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges), `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` ve `registered_morita_pairs()` öğelerini kapsar; `htt_to_owl2`, `owl2_to_htt` ile 1'e 1 eşlenmiş 31 tanık-parametreli ters işaretçiyle DL-karar verilebilir parça üzerinde sadıktır |
 
 ## Ayrıca bkz. {#see-also}
 

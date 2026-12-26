@@ -3,9 +3,10 @@ sidebar_position: 3
 title: liên thông lý thuyết
 description: "Sổ đăng ký lý thuyết, dịch mở rộng Kan, kiểm toán tính nhất quán hạ tầng, giao thức trao đổi JSON-RPC, tọa độ MSFS, bao đóng tương đẳng Nieuwenhuis-Oliveras và các cầu nối Morita liên khung."
 status: partial
+status_detail: "core-tests/theory_interop/bridges ở trạng thái complete dưới trình thông dịch; coord và coord_ordinal mang các bộ kiểm thử unverified, còn core/protocol/congruence_closure đang chờ các bộ kiểm thử độc lập."
 locale: "vi"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "9cfcb4b82efccaea"
+canonicalSha256: "989964aa629c4c97"
 slug: "/vi/docs/stdlib/theory-interop"
 ---
 
@@ -360,7 +361,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Sáu phương thức JSON-RPC và bộ phân tích tham số định kiểu — chưa có bộ kiểm thử `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Bao đóng tương đẳng bảng chữ ký — chưa có bộ kiểm thử `core-tests/` |
 | `coord.vr` | **unverified** | Đại số thứ tự, tọa độ MSFS và phán quyết — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) và [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) bao phủ `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, và `registered_morita_pairs()`; `htt_to_owl2` trung thực trên phân mảnh DL khả quyết với 31 dấu hiệu nghịch đảo tham số hóa theo nhân chứng ghép cặp 1-1 với `owl2_to_htt` |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) bao phủ `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, và `registered_morita_pairs()`; `htt_to_owl2` trung thực trên phân mảnh DL khả quyết với 31 dấu hiệu nghịch đảo tham số hóa theo nhân chứng ghép cặp 1-1 với `owl2_to_htt` |
 
 ## Xem thêm {#see-also}
 

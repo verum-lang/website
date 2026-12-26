@@ -3,9 +3,10 @@ sidebar_position: 2
 title: security
 description: "Стандартная библиотека безопасности — криптографические примитивы, теги классификации времени выполнения, идентификация рабочих нагрузок, секреты и регионы."
 status: partial
+status_detail: "Криптографические примитивы (KDF, шифры, AEAD, ECC, PQ, ZK), JWT, метки безопасности, полномочия, секреты, регионы, SPIFFE и модули X.509/цепочек поставок имеют покрытие partial и regression-only в core-tests/security/*."
 locale: "ru"
 canonicalId: "stdlib/security"
-canonicalSha256: "a8db167dc67ec1bd"
+canonicalSha256: "104f45eda5d45161"
 slug: "/ru/docs/stdlib/security"
 ---
 

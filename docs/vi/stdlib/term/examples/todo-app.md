@@ -4,10 +4,10 @@ title: Ứng dụng TODO
 description: Nhập liệu, danh sách, điều hướng bàn phím, lưu trữ bất đồng bộ — một ứng dụng TODO hoàn chỉnh.
 locale: "vi"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "5dc68c48530e1f25"
+canonicalSha256: "d0e9b4d24faa5dec"
 slug: "/vi/docs/stdlib/term/examples/todo-app"
 status: unverified
-status_detail: "Ví dụ hướng dẫn từng bước kết hợp widget và lệnh bất đồng bộ của core.term; các bộ kiểm thử tuân thủ Layer 5 và Layer 6 vẫn chưa được xác minh trong INVENTORY.md."
+status_detail: "Ví dụ hướng dẫn từng bước kết hợp widget và lệnh bất đồng bộ của core.term; core-tests/term/app/command ở mức stable trong khi các bộ kiểm thử widget Layer 5 và vòng lặp sự kiện Layer 6 vẫn ở trạng thái unverified trong INVENTORY.md."
 ---
 
 # Ứng dụng TODO {#todo-app}

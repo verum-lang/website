@@ -1,10 +1,11 @@
 ---
 title: "core.compress — Các codec nén"
 description: "Các bộ giải mã/mã hóa Gzip, DEFLATE thô, zlib, Brotli, Zstd (kèm từ điển) và LZ4 thuần Verum với giải mã có giới hạn, bảo vệ chống bom giải nén và điều phối thuật toán lúc chạy."
-status: regression-only
+status: partial
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho mod_gzip, mod_lz4, mod_brotli và mod_zstd (stable) và bao phủ bề mặt điều phối cấp cao nhất Algorithm và CompressError trong core-tests/compress/mod (regression-only); sự tương đương native AOT đầy đủ vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/compress"
-canonicalSha256: "1b97a9dd87e413c7"
+canonicalSha256: "6078448ab7bcf297"
 slug: "/vi/docs/stdlib/compress"
 ---
 

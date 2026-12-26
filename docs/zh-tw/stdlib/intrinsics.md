@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "內建函式 (intrinsics)"
 description: "編譯器內建函式 — 算術、位元運算、浮點數、記憶體、原子操作、張量、GPU、執行期與低階硬體操作。"
 status: partial
+status_detail: "直譯器與原生一致性測試涵蓋 arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor 與 gpu 內建函式，各子模組已記錄的 Tier-1 AOT 落差則於 INVENTORY.md 中追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "27253e9fc5e98698"
+canonicalSha256: "bcb83fe23f436972"
 slug: "/zh-tw/docs/stdlib/intrinsics"
 ---
 

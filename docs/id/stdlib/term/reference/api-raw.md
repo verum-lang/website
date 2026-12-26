@@ -4,10 +4,10 @@ title: "Referensi API — terminal mentah"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, papan klip."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "de07b8cf3759e521"
+canonicalSha256: "296e6478c3be895c"
 slug: "/id/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "core-tests/term/raw/escape memiliki cakupan parsial pada interpreter; suite backend, capability, dan clipboard masih belum terverifikasi."
+status_detail: "core-tests/term/raw/capabilities berstatus complete dan core-tests/term/raw/escape memiliki cakupan partial di bawah interpreter; suite backend dan clipboard masih unverified."
 ---
 
 # Referensi API — terminal mentah {#api-reference-raw-terminal}

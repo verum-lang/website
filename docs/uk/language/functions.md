@@ -4,7 +4,7 @@ title: "Функції"
 description: "Документація Verum: функції."
 locale: "uk"
 canonicalId: "language/functions"
-canonicalSha256: "71f5af3ab4411e53"
+canonicalSha256: "62ce9219b1b6ccb0"
 slug: "/uk/docs/language/functions"
 ---
 
@@ -215,10 +215,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 Параметр отримувача використовує спеціальні форми:
 
 ```verum
-fn method(&self) { ... }          // незмінне запозичення
-fn mutate(&mut self) { ... }      // змінне запозичення
-fn consume(self) { ... }          // за значенням
-fn checked(&checked self) { ... } // доведено безпечне запозичення
+fn method(&self) { ... }               // незмінне запозичення
+fn mutate(&mut self) { ... }           // змінне запозичення
+fn consume(self) { ... }               // за значенням
+fn read_checked(&checked self) { ... } // доведено безпечне запозичення
 ```
 
 

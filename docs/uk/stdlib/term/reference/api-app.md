@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Довідник API — фреймворк застосунків"
 description: "Model, Command, Subscription, run, run_async, інтерактивні запити (prompts) та маркери доступності OSC 133."
-status: unverified
-status_detail: "Model, Command, Subscription, run, run_async, інтерактивні запити та допоміжні засоби доступності OSC 133 реалізовані в core.term.app; core-tests/term/app/prompt наразі має статус unverified в INVENTORY.md."
+status: partial
+status_detail: "core-tests/term/app/accessibility має статус complete, а core-tests/term/app/command має статус stable під інтерпретатором; core-tests/term/app/prompt та повний цикл подій залишаються зі статусом unverified в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "78e4803247645bc4"
+canonicalSha256: "d46a46870f1f4ab3"
 slug: "/uk/docs/stdlib/term/reference/api-app"
 ---
 

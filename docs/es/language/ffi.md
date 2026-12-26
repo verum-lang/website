@@ -4,7 +4,7 @@ title: FFI
 description: "Documentación de Verum: FFI."
 locale: "es"
 canonicalId: "language/ffi"
-canonicalSha256: "63a4b4137cae349a"
+canonicalSha256: "054986943d1a2907"
 slug: "/es/docs/language/ffi"
 ---
 
@@ -107,7 +107,7 @@ ffi MyLib {
     ) -> Int;
 
     requires      len >= 0 && len <= 1024;
-    requires      out != null;
+    requires      !out.is_null();
     ensures       result >= 0 => bytes_written_up_to(out, result);
     memory_effects = Reads(input);
     memory_effects = Writes(out);
@@ -140,7 +140,7 @@ Componentes del contrato:
   - `ReturnValue(expr)` — la llamada devuelve un valor distinguido; si es
     igual a `expr`, se ha señalado un error. El sufijo opcional `with Errno`
     indica que `errno` contiene el código de error:
-    `ReturnValue(null) with Errno`.
+    `ReturnValue(0) with Errno` (o comprobar `result.is_null()` para retornos de puntero).
   - `Exception` — frontera de desenrollado/excepción externa en la gramática del protocolo de errores FFI (`extern "C++"` en sí no está soportado; envuelva las bibliotecas de C++ en una capa intermedia `extern "C"`).
 - **`@ownership(...)`** — declara un único modo de propiedad para la frontera:
   - `transfer_to = "caller"` — la llamada devuelve un recurso en propiedad;
@@ -162,7 +162,7 @@ Estos contratos se convierten en obligaciones SMT en cada punto de llamada.
 ```
 
 - Desreferenciar requiere `unsafe`.
-- `null` es un valor válido; `ptr.is_null()` lo comprueba.
+- Un puntero sin procesar puede ser nulo — construye uno con `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` y compruébalo con `ptr.is_null()` (Verum no tiene palabra clave `null`).
 - Sin protección CBGR — son direcciones puras.
 - **Parámetros de salida mutables en alias de punteros**: tomar
   `&mut handle as *mut Handle` sobre una variable local o parámetro mutable cuyo
@@ -352,30 +352,46 @@ ffi Sodium {
     @ownership(borrow)
 }
 
-const KEY_BYTES:    Int = 32;
-const NONCE_BYTES:  Int = 24;
-const MAC_BYTES:    Int = 16;
+const KEY_BYTES:     Int = 32;
+const NONCE_BYTES:   Int = 24;
+const MAC_BYTES:     Int = 16;
+const MAX_MSG_BYTES: Int = 1024;
 
+// Los búferes de bytes FFI DEBEN cruzar las fronteras de C como arreglos
+// empaquetados `[Byte; N]` (o subporciones `&[Byte]` / `&mut [Byte]` respaldadas
+// por almacenamiento de bytes empaquetado), nunca `List<Byte>.as_mut_ptr()`,
+// porque `List<Byte>` almacena ranuras NaN-boxed de 8 bytes en lugar de bytes
+// `uint8_t` contiguos.
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(message.len() <= MAX_MSG_BYTES);
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0_u8; NONCE_BYTES];
     unsafe {
         Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
-    out.resize(message.len() + MAC_BYTES, 0);
+    let out_len = message.len() + MAC_BYTES;
+    let mut out_buf: [Byte; MAX_MSG_BYTES + MAC_BYTES] = [0_u8; MAX_MSG_BYTES + MAC_BYTES];
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
-            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            (&mut out_buf[0..out_len]).as_mut_ptr(), message.as_ptr(), message.len(),
             (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
-    let mut framed = List.from(nonce);
-    framed.extend(out.into_iter());
+    let mut framed: List<Byte> = List.with_capacity(NONCE_BYTES + out_len);
+    let mut i = 0;
+    while i < NONCE_BYTES {
+        framed.push(nonce[i]);
+        i = i + 1;
+    }
+    let mut j = 0;
+    while j < out_len {
+        framed.push(out_buf[j]);
+        j = j + 1;
+    }
     framed
 }
 ```

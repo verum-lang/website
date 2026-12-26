@@ -4,7 +4,7 @@ title: "Kiểu tuyến tính & Affine"
 description: "Tài nguyên dùng đúng một lần và nhiều nhất một lần ở mức kiểu, được cưỡng chế tại thời điểm biên dịch với chi phí thực thi bằng không."
 locale: "vi"
 canonicalId: "language/linearity"
-canonicalSha256: "e9465ba4cb3c9217"
+canonicalSha256: "a943b37979380212"
 slug: "/vi/docs/language/linearity"
 ---
 
@@ -469,7 +469,11 @@ Các giao thức muốn cho phép kiểu tuyến tính triển khai phải khai 
 | Tự động hủy ở mã gốc | Chưa hoàn thiện | bổ từ tài nguyên không bảo đảm hàm hủy mã gốc sẽ được thực thi |
 | Mũi tên đa hình theo tính tuyến tính | Chưa hỗ trợ | — |
 
-Các bộ kiểm thử tuân thủ nằm trong `vcs/specs/L1-core/linearity/`. Kiểm tra sử dụng tại thời điểm biên dịch và dọn dẹp tại thời điểm thực thi là hai yêu cầu tách biệt; vượt qua một yêu cầu không đồng nghĩa yêu cầu còn lại đã đạt.
+Các bộ kiểm thử tuân thủ nằm trong `vcs/specs/L0-critical/memory-safety/`
+(bao gồm `cbgr-analysis/linear_types.vr` và
+`linear_unconsumed_on_one_branch.vr`). Kiểm tra sử dụng tại thời điểm biên
+dịch và dọn dẹp tại thời điểm thực thi là hai yêu cầu tách biệt; vượt qua
+một yêu cầu không đồng nghĩa yêu cầu còn lại đã đạt.
 
 ## Câu hỏi thường gặp {#faq}
 

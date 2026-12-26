@@ -4,7 +4,7 @@ title: "Hàm"
 description: "Tài liệu Verum: Hàm."
 locale: "vi"
 canonicalId: "language/functions"
-canonicalSha256: "71f5af3ab4411e53"
+canonicalSha256: "62ce9219b1b6ccb0"
 slug: "/vi/docs/language/functions"
 ---
 
@@ -209,10 +209,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 Tham số đối tượng nhận (receiver) sử dụng các dạng chuyên biệt:
 
 ```verum
-fn method(&self) { ... }          // mượn bất biến
-fn mutate(&mut self) { ... }      // mượn khả biến
-fn consume(self) { ... }          // theo giá trị
-fn checked(&checked self) { ... } // mượn đã chứng minh an toàn
+fn method(&self) { ... }               // mượn bất biến
+fn mutate(&mut self) { ... }           // mượn khả biến
+fn consume(self) { ... }               // theo giá trị
+fn read_checked(&checked self) { ... } // mượn đã chứng minh an toàn
 ```
 
 

@@ -4,7 +4,7 @@ title: Crate Haritası
 description: "Verum belgeleri: Crate Haritası."
 locale: "tr"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "7711ae75592d62ee"
+canonicalSha256: "8614fb3271c51989"
 slug: "/tr/docs/architecture/crate-map"
 ---
 
@@ -71,7 +71,7 @@ derleme bağımlılığı sırasını yansıtır.
 | `verum_lsp`         | Language Server Protocol gerçeklenimi (LSP 3.17): tamamlama, tanılamalar, üzerine gelme bilgisi, kod eylemleri, anlamsal simgeler, iyileştirme doğrulaması, kapsayıcılık ipuçları, CBGR ipuçları, satır içi değerler, tür hiyerarşisi, çalışma alanı dizini, betik kipi ayrıştırması. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Debug Adapter Protocol sunucusu. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Verum Studio konağı, proje analizi, incelenmiş ajan işlemleri, süreç dışı kaynak kanıtı tümleştirmesi ve tarayıcı çalışma alanı kullanıcı arayüzü. | `src/`, `ui/` |
-| `verum_cli`         | Komut satırı ön ucu (`verum` ikili dosyası). Tüm alt komutları barındırır: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
+| `verum_cli`         | Komut satırı ön ucu (`verum` ikili dosyası). Tüm alt komutları barındırır: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `analyze`, `audit`, `cache`, `cog-registry`, `doc`, `doctor`, `explain`, `init`, `llm-tactic`, `package` (`publish`/`search`), `proof-draft`, `proof-repair`, `proof-repl`, `stdlib`, `verify`, `watch`, … | `main.rs`, `commands/` |
 | `verum_integration_tests` | Çalışma alanı genelinde uçtan uca tümleştirme paketi. | `lib.rs` |
 | `verum_test_support` | Test paketlerinin üzerine kurulduğu paylaşılan yardımcılar; böylece düzenekler (fixtures) ve zamanlama donanımları crate başına değil tek bir kez yazılır. | `lib.rs` |
 

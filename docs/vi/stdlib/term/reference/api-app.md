@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Tham chiếu API — khung làm việc ứng dụng"
 description: "Model, Command, Subscription, run, run_async, lời nhắc tương tác và các điểm đánh dấu trợ năng OSC 133."
-status: unverified
-status_detail: "Model, Command, Subscription, run, run_async, lời nhắc và các hàm trợ giúp trợ năng OSC 133 được cài đặt trong core.term.app; core-tests/term/app/prompt hiện chưa được xác minh trong INVENTORY.md."
+status: partial
+status_detail: "core-tests/term/app/accessibility đã complete và core-tests/term/app/command ở mức stable dưới trình thông dịch; core-tests/term/app/prompt và vòng lặp sự kiện đầy đủ vẫn ở trạng thái unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "78e4803247645bc4"
+canonicalSha256: "d46a46870f1f4ab3"
 slug: "/vi/docs/stdlib/term/reference/api-app"
 ---
 

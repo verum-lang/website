@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "220aa63b27801ba4"
+canonicalSha256: "080b5ba08a1dfb50"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -195,6 +195,10 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 
 标志：
 - `--check` — 若存在未格式化的文件则报错（CI 模式）。
+- `--stdin` — 从标准输入读取源码并将格式化后的输出写入标准输出。
+- `--stdin-filename <PATH>` — 从 `--stdin` 读取时用于诊断信息的文件名。
+- `--threads <N>` — 多文件格式化的工作线程数。
+- `--on-parse-error <MODE>` — 文件解析失败时的行为（跳过或报错）。
 - `--verbose`。
 
 ### `verum lint` {#verum-lint}
@@ -401,7 +405,7 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 标志：
 - `--theorem <THEOREM>` — 定理名称（用于诊断标注和历史归因）。
 - `--goal <GOAL>` — 聚焦目标的命题文本表示；对于多行目标，可使用 `--goal -` 通过标准输入传入。
-- `--lemma <NAME:::SIGNATURE>` — 作用域内的引理（可重复），或使用 `--lemmas-from <file>` 指定换行分隔的引理列表。
+- `--lemma <NAME:::SIGNATURE>` — 作用域内的引理（可重复）。
 - `--max <MAX>` — 最大建议条数（默认 5）。
 - `--format <plain|json>`。
 

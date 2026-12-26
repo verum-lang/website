@@ -19,7 +19,7 @@ status_defects:
     summary: "Pomiar czasu upływającego podczas uśpienia jest w interpreterze zawodny. Zamiast tego odczytuj zegar bezpośrednio po obu stronach."
 locale: "pl"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c0ed3ea13ff58b06"
+canonicalSha256: "ea4f787d96622cda"
 slug: "/pl/docs/stdlib/runtime"
 ---
 
@@ -57,7 +57,7 @@ dostarczają bazowe prymitywy wątków systemu operacyjnego i puli workerów dla
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — reeksporty slotów pamięci lokalnej wątku (TLS) |
 | `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — jedna para kategorii wielkości liter Unicode jest klasyfikowana błędnie |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — pomiar czasu upływającego podczas uśpienia jest w interpreterze zawodny |
-| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — równoległe zapisy do jednego slotu kontekstu nie są spójne |
+| `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — aktywne testy w interpreterze i kodzie natywnym przechodzą; równoległe zapisy do jednego slotu kontekstu pozostają śledzone |
 | `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — zlecanie i dołączanie działają; `ThreadPool` akceptuje wywołania zwrotne `fn(Int) -> Int` / `fn(Int)` |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — ograniczone do `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; natywne wątki na macOS obsługują spawn/join/detach, natomiast interpreter odrzuca tworzenie natywnych wątków |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — konfiguracja profili (`RuntimeConfig`, `IoOp`); dwie ścieżki wyświetlania niekompletne |

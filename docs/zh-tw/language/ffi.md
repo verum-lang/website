@@ -4,7 +4,7 @@ title: 外部函式介面（FFI）
 description: "Verum 文件：外部函式介面（FFI）。"
 locale: "zh-tw"
 canonicalId: "language/ffi"
-canonicalSha256: "63a4b4137cae349a"
+canonicalSha256: "054986943d1a2907"
 slug: "/zh-tw/docs/language/ffi"
 ---
 
@@ -87,7 +87,7 @@ ffi MyLib {
     ) -> Int;
 
     requires      len >= 0 && len <= 1024;
-    requires      out != null;
+    requires      !out.is_null();
     ensures       result >= 0 => bytes_written_up_to(out, result);
     memory_effects = Reads(input);
     memory_effects = Writes(out);
@@ -113,7 +113,7 @@ ffi MyLib {
   - `None` —— 不會失敗。
   - `Errno` —— 執行緒區域的 `errno`。
   - `ReturnCode(pattern)` —— 哨兵回傳值。該模式指定何種情況視為錯誤：`ReturnCode(result < 0)` 表示「負的回傳值為錯誤」。
-  - `ReturnValue(expr)` —— 呼叫會回傳特定區別值；若等於 `expr`，即代表發出錯誤訊號。選用的 `with Errno` 後綴表示由 errno 攜帶錯誤碼：`ReturnValue(null) with Errno`。
+  - `ReturnValue(expr)` —— 呼叫會回傳特定區別值；若等於 `expr`，即代表發出錯誤訊號。選用的 `with Errno` 後綴表示由 errno 攜帶錯誤碼：`ReturnValue(0) with Errno`（或針對指標回傳檢查 `result.is_null()`）。
   - `Exception` —— FFI 錯誤協定文法中的外部展開／例外邊界（`extern "C++"` 本身不受支援；請將 C++ 程式庫包裝於 `extern "C"` 墊片中）。
 - **`@ownership(...)`** —— 為邊界宣告單一所有權模式：
   - `transfer_to = "caller"` —— 呼叫會回傳一個被擁有的資源；呼叫端必須負責釋放。
@@ -133,7 +133,7 @@ ffi MyLib {
 ```
 
 - 解參考屬於 `unsafe` 操作。
-- `null` 是合法的值；可使用 `ptr.is_null()` 檢查。
+- 原始指標可以為空指標 —— 請使用 `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` 建構並以 `ptr.is_null()` 檢查（Verum 沒有 `null` 關鍵字）。
 - 沒有 CBGR（基於權能與世代的參考）保護 —— 這些都是純粹的記憶體位址。
 - **指標別名上的可變輸出參數（out-parameter）**：對型別為原始指標別名（例如 `type Handle is *mut Byte;` 或 `PthreadT`）的可變區域變數或參數取 `&mut handle as *mut Handle` 時，定址的是該繫結的堆疊槽位，而非其內儲存的指標值。會寫入輸出參數（`*mut Handle`）的 C 函式在 Tier 0 與 Tier 1 AOT 中皆會將新控制代碼直接寫回呼叫端的繫結，而不可變借用（`&ptr`）則持續強制唯讀存取。
 
@@ -259,30 +259,45 @@ ffi Sodium {
     @ownership(borrow)
 }
 
-const KEY_BYTES:    Int = 32;
-const NONCE_BYTES:  Int = 24;
-const MAC_BYTES:    Int = 16;
+const KEY_BYTES:     Int = 32;
+const NONCE_BYTES:   Int = 24;
+const MAC_BYTES:     Int = 16;
+const MAX_MSG_BYTES: Int = 1024;
 
+// FFI 位元組緩衝區必須以緊密排列的 `[Byte; N]` 陣列
+// （或由緊密位元組儲存空間支援的子切片 `&[Byte]` / `&mut [Byte]`）跨越 C 邊界，
+// 切勿使用 `List<Byte>.as_mut_ptr()`，因為 `List<Byte>` 儲存的是 8 位元組的
+// NaN-boxed 槽位，而非連續的 `uint8_t` 位元組。
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(message.len() <= MAX_MSG_BYTES);
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0_u8; NONCE_BYTES];
     unsafe {
         Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
-    out.resize(message.len() + MAC_BYTES, 0);
+    let out_len = message.len() + MAC_BYTES;
+    let mut out_buf: [Byte; MAX_MSG_BYTES + MAC_BYTES] = [0_u8; MAX_MSG_BYTES + MAC_BYTES];
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
-            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            (&mut out_buf[0..out_len]).as_mut_ptr(), message.as_ptr(), message.len(),
             (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
-    let mut framed = List.from(nonce);
-    framed.extend(out.into_iter());
+    let mut framed: List<Byte> = List.with_capacity(NONCE_BYTES + out_len);
+    let mut i = 0;
+    while i < NONCE_BYTES {
+        framed.push(nonce[i]);
+        i = i + 1;
+    }
+    let mut j = 0;
+    while j < out_len {
+        framed.push(out_buf[j]);
+        j = j + 1;
+    }
     framed
 }
 ```

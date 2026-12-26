@@ -4,7 +4,7 @@ title: Уровни и профили рантайма
 description: Режимы выполнения (интерпретатор и AOT), уровни безопасности CBGR и шесть профилей рантайма, по которым организована стандартная библиотека — с указанием того, что реализовано по каждой оси.
 locale: "ru"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "3a6db56e33902c4a"
+canonicalSha256: "fb15b98b6b60910a"
 slug: "/ru/docs/architecture/runtime-tiers"
 ---
 
@@ -222,8 +222,8 @@ flowchart TD
 `target_env`, `target_vendor` и `feature`, а все остальные ключи передаёт в
 карту `custom`, которая заполняется только через
 `CompilerOptions::with_cfg_custom`. В `verum_cli` нет флага `--cfg`, а в
-секции `[build]` файла `verum.toml` нет поля `runtime` (её поля: `target`,
-`opt_level`, `incremental`, `lto`, `codegen_units`, `panic` и `subsystem`).
+секции `[build]` файла `Verum.toml` нет поля `runtime` (её поля: `target`,
+`opt_level`, `incremental`, `lto`, `codegen_units`, `panic`, `windows_subsystem` и `strict_codegen`).
 
 При предварительной компиляции стандартной библиотеки
 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` в

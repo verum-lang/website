@@ -3,7 +3,7 @@ sidebar_position: 8
 title: subtle — constant-time ops, zeroization
 description: Operations defined by what the machine must NOT do — reveal timing, or elide a wipe.
 status: partial
-status_detail: "constant_time has partial interpreter and native coverage in core-tests/security/util/constant_time; zeroize remains unverified in core-tests/security/util/zeroize (with volatile-memset preservation pinned at the codegen level)."
+status_detail: "core-tests/subtle/constant_time is stable and core-tests/security/util/constant_time carries partial interpreter and native coverage; zeroize remains unverified in core-tests/security/util/zeroize (with volatile-memset preservation pinned at the codegen level)."
 ---
 
 # `core.subtle` — operations defined by what must NOT happen

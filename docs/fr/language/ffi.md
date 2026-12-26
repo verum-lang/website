@@ -4,7 +4,7 @@ title: FFI
 description: "Documentation Verum : FFI."
 locale: "fr"
 canonicalId: "language/ffi"
-canonicalSha256: "63a4b4137cae349a"
+canonicalSha256: "054986943d1a2907"
 slug: "/fr/docs/language/ffi"
 ---
 
@@ -107,7 +107,7 @@ ffi MyLib {
     ) -> Int;
 
     requires      len >= 0 && len <= 1024;
-    requires      out != null;
+    requires      !out.is_null();
     ensures       result >= 0 => bytes_written_up_to(out, result);
     memory_effects = Reads(input);
     memory_effects = Writes(out);
@@ -141,7 +141,7 @@ Les composants du contrat :
   - `ReturnValue(expr)` — l’appel renvoie une valeur distinguée ; si elle est
     égale à `expr`, l’erreur a été signalée. Le suffixe optionnel `with Errno`
     indique qu’`errno` porte le code d’erreur :
-    `ReturnValue(null) with Errno`.
+    `ReturnValue(0) with Errno` (ou vérification de `result.is_null()` pour les retours de pointeur).
   - `Exception` — frontière de déroulement/d’exception étrangère dans la
     grammaire du protocole d’erreurs FFI (`extern "C++"` lui-même n’est pas
     pris en charge ; enveloppez les bibliothèques C++ dans un shim `extern "C"`).
@@ -167,7 +167,7 @@ Ces contrats deviennent des obligations SMT à chaque site d’appel.
 ```
 
 - Le déréférencement est `unsafe`.
-- `null` est une valeur légale ; `ptr.is_null()` effectue la vérification.
+- Un pointeur brut peut être nul — construisez-en un avec `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` et testez avec `ptr.is_null()` (Verum n’a pas de mot-clé `null`).
 - Aucune protection CBGR — ce sont de pures adresses.
 - **Paramètres de sortie mutables sur alias de pointeurs** : prendre
   `&mut handle as *mut Handle` sur une variable locale ou un paramètre mutable
@@ -361,30 +361,46 @@ ffi Sodium {
     @ownership(borrow)
 }
 
-const KEY_BYTES:    Int = 32;
-const NONCE_BYTES:  Int = 24;
-const MAC_BYTES:    Int = 16;
+const KEY_BYTES:     Int = 32;
+const NONCE_BYTES:   Int = 24;
+const MAC_BYTES:     Int = 16;
+const MAX_MSG_BYTES: Int = 1024;
 
+// Les tampons d'octets FFI DOIVENT franchir les frontières C sous forme de
+// tableaux compacts `[Byte; N]` (ou sous-tranches `&[Byte]` / `&mut [Byte]`
+// adossées à un stockage d'octets compact), jamais via `List<Byte>.as_mut_ptr()`,
+// car `List<Byte>` stocke des emplacements NaN-boxed de 8 octets plutôt que des
+// octets `uint8_t` contigus.
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(message.len() <= MAX_MSG_BYTES);
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0_u8; NONCE_BYTES];
     unsafe {
         Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
-    out.resize(message.len() + MAC_BYTES, 0);
+    let out_len = message.len() + MAC_BYTES;
+    let mut out_buf: [Byte; MAX_MSG_BYTES + MAC_BYTES] = [0_u8; MAX_MSG_BYTES + MAC_BYTES];
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
-            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            (&mut out_buf[0..out_len]).as_mut_ptr(), message.as_ptr(), message.len(),
             (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
-    let mut framed = List.from(nonce);
-    framed.extend(out.into_iter());
+    let mut framed: List<Byte> = List.with_capacity(NONCE_BYTES + out_len);
+    let mut i = 0;
+    while i < NONCE_BYTES {
+        framed.push(nonce[i]);
+        i = i + 1;
+    }
+    let mut j = 0;
+    while j < out_len {
+        framed.push(out_buf[j]);
+        j = j + 1;
+    }
     framed
 }
 ```

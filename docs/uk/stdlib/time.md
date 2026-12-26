@@ -3,9 +3,10 @@ sidebar_position: 2
 title: time
 description: "Duration, Instant, SystemTime, RFC 3339, cron, розбір тривалостей і юліанський день — монотонний та системний час."
 status: partial
+status_detail: "Тести відповідності в інтерпретаторі проходять для duration_parse, system_time, rfc3339 та cron (stable); duration і julian мають часткове покриття (partial); instant, stopwatch і mod мають неверифіковані (unverified) набори в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/time"
-canonicalSha256: "3fc8759742d05553"
+canonicalSha256: "e9786ff9651667bc"
 slug: "/uk/docs/stdlib/time"
 ---
 
@@ -53,7 +54,7 @@ POSIX crontab, людинозрозумілий розбір тривалост�
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — конструктори й аксесори на основі записів, знакове розкладання, від'ємний вивід `Debug` та захист множення `Int.MIN × -1` мають регресійне покриття. Сортування записів та `d / Int` у тестовому конвеєрі залишаються зафіксованими обмеженнями. Ширша нативна ревалідація очікує виконання. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — проходить під інтерпретатором і покриває розбір людиночитаних тривалостей та ISO 8601 разом зі структурованими шляхами помилок; ширша валідація паритету з AOT відстежується окремо. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` та `Time.monotonic` використовують `core.intrinsics.runtime.time.monotonic_nanos`. Знакова арифметика та оборотні перетворення записів мають сфокусовані контрольні тести; сортування записів залишається зафіксованим. Годинник відлічується відносно процесу, тому контрольні тести віднімання мають починатися не з нуля. |
-| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — кросплатформний `Stopwatch` на основі `monotonic_nanos` і `Duration`, що охоплює `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap` та `is_running`. |
+| `stopwatch.vr` | **unverified** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — кросплатформний `Stopwatch` на основі `monotonic_nanos` і `Duration`, що охоплює `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap` та `is_running`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — нормалізовані з переносом знакові `checked_add`/`checked_sub` зі збереженням `nanos ∈ [0, 1e9)`, семантика знакової шкали часу, де `Maybe.None` сигналізує переповнення `Int64`, а доепохові мітки часу залишаються валідними (узгоджено з `from_timestamp(-100)`), та нормалізація від'ємних вхідних значень через `floor` у `from_timestamp_millis`. Сортування записів залишається відомим обмеженням. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — покриття інтерпретатором включає форматування в UTC і зі зміщеннями, евклідове розбиття днів до 1970 року та оборотний розбір. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — покриття інтерпретатором включає floor-семантику `decompose` та вирівнювання хвилин для моментів до епохи. |
@@ -316,14 +317,24 @@ Time.sleep_ms(ms)                       Time.sleep_secs(secs)
 
 ## Низькорівневі інтринсики {#low-level-intrinsics}
 
-```verum
-monotonic_nanos() -> UInt64              // CLOCK_MONOTONIC / еквівалент
-realtime_nanos() -> UInt64               // CLOCK_REALTIME / еквівалент
-realtime_secs() -> Int64
-sleep_ms(ms)                             sleep_ns(ns)
-```
+Ці інтринсики з `@requires_runtime` містяться в `core.intrinsics.runtime.time`
+(вони не реекспортуються з `core.time`) і забезпечують роботу високорівневих
+API `Instant`, `SystemTime`, `Stopwatch` та `Time`:
 
-Це інтринсики з `@requires_runtime`, які забезпечують роботу високорівневого API.
+```verum
+mount core.intrinsics.runtime.time.{
+    monotonic_nanos,
+    realtime_nanos,
+    realtime_secs,
+    sleep_ms,
+    sleep_ns,
+};
+
+// monotonic_nanos() -> UInt64           // CLOCK_MONOTONIC / еквівалент
+// realtime_nanos() -> UInt64            // CLOCK_REALTIME / еквівалент
+// realtime_secs() -> Int64
+// sleep_ms(ms: UInt64) / sleep_ns(ns: UInt64)
+```
 
 ---
 
@@ -505,7 +516,6 @@ public fn julian_from_mjd(mjd: Float64) -> Float64;
 | Модуль | Поточне обмеження | Примітки |
 |---|---|---|
 | `cron.vr` | Немає підтримки розширень vixie-cron (`@hourly`/`W`/`L`/`#n`). | Розбираються лише стандартні 5-польні вирази crontab POSIX. |
-| `rfc3339.vr` | Граничні перевірки порожньої дробової частки, усічення 10+ цифр дробової частки та зміщень поза діапазоном залишаються частковими. | За вимоги суворого відхилення валідуйте недовірені вхідні дані на межах. |
 
 ## Див. також {#see-also}
 

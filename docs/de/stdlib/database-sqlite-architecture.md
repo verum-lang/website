@@ -6,7 +6,7 @@ status_detail: "Ring 5 (domain). Die nativen SQLite-Schichten L0 bis L7 sind in 
 sidebar_position: 2
 locale: "de"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/de/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -956,9 +956,12 @@ Um festzuhalten, „was die Engine tatsächlich tut“:
 14. **L7** bildet `Done` auf `Result.Ok(())` ab.
 
 Schlägt irgendetwas in L1..L4 fehl, steigt der Fehler als `ExecError(code, msg)` auf,
-wird von L6 als `StmtError` verpackt, und L7 legt ihn als `DbError.DbStmtError(_)` offen
-(oder als eine der spezifischeren Varianten, wenn der Code zu einer bekannten Klasse
-passt — `DbConstraint`, `DbBusy`, `DbReadonly`).
+wird von L6 als `StmtError` verpackt, und L7 legt ihn als `SqliteApiDbError.DbStmtError(_)` offen
+(oder als eine der spezifischeren L7-Varianten, wenn der Code zu einer bekannten Klasse
+passt — `SqliteApiDbError.DbConstraint`, `SqliteApiDbError.DbBusy`,
+`SqliteApiDbError.DbReadonly`). Die Adapterschicht in `core.database.sqlite.error`
+bildet diese internen L7-Varianten auf die gemeinsamen Varianten `DbError.Adapter`
+und `DbError.QueryFailed` von Spindle ab.
 
 ## Teststrategie je Schicht {#testing-strategy-per-layer}
 

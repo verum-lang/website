@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: "Начальная загрузка ядра V-LLSI: прямые системные вызовы, движок ввода-вывода и платформенные абстракции."
 status: partial
+status_detail: "Привязки платформенных системных вызовов, мосты времени/процессов/памяти ОС и абстракции V-LLSI имеют частичное покрытие в интерпретаторе и нативном бэкенде для Linux, macOS и Windows; модули для embedded и без рантайма защищены условиями сборки и тестируются отдельно."
 locale: "ru"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/ru/docs/stdlib/sys"
 ---
 

@@ -4,7 +4,7 @@ title: 컨텍스트 시스템
 description: "Verum 문서: 컨텍스트 시스템."
 locale: "ko"
 canonicalId: "language/context-system"
-canonicalSha256: "c5aa409ab416952c"
+canonicalSha256: "b5a78921a7fcae60"
 slug: "/ko/docs/language/context-system"
 ---
 
@@ -138,7 +138,7 @@ fn scoped_reads() -> Int {
 
 ```verum
 fn f_req() using [A, B, C] { /* ... */ }           // 필수 컨텍스트
-fn f_neg() using [A, !IO] { /* ... */ }            // A 필수, IO 금지
+fn f_neg() using [A, !Network] { /* ... */ }       // A 필수, Network 금지
 fn f_cfg() using [A if cfg.debug] { /* ... */ }    // 조건부
 fn f_tr()  using [A.readonly()] { /* ... */ }      // 변환된 기능
 fn f_als() using [A as primary] { /* ... */ }      // 별칭 지정
@@ -175,13 +175,17 @@ extended_context_item = negative_context       (* !Context          *)
 제외 항목 역시 실제 컨텍스트를 지칭해야 합니다. `using [!Databse]`는 조용히 무시되는 무연산이 아니라 `error<E605>: undefined context`이므로, 오타가 보장으로 오인될 수 없습니다.
 :::
 
-Verum이 "순수(pure)" 코드를 인코딩하는 방식은 다음과 같습니다.
+부정 컨텍스트는 선언된 런타임 컨텍스트(`Network` 또는 `Database` 등)를 배제할 뿐이며, 컴파일 타임 순수성을 대체하지는 **않습니다**. 부수 효과가 없는 함수는 `pure fn`(컴파일 타임 계산 속성)으로 표시하고, 특정 주입된 런타임 의존성을 금지하려면 부정 컨텍스트 그룹을 사용하십시오:
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+using NoExternalIO = [!Network, !Database];
 
-fn sum(xs: &List<Int>) -> Int using Pure {
+pure fn sum(xs: &List<Int>) -> Int {
     xs.iter().sum()
+}
+
+fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
+    f"total={sum(xs)}"
 }
 ```
 

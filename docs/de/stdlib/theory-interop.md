@@ -3,9 +3,10 @@ sidebar_position: 3
 title: "Theorie-Interop"
 description: "Theorie-Registry, Kan-Erweiterungs-Übersetzung, Descent-Kohärenz-Audit, JSON-RPC-Austauschprotokoll, MSFS-Koordinaten, Kongruenzabschluss nach Nieuwenhuis-Oliveras und rahmenübergreifende Morita-Brücken."
 status: partial
+status_detail: "core-tests/theory_interop/bridges ist unter dem Interpreter complete; coord und coord_ordinal tragen Suiten mit Status unverified, und core/protocol/congruence_closure warten noch auf eigenständige Suiten."
 locale: "de"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "9cfcb4b82efccaea"
+canonicalSha256: "989964aa629c4c97"
 slug: "/de/docs/stdlib/theory-interop"
 ---
 
@@ -465,7 +466,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Sechs JSON-RPC-Methoden und typisierte Parameter-Parser — keine `core-tests/`-Suite |
 | `congruence_closure.vr` | **unverified** | Signaturtabellen-Kongruenzabschluss — keine `core-tests/`-Suite |
 | `coord.vr` | **unverified** | Ordinalalgebra, MSFS-Koordinaten und Urteile — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) und [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) deckt `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` und `registered_morita_pairs()` ab; `htt_to_owl2` ist auf dem DL-entscheidbaren Fragment treu mit 31 zeugenparametrisierten Rückwärtsmarkern in 1-zu-1-Paarung mit `owl2_to_htt` |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) deckt `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` und `registered_morita_pairs()` ab; `htt_to_owl2` ist auf dem DL-entscheidbaren Fragment treu mit 31 zeugenparametrisierten Rückwärtsmarkern in 1-zu-1-Paarung mit `owl2_to_htt` |
 
 ## Siehe auch {#see-also}
 

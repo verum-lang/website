@@ -4,7 +4,7 @@ title: "런타임 티어와 프로파일"
 description: "실행 모드(인터프리터 vs AOT), CBGR(권한 기반 세대 참조) 안전성 티어, 그리고 표준 라이브러리를 구성하는 여섯 가지 런타임 프로파일 — 각 축에서 구현된 항목을 함께 표시합니다."
 locale: "ko"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "3a6db56e33902c4a"
+canonicalSha256: "fb15b98b6b60910a"
 slug: "/ko/docs/architecture/runtime-tiers"
 ---
 
@@ -203,9 +203,9 @@ CBGR(권한 기반 세대 참조) 분석은 이스케이프, 수명, 별칭(alia
 `target_pointer_width`, `target_endian`, `target_env`, `target_vendor`,
 `feature`를 평가하며, 그 외 모든 키는 `CompilerOptions::with_cfg_custom`을
 통해서만 채워지는 `custom` 맵에 위임합니다. `verum_cli`에는 `--cfg` 플래그가
-없으며, `verum.toml`의 `[build]`에는 `runtime` 필드가 없습니다(해당 필드는
+없으며, `Verum.toml`의 `[build]`에는 `runtime` 필드가 없습니다(해당 필드는
 `target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`,
-`subsystem`입니다).
+`windows_subsystem`, `strict_codegen`입니다).
 
 표준 라이브러리 사전 컴파일 중에는 `verum_compiler::module_utils`의
 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]`가 속성 값에 따라 해당

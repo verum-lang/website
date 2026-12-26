@@ -4,7 +4,7 @@ title: Sintaks
 description: Permukaan leksikal dan sintaksis lengkap dari Verum.
 locale: "id"
 canonicalId: "language/syntax"
-canonicalSha256: "96b8c9db9f03730f"
+canonicalSha256: "622f1f6496bd26cb"
 slug: "/id/docs/language/syntax"
 ---
 
@@ -404,7 +404,7 @@ untuk batasan impor dan akses terkualifikasi.
 Item dapat diawali dengan satu atau lebih atribut `@`:
 
 ```verum
-@derive(Debug, Clone, Eq)
+@derive(Clone, Eq)
 @repr(C)
 public type Point is { x: Float, y: Float };
 

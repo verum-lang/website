@@ -3,9 +3,10 @@ sidebar_position: 2
 title: time
 description: "Duration, Instant, SystemTime, RFC 3339, cron, analyse de durées et Jour julien — temps monotone et heure réelle."
 status: partial
+status_detail: "Les tests de conformité dans l’interpréteur passent pour duration_parse, system_time, rfc3339 et cron (stable) ; duration et julian disposent d’une couverture partial ; instant, stopwatch et mod portent des suites unverified dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/time"
-canonicalSha256: "3fc8759742d05553"
+canonicalSha256: "e9786ff9651667bc"
 slug: "/fr/docs/stdlib/time"
 ---
 
@@ -48,7 +49,7 @@ table de vérité sur l’API publique du module exercée par
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — les constructeurs/accesseurs basés sur enregistrements, la décomposition signée, la sortie `Debug` négative et la garde de multiplication `Int.MIN × -1` disposent d’une couverture de régression. Le tri d’enregistrements et `d / Int` dans le pipeline de test restent des limitations connues. Une revalidation native plus large est en attente. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — passe sous l’interpréteur et couvre l’analyse de durées lisibles et ISO 8601 ainsi que les chemins d’erreur structurés ; une validation plus large de parité AOT reste suivie. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` et `Time.monotonic` utilisent `core.intrinsics.runtime.time.monotonic_nanos`. L’arithmétique signée et les allers-retours d’enregistrements disposent de contrôles ciblés ; le tri d’enregistrements reste figé. L’horloge est relative au processus, donc les contrôles de soustraction doivent partir loin de zéro. |
-| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `Stopwatch` multiplateforme adossé à `monotonic_nanos` et `Duration`, couvrant `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap` et `is_running`. |
+| `stopwatch.vr` | **unverified** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `Stopwatch` multiplateforme adossé à `monotonic_nanos` et `Duration`, couvrant `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap` et `is_running`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `checked_add`/`checked_sub` signés avec normalisation par retenue préservant `nanos ∈ [0, 1e9)`, sémantique de chronologie signée où `Maybe.None` signale un débordement `Int64` tandis que les horodatages antérieurs à l’époque restent valides (cohérent avec `from_timestamp(-100)`), et normalisation par partie entière inférieure des entrées négatives dans `from_timestamp_millis`. Le tri d’enregistrements reste une limitation connue. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — la couverture de l’interpréteur inclut le formatage UTC et avec décalage, le découpage euclidien des jours avant 1970 et l’analyse aller-retour. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — la couverture de l’interpréteur inclut la sémantique de partie entière inférieure de `decompose` et l’alignement à la minute pour les instants antérieurs à l’époque. |
@@ -309,15 +310,24 @@ Time.sleep_ms(ms)                       Time.sleep_secs(secs)
 
 ## Intrinsèques de bas niveau {#low-level-intrinsics}
 
-```verum
-monotonic_nanos() -> UInt64              // CLOCK_MONOTONIC / équivalent
-realtime_nanos() -> UInt64               // CLOCK_REALTIME / équivalent
-realtime_secs() -> Int64
-sleep_ms(ms)                             sleep_ns(ns)
-```
+Ces intrinsèques `@requires_runtime` résident dans `core.intrinsics.runtime.time`
+(non réexportés depuis `core.time`) et sous-tendent les API de plus haut niveau
+`Instant`, `SystemTime`, `Stopwatch` et `Time` :
 
-Il s’agit d’intrinsèques `@requires_runtime` qui sous-tendent l’API de plus haut
-niveau.
+```verum
+mount core.intrinsics.runtime.time.{
+    monotonic_nanos,
+    realtime_nanos,
+    realtime_secs,
+    sleep_ms,
+    sleep_ns,
+};
+
+// monotonic_nanos() -> UInt64           // CLOCK_MONOTONIC / équivalent
+// realtime_nanos() -> UInt64            // CLOCK_REALTIME / équivalent
+// realtime_secs() -> Int64
+// sleep_ms(ms: UInt64) / sleep_ns(ns: UInt64)
+```
 
 ---
 
@@ -504,7 +514,6 @@ ci-dessous.
 | Module | Limitation actuelle | Notes |
 |---|---|---|
 | `cron.vr` | Pas de prise en charge des extensions vixie-cron (`@hourly`/`W`/`L`/`#n`). | Seules les expressions crontab POSIX standard à 5 champs sont analysées. |
-| `rfc3339.vr` | Les vérifications aux bornes pour fraction vide, troncature au-delà de 10 chiffres fractionnaires et décalage hors plage restent partielles. | Validez les entrées non fiables aux frontières lorsqu’un rejet strict est requis. |
 
 ## Voir aussi {#see-also}
 

@@ -4,7 +4,7 @@ title: Fonksiyonlar
 description: "Verum dokümantasyonu: Fonksiyonlar."
 locale: "tr"
 canonicalId: "language/functions"
-canonicalSha256: "71f5af3ab4411e53"
+canonicalSha256: "62ce9219b1b6ccb0"
 slug: "/tr/docs/language/functions"
 ---
 
@@ -206,10 +206,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 Alıcı parametresi özel biçimleri kullanır:
 
 ```verum
-fn method(&self) { ... }          // değişmez ödünç alma
-fn mutate(&mut self) { ... }      // değiştirilebilir ödünç alma
-fn consume(self) { ... }          // değer olarak
-fn checked(&checked self) { ... } // güvenli olduğu kanıtlanmış ödünç alma
+fn method(&self) { ... }               // değişmez ödünç alma
+fn mutate(&mut self) { ... }           // değiştirilebilir ödünç alma
+fn consume(self) { ... }               // değer olarak
+fn read_checked(&checked self) { ... } // güvenli olduğu kanıtlanmış ödünç alma
 ```
 
 Güvenli eşzamanlı bir fonksiyonda, adlandırılmış bir `&T` veya `&mut T`

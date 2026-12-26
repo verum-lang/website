@@ -19,7 +19,7 @@ status_defects:
     summary: "La mesure du temps écoulé à travers un sleep n’est pas fiable sous l’interpréteur. Lisez directement l’horloge de part et d’autre à la place."
 locale: "fr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c0ed3ea13ff58b06"
+canonicalSha256: "ea4f787d96622cda"
 slug: "/fr/docs/stdlib/runtime"
 ---
 
@@ -58,7 +58,7 @@ Le tableau ci-dessous résume l’état de conformité par sous-module dans
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — réexportations d’emplacements locaux au thread |
 | `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — une paire de catégorie de casse Unicode est mal classifiée |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — le temps écoulé mesuré à travers un sleep n’est pas fiable sous l’interpréteur |
-| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — les écritures parallèles vers un même emplacement de contexte ne sont pas cohérentes |
+| `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — les tests actifs en interpréteur et en natif passent ; les écritures parallèles vers un même emplacement de contexte restent suivies |
 | `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit et join s’exécutent ; `ThreadPool` accepte des rappels `fn(Int) -> Int` / `fn(Int)` |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — restreint à `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` ; les threads macOS natifs prennent en charge spawn/join/detach tandis que l’interpréteur refuse la création de threads natifs |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — configuration des profils (`RuntimeConfig`, `IoOp`) ; deux chemins d’affichage incomplets |

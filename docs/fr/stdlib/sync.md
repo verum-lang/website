@@ -13,7 +13,7 @@ status_defects:
     summary: "La compilation native peut rejeter les appels passant par un initialiseur générique. Un wrapper qui transmet une référence vers un enregistrement stocké peut échouer lorsque son appelant lit un champ."
 locale: "fr"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a9750d3da3f9521e"
+canonicalSha256: "565690a8eed93ea3"
 slug: "/fr/docs/stdlib/sync"
 ---
 
@@ -392,7 +392,7 @@ latch.wait_for_zero_timeout(timeout_ns) -> Bool
 `wait_for_zero_timeout` boucle sur le prédicat sous le mutex,
 en recalculant `remaining_ns` par rapport à une échéance monotone absolue à chaque
 itération. Les réveils intempestifs doivent revérifier le prédicat plutôt que de signaler
-une expiration. Voir `core/sync/barrier.vr::CountDownLatch.wait_for_zero_timeout`.
+une expiration. Voir `CountDownLatch.wait_for_zero_timeout` dans `core/sync/barrier.vr`.
 
 ---
 

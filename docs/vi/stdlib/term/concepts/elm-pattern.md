@@ -4,15 +4,16 @@ title: Mẫu kiến trúc Elm
 description: "Model / update / view / subscriptions trong Verum, với tích hợp bất đồng bộ đầy đủ."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "53a9e2a5f7ed3e0a"
+canonicalSha256: "2ca7c0be08c31d84"
 slug: "/vi/docs/stdlib/term/concepts/elm-pattern"
-status: unverified
-status_detail: "Hướng dẫn khái niệm về kiến trúc Model / Command / Subscription của core.term.app; các bộ kiểm thử tuân thủ Layer 6 vẫn chưa được xác minh trong INVENTORY.md."
+status: partial
+status_detail: "Hướng dẫn khái niệm về kiến trúc Model / Command / Subscription của core.term.app; core-tests/term/app/command ở mức stable và core-tests/term/app/accessibility đã complete, trong khi vòng lặp sự kiện đầy đủ và prompts vẫn ở trạng thái unverified trong INVENTORY.md."
 ---
 
 # Mẫu kiến trúc Elm trong Verum {#the-elm-pattern-in-verum}
 
-Khung TUI của Verum được xây dựng xoay quanh Kiến trúc Elm (TEA): một hàm chuyển trạng thái thuần túy, một hàm hiển thị thuần túy và bản mô tả được vật thể hóa của các hiệu ứng mà runtime cần thực hiện. TEA không chỉ là lựa chọn về phong cách — chính nó cho phép khung thư viện cung cấp đồng thời tính đồng thời có cấu trúc, khả năng kiểm thử tất định và cơ chế hủy bỏ an toàn.
+Khung TUI của Verum được xây dựng xoay quanh Kiến trúc Elm (TEA): một hàm chuyển trạng thái thuần túy, một hàm hiển thị thuần túy và bản mô tả được vật thể hóa của các hành động runtime có tác dụng phụ (các lệnh) mà runtime cần thực hiện
+— tách biệt với các thuộc tính tính toán tại thời điểm biên dịch của Verum. TEA không chỉ là lựa chọn về phong cách — chính nó cho phép khung thư viện cung cấp đồng thời tính đồng thời có cấu trúc, khả năng kiểm thử tất định và cơ chế hủy bỏ an toàn.
 
 ```mermaid
 flowchart LR
@@ -72,7 +73,7 @@ Mô tả theo lối khai báo các nguồn thông điệp mà runtime cần duy 
 
 Được gọi sau khi vòng lặp sự kiện thoát ra và trước khi terminal được khôi phục. Dùng nó để xả bộ đệm trạng thái, ghi bản tóm tắt cuối cùng, v.v.
 
-## Lệnh — các hiệu ứng đầu ra {#commands-out-going-effects}
+## Lệnh — các hành động runtime đầu ra {#commands-out-going-effects}
 
 ```verum
 public type Command<Msg> is

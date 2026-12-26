@@ -3,9 +3,10 @@ sidebar_position: 1
 title: math
 description: "Tumpukan matematika berlapis — libm, linalg, kalkulus, tensor, autodiff, NN, SSM, agen, matematika murni."
 status: partial
+status_detail: "Pengujian kesesuaian interpreter lulus untuk core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed, dan autodiff memiliki cakupan partial; simple, checked, dan category_finite berstatus regression-only; subpohon matematika lainnya memiliki rangkaian berstatus unverified dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/math"
-canonicalSha256: "f671a010e958d8f8"
+canonicalSha256: "17cfed763ada2be2"
 slug: "/id/docs/stdlib/math"
 ---
 
@@ -35,6 +36,30 @@ intrinsik CPU.
   *tiling* eksplisit, penyangga (*buffer*), dan kernel CPU kustom, `core.simd`
   untuk jalur SIMD portabel mentah, serta `core.random` untuk generator acak
   semu skalar atau acak yang aman secara kriptografis.
+
+## Status modul {#module-status}
+
+Setiap modul `core.math.*` yang diaudit melacak kesesuaian dalam `core-tests/math/`
+berdasarkan [konvensi status bersama](./status-convention.md#status-keywords):
+
+| Modul | Status | Rangkaian kesesuaian |
+|---|---|---|
+| `integers.vr` | **complete** | [core-tests/math/integers](https://github.com/verum-lang/verum/tree/main/core-tests/math/integers) — varian `DivMode`, pembagian Euclidean/floor/ceil, FPB/KPK (GCD/LCM), dan aritmetika modular |
+| `random.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — konstruksi `RandomKey` dan operasi kunci PRNG yang dapat dipisah |
+| `agent.vr` | **complete** | [core-tests/math/agent](https://github.com/verum-lang/verum/tree/main/core-tests/math/agent) — `AgentRole` dan primitif status agen |
+| `big_uint.vr` | **complete** | [core-tests/math/big_uint](https://github.com/verum-lang/verum/tree/main/core-tests/math/big_uint) — aritmetika tak bertanda presisi sembarang `BigUint` |
+| `bitvec.vr` | **complete** | [core-tests/math/bitvec](https://github.com/verum-lang/verum/tree/main/core-tests/math/bitvec) — konstruktor dan operasi bitvektor berlebar-tetap |
+| `linalg.vr` | **complete** | [core-tests/math/linalg](https://github.com/verum-lang/verum/tree/main/core-tests/math/linalg) — transpos matriks dan permukaan data aljabar linear |
+| `observational.vr` | **complete** | [core-tests/math/observational](https://github.com/verum-lang/verum/tree/main/core-tests/math/observational) — permukaan `OttType` teori tipe observasional |
+| `strata.vr` | **complete** | [core-tests/math/strata](https://github.com/verum-lang/verum/tree/main/core-tests/math/strata) — varian dan tag `Stratum` stratifikasi MSFS |
+| `tensor.vr` | **partial** | [core-tests/math/tensor](https://github.com/verum-lang/verum/tree/main/core-tests/math/tensor) — rentang byte, pembawa bilangan bulat, kepemilikan penyimpanan, konversi tipe (cast), tampilan berlangkah (strided view), dan batas pada interpreter serta AOT |
+| `ieee754_deterministic.vr` | **partial** | [core-tests/math/ieee754_deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/math/ieee754_deterministic) — perbandingan persis-bit untuk `exp`, `exp2`, `expm1`, `ln`, dan `log2` |
+| `autodiff.vr` | **partial** | [core-tests/math/autodiff](https://github.com/verum-lang/verum/tree/main/core-tests/math/autodiff) — himpunan bagian diferensiasi otomatis maju/mundur |
+| `distributed.vr` | **partial** | [core-tests/math/distributed](https://github.com/verum-lang/verum/tree/main/core-tests/math/distributed) — tipe dan metadata komunikasi kolektif |
+| `simple.vr` | **regression-only** | [core-tests/math/simple](https://github.com/verum-lang/verum/tree/main/core-tests/math/simple) — nilai ekstrem bertanda, seri (tie), dan besaran di bawah interpreter serta AOT |
+| `checked.vr` | **regression-only** | [core-tests/math/checked](https://github.com/verum-lang/verum/tree/main/core-tests/math/checked) — `CheckedResult` dan operasi `Int64` terperiksa/jenuh (saturating) |
+| `category_finite.vr` | **regression-only** | [core-tests/math/category_finite](https://github.com/verum-lang/verum/tree/main/core-tests/math/category_finite) — kategori hingga, objek, morfisme, dan pencarian komposisi |
+| `bits.vr`, `bytecode.vr`, `complex.vr`, `constants.vr`, `examples.vr`, `ffi.vr`, `mlir.vr`, `tactics.vr`, `frameworks/owl2_fs`, `frameworks/registry` | **unverified** | [core-tests/math/bits](https://github.com/verum-lang/verum/tree/main/core-tests/math/bits), [core-tests/math/bytecode](https://github.com/verum-lang/verum/tree/main/core-tests/math/bytecode), [core-tests/math/complex](https://github.com/verum-lang/verum/tree/main/core-tests/math/complex), [core-tests/math/constants](https://github.com/verum-lang/verum/tree/main/core-tests/math/constants), [core-tests/math/examples](https://github.com/verum-lang/verum/tree/main/core-tests/math/examples), [core-tests/math/ffi](https://github.com/verum-lang/verum/tree/main/core-tests/math/ffi), [core-tests/math/mlir](https://github.com/verum-lang/verum/tree/main/core-tests/math/mlir), [core-tests/math/tactics](https://github.com/verum-lang/verum/tree/main/core-tests/math/tactics), [core-tests/math/frameworks/owl2_fs](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/owl2_fs), [core-tests/math/frameworks/registry](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/registry) |
 
 ## Gambaran umum lapisan {#layer-overview}
 

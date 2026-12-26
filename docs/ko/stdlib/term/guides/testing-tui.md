@@ -4,15 +4,15 @@ title: "TUI 앱 테스트"
 description: "`update` 단위 테스트, `view` 스냅샷 테스트, 가상 터미널을 활용한 통합 테스트를 다룹니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "a4d9d1a7eba5d18f"
+canonicalSha256: "61d550f39f88fbd9"
 slug: "/ko/docs/stdlib/term/guides/testing-tui"
-status: unverified
-status_detail: "core.term 모델 및 Buffer 스냅샷 테스트 가이드이며, Layer 3 및 Layer 6 적합성 스위트는 INVENTORY.md에서 미검증 상태입니다."
+status: partial
+status_detail: "core.term 모델 및 Buffer 스냅샷 테스트 가이드입니다. core-tests/term/app/command는 stable 상태이고 core-tests/term/app/accessibility는 complete 상태이지만, Layer 3 렌더링 및 전체 앱 루프 스위트는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
 ---
 
 # TUI 애플리케이션 테스트 {#testing-tui-applications}
 
-Elm 아키텍처는 모든 부수 효과를 `Command` 값으로 구체화하고 `view`를 순수 함수로 유지하므로, Verum TUI 앱은 테스트하기에 매우 적합합니다. 전체 스택은 세 계층의 테스트로 검증할 수 있습니다:
+Elm 아키텍처는 부수 효과를 일으키는 런타임 액션을 `Command` 값으로 구체화하고 `view`를 순수 함수로 유지하므로, Verum TUI 앱은 테스트하기에 매우 적합합니다. 전체 스택은 세 계층의 테스트로 검증할 수 있습니다:
 
 ## 1. `update` 단위 테스트 {#1-unit-test-update}
 

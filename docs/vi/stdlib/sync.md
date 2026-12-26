@@ -13,7 +13,7 @@ status_defects:
     summary: "Quá trình biên dịch gốc có thể từ chối các lời gọi qua bộ khởi tạo tổng quát. Một lớp bao bọc chuyển tiếp tham chiếu tới bản ghi đã lưu trữ có thể thất bại khi bên gọi đọc một trường."
 locale: "vi"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a9750d3da3f9521e"
+canonicalSha256: "565690a8eed93ea3"
 slug: "/vi/docs/stdlib/sync"
 ---
 
@@ -392,7 +392,7 @@ latch.wait_for_zero_timeout(timeout_ns) -> Bool
 `wait_for_zero_timeout` lặp kiểm tra vị từ dưới mutex,
 tính lại `remaining_ns` theo mốc thời gian đơn điệu tuyệt đối ở mỗi
 lần lặp. Các lần đánh thức giả (spurious wakes) phải kiểm tra lại vị từ thay vì báo cáo
-hết thời gian chờ. Xem `core/sync/barrier.vr::CountDownLatch.wait_for_zero_timeout`.
+hết thời gian chờ. Xem `CountDownLatch.wait_for_zero_timeout` trong `core/sync/barrier.vr`.
 
 ---
 

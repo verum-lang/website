@@ -3,9 +3,10 @@ sidebar_position: 2
 title: Koleksiyonlar
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — anlam bakımından dürüst tüm koleksiyonlar."
 status: partial
+status_detail: "Yorumlayıcı uyumluluk paketleri List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList ve ByteTrie yapılarını kapsar; BTree, TtlCache ve AliasSampler regression-only durumundadır ve Reservoir/Toposort/UnionFind INVENTORY.md içinde unverified olarak kalmaktadır."
 locale: "tr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9bbceb8122e8edbc"
+canonicalSha256: "f0535257643e3c23"
 slug: "/tr/docs/stdlib/collections"
 ---
 

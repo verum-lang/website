@@ -3,10 +3,10 @@ sidebar_position: 8
 title: "subtle — 常量时间操作与内存清零"
 description: "由机器绝不能做的事所定义的操作 —— 绝不泄露时序信息，绝不省略内存擦除。"
 status: partial
-status_detail: "constant_time 在 core-tests/security/util/constant_time 中具有部分解释器与原生覆盖率；zeroize 在 core-tests/security/util/zeroize 中仍处于未验证状态（但在代码生成层面已固定 volatile-memset 保留行为）。"
+status_detail: "core-tests/subtle/constant_time 为 stable，且 core-tests/security/util/constant_time 具有部分（partial）解释器与原生覆盖率；zeroize 在 core-tests/security/util/zeroize 中仍处于未验证状态（但在代码生成层面已固定 volatile-memset 保留行为）。"
 locale: "zh"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "e0a709fbb5c2b4ad"
+canonicalSha256: "43dc95e88e4612d2"
 slug: "/zh/docs/stdlib/subtle"
 ---
 

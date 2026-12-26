@@ -4,7 +4,7 @@ title: Sicherheit
 description: Sichere Verum-Programme entwickeln – und worauf Sie achten müssen.
 locale: "de"
 canonicalId: "guides/security"
-canonicalSha256: "432391b2a3dc8a4f"
+canonicalSha256: "5c70bb8f32515d46"
 slug: "/de/docs/guides/security"
 ---
 
@@ -45,8 +45,9 @@ und wird aktualisiert, sobald die Defekte geschlossen sind.
 | Lesen uninitialisierten Speichers | `MaybeUninit<T>` + Escape-Prüfung |
 | Typverwechslung | Nominale Typen; explizite Konvertierungen |
 | Data Races | `Send` / `Sync` erzwingen Thread-Sicherheit zur Kompilierzeit |
-| SQL-/HTML-/Shell-Injection | Getaggte Literale (`sql#`, `html#`, `sh#`) escapen automatisch |
-| Deserialisierungs-Abweichung | Typisiertes `@derive(Deserialize)` mit Verfeinerungen |
+| Shell-Command-Injection | `sh#"..."` escapet interpolierte Argumente automatisch; `Command.new(...).arg(...)` vermeidet Shell-Parsing |
+| SQL- / HTML-Injection | Parametrisierte Abfrage-APIs (`core.database`) und explizite HTML-Encoder (in der Standard-CLI-Pipeline führen nur `json#` und `sh#` Prüfungen zur Parse-Zeit durch) |
+| Deserialisierungs-Abweichung | Explizite `Deserialize`-Implementierungen kombiniert mit Verfeinerungstypen |
 | Unvalidierte Benutzereingabe | Verfeinerungstypen erzwingen Validierung an Grenzen |
 
 ## Was weiterhin Disziplin erfordert {#what-still-requires-discipline}
@@ -76,13 +77,36 @@ und wird aktualisiert, sobald die Defekte geschlossen sind.
 
 ### Eingaben {#inputs}
 
-- Alle externen Eingaben über typisiertes `Deserialize` mit Verfeinerungstypen
-  oder für beliebige Strukturen über `Data` + explizite Validierung parsen.
-- Regex in getaggter Form (`rx#"..."`) — zur Kompilierzeit geprüft.
-- SQL in getaggter Form (`sql#"..."`) — Injection-sicher.
-- Shell-Befehle über `Command.new(...).arg(...)` — niemals Strings
-  konkatenieren.
-- HTML-Ausgabe über `html#"""..."""` — standardmäßig escaped.
+- Alle externen Eingaben über typisierte `Deserialize`-Implementierungen mit
+  Verfeinerungstypen oder für beliebige JSON-Strukturen über `Data` +
+  explizite Validierung parsen.
+- Reguläre Ausdrücke explizit über `core.text.regex` validieren (die
+  Standard-CLI-Pipeline führt keine automatische `rx#`-Validierung aus).
+- Parametrisierte Abfragen über `core.database` verwenden, statt
+  nicht vertrauenswürdigen Text in SQL-Strings zu interpolieren.
+- Shell-Befehle über `Command.new(...).arg(...)` oder getaggte Literale
+  `sh#"..."` (die interpolierte Werte automatisch escapen) ausführen —
+  niemals Strings konkatenieren.
+- Nicht vertrauenswürdigen Text explizit escapen, bevor HTML gerendert wird.
+
+### Beispiel für Konstantzeit-Prüfungen und Geheimnis-Löschung {#constant-time-and-zeroize-example}
+
+```verum
+mount core.subtle.constant_time.constant_time_eq;
+mount core.subtle.zeroize.secure_zero;
+
+fn verify_mac(expected: &[Byte], candidate: &[Byte]) -> Bool {
+    constant_time_eq(expected, candidate)
+}
+
+fn main() {
+    let mut key_material: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    let probe: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    assert(verify_mac(&key_material[..], &probe[..]));
+    secure_zero(&mut key_material[..]);
+    assert_eq(key_material[0], 0_u8);
+}
+```
 
 ### Authentifizierung / Autorisierung {#authentication-authorisation}
 

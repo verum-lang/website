@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: Referensi Generasional Berbasis Kapabilitas — Heap, Shared, alokator, operasi mentah.
 status: partial
+status_detail: "Tata letak ThinRef/FatRef CBGR, masker kapabilitas, arena generasional, pointer bahaya, reklamasi epoch, dan kelas ukuran alokator memiliki cakupan interpreter dan natif berstatus partial di seluruh core-tests/mem/*."
 locale: "id"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/id/docs/stdlib/mem"
 ---
 

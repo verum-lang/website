@@ -4,7 +4,7 @@ title: System kontekstów
 description: "Dokumentacja języka Verum: System kontekstów."
 locale: "pl"
 canonicalId: "language/context-system"
-canonicalSha256: "c5aa409ab416952c"
+canonicalSha256: "b5a78921a7fcae60"
 slug: "/pl/docs/language/context-system"
 ---
 
@@ -193,7 +193,7 @@ kompilacji.
 
 ```verum
 fn f_req() using [A, B, C] { /* ... */ }           // wymagane konteksty
-fn f_neg() using [A, !IO] { /* ... */ }            // wymagane A, zabronione IO
+fn f_neg() using [A, !Network] { /* ... */ }       // wymagane A, zabronione Network
 fn f_cfg() using [A if cfg.debug] { /* ... */ }    // warunkowy
 fn f_tr()  using [A.readonly()] { /* ... */ }      // przekształcone uprawnienie
 fn f_als() using [A as primary] { /* ... */ }      // z aliasem
@@ -236,13 +236,17 @@ Wykluczenie wskazuje też istniejący kontekst: `using [!Databse]` powoduje
 literówka nie może uchodzić za gwarancję.
 :::
 
-W ten sposób Verum zapisuje kod „czysty”:
+Konteksty negatywne wykluczają zadeklarowane konteksty czasu wykonania (takie jak `Network` lub `Database`); **nie** zastępują one czystości w czasie kompilacji. Oznaczaj funkcje bez skutków ubocznych słowami kluczowymi `pure fn` (właściwość obliczeniowa czasu kompilacji), a grup kontekstów negatywnych używaj do zabraniania określonych wstrzykiwanych zależności czasu wykonania:
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+using NoExternalIO = [!Network, !Database];
 
-fn sum(xs: &List<Int>) -> Int using Pure {
+pure fn sum(xs: &List<Int>) -> Int {
     xs.iter().sum()
+}
+
+fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
+    f"total={sum(xs)}"
 }
 ```
 

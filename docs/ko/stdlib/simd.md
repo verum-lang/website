@@ -2,10 +2,11 @@
 sidebar_position: 2
 title: "simd"
 description: "이식 가능한 SIMD — Vec<T,N>, Mask<N>, 산술, 리덕션, 셔플, gather/scatter, GPU."
-status: regression-only
+status: partial
+status_detail: "core-tests/simd/bytes는 인터프리터에서 stable 상태이며 core-tests/simd/gpu는 메타데이터 타입에 대한 regression-only 커버리지를 가집니다. 하드웨어 벡터 로어링 및 네이티브 배열 반환 저장소 증명은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/simd"
-canonicalSha256: "5e696b30df8a1a77"
+canonicalSha256: "120107bc8894c527"
 slug: "/ko/docs/stdlib/simd"
 ---
 

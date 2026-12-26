@@ -19,7 +19,7 @@ status_defects:
     summary: "La misurazione del tempo trascorso attraverso una sleep non è affidabile nell'interprete. Leggere invece direttamente l'orologio su entrambi i lati."
 locale: "it"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c0ed3ea13ff58b06"
+canonicalSha256: "ea4f787d96622cda"
 slug: "/it/docs/stdlib/runtime"
 ---
 
@@ -59,7 +59,7 @@ sottostanti a `core.async`):
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — riesportazioni degli slot thread-local |
 | `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — una coppia di categorie di maiuscole/minuscole Unicode classificata in modo errato |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — il tempo trascorso misurato attraverso una sleep non è affidabile nell'interprete |
-| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — le scritture parallele su uno stesso slot di contesto non sono coerenti |
+| `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — i test attivi nell'interprete e nativi passano; le scritture parallele su uno stesso slot di contesto restano tracciate |
 | `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit e join vengono eseguiti; `ThreadPool` accetta callback `fn(Int) -> Int` / `fn(Int)` |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — limitato a `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; i thread nativi su macOS supportano spawn/join/detach mentre l'interprete rifiuta la creazione di thread nativi |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — configurazione dei profili (`RuntimeConfig`, `IoOp`); due percorsi di visualizzazione incompleti |

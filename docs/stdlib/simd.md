@@ -2,7 +2,8 @@
 sidebar_position: 2
 title: simd
 description: Portable SIMD — Vec<T,N>, Mask<N>, arithmetic, reduction, shuffle, gather/scatter, GPU.
-status: regression-only
+status: partial
+status_detail: "core-tests/simd/bytes is stable under the interpreter and core-tests/simd/gpu carries regression-only coverage for metadata types; hardware vector lowering and native array-return storage proofs remain tracked."
 ---
 
 # `core.simd` — Portable SIMD

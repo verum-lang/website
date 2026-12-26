@@ -3,9 +3,10 @@ sidebar_position: 2
 title: thời gian
 description: "Duration, Instant, SystemTime, RFC 3339, cron, phân tích chuỗi khoảng thời gian và Ngày Julian — thời gian đơn điệu và thời gian đồng hồ thực."
 status: partial
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho duration_parse, system_time, rfc3339 và cron (stable); duration và julian có độ bao phủ partial; instant, stopwatch và mod mang các bộ kiểm thử unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/time"
-canonicalSha256: "3fc8759742d05553"
+canonicalSha256: "e9786ff9651667bc"
 slug: "/vi/docs/stdlib/time"
 ---
 
@@ -53,7 +54,7 @@ bảng chân trị trên API công khai của mô-đun được kiểm thử b�
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — các hàm tạo/truy cập dựa trên bản ghi, phân tách có dấu, đầu ra Debug âm và bộ bảo vệ phép nhân `Int.MIN × -1` đã có độ phủ hồi quy. Sắp xếp bản ghi và `d / Int` trong luồng kiểm thử vẫn là các hạn chế đã ghim. Đang chờ tái kiểm chứng native trên diện rộng. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — đạt dưới trình thông dịch và bao phủ phân tích khoảng thời gian dễ đọc cho người và ISO 8601 cùng với các nhánh lỗi có cấu trúc; việc kiểm chứng tương đương AOT trên diện rộng vẫn đang được theo dõi. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` và `Time.monotonic` sử dụng `core.intrinsics.runtime.time.monotonic_nanos`. Phép toán có dấu và khứ hồi bản ghi có các đối chứng trọng tâm; sắp xếp bản ghi vẫn bị ghim hạn chế. Đồng hồ có tính chất tương đối theo tiến trình, nên các đối chứng phép trừ phải bắt đầu cách xa giá trị không. |
-| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `Stopwatch` đa nền tảng được hỗ trợ bởi `monotonic_nanos` và `Duration`, bao phủ `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap`, và `is_running`. |
+| `stopwatch.vr` | **unverified** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `Stopwatch` đa nền tảng được hỗ trợ bởi `monotonic_nanos` và `Duration`, bao phủ `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap`, và `is_running`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `checked_add`/`checked_sub` có dấu được chuẩn hóa nhớ (carry) bảo toàn `nanos ∈ [0, 1e9)`, ngữ nghĩa trục thời gian có dấu trong đó `Maybe.None` báo hiệu tràn `Int64` trong khi các dấu thời gian trước kỷ nguyên vẫn hợp lệ (nhất quán với `from_timestamp(-100)`), và đầu vào âm được chuẩn hóa sàn (floor) trong `from_timestamp_millis`. Sắp xếp bản ghi vẫn là hạn chế đã biết. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — độ phủ trình thông dịch bao gồm định dạng UTC và phần bù múi giờ, tách ngày Euclid trước năm 1970, và phân tích khứ hồi. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — độ phủ trình thông dịch bao gồm ngữ nghĩa làm tròn sàn của `decompose` và căn chỉnh phút cho các thời điểm trước kỷ nguyên. |
@@ -313,14 +314,24 @@ Time.sleep_ms(ms)                       Time.sleep_secs(secs)
 
 ## Các nội hàm cấp thấp {#low-level-intrinsics}
 
-```verum
-monotonic_nanos() -> UInt64              // CLOCK_MONOTONIC / tương đương
-realtime_nanos() -> UInt64               // CLOCK_REALTIME / tương đương
-realtime_secs() -> Int64
-sleep_ms(ms)                             sleep_ns(ns)
-```
+Các nội hàm `@requires_runtime` này nằm trong `core.intrinsics.runtime.time`
+(không được tái xuất từ `core.time`) và làm nền tảng cho các API cấp cao hơn
+`Instant`, `SystemTime`, `Stopwatch` và `Time`:
 
-Đây là các nội hàm `@requires_runtime` làm nền tảng cho API cấp cao hơn.
+```verum
+mount core.intrinsics.runtime.time.{
+    monotonic_nanos,
+    realtime_nanos,
+    realtime_secs,
+    sleep_ms,
+    sleep_ns,
+};
+
+// monotonic_nanos() -> UInt64           // CLOCK_MONOTONIC / tương đương
+// realtime_nanos() -> UInt64            // CLOCK_REALTIME / tương đương
+// realtime_secs() -> Int64
+// sleep_ms(ms: UInt64) / sleep_ns(ns: UInt64)
+```
 
 ---
 
@@ -502,7 +513,6 @@ thay vì quay vòng kết quả. Các hạn chế còn lại được liệt kê
 | Mô-đun | Hạn chế hiện tại | Ghi chú |
 |---|---|---|
 | `cron.vr` | Không hỗ trợ các phần mở rộng vixie-cron (`@hourly`/`W`/`L`/`#n`). | Chỉ phân tích các biểu thức crontab POSIX 5 trường tiêu chuẩn. |
-| `rfc3339.vr` | Phần thập phân rỗng, cắt gọn phần thập phân từ 10 chữ số trở lên, và kiểm tra biên phần bù múi giờ vượt phạm vi vẫn đang ở mức một phần. | Hãy kiểm định đầu vào không đáng tin tại ranh giới khi cần từ chối nghiêm ngặt. |
 
 ## Xem thêm {#see-also}
 

@@ -4,7 +4,7 @@ title: 运行时层级与配置文件
 description: "执行模式（解释器 vs AOT）、CBGR 安全层级，以及标准库按其组织的六种运行时配置文件 —— 并标明各维度当前的已实现状态。"
 locale: "zh"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "3a6db56e33902c4a"
+canonicalSha256: "fb15b98b6b60910a"
 slug: "/zh/docs/architecture/runtime-tiers"
 ---
 
@@ -131,7 +131,7 @@ CBGR 分析会综合考量逃逸、生命周期、别名以及控制流事实。
 
 :::caution{title="运行时配置文件选择"}
 
-**已知限制：** 标准库使用 `@cfg(runtime = "...")` 属性标注模块，但 `verum_cli` 未提供配置文件选择器。`TargetConfig::matches` 求值 `target_os`、`target_arch`、`target_family`、`target_pointer_width`、`target_endian`、`target_env`、`target_vendor` 与 `feature`，并将所有其他键委派给仅通过 `CompilerOptions::with_cfg_custom` 填充的 `custom` 映射。`verum_cli` 没有 `--cfg` 标志，`verum.toml` 中的 `[build]` 也没有 `runtime` 字段（其字段为 `target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic` 与 `subsystem`）。
+**已知限制：** 标准库使用 `@cfg(runtime = "...")` 属性标注模块，但 `verum_cli` 未提供配置文件选择器。`TargetConfig::matches` 求值 `target_os`、`target_arch`、`target_family`、`target_pointer_width`、`target_endian`、`target_env`、`target_vendor` 与 `feature`，并将所有其他键委派给仅通过 `CompilerOptions::with_cfg_custom` 填充的 `custom` 映射。`verum_cli` 没有 `--cfg` 标志，`Verum.toml` 中的 `[build]` 也没有 `runtime` 字段（其字段为 `target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic`、`windows_subsystem` 与 `strict_codegen`）。
 
 在标准库预编译期间，`verum_compiler::module_utils` 中的 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` 会按属性值排除携带这两个配置文件标签的文件，而其余四个配置文件仍保留并编译进归档中。
 :::

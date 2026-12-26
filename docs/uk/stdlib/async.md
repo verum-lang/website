@@ -6,7 +6,7 @@ status: partial
 status_detail: "Покриття відповідністю залежить від API та бекенду. Деякі асинхронні програми компілюються й виконуються нативно, але це не встановлює паритет для кожного виконавця, дедлайну, шляху скасування чи очищення ресурсів. Наведена на цій сторінці послідовність LocalExecutor викликає паніку, щойно з’являється завдання для виконання, і block_on також завершується помилкою; натомість працює spawn з очікуванням дескриптора — див. розділ LocalExecutor."
 locale: "uk"
 canonicalId: "stdlib/async"
-canonicalSha256: "51bd78da6683f3bc"
+canonicalSha256: "01ff3df53cbeff78"
 slug: "/uk/docs/stdlib/async"
 ---
 
@@ -46,7 +46,7 @@ slug: "/uk/docs/stdlib/async"
 | `spawn_with.vr`    | **partial**  | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — життєвий цикл автоматичного вимикача `CircuitState` (`Closed` → `Open` → `HalfOpen` → `Closed`) та класифікація спроб. |
 | `executor.vr`      | **partial** (конфігураційна поверхня) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — конфігураційна поверхня проходить під `--interp`: конструювання `RuntimeBuilder`, його сетери та повні ланцюжки будівника, пресети `AsyncRuntimeConfig` (`default` / `cpu_bound` / `io_bound`) і поверхня сетерів, масові контейнери будівників та алгебричні закони, яким підпорядковуються пресети. Живі цикли `block_on(future)` не мають паритету нативного середовища виконання. |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — модульні, властивісні, інтеграційні та регресійні набори проходять під `--interp`, охоплюючи закони `size_hint` на межах `empty` / `once` / `repeat`, фіксацію вичерпання в циклі опитування, завершення під керуванням генератора через `stream_from_fn`, вичерпання `List` через ручний драйвер опитування та клонування узагальнених елементів. Покриття ланцюжків адаптерів (`map` / `filter` / `take` один поверх одного) залишається частковим через диспетчеризацію в обмежених блоках `implement`. |
-| `generator.vr`     | unverified   | — прив’язаний до середовища виконання; потребує покриття на тестовому стенді виконавця |
+| `generator.vr`     | **unverified** | [core-tests/async/generator](https://github.com/verum-lang/verum/tree/main/core-tests/async/generator) — прив’язаний до середовища виконання; потребує покриття на тестовому стенді виконавця |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — поверхня конструювання для `Sleep`, `SleepUntil` та `Delay`, поділ `TimerInterval` на негайне спрацювання та перший тік, повні цикли скінченного автомата усунення брязкоту (debounce) і дроселювання (throttle), відхилення немонотонного моменту часу, скидання й повторне захоплення на репрезентативних інтервалах та рівність `TimeoutError`. |
 | `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — компенсація дрейфу блокувального `Interval.tick()` та обмеження від’ємного періоду; живе опитування потоку `AsyncInterval` потребує активного виконавця. |
 | `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — `AsyncRead`, `AsyncWrite`, `AsyncBufRead` та опитування власного `WriteFuture<W>` через стани очікування, часткового прогресу, `WriteZero` та помилок вводу-виводу. |

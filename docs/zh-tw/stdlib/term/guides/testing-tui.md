@@ -4,15 +4,15 @@ title: 測試 TUI 應用程式
 description: "針對 update 的單元測試、針對 view 的快照測試，以及使用虛擬終端機的整合測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "a4d9d1a7eba5d18f"
+canonicalSha256: "61d550f39f88fbd9"
 slug: "/zh-tw/docs/stdlib/term/guides/testing-tui"
-status: unverified
-status_detail: "測試 core.term 模型與 Buffer 快照的指南；Layer 3 與 Layer 6 一致性測試套件於 INVENTORY.md 中仍未驗證。"
+status: partial
+status_detail: "測試 core.term 模型與 Buffer 快照的指南；core-tests/term/app/command 為 stable 且 core-tests/term/app/accessibility 為 complete，而 Layer 3 渲染與完整應用程式迴圈測試套件於 INVENTORY.md 中仍為 unverified。"
 ---
 
 # 測試 TUI 應用程式 {#testing-tui-applications}
 
-由於 Elm 架構將所有效應具象化為 `Command` 值，且 `view` 是一個純函式，Verum TUI 應用程式非常容易進行測試。以下三個測試層級涵蓋了整個技術堆疊：
+由於 Elm 架構將具有副作用的執行期動作具象化為 `Command` 值，且 `view` 是一個純函式，Verum TUI 應用程式非常容易進行測試。以下三個測試層級涵蓋了整個技術堆疊：
 
 ## 1. 單元測試 `update` {#1-unit-test-update}
 

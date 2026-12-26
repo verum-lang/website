@@ -4,7 +4,7 @@ title: "Stil kılavuzu"
 description: "Adlandırma, biçimlendirme, içe aktarmalar, deyimler — standart kütüphanenin izlediği kurallar."
 locale: "tr"
 canonicalId: "guides/style-guide"
-canonicalSha256: "63d809d8d859de5d"
+canonicalSha256: "dd9ca5ee77cad33e"
 slug: "/tr/docs/guides/style-guide"
 ---
 
@@ -210,8 +210,10 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 - `core.base.Error`’u (metin tabanlı genel yakalayıcı) hızlı betikler
   ve en içteki sarmalayıcı için ayırın.
-- Hata zincirlerinin düzgün işlenmesi için `@derive(Debug, Display, Error)`
-  aracılığıyla görüntüleme ve hata protokolü uygulamalarını ekleyin.
+- Hata zincirlerinin açıkça işlenmesi için hata türlerinize `Display` (ve
+  gerektiğinde `Debug`) gerçeklenimini açıkça ekleyin, yapısal eşitlik ve
+  kopyalama için `@derive(Clone, Eq)` kullanın (olağan kaynak yolunda `W0507`
+  üreten `@derive(Debug, Display, Error)` kullanımından kaçının).
 
 ## İyileştirme kuralları {#refinement-conventions}
 

@@ -19,7 +19,7 @@ status_defects:
     summary: "Asynchrones I/O-Polling über IoEngine.poll bleibt plattformübergreifend teilweise"
 locale: "de"
 canonicalId: "stdlib/io"
-canonicalSha256: "6d957c8cb5fc2633"
+canonicalSha256: "7ff2d966db50edfa"
 slug: "/de/docs/stdlib/io"
 ---
 
@@ -47,6 +47,33 @@ mount core.io.prelude.*;
 Auf der Ebene des Umbrella-Moduls `core.io` ist `core.io.copy` der
 Stream-Kopierhelfer aus `core.io.buffer` (für Datei-zu-Datei-Kopien verwenden
 Sie `core.io.fs.copy`), und `Cursor<T>` wird aus `core.io.buffer` eingebunden.
+
+## Schnellstart {#quick-start}
+
+```verum
+mount core.io.path.{Path, PathBuf};
+mount core.io.buffer.{BufferCursor, DEFAULT_BUF_CAPACITY};
+mount core.io.protocols.{IoErrorKind, StreamError, SeekFrom};
+
+fn main() {
+    let mut dir = PathBuf.from(&"/var/log");
+    dir.push(&Path.from_str(&"verum"));
+    dir.push(&Path.from_str(&"app.log"));
+    let path = dir.as_path();
+    assert_eq(path.file_name().unwrap(), "app.log");
+    assert_eq(path.extension().unwrap(), "log");
+
+    let mut cursor = BufferCursor.new([0x48_u8, 0x69_u8]);
+    assert_eq(cursor.position(), 0);
+    cursor.set_position(2);
+    assert_eq(cursor.position(), 2);
+
+    let err = StreamError.new(IoErrorKind.NotFound);
+    assert(err.kind() is IoErrorKind.NotFound);
+    let _seek = SeekFrom.Start(0);
+    assert_eq(DEFAULT_BUF_CAPACITY, 8192);
+}
+```
 
 ## Submodul-Status {#submodule-status}
 
@@ -357,7 +384,7 @@ const O_APPEND: Int = 0x0008;
 ```
 
 Modifikator-Bits (CREAT/EXCL/TRUNC/APPEND) sind jeweils einzelne gesetzte Bits und
-paarweise disjunkt — verifiziert durch `core-tests/io/file/property_test.vr::law_modifier_flags_pairwise_disjoint`.
+paarweise disjunkt — verifiziert durch `law_modifier_flags_pairwise_disjoint` in `core-tests/io/file/property_test.vr`.
 
 ---
 

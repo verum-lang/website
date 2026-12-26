@@ -2,10 +2,11 @@
 sidebar_position: 2
 title: "simd"
 description: "ポータブル SIMD — Vec<T,N>、Mask<N>、算術演算、リダクション、シャッフル、ギャザー / スキャッター、GPU。"
-status: regression-only
+status: partial
+status_detail: "core-tests/simd/bytes はインタープリタ下で stable であり、core-tests/simd/gpu はメタデータ型に対する regression-only カバレッジを持ちます。ハードウェアベクトルローワリングおよびネイティブの配列戻り値ストレージ証明は引き続き追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/simd"
-canonicalSha256: "5e696b30df8a1a77"
+canonicalSha256: "120107bc8894c527"
 slug: "/ja/docs/stdlib/simd"
 ---
 

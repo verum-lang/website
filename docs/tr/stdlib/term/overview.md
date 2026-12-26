@@ -4,10 +4,10 @@ title: Genel bakış
 description: "Verum TUI çerçevesi — ham terminalden uygulama çalışma zamanına kadar yedi katman."
 locale: "tr"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "2620ea13b314ab1e"
+canonicalSha256: "698e4cf80d340f98"
 slug: "/tr/docs/stdlib/term/overview"
 status: partial
-status_detail: "core-tests/term/raw/escape ve core-tests/term/layout/constraint yorumlayıcı altında kısmi kapsama, core-tests/term/style/color ise yalnızca regresyon kapsamına sahiptir; kalan TUI alt modülleri doğrulanmamıştır."
+status_detail: "core-tests/term/raw/capabilities ve core-tests/term/app/accessibility complete durumdadır, core-tests/term/app/command stable durumdadır, core-tests/term/raw/escape ve core-tests/term/layout/constraint yorumlayıcı altında kısmi kapsama, core-tests/term/style/color ise yalnızca regresyon kapsamına sahiptir; kalan TUI alt modülleri doğrulanmamıştır."
 ---
 
 # `core.term` — Terminal / TUI çerçevesi {#core-term-terminal-tui-framework}

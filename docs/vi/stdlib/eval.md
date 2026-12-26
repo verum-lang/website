@@ -1,11 +1,12 @@
 ---
 sidebar_position: 3
 title: eval
-description: "Đại số biểu thức Call-by-push-value — nền tảng cho các hiệu ứng và chiến lược đánh giá."
+description: "Đại số biểu thức Call-by-push-value — nền tảng cho các thuộc tính tính toán và chiến lược đánh giá."
 status: regression-only
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch trong core-tests/eval/cbpv bao phủ đại số CbpvTerm, phân loại kind, phép thế tránh bắt giữ biến, rút gọn từng bước nhỏ, chuẩn hóa có ngân sách và tương đương alpha."
 locale: "vi"
 canonicalId: "stdlib/eval"
-canonicalSha256: "88b85369e01a3cfc"
+canonicalSha256: "b3fd9e68ed364f71"
 slug: "/vi/docs/stdlib/eval"
 ---
 

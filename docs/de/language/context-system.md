@@ -4,7 +4,7 @@ title: Kontextsystem
 description: "Verum-Dokumentation: Kontextsystem."
 locale: "de"
 canonicalId: "language/context-system"
-canonicalSha256: "c5aa409ab416952c"
+canonicalSha256: "b5a78921a7fcae60"
 slug: "/de/docs/language/context-system"
 ---
 
@@ -138,7 +138,7 @@ Sie können beide kombinieren. Ein `Database`-Kontext kann dynamisch pro Anfrage
 
 ```verum
 fn f_req() using [A, B, C] { /* ... */ }           // erforderliche Kontexte
-fn f_neg() using [A, !IO] { /* ... */ }            // A erforderlich, IO verboten
+fn f_neg() using [A, !Network] { /* ... */ }       // A erforderlich, Network verboten
 fn f_cfg() using [A if cfg.debug] { /* ... */ }    // bedingt
 fn f_tr()  using [A.readonly()] { /* ... */ }      // transformierte Fähigkeit
 fn f_als() using [A as primary] { /* ... */ }      // mit Alias
@@ -175,13 +175,17 @@ Es ist ein **Fehler**, und der Build schlägt fehl. `[context] unresolved_policy
 Der Ausschluss muss ebenfalls einen echten Kontext benennen: `using [!Databse]` ergibt `error<E605>: undefined context` und keinen stillen No-op, sodass ein Tippfehler niemals wie eine Garantie wirken kann.
 :::
 
-So kodiert Verum „reinen“ (pure) Code:
+Negative Kontexte schließen deklarierte Laufzeitkontexte aus (wie `Network` oder `Database`); sie sind **kein** Ersatz für Kompilierzeit-Reinheit. Kennzeichnen Sie seiteneffektfreie Funktionen mit `pure fn` (einer Berechnungseigenschaft zur Kompilierzeit) und nutzen Sie negative Kontextgruppen, um bestimmte injizierte Laufzeitabhängigkeiten zu verbieten:
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+using NoExternalIO = [!Network, !Database];
 
-fn sum(xs: &List<Int>) -> Int using Pure {
+pure fn sum(xs: &List<Int>) -> Int {
     xs.iter().sum()
+}
+
+fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
+    f"total={sum(xs)}"
 }
 ```
 

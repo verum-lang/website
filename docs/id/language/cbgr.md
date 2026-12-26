@@ -4,7 +4,7 @@ title: "CBGR"
 description: "Dokumentasi Verum: CBGR."
 locale: "id"
 canonicalId: "language/cbgr"
-canonicalSha256: "ddaa91b5cbf15823"
+canonicalSha256: "7cc13f7a1ebb9248"
 slug: "/id/docs/language/cbgr"
 ---
 
@@ -77,14 +77,34 @@ untuk tata letak bit persisnya.
 
 ## Pemeriksaannya {#the-check}
 
-```
-fn deref(r: ThinRef<T>) -> &T {
-    let hdr = header_of(r.pointer);
-    if hdr.generation != r.generation {
-        panic_use_after_free();
-    }
-    unsafe { &*r.pointer }
+Dalam kode pengguna, referensi `&T` dan `&mut T` biasa membawa validasi CBGR
+secara otomatis, sementara `&checked T` menghilangkan pemeriksaan *runtime*
+setelah analisis pelolosan membuktikan keamanannya:
+
+```verum
+fn read_point(p: &Int) -> Int {
+    *p
 }
+
+fn add_checked(a: &checked Int, b: &checked Int) -> Int {
+    *a + *b
+}
+
+fn main() {
+    let x = Heap.new(40);
+    let y = 2;
+    assert_eq(read_point(&*x) + add_checked(&checked y, &checked 0), 42);
+}
+```
+
+Secara konseptual, setiap dereferensi Tingkat 0 melakukan pemeriksaan generasi dan epok:
+
+```text
+deref(r: ThinRef<T>) -> &T:
+    hdr = allocation_header(r.pointer)
+    if hdr.generation != r.generation || hdr.epoch != r.epoch:
+        panic("use after free / expired reference")
+    return &*r.pointer
 ```
 
 Tiga pemuatan, satu perbandingan, satu percabangan kondisional — menjaga validasi
@@ -123,10 +143,11 @@ yang ortogonal — dan Verum menggunakan keduanya.
 
 Generasi berukuran 32-bit. Pada satu alokasi per objek per nanodetik,
 penggulungan ulang (*wraparound*) memakan waktu ~4,3 detik. Untuk mencegah penggunaan ulang generasi sementara
-referensi lama masih menunjuk padanya, pengalokasi menggunakan **epok**: pencacah
-epok lokal-utas bergerak maju secara berkala, dan referensi
-dibatalkan melintasi batas epok. Hal ini ditangani secara otomatis oleh
-*runtime*.
+referensi lama masih menunjuk padanya, pengalokasi menggunakan **epok**: ketika
+generasi 32-bit mengalami penggulungan ulang, operasi CAS atomik memajukan epok 16-bit
+dan mengatur ulang generasi (epok maju secara eksplisit saat penggulungan ulang, bukan
+berdasarkan jam latar belakang berkala), sehingga membatalkan referensi yang dicap dengan
+epok sebelumnya. Hal ini ditangani secara otomatis oleh *runtime*.
 
 ## Bit kapabilitas {#capability-bits}
 
@@ -186,9 +207,10 @@ kompilasi; Anda dapat memeriksa referensi mana yang dipromosikan dengan:
 
 ```bash
 $ verum analyze --escape ./src/main.vr
-function     total   tier0   tier1   tier2   promoted
-process        42       3      39       0          39/42 (92.9%)
-tight_loop      8       0       8       0           8/8  (100%)
+CBGR Escape Analysis Report
+  Functions analyzed: 12
+  Tier 1 (0ns):       47 references promoted (94.0%)
+  Tier 0 (~1.5ns):     3 references retained (6.0%)
 ```
 
 Atau tampilkan rangkaian analisis lengkap dengan `verum analyze --all`. Pada
@@ -204,19 +226,21 @@ beroperasi pada arena memori terpisah dengan akses yang diperiksa secara statis)
 
 ## Angka performa {#performance-numbers}
 
-Profil biaya representatif pada perangkat keras 64-bit modern (build rilis dengan LTO):
+Anggaran desain arsitektur Verum untuk validasi CBGR Tingkat 0 adalah
+`< 15 ns` per pemeriksaan. *Microbenchmark* Criterion di
+`crates/verum_cbgr/benches/production_targets.rs` mengukur rutinitas validasi
+jalur panas jauh di bawah anggaran tersebut:
 
-| Operasi | Siklus | Nanodetik |
-|-----------|--------|-------------|
-| Dereferensi pointer tak terperiksa | 2 | 0,5 |
-| Dereferensi `&checked T` | 2 | 0,5 |
-| Pemeriksaan CBGR `&T` + dereferensi | 55 | 13,8 |
-| Pemeriksaan `&T` + *cache miss* pada tajuk | 220 | 55 |
-| Bebaskan + naikkan generasi | 80 | 20 |
+| Operasi | Terukur / target | Catatan |
+|-----------|-------------------|-------|
+| Dereferensi `&checked T` / `&unsafe T` | *overhead* pemeriksaan `0 ns` | Diverifikasi pada waktu kompilasi atau pembuktian manual; tanpa pemuatan tajuk CBGR |
+| Pemeriksaan CBGR `&T` valid | `~1.6 ns` (target `< 15 ns`) | Validasi generasi + epok pada tajuk hangat |
+| Pemeriksaan CBGR `&T` tidak valid | `~1.2 ns` | Penolakan jalur cepat pada ketidakcocokan generasi |
+| Batch 100 pemeriksaan `&T` | `~1.25 ns` / pemeriksaan | Validasi tajuk tembolok hangat teramortisasi |
 
-Baris "*cache miss*" adalah kasus terburuk — tajuk dirancang untuk berbagi
-garis tembolok (*cache line*) dengan objeknya, sehingga pada pola akses biasa nilainya
-sudah hangat di tembolok.
+Ukur ulang pada perangkat keras target Anda dengan `cargo bench -p verum_cbgr --bench production_targets`.
+Tajuk ditempatkan bersebelahan dengan alokasi sehingga pola akses biasa
+menjaganya tetap berada di garis tembolok (*cache line*) yang sama dengan *payload*.
 
 ## Model mental {#mental-model}
 

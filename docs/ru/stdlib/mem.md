@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: "CBGR (ссылки с поколениями и возможностями) — Heap, Shared, аллокатор, низкоуровневые операции."
 status: partial
+status_detail: "Раскладка CBGR ThinRef/FatRef, маски полномочий, арены с поколениями, указатели опасности, освобождение на основе эпох и классы размеров аллокатора имеют частичное покрытие в интерпретаторе и нативном бэкенде в core-tests/mem/*."
 locale: "ru"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/ru/docs/stdlib/mem"
 ---
 

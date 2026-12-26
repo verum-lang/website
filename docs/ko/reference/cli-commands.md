@@ -4,7 +4,7 @@ title: CLI 명령어
 description: "Verum 문서: CLI 명령어."
 locale: "ko"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "220aa63b27801ba4"
+canonicalSha256: "080b5ba08a1dfb50"
 slug: "/ko/docs/reference/cli-commands"
 ---
 
@@ -235,6 +235,10 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 
 플래그:
 - `--check` — 포맷팅되지 않은 파일이 있으면 오류를 반환합니다(CI 모드).
+- `--stdin` — 표준 입력에서 소스를 읽고 포맷팅된 출력을 표준 출력으로 씁니다.
+- `--stdin-filename <PATH>` — `--stdin`에서 읽을 때 진단에 사용할 파일 이름입니다.
+- `--threads <N>` — 다중 파일 포맷팅을 위한 워커 스레드 수입니다.
+- `--on-parse-error <MODE>` — 파일 파싱 실패 시 동작(skip 또는 error)입니다.
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -540,7 +544,7 @@ baseline / fix 경로는 기존 정렬 순서대로 단일 블록으로 버퍼�
 플래그:
 - `--theorem <THEOREM>` — 정리 이름입니다(진단 레이블 지정 및 이력 귀속에 사용).
 - `--goal <GOAL>` — 초점이 맞춰진 목표의 명제 표현입니다. 여러 줄 목표의 경우 `--goal -`로 표준 입력을 통해 파이핑하십시오.
-- `--lemma <NAME:::SIGNATURE>` — 스코프 내 보조정리입니다(반복 가능). 또는 줄바꿈으로 구분된 목록을 위해 `--lemmas-from <file>`을 사용하십시오.
+- `--lemma <NAME:::SIGNATURE>` — 스코프 내 보조정리입니다(반복 가능).
 - `--max <MAX>` — 최대 제안 개수입니다(기본값 5).
 - `--format <plain|json>`.
 

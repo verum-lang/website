@@ -13,7 +13,7 @@ status_defects:
     summary: "Нативна компіляція може відхиляти виклики через узагальнений ініціалізатор. Обгортка, що передає посилання на збережений запис, може зазнати невдачі, коли її викликач читає поле."
 locale: "uk"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a9750d3da3f9521e"
+canonicalSha256: "565690a8eed93ea3"
 slug: "/uk/docs/stdlib/sync"
 ---
 
@@ -389,7 +389,7 @@ latch.wait_for_zero_timeout(timeout_ns) -> Bool
 `wait_for_zero_timeout` виконує цикл за предикатом під м'ютексом,
 щоітерації переобчислюючи `remaining_ns` відносно абсолютного монотонного дедлайну.
 Хибні пробудження мають повторно перевіряти предикат, а не повідомляти про
-тайм-аут. Див. `core/sync/barrier.vr::CountDownLatch.wait_for_zero_timeout`.
+тайм-аут. Див. `CountDownLatch.wait_for_zero_timeout` у `core/sync/barrier.vr`.
 
 ---
 

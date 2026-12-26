@@ -4,10 +4,10 @@ title: Commandes asynchrones et abonnements
 description: "Les effets de bord à la manière de Verum — réifiés, annulables, asynchrones."
 locale: "fr"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "2149403bc1108a65"
+canonicalSha256: "02bfb8d41f5a4fd1"
 slug: "/fr/docs/stdlib/term/guides/async-commands"
-status: unverified
-status_detail: "Guide sur Command et Subscription dans core.term.app ; les suites de conformité Layer 6 restent non vérifiées dans INVENTORY.md."
+status: partial
+status_detail: "Guide sur Command et Subscription dans core.term.app ; core-tests/term/app/command est stable, tandis que les abonnements et l'exécution complète de la boucle d'événements restent non vérifiés dans INVENTORY.md."
 ---
 
 # Commandes asynchrones et abonnements {#async-commands-subscriptions}

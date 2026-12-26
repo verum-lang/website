@@ -3,10 +3,10 @@ sidebar_position: 4
 title: term
 description: "7 層構成の TUI フレームワーク — raw 端末 I/O、ANSI イベント、適応型カラーとスタイル、ダブルバッファレンダリング、制約／Flex／グリッドレイアウト、19 種類のウィジェット、および Elm アーキテクチャランタイム。"
 status: partial
-status_detail: "インタープリタ環境において core-tests/term/raw/escape および core-tests/term/layout/constraint は partial カバレッジを、core-tests/term/style/color は regression-only カバレッジを持ちます。残りのイベント、レンダリング、ウィジェット、およびアプリスイートは unverified です。"
+status_detail: "インタープリタ環境において core-tests/term/raw/capabilities および core-tests/term/app/accessibility は complete、core-tests/term/app/command は stable、core-tests/term/raw/escape および core-tests/term/layout/constraint は partial カバレッジを、core-tests/term/style/color は regression-only カバレッジを持ちます。残りのイベント、レンダリング、ウィジェット、およびアプリループスイートは unverified です。"
 locale: "ja"
 canonicalId: "stdlib/term"
-canonicalSha256: "44534a798baa89b0"
+canonicalSha256: "e73556ee2a15b01a"
 slug: "/ja/docs/stdlib/term"
 ---
 

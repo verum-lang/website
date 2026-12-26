@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: "Referências Geracionais Baseadas em Capacidades — Heap, Shared, alocador, operações brutas."
 status: partial
+status_detail: "O layout CBGR ThinRef/FatRef, máscaras de capacidade, arenas geracionais, hazard pointers, recuperação por épocas e classes de tamanho do alocador possuem cobertura parcial no interpretador e em código nativo em core-tests/mem/*."
 locale: "pt-br"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/pt-br/docs/stdlib/mem"
 ---
 

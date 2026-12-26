@@ -4,7 +4,7 @@ title: Glossario
 description: "Documentazione Verum: Glossario."
 locale: "it"
 canonicalId: "reference/glossary"
-canonicalSha256: "1e9cf5bf9c7f6469"
+canonicalSha256: "7acf579ff3ccd10f"
 slug: "/it/docs/reference/glossary"
 ---
 
@@ -97,7 +97,10 @@ Indipendente dal livello di riferimento. Vedi
 
 **FatRef** — Riferimento da 32 byte per tipi unsized (slice, `dyn`).
 
-**FFI** — Foreign Function Interface. Blocchi `extern "C"`; solo ABI C.
+**FFI** — Foreign Function Interface. Blocchi `ffi Name { ... }` con contratti e
+dichiarazioni `@extern(...)` che supportano le convenzioni di chiamata `"C"`,
+`"stdcall"`, `"fastcall"`, `"sysv64"`, `"system"`, `"interrupt"` e `"naked"`.
+Vedi **[Linguaggio → FFI](/it/docs/language/ffi)**.
 
 ## G {#g}
 

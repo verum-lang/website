@@ -208,9 +208,9 @@ profile selector. `TargetConfig::matches` evaluates `target_os`,
 `target_arch`, `target_family`, `target_pointer_width`, `target_endian`,
 `target_env`, `target_vendor`, and `feature`, and delegates all other keys
 to a `custom` map populated only via `CompilerOptions::with_cfg_custom`.
-`verum_cli` has no `--cfg` flag, and `[build]` in `verum.toml` has no
+`verum_cli` has no `--cfg` flag, and `[build]` in `Verum.toml` has no
 `runtime` field (its fields are `target`, `opt_level`, `incremental`, `lto`,
-`codegen_units`, `panic`, and `subsystem`).
+`codegen_units`, `panic`, `windows_subsystem`, and `strict_codegen`).
 
 During standard-library precompilation, `DEFAULT_EXCLUDED_RUNTIMES =
 ["embedded", "none"]` in `verum_compiler::module_utils` excludes files

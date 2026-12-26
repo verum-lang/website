@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF e PBKDF2 risiedono nel Ring 1.5 (primitive su byte); Argon2id risiede nel Ring 5 (dominio). Tutti e tre sono implementazioni in Verum puro le cui suite sotto core-tests/security/kdf/* restano non verificate nell'inventario di conformità."
 locale: "it"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/it/docs/stdlib/security/kdf"
 ---
 
@@ -293,7 +293,7 @@ più ampio contro attacchi futuri, ma costa circa 2× in throughput.
 TLS 1.3 definisce un livello sopra HKDF-Expand con una codifica specifica di
 `info`:
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

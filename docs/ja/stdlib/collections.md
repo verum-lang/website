@@ -3,9 +3,10 @@ sidebar_position: 2
 title: コレクション
 description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet — 意味論に忠実なすべてのコレクション。"
 status: partial
+status_detail: "インタープリタ適合性スイートは List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList、および ByteTrie をカバーしています。BTree、TtlCache、および AliasSampler は regression-only であり、Reservoir/Toposort/UnionFind は INVENTORY.md において unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9bbceb8122e8edbc"
+canonicalSha256: "f0535257643e3c23"
 slug: "/ja/docs/stdlib/collections"
 ---
 

@@ -4,10 +4,10 @@ title: Perintah asinkron & langganan
 description: Efek samping dengan cara Verum — tereifikasi, dapat dibatalkan, asinkron.
 locale: "id"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "2149403bc1108a65"
+canonicalSha256: "02bfb8d41f5a4fd1"
 slug: "/id/docs/stdlib/term/guides/async-commands"
-status: unverified
-status_detail: "Panduan Command dan Subscription di core.term.app; suite konformans Layer 6 masih belum terverifikasi di INVENTORY.md."
+status: partial
+status_detail: "Panduan Command dan Subscription di core.term.app; core-tests/term/app/command berstatus stable, sementara langganan dan eksekusi event-loop penuh masih unverified di INVENTORY.md."
 ---
 
 # Perintah asinkron & langganan {#async-commands-subscriptions}

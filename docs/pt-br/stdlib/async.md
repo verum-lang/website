@@ -6,7 +6,7 @@ status: partial
 status_detail: "A cobertura de conformidade varia conforme a API e o backend. Alguns programas assíncronos compilam e executam nativamente, mas isso não estabelece paridade para todos os caminhos de executor, prazo, cancelamento ou limpeza. A sequência de LocalExecutor prescrita nesta página entra em pânico assim que há uma tarefa para conduzir, e block_on também falha; usar spawn e aguardar o handle com await funciona — veja a seção LocalExecutor."
 locale: "pt-br"
 canonicalId: "stdlib/async"
-canonicalSha256: "51bd78da6683f3bc"
+canonicalSha256: "01ff3df53cbeff78"
 slug: "/pt-br/docs/stdlib/async"
 ---
 
@@ -62,7 +62,7 @@ Nível 1, `--test-threads 1`).
 | `spawn_with.vr`    | **partial**  | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — ciclo de vida do disjuntor `CircuitState` (`Closed` → `Open` → `HalfOpen` → `Closed`) e classificação de tentativas. |
 | `executor.vr`      | **partial** (superfície de configuração) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — a superfície de configuração passa sob `--interp`: construção de `RuntimeBuilder`, seus setters e cadeias completas de builder, os presets de `AsyncRuntimeConfig` (`default` / `cpu_bound` / `io_bound`) e superfície de setters, contêineres em lote de builders e as leis algébricas que os presets obedecem. Viagens completas de `block_on(future)` ao vivo carecem de paridade de runtime nativo. |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — suítes unitárias, de propriedade, de integração e de regressão passam sob `--interp`, cobrindo leis de `size_hint` nos limites empty / once / repeat, persistência de exaustão no laço de poll, término orientado por gerador via `stream_from_fn`, drenagem de uma `List` por um driver de poll manual e clonagem de elementos genéricos. A cobertura de adaptadores encadeados (`map` / `filter` / `take` uns sobre os outros) permanece parcial por trás de despacho restrito de `implement`. |
-| `generator.vr`     | unverified   | — vinculado ao runtime; requer cobertura de banco de testes de executor |
+| `generator.vr`     | **unverified** | [core-tests/async/generator](https://github.com/verum-lang/verum/tree/main/core-tests/async/generator) — vinculado ao runtime; requer cobertura de banco de testes de executor |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — a superfície de construção para `Sleep`, `SleepUntil` e `Delay`, a partição imediato-versus-primeiro-tick de `TimerInterval`, viagens completas de máquina de estados de debounce e throttle, recusa de um instante não monotônico, reset-e-aquisição em intervalos representativos e igualdade de `TimeoutError`. |
 | `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — compensação de deriva de `Interval.tick()` bloqueante e restrição de período negativo; o polling de stream `AsyncInterval` ao vivo requer um executor ativo. |
 | `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — `AsyncRead`, `AsyncWrite`, `AsyncBufRead` e polling de `WriteFuture<W>` de posse própria entre pendente, progresso parcial, `WriteZero` e erros de E/S. |

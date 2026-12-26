@@ -1,7 +1,8 @@
 ---
 title: core.compress — compression codecs
 description: Pure-Verum Gzip, raw DEFLATE, zlib, Brotli, Zstd (with dictionaries), and LZ4 codecs with bounded decoding, decompression-bomb protection, and runtime algorithm dispatch.
-status: regression-only
+status: partial
+status_detail: "Interpreter conformance tests pass for mod_gzip, mod_lz4, mod_brotli, and mod_zstd (stable) and cover the top-level Algorithm and CompressError dispatch surface in core-tests/compress/mod (regression-only); full native AOT parity remains tracked."
 ---
 
 # `core.compress` — Compression codecs

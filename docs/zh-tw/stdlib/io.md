@@ -19,7 +19,7 @@ status_defects:
     summary: "透過 IoEngine.poll 進行的非同步 I/O 輪詢在各平台上仍屬部分支援"
 locale: "zh-tw"
 canonicalId: "stdlib/io"
-canonicalSha256: "6d957c8cb5fc2633"
+canonicalSha256: "7ff2d966db50edfa"
 slug: "/zh-tw/docs/stdlib/io"
 ---
 
@@ -41,6 +41,33 @@ mount core.io.prelude.*;
 - **函式：** `print`、`println`、`eprint`、`eprintln`、`read_to_string`、`read_line`、`exists`、`is_file`、`is_dir`，以及（於 Linux、macOS 與 Windows 上）`read_dir`
 
 在 `core.io` 總覽層級中，`core.io.copy` 是來自 `core.io.buffer` 的串流複製輔助函式（檔案對檔案複製請改用 `core.io.fs.copy`），而 `Cursor<T>` 則掛載自 `core.io.buffer`。
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.io.path.{Path, PathBuf};
+mount core.io.buffer.{BufferCursor, DEFAULT_BUF_CAPACITY};
+mount core.io.protocols.{IoErrorKind, StreamError, SeekFrom};
+
+fn main() {
+    let mut dir = PathBuf.from(&"/var/log");
+    dir.push(&Path.from_str(&"verum"));
+    dir.push(&Path.from_str(&"app.log"));
+    let path = dir.as_path();
+    assert_eq(path.file_name().unwrap(), "app.log");
+    assert_eq(path.extension().unwrap(), "log");
+
+    let mut cursor = BufferCursor.new([0x48_u8, 0x69_u8]);
+    assert_eq(cursor.position(), 0);
+    cursor.set_position(2);
+    assert_eq(cursor.position(), 2);
+
+    let err = StreamError.new(IoErrorKind.NotFound);
+    assert(err.kind() is IoErrorKind.NotFound);
+    let _seek = SeekFrom.Start(0);
+    assert_eq(DEFAULT_BUF_CAPACITY, 8192);
+}
+```
 
 ## 子模組狀態 {#submodule-status}
 
@@ -312,7 +339,7 @@ const O_TRUNC:  Int = 0x0400;
 const O_APPEND: Int = 0x0008;
 ```
 
-修飾位元（CREAT / EXCL / TRUNC / APPEND）各自僅設定單一位元且兩兩互斥 — 已由 `core-tests/io/file/property_test.vr::law_modifier_flags_pairwise_disjoint` 驗證。
+修飾位元（CREAT / EXCL / TRUNC / APPEND）各自僅設定單一位元且兩兩互斥 — 已由 `core-tests/io/file/property_test.vr` 中的 `law_modifier_flags_pairwise_disjoint` 驗證。
 
 ---
 

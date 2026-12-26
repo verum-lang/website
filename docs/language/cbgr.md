@@ -73,14 +73,34 @@ for the exact bit layout.
 
 ## The check
 
-```
-fn deref(r: ThinRef<T>) -> &T {
-    let hdr = header_of(r.pointer);
-    if hdr.generation != r.generation {
-        panic_use_after_free();
-    }
-    unsafe { &*r.pointer }
+In user code, ordinary `&T` and `&mut T` references carry CBGR
+validation automatically, while `&checked T` elides runtime checks once
+escape analysis proves safety:
+
+```verum
+fn read_point(p: &Int) -> Int {
+    *p
 }
+
+fn add_checked(a: &checked Int, b: &checked Int) -> Int {
+    *a + *b
+}
+
+fn main() {
+    let x = Heap.new(40);
+    let y = 2;
+    assert_eq(read_point(&*x) + add_checked(&checked y, &checked 0), 42);
+}
+```
+
+Conceptually, each Tier 0 dereference performs a generation and epoch check:
+
+```text
+deref(r: ThinRef<T>) -> &T:
+    hdr = allocation_header(r.pointer)
+    if hdr.generation != r.generation || hdr.epoch != r.epoch:
+        panic("use after free / expired reference")
+    return &*r.pointer
 ```
 
 Three loads, one compare, one conditional branch — keeping Tier 0
@@ -119,10 +139,11 @@ safety mechanisms — and Verum uses both.
 
 Generations are 32-bit. At one allocation per object per nanosecond,
 wraparound takes ~4.3 seconds. To prevent reuse of a generation while
-old references still point at it, the allocator uses **epochs**: a
-thread-local epoch counter advances periodically, and references are
-invalidated across epoch boundaries. This is handled automatically by
-the runtime.
+old references still point at it, the allocator uses **epochs**: when a
+32-bit generation wraps around, an atomic CAS advances the 16-bit epoch
+and resets the generation (epochs advance explicitly on wraparound, not
+on a periodic background clock), invalidating references stamped with
+earlier epochs. This is handled automatically by the runtime.
 
 ## Capability bits
 
@@ -182,9 +203,10 @@ artefacts; you can inspect which references got promoted with:
 
 ```bash
 $ verum analyze --escape ./src/main.vr
-function     total   tier0   tier1   tier2   promoted
-process        42       3      39       0          39/42 (92.9%)
-tight_loop      8       0       8       0           8/8  (100%)
+CBGR Escape Analysis Report
+  Functions analyzed: 12
+  Tier 1 (0ns):       47 references promoted (94.0%)
+  Tier 0 (~1.5ns):     3 references retained (6.0%)
 ```
 
 Or dump the full analysis suite with `verum analyze --all`. On
@@ -200,19 +222,21 @@ operate on a separate memory arena with statically checked accesses).
 
 ## Performance numbers
 
-Representative cost profile on modern 64-bit hardware (release build with LTO):
+Verum's architectural design budget for Tier 0 CBGR validation is
+`< 15 ns` per check. Criterion microbenchmarks in
+`crates/verum_cbgr/benches/production_targets.rs` measure the hot-path
+validation routines well below that budget:
 
-| Operation | Cycles | Nanoseconds |
-|-----------|--------|-------------|
-| Unchecked pointer deref | 2 | 0.5 |
-| `&checked T` deref | 2 | 0.5 |
-| `&T` CBGR check + deref | 55 | 13.8 |
-| `&T` check + cache miss on header | 220 | 55 |
-| Free + increment generation | 80 | 20 |
+| Operation | Measured / target | Notes |
+|-----------|-------------------|-------|
+| `&checked T` / `&unsafe T` deref | `0 ns` check overhead | Compile-time verified or manual proof; no CBGR header load |
+| `&T` valid CBGR check | `~1.6 ns` (target `< 15 ns`) | Generation + epoch validation on warm header |
+| `&T` invalid CBGR check | `~1.2 ns` | Fast-path rejection on generation mismatch |
+| `&T` 100-check batch | `~1.25 ns` / check | Amortised warm-cache header validation |
 
-The "cache miss" line is worst case — the header is designed to share
-a cache line with the object, so in typical access patterns it's
-already hot.
+Re-measure on your target hardware with `cargo bench -p verum_cbgr --bench production_targets`.
+The header is placed adjacent to the allocation so typical access patterns
+keep it in the same cache line as the payload.
 
 ## Mental model
 

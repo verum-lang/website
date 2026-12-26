@@ -4,18 +4,19 @@ title: Elm örüntüsü
 description: "Tam async entegrasyonuyla Verum'da Model / update / view / subscriptions."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "53a9e2a5f7ed3e0a"
+canonicalSha256: "2ca7c0be08c31d84"
 slug: "/tr/docs/stdlib/term/concepts/elm-pattern"
-status: unverified
-status_detail: "core.term.app'in Model / Command / Subscription mimarisine yönelik kavramsal kılavuz; Layer 6 uyumluluk paketleri INVENTORY.md'de doğrulanmamış durumdadır."
+status: partial
+status_detail: "core.term.app'in Model / Command / Subscription mimarisine yönelik kavramsal kılavuz; core-tests/term/app/command stable ve core-tests/term/app/accessibility complete durumdadır, tam olay döngüsü ve istemler ise INVENTORY.md'de doğrulanmamış durumdadır."
 ---
 
 # Verum'da Elm örüntüsü {#the-elm-pattern-in-verum}
 
 Verum'un TUI çatısı The Elm Architecture (TEA) etrafında inşa edilmiştir: saf
 bir durum geçiş işlevi, saf bir görünüm işlevi ve çalışma zamanının
-gerçekleştirmesi gereken yan etkilerin somutlaştırılmış (reified) bir tanımı.
-TEA yalnızca biçimsel bir tercih değildir — çatının size yapısal
+gerçekleştirmesi gereken yan etkili çalışma zamanı eylemlerinin (komutların)
+somutlaştırılmış (reified) bir tanımı — Verum'un derleme zamanı hesaplama
+özelliklerinden ayrıdır. TEA yalnızca biçimsel bir tercih değildir — çatının size yapısal
 eşzamanlılığı, belirlenimci (deterministic) testleri ve güvenli iptali
 doğrudan sunabilmesini sağlayan temel yapıdır.
 
@@ -90,7 +91,7 @@ ayrık bir göreve yükseltilir.
 Olay döngüsü sonlandıktan sonra ve terminal geri yüklenmeden önce çağrılır.
 Durumu diske yazmak, son bir özet günlüğü kaydetmek vb. için kullanın.
 
-## Komutlar — dışa dönük etkiler {#commands-out-going-effects}
+## Komutlar — dışa dönük çalışma zamanı eylemleri {#commands-out-going-effects}
 
 ```verum
 public type Command<Msg> is

@@ -3,9 +3,10 @@ sidebar_position: 3
 title: "理論間相互運用"
 description: "理論レジストリ、Kan 拡張翻訳、降下整合性監査、JSON-RPC 相互交換プロトコル、MSFS 座標、Nieuwenhuis-Oliveras 一致閉包、およびフレームワーク横断 Morita ブリッジ。"
 status: partial
+status_detail: "core-tests/theory_interop/bridges はインタープリタ下で complete です。coord および coord_ordinal は unverified のスイートを持ち、core/protocol/congruence_closure は独立したスイートが未整備です。"
 locale: "ja"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "9cfcb4b82efccaea"
+canonicalSha256: "989964aa629c4c97"
 slug: "/ja/docs/stdlib/theory-interop"
 ---
 
@@ -353,7 +354,7 @@ fn main() {
 | `protocol.vr` | **unverified** | 6 つの JSON-RPC メソッドおよび型付きパラメータパーサー — `core-tests/` スイートなし |
 | `congruence_closure.vr` | **unverified** | シグネチャテーブル一致閉包 — `core-tests/` スイートなし |
 | `coord.vr` | **unverified** | 順序数代数、MSFS 座標、および判定 — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) および [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) が `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT`、および `registered_morita_pairs()` をカバー；`htt_to_owl2` は DL 決定可能フラグメントに対して忠実であり、`owl2_to_htt` と 1 対 1 で対になる 31 個の証人パラメータ化済み逆方向マーカーを備えています |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) が `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT`、および `registered_morita_pairs()` をカバー；`htt_to_owl2` は DL 決定可能フラグメントに対して忠実であり、`owl2_to_htt` と 1 対 1 で対になる 31 個の証人パラメータ化済み逆方向マーカーを備えています |
 
 ## 関連項目 {#see-also}
 

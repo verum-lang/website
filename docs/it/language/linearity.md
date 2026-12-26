@@ -4,7 +4,7 @@ title: Tipi lineari e affini
 description: "Risorse esattamente-una-volta e al-massimo-una-volta a livello di tipo, fatte rispettare a tempo di compilazione con costo nullo a runtime."
 locale: "it"
 canonicalId: "language/linearity"
-canonicalSha256: "e9465ba4cb3c9217"
+canonicalSha256: "a943b37979380212"
 slug: "/it/docs/language/linearity"
 ---
 
@@ -470,7 +470,10 @@ I protocolli che vogliono essere implementabili da tipi lineari devono dichiarar
 | Distruzione automatica nativa | Incompleta | un modificatore di risorsa non è garanzia di esecuzione del distruttore nativo |
 | Frecce polimorfiche rispetto alla linearità | Non supportato | — |
 
-Le fixture di conformità si trovano in `vcs/specs/L1-core/linearity/`. I controlli d'uso a tempo di compilazione e la pulizia a runtime sono requisiti separati; superare l'uno non dimostra l'altro.
+Le fixture di conformità si trovano sotto `vcs/specs/L0-critical/memory-safety/`
+(incluse `cbgr-analysis/linear_types.vr` e
+`linear_unconsumed_on_one_branch.vr`). I controlli d'uso a tempo di compilazione
+e la pulizia a runtime sono requisiti separati; superare l'uno non dimostra l'altro.
 
 ## FAQ {#faq}
 

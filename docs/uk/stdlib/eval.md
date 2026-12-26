@@ -1,11 +1,12 @@
 ---
 sidebar_position: 3
 title: eval
-description: "Алгебра термів Call-by-Push-Value — основи для побічних ефектів і стратегій обчислення."
+description: "Алгебра термів Call-by-Push-Value — основи для обчислювальних властивостей і стратегій обчислення."
 status: regression-only
+status_detail: "Тести відповідності в інтерпретаторі в core-tests/eval/cbpv охоплюють алгебру CbpvTerm, класифікацію родів, підстановку без захоплення змінних, малокрокову редукцію, бюджетовану нормалізацію та альфа-еквівалентність."
 locale: "uk"
 canonicalId: "stdlib/eval"
-canonicalSha256: "88b85369e01a3cfc"
+canonicalSha256: "b3fd9e68ed364f71"
 slug: "/uk/docs/stdlib/eval"
 ---
 

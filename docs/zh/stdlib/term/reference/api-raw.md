@@ -4,10 +4,10 @@ title: "API 参考 —— 原始终端"
 description: "RawTerminal、EscapeWriter、TermCapabilities、CursorShape、剪贴板。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "de07b8cf3759e521"
+canonicalSha256: "296e6478c3be895c"
 slug: "/zh/docs/stdlib/term/reference/api-raw"
 status: partial
-status_detail: "在解释器下，core-tests/term/raw/escape 已有部分覆盖；backend、capability 和 clipboard 测试套件仍处于未验证状态。"
+status_detail: "在解释器下，core-tests/term/raw/capabilities 为 complete 且 core-tests/term/raw/escape 具备 partial 覆盖；backend 与 clipboard 测试套件仍处于 unverified 状态。"
 ---
 
 # API 参考 —— 原始终端 {#api-reference-raw-terminal}

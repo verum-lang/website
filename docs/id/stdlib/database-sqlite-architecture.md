@@ -6,7 +6,7 @@ status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 diimplemen
 sidebar_position: 2
 locale: "id"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/id/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -982,8 +982,12 @@ Untuk menambatkan "apa yang sebenarnya dilakukan mesin":
 
 Jika ada yang gagal di L1..L4, kesalahan naik ke atas sebagai `ExecError(code,
 msg)`, dibungkus oleh L6 sebagai `StmtError`, dan L7 memunculkannya sebagai
-`DbError.DbStmtError(_)` (atau salah satu varian yang lebih spesifik jika kode
-cocok dengan kelas yang sudah dikenal — `DbConstraint`, `DbBusy`, `DbReadonly`).
+`SqliteApiDbError.DbStmtError(_)` (atau salah satu varian L7 yang lebih spesifik
+jika kode cocok dengan kelas yang sudah dikenal —
+`SqliteApiDbError.DbConstraint`, `SqliteApiDbError.DbBusy`,
+`SqliteApiDbError.DbReadonly`). Lapisan adaptor dalam
+`core.database.sqlite.error` memetakan varian L7 internal tersebut ke varian
+umum `DbError.Adapter` dan `DbError.QueryFailed` milik Spindle.
 
 ## Strategi pengujian per lapisan {#testing-strategy-per-layer}
 

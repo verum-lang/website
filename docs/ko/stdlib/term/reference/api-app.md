@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "API 레퍼런스 — 앱 프레임워크"
 description: "Model, Command, Subscription, run, run_async, 대화형 프롬프트 및 OSC 133 접근성 마커."
-status: unverified
-status_detail: "Model, Command, Subscription, run, run_async, 프롬프트 및 OSC 133 접근성 헬퍼가 core.term.app에 구현되어 있으며, core-tests/term/app/prompt는 현재 INVENTORY.md에서 unverified 상태입니다."
+status: partial
+status_detail: "인터프리터에서 core-tests/term/app/accessibility는 complete 상태이고 core-tests/term/app/command는 stable 상태이며, core-tests/term/app/prompt와 전체 이벤트 루프는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "78e4803247645bc4"
+canonicalSha256: "d46a46870f1f4ab3"
 slug: "/ko/docs/stdlib/term/reference/api-app"
 ---
 

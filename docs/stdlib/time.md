@@ -3,6 +3,7 @@ sidebar_position: 2
 title: time
 description: Duration, Instant, SystemTime, RFC 3339, cron, duration parsing, and Julian Day — monotonic and wall-clock time.
 status: partial
+status_detail: "Interpreter conformance tests pass for duration_parse, system_time, rfc3339, and cron (stable); duration and julian carry partial coverage; instant, stopwatch, and mod carry unverified suites in INVENTORY.md."
 ---
 
 # `core.time` — Durations, instants, calendars
@@ -49,7 +50,7 @@ the truth-table over the module's public API exercised by
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — record-based constructors/accessors, signed decomposition, negative Debug output and the `Int.MIN × -1` multiplication guard have regression coverage. Sorting records and test-pipeline `d / Int` remain pinned limitations. Broader native revalidation is pending. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — passes under the interpreter and covers human-readable and ISO 8601 duration parsing along with structured error paths; broader AOT parity validation remains tracked. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` and `Time.monotonic` use `core.intrinsics.runtime.time.monotonic_nanos`. Signed arithmetic and record round-trips have focused controls; record sorting remains pinned. The clock is process-relative, so subtraction controls must start away from zero. |
-| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — cross-platform `Stopwatch` backed by `monotonic_nanos` and `Duration`, covering `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap`, and `is_running`. |
+| `stopwatch.vr` | **unverified** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — cross-platform `Stopwatch` backed by `monotonic_nanos` and `Duration`, covering `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap`, and `is_running`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — carry-normalised signed `checked_add`/`checked_sub` preserving `nanos ∈ [0, 1e9)`, signed-timeline semantics where `Maybe.None` signals `Int64` overflow while pre-epoch timestamps remain valid (consistent with `from_timestamp(-100)`), and floor-normalised negative inputs in `from_timestamp_millis`. Record sorting remains a known limitation. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — interpreter coverage includes UTC and offset formatting, Euclidean pre-1970 day splitting, and round-trip parsing. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — interpreter coverage includes the floor semantics of `decompose` and minute alignment for instants before the epoch. |
@@ -311,14 +312,24 @@ Time.sleep_ms(ms)                       Time.sleep_secs(secs)
 
 ## Low-level intrinsics
 
-```verum
-monotonic_nanos() -> UInt64              // CLOCK_MONOTONIC / equivalent
-realtime_nanos() -> UInt64               // CLOCK_REALTIME / equivalent
-realtime_secs() -> Int64
-sleep_ms(ms)                             sleep_ns(ns)
-```
+These `@requires_runtime` intrinsics live in `core.intrinsics.runtime.time`
+(not re-exported from `core.time`) and back the higher-level `Instant`,
+`SystemTime`, `Stopwatch`, and `Time` APIs:
 
-These are `@requires_runtime` intrinsics backing the higher-level API.
+```verum
+mount core.intrinsics.runtime.time.{
+    monotonic_nanos,
+    realtime_nanos,
+    realtime_secs,
+    sleep_ms,
+    sleep_ns,
+};
+
+// monotonic_nanos() -> UInt64           // CLOCK_MONOTONIC / equivalent
+// realtime_nanos() -> UInt64            // CLOCK_REALTIME / equivalent
+// realtime_secs() -> Int64
+// sleep_ms(ms: UInt64) / sleep_ns(ns: UInt64)
+```
 
 ---
 
@@ -500,7 +511,6 @@ rather than wrapping the result. Remaining limitations are listed below.
 | Module | Current limitation | Notes |
 |---|---|---|
 | `cron.vr` | No support for vixie-cron extensions (`@hourly`/`W`/`L`/`#n`). | Only standard 5-field POSIX crontab expressions are parsed. |
-| `rfc3339.vr` | Empty fractional parts, 10+ digit fractional truncation, and out-of-range offset boundary checks remain partial. | Validate untrusted inputs at boundaries when strict rejection is required. |
 
 ## See also
 

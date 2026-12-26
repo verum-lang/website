@@ -2,10 +2,11 @@
 sidebar_position: 2
 title: "simd"
 description: "可移植 SIMD —— Vec<T,N>、Mask<N>、算术运算、归约、洗牌、聚集/分散访存与 GPU。"
-status: regression-only
+status: partial
+status_detail: "core-tests/simd/bytes 在解释器下为 stable，core-tests/simd/gpu 对元数据类型具有 regression-only 覆盖率；硬件向量降级与原生数组返回存储证明仍在跟进中。"
 locale: "zh"
 canonicalId: "stdlib/simd"
-canonicalSha256: "5e696b30df8a1a77"
+canonicalSha256: "120107bc8894c527"
 slug: "/zh/docs/stdlib/simd"
 ---
 

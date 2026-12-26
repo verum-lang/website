@@ -3,9 +3,10 @@ sidebar_position: 1
 title: "base — 基礎模組"
 description: "Verum 前導模組 — Maybe、Result、Iterator、運算子協定、panic、env、Cell。"
 status: partial
+status_detail: "直譯器一致性測試套件在 core.base 各子模組中通過（INVENTORY.md 中將 base/env 與 base/coercion 標記為 complete，核心型別標記為 partial）；原生 AOT 同等支援及殘餘的迭代器／資料／顯示邊界案例仍依各子模組追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/base"
-canonicalSha256: "cf3fd74f5a934442"
+canonicalSha256: "9985c703f909208d"
 slug: "/zh-tw/docs/stdlib/base"
 ---
 

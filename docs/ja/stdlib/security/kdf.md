@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF と PBKDF2 は Ring 1.5（byte-primitive）、Argon2id は Ring 5（domain）に属します。いずれも純粋な Verum 実装であり、core-tests/security/kdf/* 配下のスイートは適合性インベントリにおいて unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/ja/docs/stdlib/security/kdf"
 ---
 
@@ -253,7 +253,7 @@ OKM  = T(1) || T(2) || ... || T(N), L バイトに切り詰め
 
 TLS 1.3 は、特定の `info` エンコーディングを用いた HKDF-Expand 上のレイヤーを定義しています:
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

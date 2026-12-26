@@ -4,7 +4,7 @@ title: Panduan gaya
 description: "Penamaan, pemformatan, impor, idiom — konvensi yang diikuti oleh stdlib."
 locale: "id"
 canonicalId: "guides/style-guide"
-canonicalSha256: "63d809d8d859de5d"
+canonicalSha256: "dd9ca5ee77cad33e"
 slug: "/id/docs/guides/style-guide"
 ---
 
@@ -204,8 +204,11 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 - Cadangkan `core.base.Error` (penampung umum berbasis teks) untuk skrip cepat
   dan pembungkus terdalam.
-- Lampirkan implementasi display dan protokol galat melalui
-  `@derive(Debug, Display, Error)` agar rantai galat ditampilkan dengan benar.
+- Implementasikan `Display` (dan `Debug` bila berguna) secara eksplisit untuk
+  tipe galat Anda agar rantai galat ditampilkan dengan jelas, dan gunakan
+  `@derive(Clone, Eq)` untuk kesetaraan struktural serta kloning (hindari
+  `@derive(Debug, Display, Error)` pada jalur sumber biasa, yang memancarkan
+  `W0507`).
 
 ## Konvensi penyempurnaan {#refinement-conventions}
 

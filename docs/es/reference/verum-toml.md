@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentación de Verum: Verum.toml."
 locale: "es"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c75b162bbdf55100"
+canonicalSha256: "ec8d717f8e912e03"
 slug: "/es/docs/reference/verum-toml"
 ---
 
@@ -239,9 +239,8 @@ de capacidades y la relación entre coste y completitud por estrategia.
 ```toml
 [verify]
 # Comportamiento base
-default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
-                                          # proof | thorough | reliable | certified |
-                                          # coherent_static | coherent_runtime | coherent | synthesize
+default_strategy      = "formal"          # runtime | static | fast | formal |
+                                          # proof | thorough | reliable | certified | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # escribe .verum/state/smt-stats.json
 persist_stats         = true

@@ -4,10 +4,10 @@ title: Panoramica
 description: "Il framework TUI di Verum — sette livelli dal terminale grezzo al runtime dell'applicazione."
 locale: "it"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "2620ea13b314ab1e"
+canonicalSha256: "698e4cf80d340f98"
 slug: "/it/docs/stdlib/term/overview"
 status: partial
-status_detail: "core-tests/term/raw/escape e core-tests/term/layout/constraint hanno copertura parziale e core-tests/term/style/color ha copertura solo di regressione sotto l'interprete; i restanti sottomoduli TUI non sono verificati."
+status_detail: "core-tests/term/raw/capabilities e core-tests/term/app/accessibility sono complete, core-tests/term/app/command è stable, core-tests/term/raw/escape e core-tests/term/layout/constraint hanno copertura partial e core-tests/term/style/color ha copertura regression-only sotto l'interprete; i restanti sottomoduli TUI non sono verificati."
 ---
 
 # `core.term` — Framework per terminale / TUI {#core-term-terminal-tui-framework}

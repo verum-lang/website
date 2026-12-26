@@ -4,7 +4,7 @@ title: 関数
 description: "Verum ドキュメント: 関数。"
 locale: "ja"
 canonicalId: "language/functions"
-canonicalSha256: "71f5af3ab4411e53"
+canonicalSha256: "62ce9219b1b6ccb0"
 slug: "/ja/docs/language/functions"
 ---
 
@@ -106,10 +106,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 レシーバパラメータには専用の形式を使用します。
 
 ```verum
-fn method(&self) { ... }          // 不変借用
-fn mutate(&mut self) { ... }      // 可変借用
-fn consume(self) { ... }          // 値渡し
-fn checked(&checked self) { ... } // 安全性証明済み借用
+fn method(&self) { ... }               // 不変借用
+fn mutate(&mut self) { ... }           // 可変借用
+fn consume(self) { ... }               // 値渡し
+fn read_checked(&checked self) { ... } // 安全性証明済み借用
 ```
 
 

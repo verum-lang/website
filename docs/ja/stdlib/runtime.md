@@ -19,7 +19,7 @@ status_defects:
     summary: "sleep を跨いだ経過時間の計測はインタプリタ下で信頼性がありません。代わりに両側で直接クロックを読み取ってください。"
 locale: "ja"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c0ed3ea13ff58b06"
+canonicalSha256: "ea4f787d96622cda"
 slug: "/ja/docs/stdlib/runtime"
 ---
 
@@ -45,7 +45,7 @@ runtime モジュールは、言語がオペレーティングシステムと接
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — スレッドローカルスロットの再エクスポート |
 | `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — Unicode の大文字・小文字カテゴリのペアが 1 組誤って分類されている |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — sleep を跨いで計測した経過時間がインタプリタ下では信頼できない |
-| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — 1 つのコンテキストスロットへの並列書き込みに整合性がない |
+| `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — 有効なインタプリタおよびネイティブテストが通過。1 つのコンテキストスロットへの並列書き込みは引き続き追跡中 |
 | `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit と join は動作。`ThreadPool` は `fn(Int) -> Int` / `fn(Int)` コールバックを受け付ける |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` に限定。macOS ネイティブスレッドは spawn/join/detach をサポートし、インタプリタはネイティブスレッドの生成を拒否する |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — プロファイル設定（`RuntimeConfig`, `IoOp`）。2 つの表示パスが不完全 |

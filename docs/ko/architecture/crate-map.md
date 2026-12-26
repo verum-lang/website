@@ -4,7 +4,7 @@ title: "크레이트 맵"
 description: "Verum 문서: 크레이트 맵."
 locale: "ko"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "7711ae75592d62ee"
+canonicalSha256: "8614fb3271c51989"
 slug: "/ko/docs/architecture/crate-map"
 ---
 
@@ -67,7 +67,7 @@ slug: "/ko/docs/architecture/crate-map"
 | `verum_lsp`         | Language Server Protocol 구현(LSP 3.17): 자동 완성, 진단, 호버, 코드 액션, 의미 토큰, 정제 검증, 망라성 힌트, CBGR 힌트, 인라인 값, 타입 계층, 워크스페이스 인덱스, 스크립트 모드 파싱을 제공합니다. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Debug Adapter Protocol 서버입니다. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Studio 호스트, 프로젝트 분석, 검토된 에이전트 작업, 프로세스 외부 소스 증명 통합 및 브라우저 워크스페이스 UI를 담당합니다. | `src/`, `ui/` |
-| `verum_cli`         | 명령줄 프론트엔드(바이너리 `verum`). 모든 하위 명령을 포함합니다: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
+| `verum_cli`         | 명령줄 프론트엔드(바이너리 `verum`). 모든 하위 명령을 포함합니다: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `analyze`, `audit`, `cache`, `cog-registry`, `doc`, `doctor`, `explain`, `init`, `llm-tactic`, `package` (`publish`/`search`), `proof-draft`, `proof-repair`, `proof-repl`, `stdlib`, `verify`, `watch`, … | `main.rs`, `commands/` |
 | `verum_integration_tests` | 워크스페이스 전반의 종단 간 통합 테스트 모음입니다. | `lib.rs` |
 | `verum_test_support` | 픽스처와 타이밍 하네스를 크레이트마다 중복 작성하지 않고 한 번만 작성할 수 있도록 테스트 모음이 기반으로 사용하는 공유 헬퍼입니다. | `lib.rs` |
 

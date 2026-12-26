@@ -3,9 +3,10 @@ sidebar_position: 5
 title: 내장 함수
 description: "컴파일러 내장 함수 — 산술, 비트 연산, 부동 소수점, 메모리, 원자적 연산, 텐서, GPU, 런타임 및 저수준 하드웨어 연산."
 status: partial
+status_detail: "인터프리터 및 네이티브 적합성 커버리지는 arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor 및 gpu 인트린직에 걸쳐 있으며, 문서화된 하위 모듈별 Tier-1 AOT 공백은 INVENTORY.md에서 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "27253e9fc5e98698"
+canonicalSha256: "bcb83fe23f436972"
 slug: "/ko/docs/stdlib/intrinsics"
 ---
 

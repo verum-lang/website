@@ -3,9 +3,10 @@ sidebar_position: 1
 title: base
 description: "Verum başlangıç yüklemesi (prelude) — Maybe, Result, Iterator, işleç protokolleri, panic, env ve hücreler."
 status: partial
+status_detail: "Yorumlayıcı uyumluluk paketleri core.base alt modülleri genelinde geçer (INVENTORY.md içinde base/env ve base/coercion complete, çekirdek türler ise partial olarak işaretlenmiştir); yerel AOT denkliği ile kalan yineleyici/veri/görüntüleme uç durumları alt modül bazında izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/base"
-canonicalSha256: "cf3fd74f5a934442"
+canonicalSha256: "9985c703f909208d"
 slug: "/tr/docs/stdlib/base"
 ---
 

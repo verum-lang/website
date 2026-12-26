@@ -1,10 +1,11 @@
 ---
 title: "core.protobuf — Codec per il formato wire Protocol Buffers"
 description: "Encoder a basso livello per il formato wire Protocol Buffers e decoder streaming ProtobufCursor con primitive varint, ZigZag, a larghezza fissa e length-delimited con limite."
-status: regression-only
+status: partial
+status_detail: "core-tests/protobuf/wire è stable sotto l'interprete e core-tests/protobuf/error dispone di copertura regression-only; la piena parità nativa AOT resta tracciata."
 locale: "it"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "3850675744460df0"
+canonicalSha256: "b3155e8dbd519248"
 slug: "/it/docs/stdlib/protobuf"
 ---
 

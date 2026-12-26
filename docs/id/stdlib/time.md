@@ -3,9 +3,10 @@ sidebar_position: 2
 title: "waktu"
 description: "Duration, Instant, SystemTime, RFC 3339, cron, penguraian durasi, dan Hari Julian — waktu monotonik dan waktu jam dinding."
 status: partial
+status_detail: "Pengujian kesesuaian interpreter lulus untuk duration_parse, system_time, rfc3339, dan cron (stable); duration dan julian memiliki cakupan partial; instant, stopwatch, dan mod memiliki suite berstatus unverified dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/time"
-canonicalSha256: "3fc8759742d05553"
+canonicalSha256: "e9786ff9651667bc"
 slug: "/id/docs/stdlib/time"
 ---
 
@@ -53,7 +54,7 @@ tabel kebenaran atas API publik modul tersebut yang diuji oleh
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — konstruktor/aksesor berbasis rekaman, dekomposisi bertanda, keluaran Debug negatif, dan penjaga perkalian `Int.MIN × -1` memiliki cakupan regresi. Pengurutan rekaman dan `d / Int` pada jalur uji tetap menjadi keterbatasan yang dipatok. Validasi ulang native yang lebih luas masih tertunda. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — lulus di bawah interpreter dan mencakup penguraian durasi yang dapat dibaca manusia serta ISO 8601 beserta jalur galat terstruktur; validasi paritas AOT yang lebih luas masih dilacak. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` dan `Time.monotonic` menggunakan `core.intrinsics.runtime.time.monotonic_nanos`. Aritmetika bertanda dan bolak-balik rekaman memiliki kontrol terfokus; pengurutan rekaman tetap dipatok. Jam ini bersifat relatif terhadap proses, sehingga kontrol pengurangan harus dimulai jauh dari nol. |
-| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `Stopwatch` lintas platform yang didukung oleh `monotonic_nanos` dan `Duration`, mencakup `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap`, dan `is_running`. |
+| `stopwatch.vr` | **unverified** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `Stopwatch` lintas platform yang didukung oleh `monotonic_nanos` dan `Duration`, mencakup `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap`, dan `is_running`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `checked_add`/`checked_sub` bertanda ternormalisasi-bawa yang menjaga `nanos ∈ [0, 1e9)`, semantik garis waktu bertanda di mana `Maybe.None` menandakan luapan `Int64` sementara stempel waktu pra-epoch tetap valid (konsisten dengan `from_timestamp(-100)`), dan masukan negatif ternormalisasi-floor pada `from_timestamp_millis`. Pengurutan rekaman tetap menjadi keterbatasan yang diketahui. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — cakupan interpreter mencakup pemformatan UTC dan offset, pemecahan hari Euklides pra-1970, dan penguraian bolak-balik. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — cakupan interpreter mencakup semantik floor pada `decompose` dan penyelarasan menit untuk instan sebelum epoch. |
@@ -314,14 +315,24 @@ Time.sleep_ms(ms)                       Time.sleep_secs(secs)
 
 ## Intrinsik tingkat rendah {#low-level-intrinsics}
 
-```verum
-monotonic_nanos() -> UInt64              // CLOCK_MONOTONIC / equivalent
-realtime_nanos() -> UInt64               // CLOCK_REALTIME / equivalent
-realtime_secs() -> Int64
-sleep_ms(ms)                             sleep_ns(ns)
-```
+Intrinsik `@requires_runtime` ini berada dalam `core.intrinsics.runtime.time`
+(tidak diekspor ulang dari `core.time`) dan menopang API `Instant`,
+`SystemTime`, `Stopwatch`, dan `Time` di tingkat yang lebih tinggi:
 
-Ini adalah intrinsik `@requires_runtime` yang menopang API tingkat yang lebih tinggi.
+```verum
+mount core.intrinsics.runtime.time.{
+    monotonic_nanos,
+    realtime_nanos,
+    realtime_secs,
+    sleep_ms,
+    sleep_ns,
+};
+
+// monotonic_nanos() -> UInt64           // CLOCK_MONOTONIC / setara
+// realtime_nanos() -> UInt64            // CLOCK_REALTIME / setara
+// realtime_secs() -> Int64
+// sleep_ms(ms: UInt64) / sleep_ns(ns: UInt64)
+```
 
 ---
 
@@ -502,7 +513,6 @@ alih-alih membungkus ulang hasilnya. Keterbatasan selebihnya tercantum di bawah 
 | Modul | Keterbatasan saat ini | Catatan |
 |---|---|---|
 | `cron.vr` | Tidak ada dukungan untuk ekstensi vixie-cron (`@hourly`/`W`/`L`/`#n`). | Hanya ekspresi crontab POSIX 5-kolom standar yang diurai. |
-| `rfc3339.vr` | Bagian pecahan kosong, pemotongan pecahan 10+ digit, dan pemeriksaan batas offset di luar jangkauan masih parsial. | Validasi masukan tak tepercaya pada batas bila penolakan ketat diperlukan. |
 
 ## Lihat juga {#see-also}
 

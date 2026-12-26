@@ -4,7 +4,7 @@ title: 보안
 description: 안전한 Verum 프로그램 구축 방법과 주의해야 할 사항입니다.
 locale: "ko"
 canonicalId: "guides/security"
-canonicalSha256: "432391b2a3dc8a4f"
+canonicalSha256: "5c70bb8f32515d46"
 slug: "/ko/docs/guides/security"
 ---
 
@@ -44,8 +44,9 @@ Verum의 타입 시스템과 검증 파이프라인은 취약점의 전체 범�
 | 초기화되지 않은 메모리 읽기 | `MaybeUninit<T>` + 이스케이프 검사 |
 | 타입 혼동 | 명목적(nominal) 타입; 명시적 변환 |
 | 데이터 경합 | `Send` / `Sync`가 컴파일 타임에 스레드 안전성을 강제함 |
-| SQL/HTML/셸 인젝션 | 태그 리터럴(`sql#`, `html#`, `sh#`)이 자동 이스케이프함 |
-| 역직렬화 불일치 | 정제 조건이 포함된 타입 지정 `@derive(Deserialize)` |
+| 셸 명령 인젝션 | `sh#"..."`가 보간된 인자를 자동 이스케이프하며, `Command.new(...).arg(...)`는 셸 파싱을 회피함 |
+| SQL / HTML 인젝션 | 매개변수화된 쿼리 API(`core.database`) 및 명시적 HTML 인코더(기본 CLI 파이프라인에서는 `json#`과 `sh#`만 파싱 시점 검사를 수행함) |
+| 역직렬화 불일치 | 정제 타입과 결합된 명시적 `Deserialize` 구현 |
 | 검증되지 않은 사용자 입력 | 정제 타입이 경계에서의 검증을 강제함 |
 
 ## 여전히 규율이 필요한 영역 {#what-still-requires-discipline}
@@ -73,13 +74,35 @@ Verum의 타입 시스템과 검증 파이프라인은 취약점의 전체 범�
 
 ### 입력 {#inputs}
 
-- 모든 외부 입력은 정제 타입이 적용된 타입 지정 `Deserialize`로 파싱하거나,
-  임의 형태인 경우 `Data` + 명시적 검증을 통해 파싱합니다.
-- 정규표현식은 태그 형태(`rx#"..."`)로 사용 — 컴파일 타임에 검사됩니다.
-- SQL은 태그 형태(`sql#"..."`)로 사용 — 인젝션으로부터 안전합니다.
-- 셸 명령은 `Command.new(...).arg(...)`를 통해 실행 — 절대 문자열을
-  이어 붙이지 않습니다.
-- HTML 출력은 `html#"""..."""`를 통해 생성 — 기본적으로 이스케이프됩니다.
+- 모든 외부 입력은 정제 타입이 적용된 명시적 `Deserialize` 구현으로 파싱하거나,
+  임의 JSON 형태인 경우 `Data` + 명시적 검증을 통해 파싱합니다.
+- 정규표현식은 `core.text.regex`를 통해 명시적으로 검증합니다(기본 CLI
+  파이프라인은 `rx#` 검증을 자동으로 실행하지 않습니다).
+- 신뢰할 수 없는 텍스트를 SQL 문자열에 보간하지 말고 `core.database`의
+  매개변수화된 쿼리를 사용합니다.
+- 셸 명령은 `Command.new(...).arg(...)` 또는 `sh#"..."` 태그 리터럴(보간된
+  값을 자동 이스케이프함)을 통해 실행합니다 — 절대 문자열을 이어 붙이지
+  않습니다.
+- HTML을 렌더링하기 전에 신뢰할 수 없는 텍스트를 명시적으로 이스케이프합니다.
+
+### 상수 시간 검사 및 비밀 소거 예제 {#constant-time-and-zeroize-example}
+
+```verum
+mount core.subtle.constant_time.constant_time_eq;
+mount core.subtle.zeroize.secure_zero;
+
+fn verify_mac(expected: &[Byte], candidate: &[Byte]) -> Bool {
+    constant_time_eq(expected, candidate)
+}
+
+fn main() {
+    let mut key_material: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    let probe: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    assert(verify_mac(&key_material[..], &probe[..]));
+    secure_zero(&mut key_material[..]);
+    assert_eq(key_material[0], 0_u8);
+}
+```
 
 ### 인증 / 인가 {#authentication-authorisation}
 

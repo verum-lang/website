@@ -143,9 +143,11 @@ lowered.
 ## Phase 3 — Macro expansion & literal processing
 
 - Procedural macros (`@derive`, `@meta_macro`-registered functions).
-- Tagged-literal parsing (`json#`, `sql#`, `rx#`, `url#`, …). Each
-  tag validates its content at compile time; invalid content is a
-  **compile error**, not a runtime failure.
+- Tagged-literal parsing (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). On the
+  default CLI pipeline, `json#` and `sh#` receive parse-time structural checks
+  and `sh#` lowers with automatic shell-argument escaping; other tags require
+  explicit compile-time handlers or library-level parsers rather than
+  automatic pipeline rejection (see **[tagged literals](/docs/language/tagged-literals)**).
 - `quote` / splice / `lift` hygiene enforcement (see
   **[metaprogramming](/docs/language/meta/quote-and-hygiene)**).
 
@@ -222,7 +224,9 @@ validate generated derivative companions or native differentiation.
 
 Validates that every `using [...]` clause has a matching `provide`
 on every call path, enforces capability attenuation, and rejects
-forbidden contexts declared via `!IO`-style negative constraints.
+forbidden runtime contexts declared via `!Context` negative constraints
+(such as `!Network` or `!Database`; compile-time purity is checked
+separately via `pure fn` computational properties).
 
 Also runs Send/Sync enforcement for values crossing `spawn`.
 
@@ -259,19 +263,19 @@ reuses specialisations across incremental builds.
 
 `phase_interpret` runs the VBC directly with full safety checks.
 Used by single-file `verum run app.vr`, `verum run --interp`,
-`verum test`, `verum bench`, Studio execution, and `meta fn`
-evaluation inside Phases 2–4.
+`verum test --interp`, `verum bench --interp`, `@property` tests by
+default, Studio execution, and `meta fn` evaluation inside Phases 2–4.
 
 ### Tier 1 — AOT
 
 `run_native_compilation` lowers VBC → LLVM IR via
 `verum_codegen::llvm::VbcToLlvmLowering`, runs LLVM's optimisation
 pipeline, emits object files, and hands off to **Phase 7.5 linking**
-below. Triggered by `verum build`, `verum run --aot`, or
-`[codegen] tier = "aot"` in `verum.toml` (the default for project
-execution; set `[codegen] tier = "interpret"` or pass `--interp` to
-run a project through the interpreter; explicit CLI flags override
-manifest settings).
+below. Triggered by `verum build`, `verum run --aot`, default `verum test`
+and `verum bench` runs, or `[codegen] tier = "aot"` in `Verum.toml` (the
+default for project execution; set `[codegen] tier = "interpret"` or pass
+`--interp` to run a project through the interpreter; explicit CLI flags
+override manifest settings).
 
 :::note{title="Worker fence before LLVM"}
 LLVM initialises its back-end pass registry lazily via

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF và PBKDF2 nằm ở Ring 1.5 (nguyên thủy byte); Argon2id nằm ở Ring 5 (miền ứng dụng). Cả ba đều là các triển khai bằng Verum thuần túy có bộ kiểm thử dưới core-tests/security/kdf/* vẫn ở trạng thái chưa xác minh trong bảng kiểm kê tuân thủ."
 locale: "vi"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/vi/docs/stdlib/security/kdf"
 ---
 
@@ -252,7 +252,7 @@ Chuỗi nối tiếp đánh bại một lớp tấn công trong đó kẻ tấn 
 
 TLS 1.3 định nghĩa một tầng nằm trên HKDF-Expand với một cách mã hóa `info` cụ thể:
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

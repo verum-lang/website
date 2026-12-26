@@ -4,7 +4,7 @@ title: Słownik pojęć
 description: "Dokumentacja Verum: Słownik pojęć."
 locale: "pl"
 canonicalId: "reference/glossary"
-canonicalSha256: "1e9cf5bf9c7f6469"
+canonicalSha256: "7acf579ff3ccd10f"
 slug: "/pl/docs/reference/glossary"
 ---
 
@@ -76,7 +76,10 @@ Zobacz **[Poziomy uruchomieniowe](/pl/docs/architecture/runtime-tiers)**.
 
 **FatRef** — 32-bajtowa referencja dla typów bez znanego rozmiaru (wycinki, `dyn`).
 
-**FFI** — Interfejs funkcji obcych (*Foreign Function Interface*). Bloki `extern "C"`; wyłącznie C ABI.
+**FFI** — Interfejs funkcji obcych (*Foreign Function Interface*). Bloki
+`ffi Name { ... }` niosące kontrakty oraz deklaracje `@extern(...)` obsługujące
+konwencje wywołania `"C"`, `"stdcall"`, `"fastcall"`, `"sysv64"`, `"system"`,
+`"interrupt"` i `"naked"`. Zobacz **[Język → FFI](/pl/docs/language/ffi)**.
 
 ## G {#g}
 

@@ -4,7 +4,7 @@ title: 安全性
 description: 构建安全的 Verum 程序——以及需要注意的事项。
 locale: "zh"
 canonicalId: "guides/security"
-canonicalSha256: "432391b2a3dc8a4f"
+canonicalSha256: "5c70bb8f32515d46"
 slug: "/zh/docs/guides/security"
 ---
 
@@ -40,8 +40,9 @@ Verum 的类型系统与验证管线在构造层面消除了整类安全漏洞�
 | 未初始化内存读取 | `MaybeUninit<T>` + 逃逸检查 |
 | 类型混淆 | 名义类型系统；仅允许显式转换 |
 | 数据竞争 | `Send` / `Sync` 在编译期强制执行线程安全性 |
-| SQL/HTML/Shell 注入 | 带标签字面量（`sql#`、`html#`、`sh#`）自动转义 |
-| 反序列化不匹配 | 带精化条件的强类型 `@derive(Deserialize)` |
+| Shell 命令注入 | `sh#"..."` 自动转义插值参数；`Command.new(...).arg(...)` 避免 Shell 解析 |
+| SQL / HTML 注入 | 参数化查询 API（`core.database`）与显式 HTML 编码器（在默认 CLI 管线上仅 `json#` 和 `sh#` 执行解析期检查） |
+| 反序列化不匹配 | 显式 `Deserialize` 实现结合精化类型 |
 | 未校验的用户输入 | 精化类型强制在边界处完成校验 |
 
 ## 仍需工程纪律把关的事项 {#what-still-requires-discipline}
@@ -56,11 +57,30 @@ Verum 的类型系统与验证管线在构造层面消除了整类安全漏洞�
 
 ### 输入处理 {#inputs}
 
-- 所有外部输入均通过带精化类型的强类型 `Deserialize` 解析；若结构任意，则使用 `Data` 配合显式校验。
-- 正则表达式使用带标签形式（`rx#"..."`）——在编译期完成检查。
-- SQL 使用带标签形式（`sql#"..."`）——具备防注入安全性。
-- Shell 命令通过 `Command.new(...).arg(...)` 构造——切勿拼接字符串。
-- HTML 输出使用 `html#"""..."""`——默认自动转义。
+- 所有外部输入均通过带精化类型的显式 `Deserialize` 实现解析；若为任意 JSON 结构，则使用 `Data` 配合显式校验。
+- 通过 `core.text.regex` 显式校验正则表达式（默认 CLI 管线不会自动运行 `rx#` 校验）。
+- 通过 `core.database` 使用参数化查询，而不要将不可信文本插值到 SQL 字符串中。
+- 通过 `Command.new(...).arg(...)` 或 `sh#"..."` 带标签字面量（会自动转义插值）运行 Shell 命令——切勿拼接字符串。
+- 渲染 HTML 前显式转义不可信文本。
+
+### 常量时间检查与机密擦除示例 {#constant-time-and-zeroize-example}
+
+```verum
+mount core.subtle.constant_time.constant_time_eq;
+mount core.subtle.zeroize.secure_zero;
+
+fn verify_mac(expected: &[Byte], candidate: &[Byte]) -> Bool {
+    constant_time_eq(expected, candidate)
+}
+
+fn main() {
+    let mut key_material: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    let probe: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    assert(verify_mac(&key_material[..], &probe[..]));
+    secure_zero(&mut key_material[..]);
+    assert_eq(key_material[0], 0_u8);
+}
+```
 
 ### 认证与授权 {#authentication-authorisation}
 

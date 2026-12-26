@@ -19,7 +19,7 @@ status_defects:
     summary: "Bir uyku (sleep) boyunca geçen süreyi ölçmek yorumlayıcı altında güvenilir değildir. Bunun yerine her iki tarafta doğrudan saati okuyun."
 locale: "tr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c0ed3ea13ff58b06"
+canonicalSha256: "ea4f787d96622cda"
 slug: "/tr/docs/stdlib/runtime"
 ---
 
@@ -59,7 +59,7 @@ ilkellerini sağlar):
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — iş parçacığına yerel yuva yeniden dışa aktarımları |
 | `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — bir Unicode büyük/küçük harf kategorisi çifti yanlış sınıflandırılmış |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — bir uyku boyunca ölçülen geçen süre yorumlayıcı altında güvenilir değildir |
-| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — tek bir bağlam yuvasına paralel yazmalar tutarlı değildir |
+| `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — etkin yorumlayıcı ve yerel testler geçer; tek bir bağlam yuvasına paralel yazmalar izlenmektedir |
 | `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — gönderme ve birleştirme çalışır; `ThreadPool`, `fn(Int) -> Int` / `fn(Int)` geri çağrılarını kabul eder |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` kapsamındadır; yerel macOS iş parçacıkları başlatma/birleştirme/ayırmayı desteklerken yorumlayıcı yerel iş parçacığı oluşturmayı reddeder |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — profil yapılandırması (`RuntimeConfig`, `IoOp`); iki görüntüleme yolu eksik |

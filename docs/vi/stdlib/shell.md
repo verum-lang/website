@@ -2,12 +2,12 @@
 sidebar_position: 26
 title: "core.shell — viết script shell định kiểu"
 description: "Khung viết script shell định kiểu của Verum — chuỗi thẻ ShellCommand sh#\"...\", Executor với thử lại/hết hạn/hủy bỏ, kết hợp Pipeline và Transducer, các DSL GitCmd/DockerCmd/KubectlCmd, FD và khóa được quản lý bởi CBGR, hàm dựng sẵn thuần túy, tiện ích văn bản, lời nhắc, tiến trình, tín hiệu và hàm trợ giúp script."
-status: regression-only
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch bao phủ ShellResult/ShellError và thoát chuỗi ShellFlavour. Các hàm dựng sẵn, executor, tác vụ nền, truyền luồng, tiện ích văn bản và DSL có các bộ kiểm thử chưa được xác minh; việc điều phối tiêm phụ thuộc ShellContext theo phạm vi đã được nối mạch vào core.shell.exec, ShellCommand và Executor."
+status: partial
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch bao phủ core-tests/shell/escape (complete) và core-tests/shell/result (regression-only). Các hàm dựng sẵn, executor, tác vụ nền, pipeline, truyền luồng, tiện ích văn bản và DSL có các bộ kiểm thử trong core-tests/shell; việc điều phối tiêm phụ thuộc ShellContext theo phạm vi đã được nối mạch vào core.shell.exec, ShellCommand và Executor."
 slug: "/vi/docs/stdlib/shell"
 locale: "vi"
 canonicalId: "stdlib/shell"
-canonicalSha256: "3921432eb7e03143"
+canonicalSha256: "32e710665b6f65be"
 ---
 
 # `core.shell` — viết script shell định kiểu {#core-shell-typed-shell-scripting}
@@ -511,17 +511,18 @@ async fn main() {
 
 | Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
 | --- | --- | --- |
-| `core.shell.escape` | **partial** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` & `default_flavour` đã được bao phủ; các phương thức duyệt ký tự của `Escaper` được kiểm thử riêng) |
+| `core.shell.escape` | **complete** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` & `default_flavour` đã được bao phủ; các phương thức duyệt ký tự của `Escaper` được kiểm thử ở cấp độ ngôn ngữ) |
 | `core.shell.result` | **regression-only** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
 | `core.shell.builtins` | **unverified** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
 | `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
 | `core.shell.jobs` | **unverified** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
+| `core.shell.pipeline` | **unverified** | [core-tests/shell/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/shell/pipeline) |
 | `core.shell.stream` | **unverified** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
 | `core.shell.text_utils` | **unverified** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
 | `core.shell.dsl.git` | **unverified** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **unverified** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **unverified** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `pipeline`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Chưa có thư mục bộ kiểm thử độc lập |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Chưa có thư mục bộ kiểm thử độc lập |
 
 ## Xem thêm {#see-also}
 

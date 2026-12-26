@@ -4,7 +4,7 @@ title: "컴파일 파이프라인"
 description: "직접 AST 파싱, 메타 등록, 검증, 의미 분석, VBC(Verum 바이트코드) 하강, 단형화, 실행 및 링킹에 이르는 Verum VBC 우선 컴파일러의 종단 간 단계를 설명합니다."
 locale: "ko"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "8dae2e57ec498785"
+canonicalSha256: "36abc5de3571f32d"
 slug: "/ko/docs/architecture/compilation-pipeline"
 ---
 
@@ -119,7 +119,7 @@ flowchart TD
 ## 단계 3 — 매크로 확장 및 리터럴 처리 {#phase-3-macro-expansion-literal-processing}
 
 - 절차적 매크로(`@derive`, `@meta_macro`로 등록된 함수).
-- 태그 리터럴 파싱(`json#`, `sql#`, `rx#`, `url#`, …). 각 태그는 컴파일 타임에 내용을 검증하며, 잘못된 내용은 런타임 실패가 아니라 **컴파일 오류**가 됩니다.
+- 태그 리터럴 파싱(`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). 기본 CLI 파이프라인에서는 `json#`과 `sh#`에 대해 파싱 시점의 구조 검사를 수행하고 `sh#`은 자동 셸 인자 이스케이프와 함께 로어링되며, 그 외의 태그는 자동 파이프라인 거부 대신 명시적 컴파일 타임 핸들러나 라이브러리 수준 파서를 필요로 합니다(**[태그 리터럴](/ko/docs/language/tagged-literals)** 참고).
 - `quote` / splice / `lift` 위생(hygiene) 강제([메타프로그래밍](/ko/docs/language/meta/quote-and-hygiene) 참고).
 
 계약 리터럴(`contract#"..."`)은 여기서 파싱되어 단계 3a에서 검증됩니다.
@@ -159,7 +159,7 @@ API에 대해서는 [자동 미분](/ko/docs/stdlib/math#layer-6-automatic-diffe
 
 ## 단계 4b — 컨텍스트 시스템 검증 {#phase-4b-context-system-validation}
 
-모든 호출 경로에서 각 `using [...]` 절에 대응하는 `provide`가 있는지 검증하고, 기능 축소(capability attenuation)를 강제하며, `!IO` 형태의 부정 제약으로 선언된 금지 컨텍스트를 거부합니다.
+모든 호출 경로에서 각 `using [...]` 절에 대응하는 `provide`가 있는지 검증하고, 기능 축소(capability attenuation)를 강제하며, `!Context` 형태의 부정 제약으로 선언된 금지 런타임 컨텍스트(`!Network` 또는 `!Database` 등)를 거부합니다(컴파일 타임 순수성은 `pure fn` 계산 속성을 통해 별도로 검사됩니다).
 
 또한 `spawn`을 넘나드는 값에 대해 Send/Sync 강제를 실행합니다.
 
@@ -183,11 +183,11 @@ API에 대해서는 [자동 미분](/ko/docs/stdlib/math#layer-6-automatic-diffe
 
 ### Tier 0 — 인터프리테이션 {#tier-0-interpretation}
 
-`phase_interpret`는 전체 안전성 검사를 적용한 상태로 VBC를 직접 실행합니다. 단일 파일 `verum run app.vr`, `verum run --interp`, `verum test`, `verum bench`, Studio 실행 및 단계 2–4 내부의 `meta fn` 평가에 사용됩니다.
+`phase_interpret`는 전체 안전성 검사를 적용한 상태로 VBC를 직접 실행합니다. 단일 파일 `verum run app.vr`, `verum run --interp`, `verum test --interp`, `verum bench --interp`, 기본값으로 실행되는 `@property` 테스트, Studio 실행 및 단계 2–4 내부의 `meta fn` 평가에 사용됩니다.
 
 ### Tier 1 — AOT {#tier-1-aot}
 
-`run_native_compilation`은 `verum_codegen::llvm::VbcToLlvmLowering`을 통해 VBC → LLVM IR로 하강시키고, LLVM의 최적화 파이프라인을 실행하여 목적 파일을 방출한 뒤 아래의 **단계 7.5 링킹**으로 넘깁니다. `verum build`, `verum run --aot`, 또는 `verum.toml`의 `[codegen] tier = "aot"`(프로젝트 실행의 기본값이며, 인터프리터로 프로젝트를 실행하려면 `[codegen] tier = "interpret"`를 설정하거나 `--interp`를 전달하십시오. 명시적 CLI 플래그는 매니페스트 설정보다 우선합니다)에 의해 트리거됩니다.
+`run_native_compilation`은 `verum_codegen::llvm::VbcToLlvmLowering`을 통해 VBC → LLVM IR로 하강시키고, LLVM의 최적화 파이프라인을 실행하여 목적 파일을 방출한 뒤 아래의 **단계 7.5 링킹**으로 넘깁니다. `verum build`, `verum run --aot`, 기본 `verum test` 및 `verum bench` 실행, 또는 `Verum.toml`의 `[codegen] tier = "aot"`(프로젝트 실행의 기본값이며, 인터프리터로 프로젝트를 실행하려면 `[codegen] tier = "interpret"`를 설정하거나 `--interp`를 전달하십시오. 명시적 CLI 플래그는 매니페스트 설정보다 우선합니다)에 의해 트리거됩니다.
 
 :::note{title="LLVM 이전의 워커 펜스"}
 LLVM은 함수 지역 정적 변수(function-local statics)를 통해 백엔드 패스 레지스트리를 지연 초기화합니다. 병렬 단계 풀 전반에서 해당 초기화가 레이스 없이 안전하게 수행되도록, 파이프라인은 워커가 생성되기 전에 메인 스레드에서 타깃을 초기화한 다음 코드 생성 직전에 팬아웃/팬인(fan-out / fan-in) 배리어를 발행하여 LLVM에 접근하는 시점에는 모든 워커가 이전 단계를 완료하도록 보장합니다. 이를 통해 지원되는 모든 호스트에서 반복적인 AOT 빌드가 결정론적으로 유지됩니다.

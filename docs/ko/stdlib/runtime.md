@@ -19,7 +19,7 @@ status_defects:
     summary: "슬립 전후로 경과 시간을 측정하는 동작은 인터프리터에서 신뢰할 수 없습니다. 대신 양쪽에서 클록을 직접 읽으십시오."
 locale: "ko"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c0ed3ea13ff58b06"
+canonicalSha256: "ea4f787d96622cda"
 slug: "/ko/docs/stdlib/runtime"
 ---
 
@@ -57,7 +57,7 @@ slug: "/ko/docs/stdlib/runtime"
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — 스레드 로컬 슬롯 재내보내기 |
 | `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — 하나의 유니코드 대소문자 범주 쌍이 잘못 분류됨 |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — 슬립 전후로 측정한 경과 시간을 인터프리터에서 신뢰할 수 없음 |
-| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — 단일 컨텍스트 슬롯에 대한 병렬 쓰기의 일관성이 보장되지 않음 |
+| `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — 활성 인터프리터 및 네이티브 테스트는 통과하며, 단일 컨텍스트 슬롯에 대한 병렬 쓰기는 계속 추적 중임 |
 | `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — 제출과 join은 실행됨; `ThreadPool`은 `fn(Int) -> Int` / `fn(Int)` 콜백을 받음 |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`로 범위 지정; macOS 네이티브 스레드는 생성/join/detach를 지원하는 반면 인터프리터는 네이티브 스레드 생성을 거부함 |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — 프로파일 구성(`RuntimeConfig`, `IoOp`); 두 개의 표시 경로가 불완전함 |

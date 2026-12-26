@@ -4,17 +4,18 @@ title: Pola Elm
 description: Model / update / view / subscriptions di Verum, dengan integrasi asinkron penuh.
 locale: "id"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "53a9e2a5f7ed3e0a"
+canonicalSha256: "2ca7c0be08c31d84"
 slug: "/id/docs/stdlib/term/concepts/elm-pattern"
-status: unverified
-status_detail: "Panduan konseptual untuk arsitektur Model / Command / Subscription pada core.term.app; suite konformans Layer 6 masih belum terverifikasi di INVENTORY.md."
+status: partial
+status_detail: "Panduan konseptual untuk arsitektur Model / Command / Subscription pada core.term.app; core-tests/term/app/command berstatus stable dan core-tests/term/app/accessibility berstatus complete, sementara loop event penuh dan prompt masih unverified di INVENTORY.md."
 ---
 
 # Pola Elm di Verum {#the-elm-pattern-in-verum}
 
 Kerangka kerja TUI Verum dibangun di atas The Elm Architecture (TEA): fungsi
 transisi status yang murni, fungsi tampilan yang murni, dan deskripsi tereifikasi
-mengenai efek yang harus dijalankan runtime. TEA bukan sekadar pilihan gaya —
+mengenai tindakan runtime berefek samping (perintah) yang harus dijalankan runtime
+— berbeda dari properti komputasional waktu-kompilasi milik Verum. TEA bukan sekadar pilihan gaya —
 arsitektur inilah yang memungkinkan kerangka kerja memberikan konkurensi
 terstruktur, pengujian deterministik, dan pembatalan yang aman secara cuma-cuma.
 
@@ -86,7 +87,7 @@ diangkat menjadi tugas terpisah yang mengamati `CancellationToken` global.
 Dipanggil setelah loop event keluar dan sebelum terminal dipulihkan.
 Gunakan untuk mengosongkan status ke penyimpanan, mencatat ringkasan akhir, dan sebagainya.
 
-## Perintah — efek keluar {#commands-out-going-effects}
+## Perintah — tindakan runtime keluar {#commands-out-going-effects}
 
 ```verum
 public type Command<Msg> is

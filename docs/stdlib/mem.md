@@ -3,6 +3,7 @@ sidebar_position: 4
 title: mem
 description: Capability-Based Generational References — Heap, Shared, allocator, raw ops.
 status: partial
+status_detail: "CBGR ThinRef/FatRef layout, capability masks, generational arenas, hazard pointers, epoch reclamation, and allocator size classes carry partial interpreter and native coverage across core-tests/mem/*."
 ---
 
 # `core.mem` — Memory management

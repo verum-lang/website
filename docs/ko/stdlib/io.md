@@ -19,7 +19,7 @@ status_defects:
     summary: "IoEngine.poll을 통한 비동기 I/O 폴링은 여러 플랫폼에서 여전히 부분적으로만 지원됩니다"
 locale: "ko"
 canonicalId: "stdlib/io"
-canonicalSha256: "6d957c8cb5fc2633"
+canonicalSha256: "7ff2d966db50edfa"
 slug: "/ko/docs/stdlib/io"
 ---
 
@@ -47,6 +47,33 @@ mount core.io.prelude.*;
 `core.io` 엄브렐러 수준에서 `core.io.copy`는 `core.io.buffer`의 스트림 복사
 도우미이며(파일 간 복사는 `core.io.fs.copy` 사용), `Cursor<T>`는
 `core.io.buffer`에서 마운트됩니다.
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.io.path.{Path, PathBuf};
+mount core.io.buffer.{BufferCursor, DEFAULT_BUF_CAPACITY};
+mount core.io.protocols.{IoErrorKind, StreamError, SeekFrom};
+
+fn main() {
+    let mut dir = PathBuf.from(&"/var/log");
+    dir.push(&Path.from_str(&"verum"));
+    dir.push(&Path.from_str(&"app.log"));
+    let path = dir.as_path();
+    assert_eq(path.file_name().unwrap(), "app.log");
+    assert_eq(path.extension().unwrap(), "log");
+
+    let mut cursor = BufferCursor.new([0x48_u8, 0x69_u8]);
+    assert_eq(cursor.position(), 0);
+    cursor.set_position(2);
+    assert_eq(cursor.position(), 2);
+
+    let err = StreamError.new(IoErrorKind.NotFound);
+    assert(err.kind() is IoErrorKind.NotFound);
+    let _seek = SeekFrom.Start(0);
+    assert_eq(DEFAULT_BUF_CAPACITY, 8192);
+}
+```
 
 ## 하위 모듈 상태 {#submodule-status}
 
@@ -318,7 +345,7 @@ const O_TRUNC:  Int = 0x0400;
 const O_APPEND: Int = 0x0008;
 ```
 
-수정자 비트(CREAT/EXCL/TRUNC/APPEND)는 각각 단일 비트로 설정되며 쌍마다 서로소(pairwise-disjoint)입니다 — 이는 `core-tests/io/file/property_test.vr::law_modifier_flags_pairwise_disjoint`에 의해 검증됩니다.
+수정자 비트(CREAT/EXCL/TRUNC/APPEND)는 각각 단일 비트로 설정되며 쌍마다 서로소(pairwise-disjoint)입니다 — 이는 `core-tests/io/file/property_test.vr`의 `law_modifier_flags_pairwise_disjoint`에 의해 검증됩니다.
 
 ---
 

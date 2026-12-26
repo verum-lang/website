@@ -4,10 +4,10 @@ title: Bảng điều khiển
 description: Bảng điều khiển số liệu trực tiếp với biểu đồ, luồng đăng ký bất đồng bộ và khung chia.
 locale: "vi"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e41ee33eda06ccc6"
+canonicalSha256: "e2279153e965326b"
 slug: "/vi/docs/stdlib/term/examples/dashboard"
 status: unverified
-status_detail: "Ví dụ hướng dẫn từng bước sử dụng bố cục, widget và subscription của core.term; các bộ kiểm thử tuân thủ Layer 5 và Layer 6 vẫn chưa được xác minh trong INVENTORY.md."
+status_detail: "Ví dụ hướng dẫn từng bước sử dụng bố cục, widget và subscription của core.term; core-tests/term/app/command ở mức stable trong khi các bộ kiểm thử widget Layer 5 và subscription/vòng lặp sự kiện Layer 6 vẫn ở trạng thái unverified trong INVENTORY.md."
 ---
 
 # Bảng điều khiển {#dashboard}

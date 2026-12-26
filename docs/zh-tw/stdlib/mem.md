@@ -3,9 +3,10 @@ sidebar_position: 4
 title: "mem（記憶體）"
 description: "CBGR（基於權能與世代的參考）— Heap、Shared、配置器與底層操作。"
 status: partial
+status_detail: "CBGR ThinRef/FatRef 配置、權能遮罩、世代 arena、危險指標（hazard pointer）、epoch 回收機制與配置器大小分類在 core-tests/mem/* 中具備直譯器與原生的 partial 涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/zh-tw/docs/stdlib/mem"
 ---
 

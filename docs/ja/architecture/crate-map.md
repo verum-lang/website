@@ -4,7 +4,7 @@ title: クレートマップ
 description: "Verum ドキュメンテーション：クレートマップ。"
 locale: "ja"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "7711ae75592d62ee"
+canonicalSha256: "8614fb3271c51989"
 slug: "/ja/docs/architecture/crate-map"
 ---
 
@@ -67,7 +67,7 @@ Verum コンパイラワークスペース内のすべてのクレート（ル�
 | `verum_lsp`         | Language Server Protocol 実装（LSP 3.17）：補完、診断、ホバー、コードアクション、セマンティックトークン、篩検証、網羅性ヒント、CBGR（ケイパビリティ付き世代参照）ヒント、インライン値、型階層、ワークスペースインデックス、スクリプトモード構文解析。 | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Debug Adapter Protocol サーバー。 | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Studio ホスト、プロジェクト解析、レビュー済みエージェント操作、プロセス外ソース証明統合、およびブラウザワークスペース UI。 | `src/`, `ui/` |
-| `verum_cli`         | コマンドラインフロントエンド（バイナリ `verum`）。すべてのサブコマンドを格納：`build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
+| `verum_cli`         | コマンドラインフロントエンド（バイナリ `verum`）。すべてのサブコマンドを格納：`build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `analyze`, `audit`, `cache`, `cog-registry`, `doc`, `doctor`, `explain`, `init`, `llm-tactic`, `package` (`publish`/`search`), `proof-draft`, `proof-repair`, `proof-repl`, `stdlib`, `verify`, `watch`, … | `main.rs`, `commands/` |
 | `verum_integration_tests` | ワークスペース全体のエンドツーエンド統合テストスイート。 | `lib.rs` |
 | `verum_test_support` | テストスイートが基盤とする共有ヘルパー群。フィクスチャやタイミングハーネスをクレートごとではなく一度だけ記述するために使用します。 | `lib.rs` |
 

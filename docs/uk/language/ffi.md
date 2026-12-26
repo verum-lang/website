@@ -4,7 +4,7 @@ title: "Інтерфейс зовнішніх функцій (FFI)"
 description: "Документація Verum: FFI (інтерфейс зовнішніх функцій)."
 locale: "uk"
 canonicalId: "language/ffi"
-canonicalSha256: "63a4b4137cae349a"
+canonicalSha256: "054986943d1a2907"
 slug: "/uk/docs/language/ffi"
 ---
 
@@ -107,7 +107,7 @@ ffi MyLib {
     ) -> Int;
 
     requires      len >= 0 && len <= 1024;
-    requires      out != null;
+    requires      !out.is_null();
     ensures       result >= 0 => bytes_written_up_to(out, result);
     memory_effects = Reads(input);
     memory_effects = Writes(out);
@@ -140,7 +140,7 @@ ffi MyLib {
   - `ReturnValue(expr)` — виклик повертає особливе значення; якщо
     результат дорівнює `expr`, було сигналізовано про помилку. Додатковий
     суфікс `with Errno` вказує, що код помилки міститься в `errno`:
-    `ReturnValue(null) with Errno`.
+    `ReturnValue(0) with Errno` (або перевірка `result.is_null()` для повернених вказівників).
   - `Exception` — зовнішня межа розкручування/винятків у граматиці
     протоколу помилок FFI (`extern "C++"` сама по собі не підтримується;
     обгортайте бібліотеки C++ у прошарок `extern "C"`).
@@ -164,7 +164,7 @@ ffi MyLib {
 ```
 
 - Розіменування є операцією `unsafe`.
-- `null` — допустиме значення; для перевірки використовуйте `ptr.is_null()`.
+- Сирий вказівник може бути нульовим — створюйте його через `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` і перевіряйте за допомогою `ptr.is_null()` (у Verum немає ключового слова `null`).
 - Без захисту CBGR — це чисті адреси.
 - **Змінювані вихідні параметри для псевдонімів вказівників**: взяття
   `&mut handle as *mut Handle` для змінюваної локальної змінної або параметра,
@@ -355,30 +355,45 @@ ffi Sodium {
     @ownership(borrow)
 }
 
-const KEY_BYTES:    Int = 32;
-const NONCE_BYTES:  Int = 24;
-const MAC_BYTES:    Int = 16;
+const KEY_BYTES:     Int = 32;
+const NONCE_BYTES:   Int = 24;
+const MAC_BYTES:     Int = 16;
+const MAX_MSG_BYTES: Int = 1024;
 
+// Байтові буфери FFI МАЮТЬ перетинати межу C як упаковані масиви `[Byte; N]`
+// (або підзрізи `&[Byte]` / `&mut [Byte]`, підкріплені упакованим байтовим
+// сховищем), і ніколи через `List<Byte>.as_mut_ptr()`, оскільки `List<Byte>`
+// зберігає 8-байтові слоти в NaN-boxing замість неперервних байтів `uint8_t`.
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(message.len() <= MAX_MSG_BYTES);
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0_u8; NONCE_BYTES];
     unsafe {
         Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
-    out.resize(message.len() + MAC_BYTES, 0);
+    let out_len = message.len() + MAC_BYTES;
+    let mut out_buf: [Byte; MAX_MSG_BYTES + MAC_BYTES] = [0_u8; MAX_MSG_BYTES + MAC_BYTES];
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
-            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            (&mut out_buf[0..out_len]).as_mut_ptr(), message.as_ptr(), message.len(),
             (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
-    let mut framed = List.from(nonce);
-    framed.extend(out.into_iter());
+    let mut framed: List<Byte> = List.with_capacity(NONCE_BYTES + out_len);
+    let mut i = 0;
+    while i < NONCE_BYTES {
+        framed.push(nonce[i]);
+        i = i + 1;
+    }
+    let mut j = 0;
+    while j < out_len {
+        framed.push(out_buf[j]);
+        j = j + 1;
+    }
     framed
 }
 ```

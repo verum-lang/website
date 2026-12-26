@@ -1,7 +1,8 @@
 ---
 title: core.protobuf — Protocol Buffers wire-format codec
 description: Low-level Protocol Buffers wire-format encoder and streaming ProtobufCursor decoder with varint, ZigZag, fixed-width, and bounded length-delimited primitives.
-status: regression-only
+status: partial
+status_detail: "core-tests/protobuf/wire is stable under the interpreter and core-tests/protobuf/error carries regression-only coverage; full native AOT parity remains tracked."
 ---
 
 # `core.protobuf` — Protocol Buffers wire-format codec

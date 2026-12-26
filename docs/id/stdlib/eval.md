@@ -1,11 +1,12 @@
 ---
 sidebar_position: 3
 title: eval
-description: Aljabar term call-by-push-value — fondasi untuk efek dan strategi evaluasi.
+description: Aljabar term call-by-push-value — fondasi untuk properti komputasional dan strategi evaluasi.
 status: regression-only
+status_detail: "Pengujian kesesuaian interpreter dalam core-tests/eval/cbpv mencakup aljabar CbpvTerm, klasifikasi jenis (kind), substitusi penghindar-tangkapan, reduksi langkah-kecil, normalisasi beranggaran, dan ekuivalensi-alfa."
 locale: "id"
 canonicalId: "stdlib/eval"
-canonicalSha256: "88b85369e01a3cfc"
+canonicalSha256: "b3fd9e68ed364f71"
 slug: "/id/docs/stdlib/eval"
 ---
 

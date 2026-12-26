@@ -4,15 +4,15 @@ title: Тестирование TUI-приложений
 description: "Модульные тесты для `update`, тесты снимков для `view` и интеграционные тесты с виртуальным терминалом."
 locale: "ru"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "a4d9d1a7eba5d18f"
+canonicalSha256: "61d550f39f88fbd9"
 slug: "/ru/docs/stdlib/term/guides/testing-tui"
-status: unverified
-status_detail: "Руководство по тестированию моделей core.term и снимков Buffer; наборы тестов соответствия Layer 3 и Layer 6 остаются непроверенными в INVENTORY.md."
+status: partial
+status_detail: "Руководство по тестированию моделей core.term и снимков Buffer; core-tests/term/app/command стабилен и core-tests/term/app/accessibility имеет полный охват, тогда как наборы тестов рендеринга Layer 3 и полного цикла приложения остаются непроверенными в INVENTORY.md."
 ---
 
 # Тестирование TUI-приложений {#testing-tui-applications}
 
-Поскольку архитектура Elm материализует все эффекты в виде значений `Command`, а
+Поскольку архитектура Elm материализует побочные действия среды выполнения в виде значений `Command`, а
 `view` является чистой функцией, TUI-приложения на Verum исключительно удобны для
 тестирования. Весь стек покрывается тремя уровнями тестов:
 

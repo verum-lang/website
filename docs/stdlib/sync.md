@@ -388,7 +388,7 @@ latch.wait_for_zero_timeout(timeout_ns) -> Bool
 `wait_for_zero_timeout` loops on the predicate under the mutex,
 recomputing remaining_ns against an absolute monotonic deadline each
 iteration. Spurious wakes must recheck the predicate rather than report
-a timeout. See `core/sync/barrier.vr::CountDownLatch.wait_for_zero_timeout`.
+a timeout. See `CountDownLatch.wait_for_zero_timeout` in `core/sync/barrier.vr`.
 
 ---
 

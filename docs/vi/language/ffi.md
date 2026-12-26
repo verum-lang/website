@@ -4,7 +4,7 @@ title: "FFI"
 description: "Tài liệu Verum: FFI."
 locale: "vi"
 canonicalId: "language/ffi"
-canonicalSha256: "63a4b4137cae349a"
+canonicalSha256: "054986943d1a2907"
 slug: "/vi/docs/language/ffi"
 ---
 
@@ -105,7 +105,7 @@ ffi MyLib {
     ) -> Int;
 
     requires      len >= 0 && len <= 1024;
-    requires      out != null;
+    requires      !out.is_null();
     ensures       result >= 0 => bytes_written_up_to(out, result);
     memory_effects = Reads(input);
     memory_effects = Writes(out);
@@ -136,7 +136,7 @@ Các thành phần của khế ước:
     trả về âm là lỗi".
   - `ReturnValue(expr)` — lời gọi trả về một giá trị phân biệt; nếu nó bằng
     `expr`, lỗi đã được báo hiệu. Hậu tố tùy chọn `with Errno` cho biết errno
-    mang mã lỗi: `ReturnValue(null) with Errno`.
+    mang mã lỗi: `ReturnValue(0) with Errno` (hoặc kiểm tra `result.is_null()` cho các giá trị trả về kiểu con trỏ).
   - `Exception` — ranh giới tháo gỡ/ngoại lệ ngoại lai trong văn phạm giao thức
     lỗi FFI (bản thân `extern "C++"` không được hỗ trợ; hãy bọc các thư viện
     C++ trong một lớp đệm `extern "C"`).
@@ -160,7 +160,7 @@ Các khế ước này trở thành nghĩa vụ SMT tại mọi vị trí gọi.
 ```
 
 - Giải tham chiếu là `unsafe`.
-- `null` là một giá trị hợp lệ; kiểm tra bằng `ptr.is_null()`.
+- Một con trỏ thô có thể là null — tạo một con trỏ null bằng `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` và kiểm tra bằng `ptr.is_null()` (Verum không có từ khóa `null`).
 - Không có bảo vệ CBGR — đây là các địa chỉ thuần túy.
 - **Tham số đầu ra khả biến trên bí danh con trỏ**: việc lấy
   `&mut handle as *mut Handle` trên một biến cục bộ khả biến hoặc tham số có
@@ -342,30 +342,45 @@ ffi Sodium {
     @ownership(borrow)
 }
 
-const KEY_BYTES:    Int = 32;
-const NONCE_BYTES:  Int = 24;
-const MAC_BYTES:    Int = 16;
+const KEY_BYTES:     Int = 32;
+const NONCE_BYTES:   Int = 24;
+const MAC_BYTES:     Int = 16;
+const MAX_MSG_BYTES: Int = 1024;
 
+// Bộ đệm byte FFI PHẢI đi qua ranh giới C dưới dạng mảng `[Byte; N]` đóng gói
+// (hoặc các lát cắt con `&[Byte]` / `&mut [Byte]` được hậu thuẫn bởi vùng lưu
+// trữ byte đóng gói), không bao giờ dùng `List<Byte>.as_mut_ptr()`, bởi vì
+// `List<Byte>` lưu các khe NaN-boxed 8-byte thay vì các byte `uint8_t` liên tiếp.
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(message.len() <= MAX_MSG_BYTES);
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0_u8; NONCE_BYTES];
     unsafe {
         Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
-    out.resize(message.len() + MAC_BYTES, 0);
+    let out_len = message.len() + MAC_BYTES;
+    let mut out_buf: [Byte; MAX_MSG_BYTES + MAC_BYTES] = [0_u8; MAX_MSG_BYTES + MAC_BYTES];
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
-            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            (&mut out_buf[0..out_len]).as_mut_ptr(), message.as_ptr(), message.len(),
             (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
-    let mut framed = List.from(nonce);
-    framed.extend(out.into_iter());
+    let mut framed: List<Byte> = List.with_capacity(NONCE_BYTES + out_len);
+    let mut i = 0;
+    while i < NONCE_BYTES {
+        framed.push(nonce[i]);
+        i = i + 1;
+    }
+    let mut j = 0;
+    while j < out_len {
+        framed.push(out_buf[j]);
+        j = j + 1;
+    }
     framed
 }
 ```

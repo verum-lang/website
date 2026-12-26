@@ -2,10 +2,11 @@
 sidebar_position: 2
 title: simd
 description: "SIMD portable — Vec<T,N>, Mask<N>, aritmética, reducción, permutación (shuffle), gather/scatter, GPU y escaneo de bytes."
-status: regression-only
+status: partial
+status_detail: "core-tests/simd/bytes es stable bajo el intérprete y core-tests/simd/gpu cuenta con cobertura regression-only para tipos de metadatos; el descenso a vectores de hardware y las pruebas nativas de almacenamiento de retorno de arreglos siguen bajo seguimiento."
 locale: "es"
 canonicalId: "stdlib/simd"
-canonicalSha256: "5e696b30df8a1a77"
+canonicalSha256: "120107bc8894c527"
 slug: "/es/docs/stdlib/simd"
 ---
 

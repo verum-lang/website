@@ -4,7 +4,7 @@ title: Potok kompilacji
 description: "Kompleksowe fazy kompilatora Verum w architekturze VBC-first — parsowanie bezpośrednio do AST, rejestracja meta-funkcji, weryfikacja, analiza semantyczna, obniżanie do VBC, monomorfizacja, wykonywanie oraz konsolidacja."
 locale: "pl"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "8dae2e57ec498785"
+canonicalSha256: "36abc5de3571f32d"
 slug: "/pl/docs/architecture/compilation-pipeline"
 ---
 
@@ -144,9 +144,13 @@ zanim zostanie otypowana lub po cichu obniżona.
 ## Faza 3 — Rozwijanie makr i przetwarzanie literałów {#phase-3-macro-expansion-literal-processing}
 
 - Makra proceduralne (`@derive`, funkcje zarejestrowane za pomocą `@meta_macro`).
-- Parsowanie literałów ze znacznikami (`json#`, `sql#`, `rx#`, `url#`, …). Każdy
-  znacznik waliduje swoją zawartość w czasie kompilacji; nieprawidłowa zawartość
-  jest **błędem kompilacji**, a nie błędem czasu wykonania.
+- Parsowanie literałów ze znacznikami (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). W
+  domyślnym potoku CLI literały `json#` oraz `sh#` przechodzą sprawdzenia
+  strukturalne w czasie parsowania, a `sh#` jest obniżane z automatycznym
+  escapowaniem argumentów powłoki; pozostałe znaczniki wymagają jawnych
+  procedur obsługi czasu kompilacji lub parserów bibliotecznych zamiast
+  automatycznego odrzucania przez potok (zobacz
+  **[literały ze znacznikami](/pl/docs/language/tagged-literals)**).
 - Egzekwowanie higieny dla `quote` / `splice` / `lift` (zobacz
   **[metaprogramowanie](/pl/docs/language/meta/quote-and-hygiene)**).
 
@@ -221,8 +225,10 @@ nie waliduje wygenerowanych funkcji pochodnych ani różniczkowania natywnego.
 
 Sprawdza, czy każda klauzula `using [...]` ma pasujące `provide` na każdej
 ścieżce wywołania, egzekwuje osłabianie uprawnień (capability attenuation)
-oraz odrzuca zabronione konteksty zadeklarowane za pomocą ujemnych ograniczeń
-w stylu `!IO`.
+oraz odrzuca zabronione konteksty czasu wykonania zadeklarowane za pomocą
+ujemnych ograniczeń `!Context` (takich jak `!Network` lub `!Database`;
+czystość czasu kompilacji jest sprawdzana osobno przez właściwości
+obliczeniowe `pure fn`).
 
 Uruchamia również egzekwowanie `Send`/`Sync` dla wartości przekraczających
 granicę `spawn`.
@@ -260,16 +266,17 @@ ponownie wykorzystuje specjalizacje pomiędzy kompilacjami przyrostowymi.
 
 `phase_interpret` uruchamia VBC bezpośrednio z pełnym zestawem sprawdzeń
 bezpieczeństwa. Używane przez jednoplikowe `verum run app.vr`, `verum run --interp`,
-`verum test`, `verum bench`, wykonywanie w Verum Studio oraz ewaluację `meta fn`
-wewnątrz Faz 2–4.
+`verum test --interp`, `verum bench --interp`, domyślnie przez testy `@property`,
+wykonywanie w Verum Studio oraz ewaluację `meta fn` wewnątrz Faz 2–4.
 
 ### Poziom 1 — AOT {#tier-1-aot}
 
 `run_native_compilation` obniża VBC → LLVM IR przez
 `verum_codegen::llvm::VbcToLlvmLowering`, uruchamia potok optymalizacji LLVM,
 emituje pliki obiektowe i przekazuje je do **Fazy 7.5 konsolidacji** poniżej.
-Wyzwalane przez `verum build`, `verum run --aot` lub `[codegen] tier = "aot"`
-w `verum.toml` (jest to ustawienie domyślne przy wykonywaniu projektu; ustaw
+Wyzwalane przez `verum build`, `verum run --aot`, domyślne uruchomienia
+`verum test` i `verum bench` lub `[codegen] tier = "aot"` w `Verum.toml`
+(jest to ustawienie domyślne przy wykonywaniu projektu; ustaw
 `[codegen] tier = "interpret"` lub przekaż `--interp`, aby uruchomić projekt
 przez interpreter; jawne flagi CLI nadpisują ustawienia manifestu).
 

@@ -19,7 +19,7 @@ status_defects:
     summary: "在直譯器下跨 sleep 測量經過時間並不可靠。請改為在兩端直接讀取時鐘。"
 locale: "zh-tw"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c0ed3ea13ff58b06"
+canonicalSha256: "ea4f787d96622cda"
 slug: "/zh-tw/docs/stdlib/runtime"
 ---
 
@@ -45,7 +45,7 @@ slug: "/zh-tw/docs/stdlib/runtime"
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — 執行緒區域儲存插槽重新匯出 |
 | `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — 有一組 Unicode 大小寫類別配對分類錯誤 |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — 在直譯器下跨 sleep 測量的經過時間並不可靠 |
-| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — 對單一上下文插槽的並行寫入不具一致性 |
+| `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — 作用中的直譯器與原生測試皆已通過；對單一上下文插槽的並行寫入仍在追蹤中 |
 | `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit 與 join 可執行；`ThreadPool` 接受 `fn(Int) -> Int` / `fn(Int)` 回呼 |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — 限定於 `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`；macOS 原生執行緒支援 spawn/join/detach，而直譯器拒絕建立原生執行緒 |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — 組態設定（`RuntimeConfig`、`IoOp`）；兩條顯示路徑仍未完成 |

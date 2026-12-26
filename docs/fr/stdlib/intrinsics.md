@@ -3,9 +3,10 @@ sidebar_position: 5
 title: intrinsics
 description: "Intrinsèques du compilateur — arithmétique, opérations bit à bit, flottants, mémoire, atomiques, tenseurs, GPU, environnement d'exécution et opérations matérielles bas niveau."
 status: partial
+status_detail: "La couverture de conformité en interpréteur et en natif couvre les intrinsèques arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor et gpu, avec des lacunes documentées en Tier-1 AOT par sous-module suivies dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "27253e9fc5e98698"
+canonicalSha256: "bcb83fe23f436972"
 slug: "/fr/docs/stdlib/intrinsics"
 ---
 

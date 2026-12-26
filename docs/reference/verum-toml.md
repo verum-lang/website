@@ -234,9 +234,8 @@ table, and cost / completeness trade-off per strategy.
 ```toml
 [verify]
 # Base behaviour
-default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
-                                          # proof | thorough | reliable | certified |
-                                          # coherent_static | coherent_runtime | coherent | synthesize
+default_strategy      = "formal"          # runtime | static | fast | formal |
+                                          # proof | thorough | reliable | certified | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # write .verum/state/smt-stats.json
 persist_stats         = true

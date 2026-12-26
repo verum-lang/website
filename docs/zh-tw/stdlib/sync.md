@@ -13,7 +13,7 @@ status_defects:
     summary: "原生編譯可能會拒絕透過泛型初始化函式的呼叫。轉送已儲存記錄參考的包裝器，在呼叫端讀取欄位時可能會失敗。"
 locale: "zh-tw"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a9750d3da3f9521e"
+canonicalSha256: "565690a8eed93ea3"
 slug: "/zh-tw/docs/stdlib/sync"
 ---
 
@@ -340,7 +340,7 @@ latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
 ```
 
-`wait_for_zero_timeout` 會在互斥鎖下針對述詞迴圈檢查，並在每次疊代中根據絕對單調截止時間重新計算 `remaining_ns`。虛假喚醒（spurious wakes）必須重新檢查述詞，而非直接回報逾時。請參閱 `core/sync/barrier.vr::CountDownLatch.wait_for_zero_timeout`。
+`wait_for_zero_timeout` 會在互斥鎖下針對述詞迴圈檢查，並在每次疊代中根據絕對單調截止時間重新計算 `remaining_ns`。虛假喚醒（spurious wakes）必須重新檢查述詞，而非直接回報逾時。請參閱 `core/sync/barrier.vr` 中的 `CountDownLatch.wait_for_zero_timeout`。
 
 ---
 

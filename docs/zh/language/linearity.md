@@ -4,7 +4,7 @@ title: 线性类型与仿射类型
 description: 在类型层面上实现精确一次和至多一次的资源约束，在编译期强制执行且零运行时开销。
 locale: "zh"
 canonicalId: "language/linearity"
-canonicalSha256: "e9465ba4cb3c9217"
+canonicalSha256: "a943b37979380212"
 slug: "/zh/docs/language/linearity"
 ---
 
@@ -463,7 +463,7 @@ implement File {
 | 自动原生析构 | 未完成（Incomplete） | 资源修饰符不保证原生析构函数一定执行 |
 | 线性多态函数箭头 | 不支持（Not supported） | — |
 
-一致性测试用例位于 `vcs/specs/L1-core/linearity/`。编译期使用检查与运行时清理是相互独立的要求；通过其中一项并不意味着另一项也已满足。
+一致性测试用例位于 `vcs/specs/L0-critical/memory-safety/`（包括 `cbgr-analysis/linear_types.vr` 与 `linear_unconsumed_on_one_branch.vr`）。编译期使用检查与运行时清理是相互独立的要求；通过其中一项并不意味着另一项也已满足。
 
 ## 常见问题解答 {#faq}
 

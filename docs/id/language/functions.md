@@ -4,7 +4,7 @@ title: Fungsi
 description: "Dokumentasi Verum: Fungsi."
 locale: "id"
 canonicalId: "language/functions"
-canonicalSha256: "71f5af3ab4411e53"
+canonicalSha256: "62ce9219b1b6ccb0"
 slug: "/id/docs/language/functions"
 ---
 
@@ -199,10 +199,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 Parameter penerima (*receiver*) menggunakan bentuk khusus:
 
 ```verum
-fn method(&self) { ... }          // pinjaman tak dapat diubah
-fn mutate(&mut self) { ... }      // pinjaman dapat diubah
-fn consume(self) { ... }          // berdasarkan nilai
-fn checked(&checked self) { ... } // pinjaman yang terbukti aman
+fn method(&self) { ... }               // pinjaman tak dapat diubah
+fn mutate(&mut self) { ... }           // pinjaman dapat diubah
+fn consume(self) { ... }               // berdasarkan nilai
+fn read_checked(&checked self) { ... } // pinjaman yang terbukti aman
 ```
 
 

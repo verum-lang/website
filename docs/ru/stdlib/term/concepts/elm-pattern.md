@@ -4,15 +4,15 @@ title: Паттерн Elm
 description: Model / update / view / subscriptions в Verum с полной интеграцией асинхронности.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "53a9e2a5f7ed3e0a"
+canonicalSha256: "2ca7c0be08c31d84"
 slug: "/ru/docs/stdlib/term/concepts/elm-pattern"
-status: unverified
-status_detail: "Концептуальное руководство по архитектуре Model / Command / Subscription модуля core.term.app; наборы тестов соответствия Layer 6 остаются непроверенными в INVENTORY.md."
+status: partial
+status_detail: "Концептуальное руководство по архитектуре Model / Command / Subscription модуля core.term.app; core-tests/term/app/command стабилен, а core-tests/term/app/accessibility имеет полный охват, тогда как полный цикл событий и запросы ввода остаются непроверенными в INVENTORY.md."
 ---
 
 # Паттерн Elm в Verum {#the-elm-pattern-in-verum}
 
-TUI-фреймворк Verum построен вокруг архитектуры Elm (The Elm Architecture, TEA): чистая функция переходов состояния, чистая функция отображения и овеществлённое описание эффектов, которые должна выполнить среда выполнения. TEA — это не просто стилистический выбор: именно он даёт фреймворку структурированную конкурентность, детерминированные тесты и безопасную отмену «из коробки».
+TUI-фреймворк Verum построен вокруг архитектуры Elm (The Elm Architecture, TEA): чистая функция переходов состояния, чистая функция отображения и овеществлённое описание побочных действий (команд) среды выполнения — в отличие от вычислительных свойств времени компиляции в Verum. TEA — это не просто стилистический выбор: именно он даёт фреймворку структурированную конкурентность, детерминированные тесты и безопасную отмену «из коробки».
 
 ```mermaid
 flowchart LR
@@ -72,7 +72,7 @@ public type Model is protocol {
 
 Вызывается после завершения цикла событий и до восстановления состояния терминала. Используйте его для сброса буферов состояния, записи итоговой сводки и т. п.
 
-## Команды — исходящие эффекты {#commands-out-going-effects}
+## Команды — исходящие действия среды выполнения {#commands-out-going-effects}
 
 ```verum
 public type Command<Msg> is

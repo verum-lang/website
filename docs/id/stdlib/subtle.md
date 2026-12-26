@@ -3,10 +3,10 @@ sidebar_position: 8
 title: "subtle — operasi waktu-konstan, penghapusan nol"
 description: "Operasi yang didefinisikan oleh apa yang TIDAK BOLEH dilakukan mesin — membocorkan pewaktuan, atau menghapus pembersihan memori."
 status: partial
-status_detail: "constant_time memiliki cakupan interpreter dan native parsial di core-tests/security/util/constant_time; zeroize tetap berstatus unverified di core-tests/security/util/zeroize (dengan pelestarian memset volatil disematkan pada tingkat codegen)."
+status_detail: "core-tests/subtle/constant_time berstatus stable dan core-tests/security/util/constant_time memiliki cakupan interpreter dan native berstatus partial; zeroize tetap berstatus unverified di core-tests/security/util/zeroize (dengan pelestarian memset volatil disematkan pada tingkat codegen)."
 locale: "id"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "e0a709fbb5c2b4ad"
+canonicalSha256: "43dc95e88e4612d2"
 slug: "/id/docs/stdlib/subtle"
 ---
 

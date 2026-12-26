@@ -3,9 +3,10 @@ sidebar_position: 2
 title: security
 description: "Biblioteka standardowa bezpieczeństwa — prymitywy kryptograficzne, znaczniki klasyfikacji w czasie wykonania, tożsamość obciążenia roboczego, sekrety i regiony."
 status: partial
+status_detail: "Prymitywy kryptograficzne (KDF, szyfry, AEAD, ECC, PQ, ZK), JWT, etykiety bezpieczeństwa, uprawnienia, sekrety, regiony, SPIFFE oraz moduły X.509 i łańcucha dostaw mają pokrycie partial oraz regression-only w core-tests/security/*."
 locale: "pl"
 canonicalId: "stdlib/security"
-canonicalSha256: "a8db167dc67ec1bd"
+canonicalSha256: "104f45eda5d45161"
 slug: "/pl/docs/stdlib/security"
 ---
 

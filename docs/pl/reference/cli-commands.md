@@ -4,7 +4,7 @@ title: Polecenia CLI
 description: "Dokumentacja Verum: Polecenia CLI."
 locale: "pl"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "220aa63b27801ba4"
+canonicalSha256: "080b5ba08a1dfb50"
 slug: "/pl/docs/reference/cli-commands"
 ---
 
@@ -240,6 +240,10 @@ Punkty odniesienia:
 
 Flagi:
 - `--check` — zwraca błąd, jeśli kod jest niesformatowany (tryb CI).
+- `--stdin` — czyta źródło ze standardowego wejścia i zapisuje sformatowane wyjście na stdout.
+- `--stdin-filename <PATH>` — nazwa pliku używana w diagnostyce podczas czytania z `--stdin`.
+- `--threads <N>` — liczba wątków roboczych do formatowania wielu plików.
+- `--on-parse-error <MODE>` — zachowanie, gdy plik nie przejdzie parsowania (skip lub error).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -576,8 +580,7 @@ Flagi:
   i przypisywania historii).
 - `--goal <GOAL>` — reprezentacja zdania bieżącego celu; przekaż przez
   stdin za pomocą `--goal -` dla celów wielowierszowych.
-- `--lemma <NAME:::SIGNATURE>` — lemat w zasięgu (powtarzalna) lub
-  `--lemmas-from <file>` dla listy rozdzielonej znakami nowej linii.
+- `--lemma <NAME:::SIGNATURE>` — lemat w zasięgu (powtarzalna).
 - `--max <MAX>` — maksymalna liczba sugestii (domyślnie 5).
 - `--format <plain|json>`.
 

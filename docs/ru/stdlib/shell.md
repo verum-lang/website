@@ -2,12 +2,12 @@
 sidebar_position: 26
 title: "core.shell — типизированные сценарии оболочки"
 description: "Фреймворк Verum для типизированных сценариев оболочки — литералы sh#\"...\" ShellCommand, Executor с повторами, таймаутами и отменой, композиция Pipeline и Transducer, DSL GitCmd/DockerCmd/KubectlCmd, файловые дескрипторы и блокировки под управлением CBGR, чистые встроенные команды, текстовые утилиты, запросы ввода, индикаторы прогресса, сигналы и вспомогательные функции для скриптов."
-status: regression-only
-status_detail: "Тесты соответствия в интерпретаторе покрывают ShellResult/ShellError и экранирование ShellFlavour. Встроенные команды, исполнитель, фоновые задания, потоковая передача, текстовые утилиты и DSL имеют непроверенные наборы тестов; диспетчеризация внедрения зависимостей с областным ShellContext подключена в core.shell.exec, ShellCommand и Executor."
+status: partial
+status_detail: "Тесты соответствия в интерпретаторе покрывают core-tests/shell/escape (complete) и core-tests/shell/result (regression-only). Встроенные команды, исполнитель, фоновые задания, конвейер, потоковая передача, текстовые утилиты и DSL имеют наборы тестов в core-tests/shell; диспетчеризация внедрения зависимостей с областным ShellContext подключена в core.shell.exec, ShellCommand и Executor."
 slug: "/ru/docs/stdlib/shell"
 locale: "ru"
 canonicalId: "stdlib/shell"
-canonicalSha256: "3921432eb7e03143"
+canonicalSha256: "32e710665b6f65be"
 ---
 
 # `core.shell` — типизированные сценарии оболочки {#core-shell-typed-shell-scripting}
@@ -642,17 +642,18 @@ async fn main() {
 
 | Подмодуль | Статус | Набор тестов соответствия |
 | --- | --- | --- |
-| `core.shell.escape` | **partial** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` и `default_flavour` покрыты; методы посимвольной итерации `Escaper` тестируются отдельно) |
+| `core.shell.escape` | **complete** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` и `default_flavour` покрыты; методы посимвольной итерации `Escaper` тестируются на уровне языка) |
 | `core.shell.result` | **regression-only** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
 | `core.shell.builtins` | **unverified** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
 | `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
 | `core.shell.jobs` | **unverified** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
+| `core.shell.pipeline` | **unverified** | [core-tests/shell/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/shell/pipeline) |
 | `core.shell.stream` | **unverified** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
 | `core.shell.text_utils` | **unverified** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
 | `core.shell.dsl.git` | **unverified** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **unverified** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **unverified** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `pipeline`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Отдельный каталог набора тестов пока отсутствует |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Отдельный каталог набора тестов пока отсутствует |
 
 ## См. также {#see-also}
 

@@ -3,9 +3,10 @@ sidebar_position: 1
 title: math
 description: "Многослойный математический стек — libm, linalg, calculus, тензоры, автодифференцирование, нейросети, SSM, агенты, чистая математика."
 status: partial
+status_detail: "Тесты соответствия в интерпретаторе проходят для core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed и autodiff имеют статус partial; simple, checked и category_finite имеют статус regression-only; остальные поддеревья math содержат наборы тестов со статусом unverified в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/math"
-canonicalSha256: "f671a010e958d8f8"
+canonicalSha256: "17cfed763ada2be2"
 slug: "/ru/docs/stdlib/math"
 ---
 
@@ -35,6 +36,30 @@ slug: "/ru/docs/stdlib/math"
   пользовательских ядер CPU, `core.simd` — для низкоуровневых переносимых
   дорожек SIMD, и `core.random` — для скалярной генерации псевдослучайных или
   криптографически стойких случайных чисел.
+
+## Статус модулей {#module-status}
+
+Каждый прошедший аудит модуль `core.math.*` отслеживает соответствие в `core-tests/math/`
+согласно [общему соглашению о статусах](./status-convention.md#status-keywords):
+
+| Модуль | Статус | Набор тестов соответствия |
+|---|---|---|
+| `integers.vr` | **complete** | [core-tests/math/integers](https://github.com/verum-lang/verum/tree/main/core-tests/math/integers) — варианты `DivMode`, деление по Евклиду/с округлением вниз/вверх, НОД/НОК и модульная арифметика |
+| `random.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — конструирование `RandomKey` и операции с разделяемыми ключами ГПСЧ |
+| `agent.vr` | **complete** | [core-tests/math/agent](https://github.com/verum-lang/verum/tree/main/core-tests/math/agent) — `AgentRole` и примитивы состояния агента |
+| `big_uint.vr` | **complete** | [core-tests/math/big_uint](https://github.com/verum-lang/verum/tree/main/core-tests/math/big_uint) — беззнаковая арифметика произвольной точности `BigUint` |
+| `bitvec.vr` | **complete** | [core-tests/math/bitvec](https://github.com/verum-lang/verum/tree/main/core-tests/math/bitvec) — конструкторы и операции битовых векторов фиксированной ширины |
+| `linalg.vr` | **complete** | [core-tests/math/linalg](https://github.com/verum-lang/verum/tree/main/core-tests/math/linalg) — транспонирование матриц и интерфейс данных линейной алгебры |
+| `observational.vr` | **complete** | [core-tests/math/observational](https://github.com/verum-lang/verum/tree/main/core-tests/math/observational) — интерфейс `OttType` наблюдательной теории типов |
+| `strata.vr` | **complete** | [core-tests/math/strata](https://github.com/verum-lang/verum/tree/main/core-tests/math/strata) — варианты и теги стратификации MSFS `Stratum` |
+| `tensor.vr` | **partial** | [core-tests/math/tensor](https://github.com/verum-lang/verum/tree/main/core-tests/math/tensor) — байтовые диапазоны, целочисленные носители, владение хранилищем, приведения типов, шаговые представления и границы в интерпретаторе и AOT |
+| `ieee754_deterministic.vr` | **partial** | [core-tests/math/ieee754_deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/math/ieee754_deterministic) — побитово точные сравнения для `exp`, `exp2`, `expm1`, `ln` и `log2` |
+| `autodiff.vr` | **partial** | [core-tests/math/autodiff](https://github.com/verum-lang/verum/tree/main/core-tests/math/autodiff) — подмножество прямого и обратного автоматического дифференцирования |
+| `distributed.vr` | **partial** | [core-tests/math/distributed](https://github.com/verum-lang/verum/tree/main/core-tests/math/distributed) — типы и метаданные коллективных коммуникаций |
+| `simple.vr` | **regression-only** | [core-tests/math/simple](https://github.com/verum-lang/verum/tree/main/core-tests/math/simple) — знаковые экстремумы, совпадения и модули величин в интерпретаторе и AOT |
+| `checked.vr` | **regression-only** | [core-tests/math/checked](https://github.com/verum-lang/verum/tree/main/core-tests/math/checked) — `CheckedResult` и операции с проверкой и насыщением для `Int64` |
+| `category_finite.vr` | **regression-only** | [core-tests/math/category_finite](https://github.com/verum-lang/verum/tree/main/core-tests/math/category_finite) — конечные категории, объекты, морфизмы и поиск композиции |
+| `bits.vr`, `bytecode.vr`, `complex.vr`, `constants.vr`, `examples.vr`, `ffi.vr`, `mlir.vr`, `tactics.vr`, `frameworks/owl2_fs`, `frameworks/registry` | **unverified** | [core-tests/math/bits](https://github.com/verum-lang/verum/tree/main/core-tests/math/bits), [core-tests/math/bytecode](https://github.com/verum-lang/verum/tree/main/core-tests/math/bytecode), [core-tests/math/complex](https://github.com/verum-lang/verum/tree/main/core-tests/math/complex), [core-tests/math/constants](https://github.com/verum-lang/verum/tree/main/core-tests/math/constants), [core-tests/math/examples](https://github.com/verum-lang/verum/tree/main/core-tests/math/examples), [core-tests/math/ffi](https://github.com/verum-lang/verum/tree/main/core-tests/math/ffi), [core-tests/math/mlir](https://github.com/verum-lang/verum/tree/main/core-tests/math/mlir), [core-tests/math/tactics](https://github.com/verum-lang/verum/tree/main/core-tests/math/tactics), [core-tests/math/frameworks/owl2_fs](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/owl2_fs), [core-tests/math/frameworks/registry](https://github.com/verum-lang/verum/tree/main/core-tests/math/frameworks/registry) |
 
 ## Обзор слоёв {#layer-overview}
 

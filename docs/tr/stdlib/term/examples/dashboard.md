@@ -4,10 +4,10 @@ title: Gösterge Paneli
 description: "Grafikler, async abonelik akışları ve bölünmüş panellerle canlı metrik gösterge paneli."
 locale: "tr"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e41ee33eda06ccc6"
+canonicalSha256: "e2279153e965326b"
 slug: "/tr/docs/stdlib/term/examples/dashboard"
 status: unverified
-status_detail: "core.term düzen, widget ve aboneliklerini kullanan adım adım örnek; Layer 5 ve Layer 6 uyumluluk paketleri INVENTORY.md'de doğrulanmamış durumdadır."
+status_detail: "core.term düzen, widget ve aboneliklerini kullanan adım adım örnek; core-tests/term/app/command stable durumdadır, Layer 5 bileşen ve Layer 6 abonelik/olay döngüsü paketleri ise INVENTORY.md'de doğrulanmamış durumdadır."
 ---
 
 # Gösterge Paneli {#dashboard}

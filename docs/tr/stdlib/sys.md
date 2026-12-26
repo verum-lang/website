@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: "V-LLSI çekirdek önyüklemesi — doğrudan sistem çağrıları, G/Ç motoru, platform soyutlamaları."
 status: partial
+status_detail: "Platform sistem çağrısı bağlamaları, işletim sistemi zaman/süreç/bellek köprüleri ve V-LLSI soyutlamaları Linux, macOS ve Windows genelinde partial yorumlayıcı ve yerel kapsama sahiptir; gömülü ve no-runtime modülleri derleme kapılıdır ve ayrı test edilir."
 locale: "tr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/tr/docs/stdlib/sys"
 ---
 

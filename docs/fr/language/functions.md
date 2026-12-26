@@ -4,7 +4,7 @@ title: Fonctions
 description: "Documentation Verum : Fonctions."
 locale: "fr"
 canonicalId: "language/functions"
-canonicalSha256: "71f5af3ab4411e53"
+canonicalSha256: "62ce9219b1b6ccb0"
 slug: "/fr/docs/language/functions"
 ---
 
@@ -115,10 +115,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 Le paramètre récepteur utilise les formes dédiées :
 
 ```verum
-fn method(&self) { ... }          // emprunt immuable
-fn mutate(&mut self) { ... }      // emprunt mutable
-fn consume(self) { ... }          // par valeur
-fn checked(&checked self) { ... } // emprunt prouvé sûr
+fn method(&self) { ... }               // emprunt immuable
+fn mutate(&mut self) { ... }           // emprunt mutable
+fn consume(self) { ... }               // par valeur
+fn read_checked(&checked self) { ... } // emprunt prouvé sûr
 ```
 
 

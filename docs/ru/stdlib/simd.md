@@ -2,10 +2,11 @@
 sidebar_position: 2
 title: simd
 description: "Портативный SIMD — Vec<T,N>, Mask<N>, арифметика, редукции, перестановки (shuffle), gather/scatter, GPU."
-status: regression-only
+status: partial
+status_detail: "core-tests/simd/bytes имеет статус stable в интерпретаторе, а core-tests/simd/gpu имеет покрытие regression-only для типов метаданных; аппаратное векторное понижение и доказательства нативного хранения возвращаемых массивов продолжают отслеживаться."
 locale: "ru"
 canonicalId: "stdlib/simd"
-canonicalSha256: "5e696b30df8a1a77"
+canonicalSha256: "120107bc8894c527"
 slug: "/ru/docs/stdlib/simd"
 ---
 

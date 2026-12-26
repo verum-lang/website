@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF і PBKDF2 містяться на Рівні 1.5 (байтові примітиви); Argon2id — на Рівні 5 (доменний). Усі три є реалізаціями на чистому Verum, набори тестів яких у core-tests/security/kdf/* залишаються неперевіреними в інвентарі відповідності."
 locale: "uk"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4ac34da95fe61115"
+canonicalSha256: "2532e1b5ced1bd3d"
 slug: "/uk/docs/stdlib/security/kdf"
 ---
 
@@ -292,7 +292,7 @@ HKDF-SHA-512 подвоює бюджет виходу й забезпечує б
 
 TLS 1.3 визначає шар поверх HKDF-Expand зі специфічним кодуванням `info`:
 
-```
+```text
 HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 

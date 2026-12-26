@@ -4,7 +4,7 @@ title: Tingkat dan Profil Runtime
 description: "Mode eksekusi (juru bahasa vs AOT), tingkat keamanan CBGR, dan enam profil runtime yang menjadi dasar pengorganisasian stdlib — disertai penandaan apa yang telah diimplementasikan pada setiap sumbu."
 locale: "id"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "3a6db56e33902c4a"
+canonicalSha256: "fb15b98b6b60910a"
 slug: "/id/docs/architecture/runtime-tiers"
 ---
 
@@ -211,9 +211,9 @@ pemilih profil. `TargetConfig::matches` mengevaluasi `target_os`,
 `target_arch`, `target_family`, `target_pointer_width`, `target_endian`,
 `target_env`, `target_vendor`, dan `feature`, serta mendelegasikan semua kunci lain
 ke peta `custom` yang hanya diisi melalui `CompilerOptions::with_cfg_custom`.
-`verum_cli` tidak memiliki bendera `--cfg`, dan `[build]` di `verum.toml` tidak memiliki
+`verum_cli` tidak memiliki bendera `--cfg`, dan `[build]` di `Verum.toml` tidak memiliki
 bidang `runtime` (bidangnya adalah `target`, `opt_level`, `incremental`, `lto`,
-`codegen_units`, `panic`, dan `subsystem`).
+`codegen_units`, `panic`, `windows_subsystem`, dan `strict_codegen`).
 
 Selama prakompilasi pustaka standar, `DEFAULT_EXCLUDED_RUNTIMES =
 ["embedded", "none"]` di `verum_compiler::module_utils` mengecualikan berkas

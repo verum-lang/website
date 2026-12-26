@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "API başvurusu — uygulama çerçevesi"
 description: "Model, Command, Subscription, run, run_async, etkileşimli istemler ve OSC 133 erişilebilirlik işaretçileri."
-status: unverified
-status_detail: "Model, Command, Subscription, run, run_async, istemler ve OSC 133 erişilebilirlik yardımcıları core.term.app içinde uygulanmıştır; core-tests/term/app/prompt şu anda INVENTORY.md içinde unverified durumdadır."
+status: partial
+status_detail: "core-tests/term/app/accessibility complete durumdadır ve core-tests/term/app/command yorumlayıcı altında stable durumdadır; core-tests/term/app/prompt ve tam olay döngüsü INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "78e4803247645bc4"
+canonicalSha256: "d46a46870f1f4ab3"
 slug: "/tr/docs/stdlib/term/reference/api-app"
 ---
 

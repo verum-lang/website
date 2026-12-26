@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: "Bootstrap del kernel V-LLSI — syscall dirette, motore di I/O e astrazioni di piattaforma."
 status: partial
+status_detail: "I binding alle syscall di piattaforma, i bridge OS per tempo/processi/memoria e le astrazioni V-LLSI dispongono di copertura partial su interprete e nativo su Linux, macOS e Windows; i moduli embedded e no-runtime sono filtrati a build-time e testati separatamente."
 locale: "it"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/it/docs/stdlib/sys"
 ---
 

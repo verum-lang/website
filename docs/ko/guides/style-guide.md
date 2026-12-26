@@ -4,7 +4,7 @@ title: 스타일 가이드
 description: 명명 규칙, 포매팅, 임포트, 관용구 — 표준 라이브러리가 따르는 컨벤션입니다.
 locale: "ko"
 canonicalId: "guides/style-guide"
-canonicalSha256: "63d809d8d859de5d"
+canonicalSha256: "dd9ca5ee77cad33e"
 slug: "/ko/docs/guides/style-guide"
 ---
 
@@ -202,8 +202,10 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 - `core.base.Error`(텍스트 기반 포괄 오류)는 간단한 스크립트나 가장 안쪽
   래퍼(wrapper)에만 남겨둡니다.
-- 오류 체인이 올바르게 렌더링되도록 `@derive(Debug, Display, Error)`를 통해
-  출력 및 오류 프로토콜 구현을 붙입니다.
+- 오류 체인이 명확하게 렌더링되도록 오류 타입에 `Display`(및 필요한 경우
+  `Debug`)를 명시적으로 구현하고, 구조적 동등성과 복제에는 `@derive(Clone, Eq)`를
+  사용합니다(일반 소스 경로에서는 `W0507`을 방출하는 `@derive(Debug, Display, Error)`를
+  피하십시오).
 
 ## 정제 컨벤션 {#refinement-conventions}
 

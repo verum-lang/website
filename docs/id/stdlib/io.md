@@ -19,7 +19,7 @@ status_defects:
     summary: "Polling I/O asinkron melalui IoEngine.poll masih bersifat parsial di berbagai platform"
 locale: "id"
 canonicalId: "stdlib/io"
-canonicalSha256: "6d957c8cb5fc2633"
+canonicalSha256: "7ff2d966db50edfa"
 slug: "/id/docs/stdlib/io"
 ---
 
@@ -46,6 +46,33 @@ mount core.io.prelude.*;
 Pada tingkat payung `core.io`, `core.io.copy` adalah pembantu salin-aliran dari
 `core.io.buffer` (gunakan `core.io.fs.copy` untuk penyalinan berkas-ke-berkas),
 dan `Cursor<T>` di-mount dari `core.io.buffer`.
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.io.path.{Path, PathBuf};
+mount core.io.buffer.{BufferCursor, DEFAULT_BUF_CAPACITY};
+mount core.io.protocols.{IoErrorKind, StreamError, SeekFrom};
+
+fn main() {
+    let mut dir = PathBuf.from(&"/var/log");
+    dir.push(&Path.from_str(&"verum"));
+    dir.push(&Path.from_str(&"app.log"));
+    let path = dir.as_path();
+    assert_eq(path.file_name().unwrap(), "app.log");
+    assert_eq(path.extension().unwrap(), "log");
+
+    let mut cursor = BufferCursor.new([0x48_u8, 0x69_u8]);
+    assert_eq(cursor.position(), 0);
+    cursor.set_position(2);
+    assert_eq(cursor.position(), 2);
+
+    let err = StreamError.new(IoErrorKind.NotFound);
+    assert(err.kind() is IoErrorKind.NotFound);
+    let _seek = SeekFrom.Start(0);
+    assert_eq(DEFAULT_BUF_CAPACITY, 8192);
+}
+```
 
 ## Status submodul {#submodule-status}
 
@@ -356,7 +383,7 @@ const O_APPEND: Int = 0x0008;
 ```
 
 Bit pengubah (CREAT/EXCL/TRUNC/APPEND) masing-masing merupakan himpunan bit-tunggal dan
-saling lepas berpasangan — diverifikasi oleh `core-tests/io/file/property_test.vr::law_modifier_flags_pairwise_disjoint`.
+saling lepas berpasangan — diverifikasi oleh `law_modifier_flags_pairwise_disjoint` dalam `core-tests/io/file/property_test.vr`.
 
 ---
 

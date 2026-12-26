@@ -4,7 +4,7 @@ title: Keamanan
 description: "Membangun program Verum yang aman — dan hal-hal yang perlu diwaspadai."
 locale: "id"
 canonicalId: "guides/security"
-canonicalSha256: "432391b2a3dc8a4f"
+canonicalSha256: "5c70bb8f32515d46"
 slug: "/id/docs/guides/security"
 ---
 
@@ -44,8 +44,9 @@ pengukuran per primitif dan diperbarui seiring ditutupnya cacat yang ada.
 | Pembacaan memori tak terinisialisasi | `MaybeUninit<T>` + pemeriksaan pelolosan |
 | Kebingungan tipe | Tipe nominal; konversi eksplisit |
 | Balapan data (data race) | `Send` / `Sync` menegakkan keamanan utas pada waktu kompilasi |
-| Injeksi SQL/HTML/shell | Literal bertag (`sql#`, `html#`, `sh#`) melakukan escape otomatis |
-| Ketidakcocokan deserialisasi | `@derive(Deserialize)` bertipe dengan penyempurnaan |
+| Injeksi perintah shell | `sh#"..."` melakukan escape otomatis pada argumen terinterpolasi; `Command.new(...).arg(...)` menghindari penguraian shell |
+| Injeksi SQL / HTML | API kueri terparameter (`core.database`) dan penyandi HTML eksplisit (hanya `json#` dan `sh#` yang menjalankan pemeriksaan waktu-penguraian pada pipeline CLI bawaan) |
+| Ketidakcocokan deserialisasi | Implementasi `Deserialize` eksplisit yang digabungkan dengan tipe penyempurnaan |
 | Masukan pengguna tak tervalidasi | Tipe penyempurnaan memaksa validasi di batas |
 
 ## Apa yang tetap memerlukan disiplin {#what-still-requires-discipline}
@@ -75,13 +76,35 @@ pengukuran per primitif dan diperbarui seiring ditutupnya cacat yang ada.
 
 ### Masukan {#inputs}
 
-- Semua masukan eksternal diurai melalui `Deserialize` bertipe dengan tipe
-  penyempurnaan atau, untuk bentuk sembarang, `Data` + validasi eksplisit.
-- Regex dalam bentuk bertag (`rx#"..."`) — diperiksa pada waktu kompilasi.
-- SQL dalam bentuk bertag (`sql#"..."`) — aman dari injeksi.
-- Perintah shell melalui `Command.new(...).arg(...)` — jangan pernah
-  menggabungkan string secara langsung.
-- Keluaran HTML melalui `html#"""..."""` — escape secara bawaan.
+- Semua masukan eksternal diurai melalui implementasi `Deserialize` bertipe dengan
+  tipe penyempurnaan atau, untuk bentuk JSON sembarang, `Data` + validasi eksplisit.
+- Validasi regex secara eksplisit melalui `core.text.regex` (pipeline CLI bawaan
+  tidak menjalankan validasi `rx#` secara otomatis).
+- Gunakan kueri terparameter melalui `core.database` alih-alih menginterpolasi
+  teks tak tepercaya ke dalam string SQL.
+- Jalankan perintah shell melalui `Command.new(...).arg(...)` atau literal
+  bertag `sh#"..."` (yang melakukan escape otomatis pada nilai terinterpolasi)
+  — jangan pernah menggabungkan string secara langsung.
+- Lakukan escape pada teks tak tepercaya secara eksplisit sebelum merender HTML.
+
+### Contoh pemeriksaan waktu-konstan dan penghapusan rahasia {#constant-time-and-zeroize-example}
+
+```verum
+mount core.subtle.constant_time.constant_time_eq;
+mount core.subtle.zeroize.secure_zero;
+
+fn verify_mac(expected: &[Byte], candidate: &[Byte]) -> Bool {
+    constant_time_eq(expected, candidate)
+}
+
+fn main() {
+    let mut key_material: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    let probe: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    assert(verify_mac(&key_material[..], &probe[..]));
+    secure_zero(&mut key_material[..]);
+    assert_eq(key_material[0], 0_u8);
+}
+```
 
 ### Autentikasi / otorisasi {#authentication-authorisation}
 

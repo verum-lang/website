@@ -4,7 +4,7 @@ title: 線形型とアフィン型
 description: "型レベルで厳密に 1 回および最大 1 回のリソース消費を表し、実行時コストゼロでコンパイル時に強制します。"
 locale: "ja"
 canonicalId: "language/linearity"
-canonicalSha256: "e9465ba4cb3c9217"
+canonicalSha256: "a943b37979380212"
 slug: "/ja/docs/language/linearity"
 ---
 
@@ -464,7 +464,7 @@ implement File {
 | ネイティブ自動破棄 | 未完成（Incomplete） | リソース修飾子はネイティブデストラクタ実行の保証ではない |
 | 線形性多相アロー | 未サポート（Not supported） | — |
 
-適合性フィクスチャは `vcs/specs/L1-core/linearity/` にあります。コンパイル時の使用回数チェックと実行時の後始末は別個の要件であり、一方を通過しても他方を確立することにはなりません。
+適合性フィクスチャは `vcs/specs/L0-critical/memory-safety/` 配下（`cbgr-analysis/linear_types.vr` および `linear_unconsumed_on_one_branch.vr` を含む）にあります。コンパイル時の使用回数チェックと実行時の後始末は別個の要件であり、一方を通過しても他方を確立することにはなりません。
 
 ## FAQ {#faq}
 

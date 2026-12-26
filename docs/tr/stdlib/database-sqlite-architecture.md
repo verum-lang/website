@@ -6,7 +6,7 @@ status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar sa
 sidebar_position: 2
 locale: "tr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/tr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1002,9 +1002,12 @@ geri kazanır.
 
 L1..L4 arasında herhangi bir şey başarısız olursa hata `ExecError(code, msg)`
 olarak yukarı kabarcıklanır, L6 tarafından `StmtError` olarak sarmalanır
-ve L7 bunu `DbError.DbStmtError(_)` (veya kod iyi bilinen bir sınıfla —
-`DbConstraint`, `DbBusy`, `DbReadonly` — eşleşiyorsa daha belirli
-varyantlardan biri) olarak yüzeye çıkarır.
+ve L7 bunu `SqliteApiDbError.DbStmtError(_)` (veya kod iyi bilinen bir sınıfla —
+`SqliteApiDbError.DbConstraint`, `SqliteApiDbError.DbBusy`,
+`SqliteApiDbError.DbReadonly` — eşleşiyorsa daha belirli L7 varyantlarından
+biri) olarak yüzeye çıkarır. `core.database.sqlite.error` içindeki
+bağdaştırıcı katmanı bu iç L7 varyantlarını Spindle'ın ortak
+`DbError.Adapter` ve `DbError.QueryFailed` varyantlarına eşler.
 
 ## Katman başına test stratejisi {#testing-strategy-per-layer}
 

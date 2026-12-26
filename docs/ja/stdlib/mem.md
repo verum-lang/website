@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: "CBGR（ケイパビリティ付き世代参照） — Heap、Shared、アロケータ、生メモリ操作。"
 status: partial
+status_detail: "CBGR の ThinRef/FatRef レイアウト、ケイパビリティマスク、世代別アリーナ、ハザードポインタ、エポック回収、およびアロケータのサイズクラスは、core-tests/mem/* 全体でインタープリタおよびネイティブの partial カバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/ja/docs/stdlib/mem"
 ---
 

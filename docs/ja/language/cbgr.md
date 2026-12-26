@@ -4,7 +4,7 @@ title: CBGR（ケイパビリティ付き世代参照）
 description: "Verum ドキュメント: CBGR（ケイパビリティ付き世代参照）。"
 locale: "ja"
 canonicalId: "language/cbgr"
-canonicalSha256: "ddaa91b5cbf15823"
+canonicalSha256: "7cc13f7a1ebb9248"
 slug: "/ja/docs/language/cbgr"
 ---
 
@@ -56,14 +56,32 @@ Verum は制御*と*安全性の両方を求めます。CBGR（ケイパビリ�
 
 ## 検査処理 {#the-check}
 
-```
-fn deref(r: ThinRef<T>) -> &T {
-    let hdr = header_of(r.pointer);
-    if hdr.generation != r.generation {
-        panic_use_after_free();
-    }
-    unsafe { &*r.pointer }
+ユーザーコードでは、通常の `&T` および `&mut T` 参照は自動的に CBGR 検証を伴う一方、`&checked T` はエスケープ解析によって安全性が証明されると実行時検査を省略します:
+
+```verum
+fn read_point(p: &Int) -> Int {
+    *p
 }
+
+fn add_checked(a: &checked Int, b: &checked Int) -> Int {
+    *a + *b
+}
+
+fn main() {
+    let x = Heap.new(40);
+    let y = 2;
+    assert_eq(read_point(&*x) + add_checked(&checked y, &checked 0), 42);
+}
+```
+
+概念的には、各 Tier 0 の参照外しは世代とエポックの検査を実行します:
+
+```text
+deref(r: ThinRef<T>) -> &T:
+    hdr = allocation_header(r.pointer)
+    if hdr.generation != r.generation || hdr.epoch != r.epoch:
+        panic("use after free / expired reference")
+    return &*r.pointer
 ```
 
 3 回のロード、1 回の比較、1 回の条件分岐です — Tier 0 の検証を Verum の `< 15 ns` 設計バジェット（3 ティア参照モデル）内に余裕をもって収めています。メカニズム自体は [アーキテクチャ → CBGR 内部構造](/ja/docs/architecture/cbgr-internals) で解説しています。
@@ -78,7 +96,7 @@ Tier 1 ネイティブ AOT では、実行時検証（`verum_cbgr_validate_ref`�
 
 ## 世代のラップアラウンド {#generation-wraparound}
 
-世代は 32 ビットです。1 ナノ秒あたり 1 オブジェクトの割り当て速度では、ラップアラウンドは約 4.3 秒で発生します。古い参照がまだその世代を指している間に世代番号が再利用されるのを防ぐため、アロケータは**エポック**を使用します。スレッドローカルのエポックカウンタが定期的に進み、エポック境界を越えた参照は無効化されます。これはランタイムによって自動的に処理されます。
+世代は 32 ビットです。1 ナノ秒あたり 1 オブジェクトの割り当て速度では、ラップアラウンドは約 4.3 秒で発生します。古い参照がまだその世代を指している間に世代番号が再利用されるのを防ぐため、アロケータは**エポック**を使用します。32 ビットの世代がラップアラウンドすると、アトミック CAS が 16 ビットのエポックを進め、世代をリセットします（エポックは定期的なバックグラウンドクロックではなくラップアラウンド時に明示的に進みます）。これにより、以前のエポックが刻印された参照は無効化されます。これはランタイムによって自動的に処理されます。
 
 ## ケイパビリティビット {#capability-bits}
 
@@ -112,9 +130,10 @@ Tier 1 ネイティブ AOT では、実行時検証（`verum_cbgr_validate_ref`�
 
 ```bash
 $ verum analyze --escape ./src/main.vr
-function     total   tier0   tier1   tier2   promoted
-process        42       3      39       0          39/42 (92.9%)
-tight_loop      8       0       8       0           8/8  (100%)
+CBGR Escape Analysis Report
+  Functions analyzed: 12
+  Tier 1 (0ns):       47 references promoted (94.0%)
+  Tier 0 (~1.5ns):     3 references retained (6.0%)
 ```
 
 あるいは、`verum analyze --all` で解析スイート全体を出力することもできます。イディオムに沿ったコードにおける一般的な昇格率は 60–95 % です。
@@ -125,17 +144,16 @@ VBC（Verum バイトコード）インタプリタでは、CBGR 検査はソフ
 
 ## パフォーマンス数値 {#performance-numbers}
 
-最新の 64 ビットハードウェア（LTO 有効のリリースビルド）における代表的なコストプロファイルです。
+Tier 0 CBGR 検証に対する Verum のアーキテクチャ設計バジェットは、チェックあたり `< 15 ns` です。`crates/verum_cbgr/benches/production_targets.rs` にある Criterion マイクロベンチマークでは、ホットパス検証ルーチンがそのバジェットを大きく下回る値で測定されています。
 
-| 操作 | サイクル数 | ナノ秒 |
-|------|------------|--------|
-| 未検査ポインタのデリファレンス | 2 | 0.5 |
-| `&checked T` デリファレンス | 2 | 0.5 |
-| `&T` CBGR 検査 + デリファレンス | 55 | 13.8 |
-| `&T` 検査 + ヘッダのキャッシュミス | 220 | 55 |
-| 解放 + 世代インクリメント | 80 | 20 |
+| 操作 | 実測値 / 目標 | 注記 |
+|------|---------------|------|
+| `&checked T` / `&unsafe T` デリファレンス | `0 ns` チェックオーバーヘッド | コンパイル時検証済みまたは手動証明。CBGR ヘッダロードなし |
+| `&T` 有効な CBGR 検査 | `~1.6 ns`（目標 `< 15 ns`） | ウォームヘッダ上の世代 + エポック検証 |
+| `&T` 無効な CBGR 検査 | `~1.2 ns` | 世代不一致時のファストパス拒否 |
+| `&T` 100 チェックバッチ | `~1.25 ns` / チェック | 償却されたウォームキャッシュ上のヘッダ検証 |
 
-「キャッシュミス」の行は最悪ケースです — ヘッダはオブジェクトとキャッシュラインを共有するように設計されているため、通常のアクセスパターンではすでにキャッシュ上に載っています。
+ターゲットハードウェアで再測定するには `cargo bench -p verum_cbgr --bench production_targets` を実行してください。ヘッダは割り当てに隣接して配置されるため、通常のアクセスパターンではペイロードと同じキャッシュラインに載ります。
 
 ## メンタルモデル {#mental-model}
 

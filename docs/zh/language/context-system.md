@@ -4,7 +4,7 @@ title: 上下文系统
 description: "Verum 文档：上下文系统。"
 locale: "zh"
 canonicalId: "language/context-system"
-canonicalSha256: "c5aa409ab416952c"
+canonicalSha256: "b5a78921a7fcae60"
 slug: "/zh/docs/language/context-system"
 ---
 
@@ -138,7 +138,7 @@ fn scoped_reads() -> Int {
 
 ```verum
 fn f_req() using [A, B, C] { /* ... */ }           // 必需的上下文
-fn f_neg() using [A, !IO] { /* ... */ }            // 需要 A，禁止 IO
+fn f_neg() using [A, !Network] { /* ... */ }       // 需要 A，禁止 Network
 fn f_cfg() using [A if cfg.debug] { /* ... */ }    // 条件上下文
 fn f_tr()  using [A.readonly()] { /* ... */ }      // 经转换的能力
 fn f_als() using [A as primary] { /* ... */ }      // 别名上下文
@@ -175,13 +175,17 @@ extended_context_item = negative_context       (* !Context          *)
 被排除的名称也必须是真实存在的上下文：`using [!Databse]` 会触发 `error<E605>: undefined context`，而不是被静默忽略，从而防止拼写错误被误认为有效保证。
 :::
 
-Verum 正是通过这种方式来表达“纯（pure）”代码的：
+负向上下文排除的是已声明的运行时上下文（例如 `Network` 或 `Database`）；它们**不能**替代编译期纯度。请使用 `pure fn`（一种编译期计算属性）标记无副作用的函数，并使用负向上下文组来禁止特定的已注入运行时依赖：
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+using NoExternalIO = [!Network, !Database];
 
-fn sum(xs: &List<Int>) -> Int using Pure {
+pure fn sum(xs: &List<Int>) -> Int {
     xs.iter().sum()
+}
+
+fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
+    f"total={sum(xs)}"
 }
 ```
 

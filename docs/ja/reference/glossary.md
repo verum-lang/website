@@ -4,7 +4,7 @@ title: 用語集
 description: "Verum ドキュメント: 用語集。"
 locale: "ja"
 canonicalId: "reference/glossary"
-canonicalSha256: "1e9cf5bf9c7f6469"
+canonicalSha256: "7acf579ff3ccd10f"
 slug: "/ja/docs/reference/glossary"
 ---
 
@@ -58,7 +58,7 @@ Verum のドキュメント全体で登場する用語と、その厳密な意�
 
 **FatRef** — サイズ不定型（スライス、`dyn`）向けの 32 バイト参照です。
 
-**FFI** — 外部関数インターフェース (Foreign Function Interface)。`extern "C"` ブロックで記述し、C ABI のみを対象とします。
+**FFI** — 外部関数インターフェース (Foreign Function Interface)。コントラクトを持つ `ffi Name { ... }` ブロックと、`@extern(...)` 宣言により `"C"`、`"stdcall"`、`"fastcall"`、`"sysv64"`、`"system"`、`"interrupt"`、および `"naked"` 呼び出し規約をサポートします。詳細は **[言語 → FFI](/ja/docs/language/ffi)** を参照してください。
 
 ## G {#g}
 

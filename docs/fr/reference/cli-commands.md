@@ -4,7 +4,7 @@ title: Commandes CLI
 description: "Documentation Verum : Commandes CLI."
 locale: "fr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "220aa63b27801ba4"
+canonicalSha256: "080b5ba08a1dfb50"
 slug: "/fr/docs/reference/cli-commands"
 ---
 
@@ -242,6 +242,10 @@ Références (baselines) :
 
 Options :
 - `--check` — échoue si non formaté (mode CI).
+- `--stdin` — lit la source depuis l’entrée standard et écrit la sortie formatée sur stdout.
+- `--stdin-filename <PATH>` — nom de fichier utilisé pour les diagnostics lors de la lecture depuis `--stdin`.
+- `--threads <N>` — nombre de threads de travail pour le formatage multi-fichiers.
+- `--on-parse-error <MODE>` — comportement lorsqu’un fichier échoue à l’analyse syntaxique (skip ou error).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -583,8 +587,7 @@ Options :
   et l’attribution d’historique).
 - `--goal <GOAL>` — représentation de la proposition du but focalisé ; passez via
   stdin avec `--goal -` pour les buts multi-lignes.
-- `--lemma <NAME:::SIGNATURE>` — un lemme dans la portée (répétable), ou
-  `--lemmas-from <file>` pour une liste séparée par des retours à la ligne.
+- `--lemma <NAME:::SIGNATURE>` — un lemme dans la portée (répétable).
 - `--max <MAX>` — nombre maximal de suggestions (par défaut 5).
 - `--format <plain|json>`.
 

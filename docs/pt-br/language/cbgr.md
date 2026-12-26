@@ -4,7 +4,7 @@ title: CBGR
 description: "Documentação do Verum: CBGR."
 locale: "pt-br"
 canonicalId: "language/cbgr"
-canonicalSha256: "ddaa91b5cbf15823"
+canonicalSha256: "7cc13f7a1ebb9248"
 slug: "/pt-br/docs/language/cbgr"
 ---
 
@@ -77,14 +77,34 @@ para o layout exato de bits.
 
 ## A verificação {#the-check}
 
-```
-fn deref(r: ThinRef<T>) -> &T {
-    let hdr = header_of(r.pointer);
-    if hdr.generation != r.generation {
-        panic_use_after_free();
-    }
-    unsafe { &*r.pointer }
+Em código de usuário, referências comuns `&T` e `&mut T` carregam validação CBGR
+automaticamente, enquanto `&checked T` elide verificações em tempo de execução assim que a
+análise de escape prova a segurança:
+
+```verum
+fn read_point(p: &Int) -> Int {
+    *p
 }
+
+fn add_checked(a: &checked Int, b: &checked Int) -> Int {
+    *a + *b
+}
+
+fn main() {
+    let x = Heap.new(40);
+    let y = 2;
+    assert_eq(read_point(&*x) + add_checked(&checked y, &checked 0), 42);
+}
+```
+
+Conceitualmente, cada desreferenciação de Nível 0 realiza uma verificação de geração e época:
+
+```text
+deref(r: ThinRef<T>) -> &T:
+    hdr = allocation_header(r.pointer)
+    if hdr.generation != r.generation || hdr.epoch != r.epoch:
+        panic("use after free / expired reference")
+    return &*r.pointer
 ```
 
 Três cargas, uma comparação, um desvio condicional — mantendo a validação de Nível 0
@@ -123,10 +143,11 @@ mecanismos de segurança ortogonais — e Verum usa ambos.
 
 Gerações têm 32 bits. A uma alocação por objeto por nanossegundo,
 o estouro leva ~4,3 segundos. Para impedir o reuso de uma geração enquanto
-referências antigas ainda apontam para ela, o alocador usa **épocas**: um
-contador de época local por thread avança periodicamente, e referências são
-invalidadas através de fronteiras de época. Isso é tratado automaticamente pelo
-runtime.
+referências antigas ainda apontam para ela, o alocador usa **épocas**: quando uma
+geração de 32 bits estoura, um CAS atômico avança a época de 16 bits e
+reinicia a geração (épocas avançam explicitamente no estouro, e não
+em um relógio periódico em segundo plano), invalidando referências carimbadas com
+épocas anteriores. Isso é tratado automaticamente pelo runtime.
 
 ## Bits de capacidade {#capability-bits}
 
@@ -186,9 +207,10 @@ você pode inspecionar quais referências foram promovidas com:
 
 ```bash
 $ verum analyze --escape ./src/main.vr
-function     total   tier0   tier1   tier2   promoted
-process        42       3      39       0          39/42 (92.9%)
-tight_loop      8       0       8       0           8/8  (100%)
+CBGR Escape Analysis Report
+  Functions analyzed: 12
+  Tier 1 (0ns):       47 references promoted (94.0%)
+  Tier 0 (~1.5ns):     3 references retained (6.0%)
 ```
 
 Ou gerar o despejo completo do conjunto de análises com `verum analyze --all`. Em
@@ -204,19 +226,21 @@ operam em uma arena de memória separada com acessos verificados estaticamente).
 
 ## Números de desempenho {#performance-numbers}
 
-Perfil de custo representativo em hardware moderno de 64 bits (compilação *release* com LTO):
+O orçamento de projeto arquitetural do Verum para validação CBGR de Nível 0 é
+`< 15 ns` por verificação. Microbenchmarks Criterion em
+`crates/verum_cbgr/benches/production_targets.rs` medem as rotinas de
+validação do caminho crítico bem abaixo desse orçamento:
 
-| Operação | Ciclos | Nanossegundos |
-|----------|--------|---------------|
-| Desreferenciação de ponteiro não verificada | 2 | 0,5 |
-| Desreferenciação de `&checked T` | 2 | 0,5 |
-| Verificação CBGR + desreferenciação de `&T` | 55 | 13,8 |
-| Verificação de `&T` + falha de cache no cabeçalho | 220 | 55 |
-| Liberação + incremento de geração | 80 | 20 |
+| Operação | Medido / meta | Notas |
+|----------|---------------|-------|
+| Desreferenciação de `&checked T` / `&unsafe T` | `0 ns` de sobrecarga de verificação | Verificado em tempo de compilação ou prova manual; sem carga de cabeçalho CBGR |
+| Verificação CBGR válida de `&T` | `~1,6 ns` (meta `< 15 ns`) | Validação de geração + época em cabeçalho aquecido |
+| Verificação CBGR inválida de `&T` | `~1,2 ns` | Rejeição no caminho rápido em incompatibilidade de geração |
+| Lote de 100 verificações de `&T` | `~1,25 ns` / verificação | Validação amortizada de cabeçalho em cache aquecido |
 
-A linha "falha de cache" é o pior caso — o cabeçalho é projetado para compartilhar
-uma linha de cache com o objeto, portanto em padrões típicos de acesso ele
-já está aquecido.
+Meça novamente no seu hardware alvo com `cargo bench -p verum_cbgr --bench production_targets`.
+O cabeçalho é posicionado adjacente à alocação para que padrões típicos de acesso
+o mantenham na mesma linha de cache que a carga útil.
 
 ## Modelo mental {#mental-model}
 

@@ -3,9 +3,10 @@ sidebar_position: 5
 title: Intrinsik
 description: "Intrinsik kompilator — aritmetika, bitwise, float, memori, atomik, tensor, GPU, runtime, dan operasi perangkat keras tingkat rendah."
 status: partial
+status_detail: "Cakupan kesesuaian interpreter dan natif meliputi intrinsik arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor, dan gpu, dengan kesenjangan AOT Tingkat-1 per submodul yang terdokumentasi serta dilacak dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "27253e9fc5e98698"
+canonicalSha256: "bcb83fe23f436972"
 slug: "/id/docs/stdlib/intrinsics"
 ---
 

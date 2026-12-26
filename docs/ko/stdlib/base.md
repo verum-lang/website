@@ -3,9 +3,10 @@ sidebar_position: 1
 title: base
 description: "Verum 프렐류드 — Maybe, Result, Iterator, 연산자 프로토콜, panic, env, cell."
 status: partial
+status_detail: "core.base 하위 모듈 전반에서 인터프리터 적합성 스위트가 통과하며(INVENTORY.md에서 base/env 및 base/coercion은 complete로, 핵심 타입은 partial로 표시됨), 네이티브 AOT 동등성과 남은 iterator/data/display 경계 사례는 하위 모듈별로 계속 추적되고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/base"
-canonicalSha256: "cf3fd74f5a934442"
+canonicalSha256: "9985c703f909208d"
 slug: "/ko/docs/stdlib/base"
 ---
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "適合性カバレッジは API およびバックエンドによって異なります。一部の非同期プログラムはネイティブでコンパイル・実行できますが、すべてのエグゼキュータ、デッドライン、キャンセル、またはクリーンアップ経路の同等性を保証するものではありません。本ページで示している LocalExecutor の手順は、駆動すべきタスクが存在すると即座にパニックし、block_on も失敗します。spawn とそのハンドルの await は動作します — LocalExecutor セクションを参照してください。"
 locale: "ja"
 canonicalId: "stdlib/async"
-canonicalSha256: "51bd78da6683f3bc"
+canonicalSha256: "01ff3df53cbeff78"
 slug: "/ja/docs/stdlib/async"
 ---
 
@@ -46,7 +46,7 @@ slug: "/ja/docs/stdlib/async"
 | `spawn_with.vr`    | **partial**  | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — `CircuitState` ブレーカーのライフサイクル（`Closed` → `Open` → `HalfOpen` → `Closed`）および試行の分類。 |
 | `executor.vr`      | **partial**（設定サーフェス） | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 設定サーフェスが `--interp` 下でパスします（`RuntimeBuilder` の構築、セッターおよび完全なビルダーチェーン、`AsyncRuntimeConfig` プリセット（`default` / `cpu_bound` / `io_bound`）とセッターサーフェス、ビルダーのバルクコンテナ、およびプリセットが満たす代数的法則）。ライブの `block_on(future)` ラウンドトリップにはネイティブランタイムのパリティが欠けています。 |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — ユニット、プロパティ、統合、および回帰スイートが `--interp` 下でパスし、`empty` / `once` / `repeat` 境界の `size_hint` 法則、ポーリングループでの枯渇の持続性、`stream_from_fn` によるジェネレータ駆動の終了、手動ポーリングドライバーによる `List` のドレイン、およびジェネリック要素のクローンをカバーします。連鎖アダプタ（互いに重ねた `map` / `filter` / `take`）のカバレッジは制約付き `implement` ディスパッチにおいて引き続き部分的です。 |
-| `generator.vr`     | unverified   | — ランタイム依存。エグゼキュータのテストベッドによるカバレッジが必要 |
+| `generator.vr`     | **unverified** | [core-tests/async/generator](https://github.com/verum-lang/verum/tree/main/core-tests/async/generator) — ランタイム依存。エグゼキュータのテストベッドによるカバレッジが必要 |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`、`SleepUntil`、`Delay` の構築サーフェス、`TimerInterval` の即時対初回ティックの分割、デバウンスおよびスロットルのステートマシンラウンドトリップ、非単調インスタンスの拒否、代表的な間隔にわたるリセット後の再取得、および `TimeoutError` の等値性。 |
 | `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — ブロッキング `Interval.tick()` のドリフト補正および負の周期のクランプ。ライブな `AsyncInterval` ストリームのポーリングにはアクティブなエグゼキュータが必要です。 |
 | `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — pending、部分的な進捗、`WriteZero`、および I/O エラーにわたる `AsyncRead`、`AsyncWrite`、`AsyncBufRead`、および所有権付き `WriteFuture<W>` のポーリング。 |

@@ -2,10 +2,11 @@
 sidebar_position: 2
 title: simd
 description: "Taşınabilir SIMD — Vec<T,N>, Mask<N>, aritmetik, indirgeme, karıştırma (shuffle), toplama/dağıtma (gather/scatter), GPU."
-status: regression-only
+status: partial
+status_detail: "core-tests/simd/bytes yorumlayıcı altında stable durumundadır ve core-tests/simd/gpu üstveri türleri için regression-only kapsama sahiptir; donanım vektör indirmesi ve yerel dizi-dönüş depolama kanıtları izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/simd"
-canonicalSha256: "5e696b30df8a1a77"
+canonicalSha256: "120107bc8894c527"
 slug: "/tr/docs/stdlib/simd"
 ---
 

@@ -199,8 +199,10 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 - Reserve `core.base.Error` (the text-based catch-all) for quick
   scripts and the innermost wrapper.
-- Attach display and error-protocol implementations via
-  `@derive(Debug, Display, Error)` so error chains render properly.
+- Implement `Display` (and `Debug` where useful) explicitly for your error
+  types so error chains render clearly, and use `@derive(Clone, Eq)` for
+  structural equality and cloning (avoid `@derive(Debug, Display, Error)` on
+  the ordinary source path, which emits `W0507`).
 
 ## Refinement conventions
 

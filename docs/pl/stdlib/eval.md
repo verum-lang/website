@@ -1,11 +1,12 @@
 ---
 sidebar_position: 3
 title: eval
-description: "Algebra termów rachunku Call-by-Push-Value — podstawy efektów i strategii ewaluacji."
+description: "Algebra termów rachunku Call-by-Push-Value — podstawy właściwości obliczeniowych i strategii ewaluacji."
 status: regression-only
+status_detail: "Testy zgodności w interpreterze w core-tests/eval/cbpv obejmują algebrę CbpvTerm, klasyfikację rodzajów, podstawienie unikające przechwytywania zmiennych, redukcję małokrokową, normalizację z budżetem kroków oraz alfa-równoważność."
 locale: "pl"
 canonicalId: "stdlib/eval"
-canonicalSha256: "88b85369e01a3cfc"
+canonicalSha256: "b3fd9e68ed364f71"
 slug: "/pl/docs/stdlib/eval"
 ---
 

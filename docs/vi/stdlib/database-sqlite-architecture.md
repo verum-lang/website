@@ -6,7 +6,7 @@ status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần 
 sidebar_position: 2
 locale: "vi"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/vi/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -923,9 +923,11 @@ bao gồm dấu ngoặc kép, dấu gạch chéo ngược, ký tự điều khi�
 
 Nếu bất kỳ bước nào thất bại tại L1..L4, lỗi sẽ nổi ngược lên dưới dạng `ExecError(code,
 msg)`, được L6 bao gói thành `StmtError`, và L7 đưa ra bề mặt dưới dạng
-`DbError.DbStmtError(_)` (hoặc một trong các biến thể cụ thể hơn nếu mã lỗi
-khớp với một lớp quen thuộc — `DbConstraint`, `DbBusy`,
-`DbReadonly`).
+`SqliteApiDbError.DbStmtError(_)` (hoặc một trong các biến thể L7 cụ thể hơn nếu
+mã lỗi khớp với một lớp quen thuộc — `SqliteApiDbError.DbConstraint`,
+`SqliteApiDbError.DbBusy`, `SqliteApiDbError.DbReadonly`). Tầng bộ điều hợp trong
+`core.database.sqlite.error` ánh xạ các biến thể L7 nội bộ đó sang các biến thể
+`DbError.Adapter` và `DbError.QueryFailed` chung của Spindle.
 
 ## Chiến lược kiểm thử theo từng tầng {#testing-strategy-per-layer}
 

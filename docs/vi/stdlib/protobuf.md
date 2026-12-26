@@ -1,10 +1,11 @@
 ---
 title: "core.protobuf — Bộ mã hóa/giải mã định dạng dây Protocol Buffers"
 description: "Bộ mã hóa định dạng dây Protocol Buffers cấp thấp và bộ giải mã luồng ProtobufCursor với các nguyên thủy varint, ZigZag, độ rộng cố định và phân định độ dài có giới hạn."
-status: regression-only
+status: partial
+status_detail: "core-tests/protobuf/wire ở trạng thái stable dưới trình thông dịch và core-tests/protobuf/error có độ bao phủ regression-only; sự tương đương native AOT đầy đủ vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "3850675744460df0"
+canonicalSha256: "b3155e8dbd519248"
 slug: "/vi/docs/stdlib/protobuf"
 ---
 

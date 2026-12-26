@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "intrinsics（内建函数）"
 description: "编译器内建函数——算术、位运算、浮点、内存、原子操作、张量、GPU、运行时与底层硬件操作。"
 status: partial
+status_detail: "解释器与原生一致性覆盖范围涵盖 arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor 与 gpu 内建函数，各子模块已记录的 Tier-1 AOT 差距在 INVENTORY.md 中跟进。"
 locale: "zh"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "27253e9fc5e98698"
+canonicalSha256: "bcb83fe23f436972"
 slug: "/zh/docs/stdlib/intrinsics"
 ---
 

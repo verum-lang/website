@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: "Yetki Tabanlı Nesil Referansları (CBGR) — Heap, Shared, ayırıcı, ham işlemler."
 status: partial
+status_detail: "CBGR ThinRef/FatRef bellek düzeni, yetki maskeleri, nesilsel arenalar, tehlike işaretçileri, çağ geri kazanımı ve ayırıcı boyut sınıfları core-tests/mem/* genelinde partial yorumlayıcı ve yerel kapsama sahiptir."
 locale: "tr"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/tr/docs/stdlib/mem"
 ---
 

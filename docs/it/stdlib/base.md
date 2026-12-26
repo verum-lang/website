@@ -3,9 +3,10 @@ sidebar_position: 1
 title: base
 description: Il preludio di Verum — Maybe, Result, Iterator, protocolli di operatori, panic, env, celle.
 status: partial
+status_detail: "Le suite di conformità dell'interprete superano i test nei sottomoduli di core.base (con base/env e base/coercion contrassegnati come complete e i tipi principali come partial in INVENTORY.md); la parità nativa AOT e i casi limite residui di iterator/data/display restano tracciati per singolo sottomodulo."
 locale: "it"
 canonicalId: "stdlib/base"
-canonicalSha256: "cf3fd74f5a934442"
+canonicalSha256: "9985c703f909208d"
 slug: "/it/docs/stdlib/base"
 ---
 

@@ -1,11 +1,11 @@
 ---
 title: "core.metrics — 相容於 Prometheus 與 OTel 的監控埋點"
 description: "無鎖 Counter、UpDownCounter、Gauge 與 Histogram 原語、有界基數 Registry 快照、AtomicF64、Prometheus 文字格式（0.0.4）編碼器、可插拔 MetricsExporter 協定與 Dropwizard 風格的 EWMA 速率計量器。"
-status: regression-only
+status: partial
 status_detail: "直譯器一致性測試在 core.metrics.ewma（stable）通過、涵蓋 core.metrics.label（regression-only），並部分涵蓋 core.metrics.histogram 與 core.metrics.value；登錄表、匯出器、儀器與 Prometheus 文字編碼仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "1bd567e09b9241bb"
+canonicalSha256: "46609849f1073a79"
 slug: "/zh-tw/docs/stdlib/metrics"
 ---
 

@@ -3,10 +3,10 @@ sidebar_position: 8
 title: "subtle — operações em tempo constante, zeragem"
 description: "Operações definidas pelo que a máquina NÃO deve fazer — revelar temporização ou elidir uma limpeza de memória."
 status: partial
-status_detail: "constant_time possui cobertura parcial no interpretador e em código nativo em core-tests/security/util/constant_time; zeroize permanece não verificado em core-tests/security/util/zeroize (com preservação de memset volátil garantida no nível de geração de código)."
+status_detail: "core-tests/subtle/constant_time é stable e core-tests/security/util/constant_time possui cobertura parcial no interpretador e em código nativo; zeroize permanece não verificado em core-tests/security/util/zeroize (com preservação de memset volátil garantida no nível de geração de código)."
 locale: "pt-br"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "e0a709fbb5c2b4ad"
+canonicalSha256: "43dc95e88e4612d2"
 slug: "/pt-br/docs/stdlib/subtle"
 ---
 

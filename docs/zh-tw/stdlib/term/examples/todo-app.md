@@ -4,10 +4,10 @@ title: "待辦事項應用程式"
 description: "輸入、清單、鍵盤導覽、非同步持久化 — 一個完整的待辦事項應用程式。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "5dc68c48530e1f25"
+canonicalSha256: "d0e9b4d24faa5dec"
 slug: "/zh-tw/docs/stdlib/term/examples/todo-app"
 status: unverified
-status_detail: "結合 core.term 元件與非同步命令的步驟教學範例；Layer 5 與 Layer 6 一致性測試套件於 INVENTORY.md 中仍未驗證。"
+status_detail: "結合 core.term 元件與非同步命令的步驟教學範例；core-tests/term/app/command 為 stable，而 Layer 5 小工具與 Layer 6 事件迴圈測試套件於 INVENTORY.md 中仍為 unverified。"
 ---
 
 # 待辦事項應用程式 {#todo-app}

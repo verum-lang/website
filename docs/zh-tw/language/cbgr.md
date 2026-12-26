@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum 文件：CBGR（基於權能與世代的參考）。"
 locale: "zh-tw"
 canonicalId: "language/cbgr"
-canonicalSha256: "ddaa91b5cbf15823"
+canonicalSha256: "7cc13f7a1ebb9248"
 slug: "/zh-tw/docs/language/cbgr"
 ---
 
@@ -57,14 +57,32 @@ Verum 同時想要控制權_與_安全性。CBGR 正是兩者之間的權衡之�
 
 ## 檢查邏輯 {#the-check}
 
-```
-fn deref(r: ThinRef<T>) -> &T {
-    let hdr = header_of(r.pointer);
-    if hdr.generation != r.generation {
-        panic_use_after_free();
-    }
-    unsafe { &*r.pointer }
+在使用者程式碼中，一般的 `&T` 與 `&mut T` 參考會自動攜帶 CBGR 驗證，而 `&checked T` 則會在逃逸分析證明安全後省略執行期檢查：
+
+```verum
+fn read_point(p: &Int) -> Int {
+    *p
 }
+
+fn add_checked(a: &checked Int, b: &checked Int) -> Int {
+    *a + *b
+}
+
+fn main() {
+    let x = Heap.new(40);
+    let y = 2;
+    assert_eq(read_point(&*x) + add_checked(&checked y, &checked 0), 42);
+}
+```
+
+在概念上，每次 Tier 0 解參考都會執行世代與紀元檢查：
+
+```text
+deref(r: ThinRef<T>) -> &T:
+    hdr = allocation_header(r.pointer)
+    if hdr.generation != r.generation || hdr.epoch != r.epoch:
+        panic("use after free / expired reference")
+    return &*r.pointer
 ```
 
 三次載入、一次比對、一次條件分支——將 Tier 0 驗證維持在遠低於 Verum `< 15 ns` 設計預算的範圍內（三層參考模型）。該機制本身則描述於[架構 → CBGR 內部架構](/zh-tw/docs/architecture/cbgr-internals)。
@@ -79,7 +97,7 @@ fn deref(r: ThinRef<T>) -> &T {
 
 ## 世代計數器溢位繞回 {#generation-wraparound}
 
-世代計數器為 32 位元。在每奈秒配置一個物件的速度下，繞回大約需要 4.3 秒。為了防止在舊參考仍指向某世代時重複使用該世代編號，配置器會使用**紀元（epochs）**：每個執行緒區域性的紀元計數器會週期性推進，跨過紀元邊界的參考便會失效。這完全由執行期自動處理。
+世代計數器為 32 位元。在每奈秒配置一個物件的速度下，繞回大約需要 4.3 秒。為了防止在舊參考仍指向某世代時重複使用該世代編號，配置器會使用**紀元（epochs）**：當 32 位元世代溢位繞回時，一次原子 CAS 會推進 16 位元紀元並重設世代（紀元是在繞回時顯式推進，而非依賴週期性的背景時鐘），藉此使標記為較早紀元的參考失效。這完全由執行期自動處理。
 
 ## 權能位元 {#capability-bits}
 
@@ -113,9 +131,10 @@ fn deref(r: ThinRef<T>) -> &T {
 
 ```bash
 $ verum analyze --escape ./src/main.vr
-function     total   tier0   tier1   tier2   promoted
-process        42       3      39       0          39/42 (92.9%)
-tight_loop      8       0       8       0           8/8  (100%)
+CBGR Escape Analysis Report
+  Functions analyzed: 12
+  Tier 1 (0ns):       47 references promoted (94.0%)
+  Tier 0 (~1.5ns):     3 references retained (6.0%)
 ```
 
 或者使用 `verum analyze --all` 傾印完整的分析套件結果。在符合慣例的程式碼上，典型的提升率為 60–95%。
@@ -126,17 +145,16 @@ tight_loop      8       0       8       0           8/8  (100%)
 
 ## 效能數據 {#performance-numbers}
 
-現代 64 位元硬體上的代表性成本分佈（啟用 LTO 的 release 建置）：
+Verum 對 Tier 0 CBGR 驗證的架構設計預算為每次檢查 `< 15 ns`。位於 `crates/verum_cbgr/benches/production_targets.rs` 的 Criterion 微基準測試測得熱路徑驗證常式遠低於該預算：
 
-| 操作 | 週期數 | 奈秒 |
-|-----------|--------|-------------|
-| 未受檢的指標解參考 | 2 | 0.5 |
-| `&checked T` 解參考 | 2 | 0.5 |
-| `&T` CBGR 檢查 + 解參考 | 55 | 13.8 |
-| `&T` 檢查 + 標頭快取未命中 | 220 | 55 |
-| 釋放 + 遞增世代 | 80 | 20 |
+| 操作 | 實測／目標 | 備註 |
+|-----------|-------------------|-------|
+| `&checked T` / `&unsafe T` 解參考 | `0 ns` 檢查開銷 | 編譯期已驗證或手動證明；無需載入 CBGR 標頭 |
+| `&T` 有效 CBGR 檢查 | `~1.6 ns`（目標 `< 15 ns`） | 於熱標頭上的世代 + 紀元驗證 |
+| `&T` 無效 CBGR 檢查 | `~1.2 ns` | 世代不匹配時的快速路徑拒絕 |
+| `&T` 100 次檢查批次 | `~1.25 ns` / 次 | 攤銷後的熱快取標頭驗證 |
 
-「快取未命中」那一列是最壞情況 — 標頭在設計上會與物件共用快取行，因此在典型存取模式下它通常早已處於熱快取中。
+請使用 `cargo bench -p verum_cbgr --bench production_targets` 在您的目標硬體上重新量測。標頭緊鄰配置配置於相鄰位置，因此在典型存取模式下它會與酬載位於同一條快取行中。
 
 ## 心智模型 {#mental-model}
 

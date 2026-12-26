@@ -4,7 +4,7 @@ title: Canalización de compilación
 description: "Fases de extremo a extremo del compilador VBC-first de Verum: análisis sintáctico directo a AST, registro de meta, verificación, análisis semántico, reducción a VBC, monomorfización, ejecución y enlazado."
 locale: "es"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "8dae2e57ec498785"
+canonicalSha256: "36abc5de3571f32d"
 slug: "/es/docs/architecture/compilation-pipeline"
 ---
 
@@ -148,9 +148,12 @@ silenciosamente.
 ## Fase 3 — Expansión de macros y procesamiento de literales {#phase-3-macro-expansion-literal-processing}
 
 - Macros procedimentales (`@derive`, funciones registradas con `@meta_macro`).
-- Análisis de literales etiquetados (`json#`, `sql#`, `rx#`, `url#`, …). Cada
-  etiqueta valida su contenido en tiempo de compilación; un contenido inválido es un
-  **error de compilación**, no un fallo en tiempo de ejecución.
+- Análisis de literales etiquetados (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). En la
+  canalización predeterminada de la CLI, `json#` y `sh#` reciben comprobaciones
+  estructurales en tiempo de análisis y `sh#` se reduce con escape automático de
+  argumentos de shell; otras etiquetas requieren manejadores explícitos en tiempo
+  de compilación o analizadores a nivel de biblioteca en lugar del rechazo automático
+  de la canalización (véase **[literales etiquetados](/es/docs/language/tagged-literals)**).
 - Cumplimiento de higiene de `quote` / empalme / `lift` (véase
   **[metaprogramación](/es/docs/language/meta/quote-and-hygiene)**).
 
@@ -227,8 +230,10 @@ no valida las funciones derivadas complementarias generadas ni la diferenciació
 ## Fase 4b — Validación del sistema de contextos {#phase-4b-context-system-validation}
 
 Valida que cada cláusula `using [...]` tenga un `provide` correspondiente en cada
-ruta de llamada, aplica la atenuación de capacidades y rechaza contextos prohibidos
-declarados mediante restricciones negativas del estilo `!IO`.
+ruta de llamada, aplica la atenuación de capacidades y rechaza contextos en tiempo
+de ejecución prohibidos declarados mediante restricciones negativas `!Context`
+(como `!Network` o `!Database`; la pureza en tiempo de compilación se comprueba
+por separado mediante las propiedades computacionales de `pure fn`).
 
 También ejecuta la aplicación de `Send`/`Sync` para valores que cruzan `spawn`.
 
@@ -266,16 +271,18 @@ especializaciones entre compilaciones incrementales.
 
 `phase_interpret` ejecuta el VBC directamente con comprobaciones completas de
 seguridad. Lo utilizan `verum run app.vr` de archivo único, `verum run --interp`,
-`verum test`, `verum bench`, la ejecución en Verum Studio y la evaluación de
-`meta fn` dentro de las Fases 2–4.
+`verum test --interp`, `verum bench --interp`, las pruebas `@property` de forma
+predeterminada, la ejecución en Verum Studio y la evaluación de `meta fn` dentro
+de las Fases 2–4.
 
 ### Nivel 1 — AOT {#tier-1-aot}
 
 `run_native_compilation` reduce VBC → LLVM IR mediante
 `verum_codegen::llvm::VbcToLlvmLowering`, ejecuta la canalización de
 optimización de LLVM, emite archivos objeto y transfiere el control a la
-**Fase 7.5 de enlazado** siguiente. Se activa con `verum build`, `verum run --aot`
-o `[codegen] tier = "aot"` en `verum.toml` (el valor predeterminado para la
+**Fase 7.5 de enlazado** siguiente. Se activa con `verum build`, `verum run --aot`,
+las ejecuciones predeterminadas de `verum test` y `verum bench`, o
+`[codegen] tier = "aot"` en `Verum.toml` (el valor predeterminado para la
 ejecución de proyectos; establezca `[codegen] tier = "interpret"` o pase
 `--interp` para ejecutar un proyecto mediante el intérprete; las opciones
 explícitas de la CLI anulan la configuración del manifiesto).

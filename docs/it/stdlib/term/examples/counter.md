@@ -4,10 +4,10 @@ title: Contatore
 description: "L'«hello world» di TEA: un contatore interattivo con incremento."
 locale: "it"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "28334293aae88b82"
+canonicalSha256: "756f5b2c5491684e"
 slug: "/it/docs/stdlib/term/examples/counter"
 status: unverified
-status_detail: "Esempio guidato con core.term.app e core.term.widget; le suite di conformità Layer 5 e Layer 6 rimangono non verificate in INVENTORY.md."
+status_detail: "Esempio guidato con core.term.app e core.term.widget; core-tests/term/app/command è stable mentre le suite Layer 5 per i widget e Layer 6 per il ciclo degli eventi rimangono non verificate in INVENTORY.md."
 ---
 
 # Contatore {#counter}

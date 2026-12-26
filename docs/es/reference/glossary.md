@@ -4,7 +4,7 @@ title: Glosario
 description: "Documentación de Verum: Glosario."
 locale: "es"
 canonicalId: "reference/glossary"
-canonicalSha256: "1e9cf5bf9c7f6469"
+canonicalSha256: "7acf579ff3ccd10f"
 slug: "/es/docs/reference/glossary"
 ---
 
@@ -94,7 +94,10 @@ nativa AOT mediante LLVM). Independiente del nivel de referencia. Véase
 
 **FatRef** — Referencia de 32 bytes para tipos sin tamaño fijo (slices, `dyn`).
 
-**FFI** — Interfaz de funciones foráneas (*Foreign Function Interface*). Bloques `extern "C"`; solo ABI de C.
+**FFI** — Interfaz de funciones foráneas (*Foreign Function Interface*). Bloques
+`ffi Name { ... }` con contratos y declaraciones `@extern(...)` que admiten las
+convenciones de llamada `"C"`, `"stdcall"`, `"fastcall"`, `"sysv64"`, `"system"`,
+`"interrupt"` y `"naked"`. Véase **[Lenguaje → FFI](/es/docs/language/ffi)**.
 
 ## G {#g}
 

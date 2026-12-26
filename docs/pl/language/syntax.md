@@ -4,7 +4,7 @@ title: Składnia
 description: Kompletna powierzchnia leksykalna i składniowa języka Verum.
 locale: "pl"
 canonicalId: "language/syntax"
-canonicalSha256: "96b8c9db9f03730f"
+canonicalSha256: "622f1f6496bd26cb"
 slug: "/pl/docs/language/syntax"
 ---
 
@@ -403,7 +403,7 @@ aby poznać ograniczenia importów i dostępu kwalifikowanego.
 Elementy mogą być poprzedzone jednym lub wieloma atrybutami `@`:
 
 ```verum
-@derive(Debug, Clone, Eq)
+@derive(Clone, Eq)
 @repr(C)
 public type Point is { x: Float, y: Float };
 

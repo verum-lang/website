@@ -44,6 +44,33 @@ At the `core.io` umbrella level, `core.io.copy` is the stream-copy helper
 from `core.io.buffer` (use `core.io.fs.copy` for file-to-file copy), and
 `Cursor<T>` is mounted from `core.io.buffer`.
 
+## Quick start {#quick-start}
+
+```verum
+mount core.io.path.{Path, PathBuf};
+mount core.io.buffer.{BufferCursor, DEFAULT_BUF_CAPACITY};
+mount core.io.protocols.{IoErrorKind, StreamError, SeekFrom};
+
+fn main() {
+    let mut dir = PathBuf.from(&"/var/log");
+    dir.push(&Path.from_str(&"verum"));
+    dir.push(&Path.from_str(&"app.log"));
+    let path = dir.as_path();
+    assert_eq(path.file_name().unwrap(), "app.log");
+    assert_eq(path.extension().unwrap(), "log");
+
+    let mut cursor = BufferCursor.new([0x48_u8, 0x69_u8]);
+    assert_eq(cursor.position(), 0);
+    cursor.set_position(2);
+    assert_eq(cursor.position(), 2);
+
+    let err = StreamError.new(IoErrorKind.NotFound);
+    assert(err.kind() is IoErrorKind.NotFound);
+    let _seek = SeekFrom.Start(0);
+    assert_eq(DEFAULT_BUF_CAPACITY, 8192);
+}
+```
+
 ## Submodule status
 
 | Module | Status | Conformance suite |
@@ -353,7 +380,7 @@ const O_APPEND: Int = 0x0008;
 ```
 
 Modifier bits (CREAT/EXCL/TRUNC/APPEND) are each single-bit set and
-pairwise-disjoint — verified by `core-tests/io/file/property_test.vr::law_modifier_flags_pairwise_disjoint`.
+pairwise-disjoint — verified by `law_modifier_flags_pairwise_disjoint` in `core-tests/io/file/property_test.vr`.
 
 ---
 

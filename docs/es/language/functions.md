@@ -4,7 +4,7 @@ title: Funciones
 description: "Documentación de Verum: Funciones."
 locale: "es"
 canonicalId: "language/functions"
-canonicalSha256: "71f5af3ab4411e53"
+canonicalSha256: "62ce9219b1b6ccb0"
 slug: "/es/docs/language/functions"
 ---
 
@@ -212,10 +212,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 El parámetro receptor utiliza las formas dedicadas:
 
 ```verum
-fn method(&self) { ... }          // préstamo inmutable
-fn mutate(&mut self) { ... }      // préstamo mutable
-fn consume(self) { ... }          // por valor
-fn checked(&checked self) { ... } // préstamo de seguridad probada
+fn method(&self) { ... }               // préstamo inmutable
+fn mutate(&mut self) { ... }           // préstamo mutable
+fn consume(self) { ... }               // por valor
+fn read_checked(&checked self) { ... } // préstamo de seguridad probada
 ```
 
 

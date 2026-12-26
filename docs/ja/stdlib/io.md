@@ -19,7 +19,7 @@ status_defects:
     summary: "IoEngine.poll による非同期 I/O ポーリングはプラットフォーム間で引き続き部分的"
 locale: "ja"
 canonicalId: "stdlib/io"
-canonicalSha256: "6d957c8cb5fc2633"
+canonicalSha256: "7ff2d966db50edfa"
 slug: "/ja/docs/stdlib/io"
 ---
 
@@ -41,6 +41,33 @@ mount core.io.prelude.*;
 - **関数:** `print`、`println`、`eprint`、`eprintln`、`read_to_string`、`read_line`、`exists`、`is_file`、`is_dir`、および（Linux、macOS、Windows 上で）`read_dir`
 
 `core.io` アンブレラレベルでは、`core.io.copy` は `core.io.buffer` のストリームコピーヘルパーであり（ファイル間のコピーには `core.io.fs.copy` を使用してください）、`Cursor<T>` は `core.io.buffer` からマウントされます。
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.io.path.{Path, PathBuf};
+mount core.io.buffer.{BufferCursor, DEFAULT_BUF_CAPACITY};
+mount core.io.protocols.{IoErrorKind, StreamError, SeekFrom};
+
+fn main() {
+    let mut dir = PathBuf.from(&"/var/log");
+    dir.push(&Path.from_str(&"verum"));
+    dir.push(&Path.from_str(&"app.log"));
+    let path = dir.as_path();
+    assert_eq(path.file_name().unwrap(), "app.log");
+    assert_eq(path.extension().unwrap(), "log");
+
+    let mut cursor = BufferCursor.new([0x48_u8, 0x69_u8]);
+    assert_eq(cursor.position(), 0);
+    cursor.set_position(2);
+    assert_eq(cursor.position(), 2);
+
+    let err = StreamError.new(IoErrorKind.NotFound);
+    assert(err.kind() is IoErrorKind.NotFound);
+    let _seek = SeekFrom.Start(0);
+    assert_eq(DEFAULT_BUF_CAPACITY, 8192);
+}
+```
 
 ## サブモジュールのステータス {#submodule-status}
 
@@ -312,7 +339,7 @@ const O_TRUNC:  Int = 0x0400;
 const O_APPEND: Int = 0x0008;
 ```
 
-修飾ビット（CREAT/EXCL/TRUNC/APPEND）はそれぞれ単一ビットがセットされており、互いに素（pairwise-disjoint）です — `core-tests/io/file/property_test.vr::law_modifier_flags_pairwise_disjoint` によって検証されています。
+修飾ビット（CREAT/EXCL/TRUNC/APPEND）はそれぞれ単一ビットがセットされており、互いに素（pairwise-disjoint）です — `core-tests/io/file/property_test.vr` の `law_modifier_flags_pairwise_disjoint` によって検証されています。
 
 ---
 

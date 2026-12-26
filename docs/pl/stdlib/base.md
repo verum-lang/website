@@ -3,9 +3,10 @@ sidebar_position: 1
 title: base
 description: "Preludium Verum — Maybe, Result, Iterator, protokoły operatorów, panic, env, komórki."
 status: partial
+status_detail: "Zestawy testów zgodności w interpreterze przechodzą w podmodułach core.base (z base/env i base/coercion oznaczonymi jako complete oraz typami podstawowymi jako partial w INVENTORY.md); parytet natywnego AOT oraz pozostałe przypadki brzegowe iteratorów, danych i wyświetlania pozostają śledzone dla poszczególnych podmodułów."
 locale: "pl"
 canonicalId: "stdlib/base"
-canonicalSha256: "cf3fd74f5a934442"
+canonicalSha256: "9985c703f909208d"
 slug: "/pl/docs/stdlib/base"
 ---
 

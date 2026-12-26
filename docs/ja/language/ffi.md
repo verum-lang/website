@@ -4,7 +4,7 @@ title: FFI（外部関数インタフェース）
 description: "Verum ドキュメント: FFI（外部関数インタフェース）。"
 locale: "ja"
 canonicalId: "language/ffi"
-canonicalSha256: "63a4b4137cae349a"
+canonicalSha256: "054986943d1a2907"
 slug: "/ja/docs/language/ffi"
 ---
 
@@ -87,7 +87,7 @@ ffi MyLib {
     ) -> Int;
 
     requires      len >= 0 && len <= 1024;
-    requires      out != null;
+    requires      !out.is_null();
     ensures       result >= 0 => bytes_written_up_to(out, result);
     memory_effects = Reads(input);
     memory_effects = Writes(out);
@@ -113,7 +113,7 @@ ffi MyLib {
   - `None` — 失敗しない（infallible）。
   - `Errno` — スレッドローカルな `errno`。
   - `ReturnCode(pattern)` — センチネル戻り値。パターンはエラーとみなす条件を表します。`ReturnCode(result < 0)` は「負の戻り値がエラー」を意味します。
-  - `ReturnValue(expr)` — 呼び出しが特定の識別値を返し、それが `expr` と等しい場合にエラーが通知されたことを示します。省略可能な `with Errno` 接尾辞は、`errno` がエラーコードを保持することを示します（例：`ReturnValue(null) with Errno`）。
+  - `ReturnValue(expr)` — 呼び出しが特定の識別値を返し、それが `expr` と等しい場合にエラーが通知されたことを示します。省略可能な `with Errno` 接尾辞は、`errno` がエラーコードを保持することを示します（例：`ReturnValue(0) with Errno`、またはポインタ戻り値に対する `result.is_null()` チェック）。
   - `Exception` — FFI エラープロトコル文法における外部アンワインド／例外境界（`extern "C++"` 自体は未サポートであるため、C++ ライブラリは `extern "C"` シムでラップしてください）。
 - **`@ownership(...)`** — 境界に対する単一の所有権モードを宣言します。モードは次のとおりです。
   - `transfer_to = "caller"` — 呼び出しが所有権付きリソースを返すため、呼び出し側がそれを解放しなければならない。
@@ -133,7 +133,7 @@ ffi MyLib {
 ```
 
 - 参照外しは `unsafe` です。
-- `null` は合法な値です。`ptr.is_null()` で検査します。
+- 生ポインタは null になり得ます — `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` で構築し、`ptr.is_null()` で検査します（Verum には `null` キーワードはありません）。
 - CBGR（ケイパビリティ付き世代参照）による保護はありません — これらは純粋なアドレスです。
 - **ポインタエイリアス上の可変出力パラメータ**: 生ポインタエイリアス型（`type Handle is *mut Byte;` や `PthreadT` など）の可変ローカル変数またはパラメータに対して `&mut handle as *mut Handle` を取得すると、格納されたポインタ値ではなくその束縛のスタックスロット自体がアドレッシングされます。出力パラメータ（`*mut Handle`）を書き込む C 関数は Tier 0 と Tier 1 AOT の両方で呼び出し元の束縛へ新しいハンドルを直接書き戻すことができ、不変借用（`&ptr`）は引き続き読み取り専用アクセスを強制します。
 
@@ -259,30 +259,46 @@ ffi Sodium {
     @ownership(borrow)
 }
 
-const KEY_BYTES:    Int = 32;
-const NONCE_BYTES:  Int = 24;
-const MAC_BYTES:    Int = 16;
+const KEY_BYTES:     Int = 32;
+const NONCE_BYTES:   Int = 24;
+const MAC_BYTES:     Int = 16;
+const MAX_MSG_BYTES: Int = 1024;
 
+// FFI バイトバッファは必ずパック済み `[Byte; N]` 配列（またはパック済み
+// バイトストレージに裏打ちされた部分スライス `&[Byte]` / `&mut [Byte]`）として
+// C 境界を越えなければなりません。`List<Byte>` は連続した `uint8_t` バイトではなく
+// 8 バイトの NaN ボックス化スロットを格納するため、`List<Byte>.as_mut_ptr()` は
+// 決して使用しないでください。
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(message.len() <= MAX_MSG_BYTES);
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0_u8; NONCE_BYTES];
     unsafe {
         Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
-    out.resize(message.len() + MAC_BYTES, 0);
+    let out_len = message.len() + MAC_BYTES;
+    let mut out_buf: [Byte; MAX_MSG_BYTES + MAC_BYTES] = [0_u8; MAX_MSG_BYTES + MAC_BYTES];
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
-            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            (&mut out_buf[0..out_len]).as_mut_ptr(), message.as_ptr(), message.len(),
             (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
-    let mut framed = List.from(nonce);
-    framed.extend(out.into_iter());
+    let mut framed: List<Byte> = List.with_capacity(NONCE_BYTES + out_len);
+    let mut i = 0;
+    while i < NONCE_BYTES {
+        framed.push(nonce[i]);
+        i = i + 1;
+    }
+    let mut j = 0;
+    while j < out_len {
+        framed.push(out_buf[j]);
+        j = j + 1;
+    }
     framed
 }
 ```

@@ -4,7 +4,7 @@ title: Sistem Konteks
 description: "Dokumentasi Verum: Sistem Konteks."
 locale: "id"
 canonicalId: "language/context-system"
-canonicalSha256: "c5aa409ab416952c"
+canonicalSha256: "b5a78921a7fcae60"
 slug: "/id/docs/language/context-system"
 ---
 
@@ -190,7 +190,7 @@ per-permintaan; konteks `Metrics` dapat berupa singleton waktu kompilasi.
 
 ```verum
 fn f_req() using [A, B, C] { /* ... */ }           // konteks yang diperlukan
-fn f_neg() using [A, !IO] { /* ... */ }            // memerlukan A, melarang IO
+fn f_neg() using [A, !Network] { /* ... */ }       // memerlukan A, melarang Network
 fn f_cfg() using [A if cfg.debug] { /* ... */ }    // bersyarat
 fn f_tr()  using [A.readonly()] { /* ... */ }      // kapabilitas tertransformasi
 fn f_als() using [A as primary] { /* ... */ }      // beralias
@@ -233,13 +233,17 @@ Pengecualian juga menyebut konteks nyata: `using [!Databse]` menghasilkan
 terbaca sebagai jaminan.
 :::
 
-Beginilah cara Verum mengodekan kode "murni" (pure):
+Konteks negatif mengecualikan konteks *runtime* yang dideklarasikan (seperti `Network` atau `Database`); konteks negatif **bukanlah** pengganti kemurnian waktu-kompilasi. Tandai fungsi bebas efek samping dengan `pure fn` (sebuah properti komputasional waktu-kompilasi), dan gunakan grup konteks negatif untuk melarang dependensi *runtime* tersuntik tertentu:
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+using NoExternalIO = [!Network, !Database];
 
-fn sum(xs: &List<Int>) -> Int using Pure {
+pure fn sum(xs: &List<Int>) -> Int {
     xs.iter().sum()
+}
+
+fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
+    f"total={sum(xs)}"
 }
 ```
 

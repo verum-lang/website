@@ -4,7 +4,7 @@ title: Lineare & affine Typen
 description: Ressourcen für genau einmalige und höchstens einmalige Verwendung auf Typebene, zur Kompilierzeit ohne Laufzeitkosten durchgesetzt.
 locale: "de"
 canonicalId: "language/linearity"
-canonicalSha256: "e9465ba4cb3c9217"
+canonicalSha256: "a943b37979380212"
 slug: "/de/docs/language/linearity"
 ---
 
@@ -569,9 +569,11 @@ nicht bereitstellen.
 | Automatische native Destruktion | Unvollständig | ein Ressourcenmodifikator ist keine Garantie für die Ausführung nativer Destruktoren |
 | Linearitätspolymorphe Pfeile | Nicht unterstützt | — |
 
-Die Konformitäts-Fixtures liegen in `vcs/specs/L1-core/linearity/`.
-Nutzungsprüfungen zur Kompilierzeit und Bereinigung zur Laufzeit sind getrennte
-Anforderungen; das Bestehen der einen belegt nicht die andere.
+Die Konformitäts-Fixtures liegen unter `vcs/specs/L0-critical/memory-safety/`
+(einschließlich `cbgr-analysis/linear_types.vr` und
+`linear_unconsumed_on_one_branch.vr`). Nutzungsprüfungen zur Kompilierzeit
+und Bereinigung zur Laufzeit sind getrennte Anforderungen; das Bestehen der
+einen belegt nicht die andere.
 
 ## FAQ {#faq}
 

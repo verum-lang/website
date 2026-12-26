@@ -4,7 +4,7 @@ title: Глосарій
 description: "Документація Verum: Глосарій."
 locale: "uk"
 canonicalId: "reference/glossary"
-canonicalSha256: "1e9cf5bf9c7f6469"
+canonicalSha256: "7acf579ff3ccd10f"
 slug: "/uk/docs/reference/glossary"
 ---
 
@@ -98,8 +98,11 @@ CPU або MLIR для коду з `@device(gpu)`). Verum не має JIT-рів
 
 **FatRef** — 32-байтове посилання для нерозмірних типів (зрізів, `dyn`).
 
-**FFI (Foreign Function Interface)** — інтерфейс зовнішніх функцій. Блоки
-`extern "C"`; лише C ABI.
+**FFI (Foreign Function Interface)** — інтерфейс зовнішніх функцій.
+Контрактні блоки `ffi Name { ... }` та оголошення `@extern(...)`, що
+підтримують угоди виклику `"C"`, `"stdcall"`, `"fastcall"`, `"sysv64"`,
+`"system"`, `"interrupt"` і `"naked"`. Див.
+**[Мова → FFI](/uk/docs/language/ffi)**.
 
 ## G {#g}
 

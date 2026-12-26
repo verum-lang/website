@@ -1,11 +1,11 @@
 ---
 title: "core.metrics — instrumentacja zgodna z Prometheus i OTel"
 description: "Nieblokujące prymitywy Counter, UpDownCounter, Gauge i Histogram, migawki Registry o ograniczonej kardynalności, AtomicF64, kodowanie formatu tekstowego Prometheus (0.0.4), protokół eksportera typu plug-in MetricsExporter oraz mierniki tempa EWMA w stylu Dropwizard."
-status: regression-only
+status: partial
 status_detail: "Testy zgodności w interpreterze przechodzą dla core.metrics.ewma (stable), pokrywają core.metrics.label (regression-only) oraz częściowo pokrywają core.metrics.histogram i core.metrics.value; rejestr, eksporter, instrument oraz kodowanie tekstowe Prometheus pozostają niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "1bd567e09b9241bb"
+canonicalSha256: "46609849f1073a79"
 slug: "/pl/docs/stdlib/metrics"
 ---
 

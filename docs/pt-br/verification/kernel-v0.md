@@ -1,6 +1,6 @@
 ---
 sidebar_position: 6
-title: "`kernel_v0` — a metateoria de bootstrap do Verum"
+title: "kernel_v0 — a metateoria de bootstrap do Verum"
 description: "Descrições de regras de bootstrap no lado do Verum, seu manifesto e a fronteira entre a política de auditoria e um verificador executável auto-hospedado."
 slug: "/pt-br/docs/verification/kernel-v0"
 locale: "pt-br"

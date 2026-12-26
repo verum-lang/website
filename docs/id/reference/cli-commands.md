@@ -4,7 +4,7 @@ title: Perintah CLI
 description: "Dokumentasi Verum: Perintah CLI."
 locale: "id"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "220aa63b27801ba4"
+canonicalSha256: "080b5ba08a1dfb50"
 slug: "/id/docs/reference/cli-commands"
 ---
 
@@ -240,6 +240,10 @@ Garis dasar (baseline):
 
 Flag:
 - `--check` — galat jika belum terformat (mode CI).
+- `--stdin` — membaca sumber dari masukan standar dan menulis keluaran terformat ke stdout.
+- `--stdin-filename <PATH>` — nama berkas yang digunakan untuk diagnostik saat membaca dari `--stdin`.
+- `--threads <N>` — jumlah utas worker untuk pemformatan multi-berkas.
+- `--on-parse-error <MODE>` — perilaku saat berkas gagal diurai (lewati atau galat).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -577,8 +581,7 @@ Flag:
   dan atribusi riwayat).
 - `--goal <GOAL>` — representasi proposisi dari tujuan yang difokuskan; salurkan melalui
   stdin dengan `--goal -` untuk tujuan multi-baris.
-- `--lemma <NAME:::SIGNATURE>` — sebuah lema dalam cakupan (dapat diulang), atau
-  `--lemmas-from <file>` untuk daftar yang dipisahkan baris baru.
+- `--lemma <NAME:::SIGNATURE>` — sebuah lema dalam cakupan (dapat diulang).
 - `--max <MAX>` — jumlah saran maksimum (bawaan 5).
 - `--format <plain|json>`.
 

@@ -4,7 +4,7 @@ title: Doğrusal ve Afin Türler
 description: "Çalışma zamanı maliyeti olmadan derleme zamanında uygulanan, tür düzeyinde tam bir kez ve en fazla bir kez kaynak kullanımı."
 locale: "tr"
 canonicalId: "language/linearity"
-canonicalSha256: "e9465ba4cb3c9217"
+canonicalSha256: "a943b37979380212"
 slug: "/tr/docs/language/linearity"
 ---
 
@@ -470,7 +470,7 @@ Doğrusal türler tarafından uygulanabilir olmak isteyen protokoller alıcıyı
 | Otomatik yerel yıkım | Eksik | bir kaynak niteleyicisi yerel yıkıcı yürütmesinin garantisi değildir |
 | Doğrusallık açısından çok biçimli oklar | Desteklenmiyor | — |
 
-Uyumluluk test fikstürleri `vcs/specs/L1-core/linearity/` altındadır. Derleme zamanı kullanım denetimleri ve çalışma zamanı temizliği ayrı gereksinimlerdir; birinin geçmesi diğerini sağlamaz.
+Uyumluluk test fikstürleri `vcs/specs/L0-critical/memory-safety/` altındadır (`cbgr-analysis/linear_types.vr` ve `linear_unconsumed_on_one_branch.vr` dahil). Derleme zamanı kullanım denetimleri ve çalışma zamanı temizliği ayrı gereksinimlerdir; birinin geçmesi diğerini sağlamaz.
 
 ## Sıkça sorulan sorular {#faq}
 

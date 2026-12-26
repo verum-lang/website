@@ -4,7 +4,7 @@ title: Глоссарий
 description: "Документация Verum: Глоссарий."
 locale: "ru"
 canonicalId: "reference/glossary"
-canonicalSha256: "1e9cf5bf9c7f6469"
+canonicalSha256: "7acf579ff3ccd10f"
 slug: "/ru/docs/reference/glossary"
 ---
 
@@ -93,7 +93,10 @@ MLIR для кода `@device(gpu)`). В Verum нет JIT-уровня.
 
 **FatRef** — 32-байтная ссылка для типов без известного на этапе компиляции размера (срезы, `dyn`).
 
-**FFI** — интерфейс внешних функций (Foreign Function Interface). Блоки `extern "C"`; только C ABI.
+**FFI** — интерфейс внешних функций (Foreign Function Interface). Блоки
+`ffi Name { ... }` с контрактами и объявления `@extern(...)`, поддерживающие
+соглашения о вызовах `"C"`, `"stdcall"`, `"fastcall"`, `"sysv64"`, `"system"`,
+`"interrupt"` и `"naked"`. См. **[Язык → FFI](/ru/docs/language/ffi)**.
 
 ## G {#g}
 

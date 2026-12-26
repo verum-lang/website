@@ -397,7 +397,7 @@ for the import and qualified-access limitations.
 Items can be prefixed with one or more `@`-attributes:
 
 ```verum
-@derive(Debug, Clone, Eq)
+@derive(Clone, Eq)
 @repr(C)
 public type Point is { x: Float, y: Float };
 

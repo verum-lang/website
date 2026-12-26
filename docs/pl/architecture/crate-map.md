@@ -4,7 +4,7 @@ title: "Mapa pakietów (crate)"
 description: "Dokumentacja Verum: Mapa pakietów (crate)."
 locale: "pl"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "7711ae75592d62ee"
+canonicalSha256: "8614fb3271c51989"
 slug: "/pl/docs/architecture/crate-map"
 ---
 
@@ -72,7 +72,7 @@ układ katalogów.
 | `verum_lsp`         | Implementacja Language Server Protocol (LSP 3.17): uzupełnianie kodu, diagnostyka, podpowiedzi po najechaniu (hover), akcje kodu, tokeny semantyczne, walidacja uściśleń, podpowiedzi wyczerpywalności, podpowiedzi CBGR, wartości w linii, hierarchia typów, indeks przestrzeni roboczej, parsowanie w trybie skryptowym. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Serwer Debug Adapter Protocol. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Host Verum Studio, analiza projektów, recenzowane operacje agentowe, pozaprocesowa integracja dowodów źródłowych oraz przeglądarkowy interfejs przestrzeni roboczej. | `src/`, `ui/` |
-| `verum_cli`         | Interfejs wiersza poleceń (plik binarny `verum`). Mieści wszystkie podpolecenia: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
+| `verum_cli`         | Interfejs wiersza poleceń (plik binarny `verum`). Mieści wszystkie podpolecenia: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `analyze`, `audit`, `cache`, `cog-registry`, `doc`, `doctor`, `explain`, `init`, `llm-tactic`, `package` (`publish`/`search`), `proof-draft`, `proof-repair`, `proof-repl`, `stdlib`, `verify`, `watch`, … | `main.rs`, `commands/` |
 | `verum_integration_tests` | Kompleksowy zestaw testów integracyjnych dla całej przestrzeni roboczej. | `lib.rs` |
 | `verum_test_support` | Współdzielone pomocniki, na których budowane są zestawy testów, dzięki czemu mechanizmy przygotowawcze (fixtures) i pomiaru czasu pisze się raz, zamiast powielać je w każdym pakiecie. | `lib.rs` |
 

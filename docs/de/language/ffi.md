@@ -4,7 +4,7 @@ title: FFI
 description: "Verum-Dokumentation: FFI."
 locale: "de"
 canonicalId: "language/ffi"
-canonicalSha256: "63a4b4137cae349a"
+canonicalSha256: "054986943d1a2907"
 slug: "/de/docs/language/ffi"
 ---
 
@@ -110,7 +110,7 @@ ffi MyLib {
     ) -> Int;
 
     requires      len >= 0 && len <= 1024;
-    requires      out != null;
+    requires      !out.is_null();
     ensures       result >= 0 => bytes_written_up_to(out, result);
     memory_effects = Reads(input);
     memory_effects = Writes(out);
@@ -144,7 +144,7 @@ Die Vertragsbestandteile:
   - `ReturnValue(expr)` – der Aufruf gibt einen ausgezeichneten Wert
     zurück; stimmt er mit `expr` überein, wurde ein Fehler signalisiert.
     Das optionale Suffix `with Errno` besagt, dass `errno` den Fehlercode
-    trägt: `ReturnValue(null) with Errno`.
+    trägt: `ReturnValue(0) with Errno` (oder die Prüfung `result.is_null()` bei Zeigerrückgaben).
   - `Exception` – fremde Unwind-/Ausnahmegrenze in der Grammatik für
     FFI-Fehlerprotokolle (`extern "C++"` selbst wird nicht unterstützt;
     wrappen Sie C++-Bibliotheken in einen `extern "C"`-Shim).
@@ -170,7 +170,7 @@ Diese Verträge werden an jeder Aufrufstelle zu SMT-Verpflichtungen.
 ```
 
 - Das Dereferenzieren ist `unsafe`.
-- `null` ist ein zulässiger Wert; `ptr.is_null()` prüft darauf.
+- Ein roher Zeiger kann null sein — erzeugen Sie einen mit `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` und prüfen Sie mit `ptr.is_null()` (Verum besitzt kein Schlüsselwort `null`).
 - Kein CBGR-Schutz – dies sind reine Adressen.
 - **Veränderliche Ausgabeparameter bei Zeigeraliasen**: `&mut handle as *mut Handle`
   auf einer veränderlichen lokalen Variablen oder einem Parameter, deren Typ ein
@@ -359,30 +359,45 @@ ffi Sodium {
     @ownership(borrow)
 }
 
-const KEY_BYTES:    Int = 32;
-const NONCE_BYTES:  Int = 24;
-const MAC_BYTES:    Int = 16;
+const KEY_BYTES:     Int = 32;
+const NONCE_BYTES:   Int = 24;
+const MAC_BYTES:     Int = 16;
+const MAX_MSG_BYTES: Int = 1024;
 
+// FFI-Bytepuffer MÜSSEN C-Grenzen als gepackte `[Byte; N]`-Arrays überqueren
+// (oder als Subslices `&[Byte]` / `&mut [Byte]`, die durch gepackten Byte-Speicher
+// hinterlegt sind), niemals über `List<Byte>.as_mut_ptr()`, da `List<Byte>` 8-Byte-Slots
+// mit NaN-Boxing speichert statt zusammenhängender `uint8_t`-Bytes.
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(message.len() <= MAX_MSG_BYTES);
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0_u8; NONCE_BYTES];
     unsafe {
         Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
-    out.resize(message.len() + MAC_BYTES, 0);
+    let out_len = message.len() + MAC_BYTES;
+    let mut out_buf: [Byte; MAX_MSG_BYTES + MAC_BYTES] = [0_u8; MAX_MSG_BYTES + MAC_BYTES];
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
-            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            (&mut out_buf[0..out_len]).as_mut_ptr(), message.as_ptr(), message.len(),
             (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
-    let mut framed = List.from(nonce);
-    framed.extend(out.into_iter());
+    let mut framed: List<Byte> = List.with_capacity(NONCE_BYTES + out_len);
+    let mut i = 0;
+    while i < NONCE_BYTES {
+        framed.push(nonce[i]);
+        i = i + 1;
+    }
+    let mut j = 0;
+    while j < out_len {
+        framed.push(out_buf[j]);
+        j = j + 1;
+    }
     framed
 }
 ```

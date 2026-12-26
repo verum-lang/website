@@ -4,7 +4,7 @@ title: Guide de style
 description: Nommage, formatage, importations, idiomes — les conventions suivies par la bibliothèque standard.
 locale: "fr"
 canonicalId: "guides/style-guide"
-canonicalSha256: "63d809d8d859de5d"
+canonicalSha256: "dd9ca5ee77cad33e"
 slug: "/fr/docs/guides/style-guide"
 ---
 
@@ -203,8 +203,10 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 - Réservez `core.base.Error` (le type générique basé sur du texte) aux scripts
   rapides et à l'enveloppe la plus interne.
-- Attachez les implémentations d'affichage et du protocole d'erreur via
-  `@derive(Debug, Display, Error)` afin que les chaînes d'erreurs s'affichent correctement.
+- Implémentez `Display` (et `Debug` lorsque c'est utile) explicitement pour vos types
+  d'erreur afin que les chaînes d'erreurs s'affichent clairement, et utilisez `@derive(Clone, Eq)`
+  pour l'égalité structurelle et le clonage (évitez `@derive(Debug, Display, Error)` sur
+  le chemin source ordinaire, ce qui émet `W0507`).
 
 ## Conventions de raffinement {#refinement-conventions}
 

@@ -4,7 +4,7 @@ title: "Cú pháp"
 description: "Toàn bộ bề mặt từ vựng và cú pháp của Verum."
 locale: "vi"
 canonicalId: "language/syntax"
-canonicalSha256: "96b8c9db9f03730f"
+canonicalSha256: "622f1f6496bd26cb"
 slug: "/vi/docs/language/syntax"
 ---
 
@@ -332,7 +332,7 @@ Các lệnh nhập nguồn có thể từ chối các khai báo bị hạn chế
 Các mục có thể được đặt tiền tố bằng một hoặc nhiều thuộc tính `@`:
 
 ```verum
-@derive(Debug, Clone, Eq)
+@derive(Clone, Eq)
 @repr(C)
 public type Point is { x: Float, y: Float };
 

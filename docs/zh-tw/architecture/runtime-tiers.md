@@ -4,7 +4,7 @@ title: "執行期層級與設定檔"
 description: "執行模式（直譯器 vs AOT）、CBGR 安全層級，以及標準程式庫所組織的六種執行期設定檔 —— 並標明每個維度上已實作的功能。"
 locale: "zh-tw"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "3a6db56e33902c4a"
+canonicalSha256: "fb15b98b6b60910a"
 slug: "/zh-tw/docs/architecture/runtime-tiers"
 ---
 
@@ -131,7 +131,7 @@ CBGR 分析考量逃逸、生命週期、別名（aliasing）與控制流事實�
 
 :::caution{title="執行期設定檔選擇"}
 
-**已知限制：** 標準程式庫以 `@cfg(runtime = "...")` 屬性標註模組，但 `verum_cli` 並未公開設定檔選擇器。`TargetConfig::matches` 會評估 `target_os`、`target_arch`、`target_family`、`target_pointer_width`、`target_endian`、`target_env`、`target_vendor` 與 `feature`，並將所有其他鍵委派給僅透過 `CompilerOptions::with_cfg_custom` 填入的 `custom` 映射表。`verum_cli` 沒有 `--cfg` 旗標，且 `verum.toml` 中的 `[build]` 沒有 `runtime` 欄位（其欄位為 `target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic` 與 `subsystem`）。
+**已知限制：** 標準程式庫以 `@cfg(runtime = "...")` 屬性標註模組，但 `verum_cli` 並未公開設定檔選擇器。`TargetConfig::matches` 會評估 `target_os`、`target_arch`、`target_family`、`target_pointer_width`、`target_endian`、`target_env`、`target_vendor` 與 `feature`，並將所有其他鍵委派給僅透過 `CompilerOptions::with_cfg_custom` 填入的 `custom` 映射表。`verum_cli` 沒有 `--cfg` 旗標，且 `Verum.toml` 中的 `[build]` 沒有 `runtime` 欄位（其欄位為 `target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic`、`windows_subsystem` 與 `strict_codegen`）。
 
 在標準程式庫預編譯期間，`verum_compiler::module_utils` 中的 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` 會依屬性值排除帶有這兩個設定檔標籤的檔案，而其餘四個設定檔則會繼續被編譯進封存檔中。
 :::

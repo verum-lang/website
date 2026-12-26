@@ -3,9 +3,10 @@ sidebar_position: 3
 title: "Інтероперабельність теорій"
 description: "Реєстр теорій, переклад розширенням Кана, аудит когерентності спуску, протокол обміну JSON-RPC, координати MSFS, замикання конгруенції Ніувенгуйса–Олівераса та міжфреймворкові мости Моріти."
 status: partial
+status_detail: "core-tests/theory_interop/bridges має статус complete в інтерпретаторі; coord і coord_ordinal мають неверифіковані (unverified) набори, а core/protocol/congruence_closure очікують на окремі набори тестів."
 locale: "uk"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "9cfcb4b82efccaea"
+canonicalSha256: "989964aa629c4c97"
 slug: "/uk/docs/stdlib/theory-interop"
 ---
 
@@ -462,7 +463,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Шість методів JSON-RPC і типізовані парсери параметрів — немає набору `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Замикання конгруенції з таблицею сигнатур — немає набору `core-tests/` |
 | `coord.vr` | **unverified** | Ординальна алгебра, координати MSFS і вердикти — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) і [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) покриває `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` і `registered_morita_pairs()`; `htt_to_owl2` є точним на розв’язному фрагменті DL із 31 параметризованим свідками зворотним маркером у взаємно однозначній парі з `owl2_to_htt` |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) покриває `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` і `registered_morita_pairs()`; `htt_to_owl2` є точним на розв’язному фрагменті DL із 31 параметризованим свідками зворотним маркером у взаємно однозначній парі з `owl2_to_htt` |
 
 ## Див. також {#see-also}
 

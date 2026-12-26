@@ -2,8 +2,8 @@
 sidebar_position: 2
 title: API reference — app framework
 description: Model, Command, Subscription, run, run_async, interactive prompts, and OSC 133 accessibility markers.
-status: unverified
-status_detail: "Model, Command, Subscription, run, run_async, prompts, and OSC 133 accessibility helpers are implemented in core.term.app; core-tests/term/app/prompt is currently unverified in INVENTORY.md."
+status: partial
+status_detail: "core-tests/term/app/accessibility is complete and core-tests/term/app/command is stable under the interpreter; core-tests/term/app/prompt and the full event loop remain unverified in INVENTORY.md."
 ---
 
 # API reference — application framework

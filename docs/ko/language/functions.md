@@ -4,7 +4,7 @@ title: 함수
 description: "Verum 문서: 함수."
 locale: "ko"
 canonicalId: "language/functions"
-canonicalSha256: "71f5af3ab4411e53"
+canonicalSha256: "62ce9219b1b6ccb0"
 slug: "/ko/docs/language/functions"
 ---
 
@@ -108,10 +108,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 수신자(receiver) 매개변수는 전용 형태를 사용합니다:
 
 ```verum
-fn method(&self) { ... }          // 불변 대여
-fn mutate(&mut self) { ... }      // 가변 대여
-fn consume(self) { ... }          // 값 전달
-fn checked(&checked self) { ... } // 안전성이 증명된 대여
+fn method(&self) { ... }               // 불변 대여
+fn mutate(&mut self) { ... }           // 가변 대여
+fn consume(self) { ... }               // 값 전달
+fn read_checked(&checked self) { ... } // 안전성이 증명된 대여
 ```
 
 안전한 동기식 함수에서 이름 있는 `&T` 또는 `&mut T` 매개변수에 `@noescape`를 붙이면 대여 범위를 해당 호출로 제한합니다. 구현은 피참조체를 읽을 수 있고 가변 참조를 통해 수정할 수도 있습니다. 대여를 반환하거나, 살아남는 객체에 저장하거나, 반환되는 클로저에 캡처하면 수명(lifetime) 오류가 됩니다. 이미 피참조체 내부에 저장되어 있던 참조는 복사될 때 자신의 수명을 유지합니다.

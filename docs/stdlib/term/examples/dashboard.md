@@ -3,7 +3,7 @@ sidebar_position: 3
 title: Dashboard
 description: Live metrics dashboard with charts, async subscription streams, and split panes.
 status: unverified
-status_detail: "Walkthrough example using core.term layout, widgets, and subscriptions; Layer 5 and Layer 6 conformance suites remain unverified in INVENTORY.md."
+status_detail: "Walkthrough example using core.term layout, widgets, and subscriptions; core-tests/term/app/command is stable while Layer 5 widget and Layer 6 subscription/event-loop suites remain unverified in INVENTORY.md."
 ---
 
 # Dashboard

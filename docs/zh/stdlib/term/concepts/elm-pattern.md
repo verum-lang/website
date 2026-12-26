@@ -4,15 +4,15 @@ title: "Elm 模式"
 description: "Verum 中的 Model / update / view / subscriptions，具备完整的异步集成。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "53a9e2a5f7ed3e0a"
+canonicalSha256: "2ca7c0be08c31d84"
 slug: "/zh/docs/stdlib/term/concepts/elm-pattern"
-status: unverified
-status_detail: "core.term.app 中 Model / Command / Subscription 架构的概念指南；Layer 6 一致性测试套件在 INVENTORY.md 中仍处于未验证状态。"
+status: partial
+status_detail: "core.term.app 中 Model / Command / Subscription 架构的概念指南；core-tests/term/app/command 为 stable 且 core-tests/term/app/accessibility 为 complete，而完整事件循环与提示框在 INVENTORY.md 中仍处于 unverified 状态。"
 ---
 
 # Verum 中的 Elm 模式 {#the-elm-pattern-in-verum}
 
-Verum 的 TUI 框架围绕 Elm 架构（TEA）构建：一个纯状态转换函数、一个纯视图函数，以及对运行时应执行副作用的具象化描述。选择 TEA 不仅出于风格考量——它还让框架能够为你开箱即得地提供结构化并发、确定性测试以及安全取消能力。
+Verum 的 TUI 框架围绕 Elm 架构（TEA）构建：一个纯状态转换函数、一个纯视图函数，以及对运行时应执行的具有副作用的运行时操作（命令）的具象化描述——这与 Verum 的编译期计算属性不同。选择 TEA 不仅出于风格考量——它还让框架能够为你开箱即得地提供结构化并发、确定性测试以及安全取消能力。
 
 ```mermaid
 flowchart LR
@@ -72,7 +72,7 @@ public type Model is protocol {
 
 在事件循环退出之后、终端状态恢复之前调用。可用于刷新持久化状态、记录最终摘要等。
 
-## 命令——对外发出的副作用 {#commands-out-going-effects}
+## 命令——对外的运行时操作 {#commands-out-going-effects}
 
 ```verum
 public type Command<Msg> is

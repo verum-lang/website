@@ -3,9 +3,10 @@ sidebar_position: 3
 title: sys
 description: "Arranque del núcleo V-LLSI: llamadas al sistema directas, motor de E/S y abstracciones de plataforma."
 status: partial
+status_detail: "Los enlaces de llamadas al sistema de plataforma, los puentes de tiempo/proceso/memoria del SO y las abstracciones V-LLSI cuentan con cobertura partial en intérprete y nativo en Linux, macOS y Windows; los módulos embedded y no-runtime están restringidos por compilación y se prueban por separado."
 locale: "es"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b91fd7f11e72c761"
+canonicalSha256: "4ed2fba89bcf821c"
 slug: "/es/docs/stdlib/sys"
 ---
 

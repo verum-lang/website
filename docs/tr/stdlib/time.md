@@ -3,9 +3,10 @@ sidebar_position: 2
 title: "Zaman"
 description: "Duration, Instant, SystemTime, RFC 3339, cron, süre ayrıştırma ve Jülyen Günü — monotonik ve duvar saati zamanı."
 status: partial
+status_detail: "Yorumlayıcı uyumluluk testleri duration_parse, system_time, rfc3339 ve cron (stable) için geçer; duration ve julian partial kapsama sahiptir; instant, stopwatch ve mod INVENTORY.md içinde unverified paketler taşır."
 locale: "tr"
 canonicalId: "stdlib/time"
-canonicalSha256: "3fc8759742d05553"
+canonicalSha256: "e9786ff9651667bc"
 slug: "/tr/docs/stdlib/time"
 ---
 
@@ -55,7 +56,7 @@ tablosudur. Katmanlar arasındaki uyumsuzluk kendi başına bir test başarısı
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — kayıt tabanlı kurucular/erişimciler, işaretli ayrıştırma, negatif Debug çıktısı ve `Int.MIN × -1` çarpma koruması gerileme kapsamına sahiptir. Kayıtları sıralama ve test ardışık düzeni `d / Int` sabitlenmiş sınırlamalar olarak kalır. Daha geniş yerel yeniden doğrulama beklemektedir. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — yorumlayıcı altında geçer ve yapılandırılmış hata yollarıyla birlikte insan tarafından okunabilir ve ISO 8601 süre ayrıştırmasını kapsar; daha geniş AOT denkliği doğrulaması izlenmektedir. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` ve `Time.monotonic`, `core.intrinsics.runtime.time.monotonic_nanos` kullanır. İşaretli aritmetik ve kayıt gidiş-dönüşleri odaklanmış denetimlere sahiptir; kayıt sıralama sabitlenmiş olarak kalır. Saat süreç-görelidir, bu nedenle çıkarma denetimleri sıfırdan uzakta başlamalıdır. |
-| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `monotonic_nanos` ve `Duration` ile desteklenen, `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap` ve `is_running` işlemlerini kapsayan çapraz platform `Stopwatch`. |
+| `stopwatch.vr` | **unverified** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `monotonic_nanos` ve `Duration` ile desteklenen, `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap` ve `is_running` işlemlerini kapsayan çapraz platform `Stopwatch`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `nanos ∈ [0, 1e9)` koşulunu koruyan elde-normalleştirilmiş işaretli `checked_add`/`checked_sub`, `Maybe.None` değerinin `Int64` taşmasını işaret ettiği ve dönem öncesi zaman damgalarının geçerli kaldığı işaretli zaman çizelgesi semantiği (`from_timestamp(-100)` ile tutarlı) ve `from_timestamp_millis` içinde taban-normalleştirilmiş negatif girdiler. Kayıt sıralama bilinen bir sınırlama olarak kalır. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — yorumlayıcı kapsamı UTC ve kaydırma biçimlendirmesini, 1970 öncesi Öklid gün bölmeyi ve gidiş-dönüş ayrıştırmayı içerir. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — yorumlayıcı kapsamı `decompose` işleminin taban semantiğini ve dönem öncesi anlar için dakika hizalamasını içerir. |
@@ -323,15 +324,24 @@ Time.sleep_ms(ms)                       Time.sleep_secs(secs)
 
 ## Düşük seviyeli içsel işlevler {#low-level-intrinsics}
 
-```verum
-monotonic_nanos() -> UInt64              // CLOCK_MONOTONIC / eşdeğeri
-realtime_nanos() -> UInt64               // CLOCK_REALTIME / eşdeğeri
-realtime_secs() -> Int64
-sleep_ms(ms)                             sleep_ns(ns)
-```
+Bu `@requires_runtime` içsel işlevleri `core.intrinsics.runtime.time` içinde
+yaşar (`core.time` tarafından yeniden dışa aktarılmaz) ve daha üst düzey
+`Instant`, `SystemTime`, `Stopwatch` ve `Time` API'lerini destekler:
 
-Bunlar daha üst düzey API'yi destekleyen `@requires_runtime` içsel
-işlevleridir.
+```verum
+mount core.intrinsics.runtime.time.{
+    monotonic_nanos,
+    realtime_nanos,
+    realtime_secs,
+    sleep_ms,
+    sleep_ns,
+};
+
+// monotonic_nanos() -> UInt64           // CLOCK_MONOTONIC / eşdeğeri
+// realtime_nanos() -> UInt64            // CLOCK_REALTIME / eşdeğeri
+// realtime_secs() -> Int64
+// sleep_ms(ms: UInt64) / sleep_ns(ns: UInt64)
+```
 
 ---
 
@@ -517,7 +527,6 @@ milisaniye çözünürlüğünü kayıpsız taşır.
 | Modül | Mevcut sınırlama | Notlar |
 |---|---|---|
 | `cron.vr` | vixie-cron uzantıları (`@hourly`/`W`/`L`/`#n`) için destek yoktur. | Yalnızca standart 5 alanlı POSIX crontab ifadeleri ayrıştırılır. |
-| `rfc3339.vr` | Boş kesirli kısımlar, 10+ basamaklı kesir kırpması ve aralık dışı saat dilimi farkı sınır denetimleri kısmi kalmaktadır. | Katı reddetme gerektiğinde güvenilmeyen girdileri sınırlarda doğrulayın. |
 
 ## Ayrıca bakınız {#see-also}
 

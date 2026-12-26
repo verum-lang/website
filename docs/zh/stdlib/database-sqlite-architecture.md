@@ -6,7 +6,7 @@ status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层均以纯 Ve
 sidebar_position: 2
 locale: "zh"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/zh/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -786,7 +786,7 @@ Lookaside 分配命中次数及两种未命中原因出现在其第二分量中�
 13. **L4** 向 **L6** 返回 `Done`，后者将游标位置写回连接。
 14. **L7** 将 `Done` 映射为 `Result.Ok(())`。
 
-如果 L1..L4 任一层发生故障，错误会作为 `ExecError(code, msg)` 向上冒泡，由 L6 包装为 `StmtError`，再由 L7 作为 `DbError.DbStmtError(_)` 暴露给用户（如果错误码匹配已知类别，则映射为更具体的变体——`DbConstraint`、`DbBusy`、`DbReadonly`）。
+如果 L1..L4 任一层发生故障，错误会作为 `ExecError(code, msg)` 向上冒泡，由 L6 包装为 `StmtError`，再由 L7 作为 `SqliteApiDbError.DbStmtError(_)` 暴露给用户（如果错误码匹配已知类别，则映射为更具体的 L7 变体——`SqliteApiDbError.DbConstraint`、`SqliteApiDbError.DbBusy`、`SqliteApiDbError.DbReadonly`）。`core.database.sqlite.error` 中的适配层会将这些内部 L7 变体映射为 Spindle 通用的 `DbError.Adapter` 与 `DbError.QueryFailed` 变体。
 
 ## 分层测试策略 {#testing-strategy-per-layer}
 

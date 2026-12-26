@@ -6,7 +6,7 @@ status: partial
 status_detail: "Phạm vi kiểm thử tuân thủ khác nhau tùy theo API và backend. Một số chương trình bất đồng bộ biên dịch và chạy ở chế độ native, nhưng điều này không chứng minh sự tương đồng cho mọi bộ thực thi, thời hạn, đường dẫn hủy bỏ hay dọn dẹp tài nguyên. Chuỗi lệnh LocalExecutor được mô tả trên trang này sẽ gây panic ngay khi có tác vụ cần điều phối, và block_on cũng thất bại; sử dụng spawn kết hợp await trên handle thì hoạt động — xem mục LocalExecutor."
 locale: "vi"
 canonicalId: "stdlib/async"
-canonicalSha256: "51bd78da6683f3bc"
+canonicalSha256: "01ff3df53cbeff78"
 slug: "/vi/docs/stdlib/async"
 ---
 
@@ -57,7 +57,7 @@ và `verum test --aot` (LLVM AOT Tầng 1, `--test-threads 1`).
 | `spawn_with.vr`    | **partial**  | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — vòng đời cầu dao ngắt mạch `CircuitState` (`Closed` → `Open` → `HalfOpen` → `Closed`) và phân loại lần thử. |
 | `executor.vr`      | **partial** (bề mặt cấu hình) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — bề mặt cấu hình vượt qua dưới `--interp`: khởi tạo `RuntimeBuilder`, các setter và chuỗi builder đầy đủ, các cấu hình mẫu `AsyncRuntimeConfig` (`default` / `cpu_bound` / `io_bound`) và bề mặt setter, các tập chứa số lượng lớn builder, và các định luật đại số mà các cấu hình mẫu tuân theo. Chu trình khép kín `block_on(future)` trực tiếp thiếu sự tương đồng ở runtime native. |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy vượt qua dưới `--interp`, bao phủ các định luật `size_hint` tại các biên empty / once / repeat, tính bền vững khi cạn kiệt của vòng lặp poll, kết thúc do bộ sinh điều khiển qua `stream_from_fn`, rút cạn một `List` qua trình điều khiển poll thủ công, và nhân bản các phần tử tổng quát. Phạm vi bao phủ cho các bộ điều hợp nối chuỗi (`map` / `filter` / `take` lồng nhau) vẫn còn một phần đằng sau cơ chế điều phối `implement` có ràng buộc. |
-| `generator.vr`     | unverified   | — gắn với runtime; đòi hỏi bao phủ trên môi trường kiểm thử bộ thực thi |
+| `generator.vr`     | **unverified** | [core-tests/async/generator](https://github.com/verum-lang/verum/tree/main/core-tests/async/generator) — gắn với runtime; đòi hỏi bao phủ trên môi trường kiểm thử bộ thực thi |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — bề mặt khởi tạo cho `Sleep`, `SleepUntil` và `Delay`, phân hoạch tức thời so với nhịp đầu tiên của `TimerInterval`, chu trình máy trạng thái debounce và throttle, từ chối thời điểm không đơn điệu, đặt lại rồi nhận trên các khoảng thời gian tiêu biểu, và đẳng thức `TimeoutError`. |
 | `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — bù trôi cho `Interval.tick()` dạng chặn và kẹp chu kỳ âm về 0; việc poll luồng `AsyncInterval` trực tiếp đòi hỏi một bộ thực thi đang hoạt động. |
 | `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, và việc poll `WriteFuture<W>` thuộc quyền sở hữu qua các trạng thái pending, tiến triển từng phần, `WriteZero`, và lỗi I/O. |

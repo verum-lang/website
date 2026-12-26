@@ -4,7 +4,7 @@ title: "Bản đồ các crate"
 description: "Tài liệu Verum: Bản đồ các crate."
 locale: "vi"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "7711ae75592d62ee"
+canonicalSha256: "8614fb3271c51989"
 slug: "/vi/docs/architecture/crate-map"
 ---
 
@@ -67,7 +67,7 @@ Mọi crate trong không gian làm việc (workspace) của trình biên dịch 
 | `verum_lsp`         | Cài đặt Language Server Protocol (LSP 3.17): hoàn thành mã, chẩn đoán, di chuột (hover), tác vụ mã, token ngữ nghĩa, kiểm tra hợp lệ tinh chỉnh, gợi ý vét cạn, gợi ý CBGR, giá trị nội tuyến, phân cấp kiểu, chỉ mục không gian làm việc, phân tích cú pháp chế độ kịch bản. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Máy chủ Debug Adapter Protocol. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Máy chủ Studio, phân tích dự án, thao tác tác nhân được rà soát, tích hợp chứng minh mã nguồn ngoài tiến trình và giao diện không gian làm việc trên trình duyệt. | `src/`, `ui/` |
-| `verum_cli`         | Giao diện dòng lệnh (tệp nhị phân `verum`). Chứa mọi lệnh con: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
+| `verum_cli`         | Giao diện dòng lệnh (tệp nhị phân `verum`). Chứa mọi lệnh con: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `analyze`, `audit`, `cache`, `cog-registry`, `doc`, `doctor`, `explain`, `init`, `llm-tactic`, `package` (`publish`/`search`), `proof-draft`, `proof-repair`, `proof-repl`, `stdlib`, `verify`, `watch`, … | `main.rs`, `commands/` |
 | `verum_integration_tests` | Bộ kiểm thử tích hợp đầu cuối toàn không gian làm việc. | `lib.rs` |
 | `verum_test_support` | Các trình trợ giúp dùng chung làm nền cho các bộ kiểm thử, để fixture và khung đo thời gian được viết một lần thay vì lặp lại theo từng crate. | `lib.rs` |
 

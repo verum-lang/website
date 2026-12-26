@@ -3,6 +3,7 @@ sidebar_position: 2
 title: security
 description: The security stdlib — cryptographic primitives, runtime classification tags, workload identity, secrets, and regions.
 status: partial
+status_detail: "Cryptographic primitives (KDF, ciphers, AEAD, ECC, PQ, ZK), JWT, security labels, capabilities, secrets, regions, SPIFFE, and X.509/supply-chain modules carry partial and regression-only coverage across core-tests/security/*."
 ---
 
 # `core.security`

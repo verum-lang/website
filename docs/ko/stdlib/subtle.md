@@ -3,10 +3,10 @@ sidebar_position: 8
 title: "subtle — 상수 시간 연산 및 제로화"
 description: "기계가 절대 해서는 안 되는 일 — 타이밍 노출이나 메모리 지우기 생략 방지 — 로 정의되는 연산입니다."
 status: partial
-status_detail: "constant_time은 core-tests/security/util/constant_time에서 인터프리터 및 네이티브 커버리지를 부분적으로 보유하며, zeroize는 core-tests/security/util/zeroize에서 unverified 상태입니다(휘발성 memset 보존은 코드 생성 수준에서 고정됨)."
+status_detail: "core-tests/subtle/constant_time은 stable 상태이고 core-tests/security/util/constant_time은 부분적인 인터프리터 및 네이티브 커버리지를 보유하며, zeroize는 core-tests/security/util/zeroize에서 unverified 상태로 남아 있습니다(휘발성 memset 보존은 코드 생성 수준에서 고정됨)."
 locale: "ko"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "e0a709fbb5c2b4ad"
+canonicalSha256: "43dc95e88e4612d2"
 slug: "/ko/docs/stdlib/subtle"
 ---
 

@@ -6,7 +6,7 @@ status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층
 sidebar_position: 2
 locale: "ko"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/ko/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -963,9 +963,12 @@ macOS에서 네이티브 코드는 정수 값에 서브타입과 바인딩 플�
 
 L1..L4에서 무언가 실패하면 오류는 `ExecError(code, msg)`로 전파되어
 올라가고, L6에서 `StmtError`로 래핑되며, L7은 이를
-`DbError.DbStmtError(_)`(또는 코드가 잘 알려진 클래스와 일치하는 경우
-더 구체적인 배리언트 중 하나 — `DbConstraint`, `DbBusy`, `DbReadonly`)로
-표면화합니다.
+`SqliteApiDbError.DbStmtError(_)`(또는 코드가 잘 알려진 클래스와 일치하는
+경우 더 구체적인 L7 배리언트 중 하나 — `SqliteApiDbError.DbConstraint`,
+`SqliteApiDbError.DbBusy`, `SqliteApiDbError.DbReadonly`)로 표면화합니다.
+`core.database.sqlite.error`의 어댑터 계층은 이러한 내부 L7 배리언트를
+Spindle의 공통 `DbError.Adapter` 및 `DbError.QueryFailed` 배리언트로
+매핑합니다.
 
 ## 계층별 테스트 전략 {#testing-strategy-per-layer}
 

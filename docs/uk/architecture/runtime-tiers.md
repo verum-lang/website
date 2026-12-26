@@ -4,7 +4,7 @@ title: "Рівні та профілі виконання"
 description: "Режими виконання (інтерпретатор проти AOT), рівні безпеки CBGR та шість профілів виконання, за якими організовано стандартну бібліотеку — з позначенням того, що реалізовано на кожній осі."
 locale: "uk"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "3a6db56e33902c4a"
+canonicalSha256: "fb15b98b6b60910a"
 slug: "/uk/docs/architecture/runtime-tiers"
 ---
 
@@ -211,9 +211,9 @@ AOT створює виконуваний файл для цільової пл�
 `target_family`, `target_pointer_width`, `target_endian`, `target_env`,
 `target_vendor` і `feature`, а всі інші ключі делегує до мапи `custom`, яка
 заповнюється лише через `CompilerOptions::with_cfg_custom`. У `verum_cli`
-немає прапорця `--cfg`, а в секції `[build]` файлу `verum.toml` немає поля
+немає прапорця `--cfg`, а в секції `[build]` файлу `Verum.toml` немає поля
 `runtime` (її поля — `target`, `opt_level`, `incremental`, `lto`,
-`codegen_units`, `panic` і `subsystem`).
+`codegen_units`, `panic`, `windows_subsystem` і `strict_codegen`).
 
 Під час попередньої компіляції стандартної бібліотеки
 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` у

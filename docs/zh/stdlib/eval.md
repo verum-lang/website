@@ -1,11 +1,12 @@
 ---
 sidebar_position: 3
 title: eval
-description: Call-by-push-value（按推值调用）项代数 —— 副作用与求值策略的理论基础。
+description: Call-by-push-value（按推值调用）项代数 —— 计算属性与求值策略的理论基础。
 status: regression-only
+status_detail: "core-tests/eval/cbpv 中的解释器一致性测试覆盖了 CbpvTerm 代数、类别（kind）划分、避免变量捕获的替换、小步归约、带预算的范式化以及 α-等价判断。"
 locale: "zh"
 canonicalId: "stdlib/eval"
-canonicalSha256: "88b85369e01a3cfc"
+canonicalSha256: "b3fd9e68ed364f71"
 slug: "/zh/docs/stdlib/eval"
 ---
 

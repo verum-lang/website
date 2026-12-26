@@ -6,7 +6,7 @@ status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイ�
 sidebar_position: 2
 locale: "ja"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "c6210f4c2e5a839e"
+canonicalSha256: "e0baf059e6ff7e9d"
 slug: "/ja/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -889,9 +889,11 @@ NULL
 
 L1〜L4 で何か失敗が発生した場合、エラーは `ExecError(code, msg)`
 として上位へ伝播し、L6 で `StmtError` としてラップされ、L7 が
-`DbError.DbStmtError(_)`（またはコードが既知のクラスに一致する場合は
-`DbConstraint`、`DbBusy`、`DbReadonly`
-などのより具体的なバリアント）として表面化させます。
+`SqliteApiDbError.DbStmtError(_)`（またはコードが既知のクラスに一致する場合は
+`SqliteApiDbError.DbConstraint`、`SqliteApiDbError.DbBusy`、`SqliteApiDbError.DbReadonly`
+などのより具体的な L7 バリアント）として表面化させます。`core.database.sqlite.error`
+のアダプタ層は、これらの内部 L7 バリアントを Spindle 共通の
+`DbError.Adapter` および `DbError.QueryFailed` バリアントにマッピングします。
 
 ## レイヤー別テスト戦略 {#testing-strategy-per-layer}
 

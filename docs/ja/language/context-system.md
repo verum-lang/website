@@ -4,7 +4,7 @@ title: コンテキストシステム
 description: "Verum ドキュメント: コンテキストシステム。"
 locale: "ja"
 canonicalId: "language/context-system"
-canonicalSha256: "c5aa409ab416952c"
+canonicalSha256: "b5a78921a7fcae60"
 slug: "/ja/docs/language/context-system"
 ---
 
@@ -138,7 +138,7 @@ fn scoped_reads() -> Int {
 
 ```verum
 fn f_req() using [A, B, C] { /* ... */ }           // 必須コンテキスト
-fn f_neg() using [A, !IO] { /* ... */ }            // A は必須、IO は禁止
+fn f_neg() using [A, !Network] { /* ... */ }       // A は必須、Network は禁止
 fn f_cfg() using [A if cfg.debug] { /* ... */ }    // 条件付き
 fn f_tr()  using [A.readonly()] { /* ... */ }      // 変換されたケイパビリティ
 fn f_als() using [A as primary] { /* ... */ }      // エイリアス付き
@@ -175,13 +175,17 @@ extended_context_item = negative_context       (* !Context          *)
 また、除外指定にも実在するコンテキストを指定する必要があります。`using [!Databse]` は無言のノーオペレーションではなく `error<E605>: undefined context` となるため、タイプミスが誤って保証として解釈されることはありません。
 :::
 
-Verum で「純粋（pure）」なコードを表現する方法は次のとおりです。
+否定コンテキストは宣言された実行時コンテキスト（`Network` や `Database` など）を除外するものであり、コンパイル時の純粋性の代替には**なりません**。副作用のない関数には `pure fn`（コンパイル時の計算特性）を付与し、特定の注入済み実行時依存関係を禁止するには否定コンテキストグループを使用します。
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+using NoExternalIO = [!Network, !Database];
 
-fn sum(xs: &List<Int>) -> Int using Pure {
+pure fn sum(xs: &List<Int>) -> Int {
     xs.iter().sum()
+}
+
+fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
+    f"total={sum(xs)}"
 }
 ```
 

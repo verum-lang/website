@@ -3,9 +3,10 @@ sidebar_position: 4
 title: mem
 description: Riferimenti generazionali basati su capability — Heap, Shared, allocatore, operazioni raw.
 status: partial
+status_detail: "Il layout CBGR ThinRef/FatRef, le maschere di capability, le arene generazionali, i puntatori hazard, il recupero tramite epoche e le classi di dimensione dell'allocatore dispongono di copertura partial su interprete e nativo in core-tests/mem/*."
 locale: "it"
 canonicalId: "stdlib/mem"
-canonicalSha256: "f29d3821f86f1779"
+canonicalSha256: "28325ed3ed4d9eff"
 slug: "/it/docs/stdlib/mem"
 ---
 

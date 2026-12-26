@@ -3,6 +3,7 @@ sidebar_position: 2
 title: collections
 description: List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — every semantic-honest collection.
 status: partial
+status_detail: "Interpreter conformance suites cover List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList, and ByteTrie; BTree, TtlCache, and AliasSampler are regression-only, and Reservoir/Toposort/UnionFind remain unverified in INVENTORY.md."
 ---
 
 # `core.collections` — Lists, Maps, Sets, Deques

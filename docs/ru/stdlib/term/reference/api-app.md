@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Справочник API — фреймворк приложений"
 description: "Протокол Model, команды Command, подписки Subscription, функции run и run_async, интерактивные запросы ввода и маркеры доступности OSC 133."
-status: unverified
-status_detail: "Model, Command, Subscription, run, run_async, интерактивные запросы ввода и вспомогательные функции доступности OSC 133 реализованы в core.term.app; набор core-tests/term/app/prompt в настоящее время имеет статус unverified в реестре соответствия."
+status: partial
+status_detail: "core-tests/term/app/accessibility имеет полный охват, а core-tests/term/app/command стабилен в интерпретаторе; core-tests/term/app/prompt и полный цикл событий остаются непроверенными в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "78e4803247645bc4"
+canonicalSha256: "d46a46870f1f4ab3"
 slug: "/ru/docs/stdlib/term/reference/api-app"
 ---
 

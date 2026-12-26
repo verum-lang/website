@@ -3,7 +3,7 @@ sidebar_position: 6
 title: API reference — raw terminal
 description: RawTerminal, EscapeWriter, TermCapabilities, CursorShape, clipboard.
 status: partial
-status_detail: "core-tests/term/raw/escape has partial coverage under the interpreter; backend, capability, and clipboard suites remain unverified."
+status_detail: "core-tests/term/raw/capabilities is complete and core-tests/term/raw/escape has partial coverage under the interpreter; backend and clipboard suites remain unverified."
 ---
 
 # API reference — raw terminal

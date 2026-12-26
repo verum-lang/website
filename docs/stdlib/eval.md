@@ -1,8 +1,9 @@
 ---
 sidebar_position: 3
 title: eval
-description: Call-by-push-value term algebra — foundations for effects and evaluation strategies.
+description: Call-by-push-value term algebra — foundations for computational properties and evaluation strategies.
 status: regression-only
+status_detail: "Interpreter conformance tests in core-tests/eval/cbpv cover the CbpvTerm algebra, kind classification, capture-avoiding substitution, small-step reduction, budgeted normalisation, and alpha-equivalence."
 ---
 
 # `core.eval` — Call-by-Push-Value

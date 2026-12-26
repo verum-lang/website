@@ -101,7 +101,7 @@ ffi MyLib {
     ) -> Int;
 
     requires      len >= 0 && len <= 1024;
-    requires      out != null;
+    requires      !out.is_null();
     ensures       result >= 0 => bytes_written_up_to(out, result);
     memory_effects = Reads(input);
     memory_effects = Writes(out);
@@ -134,7 +134,7 @@ The contract components:
   - `ReturnValue(expr)` — the call returns a distinguished value; if
     it equals `expr`, the error was signalled. Optional `with Errno`
     suffix says errno carries the error code:
-    `ReturnValue(null) with Errno`.
+    `ReturnValue(0) with Errno` (or checking `result.is_null()` for pointer returns).
   - `Exception` — foreign unwind/exception boundary in the FFI error
     protocol grammar (`extern "C++"` itself is unsupported; wrap C++
     libraries in an `extern "C"` shim).
@@ -159,7 +159,7 @@ These contracts become SMT obligations at every call site.
 ```
 
 - Dereferencing is `unsafe`.
-- `null` is a legal value; `ptr.is_null()` checks.
+- A raw pointer may be null — construct one with `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` and test with `ptr.is_null()` (Verum has no `null` keyword).
 - No CBGR protection — these are pure addresses.
 - **Mutable out-parameters on pointer aliases**: taking
   `&mut handle as *mut Handle` on a mutable local or parameter whose type is a
@@ -330,30 +330,45 @@ ffi Sodium {
     @ownership(borrow)
 }
 
-const KEY_BYTES:    Int = 32;
-const NONCE_BYTES:  Int = 24;
-const MAC_BYTES:    Int = 16;
+const KEY_BYTES:     Int = 32;
+const NONCE_BYTES:   Int = 24;
+const MAC_BYTES:     Int = 16;
+const MAX_MSG_BYTES: Int = 1024;
 
+// FFI byte buffers MUST cross C boundaries as packed `[Byte; N]` arrays
+// (or subslices `&[Byte]` / `&mut [Byte]` backed by packed byte storage),
+// never `List<Byte>.as_mut_ptr()`, because `List<Byte>` stores 8-byte
+// NaN-boxed slots rather than contiguous `uint8_t` bytes.
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(message.len() <= MAX_MSG_BYTES);
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0_u8; NONCE_BYTES];
     unsafe {
         Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
-    out.resize(message.len() + MAC_BYTES, 0);
+    let out_len = message.len() + MAC_BYTES;
+    let mut out_buf: [Byte; MAX_MSG_BYTES + MAC_BYTES] = [0_u8; MAX_MSG_BYTES + MAC_BYTES];
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
-            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            (&mut out_buf[0..out_len]).as_mut_ptr(), message.as_ptr(), message.len(),
             (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
-    let mut framed = List.from(nonce);
-    framed.extend(out.into_iter());
+    let mut framed: List<Byte> = List.with_capacity(NONCE_BYTES + out_len);
+    let mut i = 0;
+    while i < NONCE_BYTES {
+        framed.push(nonce[i]);
+        i = i + 1;
+    }
+    let mut j = 0;
+    while j < out_len {
+        framed.push(out_buf[j]);
+        j = j + 1;
+    }
     framed
 }
 ```

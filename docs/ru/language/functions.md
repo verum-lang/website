@@ -4,7 +4,7 @@ title: Функции
 description: "Документация Verum: Функции."
 locale: "ru"
 canonicalId: "language/functions"
-canonicalSha256: "71f5af3ab4411e53"
+canonicalSha256: "62ce9219b1b6ccb0"
 slug: "/ru/docs/language/functions"
 ---
 
@@ -218,10 +218,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 Параметр-получатель использует специальные формы:
 
 ```verum
-fn method(&self) { ... }          // неизменяемое заимствование
-fn mutate(&mut self) { ... }      // изменяемое заимствование
-fn consume(self) { ... }          // по значению
-fn checked(&checked self) { ... } // доказанно-безопасное заимствование
+fn method(&self) { ... }               // неизменяемое заимствование
+fn mutate(&mut self) { ... }           // изменяемое заимствование
+fn consume(self) { ... }               // по значению
+fn read_checked(&checked self) { ... } // доказанно-безопасное заимствование
 ```
 
 

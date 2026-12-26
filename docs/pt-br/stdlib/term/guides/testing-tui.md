@@ -4,15 +4,15 @@ title: Testando aplicações TUI
 description: "Testes unitários para `update`, testes de snapshot para `view` e testes de integração com um terminal virtual."
 locale: "pt-br"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "a4d9d1a7eba5d18f"
+canonicalSha256: "61d550f39f88fbd9"
 slug: "/pt-br/docs/stdlib/term/guides/testing-tui"
-status: unverified
-status_detail: "Guia para testar modelos de core.term e snapshots de Buffer; as suítes de conformidade da Camada 3 e da Camada 6 permanecem não verificadas em INVENTORY.md."
+status: partial
+status_detail: "Guia para testar modelos de core.term e snapshots de Buffer; core-tests/term/app/command está stable e core-tests/term/app/accessibility está complete, enquanto as suítes de renderização da Camada 3 e de loop completo de app permanecem não verificadas em INVENTORY.md."
 ---
 
 # Testando aplicações TUI {#testing-tui-applications}
 
-Como a arquitetura Elm reifica todos os efeitos como valores `Command` e
+Como a arquitetura Elm reifica ações de runtime com efeitos colaterais como valores `Command` e
 `view` é uma função pura, aplicações TUI em Verum são excepcionalmente propícias a
 testes. Três camadas de testes cobrem toda a pilha:
 

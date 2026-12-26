@@ -19,7 +19,7 @@ status_defects:
     summary: "Асинхронне опитування введення-виведення через IoEngine.poll залишається частковим на різних платформах"
 locale: "uk"
 canonicalId: "stdlib/io"
-canonicalSha256: "6d957c8cb5fc2633"
+canonicalSha256: "7ff2d966db50edfa"
 slug: "/uk/docs/stdlib/io"
 ---
 
@@ -41,6 +41,33 @@ mount core.io.prelude.*;
 - **Функції:** `print`, `println`, `eprint`, `eprintln`, `read_to_string`, `read_line`, `exists`, `is_file`, `is_dir` та (на Linux, macOS і Windows) `read_dir`
 
 На парасольковому рівні `core.io` функція `core.io.copy` є допоміжною функцією копіювання потоків із `core.io.buffer` (використовуйте `core.io.fs.copy` для копіювання файлів), а `Cursor<T>` підключається з `core.io.buffer`.
+
+## Швидкий старт {#quick-start}
+
+```verum
+mount core.io.path.{Path, PathBuf};
+mount core.io.buffer.{BufferCursor, DEFAULT_BUF_CAPACITY};
+mount core.io.protocols.{IoErrorKind, StreamError, SeekFrom};
+
+fn main() {
+    let mut dir = PathBuf.from(&"/var/log");
+    dir.push(&Path.from_str(&"verum"));
+    dir.push(&Path.from_str(&"app.log"));
+    let path = dir.as_path();
+    assert_eq(path.file_name().unwrap(), "app.log");
+    assert_eq(path.extension().unwrap(), "log");
+
+    let mut cursor = BufferCursor.new([0x48_u8, 0x69_u8]);
+    assert_eq(cursor.position(), 0);
+    cursor.set_position(2);
+    assert_eq(cursor.position(), 2);
+
+    let err = StreamError.new(IoErrorKind.NotFound);
+    assert(err.kind() is IoErrorKind.NotFound);
+    let _seek = SeekFrom.Start(0);
+    assert_eq(DEFAULT_BUF_CAPACITY, 8192);
+}
+```
 
 ## Стан підмодулів {#submodule-status}
 
@@ -320,7 +347,7 @@ const O_TRUNC:  Int = 0x0400;
 const O_APPEND: Int = 0x0008;
 ```
 
-Біти модифікаторів (CREAT/EXCL/TRUNC/APPEND) є по одному встановленому біту й попарно не перетинаються — перевірено в `core-tests/io/file/property_test.vr::law_modifier_flags_pairwise_disjoint`.
+Біти модифікаторів (CREAT/EXCL/TRUNC/APPEND) є по одному встановленому біту й попарно не перетинаються — перевірено `law_modifier_flags_pairwise_disjoint` у `core-tests/io/file/property_test.vr`.
 
 ---
 

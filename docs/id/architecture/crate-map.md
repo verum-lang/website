@@ -4,7 +4,7 @@ title: "Peta Crate"
 description: "Dokumentasi Verum: Peta Crate."
 locale: "id"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "7711ae75592d62ee"
+canonicalSha256: "8614fb3271c51989"
 slug: "/id/docs/architecture/crate-map"
 ---
 
@@ -71,7 +71,7 @@ bukan tata letak direktori.
 | `verum_lsp`         | Implementasi Language Server Protocol (LSP 3.17): pelengkapan otomatis, diagnostik, hover, aksi kode, token semantik, validasi penyempurnaan, petunjuk kelengkapan, petunjuk CBGR, nilai sebaris, hierarki tipe, indeks ruang kerja, penguraian mode skrip. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Server Debug Adapter Protocol. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Host Studio, analisis proyek, operasi agen yang ditinjau, integrasi bukti sumber di luar proses, dan UI ruang kerja peramban. | `src/`, `ui/` |
-| `verum_cli`         | Antarmuka baris perintah (biner `verum`). Menampung setiap subperintah: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
+| `verum_cli`         | Antarmuka baris perintah (biner `verum`). Menampung setiap subperintah: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `analyze`, `audit`, `cache`, `cog-registry`, `doc`, `doctor`, `explain`, `init`, `llm-tactic`, `package` (`publish`/`search`), `proof-draft`, `proof-repair`, `proof-repl`, `stdlib`, `verify`, `watch`, … | `main.rs`, `commands/` |
 | `verum_integration_tests` | Rangkaian pengujian integrasi ujung-ke-ujung di seluruh ruang kerja. | `lib.rs` |
 | `verum_test_support` | Pembantu bersama tempat rangkaian pengujian dibangun, sehingga fixture dan harness pewaktuan ditulis sekali alih-alih per crate. | `lib.rs` |
 

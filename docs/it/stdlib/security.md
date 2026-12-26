@@ -3,9 +3,10 @@ sidebar_position: 2
 title: security
 description: "La libreria standard di sicurezza — primitive crittografiche, tag di classificazione a runtime, identità dei workload, segreti e regioni."
 status: partial
+status_detail: "Le primitive crittografiche (KDF, cifrari, AEAD, ECC, PQ, ZK), JWT, etichette di sicurezza, capability, segreti, regioni, SPIFFE e i moduli X.509/supply-chain dispongono di copertura partial e regression-only in core-tests/security/*."
 locale: "it"
 canonicalId: "stdlib/security"
-canonicalSha256: "a8db167dc67ec1bd"
+canonicalSha256: "104f45eda5d45161"
 slug: "/it/docs/stdlib/security"
 ---
 

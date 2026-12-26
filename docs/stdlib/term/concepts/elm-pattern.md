@@ -2,15 +2,16 @@
 sidebar_position: 2
 title: The Elm pattern
 description: Model / update / view / subscriptions in Verum, with full async integration.
-status: unverified
-status_detail: "Conceptual guide to core.term.app's Model / Command / Subscription architecture; Layer 6 conformance suites remain unverified in INVENTORY.md."
+status: partial
+status_detail: "Conceptual guide to core.term.app's Model / Command / Subscription architecture; core-tests/term/app/command is stable and core-tests/term/app/accessibility is complete, while the full event loop and prompts remain unverified in INVENTORY.md."
 ---
 
 # The Elm pattern in Verum
 
 Verum's TUI framework is built around The Elm Architecture (TEA): a pure
 state-transition function, a pure view function, and a reified description
-of the effects the runtime should perform. TEA is not just a stylistic
+of the side-effecting runtime actions (commands) the runtime should perform
+— distinct from Verum's compile-time computational properties. TEA is not just a stylistic
 choice — it is what lets the framework give you structured concurrency,
 deterministic tests, and safe cancellation for free.
 
@@ -82,7 +83,7 @@ hoisted to a detached task that observes the global `CancellationToken`.
 Invoked after the event loop exits and before the terminal is restored.
 Use it to flush state, log a final summary, etc.
 
-## Commands — out-going effects
+## Commands — outgoing runtime actions {#commands-out-going-effects}
 
 ```verum
 public type Command<Msg> is

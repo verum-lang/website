@@ -19,7 +19,7 @@ status_defects:
     summary: "Medir el tiempo transcurrido durante una suspensión (sleep) no es fiable bajo el intérprete. Lea el reloj directamente en ambos extremos en su lugar."
 locale: "es"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "c0ed3ea13ff58b06"
+canonicalSha256: "ea4f787d96622cda"
 slug: "/es/docs/stdlib/runtime"
 ---
 
@@ -58,7 +58,7 @@ proporcionando las primitivas subyacentes de hilos del SO y grupos de trabajador
 | `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — reexportaciones de ranuras locales por hilo |
 | `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — un par de categoría de mayúsculas/minúsculas Unicode clasificado incorrectamente |
 | `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — el tiempo transcurrido medido durante una suspensión no es fiable bajo el intérprete |
-| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — las escrituras paralelas en una misma ranura de contexto no son coherentes |
+| `runtime.ctx_bridge` | `partial` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — las pruebas activas en intérprete y nativo pasan; las escrituras paralelas en una misma ranura de contexto siguen bajo seguimiento |
 | `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — envío y unión funcionan; `ThreadPool` acepta retrollamadas `fn(Int) -> Int` / `fn(Int)` |
 | `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — acotado a `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; los hilos nativos en macOS admiten creación/unión/desvinculación mientras que el intérprete rechaza la creación de hilos nativos |
 | `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — configuración de perfil (`RuntimeConfig`, `IoOp`); dos rutas de visualización incompletas |

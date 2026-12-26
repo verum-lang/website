@@ -4,7 +4,7 @@ title: Sécurité
 description: Construire des programmes Verum sûrs — et les points de vigilance.
 locale: "fr"
 canonicalId: "guides/security"
-canonicalSha256: "432391b2a3dc8a4f"
+canonicalSha256: "5c70bb8f32515d46"
 slug: "/fr/docs/guides/security"
 ---
 
@@ -45,8 +45,9 @@ par primitive et est mise à jour à mesure que les défauts sont résolus.
 | Lecture de mémoire non initialisée | `MaybeUninit<T>` + vérification d'échappement |
 | Confusion de types | Types nominaux ; conversions explicites |
 | Compétitions de données (data races) | `Send` / `Sync` imposent la sûreté des threads à la compilation |
-| Injection SQL/HTML/shell | Littéraux étiquetés (`sql#`, `html#`, `sh#`) à échappement automatique |
-| Incohérence de désérialisation | `@derive(Deserialize)` typé avec raffinements |
+| Injection de commande shell | `sh#"..."` échappe automatiquement les arguments interpolés ; `Command.new(...).arg(...)` évite l'analyse shell |
+| Injection SQL / HTML | API de requêtes paramétrées (`core.database`) et encodeurs HTML explicites (seuls `json#` et `sh#` effectuent des vérifications à l'analyse syntaxique sur le pipeline CLI par défaut) |
+| Incohérence de désérialisation | Implémentations explicites de `Deserialize` combinées à des types de raffinement |
 | Entrée utilisateur non validée | Les types de raffinement imposent la validation aux frontières |
 
 ## Ce qui exige encore de la discipline {#what-still-requires-discipline}
@@ -76,13 +77,35 @@ par primitive et est mise à jour à mesure que les défauts sont résolus.
 
 ### Entrées {#inputs}
 
-- Toutes les entrées externes analysées via un `Deserialize` typé avec des types de
-  raffinement ou, pour des formes arbitraires, `Data` + validation explicite.
-- Expressions rationnelles sous forme étiquetée (`rx#"..."`) — vérifiées à la compilation.
-- SQL sous forme étiquetée (`sql#"..."`) — protégé contre les injections.
-- Commandes shell via `Command.new(...).arg(...)` — jamais de concaténation
+- Toutes les entrées externes analysées via des implémentations explicites de `Deserialize`
+  avec des types de raffinement ou, pour des formes JSON arbitraires, `Data` + validation explicite.
+- Validez explicitement les expressions rationnelles via `core.text.regex` (le pipeline CLI
+  par défaut n'exécute pas automatiquement la validation `rx#`).
+- Utilisez des requêtes paramétrées via `core.database` plutôt que d'interpoler du texte
+  non fiable dans des chaînes SQL.
+- Exécutez les commandes shell via `Command.new(...).arg(...)` ou des littéraux étiquetés
+  `sh#"..."` (qui échappent automatiquement les valeurs interpolées) — jamais de concaténation
   de chaînes.
-- Sortie HTML via `html#"""..."""` — échappement par défaut.
+- Échappez explicitement le texte non fiable avant le rendu HTML.
+
+### Exemple de vérifications à temps constant et d'effacement de secrets {#constant-time-and-zeroize-example}
+
+```verum
+mount core.subtle.constant_time.constant_time_eq;
+mount core.subtle.zeroize.secure_zero;
+
+fn verify_mac(expected: &[Byte], candidate: &[Byte]) -> Bool {
+    constant_time_eq(expected, candidate)
+}
+
+fn main() {
+    let mut key_material: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    let probe: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    assert(verify_mac(&key_material[..], &probe[..]));
+    secure_zero(&mut key_material[..]);
+    assert_eq(key_material[0], 0_u8);
+}
+```
 
 ### Authentification / autorisation {#authentication-authorisation}
 

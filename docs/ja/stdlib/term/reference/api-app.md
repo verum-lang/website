@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "API リファレンス — アプリフレームワーク"
 description: "Model、Command、Subscription、run、run_async、対話型プロンプト、および OSC 133 アクセシビリティマーカー。"
-status: unverified
-status_detail: "Model、Command、Subscription、run、run_async、プロンプト、および OSC 133 アクセシビリティヘルパーは core.term.app に実装されています。core-tests/term/app/prompt は現在 INVENTORY.md 上で unverified です。"
+status: partial
+status_detail: "インタプリタ環境下で core-tests/term/app/accessibility は complete、core-tests/term/app/command は stable です。INVENTORY.md において core-tests/term/app/prompt と完全なイベントループは unverified のままとなっています。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "78e4803247645bc4"
+canonicalSha256: "d46a46870f1f4ab3"
 slug: "/ja/docs/stdlib/term/reference/api-app"
 ---
 

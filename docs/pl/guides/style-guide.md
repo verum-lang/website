@@ -4,7 +4,7 @@ title: Przewodnik stylu
 description: Nazewnictwo, formatowanie, importy, idiomy — konwencje stosowane w bibliotece standardowej.
 locale: "pl"
 canonicalId: "guides/style-guide"
-canonicalSha256: "63d809d8d859de5d"
+canonicalSha256: "dd9ca5ee77cad33e"
 slug: "/pl/docs/guides/style-guide"
 ---
 
@@ -204,8 +204,10 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 - Zarezerwuj `core.base.Error` (uniwersalny błąd tekstowy) dla szybkich skryptów
   oraz najgłębszej warstwy opakowującej.
-- Dodawaj implementacje wyświetlania i protokołu błędów przez
-  `@derive(Debug, Display, Error)`, aby łańcuchy błędów renderowały się poprawnie.
+- Implementuj `Display` (oraz `Debug`, gdy jest to przydatne) jawnie dla własnych
+  typów błędów, aby łańcuchy błędów renderowały się czytelnie, i używaj
+  `@derive(Clone, Eq)` do równości strukturalnej i klonowania (unikaj
+  `@derive(Debug, Display, Error)` na zwykłej ścieżce źródłowej, co emituje `W0507`).
 
 ## Konwencje typów uściślających {#refinement-conventions}
 

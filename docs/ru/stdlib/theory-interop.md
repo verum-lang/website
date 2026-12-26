@@ -3,9 +3,10 @@ sidebar_position: 3
 title: "Взаимодействие теорий (theory interop)"
 description: "Реестр теорий, трансляция расширением Кана, аудит согласованности спуска, протокол обмена JSON-RPC, координаты MSFS, замыкание конгруэнтности Ньивенхёйса–Оливераса и межфреймворковые мосты Мориты."
 status: partial
+status_detail: "core-tests/theory_interop/bridges имеет статус complete в интерпретаторе; coord и coord_ordinal содержат наборы тестов со статусом unverified, а core/protocol/congruence_closure ожидают отдельных наборов тестов."
 locale: "ru"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "9cfcb4b82efccaea"
+canonicalSha256: "989964aa629c4c97"
 slug: "/ru/docs/stdlib/theory-interop"
 ---
 
@@ -465,7 +466,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Шесть методов JSON-RPC и типизированные парсеры параметров — нет набора `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Замыкание конгруэнтности по таблице сигнатур — нет набора `core-tests/` |
 | `coord.vr` | **unverified** | Ординальная алгебра, координаты MSFS и вердикты — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) и [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) покрывает `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` и `registered_morita_pairs()`; `htt_to_owl2` точна на разрешимом фрагменте DL с 31 параметризованным свидетелями обратным маркером, сопоставленным 1-к-1 с `owl2_to_htt` |
+| `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) покрывает `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` и `registered_morita_pairs()`; `htt_to_owl2` точна на разрешимом фрагменте DL с 31 параметризованным свидетелями обратным маркером, сопоставленным 1-к-1 с `owl2_to_htt` |
 
 ## См. также {#see-also}
 

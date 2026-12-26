@@ -4,7 +4,7 @@ title: "ランタイムティアとプロファイル"
 description: "実行モード（インタープリタ vs AOT）、CBGR 安全性ティア、および標準ライブラリを分類する 6 つのランタイムプロファイル — 各軸で実装済みの事項を明記。"
 locale: "ja"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "3a6db56e33902c4a"
+canonicalSha256: "fb15b98b6b60910a"
 slug: "/ja/docs/architecture/runtime-tiers"
 ---
 
@@ -131,7 +131,7 @@ CBGR 解析はエスケープ、ライフタイム、エイリアシング、お
 
 :::caution{title="ランタイムプロファイルの選択について"}
 
-**既知の制限事項:** 標準ライブラリは `@cfg(runtime = "...")` 属性でモジュールに注釈を付けていますが、`verum_cli` はプロファイルセレクタを公開していません。`TargetConfig::matches` は `target_os`、`target_arch`、`target_family`、`target_pointer_width`、`target_endian`、`target_env`、`target_vendor`、および `feature` を評価し、その他のすべてのキーは `CompilerOptions::with_cfg_custom` 経由でのみ設定される `custom` マップへ委譲します。`verum_cli` には `--cfg` フラグが存在せず、`verum.toml` の `[build]` にも `runtime` フィールドはありません（そのフィールドは `target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic`、および `subsystem` です）。
+**既知の制限事項:** 標準ライブラリは `@cfg(runtime = "...")` 属性でモジュールに注釈を付けていますが、`verum_cli` はプロファイルセレクタを公開していません。`TargetConfig::matches` は `target_os`、`target_arch`、`target_family`、`target_pointer_width`、`target_endian`、`target_env`、`target_vendor`、および `feature` を評価し、その他のすべてのキーは `CompilerOptions::with_cfg_custom` 経由でのみ設定される `custom` マップへ委譲します。`verum_cli` には `--cfg` フラグが存在せず、`Verum.toml` の `[build]` にも `runtime` フィールドはありません（そのフィールドは `target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic`、`windows_subsystem`、および `strict_codegen` です）。
 
 標準ライブラリのプリコンパイル時、`verum_compiler::module_utils` 内の `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` が属性値に基づいてこれら 2 つのプロファイルタグを持つファイルを除外し、残りの 4 つのプロファイルはアーカイブにコンパイルされたまま残ります。
 :::

@@ -4,10 +4,10 @@ title: TODO-App
 description: "Eingabe, Liste, Tastaturnavigation, asynchrone Persistenz — eine vollständige TODO-App."
 locale: "de"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "5dc68c48530e1f25"
+canonicalSha256: "d0e9b4d24faa5dec"
 slug: "/de/docs/stdlib/term/examples/todo-app"
 status: unverified
-status_detail: "Praxisbeispiel, das Widgets aus core.term und asynchrone Befehle kombiniert; die Konformitätssuiten für Layer 5 und Layer 6 sind in INVENTORY.md weiterhin unverifiziert."
+status_detail: "Praxisbeispiel, das Widgets aus core.term und asynchrone Befehle kombiniert; core-tests/term/app/command ist stable, während die Layer-5-Widget- und Layer-6-Event-Loop-Suiten in INVENTORY.md weiterhin unverified sind."
 ---
 
 # TODO-App {#todo-app}

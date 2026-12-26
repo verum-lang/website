@@ -4,7 +4,7 @@ title: Glosarium
 description: "Dokumentasi Verum: Glosarium."
 locale: "id"
 canonicalId: "reference/glossary"
-canonicalSha256: "1e9cf5bf9c7f6469"
+canonicalSha256: "7acf579ff3ccd10f"
 slug: "/id/docs/reference/glossary"
 ---
 
@@ -97,7 +97,10 @@ referensi. Lihat **[Tingkat runtime](/id/docs/architecture/runtime-tiers)**.
 **FatRef** — Referensi 32-byte untuk tipe tanpa ukuran tetap (irisan,
 `dyn`).
 
-**FFI** — *Foreign Function Interface*. Blok `extern "C"`; hanya C ABI.
+**FFI** — *Foreign Function Interface*. Blok `ffi Name { ... }` yang membawa
+kontrak dan deklarasi `@extern(...)` yang mendukung konvensi pemanggilan
+`"C"`, `"stdcall"`, `"fastcall"`, `"sysv64"`, `"system"`, `"interrupt"`, dan
+`"naked"`. Lihat **[Bahasa → FFI](/id/docs/language/ffi)**.
 
 ## G {#g}
 

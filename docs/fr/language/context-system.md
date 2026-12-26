@@ -4,7 +4,7 @@ title: "Système de contextes"
 description: "Documentation de Verum : Système de contextes."
 locale: "fr"
 canonicalId: "language/context-system"
-canonicalSha256: "c5aa409ab416952c"
+canonicalSha256: "b5a78921a7fcae60"
 slug: "/fr/docs/language/context-system"
 ---
 
@@ -138,7 +138,7 @@ Vous pouvez les combiner. Un contexte `Database` peut être fourni dynamiquement
 
 ```verum
 fn f_req() using [A, B, C] { /* ... */ }           // contextes requis
-fn f_neg() using [A, !IO] { /* ... */ }            // A requis, IO interdit
+fn f_neg() using [A, !Network] { /* ... */ }       // A requis, Network interdit
 fn f_cfg() using [A if cfg.debug] { /* ... */ }    // conditionnel
 fn f_tr()  using [A.readonly()] { /* ... */ }      // capacité transformée
 fn f_als() using [A as primary] { /* ... */ }      // aliasé
@@ -175,13 +175,17 @@ C'est une **erreur**, et la compilation échoue. `[context] unresolved_policy` d
 L'exclusion désigne également un vrai contexte : `using [!Databse]` produit `error<E605>: undefined context`, et non une opération sans effet silencieuse, afin qu'une faute de frappe ne puisse pas être prise pour une garantie.
 :::
 
-C'est ainsi que Verum encode le code « pur » :
+Les contextes négatifs excluent des contextes d'exécution déclarés (comme `Network` ou `Database`) ; ils ne constituent **pas** un substitut à la pureté à la compilation. Marquez les fonctions sans effets de bord avec `pure fn` (une propriété de calcul à la compilation), et utilisez les groupes de contextes négatifs pour interdire des dépendances d'exécution injectées spécifiques :
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+using NoExternalIO = [!Network, !Database];
 
-fn sum(xs: &List<Int>) -> Int using Pure {
+pure fn sum(xs: &List<Int>) -> Int {
     xs.iter().sum()
+}
+
+fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
+    f"total={sum(xs)}"
 }
 ```
 

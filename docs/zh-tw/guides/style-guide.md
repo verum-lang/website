@@ -4,7 +4,7 @@ title: 風格指南
 description: 命名、格式化、匯入、慣用法——標準程式庫所遵循的慣例。
 locale: "zh-tw"
 canonicalId: "guides/style-guide"
-canonicalSha256: "63d809d8d859de5d"
+canonicalSha256: "dd9ca5ee77cad33e"
 slug: "/zh-tw/docs/guides/style-guide"
 ---
 
@@ -185,7 +185,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
   ```
 
 - 僅將 `core.base.Error`（基於文字的萬用錯誤型別）保留給快速指令碼與最內層的包裝層使用。
-- 透過 `@derive(Debug, Display, Error)` 附加顯示與錯誤協定的實作，使錯誤鏈能正確呈現。
+- 為您的錯誤型別顯式實作 `Display`（並在有幫助時實作 `Debug`），使錯誤鏈能清晰呈現，並使用 `@derive(Clone, Eq)` 處理結構相等與複製（避免在一般原始碼路徑上使用 `@derive(Debug, Display, Error)`，該用法會發出 `W0507`）。
 
 ## 精化型別慣例 {#refinement-conventions}
 

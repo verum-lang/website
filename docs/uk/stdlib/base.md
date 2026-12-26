@@ -3,9 +3,10 @@ sidebar_position: 1
 title: base
 description: "Прелюдія Verum — Maybe, Result, Iterator, протоколи операторів, panic, env, комірки."
 status: partial
+status_detail: "Набори тестів відповідності в інтерпретаторі проходять для підмодулів core.base (при цьому base/env та base/coercion позначені як complete, а базові типи як partial в INVENTORY.md); паритет із нативним AOT та залишкові крайові випадки ітераторів/даних/відображення відстежуються окремо за підмодулями."
 locale: "uk"
 canonicalId: "stdlib/base"
-canonicalSha256: "cf3fd74f5a934442"
+canonicalSha256: "9985c703f909208d"
 slug: "/uk/docs/stdlib/base"
 ---
 

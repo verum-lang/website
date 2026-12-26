@@ -1,5 +1,5 @@
 ---
-title: "`nursery` ile yapılandırılmış eşzamanlılık"
+title: "nursery ile yapılandırılmış eşzamanlılık"
 description: "Alt görevleri gruplayın, bir bloğun sonunda birleştirin ve türlü bir hatayı kurtarın."
 locale: "tr"
 canonicalId: "cookbook/nursery"

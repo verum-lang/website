@@ -4,7 +4,7 @@ title: 函数
 description: "Verum 文档：函数。"
 locale: "zh"
 canonicalId: "language/functions"
-canonicalSha256: "71f5af3ab4411e53"
+canonicalSha256: "62ce9219b1b6ccb0"
 slug: "/zh/docs/language/functions"
 ---
 
@@ -106,10 +106,10 @@ fn process((head, tail): &(Item, List<Item>)) { ... }
 接收者参数使用专门的形式：
 
 ```verum
-fn method(&self) { ... }          // 不可变借用
-fn mutate(&mut self) { ... }      // 可变借用
-fn consume(self) { ... }          // 按值传递
-fn checked(&checked self) { ... } // 已证明安全的借用
+fn method(&self) { ... }               // 不可变借用
+fn mutate(&mut self) { ... }           // 可变借用
+fn consume(self) { ... }               // 按值传递
+fn read_checked(&checked self) { ... } // 已证明安全的借用
 ```
 
 在安全的同步函数中，具名 `&T` 或 `&mut T` 参数上的 `@noescape` 会将借用限制在本次调用之内。实现可以读取被引用对象，并通过可变引用修改它。将该借用返回、存入存活的对象中，或将其捕获到返回的闭包里，都会导致生命周期错误。已经存储在被引用对象内部的引用在被复制时保留其自身的生命周期。

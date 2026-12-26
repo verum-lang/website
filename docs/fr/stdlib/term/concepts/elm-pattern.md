@@ -4,17 +4,18 @@ title: Le motif Elm
 description: "Modèle / mise à jour / vue / abonnements en Verum, avec intégration asynchrone complète."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "53a9e2a5f7ed3e0a"
+canonicalSha256: "2ca7c0be08c31d84"
 slug: "/fr/docs/stdlib/term/concepts/elm-pattern"
-status: unverified
-status_detail: "Guide conceptuel de l'architecture Model / Command / Subscription de core.term.app ; les suites de conformité Layer 6 restent non vérifiées dans INVENTORY.md."
+status: partial
+status_detail: "Guide conceptuel de l'architecture Model / Command / Subscription de core.term.app ; core-tests/term/app/command est stable et core-tests/term/app/accessibility est complete, tandis que la boucle d'événements complète et les invites restent non vérifiées dans INVENTORY.md."
 ---
 
 # Le motif Elm en Verum {#the-elm-pattern-in-verum}
 
 Le framework TUI de Verum est construit autour de The Elm Architecture (TEA) : une fonction
 de transition d'état pure, une fonction de vue pure et une description réifiée
-des effets que le moteur d'exécution doit accomplir. TEA n'est pas un simple choix
+des actions d'exécution à effets de bord (commandes) que le moteur d'exécution doit accomplir
+— distinctes des propriétés de calcul à la compilation de Verum. TEA n'est pas un simple choix
 stylistique — c'est ce qui permet au framework de vous offrir une concurrence structurée,
 des tests déterministes et une annulation sûre sans effort supplémentaire.
 
@@ -86,7 +87,7 @@ hissée vers une tâche détachée qui observe le `CancellationToken` global.
 Invoquée après la sortie de la boucle d'événements et avant la restauration du terminal.
 Utilisez-la pour vider les tampons d'état, journaliser un résumé final, etc.
 
-## Commandes — effets sortants {#commands-out-going-effects}
+## Commandes — actions d'exécution sortantes {#commands-out-going-effects}
 
 ```verum
 public type Command<Msg> is

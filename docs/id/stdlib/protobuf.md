@@ -1,10 +1,11 @@
 ---
 title: "core.protobuf — kodek format kawat Protocol Buffers"
 description: "Enkoder format kawat Protocol Buffers tingkat rendah dan dekoder ProtobufCursor streaming dengan primitif varint, ZigZag, lebar tetap, dan berbatas panjang."
-status: regression-only
+status: partial
+status_detail: "core-tests/protobuf/wire berstatus stable di bawah interpreter dan core-tests/protobuf/error memiliki cakupan regression-only; paritas AOT natif penuh tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "3850675744460df0"
+canonicalSha256: "b3155e8dbd519248"
 slug: "/id/docs/stdlib/protobuf"
 ---
 

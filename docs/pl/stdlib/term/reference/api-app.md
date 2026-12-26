@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: Dokumentacja API — framework aplikacji
 description: "Model, Command, Subscription, run, run_async, interaktywne monity oraz znaczniki dostępności OSC 133."
-status: unverified
-status_detail: "Model, Command, Subscription, run, run_async, monity oraz pomocniki dostępności OSC 133 są zaimplementowane w core.term.app; core-tests/term/app/prompt jest obecnie niezweryfikowany w INVENTORY.md."
+status: partial
+status_detail: "core-tests/term/app/accessibility ma status complete i core-tests/term/app/command ma status stable w interpreterze; core-tests/term/app/prompt oraz pełna pętla zdarzeń pozostają niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "78e4803247645bc4"
+canonicalSha256: "d46a46870f1f4ab3"
 slug: "/pl/docs/stdlib/term/reference/api-app"
 ---
 

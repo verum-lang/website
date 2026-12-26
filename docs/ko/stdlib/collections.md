@@ -3,9 +3,10 @@ sidebar_position: 2
 title: "컬렉션"
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — 모든 의미론적으로 정직한 컬렉션입니다."
 status: partial
+status_detail: "인터프리터 적합성 스위트는 List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache(complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList 및 ByteTrie를 포괄하며, BTree, TtlCache 및 AliasSampler는 regression-only 상태이고 Reservoir/Toposort/UnionFind는 INVENTORY.md에서 unverified 상태로 남아 있습니다."
 locale: "ko"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9bbceb8122e8edbc"
+canonicalSha256: "f0535257643e3c23"
 slug: "/ko/docs/stdlib/collections"
 ---
 
