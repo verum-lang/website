@@ -3,9 +3,10 @@ sidebar_position: 3
 title: "signal"
 description: "Streams assíncronos de sinais coalescentes, disposições de processo e guardas de sinal com escopo no Linux e no macOS."
 status: partial
+status_detail: "core-tests/signal possui cobertura parcial no interpretador sobre as variantes de Signal e os números de sinal POSIX; streams assíncronos de sinais e guardas de processo são exercitados na suíte de conformidade da linguagem."
 locale: "pt-br"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/pt-br/docs/stdlib/signal"
 ---
 

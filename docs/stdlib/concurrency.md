@@ -3,6 +3,7 @@ sidebar_position: 5
 title: concurrency
 description: π-calculus processes and session types — formal concurrency foundations.
 status: regression-only
+status_detail: "core-tests/concurrency/{process,session} carry regression-only interpreter coverage over pi-calculus terms, substitution, alpha-equivalence, session Protocol duality, and deadlock-freedom checks."
 ---
 
 # `core.concurrency` — Process algebra & session types

@@ -3,9 +3,10 @@ sidebar_position: 4
 title: control
 description: "限定継続 — shift / reset 項代数。"
 status: regression-only
+status_detail: "core-tests/control/continuation は CcTerm の構築、自由変数解析、変数捕獲を回避する代入、小ステップ簡約、正規化、および α 同値性に対するリグレッション専用のインタプリタカバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/control"
-canonicalSha256: "44dce2afcf020713"
+canonicalSha256: "801dc70ad2e96bd6"
 slug: "/ja/docs/stdlib/control"
 ---
 
@@ -28,6 +29,23 @@ slug: "/ja/docs/stdlib/control"
 | `continuation.vr` | `CcTerm`、`CcStep`、スマートコンストラクタ、`cc_is_value`、`cc_occurs_free`、`cc_substitute`、`cc_step`、`cc_normalise`、`cc_alpha_eq` |
 
 `core.control.continuation` はコンパイラの `verum_types::continuation_calculus` 解析コアのソースレベルミラーであり、項代数と実行可能な小ステップ簡約器の両方を純粋 Verum で提供します。
+
+## クイック例 {#quick-example}
+
+```verum
+mount core.control.continuation.{
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+};
+
+fn main() {
+    // 簡約: reset ((λx. x) "ok") -> "ok"
+    let id = cc_lam("x", cc_var("x"));
+    let term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(term, 16);
+    assert(steps >= 1);
+    assert(cc_alpha_eq(nf, cc_const("ok")));
+}
+```
 
 ## 項 {#terms}
 

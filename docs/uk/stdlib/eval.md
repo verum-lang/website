@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Тести відповідності в інтерпретаторі в core-tests/eval/cbpv охоплюють алгебру CbpvTerm, класифікацію родів, підстановку без захоплення змінних, малокрокову редукцію, бюджетовану нормалізацію та альфа-еквівалентність."
 locale: "uk"
 canonicalId: "stdlib/eval"
-canonicalSha256: "b3fd9e68ed364f71"
+canonicalSha256: "633ee8399bf57f8e"
 slug: "/uk/docs/stdlib/eval"
 ---
 
@@ -54,6 +54,26 @@ CBPV є оптимальним проміжним поданням, коли п�
 | Файл | Вміст |
 |---|---|
 | `cbpv.vr` | `CbpvKind`, `CbpvTerm`, `CbpvStep`, розумні конструктори, `cbpv_kind_of`, `cbpv_is_canonical`, `cbpv_occurs_free`, `cbpv_substitute`, `cbpv_step`, `cbpv_normalise`, `cbpv_alpha_eq` |
+
+## Короткий приклад {#quick-example}
+
+```verum
+mount core.eval.cbpv.{
+    CbpvKind, cbpv_force, cbpv_kind_of, cbpv_normalise,
+    cbpv_return, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
+};
+
+fn main() {
+    // force (thunk (return x)) редукується до return x
+    let probe = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
+    assert(cbpv_kind_of(probe) is CbpvKind.Computation);
+
+    let term = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
+    let (nf, steps) = cbpv_normalise(term, 16);
+    assert_eq(steps, 1);
+    assert(cbpv_alpha_eq(nf, cbpv_return(cbpv_var("x"))));
+}
+```
 
 ## Роди термів {#kinds}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uji kesesuaian interpreter mencakup core.context.{scope,error,provider,standard,mod} (dengan kasus provider dan mod terpilih terverifikasi dua-tingkat); komposisi lapisan diturunkan oleh kompilator dan diuji dalam rangkaian kesesuaian bahasa."
 locale: "id"
 canonicalId: "stdlib/context"
-canonicalSha256: "2875e3450e7cb6e0"
+canonicalSha256: "6f4465868e4a119b"
 slug: "/id/docs/stdlib/context"
 ---
 
@@ -47,6 +47,26 @@ pelaporan galat.
 Penyedia juga dapat ditolak jika kompilator tidak dapat memastikan masa
 hidup referensi yang disimpan setelah penulisan. Pertahankan pembacaan
 melalui `get_ref()` di dalam masa hidup nilai yang saat ini di-cache.
+
+## Contoh singkat {#quick-example}
+
+```verum
+mount core.context.scope.{Scope, ContextScope};
+mount core.context.error.ContextError;
+
+fn main() {
+    assert(Scope.Request.can_depend_on(Scope.Singleton));
+    assert(!Scope.Singleton.can_depend_on(Scope.Request));
+
+    let root = ContextScope.root();
+    assert_eq(root.current_depth(), 0);
+    let nested = root.enter();
+    assert_eq(nested.current_depth(), 1);
+
+    let err = ContextError.NotFound("Database");
+    assert(err is ContextError.NotFound(_));
+}
+```
 
 ## Dua tingkat DI {#two-levels-of-di}
 

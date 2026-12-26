@@ -3,9 +3,10 @@ sidebar_position: 4
 title: control
 description: "Обмежені продовження — алгебра термів shift / reset."
 status: regression-only
+status_detail: "core-tests/control/continuation має регресійне покриття в інтерпретаторі над конструюванням CcTerm, аналізом вільних змінних, підстановкою без захоплення змінних, малокроковою редукцією, нормалізацією та альфа-еквівалентністю."
 locale: "uk"
 canonicalId: "stdlib/control"
-canonicalSha256: "44dce2afcf020713"
+canonicalSha256: "801dc70ad2e96bd6"
 slug: "/uk/docs/stdlib/control"
 ---
 
@@ -28,6 +29,23 @@ slug: "/uk/docs/stdlib/control"
 | `continuation.vr` | `CcTerm`, `CcStep`, розумні конструктори, `cc_is_value`, `cc_occurs_free`, `cc_substitute`, `cc_step`, `cc_normalise`, `cc_alpha_eq` |
 
 `core.control.continuation` є відображенням рівня вихідного коду для аналітичного ядра компілятора `verum_types::continuation_calculus` і постачає як алгебру термів, так і виконуваний малокроковий редуктор на чистому Verum.
+
+## Короткий приклад {#quick-example}
+
+```verum
+mount core.control.continuation.{
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+};
+
+fn main() {
+    // Редукція: reset ((λx. x) "ok") -> "ok"
+    let id = cc_lam("x", cc_var("x"));
+    let term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(term, 16);
+    assert(steps >= 1);
+    assert(cc_alpha_eq(nf, cc_const("ok")));
+}
+```
 
 ## Терми {#terms}
 

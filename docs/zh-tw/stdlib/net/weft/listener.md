@@ -6,7 +6,7 @@ status: unverified
 status_detail: "接受迴圈、ConnectionRunner、PlainHttp1Runner、兩階段排空／關閉與 SO_REUSEPORT 綁定皆已實作於 core.net.weft.listener；完整的原生服務與關閉生命週期仍須另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/zh-tw/docs/stdlib/net/weft/listener"
 ---
 
@@ -15,6 +15,14 @@ slug: "/zh-tw/docs/stdlib/net/weft/listener"
 監聽器負責管理綁定（bind）／接受（accept）的生命週期。每條連線的行為可透過 `ConnectionRunner` 協定進行插拔替換，因此同一套接受迴圈就能驅動純文字 TCP（`Server<H>`）、TLS 終止（`TlsServer<H>`）以及 HTTP/2 明文升級（`Http2cRunner`）等變體，無需任何重複程式碼。
 
 原始碼：`core/net/weft/listener.vr`。
+
+## API 摘要 {#api-summary}
+
+| 符號 | 角色 | 關鍵行為 |
+|---|---|---|
+| `ListenerConfig` | 接受迴圈與排空組態 | `default()` 設定 10,000 最大連線數、30 秒排空寬限期、每 IP 100 條連線上限；建構器包含 `with_drain_grace_ms`、`with_reuseport`、`with_per_ip_max`。 |
+| `ConnectionRunner` | 可插拔的每連線協定 | `run(&self, stream, peer)` 驅動已接受的連線；當預算耗盡時，`refuse_overloaded(&self, stream)` 同步拒絕連線。 |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | 內建協定執行器 | 透過共用接受迴圈提供純文字 HTTP/1.1（過載時傳送 `503`）、TLS 終止 HTTP/1.1 與明文 HTTP/2 升級。 |
 
 :::caution{title="監聽器與關閉覆蓋率"}
 

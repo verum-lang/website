@@ -3,9 +3,10 @@ sidebar_position: 24
 title: search
 description: "Arka uçtan bağımsız tam metin ve fasetli arama protokolü (SearchIndex), türlü sorgu/filtre cebiri ve Meilisearch v1 REST bağdaştırıcısı."
 status: unverified
+status_detail: "SearchIndex protokolü, sorgu/filtre cebiri ve Meilisearch v1 REST bağdaştırıcısı core.search içinde uygulanmıştır; core-tests/search/types, INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/search"
-canonicalSha256: "55a1776e21841325"
+canonicalSha256: "b2dc2d968170ef5b"
 slug: "/tr/docs/stdlib/search"
 ---
 

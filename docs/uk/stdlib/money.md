@@ -2,11 +2,12 @@
 sidebar_position: 18
 title: "Money — грошове значення з урахуванням валюти"
 description: "Дескриптори валют ISO 4217 Currency і значення Money на основі BigDecimal із перевіркою валюти в арифметиці, явним округленням і поділом зі збереженням залишку."
-status: regression-only
+status: partial
+status_detail: "core-tests/money/currency має часткове покриття, а core-tests/money/money має регресійне покриття в інтерпретаторі над MoneyError; арифметика Money на основі BigDecimal залишається обмеженою станом text/numeric."
 slug: "/uk/docs/stdlib/money"
 locale: "uk"
 canonicalId: "stdlib/money"
-canonicalSha256: "7e957e88d24be264"
+canonicalSha256: "c233721af291003f"
 ---
 
 # `core.money` — грошові значення з урахуванням валюти {#core-money-currency-aware-monetary-values}

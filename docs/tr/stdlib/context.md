@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluğu core.context.{scope,error,provider,standard,mod} modüllerini kapsar (seçili provider ve mod durumları çift katmanlı olarak doğrulanmıştır); katman birleştirme derleyici tarafından indirgenir ve dil uyumluluk paketinde test edilir."
 locale: "tr"
 canonicalId: "stdlib/context"
-canonicalSha256: "2875e3450e7cb6e0"
+canonicalSha256: "6f4465868e4a119b"
 slug: "/tr/docs/stdlib/context"
 ---
 
@@ -46,6 +46,26 @@ bazı hata bildirme yollarını da içerir.
 Derleyici bir yazma işleminden sonra saklanan başvuruların yaşam süresini
 saptayamazsa bir sağlayıcı da reddedilebilir. `get_ref()` üzerinden yapılan
 okumaları geçerli önbelleklenmiş değerin yaşam süresi içinde tutun.
+
+## Hızlı örnek {#quick-example}
+
+```verum
+mount core.context.scope.{Scope, ContextScope};
+mount core.context.error.ContextError;
+
+fn main() {
+    assert(Scope.Request.can_depend_on(Scope.Singleton));
+    assert(!Scope.Singleton.can_depend_on(Scope.Request));
+
+    let root = ContextScope.root();
+    assert_eq(root.current_depth(), 0);
+    let nested = root.enter();
+    assert_eq(nested.current_depth(), 1);
+
+    let err = ContextError.NotFound("Database");
+    assert(err is ContextError.NotFound(_));
+}
+```
 
 ## İki düzeyde bağımlılık enjeksiyonu (DI) {#two-levels-of-di}
 

@@ -3,9 +3,10 @@ sidebar_position: 27
 title: "storage — 物件儲存"
 description: "與後端無關的物件儲存子系統 — ObjectStore 協定、中繼資料與請求選項、StorageError 分類體系，以及相容 S3 的 SigV4 用戶端。"
 status: regression-only
+status_detail: "core-tests/storage/types 在 StorageError 與 PresignMethod 上具備僅限迴歸的直譯器涵蓋率；S3 用戶端與 SigV4 簽署測試套件在 INVENTORY.md 中仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/storage"
-canonicalSha256: "7ce7560bff86643e"
+canonicalSha256: "5a33a2f079d375f6"
 slug: "/zh-tw/docs/stdlib/storage"
 ---
 

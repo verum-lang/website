@@ -2,10 +2,11 @@
 sidebar_position: 6
 title: logic
 description: "Lógica modal (Kripke), lógica linear e lógica de separação — a metateoria por trás de tipos de sessão, capacidades, modificadores afins e raciocínio sobre formato de heap."
-status: regression-only
+status: partial
+status_detail: "core-tests/logic/linear é estável sob o interpretador; core-tests/logic/kripke e core-tests/logic/separation permanecem não verificadas em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/logic"
-canonicalSha256: "0c0fa49923ba3883"
+canonicalSha256: "7c371bc5ba22d77f"
 slug: "/pt-br/docs/stdlib/logic"
 ---
 

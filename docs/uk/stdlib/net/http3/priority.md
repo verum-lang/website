@@ -6,7 +6,7 @@ description: "Типізовані значення H3Priority, розбір с�
 status: unverified
 status_detail: "Розбір пріоритетів RFC 9218, кодування та типи PRIORITY_UPDATE реалізовано в core.net.h3.priority; core-tests/net/h3/priority наразі неперевірено в INVENTORY.md."
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/uk/docs/stdlib/net/http3/priority"
 ---
 
@@ -31,6 +31,19 @@ RFC 9218 визначає міжверсійну схему пріоритетн
 - `p.beats(&other) -> Bool` визначає порядок переваги планувальника:
   перемагає менше значення терміновості; за рівної терміновості
   неінкрементальний потік (`false`) має перевагу над інкрементальним (`true`).
+
+### Короткий довідник API {#api-summary}
+
+| Символ | Сигнатура / Роль | Поведінка |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | Повертає типову терміновість RFC 9218 `3_u8`, `incremental = false`. |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | Обмежує терміновість понад `7_u8` (`MAX_URGENCY`) до `7_u8`. |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Методи доступу лише для читання до приватних полів пріоритету. |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Строга перевага планувальника (спершу менше `u`, потім неінкрементальний). |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Розбирає словник структурованих полів RFC 9218 (`u=0..7`, `i`, `i=?0/?1`). |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Кодує мінімальні канонічні байти значення заголовка `Priority`. |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Формує корисне навантаження `PRIORITY_UPDATE` для потоку запиту або ідентифікатора push. |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Декодує вбудоване `field_value` назад у `H3Priority`. |
 
 ## Заголовок `Priority` (§4) {#priority-header-4}
 

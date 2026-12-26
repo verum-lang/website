@@ -3,9 +3,10 @@ sidebar_position: 3
 title: signal
 description: "Aliran sinyal koalesen asinkron, disposisi proses, dan penjaga sinyal bercakupan di Linux dan macOS."
 status: partial
+status_detail: "core-tests/signal memiliki cakupan interpreter parsial atas varian Signal dan nomor sinyal POSIX; aliran sinyal asinkron dan penjaga proses diuji dalam rangkaian kesesuaian bahasa."
 locale: "id"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/id/docs/stdlib/signal"
 ---
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/eval/cbpv のインタープリタ適合性テストが CbpvTerm 代数、カインド分類、変数捕獲を回避する代入、小ステップ簡約、ステップ上限付きの正規化、および α同値性をカバーしています。"
 locale: "ja"
 canonicalId: "stdlib/eval"
-canonicalSha256: "b3fd9e68ed364f71"
+canonicalSha256: "633ee8399bf57f8e"
 slug: "/ja/docs/stdlib/eval"
 ---
 
@@ -40,6 +40,26 @@ CBPV は構文を**値（value）**と**計算（computation）**に分離しま
 | ファイル | 内容 |
 |---|---|
 | `cbpv.vr` | `CbpvKind`、`CbpvTerm`、`CbpvStep`、スマートコンストラクタ、`cbpv_kind_of`、`cbpv_is_canonical`、`cbpv_occurs_free`、`cbpv_substitute`、`cbpv_step`、`cbpv_normalise`、`cbpv_alpha_eq` |
+
+## クイック例 {#quick-example}
+
+```verum
+mount core.eval.cbpv.{
+    CbpvKind, cbpv_force, cbpv_kind_of, cbpv_normalise,
+    cbpv_return, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
+};
+
+fn main() {
+    // force (thunk (return x)) は return x に簡約される
+    let probe = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
+    assert(cbpv_kind_of(probe) is CbpvKind.Computation);
+
+    let term = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
+    let (nf, steps) = cbpv_normalise(term, 16);
+    assert_eq(steps, 1);
+    assert(cbpv_alpha_eq(nf, cbpv_return(cbpv_var("x"))));
+}
+```
 
 ## カインド {#kinds}
 

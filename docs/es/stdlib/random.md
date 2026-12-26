@@ -3,9 +3,10 @@ sidebar_position: 9
 title: random — seguro frente a determinista
 description: "Entropía criptográficamente segura del sistema operativo (core.random.secure) separada por ruta de importación de los PRNGs funcionales y con estado reproducibles y distribuciones de probabilidad (core.random.deterministic)."
 status: partial
+status_detail: "Las suites de PRNG determinista y distribuciones cuentan con cobertura parcial de intérprete en core-tests/math/random y las suites de random; la paridad de CSPRNG del SO entre plataformas sigue en seguimiento."
 locale: "es"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/es/docs/stdlib/random"
 ---
 

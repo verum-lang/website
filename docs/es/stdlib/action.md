@@ -2,11 +2,12 @@
 sidebar_position: 25
 title: "core.action — actuaciones Diakrisis del lado DC"
 description: "La mitad centrada en dependencias (DC) de la dualidad AC/OC: primitivas ε, articulaciones, actuaciones, canonización de gauge, mónadas de Kleisli, lúdica acotada y monitorización de coherencia."
-status: regression-only
+status: partial
+status_detail: "core-tests/action/gauge cuenta con cobertura parcial de VBC de código fuente y LLVM nativo; effects, primitives y articulation tienen suites de intérprete solo de regresión; las suites monad y coherence permanecen sin verificar."
 slug: "/es/docs/stdlib/action"
 locale: "es"
 canonicalId: "stdlib/action"
-canonicalSha256: "9f7c4883531e9ed9"
+canonicalSha256: "8d9bd4f29ebd676b"
 ---
 
 # `core.action` — las actuaciones Diakrisis del lado DC {#core-action-the-dc-side-diakrisis-enactments}

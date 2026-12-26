@@ -1,11 +1,11 @@
 ---
 title: encoding
 description: "Mã hóa và tuần tự hóa dữ liệu (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hex, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)"
-status: regression-only
+status: partial
 status_detail: "Varint đã ổn định; hex, base64, base32, json_pointer và cbor có độ bao phủ kiểm thử hồi quy; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem và der vẫn chưa được kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "4d90af22aab1eeee"
+canonicalSha256: "e01178f4c8db1846"
 slug: "/vi/docs/stdlib/encoding"
 ---
 

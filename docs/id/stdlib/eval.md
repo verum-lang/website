@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Pengujian kesesuaian interpreter dalam core-tests/eval/cbpv mencakup aljabar CbpvTerm, klasifikasi jenis (kind), substitusi penghindar-tangkapan, reduksi langkah-kecil, normalisasi beranggaran, dan ekuivalensi-alfa."
 locale: "id"
 canonicalId: "stdlib/eval"
-canonicalSha256: "b3fd9e68ed364f71"
+canonicalSha256: "633ee8399bf57f8e"
 slug: "/id/docs/stdlib/eval"
 ---
 
@@ -40,6 +40,26 @@ CBPV adalah representasi perantara pilihan saat menalar tentang kemalasan dan ke
 | Berkas | Isinya |
 |---|---|
 | `cbpv.vr` | `CbpvKind`, `CbpvTerm`, `CbpvStep`, konstruktor pintar, `cbpv_kind_of`, `cbpv_is_canonical`, `cbpv_occurs_free`, `cbpv_substitute`, `cbpv_step`, `cbpv_normalise`, `cbpv_alpha_eq` |
+
+## Contoh singkat {#quick-example}
+
+```verum
+mount core.eval.cbpv.{
+    CbpvKind, cbpv_force, cbpv_kind_of, cbpv_normalise,
+    cbpv_return, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
+};
+
+fn main() {
+    // force (thunk (return x)) tereduksi menjadi return x
+    let probe = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
+    assert(cbpv_kind_of(probe) is CbpvKind.Computation);
+
+    let term = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
+    let (nf, steps) = cbpv_normalise(term, 16);
+    assert_eq(steps, 1);
+    assert(cbpv_alpha_eq(nf, cbpv_return(cbpv_var("x"))));
+}
+```
 
 ## Jenis {#kinds}
 

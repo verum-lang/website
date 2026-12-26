@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Obsługa keep-alive HTTP/1.1, dekodowanie wejścia chunked, terminy faz oraz punkty zaczepienia anulowania są zaimplementowane w core.net.weft.connection; w INVENTORY.md nie ma osobnego wiersza zgodności dla tego podmodułu."
 locale: "pl"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "9e7da3568ca8b02a"
+canonicalSha256: "f72c83905934d27d"
 slug: "/pl/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,14 @@ pracę, gdy klient zamknie połączenie, nasłuch zacznie opróżnianie, upłyni
 termin lub zadziała token anulowania.
 
 Źródło: `core/net/weft/connection.vr`.
+
+## Podsumowanie API {#api-summary}
+
+| Symbol | Rola | Kluczowe zachowanie |
+|---|---|---|
+| `ConnectionConfig` | Limity i terminy dla połączenia | `default()` ustawia maks. 1 MiB żądania, 16 KiB bufora odczytu, włączone keep-alive, terminy 5 s na nagłówek / 30 s na ciało / 60 s bezczynności; `with_pool` i `with_arena_pool` włączają pulowane slaby/areny. |
+| `serve_http1<T, S>(...)` | Pętla potoku keep-alive HTTP/1.1 | W każdym obrocie sprawdza `CancellationToken` oraz flagę `draining` nasłuchu, egzekwuje terminy faz, zapisuje `x-weft-submitted-at` i wywołuje `Handler`. |
+| `ConnError` | Typowany ADT błędu połączenia | Rozróżnia `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), zniekształconą składnię przewodową (`400`) oraz błędy transportu I/O. |
 
 ## `ConnectionConfig` {#connectionconfig}
 

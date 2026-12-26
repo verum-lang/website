@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性は core.context.{scope,error,provider,standard,mod} をカバーしています（選択された provider および mod のケースはデュアルティア検証済み）。レイヤー合成はコンパイラによってローワリングされ、言語適合性スイートでテストされています。"
 locale: "ja"
 canonicalId: "stdlib/context"
-canonicalSha256: "2875e3450e7cb6e0"
+canonicalSha256: "6f4465868e4a119b"
 slug: "/ja/docs/stdlib/context"
 ---
 
@@ -32,6 +32,26 @@ slug: "/ja/docs/stdlib/context"
 コンテキストサポートは部分的（partial）です。スコープ付きコールバックは同期的に実行されます。コンパイラは、本体内のすべての呼び出しとクリーンアップがサスペンドせずに完了することを証明できない場合、コールバックを拒否することがあります。これには一部のエラー報告パスも含まれます。
 
 また、書き込み後の格納済み参照のライフタイムをコンパイラが確立できない場合、プロバイダが拒否されることがあります。`get_ref()` を通じた読み取りは、現在のキャッシュ値のライフタイム内に収めてください。
+
+## クイック例 {#quick-example}
+
+```verum
+mount core.context.scope.{Scope, ContextScope};
+mount core.context.error.ContextError;
+
+fn main() {
+    assert(Scope.Request.can_depend_on(Scope.Singleton));
+    assert(!Scope.Singleton.can_depend_on(Scope.Request));
+
+    let root = ContextScope.root();
+    assert_eq(root.current_depth(), 0);
+    let nested = root.enter();
+    assert_eq(nested.current_depth(), 1);
+
+    let err = ContextError.NotFound("Database");
+    assert(err is ContextError.NotFound(_));
+}
+```
 
 ## 2 つのレベルの DI {#two-levels-of-di}
 

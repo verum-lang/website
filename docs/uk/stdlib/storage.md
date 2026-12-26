@@ -3,10 +3,10 @@ sidebar_position: 27
 title: storage
 description: "Незалежна від бекенду підсистема об'єктного сховища — протокол ObjectStore, метадані та параметри запитів, таксономія StorageError і S3-сумісний клієнт SigV4."
 status: regression-only
-status_detail: "Модульні та регресійні тести інтерпретатора покривають типи та форматування помилок core.storage.types; підписання S3 SigV4 та клієнт S3 мають неверифіковані набори в інвентарі відповідності."
+status_detail: "core-tests/storage/types має регресійне покриття в інтерпретаторі над StorageError і PresignMethod; набори клієнта S3 та підписання SigV4 залишаються неперевіреними в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/storage"
-canonicalSha256: "7ce7560bff86643e"
+canonicalSha256: "5a33a2f079d375f6"
 slug: "/uk/docs/stdlib/storage"
 ---
 

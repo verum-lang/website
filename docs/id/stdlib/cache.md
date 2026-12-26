@@ -3,9 +3,10 @@ sidebar_position: 7
 title: cache
 description: "Subsistem caching agnostik-backend — protokol CacheBackend, model CacheValue dan CacheTtl, pembantu asinkron bertipe, dan RedisCacheAdapter di atas core.redis."
 status: regression-only
+status_detail: "core-tests/cache/types memiliki cakupan interpreter khusus regresi atas CacheValue, CacheTtl, dan CacheError; round-trip adaptor memori dan Redis masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/cache"
-canonicalSha256: "95544922af5a7715"
+canonicalSha256: "080679c941f996b3"
 slug: "/id/docs/stdlib/cache"
 ---
 

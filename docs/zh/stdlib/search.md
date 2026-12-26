@@ -3,9 +3,10 @@ sidebar_position: 24
 title: search
 description: "与后端无关的全文与分面搜索协议（SearchIndex）、类型化查询/过滤代数以及 Meilisearch v1 REST 适配器。"
 status: unverified
+status_detail: "SearchIndex 协议、查询/过滤代数与 Meilisearch v1 REST 适配器已在 core.search 中实现；core-tests/search/types 在 INVENTORY.md 中仍处于 unverified 状态。"
 locale: "zh"
 canonicalId: "stdlib/search"
-canonicalSha256: "55a1776e21841325"
+canonicalSha256: "b2dc2d968170ef5b"
 slug: "/zh/docs/stdlib/search"
 ---
 

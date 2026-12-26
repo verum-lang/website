@@ -6,7 +6,7 @@ status: unverified
 status_detail: "La boucle keep-alive HTTP/1.1, le décodage d'entrée en morceaux, les échéances et les crochets d'annulation sont implémentés dans core.net.weft.connection ; aucune ligne dédiée par sous-module n'existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "9e7da3568ca8b02a"
+canonicalSha256: "f72c83905934d27d"
 slug: "/fr/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,14 @@ lorsque le client ferme la connexion, que l'écouteur se vidange, qu'une
 échéance expire ou que le jeton d'annulation se déclenche.
 
 Source : `core/net/weft/connection.vr`.
+
+## Résumé de l’API {#api-summary}
+
+| Symbole | Rôle | Comportement clé |
+|---|---|---|
+| `ConnectionConfig` | Limites et échéances par connexion | `default()` fixe une requête max de 1 Mio, un tampon de lecture de 16 Kio, keep-alive activé, et des échéances de 5 s pour les en-têtes / 30 s pour le corps / 60 s d’inactivité ; `with_pool` et `with_arena_pool` activent l’utilisation de pools de tranches/arènes. |
+| `serve_http1<T, S>(...)` | Boucle de pipeline keep-alive HTTP/1.1 | Vérifie `CancellationToken` et le drapeau `draining` de l’écouteur à chaque tour, applique les échéances de phase, horodate `x-weft-submitted-at` et invoque le `Handler`. |
+| `ConnError` | TAD typé d’échec de connexion | Distingue `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), une syntaxe filaire mal formée (`400`) et les erreurs d’E/S de transport. |
 
 ## `ConnectionConfig` {#connectionconfig}
 

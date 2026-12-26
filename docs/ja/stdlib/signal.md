@@ -2,9 +2,10 @@
 title: signal
 description: "Linux および macOS における非同期合流シグナルストリーム、プロセスディスポジション、およびスコープ付きシグナルガード。"
 status: partial
+status_detail: "core-tests/signal は Signal バリアントおよび POSIX シグナル番号に対する部分的なインタプリタカバレッジを持ちます。非同期シグナルストリームおよびプロセスガードは言語適合性スイートでテストされています。"
 locale: "ja"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/ja/docs/stdlib/signal"
 ---
 

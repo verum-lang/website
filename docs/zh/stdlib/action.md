@@ -2,11 +2,12 @@
 sidebar_position: 25
 title: "core.action — DC 侧 Diakrisis 施行"
 description: "AC/OC 对偶中以依赖为中心（DC）的一半：ε-原语、阐述、施行、规范化（gauge canonicalisation）、Kleisli 单子、有界交互博弈逻辑与相干性监控。"
-status: regression-only
+status: partial
+status_detail: "core-tests/action/gauge 具备 partial 源码 VBC 与原生 LLVM 覆盖；effects、primitives 与 articulation 具备 regression-only 解释器测试套件；monad 与 coherence 测试套件仍为 unverified。"
 slug: "/zh/docs/stdlib/action"
 locale: "zh"
 canonicalId: "stdlib/action"
-canonicalSha256: "9f7c4883531e9ed9"
+canonicalSha256: "8d9bd4f29ebd676b"
 ---
 
 # `core.action` — DC 侧 Diakrisis 施行 {#core-action-the-dc-side-diakrisis-enactments}

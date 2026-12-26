@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "archive（文件归档打包）"
 description: "创建与校验 USTAR/GNU/PAX tar 归档（core.archive.tar），检查 ArchiveEntry 与 TarEntry 视图，强制执行有界严格读取，并与 core.compress 组合使用。"
 status: regression-only
+status_detail: "core-tests/archive/tar 针对 EntryType、USTAR typeflag 映射与 TarError 构造函数具备 regression-only 解释器覆盖；完整的归档流式往返测试仍需单独验证。"
 locale: "zh"
 canonicalId: "stdlib/archive"
-canonicalSha256: "2018f74ab25ebf51"
+canonicalSha256: "b816eea91fc4dd86"
 slug: "/zh/docs/stdlib/archive"
 ---
 

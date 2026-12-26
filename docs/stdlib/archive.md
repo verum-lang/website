@@ -3,6 +3,7 @@ sidebar_position: 5
 title: archive
 description: Create and validate USTAR/GNU/PAX tar archives (core.archive.tar), inspect ArchiveEntry and TarEntry views, enforce bounded strict reading, and compose with core.compress.
 status: regression-only
+status_detail: "core-tests/archive/tar carries regression-only interpreter coverage over EntryType, USTAR typeflag mapping, and TarError constructors; full archive streaming round-trips require separate validation."
 ---
 
 # `core.archive` — File-archive packaging

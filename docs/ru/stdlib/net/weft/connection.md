@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Механизмы keep-alive HTTP/1.1, декодирования входящего chunked-кодирования, дедлайнов и хуков отмены реализованы в core.net.weft.connection; отдельная строка соответствия для этого подмодуля в INVENTORY.md отсутствует."
 locale: "ru"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "9e7da3568ca8b02a"
+canonicalSha256: "f72c83905934d27d"
 slug: "/ru/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,14 @@ slug: "/ru/docs/stdlib/net/weft/connection"
 дедлайн или срабатывает токен отмены.
 
 Исходный код: `core/net/weft/connection.vr`.
+
+## Сводка API {#api-summary}
+
+| Символ | Роль | Ключевое поведение |
+|---|---|---|
+| `ConnectionConfig` | Посоединенные ограничения и дедлайны | `default()` задаёт макс. размер запроса 1 МиБ, буфер чтения 16 КиБ, включённый keep-alive, дедлайны 5 с на заголовок / 30 с на тело / 60 с на простой; `with_pool` и `with_arena_pool` включают пулы слэбов/арен. |
+| `serve_http1<T, S>(...)` | Конвейерный цикл keep-alive HTTP/1.1 | На каждой итерации проверяет `CancellationToken` и флаг `draining` слушателя, контролирует фазовые дедлайны, проставляет `x-weft-submitted-at` и вызывает `Handler`. |
+| `ConnError` | Типизированный АТД ошибок соединения | Различает `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), некорректный сетевой синтаксис (`400`) и ошибки транспортного ввода-вывода. |
 
 ## `ConnectionConfig` {#connectionconfig}
 

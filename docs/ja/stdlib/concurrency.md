@@ -3,9 +3,10 @@ sidebar_position: 5
 title: concurrency
 description: "π計算のプロセスとセッション型 — 形式並行性の基盤。"
 status: regression-only
+status_detail: "core-tests/concurrency/{process,session} は π 計算の項、代入、α 同値性、セッション Protocol 双対性、およびデッドロックフリー性検査に対するリグレッション専用のインタプリタカバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "cb3877b6d6c02a2c"
+canonicalSha256: "99c6dcdf2c67e23f"
 slug: "/ja/docs/stdlib/concurrency"
 ---
 

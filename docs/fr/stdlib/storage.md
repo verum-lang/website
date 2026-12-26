@@ -3,9 +3,10 @@ sidebar_position: 27
 title: storage
 description: "Sous-système de stockage d'objets indépendant du backend — protocole ObjectStore, métadonnées et options de requête, taxonomie StorageError et client SigV4 compatible S3."
 status: regression-only
+status_detail: "core-tests/storage/types dispose d'une couverture de régression dans l'interpréteur sur StorageError et PresignMethod ; les suites client S3 et signature SigV4 restent non vérifiées dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/storage"
-canonicalSha256: "7ce7560bff86643e"
+canonicalSha256: "5a33a2f079d375f6"
 slug: "/fr/docs/stdlib/storage"
 ---
 

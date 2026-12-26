@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: "Payung introspeksi runtime baca-saja — PanicReport, tampilan alokasi CBGR, ring audit kapabilitas, frame panggilan, dan cuplikan tugas asinkron."
 status: partial
+status_detail: "core-tests/diagnostics memiliki cakupan interpreter parsial atas PanicReport, komposisi Location, dan pemformatan konteks panik; pembangun runtime async TaskInfo dan MemHeaderView masih dalam pelacakan."
 locale: "id"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/id/docs/stdlib/diagnostics"
 ---
 

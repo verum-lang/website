@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation 및 푸시 프레임 코덱이 core.net.h3.{push, frame}에 구현되어 있습니다. core-tests/net/h3/push는 현재 INVENTORY.md에서 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "5a1a5147aad6b904"
+canonicalSha256: "53741e79823bc9e1"
 slug: "/ko/docs/stdlib/net/http3/server-push"
 ---
 
@@ -34,6 +34,18 @@ CANCEL_PUSH(id) -------->                           // 진행 중인 푸시 거�
 
 `core.net.h3.push`(`core.net.h3`에서 재내보내기)는 `PushEmitter`,
 `PushReservation`, `PushError`, 및 `PUSH_STREAM_TYPE` (`0x01_u8`)을 제공합니다.
+
+### API 요약 {#api-summary}
+
+| 심볼 | 시그니처 / 역할 | 동작 |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | 단방향 푸시 스트림 접두사 바이트(RFC 9114 §4.6). |
+| `PushEmitter.new()` | `() -> PushEmitter` | `grant(...)`가 호출될 때까지 푸시 예산이 없는 emitter를 생성합니다. |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | 포함 `MAX_PUSH_ID` 상한을 올립니다(기존 허가를 낮추지는 않음). |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | 예산 내에서 다음 푸시 ID를 할당하거나 `BudgetExhausted` / `ClientGoneAway`를 반환합니다. |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | 푸시 스트림을 열기 전에 `CANCEL_PUSH` 프레임을 추적합니다. |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | 향후 예약을 피어의 `GOAWAY` 푸시 ID 제한으로 제한합니다. |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | 예약된 푸시 ID를 읽거나 `H3Frame.PushPromiseFrame`으로 변환합니다. |
 
 - `PushEmitter.new()`는 클라이언트의 허가 없이 시작하며, 허가 전에 `reserve(headers)`를 호출하면 `PushError.BudgetExhausted { requested, limit }`을 반환합니다.
 - `grant(max_id)`는 포함 상한(inclusive ceiling)을 설정합니다(`grant(0_u64)`는 푸시 ID `0`을 허용함). 더 낮거나 중복된 허가가 들어오면 수신된 최고 한도를 유지합니다.

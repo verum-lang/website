@@ -3,9 +3,10 @@ sidebar_position: 22
 title: "redis（Redis 用戶端）"
 description: "位於 Ring 5 的多用途 Redis 用戶端 — RESP2/RESP3 編解碼器、具備流暢 RedisConfig 建構器的連線池化 TCP 用戶端、46 個具型別指令、Streams、Pub/Sub 發佈、MULTI/EXEC 交易與 Lua 指令碼。"
 status: regression-only
+status_detail: "core-tests/redis/protocol 在 RESP3 線路型別與 RespError 上具備僅限迴歸的直譯器涵蓋率；pubsub、stream、transaction 與即時 TCP 用戶端測試套件仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/zh-tw/docs/stdlib/redis"
 ---
 

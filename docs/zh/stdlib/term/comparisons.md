@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.term 架构的横向对比概览；逐子模块一致性状态记录于 core.term 参考页面。"
 locale: "zh"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "fa8e3a38f7949570"
+canonicalSha256: "cd4dcad59f4095b7"
 slug: "/zh/docs/stdlib/term/comparisons"
 ---
 
@@ -56,3 +56,26 @@ Verum 的 TUI 技术栈借鉴了成熟的终端框架，同时直接与 Verum �
 - **从 Ratatui 迁移。** 渲染层（`Buffer`、`Frame`、`Widget`）高度对应（`Cell`、`set_string`、`set_style`、`get_mut`），而第 6 层采用 TEA（`Model` / `update` / `view`）而非即时模式事件循环。
 - **从 Bubble Tea 迁移。** Elm 架构可直接一一映射：`tea.Cmd` ↔ `Command<Msg>`、`tea.Sub` ↔ `Subscription<Msg>`、`tea.Model.Update` ↔ `Model.update`、`tea.Model.View` ↔ `Model.view`。
 - **从 Textual 迁移。** 响应式属性变为 `update` 中的显式 `Msg` 状态转移；CSS 规则变为渲染期的 `Theme` + `Style`；定时器观察器变为来自 `core.term.app` 的自由函数订阅，例如 `interval(period, || Msg.Tick)`。
+
+### Verum 中的最小 TEA 模型 {#minimal-tea-model}
+
+```verum
+mount core.term.app.{Command, Model, none, quit};
+mount core.term.render.Frame;
+
+type CounterApp is { count: Int };
+type CounterMsg is Inc | Quit;
+
+implement Model for CounterApp {
+    type Msg = CounterMsg;
+
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.count = self.count + 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+
+    fn view(&self, _frame: &mut Frame) {}
+}
+```

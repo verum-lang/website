@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "封存"
 description: "建立與驗證 USTAR/GNU/PAX tar 封存檔（core.archive.tar）、檢視 ArchiveEntry 與 TarEntry 視圖、強制執行有界嚴格讀取，並與 core.compress 組合使用。"
 status: regression-only
+status_detail: "core-tests/archive/tar 在 EntryType、USTAR typeflag 對應與 TarError 建構子上具備僅限迴歸的直譯器涵蓋率；完整的封存串流來回測試仍需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/archive"
-canonicalSha256: "2018f74ab25ebf51"
+canonicalSha256: "b816eea91fc4dd86"
 slug: "/zh-tw/docs/stdlib/archive"
 ---
 

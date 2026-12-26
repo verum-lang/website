@@ -1,10 +1,11 @@
 ---
 title: "core.types — các nguyên thủy hệ thống kiểu nâng cao"
 description: "Kind đa hình, lý thuyết kiểu định lượng (QTT) và lý thuyết kiểu hai tầng (2LTT) — hệ từ vựng cấp nghiên cứu làm nền tảng cho tầng kiểm chứng và các thư viện higher-kinded."
-status: regression-only
+status: partial
+status_detail: "core-tests/types/poly_kinds đã hoàn thiện dưới trình thông dịch; core-tests/types/qtt và core-tests/types/two_level có độ bao phủ chỉ hồi quy trên các bề mặt dữ liệu QTT và 2LTT."
 locale: "vi"
 canonicalId: "stdlib/types"
-canonicalSha256: "fb7daf5388d3053b"
+canonicalSha256: "5c80ef187ffb5d93"
 slug: "/vi/docs/stdlib/types"
 ---
 

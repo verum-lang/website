@@ -3,9 +3,10 @@ sidebar_position: 3
 title: signal
 description: "Асинхронные коалесцирующие потоки сигналов, диспозиции процесса и стражи сигналов с областью действия в Linux и macOS."
 status: partial
+status_detail: "Набор core-tests/signal имеет частичное покрытие в интерпретаторе для вариантов Signal и номеров сигналов POSIX; асинхронные потоки сигналов и стражи процесса проверяются в наборе тестов соответствия языка."
 locale: "ru"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/ru/docs/stdlib/signal"
 ---
 

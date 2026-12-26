@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Accept-Schleife, ConnectionRunner, PlainHttp1Runner, zweiphasiges Drain/Shutdown und SO_REUSEPORT-Bindung sind in core.net.weft.listener implementiert; vollständiger nativer Betrieb und Shutdown-Lebenszyklus erfordern eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/de/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,14 @@ TLS-Terminierung (`TlsServer<H>`) und HTTP/2-Cleartext-Upgrade (`Http2cRunner`)
 ohne doppelten Code antreibt.
 
 Quelle: `core/net/weft/listener.vr`.
+
+## API-Übersicht {#api-summary}
+
+| Symbol | Rolle | Zentrale Eigenschaften |
+|---|---|---|
+| `ListenerConfig` | Accept-Schleifen- & Drain-Konfiguration | `default()` setzt max. 10.000 Verbindungen, 30 s Drain-Kulanzfrist, 100 pro IP; Builder `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
+| `ConnectionRunner` | Austauschbares Verbindungsprotokoll | `run(&self, stream, peer)` bedient angenommene Verbindungen; `refuse_overloaded(&self, stream)` weist Verbindungen synchron bei erschöpften Budgets ab. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Integrierte Protokoll-Runner | Einfaches HTTP/1.1 (sendet `503` bei Überlastung), TLS-terminierendes HTTP/1.1 und HTTP/2-Cleartext-Upgrade über die gemeinsame Accept-Schleife. |
 
 :::caution{title="Abdeckung von Listener und Herunterfahren"}
 

@@ -3,9 +3,10 @@ sidebar_position: 3
 title: "signal — 操作系统信号处理"
 description: "在 Linux 与 macOS 上提供异步合并信号流、进程信号处置以及作用域信号守卫。"
 status: partial
+status_detail: "core-tests/signal 针对 Signal 变体与 POSIX 信号编号具备 partial 解释器覆盖；异步信号流与进程守卫在语言一致性测试套件中有所验证。"
 locale: "zh"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/zh/docs/stdlib/signal"
 ---
 

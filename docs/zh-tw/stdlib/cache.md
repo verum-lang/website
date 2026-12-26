@@ -3,9 +3,10 @@ sidebar_position: 7
 title: "快取"
 description: "後端無關的快取子系統 — CacheBackend 協定、CacheValue 與 CacheTtl 模型、具型別非同步輔助函式，以及基於 core.redis 的 RedisCacheAdapter。"
 status: regression-only
+status_detail: "core-tests/cache/types 在 CacheValue、CacheTtl 與 CacheError 上具備僅限迴歸的直譯器涵蓋率；記憶體與 Redis 配接器來回測試仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/cache"
-canonicalSha256: "95544922af5a7715"
+canonicalSha256: "080679c941f996b3"
 slug: "/zh-tw/docs/stdlib/cache"
 ---
 

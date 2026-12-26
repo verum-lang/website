@@ -3,9 +3,10 @@ sidebar_position: 7
 title: "캐시 (cache)"
 description: "백엔드에 비종속적인 캐싱 하위 시스템 — CacheBackend 프로토콜, CacheValue 및 CacheTtl 모델, 타입 지정 비동기 헬퍼 및 core.redis 기반 RedisCacheAdapter를 다룹니다."
 status: regression-only
+status_detail: "core-tests/cache/types는 CacheValue, CacheTtl 및 CacheError에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, 메모리 및 Redis 어댑터 왕복 테스트는 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/cache"
-canonicalSha256: "95544922af5a7715"
+canonicalSha256: "080679c941f996b3"
 slug: "/ko/docs/stdlib/cache"
 ---
 

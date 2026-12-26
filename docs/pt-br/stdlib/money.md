@@ -2,11 +2,12 @@
 sidebar_position: 18
 title: "Money — valor monetário com reconhecimento de moeda"
 description: "Descritores de Currency ISO 4217 e valores Money apoiados em BigDecimal com aritmética verificada por moeda, arredondamento explícito e divisão que preserva o resto."
-status: regression-only
+status: partial
+status_detail: "core-tests/money/currency possui cobertura parcial e core-tests/money/money possui cobertura apenas de regressão no interpretador sobre MoneyError; a aritmética de Money apoiada em BigDecimal permanece condicionada a text/numeric."
 slug: "/pt-br/docs/stdlib/money"
 locale: "pt-br"
 canonicalId: "stdlib/money"
-canonicalSha256: "7e957e88d24be264"
+canonicalSha256: "c233721af291003f"
 ---
 
 # `core.money` — Valores monetários com reconhecimento de moeda {#core-money-currency-aware-monetary-values}

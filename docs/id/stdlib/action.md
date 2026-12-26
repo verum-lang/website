@@ -2,11 +2,12 @@
 sidebar_position: 25
 title: "core.action — enaktmen Diakrisis sisi-DC"
 description: "Paruh Berpusat-Dependensi (DC) dari dualitas AC/OC: primitif-ε, artikulasi, enaktmen, kanonikalisasi gauge, monad Kleisli, ludik terbatas, dan pemantauan koherensi."
-status: regression-only
+status: partial
+status_detail: "core-tests/action/gauge memiliki cakupan sumber-VBC dan LLVM natif secara parsial; effects, primitives, dan articulation memiliki rangkaian interpreter khusus regresi; rangkaian monad dan coherence masih berstatus unverified."
 slug: "/id/docs/stdlib/action"
 locale: "id"
 canonicalId: "stdlib/action"
-canonicalSha256: "9f7c4883531e9ed9"
+canonicalSha256: "8d9bd4f29ebd676b"
 ---
 
 # `core.action` — enaktmen Diakrisis sisi-DC {#core-action-the-dc-side-diakrisis-enactments}

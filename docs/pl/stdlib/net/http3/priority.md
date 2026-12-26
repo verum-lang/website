@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Parsowanie i kodowanie priorytetów RFC 9218 oraz typy PRIORITY_UPDATE są zaimplementowane w core.net.h3.priority; core-tests/net/h3/priority jest obecnie niezweryfikowany w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/pl/docs/stdlib/net/http3/priority"
 ---
 
@@ -25,6 +25,19 @@ ramek `PRIORITY_UPDATE`.
 - `H3Priority.new(urgency: UInt8, incremental: Bool)` przycina `urgency > 7_u8` do `7_u8` (`0_u8` oznacza najwyższą pilność; `7_u8` to ruch w tle).
 - `p.urgency() -> UInt8` oraz `p.is_incremental() -> Bool` odczytują pola prywatne.
 - `p.beats(&other) -> Bool` określa kolejność preferencji harmonogramu: wygrywa niższa pilność; przy równej pilności ruch nieprzyrostowy (`false`) wygrywa z przyrostowym (`true`).
+
+### Podsumowanie API {#api-summary}
+
+| Symbol | Sygnatura / Rola | Zachowanie |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | Zwraca domyślną pilność RFC 9218 `3_u8`, `incremental = false`. |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | Przycina pilność powyżej `7_u8` (`MAX_URGENCY`) w dół do `7_u8`. |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Metody dostępu tylko do odczytu dla prywatnych pól priorytetu. |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Ścisła preferencja harmonogramu (najpierw niższe `u`, potem ruch nieprzyrostowy). |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Parsuje słownik Structured Field RFC 9218 (`u=0..7`, `i`, `i=?0/?1`). |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Koduje minimalne kanoniczne bajty wartości nagłówka `Priority`. |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Buduje ładunek `PRIORITY_UPDATE` wskazujący strumień żądania lub identyfikator push. |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Dekoduje osadzone `field_value` z powrotem do `H3Priority`. |
 
 ## Nagłówek `Priority` (§4) {#priority-header-4}
 

@@ -3,9 +3,10 @@ sidebar_position: 22
 title: redis
 description: "Client Redis polyvalent à l’anneau 5 — codec RESP2/RESP3, client TCP en pool avec constructeurs fluides RedisConfig, 46 commandes typées, Streams, publication Pub/Sub, transactions MULTI/EXEC et scripts Lua."
 status: regression-only
+status_detail: "core-tests/redis/protocol dispose d'une couverture de régression dans l'interpréteur sur les types filaires RESP3 et RespError ; les suites pubsub, stream, transaction et client TCP réel restent non vérifiées."
 locale: "fr"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/fr/docs/stdlib/redis"
 ---
 

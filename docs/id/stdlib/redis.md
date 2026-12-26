@@ -3,9 +3,10 @@ sidebar_position: 22
 title: redis
 description: "Klien Redis serbaguna pada Cincin 5 — kodek RESP2/RESP3, pool klien TCP dengan pembangun fasih RedisConfig, 46 perintah bertipe, Streams, publikasi Pub/Sub, transaksi MULTI/EXEC, dan skrip Lua."
 status: regression-only
+status_detail: "core-tests/redis/protocol memiliki cakupan interpreter khusus regresi atas tipe wire RESP3 dan RespError; rangkaian pubsub, stream, transaction, dan klien TCP langsung masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/id/docs/stdlib/redis"
 ---
 

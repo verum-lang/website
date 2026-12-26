@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive, декодування вхідних чанків, дедлайни та перехоплення скасування реалізовані в core.net.weft.connection; у INVENTORY.md немає окремого рядка відповідності для цього підмодуля."
 locale: "uk"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "9e7da3568ca8b02a"
+canonicalSha256: "f72c83905934d27d"
 slug: "/uk/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,14 @@ slug: "/uk/docs/stdlib/net/weft/connection"
 токен скасування.
 
 Джерело: `core/net/weft/connection.vr`.
+
+## Короткий довідник API {#api-summary}
+
+| Символ | Роль | Ключова поведінка |
+|---|---|---|
+| `ConnectionConfig` | Обмеження та дедлайни з'єднання | `default()` встановлює макс. запит 1 МіБ, буфер читання 16 КіБ, увімкнений keep-alive, дедлайни 5 с на заголовки / 30 с на тіло / 60 с на простій; `with_pool` і `with_arena_pool` вмикають пуловані слаби/арени. |
+| `serve_http1<T, S>(...)` | Цикл конвеєра keep-alive HTTP/1.1 | Перевіряє `CancellationToken` і прапорець `draining` слухача на кожній ітерації, забезпечує дедлайни фаз, проставляє `x-weft-submitted-at` і викликає `Handler`. |
+| `ConnError` | Типізований АТД помилок з'єднання | Розрізняє `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), некоректний дротовий синтаксис (`400`) і транспортні помилки вводу-виведення. |
 
 ## `ConnectionConfig` {#connectionconfig}
 

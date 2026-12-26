@@ -2,9 +2,10 @@
 title: signal
 description: "Linux ve macOS üzerinde eşzamansız birleştirici sinyal akışları, süreç eğilimleri ve kapsamlı sinyal korumaları."
 status: partial
+status_detail: "core-tests/signal, Signal varyantları ve POSIX sinyal numaraları üzerinde kısmi yorumlayıcı kapsamına sahiptir; eşzamansız sinyal akışları ve süreç korumaları dil uyumluluk paketinde çalıştırılmaktadır."
 locale: "tr"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/tr/docs/stdlib/signal"
 ---
 

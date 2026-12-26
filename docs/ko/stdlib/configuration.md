@@ -3,9 +3,10 @@ sidebar_position: 11
 title: "구성 (configuration)"
 description: "형식 비의존적 구성 하위 시스템 — ConfigValue 허브, FormatRegistry, TOML 1.0 및 JSON 어댑터, 기능 검사 기반 형식 간 변환, ConfigError 분류 체계를 다룹니다."
 status: regression-only
+status_detail: "core-tests/configuration/error는 형식 ID와 ConfigError 라우팅에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, format, json, toml, registry 및 convert 스위트는 INVENTORY.md에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "db2c7ef5278a5ef8"
+canonicalSha256: "477e54ad2e9120f6"
 slug: "/ko/docs/stdlib/configuration"
 ---
 

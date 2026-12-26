@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: "Schreibgeschützte Laufzeit-Introspektions-Fassade — PanicReport, CBGR-Allokationsansichten, Capability-Audit-Ring, Aufruf-Frames und Async-Task-Snapshots."
 status: partial
+status_detail: "core-tests/diagnostics verfügt über partielle Interpreter-Abdeckung für PanicReport, Location-Komposition und Panic-Kontext-Formatierung; asynchrone TaskInfo- und MemHeaderView-Laufzeit-Builder bleiben nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/de/docs/stdlib/diagnostics"
 ---
 

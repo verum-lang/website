@@ -3,9 +3,10 @@ sidebar_position: 9
 title: "random — 보안 난수 vs 결정적 난수"
 description: "암호학적으로 안전한 OS 엔트로피(core.random.secure)를 재현 가능한 함수형 및 상태 유지 PRNG와 확률 분포(core.random.deterministic)로부터 마운트 경로로 분리합니다."
 status: partial
+status_detail: "결정적 PRNG 및 분포 스위트는 core-tests/math/random 및 random 스위트 전반에서 부분적인 인터프리터 커버리지를 갖추고 있으며, 플랫폼 간 OS CSPRNG 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/ko/docs/stdlib/random"
 ---
 

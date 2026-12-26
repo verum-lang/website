@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.term mimarisine karşılaştırmalı genel bakış; alt modül bazındaki uyumluluk core.term başvuru sayfalarında izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "fa8e3a38f7949570"
+canonicalSha256: "cd4dcad59f4095b7"
 slug: "/tr/docs/stdlib/term/comparisons"
 ---
 
@@ -58,3 +58,26 @@ yararlanır.
 - **Ratatui'den.** Çizim katmanı (`Buffer`, `Frame`, `Widget`) yakından eşlenir (`Cell`, `set_string`, `set_style`, `get_mut`); Katman 6 ise doğrudan bir olay döngüsü yerine TEA (`Model` / `update` / `view`) kullanır.
 - **Bubble Tea'den.** Elm mimarisi birebir eşlenir: `tea.Cmd` ↔ `Command<Msg>`, `tea.Sub` ↔ `Subscription<Msg>`, `tea.Model.Update` ↔ `Model.update`, `tea.Model.View` ↔ `Model.view`.
 - **Textual'dan.** Reaktif öznitelikler `update` içinde açık `Msg` geçişlerine dönüşür. CSS kuralları çizim zamanında `Theme` + `Style` olur. Zamanlayıcı izleyicileri `core.term.app` içindeki `interval(period, || Msg.Tick)` gibi serbest işlev aboneliklerine dönüşür.
+
+### Verum'da en küçük TEA modeli {#minimal-tea-model}
+
+```verum
+mount core.term.app.{Command, Model, none, quit};
+mount core.term.render.Frame;
+
+type CounterApp is { count: Int };
+type CounterMsg is Inc | Quit;
+
+implement Model for CounterApp {
+    type Msg = CounterMsg;
+
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.count = self.count + 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+
+    fn view(&self, _frame: &mut Frame) {}
+}
+```

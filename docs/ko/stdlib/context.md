@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성은 core.context.{scope,error,provider,standard,mod}를 포괄하며(선택된 provider 및 mod 사례는 이중 티어로 검증됨), 레이어 합성은 컴파일러에서 로어링되어 언어 적합성 스위트에서 테스트됩니다."
 locale: "ko"
 canonicalId: "stdlib/context"
-canonicalSha256: "2875e3450e7cb6e0"
+canonicalSha256: "6f4465868e4a119b"
 slug: "/ko/docs/stdlib/context"
 ---
 
@@ -32,6 +32,26 @@ slug: "/ko/docs/stdlib/context"
 컨텍스트 지원은 부분적(partial)입니다. 스코프가 지정된 콜백은 동기적으로 실행됩니다. 컴파일러는 콜백 본문 내의 모든 호출과 정리(cleanup) 작업이 일시 중단(suspending) 없이 완료됨을 입증할 수 없는 경우 해당 콜백을 거부할 수 있습니다. 여기에는 일부 오류 보고 경로도 포함됩니다.
 
 컴파일러가 쓰기(write) 이후 저장된 참조의 수명(lifetime)을 입증할 수 없는 경우 프로바이더 역시 거부될 수 있습니다. `get_ref()`를 통한 읽기는 현재 캐시된 값의 수명 내로 유지하시기 바랍니다.
+
+## 빠른 예제 {#quick-example}
+
+```verum
+mount core.context.scope.{Scope, ContextScope};
+mount core.context.error.ContextError;
+
+fn main() {
+    assert(Scope.Request.can_depend_on(Scope.Singleton));
+    assert(!Scope.Singleton.can_depend_on(Scope.Request));
+
+    let root = ContextScope.root();
+    assert_eq(root.current_depth(), 0);
+    let nested = root.enter();
+    assert_eq(nested.current_depth(), 1);
+
+    let err = ContextError.NotFound("Database");
+    assert(err is ContextError.NotFound(_));
+}
+```
 
 ## 두 가지 수준의 DI {#two-levels-of-di}
 

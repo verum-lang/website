@@ -3,9 +3,10 @@ sidebar_position: 11
 title: configuration
 description: "Biçimden bağımsız yapılandırma alt sistemi — ConfigValue merkezi, FormatRegistry, TOML 1.0 ve JSON bağdaştırıcıları, yetenek denetimli biçimler arası dönüştürme ve ConfigError taksonomisi."
 status: regression-only
+status_detail: "core-tests/configuration/error, biçim kimlikleri ve ConfigError yönlendirmesi üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; format, json, toml, registry ve convert paketleri INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "db2c7ef5278a5ef8"
+canonicalSha256: "477e54ad2e9120f6"
 slug: "/tr/docs/stdlib/configuration"
 ---
 

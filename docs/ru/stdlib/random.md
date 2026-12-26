@@ -3,9 +3,10 @@ sidebar_position: 9
 title: random — криптостойкая (secure) и детерминированная (deterministic) случайность
 description: "Криптографически стойкая системная энтропия (core.random.secure), отделённая по пути монтирования от воспроизводимых функциональных и императивных ГПСЧ и распределений вероятностей (core.random.deterministic)."
 status: partial
+status_detail: "Наборы тестов детерминированных ГПСЧ и распределений имеют частичное покрытие в интерпретаторе в core-tests/math/random и наборах random; паритет системного CSPRNG между платформами продолжает отслеживаться."
 locale: "ru"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/ru/docs/stdlib/random"
 ---
 

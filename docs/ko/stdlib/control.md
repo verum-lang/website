@@ -3,9 +3,10 @@ sidebar_position: 4
 title: "제어 흐름 (control)"
 description: "구획된 연속(delimited continuations) — shift / reset 항 대수."
 status: regression-only
+status_detail: "core-tests/control/continuation은 CcTerm 생성, 자유 변수 분석, 포획 회피 치환, 소단계 축약, 정규화 및 알파 동치에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/control"
-canonicalSha256: "44dce2afcf020713"
+canonicalSha256: "801dc70ad2e96bd6"
 slug: "/ko/docs/stdlib/control"
 ---
 
@@ -29,6 +30,23 @@ Verum 자체의 동시성 프리미티브인 `async fn`, 제너레이터 함수(
 | `continuation.vr` | `CcTerm`, `CcStep`, 스마트 생성자, `cc_is_value`, `cc_occurs_free`, `cc_substitute`, `cc_step`, `cc_normalise`, `cc_alpha_eq` |
 
 `core.control.continuation`은 컴파일러의 `verum_types::continuation_calculus` 분석 코어를 소스 수준에서 미러링한 것으로, 항 대수와 실행 가능한 소단계 축약기를 모두 순수 Verum으로 제공합니다.
+
+## 빠른 예제 {#quick-example}
+
+```verum
+mount core.control.continuation.{
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+};
+
+fn main() {
+    // 축약: reset ((λx. x) "ok") -> "ok"
+    let id = cc_lam("x", cc_var("x"));
+    let term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(term, 16);
+    assert(steps >= 1);
+    assert(cc_alpha_eq(nf, cc_const("ok")));
+}
+```
 
 ## 항 {#terms}
 

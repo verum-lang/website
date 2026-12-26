@@ -3,9 +3,10 @@ sidebar_position: 4
 title: architecture
 description: "Thư viện Hệ thống Kiểu Kiến trúc ATS-V — các nguyên thủy chuẩn tắc, hàm tạo thông minh, các kiểu đặc tả CVE, danh mục 46 phản mẫu (anti-pattern), MTAC, phản thực tế (counterfactual), liên hợp (adjunction), Yoneda, phép hợp thành, kho ngữ liệu (corpus), bản thể học năng lực và điều phối pha."
 status: regression-only
+status_detail: "core-tests/architecture/{phase,parse,composition,corpus} có độ bao phủ trình thông dịch chỉ hồi quy trên bề mặt dữ liệu ATS-V; các bộ kiểm thử adjunction, anti-pattern và MTAC còn lại chưa được xác minh."
 locale: "vi"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "d5456be468e133ba"
+canonicalSha256: "8655328c3ffd013e"
 slug: "/vi/docs/stdlib/architecture"
 ---
 

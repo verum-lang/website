@@ -2,11 +2,12 @@
 sidebar_position: 25
 title: "core.action — DC 端 Diakrisis 施行"
 description: "AC/OC 對偶中的依賴中心（Dependency-Centric）半部：ε-原語、闡述、施行、規範正準化、Kleisli 單子、有界互動證明（ludics）與一致性監控。"
-status: regression-only
+status: partial
+status_detail: "core-tests/action/gauge 具備部分來源 VBC 與原生 LLVM 涵蓋率；effects、primitives 與 articulation 具備僅限迴歸的直譯器測試套件；monad 與 coherence 測試套件仍為未驗證狀態。"
 slug: "/zh-tw/docs/stdlib/action"
 locale: "zh-tw"
 canonicalId: "stdlib/action"
-canonicalSha256: "9f7c4883531e9ed9"
+canonicalSha256: "8d9bd4f29ebd676b"
 ---
 
 # `core.action` — DC 端的 Diakrisis 施行 {#core-action-the-dc-side-diakrisis-enactments}

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "RFC 9218 優先度のパース、エンコード、および PRIORITY_UPDATE 型は core.net.h3.priority に実装されています。core-tests/net/h3/priority は現在 INVENTORY.md で未検証となっています。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/ja/docs/stdlib/net/http3/priority"
 ---
 
@@ -22,6 +22,19 @@ RFC 9218 は、非推奨となった HTTP/2 依存関係木を置き換えるバ
 - `H3Priority.new(urgency: UInt8, incremental: Bool)` は `urgency > 7_u8` を `7_u8` にクランプします（`0_u8` が最高緊急度、`7_u8` がバックグラウンドです）。
 - `p.urgency() -> UInt8` および `p.is_incremental() -> Bool` はプライベートフィールドを読み取ります。
 - `p.beats(&other) -> Bool` はスケジューラの優先順序を定義します：より低い緊急度が優先され、同じ緊急度の場合は非インクリメンタル（`false`）がインクリメンタル（`true`）より優先されます。
+
+### API サマリー {#api-summary}
+
+| シンボル | シグネチャ / 役割 | 振る舞い |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | RFC 9218 のデフォルト緊急度 `3_u8`、`incremental = false` を返します。 |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | `7_u8`（`MAX_URGENCY`）を超える緊急度を `7_u8` にクランプします。 |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | プライベートな優先度フィールドに対する読み取り専用アクセサです。 |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | 厳格なスケジューラ優先順序（より低い `u` が優先、同値なら非インクリメンタルが優先）です。 |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | RFC 9218 Structured Field ディクショリ（`u=0..7`、`i`、`i=?0/?1`）をパースします。 |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | 最小の正規 `Priority` ヘッダ値バイト列をエンコードします。 |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | リクエストストリームまたはプッシュ ID を対象とする `PRIORITY_UPDATE` ペイロードを構築します。 |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | 埋め込まれた `field_value` を `H3Priority` にデコードし直します。 |
 
 ## `Priority` ヘッダ (§4) {#priority-header-4}
 

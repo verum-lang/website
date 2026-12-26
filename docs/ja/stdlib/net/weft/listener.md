@@ -6,7 +6,7 @@ status: unverified
 status_detail: "accept ループ、ConnectionRunner、PlainHttp1Runner、2フェーズのドレイン／シャットダウン、および SO_REUSEPORT バインドが core.net.weft.listener に実装されています。完全なネイティブサービングおよびシャットダウンのライフサイクルには別途検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/ja/docs/stdlib/net/weft/listener"
 ---
 
@@ -15,6 +15,14 @@ slug: "/ja/docs/stdlib/net/weft/listener"
 リスナーはバインドおよび accept のライフサイクルを管理します。コネクションごとの振る舞いは `ConnectionRunner` プロトコルを通じて差し替え可能であるため、単一の accept ループによってプレーン TCP（`Server<H>`）、TLS 終端（`TlsServer<H>`）、および HTTP/2 クリアテキストアップグレード（`Http2cRunner`）の各バリアントをコード重複なく駆動できます。
 
 ソース: `core/net/weft/listener.vr`。
+
+## API サマリー {#api-summary}
+
+| シンボル | 役割 | 主な振る舞い |
+|---|---|---|
+| `ListenerConfig` | accept ループおよびドレイン設定 | `default()` は最大 10,000 接続、30 秒のドレイン猶予、IP あたり 100 接続の上限を設定し、ビルダー `with_drain_grace_ms`、`with_reuseport`、`with_per_ip_max` を備えます。 |
+| `ConnectionRunner` | 差し替え可能な接続単位プロトコル | `run(&self, stream, peer)` が accept された接続を駆動し、バジェット枯渇時には `refuse_overloaded(&self, stream)` が同期的に接続を拒否します。 |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | 組み込みプロトコルランナー | 共有 accept ループ上で動作する平文 HTTP/1.1（過負荷時は `503` を送信）、TLS 終端 HTTP/1.1、およびクリアテキスト HTTP/2 アップグレードです。 |
 
 :::caution{title="リスナーおよびシャットダウンのカバー範囲"}
 

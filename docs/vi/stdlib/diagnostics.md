@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: "Bao gói nội quan thời gian chạy chỉ đọc — PanicReport, khung nhìn cấp phát CBGR, vòng kiểm toán quyền năng, khung gọi hàm và ảnh chụp tác vụ bất đồng bộ."
 status: partial
+status_detail: "core-tests/diagnostics có độ bao phủ trình thông dịch một phần trên PanicReport, cấu thành Location và định dạng ngữ cảnh panic; các trình dựng runtime TaskInfo bất đồng bộ và MemHeaderView vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/vi/docs/stdlib/diagnostics"
 ---
 

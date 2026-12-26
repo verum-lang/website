@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: proof
 description: "Các gói mã mang chứng minh, phản chiếu tinh chỉnh, ảnh chụp hợp đồng tiền trạng thái, thư viện chiến thuật chuẩn và khai báo cầu nối nhân."
-status: regression-only
+status: partial
 status_detail: "core.proof.pcc ổn định dưới trình thông dịch; core.proof.reflection chưa được xác minh trong bảng kiểm kê tuân thủ; contracts_old, tactics và kernel_bridge chưa được kiểm toán. Các vật chứa chứng minh tại thời gian chạy lưu giữ tạo phẩm và tự thân chúng không thiết lập sự chấp nhận về mặt logic."
 locale: "vi"
 canonicalId: "stdlib/proof"
-canonicalSha256: "a0d3f4dbddee2efa"
+canonicalSha256: "b562f9fb74302b51"
 slug: "/vi/docs/stdlib/proof"
 ---
 

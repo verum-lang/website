@@ -6,7 +6,7 @@ status: unverified
 status_detail: "O laço de aceitação, ConnectionRunner, PlainHttp1Runner, drenagem/encerramento em duas fases e vinculação com SO_REUSEPORT estão implementados em core.net.weft.listener; o atendimento nativo completo e o ciclo de vida de encerramento exigem validação separada."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/pt-br/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,14 @@ com terminação TLS (`TlsServer<H>`) e de upgrade HTTP/2 em texto simples
 (`Http2cRunner`) sem código duplicado.
 
 Fonte: `core/net/weft/listener.vr`.
+
+## Resumo da API {#api-summary}
+
+| Símbolo | Papel | Comportamento principal |
+|---|---|---|
+| `ListenerConfig` | Configuração de laço de aceitação e drenagem | `default()` define máximo de 10.000 conexões, carência de drenagem de 30 s e limite de 100 por IP; construtores `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
+| `ConnectionRunner` | Protocolo conectável por conexão | `run(&self, stream, peer)` conduz conexões aceitas; `refuse_overloaded(&self, stream)` rejeita conexões sincronamente quando os orçamentos estão esgotados. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Executores de protocolo integrados | HTTP/1.1 em texto simples (envia `503` em sobrecarga), HTTP/1.1 com terminação TLS e upgrade HTTP/2 em texto simples sobre o laço de aceitação compartilhado. |
 
 :::caution{title="Cobertura de listener e encerramento"}
 

@@ -1,7 +1,7 @@
 ---
 title: encoding
 description: Data encoding and serialization (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hex, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)
-status: regression-only
+status: partial
 status_detail: "Varint is stable; hex, base64, base32, json_pointer, and cbor carry regression coverage; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem, and der remain unverified."
 ---
 

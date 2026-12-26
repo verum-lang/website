@@ -6,7 +6,7 @@ status: unverified
 status_detail: "接收循环、ConnectionRunner、PlainHttp1Runner、两阶段排空/关闭以及 SO_REUSEPORT 绑定已在 core.net.weft.listener 中实现；完整的原生服务与关闭生命周期仍需单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/zh/docs/stdlib/net/weft/listener"
 ---
 
@@ -15,6 +15,14 @@ slug: "/zh/docs/stdlib/net/weft/listener"
 监听器负责管理 bind / accept 生命周期。每个连接的行为都可以通过 `ConnectionRunner` 协议进行插拔，因此同一个接收循环无需任何重复代码即可驱动纯 TCP（`Server<H>`）、TLS 终结（`TlsServer<H>`）以及 HTTP/2 明文升级（`Http2cRunner`）变体。
 
 源码：`core/net/weft/listener.vr`。
+
+## API 摘要 {#api-summary}
+
+| 符号 | 职责 | 关键行为 |
+|---|---|---|
+| `ListenerConfig` | 接收循环与排空配置 | `default()` 设置 10,000 最大连接数、30 s 排空宽限期与单 IP 100 上限；提供构建器 `with_drain_grace_ms`、`with_reuseport`、`with_per_ip_max`。 |
+| `ConnectionRunner` | 可插拔的单连接协议 | `run(&self, stream, peer)` 驱动已接收的连接；`refuse_overloaded(&self, stream)` 在预算耗尽时同步拒绝连接。 |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | 内置协议运行器 | 在共享接收循环上运行的明文 HTTP/1.1（过载时发送 `503`）、TLS 终结 HTTP/1.1 与明文 HTTP/2 升级。 |
 
 :::caution{title="监听器与关闭覆盖范围"}
 

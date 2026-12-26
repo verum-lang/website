@@ -3,9 +3,10 @@ sidebar_position: 3
 title: signal
 description: "Asynchrone koaleszierende Signal-Streams, Prozessdispositionen und bereichsgebundene Signal-Guards unter Linux und macOS."
 status: partial
+status_detail: "core-tests/signal verfügt über partielle Interpreter-Abdeckung für Signal-Varianten und POSIX-Signalnummern; asynchrone Signal-Streams und Prozess-Guards werden in der Sprachkonformitätssuite geprüft."
 locale: "de"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/de/docs/stdlib/signal"
 ---
 

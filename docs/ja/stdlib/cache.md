@@ -3,9 +3,10 @@ sidebar_position: 7
 title: "cache（キャッシュ）"
 description: "バックエンド非依存のキャッシュサブシステム — CacheBackend プロトコル、CacheValue および CacheTtl モデル、型付き非同期ヘルパー、および core.redis 上の RedisCacheAdapter。"
 status: regression-only
+status_detail: "core-tests/cache/types は CacheValue、CacheTtl、および CacheError に対するリグレッション専用のインタプリタカバレッジを持ちます。メモリおよび Redis アダプタの往復処理は未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/cache"
-canonicalSha256: "95544922af5a7715"
+canonicalSha256: "080679c941f996b3"
 slug: "/ja/docs/stdlib/cache"
 ---
 

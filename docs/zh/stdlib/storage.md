@@ -3,9 +3,10 @@ sidebar_position: 27
 title: "storage（对象存储）"
 description: "后端无关的对象存储子系统 —— ObjectStore 协议、元数据与请求选项、StorageError 错误分类以及 S3 兼容 SigV4 客户端。"
 status: regression-only
+status_detail: "core-tests/storage/types 针对 StorageError 与 PresignMethod 具备 regression-only 解释器覆盖；S3 客户端与 SigV4 签名测试套件在 INVENTORY.md 中仍处于 unverified 状态。"
 locale: "zh"
 canonicalId: "stdlib/storage"
-canonicalSha256: "7ce7560bff86643e"
+canonicalSha256: "5a33a2f079d375f6"
 slug: "/zh/docs/stdlib/storage"
 ---
 

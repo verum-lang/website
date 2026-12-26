@@ -3,9 +3,10 @@ sidebar_position: 4
 title: "architecture"
 description: "Бібліотека архітектурної системи типів ATS-V — канонічні примітиви, розумні конструктори, типи специфікації CVE, каталог із 46 антипатернів, MTAC, контрфактуальний аналіз, спряження, Йонеда, композиція, корпус, онтологія спроможностей та оркестрація фази."
 status: regression-only
+status_detail: "core-tests/architecture/{phase,parse,composition,corpus} мають регресійне покриття в інтерпретаторі над поверхнею даних ATS-V; решта наборів для adjunction, антипатернів і MTAC залишаються неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "d5456be468e133ba"
+canonicalSha256: "8655328c3ffd013e"
 slug: "/uk/docs/stdlib/architecture"
 ---
 

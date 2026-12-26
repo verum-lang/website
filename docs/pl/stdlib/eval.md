@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Testy zgodności w interpreterze w core-tests/eval/cbpv obejmują algebrę CbpvTerm, klasyfikację rodzajów, podstawienie unikające przechwytywania zmiennych, redukcję małokrokową, normalizację z budżetem kroków oraz alfa-równoważność."
 locale: "pl"
 canonicalId: "stdlib/eval"
-canonicalSha256: "b3fd9e68ed364f71"
+canonicalSha256: "633ee8399bf57f8e"
 slug: "/pl/docs/stdlib/eval"
 ---
 
@@ -52,6 +52,26 @@ oraz sprawdzania separacji `Async` / `IO`.
 | Plik | Zawartość |
 |---|---|
 | `cbpv.vr` | `CbpvKind`, `CbpvTerm`, `CbpvStep`, inteligentne konstruktory, `cbpv_kind_of`, `cbpv_is_canonical`, `cbpv_occurs_free`, `cbpv_substitute`, `cbpv_step`, `cbpv_normalise`, `cbpv_alpha_eq` |
+
+## Szybki przykład {#quick-example}
+
+```verum
+mount core.eval.cbpv.{
+    CbpvKind, cbpv_force, cbpv_kind_of, cbpv_normalise,
+    cbpv_return, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
+};
+
+fn main() {
+    // force (thunk (return x)) redukuje się do return x
+    let probe = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
+    assert(cbpv_kind_of(probe) is CbpvKind.Computation);
+
+    let term = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
+    let (nf, steps) = cbpv_normalise(term, 16);
+    assert_eq(steps, 1);
+    assert(cbpv_alpha_eq(nf, cbpv_return(cbpv_var("x"))));
+}
+```
 
 ## Rodzaje {#kinds}
 

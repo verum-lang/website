@@ -3,9 +3,10 @@ sidebar_position: 10
 title: "id — định danh duy nhất"
 description: "Các trình sinh và trình phân tích định danh UUID (v4 và v7), ULID, NanoID và Snowflake 64-bit kèm hướng dẫn lựa chọn."
 status: partial
+status_detail: "Các bộ kiểm thử phân tích cú pháp, bố cục và trình sinh UUID, ULID, NanoID và Snowflake có độ bao phủ trình thông dịch một phần trên core-tests/base/{uuid,ulid,nanoid,snowflake}; các trường hợp biên về entropy hệ điều hành và điều phối đồng hồ vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/id"
-canonicalSha256: "88c73cdceff0e6f9"
+canonicalSha256: "7d496c8bcc1bf1b1"
 slug: "/vi/docs/stdlib/id"
 ---
 

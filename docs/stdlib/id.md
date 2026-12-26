@@ -3,6 +3,7 @@ sidebar_position: 10
 title: id — unique identifiers
 description: UUID (v4 and v7), ULID, NanoID, and 64-bit Snowflake identifier generators, parsers, and selection guidance.
 status: partial
+status_detail: "UUID, ULID, NanoID, and Snowflake parsing, layout, and generator suites carry partial interpreter coverage across core-tests/base/{uuid,ulid,nanoid,snowflake}; OS-entropy and clock-dispatch edges remain tracked."
 ---
 
 # `core.id` — Unique identifiers

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation и кодеки фреймов отправки реализованы в core.net.h3.{push, frame}; набор тестов core-tests/net/h3/push в INVENTORY.md отмечен как unverified."
 locale: "ru"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "5a1a5147aad6b904"
+canonicalSha256: "53741e79823bc9e1"
 slug: "/ru/docs/stdlib/net/http3/server-push"
 ---
 
@@ -34,6 +34,18 @@ CANCEL_PUSH(id) -------->                           // отклоняет ожи
 
 Модуль `core.net.h3.push` (реэкспортируемый из `core.net.h3`) предоставляет
 `PushEmitter`, `PushReservation`, `PushError` и `PUSH_STREAM_TYPE` (`0x01_u8`).
+
+### Сводка API {#api-summary}
+
+| Символ | Сигнатура / Роль | Поведение |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Байтовый префикс однонаправленного потока отправки (RFC 9114 §4.6). |
+| `PushEmitter.new()` | `() -> PushEmitter` | Создаёт эмиттер без бюджета отправки до вызова `grant(...)`. |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | Повышает включительный потолок `MAX_PUSH_ID` (никогда не снижает существующее разрешение). |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Выделяет следующий ID отправки в пределах бюджета или возвращает `BudgetExhausted` / `ClientGoneAway`. |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | Отслеживает кадры `CANCEL_PUSH` до открытия потоков отправки. |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | Ограничивает будущие резервирования пределом push-ID из `GOAWAY` пира. |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | Считывает зарезервированный ID отправки или преобразует в `H3Frame.PushPromiseFrame`. |
 
 - `PushEmitter.new()` начинает без разрешения клиента; вызов `reserve(headers)`
   до получения разрешения возвращает `PushError.BudgetExhausted { requested, limit }`.

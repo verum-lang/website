@@ -3,9 +3,10 @@ sidebar_position: 22
 title: redis
 description: "Máy khách Redis đa năng ở Vành 5 — bộ mã hóa/giải mã RESP2/RESP3, máy khách TCP dùng pool với trình dựng RedisConfig dạng chuỗi, 46 lệnh có định kiểu, Streams, xuất bản Pub/Sub, giao dịch MULTI/EXEC và kịch bản Lua."
 status: regression-only
+status_detail: "core-tests/redis/protocol có độ bao phủ trình thông dịch chỉ hồi quy trên các kiểu dây RESP3 và RespError; các bộ kiểm thử pubsub, stream, transaction và máy khách TCP trực tiếp vẫn chưa được xác minh."
 locale: "vi"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/vi/docs/stdlib/redis"
 ---
 

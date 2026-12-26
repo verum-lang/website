@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Keep-alive HTTP/1.1, decodifica dell'input chunked, scadenze e hook di cancellazione sono implementati in core.net.weft.connection; non esiste una riga di conformità dedicata per sottomodulo in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "9e7da3568ca8b02a"
+canonicalSha256: "f72c83905934d27d"
 slug: "/it/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,14 @@ chiude, il listener esegue il drenaggio, una scadenza trascorre oppure il token 
 viene attivato.
 
 Sorgente: `core/net/weft/connection.vr`.
+
+## Riepilogo API {#api-summary}
+
+| Simbolo | Ruolo | Comportamento chiave |
+|---|---|---|
+| `ConnectionConfig` | Limiti e scadenze per connessione | `default()` imposta dimensione massima richiesta 1 MiB, buffer di lettura 16 KiB, keep-alive attivo, scadenze 5 s intestazioni / 30 s corpo / 60 s inattività; `with_pool` e `with_arena_pool` abilitano slab/arena in pool. |
+| `serve_http1<T, S>(...)` | Ciclo della pipeline keep-alive HTTP/1.1 | Verifica `CancellationToken` e il flag `draining` del listener a ogni iterazione, applica le scadenze di fase, imposta `x-weft-submitted-at` e invoca l'`Handler`. |
+| `ConnError` | ADT tipizzato per errori di connessione | Distingue `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), sintassi wire malformata (`400`) ed errori di I/O del trasporto. |
 
 ## `ConnectionConfig` {#connectionconfig}
 

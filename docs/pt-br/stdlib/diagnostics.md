@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: "Guarda-chuva de introspecção em tempo de execução somente leitura — PanicReport, visões de alocação CBGR, anel de auditoria de capacidades, quadros de chamada e instantâneos de tarefas assíncronas."
 status: partial
+status_detail: "core-tests/diagnostics possui cobertura parcial no interpretador sobre PanicReport, composição de Location e formatação de contexto de pânico; os construtores em tempo de execução TaskInfo assíncrono e MemHeaderView permanecem acompanhados."
 locale: "pt-br"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/pt-br/docs/stdlib/diagnostics"
 ---
 

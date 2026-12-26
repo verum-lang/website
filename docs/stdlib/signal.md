@@ -3,6 +3,7 @@ sidebar_position: 3
 title: signal
 description: Asynchronous coalescing signal streams, process dispositions, and scoped signal guards on Linux and macOS.
 status: partial
+status_detail: "core-tests/signal carries partial interpreter coverage over Signal variants and POSIX signal numbers; async signal streams and process guards are exercised in the language conformance suite."
 ---
 
 # `core.signal` — OS Signal Handling

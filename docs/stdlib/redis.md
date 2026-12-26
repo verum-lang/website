@@ -3,6 +3,7 @@ sidebar_position: 22
 title: redis
 description: Multi-purpose Redis client at Ring 5 — RESP2/RESP3 codec, pooled TCP client with fluent RedisConfig builders, 46 typed commands, Streams, Pub/Sub publish, MULTI/EXEC transactions, and Lua scripting.
 status: regression-only
+status_detail: "core-tests/redis/protocol carries regression-only interpreter coverage over RESP3 wire types and RespError; pubsub, stream, transaction, and live TCP client suites remain unverified."
 ---
 
 # `core.redis` — Multi-purpose Redis client

@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: "Зонтичный модуль интроспекции времени выполнения (только чтение): PanicReport, представления аллокаций CBGR, кольцо аудита полномочий, кадры вызовов и снимки асинхронных задач."
 status: partial
+status_detail: "Набор core-tests/diagnostics имеет частичное покрытие в интерпретаторе для PanicReport, композиции Location и форматирования контекста паники; построители времени выполнения для асинхронных TaskInfo и MemHeaderView продолжают отслеживаться."
 locale: "ru"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/ru/docs/stdlib/diagnostics"
 ---
 

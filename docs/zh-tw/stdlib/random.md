@@ -3,9 +3,10 @@ sidebar_position: 9
 title: "random — 安全隨機與決定性隨機"
 description: "由掛載路徑區隔密碼學安全的作業系統熵（core.random.secure）與可重現的函式式／具狀態 PRNG 及機率分布（core.random.deterministic）。"
 status: partial
+status_detail: "決定性 PRNG 與機率分布測試套件在 core-tests/math/random 與 random 測試套件上具備部分直譯器涵蓋率；跨平台作業系統 CSPRNG 對等性仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/zh-tw/docs/stdlib/random"
 ---
 

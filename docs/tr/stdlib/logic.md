@@ -2,10 +2,11 @@
 sidebar_position: 6
 title: logic
 description: "Modal mantık (Kripke), doğrusal mantık ve ayrım mantığı — oturum türleri, yetenekler, afin niteleyiciler ve yığın-şekli akıl yürütmenin arkasındaki üstkuram."
-status: regression-only
+status: partial
+status_detail: "core-tests/logic/linear yorumlayıcı altında kararlıdır; core-tests/logic/kripke ve core-tests/logic/separation INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/logic"
-canonicalSha256: "0c0fa49923ba3883"
+canonicalSha256: "7c371bc5ba22d77f"
 slug: "/tr/docs/stdlib/logic"
 ---
 

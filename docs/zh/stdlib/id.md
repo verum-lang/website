@@ -3,9 +3,10 @@ sidebar_position: 10
 title: id — 唯一标识符
 description: "UUID（v4 与 v7）、ULID、NanoID 以及 64 位 Snowflake 标识符生成器、解析器与选型指南。"
 status: partial
+status_detail: "UUID、ULID、NanoID 与 Snowflake 的解析、布局及生成器测试套件在 core-tests/base/{uuid,ulid,nanoid,snowflake} 中具备 partial 解释器覆盖；操作系统熵源与时钟分派边界情况仍在持续跟进中。"
 locale: "zh"
 canonicalId: "stdlib/id"
-canonicalSha256: "88c73cdceff0e6f9"
+canonicalSha256: "7d496c8bcc1bf1b1"
 slug: "/zh/docs/stdlib/id"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: proof
 description: "Pakiety kodu przenoszącego dowody (PCC), refleksja typów uściślających, migawki stanu początkowego kontraktów, standardowa biblioteka taktyk oraz deklaracje pomostu jądra."
-status: regression-only
+status: partial
 status_detail: "core.proof.pcc jest stabilne w interpreterze; core.proof.reflection jest niezweryfikowane w inwentarzu zgodności; contracts_old, tactics i kernel_bridge nie przeszły audytu. Kontenery dowodowe czasu wykonania przechowują artefakty i same w sobie nie ustanawiają akceptacji logicznej."
 locale: "pl"
 canonicalId: "stdlib/proof"
-canonicalSha256: "a0d3f4dbddee2efa"
+canonicalSha256: "b562f9fb74302b51"
 slug: "/pl/docs/stdlib/proof"
 ---
 

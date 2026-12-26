@@ -3,9 +3,10 @@ sidebar_position: 22
 title: redis
 description: "Cliente Redis multipropósito en Ring 5 — códec RESP2/RESP3, cliente TCP con pool y constructores fluidos RedisConfig, 46 comandos tipados, Streams, publicación Pub/Sub, transacciones MULTI/EXEC y scripting Lua."
 status: regression-only
+status_detail: "core-tests/redis/protocol cuenta con cobertura de intérprete solo de regresión sobre tipos de cable RESP3 y RespError; las suites pubsub, stream, transaction y cliente TCP en vivo permanecen sin verificar."
 locale: "es"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/es/docs/stdlib/redis"
 ---
 

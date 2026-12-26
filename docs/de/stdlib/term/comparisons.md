@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vergleichender Überblick über die core.term-Architektur; die Konformität pro Submodul wird auf den Referenzseiten von core.term verfolgt."
 locale: "de"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "fa8e3a38f7949570"
+canonicalSha256: "cd4dcad59f4095b7"
 slug: "/de/docs/stdlib/term/comparisons"
 ---
 
@@ -58,3 +58,26 @@ das Protokollsystem.
 - **Von Ratatui.** Die Rendering-Schicht (`Buffer`, `Frame`, `Widget`) lässt sich direkt abbilden (`Cell`, `set_string`, `set_style`, `get_mut`), während Schicht 6 TEA (`Model` / `update` / `view`) statt einer Immediate-Ereignisschleife verwendet.
 - **Von Bubble Tea.** Die Elm-Architektur bildet sich 1:1 ab: `tea.Cmd` ↔ `Command<Msg>`, `tea.Sub` ↔ `Subscription<Msg>`, `tea.Model.Update` ↔ `Model.update`, `tea.Model.View` ↔ `Model.view`.
 - **Von Textual.** Reaktive Attribute werden zu expliziten `Msg`-Übergängen in `update`. CSS-Regeln werden zur Renderzeit zu `Theme` + `Style`. Timer-Watcher werden zu freien Subscription-Funktionen wie `interval(period, || Msg.Tick)` aus `core.term.app`.
+
+### Minimales TEA-Modell in Verum {#minimal-tea-model}
+
+```verum
+mount core.term.app.{Command, Model, none, quit};
+mount core.term.render.Frame;
+
+type CounterApp is { count: Int };
+type CounterMsg is Inc | Quit;
+
+implement Model for CounterApp {
+    type Msg = CounterMsg;
+
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.count = self.count + 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+
+    fn view(&self, _frame: &mut Frame) {}
+}
+```

@@ -2,7 +2,8 @@
 sidebar_position: 18
 title: "Money — currency-aware monetary value"
 description: "ISO 4217 Currency descriptors and BigDecimal-backed Money values with currency-checked arithmetic, explicit rounding, and remainder-preserving splitting."
-status: regression-only
+status: partial
+status_detail: "core-tests/money/currency carries partial coverage and core-tests/money/money carries regression-only interpreter coverage over MoneyError; BigDecimal-backed Money arithmetic remains gated on text/numeric."
 slug: /docs/stdlib/money
 ---
 

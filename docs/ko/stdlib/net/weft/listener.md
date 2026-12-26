@@ -6,7 +6,7 @@ status: unverified
 status_detail: "수락 루프, ConnectionRunner, PlainHttp1Runner, 2단계 드레인/종료 및 SO_REUSEPORT 바인딩은 core.net.weft.listener에 구현되어 있습니다. 완전한 네이티브 서빙 및 종료 수명 주기는 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/ko/docs/stdlib/net/weft/listener"
 ---
 
@@ -18,6 +18,14 @@ slug: "/ko/docs/stdlib/net/weft/listener"
 HTTP/2 평문 업그레이드(`Http2cRunner`) 변형을 모두 구동합니다.
 
 소스 파일: `core/net/weft/listener.vr`.
+
+## API 요약 {#api-summary}
+
+| 심볼 | 역할 | 주요 동작 |
+|---|---|---|
+| `ListenerConfig` | 수락 루프 및 드레인 구성 | `default()`는 최대 10,000개 연결, 30초 드레인 유예, IP당 100개 상한을 설정합니다. 빌더 `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`를 제공합니다. |
+| `ConnectionRunner` | 교체 가능한 연결별 프로토콜 | `run(&self, stream, peer)`는 수락된 연결을 구동하며, `refuse_overloaded(&self, stream)`은 예산 소진 시 연결을 동기적으로 거부합니다. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | 내장 프로토콜 러너 | 공유 수락 루프 위에서 동작하는 평문 HTTP/1.1(과부하 시 `503` 전송), TLS 종단 HTTP/1.1 및 평문 HTTP/2 업그레이드 러너입니다. |
 
 :::caution{title="리스너 및 종료 테스트 커버리지"}
 

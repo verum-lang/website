@@ -2,7 +2,8 @@
 sidebar_position: 25
 title: "core.action — DC-side Diakrisis enactments"
 description: "The Dependency-Centric half of the AC/OC duality: ε-primitives, articulations, enactments, gauge canonicalisation, Kleisli monads, bounded ludics, and coherence monitoring."
-status: regression-only
+status: partial
+status_detail: "core-tests/action/gauge carries partial source-VBC and native LLVM coverage; effects, primitives, and articulation carry regression-only interpreter suites; monad and coherence suites remain unverified."
 slug: /docs/stdlib/action
 ---
 

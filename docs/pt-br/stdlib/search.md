@@ -3,9 +3,10 @@ sidebar_position: 24
 title: search
 description: Protocolo de busca textual completa e facetada agnóstico de backend (SearchIndex), álgebra tipada de consulta/filtro e adaptador REST Meilisearch v1.
 status: unverified
+status_detail: "O protocolo SearchIndex, a álgebra de consulta/filtro e o adaptador REST Meilisearch v1 estão implementados em core.search; core-tests/search/types permanece não verificado em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/search"
-canonicalSha256: "55a1776e21841325"
+canonicalSha256: "b2dc2d968170ef5b"
 slug: "/pt-br/docs/stdlib/search"
 ---
 

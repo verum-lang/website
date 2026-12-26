@@ -3,9 +3,10 @@ sidebar_position: 27
 title: "스토리지 (storage)"
 description: "백엔드에 비종속적인 객체 스토리지 서브시스템 — ObjectStore 프로토콜, 메타데이터 및 요청 옵션, StorageError 분류 체계, 그리고 S3 호환 SigV4 클라이언트."
 status: regression-only
+status_detail: "core-tests/storage/types는 StorageError 및 PresignMethod에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, S3 클라이언트 및 SigV4 서명 스위트는 INVENTORY.md에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/storage"
-canonicalSha256: "7ce7560bff86643e"
+canonicalSha256: "5a33a2f079d375f6"
 slug: "/ko/docs/stdlib/storage"
 ---
 

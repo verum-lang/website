@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "증명 (proof)"
 description: "증명 수반 코드(Proof-Carrying Code) 번들, 정제 반영(refinement reflection), 사전 상태 계약 스냅샷, 표준 전술 라이브러리 및 커널 브리지 선언."
-status: regression-only
+status: partial
 status_detail: "core.proof.pcc는 인터프리터에서 안정적입니다. core.proof.reflection은 적합성 인벤토리에서 아직 미검증 상태이며, contracts_old, tactics, kernel_bridge는 감사 전(unaudited) 상태입니다. 런타임 증명 컨테이너는 아티팩트를 보관할 뿐 그 자체로 논리적 수용을 확립하지는 않습니다."
 locale: "ko"
 canonicalId: "stdlib/proof"
-canonicalSha256: "a0d3f4dbddee2efa"
+canonicalSha256: "b562f9fb74302b51"
 slug: "/ko/docs/stdlib/proof"
 ---
 

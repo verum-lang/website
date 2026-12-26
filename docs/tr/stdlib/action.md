@@ -2,11 +2,12 @@
 sidebar_position: 25
 title: "core.action — DC tarafı Diakrisis icraları"
 description: "AC/OC ikiliğinin Bağımlılık-Merkezli (DC) yarısı: ε-ilkelleri, eklemlemeler, icralar, ayar kanonikleştirmesi, Kleisli monadları, sınırlı ludics ve tutarlılık izleme."
-status: regression-only
+status: partial
+status_detail: "core-tests/action/gauge kısmi kaynak-VBC ve yerel LLVM kapsamına sahiptir; effects, primitives ve articulation yalnızca regresyon amaçlı yorumlayıcı paketleri taşır; monad ve coherence paketleri doğrulanmamış durumdadır."
 slug: "/tr/docs/stdlib/action"
 locale: "tr"
 canonicalId: "stdlib/action"
-canonicalSha256: "9f7c4883531e9ed9"
+canonicalSha256: "8d9bd4f29ebd676b"
 ---
 
 # `core.action` — DC tarafı Diakrisis icraları {#core-action-the-dc-side-diakrisis-enactments}

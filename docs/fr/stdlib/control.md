@@ -3,9 +3,10 @@ sidebar_position: 4
 title: control
 description: "Continuations délimitées — algèbre de termes shift / reset."
 status: regression-only
+status_detail: "core-tests/control/continuation dispose d'une couverture de régression dans l'interpréteur sur la construction de CcTerm, l'analyse des variables libres, la substitution évitant la capture, la réduction à petits pas, la normalisation et l'alpha-équivalence."
 locale: "fr"
 canonicalId: "stdlib/control"
-canonicalSha256: "44dce2afcf020713"
+canonicalSha256: "801dc70ad2e96bd6"
 slug: "/fr/docs/stdlib/control"
 ---
 
@@ -42,6 +43,23 @@ Utilisez ce module lorsque vous souhaitez :
 `core.control.continuation` est le miroir au niveau source du noyau d'analyse
 `verum_types::continuation_calculus` du compilateur, livrant à la fois
 l'algèbre de termes et un réducteur exécutable à petits pas en pur Verum.
+
+## Exemple rapide {#quick-example}
+
+```verum
+mount core.control.continuation.{
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+};
+
+fn main() {
+    // Réduire : reset ((λx. x) "ok") -> "ok"
+    let id = cc_lam("x", cc_var("x"));
+    let term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(term, 16);
+    assert(steps >= 1);
+    assert(cc_alpha_eq(nf, cc_const("ok")));
+}
+```
 
 ## Termes {#terms}
 

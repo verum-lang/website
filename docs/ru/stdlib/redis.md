@@ -3,9 +3,10 @@ sidebar_position: 22
 title: redis
 description: "Многоцелевой клиент Redis в Кольце 5 — кодек RESP2/RESP3, пулированный TCP-клиент с текучими строителями RedisConfig, 46 типизированных команд, Streams, публикация Pub/Sub, транзакции MULTI/EXEC и скрипты Lua."
 status: regression-only
+status_detail: "Набор core-tests/redis/protocol имеет регрессионное покрытие в интерпретаторе для сетевых типов RESP3 и RespError; наборы pubsub, stream, transaction и живого TCP-клиента остаются непроверенными."
 locale: "ru"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/ru/docs/stdlib/redis"
 ---
 

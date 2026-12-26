@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1-Keep-Alive, Chunked-Eingabedekodierung, Fristen und Abbruch-Hooks sind in core.net.weft.connection implementiert; in INVENTORY.md existiert keine eigene Konformitätszeile für dieses Untermodul."
 locale: "de"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "9e7da3568ca8b02a"
+canonicalSha256: "f72c83905934d27d"
 slug: "/de/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,14 @@ beendet sich, sobald der Client schließt, der Listener leerläuft (Drain), eine
 Frist abläuft oder das Cancellation-Token auslöst.
 
 Quelle: `core/net/weft/connection.vr`.
+
+## API-Übersicht {#api-summary}
+
+| Symbol | Rolle | Zentrale Eigenschaften |
+|---|---|---|
+| `ConnectionConfig` | Verbindungsbezogene Limits & Fristen | `default()` setzt 1 MiB max. Anfrage, 16 KiB Lesepuffer, Keep-Alive aktiv, 5 s Header- / 30 s Body- / 60 s Leerlauf-Frist; `with_pool` und `with_arena_pool` aktivieren gepoolte Slabs/Arenen. |
+| `serve_http1<T, S>(...)` | HTTP/1.1-Keep-Alive-Pipeline-Schleife | Prüft `CancellationToken` und das `draining`-Flag des Listeners in jedem Durchlauf, erzwingt Phasenfristen, setzt `x-weft-submitted-at` und ruft den `Handler` auf. |
+| `ConnError` | Typisierter Verbindungsfehler-ADT | Unterscheidet `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), fehlerhafte Wire-Syntax (`400`) sowie Transport-I/O-Fehler. |
 
 ## `ConnectionConfig` {#connectionconfig}
 

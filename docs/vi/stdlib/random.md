@@ -3,9 +3,10 @@ sidebar_position: 9
 title: "random — an toàn so với tất định"
 description: "Entropy hệ điều hành an toàn mật mã (core.random.secure) được tách biệt theo đường dẫn mount khỏi các bộ sinh số giả ngẫu nhiên có thể tái lập và các phân phối xác suất (core.random.deterministic)."
 status: partial
+status_detail: "Các bộ kiểm thử PRNG tất định và phân phối có độ bao phủ trình thông dịch một phần trên core-tests/math/random và các bộ kiểm thử random; tính tương đương của CSPRNG hệ điều hành qua các nền tảng vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/vi/docs/stdlib/random"
 ---
 

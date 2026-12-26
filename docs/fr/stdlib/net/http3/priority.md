@@ -6,7 +6,7 @@ status: unverified
 status_detail: "L'analyse et l'encodage de priorité RFC 9218 ainsi que les types PRIORITY_UPDATE sont implémentés dans core.net.h3.priority ; core-tests/net/h3/priority est actuellement non vérifié dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/fr/docs/stdlib/net/http3/priority"
 ---
 
@@ -30,6 +30,19 @@ structures de données des trames `PRIORITY_UPDATE`.
 - `p.beats(&other) -> Bool` définit l’ordre de préférence de l’ordonnanceur :
   l’urgence la plus faible l’emporte ; à urgence égale, le flux non incrémental
   (`false`) bat le flux incrémental (`true`).
+
+### Résumé de l’API {#api-summary}
+
+| Symbole | Signature / Rôle | Comportement |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | Renvoie l’urgence par défaut RFC 9218 `3_u8`, `incremental = false`. |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | Plafonne l’urgence au-dessus de `7_u8` (`MAX_URGENCY`) à `7_u8`. |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Accesseurs en lecture seule sur les champs privés de priorité. |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Préférence stricte de l’ordonnanceur (`u` le plus faible d’abord, puis non incrémental). |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Analyse le dictionnaire Structured Field RFC 9218 (`u=0..7`, `i`, `i=?0/?1`). |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Encode les octets minimaux canoniques de valeur d’en-tête `Priority`. |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Construit une charge utile `PRIORITY_UPDATE` ciblant un flux de requête ou un identifiant de push. |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Décode le `field_value` embarqué en `H3Priority`. |
 
 ## En-tête `Priority` (§4) {#priority-header-4}
 

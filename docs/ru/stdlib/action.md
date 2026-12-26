@@ -2,11 +2,12 @@
 sidebar_position: 25
 title: "core.action — акты исполнения стороны DC в Diakrisis"
 description: "Зависимостно-центричная (DC) половина дуальности AC/OC: ε-примитивы, артикуляции, акты исполнения, калибровочная канонизация, монады Клейсли, ограниченная людика и мониторинг когерентности."
-status: regression-only
+status: partial
+status_detail: "Модуль core-tests/action/gauge имеет частичное покрытие в исходном VBC и нативном LLVM; effects, primitives и articulation покрыты регрессионными наборами тестов в интерпретаторе; наборы monad и coherence остаются непроверенными."
 slug: "/ru/docs/stdlib/action"
 locale: "ru"
 canonicalId: "stdlib/action"
-canonicalSha256: "9f7c4883531e9ed9"
+canonicalSha256: "8d9bd4f29ebd676b"
 ---
 
 # `core.action` — акты исполнения стороны DC в Diakrisis {#core-action-the-dc-side-diakrisis-enactments}

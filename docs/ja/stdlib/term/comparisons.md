@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.term アーキテクチャの比較概要。サブモジュールごとの適合性は core.term のリファレンスページで追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "fa8e3a38f7949570"
+canonicalSha256: "cd4dcad59f4095b7"
 slug: "/ja/docs/stdlib/term/comparisons"
 ---
 
@@ -56,3 +56,26 @@ Verum の TUI スタックは実績ある端末フレームワークの設計を
 - **Ratatui からの移行。** レンダリング層（`Buffer`、`Frame`、`Widget`）は密接に対応しており（`Cell`、`set_string`、`set_style`、`get_mut`）、レイヤー 6 ではイミディエイトイベントループではなく TEA（`Model` / `update` / `view`）を使用します。
 - **Bubble Tea からの移行。** Elm アーキテクチャはそのまま対応します：`tea.Cmd` ↔ `Command<Msg>`、`tea.Sub` ↔ `Subscription<Msg>`、`tea.Model.Update` ↔ `Model.update`、`tea.Model.View` ↔ `Model.view`。
 - **Textual からの移行。** リアクティブ属性は `update` 内の明示的な `Msg` 遷移になります。CSS ルールは描画時の `Theme` + `Style` になります。タイマーウォッチャーは `core.term.app` の `interval(period, || Msg.Tick)` のような自由関数サブスクリプションになります。
+
+### Verum における最小限の TEA モデル {#minimal-tea-model}
+
+```verum
+mount core.term.app.{Command, Model, none, quit};
+mount core.term.render.Frame;
+
+type CounterApp is { count: Int };
+type CounterMsg is Inc | Quit;
+
+implement Model for CounterApp {
+    type Msg = CounterMsg;
+
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.count = self.count + 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+
+    fn view(&self, _frame: &mut Frame) {}
+}
+```

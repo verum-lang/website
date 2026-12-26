@@ -3,9 +3,10 @@ sidebar_position: 10
 title: "id — benzersiz tanımlayıcılar"
 description: "UUID (v4 ve v7), ULID, NanoID ve 64 bitlik Snowflake tanımlayıcı üreteçleri, ayrıştırıcıları ve seçim kılavuzu."
 status: partial
+status_detail: "UUID, ULID, NanoID ve Snowflake ayrıştırma, yerleşim ve üreteç paketleri core-tests/base/{uuid,ulid,nanoid,snowflake} genelinde kısmi yorumlayıcı kapsamına sahiptir; İS-entropi ve saat-dağıtım uç durumları izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/id"
-canonicalSha256: "88c73cdceff0e6f9"
+canonicalSha256: "7d496c8bcc1bf1b1"
 slug: "/tr/docs/stdlib/id"
 ---
 

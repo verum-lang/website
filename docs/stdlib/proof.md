@@ -2,7 +2,7 @@
 sidebar_position: 2
 title: proof
 description: Proof-carrying code bundles, refinement reflection, pre-state contract snapshots, standard tactic library, and kernel-bridge declarations.
-status: regression-only
+status: partial
 status_detail: "core.proof.pcc is stable under the interpreter; core.proof.reflection is unverified in the conformance inventory; contracts_old, tactics, and kernel_bridge are unaudited. Runtime proof containers retain artifacts and do not themselves establish logical acceptance."
 ---
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Tổng quan so sánh về kiến trúc core.term; mức độ tuân thủ từng mô-đun con được theo dõi trên các trang tham chiếu của core.term."
 locale: "vi"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "fa8e3a38f7949570"
+canonicalSha256: "cd4dcad59f4095b7"
 slug: "/vi/docs/stdlib/term/comparisons"
 ---
 
@@ -56,3 +56,26 @@ Ngăn xếp TUI của Verum kế thừa từ các khung giao diện terminal đ�
 - **Từ Ratatui.** Tầng kết xuất (`Buffer`, `Frame`, `Widget`) ánh xạ rất sát (`Cell`, `set_string`, `set_style`, `get_mut`), trong khi Tầng 6 dùng TEA (`Model` / `update` / `view`) thay cho vòng lặp sự kiện tức thời.
 - **Từ Bubble Tea.** Kiến trúc Elm ánh xạ trực tiếp sang: `tea.Cmd` ↔ `Command<Msg>`, `tea.Sub` ↔ `Subscription<Msg>`, `tea.Model.Update` ↔ `Model.update`, `tea.Model.View` ↔ `Model.view`.
 - **Từ Textual.** Các thuộc tính phản ứng trở thành các phép chuyển `Msg` tường minh trong `update`. Quy tắc CSS trở thành `Theme` + `Style` tại thời điểm kết xuất. Bộ theo dõi định thời trở thành các đăng ký hàm tự do như `interval(period, || Msg.Tick)` từ `core.term.app`.
+
+### Mô hình TEA tối giản trong Verum {#minimal-tea-model}
+
+```verum
+mount core.term.app.{Command, Model, none, quit};
+mount core.term.render.Frame;
+
+type CounterApp is { count: Int };
+type CounterMsg is Inc | Quit;
+
+implement Model for CounterApp {
+    type Msg = CounterMsg;
+
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.count = self.count + 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+
+    fn view(&self, _frame: &mut Frame) {}
+}
+```

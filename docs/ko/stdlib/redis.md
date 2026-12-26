@@ -3,9 +3,10 @@ sidebar_position: 22
 title: "Redis (redis)"
 description: "Ring 5의 다목적 Redis 클라이언트 — RESP2/RESP3 코덱, 플루언트 RedisConfig 빌더를 갖춘 풀링 TCP 클라이언트, 46개 타입 지정 명령어, 스트림, Pub/Sub 게시, MULTI/EXEC 트랜잭션 및 Lua 스크립팅."
 status: regression-only
+status_detail: "core-tests/redis/protocol은 RESP3 와이어 타입 및 RespError에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, pubsub, stream, transaction 및 라이브 TCP 클라이언트 스위트는 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/ko/docs/stdlib/redis"
 ---
 

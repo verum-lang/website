@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Penguraian prioritas RFC 9218, pengenkodean, dan tipe PRIORITY_UPDATE diimplementasikan di core.net.h3.priority; core-tests/net/h3/priority saat ini berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/id/docs/stdlib/net/http3/priority"
 ---
 
@@ -22,6 +22,19 @@ RFC 9218 mendefinisikan skema prioritisasi HTTP lintas versi yang menggantikan p
 - `H3Priority.new(urgency: UInt8, incremental: Bool)` menjepit `urgency > 7_u8` ke `7_u8` (`0_u8` adalah urgensi tertinggi; `7_u8` adalah latar belakang).
 - `p.urgency() -> UInt8` dan `p.is_incremental() -> Bool` membaca field privat.
 - `p.beats(&other) -> Bool` mendefinisikan urutan preferensi penjadwal: urgensi lebih rendah menang; pada urgensi yang sama, non-inkremental (`false`) mengalahkan inkremental (`true`).
+
+### Ringkasan API {#api-summary}
+
+| Simbol | Tanda tangan / Peran | Perilaku |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | Mengembalikan urgensi bawaan RFC 9218 `3_u8`, `incremental = false`. |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | Menjepit urgensi di atas `7_u8` (`MAX_URGENCY`) turun ke `7_u8`. |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Pengakses baca-saja atas bidang prioritas privat. |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Preferensi penjadwal ketat (`u` lebih rendah lebih dulu, lalu non-inkremental). |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Mengurai kamus Structured Field RFC 9218 (`u=0..7`, `i`, `i=?0/?1`). |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Mengenkode bita nilai header `Priority` kanonis minimal. |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Membangun muatan `PRIORITY_UPDATE` yang menargetkan aliran permintaan atau ID push. |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Mendekode `field_value` tertanam kembali menjadi `H3Priority`. |
 
 ## Header `Priority` (§4) {#priority-header-4}
 

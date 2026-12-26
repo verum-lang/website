@@ -6,7 +6,7 @@ status: unverified
 status_detail: "RFC 9218 öncelik ayrıştırma, kodlama ve PRIORITY_UPDATE türleri core.net.h3.priority içinde uygulanmıştır; core-tests/net/h3/priority şu anda INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/tr/docs/stdlib/net/http3/priority"
 ---
 
@@ -25,6 +25,19 @@ aktarım ayrıştırıcısını, kodlayıcıyı, türlendirilmiş `H3Priority` m
 - `H3Priority.new(urgency: UInt8, incremental: Bool)`, `urgency > 7_u8` değerini `7_u8` düzeyine sıkıştırır (`0_u8` en yüksek aciliyet; `7_u8` arka plandır).
 - `p.urgency() -> UInt8` ve `p.is_incremental() -> Bool` özel alanları okur.
 - `p.beats(&other) -> Bool` zamanlayıcı tercih sırasını tanımlar: daha düşük aciliyet kazanır; eşit aciliyette artımlı olmayan (`false`) artımlı olanı (`true`) yener.
+
+### API özeti {#api-summary}
+
+| Sembol | İmza / Rol | Davranış |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | RFC 9218 varsayılan aciliyeti `3_u8`, `incremental = false` döndürür. |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | `7_u8` (`MAX_URGENCY`) üzerindeki aciliyeti `7_u8` düzeyine sıkıştırır. |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Özel öncelik alanları üzerinde salt okunur erişimciler. |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Katı zamanlayıcı tercihi (önce daha düşük `u`, sonra artımlı olmayan). |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | RFC 9218 Structured Field sözlüğünü (`u=0..7`, `i`, `i=?0/?1`) ayrıştırır. |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | En küçük kanonik `Priority` başlık değeri baytlarını kodlar. |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Bir istek akışını veya itme kimliğini hedefleyen bir `PRIORITY_UPDATE` yükü oluşturur. |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Gömülü `field_value` alanını yeniden `H3Priority` değerine çözer. |
 
 ## `Priority` başlığı (§4) {#priority-header-4}
 

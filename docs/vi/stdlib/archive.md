@@ -3,9 +3,10 @@ sidebar_position: 5
 title: archive
 description: "Tạo và xác thực kho lưu trữ tar USTAR/GNU/PAX (core.archive.tar), kiểm tra góc nhìn ArchiveEntry và TarEntry, cưỡng chế đọc nghiêm ngặt có giới hạn và kết hợp với core.compress."
 status: regression-only
+status_detail: "core-tests/archive/tar có độ bao phủ trình thông dịch chỉ hồi quy trên EntryType, ánh xạ typeflag USTAR và các hàm tạo TarError; các lượt khứ hồi truyền phát kho lưu trữ đầy đủ cần được xác thực riêng."
 locale: "vi"
 canonicalId: "stdlib/archive"
-canonicalSha256: "2018f74ab25ebf51"
+canonicalSha256: "b816eea91fc4dd86"
 slug: "/vi/docs/stdlib/archive"
 ---
 

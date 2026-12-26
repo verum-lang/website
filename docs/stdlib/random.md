@@ -3,6 +3,7 @@ sidebar_position: 9
 title: random — secure vs deterministic
 description: Cryptographically secure OS entropy (core.random.secure) separated by mount path from reproducible functional and stateful PRNGs and probability distributions (core.random.deterministic).
 status: partial
+status_detail: "Deterministic PRNG and distribution suites carry partial interpreter coverage across core-tests/math/random and random suites; OS CSPRNG parity across platforms remains tracked."
 ---
 
 # `core.random` — Cryptographic and deterministic randomness

@@ -3,9 +3,10 @@ sidebar_position: 9
 title: "random — aman vs deterministik"
 description: "Entropi OS aman secara kriptografis (core.random.secure) yang dipisahkan berdasarkan jalur mount dari PRNG fungsional dan berstatus yang dapat direproduksi serta distribusi probabilitas (core.random.deterministic)."
 status: partial
+status_detail: "Rangkaian PRNG deterministik dan distribusi memiliki cakupan interpreter parsial di seluruh core-tests/math/random dan rangkaian random; paritas CSPRNG OS lintas platform masih dalam pelacakan."
 locale: "id"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/id/docs/stdlib/random"
 ---
 

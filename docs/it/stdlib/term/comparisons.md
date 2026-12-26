@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Panoramica comparativa dell'architettura di core.term; la conformità per singolo sottomodulo è tracciata nelle pagine di riferimento di core.term."
 locale: "it"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "fa8e3a38f7949570"
+canonicalSha256: "cd4dcad59f4095b7"
 slug: "/it/docs/stdlib/term/comparisons"
 ---
 
@@ -84,3 +84,26 @@ memoria CBGR e il sistema dei protocolli di Verum.
   in `update`. Le regole CSS diventano `Theme` + `Style` al momento del
   rendering. Gli osservatori timer diventano sottoscrizioni tramite funzioni
   libere come `interval(period, || Msg.Tick)` da `core.term.app`.
+
+### Modello TEA minimale in Verum {#minimal-tea-model}
+
+```verum
+mount core.term.app.{Command, Model, none, quit};
+mount core.term.render.Frame;
+
+type CounterApp is { count: Int };
+type CounterMsg is Inc | Quit;
+
+implement Model for CounterApp {
+    type Msg = CounterMsg;
+
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.count = self.count + 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+
+    fn view(&self, _frame: &mut Frame) {}
+}
+```

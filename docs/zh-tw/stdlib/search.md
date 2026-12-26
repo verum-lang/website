@@ -3,9 +3,10 @@ sidebar_position: 24
 title: "search（搜尋）"
 description: "與後端無關的全文檢索與分面搜尋協定（SearchIndex）、具型別查詢／篩選代數，以及 Meilisearch v1 REST 配接器。"
 status: unverified
+status_detail: "SearchIndex 協定、查詢／篩選代數與 Meilisearch v1 REST 配接器皆已實作於 core.search；core-tests/search/types 在 INVENTORY.md 中仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/search"
-canonicalSha256: "55a1776e21841325"
+canonicalSha256: "b2dc2d968170ef5b"
 slug: "/zh-tw/docs/stdlib/search"
 ---
 

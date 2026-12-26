@@ -3,9 +3,10 @@ sidebar_position: 27
 title: storage
 description: "Не зависящая от бэкенда подсистема объектного хранилища — протокол ObjectStore, метаданные и параметры запросов, таксономия StorageError и S3-совместимый клиент с подписью SigV4."
 status: regression-only
+status_detail: "Набор core-tests/storage/types имеет регрессионное покрытие в интерпретаторе для StorageError и PresignMethod; наборы S3-клиента и подписания SigV4 остаются непроверенными в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/storage"
-canonicalSha256: "7ce7560bff86643e"
+canonicalSha256: "5a33a2f079d375f6"
 slug: "/ru/docs/stdlib/storage"
 ---
 

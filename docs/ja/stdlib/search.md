@@ -3,9 +3,10 @@ sidebar_position: 24
 title: "search"
 description: "バックエンド非依存の全文検索およびファセット検索プロトコル（SearchIndex）、型付きクエリ／フィルタ代数、および Meilisearch v1 REST アダプタ。"
 status: unverified
+status_detail: "SearchIndex プロトコル、クエリ／フィルタ代数、および Meilisearch v1 REST アダプタは core.search に実装されています。core-tests/search/types は INVENTORY.md 上では未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/search"
-canonicalSha256: "55a1776e21841325"
+canonicalSha256: "b2dc2d968170ef5b"
 slug: "/ja/docs/stdlib/search"
 ---
 

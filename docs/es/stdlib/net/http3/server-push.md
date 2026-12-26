@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation y los códecs de tramas push están implementados en core.net.h3.{push, frame}; core-tests/net/h3/push permanece actualmente sin verificar en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "5a1a5147aad6b904"
+canonicalSha256: "53741e79823bc9e1"
 slug: "/es/docs/stdlib/net/http3/server-push"
 ---
 
@@ -34,6 +34,18 @@ CANCEL_PUSH(id) -------->                           // rechaza push pendiente
 
 `core.net.h3.push` (reexportado por `core.net.h3`) proporciona `PushEmitter`,
 `PushReservation`, `PushError` y `PUSH_STREAM_TYPE` (`0x01_u8`).
+
+### Resumen de API {#api-summary}
+
+| Símbolo | Firma / Rol | Comportamiento |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Byte de prefijo de flujo de push unidireccional (RFC 9114 §4.6). |
+| `PushEmitter.new()` | `() -> PushEmitter` | Crea un emisor sin presupuesto de push hasta que se llama a `grant(...)`. |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | Eleva el techo inclusivo `MAX_PUSH_ID` (nunca reduce una concesión existente). |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Asigna el siguiente ID de push dentro del presupuesto o devuelve `BudgetExhausted` / `ClientGoneAway`. |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | Rastrea tramas `CANCEL_PUSH` antes de abrir flujos de push. |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | Limita futuras reservas al límite de ID de push de `GOAWAY` del par. |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | Lee el ID de push reservado o lo convierte en `H3Frame.PushPromiseFrame`. |
 
 - `PushEmitter.new()` comienza sin concesión del cliente; llamar a `reserve(headers)` antes de una concesión devuelve `PushError.BudgetExhausted { requested, limit }`.
 - `grant(max_id)` fija un techo inclusivo (`grant(0_u64)` permite el ID de push `0`). Las concesiones menores o duplicadas preservan el límite máximo recibido.

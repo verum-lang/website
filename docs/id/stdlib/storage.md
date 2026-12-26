@@ -3,9 +3,10 @@ sidebar_position: 27
 title: storage
 description: "Subsistem penyimpanan objek agnostik-backend — protokol ObjectStore, metadata dan opsi permintaan, taksonomi StorageError, serta klien SigV4 kompatibel-S3."
 status: regression-only
+status_detail: "core-tests/storage/types memiliki cakupan interpreter khusus regresi atas StorageError dan PresignMethod; rangkaian klien S3 dan penandatanganan SigV4 masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/storage"
-canonicalSha256: "7ce7560bff86643e"
+canonicalSha256: "5a33a2f079d375f6"
 slug: "/id/docs/stdlib/storage"
 ---
 

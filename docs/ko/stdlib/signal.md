@@ -3,9 +3,10 @@ sidebar_position: 3
 title: "signal"
 description: "Linux 및 macOS에서의 비동기 병합 시그널 스트림, 프로세스 처리 방식(disposition) 및 스코프 지정 시그널 가드."
 status: partial
+status_detail: "core-tests/signal은 Signal 배리언트 및 POSIX 시그널 번호에 대한 부분적인 인터프리터 커버리지를 갖추고 있으며, 비동기 시그널 스트림 및 프로세스 가드는 언어 적합성 스위트에서 검증됩니다."
 locale: "ko"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/ko/docs/stdlib/signal"
 ---
 

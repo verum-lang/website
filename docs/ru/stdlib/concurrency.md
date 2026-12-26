@@ -3,9 +3,10 @@ sidebar_position: 5
 title: concurrency
 description: "Процессы π-исчисления и сеансовые типы — формальные основы параллелизма."
 status: regression-only
+status_detail: "Наборы core-tests/concurrency/{process,session} имеют регрессионное покрытие в интерпретаторе для термов пи-исчисления, подстановки, альфа-эквивалентности, дуальности сеансового Protocol и проверок отсутствия взаимоблокировок."
 locale: "ru"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "cb3877b6d6c02a2c"
+canonicalSha256: "99c6dcdf2c67e23f"
 slug: "/ru/docs/stdlib/concurrency"
 ---
 

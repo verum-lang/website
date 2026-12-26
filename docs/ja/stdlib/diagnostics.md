@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: "読み取り専用のランタイムイントロスペクション統合モジュール — PanicReport、CBGR（ケイパビリティ付き世代参照）割り当てビュー、ケイパビリティ監査リング、コールフレーム、および非同期タスクスナップショット。"
 status: partial
+status_detail: "core-tests/diagnostics は PanicReport、Location の合成、およびパニックコンテキストのフォーマットに対する部分的なインタプリタカバレッジを持ちます。非同期の TaskInfo および MemHeaderView ランタイムビルダーは引き続き追跡対象です。"
 locale: "ja"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/ja/docs/stdlib/diagnostics"
 ---
 

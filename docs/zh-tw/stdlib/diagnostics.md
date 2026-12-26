@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: "唯讀的執行期內省總覽模組 — PanicReport、CBGR 配置檢視、權能稽核環形緩衝區、呼叫框架與非同步任務快照。"
 status: partial
+status_detail: "core-tests/diagnostics 在 PanicReport、Location 組合與 panic-context 格式化上具備部分直譯器涵蓋率；非同步 TaskInfo 與 MemHeaderView 執行期建構器仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/zh-tw/docs/stdlib/diagnostics"
 ---
 

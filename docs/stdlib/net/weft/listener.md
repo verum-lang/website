@@ -16,6 +16,14 @@ TLS-terminating (`TlsServer<H>`), and HTTP/2 cleartext upgrade
 
 Source: `core/net/weft/listener.vr`.
 
+## API summary {#api-summary}
+
+| Symbol | Role | Key behaviour |
+|---|---|---|
+| `ListenerConfig` | Accept-loop & drain configuration | `default()` sets 10,000 max connections, 30 s drain grace, 100 per-IP cap; builders `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
+| `ConnectionRunner` | Pluggable per-connection protocol | `run(&self, stream, peer)` drives accepted connections; `refuse_overloaded(&self, stream)` rejects connections synchronously when budgets are exhausted. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Built-in protocol runners | Plain HTTP/1.1 (sends `503` on overload), TLS-terminating HTTP/1.1, and cleartext HTTP/2 upgrade over the shared accept loop. |
+
 :::caution{title="Listener and shutdown coverage"}
 
 Focused interpreter and native controls preserve the stored values through

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 保活、分块输入解码、截止时间与取消钩子已在 core.net.weft.connection 中实现；INVENTORY.md 中暂无独立的逐子模块一致性记录行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "9e7da3568ca8b02a"
+canonicalSha256: "f72c83905934d27d"
 slug: "/zh/docs/stdlib/net/weft/connection"
 ---
 
@@ -15,6 +15,14 @@ slug: "/zh/docs/stdlib/net/weft/connection"
 单连接 HTTP/1.1 流水线。一个派生任务驱动单个 `WeftTransport` 流（纯 TCP、TLS 封装的 TCP 或自定义传输）在请求持续到达期间运行保活（keep-alive）循环，并在客户端关闭连接、监听器排空、截止时间到期或取消令牌触发时退出。
 
 源码：`core/net/weft/connection.vr`。
+
+## API 摘要 {#api-summary}
+
+| 符号 | 职责 | 关键行为 |
+|---|---|---|
+| `ConnectionConfig` | 单连接限制与截止时间 | `default()` 设置 1 MiB 最大请求、16 KiB 读缓冲区、开启保活以及 5 s 请求头 / 30 s 请求体 / 60 s 空闲截止时间；`with_pool` 与 `with_arena_pool` 可选择使用池化内存块/arena。 |
+| `serve_http1<T, S>(...)` | HTTP/1.1 保活流水线循环 | 在每轮迭代检查 `CancellationToken` 与监听器 `draining` 标志、强制执行各阶段截止时间、打上 `x-weft-submitted-at` 时间戳并调用 `Handler`。 |
+| `ConnError` | 类型化连接失败 ADT | 区分 `Cancelled`、`ReadTimeout`（`408`）、`TooLarge`（`413`）、畸形线协议语法（`400`）与传输层 I/O 错误。 |
 
 ## `ConnectionConfig` {#connectionconfig}
 

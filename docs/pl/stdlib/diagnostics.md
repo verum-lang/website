@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: "Parasol introspekcji środowiska uruchomieniowego tylko do odczytu — PanicReport, widoki alokacji CBGR, pierścień audytu uprawnień, ramki wywołań i migawki zadań asynchronicznych."
 status: partial
+status_detail: "core-tests/diagnostics ma częściowe pokrycie w interpreterze dla PanicReport, kompozycji Location oraz formatowania kontekstu paniki; asynchroniczne konstruktory czasu wykonania TaskInfo i MemHeaderView pozostają śledzone."
 locale: "pl"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/pl/docs/stdlib/diagnostics"
 ---
 

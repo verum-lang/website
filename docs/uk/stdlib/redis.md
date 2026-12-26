@@ -3,9 +3,10 @@ sidebar_position: 22
 title: redis
 description: "Багатоцільовий клієнт Redis на Кільці 5 — кодек RESP2/RESP3, пулований TCP-клієнт із плинними будівельниками RedisConfig, 46 типізованих команд, Streams, публікація Pub/Sub, транзакції MULTI/EXEC та Lua-скриптинг."
 status: regression-only
+status_detail: "core-tests/redis/protocol має регресійне покриття в інтерпретаторі над дротовими типами RESP3 і RespError; набори pubsub, stream, transaction і живого TCP-клієнта залишаються неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/uk/docs/stdlib/redis"
 ---
 

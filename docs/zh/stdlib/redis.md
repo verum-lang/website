@@ -3,9 +3,10 @@ sidebar_position: 22
 title: redis
 description: "Ring 5 多用途 Redis 客户端 —— RESP2/RESP3 编解码器、带流畅 RedisConfig 构建器的连接池 TCP 客户端、46 个类型化命令、Streams、发布/订阅消息发布、MULTI/EXEC 事务以及 Lua 脚本。"
 status: regression-only
+status_detail: "core-tests/redis/protocol 针对 RESP3 线协议类型与 RespError 具备 regression-only 解释器覆盖；pubsub、stream、transaction 以及实时 TCP 客户端测试套件仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/zh/docs/stdlib/redis"
 ---
 

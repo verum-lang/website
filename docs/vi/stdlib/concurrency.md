@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "Tính đồng thời (concurrency)"
 description: "Tiến trình π-calculus và kiểu phiên — các nền tảng hình thức cho tính đồng thời."
 status: regression-only
+status_detail: "core-tests/concurrency/{process,session} có độ bao phủ trình thông dịch chỉ hồi quy trên các hạng tử pi-calculus, phép thế, tương đương alpha, tính đối ngẫu Protocol phiên và các kiểm tra không bế tắc."
 locale: "vi"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "cb3877b6d6c02a2c"
+canonicalSha256: "99c6dcdf2c67e23f"
 slug: "/vi/docs/stdlib/concurrency"
 ---
 

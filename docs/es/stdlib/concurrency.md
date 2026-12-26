@@ -3,9 +3,10 @@ sidebar_position: 5
 title: concurrency
 description: "Procesos del cálculo π y tipos de sesión — fundamentos formales de concurrencia."
 status: regression-only
+status_detail: "core-tests/concurrency/{process,session} cuentan con cobertura de intérprete solo de regresión sobre términos del cálculo pi, sustitución, equivalencia alfa, dualidad de Protocol de sesión y comprobaciones de ausencia de interbloqueos."
 locale: "es"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "cb3877b6d6c02a2c"
+canonicalSha256: "99c6dcdf2c67e23f"
 slug: "/es/docs/stdlib/concurrency"
 ---
 

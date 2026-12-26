@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ikhtisar perbandingan arsitektur core.term; kesesuaian per-submodul dilacak pada halaman referensi core.term."
 locale: "id"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "fa8e3a38f7949570"
+canonicalSha256: "cd4dcad59f4095b7"
 slug: "/id/docs/stdlib/term/comparisons"
 ---
 
@@ -58,3 +58,26 @@ memori CBGR, dan sistem protokolnya.
 - **Dari Ratatui.** Lapisan rendering (`Buffer`, `Frame`, `Widget`) memetakan secara dekat (`Cell`, `set_string`, `set_style`, `get_mut`), sedangkan Lapisan 6 menggunakan TEA (`Model` / `update` / `view`) alih-alih perulangan kejadian langsung.
 - **Dari Bubble Tea.** Arsitektur Elm memetakan secara langsung: `tea.Cmd` ↔ `Command<Msg>`, `tea.Sub` ↔ `Subscription<Msg>`, `tea.Model.Update` ↔ `Model.update`, `tea.Model.View` ↔ `Model.view`.
 - **Dari Textual.** Atribut reaktif menjadi transisi `Msg` eksplisit di `update`. Aturan CSS menjadi `Theme` + `Style` pada waktu render. Pengamat timer menjadi langganan fungsi bebas seperti `interval(period, || Msg.Tick)` dari `core.term.app`.
+
+### Model TEA minimal di Verum {#minimal-tea-model}
+
+```verum
+mount core.term.app.{Command, Model, none, quit};
+mount core.term.render.Frame;
+
+type CounterApp is { count: Int };
+type CounterMsg is Inc | Quit;
+
+implement Model for CounterApp {
+    type Msg = CounterMsg;
+
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.count = self.count + 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+
+    fn view(&self, _frame: &mut Frame) {}
+}
+```

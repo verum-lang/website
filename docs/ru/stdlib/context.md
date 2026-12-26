@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе покрывают core.context.{scope,error,provider,standard,mod} (при этом выбранные случаи provider и mod верифицированы на обоих уровнях); композиция слоёв понижается компилятором и тестируется в наборе тестов соответствия языка."
 locale: "ru"
 canonicalId: "stdlib/context"
-canonicalSha256: "2875e3450e7cb6e0"
+canonicalSha256: "6f4465868e4a119b"
 slug: "/ru/docs/stdlib/context"
 ---
 
@@ -44,6 +44,26 @@ slug: "/ru/docs/stdlib/context"
 Провайдер также может быть отклонён, если компилятор не сможет установить
 время жизни сохранённых ссылок после записи. Удерживайте чтение через
 `get_ref()` в пределах времени жизни текущего кэшированного значения.
+
+## Быстрый пример {#quick-example}
+
+```verum
+mount core.context.scope.{Scope, ContextScope};
+mount core.context.error.ContextError;
+
+fn main() {
+    assert(Scope.Request.can_depend_on(Scope.Singleton));
+    assert(!Scope.Singleton.can_depend_on(Scope.Request));
+
+    let root = ContextScope.root();
+    assert_eq(root.current_depth(), 0);
+    let nested = root.enter();
+    assert_eq(nested.current_depth(), 1);
+
+    let err = ContextError.NotFound("Database");
+    assert(err is ContextError.NotFound(_));
+}
+```
 
 ## Два уровня DI {#two-levels-of-di}
 

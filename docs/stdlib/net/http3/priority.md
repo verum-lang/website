@@ -19,6 +19,19 @@ RFC 9218 defines a cross-version HTTP prioritization scheme superseding the depr
 - `p.urgency() -> UInt8` and `p.is_incremental() -> Bool` read the private fields.
 - `p.beats(&other) -> Bool` defines the scheduler preference order: lower urgency wins; at equal urgency, non-incremental (`false`) beats incremental (`true`).
 
+### API summary {#api-summary}
+
+| Symbol | Signature / Role | Behaviour |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | Returns RFC 9218 default urgency `3_u8`, `incremental = false`. |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | Clamps urgency above `7_u8` (`MAX_URGENCY`) down to `7_u8`. |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Read-only accessors over the private priority fields. |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Strict scheduler preference (`u` lower first, then non-incremental). |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Parses RFC 9218 Structured Field dictionary (`u=0..7`, `i`, `i=?0/?1`). |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Encodes minimal canonical `Priority` header value bytes. |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Builds a `PRIORITY_UPDATE` payload targeting a request stream or push ID. |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Decodes the embedded `field_value` back into `H3Priority`. |
+
 ## `Priority` header (§4)
 
 The wire header is a Structured Field dictionary:

@@ -2,10 +2,11 @@
 sidebar_position: 6
 title: logic
 description: Logika modal (Kripke), logika linear, dan logika pemisahan — metateori di balik tipe sesi, kapabilitas, pengubah afine, dan penalaran bentuk-heap.
-status: regression-only
+status: partial
+status_detail: "core-tests/logic/linear berstatus stable di bawah interpreter; core-tests/logic/kripke dan core-tests/logic/separation masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/logic"
-canonicalSha256: "0c0fa49923ba3883"
+canonicalSha256: "7c371bc5ba22d77f"
 slug: "/id/docs/stdlib/logic"
 ---
 

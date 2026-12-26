@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.term 架構的比較概觀；逐子模組的一致性追蹤位於 core.term 參考頁面。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "fa8e3a38f7949570"
+canonicalSha256: "cd4dcad59f4095b7"
 slug: "/zh-tw/docs/stdlib/term/comparisons"
 ---
 
@@ -56,3 +56,26 @@ Verum 的 TUI 堆疊借鑑了既有的成熟終端機框架，同時直接與 Ve
 - **從 Ratatui 遷移。** 繪製層（`Buffer`、`Frame`、`Widget`）高度對應（`Cell`、`set_string`、`set_style`、`get_mut`），而第 6 層則採用 TEA（`Model` / `update` / `view`），而非即時模式事件迴圈。
 - **從 Bubble Tea 遷移。** Elm 架構可直接一對一對應：`tea.Cmd` ↔ `Command<Msg>`、`tea.Sub` ↔ `Subscription<Msg>`、`tea.Model.Update` ↔ `Model.update`、`tea.Model.View` ↔ `Model.view`。
 - **從 Textual 遷移。** 響應式屬性成為 `update` 中明確的 `Msg` 狀態轉換。CSS 規則成為繪製時的 `Theme` + `Style`。計時器監聽器則成為來自 `core.term.app` 的獨立函式訂閱，例如 `interval(period, || Msg.Tick)`。
+
+### Verum 中的最簡 TEA 模型 {#minimal-tea-model}
+
+```verum
+mount core.term.app.{Command, Model, none, quit};
+mount core.term.render.Frame;
+
+type CounterApp is { count: Int };
+type CounterMsg is Inc | Quit;
+
+implement Model for CounterApp {
+    type Msg = CounterMsg;
+
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.count = self.count + 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+
+    fn view(&self, _frame: &mut Frame) {}
+}
+```

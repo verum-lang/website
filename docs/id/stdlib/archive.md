@@ -3,9 +3,10 @@ sidebar_position: 5
 title: archive
 description: "Membuat dan memvalidasi arsip tar USTAR/GNU/PAX (core.archive.tar), memeriksa tampilan ArchiveEntry dan TarEntry, menegakkan pembacaan ketat terbatas, serta menyusunnya dengan core.compress."
 status: regression-only
+status_detail: "core-tests/archive/tar memiliki cakupan interpreter khusus regresi atas EntryType, pemetaan typeflag USTAR, dan konstruktor TarError; pengujian round-trip streaming arsip lengkap memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/archive"
-canonicalSha256: "2018f74ab25ebf51"
+canonicalSha256: "b816eea91fc4dd86"
 slug: "/id/docs/stdlib/archive"
 ---
 

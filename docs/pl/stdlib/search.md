@@ -3,9 +3,10 @@ sidebar_position: 24
 title: search
 description: "Niezależny od backendu protokół wyszukiwania pełnotekstowego i fasetowego (SearchIndex), typowana algebra zapytań i filtrów oraz adapter REST Meilisearch v1."
 status: unverified
+status_detail: "Protokół SearchIndex, algebra zapytań i filtrów oraz adapter REST Meilisearch v1 są zaimplementowane w core.search; core-tests/search/types pozostaje niezweryfikowany w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/search"
-canonicalSha256: "55a1776e21841325"
+canonicalSha256: "b2dc2d968170ef5b"
 slug: "/pl/docs/stdlib/search"
 ---
 

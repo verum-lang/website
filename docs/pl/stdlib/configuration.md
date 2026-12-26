@@ -3,9 +3,10 @@ sidebar_position: 11
 title: configuration
 description: "Podsystem konfiguracji niezależny od formatu — węzeł ConfigValue, FormatRegistry, adaptery TOML 1.0 i JSON, konwersja między formatami sprawdzana pod kątem możliwości oraz taksonomia błędów ConfigError."
 status: regression-only
+status_detail: "core-tests/configuration/error ma pokrycie wyłącznie regresyjne w interpreterze dla identyfikatorów formatów i trasowania ConfigError; zestawy format, json, toml, registry oraz convert pozostają niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "db2c7ef5278a5ef8"
+canonicalSha256: "477e54ad2e9120f6"
 slug: "/pl/docs/stdlib/configuration"
 ---
 

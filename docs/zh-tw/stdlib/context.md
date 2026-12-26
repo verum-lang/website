@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試涵蓋 core.context.{scope,error,provider,standard,mod}（其中精選的 provider 與 mod 案例已通過雙執行層驗證）；層（layer）的組合由編譯器降階並於語言一致性測試套件中測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/context"
-canonicalSha256: "2875e3450e7cb6e0"
+canonicalSha256: "6f4465868e4a119b"
 slug: "/zh-tw/docs/stdlib/context"
 ---
 
@@ -32,6 +32,26 @@ slug: "/zh-tw/docs/stdlib/context"
 上下文支援目前為部分實作。具作用域的回呼（scoped callback）以同步方式執行。若編譯器無法確立其函式主體內的每次呼叫與清理皆能在不暫停的情況下完成，便可能會拒絕該回呼；這也包含部分錯誤回報路徑。
 
 若編譯器在寫入後無法確立所儲存參考的生命週期，亦可能拒絕提供者。請確保透過 `get_ref()` 進行的讀取皆保持在目前快取值的生命週期內。
+
+## 快速範例 {#quick-example}
+
+```verum
+mount core.context.scope.{Scope, ContextScope};
+mount core.context.error.ContextError;
+
+fn main() {
+    assert(Scope.Request.can_depend_on(Scope.Singleton));
+    assert(!Scope.Singleton.can_depend_on(Scope.Request));
+
+    let root = ContextScope.root();
+    assert_eq(root.current_depth(), 0);
+    let nested = root.enter();
+    assert_eq(nested.current_depth(), 1);
+
+    let err = ContextError.NotFound("Database");
+    assert(err is ContextError.NotFound(_));
+}
+```
 
 ## 兩個層級的 DI {#two-levels-of-di}
 

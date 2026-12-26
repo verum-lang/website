@@ -2,11 +2,12 @@
 sidebar_position: 25
 title: "core.action — DC-бічні втілення Diakrisis"
 description: "Залежнісно-орієнтована (DC) половина AC/OC-дуальності: ε-примітиви, артикуляції, втілення, калібрувальна канонізація, монади Клейслі, обмежена людика та моніторинг когерентності."
-status: regression-only
+status: partial
+status_detail: "core-tests/action/gauge має часткове покриття source-VBC і нативного LLVM; effects, primitives і articulation мають регресійні набори в інтерпретаторі; набори monad і coherence залишаються неперевіреними."
 slug: "/uk/docs/stdlib/action"
 locale: "uk"
 canonicalId: "stdlib/action"
-canonicalSha256: "9f7c4883531e9ed9"
+canonicalSha256: "8d9bd4f29ebd676b"
 ---
 
 # `core.action` — DC-бічні втілення Diakrisis {#core-action-the-dc-side-diakrisis-enactments}

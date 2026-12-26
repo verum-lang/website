@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Сравнительный обзор архитектуры core.term; соответствие отдельных подмодулей отслеживается на справочных страницах core.term."
 locale: "ru"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "fa8e3a38f7949570"
+canonicalSha256: "cd4dcad59f4095b7"
 slug: "/ru/docs/stdlib/term/comparisons"
 ---
 
@@ -58,3 +58,26 @@ TUI-стек Verum опирается на зарекомендовавшие с
 - **С Ratatui.** Слой рендеринга (`Buffer`, `Frame`, `Widget`) сопоставляется очень близко (`Cell`, `set_string`, `set_style`, `get_mut`), тогда как Уровень 6 использует TEA (`Model` / `update` / `view`) вместо цикла событий в непосредственном режиме.
 - **С Bubble Tea.** Архитектура Elm переносится напрямую: `tea.Cmd` ↔ `Command<Msg>`, `tea.Sub` ↔ `Subscription<Msg>`, `tea.Model.Update` ↔ `Model.update`, `tea.Model.View` ↔ `Model.view`.
 - **С Textual.** Реактивные атрибуты становятся явными переходами `Msg` в `update`. Правила CSS становятся вызовами `Theme` + `Style` во время рендеринга. Наблюдатели таймеров становятся подписками через свободные функции, например `interval(period, || Msg.Tick)` из `core.term.app`.
+
+### Минимальная модель TEA на Verum {#minimal-tea-model}
+
+```verum
+mount core.term.app.{Command, Model, none, quit};
+mount core.term.render.Frame;
+
+type CounterApp is { count: Int };
+type CounterMsg is Inc | Quit;
+
+implement Model for CounterApp {
+    type Msg = CounterMsg;
+
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.count = self.count + 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+
+    fn view(&self, _frame: &mut Frame) {}
+}
+```

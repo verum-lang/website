@@ -2,10 +2,11 @@
 sidebar_position: 6
 title: logic
 description: "Logika modalna (Kripkego), logika liniowa i logika separacji — metateoria stojąca za typami sesyjnymi, uprawnieniami, modyfikatorami afinicznymi oraz rozumowaniem o strukturze sterty."
-status: regression-only
+status: partial
+status_detail: "core-tests/logic/linear jest stabilny w interpreterze; core-tests/logic/kripke oraz core-tests/logic/separation pozostają niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/logic"
-canonicalSha256: "0c0fa49923ba3883"
+canonicalSha256: "7c371bc5ba22d77f"
 slug: "/pl/docs/stdlib/logic"
 ---
 

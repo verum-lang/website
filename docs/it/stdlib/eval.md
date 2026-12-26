@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "I test di conformità dell'interprete in core-tests/eval/cbpv coprono l'algebra CbpvTerm, la classificazione dei kind, la sostituzione con evitamento della cattura, la riduzione small-step, la normalizzazione con budget e l'alfa-equivalenza."
 locale: "it"
 canonicalId: "stdlib/eval"
-canonicalSha256: "b3fd9e68ed364f71"
+canonicalSha256: "633ee8399bf57f8e"
 slug: "/it/docs/stdlib/eval"
 ---
 
@@ -54,6 +54,26 @@ la separazione `Async` / `IO`.
 | File | Contenuto |
 |---|---|
 | `cbpv.vr` | `CbpvKind`, `CbpvTerm`, `CbpvStep`, costruttori smart, `cbpv_kind_of`, `cbpv_is_canonical`, `cbpv_occurs_free`, `cbpv_substitute`, `cbpv_step`, `cbpv_normalise`, `cbpv_alpha_eq` |
+
+## Esempio rapido {#quick-example}
+
+```verum
+mount core.eval.cbpv.{
+    CbpvKind, cbpv_force, cbpv_kind_of, cbpv_normalise,
+    cbpv_return, cbpv_thunk, cbpv_var, cbpv_alpha_eq,
+};
+
+fn main() {
+    // force (thunk (return x)) si riduce a return x
+    let probe = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
+    assert(cbpv_kind_of(probe) is CbpvKind.Computation);
+
+    let term = cbpv_force(cbpv_thunk(cbpv_return(cbpv_var("x"))));
+    let (nf, steps) = cbpv_normalise(term, 16);
+    assert_eq(steps, 1);
+    assert(cbpv_alpha_eq(nf, cbpv_return(cbpv_var("x"))));
+}
+```
 
 ## Kind {#kinds}
 

@@ -3,9 +3,10 @@ sidebar_position: 3
 title: signal
 description: Flux de signaux asynchrones coalescents, dispositions de processus et gardes de signaux à portée sous Linux et macOS.
 status: partial
+status_detail: "core-tests/signal dispose d'une couverture partielle dans l'interpréteur sur les variantes Signal et les numéros de signaux POSIX ; les flux de signaux asynchrones et les gardes de processus sont exercés dans la suite de conformité du langage."
 locale: "fr"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/fr/docs/stdlib/signal"
 ---
 

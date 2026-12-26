@@ -3,9 +3,10 @@ sidebar_position: 9
 title: "random — захищена та детермінована"
 description: "Криптографічно стійка ентропія ОС (core.random.secure), відокремлена за шляхом підключення від відтворюваних функційних і станових ГПВЧ та розподілів імовірностей (core.random.deterministic)."
 status: partial
+status_detail: "Набори детермінованих ГПВЧ і розподілів мають часткове покриття в інтерпретаторі в межах core-tests/math/random і наборів random; паритет CSPRNG ОС між платформами залишається на відстеженні."
 locale: "uk"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/uk/docs/stdlib/random"
 ---
 

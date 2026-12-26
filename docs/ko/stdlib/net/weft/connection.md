@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive, 청크 입력 디코딩, 마감 시한 및 취소 훅이 core.net.weft.connection에 구현되어 있습니다. INVENTORY.md에 별도의 하위 모듈별 적합성 행은 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "9e7da3568ca8b02a"
+canonicalSha256: "f72c83905934d27d"
 slug: "/ko/docs/stdlib/net/weft/connection"
 ---
 
@@ -18,6 +18,14 @@ slug: "/ko/docs/stdlib/net/weft/connection"
 리스너가 드레인(drain)되거나, 마감 시한(deadline)이 경과하거나, 취소 토큰이 발동할 때 종료합니다.
 
 소스 파일: `core/net/weft/connection.vr`.
+
+## API 요약 {#api-summary}
+
+| 심볼 | 역할 | 주요 동작 |
+|---|---|---|
+| `ConnectionConfig` | 연결별 제한 및 마감 시한 | `default()`는 1 MiB 최대 요청, 16 KiB 읽기 버퍼, keep-alive 활성화, 헤더 5초 / 본문 30초 / 유휴 60초 마감 시한을 설정합니다. `with_pool` 및 `with_arena_pool`로 풀링된 슬랩/아레나를 선택할 수 있습니다. |
+| `serve_http1<T, S>(...)` | HTTP/1.1 keep-alive 파이프라인 루프 | 매 턴마다 `CancellationToken`과 리스너 `draining` 플래그를 확인하고, 단계별 마감 시한을 적용하며, `x-weft-submitted-at`을 기록하고, `Handler`를 호출합니다. |
+| `ConnError` | 타입 지정 연결 실패 ADT | `Cancelled`, `ReadTimeout`(`408`), `TooLarge`(`413`), 잘못된 와이어 구문(`400`) 및 전송 I/O 오류를 구분합니다. |
 
 ## `ConnectionConfig` {#connectionconfig}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Visão geral comparativa da arquitetura de core.term; a conformidade por submódulo é rastreada nas páginas de referência de core.term."
 locale: "pt-br"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "fa8e3a38f7949570"
+canonicalSha256: "cd4dcad59f4095b7"
 slug: "/pt-br/docs/stdlib/term/comparisons"
 ---
 
@@ -56,3 +56,26 @@ A pilha TUI do Verum inspira-se em frameworks de terminal consolidados enquanto 
 - **Do Ratatui.** A camada de renderização (`Buffer`, `Frame`, `Widget`) mapeia-se de perto (`Cell`, `set_string`, `set_style`, `get_mut`), enquanto a Camada 6 usa TEA (`Model` / `update` / `view`) em vez de um laço imediato de eventos.
 - **Do Bubble Tea.** A arquitetura Elm mapeia-se diretamente: `tea.Cmd` ↔ `Command<Msg>`, `tea.Sub` ↔ `Subscription<Msg>`, `tea.Model.Update` ↔ `Model.update`, `tea.Model.View` ↔ `Model.view`.
 - **Do Textual.** Atributos reativos tornam-se transições explícitas de `Msg` em `update`. Regras CSS tornam-se `Theme` + `Style` no momento da renderização. Observadores de temporizador tornam-se assinaturas em função livre como `interval(period, || Msg.Tick)` de `core.term.app`.
+
+### Modelo TEA mínimo em Verum {#minimal-tea-model}
+
+```verum
+mount core.term.app.{Command, Model, none, quit};
+mount core.term.render.Frame;
+
+type CounterApp is { count: Int };
+type CounterMsg is Inc | Quit;
+
+implement Model for CounterApp {
+    type Msg = CounterMsg;
+
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.count = self.count + 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+
+    fn view(&self, _frame: &mut Frame) {}
+}
+```

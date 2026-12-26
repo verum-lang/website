@@ -3,9 +3,10 @@ sidebar_position: 4
 title: control
 description: Abgegrenzte Fortsetzungen — shift / reset-Termalgebra.
 status: regression-only
+status_detail: "core-tests/control/continuation verfügt über reine Regressions-Interpreter-Abdeckung für CcTerm-Konstruktion, Freie-Variablen-Analyse, Capture-vermeidende Substitution, Kleinschritt-Reduktion, Normalisierung und Alpha-Äquivalenz."
 locale: "de"
 canonicalId: "stdlib/control"
-canonicalSha256: "44dce2afcf020713"
+canonicalSha256: "801dc70ad2e96bd6"
 slug: "/de/docs/stdlib/control"
 ---
 
@@ -42,6 +43,23 @@ Verwenden Sie dieses Modul, wenn Sie:
 Compiler-Analysekerns `verum_types::continuation_calculus` und liefert sowohl
 die Termalgebra als auch einen ausführbaren Kleinschritt-Reduzierer in reinem
 Verum aus.
+
+## Kurzbeispiel {#quick-example}
+
+```verum
+mount core.control.continuation.{
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+};
+
+fn main() {
+    // Reduzieren: reset ((λx. x) "ok") -> "ok"
+    let id = cc_lam("x", cc_var("x"));
+    let term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(term, 16);
+    assert(steps >= 1);
+    assert(cc_alpha_eq(nf, cc_const("ok")));
+}
+```
 
 ## Terme {#terms}
 

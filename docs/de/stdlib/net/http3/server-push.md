@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation und Push-Frame-Codecs sind in core.net.h3.{push, frame} implementiert; core-tests/net/h3/push ist in INVENTORY.md derzeit unverifiziert."
 locale: "de"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "5a1a5147aad6b904"
+canonicalSha256: "53741e79823bc9e1"
 slug: "/de/docs/stdlib/net/http3/server-push"
 ---
 
@@ -35,6 +35,18 @@ CANCEL_PUSH(id) -------->                           // ausstehenden Push ablehne
 
 `core.net.h3.push` (re-exportiert von `core.net.h3`) stellt `PushEmitter`,
 `PushReservation`, `PushError` und `PUSH_STREAM_TYPE` (`0x01_u8`) bereit.
+
+### API-Übersicht {#api-summary}
+
+| Symbol | Signatur / Rolle | Verhalten |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Präfix-Byte für unidirektionale Push-Streams (RFC 9114 §4.6). |
+| `PushEmitter.new()` | `() -> PushEmitter` | Erzeugt einen Emitter ohne Push-Budget, bis `grant(...)` aufgerufen wird. |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | Hebt die inklusive `MAX_PUSH_ID`-Obergrenze an (senkt niemals eine bestehende Zustimmung). |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Reserviert die nächste Push-ID innerhalb des Budgets oder liefert `BudgetExhausted` / `ClientGoneAway`. |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | Verfolgt `CANCEL_PUSH`-Frames vor dem Öffnen von Push-Streams. |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | Begrenzt künftige Reservierungen auf das `GOAWAY`-Push-ID-Limit des Peers. |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | Liest die reservierte Push-ID oder wandelt in `H3Frame.PushPromiseFrame` um. |
 
 - `PushEmitter.new()` startet ohne Client-Zustimmung; der Aufruf von `reserve(headers)` vor einer Zustimmung liefert `PushError.BudgetExhausted { requested, limit }`.
 - `grant(max_id)` setzt eine inklusive Obergrenze (`grant(0_u64)` erlaubt Push-ID `0`). Niedrigere oder doppelte Zustimmungen bewahren das höchste empfangene Limit.

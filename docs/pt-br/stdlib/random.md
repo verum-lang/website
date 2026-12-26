@@ -3,9 +3,10 @@ sidebar_position: 9
 title: random — seguro vs determinístico
 description: "Entropia criptograficamente segura do SO (core.random.secure) separada pelo caminho de mount de PRNGs funcionais e com estado reproduzíveis e distribuições de probabilidade (core.random.deterministic)."
 status: partial
+status_detail: "As suítes de PRNG determinístico e distribuições possuem cobertura parcial no interpretador em core-tests/math/random e nas suítes random; a paridade do CSPRNG do SO entre plataformas permanece acompanhada."
 locale: "pt-br"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/pt-br/docs/stdlib/random"
 ---
 

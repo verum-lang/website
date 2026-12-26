@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: proof
 description: "Pacotes de código portador de prova, reflexão de refinamentos, instantâneos de contrato pré-estado, biblioteca padrão de táticas e declarações de ponte com o núcleo."
-status: regression-only
+status: partial
 status_detail: "core.proof.pcc é estável sob o interpretador; core.proof.reflection não está verificado no inventário de conformidade; contracts_old, tactics e kernel_bridge não foram auditados. Contêineres de prova em tempo de execução retêm artefatos e não estabelecem por si sós aceitação lógica."
 locale: "pt-br"
 canonicalId: "stdlib/proof"
-canonicalSha256: "a0d3f4dbddee2efa"
+canonicalSha256: "b562f9fb74302b51"
 slug: "/pt-br/docs/stdlib/proof"
 ---
 

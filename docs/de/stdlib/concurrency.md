@@ -3,9 +3,10 @@ sidebar_position: 5
 title: concurrency
 description: π-Kalkül-Prozesse und Session-Typen — formale Grundlagen der Nebenläufigkeit.
 status: regression-only
+status_detail: "core-tests/concurrency/{process,session} verfügen über reine Regressions-Interpreter-Abdeckung für Pi-Kalkül-Terme, Substitution, Alpha-Äquivalenz, Session-Protocol-Dualität und Verklemmungsfreiheitsprüfungen."
 locale: "de"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "cb3877b6d6c02a2c"
+canonicalSha256: "99c6dcdf2c67e23f"
 slug: "/de/docs/stdlib/concurrency"
 ---
 

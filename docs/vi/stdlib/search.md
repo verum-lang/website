@@ -3,9 +3,10 @@ sidebar_position: 24
 title: search
 description: "Giao thức tìm kiếm toàn văn và phân diện (faceted) không phụ thuộc backend (SearchIndex), đại số truy vấn/bộ lọc có định kiểu và bộ điều hợp REST Meilisearch v1."
 status: unverified
+status_detail: "Giao thức SearchIndex, đại số truy vấn/bộ lọc và bộ điều hợp REST Meilisearch v1 đã được triển khai trong core.search; core-tests/search/types vẫn chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/search"
-canonicalSha256: "55a1776e21841325"
+canonicalSha256: "b2dc2d968170ef5b"
 slug: "/vi/docs/stdlib/search"
 ---
 

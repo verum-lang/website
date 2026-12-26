@@ -3,9 +3,10 @@ sidebar_position: 22
 title: redis
 description: "Halka 5'te çok amaçlı Redis istemcisi — RESP2/RESP3 kodeği, akıcı RedisConfig oluşturuculu havuzlanmış TCP istemcisi, 46 türlü komut, Akışlar (Streams), Pub/Sub yayımlama, MULTI/EXEC işlemleri ve Lua betik çalıştırma."
 status: regression-only
+status_detail: "core-tests/redis/protocol, RESP3 aktarım türleri ve RespError üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; pubsub, stream, transaction ve canlı TCP istemcisi paketleri doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/tr/docs/stdlib/redis"
 ---
 

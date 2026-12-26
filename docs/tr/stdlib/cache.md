@@ -3,9 +3,10 @@ sidebar_position: 7
 title: cache
 description: "Arka uçtan bağımsız önbellek alt sistemi — CacheBackend protokolü, CacheValue ve CacheTtl modelleri, türlenmiş asenkron yardımcılar ve core.redis üzerinde RedisCacheAdapter."
 status: regression-only
+status_detail: "core-tests/cache/types, CacheValue, CacheTtl ve CacheError üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; bellek ve Redis bağdaştırıcısı gidiş-dönüşleri doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/cache"
-canonicalSha256: "95544922af5a7715"
+canonicalSha256: "080679c941f996b3"
 slug: "/tr/docs/stdlib/cache"
 ---
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Análise e codificação de prioridade RFC 9218 e tipos PRIORITY_UPDATE estão implementados em core.net.h3.priority; core-tests/net/h3/priority está atualmente não verificado em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/pt-br/docs/stdlib/net/http3/priority"
 ---
 
@@ -28,6 +28,19 @@ estruturas de dados de quadros `PRIORITY_UPDATE`.
 - `p.beats(&other) -> Bool` define a ordem de preferência do escalonador: menor
   urgência vence; com urgência igual, não incremental (`false`) vence
   incremental (`true`).
+
+### Resumo da API {#api-summary}
+
+| Símbolo | Assinatura / Papel | Comportamento |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | Retorna o padrão RFC 9218 com urgência `3_u8` e `incremental = false`. |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | Limita urgências acima de `7_u8` (`MAX_URGENCY`) para `7_u8`. |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Acessores somente leitura sobre os campos privados de prioridade. |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Preferência estrita do escalonador (`u` menor primeiro, depois não incremental). |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Analisa dicionário de Campo Estruturado RFC 9218 (`u=0..7`, `i`, `i=?0/?1`). |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Codifica os bytes mínimos canônicos do valor do cabeçalho `Priority`. |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Constrói uma carga útil `PRIORITY_UPDATE` direcionada a um stream de requisição ou ID de push. |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Decodifica o `field_value` embutido de volta para `H3Priority`. |
 
 ## Cabeçalho `Priority` (§4) {#priority-header-4}
 

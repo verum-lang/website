@@ -2,11 +2,12 @@
 sidebar_position: 18
 title: "Money — para birimi farkındalıklı parasal değer"
 description: "Para birimi denetimli aritmetik, açık yuvarlama ve kalan koruyucu bölme ile ISO 4217 Currency tanımlayıcıları ve BigDecimal destekli Money değerleri."
-status: regression-only
+status: partial
+status_detail: "core-tests/money/currency kısmi kapsama, core-tests/money/money ise MoneyError üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; BigDecimal destekli Money aritmetiği text/numeric üzerinde kapılı kalmaya devam etmektedir."
 slug: "/tr/docs/stdlib/money"
 locale: "tr"
 canonicalId: "stdlib/money"
-canonicalSha256: "7e957e88d24be264"
+canonicalSha256: "c233721af291003f"
 ---
 
 # `core.money` — Para birimi farkındalıklı parasal değerler {#core-money-currency-aware-monetary-values}

@@ -1,11 +1,11 @@
 ---
 title: encoding
 description: "Datenkodierung und Serialisierung in reinem Verum (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, Hex, PEM, JCS, JSON Pointer, JSON Patch, Varint, DER)"
-status: regression-only
+status: partial
 status_detail: "Varint ist stabil; hex, base64, base32, json_pointer und cbor verfügen über Regressionsabdeckung; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem und der bleiben unverifiziert."
 locale: "de"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "4d90af22aab1eeee"
+canonicalSha256: "e01178f4c8db1846"
 slug: "/de/docs/stdlib/encoding"
 ---
 

@@ -3,9 +3,10 @@ sidebar_position: 5
 title: archive
 description: "Crea e valida archivi tar USTAR/GNU/PAX (core.archive.tar), ispeziona viste ArchiveEntry e TarEntry, applica lettura rigorosa con limiti e componi con core.compress."
 status: regression-only
+status_detail: "core-tests/archive/tar offre una copertura per l'interprete di sola regressione su EntryType, mappatura dei typeflag USTAR e costruttori TarError; i round-trip completi in streaming degli archivi richiedono una validazione separata."
 locale: "it"
 canonicalId: "stdlib/archive"
-canonicalSha256: "2018f74ab25ebf51"
+canonicalSha256: "b816eea91fc4dd86"
 slug: "/it/docs/stdlib/archive"
 ---
 

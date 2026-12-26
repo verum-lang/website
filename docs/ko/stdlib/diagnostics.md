@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: "읽기 전용 런타임 인트로스펙션 우산 모듈 — PanicReport, CBGR(권한 기반 세대 참조) 할당 뷰, 권한 감사 링, 호출 프레임 및 비동기 태스크 스냅샷."
 status: partial
+status_detail: "core-tests/diagnostics는 PanicReport, Location 합성 및 panic-context 포맷팅에 대한 부분적인 인터프리터 커버리지를 갖추고 있으며, 비동기 TaskInfo 및 MemHeaderView 런타임 빌더는 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/ko/docs/stdlib/diagnostics"
 ---
 

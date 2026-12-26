@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive、チャンク入力のデコード、デッドライン、およびキャンセルフックは core.net.weft.connection に実装されています。INVENTORY.md には専用のサブモジュール別適合性行は存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "9e7da3568ca8b02a"
+canonicalSha256: "f72c83905934d27d"
 slug: "/ja/docs/stdlib/net/weft/connection"
 ---
 
@@ -15,6 +15,14 @@ slug: "/ja/docs/stdlib/net/weft/connection"
 接続単位の HTTP/1.1 パイプラインです。1 つのスポーンされたタスクが、リクエストの到着中は単一の `WeftTransport` ストリーム（プレーン TCP、TLS でラップされた TCP、またはカスタムトランスポート）を keep-alive ループで駆動し、クライアントのクローズ、リスナーのドレイン、デッドラインの経過、またはキャンセルトークンの発火によって終了します。
 
 ソース: `core/net/weft/connection.vr`。
+
+## API サマリー {#api-summary}
+
+| シンボル | 役割 | 主な振る舞い |
+|---|---|---|
+| `ConnectionConfig` | 接続単位の上限とデッドライン | `default()` は最大リクエスト 1 MiB、読み取りバッファ 16 KiB、keep-alive 有効、ヘッダ 5 秒 / ボディ 30 秒 / アイドル 60 秒デッドラインを設定し、`with_pool` と `with_arena_pool` でプール済みスラブ／アリーナを選択できます。 |
+| `serve_http1<T, S>(...)` | HTTP/1.1 keep-alive パイプラインループ | 各ターンで `CancellationToken` とリスナーの `draining` フラグを確認し、フェーズデッドラインを強制し、`x-weft-submitted-at` を付与して `Handler` を呼び出します。 |
+| `ConnError` | 型付き接続エラー ADT | `Cancelled`、`ReadTimeout`（`408`）、`TooLarge`（`413`）、不正なワイヤ構文（`400`）、およびトランスポート I/O エラーを区別します。 |
 
 ## `ConnectionConfig` {#connectionconfig}
 

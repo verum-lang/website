@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Il ciclo di accept, ConnectionRunner, PlainHttp1Runner, il drenaggio/arresto in due fasi e il binding SO_REUSEPORT sono implementati in core.net.weft.listener; il servizio nativo completo e il ciclo di vita dell'arresto richiedono una validazione separata."
 locale: "it"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/it/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,14 @@ con terminazione TLS (`TlsServer<H>`) e upgrade HTTP/2 in chiaro
 (`Http2cRunner`) senza duplicazione di codice.
 
 Sorgente: `core/net/weft/listener.vr`.
+
+## Riepilogo API {#api-summary}
+
+| Simbolo | Ruolo | Comportamento chiave |
+|---|---|---|
+| `ListenerConfig` | Configurazione del ciclo di accept e drenaggio | `default()` imposta 10.000 connessioni massime, 30 s di grazia per il drenaggio, limite di 100 per IP; i builder `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
+| `ConnectionRunner` | Protocollo collegabile per connessione | `run(&self, stream, peer)` guida le connessioni accettate; `refuse_overloaded(&self, stream)` rifiuta le connessioni in modo sincrono quando i budget sono esauriti. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Runner di protocollo integrati | HTTP/1.1 in chiaro (invia `503` in sovraccarico), HTTP/1.1 con terminazione TLS e upgrade HTTP/2 in chiaro sul ciclo di accept condiviso. |
 
 :::caution{title="Copertura di listener e arresto"}
 

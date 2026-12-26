@@ -3,9 +3,10 @@ sidebar_position: 5
 title: konkurensi
 description: Proses kalkulus-π dan tipe sesi — fondasi konkurensi formal.
 status: regression-only
+status_detail: "core-tests/concurrency/{process,session} memiliki cakupan interpreter khusus regresi atas suku kalkulus-pi, substitusi, kesetaraan-alfa, dualitas Protocol sesi, dan pemeriksaan bebas-deadlock."
 locale: "id"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "cb3877b6d6c02a2c"
+canonicalSha256: "99c6dcdf2c67e23f"
 slug: "/id/docs/stdlib/concurrency"
 ---
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "RFC 9218 優先順序剖析、編碼與 PRIORITY_UPDATE 型別已實作於 core.net.h3.priority；core-tests/net/h3/priority 目前在 INVENTORY.md 中仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/zh-tw/docs/stdlib/net/http3/priority"
 ---
 
@@ -22,6 +22,19 @@ RFC 9218 定義了一套跨版本的 HTTP 優先順序配置機制，用以取�
 - `H3Priority.new(urgency: UInt8, incremental: Bool)` 會將 `urgency > 7_u8` 鉗位至 `7_u8`（`0_u8` 為最高急迫度；`7_u8` 為背景流量）。
 - `p.urgency() -> UInt8` 與 `p.is_incremental() -> Bool` 讀取私有欄位。
 - `p.beats(&other) -> Bool` 定義排程器的偏好順序：較低急迫度勝出；在相同急迫度下，非漸進式（`false`）優先於漸進式（`true`）。
+
+### API 摘要 {#api-summary}
+
+| 符號 | 簽章／角色 | 行為 |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | 回傳 RFC 9218 預設急迫度 `3_u8`、`incremental = false`。 |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | 將高於 `7_u8`（`MAX_URGENCY`）的急迫度鉗位至 `7_u8`。 |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | 讀取私有優先順序欄位的唯讀存取子。 |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | 嚴格排程器偏好順序（`u` 較低者優先，其次為非漸進式）。 |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | 剖析 RFC 9218 結構化欄位字典（`u=0..7`、`i`、`i=?0/?1`）。 |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | 編碼最簡正準的 `Priority` 標頭值位元組。 |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | 建構針對請求串流或推送 ID 的 `PRIORITY_UPDATE` 酬載。 |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | 將內嵌的 `field_value` 解碼回 `H3Priority`。 |
 
 ## `Priority` 標頭（§4） {#priority-header-4}
 

@@ -27,6 +27,18 @@ CANCEL_PUSH(id) -------->                           // reject outstanding push
 
 `core.net.h3.push` (re-exported by `core.net.h3`) provides `PushEmitter`, `PushReservation`, `PushError`, and `PUSH_STREAM_TYPE` (`0x01_u8`).
 
+### API summary {#api-summary}
+
+| Symbol | Signature / Role | Behaviour |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Unidirectional push stream prefix byte (RFC 9114 §4.6). |
+| `PushEmitter.new()` | `() -> PushEmitter` | Creates an emitter with no push budget until `grant(...)` is called. |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | Raises the inclusive `MAX_PUSH_ID` ceiling (never lowers an existing grant). |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Allocates the next push ID within budget or returns `BudgetExhausted` / `ClientGoneAway`. |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | Tracks `CANCEL_PUSH` frames before opening push streams. |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | Caps future reservations at peer `GOAWAY` push-ID limit. |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | Reads the reserved push ID or converts into `H3Frame.PushPromiseFrame`. |
+
 - `PushEmitter.new()` starts with no client grant; calling `reserve(headers)` before a grant returns `PushError.BudgetExhausted { requested, limit }`.
 - `grant(max_id)` sets an inclusive ceiling (`grant(0_u64)` permits push ID `0`). Lower or duplicate grants preserve the highest limit received.
 - `reserve(encoded_headers)` returns `Result<PushReservation, PushError>`, exposing `id(&self) -> UInt64` and `into_frame(self) -> H3Frame` (producing `H3Frame.PushPromiseFrame`).

@@ -2,10 +2,11 @@
 sidebar_position: 6
 title: "logic — 模态、线性与分离逻辑"
 description: "模态逻辑（Kripke）、线性逻辑与分离逻辑——会话类型、能力、仿射修饰符与堆形状推理背后的元理论。"
-status: regression-only
+status: partial
+status_detail: "core-tests/logic/linear 在解释器下已达到 stable；core-tests/logic/kripke 与 core-tests/logic/separation 在 INVENTORY.md 中仍处于 unverified 状态。"
 locale: "zh"
 canonicalId: "stdlib/logic"
-canonicalSha256: "0c0fa49923ba3883"
+canonicalSha256: "7c371bc5ba22d77f"
 slug: "/zh/docs/stdlib/logic"
 ---
 

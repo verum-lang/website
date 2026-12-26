@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter、PushReservation 與推送訊框編解碼器皆已實作於 core.net.h3.{push, frame}；core-tests/net/h3/push 在 INVENTORY.md 中目前為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "5a1a5147aad6b904"
+canonicalSha256: "53741e79823bc9e1"
 slug: "/zh-tw/docs/stdlib/net/http3/server-push"
 ---
 
@@ -30,6 +30,18 @@ CANCEL_PUSH(id) -------->                           // 拒絕未決的推送
 ## `PushEmitter`（`core.net.h3.push`） {#pushemitter-core-net-h3-push}
 
 `core.net.h3.push`（由 `core.net.h3` 重新匯出）提供 `PushEmitter`、`PushReservation`、`PushError` 與 `PUSH_STREAM_TYPE`（`0x01_u8`）。
+
+### API 摘要 {#api-summary}
+
+| 符號 | 簽章／角色 | 行為 |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | 單向推送串流前綴位元組（RFC 9114 §4.6）。 |
+| `PushEmitter.new()` | `() -> PushEmitter` | 建立發射器，在呼叫 `grant(...)` 之前沒有推送預算。 |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | 提高包含端點的 `MAX_PUSH_ID` 上限（絕不降低既有授權）。 |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | 在預算內配置下一個推送 ID，或回傳 `BudgetExhausted` / `ClientGoneAway`。 |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | 在開啟推送串流前追蹤 `CANCEL_PUSH` 訊框。 |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | 將未來的保留限制於對端 `GOAWAY` 推送 ID 上限。 |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | 讀取保留的推送 ID 或轉換為 `H3Frame.PushPromiseFrame`。 |
 
 - `PushEmitter.new()` 初始時沒有用戶端授權；在授權之前呼叫 `reserve(headers)` 會回傳 `PushError.BudgetExhausted { requested, limit }`。
 - `grant(max_id)` 設定包含端點的上限（`grant(0_u64)` 允許推送 ID `0`）。較小或重複的授權會保留已收到的最高上限。

@@ -3,9 +3,10 @@ sidebar_position: 4
 title: "control（定界延續）"
 description: "定界延續 — shift / reset 項代數。"
 status: regression-only
+status_detail: "core-tests/control/continuation 在 CcTerm 建構、自由變數分析、避免捕捉的代換、小步歸約、正規化與 alpha-等價上具備僅限迴歸的直譯器涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/control"
-canonicalSha256: "44dce2afcf020713"
+canonicalSha256: "801dc70ad2e96bd6"
 slug: "/zh-tw/docs/stdlib/control"
 ---
 
@@ -28,6 +29,23 @@ slug: "/zh-tw/docs/stdlib/control"
 | `continuation.vr` | `CcTerm`、`CcStep`、智慧建構子、`cc_is_value`、`cc_occurs_free`、`cc_substitute`、`cc_step`、`cc_normalise`、`cc_alpha_eq` |
 
 `core.control.continuation` 是編譯器 `verum_types::continuation_calculus` 分析核心的原始碼層級鏡像，以純 Verum 同時提供項代數與可執行的小步歸約器。
+
+## 快速範例 {#quick-example}
+
+```verum
+mount core.control.continuation.{
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+};
+
+fn main() {
+    // 歸約：reset ((λx. x) "ok") -> "ok"
+    let id = cc_lam("x", cc_var("x"));
+    let term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(term, 16);
+    assert(steps >= 1);
+    assert(cc_alpha_eq(nf, cc_const("ok")));
+}
+```
 
 ## 項（Terms） {#terms}
 

@@ -3,9 +3,10 @@ sidebar_position: 5
 title: archive
 description: "Створення та валідація tar-архівів USTAR/GNU/PAX (core.archive.tar), інспектування представлень ArchiveEntry і TarEntry, примусове обмежене суворе читання та композиція з core.compress."
 status: regression-only
+status_detail: "core-tests/archive/tar має регресійне покриття в інтерпретаторі над EntryType, зіставленням прапорців типу USTAR і конструкторами TarError; повні потокові цикли архівування потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/archive"
-canonicalSha256: "2018f74ab25ebf51"
+canonicalSha256: "b816eea91fc4dd86"
 slug: "/uk/docs/stdlib/archive"
 ---
 

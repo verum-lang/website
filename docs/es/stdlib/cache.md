@@ -4,8 +4,9 @@ locale: "es"
 title: "caché"
 description: "Subsistema de caché independiente del backend — protocolo CacheBackend, modelos CacheValue y CacheTtl, utilidades asíncronas tipadas y RedisCacheAdapter sobre core.redis."
 status: regression-only
+status_detail: "core-tests/cache/types cuenta con cobertura de intérprete solo de regresión sobre CacheValue, CacheTtl y CacheError; los viajes de ida y vuelta de los adaptadores en memoria y Redis permanecen sin verificar."
 canonicalId: "stdlib/cache"
-canonicalSha256: "95544922af5a7715"
+canonicalSha256: "080679c941f996b3"
 slug: "/es/docs/stdlib/cache"
 ---
 

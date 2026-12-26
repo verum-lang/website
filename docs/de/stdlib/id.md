@@ -3,9 +3,10 @@ sidebar_position: 10
 title: "id — eindeutige Bezeichner"
 description: "Generatoren, Parser und Auswahlhilfen für UUID (v4 und v7), ULID, NanoID und 64-Bit-Snowflake-Bezeichner."
 status: partial
+status_detail: "Parsing-, Layout- und Generator-Suiten für UUID, ULID, NanoID und Snowflake verfügen über partielle Interpreter-Abdeckung in core-tests/base/{uuid,ulid,nanoid,snowflake}; OS-Entropie- und Clock-Dispatch-Randfälle bleiben nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/id"
-canonicalSha256: "88c73cdceff0e6f9"
+canonicalSha256: "7d496c8bcc1bf1b1"
 slug: "/de/docs/stdlib/id"
 ---
 

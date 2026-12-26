@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: proof
 description: "Пакети proof-carrying code, рефлексія уточнень, знімки передстану контрактів, стандартна бібліотека тактик та оголошення моста до ядра."
-status: regression-only
+status: partial
 status_detail: "core.proof.pcc стабільний в інтерпретаторі; core.proof.reflection залишається неверифікованим в інвентарі відповідності; contracts_old, tactics і kernel_bridge не пройшли аудит. Контейнери доведень часу виконання зберігають артефакти й самі по собі не встановлюють логічного прийняття."
 locale: "uk"
 canonicalId: "stdlib/proof"
-canonicalSha256: "a0d3f4dbddee2efa"
+canonicalSha256: "b562f9fb74302b51"
 slug: "/uk/docs/stdlib/proof"
 ---
 

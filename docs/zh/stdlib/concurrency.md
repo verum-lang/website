@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "concurrency（并发形式模型）"
 description: "π-演算进程与会话类型——形式化并发基础。"
 status: regression-only
+status_detail: "core-tests/concurrency/{process,session} 针对 π-演算项、替换、α-等价、会话 Protocol 对偶性与死锁自由度检查具备 regression-only 解释器覆盖。"
 locale: "zh"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "cb3877b6d6c02a2c"
+canonicalSha256: "99c6dcdf2c67e23f"
 slug: "/zh/docs/stdlib/concurrency"
 ---
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation và các bộ mã hóa/giải mã khung đẩy đã được cài đặt trong core.net.h3.{push, frame}; core-tests/net/h3/push hiện chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "5a1a5147aad6b904"
+canonicalSha256: "53741e79823bc9e1"
 slug: "/vi/docs/stdlib/net/http3/server-push"
 ---
 
@@ -30,6 +30,18 @@ CANCEL_PUSH(id) -------->                           // từ chối lượt đẩ
 ## `PushEmitter` (`core.net.h3.push`) {#pushemitter-core-net-h3-push}
 
 `core.net.h3.push` (được tái xuất bởi `core.net.h3`) cung cấp `PushEmitter`, `PushReservation`, `PushError`, và `PUSH_STREAM_TYPE` (`0x01_u8`).
+
+### Tóm tắt API {#api-summary}
+
+| Ký hiệu | Chữ ký / Vai trò | Hành vi |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Byte tiền tố của luồng đẩy đơn hướng (RFC 9114 §4.6). |
+| `PushEmitter.new()` | `() -> PushEmitter` | Tạo một emitter chưa có ngân sách đẩy cho đến khi gọi `grant(...)`. |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | Nâng ngưỡng trần `MAX_PUSH_ID` bao gồm cả đầu mút (không bao giờ hạ thấp cấp phép hiện có). |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Cấp phát ID đẩy tiếp theo trong ngân sách hoặc trả về `BudgetExhausted` / `ClientGoneAway`. |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | Theo dõi các khung `CANCEL_PUSH` trước khi mở luồng đẩy. |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | Giới hạn các lần đặt chỗ tương lai ở mức giới hạn push-ID `GOAWAY` của máy khách. |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | Đọc ID đẩy đã đặt chỗ hoặc chuyển đổi thành `H3Frame.PushPromiseFrame`. |
 
 - `PushEmitter.new()` khởi tạo mà chưa có cấp phép từ máy khách; gọi `reserve(headers)` trước khi có cấp phép trả về `PushError.BudgetExhausted { requested, limit }`.
 - `grant(max_id)` đặt ngưỡng trần bao gồm cả đầu mút (`grant(0_u64)` cho phép ID đẩy `0`). Các cấp phép thấp hơn hoặc trùng lặp giữ nguyên giới hạn cao nhất đã nhận.

@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: "Salt okunur çalışma zamanı içebakış şemsiyesi — PanicReport, CBGR ayırma görünümleri, yetki denetim halkası, çağrı çerçeveleri ve eşzamansız görev anlık görüntüleri."
 status: partial
+status_detail: "core-tests/diagnostics, PanicReport, Location bileşimi ve panik-bağlam biçimlendirmesi üzerinde kısmi yorumlayıcı kapsamına sahiptir; eşzamansız TaskInfo ve MemHeaderView çalışma zamanı oluşturucuları izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/tr/docs/stdlib/diagnostics"
 ---
 

@@ -3,6 +3,7 @@ sidebar_position: 27
 title: storage
 description: Backend-agnostic object-storage subsystem — ObjectStore protocol, metadata and request options, StorageError taxonomy, and S3-compatible SigV4 client.
 status: regression-only
+status_detail: "core-tests/storage/types carries regression-only interpreter coverage over StorageError and PresignMethod; S3 client and SigV4 signing suites remain unverified in INVENTORY.md."
 ---
 
 # `core.storage` — Object storage

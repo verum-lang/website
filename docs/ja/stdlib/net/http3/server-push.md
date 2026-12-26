@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter、PushReservation、およびプッシュフレームコーデックは core.net.h3.{push, frame} に実装されています。core-tests/net/h3/push は現在 INVENTORY.md 上では未検証です。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "5a1a5147aad6b904"
+canonicalSha256: "53741e79823bc9e1"
 slug: "/ja/docs/stdlib/net/http3/server-push"
 ---
 
@@ -30,6 +30,18 @@ CANCEL_PUSH(id) -------->                           // 未完了のプッシュ�
 ## `PushEmitter`（`core.net.h3.push`） {#pushemitter-core-net-h3-push}
 
 `core.net.h3.push`（`core.net.h3` により再エクスポート）は `PushEmitter`、`PushReservation`、`PushError`、および `PUSH_STREAM_TYPE`（`0x01_u8`）を提供します。
+
+### API サマリー {#api-summary}
+
+| シンボル | シグネチャ / 役割 | 振る舞い |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | 単方向プッシュストリームのプレフィックスバイト（RFC 9114 §4.6）。 |
+| `PushEmitter.new()` | `() -> PushEmitter` | `grant(...)` が呼ばれるまでプッシュバジェットのないエミッタを作成します。 |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | 包含的な `MAX_PUSH_ID` 上限を引き上げます（既存の許可を下げることはありません）。 |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | バジェット内で次のプッシュ ID を割り当てるか、`BudgetExhausted` / `ClientGoneAway` を返します。 |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | プッシュストリームを開く前に `CANCEL_PUSH` フレームを追跡します。 |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | 今後の予約をピアの `GOAWAY` プッシュ ID 上限に制限します。 |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | 予約されたプッシュ ID を読み取るか、`H3Frame.PushPromiseFrame` へ変換します。 |
 
 - `PushEmitter.new()` はクライアントからの許可なしの状態から開始します。許可前に `reserve(headers)` を呼び出すと `PushError.BudgetExhausted { requested, limit }` を返します。
 - `grant(max_id)` は包含的な上限を設定します（`grant(0_u64)` はプッシュ ID `0` を許可します）。より低い、または重複する許可では、受信した最高上限が保持されます。

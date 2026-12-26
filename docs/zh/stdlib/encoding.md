@@ -1,11 +1,11 @@
 ---
 title: encoding
 description: 数据编码与序列化（JSON、JSONB、BSON、CBOR、MessagePack、Base64/32/58、hex、PEM、JCS、JSON Pointer、JSON Patch、varint、DER）
-status: regression-only
+status: partial
 status_detail: "varint 已达到稳定状态；hex、base64、base32、json_pointer 与 cbor 具备回归测试覆盖；json、jsonb、value、jcs、json_patch、bson、msgpack、base58、pem 与 der 仍未验证。"
 locale: "zh"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "4d90af22aab1eeee"
+canonicalSha256: "e01178f4c8db1846"
 slug: "/zh/docs/stdlib/encoding"
 ---
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Цикл accept, ConnectionRunner, PlainHttp1Runner, двухфазное дренирование и завершение работы, а также привязка SO_REUSEPORT реализованы в core.net.weft.listener; полноценное нативное обслуживание и жизненный цикл завершения работы требуют отдельной валидации."
 locale: "ru"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/ru/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,14 @@ slug: "/ru/docs/stdlib/net/weft/listener"
 (`Http2cRunner`) без дублирования кода.
 
 Исходный код: `core/net/weft/listener.vr`.
+
+## Сводка API {#api-summary}
+
+| Символ | Роль | Ключевое поведение |
+|---|---|---|
+| `ListenerConfig` | Конфигурация цикла accept и дренирования | `default()` задаёт максимум 10 000 соединений, льготный период дренирования 30 с и лимит 100 на один IP; строители `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
+| `ConnectionRunner` | Подключаемый протокол обработки соединения | `run(&self, stream, peer)` ведёт принятые соединения; `refuse_overloaded(&self, stream)` синхронно отклоняет соединения при исчерпании бюджета. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Встроенные исполнители протоколов | Обычный HTTP/1.1 (отправляет `503` при перегрузке), HTTP/1.1 с терминацией TLS и обновление до HTTP/2 в открытом виде поверх общего цикла accept. |
 
 :::caution{title="Покрытие слушателя и завершения работы"}
 

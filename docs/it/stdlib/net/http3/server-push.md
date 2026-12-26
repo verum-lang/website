@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation e i codec dei frame di push sono implementati in core.net.h3.{push, frame}; core-tests/net/h3/push risulta attualmente non verificato in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "5a1a5147aad6b904"
+canonicalSha256: "53741e79823bc9e1"
 slug: "/it/docs/stdlib/net/http3/server-push"
 ---
 
@@ -30,6 +30,18 @@ CANCEL_PUSH(id) -------->                           // rifiuta un push pendente
 ## `PushEmitter` (`core.net.h3.push`) {#pushemitter-core-net-h3-push}
 
 `core.net.h3.push` (riesportato da `core.net.h3`) fornisce `PushEmitter`, `PushReservation`, `PushError` e `PUSH_STREAM_TYPE` (`0x01_u8`).
+
+### Riepilogo API {#api-summary}
+
+| Simbolo | Firma / Ruolo | Comportamento |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Byte di prefisso dello stream di push unidirezionale (RFC 9114 §4.6). |
+| `PushEmitter.new()` | `() -> PushEmitter` | Crea un emettitore senza budget di push finché non viene chiamato `grant(...)`. |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | Innalza il tetto inclusivo `MAX_PUSH_ID` (non abbassa mai una concessione esistente). |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Alloca il successivo ID push entro il budget oppure restituisce `BudgetExhausted` / `ClientGoneAway`. |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | Traccia i frame `CANCEL_PUSH` prima di aprire gli stream di push. |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | Limita le prenotazioni future al limite dell'ID push del `GOAWAY` del peer. |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | Legge l'ID push prenotato o converte in `H3Frame.PushPromiseFrame`. |
 
 - `PushEmitter.new()` inizia senza alcuna concessione del client; chiamare `reserve(headers)` prima di una concessione restituisce `PushError.BudgetExhausted { requested, limit }`.
 - `grant(max_id)` imposta un tetto inclusivo (`grant(0_u64)` consente l'ID di push `0`). Concessioni inferiori o duplicate preservano il limite più alto ricevuto.

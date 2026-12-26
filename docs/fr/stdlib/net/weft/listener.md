@@ -6,7 +6,7 @@ status: unverified
 status_detail: "La boucle d’acceptation, ConnectionRunner, PlainHttp1Runner, le drainage/arrêt en deux phases et la liaison SO_REUSEPORT sont implémentés dans core.net.weft.listener ; le service complet en natif et le cycle de vie d’arrêt nécessitent une validation distincte."
 locale: "fr"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/fr/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,14 @@ qu’une seule et même boucle d’acceptation pilote les variantes TCP en clair
 HTTP/2 en texte clair (`Http2cRunner`) sans duplication de code.
 
 Source : `core/net/weft/listener.vr`.
+
+## Résumé de l’API {#api-summary}
+
+| Symbole | Rôle | Comportement clé |
+|---|---|---|
+| `ListenerConfig` | Configuration de boucle d’acceptation et de vidange | `default()` fixe 10 000 connexions max, 30 s de grâce de drainage, et 100 par IP ; les constructeurs `with_drain_grace_ms`, `with_reuseport` et `with_per_ip_max` affinent ces paramètres. |
+| `ConnectionRunner` | Protocole enfichable par connexion | `run(&self, stream, peer)` pilote les connexions acceptées ; `refuse_overloaded(&self, stream)` rejette les connexions de manière synchrone lorsque les budgets sont épuisés. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Exécuteurs de protocole intégrés | HTTP/1.1 en texte clair (envoie `503` en cas de surcharge), HTTP/1.1 avec terminaison TLS et mise à niveau HTTP/2 en texte clair sur la boucle d’acceptation partagée. |
 
 :::caution{title="Couverture de l’écouteur et de l’arrêt"}
 

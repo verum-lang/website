@@ -6,7 +6,7 @@ status: unverified
 status_detail: "RFC 9218 优先级解析、编码与 PRIORITY_UPDATE 类型已在 core.net.h3.priority 中实现；core-tests/net/h3/priority 在 INVENTORY.md 中当前处于未验证状态。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/zh/docs/stdlib/net/http3/priority"
 ---
 
@@ -22,6 +22,19 @@ RFC 9218 定义了一套跨版本的 HTTP 优先级方案，用以取代已弃�
 - `H3Priority.new(urgency: UInt8, incremental: Bool)` 将 `urgency > 7_u8` 钳制至 `7_u8`（`0_u8` 为最高紧急度；`7_u8` 为后台流量）。
 - `p.urgency() -> UInt8` 与 `p.is_incremental() -> Bool` 读取私有字段。
 - `p.beats(&other) -> Bool` 定义调度器偏好顺序：紧急度数值更小者胜出；紧急度相同时，非增量（`false`）优先于增量（`true`）。
+
+### API 摘要 {#api-summary}
+
+| 符号 | 签名 / 职责 | 行为 |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | 返回 RFC 9218 默认紧急度 `3_u8`，`incremental = false`。 |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | 将高于 `7_u8`（`MAX_URGENCY`）的紧急度钳制为 `7_u8`。 |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | 私有优先级字段的只读访问器。 |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | 严格调度器偏好顺序（先比较更小的 `u`，再比较非增量）。 |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | 解析 RFC 9218 结构化字段字典（`u=0..7`、`i`、`i=?0/?1`）。 |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | 编码最小规范化的 `Priority` 头部值字节序列。 |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | 构造指向请求流或推送 ID 的 `PRIORITY_UPDATE` 载荷。 |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | 将嵌入的 `field_value` 解码回 `H3Priority`。 |
 
 ## `Priority` 头部（§4） {#priority-header-4}
 

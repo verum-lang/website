@@ -2,11 +2,12 @@
 sidebar_position: 25
 title: "core.action — Các thực thi Diakrisis phía DC"
 description: "Nửa Hướng phụ thuộc (Dependency-Centric) của đối ngẫu AC/OC: các nguyên thủy ε, phát biểu (articulation), thực thi (enactment), chuẩn hóa gauge, monad Kleisli, ludics có giới hạn và giám sát tính nhất quán."
-status: regression-only
+status: partial
+status_detail: "core-tests/action/gauge có độ bao phủ một phần trên source-VBC và LLVM gốc; effects, primitives và articulation có các bộ kiểm thử trình thông dịch chỉ hồi quy (regression-only); các bộ kiểm thử monad và coherence vẫn chưa được xác minh."
 slug: "/vi/docs/stdlib/action"
 locale: "vi"
 canonicalId: "stdlib/action"
-canonicalSha256: "9f7c4883531e9ed9"
+canonicalSha256: "8d9bd4f29ebd676b"
 ---
 
 # `core.action` — Các thực thi Diakrisis phía DC {#core-action-the-dc-side-diakrisis-enactments}

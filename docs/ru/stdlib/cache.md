@@ -4,8 +4,9 @@ locale: "ru"
 title: "Кэш (cache)"
 description: "Независимая от бэкенда подсистема кэширования — протокол CacheBackend, модели CacheValue и CacheTtl, типизированные асинхронные помощники и RedisCacheAdapter поверх core.redis."
 status: regression-only
+status_detail: "Набор core-tests/cache/types имеет регрессионное покрытие в интерпретаторе для CacheValue, CacheTtl и CacheError; полные циклы работы адаптеров в памяти и Redis остаются непроверенными."
 canonicalId: "stdlib/cache"
-canonicalSha256: "95544922af5a7715"
+canonicalSha256: "080679c941f996b3"
 slug: "/ru/docs/stdlib/cache"
 ---
 

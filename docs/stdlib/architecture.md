@@ -3,6 +3,7 @@ sidebar_position: 4
 title: architecture
 description: ATS-V Architectural Type System library — canonical primitives, smart constructors, CVE specification types, 46-pattern anti-pattern catalog, MTAC, counterfactual, adjunction, Yoneda, composition, corpus, capability ontology, and phase orchestration.
 status: regression-only
+status_detail: "core-tests/architecture/{phase,parse,composition,corpus} carry regression-only interpreter coverage over the ATS-V data surface; remaining adjunction, anti-pattern, and MTAC suites are unverified."
 ---
 
 # `core.architecture` — ATS-V Architectural Type System

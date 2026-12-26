@@ -3,6 +3,7 @@ sidebar_position: 11
 title: configuration
 description: Format-agnostic configuration subsystem — ConfigValue hub, FormatRegistry, TOML 1.0 and JSON adapters, capability-checked cross-format conversion, and ConfigError taxonomy.
 status: regression-only
+status_detail: "core-tests/configuration/error carries regression-only interpreter coverage over format IDs and ConfigError routing; format, json, toml, registry, and convert suites remain unverified in INVENTORY.md."
 ---
 
 # `core.configuration` — Universal configuration subsystem

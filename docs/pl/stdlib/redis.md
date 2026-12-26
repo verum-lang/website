@@ -3,9 +3,10 @@ sidebar_position: 22
 title: redis
 description: "Wielozadaniowy klient Redis w Pierścieniu 5 — kodek RESP2/RESP3, pulowany klient TCP z płynnymi konstruktorami RedisConfig, 46 typowanych poleceń, Streams, publikowanie Pub/Sub, transakcje MULTI/EXEC oraz skrypty Lua."
 status: regression-only
+status_detail: "core-tests/redis/protocol ma pokrycie wyłącznie regresyjne w interpreterze dla typów przewodowych RESP3 oraz RespError; zestawy pubsub, stream, transaction oraz klienta TCP na żywo pozostają niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/pl/docs/stdlib/redis"
 ---
 

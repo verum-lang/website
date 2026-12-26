@@ -3,9 +3,10 @@ sidebar_position: 11
 title: configuration
 description: "Sottosistema di configurazione indipendente dal formato — hub ConfigValue, FormatRegistry, adattatori TOML 1.0 e JSON, conversione tra formati con verifica delle capability e tassonomia ConfigError."
 status: regression-only
+status_detail: "core-tests/configuration/error offre una copertura per l'interprete di sola regressione su ID di formato e instradamento di ConfigError; le suite format, json, toml, registry e convert restano non verificate in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "db2c7ef5278a5ef8"
+canonicalSha256: "477e54ad2e9120f6"
 slug: "/it/docs/stdlib/configuration"
 ---
 

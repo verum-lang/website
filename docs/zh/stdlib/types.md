@@ -1,10 +1,11 @@
 ---
 title: "core.types — 高级类型系统原语"
 description: "多态种类（polymorphic kinds）、定量类型理论（QTT）与双层类型理论（2LTT）—— 验证层与高阶类型库所依托的研究级词汇表。"
-status: regression-only
+status: partial
+status_detail: "core-tests/types/poly_kinds 在解释器下已达到 complete；core-tests/types/qtt 与 core-tests/types/two_level 针对 QTT 与 2LTT 数据接口具备 regression-only 覆盖。"
 locale: "zh"
 canonicalId: "stdlib/types"
-canonicalSha256: "fb7daf5388d3053b"
+canonicalSha256: "5c80ef187ffb5d93"
 slug: "/zh/docs/stdlib/types"
 ---
 

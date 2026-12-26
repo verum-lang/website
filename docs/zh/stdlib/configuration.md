@@ -3,9 +3,10 @@ sidebar_position: 11
 title: "configuration（配置子系统）"
 description: "格式无关的配置子系统 —— ConfigValue 模型中心、FormatRegistry、TOML 1.0 与 JSON 适配器、带能力校验的跨格式转换以及 ConfigError 错误分类体系。"
 status: regression-only
+status_detail: "core-tests/configuration/error 针对格式 ID 与 ConfigError 路由具备 regression-only 解释器覆盖；format、json、toml、registry 与 convert 测试套件在 INVENTORY.md 中仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "db2c7ef5278a5ef8"
+canonicalSha256: "477e54ad2e9120f6"
 slug: "/zh/docs/stdlib/configuration"
 ---
 

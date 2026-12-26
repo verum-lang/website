@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: proof
 description: "Bundel proof-carrying code, refleksi penyempurnaan, cuplikan kontrak pra-keadaan, pustaka taktik standar, dan deklarasi jembatan kernel."
-status: regression-only
+status: partial
 status_detail: "core.proof.pcc stabil di bawah interpreter; core.proof.reflection belum terverifikasi dalam inventaris kesesuaian; contracts_old, tactics, dan kernel_bridge belum diaudit. Kontainer bukti runtime menyimpan artefak dan tidak dengan sendirinya menetapkan penerimaan logis."
 locale: "id"
 canonicalId: "stdlib/proof"
-canonicalSha256: "a0d3f4dbddee2efa"
+canonicalSha256: "b562f9fb74302b51"
 slug: "/id/docs/stdlib/proof"
 ---
 

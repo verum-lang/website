@@ -3,9 +3,10 @@ sidebar_position: 3
 title: "signal"
 description: "Linux 與 macOS 上的非同步合併訊號串流、程序處置方式與作用域訊號守衛。"
 status: partial
+status_detail: "core-tests/signal 在 Signal 變體與 POSIX 訊號編號上具備部分直譯器涵蓋率；非同步訊號串流與程序守衛已在語言一致性測試套件中測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/zh-tw/docs/stdlib/signal"
 ---
 

@@ -3,9 +3,10 @@ sidebar_position: 11
 title: configuration
 description: "Підсистема конфігурації, незалежна від формату — концентратор ConfigValue, FormatRegistry, адаптери TOML 1.0 та JSON, міжформатне перетворення з перевіркою можливостей і таксономія ConfigError."
 status: regression-only
+status_detail: "core-tests/configuration/error має регресійне покриття в інтерпретаторі над ідентифікаторами форматів і маршрутизацією ConfigError; набори format, json, toml, registry і convert залишаються неперевіреними в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "db2c7ef5278a5ef8"
+canonicalSha256: "477e54ad2e9120f6"
 slug: "/uk/docs/stdlib/configuration"
 ---
 

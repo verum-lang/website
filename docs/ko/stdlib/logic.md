@@ -2,10 +2,11 @@
 sidebar_position: 6
 title: "logic"
 description: "양상 논리(Kripke), 선형 논리, 분리 논리 — 세션 타입, 권한(capability), 아핀 수정자 및 힙 형태 추론의 메타이론입니다."
-status: regression-only
+status: partial
+status_detail: "core-tests/logic/linear는 인터프리터에서 stable 상태이며, core-tests/logic/kripke 및 core-tests/logic/separation은 INVENTORY.md에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/logic"
-canonicalSha256: "0c0fa49923ba3883"
+canonicalSha256: "7c371bc5ba22d77f"
 slug: "/ko/docs/stdlib/logic"
 ---
 

@@ -2,11 +2,12 @@
 sidebar_position: 18
 title: "Money — valeur monétaire sensible à la devise"
 description: "Descripteurs de devises ISO 4217 Currency et valeurs Money adossées à BigDecimal avec arithmétique contrôlée par devise, arrondi explicite et partage équitable préservant les restes."
-status: regression-only
+status: partial
+status_detail: "core-tests/money/currency dispose d'une couverture partielle et core-tests/money/money dispose d'une couverture de régression dans l'interpréteur sur MoneyError ; l'arithmétique Money adossée à BigDecimal reste conditionnée par text/numeric."
 slug: "/fr/docs/stdlib/money"
 locale: "fr"
 canonicalId: "stdlib/money"
-canonicalSha256: "7e957e88d24be264"
+canonicalSha256: "c233721af291003f"
 ---
 
 # `core.money` — Valeurs monétaires sensibles à la devise {#core-money-currency-aware-monetary-values}

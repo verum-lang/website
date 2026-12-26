@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: proof
 description: "証明付きコードバンドル、篩リフレクション、事前状態契約スナップショット、標準タクティックライブラリ、およびカーネルブリッジ宣言。"
-status: regression-only
+status: partial
 status_detail: "core.proof.pcc はインタプリタ下で安定しています。core.proof.reflection は適合性インベントリ上では未検証であり、contracts_old、tactics、および kernel_bridge は未監査です。実行時証明コンテナは成果物を保持するものであり、それ自体は論理的受容を確立するものではありません。"
 locale: "ja"
 canonicalId: "stdlib/proof"
-canonicalSha256: "a0d3f4dbddee2efa"
+canonicalSha256: "b562f9fb74302b51"
 slug: "/ja/docs/stdlib/proof"
 ---
 

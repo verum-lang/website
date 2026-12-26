@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zgodność w interpreterze obejmuje core.context.{scope,error,provider,standard,mod} (przy czym wybrane przypadki provider i mod są zweryfikowane na obu poziomach); kompozycja warstw jest obniżana przez kompilator i testowana w zestawie zgodności języka."
 locale: "pl"
 canonicalId: "stdlib/context"
-canonicalSha256: "2875e3450e7cb6e0"
+canonicalSha256: "6f4465868e4a119b"
 slug: "/pl/docs/stdlib/context"
 ---
 
@@ -47,6 +47,26 @@ zawieszania wykonania. Dotyczy to także niektórych ścieżek zgłaszania błę
 Dostawca może również zostać odrzucony, jeśli kompilator nie potrafi ustalić
 czasu życia przechowywanych referencji po zapisie. Odczyty przez `get_ref()`
 należy utrzymywać w obrębie czasu życia bieżącej wartości w pamięci podręcznej.
+
+## Szybki przykład {#quick-example}
+
+```verum
+mount core.context.scope.{Scope, ContextScope};
+mount core.context.error.ContextError;
+
+fn main() {
+    assert(Scope.Request.can_depend_on(Scope.Singleton));
+    assert(!Scope.Singleton.can_depend_on(Scope.Request));
+
+    let root = ContextScope.root();
+    assert_eq(root.current_depth(), 0);
+    let nested = root.enter();
+    assert_eq(nested.current_depth(), 1);
+
+    let err = ContextError.NotFound("Database");
+    assert(err is ContextError.NotFound(_));
+}
+```
 
 ## Dwa poziomy DI {#two-levels-of-di}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation e os codecs de quadros de push estão implementados em core.net.h3.{push, frame}; core-tests/net/h3/push permanece atualmente não verificada em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "5a1a5147aad6b904"
+canonicalSha256: "53741e79823bc9e1"
 slug: "/pt-br/docs/stdlib/net/http3/server-push"
 ---
 
@@ -34,6 +34,18 @@ CANCEL_PUSH(id) -------->                           // rejeita push pendente
 
 `core.net.h3.push` (reexportado por `core.net.h3`) fornece `PushEmitter`,
 `PushReservation`, `PushError` e `PUSH_STREAM_TYPE` (`0x01_u8`).
+
+### Resumo da API {#api-summary}
+
+| Símbolo | Assinatura / Papel | Comportamento |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Byte de prefixo de fluxo de push unidirecional (RFC 9114 §4.6). |
+| `PushEmitter.new()` | `() -> PushEmitter` | Cria um emissor sem orçamento de push até que `grant(...)` seja chamado. |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | Eleva o teto inclusivo `MAX_PUSH_ID` (nunca reduz uma concessão existente). |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Aloca o próximo ID de push dentro do orçamento ou retorna `BudgetExhausted` / `ClientGoneAway`. |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | Rastreia quadros `CANCEL_PUSH` antes de abrir fluxos de push. |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | Limita reservas futuras ao limite de ID de push do `GOAWAY` do par. |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | Lê o ID de push reservado ou converte em `H3Frame.PushPromiseFrame`. |
 
 - `PushEmitter.new()` começa sem concessão do cliente; chamar `reserve(headers)` antes de uma concessão retorna `PushError.BudgetExhausted { requested, limit }`.
 - `grant(max_id)` define um teto inclusivo (`grant(0_u64)` permite o ID de push `0`). Concessões menores ou duplicadas preservam o maior limite recebido.

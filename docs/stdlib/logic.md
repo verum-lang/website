@@ -2,7 +2,8 @@
 sidebar_position: 6
 title: logic
 description: Modal logic (Kripke), linear logic, and separation logic — the metatheory behind session types, capabilities, affine modifiers, and heap-shape reasoning.
-status: regression-only
+status: partial
+status_detail: "core-tests/logic/linear is stable under the interpreter; core-tests/logic/kripke and core-tests/logic/separation remain unverified in INVENTORY.md."
 ---
 
 # `core.logic` — Modal, linear, and separation logic {#core-logic-modal-and-linear-logic}

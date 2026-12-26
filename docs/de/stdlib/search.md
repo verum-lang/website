@@ -3,9 +3,10 @@ sidebar_position: 24
 title: search
 description: "Backend-agnostisches Volltext- und Facettensuch-Protokoll (SearchIndex), typisierte Abfrage-/Filteralgebra und Meilisearch-v1-REST-Adapter."
 status: unverified
+status_detail: "Das SearchIndex-Protokoll, die Abfrage-/Filteralgebra und der Meilisearch-v1-REST-Adapter sind in core.search implementiert; core-tests/search/types bleibt in INVENTORY.md unverifiziert."
 locale: "de"
 canonicalId: "stdlib/search"
-canonicalSha256: "55a1776e21841325"
+canonicalSha256: "b2dc2d968170ef5b"
 slug: "/de/docs/stdlib/search"
 ---
 

@@ -1,10 +1,11 @@
 ---
 title: "core.types — розширені примітиви системи типів"
 description: "Поліморфні роди, кількісна теорія типів (QTT) та дворівнева теорія типів (2LTT) — дослідницький словник, на якому будуються шар верифікації та бібліотеки вищих родів."
-status: regression-only
+status: partial
+status_detail: "core-tests/types/poly_kinds є завершеним в інтерпретаторі; core-tests/types/qtt і core-tests/types/two_level мають регресійне покриття над поверхнями даних QTT і 2LTT."
 locale: "uk"
 canonicalId: "stdlib/types"
-canonicalSha256: "fb7daf5388d3053b"
+canonicalSha256: "5c80ef187ffb5d93"
 slug: "/uk/docs/stdlib/types"
 ---
 

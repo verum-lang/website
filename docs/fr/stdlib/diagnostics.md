@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: "Surface d’introspection d’exécution en lecture seule — PanicReport, vues d’allocation CBGR, anneau d’audit des capacités, trames d’appel et instantanés de tâches asynchrones."
 status: partial
+status_detail: "core-tests/diagnostics dispose d'une couverture partielle dans l'interpréteur sur PanicReport, la composition de Location et le formatage du contexte de panique ; les constructeurs d'exécution asynchrones TaskInfo et MemHeaderView restent suivis."
 locale: "fr"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/fr/docs/stdlib/diagnostics"
 ---
 

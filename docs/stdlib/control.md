@@ -3,6 +3,7 @@ sidebar_position: 4
 title: control
 description: Delimited continuations — shift / reset term algebra.
 status: regression-only
+status_detail: "core-tests/control/continuation carries regression-only interpreter coverage over CcTerm construction, free-variable analysis, capture-avoiding substitution, small-step reduction, normalisation, and alpha-equivalence."
 ---
 
 # `core.control` — Delimited Continuations
@@ -37,6 +38,23 @@ Use this module when you want to:
 `core.control.continuation` is the source-level mirror of the compiler's
 `verum_types::continuation_calculus` analysis core, shipping both the
 term algebra and an executable small-step reducer in pure Verum.
+
+## Quick example {#quick-example}
+
+```verum
+mount core.control.continuation.{
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+};
+
+fn main() {
+    // Reduce: reset ((λx. x) "ok") -> "ok"
+    let id = cc_lam("x", cc_var("x"));
+    let term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(term, 16);
+    assert(steps >= 1);
+    assert(cc_alpha_eq(nf, cc_const("ok")));
+}
+```
 
 ## Terms
 

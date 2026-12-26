@@ -6,7 +6,7 @@ status: partial
 status_detail: "La conformidad del intérprete cubre core.context.{scope,error,provider,standard,mod} (con casos seleccionados de provider y mod verificados en ambos niveles); la composición de capas es reducida por el compilador y probada en la suite de conformidad del lenguaje."
 locale: "es"
 canonicalId: "stdlib/context"
-canonicalSha256: "2875e3450e7cb6e0"
+canonicalSha256: "6f4465868e4a119b"
 slug: "/es/docs/stdlib/context"
 ---
 
@@ -43,6 +43,26 @@ notificación de errores.
 También se puede rechazar un proveedor si el compilador no puede establecer el tiempo de
 vida de las referencias almacenadas después de una escritura. Mantenga las lecturas mediante
 `get_ref()` dentro del tiempo de vida del valor actual en caché.
+
+## Ejemplo rápido {#quick-example}
+
+```verum
+mount core.context.scope.{Scope, ContextScope};
+mount core.context.error.ContextError;
+
+fn main() {
+    assert(Scope.Request.can_depend_on(Scope.Singleton));
+    assert(!Scope.Singleton.can_depend_on(Scope.Request));
+
+    let root = ContextScope.root();
+    assert_eq(root.current_depth(), 0);
+    let nested = root.enter();
+    assert_eq(nested.current_depth(), 1);
+
+    let err = ContextError.NotFound("Database");
+    assert(err is ContextError.NotFound(_));
+}
+```
 
 ## Dos niveles de ID {#two-levels-of-di}
 

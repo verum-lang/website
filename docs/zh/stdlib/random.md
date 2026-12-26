@@ -3,9 +3,10 @@ sidebar_position: 9
 title: "random — 安全与确定性随机数"
 description: "通过挂载路径严格隔离的加密安全 OS 熵源（core.random.secure）与可复现的函数式/有状态 PRNG 及概率分布采样器（core.random.deterministic）。"
 status: partial
+status_detail: "确定性 PRNG 与概率分布测试套件在 core-tests/math/random 及 random 测试套件中具备 partial 解释器覆盖；跨平台 OS CSPRNG 一致性仍在持续跟进中。"
 locale: "zh"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/zh/docs/stdlib/random"
 ---
 

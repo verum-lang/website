@@ -3,9 +3,10 @@ sidebar_position: 27
 title: storage
 description: "バックエンド非依存のオブジェクトストレージサブシステム — ObjectStore プロトコル、メタデータとリクエストオプション、StorageError 分類体系、および S3 互換 SigV4 クライアント。"
 status: regression-only
+status_detail: "core-tests/storage/types は StorageError および PresignMethod に対するリグレッション専用のインタプリタカバレッジを持ちます。S3 クライアントおよび SigV4 署名スイートは INVENTORY.md 上では未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/storage"
-canonicalSha256: "7ce7560bff86643e"
+canonicalSha256: "5a33a2f079d375f6"
 slug: "/ja/docs/stdlib/storage"
 ---
 

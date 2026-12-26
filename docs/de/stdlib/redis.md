@@ -3,9 +3,10 @@ sidebar_position: 22
 title: redis
 description: "Universeller Redis-Client auf Ring 5 — RESP2/RESP3-Codec, gepoolter TCP-Client mit fließenden RedisConfig-Buildern, 46 typisierte Befehle, Streams, Pub/Sub-Veröffentlichung, MULTI/EXEC-Transaktionen und Lua-Scripting."
 status: regression-only
+status_detail: "core-tests/redis/protocol verfügt über reine Regressions-Interpreter-Abdeckung für RESP3-Wire-Typen und RespError; pubsub-, stream-, transaction- und Live-TCP-Client-Suiten bleiben unverifiziert."
 locale: "de"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/de/docs/stdlib/redis"
 ---
 

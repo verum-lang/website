@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation, dan kodek bingkai push telah diimplementasikan di core.net.h3.{push, frame}; core-tests/net/h3/push saat ini belum terverifikasi di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "5a1a5147aad6b904"
+canonicalSha256: "53741e79823bc9e1"
 slug: "/id/docs/stdlib/net/http3/server-push"
 ---
 
@@ -36,6 +36,18 @@ CANCEL_PUSH(id) -------->                           // tolak push yang tertunda
 `core.net.h3.push` (diekspor ulang oleh `core.net.h3`) menyediakan
 `PushEmitter`, `PushReservation`, `PushError`, dan `PUSH_STREAM_TYPE`
 (`0x01_u8`).
+
+### Ringkasan API {#api-summary}
+
+| Simbol | Tanda tangan / Peran | Perilaku |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Bita prefiks aliran push searah (RFC 9114 §4.6). |
+| `PushEmitter.new()` | `() -> PushEmitter` | Membuat emiter tanpa anggaran push hingga `grant(...)` dipanggil. |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | Menaikkan batas atas inklusif `MAX_PUSH_ID` (tidak pernah menurunkan pemberian yang ada). |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Mengalokasikan ID push berikutnya dalam anggaran atau mengembalikan `BudgetExhausted` / `ClientGoneAway`. |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | Melacak bingkai `CANCEL_PUSH` sebelum membuka aliran push. |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | Membatasi pemesanan mendatang pada batas ID-push `GOAWAY` rekan. |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | Membaca ID push terpesan atau mengonversi menjadi `H3Frame.PushPromiseFrame`. |
 
 - `PushEmitter.new()` dimulai tanpa pemberian izin klien; memanggil `reserve(headers)` sebelum pemberian izin mengembalikan `PushError.BudgetExhausted { requested, limit }`.
 - `grant(max_id)` menetapkan batas atas inklusif (`grant(0_u64)` mengizinkan ID push `0`). Pemberian yang lebih rendah atau duplikat mempertahankan batas tertinggi yang diterima.

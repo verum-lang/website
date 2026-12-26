@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive, parçalı girdi kod çözme, son süreler ve iptal kancaları core.net.weft.connection içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "9e7da3568ca8b02a"
+canonicalSha256: "f72c83905934d27d"
 slug: "/tr/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,14 @@ dinleyici boşalttığında, bir son süre dolduğunda veya iptal belirteci
 tetiklendiğinde çıkar.
 
 Kaynak: `core/net/weft/connection.vr`.
+
+## API özeti {#api-summary}
+
+| Sembol | Rol | Temel davranış |
+|---|---|---|
+| `ConnectionConfig` | Bağlantı başına sınırlar ve son süreler | `default()` 1 MiB azami istek, 16 KiB okuma arabelleği, açık keep-alive, 5 sn başlık / 30 sn gövde / 60 sn boşta kalma son süreleri ayarlar; `with_pool` ve `with_arena_pool` havuzlanmış dilimleri/arenaları etkinleştirir. |
+| `serve_http1<T, S>(...)` | HTTP/1.1 keep-alive ardışık düzen döngüsü | Her turda `CancellationToken` ve dinleyici `draining` bayrağını denetler, aşama son sürelerini uygular, `x-weft-submitted-at` damgasını ekler ve `Handler` işleyicisini çağırır. |
+| `ConnError` | Türlendirilmiş bağlantı hatası ADT'si | `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), bozuk aktarım sözdizimi (`400`) ve aktarım G/Ç hatalarını ayırt eder. |
 
 ## `ConnectionConfig` {#connectionconfig}
 

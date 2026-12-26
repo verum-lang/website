@@ -3,9 +3,10 @@ sidebar_position: 11
 title: konfigurasi
 description: "Subsistem konfigurasi agnostik-format — pusat ConfigValue, FormatRegistry, adaptor TOML 1.0 dan JSON, konversi lintas format dengan pemeriksaan kapabilitas, serta taksonomi ConfigError."
 status: regression-only
+status_detail: "core-tests/configuration/error memiliki cakupan interpreter khusus regresi atas ID format dan perutean ConfigError; rangkaian format, json, toml, registry, dan convert masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "db2c7ef5278a5ef8"
+canonicalSha256: "477e54ad2e9120f6"
 slug: "/id/docs/stdlib/configuration"
 ---
 

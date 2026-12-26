@@ -3,9 +3,10 @@ sidebar_position: 5
 title: concurrency
 description: Procesy rachunku π i typy sesyjne — formalne podstawy współbieżności.
 status: regression-only
+status_detail: "core-tests/concurrency/{process,session} mają pokrycie wyłącznie regresyjne w interpreterze dla termów rachunku pi, podstawiania, alfa-równoważności, dualności Protocol sesyjnych oraz sprawdzania braku zakleszczeń."
 locale: "pl"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "cb3877b6d6c02a2c"
+canonicalSha256: "99c6dcdf2c67e23f"
 slug: "/pl/docs/stdlib/concurrency"
 ---
 

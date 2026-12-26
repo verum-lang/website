@@ -3,9 +3,10 @@ sidebar_position: 24
 title: search
 description: "Протокол полнотекстового и фасетного поиска, независимый от бэкенда (SearchIndex), типизированная алгебра запросов/фильтров и REST-адаптер Meilisearch v1."
 status: unverified
+status_detail: "Протокол SearchIndex, алгебра запросов и фильтров, а также REST-адаптер Meilisearch v1 реализованы в core.search; набор core-tests/search/types остаётся непроверенным в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/search"
-canonicalSha256: "55a1776e21841325"
+canonicalSha256: "b2dc2d968170ef5b"
 slug: "/ru/docs/stdlib/search"
 ---
 

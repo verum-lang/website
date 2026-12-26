@@ -4,8 +4,9 @@ sidebar_position: 7
 title: cache
 description: "Незалежна від бекенда підсистема кешування — протокол CacheBackend, моделі CacheValue і CacheTtl, типізовані асинхронні допоміжні функції та RedisCacheAdapter поверх core.redis."
 status: regression-only
+status_detail: "core-tests/cache/types має регресійне покриття в інтерпретаторі над CacheValue, CacheTtl і CacheError; повні цикли адаптерів у пам'яті та Redis залишаються неперевіреними."
 canonicalId: "stdlib/cache"
-canonicalSha256: "95544922af5a7715"
+canonicalSha256: "080679c941f996b3"
 slug: "/uk/docs/stdlib/cache"
 ---
 

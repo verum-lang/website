@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: "Ombrello di introspezione a runtime in sola lettura — PanicReport, viste di allocazione CBGR, ring di audit delle capability, frame di chiamata e snapshot di task asincroni."
 status: partial
+status_detail: "core-tests/diagnostics offre una copertura parziale dell'interprete su PanicReport, composizione di Location e formattazione del contesto di panic; i builder runtime asincroni TaskInfo e MemHeaderView restano tracciati."
 locale: "it"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/it/docs/stdlib/diagnostics"
 ---
 

@@ -3,9 +3,10 @@ sidebar_position: 7
 title: "cache"
 description: "Sous-système de cache indépendant du backend — protocole CacheBackend, modèles CacheValue et CacheTtl, fonctions d'aide asynchrones typées et RedisCacheAdapter au-dessus de core.redis."
 status: regression-only
+status_detail: "core-tests/cache/types dispose d'une couverture de régression dans l'interpréteur sur CacheValue, CacheTtl et CacheError ; les allers-retours des adaptateurs mémoire et Redis restent non vérifiés."
 locale: "fr"
 canonicalId: "stdlib/cache"
-canonicalSha256: "95544922af5a7715"
+canonicalSha256: "080679c941f996b3"
 slug: "/fr/docs/stdlib/cache"
 ---
 

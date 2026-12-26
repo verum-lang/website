@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: proof
 description: "Пакеты proof-carrying code, отражение уточнений, предсостояния контрактов, стандартная библиотека тактик и объявления моста с ядром."
-status: regression-only
+status: partial
 status_detail: "Модуль core.proof.pcc стабилен в интерпретаторе; core.proof.reflection имеет статус unverified в инвентаре соответствия; contracts_old, tactics и kernel_bridge не проходили аудит. Контейнеры доказательств времени выполнения хранят артефакты и сами по себе не устанавливают логического принятия."
 locale: "ru"
 canonicalId: "stdlib/proof"
-canonicalSha256: "a0d3f4dbddee2efa"
+canonicalSha256: "b562f9fb74302b51"
 slug: "/ru/docs/stdlib/proof"
 ---
 

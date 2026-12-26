@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vòng lặp chấp nhận, ConnectionRunner, PlainHttp1Runner, xả tải/tắt máy chủ hai pha và gắn kết SO_REUSEPORT đã được triển khai trong core.net.weft.listener; việc phục vụ đầy đủ và vòng đời tắt máy chủ ở mã gốc cần được xác thực riêng."
 locale: "vi"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/vi/docs/stdlib/net/weft/listener"
 ---
 
@@ -20,6 +20,14 @@ giao thức `ConnectionRunner`, nhờ đó cùng một vòng lặp chấp nhận
 trùng lặp mã nguồn.
 
 Mã nguồn: `core/net/weft/listener.vr`.
+
+## Tóm tắt API {#api-summary}
+
+| Ký hiệu | Vai trò | Hành vi chính |
+|---|---|---|
+| `ListenerConfig` | Cấu hình vòng lặp chấp nhận & xả tải | `default()` đặt tối đa 10.000 kết nối, thời gian ân hạn xả tải 30 giây, giới hạn 100 kết nối mỗi IP; các hàm dựng `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
+| `ConnectionRunner` | Giao thức cắm thay thế theo từng kết nối | `run(&self, stream, peer)` điều khiển các kết nối đã chấp nhận; `refuse_overloaded(&self, stream)` từ chối kết nối đồng bộ khi ngân sách đã cạn. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Các trình chạy giao thức tích hợp sẵn | HTTP/1.1 thuần (trả về `503` khi quá tải), HTTP/1.1 kết thúc TLS và nâng cấp HTTP/2 bản rõ trên vòng lặp chấp nhận dùng chung. |
 
 :::caution{title="Phạm vi kiểm chứng cho listener và tắt máy chủ"}
 

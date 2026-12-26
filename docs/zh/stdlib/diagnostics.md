@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: 只读运行时内省总览模块 —— PanicReport、CBGR（基于能力与代际的引用）分配视图、能力审计环形缓冲区、调用栈帧与异步任务快照。
 status: partial
+status_detail: "core-tests/diagnostics 针对 PanicReport、Location 组合与 panic 上下文格式化具备 partial 解释器覆盖；异步 TaskInfo 与 MemHeaderView 运行时构造器仍在持续跟进中。"
 locale: "zh"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/zh/docs/stdlib/diagnostics"
 ---
 

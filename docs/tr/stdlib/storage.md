@@ -3,9 +3,10 @@ sidebar_position: 27
 title: storage
 description: "Arka uçtan bağımsız nesne depolama alt sistemi — ObjectStore protokolü, üst veri ve istek seçenekleri, StorageError taksonomisi ve S3 uyumlu SigV4 istemcisi."
 status: regression-only
+status_detail: "core-tests/storage/types, StorageError ve PresignMethod üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; S3 istemcisi ve SigV4 imzalama paketleri INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/storage"
-canonicalSha256: "7ce7560bff86643e"
+canonicalSha256: "5a33a2f079d375f6"
 slug: "/tr/docs/stdlib/storage"
 ---
 

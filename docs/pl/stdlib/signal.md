@@ -3,9 +3,10 @@ sidebar_position: 3
 title: signal
 description: "Asynchroniczne łączące strumienie sygnałów, dyspozycje procesowe oraz zakresowe strażniki sygnałów w systemach Linux i macOS."
 status: partial
+status_detail: "core-tests/signal ma częściowe pokrycie w interpreterze dla wariantów Signal i numerów sygnałów POSIX; asynchroniczne strumienie sygnałów oraz strażniki procesowe są sprawdzane w zestawie zgodności języka."
 locale: "pl"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/pl/docs/stdlib/signal"
 ---
 

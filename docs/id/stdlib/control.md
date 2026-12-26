@@ -3,9 +3,10 @@ sidebar_position: 4
 title: kontrol
 description: Kontinuasi terbatas — aljabar suku shift / reset.
 status: regression-only
+status_detail: "core-tests/control/continuation memiliki cakupan interpreter khusus regresi atas konstruksi CcTerm, analisis variabel bebas, substitusi penghindar penangkapan, reduksi langkah-kecil, normalisasi, dan kesetaraan-alfa."
 locale: "id"
 canonicalId: "stdlib/control"
-canonicalSha256: "44dce2afcf020713"
+canonicalSha256: "801dc70ad2e96bd6"
 slug: "/id/docs/stdlib/control"
 ---
 
@@ -42,6 +43,23 @@ Gunakan modul ini ketika Anda ingin:
 `verum_types::continuation_calculus` milik kompilator, yang menyertakan
 aljabar suku sekaligus pereduksi langkah-kecil yang dapat dieksekusi dalam
 Verum murni.
+
+## Contoh singkat {#quick-example}
+
+```verum
+mount core.control.continuation.{
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+};
+
+fn main() {
+    // Reduksi: reset ((λx. x) "ok") -> "ok"
+    let id = cc_lam("x", cc_var("x"));
+    let term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(term, 16);
+    assert(steps >= 1);
+    assert(cc_alpha_eq(nf, cc_const("ok")));
+}
+```
 
 ## Suku {#terms}
 

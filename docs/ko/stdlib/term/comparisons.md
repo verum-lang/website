@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.term 아키텍처에 대한 비교 개요이며, 하위 모듈별 적합성은 core.term 레퍼런스 페이지에서 추적합니다."
 locale: "ko"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "fa8e3a38f7949570"
+canonicalSha256: "cd4dcad59f4095b7"
 slug: "/ko/docs/stdlib/term/comparisons"
 ---
 
@@ -57,3 +57,26 @@ Verum의 TUI 스택은 기존의 검증된 터미널 프레임워크에서 영�
 - **Ratatui에서 이전.** 렌더링 계층(`Buffer`, `Frame`, `Widget`)은 매우 유사하게 매핑되며(`Cell`, `set_string`, `set_style`, `get_mut`), Layer 6는 즉시 모드 이벤트 루프 대신 TEA (`Model` / `update` / `view`)를 사용합니다.
 - **Bubble Tea에서 이전.** Elm 아키텍처가 그대로 대응됩니다: `tea.Cmd` ↔ `Command<Msg>`, `tea.Sub` ↔ `Subscription<Msg>`, `tea.Model.Update` ↔ `Model.update`, `tea.Model.View` ↔ `Model.view`.
 - **Textual에서 이전.** 반응형 속성은 `update`의 명시적 `Msg` 전이가 됩니다. CSS 규칙은 렌더링 시점의 `Theme` + `Style`이 됩니다. 타이머 감시자는 `core.term.app`의 `interval(period, || Msg.Tick)`과 같은 자유 함수 구독이 됩니다.
+
+### Verum에서의 최소 TEA 모델 {#minimal-tea-model}
+
+```verum
+mount core.term.app.{Command, Model, none, quit};
+mount core.term.render.Frame;
+
+type CounterApp is { count: Int };
+type CounterMsg is Inc | Quit;
+
+implement Model for CounterApp {
+    type Msg = CounterMsg;
+
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.count = self.count + 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+
+    fn view(&self, _frame: &mut Frame) {}
+}
+```

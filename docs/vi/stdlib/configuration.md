@@ -3,9 +3,10 @@ sidebar_position: 11
 title: "Cấu hình (configuration)"
 description: "Hệ thống con cấu hình độc lập định dạng — trung tâm giá trị ConfigValue, FormatRegistry, bộ điều hợp TOML 1.0 và JSON, chuyển đổi chéo định dạng có kiểm tra năng lực và phân loại ConfigError."
 status: regression-only
+status_detail: "core-tests/configuration/error có độ bao phủ trình thông dịch chỉ hồi quy trên các ID định dạng và định tuyến ConfigError; các bộ kiểm thử format, json, toml, registry và convert vẫn chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "db2c7ef5278a5ef8"
+canonicalSha256: "477e54ad2e9120f6"
 slug: "/vi/docs/stdlib/configuration"
 ---
 

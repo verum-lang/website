@@ -6,7 +6,7 @@ status: unverified
 status_detail: "RFC 9218 우선순위 파싱, 인코딩 및 PRIORITY_UPDATE 타입이 core.net.h3.priority에 구현되어 있습니다. INVENTORY.md에서 core-tests/net/h3/priority는 현재 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/ko/docs/stdlib/net/http3/priority"
 ---
 
@@ -22,6 +22,19 @@ RFC 9218은 더 이상 사용되지 않는 HTTP/2 의존성 트리를 대체하�
 - `H3Priority.new(urgency: UInt8, incremental: Bool)`은 `urgency > 7_u8`을 `7_u8`로 고정합니다(`0_u8`이 가장 높은 긴급도이고 `7_u8`이 백그라운드입니다).
 - `p.urgency() -> UInt8`과 `p.is_incremental() -> Bool`은 비공개 필드를 읽습니다.
 - `p.beats(&other) -> Bool`은 스케줄러 선호 순서를 정의합니다: 더 낮은 긴급도 숫자가 우선하며, 긴급도가 같을 때는 비증분(`false`)이 증분(`true`)보다 우선합니다.
+
+### API 요약 {#api-summary}
+
+| 심볼 | 시그니처 / 역할 | 동작 |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | RFC 9218 기본 긴급도 `3_u8`, `incremental = false`를 반환합니다. |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | `7_u8`(`MAX_URGENCY`)을 초과하는 긴급도를 `7_u8`로 고정합니다. |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | 비공개 우선순위 필드에 대한 읽기 전용 접근자입니다. |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | 엄격한 스케줄러 선호 순서(`u`가 낮은 것이 먼저, 같으면 비증분이 우선). |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | RFC 9218 구조화 필드 딕셔너리(`u=0..7`, `i`, `i=?0/?1`)를 파싱합니다. |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | 최소 정식 `Priority` 헤더 값 바이트를 인코딩합니다. |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | 요청 스트림 또는 푸시 ID를 대상으로 하는 `PRIORITY_UPDATE` 페이로드를 생성합니다. |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | 포함된 `field_value`를 다시 `H3Priority`로 디코딩합니다. |
 
 ## `Priority` 헤더 (§4) {#priority-header-4}
 

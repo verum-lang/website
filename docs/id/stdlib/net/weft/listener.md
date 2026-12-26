@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Loop accept, ConnectionRunner, PlainHttp1Runner, pengurasan/penghentian dua fase, dan pengikatan SO_REUSEPORT diimplementasikan di core.net.weft.listener; penyajian native penuh dan siklus hidup penghentian memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/id/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,14 @@ terminasi TLS (`TlsServer<H>`), dan peningkatan teks polos HTTP/2
 (`Http2cRunner`) tanpa kode duplikat.
 
 Sumber: `core/net/weft/listener.vr`.
+
+## Ringkasan API {#api-summary}
+
+| Simbol | Peran | Perilaku utama |
+|---|---|---|
+| `ListenerConfig` | Konfigurasi loop accept & pengurasan | `default()` menyetel maks 10.000 koneksi, masa tenggang pengurasan 30 dtk, batas 100 per IP; pembangun `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
+| `ConnectionRunner` | Protokol per koneksi yang dapat dipasang | `run(&self, stream, peer)` menggerakkan koneksi yang diterima; `refuse_overloaded(&self, stream)` menolak koneksi secara sinkron saat anggaran habis. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Runner protokol bawaan | HTTP/1.1 polos (mengirim `503` saat kelebihan beban), HTTP/1.1 dengan terminasi TLS, dan peningkatan teks polos HTTP/2 melalui loop accept bersama. |
 
 :::caution{title="Cakupan listener dan penghentian"}
 

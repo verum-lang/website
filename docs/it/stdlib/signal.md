@@ -3,9 +3,10 @@ sidebar_position: 3
 title: signal
 description: Flussi asincroni di segnali coalescenti, disposizioni di processo e guardie di segnale con ambito su Linux e macOS.
 status: partial
+status_detail: "core-tests/signal offre una copertura parziale dell'interprete sulle varianti di Signal e sui numeri di segnale POSIX; i flussi di segnale asincroni e le guardie di processo sono esercitati nella suite di conformità del linguaggio."
 locale: "it"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/it/docs/stdlib/signal"
 ---
 

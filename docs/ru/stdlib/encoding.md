@@ -1,11 +1,11 @@
 ---
 title: "Кодирование (encoding)"
 description: "Кодирование и сериализация данных (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hex, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)"
-status: regression-only
+status: partial
 status_detail: "Модуль varint стабилен; hex, base64, base32, json_pointer и cbor покрыты регрессионными тестами; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem и der остаются непроверенными."
 locale: "ru"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "4d90af22aab1eeee"
+canonicalSha256: "e01178f4c8db1846"
 slug: "/ru/docs/stdlib/encoding"
 ---
 

@@ -3,9 +3,10 @@ sidebar_position: 5
 title: archive
 description: "USTAR/GNU/PAX tar arşivleri oluşturun ve doğrulayın (core.archive.tar), ArchiveEntry ve TarEntry görünümlerini inceleyin, sınırlı katı okumayı uygulayın ve core.compress ile birleştirin."
 status: regression-only
+status_detail: "core-tests/archive/tar, EntryType, USTAR typeflag eşlemesi ve TarError kurucuları üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; tam arşiv akışı gidiş-dönüşleri ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/archive"
-canonicalSha256: "2018f74ab25ebf51"
+canonicalSha256: "b816eea91fc4dd86"
 slug: "/tr/docs/stdlib/archive"
 ---
 

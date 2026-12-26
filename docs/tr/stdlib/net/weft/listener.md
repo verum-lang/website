@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Kabul döngüsü, ConnectionRunner, PlainHttp1Runner, iki aşamalı boşaltma/kapatma ve SO_REUSEPORT bağlaması core.net.weft.listener içinde gerçekleştirilmiştir; tam yerel sunum ve kapatma yaşam döngüsü ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/tr/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,14 @@ böylece bir ve aynı kabul döngüsü düz TCP (`Server<H>`), TLS sonlandıran
 kod yinelemesi olmadan sürer.
 
 Kaynak: `core/net/weft/listener.vr`.
+
+## API özeti {#api-summary}
+
+| Sembol | Rol | Temel davranış |
+|---|---|---|
+| `ListenerConfig` | Kabul döngüsü ve boşaltma yapılandırması | `default()` 10.000 azami bağlantı, 30 sn boşaltma ek süresi, IP başına 100 sınırı ayarlar; oluşturucular `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
+| `ConnectionRunner` | Takılabilir bağlantı başına protokol | `run(&self, stream, peer)` kabul edilen bağlantıları yürütür; `refuse_overloaded(&self, stream)` bütçeler tükendiğinde bağlantıları eşzamanlı olarak reddeder. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Yerleşik protokol yürütücüleri | Paylaşılan kabul döngüsü üzerinde düz HTTP/1.1 (aşırı yükte `503` gönderir), TLS sonlandıran HTTP/1.1 ve açık metin HTTP/2 yükseltmesi. |
 
 :::caution{title="Dinleyici ve kapatma kapsamı"}
 

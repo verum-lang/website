@@ -3,6 +3,7 @@ sidebar_position: 7
 title: cache
 description: Backend-agnostic caching subsystem — CacheBackend protocol, CacheValue and CacheTtl models, typed async helpers, and RedisCacheAdapter over core.redis.
 status: regression-only
+status_detail: "core-tests/cache/types carries regression-only interpreter coverage over CacheValue, CacheTtl, and CacheError; memory and Redis adapter round-trips remain unverified."
 ---
 
 # `core.cache` — Abstract cache subsystem

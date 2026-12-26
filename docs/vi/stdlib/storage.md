@@ -3,9 +3,10 @@ sidebar_position: 27
 title: storage
 description: "Hệ thống con lưu trữ đối tượng độc lập với backend — giao thức ObjectStore, siêu dữ liệu và tùy chọn yêu cầu, phân loại StorageError và máy khách SigV4 tương thích S3."
 status: regression-only
+status_detail: "core-tests/storage/types có độ bao phủ trình thông dịch chỉ hồi quy trên StorageError và PresignMethod; các bộ kiểm thử máy khách S3 và ký SigV4 vẫn chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/storage"
-canonicalSha256: "7ce7560bff86643e"
+canonicalSha256: "5a33a2f079d375f6"
 slug: "/vi/docs/stdlib/storage"
 ---
 

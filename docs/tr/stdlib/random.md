@@ -3,9 +3,10 @@ sidebar_position: 9
 title: "random — güvenli ve deterministik"
 description: "Kriptografik olarak güvenli işletim sistemi entropisi (core.random.secure), bağlama (mount) yoluyla yeniden üretilebilir işlevsel ve durumlu PRNG'ler ile olasılık dağılımlarından (core.random.deterministic) ayrılır."
 status: partial
+status_detail: "Deterministik PRNG ve dağılım paketleri core-tests/math/random ve random paketleri genelinde kısmi yorumlayıcı kapsamına sahiptir; platformlar arası İS CSPRNG denkliği izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/tr/docs/stdlib/random"
 ---
 

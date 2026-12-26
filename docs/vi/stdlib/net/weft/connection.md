@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vòng lặp keep-alive HTTP/1.1, giải mã đầu vào chunked, thời hạn và các hook hủy bỏ đã được cài đặt trong core.net.weft.connection; chưa có hàng tuân thủ riêng theo mô-đun con trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "9e7da3568ca8b02a"
+canonicalSha256: "f72c83905934d27d"
 slug: "/vi/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,14 @@ khi máy khách đóng kết nối, listener xả tải (drain), hết thời h�
 token hủy bỏ được kích hoạt.
 
 Mã nguồn: `core/net/weft/connection.vr`.
+
+## Tóm tắt API {#api-summary}
+
+| Ký hiệu | Vai trò | Hành vi chính |
+|---|---|---|
+| `ConnectionConfig` | Giới hạn & thời hạn theo từng kết nối | `default()` đặt kích thước yêu cầu tối đa 1 MiB, bộ đệm đọc 16 KiB, bật keep-alive, thời hạn 5 giây cho header / 30 giây cho phần thân / 60 giây nhàn rỗi; `with_pool` và `with_arena_pool` chọn dùng các slab/arena dùng pool. |
+| `serve_http1<T, S>(...)` | Vòng lặp đường ống keep-alive HTTP/1.1 | Kiểm tra `CancellationToken` và cờ `draining` của listener ở mỗi lượt, cưỡng chế thời hạn theo giai đoạn, gắn dấu `x-weft-submitted-at` và gọi `Handler`. |
+| `ConnError` | ADT lỗi kết nối định kiểu | Phân biệt `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), cú pháp đường truyền sai định dạng (`400`) và các lỗi I/O vận chuyển. |
 
 ## `ConnectionConfig` {#connectionconfig}
 

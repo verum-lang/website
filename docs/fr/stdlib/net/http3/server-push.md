@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation et les codecs de trames de push sont implémentés dans core.net.h3.{push, frame} ; core-tests/net/h3/push est actuellement non vérifié dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "5a1a5147aad6b904"
+canonicalSha256: "53741e79823bc9e1"
 slug: "/fr/docs/stdlib/net/http3/server-push"
 ---
 
@@ -34,6 +34,18 @@ CANCEL_PUSH(id) -------->                           // rejette un push en cours
 
 `core.net.h3.push` (réexporté par `core.net.h3`) fournit `PushEmitter`,
 `PushReservation`, `PushError` et `PUSH_STREAM_TYPE` (`0x01_u8`).
+
+### Résumé de l’API {#api-summary}
+
+| Symbole | Signature / Rôle | Comportement |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Octet préfixe de flux unidirectionnel de push (RFC 9114 §4.6). |
+| `PushEmitter.new()` | `() -> PushEmitter` | Crée un émetteur sans budget de push jusqu’à l’appel à `grant(...)`. |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | Relève le plafond inclusif `MAX_PUSH_ID` (n’abaisse jamais une autorisation existante). |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Alloue le prochain identifiant de push dans le budget ou renvoie `BudgetExhausted` / `ClientGoneAway`. |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | Suit les trames `CANCEL_PUSH` avant d’ouvrir des flux de push. |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | Plafonne les futures réservations à la limite d’identifiant de push `GOAWAY` du pair. |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | Lit l’identifiant de push réservé ou convertit en `H3Frame.PushPromiseFrame`. |
 
 - `PushEmitter.new()` démarre sans autorisation client ; appeler
   `reserve(headers)` avant une autorisation renvoie

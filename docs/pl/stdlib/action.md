@@ -2,11 +2,12 @@
 sidebar_position: 25
 title: "core.action — realizacje Diakrisis po stronie DC"
 description: "Połowa zorientowana na zależności (DC) w dualności AC/OC: prymitywy ε, artykulacje, realizacje, kanonizacja cechowania, monady Kleisliego, ograniczona ludyka oraz monitorowanie spójności."
-status: regression-only
+status: partial
+status_detail: "core-tests/action/gauge ma częściowe pokrycie source-VBC i natywnego LLVM; zestawy effects, primitives oraz articulation mają pokrycie wyłącznie regresyjne w interpreterze; zestawy monad i coherence pozostają niezweryfikowane."
 slug: "/pl/docs/stdlib/action"
 locale: "pl"
 canonicalId: "stdlib/action"
-canonicalSha256: "9f7c4883531e9ed9"
+canonicalSha256: "8d9bd4f29ebd676b"
 ---
 
 # `core.action` — realizacje Diakrisis po stronie DC {#core-action-the-dc-side-diakrisis-enactments}

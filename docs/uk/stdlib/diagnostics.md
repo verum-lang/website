@@ -3,9 +3,10 @@ sidebar_position: 3
 title: core.diagnostics
 description: "Парасольковий модуль інтроспекції середовища виконання лише для читання — PanicReport, представлення алокацій CBGR, кільце аудиту повноважень, кадри викликів і знімки асинхронних задач."
 status: partial
+status_detail: "core-tests/diagnostics має часткове покриття в інтерпретаторі над PanicReport, композицією Location і форматуванням контексту паніки; будівельники часу виконання для асинхронного TaskInfo і MemHeaderView залишаються на відстеженні."
 locale: "uk"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "e17456dd52a5a2d5"
+canonicalSha256: "3a2f6f129c95f4a6"
 slug: "/uk/docs/stdlib/diagnostics"
 ---
 

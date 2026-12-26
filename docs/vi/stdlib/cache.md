@@ -3,9 +3,10 @@ sidebar_position: 7
 title: cache
 description: "Hệ thống con bộ nhớ đệm độc lập backend — giao thức CacheBackend, mô hình CacheValue và CacheTtl, các hàm trợ giúp bất đồng bộ định kiểu và RedisCacheAdapter trên core.redis."
 status: regression-only
+status_detail: "core-tests/cache/types có độ bao phủ trình thông dịch chỉ hồi quy trên CacheValue, CacheTtl và CacheError; các lượt khứ hồi bộ điều hợp bộ nhớ và Redis vẫn chưa được xác minh."
 locale: "vi"
 canonicalId: "stdlib/cache"
-canonicalSha256: "95544922af5a7715"
+canonicalSha256: "080679c941f996b3"
 slug: "/vi/docs/stdlib/cache"
 ---
 

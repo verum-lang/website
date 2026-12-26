@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Il parsing e la codifica delle priorità RFC 9218 e i tipi PRIORITY_UPDATE sono implementati in core.net.h3.priority; core-tests/net/h3/priority è attualmente non verificato in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/it/docs/stdlib/net/http3/priority"
 ---
 
@@ -28,6 +28,19 @@ strutture dati dei frame `PRIORITY_UPDATE`.
 - `p.beats(&other) -> Bool` definisce l'ordine di preferenza dello scheduler:
   vince l'urgenza minore; a parità di urgenza, il traffico non incrementale
   (`false`) batte quello incrementale (`true`).
+
+### Riepilogo API {#api-summary}
+
+| Simbolo | Firma / Ruolo | Comportamento |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | Restituisce i valori predefiniti RFC 9218 urgenza `3_u8`, `incremental = false`. |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | Limita l'urgenza superiore a `7_u8` (`MAX_URGENCY`) fino a `7_u8`. |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Funzioni di accesso in sola lettura ai campi privati di priorità. |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Preferenza stretta dello scheduler (prima `u` minore, poi non incrementale). |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Analizza il dizionario Structured Field RFC 9218 (`u=0..7`, `i`, `i=?0/?1`). |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Codifica i byte minimi canonici del valore dell'header `Priority`. |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Costruisce un payload `PRIORITY_UPDATE` indirizzato a uno stream di richiesta o a un ID push. |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Decodifica il campo `field_value` incorporato nuovamente in `H3Priority`. |
 
 ## Header `Priority` (§4) {#priority-header-4}
 

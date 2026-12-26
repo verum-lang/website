@@ -3,9 +3,10 @@ sidebar_position: 4
 title: control
 description: "Sınırlı devamlılıklar — shift / reset terim cebiri."
 status: regression-only
+status_detail: "core-tests/control/continuation, CcTerm oluşturma, serbest değişken çözümlemesi, yakalamadan kaçınan yerine koyma, küçük adımlı indirgeme, normalleştirme ve alfa-denklik üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir."
 locale: "tr"
 canonicalId: "stdlib/control"
-canonicalSha256: "44dce2afcf020713"
+canonicalSha256: "801dc70ad2e96bd6"
 slug: "/tr/docs/stdlib/control"
 ---
 
@@ -40,6 +41,23 @@ Bu modülü şu durumlarda kullanın:
 `core.control.continuation`, derleyicinin `verum_types::continuation_calculus`
 çözümleme çekirdeğinin kaynak düzeyindeki yansımasıdır ve hem terim cebirini
 hem de çalıştırılabilir küçük adımlı bir indirgeyiciyi saf Verum ile sunar.
+
+## Hızlı örnek {#quick-example}
+
+```verum
+mount core.control.continuation.{
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+};
+
+fn main() {
+    // İndirge: reset ((λx. x) "ok") -> "ok"
+    let id = cc_lam("x", cc_var("x"));
+    let term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(term, 16);
+    assert(steps >= 1);
+    assert(cc_alpha_eq(nf, cc_const("ok")));
+}
+```
 
 ## Terimler {#terms}
 

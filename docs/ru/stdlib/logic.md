@@ -2,10 +2,11 @@
 sidebar_position: 6
 title: logic
 description: "Модальная логика (Крипке), линейная логика и логика разделения — метатеория сессионных типов, возможностей (capabilities), аффинных модификаторов и рассуждений о форме кучи."
-status: regression-only
+status: partial
+status_detail: "Набор core-tests/logic/linear стабилен в интерпретаторе; наборы core-tests/logic/kripke и core-tests/logic/separation остаются непроверенными в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/logic"
-canonicalSha256: "0c0fa49923ba3883"
+canonicalSha256: "7c371bc5ba22d77f"
 slug: "/ru/docs/stdlib/logic"
 ---
 

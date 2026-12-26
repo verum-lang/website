@@ -16,6 +16,14 @@ fires.
 
 Source: `core/net/weft/connection.vr`.
 
+## API summary {#api-summary}
+
+| Symbol | Role | Key behaviour |
+|---|---|---|
+| `ConnectionConfig` | Per-connection limits & deadlines | `default()` sets 1 MiB max request, 16 KiB read buffer, keep-alive on, 5 s header / 30 s body / 60 s idle deadlines; `with_pool` and `with_arena_pool` opt into pooled slabs/arenas. |
+| `serve_http1<T, S>(...)` | HTTP/1.1 keep-alive pipeline loop | Checks `CancellationToken` and listener `draining` flag on each turn, enforces phase deadlines, stamps `x-weft-submitted-at`, and invokes the `Handler`. |
+| `ConnError` | Typed connection failure ADT | Distinguishes `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), malformed wire syntax (`400`), and transport I/O errors. |
+
 ## `ConnectionConfig`
 
 ```verum

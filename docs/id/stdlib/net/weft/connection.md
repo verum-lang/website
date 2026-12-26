@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Keep-alive HTTP/1.1, dekode masukan chunked, tenggat waktu, dan hook pembatalan telah diimplementasikan di core.net.weft.connection; tidak ada baris kesesuaian khusus per submodul di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "9e7da3568ca8b02a"
+canonicalSha256: "f72c83905934d27d"
 slug: "/id/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,14 @@ menutup, listener melakukan pengurasan, tenggat waktu habis, atau token pembatal
 terpicu.
 
 Sumber: `core/net/weft/connection.vr`.
+
+## Ringkasan API {#api-summary}
+
+| Simbol | Peran | Perilaku utama |
+|---|---|---|
+| `ConnectionConfig` | Batas & tenggat waktu per koneksi | `default()` menyetel permintaan maks 1 MiB, penyangga baca 16 KiB, keep-alive aktif, tenggat waktu 5 dtk header / 30 dtk isi / 60 dtk menganggur; `with_pool` dan `with_arena_pool` mengaktifkan slab/arena ter-pool. |
+| `serve_http1<T, S>(...)` | Loop alur keep-alive HTTP/1.1 | Memeriksa `CancellationToken` dan bendera `draining` listener di setiap putaran, menegakkan tenggat waktu fase, mencap `x-weft-submitted-at`, dan memanggil `Handler`. |
+| `ConnError` | ADT kegagalan koneksi bertipe | Membedakan `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), sintaksis wire cacat (`400`), dan galat I/O transport. |
 
 ## `ConnectionConfig` {#connectionconfig}
 

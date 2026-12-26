@@ -52,3 +52,26 @@ Verum's TUI stack draws from established terminal frameworks while integrating d
 - **From Ratatui.** The rendering layer (`Buffer`, `Frame`, `Widget`) maps closely (`Cell`, `set_string`, `set_style`, `get_mut`), while Layer 6 uses TEA (`Model` / `update` / `view`) rather than an immediate event loop.
 - **From Bubble Tea.** The Elm architecture maps straight across: `tea.Cmd` ↔ `Command<Msg>`, `tea.Sub` ↔ `Subscription<Msg>`, `tea.Model.Update` ↔ `Model.update`, `tea.Model.View` ↔ `Model.view`.
 - **From Textual.** Reactive attributes become explicit `Msg` transitions in `update`. CSS rules become `Theme` + `Style` at render time. Timer watchers become free-function subscriptions such as `interval(period, || Msg.Tick)` from `core.term.app`.
+
+### Minimal TEA model in Verum {#minimal-tea-model}
+
+```verum
+mount core.term.app.{Command, Model, none, quit};
+mount core.term.render.Frame;
+
+type CounterApp is { count: Int };
+type CounterMsg is Inc | Quit;
+
+implement Model for CounterApp {
+    type Msg = CounterMsg;
+
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.count = self.count + 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+
+    fn view(&self, _frame: &mut Frame) {}
+}
+```

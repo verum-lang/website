@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "archive（アーカイブパッケージ）"
 description: "USTAR/GNU/PAX tar アーカイブの作成と検証（core.archive.tar）、ArchiveEntry および TarEntry ビューの検査、有界厳密読み取りの強制、および core.compress との合成。"
 status: regression-only
+status_detail: "core-tests/archive/tar は EntryType、USTAR typeflag マッピング、および TarError コンストラクタに対するリグレッション専用のインタプリタカバレッジを持ちます。完全なアーカイブストリーミングの往復処理には別途検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/archive"
-canonicalSha256: "2018f74ab25ebf51"
+canonicalSha256: "b816eea91fc4dd86"
 slug: "/ja/docs/stdlib/archive"
 ---
 

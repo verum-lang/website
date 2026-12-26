@@ -3,9 +3,10 @@ sidebar_position: 3
 title: signal
 description: "Асинхронні потоки коалесціювальних сигналів, диспозиції процесів і обмежені областю видимості охоронці сигналів у Linux та macOS."
 status: partial
+status_detail: "core-tests/signal має часткове покриття в інтерпретаторі над варіантами Signal і номерами сигналів POSIX; асинхронні потоки сигналів та охоронці процесів перевіряються в мовному наборі відповідності."
 locale: "uk"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/uk/docs/stdlib/signal"
 ---
 

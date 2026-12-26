@@ -3,6 +3,7 @@ sidebar_position: 24
 title: search
 description: Backend-agnostic full-text and faceted search protocol (SearchIndex), typed query/filter algebra, and Meilisearch v1 REST adapter.
 status: unverified
+status_detail: "SearchIndex protocol, query/filter algebra, and Meilisearch v1 REST adapter are implemented in core.search; core-tests/search/types remains unverified in INVENTORY.md."
 ---
 
 # `core.search` — Full-text and faceted search

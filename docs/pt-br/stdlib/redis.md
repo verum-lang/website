@@ -3,9 +3,10 @@ sidebar_position: 22
 title: redis
 description: Cliente Redis multiúso no Anel 5 — codec RESP2/RESP3, cliente TCP em pool com construtores fluentes RedisConfig, 46 comandos tipados, Streams, publicação Pub/Sub, transações MULTI/EXEC e scripting Lua.
 status: regression-only
+status_detail: "core-tests/redis/protocol possui cobertura apenas de regressão no interpretador sobre os tipos de rede RESP3 e RespError; as suítes pubsub, stream, transaction e cliente TCP ao vivo permanecem não verificadas."
 locale: "pt-br"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/pt-br/docs/stdlib/redis"
 ---
 

@@ -3,9 +3,10 @@ sidebar_position: 5
 title: concurrency
 description: "Процеси π-числення та сесійні типи — формальні засади паралелізму."
 status: regression-only
+status_detail: "core-tests/concurrency/{process,session} мають регресійне покриття в інтерпретаторі над термами пі-числення, підстановкою, альфа-еквівалентністю, дуальністю сесійного Protocol і перевірками відсутності взаємних блокувань."
 locale: "uk"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "cb3877b6d6c02a2c"
+canonicalSha256: "99c6dcdf2c67e23f"
 slug: "/uk/docs/stdlib/concurrency"
 ---
 

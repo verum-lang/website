@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation і кодеки кадрів проштовхування реалізовані в core.net.h3.{push, frame}; набір core-tests/net/h3/push наразі залишається неверифікованим в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "5a1a5147aad6b904"
+canonicalSha256: "53741e79823bc9e1"
 slug: "/uk/docs/stdlib/net/http3/server-push"
 ---
 
@@ -30,6 +30,18 @@ CANCEL_PUSH(id) -------->                           // відхиляє очік
 ## `PushEmitter` (`core.net.h3.push`) {#pushemitter-core-net-h3-push}
 
 `core.net.h3.push` (реекспортований через `core.net.h3`) надає `PushEmitter`, `PushReservation`, `PushError` та `PUSH_STREAM_TYPE` (`0x01_u8`).
+
+### Короткий довідник API {#api-summary}
+
+| Символ | Сигнатура / Роль | Поведінка |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Байт префікса односпрямованого потоку проштовхування (RFC 9114 §4.6). |
+| `PushEmitter.new()` | `() -> PushEmitter` | Створює емітер без бюджету проштовхування до виклику `grant(...)`. |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | Підвищує включну стелю `MAX_PUSH_ID` (ніколи не знижує наявний дозвіл). |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Виділяє наступний ідентифікатор проштовхування в межах бюджету або повертає `BudgetExhausted` / `ClientGoneAway`. |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | Відстежує кадри `CANCEL_PUSH` перед відкриттям потоків проштовхування. |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | Обмежує майбутні резервування лімітом `GOAWAY` для ідентифікаторів проштовхування вузла. |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | Зчитує зарезервований ідентифікатор проштовхування або перетворює на `H3Frame.PushPromiseFrame`. |
 
 - `PushEmitter.new()` починає без дозволу клієнта; виклик `reserve(headers)` до отримання дозволу повертає `PushError.BudgetExhausted { requested, limit }`.
 - `grant(max_id)` встановлює включну стелю (`grant(0_u64)` дозволяє ідентифікатор `0`). Нижчі або дубльовані дозволи зберігають найбільший отриманий ліміт.

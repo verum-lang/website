@@ -3,9 +3,10 @@ sidebar_position: 9
 title: "random — losowość bezpieczna a deterministyczna"
 description: "Kryptograficznie bezpieczna entropia systemu operacyjnego (core.random.secure) oddzielona ścieżką mount od odtwarzalnych funkcjonalnych i stanowych generatorów PRNG oraz rozkładów prawdopodobieństwa (core.random.deterministic)."
 status: partial
+status_detail: "Zestawy deterministycznych generatorów PRNG i rozkładów mają częściowe pokrycie w interpreterze w core-tests/math/random oraz zestawach random; parytet CSPRNG systemu operacyjnego między platformami pozostaje śledzony."
 locale: "pl"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/pl/docs/stdlib/random"
 ---
 

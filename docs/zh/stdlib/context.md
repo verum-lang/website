@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试覆盖 core.context.{scope,error,provider,standard,mod}（部分 provider 与 mod 用例已通过双层验证）；层组合由编译器降级并在语言一致性套件中测试。"
 locale: "zh"
 canonicalId: "stdlib/context"
-canonicalSha256: "2875e3450e7cb6e0"
+canonicalSha256: "6f4465868e4a119b"
 slug: "/zh/docs/stdlib/context"
 ---
 
@@ -32,6 +32,26 @@ slug: "/zh/docs/stdlib/context"
 上下文支持目前为部分实现（partial）。带作用域的回调以同步方式运行。如果编译器无法确定回调主体中的所有调用与清理操作都能在不挂起的情况下完成，可能会拒绝该回调。这也包括部分错误报告路径。
 
 如果编译器无法确定写入后所存储引用的生命周期，也可能会拒绝提供者。请确保通过 `get_ref()` 进行的读取保持在当前缓存值的生命周期之内。
+
+## 快速示例 {#quick-example}
+
+```verum
+mount core.context.scope.{Scope, ContextScope};
+mount core.context.error.ContextError;
+
+fn main() {
+    assert(Scope.Request.can_depend_on(Scope.Singleton));
+    assert(!Scope.Singleton.can_depend_on(Scope.Request));
+
+    let root = ContextScope.root();
+    assert_eq(root.current_depth(), 0);
+    let nested = root.enter();
+    assert_eq(nested.current_depth(), 1);
+
+    let err = ContextError.NotFound("Database");
+    assert(err is ContextError.NotFound(_));
+}
+```
 
 ## 两个层级的依赖注入 {#two-levels-of-di}
 

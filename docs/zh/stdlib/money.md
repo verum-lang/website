@@ -2,11 +2,12 @@
 sidebar_position: 18
 title: "Money — 具备货币感知的货币金额类型"
 description: "带有 ISO 4217 货币描述符、由 BigDecimal 支撑的 Money 数值类型，支持货币校验算术、显式舍入与保留余数的公平拆分。"
-status: regression-only
+status: partial
+status_detail: "core-tests/money/currency 具备 partial 覆盖，core-tests/money/money 针对 MoneyError 具备 regression-only 解释器覆盖；由 BigDecimal 支撑的 Money 算术仍受限于 text/numeric。"
 slug: "/zh/docs/stdlib/money"
 locale: "zh"
 canonicalId: "stdlib/money"
-canonicalSha256: "7e957e88d24be264"
+canonicalSha256: "c233721af291003f"
 ---
 
 # `core.money` — 具备货币感知的货币金额类型 {#core-money-currency-aware-monetary-values}

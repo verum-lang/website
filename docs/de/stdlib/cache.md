@@ -2,11 +2,12 @@
 sidebar_position: 7
 locale: "de"
 canonicalId: "stdlib/cache"
-canonicalSha256: "95544922af5a7715"
+canonicalSha256: "080679c941f996b3"
 slug: "/de/docs/stdlib/cache"
 title: "cache"
 description: "Backend-unabhängiges Cache-Subsystem — CacheBackend-Protokoll, CacheValue- und CacheTtl-Modelle, typisierte asynchrone Hilfsfunktionen und RedisCacheAdapter über core.redis."
 status: regression-only
+status_detail: "core-tests/cache/types verfügt über reine Regressions-Interpreter-Abdeckung für CacheValue, CacheTtl und CacheError; In-Memory- und Redis-Adapter-Round-Trips bleiben unverifiziert."
 ---
 
 # `core.cache` — Abstraktes Cache-Subsystem {#core-cache-abstract-cache-subsystem}

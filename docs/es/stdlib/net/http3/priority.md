@@ -6,7 +6,7 @@ description: "Valores tipados H3Priority, análisis de la cabecera estructurada 
 status: unverified
 status_detail: "El análisis y codificación de prioridades RFC 9218 y los tipos PRIORITY_UPDATE están implementados en core.net.h3.priority; core-tests/net/h3/priority figura actualmente sin verificar en INVENTORY.md."
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/es/docs/stdlib/net/http3/priority"
 ---
 
@@ -22,6 +22,19 @@ La RFC 9218 define un esquema de priorización HTTP entre versiones que sustituy
 - `H3Priority.new(urgency: UInt8, incremental: Bool)` acota `urgency > 7_u8` a `7_u8` (`0_u8` es la urgencia máxima; `7_u8` es segundo plano).
 - `p.urgency() -> UInt8` y `p.is_incremental() -> Bool` leen los campos privados.
 - `p.beats(&other) -> Bool` define el orden de preferencia del planificador: gana la urgencia menor; a igual urgencia, no incremental (`false`) vence a incremental (`true`).
+
+### Resumen de API {#api-summary}
+
+| Símbolo | Firma / Rol | Comportamiento |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | Devuelve la urgencia predeterminada de la RFC 9218 `3_u8`, `incremental = false`. |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | Acota la urgencia por encima de `7_u8` (`MAX_URGENCY`) a `7_u8`. |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Descriptores de acceso de solo lectura sobre los campos privados de prioridad. |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Preferencia estricta del planificador (`u` menor primero y luego no incremental). |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Analiza el diccionario de campo estructurado de la RFC 9218 (`u=0..7`, `i`, `i=?0/?1`). |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Codifica los bytes canónicos mínimos del valor de cabecera `Priority`. |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Construye una carga útil `PRIORITY_UPDATE` dirigida a un flujo de solicitud o ID de push. |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Decodifica el `field_value` incrustado de vuelta a `H3Priority`. |
 
 ## Cabecera `Priority` (§4) {#priority-header-4}
 

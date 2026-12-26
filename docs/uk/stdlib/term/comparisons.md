@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Порівняльний огляд архітектури core.term; відповідність окремих підмодулів відстежується на довідкових сторінках core.term."
 locale: "uk"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "fa8e3a38f7949570"
+canonicalSha256: "cd4dcad59f4095b7"
 slug: "/uk/docs/stdlib/term/comparisons"
 ---
 
@@ -58,3 +58,26 @@ slug: "/uk/docs/stdlib/term/comparisons"
 - **З Ratatui.** Шар рендерингу (`Buffer`, `Frame`, `Widget`) відображається майже один-в-один (`Cell`, `set_string`, `set_style`, `get_mut`), тоді як Рівень 6 використовує TEA (`Model` / `update` / `view`) замість безпосереднього циклу подій.
 - **З Bubble Tea.** Архітектура Elm переноситься напряму: `tea.Cmd` ↔ `Command<Msg>`, `tea.Sub` ↔ `Subscription<Msg>`, `tea.Model.Update` ↔ `Model.update`, `tea.Model.View` ↔ `Model.view`.
 - **З Textual.** Реактивні атрибути стають явними переходами `Msg` в `update`. Правила CSS стають `Theme` + `Style` під час рендерингу. Спостерігачі таймерів стають вільними функціями підписок, такими як `interval(period, || Msg.Tick)` з `core.term.app`.
+
+### Мінімальна модель TEA у Verum {#minimal-tea-model}
+
+```verum
+mount core.term.app.{Command, Model, none, quit};
+mount core.term.render.Frame;
+
+type CounterApp is { count: Int };
+type CounterMsg is Inc | Quit;
+
+implement Model for CounterApp {
+    type Msg = CounterMsg;
+
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.count = self.count + 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+
+    fn view(&self, _frame: &mut Frame) {}
+}
+```

@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "concurrency（並行模型）"
 description: "π-演算行程與會談型別——形式化並行基礎。"
 status: regression-only
+status_detail: "core-tests/concurrency/{process,session} 在 pi-演算項、代換、alpha-等價、會談 Protocol 對偶性與無死結檢查上具備僅限迴歸的直譯器涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "cb3877b6d6c02a2c"
+canonicalSha256: "99c6dcdf2c67e23f"
 slug: "/zh-tw/docs/stdlib/concurrency"
 ---
 

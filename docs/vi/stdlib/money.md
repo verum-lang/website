@@ -2,11 +2,12 @@
 sidebar_position: 18
 title: "Money — giá trị tiền tệ nhận biết đơn vị tiền tệ"
 description: "Bộ mô tả Currency chuẩn ISO 4217 và giá trị Money được hậu thuẫn bởi BigDecimal với số học kiểm tra đơn vị tiền tệ, làm tròn tường minh và chia phần bảo toàn số dư."
-status: regression-only
+status: partial
+status_detail: "core-tests/money/currency có độ bao phủ một phần và core-tests/money/money có độ bao phủ trình thông dịch chỉ hồi quy trên MoneyError; phép toán Money hậu thuẫn bởi BigDecimal vẫn bị chặn phụ thuộc vào text/numeric."
 slug: "/vi/docs/stdlib/money"
 locale: "vi"
 canonicalId: "stdlib/money"
-canonicalSha256: "7e957e88d24be264"
+canonicalSha256: "c233721af291003f"
 ---
 
 # `core.money` — Giá trị tiền tệ nhận biết đơn vị tiền tệ {#core-money-currency-aware-monetary-values}

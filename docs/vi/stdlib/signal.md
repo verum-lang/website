@@ -3,9 +3,10 @@ sidebar_position: 3
 title: signal
 description: "Luồng tín hiệu hợp nhất bất đồng bộ, cách xử lý tín hiệu tiến trình và bộ bảo vệ tín hiệu có phạm vi trên Linux và macOS."
 status: partial
+status_detail: "core-tests/signal có độ bao phủ trình thông dịch một phần trên các biến thể Signal và số hiệu tín hiệu POSIX; luồng tín hiệu bất đồng bộ và bộ bảo vệ tiến trình được kiểm tra trong bộ kiểm thử tuân thủ ngôn ngữ."
 locale: "vi"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fdd775e869480689"
+canonicalSha256: "16800e73d5d2b09e"
 slug: "/vi/docs/stdlib/signal"
 ---
 

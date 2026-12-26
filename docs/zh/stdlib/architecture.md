@@ -3,9 +3,10 @@ sidebar_position: 4
 title: "architecture（架构类型系统）"
 description: "ATS-V 架构类型系统标准库 —— 规范原语、智能构造函数、CVE 规范类型、46 项反模式目录、MTAC，以及反事实分析、伴随、米田、组合、语料库与阶段编排模块。"
 status: regression-only
+status_detail: "core-tests/architecture/{phase,parse,composition,corpus} 针对 ATS-V 数据接口具备 regression-only 解释器覆盖；其余 adjunction、anti-pattern 与 MTAC 测试套件处于 unverified 状态。"
 locale: "zh"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "d5456be468e133ba"
+canonicalSha256: "8655328c3ffd013e"
 slug: "/zh/docs/stdlib/architecture"
 ---
 

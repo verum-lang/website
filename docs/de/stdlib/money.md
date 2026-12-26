@@ -2,11 +2,12 @@
 sidebar_position: 18
 title: "Money — währungsbewusster Geldwert"
 description: "ISO-4217-Currency-Deskriptoren und BigDecimal-gestützte Money-Werte mit währungsgeprüfter Arithmetik, expliziter Rundung und restbewahrender Aufteilung."
-status: regression-only
+status: partial
+status_detail: "core-tests/money/currency verfügt über partielle Abdeckung und core-tests/money/money verfügt über reine Regressions-Interpreter-Abdeckung für MoneyError; BigDecimal-gestützte Money-Arithmetik hängt weiterhin von text/numeric ab."
 slug: "/de/docs/stdlib/money"
 locale: "de"
 canonicalId: "stdlib/money"
-canonicalSha256: "7e957e88d24be264"
+canonicalSha256: "c233721af291003f"
 ---
 
 # `core.money` — Währungsbewusste Geldwerte {#core-money-currency-aware-monetary-values}

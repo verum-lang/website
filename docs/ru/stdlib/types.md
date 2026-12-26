@@ -1,10 +1,11 @@
 ---
 title: "core.types — продвинутые примитивы системы типов"
 description: "Полиморфные роды, количественная теория типов (QTT) и двухуровневая теория типов (2LTT) — исследовательский словарь, на котором строятся слой верификации и библиотеки с высшими родами."
-status: regression-only
+status: partial
+status_detail: "Набор core-tests/types/poly_kinds полностью покрыт в интерпретаторе; наборы core-tests/types/qtt и core-tests/types/two_level имеют регрессионное покрытие для поверхностей данных QTT и 2LTT."
 locale: "ru"
 canonicalId: "stdlib/types"
-canonicalSha256: "fb7daf5388d3053b"
+canonicalSha256: "5c80ef187ffb5d93"
 slug: "/ru/docs/stdlib/types"
 ---
 

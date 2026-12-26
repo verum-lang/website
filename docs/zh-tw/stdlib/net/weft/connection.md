@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 持續連線、分塊輸入解碼、期限與取消掛勾皆已實作於 core.net.weft.connection；INVENTORY.md 中目前沒有專屬的子模組一致性測試列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "9e7da3568ca8b02a"
+canonicalSha256: "f72c83905934d27d"
 slug: "/zh-tw/docs/stdlib/net/weft/connection"
 ---
 
@@ -15,6 +15,14 @@ slug: "/zh-tw/docs/stdlib/net/weft/connection"
 每連線 HTTP/1.1 管線。單一產生的任務會驅動一個 `WeftTransport` 串流（純文字 TCP、TLS 包覆的 TCP 或自訂傳輸層），在請求抵達時持續執行 keep-alive 迴圈，並在用戶端關閉、監聽器排空、期限屆滿或取消權杖觸發時結束。
 
 原始碼：`core/net/weft/connection.vr`。
+
+## API 摘要 {#api-summary}
+
+| 符號 | 角色 | 關鍵行為 |
+|---|---|---|
+| `ConnectionConfig` | 每連線限制與期限 | `default()` 設定 1 MiB 最大請求、16 KiB 讀取緩衝區、啟用 keep-alive、5 秒標頭／30 秒主體／60 秒閒置期限；`with_pool` 與 `with_arena_pool` 可選用池化 slab／arena。 |
+| `serve_http1<T, S>(...)` | HTTP/1.1 持續連線管線迴圈 | 每次迭代檢查 `CancellationToken` 與監聽器 `draining` 旗標、強制執行階段期限、標記 `x-weft-submitted-at` 並呼叫 `Handler`。 |
+| `ConnError` | 具型別的連線失敗 ADT | 區分 `Cancelled`、`ReadTimeout`（`408`）、`TooLarge`（`413`）、畸形線路語法（`400`）與傳輸層 I/O 錯誤。 |
 
 ## `ConnectionConfig` {#connectionconfig}
 

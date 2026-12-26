@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Pętla accept, ConnectionRunner, PlainHttp1Runner, dwufazowe opróżnianie/zamykanie oraz wiązanie SO_REUSEPORT są zaimplementowane w core.net.weft.listener; pełny cykl natywnego serwowania i zamykania wymaga osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/pl/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,14 @@ obsługuje warianty zwykłego TCP (`Server<H>`), terminacji TLS (`TlsServer<H>`)
 oraz uaktualnienia otwartego HTTP/2 (`Http2cRunner`) bez duplikowania kodu.
 
 Źródło: `core/net/weft/listener.vr`.
+
+## Podsumowanie API {#api-summary}
+
+| Symbol | Rola | Kluczowe zachowanie |
+|---|---|---|
+| `ListenerConfig` | Konfiguracja pętli accept i opróżniania | `default()` ustawia maks. 10 000 połączeń, 30 s karencji opróżniania, limit 100 na IP; konstruktory `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
+| `ConnectionRunner` | Wymienny protokół dla połączenia | `run(&self, stream, peer)` obsługuje zaakceptowane połączenia; `refuse_overloaded(&self, stream)` odrzuca połączenia synchronicznie po wyczerpaniu budżetów. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Wbudowane wykonawcy protokołów | Zwykły HTTP/1.1 (wysyła `503` przy przeciążeniu), HTTP/1.1 z terminacją TLS oraz otwarte uaktualnienie HTTP/2 nad wspólną pętlą accept. |
 
 :::caution{title="Pokrycie nasłuchu i zamykania"}
 

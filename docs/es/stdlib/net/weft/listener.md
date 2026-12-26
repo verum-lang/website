@@ -6,7 +6,7 @@ status: unverified
 status_detail: "El bucle de aceptación, ConnectionRunner, PlainHttp1Runner, el drenaje/apagado en dos fases y el enlace con SO_REUSEPORT están implementados en core.net.weft.listener; el servicio completo en nativo y el ciclo de vida de apagado requieren validación por separado."
 locale: "es"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "a205b1d609e88321"
+canonicalSha256: "46a5a28d642f4837"
 slug: "/es/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,14 @@ con terminación TLS (`TlsServer<H>`) y actualización a HTTP/2 en texto claro
 (`Http2cRunner`) sin código duplicado.
 
 Fuente: `core/net/weft/listener.vr`.
+
+## Resumen de API {#api-summary}
+
+| Símbolo | Rol | Comportamiento clave |
+|---|---|---|
+| `ListenerConfig` | Configuración de bucle de aceptación y drenaje | `default()` establece un máximo de 10.000 conexiones, 30 s de gracia de drenaje, límite de 100 por IP; constructores `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
+| `ConnectionRunner` | Protocolo por conexión enchufable | `run(&self, stream, peer)` impulsa las conexiones aceptadas; `refuse_overloaded(&self, stream)` rechaza conexiones síncronamente cuando se agotan los presupuestos. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Ejecutores de protocolo integrados | HTTP/1.1 plano (envía `503` en sobrecarga), HTTP/1.1 con terminación TLS y actualización a HTTP/2 en texto claro sobre el bucle de aceptación compartido. |
 
 :::caution{title="Cobertura de oyente y apagado"}
 

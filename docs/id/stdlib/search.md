@@ -3,9 +3,10 @@ sidebar_position: 24
 title: search
 description: "Protokol pencarian teks penuh dan berfaset yang agnostik-backend (SearchIndex), aljabar kueri/filter bertipe, dan adaptor REST Meilisearch v1."
 status: unverified
+status_detail: "Protokol SearchIndex, aljabar kueri/filter, dan adaptor REST Meilisearch v1 telah diimplementasikan di core.search; core-tests/search/types masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/search"
-canonicalSha256: "55a1776e21841325"
+canonicalSha256: "b2dc2d968170ef5b"
 slug: "/id/docs/stdlib/search"
 ---
 

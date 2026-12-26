@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: proof
 description: "Proof-Carrying-Code-Bündel, Verfeinerungsreflektion, Pre-State-Kontrakt-Schnappschüsse, Standard-Taktikbibliothek und Kernel-Brücken-Deklarationen."
-status: regression-only
+status: partial
 status_detail: "core.proof.pcc ist unter dem Interpreter stabil; core.proof.reflection ist im Konformitätsinventar unverifiziert; contracts_old, tactics und kernel_bridge sind ungeprüft. Laufzeit-Beweiscontainer bewahren Artefakte auf und begründen selbst keine logische Akzeptanz."
 locale: "de"
 canonicalId: "stdlib/proof"
-canonicalSha256: "a0d3f4dbddee2efa"
+canonicalSha256: "b562f9fb74302b51"
 slug: "/de/docs/stdlib/proof"
 ---
 

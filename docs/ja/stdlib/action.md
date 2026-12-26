@@ -2,11 +2,12 @@
 sidebar_position: 25
 title: "core.action — DC 側の Diakrisis エンアクトメント"
 description: "AC/OC 双対性の依存関係中心（DC）側の半分。ε プリミティブ、アーティキュレーション、エンアクトメント、ゲージ正規化、Kleisli モナド、有界ルディクス、および整合性監視。"
-status: regression-only
+status: partial
+status_detail: "core-tests/action/gauge は部分的なソース VBC およびネイティブ LLVM カバレッジを持ちます。effects、primitives、および articulation はリグレッション専用のインタプリタスイートを持ち、monad および coherence スイートは未検証のままです。"
 slug: "/ja/docs/stdlib/action"
 locale: "ja"
 canonicalId: "stdlib/action"
-canonicalSha256: "9f7c4883531e9ed9"
+canonicalSha256: "8d9bd4f29ebd676b"
 ---
 
 # `core.action` — DC 側の Diakrisis エンアクトメント {#core-action-the-dc-side-diakrisis-enactments}

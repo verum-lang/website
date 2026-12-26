@@ -6,7 +6,7 @@ description: "Типизированные значения H3Priority, разб
 status: unverified
 status_detail: "Разбор и кодирование приоритетов по RFC 9218, а также типы PRIORITY_UPDATE реализованы в core.net.h3.priority; core-tests/net/h3/priority в настоящее время имеет статус unverified в INVENTORY.md."
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/ru/docs/stdlib/net/http3/priority"
 ---
 
@@ -25,6 +25,19 @@ RFC 9218 определяет кросс-версионную схему при�
 - `H3Priority.new(urgency: UInt8, incremental: Bool)` ограничивает `urgency > 7_u8` до `7_u8` (`0_u8` — наивысшая срочность; `7_u8` — фоновый трафик).
 - `p.urgency() -> UInt8` и `p.is_incremental() -> Bool` считывают приватные поля.
 - `p.beats(&other) -> Bool` задаёт порядок предпочтения планировщика: меньшая срочность побеждает; при равной срочности неинкрементальный трафик (`false`) побеждает инкрементальный (`true`).
+
+### Сводка API {#api-summary}
+
+| Символ | Сигнатура / Роль | Поведение |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | Возвращает срочность по умолчанию согласно RFC 9218 `3_u8`, `incremental = false`. |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | Ограничивает срочность выше `7_u8` (`MAX_URGENCY`) до `7_u8`. |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Методы доступа только для чтения к приватным полям приоритета. |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Строгое предпочтение планировщика (сначала меньшее `u`, затем неинкрементальный трафик). |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Разбирает словарь Structured Field по RFC 9218 (`u=0..7`, `i`, `i=?0/?1`). |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Кодирует минимальное каноническое значение байтов заголовка `Priority`. |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Создаёт полезную нагрузку `PRIORITY_UPDATE`, адресованную потоку запроса или ID push. |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Декодирует встроенное поле `field_value` обратно в `H3Priority`. |
 
 ## Заголовок `Priority` (§4) {#priority-header-4}
 

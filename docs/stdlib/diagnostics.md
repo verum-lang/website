@@ -3,6 +3,7 @@ sidebar_position: 3
 title: core.diagnostics
 description: Read-only runtime introspection umbrella — PanicReport, CBGR allocation views, capability audit ring, call frames, and async task snapshots.
 status: partial
+status_detail: "core-tests/diagnostics carries partial interpreter coverage over PanicReport, Location composition, and panic-context formatting; async TaskInfo and MemHeaderView runtime builders remain tracked."
 ---
 
 # `core.diagnostics`

@@ -43,6 +43,26 @@ A provider can also be rejected if the compiler cannot establish the
 lifetime of stored references after a write. Keep reads through
 `get_ref()` inside the lifetime of the current cached value.
 
+## Quick example {#quick-example}
+
+```verum
+mount core.context.scope.{Scope, ContextScope};
+mount core.context.error.ContextError;
+
+fn main() {
+    assert(Scope.Request.can_depend_on(Scope.Singleton));
+    assert(!Scope.Singleton.can_depend_on(Scope.Request));
+
+    let root = ContextScope.root();
+    assert_eq(root.current_depth(), 0);
+    let nested = root.enter();
+    assert_eq(nested.current_depth(), 1);
+
+    let err = ContextError.NotFound("Database");
+    assert(err is ContextError.NotFound(_));
+}
+```
+
 ## Two levels of DI
 
 | Level | Resolution | Overhead | Use case |

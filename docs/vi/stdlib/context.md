@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kiểm thử tuân thủ trên trình thông dịch bao phủ core.context.{scope,error,provider,standard,mod} (với các trường hợp provider và mod được chọn đã xác minh hai tầng); việc kết hợp tầng kết nối (layer) được hạ bậc bởi trình biên dịch và kiểm thử trong bộ kiểm thử tuân thủ ngôn ngữ."
 locale: "vi"
 canonicalId: "stdlib/context"
-canonicalSha256: "2875e3450e7cb6e0"
+canonicalSha256: "6f4465868e4a119b"
 slug: "/vi/docs/stdlib/context"
 ---
 
@@ -45,6 +45,26 @@ nhánh báo lỗi.
 Một bộ cung cấp cũng có thể bị từ chối nếu trình biên dịch không thể xác định được
 thời gian sống của các tham chiếu được lưu trữ sau một phép ghi. Hãy giữ các thao tác đọc qua
 `get_ref()` nằm gọn trong thời gian sống của giá trị đang được đệm hiện tại.
+
+## Ví dụ nhanh {#quick-example}
+
+```verum
+mount core.context.scope.{Scope, ContextScope};
+mount core.context.error.ContextError;
+
+fn main() {
+    assert(Scope.Request.can_depend_on(Scope.Singleton));
+    assert(!Scope.Singleton.can_depend_on(Scope.Request));
+
+    let root = ContextScope.root();
+    assert_eq(root.current_depth(), 0);
+    let nested = root.enter();
+    assert_eq(nested.current_depth(), 1);
+
+    let err = ContextError.NotFound("Database");
+    assert(err is ContextError.NotFound(_));
+}
+```
 
 ## Hai cấp độ DI {#two-levels-of-di}
 

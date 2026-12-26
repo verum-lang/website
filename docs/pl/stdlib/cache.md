@@ -3,9 +3,10 @@ sidebar_position: 7
 title: Cache
 description: "Niezależny od backendu podsystem pamięci podręcznej — protokół CacheBackend, modele CacheValue i CacheTtl, typowane asynchroniczne funkcje pomocnicze oraz RedisCacheAdapter nad core.redis."
 status: regression-only
+status_detail: "core-tests/cache/types ma pokrycie wyłącznie regresyjne w interpreterze dla CacheValue, CacheTtl i CacheError; pełne operacje dla adapterów pamięciowego i Redis pozostają niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/cache"
-canonicalSha256: "95544922af5a7715"
+canonicalSha256: "080679c941f996b3"
 slug: "/pl/docs/stdlib/cache"
 ---
 

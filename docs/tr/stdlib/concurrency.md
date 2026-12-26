@@ -3,9 +3,10 @@ sidebar_position: 5
 title: concurrency
 description: "π-kalkülüs süreçleri ve oturum türleri — eşzamanlılığın biçimsel temelleri."
 status: regression-only
+status_detail: "core-tests/concurrency/{process,session}, pi-kalkülüs terimleri, yerine koyma, alfa-denklik, oturum Protocol ikiliği ve kilitlenmesizlik denetimleri üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir."
 locale: "tr"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "cb3877b6d6c02a2c"
+canonicalSha256: "99c6dcdf2c67e23f"
 slug: "/tr/docs/stdlib/concurrency"
 ---
 

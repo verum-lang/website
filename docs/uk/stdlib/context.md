@@ -6,7 +6,7 @@ status: partial
 status_detail: "Відповідність в інтерпретаторі охоплює core.context.{scope,error,provider,standard,mod} (при цьому окремі випадки provider і mod верифіковано на обох рівнях); композиція шарів знижується компілятором і тестується в мовному наборі відповідності."
 locale: "uk"
 canonicalId: "stdlib/context"
-canonicalSha256: "2875e3450e7cb6e0"
+canonicalSha256: "6f4465868e4a119b"
 slug: "/uk/docs/stdlib/context"
 ---
 
@@ -32,6 +32,26 @@ slug: "/uk/docs/stdlib/context"
 Підтримка контекстів є частковою. Функція зворотного виклику в межах області видимості виконується синхронно. Компілятор може відхилити зворотний виклик, якщо не може встановити, що кожен виклик і очищення в його тілі завершуються без призупинення. Це стосується й деяких шляхів повідомлення про помилки.
 
 Провайдер також може бути відхилений, якщо компілятор не може встановити час життя збережених посилань після запису. Утримуйте читання через `get_ref()` у межах часу життя поточного кешованого значення.
+
+## Короткий приклад {#quick-example}
+
+```verum
+mount core.context.scope.{Scope, ContextScope};
+mount core.context.error.ContextError;
+
+fn main() {
+    assert(Scope.Request.can_depend_on(Scope.Singleton));
+    assert(!Scope.Singleton.can_depend_on(Scope.Request));
+
+    let root = ContextScope.root();
+    assert_eq(root.current_depth(), 0);
+    let nested = root.enter();
+    assert_eq(nested.current_depth(), 1);
+
+    let err = ContextError.NotFound("Database");
+    assert(err is ContextError.NotFound(_));
+}
+```
 
 ## Два рівні DI {#two-levels-of-di}
 

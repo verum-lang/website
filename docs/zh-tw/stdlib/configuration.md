@@ -3,9 +3,10 @@ sidebar_position: 11
 title: "configuration（組態設定）"
 description: "格式無關的組態子系統 — ConfigValue 樞紐、FormatRegistry、TOML 1.0 與 JSON 配接器、受能力檢查的跨格式轉換與 ConfigError 分類體系。"
 status: regression-only
+status_detail: "core-tests/configuration/error 在格式 ID 與 ConfigError 路由上具備僅限迴歸的直譯器涵蓋率；format、json、toml、registry 與 convert 測試套件在 INVENTORY.md 中仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "db2c7ef5278a5ef8"
+canonicalSha256: "477e54ad2e9120f6"
 slug: "/zh-tw/docs/stdlib/configuration"
 ---
 

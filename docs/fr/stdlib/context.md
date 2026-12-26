@@ -6,7 +6,7 @@ status: partial
 status_detail: "La conformité dans l’interpréteur couvre core.context.{scope,error,provider,standard,mod} (avec certains cas de provider et mod vérifiés sur les deux niveaux) ; la composition de couches est abaissée par le compilateur et testée dans la suite de conformité du langage."
 locale: "fr"
 canonicalId: "stdlib/context"
-canonicalSha256: "2875e3450e7cb6e0"
+canonicalSha256: "6f4465868e4a119b"
 slug: "/fr/docs/stdlib/context"
 ---
 
@@ -45,6 +45,26 @@ Un fournisseur peut également être rejeté si le compilateur ne peut pas étab
 la durée de vie des références stockées après une écriture. Conservez les
 lectures via `get_ref()` à l'intérieur de la durée de vie de la valeur en cache
 courante.
+
+## Exemple rapide {#quick-example}
+
+```verum
+mount core.context.scope.{Scope, ContextScope};
+mount core.context.error.ContextError;
+
+fn main() {
+    assert(Scope.Request.can_depend_on(Scope.Singleton));
+    assert(!Scope.Singleton.can_depend_on(Scope.Request));
+
+    let root = ContextScope.root();
+    assert_eq(root.current_depth(), 0);
+    let nested = root.enter();
+    assert_eq(nested.current_depth(), 1);
+
+    let err = ContextError.NotFound("Database");
+    assert(err is ContextError.NotFound(_));
+}
+```
 
 ## Deux niveaux d'injection de dépendances {#two-levels-of-di}
 

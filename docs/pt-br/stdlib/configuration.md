@@ -3,9 +3,10 @@ sidebar_position: 11
 title: configuração
 description: "Subsistema de configuração agnóstico a formato — núcleo ConfigValue, FormatRegistry, adaptadores TOML 1.0 e JSON, conversão entre formatos com verificação de capacidades e taxonomia ConfigError."
 status: regression-only
+status_detail: "core-tests/configuration/error possui cobertura apenas de regressão no interpretador sobre IDs de formato e roteamento de ConfigError; as suítes format, json, toml, registry e convert permanecem não verificadas em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "db2c7ef5278a5ef8"
+canonicalSha256: "477e54ad2e9120f6"
 slug: "/pt-br/docs/stdlib/configuration"
 ---
 

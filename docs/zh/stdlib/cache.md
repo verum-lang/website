@@ -3,9 +3,10 @@ sidebar_position: 7
 title: "cache（抽象缓存）"
 description: "后端无关的缓存子系统 —— CacheBackend 协议、CacheValue 与 CacheTtl 模型、类型化异步辅助函数，以及基于 core.redis 的 RedisCacheAdapter。"
 status: regression-only
+status_detail: "core-tests/cache/types 针对 CacheValue、CacheTtl 与 CacheError 具备 regression-only 解释器覆盖；内存适配器与 Redis 适配器的往返测试仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/cache"
-canonicalSha256: "95544922af5a7715"
+canonicalSha256: "080679c941f996b3"
 slug: "/zh/docs/stdlib/cache"
 ---
 

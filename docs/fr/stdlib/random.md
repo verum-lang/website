@@ -3,9 +3,10 @@ sidebar_position: 9
 title: "random — aléatoire sécurisé vs déterministe"
 description: "Entropie cryptographiquement sûre du système d'exploitation (core.random.secure) séparée dès la ligne mount des PRNG reproductibles fonctionnels ou à état et des lois de probabilité (core.random.deterministic)."
 status: partial
+status_detail: "Les suites de PRNG déterministes et de lois de probabilité disposent d'une couverture partielle dans l'interpréteur via core-tests/math/random et les suites random ; la parité du CSPRNG du SE entre plateformes reste suivie."
 locale: "fr"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/fr/docs/stdlib/random"
 ---
 

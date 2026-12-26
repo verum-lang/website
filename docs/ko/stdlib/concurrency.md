@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "동시성 (concurrency)"
 description: "π-계산 프로세스와 세션 타입 — 동시성의 형식적 기초를 다룹니다."
 status: regression-only
+status_detail: "core-tests/concurrency/{process,session}은 pi-계산 항, 치환, 알파 동치, 세션 Protocol 쌍대성 및 교착 상태 자유성 검사에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "cb3877b6d6c02a2c"
+canonicalSha256: "99c6dcdf2c67e23f"
 slug: "/ko/docs/stdlib/concurrency"
 ---
 

@@ -3,9 +3,10 @@ sidebar_position: 11
 title: configuration
 description: "Sous-système de configuration indépendant du format — modèle ConfigValue, FormatRegistry, adaptateurs TOML 1.0 et JSON, conversion inter-formats vérifiée par capacités et taxonomie ConfigError."
 status: regression-only
+status_detail: "core-tests/configuration/error dispose d'une couverture de régression dans l'interpréteur sur les identifiants de format et le routage de ConfigError ; les suites format, json, toml, registry et convert restent non vérifiées dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "db2c7ef5278a5ef8"
+canonicalSha256: "477e54ad2e9120f6"
 slug: "/fr/docs/stdlib/configuration"
 ---
 

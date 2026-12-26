@@ -3,9 +3,10 @@ sidebar_position: 24
 title: search
 description: Protocollo di ricerca full-text e a faccette indipendente dal backend (SearchIndex), algebra tipizzata di query/filtri e adattatore REST Meilisearch v1.
 status: unverified
+status_detail: "Il protocollo SearchIndex, l'algebra di query/filtri e l'adattatore REST Meilisearch v1 sono implementati in core.search; core-tests/search/types resta non verificato in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/search"
-canonicalSha256: "55a1776e21841325"
+canonicalSha256: "b2dc2d968170ef5b"
 slug: "/it/docs/stdlib/search"
 ---
 

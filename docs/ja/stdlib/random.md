@@ -3,9 +3,10 @@ sidebar_position: 9
 title: "random — 暗号学的安全 vs 決定論的"
 description: "暗号学的に安全な OS エントロピー（core.random.secure）と、再現可能な関数的・状態付き PRNG および確率分布（core.random.deterministic）をマウントパスで明確に分離します。"
 status: partial
+status_detail: "決定論的 PRNG および確率分布スイートは core-tests/math/random と random スイートにわたって部分的なインタプリタカバレッジを持ちます。プラットフォーム間の OS CSPRNG パリティは引き続き追跡対象です。"
 locale: "ja"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/ja/docs/stdlib/random"
 ---
 

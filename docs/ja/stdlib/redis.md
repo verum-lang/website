@@ -3,9 +3,10 @@ sidebar_position: 22
 title: "redis"
 description: "Ring 5 の多目的 Redis クライアント — RESP2/RESP3 コーデック、流暢な RedisConfig ビルダー付きプール済み TCP クライアント、46 個の型付きコマンド、Streams、Pub/Sub パブリッシュ、MULTI/EXEC トランザクション、および Lua スクリプティング。"
 status: regression-only
+status_detail: "core-tests/redis/protocol は RESP3 ワイヤ型および RespError に対するリグレッション専用のインタプリタカバレッジを持ちます。pubsub、stream、transaction、およびライブ TCP クライアントスイートは未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/redis"
-canonicalSha256: "5ba8be8de5d2cf77"
+canonicalSha256: "9555978c38fbbf39"
 slug: "/ja/docs/stdlib/redis"
 ---
 

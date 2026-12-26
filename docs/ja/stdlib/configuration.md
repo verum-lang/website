@@ -3,9 +3,10 @@ sidebar_position: 11
 title: configuration
 description: "フォーマット非依存の設定サブシステム — ConfigValue ハブ、FormatRegistry、TOML 1.0 / JSON アダプタ、ケーパビリティ検査付きフォーマット間変換、および ConfigError 分類体系。"
 status: regression-only
+status_detail: "core-tests/configuration/error はフォーマット ID および ConfigError ルーティングに対するリグレッション専用のインタプリタカバレッジを持ちます。format、json、toml、registry、および convert スイートは INVENTORY.md 上では未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "db2c7ef5278a5ef8"
+canonicalSha256: "477e54ad2e9120f6"
 slug: "/ja/docs/stdlib/configuration"
 ---
 

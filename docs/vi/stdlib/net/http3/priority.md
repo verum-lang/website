@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Phân tích cú pháp, mã hóa độ ưu tiên theo RFC 9218 và các kiểu PRIORITY_UPDATE đã được triển khai trong core.net.h3.priority; core-tests/net/h3/priority hiện chưa được kiểm chứng trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "2a08472b70115273"
+canonicalSha256: "9d1af06b1b408fcb"
 slug: "/vi/docs/stdlib/net/http3/priority"
 ---
 
@@ -22,6 +22,19 @@ RFC 9218 định nghĩa một lược đồ ưu tiên HTTP xuyên phiên bản t
 - `H3Priority.new(urgency: UInt8, incremental: Bool)` kẹp mức `urgency > 7_u8` xuống `7_u8` (`0_u8` là mức khẩn cấp cao nhất; `7_u8` là lưu lượng nền).
 - `p.urgency() -> UInt8` và `p.is_incremental() -> Bool` đọc các trường riêng tư.
 - `p.beats(&other) -> Bool` định nghĩa thứ tự ưu tiên của bộ lập lịch: mức khẩn cấp thấp hơn thắng; khi cùng mức khẩn cấp, lưu lượng không gia tăng (`false`) thắng lưu lượng gia tăng (`true`).
+
+### Tóm tắt API {#api-summary}
+
+| Ký hiệu | Chữ ký / Vai trò | Hành vi |
+|---|---|---|
+| `H3Priority.default()` | `() -> H3Priority` | Trả về mức khẩn cấp mặc định RFC 9218 là `3_u8`, `incremental = false`. |
+| `H3Priority.new(u, inc)` | `(UInt8, Bool) -> H3Priority` | Kẹp mức khẩn cấp lớn hơn `7_u8` (`MAX_URGENCY`) xuống `7_u8`. |
+| `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Các hàm truy cập chỉ đọc tới các trường độ ưu tiên riêng tư. |
+| `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Thứ tự ưu tiên chặt chẽ của bộ lập lịch (`u` nhỏ hơn trước, sau đó đến không gia tăng). |
+| `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Phân tích từ điển Structured Field theo RFC 9218 (`u=0..7`, `i`, `i=?0/?1`). |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Mã hóa các byte giá trị header `Priority` chuẩn tắc tối giản. |
+| `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Tạo tải trọng `PRIORITY_UPDATE` nhắm tới một luồng yêu cầu hoặc ID push. |
+| `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Giải mã `field_value` được nhúng trở lại thành `H3Priority`. |
 
 ## Header `Priority` (§4) {#priority-header-4}
 

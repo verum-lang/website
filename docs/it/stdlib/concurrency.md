@@ -3,9 +3,10 @@ sidebar_position: 5
 title: concurrency
 description: "Processi del π-calcolo e tipi di sessione — fondamenti formali della concorrenza."
 status: regression-only
+status_detail: "core-tests/concurrency/{process,session} offrono una copertura per l'interprete di sola regressione su termini del pi-calcolo, sostituzione, alfa-equivalenza, dualità di Protocol di sessione e controlli di assenza di deadlock."
 locale: "it"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "cb3877b6d6c02a2c"
+canonicalSha256: "99c6dcdf2c67e23f"
 slug: "/it/docs/stdlib/concurrency"
 ---
 

@@ -3,9 +3,10 @@ sidebar_position: 9
 title: "random — sicher vs. deterministisch"
 description: "Kryptografisch sichere OS-Entropie (core.random.secure), über den Mount-Pfad getrennt von reproduzierbaren funktionalen und zustandsbehafteten PRNGs sowie Wahrscheinlichkeitsverteilungen (core.random.deterministic)."
 status: partial
+status_detail: "Deterministische PRNG- und Verteilungs-Suiten verfügen über partielle Interpreter-Abdeckung in core-tests/math/random- und random-Suiten; plattformübergreifende OS-CSPRNG-Parität bleibt nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/random"
-canonicalSha256: "ee14057713d01aa9"
+canonicalSha256: "86a37a5c82a21fa3"
 slug: "/de/docs/stdlib/random"
 ---
 

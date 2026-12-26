@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation ve itme çerçeve kodekleri core.net.h3.{push, frame} içinde uygulanmıştır; core-tests/net/h3/push şu anda INVENTORY.md içinde doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "5a1a5147aad6b904"
+canonicalSha256: "53741e79823bc9e1"
 slug: "/tr/docs/stdlib/net/http3/server-push"
 ---
 
@@ -30,6 +30,18 @@ CANCEL_PUSH(id) -------->                           // bekleyen itmeyi reddet
 ## `PushEmitter` (`core.net.h3.push`) {#pushemitter-core-net-h3-push}
 
 `core.net.h3.push` (`core.net.h3` tarafından yeniden dışa aktarılır), `PushEmitter`, `PushReservation`, `PushError` ve `PUSH_STREAM_TYPE` (`0x01_u8`) öğelerini sağlar.
+
+### API özeti {#api-summary}
+
+| Sembol | İmza / Rol | Davranış |
+|---|---|---|
+| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Tek yönlü itme akışı ön ek baytı (RFC 9114 §4.6). |
+| `PushEmitter.new()` | `() -> PushEmitter` | `grant(...)` çağrılana kadar itme bütçesi olmayan bir yayıcı oluşturur. |
+| `emitter.grant(max_id)` | `(&mut self, UInt64)` | Kapsayıcı `MAX_PUSH_ID` tavanını yükseltir (mevcut bir izni asla düşürmez). |
+| `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Bütçe içinde bir sonraki itme kimliğini ayırır veya `BudgetExhausted` / `ClientGoneAway` döndürür. |
+| `emitter.mark_cancelled(id)` / `is_cancelled(id)` | `(&mut self, UInt64)` / `(&self, UInt64) -> Bool` | İtme akışlarını açmadan önce `CANCEL_PUSH` çerçevelerini izler. |
+| `emitter.mark_client_goneaway(max_id)` | `(&mut self, UInt64)` | Gelecek rezervasyonları eşin `GOAWAY` itme kimliği sınırıyla sınırlar. |
+| `reservation.id()` / `into_frame()` | `(&self) -> UInt64` / `(self) -> H3Frame` | Ayrılmış itme kimliğini okur veya `H3Frame.PushPromiseFrame` çerçevesine dönüştürür. |
 
 - `PushEmitter.new()` istemci izni olmadan başlar; izin verilmeden önce `reserve(headers)` çağırmak `PushError.BudgetExhausted { requested, limit }` döndürür.
 - `grant(max_id)` kapsayıcı bir tavan belirler (`grant(0_u64)` itme kimliği `0`'a izin verir). Daha düşük veya yinelenen izinler alınan en yüksek sınırı korur.

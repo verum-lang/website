@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "proof（证明基础设施）"
 description: "携带证明的代码包、精化反射、前状态契约快照、标准策略库与内核桥接声明。"
-status: regression-only
+status: partial
 status_detail: "core.proof.pcc 在解释器下已稳定；core.proof.reflection 在一致性清单中为未验证（unverified）；contracts_old、tactics 与 kernel_bridge 尚未经过审计（unaudited）。运行时证明容器仅保存产物，其本身并不确立逻辑上的认可。"
 locale: "zh"
 canonicalId: "stdlib/proof"
-canonicalSha256: "a0d3f4dbddee2efa"
+canonicalSha256: "b562f9fb74302b51"
 slug: "/zh/docs/stdlib/proof"
 ---
 

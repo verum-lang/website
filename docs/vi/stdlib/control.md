@@ -3,9 +3,10 @@ sidebar_position: 4
 title: "Điều khiển (control)"
 description: "Phần tiếp tục có giới hạn — đại số hạng tử shift / reset."
 status: regression-only
+status_detail: "core-tests/control/continuation có độ bao phủ trình thông dịch chỉ hồi quy trên việc khởi tạo CcTerm, phân tích biến tự do, phép thế tránh bắt giữ biến, rút gọn từng bước nhỏ, chuẩn hóa và tương đương alpha."
 locale: "vi"
 canonicalId: "stdlib/control"
-canonicalSha256: "44dce2afcf020713"
+canonicalSha256: "801dc70ad2e96bd6"
 slug: "/vi/docs/stdlib/control"
 ---
 
@@ -41,6 +42,23 @@ Hãy sử dụng mô-đun này khi bạn muốn:
 `core.control.continuation` là bản phản chiếu ở mức mã nguồn của nhân phân tích
 `verum_types::continuation_calculus` trong trình biên dịch, cung cấp cả
 đại số hạng tử lẫn một bộ rút gọn từng bước nhỏ có thể thực thi viết bằng Verum thuần túy.
+
+## Ví dụ nhanh {#quick-example}
+
+```verum
+mount core.control.continuation.{
+    cc_app, cc_const, cc_lam, cc_var, cc_reset, cc_normalise, cc_alpha_eq,
+};
+
+fn main() {
+    // Rút gọn: reset ((λx. x) "ok") -> "ok"
+    let id = cc_lam("x", cc_var("x"));
+    let term = cc_reset(cc_app(id, cc_const("ok")));
+    let (nf, steps) = cc_normalise(term, 16);
+    assert(steps >= 1);
+    assert(cc_alpha_eq(nf, cc_const("ok")));
+}
+```
 
 ## Hạng tử {#terms}
 

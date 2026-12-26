@@ -3,9 +3,10 @@ sidebar_position: 4
 title: "아키텍처 (architecture)"
 description: "ATS-V 아키텍처 타입 시스템 라이브러리 — 정규 프리미티브, 스마트 생성자, CVE 명세 타입, 46개 패턴의 안티패턴 카탈로그, MTAC, 반사실적 추론, 수반(adjunction), 요네다(Yoneda), 합성, 코퍼스, 역량 온톨로지 및 단계 오케스트레이션."
 status: regression-only
+status_detail: "core-tests/architecture/{phase,parse,composition,corpus}는 ATS-V 데이터 표면에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, 나머지 adjunction, anti-pattern 및 MTAC 스위트는 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "d5456be468e133ba"
+canonicalSha256: "8655328c3ffd013e"
 slug: "/ko/docs/stdlib/architecture"
 ---
 

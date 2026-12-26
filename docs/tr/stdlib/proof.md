@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: proof
 description: "Kanıt taşıyan kod paketleri, iyileştirme yansıması, ön-durum sözleşme anlık görüntüleri, standart taktik kütüphanesi ve çekirdek-köprü bildirimleri."
-status: regression-only
+status: partial
 status_detail: "core.proof.pcc yorumlayıcı altında kararlıdır; core.proof.reflection uyumluluk envanterinde doğrulanmamıştır; contracts_old, tactics ve kernel_bridge denetlenmemiştir. Çalışma zamanı kanıt kapsayıcıları yapıtları tutar ve kendi başlarına mantıksal kabul sağlamaz."
 locale: "tr"
 canonicalId: "stdlib/proof"
-canonicalSha256: "a0d3f4dbddee2efa"
+canonicalSha256: "b562f9fb74302b51"
 slug: "/tr/docs/stdlib/proof"
 ---
 

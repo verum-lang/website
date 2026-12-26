@@ -3,9 +3,10 @@ sidebar_position: 24
 title: "검색 (search)"
 description: "백엔드 비의존 전문 검색 및 패싯 검색 프로토콜(SearchIndex), 타입 지정 쿼리/필터 대수 및 Meilisearch v1 REST 어댑터입니다."
 status: unverified
+status_detail: "SearchIndex 프로토콜, 쿼리/필터 대수 및 Meilisearch v1 REST 어댑터는 core.search에 구현되어 있으며, core-tests/search/types는 INVENTORY.md에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/search"
-canonicalSha256: "55a1776e21841325"
+canonicalSha256: "b2dc2d968170ef5b"
 slug: "/ko/docs/stdlib/search"
 ---
 

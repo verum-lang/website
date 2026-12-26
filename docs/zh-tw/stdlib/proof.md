@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "proof — 證明基礎設施"
 description: "帶證明程式碼封包、精化反射、前態契約快照、標準策略程式庫與核心橋接宣告。"
-status: regression-only
+status: partial
 status_detail: "core.proof.pcc 在直譯器下穩定；core.proof.reflection 在一致性清冊中為 unverified；contracts_old、tactics 與 kernel_bridge 為 unaudited。執行期證明容器僅保留產物，本身並不構成邏輯上的採信。"
 locale: "zh-tw"
 canonicalId: "stdlib/proof"
-canonicalSha256: "a0d3f4dbddee2efa"
+canonicalSha256: "b562f9fb74302b51"
 slug: "/zh-tw/docs/stdlib/proof"
 ---
 

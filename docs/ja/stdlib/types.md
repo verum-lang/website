@@ -1,10 +1,11 @@
 ---
 title: "core.types — 高度な型システムプリミティブ"
 description: "多相カインド、量的型理論（QTT）、および二段階型理論（2LTT）— 検証レイヤーや高カインドライブラリが基盤とする研究水準の語彙。"
-status: regression-only
+status: partial
+status_detail: "core-tests/types/poly_kinds はインタプリタ下で完了（complete）しています。core-tests/types/qtt および core-tests/types/two_level は QTT および 2LTT データサーフェスに対するリグレッション専用のカバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/types"
-canonicalSha256: "fb7daf5388d3053b"
+canonicalSha256: "5c80ef187ffb5d93"
 slug: "/ja/docs/stdlib/types"
 ---
 

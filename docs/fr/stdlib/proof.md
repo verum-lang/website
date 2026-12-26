@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: proof
 description: "Paquets de code porteur de preuve (Proof-Carrying Code), réflexion de raffinement, instantanés de contrats pré-état, bibliothèque standard de tactiques et déclarations de pont avec le noyau."
-status: regression-only
+status: partial
 status_detail: "core.proof.pcc est stable sous l'interpréteur ; core.proof.reflection est non vérifié dans l'inventaire de conformité ; contracts_old, tactics et kernel_bridge ne sont pas audités. Les conteneurs de preuves à l'exécution conservent des artefacts et n'établissent pas eux-mêmes l'acceptation logique."
 locale: "fr"
 canonicalId: "stdlib/proof"
-canonicalSha256: "a0d3f4dbddee2efa"
+canonicalSha256: "b562f9fb74302b51"
 slug: "/fr/docs/stdlib/proof"
 ---
 

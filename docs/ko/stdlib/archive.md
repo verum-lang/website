@@ -3,9 +3,10 @@ sidebar_position: 5
 title: "아카이브 (archive)"
 description: "USTAR/GNU/PAX tar 아카이브를 생성 및 검증하고(core.archive.tar), ArchiveEntry 및 TarEntry 뷰를 검사하며, 유계 엄격 읽기를 적용하고 core.compress와 조합합니다."
 status: regression-only
+status_detail: "core-tests/archive/tar는 EntryType, USTAR typeflag 매핑 및 TarError 생성자에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, 전체 아카이브 스트리밍 왕복 테스트는 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/archive"
-canonicalSha256: "2018f74ab25ebf51"
+canonicalSha256: "b816eea91fc4dd86"
 slug: "/ko/docs/stdlib/archive"
 ---
 
