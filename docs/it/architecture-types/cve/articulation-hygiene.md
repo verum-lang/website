@@ -5,7 +5,7 @@ description: "La disciplina che protegge il framework CVE dalle trappole antifil
 slug: "/it/docs/architecture-types/cve/articulation-hygiene"
 locale: "it"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE — igiene dell'articolazione (L6) {#cve-articulation-hygiene-l6}
@@ -339,7 +339,7 @@ $$
 $$
 
 Sul lato Verum, `FixpointClass`
-(`core/architecture/types.vr::FixpointClass`, rispecchiato da
+(`core.architecture.types.FixpointClass`, rispecchiato da
 `verum_kernel::arch::FixpointClass`) abita direttamente questo
 classificatore universale: è il tipo record
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$
@@ -383,7 +383,8 @@ $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$:
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | come citato |
 
 Un testimone viene costruito ergonomicamente chiamando
-`fixpoint_class_banach()` (corrispondente a `FixpointClass::banach()`
+`fixpoint_class_banach()` (corrispondente a
+`verum_kernel::arch::FixpointClass::banach()`
 sul lato kernel), esponendo al contempo la categoria e la classe di
 endomorfismi come campi interrogabili di prima classe anziché
 nasconderli dentro un tag piatto.
@@ -404,7 +405,7 @@ componente è sottoposto a test pin da
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 **`SelfReferenceWitness`**
-(`core/architecture/types.vr::SelfReferenceWitness`) impacchetta la
+(`core.architecture.types.SelfReferenceWitness`) impacchetta la
 coppia operatore + punto fisso insieme alla classe di punto fisso
 citata:
 
@@ -418,7 +419,7 @@ public type SelfReferenceWitness is {
 
 Il testimone risiede in `ShapeDeclarations.self_reference:
 Maybe<SelfReferenceWitness>`
-(`core/architecture/types.vr::ShapeDeclarations`) accanto a
+(`core.architecture.types.ShapeDeclarations`) accanto a
 `purpose`, `substrate`, `anchoring` ed `e_sense`. Il predicato
 `check_self_reference_without_operator` di `AP-040` in
 `crates/verum_kernel/src/arch_anti_pattern.rs` impone che qualsiasi

@@ -4,7 +4,7 @@ title: "Atribut"
 description: "Anotasi waktu kompilasi `@name` di Verum: derivasi, tata letak memori, verifikasi, FFI, optimasi, pengujian, dan kompilasi kondisional."
 locale: "id"
 canonicalId: "language/attributes"
-canonicalSha256: "183935ec7d50e9d2"
+canonicalSha256: "09442f5a6bb944e1"
 slug: "/id/docs/language/attributes"
 ---
 
@@ -87,15 +87,19 @@ digabungkan dengan `@repr` atau `@packed`.
 ### Verifikasi — `@verify` {#verification-verify}
 
 ```verum
-@verify(runtime)      // hanya asersi runtime
-@verify(static)       // pemeriksaan tingkat-tipe statis dan CBGR
-@verify(formal)       // verifikasi SMT penuh (bawaan produksi yang disarankan)
-@verify(fast)         // batas waktu singkat; dapat menyerah pada tujuan yang sulit
-@verify(proof)        // bukti taktik yang disediakan pengguna, diperiksa ulang oleh kernel
-@verify(thorough)     // balapan portofolio dengan batas waktu diperpanjang + pemeriksaan terminasi
-@verify(reliable)     // thorough + kesepakatan bulat pemecah ganda
-@verify(certified)    // reliable + sertifikat bukti yang dapat diekspor & diperiksa ulang oleh kernel
-@verify(synthesize)   // mensintesis istilah dari spesifikasi
+@verify(runtime)           // hanya asersi runtime
+@verify(static)            // pemeriksaan tingkat-tipe statis dan CBGR
+@verify(formal)            // verifikasi SMT penuh (bawaan produksi yang disarankan)
+@verify(fast)              // batas waktu singkat; dapat menyerah pada tujuan yang sulit
+@verify(proof)             // bukti taktik yang disediakan pengguna, diperiksa ulang oleh kernel
+@verify(thorough)          // balapan portofolio dengan batas waktu diperpanjang + pemeriksaan terminasi
+@verify(reliable)          // thorough + kesepakatan bulat pemecah ganda
+@verify(certified)         // reliable + sertifikat bukti yang dapat diekspor & diperiksa ulang oleh kernel
+@verify(synthesize)        // mensintesis istilah dari spesifikasi
+@verify(complexity_typed)  // verifikasi waktu-polinomial aritmetika terbatas
+@verify(coherent_static)   // pemeriksaan koherensi operasional statis
+@verify(coherent_runtime)  // coherent_static + emisi monitor runtime
+@verify(coherent)          // verifikasi koherensi statis + runtime dua arah penuh
 ```
 
 Strategi menentukan **jaminan jenis apa** yang Anda inginkan; subsistem pemecah
@@ -109,10 +113,16 @@ kapabilitas.
 | `runtime` | — | t/a | — | — | pengembangan / awakutu, menerima biaya runtime |
 | `static` | — | t/a | — | — | pemeriksaan struktural / CBGR saja |
 | `formal` | ✓ | 1× | — | — | bawaan untuk kewajiban penyempurnaan |
+| `proof` | ✓ / taktik | 1× | pemeriksaan ulang kernel | — | bukti taktik yang disediakan pengguna |
 | `fast` | ✓ | 0.3× | — | — | IDE / saat mengetik, menerima cakupan parsial |
-| `thorough` | ✓ | 2× | portofolio | — | build rilis, kelengkapan diperpanjang |
-| `certified` | ✓ | 3× | portofolio + pemutaran ulang kernel | ✓ | pengiriman sertifikat bukti |
+| `thorough` | ✓ | 2× | portofolio | — | build rilis, invarian wajib & terminasi |
+| `reliable` | ✓ | 2× | kesepakatan pemecah ganda | — | kode berjaminan tinggi yang mensyaratkan kesepakatan pemecah |
+| `certified` | ✓ | 3× | portofolio + pemutaran ulang kernel | ✓ | pengiriman sertifikat bukti yang dapat diekspor |
 | `synthesize` | ✓ | 5× | — | — | menurunkan badan fungsi dari spesifikasi |
+| `complexity_typed` | ✓ | terbatas | — | — | fragmen waktu-polinomial aritmetika terbatas |
+| `coherent_static` | ✓ | 1× | — | — | pemeriksaan koherensi operasional waktu kompilasi |
+| `coherent_runtime` | ✓ | 1× | — | — | `coherent_static` ditambah emisi monitor runtime |
+| `coherent` | ✓ | 2× | dua arah | — | validasi koherensi statis + runtime penuh |
 
 Pengaturan sisi pemecah (batas waktu, batas memori, strategi kuantor, tembolok) berada
 di `verum.toml` di bawah `[verify.solver]` — lihat
@@ -121,12 +131,18 @@ di `verum.toml` di bawah `[verify.solver]` — lihat
 
 **Prioritas** (tertinggi → terendah):
 
-1. Tanda CLI (`verum verify --strategy thorough`).
+1. Tanda CLI (`verum verify --mode thorough` atau `-m thorough`).
 2. `[verify.profiles.<name>]` jika `--verify-profile <name>` disetel.
-3. `[verify.modules."<path>"]` untuk fungsi di dalam subpohon modul tersebut.
-4. Atribut `@verify(<strategy>)` pada item.
-5. `[verify].default_strategy` tingkat atas.
-6. Bawaan built-in (`formal`).
+3. Atribut `@verify(<strategy>)` pada item.
+4. `[verify].default_strategy` tingkat atas.
+5. Bawaan built-in (`formal`).
+
+:::note{title="Penimpaan manifes per modul"}
+`[verify.modules."<path>"]` diterima oleh pengurai manifes `verum.toml` sebagai
+bagian berpandangan ke depan yang dicadangkan, namun pengiriman per modul belum
+terhubung ke alur verifikasi. Gunakan atribut `@verify(...)` tingkat item atau
+profil bernama `[verify.profiles.<name>]` dengan `--verify-profile` untuk penimpaan aktif.
+:::
 
 `@verify` tidak dapat diulang (`W0403` jika ditumpuk dua kali pada satu item). Rangkaikan
 strategi cadangan dalam satu atribut (`@verify([proof, static, runtime])`):
@@ -138,14 +154,22 @@ fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
 }
 ```
 
-`VerificationConfig.mode` tingkat fase (di dalam `[verify]`) bertindak sebagai cadangan
-untuk fungsi tanpa anotasi:
+Verifikasi cadangan lingkup-proyek dikonfigurasi di `verum.toml` melalui
+`[verify].default_strategy` (untuk alur verifikasi) dan
+`[profile.<name>].verification` (untuk profil build):
 
-| `[verify].mode` | Pengaruh pada `fn` tanpa `@verify` |
-|---|---|
-| `runtime` | lewati SMT sepenuhnya (cerminan dari `@verify(runtime)`) |
-| `auto` | lanjutkan dengan SMT (setara bawaan `formal`) |
-| `proof` | arahkan ke bukti taktik / pemutaran ulang bukti kernel |
+```toml
+[verify]
+default_strategy = "formal"       # salah satu dari 13 strategi tata bahasa
+
+[profile.release]
+verification = "certified"        # strategi apa pun atau "none" (huruf kecil, tanpa garis bawah)
+```
+
+| Pengaturan | Bawaan | Nilai yang diterima |
+|---|---|---|
+| `[verify].default_strategy` | `"formal"` | Salah satu dari 13 strategi tata bahasa (`runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize`, `complexity_typed`, `coherent_static`, `coherent_runtime`, `coherent`). |
+| `[profile.<name>].verification` | `"runtime"` | `"none"` atau tingkat verifikasi apa pun yang diserialisasi dalam huruf kecil (`runtime`, `static`, `fast`, `formal`, `proof`, `thorough`, `reliable`, `certified`, `synthesize`, `complexitytyped`, `coherentstatic`, `coherentruntime`, `coherent`). |
 
 ### Determinisme — `@deterministic_fp` {#determinism-deterministicfp}
 

@@ -5,7 +5,7 @@ description: "ATS-V'nin beş bantta tespit ettiği kırk altı kanonik mimari ku
 slug: "/tr/docs/architecture-types/anti-patterns"
 locale: "tr"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "bf74eb65d35a8475"
+canonicalSha256: "0df0ac8837192807"
 ---
 
 # Anti-kalıp kataloğu — genel bakış {#anti-pattern-catalog-overview}
@@ -142,7 +142,8 @@ veya kategorik tanık yapılarını işaretler.
 
 **Giderim.** Çıplak boole tanık alanlarını türlenmiş ve çekirdekçe
 denetlenebilir bir kanıt terimiyle değiştirin veya modülü açıkça
-`MechanisationStatus::SkeletonOnly` olarak sınıflandırın.
+`verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly`
+olarak sınıflandırın.
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
 
@@ -167,7 +168,8 @@ otoritesi olarak dayanılan yerleşikleri, çekirdek içsellerini veya
 çerçeve aksiyomlarını işaretler.
 
 **Giderim.** Kanıt terimini `verum_kernel::verify_full` aracılığıyla
-yeniden oynatın veya bağımlılığı `Evidence::Computed` yerine açıkça
+yeniden oynatın veya bağımlılığı
+`verum_kernel::intrinsic_dispatch::Evidence::Computed` yerine açıkça
 doğrulanmamış bir atıf olarak kaydedin.
 
 ### AP-046 — MissingNegativeControl {#ap-046}
@@ -216,8 +218,9 @@ karşı-örnektir.
    `CapabilityEscalation`ı tanımlar. Denetim raporlarını tüketen
    araçlar bu koda kalıcı bir tanımlayıcı olarak güvenebilir.
 2. **Yüklem yayımlanmıştır.** `check_all_anti_patterns` tarafından
-   çağrılan her denetim, `AntiPatternCode::full_list()` içindeki
-   kayıtlı bir girdiyle eşleşir.
+   çağrılan her denetim,
+   `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`
+   içindeki kayıtlı bir girdiyle eşleşir.
 3. **Her kalıbın yürütülebilir bir yoklaması (probe) vardır.**
    `verum_kernel::arch_probe`, sessiz denetleyici kaldırma veya ayrım
    gözetmeden tetiklenme durumlarını önlemek için her kodu hem ihlal
@@ -241,7 +244,8 @@ karşı-örnektir.
 `check_*` işlevinde kodlanmıştır. `@arch_module(strict: true)`
 ayarlandığında dört denetim (`AP-001`, `AP-034`, `AP-039`, `AP-040`)
 `Warning` düzeyinden `Error` düzeyine yükselir. `AP-010`
-(`CveIncomplete`) ek olarak `AntiPatternCode::is_unmet_obligation()`
+(`CveIncomplete`) ek olarak
+`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`
 aracılığıyla karşılanmamış bir yükümlülük olarak sınıflandırılır:
 olağan derleme, ödenmemiş kanıt borcunun bağımlı modüller boyunca
 zincirleme yayılmaması için bunu aynı kararlı kodla bir uyarı olarak
@@ -252,23 +256,26 @@ başarısızlıkla sonuçlanan bir hata olarak ele alır.
 
 Kalıplar üç mimari denetim aşamasında tetiklenir:
 
-- **arch-check** — `phase_ats_v` (derleme boru hattındaki Aşama 6.5)
-  sırasında cog bazında. Çekirdek yetenek/CVE denetimleri, ontoloji
-  denetimleri, yerel CVE-AH denetimleri ve kanıt dürüstlüğü denetimleri
-  burada tetiklenir.
+- **arch-check** — `phase_ats_v`
+  (`verum_compiler::pipeline::ats_v_phase`, her modül `on_module_parsed`
+  aracılığıyla ayrıştırıldıktan sonra ve kod üretimi/yürütmeden önce
+  çağrılır) sırasında cog bazında. Çekirdek yetenek/CVE denetimleri,
+  ontoloji denetimleri, yerel CVE-AH denetimleri ve kanıt dürüstlüğü
+  denetimleri burada tetiklenir.
 - **post-arch** — cog'lar arası eş kayıt defteri ve geçişli bağımlılık
   çizgesi üzerinde gezinirken (`AP-003`, `AP-005`, `AP-009`, `AP-012`,
   `AP-018`, `AP-019`, `AP-022`, `AP-023`, `AP-024`, `AP-033`, `AP-036`).
 - **bundle** — denetim zamanında, `verum audit --bundle` proje çapında
   modal-zamansal girdileri çalıştırdığında
-  (`DiagnosticContext::temporal_samples`, `counterfactual_pairs`,
+  (`verum_kernel::arch_anti_pattern::DiagnosticContext` alanları
+  `temporal_samples`, `counterfactual_pairs`,
   `refactorings_without_adjoint`, `claimed_universal_property`,
   `declared_evolutions` ve `yoneda_observer_diff` üzerinden `AP-027` ..
   `AP-032`).
 
 ## 6. Açık köprüler ve tanıklar (sessiz bastırma yok) {#6-suppressions-and-exceptions}
 
-ATS-V'de küresel bir bastırma bayrağı ve `#[allow(...)]` kaçış kapağı
+ATS-V'de küresel bir bastırma bayrağı ve `@allow(...)` kaçış kapağı
 yoktur; mimari kusurlar derleyici ve denetim çıktısında gözlemlenebilir
 kalır. Bir geçiş veya yapısal kalıp kasıtlı olduğunda, yazar tanıyı
 susturmak yerine ilgili türlenmiş köprüyü veya tanığı bildirir:
@@ -306,8 +313,8 @@ Katalog yalnızca eklemelidir:
 ## 8. Denetim kapısı {#8-the-audit-gate}
 
 `verum audit --arch-discharges` ATS-V çekirdek ibra içsellerini
-dağıtır, `AntiPatternCode::full_list()`i listeler ve
-`target/audit-reports/arch-discharges.json` dosyasını yazar:
+dağıtır, `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`i
+listeler ve `target/audit-reports/arch-discharges.json` dosyasını yazar:
 
 ```json
 {
@@ -329,7 +336,7 @@ dağıtır, `AntiPatternCode::full_list()`i listeler ve
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -485,9 +492,11 @@ kanonik karşı-örneğini her iki kontrolle birlikte canlı sürücü
 - ihlal eden karşı-örnek o kalıbın koduyla raporlanmalıdır; böylece
   silinmiş, bağlanmamış veya boş bir denetim başarısız olur
   (`CheckerSilent`);
-- temiz taban çizgisi (`Shape::default_for_unannotated()` ve boş bir
-  `DiagnosticContext`) sessiz kalmalıdır; böylece ayrım gözetmeyen bir
-  denetim başarısız olur (`CheckerIndiscriminate`).
+- temiz taban çizgisi
+  (`verum_kernel::arch::Shape::default_for_unannotated()` ve boş bir
+  `verum_kernel::arch_anti_pattern::DiagnosticContext`) sessiz kalmalıdır;
+  böylece ayrım gözetmeyen bir denetim başarısız olur
+  (`CheckerIndiscriminate`).
 
 Bu nedenle 46 kalıbın tamamı ayrı ayrı yanlışlanabilir tanı
 yoklamalarıdır. Karar, *hesaplanan* tanı denetimlerini biçimsel kanıt

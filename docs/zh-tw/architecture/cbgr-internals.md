@@ -4,7 +4,7 @@ title: CBGR 內部實作
 description: "Verum 文件：CBGR 內部實作。"
 locale: "zh-tw"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/zh-tw/docs/architecture/cbgr-internals"
 ---
 
@@ -122,7 +122,7 @@ CBGR 驗證快速路徑的設計目標為每次 Tier 0 解參考的延遲預算 
 
 1. 透過對 `epoch_and_caps` 執行 CAS 迴圈原子性地遞增 16 位元紀元（保留高 16 位元的權能遮罩，並在 `UInt16` 於 `0xFFFF` 溢位時直接觸發 panic，而非靜默迴繞並造成 ABA 別名問題）。
 2. 透過 CAS 將 `generation` 重設回 `GEN_INITIAL`。
-3. 通知全域紀元管理器（`core/mem/epoch.vr::notify_generation_wraparound`）。
+3. 通知全域紀元管理器（`core/mem/epoch.vr` 中的 `core.mem.epoch.notify_generation_wraparound`）。
 
 任何攜帶先前記元的過時參考（stale reference），即使 32 位元世代計數器再次達到相同數值，在其下一次解參考時仍會驗證失敗。
 

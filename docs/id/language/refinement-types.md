@@ -4,7 +4,7 @@ title: Tipe Penyempurnaan
 description: "Dokumentasi Verum: Tipe Penyempurnaan."
 locale: "id"
 canonicalId: "language/refinement-types"
-canonicalSha256: "4ce93c7b70ae1474"
+canonicalSha256: "581995b2836653a9"
 slug: "/id/docs/language/refinement-types"
 ---
 
@@ -43,6 +43,7 @@ Bahasa penyempurnaan sengaja dibuat kecil dan dapat diputuskan:
 - **Konektif Boolean**: `&&`, `||`, `!`.
 - **Aritmetika**: `+`, `-`, `*`, `/`, `%` (dengan nonlinearitas diarahkan ke backend yang memiliki inti nonlinear lebih kuat).
 - **Bitwise**: `&`, `|`, `^`, `<<`, `>>`.
+
 :::info{title="Apa yang menamai nilai, dan apa yang terjadi pada salah ketik"}
 Bentuk predikat menentukan nama mana yang mengikat nilai tersebut:
 
@@ -223,17 +224,21 @@ type Octet        is Int   { 0 <= self && self <= 255 };
 ### Koleksi dengan penyempurnaan panjang {#length-refined-collections}
 
 ```verum
-type NonEmpty<T>          is List<T> { self.len() > 0 };
-type AtLeast<T, const N: Int>  is List<T> { self.len() >= N };
-type ExactLen<T, const N: Int> is List<T> { self.len() == N };
+type NonEmpty<T>              is List<T> { self.len() > 0 };
+type AtLeast<T, N: meta Int>  is List<T> { self.len() >= N };
+type ExactLen<T, N: meta Int> is List<T> { self.len() == N };
 ```
 
 ### Keterurutan / struktur {#sortedness-structure}
 
 ```verum
-type Sorted<T: Ord>       is List<T> { self.is_sorted() };
-type Unique<T: Eq + Hash> is List<T> { self.is_unique() };
-type Palindrome           is Text   { self == self.reversed() };
+type Sorted<T: Ord> is List<T> { self.is_sorted() };
+type Unique<T: Eq>  is List<T> {
+    forall i in 0..self.len().
+        forall j in (i + 1)..self.len().
+            self[i] != self[j]
+};
+type Palindrome     is Text    { self == self.reverse() };
 ```
 
 ### Bentuk tekstual {#textual-shape}
@@ -422,11 +427,11 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
     forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
 }
 
-type Sorted<T: Ord> is List<T> { is_sorted(self) };
+type Sorted<T: Ord> is List<T> { is_sorted(&self) };
 
 @verify(formal)
 fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     let mut out = xs.clone();
     let pos = out.partition_point(|y| *y < x);
@@ -441,7 +446,7 @@ membahas contoh lengkap ini beserta invarian perulangan dan penggabungan.
 ## Hubungan dengan kernel tepercaya {#relation-to-the-trusted-kernel}
 
 Tipe penyempurnaan mencapai kernel sebagai konstruktor `Refine { base, binder,
-predicate }` di `verum_kernel.CoreTerm`. Aturan kernelnya adalah:
+predicate }` konstruktor di `verum_kernel::CoreTerm`. Aturan kernelnya adalah:
 
 > `base` menghuni suatu `Universe(u)`; `predicate` bertipe baik di bawah
 > konteks diperluas ctx ∪ `binder : base`; penyempurnaan juga berada dalam

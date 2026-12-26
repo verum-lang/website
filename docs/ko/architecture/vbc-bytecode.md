@@ -4,7 +4,7 @@ title: "VBC 바이트코드"
 description: "Verum 문서: VBC 바이트코드."
 locale: "ko"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "de2d03953c8d203d"
+canonicalSha256: "498264f38f3256c3"
 slug: "/ko/docs/architecture/vbc-bytecode"
 ---
 
@@ -180,8 +180,8 @@ metadata:            module-level attributes
 
 ### 아카이브 호환성 및 필드 가시성 {#archive-compatibility-and-field-visibility}
 
-현재 VBC 바이너리 모듈 포맷은 **`2.148`**(`crates/verum_vbc/src/format.rs`의
-`VERSION_MAJOR = 2`, `VERSION_MINOR = 148`)입니다. 외부 `.vbca` 아카이브
+현재 VBC 바이너리 모듈 포맷은 **`2.155`**(`crates/verum_vbc/src/format.rs`의
+`VERSION_MAJOR = 2`, `VERSION_MINOR = 155`)입니다. 외부 `.vbca` 아카이브
 컨테이너는 자체 버전인 **`1.2`**(`crates/verum_vbc/src/archive.rs`의
 `ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2`)를 가지며,
 가역 바이트 예측기 델타 런(delta run)을 사용하는 압축 공유 상수/타입
@@ -223,7 +223,7 @@ cog의 재빌드를 요청하는 경우, [`verum cog precompile`](/ko/docs/refer
 `where F = fn(A) -> B`를 구분합니다. 호출 가능 요구사항은 인수가 선언된
 호출 계약을 만족하는지 검사할 뿐, 해당 인수의 정체성(identity)을 시그니처로
 대체하지 않습니다. VBC는 유지되는 함수, 타입 및 구현 선언에서 이 구분을
-보존합니다(VBC 2.64에 도입되어 2.148에서도 유지됨). 이 구분을 확립할 수
+보존합니다(VBC 2.64에 도입되어 2.155에서도 유지됨). 이 구분을 확립할 수
 없는 구형 캐리어(carrier)는 거부되며, 이와 무관하고 모호하지 않은 선언은
 더 새로운 소스 표현을 필요로 하지 않습니다.
 

@@ -4,7 +4,7 @@ title: 구문
 description: "Verum의 전체 어휘 및 구문 표면 사양."
 locale: "ko"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/ko/docs/language/syntax"
 ---
 
@@ -64,8 +64,9 @@ let   fn   is
 | **계약**            | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some`                    |
 | **증명**            | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **타입**            | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **값**              | `true`, `false`, `null`                                                              |
+| **값**              | `true`, `false`                                                      |
 
+Verum에는 `null` 키워드나 리터럴이 없으며, 값의 부재는 `Maybe.None`으로 표현됩니다.
 전체 목록은 규범적이며 **[키워드](/ko/docs/reference/keywords)**에 정의되어 있습니다.
 
 ### 식별자 {#identifiers}
@@ -176,11 +177,12 @@ format("escaped {{ and }}")        // ≡  f"escaped {{ and }}"
 `f"{31415.9:e}"`는 `3.14159e4`가 아니라 `31415.9`를 출력합니다 — 해당 지정자는 거부되는 대신 파싱 후 버려지므로 지수 표기법을 요청한 프로그램이 진단 메시지 없이 일반 10진수 출력을 받게 됩니다. `core/text/format.vr`에 `LowerExp` 및 `UpperExp` 프로토콜이 존재하지만 포맷 지정자 로어링이 아직 이들로 디스패치하지 않습니다.
 :::
 
-원시 여러 줄 문자열(`"""..."""`)은 이스케이프 시퀀스를 처리하지 않으며 보간도 수행하지 않습니다. 본문 내부의 리터럴 `"""`는 두 배로 늘려 `""""`로 이스케이프합니다:
+원시 여러 줄 문자열(`"""..."""`)은 이스케이프 시퀀스를 처리하지 않으며 보간도 수행하지 않습니다. 본문 내부의 `"`와 `""`는 이스케이프가 필요 없으며, 세 개 이상 연속된 `"`가 리터럴을 닫고 닫는 `"""`를 초과하는 따옴표는 리터럴의 끝 따옴표로 유지됩니다.
 
 ```verum
-let r1 = """content with " inside""";        // single quotes need no escaping
-let r2 = """""value""""";                    // literal """ doubled as """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value" (4 closing quotes -> 1 literal " + """)
+let r3 = """""double-quoted""""";            // ""double-quoted"" (5 closing quotes -> 2 literal "" + """)
 ```
 
 보간이 포함된 여러 줄 문자열에는 `f"""..."""`(`{expr}` 삽입 및 원시 리터럴 세그먼트 포함) 또는 `sql#"""..."""` 같은 태그 여러 줄 리터럴(`${expr}` 보간 지원)을 사용하십시오.
@@ -193,7 +195,7 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-태그 리터럴은 해당 태그의 문법에 따라 **컴파일 타임에 검증**되며 타입이 지정된 값(`JsonValue`, `SqlQuery`, `Regex`, `Url`, `DateTime`, `IpAddress`…)을 생성합니다. 전체 레지스트리는 **[태그 리터럴](/ko/docs/language/tagged-literals)**을 참고하십시오.
+태그 리터럴은 단순 `Text`가 아니라 도메인 태그를 통해 명목 타입(`Json`, `SqlQuery`, `Regex`, `Uri`, `DateTime`, `IpAddr`, `ShellCommand`, …)을 할당합니다. 기본 CLI 파이프라인에서는 `json#`과 `sh#`에 대해 파싱 시점 구조 검사가 수행되고 `sh#`은 `ShellCommand`로 직접 로어링되며, `LiteralRegistry`를 통한 전체 컴파일 타임 콘텐츠 파싱은 `MacroExpansionPhase`(`verum_compiler::api::compile_with_config`)에서 실행됩니다. 전체 레지스트리와 현재 검증 경계는 **[태그 리터럴](/ko/docs/language/tagged-literals)**을 참고하십시오.
 
 ### 문자 리터럴 {#character-literals}
 

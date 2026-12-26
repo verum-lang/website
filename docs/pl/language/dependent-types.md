@@ -4,7 +4,7 @@ title: Typy zależne
 description: "Dokumentacja języka Verum: Typy zależne."
 locale: "pl"
 canonicalId: "language/dependent-types"
-canonicalSha256: "d140ff99a80e2c05"
+canonicalSha256: "093fa3fb48e8283a"
 slug: "/pl/docs/language/dependent-types"
 ---
 
@@ -63,18 +63,13 @@ deklaracji w bibliotece standardowej, więc wnioskowanie przypisuje każdej nazw
 w jej obrębie *świeżą zmienną typową* — która unifikuje się z `Int`, z `Wrapped`,
 z czymkolwiek, co zadeklaruje otaczająca sygnatura.
 
-Komunikat `warning<E0410>: unknown meta-function`, który wcześniej towarzyszył tym
-wywołaniom, zniknął i nigdy nie był właściwą diagnostyką: parserowi brakowało
-reguły prefiksowej, którą posiadają zarówno kontroler typów, jak i walidator
-atrybutów, więc zgłaszał nazwy celowo akceptowane przez kompilator. To, co go
-zastąpiło, odzywa się tylko wtedy, gdy nic nie implementuje danej nazwy, i
-pochodzi z etapu generowania kodu, gdzie da się to rozstrzygnąć.
-
-WARTOŚCI są więc już prawdziwe — `@builtin_refl(x)` trafia do swojej gałęzi
-`CubicalExtended` zamiast kompilować się do `nil`. TYP jest nadal wspomnianą
-wyżej świeżą zmienną, dlatego poniższy przykład przechodzi sprawdzanie typów tam,
-gdzie nie powinien. Gwarancję, a nie sam fakt akceptacji, traktuj jako zamysł
-projektowy.
+Chociaż `@builtin_refl(x)` kompiluje się do swojej gałęzi kodu bajtowego
+`CubicalExtended` bez emitowania `E0410`, wnioskowanie nadal przypisuje
+wywołaniom `@builtin_*` tę świeżą zmienną typową — dlatego niezgodna
+sygnatura taka jak `let x: Int = myrefl(7);` nie jest odrzucana na etapie
+sprawdzania typów. Traktuj gwarancje na poziomie typów w poniższych
+przykładach HoTT jako zamysł projektowy, dopóki typowanie `@builtin_*` nie
+zostanie powiązane z ich deklaracjami w bibliotece standardowej.
 :::
 
 ## Typy sigma (pary zależne) {#sigma-types-dependent-pairs}
@@ -112,7 +107,7 @@ zależy od _wartości_ `n`, a nie od liczebnika na poziomie typów.
 
 Verum pozwala zapisać funkcję zależną na dwa równoważne sposoby. Oba
 przekształcają się do tego samego bazowego typu funkcji zależnej (`Π`) w
-jądrze. Oba zostały skompilowane przed umieszczeniem ich tutaj.
+jądrze.
 
 **1. Sygnatura `fn` zależna od wartości** — codzienna postać:
 
@@ -122,14 +117,17 @@ fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
 }
 ```
 
-**2. Klauzula `where` / `ensures`** — preferowana, gdy relacja jest złożona
-lub gdy chcesz mieć osobną nazwę dla dowodu:
+**2. Klauzula kontraktu `requires` / `ensures`** — preferowana, gdy relacja jest
+złożona lub gdy chcesz jawnie powiązać wejścia i wyjścia:
 
 ```verum
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v.clone();
+    out.push(x);
+    out
+}
 ```
 
 :::caution{title="Nie istnieje jawna składnia powierzchniowa `Pi`"}
@@ -184,10 +182,10 @@ Typy uściślające i typy zależne to **dwie składnie dla jednego mechanizmu**
 ```verum
 type Apply<F<_>, A> is F<A>;
 
-type Matrix<const R: Int, const C: Int, T> is
+type Matrix<R: meta Int, C: meta Int, T> is
     { data: [[T; C]; R] };
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     m1: &Matrix<A, B, T>,
     m2: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -245,11 +243,12 @@ górze tej strony, aby dowiedzieć się, jakie to niesie konsekwencje.
 
 ## Typ przedziału {#interval-type}
 
-Przedział `I` jest dziedziną ścieżek: `I` ma dwa końce `i0, i1` oraz
-strukturę ciągłą.
+Wbudowany typ prymitywny `Interval` (aliasowany jako `I` w `core.math.hott`)
+jest dziedziną ścieżek: ma dwa punkty końcowe `i0` i `i1` oraz strukturę
+ciągłej algebry De Morgana.
 
 ```verum
-type PathLike<A> is fn(i: I) -> A;
+type PathLike<A> is fn(i: Interval) -> A;
 // gdzie p(i0) = a oraz p(i1) = b
 ```
 
@@ -279,7 +278,7 @@ type Interval is
 ```
 
 **Postać z adnotacją typu** odzwierciedla matematyczną prezentację `Path<C>(a, b)`
-i jest pisownią stosowaną w całym `core/math/hott.vr`:
+(i używa `HottPath<...>` w `core/math/hott.vr`, jak w `Pushout`):
 
 ```verum
 type S1 is
@@ -294,7 +293,7 @@ type Susp<A> is
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
-    | push(c: C): Path<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
+    | push(c: C): HottPath<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
 ```
 
 Obie postaci obniżają się do tych samych metadanych `PathConstructor` dla danego
@@ -316,7 +315,7 @@ równoważność między typami staje się ścieżką między nimi, a transport 
 i znajduje się w `core/math/hott.vr`:
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> Path<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
 ```
 
 Ponieważ jest to aksjomat, a nie meta-operacja wbudowana, każde użycie `ua`
@@ -325,7 +324,7 @@ konkretną równoważnością, można wykonywać transport:
 
 ```verum
 // Teraz możemy transportować wartość wzdłuż równoważności:
-let p: Path<Type>(A, B) = ua(e);
+let p: HottPath<Type>(A, B) = ua(e);
 let b: B = transport(p, a);
 // A kubiczny normalizator wylicza, co robi transport —
 //   transport(ua(e), x)       ↦ e.forward(x)
@@ -333,7 +332,7 @@ let b: B = transport(p, a);
 //   transport(refl, x)        ↦ x
 // — więc nie ma pośrednika w czasie wykonania; równoważność jest
 // obliczeniowo eliminowana przez kubiczne reguły redukcji w
-// verum_smt.cubical_tactic.
+// verum_types::cubical oraz verum_smt::cubical_tactic.
 ```
 
 ## Wymazywanie dowodów {#proof-erasure}
@@ -355,8 +354,8 @@ bajtowym operacjami pustymi lub tożsamościowymi. Model kosztów:
   mógł przyjąć kolejne żądanie”.
 - **Walidacja bez narzutu**: `Vec` z długością w typie oznacza, że nigdy nie jest
   potrzebne sprawdzanie granic.
-- **Rozumowanie w stylu HoTT**: typy ilorazowe, lokalizacje, procedury obsługi
-  wyrażone jako równoważności.
+- **Rozumowanie w stylu HoTT**: typy ilorazowe, lokalizacje i struktury
+  algebraiczne wyrażone z dokładnością do równoważności.
 
 ## Kiedy tego nie robić {#when-not-to}
 
@@ -364,63 +363,81 @@ bajtowym operacjami pustymi lub tożsamościowymi. Model kosztów:
 - Pierwsza lektura języka Verum. Zacznij od typów uściślających, przejdź wyżej,
   gdy będziesz mieć ku temu powód.
 
-## Tensory — kształt w typie {#tensors-shape-in-the-type}
+## Tensory — kształty statyczne i czasu wykonania {#tensors-shape-in-the-type}
 
-Typ `Tensor<T: Numeric, meta Shape: [USize]>` z biblioteki standardowej to
-produkcyjne zastosowanie typów zależnych. Kształt jest listą rozmiarów znaną w
-czasie kompilacji; kompilator sprawdza względem niego każdą operację.
+Verum rozdziela śledzenie kształtów w czasie kompilacji od obliczeń na
+N-wymiarowych tensorach o kształtach czasu wykonania w trzech warstwach:
+
+1. **Językowe literały tensorów CPU** (`tensor<D1, D2> Float32 { ... }`) —
+   konkretne wymiary są śledzone bezpośrednio przez kompilator, co pozwala
+   wyłapać niezgodności broadcastingu przed uruchomieniem (zob.
+   **[Typy tensorowe](/pl/docs/language/tensor-types)**).
+2. **Tablice i macierze o kształtach znanych w czasie kompilacji** (`[T; N]`
+   oraz `StaticVector<T, N>` i `StaticMatrix<T, M, N>` w `core.math.linalg`) —
+   wymiary są parametrami `meta` (`N: meta USize`), a kod użytkownika może
+   budować statycznie kształtowane opakowania parametryzowane przez
+   `Shape: meta [USize]`.
+3. **N-wymiarowe tensory o kształtach czasu wykonania** (`core.math.tensor`) —
+   `public type Tensor<T> is DynTensor<T>;` przyjmuje pojedynczy parametr typu
+   elementu i udostępnia wolne operacje (`matmul`, `transpose`, `permute`,
+   `softmax`, `reshape`), które walidują kształty dynamicznie.
+
+Jądro skalowanego iloczynu skalarnego uwagi (scaled dot-product attention) nad
+`core.math.tensor.Tensor<T>` korzysta z tych wolnych funkcji o kształtach czasu
+wykonania:
 
 ```verum
-mount core.math.tensor.{Tensor, matmul, softmax, reshape};
+mount core.math.tensor.{Tensor, matmul, permute, softmax};
 
-fn attention<
-    T: Numeric,
-    const B: USize,          // wsad (batch)
-    const H: USize,          // głowice (heads)
-    const L: USize,          // długość sekwencji
-    const D: USize,          // wymiar na głowicę
->(
-    q: &Tensor<T, [B, H, L, D]>,
-    k: &Tensor<T, [B, H, L, D]>,
-    v: &Tensor<T, [B, H, L, D]>,
-) -> Tensor<T, [B, H, L, D]> {
-    let kt = k.transpose<[0, 1, 3, 2]>();              // [B, H, D, L]
-    let scores: Tensor<T, [B, H, L, L]> = matmul(q, &kt);
-    let probs = softmax<_, _, 3>(&scores);             // softmax na ostatnim wymiarze
-    matmul(&probs, v)
+fn attention(
+    q: &Tensor<Float>,   // kształt [B, H, L, D]
+    k: &Tensor<Float>,   // kształt [B, H, L, D]
+    v: &Tensor<Float>,   // kształt [B, H, L, D]
+) -> Tensor<Float> {
+    let kt = permute(k, &[0, 1, 3, 2]);          // [B, H, D, L]
+    let scores = matmul(q, &kt);                 // [B, H, L, L]
+    let probs = softmax(&scores, 3);             // softmax wzdłuż ostatniej osi
+    matmul(&probs, v)                            // [B, H, L, D]
 }
 ```
 
-Wszystko, co kluczowe, jest *sprawdzane typowo*:
+Gdy chcesz statycznie sprawdzać niezmienniki kształtu we własnych opakowaniach
+rzędu N, sparametryzuj typ opakowujący kanoniczną składnią `name: meta Type`
+i dołącz ograniczenia `where meta`:
 
-- `matmul(a: [M, K], b: [K, N]) -> [M, N]` — niezgodność wymiarów byłaby błędem
-  kompilacji, a nie błędem `DimensionError` w czasie wykonania.
-- `transpose<Perm>` ma warunek `where meta Perm.is_permutation_of(0..ndim)`.
-- `softmax<_, _, Dim>` ma warunek `where meta Dim < ndim`.
-- `reshape<NewShape>` ma warunek `where meta Shape.product() == NewShape.product()`.
+```verum
+type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
+    inner: Tensor<T>,
+};
 
-Ten sam typ `Tensor` stanowi wspólną ścieżkę kodu dla CPU SIMD, GPU (MLIR) oraz
-automatycznego różniczkowania (`@differentiable`). Zejście do kształtów z czasu
-wykonania jest jawne — służy do tego `DynTensor<T>` z konwersją
-`try_static<Shape>() -> Maybe<Tensor<T, Shape>>` na granicach.
+fn reshape_static<
+    T: Numeric,
+    OldShape: meta [USize],
+    NewShape: meta [USize],
+>(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
+    where meta OldShape.product() == NewShape.product()
+{
+    ShapedTensor { inner: reshape(&t.inner, &NewShape) }
+}
+```
 
 ## Przykład praktyczny — bezpieczne pod względem kształtu API macierzowe {#worked-example-a-shape-safe-matrix-api}
 
 ```verum
-type Matrix<const R: Int, const C: Int, T: Numeric> is
+type Matrix<R: meta Int, C: meta Int, T: Numeric> is
     { data: [[T; C]; R] };
 
-fn zeros<const R: Int, const C: Int, T: Numeric>() -> Matrix<R, C, T> {
+fn zeros<R: meta Int, C: meta Int, T: Numeric>() -> Matrix<R, C, T> {
     Matrix { data: [[T.zero(); C]; R] }
 }
 
-fn identity<const N: Int, T: Numeric>() -> Matrix<N, N, T> {
+fn identity<N: meta Int, T: Numeric>() -> Matrix<N, N, T> {
     let mut m = zeros<N, N, T>();
     for i in 0..N { m.data[i][i] = T.one(); }
     m
 }
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     x: &Matrix<A, B, T>,
     y: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -445,7 +462,8 @@ fn caller() {
 
 Błąd kształtu jest niezgodnością typów, a nie błędem `DimensionError` w czasie
 wykonania. Zobacz **[Księga przepisów → tensory bezpieczne pod względem kształtu](/pl/docs/cookbook/shape-safe)**,
-aby poznać typ `Tensor<Dims, T>` z biblioteki standardowej uogólniający ten wzorzec.
+gdzie opisano `StaticMatrix<T, M, N>` w `core.math.linalg` obok typów
+`DynTensor<T>` / `Tensor<T>` o kształtach czasu wykonania w `core.math.tensor`.
 
 ## Związek z zaufanym jądrem {#relation-to-the-trusted-kernel}
 

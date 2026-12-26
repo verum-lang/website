@@ -4,7 +4,7 @@ title: "아키텍처 개요"
 description: "Verum 컴파일러의 계층형 아키텍처 — VBC(Verum 바이트코드) 우선 설계, 기능 기반 라우팅 SMT, 그리고 '티어'라는 용어의 두 가지 의미 구분."
 locale: "ko"
 canonicalId: "architecture/overview"
-canonicalSha256: "9b5528b41a43f182"
+canonicalSha256: "51110d0801c3e46c"
 slug: "/ko/docs/architecture/overview"
 ---
 
@@ -26,7 +26,7 @@ Tier 0(VBC 인터프리터)과 Tier 1(LLVM AOT 네이티브 컴파일러)을 가
 CBGR(권한 기반 세대 참조) 티어는 세 가지 참조 종류인 `&T`(런타임 검사),
 `&checked T`, `&unsafe T`(AOT 환경에서 역참조 검사 오버헤드 0)를 가리키며,
 이는 `verum_vbc`의 `CbgrTier::Tier0/1/2`가 명명하는 대상입니다. 컴파일러는
-다섯 개 계층으로 구성된 42개 멤버의 Rust 워크스페이스이며, 타입 시스템과
+다섯 개 계층으로 구성된 43개 멤버의 Rust 워크스페이스이며, 타입 시스템과
 SMT 백엔드 사이의 순환 의존성을 끊기 위해 로직이 없는 공유 프로토콜 타입
 정의를 담은 얇은 1.5계층이 추가되어 있습니다.
 
@@ -132,6 +132,8 @@ flowchart TD
 - `crates/llvm/` 아래의 트리 내장(in-tree) LLVM / MLIR 바인딩 크레이트 7개
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`, `verum_tblgen`) —
   프로젝트는 `inkwell`이나 `melior`를 사용하지 않습니다.
+- `verum_smt` 뒤에 위치한 두 개의 내부 SMT 솔버 바인딩 크레이트(`cvc5-sys`,
+  `z3-src`);
 - `vcs/` 아래의 실행기 크레이트 5개: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
@@ -210,8 +212,11 @@ MIR은 주 파이프라인에 포함되지 **않습니다** — MIR은 오직 SM
 
 - `@device(gpu)`로 트리거되는 MLIR GPU AOT 경로(`verum.tensor` → `linalg` →
   `gpu` → PTX / HSACO / SPIR-V / Metal).
-- `verum-native/1` 이중 치환 + NbE 리플레이(`verum_proof`) 및 Coq / Lean /
-  Isabelle / Agda 내보내기를 갖춘 증명 탑재 VBC 아카이브.
+- `verum-native/1` 이중 치환 + NbE 리플레이(`verum_proof`)를 갖춘 증명 탑재
+  VBC 아카이브. `verum export`는 `typed-ir`과 `owl2-fs`를 지원하며 외부 증명
+  보조기 정리 내보내기는 fail-closed로 거부하고(종료 코드 `106`), `verum audit
+  --kernel-soundness`와 `--external-prover-replay`는 Lean, Coq, Isabelle(구조적
+  단편), Agda(인벤토리)용 추상 38규칙 커널 건전성 스키마 카탈로그를 내보냅니다.
 - `@differentiable` 함수를 위한 자동 미분(VJP) 생성.
 - 생산성(productivity) 분석을 갖춘 여귀납적 타입(Coinductive types).
 
@@ -315,8 +320,10 @@ Verum은 두 가지 직교적인 메커니즘을 분리하고 모든 함수 시�
 - **컨텍스트 시스템(런타임 의존성 주입)** — `context`로 선언하고,
   `provide`로 설치하며, `using [Logger, Database, ...]`를 통해 요청합니다.
   `core/context/standard.vr`의 표준 라이브러리 컨텍스트(`Logger`, `Database`,
-  `Clock`, `Metrics`, `RateLimiter`)와 사용자 정의 컨텍스트는 절대 암묵적이지
-  않습니다. 호출 지점은 시그니처에서 필요한 모든 런타임 의존성을 확인합니다.
+  `Auth`, `Config`, `Cache`, `Metrics`, `Tracer`, `Clock`, `FileSystem`, 그리고
+  `core/context/random.vr`에서 재내보내기되는 `Random`)와 사용자 정의 컨텍스트는
+  절대 암묵적이지 않습니다. 호출 지점은 시그니처에서 필요한 모든 런타임
+  의존성을 확인합니다.
 - **계산 속성(컴파일 타임 부수 효과 추적)** — `Pure`, `IO`, `Async`,
   `Fallible`, `Mutates`는 런타임 오버헤드 없이 컴파일 타임에 추적되며
   (`verum_types/src/computational_properties.rs`), `async fn` 및 `throws(E)`와
@@ -456,5 +463,5 @@ IDE 분기에서 실행됩니다. 컴파일 파이프라인 내부의 점선 화
   — 지문(fingerprinting) 및 캐시 전략.
 - **[실행 환경(θ+)](/ko/docs/architecture/execution-environment)**
   — 태스크별 통합 메모리 / 기능 권한 / 복구 / 동시성.
-- **[크레이트 맵](/ko/docs/architecture/crate-map)** — 42개 워크스페이스
+- **[크레이트 맵](/ko/docs/architecture/crate-map)** — 43개 워크스페이스
   크레이트 전체의 핵심 파일과 빌드 순서.

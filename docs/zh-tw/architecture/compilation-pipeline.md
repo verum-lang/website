@@ -4,13 +4,13 @@ title: 編譯管線
 description: "Verum VBC 優先編譯器的端對端階段——直接轉為 AST 的剖析、中繼註冊、驗證、語意分析、VBC 降階、單態化、執行與連結。"
 locale: "zh-tw"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "fe90c9dad5a7bf50"
+canonicalSha256: "8dae2e57ec498785"
 slug: "/zh-tw/docs/architecture/compilation-pipeline"
 ---
 
 # 編譯管線 {#compilation-pipeline}
 
-編譯器採用 **VBC 優先架構**：每個程式都會降階為 VBC（Verum 位元組碼），再由直譯器執行（Tier 0）或透過 LLVM 編譯為原生機器碼（Tier 1）。整個管線的編排位於 `verum_compiler::pipeline::Pipeline`。
+編譯器採用 **VBC 優先架構**：每個程式都會降階為 VBC（Verum 位元組碼），再由直譯器執行（Tier 0）或透過 LLVM 編譯為原生機器碼（Tier 1）。整個管線的編排位於 `verum_compiler::pipeline::CompilationPipeline`。
 
 ## 高階架構 {#high-level-shape}
 
@@ -69,6 +69,7 @@ flowchart TD
 | 3a  | 合約驗證 (SMT)                           | 逐驗證義務             | `phases/contract_verification.rs` (+ `contract_verification_diagnostics.rs`) |
 | 3b  | 安全性閘道複檢                           | 逐模組                 | 與 2.9 相同的閘道，在 `phase_type_check` 內部重新執行以提供縱深防禦 |
 | 4   | 語意分析（型別 + CBGR）                  | 逐模組                 | `verum_types::infer`, `phases/semantic_analysis.rs` |
+| 4 (ATS-V) | 架構型別檢查                       | 逐模組                 | `pipeline/ats_v_phase.rs`（`CompilationPipeline::phase_ats_v`）— 透過 `verum_kernel::arch_phase` 檢查 `@arch_module(...)` 宣告 |
 | 4a  | 自動微分編譯                             | 逐 `@differentiable`   | `phases/autodiff_compilation.rs` |
 | 4b  | 上下文系統驗證                           | 逐函式                 | `phases/context_validation.rs` — 受 `[context].enabled` 控制 |
 | 4c  | Send/Sync 驗證                           | 逐模組                 | `phases/send_sync_validation.rs` |
@@ -83,8 +84,8 @@ flowchart TD
 | 6   | VBC 單態化                               | 逐特化版本             | `phases/vbc_mono.rs` |
 | 6a  | 最佳化（驗證軌道）                       | 逐函式                 | 針對 `phases/mir_lowering.rs` MIR 的 `phases/optimization.rs` — 邊界消除 / CBGR 消除 / SMT-VC 義務位於此處，**不在**主路徑上 |
 | 6b  | 驗證階段                                 | 逐驗證義務             | `phases/verification_phase.rs` — 驅動漸進式驗證梯度與能力路由器分派 |
-| 7   | 執行 — Tier 0（直譯）                    | 逐目標                 | `pipeline::phase_interpret` |
-| 7   | 執行 — Tier 1 (AOT)                      | 逐目標                 | `pipeline::run_native_compilation`, `phases/codegen_tiers.rs` |
+| 7   | 執行 — Tier 0（直譯）                    | 逐目標                 | `CompilationPipeline::phase_interpret`（`pipeline/interpreter.rs`） |
+| 7   | 執行 — Tier 1 (AOT)                      | 逐目標                 | `CompilationPipeline::run_native_compilation`（`pipeline/interpreter.rs`）, `phases/codegen_tiers.rs` |
 | 7.5 | 最終連結                                 | 循序                   | `phases/linking.rs` + 內嵌 LLD |
 
 :::note{title="MIR「不在」主編譯管線中"}

@@ -4,7 +4,7 @@ title: 설치
 description: "안정 버전 출시 여부를 확인하고, Linux, macOS 또는 Windows용 개발 빌드를 설치하거나, 소스에서 Verum을 빌드합니다."
 locale: "ko"
 canonicalId: "getting-started/installation"
-canonicalSha256: "3ea24fad92ff67ed"
+canonicalSha256: "47abd39a50aaace8"
 slug: "/ko/docs/getting-started/installation"
 ---
 
@@ -267,9 +267,9 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc   # 또는 ~/.zshrc
 
 - 번들 SMT 솔버가 컴파일되어 정적으로 링크됩니다.
 - 네이티브 LLVM 의존성이 트리 내에 자동으로 빌드 및 설치됩니다(4코어 머신 기준 약 30–60분 소요, cargo `warning:` 줄을 제외하면 조용히 진행).
-- 모든 워크스페이스 크레이트가 전체 기본 기능 세트(`verification`, `parallel-compilation`, `incremental`, `profiling`, `distributed-cache`, `redis-cache`, `ipfs`)와 함께 컴파일됩니다.
+- 모든 워크스페이스 크레이트가 전체 기본 기능 세트(`default = ["runtime", "embedded-aot", "embedded-studio"]`, 여기서 `runtime`은 `parallel-compilation`, `incremental`, `profiling`, `verification`, `distributed-cache`, `redis-cache`, `ipfs`를 활성화함)와 함께 컴파일됩니다.
 
-사용자에게 노출되는 모든 기능은 기본적으로 켜져 있으므로 `--features verification` 같은 옵션을 따로 기억해 지정할 필요가 없습니다. 제한된 바이너리를 배포해야 하는 특별한 이유가 있을 때만 개별 기능을 비활성화하세요(예: 검증 기능 없는 빌드를 위한 `--no-default-features --features parallel-compilation`).
+번들 SMT 엔진(`verum_smt`), 내장 LLVM AOT 코드 생성(`embedded-aot`), 내장 Verum Studio(`embedded-studio`)를 포함해 사용자에게 노출되는 모든 기능은 기본적으로 켜져 있습니다. `embedded-aot` 또는 `embedded-studio`를 생략하면 내장 AOT 컴파일이나 Studio가 없는 CLI가 빌드되며, 해당 기능이 계속 필요하다면 동반 `verum-aot` / `verum-studio` 바이너리가 필요합니다.
 
 일회성 LLVM 빌드에 더해 Rust 워크스페이스 자체 빌드에 **10–25분** 정도가 소요됩니다. 이후 빌드에서는 변경되지 않은 의존성을 재사용합니다. 컴파일러나 표준 라이브러리를 수정하면 내장 표준 라이브러리 아카이브가 다시 빌드될 수 있으므로 증분 빌드에도 상당한 시간이 걸릴 수 있습니다.
 
@@ -284,15 +284,17 @@ verum info --all
 
 ### 사용자 지정 Cargo 기능 빌드 {#custom-cargo-feature-builds}
 
-기본 빌드는 모든 선택적 CLI 기능(`parallel-compilation`, `incremental`, `profiling`, `verification`, `distributed-cache`, `redis-cache`, `ipfs`)을 활성화합니다. LLVM 코드 생성 백엔드와 정형 검증 엔진(`verum_smt`)은 모두 `verum_cli`의 무조건적인 의존성입니다. 최소 소스 빌드에서 선택적 캐시나 IPFS 기능을 제외하려면 `--no-default-features`를 전달하고 필요한 기능만 활성화하세요.
+`verum_cli`는 `default = ["runtime", "embedded-aot", "embedded-studio"]`를 정의하며, 여기서 `runtime`은 `parallel-compilation`, `incremental`, `profiling`, `verification`, `distributed-cache`, `redis-cache`, `ipfs`를 활성화합니다. 정형 검증 엔진(`verum_smt`)은 `verum_cli`의 무조건적인 의존성인 반면, LLVM AOT 코드 생성(`verum_codegen`, `verum_llvm`, `verum_llvm_sys`, `verum_compiler/aot`)은 `embedded-aot` 뒤에, Verum Studio(`verum_workbench`)는 `embedded-studio` 뒤에 선택적으로 배치됩니다. `embedded-aot` 또는 `embedded-studio`를 생략하면 내장 AOT 컴파일이나 Studio가 없는 CLI가 빌드됩니다(해당 워크플로를 사용하는 경우 형제 바이너리 `verum-aot` / `verum-studio` 필요).
+
+내장 AOT 코드 생성과 Studio는 유지하면서 선택적 분산 캐시, Redis, IPFS 기능만 제외하려면 `--no-default-features`를 전달하고 원하는 정확한 기능만 활성화하세요.
 
 ```bash
 cargo build --release -p verum_cli \
     --no-default-features \
-    --features parallel-compilation,incremental,profiling
+    --features embedded-aot,embedded-studio,parallel-compilation,incremental,profiling
 ```
 
-소스에서 컴파일할 때 트리 내 LLVM 빌드를 건너뛰려면 `VERUM_LLVM_DIR`로 사전 빌드된 LLVM 23.1.8 설치 경로를 지정하거나 사전 빌드된 `dev` 아카이브를 설치하세요.
+의도적으로 LLVM 없는 인터프리터 전용 호스트 CLI를 원한다면 `embedded-aot`을 제외하고, 트리 내 LLVM 빌드를 건너뛰면서 `embedded-aot`을 유지하려면 `VERUM_LLVM_DIR`로 사전 빌드된 LLVM 23.1.8 설치 경로를 지정하세요.
 
 ## 릴리스 선택 {#versioned-releases-once-tagged}
 
@@ -394,11 +396,14 @@ solver_timeout_ms = 5000
 # target_cpu = "generic-rv32"
 # target_features = "+m,+c"
 
-[build]
-# 빌드 타임 설정 옵션
+[profile.release]
+# opt_level = 3
+# verification = "runtime"
 ```
 
-실제 존재하는 다른 섹션: `[dev_dependencies]`, `[build_dependencies]`, `[features]`, `[profile]`, `[workspace]`, `[lsp]`, `[registry]`, `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`, `[types]`, `[runtime]`, `[codegen]`, `[meta]`, `[protocols]`, `[context]`, `[safety]`, `[test]`, `[debug]`. 재정의할 필드만 작성하면 되며 기본값은 내장되어 있습니다.
+활성 상태인 다른 섹션에는 `[dev_dependencies]`, `[build_dependencies]`, `[features]`, `[profile]`, `[workspace]`, `[lsp]`, `[registry]`, `[linker]`(`[linker].lto = "thin" | "full"` 포함), `[types]`, `[runtime]`, `[codegen]`, `[meta]`, `[protocols]`, `[context]`, `[safety]`, `[test]`, `[debug]`가 있습니다. 재정의할 필드만 작성하면 되며 기본값은 내장되어 있습니다.
+
+매니페스트 파서는 향후 확장용 섹션으로 `[build]`, `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`도 허용하지만 현재 코드 생성에서는 작동하지 않습니다. 활성 최적화, 타깃 및 LTO 제어를 위해서는 `[profile.*]`, `[llvm].target_triple`(또는 CLI `--target`), 그리고 `[linker].lto`를 사용하세요.
 
 `verum.toml` 내부에서 특정 `verum` 도구 체인 버전을 고정하는 것은 지원되지 않으므로 설치 레이어에서 바이너리를 고정하세요.
 
@@ -528,10 +533,10 @@ Gatekeeper를 활성화된 상태로 유지하세요. macOS에서 개발자를 �
 solver_timeout_ms = 10000
 ```
 
-또는 단일 함수에 직접 지정할 수도 있습니다.
+더 높은 CLI 타임아웃을 초 단위로 전달하거나(`verum verify --timeout 180`, 기본값 `120`초), 단일 함수에 `timeout`(밀리초 단위)으로 어노테이션을 지정할 수 있습니다.
 
 ```verum
-@verify(formal, timeout_ms = 10000)
+@verify(formal, timeout = 10000)
 fn hard_to_prove() { ... }
 ```
 

@@ -4,7 +4,7 @@ title: Tổng quan ngôn ngữ
 description: "Bản đồ bề mặt ngôn ngữ Verum — cấu trúc từ vựng, kiểu, bộ nhớ, ngữ cảnh, thuộc tính tính toán, siêu lập trình và chứng minh."
 locale: "vi"
 canonicalId: "language/overview"
-canonicalSha256: "4839127f4213048c"
+canonicalSha256: "ff0a61da47101f6e"
 slug: "/vi/docs/language/overview"
 ---
 
@@ -99,8 +99,10 @@ trình biên dịch suy diễn là một hàm thực hiện*.
   cấp (`max`).
 - **[Đa hình hàng](/vi/docs/language/row-polymorphism)** — các kiểu bản ghi mở
   `{ x: Int | r }` và các giới hạn cài đặt hiện tại.
-- **[Kiểu Tensor](/vi/docs/language/tensor-types)** — mảng đa chiều định kiểu theo hình dạng
-  (`Tensor<Float32, [3, H, W]>`) với kiểm tra hình dạng tại thời điểm biên dịch và không tốn phụ phí lúc chạy cho thông tin hình dạng.
+- **[Kiểu Tensor](/vi/docs/language/tensor-types)** — tensor CPU định kiểu theo hình dạng
+  (`tensor<3, 224, 224> Float32`) với kiểm tra hình dạng và broadcast tại thời điểm
+  biên dịch, cùng với `Tensor<Float32>` có hình dạng động lúc chạy trong
+  `core.math.tensor`.
 - **[Giao thức](/vi/docs/language/protocols)** — các giao diện của Verum:
   phương thức, kiểu liên kết, GAT, chuyên biệt hóa và ràng buộc phủ định.
 - **[Kiểu tổng quát](/vi/docs/language/generics)** — tham số kiểu, ràng buộc,

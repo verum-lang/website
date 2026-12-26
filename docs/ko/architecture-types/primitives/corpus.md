@@ -5,7 +5,7 @@ description: "ATS-V의 코퍼스 측: CorpusInvariant 배리언트, @arch_corpus
 slug: "/ko/docs/architecture-types/primitives/corpus"
 locale: "ko"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "2a1e3004ccda16be"
+canonicalSha256: "6b2ae6f8d740b01d"
 ---
 
 # Corpus — cog 간 프리미티브 {#corpus-cross-cog-primitives}
@@ -116,7 +116,7 @@ public fn corpus_report_is_load_bearing(r: CorpusReport) -> Bool {
 module my_app.root;
 ```
 
-`@arch_corpus(...)`에 인식되지 않는 필드 이름을 전달하면 `ArchParseError::UnknownField`가 발생합니다. `invariants`가 생략되면 기본적으로 전체 정규 4-불변식 목록이 적용됩니다.
+`@arch_corpus(...)`에 인식되지 않는 필드 이름을 전달하면 `ArchParseError.UnknownField`가 발생합니다. `invariants`가 생략되면 기본적으로 전체 정규 4-불변식 목록이 적용됩니다.
 
 ## 5. 추이적 피어 워커(AP-019 / AP-024) {#5-transitive-peer-walker-ap-019-ap-024}
 

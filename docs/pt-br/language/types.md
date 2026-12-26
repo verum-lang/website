@@ -4,7 +4,7 @@ title: Tipos
 description: "Sistema de tipos unificado do Verum — primitivos, registros, tipos soma, tuplas, arrays, fatias, funções, genéricos, refinamentos, tipos dependentes e tipos de capacidade."
 locale: "pt-br"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/pt-br/docs/language/types"
 ---
 
@@ -497,13 +497,19 @@ tipo concreto vaze para a assinatura.
 ## Objetos dinâmicos (de protocolo) {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P` é um objeto de protocolo polimórfico em tempo de execução. `List<T>`
-é construído diretamente a partir de um literal de array `[a, b, c]` — não é
-necessária nenhuma macro de coleção. Veja **[Protocolos](/pt-br/docs/language/protocols)**
-para saber quando preferir uma restrição genérica estática em vez de `dyn`.
+`dyn P` é um objeto de protocolo polimórfico em tempo de execução sem tamanho
+fixo (*unsized*), portanto coleções heterogêneas armazenam manipuladores com
+posse encaixotados (`Heap<dyn P>`) ou referências emprestadas (`&dyn P`) em vez
+de valores não encaixotados. `List<T>` é construído diretamente a partir de um
+literal de array `[a, b, c]` — não é necessária nenhuma macro de coleção. Veja
+**[Protocolos](/pt-br/docs/language/protocols)** para saber quando preferir uma
+restrição genérica estática em vez de `dyn`.
 
 ## Genéricos {#generics}
 

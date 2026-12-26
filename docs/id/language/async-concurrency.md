@@ -4,7 +4,7 @@ title: "Asinkron & Konkurensi"
 description: "Dokumentasi Verum: Asinkron & Konkurensi."
 locale: "id"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/id/docs/language/async-concurrency"
 ---
 
@@ -107,7 +107,7 @@ dukungan pembatalan maupun menyisipkan lapisan *join-error*. Lihat
 untuk perbedaannya, terutama ketika `T` itu sendiri adalah `Result`.
 
 **Keterbatasan yang diketahui:** melakukan `.await` pada *handle* yang sama dua kali
-diterima oleh sistem. Jangan mengandalkan pemeriksa untuk menegakkan disiplin *handle*
+saat ini diterima. Jangan mengandalkan pemeriksa untuk menegakkan disiplin *handle*
 konsumen tunggal. Konsumsi *handle* berdasarkan nilai saat mengumpulkan hasil tugas.
 
 ### Penerusan konteks {#context-forwarding}
@@ -423,8 +423,11 @@ CLI. Profil *runtime* yang diusulkan dijelaskan pada
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

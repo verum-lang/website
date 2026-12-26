@@ -4,7 +4,7 @@ title: "Öznitelik Kayıt Defteri"
 description: "Verum bildirim özniteliklerinin, geçerli hedeflerin, argümanların ve doğrulama kurallarının eksiksiz referansı."
 locale: "tr"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "efe69f5688c50c6b"
+canonicalSha256: "e58a84b043a12e3a"
 slug: "/tr/docs/reference/attribute-registry"
 ---
 
@@ -80,7 +80,7 @@ bir uygulamasına ihtiyaç duyar. Bkz.
 | `@repr(transparent)` | type (tek alan) | iç alanla birebir aynı düzen |
 | `@repr(align(N))` | type | hizalamayı `N` bayta zorlar |
 | `@repr(packed)` | type | alanlar arasında dolgu (padding) yok |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | sum type | ayrıştırıcı (discriminant) genişliğini seçer |
+| `@repr(UInt8)`, `@repr(UInt16)`, `@repr(UInt32)`, `@repr(UInt64)` | sum type | ayrıştırıcı (discriminant) genişliğini seçer (işaretli `Int8`..`Int64`, `Byte`, `USize`/`ISize` ve `u8`..`u64` gibi küçük harfli takma adlar da kabul edilir) |
 | `@align(N)` | type, field | hizalamayı `N` bayta zorlar |
 | `@packed` | type | alanlar arasındaki dolguyu kaldırır (`@bitfield` ile çakışır) |
 | `@bitfield` | type | sıkıştırılmış bit alanı kapsayıcısı bildirir (`@repr` ve `@packed` ile çakışır) |
@@ -121,7 +121,6 @@ Dilbilgisi tarafından kabul edilen tam küme:
 | `@verify(coherent_runtime)` | fn, type | ω · 2 + 4 | hibrit işlemsel tutarlılık — α-sertifikası + çalışma zamanı ε-izleyicisi; iz sınırlı; CI ≤ 5 dk |
 | `@verify(coherent)` | fn, type | ω · 2 + 5 | katı işlemsel tutarlılık — α/ε çift yönlü denetim; tekil üstel; CI ≤ 30 dk. Tam işlemsel tutarlılık gerektiren kritik güvenlik kodları için kullanın |
 | `@verify(synthesize)` | fn, type | ≤ ω · 3 + 1 | sentez kipi — belirtimi denetlemek yerine karşılayan bir terim üretir; yetkinlik yönlendiricisi sentez yetenekli bir bağdaştırıcıya (SyGuS tabanlı) yönlendirir |
-| `@verify(assume)` | fn, type | — | kaçış kapağı — programcıya güven; **hiçbir doğrulama yapılmaz**. Merdiven dışıdır; `verum audit --assumptions` ile denetim izi tutulur |
 | `@framework(name, "citation")` | axiom, theorem, lemma | — | bir ifadeyi harici bir çerçeveden ödünç alınmış güvenilir bir aksiyom olarak işaretler. `verum audit --framework-axioms` ile yüzeye çıkarılır. |
 | `@framework_translate(src, dst, "citation")` | axiom, theorem, lemma | — | çerçeveler arası çeviri köprüsü atfı. |
 
@@ -139,7 +138,7 @@ biçimlendirilmiş bir zincir olarak reddedilir.
 |-----------|----------|------------|
 | `@trusted` | fn | güvensiz işlemlere rağmen işlevi doğrulanmış-güvenli olarak işaretler (denetim izi tutulur) |
 | `@unsafe_fn` | fn | işlevi güvensiz bir bağlam gerektirir biçiminde işaretler |
-| `@must_use` / `@must_use("msg")` | fn, type, param | dönüş değeri kullanılmazsa uyarı verir |
+| `@must_use` / `@must_use("msg")` | fn, type | dönüş değeri kullanılmazsa uyarı verir |
 | `@must_consume` | type | `type linear` için takma ad — değer tam olarak bir kez tüketilmelidir |
 | `@must_handle` | type | çağıranların işlemesi gereken hata/sonuç türü |
 | `@noescape` | param | yönetilen bir parametre ödünç alımını eşzamanlı çağrıyla sınırlar |
@@ -225,7 +224,7 @@ public fn double(n: Int) -> Int { n + n }
 // Yalnızca tanık çıkarımı (Coq).
 @extract_witness(coq)
 public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n })
+    ensures result * result <= n
 { ... }
 
 // FFI sınırı boyunca sözleşme koruyan çıkarım.
@@ -271,8 +270,8 @@ dosyasının `[verify]` bölümünde yer alır — bkz.
 | `@no_mangle` | fn, static | bağlama için sembol adını korur |
 | `@link_name("name")` | fn | bağlayıcı sembol adını geçersiz kılar |
 | `@link_section("name")` | fn | sembolü adlandırılmış bir ELF / Mach-O / PE bölümüne yerleştirir |
-| `@ownership(transfer_to = "caller" \| "callee")` | ffi item | sınırda sahiplik aktarımı |
-| `@ownership(borrow = [...])` | ffi item | parametreler aktarılma yerine ödünç alınır |
+| `@ownership(transfer_to = "ptr")` / `@ownership(transfer_from = "ptr")` | ffi item | sınırda sahiplik aktarımı |
+| `@ownership(borrow)` / `@ownership(shared)` | ffi item | sınır boyunca ödünç alınmış veya paylaşılan sahiplik |
 | `@console` | `fn main` | Windows PE `/SUBSYSTEM:CONSOLE` (varsayılan; Windows dışı sistemlerde yok sayılır) |
 | `@gui` | `fn main` | Windows PE `/SUBSYSTEM:WINDOWS` (konsol penceresi yok; Windows dışı sistemlerde yok sayılır) |
 
@@ -301,8 +300,8 @@ dosyasının `[verify]` bölümünde yer alır — bkz.
 | `@inline(always)` | fn | her çağrı noktasında satır içi yerleştirmeyi zorlar |
 | `@inline(never)` | fn | satır içi yerleştirmeyi yasaklar (soğuk hata yolları için) |
 | `@inline(release)` | fn | yalnızca sürüm derlemelerinde satır içi yerleştirir; hata ayıklama derlemelerinde `suggest` olarak değerlendirilir |
-| `@hot` | fn, match arm | sıcak yol olarak işaretler; eniyileme / yerleşimi bu yönde eğilimler (`@cold` ile çakışır) |
-| `@cold` | fn, match arm | soğuk yol olarak işaretler; uzağa eğilimler (`@hot` ve `@inline` ile çakışır) |
+| `@hot` | fn | sıcak yol olarak işaretler; eniyileme / yerleşimi bu yönde eğilimler (`@cold` ile çakışır) |
+| `@cold` | fn | soğuk yol olarak işaretler; uzağa eğilimler (`@hot` ve `@inline` ile çakışır) |
 | `@likely` | expr, match arm | dal tahmini ipucu — alınması olası (`@unlikely` ile çakışır) |
 | `@unlikely` | expr, match arm | dal tahmini ipucu — alınması olası değil (`@likely` ile çakışır) |
 
@@ -323,7 +322,7 @@ dosyasının `[verify]` bölümünde yer alır — bkz.
 | `@parallel` | loop | paralel döngü yürütmesi için işaretler |
 | `@reduce(op)` | loop | bir indirgeme işleci bildirir (`add`, `multiply`, `min`, `max`, `bitand`, `bitor`, `bitxor`, `and`, `or` veya karşılık gelen işleç belirteçleri) |
 | `@prefetch(access = read \| write, locality = N)` | stmt, expr | önbellek ön getirme ipucu; `locality` 0–3 arasındadır (0 = akış; 3 = yüksek zamansal yerellik) |
-| `@assume(expr)` | stmt, expr, fn | bir eniyileme varsayımı yüklemi sağlar |
+| `@assume(expr)` | stmt, expr | bir eniyileme varsayımı yüklemi sağlar |
 | `@access_pattern(sequential \| random \| streaming)` | field, expr | düzen / ön getirme eniyilemeleri için erişim örüntüsü bildirir |
 
 ### Kod üretimi {#code-generation}
@@ -376,7 +375,7 @@ dosyasının `[verify]` bölümünde yer alır — bkz.
 | Öznitelik | Hedefler | Anlambilim |
 |-----------|----------|------------|
 | `@test` | fn (argümansız) | birim testi olarak kaydeder; yalnızca ve yalnızca paniklemeden dönerse geçer |
-| `@property` | fn (türlü parametreler) | özellik tabanlı test — donanım rastgele girdiler besler (varsayılan 100) ve başarısızlıkta küçültür (shrink). Bkz. **[Araçlar → Özellik tabanlı sınama](/tr/docs/tooling/property-testing)**. |
+| `@property` | fn (türlü parametreler) | özellik tabanlı test — donanım rastgele girdiler besler (varsayılan 256) ve başarısızlıkta küçültür (shrink). Bkz. **[Araçlar → Özellik tabanlı sınama](/tr/docs/tooling/property-testing)**. |
 | `@property(runs = N)` | fn | özellik başına yineleme sayısını geçersiz kılar (pozitif tam sayı). |
 | `@property(seed = 0x…)` | fn | CI veya yeniden üretim için tek bir deterministik tohum (seed) sabitler. |
 | `@test_case(args…)` | fn (konumsal parametreler) | bir testi parametrelendirir. Özniteliği yinelemek `Int`, `Bool`, `Text` ve `Float` değişmezlerini kabul eden ayrı test durumlarına genişler. |
@@ -400,7 +399,7 @@ dosyasının `[verify]` bölümünde yer alır — bkz.
 | Öznitelik | Hedefler | Anlambilim |
 |-----------|----------|------------|
 | `@unused` | param, field, item | kullanılmayan uyarılarını susturur |
-| `@must_use` | fn, type, param | sonuç göz ardı edilirse uyarı verir |
+| `@must_use` | fn, type | sonuç göz ardı edilirse uyarı verir |
 | `@validate(min_length = N, max_length = N, min = X, max = Y)` | type, field | doğrulama kısıtları |
 | `@range(min = X, max = Y)` | field | sayısal aralık kısıtı |
 | `@length(min = N, max = N, exact = N)` | field | metin veya koleksiyon uzunluk kısıtı |
@@ -438,7 +437,7 @@ dosyasının `[verify]` bölümünde yer alır — bkz.
 
 | Öznitelik | Hedefler | Anlambilim |
 |-----------|----------|------------|
-| `@std` / `@std(Group)` | fn, type | otomatik standart bağlam sağlama |
+| `@std` / `@std(Group)` | fn | otomatik standart bağlam sağlama |
 | `@specialize` / `@specialize(negative = ..., rank = N)` | impl | protokol uygulaması özelleştirmesi |
 | `@marker` | protocol | protokolü işaretçi protokol (yöntemsiz) olarak işaretler |
 | `@auto` | protocol | nitelikli türler için protokolü otomatik uygular |

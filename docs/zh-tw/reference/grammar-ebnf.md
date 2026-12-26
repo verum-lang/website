@@ -4,7 +4,7 @@ title: 文法（EBNF）
 description: "Verum 完整的詞法與句法文法——權威規格。"
 locale: "zh-tw"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "6feed61f0e788e74"
+canonicalSha256: "fd7dd244a03e82ab"
 slug: "/zh-tw/docs/reference/grammar-ebnf"
 ---
 
@@ -196,7 +196,7 @@ tagged_interpolated  = format_tag , '#' , tagged_interpolated_content ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 
-格式標籤依類別啟用**編譯期內容驗證**：
+格式標籤依類別賦予專屬的名義語意型別：
 
 | 類別 | 標籤 |
 |---|---|
@@ -212,7 +212,7 @@ tagged_interpolation = '${' , expression , '}' ;
 | 科學領域 | `chem`、`music`、`geo` |
 | 自訂 | 任意 `identifier` |
 
-`json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` —— 剖析器會分派至該標籤的驗證器，並在編譯期建構對應的語意型別（`JsonValue`、`SqlQuery`、`Regex`、`Url` …）。無效的內容屬於**編譯錯誤**，而非執行期例外。
+在型別檢查期間，諸如 `json#"…"`、`sql#"""…"""`、`rx#"…"` 與 `url#"…"` 等標籤會取得其對應的語意型別（`JsonValue`、`SqlQuery`、`Regex`、`Url` …），而非 `Text`。透過 `LiteralRegistry` 進行的編譯期內容驗證執行於 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`），而預設的 CLI `verum check` / `verum run` 管線目前僅賦予名義型別而不驗證字面值內容；請參閱[標籤字面值](/zh-tw/docs/language/tagged-literals)。
 
 #### 1.4.5 複合與上下文自適應字面值 {#1-4-5-composite-context-adaptive-literals}
 
@@ -347,7 +347,7 @@ verify_strategy      =
 
 `@verify` 選擇的是**語意策略**而非特定求解器——編譯器會依據路由器選擇配接器或投資組合策略（portfolio）。請參閱 [SMT 路由](/zh-tw/docs/verification/smt-routing)。
 
-`verify_strategy` 中的十三種標準策略排列在嚴格單調的 ν-序數階梯上（完整階梯請參閱[漸進式驗證](/zh-tw/docs/verification/gradual-verification)）。串列形式可串接備援序列：`@verify([proof, static, runtime])` 會先執行 `proof`；失敗時退回 `static`，再退回 `runtime`。串接順序須由最可信至最不可信書寫；核心會拒絕如 `@verify([runtime, proof])` 這類違反單調性的鏈。`assume` 為階梯外的逃生艙口——在鏈中使用它會停用該鏈剩餘部分的驗證，並透過 `verum audit --assumptions` 進行稽核追蹤。
+`verify_strategy` 中的十三種標準策略排列在嚴格單調的 ν-序數階梯上（完整階梯請參閱[漸進式驗證](/zh-tw/docs/verification/gradual-verification)）。串列形式可串接備援序列：`@verify([proof, static, runtime])` 會先執行 `proof`；失敗時退回 `static`，再退回 `runtime`。串接順序須由最可信至最不可信書寫；核心會拒絕如 `@verify([runtime, proof])` 這類違反單調性的鏈。
 
 #### 屬性分類 {#attribute-classification}
 
@@ -590,7 +590,7 @@ copattern_arm       = '.' , identifier , '=>' , expression ;
 |---|---|
 | `pure` | 編譯器驗證的純粹計算屬性（無 I/O 或外部變更） |
 | `meta`、`meta(N)` | 編譯期執行；分階段於層級 `N` |
-| `async` | 回傳 `Future<T>` |
+| `async` | 允許在函式主體中使用 `.await` 的非同步函式上下文（呼叫會即時執行並回傳所宣告的結果型別；若需延遲執行，請使用 `spawn` 或明確的 `Future<Output = T>` 值） |
 | `cofix` | 餘歸納不動點；主體必須為 `copattern_body` |
 | `unsafe` | 允許需要手動安全證明的不安全操作 |
 
@@ -744,10 +744,13 @@ type_binding             = identifier , '=' , type_expr ;
 ```verum
 fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] { [x; n] }
 
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T>(v: List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v;
+    out.push(x);
+    out
+}
 ```
 
 兩種形式皆會闡釋為相同的 `Ty::Pi` 節點。`type X is Pi (n: Int) . T;` 屬於剖析錯誤——剖析器會在 `.` 處停止。請參閱[相依型別](../language/dependent-types.md#the-two-surface-forms-of-π)。
@@ -767,14 +770,13 @@ universe_level_expr = integer_lit | identifier
 
 請參閱 [language/universes.md](../language/universes.md)。
 
-#### 張量型別（形狀型別化陣列） {#tensor-types-shape-typed-arrays}
+#### 張量字面值與標準程式庫張量 {#tensor-literals-and-standard-library-tensors}
 
-在型別位置中，張量使用標準泛型型別語法 `Tensor<Element, [Shape]>`，其中每個形狀維度可為整數字面值、已繫結的維度識別字，或後設算術運算式。張量*值*可使用 `tensor<shape> Element { ... }` 字面值運算式建構（`tensor_literal_expr`，第 2.11 節）：
+固定形狀 CPU 張量字面值使用 `tensor<shape> Element { ... }` 運算式產生式（`tensor_literal_expr`，第 2.11 節），其中具體維度範圍會於 `let` 繫結與逐元素運算之間進行推論與形狀檢查。標準程式庫中動態形狀的張量則使用 `core.math.tensor.Tensor<T>`（`DynTensor<T>` 的別名）：
 
 ```verum
-let weights: Tensor<Float, [N, M]> = ...;
-let image: Tensor<Float32, [3, 224, 224]> = ...;
-let vec3: Tensor<Float, [3]> = tensor<3> Float { 1.0, 2.0, 3.0 };
+let vec3 = tensor<3> Float { 1.0, 2.0, 3.0 };
+let matrix = tensor<2, 3> Float32 { { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
 ```
 
 請參閱 [language/tensor-types.md](../language/tensor-types.md)。

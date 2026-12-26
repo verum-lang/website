@@ -4,7 +4,7 @@ title: Destrukturisasi
 description: "Destrukturisasi tuple, array, rekaman, dan bersarang pada `let`, penugasan, dan parameter."
 locale: "id"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/id/docs/language/destructuring"
 ---
 
@@ -96,7 +96,9 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### Varian {#variants}
 
-Destrukturisasi varian menggabungkan bentuk rekaman dan tuple:
+Destrukturisasi varian menggabungkan bentuk rekaman dan tuple. Karena
+tipe jumlah multi-varian bersifat **refutable**, `let` polos ditolak —
+gunakan `let ... else`, `if let`, atau `match`:
 
 ```verum
 type Event is
@@ -104,10 +106,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // varian tuple
-let Event.Keypress { code, modifiers } = ev; // varian rekaman
-let Event.Tick = ev;                         // varian unit
+let Event.Click(pos) = ev else { return; };  // varian tuple refutable
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+`let` polos hanya sah untuk tipe varian-tunggal yang irrefutable.
 
 ## Penugasan destrukturisasi {#destructuring-assignment}
 
@@ -124,11 +132,14 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // penugasan posisi-array
 ```
 
-Penugasan destrukturisasi rekaman:
+Penugasan destrukturisasi rekaman menugaskan ulang variabel dapat-diubah
+yang sudah ada yang dinamai oleh pola:
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // perbarui field timeout
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // menugaskan ulang `timeout` lokal
+cfg.timeout = timeout;
 ```
 
 ### Penugasan majemuk dengan destrukturisasi {#compound-assignment-with-destructuring}
@@ -149,7 +160,7 @@ Ketika destrukturisasi dapat gagal — pola yang refutable — gunakan `let else
 untuk memaksa cabang cadangan yang divergen:
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -178,8 +189,8 @@ maupun Tingkat 1 AOT.
 Beberapa pola refutable dapat dirangkai dengan `&&` di dalam `if`/`while`:
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -193,7 +204,7 @@ dan keduanya berada dalam cakupan di dalam badan. Cabang `else` tidak melihat
 `while let` bekerja dengan cara yang sama:
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -220,22 +231,26 @@ for (i, item) in items.enumerate() {
 
 ## Destrukturisasi dalam parameter fungsi {#destructuring-in-function-parameters}
 
-Pola sebuah parameter dapat berupa pola apa pun:
+Pola sebuah parameter dapat berupa pola **irrefutable** apa pun (tuple,
+rekaman, array berukuran tetap):
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// Ditolak — varian dari tipe jumlah multi-varian bersifat refutable:
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
 Pola pada parameter harus **irrefutable** — pola tersebut harus selalu
-cocok. Pola yang refutable (misalnya varian) di posisi parameter
-adalah kesalahan kompilasi. Gunakan `match` di dalam badan sebagai gantinya ketika Anda
-memerlukan bentuk yang refutable.
+cocok. Pola yang refutable (seperti varian dari tipe jumlah multi-varian)
+di posisi parameter adalah kesalahan kompilasi. Gunakan `match` di dalam
+badan sebagai gantinya ketika Anda memerlukan bentuk yang refutable.
 
 ## Sisa dan pengabaian {#rest-and-ignore}
 
@@ -269,14 +284,21 @@ Destrukturisasi, penugasan, dan `let else` semuanya mendukung bentuk bersarang.
 
 ## Atribut pada pola {#attributes-on-patterns}
 
-Setiap pengikatan pola dapat membawa atribut, untuk petunjuk optimasi
-atau dokumentasi:
+Pola parameter fungsi dapat membawa atribut yang valid untuk parameter seperti
+`@unused`, `@noescape`, atau `@no_alias`:
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+Atribut yang menargetkan fungsi atau tipe seperti `@must_use` dan `@cold`
+melekat pada deklarasi fungsi atau tipe alih-alih pada masing-masing
+parameter (`W0401`) atau pengikatan `let` (pernyataan `let` tidak menerima
+atribut di antara `let` dan polanya).
 
 ## Tata bahasa {#grammar}
 

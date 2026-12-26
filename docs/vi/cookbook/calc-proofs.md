@@ -1,9 +1,9 @@
 ---
-title: "Viết chứng minh ngắn với `calc`"
+title: "Viết chứng minh ngắn với calc"
 description: "Chứng minh đẳng thức dễ đọc như đại số — từng bước một."
 locale: "vi"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/vi/docs/cookbook/calc-proofs"
 ---
 

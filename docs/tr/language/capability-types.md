@@ -4,7 +4,7 @@ title: Yetki Türleri
 description: "`T with [Read, Write, ...]` ile tür güvenli yetki daraltma."
 locale: "tr"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ed17863073773bb"
+canonicalSha256: "2579012bed96def0"
 slug: "/tr/docs/language/capability-types"
 ---
 
@@ -150,7 +150,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -180,31 +180,39 @@ Yaygın kalıp:
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 Bir `Mutation`, `DatabaseReadOnly` kabul edemez — protokol kısıtı bunu yasaklar.
 
-## Çağrı noktalarında yetki doğrulaması {#capability-assertion-at-call-sites}
+## Sınırlarda yetki denetimleri {#capability-assertion-at-call-sites}
 
-Sınır ötesi API'ler (FFI, türsüz bağlam sınırları) için **`assert_capability`**
-içsel işlevi tek seferlik bir çalışma zamanı denetimi gerçekleştirir ve türü
-daraltır:
+Normal Verum kodu içinde yetki denetimi tamamen statiktir — işlev parametre
+türleri (`db: Database with [Read, Write]`) herhangi bir çalışma zamanı
+makrosu veya dönüştürmesi olmadan daraltmayı derleme zamanında zorunlu kılar.
+
+Türsüz sınırlarda (FFI tutamaçları veya dış tanımlayıcılar gibi), sınırı
+izinleri doğrulayan ve daraltılmış yetki türünü taşıyan bir `Result` döndüren
+denetimli bir kurucu içine sarın:
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // eksikse panikler
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-Normal Verum kodu içinde bu kaçış kapağına nadiren gereksinim duyulur — statik
-alt tür bağıntısı yetkileri taşır.
+Oluşturulduktan sonra statik alt tür bağıntısı yetki kümesini aşağı yönlü
+her çağrı boyunca otomatik olarak taşır.
 
 ## `&T`, `&mut T` ve katmanlarla ilişkisi {#relationship-with-t-mut-t-and-tiers}
 

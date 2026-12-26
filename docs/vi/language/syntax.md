@@ -4,7 +4,7 @@ title: "Cú pháp"
 description: "Toàn bộ bề mặt từ vựng và cú pháp của Verum."
 locale: "vi"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/vi/docs/language/syntax"
 ---
 
@@ -64,9 +64,9 @@ Các nhóm từ khóa (xem **[Từ khóa](/vi/docs/reference/keywords)** để x
 | **Hợp đồng**         | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some`                    |
 | **Chứng minh**       | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **Kiểu dữ liệu**     | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **Giá trị**          | `true`, `false`, `null`                                                              |
+| **Giá trị**          | `true`, `false`                                                                      |
 
-Danh sách liệt kê đầy đủ mang tính quy chuẩn nằm tại **[Từ khóa](/vi/docs/reference/keywords)**.
+Verum không có từ khóa hay literal `null`; sự vắng mặt được biểu diễn bằng `Maybe.None`. Danh sách liệt kê đầy đủ mang tính quy chuẩn nằm tại **[Từ khóa](/vi/docs/reference/keywords)**.
 
 ### Định danh {#identifiers}
 
@@ -176,11 +176,12 @@ Các số mặc định căn phải; `<`, `>`, và `^` ghi đè căn lề. Độ
 `f"{31415.9:e}"` in ra `31415.9`, không phải `3.14159e4` — bộ chỉ định được phân tích cú pháp rồi bỏ qua thay vì bị từ chối, do đó chương trình yêu cầu ký pháp khoa học sẽ nhận được đầu ra thập phân thông thường mà không có thông báo chẩn đoán nào. Các giao thức `LowerExp` và `UpperExp` có tồn tại trong `core/text/format.vr` nhưng phần hạ bậc bộ chỉ định định dạng chưa điều phối tới chúng.
 :::
 
-Chuỗi thô nhiều dòng (`"""..."""`) không xử lý chuỗi thoát và không nội suy; một `"""` nguyên văn bên trong phần thân được thoát bằng cách nhân đôi thành `""""`:
+Chuỗi thô nhiều dòng (`"""..."""`) không xử lý chuỗi thoát và không nội suy. Các dấu `"` và `""` nhúng bên trong không cần thoát; một chuỗi ba dấu `"` liên tiếp trở lên sẽ đóng literal, và mọi dấu nháy thừa vượt quá `"""` đóng sẽ được giữ lại làm các dấu nháy kép nguyên văn ở cuối:
 
 ```verum
-let r1 = """content with " inside""";        // nháy kép đơn lẻ không cần thoát
-let r2 = """""value""""";                    // """ nguyên văn được nhân đôi thành """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value" (4 dấu nháy đóng -> 1 literal " + """)
+let r3 = """""double-quoted""""";            // ""double-quoted"" (5 dấu nháy đóng -> 2 literal "" + """)
 ```
 
 Đối với chuỗi nhiều dòng có nội suy, hãy dùng `f"""..."""` (với các phép ghép `{expr}` và các đoạn literal thô) hoặc literal gắn thẻ nhiều dòng như `sql#"""..."""` (hỗ trợ nội suy `${expr}`).
@@ -193,7 +194,7 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-Literal gắn thẻ được **kiểm chứng tại thời điểm biên dịch** theo ngữ pháp của thẻ và tạo ra các giá trị định kiểu (`JsonValue`, `SqlQuery`, `Regex`, `Url`, `DateTime`, `IpAddress`…). Xem **[Literal gắn thẻ](/vi/docs/language/tagged-literals)** để biết danh mục đầy đủ.
+Literal gắn thẻ mang một thẻ miền (domain tag) gán một kiểu định danh (`Json`, `SqlQuery`, `Regex`, `Uri`, `DateTime`, `IpAddr`, `ShellCommand`, …) thay vì `Text` thông thường. Trong đường ống CLI mặc định, `json#` và `sh#` được kiểm tra cấu trúc tại thời điểm phân tích cú pháp và `sh#` hạ bậc trực tiếp thành `ShellCommand`; quá trình phân tích nội dung đầy đủ tại thời điểm biên dịch thông qua `LiteralRegistry` chạy trong `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`). Xem **[Literal gắn thẻ](/vi/docs/language/tagged-literals)** để biết danh mục đầy đủ và các ranh giới kiểm chứng hiện tại.
 
 ### Literal ký tự {#character-literals}
 

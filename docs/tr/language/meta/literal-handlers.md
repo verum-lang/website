@@ -1,45 +1,67 @@
 ---
 sidebar_position: 8
 title: Değişmez İşleyicileri
-description: "Derleme zamanı etiketli değişmezler (`sql#\"...\"`, `rx#\"...\"`, `json#\"...\"`, `sh#\"...\"`), etiketli ara yerleştirme (`${expr}`), `@tagged_literal` ve `@interpolation_handler`."
+description: "Etiketli değişmezler (`sql#\"...\"`, `rx#\"...\"`, `json#\"...\"`, `sh#\"...\"`), `LiteralRegistry` ayrıştırıcıları, etiketli ara yerleştirme (`${expr}`), `@tagged_literal` ve `@interpolation_handler`."
 locale: "tr"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "533381eef2b053bf"
+canonicalSha256: "b7e3db2704d6987b"
 slug: "/tr/docs/language/meta/literal-handlers"
 ---
 
 # Değişmez işleyicileri {#literal-handlers}
 
-Verum; SQL sorgularını, düzenli ifadeleri, tarihleri, URI'ları, JSON
-belgelerini veya kabuk komutlarını denetlenmemiş `Text` dizeleri olarak bırakmak
-yerine alana özgü değişmezleri derleme zamanında doğrular.
+Verum'un değişmez işleyici mimarisi; SQL sorguları, düzenli ifadeler,
+tarihler, URI'lar, JSON belgeleri ve kabuk komutları gibi alana özgü
+değişmezleri nominal alan türleri ve `LiteralRegistry` içindeki derleme
+zamanı ayrıştırıcıları aracılığıyla türsüz `Text` dizelerinden ayırır.
 
 Dilbilgisi (`grammar/verum.ebnf`) şunları destekler:
 
 - **Etiketli değişmezler** — `tag#"content"` (kaçış karakterli düz dize) ve
   `tag#"""content"""` (ham çok satırlı dize).
 - **Etiketli ara yerleştirmeli değişmezler** — `tag#"prefix ${expr} suffix"` ve
-  `tag#"""... ${expr} ..."""`; derleme zamanı alan ayrıştırmasını güvenli
-  `${expr}` ara yerleştirmesiyle birleştirir.
+  `tag#"""... ${expr} ..."""`; alan etiketlerini `${expr}` ara yerleştirmesiyle
+  birleştirir.
 - **Biçim dizeleri ve güvenli ara yerleştirme işleyicileri** — yerleşik
   `f"..."` / `fmt"..."` ve `@interpolation_handler("name")` ile bildirilen özel
   işleyiciler.
 
+:::warning{title="Ardışık düzen kapsamı: `MacroExpansionPhase` ve varsayılan CLI"}
+
+`LiteralRegistry::parse_literal` üzerinden tam derleme zamanı ayrıştırması,
+`LiteralKind::Tagged` düğümleri işlenirken `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`) içinde çalışır.
+
+Varsayılan CLI `CompilationPipeline` (`verum check`, `verum run`,
+`verum build`) şu anda `LiteralRegistry::parse_literal` işlevini
+**çağırmaz**: `json#` ve `sh#` üzerinde temel ayrıştırma zamanı yapısal
+denetimleri çalıştırır (`verum_fast_parser`), `verum_types` içinde nominal
+etiket türleri atar ve diğer etiketlerdeki içeriği doğrulamadan `sh#`
+ifadesini POSIX kaçışıyla (`Escaper.posix`) doğrudan
+`core.shell.command.ShellCommand.new(...)` çağrısına indirger. Eksiksiz
+varsayılan CLI tür tablosu ve indirgeme davranışı için
+**[Etiketli değişmezler](/tr/docs/language/tagged-literals)** sayfasına
+bakın.
+
+:::
+
 ## Neden değişmez işleyicileri {#why-literal-handlers}
 
 ```verum
-// Etiketli değişmezler olmadan — düz Text, hatalar çalışma zamanını bekler:
+// Düz Text — alan türü yok:
 let raw_sql: Text = "SELECT * FROM users WHERE id = ?";
 let raw_re: Text = """^[a-z]+@[a-z]+\.[a-z]+$""";
 
-// Etiketli değişmezlerle — derleme zamanında ayrıştırılır ve doğrulanır:
+// Etiketli değişmezler — LiteralRegistry ayrıştırıcılarıyla nominal alan türleri:
 let q = sql#"SELECT * FROM users WHERE id = ${user_id}";
 let re = rx#"^[a-z]+@[a-z]+\.[a-z]+$";
 let created = d#"2025-01-15T10:30:00Z";
 ```
 
-Etiketli bir değişmez içindeki sözdizimi hataları, derleme zamanında
-değişmezin kaynak aralığıyla (source span) birlikte bildirilir.
+`MacroExpansionPhase` `LiteralRegistry::parse_literal` işlevini
+çağırdığında, desteklenen bir etiketli değişmez içindeki sözdizimi
+hataları derleme zamanında değişmezin kaynak aralığıyla (source span)
+birlikte bildirilir.
 
 ## Etiketli değişmezler {#tagged-literals}
 
@@ -56,8 +78,10 @@ tagged_interpolation = '${' , expression , '}' ;
 ### Çok satırlı biçim {#multi-line-form}
 
 Üçlü tırnaklar `"""..."""` ham çok satırlı dizelerdir (ters eğik çizgi kaçış
-işlemesi yapılmaz; değişmez üçlü tırnak için `""""` yazın) ve etiketli ara
-yerleştirmeli değişmezlerde `${expr}` ara yerleştirmesine yine de izin verir:
+işlemesi yapılmaz; gömülü `"` ve `""` değişmez olarak alınır ve ardışık
+`N >= 3` tırnak dizisi, sonda `N - 3` adet değişmez tırnak bırakarak
+değişmezi kapatır) ve etiketli ara yerleştirmeli değişmezlerde `${expr}`
+ara yerleştirmesine yine de izin verir:
 
 ```verum
 let payload = json#"""
@@ -75,26 +99,27 @@ let query = sql#"""
 """;
 ```
 
-### Derleyiciyle birlikte gelen yerleşik etiketli değişmezler {#built-in-tagged-literals-shipped-with-the-compiler}
+### `LiteralRegistry` içindeki yerleşik etiketli değişmezler {#built-in-tagged-literals-shipped-with-the-compiler}
 
-Derleyici bu yerleşik etiketli değişmez ayrıştırıcılarını `LiteralRegistry`
-(`crates/verum_compiler/src/literal_registry.rs`) içine önceden kaydeder:
+`LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`), bu
+yerleşik etiketli değişmez ayrıştırıcılarını `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`) için önceden kaydeder:
 
-| Etiket(ler) | Ayrıştırılan gösterim | Açıklama |
-|-------------|-----------------------|----------|
+| Etiket(ler) | `ParsedLiteral` varyantı | Açıklama |
+|-------------|--------------------------|----------|
 | `d#`, `date#`, `datetime#` | `DateTime` (Unix zaman damgası) | ISO 8601 tarih / tarih-saat (ör. `d#"2025-01-15T10:30:00Z"`) |
 | `duration#`, `dur#` | `Duration` (nanosaniye) | Süre değişmezi (ör. `dur#"500ms"`, `duration#"2h30m"`) |
-| `rx#`, `regex#` | `Regex` | Derleme zamanında doğrulanan düzenli ifade |
+| `rx#`, `regex#` | `Regex` | Düzenli ifade doğrulayıcısı |
 | `interval#` | `Interval` | Kapsayıcı/dışlayıcı sınırlara sahip sayısal aralık (ör. `interval#"[0, 100)"`) |
 | `mat#`, `matrix#` | `Matrix` | Satır öncelikli (row-major) sırada kayan noktalı matris (ör. `mat#"[[1, 2], [3, 4]]"`) |
-| `url#`, `uri#` | `Uri` | RFC 3986 doğrulamalı URI / URL |
-| `email#` | `Email` | Doğrulanmış e-posta adresi |
-| `uuid#`, `guid#` | `Uuid` | Doğrulanmış, normalleştirilmiş UUID |
-| `json#` | `Json` | Derleme zamanında doğrulanan JSON değeri |
-| `xml#` | `Xml` | Derleme zamanında doğrulanan XML belgesi |
-| `yaml#`, `yml#` | `Yaml` | Derleme zamanında doğrulanan YAML belgesi |
-| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Lehçe etiketi, `${expr}` parametre yuvaları ve 64 bit deyim parmak izi ile derleme zamanında doğrulanan SQL |
-| `sh#` | `ShellCmd` | `core.shell.escape.Escaper.posix` ile `${expr}` otomatik kaçışlı olarak `core.shell.exec.sh()` işlevine indirilen kabuk komutu şablonu (`$unsafe{...}`, `unsafe` içinde kaçışı atlar) |
+| `url#`, `uri#` | `Uri` | RFC 3986 URI / URL ayrıştırıcısı |
+| `email#` | `Email` | E-posta adresi ayrıştırıcısı |
+| `uuid#`, `guid#` | `Uuid` | Normalleştirilmiş UUID ayrıştırıcısı |
+| `json#` | `Json` | JSON ayrıştırıcısı (varsayılan CLI'da ayrıştırma zamanında da yapısal olarak denetlenir) |
+| `xml#` | `Xml` | XML belgesi ayrıştırıcısı |
+| `yaml#`, `yml#` | `Yaml` | YAML belgesi ayrıştırıcısı |
+| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Lehçe etiketi, `${expr}` parametre yuvaları ve 64 bit deyim parmak izi ile SQL ayrıştırıcısı |
+| `sh#` | `ShellCmd` | Kabuk komutu şablonu; VBC kod üretiminde (`verum_vbc`) doğrudan `core.shell.command.ShellCommand.new(...)` çağrısına indirgenir ve `${expr}` ifadeleri `core.shell.escape.Escaper.posix` üzerinden otomatik kaçışlanır (`$unsafe{...}` kaçışı atlar) |
 
 Ayrıca `contract#"..."`, biçimsel doğrulama sözleşme açıklamaları için
 dilbilgisinde tanınır.
@@ -130,14 +155,21 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Özel `@tagged_literal` işleyicileri için geçerli dağıtım"}
+:::note{title="Yerleşik ve özel `@tagged_literal` işleyicileri için geçerli dağıtım"}
 
-Yukarıda listelenen yerleşik etiketler, `LiteralRegistry` içinde tam derleme
-zamanı ayrıştırıcıları çalıştırır. Kullanıcı tanımlı `@tagged_literal("tag")`
-işleyicileri 1. Geçiş sırasında `LiteralRegistry` içinde doğrulanır ve
-kaydedilir; ancak keyfi kullanıcı Verum işleyici fonksiyonlarının derleme
-zamanı çağrısı şu anda kullanıcı gövdesini satır içi yürütmek yerine
-`ParsedLiteral::Custom` üretir.
+`MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
+içinde, yukarıda listelenen yerleşik etiketler `LiteralKind::Tagged`
+düğümleri için `LiteralRegistry` içindeki derleme zamanı ayrıştırıcılarını
+çalıştırırken, kullanıcı tanımlı `@tagged_literal("tag")` işleyicileri 1.
+Geçiş sırasında doğrulanır ve kaydedilir; ancak kullanıcı Verum gövdesini
+satır içi yürütmek yerine şu anda `ParsedLiteral::Custom` üretir.
+
+Varsayılan CLI `CompilationPipeline` (`verum check`, `verum run`,
+`verum build`) içinde `LiteralRegistry::parse_literal` çağrılmaz: etiketli
+değişmezler `verum_types` içinde nominal türler alır, `json#` ve `sh#`
+için temel ayrıştırma zamanı yapısal denetimleri çalışır ve `sh#` doğrudan
+`ShellCommand.new(...)` çağrısına indirgenir. Bkz.
+**[Etiketli değişmezler](/tr/docs/language/tagged-literals)**.
 
 :::
 
@@ -166,10 +198,13 @@ public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStrea
 }
 ```
 
-Bugün sıradan koddaki SQL ve kabuk şablonları için, derleme zamanı ayrıştırma,
-parametrelendirme ve POSIX kaçışını doğrudan derleyicide gerçekleştiren
-yerleşik etiketli ara yerleştirmeli `sql#"SELECT * FROM users WHERE id = ${id}"`
-ve `sh#"ls -la ${dir}"` biçimlerini tercih edin.
+Varsayılan CLI ardışık düzenindeki çalıştırılabilir kodda `sh#"ls -la ${dir}"`
+ifadesi hem Katman 0 hem de Katman 1 AOT genelinde `${expr}` üzerinde otomatik
+POSIX kaçışıyla doğrudan `ShellCommand.new(...)` çağrısına indirgenir;
+`sql#"SELECT * FROM users WHERE id = ${id}"` parametre yuvası ayrıştırması
+`MacroExpansionPhase` altında `LiteralRegistry` içinde çalışır
+(`MacroExpansionPhase` dışında, çalışma zamanında sorguları çalıştırırken
+`core.database` içindeki parametreli sorgu API'lerini kullanın).
 
 ## Denetçi güvenlik açıklamaları (`@safe` / `@unsafe`) {#linter-safety-annotations-safe-unsafe}
 

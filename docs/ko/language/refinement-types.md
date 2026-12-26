@@ -4,7 +4,7 @@ title: 정제 타입
 description: "Verum 문서: 정제 타입."
 locale: "ko"
 canonicalId: "language/refinement-types"
-canonicalSha256: "4ce93c7b70ae1474"
+canonicalSha256: "581995b2836653a9"
 slug: "/ko/docs/language/refinement-types"
 ---
 
@@ -39,6 +39,7 @@ type User is {
 - **불리언 연결사**: `&&`, `||`, `!`.
 - **산술 연산**: `+`, `-`, `*`, `/`, `%` (비선형 연산은 더 강력한 비선형 코어를 가진 백엔드로 라우팅됩니다).
 - **비트 연산**: `&`, `|`, `^`, `<<`, `>>`.
+
 :::info{title="값을 가리키는 이름과 오타 발생 시 동작"}
 술어의 형식에 따라 값을 바인딩하는 이름이 결정됩니다:
 
@@ -151,17 +152,21 @@ type Octet        is Int   { 0 <= self && self <= 255 };
 ### 길이 정제 컬렉션 {#length-refined-collections}
 
 ```verum
-type NonEmpty<T>          is List<T> { self.len() > 0 };
-type AtLeast<T, const N: Int>  is List<T> { self.len() >= N };
-type ExactLen<T, const N: Int> is List<T> { self.len() == N };
+type NonEmpty<T>              is List<T> { self.len() > 0 };
+type AtLeast<T, N: meta Int>  is List<T> { self.len() >= N };
+type ExactLen<T, N: meta Int> is List<T> { self.len() == N };
 ```
 
 ### 정렬 상태 / 구조 {#sortedness-structure}
 
 ```verum
-type Sorted<T: Ord>       is List<T> { self.is_sorted() };
-type Unique<T: Eq + Hash> is List<T> { self.is_unique() };
-type Palindrome           is Text   { self == self.reversed() };
+type Sorted<T: Ord> is List<T> { self.is_sorted() };
+type Unique<T: Eq>  is List<T> {
+    forall i in 0..self.len().
+        forall j in (i + 1)..self.len().
+            self[i] != self[j]
+};
+type Palindrome     is Text    { self == self.reverse() };
 ```
 
 ### 텍스트 형태 {#textual-shape}
@@ -294,11 +299,11 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
     forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
 }
 
-type Sorted<T: Ord> is List<T> { is_sorted(self) };
+type Sorted<T: Ord> is List<T> { is_sorted(&self) };
 
 @verify(formal)
 fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     let mut out = xs.clone();
     let pos = out.partition_point(|y| *y < x);
@@ -311,7 +316,7 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 
 ## 신뢰 커널과의 관계 {#relation-to-the-trusted-kernel}
 
-정제 타입은 `verum_kernel.CoreTerm`의 `Refine { base, binder, predicate }` 생성자로 커널에 전달됩니다. 커널의 규칙은 다음과 같습니다:
+정제 타입은 `verum_kernel::CoreTerm`의 `Refine { base, binder, predicate }` 생성자로 커널에 전달됩니다. 커널의 규칙은 다음과 같습니다:
 
 > `base`는 어떤 `Universe(u)`에 속하고, `predicate`는 확장된 컨텍스트 `ctx ∪ binder : base` 아래에서 타입이 올바르며, 정제 타입 역시 `Universe(u)`에 속합니다.
 

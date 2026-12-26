@@ -4,7 +4,7 @@ title: "코드 생성"
 description: "Verum 문서: 코드 생성."
 locale: "ko"
 canonicalId: "architecture/codegen"
-canonicalSha256: "17c6cfa27dc65590"
+canonicalSha256: "044698797fa78a9e"
 slug: "/ko/docs/architecture/codegen"
 ---
 
@@ -46,6 +46,7 @@ Verum은 모든 실행 티어 전반에 걸쳐 엄격한 소스 경계를 강제
 | `static_initialization.ll` | 모듈 정적 변수의 일회성 초기화 조율 | `static_initialization.rs` |
 | `recording_guards.ll` | 자동 미분(autodiff) 그래디언트 기록 가드 | `recording_guards.rs` |
 | `dense_hessian.ll` | 밀집 헤시안(Dense Hessian) 자동 미분 헬퍼 | `dense_hessian.rs` |
+| `reverse_tape.ll` | 스칼라 역방향 모드 자동 미분(autodiff) 테이프 기록 및 VJP 리플레이 | `dense_hessian.rs` |
 
 전체 내장 함수 디스패치 권한, 반환 참조 캐리어 규칙, FFI 바이트 버퍼 계약은 **[내장 함수 및 ABI 계약](/ko/docs/architecture/intrinsic-and-abi-contracts)**을 참조하십시오.
 
@@ -96,7 +97,7 @@ LLVM IR 방출에서의 모든 플랫폼별 결정(시스템 콜 번호, `sockad
 
 ### 인라인 어셈블리 {#inline-assembly}
 
-`asm.rs`는 커널과 드라이버를 위해 타입이 지정된 제약 피연산자(`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) 및 옵션(`nostack`, `nomem`, `preserves_flags`, `noreturn`, `att_syntax`, `raw`)과 함께 Verum의 `@asm(...)` 표현식을 LLVM 인라인 어셈블리로 직접 로어링합니다:
+`asm.rs`는 커널과 드라이버를 위해 타입이 지정된 제약 피연산자(`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) 및 옵션(`pure`, `volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`, `noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`)과 함께 Verum의 `@asm(...)` 표현식을 LLVM 인라인 어셈블리로 직접 로어링합니다:
 
 ```verum
 let result: Int = unsafe {
@@ -150,7 +151,7 @@ flowchart TD
 
 ### VBC → 다이얼렉트 매핑(선별) {#vbc-dialect-mapping-selected}
 
-모든 텐서 연산은 기본 옵코드 `TensorExtended`(`0xFC`)를 통해 흐르며, `crates/verum_vbc/src/instruction.rs`에 정의된 2바이트째 `TensorSubOpcode`(또는 `TensorExtSubOpcode` 오버플로 서브 옵코드)에 따라 디스패치됩니다:
+모든 텐서 연산은 기본 옵코드 `TensorExtended`(`0xFC`)를 통해 흐르며, `crates/verum_vbc/src/instruction.rs`에 정의된 2바이트째 `TensorSubOpcode`에 따라 디스패치됩니다. `TensorExtSubOpcode`의 오버플로 연산은 길이 접두사가 붙은 엔벨로프(`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`, 아래에서는 옵코드 접두사 `0xFC 0xFF <ext_sub_op>`로 표시)에서 예약된 이스케이프 바이트 `TENSOR_EXT_ESCAPE_SUB_OP = 0xFF`를 사용합니다:
 
 | VBC 서브 옵코드 (`TensorExtended`, `0xFC`) | 인코딩 | `verum.tensor` / MLIR 연산 | 타깃 로어링 |
 |-------------------------------------------|--------|----------------------------|-------------|
@@ -160,11 +161,11 @@ flowchart TD
 | `TensorSubOpcode::Einsum` | `0xFC 0xF7` | `linalg.generic` | 타깃별 축약(contraction) |
 | `TensorSubOpcode::Softmax` | `0xFC 0xFD` | `scf.for` + `arith` | 온라인 softmax |
 | `TensorSubOpcode::LayerNorm` | `0xFC 0xFE` | 사용자 정의 | 융합 커널 |
-| `TensorSubOpcode::BatchNorm` | `0xFC 0xFF` | 사용자 정의 | 융합 커널 |
-| `TensorExtSubOpcode::RmsNorm` | `0xFC 0x00` | 사용자 정의 | 융합 커널 |
-| `TensorExtSubOpcode::FlashAttention` | `0xFC 0x01` | `verum.tensor.flash_attention` | 벤더 내장 함수 |
+| `TensorSubOpcode::BatchNorm` | `0xFC 0xB9` | 사용자 정의 | 융합 커널 |
+| `TensorExtSubOpcode::RmsNorm` | `0xFC 0xFF 0x00` | 사용자 정의 | 융합 커널 |
+| `TensorExtSubOpcode::FlashAttention` | `0xFC 0xFF 0x01` | `verum.tensor.flash_attention` | 벤더 내장 함수 |
 
-Flash attention(`TensorExtSubOpcode::FlashAttention`, `0xFC 0x01`)은 타깃까지 단일 `verum.tensor.flash_attention` 연산으로 유지됩니다. 로어링은 `linalg`에서 패턴을 재구성하는 대신 벤더 내장 함수를 직접 방출합니다.
+Flash attention(`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`)은 타깃까지 단일 `verum.tensor.flash_attention` 연산으로 유지됩니다. 로어링은 `linalg`에서 패턴을 재구성하는 대신 벤더 내장 함수를 직접 방출합니다.
 
 ### GPU 타깃 {#gpu-targets}
 

@@ -4,7 +4,7 @@ title: "從 Go 遷移"
 description: "寫給 Go 開發者的指南 —— 將 Go 慣用語法對應至 Verum。"
 locale: "zh-tw"
 canonicalId: "migrating/from-go"
-canonicalSha256: "7d5209bdcfe3c414"
+canonicalSha256: "bdf2e14196256f6b"
 slug: "/zh-tw/docs/migrating/from-go"
 ---
 
@@ -26,7 +26,7 @@ Verum 在型別系統的維度上走得更遠（泛型是一等公民、和型�
 | `chan T`（有緩衝） | `let (tx, rx) = bounded<T>(N)` |
 | `chan T`（無緩衝） | 最接近的是 `bounded<T>(1)` —— 容量必須為正數 |
 | `go f()` | `spawn f()` |
-| `select { case ... }` | `select { arm.await => ... }`（關鍵字運算式） |
+| `select { case ... }` | `select { v = arm.await => ... }`（關鍵字運算式） |
 | `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
 | `sync.WaitGroup` | `WaitGroup` |
 | `sync.Once` | `Once`, `OnceLock<T>` |
@@ -36,7 +36,7 @@ Verum 在型別系統的維度上走得更遠（泛型是一等公民、和型�
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | `?` 運算子 |
 | `errors.Is` / `errors.As` | 對錯誤和型別進行模式比對 |
-| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Printf("x=%d", x)` | `print(f"x={x}")` |
 | `fmt.Sprintf(...)` | `f"..."` 格式化字面值 |
 | `import "foo/bar"` | `mount foo.bar` |
 | `package foo` | 由目錄結構決定的模組路徑 |
@@ -259,8 +259,8 @@ Cog（Verum 的套件）遵循孤兒規則（orphan rule）：實作應位於定
 type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
 
 match user.manager {
-    Maybe.Some(m) => print(&f"manager: {m.name}"),
-    Maybe.None    => print(&"top-level"),
+    Maybe.Some(m) => print(f"manager: {m.name}"),
+    Maybe.None    => print("top-level"),
 }
 ```
 
@@ -270,8 +270,8 @@ match user.manager {
 
 ## 效能 {#performance}
 
-- **CBGR（基於權能與世代的參考）每次檢查僅需 1.2–1.7 ns**，大約相當於 Go 一次邊界檢查的成本 —— 遠低於參考計數遞增的開銷。對於可升級為 `&checked T` 的參考，逃逸分析會完全消除這項檢查。
-- **透過 LLVM 產生原生二進位檔**並搭配積極的最佳化 —— 預期可達 C 語言速度的 0.9–1.0 倍。
+- **CBGR（基於權能與世代的參考）（< 15 ns 設計預算，每次檢查通常僅需低個位數奈秒）**，大約相當於 Go 一次邊界檢查的成本 —— 遠低於參考計數遞增的開銷。對於可升級為 `&checked T` 的參考，逃逸分析會完全消除這項檢查。
+- **透過 LLVM 產生原生二進位檔**並搭配積極的最佳化 —— 以原生 C 同等效能為目標。
 - **無 GC。** 記憶體管理透過 RAII + CBGR 完成，沒有 GC 暫停（pause）。
 - **`Mutex<T>` 由作業系統支援（futex）**：`core.sync.mutex.Mutex<T>` 在競爭時會阻塞 OS 執行緒，在無競爭時開銷極低且不會忙碌自旋（busy-spinning）。請避免跨越 `.await` 點持有 `Mutex<T>` 的 guard；非阻塞的任務協調請使用非同步通道（`bounded<T>` / `channel<T>`）。
 
@@ -290,7 +290,7 @@ match user.manager {
 | `pprof` | `verum profile`（編譯器階段計時與靜態 CBGR 成本模型） |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property`（內建） |
-| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `go test -coverprofile=cover.out` | `verum test --coverage`（插入函式計數器；檔案匯出尚未實作） |
 | `delve`（偵錯器） | `verum dap`（DAP 伺服器） |
 
 ---

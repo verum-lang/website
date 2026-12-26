@@ -4,7 +4,7 @@ title: Perintah CLI
 description: "Dokumentasi Verum: Perintah CLI."
 locale: "id"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "bc888653b0e625ab"
+canonicalSha256: "220aa63b27801ba4"
 slug: "/id/docs/reference/cli-commands"
 ---
 
@@ -17,11 +17,25 @@ Referensi lengkap perintah `verum`. Untuk ringkasan berbasis penggunaan, lihat
 
 ### `verum new <name>` {#verum-new}
 
-Membuat proyek baru.
+Membuat proyek Verum baru.
 
-### `verum init [path]` {#verum-init-path}
+Flag:
+- `-p, --profile <application|systems|research>` — profil bahasa yang mengontrol fitur yang tersedia.
+- `-t, --template <binary|library|web-api|cli-app>` — templat proyek yang akan dibuat kerangkanya (bawaan `binary`).
+- `--lib` — membuat proyek pustaka (singkatan untuk `--template library`).
+- `--vcs <git|none>` — sistem kontrol versi yang diinisialisasi (bawaan `git`).
+- `--path <DIR>` — membuat proyek pada direktori khusus alih-alih `./<name>`.
 
-Menginisialisasi direktori yang sudah ada.
+### `verum init --profile <PROFILE>` {#verum-init-profile}
+
+Menginisialisasi proyek Verum di direktori saat ini.
+
+Flag:
+- `-p, --profile <application|systems|research>` (wajib) — profil bahasa yang mengontrol fitur yang tersedia.
+- `-t, --template <binary|library|web-api|cli-app>` — templat proyek yang akan dibuat kerangkanya (bawaan `binary`).
+- `--lib` — membuat proyek pustaka (singkatan untuk `--template library`).
+- `--force` — menimpa `verum.toml` yang sudah ada.
+- `--name <NAME>` — menimpa nama proyek (bawaan: nama direktori saat ini).
 
 ### `verum deps add <name>` {#verum-deps-add}
 
@@ -246,6 +260,10 @@ Flag (memperluas `--fix` / `--deny-warnings` yang sudah ada):
   juga melalui variabel lingkungan `VERUM_LINT_PROFILE`.
 - `--explain <RULE>` — mencetak dokumentasi aturan, contoh
   pelanggaran, dan perbaikan yang direkomendasikan.
+- `--open` — membuka halaman dokumentasi daring aturan tersebut di peramban
+  sistem (memerlukan `--explain <RULE>`).
+- `--inspect` — memeriksa sumber ruang kerja tersimpan dan memancarkan laporan
+  JSON terikat-revisi beserta suntingan yang ditinjau (saling eksklusif dengan flag lint standar).
 - `--list-rules` — setiap aturan yang dikenal beserta kategori dan tingkat keparahan
   bawaannya.
 - `--validate-config` — hanya menjalankan validator pemuat konfigurasi;
@@ -254,10 +272,8 @@ Flag (memperluas `--fix` / `--deny-warnings` yang sudah ada):
   (`HEAD~1`, `origin/main`, `abc123`, …).
 - `--severity <LEVEL>` — melaporkan pada tingkat ini atau lebih tinggi
   (`error | warn | info | hint`).
-- `--format <FMT>` — `pretty` (bawaan) | `json` | `sarif` |
-  `github-actions` | `tap`.
-- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — penimpaan aturan tunggal
-  (deny / warn / allow / forbid). Konvensi yang sama seperti flag waktu build.
+- `--format <FMT>` — `pretty` (bawaan) | `human` | `json` | `sarif` |
+  `github-actions` (`gha`) | `tap`.
 - `--watch` — memeriksa ulang saat ada perubahan berkas. Pemindaian awal berjalan, lalu
   pemantau melakukan debounce peristiwa FS (300 ms) dan menjalankan ulang
   pipeline. Baris spanduk (`Watching for changes`, `change detected`)
@@ -281,9 +297,16 @@ Flag (memperluas `--fix` / `--deny-warnings` yang sudah ada):
   identik dengan `--deny-warnings`).
 - `--new-only-since <GIT_REF>` — seperti `--since`, tetapi selain itu
   menyaring masalah yang juga sudah ada pada `<GIT_REF>` —
-  hanya memunculkan masalah yang diperkenalkan oleh cabang saat ini.
-- `--list-groups` — mencantumkan setiap preset / grup (`verum.strict`,
-  `verum.pedantic`, dll.) dan aturan yang dikandungnya.
+  hanya memunculkan masalah yang diperkenalkan oleh cabang saat ini (saling
+  eksklusif dengan `--since`).
+- `--list-groups` — mencantumkan setiap grup lint (`verum::correctness`,
+  `verum::strict`, `verum::pedantic`, `verum::nursery`,
+  `verum::deprecated`) dan aturan yang dikandungnya.
+
+Penimpaan tingkat keparahan per-aturan untuk `verum lint` dikonfigurasi di
+`[lint.severity]` pada `verum.toml` atau dengan atribut sumber `@allow` /
+`@warn` / `@deny`; flag `-D` / `-W` / `-A` / `-F` berlaku untuk lint
+kompiler `verum build` alih-alih `verum lint`.
 
 #### Pengurutan keluaran dengan `--format json` {#output-ordering-with-format-json}
 

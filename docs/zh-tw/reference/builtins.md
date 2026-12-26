@@ -4,7 +4,7 @@ title: "內建函式"
 description: "Verum 編譯器提供的內建函式、基本型別與無巨集語言建構的權威登錄表。"
 locale: "zh-tw"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/zh-tw/docs/reference/builtins"
 ---
 
@@ -67,6 +67,18 @@ eprint(f"Error: could not open {path}");
 ```
 
 若需較底層的串流控制柄（`stdout()`、`stderr()`、`stdin()`、`read_line()`），請掛載 `core.io.stdio`。
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+使用 `value` 的 `Debug` 實作將其格式化，寫入標準錯誤輸出並附上換行，接著原封不動傳回 `value`，以便直接插入運算式中使用。由 `core.base.panic` 匯出並包含於 `core.prelude`。
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -206,7 +218,7 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // 編譯器內建實作支援 2 個以上的 future；core.async 亦匯出 join3、join4、join5。
 ```
 
-並行輪詢所有 future，並在每個 future 都完成後解析為其輸出所組成的元組。
+`join(...)` 是由編譯器處理的**可變參數（variadic）**內建函式：它接受兩個以上的 future、並行輪詢它們，並在每個 future 都完成後解析為對應參數個數（arity）的輸出元組（與 `core.async` 匯出的固定參數個數函式 `join3`、`join4` 與 `join5` 不同）。
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -437,5 +449,5 @@ type  = x | X | o | b | e | E | f | F | ?
 
 - **[元函式](/zh-tw/docs/reference/meta-functions)** — 具 `@` 前綴的編譯期對應項目（`@const`、`@cfg`、`@stringify`、`@concat`、`@file`、`@line`）與完整的 `meta_fn::REGISTRY` 狀態表。
 - **[非同步與並行](/zh-tw/docs/language/async-concurrency)** — `select`、`nursery`、`spawn` 與 `core.async`。
-- **[標籤字面值](/zh-tw/docs/language/tagged-literals)** — `f"..."` 與編譯期驗證字面值（`json#"..."`、`sql#"..."`、`rx#"..."`）。
+- **[標籤字面值](/zh-tw/docs/language/tagged-literals)** — `f"..."` 與標籤字面值（`json#"..."`、`sql#"..."`、`rx#"..."`）。
 - **[語法（EBNF）](/zh-tw/docs/reference/grammar-ebnf)** — 完整語法規格。

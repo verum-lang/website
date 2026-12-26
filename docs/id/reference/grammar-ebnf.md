@@ -4,7 +4,7 @@ title: Tata Bahasa (EBNF)
 description: Tata bahasa leksikal dan sintaktis lengkap Verum — spesifikasi otoritatif.
 locale: "id"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "6feed61f0e788e74"
+canonicalSha256: "fd7dd244a03e82ab"
 slug: "/id/docs/reference/grammar-ebnf"
 ---
 
@@ -234,7 +234,7 @@ tagged_interpolated  = format_tag , '#' , tagged_interpolated_content ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 
-Tag format memungkinkan **validasi konten pada waktu kompilasi** berdasarkan kategori:
+Tag format menetapkan tipe semantik nominal khusus berdasarkan kategori:
 
 | Kategori | Tag |
 |---|---|
@@ -250,10 +250,14 @@ Tag format memungkinkan **validasi konten pada waktu kompilasi** berdasarkan kat
 | Ilmiah | `chem`, `music`, `geo` |
 | Kustom | `identifier` mana pun |
 
-`json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` — pengurai meneruskan ke
-validator tag dan membangun tipe semantik yang sesuai (`JsonValue`,
-`SqlQuery`, `Regex`, `Url`, …) pada waktu kompilasi. Konten yang tidak valid
-menjadi **galat kompilasi**, bukan pengecualian runtime.
+Selama pemeriksaan tipe, tag seperti `json#"…"`, `sql#"""…"""`, `rx#"…"`,
+dan `url#"…"` menerima tipe semantik yang sesuai (`JsonValue`,
+`SqlQuery`, `Regex`, `Url`, …) alih-alih `Text`. Validasi konten waktu kompilasi
+melalui `LiteralRegistry` berjalan di `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`), sedangkan alur bawaan CLI
+`verum check` / `verum run` saat ini menetapkan tipe nominal
+tanpa memvalidasi konten literal; lihat
+[Literal Bertag](/id/docs/language/tagged-literals).
 
 #### 1.4.5 Literal komposit & adaptif-konteks {#1-4-5-composite-context-adaptive-literals}
 
@@ -402,10 +406,7 @@ tangga lengkapnya). Bentuk daftar merangkai urutan cadangan:
 `@verify([proof, static, runtime])` menjalankan `proof` terlebih dahulu; jika
 gagal beralih ke `static`, lalu `runtime`. Rangkaian ditulis dari yang paling
 dipercaya hingga yang paling kurang dipercaya; kernel menolak rangkaian yang
-melanggar monotonisitas seperti `@verify([runtime, proof])`. `assume` adalah
-jalan keluar di luar tangga — menggunakannya dalam rangkaian menonaktifkan
-verifikasi untuk sisa rangkaian dan dilacak audit melalui
-`verum audit --assumptions`.
+melanggar monotonisitas seperti `@verify([runtime, proof])`.
 
 #### Klasifikasi atribut {#attribute-classification}
 
@@ -680,7 +681,7 @@ copattern_arm       = '.' , identifier , '=>' , expression ;
 |---|---|
 | `pure` | Properti komputasional murni yang diverifikasi kompiler (tanpa I/O atau mutasi eksternal) |
 | `meta`, `meta(N)` | Eksekusi waktu kompilasi; bertahap pada tingkat `N` |
-| `async` | Mengembalikan `Future<T>` |
+| `async` | Konteks fungsi asinkron yang mengizinkan `.await` di dalam badannya (pemanggilan dieksekusi secara eager dan mengembalikan tipe hasil yang dideklarasikan; gunakan `spawn` atau nilai `Future<Output = T>` eksplisit untuk eksekusi tertunda) |
 | `cofix` | Titik tetap koinduktif; badan harus berupa `copattern_body` |
 | `unsafe` | Mengizinkan operasi tidak aman yang memerlukan bukti keselamatan manual |
 
@@ -843,10 +844,13 @@ sendiri dan membiarkannya dielaborasi:
 ```verum
 fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] { [x; n] }
 
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T>(v: List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v;
+    out.push(x);
+    out
+}
 ```
 
 Kedua bentuk dielaborasi menjadi simpul `Ty::Pi` yang sama.
@@ -868,18 +872,17 @@ universe_level_expr = integer_lit | identifier
 
 Lihat [language/universes.md](../language/universes.md).
 
-#### Tipe tensor (larik bertipe bentuk) {#tensor-types-shape-typed-arrays}
+#### Literal tensor dan tensor pustaka standar {#tensor-literals-and-standard-library-tensors}
 
-Pada posisi tipe, tensor menggunakan sintaksis tipe generik kanonik
-`Tensor<Element, [Shape]>`, di mana setiap dimensi bentuk berupa literal
-bilangan bulat, pengenal dimensi terikat, atau ekspresi aritmetika-meta.
-*Nilai* tensor dapat dibangun dengan ekspresi literal
-`tensor<shape> Element { ... }` (`tensor_literal_expr`, §2.11):
+Literal tensor CPU berukuran tetap menggunakan produksi ekspresi
+`tensor<shape> Element { ... }` (`tensor_literal_expr`, §2.11), di mana
+ekstensi konkret disimpulkan dan diperiksa bentuknya di seluruh pengikatan
+`let` dan operasi per elemen. Tensor berbentuk dinamis di dalam pustaka
+standar menggunakan `core.math.tensor.Tensor<T>` (alias dari `DynTensor<T>`):
 
 ```verum
-let weights: Tensor<Float, [N, M]> = ...;
-let image: Tensor<Float32, [3, 224, 224]> = ...;
-let vec3: Tensor<Float, [3]> = tensor<3> Float { 1.0, 2.0, 3.0 };
+let vec3 = tensor<3> Float { 1.0, 2.0, 3.0 };
+let matrix = tensor<2, 3> Float32 { { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
 ```
 
 Lihat [language/tensor-types.md](../language/tensor-types.md).

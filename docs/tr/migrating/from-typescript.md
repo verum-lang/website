@@ -4,7 +4,7 @@ title: "TypeScript'ten"
 description: "Web geliştiricileri için — TS kavramlarının Verum'a üst düzey eşleştirilmesi."
 locale: "tr"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "6d9967f93a8ba0c4"
+canonicalSha256: "99c936b764263b0f"
 slug: "/tr/docs/migrating/from-typescript"
 ---
 
@@ -23,7 +23,7 @@ kalmazlar — doğrulamadan sonra tamamen silinirler.
 | `type Foo = { x: number }` | `type Foo is { x: Int };` (aynı sözdizimsel biçim) |
 | `type Status = "ok" \| "error"` | `type Status is Ok \| Error;` — gerçek toplam türleri |
 | `class Foo { constructor(x) {} greet() {} }` | `type Foo is { x: Int }; implement Foo { fn new(x: Int) -> Foo; fn greet(&self); }` |
-| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); }` |
+| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); };` |
 | `class Impl implements Greeter` | `implement Greeter for Impl` |
 | `array.map(f)`, `array.filter(p)` | `xs.iter().map(f).collect()`, `xs.iter().filter(p).collect()` |
 | `async function / await` | `async fn` / `.await` (aynı) |
@@ -39,15 +39,15 @@ kalmazlar — doğrulamadan sonra tamamen silinirler.
 | `any` | `unknown` — üst tür, daraltılmalıdır |
 | `unknown` | `unknown` (aynı amaç) |
 | `never` | `!` — never türü |
-| `keyof T`, `T[K]` | `@type_fields(T)` üzerinden tür düzeyinde yansıma |
+| `keyof T`, `T[K]` | bir `meta fn` içinde `core.meta.contexts.TypeInfo` aracılığıyla derleme zamanı yansıması |
 | `as const` | bağlama noktasında `const NAME: T = ...;` |
 | `readonly` | `&T` — referanslar varsayılan olarak değişmezdir; `&mut T` kullanın |
 | `throw new Error("msg")` | `throw Error.new("msg")` (`throws` bildirilmiş bir işlevde) |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo` (veya `mount bar.{foo, baz}`) |
 | `export default` | `public fn / type / const` |
-| `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
-| `JSON.stringify(v)` | `json::to_string(&v)` |
+| `JSON.parse(s)` | `json.parse(&s) -> Result<JsonValue, JsonError>` (veya sahipli `Text` ile `parse_json(s) -> Result<Data, DataError>`) |
+| `JSON.stringify(v)` | `json.stringify(&v)` (veya `json.stringify_pretty(&v)` / `data.to_json()`) |
 | şablon değişmezi `` `hi ${x}` `` | `f"hi {x}"` (biçim değişmezi) |
 
 ---
@@ -149,11 +149,11 @@ implement Counter {
 ```verum
 type Serializable is protocol {
     fn serialize(&self) -> Text;
-}
+};
 
 implement Serializable for User {
     fn serialize(&self) -> Text {
-        f"""{"id": {self.id}, "name": "{self.name}"}"""
+        f"""{{"id": {self.id}, "name": "{self.name}"}}"""
     }
 }
 ```
@@ -170,8 +170,11 @@ Arayüzler diğer arayüzleri genişletebilir — `extends Base1 + Base2`.
 - **Negatif kısıtlar**: `<T: Send + !Sync>` — TS'de karşılığı yoktur.
 - **Yüksek dereceli (higher-kinded)**: `<F<_>: Functor>` — TS bunu
   koşullu türlerle bir nebze yapabilir; Verum doğrudan destekler.
-- `keyof`, `typeof`, eşlenmiş türler (mapped types) → derleme zamanında
-  meta işlevler aracılığıyla `@type_fields`, `@type_name` vb. kullanın.
+- `keyof`, `typeof`, eşlenmiş türler (mapped types) → bir `meta fn` içinde
+  `core.meta.contexts.TypeInfo` (`TypeInfo.fields_of<T>()`,
+  `TypeInfo.name_of<T>()`, vb.) aracılığıyla derleme zamanı yansımasını
+  kullanın. (İfade konumundaki `@type_fields` ve `@type_name`
+  kısaltmaları şu anda uygulanmamıştır ve derleme zamanında reddedilir.)
 
 ---
 
@@ -182,7 +185,7 @@ Neredeyse birebir aynı:
 - `async function` → `async fn`.
 - `await` → `.await` (sonek).
 - `Promise<T>` → `Future<Output = T>`.
-- `Promise.all([p1, p2])` → `join_all(&[p1, p2]).await` veya
+- `Promise.all([p1, p2])` → `join_all([p1, p2]).await` veya
   `join(p1, p2).await` (demet döndürür).
 - `Promise.race([p1, p2])` → `race(p1, p2).await`.
 
@@ -205,15 +208,15 @@ export const bar = 42;
 Verum:
 
 ```verum
-mount .self.util.{foo, bar};
+mount self.util.{foo, bar};
 
 public type Foo is { ... };
 public const BAR: Int = 42;
 ```
 
 Varsayılan dışa aktarma (default export) yoktur — yalnızca adlandırılmış
-dışa aktarmalar vardır. Geçerli cog için `.self`; üst modül için `.super`;
-cog kökü için `.crate`.
+dışa aktarmalar vardır. Geçerli modül için `self`; üst modül için
+`super`; geçerli cog kökü için `cog`.
 
 ---
 
@@ -233,8 +236,8 @@ try {
 
 ```verum
 // Verum: Result + `?`
-fn load(input: &Text) -> Result<Output, Error> {
-    let x = parse_json(input)?;
+fn load(input: &Text) -> Result<Output, JsonError> {
+    let x = json.parse(input)?;
     process(x)
 }
 
@@ -257,12 +260,12 @@ fn load_or_default(input: &Text) -> Output {
 | `tsc` / `tsc --noEmit` | `verum build` / `verum check` |
 | `jest` / `vitest` | `verum test` (libtest tarzı bayrak kümesi) |
 | `fast-check` | `@property` (yerleşik — iyileştirme türleri üreteci besler) |
-| `jest --coverage` | `verum test --coverage` (LLVM kaynak tabanlı kapsam) |
+| `jest --coverage` | `verum test --coverage` (işlev sayaçlarını enstrümante eder; diske dışa aktarma henüz uygulanmamıştır) |
 | `jest-junit` | `verum test --format junit` (yerleşik) |
 | `eslint` | `verum lint` |
 | `prettier` | `verum fmt` |
-| `tsconfig.json` | `verum.toml` |
-| `package.json` | `verum.toml` (aynı dosya) |
+| `tsconfig.json` | `Verum.toml` (`verum.toml` da kabul edilir) |
+| `package.json` | `Verum.toml` (aynı dosya) |
 
 ---
 
@@ -312,7 +315,7 @@ fn add_table(a: Int, b: Int, expected: Int) {
 - **`describe` blokları** → ayrı `tests/*.vr` dosyalarına bölün.
 - **`expect(...).toBe(...)`** → `assert_eq(left, right)`.
 - **`expect(...).toBeCloseTo(x, digits)`** → `assert_approx_eq(a, b, tol)`.
-- **`expect(fn).toThrow()`** → `catch_unwind(\|\| fn())` ve `Result` değerinin `Err` olduğunu doğrulayın. (`assert_panics` daha yakın bir eşleşme gibi görünür ancak şu anda çalışmaz — test rehberine bakın.)
+- **`expect(fn).toThrow()`** → `catch_unwind(|| f())` ve `Result` değerinin `Result.Err` olduğunu doğrulayın. (`assert_panics` daha yakın bir eşleşme gibi görünür ancak şu anda çalışmaz — test rehberine bakın.)
 - **`test.each(...)`** → `@test_case(...)` (satır başına bir öznitelik).
 - **`fc.assert(fc.property(...))`** → tipli bir fn üzerinde `@property`.
 - **`it.skip` / `xit`** → `@ignore(reason = "…")`.
@@ -337,7 +340,10 @@ Rehber: **[Eğitimler → Test rehberi](/tr/docs/tutorials/testing-walkthrough)*
    yoktur — tür sistemini geçersiz kılardı.
 3. **"Yapısal tipleme nerede?"** — Verum güvenlik için nominal tipleme
    kullanır. Yapısal olarak özdeş iki kayıt farklı türlerdir. Açıkça
-   dönüştürmek için `@derive(From, Into)` kullanın.
+   dönüştürmek için açık bir
+   `implement From<A> for B { fn from(value: A) -> B { ... } }` bloğu
+   yazın (bu ayrıca standart kapsamlı uygulama aracılığıyla `Into<B>`
+   sağlar).
 4. **"Dizgeler üzerinde metot zincirleme nerede?"** —
    `s.trim().to_uppercase().replace(&"A", &"B")`. Biçim aynıdır; TS'nin
    düz string aldığı bazı yerlerde metotlar `&Text` alır.

@@ -4,7 +4,7 @@ title: Sözdizimi
 description: Verum'un eksiksiz sözcüksel ve sözdizimsel yüzeyi.
 locale: "tr"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/tr/docs/language/syntax"
 ---
 
@@ -84,9 +84,10 @@ sayfasına bakın):
 | **Sözleşmeler**     | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some`    |
 | **Kanıt**           | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **Türler**          | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **Değerler**        | `true`, `false`, `null`                                              |
+| **Değerler**        | `true`, `false`                                                      |
 
-Eksiksiz liste kural koyucudur ve
+Verum'da `null` anahtar sözcüğü veya değişmezi yoktur; yokluk
+`Maybe.None` ile temsil edilir. Eksiksiz liste kural koyucudur ve
 **[Anahtar Sözcükler](/tr/docs/reference/keywords)** sayfasında yer alır.
 
 ### Tanımlayıcılar {#identifiers}
@@ -220,13 +221,15 @@ bir program hiçbir tanılama olmadan düz ondalık çıktı alır. `LowerExp` v
 belirticisi indirgemesi henüz bunlara yönlendirme yapmaz.
 :::
 
-Ham çok satırlı dizgeler (`"""..."""`) kaçış dizilerini işlemez ve aradeğerleme
-yapmaz; gövde içindeki düz bir `"""` ifadesi `""""` olarak ikiye katlanarak
-kaçırılır:
+Ham çok satırlı dizgeler (`"""..."""`) kaçış dizilerini işlemez ve
+aradeğerleme yapmaz. Gömülü `"` ve `""` kaçış gerektirmez; üç veya daha
+fazla ardışık `"` dizisi değişmezi kapatır ve kapanış `"""` dışındaki
+fazla tırnaklar sonda yer alan düz tırnaklar olarak korunur:
 
 ```verum
-let r1 = """content with " inside""";        // tekli tırnaklar kaçış gerektirmez
-let r2 = """""value""""";                    // düz """ ifadesi """" olarak ikiye katlanır
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value" (4 kapanış tırnağı -> 1 düz " + """)
+let r3 = """""double-quoted""""";            // ""double-quoted"" (5 kapanış tırnağı -> 2 düz "" + """)
 ```
 
 Aradeğerlemeli çok satırlı dizgeler için `f"""..."""` (`{expr}` yerleştirmeleri
@@ -241,9 +244,13 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-Etiketli değişmezler, etiketin dilbilgisi tarafından **derleme zamanında
-doğrulanır** ve tiplenmiş değerler (`JsonValue`, `SqlQuery`, `Regex`, `Url`,
-`DateTime`, `IpAddress`…) üretir. Tam kayıt defteri için
+Etiketli değişmezler, düz `Text` yerine adsal bir tür (`Json`, `SqlQuery`,
+`Regex`, `Uri`, `DateTime`, `IpAddr`, `ShellCommand`, …) atayan bir alan
+etiketi taşır. Varsayılan CLI hattında `json#` ve `sh#` ayrıştırma
+zamanında yapısal denetimlerden geçer ve `sh#` doğrudan `ShellCommand`
+türüne indirgenir; `LiteralRegistry` üzerinden tam derleme zamanı içerik
+ayrıştırması `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
+içinde çalışır. Tam kayıt defteri ve mevcut doğrulama sınırları için
 **[Etiketli Değişmezler](/tr/docs/language/tagged-literals)** sayfasına bakın.
 
 ### Karakter değişmezleri {#character-literals}

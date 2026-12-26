@@ -5,7 +5,7 @@ description: "MTAC 밴드: 시간적 불일치, 반사실적 취약성, 수반 �
 slug: "/ko/docs/architecture-types/anti-patterns/mtac"
 locale: "ko"
 canonicalId: "architecture-types/anti-patterns/mtac"
-canonicalSha256: "3b2324d7d1768f48"
+canonicalSha256: "fd3e684d0a69595b"
 ---
 
 # 양상-시간 안티패턴 (AP-027 .. AP-032) {#modal-temporal-anti-patterns-ap-027-ap-032}
@@ -93,7 +93,7 @@ ATS-V-AP-027 [error] in cog `my_app.alpha`:
 
 **술어.** `forall (observer, equivalent) ∈ DiagnosticContext.yoneda_observer_diff. equivalent == true`, 그리고 (AT-3 폐포 검사 `check_yoneda_canonical_roster_complete_v` 하에서) `yoneda_verdicts_claimed`에 주장된 모든 `equivalent: true` 판정은 다섯 명의 정규 관찰자(`EndUser`, `PeerCog`, `Stakeholder`, `Auditor`, `Adversary`)를 모두 포함해야 합니다.
 
-**중요한 이유.** 아키텍처 요네다 원리(architectural Yoneda principle)에 따르면, 두 아키텍처가 요네다-동치인 것은 모든 정규 관찰자의 투영(projection)이 일치할 때뿐입니다([`core.architecture.yoneda`](../../verification/proofs) 참고). 어떤 관찰자의 투영을 변경하거나 정규 관찰자를 검사에서 누락한 채 요네다-동치라고 주장하는 리팩터링은 건전하지 못한 동치 주장입니다.
+**중요한 이유.** 아키텍처 요네다 원리(architectural Yoneda principle)에 따르면, 두 아키텍처가 요네다-동치인 것은 모든 정규 관찰자의 투영(projection)이 일치할 때뿐입니다([`core.architecture.yoneda`](../operationalisation.md#2-10-core-architecture-yoneda) 참고). 어떤 관찰자의 투영을 변경하거나 정규 관찰자를 검사에서 누락한 채 요네다-동치라고 주장하는 리팩터링은 건전하지 못한 동치 주장입니다.
 
 **해결 방법.** 다섯 명의 정규 관찰자(`observer_full_canonical_roster()`)가 모두 일치하도록 리팩터링을 수정하거나, 주장을 더 약한 구조적 관계로 낮추고 영향을 받는 관찰자에게 알리십시오.
 

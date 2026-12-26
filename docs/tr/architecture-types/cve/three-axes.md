@@ -5,7 +5,7 @@ description: "Yapıcı / Doğrulanabilir / Yürütülebilir: birleşimleri CVE y
 slug: "/tr/docs/architecture-types/cve/three-axes"
 locale: "tr"
 canonicalId: "architecture-types/cve/three-axes"
-canonicalSha256: "1a142ef71235c21f"
+canonicalSha256: "511a058c73c26184"
 ---
 
 # CVE — üç eksen (C / V / E) {#cve-three-axes-c-v-e}
@@ -53,7 +53,7 @@ yordam bulunduğunda **yapıcıdır**.
 | Kip | Anlam | Verum yüzeyi |
 |------|---------|---------------|
 | **Mevcut** | Kurucu gerçekleştirilmiş; tanık hesaplanabilir. | `fn id<T>(x: T) -> T { x }` — çok biçimli birim fonksiyonu bir kurucudur. |
-| **Kısmi** | Kurucu formüle edilmiş; tanık türü var ancak örneği sergilenmemiş. | `type Halts(p: Program);` (kurucusu yok) |
+| **Kısmi** | Kurucu formüle edilmiş; tanık türü var ancak örneği sergilenmemiş. | `type Halts is (Program);` (kurucusu yok) |
 | **Yok** | Kısmi bile olsa kurucu yok; sav salt betimleyicidir. | "Bu problem zordur." |
 
 ### 1.2 Yapıcılık neden önemlidir {#1-2-why-constructiveness-matters}
@@ -68,9 +68,12 @@ ayrımın gerçek sonuçları vardır:
 - Yapıcı olmayan bir kanıt programa tanığın var olduğunu söyler ancak
   onu elde etmenin hiçbir yolunu sunmaz.
 
-Verum'un `verum extract` + program-çıkarım boru hattı yapıcılığa dayanır.
-Yalnızca klasik kanıt içeriğine sahip bir `[T]` Teorem meta-kurama
-çıkarılır ancak çalıştırılabilir koda çıkarılmaz.
+Verum'un `verum extract` + program-çıkarım tasarımı yapıcılığa dayanır
+(`verum extract` şu anda tam işlenmiş kanıt terimi çıkarımı gerçekleştirmek
+yerine `@extract` / `@extract_witness` / `@extract_contract`
+özniteliklerinden hedef başına kaynak iskeletleri — `.vr`, `.ml`, `.lean`,
+`.v` — üretir). Yalnızca klasik kanıt içeriğine sahip bir `[T]` Teorem,
+çalıştırılabilir koda indirgenmek yerine meta-kuramsal kalır.
 
 ### 1.3 Yapıcılık ve kanıt ilgililiği karşılaştırması {#1-3-constructiveness-vs-proof-relevance}
 
@@ -154,7 +157,7 @@ ayrı birkaç anlam taşır. Bunları birbirine karıştırmak, bir yapıtın
 gerçek durumunu maskeleyen belirsiz yargıların tipik bir kaynağıdır.
 CVE-E ekseni bu anlamlardan **birine** dayanır ve onu komşularından
 ayırt etmelidir. Verum'un `ExecutabilitySense` numaralandırması
-(`core/architecture/types.vr::ExecutabilitySense`) her üçünü de sunar;
+(`core.architecture.types.ExecutabilitySense`) her üçünü de sunar;
 sağlamlık sabitleme testi `executability_sense_canonical_unique`
 (`core/architecture/types.vr`) bunlardan tam olarak birinin
 (`StructuralReadiness`) CVE-E'ye dayanak oluşturmasını zorunlu kılar.
@@ -185,7 +188,7 @@ söylem düzlemi çarpışmasının tipik giriş noktasıdır — yapıt yeniden
 konuşlandırılabilir olmadığı halde "yürütülebilir" okuyan bir denetim.
 
 Verum yardımcısı `executability_sense_is_canonical_e` (çekirdek yöntemi
-`ExecutabilitySense::is_canonical_e`'yi yansıtır), üç kurucusu arasından
+`verum_kernel::arch::ExecutabilitySense::is_canonical_e`'yi yansıtır), üç kurucusu arasından
 yalnızca `StructuralReadiness`'in kanonik-E olduğunu doğrular:
 
 | Kurucu              | `is_canonical_e()` |
@@ -227,7 +230,9 @@ onlardır.
 Verum'un [program-çıkarım boru
 hattının](../../verification/program-extraction.md) yan bir özellik
 değil birinci sınıf bir alt sistem olmasının nedeni de budur: çıkarım,
-işlemsel hale getirilmiş *E ekseninin kendisidir*.
+E eksenini işlemsel kılmak üzere tasarlanmıştır (tam işlenmiş kanıt terimi
+alçaltması ayrı kalırken `verum extract` şu anda `@extract` özniteliklerinden
+hedef başına `.vr`, `.ml`, `.lean` ve `.v` kaynak iskeletleri üretir).
 
 ### 3.3 Yürütülebilirlik ve verimlilik karşılaştırması {#3-3-executability-vs-efficiency}
 

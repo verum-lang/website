@@ -4,7 +4,7 @@ title: Ikhtisar Arsitektur
 description: "Arsitektur berlapis kompiler Verum — mengutamakan VBC (bytecode Verum), SMT dengan perutean kapabilitas, dan pembedaan dua makna \"tingkat\" (tier)."
 locale: "id"
 canonicalId: "architecture/overview"
-canonicalSha256: "9b5528b41a43f182"
+canonicalSha256: "51110d0801c3e46c"
 slug: "/id/docs/architecture/overview"
 ---
 
@@ -13,7 +13,7 @@ slug: "/id/docs/architecture/overview"
 Verum adalah kompiler yang **mengutamakan VBC** (*VBC-first*): setiap program diturunkan ke VBC (bytecode Verum), dan VBC dieksekusi melalui **dua tingkat eksekusi produksi** — **juru bahasa VBC Tingkat 0** atau **kode asli LLVM AOT Tingkat 1**. Jalur pendamping **MLIR AOT** mengompilasi kernel `@device(gpu)` secara *ahead-of-time* menjadi biner GPU yang disematkan ke dalam berkas eksekusi akhir. Titik masuk JIT eksperimental (`execute_llvm_jit` dan `run_mlir_jit` di `verum_compiler::pipeline`, di balik gerbang `CompilationMode::Jit` dan `CompilationMode::MlirJit`) tersedia untuk pengembangan interaktif dan muat-ulang panas (*hot-reload*), tetapi JIT bukan tingkat eksekusi produksi.
 
 **"Tingkat" (*tier*) bermakna dua hal yang berbeda dalam basis kode ini, dan mencampuradukkannya adalah kesalahan pembacaan paling umum pada halaman ini.** Tingkat eksekusi adalah Tingkat 0 (juru bahasa VBC) dan Tingkat 1 (kompiler asli LLVM AOT). Tingkat CBGR (referensi generasional berbasis kapabilitas) adalah ketiga jenis referensi — `&T` (diperiksa saat waktu jalan), `&checked T` dan `&unsafe T` (nol beban pemeriksaan dereferensi di bawah AOT) — dan itulah yang dinamai `CbgrTier::Tier0/1/2` di `verum_vbc`.
-Kompiler ini merupakan ruang kerja Rust beranggotakan 42 *crate* yang disusun ke dalam lima lapisan, ditambah Lapisan 1.5 tipis berisi definisi tipe protokol bersama untuk memutus ketergantungan melingkar antara sistem tipe dan backend SMT.
+Kompiler ini merupakan ruang kerja Rust beranggotakan 43 *crate* yang disusun ke dalam lima lapisan, ditambah Lapisan 1.5 tipis berisi definisi tipe protokol bersama untuk memutus ketergantungan melingkar antara sistem tipe dan backend SMT.
 
 ## Jalur bacaan {#reading-paths}
 
@@ -119,6 +119,8 @@ Tabel di atas menyoroti komponen utama. Crate pendukung meliputi:
 - tujuh crate pengikatan LLVM / MLIR di dalam pohon kode pada `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — proyek ini tidak menggunakan `inkwell` maupun `melior`;
+- dua crate pengikatan pemecah SMT internal (`cvc5-sys`, `z3-src`) di balik
+  `verum_smt`;
 - lima crate pelari di bawah `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
@@ -202,7 +204,12 @@ pemverifikasi SMT dan lintasan optimasi lanjutan. Detail fase lengkap:
 - Jalur MLIR GPU AOT (`verum.tensor` → `linalg` → `gpu` → PTX / HSACO /
   SPIR-V / Metal) yang dipicu oleh `@device(gpu)`.
 - Arsip VBC pembawa-bukti dengan pemutaran ulang substitusi ganda `verum-native/1` +
-  NbE (`verum_proof`) serta ekspor ke Coq / Lean / Isabelle / Agda.
+  NbE (`verum_proof`). `verum export` mendukung `typed-ir` dan `owl2-fs` serta
+  menolak ekspor teorema pembantu-bukti eksternal secara fail-closed (kode
+  keluar `106`), sementara `verum audit --kernel-soundness` dan
+  `--external-prover-replay` mengekspor katalog skema kesahihan-kernel
+  38-aturan abstrak untuk Lean, Coq, Isabelle (fragmen struktural), dan Agda
+  (inventaris).
 - Pembangkitan autodiff (VJP) untuk fungsi `@differentiable`.
 - Tipe koinduktif dengan analisis produktivitas.
 
@@ -310,8 +317,9 @@ tanda tangan fungsi:
 - **Sistem Konteks (injeksi ketergantungan waktu jalan)** — dideklarasikan dengan
   `context`, dipasang dengan `provide`, dan diminta melalui
   `using [Logger, Database, ...]`. Konteks pustaka standar di
-  `core/context/standard.vr` (`Logger`, `Database`, `Clock`, `Metrics`,
-  `RateLimiter`) maupun konteks buatan pengguna tidak pernah bersifat ambien; titik pemanggilan
+  `core/context/standard.vr` (`Logger`, `Database`, `Auth`, `Config`,
+  `Cache`, `Metrics`, `Tracer`, `Clock`, `FileSystem`, ditambah `Random` yang
+  diekspor ulang dari `core/context/random.vr`) maupun konteks buatan pengguna tidak pernah bersifat ambien; titik pemanggilan
   melihat setiap ketergantungan waktu jalan yang dibutuhkan pada tanda tangannya.
 - **Properti Komputasional (pelacakan efek samping waktu kompilasi)** —
   `Pure`, `IO`, `Async`, `Fallible`, dan `Mutates` dilacak pada
@@ -461,5 +469,5 @@ per crate.
   — strategi sidik jari dan singgahan.
 - **[Lingkungan eksekusi (θ+)](/id/docs/architecture/execution-environment)**
   — memori terpadu per-tugas / kapabilitas / pemulihan / konkurensi.
-- **[Peta crate](/id/docs/architecture/crate-map)** — seluruh 42 *crate* ruang kerja
+- **[Peta crate](/id/docs/architecture/crate-map)** — seluruh 43 *crate* ruang kerja
   beserta berkas utama dan urutan bangun.

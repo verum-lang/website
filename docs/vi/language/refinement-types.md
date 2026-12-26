@@ -4,7 +4,7 @@ title: "Kiểu tinh chỉnh"
 description: "Tài liệu Verum: Kiểu tinh chỉnh."
 locale: "vi"
 canonicalId: "language/refinement-types"
-canonicalSha256: "4ce93c7b70ae1474"
+canonicalSha256: "581995b2836653a9"
 slug: "/vi/docs/language/refinement-types"
 ---
 
@@ -39,6 +39,7 @@ Ngôn ngữ vị từ được giữ nhỏ gọn và khả quyết một cách c
 - **Phép nối logic**: `&&`, `||`, `!`.
 - **Số học**: `+`, `-`, `*`, `/`, `%` (phần phi tuyến được định tuyến tới backend có nhân phi tuyến mạnh hơn).
 - **Thao tác bit**: `&`, `|`, `^`, `<<`, `>>`.
+
 :::info{title="Tên nào gắn với giá trị, và điều gì xảy ra khi gõ nhầm"}
 Dạng của vị từ quyết định những tên nào gắn với giá trị:
 
@@ -161,17 +162,21 @@ type Octet        is Int   { 0 <= self && self <= 255 };
 ### Tập hợp tinh chỉnh độ dài {#length-refined-collections}
 
 ```verum
-type NonEmpty<T>          is List<T> { self.len() > 0 };
-type AtLeast<T, const N: Int>  is List<T> { self.len() >= N };
-type ExactLen<T, const N: Int> is List<T> { self.len() == N };
+type NonEmpty<T>              is List<T> { self.len() > 0 };
+type AtLeast<T, N: meta Int>  is List<T> { self.len() >= N };
+type ExactLen<T, N: meta Int> is List<T> { self.len() == N };
 ```
 
 ### Tính có thứ tự / cấu trúc {#sortedness-structure}
 
 ```verum
-type Sorted<T: Ord>       is List<T> { self.is_sorted() };
-type Unique<T: Eq + Hash> is List<T> { self.is_unique() };
-type Palindrome           is Text   { self == self.reversed() };
+type Sorted<T: Ord> is List<T> { self.is_sorted() };
+type Unique<T: Eq>  is List<T> {
+    forall i in 0..self.len().
+        forall j in (i + 1)..self.len().
+            self[i] != self[j]
+};
+type Palindrome     is Text    { self == self.reverse() };
 ```
 
 ### Hình dạng văn bản {#textual-shape}
@@ -306,11 +311,11 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
     forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
 }
 
-type Sorted<T: Ord> is List<T> { is_sorted(self) };
+type Sorted<T: Ord> is List<T> { is_sorted(&self) };
 
 @verify(formal)
 fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     let mut out = xs.clone();
     let pos = out.partition_point(|y| *y < x);
@@ -324,7 +329,7 @@ trình bày trọn vẹn ví dụ này kèm các bất biến vòng lặp và ph
 
 ## Quan hệ với nhân tin cậy {#relation-to-the-trusted-kernel}
 
-Các kiểu tinh chỉnh đi tới nhân chứng minh dưới dạng hàm tạo `Refine { base, binder, predicate }` trong `verum_kernel.CoreTerm`. Quy tắc của nhân là:
+Các kiểu tinh chỉnh đi tới nhân chứng minh dưới dạng hàm tạo `Refine { base, binder, predicate }` trong `verum_kernel::CoreTerm`. Quy tắc của nhân là:
 
 > `base` thuộc về một `Universe(u)` nào đó; `predicate` có kiểu đúng dưới ngữ cảnh mở rộng ctx ∪ `binder : base`; kiểu tinh chỉnh cũng sống trong `Universe(u)`.
 

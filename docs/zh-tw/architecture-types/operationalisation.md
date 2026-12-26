@@ -5,7 +5,7 @@ description: "ATS-V 方法論概念如何在 Verum 端以 `public fn` 公開：�
 slug: "/zh-tw/docs/architecture-types/operationalisation"
 locale: "zh-tw"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # 操作化 — 純資料輔助函式與健全性釘選 {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -94,7 +94,7 @@ cog 針對這些函式證明屬性；而跨端釘選測試則會比對兩端是�
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | 穩定的稽核標籤。 |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | 時間順序偏序；對於不可比較的成對時間點回傳 `false`。 |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | 若且唯若 `d.chosen` 為 `Some(_)` 時為真。 |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | 若且唯若 `d.chosen` 為 `Maybe.Some(_)` 時為真。 |
 | `observer_tag(o)`                  | `Observer → Text`                | 穩定的稽核標籤。 |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | 標準 5 觀察者名冊（`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`）。 |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | 穩定的稽核標籤。 |
@@ -151,6 +151,8 @@ cog 針對這些函式證明屬性；而跨端釘選測試則會比對兩端是�
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | 穩定的稽核標籤。 |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | `@arch_module(...)` 的 13 個釘選基礎欄位名稱。 |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | 釘選：基礎欄位名冊大小恰好為 13。 |
+
+`core.architecture.parse.ArchParseError` 公開了 5 個標準 Verum 錯誤變體（`UnknownField`、`InvalidValue`、`MissingRequired`、`UnknownVariant`、`NotAnArchModuleAttribute`），並實作了 `Display`、`Debug`、`PartialEq` 與 `Eq`（而 `verum_kernel::arch_parse::ArchParseError` 則額外加入第 6 個僅供核心使用的 `DuplicateDeclaration` 變體，用於重複的宣告或欄位）。
 
 除了 13 個釘選的基礎欄位名稱（`exposes`、`requires`、`preserves`、
 `consumes`、`at_tier`、`foundation`、`stratum`、`lifecycle`、
@@ -269,7 +271,7 @@ Verum 端輔助函式鏡像 `verum_kernel::arch::*` 中的 Rust 端運算。
   有限情況分析。
 - `tier_compatible_with` 本質上是相同的形式，搭配有界的內部
   `tier_list_contains` 走訪。
-- `cve_closure_degree` 計算三欄位記錄上的 `Some` 判別子數量。
+- `cve_closure_degree` 計算三欄位記錄上的 `Maybe.Some` 判別子數量。
 - `time_point_precedes` 針對成對值進行比對 — 分支未來
   明確視為不可比較。
 
@@ -394,5 +396,5 @@ module my_app.corpus_root;
 `core.architecture.types.Tier` 與 `verum_kernel::arch::Tier` 兩者皆將
 僅進行型別檢查的執行層級命名為 `Check`（而非 `TierCheck`）。
 核心剖析器 `verum_kernel::arch_parse::parse_tier` 在 `@arch_module(at_tier: Tier.Check)`
-中接受 `Tier.Check`，並會以 `UnknownVariant { kind: "Tier", value: "TierCheck" }`
+中接受 `Tier.Check`，並會以 `ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }`
 拒絕 `Tier.TierCheck`。跨端對齊測試 `pin_tier_variants_aligned` 強制要求兩端皆保留識別字 `Check`。

@@ -4,7 +4,7 @@ title: "Danh mục thuộc tính"
 description: "Tài liệu tham chiếu đầy đủ về các thuộc tính khai báo trong Verum, đối tượng hợp lệ, tham số và quy tắc kiểm tra tính hợp lệ."
 locale: "vi"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "efe69f5688c50c6b"
+canonicalSha256: "e58a84b043a12e3a"
 slug: "/vi/docs/reference/attribute-registry"
 ---
 
@@ -61,7 +61,7 @@ Một dẫn xuất không được hỗ trợ trong dự án sẽ tạo ra mã `
 | `@repr(transparent)` | kiểu (một trường) | bố cục giống hệt với trường bên trong |
 | `@repr(align(N))` | kiểu | ép căn chỉnh bộ nhớ về `N` byte |
 | `@repr(packed)` | kiểu | không có byte đệm giữa các trường |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | kiểu tổng | chọn độ rộng của bộ phân biệt (discriminant) |
+| `@repr(UInt8)`, `@repr(UInt16)`, `@repr(UInt32)`, `@repr(UInt64)` | kiểu tổng | chọn độ rộng của bộ phân biệt (discriminant) (các kiểu có dấu `Int8`..`Int64`, `Byte`, `USize`/`ISize`, và các bí danh chữ thường như `u8`..`u64` cũng được chấp nhận) |
 | `@align(N)` | kiểu, trường | ép căn chỉnh bộ nhớ về `N` byte |
 | `@packed` | kiểu | loại bỏ byte đệm giữa các trường (xung đột với `@bitfield`) |
 | `@bitfield` | kiểu | khai báo một vùng chứa trường bit đóng gói (xung đột với `@repr` và `@packed`) |
@@ -94,7 +94,6 @@ Tập hợp đầy đủ được ngữ pháp chấp nhận:
 | `@verify(coherent_runtime)` | fn, type | ω · 2 + 4 | tính mạch lạc vận hành lai — chứng chỉ α + bộ giám sát ε tại runtime; giới hạn theo vết thực thi; CI ≤ 5 min |
 | `@verify(coherent)` | fn, type | ω · 2 + 5 | tính mạch lạc vận hành nghiêm ngặt — kiểm tra hai chiều α/ε; hàm mũ đơn; CI ≤ 30 min. Dùng cho mã an toàn tối quan trọng đòi hỏi tính mạch lạc vận hành đầy đủ |
 | `@verify(synthesize)` | fn, type | ≤ ω · 3 + 1 | chế độ tổng hợp — sinh ra một hạng tử thỏa mãn đặc tả thay vì kiểm tra nó; bộ định tuyến năng lực điều phối tới bộ chuyển đổi có khả năng tổng hợp (dựa trên SyGuS) |
-| `@verify(assume)` | fn, type | — | lối thoát — tin tưởng lập trình viên; **không thực hiện kiểm chứng nào**. Ngoài thang bậc; được theo dõi kiểm toán qua `verum audit --assumptions` |
 | `@framework(name, "citation")` | axiom, theorem, lemma | — | đánh dấu một phát biểu là tiên đề tin cậy mượn từ một khuôn khổ bên ngoài. Được hiển thị bởi `verum audit --framework-axioms`. |
 | `@framework_translate(src, dst, "citation")` | axiom, theorem, lemma | — | trích dẫn cầu nối dịch thuật giữa các khuôn khổ. |
 
@@ -106,7 +105,7 @@ Nhiều chiến lược có thể được nối chuỗi (`@verify([proof, stati
 |-----------|---------|-----------|
 | `@trusted` | fn | đánh dấu hàm là đã được kiểm chứng an toàn bất chấp các thao tác unsafe (được theo dõi kiểm toán) |
 | `@unsafe_fn` | fn | đánh dấu hàm yêu cầu ngữ cảnh unsafe |
-| `@must_use` / `@must_use("msg")` | fn, type, param | cảnh báo nếu giá trị trả về không được sử dụng |
+| `@must_use` / `@must_use("msg")` | fn, type | cảnh báo nếu giá trị trả về không được sử dụng |
 | `@must_consume` | type | bí danh cho `type linear` — giá trị phải được tiêu thụ đúng một lần |
 | `@must_handle` | type | kiểu lỗi/kết quả mà bên gọi bắt buộc phải xử lý |
 | `@noescape` | param | giới hạn lượt mượn của một tham số được quản lý trong phạm vi lời gọi đồng bộ |
@@ -180,7 +179,7 @@ public fn double(n: Int) -> Int { n + n }
 // Witness-only extraction (Coq).
 @extract_witness(coq)
 public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n })
+    ensures result * result <= n
 { ... }
 
 // Contract-preserving extraction across an FFI boundary.
@@ -222,8 +221,8 @@ Các giá trị mặc định toàn dự án và ghi đè theo từng mô-đun n
 | `@no_mangle` | fn, static | giữ nguyên tên ký hiệu để liên kết |
 | `@link_name("name")` | fn | ghi đè tên ký hiệu cho trình liên kết |
 | `@link_section("name")` | fn | đặt ký hiệu vào một phân đoạn ELF / Mach-O / PE được đặt tên |
-| `@ownership(transfer_to = "caller" \| "callee")` | ffi item | chuyển giao quyền sở hữu tại ranh giới |
-| `@ownership(borrow = [...])` | ffi item | các tham số được mượn, không bị chuyển giao |
+| `@ownership(transfer_to = "ptr")` / `@ownership(transfer_from = "ptr")` | ffi item | chuyển giao quyền sở hữu tại ranh giới |
+| `@ownership(borrow)` / `@ownership(shared)` | ffi item | quyền sở hữu được mượn hoặc dùng chung xuyên ranh giới |
 | `@console` | `fn main` | Windows PE `/SUBSYSTEM:CONSOLE` (mặc định; bị bỏ qua trên hệ điều hành không phải Windows) |
 | `@gui` | `fn main` | Windows PE `/SUBSYSTEM:WINDOWS` (không có cửa sổ console; bị bỏ qua trên hệ điều hành không phải Windows) |
 
@@ -252,8 +251,8 @@ Các giá trị mặc định toàn dự án và ghi đè theo từng mô-đun n
 | `@inline(always)` | fn | ép buộc nội tuyến tại mọi vị trí gọi |
 | `@inline(never)` | fn | cấm nội tuyến (dùng cho các nhánh lỗi hiếm gặp) |
 | `@inline(release)` | fn | chỉ nội tuyến trong bản dựng phát hành (release); được xử lý như `suggest` trong bản dựng gỡ lỗi (debug) |
-| `@hot` | fn, match arm | đánh dấu là nhánh nóng; ưu tiên tối ưu hóa / bố cục (xung đột với `@cold`) |
-| `@cold` | fn, match arm | đánh dấu là nhánh lạnh; hạ ưu tiên (xung đột với `@hot` và `@inline`) |
+| `@hot` | fn | đánh dấu là nhánh nóng; ưu tiên tối ưu hóa / bố cục (xung đột với `@cold`) |
+| `@cold` | fn | đánh dấu là nhánh lạnh; hạ ưu tiên (xung đột với `@hot` và `@inline`) |
 | `@likely` | expr, match arm | gợi ý dự đoán rẽ nhánh — nhánh có khả năng cao được chọn (xung đột với `@unlikely`) |
 | `@unlikely` | expr, match arm | gợi ý dự đoán rẽ nhánh — nhánh ít có khả năng được chọn (xung đột với `@likely`) |
 
@@ -274,7 +273,7 @@ Các giá trị mặc định toàn dự án và ghi đè theo từng mô-đun n
 | `@parallel` | loop | đánh dấu để thực thi vòng lặp song song |
 | `@reduce(op)` | loop | khai báo một toán tử rút gọn (`add`, `multiply`, `min`, `max`, `bitand`, `bitor`, `bitxor`, `and`, `or`, hoặc các ký hiệu toán tử tương ứng) |
 | `@prefetch(access = read \| write, locality = N)` | stmt, expr | gợi ý nạp trước vào bộ nhớ đệm (cache); `locality` từ 0–3 (0 = luồng tuần tự; 3 = tính cục bộ theo thời gian cao) |
-| `@assume(expr)` | stmt, expr, fn | cung cấp một vị từ giả định để tối ưu hóa |
+| `@assume(expr)` | stmt, expr | cung cấp một vị từ giả định để tối ưu hóa |
 | `@access_pattern(sequential \| random \| streaming)` | field, expr | khai báo mẫu truy cập để tối ưu hóa bố cục / nạp trước |
 
 ### Sinh mã {#code-generation}
@@ -327,7 +326,7 @@ Các giá trị mặc định toàn dự án và ghi đè theo từng mô-đun n
 | Thuộc tính | Đối tượng | Ngữ nghĩa |
 |-----------|---------|-----------|
 | `@test` | fn (không đối số) | đăng ký làm kiểm thử đơn vị; đạt khi và chỉ khi hàm trả về mà không panic |
-| `@property` | fn (tham số có kiểu) | kiểm thử theo thuộc tính — bộ khung kiểm thử cấp đầu vào ngẫu nhiên (mặc định 100) và thu gọn (shrink) khi thất bại. Xem **[Công cụ → Kiểm thử theo thuộc tính](/vi/docs/tooling/property-testing)**. |
+| `@property` | fn (tham số có kiểu) | kiểm thử theo thuộc tính — bộ khung kiểm thử cấp đầu vào ngẫu nhiên (mặc định 256) và thu gọn (shrink) khi thất bại. Xem **[Công cụ → Kiểm thử theo thuộc tính](/vi/docs/tooling/property-testing)**. |
 | `@property(runs = N)` | fn | ghi đè số lần lặp cho mỗi thuộc tính (số nguyên dương). |
 | `@property(seed = 0x…)` | fn | ghim một hạt giống (seed) tất định duy nhất cho CI hoặc để tái hiện lỗi. |
 | `@test_case(args…)` | fn (tham số theo vị trí) | tham số hóa một bài kiểm thử. Lặp lại thuộc tính này sẽ mở rộng thành các ca kiểm thử riêng biệt chấp nhận các hằng `Int`, `Bool`, `Text`, và `Float`. |
@@ -351,7 +350,7 @@ Các giá trị mặc định toàn dự án và ghi đè theo từng mô-đun n
 | Thuộc tính | Đối tượng | Ngữ nghĩa |
 |-----------|---------|-----------|
 | `@unused` | param, field, item | tắt cảnh báo không sử dụng |
-| `@must_use` | fn, type, param | cảnh báo nếu kết quả bị bỏ qua |
+| `@must_use` | fn, type | cảnh báo nếu kết quả bị bỏ qua |
 | `@validate(min_length = N, max_length = N, min = X, max = Y)` | type, field | các ràng buộc kiểm tra hợp lệ |
 | `@range(min = X, max = Y)` | field | ràng buộc khoảng giá trị số |
 | `@length(min = N, max = N, exact = N)` | field | ràng buộc độ dài văn bản hoặc tập hợp |
@@ -389,7 +388,7 @@ Các giá trị mặc định toàn dự án và ghi đè theo từng mô-đun n
 
 | Thuộc tính | Đối tượng | Ngữ nghĩa |
 |-----------|---------|-----------|
-| `@std` / `@std(Group)` | fn, type | tự động cung cấp ngữ cảnh chuẩn |
+| `@std` / `@std(Group)` | fn | tự động cung cấp ngữ cảnh chuẩn |
 | `@specialize` / `@specialize(negative = ..., rank = N)` | impl | chuyên biệt hóa triển khai giao thức |
 | `@marker` | protocol | đánh dấu giao thức là giao thức đánh dấu (không có phương thức) |
 | `@auto` | protocol | tự động triển khai giao thức cho các kiểu đủ điều kiện |

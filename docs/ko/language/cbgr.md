@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum 문서: CBGR."
 locale: "ko"
 canonicalId: "language/cbgr"
-canonicalSha256: "4045b81ce4a3b72c"
+canonicalSha256: "ddaa91b5cbf15823"
 slug: "/ko/docs/language/cbgr"
 ---
 
@@ -52,24 +52,21 @@ references)를 위해 런타임은 총 32바이트인 `FatRef<T>`를 사용합�
 
 ## 헤더의 구조 {#what-a-header-looks-like}
 
-**`AllocationHeader` — 32바이트, 캐시 라인(32바이트) 정렬, 객체 페이로드 바로 앞에 배치:**
+**`AllocationHeader` — 32바이트, `@repr(C, align(32))`, 객체 페이로드 바로 앞에 배치(`core/mem/header.vr`):**
 
-| 오프셋 | 크기 | 필드 | 용도 |
-|-------:|-----:|---|---|
-| 0 | `u32` | `size` | 페이로드 크기(바이트) |
-| 4 | `u32` | `align` | 페이로드 정렬 |
-| 8 | `u32` | `generation` | 해제/철회 시 증가 |
-| 12 | `u16` | `epoch` | 스코프 에포크 |
-| 14 | `u16` | `capabilities` | 권한 비트 |
-| 16 | `u32` | `type_id` | 런타임 타입 식별자 |
-| 20 | `u32` | `flags` | 마크/핀/동결 비트 |
-| 24 | `u64` | `reserved` | 향후 사용을 위해 예약됨 |
+| 오프셋 | 타입 | 필드 | 용도 |
+|-------:|------|------|------|
+| 0 | `UInt32` | `size` | 페이로드 크기(바이트, 헤더 제외) |
+| 4 | `UInt16` | `alignment` | 요청된 사용자 정렬(≤ 4096 검증됨) |
+| 6 | `UInt16` | `base_offset` | 헤더 주소 − malloc 기저(전방 정렬 여유분) |
+| 8 | `UInt32` | `generation` | 현재 세대 카운터(원자적; 해제/철회 시 증가) |
+| 12 | `UInt32` | `epoch_and_caps` | 패킹된 원자적 워드: `UInt16` epoch(오프셋 12, 하위 16비트) + `UInt16` capabilities(오프셋 14, 상위 16비트) |
+| 16 | `UInt32` | `type_id` | 런타임 타입 식별자 |
+| 20 | `UInt32` | `flags` | 할당 상태 플래그 |
+| 24 | `UInt32` | `ref_count` | 원자적 참조 카운트(1에서 시작) |
+| 28 | `UInt32` | `total` | 전체 malloc 범위(전방 여유분 + 32바이트 헤더 + 사용자 크기) |
 
-`generation`(u32)과 `epoch`(u16)은 빠른 경로(fast path)에서 단일 64비트 원자적
-로드로 읽을 수 있도록 배치됩니다. 객체를 해제하면 해당 워드를 `Release`로
-증가시키고, 모든 판독기는 비교 전에 `Acquire` 로드를 수행합니다. 정확한 비트
-레이아웃은 **[아키텍처 → CBGR 내부 구조](/ko/docs/architecture/cbgr-internals#allocationheader)**를
-참고하십시오.
+`generation`(오프셋 8의 `UInt32`)과 `epoch_and_caps`(오프셋 12의 `UInt32`)는 8바이트 경계에 인접해 있어 핫 경로에서 단일 64비트 `Acquire` 원자적 로드로 읽을 수 있으며, 객체를 해제하거나 철회할 때는 `Release`/`AcqRel` 순서로 갱신합니다. 정확한 비트 레이아웃은 **[아키텍처 → CBGR 내부 구조](/ko/docs/architecture/cbgr-internals#allocationheader)**를 참고하십시오.
 
 ## 검사 과정 {#the-check}
 
@@ -83,11 +80,7 @@ fn deref(r: ThinRef<T>) -> &T {
 }
 ```
 
-세 번의 로드, 한 번의 비교, 한 번의 조건 분기입니다. `production_targets` 벤치마크
-(x86_64, 릴리스 빌드)에서 이는 **1.2–1.7 ns**로 측정되며, 프로젝트의
-[`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)(Three-Tier
-Reference Model)에 명시된 ≤ 15 ns 설계 목표를 훨씬 밑돕니다. 메커니즘 자체는
-[아키텍처 → CBGR 내부 구조](../architecture/cbgr-internals.md)에 설명되어 있습니다.
+세 번의 로드, 한 번의 비교, 한 번의 조건 분기로 구성되어, Tier 0 검증을 Verum의 `< 15 ns` 설계 예산(3티어 참조 모델) 내로 충분히 유지합니다. 메커니즘 자체는 [아키텍처 → CBGR 내부 구조](/ko/docs/architecture/cbgr-internals)에 설명되어 있습니다.
 
 Tier 1 네이티브 AOT에서 런타임 검증(`verum_cbgr_validate_ref`,
 `verum_cbgr_check`, `verum_cbgr_check_write`, `verum_cbgr_check_fat`)과
@@ -143,7 +136,7 @@ Verum은 둘 다 사용합니다.
 참조에서 `Write`가 지워지고, `Database.write(...)` 호출은 AND 한 번과 분기 한
 번(~1 ns)으로 이루어진 권한 검사에 실패합니다.
 
-컴파일 타임에도 방향이 검사되며, 양방향 모두 대조군으로 검증되었습니다:
+컴파일 타임에는 권한 서브타이핑(capability subtyping)이 한 방향으로만 단조 감쇠를 강제합니다:
 
     [Read]가 필요한 곳에 [ReadWrite] 값 전달     허용됨
     [ReadWrite]가 필요한 곳에 [Read] 값 전달     error<E411>
@@ -167,7 +160,7 @@ Tier 0 디스패치, Tier 1 로어링 단계에서 명시적으로 거부됩니�
 
 ## 검사가 생략되는 경우 {#when-the-check-is-elided}
 
-컴파일러는 `&T`에 대해 전체 CBGR 검사(1.2–1.7 ns)를 방출합니다. `&checked T`에
+컴파일러는 `&T`에 대해 전체 CBGR 검사(`< 15 ns` 목표)를 방출합니다. `&checked T`에
 대해서는 **아무것도** 방출하지 않습니다 — 이스케이프 분석(`verum_cbgr`의 11가지
 컴파일 타임 분석 중 하나)이 검사가 불필요함을 증명했기 때문입니다. 증명은 컴파일
 산출물에 기록되며, 어떤 참조가 승격되었는지 다음과 같이 확인할 수 있습니다:
@@ -191,7 +184,7 @@ VBC 인터프리터에서는 CBGR 검사가 소프트웨어로 실행됩니다. 
 
 ## 성능 수치 {#performance-numbers}
 
-Apple M3 Max, LTO 포함 릴리스 빌드에서 측정된 수치입니다:
+최신 64비트 하드웨어에서의 대표적인 비용 프로파일(LTO 포함 릴리스 빌드):
 
 | 연산 | 사이클 | 나노초 |
 |---|---|---|
@@ -207,7 +200,7 @@ Apple M3 Max, LTO 포함 릴리스 빌드에서 측정된 수치입니다:
 ## 멘탈 모델 {#mental-model}
 
 CBGR을 **모든 참조 역참조에 작은 상수 배수 오버헤드를 지불하는 대신, 전체 한
-부류의 CVE를 완전히 제거하는 거래**로 생각하십시오. 1.2–1.7 ns 수준에서는
+부류의 CVE를 완전히 제거하는 거래**로 생각하십시오. 검사당 수 나노초 수준에서는
 대부분의 코드에서 눈에 띄지 않습니다. 핫 루프에서는 이스케이프 분석이 검사를
 생략합니다. 생략할 수 없는 코드에서는 `&checked T`를 원한다고 명시하고, 어떤
 부분을 리팩토링해야 하는지 컴파일러가 알려주도록 할 수 있습니다.

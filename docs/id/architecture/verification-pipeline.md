@@ -4,7 +4,7 @@ title: Alur Verifikasi
 description: "Subsistem verifikasi SMT — VCGen, perutean, portofolio, ekstraksi bukti dan batas pemutaran ulang, caching, serta API pemeriksaan kernel tepercaya."
 locale: "id"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "35c91fec62bf29fd"
+canonicalSha256: "4d1275285d1ade5a"
 slug: "/id/docs/architecture/verification-pipeline"
 ---
 
@@ -45,11 +45,11 @@ itu sendiri — pekerjaan solver, bukan fase alur publik.
 | **5.4** | Eksekutor                                 | sinkron / portofolio / validasi-silang, batas waktu per kewajiban                            |
 | **5.5** | Ekstraksi bukti & batas pemutaran ulang   | ekstraksi log solver diagnostik; kernel menolak jejak SMT opaq (`UnsupportedSmtCertificate`) |
 | **5.6** | Caching                                   | sidik jari SMT-LIB → hasil, `target/smt-cache/`                                              |
-| **5.7** | Eliminasi batas & petunjuk CBGR           | memberi tahu Fase 6 tentang akses larik dan tingkat referensi yang terbukti aman             |
+| **5.7** | Eliminasi batas & petunjuk CBGR           | memberi tahu codegen VBC Fase 5 dan monomorfisasi Fase 6 tentang akses larik dan tingkat referensi yang terbukti aman |
 
 ```mermaid
 flowchart TD
-    IN[["HIR Terverifikasi<br/>(dari Fase 4)"]]
+    IN[["TypedAST<br/>(dari Fase 4)"]]
     S1["5.1 · Pengumpulan kewajiban<br/><i>penyempurnaan, ensures/requires,<br/>invarian perulangan, petunjuk CBGR</i>"]
     S2["5.2 · Pengodean SMT<br/><i>expr_to_smtlib + definisi terefleksi</i>"]
     S3["5.3 · Perute kapabilitas<br/><i>klasifikasi teori →<br/>adaptor / portofolio</i>"]
@@ -57,14 +57,14 @@ flowchart TD
     S5["5.5 · Ekstraksi bukti & batas pemutaran ulang<br/><i>ekstraksi log solver · batas kernel eksplisit</i>"]
     S6["5.6 · Caching<br/><i>sidik jari SMT-LIB → hasil</i>"]
     S7["5.7 · Eliminasi batas & petunjuk CBGR<br/><i>akses larik aman · tingkat</i>"]
-    OUT[["HIR Teranotasi + bukti verifikasi"]]
+    OUT[["TypedAST Teranotasi + bukti verifikasi"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
 
 ## 5.1 — Pengumpulan kewajiban {#5-1-obligation-collection}
 
-Menelusuri HIR bertipe dan memancarkan satu `VerificationObligation` per klaim
+Menelusuri `TypedAST` (dan MIR jalur-verifikasi bila diturunkan) dan memancarkan satu `VerificationObligation` per klaim
 logis yang harus berlaku:
 
 Setiap `VerificationObligation` membawa pengenal, jenis, pengikatan dalam

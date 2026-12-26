@@ -4,7 +4,7 @@ title: 語法
 description: Verum 的完整詞法與語法表層結構。
 locale: "zh-tw"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/zh-tw/docs/language/syntax"
 ---
 
@@ -64,9 +64,9 @@ let   fn   is
 | **契約**           | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some`    |
 | **證明**           | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **型別**           | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **數值字面**       | `true`, `false`, `null`                                              |
+| **數值字面**       | `true`, `false`                                                      |
 
-完整列舉屬於規範性質，載於**[關鍵字](/zh-tw/docs/reference/keywords)**。
+Verum 沒有 `null` 關鍵字或字面值；缺席狀態以 `Maybe.None` 表示。完整列舉屬於規範性質，載於**[關鍵字](/zh-tw/docs/reference/keywords)**。
 
 ### 識別碼 {#identifiers}
 
@@ -176,11 +176,12 @@ format("escaped {{ and }}")        // ≡  f"escaped {{ and }}"
 `f"{31415.9:e}"` 會印出 `31415.9`，而非 `3.14159e4`——該格式規格會被剖析後直接丟棄，而非遭到拒絕，因此要求科學記號的程式會收到普通的十進位輸出且無任何診斷訊息。`LowerExp` 與 `UpperExp` 協定已存在於 `core/text/format.vr`，但格式規格降階尚未分派至它們。
 :::
 
-原始多行字串（`"""..."""`）不會處理跳脫序列也不會進行內插；主體內部的字面 `"""` 可透過重複為 `""""` 來跳脫：
+原始多行字串（`"""..."""`）不會處理跳脫序列也不會進行內插。內嵌的 `"` 與 `""` 無需跳脫；三個以上連續的 `"` 會結束該字面值，而超出結尾 `"""` 的多餘引號則保留為字面結尾引號：
 
 ```verum
-let r1 = """content with " inside""";        // 單個雙引號無需跳脫
-let r2 = """""value""""";                    // 字面 """ 重複寫為 """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value"（4 個結尾引號 -> 1 個字面 " + """）
+let r3 = """""double-quoted""""";            // ""double-quoted""（5 個結尾引號 -> 2 個字面 "" + """）
 ```
 
 若需要支援內插的多行字串，請使用 `f"""..."""`（支援 `{expr}` 內插與原始字面區段）或帶標籤的多行字面值，例如 `sql#"""..."""`（支援 `${expr}` 內插）。
@@ -193,7 +194,7 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-標籤字面值會依據標籤的語法進行**編譯期驗證**，並產生具型別的值（`JsonValue`、`SqlQuery`、`Regex`、`Url`、`DateTime`、`IpAddress`…）。完整登錄表請參閱**[標籤字面值](/zh-tw/docs/language/tagged-literals)**。
+標籤字面值攜帶領域標籤，賦予名義型別（`Json`、`SqlQuery`、`Regex`、`Uri`、`DateTime`、`IpAddr`、`ShellCommand` …）而非普通的 `Text`。在預設的 CLI 管線中，`json#` 與 `sh#` 會進行剖析期結構檢查，且 `sh#` 會直接降階為 `ShellCommand`；透過 `LiteralRegistry` 進行的完整編譯期內容剖析則執行於 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）。完整登錄表與目前的驗證邊界請參閱**[標籤字面值](/zh-tw/docs/language/tagged-literals)**。
 
 ### 字元字面值 {#character-literals}
 

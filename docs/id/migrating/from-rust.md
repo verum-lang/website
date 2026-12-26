@@ -4,7 +4,7 @@ title: Dari Rust
 description: "Pemetaan konsep demi konsep bagi pengembang Rust yang beralih ke Verum."
 locale: "id"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "75031d76dd7f4d02"
+canonicalSha256: "1b25d7d1f3b6bee8"
 slug: "/id/docs/migrating/from-rust"
 ---
 
@@ -51,7 +51,7 @@ di bawah ini membantu Anda menulis kode dengan cepat; detail-detail halusnya dit
 | `async fn f() -> T` | `async fn f() -> T` (sama) |
 | `.await` | `.await` (sama) |
 | `use std::collections::*;` | `mount core.collections.*;` |
-| `mod foo;` | `module foo;` |
+| `mod foo;` | `module foo;` (submodul; `module a.b;` bertitik mendeklarasikan jalur modul berkas saat ini) |
 | `pub`, `pub(crate)`, `pub(super)` | `public` (`pub` adalah sinonim yang diterima), `public(cog)`, `public(super)` |
 | (tidak ada padanan) | `public(in path)` — membatasi ke subpohon bernama |
 | (tidak ada padanan) | `protected` — dibatasi pada modul pendefinisi oleh pemeriksa akses |
@@ -85,7 +85,7 @@ jalan keluar bagi kasus yang tidak dapat diekspresikan CBGR. Gunakan `&checked T
 Anda ingin kompilator menolak kode yang membutuhkan pemeriksaan waktu-jalan.
 
 **Tiga tingkat referensi.** `&T` diperiksa oleh CBGR (anggaran desain < 15 ns,
-biasanya 1–2 ns per dereferensi — satu perbandingan generasi+epoch
+biasanya beberapa nanodetik satu digit per dereferensi — satu perbandingan generasi+epoch
 lokal pada cacheline). Analisis pelolosan (escape analysis) mempromosikan sebagian besar `&T` menjadi `&checked T` (tanpa biaya)
 pada waktu kompilasi. Gunakan `&checked T` **secara eksplisit** ketika Anda ingin
 kompilator menolak kode yang seharusnya memaksa pemeriksaan waktu-jalan.
@@ -149,10 +149,13 @@ type Ord is protocol extends Eq {
 ```
 
 **Koherensi**: "aturan yatim" (orphan rule) yang sama seperti Rust — setidaknya salah satu dari
-protokol atau tipenya harus dimiliki oleh cog yang menyediakan impl tersebut. Satu
-perbedaan yang perlu diketahui sebelum memporting: Verum *memberi peringatan* atas pelanggaran di mana
-rustc memberi galat, sehingga impl yatim yang ditolak `cargo` akan terkompilasi di sini.
-Perlakukan peringatan tersebut sebagai galat yang harus Anda selesaikan.
+protokol atau tipenya harus dimiliki oleh cog yang menyediakan impl tersebut.
+Implementasi yang tumpang tindih tanpa `@specialize` adalah galat keras
+(`error<E405>`) di bawah koherensi `strict` bawaan, sedangkan implementasi
+yatim yang tidak tumpang tindih saat ini memancarkan peringatan `[coherence]`
+alih-alih menggagalkan kompilasi. Perlakukan peringatan tersebut sebagai galat
+yang harus Anda selesaikan (gunakan pembungkus newtype saat menjembatani tipe
+dan protokol asing).
 
 ---
 
@@ -227,7 +230,7 @@ Lihat [metapemrograman](/id/docs/language/meta/overview).
 
 ## No-std / sistem tertanam {#no-std-embedded}
 
-`verum.toml`:
+`Verum.toml` (juga menerima `verum.toml`):
 
 ```toml
 [language]
@@ -300,14 +303,14 @@ Lihat [verifikasi bertahap](/id/docs/verification/gradual-verification).
 | `cargo test` | `verum test` (himpunan flag yang kompatibel dengan libtest; lihat di bawah) |
 | `cargo bench` | `verum bench` (pengambilan sampel beranggaran waktu, garis dasar) |
 | makro `proptest!` | atribut `@property fn(args)` — bawaan, tanpa crate |
-| `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
+| `cargo-llvm-cov` | `verum test --coverage` (menginstrumentasi pencacah fungsi; ekspor disk/`llvm-cov` belum diimplementasikan) |
 | `cargo check` | `verum check` |
 | `cargo doc` | `verum doc` |
 | `cargo fmt` | `verum fmt` |
 | `cargo clippy` | `verum lint` |
 | `cargo publish` | `verum package publish` |
-| `Cargo.toml` | `verum.toml` |
-| `Cargo.lock` | `Verum.lock` |
+| `Cargo.toml` | `Verum.toml` (juga menerima `verum.toml`) |
+| `Cargo.lock` | `Verum.lock` (juga menerima `verum.lock`) |
 | `rustup` | tidak diperlukan — `verum` adalah satu biner mandiri |
 
 ---
@@ -315,9 +318,10 @@ Lihat [verifikasi bertahap](/id/docs/verification/gradual-verification).
 ## Pengujian {#testing}
 
 Permukaan pengujian Verum terintegrasi ke dalam biner `verum` — tidak ada
-crate terpisah `proptest`, `criterion`, `insta`, atau `cargo-llvm-cov`
-yang perlu dipasang. Pemetaan mentalnya kira-kira berbentuk seperti libtest, dengan
-pengujian properti bawaan:
+crate terpisah `proptest`, `criterion`, atau `insta` yang perlu dipasang
+(`verum test --coverage` juga menambahkan instrumentasi pencacah fungsi dasar,
+meskipun ekspor disk/`llvm-cov` belum diimplementasikan). Pemetaan mentalnya
+kira-kira berbentuk seperti libtest, dengan pengujian properti bawaan:
 
 ```rust
 // Rust — crate terpisah
@@ -401,7 +405,7 @@ mencerminkan siklus pengembangan berbasis pengujian yang diharapkan oleh pengemb
 ## Lihat juga {#see-also}
 
 - **[Tur bahasa](/id/docs/getting-started/tour)** — kursus singkat 10 menit.
-- **[Filosofi](/id/docs/foundations/principles)** — mengapa Verum mengambil
+- **[Prinsip Rekayasa](/id/docs/foundations/principles)** — mengapa Verum mengambil
   pilihan desain yang berbeda.
 - **[Spektrum verifikasi](/id/docs/verification/gradual-verification)**
   — fitur yang tidak dimiliki Rust.

@@ -4,7 +4,7 @@ title: "Hàm meta"
 description: "Bảng đăng ký đầy đủ các hàm thời điểm biên dịch có tiền tố `@` và các nguyên thủy trình biên dịch ở vị trí biểu thức."
 locale: "vi"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "56ea6db9093a4dc1"
+canonicalSha256: "6b0aa8b669945964"
 slug: "/vi/docs/reference/meta-functions"
 ---
 
@@ -123,7 +123,7 @@ các toán hạng `Interval` đã kiểm tra:
 
 ### `Glue` trên mặt rỗng {#empty-face-glue}
 
-`@builtin_glue_empty(@builtin_i0, family, evidence, base)` xây dựng một giá trị kiểu `Glue<A>(@builtin_i0, family, evidence)`. Hãy truyền trực tiếp đầu mút nguyên thủy. Một biến tên là `i0` không thể xác lập rằng mặt đó rỗng. Trình biên dịch kiểm tra `family: pure fn(I) -> Type`, `evidence: fn(i: I) -> Equiv<family(i), A>` và `base: A`. Không có các mặt tường (walls) trên mặt này, nên không có ánh xạ tương đương nào chạy.
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` xây dựng một giá trị kiểu `Glue<A>(@builtin_i0, family, evidence)`. Hãy truyền trực tiếp đầu mút nguyên thủy. Một biến tên là `i0` không thể xác lập rằng mặt đó rỗng. Trình biên dịch kiểm tra `family: pure fn(Interval) -> Type`, `evidence: fn(i: Interval) -> Equiv<family(i), A>` (trong đó `core.math.hott.I` là bí danh thư viện chuẩn của `Interval`), và `base: A`. Không có các mặt tường (walls) trên mặt này, nên không có ánh xạ tương đương nào chạy.
 
 Các phép chiếu lặp lại có thể trả về cùng một giá trị cơ sở `base`. Để bảo toàn quyền sở hữu, `@builtin_glue_empty` từ chối một `base` tuyến tính (affine) hoặc một phép mượn độc quyền với mã lỗi `E405`.
 
@@ -443,7 +443,7 @@ ngoặc đơn (`@type_name(T)`, `@fields_of(T)`, `@size_of(T)`), không phải d
   `T.size`, `T.alignment` và `T.id`.
 
 ```verum
-// Dạng phản chiếu dự kiến bên trong một meta fn (hãy dùng các phương thức của TypeInfo hiện nay):
+// Dạng phản chiếu dự kiến bên trong một meta fn (sử dụng các phương thức của TypeInfo):
 meta fn describe<T>() using [TypeInfo] {
     for field in TypeInfo.fields_of<T>() {
         print(f"  {field.name}: {field.type_name}");
@@ -490,9 +490,10 @@ tài nguyên đã cấu hình:
 
 ### Hàm dựng sẵn đóng dấu phiên bản (`ProjectInfo`) {#version-stamping-builtins-projectinfo}
 
-Đường ống biên dịch điền siêu dữ liệu dự án (phiên bản `Verum.toml`, bản sửa đổi git,
-và dấu thời gian bản dựng) với các giá trị dự phòng tất định cho các bản dựng tái lập được
-(`--no-version-stamp` cho ra `""` đối với bản sửa đổi git và `0` đối với thời gian bản dựng):
+Đường ống biên dịch điền siêu dữ liệu dự án (phiên bản `Verum.toml`, bản sửa đổi git
+và dấu thời gian bản dựng) vào ngữ cảnh meta. Khi không thể thu nhận bản sửa đổi git
+hoặc đồng hồ hệ thống (hoặc chưa được điền vào ngữ cảnh meta), `project_git_revision()`
+trả về giá trị dự phòng `""` và `project_build_time_ms()` trả về giá trị dự phòng `0`:
 
 | Hàm dựng sẵn | Chữ ký | Giá trị dự phòng | Trạng thái biểu thức `@` |
 |--------------|--------|------------------|--------------------------|
@@ -502,8 +503,10 @@ và dấu thời gian bản dựng) với các giá trị dự phòng tất đ�
 
 ## Tóm tắt bảng đăng ký đầy đủ {#complete-registry-summary-all-66-rows-builtin}
 
-Mọi mục nhập dưới đây đều khớp nguyên văn với `crates/verum_ast/src/meta_fn.rs::REGISTRY`.
-Các hàng được đánh dấu **Chưa triển khai** bị từ chối với mã `E0442` tại thời điểm gọi.
+Tất cả 68 mục đã đăng ký dưới đây đều khớp nguyên văn với
+`crates/verum_ast/src/meta_fn.rs::REGISTRY` (cộng thêm không gian tên mở
+`@builtin_*`). Các hàng được đánh dấu **Chưa triển khai** bị từ chối với mã
+`E0442` tại thời điểm gọi.
 
 | Hàm meta | Số đối số | Loại đối số | Danh sách ngữ pháp | Trả về | Trạng thái |
 |----------|-----------|-------------|--------------------|--------|------------|

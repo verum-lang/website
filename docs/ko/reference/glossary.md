@@ -4,7 +4,7 @@ title: 용어집
 description: "Verum 문서: 용어집."
 locale: "ko"
 canonicalId: "reference/glossary"
-canonicalSha256: "e81d6de13174f841"
+canonicalSha256: "1e9cf5bf9c7f6469"
 slug: "/ko/docs/reference/glossary"
 ---
 
@@ -24,15 +24,17 @@ Verum 문서 전반에 걸쳐 사용되는 용어와 그 정확한 의미입니�
 
 ## C {#c}
 
-**Capability(역량/권한)** — (1) 컨텍스트 시스템에서 `Database` 또는 `Logger`와 같이 타입이 지정된 기능(effect)을 의미합니다. (2) CBGR(권한 기반 세대 참조)에서 참조에 허용된 연산(`READ`, `WRITE`, `EXECUTE`, `DELEGATE`, `REVOKE`, `BORROWED`, `MUTABLE`, `NO_ESCAPE`)을 나타내는 8개 비트 중 하나이며, 단조 감쇠(monotonic attenuation)의 적용을 받습니다.
+**Capability(역량/권한)** — (1) 컨텍스트 시스템에서 `provide`를 통해 제공하고 `using [...]`을 통해 요청하는 선언된 런타임 의존성 또는 권한(`Database` 또는 `Database with [Read]` 등)을 의미합니다. (2) CBGR(권한 기반 세대 참조)에서 참조에 허용된 연산(`READ`, `WRITE`, `EXECUTE`, `DELEGATE`, `REVOKE`, `BORROWED`, `MUTABLE`, `NO_ESCAPE`)을 나타내는 8개 비트 중 하나이며, 단조 감쇠(monotonic attenuation)의 적용을 받습니다.
 
-**CBGR(권한 기반 세대 참조, Capability-Based Generational References)** — Verum의 기본 메모리 안전성 메커니즘으로, 역참조당 1.2–1.7 ns의 런타임 검사 비용이 듭니다(설계 목표 ≤ 15 ns).
+**CBGR(권한 기반 세대 참조, Capability-Based Generational References)** — Verum의 기본 메모리 안전성 메커니즘으로, 역참조당 `< 15 ns`의 런타임 검사 오버헤드를 목표로 합니다.
 
 **Cog(코그)** — Verum 패키지입니다. VBC(Verum 바이트코드), 메타데이터, 그리고 선택적 증명 인증서를 포함하는 배포 가능한 아카이브입니다.
 
-**Context(컨텍스트)** — `using [...]`을 통해 요청하고 `provide`를 통해 제공하는 타입 지정 기능입니다. 전역 변수나 스레드 로컬 변수를 대체합니다.
+**Computational property(계산 속성)** — 런타임 오버헤드 없이 타입 검사기가 추론하는 컴파일 타임 부수 효과 분류(`Pure`, `IO`, `Async`, `Fallible`, `Mutates`, `Divergent`)입니다. 런타임 컨텍스트(`using [...]`)와는 구별되며, Verum에는 대수적 효과(algebraic effects)가 없습니다.
 
-**Contract(계약)** — `where requires`, `where ensures`, 루프 `invariant`, `decreases`로 구성되는 함수 명세입니다.
+**Context(컨텍스트)** — `using [...]`을 통해 요청하고 `provide`를 통해 제공하는 선언된 런타임 의존성 인터페이스입니다. 전역 변수와 스레드 로컬 변수를 대체합니다.
+
+**Contract(계약)** — `requires`, `ensures`(또는 `where ensures`), 루프 `invariant`, `decreases`로 구성되는 함수 또는 루프 명세입니다.
 
 **Cubical(큐비컬 타입 이론)** — 경로 타입(path type)과 계산적 단일가치 공리(computational univalence)를 갖춘 고차 귀납 타입을 위한 Verum의 이론적 기반입니다.
 
@@ -50,7 +52,7 @@ Verum 문서 전반에 걸쳐 사용되는 용어와 그 정확한 의미입니�
 
 **Execution mode(실행 모드)** — 인터프리터(직접 VBC(Verum 바이트코드) 해석, 즉시 시작) 또는 AOT(CPU용 LLVM 또는 `@device(gpu)` 코드용 MLIR을 통해 VBC를 하강 컴파일)를 의미합니다. Verum에는 JIT 계층이 없습니다. 자세한 내용은 **[런타임 계층](/ko/docs/architecture/runtime-tiers)**을 참고하십시오.
 
-**Execution tier(실행 계층)** — 각 참조에 부여되는 CBGR(권한 기반 세대 참조) 안전성 계층입니다: `Tier0_Full`(설계 목표 ≤ 15 ns; 1.2–1.7 ns), `Tier1_Epoch`(1.2–1.7 ns), `Tier2_Gen`(< `Tier1_Epoch`), `Tier3_Unchecked`(0 ns). 실행 모드와는 독립적입니다.
+**Execution tier(실행 계층)** — Verum의 두 가지 컴파일 및 실행 계층 중 하나를 말합니다: **Tier 0**(직접 VBC(Verum 바이트코드) 인터프리터)과 **Tier 1**(LLVM AOT 네이티브 바이너리 컴파일). 참조 계층과는 독립적입니다. 자세한 내용은 **[런타임 계층](/ko/docs/architecture/runtime-tiers)**을 참고하십시오.
 
 ## F {#f}
 
@@ -86,11 +88,7 @@ Verum 문서 전반에 걸쳐 사용되는 용어와 그 정확한 의미입니�
 
 ## M {#m}
 
-**Theory interop(이론 상호운용)** — 형식적으로 표현된 이론들을 ∞-토포스(∞-topos)의 객체로 구성하고, 칸 확장(Kan extension)을 통해 이론 간 번역을 수행하며, 강하 조건(descent condition)으로 정합성을 검증하는 연구용 표준 라이브러리 모듈 `core.theory_interop`입니다.
-
 **Meta function(메타 함수)** — `meta fn`으로 선언하며 컴파일 타임에 실행되는 함수입니다.
-
-**MIR(중간 수준 IR, Mid-level IR)** — AST와 VBC(Verum 바이트코드) 사이의 최적화 단계에서 사용되는 중간 표현입니다.
 
 **Module(모듈)** — `.vr` 파일 또는 `mod.vr`을 포함한 디렉터리입니다. `mount`로 가져옵니다.
 
@@ -110,9 +108,11 @@ Verum 문서 전반에 걸쳐 사용되는 용어와 그 정확한 의미입니�
 
 **Portfolio (verification)(포트폴리오 검증)** — 동일한 검증 의무에 대해 여러 솔버 어댑터를 병렬로 실행하고 교차 검증하는 방식입니다.
 
-**Protocol(프로토콜)** — 다른 언어에서 트레이트(trait)나 인터페이스(interface)라고 부르는 기능에 대한 Verum의 명칭입니다. `type P is protocol { ... }`로 선언합니다.
+**Protocol(프로토콜)** — 다른 언어에서 트레이트(trait)나 인터페이스(interface)라고 부르는 기능에 대한 Verum의 명칭입니다. `type P is protocol { ... };`로 선언합니다.
 
 ## R {#r}
+
+**Reference tier(참조 계층)** — Verum의 세 가지 CBGR(권한 기반 세대 참조) 참조 안전성 계층 중 하나를 말합니다: **Tier 0**(`&T` / `&mut T`, `< 15 ns` 검증 목표를 가진 기본 관리형 CBGR 참조), **Tier 1**(`&checked T` / `&checked mut T`, 컴파일러가 이스케이프 안전성을 증명한 `0 ns` 런타임 검사 참조), 그리고 **Tier 2**(`&unsafe T` / `&unsafe mut T`, 수동 안전성 증명이 필요한 `0 ns` 오버헤드의 비검사 참조). 실행 계층과는 독립적입니다.
 
 **Refinement type(정제 타입)** — 모든 값이 만족해야 하는 술어(predicate)가 결합된 타입입니다: `Int { self > 0 }`.
 
@@ -133,6 +133,8 @@ Verum 문서 전반에 걸쳐 사용되는 용어와 그 정확한 의미입니�
 **Task(태스크)** — 비동기 실행의 단위입니다. `spawn`으로 생성하고 `JoinHandle`을 통해 조인합니다.
 
 **Theorem(정리)** — `theorem` 키워드로 선언된 증명된 명제입니다.
+
+**Theory interop(이론 상호운용)** — 형식적으로 표현된 이론들을 ∞-토포스(∞-topos)의 객체로 구성하고, 칸 확장(Kan extension)을 통해 이론 간 번역을 수행하며, 강하 조건(descent condition)으로 정합성을 검증하는 연구용 표준 라이브러리 모듈 `core.theory_interop`입니다.
 
 **ThinRef** — 크기가 정해진(sized) 타입을 위한 16바이트 참조입니다.
 

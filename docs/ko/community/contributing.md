@@ -4,7 +4,7 @@ title: 기여 안내
 description: 변경 사항 제안, 이슈 등록 및 풀 리퀘스트 제출 방법을 안내합니다.
 locale: "ko"
 canonicalId: "community/contributing"
-canonicalSha256: "51b9b8ec50c3c663"
+canonicalSha256: "3b6f45d07563e925"
 slug: "/ko/docs/community/contributing"
 ---
 
@@ -66,12 +66,14 @@ RFC는 병합 전 **2주간의 의견 수렴 기간**을 거칩니다. 더 큰 �
 - **Rust 툴체인**: `rust-toolchain.toml`에 버전이 고정되어 있습니다(Rust 에디션 2024; `cargo`를 실행하면 `rustup`이 고정된 nightly 채널을 자동으로 설치합니다).
 - **LLVM 23.1.8**: `./llvm/build.sh`를 통해 `llvm/install/` 아래에 로컬로 빌드합니다(`verum_llvm_sys`와 `verum_codegen`이 이를 링크합니다).
 - 기본 빌드는 `vendor/z3`에서 Z3 5.5.0을 컴파일합니다. 선택적 cvc5 백엔드는 cvc5 1.5.0을 사용합니다.
-- **호스트 OS**: macOS 또는 Linux.
+- **호스트 OS**: macOS 또는 Linux 네이티브 지원; Windows는 MSVC 또는 WSL2를 통해 지원됩니다.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
 git submodule update --init --depth 1 -- vendor/z3
+# 선택 사항: cvc5 백엔드에서 작업하는 경우 해당 서브모듈도 초기화하십시오:
+# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
 ./llvm/build.sh                  # llvm/install/ 아래에 로컬 LLVM 23.1.8 빌드
 cargo build --release -p verum_cli
 ./target/release/verum --version
@@ -148,7 +150,7 @@ pnpm build           # 전체 검증이 포함된 프로덕션 빌드
 - 커밋 전 **`verum fmt`**를 실행하십시오.
 - **`verum lint --deny-warnings`**를 통과해야 합니다.
 - 불변식이 핵심적인 역할을 하는 곳에는 어디든 **정제 타입**을 사용하십시오.
-- 기본값은 **`@verify(static)`**이며, 안전 필수 함수에는 `@verify(formal)`로 격상하십시오.
+- **검증 애너테이션**: 프로젝트 프로파일은 기본값으로 `runtime`(`application` 및 `systems`) 또는 `formal` / `certified`(`research`)를 사용하며, `[verify].default_strategy`의 기본값은 `"formal"`입니다. 안전 필수 표준 라이브러리 함수에는 `@verify(formal)`(또는 그 이상)을 명시적으로 붙이십시오.
 
 ### 커밋 메시지 {#commit-messages}
 

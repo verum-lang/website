@@ -4,7 +4,7 @@ title: 程式碼生成
 description: "Verum 文件：程式碼生成。"
 locale: "zh-tw"
 canonicalId: "architecture/codegen"
-canonicalSha256: "17c6cfa27dc65590"
+canonicalSha256: "044698797fa78a9e"
 slug: "/zh-tw/docs/architecture/codegen"
 ---
 
@@ -46,6 +46,7 @@ Verum 在所有執行分層中強制執行嚴格的原始碼邊界：**不得有
 | `static_initialization.ll` | 模組靜態變數的單次初始化協調 | `static_initialization.rs` |
 | `recording_guards.ll` | 自動微分梯度記錄守衛 | `recording_guards.rs` |
 | `dense_hessian.ll` | 稠密 Hessian 自動微分輔助函式 | `dense_hessian.rs` |
+| `reverse_tape.ll` | 純量反向模式自動微分帶記錄與 VJP 重播 | `dense_hessian.rs` |
 
 完整的內建函式分派權威性、回傳參考載體規則與 FFI 位元組緩衝區契約，請參閱**[內建函式與 ABI 契約](/zh-tw/docs/architecture/intrinsic-and-abi-contracts)**。
 
@@ -96,7 +97,7 @@ LLVM IR 發出階段中的每項跨平台決策——系統呼叫編號、`socka
 
 ### 內聯組合語言 {#inline-assembly}
 
-`asm.rs` 將 Verum 的 `@asm(...)` 運算式直接降階為供核心與驅動程式使用的 LLVM 內聯組合語言，支援具型別的約束運算元（`in("reg")`、`out("reg")`、`inout("reg")`、`sym`）以及選項（`nostack`、`nomem`、`preserves_flags`、`noreturn`、`att_syntax`、`raw`）：
+`asm.rs` 將 Verum 的 `@asm(...)` 運算式直接降階為供核心與驅動程式使用的 LLVM 內聯組合語言，支援具型別的約束運算元（`in("reg")`、`out("reg")`、`inout("reg")`、`sym`）以及選項（`pure`、`volatile`、`nostack`、`nomem`、`readonly`、`preserves_flags`、`noreturn`、`may_unwind`、`intel` / `att_syntax`、`raw`）：
 
 ```verum
 let result: Int = unsafe {
@@ -150,7 +151,7 @@ flowchart TD
 
 ### VBC → 方言映射（節選） {#vbc-dialect-mapping-selected}
 
-所有張量操作皆流經主操作碼 `TensorExtended`（`0xFC`），並依定義於 `crates/verum_vbc/src/instruction.rs` 的第二位元組 `TensorSubOpcode`（或 `TensorExtSubOpcode` 溢位子操作碼）進行分派：
+所有張量操作皆流經主操作碼 `TensorExtended`（`0xFC`），並依定義於 `crates/verum_vbc/src/instruction.rs` 的第二位元組 `TensorSubOpcode` 進行分派。`TensorExtSubOpcode` 中的溢位操作則在長度前綴封套（`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`，下方以操作碼前綴 `0xFC 0xFF <ext_sub_op>` 表示）中使用保留的跳脫位元組 `TENSOR_EXT_ESCAPE_SUB_OP = 0xFF`：
 
 | VBC 子操作碼（`TensorExtended`，`0xFC`） | 編碼 | `verum.tensor` / MLIR 操作 | 目標降階 |
 |-----------------------------------------|------|----------------------------|---------|
@@ -160,11 +161,11 @@ flowchart TD
 | `TensorSubOpcode::Einsum` | `0xFC 0xF7` | `linalg.generic` | 目標專屬縮並 |
 | `TensorSubOpcode::Softmax` | `0xFC 0xFD` | `scf.for` + `arith` | 線上 softmax |
 | `TensorSubOpcode::LayerNorm` | `0xFC 0xFE` | 自訂 | 融合核心 |
-| `TensorSubOpcode::BatchNorm` | `0xFC 0xFF` | 自訂 | 融合核心 |
-| `TensorExtSubOpcode::RmsNorm` | `0xFC 0x00` | 自訂 | 融合核心 |
-| `TensorExtSubOpcode::FlashAttention` | `0xFC 0x01` | `verum.tensor.flash_attention` | 供應商內建函式 |
+| `TensorSubOpcode::BatchNorm` | `0xFC 0xB9` | 自訂 | 融合核心 |
+| `TensorExtSubOpcode::RmsNorm` | `0xFC 0xFF 0x00` | 自訂 | 融合核心 |
+| `TensorExtSubOpcode::FlashAttention` | `0xFC 0xFF 0x01` | `verum.tensor.flash_attention` | 供應商內建函式 |
 
-Flash attention（`TensorExtSubOpcode::FlashAttention`，`0xFC 0x01`）會一路以單一 `verum.tensor.flash_attention` 操作維持到底——降階過程會直接發出供應商內建函式，而非從 `linalg` 重建該模式。
+Flash attention（`TensorExtSubOpcode::FlashAttention`，`0xFC 0xFF 0x01`）會一路以單一 `verum.tensor.flash_attention` 操作維持到底——降階過程會直接發出供應商內建函式，而非從 `linalg` 重建該模式。
 
 ### GPU 目標 {#gpu-targets}
 

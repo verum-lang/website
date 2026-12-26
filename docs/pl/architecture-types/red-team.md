@@ -5,7 +5,7 @@ description: "Dziesięć jawnych wektorów ataku na architektoniczny system typ�
 slug: "/pl/docs/architecture-types/red-team"
 locale: "pl"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # Adwersarialne modelowanie zagrożeń — zamknięte wektory ataku {#adversarial-threat-modelling-closed-attack-vectors}
@@ -35,10 +35,10 @@ module evil.cog;
 
 W `core.architecture.types` własne uprawnienia używają
 `Capability.CustomCapability(Text)`, odzwierciedlonego po stronie jądra jako
-`Capability::Custom { tag, schema }` z rekordem `CapabilitySchema`
+`verum_kernel::arch::Capability::Custom { tag, schema }` z rekordem `CapabilitySchema`
 (`description`, `transfers_privilege`, `subsumed_by`). W czasie parsowania
 `@arch_module(...)` parsuje `Capability.Custom("admin")` (oraz dowolne
-nierozpoznane wyrażenie uprawnienia) do `Capability::Custom` z
+nierozpoznane wyrażenie uprawnienia) do `verum_kernel::arch::Capability::Custom` z
 konserwatywnymi wartościami domyślnymi schematu (`transfers_privilege: false`).
 
 **Dlaczego zadziałałby bez domknięcia.** Parser jądra wypełnia schemat
@@ -361,9 +361,9 @@ sześcioma wbudowanymi wariantami CHL (`ZfcTwoInacc`, `Cic`, `Mltt`, `Hott`,
 `Cubical`, `Eff`) — to jest `Foundation.CustomFoundation(...)` — gdy
 `declarations.anchoring` ma wartość `Maybe.None` (`Severity.Error` przy
 `strict: true`, `Severity.Warning` przy `strict: false`). Warto zauważyć, że
-`arch_parse::parse_foundation` parsuje obecnie wyłącznie sześć wbudowanych
+`verum_kernel::arch_parse::parse_foundation` parsuje obecnie wyłącznie sześć wbudowanych
 wariantów CHL w `@arch_module(...)`; `AP-039` egzekwuje tę granicę, ilekroć
-kształt `Foundation::Custom` trafia do jądrowej kontroli antywzorców.
+kształt `verum_kernel::arch::Foundation::Custom` trafia do jądrowej kontroli antywzorców.
 
 ## Jak dodawane są nowe wektory {#how-new-vectors-get-added}
 

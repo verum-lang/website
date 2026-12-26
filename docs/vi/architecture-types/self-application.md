@@ -5,7 +5,7 @@ description: "ATS-V tự định kiểu cho chính nó. Mọi thành phần nguy
 slug: "/vi/docs/architecture-types/self-application"
 locale: "vi"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "7d20239788255388"
+canonicalSha256: "5a5f1591e3582329"
 ---
 
 # Tự áp dụng — ATS-V được chú thích bởi chính ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -43,7 +43,7 @@ Khai báo `@arch_module(...)` và các lệnh `mount` thực tế của nó tron
 )
 module core.architecture.types;
 
-// `Bool`, `Int`, `Maybe`, `List`, và `Text` là các kiểu prelude tích hợp sẵn.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -82,9 +82,13 @@ public type Lifecycle is
 `core/architecture/` (`mod`, `types`, `capability_ontology`,
 `anti_patterns`, `mtac`, `counterfactual`, `adjunction`, `yoneda`,
 `composition`, `corpus`, `phase`, `parse`) — tự khai báo là
-`Lifecycle.Definition`, `Foundation.ZfcTwoInacc` và `MsfsStratum.LFnd`.
-Trình biên dịch kiểm tra các khẳng định này đối với mô-đun giống hệt như
-cách nó kiểm tra bất kỳ cog có chú thích nào khác.
+`Lifecycle.Definition`, `Foundation.ZfcTwoInacc` và `MsfsStratum.LFnd`. Kỷ luật tự
+xác nhận này trải rộng trên toàn bộ thư viện chuẩn: **100%** các tệp `.vr` có
+chứa mô-đun dưới `core/` đều mang khai báo `@arch_module(...)`, được cưỡng chế
+về mặt cấu trúc bởi `pin_universal_arch_module_coverage_in_core` trong
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`. Trình biên dịch kiểm tra
+các khẳng định này đối với từng mô-đun giống hệt như cách nó kiểm tra bất kỳ
+cog có chú thích nào khác.
 
 ## 2. Kỷ luật — không có lối thoát đặc quyền {#2-the-discipline-no-privileged-escape}
 

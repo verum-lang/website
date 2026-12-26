@@ -5,7 +5,7 @@ description: "Kronika autoaplikacji z §20.4 — jak specyfikacja architektury C
 slug: "/pl/docs/architecture-types/cve/architectural-revisions"
 locale: "pl"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "96510ae4459d20de"
+canonicalSha256: "9c4751ecd15d0b2c"
 ---
 
 # CVE — kronika rewizji architektonicznych {#cve-architectural-revisions-chronicle}
@@ -39,7 +39,7 @@ ShapeDeclarations {
 
 `Lifecycle`: `[T]` Twierdzenie (własny §1 kroniki dowodzi
 domknięcia CVE artefaktu kroniki — zob. §1 poniżej). Deklaracja
-`self_reference` jest różna od `None`, ponieważ ten dokument
+`self_reference` jest różna od `Maybe.None`, ponieważ ten dokument
 **jest** punktem stałym operatora pod działaniem samego siebie.
 
 Prawo architektoniczne CVE-L4 bez jawnego mechanizmu rewizji
@@ -103,9 +103,9 @@ Kronika rewizji architektonicznych sama podlega domknięciu CVE:
   architektoniczne; defekty sklasyfikowane jako doprecyzowanie
   L2 modyfikują warstwę metodologiczną bez naruszania L4. Zestaw
   [`AntiPatternCode`](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)
-  (`core/architecture/anti_patterns.vr::AntiPatternCode`) oraz
+  (`core.architecture.anti_patterns.AntiPatternCode`) oraz
   rekord [`ArchitecturalDefect`](#defect-record)
-  (`core/architecture/types.vr::ArchitecturalDefect`) po stronie
+  (`core.architecture.types.ArchitecturalDefect`) po stronie
   Verum czynią procedurę podatną na przetwarzanie maszynowe.
 
 To domyka rekursję prawa architektonicznego: jego ewolucją rządzi
@@ -583,7 +583,7 @@ typy pierwszej klasy oraz dedykowany antywzorzec po obu stronach:
    `Shape` cogu wykazuje wzorzec self-X (`self_path` w
    `composes_with`, znacznikach zasobów `Read`/`Write` albo
    znacznikach `CustomCapability` w `exposes`/`requires`), podczas
-   gdy `declarations.self_reference` ma wartość `None`.
+   gdy `declarations.self_reference` ma wartość `Maybe.None`.
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    pomost rozliczenia jądra w `core/architecture/anti_patterns.vr`.
 

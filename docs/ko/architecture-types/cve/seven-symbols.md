@@ -5,7 +5,7 @@ description: "모든 Verum 산출물을 분류하는 7개 기호 분류학: [T] 
 slug: "/ko/docs/architecture-types/cve/seven-symbols"
 locale: "ko"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "c33a0aa24808efe7"
+canonicalSha256: "f41d7e15ddce4f2e"
 ---
 
 # CVE — 일곱 가지 표준 기호 {#cve-seven-canonical-symbols}
@@ -72,7 +72,7 @@ CVE-E 축은 "실행 가능(executable)"의 운용상 서로 다른 세 가지 �
 | **사후 연대기(Post-factum chronicle)** | 과거 실행의 누적 이력 | §15 안티프래질리티 연대기의 재료이며, E 축이 아닙니다 |
 
 Verum 측 `ExecutabilitySense` 열거형
-(`core/architecture/types.vr::ExecutabilitySense`)은 세 가지를 모두
+(`core.architecture.types.ExecutabilitySense`)은 세 가지를 모두
 노출하며, 건전성 고정 검사 `executability_sense_canonical_unique`
 (`core/architecture/types.vr`)는 정확히 하나(`StructuralReadiness`)만이
 CVE-E를 정초하도록 강제합니다. 이 의미들을 혼동하는 것은 레지스터 충돌이며
@@ -148,7 +148,7 @@ module my_app.crypto.aead;
 
 public fn encrypt(key: Key32, nonce: Nonce, plaintext: &Bytes)
     -> Bytes
-    where ensures (decrypt(key, nonce, result) == Some(plaintext))
+    where ensures (decrypt(key, nonce, result) == Maybe.Some(plaintext))
 { … }
 ```
 
@@ -206,7 +206,7 @@ public type DatabaseUrl is Text { self.starts_with("postgres://") };
 module my_app.fs.canonical;
 
 public fn canonicalise(path: &Text) -> Result<Text, Error>
-    where ensures (result is Ok(c) => is_absolute(c) && no_dotdot(c))
+    where ensures (result is Result.Ok(c) => is_absolute(c) && no_dotdot(c))
 { … }
 ```
 
@@ -334,11 +334,11 @@ module my_app.experimental.zk_proof;
 |---|---|
 | 소스 코드(Verum) | `Lifecycle.Theorem("v1.0")` |
 | 진단 메시지 | `[T]` |
-| 커널 `Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
+| 커널 `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | 감사 코퍼스 JSON (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
 | LSP 호버 | `[T] theorem · since v1.0` |
-| Coq 내보내기 | `Theorem … : … . Proof. … Qed.` |
-| Lean 내보내기 | `theorem …` |
+
+`verum export`는 `typed-ir`과 `owl2-fs`만 지원하며, 외부 증명 보조기 정리 내보내기(`coq`, `lean`, `agda`, `dedukti`, `metamath`)는 종료 코드 `106`과 함께 안전하게 실패(fail-closed) 거부합니다(추상 커널 규칙 스키마 카탈로그만 `verum audit --kernel-soundness`를 통해 별도로 출력됩니다).
 
 렌더링은 버전 전반에 걸쳐 안정적입니다. 표준 기호 토큰은 `"T"`, `"D"`,
 `"C"`, `"P"`, `"H"`, `"I"`, `"✗"`(유니코드 투표 X, U+2717)이며, 레거시
@@ -348,7 +348,7 @@ module my_app.experimental.zk_proof;
 
 **Rust 커널 측**에서는 `verum_kernel::arch::Lifecycle`이
 `.cve_glyph() -> &'static str`, `.tag() -> &'static str`, 그리고
-`.rank() -> u8`을 노출합니다(모두 `Lifecycle::meta()`에 대한 얇은 프로젝션).
+`.rank() -> u8`을 노출합니다(모두 `verum_kernel::arch::Lifecycle::meta()`에 대한 얇은 프로젝션).
 
 **Verum 표준 라이브러리 측**에서는 `core.architecture.types`가
 `ModuleShape.lifecycle`에 대해 대응하는 순수 데이터 함수

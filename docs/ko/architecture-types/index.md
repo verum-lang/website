@@ -5,7 +5,7 @@ description: "Verum의 아키텍처 타입 시스템 — 아키텍처 자체를 
 slug: "/ko/docs/architecture-types"
 locale: "ko"
 canonicalId: "architecture-types/index"
-canonicalSha256: "09a19f9e02cd3370"
+canonicalSha256: "d0a7d2a2cc3d39e7"
 ---
 
 # 타입으로서의 아키텍처 (ATS-V) {#architecture-as-types-ats-v}
@@ -224,7 +224,7 @@ $ verum arch query --at src/checkout.vr --json # 추론된 capability 행 vs 고
 $ verum audit --arch-discharges                # 46개 안티패턴 + 커널 아키텍처 내장 연산
 $ verum audit --counterfactual                 # 결정을 바꾸면 무엇이 변하는가?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
-$ verum audit --differential-kernel            # 두 개의 독립 커널이 일치하는지 확인
+$ verum audit --differential-kernel            # 3-슬롯 검사: 대입(substitution) + NbE + kernel_v0 정책 래퍼
 $ verum audit --reflection-tower               # 서수 인덱스 기반 메타 건전성
 $ verum audit --bundle                         # 현재 게이트 실행 진단; 총합 증명 주장은 없음
 ```

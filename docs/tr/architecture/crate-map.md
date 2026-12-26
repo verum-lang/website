@@ -4,14 +4,14 @@ title: Crate Haritası
 description: "Verum belgeleri: Crate Haritası."
 locale: "tr"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "0943567185e683e6"
+canonicalSha256: "7711ae75592d62ee"
 slug: "/tr/docs/architecture/crate-map"
 ---
 
 # Crate Haritası {#crate-map}
 
 Verum derleyici çalışma alanındaki her crate — kök `Cargo.toml` içinde
-bildirilen 42 üyenin tamamı — rolü ve temsili giriş noktalarıyla birlikte.
+bildirilen 43 üyenin tamamı — rolü ve temsili giriş noktalarıyla birlikte.
 Çalışma alanı, kökü depoda bulunan tek bir Cargo çalışma alanıdır;
 aşağıdaki `Katman 0 → Katman 4` bölünmesi dizin düzeninden ziyade
 derleme bağımlılığı sırasını yansıtır.
@@ -49,7 +49,7 @@ derleme bağımlılığı sırasını yansıtır.
 | `verum_smt`          | Yetenek yönlendirmeli SMT katmanı: takılabilir çözücü bağdaştırıcı özelliği (trait) üzerinde portföy yürütücüsü, sertifika deposu, kanıt yeniden oynatma köprüsü, iyileştirme / bağımlı / kapsayıcılık arka uçları, kübik taktikler, ayrım çekirdeği köprüsü. Arka uç arayüzü çözücüden bağımsızdır; somut bağdaştırıcılar özellik bayraklarının arkasında yer alır. | `capability_router.rs`, `portfolio_executor.rs`, `solver_adapters.rs`, `solver_capability.rs`, `proof_search.rs`, `cubical_tactic.rs`, `cert_store.rs`, `refinement_backend.rs`, `dependent_backend.rs`, `exhaustiveness_backend.rs`, `separation_kernel_bridge.rs` |
 | `verum_verification` | Hoare mantığı, VCGen, kademeli doğrulama düzeyleri, taktik değerlendirme, bağımlı doğrulayıcı, sertifika yeniden oynatma, çekirdek yeniden denetim giriş noktası. | `hoare_logic.rs`, `vcgen.rs`, `level.rs`, `proof_validator.rs`, `tactic_evaluation.rs`, `dependent_verification.rs`, `cert_replay.rs`, `kernel_recheck.rs`, `passes/` |
 | `verum_proof`        | Hiçbir derleyici veya SMT çözücü bağımlılığı olmayan taşınabilir, `#![forbid(unsafe_code)]` yerel kanıt terimi denetleyicisi. `verum-native/1` (ve `verum-native-funext/1`) ikili yerine koyma (`proof_checker.rs`) + NbE (`proof_checker_nbe.rs`) sertifika denetleyicilerini, sınırlı yeniden oynatma kabulünü ve çalışan süreç yalıtımını, Lean dışa aktarımını ve tek başına `verum-proof` ikili dosyasını barındırır. | `proof_checker.rs`, `proof_checker_nbe.rs`, `admission.rs`, `derivation.rs`, `limits.rs`, `process.rs`, `lean_export.rs`, `main.rs` |
-| `verum_kernel`       | **LCF tarzı güvenilir kanıt çekirdeği.** `verum_proof`'un ikili yerine koyma + NbE denetleyicilerini (`proof_checker.rs`, `proof_checker_nbe.rs`) yeniden dışa aktarır ve meta evren yükseltme denetleyicisi, kanıt ağaçları, aksiyom kayıt defteri, kanonik kural demeti, diferansiyel çekirdek kayıt defteri, içsel dağıtım, ATS-V mimari tür denetimi, ayrım mantığı ve Lean / Coq / Isabelle / Agda için sağlamlık dışa aktarıcıları sağlar. Denetim bütçesi: tek bir oturumda tek bir inceleyici. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
+| `verum_kernel`       | **LCF tarzı güvenilir kanıt çekirdeği.** `verum_proof`'un ikili yerine koyma + NbE denetleyicilerini (`proof_checker.rs`, `proof_checker_nbe.rs`) yeniden dışa aktarır ve meta evren yükseltme denetleyicisi, kanıt ağaçları, aksiyom kayıt defteri, kanonik kural demeti, diferansiyel çekirdek kayıt defteri, içsel dağıtım, ATS-V mimari tür denetimi, ayrım mantığı ve Lean, Coq, Isabelle (yapısal parça) ile Agda (envanter) için soyut 38 kurallı çekirdek sağlamlığı şema kataloğunu yayan sağlamlık şeması dışa aktarıcıları sağlar — dış kanıt yardımcısı teorem dışa aktarımını `106` çıkış koduyla başarısız-kapalı (fail-closed) olarak reddeden `verum export` komutundan ayrıdır. Denetim bütçesi: tek bir oturumda tek bir inceleyici. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
 | `verum_source_proof` | Süreç dışı kaynak kanıtı doğrulaması ve kapsamlı detaylandırma (`verum-source-replay` ikili dosyası). Kesin Verum kaynağını `verum_fast_parser` üzerinden taşınabilir `verum_proof` yerel yargılarına detaylandırır ve güvenilmeyen yeniden oynatmayı kaynak sınırlı bir konak çalışan süreci içinde çalıştırır. | `lib.rs`, `main.rs`, `profile.rs`, `scoped.rs`, `finite.rs` |
 | `verum_core`         | Türlendirilmiş hat IR'si — doğrulama aşamalarının ham AST düğümlerinden olguları yeniden türetmek yerine tek bir IR'yi paylaşması için çıkarılmış, `verum_ast` ve `verum_kernel` arasındaki kararlı sözleşme. | `expr.rs`, `ty.rs`, `module.rs`, `obligation.rs` |
 | `verum_diagnostics`  | Hata biçimlendirme, aralıklar (spans), etiketler, kod çerçeveleri ve zengin tanılama işleyicileri. | `diagnostic.rs`, `renderer.rs`, `rich_renderer.rs` |
@@ -68,7 +68,7 @@ derleme bağımlılığı sırasını yansıtır.
 |-------|------|----------------|
 | `verum_compiler`    | Derleme hattı orkestrasyonu: aşamalar, türetmeler, hijyen, arşiv bağlamı yükleyicisi, gömülü stdlib önyüklemesi, `VRMETA2` üstveri yan dosya yüklemesi, içerik adreslemeli depolama, artımlı derleyici, tek modül yolu, kademeli hat, lint motoru, anlamsal sorgu, hedef belirtimi, bağlayıcı yapılandırması, profil sistemi. | `pipeline.rs`, `pipeline/`, `phases/`, `derives/`, `hygiene/`, `passes/`, `archive_ctx_loader.rs`, `archive_metadata.rs`, `embedded_stdlib.rs`, `embedded_stdlib_metadata.rs`, `core_source.rs`, `core_compiler.rs`, `core_cache.rs`, `precompile.rs`, `incremental_compiler.rs`, `staged_pipeline.rs`, `linker_config.rs`, `lint.rs`, `quote.rs` |
 | `verum_stdlib_precompiler` | `target/precompiled-stdlib/runtime.vbca` ve `VRMETA2` üstveri eşlikçisini üreten tek başına ikili dosya. Önbelleğe alınmış arşivin BLAKE3 sağlama toplamı eskidiğinde `verum_compiler/build.rs` tarafından çağrılır. Derlenebilmek için gömülü bir arşive ihtiyaç duyan bir CLI yumurta-tavuk döngüsünden kaçınmak amacıyla `verum_cli` dışında tutulur. | `main.rs` |
-| `verum_lsp`         | Language Server Protocol gerçeklenimi (LSP 3.17): tamamlama, tanılamalar, üzerine gelme bilgisi, kod eylemleri, anlamsal simgeler, iyileştirme doğrulaması, kapsayıcılık ipuçları, CBGR ipuçları, satır içi değerler, tür hiyerarşisi, çalışma alanı dizini, betik kipi ayrıştırması. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `script/` |
+| `verum_lsp`         | Language Server Protocol gerçeklenimi (LSP 3.17): tamamlama, tanılamalar, üzerine gelme bilgisi, kod eylemleri, anlamsal simgeler, iyileştirme doğrulaması, kapsayıcılık ipuçları, CBGR ipuçları, satır içi değerler, tür hiyerarşisi, çalışma alanı dizini, betik kipi ayrıştırması. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Debug Adapter Protocol sunucusu. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Verum Studio konağı, proje analizi, incelenmiş ajan işlemleri, süreç dışı kaynak kanıtı tümleştirmesi ve tarayıcı çalışma alanı kullanıcı arayüzü. | `src/`, `ui/` |
 | `verum_cli`         | Komut satırı ön ucu (`verum` ikili dosyası). Tüm alt komutları barındırır: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
@@ -105,9 +105,12 @@ ağaç içinde tutulur.
 | `verum_mlir_macro`    | `verum_mlir` için yordamsal makrolar. |
 | `verum_tblgen`        | TableGen için güvenli Rust bağlamaları. |
 
-Altta yatan doğrulama motoru bağlamaları `verum_smt` içine özeldir;
-genel doğrulama katmanı çözücüden bağımsızdır ve dil semantiğini herhangi
-bir dış çözücü sağlayıcısına bağlamaz.
+İki ek çalışma alanı üyesi (`crates/cvc5-sys` ve `crates/z3-src`;
+yukarıdaki tablolarda listelenen 41 crate ile birlikte çalışma alanı
+toplamını 43 üyeye çıkarır) yalnızca `verum_smt` tarafından tüketilen iç
+SMT çözücü bağlamalarını sağlar. Genel doğrulama katmanı çözücüden
+bağımsız kalır ve dil semantiğini herhangi bir dış çözücü sağlayıcısına
+bağlamaz.
 
 ## Derleme sırası {#build-order}
 
@@ -140,9 +143,12 @@ derlenir (`*_sys` → `*_derive` / `*_macro` → güvenli sarmalayıcılar) ve
 - **[Derleme hattı](/tr/docs/architecture/compilation-pipeline)**
   — yürütme sırasına göre aşamalar.
 - **[Güvenilir çekirdek](/tr/docs/architecture/trusted-kernel)** —
-  TCB'de nelerin yer alıp nelerin almadığı ve Lean / Coq / Isabelle /
-  Agda yeniden denetimini desteklerken `verum_proof` ile `verum_kernel`'in
-  denetim çekirdeğini nasıl küçük tuttuğu.
+  TCB'de nelerin yer alıp nelerin almadığı ve Lean, Coq, Isabelle (yapısal
+  parça) ile Agda (envanter) için soyut 38 kurallı çekirdek sağlamlığı
+  şema kataloğunu dışa aktarırken `verum_proof` ile `verum_kernel`'in
+  denetim çekirdeğini nasıl küçük tuttuğu (dış kanıt yardımcısı teorem
+  dışa aktarımını `106` çıkış koduyla reddeden `verum export` komutundan
+  ayrıdır).
 - **[CBGR iç yapısı](/tr/docs/architecture/cbgr-internals)** —
   `verum_cbgr` içindeki analiz paketi.
 - **[VBC bayt kodu](/tr/docs/architecture/vbc-bytecode)** —

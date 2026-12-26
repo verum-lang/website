@@ -4,7 +4,7 @@ title: 프로토콜
 description: "Verum 문서: 프로토콜."
 locale: "ko"
 canonicalId: "language/protocols"
-canonicalSha256: "acbf5010e255412e"
+canonicalSha256: "86b2e5709d15b59d"
 slug: "/ko/docs/language/protocols"
 ---
 
@@ -264,7 +264,7 @@ implement<T: Sensor> Readable for Sample<T> {
 type Iterator is protocol {
     type Item;
     fn fold<U>(self, init: U, f: fn(U, Self.Item) -> U) -> U;
-}
+};
 ```
 
 `Self.Item`은 반복자 구현에서 오며, 각 호출이 `U`를 선택합니다. 시그니처 검사는 두 스코프를 모두 보존합니다.

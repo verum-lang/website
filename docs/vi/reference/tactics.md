@@ -4,7 +4,7 @@ title: "Danh mục chiến thuật"
 description: "Mọi chiến thuật tích hợp sẵn — chữ ký, ngữ nghĩa và khi nào nên dùng chiến thuật nào."
 locale: "vi"
 canonicalId: "reference/tactics"
-canonicalSha256: "b5b69a0a81abae35"
+canonicalSha256: "5fca2f0e95bb888b"
 slug: "/vi/docs/reference/tactics"
 ---
 
@@ -69,8 +69,7 @@ theorem h(p: Bool) requires p ensures p { proof by assumption }
 
 ```verum
 theorem ex_falso(p: Bool)
-    given h: p
-    given nh: !p
+    requires p, !p
     ensures forall x: Int. x == x
 {
     proof by contradiction
@@ -105,9 +104,9 @@ phép kéo theo. Một bước mở đầu phổ biến.
 Cung cấp hạng tử chứng minh chính xác — dùng khi người gọi đã có sẵn chứng kiến.
 
 ```verum
-theorem refl<T>(x: T): Path<T>(x, x)
+theorem refl_eq<T>(x: T): HottPath<T>(x, x)
 {
-    proof by exact(path_refl(x))
+    proof by exact(refl(x))
 }
 ```
 
@@ -132,8 +131,7 @@ proof {
 
 ### `simp` {#simp}
 
-Trình rút gọn dựa trên viết lại. Áp dụng một tập hợp bổ đề được tuyển chọn — *các bổ đề simp*
-— cộng với các phép viết lại do người dùng đánh dấu (`@simp`) cho đến khi đạt điểm bất động.
+Trình rút gọn dựa trên viết lại. Áp dụng tập hợp bổ đề rút gọn tích hợp sẵn và các đẳng thức trong phạm vi cho đến khi đạt điểm bất động.
 
 ```text
 proof by simp
@@ -142,11 +140,7 @@ proof by simp
 `simp` là thứ đầu tiên nên thử cho các đồng nhất thức đại số, các bộ chứa
 tầm thường, và các bổ đề thư viện chuẩn.
 
-Dạng có tham số: `simp(on = [lemma1, lemma2])` giới hạn vào một tập
-bổ đề; `simp(off = [lemma3])` loại trừ các bổ đề cụ thể khỏi tập mặc định.
-Hậu phương chiến thuật từ chối `simp at hypothesis` cho đến khi nó có thể kiểm tra
-phép biến đổi của giả thiết cụ thể đó; nó không thay thế bằng việc khai triển định nghĩa
-hoặc rút gọn mục tiêu cho thao tác được yêu cầu.
+Verum không có cú pháp gọi hàm với đối số đặt tên; để cung cấp thêm bổ đề cho phép rút gọn, hãy dùng `simp_with([lemma1, lemma2])`. Hậu phương chiến thuật từ chối `simp at hypothesis` cho đến khi nó có thể kiểm tra phép biến đổi của giả thiết cụ thể đó; nó không thay thế bằng việc khai triển định nghĩa hoặc rút gọn mục tiêu cho thao tác được yêu cầu.
 
 ### `unfold(name)` {#unfold-name}
 
@@ -163,12 +157,12 @@ proof {
 
 ### `rewrite(eq)` {#rewrite-eq}
 
-Viết lại mục tiêu từ trái sang phải theo đẳng thức đã cho. Chiều từ phải sang trái
-là `rewrite(eq, ltr = false)`.
+Viết lại mục tiêu từ trái sang phải theo đẳng thức đã cho (`rewrite` hoặc bí danh ngắn `rw`). Để viết lại theo chiều từ phải sang trái (ngược lại), hãy đặt `<` trước hạng tử đẳng thức (`rewrite < eq`). Mệnh đề tùy chọn `at hyp` nhắm vào một giả thiết khi được hậu phương chứng minh hỗ trợ:
 
 ```text
 proof {
     rewrite add_comm(a, b);    // thay thế `a + b` bằng `b + a`
+    rewrite < add_zero(a);     // chiều ngược lại
     simp
 }
 ```
@@ -184,7 +178,7 @@ Giải quyết được:
 
 ```text
 ensures 2 * (a + b) == 2 * a + 2 * b
-ensures forall i in 0..n. 0 <= i < n
+ensures forall i in 0..n. 0 <= i && i < n
 ```
 
 **Không** giải quyết các mục tiêu phi tuyến (`a * b == b * a` có thể thất bại,
@@ -206,8 +200,8 @@ các giả thiết khẳng định mẫu số khác không.
 
 ```verum
 theorem div_dist(a: Float, b: Float, c: Float)
-    given h: c != 0.0
-    ensures (a + b) / c == a/c + b/c
+    requires c != 0.0
+    ensures (a + b) / c == a / c + b / c
 {
     proof by field
 }
@@ -307,13 +301,13 @@ logic và thời gian chờ là quyết định của bộ định tuyến, khô
 
 Giải quyết các đẳng thức bằng suy luận lập phương: `transport`, `hcomp`, và
 các luật nhất quán trong lý thuyết kiểu lập phương. Cần thiết cho các chứng minh liên quan đến
-đường dẫn `Path<T>(a, b)`.
+đường dẫn `HottPath<T>(a, b)`.
 
 Xem [verification/cubical-hott](/vi/docs/verification/cubical-hott).
 
 ```verum
-theorem loop_equiv<T>(p: Path<T>(a, b))
-    ensures transport(p, transport(p.inv(), x)) == x
+theorem transport_roundtrip<A, B>(p: HottPath<Type>(A, B), x: A)
+    ensures transport(sym_type(p), transport(p, x)) == x
 {
     proof by cubical
 }
@@ -328,7 +322,7 @@ Rút gọn các biểu đồ giao hoán và các đồng nhất thức phạm tr
 các luật liên hợp (adjunction).
 
 ```verum
-theorem unit_law<F: Monad>(m: F<T>)
+theorem unit_law<F<_>: Monad, T>(m: F<T>)
     ensures m.bind(F.pure) == m
 {
     proof by category_simp
@@ -512,18 +506,14 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` không phải là hàm meta mà trình biên dịch biết"}
+:::warning{title="`@llm_oracle` không phải là hàm meta đã được đăng ký"}
 
-Tên này không được khai báo ở bất kỳ đâu trong trình biên dịch, nên lời gọi
-ở khối trên sẽ phát sinh cảnh báo
-
-    warning<E0410>: unknown meta-function `@llm_oracle`
-
-và biểu thức nhận kiểu `Unit`, vốn sẽ không hợp nhất (unify) được với
-`Giry<Prop>` — vì vậy ví dụ dừng lại ở bước kiểm tra kiểu. Thư viện chuẩn
-cũng gọi nó, trong `core/math/tactics.vr`, phía sau cổng `@cfg(feature =
-"llm_oracle")` vốn mặc định bị tắt. Hãy đọc khối mã trên như một phác họa
-dự kiến của một chiến thuật oracle; bảng loại tham số dưới đây không bị ảnh hưởng.
+`@llm_oracle` không được đăng ký trong `verum_ast::meta_fn::REGISTRY`. Ở vị trí
+biểu thức thông thường, việc gọi một `@name(...)` không xác định sẽ bị từ chối với
+`error<E0410>: unknown meta-function`. Bên trong thân `tactic` (chẳng hạn như
+`core/math/tactics.vr`, vốn sử dụng `TacticProp`), phần thân được phân tích cú
+pháp mà không qua kiểm tra kiểu. Hãy đọc khối mã trên như một phác họa dự kiến
+của một chiến thuật oracle; bảng loại tham số dưới đây không bị ảnh hưởng.
 :::
 
 | Loại tham số   | Ý nghĩa                                                     |
@@ -587,9 +577,9 @@ tactic_stmt =
 | Đồng nhất thức đa thức                      | `ring`          | `field`, `smt`     |
 | Quy nạp số nguyên có dấu                    | `induction`     | `auto` trên từng nghĩa vụ được sinh ra |
 | Tách trường hợp một lần                     | `cases`         | `blast`            |
-| Viết lại theo một bổ đề đã biết             | `rewrite`       | `simp(on = [...])` |
+| Viết lại theo một bổ đề đã biết             | `rewrite`       | `simp_with([...])` |
 | Khai triển một định nghĩa có tên            | `unfold`        | `simp`             |
-| Chưa rõ — lý thuyết SMT tổng quát            | `smt`           | `auto(depth = 12)` |
+| Chưa rõ — lý thuyết SMT tổng quát            | `smt`           | `auto`             |
 | Đường dẫn lập phương / HoTT                 | `cubical`       | —                  |
 | Luật phạm trù / hàm tử / monad              | `category_simp` | `category_law`     |
 | "Tôi đã có sẵn chứng kiến"                  | `exact`         | `apply`            |

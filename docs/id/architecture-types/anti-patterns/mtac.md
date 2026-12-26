@@ -5,7 +5,7 @@ description: "Pita MTAC: inkonsistensi temporal, kerapuhan kontrafaktual, adjoin
 slug: "/id/docs/architecture-types/anti-patterns/mtac"
 locale: "id"
 canonicalId: "architecture-types/anti-patterns/mtac"
-canonicalSha256: "3b2324d7d1768f48"
+canonicalSha256: "fd3e684d0a69595b"
 ---
 
 # Anti-pola modal-temporal (AP-027 .. AP-032) {#modal-temporal-anti-patterns-ap-027-ap-032}
@@ -157,7 +157,7 @@ mencakup kelima pengamat kanonik (`EndUser`, `PeerCog`, `Stakeholder`,
 
 **Mengapa hal ini penting.** Menurut prinsip Yoneda arsitektural, dua
 arsitektur setara secara Yoneda jika dan hanya jika proyeksi setiap pengamat
-kanonik sepakat (lihat [`core.architecture.yoneda`](../../verification/proofs)).
+kanonik sepakat (lihat [`core.architecture.yoneda`](../operationalisation.md#2-10-core-architecture-yoneda)).
 Pemfaktoran ulang yang diklaim setara secara Yoneda sambil mengubah proyeksi
 bagi pengamat mana pun — atau menghilangkan pengamat kanonik dari pemeriksaan —
 adalah klaim kesetaraan yang tidak sahih.

@@ -4,7 +4,7 @@ title: Como Contribuir
 description: Como propor mudanças, abrir issues e enviar pull requests.
 locale: "pt-br"
 canonicalId: "community/contributing"
-canonicalSha256: "51b9b8ec50c3c663"
+canonicalSha256: "3b6f45d07563e925"
 slug: "/pt-br/docs/community/contributing"
 ---
 
@@ -73,12 +73,14 @@ Pré-requisitos:
 - **Toolchain Rust**: fixada por `rust-toolchain.toml` (edição Rust 2024; o `rustup` instala automaticamente o canal nightly fixado quando você executa `cargo`).
 - **LLVM 23.1.8**: compilado localmente em `llvm/install/` via `./llvm/build.sh` (`verum_llvm_sys` e `verum_codegen` vinculam-se a ele).
 - O build padrão compila o Z3 5.5.0 a partir de `vendor/z3`. O backend opcional cvc5 utiliza o cvc5 1.5.0.
-- **Sistema operacional hospedeiro**: macOS ou Linux.
+- **Sistema operacional hospedeiro**: macOS ou Linux nativamente; Windows tem suporte via MSVC ou WSL2.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
 git submodule update --init --depth 1 -- vendor/z3
+# Optional: if working on the cvc5 backend, also initialize its submodule:
+# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
 ./llvm/build.sh                  # builds local LLVM 23.1.8 under llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
@@ -168,8 +170,11 @@ registro e os gates de verificação de lançamento.
 - **`verum fmt`** antes de fazer commit.
 - **`verum lint --deny-warnings`** deve passar sem falhas.
 - **Tipos de refinamento** sempre que o invariante for essencial para a corretude.
-- **`@verify(static)`** é o padrão; promova para `@verify(formal)` em
-  funções críticas de segurança.
+- **Anotações de verificação**: perfis de projeto assumem por padrão `runtime`
+  (`application` e `systems`) ou `formal` / `certified` (`research`),
+  e `[verify].default_strategy` assume por padrão `"formal"`; anote
+  funções críticas de segurança da stdlib explicitamente com `@verify(formal)`
+  (ou superior).
 
 ### Mensagens de commit {#commit-messages}
 

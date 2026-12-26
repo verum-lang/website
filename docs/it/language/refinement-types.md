@@ -4,7 +4,7 @@ title: Tipi di raffinamento
 description: "Documentazione di Verum: Tipi di raffinamento."
 locale: "it"
 canonicalId: "language/refinement-types"
-canonicalSha256: "4ce93c7b70ae1474"
+canonicalSha256: "581995b2836653a9"
 slug: "/it/docs/language/refinement-types"
 ---
 
@@ -43,6 +43,7 @@ Il linguaggio dei predicati di raffinamento è intenzionalmente piccolo e decidi
 - **Connettivi booleani**: `&&`, `||`, `!`.
 - **Aritmetica**: `+`, `-`, `*`, `/`, `%` (con la non linearità instradata verso il backend con il nucleo non lineare più potente).
 - **Operazioni bit a bit**: `&`, `|`, `^`, `<<`, `>>`.
+
 :::info{title="Cosa nomina il valore e cosa accade in caso di refuso"}
 La forma del predicato determina quali nomi legano il valore:
 
@@ -235,17 +236,21 @@ type Octet        is Int   { 0 <= self && self <= 255 };
 ### Collezioni raffinate per lunghezza {#length-refined-collections}
 
 ```verum
-type NonEmpty<T>          is List<T> { self.len() > 0 };
-type AtLeast<T, const N: Int>  is List<T> { self.len() >= N };
-type ExactLen<T, const N: Int> is List<T> { self.len() == N };
+type NonEmpty<T>              is List<T> { self.len() > 0 };
+type AtLeast<T, N: meta Int>  is List<T> { self.len() >= N };
+type ExactLen<T, N: meta Int> is List<T> { self.len() == N };
 ```
 
 ### Ordinamento / struttura {#sortedness-structure}
 
 ```verum
-type Sorted<T: Ord>       is List<T> { self.is_sorted() };
-type Unique<T: Eq + Hash> is List<T> { self.is_unique() };
-type Palindrome           is Text   { self == self.reversed() };
+type Sorted<T: Ord> is List<T> { self.is_sorted() };
+type Unique<T: Eq>  is List<T> {
+    forall i in 0..self.len().
+        forall j in (i + 1)..self.len().
+            self[i] != self[j]
+};
+type Palindrome     is Text    { self == self.reverse() };
 ```
 
 ### Forma testuale {#textual-shape}
@@ -442,11 +447,11 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
     forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
 }
 
-type Sorted<T: Ord> is List<T> { is_sorted(self) };
+type Sorted<T: Ord> is List<T> { is_sorted(&self) };
 
 @verify(formal)
 fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     let mut out = xs.clone();
     let pos = out.partition_point(|y| *y < x);
@@ -461,7 +466,7 @@ illustra questo esempio completo con invarianti di ciclo e fusione.
 ## Relazione con il kernel fidato {#relation-to-the-trusted-kernel}
 
 I tipi di raffinamento raggiungono il kernel come il costruttore
-`Refine { base, binder, predicate }` in `verum_kernel.CoreTerm`. La regola
+`Refine { base, binder, predicate }` in `verum_kernel::CoreTerm`. La regola
 del kernel è:
 
 > `base` abita un qualche `Universe(u)`; `predicate` è ben tipizzato sotto

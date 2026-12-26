@@ -4,7 +4,7 @@ title: "Kanıt DSL'i"
 description: "Verum'da teoremler, lemmalar, taktikler ve hesaplamalı kanıtlar."
 locale: "tr"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9a6fe738ec2768d2"
+canonicalSha256: "9622a75fcf4a809a"
 slug: "/tr/docs/language/proof-dsl"
 ---
 
@@ -221,18 +221,24 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle`, derleyicinin tanıdığı bir meta-işlev değildir"}
+:::warning{title="`@llm_oracle`, kayıtlı bir derleyici meta-işlevi değildir"}
 
-Bu ad derleyicinin hiçbir yerinde bildirilmemiştir; bu nedenle yukarıdaki
-çağrı şu uyarıyı üretir:
+İfade konumundaki her `@name(...)` çağrısı, tür çıkarımından önce tek
+`verum_ast::meta_fn::REGISTRY` otoritesine karşı denetlenir.
+`@llm_oracle` ne kayıtlı bir derleyici meta-işlevi ne de kapsamda bir
+`meta` bildirimi olduğu için, denetlenen kodda çağrılması `Unit` olarak
+türlenmek veya `nil` değerine indirgenmek yerine doğrudan
 
-    warning<E0410>: unknown meta-function `@llm_oracle`
+    error<E0410>: unknown meta-function `@llm_oracle`
 
-ve ifade `Unit` türünü alır — bu da `Giry<Prop>` ile birleşmeyeceğinden
-örnek tür denetiminde durur. Standart kütüphane de bunu `core/math/tactics.vr`
-içinde, varsayılan olarak kapalı olan `@cfg(feature = "llm_oracle")`
-geçidinin arkasında çağırır. Bu bloğu çalışan bir taktik olarak değil,
-bir oracle taktiğinin amaçlanan yapısı olarak okuyun.
+hatasıyla reddedilir (genişletilmemiş bir yerel `meta` bildirimine yapılan
+çağrılar da benzer şekilde `error<E0441>` ile reddedilir). Bir `tactic`
+gövdesinin içinde tür denetimi gövdeye girmez (yukarıda belirtildiği
+gibi); bu nedenle orada yalnızca ayrıştırıcının `E0410` uyarısı
+geçerlidir. Standart kütüphane `core/math/tactics.vr` içinde, varsayılan
+olarak kapalı olan `@cfg(feature = "llm_oracle")` geçidinin arkasında
+`@llm_oracle` çağrısına yer verir. Yukarıdaki bloğu çalıştırılabilir bir
+kod yerine bir oracle taktiğinin amaçlanan biçimi olarak okuyun.
 :::
 
 Tam dilbilgisi, parametre türü tablosu ve birleştirici başvurusu için bkz.
@@ -295,9 +301,11 @@ Bir kanıt terimi — önermenin türünün açık bir ifadesi. Zaten yapıcı
 (constructive) bir tanığınız olduğunda kullanılır.
 
 ```verum
-theorem refl<T>(x: T) -> Path<T>(x, x)
+mount core.math.hott.{HottPath, refl};
+
+theorem eq_refl<T>(x: T) -> HottPath<T>(x, x)
 {
-    proof = path_refl(x)
+    proof = refl(x)
 }
 ```
 

@@ -4,7 +4,7 @@ title: Składnia
 description: Kompletna powierzchnia leksykalna i składniowa języka Verum.
 locale: "pl"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/pl/docs/language/syntax"
 ---
 
@@ -82,9 +82,10 @@ odrzucanych w pozycji wiązania oraz wszystkich słów kontekstowych):
 | **Kontrakty**         | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some`    |
 | **Dowody**            | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **Typy**              | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **Wartości**          | `true`, `false`, `null`                                              |
+| **Wartości**          | `true`, `false`                                                      |
 
-Pełne wyliczenie jest normatywne i znajduje się w
+Verum nie ma słowa kluczowego ani literału `null`; brak wartości reprezentuje
+`Maybe.None`. Pełne wyliczenie jest normatywne i znajduje się w
 **[Słowach kluczowych](/pl/docs/reference/keywords)**.
 
 ### Identyfikatory {#identifiers}
@@ -219,12 +220,15 @@ obniżanie specyfikatorów formatu jeszcze do nich nie przekazuje wywołań.
 :::
 
 Surowe napisy wielowierszowe (`"""..."""`) nie przetwarzają sekwencji ucieczki i
-nie interpolują; dosłowny ciąg `"""` wewnątrz treści zapisuje się przez podwojenie
-do `""""`:
+nie interpolują. Osadzone znaki `"` oraz `""` nie wymagają eskejpowania; ciąg
+trzech lub więcej kolejnych znaków `"` zamyka literał, przy czym wszelkie
+nadmiarowe cudzysłowy ponad zamykające `"""` są zachowywane jako dosłowne
+cudzysłowy końcowe:
 
 ```verum
-let r1 = """content with " inside""";        // pojedyncze cudzysłowy nie wymagają eskejpowania
-let r2 = """""value""""";                    // dosłowne """ podwojone jako """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value" (4 zamykające cudzysłowy -> 1 dosłowny " + """)
+let r3 = """""double-quoted""""";            // ""double-quoted"" (5 zamykających cudzysłowów -> 2 dosłowne "" + """)
 ```
 
 Dla napisów wielowierszowych z interpolacją użyj `f"""..."""` (ze wstawkami
@@ -239,11 +243,15 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-Literały znakowane są **walidowane w czasie kompilacji** według gramatyki
-znacznika i wytwarzają typowane wartości (`JsonValue`, `SqlQuery`, `Regex`, `Url`,
-`DateTime`, `IpAddress`…). Zobacz
+Literały znakowane niosą znacznik domenowy, który przypisuje typ nominalny
+(`Json`, `SqlQuery`, `Regex`, `Uri`, `DateTime`, `IpAddr`,
+`ShellCommand`, …) zamiast zwykłego `Text`. W domyślnym potoku CLI literały
+`json#` oraz `sh#` przechodzą sprawdzenia strukturalne w czasie parsowania, a
+`sh#` obniża się bezpośrednio do `ShellCommand`; pełne parsowanie zawartości
+w czasie kompilacji przez `LiteralRegistry` działa w fazie
+`MacroExpansionPhase` (`verum_compiler::api::compile_with_config`). Zobacz
 **[Literały znakowane](/pl/docs/language/tagged-literals)**, aby poznać pełny
-rejestr.
+rejestr oraz obecne granice walidacji.
 
 ### Literały znakowe {#character-literals}
 

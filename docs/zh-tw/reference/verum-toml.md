@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 文件：Verum.toml。"
 locale: "zh-tw"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "81b896d6daae94af"
+canonicalSha256: "c75b162bbdf55100"
 slug: "/zh-tw/docs/reference/verum-toml"
 ---
 
@@ -51,9 +51,9 @@ profile = "application"          # application | systems | research
 
 | 設定檔 | Unsafe | 相依型別 | 目標對象 |
 |--------|--------|----------|----------|
-| `application`（預設） | — | 選擇性啟用 | 約 80% 使用者——無 `unsafe`，精化型別 + 執行期檢查 |
+| `application`（預設） | ✗ | 選擇性啟用 | 約 80% 使用者——無 `unsafe`，精化型別 + 執行期檢查 |
 | `systems`               | ✓ | ✓ | 配置器、驅動程式、作業系統程式碼 |
-| `research`              | ✓ | ✓ + 強制驗證 | 高度仰賴證明的程式碼 |
+| `research`              | ✗ | ✓ + 強制驗證 | 高度仰賴證明的程式碼（形式化證明、無 `unsafe`） |
 
 ## `[dependencies]`、`[dev_dependencies]`、`[build_dependencies]` {#dependencies-devdependencies-builddependencies}
 
@@ -105,15 +105,22 @@ CLI 接受 `verum build --features gpu` 與 `--all-features`。發佈流程會�
 
 ```toml
 [build]
-target            = "native"         # 或目標三元組 (target triple)
-opt_level         = 2                # 0-3
-incremental       = true
-lto               = false            # 此處為布林值；策略設定請使用 [lto]
-codegen_units     = 16
-panic             = "unwind"         # unwind | abort
+# 現行有效設定
 windows_subsystem = "console"        # console | gui（僅限 Windows PE；CLI --windows-subsystem 可覆寫）
 strict_codegen    = false            # 將錯誤等級的寬容略過升級為硬性錯誤（--strict-codegen 可覆寫）
+
+# 前瞻性設定（會剖析與驗證，但尚未接線至建置管線）
+target            = "native"         # 有效控制項：[llvm].target_triple 或 CLI --target
+opt_level         = 2                # 有效控制項：[profile.<dev|release>].opt_level 或 --release
+incremental       = true             # 前瞻性欄位
+lto               = false            # 有效控制項：[linker].lto 或 CLI --lto
+codegen_units     = 16               # 前瞻性欄位
+panic             = "unwind"         # 前瞻性欄位（unwind | abort）
 ```
+
+:::note{title="現行與前瞻性的 `[build]` 欄位"}
+`[build]` 區段中僅有 `windows_subsystem` 與 `strict_codegen` 已接線至建置管線。其餘欄位（`target`、`opt_level`、`incremental`、`lto`、`codegen_units` 與 `panic`）雖會由資訊清單載入器剖析並驗證，並在設為非預設值時發出除錯診斷訊息，但目前尚未影響程式碼產生。如需實際生效的控制項，請改用 `[llvm].target_triple` / `--target`、`[profile.<dev|release>].opt_level` / `--release`，以及 `[linker].lto` / `--lto`。
+:::
 
 `windows_subsystem` 控制 Windows PE 可執行檔在啟動時是否配置主控台視窗（`/SUBSYSTEM:CONSOLE` 與 `/SUBSYSTEM:WINDOWS`），在非 Windows 目標上會被忽略。優先順序為 `--windows-subsystem`，其次為 `[build].windows_subsystem`，接著為 `fn main` 上的原始碼層級 `@gui` / `@console` 屬性，最後預設為 `console`。
 
@@ -139,27 +146,28 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 
 `tier` 接受字串 `"0"`、`"interpreter"`、`"interp"` 表示直譯器模式，以及 `"1"`、`"aot"`、`"release"`、`"native"` 表示 AOT 模式。`cbgr_checks` 採用 kebab-case 命名，對應[三層參考模型](/zh-tw/docs/language/cbgr)：`optimized` 允許逃逸分析省略已證明安全的檢查、`proven` 僅檢查無法證明的項目，而 `audit-points` 則將檢查限制於邊界點。每個鍵值與每個子表皆為選擇性；若省略 `[profile.release]`，則退回編譯器的預設 release 設定。
 
-### 驗證層級 — 十四種策略階梯 {#verification-levels-fourteen-strategy-ladder}
+### 驗證層級 — 十三種策略階梯 {#verification-levels-fourteen-strategy-ladder}
 
-每個設定檔的 `verification` 欄位（以及下方 `[verify]` 的 `default_strategy`）接受十五個小寫字串之一：包含文法所允許的十四種驗證策略，加上僅供工具端使用的 `none` 哨兵值。策略排列於嚴格單調遞增的 ν-序數階梯上，因此策略提升始終只朝單一方向檢查（寬鬆 → 嚴格）。
+每個 `[profile.*]` 子表的 `verification` 欄位接受十四個小寫字串之一：包含文法所允許的十三種驗證策略，加上僅供工具端使用的 `none` 哨兵值。策略排列於嚴格單調遞增的 ν-序數階梯上，因此策略提升始終只朝單一方向檢查（寬鬆 → 嚴格）。
 
-| 值                   | ν-序數         | 策略                                                                                           | 適用時機 |
-|----------------------|:--------------:|------------------------------------------------------------------------------------------------|----------|
-| `none`               | —              | 不檢查（僅限工具端哨兵值——不對應 `@verify(...)` 屬性）                                       | 永遠不會自動選取；僅供明確覆寫時使用。 |
-| `runtime`            | 0              | 執行期斷言；無形式化證明                                                                       | `application` 設定檔的預設值。 |
-| `static`             | 1              | 資料流 + CBGR（基於權能與世代的參考）                                                          | 無需 SMT 即可輕鬆判定的精化型別。 |
-| `fast`               | 2              | 具縮減逾時上限（≤ 100 ms / 目標）的能力路由器                                                  | 可容忍 UNKNOWN；適合反覆疊代開發。 |
-| `complexity_typed`   | < ω (n)        | 有界算術驗證（V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀）；多項式時間；CI ≤ 30 秒                      | 密碼學協定、即時系統、嵌入式系統。 |
-| `formal`             | ω              | 完整 SMT 驗證（預設策略）                                                                      | `research` 設定檔的預設 `dev` 設定。 |
-| `proof`              | ω + 1          | 使用者策略區塊 + 核心重新檢查（涵蓋 SMT；允許歸納法）                                          | 定理 / 基礎引理。 |
-| `thorough`           | ω · 2          | 延長逾時的組合競速；強制要求 `decreases` / `invariant` / `frame`                               | 捕捉遺漏的規格。 |
-| `reliable`           | ω · 2 + 1      | `thorough` + 跨求解器一致性：兩個配接器必須同時傳回 UNSAT                                      | 不一致時傳回 UNKNOWN。 |
-| `certified`          | ω · 2 + 2      | `reliable` + 證明書具體化 + 多格式匯出                                                         | `research` 設定檔的預設 `release` 設定；`.verum-cert` 匯出（Coq / Lean / Dedukti / Metamath）所需。 |
-| `coherent_static`    | ω · 2 + 3      | 弱操作連貫性——α-cert + 符號 ε-主張；複雜度為 `\|P\|·\|φ\|` 的多項式；CI ≤ 60 秒                | 需要連貫性之程式碼的正式環境備援方案。 |
-| `coherent_runtime`   | ω · 2 + 4      | 混合式操作連貫性——α-cert + 執行期 ε-監控器；追蹤有界；CI ≤ 5 分鐘                              | 混合式連貫性；可接受執行期監控。 |
-| `coherent`           | ω · 2 + 5      | 嚴格操作連貫性——α/ε 雙向檢查；單指數複雜度；CI ≤ 30 分鐘                                       | 需要完整操作連貫性的關鍵安全程式碼。 |
-| `synthesize`         | ≤ ω · 3 + 1    | 反向證明搜尋（程式合成）；由能力路由器派送的 SyGuS 配接器填補孔洞                              | 成本無上限——僅供明確選擇性啟用。 |
-| `assume`             | —              | **不執行任何驗證**——脫離階梯的逃生門                                                           | 透過 `verum audit --assumptions` 稽核追蹤；僅於義務已在驗證管線之外確立時使用。 |
+由於 `VerificationLevel` 反序列化時採用不含底線的小寫變體名稱，`[profile.*].verification` 會以無底線形式拼寫三種多字組策略（`complexitytyped`、`coherentstatic`、`coherentruntime`），而原始碼層級的 `@verify(...)` 屬性與 `[verify].default_strategy` 則使用文法中帶底線的拼寫（`complexity_typed`、`coherent_static`、`coherent_runtime`）。
+
+| `[profile.*].verification` | `@verify(...)` 拼寫 | ν-序數 | 策略 | 適用時機 |
+|----------------------------|---------------------|:------:|------|----------|
+| `none` | *（僅限工具端）* | — | 不檢查（僅限工具端哨兵值——不對應 `@verify(...)` 屬性） | 永遠不會自動選取；僅供明確覆寫時使用。 |
+| `runtime` | `runtime` | 0 | 執行期斷言；無形式化證明 | `application` 設定檔的預設值。 |
+| `static` | `static` | 1 | 資料流 + CBGR（基於權能與世代的參考） | 無需 SMT 即可輕鬆判定的精化型別。 |
+| `fast` | `fast` | 2 | 具縮減逾時上限（≤ 100 ms / 目標）的能力路由器 | 可容忍 UNKNOWN；適合反覆疊代開發。 |
+| `complexitytyped` | `complexity_typed` | < ω (n) | 有界算術驗證（V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀）；多項式時間；CI ≤ 30 秒 | 密碼學協定、即時系統、嵌入式系統。 |
+| `formal` | `formal` | ω | 完整 SMT 驗證（預設策略） | `research` 設定檔的預設 `dev` 設定。 |
+| `proof` | `proof` | ω + 1 | 使用者策略區塊 + 核心重新檢查（涵蓋 SMT；允許歸納法） | 定理 / 基礎引理。 |
+| `thorough` | `thorough` | ω · 2 | 延長逾時的組合競速；強制要求 `decreases` / `invariant` / `frame` | 捕捉遺漏的規格。 |
+| `reliable` | `reliable` | ω · 2 + 1 | `thorough` + 跨求解器一致性：兩個配接器必須同時傳回 UNSAT | 不一致時傳回 UNKNOWN。 |
+| `certified` | `certified` | ω · 2 + 2 | `reliable` + 證明書具體化 + 多格式匯出 | `research` 設定檔的預設 `release` 設定；`.verum-cert` 匯出（Coq / Lean / Dedukti / Metamath）所需。 |
+| `coherentstatic` | `coherent_static` | ω · 2 + 3 | 弱操作連貫性——α-cert + 符號 ε-主張；複雜度為 `\|P\|·\|φ\|` 的多項式；CI ≤ 60 秒 | 需要連貫性之程式碼的正式環境備援方案。 |
+| `coherentruntime` | `coherent_runtime` | ω · 2 + 4 | 混合式操作連貫性——α-cert + 執行期 ε-監控器；追蹤有界；CI ≤ 5 分鐘 | 混合式連貫性；可接受執行期監控。 |
+| `coherent` | `coherent` | ω · 2 + 5 | 嚴格操作連貫性——α/ε 雙向檢查；單指數複雜度；CI ≤ 30 分鐘 | 需要完整操作連貫性的關鍵安全程式碼。 |
+| `synthesize` | `synthesize` | ≤ ω · 3 + 1 | 反向證明搜尋（程式合成）；由能力路由器派送的 SyGuS 配接器填補孔洞 | 成本無上限——僅供明確選擇性啟用。 |
 
 **方向性** — 在以 `@verify(runtime)` 編譯的函式上標註 `@verify(proof)` 一律會被接受（寬鬆 → 嚴格，依 ν-序數單調遞增）。反向操作則需重新證明，並會遭層級推論階段拒絕。
 
@@ -170,12 +178,13 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 ```toml
 [verify]
 # 基本行為
-default_strategy      = "formal"          # runtime | static | formal | fast |
-                                          # thorough | certified | synthesize
+default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
+                                          # proof | thorough | reliable | certified |
+                                          # coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # 寫入 .verum/state/smt-stats.json
 persist_stats         = true
-fail_on_divergence    = true              # certified + 跨驗證器歧異 = 建置失敗
+fail_on_divergence    = true              # 前瞻性欄位：會剖析與驗證，但尚未接線
 
 # 預算 / 剖析調整參數——工作流程請見 `docs/verification/performance.md` 與
 # `docs/verification/cli-workflow.md`。
@@ -193,17 +202,16 @@ cache_ttl               = "30d"           # 逐出早於此期限的項目
 distributed_cache       = "s3://my-bucket/verify-cache"
 distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
-# 依模組覆寫：作用範圍較頂層 [verify] 更窄。
+# 前瞻性依模組覆寫（會剖析與驗證，但尚未接線至派送流程）。
 [verify.modules."crypto.signing"]
 strategy                = "certified"
 solver_timeout_ms       = 60_000
 
 # 具名設定檔——透過 `verum verify --verify-profile <name>` 選取。
-# 繼承順序：CLI 旗標 > 設定檔 > [verify] > 預設值。
+# 現行繼承順序：CLI 旗標 > 設定檔 > [verify] > 預設值。
 [verify.profiles.release]
 default_strategy        = "certified"
 solver_timeout_ms       = 300_000
-fail_on_divergence      = true
 
 [verify.profiles.ci]
 default_strategy        = "fast"
@@ -211,15 +219,20 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
+:::note{title="前瞻性 `[verify]` 欄位"}
+`[verify.modules."<path>"]` 與 `[verify].fail_on_divergence` 會由資訊清單載入器剖析並驗證（設定時會發出除錯追蹤訊息），但尚未接線至驗證派送管線。`[verify.profiles.<name>]` 底下的具名設定檔、`default_strategy`、`solver_timeout_ms`、`enable_telemetry`、`persist_stats` 與 `[verify.solver.*]` 皆已實際生效。
+:::
+
 各策略的逾時乘數：`fast 0.3×`、`thorough 2×`、`certified 3×`、`synthesize 5×`。
 
-優先順序（最高 → 最低）：
+現行優先順序（最高 → 最低）：
 
 1. CLI 旗標（`--solver`、`--timeout`、`--budget`、`--distributed-cache` 等）。
 2. 若有設定 `--verify-profile <name>`，則套用對應的 `[verify.profiles.<name>]`。
-3. `[verify.modules."module.path"]` 中的依模組覆寫設定（適用於位於該模組及其子模組內的函式）。
-4. 頂層 `[verify]`。
-5. 內建預設值。
+3. 頂層 `[verify]`。
+4. 內建預設值。
+
+*（保留的 `[verify.modules."module.path"]` 資料表會進行剖析，但派送期間尚未採用。）*
 
 人類可讀的時間長度單位支援 `s`、`m`、`h`、`d` 後綴（或裸整數代表秒數）。
 
@@ -537,48 +550,56 @@ strip             = true
 
 ## `[llvm]`、`[optimization]`、`[lto]`、`[pgo]`、`[cross_compile]` {#llvm-optimization-lto-pgo-crosscompile}
 
-LLVM 後端微調。這些區段讓您能超越 `[build]` 所公開的範圍來控制原生程式碼產生器。
+LLVM 後端設定與前瞻性的原生建置區段。目前僅 `[llvm]` 會由程式碼產生實際讀取；`[optimization]`、`[lto]`、`[pgo]` 與 `[cross_compile]` 會由資訊清單載入器剖析並驗證，但尚未接線至建置管線。
 
 ```toml
+# 現行有效：由 LLVM 後端讀取
 [llvm]
-target_triple    = "x86_64-unknown-linux-gnu"   # 為 LLVM 覆寫 `[build].target`
+target_triple    = "x86_64-unknown-linux-gnu"   # LLVM 程式碼產生的目標三元組
 target_cpu       = "native"                     # "native" | "generic" | "znver3" | …
 target_features  = "+avx2,+fma"                 # 以逗號分隔，帶有 `+`/`-` 前綴
 
+# 前瞻性：會剖析與驗證，但尚未接線至程式碼產生
 [optimization]
-level    = 3           # 0–3，當您需要與 CLI 的 debug/release 映射分開調整時，
-size_opt = false       # 可與 `[build].opt_level` 正交設定
+level    = 3           # 有效控制項：[profile.<dev|release>].opt_level 或 --release
+size_opt = false
 inline   = true
 
 [lto]
-enabled = true
-mode    = "thin"       # "thin"（快速、中等最佳化收益）| "full"（較慢、最大最佳化收益）
+enabled = true         # 有效控制項：[linker].lto = "thin" | "full" 或 --lto
+mode    = "thin"
 
 [pgo]
-enabled      = true
+enabled      = true    # 尚未接線至 LLVM/MLIR 後端
 profile_path = "target/pgo/default.profdata"
 
 [cross_compile]
-target  = "aarch64-apple-darwin"
-sysroot = "/opt/xcode-sdks/MacOSX.sdk"
-linker  = "clang"
+target  = "aarch64-apple-darwin"                # 有效控制項：[llvm].target_triple 或 --target
+sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # 尚未接線
+linker  = "clang"                               # 尚未接線
 ```
 
-**`[cross_compile]` 會被剖析與驗證，但目前尚未將 `target` / `sysroot` / `linker` 接線至工具鏈呼叫**——設定此區段僅可被觀測到（建置時會發出一行記錄該數值的除錯紀錄），除此之外不具任何作用。目前實際運作的交叉編譯路徑為 `[llvm].target_triple` 或 `--target` CLI 旗標；`sysroot` 與 `linker` 尚無可運作的資訊清單對應欄位——請比照其他交叉編譯工具鏈的做法，直接將它們傳遞給您的系統連結器（請參閱[安裝 → 交叉編譯 Verum 程式](/zh-tw/docs/getting-started/installation#cross-compiling-verum-programs)）。
+:::warning{title="前瞻性區段：`[optimization]`、`[lto]`、`[pgo]` 與 `[cross_compile]`"}
+資訊清單載入器會剖析並驗證 `[optimization]`、`[lto]`、`[pgo]` 與 `[cross_compile]`（在存在非預設值時記錄診斷訊息），但這四個區段目前皆未傳遞至建置或連結器管線。請改用以下實際生效的控制項：
 
-CLI 對應項目（建置時期）：
+- **目標三元組／交叉編譯：** `[llvm].target_triple` 或 `--target <TRIPLE>`（請參閱[安裝 → 交叉編譯 Verum 程式](/zh-tw/docs/getting-started/installation#cross-compiling-verum-programs)）。
+- **最佳化層級：** `[profile.<dev|release>].opt_level` 或 `--release`。
+- **LTO：** `[linker].lto = "thin" | "full"`（或 `[profile.release.linker].lto`）或 `--lto thin|full`。
+- **PGO、自訂 sysroot 與自訂連結器驅動程式：** 請直接透過 `[linker].extra_flags` 或系統連結器傳遞平台旗標。
+:::
 
-| TOML 欄位 | CLI 旗標 |
-|-----------|----------|
-| `[build].target`、`[llvm].target_triple` | `--target TRIPLE` |
-| `[optimization].level`、`[build].opt_level` | `--release`（= 3） |
-| `[lto].enabled` + `[lto].mode` | `--lto thin\|full` |
-| `[build].incremental` | 啟用時 `--timings` 會觸發報告 |
-| 靜態連結 | `--static-link` |
-| 符號剝除 | `--strip` / `--strip-debug` |
+現行有效的資訊清單控制項及其 CLI 對應項目（建置時期）：
+
+| 有效 TOML 欄位 | CLI 旗標 |
+|----------------|----------|
+| `[llvm].target_triple` | `--target TRIPLE` |
+| `[profile.release].opt_level` | `--release`（= 3） |
+| `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
+| `[linker].static_link` | `--static-link` |
+| `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |
 | 輸出產物 | `--emit-asm`、`--emit-llvm`、`--emit-bc`、`--emit-types`、`--emit-vbc` |
 
-在當前建置中，CLI 旗標**一律會覆寫**資訊清單；`verum.toml` 中的數值則是描述專案的基準設定。`[cross_compile]` 是例外——如前所述，它目前完全不會傳遞至建置流程。
+在當前建置中，CLI 旗標**一律會覆寫**現行有效的資訊清單控制項；`Verum.toml` 中的數值則是描述專案的基準設定。
 
 ## `[lint]` — Linter 原則 {#lint-linter-policy}
 
@@ -602,8 +623,8 @@ exempt-types         = ["UserId", "Hash"]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }
 
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "std"] }
-domain = { allow_imports = ["core", "std", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.refinement_policy]
 public_api_must_refine_int   = true

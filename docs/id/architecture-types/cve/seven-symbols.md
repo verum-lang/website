@@ -5,7 +5,7 @@ description: "Taksonomi tujuh glif yang mengklasifikasikan setiap artefak Verum:
 slug: "/id/docs/architecture-types/cve/seven-symbols"
 locale: "id"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "c33a0aa24808efe7"
+canonicalSha256: "f41d7e15ddce4f2e"
 ---
 
 # CVE — Tujuh simbol kanonis {#cve-seven-canonical-symbols}
@@ -75,7 +75,7 @@ untuk disambiguasi kanonisnya:
 | **Kronik pasca-fakta** | Riwayat terakumulasi dari eksekusi masa lalu | Bahan untuk kronik antifragilitas §15, BUKAN sumbu E |
 
 Enum `ExecutabilitySense` di sisi Verum
-(`core/architecture/types.vr::ExecutabilitySense`) memaparkan ketiganya;
+(`core.architecture.types.ExecutabilitySense`) memaparkan ketiganya;
 pin kesahihan `executability_sense_canonical_unique`
 (`core/architecture/types.vr`) menegakkan bahwa tepat satu nilai
 (`StructuralReadiness`) menjangkarkan CVE-E. Mencampuradukkan makna-makna ini
@@ -155,7 +155,7 @@ module my_app.crypto.aead;
 
 public fn encrypt(key: Key32, nonce: Nonce, plaintext: &Bytes)
     -> Bytes
-    where ensures (decrypt(key, nonce, result) == Some(plaintext))
+    where ensures (decrypt(key, nonce, result) == Maybe.Some(plaintext))
 { … }
 ```
 
@@ -219,7 +219,7 @@ di lokasi pemanggilan.
 module my_app.fs.canonical;
 
 public fn canonicalise(path: &Text) -> Result<Text, Error>
-    where ensures (result is Ok(c) => is_absolute(c) && no_dotdot(c))
+    where ensures (result is Result.Ok(c) => is_absolute(c) && no_dotdot(c))
 { … }
 ```
 
@@ -355,11 +355,15 @@ ada untuk keperluan migrasi.
 |---|---|
 | Kode sumber (Verum) | `Lifecycle.Theorem("v1.0")` |
 | Pesan diagnostik | `[T]` |
-| Kernel `Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
+| Kernel `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | JSON korpus audit (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
 | Hover LSP | `[T] theorem · since v1.0` |
-| Ekspor Coq | `Theorem … : … . Proof. … Qed.` |
-| Ekspor Lean | `theorem …` |
+
+`verum export` hanya mendukung `typed-ir` dan `owl2-fs` serta menolak
+ekspor teorema pembantu pembuktian eksternal (`coq`, `lean`, `agda`,
+`dedukti`, `metamath`) secara gagal-aman (*fail-closed*) dengan kode
+keluar `106` (hanya katalog skema aturan kernel abstrak yang dipancarkan
+secara terpisah oleh `verum audit --kernel-soundness`).
 
 Perenderan ini stabil lintas versi. Token glif kanonisnya
 adalah `"T"`, `"D"`, `"C"`, `"P"`, `"H"`, `"I"`, `"✗"` (Unicode
@@ -370,7 +374,8 @@ untuk `Plan` lawas.
 
 Pada **sisi kernel Rust**, `verum_kernel::arch::Lifecycle`
 memaparkan `.cve_glyph() -> &'static str`, `.tag() -> &'static str`,
-dan `.rank() -> u8` (semuanya proyeksi tipis atas `Lifecycle::meta()`).
+dan `.rank() -> u8` (semuanya proyeksi tipis atas
+`verum_kernel::arch::Lifecycle::meta()`).
 
 Pada **sisi stdlib Verum**, `core.architecture.types` memaparkan
 fungsi data murni yang bersesuaian `lifecycle_cve_glyph`,

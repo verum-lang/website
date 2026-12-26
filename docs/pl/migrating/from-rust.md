@@ -4,7 +4,7 @@ title: Z Rusta
 description: "Mapowanie pojęcie po pojęciu dla programistów Rusta przechodzących na Verum."
 locale: "pl"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "75031d76dd7f4d02"
+canonicalSha256: "1b25d7d1f3b6bee8"
 slug: "/pl/docs/migrating/from-rust"
 ---
 
@@ -51,7 +51,7 @@ poniżej pozwala szybko zacząć pisać kod; niuanse oznaczono jako
 | `async fn f() -> T` | `async fn f() -> T` (tak samo) |
 | `.await` | `.await` (tak samo) |
 | `use std::collections::*;` | `mount core.collections.*;` |
-| `mod foo;` | `module foo;` |
+| `mod foo;` | `module foo;` (podmoduł; zapis z kropką `module a.b;` deklaruje ścieżkę modułu bieżącego pliku) |
 | `pub`, `pub(crate)`, `pub(super)` | `public` (`pub` jest akceptowanym synonimem), `public(cog)`, `public(super)` |
 | (brak odpowiednika) | `public(in path)` — ograniczenie do nazwanego poddrzewa |
 | (brak odpowiednika) | `protected` — ograniczone do modułu definiującego przez mechanizm kontroli dostępu |
@@ -85,7 +85,7 @@ drogą ucieczki dla przypadku, którego CBGR nie potrafi wyrazić. Użyj `&check
 gdy chcesz, aby kompilator odrzucił kod wymagający sprawdzenia w czasie wykonania.
 
 **Trzy poziomy referencji.** `&T` jest sprawdzane przez CBGR (budżet projektowy < 15 ns,
-zwykle 1–2 ns na dereferencję — pojedyncze lokalne w linii cache porównanie
+zwykle kilka nanosekund na dereferencję — pojedyncze lokalne w linii cache porównanie
 generacji+epoki). Analiza ucieczki (escape analysis) awansuje większość `&T` do
 `&checked T` (koszt zerowy) w czasie kompilacji. Użyj `&checked T` **jawnie**,
 gdy chcesz, aby kompilator odrzucił kod, który w przeciwnym razie wymusiłby
@@ -150,10 +150,12 @@ type Ord is protocol extends Eq {
 
 **Spójność (coherence)**: taka sama „zasada sierot” (orphan rule) jak w Ruście —
 przynajmniej jeden z elementów (protokół albo typ) powinien należeć do kogu
-dostarczającego implementację. Jedna różnica, o której warto wiedzieć przed
-portowaniem: Verum *ostrzega* przy naruszeniu tam, gdzie `rustc` zgłasza błąd,
-więc osierocona implementacja odrzucona przez `cargo` tutaj się skompiluje.
-Traktuj to ostrzeżenie jako błąd, który należy rozwiązać.
+dostarczającego implementację. Nakładające się implementacje bez `@specialize`
+są twardymi błędami (`error<E405>`) w domyślnym trybie spójności `strict`,
+natomiast nienakładające się implementacje osierocone emitują obecnie
+ostrzeżenie `[coherence]`, zamiast przerywać kompilację. Traktuj to
+ostrzeżenie jako błąd, który należy rozwiązać (użyj opakowania newtype podczas
+łączenia obcych typów i protokołów).
 
 ---
 
@@ -228,7 +230,7 @@ Zobacz [metaprogramowanie](/pl/docs/language/meta/overview).
 
 ## No-std / systemy wbudowane {#no-std-embedded}
 
-`verum.toml`:
+`Verum.toml` (akceptuje również `verum.toml`):
 
 ```toml
 [language]
@@ -301,14 +303,14 @@ Zobacz [weryfikacja stopniowa](/pl/docs/verification/gradual-verification).
 | `cargo test` | `verum test` (zestaw flag zgodny z libtest; patrz niżej) |
 | `cargo bench` | `verum bench` (próbkowanie z budżetem czasu, punkty odniesienia) |
 | makro `proptest!` | atrybut `@property fn(args)` — wbudowany, bez dodatkowej paczki |
-| `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
+| `cargo-llvm-cov` | `verum test --coverage` (instrumentuje liczniki funkcji; eksport na dysk / do `llvm-cov` nie jest jeszcze zaimplementowany) |
 | `cargo check` | `verum check` |
 | `cargo doc` | `verum doc` |
 | `cargo fmt` | `verum fmt` |
 | `cargo clippy` | `verum lint` |
 | `cargo publish` | `verum package publish` |
-| `Cargo.toml` | `verum.toml` |
-| `Cargo.lock` | `Verum.lock` |
+| `Cargo.toml` | `Verum.toml` (akceptuje również `verum.toml`) |
+| `Cargo.lock` | `Verum.lock` (akceptuje również `verum.lock`) |
 | `rustup` | niepotrzebny — `verum` to pojedyncza samowystarczalna binarka |
 
 ---
@@ -316,8 +318,10 @@ Zobacz [weryfikacja stopniowa](/pl/docs/verification/gradual-verification).
 ## Testowanie {#testing}
 
 Powierzchnia testowania w Verum jest wbudowana w binarkę `verum` — bez
-osobnych paczek `proptest`, `criterion`, `insta` ani `cargo-llvm-cov`
-do instalacji. Model mentalny przypomina w przybliżeniu libtest, z
+osobnych paczek `proptest`, `criterion` ani `insta` do instalacji
+(`verum test --coverage` dodaje też podstawową instrumentację liczników
+funkcji, choć eksport na dysk / do `llvm-cov` nie jest jeszcze
+zaimplementowany). Model mentalny przypomina w przybliżeniu libtest, z
 natywnym testowaniem własności (property testing):
 
 ```rust
@@ -402,7 +406,7 @@ odzwierciedla pętlę test-driven development, jakiej oczekiwałby programista R
 ## Zobacz także {#see-also}
 
 - **[Przegląd języka](/pl/docs/getting-started/tour)** — 10-minutowy kurs przyspieszony.
-- **[Filozofia](/pl/docs/foundations/principles)** — dlaczego Verum podjęło
+- **[Zasady inżynierskie](/pl/docs/foundations/principles)** — dlaczego Verum podjęło
   inne decyzje projektowe.
 - **[Spektrum weryfikacji](/pl/docs/verification/gradual-verification)**
   — funkcja, której Rust nie ma.

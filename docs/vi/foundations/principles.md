@@ -4,7 +4,7 @@ title: Nguyên lý kỹ thuật
 description: Các nguyên lý kỹ thuật định hình mọi quyết định trong Verum — chỉ trả chi phí cho những gì sử dụng, tính trung thực ngữ nghĩa, tính đóng ba trục, không có runtime ẩn, và các nguyên lý giúp một mã nguồn duy nhất trải dài từ vi chương trình vi điều khiển tới kho định lý đã kiểm chứng.
 locale: "vi"
 canonicalId: "foundations/principles"
-canonicalSha256: "926a5db62f70a94f"
+canonicalSha256: "450770dbc6c9bdd2"
 slug: "/vi/docs/foundations/principles"
 ---
 
@@ -181,7 +181,7 @@ bất biến ghi sổ kép), và kho định lý nghiên cứu (`@verify(proof)`
 toàn bộ mô-đun) — *trong cùng một dự án*. **Xem [Kiểm chứng → Kiểm chứng
 tiệm tiến](/vi/docs/verification/gradual-verification).**
 
-## 5. Không trạng thái ẩn, không tác dụng ẩn {#5-no-hidden-state-no-hidden-effects}
+## 5. Không trạng thái ẩn, không phụ thuộc ẩn {#5-no-hidden-state-no-hidden-dependencies}
 
 Mọi phụ thuộc đều **tường minh**. Một hàm cần `Database` khai báo `using [Database]`.
 Một hàm cần `Logger` khai báo `using [Logger]`. Một hàm cần thời gian hiện tại
@@ -287,7 +287,7 @@ tin cậy là thứ người rà soát có thể kiểm toán, và kiểm toán 
 hiển thị rõ trong biên niên sử kiểm toán. Gỡ bỏ một tiên đề được trích dẫn là một
 bước thu hẹp cơ sở tin cậy đo đếm được. Thăng cấp một quy tắc «chấp nhận có nợ»
 thành «được giải trừ bởi khuôn khổ» là một cải tiến cụ thể và quy thuộc được.
-**Xem [Kiểm chứng → Nhân tin cậy](/vi/docs/verification/trusted-kernel).**
+**Xem [Kiến trúc → Nhân tin cậy](/vi/docs/architecture/trusted-kernel).**
 
 ## 8. Một mã nguồn duy nhất, không phân nhánh phương ngữ {#8-single-source-no-fork-between-dialects}
 
@@ -355,7 +355,8 @@ chấp nhận:
   thường; bộ máy kiểm chứng giải trừ các vị từ tại điểm dùng; thời gian chạy không
   bao giờ nhìn thấy phần tinh chỉnh.
 - **Kiểu phụ thuộc** với Σ, Π, kiểu đồng nhất và đường dẫn cubical. Một mảng chỉ mục
-  theo độ dài `[T; n]` (hoặc `List<T, n>`) có độ dài là một số nguyên ở mức kiểu
+  theo độ dài `[T; n]` (hoặc một cặp phụ thuộc
+  `type SizedVec is n: Int, data: [Int; n];`) có độ dài là một số nguyên ở mức kiểu
   tổ hợp trơn tru với các điểm gọi hàm tổng quát thông thường. Một đường dẫn
   `Path<A>(a, b)` giữa hai giá trị là một chứng minh hạng nhất cho sự bằng nhau của chúng.
 - **Kiểu tuyến tính và affine** cho các tài nguyên phải được dùng đúng một lần hoặc

@@ -4,7 +4,7 @@ title: Mẫu chủ động
 description: "Các mẫu do người dùng định nghĩa theo phong cách F# — toàn phần, bán phần và tham số hóa."
 locale: "vi"
 canonicalId: "language/active-patterns"
-canonicalSha256: "338e160592facad1"
+canonicalSha256: "272b4e3851b09d28"
 slug: "/vi/docs/language/active-patterns"
 ---
 
@@ -109,7 +109,7 @@ Nhóm ngoặc đơn **đầu tiên** là các tham số mẫu; nhóm **thứ hai
 Một mẫu trả về `Maybe<T>` là mẫu **bán phần**: khi khớp, nó tạo ra một giá trị `T` mà nhánh khớp có thể ràng buộc (bind):
 
 ```verum
-pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int();
+pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int().ok();
 
 match input {
     ParseInt()(n) => print(f"parsed {n}"),
@@ -122,13 +122,18 @@ Cặp ngoặc đơn thứ hai `(n)` chứa một **mẫu ràng buộc (binding p
 Các mẫu bán phần tham số hóa hoạt động theo cách tương tự:
 
 ```verum
+mount core.text.regex.Regex;
+
 pattern RegexMatch(re: Text)(s: &Text) -> Maybe<List<Text>> =
-    Regex.new(re).captures(s).map(|caps| caps.groups());
+    match Regex.new(re) {
+        Result.Ok(compiled) => compiled.captures(s.clone()),
+        Result.Err(_) => Maybe.None,
+    };
 
 fn describe(email: &Text) {
     match email {
         RegexMatch("^([^@]+)@([^@]+)$")(groups) =>
-            print(f"user = {groups[0]}, domain = {groups[1]}"),
+            print(f"user = {groups[1]}, domain = {groups[2]}"),
         _ => print("invalid email"),
     }
 }
@@ -139,7 +144,7 @@ Hoặc dạng gọn hơn không có tham số:
 ```verum
 pattern HeadTail<T>(xs: &List<T>) -> Maybe<(T, List<T>)> =
     if xs.is_empty() { Maybe.None }
-    else { Maybe.Some((xs[0], xs.slice_from(1))) };
+    else { Maybe.Some((xs[0], xs.slice(1, xs.len()))) };
 
 match items {
     HeadTail()((h, t)) => process(h, t),
@@ -155,7 +160,7 @@ Các mẫu chủ động có thể xuất hiện **ở bất kỳ đâu một m�
 let [Positive() & Even() & first, ..] = numbers
     else { fallback() };
 
-for (InRange(0, 255)(byte), offset) in stream.enumerate() {
+for (InRange(0, 255)() & byte, offset) in stream.enumerate() {
     write_at(offset, byte);
 }
 
@@ -188,17 +193,14 @@ Hãy ưu tiên mẫu chủ động khi điều kiện có thể tái sử dụng
 
 ## Tầm nhìn (Visibility) {#visibility}
 
-Một `public pattern` được xuất ra ngoài giống như bất kỳ mục khai báo nào khác. Các mẫu riêng tư chỉ có phạm vi cục bộ trong mô-đun. Các mẫu có thể được định nghĩa trong các khối `implement` và kế thừa các tham số tổng quát của kiểu triển khai.
+Một `public pattern` được xuất ra ngoài giống như bất kỳ mục khai báo cấp cao nhất nào khác. Các mẫu riêng tư chỉ có phạm vi cục bộ trong mô-đun. Các mẫu chủ động luôn là khai báo cấp cao nhất — các khối `implement` chỉ chấp nhận hàm, kiểu liên kết, hằng số và mệnh đề chứng minh, chứ không phải mục `pattern` — vì vậy một mẫu gắn với một kiểu tổng quát phải tự khai báo tham số kiểu của chính nó:
 
 ```verum
-// Một mẫu là một mục cấp cao nhất: `impl_item` trong văn phạm chấp nhận
-// `fn`, bí danh kiểu, `const` và mệnh đề chứng minh — chứ không phải `pattern` — vì vậy
-// một mẫu gắn với một kiểu sẽ tự mang tham số kiểu của chính nó.
 public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
-    forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1];
 
 match numbers {
-    List.Sorted() => "already sorted",
+    Sorted() => "already sorted",
     _ => "needs sort",
 }
 ```
@@ -235,13 +237,13 @@ Thân `unreachable()` sẽ được tối ưu hóa loại bỏ nếu bộ giải
 
 ## Bảng tóm tắt khai báo {#declaration-cheatsheet}
 
-| Dạng                                 | Khai báo                                                  | Cách dùng tại vị trí khớp |
-|--------------------------------------|-----------------------------------------------------------|---------------------------|
-| Toàn phần, không tham số             | `pattern Even(n) -> Bool = n%2==0;`                       | `Even()`                  |
-| Toàn phần, có tham số                | `pattern InRange(lo, hi)(n) -> Bool = lo<=n<=hi;`          | `InRange(0, 100)()`       |
-| Bán phần, không tham số              | `pattern Parse(s) -> Maybe<Int> = s.parse_int();`          | `Parse()(n)`              |
-| Bán phần, có tham số                 | `pattern Match(re)(s) -> Maybe<Text> = re.find(s);`        | `Match(rx#"...")(g)`      |
-| Bán phần tổng quát                   | `pattern First<T>(xs) -> Maybe<T> = xs.first();`           | `First()(h)`              |
+| Dạng                                 | Khai báo                                                                  | Cách dùng tại vị trí khớp |
+|--------------------------------------|---------------------------------------------------------------------------|---------------------------|
+| Toàn phần, không tham số             | `pattern Even(n: Int) -> Bool = n % 2 == 0;`                              | `Even()`                  |
+| Toàn phần, có tham số                | `pattern InRange(lo: Int, hi: Int)(n: Int) -> Bool = lo <= n && n <= hi;` | `InRange(0, 100)()`       |
+| Bán phần, không tham số              | `pattern Parse(s: &Text) -> Maybe<Int> = s.parse_int().ok();`             | `Parse()(n)`              |
+| Bán phần, có tham số                 | `pattern Match(re: Regex)(s: &Text) -> Maybe<Text> = re.find(s.clone());` | `Match(rx#"...")(g)`      |
+| Bán phần tổng quát                   | `pattern First<T>(xs: &List<T>) -> Maybe<T> = xs.first();`                | `First()(h)`              |
 
 ## Văn phạm {#grammar}
 

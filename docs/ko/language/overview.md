@@ -4,7 +4,7 @@ title: 언어 개요
 description: "Verum 언어 표면의 전체 지도 — 어휘 구조, 타입, 메모리, 컨텍스트, 계산 속성, 메타프로그래밍 및 증명."
 locale: "ko"
 canonicalId: "language/overview"
-canonicalSha256: "4839127f4213048c"
+canonicalSha256: "ff0a61da47101f6e"
 slug: "/ko/docs/language/overview"
 ---
 
@@ -94,9 +94,9 @@ Verum은 **런타임 의존성 주입**과 **컴파일 타임 부수 효과 추�
   증명 무관성(proof irrelevance), 유니버스 다형성 및 레벨 산술(`max`).
 - **[행 다형성](/ko/docs/language/row-polymorphism)** — 열린 레코드 타입
   `{ x: Int | r }` 및 현재 구현 경계.
-- **[텐서 타입](/ko/docs/language/tensor-types)** — 컴파일 타임 형상 검사와
-  형상에 대한 제로 런타임 오버헤드를 갖춘 형상 기반 다차원 배열
-  (`Tensor<Float32, [3, H, W]>`).
+- **[텐서 타입](/ko/docs/language/tensor-types)** — 컴파일 타임 형상 및
+  브로드캐스트 검사를 갖춘 형상 지정 CPU 텐서(`tensor<3, 224, 224> Float32`)와
+  `core.math.tensor`의 동적 런타임 형상 `Tensor<Float32>`.
 - **[프로토콜](/ko/docs/language/protocols)** — Verum의 인터페이스:
   메서드, 연관 타입, GAT, 특수화 및 부정 바운드.
 - **[제네릭](/ko/docs/language/generics)** — 타입 매개변수, 바운드,

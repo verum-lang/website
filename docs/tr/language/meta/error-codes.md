@@ -4,14 +4,14 @@ title: Meta Tanılamaları
 description: "Meta sistem hata kodlarının (`M0xx`–`M6xx`), ifade konumu meta-fonksiyon hatalarının (`E0410`, `E0441`–`E0446`), öznitelik uyarılarının (`W0400`–`W0403`), aşama uyarılarının (`W1000`–`W1002`) ve meta-denetçi önerilerinin tam başvurusu."
 locale: "tr"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "534e82bf1741bd90"
+canonicalSha256: "a43a6c0e2b1c6031"
 slug: "/tr/docs/language/meta/error-codes"
 ---
 
 # Meta alt sistemi tanılamaları {#meta-subsystem-diagnostics}
 
 Metaprogramlama alt sistemi, standart derleyici tanılama ardışık düzeni
-(`verum build`, `verum check`, LSP ve `--format json`) aracılığıyla yapılandırılmış
+(`verum build`, `verum check` ve LSP) aracılığıyla yapılandırılmış
 tanılamalar yayar.
 
 Bu sayfa şunlar tarafından yayılan her kodu belgeler:
@@ -39,7 +39,7 @@ doğrulanır:
 | `E0444` | Meta-fonksiyon argümanı kendi `ArgKind` kuralını (`TextLiteral`, `Ident`, `Numeric`, `Float`, `Interval`) ihlal ediyor veya değer konumunda bir kübik (cubical) tür işaretçisi kullanılmış. |
 | `E0445` | Programın kendi `@error("...")` çağrısı tarafından yükseltilen derleme zamanı hatası. |
 | `E0446` | Sıfır olmayan eşliğe (arity) sahip meta-fonksiyon parantezsiz çıplak adlandırılmış (değer olarak geçirilemez; bir lambda içine sarın). |
-| `E0000` / `W0000` | Doğrudan derleme zamanı kodu (`@compile_error` / `@compile_warning`) tarafından yükseltilen tanılama. |
+| `E0000` / `W0000` | Bir `meta fn` içinde `compile_error` / `compile_warning` yerleşik işlevleriyle (`using [CompileDiag]`) yükseltilen tanılama; ifade konumunda `@error("...")` (`E0445`) veya `@warning("...")` kullanın. |
 
 ## Bildirim özniteliği, türetme ve aşama uyarıları {#declaration-attribute-derive-and-stage-warnings}
 
@@ -217,9 +217,13 @@ error[M402]: Hygiene violation for 'x': accidental capture of caller binding
    = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-`verum build` veya `verum check` komutuna `--format json` geçirmek, düzenleyici
-araçları ve CI ardışık düzenleri için uygun, makine tarafından okunabilir JSON
-tanılama nesneleri yayar.
+`verum build` ve `verum check` tanılamaları stderr üzerinde insan tarafından
+okunabilir biçimde işler (her iki komut da şu anda `--format json` bayrağını
+kabul etmez). Makine tarafından okunabilir JSON tanılamaları LSP üzerinden
+ve `verum lint --format json`, `verum test --format json`,
+`verum bench --format json`, `verum audit --format json` ve
+`verum verify --lsp-mode` gibi JSON çıktısını destekleyen komutlarda
+kullanılabilir.
 
 ## Ayrıca bkz. {#see-also}
 

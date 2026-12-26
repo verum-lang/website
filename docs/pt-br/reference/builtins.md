@@ -4,7 +4,7 @@ title: Funções Integradas
 description: Registro oficial das funções integradas fornecidas pelo compilador do Verum, tipos primitivos e construções da linguagem sem macros.
 locale: "pt-br"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/pt-br/docs/reference/builtins"
 ---
 
@@ -79,6 +79,21 @@ eprint(f"Error: could not open {path}");
 
 Para manipuladores de fluxo de mais baixo nível (`stdout()`, `stderr()`,
 `stdin()`, `read_line()`), importe `core.io.stdio` via `mount`.
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+Formata `value` usando sua implementação de `Debug`, grava-o na saída de erro
+padrão seguido por uma quebra de linha e retorna `value` inalterado para que
+possa ser inserido diretamente em uma expressão. Exportada de `core.base.panic`
+e incluída em `core.prelude`.
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -251,8 +266,11 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // A função integrada do compilador suporta 2+ futuros; core.async também exporta join3, join4, join5.
 ```
 
-Sonda todos os futuros concorrentemente e resolve para uma tupla de suas saídas
-assim que todos os futuros forem concluídos.
+`join(...)` é uma função integrada **variádica** tratada pelo compilador: ela
+aceita dois ou mais futuros, sonda-os concorrentemente e resolve para uma tupla
+de suas saídas com aridade correspondente assim que todos os futuros forem
+concluídos (distinta das funções de aridade fixa `join3`, `join4` e `join5`
+exportadas por `core.async`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -534,7 +552,6 @@ retornarem `nil` silenciosamente; use propriedades de tipo (`T.name`, `T.size`,
 - **[Assincronismo e Concorrência](/pt-br/docs/language/async-concurrency)** —
   `select`, `nursery`, `spawn` e `core.async`.
 - **[Literais Marcados](/pt-br/docs/language/tagged-literals)** — `f"..."` e
-  literais validados em tempo de compilação (`json#"..."`, `sql#"..."`,
-  `rx#"..."`).
+  literais marcados (`json#"..."`, `sql#"..."`, `rx#"..."`).
 - **[Gramática (EBNF)](/pt-br/docs/reference/grammar-ebnf)** — especificação
   completa da sintaxe.

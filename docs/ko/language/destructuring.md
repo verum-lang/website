@@ -4,7 +4,7 @@ title: 구조 분해
 description: "`let`, 대입, 매개변수에서의 튜플, 배열, 레코드 및 중첩 구조 분해."
 locale: "ko"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/ko/docs/language/destructuring"
 ---
 
@@ -80,7 +80,7 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### 배리언트 {#variants}
 
-배리언트 구조 분해는 레코드 형태와 튜플 형태를 결합합니다.
+배리언트 구조 분해는 레코드 형태와 튜플 형태를 결합합니다. 다중 배리언트 합 타입은 **반박 가능(refutable)**하므로 단독 `let`은 거부됩니다. `let ... else`, `if let` 또는 `match`를 사용하십시오.
 
 ```verum
 type Event is
@@ -88,10 +88,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // 튜플 배리언트
-let Event.Keypress { code, modifiers } = ev; // 레코드 배리언트
-let Event.Tick = ev;                         // 유닛 배리언트
+let Event.Click(pos) = ev else { return; };  // 반박 가능한 튜플 배리언트
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+단독 `let`은 반박 불가능한 단일 배리언트 타입에 대해서만 유효합니다.
 
 ## 구조 분해 대입 {#destructuring-assignment}
 
@@ -107,11 +113,13 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // 배열 위치 대입
 ```
 
-레코드 구조 분해 대입:
+레코드 구조 분해 대입은 패턴에 이름이 지정된 기존 가변 변수를 재대입합니다.
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // timeout 필드 갱신
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // 지역 변수 `timeout` 재대입
+cfg.timeout = timeout;
 ```
 
 ### 구조 분해를 사용한 복합 대입 {#compound-assignment-with-destructuring}
@@ -131,7 +139,7 @@ let mut scores = [10, 20, 30];
 구조 분해가 실패할 수 있는 경우(반박 가능한 패턴) `let else`를 사용하여 발산하는(diverging) 대체 경로를 강제합니다.
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -151,8 +159,8 @@ let [first, ..rest] = items else {
 여러 개의 반박 가능한 패턴을 `if`/`while`에서 `&&`로 연결할 수 있습니다.
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -164,7 +172,7 @@ if let Some(a) = ra
 `while let`도 같은 방식으로 동작합니다.
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -191,19 +199,22 @@ for (i, item) in items.enumerate() {
 
 ## 함수 매개변수에서의 구조 분해 {#destructuring-in-function-parameters}
 
-매개변수의 패턴으로는 모든 패턴을 사용할 수 있습니다.
+매개변수의 패턴으로는 모든 **반박 불가능(irrefutable)** 패턴(튜플, 레코드, 고정 길이 배열)을 사용할 수 있습니다.
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// 거부됨 — 다중 배리언트 합 타입의 배리언트는 반박 가능합니다:
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
-매개변수에 오는 패턴은 반드시 **반박 불가능(irrefutable)**해야 합니다. 즉, 항상 매칭되어야 합니다. 매개변수 위치에 반박 가능한 패턴(예: 배리언트)이 오면 컴파일 오류입니다. 반박 가능한 형태가 필요할 때는 본문 안에서 `match`를 사용하십시오.
+매개변수에 오는 패턴은 반드시 **반박 불가능(irrefutable)**해야 합니다. 즉, 항상 매칭되어야 합니다. 매개변수 위치에 반박 가능한 패턴(예: 다중 배리언트 합 타입의 배리언트)이 오면 컴파일 오류입니다. 반박 가능한 형태가 필요할 때는 본문 안에서 `match`를 사용하십시오.
 
 ## 나머지(`..`)와 무시(`_`) {#rest-and-ignore}
 
@@ -237,13 +248,17 @@ let Shape {
 
 ## 패턴의 어트리뷰트 {#attributes-on-patterns}
 
-최적화 힌트나 문서화를 위해 개별 패턴 바인딩에 어트리뷰트를 붙일 수 있습니다.
+함수 매개변수 패턴에는 `@unused`, `@noescape`, `@no_alias`와 같이 매개변수에 유효한 어트리뷰트를 붙일 수 있습니다.
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+`@must_use` 및 `@cold`와 같이 함수나 타입을 대상으로 하는 어트리뷰트는 개별 매개변수(`W0401`)나 `let` 바인딩(`let` 문은 `let`과 패턴 사이에 어트리뷰트를 허용하지 않음)이 아니라 함수 또는 타입 선언에 부착합니다.
 
 ## 문법 {#grammar}
 

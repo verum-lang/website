@@ -4,7 +4,7 @@ title: Referanslar
 description: "Verum dokümantasyonu: Referanslar."
 locale: "tr"
 canonicalId: "language/references"
-canonicalSha256: "cb7a34ca29486f30"
+canonicalSha256: "bc4548f1ae7e579c"
 slug: "/tr/docs/language/references"
 ---
 
@@ -36,11 +36,10 @@ Varsayılan katman. Şunlardan oluşan 16 baytlık bir referans (`ThinRef<T>`):
 Boyutsuz türler (dilimler, `dyn Protocol`) için referans, ek bir uzunluk
 veya vtable işaretçisi taşıyan 32 baytlık bir `FatRef<T>`’dir.
 
-**Her referans çözme (dereference)**, nesnenin başlığına karşı bir CBGR
-denetimi gerçekleştirir — `production_targets` karşılaştırmasında (x86_64,
-release derlemesi) 1,2–1,7 ns olarak yeniden ölçülmüştür ve ≤ 15 ns tasarım
-hedefinin oldukça altındadır. Nesil ilerlemişse, denetim bir
-`UseAfterFreeError` ile sonlandırır.
+**Her referans çözme (dereference)**, nesnenin başlığına karşı `< 15 ns`
+tasarım hedefi bütçesiyle bir CBGR denetimi gerçekleştirir (kaçış analizi
+referansı `&checked T` katmanına yükselttiğinde `0 ns` düzeyine indirilir).
+Nesil ilerlemişse, denetim bir `UseAfterFreeError` ile sonlandırır.
 
 ```verum
 fn first<T>(xs: &List<T>) -> &T { &xs[0] }
@@ -76,8 +75,8 @@ dönüşümü değildir ve işaretçi güvensiz koddan kaynaklandığında çağ
 yükümlülüklerini ortadan kaldırmaz.
 
 `&checked T` tipik olarak şu durumlarda kullanılır:
-- referans çözme başına 1,2–1,7 ns’nin bile ölçülebilir ek yüke dönüştüğü
-  sıcak yollarda (kare başına milyarlarca yineleme);
+- referans çözme başına bir CBGR denetiminin bile ölçülebilir ek yüke
+  dönüştüğü sıcak yollarda (kare başına milyarlarca yineleme);
 - çağıranın doğal olarak kısa ömürlü bir referans sağladığı işlev sınırlarında;
 - derleyicinin kaçış analizinin sağlam olduğu jenerik sayısal / yineleyici
   kodlarında.
@@ -415,7 +414,7 @@ Bazen değişmez bir referans üzerinden mutasyona ihtiyaç duyarsınız
 - `Cell<T>` — kopya tabanlı içsel değiştirilebilirlik, `!Sync`.
 - `RefCell<T>` — çalışma zamanında ödünç denetimli, `!Sync`.
 - `OnceCell<T>` — tek yazımlı, `!Sync`.
-- `AtomicCell<T>` — atomik, `Sync`.
+- `AtomicInt`, `AtomicBool`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64`, `AtomicPtr<T>` — kilitsiz atomikler (`core.sync.atomic`), `Sync`.
 - `Mutex<T>` / `RwLock<T>` — kilitli, `Sync`.
 
 Mutasyon API’sini bu türler taşır; dışarıdan referansları hâlâ `&T`’dir.
@@ -588,10 +587,10 @@ derleyiciden yürütücüye kadar tüm yol boyunca korunur:
 
 | İşlem Kodu | Onaltılık | Katman | Çalışma zamanı davranışı |
 |--------|-----|------|-------------------|
-| `Ref` | 0x70 | 0 | CBGR doğrulamalı çözme (1,2–1,7 ns) |
-| `RefMut` | 0x71 | 0 | değiştirilebilir CBGR doğrulamalı |
-| `Deref` | 0x72 | — | doğrulamalı çözme |
-| `DerefMut` | 0x73 | — | değiştirilebilir doğrulamalı çözme |
+| `Ref` | 0x70 | 0 | Katman 0 yönetilen referans oluştur (`&src`) |
+| `RefMut` | 0x71 | 0 | Katman 0 değiştirilebilir yönetilen referans oluştur (`&mut src`) |
+| `Deref` | 0x72 | — | CBGR doğrulamalı çözme (`< 15 ns` hedefi) |
+| `DerefMut` | 0x73 | — | CBGR doğrulamalı değiştirilebilir çözme |
 | `ChkRef` | 0x74 | — | açık doğrulama koruması |
 | `RefChecked` | 0x75 | 1 | 0 ns — derleyici tarafından güvenli kanıtlanmış |
 | `RefUnsafe` | 0x76 | 2 | 0 ns — güvensiz, kullanıcı onaylı |
@@ -605,7 +604,7 @@ geçmez. Bkz.
 
 ## Kaçış analizi yükseltme modeli {#escape-analysis-promotion-model}
 
-Derleyicinin 11 modüllü analiz paketi (`verum_cbgr`) her referansı dört
+Derleyicinin kaçış analizi paketi (`verum_cbgr`) her referansı dört
 kaçış durumundan birine sınıflandırır:
 
 | Durum | Anlam | Katman kararı |
@@ -622,7 +621,7 @@ Deyimsel kodlarda tipik yükseltme oranı: %60–95.
 ## İşlenmiş örnek — her üç katman {#worked-example-all-three-tiers}
 
 ```verum
-fn process_batch(data: &List<Record>) using [Database, Logger] {
+fn process_batch(data: &List<Record>) -> Result<(), DbError> using [Database, Logger] {
     // Katman 0 (&T): `data` referansı Logger içine kaçabilir
     Logger.info(f"processing {data.len()} records");
 
@@ -630,16 +629,18 @@ fn process_batch(data: &List<Record>) using [Database, Logger] {
         // Katman 1 (&checked): derleyici `record` referansının döngü
         // gövdesinden kaçamayacağını kanıtlar. Burada CBGR ek yükü yoktur.
         let id: &checked Int = &checked record.id;
-        insert_record(*id);
+        insert_record(*id)?;
     }
+    Result.Ok(())
 }
 
-fn insert_record(id: Int) using [Database] {
+fn insert_record(id: Int) -> Result<(), DbError> using [Database] {
     // Katman 2 (&unsafe): bellek eşlemeli bir tampona ham işaretçi.
     // Tamponun bu çağrıdan daha uzun yaşadığını biliyoruz çünkü çağıran
     // mmap koruyucusunu tutuyor.
     let buf: &unsafe Byte = unsafe { mmap_region.as_ptr() };
     Database.execute("INSERT INTO log(id) VALUES($1)", [f"{id}"])?;
+    Result.Ok(())
 }
 ```
 

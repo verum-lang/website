@@ -4,7 +4,7 @@ title: Mimariye Genel Bakış
 description: "Verum derleyicisinin katmanlı mimarisi — VBC (Verum bayt kodu) öncelikli yapı, yetenek yönlendirmeli SMT ve «katman» sözcüğünün birbirinden ayrı tutulan iki anlamı."
 locale: "tr"
 canonicalId: "architecture/overview"
-canonicalSha256: "9b5528b41a43f182"
+canonicalSha256: "51110d0801c3e46c"
 slug: "/tr/docs/architecture/overview"
 ---
 
@@ -28,7 +28,7 @@ AOT yerel derleyicisi). CBGR (yetki tabanlı nesil referansları) katmanları
 ise üç referans türüdür — `&T` (çalışma zamanında denetlenir), `&checked T`
 ve `&unsafe T` (AOT altında sıfır referans çözme denetimi yükü) — ve
 `verum_vbc` içindeki `CbgrTier::Tier0/1/2` bunları adlandırır. Derleyici,
-beş katman halinde düzenlenmiş 42 üyeli bir Rust çalışma alanıdır; buna ek
+beş katman halinde düzenlenmiş 43 üyeli bir Rust çalışma alanıdır; buna ek
 olarak tür sistemi ile SMT arka ucu arasında döngüsel bir bağımlılık
 oluşmasını önlemek amacıyla paylaşılan protokol türü tanımlarından oluşan
 ince bir Katman 1.5 bulunur.
@@ -139,6 +139,8 @@ Tablo birincil bileşenleri öne çıkarmaktadır. Destekleyici crate'ler şunla
 - `crates/llvm/` altındaki yedi ağaç-içi LLVM / MLIR bağlama crate'i
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — proje `inkwell` veya `melior` kullanmaz;
+- `verum_smt` arkasındaki iki iç SMT çözücü bağlama crate'i (`cvc5-sys`,
+  `z3-src`);
 - `vcs/` altındaki beş çalıştırıcı crate: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
@@ -224,9 +226,13 @@ ayrıntısı için: **[derleme ardışık düzeni](/tr/docs/architecture/compila
 
 - `@device(gpu)` tarafından tetiklenen MLIR GPU AOT yolu (`verum.tensor`
   → `linalg` → `gpu` → PTX / HSACO / SPIR-V / Metal).
-- `verum-native/1` ikili ikame + NbE yeniden oynatması (`verum_proof`) ve
-  Coq / Lean / Isabelle / Agda dışa aktarımına sahip kanıt taşıyan VBC
-  arşivleri.
+- `verum-native/1` ikili ikame + NbE yeniden oynatmasına (`verum_proof`)
+  sahip kanıt taşıyan VBC arşivleri. `verum export`, `typed-ir` ve `owl2-fs`
+  biçimlerini destekler ve dış kanıt yardımcısı teorem dışa aktarımını
+  başarısız-kapalı (fail-closed) olarak reddeder (`106` çıkış kodu);
+  `verum audit --kernel-soundness` ve `--external-prover-replay` ise
+  Lean, Coq, Isabelle (yapısal parça) ve Agda (envanter) için soyut
+  38 kurallı çekirdek sağlamlığı şema kataloğunu dışa aktarır.
 - `@differentiable` fonksiyonlar için otomatik türev (VJP) üretimi.
 - Üretkenlik analizli eş-tümevarımlı (coinductive) türler.
 
@@ -338,10 +344,11 @@ ikisini de her fonksiyon imzasında görünür kılar:
 - **Bağlam Sistemi (çalışma zamanı bağımlılık enjeksiyonu)** — `context`
   ile bildirilir, `provide` ile kurulur ve `using [Logger, Database, ...]`
   aracılığıyla istenir. `core/context/standard.vr` içindeki standart
-  kütüphane bağlamları (`Logger`, `Database`, `Clock`, `Metrics`,
-  `RateLimiter`) ve kullanıcı tanımlı bağlamlar asla örtük ortam değildir;
-  bir çağrı noktası gerekli tüm çalışma zamanı bağımlılıklarını imzada
-  görür.
+  kütüphane bağlamları (`Logger`, `Database`, `Auth`, `Config`, `Cache`,
+  `Metrics`, `Tracer`, `Clock`, `FileSystem`, ayrıca `core/context/random.vr`
+  modülünden yeniden dışa aktarılan `Random`) ve kullanıcı tanımlı
+  bağlamlar asla örtük ortam değildir; bir çağrı noktası gerekli tüm
+  çalışma zamanı bağımlılıklarını imzada görür.
 - **Hesaplama Özellikleri (derleme zamanı yan etki izleme)** — `Pure`,
   `IO`, `Async`, `Fallible` ve `Mutates` derleme zamanında sıfır çalışma
   zamanı yüküyle izlenir (`verum_types/src/computational_properties.rs`)
@@ -496,4 +503,4 @@ yürütmek, crate başına aşama gerçeklenimlerinden daha kolaydır.
 - **[Yürütme ortamı (θ+)](/tr/docs/architecture/execution-environment)** —
   görev başına birleşik bellek / yetkiler / kurtarma / eşzamanlılık.
 - **[Crate haritası](/tr/docs/architecture/crate-map)** — anahtar
-  dosyalar ve derleme sırasıyla tüm 42 çalışma alanı crate'i.
+  dosyalar ve derleme sırasıyla tüm 43 çalışma alanı crate'i.

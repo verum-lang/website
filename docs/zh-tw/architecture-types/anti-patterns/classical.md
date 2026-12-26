@@ -5,7 +5,7 @@ description: "前十項 ATS-V 反模式：權能紀律、組合代數、生命�
 slug: "/zh-tw/docs/architecture-types/anti-patterns/classical"
 locale: "zh-tw"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "3b834e9daff1f655"
+canonicalSha256: "02f53a1acb3a9ed5"
 ---
 
 # 權能 / 組合核心 (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -206,13 +206,13 @@ ATS-V-AP-009 [error] in cog `my_app.checkout`:
     cve_closure: CveClosure {
         constructive:        Maybe.Some("explicit_constructor_path"),
         verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
-        executable:          Maybe.Some("verum extract --target=rust"),
+        executable:          Maybe.Some("verum build"),
     },
 )
 module my_app.checkout;
 ```
 
-或採用扁平欄位 `cve_closure_C: "…", cve_closure_V_strategy: Certified, cve_closure_E: "…"`（兩種寫法皆填入相同的三元組）——**或者**將生命週期降級為誠實的狀態（`Definition` / `Conditional` / `Postulate` / `Plan` / `Hypothesis`）。
+或採用扁平欄位 `cve_closure_C: "…", cve_closure_V_strategy: VerifyStrategy.Certified, cve_closure_E: "…"`（兩種寫法皆填入相同的三元組）——**或者**將生命週期降級為誠實的狀態（`Definition` / `Conditional` / `Postulate` / `Plan` / `Hypothesis`）。
 
 ---
 

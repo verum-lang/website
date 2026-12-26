@@ -5,7 +5,7 @@ description: "Verum'un her mimari yapıtın olgunluğunu nasıl kodladığı: ye
 slug: "/tr/docs/architecture-types/primitives/lifecycle"
 locale: "tr"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "2662ccca7e4bbf1b"
+canonicalSha256: "366f970ee2fd999e"
 ---
 
 # Lifecycle — CVE 7 sembollü taksonomi {#lifecycle-cve-7-symbol-taxonomy}
@@ -169,7 +169,7 @@ olarak** `verum_kernel::arch_anti_pattern` içinde `Error` önem
 düzeyinde [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010)
 uyarısını tetikler (AT-2 kapanışı `check_theorem_cve_required_v`).
 `CveIncomplete` karşılanmamış bir yükümlülük
-(`AntiPatternCode::is_unmet_obligation()`) olarak sınıflandırıldığı
+(`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`) olarak sınıflandırıldığı
 için olağan derleme bunu `ATS-V-AP-010` taşıyan bir uyarı olarak yüzeye
 çıkarır ve kanıt borcu bağımlılar boyunca zincirlenmez; buna karşılık
 `verum arch check --strict` ve `verum audit` bunu başarısızlığa yol
@@ -406,7 +406,7 @@ denetimleri zorunlu kılar:
 |-------|--------------|---------------|
 | Atıf yapan cog, atıf yapılan cog'dan kesin olarak daha yüksek sıraya sahip | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) (`ATS-V-AP-009`) | doğrudan atıf |
 | Geçişli zincir (`depth ≥ 2`) daha düşük sıralı bir cog'a ulaşır | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | geçişli eş yürüyüşü |
-| Tam CVE kapanışı olmadan `Lifecycle.Theorem(...)` (veya CVE eksenleri eksik `strict: true`) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError::MissingRequired` | bildirim / mimari denetim |
+| Tam CVE kapanışı olmadan `Lifecycle.Theorem(...)` (veya CVE eksenleri eksik `strict: true`) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | bildirim / mimari denetim |
 | Etkin cog bir `[✗]` `Retracted` cog'una atıf yapar | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | doğrudan atıf |
 | `@plan(...)` olmadan `[H]` `Hypothesis` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | bildirim yeri |
 | `strict: true` veya olgun külliyatta `[I]` `Interpretation` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | bildirim yeri |

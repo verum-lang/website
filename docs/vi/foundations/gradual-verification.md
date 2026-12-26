@@ -4,7 +4,7 @@ title: Kiểm chứng tiệm tiến
 description: Thang mười ba chiến lược từ khẳng định lúc chạy đến chứng chỉ chứng minh được kiểm chứng chéo và kiểm tra tính nhất quán.
 locale: "vi"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "ba086265d329a12f"
+canonicalSha256: "a4dab0a845208391"
 slug: "/vi/docs/foundations/gradual-verification"
 ---
 
@@ -88,11 +88,13 @@ fn experimental(x: Int) -> Int
 - Định kiểu tinh chỉnh khi vị từ thuộc phần SMT gốc và khả quyết (decidable).
 - Không chạy bộ giải cho các nghĩa vụ không tầm thường — chúng trở thành các
   phép kiểm tra lúc chạy.
-- Chi phí: chỉ ở thời điểm biên dịch; là mặc định cho mã *không có chú thích*.
+- Chi phí: chỉ ở thời điểm biên dịch; chọn bật qua `@verify(static)`,
+  `[verify].default_strategy = "static"`, hoặc `verification = "static"`
+  trong một hồ sơ dựng.
 - Sử dụng: mọi nơi mà các phép kiểm tra tĩnh của trình biên dịch đã đủ.
 
 ```verum
-// Mặc định ngầm là @verify(static) cho mọi fn không có chú thích @verify:
+@verify(static)
 fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
     a / b                // không cần phép kiểm tra chia cho không
 }
@@ -103,8 +105,9 @@ fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
 **Ý định**: «chứng minh mọi nghĩa vụ bằng bộ máy SMT».
 
 - Tất cả các mục tiêu có thể giải trừ bằng SMT đều được gửi tới bộ giải.
-- Bộ giải chạy với thời gian chờ mặc định (500 ms cho mỗi nghĩa vụ theo mặc định;
-  có thể cấu hình cho từng bản dựng).
+- Bộ giải chạy với thời gian chờ đã cấu hình (`[verify].solver_timeout_ms`
+  mặc định là 10 000 ms trong `verum.toml`; `verum verify --timeout` mặc
+  định là 120 s trên CLI).
 - Các mục tiêu không thỏa mãn được trở thành lỗi biên dịch kèm phản ví dụ.
 - Chi phí: 10 ms – 10 s cho mỗi nghĩa vụ.
 - Sử dụng: logic nghiệp vụ, bất biến miền nghiệp vụ, các hàm quan trọng trong
@@ -141,9 +144,10 @@ Trước đây là bí danh của `formal`; ngày nay là một chiến lược 
 
 **Ý định**: «chứng minh nhanh nhất có thể; hạ phần còn lại xuống kiểm tra lúc chạy».
 
-- SMT với ngưỡng thời gian chờ ngắn (mặc định 100 ms cho mỗi nghĩa vụ).
+- SMT với ngưỡng thời gian chờ ngắn (`0,3×` giá trị cơ sở `[verify].solver_timeout_ms`).
 - Các nghĩa vụ hết giờ sẽ âm thầm bị hạ cấp xuống kiểm tra lúc chạy.
-- Trình biên dịch ghi lại những nghĩa vụ nào đã bị hạ cấp (xem `verum verify --report`).
+- Trình biên dịch ghi lại thời gian kiểm chứng và phân tích chi phí (xem
+  `verum verify --profile --show-cost`).
 - Chi phí: biên dịch nhanh hơn 3× so với `formal`; không tốn thêm chi phí lúc chạy
   cho các nghĩa vụ đã chứng minh, tốn chi phí nhỏ cho các nghĩa vụ bị hạ cấp.
 - Sử dụng: vòng lặp phát triển tương tác, CI trên các nhánh, mã ít trọng yếu
@@ -228,8 +232,10 @@ chứng chỉ α tĩnh và vế ε (khẳng định hành vi lúc chạy đượ
   vế ε được giải trừ thông qua khẳng định ε *ký hiệu*; không có bộ giám sát
   lúc chạy. Thời gian đa thức; ngân sách CI ≤ 60 s (ν = ω·2 + 3).
 - **`coherent_runtime`** — vế α ở mức `certified`, vế ε được kiểm tra lúc chạy
-  thông qua bộ giám sát được nối bởi `core.action.coherence_monitor`. Giới hạn
-  theo vết thực thi; ngân sách CI ≤ 5 min (ν = ω·2 + 4).
+  thông qua tầng giám sát ε lúc chạy (lưu ý rằng `verum audit --coherent` hiện
+  báo cáo trạng thái đang chờ xử lý trong khi việc kiểm chứng quy tắc nhất quán
+  đầy đủ tại nhân đang được hoàn thiện). Giới hạn theo vết thực thi; ngân sách
+  CI ≤ 5 min (ν = ω·2 + 4).
 - **`coherent`** — dạng nghiêm ngặt: **cả** phần diễn đạt α lẫn tọa độ ε
   đều được giải trừ ở thời điểm biên dịch và nhân tin cậy kiểm tra lại cả hai
   chứng chỉ. Thời gian mũ đơn; ngân sách CI ≤ 30 min (ν = ω·2 + 5).
@@ -271,17 +277,20 @@ hàm thực sự mang tính cơ giới.
 
 ## Mặc định khi không có chú thích `@verify` {#default-without-a-verify-annotation}
 
-Một hàm không có chú thích mặc định chạy ở mức **`static`**. Bạn nhận được
-phân tích luồng dữ liệu, CBGR và định kiểu tinh chỉnh miễn phí; bạn *chưa* nhận được
-các mệnh đề `ensures` được giải trừ bằng SMT cho tới khi chủ động bật lên.
+Các hàm không có chú thích tuân theo mặc định của hồ sơ dự án đang hoạt động và
+tệp kê khai: các hồ sơ `application` và `systems` mặc định dùng **`runtime`**
+trong cả `dev` và `release`, trong khi hồ sơ `research` mặc định dùng
+**`formal`** (`dev` / `test`) và **`certified`** (`release`). Riêng biệt,
+`[verify].default_strategy` trong `verum.toml` mặc định là **`"formal"`** (với
+`solver_timeout_ms = 10000`).
 
-Để thay đổi mặc định trên toàn dự án:
+Để cấu hình tường minh các mặc định kiểm chứng trên toàn dự án:
 
 ```toml
 # verum.toml
 [verify]
 default_strategy = "formal"
-default_timeout_ms = 500
+solver_timeout_ms = 10000
 ```
 
 ## Một sự kết hợp thực tế {#a-realistic-mixture}
@@ -300,7 +309,7 @@ public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
-// Mã thông thường — mặc định là static
+// Mã thông thường — tuân theo mặc định của hồ sơ đang hoạt động
 public fn format_duration(d: Duration) -> Text { ... }
 
 // Mã nguyên mẫu; sẽ tinh chỉnh sau
@@ -317,9 +326,9 @@ chiến lược và đặt câu hỏi «tại sao hàm này vẫn còn ở `runt
 Việc nâng cấp hoàn toàn **mang tính cơ học**:
 
 1. Bắt đầu ở `runtime`. Viết các khẳng định. Kiểm thử.
-2. Kiểm tra `verum verify --report` — công cụ sẽ chỉ ra những khẳng định lúc chạy
-   nào có thể giải trừ tĩnh được.
-3. Chú thích những chỗ đó bằng kiểu tinh chỉnh hoặc mệnh đề `ensures`.
+2. Kiểm tra `verum verify --profile --show-cost` (hoặc `verum verify --ladder`) —
+   công cụ sẽ báo cáo thời gian theo từng hàm, phân tích chi phí và kết luận chiến lược.
+3. Chú thích các bất biến nóng bằng kiểu tinh chỉnh hoặc mệnh đề `ensures`.
 4. Nâng cấp lên `@verify(formal)`; trình biên dịch phát ra các nghĩa vụ SMT.
 5. Với phần mã tối quan trọng, nâng tiếp lên `@verify(thorough)` hoặc
    `@verify(certified)`.
@@ -362,7 +371,8 @@ Tiệm tiến cũng không phải là một **sự liên tục về mức tin c�
 không được một bên gọi `formal` tin cậy bán phần. Chính chú thích `formal` của
 bên gọi có nghĩa là «hãy chứng minh các nghĩa vụ của bạn»; nếu một phần đến từ
 hàm được gọi `runtime`, bộ giải sẽ coi chúng như các tiên đề — điều này được đánh
-dấu rõ ràng trong đầu ra chứng minh và trong chứng chỉ `.verum-cert`.
+dấu rõ ràng trong đầu ra chứng minh và trong bất kỳ chứng chỉ `.vproof` đã
+được chi tiết hóa nào (được kiểm tra lại qua `verum check-proof`).
 
 ## Tương tác giữa các chiến lược `@verify` qua ranh giới lời gọi {#interaction-with-verify-strategies-across-call-boundaries}
 
@@ -380,11 +390,14 @@ của chúng cung cấp dữ kiện cho các chứng minh ở lớp lõi.
 
 ## Công cụ hỗ trợ {#tooling}
 
-- **`verum check`** — chạy trình kiểm chứng ở chiến lược hiện tại.
-- **`verum check --strategy formal`** — tạm thời nâng cấp toàn bộ các hàm không
-  gắn chú thích.
-- **`verum verify --report`** — in trạng thái kiểm chứng theo từng hàm, thời gian
-  bộ giải và gợi ý nâng cấp.
+- **`verum check`** — kiểm tra kiểu và chạy các kiểm tra tĩnh dưới cấu hình đang
+  hoạt động.
+- **`verum check -Z verify.default_strategy=formal`** (hoặc
+  **`verum build --verify formal`**) — tạm thời ghi đè chiến lược kiểm chứng
+  mặc định từ CLI.
+- **`verum verify --profile` / `--show-cost` / `--ladder`** — báo cáo thời gian
+  kiểm chứng theo từng hàm, phân tích chi phí và kết luận của thang 13 chiến
+  lược (truyền `--export <PATH>` để lưu JSON).
 - **[Phát lại chứng minh gốc](/vi/docs/tooling/native-proof-replay)** — kiểm tra
   một phán đoán gốc chính xác hoặc một khai báo mã nguồn được hỗ trợ dưới một
   hồ sơ tường minh.
@@ -393,7 +406,7 @@ Xem [tooling/cli](/vi/docs/tooling/cli) để biết đầy đủ bề mặt l�
 
 ## Xem thêm {#see-also}
 
-- **[Nguyên lý thiết kế](/vi/docs/foundations/principles)** — nguyên lý 2.
+- **[Nguyên lý kỹ thuật](/vi/docs/foundations/principles)** — nguyên lý 4.
 - **[verification/gradual-verification](/vi/docs/verification/gradual-verification)** —
   cơ chế tổ hợp các chiến lược.
 - **[verification/smt-routing](/vi/docs/verification/smt-routing)** —

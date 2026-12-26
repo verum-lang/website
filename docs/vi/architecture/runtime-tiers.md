@@ -4,7 +4,7 @@ title: "Các tầng và hồ sơ thời gian chạy"
 description: "Các chế độ thực thi (trình thông dịch so với AOT), các tầng an toàn CBGR và sáu hồ sơ thời gian chạy dùng để tổ chức thư viện chuẩn — kèm đánh dấu rõ phần nào đã được triển khai trên từng trục."
 locale: "vi"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "05f27f8680f1f112"
+canonicalSha256: "3a6db56e33902c4a"
 slug: "/vi/docs/architecture/runtime-tiers"
 ---
 
@@ -138,8 +138,8 @@ flowchart TD
     VBC[["Mã byte VBC"]]
     CPU["Đường dẫn CPU<br/>VBC → LLVM IR → mã gốc x86_64 / aarch64"]
     GPU["Đường dẫn GPU<br/>VBC → MLIR (verum.tensor → linalg → gpu → …)<br/>→ PTX / HSACO / SPIR-V / Metal"]
-    CPUIMPL[/"pipeline.rs::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
-    GPUIMPL[/"pipeline.rs::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>kích hoạt:</b> @device(GPU) hoặc ngưỡng phép toán tensor"/]
+    CPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
+    GPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>kích hoạt:</b> @device(GPU) hoặc ngưỡng phép toán tensor"/]
 
     VBC --> CPU --> CPUIMPL
     VBC --> GPU --> GPUIMPL

@@ -5,7 +5,7 @@ description: "A primitiva Tier: onde o código de um cog é executado (Interp, A
 slug: "/pt-br/docs/architecture-types/primitives/tier"
 locale: "pt-br"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "b3ecf7ebb457b5ef"
+canonicalSha256: "4bb5518d00d76ae0"
 ---
 
 # Tier — posicionamento de execução {#tier-execution-placement}
@@ -40,7 +40,7 @@ Composições de níveis incompatíveis e chamadas entre níveis disparam
 :::note{title="Alinhamento entre os dois lados"}
 A variante somente-verificação é grafada `Tier.Check` tanto em
 `core.architecture.types.Tier` quanto em `verum_kernel::arch::Tier::Check`,
-e analisada sintaticamente por `arch_parse::parse_tier`. Qualquer nome
+e analisada sintaticamente por `verum_kernel::arch_parse::parse_tier`. Qualquer nome
 de variante não reconhecido falha na análise sintática com
 `ArchParseError.UnknownVariant`. Veja o
 [teste de pino entre os dois lados](../cross-side-pin.md) para a
@@ -144,7 +144,8 @@ biblioteca matemática usada tanto no Nível 0 (para avaliação no REPL)
 quanto no Nível 1 (para produção) — declara
 `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 
-Sob `tier_compatible_with` (e `Tier::compatible_with` no núcleo), um
+Sob `tier_compatible_with` (e
+`verum_kernel::arch::Tier::compatible_with` no núcleo), um
 cog `MultiTier` compõe diretamente com qualquer cog cujo nível apareça em
 sua lista permitida sem disparar `AP-004`. Quando dois shapes
 `MultiTier` compõem sob `A ⊗ B`, suas listas de níveis permitidos são
@@ -198,9 +199,9 @@ um valor `verum_kernel::arch::BridgeTier`.
 `@bridge_tier(...)` é analisado sintaticamente e validado como
 metadado arquitetural, mas o compilador não sintetiza automaticamente
 um thunk de transição em tempo de execução de AOT para interpretador no
-ponto de chamada, e `check_tier_mixing` verifica `Tier::compatible_with`
-sobre os shapes de módulo declarados e `callee_tiers` dos pares
-resolvidos. Para código compartilhado entre compilações interpretadas e
+ponto de chamada, e `check_tier_mixing` verifica
+`verum_kernel::arch::Tier::compatible_with` sobre os shapes de módulo
+declarados e `callee_tiers` dos pares resolvidos. Para código compartilhado entre compilações interpretadas e
 nativas, prefira `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 :::
 
@@ -257,7 +258,8 @@ que a saída vinculada o satisfaz.
 ## 11. Referências cruzadas {#11-cross-references}
 
 - [Primitiva Stratum](./stratum.md) — o estrato de admissibilidade
-  lógica que participa de `AP-006 RegisterMixing`.
+  lógica imposto por `AP-011 AbsoluteBoundaryAttempt` (e
+  `CorpusInvariant.NoLAbsClaim`).
 - [Primitiva Lifecycle](./lifecycle.md) — a taxonomia CVE de 7 símbolos
   que interage com Tier.
 - [Primitiva Foundation](./foundation.md) — o perfil metateórico

@@ -5,7 +5,7 @@ description: "Her Verum yapıtını sınıflandıran yedi glifli taksonomi: [T] 
 slug: "/tr/docs/architecture-types/cve/seven-symbols"
 locale: "tr"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "c33a0aa24808efe7"
+canonicalSha256: "f41d7e15ddce4f2e"
 ---
 
 # CVE — Yedi kanonik sembol {#cve-seven-canonical-symbols}
@@ -73,7 +73,7 @@ ayrı üç anlamını netleştirir — kanonik anlam ayrımı için bkz.
 | **Olgu-sonrası kronik** | Geçmiş yürütmelerin birikmiş tarihçesi | §15 anti-kırılganlık kroniği için malzemedir, E ekseni DEĞİLDİR |
 
 Verum tarafındaki `ExecutabilitySense` numaralandırması
-(`core/architecture/types.vr::ExecutabilitySense`) her üçünü de sunar;
+(`core.architecture.types.ExecutabilitySense`) her üçünü de sunar;
 sağlamlık sabitleme testi `executability_sense_canonical_unique`
 (`core/architecture/types.vr`) bunlardan tam olarak birinin
 (`StructuralReadiness`) CVE-E'ye dayanak oluşturmasını zorunlu kılar.
@@ -154,7 +154,7 @@ module my_app.crypto.aead;
 
 public fn encrypt(key: Key32, nonce: Nonce, plaintext: &Bytes)
     -> Bytes
-    where ensures (decrypt(key, nonce, result) == Some(plaintext))
+    where ensures (decrypt(key, nonce, result) == Maybe.Some(plaintext))
 { … }
 ```
 
@@ -216,7 +216,7 @@ doğrulayabilir.
 module my_app.fs.canonical;
 
 public fn canonicalise(path: &Text) -> Result<Text, Error>
-    where ensures (result is Ok(c) => is_absolute(c) && no_dotdot(c))
+    where ensures (result is Result.Ok(c) => is_absolute(c) && no_dotdot(c))
 { … }
 ```
 
@@ -352,11 +352,15 @@ mevcuttur.
 |---|---|
 | Kaynak kodu (Verum) | `Lifecycle.Theorem("v1.0")` |
 | Tanılama iletisi | `[T]` |
-| Çekirdek `Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
+| Çekirdek `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | Denetim külliyatı JSON (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
 | LSP üzerine gelme (hover) | `[T] theorem · since v1.0` |
-| Coq dışa aktarma | `Theorem … : … . Proof. … Qed.` |
-| Lean dışa aktarma | `theorem …` |
+
+`verum export` yalnızca `typed-ir` ve `owl2-fs` biçimlerini destekler
+ve haricî kanıt yardımcısı teorem dışa aktarımını (`coq`, `lean`, `agda`,
+`dedukti`, `metamath`) kapalı biçimde başarısız olarak `106` çıkış
+koduyla reddeder (yalnızca soyut çekirdek kuralı şema kataloğu
+`verum audit --kernel-soundness` tarafından ayrıca yayımlanır).
 
 Gösterimler sürümler arasında kararlıdır. Kanonik glif belirteçleri
 `"T"`, `"D"`, `"C"`, `"P"`, `"H"`, `"I"`, `"✗"` (Unicode ballot X,
@@ -367,8 +371,8 @@ U+2717), ayrıca eski `Obsolete` için `"O"` ve eski `Plan` için
 
 **Rust çekirdek tarafında**, `verum_kernel::arch::Lifecycle`
 `.cve_glyph() -> &'static str`, `.tag() -> &'static str` ve
-`.rank() -> u8` yöntemlerini sunar (tümü `Lifecycle::meta()` üzerinde
-ince yansıtmalardır).
+`.rank() -> u8` yöntemlerini sunar (tümü
+`verum_kernel::arch::Lifecycle::meta()` üzerinde ince yansıtmalardır).
 
 **Verum stdlib tarafında**, `core.architecture.types`,
 `ModuleShape.lifecycle` üzerinde eşleşen saf-veri fonksiyonları

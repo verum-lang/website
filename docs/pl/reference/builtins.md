@@ -4,7 +4,7 @@ title: Funkcje wbudowane
 description: "Autorytatywny rejestr dostarczanych przez kompilator funkcji wbudowanych, typów prymitywnych i konstrukcji językowych bez makr w języku Verum."
 locale: "pl"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/pl/docs/reference/builtins"
 ---
 
@@ -80,6 +80,21 @@ eprint(f"Error: could not open {path}");
 
 Aby uzyskać uchwyty strumieni niższego poziomu (`stdout()`, `stderr()`,
 `stdin()`, `read_line()`), zamontuj `core.io.stdio`.
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+Formatuje `value` przy użyciu jego implementacji `Debug`, zapisuje je na
+standardowe wyjście błędów wraz ze znakiem nowej linii i zwraca `value`
+bez zmian, dzięki czemu można je wstawić bezpośrednio w wyrażenie.
+Eksportowane z `core.base.panic` i zawarte w `core.prelude`.
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -252,8 +267,11 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // Wbudowana funkcja kompilatora obsługuje 2+ future; core.async eksportuje też join3, join4, join5.
 ```
 
-Odpytuje wszystkie future współbieżnie i zwraca krotkę ich wyników po
-zakończeniu każdego z nich.
+`join(...)` jest obsługiwana przez kompilator jako **wariadyczna** funkcja
+wbudowana: przyjmuje dwa lub więcej future, odpytuje je współbieżnie i zwraca
+krotkę ich wyników o pasującej arności po zakończeniu każdego z nich (w
+odróżnieniu od funkcji `join3`, `join4` i `join5` o stałej arności
+eksportowanych przez `core.async`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -534,5 +552,5 @@ Zarezerwowane nazwy refleksji o statusie `Status::Unimplemented` (takie jak
 - **[Asynchroniczność i współbieżność](/pl/docs/language/async-concurrency)** —
   `select`, `nursery`, `spawn` i `core.async`.
 - **[Literały znakowane](/pl/docs/language/tagged-literals)** — `f"..."` oraz
-  literały walidowane w czasie kompilacji (`json#"..."`, `sql#"..."`, `rx#"..."`).
+  literały znakowane (`json#"..."`, `sql#"..."`, `rx#"..."`).
 - **[Gramatyka (EBNF)](/pl/docs/reference/grammar-ebnf)** — pełna specyfikacja składni.

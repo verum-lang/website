@@ -4,7 +4,7 @@ title: "架構總覽"
 description: "Verum 編譯器的分層架構 —— VBC 優先（VBC-first）、基於能力路由的 SMT，以及釐清「層級（tier）」的兩種不同含義。"
 locale: "zh-tw"
 canonicalId: "architecture/overview"
-canonicalSha256: "9b5528b41a43f182"
+canonicalSha256: "51110d0801c3e46c"
 slug: "/zh-tw/docs/architecture/overview"
 ---
 
@@ -12,7 +12,7 @@ slug: "/zh-tw/docs/architecture/overview"
 
 Verum 是一個 **VBC（Verum 位元組碼）優先** 的編譯器：每個程式都會降階（lower）為 Verum 位元組碼，而 VBC 透過 **兩種生產級執行層級** 執行 —— **Tier 0 VBC 直譯器** 或 **Tier 1 LLVM AOT 原生碼**。伴隨的 **MLIR AOT** 路徑會將 `@device(gpu)` 核心預先編譯為嵌入最終可執行檔中的 GPU 二進位碼。實驗性質的 JIT 進入點（位於 `verum_compiler::pipeline` 中的 `execute_llvm_jit` 與 `run_mlir_jit`，受限於 `CompilationMode::Jit` 與 `CompilationMode::MlirJit` 旗標）是為了互動式開發與熱重載而存在，但 JIT 並非生產級執行層級。
 
-**「層級（Tier）」在本程式碼庫中有兩種截然不同的含義，混淆兩者是閱讀本頁時最常見的誤解。** 執行層級指的是 Tier 0（VBC 直譯器）與 Tier 1（LLVM AOT 原生編譯器）。CBGR（基於權能與世代的參考）層級則是指三種參考種類 —— `&T`（於執行期檢查）、`&checked T` 與 `&unsafe T`（在 AOT 下達成零解參考檢查負擔）—— 它們也是 `verum_vbc` 中 `CbgrTier::Tier0/1/2` 所命名的對象。編譯器是一個由 42 個成員組成的 Rust 工作區，組織為五個主要層級，外加一層輕薄的 Layer 1.5（共用協定型別定義），用來打破型別系統與 SMT 後端之間原本會產生的循環相依性。
+**「層級（Tier）」在本程式碼庫中有兩種截然不同的含義，混淆兩者是閱讀本頁時最常見的誤解。** 執行層級指的是 Tier 0（VBC 直譯器）與 Tier 1（LLVM AOT 原生編譯器）。CBGR（基於權能與世代的參考）層級則是指三種參考種類 —— `&T`（於執行期檢查）、`&checked T` 與 `&unsafe T`（在 AOT 下達成零解參考檢查負擔）—— 它們也是 `verum_vbc` 中 `CbgrTier::Tier0/1/2` 所命名的對象。編譯器是一個由 43 個成員組成的 Rust 工作區，組織為五個主要層級，外加一層輕薄的 Layer 1.5（共用協定型別定義），用來打破型別系統與 SMT 後端之間原本會產生的循環相依性。
 
 ## 閱讀路徑 {#reading-paths}
 
@@ -106,6 +106,7 @@ flowchart TD
 - `verum_parser` —— 由 `verum_lsp`、`vtest` 與整合測試使用的無損增量式 IDE 剖析器（不在編譯路徑上，編譯路徑直接透過 `verum_fast_parser`）；
 - `verum_test_support`、`verum_integration_tests`；
 - `crates/llvm/` 底下的七個樹內 LLVM / MLIR 繫結 crate（`verum_llvm{,_sys,_derive}`、`verum_mlir{,_sys,_macro}`、`verum_tblgen`）—— 本專案不使用 `inkwell` 或 `melior`；
+- 位於 `verum_smt` 後方的兩個內部 SMT 求解器繫結 crate（`cvc5-sys`、`z3-src`）；
 - `vcs/` 底下的五個執行器 crate：`vtest`、`vbench`、`verum_vfuzz`（`vfuzz`）、`isabelle_graph_import`、`meta_engines`。
 
 完整的工作區 crate 地圖（含關鍵檔案與進入點），請參閱 **[Crate 地圖](/zh-tw/docs/architecture/crate-map)**。
@@ -155,7 +156,7 @@ MIR **不在** 主管線中 —— 它僅用於服務 SMT 驗證器與進階最�
 ### 已驗證 {#validated}
 
 - 由 `@device(gpu)` 觸發的 MLIR GPU AOT 路徑（`verum.tensor` → `linalg` → `gpu` → PTX / HSACO / SPIR-V / Metal）。
-- 具備 `verum-native/1` 雙重代換 + NbE 重播（`verum_proof`）的攜帶證明 VBC 封存檔，以及 Coq / Lean / Isabelle / Agda 匯出。
+- 具備 `verum-native/1` 雙重代換 + NbE 重播（`verum_proof`）的攜帶證明 VBC 封存檔。`verum export` 支援 `typed-ir` 與 `owl2-fs`，並對外部證明輔助器定理匯出執行 fail-closed 拒絕（結束碼 `106`）；而 `verum audit --kernel-soundness` 與 `--external-prover-replay` 則會針對 Lean、Coq、Isabelle（結構片段）與 Agda（清單）匯出抽象的 38 條規則核心健全性結構描述目錄。
 - 針對 `@differentiable` 函式的自動微分（VJP）產生。
 - 具備生產力分析（productivity analysis）的餘歸納型別（coinductive types）。
 
@@ -228,7 +229,7 @@ fn small(n: Int) -> Int {
 
 Verum 區分兩個正交機制，並在每個函式簽章中揭露兩者：
 
-- **上下文系統（執行期相依性注入）** —— 以 `context` 宣告、以 `provide` 安裝，並透過 `using [Logger, Database, ...]` 請求。位於 `core/context/standard.vr` 中的標準程式庫上下文（`Logger`、`Database`、`Clock`、`Metrics`、`RateLimiter`）以及使用者自訂上下文絕非隱式環境狀態；呼叫端可在簽章中看見每項所需的執行期相依性。
+- **上下文系統（執行期相依性注入）** —— 以 `context` 宣告、以 `provide` 安裝，並透過 `using [Logger, Database, ...]` 請求。位於 `core/context/standard.vr` 中的標準程式庫上下文（`Logger`、`Database`、`Auth`、`Config`、`Cache`、`Metrics`、`Tracer`、`Clock`、`FileSystem`，外加從 `core/context/random.vr` 重新匯出的 `Random`）以及使用者自訂上下文絕非隱式環境狀態；呼叫端可在簽章中看見每項所需的執行期相依性。
 - **計算屬性（編譯期副作用追蹤）** —— `Pure`、`IO`、`Async`、`Fallible` 與 `Mutates` 在編譯期追蹤，達成零執行期負擔（`verum_types/src/computational_properties.rs`），並呈現在諸如 `async fn` 與 `throws(E)` 等簽章中。
 
 諸如 `print`、`assert` 與 `panic` 等內建原語不需要 `using [...]` 子句，而使用者自訂與標準程式庫上下文則一律需要。
@@ -318,4 +319,4 @@ flowchart TD
 - **[驗證管線](/zh-tw/docs/architecture/verification-pipeline)** —— 階段 3a 與階段 4 的求解器內部機制。
 - **[增量編譯](/zh-tw/docs/architecture/incremental-compilation)** —— 指紋識別與快取策略。
 - **[執行環境 (θ+)](/zh-tw/docs/architecture/execution-environment)** —— 單一任務統一的記憶體 / 權能 / 復原 / 並行模型。
-- **[Crate 地圖](/zh-tw/docs/architecture/crate-map)** —— 全部 42 個工作區 crate 及其關鍵檔案與建置順序。
+- **[Crate 地圖](/zh-tw/docs/architecture/crate-map)** —— 全部 43 個工作區 crate 及其關鍵檔案與建置順序。

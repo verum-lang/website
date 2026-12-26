@@ -5,7 +5,7 @@ description: "Mười vectơ tấn công tường minh nhắm vào hệ thống 
 slug: "/vi/docs/architecture-types/red-team"
 locale: "vi"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # Mô hình hóa mối đe dọa đối kháng — các vectơ tấn công đã đóng kín {#adversarial-threat-modelling-closed-attack-vectors}
@@ -37,11 +37,11 @@ module evil.cog;
 
 Trong `core.architecture.types`, các năng lực tùy chỉnh dùng
 `Capability.CustomCapability(Text)`, được phản chiếu ở phía nhân thành
-`Capability::Custom { tag, schema }` kèm bản ghi `CapabilitySchema`
+`verum_kernel::arch::Capability::Custom { tag, schema }` kèm bản ghi `CapabilitySchema`
 (`description`, `transfers_privilege`, `subsumed_by`). Tại thời điểm
 phân tích cú pháp, `@arch_module(...)` phân tích `Capability.Custom("admin")`
 (và mọi biểu thức năng lực không được nhận diện) thành
-`Capability::Custom` với các giá trị mặc định bảo thủ cho lược đồ
+`verum_kernel::arch::Capability::Custom` với các giá trị mặc định bảo thủ cho lược đồ
 (`transfers_privilege: false`).
 
 **Vì sao nó có thể thành công nếu không đóng kín.** Trình phân tích cú
@@ -374,9 +374,9 @@ CHL tích hợp sẵn (`ZfcTwoInacc`, `Cic`, `Mltt`, `Hott`, `Cubical`,
 `Eff`) — tức là `Foundation.CustomFoundation(...)` — khi
 `declarations.anchoring` là `Maybe.None` (`Severity.Error` khi
 `strict: true`, `Severity.Warning` khi `strict: false`). Lưu ý rằng
-`arch_parse::parse_foundation` hiện chỉ phân tích cú pháp sáu biến thể
+`verum_kernel::arch_parse::parse_foundation` hiện chỉ phân tích cú pháp sáu biến thể
 CHL tích hợp sẵn trên `@arch_module(...)`; `AP-039` thực thi ranh giới
-này bất cứ khi nào một shape `Foundation::Custom` đi vào bước kiểm tra
+này bất cứ khi nào một shape `verum_kernel::arch::Foundation::Custom` đi vào bước kiểm tra
 phản mẫu của nhân.
 
 ## Cách các vectơ mới được bổ sung {#how-new-vectors-get-added}

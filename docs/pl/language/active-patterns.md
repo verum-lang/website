@@ -4,7 +4,7 @@ title: Wzorce aktywne
 description: "Wzorce definiowane przez użytkownika w stylu języka F# — całkowite, częściowe i parametryzowane."
 locale: "pl"
 canonicalId: "language/active-patterns"
-canonicalSha256: "338e160592facad1"
+canonicalSha256: "272b4e3851b09d28"
 slug: "/pl/docs/language/active-patterns"
 ---
 
@@ -123,7 +123,7 @@ Wzorzec zwracający `Maybe<T>` jest **częściowy**: po dopasowaniu tworzy
 wartość typu `T`, którą gałąź dopasowania może związać:
 
 ```verum
-pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int();
+pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int().ok();
 
 match input {
     ParseInt()(n) => print(f"parsed {n}"),
@@ -137,13 +137,18 @@ który wiąże wszystko, co wyodrębnił wzorzec częściowy.
 Parametryzowane wzorce częściowe działają w ten sam sposób:
 
 ```verum
+mount core.text.regex.Regex;
+
 pattern RegexMatch(re: Text)(s: &Text) -> Maybe<List<Text>> =
-    Regex.new(re).captures(s).map(|caps| caps.groups());
+    match Regex.new(re) {
+        Result.Ok(compiled) => compiled.captures(s.clone()),
+        Result.Err(_) => Maybe.None,
+    };
 
 fn describe(email: &Text) {
     match email {
         RegexMatch("^([^@]+)@([^@]+)$")(groups) =>
-            print(f"user = {groups[0]}, domain = {groups[1]}"),
+            print(f"user = {groups[1]}, domain = {groups[2]}"),
         _ => print("invalid email"),
     }
 }
@@ -154,7 +159,7 @@ Lub zwięzła postać bez parametrów:
 ```verum
 pattern HeadTail<T>(xs: &List<T>) -> Maybe<(T, List<T>)> =
     if xs.is_empty() { Maybe.None }
-    else { Maybe.Some((xs[0], xs.slice_from(1))) };
+    else { Maybe.Some((xs[0], xs.slice(1, xs.len()))) };
 
 match items {
     HeadTail()((h, t)) => process(h, t),
@@ -171,7 +176,7 @@ nie tylko na najwyższym poziomie w `match`:
 let [Positive() & Even() & first, ..] = numbers
     else { fallback() };
 
-for (InRange(0, 255)(byte), offset) in stream.enumerate() {
+for (InRange(0, 255)() & byte, offset) in stream.enumerate() {
     write_at(offset, byte);
 }
 
@@ -208,19 +213,18 @@ sprawdzeniach.
 
 ## Widoczność {#visibility}
 
-`public pattern` jest eksportowany tak jak każdy inny element. Wzorce prywatne
-są lokalne dla modułu. Wzorce można definiować w blokach implementacji
-i dziedziczą one parametry generyczne typu implementującego.
+`public pattern` jest eksportowany tak jak każdy inny element najwyższego poziomu.
+Wzorce prywatne są lokalne dla modułu. Wzorce aktywne są zawsze deklaracjami
+najwyższego poziomu — bloki `implement` dopuszczają funkcje, typy powiązane,
+stałe oraz klauzule dowodowe, a nie elementy `pattern` — więc wzorzec
+przypisany do typu generycznego deklaruje własne parametry typu:
 
 ```verum
-// Wzorzec jest elementem najwyższego poziomu: `impl_item` w gramatyce dopuszcza
-// `fn`, alias typu, stałą oraz klauzulę dowodową — nie `pattern` — więc
-// wzorzec powiązany z typem sam przenosi swój parametr typu.
 public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
-    forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1];
 
 match numbers {
-    List.Sorted() => "already sorted",
+    Sorted() => "already sorted",
     _ => "needs sort",
 }
 ```
@@ -263,13 +267,13 @@ kompletność gałęzi w funkcji oznaczonej `@verify(formal)` — zobacz
 
 ## Ściągawka deklaracji {#declaration-cheatsheet}
 
-| Kształt                         | Deklaracja                                                | Użycie w dopasowaniu |
-|---------------------------------|-----------------------------------------------------------|----------------------|
-| Całkowity, bez parametrów       | `pattern Even(n) -> Bool = n%2==0;`                       | `Even()`             |
-| Całkowity, z parametrami        | `pattern InRange(lo, hi)(n) -> Bool = lo<=n<=hi;`          | `InRange(0, 100)()`  |
-| Częściowy, bez parametrów       | `pattern Parse(s) -> Maybe<Int> = s.parse_int();`          | `Parse()(n)`         |
-| Częściowy, z parametrami        | `pattern Match(re)(s) -> Maybe<Text> = re.find(s);`        | `Match(rx#"...")(g)` |
-| Generyczny częściowy            | `pattern First<T>(xs) -> Maybe<T> = xs.first();`           | `First()(h)`         |
+| Kształt                         | Deklaracja                                                                | Użycie w dopasowaniu |
+|---------------------------------|---------------------------------------------------------------------------|----------------------|
+| Całkowity, bez parametrów       | `pattern Even(n: Int) -> Bool = n % 2 == 0;`                              | `Even()`             |
+| Całkowity, z parametrami        | `pattern InRange(lo: Int, hi: Int)(n: Int) -> Bool = lo <= n && n <= hi;` | `InRange(0, 100)()`  |
+| Częściowy, bez parametrów       | `pattern Parse(s: &Text) -> Maybe<Int> = s.parse_int().ok();`             | `Parse()(n)`         |
+| Częściowy, z parametrami        | `pattern Match(re: Regex)(s: &Text) -> Maybe<Text> = re.find(s.clone());` | `Match(rx#"...")(g)` |
+| Generyczny częściowy            | `pattern First<T>(xs: &List<T>) -> Maybe<T> = xs.first();`                | `First()(h)`         |
 
 ## Gramatyka {#grammar}
 

@@ -4,7 +4,7 @@ title: Rejestr atrybutów
 description: "Pełna dokumentacja referencyjna atrybutów deklaracji języka Verum, prawidłowych celów, argumentów i reguł walidacji."
 locale: "pl"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "efe69f5688c50c6b"
+canonicalSha256: "e58a84b043a12e3a"
 slug: "/pl/docs/reference/attribute-registry"
 ---
 
@@ -78,7 +78,7 @@ derywacji zarejestrowany w narzędziach. Zob.
 | `@repr(transparent)` | typ (jedno pole) | układ identyczny z polem wewnętrznym |
 | `@repr(align(N))` | typ | wymusza wyrównanie do `N` bajtów |
 | `@repr(packed)` | typ | brak dopełnienia (padding) między polami |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | typ sumaryczny | wybiera szerokość dyskryminatora |
+| `@repr(UInt8)`, `@repr(UInt16)`, `@repr(UInt32)`, `@repr(UInt64)` | typ sumaryczny | wybiera szerokość dyskryminatora (akceptowane są także ze znakiem `Int8`..`Int64`, `Byte`, `USize`/`ISize` oraz aliasy małymi literami takie jak `u8`..`u64`) |
 | `@align(N)` | typ, pole | wymusza wyrównanie do `N` bajtów |
 | `@packed` | typ | usuwa dopełnienie między polami (konflikt z `@bitfield`) |
 | `@bitfield` | typ | deklaruje spakowany kontener pól bitowych (konflikt z `@repr` i `@packed`) |
@@ -119,7 +119,6 @@ Pełny zestaw dopuszczany przez gramatykę:
 | `@verify(coherent_runtime)` | fn, type | ω · 2 + 4 | hybrydowa koherencja operacyjna — α-cert + monitor ε w czasie wykonania; ograniczone śladem; CI ≤ 5 min |
 | `@verify(coherent)` | fn, type | ω · 2 + 5 | ścisła koherencja operacyjna — dwukierunkowe sprawdzenie α/ε; pojedynczo-wykładnicze; CI ≤ 30 min. Stosować do kodu krytycznego dla bezpieczeństwa wymagającego pełnej koherencji operacyjnej |
 | `@verify(synthesize)` | fn, type | ≤ ω · 3 + 1 | tryb syntezy — generuje term spełniający specyfikację zamiast jej sprawdzania; router zdolności kieruje do adaptera zdolnego do syntezy (opartego na SyGuS) |
-| `@verify(assume)` | fn, type | — | wyjście awaryjne — zaufanie programiście; **weryfikacja nie jest wykonywana**. Poza drabiną; śledzone audytem przez `verum audit --assumptions` |
 | `@framework(name, "citation")` | axiom, theorem, lemma | — | oznacza stwierdzenie jako zaufany aksjomat zapożyczony z zewnętrznego frameworka. Ujawniane przez `verum audit --framework-axioms`. |
 | `@framework_translate(src, dst, "citation")` | axiom, theorem, lemma | — | cytowanie pomostu translacji między frameworkami. |
 
@@ -137,7 +136,7 @@ odrzucane jako źle uformowany łańcuch.
 |---------|------|-----------|
 | `@trusted` | fn | oznacza funkcję jako zweryfikowaną jako bezpieczną mimo operacji `unsafe` (śledzone w audycie) |
 | `@unsafe_fn` | fn | oznacza funkcję jako wymagającą kontekstu `unsafe` |
-| `@must_use` / `@must_use("msg")` | fn, type, param | ostrzega, jeśli wartość zwracana nie jest używana |
+| `@must_use` / `@must_use("msg")` | fn, type | ostrzega, jeśli wartość zwracana nie jest używana |
 | `@must_consume` | type | alias dla `type linear` — wartość musi zostać skonsumowana dokładnie raz |
 | `@must_handle` | type | typ błędu/rezultatu, który wywołujący muszą obsłużyć |
 | `@noescape` | param | ogranicza zapożyczenie zarządzanego parametru do synchronicznego wywołania |
@@ -225,7 +224,7 @@ public fn double(n: Int) -> Int { n + n }
 // Ekstrakcja samego świadka (Coq).
 @extract_witness(coq)
 public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n })
+    ensures result * result <= n
 { ... }
 
 // Ekstrakcja zachowująca kontrakt przez granicę FFI.
@@ -271,8 +270,8 @@ modułów znajdują się w sekcji `[verify]` pliku `verum.toml` — zob.
 | `@no_mangle` | fn, static | zachowuje nazwę symbolu dla konsolidatora |
 | `@link_name("name")` | fn | nadpisuje nazwę symbolu dla konsolidatora |
 | `@link_section("name")` | fn | umieszcza symbol w nazwanej sekcji ELF / Mach-O / PE |
-| `@ownership(transfer_to = "caller" \| "callee")` | ffi item | przekazanie własności na granicy |
-| `@ownership(borrow = [...])` | ffi item | parametry są zapożyczane, nie przenoszone |
+| `@ownership(transfer_to = "ptr")` / `@ownership(transfer_from = "ptr")` | ffi item | przekazanie własności na granicy |
+| `@ownership(borrow)` / `@ownership(shared)` | ffi item | zapożyczona lub współdzielona własność przez granicę |
 | `@console` | `fn main` | Windows PE `/SUBSYSTEM:CONSOLE` (domyślne; ignorowane poza Windows) |
 | `@gui` | `fn main` | Windows PE `/SUBSYSTEM:WINDOWS` (bez okna konsoli; ignorowane poza Windows) |
 
@@ -301,8 +300,8 @@ modułów znajdują się w sekcji `[verify]` pliku `verum.toml` — zob.
 | `@inline(always)` | fn | wymusza rozwinięcie w każdym miejscu wywołania |
 | `@inline(never)` | fn | zabrania rozwijania (dla zimnych ścieżek błędów) |
 | `@inline(release)` | fn | rozwija wyłącznie w kompilacjach release; w kompilacjach debugowych traktowane jak `suggest` |
-| `@hot` | fn, match arm | oznacza gorącą ścieżkę; ukierunkowuje optymalizację i układ (konflikt z `@cold`) |
-| `@cold` | fn, match arm | oznacza zimną ścieżkę; odsuwa w układzie (konflikt z `@hot` i `@inline`) |
+| `@hot` | fn | oznacza gorącą ścieżkę; ukierunkowuje optymalizację i układ (konflikt z `@cold`) |
+| `@cold` | fn | oznacza zimną ścieżkę; odsuwa w układzie (konflikt z `@hot` i `@inline`) |
 | `@likely` | expr, match arm | wskazówka predykcji gałęzi — prawdopodobnie wybrana (konflikt z `@unlikely`) |
 | `@unlikely` | expr, match arm | wskazówka predykcji gałęzi — mało prawdopodobna (konflikt z `@likely`) |
 
@@ -323,7 +322,7 @@ modułów znajdują się w sekcji `[verify]` pliku `verum.toml` — zob.
 | `@parallel` | loop | oznacza pętlę do wykonania równoległego |
 | `@reduce(op)` | loop | deklaruje operator redukcji (`add`, `multiply`, `min`, `max`, `bitand`, `bitor`, `bitxor`, `and`, `or` lub odpowiadające im tokeny operatorów) |
 | `@prefetch(access = read \| write, locality = N)` | stmt, expr | wskazówka wstępnego pobierania do pamięci podręcznej; `locality` to 0–3 (0 = strumieniowe; 3 = wysoka lokalność czasowa) |
-| `@assume(expr)` | stmt, expr, fn | dostarcza predykat założenia optymalizacyjnego |
+| `@assume(expr)` | stmt, expr | dostarcza predykat założenia optymalizacyjnego |
 | `@access_pattern(sequential \| random \| streaming)` | field, expr | deklaruje wzorzec dostępu dla optymalizacji układu i prefetchingu |
 
 ### Generowanie kodu {#code-generation}
@@ -376,7 +375,7 @@ modułów znajdują się w sekcji `[verify]` pliku `verum.toml` — zob.
 | Atrybut | Cele | Semantyka |
 |---------|------|-----------|
 | `@test` | fn (bez argumentów) | rejestruje jako test jednostkowy; przechodzi wtedy i tylko wtedy, gdy wraca bez paniki |
-| `@property` | fn (typowane parametry) | test własnościowy — uprząż podaje losowe dane wejściowe (domyślnie 100) i redukuje je przy błędzie. Zob. **[Narzędzia → Testowanie własnościowe](/pl/docs/tooling/property-testing)**. |
+| `@property` | fn (typowane parametry) | test własnościowy — uprząż podaje losowe dane wejściowe (domyślnie 256) i redukuje je przy błędzie. Zob. **[Narzędzia → Testowanie własnościowe](/pl/docs/tooling/property-testing)**. |
 | `@property(runs = N)` | fn | nadpisuje liczbę iteracji dla pojedynczego testu własnościowego (dodatnia liczba całkowita). |
 | `@property(seed = 0x…)` | fn | ustala pojedyncze deterministyczne ziarno na potrzeby CI lub odtworzenia błędu. |
 | `@test_case(args…)` | fn (parametry pozycyjne) | parametryzuje test. Powtarzanie atrybutu rozwija się w osobne przypadki testowe akceptujące literały `Int`, `Bool`, `Text` i `Float`. |
@@ -400,7 +399,7 @@ modułów znajdują się w sekcji `[verify]` pliku `verum.toml` — zob.
 | Atrybut | Cele | Semantyka |
 |---------|------|-----------|
 | `@unused` | param, field, item | wycisza ostrzeżenia o nieużywanych elementach |
-| `@must_use` | fn, type, param | ostrzega, jeśli wynik zostanie zignorowany |
+| `@must_use` | fn, type | ostrzega, jeśli wynik zostanie zignorowany |
 | `@validate(min_length = N, max_length = N, min = X, max = Y)` | type, field | ograniczenia walidacji |
 | `@range(min = X, max = Y)` | field | ograniczenie zakresu liczbowego |
 | `@length(min = N, max = N, exact = N)` | field | ograniczenie długości tekstu lub kolekcji |
@@ -438,7 +437,7 @@ modułów znajdują się w sekcji `[verify]` pliku `verum.toml` — zob.
 
 | Atrybut | Cele | Semantyka |
 |---------|------|-----------|
-| `@std` / `@std(Group)` | fn, type | automatyczne dostarczanie standardowych kontekstów |
+| `@std` / `@std(Group)` | fn | automatyczne dostarczanie standardowych kontekstów |
 | `@specialize` / `@specialize(negative = ..., rank = N)` | impl | specjalizacja implementacji protokołu |
 | `@marker` | protocol | oznacza protokół jako protokół znacznikowy (bez metod) |
 | `@auto` | protocol | automatycznie implementuje protokół dla kwalifikujących się typów |

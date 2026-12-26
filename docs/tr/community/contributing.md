@@ -4,7 +4,7 @@ title: Katkıda Bulunma
 description: Değişiklik önerme, hata kaydı açma ve çekme isteği gönderme rehberi.
 locale: "tr"
 canonicalId: "community/contributing"
-canonicalSha256: "51b9b8ec50c3c663"
+canonicalSha256: "3b6f45d07563e925"
 slug: "/tr/docs/community/contributing"
 ---
 
@@ -71,12 +71,14 @@ uzun sürebilir.
 - **Rust araç zinciri**: `rust-toolchain.toml` ile sabitlenmiştir (Rust 2024 sürümü; `cargo` çalıştırdığınızda `rustup` sabitlenmiş nightly kanalını otomatik olarak kurar).
 - **LLVM 23.1.8**: `./llvm/build.sh` aracılığıyla yerel olarak `llvm/install/` altında derlenir (`verum_llvm_sys` ve `verum_codegen` buna bağlanır).
 - Varsayılan derleme, `vendor/z3` içinden Z3 5.5.0 derler. İsteğe bağlı cvc5 arka ucu cvc5 1.5.0 kullanır.
-- **Ana işletim sistemi**: macOS veya Linux.
+- **Ana işletim sistemi**: macOS veya Linux doğal olarak; Windows ise MSVC veya WSL2 üzerinden desteklenir.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
 git submodule update --init --depth 1 -- vendor/z3
+# İsteğe bağlı: cvc5 arka ucu üzerinde çalışıyorsanız alt modülünü de başlatın:
+# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
 ./llvm/build.sh                  # llvm/install/ altında yerel LLVM 23.1.8 derler
 cargo build --release -p verum_cli
 ./target/release/verum --version
@@ -166,8 +168,12 @@ deposundaki `README.md` dosyasına bakın.
 - Commit etmeden önce **`verum fmt`**.
 - **`verum lint --deny-warnings`** geçmelidir.
 - Değişmezin taşıyıcı olduğu her yerde **iyileştirme türleri**.
-- **`@verify(static)`** varsayılandır; güvenlik açısından kritik işlevler
-  için `@verify(formal)` düzeyine yükseltin.
+- **Doğrulama ek açıklamaları**: proje profilleri varsayılan olarak
+  `runtime` (`application` ve `systems`) ya da `formal` / `certified`
+  (`research`) değerini alır ve `[verify].default_strategy` varsayılan
+  olarak `"formal"` ayarlıdır; güvenlik açısından kritik standart
+  kütüphane işlevlerine açıkça `@verify(formal)` (veya daha yüksek düzey)
+  ekleyin.
 
 ### Commit mesajları {#commit-messages}
 

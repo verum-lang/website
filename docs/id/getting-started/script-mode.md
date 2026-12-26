@@ -1,10 +1,10 @@
 ---
-sidebar_position: 5
+sidebar_position: 7
 title: Mode skrip
 description: Skrip Verum berkas tunggal tanpa boilerplate, evaluasi sebaris, prelude sesuai permintaan, propagasi kode keluar, izin granular, serta eksekusi interpreter atau AOT natif.
 locale: "id"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "d6689888bea60206"
+canonicalSha256: "6018053a3d247233"
 slug: "/id/docs/getting-started/script-mode"
 ---
 
@@ -48,7 +48,7 @@ terkompilasi (Tingkat 1 AOT):
 | **Interpreter** | Skrip | `verum file.vr [args…]` *atau* `./file.vr` | shebang `#!` pada byte 0 |
 | **Interpreter** | Skrip | `verum run [--interp] file.vr [-- args…]` | `#!` atau `// /// script` |
 | **AOT** | Skrip | `verum run --aot file.vr [-- args…]` | `#!` atau `// /// script` |
-| **Biner mandiri** | Skrip | `verum build file.vr [-o bin]` | `#!` atau `// /// script` |
+| **Biner mandiri** | Skrip | `verum build file.vr` | `#!` atau `// /// script` |
 | **Sebaris / Stdin** | Skrip | `verum -e '<code_or_expr>'` / `verum -` | Mode skrip implisit |
 | **Pantau (Watch)** | Skrip | `verum watch file.vr [--aot] [--clear] [-- args…]` | Dijalankan ulang saat disimpan |
 
@@ -83,8 +83,12 @@ chmod +x hello.vr
 ./hello.vr                  # eksekusi shebang OS
 verum hello.vr              # pemanggilan langsung (Tingkat 0, VBC ter-cache)
 verum run --aot hello.vr    # biner natif (Tingkat 1, AOT ter-cache dengan execve)
-verum build hello.vr -o hi  # eksekutabel natif mandiri
+verum build hello.vr        # eksekutabel natif mandiri
 ```
+
+(`-o <FILE>` pada `verum build` dicadangkan untuk keluaran terminal dengan
+`--emit-obj` atau `--emit-asm`; membangun eksekutabel natif mandiri menulis
+ke jalur keluaran bawaan yang dicetak oleh `verum build`.)
 
 Bytecode terkompilasi disimpan dalam cache di `~/.verum/script-cache/`
 (dikompresi LZ4 dengan pengusiran LRU otomatis) dan biner natif terkompilasi

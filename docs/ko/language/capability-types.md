@@ -4,7 +4,7 @@ title: 권한 타입
 description: "`T with [Read, Write, ...]`를 사용한 타입 안전한 권한 감쇠."
 locale: "ko"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ed17863073773bb"
+canonicalSha256: "2579012bed96def0"
 slug: "/ko/docs/language/capability-types"
 ---
 
@@ -146,7 +146,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -176,31 +176,35 @@ fn page(req: Request) -> Response
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 `Mutation`은 `DatabaseReadOnly`를 받을 수 없습니다 — 프로토콜 바운드가 이를
 금지합니다.
 
-## 호출 지점에서의 권한 단언 {#capability-assertion-at-call-sites}
+## 경계에서의 권한 검사 {#capability-assertion-at-call-sites}
 
-경계 간 API(FFI, 타입 없는 컨텍스트 경계)에서는 **`assert_capability`** 내장
-연산이 일회성 런타임 검사를 수행하고 타입을 좁힙니다:
+일반 Verum 코드 내부에서 권한 검사는 순전히 정적입니다. 함수 매개변수 타입(`db: Database with [Read, Write]`)이 어떠한 런타임 매크로나 캐스트 없이도 컴파일 타임에 감쇠를 강제합니다.
+
+타입이 지정되지 않은 경계(예: FFI 핸들 또는 외부 서술자)에서는 권한을 검증하고 좁혀진 권한 타입을 담은 `Result`를 반환하는 검사된 생성자로 경계를 감싸십시오:
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // 누락 시 패닉
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-일반 Verum 코드 내부에서는 이 탈출구가 거의 필요하지 않습니다 — 정적 서브타입
-관계가 권한을 자동으로 전파하기 때문입니다.
+일단 생성되고 나면 정적 서브타입 관계가 모든 하위 호출 전반에 걸쳐 권한 집합을 자동으로 전달합니다.
 
 ## `&T`, `&mut T` 및 티어와의 관계 {#relationship-with-t-mut-t-and-tiers}
 

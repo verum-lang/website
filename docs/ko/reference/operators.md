@@ -4,7 +4,7 @@ title: 연산자
 description: 전체 연산자 표 — 우선순위, 결합 방향, 오버로드 프로토콜.
 locale: "ko"
 canonicalId: "reference/operators"
-canonicalSha256: "bebc81aaae2a6599"
+canonicalSha256: "401c915f3074a7ea"
 slug: "/ko/docs/reference/operators"
 ---
 
@@ -18,30 +18,34 @@ Verum의 모든 연산자를 범주별로 정리하여 우선순위, 결합 방�
 
 | 우선순위 | 연산자                                                        | 결합 방향 | 오버로드 프로토콜         |
 |-----:|------------------------------------------------------------------|---------------|---------------------------|
-| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | 왼쪽          | —                         |
-| 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&unsafe x`, `*x` | 전위        | `Neg`, `Not`, `BitNot` / `Deref` |
-| 3    | `as` (형 변환)                                                      | 왼쪽          | `From`, `Into`            |
-| 4    | `**` (거듭제곱)                                                  | 오른쪽         | `Pow`                     |
+| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | 왼쪽          | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | 전위 | `Neg`, `Not`, `Deref` |
+| 3    | `as` (형 변환)                                                      | 왼쪽          | — (컴파일러 검사 형 변환) |
+| 4    | `**` (거듭제곱)                                                  | 오른쪽         | — (내장 수치 연산)        |
 | 5    | `*`, `/`, `%`                                                    | 왼쪽          | `Mul`, `Div`, `Rem`       |
 | 6    | `+`, `-`                                                         | 왼쪽          | `Add`, `Sub`              |
 | 7    | `<<`, `>>`                                                       | 왼쪽          | `Shl`, `Shr`              |
 | 8    | `&` (비트 AND)                                                     | 왼쪽          | `BitAnd`                  |
 | 9    | `^` (비트 XOR)                                                     | 왼쪽          | `BitXor`                  |
 | 10   | `\|` (비트 OR)                                                     | 왼쪽          | `BitOr`                   |
-| 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is`                     | 왼쪽          | `Eq`, `Ord` / `PartialOrd`|
+| 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`          | 왼쪽          | `Eq` / `PartialEq`, `Ord` / `PartialOrd` |
 | 12   | `&&` (논리 AND)                                                | 왼쪽          | 단락 평가             |
 | 13   | `\|\|` (논리 OR)                                               | 왼쪽          | 단락 평가             |
-| 14   | `??`, `..`, `..=`, `->` / `implies`, `=>`, `<->` / `iff`         | 오른쪽         | —                         |
-| 15   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | 오른쪽       | `AddAssign`, `SubAssign`, …|
-| 16   | `\|>` (파이프)                                                     | 왼쪽          | —                         |
+| 14   | `..`, `..=` (범위)                                              | 비결합        | —                         |
+| 15   | `??` (널 병합)                                             | 오른쪽         | —                         |
+| 16   | `->` / `implies`, `=>`, `<->` / `iff` (함의 / 쌍조건) | 오른쪽      | —                         |
+| 17   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | 오른쪽       | `AddAssign`, `SubAssign`, … |
+| 18   | `\|>` (파이프)                                                     | 왼쪽          | —                         |
 
 **숫자가 작을수록 결합력이 강합니다.** `*`(5)는 `+`(6)보다 우선순위가 높으므로 `a + b * c`는 `a + (b * c)`로 파싱됩니다.
+
+**범위, 널 병합, 함의는 서로 다른 세 개의 우선순위 수준을 가집니다**(14, 15, 16). `..` / `..=`는 `??`보다 강하게 결합하고, `??`는 `->` / `implies` / `=>` / `<->` / `iff`보다 강하게 결합합니다. `??`와 함의 연산자는 모두 오른쪽 결합입니다(`a ?? b ?? c`는 `a ?? (b ?? c)`로, `P implies Q implies R`은 `P implies (Q implies R)`로 묶입니다).
 
 **세 비트 연산자는 하나의 수준이 아니라 세 개의 수준으로 나뉩니다** — C 언어와 마찬가지로 `&`가 `^`보다, `^`가 `|`보다 강하게 결합합니다. 따라서 `a | b & c`는 `a | (b & c)`이며, `diff | a ^ b`는 `diff | a`에 XOR을 수행하는 대신 `a ^ b`를 `diff`와 비트 OR합니다.
 
 **비교 연산은 단일 왼쪽 결합 수준이므로**, `a == b < c`는 `(a == b) < c`로 묶입니다. 연쇄 비교는 파싱은 되지만 타입 검사기에서 거부됩니다(`Bool`과 숫자의 비교). 대신 `a < b && b < c`로 작성하십시오. `is`와 `in`도 이 수준에 속합니다.
 
-**대입 연산자는 우변 전체를 취합니다.** `x = a ?? b`는 `x = (a ?? b)`입니다. 파이프라인 `|>`만 대입보다 우선순위가 낮으므로, `x = a |> f`는 `(x = a) |> f`로 묶입니다. 값을 파이프에 전달하려면 `x = (a |> f)`처럼 괄호로 감싸십시오.
+**대입 연산자는 우변 전체를 취합니다.** `x = a ?? b`는 `x = (a ?? b)`입니다. 파이프라인 `|>`(수준 18)만 대입보다 우선순위가 낮으므로, `x = a |> f`는 `(x = a) |> f`로 묶입니다. 값을 파이프에 전달하려면 `x = (a |> f)`처럼 괄호로 감싸십시오.
 
 **전위 연산자는 `as`보다 강하게 결합합니다.** `-a as Int`는 `(-a) as Int`이며, `-2 ** 2`는 `(-2) ** 2`입니다.
 
@@ -56,10 +60,8 @@ Verum의 모든 연산자를 범주별로 정리하여 우선순위, 결합 방�
 | `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
 | `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
 | `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
-| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
 | `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
-| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
-| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `!a`, `~a`     | `Not`                    | `fn not(self) -> Self.Output`                         |
 | `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
 | `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
 | `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
@@ -69,7 +71,7 @@ Verum의 모든 연산자를 범주별로 정리하여 우선순위, 결합 방�
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
 | (`*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`도 동일) |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
-| `a < b`        | `Ord`, `PartialOrd`      | `cmp(&Self) -> Ordering`을 통해 동작                 |
+| `a < b`        | `Ord`, `PartialOrd`      | `fn cmp(&self, other: &Self) -> Ordering` / `fn partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
@@ -97,6 +99,7 @@ Verum의 모든 연산자를 범주별로 정리하여 우선순위, 결합 방�
 |-----------|---------------------------------------------------------|
 | `&&`      | 논리 AND, 단락 평가(좌변이 거짓이면 우변을 건너뜁니다). |
 | `\|\|`    | 논리 OR, 단락 평가.                              |
+| `**`      | 거듭제곱(내장 수치 연산; 오른쪽 결합). |
 | `=`       | 대입.                                             |
 | `..`      | 배타적 범위(끝값 미포함).                                        |
 | `..=`     | 포괄적 범위(끝값 포함).                                        |
@@ -128,7 +131,7 @@ Verum의 모든 연산자를 범주별로 정리하여 우선순위, 결합 방�
 ## 단항 참조 연산자 {#unary-reference-operators}
 
 ```verum
-&x              // Tier 0 관리 참조 (CBGR(권한 기반 세대 참조) 1.2–1.7 ns)
+&x              // Tier 0 관리 참조 (CBGR(권한 기반 세대 참조) < 15 ns 목표)
 &checked x      // Tier 1 컴파일러 증명 참조 (0 ns)
 &unsafe x       // Tier 2 프로그래머 증명 참조 (0 ns), `unsafe` 블록 필요
 &mut x          // 가변 참조
@@ -162,7 +165,7 @@ if x is not None             { use(x); }             // 부정
 
 :::note{title="`is`는 가드를 받지 않으며, 타입 검사는 패턴입니다"}
 
-**패턴 뒤에 가드를 붙이면 파싱 오류가 발생합니다.** `is P if cond` 형태는 존재하지 않으며, `matches!(x, P if cond)`는 가드된 분기가 있는 `match`로 작성합니다.
+**패턴 뒤에 가드를 붙이면 파싱 오류가 발생합니다.** `is P if cond` 형태는 존재하지 않으며, 가드된 패턴 검사는 가드 분기가 포함된 `match`로 작성해야 합니다.
 
     if v is Some2(n) if n > 0 { ... }
     error<E018>: Parse error: unexpected keyword `if`, expected `{`
@@ -180,16 +183,16 @@ if x is not None             { use(x); }             // 부정
 
 ## `as` 연산자 {#the-as-operator}
 
-`as`는 원시 재해석(raw reinterpret)이 아니라 **값 변환**을 수행합니다:
+`as`는 호환되는 원시 타입, 수치 타입, 문자, 불리언, 포인터, 참조 및 프로토콜 객체 타입 간에 **컴파일러가 검사하는 변환**을 수행합니다:
 
 ```verum
-let n: Int = 3.7 as Int;        // 3으로 절사 (Float.to_int를 통해)
-let s: Int = "42" as Int;       // 파싱 — 불가능한 경우 컴파일 타임 오류
+let n: Int = 3.7 as Int;        // 0을 향해 3으로 절사 (절사 경고 발생)
+let code: Int = 'A' as Int;     // 유니코드 스칼라 값 (65)
 let p: &unsafe Byte = slice.as_ptr();
 let b: Byte = n as Byte;
 ```
 
-`as`는 `From`/`Into` 프로토콜이 구현되어 있으면 해당 프로토콜로 디스패치하고, 원시 타입의 경우에는 컴파일러 내장 변환으로 디스패치합니다.
+`as`는 `From` / `Into` 프로토콜로 디스패치하지 **않으며** `Text`를 파싱할 수도 없습니다(`"42" as Int`는 타입 오류입니다). 텍스트 파싱에는 `Text.parse_int()` 또는 `FromStr.from_str`(예: `"42".parse_int()` 또는 `Int.from_str(&"42")`)을 사용하십시오. 사용자 정의 타입 변환에는 `From.from(...)`, `.into()`, `TryFrom.try_from(...)` 또는 `.try_into()`를 호출하십시오.
 
 ## 파이프 `|>`와 메서드 파이프 `|> .method()` {#pipe-and-method-pipe-method}
 
@@ -234,7 +237,7 @@ let name = preferred ?? default ?? "anonymous";
 // preferred와 default는 Maybe<Text>; "anonymous"는 최종 대체값
 ```
 
-`a ?? b`는 `a.is_some()`이면 `a.unwrap()`을, 그렇지 않으면 `b`를 반환합니다. 왼쪽 결합으로 연쇄됩니다.
+`a ?? b`는 `a.is_some()`이면 `a.unwrap()`을, 그렇지 않으면 `b`를 반환합니다. 오른쪽 결합으로 연쇄됩니다(`a ?? b ?? c`는 `a ?? (b ?? c)`로 묶입니다).
 
 ## 오류 전파 `?` {#error-propagation}
 

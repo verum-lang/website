@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: Hello, World
 description: "Il tuo primo programma Verum: la stampa canonica, un tipo di raffinamento e l'SMT in azione."
 locale: "it"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "3ac82b1c5109c95a"
+canonicalSha256: "4f2acd12efc3ca86"
 slug: "/it/docs/getting-started/hello-world"
 ---
 
@@ -75,7 +75,7 @@ lo schema completo del manifest.
 
 ```verum
 // hello — Applicazione Verum
-// Profilo: application (sicuro per impostazione predefinita, nessun blocco `unsafe`)
+// Profilo: application (sicuro per impostazione predefinita, nessun @unsafe)
 
 mount core.base.{List, Text, Maybe};
 
@@ -112,9 +112,12 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp` compila in VBC (bytecode Verum) e lo esegue senza collegare un
-eseguibile nativo. La CLI segnala anche i tempi di esecuzione, che dipendono
-dalla tua macchina e dal programma.
+`--interp` (abbreviazione di `--tier interpret`) compila in VBC (bytecode Verum)
+e lo esegue immediatamente senza collegare un eseguibile nativo. Sebbene
+`verum new` elenchi `verum build` e `verum run` come passi successivi, iniziare
+con `--interp` salta la compilazione AOT LLVM iniziale quando desideri
+semplicemente un feedback rapido. La CLI segnala anche i tempi di esecuzione,
+che dipendono dalla tua macchina e dal programma.
 
 Senza una modalità esplicita, l'esecuzione del progetto segue `[codegen].tier`
 nel manifest; il valore predefinito è `"aot"`. Usa `verum run --aot` per
@@ -237,7 +240,7 @@ error: compilation failed with 1 error
 `verum build` nel profilo `application` ricade sui controlli a runtime per i
 raffinamenti che il controllo statico non riesce a gestire. Il punto di ingresso
 separato `verum verify` esegue la pipeline SMT dedicata — instradata tramite
-`verum_smt.BackendSwitcher`, che sceglie un adattatore o un portfolio in base
+`verum_smt::SmtBackendSwitcher`, che sceglie un adattatore o un portfolio in base
 alla combinazione di teorie del predicato. I raffinamenti dimostrati dal
 risolutore vengono eliminati a runtime; i raffinamenti che non riesce a risolvere
 ricadono in asserzioni a runtime sotto `application`.
@@ -348,5 +351,5 @@ Questa è l'intera struttura del lavoro quotidiano in Verum. Ogni programma:
   `verum.toml`, moduli, pacchetti cog, layout del workspace.
 - **[Tutorial su uno strumento CLI tipizzato](/it/docs/tutorials/cli-tool)** —
   costruisci da zero un piccolo programma reale (30 min).
-- **[Filosofia](/it/docs/foundations/principles)** — i sei principi progettuali
-  che guidano ogni decisione in Verum.
+- **[Principi di ingegneria](/it/docs/foundations/principles)** — i dieci principi
+  di ingegneria che guidano ogni decisione in Verum.

@@ -5,7 +5,7 @@ description: "Cách chạy, diễn giải và lưu trữ các cổng kiểm toá
 slug: "/vi/docs/architecture-types/audit-protocol"
 locale: "vi"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "97daa4c577900fa1"
+canonicalSha256: "6085fd8e062775f6"
 ---
 
 # Giao thức kiểm toán — chạy các cổng kiểm {#audit-protocol-running-the-gates}
@@ -40,15 +40,15 @@ báo này:
 @arch_module(
     lifecycle: Lifecycle.Theorem("v1.0"),
     declarations: ShapeDeclarations {
-        purpose: Some(Purpose {
+        purpose: Maybe.Some(Purpose {
             role: "payment.checkout fan-out router",
             k_min: CveThresholdK.FullWitness,
             v_min: CveThresholdV.TypecheckPlusTests,
             e_min: CveThresholdE.StructurallyReady,
         }),
-        substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-        anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-        e_sense: Some(ExecutabilitySense.StructuralReadiness),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense: Maybe.Some(ExecutabilitySense.StructuralReadiness),
     },
 )
 module my_app.payment.checkout;
@@ -89,10 +89,13 @@ thành tám dải:
 | `--kernel-rules` | Danh sách quy tắc suy diễn của cơ sở tin cậy (một hàng cho mỗi quy tắc kèm trích dẫn) | `kernel-rules.json` |
 | `--kernel-recheck` | Kiểm tra lại mọi định lý trong dự án đối chiếu với cơ sở tin cậy | `kernel-recheck.json` |
 | `--kernel-soundness` | Bảng kê quy tắc trừu tượng, độ phủ theo từng backend và các tệp lược đồ Lean / Coq | `kernel-soundness/` (đa tệp) |
-| `--kernel-v0-roster` | Bản kê khai tự lưu trữ Verum kernel_v0 so với hệ thống tệp | `kernel-v0-roster.json` |
+| `--trust-extension-report` | Ảnh chụp theo từng quy tắc phân loại mọi quy tắc nhân theo trạng thái giải trừ / trích dẫn | `trust-extension/report.json` |
+| `--external-prover-replay` | Điều khiển danh mục lược đồ tính đúng đắn nhân qua Lake (Lean 4) và `coqc` (Coq/Rocq); hỗ trợ `--backend` và `--strict` | `external-prover-replay.json` |
+| `--differential-lean-checker` | Đối chiếu từng chứng chỉ giữa Rust ↔ Lean `ReferenceChecker` trên bộ kiểm chuẩn tắc | `differential-lean/{battery,agreement}.json` |
+| `--kernel-v0-roster` | Bản kê khai tự lưu trữ Verum `kernel_v0` so với hệ thống tệp | `kernel-v0-roster.json` |
 | `--kernel-intrinsics` | Sổ đăng ký nội tại nhân — mọi mục điều phối `kernel_*` | `kernel-intrinsics.json` |
 | `--kernel-discharged-axioms` | Bảng kê bằng chứng nội tại; trạng thái cấu trúc và không có giải trừ chứng minh | `kernel-discharged-axioms.json` |
-| `--differential-kernel` | Đồng thuận hai nhân (cơ sở tin cậy so với NbE) | `differential-kernel.json` |
+| `--differential-kernel` | Đồng thuận ba vị trí nhân (`proof_checker`, `proof_checker_nbe`, `kernel_v0`) | `differential-kernel.json` |
 | `--differential-kernel-fuzz` | Trình fuzz thuộc tính đột biến trên sổ đăng ký nhân | `differential-kernel-fuzz.json` |
 | `--reflection-tower` | Các dấu chân đã khai báo và chẩn đoán phản xạ hữu hạn, không phát lại định lý | `reflection-tower.json` |
 | `--codegen-attestation` | Trạng thái giải trừ nhân theo từng pha sinh mã (6 pha codegen) | `codegen-attestation.json` |
@@ -101,7 +104,7 @@ thành tám dải:
 
 | Cờ | Xác minh | Đầu ra |
 |------|----------|--------|
-| `--arch-discharges` | Danh mục phản mẫu 40 mẫu | `arch-discharges.json` |
+| `--arch-discharges` | Danh mục phản mẫu 46 mẫu và 20 nội tại nhân ATS-V | `arch-discharges.json` |
 | `--arch-coverage` | Mật độ chú thích + báo cáo thiếu Shape | `arch-coverage.json` |
 | `--arch-corpus` | Bảng kê theo Lifecycle của các cog đã chú thích | `arch-corpus.json` |
 | `--counterfactual` | Bộ kịch bản không phá hủy trên các Shape | `counterfactual.json` |
@@ -120,7 +123,7 @@ thành tám dải:
 | `--soundness-iou` | Các quy tắc chưa phân giải theo danh mục, với số đếm tách biệt cho chấp nhận, tham chiếu chưa xác minh, thao tác không được hỗ trợ và phán đoán mô hình bị thiếu | `soundness-iou.json` |
 | `--dependent-theorems <axiom>` | Bộ duyệt đồ thị áp dụng (apply-graph) cho tác động định lý xuôi dòng | `dependent-theorems-<axiom>.json` |
 | `--apply-graph` | Phân giải phụ thuộc, các nghĩa vụ định lý chưa xác minh được báo cáo riêng | `apply-graph.json` |
-| `--bridge-discharge` | Giải trừ dấu hiệu `@effect(...)` của cầu nối Diakrisis | `bridge-discharge.json` |
+| `--bridge-discharge` | Phát lại điểm gọi `apply kernel_*_strict(...)` trong thân chứng minh qua `verum_kernel::dispatch_intrinsic` | `bridge-discharge.json` |
 | `--bridge-admits` | Các chấp nhận dấu hiệu cầu nối + các IOU trích dẫn của chúng | `bridge-admits.json` |
 
 ### 1.4 Dải vệ sinh + tính nhất quán {#1-4-hygiene-coherence-band}
@@ -130,9 +133,9 @@ thành tám dải:
 | `--hygiene` | Kiểm tra vệ sinh diễn đạt: mọi self-X đều phân tích thành `(Φ, κ, t)` | `hygiene.json` |
 | `--hygiene-strict` | Vệ sinh chế độ nghiêm ngặt; cảnh báo được nâng cấp thành lỗi | `hygiene-strict.json` |
 | `--coord` | Liệt kê tọa độ MSFS theo từng cog (Foundation × Stratum) | `coord.json` |
-| `--coord-consistency` | Tính nhất quán tọa độ MSFS xuyên cog (M4.B; cổng cận trên của các tọa độ được trích dẫn) | `coord-consistency.json` |
+| `--coord-consistency` | Tính nhất quán tọa độ MSFS xuyên cog (cổng cận trên của các tọa độ được trích dẫn) | `coord-consistency.json` |
 | `--no-coord` | Các cog thiếu khai báo tọa độ MSFS | `no-coord.json` |
-| `--coherent` | Tính nhất quán vận hành (M4.E): kết luận chứng chỉ hai chiều α/ε | `coherent.json` |
+| `--coherent` | Tính nhất quán vận hành: kết luận chứng chỉ hai chiều α/ε | `coherent.json` |
 | `--epsilon` | Kiểm toán ban hành phía ε (tính đối ngẫu Diakrisis 108.T) | `epsilon.json` |
 | `--proof-honesty` | Phân loại cú pháp thân chứng minh qua 9 danh mục (không phát lại chứng minh); ghép cặp với `verum_verification::contract_honesty` (`ARH-001..004`) | `proof-honesty.json` |
 
@@ -140,8 +143,9 @@ thành tám dải:
 
 | Cờ | Xác minh | Đầu ra |
 |------|----------|--------|
-| `--round-trip` | Khứ hồi xuất chứng minh Lean / Coq / Dedukti / Metamath / Isabelle | `round-trip.json` |
-| `--cross-format` | Ma trận độ phủ định dạng chéo (chứng minh nào xuất được sang hệ thống chứng minh nào) | `cross-format.json` |
+| `--round-trip` | Phân loại trạng thái khứ hồi đối ngẫu AC/OC 108.T (`Decidable` / `SemiDecidable` / `Undecidable`) | `round-trip.json` |
+| `--cross-format-roundtrip` | Xuất Coq (`.v`) và Lean 4 (`.lean`) theo từng định lý, kiểm tra bằng `coqc` / `lean` (hỗ trợ `--docker`) | `cross-format-roundtrip/cross-format-roundtrip.json` |
+| `--cross-format` | Cổng CI bắt buộc định dạng chéo trên các backend ngoại lai yêu cầu (Coq, Lean 4, Isabelle, Dedukti) | stdout / JSON (`--format json`) |
 | `--owl2-classify` | Đồ thị phân loại bản thể học OWL 2 FS cho kho ngữ liệu | `owl2-classify.json` |
 
 ### 1.6 Dải cơ giới hóa và độ phủ {#16-roadmap-coverage-band}
@@ -160,8 +164,11 @@ thành tám dải:
 | Cờ | Xác minh | Đầu ra |
 |------|----------|--------|
 | `--proof-term-library` | Bảng kê các ví dụ hạng tử chứng minh chuẩn tắc | `proof-term-library.json` |
-| `--signatures` | Kiểm toán chữ ký khứ hồi định dạng chéo | `signatures.json` |
-| `--docker` | Kiểm tra tính tái lập của ảnh container | `docker.json` |
+| `--signatures` | Kiểm toán chữ ký nguồn gốc khứ hồi định dạng chéo | `signatures.json` |
+| `--attribute-registry` | Xuất sổ đăng ký thuộc tính trình biên dịch (mọi thuộc tính đã biết, đích áp dụng và số ngôi) | `attribute-registry.json` |
+| `--stdlib-layers` | Phân loại tầng thư viện chuẩn nhúng (`runtime` / `proof` / `meta`) | `stdlib-layers.{md,json}` |
+| `--proof-archive` | Kiểm toán tính toàn vẹn và biên nhận định lý lưu trữ chứng minh VBC nhúng | `proof-archive.{md,json}` |
+| `--docker` | Tùy chọn backend container cho `--cross-format-roundtrip` (chạy `coqc` / `lean` trong các image chuẩn tắc) | tùy chọn bổ trợ cho `--cross-format-roundtrip` |
 
 ### 1.8 Bộ tổng hợp {#1-8-aggregator}
 
@@ -188,7 +195,7 @@ chứng minh cho từng lần chạy chính xác.
 tính nhất quán siêu dữ liệu, các mẫu chẩn đoán hữu hạn và phát lại chứng
 chỉ trả lời những câu hỏi khác nhau. Một kết quả dương tính ở một cổng
 không giải trừ một nghĩa vụ chưa được xác minh ở cổng khác.
-`VerificationVerdict::StructuralOnly` giữ nguyên sự phân biệt đó trong quá
+`verum_kernel::verdict::VerificationVerdict::StructuralOnly` giữ nguyên sự phân biệt đó trong quá
 trình tổng hợp kết luận.
 
 Đối với một quy trình chấp nhận chứng minh, hãy lưu trữ chính xác phát
@@ -201,18 +208,9 @@ kiến trúc màu xanh hoặc việc biên dịch ngoài thành công của mộ
 
 ### 3.1 `--arch-discharges` — cổng danh mục {#3-1-arch-discharges-the-catalog-gate}
 
-Chạy mọi mục trong [danh mục 40 mẫu](./anti-patterns/overview.md) đối với
-mọi cog đã được chú thích. Kết luận cho từng mẫu:
+Điều phối 20 nội tại giải trừ nhân ATS-V (8 nội tại cơ sở, 4 bề mặt, 4 bộ máy vận hành và 4 nội tại đóng đối kháng) và liệt kê toàn bộ 46 mục trong [danh mục 46 mẫu](./anti-patterns/overview.md) (`AP-001`..`AP-046`) kèm mã RFC ổn định và URL tài liệu, ghi ra tệp `target/audit-reports/arch-discharges.json`. Cổng kiểm tra trả về mã thoát khác 0 nếu có bất kỳ nội tại nào trong danh sách không điều phối được.
 
-- `ok` — không có trường hợp xuất hiện nào trong dự án.
-- `violations` — có ít nhất một trường hợp xuất hiện; JSON liệt kê từng
-  trường hợp.
-- `suppressed` — mẫu đã bị bỏ qua thông qua `@suppress(...)` kèm lý giải
-  được tài liệu hóa.
-
-Mức độ nghiêm trọng tuân thủ các ghi đè theo dự án trong `verum.toml`. Một
-vi phạm mức `error` làm cổng thất bại; `warning` và `hint` thì không (nhưng
-vẫn được báo cáo).
+Kiểm tra phản mẫu theo từng cog chạy trong `phase_ats_v` ở quá trình biên dịch và trên toàn kho ngữ liệu khi chạy `--arch-corpus`. ATS-V **không có** thuộc tính bỏ qua (suppression) và không có cơ chế ghi đè bỏ qua toàn cục: các phép băng qua có chủ đích được khai báo thông qua cầu nối định kiểu hoặc chứng kiến (xem [Cầu nối và chứng kiến tường minh](./anti-patterns/overview.md#6-suppressions-and-exceptions)).
 
 ### 3.2 `--counterfactual` — bộ kịch bản không phá hủy {#3-2-counterfactual-non-destructive-scenario-battery}
 
@@ -225,33 +223,27 @@ Mỗi mục trong bộ kịch bản đặt câu hỏi:
 
 Kết luận của cổng là `stable` khi mọi mục trong bộ kịch bản trả về
 `HoldsBoth` (bất biến giữ vững ở cả bản gốc và bản phản thực tế). Một mục
-`HoldsBaseOnly` chỉ ra một bất biến *giòn* — nó giữ vững trên Shape gốc
-nhưng bị phá vỡ dưới thay đổi phản thực tế. Một mục `HoldsNeither` chỉ ra
-bất biến đó *bất ổn về bản chất* — cổng thất bại.
+`HoldsBaseOnly` hoặc `HoldsAltOnly` chỉ ra một bất biến *giòn* — tính đúng của nó phụ thuộc vào quyết định được chọn. Một mục `HoldsNeither` chỉ ra
+bất biến bị phá vỡ ở cả hai nhánh — cổng thất bại.
 
 JSON đầu ra mang `InvariantStatus` của từng mục trong bộ kịch bản (bốn
-nhánh: `HoldsBoth` / `HoldsBaseOnly` / `HoldsVarOnly` / `HoldsNeither`) để
+nhánh: `HoldsBoth` / `HoldsBaseOnly` / `HoldsAltOnly` / `HoldsNeither`) để
 kiểm toán viên có thể phát hiện các bất biến giòn mà không cần chạy lại cổng.
 
-### 3.3 `--differential-kernel` — đồng thuận hai nhân {#3-3-differential-kernel-two-kernel-agreement}
+### 3.3 `--differential-kernel` — đồng thuận ba vị trí nhân {#3-3-differential-kernel-two-kernel-agreement}
 
-Chạy bộ chứng chỉ chuẩn tắc qua các triển khai kiểm tra tách biệt. Các
-đường dẫn thế (substitution) và chuẩn hóa (normalization) gồm:
+Chạy bộ chứng chỉ chuẩn tắc qua sổ đăng ký **3 vị trí** `verum_kernel::kernel_registry::KernelRegistry::default()`:
 
-1. Nhân **cơ sở tin cậy** (`verum_kernel::proof_checker`), triển khai theo
-   phong cách LCF mà Verum coi là có thẩm quyền.
-2. Nhân **NbE** (`verum_kernel::proof_checker_nbe`), một triển khai chuẩn
-   hóa theo đánh giá (normalisation-by-evaluation) độc lập được viết theo
-   một đặc tả thuật toán khác.
+1. **`proof_checker`** (Thuật toán A) — kiểm tra kiểu hai chiều với phép thế tường minh + WHNF (`verum_proof::proof_checker`, được xuất lại tại `verum_kernel::proof_checker`), cơ sở tin cậy theo phong cách LCF.
+2. **`proof_checker_nbe`** (Thuật toán B) — triển khai chuẩn hóa theo đánh giá (normalisation-by-evaluation) độc lập dùng closure + quote đánh chỉ mục theo mức (`verum_proof::proof_checker_nbe`, được xuất lại tại `verum_kernel::proof_checker_nbe`).
+3. **`kernel_v0`** (Vị trí C) — lớp bao bọc kiểm tra tính nhất quán siêu dữ liệu bootstrap quanh Thuật toán A (`verum_kernel::kernel_registry::KernelV0Kernel`), kiểm tra chấp nhận chứng chỉ cùng tính sạch của bản kê khai, dấu chân nền tảng bị chặn và điều phối nội tại nghiêm ngặt (không phải một triển khai kiểm tra hạng tử độc lập).
 
-Với mỗi quy tắc, cổng báo cáo:
+Với mỗi chứng chỉ, cổng phát ra `verum_kernel::kernel_registry::AgreementVerdict`:
 
-- `BothAccept` — cả hai nhân đều chấp nhận chứng chỉ (được chấp nhận).
-- `BothReject` — cả hai nhân đều bác bỏ (đối chứng âm có chủ đích).
-- `Disagreement` — hai nhân bất đồng (làm cổng thất bại; chỉ ra lỗi triển
-  khai nhân).
-- `NotYetSelfHosting` — chỉ phục vụ khả năng quan sát khi một nhân chưa
-  có chứng chỉ để kiểm tra.
+- `Unanimous` (thẻ JSON `"unanimous_accept"`) — tất cả các nhân đã đăng ký đều chấp nhận chứng chỉ.
+- `UnanimousReject` (thẻ JSON `"unanimous_reject"`) — tất cả các nhân đã đăng ký đều bác bỏ (đối chứng âm có chủ đích).
+- `Disagreement` (thẻ JSON `"disagreement"`) — các nhân bất đồng, liệt kê tên các nhân ở `accepting` và `rejecting` (làm cổng thất bại; chỉ ra lỗi phân kỳ giữa các trình kiểm tra).
+- `Incomplete` (thẻ JSON `"incomplete"`) — một trình kiểm tra không hoàn thành được về mặt vận hành hoặc có ít hơn hai nhân phân biệt được chạy.
 
 Sự đồng thuận chỉ liên quan đến các chứng chỉ được cung cấp. Nó không có
 nghĩa là mọi định lý nguồn đều đã được diễn giải chi tiết và kiểm tra, và
@@ -318,9 +310,7 @@ giới tin cậy bên ngoài của dự án.
 
 Kiểm toán viên đọc bảng kê phải có khả năng liệt kê, theo từng trích dẫn,
 chính xác những kho ngữ liệu bên ngoài nào mà tính đúng đắn chứng minh của
-dự án phụ thuộc vào. Không có tiên đề khung ngầm định nào — một chứng minh
-sử dụng một tiên đề cổ điển chưa được trích dẫn (ví dụ: AC, LEM) sẽ kích
-hoạt `AP-014 UndisclosedDependency`.
+dự án phụ thuộc vào. Các sai lệch về nền tảng và trích dẫn được phát hiện bởi [`AP-023 FoundationForgery`](./anti-patterns/articulation.md#ap-023) (nền tảng khai báo mâu thuẫn với kho ngữ liệu `@framework` được trích dẫn) và [`AP-026 FoundationContentMismatch`](./anti-patterns/articulation.md#ap-026) (thân mã sử dụng cấu trúc từ một nền tảng ngoại lai mà không có cầu nối), trong khi `--coord-consistency` gắn cờ các định lý đã xác minh nhưng thiếu trích dẫn `@framework(...)`.
 
 ### 3.8 `--kernel-soundness` — mô hình quy tắc ngoài {#3-8-kernel-soundness-external-rule-models}
 
@@ -374,7 +364,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo install verum-cli
+      - name: Install Verum CLI (workspace crate verum_cli)
+        run: cargo install --path crates/verum_cli
       - run: verum audit --bundle
       - uses: actions/upload-artifact@v4
         with:
@@ -512,8 +503,7 @@ khi phân giải.
 
 ### 10.3 Xác minh tầng {#10-3-verifying-the-layer}
 
-Dải ghim chéo hai bên có bốn mục dành riêng cho tầng này (nâng số lượng
-căn chỉnh từ **39 → 43**); xem
+Bộ ghim chéo hai bên bao gồm bốn ghim dành riêng cho tầng này; xem
 [Kiểm thử ghim chéo hai bên §7](./cross-side-pin#7-transitive-peer-walker-pins)
 để biết hợp đồng đầy đủ.
 
@@ -542,9 +532,7 @@ Các phản mẫu xuyên cog đòi hỏi duyệt nhận biết độ sâu có th
 duyệt này để cơ chế chống chu trình và giới hạn độ sâu 32 bước nhảy được
 đồng nhất trên toàn danh mục kiểm toán:
 
-- AP-018 `CompositionPathDeception` — thanh tra các cạnh trực tiếp; việc
-  bàn giao năng lực bắc cầu qua các cog trung gian nằm ngoài kiểm tra
-  cạnh trực tiếp của nó.
+- AP-018 `MissingHandoff` — thanh tra các cạnh trực tiếp để tìm các năng lực ngang hàng bắt buộc bị thiếu khỏi `exposes`; việc bàn giao năng lực bắc cầu qua các cog trung gian nằm ngoài kiểm tra cạnh trực tiếp của nó.
 - AP-022 `CapabilityLaundering` — tự thực hiện lượt duyệt nhiều bước riêng
   trên chuỗi đặc quyền thay vì dùng chung bộ duyệt ngang hàng bắc cầu.
 
@@ -554,7 +542,7 @@ nhánh cao.
 
 ## 11. Tham chiếu chéo {#11-cross-references}
 
-- [Tổng quan phản mẫu](./anti-patterns/overview.md) — danh mục 40 mẫu mà
+- [Tổng quan phản mẫu](./anti-patterns/overview.md) — danh mục 46 mẫu mà
   cổng `--arch-discharges` tiêu thụ.
 - [Mô hình hóa mối đe dọa đối kháng](./red-team.md) — trình bày chi tiết
   các vectơ tấn công AT-1..AT-10 và các phép đóng của chúng.

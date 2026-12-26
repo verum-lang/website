@@ -4,7 +4,7 @@ title: 의존 타입
 description: "Verum 문서: 의존 타입."
 locale: "ko"
 canonicalId: "language/dependent-types"
-canonicalSha256: "d140ff99a80e2c05"
+canonicalSha256: "093fa3fb48e8283a"
 slug: "/ko/docs/language/dependent-types"
 ---
 
@@ -48,9 +48,7 @@ fn main() { let x: Int = wrap(7); }
 
 거부가 누락되는 현상은 특히 `@builtin_path`를 통해 선언된 타입에서만 발생하며, 그 원인은 코드 생성기가 아니라 타입 검사기에 있습니다. `@builtin_*`는 의미가 표준 라이브러리 선언 위치에 존재하는 열린 네임스페이스이므로, 추론기는 그 아래의 모든 이름에 *새로운 타입 변수(fresh type variable)*를 부여합니다. 이 타입 변수는 `Int`, `Wrapped`, 그 밖에 주변 시그니처가 선언하는 어떤 타입과도 단일화됩니다.
 
-예전에 이 호출들과 함께 나타나던 `warning<E0410>: unknown meta-function`은 이제 사라졌습니다. 이 경고는 원래도 올바른 진단이 아니었습니다. 파서에 타입 검사기와 어트리뷰트 검증기가 모두 가지고 있는 접두사 규칙이 빠져 있어서, 컴파일러가 의도적으로 허용하는 이름을 오류로 보고했던 것이기 때문입니다. 이를 대체한 진단은 실제로 어떤 구현도 존재하지 않을 때만, 그리고 그 사실을 알 수 있는 단계인 코드 생성 단계에서만 출력됩니다.
-
-따라서 이제 값(VALUE) 자체는 진짜입니다. `@builtin_refl(x)`는 `nil`로 컴파일되는 대신 자신의 `CubicalExtended` 분기에 도달합니다. 하지만 타입(TYPE)은 여전히 위의 새로운 타입 변수이며, 이것이 아래 예제가 통과해서는 안 되는 곳에서 타입 검사를 통과하는 이유입니다. 수용 여부 자체가 아니라 그 보장 의미를 설계 의도로 읽으시기 바랍니다.
+`@builtin_refl(x)`는 `E0410`을 발생시키지 않고 자신의 `CubicalExtended` 바이트코드 분기로 컴파일되지만, 추론기는 여전히 `@builtin_*` 호출에 그 새로운 타입 변수를 할당하므로 `let x: Int = myrefl(7);`처럼 시그니처가 일치하지 않아도 타입 검사 단계에서 거부되지 않습니다. `@builtin_*`의 타입 추론이 표준 라이브러리 선언에 연결될 때까지는 아래 HoTT 예제의 타입 수준 보장을 설계 의도로 읽으시기 바랍니다.
 :::
 
 ## 시그마 타입 (의존 쌍) {#sigma-types-dependent-pairs}
@@ -84,7 +82,7 @@ fn main() {
 
 ### Π의 두 가지 표면 형태 {#the-two-surface-forms-of-π}
 
-Verum에서는 의존 함수를 두 가지 동등한 방식으로 작성할 수 있습니다. 둘 다 커널 내부의 동일한 핵심 의존 함수(`Π`) 타입으로 정교화(elaborate)됩니다. 두 형태 모두 이 문서에 적기 전에 컴파일을 확인한 것입니다.
+Verum에서는 의존 함수를 두 가지 동등한 방식으로 작성할 수 있습니다. 둘 다 커널 내부의 동일한 핵심 의존 함수(`Π`) 타입으로 정교화(elaborate)됩니다.
 
 **1. 값 의존 `fn` 시그니처** — 일상적인 형태:
 
@@ -94,13 +92,16 @@ fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
 }
 ```
 
-**2. `where` / `ensures` 절** — 관계가 복잡하거나 증명에 별도의 이름을 붙이고 싶을 때 선호되는 형태:
+**2. `requires` / `ensures` 계약 절** — 관계가 복잡하거나 입력과 출력을 명시적으로 연관 짓고 싶을 때 선호되는 형태:
 
 ```verum
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v.clone();
+    out.push(x);
+    out
+}
 ```
 
 :::caution{title="명시적 `Pi` 표면 문법은 없습니다"}
@@ -136,10 +137,10 @@ fn lookup<K, V>(m: Map<K, V>) -> Maybe<V> { Maybe.None }
 ```verum
 type Apply<F<_>, A> is F<A>;
 
-type Matrix<const R: Int, const C: Int, T> is
+type Matrix<R: meta Int, C: meta Int, T> is
     { data: [[T; C]; R] };
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     m1: &Matrix<A, B, T>,
     m2: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -179,10 +180,10 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 
 ## 구간 타입 {#interval-type}
 
-구간 `I`는 경로의 정의역입니다. `I`는 두 끝점 `i0, i1`과 연속적인 구조를 갖습니다.
+내장 원시 타입 `Interval`(`core.math.hott`에서는 `I`로 별칭 지정)은 경로의 정의역으로, 두 끝점 `i0`과 `i1` 및 연속적인 드 모르간(De Morgan) 대수 구조를 갖습니다.
 
 ```verum
-type PathLike<A> is fn(i: I) -> A;
+type PathLike<A> is fn(i: Interval) -> A;
 // 여기서 p(i0) = a 이고 p(i1) = b
 ```
 
@@ -209,7 +210,7 @@ type Interval is
     | Seg()  = Zero..One;
 ```
 
-**타입 주석 형태**는 수학적인 `Path<C>(a, b)` 표현을 그대로 반영하며 `core/math/hott.vr` 전반에서 사용되는 표기법입니다.
+**타입 주석 형태**는 수학적인 `Path<C>(a, b)` 표현을 그대로 반영합니다(`Pushout`에서처럼 `core/math/hott.vr`에서는 `HottPath<...>`를 사용합니다).
 
 ```verum
 type S1 is
@@ -224,7 +225,7 @@ type Susp<A> is
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
-    | push(c: C): Path<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
+    | push(c: C): HottPath<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
 ```
 
 두 형태 모두 배리언트의 동일한 `PathConstructor` 메타데이터로 로우어링되며, 둘 다 생성자에서 유닛, 튜플, 레코드 페이로드를 지원합니다. 배리언트 이름은 Verum의 키워드 공간(`loop`, `merid` 등)에서 가져올 수 있으며, 배리언트 생성자는 자체 네임스페이스에 존재하므로 예약된 식별자와 충돌하지 않습니다.
@@ -238,21 +239,21 @@ Verum의 큐비컬 정규화기(normaliser)는 **계산적 단가성(computation
 `ua`는 Verum 공리(표준 단가성 공준)로 가정되며 `core/math/hott.vr`에 정의되어 있습니다.
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> Path<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
 ```
 
 이는 메타 내장 함수(meta-intrinsic)가 아니라 공리이므로 `ua`의 모든 사용은 하위 신뢰 경계 도구(trusted-boundary tooling)에 드러납니다. 이제 구체적인 동치가 주어지면 다음과 같이 수송할 수 있습니다.
 
 ```verum
 // 이제 동치를 따라 값을 수송할 수 있습니다:
-let p: Path<Type>(A, B) = ua(e);
+let p: HottPath<Type>(A, B) = ua(e);
 let b: B = transport(p, a);
 // 그리고 큐비컬 정규화기가 수송의 동작을 계산합니다 —
 //   transport(ua(e), x)       ↦ e.forward(x)
 //   transport(sym(ua(e)), x)  ↦ e.inverse(x)
 //   transport(refl, x)        ↦ x
 // — 따라서 런타임 프록시가 없으며, 동치는
-// verum_smt.cubical_tactic의 큐비컬 축약 규칙에 의해 계산적으로 소거됩니다.
+// verum_types::cubical 및 verum_smt::cubical_tactic의 큐비컬 축약 규칙에 의해 계산적으로 소거됩니다.
 ```
 
 ## 증명 소거 {#proof-erasure}
@@ -268,64 +269,73 @@ let b: B = transport(p, a);
 - **형상(shape)이 중요한 배열 연산**: 행렬 곱셈, 텐서 형상 변환(reshape), 정적 브로드캐스팅.
 - **프로토콜 불변식**: "이 상태 머신은 다른 요청을 수락하기 전에 `Idle`로 돌아간다".
 - **비용 없는 유효성 검사**: 타입에 길이가 포함된 `Vec`은 경계 검사가 전혀 필요하지 않습니다.
-- **HoTT 스타일 추론**: 몫 타입(quotient types), 국소화(localisations), 동치로 표현되는 이펙트 핸들러.
+- **HoTT 스타일 추론**: 몫 타입(quotient types), 국소화(localisations), 그리고 동치로 표현되는 대수적 구조.
 
 ## 사용하지 않아야 할 때 {#when-not-to}
 
 - 단순 CRUD 코드. 보통은 정제 타입만으로 충분합니다.
 - Verum을 처음 접하는 단계. 정제 타입으로 시작하고, 필요가 생겼을 때 넘어가십시오.
 
-## 텐서 — 타입 안의 형상(Shape) {#tensors-shape-in-the-type}
+## 텐서 — 정적 형상과 런타임 형상 {#tensors-shape-in-the-type}
 
-표준 라이브러리의 `Tensor<T: Numeric, meta Shape: [USize]>`는 의존 타입의 실전 활용 사례입니다. 형상은 컴파일 타임 크기 리스트이며, 컴파일러는 모든 연산을 이 형상에 대해 검사합니다.
+Verum은 컴파일 타임 형상 추적과 런타임 형상의 N차원 텐서 계산을 세 가지 표면으로 분리합니다.
+
+1. **언어 수준 CPU 텐서 리터럴** (`tensor<D1, D2> Float32 { ... }`) — 컴파일러가 구체적인 크기를 직접 추적하여 실행 전에 브로드캐스팅 불일치를 잡아냅니다(**[텐서 타입](/ko/docs/language/tensor-types)** 참조).
+2. **컴파일 타임 형상 배열 및 행렬** (`[T; N]`, 그리고 `core.math.linalg`의 `StaticVector<T, N>`과 `StaticMatrix<T, M, N>`) — 차원이 `meta` 매개변수(`N: meta USize`)이며, 사용자 코드는 `Shape: meta [USize]`로 매개변수화된 정적 형상 래퍼를 구성할 수 있습니다.
+3. **런타임 형상 N차원 텐서** (`core.math.tensor`) — `public type Tensor<T> is DynTensor<T>;`는 단일 원소 타입 매개변수를 취하며, 실행 시점에 형상을 검증하는 자유 함수(`matmul`, `transpose`, `permute`, `softmax`, `reshape`)를 제공합니다.
+
+`core.math.tensor.Tensor<T>`를 사용하는 스케일드 내적 어텐션(scaled dot-product attention) 커널은 이러한 런타임 형상 자유 함수를 사용합니다.
 
 ```verum
-mount core.math.tensor.{Tensor, matmul, softmax, reshape};
+mount core.math.tensor.{Tensor, matmul, permute, softmax};
 
-fn attention<
-    T: Numeric,
-    const B: USize,          // 배치
-    const H: USize,          // 헤드
-    const L: USize,          // 시퀀스 길이
-    const D: USize,          // 헤드당 차원
->(
-    q: &Tensor<T, [B, H, L, D]>,
-    k: &Tensor<T, [B, H, L, D]>,
-    v: &Tensor<T, [B, H, L, D]>,
-) -> Tensor<T, [B, H, L, D]> {
-    let kt = k.transpose<[0, 1, 3, 2]>();              // [B, H, D, L]
-    let scores: Tensor<T, [B, H, L, L]> = matmul(q, &kt);
-    let probs = softmax<_, _, 3>(&scores);             // 마지막 차원에 대한 softmax
-    matmul(&probs, v)
+fn attention(
+    q: &Tensor<Float>,   // shape [B, H, L, D]
+    k: &Tensor<Float>,   // shape [B, H, L, D]
+    v: &Tensor<Float>,   // shape [B, H, L, D]
+) -> Tensor<Float> {
+    let kt = permute(k, &[0, 1, 3, 2]);          // [B, H, D, L]
+    let scores = matmul(q, &kt);                 // [B, H, L, L]
+    let probs = softmax(&scores, 3);             // softmax on last axis
+    matmul(&probs, v)                            // [B, H, L, D]
 }
 ```
 
-핵심적인 모든 제약이 *타입 검사*됩니다.
+사용자 정의 rank-N 래퍼 전반에서 형상 불변식을 정적으로 검사하려면 표준 `name: meta Type` 문법으로 래퍼 타입을 매개변수화하고 `where meta` 제약을 부착하십시오.
 
-- `matmul(a: [M, K], b: [K, N]) -> [M, N]` — 차원 불일치는 런타임 `DimensionError`가 아니라 컴파일 오류가 됩니다.
-- `transpose<Perm>`는 `where meta Perm.is_permutation_of(0..ndim)` 제약을 가집니다.
-- `softmax<_, _, Dim>`는 `where meta Dim < ndim` 제약을 가집니다.
-- `reshape<NewShape>`는 `where meta Shape.product() == NewShape.product()` 제약을 가집니다.
+```verum
+type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
+    inner: Tensor<T>,
+};
 
-이 동일한 `Tensor` 타입이 CPU SIMD, GPU(MLIR), 자동 미분(`@differentiable`)을 위한 공통 코드 경로입니다. 런타임 형상으로 내려가는 것은 명시적이며, 경계에서 `try_static<Shape>() -> Maybe<Tensor<T, Shape>>` 변환을 제공하는 `DynTensor<T>`를 사용합니다.
+fn reshape_static<
+    T: Numeric,
+    OldShape: meta [USize],
+    NewShape: meta [USize],
+>(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
+    where meta OldShape.product() == NewShape.product()
+{
+    ShapedTensor { inner: reshape(&t.inner, &NewShape) }
+}
+```
 
 ## 실전 예제 — 형상 안전한 행렬 API {#worked-example-a-shape-safe-matrix-api}
 
 ```verum
-type Matrix<const R: Int, const C: Int, T: Numeric> is
+type Matrix<R: meta Int, C: meta Int, T: Numeric> is
     { data: [[T; C]; R] };
 
-fn zeros<const R: Int, const C: Int, T: Numeric>() -> Matrix<R, C, T> {
+fn zeros<R: meta Int, C: meta Int, T: Numeric>() -> Matrix<R, C, T> {
     Matrix { data: [[T.zero(); C]; R] }
 }
 
-fn identity<const N: Int, T: Numeric>() -> Matrix<N, N, T> {
+fn identity<N: meta Int, T: Numeric>() -> Matrix<N, N, T> {
     let mut m = zeros<N, N, T>();
     for i in 0..N { m.data[i][i] = T.one(); }
     m
 }
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     x: &Matrix<A, B, T>,
     y: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -348,7 +358,7 @@ fn caller() {
 }
 ```
 
-형상 오류는 런타임 `DimensionError`가 아니라 타입 불일치입니다. 이 패턴을 일반화한 표준 라이브러리의 `Tensor<Dims, T>`에 대해서는 **[쿡북 → 형상 안전한 텐서](/ko/docs/cookbook/shape-safe)**를 참조하십시오.
+형상 오류는 런타임 `DimensionError`가 아니라 타입 불일치입니다. `core.math.tensor`의 런타임 형상 `DynTensor<T>` / `Tensor<T>`와 함께 `core.math.linalg`에 있는 `StaticMatrix<T, M, N>`에 대해서는 **[쿡북 → 형상 안전한 텐서](/ko/docs/cookbook/shape-safe)**를 참조하십시오.
 
 ## 신뢰 커널과의 관계 {#relation-to-the-trusted-kernel}
 

@@ -4,7 +4,7 @@ title: FFI
 description: "Dokumentasi Verum: FFI."
 locale: "id"
 canonicalId: "language/ffi"
-canonicalSha256: "b1fe1ed7bf1c3859"
+canonicalSha256: "63a4b4137cae349a"
 slug: "/id/docs/language/ffi"
 ---
 
@@ -75,8 +75,8 @@ Gunakan penentu 64-bit, atau persempit nilainya sendiri sebelum pemanggilan.
 fn win_api_call(x: Int) -> Int;
 ```
 
-Konvensi pemanggilan: `C`, `stdcall`, `fastcall`, `aapcs`, `swiftcall`,
-dan `naked` (untuk interoperabilitas bahasa rakitan).
+Konvensi pemanggilan: `C`, `stdcall`, `fastcall`, `sysv64`, `system`,
+`interrupt`, dan `naked` (untuk interoperabilitas bahasa rakitan).
 
 ## Mengekspos Verum ke C {#exposing-verum-to-c}
 
@@ -111,7 +111,7 @@ ffi MyLib {
     memory_effects = Writes(out);
     thread_safe   = true;
     errors_via    = ReturnCode(result < 0);
-    @ownership(transfer_to = "caller", borrow = [input])
+    @ownership(transfer_to = "caller")
 }
 ```
 
@@ -139,9 +139,11 @@ Komponen kontrak:
     sama dengan `expr`, kesalahan telah disinyalkan. Akhiran opsional `with Errno`
     menyatakan `errno` membawa kode kesalahan:
     `ReturnValue(null) with Errno`.
-  - `Exception` — eksepsi C++ (untuk `extern "C++"`).
-- **`@ownership(...)`** — siapa yang memiliki alokasi, apa yang dipinjam, dan apa
-  yang dialihkan. Mode:
+  - `Exception` — batas *unwind*/eksepsi asing dalam tata bahasa protokol
+    kesalahan FFI (`extern "C++"` sendiri tidak didukung; bungkus pustaka C++
+    dalam *shim* `extern "C"`).
+- **`@ownership(...)`** — mendeklarasikan satu mode kepemilikan untuk
+  batas tersebut:
   - `transfer_to = "caller"` — pemanggilan mengembalikan sumber daya yang dimiliki;
     pemanggil harus membebaskannya.
   - `transfer_from = "caller"` — pemanggilan mengambil kepemilikan atas sebuah
@@ -213,8 +215,7 @@ membuat field berukuran pointer:
 - Larik tetap `[T; N]` (secara langsung maupun melalui alias tipe) tidak dapat diteruskan
   atau dikembalikan berdasarkan nilai dalam tanda tangan fungsi asing. Teruskan pointer atau
   referensi sebagai gantinya: `&[T; N]`, `&mut [T; N]`, `&unsafe [T; N]`,
-  `*const [T; N]`, dan `*mut [T; N]` tetap merupakan parameter pointer yang valid
-  (`CType::Ptr`).
+  `*const [T; N]`, dan `*mut [T; N]` tetap merupakan parameter pointer yang valid.
 
 Pada target ARM dan x86 64-bit, pemanggil AOT dapat meminjamkan rekaman `@repr(C)` datar
 yang dibangun secara lokal dari field Boolean dan bilangan bulat ke fungsi asing bertanda tangan tetap.
@@ -280,12 +281,19 @@ Sebuah callback dapat menerima pointer mentah dan nilai skalar yang didukung. Ar
 `verum.toml`:
 
 ```toml
-[dependencies]
-openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+[linker]
+library_paths = ["/usr/local/lib"]
+libraries = ["ssl", "crypto"]
+extra_flags = ["-Wl,--as-needed"]
 
-[build]
-link-search = ["/usr/local/lib"]
-c-flags = ["-DOPENSSL_VERSION=3"]
+[linker.linux]
+libraries = ["ssl", "crypto"]
+
+[linker.macos]
+extra_flags = ["-framework", "Security"]
+
+[linker.windows]
+libraries = ["kernel32", "user32"]
 ```
 
 Atau gunakan skrip build untuk pengaturan yang kompleks. Lihat **[Sistem build](/id/docs/tooling/build-system)**.
@@ -323,7 +331,7 @@ ffi Sodium {
     memory_effects = Writes(ciphertext);
     thread_safe   = true;
     errors_via    = ReturnCode(result != 0);
-    @ownership(borrow = [message, nonce, key, ciphertext])
+    @ownership(borrow)
 }
 
 const KEY_BYTES:    Int = 32;
@@ -333,23 +341,23 @@ const MAC_BYTES:    Int = 16;
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce = [0u8; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
     unsafe {
-        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+        Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
     out.resize(message.len() + MAC_BYTES, 0);
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
             out.as_mut_ptr(), message.as_ptr(), message.len(),
-            nonce.as_ptr(), key.as_ptr(),
+            (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
     let mut framed = List.from(nonce);
-    framed.extend(out);
+    framed.extend(out.into_iter());
     framed
 }
 ```

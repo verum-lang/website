@@ -4,7 +4,7 @@ title: "Przegląd architektury"
 description: "Warstwowa architektura kompilatora Verum — podejście VBC-first, trasowanie SMT według możliwości oraz rozróżnienie dwóch znaczeń pojęcia «poziomu»."
 locale: "pl"
 canonicalId: "architecture/overview"
-canonicalSha256: "9b5528b41a43f182"
+canonicalSha256: "51110d0801c3e46c"
 slug: "/pl/docs/architecture/overview"
 ---
 
@@ -30,7 +30,7 @@ generacyjnych opartych na uprawnieniach) to trzy rodzaje referencji —
 `&T` (sprawdzana w czasie wykonania), `&checked T` oraz `&unsafe T`
 (zerowy narzut sprawdzania dereferencji w AOT) — i to właśnie je
 nazywa `CbgrTier::Tier0/1/2` w `verum_vbc`. Kompilator stanowi
-42-elementową przestrzeń roboczą Rust zorganizowaną w pięć warstw
+43-elementową przestrzeń roboczą Rust zorganizowaną w pięć warstw
 oraz cienką Warstwę 1.5 ze wspólnymi definicjami typów protokołów,
 która przerywa cykliczną zależność między systemem typów a warstwą
 SMT.
@@ -140,6 +140,8 @@ Tabela wyróżnia główne komponenty. Do pakietów pomocniczych należą:
 - siedem wbudowanych pakietów wiązań LLVM / MLIR w `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — projekt nie korzysta z `inkwell` ani `melior`;
+- dwa wewnętrzne pakiety wiązań solwerów SMT (`cvc5-sys`, `z3-src`)
+  ukryte za `verum_smt`;
 - pięć pakietów uruchomieniowych w `vcs/`: `vtest`, `vbench`,
   `verum_vfuzz` (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
@@ -232,8 +234,13 @@ Pełny opis faz: **[potok kompilacji](/pl/docs/architecture/compilation-pipeline
 - Ścieżka MLIR GPU AOT (`verum.tensor` → `linalg` → `gpu` → PTX /
   HSACO / SPIR-V / Metal) wyzwalana przez `@device(gpu)`.
 - Archiwa VBC niosące dowody z odtwarzaniem podwójnego sprawdzania
-  podstawień + NbE `verum-native/1` (`verum_proof`) oraz eksportem do
-  Coq / Lean / Isabelle / Agda.
+  podstawień + NbE `verum-native/1` (`verum_proof`). `verum export`
+  obsługuje `typed-ir` oraz `owl2-fs` i odmawia eksportu twierdzeń do
+  zewnętrznych asystentów dowodzenia w trybie fail-closed (kod wyjścia
+  `106`), podczas gdy `verum audit --kernel-soundness` oraz
+  `--external-prover-replay` eksportują abstrakcyjny 38-regułowy katalog
+  schematów poprawności jądra dla Lean, Coq, Isabelle (fragment
+  strukturalny) oraz Agda (inwentarz).
 - Generowanie różniczkowania automatycznego (VJP) dla funkcji
   `@differentiable`.
 - Typy koinduktywne z analizą produktywności.
@@ -350,9 +357,11 @@ sygnaturze funkcji:
   deklarowany za pomocą `context`, instalowany przez `provide` i
   żądany poprzez `using [Logger, Database, ...]`. Konteksty
   biblioteki standardowej w `core/context/standard.vr` (`Logger`,
-  `Database`, `Clock`, `Metrics`, `RateLimiter`) oraz konteksty
-  definiowane przez użytkownika nigdy nie są niejawnie obecne; miejsce
-  wywołania widzi w sygnaturze każdą wymaganą zależność czasu wykonania.
+  `Database`, `Auth`, `Config`, `Cache`, `Metrics`, `Tracer`, `Clock`,
+  `FileSystem`, wraz z ponownie eksportowanym `Random` z
+  `core/context/random.vr`) oraz konteksty definiowane przez
+  użytkownika nigdy nie są niejawnie obecne; miejsce wywołania widzi
+  w sygnaturze każdą wymaganą zależność czasu wykonania.
 - **Własności obliczeniowe (śledzenie efektów ubocznych w czasie kompilacji)** —
   `Pure`, `IO`, `Async`, `Fallible` i `Mutates` są śledzone w czasie
   kompilacji z zerowym narzutem w czasie wykonania
@@ -515,6 +524,6 @@ implementacje faz rozproszone po poszczególnych pakietach.
 - **[Środowisko wykonania (θ+)](/pl/docs/architecture/execution-environment)**
   — zunifikowana dla zadania pamięć / uprawnienia / odzyskiwanie /
   współbieżność.
-- **[Mapa pakietów](/pl/docs/architecture/crate-map)** — wszystkie 42
+- **[Mapa pakietów](/pl/docs/architecture/crate-map)** — wszystkie 43
   pakiety przestrzeni roboczej z kluczowymi plikami i kolejnością
   budowania.

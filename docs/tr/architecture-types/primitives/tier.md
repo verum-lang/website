@@ -5,7 +5,7 @@ description: "Tier ilkelinin tanıtımı: bir cog'un kodunun nerede çalıştı�
 slug: "/tr/docs/architecture-types/primitives/tier"
 locale: "tr"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "b3ecf7ebb457b5ef"
+canonicalSha256: "4bb5518d00d76ae0"
 ---
 
 # Tier — yürütme yerleşimi {#tier-execution-placement}
@@ -43,7 +43,7 @@ Uyumsuz katman bileşimleri ve katmanlar arası çağrılar
 :::note{title="Taraflar arası hizalama"}
 Yalnızca-denetim varyantı hem `core.architecture.types.Tier` hem de
 `verum_kernel::arch::Tier::Check` içinde `Tier.Check` olarak yazılır
-ve `arch_parse::parse_tier` tarafından ayrıştırılır. Tanınmayan
+ve `verum_kernel::arch_parse::parse_tier` tarafından ayrıştırılır. Tanınmayan
 herhangi bir varyant adı ayrıştırmada `ArchParseError.UnknownVariant`
 ile başarısız olur. Hizalama disiplini için
 [taraflar arası sabitleme testine](../cross-side-pin.md) bakın.
@@ -144,7 +144,7 @@ Katman 0'da (REPL değerlendirmesi için) hem de Katman 1'de (üretim için)
 kullanılan bir matematik kütüphanesi — `Tier.MultiTier([Tier.Interp,
 Tier.Aot])` bildirir.
 
-`tier_compatible_with` (ve çekirdekte `Tier::compatible_with`)
+`tier_compatible_with` (ve çekirdekte `verum_kernel::arch::Tier::compatible_with`)
 altında bir `MultiTier` cog, izin verilenler listesinde katmanı yer
 alan herhangi bir cog ile `AP-004` tetiklemeden doğrudan bileşir. İki
 `MultiTier` şekli `A ⊗ B` altında bileştiğinde izin verilen katman
@@ -197,7 +197,8 @@ göre doğrular ve bir `verum_kernel::arch::BridgeTier` değeri üretir.
 ancak derleyici çağrı yerinde otomatik olarak bir çalışma zamanı
 AOT'tan-yorumlayıcıya geçiş saplaması (thunk) sentezlemez ve
 `check_tier_mixing` bildirilen modül şekilleri ile çözümlenen eş
-`callee_tiers` üzerinde `Tier::compatible_with` denetimi yapar.
+`callee_tiers` üzerinde `verum_kernel::arch::Tier::compatible_with` denetimi
+yapar.
 Yorumlayıcı ve yerel derlemeler arasında paylaşılan kod için
 `Tier.MultiTier([Tier.Interp, Tier.Aot])` tercih edin.
 :::
@@ -252,8 +253,9 @@ bunu sağladığını kanıtlamaz.
 
 ## 11. Çapraz başvurular {#11-cross-references}
 
-- [Stratum ilkelinin tanıtımı](./stratum.md) — `AP-006 RegisterMixing`
-  içinde yer alan mantıksal kabul edilebilirlik katmanı.
+- [Stratum ilkelinin tanıtımı](./stratum.md) — `AP-011 AbsoluteBoundaryAttempt`
+  (ve `CorpusInvariant.NoLAbsClaim`) tarafından zorunlu kılınan mantıksal
+  kabul edilebilirlik katmanı.
 - [Lifecycle ilkelinin tanıtımı](./lifecycle.md) — Tier ile etkileşen
   CVE 7 sembollü taksonomi.
 - [Foundation ilkelinin tanıtımı](./foundation.md) — Tier'e ortogonal

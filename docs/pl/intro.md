@@ -5,7 +5,7 @@ description: Poznaj platformę języka Verum — język, wykonywanie, biblioteki
 slug: "/pl/docs/intro"
 locale: "pl"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # Platforma języka Verum {#the-verum-language-platform}
@@ -45,8 +45,8 @@ fn main() {
 ```
 
 Zapisz ten kod jako `order.vr` i uruchom `verum run --interp order.vr`
-(wypisuje `Order 1 paid: 42`) lub `verum verify order.vr`, aby statycznie
-rozstrzygnąć uściślenia `Positive`. Jedna ujednolicona forma `type ... is`
+(`--interp` to skrót od `--tier interpret`, wypisuje `Order 1 paid: 42`)
+lub `verum verify order.vr`, aby statycznie rozstrzygnąć uściślenia `Positive`. Jedna ujednolicona forma `type ... is`
 obejmuje typy uściślające, rekordy i typy sumaryczne; `implement` dołącza
 metody; `match` sprawdza wyczerpująco wszystkie przypadki; `print(f"...")`
 formatuje i wypisuje dane wyjściowe bez składni makr.
@@ -86,10 +86,11 @@ ten kod bajtowy bezpośrednio, natomiast LLVM AOT kompiluje go do programu
 natywnego. Podczas porównywania zachowania używaj jawnych trybów:
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # skrót: verum run --interp events.vr
+verum run --tier aot events.vr         # skrót: verum run --aot events.vr
 ```
 
+`--interp` i `--aot` to skróty od `--tier interpret` oraz `--tier aot`.
 Tryby te współdzielą język i reprezentację pośrednią, lecz ich pokrycie
 implementacyjne należy oceniać pod kątem używanego obciążenia.
 [Przewodnik po środowisku uruchomieniowym](/pl/docs/architecture/runtime-tiers)
@@ -142,7 +143,12 @@ inspekcjonowalna.
 ### Narzędzia i pętla wytwarzania oprogramowania {#tools-and-the-development-loop}
 
 CLI łączy kompilację i wykonywanie z poleceniami do formatowania, testowania
-oraz analizy. Integracja z edytorami wykorzystuje serwer języka. Zacznij od
+oraz analizy. Aby skorzystać ze zintegrowanej lokalnej przestrzeni roboczej
+z edytorem, widokiem architektury źródeł i wynikami uruchomień powiązanymi ze
+źródłem, uruchom **Verum Studio** poleceniem `verum studio .` (zobacz
+[przegląd Studio](/pl/studio) oraz
+[podręcznik Studio](/pl/docs/tooling/studio)). Integracja z edytorami
+wykorzystuje serwer języka. Zacznij od
 [narzędzi CLI](/pl/docs/tooling/cli),
 [wsparcia dla edytorów](/pl/docs/tooling/lsp) lub
 [dokumentacji poleceń](/pl/docs/reference/cli-commands).

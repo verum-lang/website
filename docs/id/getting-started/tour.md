@@ -1,10 +1,10 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: Tur Bahasa
 description: Tur sepuluh menit tentang Verum — tipe, protokol, tipe penyempurnaan, referensi, konteks, konkurensi, verifikasi, dan pemrograman meta.
 locale: "id"
 canonicalId: "getting-started/tour"
-canonicalSha256: "727f1ccede4af4bc"
+canonicalSha256: "7f8e5bc9dda4ef84"
 slug: "/id/docs/getting-started/tour"
 ---
 
@@ -85,7 +85,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 Predikat penyempurnaan adalah bagian dari tipe. Predikat ini diperiksa pada
 batas tempat nilai mengalir dari tak terkendala menjadi tersaring, dan
 dihapus saat waktu jalan ketika pembuktian berhasil. Perute kapabilitas SMT
-(`verum_smt.BackendSwitcher`) memilih backend — satu adaptor tunggal atau
+(`verum_smt::SmtBackendSwitcher`) memilih backend — satu adaptor tunggal atau
 portofolio — berdasarkan campuran teori dari predikat tersebut.
 
 ## 5. Referensi tiga tingkat {#5-three-tier-references}
@@ -185,7 +185,9 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
   `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
   `reliable`, `certified`, `coherent_static`, `coherent_runtime`,
   `coherent`, dan `synthesize` — ditambah jalan keluar `assume` yang
-  dilacak audit (`verum audit --assumptions`). Lihat
+  dilacak audit (periksa inventaris bukti dan aksioma dengan
+  `verum audit --proof-honesty` serta postulat eksternal dengan
+  `verum audit --framework-axioms`). Lihat
   [Verifikasi bertahap](/id/docs/verification/gradual-verification).
 
 ## 9. Tipe dependen dan teorema {#9-dependent-types-and-theorems}

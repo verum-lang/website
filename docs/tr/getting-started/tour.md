@@ -1,10 +1,10 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: Dil Turu
 description: "Verum'da on dakikalık bir tur — türler, protokoller, iyileştirme türleri, referanslar, bağlamlar, eşzamanlılık, doğrulama ve metaprogramlama."
 locale: "tr"
 canonicalId: "getting-started/tour"
-canonicalSha256: "727f1ccede4af4bc"
+canonicalSha256: "7f8e5bc9dda4ef84"
 slug: "/tr/docs/getting-started/tour"
 ---
 
@@ -85,7 +85,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 İyileştirme yüklemleri (refinement predicates) türün bir parçasıdır. Değerlerin
 kısıtsızdan iyileştirilmişe aktığı sınırlarda denetlenir ve kanıt başarılı
 olduğunda çalışma zamanında silinirler. SMT yetenek yönlendiricisi
-(`verum_smt.BackendSwitcher`), yüklemin kuram karışımına göre arka ucu — tek
+(`verum_smt::SmtBackendSwitcher`), yüklemin kuram karışımına göre arka ucu — tek
 bir bağdaştırıcı veya bir portföy — seçer.
 
 ## 5. Üç katmanlı referanslar {#5-three-tier-references}
@@ -181,8 +181,9 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
   boyunca **13 doğrulama stratejisi** (`runtime`, `static`, `fast`,
   `complexity_typed`, `formal`, `proof`, `thorough`, `reliable`, `certified`,
   `coherent_static`, `coherent_runtime`, `coherent` ve `synthesize`) ve
-  denetimle izlenen `assume` kaçış yolunu (`verum audit --assumptions`) sunar.
-  Bkz. [Kademeli doğrulama](/tr/docs/verification/gradual-verification).
+  denetimle izlenen `assume` kaçış yolunu (kanıt ve aksiyom envanterlerini
+`verum audit --proof-honesty` ile, harici postulatları `verum audit --framework-axioms`
+ile inceleyin) sunar. Bkz. [Kademeli doğrulama](/tr/docs/verification/gradual-verification).
 
 ## 9. Bağımlı türler ve teoremler {#9-dependent-types-and-theorems}
 

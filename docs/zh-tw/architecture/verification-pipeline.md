@@ -4,7 +4,7 @@ title: "驗證管線"
 description: "SMT 驗證子系統 — 驗證條件產生 (VCGen)、路由、組合模式執行、證明擷取與重播邊界、快取，以及可信核心檢查 API。"
 locale: "zh-tw"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "35c91fec62bf29fd"
+canonicalSha256: "4d1275285d1ade5a"
 slug: "/zh-tw/docs/architecture/verification-pipeline"
 ---
 
@@ -40,11 +40,11 @@ router）將驗證義務派發給一個或多個求解器配接器；
 | **5.4** | 執行器 | 同步／組合模式／交叉驗證、單一義務逾時 |
 | **5.5** | 證明擷取與重播邊界 | 診斷性求解器日誌擷取；核心拒絕不透明的 SMT 追蹤（`UnsupportedSmtCertificate`） |
 | **5.6** | 快取 | SMT-LIB 指紋 → 結果，`target/smt-cache/` |
-| **5.7** | 邊界消除與 CBGR 提示 | 通知 Phase 6 關於可證明安全的陣列存取與參考層級 |
+| **5.7** | 邊界消除與 CBGR 提示 | 通知 Phase 5 VBC 程式碼產生與 Phase 6 單態化關於可證明安全的陣列存取與參考層級 |
 
 ```mermaid
 flowchart TD
-    IN[["已驗證的 HIR<br/>（來自 Phase 4）"]]
+    IN[["TypedAST<br/>（來自 Phase 4）"]]
     S1["5.1 · 義務收集<br/><i>精化型別、ensures/requires、<br/>迴圈不變量、CBGR 提示</i>"]
     S2["5.2 · SMT 編碼<br/><i>expr_to_smtlib + 反射定義</i>"]
     S3["5.3 · 能力路由器<br/><i>理論分類 →<br/>配接器／組合模式</i>"]
@@ -52,14 +52,14 @@ flowchart TD
     S5["5.5 · 證明擷取與重播邊界<br/><i>求解器日誌擷取 · 明確的核心邊界</i>"]
     S6["5.6 · 快取<br/><i>SMT-LIB 指紋 → 結果</i>"]
     S7["5.7 · 邊界消除與 CBGR 提示<br/><i>安全的陣列存取 · 層級</i>"]
-    OUT[["已註記的 HIR + 驗證證據"]]
+    OUT[["已註記的 TypedAST + 驗證證據"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
 
 ## 5.1 — 義務收集 {#5-1-obligation-collection}
 
-走訪已標註型別的 HIR，並針對每個必須成立的邏輯主張發出一個
+走訪 `TypedAST`（以及在有降階時的驗證軌道 MIR），並針對每個必須成立的邏輯主張發出一個
 `VerificationObligation`：
 
 每個 `VerificationObligation`

@@ -4,7 +4,7 @@ title: Princípios de Engenharia
 description: "Os princípios de engenharia que moldam cada decisão no Verum — pague apenas pelo que usar, honestidade semântica, fechamento em três eixos, sem runtime oculto e os princípios que permitem que um único código-fonte abranja de firmware de microcontrolador a corpora de teoremas verificados."
 locale: "pt-br"
 canonicalId: "foundations/principles"
-canonicalSha256: "926a5db62f70a94f"
+canonicalSha256: "450770dbc6c9bdd2"
 slug: "/pt-br/docs/foundations/principles"
 ---
 
@@ -196,7 +196,7 @@ livro-razão de pagamentos (`@verify(certified)` no invariante de partidas
 dobradas) e um corpus de teoremas de pesquisa (`@verify(proof)` em todo o
 módulo) — *no mesmo projeto*. **Veja [Verificação → verificação gradual](/pt-br/docs/verification/gradual-verification).**
 
-## 5. Sem estado oculto, sem efeitos ocultos {#5-no-hidden-state-no-hidden-effects}
+## 5. Sem estado oculto, sem dependências ocultas {#5-no-hidden-state-no-hidden-dependencies}
 
 Toda dependência é **explícita**. Uma função que precisa de um `Database`
 declara `using [Database]`. Uma função que precisa de um `Logger` declara
@@ -311,7 +311,7 @@ enumeração.
 estrutural de engenharia visível na crônica de auditoria. Remover um axioma
 citado é uma redução mensurável da base de confiança. Promover uma regra
 admitida com pendência (IOU) para descarregada pelo arcabouço é uma melhoria
-concreta e atribuível. **Veja [Verificação → núcleo confiável](/pt-br/docs/verification/trusted-kernel).**
+concreta e atribuível. **Veja [Arquitetura → núcleo confiável](/pt-br/docs/architecture/trusted-kernel).**
 
 ## 8. Código-fonte único, sem bifurcação entre dialetos {#8-single-source-no-fork-between-dialects}
 
@@ -387,7 +387,8 @@ linguagem admite:
   normal de tipos; o motor de verificação descarrega os predicados nos
   pontos de uso; o runtime nunca vê o refinamento.
 - **Tipos dependentes** com Σ, Π, tipos identidade e caminhos cúbicos. Um
-  arranjo indexado por comprimento `[T; n]` (ou `List<T, n>`) cujo
+  arranjo indexado por comprimento `[T; n]` (ou um par dependente
+  `type SizedVec is n: Int, data: [Int; n];`) cujo
   comprimento é um inteiro no nível de tipos compõe-se com pontos de
   chamada genéricos normais. Um caminho `Path<A>(a, b)` entre dois valores é
   uma prova de primeira classe da igualdade entre eles.

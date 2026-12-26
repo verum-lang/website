@@ -1,10 +1,10 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: Twoja pierwsza godzina
 description: Otwórz przestrzeń roboczą Studio, uruchom program i skrypt oraz zweryfikuj ograniczony kontrakt funkcji.
 locale: "pl"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1186caea19151155"
+canonicalSha256: "9c039ec0d42d5b4d"
 slug: "/pl/docs/getting-started/first-hour"
 ---
 
@@ -42,7 +42,7 @@ fn main() {
 }
 ```
 
-Wybierz **Check module**, a następnie **Run**. Program wypisze `49`. Gdy edytor jest aktywny, skrót Command/Ctrl + Shift + Enter sprawdza moduł, a Command/Ctrl + Enter go uruchamia. Obie akcje korzystają z przesłanego bufora edytora, więc niezapisana zmiana może mieć własny wynik. Skrót Command/Ctrl + S zapisuje kod źródłowy na dysk.
+Wybierz **Check source** (przycisk **Check**), a następnie **Run source** (**Run**). Program wypisze `49`. Gdy edytor jest aktywny, skrót Command/Ctrl + Shift + Enter uruchamia **Check source**, a Command/Ctrl + Enter uruchamia **Run source**. Obie akcje korzystają z przesłanego bufora edytora, więc niezapisana zmiana może mieć własny wynik. Skrót Command/Ctrl + S zapisuje kod źródłowy na dysk.
 
 Równoważne polecenia terminalowe korzystają z pliku zapisanego na dysku:
 
@@ -63,7 +63,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-Wybierz **Run**, aby wypisać `42`. Linia shebang włącza parsowanie skryptowe, co pozwala na używanie instrukcji najwyższego poziomu bez `fn main()`. Ten sam zapisany skrypt można uruchomić bezpośrednio:
+Wybierz **Run source** (**Run**), aby wypisać `42`. Linia shebang włącza parsowanie skryptowe, co pozwala na używanie instrukcji najwyższego poziomu bez `fn main()`. Ten sam zapisany skrypt można uruchomić bezpośrednio:
 
 ```bash
 verum experiment.vr
@@ -96,7 +96,9 @@ Warunek wstępny ogranicza akceptowane dane wejściowe do zakresu od `0` do `99`
 verum verify increment.vr --function increment --timeout 15
 ```
 
-Raport powinien zawierać **1 proved, 0 failed, 0 timeout, 0 skipped**. Jest to wynik silnika weryfikacji formalnej dla wybranej funkcji oraz jej zadeklarowanego kontraktu w ramach modelu weryfikatora. Nie stanowi on dowodu poprawności całej aplikacji, kompilatora ani pełnego zachowania w czasie wykonania. Przekroczenie limitu czasu (timeout) lub pominięty warunek (skipped) nie oznacza pomyślnego dowodu.
+Wiersz podsumowania raportuje osobno każdy przedział wyników — dla tego pliku:
+`Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`
+(gdzie `1 without obligations` to `main`). Sprawdź, czy `proved` wynosi `1` oraz czy `failed`, `timeout` i `skipped` mają wartość `0`. Jest to wynik silnika weryfikacji formalnej dla wybranej funkcji oraz jej zadeklarowanego kontraktu w ramach modelu weryfikatora. Nie stanowi on dowodu poprawności całej aplikacji, kompilatora ani pełnego zachowania w czasie wykonania. Przekroczenie limitu czasu (timeout) lub pominięty warunek (skipped) nie oznacza pomyślnego dowodu.
 
 Zamień `value + 1` na `value - 1` i uruchom ponownie to samo polecenie weryfikacji. Warunek końcowy nie zostanie spełniony; raport poda kontrprzykład, a polecenie zakończy się błędem. Przed przejściem dalej przywróć pierwotną implementację.
 

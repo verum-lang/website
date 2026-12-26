@@ -4,7 +4,7 @@ title: 函式
 description: "Verum 文件：函式。"
 locale: "zh-tw"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/zh-tw/docs/language/functions"
 ---
 
@@ -96,7 +96,7 @@ Text 位元組長度與位元組檢視、切片長度以及內建的切片／陣
 參數可使用模式，而不僅是名稱：
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -267,7 +267,7 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-單一 `requires` 行中可以逗號串接多個前置條件。
+多個前置條件可以在單一 `requires` 子句中以逗號分隔，或是透過在獨立行重複 `requires` 關鍵字加以合取。
 
 ### `ensures` —— 後置條件 {#ensures-postconditions}
 
@@ -280,7 +280,7 @@ fn abs(x: Int) -> Int
 }
 ```
 
-每個 `ensures` 關鍵字接一個布林運算式；重複該關鍵字即可將多個子句以邏輯且結合。`result` 代表回傳值。有關兩個常見陷阱的摘要（不可寫成 `where requires`；每個子句各自使用一個 `ensures`），請參閱**[驗證 → 合約](/zh-tw/docs/verification/contracts)**。
+多個後置條件既可以在單一 `ensures` 子句中以逗號分隔，也可以透過重複 `ensures` 關鍵字來撰寫；後置條件亦接受 `where ensures <expr>`（`where requires` 無法通過剖析）。`result` 代表回傳值。完整子句文法請參閱**[驗證 → 合約](/zh-tw/docs/verification/contracts)**。
 
 ### 後置條件中的 `old(expr)` {#old-expr-in-postconditions}
 
@@ -290,7 +290,7 @@ fn abs(x: Int) -> Int
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -341,7 +341,7 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 ```
 
 - `?` 會透過可呼叫物件的回傳轉換或其區域 `try` 處理常式傳遞 `Result.Err` 或 `Maybe.None`。
-- `throw E` 建構並傳遞錯誤，僅在宣告了 `throws(...)` 時有效。
+- `throw E` 建構並傳遞錯誤。在 `try ... recover` 區塊之外，若於沒有相符 `throws(...)` 子句的函式中使用 `throw`，將會發出編譯器警告（請在簽章上宣告 `throws(...)` 或於 `try ... recover` 中處理該錯誤）。
 
 ## 閉包 {#closures}
 
@@ -441,5 +441,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

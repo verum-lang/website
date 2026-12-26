@@ -4,7 +4,7 @@ title: Ikhtisar Bahasa
 description: "Peta permukaan bahasa Verum — struktur leksikal, tipe, memori, konteks, properti komputasional, metapemrograman, dan pembuktian."
 locale: "id"
 canonicalId: "language/overview"
-canonicalSha256: "4839127f4213048c"
+canonicalSha256: "ff0a61da47101f6e"
 slug: "/id/docs/language/overview"
 ---
 
@@ -100,9 +100,10 @@ apa yang disimpulkan kompilator dilakukan oleh sebuah fungsi*.
   (`max`).
 - **[Polimorfisme Baris](/id/docs/language/row-polymorphism)** — tipe rekaman
   terbuka `{ x: Int | r }` dan batasan implementasi saat ini.
-- **[Tipe Tensor](/id/docs/language/tensor-types)** — larik multidimensi
-  bertipe bentuk (`Tensor<Float32, [3, H, W]>`) dengan
-  pemeriksaan bentuk waktu kompilasi dan nol beban waktu jalan untuk bentuk.
+- **[Tipe Tensor](/id/docs/language/tensor-types)** — tensor CPU bertipe
+  bentuk (`tensor<3, 224, 224> Float32`) dengan pemeriksaan bentuk dan siaran
+  (broadcast) pada waktu kompilasi, bersama `Tensor<Float32>` berbentuk
+  waktu-jalan dinamis di `core.math.tensor`.
 - **[Protokol](/id/docs/language/protocols)** — antarmuka Verum:
   metode, tipe terkait, GAT, spesialisasi, dan batas negatif.
 - **[Generik](/id/docs/language/generics)** — parameter tipe, batas,

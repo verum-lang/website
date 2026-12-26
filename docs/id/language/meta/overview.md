@@ -4,7 +4,7 @@ title: "Metaprogramming"
 description: "Sistem metaprogramming Verum — satu bahasa yang digunakan pada waktu kompilasi dan waktu eksekusi, menyatukan atribut, derive, makro, kuotasi, penangan literal, dan refleksi waktu kompilasi."
 locale: "id"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/id/docs/language/meta/overview"
 ---
 
@@ -174,9 +174,15 @@ dari `core.meta.reflection`. Lihat [API aliran token](./token-api).
 ### Penangan literal {#literal-handlers}
 
 Literal bertag (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`, `sh#"..."`)
-diurai dan divalidasi pada waktu kompilasi melalui `LiteralRegistry` kompiler.
-Penangan buatan pengguna dideklarasikan dengan `@tagged_literal("tag")` dan
-`@interpolation_handler("name")`. Lihat
+menetapkan tipe domain nominal di `verum_types` dan dipasangkan dengan pengurai
+waktu-kompilasi di `LiteralRegistry` (dipanggil selama `MacroExpansionPhase`
+di `verum_compiler::api::compile_with_config`). Dalam `CompilationPipeline`
+bawaan CLI (`verum check`, `verum run`, `verum build`), validasi konten
+`LiteralRegistry` tidak dijalankan — `json#` dan `sh#` menerima
+pemeriksaan struktural waktu-urai dasar dan `sh#` diturunkan langsung ke
+`ShellCommand.new(...)`. Penangan buatan pengguna dideklarasikan dengan
+`@tagged_literal("tag")` dan `@interpolation_handler("name")`. Lihat
+[Literal bertag](/id/docs/language/tagged-literals) dan
 [Penangan literal](./literal-handlers).
 
 ### Empat jenis makro {#the-four-macro-kinds}
@@ -254,7 +260,7 @@ Lihat [Model kompilasi → sandbox](./compilation-model#the-meta-sandbox).
 | Menambahkan `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord`, atau `Default` | `@derive(...)` |
 | Mendefinisikan penangan derive kustom | `@derive_macro("Name")` pada `meta fn` |
 | Menyisipkan evaluasi waktu kompilasi ke dalam konstanta | `@const(expr)` atau `meta fn` |
-| Memvalidasi literal SQL, regex, JSON, URI, atau shell bertipe | Literal bertag bawaan (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| Menulis literal SQL, regex, JSON, URI, atau shell bertipe-domain | Literal bertag bawaan (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
 | Menambahkan literal bertag khusus domain | `@tagged_literal("tag")` pada `meta fn` |
 | Meloloskan (*escape*) nilai terinterpolasi secara otomatis | `@interpolation_handler("name")` pada `meta fn` |
 | Pencocokan pola sintaks menjadi sintaks yang lebih sederhana | Deklaratif `meta name(params) { pattern => expr }` |

@@ -5,7 +5,7 @@ description: "Mimari denetim kapılarının nasıl çalıştırılacağı, yorum
 slug: "/tr/docs/architecture-types/audit-protocol"
 locale: "tr"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "97daa4c577900fa1"
+canonicalSha256: "6085fd8e062775f6"
 ---
 
 # Denetim protokolü — kapıları çalıştırma {#audit-protocol-running-the-gates}
@@ -40,15 +40,15 @@ bildirimi taşır:
 @arch_module(
     lifecycle: Lifecycle.Theorem("v1.0"),
     declarations: ShapeDeclarations {
-        purpose: Some(Purpose {
+        purpose: Maybe.Some(Purpose {
             role: "payment.checkout fan-out router",
             k_min: CveThresholdK.FullWitness,
             v_min: CveThresholdV.TypecheckPlusTests,
             e_min: CveThresholdE.StructurallyReady,
         }),
-        substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-        anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-        e_sense: Some(ExecutabilitySense.StructuralReadiness),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense: Maybe.Some(ExecutabilitySense.StructuralReadiness),
     },
 )
 module my_app.payment.checkout;
@@ -89,10 +89,13 @@ düzenler:
 | `--kernel-rules` | Güvenilir taban çıkarım kuralı listesi (her kural için atıflı bir satır) | `kernel-rules.json` |
 | `--kernel-recheck` | Projedeki her teoremi güvenilir tabana karşı yeniden denetler | `kernel-recheck.json` |
 | `--kernel-soundness` | Soyut kural envanteri, arka uç başına kapsam ve Lean / Coq şema dosyaları | `kernel-soundness/` (çok dosyalı) |
+| `--trust-extension-report` | Her çekirdek kuralını ibra / atıf durumuna göre sınıflandıran kural başına anlık görüntü | `trust-extension/report.json` |
+| `--external-prover-replay` | Çekirdek sağlamlığı şema kataloğunu Lake (Lean 4) ve `coqc` (Coq/Rocq) üzerinden çalıştırır; `--backend` ve `--strict` destekler | `external-prover-replay.json` |
+| `--differential-lean-checker` | Kanonik batarya üzerinde sertifika başına Rust ↔ Lean `ReferenceChecker` uyumu | `differential-lean/{battery,agreement}.json` |
 | `--kernel-v0-roster` | Dosya sistemine karşı `kernel_v0` Verum-öz-barındırmalı bildirimi | `kernel-v0-roster.json` |
 | `--kernel-intrinsics` | Çekirdek içsel (intrinsic) kayıt defteri — her `kernel_*` dağıtım girdisi | `kernel-intrinsics.json` |
 | `--kernel-discharged-axioms` | İçsel kanıt envanteri; yapısal durum ve sıfır kanıt ibrası | `kernel-discharged-axioms.json` |
-| `--differential-kernel` | İki çekirdek uyumu (güvenilir taban vs NbE) | `differential-kernel.json` |
+| `--differential-kernel` | Üç yuvalı çekirdek uyumu (`proof_checker`, `proof_checker_nbe`, `kernel_v0`) | `differential-kernel.json` |
 | `--differential-kernel-fuzz` | Çekirdek kayıt defteri üzerinde mutasyon özellik bulandırıcısı (fuzzer) | `differential-kernel-fuzz.json` |
 | `--reflection-tower` | Teorem yeniden oynatma olmaksızın bildirilmiş ayak izleri ve sonlu yansıma tanıları | `reflection-tower.json` |
 | `--codegen-attestation` | Geçiş başına kod üretimi (codegen) çekirdek ibra durumu (6 codegen geçişi) | `codegen-attestation.json` |
@@ -101,7 +104,7 @@ düzenler:
 
 | Bayrak | Doğruladığı | Çıktı |
 |------|----------|--------|
-| `--arch-discharges` | 40 kalıplı anti-kalıp kataloğu | `arch-discharges.json` |
+| `--arch-discharges` | 46 kalıplı anti-kalıp kataloğu ve 20 ATS-V çekirdek içseli | `arch-discharges.json` |
 | `--arch-coverage` | Ek açıklama yoğunluğu + eksik Shape raporu | `arch-coverage.json` |
 | `--arch-corpus` | Ek açıklamalı cog'ların Yaşam Döngüsü başına envanteri | `arch-corpus.json` |
 | `--counterfactual` | Shape'ler üzerinde yıkıcı olmayan senaryo bataryası | `counterfactual.json` |
@@ -120,7 +123,7 @@ düzenler:
 | `--soundness-iou` | Kabuller, doğrulanmamış başvurular, desteklenmeyen işlemler ve eksik model yargıları için ayrı sayımlarla kategoriye göre çözümlenmemiş kurallar | `soundness-iou.json` |
 | `--dependent-theorems <axiom>` | Aşağı yönlü teorem etkisi için uygulama çizgesi gezgini | `dependent-theorems-<axiom>.json` |
 | `--apply-graph` | Bağımlılık çözümlemesi, ayrı bildirilen doğrulanmamış teorem yükümlülükleri | `apply-graph.json` |
-| `--bridge-discharge` | Diakrisis-köprüsü `@effect(...)` işaretçisi ibrası | `bridge-discharge.json` |
+| `--bridge-discharge` | `verum_kernel::dispatch_intrinsic` üzerinden kanıt gövdesi `apply kernel_*_strict(...)` çağrı noktası yeniden oynatması | `bridge-discharge.json` |
 | `--bridge-admits` | Köprü işaretçisi kabulleri + bunların atıf borç senetleri (IOU) | `bridge-admits.json` |
 
 ### 1.4 Hijyen + tutarlılık bandı {#1-4-hygiene-coherence-band}
@@ -130,9 +133,9 @@ düzenler:
 | `--hygiene` | İfade hijyeni denetimi: her self-X `(Φ, κ, t)` olarak çarpanlarına ayrılır | `hygiene.json` |
 | `--hygiene-strict` | Katı kip hijyeni; uyarılar hatalara yükseltilir | `hygiene-strict.json` |
 | `--coord` | Cog başına MSFS koordinat listelemesi (Temel × Katman) | `coord.json` |
-| `--coord-consistency` | Cog'lar arası MSFS koordinat tutarlılığı (M4.B; atıf yapılan koordinatların supremumu kapısı) | `coord-consistency.json` |
+| `--coord-consistency` | Cog'lar arası MSFS koordinat tutarlılığı (atıf yapılan koordinatların supremumu kapısı) | `coord-consistency.json` |
 | `--no-coord` | MSFS koordinat bildirimi eksik olan cog'lar | `no-coord.json` |
-| `--coherent` | İşlemsel tutarlılık (M4.E): α/ε çift yönlü sertifika kararları | `coherent.json` |
+| `--coherent` | İşlemsel tutarlılık: α/ε çift yönlü sertifika kararları | `coherent.json` |
 | `--epsilon` | ε-tarafı yürürlüğe koyma denetimi (Diakrisis 108.T ikiliği) | `epsilon.json` |
 | `--proof-honesty` | 9 kategori genelinde sözdizimsel kanıt gövdesi sınıflandırması (kanıt yeniden oynatma yok); `verum_verification::contract_honesty` (`ARH-001..004`) ile eşleşir | `proof-honesty.json` |
 
@@ -140,8 +143,9 @@ düzenler:
 
 | Bayrak | Doğruladığı | Çıktı |
 |------|----------|--------|
-| `--round-trip` | Lean / Coq / Dedukti / Metamath / Isabelle kanıt dışa aktarımı gidiş-dönüş (round-trip) | `round-trip.json` |
-| `--cross-format` | Biçimler arası kapsam matrisi (hangi kanıtların hangi kanıtlayıcıya aktarıldığı) | `cross-format.json` |
+| `--round-trip` | 108.T AC/OC ikiliği gidiş-dönüş (round-trip) durum sınıflandırması (`Decidable` / `SemiDecidable` / `Undecidable`) | `round-trip.json` |
+| `--cross-format-roundtrip` | `coqc` / `lean` ile denetlenen teorem başına Coq (`.v`) ve Lean 4 (`.lean`) üretimi (`--docker` destekler) | `cross-format-roundtrip/cross-format-roundtrip.json` |
+| `--cross-format` | Gerekli yabancı arka uçlar (Coq, Lean 4, Isabelle, Dedukti) genelinde biçimler arası CI katı kapısı | stdout / JSON (`--format json`) |
 | `--owl2-classify` | Külliyat için OWL 2 FS ontoloji sınıflandırma çizgesi | `owl2-classify.json` |
 
 ### 1.6 Mekanizasyon ve kapsam bandı {#16-roadmap-coverage-band}
@@ -160,8 +164,11 @@ düzenler:
 | Bayrak | Doğruladığı | Çıktı |
 |------|----------|--------|
 | `--proof-term-library` | Kanonik kanıt terimi örnekleri envanteri | `proof-term-library.json` |
-| `--signatures` | Biçimler arası gidiş-dönüş imzaları denetimi | `signatures.json` |
-| `--docker` | Kapsayıcı imajı yeniden üretilebilirlik denetimi | `docker.json` |
+| `--signatures` | Biçimler arası gidiş-dönüş köken imzaları denetimi | `signatures.json` |
+| `--attribute-registry` | Derleyici öznitelik kayıt defteri dışa aktarımı (bilinen her öznitelik, hedef ve arite) | `attribute-registry.json` |
+| `--stdlib-layers` | Gömülü standart kütüphane katman sınıflandırması (`runtime` / `proof` / `meta`) | `stdlib-layers.{md,json}` |
+| `--proof-archive` | Gömülü VBC kanıt arşivi teorem alındısı ve bütünlük denetimi | `proof-archive.{md,json}` |
+| `--docker` | `--cross-format-roundtrip` için kapsayıcı arka uç değiştiricisi (`coqc` / `lean` araçlarını kanonik imajlarda çalıştırır) | `--cross-format-roundtrip` için değiştirici |
 
 ### 1.8 Toplayıcı {#1-8-aggregator}
 
@@ -187,7 +194,7 @@ bkz. [yerel yeniden oynatma](../tooling/native-proof-replay.md).
 Başarının anlamı her kapıya özgüdür. Bağımlılık çözümlemesi, üstveri
 tutarlılığı, sonlu tanı örnekleri ve sertifika yeniden oynatma farklı
 soruları yanıtlar. Birindeki olumlu sonuç, diğerindeki doğrulanmamış
-bir yükümlülüğü ibra etmez. `VerificationVerdict::StructuralOnly`, karar
+bir yükümlülüğü ibra etmez. `verum_kernel::verdict::VerificationVerdict::StructuralOnly`, karar
 toplama sırasında bu ayrımı korur.
 
 Bir kanıt kabulü iş akışı için tam kaynak ifadeyi, açık varsayımlarını,
@@ -199,17 +206,20 @@ derlenmesi bu yapıtların yerini tutamaz.
 
 ### 3.1 `--arch-discharges` — katalog kapısı {#3-1-arch-discharges-the-catalog-gate}
 
-[40 kalıplı katalogdaki](./anti-patterns/overview.md) her girdiyi ek
-açıklamalı her cog'a karşı çalıştırır. Kalıp başına karar:
+20 ATS-V çekirdek ibra içselini (8 temel, 4 yüzey, 4 işlemsel motor ve
+4 çekişmeli kapanış içseli) dağıtır ve
+[46 kalıplı katalogdaki](./anti-patterns/overview.md) tüm 46 girdiyi
+(`AP-001`..`AP-046`) kararlı RFC kodları ve belgeleme URL'leriyle
+listeler; çıktıyı `target/audit-reports/arch-discharges.json` dosyasına
+yazar. Listelenen içsellerden herhangi biri dağıtılamazsa kapı sıfırdan
+farklı bir kodla çıkar.
 
-- `ok` — projede hiçbir oluşum yok.
-- `violations` — en az bir oluşum; JSON her birini listeler.
-- `suppressed` — kalıp, belgelenmiş bir gerekçeyle `@suppress(...)`
-  aracılığıyla bastırıldı.
-
-Önem düzeyi, `verum.toml` içindeki proje bazlı geçersiz kılmalara uyar.
-`error` önem düzeyindeki bir ihlal kapıyı başarısız kılar; `warning` ve
-`hint` başarısız kılmaz (ancak raporlanır).
+Cog başına anti-kalıp denetimi derleme sırasında `phase_ats_v` içinde
+ve `--arch-corpus` altında tüm külliyat genelinde çalışır. ATS-V'de
+**hiçbir** bastırma özniteliği ve genel bastırma geçersiz kılması
+yoktur: kasıtlı geçişler tiplenmiş köprüler veya tanıklar aracılığıyla
+bildirilir (bkz.
+[Açık köprüler ve tanıklar](./anti-patterns/overview.md#6-suppressions-and-exceptions)).
 
 ### 3.2 `--counterfactual` — yıkıcı olmayan senaryo bataryası {#3-2-counterfactual-non-destructive-scenario-battery}
 
@@ -222,35 +232,50 @@ sentetik bir batarya çalıştırır. Her batarya girdisi şunu sorar:
 
 Her batarya girdisi `HoldsBoth` döndürdüğünde (değişmez hem temelde hem
 de karşı-olgusal durumda sağlanır) kapı kararı `stable` olur.
-`HoldsBaseOnly` girdisi *kırılgan* bir değişmeze işaret eder — temel
-Shape üzerinde sağlanır ancak karşı-olgusal değişiklik altında bozulur.
-`HoldsNeither` girdisi ise değişmezin *temelden kararsız* olduğunu
+`HoldsBaseOnly` veya `HoldsAltOnly` girdisi *kırılgan* bir değişmeze
+işaret eder — doğruluğu hangi kararın seçildiğine bağlıdır.
+`HoldsNeither` girdisi ise değişmezin her iki dalda da sağlanmadığını
 gösterir — kapı başarısız olur.
 
 Çıktı JSON'u her batarya girdisinin `InvariantStatus` değerini (dört
-kol: `HoldsBoth` / `HoldsBaseOnly` / `HoldsVarOnly` / `HoldsNeither`)
+kol: `HoldsBoth` / `HoldsBaseOnly` / `HoldsAltOnly` / `HoldsNeither`)
 taşır; böylece denetçiler kapıyı yeniden çalıştırmadan kırılgan
 değişmezleri saptayabilir.
 
-### 3.3 `--differential-kernel` — iki çekirdek uyumu {#3-3-differential-kernel-two-kernel-agreement}
+### 3.3 `--differential-kernel` — üç yuvalı çekirdek uyumu {#3-3-differential-kernel-two-kernel-agreement}
 
-Kanonik sertifika bataryasını farklı denetleme gerçeklemeleri üzerinden
-çalıştırır. Yerine koyma ve normalleştirme yolları şunlardır:
+Kanonik sertifika bataryasını **3 yuvalı**
+`verum_kernel::kernel_registry::KernelRegistry::default()` kayıt
+defteri üzerinden çalıştırır:
 
-1. Verum'un yetkili saydığı LCF tarzı gerçekleme olan **güvenilir taban**
-   çekirdeği (`verum_kernel::proof_checker`).
-2. Farklı bir algoritmik belirtime göre yazılmış bağımsız bir
-   değerlendirmeyle normalleştirme (NbE) gerçeklemesi olan **NbE
-   çekirdeği** (`verum_kernel::proof_checker_nbe`).
+1. **`proof_checker`** (Algoritma A) — açık yerine koyma + WHNF ile çift
+   yönlü tür denetimi (`verum_proof::proof_checker`,
+   `verum_kernel::proof_checker` konumunda yeniden dışa aktarılır), LCF
+   tarzı güvenilir taban.
+2. **`proof_checker_nbe`** (Algoritma B) — kapanışlar + düzey indeksli
+   alıntı (level-indexed quote) ile bağımsız değerlendirmeyle
+   normalleştirme (`verum_proof::proof_checker_nbe`,
+   `verum_kernel::proof_checker_nbe` konumunda yeniden dışa aktarılır).
+3. **`kernel_v0`** (Yuva C) — Algoritma A etrafındaki önyükleme üstveri
+   tutarlılığı sarmalayıcısı
+   (`verum_kernel::kernel_registry::KernelV0Kernel`); sertifika
+   kabulünün yanı sıra bildirim temizliğini, sınırlı temel ayak izini ve
+   katı içsel dağıtımını denetler (bağımsız bir terim denetleme
+   gerçeklemesi değildir).
 
-Kural başına kapı şunları raporlar:
+Sertifika başına kapı,
+`verum_kernel::kernel_registry::AgreementVerdict` yayar:
 
-- `BothAccept` — her iki çekirdek de sertifikayı kabul eder (onaylandı).
-- `BothReject` — her iki çekirdek de reddeder (kasıtlı negatif).
-- `Disagreement` — çekirdekler anlaşamaz (kapıyı başarısız kılar; bir
-  çekirdek gerçekleme hatasına işaret eder).
-- `NotYetSelfHosting` — çekirdeklerden birinin denetleyecek sertifikası
-  olmadığında yalnızca gözlemlenebilirlik içindir.
+- `Unanimous` (JSON etiketi `"unanimous_accept"`) — kayıtlı tüm
+  çekirdekler sertifikayı kabul eder.
+- `UnanimousReject` (JSON etiketi `"unanimous_reject"`) — kayıtlı tüm
+  çekirdekler reddeder (kasıtlı negatif kontrol).
+- `Disagreement` (JSON etiketi `"disagreement"`) — çekirdekler
+  anlaşamaz; `accepting` ve `rejecting` çekirdek adlarını listeler
+  (kapıyı başarısız kılar; bir denetleyici ayrışması hatasına işaret
+  eder).
+- `Incomplete` (JSON etiketi `"incomplete"`) — bir denetleyici
+  işlemsel olarak tamamlayamadı veya ikiden az farklı çekirdek çalıştı.
 
 Uyum, sağlanan sertifikalarla ilgilidir. Her kaynak teoremin
 ayrıntılandırılıp denetlendiği anlamına gelmez ve denetleyicilerin kendi
@@ -322,9 +347,13 @@ sınırını *oluşturur*.
 
 Envanteri okuyan denetçiler, projenin kanıt sağlamlığının tam olarak
 hangi harici külliyatlara dayandığını atıflara göre listeleyebilmelidir.
-Örtük bir çerçeve aksiyomu yoktur — atıf yapılmamış klasik bir aksiyom
-(örneğin AC, LEM) kullanan bir kanıt `AP-014 UndisclosedDependency`
-tetikler.
+Temel ve atıf uyumsuzlukları
+[`AP-023 FoundationForgery`](./anti-patterns/articulation.md#ap-023)
+(bildirilen temel atıf yapılan `@framework` külliyatıyla çelişir) ve
+[`AP-026 FoundationContentMismatch`](./anti-patterns/articulation.md#ap-026)
+(kod gövdesi köprü olmadan yabancı bir temelden yapılar kullanır)
+tarafından yakalanırken, `--coord-consistency` doğrulanmış ancak
+`@framework(...)` atfı eksik teoremleri işaretler.
 
 ### 3.8 `--kernel-soundness` — harici kural modelleri {#3-8-kernel-soundness-external-rule-models}
 
@@ -379,7 +408,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo install verum-cli
+      - name: Install Verum CLI (workspace crate verum_cli)
+        run: cargo install --path crates/verum_cli
       - run: verum audit --bundle
       - uses: actions/upload-artifact@v4
         with:
@@ -521,8 +551,8 @@ defteri farkındalıklı giriş noktasında desteklenir.
 
 ### 10.3 Katmanı doğrulama {#10-3-verifying-the-layer}
 
-Taraflar arası sabitleme bandının bu katmana ayrılmış dört girdisi
-vardır (hizalama sayısını **39 → 43**'e çıkarır); tam sözleşme için
+Taraflar arası sabitleme paketi bu katmana ayrılmış dört sabitleme içerir;
+tam sözleşme için
 bkz. [Taraflar arası sabitleme testleri §7](./cross-side-pin#7-transitive-peer-walker-pins).
 
 `--arch-discharges` paket kapısı raporlanan her ihlali gezer. Geçişli
@@ -550,9 +580,9 @@ Derinlik duyarlı gezinme gerektiren cog'lar arası anti-kalıplar, döngü
 önlemenin ve 32 atlamalık derinlik sınırının denetim kataloğu boyunca
 tekdüze kalması için bu gezgini paylaşabilir:
 
-- AP-018 `CompositionPathDeception` — doğrudan kenarları inceler; ara
-  cog'lar boyunca geçişli yetenek devirleri doğrudan kenar denetiminin
-  dışındadır.
+- AP-018 `MissingHandoff` — doğrudan kenarlarda `exposes` içinde eksik
+  olan gerekli eş yetkinliklerini inceler; ara cog'lar boyunca geçişli
+  yetenek devirleri doğrudan kenar denetiminin dışındadır.
 - AP-022 `CapabilityLaundering` — geçişli eş gezginini paylaşmak yerine
   ayrıcalık zinciri üzerinde kendi çok atlamalı yürüyüşünü gerçekleştirir.
 
@@ -563,7 +593,7 @@ bir eniyilemedir.
 ## 11. Çapraz başvurular {#11-cross-references}
 
 - [Anti-kalıp genel bakışı](./anti-patterns/overview.md) —
-  `--arch-discharges` kapısının tükettiği 40 kalıplı katalog.
+  `--arch-discharges` kapısının tükettiği 46 kalıplı katalog.
 - [Çekişmeli tehdit modellemesi](./red-team.md) — AT-1..AT-10 saldırı
   vektörlerinin ve kapatmalarının ayrıntılı açıklaması.
 - [Taraflar arası sabitleme testleri](./cross-side-pin.md) — ibra

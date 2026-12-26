@@ -4,7 +4,7 @@ title: Doğrulama Hattı
 description: SMT doğrulama alt sistemi — VCGen, yönlendirme, portföy, kanıt çıkarma ve yeniden oynatma sınırı, önbellekleme ve güvenilir çekirdek denetim API'leri.
 locale: "tr"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "35c91fec62bf29fd"
+canonicalSha256: "4d1275285d1ade5a"
 slug: "/tr/docs/architecture/verification-pipeline"
 ---
 
@@ -48,11 +48,11 @@ genel derleme hattı aşamaları değil, çözücü çalışmasıdır.
 | **5.4**   | Yürütücü                      | eşzamanlı / portföy / çapraz doğrulama, yükümlülük başına zaman aşımı               |
 | **5.5**   | Kanıt çıkarma ve yeniden oynatma sınırı | tanılama amaçlı çözücü günlük çıkarımı; çekirdek opak SMT izlerini reddeder (`UnsupportedSmtCertificate`) |
 | **5.6**   | Önbellekleme                  | SMT-LIB parmak izi → sonuç, `target/smt-cache/`                                    |
-| **5.7**   | Sınır eleme ve CBGR ipuçları  | Aşama 6’yı kanıtlanabilir biçimde güvenli dizi erişimleri ve referans katmanları hakkında bilgilendirme |
+| **5.7**   | Sınır eleme ve CBGR ipuçları  | Aşama 5 VBC kod üretimini ve Aşama 6 tekbiçimlendirmeyi kanıtlanabilir biçimde güvenli dizi erişimleri ve referans katmanları hakkında bilgilendirme |
 
 ```mermaid
 flowchart TD
-    IN[["Doğrulanmış HIR<br/>(Aşama 4'ten)"]]
+    IN[["TypedAST<br/>(Aşama 4'ten)"]]
     S1["5.1 · Yükümlülük toplama<br/><i>iyileştirmeler, ensures/requires,<br/>döngü değişmezleri, CBGR ipuçları</i>"]
     S2["5.2 · SMT kodlaması<br/><i>expr_to_smtlib + yansıtılmış tanımlar</i>"]
     S3["5.3 · Yetenek yönlendiricisi<br/><i>kuram sınıflandırması →<br/>bağdaştırıcı / portföy</i>"]
@@ -60,15 +60,16 @@ flowchart TD
     S5["5.5 · Kanıt çıkarma ve yeniden oynatma sınırı<br/><i>çözücü günlüğü çıkarımı · açık çekirdek sınırı</i>"]
     S6["5.6 · Önbellekleme<br/><i>SMT-LIB parmak izi → sonuç</i>"]
     S7["5.7 · Sınır eleme ve CBGR ipuçları<br/><i>güvenli dizi erişimleri · katmanlar</i>"]
-    OUT[["Açıklamalı HIR + doğrulama kanıtları"]]
+    OUT[["Açıklamalı TypedAST + doğrulama kanıtları"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
 
 ## 5.1 — Yükümlülük toplama {#5-1-obligation-collection}
 
-Türlenmiş HIR’i dolaşır ve sağlanması gereken her mantıksal iddia başına
-bir `VerificationObligation` üretir:
+`TypedAST` yapısını (ve alçaltıldığı yerlerde doğrulama yolu MIR'ini)
+dolaşır ve sağlanması gereken her mantıksal iddia başına bir
+`VerificationObligation` üretir:
 
 Her `VerificationObligation` bir tanımlayıcı, bir tür (`kind`), bağlamını
 oluşturan kapsam içi bağlamalar, bir hedef yüklem (`goal predicate`),

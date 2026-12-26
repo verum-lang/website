@@ -4,7 +4,7 @@ title: Kavrayışlar
 description: Birleşik yan tümce söz dizimiyle liste, akış, eşlem, küme ve üreteç kavrayışları.
 locale: "tr"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/tr/docs/language/comprehensions"
 ---
 
@@ -174,9 +174,10 @@ fn main() {
 Kapsayıcı biçimlerinin en tembelidir — somutlaştırma yok, akış
 tesisatı yok, yalnızca yineleyici protokolü vardır. Bir `gen{…}`
 ifadesi `Generator<T>` olarak değerlendirilir; bir işlev onu bu somut
-adla döndürebilir veya varoluşsal `some I: Iterator<Item = T>` arkasına
-gizleyebilir — Verum'da dönüş konumunda `impl Trait` şekerlemesi
-yoktur, `some` gerçek anahtar sözcüktür (bkz.
+adla döndürebilir veya kurallı varoluşsal dönüş türü sözdizimi
+`some I: Iterator<Item = T>` arkasına gizleyebilir (dil bilgisi statik
+protokol türleri için `implement Protocol` ve `impl Protocol` biçimlerini
+de kabul eder, ancak deyimsel varoluşsal biçim `some` biçimidir; bkz.
 [Jenerikler → Varoluşsal türler](/tr/docs/language/generics#existential-types)).
 
 ```verum
@@ -199,7 +200,7 @@ gerçekleştirse de, bir `gen{...}` ifadesi için çıkarılan genel
 `Generator<T>` türü henüz tür denetleyicisinde `Iterator` yöntem
 gönderimini (dispatch) bağlamamaktadır: `.collect()` veya `.next()`
 çağırmak `error<E400>`, `for` ile sürmek ise `error<E405>` üretir.
-Bugün çalıştırılabilir tembel yineleyiciler için `core.async.generator`
+Çalıştırılabilir tembel yineleyiciler için `core.async.generator`
 içindeki kurucuları (`Generator.from_fn`, `generator_from_fn`,
 `generator_unfold`, `generator_range`, `generator_repeat`,
 `generator_successors`) kullanın veya bir üreteç işlevi (`fn*`)
@@ -282,8 +283,8 @@ let inc    = stream[0..=100];            // tembel [0, 100]
 
 Akış değişmezleri ayrıştırıcı (`stream_literal_expr`) tarafından kabul
 edilir ve VBC indirmesine sahiptir; ancak akış değişmezleri için tek
-başına tür çıkarımı şu anda ek tür bağlamı gerektirir. Bugün
-çalıştırılabilir akışlar için `core.async.stream` içindeki kurucuları
+başına tür çıkarımı şu anda ek tür bağlamı gerektirir.
+Çalıştırılabilir akışlar için `core.async.stream` içindeki kurucuları
 (`iter`, `stream_once`, `stream_empty`, `stream_repeat`,
 `stream_repeat_n`, `stream_from_fn`, `stream_unfold`, `interval`; bkz.
 [`stdlib/async`](/tr/docs/stdlib/async)) kullanın.

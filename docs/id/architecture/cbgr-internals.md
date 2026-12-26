@@ -4,7 +4,7 @@ title: Internal CBGR
 description: "Dokumentasi Verum: Internal CBGR."
 locale: "id"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/id/docs/architecture/cbgr-internals"
 ---
 
@@ -198,7 +198,7 @@ atas dari `ThinRef.epoch_and_caps` / `FatRef.epoch_and_caps`. Ketika
    melakukan *panic* pada *overflow* `UInt16` di `0xFFFF` alih-alih
    melakukan *wrap* secara diam-diam dan menciptakan *aliasing* ABA).
 2. Mengatur ulang `generation` kembali ke `GEN_INITIAL` melalui CAS.
-3. Memberi tahu pengelola *epoch* global (`core/mem/epoch.vr::notify_generation_wraparound`).
+3. Memberi tahu pengelola *epoch* global (`core.mem.epoch.notify_generation_wraparound` di `core/mem/epoch.vr`).
 
 Setiap referensi kedaluwarsa yang membawa *epoch* sebelumnya akan gagal
 validasi pada dereferensi berikutnya meskipun penghitung generasi 32-bit

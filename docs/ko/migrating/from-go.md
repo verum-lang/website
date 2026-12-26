@@ -4,7 +4,7 @@ title: Go에서 전환하기
 description: Go 개발자를 위한 Verum 관용 표현 대응 가이드.
 locale: "ko"
 canonicalId: "migrating/from-go"
-canonicalSha256: "7d5209bdcfe3c414"
+canonicalSha256: "bdf2e14196256f6b"
 slug: "/ko/docs/migrating/from-go"
 ---
 
@@ -26,7 +26,7 @@ Verum은 타입 시스템 축에서 한 걸음 더 나아갑니다(제네릭은 
 | `chan T` (버퍼링됨) | `let (tx, rx) = bounded<T>(N)` |
 | `chan T` (버퍼링 없음) | 가장 가까운 형태는 `bounded<T>(1)` — 용량은 양수여야 합니다 |
 | `go f()` | `spawn f()` |
-| `select { case ... }` | `select { arm.await => ... }` (키워드 표현식) |
+| `select { case ... }` | `select { v = arm.await => ... }` (키워드 표현식) |
 | `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
 | `sync.WaitGroup` | `WaitGroup` |
 | `sync.Once` | `Once`, `OnceLock<T>` |
@@ -36,7 +36,7 @@ Verum은 타입 시스템 축에서 한 걸음 더 나아갑니다(제네릭은 
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | `?` 연산자 |
 | `errors.Is` / `errors.As` | 오류 합 타입에 대한 패턴 매칭 |
-| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Printf("x=%d", x)` | `print(f"x={x}")` |
 | `fmt.Sprintf(...)` | `f"..."` 포맷 리터럴 |
 | `import "foo/bar"` | `mount foo.bar` |
 | `package foo` | 디렉터리 구조로 결정되는 모듈 경로 |
@@ -259,8 +259,8 @@ Cog(Verum의 패키지)는 고아 규칙(orphan rule)을 따릅니다. 구현은
 type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
 
 match user.manager {
-    Maybe.Some(m) => print(&f"manager: {m.name}"),
-    Maybe.None    => print(&"top-level"),
+    Maybe.Some(m) => print(f"manager: {m.name}"),
+    Maybe.None    => print("top-level"),
 }
 ```
 
@@ -270,8 +270,8 @@ match user.manager {
 
 ## 성능 {#performance}
 
-- **CBGR(권한 기반 세대 참조) 참조(검사당 1.2–1.7 ns)**는 대략 Go의 배열 경계 검사 비용과 비슷한 수준이며, 참조 카운트 증가보다 훨씬 저렴합니다. 이스케이프 분석은 `&checked T`로 승격할 수 있는 참조에 대해서는 이 검사 자체를 완전히 제거합니다.
-- **LLVM 기반 네이티브 바이너리**는 공격적인 최적화를 수행하며, C의 0.9–1.0× 수준 속도를 기대할 수 있습니다.
+- **CBGR(권한 기반 세대 참조) 참조(설계 예산 < 15 ns, 일반적으로 검사당 한 자릿수 나노초 초반)**는 대략 Go의 배열 경계 검사 비용과 비슷한 수준이며, 참조 카운트 증가보다 훨씬 저렴합니다. 이스케이프 분석은 `&checked T`로 승격할 수 있는 참조에 대해서는 이 검사 자체를 완전히 제거합니다.
+- **LLVM 기반 네이티브 바이너리**는 공격적인 최적화를 수행하며, 네이티브 C 수준의 성능(parity)을 목표로 합니다.
 - **GC 없음.** 메모리 관리는 RAII + CBGR로 이루어지므로 GC 일시 정지(pause)가 없습니다.
 - **`Mutex<T>`는 OS 기반(futex)입니다**: `core.sync.mutex.Mutex<T>`는 경합 시 OS 스레드를 블로킹하며, 경합이 없을 때의 오버헤드가 낮고 바쁜 대기(busy-spinning)를 하지 않습니다. `.await` 지점을 가로질러 `Mutex<T>` 가드를 보유하지 말고, 논블로킹 태스크 조정에는 비동기 채널(`bounded<T>` / `channel<T>`)을 사용하십시오.
 
@@ -290,7 +290,7 @@ match user.manager {
 | `pprof` | `verum profile` (컴파일러 단계별 소요 시간 및 정적 CBGR 비용 모델) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (내장) |
-| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `go test -coverprofile=cover.out` | `verum test --coverage` (함수 카운터를 계측함; 파일 내보내기는 아직 미구현) |
 | `delve` (디버거) | `verum dap` (DAP 서버) |
 
 ---

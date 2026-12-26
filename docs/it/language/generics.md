@@ -4,7 +4,7 @@ title: Generici
 description: "Parametri di tipo, vincoli, HKT, esistenziali, annotazioni di kind, polimorfismo di contesto, polimorfismo di universo."
 locale: "it"
 canonicalId: "language/generics"
-canonicalSha256: "77ff4bb03b0e050f"
+canonicalSha256: "7281d6767fd877ba"
 slug: "/it/docs/language/generics"
 ---
 
@@ -86,15 +86,15 @@ Le implementazioni possono essere a loro volta generiche su vincoli:
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -143,14 +143,14 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 }
 ```
 
-Quattro forme di clausola si impilano su una funzione — due sotto `where` (vincoli / meta) e due come parole chiave nude sulle proprie righe di firma (clausole di contratto):
+Quattro forme di clausola si impilano su una funzione — due sotto `where` (vincoli / meta) e due clausole contrattuali (parole chiave nude, più `where ensures` per le postcondizioni):
 
 - `where T: Bound` — vincoli generici (dopo la parola chiave `where`).
 - `where meta <expr>` — predicati a tempo di compilazione sui generici.
-- `requires <expr>` — precondizione a runtime. Nuda, sulla propria riga di firma; ripeti la parola chiave per più precondizioni (nessuna unione con virgole).
-- `ensures <expr>` — postcondizione a runtime. Nuda; una parola chiave per clausola (nessuna unione con virgole).
+- `requires <expr>` — clausola di precondizione. Nuda, sulla propria riga di firma; più predicati possono essere separati da virgole (`requires a, b`) oppure scritti ripetendo la parola chiave `requires`.
+- `ensures <expr>` — clausola di postcondizione. Nuda (`ensures p, q` oppure clausole `ensures` ripetute), oppure scritta con `where ensures <expr>` (elementi `ensures` separati da virgole).
 
-Le forme `where requires` / `where ensures` che combinano un prefisso `where` con la parola chiave del contratto **non** vengono analizzate oggi — usa le forme nude.
+`where requires` **non** viene analizzato — scrivi sempre le precondizioni con la parola chiave nuda `requires`.
 
 Vedi [language/functions](/it/docs/language/functions#contracts) e [verifica → contratti](/it/docs/verification/contracts) per la grammatica completa.
 
@@ -280,7 +280,7 @@ fn make_iter() -> some I: Iterator<Item = Int> {
 Il chiamante vede "*un qualche* iteratore di `Int`" — può iterare, ma non conosce il tipo concreto. Tre concetti correlati ma distinti:
 
 - `some I: P` (posizione di ritorno) — il tipo esistenziale vero e proprio: questa funzione nasconde un unico tipo concreto dietro il vincolo `P`, scelto dalla funzione, opaco per il chiamante.
-- Un normale vincolo generico, `<T: P>` (posizione di parametro) — il chiamante sceglie il tipo concreto; la funzione viene monomorfizzata per ciascun tipo, come in [Dispatch statico vs dinamico](/it/docs/language/protocols#static-vs-dynamic-dispatch). Verum non dispone di zucchero sintattico `impl Trait` in posizione di argomento per questo.
+- Un normale vincolo generico, `<T: P>` (posizione di parametro) — il chiamante sceglie il tipo concreto; la funzione viene monomorfizzata per ciascun tipo, come in [Dispatch statico vs dinamico](/it/docs/language/protocols#static-vs-dynamic-dispatch). I parametri espliciti `<T: P>` rappresentano lo stile idiomatico, mentre la grammatica accetta anche tipi di protocollo statici scritti `implement P` (o l'alias contestuale `impl P`).
 - `dyn T` — polimorfismo a runtime tramite vtable; meno efficiente, ma consente collezioni eterogenee.
 
 Alias di tipo esistenziali:
@@ -296,9 +296,9 @@ Vedi [language/types](/it/docs/language/types#existential-opaque-types).
 Calcola tipi a partire da tipi a tempo di compilazione:
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 Il lato destro è un'espressione di tipo che usa i parametri; non c'è alcun corpo di funzione da eseguire — il compilatore sostituisce all'istanziazione.

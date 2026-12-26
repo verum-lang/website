@@ -4,7 +4,7 @@ title: CBGR
 description: "Dokumentacja Verum: CBGR."
 locale: "pl"
 canonicalId: "language/cbgr"
-canonicalSha256: "4045b81ce4a3b72c"
+canonicalSha256: "ddaa91b5cbf15823"
 slug: "/pl/docs/language/cbgr"
 ---
 
@@ -56,23 +56,25 @@ zarezerwowane na wyrównanie i przyszłe zastosowania.
 
 ## Jak wygląda nagłówek {#what-a-header-looks-like}
 
-**`AllocationHeader` — 32 bajty, wyrównany do linii pamięci podręcznej (32 bajty), umieszczony bezpośrednio przed ładunkiem obiektu:**
+**`AllocationHeader` — 32 bajty, `@repr(C, align(32))`, umieszczony bezpośrednio przed ładunkiem obiektu (`core/mem/header.vr`):**
 
-| Przesunięcie | Rozmiar | Pole            | Przeznaczenie                              |
-|-------------:|--------:|-----------------|--------------------------------------------|
-|            0 | `u32`   | `size`          | rozmiar ładunku w bajtach                  |
-|            4 | `u32`   | `align`         | wyrównanie ładunku                         |
-|            8 | `u32`   | `generation`    | zwiększany przy zwolnieniu/unieważnieniu   |
-|           12 | `u16`   | `epoch`         | epoka zasięgu                              |
-|           14 | `u16`   | `capabilities`  | bity uprawnień                             |
-|           16 | `u32`   | `type_id`       | identyfikator typu czasu wykonania         |
-|           20 | `u32`   | `flags`         | bity mark/pin/frozen                       |
-|           24 | `u64`   | `reserved`      | zarezerwowane na przyszłe użycie           |
+| Przesunięcie | Typ | Pole | Przeznaczenie |
+|-------------:|-----|------|---------------|
+| 0 | `UInt32` | `size` | rozmiar ładunku w bajtach (bez nagłówka) |
+| 4 | `UInt16` | `alignment` | żądane wyrównanie użytkownika (zwalidowane ≤ 4096) |
+| 6 | `UInt16` | `base_offset` | adres nagłówka − baza malloc (zapas wyrównania z przodu) |
+| 8 | `UInt32` | `generation` | bieżący licznik generacji (atomowy; zwiększany przy zwolnieniu/unieważnieniu) |
+| 12 | `UInt32` | `epoch_and_caps` | spakowane słowo atomowe: `UInt16` epoka (przesunięcie 12, dolne 16 bitów) + `UInt16` uprawnienia (przesunięcie 14, górne 16 bitów) |
+| 16 | `UInt32` | `type_id` | identyfikator typu czasu wykonania |
+| 20 | `UInt32` | `flags` | flagi stanu alokacji |
+| 24 | `UInt32` | `ref_count` | atomowy licznik referencji (zaczyna od 1) |
+| 28 | `UInt32` | `total` | pełny zakres malloc (zapas z przodu + 32-bajtowy nagłówek + rozmiar użytkownika) |
 
-`generation` (u32) i `epoch` (u16) są ułożone tak, aby mieściły się w
-pojedynczym 64-bitowym odczycie atomowym na szybkiej ścieżce; zwolnienie
-obiektu zwiększa to słowo z semantyką `Release`, a każdy czytelnik
-wykonuje odczyt `Acquire` przed porównaniem. Zobacz
+`generation` (`UInt32` pod przesunięciem 8) i `epoch_and_caps` (`UInt32` pod
+przesunięciem 12) leżą obok siebie na granicy 8-bajtowej, dzięki czemu mieszczą
+się w pojedynczym 64-bitowym odczycie atomowym `Acquire` na gorącej ścieżce;
+zwolnienie lub unieważnienie obiektu aktualizuje je z porządkowaniem
+`Release`/`AcqRel`. Zobacz
 **[architektura → szczegóły wewnętrzne CBGR](/pl/docs/architecture/cbgr-internals#allocationheader)**,
 aby poznać dokładny układ bitów.
 
@@ -88,12 +90,10 @@ fn deref(r: ThinRef<T>) -> &T {
 }
 ```
 
-Trzy odczyty, jedno porównanie, jedno skok warunkowy. W benchmarku
-`production_targets` (x86_64, kompilacja release) mierzy się to na
-**1,2–1,7 ns** — znacznie poniżej celu projektowego ≤ 15 ns, który
-podano w pliku [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)
-samego projektu (Trzypoziomowy model referencji). Sam mechanizm opisano w
-[Architektura → szczegóły wewnętrzne CBGR](../architecture/cbgr-internals.md).
+Trzy odczyty, jedno porównanie, jeden skok warunkowy — utrzymując walidację
+Poziomu 0 znacznie poniżej budżetu projektowego Verum `< 15 ns`
+(trzypoziomowy model referencji). Sam mechanizm opisano w
+[Architektura → szczegóły wewnętrzne CBGR](/pl/docs/architecture/cbgr-internals).
 
 W natywnym AOT Poziomu 1 walidacja w czasie wykonania
 (`verum_cbgr_validate_ref`, `verum_cbgr_check`, `verum_cbgr_check_write`,
@@ -159,8 +159,8 @@ wykonania — referencja `Database` ma wyzerowany bit `Write`, a wywołanie
 `Database.write(...)` nie przechodzi sprawdzenia uprawnień, które
 składa się z jednego AND oraz jednego skoku (~1 ns).
 
-W czasie kompilacji sprawdzany jest kierunek, a obie strony zostały
-zweryfikowane z kontrolą:
+W czasie kompilacji podtypowanie uprawnień wymusza monotoniczne osłabianie
+tylko w jednym kierunku:
 
     wartość [ReadWrite] tam, gdzie wymagane jest [Read]    zaakceptowano
     wartość [Read] tam, gdzie wymagane jest [ReadWrite]    error<E411>
@@ -189,7 +189,7 @@ z niemutowalnego pożyczenia nie może ominąć ochrony tylko do odczytu.
 
 ## Kiedy sprawdzenie jest pomijane {#when-the-check-is-elided}
 
-Kompilator emituje pełne sprawdzenie CBGR (1,2–1,7 ns) dla `&T`. Nie
+Kompilator emituje pełne sprawdzenie CBGR (celując w `< 15 ns`) dla `&T`. Nie
 emituje **niczego** dla `&checked T` — analiza ucieczki (escape analysis,
 jedna z jedenastu analiz czasu kompilacji w `verum_cbgr`) udowodniła,
 że sprawdzenie jest zbędne. Dowód jest poświadczony w artefaktach
@@ -217,7 +217,7 @@ statycznie sprawdzanymi dostępami).
 
 ## Liczby wydajnościowe {#performance-numbers}
 
-Zmierzone na Apple M3 Max, kompilacja release z LTO:
+Reprezentatywny profil kosztów na współczesnym sprzęcie 64-bitowym (kompilacja release z LTO):
 
 | Operacja | Cykle | Nanosekundy |
 |----------|-------|-------------|
@@ -235,8 +235,9 @@ więc w typowych wzorcach dostępu jest już gorący.
 
 Myśl o CBGR jako o **wymianie niewielkiego stałego narzutu przy każdej
 dereferencji referencji na całkowitą eliminację całej klasy podatności
-CVE**. Przy 1,2–1,7 ns jest to niewidoczne w większości kodu. W gorących
-pętlach analiza ucieczki (escape analysis) usuwa to sprawdzenie. W kodzie,
+CVE**. Przy kilku nanosekundach na sprawdzenie narzut ten jest niewidoczny
+w większości kodu. W gorących pętlach analiza ucieczki (escape analysis) usuwa
+to sprawdzenie. W kodzie,
 gdzie nie może tego zrobić, możesz jawnie zażądać `&checked T` i pozwolić
 kompilatorowi wskazać, co wymaga refaktoryzacji.
 

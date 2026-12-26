@@ -4,7 +4,7 @@ title: Pola
 description: "Dokumentasi Verum: Pola."
 locale: "id"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/id/docs/language/patterns"
 ---
 
@@ -241,7 +241,7 @@ match value {
 }
 ```
 
-`x is T` adalah pola yang mencocokkan nilai bertipe waktu kompilasi `T`
+`x is T` adalah pola yang mencocokkan nilai yang tipe waktu jalannya adalah `T`
 dan mempersempit pengikatannya. Ia juga hadir sebagai ekspresi untuk predikat
 boolean:
 
@@ -278,11 +278,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -351,11 +351,11 @@ Tambahkan cabang tanpa penjaga (`0 => zero()` atau `_ => other()`) untuk menutup
 
 ### Verifikasi penjaga dengan SMT {#guard-verification-with-smt}
 
-Aktifkan verifikasi SMT untuk penjaga boolean/aritmetika dengan
-`@verify(exhaustiveness)`:
+Aktifkan verifikasi SMT formal untuk penjaga boolean dan aritmetika dengan
+`@verify(formal)` saat verifikasi penjaga SMT diaktifkan:
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -415,14 +415,11 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### Pengaturan konfigurasi {#configuration-knobs}
 
-Pemeriksa ketuntasan memaparkan empat permukaan konfigurasi; setiap
-bidang yang didokumentasikan pada masing-masingnya dihormati oleh konsumen (tanpa pertahanan
-lembam). Kontrak yang menghadap pengguna adalah "atur bidangnya, amati
-perbedaannya". `ExhaustivenessConfig` utama dan varian
-pola-dependen berbagi semantik emisi yang sama —
-mengaktifkan/menonaktifkan `warn_all_guarded` atau `max_witnesses` menghasilkan
-efek teramati yang identik terlepas dari pemeriksa mana yang dirutekan oleh
-orkestrator.
+Pemeriksa ketuntasan memaparkan empat permukaan konfigurasi, yang masing-masing
+bidangnya mengendalikan perilaku analisis secara langsung.
+`ExhaustivenessConfig` utama dan varian pola-dependen berbagi semantik emisi
+yang sama — mengalihkan `warn_all_guarded` atau `max_witnesses` menghasilkan
+perilaku teramati yang sama melalui pemeriksa mana pun.
 
 #### `ExhaustivenessConfig` (jalur utama) {#exhaustivenessconfig-main-path}
 
@@ -453,7 +450,7 @@ orkestrator.
 | `check_redundancy`        | `true`  | Mengaktifkan/menonaktifkan pass redundansi atas matriks.    |
 | `warn_all_guarded`        | `true`  | Memancarkan diagnostik W0603 `AllGuarded` ketika setiap pola membawa penjaga. Dipaparkan melalui `warn_all_guarded_enabled()`. |
 | `use_smt_for_guards`      | `false` | Dipaparkan melalui `use_smt_for_guards_enabled()`. Orkestrator hilir yang membungkus pemeriksa dengan `SmtGuardVerifier` (dari `verum_smt`) berkonsultasi dengan ini untuk memutuskan apakah pola berpenjaga dilewatkan melalui SMT sebelum menyatakan pencocokan tuntas. |
-| `track_index_refinements` | `true`  | Fase 4 (menghitung penyempurnaan indeks per pola). |
+| `track_index_refinements` | `true`  | Melacak penyempurnaan indeks per pola untuk scrutinee dependen dan terindeks. |
 
 #### `SmtGuardConfig` (antarmuka verum_types, implementasi verum_smt) {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

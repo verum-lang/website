@@ -4,7 +4,7 @@ title: İyileştirme Türleri
 description: "Verum dokümantasyonu: İyileştirme Türleri."
 locale: "tr"
 canonicalId: "language/refinement-types"
-canonicalSha256: "4ce93c7b70ae1474"
+canonicalSha256: "581995b2836653a9"
 slug: "/tr/docs/language/refinement-types"
 ---
 
@@ -43,6 +43,7 @@ literatürde `{x: B | P(x)}` olarak yazılan `P(x)` yüklemi.
 - **Mantıksal bağlaçlar**: `&&`, `||`, `!`.
 - **Aritmetik**: `+`, `-`, `*`, `/`, `%` (doğrusalsızlık, daha güçlü doğrusalsız çekirdeğe sahip arka uca yönlendirilir).
 - **Bit düzeyinde**: `&`, `|`, `^`, `<<`, `>>`.
+
 :::info{title="Değeri ne adlandırır ve bir yazım hatasında ne olur"}
 Yüklemin biçimi, değeri hangi adların bağlayacağını belirler:
 
@@ -226,17 +227,21 @@ type Octet        is Int   { 0 <= self && self <= 255 };
 ### Uzunluk iyileştirmeli koleksiyonlar {#length-refined-collections}
 
 ```verum
-type NonEmpty<T>          is List<T> { self.len() > 0 };
-type AtLeast<T, const N: Int>  is List<T> { self.len() >= N };
-type ExactLen<T, const N: Int> is List<T> { self.len() == N };
+type NonEmpty<T>              is List<T> { self.len() > 0 };
+type AtLeast<T, N: meta Int>  is List<T> { self.len() >= N };
+type ExactLen<T, N: meta Int> is List<T> { self.len() == N };
 ```
 
 ### Sıralılık / yapı {#sortedness-structure}
 
 ```verum
-type Sorted<T: Ord>       is List<T> { self.is_sorted() };
-type Unique<T: Eq + Hash> is List<T> { self.is_unique() };
-type Palindrome           is Text   { self == self.reversed() };
+type Sorted<T: Ord> is List<T> { self.is_sorted() };
+type Unique<T: Eq>  is List<T> {
+    forall i in 0..self.len().
+        forall j in (i + 1)..self.len().
+            self[i] != self[j]
+};
+type Palindrome     is Text    { self == self.reverse() };
 ```
 
 ### Metinsel biçim {#textual-shape}
@@ -434,11 +439,11 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
     forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
 }
 
-type Sorted<T: Ord> is List<T> { is_sorted(self) };
+type Sorted<T: Ord> is List<T> { is_sorted(&self) };
 
 @verify(formal)
 fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     let mut out = xs.clone();
     let pos = out.partition_point(|y| *y < x);
@@ -452,7 +457,7 @@ bu örneğin tamamını döngü değişmezleri ve birleştirme ile adım adım i
 
 ## Güvenilir çekirdekle ilişkisi {#relation-to-the-trusted-kernel}
 
-İyileştirme türleri çekirdeğe `verum_kernel.CoreTerm` içindeki
+İyileştirme türleri çekirdeğe `verum_kernel::CoreTerm` içindeki
 `Refine { base, binder, predicate }` kurucusu olarak ulaşır. Çekirdeğin
 kuralı şudur:
 

@@ -1,10 +1,10 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: 你的第一個小時
 description: 開啟 Studio 工作區、執行程式與指令碼，並驗證有界函式合約。
 locale: "zh-tw"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1186caea19151155"
+canonicalSha256: "9c039ec0d42d5b4d"
 slug: "/zh-tw/docs/getting-started/first-hour"
 ---
 
@@ -40,7 +40,7 @@ fn main() {
 }
 ```
 
-選擇 **Check module**，接著選擇 **Run**。程式會印出 `49`。當編輯器處於焦點時，按 Command/Ctrl + Shift + Enter 可檢查模組，按 Command/Ctrl + Enter 可執行程式。這兩個動作都會使用已送出的編輯器緩衝區內容，因此尚未存檔的修改也能擁有獨立的結果。按 Command/Ctrl + S 可將原始碼儲存至磁碟。
+選擇 **Check source**（**Check** 按鈕），接著選擇 **Run source**（**Run**）。程式會印出 `49`。當編輯器處於焦點時，按 Command/Ctrl + Shift + Enter 會執行 **Check source**，按 Command/Ctrl + Enter 會執行 **Run source**。這兩個動作都會使用已送出的編輯器緩衝區內容，因此尚未存檔的修改也能擁有獨立的結果。按 Command/Ctrl + S 可將原始碼儲存至磁碟。
 
 對應的終端機命令則會使用已儲存的檔案：
 
@@ -61,7 +61,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-選擇 **Run** 即可印出 `42`。開頭的 shebang 會啟用指令碼剖析模式，允許在沒有 `fn main()` 的情況下撰寫頂層陳述式。儲存後的同一份指令碼也可以直接執行：
+選擇 **Run source**（**Run**）即可印出 `42`。開頭的 shebang 會啟用指令碼剖析模式，允許在沒有 `fn main()` 的情況下撰寫頂層陳述式。儲存後的同一份指令碼也可以直接執行：
 
 ```bash
 verum experiment.vr
@@ -93,7 +93,9 @@ fn main() {
 verum verify increment.vr --function increment --timeout 15
 ```
 
-報告應顯示 **1 proved, 0 failed, 0 timeout, 0 skipped**。這是形式化驗證引擎針對所選函式及其宣告合約在驗證器模型下所得出的結果，並不代表對整個應用程式、編譯器或所有執行期行為的證明。逾時或略過的義務（obligation）皆不視為證明成功。
+摘要行會分別回報每個結果分類——針對此檔案為：
+`Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`
+（其中 `1 without obligations` 即為 `main`）。請確認 `proved` 為 `1`，且 `failed`、`timeout` 與 `skipped` 皆為 `0`。這是形式化驗證引擎針對所選函式及其宣告合約在驗證器模型下所得出的結果，並不代表對整個應用程式、編譯器或所有執行期行為的證明。逾時或略過的義務（obligation）皆不視為證明成功。
 
 將 `value + 1` 改為 `value - 1` 並執行相同的驗證命令。後置條件會失敗；報告將提供反例，且命令會以失敗狀態結束。繼續前請先還原原本的實作。
 

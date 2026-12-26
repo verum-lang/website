@@ -4,7 +4,7 @@ title: Kademeli Doğrulama
 description: Çalışma zamanı savlarından çapraz doğrulanmış kanıt sertifikalarına ve tutarlılık denetimlerine uzanan on üç stratejilik merdiven.
 locale: "tr"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "ba086265d329a12f"
+canonicalSha256: "a4dab0a845208391"
 slug: "/tr/docs/foundations/gradual-verification"
 ---
 
@@ -93,12 +93,13 @@ fn experimental(x: Int) -> Int
   türlemesi.
 - Önemsiz olmayan yükümlülükler için çözücü çalışmaz — bunlar çalışma
   zamanı denetimlerine dönüşür.
-- Maliyet: yalnızca derleme zamanı; *ek açıklamasız* kod için
-  varsayılan.
+- Maliyet: yalnızca derleme zamanı; `@verify(static)`,
+  `[verify].default_strategy = "static"` veya bir derleme profilinde
+  `verification = "static"` ile etkinleştirilir.
 - Kullanım: derleyicinin statik denetimlerinin yeterli olduğu her yer.
 
 ```verum
-// @verify ek açıklaması olmayan her fn için örtük @verify(static):
+@verify(static)
 fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
     a / b                // sıfıra bölme denetimi gerekmez
 }
@@ -109,8 +110,9 @@ fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
 **Niyet**: "her yükümlülüğü SMT motoruyla kanıtla".
 
 - SMT ile boşaltılabilen tüm hedefler çözücüye gönderilir.
-- Çözücü varsayılan zaman aşımıyla çalışır (yükümlülük başına
-  varsayılan 500 ms; derleme başına yapılandırılabilir).
+- Çözücü yapılandırılan zaman aşımıyla çalışır (`verum.toml` içinde
+  `[verify].solver_timeout_ms` varsayılan olarak 10 000 ms'dir; CLI'da
+  `verum verify --timeout` varsayılan olarak 120 s'dir).
 - Sağlanamayan (unsatisfiable) hedefler karşıt örnekle birlikte
   derleme hatasına dönüşür.
 - Maliyet: yükümlülük başına 10 ms – 10 s.
@@ -150,11 +152,11 @@ stratejidir:
 **Niyet**: "olabildiğince çoğunu hızlıca kanıtla; geri kalanını çalışma
 zamanına indirge".
 
-- Sıkı zaman aşımlı SMT (varsayılan yükümlülük başına 100 ms).
+- Sıkı zaman aşımlı SMT (temel `[verify].solver_timeout_ms` değerinin `0.3×`'i).
 - Zaman aşımına uğrayan yükümlülükler sessizce çalışma zamanı
   denetimlerine düşürülür.
-- Derleyici hangilerinin düşürüldüğünü kaydeder (bkz. `verum verify
-  --report`).
+- Derleyici doğrulama sürelerini ve maliyet dökümlerini kaydeder (bkz.
+  `verum verify --profile --show-cost`).
 - Maliyet: derlemede `formal`'dan 3× daha hızlı; kanıtlanan
   yükümlülükler için sıfır ek çalışma zamanı maliyeti, düşürülenler
   için küçük maliyet.
@@ -249,9 +251,10 @@ eklenen çalışma zamanı davranışı iddiası):
   ε-tarafı *sembolik* ε-iddiası aracılığıyla boşaltılır; çalışma zamanı
   izleyicisi yoktur. Polinom zamanlı; CI bütçesi ≤ 60 s (ν = ω·2 + 3).
 - **`coherent_runtime`** — α-tarafı `certified`, ε-tarafı ise çalışma
-  zamanında `core.action.coherence_monitor` tarafından bağlanan
-  izleyici üzerinden denetlenir. İz sınırlı; CI bütçesi ≤ 5 dak
-  (ν = ω·2 + 4).
+  zamanında çalışma zamanı ε-izleyici katmanı üzerinden denetlenir (tam
+  tutarlı kural çekirdek doğrulaması tamamlanırken `verum audit --coherent`
+  komutunun şu anda beklemede durumu bildirdiğini unutmayın). İz sınırlı;
+  CI bütçesi ≤ 5 dak (ν = ω·2 + 4).
 - **`coherent`** — katı biçim: **hem** α-eklemlemesi hem de
   ε-koordinatı derleme zamanında boşaltılır ve çekirdek her iki
   sertifikayı da yeniden denetler. Tek-üstel; CI bütçesi ≤ 30 dak
@@ -295,18 +298,21 @@ kullanmayı tercih edin.
 
 ## `@verify` ek açıklaması olmadan varsayılan {#default-without-a-verify-annotation}
 
-Ek açıklamasız bir fonksiyon varsayılan olarak **`static`** düzeyinde
-çalışır. Veri akışı, CBGR ve iyileştirme türlemesini ücretsiz alırsınız;
-siz açıkça seçmedikçe SMT ile boşaltılmış `ensures` yan tümcelerini
-*almazsınız*.
+Ek açıklamasız fonksiyonlar etkin proje profilini ve manifest
+varsayılanlarını izler: `application` ve `systems` profilleri hem `dev`
+hem de `release` kiplerinde varsayılan olarak **`runtime`** kullanırken,
+`research` profili varsayılan olarak **`formal`** (`dev` / `test`) ve
+**`certified`** (`release`) kullanır. Bundan ayrı olarak, `verum.toml`
+içindeki `[verify].default_strategy` varsayılanı **`"formal"`** şeklindedir
+(`solver_timeout_ms = 10000` ile).
 
-Proje genelindeki varsayılanı değiştirmek için:
+Proje genelindeki doğrulama varsayılanlarını açıkça yapılandırmak için:
 
 ```toml
 # verum.toml
 [verify]
 default_strategy = "formal"
-default_timeout_ms = 500
+solver_timeout_ms = 10000
 ```
 
 ## Gerçekçi bir karışım {#a-realistic-mixture}
@@ -325,7 +331,7 @@ public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
-// Sıradan kod — varsayılan olarak static
+// Sıradan kod — etkin profil varsayılanını izler
 public fn format_duration(d: Duration) -> Text { ... }
 
 // Prototip kodu; daha sonra iyileştir
@@ -342,9 +348,10 @@ ediyor mu?" diye sorabilirsiniz.
 Yükseltme **mekaniktir**:
 
 1. `runtime` ile başlayın. Savlar yazın. Test edin.
-2. `verum verify --report` çıktısını inceleyin — hangi çalışma zamanı
-   savlarının statik olarak boşaltılabileceğini gösterir.
-3. Bunları iyileştirme türleri veya `ensures` yan tümceleriyle
+2. `verum verify --profile --show-cost` (veya `verum verify --ladder`)
+   çıktısını inceleyin — fonksiyon başına süreleri, maliyet dökümlerini
+   ve strateji kararlarını raporlar.
+3. Sıcak değişmezleri iyileştirme türleri veya `ensures` yan tümceleriyle
    ek açıklayın.
 4. `@verify(formal)` düzeyine yükseltin; derleyici SMT yükümlülükleri
    üretir.
@@ -391,7 +398,8 @@ Kademeli olmak aynı zamanda bir güven **sürekliliği** de değildir: bir
 sayılmaz. Çağıranın kendi `formal` ek açıklaması "yükümlülüklerini
 kanıtla" anlamına gelir; bazıları bir `runtime` çağrılanından geliyorsa
 çözücü bunları aksiyom olarak görür — ki bu durum kanıt çıktısında ve
-`.verum-cert` sertifikasında açıkça işaretlenir.
+detaylandırılmış herhangi bir `.vproof` sertifikasında (`verum check-proof`
+aracılığıyla yeniden denetlenir) açıkça işaretlenir.
 
 ## Çağrı sınırları boyunca `@verify` stratejileriyle etkileşim {#interaction-with-verify-strategies-across-call-boundaries}
 
@@ -410,11 +418,14 @@ hiçbir şey kanıtlamaz, ancak imzaları çekirdeğin kanıtlarını besler.
 
 ## Araçlar {#tooling}
 
-- **`verum check`** — doğrulayıcıyı mevcut stratejide çalıştırır.
-- **`verum check --strategy formal`** — ek açıklamasız tüm fonksiyonları
-  geçici olarak yükseltir.
-- **`verum verify --report`** — fonksiyon başına doğrulama durumunu,
-  çözücü sürelerini ve yükseltme önerilerini yazdırır.
+- **`verum check`** — etkin yapılandırma altında tür denetimi ve statik
+  denetimler çalıştırır.
+- **`verum check -Z verify.default_strategy=formal`** (veya
+  **`verum build --verify formal`**) — CLI üzerinden varsayılan doğrulama
+  stratejisini geçici olarak geçersiz kılar.
+- **`verum verify --profile` / `--show-cost` / `--ladder`** — fonksiyon
+  başına doğrulama sürelerini, maliyet dökümlerini ve 13 stratejilik merdiven
+  kararlarını raporlar (JSON kaydetmek için `--export <PATH>` geçirin).
 - **[Yerel kanıt yeniden oynatma](/tr/docs/tooling/native-proof-replay)** —
   açık bir profil altında kesin bir yerel yargıyı veya desteklenen bir
   kaynak bildirimi denetler.
@@ -424,7 +435,7 @@ bakın.
 
 ## Ayrıca bkz. {#see-also}
 
-- **[Tasarım İlkeleri](/tr/docs/foundations/principles)** — 2. ilke.
+- **[Mühendislik İlkeleri](/tr/docs/foundations/principles)** — 4. ilke.
 - **[verification/gradual-verification](/tr/docs/verification/gradual-verification)** —
   stratejilerin nasıl birleştiğinin mekaniği.
 - **[verification/smt-routing](/tr/docs/verification/smt-routing)** —

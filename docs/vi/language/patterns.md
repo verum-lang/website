@@ -4,7 +4,7 @@ title: Mẫu
 description: "Tài liệu Verum: Mẫu."
 locale: "vi"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/vi/docs/language/patterns"
 ---
 
@@ -241,7 +241,7 @@ match value {
 }
 ```
 
-`x is T` là một mẫu khớp với các giá trị có kiểu thời điểm biên dịch là `T`
+`x is T` là một mẫu khớp với các giá trị có kiểu thời điểm chạy (runtime type) là `T`
 và thu hẹp kiểu của ràng buộc. Nó cũng tồn tại dưới dạng biểu thức cho các vị từ
 boolean:
 
@@ -278,11 +278,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -351,11 +351,10 @@ biểu thức `match`.
 
 ### Kiểm chứng biểu thức bảo vệ bằng SMT {#guard-verification-with-smt}
 
-Bật tùy chọn kiểm chứng SMT cho các biểu thức bảo vệ boolean/số học bằng
-`@verify(exhaustiveness)`:
+Bật tùy chọn kiểm chứng SMT hình thức cho các biểu thức bảo vệ boolean và số học bằng `@verify(formal)` khi tính năng kiểm chứng biểu thức bảo vệ bằng SMT được bật:
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -415,13 +414,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### Các tùy chọn cấu hình {#configuration-knobs}
 
-Bộ kiểm tra tính vét cạn cung cấp bốn bề mặt cấu hình; mọi
-trường được tài liệu hóa trên mỗi cấu hình đều được thành phần tiêu thụ tôn trọng (không có cơ chế phòng thủ
-vô hiệu). Hợp đồng hướng người dùng là "đặt giá trị trường, quan sát
-sự khác biệt". `ExhaustivenessConfig` chính và biến thể
-mẫu phụ thuộc chia sẻ cùng ngữ nghĩa phát sinh chẩn đoán —
-việc bật/tắt `warn_all_guarded` hoặc `max_witnesses` tạo ra
-hiệu ứng quan sát được giống hệt nhau bất kể trình điều phối định tuyến qua bộ kiểm tra nào.
+Bộ kiểm tra tính vét cạn cung cấp bốn bề mặt cấu hình, mà mỗi trường trên đó đều điều khiển trực tiếp hành vi phân tích. `ExhaustivenessConfig` chính và biến thể mẫu phụ thuộc chia sẻ cùng ngữ nghĩa phát sinh chẩn đoán — việc bật/tắt `warn_all_guarded` hoặc `max_witnesses` tạo ra hành vi quan sát được giống nhau thông qua cả hai bộ kiểm tra.
 
 #### `ExhaustivenessConfig` (nhánh chính) {#exhaustivenessconfig-main-path}
 
@@ -452,7 +445,7 @@ hiệu ứng quan sát được giống hệt nhau bất kể trình điều ph�
 | `check_redundancy` | `true` | Bật/tắt lượt kiểm tra dư thừa trên ma trận. |
 | `warn_all_guarded` | `true` | Phát sinh chẩn đoán W0603 `AllGuarded` khi mọi mẫu đều mang biểu thức bảo vệ. Được bộc lộ qua `warn_all_guarded_enabled()`. |
 | `use_smt_for_guards` | `false` | Được bộc lộ qua `use_smt_for_guards_enabled()`. Các trình điều phối hạ lưu bọc bộ kiểm tra với một `SmtGuardVerifier` (từ `verum_smt`) sẽ tham khảo cờ này để quyết định có đưa các mẫu có biểu thức bảo vệ qua SMT trước khi tuyên bố match là vét cạn hay không. |
-| `track_index_refinements` | `true` | Giai đoạn 4 (tính toán các tinh chỉnh chỉ mục theo từng mẫu). |
+| `track_index_refinements` | `true` | Theo dõi các tinh chỉnh chỉ mục theo từng mẫu cho các biểu thức đối chiếu phụ thuộc và được chỉ mục. |
 
 #### `SmtGuardConfig` (giao diện verum_types, cài đặt verum_smt) {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

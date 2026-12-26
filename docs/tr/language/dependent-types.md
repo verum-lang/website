@@ -4,7 +4,7 @@ title: Bağımlı Türler
 description: "Verum belgeleri: Bağımlı Türler."
 locale: "tr"
 canonicalId: "language/dependent-types"
-canonicalSha256: "d140ff99a80e2c05"
+canonicalSha256: "093fa3fb48e8283a"
 slug: "/tr/docs/language/dependent-types"
 ---
 
@@ -63,19 +63,12 @@ yaşayan açık bir ad alanıdır; bu yüzden çıkarım, onun altındaki herhan
 bir ada *taze bir tür değişkeni* verir — bu da `Int` ile, `Wrapped` ile,
 çevreleyen imzanın bildirdiği herhangi bir şeyle birleşir.
 
-Bu çağrılara eskiden eşlik eden `warning<E0410>: unknown meta-function`
-uyarısı artık yoktur ve hiçbir zaman doğru tanı da değildi: ayrıştırıcı,
-tür denetleyicisi ile öznitelik doğrulayıcısının her ikisinin de taşıdığı
-ön ek kuralından yoksundu; bu nedenle derleyicinin bilerek kabul ettiği
-adları raporluyordu. Onun yerini alan şey yalnızca bir adı hiçbir şey
-gerçekleştirmediğinde konuşur ve bunu bunun bilinebildiği yer olan kod
-üretiminden yapar.
-
-Yani DEĞERLER artık gerçektir — `@builtin_refl(x)`, `nil` olarak
-derlenmek yerine `CubicalExtended` koluna ulaşır. TÜR ise hâlâ yukarıdaki
-taze değişkendir; bu yüzden aşağıdaki örnek olmaması gereken yerde tür
-denetiminden geçer. Kabul edilmesini değil, güvenceyi tasarım amacı
-olarak okuyun.
+`@builtin_refl(x)` herhangi bir `E0410` yayınlamadan `CubicalExtended` bayt kodu
+koluna derlense de, çıkarım hâlâ `@builtin_*` çağrılarına o taze tür
+değişkenini atamaktadır — bu nedenle `let x: Int = myrefl(7);` gibi
+uyuşmayan bir imza tür denetimi sırasında reddedilmez. Aşağıdaki HoTT
+örneklerindeki tür düzeyi güvencelerini, `@builtin_*` türlemesi standart
+kütüphane bildirimlerine bağlanana kadar tasarım amacı olarak okuyun.
 :::
 
 ## Sigma türleri (bağımlı çiftler) {#sigma-types-dependent-pairs}
@@ -113,8 +106,7 @@ türü, tür düzeyinde bir sayıya değil, `n` _değerine_ bağlıdır.
 
 Verum, bağımlı bir işlevi iki eşdeğer yolla yazmanıza olanak tanır.
 Her ikisi de çekirdekte aynı çekirdek bağımlı işlev (`Π`) türüne
-ayrıştırılır (elaborate). Her ikisi de buraya yazılmadan önce
-derlenmiştir.
+ayrıştırılır (elaborate).
 
 **1. Değere bağlı `fn` imzası** — gündelik biçim:
 
@@ -124,14 +116,18 @@ fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
 }
 ```
 
-**2. `where` / `ensures` yan tümcesi** — ilişki karmaşık olduğunda veya
-kanıt için ayrı bir ad istediğinizde tercih edilir:
+**2. `requires` / `ensures` sözleşme yan tümcesi** — ilişki karmaşık
+olduğunda veya girdiler ile çıktıları açıkça ilişkilendirmek
+istediğinizde tercih edilir:
 
 ```verum
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v.clone();
+    out.push(x);
+    out
+}
 ```
 
 :::caution{title="Açık bir `Pi` yüzey söz dizimi yoktur"}
@@ -189,10 +185,10 @@ türler **tek bir mekanizmanın iki söz dizimidir**.
 ```verum
 type Apply<F<_>, A> is F<A>;
 
-type Matrix<const R: Int, const C: Int, T> is
+type Matrix<R: meta Int, C: meta Int, T> is
     { data: [[T; C]; R] };
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     m1: &Matrix<A, B, T>,
     m2: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -252,11 +248,12 @@ görmek için bu sayfanın en üstündeki kutuya bakın.
 
 ## Aralık türü {#interval-type}
 
-`I` aralığı, yolların tanım kümesidir: `I` iki uç noktaya (`i0, i1`)
-ve sürekli bir yapıya sahiptir.
+Yerleşik ilkel `Interval` (`core.math.hott` içinde `I` olarak takma
+adlandırılır), yolların tanım kümesidir: `i0` ve `i1` uç noktalarına ve
+sürekli bir De Morgan cebiri yapısına sahiptir.
 
 ```verum
-type PathLike<A> is fn(i: I) -> A;
+type PathLike<A> is fn(i: Interval) -> A;
 // burada p(i0) = a ve p(i1) = b
 ```
 
@@ -286,7 +283,8 @@ type Interval is
 ```
 
 **Tür açıklaması biçimi**, matematiksel `Path<C>(a, b)` sunumunu
-yansıtır ve `core/math/hott.vr` boyunca kullanılan yazımdır:
+yansıtır (ve `Pushout` içinde olduğu gibi `core/math/hott.vr` içinde
+`HottPath<...>` kullanır):
 
 ```verum
 type S1 is
@@ -301,7 +299,7 @@ type Susp<A> is
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
-    | push(c: C): Path<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
+    | push(c: C): HottPath<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
 ```
 
 Her iki biçim de varyant üzerinde aynı `PathConstructor` üstverisine
@@ -324,7 +322,7 @@ davranır.
 aksiyomu) ve `core/math/hott.vr` içinde yaşar:
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> Path<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
 ```
 
 Bir meta-içsel işlev yerine bir aksiyom olduğu için, `ua`'nın herhangi
@@ -333,15 +331,15 @@ Somut bir denklikle ardından taşıma yapabilirsiniz:
 
 ```verum
 // Artık bir değeri denklik boyunca taşıyabiliriz:
-let p: Path<Type>(A, B) = ua(e);
+let p: HottPath<Type>(A, B) = ua(e);
 let b: B = transport(p, a);
 // Ve kübik normalleştirici taşımanın ne yaptığını hesaplar —
 //   transport(ua(e), x)       ↦ e.forward(x)
 //   transport(sym(ua(e)), x)  ↦ e.inverse(x)
 //   transport(refl, x)        ↦ x
 // — dolayısıyla çalışma zamanı vekili yoktur; denklik
-// verum_smt.cubical_tactic içindeki kübik indirgeme kurallarıyla
-// hesaplamalı olarak elenir.
+// verum_types::cubical ve verum_smt::cubical_tactic içindeki kübik
+// indirgeme kurallarıyla hesaplamalı olarak elenir.
 ```
 
 ## Kanıt silme {#proof-erasure}
@@ -363,8 +361,8 @@ Maliyet modeli:
   etmeden önce `Idle` durumuna döner".
 - **Sıfır maliyetli doğrulama**: türünde uzunluk bulunan `Vec`, sınır
   denetimine hiçbir zaman gereksinim duyulmadığı anlamına gelir.
-- **HoTT tarzı akıl yürütme**: bölüm türleri, yerelleştirmeler,
-  denklikler olarak ifade edilen etki işleyicileri.
+- **HoTT tarzı akıl yürütme**: bölüm türleri, yerelleştirmeler ve
+  denkliğe kadar ifade edilen cebirsel yapılar.
 
 ## Ne zaman başvurulmamalı {#when-not-to}
 
@@ -372,63 +370,82 @@ Maliyet modeli:
 - Verum'u ilk kez okuma. İyileştirmelerle başlayın, bir nedeniniz
   olduğunda buraya geçin.
 
-## Tensörler — tür içinde şekil {#tensors-shape-in-the-type}
+## Tensörler — statik ve çalışma zamanı şekilleri {#tensors-shape-in-the-type}
 
-Stdlib'in `Tensor<T: Numeric, meta Shape: [USize]>` türü bağımlı
-türlerin üretim kullanımıdır. Şekil derleme zamanı bir boyutlar
-listesidir; derleyici her işlemi ona karşı denetler.
+Verum, derleme zamanı şekil izlemeyi çalışma zamanı şekilli N-boyutlu
+tensör hesaplamasından üç yüzey boyunca ayırır:
+
+1. **Dil düzeyi CPU tensör değişmezleri** (`tensor<D1, D2> Float32 { ... }`) —
+   somut boyutlar doğrudan derleyici tarafından izlenir ve yürütmeden önce
+   yayın (broadcasting) uyuşmazlıkları işaretlenir (bkz.
+   **[Tensör türleri](/tr/docs/language/tensor-types)**).
+2. **Derleme zamanı şekilli diziler ve matrisler** (`[T; N]`, ayrıca
+   `core.math.linalg` içinde `StaticVector<T, N>` ve
+   `StaticMatrix<T, M, N>`) — boyutlar `meta` parametreleridir
+   (`N: meta USize`) ve kullanıcı kodu `Shape: meta [USize]` ile
+   parametrelendirilmiş statik şekilli sarmalayıcılar oluşturabilir.
+3. **Çalışma zamanı şekilli N-boyutlu tensörler** (`core.math.tensor`) —
+   `public type Tensor<T> is DynTensor<T>;` tek bir eleman türü
+   parametresi alır ve şekilleri dinamik olarak doğrulayan serbest
+   işlemler (`matmul`, `transpose`, `permute`, `softmax`, `reshape`) sunar.
+
+`core.math.tensor.Tensor<T>` üzerinde ölçeklenmiş nokta çarpımı dikkat
+(scaled dot-product attention) çekirdeği bu çalışma zamanı şekilli
+serbest işlevleri kullanır:
 
 ```verum
-mount core.math.tensor.{Tensor, matmul, softmax, reshape};
+mount core.math.tensor.{Tensor, matmul, permute, softmax};
 
-fn attention<
-    T: Numeric,
-    const B: USize,          // yığın (batch)
-    const H: USize,          // başlıklar (heads)
-    const L: USize,          // dizi uzunluğu
-    const D: USize,          // başlık başına boyut
->(
-    q: &Tensor<T, [B, H, L, D]>,
-    k: &Tensor<T, [B, H, L, D]>,
-    v: &Tensor<T, [B, H, L, D]>,
-) -> Tensor<T, [B, H, L, D]> {
-    let kt = k.transpose<[0, 1, 3, 2]>();              // [B, H, D, L]
-    let scores: Tensor<T, [B, H, L, L]> = matmul(q, &kt);
-    let probs = softmax<_, _, 3>(&scores);             // son boyutta softmax
-    matmul(&probs, v)
+fn attention(
+    q: &Tensor<Float>,   // şekil [B, H, L, D]
+    k: &Tensor<Float>,   // şekil [B, H, L, D]
+    v: &Tensor<Float>,   // şekil [B, H, L, D]
+) -> Tensor<Float> {
+    let kt = permute(k, &[0, 1, 3, 2]);          // [B, H, D, L]
+    let scores = matmul(q, &kt);                 // [B, H, L, L]
+    let probs = softmax(&scores, 3);             // son eksende softmax
+    matmul(&probs, v)                            // [B, H, L, D]
 }
 ```
 
-Yük taşıyan her şey *tür denetiminden geçirilir*:
+Özel rank-N sarmalayıcılar genelinde şekil değişmezlerinin statik olarak
+denetlenmesini istediğinizde, bir sarmalayıcı türü kurallı
+`name: meta Type` sözdizimiyle parametrelendirin ve `where meta`
+kısıtlamaları ekleyin:
 
-- `matmul(a: [M, K], b: [K, N]) -> [M, N]` — bir boyut uyuşmazlığı
-  çalışma zamanı `DimensionError` hatası değil, derleme hatası olur.
-- `transpose<Perm>`, `where meta Perm.is_permutation_of(0..ndim)` taşır.
-- `softmax<_, _, Dim>`, `where meta Dim < ndim` taşır.
-- `reshape<NewShape>`, `where meta Shape.product() == NewShape.product()` taşır.
+```verum
+type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
+    inner: Tensor<T>,
+};
 
-Aynı `Tensor` türü CPU SIMD, GPU (MLIR) ve otomatik türev alma
-(`@differentiable`) için kod yoludur. Çalışma zamanı şekillerine inmek
-açıktır — sınırlarda `try_static<Shape>() -> Maybe<Tensor<T, Shape>>`
-dönüşümüyle `DynTensor<T>`.
+fn reshape_static<
+    T: Numeric,
+    OldShape: meta [USize],
+    NewShape: meta [USize],
+>(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
+    where meta OldShape.product() == NewShape.product()
+{
+    ShapedTensor { inner: reshape(&t.inner, &NewShape) }
+}
+```
 
 ## Uygulamalı örnek — şekil güvenli bir matris API'si {#worked-example-a-shape-safe-matrix-api}
 
 ```verum
-type Matrix<const R: Int, const C: Int, T: Numeric> is
+type Matrix<R: meta Int, C: meta Int, T: Numeric> is
     { data: [[T; C]; R] };
 
-fn zeros<const R: Int, const C: Int, T: Numeric>() -> Matrix<R, C, T> {
+fn zeros<R: meta Int, C: meta Int, T: Numeric>() -> Matrix<R, C, T> {
     Matrix { data: [[T.zero(); C]; R] }
 }
 
-fn identity<const N: Int, T: Numeric>() -> Matrix<N, N, T> {
+fn identity<N: meta Int, T: Numeric>() -> Matrix<N, N, T> {
     let mut m = zeros<N, N, T>();
     for i in 0..N { m.data[i][i] = T.one(); }
     m
 }
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     x: &Matrix<A, B, T>,
     y: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -452,8 +469,9 @@ fn caller() {
 ```
 
 Şekil hatası bir çalışma zamanı `DimensionError` hatası değil, bir tür
-uyuşmazlığıdır. Bu örüntüyü genelleştiren stdlib `Tensor<Dims, T>` için
-**[Yemek Kitabı → şekil güvenli tensörler](/tr/docs/cookbook/shape-safe)**
+uyuşmazlığıdır. Çalışma zamanı şekilli `core.math.tensor` içindeki
+`DynTensor<T>` / `Tensor<T>` ile birlikte `core.math.linalg` içindeki
+`StaticMatrix<T, M, N>` için **[Yemek Kitabı → şekil güvenli tensörler](/tr/docs/cookbook/shape-safe)**
 sayfasına bakın.
 
 ## Güvenilir çekirdek ile ilişkisi {#relation-to-the-trusted-kernel}

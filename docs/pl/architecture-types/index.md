@@ -5,7 +5,7 @@ description: "Architektoniczny system typów języka Verum — przekształcenie 
 slug: "/pl/docs/architecture-types"
 locale: "pl"
 canonicalId: "architecture-types/index"
-canonicalSha256: "09a19f9e02cd3370"
+canonicalSha256: "d0a7d2a2cc3d39e7"
 ---
 
 # Architektura jako typy (ATS-V) {#architecture-as-types-ats-v}
@@ -363,7 +363,7 @@ $ verum arch query --at src/checkout.vr --json # wywnioskowane vs przypięte wie
 $ verum audit --arch-discharges                # 46 antywzorców + architektoniczne operacje wewnętrzne jądra
 $ verum audit --counterfactual                 # co się zmieni, jeśli podmienimy decyzję?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
-$ verum audit --differential-kernel            # dwa niezależne jądra są zgodne
+$ verum audit --differential-kernel            # sprawdzenie 3-slotowe: podstawienie + NbE + nakładka polityki kernel_v0
 $ verum audit --reflection-tower               # meta-poprawność indeksowana liczbą porządkową
 $ verum audit --bundle                         # bieżące diagnostyki wykonania bramek; bez zbiorczego roszczenia dowodowego
 ```

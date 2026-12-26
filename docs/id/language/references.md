@@ -4,7 +4,7 @@ title: Referensi
 description: "Dokumentasi Verum: Referensi."
 locale: "id"
 canonicalId: "language/references"
-canonicalSha256: "cb7a34ca29486f30"
+canonicalSha256: "bc4548f1ae7e579c"
 slug: "/id/docs/language/references"
 ---
 
@@ -36,8 +36,8 @@ Untuk tipe tanpa ukuran tetap (slice, `dyn Protocol`), referensinya adalah
 `FatRef<T>` 32-byte yang membawa pointer panjang atau vtable tambahan.
 
 **Setiap dereferensi** melakukan satu pemeriksaan CBGR terhadap header
-objek — diukur ulang pada 1,2–1,7 ns pada benchmark `production_targets`
-(x86_64, build rilis), jauh di bawah target rancangan ≤ 15 ns. Jika
+objek, dengan anggaran target rancangan `< 15 ns` (dihilangkan menjadi `0 ns`
+ketika analisis pelolosan mempromosikan referensi ke `&checked T`). Jika
 generasi telah bertambah, pemeriksaan langsung membatalkan eksekusi dengan
 `UseAfterFreeError`.
 
@@ -74,7 +74,7 @@ menjadi aman, dan tidak menghapus kewajiban pemanggil ketika pointer
 berasal dari kode tidak aman (`unsafe`).
 
 `&checked T` biasanya digunakan:
-- pada jalur panas (hot path) di mana biaya 1,2–1,7 ns per dereferensi pun menumpuk menjadi
+- pada jalur panas (hot path) di mana pemeriksaan CBGR per-dereferensi pun menumpuk menjadi
   overhead yang terukur (miliaran iterasi per frame);
 - pada batas fungsi tempat pemanggil secara alami menyediakan referensi berumur pendek;
 - dalam kode numerik / iterator generik di mana analisis pelolosan (escape analysis)
@@ -377,7 +377,7 @@ inisialisasi malas). Pustaka standar mengekspos ini melalui:
 - `Cell<T>` — mutabilitas interior berbasis salinan, `!Sync`.
 - `RefCell<T>` — diperiksa peminjamannya pada runtime, `!Sync`.
 - `OnceCell<T>` — tulis-sekali, `!Sync`.
-- `AtomicCell<T>` — atomik, `Sync`.
+- `AtomicInt`, `AtomicBool`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64`, `AtomicPtr<T>` — atomik bebas-kunci (`core.sync.atomic`), `Sync`.
 - `Mutex<T>` / `RwLock<T>` — terkunci, `Sync`.
 
 Tipe-tipe ini membawa API mutasi; referensinya tetap `&T` di
@@ -541,10 +541,10 @@ bertahan sepanjang jalur dari kompilator ke eksekutor:
 
 | Opcode | Hex | Tingkat | Perilaku runtime |
 |--------|-----|---------|------------------|
-| `Ref` | 0x70 | 0 | dereferensi tervalidasi CBGR (1,2–1,7 ns) |
-| `RefMut` | 0x71 | 0 | tervalidasi CBGR mutabel |
-| `Deref` | 0x72 | — | dereferensi dengan validasi |
-| `DerefMut` | 0x73 | — | dereferensi mutabel dengan validasi |
+| `Ref` | 0x70 | 0 | buat referensi terkelola Tingkat 0 (`&src`) |
+| `RefMut` | 0x71 | 0 | buat referensi terkelola mutabel Tingkat 0 (`&mut src`) |
+| `Deref` | 0x72 | — | dereferensi dengan validasi CBGR (target `< 15 ns`) |
+| `DerefMut` | 0x73 | — | dereferensi mutabel dengan validasi CBGR |
 | `ChkRef` | 0x74 | — | guard validasi eksplisit |
 | `RefChecked` | 0x75 | 1 | 0 ns — terbukti aman oleh kompilator |
 | `RefUnsafe` | 0x76 | 2 | 0 ns — tidak aman, disahkan pengguna |
@@ -558,7 +558,7 @@ bukan pengganti alamatnya. Lihat
 
 ## Model promosi analisis pelolosan {#escape-analysis-promotion-model}
 
-Rangkaian analisis 11-modul kompilator (`verum_cbgr`) mengklasifikasikan
+Rangkaian analisis pelolosan kompilator (`verum_cbgr`) mengklasifikasikan
 setiap referensi ke dalam salah satu dari empat status pelolosan:
 
 | Status | Arti | Keputusan tingkat |
@@ -575,7 +575,7 @@ tidak konklusif. Laju promosi tipikal pada kode idiomatik: 60–95 %.
 ## Contoh terapan — ketiga tingkat {#worked-example-all-three-tiers}
 
 ```verum
-fn process_batch(data: &List<Record>) using [Database, Logger] {
+fn process_batch(data: &List<Record>) -> Result<(), DbError> using [Database, Logger] {
     // Tingkat 0 (&T): referensi `data` dapat lolos ke Logger
     Logger.info(f"processing {data.len()} records");
 
@@ -583,16 +583,18 @@ fn process_batch(data: &List<Record>) using [Database, Logger] {
         // Tingkat 1 (&checked): kompilator membuktikan `record` tidak dapat
         // lolos dari badan perulangan. Tidak ada overhead CBGR di sini.
         let id: &checked Int = &checked record.id;
-        insert_record(*id);
+        insert_record(*id)?;
     }
+    Result.Ok(())
 }
 
-fn insert_record(id: Int) using [Database] {
+fn insert_record(id: Int) -> Result<(), DbError> using [Database] {
     // Tingkat 2 (&unsafe): pointer mentah ke buffer terpetakan memori.
     // Kita tahu buffer hidup lebih lama daripada pemanggilan ini karena pemanggil
     // memegang guard mmap.
     let buf: &unsafe Byte = unsafe { mmap_region.as_ptr() };
     Database.execute("INSERT INTO log(id) VALUES($1)", [f"{id}"])?;
+    Result.Ok(())
 }
 ```
 

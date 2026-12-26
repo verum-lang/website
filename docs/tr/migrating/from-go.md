@@ -4,7 +4,7 @@ title: "Go'dan"
 description: "Go geliştiricileri için — deyimlerin Verum'daki karşılıkları."
 locale: "tr"
 canonicalId: "migrating/from-go"
-canonicalSha256: "7d5209bdcfe3c414"
+canonicalSha256: "bdf2e14196256f6b"
 slug: "/tr/docs/migrating/from-go"
 ---
 
@@ -28,7 +28,7 @@ iyidir).
 | `chan T` (tamponlu) | `let (tx, rx) = bounded<T>(N)` |
 | `chan T` (tamponsuz) | en yakını `bounded<T>(1)` — kapasite pozitif olmalıdır |
 | `go f()` | `spawn f()` |
-| `select { case ... }` | `select { arm.await => ... }` (anahtar sözcük ifadesi) |
+| `select { case ... }` | `select { v = arm.await => ... }` (anahtar sözcük ifadesi) |
 | `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
 | `sync.WaitGroup` | `WaitGroup` |
 | `sync.Once` | `Once`, `OnceLock<T>` |
@@ -38,7 +38,7 @@ iyidir).
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | `?` operatörü |
 | `errors.Is` / `errors.As` | hata toplam türleri üzerinde örüntü eşleme |
-| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Printf("x=%d", x)` | `print(f"x={x}")` |
 | `fmt.Sprintf(...)` | `f"..."` biçim değişmezi |
 | `import "foo/bar"` | `mount foo.bar` |
 | `package foo` | dizin yapısı tarafından belirlenen modül yolu |
@@ -287,8 +287,8 @@ olmadan çakışan gerçekleştirimler `error<E405>` ile reddedilir;
 type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
 
 match user.manager {
-    Maybe.Some(m) => print(&f"manager: {m.name}"),
-    Maybe.None    => print(&"top-level"),
+    Maybe.Some(m) => print(f"manager: {m.name}"),
+    Maybe.None    => print("top-level"),
 }
 ```
 
@@ -298,12 +298,13 @@ Tasarım gereği `nil`-işaretçi başvurusu (dereference) oluşmaz.
 
 ## Performans {#performance}
 
-- **CBGR referansları (denetim başına 1,2–1,7 ns)** kabaca bir Go sınır
-  denetimi maliyetindedir — bir referans sayacı artırımından çok daha
-  ucuzdur. Kaçış analizi (escape analysis), `&checked T` düzeyine
-  yükseltilebilen referanslar için denetimi tamamen ortadan kaldırır.
-- **LLVM üzerinden yerel ikililer**, agresif eniyileme ile — 0,9–1,0× C
-  hızları bekleyebilirsiniz.
+- **CBGR referansları (`< 15 ns` tasarım bütçesi, tipik olarak denetim başına
+  düşük tek haneli nanosaniyeler)** kabaca bir Go sınır denetimi
+  maliyetindedir — bir referans sayacı artırımından çok daha ucuzdur.
+  Kaçış analizi (escape analysis), `&checked T` düzeyine yükseltilebilen
+  referanslar için denetimi tamamen ortadan kaldırır.
+- **LLVM üzerinden yerel ikililer**, agresif eniyileme ile — yerel C
+  hızıyla eşitliği (parity) hedefler.
 - **GC yoktur.** Bellek yönetimi RAII + CBGR ile yapılır. GC duraklamaları
   yoktur.
 - **`Mutex<T>` işletim sistemi desteklidir (futex)**:
@@ -328,7 +329,7 @@ Tasarım gereği `nil`-işaretçi başvurusu (dereference) oluşmaz.
 | `pprof` | `verum profile` (derleyici aşama zamanlaması ve statik CBGR maliyet modeli) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (yerleşik) |
-| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `go test -coverprofile=cover.out` | `verum test --coverage` (işlev sayaçlarını enstrümante eder; dosya dışa aktarımı henüz uygulanmamıştır) |
 | `delve` (hata ayıklayıcı) | `verum dap` (DAP sunucusu) |
 
 ---

@@ -4,7 +4,7 @@ title: Protocolos
 description: "Documentação do Verum: Protocolos."
 locale: "pt-br"
 canonicalId: "language/protocols"
-canonicalSha256: "acbf5010e255412e"
+canonicalSha256: "86b2e5709d15b59d"
 slug: "/pt-br/docs/language/protocols"
 ---
 
@@ -283,7 +283,7 @@ assinatura:
 type Iterator is protocol {
     type Item;
     fn fold<U>(self, init: U, f: fn(U, Self.Item) -> U) -> U;
-}
+};
 ```
 
 `Self.Item` vem da implementação do iterador. Cada chamada escolhe

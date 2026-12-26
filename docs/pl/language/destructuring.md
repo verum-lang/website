@@ -4,7 +4,7 @@ title: Destrukturyzacja
 description: "Destrukturyzacja krotek, tablic, rekordów i struktur zagnieżdżonych w `let`, przypisaniach i parametrach."
 locale: "pl"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/pl/docs/language/destructuring"
 ---
 
@@ -95,7 +95,9 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### Warianty {#variants}
 
-Destrukturyzacja wariantów łączy postacie rekordowe i krotkowe:
+Destrukturyzacja wariantów łączy postacie rekordowe i krotkowe. Ponieważ
+typ sumaryczny o wielu wariantach jest **odrzucalny**, zwykłe `let` zostaje
+odrzucone — użyj `let ... else`, `if let` albo `match`:
 
 ```verum
 type Event is
@@ -103,10 +105,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // wariant krotkowy
-let Event.Keypress { code, modifiers } = ev; // wariant rekordowy
-let Event.Tick = ev;                         // wariant jednostkowy
+let Event.Click(pos) = ev else { return; };  // odrzucalny wariant krotkowy
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+Zwykłe `let` jest poprawne wyłącznie dla nieodrzucalnego typu jednowariantowego.
 
 ## Przypisanie z destrukturyzacją {#destructuring-assignment}
 
@@ -123,11 +131,14 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // przypisanie na pozycjach tablicy
 ```
 
-Przypisanie z destrukturyzacją rekordu:
+Przypisanie z destrukturyzacją rekordu ponownie przypisuje istniejące zmienne
+modyfikowalne nazwane przez wzorzec:
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // aktualizacja pola timeout
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // ponownie przypisuje lokalną zmienną `timeout`
+cfg.timeout = timeout;
 ```
 
 ### Przypisanie złożone z destrukturyzacją {#compound-assignment-with-destructuring}
@@ -148,7 +159,7 @@ Gdy destrukturyzacja może się nie powieść — czyli dla wzorca odrzucalnego 
 użyj `let else`, aby wymusić rozbieżną gałąź awaryjną:
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -178,8 +189,8 @@ jak i w Poziomie 1 AOT.
 Wiele wzorców odrzucalnych można łączyć za pomocą `&&` w `if`/`while`:
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -193,7 +204,7 @@ z nich.
 `while let` działa w ten sam sposób:
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -220,21 +231,26 @@ for (i, item) in items.enumerate() {
 
 ## Destrukturyzacja w parametrach funkcji {#destructuring-in-function-parameters}
 
-Wzorcem parametru może być dowolny wzorzec:
+Wzorcem parametru może być dowolny **nieodrzucalny** wzorzec (krotki,
+rekordy, tablice o stałym rozmiarze):
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// Odrzucone — wariant typu sumarycznego o wielu wariantach jest odrzucalny:
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
 Wzorce na parametrach muszą być **nieodrzucalne** — muszą się zawsze dopasowywać.
-Wzorzec odrzucalny (np. wariant) na pozycji parametru jest błędem kompilacji.
-Gdy potrzebujesz kształtu odrzucalnego, użyj zamiast tego `match` wewnątrz ciała.
+Wzorzec odrzucalny (taki jak wariant typu sumarycznego o wielu wariantach) na
+pozycji parametru jest błędem kompilacji. Gdy potrzebujesz kształtu
+odrzucalnego, użyj zamiast tego `match` wewnątrz ciała.
 
 ## Reszta i ignorowanie {#rest-and-ignore}
 
@@ -269,14 +285,21 @@ zagnieżdżone.
 
 ## Atrybuty na wzorcach {#attributes-on-patterns}
 
-Poszczególne wiązania we wzorcach mogą nosić atrybuty służące jako wskazówki
-optymalizacyjne lub dokumentacja:
+Wzorce parametrów funkcji mogą nosić atrybuty dopuszczalne dla parametrów,
+takie jak `@unused`, `@noescape` lub `@no_alias`:
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+Atrybuty przeznaczone dla funkcji lub typów, takie jak `@must_use` i `@cold`,
+dołącza się do deklaracji funkcji lub typu, a nie do poszczególnych parametrów
+(`W0401`) czy wiązań `let` (instrukcje `let` nie akceptują atrybutów między `let`
+a wzorcem).
 
 ## Gramatyka {#grammar}
 

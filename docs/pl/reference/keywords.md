@@ -4,7 +4,7 @@ title: Słowa kluczowe
 description: "Kompletny trzypoziomowy opis słów kluczowych Verum: zastrzeżonych, niemożliwych do związania oraz kontekstowych."
 locale: "pl"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/pl/docs/reference/keywords"
 ---
 
@@ -195,7 +195,7 @@ całkowicie nieograniczonymi nazwami zmiennych, parametrów i funkcji wszędzie 
 | `ghost` | Prefiks wymazywanej klauzuli kontraktu przeznaczonej wyłącznie dla dowodu w deklaracjach `theorem` i `lemma`. |
 | `some` | Prefiks typu egzystencjalnego (`some I: Iterator<Item = Int>`). |
 | `dyn` | Prefiks dynamicznego typu obiektu protokołu (`dyn Display`). |
-| `universe` | Parametr poziomu uniwersum w typach generycznych (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `universe` | Parametr poziomu uniwersum w typach generycznych (`fn retain_at<universe u>(value: Type(u)) -> Type(u)`). |
 | `Type` | Uniwersum typów (`Type`, `Type(0)`, `Type(u)`) i adnotacja rodzaju (`F: Type -> Type`). |
 | `Prop` | Uniwersum zdań niezależnych od dowodu (`Prop : Type(1)`). |
 | `Level` | Adnotacja rodzaju poziomu uniwersum (`u: Level`). |

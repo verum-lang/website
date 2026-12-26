@@ -4,7 +4,7 @@ title: "Kod bajtowy VBC"
 description: "Dokumentacja Verum: Kod bajtowy VBC."
 locale: "pl"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "de2d03953c8d203d"
+canonicalSha256: "498264f38f3256c3"
 slug: "/pl/docs/architecture/vbc-bytecode"
 ---
 
@@ -188,8 +188,8 @@ typu zero-copy.
 
 ### Zgodność archiwów i widoczność pól {#archive-compatibility-and-field-visibility}
 
-Bieżący format binarny modułu VBC to **`2.148`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 148` w `crates/verum_vbc/src/format.rs`). Zewnętrzny
+Bieżący format binarny modułu VBC to **`2.155`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 155` w `crates/verum_vbc/src/format.rs`). Zewnętrzny
 kontener archiwum `.vbca` ma własną wersję **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` w
 `crates/verum_vbc/src/archive.rs`), która dodaje skompresowane strony
@@ -238,7 +238,7 @@ od dokładnego równania typów `where F = fn(A) -> B`. Wymaganie wywoływalnoś
 sprawdza, czy argument spełnia zadeklarowany kontrakt wywołania; nie zastępuje
 tożsamości tego argumentu samą sygnaturą. VBC zachowuje to rozróżnienie w
 zachowanych deklaracjach funkcji, typów i implementacji (wprowadzone w VBC 2.64
-i kontynuowane w 2.148). Starsze nośniki, które nie mogą ustanowić tego
+i kontynuowane w 2.155). Starsze nośniki, które nie mogą ustanowić tego
 rozróżnienia, są odrzucane; niepowiązane, jednoznaczne deklaracje nie
 wymagają tej nowszej reprezentacji źródłowej.
 

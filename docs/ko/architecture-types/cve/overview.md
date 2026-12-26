@@ -5,7 +5,7 @@ description: "Verum이 타입, 정리, 아키텍처 형상, 증명 등 모든 �
 slug: "/ko/docs/architecture-types/cve"
 locale: "ko"
 canonicalId: "architecture-types/cve/overview"
-canonicalSha256: "17b08082fb368598"
+canonicalSha256: "f0e7b5a4d877ad8f"
 ---
 
 # CVE — 구성적 / 검증 가능 / 실행 가능 {#cve-constructive-verifiable-executable}
@@ -282,7 +282,7 @@ CVE는 특정한 인지 양식 — **분석-분해적(analytic-decompositional)*
 | **`ActionCentric`** | 행위 자체가 산출물입니다(장인 숙련도, 수행 규율). | CVE는 프로토콜 + 측정 가능한 표지를 포착하며, 발화 불가능한 숙련도는 CVE 영역 밖에 놓입니다. |
 | **`TraditionTransmitting`** | 산출물의 정체성이 세대 간 재생산에 있습니다. | CVE는 전승 계보의 발화 가능한 불변량을 포착합니다. |
 
-Verum 측의 `CognitiveSubstrate` 열거형(`core/architecture/types.vr::CognitiveSubstrate`)은
+Verum 측의 `CognitiveSubstrate` 열거형(`core.architecture.types.CognitiveSubstrate`)은
 이 네 가지를 모두 노출합니다. 엄격 모드 `[T]` cog에서 명시적 기질 선언을
 누락하면 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)가
 촉발됩니다. 이는 공허한 보편성 주장과 운용적으로 구별되지 않기 때문입니다.
@@ -365,7 +365,7 @@ CHL은 대표 사례일 뿐, **유일하게** 유효한 정초가 아닙니다. 
 두 가지 체제에서 적용됩니다. 해당 영역에 형식적 정초가 구축되기 전의
 **방법론적 CVE(methodological CVE)**와 구축된 후의
 **정초된 형식적 CVE(anchored-formal CVE)**입니다.
-`FormalAnchoring`(`core/architecture/types.vr::FormalAnchoring`) 선언 없이
+`FormalAnchoring`(`core.architecture.types.FormalAnchoring`) 선언 없이
 비-CHL 기초(`CustomFoundation`) 아래에 놓인 `[T]` 정리(Theorem) cog는
 [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)을
 촉발합니다(엄격 모드에서는 `Error`, 그 외에는 `Warning`;

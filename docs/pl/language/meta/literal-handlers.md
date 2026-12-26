@@ -1,45 +1,67 @@
 ---
 sidebar_position: 8
 title: "Obsługa literałów"
-description: 'Literały ze znacznikiem weryfikowane w czasie kompilacji (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), interpolacja ze znacznikiem (`${expr}`), `@tagged_literal` oraz `@interpolation_handler`.'
+description: 'Literały ze znacznikiem (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), parsery `LiteralRegistry`, interpolacja ze znacznikiem (`${expr}`), `@tagged_literal` oraz `@interpolation_handler`.'
 locale: "pl"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "533381eef2b053bf"
+canonicalSha256: "b7e3db2704d6987b"
 slug: "/pl/docs/language/meta/literal-handlers"
 ---
 
 # Obsługa literałów {#literal-handlers}
 
-Verum waliduje literały dziedzinowe w czasie kompilacji, zamiast pozostawiać
-zapytania SQL, wyrażenia regularne, daty, identyfikatory URI, dokumenty JSON czy
-polecenia powłoki jako niesprawdzane napisy `Text`.
+Architektura obsługi literałów w Verum oddziela literały dziedzinowe —
+zapytania SQL, wyrażenia regularne, daty, identyfikatory URI, dokumenty JSON
+oraz polecenia powłoki — od nietypowanych napisów `Text` za pomocą
+nominalnych typów dziedzinowych oraz parserów czasu kompilacji w
+`LiteralRegistry`.
 
 Gramatyka (`grammar/verum.ebnf`) wspiera:
 
 - **Literały ze znacznikiem** — `tag#"content"` (zwykły napis ze znakami ucieczki)
   oraz `tag#"""content"""` (surowy napis wielowierszowy).
 - **Interpolowane literały ze znacznikiem** — `tag#"prefix ${expr} suffix"` oraz
-  `tag#"""... ${expr} ..."""`, łączące dziedzinowe parsowanie w czasie kompilacji
-  z bezpieczną interpolacją `${expr}`.
+  `tag#"""... ${expr} ..."""`, łączące znaczniki dziedzinowe z interpolacją
+  `${expr}`.
 - **Napisy formatujące i bezpieczne procedury obsługi interpolacji** — wbudowane
   `f"..."` / `fmt"..."` oraz własne procedury zadeklarowane za pomocą
   `@interpolation_handler("name")`.
 
+:::warning{title="Zakres potoku: `MacroExpansionPhase` a domyślne CLI"}
+
+Pełne parsowanie w czasie kompilacji poprzez `LiteralRegistry::parse_literal`
+uruchamia się w fazie `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`) podczas przetwarzania węzłów
+`LiteralKind::Tagged`.
+
+Domyślny potok CLI `CompilationPipeline` (`verum check`, `verum run`,
+`verum build`) **nie** wywołuje obecnie `LiteralRegistry::parse_literal`:
+wykonuje podstawowe sprawdzenia strukturalne w czasie parsowania dla `json#`
+i `sh#` (`verum_fast_parser`), przypisuje nominalne typy znaczników w
+`verum_types` oraz obniża `sh#` bezpośrednio do
+`core.shell.command.ShellCommand.new(...)` z escapowaniem POSIX
+(`Escaper.posix`), bez walidacji zawartości pozostałych znaczników. Pełną
+tabelę typów i zachowanie obniżania w domyślnym CLI opisano w rozdziale
+**[Literały ze znacznikiem](/pl/docs/language/tagged-literals)**.
+
+:::
+
 ## Dlaczego obsługa literałów {#why-literal-handlers}
 
 ```verum
-// Bez literałów ze znacznikiem — zwykły Text, błędy czekają do czasu wykonania:
+// Zwykły Text — brak typu dziedzinowego:
 let raw_sql: Text = "SELECT * FROM users WHERE id = ?";
 let raw_re: Text = """^[a-z]+@[a-z]+\.[a-z]+$""";
 
-// Z literałami ze znacznikiem — parsowane i walidowane w czasie kompilacji:
+// Literały ze znacznikiem — nominalne typy dziedzinowe z parserami LiteralRegistry:
 let q = sql#"SELECT * FROM users WHERE id = ${user_id}";
 let re = rx#"^[a-z]+@[a-z]+\.[a-z]+$";
 let created = d#"2025-01-15T10:30:00Z";
 ```
 
-Błędy składniowe wewnątrz literału ze znacznikiem są raportowane w czasie
-kompilacji z dokładnym zakresem źródłowym literału.
+Gdy `MacroExpansionPhase` wywołuje `LiteralRegistry::parse_literal`, błędy
+składniowe wewnątrz obsługiwanego literału ze znacznikiem są raportowane w
+czasie kompilacji wraz z zakresem źródłowym literału.
 
 ## Literały ze znacznikiem {#tagged-literals}
 
@@ -56,9 +78,10 @@ tagged_interpolation = '${' , expression , '}' ;
 ### Forma wielowierszowa {#multi-line-form}
 
 Potrójne cudzysłowy `"""..."""` tworzą surowe napisy wielowierszowe (bez
-przetwarzania znaków ucieczki z ukośnikiem wstecznym; zapisz `""""` dla
-dosłownego potrójnego cudzysłowu), jednocześnie nadal dopuszczając interpolację
-`${expr}` w interpolowanych literałach ze znacznikiem:
+przetwarzania znaków ucieczki z ukośnikiem wstecznym; osadzone `"` i `""` są
+traktowane dosłownie, a ciąg `N >= 3` kolejnych cudzysłowów zamyka literał
+z `N - 3` końcowymi dosłownymi cudzysłowami), jednocześnie nadal dopuszczając
+interpolację `${expr}` w interpolowanych literałach ze znacznikiem:
 
 ```verum
 let payload = json#"""
@@ -76,26 +99,27 @@ let query = sql#"""
 """;
 ```
 
-### Wbudowane literały ze znacznikiem dostarczane z kompilatorem {#built-in-tagged-literals-shipped-with-the-compiler}
+### Wbudowane literały ze znacznikiem w `LiteralRegistry` {#built-in-tagged-literals-shipped-with-the-compiler}
 
-Kompilator wstępnie rejestruje następujące wbudowane parsery literałów ze
-znacznikiem w `LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`):
+`LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`) wstępnie
+rejestruje następujące wbudowane parsery literałów ze znacznikiem dla
+`MacroExpansionPhase` (`verum_compiler::api::compile_with_config`):
 
-| Znacznik(i) | Sparsowana reprezentacja | Opis |
-|-------------|--------------------------|------|
+| Znacznik(i) | Wariant `ParsedLiteral` | Opis |
+|-------------|-------------------------|------|
 | `d#`, `date#`, `datetime#` | `DateTime` (znacznik czasu Unix) | Data / data i czas ISO 8601 (np. `d#"2025-01-15T10:30:00Z"`) |
 | `duration#`, `dur#` | `Duration` (nanosekundy) | Literał czasu trwania (np. `dur#"500ms"`, `duration#"2h30m"`) |
-| `rx#`, `regex#` | `Regex` | Wyrażenie regularne walidowane w czasie kompilacji |
+| `rx#`, `regex#` | `Regex` | Walidator wyrażeń regularnych |
 | `interval#` | `Interval` | Przedział liczbowy z granicami domkniętymi/otwartymi (np. `interval#"[0, 100)"`) |
 | `mat#`, `matrix#` | `Matrix` | Macierz zmiennoprzecinkowa w porządku wierszowym (np. `mat#"[[1, 2], [3, 4]]"`) |
-| `url#`, `uri#` | `Uri` | URI / URL walidowany zgodnie z RFC 3986 |
-| `email#` | `Email` | Zwalidowany adres e-mail |
-| `uuid#`, `guid#` | `Uuid` | Zwalidowany, znormalizowany UUID |
-| `json#` | `Json` | Wartość JSON walidowana w czasie kompilacji |
-| `xml#` | `Xml` | Dokument XML walidowany w czasie kompilacji |
-| `yaml#`, `yml#` | `Yaml` | Dokument YAML walidowany w czasie kompilacji |
-| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | SQL walidowany w czasie kompilacji ze znacznikiem dialektu, gniazdami parametrów `${expr}` i 64-bitowym odciskiem zapytania |
-| `sh#` | `ShellCmd` | Szablon polecenia powłoki obniżany do `core.shell.exec.sh()` z automatycznym escapowaniem `${expr}` przez `core.shell.escape.Escaper.posix` (`$unsafe{...}` omija escapowanie wewnątrz `unsafe`) |
+| `url#`, `uri#` | `Uri` | Parser URI / URL zgodny z RFC 3986 |
+| `email#` | `Email` | Parser adresów e-mail |
+| `uuid#`, `guid#` | `Uuid` | Znormalizowany parser UUID |
+| `json#` | `Json` | Parser JSON (sprawdzany także strukturalnie w czasie parsowania w domyślnym CLI) |
+| `xml#` | `Xml` | Parser dokumentów XML |
+| `yaml#`, `yml#` | `Yaml` | Parser dokumentów YAML |
+| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Parser SQL ze znacznikiem dialektu, gniazdami parametrów `${expr}` i 64-bitowym odciskiem zapytania |
+| `sh#` | `ShellCmd` | Szablon polecenia powłoki; w generowaniu kodu VBC (`verum_vbc`) obniżany bezpośrednio do `core.shell.command.ShellCommand.new(...)` z automatycznym escapowaniem `${expr}` przez `core.shell.escape.Escaper.posix` (`$unsafe{...}` omija escapowanie) |
 
 Ponadto gramatyka rozpoznaje `contract#"..."` na potrzeby adnotacji kontraktów
 weryfikacji formalnej.
@@ -131,14 +155,22 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Bieżąca dyspozycja dla własnych procedur `@tagged_literal`"}
+:::note{title="Bieżąca dyspozycja dla wbudowanych i własnych procedur `@tagged_literal`"}
 
-Wymienione wyżej wbudowane znaczniki uruchamiają pełne parsery czasu kompilacji
-w `LiteralRegistry`. Zdefiniowane przez użytkownika procedury obsługi
-`@tagged_literal("tag")` są walidowane i rejestrowane w `LiteralRegistry` podczas
-Przebiegu 1, natomiast wywoływanie w czasie kompilacji dowolnych funkcji obsługi
-użytkownika w języku Verum wytwarza obecnie `ParsedLiteral::Custom`, zamiast
-wykonywać ciało użytkownika w trybie inline.
+W `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
+wymienione wyżej wbudowane znaczniki uruchamiają swoje parsery czasu
+kompilacji w `LiteralRegistry` dla węzłów `LiteralKind::Tagged`, natomiast
+zdefiniowane przez użytkownika procedury obsługi `@tagged_literal("tag")` są
+walidowane i rejestrowane podczas Przebiegu 1 i wytwarzają obecnie
+`ParsedLiteral::Custom`, zamiast wykonywać ciało użytkownika w Verum w trybie
+inline.
+
+W domyślnym potoku CLI `CompilationPipeline` (`verum check`, `verum run`,
+`verum build`) `LiteralRegistry::parse_literal` nie jest wywoływane: literały
+ze znacznikiem otrzymują typy nominalne w `verum_types`, podstawowe
+sprawdzenia strukturalne w czasie parsowania uruchamiają się dla `json#` i
+`sh#`, a `sh#` obniża się bezpośrednio do `ShellCommand.new(...)`. Zobacz
+**[Literały ze znacznikiem](/pl/docs/language/tagged-literals)**.
 
 :::
 
@@ -167,10 +199,13 @@ public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStrea
 }
 ```
 
-W zwykłym kodzie dla szablonów SQL oraz powłoki należy obecnie preferować
-wbudowane interpolowane formy ze znacznikiem `sql#"SELECT * FROM users WHERE id = ${id}"`
-oraz `sh#"ls -la ${dir}"`, które wykonują parsowanie czasu kompilacji,
-parametryzację oraz escapowanie POSIX bezpośrednio w kompilatorze.
+W kodzie wykonywalnym na domyślnym potoku CLI forma `sh#"ls -la ${dir}"`
+obniża się bezpośrednio do `ShellCommand.new(...)` z automatycznym
+escapowaniem POSIX dla `${expr}` zarówno na Poziomie 0, jak i na Poziomie 1
+AOT; parsowanie gniazd parametrów dla `sql#"SELECT * FROM users WHERE id = ${id}"`
+działa w `LiteralRegistry` w ramach `MacroExpansionPhase` (poza
+`MacroExpansionPhase` przy wykonywaniu zapytań w czasie wykonania należy
+używać parametryzowanych interfejsów API zapytań w `core.database`).
 
 ## Adnotacje bezpieczeństwa lintera (`@safe` / `@unsafe`) {#linter-safety-annotations-safe-unsafe}
 

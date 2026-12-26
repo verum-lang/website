@@ -6,7 +6,7 @@ status: partial
 status_detail: "constant_time ma częściowe pokrycie w interpreterze i kodzie natywnym w core-tests/security/util/constant_time; zeroize pozostaje niezweryfikowane w core-tests/security/util/zeroize (przy zachowaniu ulotnego memset utrwalonym na poziomie generowania kodu)."
 locale: "pl"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "c99480fe7cb30cf5"
+canonicalSha256: "e0a709fbb5c2b4ad"
 slug: "/pl/docs/stdlib/subtle"
 ---
 
@@ -19,9 +19,9 @@ Zwykły kod jest specyfikowany przez wartość, jaką oblicza. Prymitywy w
 jej obliczania — dlatego naiwne przepisanie przechodzi testy jednostkowe,
 jednocześnie powodując wyciek sekretów na produkcji.
 
-- `core.subtle.constant_time` — równość wycinków bajtów oraz porównanie
-  trójwartościowe skonstruowane za pomocą bezrozgałęzieniowego maskowania
-  bitowego zamiast skracającego `==`.
+- `core.subtle.constant_time` — równość wycinków bajtów, równość napisów
+  UTF-8 `Text` oraz porównanie trójwartościowe wycinków bajtów skonstruowane
+  za pomocą bezrozgałęzieniowego maskowania bitowego zamiast skracającego `==`.
 - `core.subtle.zeroize` — ulotne czyszczenie pamięci (`secure_zero`,
   `secure_zero_text`, `secure_zero_bytes`), które przetrwa eliminację martwych
   zapisów na wszystkich poziomach optymalizacji.
@@ -33,6 +33,7 @@ wybór między CSPRNG (`core.random.secure`) a generatorem odtwarzalnym
 | Potrzeba | Naiwna alternatywa, która zawodzi | Czego użyć zamiast |
 |---|---|---|
 | Porównanie tajnego znacznika lub klucza z niezaufanymi bajtami | `==` (przerywa na pierwszym różnym bajcie) | [`constant_time_eq`](#constant-time-equality) |
+| Porównanie tajnych napisów UTF-8 (skrótów szesnastkowych, tokenów nośnikowych, MAC w base64) | `==` na `Text` (skraca na pierwszym różnym bajcie) | [`constant_time_eq_text`](#constant-time-equality) |
 | Porównanie dużych liczb całkowitych lub tajnych tablic bajtów o stałej długości | Pętla leksykograficzna `<` / `==` | [`constant_time_compare`](#constant-time-equality) |
 | Wymazanie tajnych bajtów lub `Text` przed porzuceniem | Zwykłe przypisanie lub nieulotne `memset` (usuwane przez DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
@@ -56,6 +57,10 @@ odczytów pamięci indeksowanych sekretami na poziomie kodu źródłowego Verum:
   iteruje po każdym bajcie, akumulując
   `diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32))`
   i testuje `diff == 0` jednokrotnie po zakończeniu pętli.
+- `constant_time_eq_text(a, b)` deleguje bezpośrednio do
+  `constant_time_eq(a.as_bytes(), b.as_bytes())` na leżących u podstaw
+  wycinkach bajtów UTF-8, dzięki czemu porównania tajnych napisów współdzielą
+  ten sam bezrozgałęzieniowy akumulator.
 - `constant_time_compare(a, b)` iteruje po każdym bajcie wycinków o równej
   długości i używa bezrozgałęzieniowej maski zerowej
   `let nonzero_mask = (diff | (0 - diff)) >> 63; let zero_mask = !nonzero_mask; diff = diff | (d & zero_mask);`
@@ -68,11 +73,15 @@ odczytów pamięci indeksowanych sekretami na poziomie kodu źródłowego Verum:
 ```verum
 mount core.subtle.constant_time.{
     constant_time_eq,
+    constant_time_eq_text,
     constant_time_compare,
 };
 
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
+
+@verify(constant_time)
+public fn constant_time_eq_text(a: &Text, b: &Text) -> Bool;
 
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
@@ -81,26 +90,30 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | Funkcja | Zwraca | Zachowanie przy nierównych długościach |
 |---|---|---|
 | `constant_time_eq(a: &[Byte], b: &[Byte])` | `Bool` | Natychmiast zwraca `false`; długość jest traktowana jako jawna |
+| `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Natychmiast zwraca `false`; długość w bajtach UTF-8 jest traktowana jako jawna |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Natychmiast porównuje długości (`-1`, jeśli `a.len() < b.len()`, `1` w przeciwnym razie) |
 
 :::warning{title="Bieżąca granica generowania kodu dla `@verify(constant_time)`"}
-Obie funkcje posiadają w kodzie źródłowym adnotację `@verify(constant_time)`
-dokumentującą intencję oraz wykorzystują napisane w czystym Verum algorytmy
-masek bitowych unikające rozgałęzień zależnych od sekretów na poziomie źródła.
-**Automatyczna weryfikacja kompilatora/generatora kodu dla stałoczasowego
-obniżania maszynowego nie jest jeszcze wymuszana**: przebiegi optymalizacyjne
-LLVM nie są obecnie bramkowane ani automatycznie audytowane przez
-`@verify(constant_time)` w celu udowodnienia, że żadna instrukcja docelowa
-nie wprowadza rozgałęzienia zależnego od sekretu. Tam, gdzie krytyczne są
-gwarancje czasowe na poziomie sprzętu, sprawdź wygenerowany asembler docelowy
-dla swojej platformy i poziomu optymalizacji.
+Wszystkie trzy funkcje posiadają w kodzie źródłowym adnotację
+`@verify(constant_time)` dokumentującą intencję oraz wykorzystują napisane
+w czystym Verum algorytmy masek bitowych unikające rozgałęzień zależnych od
+sekretów na poziomie źródła. **Automatyczna weryfikacja kompilatora/generatora
+kodu dla stałoczasowego obniżania maszynowego nie jest jeszcze wymuszana**:
+przebiegi optymalizacyjne LLVM nie są obecnie bramkowane ani automatycznie
+audytowane przez `@verify(constant_time)` w celu udowodnienia, że żadna
+instrukcja docelowa nie wprowadza rozgałęzienia zależnego od sekretu. Tam,
+gdzie krytyczne są gwarancje czasowe na poziomie sprzętu, sprawdź wygenerowany
+asembler docelowy dla swojej platformy i poziomu optymalizacji.
 :::
 
 ### Kiedy używać {#when-to-use}
 
-Zawsze używaj `constant_time_eq` zamiast `==` przy porównywaniu:
+Zawsze używaj `constant_time_eq` (dla wycinków bajtów) lub
+`constant_time_eq_text` (dla wartości `Text` UTF-8) zamiast `==` przy
+porównywaniu:
 
-- Znaczników uwierzytelniania HMAC, Poly1305 lub BLAKE3 z kluczem.
+- Znaczników uwierzytelniania HMAC, Poly1305 lub BLAKE3 z kluczem (surowe
+  bajty, szesnastkowo lub base64).
 - Skrótów haseł, tokenów nośnikowych (bearer), kluczy API oraz identyfikatorów sesji.
 - Odcisków certyfikatów i bajtowych składowych podpisu.
 
@@ -111,11 +124,15 @@ wspólnej stałej długości.
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
-mount core.subtle.constant_time.{constant_time_eq};
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
 
 fn verify_tag(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
     constant_time_eq(&expected, tag)
+}
+
+fn verify_bearer_token(expected: &Text, provided: &Text) -> Bool {
+    constant_time_eq_text(expected, provided)
 }
 ```
 
@@ -190,7 +207,7 @@ fn use_ephemeral_secret() {
 | Plik | Rola |
 |---|---|
 | `core/subtle/mod.vr` | Moduł parasolowy eksportujący `constant_time` oraz `zeroize` |
-| `core/subtle/constant_time.vr` | `constant_time_eq` i `constant_time_compare` |
+| `core/subtle/constant_time.vr` | `constant_time_eq`, `constant_time_eq_text` i `constant_time_compare` |
 | `core/subtle/zeroize.vr` | `secure_zero`, `secure_zero_text` oraz `secure_zero_bytes` |
 
 ## Zobacz też {#see-also}

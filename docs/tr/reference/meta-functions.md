@@ -4,7 +4,7 @@ title: Meta İşlevler
 description: "`@` önekli derleme zamanı işlevlerinin ve ifade konumundaki derleyici ilkel öğelerinin eksiksiz kayıt defteri."
 locale: "tr"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "56ea6db9093a4dc1"
+canonicalSha256: "6b0aa8b669945964"
 slug: "/tr/docs/reference/meta-functions"
 ---
 
@@ -127,9 +127,11 @@ Kayıtlı altı aralık işlemi, denetlenmiş `Interval` işlenenleriyle kübik 
 `@builtin_glue_empty(@builtin_i0, family, evidence, base)` çağrısı,
 `Glue<A>(@builtin_i0, family, evidence)` değerini oluşturur. İlkel uç noktayı
 doğrudan geçirin. `i0` adlı bir değişken yüzün boş olduğunu kanıtlayamaz.
-Derleyici `family: pure fn(I) -> Type`,
-`evidence: fn(i: I) -> Equiv<family(i), A>` ve `base: A` koşullarını denetler.
-Bu yüz üzerinde duvar olmadığından hiçbir denklik eşlemesi çalışmaz.
+Derleyici `family: pure fn(Interval) -> Type`,
+`evidence: fn(i: Interval) -> Equiv<family(i), A>` (`core.math.hott.I` bu
+bağlamda `Interval` için standart kütüphane takma adıdır) ve `base: A`
+koşullarını denetler. Bu yüz üzerinde duvar olmadığından hiçbir denklik
+eşlemesi çalışmaz.
 
 Yinelenen projeksiyonlar aynı tabanı döndürebilir. Sahipliği korumak için
 `@builtin_glue_empty`, afin bir tabanı veya münhasır (exclusive) bir ödünç
@@ -461,7 +463,7 @@ içinde **konumsal bir argüman** olarak geçirir (`@type_name(T)`,
   `T.alignment` ve `T.id` tür özellikleri almıştır.
 
 ```verum
-// Bir meta fn içindeki amaçlanan yansıma biçimi (bugün TypeInfo yöntemlerini kullanın):
+// Bir meta fn içindeki amaçlanan yansıma biçimi (TypeInfo yöntemlerini kullanarak):
 meta fn describe<T>() using [TypeInfo] {
     for field in TypeInfo.fields_of<T>() {
         print(f"  {field.name}: {field.type_name}");
@@ -514,9 +516,10 @@ Tüm yollar proje köküne ve yapılandırılmış varlık dizinlerine göre
 ### Sürüm damgalama yerleşikleri (`ProjectInfo`) {#version-stamping-builtins-projectinfo}
 
 Ardışık düzen, proje meta verilerini (`Verum.toml` sürümü, git revizyonu ve
-derleme zaman damgası) yeniden üretilebilir derlemeler için belirlenimci
-yedeklerle doldurur (`--no-version-stamp` git revizyonu için `""` ve derleme
-zamanı için `0` üretir):
+derleme zaman damgası) meta bağlamına doldurur. Git revizyonu veya sistem
+saati yakalama kullanılamadığında (veya meta bağlamında doldurulmadığında),
+`project_git_revision()` yedeği `""` ve `project_build_time_ms()` yedeği
+`0` olur:
 
 | Yerleşik | İmza | Yedek değer | `@`-ifade durumu |
 |----------|------|-------------|-----------------|
@@ -526,9 +529,10 @@ zamanı için `0` üretir):
 
 ## Eksiksiz kayıt defteri özeti {#complete-registry-summary-all-66-rows-builtin}
 
-Aşağıdaki her girdi `crates/verum_ast/src/meta_fn.rs::REGISTRY` ile birebir
-eşleşir. **Uygulanmadı** olarak işaretlenen satırlar çağrı zamanında
-`E0442` ile reddedilir.
+Aşağıdaki 68 kayıtlı girdinin tamamı
+`crates/verum_ast/src/meta_fn.rs::REGISTRY` ile birebir eşleşir (artı açık
+`@builtin_*` ad alanı). **Uygulanmadı** olarak işaretlenen satırlar çağrı
+zamanında `E0442` ile reddedilir.
 
 | Meta işlev | Argüman sayısı | Argüman türleri | Dilbilgisi listesi | Dönüş | Durum |
 |------------|----------------|-----------------|--------------------|-------|-------|

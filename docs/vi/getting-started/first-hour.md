@@ -1,10 +1,10 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: Giờ đầu tiên với Verum
 description: Mở một không gian làm việc Studio, chạy chương trình và tập lệnh, đồng thời kiểm chứng hợp đồng hàm bị chặn.
 locale: "vi"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1186caea19151155"
+canonicalSha256: "9c039ec0d42d5b4d"
 slug: "/vi/docs/getting-started/first-hour"
 ---
 
@@ -41,7 +41,7 @@ fn main() {
 }
 ```
 
-Chọn **Check module**, sau đó chọn **Run**. Chương trình in ra `49`. Khi tiêu điểm đang ở trình soạn thảo, tổ hợp phím Command/Ctrl + Shift + Enter sẽ kiểm tra mô-đun và Command/Ctrl + Enter sẽ chạy mô-đun đó. Cả hai thao tác đều sử dụng bộ đệm trình soạn thảo đã gửi, vì vậy một chỉnh sửa chưa lưu vẫn có thể cho kết quả riêng. Command/Ctrl + S lưu mã nguồn xuống đĩa.
+Chọn **Check source** (nút **Check**), sau đó chọn **Run source** (**Run**). Chương trình in ra `49`. Khi tiêu điểm đang ở trình soạn thảo, tổ hợp phím Command/Ctrl + Shift + Enter sẽ chạy **Check source** và Command/Ctrl + Enter sẽ chạy **Run source**. Cả hai thao tác đều sử dụng bộ đệm trình soạn thảo đã gửi, vì vậy một chỉnh sửa chưa lưu vẫn có thể cho kết quả riêng. Command/Ctrl + S lưu mã nguồn xuống đĩa.
 
 Các lệnh terminal tương đương sử dụng tệp đã lưu:
 
@@ -62,7 +62,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-Chọn **Run** để in ra `42`. Dòng shebang chọn chế độ phân tích tập lệnh, cho phép viết các câu lệnh cấp cao nhất mà không cần `fn main()`. Chính tập lệnh đã lưu đó cũng có thể chạy trực tiếp:
+Chọn **Run source** (**Run**) để in ra `42`. Dòng shebang chọn chế độ phân tích tập lệnh, cho phép viết các câu lệnh cấp cao nhất mà không cần `fn main()`. Chính tập lệnh đã lưu đó cũng có thể chạy trực tiếp:
 
 ```bash
 verum experiment.vr
@@ -94,7 +94,9 @@ Tiền điều kiện giới hạn đầu vào được chấp nhận từ `0` �
 verum verify increment.vr --function increment --timeout 15
 ```
 
-Báo cáo phải chứa **1 proved, 0 failed, 0 timeout, 0 skipped**. Đây là kết quả từ bộ máy kiểm chứng hình thức cho hàm đã chọn và hợp đồng đã khai báo của nó dưới mô hình của trình kiểm chứng. Đây không phải là chứng minh cho toàn bộ ứng dụng, trình biên dịch hay mọi hành vi khi chạy. Trạng thái quá thời gian chờ (timeout) hoặc nghĩa vụ bị bỏ qua (skipped) không phải là một chứng minh thành công.
+Dòng tóm tắt báo cáo riêng từng nhóm kết quả — đối với tệp này:
+`Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`
+(trong đó `1 without obligations` là `main`). Hãy kiểm tra để chắc chắn `proved` là `1` và `failed`, `timeout` cùng `skipped` đều là `0`. Đây là kết quả từ bộ máy kiểm chứng hình thức cho hàm đã chọn và hợp đồng đã khai báo của nó dưới mô hình của trình kiểm chứng. Đây không phải là chứng minh cho toàn bộ ứng dụng, trình biên dịch hay mọi hành vi khi chạy. Trạng thái quá thời gian chờ (timeout) hoặc nghĩa vụ bị bỏ qua (skipped) không phải là một chứng minh thành công.
 
 Thay `value + 1` bằng `value - 1` và chạy lại chính lệnh kiểm chứng đó. Hậu điều kiện sẽ thất bại; báo cáo cung cấp một phản ví dụ và lệnh thoát với mã lỗi không thành công. Khôi phục cài đặt ban đầu trước khi tiếp tục.
 

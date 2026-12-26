@@ -4,7 +4,7 @@ title: 語言比較
 description: "Verum 與 Rust、OCaml、Swift、Idris、Dafny 及 F* 的定位比較。"
 locale: "zh-tw"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "8db70bf71c9a68d7"
+canonicalSha256: "7b94c885ccd33bf0"
 slug: "/zh-tw/docs/foundations/comparisons"
 ---
 
@@ -21,13 +21,13 @@ slug: "/zh-tw/docs/foundations/comparisons"
 | SMT 驅動                             | 有（路由器派送）  | 透過 kani     | 無                | 無              | LH（外部工具）| 無          | 有           | 有          |
 | 所有權 / 借用                        | 三層參考 + CBGR   | 借用檢查器    | ARC               | 無              | 無           | 線性選項     | GC           | F\*→C       |
 | 簽章中的生命週期                     | 無                | 有            | 無                | 無              | 無           | 無           | 無           | 無          |
-| 簽章中可見的效應                     | 上下文 + throws   | 無\*          | throws            | effects（OCaml 5）| IO / effect 型別 | effects | 規格         | effects     |
+| 簽章中的副作用／相依性               | 上下文（`using`）+ `throws` + 推斷的計算屬性（無代數效應） | 無\* | throws | effects（OCaml 5） | IO / effect 型別 | effects | 規格 | effects |
 | 一等非同步                           | 有                | 有            | 有                | 有（OCaml 5）   | IO           | 無           | 無           | 無          |
 | 結構化並行（nursery）                | 內建              | tokio crate   | task groups       | lwt / eio       | stm          | 無           | 無           | 無          |
 | 基於權能的衰減                       | 內建              | 無            | 無                | 無              | 無           | 無           | 無           | 無          |
 | 語意誠實的標準程式庫名稱             | 有                | `Vec` 等      | `Array` 等        | `list` / `array`| `[]`         | `List`       | `seq` 等     | `list`      |
-| 保留關鍵字                           | 3                 | 52            | 70+               | 42              | ~50          | ~40          | ~50          | ~40         |
-| 標籤字面值（`sql#`、`rx#`）          | 內建 40+ 種       | 無            | 無                | 無              | TH           | 無           | 無           | 無          |
+| 保留關鍵字                           | 3 個核心（繫結位置有 54 個不可繫結）‡ | 52 | 70+ | 42 | ~50 | ~40 | ~50 | ~40 |
+| 標籤字面值（`sql#`、`rx#`）          | 內建 40+ 種§      | 無            | 無                | 無              | TH           | 無           | 無           | 無          |
 | 預設安全性的零成本選項               | Tier 1 自動化     | debug_assert  | ARC 消除          | —               | —            | 線性選項     | —            | —           |
 | 透過 LLVM 產生原生二進位檔           | 有                | 有            | 有                | 有（flambda）   | GHC→LLVM     | LLVM 後端    | —            | 擷取→C      |
 | 證明憑證                             | 有（cert 策略）   | 無            | 無                | 無              | LH（外部工具）| 有          | 無           | 有          |
@@ -36,6 +36,10 @@ slug: "/zh-tw/docs/foundations/comparisons"
 \* Rust 透過 `async fn` 標示非同步、透過 `const fn` 標示純度，但沒有涵蓋 IO、狀態等的一等 *effect* 標註。
 
 † Verum 較廣義的 `CoreTerm` 可表示立方／路徑操作。極簡的 `.vproof` 演算僅支援 Π/Σ 及其等式型別片段，並不檢查任意的立方推導。原始碼細化、證明匯出與執行覆蓋範圍必須分開評估。請參閱[可信核心邊界參考](../architecture/trusted-kernel.md)。
+
+‡ 僅有 3 個關鍵字（`let`、`fn`、`is`）在所有地方皆為核心保留字，但剖析器會在變數繫結位置拒絕 54 個關鍵字詞符。請參閱[關鍵字參考](/zh-tw/docs/reference/keywords)。
+
+§ 編譯器可詞法分析對應至 48 個目標型別的 71 種標籤拼法，其中目前有 16 個在 `core/` 中有宣告；請見 [Verum vs Rust](#verum-vs-rust) 底下的警告。
 
 ---
 
@@ -47,11 +51,11 @@ slug: "/zh-tw/docs/foundations/comparisons"
 
 **精化型別是一等公民。** `Int { self > 0 }` 本身就是一個型別，而不是在執行期檢查的新型別（newtype）。Rust 中最接近的做法是 `typed-builder`、執行期的 `assert!`，或外部工具如 [`kani`](https://model-checking.github.io/kani/) 與 [`creusot`](https://github.com/creusot-rs/creusot)。
 
-**相依型別。** `type Vec is n: Int, data: [Int; n];` 表達「長度為 `n`，酬載正好包含 `n` 個 `Int`」——編譯器能證明索引存取是安全的。Rust 雖有 const generics，但限制頗多（不支援相依回傳型別，也無法與精化型別互動）。
+**相依型別。** `type SizedVec is n: Int, data: [Int; n];` 表達「長度為 `n`，酬載正好包含 `n` 個 `Int`」——編譯器能證明索引存取是安全的。Rust 雖有 const generics，但限制頗多（不支援相依回傳型別，也無法與精化型別互動）。
 
 **將 SMT 支援的驗證作為編譯階段。** Verum 將 SMT 後端整合為一等編譯階段；`@verify(formal)` 屬於語言文法本身，而非外部工具的掛鉤。（實作上會透過權能路由器將驗證義務派送至各求解器配接器。）在 Rust 中，基於 SMT 的驗證存在於需要重新剖析原始碼的外部工具中。
 
-**三層參考。** Verum 提供 `&T`（受管理、由 CBGR（基於權能與世代的參考）檢查，**實測為 1.2–1.7 ns**）、`&checked T`（由編譯器證明安全，0 ns）、`&unsafe T`（由程式設計師證明安全，0 ns）。Rust 則有 `&T`（借用檢查器驗證，0 ns）與 `unsafe`（程式設計師證明）。Rust 的單一層級在原始碼層面限制較多——CBGR 允許許多 Rust 借用檢查器會拒絕的模式。另一方面，Rust 的單一層級也較單純。
+**三層參考。** Verum 提供 `&T`（受管理、由 CBGR（基於權能與世代的參考）檢查，**`< 15 ns` 設計預算**）、`&checked T`（由編譯器證明安全，0 ns）、`&unsafe T`（由程式設計師證明安全，0 ns）。Rust 則有 `&T`（借用檢查器驗證，0 ns）與 `unsafe`（程式設計師證明）。Rust 的單一層級在原始碼層面限制較多——CBGR 允許許多 Rust 借用檢查器會拒絕的模式。另一方面，Rust 的單一層級也較單純。
 
 **簽章中沒有生命週期標註。** CBGR 的世代計數器吸收了大部分原本需要由生命週期編碼的資訊。`fn head<T>(xs: &List<T>) -> &T`——不需要 `'a`。這簡化了函式簽章，也讓高階泛型程式碼更容易撰寫。代價則是（Tier 0 的）CBGR 執行期檢查。
 
@@ -67,7 +71,7 @@ slug: "/zh-tw/docs/foundations/comparisons"
 
 :::warning{title="大多數標籤字面值目前尚未產生可用值"}
 
-編譯器能辨識 71 種標籤拼法並對應至 48 個不同的型別，其中**有 16 個型別存在於 `core/` 中，另外 32 個並不存在**。`d#"2026-04-17"` 的型別為 `DateTime`，但 `core/time/` 並未宣告它，因此無法在其上呼叫任何方法；`sql#"..."` 的型別為 `SqlQuery`，同樣尚未宣告。即使是那 16 個已存在的型別，字面值在執行期儲存的仍是純字串，因此方法呼叫會直接派送至 `Text`——這在 [cookbook/regex](/zh-tw/docs/cookbook/regex) 上已有實測結果。
+編譯器能辨識 71 種標籤拼法並對應至 48 個不同的型別，其中**有 16 個型別存在於 `core/` 中，另外 32 個並不存在**。`d#"2026-04-17"` 的型別為 `DateTime`，但 `core/time/` 並未宣告它，因此無法在其上呼叫任何方法；`sql#"..."` 的型別為 `SqlQuery`，同樣尚未宣告。即使是那 16 個已存在的型別，字面值在執行期儲存的仍是純字串，因此方法呼叫會直接派送至 `Text`——這在 [cookbook/regex](/zh-tw/docs/cookbook/regex) 上已有明確記錄的後果。
 
 本段提及的五種形式中有三種屬於該情況。你可以用同樣的方式檢查任何一種形式——這幾行指令就是完整的測試：
 
@@ -99,7 +103,7 @@ grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
 - **型別抽象與相依性。** Swift 的 `some P` 在保留具體型別身分的同時將其隱藏；`any P` 則是一個底層型別可變動的生存型容器（existential container）。兩者都不應與 Verum 的值索引 Π/Σ 建構子混為一談。它們屬於不同的機制，而非能力強弱的階級關係。請參閱 [Swift 的不透明與裝箱協定型別](https://docs.swift.org/latest/documentation/the-swift-programming-language/opaquetypes/)。
 - **SMT 驗證。** Swift 沒有 SMT 驗證。
 - **語意誠實的標準程式庫。** Swift 的 `Array`、`String`、`Dictionary` 較偏向操作性誠實。
-- **3 個保留關鍵字。** Swift 有超過 70 個；Verum 只有 3 個。
+- **3 個核心保留關鍵字。** Swift 有超過 70 個；Verum 保留 3 個核心關鍵字（`let`、`fn`、`is`），但在變數繫結位置有 54 個關鍵字詞符不可繫結（見[關鍵字參考](/zh-tw/docs/reference/keywords)）。
 
 ### 何時適合選擇 Swift {#when-swift-is-the-right-call}
 
@@ -117,7 +121,7 @@ grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
 - **所有權與參考。** OCaml 採用統一的 GC；Verum 則使用三層參考，且沒有 GC。
 - **精化型別。** OCaml 沒有精化型別。
 - **相依型別。** OCaml 有 GADT，但沒有 Σ/Π／路徑型別。
-- **效應。** OCaml 5 具備帶有可恢復處理器（resumable handlers）與基於纖程的堆疊切換之代數效應（algebraic effects）。Verum 則採用**基於權能的上下文**（`using [...]`）搭配顯式 `throws`——這是刻意設計得更輕量的替代方案。上下文是在工作區域儲存（task-local storage）上的 vtable 派送（約 5–30 ns）；它不支援 `resume`，但也不必在每次呼叫時付出效應操作的成本。此權衡的詳細說明請見[語言 → 上下文系統 → 上下文*不是*什麼](/zh-tw/docs/language/context-system#what-contexts-are-not-a-deliberate-alternative-to-algebraic-effects)。
+- **代數效應 vs 上下文。** OCaml 5 具備帶有可恢復處理器（resumable handlers）與基於纖程的堆疊切換之代數效應（algebraic effects）。Verum 則採用**基於權能的上下文**（`using [...]`）搭配顯式 `throws`——這是刻意設計得更輕量的替代方案。上下文是在工作區域儲存（task-local storage）上的 vtable 派送（約 5–30 ns）；它不支援 `resume`，但也不必在每次呼叫時付出效應操作的成本。此權衡的詳細說明請見[語言 → 上下文系統 → 上下文*不是*什麼](/zh-tw/docs/language/context-system#what-contexts-are-not-a-deliberate-alternative-to-algebraic-effects)。
 - **並行處理。** Verum 原生提供結構化並行（`nursery`）與 `select`；OCaml 則依賴 `eio` / `lwt` 等程式庫。
 - **證明 DSL。** OCaml 沒有內建證明 DSL；Verum 則整合了定理與策略（tactics）。
 
@@ -229,7 +233,7 @@ Verum 的目標是在單一語言平台內，將系統程式設計、記憶體�
 - **驗證。** Verum 將 SMT 驗證作為編譯階段；Zig 則依賴執行期測試與 `unreachable`。
 - **所有權。** Zig 沒有所有權模型；程式設計師需顯式管理配置器（allocator）。Verum 則具備 CBGR + 三層參考。
 - **非同步。** Zig 在 0.11 版移除了 async；Verum 的 async 以結構化並行為優先。
-- **保留關鍵字。** Verum 有 3 個，Zig 約 40 個。
+- **保留關鍵字。** Verum 保留 3 個核心關鍵字（繫結位置有 54 個不可繫結；見[關鍵字參考](/zh-tw/docs/reference/keywords)），Zig 約 40 個。
 
 ### 何時適合選擇 Zig {#when-zig-is-the-right-call}
 
@@ -267,7 +271,7 @@ Verum 並非直接與這些語言競爭。這些語言鎖定的是不同的優�
 
 ## 延伸閱讀 {#see-also}
 
-- **[工程原則](/zh-tw/docs/foundations/principles)** — Verum 對自身施加的原則約束。
+- **[工程原則](/zh-tw/docs/foundations/principles)** — Verum 所強制執行的十項工程原則。
 - **[語意誠實](/zh-tw/docs/foundations/semantic-honesty)** — 塑造標準程式庫的命名哲學。
 - **[漸進式驗證](/zh-tw/docs/foundations/gradual-verification)** — 讓 Verum 有別於 Rust 與 Coq 的十三種策略階梯。
 - **[從 Rust / TypeScript / Go 遷移](/zh-tw/docs/migrating/from-rust)** — 具體的轉換指南。

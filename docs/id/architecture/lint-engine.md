@@ -4,7 +4,7 @@ title: "Mesin lint"
 description: "Bagaimana verum lint menggabungkan mesin pemindaian teks yang toleran terhadap penguraian dan mesin pass AST verum_fast_parser dengan aturan kustom deklaratif serta singgahan digest per berkas."
 locale: "id"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "a18279a2a3e2b747"
+canonicalSha256: "21d6871e8d56f0dd"
 slug: "/id/docs/architecture/lint-engine"
 ---
 
@@ -213,29 +213,19 @@ untuk direktori singgahan kompilasi dan verifikasi yang terpisah.
 
 ## Kontrak performa {#performance-contract}
 
-Linter memiliki tiga model biaya yang berbeda, masing-masing dikunci oleh
-pengujian agar regresi di masa depan mematahkan CI alih-alih lolos dari
-tinjauan:
+Linter dirancang di sekitar anggaran latensi yang dapat diprediksi baik untuk
+eksekusi satu berkas yang interaktif maupun pemindaian repositori paralel:
 
-| Skenario | Target | Tempat diverifikasi |
-|----------|--------|---------------------|
-| Satu berkas ~1 KLOC, semua aturan aktif | < 5 ms | tolok ukur criterion `lint_single_file` |
-| Pemindaian dingin 100 berkas, 8 thread | < 500 ms | tolok ukur criterion `lint_repo_parallel` + uji integrasi membatasi wall clock pada 2 d |
-| Pemindaian singgahan hangat 100 berkas, 8 thread | < 50 ms | tolok ukur criterion `lint_cache_hit` + uji integrasi membatasi wall clock pada 1 d |
-| Pelari paralel vs sekuensial pada 200 berkas | dalam ±50 % | `lint_perf_contract::parallel_speedup_is_at_least_1_5x` (batas bawah regresi katastropik) |
+| Skenario | Target | Profil biaya |
+|----------|--------|--------------|
+| Satu berkas (~1.000 baris, setiap aturan aktif) | `< 5 ms` | Satu pembacaan sumber, satu lintasan atas baris, dan satu penelusuran AST bersama di seluruh pass terdaftar |
+| Pemindaian repositori dingin 100 berkas (8 thread) | `< 500 ms` | Pekerjaan per berkas didistribusikan ke thread pekerja tanpa keadaan AST dapat-diubah yang dibagikan |
+| Pemindaian repositori singgahan hangat 100 berkas (8 thread) | `< 50 ms` | Dilayani dari `target/lint-cache/` setelah pemeriksaan konfigurasi dan digest sumber |
+| Penskalaan paralel multi-berkas (200 berkas) | `>= 1.5x` percepatan dibanding sekuensial | Penskalaan linear terhadap jumlah berkas, menjaga agar tidak terjadi pemindaian kuadratik yang tidak disengaja |
 
-Jalankan tolok ukur dengan:
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-Uji integrasi berjalan sebagai bagian dari `cargo test -p verum_cli` dan
-memiliki batas wall-clock yang sengaja dibuat ~3× target criterion agar tidak
-mudah gagal (*flaky*) pada pelari yang lambat sambil tetap menangkap kasus
-ketika seseorang memasukkan kembali perilaku O(n²).
+CI terus melakukan uji regresi terhadap anggaran ini di seluruh beban kerja
+satu berkas dan multi-berkas sehingga regresi `O(n²)` yang tidak disengaja
+gagal sebelum rilis.
 
 ## Lihat juga {#see-also}
 

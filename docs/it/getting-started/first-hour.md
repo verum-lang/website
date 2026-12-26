@@ -1,10 +1,10 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: La tua prima ora
 description: Apri un workspace Studio, esegui un programma e uno script e verifica un contratto di funzione limitato.
 locale: "it"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1186caea19151155"
+canonicalSha256: "9c039ec0d42d5b4d"
 slug: "/it/docs/getting-started/first-hour"
 ---
 
@@ -50,11 +50,12 @@ fn main() {
 }
 ```
 
-Scegli **Check module**, poi **Run**. Il programma stampa `49`. Con l'editor
-attivo, Command/Ctrl + Shift + Enter controlla il modulo e Command/Ctrl + Enter
-lo esegue. Entrambe le azioni utilizzano il buffer dell'editor inviato, quindi una
-modifica non salvata può avere un proprio risultato. Command/Ctrl + S salva il
-sorgente su disco.
+Scegli **Check source** (il pulsante **Check**), poi **Run source** (**Run**).
+Il programma stampa `49`. Con l'editor attivo, Command/Ctrl + Shift + Enter
+esegue **Check source** e Command/Ctrl + Enter esegue **Run source**. Entrambe
+le azioni utilizzano il buffer dell'editor inviato, quindi una modifica non
+salvata può avere un proprio risultato. Command/Ctrl + S salva il sorgente su
+disco.
 
 I comandi equivalenti da terminale usano il file salvato:
 
@@ -79,7 +80,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-Scegli **Run** per stampare `42`. La shebang seleziona l'analisi in modalità script,
+Scegli **Run source** (**Run**) per stampare `42`. La shebang seleziona l'analisi in modalità script,
 consentendo istruzioni di livello superiore senza `fn main()`. Lo stesso script
 salvato può essere eseguito direttamente:
 
@@ -118,11 +119,15 @@ funzione:
 verum verify increment.vr --function increment --timeout 15
 ```
 
-Il report dovrebbe contenere **1 proved, 0 failed, 0 timeout, 0 skipped**. Questo
-è un risultato del motore di verifica formale per la funzione selezionata e il
-relativo contratto dichiarato secondo il modello del verificatore. Non è una prova
-dell'intera applicazione, del compilatore o di tutto il comportamento a runtime.
-Un timeout o un obbligo saltato non costituisce una prova riuscita.
+La riga di riepilogo segnala separatamente ciascuna categoria di esito — per
+questo file:
+`Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`
+(dove `1 without obligations` è `main`). Verifica che `proved` sia `1` e che
+`failed`, `timeout` e `skipped` siano tutti `0`. Questo è un risultato del motore
+di verifica formale per la funzione selezionata e il relativo contratto
+dichiarato secondo il modello del verificatore. Non è una prova dell'intera
+applicazione, del compilatore o di tutto il comportamento a runtime. Un timeout
+o un obbligo saltato non costituisce una prova riuscita.
 
 Sostituisci `value + 1` con `value - 1` ed esegui lo stesso comando di verifica.
 La postcondizione fallisce; il report fornisce un controesempio e il comando

@@ -5,7 +5,7 @@ description: "邊界、生命週期與權能本體論反模式 (AP-011..AP-026) 
 slug: "/zh-tw/docs/architecture-types/anti-patterns/articulation"
 locale: "zh-tw"
 canonicalId: "architecture-types/anti-patterns/articulation"
-canonicalSha256: "82fb9658ea960b6e"
+canonicalSha256: "1ddb5d6f5c568d50"
 ---
 
 # 邊界 / 生命週期 / 權能本體論 + CVE 表達衛生 (AP-011..AP-026 + AP-033..AP-040) {#boundary-lifecycle-capability-ontology-cve-articulation-hygiene-ap-011-ap-026-ap-033-ap-040}
@@ -347,21 +347,31 @@ CHL 域為 `{ZfcTwoInacc, Cic, Mltt, Hott, Cubical, Eff}`；`CustomFoundation(na
 
 **重要性。** 依據 [cve-architecture 規格 §4.5](../cve/overview.md#anchoring-disclosure)，將 CVE 法則延伸至 Curry-Howard-Lawvere 錨定之外的領域（自動機理論、控制理論、分散式協定、函式系統、制度設計）時，需要明確宣告，以免該產物暗中繼承它並未滿足的 CHL 語意。
 
-**補救方法。** 在 `@arch_module(declarations: ...)` 中加入 `anchoring`：
+**補救方法。** 每當 `Lifecycle.Theorem(...)` cog 在非 CHL 自訂基礎下運作時，請在 `ShapeDeclarations` 中提供 `anchoring`。由於 `verum_kernel::arch_parse::parse_foundation` 目前在 `@arch_module(foundation: ...)` 中僅接受六種標準 CHL 裸變體（`ZfcTwoInacc`、`Hott`、`Cubical`、`Cic`、`Mltt`、`Eff`），並會以 `ArchParseError.UnknownVariant` 拒絕 `CustomFoundation(...)`，因此自訂基礎需於 `ModuleShape` 上以程式方式建構（或搭配屬性宣告以 `@framework(<corpus>, "<citation>")` 引用）：
 
 ```verum
-@arch_module(
-    lifecycle: Lifecycle.Theorem("v1.0"),
-    foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
-    declarations: ShapeDeclarations {
-        anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
-        // ... 或 ControlTheory、DistributedProtocols、FunctionalSystems、
-        //     InstitutionalDesign、CustomAnchoring("...")
-        ..shape_declarations_empty()
-    },
-)
-module my_app.automaton;
+mount core.architecture.types.{
+    FormalAnchoring, Foundation, Lifecycle, ModuleShape,
+    ShapeDeclarations, shape_declarations_empty,
+    shape_default_for_unannotated,
+};
+
+public fn automaton_shape() -> ModuleShape {
+    ModuleShape {
+        lifecycle:  Lifecycle.Theorem("v1.0"),
+        foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
+        declarations: Maybe.Some(ShapeDeclarations {
+            anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
+            // ... 或 ControlTheory、DistributedProtocols、FunctionalSystems、
+            //     InstitutionalDesign、CustomAnchoring("...")
+            ..shape_declarations_empty()
+        }),
+        ..shape_default_for_unannotated()
+    }
+}
 ```
+
+在外部語料庫位於 CHL 之外的模組上使用 `@arch_module(...)` 時，請附加 `@framework(dfa_corpus, "...")` 並直接在屬性上宣告 `declarations: ShapeDeclarations { anchoring: Maybe.Some(FormalAnchoring.AutomataTheory), ..shape_declarations_empty() }`。
 
 ---
 

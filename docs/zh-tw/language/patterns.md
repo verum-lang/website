@@ -4,7 +4,7 @@ title: 模式
 description: "Verum 文件：模式。"
 locale: "zh-tw"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/zh-tw/docs/language/patterns"
 ---
 
@@ -204,7 +204,7 @@ match value {
 }
 ```
 
-`x is T` 是一種模式，能匹配編譯時期型別為 `T` 的值並限縮該繫結的型別。它也可以作為布林述詞運算式使用：
+`x is T` 是一種模式，能匹配執行時期型別為 `T` 的值並限縮該繫結的型別。它也可以作為布林述詞運算式使用：
 
 ```verum
 if value is Maybe.Some(x) && x > 0 { ... }
@@ -239,11 +239,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -301,10 +301,10 @@ match n {
 
 ### 使用 SMT 驗證守衛條件 {#guard-verification-with-smt}
 
-透過 `@verify(exhaustiveness)` 即可選擇啟用布林／算術守衛條件的 SMT 驗證：
+當 SMT 守衛驗證已啟用時，透過 `@verify(formal)` 即可選擇啟用布林與算術守衛條件的形式化 SMT 驗證：
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -360,7 +360,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### 組態設定項目 {#configuration-knobs}
 
-窮舉性檢查器公開了四個組態介面；每個介面上所有已記錄的欄位皆會由取用端實際遵從（沒有無效的防禦性設定）。面向使用者的契約是「設定該欄位，即可觀察到對應差異」。主要的 `ExhaustivenessConfig` 與相依模式變體共用相同的診斷發射語意——無論協調器路由至哪一個檢查器，切換 `warn_all_guarded` 或 `max_witnesses` 都會產生完全相同的可觀察效果。
+窮舉性檢查器公開了四個組態介面，每個介面上的各個欄位都會直接控制分析行為。主要的 `ExhaustivenessConfig` 與相依模式變體共用相同的診斷發射語意——透過任一檢查器切換 `warn_all_guarded` 或 `max_witnesses` 都會產生相同的可觀察行為。
 
 #### `ExhaustivenessConfig`（主路徑） {#exhaustivenessconfig-main-path}
 
@@ -391,7 +391,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `check_redundancy` | `true` | 切換矩陣上的冗餘檢查通道。 |
 | `warn_all_guarded` | `true` | 當每個模式都帶有守衛條件時，發出 W0603 `AllGuarded` 診斷訊息。透過 `warn_all_guarded_enabled()` 對外提供。 |
 | `use_smt_for_guards` | `false` | 透過 `use_smt_for_guards_enabled()` 對外提供。以 `SmtGuardVerifier`（來自 `verum_smt`）包裝檢查器的下游協調器，會在宣告 `match` 具窮舉性前查詢此項，以決定是否將帶守衛的模式送交 SMT 處理。 |
-| `track_index_refinements` | `true` | 第 4 階段（計算每個模式的索引精化）。 |
+| `track_index_refinements` | `true` | 追蹤相依與索引被檢視值（indexed scrutinees）的逐模式索引精化。 |
 
 #### `SmtGuardConfig`（verum_types 介面，verum_smt 實作） {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

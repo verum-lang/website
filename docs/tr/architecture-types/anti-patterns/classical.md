@@ -5,7 +5,7 @@ description: "İlk on ATS-V anti-kalıbı: yetkinlik disiplini, bileşim cebiri,
 slug: "/tr/docs/architecture-types/anti-patterns/classical"
 locale: "tr"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "3b834e9daff1f655"
+canonicalSha256: "02f53a1acb3a9ed5"
 ---
 
 # Yetkinlik / bileşim çekirdeği (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -318,13 +318,13 @@ iddianın CVE disiplini altında bileşmediği anlamına gelir.
     cve_closure: CveClosure {
         constructive:        Maybe.Some("explicit_constructor_path"),
         verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
-        executable:          Maybe.Some("verum extract --target=rust"),
+        executable:          Maybe.Some("verum build"),
     },
 )
 module my_app.checkout;
 ```
 
-ya da düz alanlarla `cve_closure_C: "…", cve_closure_V_strategy: Certified, cve_closure_E: "…"`
+ya da düz alanlarla `cve_closure_C: "…", cve_closure_V_strategy: VerifyStrategy.Certified, cve_closure_E: "…"`
 (her iki yazım da aynı üçlüyü besler) — **veya** yaşam döngüsünü
 dürüst durumuna (`Definition` / `Conditional` / `Postulate` / `Plan` /
 `Hypothesis`) indirin.

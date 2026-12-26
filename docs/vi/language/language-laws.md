@@ -4,7 +4,7 @@ title: "Các quy tắc ngôn ngữ"
 description: "Các quy tắc chuẩn dạng khiến toàn bộ các lớp lỗi không thể biểu đạt được — tầm nhìn khả kiến của hàm tạo và tính rõ ràng của phép bằng boolean."
 locale: "vi"
 canonicalId: "language/language-laws"
-canonicalSha256: "6eb710511af9503b"
+canonicalSha256: "fa62a6d6a1f1e00c"
 slug: "/vi/docs/language/language-laws"
 ---
 
@@ -210,46 +210,36 @@ set{ pair.1
 ### Lý do {#why-2}
 
 Một mẫu không khớp sẽ chẳng ràng buộc gì cả, và không có gì báo cho bạn
-biết điều đó. Trường hợp tham số được đo đạc đầu tiên:
+biết điều đó. Ở vị trí tham số, một phép khớp không kiểm tra như
 `fn handle(Event.Keypress(code): Event)` khi được gọi với
-`Event.Click(999)` đã trả về một handle biến thể thô từ một hàm khai
-báo trả về `Int` — không phải panic, không phải phần tải (payload), mà là
-một giá trị sai thuộc một kiểu sai. Trường hợp biểu thức tổng hợp còn tệ
-hơn, vì phép hạ bậc của nó là một ràng buộc vô điều kiện không có phép
-kiểm tra khớp: biến ràng buộc giữ một khe phần tải chưa kiểm tra và lần
-đọc trường đầu tiên trên đó sẽ giải tham chiếu con trỏ null.
+`Event.Click(999)` sẽ làm lộ một handle biến thể thô dưới dạng `Int`
+thay vì một phần tải (payload) hợp lệ. Trong một biểu thức tổng hợp, một
+mệnh đề `let` có thể bác bỏ được hạ bậc thành một ràng buộc vô điều kiện
+không có phép kiểm tra khớp, khiến biến ràng buộc giữ một khe phần tải
+chưa kiểm tra mà lần đọc trường đầu tiên trên đó sẽ giải tham chiếu một
+địa chỉ không hợp lệ.
 
-Khác với Quy tắc 1 và 2, quy tắc này không phân giai đoạn — E429 là lỗi
+Khác với Quy tắc 1 và 2, quy tắc này không phân giai đoạn — `E429` là lỗi
 ở cả ba vị trí, không có chế độ warn, bởi không tồn tại cách hiểu nào
 mà chương trình đó được thiết kế để chạy đúng.
 
 :::caution{title="Nửa quy tắc về biến thể hiện chưa được thực thi"}
 `let Maybe.Some(x) = v;` không có `else` hiện vẫn được chấp nhận và vẫn
 ràng buộc một phần tải chưa kiểm tra. Việc quyết định tính có thể bác bỏ
-cho một biến thể cần kiểu đã phân giải — `let UserId(n) = id;` trên một
+cho một biến thể đòi hỏi kiểu đã phân giải — `let UserId(n) = id;` trên một
 kiểu bao bọc (newtype) chỉ có một biến thể luôn khớp và phải giữ hợp lệ
-— trong khi bước kiểm tra phát ra E429 lại chỉ đọc cú pháp của mẫu. Mã
-nguồn hiện tại không có bất kỳ `let Type.Variant(…)` định danh đầy đủ nào
-thiếu `else`, và năm chỗ tháo cấu trúc biến thể đều đã dùng `let … else`.
-Phép kiểm kê chỉ gói gọn trong một dòng, và con số nó in ra mới là điều
-đáng kể:
-
-```bash
-grep -rnE '^\s*let\s+[A-Z][A-Za-z0-9_]*\.[A-Z][A-Za-z0-9_]*\(' \
-     --include='*.vr' core vcs core-tests tests \
-  | tee /dev/stderr | grep -vc else
-```
-
-Năm dòng ra stderr, và `0` — không có dòng nào thiếu `else`. Hãy luôn
-viết như vậy bất cứ khi nào kiểu có nhiều hơn một biến thể.
+— trong khi bước kiểm tra phát ra `E429` chỉ kiểm tra cú pháp của mẫu.
+Hãy luôn viết `let Type.Variant(...) = v else { ... };` bất cứ khi nào kiểu
+được kiểm tra có nhiều hơn một biến thể.
 :::
 
 ## Tương tác với kiểm chứng {#interaction-with-verification}
 
 Quy tắc 1 và 2 tồn tại trước hết cho bề mặt chứng minh. Một `ensures`
 rỗng (vacuous) còn tệ hơn một `ensures` thất bại; một hàm tạo gắn nhầm
-chủ sở hữu tạo ra nghĩa vụ chứng minh cho sai kiểu. Dưới
-`@verify(thorough)` và hồ sơ tất định, chế độ nghiêm ngặt (strict) của
-các quy tắc này được ngầm kích hoạt. Quy tắc 3 không cần phân giai đoạn —
-một ràng buộc không xảy ra thì không thể mang nghĩa vụ chứng minh nào về
-chính giá trị của nó.
+chủ sở hữu tạo ra nghĩa vụ chứng minh cho sai kiểu. Khi kiểm chứng mã
+bằng `@verify(thorough)` hoặc hồ sơ `research`, hãy chạy kèm
+`VERUM_LANGUAGE_LAWS=strict` để các vi phạm tầm nhìn hàm tạo và phép
+bằng boolean bị từ chối như lỗi cứng. Quy tắc 3 không cần phân giai
+đoạn — một ràng buộc không xảy ra thì không thể mang nghĩa vụ chứng minh
+nào về chính giá trị của nó.

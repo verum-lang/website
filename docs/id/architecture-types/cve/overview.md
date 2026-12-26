@@ -5,7 +5,7 @@ description: "Kerangka kebenaran universal yang diterapkan Verum pada setiap pro
 slug: "/id/docs/architecture-types/cve"
 locale: "id"
 canonicalId: "architecture-types/cve/overview"
-canonicalSha256: "17b08082fb368598"
+canonicalSha256: "f0e7b5a4d877ad8f"
 ---
 
 # CVE — Konstruktif / Dapat Diverifikasi / Dapat Dieksekusi {#cve-constructive-verifiable-executable}
@@ -322,7 +322,7 @@ kematangannya sendirilah yang mengatur. Kompatibilitas, bukan konsesi.
 | **`TraditionTransmitting`** | Identitas artefak berada dalam reproduksi lintas-generasi. | CVE menangkap invarian terartikulasikan dari garis transmisi tersebut. |
 
 Enum `CognitiveSubstrate` di sisi Verum
-(`core/architecture/types.vr::CognitiveSubstrate`) mengekspos keempatnya.
+(`core.architecture.types.CognitiveSubstrate`) mengekspos keempatnya.
 Pada cog `[T]` mode ketat, mengabaikan deklarasi substrat
 eksplisit akan memicu
 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038):
@@ -416,7 +416,7 @@ CHL adalah eponim, **bukan** satu-satunya penjangkaran yang sah. CVE berlaku
 dalam dua rezim: **CVE metodologis** (sebelum penjangkaran formal dalam
 suatu domain) dan **CVE formal-terjangkar** (sesudahnya). Sebuah cog Teorema `[T]`
 di bawah fondasi non-CHL (`CustomFoundation`) tanpa deklarasi
-`FormalAnchoring` (`core/architecture/types.vr::FormalAnchoring`)
+`FormalAnchoring` (`core.architecture.types.FormalAnchoring`)
 memicu [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
 (`Error` pada mode ketat, `Warning` selainnya; predikat
 `check_anchoring_overextension` di

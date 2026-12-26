@@ -5,7 +5,7 @@ description: "Verum dil platformunu — dil, yürütme, kütüphaneler, araçlar
 slug: "/tr/docs/intro"
 locale: "tr"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # Verum dil platformu {#the-verum-language-platform}
@@ -47,7 +47,8 @@ fn main() {
 ```
 
 Bunu `order.vr` olarak kaydedin ve `verum run --interp order.vr`
-komutunu çalıştırın (`Order 1 paid: 42` çıktısını verir) ya da
+komutunu çalıştırın (`--interp`, `--tier interpret` için kısaltmadır;
+`Order 1 paid: 42` çıktısını verir) ya da
 `Positive` iyileştirmelerini statik olarak çözümlemek için
 `verum verify order.vr` komutunu çalıştırın. Tek bir birleşik
 `type ... is` biçimi iyileştirme türlerini, kayıtları ve toplam
@@ -90,12 +91,13 @@ kodunu doğrudan yürütürken, LLVM AOT onu yerel bir programa derler.
 Davranışı karşılaştırırken açık kip seçeneklerini kullanın:
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # kısaltma: verum run --interp events.vr
+verum run --tier aot events.vr         # kısaltma: verum run --aot events.vr
 ```
 
-Bu kipler aynı dili ve ara gösterimi paylaşır; ancak gerçekleştirim
-kapsamları kullandığınız iş yüküne göre değerlendirilmelidir.
+`--interp` ve `--aot`, `--tier interpret` ve `--tier aot` için
+kısaltmalardır. Bu kipler aynı dili ve ara gösterimi paylaşır; ancak
+gerçekleştirim kapsamları kullandığınız iş yüküne göre değerlendirilmelidir.
 [Çalışma zamanı kılavuzu](/tr/docs/architecture/runtime-tiers) kip
 seçimini ve kısıtlamaları açıklar.
 
@@ -148,8 +150,12 @@ denetlenebilir kılar.
 ### Araçlar ve geliştirme döngüsü {#tools-and-the-development-loop}
 
 CLI; derleme ve yürütmeyi biçimlendirme, test etme ve analiz
-komutlarıyla bir araya getirir. Düzenleyici tümleştirmesi dil sunucusunu
-kullanır. [CLI araçları](/tr/docs/tooling/cli),
+komutlarıyla bir araya getirir. Bir düzenleyici, kaynak-mimari görünümü
+ve kaynağa bağlı çalıştırma sonuçları içeren tümleşik bir yerel çalışma
+alanı için **Verum Studio**'yu `verum studio .` ile başlatın (bkz.
+[Studio genel bakışı](/tr/studio) ve
+[Studio kılavuzu](/tr/docs/tooling/studio)). Düzenleyici tümleştirmesi
+dil sunucusunu kullanır. [CLI araçları](/tr/docs/tooling/cli),
 [düzenleyici desteği](/tr/docs/tooling/lsp) veya
 [komut başvurusu](/tr/docs/reference/cli-commands) ile başlayın.
 

@@ -5,7 +5,7 @@ description: "Cách các khái niệm phương pháp luận ATS-V được công
 slug: "/vi/docs/architecture-types/operationalisation"
 locale: "vi"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # Hiện thực hóa — các hàm bổ trợ dữ liệu thuần túy và chốt tính đúng đắn {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -101,7 +101,7 @@ bài kiểm tra chốt liên phía đối chiếu cả hai bên.
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | Thẻ kiểm toán ổn định. |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | Thứ tự bộ phận theo thời gian; `false` đối với các cặp không so sánh được. |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | Đúng khi và chỉ khi `d.chosen` là `Some(_)`. |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | Đúng khi và chỉ khi `d.chosen` là `Maybe.Some(_)`. |
 | `observer_tag(o)`                  | `Observer → Text`                | Thẻ kiểm toán ổn định. |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | Danh sách chuẩn gồm 5 bộ quan sát (`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`). |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | Thẻ kiểm toán ổn định. |
@@ -158,6 +158,13 @@ bài kiểm tra chốt liên phía đối chiếu cả hai bên.
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | Thẻ kiểm toán ổn định. |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | 13 tên trường cơ sở được ghim của `@arch_module(...)`. |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | Chốt kiểm tra: kích thước danh sách cơ sở là đúng 13. |
+
+`core.architecture.parse.ArchParseError` công khai 5 biến thể lỗi chuẩn tắc
+của Verum (`UnknownField`, `InvalidValue`, `MissingRequired`, `UnknownVariant`,
+`NotAnArchModuleAttribute`) và triển khai `Display`, `Debug`, `PartialEq`, và
+`Eq` (trong khi `verum_kernel::arch_parse::ArchParseError` bổ sung thêm biến thể
+thứ 6 chỉ có ở nhân là `DuplicateDeclaration` cho các khai báo hoặc trường bị
+trùng lặp).
 
 Bên cạnh 13 tên trường cơ sở được ghim (`exposes`,
 `requires`, `preserves`, `consumes`, `at_tier`, `foundation`,
@@ -283,7 +290,7 @@ ra ngoài chính đầu vào đó. Các hàm bổ trợ trên đều thỏa đi�
   trường hợp hữu hạn.
 - `tier_compatible_with` về cơ bản có cùng dạng với một vòng duyệt nội
   bộ có cận `tier_list_contains`.
-- `cve_closure_degree` đếm các nhánh phân biệt `Some` trên một bản ghi
+- `cve_closure_degree` đếm các nhánh phân biệt `Maybe.Some` trên một bản ghi
   ba trường.
 - `time_point_precedes` khớp mẫu trên cặp — các tương lai phân nhánh
   được đánh dấu tường minh là không so sánh được.
@@ -429,6 +436,6 @@ Cả `core.architecture.types.Tier` và `verum_kernel::arch::Tier` đều đặt
 tên tầng thực thi chỉ kiểm tra kiểu là `Check` (không phải `TierCheck`).
 Bộ phân tích cú pháp nhân `verum_kernel::arch_parse::parse_tier` chấp
 nhận `Tier.Check` trong `@arch_module(at_tier: Tier.Check)` và từ chối
-`Tier.TierCheck` với lỗi `UnknownVariant { kind: "Tier", value: "TierCheck" }`.
+`Tier.TierCheck` với lỗi `ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }`.
 Bài kiểm tra căn chỉnh liên phía `pin_tier_variants_aligned` cưỡng chế
 rằng cả hai phía đều giữ nguyên định danh `Check`.

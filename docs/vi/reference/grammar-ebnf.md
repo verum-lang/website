@@ -4,7 +4,7 @@ title: "Ngữ pháp (EBNF)"
 description: "Ngữ pháp từ vựng và cú pháp đầy đủ của Verum — đặc tả chính thức có hiệu lực chuẩn mực."
 locale: "vi"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "6feed61f0e788e74"
+canonicalSha256: "fd7dd244a03e82ab"
 slug: "/vi/docs/reference/grammar-ebnf"
 ---
 
@@ -229,7 +229,7 @@ tagged_interpolated  = format_tag , '#' , tagged_interpolated_content ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 
-Thẻ định dạng cho phép **kiểm chứng nội dung tại thời điểm biên dịch** theo danh mục:
+Thẻ định dạng gán một kiểu ngữ nghĩa định danh riêng biệt theo danh mục:
 
 | Danh mục | Các thẻ |
 |---|---|
@@ -245,10 +245,13 @@ Thẻ định dạng cho phép **kiểm chứng nội dung tại thời điểm 
 | Khoa học | `chem`, `music`, `geo` |
 | Tùy chỉnh | bất kỳ `identifier` nào |
 
-`json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` — bộ phân tích cú pháp điều phối
-đến trình kiểm chứng của thẻ và khởi tạo kiểu ngữ nghĩa tương ứng
-(`JsonValue`, `SqlQuery`, `Regex`, `Url`, …) tại thời điểm biên dịch. Nội dung
-không hợp lệ là một **lỗi biên dịch**, không phải ngoại lệ thời chạy.
+Trong quá trình kiểm tra kiểu, các thẻ như `json#"…"`, `sql#"""…"""`, `rx#"…"`,
+và `url#"…"` nhận kiểu ngữ nghĩa tương ứng của chúng (`JsonValue`, `SqlQuery`,
+`Regex`, `Url`, …) thay vì `Text`. Quá trình kiểm chứng nội dung tại thời điểm
+biên dịch thông qua `LiteralRegistry` chạy trong `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`), trong khi đường ống mặc định của CLI
+`verum check` / `verum run` hiện gán kiểu định danh mà chưa kiểm chứng nội dung
+hằng chữ; hãy xem [Hằng gắn thẻ](/vi/docs/language/tagged-literals).
 
 #### 1.4.5 Hằng kết hợp & thích ứng ngữ cảnh {#1-4-5-composite-context-adaptive-literals}
 
@@ -397,10 +400,7 @@ bậc thang đầy đủ). Dạng danh sách nối chuỗi một trình tự d�
 `@verify([proof, static, runtime])` chạy `proof` trước; nếu thất bại
 sẽ lùi về `static`, rồi đến `runtime`. Các chuỗi được viết theo thứ tự
 từ đáng tin cậy nhất đến ít đáng tin cậy nhất; nhân từ chối các chuỗi
-vi phạm tính đơn điệu như `@verify([runtime, proof])`. `assume` là lối thoát
-ngoài bậc thang — việc sử dụng nó trong một chuỗi sẽ tắt kiểm chứng cho
-phần còn lại của chuỗi và được theo dõi kiểm toán thông qua
-`verum audit --assumptions`.
+vi phạm tính đơn điệu như `@verify([runtime, proof])`.
 
 #### Phân loại thuộc tính {#attribute-classification}
 
@@ -672,7 +672,7 @@ copattern_arm       = '.' , identifier , '=>' , expression ;
 |---|---|
 | `pure` | Thuộc tính tính toán thuần túy được trình biên dịch kiểm chứng (không I/O hoặc biến đổi trạng thái bên ngoài) |
 | `meta`, `meta(N)` | Thực thi tại thời điểm biên dịch; phân tầng ở cấp độ `N` |
-| `async` | Trả về `Future<T>` |
+| `async` | Ngữ cảnh hàm bất đồng bộ cho phép `.await` trong thân hàm (lời gọi thực thi ngay lập tức và trả về kiểu kết quả đã khai báo; dùng `spawn` hoặc giá trị `Future<Output = T>` tường minh cho thực thi hoãn lại) |
 | `cofix` | Điểm bất động đồng quy nạp; thân hàm phải là `copattern_body` |
 | `unsafe` | Cho phép các thao tác không an toàn đòi hỏi chứng minh an toàn thủ công |
 
@@ -833,10 +833,13 @@ tự viết hàm phụ thuộc và để hệ thống suy diễn (elaborate) nó
 ```verum
 fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] { [x; n] }
 
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T>(v: List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v;
+    out.push(x);
+    out
+}
 ```
 
 Cả hai dạng đều được suy diễn thành cùng một nút `Ty::Pi`. `type X is Pi (n: Int) . T;`
@@ -858,18 +861,17 @@ universe_level_expr = integer_lit | identifier
 
 Xem [language/universes.md](../language/universes.md).
 
-#### Kiểu tensor (mảng định kiểu theo hình dạng) {#tensor-types-shape-typed-arrays}
+#### Hằng tensor và tensor thư viện chuẩn {#tensor-literals-and-standard-library-tensors}
 
-Ở vị trí kiểu, tensor dùng cú pháp kiểu tổng quát chuẩn
-`Tensor<Element, [Shape]>`, trong đó mỗi chiều hình dạng là một hằng số nguyên,
-một định danh chiều đã gắn kết hoặc một biểu thức số học meta. *Giá trị* tensor
-có thể được khởi tạo bằng biểu thức hằng `tensor<shape> Element { ... }`
-(`tensor_literal_expr`, §2.11):
+Hằng tensor CPU hình dạng cố định dùng quy tắc biểu thức `tensor<shape> Element { ... }`
+(`tensor_literal_expr`, §2.11), trong đó các kích thước cụ thể được suy diễn và
+kiểm tra hình dạng xuyên suốt các gắn kết `let` và phép toán theo từng phần tử.
+Các tensor có hình dạng động trong thư viện chuẩn sử dụng `core.math.tensor.Tensor<T>`
+(một bí danh của `DynTensor<T>`):
 
 ```verum
-let weights: Tensor<Float, [N, M]> = ...;
-let image: Tensor<Float32, [3, 224, 224]> = ...;
-let vec3: Tensor<Float, [3]> = tensor<3> Float { 1.0, 2.0, 3.0 };
+let vec3 = tensor<3> Float { 1.0, 2.0, 3.0 };
+let matrix = tensor<2, 3> Float32 { { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
 ```
 
 Xem [language/tensor-types.md](../language/tensor-types.md).

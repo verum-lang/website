@@ -4,7 +4,7 @@ title: "Funkcje meta"
 description: "Kompletny rejestr funkcji czasu kompilacji z prefiksem `@` oraz prymitywów kompilatora w pozycji wyrażenia."
 locale: "pl"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "56ea6db9093a4dc1"
+canonicalSha256: "6b0aa8b669945964"
 slug: "/pl/docs/reference/meta-functions"
 ---
 
@@ -124,7 +124,7 @@ typów ze sprawdzanymi operandami typu `Interval`:
 
 ### `Glue` na pustej ścianie {#empty-face-glue}
 
-`@builtin_glue_empty(@builtin_i0, family, evidence, base)` konstruuje wartość typu `Glue<A>(@builtin_i0, family, evidence)`. Prymitywny punkt końcowy należy przekazać bezpośrednio. Zmienna o nazwie `i0` nie wystarcza do stwierdzenia, że ściana jest pusta. Kompilator sprawdza `family: pure fn(I) -> Type`, `evidence: fn(i: I) -> Equiv<family(i), A>` oraz `base: A`. Na tej ścianie nie ma ścianek bocznych, więc nie uruchamia się żadne odwzorowanie równoważności.
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` konstruuje wartość typu `Glue<A>(@builtin_i0, family, evidence)`. Prymitywny punkt końcowy należy przekazać bezpośrednio. Zmienna o nazwie `i0` nie wystarcza do stwierdzenia, że ściana jest pusta. Kompilator sprawdza `family: pure fn(Interval) -> Type`, `evidence: fn(i: Interval) -> Equiv<family(i), A>` (gdzie `core.math.hott.I` jest aliasem biblioteki standardowej dla `Interval`) oraz `base: A`. Na tej ścianie nie ma ścianek bocznych, więc nie uruchamia się żadne odwzorowanie równoważności.
 
 Wielokrotne projekcje mogą zwracać tę samą bazę. Aby zachować własność, `@builtin_glue_empty` odrzuca bazę afiniczną lub wyłączne pożyczenie z błędem `E405`.
 
@@ -452,7 +452,7 @@ generyczny argument typu.
   właściwości typów `T.size`, `T.alignment` i `T.id`.
 
 ```verum
-// Planowana postać refleksji wewnątrz meta fn (obecnie używaj metod TypeInfo):
+// Planowana postać refleksji wewnątrz meta fn (z użyciem metod TypeInfo):
 meta fn describe<T>() using [TypeInfo] {
     for field in TypeInfo.fields_of<T>() {
         print(f"  {field.name}: {field.type_name}");
@@ -504,10 +504,11 @@ skonfigurowanych katalogów zasobów:
 
 ### Wbudowane funkcje znakowania wersji (`ProjectInfo`) {#version-stamping-builtins-projectinfo}
 
-Potok kompilacji wypełnia metadane projektu (wersję z `Verum.toml`, rewizję git
-oraz znacznik czasu budowania) z deterministycznymi wartościami zastępczymi dla
-powtarzalnych kompilacji (`--no-version-stamp` daje `""` dla rewizji git i `0`
-dla czasu budowania):
+Potok kompilacji wypełnia w kontekście meta metadane projektu (wersję z
+`Verum.toml`, rewizję git oraz znacznik czasu budowania). Gdy odczyt rewizji
+git lub zegara systemowego jest niedostępny (albo nie jest wypełniony w
+kontekście meta), `project_git_revision()` przyjmuje wartość zastępczą `""`,
+a `project_build_time_ms()` wartość `0`:
 
 | Funkcja wbudowana | Sygnatura | Wartość zastępcza | Status wyrażenia `@` |
 |-------------------|-----------|-------------------|----------------------|
@@ -517,9 +518,10 @@ dla czasu budowania):
 
 ## Pełne podsumowanie rejestru {#complete-registry-summary-all-66-rows-builtin}
 
-Każdy poniższy wpis odpowiada dokładnie `crates/verum_ast/src/meta_fn.rs::REGISTRY`.
-Wiersze oznaczone jako **Niezaimplementowano** są odrzucane z błędem `E0442` w
-miejscu wywołania.
+Wszystkie 68 poniższych zarejestrowanych wpisów odpowiada dokładnie
+`crates/verum_ast/src/meta_fn.rs::REGISTRY` (plus otwarta przestrzeń nazw
+`@builtin_*`). Wiersze oznaczone jako **Niezaimplementowano** są odrzucane z
+błędem `E0442` w miejscu wywołania.
 
 | Funkcja meta | Arność | Rodzaje argumentów | Lista gramatyki | Zwraca | Status |
 |--------------|--------|--------------------|-----------------|--------|--------|

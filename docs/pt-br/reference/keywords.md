@@ -4,7 +4,7 @@ title: Palavras-chave
 description: "Referência completa em 3 níveis das palavras-chave reservadas, não vinculáveis e contextuais do Verum."
 locale: "pt-br"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/pt-br/docs/reference/keywords"
 ---
 
@@ -212,7 +212,7 @@ funções totalmente irrestritos em qualquer outro lugar:
 | `ghost` | Prefixo de cláusula de contrato apagada exclusiva para provas em declarações `theorem` e `lemma`. |
 | `some` | Prefixo de tipo existencial (`some I: Iterator<Item = Int>`). |
 | `dyn` | Prefixo de tipo de objeto de protocolo dinâmico (`dyn Display`). |
-| `universe` | Parâmetro de nível de universo em genéricos (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `universe` | Parâmetro de nível de universo em genéricos (`fn retain_at<universe u>(value: Type(u)) -> Type(u)`). |
 | `Type` | Universo de tipos (`Type`, `Type(0)`, `Type(u)`) e anotação de kind (`F: Type -> Type`). |
 | `Prop` | Universo de proposições irrelevantes à prova (`Prop : Type(1)`). |
 | `Level` | Anotação de kind de nível de universo (`u: Level`). |

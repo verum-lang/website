@@ -5,7 +5,7 @@ description: "A faixa MTAC: inconsistência temporal, fragilidade contrafactual,
 slug: "/pt-br/docs/architecture-types/anti-patterns/mtac"
 locale: "pt-br"
 canonicalId: "architecture-types/anti-patterns/mtac"
-canonicalSha256: "3b2324d7d1768f48"
+canonicalSha256: "fd3e684d0a69595b"
 ---
 
 # Antipadrões modal-temporais (AP-027 .. AP-032) {#modal-temporal-anti-patterns-ap-027-ap-032}
@@ -158,7 +158,7 @@ cobrir todos os cinco observadores canônicos (`EndUser`, `PeerCog`,
 **Por que importa.** Pelo princípio arquitetural de Yoneda, duas
 arquiteturas são Yoneda-equivalentes se e somente se a projeção de todo
 observador canônico concordar (consulte
-[`core.architecture.yoneda`](../../verification/proofs)). Uma refatoração
+[`core.architecture.yoneda`](../operationalisation.md#2-10-core-architecture-yoneda)). Uma refatoração
 declarada Yoneda-equivalente enquanto altera a projeção para qualquer
 observador — ou omite observadores canônicos da verificação — é uma
 alegação de equivalência não sólida.

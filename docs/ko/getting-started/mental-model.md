@@ -4,7 +4,7 @@ title: "멘탈 모델과 로제타 스톤"
 description: "Rust, TypeScript, Go 또는 C++ 개발자를 위한 안내 — 나란히 비교하는 문법 매핑과 Verum의 다섯 가지 핵심 패러다임 전환."
 locale: "ko"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "ffde9beaa30b949c"
+canonicalSha256: "9df0ae1e14a7789d"
 slug: "/ko/docs/getting-started/mental-model"
 ---
 
@@ -62,7 +62,7 @@ Verum의 메모리 안전성은 모든 시그니처에 수명(lifetime) 표기�
 |---|---|---|---|
 | Tier 0 (기본값) | `&T`, `&mut T` | `< 15 ns` | 역참조 시 세대 검사 수행. 수명 표기가 필요 없음. |
 | Tier 1 | `&checked T` | `0 ns` | 이스케이프 분석이 피참조체가 참조보다 오래 생존함을 정적으로 증명. |
-| Tier 2 | `&unsafe T` | `0 ns` | `unsafe` 코드 내부에서 수동 안전성 증명 필요(`systems` / `research` 프로파일). |
+| Tier 2 | `&unsafe T` | `0 ns` | `unsafe` 코드 내부에서 수동 안전성 증명 필요(`systems` 프로파일). |
 
 먼저 일반적인 `&T`를 작성하세요. 프로파일링 결과 성능이 중요한 내부 루프가 확인되면, 수명 매개변수를 중심으로 데이터 구조를 재작성하지 않고도 검증된 참조를 `&checked T`로 승격하고, `&unsafe T`는 저수준 FFI나 할당자 경계를 위해 남겨 두세요.
 

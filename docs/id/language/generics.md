@@ -4,7 +4,7 @@ title: Generik
 description: "Parameter tipe, batasan (bounds), HKT, tipe eksistensial, anotasi kind, polimorfisme konteks, polimorfisme semesta (universe)."
 locale: "id"
 canonicalId: "language/generics"
-canonicalSha256: "77ff4bb03b0e050f"
+canonicalSha256: "7281d6767fd877ba"
 slug: "/id/docs/language/generics"
 ---
 
@@ -111,15 +111,15 @@ Implementasi itu sendiri dapat bersifat generik terhadap batasan:
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -178,20 +178,20 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 ```
 
 Empat bentuk klausa dapat ditumpuk pada satu fungsi — dua di bawah `where`
-(batasan / meta) dan dua sebagai kata kunci polos pada baris tanda tangannya
-masing-masing (klausa kontrak):
+(batasan / meta) dan dua klausa kontrak (kata kunci polos, ditambah
+`where ensures` untuk paskakondisi):
 
 - `where T: Bound` — kendala generik (setelah kata kunci `where`).
 - `where meta <expr>` — predikat waktu-kompilasi pada generik.
-- `requires <expr>` — prakondisi waktu-jalan. Polos, pada baris tanda tangannya
-  sendiri; ulangi kata kunci untuk beberapa prakondisi
-  (tanpa penyambungan koma).
-- `ensures <expr>` — paskakondisi waktu-jalan. Polos; satu kata kunci per
-  klausa (tanpa penyambungan koma).
+- `requires <expr>` — klausa prakondisi. Polos, pada baris tanda tangannya
+  sendiri; beberapa predikat dapat dipisahkan koma (`requires a, b`) atau
+  ditulis dengan mengulangi kata kunci `requires`.
+- `ensures <expr>` — klausa paskakondisi. Polos (`ensures p, q` atau klausa
+  `ensures` berulang), atau ditulis dengan `where ensures <expr>` (item
+  `ensures` dipisahkan koma).
 
-Bentuk `where requires` / `where ensures` yang menggabungkan awalan `where`
-dengan kata kunci kontrak **tidak** dapat diurai saat ini — gunakan bentuk
-polosnya.
+`where requires` **tidak** dapat diurai — selalu tulis prakondisi dengan
+kata kunci `requires` polos.
 
 Lihat [language/functions](/id/docs/language/functions#contracts) dan
 [verification → contracts](/id/docs/verification/contracts) untuk
@@ -372,7 +372,9 @@ mereka tidak mengetahui tipe konkretnya. Tiga hal yang berkaitan tetapi berbeda:
 - Batasan generik biasa, `<T: P>` (posisi parameter) — pemanggil
   memilih tipe konkretnya; fungsi dimonomorfisasi per tipe,
   sama seperti [Pengiriman statis vs dinamis](/id/docs/language/protocols#static-vs-dynamic-dispatch).
-  Verum tidak memiliki gula sintaksis `impl Trait`-di-posisi-argumen untuk ini.
+  Parameter `<T: P>` eksplisit merupakan gaya idiomatik, sementara tata
+  bahasa juga menerima tipe protokol statis yang ditulis `implement P`
+  (atau alias kontekstual `impl P`).
 - `dyn T` — polimorfisme waktu-jalan melalui vtable; kurang efisien tetapi
   koleksi heterogen dapat bekerja.
 
@@ -389,9 +391,9 @@ Lihat [language/types](/id/docs/language/types#existential-opaque-types).
 Hitung tipe dari tipe pada waktu kompilasi:
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 Sisi kanan adalah ekspresi tipe yang menggunakan parameter; tidak ada

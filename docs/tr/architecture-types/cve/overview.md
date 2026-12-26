@@ -5,7 +5,7 @@ description: "Verum'un her önermeye uyguladığı evrensel doğruluk çerçeves
 slug: "/tr/docs/architecture-types/cve"
 locale: "tr"
 canonicalId: "architecture-types/cve/overview"
-canonicalSha256: "17b08082fb368598"
+canonicalSha256: "f0e7b5a4d877ad8f"
 ---
 
 # CVE — Yapıcı / Doğrulanabilir / Yürütülebilir {#cve-constructive-verifiable-executable}
@@ -337,7 +337,7 @@ kesiştiği yerde CVE uygulanır; bunun ötesinde kendi olgunluk
 | **`TraditionTransmitting`** | Artefaktın kimliği çok kuşaklı yeniden üretimdedir. | CVE aktarım soyunun ifade edilebilir değişmezlerini yakalar. |
 
 Verum tarafındaki `CognitiveSubstrate` numaralandırması
-(`core/architecture/types.vr::CognitiveSubstrate`) dördünü de
+(`core.architecture.types.CognitiveSubstrate`) dördünü de
 sunar. Katı kipli `[T]` cog'larda açık bir alt katman
 bildirimini atlamak
 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)
@@ -434,7 +434,7 @@ CHL adını veren dayanaktır, geçerli **tek** dayanak değildir.
 CVE iki rejimde uygulanır: **yöntemsel CVE** (bir alanda
 biçimsel dayanak kurulmadan önce) ve **dayanaklı-biçimsel CVE**
 (kurulduktan sonra). Bildirilmiş bir `FormalAnchoring`
-(`core/architecture/types.vr::FormalAnchoring`) olmaksızın
+(`core.architecture.types.FormalAnchoring`) olmaksızın
 CHL dışı bir temel (`CustomFoundation`) altındaki bir `[T]`
 Teorem cog'u
 [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)

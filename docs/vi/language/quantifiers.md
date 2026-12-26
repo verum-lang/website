@@ -4,7 +4,7 @@ title: "Lượng từ"
 description: "forall và exists — các biểu thức lượng từ phổ dụng và lượng từ tồn tại."
 locale: "vi"
 canonicalId: "language/quantifiers"
-canonicalSha256: "283790564a006eb0"
+canonicalSha256: "7e7194128ff50d6a"
 slug: "/vi/docs/language/quantifiers"
 ---
 
@@ -168,7 +168,7 @@ Kiểm tra đặc tả dựa trên SMT:
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -230,7 +230,7 @@ Nếu bộ định tuyến SMT bỏ cuộc, hãy cân nhắc chuyển sang `@ver
 Một vài nguyên tắc kinh nghiệm:
 
 1. **Ưu tiên miền bị chặn.** `forall i in 0..n. ...` hầu như luôn
-   dễ hơn `forall i: Int. 0 <= i < n => ...`.
+   dễ hơn `forall i: Int. (0 <= i && i < n) => ...`.
 2. **Làm phẳng hoặc sắp xếp lại các lượng từ lồng nhau.** `forall i. exists j. P` khó hơn
    `exists j. forall i. P` khi lựa chọn không phụ thuộc vào `i`.
    Hãy sắp xếp lại thứ tự nếu toán học cho phép.

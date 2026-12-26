@@ -4,7 +4,7 @@ title: 활성 패턴
 description: F# 스타일의 사용자 정의 패턴 — 전체 패턴, 부분 패턴, 매개변수화 패턴.
 locale: "ko"
 canonicalId: "language/active-patterns"
-canonicalSha256: "338e160592facad1"
+canonicalSha256: "272b4e3851b09d28"
 slug: "/ko/docs/language/active-patterns"
 ---
 
@@ -117,7 +117,7 @@ match temperature {
 `match` 분기에서 바인딩할 수 있는 `T`를 생성합니다:
 
 ```verum
-pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int();
+pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int().ok();
 
 match input {
     ParseInt()(n) => print(f"parsed {n}"),
@@ -131,13 +131,18 @@ match input {
 매개변수화 부분 패턴도 동일한 방식으로 동작합니다:
 
 ```verum
+mount core.text.regex.Regex;
+
 pattern RegexMatch(re: Text)(s: &Text) -> Maybe<List<Text>> =
-    Regex.new(re).captures(s).map(|caps| caps.groups());
+    match Regex.new(re) {
+        Result.Ok(compiled) => compiled.captures(s.clone()),
+        Result.Err(_) => Maybe.None,
+    };
 
 fn describe(email: &Text) {
     match email {
         RegexMatch("^([^@]+)@([^@]+)$")(groups) =>
-            print(f"user = {groups[0]}, domain = {groups[1]}"),
+            print(f"user = {groups[1]}, domain = {groups[2]}"),
         _ => print("invalid email"),
     }
 }
@@ -148,7 +153,7 @@ fn describe(email: &Text) {
 ```verum
 pattern HeadTail<T>(xs: &List<T>) -> Maybe<(T, List<T>)> =
     if xs.is_empty() { Maybe.None }
-    else { Maybe.Some((xs[0], xs.slice_from(1))) };
+    else { Maybe.Some((xs[0], xs.slice(1, xs.len()))) };
 
 match items {
     HeadTail()((h, t)) => process(h, t),
@@ -165,7 +170,7 @@ match items {
 let [Positive() & Even() & first, ..] = numbers
     else { fallback() };
 
-for (InRange(0, 255)(byte), offset) in stream.enumerate() {
+for (InRange(0, 255)() & byte, offset) in stream.enumerate() {
     write_at(offset, byte);
 }
 
@@ -200,19 +205,18 @@ match n {
 
 ## 가시성 {#visibility}
 
-`public pattern`은 다른 항목과 마찬가지로 외부로 내보내집니다. 비공개(private)
-패턴은 모듈 지역 범위를 가집니다. 패턴은 `implement` 블록 내부에 정의할 수 있으며
-구현 대상의 제네릭 매개변수를 상속합니다.
+`public pattern`은 다른 최상위 항목과 마찬가지로 외부로 내보내집니다. 비공개(private)
+패턴은 모듈 지역 범위를 가집니다. 액티브 패턴은 항상 최상위 선언입니다 —
+`implement` 블록은 `pattern` 항목이 아니라 함수, 연관 타입, 상수, 증명 절만
+허용합니다 — 따라서 제네릭 타입을 대상으로 하는 패턴은 자체 타입 매개변수를
+선언합니다:
 
 ```verum
-// 패턴은 최상위 항목입니다: 문법에서 `impl_item`은 `fn`, 타입 별칭,
-// 상수, 증명 절만 허용하고 `pattern`은 허용하지 않으므로,
-// 특정 타입을 대상으로 하는 패턴은 자체적으로 타입 매개변수를 가집니다.
 public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
-    forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1];
 
 match numbers {
-    List.Sorted() => "already sorted",
+    Sorted() => "already sorted",
     _ => "needs sort",
 }
 ```
@@ -254,11 +258,11 @@ match n {
 
 | 형태 | 선언 | 매칭 위치 사용법 |
 |---|---|---|
-| 전체, 매개변수 없음 | `pattern Even(n) -> Bool = n%2==0;` | `Even()` |
-| 전체, 매개변수 있음 | `pattern InRange(lo, hi)(n) -> Bool = lo<=n<=hi;` | `InRange(0, 100)()` |
-| 부분, 매개변수 없음 | `pattern Parse(s) -> Maybe<Int> = s.parse_int();` | `Parse()(n)` |
-| 부분, 매개변수 있음 | `pattern Match(re)(s) -> Maybe<Text> = re.find(s);` | `Match(rx#"...")(g)` |
-| 제네릭 부분 | `pattern First<T>(xs) -> Maybe<T> = xs.first();` | `First()(h)` |
+| 전체, 매개변수 없음 | `pattern Even(n: Int) -> Bool = n % 2 == 0;` | `Even()` |
+| 전체, 매개변수 있음 | `pattern InRange(lo: Int, hi: Int)(n: Int) -> Bool = lo <= n && n <= hi;` | `InRange(0, 100)()` |
+| 부분, 매개변수 없음 | `pattern Parse(s: &Text) -> Maybe<Int> = s.parse_int().ok();` | `Parse()(n)` |
+| 부분, 매개변수 있음 | `pattern Match(re: Regex)(s: &Text) -> Maybe<Text> = re.find(s.clone());` | `Match(rx#"...")(g)` |
+| 제네릭 부분 | `pattern First<T>(xs: &List<T>) -> Maybe<T> = xs.first();` | `First()(h)` |
 
 ## 문법 {#grammar}
 

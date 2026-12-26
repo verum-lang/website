@@ -5,7 +5,7 @@ description: Jelajahi platform bahasa Verum — bahasa, eksekusi, pustaka, perka
 slug: "/id/docs/intro"
 locale: "id"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # Platform bahasa Verum {#the-verum-language-platform}
@@ -46,7 +46,8 @@ fn main() {
 ```
 
 Simpan kode ini sebagai `order.vr` lalu jalankan
-`verum run --interp order.vr` (mencetak `Order 1 paid: 42`) atau
+`verum run --interp order.vr` (`--interp` adalah bentuk singkat untuk
+`--tier interpret`, mencetak `Order 1 paid: 42`) atau
 `verum verify order.vr` untuk menuntaskan tipe penyempurnaan `Positive`
 secara statis. Satu bentuk `type ... is` yang terpadu mencakup tipe
 penyempurnaan, rekaman, dan tipe jumlah; `implement` melekatkan metode;
@@ -89,14 +90,16 @@ mengompilasinya menjadi program natif. Gunakan mode eksplisit saat
 membandingkan perilaku:
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # bentuk singkat: verum run --interp events.vr
+verum run --tier aot events.vr         # bentuk singkat: verum run --aot events.vr
 ```
 
-Kedua mode tersebut berbagi bahasa dan representasi perantara yang sama,
-tetapi cakupan implementasinya harus dievaluasi sesuai beban kerja yang
-Anda gunakan. [Panduan runtime](/id/docs/architecture/runtime-tiers)
-menjelaskan pemilihan mode dan batasannya.
+`--interp` dan `--aot` adalah bentuk singkat untuk `--tier interpret`
+dan `--tier aot`. Kedua mode tersebut berbagi bahasa dan representasi
+perantara yang sama, tetapi cakupan implementasinya harus dievaluasi
+sesuai beban kerja yang Anda gunakan.
+[Panduan runtime](/id/docs/architecture/runtime-tiers) menjelaskan pemilihan
+mode dan batasannya.
 
 Kualifikasi referensi menjelaskan kebijakan akses dan pemeriksaan.
 Kualifikasi ini terpisah dari mode eksekusi serta dari kepemilikan atau
@@ -148,8 +151,12 @@ dimaksudkan dapat diperiksa.
 ### Perkakas dan siklus pengembangan {#tools-and-the-development-loop}
 
 CLI menyatukan kompilasi dan eksekusi bersama perintah untuk pemformatan,
-pengujian, dan analisis. Integrasi editor menggunakan server bahasa.
-Mulailah dengan [perkakas CLI](/id/docs/tooling/cli),
+pengujian, dan analisis. Untuk ruang kerja lokal terintegrasi dengan
+editor, tampilan arsitektur sumber, dan hasil eksekusi yang terikat pada
+sumber, luncurkan **Verum Studio** dengan `verum studio .` (lihat
+[Ikhtisar Studio](/id/studio) dan
+[Manual Studio](/id/docs/tooling/studio)). Integrasi editor menggunakan
+server bahasa. Mulailah dengan [perkakas CLI](/id/docs/tooling/cli),
 [dukungan editor](/id/docs/tooling/lsp), atau
 [referensi perintah](/id/docs/reference/cli-commands).
 

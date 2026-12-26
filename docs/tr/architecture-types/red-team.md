@@ -5,7 +5,7 @@ description: "ATS-V mimari tür sistemine yönelik on açık saldırı vektörü
 slug: "/tr/docs/architecture-types/red-team"
 locale: "tr"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # Hasmane tehdit modellemesi — kapatılmış saldırı vektörleri {#adversarial-threat-modelling-closed-attack-vectors}
@@ -36,10 +36,11 @@ module evil.cog;
 `core.architecture.types` içinde özel yetkiler
 `Capability.CustomCapability(Text)` kullanır ve çekirdek tarafında
 bir `CapabilitySchema` kaydıyla (`description`, `transfers_privilege`,
-`subsumed_by`) birlikte `Capability::Custom { tag, schema }` olarak
-yansıtılır. Ayrıştırma zamanında `@arch_module(...)`, `Capability.Custom("admin")`
-ifadesini (ve tanınmayan herhangi bir yetki ifadesini) tutucu şema
-varsayılanlarıyla (`transfers_privilege: false`) `Capability::Custom`
+`subsumed_by`) birlikte `verum_kernel::arch::Capability::Custom { tag, schema }`
+olarak yansıtılır. Ayrıştırma zamanında `@arch_module(...)`,
+`Capability.Custom("admin")` ifadesini (ve tanınmayan herhangi bir
+yetki ifadesini) tutucu şema varsayılanlarıyla
+(`transfers_privilege: false`) `verum_kernel::arch::Capability::Custom`
 içine ayrıştırır.
 
 **Kapanış olmadan neden işe yarardı.** Kaynak özel bir etiket
@@ -374,10 +375,11 @@ yerleşik CHL varyantının (`ZfcTwoInacc`, `Cic`, `Mltt`, `Hott`,
 olan — herhangi bir `Lifecycle.Theorem(...)` şekli üzerinde
 `declarations.anchoring` değeri `Maybe.None` olduğunda tetiklenir
 (`strict: true` ise `Severity.Error`, `strict: false` ise
-`Severity.Warning`). `arch_parse::parse_foundation` işlevinin şu anda
+`Severity.Warning`). `verum_kernel::arch_parse::parse_foundation` işlevinin şu anda
 `@arch_module(...)` üzerinde yalnızca altı yerleşik CHL varyantını
-ayrıştırdığına dikkat edin; `AP-039`, bir `Foundation::Custom` şekli
-çekirdek anti-kalıp denetimine girdiğinde sınırı zorlar.
+ayrıştırdığına dikkat edin; `AP-039`, bir
+`verum_kernel::arch::Foundation::Custom` şekli çekirdek anti-kalıp
+denetimine girdiğinde sınırı zorlar.
 
 ## Yeni vektörler nasıl eklenir {#how-new-vectors-get-added}
 

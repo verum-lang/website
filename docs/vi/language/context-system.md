@@ -4,7 +4,7 @@ title: Hệ thống ngữ cảnh
 description: "Tài liệu Verum: Hệ thống ngữ cảnh."
 locale: "vi"
 canonicalId: "language/context-system"
-canonicalSha256: "68a7821bd4325b8f"
+canonicalSha256: "c5aa409ab416952c"
 slug: "/vi/docs/language/context-system"
 ---
 
@@ -314,14 +314,17 @@ fn maybe_log(msg: &Text)
            Metrics if cfg.metrics_enabled]
 {
     Logger.info(msg);
-    if cfg.analytics_enabled { Analytics.track(msg); }
-    if cfg.metrics_enabled   { Metrics.increment("msgs"); }
+    @cfg(feature = "analytics_enabled") { Analytics.track(msg); }
+    @cfg(feature = "metrics_enabled")   { Metrics.increment("msgs"); }
 }
 ```
 
-`cfg.flag` là một giá trị boolean thời điểm biên dịch từ các tính năng trong `Verum.toml`.
-Biên dịch với `--features analytics` sẽ bật quyền năng
-có điều kiện đó; nếu không có cờ này, ngữ cảnh sẽ không bị yêu cầu và cũng không được phát sinh.
+Bên trong `using [...]`, `cfg.<flag>` là một điều kiện thời điểm biên dịch được
+hậu thuẫn bởi mục `[features]` trong `Verum.toml`; bên trong thân hàm, hãy dùng
+`@cfg(feature = "...")` (xem
+[Thuộc tính → Biên dịch có điều kiện](/vi/docs/language/attributes#conditional-compilation-cfg)).
+Biên dịch với `--features analytics_enabled` sẽ bật quyền năng có điều kiện
+đó; nếu không có cờ này, ngữ cảnh sẽ không bị yêu cầu và cũng không được phát sinh.
 
 Điều kiện cũng có thể là:
 
@@ -537,7 +540,7 @@ một phác thảo cấu trúc, không phải một chương trình độc lập
 `core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
-fn main() {
+async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
             Clock    = SystemClock.new(),
@@ -547,15 +550,16 @@ fn main() {
         let mut server = HttpServer.bind(&":8080").await?;
         server.serve(|req| handle(req)).await?;
     }
+    Result.Ok(())
 }
 
-async fn handle(req: Request) -> Response
+async fn handle(req: Request) -> Result<Response, AppError>
     using [Database, Logger, Clock, Metrics]
 {
     let now = Clock.now();
     Logger.info(&f"req {req.path} at {now}");
     Metrics.increment("requests.total");
-    ok_response(&Database.find_user(req.auth)?)
+    Result.Ok(ok_response(&Database.find_user(req.auth)?))
 }
 ```
 
@@ -595,7 +599,7 @@ async fn test_handler() {
             Clock    = FakeClock.at(epoch()),
             Metrics  = NullMetrics.new() {
         let req = Request.get("/users/42");
-        let resp = handle(req).await;
+        let resp = handle(req).await.unwrap();
         assert_eq(resp.status.code(), 200);
     }
 }
@@ -617,8 +621,10 @@ type NullMetrics is {};
 ```
 :::
 
-Không cần framework giả lập. Không cần DI container. Ngữ cảnh chỉ đơn giản là kiểu;
-`provide` chỉ đơn giản là phép gán; phần còn lại do trình biên dịch lo.
+Không cần framework giả lập. Không cần DI container. Ngữ cảnh là các giao diện
+quyền năng được khai báo (không phải kiểu giá trị thông thường); `provide` gắn kết
+một bản cài đặt cụ thể cho một phạm vi từ vựng, và trình biên dịch kiểm chứng
+phần còn lại.
 
 Bản dựng hoàn chỉnh nằm trong [Hướng dẫn dịch vụ HTTP](/vi/docs/tutorials/http-service).
 

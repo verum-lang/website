@@ -4,7 +4,7 @@ title: 運算子
 description: 完整運算子一覽表 — 優先順序、結合性與多載協定。
 locale: "zh-tw"
 canonicalId: "reference/operators"
-canonicalSha256: "bebc81aaae2a6599"
+canonicalSha256: "401c915f3074a7ea"
 slug: "/zh-tw/docs/reference/operators"
 ---
 
@@ -18,25 +18,29 @@ slug: "/zh-tw/docs/reference/operators"
 
 | 優先順序 | 運算子                                                        | 結合性 | 多載協定                  |
 |-----:|------------------------------------------------------------------|--------|---------------------------|
-| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | 左結合 | —                         |
-| 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&unsafe x`, `*x` | 前置   | `Neg`, `Not`, `BitNot` / `Deref` |
-| 3    | `as`（轉型）                                                     | 左結合 | `From`, `Into`            |
-| 4    | `**`（指數）                                                     | 右結合 | `Pow`                     |
+| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | 左結合 | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | 前置 | `Neg`, `Not`, `Deref` |
+| 3    | `as`（轉型）                                                     | 左結合 | —（編譯器檢查的轉型）     |
+| 4    | `**`（指數）                                                     | 右結合 | —（內建數值運算）         |
 | 5    | `*`, `/`, `%`                                                    | 左結合 | `Mul`, `Div`, `Rem`       |
 | 6    | `+`, `-`                                                         | 左結合 | `Add`, `Sub`              |
 | 7    | `<<`, `>>`                                                       | 左結合 | `Shl`, `Shr`              |
 | 8    | `&`（位元 AND）                                                  | 左結合 | `BitAnd`                  |
 | 9    | `^`（位元 XOR）                                                  | 左結合 | `BitXor`                  |
 | 10   | `\|`（位元 OR）                                                  | 左結合 | `BitOr`                   |
-| 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is`                     | 左結合 | `Eq`, `Ord` / `PartialOrd`|
+| 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`          | 左結合 | `Eq` / `PartialEq`, `Ord` / `PartialOrd` |
 | 12   | `&&`（邏輯 AND）                                                 | 左結合 | 短路求值                  |
 | 13   | `\|\|`（邏輯 OR）                                                | 左結合 | 短路求值                  |
-| 14   | `??`, `..`, `..=`, `->` / `implies`, `=>`, `<->` / `iff`         | 右結合 | —                         |
-| 15   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | 右結合 | `AddAssign`, `SubAssign`, …|
-| 16   | `\|>`（管線）                                                    | 左結合 | —                         |
+| 14   | `..`, `..=`（範圍）                                              | 不結合 | —                         |
+| 15   | `??`（空值合併）                                                 | 右結合 | —                         |
+| 16   | `->` / `implies`, `=>`, `<->` / `iff`（蘊含／雙條件）            | 右結合 | —                         |
+| 17   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | 右結合 | `AddAssign`, `SubAssign`, … |
+| 18   | `\|>`（管線）                                                    | 左結合 | —                         |
 
 **數字越小表示繫結越緊密。**`a + b * c` 會解析為
 `a + (b * c)`，因為 `*`（5）比 `+`（6）繫結更緊密。
+
+**範圍、空值合併與蘊含佔據三個不同層級**（14、15 與 16）：`..` / `..=` 比 `??` 繫結更緊密，而 `??` 又比 `->` / `implies` / `=>` / `<->` / `iff` 更緊密。`??` 與蘊含運算子皆為右結合（`a ?? b ?? c` 會分組為 `a ?? (b ?? c)`，而 `P implies Q implies R` 會分組為 `P implies (Q implies R)`）。
 
 **三個位元運算子屬於三個不同層級，而非同一層級** — 與 C 語言相同，`&`
 比 `^` 緊密，`^` 比 `|` 緊密。因此 `a | b & c` 等同於
@@ -48,7 +52,7 @@ slug: "/zh-tw/docs/reference/operators"
 `Bool` 與數字比較）；請改寫為 `a < b && b < c`。`is` 與 `in` 也位於此層級。
 
 **指派運算會涵蓋整個右側運算式**：`x = a ?? b` 等同於
-`x = (a ?? b)`。只有管線 `|>` 比指派更寬鬆，因此 `x = a |> f`
+`x = (a ?? b)`。只有管線 `|>`（第 18 級）比指派更寬鬆，因此 `x = a |> f`
 會分組為 `(x = a) |> f` — 若你的本意是將管線運算後的值指派給變數，請加上括號：`x = (a |> f)`。
 
 **前置運算子比 `as` 繫結更緊密**：`-a as Int` 等同於
@@ -65,10 +69,8 @@ slug: "/zh-tw/docs/reference/operators"
 | `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
 | `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
 | `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
-| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
 | `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
-| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
-| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `!a`, `~a`     | `Not`                    | `fn not(self) -> Self.Output`                         |
 | `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
 | `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
 | `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
@@ -78,7 +80,7 @@ slug: "/zh-tw/docs/reference/operators"
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
 | （`*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` 亦同） |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
-| `a < b`        | `Ord`, `PartialOrd`      | 透過 `cmp(&Self) -> Ordering`                         |
+| `a < b`        | `Ord`, `PartialOrd`      | `fn cmp(&self, other: &Self) -> Ordering` / `fn partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
@@ -109,6 +111,7 @@ Tier 0 與 Tier 1 AOT 中皆會透過運算元的標準宣告名義擁有者進�
 |-----------|---------------------------------------------------------|
 | `&&`      | 邏輯 AND，短路求值（若左側為 false 則略過右側）。       |
 | `\|\|`    | 邏輯 OR，短路求值。                                     |
+| `**`      | 指數運算（內建數值運算；右結合）。                      |
 | `=`       | 指派。                                                  |
 | `..`      | 半開區間（不含上限）。                                  |
 | `..=`     | 閉區間（含上限）。                                      |
@@ -140,7 +143,7 @@ Tier 0 與 Tier 1 AOT 中皆會透過運算元的標準宣告名義擁有者進�
 ## 一元參考運算子 {#unary-reference-operators}
 
 ```verum
-&x              // Tier 0 受管參考（CBGR 1.2–1.7 ns）
+&x              // Tier 0 受管參考（CBGR < 15 ns 設計目標）
 &checked x      // Tier 1 編譯器證明安全（0 ns）
 &unsafe x       // Tier 2 程式設計師證明安全（0 ns），需要 `unsafe` 區塊
 &mut x          // 可變參考
@@ -175,7 +178,7 @@ if x is not None             { use(x); }             // 否定測試
 :::note{title="`is` 不接受守衛條件，且型別測試屬於模式"}
 
 **模式後方加上守衛條件屬於語法錯誤。** 沒有 `is P if cond` 這種寫法；
-`matches!(x, P if cond)` 在 Verum 中應改寫為帶有守衛分支的 `match`。
+帶有守衛條件的模式測試必須寫成帶有守衛分支的 `match`。
 
     if v is Some2(n) if n > 0 { ... }
     error<E018>: Parse error: unexpected keyword `if`, expected `{`
@@ -197,16 +200,16 @@ if x is not None             { use(x); }             // 否定測試
 
 ## `as` 運算子 {#the-as-operator}
 
-`as` 執行的是**值轉換** — 而非原始記憶體重新解讀（reinterpret）：
+`as` 會在相容的基本型別、數值、字元、布林、指標、參考以及協動物件型別之間執行**由編譯器檢查的轉換**：
 
 ```verum
-let n: Int = 3.7 as Int;        // 截斷為 3（透過 Float.to_int）
-let s: Int = "42" as Int;       // 解析字串 — 若無法解析則在編譯期報錯
+let n: Int = 3.7 as Int;        // 向零截斷為 3（伴隨截斷警告）
+let code: Int = 'A' as Int;     // Unicode 純量值（65）
 let p: &unsafe Byte = slice.as_ptr();
 let b: Byte = n as Byte;
 ```
 
-`as` 在有實作時會分派至 `From`/`Into` 協定，對基本型別則分派至編譯器內建轉換。
+`as` **不會**分派至 `From` / `Into` 協定，也無法解析 `Text`（寫成 `"42" as Int` 會造成型別錯誤）。若要解析文字，請使用 `Text.parse_int()` 或 `FromStr.from_str`（例如 `"42".parse_int()` 或 `Int.from_str(&"42")`）。若要進行使用者定義型別的轉換，請呼叫 `From.from(...)`、`.into()`、`TryFrom.try_from(...)` 或 `.try_into()`。
 
 ## 管線 `|>` 與方法管線 `|> .method()` {#pipe-and-method-pipe-method}
 
@@ -253,7 +256,7 @@ let name = preferred ?? default ?? "anonymous";
 // preferred 與 default 型別皆為 Maybe<Text>；"anonymous" 為最終後備值
 ```
 
-若 `a.is_some()` 為真，`a ?? b` 回傳 `a.unwrap()`，否則回傳 `b`。採用左結合串接。
+若 `a.is_some()` 為真，`a ?? b` 回傳 `a.unwrap()`，否則回傳 `b`。採用右結合串接（`a ?? b ?? c` 會分組為 `a ?? (b ?? c)`）。
 
 ## 錯誤傳播 `?` {#error-propagation}
 

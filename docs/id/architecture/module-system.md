@@ -4,7 +4,7 @@ title: "Sistem modul"
 description: "Bagaimana pemuat, registri, alokator ID, aturan kata kunci, dan resolusi metode bekerja sama di seluruh kompilasi Verum."
 locale: "id"
 canonicalId: "architecture/module-system"
-canonicalSha256: "898638192468772b"
+canonicalSha256: "ee99ca772da501e1"
 slug: "/id/docs/architecture/module-system"
 ---
 
@@ -54,7 +54,8 @@ Berkas yang sama dapat muncul di bawah dua jalur bertitik:
 Keduanya harus meresolusi ke kunci yang sama. Menyetel `cog_name` pada
 `ModuleLoader` dan `ModuleRegistry` menegakkan hal ini: jalur apa pun yang
 segmen pertamanya cocok dengan nama cog dikanonikalisasi dengan menghapus
-segmen tersebut. `Pipeline::new_core` dan `Pipeline::new` sama-sama mengunci
+segmen tersebut. `CompilationPipeline::new_core` dan
+`CompilationPipeline::new` sama-sama mengunci
 `cog_name = "core"` pada registri seluruh sesi dan pada setiap pemuat yang
 diturunkan dari sesi, sehingga setiap pemuat melihat aturan kanonikalisasi yang
 sama.
@@ -75,7 +76,7 @@ sehingga pemuat independen tidak pernah mencetak ID yang saling bertabrakan:
   setiap pemuat yang dibuatnya.
 - `Session::module_id_allocator()` dan `Session::file_id_allocator()`
   membagikan pegangan `Shared<AtomicU32>` ke pemuat sekunder yang dibuat di
-  tempat lain (seperti `lazy_resolver` milik `Pipeline::new`).
+  tempat lain (seperti `lazy_resolver` milik `CompilationPipeline::new`).
 
 Aturan praktisnya: **setiap `ModuleLoader` yang dibuat selama kompilasi harus
 dibangun melalui `session.create_module_loader()` atau harus melampirkan kedua

@@ -5,7 +5,7 @@ description: "Verum’un Mimari Tür Sistemi — mimarinin kendisini türlendiri
 slug: "/tr/docs/architecture-types"
 locale: "tr"
 canonicalId: "architecture-types/index"
-canonicalSha256: "09a19f9e02cd3370"
+canonicalSha256: "d0a7d2a2cc3d39e7"
 ---
 
 # Tür Olarak Mimari (ATS-V) {#architecture-as-types-ats-v}
@@ -354,7 +354,7 @@ $ verum arch query --at src/checkout.vr --json # çıkarsanan ve sabitlenen yetk
 $ verum audit --arch-discharges                # 46 anti-örüntü + çekirdek mimari yerleşikleri
 $ verum audit --counterfactual                 # bir kararı değiştirirsek neler değişir?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
-$ verum audit --differential-kernel            # iki bağımsız çekirdek mutabık kalır
+$ verum audit --differential-kernel            # 3 yuvalı denetim: substitution + NbE + kernel_v0 ilke sarmalayıcısı
 $ verum audit --reflection-tower               # sıra sayısına göre dizinli meta-sağlamlık
 $ verum audit --bundle                         # güncel kapı yürütme tanı çıktıları; toplu kanıt iddiası yok
 ```

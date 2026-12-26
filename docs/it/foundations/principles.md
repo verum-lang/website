@@ -4,7 +4,7 @@ title: Principi di ingegneria
 description: "I principi ingegneristici che guidano ogni decisione in Verum — pagare solo per ciò che si usa, onestà semantica, chiusura su tre assi, nessun runtime nascosto e i principi che consentono a un unico sorgente di spaziare dal firmware per microcontrollori fino ai corpora di teoremi verificati."
 locale: "it"
 canonicalId: "foundations/principles"
-canonicalSha256: "926a5db62f70a94f"
+canonicalSha256: "450770dbc6c9bdd2"
 slug: "/it/docs/foundations/principles"
 ---
 
@@ -191,7 +191,7 @@ sull'invariante della partita doppia) e un corpus di teoremi di ricerca
 (`@verify(proof)` sull'intero modulo) — *all'interno dello stesso progetto*.
 **Si veda [Verifica → verifica graduale](/it/docs/verification/gradual-verification).**
 
-## 5. Nessuno stato nascosto, nessun effetto nascosto {#5-no-hidden-state-no-hidden-effects}
+## 5. Nessuno stato nascosto, nessuna dipendenza nascosta {#5-no-hidden-state-no-hidden-dependencies}
 
 Ogni dipendenza è **esplicita**. Una funzione che ha bisogno di un `Database`
 dichiara `using [Database]`. Una funzione che ha bisogno di un `Logger` dichiara
@@ -306,7 +306,7 @@ richiede enumerazione.
 ingegneristica portante, visibile nella cronaca di audit. Rimuovere un assioma
 citato è una riduzione misurabile della base fidata. Promuovere una regola
 ammessa con riserva a regola dimostrata dal framework è un miglioramento
-concreto e attribuibile. **Si veda [Verifica → kernel fidato](/it/docs/verification/trusted-kernel).**
+concreto e attribuibile. **Si veda [Architettura → kernel fidato](/it/docs/architecture/trusted-kernel).**
 
 ## 8. Un unico sorgente, nessuna biforcazione tra dialetti {#8-single-source-no-fork-between-dialects}
 
@@ -381,7 +381,8 @@ merita». Il linguaggio ammette:
   normale inferenza di tipo; il motore di verifica chiude i predicati nei siti
   di utilizzo; il runtime non vede mai il raffinamento.
 - **Tipi dipendenti** con Σ, Π, tipi identità e path cubici. Un array
-  indicizzato per lunghezza `[T; n]` (o `List<T, n>`) la cui lunghezza è un
+  indicizzato per lunghezza `[T; n]` (o una coppia dipendente
+  `type SizedVec is n: Int, data: [Int; n];`) la cui lunghezza è un
   intero a livello di tipo si compone con i normali siti di chiamata generici.
   Un path `Path<A>(a, b)` tra due valori è una prova di prima classe della loro
   uguaglianza.

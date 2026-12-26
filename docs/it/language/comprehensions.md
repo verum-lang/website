@@ -4,7 +4,7 @@ title: Comprensioni
 description: "Comprensioni per liste, stream, mappe, insiemi e generatori con sintassi unificata delle clausole."
 locale: "it"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/it/docs/language/comprehensions"
 ---
 
@@ -155,9 +155,10 @@ fn main() {
 La più lazy tra le forme di contenitore: nessuna materializzazione, nessuna infrastruttura
 di stream, solo il protocollo iteratore. Un'espressione `gen{…}` viene valutata
 a un `Generator<T>`; una funzione può restituirla con quel nome concreto
-oppure nasconderla dietro un tipo esistenziale `some I: Iterator<Item = T>` —
-Verum non ha zucchero sintattico `impl Trait` in posizione di ritorno, `some` è la
-parola chiave reale (vedi
+oppure nasconderla dietro la sintassi canonica per i tipi di ritorno
+esistenziali `some I: Iterator<Item = T>` (la grammatica accetta anche
+`implement Protocol` e `impl Protocol` per tipi di protocollo statici,
+mentre `some` è la forma esistenziale idiomatica; vedi
 [Generici → Tipi esistenziali](/it/docs/language/generics#existential-types)).
 
 ```verum
@@ -179,7 +180,7 @@ Sebbene `core.async.generator.Generator<T>` implementi `Iterator`, il
 tipo generico `Generator<T>` inferito per un'espressione `gen{...}` non
 collega ancora il dispatch dei metodi di `Iterator` nel type checker: chiamare
 `.collect()` o `.next()` produce `error<E400>` e iterarlo con
-`for` produce `error<E405>`. Per ottenere iteratori lazy eseguibili oggi, usa i
+`for` produce `error<E405>`. Per ottenere iteratori lazy eseguibili, usa i
 costruttori in `core.async.generator` (`Generator.from_fn`,
 `generator_from_fn`, `generator_unfold`, `generator_range`,
 `generator_repeat`, `generator_successors`) oppure definisci una funzione generatore
@@ -258,7 +259,7 @@ let inc    = stream[0..=100];            // [0, 100] lazy
 
 I letterali stream sono accettati dal parser (`stream_literal_expr`) e
 dispongono di lowering VBC, sebbene l'inferenza di tipo autonoma per i letterali stream
-richieda attualmente ulteriore contesto di tipo. Per ottenere stream eseguibili oggi,
+richieda attualmente ulteriore contesto di tipo. Per ottenere stream eseguibili,
 usa i costruttori in `core.async.stream` (`iter`, `stream_once`,
 `stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`,
 `stream_unfold`, `interval`; vedi [`stdlib/async`](/it/docs/stdlib/async)).

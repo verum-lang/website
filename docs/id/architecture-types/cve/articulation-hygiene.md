@@ -5,7 +5,7 @@ description: "Disiplin yang melindungi kerangka CVE dari jebakan antifilosofis: 
 slug: "/id/docs/architecture-types/cve/articulation-hygiene"
 locale: "id"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE — higienitas artikulasi (L6) {#cve-articulation-hygiene-l6}
@@ -336,7 +336,7 @@ $$
 $$
 
 `FixpointClass` di sisi Verum
-(`core/architecture/types.vr::FixpointClass`, dicerminkan oleh
+(`core.architecture.types.FixpointClass`, dicerminkan oleh
 `verum_kernel::arch::FixpointClass`) menghuni pengklasifikasi
 universal ini secara langsung: ia adalah tipe rekaman
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$
@@ -380,7 +380,8 @@ kanonik $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$:
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | sesuai sitasi |
 
 Sebuah saksi dikonstruksi secara ergonomis dengan memanggil
-`fixpoint_class_banach()` (sepadan dengan `FixpointClass::banach()` di
+`fixpoint_class_banach()` (sepadan dengan
+`verum_kernel::arch::FixpointClass::banach()` di
 sisi kernel), sambil memaparkan kategori dan kelas endomorfisma sebagai
 bidang kelas-pertama yang dapat di-kueri alih-alih menyembunyikannya
 di dalam tag datar.
@@ -401,7 +402,7 @@ jumlah komponen diuji-pin oleh
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 **`SelfReferenceWitness`**
-(`core/architecture/types.vr::SelfReferenceWitness`) mengemas pasangan
+(`core.architecture.types.SelfReferenceWitness`) mengemas pasangan
 operator + titik tetap beserta kelas titik tetap yang disitir:
 
 ```verum
@@ -414,7 +415,7 @@ public type SelfReferenceWitness is {
 
 Saksi tersebut berada di `ShapeDeclarations.self_reference:
 Maybe<SelfReferenceWitness>`
-(`core/architecture/types.vr::ShapeDeclarations`) bersama
+(`core.architecture.types.ShapeDeclarations`) bersama
 `purpose`, `substrate`, `anchoring`, dan `e_sense`. Predikat `AP-040`
 `check_self_reference_without_operator` dalam
 `crates/verum_kernel/src/arch_anti_pattern.rs` menegakkan bahwa setiap

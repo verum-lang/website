@@ -4,7 +4,7 @@ title: 解構
 description: "在 `let`、指派與參數中的元組、陣列、記錄及巢狀解構。"
 locale: "zh-tw"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/zh-tw/docs/language/destructuring"
 ---
 
@@ -80,7 +80,7 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### 變體 {#variants}
 
-變體解構結合了記錄與元組形式：
+變體解構結合了記錄與元組形式。由於多變體和型別屬於**可反駁（refutable）**型別，單純的 `let` 會遭到拒絕——請使用 `let ... else`、`if let` 或 `match`：
 
 ```verum
 type Event is
@@ -88,10 +88,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // 元組變體
-let Event.Keypress { code, modifiers } = ev; // 記錄變體
-let Event.Tick = ev;                         // 單元變體
+let Event.Click(pos) = ev else { return; };  // 可反駁元組變體
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+單純的 `let` 僅適用於不可反駁的單一變體型別。
 
 ## 解構指派 {#destructuring-assignment}
 
@@ -107,11 +113,13 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // 陣列位置指派
 ```
 
-記錄解構指派：
+記錄解構指派會重新指派由模式具名繫結的既有可變變數：
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // 更新 timeout 欄位
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // 重新指派區域變數 `timeout`
+cfg.timeout = timeout;
 ```
 
 ### 搭配解構的複合指派 {#compound-assignment-with-destructuring}
@@ -131,7 +139,7 @@ let mut scores = [10, 20, 30];
 當解構可能會失敗時——亦即屬於可反駁（refutable）模式——請使用 `let else` 來強制提供一個發散（diverging）的後備分支：
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -151,8 +159,8 @@ let [first, ..rest] = items else {
 可在 `if`/`while` 中使用 `&&` 串接多個可反駁模式：
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -164,7 +172,7 @@ if let Some(a) = ra
 `while let` 的運作方式相同：
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -191,19 +199,22 @@ for (i, item) in items.enumerate() {
 
 ## 函式參數中的解構 {#destructuring-in-function-parameters}
 
-參數的模式可以是任何模式：
+參數的模式可以是任何**不可反駁**的模式（元組、記錄、固定長度陣列）：
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// 遭到拒絕——多變體和型別的變體屬於可反駁模式：
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
-參數上的模式必須是**不可反駁的（irrefutable）**——它們必須永遠都能比對成功。在參數位置使用可反駁模式（例如變體）屬於編譯錯誤。當你需要比對可反駁形狀時，請改在函式主體內使用 `match`。
+參數上的模式必須是**不可反駁的（irrefutable）**——它們必須永遠都能比對成功。在參數位置使用可反駁模式（例如多變體和型別的變體）屬於編譯錯誤。當你需要比對可反駁形狀時，請改在函式主體內使用 `match`。
 
 ## 其餘與忽略 {#rest-and-ignore}
 
@@ -237,13 +248,17 @@ let Shape {
 
 ## 模式上的屬性 {#attributes-on-patterns}
 
-個別模式繫結可以攜帶屬性，用於最佳化提示或文件說明：
+函式參數模式可以攜帶適用於參數的屬性，例如 `@unused`、`@noescape` 或 `@no_alias`：
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+諸如 `@must_use` 與 `@cold` 等針對函式或型別的屬性，應附加於函式或型別宣告上，而非個別參數（`W0401`）或 `let` 繫結（`let` 陳述式不允許在 `let` 與模式之間放置屬性）。
 
 ## 語法定義 {#grammar}
 

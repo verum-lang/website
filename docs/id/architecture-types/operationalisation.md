@@ -5,7 +5,7 @@ description: "Bagaimana konsep metodologis ATS-V diekspos sebagai `public fn` di
 slug: "/id/docs/architecture-types/operationalisation"
 locale: "id"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # Operasionalisasi — pembantu data-murni dan pin keabsahan {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -103,7 +103,7 @@ pin lintas-sisi membandingkan kedua sisi.
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | Tag audit yang stabil. |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | Urutan parsial kronologis; `false` untuk pasangan yang tidak dapat dibandingkan. |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | Benar jhj `d.chosen` adalah `Some(_)`. |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | Benar jhj `d.chosen` adalah `Maybe.Some(_)`. |
 | `observer_tag(o)`                  | `Observer → Text`                | Tag audit yang stabil. |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | Daftar 5 kanonik (`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`). |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | Tag audit yang stabil. |
@@ -160,6 +160,13 @@ pin lintas-sisi membandingkan kedua sisi.
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | Tag audit yang stabil. |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | 13 nama bidang dasar yang dipin dari `@arch_module(...)`. |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | Pin: ukuran daftar bidang dasar tepat 13. |
+
+`core.architecture.parse.ArchParseError` mengekspos 5 varian galat Verum
+kanonik (`UnknownField`, `InvalidValue`, `MissingRequired`, `UnknownVariant`,
+`NotAnArchModuleAttribute`) dan mengimplementasikan `Display`, `Debug`,
+`PartialEq`, serta `Eq` (sementara `verum_kernel::arch_parse::ArchParseError`
+menambahkan varian ke-6 khusus-kernel `DuplicateDeclaration` untuk deklarasi
+atau bidang berulang).
 
 Selain 13 nama bidang dasar yang dipin (`exposes`,
 `requires`, `preserves`, `consumes`, `at_tier`, `foundation`,
@@ -284,7 +291,7 @@ pembantu di atas memenuhi syarat ini:
   analisis kasus berhingga.
 - `tier_compatible_with` pada dasarnya memiliki bentuk yang sama dengan
   penelusuran dalam `tier_list_contains` yang terbatas.
-- `cve_closure_degree` menghitung diskriminan `Some` pada
+- `cve_closure_degree` menghitung diskriminan `Maybe.Some` pada
   rekaman tiga-bidang.
 - `time_point_precedes` mencocokkan pasangan — masa depan bercabang
   secara eksplisit tidak dapat dibandingkan.
@@ -433,6 +440,6 @@ Baik `core.architecture.types.Tier` maupun `verum_kernel::arch::Tier`
 menamai tingkat eksekusi khusus-pemeriksaan-tipe dengan `Check` (bukan `TierCheck`).
 Pengurai kernel `verum_kernel::arch_parse::parse_tier` menerima
 `Tier.Check` di dalam `@arch_module(at_tier: Tier.Check)` dan menolak
-`Tier.TierCheck` dengan `UnknownVariant { kind: "Tier", value: "TierCheck" }`.
+`Tier.TierCheck` dengan `ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }`.
 Uji keselarasan lintas-sisi `pin_tier_variants_aligned` menegakkan
 agar kedua sisi mempertahankan pengidentifikasi `Check`.

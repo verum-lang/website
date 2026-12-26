@@ -4,7 +4,7 @@ title: Aturan lint
 description: "Dokumentasi Verum: Aturan lint."
 locale: "id"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "f5e2e25bb7860810"
+canonicalSha256: "b81fe942cf397830"
 slug: "/id/docs/reference/lint-rules"
 ---
 
@@ -244,23 +244,38 @@ write_to_disk(&buf)?;                 // propagasi
 
 ### `missing-cleanup` — *warn* {#missing-cleanup-warn}
 
-Tipe yang memegang sumber daya (berkas, soket, kunci, alokasi) tidak
-memiliki implementasi protokol `Cleanup`. Tanpa `Cleanup`, sumber daya
-akan bocor kecuali dibebaskan secara eksplisit — mengandalkan pengguna
-untuk mengingat pemanggilan `close()` secara eksplisit adalah pola bug
-yang justru melatarbelakangi diciptakannya RAII / `Cleanup`.
+Tipe yang mendefinisikan metode pelepasan sumber daya secara manual (`close()`
+atau `free()`) tidak memiliki implementasi destruktor otomatis.
+Mengandalkan pemanggil untuk mengingat pemanggilan `close()` secara eksplisit
+dapat membocorkan sumber daya pada pengembalian lebih awal atau jalur galat.
+
+Protokol destruktor pustaka standar Verum di `core.base.protocols`
+adalah `Drop` (`fn drop(&mut self)`), yang dipanggil secara otomatis oleh
+runtime saat nilai yang dimiliki keluar dari cakupan:
 
 ```verum
-// memicu aturan
+// memicu aturan — close() manual tanpa protokol destruktor
 type FileHandle is { fd: Int };
 
-// dibungkam — destruksi membebaskan FD secara otomatis
+implement FileHandle {
+    public fn close(&mut self) { close_fd(self.fd); }
+}
+
+// pembersihan RAII idiomatis menggunakan core.base.protocols.Drop
 type FileHandle is { fd: Int };
 
-implement Cleanup for FileHandle {
-    fn cleanup(self) { close_fd(self.fd); }
+implement Drop for FileHandle {
+    fn drop(&mut self) { close_fd(self.fd); }
 }
 ```
+
+:::note{title="Pemeriksaan pemindaian teks saat ini"}
+Tahap pemindaian teks `missing-cleanup` saat ini memeriksa tajuk
+`implement Cleanup for <Type>` alih-alih `implement Drop for <Type>`.
+Jika sebuah tipe sumber daya mengimplementasikan `Drop` dan masih memicu
+`missing-cleanup`, bungkam pada deklarasinya dengan
+`@allow("missing-cleanup", reason = "implements Drop")`.
+:::
 
 ### `missing-timeout` — *warn* {#missing-timeout-warn}
 
@@ -382,7 +397,7 @@ Perulangan rapat dengan banyak dereferensi referensi yang dikelola CBGR
 (referensi generasional berbasis kapabilitas). Setiap dereferensi memakan
 ~15 ns; mempromosikannya ke `&checked` (terbukti aman oleh kompilator)
 menurunkannya menjadi 0 ns. Ambang batas diatur melalui opsi konfigurasi
-`--cbgr-hotspot.loop-iteration-threshold`.
+`[lint.rules.cbgr-hotspot].loop-iteration-threshold`.
 
 ```verum
 let n = vec.len();
@@ -426,22 +441,27 @@ membawa rentang byte yang presisi untuk tindakan kode LSP.
 
 ### `cbgr-budget-exceeded` — *warn* {#cbgr-budget-exceeded-warn}
 
-Penegakan anggaran CBGR secara statis + berbasis profil. Anggaran
-per-modul yang dideklarasikan melalui `[lint.cbgr_budgets]` dibandingkan
-dengan estimasi statis 15 ns per dereferensi terkelola (baku) atau
-`deref_ns_p99` terukur dari berkas profil.
+Menegakkan anggaran biaya dereferensi CBGR per-modul yang dideklarasikan di
+bawah `[lint.cbgr_budgets]`. Referensi CBGR terkelola (`&` / `&mut`) di dalam
+modul yang anggaran `max_check_ns`-nya berada di bawah biaya per-dereferensi
+efektif memicu aturan ini; promosikan referensi panas ke `&checked` (terbukti
+oleh kompilator, 0 ns) atau `&unsafe` (bukti keamanan manual, 0 ns).
 
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
-measurements     = "target/cbgr-profile.json"
+measurements     = "target/cbgr-profile.json"   # JSON profil opsional
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
-"core.runtime"   = { max_check_ns = 0 }   # 0 = referensi terkelola dilarang
+"core.runtime.*" = { max_check_ns = 0 }         # 0 = referensi terkelola dilarang
 ```
 
-Bentuk berkas profil (dari `verum bench --emit-cbgr-profile`):
+Resolusi memilih pola modul paling spesifik dan kembali ke
+`default_check_ns`. Ketika `measurements` menunjuk ke profil JSON yang dapat
+dibaca dan cocok dengan skema di bawah, `deref_ns_p99` tercatat milik modul
+tersebut dibandingkan dengan `max_check_ns` (memicu ketika
+`max_check_ns < deref_ns_p99`):
 
 ```json
 {
@@ -452,33 +472,11 @@ Bentuk berkas profil (dari `verum bench --emit-cbgr-profile`):
 }
 ```
 
-Ketika suatu modul muncul di dalam profil, biaya terukurnya yang menang —
-aturan memicu ketika `max_check_ns < deref_ns_p99`. Ketika profil tidak ada
-atau tidak dapat diparsing, cadangan statis berlaku dan peringatan stderr
-ditampilkan.
-
-
-Referensi CBGR terkelola (`&` / `&mut`, ~15 ns per dereferensi) digunakan
-di dalam modul yang anggaran `[lint.cbgr_budgets].max_check_ns`-nya berada
-di bawah biaya statis per dereferensi. Promosikan ke `&checked` (terbukti
-oleh kompilator, 0 ns) atau `&unsafe` (keamanan manual, 0 ns).
-
-```toml
-[lint.cbgr_budgets]
-default_check_ns = 15            # baku: sesuai dengan spesifikasi
-
-[lint.cbgr_budgets.modules]
-"app.handlers.*" = { max_check_ns = 30 }
-"core.runtime.*" = { max_check_ns = 0 }    # 0 = referensi terkelola dilarang
-```
-
-Resolusi: pola modul paling spesifik yang menang; kembali ke
-`default_check_ns` jika tidak ada yang cocok. Penegakan bersifat **statis**:
-jika anggaran yang dikonfigurasi di bawah `15 ns` (satu dereferensi
-termurah), setiap referensi `&` terkelola di dalam modul yang cocok akan
-memicu aturan. Pemeriksaan ini dimaksudkan sebagai kawat pemicu — tetapkan
-anggaran untuk modul panas dan linter akan menandai bentuk referensi apa
-pun yang *tidak mungkin* memenuhinya, bahkan sebelum profil dijalankan.
+Ketika `measurements` dihilangkan, tidak ada, atau tidak dapat diparsing,
+penegakan menggunakan estimasi statis 15 ns per-dereferensi (memancarkan
+peringatan stderr jika berkas yang dikonfigurasi gagal diparsing): setiap
+modul yang anggarannya di bawah 15 ns menandai setiap referensi `&` / `&mut`
+terkelola secara statis.
 
 ## Gaya {#style}
 
@@ -649,8 +647,8 @@ mendeklarasikan lapisan dan/atau larangan:
 
 ```toml
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "stdlib"] }
-domain = { allow_imports = ["core", "stdlib", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.architecture.bans]
 "core.crypto" = ["core.testing"]
@@ -812,13 +810,13 @@ enabled = true
 ### `mount-cycle-via-stdlib` — *warn* {#mount-cycle-via-stdlib-warn}
 
 Berkas korpus pengguna melakukan mount terhadap jalur pustaka standar
-(`stdlib.X` atau `core.X`) yang segmen non-stdlib pertamanya bertumpukan
-dengan ruang nama pengguna tingkat atas. Menangkap siklus bolak-balik
-yang terlewat oleh `circular-import` karena pustaka standar merupakan
-kotak hitam dari sudut pandang linter. Positif palsu jarang terjadi tetapi
-tetap mungkin — bungkam dengan `@allow("mount-cycle-via-stdlib")` ketika
-jalur pustaka standar tersebut merupakan penerusan yang sah dengan nama
-berbeda.
+(`core.X`, atau `stdlib.X` warisan) yang segmen pertamanya setelah awalan
+bertumpukan dengan ruang nama pengguna tingkat atas. Menangkap siklus
+bolak-balik yang terlewat oleh `circular-import` karena pustaka standar
+merupakan kotak hitam dari sudut pandang linter. Positif palsu jarang
+terjadi tetapi tetap mungkin — bungkam dengan
+`@allow("mount-cycle-via-stdlib")` ketika jalur tersebut merupakan
+penerusan yang sah dengan nama berbeda.
 
 ### `pub-exports-unsafe` — *warn* {#pub-exports-unsafe-warn}
 
@@ -878,22 +876,24 @@ adalah alat yang tepat untuk satu bentuk bukti.
 
 ## Keluarga lint internal kompilator {#compiler-internal-lint-families}
 
-Aturan lint di atas menggunakan pengidentifikasi **kebab-case** dan
-memicu pada kode sumber pengguna. Lapisan lint kedua dipancarkan dari
-internal kompilator — aturan ini menangkap ketidaksinkronan antara kode
-pengguna dan subsistem intrinsik / staged-meta / pustaka standar. Aturan
-tersebut menggunakan pengidentifikasi **snake_case** (bentuk kabel yang
-diharapkan oleh `verum lint -D <name>`, `[lint.severity]`,
-`@allow / @deny / @warn`) serta kode `Wxxxx` / `Exxxx` yang diambil dari
-tiga rentang cadangan:
+Aturan `verum lint` mandiri di atas menggunakan pengidentifikasi
+**kebab-case** dan dicacah oleh `verum lint --list-rules`. Sekumpulan lint
+internal kompilator yang terpisah (didefinisikan di `verum_compiler::lint`)
+dipancarkan selama kompilasi (`verum build`) untuk menangkap ketidaksinkronan
+pada subsistem intrinsik, staged-meta, dan pustaka standar. Aturan tersebut
+menggunakan pengidentifikasi **snake_case** serta kode `Wxxxx` / `Exxxx` yang
+diambil dari tiga rentang:
 
-  * `09xx` — diagnostik pemanggilan intrinsik.
-  * `10xx` — diagnostik evaluasi staged-meta.
-  * `11xx` — bahaya API pustaka standar.
+* `09xx` — diagnostik pemanggilan intrinsik (`W0900`–`W0903`, `E0900`–`E0906`).
+* `10xx` — diagnostik evaluasi staged-meta (`W1000`–`W1002`, `E1000`–`E1005`).
+* `05xx` — bahaya API pustaka standar (`W0505` / `E0500`).
 
-Terapkan dengan cara yang sama seperti aturan kebab-case di atas (opsi
-CLI, berkas konfigurasi, atribut) — linter menerima kedua bentuk kabel
-pada permukaan yang sama.
+Pada `verum build`, opsi `-D <name>`, `-W <name>`, `-A <name>`, dan
+`-F <name>` mengonfigurasi lint build yang diterima oleh
+`verum_compiler::lint::LintConfig` (semua aturan `intrinsic_*` /
+`missing_intrinsic`, `missing_docs`, `missing_param_docs`, `doc_integrity`,
+dan `warnings`). Keluarga internal kompilator ini terpisah dari katalog
+`verum lint` dan tidak muncul di `verum lint --list-rules`.
 
 ### `intrinsic_*` — diagnostik pemanggilan intrinsik {#intrinsic-intrinsic-call-diagnostics}
 
@@ -913,28 +913,24 @@ dengan cara yang tidak cocok dengan bentuk registri.
 
 ### Diagnostik staged-meta {#staged-meta-diagnostics}
 
-Memicu dari evaluator staged-meta (tahap evaluasi `@meta` / `@const` /
-`@derive` / `@cfg`) ketika disiplin tahapan dilanggar.
+Memicu dari evaluator staged-meta (tahap evaluasi `meta fn` / `meta(N)` /
+`@const` / `@derive` / `@cfg`) ketika disiplin tahapan dilanggar.
 
 | Aturan                    | Baku | Kode Warn / Error | Memicu pada                                                                                     |
 |-------------------------|---------|-------------------|----------------------------------------------------------------------------------------------|
-| `stage_mismatch`        | error   | `W1000` / `E1001` | Ekspresi pada tahap runtime direferensikan dari badan `@meta` (atau sebaliknya).                  |
-| `cross_stage_call`      | error   | `W1000` / `E1002` | `@meta fn` dipanggil dari fungsi runtime atau sebaliknya tanpa atribut jembatan tahap (*stage-bridge*).  |
-| `stage_overflow`        | error   | `W1000` / `E1003` | Indeks tahap melampaui kedalaman menara tahap yang dikonfigurasi.                                        |
-| `cyclic_stage`          | error   | `W1000` / `E1004` | Graf pemanggilan tahap mengandung siklus (tidak akan berhenti pada waktu `@const`).                      |
-| `invalid_stage_escape`  | error   | `W1000` / `E1005` | Pelolosan `@const` (mis. `escape! { ... }`) digunakan dalam konteks di mana tahapnya tidak terikat.       |
-| `unused_stage`          | warn    | `W1001` / `E1000` | Impor `@meta` dibawa ke dalam cakupan tetapi tidak pernah diinstansiasi di titik evaluasi meta mana pun.   |
-| `stage_downgrade`       | warn    | `W1002` / `E1000` | Tahap diturunkan secara eksplisit melalui atribut; ditandai agar tahap audit dapat meninjau pilihan tersebut.  |
+| `stage_mismatch`        | error   | `W1000` / `E1001` | `quote { ... }` di dalam fungsi `meta` / `meta(N)` menghasilkan kode untuk tahap yang salah (Tahap N harus menghasilkan Tahap N−1). |
+| `cross_stage_call`      | error   | `W1000` / `E1002` | Fungsi `meta` bertahap lebih tinggi memanggil langsung fungsi bertahap lebih rendah alih-alih menghasilkan kode yang memanggilnya. |
+| `stage_overflow`        | error   | `W1000` / `E1003` | Fungsi mendeklarasikan tahap yang melampaui `max_stage_level` yang dikonfigurasi di `Verum.toml`. |
+| `cyclic_stage`          | error   | `W1000` / `E1004` | Graf pemanggilan tahap antar fungsi `meta` mengandung siklus (tidak akan berhenti pada waktu kompilasi). |
+| `invalid_stage_escape`  | error   | `W1000` / `E1005` | Pelolosan tahap `$(stage N){ expr }` (atau `lift(expr)`) menentukan tahap yang tidak valid atau tidak terikat. |
+| `unused_stage`          | warn    | `W1001` / `E1000` | Fungsi `meta(N)` didefinisikan tetapi tidak pernah dipanggil selama kompilasi. |
+| `stage_downgrade`       | warn    | `W1002` / `E1000` | Fungsi `meta(N)` hanya menghasilkan kode untuk Tahap N−2 atau lebih rendah dan dapat diturunkan ke tahap yang lebih rendah. |
 
 ### Bahaya API pustaka standar {#stdlib-api-hazards}
 
 | Aturan              | Baku | Kode Warn / Error | Memicu pada                                                                                        |
 |-------------------|---------|-------------------|-------------------------------------------------------------------------------------------------|
 | `map_get_hazard`  | warn    | `W0505` / `E0500` | `Map.get(key)` digunakan padahal `Map.get_or(key, default)` atau pencocokan pola pada nilai kembali `Maybe` adalah idiom yang direkomendasikan. |
-
-Nama-nama yang tercantum di bagian ini ditampilkan secara harfiah oleh
-`verum lint --list-rules` dan menerima kendali tingkat keparahan yang sama
-seperti aturan lainnya.
 
 ## Cara mengendalikan tingkat keparahan aturan {#how-to-control-rule-severity}
 
@@ -953,23 +949,26 @@ extends = "strict"           # menaikkan peringatan safety/verification menjadi 
 # 3. Berdasarkan kategori — implisit melalui tabel preset di atas.
 ```
 
-Ditambah kendali di titik pemanggilan langsung di dalam sumber itu sendiri
-— cakupan paling spesifik yang menang, mengalahkan `[lint.severity]` dan
-opsi CLI:
+Ditambah kendali di titik pemanggilan langsung di dalam sumber itu sendiri —
+nama aturan kebab-case harus dikutip sebagai literal string (tanpa tanda kutip,
+`unused-import` diparsing sebagai pengurangan). Rentang sumber paling spesifik
+menang saat terjadi tumpang tindih, dan `@allow` membungkam diagnostik yang
+cocok sebelum pencarian tingkat keparahan konfigurasi dijalankan:
 
 ```verum
-@allow(unused-import, reason = "needed by derive macro to see it")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "needed by derive macro to see it")
+mount core.base.protocols.*;
 
-@deny(unused-result)
+@deny("unused-result")
 fn must_use_result() -> Result<Int, Error> { /* ... */ }
 
-@warn(redundant-clone)
+@warn("redundant-clone")
 type LegacyShim is { /* opt this type back into stricter checking */ };
 ```
 
-Nama aturan yang diteruskan ke `@allow / @deny / @warn` adalah
-pengidentifikasi yang sama dengan yang ditampilkan di `verum lint --list-rules`.
+Nama aturan yang diteruskan ke `@allow` / `@deny` / `@warn` adalah
+pengidentifikasi kebab-case yang sama dengan yang ditampilkan di
+`verum lint --list-rules`.
 
 ## Lihat juga {#see-also}
 

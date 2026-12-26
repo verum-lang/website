@@ -4,7 +4,7 @@ title: "Cấu hình lint"
 description: "Tài liệu Verum: Cấu hình lint."
 locale: "vi"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "6dc0d45c19e06867"
+canonicalSha256: "49127def75c18460"
 slug: "/vi/docs/reference/lint-configuration"
 ---
 
@@ -143,7 +143,7 @@ report-glob-imports      = true         # `mount foo.*` không khớp gì
 [lint.rules.missing-error-context]
 required-fns        = ["?", "Result.context"]
 
-[lint.rules.public-api-must-have-doc]
+[lint.rules.public-must-have-doc]
 require-since-tag    = false
 require-example-block = false
 ```
@@ -201,10 +201,10 @@ strict_layering = true                 # báo lỗi khi có bất kỳ lệnh im
 report_metrics  = true                 # hiển thị gợi ý về fan-in / fan-out
 
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
-ui      = { allow_imports = ["core", "std", "domain", "adapter", "ui"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
+ui      = { allow_imports = ["core", "domain", "adapter", "ui"] }
 
 [lint.architecture.bans]
 # có phân biệt chiều: "X không thể import từ Y"
@@ -286,15 +286,14 @@ kiểu VPN. Việc phân giải tuân theo thứ tự ưu tiên glob của phầ
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
+measurements     = "target/cbgr-profile.json"
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
 "core.runtime.*" = { max_check_ns = 0 }    # 0 ⇒ bắt buộc &checked / &unsafe
 ```
 
-Được đọc bởi `cbgr-hotspot`. Khi có sẵn dữ liệu profiler
-(`target/profile/last.json`), quy tắc lint sẽ so sánh chi phí đo được
-với ngân sách; nếu không sẽ quay về dùng ước lượng tĩnh.
+Được đọc bởi `cbgr-budget-exceeded`. Khi một tệp hồ sơ hợp lệ được cấu hình qua `measurements`, quy tắc lint sẽ so sánh giá trị `deref_ns_p99` được ghi nhận với ngân sách; nếu không sẽ quay về dùng ước lượng tĩnh 15 ns cho mỗi lần giải tham chiếu.
 
 ### `[lint.verification_policy]` {#lint-verificationpolicy}
 
@@ -338,7 +337,7 @@ emit_disabled_summary     = true
 error_on_unknown_rule     = true           # chốt chặn lỗi gõ nhầm
 
 [lint.output]
-format     = "pretty"        # pretty | json | sarif | github-actions | tap
+format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
 colour     = "auto"
 file       = ""              # "" = stdout
 ```
@@ -473,17 +472,17 @@ trình phân tích chú thích theo dòng của GitHub một cách nguyên vẹn
 
 ## Thuộc tính nội mã nguồn {#in-source-attributes}
 
-Ghi đè cho một mục duy nhất mà không cần đụng tới `verum.toml`:
+Ghi đè cho một mục duy nhất mà không cần đụng tới `verum.toml`. Tên quy tắc dạng kebab-case phải được đặt trong dấu ngoặc kép như hằng chuỗi (nếu không có ngoặc kép, `unused-import` sẽ được phân tích cú pháp thành phép trừ `unused - import`):
 
 ```verum
-@allow(unused-import, reason = "needed by derive macro")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "needed by derive macro")
+mount core.base.protocols.*;
 
-@deny(todo-in-code)
-public fn ship_critical() { … }
+@deny("todo-in-code")
+public fn ship_critical() { /* ... */ }
 
-@warn(deprecated-syntax)
-fn experiment() { … }
+@warn("deprecated-syntax")
+fn experiment() { /* ... */ }
 ```
 
 `reason = "..."` là bắt buộc khi `require_allow_reason = true` (mặc định
@@ -492,9 +491,10 @@ trong bộ thiết lập sẵn `strict`). Lý do này sẽ đi vào đầu ra `-
 
 Phạm vi của thuộc tính:
 
-- trên một `fn` → bao phủ thân hàm đó
-- trên một `type` → bao phủ kiểu đó và mọi khối `implement` gắn với nó
-- trên một khai báo `module` → bao phủ mọi mục trong tệp đó
+- trên một `fn` → bao phủ phạm vi mã nguồn của hàm đó
+- trên một `type` → bao phủ phạm vi mã nguồn của khai báo kiểu đó
+- trên một `theorem`, `lemma`, `corollary`, hoặc `axiom` → bao phủ phạm vi mã nguồn của khai báo đó
+- ở cấp mô-đun (tệp) → bao phủ mọi dòng trong tệp đó
 
 
 ## Ngừng hỗ trợ & chuyển đổi quy tắc {#rule-deprecations-migration}
@@ -679,32 +679,42 @@ Cài đặt: xem `LintPreset.level_for` trong mô-đun `lint`.
 
 ## Ngăn xếp thứ tự ưu tiên {#precedence-stack}
 
-Khi trình lint phân giải mức độ nghiêm trọng hiệu lực cho `(rule, file, item)`,
-nó duyệt danh sách này từ trên xuống dưới — quy tắc khớp cao nhất sẽ thắng:
+Khi `verum lint` phân giải mức độ nghiêm trọng hiệu lực cho `(rule, file, item)`,
+nó áp dụng các quy tắc theo thứ tự này — ưu tiên cao nhất đứng trước:
 
-1. **Cờ CLI** — `-D rule`, `-W rule`, `-A rule`, `-F rule`.
-2. **Thuộc tính nội mã nguồn** — `@allow`, `@deny`, `@warn` trên mục đó hoặc
-   bất kỳ phạm vi bao bọc nào.
-3. **Hồ sơ đang kích hoạt** — được chọn qua `--profile <name>`.
-4. **Ghi đè theo từng tệp** — `[lint.per_file_overrides]`.
-5. **Mức độ nghiêm trọng theo từng quy tắc** — `[lint.severity]`.
-6. **Danh sách allow / deny / warn / disable** — `[lint]` cấp cao nhất.
-7. **Bộ thiết lập sẵn kế thừa (`extends`)** — `recommended` / `strict` / v.v.
-8. **Mức mặc định tích hợp sẵn** — mức độ vốn có của quy tắc.
+1. **Thuộc tính nội mã nguồn** — `@allow("rule")`, `@deny("rule")`,
+   `@warn("rule")` trên mục đó hoặc tệp bao bọc (phạm vi dòng khớp nhỏ nhất
+   sẽ thắng). `@allow` loại bỏ các chẩn đoán khớp trước khi bước tra cứu
+   mức độ nghiêm trọng trong cấu hình chạy; `@deny` và `@warn` đặt mức chẩn
+   đoán của mục đó trừ khi bị ghi đè bởi một mục cấu hình tệp hoặc quy tắc.
+2. **Hồ sơ đang kích hoạt** — được chọn qua `--profile <name>` hoặc
+   `$VERUM_LINT_PROFILE` (`[lint.profiles.<name>]`), hợp nhất đè lên cấu hình cơ sở.
+3. **Ghi đè theo từng tệp** — `[lint.per_file_overrides]` (mẫu glob khớp dài nhất sẽ thắng).
+4. **Mức độ nghiêm trọng theo từng quy tắc** — `[lint.severity]`.
+5. **Danh sách allow / deny / warn / disable** — `[lint]` cấp cao nhất
+   (`disabled`, `allowed`, `denied`, `warned`).
+6. **Bộ thiết lập sẵn hoặc nhóm kế thừa (`extends`)** — `recommended` / `strict` / `minimal` / `relaxed` hoặc `verum::<group>`.
+7. **Mức mặc định tích hợp sẵn** — mức độ vốn có của quy tắc.
 
-Các mục trống / chưa đặt sẽ chuyển xuống tầng tiếp theo. Giá trị `off` tường
-minh sẽ dừng chuỗi phân giải ngay tại tầng đó.
+Các mục trống hoặc chưa đặt sẽ chuyển xuống tầng tiếp theo. Giá trị `off`
+(hoặc `allow` / `disable`) tường minh sẽ tắt quy tắc tại tầng đó. Sau khi
+mức độ nghiêm trọng theo từng quy tắc được phân giải, các tùy chọn thời điểm
+chạy CLI sẽ áp dụng: `--severity <level>` lọc đầu ra ở ngưỡng đó trở lên,
+`--baseline` tắt tiếng các vấn đề thuộc đường cơ sở, và `--deny-warnings` /
+`--max-warnings <N>` kiểm soát mã thoát.
 
 ## Giao diện CLI {#cli-surface}
 
-Ngoài `--fix` và `--deny-warnings` hiện có:
+Ngoài `--fix` và `--deny-warnings`:
 
 ```bash
 verum lint --profile ci                  # hồ sơ đang kích hoạt
 verum lint --explain unused-import       # tài liệu + ví dụ cho một quy tắc
 verum lint --list-rules                  # mọi quy tắc đã biết + nhóm
+verum lint --list-groups                 # mọi nhóm lint + các quy tắc thành viên
 verum lint --validate-config             # chỉ xác thực cấu hình, thoát với mã 0/khác 0
 verum lint --since origin/main           # chỉ các tệp thay đổi so với ref
+verum lint --new-only-since origin/main  # chỉ các vấn đề mới phát sinh so với ref
 verum lint --severity error              # chỉ báo cáo từ mức này trở lên
 verum lint --format human                # đầu ra cho người đọc gạch chân theo phạm vi
 verum lint --format sarif > x.sarif      # định dạng máy đọc được
@@ -716,8 +726,12 @@ verum lint --watch                       # theo dõi thay đổi, tự động l
 verum lint --threads 4                   # số luồng xử lý (0 = tuần tự)
 ```
 
-Các cờ `-D`, `-W`, `-A`, `-F` từ `verum build` tiếp tục hoạt động như cơ
-chế ghi đè cho từng quy tắc đơn lẻ.
+`verum lint` **không** chấp nhận các cờ `-D`, `-W`, `-A`, hoặc `-F` — những cờ đó
+thuộc về `verum build` cho các quy tắc lint dựng trình biên dịch (chẳng hạn như
+`missing_intrinsic`, `missing_docs`, `missing_param_docs`, và `doc_integrity`).
+Để điều chỉnh từng quy tắc `verum lint` riêng lẻ, hãy dùng `[lint.severity]`,
+`[lint.per_file_overrides]`, `[lint.profiles.*]`, hoặc các thuộc tính nội mã
+nguồn `@allow` / `@deny` / `@warn`.
 
 ### Ngân sách `--max-warnings N` — `verum lint` {#--max-warnings-n-budget}
 
@@ -797,9 +811,9 @@ require_cap_for_ffi    = true
 [lint.architecture]
 strict_layering = true
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
 public_must_have_doc     = true

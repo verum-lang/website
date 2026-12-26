@@ -5,7 +5,7 @@ description: "Primitif Tier: di mana kode sebuah cog dijalankan (Interp, Aot, Gp
 slug: "/id/docs/architecture-types/primitives/tier"
 locale: "id"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "b3ecf7ebb457b5ef"
+canonicalSha256: "4bb5518d00d76ae0"
 ---
 
 # Tier — penempatan eksekusi {#tier-execution-placement}
@@ -42,7 +42,7 @@ Komposisi tingkat yang tidak kompatibel dan panggilan lintas-tingkat memicu
 :::note{title="Penyelarasan lintas sisi"}
 Varian hanya-pemeriksaan dieja `Tier.Check` baik di
 `core.architecture.types.Tier` maupun `verum_kernel::arch::Tier::Check`,
-serta diurai oleh `arch_parse::parse_tier`. Nama varian yang tidak
+serta diurai oleh `verum_kernel::arch_parse::parse_tier`. Nama varian yang tidak
 dikenali gagal saat penguraian dengan `ArchParseError.UnknownVariant`.
 Lihat [uji kunci lintas sisi](../cross-side-pin.md) untuk disiplin
 penyelarasannya.
@@ -145,7 +145,8 @@ pustaka matematika yang digunakan baik di Tingkat 0 (untuk evaluasi REPL)
 maupun Tingkat 1 (untuk produksi) — mendeklarasikan
 `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 
-Di bawah `tier_compatible_with` (dan `Tier::compatible_with` pada kernel),
+Di bawah `tier_compatible_with` (dan
+`verum_kernel::arch::Tier::compatible_with` pada kernel),
 cog `MultiTier` berkomposisi secara langsung dengan cog mana pun yang
 tingkatnya muncul dalam daftar yang diizinkan tanpa memicu `AP-004`.
 Ketika dua shape `MultiTier` berkomposisi di bawah `A ⊗ B`, daftar tingkat
@@ -197,9 +198,9 @@ terhadap `Tier` dan menghasilkan nilai `verum_kernel::arch::BridgeTier`.
 `@bridge_tier(...)` diurai dan divalidasi sebagai metadata arsitektural,
 tetapi kompilator tidak secara otomatis mensintesis thunk transisi
 runtime AOT-ke-interpreter di titik pemanggilan, dan `check_tier_mixing`
-memeriksa `Tier::compatible_with` atas shape modul yang dideklarasikan
-serta `callee_tiers` rekan yang terselesaikan. Untuk kode yang dibagi di
-antara build interpreter dan native, utamakan
+memeriksa `verum_kernel::arch::Tier::compatible_with` atas shape modul yang
+dideklarasikan serta `callee_tiers` rekan yang terselesaikan. Untuk kode yang
+dibagi di antara build interpreter dan native, utamakan
 `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 :::
 
@@ -254,7 +255,8 @@ yang ditautkan memenuhinya.
 ## 11. Referensi silang {#11-cross-references}
 
 - [Primitif Stratum](./stratum.md) — stratum keterterimaan logis yang
-  berpartisipasi dalam `AP-006 RegisterMixing`.
+  ditegakkan oleh `AP-011 AbsoluteBoundaryAttempt` (dan
+  `CorpusInvariant.NoLAbsClaim`).
 - [Primitif Lifecycle](./lifecycle.md) — taksonomi 7 simbol CVE yang
   berinteraksi dengan Tier.
 - [Primitif Foundation](./foundation.md) — profil meta-teoretis yang

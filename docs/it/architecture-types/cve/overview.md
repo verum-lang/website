@@ -5,7 +5,7 @@ description: "Il quadro universale di correttezza che Verum applica a ogni propo
 slug: "/it/docs/architecture-types/cve"
 locale: "it"
 canonicalId: "architecture-types/cve/overview"
-canonicalSha256: "17b08082fb368598"
+canonicalSha256: "f0e7b5a4d877ad8f"
 ---
 
 # CVE — Costruttivo / Verificabile / Eseguibile {#cve-constructive-verifiable-executable}
@@ -315,7 +315,7 @@ di maturità. Compatibilità, non concessione.
 | **`TraditionTransmitting`** | L'identità dell'artefatto risiede nella riproduzione multigenerazionale. | CVE cattura gli invarianti articolabili della linea di trasmissione. |
 
 L'enum `CognitiveSubstrate` lato Verum
-(`core/architecture/types.vr::CognitiveSubstrate`) espone tutti e
+(`core.architecture.types.CognitiveSubstrate`) espone tutti e
 quattro i valori. Nei cog `[T]` in modalità rigorosa, l'omissione di una
 dichiarazione esplicita del substrato attiva
 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038):
@@ -406,7 +406,7 @@ CHL è l'eponimo, **non** l'unico ancoraggio valido. CVE si applica in
 due regimi: **CVE metodologico** (prima dell'ancoraggio formale in un
 dominio) e **CVE formale-ancorato** (dopo). Un cog Teorema `[T]` sotto
 una fondazione non-CHL (`CustomFoundation`) privo di un `FormalAnchoring`
-dichiarato (`core/architecture/types.vr::FormalAnchoring`) attiva
+dichiarato (`core.architecture.types.FormalAnchoring`) attiva
 [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
 (`Error` in modalità rigorosa, `Warning` altrimenti; predicato
 `check_anchoring_overextension` in

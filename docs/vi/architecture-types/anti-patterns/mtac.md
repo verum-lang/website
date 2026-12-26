@@ -5,7 +5,7 @@ description: "Nhóm MTAC: bất nhất theo thời gian, tính giòn phản th�
 slug: "/vi/docs/architecture-types/anti-patterns/mtac"
 locale: "vi"
 canonicalId: "architecture-types/anti-patterns/mtac"
-canonicalSha256: "3b2324d7d1768f48"
+canonicalSha256: "fd3e684d0a69595b"
 ---
 
 # Phản mẫu hình thái-thời gian (AP-027 .. AP-032) {#modal-temporal-anti-patterns-ap-027-ap-032}
@@ -161,7 +161,7 @@ phán quyết `equivalent: true` được khẳng định trong
 
 **Tại sao điều này quan trọng.** Theo nguyên lý Yoneda kiến trúc, hai
 kiến trúc tương đương Yoneda khi và chỉ khi phép chiếu của mọi quan sát
-viên chuẩn đều khớp nhau (xem [`core.architecture.yoneda`](../../verification/proofs)).
+viên chuẩn đều khớp nhau (xem [`core.architecture.yoneda`](../operationalisation.md#2-10-core-architecture-yoneda)).
 Một phép tái cấu trúc được khẳng định là tương đương Yoneda trong khi làm
 thay đổi phép chiếu đối với bất kỳ quan sát viên nào — hoặc bỏ sót các
 quan sát viên chuẩn khỏi bước kiểm tra — là một khẳng định tương đương

@@ -4,7 +4,7 @@ title: DSL de Provas
 description: "Teoremas, lemas, táticas e provas calculacionais em Verum."
 locale: "pt-br"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9a6fe738ec2768d2"
+canonicalSha256: "9622a75fcf4a809a"
 slug: "/pt-br/docs/language/proof-dsl"
 ---
 
@@ -217,18 +217,23 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` não é uma metafunção conhecida pelo compilador"}
+:::warning{title="`@llm_oracle` não é uma metafunção registrada no compilador"}
 
-O nome não é declarado em lugar nenhum do compilador, portanto a chamada
-acima gera
+Todo `@name(...)` em posição de expressão é verificado contra a autoridade única
+`verum_ast::meta_fn::REGISTRY` antes da inferência de tipos. Como
+`@llm_oracle` não é uma metafunção registrada no compilador nem uma declaração
+`meta` no escopo, chamá-la em código verificado é recusado diretamente com
 
-    warning<E0410>: unknown meta-function `@llm_oracle`
+    error<E0410>: unknown meta-function `@llm_oracle`
 
-e a expressão assume o tipo `Unit` — que não se unificará com
-`Giry<Prop>`, de modo que o exemplo para na verificação de tipos. A biblioteca padrão
-também a chama, em `core/math/tactics.vr`, protegida por `@cfg(feature =
-"llm_oracle")`, que vem desativada por padrão. Leia o bloco como a forma pretendida
-de uma tática oráculo, não como algo executável.
+em vez de ser tipado como `Unit` ou rebaixado para `nil` (chamadas a uma
+declaração `meta` local não expandida são similarmente recusadas com
+`error<E0441>`). Dentro de um corpo `tactic`, a verificação de tipos não entra
+no corpo (como observado acima), de modo que apenas o aviso `E0410` do parser
+se aplica ali. A biblioteca padrão referencia `@llm_oracle` em
+`core/math/tactics.vr` atrás de uma porta `@cfg(feature = "llm_oracle")` que
+vem desativada por padrão. Leia o bloco acima como a forma pretendida de uma
+tática oráculo, em vez de código executável.
 :::
 
 Veja **[reference/tactics — Táticas definidas pelo usuário](/pt-br/docs/reference/tactics#user-defined-tactics)**
@@ -288,9 +293,11 @@ Um termo de prova — uma expressão explícita do tipo da proposição. Usado
 quando você já tem uma testemunha construtiva.
 
 ```verum
-theorem refl<T>(x: T) -> Path<T>(x, x)
+mount core.math.hott.{HottPath, refl};
+
+theorem eq_refl<T>(x: T) -> HottPath<T>(x, x)
 {
-    proof = path_refl(x)
+    proof = refl(x)
 }
 ```
 

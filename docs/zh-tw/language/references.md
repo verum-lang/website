@@ -4,7 +4,7 @@ title: 參考
 description: "Verum 文件：參考。"
 locale: "zh-tw"
 canonicalId: "language/references"
-canonicalSha256: "cb7a34ca29486f30"
+canonicalSha256: "bc4548f1ae7e579c"
 slug: "/zh-tw/docs/language/references"
 ---
 
@@ -30,7 +30,7 @@ Verum 具有三個參考層級，外加原始指標。參考語法選擇的是�
 
 對於非固定大小型別（切片、`dyn Protocol`），參考為 32 位元組的 `FatRef<T>`，額外攜帶長度或虛擬方法表指標。
 
-**每次解參考**都會針對物件標頭執行一次 CBGR 檢查 —— 在 `production_targets` 基準測試（x86_64，release 組建）上重新測得為 1.2–1.7 ns，遠低於 ≤ 15 ns 的設計目標。若世代已遞增，該檢查會以 `UseAfterFreeError` 中止執行。
+**每次解參考**都會針對物件標頭執行一次 CBGR 檢查，設計目標預算為 `< 15 ns`（當逃逸分析將該參考升級為 `&checked T` 時會消除為 `0 ns`）。若世代已遞增，該檢查會以 `UseAfterFreeError` 中止執行。
 
 ```verum
 fn first<T>(xs: &List<T>) -> &T { &xs[0] }
@@ -53,7 +53,7 @@ fn tight_loop(data: &checked List<Int>) -> Int {
 `&checked T` 表達的是對「經編譯器證明的參考」之需求。它在生命週期與別名事實可供分析的邊界處相當實用。它不是能讓任意記憶體變安全的轉型，而且當指標源自不安全程式碼時，它也不會免除呼叫者的義務。
 
 `&checked T` 通常用於：
-- 熱路徑，即使每次解參考 1.2–1.7 ns 的開銷在累積後也會成為可測量的負擔（每影格數十億次疊代）；
+- 熱路徑，即使每次解參考的 CBGR 檢查在累積後也會成為可測量的負擔（每影格數十億次疊代）；
 - 函式邊界，呼叫端自然會提供短生命週期的參考；
 - 泛型數值／疊代器程式碼，編譯器的逃逸分析在此類情境下相當穩健。
 
@@ -242,7 +242,7 @@ fn probe_scopes() -> Int {
 - `Cell<T>` — 基於複製的內部可變性，`!Sync`。
 - `RefCell<T>` — 在執行期進行借用檢查，`!Sync`。
 - `OnceCell<T>` — 僅能寫入一次，`!Sync`。
-- `AtomicCell<T>` — 原子性，`Sync`。
+- `AtomicInt`、`AtomicBool`、`AtomicU8`、`AtomicU16`、`AtomicU32`、`AtomicU64`、`AtomicPtr<T>` — 無鎖原子型別（`core.sync.atomic`），`Sync`。
 - `Mutex<T>` / `RwLock<T>` — 具備鎖定機制，`Sync`。
 
 這些型別攜帶變更 API；對外而言，它們的參考依然是 `&T`。
@@ -350,10 +350,10 @@ let u: &unsafe Int  = &unsafe x;    // 明確指定
 
 | 操作碼 | 十六進位 | 層級 | 執行期行為 |
 |--------|-----|------|-------------------|
-| `Ref` | 0x70 | 0 | 經 CBGR 驗證的解參考（1.2–1.7 ns） |
-| `RefMut` | 0x71 | 0 | 經 CBGR 驗證的可變參考 |
-| `Deref` | 0x72 | — | 帶驗證的解參考 |
-| `DerefMut` | 0x73 | — | 帶驗證的可變解參考 |
+| `Ref` | 0x70 | 0 | 建立 Tier 0 受控參考（`&src`） |
+| `RefMut` | 0x71 | 0 | 建立 Tier 0 可變受控參考（`&mut src`） |
+| `Deref` | 0x72 | — | 帶 CBGR 驗證的解參考（`< 15 ns` 目標） |
+| `DerefMut` | 0x73 | — | 帶 CBGR 驗證的可變解參考 |
 | `ChkRef` | 0x74 | — | 明確驗證守護 |
 | `RefChecked` | 0x75 | 1 | 0 ns — 經編譯器證明安全 |
 | `RefUnsafe` | 0x76 | 2 | 0 ns — 不安全，由使用者擔保 |
@@ -363,7 +363,7 @@ let u: &unsafe Int  = &unsafe x;    // 明確指定
 
 ## 逃逸分析升級模型 {#escape-analysis-promotion-model}
 
-編譯器的 11 模組分析套件（`verum_cbgr`）會將每個參考分類為四種逃逸狀態之一：
+編譯器的逃逸分析套件（`verum_cbgr`）會將每個參考分類為四種逃逸狀態之一：
 
 | 狀態 | 意義 | 層級決策 |
 |-------|---------|---------------|
@@ -377,7 +377,7 @@ let u: &unsafe Int  = &unsafe x;    // 明確指定
 ## 實戰範例 — 全三層級 {#worked-example-all-three-tiers}
 
 ```verum
-fn process_batch(data: &List<Record>) using [Database, Logger] {
+fn process_batch(data: &List<Record>) -> Result<(), DbError> using [Database, Logger] {
     // Tier 0 (&T)：參考 `data` 可能會逃逸至 Logger 中
     Logger.info(f"processing {data.len()} records");
 
@@ -385,16 +385,18 @@ fn process_batch(data: &List<Record>) using [Database, Logger] {
         // Tier 1 (&checked)：編譯器證明 `record` 不可能
         // 逃逸出迴圈主體。此處無 CBGR 開銷。
         let id: &checked Int = &checked record.id;
-        insert_record(*id);
+        insert_record(*id)?;
     }
+    Result.Ok(())
 }
 
-fn insert_record(id: Int) using [Database] {
+fn insert_record(id: Int) -> Result<(), DbError> using [Database] {
     // Tier 2 (&unsafe)：指向記憶體映射緩衝區的原始指標。
     // 我們知道該緩衝區在此次呼叫期間持續存活，因為呼叫端
     // 持有 mmap 守護器。
     let buf: &unsafe Byte = unsafe { mmap_region.as_ptr() };
     Database.execute("INSERT INTO log(id) VALUES($1)", [f"{id}"])?;
+    Result.Ok(())
 }
 ```
 

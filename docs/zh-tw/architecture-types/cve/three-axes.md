@@ -5,7 +5,7 @@ description: "可構造（Constructive）／可驗證（Verifiable）／可執�
 slug: "/zh-tw/docs/architecture-types/cve/three-axes"
 locale: "zh-tw"
 canonicalId: "architecture-types/cve/three-axes"
-canonicalSha256: "1a142ef71235c21f"
+canonicalSha256: "511a058c73c26184"
 ---
 
 # CVE — 三軸（C / V / E） {#cve-three-axes-c-v-e}
@@ -42,7 +42,7 @@ ShapeDeclarations {
 | 模式 | 意義 | Verum 語法表面 |
 |------|------|----------------|
 | **存在（Present）** | 構造子已在語言中實現；見證是可計算的。 | `fn id<T>(x: T) -> T { x }` — 多型恆等函式即為構造子。 |
-| **部分（Partial）** | 構造子已被表述；見證型別存在，但未給出任何實例（inhabitant）。 | `type Halts(p: Program);`（無構造子） |
+| **部分（Partial）** | 構造子已被表述；見證型別存在，但未給出任何實例（inhabitant）。 | `type Halts is (Program);`（無構造子） |
 | **缺席（Absent）** | 連部分的構造子都沒有；該宣稱純屬描述性。 | 「這個問題很難。」 |
 
 ### 1.2 為何可構造性重要 {#1-2-why-constructiveness-matters}
@@ -52,7 +52,7 @@ ShapeDeclarations {
 - `∃ x. P(x)` 的可構造性證明，讓程式能實際*使用*該見證——萃取它、交付它、執行它。
 - 非構造性的證明只告訴程式見證存在，卻不提供取得它的方法。
 
-Verum 的 `verum extract` 與程式萃取管線正是依賴於可構造性。僅包含古典證明內容的 `[T]` 定理可以萃取至後設理論，但無法萃取為可執行的程式碼。
+Verum 的 `verum extract` 與程式萃取設計正是依賴於可構造性（`verum extract` 目前會依據 `@extract` / `@extract_witness` / `@extract_contract` 屬性輸出各目標的原始碼鷹架——`.vr`、`.ml`、`.lean`、`.v`——而非執行完整的已展開證明項萃取）。僅包含古典證明內容的 `[T]` 定理仍屬於後設理論層面，而不會化約為可執行的程式碼。
 
 ### 1.3 可構造性與證明相關性 {#1-3-constructiveness-vs-proof-relevance}
 
@@ -103,7 +103,7 @@ Verum 獨立地承載這兩種區別：
 
 ### 3.0 可執行性的三種意義 {#three-senses}
 
-日常用語中的「可執行」帶有數種在操作上截然不同的意義。混用這些意義是產生模糊判斷的典型來源，並會掩蓋產物的真實狀態。CVE-E 軸線建立在其中**單一**的意義之上，且必須將其與鄰近概念區分開來。Verum 的 `ExecutabilitySense` 列舉（`core/architecture/types.vr::ExecutabilitySense`）公開了這三種意義；健全性釘選（soundness pin）`executability_sense_canonical_unique`（`core/architecture/types.vr`）則強制規定其中有且僅有一項（`StructuralReadiness`）能錨定 CVE-E。
+日常用語中的「可執行」帶有數種在操作上截然不同的意義。混用這些意義是產生模糊判斷的典型來源，並會掩蓋產物的真實狀態。CVE-E 軸線建立在其中**單一**的意義之上，且必須將其與鄰近概念區分開來。Verum 的 `ExecutabilitySense` 列舉（`core.architecture.types.ExecutabilitySense`）公開了這三種意義；健全性釘選（soundness pin）`executability_sense_canonical_unique`（`core/architecture/types.vr`）則強制規定其中有且僅有一項（`StructuralReadiness`）能錨定 CVE-E。
 
 | 意義 | 操作含義 | 是否為 CVE-E 的標準意義？ |
 |-------|----------|--------------------------|
@@ -117,7 +117,7 @@ Verum 獨立地承載這兩種區別：
 
 此標準性是具承重力的：`[T]` 定理要求的是**結構就緒性**，而非「當下正在執行」或「過去曾執行過」。引用過往執行作為 E 的證據，是觸發 [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037) 語域衝突的典型入口——一份讀起來像是「可執行」，但該產物實際上卻無法重新部署的稽核報告。
 
-Verum 輔助函式 `executability_sense_is_canonical_e`（對應於核心方法 `ExecutabilitySense::is_canonical_e`）確認在其三個構造子中，只有 `StructuralReadiness` 屬於標準的 E：
+Verum 輔助函式 `executability_sense_is_canonical_e`（對應於核心方法 `verum_kernel::arch::ExecutabilitySense::is_canonical_e`）確認在其三個構造子中，只有 `StructuralReadiness` 屬於標準的 E：
 
 | 構造子 | `is_canonical_e()` |
 |--------|:-----------------:|
@@ -151,7 +151,7 @@ module my_app.cog;
 
 可執行性讓驗證真正*落地於正式環境*。一個無法化約為可執行程式碼的證明憑證，只會永遠留在證明語料庫中，卻永遠不會影響正在運行的程式。Verum 積極偏好 C、V、E 皆為正向的證明，因為只有這些才能真正交付。
 
-這也是為何 Verum 的[程式萃取管線](../../verification/program-extraction.md)是一等子系統而非附屬功能：萃取本身正是讓 E 軸得以運作的關鍵。
+這也是為何 Verum 的[程式萃取管線](../../verification/program-extraction.md)是一等子系統而非附屬功能：萃取的設計目的正是讓 E 軸得以運作（`verum extract` 目前從 `@extract` 屬性輸出各目標的 `.vr`、`.ml`、`.lean` 與 `.v` 原始碼鷹架，而完整的已展開證明項降階則另行處理）。
 
 ### 3.3 可執行性與效率 {#3-3-executability-vs-efficiency}
 

@@ -1,9 +1,9 @@
 ---
-title: "`calc` ile küçük bir kanıt yazma"
+title: "calc ile küçük bir kanıt yazma"
 description: "Cebir gibi okunan eşitlik ve sıralama kanıtları — adım adım."
 locale: "tr"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/tr/docs/cookbook/calc-proofs"
 ---
 

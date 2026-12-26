@@ -4,7 +4,7 @@ title: Z Go
 description: "Dla programistów Go — mapowanie idiomów na Verum."
 locale: "pl"
 canonicalId: "migrating/from-go"
-canonicalSha256: "7d5209bdcfe3c414"
+canonicalSha256: "bdf2e14196256f6b"
 slug: "/pl/docs/migrating/from-go"
 ---
 
@@ -27,7 +27,7 @@ typy sumaryczne są prawdziwe, a błędy są wartościami — tylko lepiej).
 | `chan T` (buforowany) | `let (tx, rx) = bounded<T>(N)` |
 | `chan T` (niebuforowany) | najbliższy odpowiednik to `bounded<T>(1)` — pojemność musi być dodatnia |
 | `go f()` | `spawn f()` |
-| `select { case ... }` | `select { arm.await => ... }` (wyrażenie kluczowe) |
+| `select { case ... }` | `select { v = arm.await => ... }` (wyrażenie kluczowe) |
 | `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
 | `sync.WaitGroup` | `WaitGroup` |
 | `sync.Once` | `Once`, `OnceLock<T>` |
@@ -37,7 +37,7 @@ typy sumaryczne są prawdziwe, a błędy są wartościami — tylko lepiej).
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | operator `?` |
 | `errors.Is` / `errors.As` | dopasowanie wzorca do typów sumarycznych błędów |
-| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Printf("x=%d", x)` | `print(f"x={x}")` |
 | `fmt.Sprintf(...)` | literał formatujący `f"..."` |
 | `import "foo/bar"` | `mount foo.bar` |
 | `package foo` | ścieżka modułu określona przez strukturę katalogów |
@@ -280,8 +280,8 @@ obecnie emitują ostrzeżenie `[coherence]`.
 type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
 
 match user.manager {
-    Maybe.Some(m) => print(&f"manager: {m.name}"),
-    Maybe.None    => print(&"top-level"),
+    Maybe.Some(m) => print(f"manager: {m.name}"),
+    Maybe.None    => print("top-level"),
 }
 ```
 
@@ -291,12 +291,13 @@ Brak dereferencji wskaźnika `nil` już z samej konstrukcji języka.
 
 ## Wydajność {#performance}
 
-- **Referencje CBGR (1,2–1,7 ns na sprawdzenie)** kosztują mniej więcej tyle, co
-  sprawdzenie granic tablicy w Go — znacznie taniej niż podbicie licznika referencji.
-  Analiza ucieczki (escape analysis) całkowicie eliminuje sprawdzenie dla referencji,
-  które można awansować do `&checked T`.
-- **Natywne binaria przez LLVM** z agresywną optymalizacją — oczekuj
-  prędkości rzędu 0,9–1,0× C.
+- **Referencje CBGR (< 15 ns budżetu projektowego, zazwyczaj pojedyncze nanosekundy
+  na sprawdzenie)** kosztują mniej więcej tyle, co sprawdzenie granic tablicy
+  w Go — znacznie taniej niż podbicie licznika referencji. Analiza ucieczki
+  (escape analysis) całkowicie eliminuje sprawdzenie dla referencji, które
+  można awansować do `&checked T`.
+- **Natywne binaria przez LLVM** z agresywną optymalizacją — celujące w parytet
+  wydajnościowy z natywnym C.
 - **Brak GC.** Zarządzanie pamięcią przez RAII + CBGR. Brak pauz GC.
 - **`Mutex<T>` oparty na systemie operacyjnym (futex)**: `core.sync.mutex.Mutex<T>` blokuje
   wątek systemu operacyjnego przy rywalizacji, zapewniając niski narzut bez rywalizacji i brak
@@ -318,7 +319,7 @@ Brak dereferencji wskaźnika `nil` już z samej konstrukcji języka.
 | `pprof` | `verum profile` (czasowanie faz kompilatora i statyczny model kosztów CBGR) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (wbudowane) |
-| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `go test -coverprofile=cover.out` | `verum test --coverage` (instrumentuje liczniki funkcji; eksport do pliku nie jest jeszcze zaimplementowany) |
 | `delve` (debugger) | `verum dap` (serwer DAP) |
 
 ---

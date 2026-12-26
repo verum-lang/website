@@ -5,7 +5,7 @@ description: "Mười phản mẫu ATS-V đầu tiên: kỷ luật quyền năng
 slug: "/vi/docs/architecture-types/anti-patterns/classical"
 locale: "vi"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "3b834e9daff1f655"
+canonicalSha256: "02f53a1acb3a9ed5"
 ---
 
 # Cốt lõi quyền năng / kết hợp (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -312,14 +312,14 @@ không thể kết hợp dưới kỷ luật CVE.
     cve_closure: CveClosure {
         constructive:        Maybe.Some("explicit_constructor_path"),
         verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
-        executable:          Maybe.Some("verum extract --target=rust"),
+        executable:          Maybe.Some("verum build"),
     },
 )
 module my_app.checkout;
 ```
 
 hoặc các trường phẳng `cve_closure_C: "…", cve_closure_V_strategy:
-Certified, cve_closure_E: "…"` (cả hai cách viết đều nạp vào cùng một bộ
+VerifyStrategy.Certified, cve_closure_E: "…"` (cả hai cách viết đều nạp vào cùng một bộ
 ba) — **hoặc** hạ vòng đời xuống trạng thái trung thực (`Definition` /
 `Conditional` / `Postulate` / `Plan` / `Hypothesis`).
 

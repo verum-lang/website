@@ -4,13 +4,13 @@ title: Potok kompilacji
 description: "Kompleksowe fazy kompilatora Verum w architekturze VBC-first — parsowanie bezpośrednio do AST, rejestracja meta-funkcji, weryfikacja, analiza semantyczna, obniżanie do VBC, monomorfizacja, wykonywanie oraz konsolidacja."
 locale: "pl"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "fe90c9dad5a7bf50"
+canonicalSha256: "8dae2e57ec498785"
 slug: "/pl/docs/architecture/compilation-pipeline"
 ---
 
 # Potok kompilacji {#compilation-pipeline}
 
-Kompilator ma architekturę **VBC-first** (opartą w pierwszej kolejności na kodzie bajtowym Verum): każdy program jest obniżany do kodu bajtowego VBC, a VBC jest albo interpretowany (Poziom 0), albo kompilowany do kodu natywnego przez LLVM (Poziom 1). Orkiestracja znajduje się w `verum_compiler::pipeline::Pipeline`.
+Kompilator ma architekturę **VBC-first** (opartą w pierwszej kolejności na kodzie bajtowym Verum): każdy program jest obniżany do kodu bajtowego VBC, a VBC jest albo interpretowany (Poziom 0), albo kompilowany do kodu natywnego przez LLVM (Poziom 1). Orkiestracja znajduje się w `verum_compiler::pipeline::CompilationPipeline`.
 
 ## Ogólny kształt {#high-level-shape}
 
@@ -69,6 +69,7 @@ flowchart TD
 | 3a  | Weryfikacja kontraktów (SMT)               | dla każdego zobowiązania | `phases/contract_verification.rs` (+ `contract_verification_diagnostics.rs`) |
 | 3b  | Ponowne sprawdzenie bramki bezpieczeństwa  | dla każdego modułu      | Ta sama bramka co w 2.9, uruchamiana ponownie wewnątrz `phase_type_check` dla obrony w głąb |
 | 4   | Analiza semantyczna (typy + CBGR)          | dla każdego modułu      | `verum_types::infer`, `phases/semantic_analysis.rs` |
+| 4 (ATS-V) | Sprawdzanie typów architektonicznych | dla każdego modułu      | `pipeline/ats_v_phase.rs` (`CompilationPipeline::phase_ats_v`) — sprawdza deklaracje `@arch_module(...)` za pomocą `verum_kernel::arch_phase` |
 | 4a  | Kompilacja autodiff                        | dla każdego `@differentiable` | `phases/autodiff_compilation.rs` |
 | 4b  | Walidacja systemu kontekstów               | dla każdej funkcji      | `phases/context_validation.rs` — kontrolowana przez `[context].enabled` |
 | 4c  | Walidacja Send/Sync                        | dla każdego modułu      | `phases/send_sync_validation.rs` |
@@ -83,8 +84,8 @@ flowchart TD
 | 6   | Monomorfizacja VBC                         | dla każdej specjalizacji | `phases/vbc_mono.rs` |
 | 6a  | Optymalizacja (ścieżka weryfikacji)        | dla każdej funkcji      | `phases/optimization.rs` nad MIR z `phases/mir_lowering.rs` — tu żyją zobowiązania eliminacji granic / eliminacji CBGR / SMT-VC, NIE na głównej ścieżce |
 | 6b  | Faza weryfikacji                           | dla każdego zobowiązania | `phases/verification_phase.rs` — steruje gradientem stopniowej weryfikacji + dyspozytorem routera możliwości |
-| 7   | Wykonywanie — Poziom 0 (interpretacja)     | dla każdego celu        | `pipeline::phase_interpret` |
-| 7   | Wykonywanie — Poziom 1 (AOT)               | dla każdego celu        | `pipeline::run_native_compilation`, `phases/codegen_tiers.rs` |
+| 7   | Wykonywanie — Poziom 0 (interpretacja)     | dla każdego celu        | `CompilationPipeline::phase_interpret` (`pipeline/interpreter.rs`) |
+| 7   | Wykonywanie — Poziom 1 (AOT)               | dla każdego celu        | `CompilationPipeline::run_native_compilation` (`pipeline/interpreter.rs`), `phases/codegen_tiers.rs` |
 | 7.5 | Konsolidacja końcowa                       | sekwencyjnie            | `phases/linking.rs` + wbudowany LLD |
 
 :::note{title="MIR *nie* należy do głównego potoku"}

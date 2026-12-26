@@ -4,7 +4,7 @@ title: "Silnik lintera"
 description: "Jak verum lint łączy silnik skanowania tekstu odporny na błędy parsowania oraz silnik przebiegów AST z verum_fast_parser z deklaratywnymi regułami użytkownika i buforowaniem skrótów per plik."
 locale: "pl"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "a18279a2a3e2b747"
+canonicalSha256: "21d6871e8d56f0dd"
 slug: "/pl/docs/architecture/lint-engine"
 ---
 
@@ -214,28 +214,20 @@ weryfikacji.
 
 ## Kontrakt wydajnościowy {#performance-contract}
 
-Linter ma trzy odrębne modele kosztów, z których każdy jest przypięty testami,
-aby przyszła regresja przerywała CI zamiast prześlizgnąć się przez przegląd:
+Linter został zaprojektowany wokół przewidywalnych budżetów opóźnień zarówno dla
+interaktywnych uruchomień dla pojedynczego pliku, jak i równoległego skanowania
+repozytoriów:
 
-| Scenariusz | Cel | Gdzie jest weryfikowany |
-|------------|-----|-------------------------|
-| Jeden plik ~1 KLOC, wszystkie reguły włączone | < 5 ms | benchmark criterion `lint_single_file` |
-| Zimne skanowanie 100 plików, 8 wątków | < 500 ms | benchmark criterion `lint_repo_parallel` + test integracyjny ogranicza czas zegarowy do 2 s |
-| Skanowanie 100 plików z rozgrzaną pamięcią podręczną, 8 wątków | < 50 ms | benchmark criterion `lint_cache_hit` + test integracyjny ogranicza czas zegarowy do 1 s |
-| Wykonanie równoległe vs sekwencyjne dla 200 plików | w granicach ±50 % | `lint_perf_contract::parallel_speedup_is_at_least_1_5x` (próg katastrofalnej regresji) |
+| Scenariusz | Cel | Profil kosztów |
+|------------|-----|----------------|
+| Pojedynczy plik (~1000 wierszy, wszystkie reguły włączone) | `< 5 ms` | Pojedynczy odczyt źródła, jedno przejście po wierszach i jeden współdzielony obchód AST dla wszystkich zarejestrowanych przebiegów |
+| Zimne skanowanie repozytorium 100 plików (8 wątków) | `< 500 ms` | Praca dla poszczególnych plików rozdzielona na wątki robocze bez współdzielonego mutowalnego stanu AST |
+| Skanowanie repozytorium 100 plików z rozgrzaną pamięcią podręczną (8 wątków) | `< 50 ms` | Obsługiwane z `target/lint-cache/` po sprawdzeniu skrótów konfiguracji i źródła |
+| Skalowanie równoległe dla wielu plików (200 plików) | `>= 1.5x` przyspieszenia względem wykonania sekwencyjnego | Liniowe skalowanie wraz z liczbą plików, zabezpieczające przed przypadkowym skanowaniem kwadratowym |
 
-Uruchom benchmarki poleceniami:
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-Testy integracyjne uruchamiają się w ramach `cargo test -p verum_cli` i mają
-limity czasu zegarowego celowo ustawione na ~3× wartości docelowych criterion,
-aby nie były niestabilne na wolniejszych maszynach CI, jednocześnie wykrywając
-przypadek ponownego wprowadzenia zachowania O(n²).
+CI nieustannie testuje regresję tych budżetów na obciążeniach jedno- i
+wieloplikowych, tak aby przypadkowe regresje `O(n²)` kończyły się niepowodzeniem
+przed wydaniem.
 
 ## Zobacz także {#see-also}
 

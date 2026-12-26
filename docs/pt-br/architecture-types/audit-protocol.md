@@ -5,7 +5,7 @@ description: "Como executar, interpretar e arquivar os portões de auditoria arq
 slug: "/pt-br/docs/architecture-types/audit-protocol"
 locale: "pt-br"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "97daa4c577900fa1"
+canonicalSha256: "6085fd8e062775f6"
 ---
 
 # Protocolo de auditoria — executando os portões {#audit-protocol-running-the-gates}
@@ -41,15 +41,15 @@ esta declaração:
 @arch_module(
     lifecycle: Lifecycle.Theorem("v1.0"),
     declarations: ShapeDeclarations {
-        purpose: Some(Purpose {
+        purpose: Maybe.Some(Purpose {
             role: "payment.checkout fan-out router",
             k_min: CveThresholdK.FullWitness,
             v_min: CveThresholdV.TypecheckPlusTests,
             e_min: CveThresholdE.StructurallyReady,
         }),
-        substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-        anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-        e_sense: Some(ExecutabilitySense.StructuralReadiness),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense: Maybe.Some(ExecutabilitySense.StructuralReadiness),
     },
 )
 module my_app.payment.checkout;
@@ -88,10 +88,13 @@ combinações são explícitas. O catálogo organiza seus portões em oito faixa
 | `--kernel-rules` | A lista de regras de inferência da base confiável (uma linha por regra com citação) | `kernel-rules.json` |
 | `--kernel-recheck` | Reverifica cada teorema do projeto contra a base confiável | `kernel-recheck.json` |
 | `--kernel-soundness` | Inventário abstrato de regras, cobertura por backend e arquivos de esquema Lean / Coq | `kernel-soundness/` (multi-arquivo) |
-| `--kernel-v0-roster` | O manifesto auto-hospedado em Verum de kernel_v0 vs sistema de arquivos | `kernel-v0-roster.json` |
+| `--trust-extension-report` | Instantâneo por regra classificando cada regra do núcleo por status de quitação / citação | `trust-extension/report.json` |
+| `--external-prover-replay` | Executa o catálogo de esquemas de kernel-soundness via Lake (Lean 4) e `coqc` (Coq/Rocq); suporta `--backend` e `--strict` | `external-prover-replay.json` |
+| `--differential-lean-checker` | Concordância certificado a certificado entre Rust ↔ `ReferenceChecker` em Lean sobre a bateria canônica | `differential-lean/{battery,agreement}.json` |
+| `--kernel-v0-roster` | O manifesto auto-hospedado em Verum de `kernel_v0` vs sistema de arquivos | `kernel-v0-roster.json` |
 | `--kernel-intrinsics` | Registro de intrínsecos do núcleo — cada entrada de despacho `kernel_*` | `kernel-intrinsics.json` |
 | `--kernel-discharged-axioms` | Inventário de evidências de intrínsecos; status estrutural e zero quitações de prova | `kernel-discharged-axioms.json` |
-| `--differential-kernel` | Concordância entre dois núcleos (base confiável vs NbE) | `differential-kernel.json` |
+| `--differential-kernel` | Concordância entre três slots de núcleo (`proof_checker`, `proof_checker_nbe`, `kernel_v0`) | `differential-kernel.json` |
 | `--differential-kernel-fuzz` | Fuzzer de propriedades por mutação sobre o registro do núcleo | `differential-kernel-fuzz.json` |
 | `--reflection-tower` | Pegadas declaradas e diagnósticos finitos de reflexão, sem reprodução de teoremas | `reflection-tower.json` |
 | `--codegen-attestation` | Status por passo de quitação pelo núcleo na geração de código (6 passos de codegen) | `codegen-attestation.json` |
@@ -100,7 +103,7 @@ combinações são explícitas. O catálogo organiza seus portões em oito faixa
 
 | Flag | Verifica | Saída |
 |------|----------|-------|
-| `--arch-discharges` | O catálogo de antipadrões de 40 padrões | `arch-discharges.json` |
+| `--arch-discharges` | O catálogo de antipadrões de 46 padrões e 20 intrínsecos de núcleo ATS-V | `arch-discharges.json` |
 | `--arch-coverage` | Densidade de anotações + relatório de Shape ausente | `arch-coverage.json` |
 | `--arch-corpus` | Inventário por Lifecycle de cogs anotados | `arch-corpus.json` |
 | `--counterfactual` | Bateria de cenários não destrutivos sobre Shapes | `counterfactual.json` |
@@ -119,7 +122,7 @@ combinações são explícitas. O catálogo organiza seus portões em oito faixa
 | `--soundness-iou` | Regras não resolvidas por categoria, com contagens distintas para admissões, referências não verificadas, operações não suportadas e julgamentos de modelo ausentes | `soundness-iou.json` |
 | `--dependent-theorems <axiom>` | Caminhador do grafo de aplicação para impacto de teoremas dependentes | `dependent-theorems-<axiom>.json` |
 | `--apply-graph` | Resolução de dependências, com obrigações de teoremas não verificados relatadas separadamente | `apply-graph.json` |
-| `--bridge-discharge` | Quitação de marcadores `@effect(...)` de ponte Diakrisis | `bridge-discharge.json` |
+| `--bridge-discharge` | Reprodução de locais de chamada `apply kernel_*_strict(...)` em corpo de prova via `verum_kernel::dispatch_intrinsic` | `bridge-discharge.json` |
 | `--bridge-admits` | Admissões de marcadores de ponte + suas dívidas de citação | `bridge-admits.json` |
 
 ### 1.4 Faixa de higiene + coerência {#1-4-hygiene-coherence-band}
@@ -129,9 +132,9 @@ combinações são explícitas. O catálogo organiza seus portões em oito faixa
 | `--hygiene` | Verificação de higiene de articulação: cada self-X fatora-se como `(Φ, κ, t)` | `hygiene.json` |
 | `--hygiene-strict` | Higiene em modo estrito; avisos promovidos a erros | `hygiene-strict.json` |
 | `--coord` | Enumeração de coord MSFS por cog (Foundation × Stratum) | `coord.json` |
-| `--coord-consistency` | Consistência de coord MSFS entre cogs (M4.B; portão do supremo das coords citadas) | `coord-consistency.json` |
+| `--coord-consistency` | Consistência de coord MSFS entre cogs (portão do supremo das coords citadas) | `coord-consistency.json` |
 | `--no-coord` | Cogs sem declarações de coord MSFS | `no-coord.json` |
-| `--coherent` | Coerência operacional (M4.E): veredictos de certificado bidirecional α/ε | `coherent.json` |
+| `--coherent` | Coerência operacional: veredictos de certificado bidirecional α/ε | `coherent.json` |
 | `--epsilon` | Auditoria de promulgação do lado ε (dualidade Diakrisis 108.T) | `epsilon.json` |
 | `--proof-honesty` | Classificação sintática de corpo de prova em 9 categorias (sem reprodução de provas); pareia com `verum_verification::contract_honesty` (`ARH-001..004`) | `proof-honesty.json` |
 
@@ -139,8 +142,9 @@ combinações são explícitas. O catálogo organiza seus portões em oito faixa
 
 | Flag | Verifica | Saída |
 |------|----------|-------|
-| `--round-trip` | Ida e volta de exportação de provas Lean / Coq / Dedukti / Metamath / Isabelle | `round-trip.json` |
-| `--cross-format` | Matriz de cobertura entre formatos (quais provas exportam para qual provador) | `cross-format.json` |
+| `--round-trip` | Classificação de status de ida e volta da dualidade AC/OC 108.T (`Decidable` / `SemiDecidable` / `Undecidable`) | `round-trip.json` |
+| `--cross-format-roundtrip` | Emissão por teorema em Coq (`.v`) e Lean 4 (`.lean`) verificada por `coqc` / `lean` (suporta `--docker`) | `cross-format-roundtrip/cross-format-roundtrip.json` |
+| `--cross-format` | Portão rígido de CI entre formatos nos backends estrangeiros obrigatórios (Coq, Lean 4, Isabelle, Dedukti) | stdout / JSON (`--format json`) |
 | `--owl2-classify` | Grafo de classificação ontológica OWL 2 FS para o corpus | `owl2-classify.json` |
 
 ### 1.6 Faixa de mecanização e cobertura {#16-roadmap-coverage-band}
@@ -159,8 +163,11 @@ combinações são explícitas. O catálogo organiza seus portões em oito faixa
 | Flag | Verifica | Saída |
 |------|----------|-------|
 | `--proof-term-library` | Inventário de exemplos canônicos de termos de prova | `proof-term-library.json` |
-| `--signatures` | Auditoria de assinaturas de ida e volta entre formatos | `signatures.json` |
-| `--docker` | Verificação de reprodutibilidade de imagem de contêiner | `docker.json` |
+| `--signatures` | Auditoria de assinaturas de proveniência de ida e volta entre formatos | `signatures.json` |
+| `--attribute-registry` | Exportação do registro de atributos do compilador (todo atributo conhecido, alvo e aridade) | `attribute-registry.json` |
+| `--stdlib-layers` | Classificação em camadas da stdlib embarcada (`runtime` / `proof` / `meta`) | `stdlib-layers.{md,json}` |
+| `--proof-archive` | Auditoria de integridade e recibo de teoremas do arquivo de provas VBC embarcado | `proof-archive.{md,json}` |
+| `--docker` | Modificador de backend de contêiner para `--cross-format-roundtrip` (executa `coqc` / `lean` em imagens canônicas) | modificador para `--cross-format-roundtrip` |
 
 ### 1.8 Agregador {#1-8-aggregator}
 
@@ -187,7 +194,7 @@ O significado de sucesso é específico de cada portão. Resolução de dependê
 consistência de metadados, amostras diagnósticas finitas e reprodução de
 certificados respondem a perguntas diferentes. Um resultado positivo em um não
 quita uma obrigação não verificada em outro.
-`VerificationVerdict::StructuralOnly` preserva essa distinção durante a
+`verum_kernel::verdict::VerificationVerdict::StructuralOnly` preserva essa distinção durante a
 agregação de veredictos.
 
 Para um fluxo de admissão de provas, arquive o enunciado fonte exato, suas
@@ -199,17 +206,19 @@ bem-sucedida de um esqueleto gerado não podem substituir esses artefatos.
 
 ### 3.1 `--arch-discharges` — o portão do catálogo {#3-1-arch-discharges-the-catalog-gate}
 
-Executa cada entrada do [catálogo de 40 padrões](./anti-patterns/overview.md)
-contra cada cog anotado. Veredicto por padrão:
+Despacha os 20 intrínsecos de quitação de núcleo do ATS-V (8 básicos, 4 de
+superfície, 4 de motor operacional e 4 intrínsecos de fechamento adversarial)
+e enumera todas as 46 entradas do
+[catálogo de 46 padrões](./anti-patterns/overview.md)
+(`AP-001`..`AP-046`) com códigos RFC estáveis e URLs de documentação,
+gravando `target/audit-reports/arch-discharges.json`. O portão encerra com
+código diferente de zero se qualquer intrínseco listado falhar no despacho.
 
-- `ok` — nenhuma ocorrência no projeto.
-- `violations` — ao menos uma ocorrência; o JSON lista cada uma.
-- `suppressed` — o padrão foi suprimido via `@suppress(...)` com uma
-  justificativa documentada.
-
-A severidade respeita sobrescritas por projeto em `verum.toml`. Uma violação
-de severidade `error` reprova o portão; `warning` e `hint` não (mas são
-relatadas).
+A verificação de antipadrões por cog executa em `phase_ats_v` durante a
+compilação e em todo o corpus sob `--arch-corpus`. O ATS-V **não** possui
+atributo de supressão nem sobrescrita global de supressão: travessias
+intencionais são declaradas por meio de pontes tipadas ou testemunhas (veja
+[Pontes e testemunhas explícitas](./anti-patterns/overview.md#6-suppressions-and-exceptions)).
 
 ### 3.2 `--counterfactual` — bateria de cenários não destrutivos {#3-2-counterfactual-non-destructive-scenario-battery}
 
@@ -224,33 +233,45 @@ Cada entrada da bateria pergunta:
 
 O veredicto do portão é `stable` quando cada entrada da bateria retorna
 `HoldsBoth` (o invariante vale tanto na base quanto no contrafactual). Uma
-entrada `HoldsBaseOnly` indica um invariante *frágil* — ele vale na Shape base,
-mas quebra sob a alteração contrafactual. Uma entrada `HoldsNeither` indica que
-o invariante é *fundamentalmente instável* — o portão falha.
+entrada `HoldsBaseOnly` ou `HoldsAltOnly` indica um invariante *frágil* —
+sua validade depende de qual decisão é escolhida. Uma entrada `HoldsNeither`
+indica que o invariante falha em ambos os ramos — o portão reprova.
 
 O JSON de saída carrega o `InvariantStatus` de cada entrada da bateria (quatro
-braços: `HoldsBoth` / `HoldsBaseOnly` / `HoldsVarOnly` / `HoldsNeither`) para
+braços: `HoldsBoth` / `HoldsBaseOnly` / `HoldsAltOnly` / `HoldsNeither`) para
 que auditores possam identificar invariantes frágeis sem reexecutar o portão.
 
-### 3.3 `--differential-kernel` — concordância entre dois núcleos {#3-3-differential-kernel-two-kernel-agreement}
+### 3.3 `--differential-kernel` — concordância entre três slots de núcleo {#3-3-differential-kernel-two-kernel-agreement}
 
-Executa a bateria canônica de certificados através de implementações distintas
-de verificação. Os caminhos de substituição e normalização são:
+Executa a bateria canônica de certificados através do registro de **3 slots**
+`verum_kernel::kernel_registry::KernelRegistry::default()`:
 
-1. O **núcleo da base confiável** (`verum_kernel::proof_checker`),
-   a implementação em estilo LCF que Verum considera autoritativa.
-2. O **núcleo NbE** (`verum_kernel::proof_checker_nbe`), uma implementação
-   independente de normalização por avaliação escrita segundo uma
-   especificação algorítmica diferente.
+1. **`proof_checker`** (Algoritmo A) — verificação bidirecional de tipos
+   com substituição explícita + WHNF (`verum_proof::proof_checker`,
+   reexportado em `verum_kernel::proof_checker`), a base confiável no
+   estilo LCF.
+2. **`proof_checker_nbe`** (Algoritmo B) — normalização por avaliação
+   independente com closures + citação indexada por nível
+   (`verum_proof::proof_checker_nbe`, reexportado em
+   `verum_kernel::proof_checker_nbe`).
+3. **`kernel_v0`** (Slot C) — invólucro de consistência de metadados de
+   bootstrap em torno do Algoritmo A
+   (`verum_kernel::kernel_registry::KernelV0Kernel`), verificando a aceitação
+   do certificado mais a limpeza do manifesto, pegada fundacional limitada e
+   despacho de intrínsecos estritos (não é uma implementação independente de
+   verificação de termos).
 
-Por regra, o portão relata:
+Por certificado, o portão emite `verum_kernel::kernel_registry::AgreementVerdict`:
 
-- `BothAccept` — ambos os núcleos admitem o certificado (aceito).
-- `BothReject` — ambos os núcleos rejeitam (negativo intencional).
-- `Disagreement` — os núcleos discordam (reprova o portão; indica um bug na
-  implementação do núcleo).
-- `NotYetSelfHosting` — apenas observabilidade quando um núcleo não tem
-  certificado para verificar.
+- `Unanimous` (etiqueta JSON `"unanimous_accept"`) — todos os núcleos
+  registrados aceitam o certificado.
+- `UnanimousReject` (etiqueta JSON `"unanimous_reject"`) — todos os núcleos
+  registrados rejeitam (controle negativo intencional).
+- `Disagreement` (etiqueta JSON `"disagreement"`) — os núcleos discordam,
+  listando os nomes dos núcleos `accepting` e `rejecting` (reprova o portão;
+  indica um bug de divergência entre verificadores).
+- `Incomplete` (etiqueta JSON `"incomplete"`) — um verificador falhou em
+  concluir operacionalmente ou menos de dois núcleos distintos executaram.
 
 A concordância diz respeito aos certificados fornecidos. Ela não significa que
 cada teorema fonte foi elaborado e verificado, e não constitui uma prova da
@@ -317,9 +338,13 @@ fronteira externa de confiança do projeto.
 
 Auditores que leem o inventário devem conseguir enumerar, por citação,
 exatamente de quais corpora externos a solidez de provas do projeto depende.
-Não existe axioma de framework implícito — uma prova que usa um axioma
-clássico não citado (por exemplo, AC, LEM) dispara
-`AP-014 UndisclosedDependency`.
+Incompatibilidades de fundação e citação são capturadas por
+[`AP-023 FoundationForgery`](./anti-patterns/articulation.md#ap-023) (a
+fundação declarada contradiz o corpus `@framework` citado) e
+[`AP-026 FoundationContentMismatch`](./anti-patterns/articulation.md#ap-026)
+(o corpo do código usa construtos de uma fundação estrangeira sem uma ponte),
+enquanto `--coord-consistency` sinaliza teoremas verificados que carecem de
+citações `@framework(...)`.
 
 ### 3.8 `--kernel-soundness` — modelos externos de regras {#3-8-kernel-soundness-external-rule-models}
 
@@ -373,7 +398,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo install verum-cli
+      - name: Install Verum CLI (workspace crate verum_cli)
+        run: cargo install --path crates/verum_cli
       - run: verum audit --bundle
       - uses: actions/upload-artifact@v4
         with:
@@ -511,8 +537,7 @@ pares antes de resolver.
 
 ### 10.3 Verificando a camada {#10-3-verifying-the-layer}
 
-A faixa de fixação entre lados possui quatro entradas dedicadas a esta camada
-(elevando a contagem de alinhamento de **39 → 43**); veja
+A suíte de fixação entre lados inclui quatro pinos dedicados a esta camada; veja
 [Testes de fixação entre lados §7](./cross-side-pin#7-transitive-peer-walker-pins)
 para o contrato completo.
 
@@ -542,7 +567,8 @@ compartilhar este caminhador para que a prevenção de ciclos e o limite de
 profundidade de 32 saltos permaneçam uniformes em todo o catálogo de
 auditoria:
 
-- AP-018 `CompositionPathDeception` — inspeciona arestas diretas; transferências
+- AP-018 `MissingHandoff` — inspeciona arestas diretas em busca de
+  capacidades exigidas de pares ausentes em `exposes`; transferências
   transitivas de capacidade através de cogs intermediários ficam fora de sua
   verificação de aresta direta.
 - AP-022 `CapabilityLaundering` — realiza seu próprio percurso em múltiplos
@@ -555,7 +581,7 @@ alto fan-out.
 
 ## 11. Referências cruzadas {#11-cross-references}
 
-- [Visão geral dos antipadrões](./anti-patterns/overview.md) — o catálogo de 40
+- [Visão geral dos antipadrões](./anti-patterns/overview.md) — o catálogo de 46
   padrões que o portão `--arch-discharges` consome.
 - [Modelagem de ameaças adversariais](./red-team.md) — exposição detalhada
   dos vetores de ataque AT-1..AT-10 e seus fechamentos.

@@ -4,13 +4,13 @@ title: "컴파일 파이프라인"
 description: "직접 AST 파싱, 메타 등록, 검증, 의미 분석, VBC(Verum 바이트코드) 하강, 단형화, 실행 및 링킹에 이르는 Verum VBC 우선 컴파일러의 종단 간 단계를 설명합니다."
 locale: "ko"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "fe90c9dad5a7bf50"
+canonicalSha256: "8dae2e57ec498785"
 slug: "/ko/docs/architecture/compilation-pipeline"
 ---
 
 # 컴파일 파이프라인 {#compilation-pipeline}
 
-컴파일러는 **VBC(Verum 바이트코드) 우선 아키텍처**를 따릅니다. 모든 프로그램은 VBC 바이트코드로 하강(lowering)되며, VBC는 인터프리터로 실행되거나(Tier 0) LLVM을 통해 네이티브 코드로 컴파일됩니다(Tier 1). 오케스트레이션은 `verum_compiler::pipeline::Pipeline`에서 담당합니다.
+컴파일러는 **VBC(Verum 바이트코드) 우선 아키텍처**를 따릅니다. 모든 프로그램은 VBC 바이트코드로 하강(lowering)되며, VBC는 인터프리터로 실행되거나(Tier 0) LLVM을 통해 네이티브 코드로 컴파일됩니다(Tier 1). 오케스트레이션은 `verum_compiler::pipeline::CompilationPipeline`에서 담당합니다.
 
 ## 전체 구조 {#high-level-shape}
 
@@ -69,6 +69,7 @@ flowchart TD
 | 3a  | 계약 검증 (SMT)                        | 의무별                  | `phases/contract_verification.rs` (+ `contract_verification_diagnostics.rs`) |
 | 3b  | 안전성 게이트 재검사                   | 모듈별                  | 2.9와 동일한 게이트로, 심층 방어(defense in depth)를 위해 `phase_type_check` 내부에서 재실행 |
 | 4   | 의미 분석 (타입 + CBGR)                | 모듈별                  | `verum_types::infer`, `phases/semantic_analysis.rs` |
+| 4 (ATS-V) | 아키텍처 타입 검사               | 모듈별                  | `pipeline/ats_v_phase.rs` (`CompilationPipeline::phase_ats_v`) — `verum_kernel::arch_phase`를 통해 `@arch_module(...)` 선언 검사 |
 | 4a  | 자동 미분 컴파일                       | `@differentiable`별     | `phases/autodiff_compilation.rs` |
 | 4b  | 컨텍스트 시스템 검증                   | 함수별                  | `phases/context_validation.rs` — `[context].enabled`에 의해 게이트 제어 |
 | 4c  | Send/Sync 검증                         | 모듈별                  | `phases/send_sync_validation.rs` |
@@ -83,8 +84,8 @@ flowchart TD
 | 6   | VBC 단형화                             | 특수화별                | `phases/vbc_mono.rs` |
 | 6a  | 최적화 (검증 트랙)                     | 함수별                  | `phases/mir_lowering.rs` MIR 기반 `phases/optimization.rs` — 경계 검사 제거 / CBGR 제거 / SMT-VC 의무는 주 경로가 아닌 여기에 위치 |
 | 6b  | 검증 단계                              | 의무별                  | `phases/verification_phase.rs` — 점진적 검증 그래디언트 및 기능 라우터 디스패치 구동 |
-| 7   | 실행 — Tier 0 (인터프리트)             | 타깃별                  | `pipeline::phase_interpret` |
-| 7   | 실행 — Tier 1 (AOT)                    | 타깃별                  | `pipeline::run_native_compilation`, `phases/codegen_tiers.rs` |
+| 7   | 실행 — Tier 0 (인터프리트)             | 타깃별                  | `CompilationPipeline::phase_interpret` (`pipeline/interpreter.rs`) |
+| 7   | 실행 — Tier 1 (AOT)                    | 타깃별                  | `CompilationPipeline::run_native_compilation` (`pipeline/interpreter.rs`), `phases/codegen_tiers.rs` |
 | 7.5 | 최종 링킹                              | 순차                    | `phases/linking.rs` + 임베디드 LLD |
 
 :::note{title="MIR은 주 파이프라인에 포함되지 않습니다"}

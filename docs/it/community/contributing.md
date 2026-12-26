@@ -4,7 +4,7 @@ title: Contribuire
 description: Come proporre modifiche, aprire issue e inviare pull request.
 locale: "it"
 canonicalId: "community/contributing"
-canonicalSha256: "51b9b8ec50c3c663"
+canonicalSha256: "3b6f45d07563e925"
 slug: "/it/docs/community/contributing"
 ---
 
@@ -72,12 +72,14 @@ Prerequisiti:
 - **Toolchain Rust**: fissata da `rust-toolchain.toml` (Rust edition 2024; `rustup` installa automaticamente il canale nightly fissato quando esegui `cargo`).
 - **LLVM 23.1.8**: compilato localmente in `llvm/install/` tramite `./llvm/build.sh` (`verum_llvm_sys` e `verum_codegen` si collegano a questa installazione).
 - La build predefinita compila Z3 5.5.0 da `vendor/z3`. Il backend opzionale cvc5 utilizza cvc5 1.5.0.
-- **Sistema operativo host**: macOS o Linux.
+- **Sistema operativo host**: macOS o Linux nativamente; Windows è supportato tramite MSVC o WSL2.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
 git submodule update --init --depth 1 -- vendor/z3
+# Opzionale: se lavori sul backend cvc5, inizializza anche il suo sottomodulo:
+# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
 ./llvm/build.sh                  # compila LLVM 23.1.8 locale in llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
@@ -168,8 +170,11 @@ del registry e i gate di verifica per il rilascio.
 - **`verum fmt`** prima del commit.
 - **`verum lint --deny-warnings`** deve avere successo.
 - **Tipi di raffinamento** ovunque l'invariante sia strutturale.
-- **`@verify(static)`** è l'impostazione predefinita; passa a `@verify(formal)`
-  per le funzioni critiche per la sicurezza.
+- **Annotazioni di verifica**: i profili di progetto usano per impostazione
+  predefinita `runtime` (`application` e `systems`) oppure `formal` /
+  `certified` (`research`), e `[verify].default_strategy` ha valore
+  predefinito `"formal"`; annota esplicitamente le funzioni critiche per
+  la sicurezza della libreria standard con `@verify(formal)` (o superiore).
 
 ### Messaggi di commit {#commit-messages}
 

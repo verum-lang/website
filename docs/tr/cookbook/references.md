@@ -1,9 +1,9 @@
 ---
-title: "`&checked T`, `&T` ve `&unsafe T` ne zaman kullanılır"
+title: "&checked T, &T ve &unsafe T ne zaman kullanılır"
 description: "Üç referans katmanı, tek karar."
 locale: "tr"
 canonicalId: "cookbook/references"
-canonicalSha256: "8099dc3ce2ef1268"
+canonicalSha256: "30efc9124dea6071"
 slug: "/tr/docs/cookbook/references"
 ---
 

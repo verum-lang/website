@@ -1,9 +1,9 @@
 ---
-title: "Menulis pembuktian kecil dengan `calc`"
+title: "Menulis pembuktian kecil dengan calc"
 description: Pembuktian ekuasional yang terbaca seperti aljabar — langkah demi langkah.
 locale: "id"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/id/docs/cookbook/calc-proofs"
 ---
 

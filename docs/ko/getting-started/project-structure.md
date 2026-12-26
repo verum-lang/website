@@ -1,10 +1,10 @@
 ---
-sidebar_position: 4
+sidebar_position: 6
 title: 프로젝트 구조
 description: "Verum 프로젝트의 해부 — 파일, 모듈, 가시성, 그리고 작업 공간."
 locale: "ko"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "2b4c142b5333fe7f"
+canonicalSha256: "566f09f984162119"
 slug: "/ko/docs/getting-started/project-structure"
 ---
 
@@ -50,8 +50,8 @@ my-project/src/
 | `tests/` | 통합 테스트 — 파일 하나당 바이너리 하나 |
 | `benches/` | `verum bench`로 실행 가능한 내장 통계 벤치마크 |
 | `examples/` | `verum run examples/<name>.vr`로 실행 가능한 예제 |
-| `proofs/` | 내보낸 `.verum-cert` 번들(`@verify(certified)`로 생성) |
-| `target/` | 빌드 산출물(gitignore 대상). `debug/`, `release/`, 그리고 콘텐츠 주소 지정 SMT 결과 캐시인 `target/smt-cache/`. |
+| `proofs/` | 정리 인증서를 위한 선택적 디렉터리(`verum elaborate-proof`는 기본적으로 `<source-dir>/elaborated/*.vproof`에 저장하며, `--output-dir`로 재정의 가능; 범용 외부 프로젝트 증명 내보내기는 지원되지 않음) |
+| `target/` | 빌드 산출물(gitignore 대상): `debug/`, `release/`, `doc/`, 그리고 `--closure-cache` 사용 시 `target/.verum_cache/closure-hashes/`. 기본 검증 캐시는 `.verum/verify-cache`에 위치합니다(`[verify].cache_dir`로 설정 가능). |
 | `verum.lock` | 의존성 잠금 파일(대문자 시작 `Verum.lock`도 인식됨) |
 
 필수 항목은 `verum.toml`, `src/`, 그리고 `src/` 내부의 `main.vr` 또는 `lib.vr` 단 세 가지뿐입니다.
@@ -91,7 +91,7 @@ tls          = []
 metrics      = ["dep:optional-dep"]
 
 [verify]
-default_strategy       = "formal"   # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
+default_strategy       = "formal"   # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
 solver_timeout_ms      = 10000
 enable_telemetry       = true
 persist_stats          = true
@@ -99,8 +99,10 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-target       = ""              # "" = host
-opt_level    = 0               # 0..3
+# 향후 지원 예정 섹션 (현재 활성 제어: [llvm].target_triple / --target,
+# [profile.*], [linker].lto).
+target       = "native"        # "native" = host
+opt_level    = 2               # 0..3
 incremental  = false
 lto          = false
 panic        = "unwind"        # unwind | abort
@@ -114,7 +116,7 @@ overflow_checks = false
 lto             = true
 
 [runtime]
-cbgr_mode            = "mixed"   # all | mixed | optimized
+cbgr_mode            = "mixed"   # managed | checked | mixed | unsafe
 async_scheduler      = "work_stealing"
 async_worker_threads = 0         # 0 = CPU count
 futures              = true
@@ -134,7 +136,7 @@ coherence_check_depth  = 16
 
 위 예시는 가독성을 위해 다듬은 `verum new --profile application` 실행 후의 대표적인 `verum.toml` 모습입니다. 전체 스키마에는 `[codegen]`, `[meta]`, `[protocols]`, `[context]`, `[safety]`, `[test]`, `[debug]`, `[lsp]`, `[registry]`, `[verify.modules]`용 추가 섹션이 포함됩니다.
 
-`runtime`, `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`, `reliable`, `certified`, `coherent_static`, `coherent_runtime`, `coherent`, `synthesize` 등 13가지 검증 전략 모두와 감사 추적되는 `assume` 탈출구 및 매니페스트 전용 `none` 센티넬이 `default_strategy` 및 프로파일의 `verification` 필드에 허용됩니다. 각 전략의 동작은 [점진적 검증](/ko/docs/verification/gradual-verification)을 참조하세요.
+`[verify].default_strategy`는 `runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize`의 9개 값을 허용합니다(그 외의 값은 매니페스트 유효성 검사에 실패합니다). `[profile.*].verification`은 `none`, 동일한 9개 전략, 그리고 밑줄 없는 소문자 표기인 `complexitytyped`, `coherentstatic`, `coherentruntime`, `coherent`를 허용합니다(`assume` 프로파일 수준은 없습니다). 밑줄이 포함된 `complexity_typed`, `coherent_static`, `coherent_runtime`, `coherent` 표기를 포함한 13가지 전략 모두와 감사 추적되는 `assume` 탈출구는 소스 수준의 `@verify(...)` / `@assume(...)` 어트리뷰트에서 사용할 수 있습니다. (CBGR(권한 기반 세대 참조) 정책의 경우 `[runtime].cbgr_mode`는 `managed`, `checked`, `mixed` 또는 `unsafe`를 허용하는 반면, `[profile.*].cbgr_checks`는 `all`, `optimized`, `proven` 또는 `audit-points`를 허용합니다.) 각 전략의 동작은 [점진적 검증](/ko/docs/verification/gradual-verification)을 참조하세요.
 
 전체 스키마와 모든 설정 가능 필드는 [reference/verum-toml](/ko/docs/reference/verum-toml)을 참조하세요.
 
@@ -146,9 +148,9 @@ coherence_check_depth  = 16
 |---|---|---|---|
 | `application` (기본값) | 불허 | `runtime` / `runtime` | 서비스, CLI, 웹 API(기본 안전 보장). |
 | `systems` | 허용 | `runtime` / `runtime` | 할당자, 드라이버, FFI, OS 및 저수준 코드. |
-| `research` | 허용 | `formal` / `certified` | 의존 타입, 정형 증명, SMT 중심 작업. |
+| `research` | 불허 | `formal` / `certified` | 의존 타입, 정형 증명, SMT 중심 작업. |
 
-`[verify]`, `[safety]`, `[build]` 또는 `[profile.*]`에서 개별 설정을 재정의할 수 있습니다.
+`[verify]`, `[safety]`, `[llvm]`, `[linker]` 또는 `[profile.*]`에서 개별 설정을 재정의할 수 있습니다.
 
 ## 모듈 시스템 {#the-module-system}
 
@@ -265,7 +267,7 @@ fn addition_commutes() {
     assert(1 + 2 == 2 + 1);
 }
 
-// 속성 기반 테스트 — 하네스가 무작위 (Int, Int) 쌍 100개를 선택하고
+// 속성 기반 테스트 — 하네스가 기본적으로 무작위 List<Int> 입력 256개를 생성하고
 // 실패가 발생하면 최소 반례로 축소(shrink)합니다.
 @property
 fn sort_is_idempotent(xs: List<Int>) {
@@ -301,13 +303,13 @@ Verum은 워밍업 예산, 적응형 샘플링, 이상치 보고 및 저장된 �
 
 ```verum
 @bench
-fn sort_1000_random() using [Benchmark] {
-    // 컨텍스트는 `Benchmark`이며, 전달받는 것은 `Bencher`입니다.
-    let xs = random_ints(1000);
-    let mut b = Benchmark.new("sort_1000_random");
-    b.iter(|| xs.clone().sort());
+fn sort_1000_random() {
+    let mut xs = random_ints(1000);
+    xs.sort();
 }
 ```
+
+`verum bench`는 인자가 없는 `@bench` 함수를 자동으로 탐색하여 직접 시간을 측정합니다(`--interp` 사용 시 Tier 0 인프로세스로, 기본값인 Tier 1 AOT에서는 합성된 드라이버 바이너리를 통해 실행).
 
 실행:
 
@@ -417,16 +419,16 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 
 ```
 target/
-├── debug/              # `verum build` 출력
-│   ├── my-project      # 바이너리 (라이브러리의 경우 my-project.cog)
-│   └── deps/           # cog별 오브젝트 파일
-├── release/            # `verum build --release` 출력
-├── doc/                # `verum doc` 출력 (HTML 문서)
-├── proof-cache/        # SMT 솔버 메모 (재검증 속도 향상)
-└── expand/             # `verum expand` 출력 (매크로 확장 결과)
+├── debug/                      # `verum build` 출력
+│   ├── my-project              # binary (라이브러리의 경우 my-project.cog)
+│   └── deps/                   # cog별 오브젝트 파일
+├── release/                    # `verum build --release` 출력
+├── doc/                        # `verum doc` 출력 (HTML 문서)
+└── .verum_cache/
+    └── closure-hashes/         # `verum verify --closure-cache` 증분 캐시
 ```
 
-`target/`은 삭제해도 안전하며 처음부터 다시 생성됩니다. `proof-cache/`는 후속 검증 속도를 높여 주는 캐시된 SMT 결과를 보관하므로 유지할 가치가 있습니다.
+`target/`은 삭제해도 안전하며 처음부터 다시 생성됩니다. 기본 디스크 검증 캐시는 `target/` 바깥의 `.verum/verify-cache`에 위치하며(`[verify].cache_dir`로 설정 가능), 이를 유지하면 후속 검증 속도가 빨라집니다.
 
 ## 무시 패턴 {#ignore-patterns}
 

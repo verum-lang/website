@@ -5,7 +5,7 @@ description: "Phía kho ngữ liệu (corpus) của ATS-V: các biến thể Cor
 slug: "/vi/docs/architecture-types/primitives/corpus"
 locale: "vi"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "2a1e3004ccda16be"
+canonicalSha256: "6b2ae6f8d740b01d"
 ---
 
 # Kho ngữ liệu — các nguyên thủy liên cog {#corpus-cross-cog-primitives}
@@ -199,7 +199,7 @@ module my_app.root;
 ```
 
 Truyền các tên trường không được nhận diện vào `@arch_corpus(...)` sẽ sinh
-ra `ArchParseError::UnknownField`. Khi `invariants` bị bỏ trống, danh sách
+ra `ArchParseError.UnknownField`. Khi `invariants` bị bỏ trống, danh sách
 4 bất biến chuẩn đầy đủ được áp dụng theo mặc định.
 
 ## 5. Bộ duyệt ngang hàng bắc cầu (AP-019 / AP-024) {#5-transitive-peer-walker-ap-019-ap-024}

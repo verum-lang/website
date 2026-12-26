@@ -5,7 +5,7 @@ description: "ATS-V가 다섯 개 밴드(core, ontology, MTAC, CVE 발화 위생
 slug: "/ko/docs/architecture-types/anti-patterns"
 locale: "ko"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "bf74eb65d35a8475"
+canonicalSha256: "0df0ac8837192807"
 ---
 
 # 안티패턴 카탈로그 — 개요 {#anti-pattern-catalog-overview}
@@ -134,7 +134,7 @@ Verum용 아키텍처 타입 시스템(ATS-V)은 **46가지 아키텍처 결함�
 지닌 증명 또는 범주론적 증거 구조체를 플래그 지정합니다.
 
 **해결 방법.** 단순 불리언 증거 필드를 타입이 부여된 커널 검사 가능
-증명 항으로 대체하거나, 모듈을 `MechanisationStatus::SkeletonOnly`로
+증명 항으로 대체하거나, 모듈을 `verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly`로
 명시적으로 분류하십시오.
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
@@ -157,8 +157,8 @@ Verum용 아키텍처 타입 시스템(ATS-V)은 **46가지 아키텍처 결함�
 요소, 커널 내장 함수(intrinsic) 또는 프레임워크 공리를 플래그 지정합니다.
 
 **해결 방법.** `verum_kernel::verify_full`을 통해 증명 항을 리플레이하거나,
-해당 의존성을 `Evidence::Computed`가 아닌 미검증 인용으로 명시적으로
-기록하십시오.
+해당 의존성을 `verum_kernel::intrinsic_dispatch::Evidence::Computed`가 아닌
+미검증 인용으로 명시적으로 기록하십시오.
 
 ### AP-046 — MissingNegativeControl {#ap-046}
 
@@ -202,7 +202,8 @@ Verum용 아키텍처 타입 시스템(ATS-V)은 **46가지 아키텍처 결함�
    `CapabilityEscalation`을 식별합니다. 감사 보고서를 소비하는 도구는
    이 코드를 영구 식별자로 신뢰할 수 있습니다.
 2. **술어는 공개되어 있습니다.** `check_all_anti_patterns`가 호출하는
-   모든 검사는 `AntiPatternCode::full_list()`에 등록된 항목에 매핑됩니다.
+   모든 검사는 `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`에
+   등록된 항목에 매핑됩니다.
 3. **모든 패턴에는 실행 가능한 프로브(probe)가 있습니다.**
    `verum_kernel::arch_probe`는 각 코드를 위반 반례(양성 대조군) 및
    깨끗한 기본 기준선(음성 대조군)과 짝지어, 검사기가 조용히 제거되거나
@@ -223,7 +224,8 @@ Verum용 아키텍처 타입 시스템(ATS-V)은 **46가지 아키텍처 결함�
 심각도 선택은 `verum_kernel::arch_anti_pattern`의 각 `check_*` 함수에
 인코딩되어 있습니다. 네 가지 검사(`AP-001`, `AP-034`, `AP-039`, `AP-040`)는
 `@arch_module(strict: true)`가 설정되면 `Warning`에서 `Error`로 승격됩니다.
-`AP-010`(`CveIncomplete`)은 `AntiPatternCode::is_unmet_obligation()`을
+`AP-010`(`CveIncomplete`)은
+`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`을
 통해 미이행 의무로 추가 분류됩니다. 일반 컴파일에서는 미지급 증명 부채가
 의존 모듈 전체로 연쇄 전파되지 않도록 동일한 안정 코드와 함께 경고로
 표시하지만, `verum arch check --strict` 및 `verum audit`에서는 실패 오류로
@@ -233,21 +235,22 @@ Verum용 아키텍처 타입 시스템(ATS-V)은 **46가지 아키텍처 결함�
 
 패턴은 세 가지 아키텍처 검사 단계에 걸쳐 트리거됩니다.
 
-- **arch-check** — `phase_ats_v`(컴파일 파이프라인의 6.5단계) 중에 cog별로
-  수행됩니다. 코어 역량/CVE 검사, 온톨로지 검사, 로컬 CVE-AH 검사, 그리고
-  증명 정직성 검사가 이 단계에서 실행됩니다.
+- **arch-check** — `phase_ats_v`(`verum_compiler::pipeline::ats_v_phase`,
+  각 모듈이 `on_module_parsed`를 통해 파싱된 후 코드 생성/실행 전에 호출됨)
+  중에 cog별로 수행됩니다. 코어 역량/CVE 검사, 온톨로지 검사, 로컬
+  CVE-AH 검사, 그리고 증명 정직성 검사가 이 단계에서 실행됩니다.
 - **post-arch** — cog 간 피어 레지스트리와 전이적 의존성 그래프를
   순회합니다(`AP-003`, `AP-005`, `AP-009`, `AP-012`, `AP-018`, `AP-019`,
   `AP-022`, `AP-023`, `AP-024`, `AP-033`, `AP-036`).
 - **bundle** — 감사 시점에 `verum audit --bundle`이 프로젝트 전반의
-  양상-시간 입력(`DiagnosticContext::temporal_samples`,
-  `counterfactual_pairs`, `refactorings_without_adjoint`,
-  `claimed_universal_property`, `declared_evolutions`,
-  `yoneda_observer_diff`를 통한 `AP-027` .. `AP-032`)을 실행할 때 수행됩니다.
+  양상-시간 입력(`verum_kernel::arch_anti_pattern::DiagnosticContext`
+  필드 `temporal_samples`, `counterfactual_pairs`,
+  `refactorings_without_adjoint`, `claimed_universal_property`,
+  `declared_evolutions`, `yoneda_observer_diff`를 통한 `AP-027` .. `AP-032`)을 실행할 때 수행됩니다.
 
 ## 6. 명시적 브리지와 증거(암묵적 억제 없음) {#6-suppressions-and-exceptions}
 
-ATS-V에는 전역 억제 플래그나 `#[allow(...)]` 탈출구가 없습니다. 아키텍처
+ATS-V에는 전역 억제 플래그나 `@allow(...)` 탈출구가 없습니다. 아키텍처
 결함은 컴파일러와 감사 출력에서 계속 관측 가능한 상태로 유지됩니다.
 경계 교차나 구조적 패턴이 의도된 경우, 작성자는 진단을 묵살하는 대신
 해당하는 타입 지정 브리지나 증거를 선언합니다.
@@ -278,8 +281,8 @@ ATS-V에는 전역 억제 플래그나 `#[allow(...)]` 탈출구가 없습니다
 ## 8. 감사 게이트 {#8-the-audit-gate}
 
 `verum audit --arch-discharges`는 ATS-V 커널 해소 내장 함수를 디스패치하고,
-`AntiPatternCode::full_list()`를 열거하며, `target/audit-reports/arch-discharges.json`을
-작성합니다.
+`verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`를 열거하며,
+`target/audit-reports/arch-discharges.json`을 작성합니다.
 
 ```json
 {
@@ -301,7 +304,7 @@ ATS-V에는 전역 억제 플래그나 `#[allow(...)]` 탈출구가 없습니다
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -452,8 +455,9 @@ public fn diagnostic_context_default() -> DiagnosticContext;
 
 - 위반 반례는 반드시 해당 패턴의 코드로 보고되어야 하므로, 삭제되었거나
   연결되지 않았거나 공허한 검사는 실패합니다(`CheckerSilent`).
-- 깨끗한 기준선(빈 `DiagnosticContext`를 가진 `Shape::default_for_unannotated()`)은
-  침묵을 유지해야 하므로, 무차별적인 검사는 실패합니다(`CheckerIndiscriminate`).
+- 깨끗한 기준선(빈 `verum_kernel::arch_anti_pattern::DiagnosticContext`를 가진
+  `verum_kernel::arch::Shape::default_for_unannotated()`)은 침묵을 유지해야
+  하므로, 무차별적인 검사는 실패합니다(`CheckerIndiscriminate`).
 
 따라서 46개 패턴 모두 개별적으로 반증 가능한 진단 프로브입니다. 판정은
 *계산된(computed)* 진단 검사를 형식 증명 리플레이와 구별합니다. 증거

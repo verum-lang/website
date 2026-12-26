@@ -4,7 +4,7 @@ title: "Model Mental & Batu Rosetta"
 description: "Berasal dari Rust, TypeScript, Go, atau C++ — peta sintaks berdampingan dan lima pergeseran paradigma inti di Verum."
 locale: "id"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "ffde9beaa30b949c"
+canonicalSha256: "9df0ae1e14a7789d"
 slug: "/id/docs/getting-started/mental-model"
 ---
 
@@ -79,7 +79,7 @@ tanda tangan fungsi. Anda memilih seberapa banyak pemeriksaan yang dibawa setiap
 |---------|---------|-----------------|--------------------------|
 | Tingkat 0 (bawaan) | `&T`, `&mut T` | `< 15 ns` | Pemeriksaan generasi saat dereferensi; tidak memerlukan anotasi masa hidup. |
 | Tingkat 1 | `&checked T` | `0 ns` | Analisis pelolosan (escape analysis) membuktikan secara statis bahwa objek rujukan hidup lebih lama daripada referensi. |
-| Tingkat 2 | `&unsafe T` | `0 ns` | Pembuktian keamanan manual diperlukan di dalam kode `unsafe` (profil `systems` / `research`). |
+| Tingkat 2 | `&unsafe T` | `0 ns` | Pembuktian keamanan manual diperlukan di dalam kode `unsafe` (profil `systems`). |
 
 Tulis `&T` biasa terlebih dahulu. Ketika pemrofilan mengidentifikasi loop dalam yang panas,
 promosikan referensi yang terbukti aman menjadi `&checked T` tanpa menulis ulang struktur

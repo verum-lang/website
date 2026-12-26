@@ -4,7 +4,7 @@ title: Sintaks
 description: Permukaan leksikal dan sintaksis lengkap dari Verum.
 locale: "id"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/id/docs/language/syntax"
 ---
 
@@ -83,9 +83,10 @@ ditolak di posisi pengikatan, dan seluruh kata kunci kontekstual):
 | **Kontrak**         | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some`    |
 | **Pembuktian**      | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **Tipe**            | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **Nilai**           | `true`, `false`, `null`                                              |
+| **Nilai**           | `true`, `false`                                                      |
 
-Daftar lengkapnya bersifat normatif dan berada di
+Verum tidak memiliki kata kunci atau literal `null`; ketiadaan direpresentasikan
+oleh `Maybe.None`. Daftar lengkapnya bersifat normatif dan berada di
 **[Kata Kunci](/id/docs/reference/keywords)**.
 
 ### Pengenal {#identifiers}
@@ -221,12 +222,15 @@ penurunan penentu format belum mendispatch ke keduanya.
 :::
 
 String multibaris mentah (`"""..."""`) tidak memproses urutan pelolosan dan
-tidak melakukan interpolasi; tanda `"""` literal di dalam badan diloloskan
-dengan menggandakannya menjadi `""""`:
+tidak melakukan interpolasi. Tanda `"` dan `""` yang disematkan tidak perlu
+diloloskan; rangkaian tiga atau lebih tanda `"` berturut-turut menutup literal,
+dengan kelebihan tanda kutip di luar `"""` penutup dipertahankan sebagai tanda
+kutip penutup literal:
 
 ```verum
-let r1 = """content with " inside""";        // tanda kutip tunggal tidak perlu pelolosan
-let r2 = """""value""""";                    // """ literal digandakan menjadi """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value" (4 tanda kutip penutup -> 1 literal " + """)
+let r3 = """""double-quoted""""";            // ""double-quoted"" (5 tanda kutip penutup -> 2 literal "" + """)
 ```
 
 Untuk string multibaris dengan interpolasi, gunakan `f"""..."""` (dengan
@@ -241,10 +245,15 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-Literal bertag **divalidasi pada waktu kompilasi** oleh tata bahasa tag
-tersebut dan menghasilkan nilai bertipe (`JsonValue`, `SqlQuery`, `Regex`,
-`Url`, `DateTime`, `IpAddress`…). Lihat
-**[Literal Bertag](/id/docs/language/tagged-literals)** untuk registri lengkap.
+Literal bertag membawa tag domain yang menetapkan tipe nominal
+(`Json`, `SqlQuery`, `Regex`, `Uri`, `DateTime`, `IpAddr`,
+`ShellCommand`, …) alih-alih `Text` biasa. Dalam alur bawaan CLI,
+`json#` dan `sh#` menerima pemeriksaan struktural waktu-urai dan `sh#`
+diturunkan langsung ke `ShellCommand`; penguraian konten waktu-kompilasi
+penuh melalui `LiteralRegistry` berjalan di `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`). Lihat
+**[Literal Bertag](/id/docs/language/tagged-literals)** untuk registri
+lengkap dan batas validasi saat ini.
 
 ### Literal karakter {#character-literals}
 

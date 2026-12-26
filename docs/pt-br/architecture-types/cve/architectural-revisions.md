@@ -5,7 +5,7 @@ description: "A crônica de autoaplicação da §20.4 — como a especificação
 slug: "/pt-br/docs/architecture-types/cve/architectural-revisions"
 locale: "pt-br"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "96510ae4459d20de"
+canonicalSha256: "9c4751ecd15d0b2c"
 ---
 
 # CVE — crônica de revisões arquiteturais {#cve-architectural-revisions-chronicle}
@@ -39,7 +39,7 @@ ShapeDeclarations {
 
 `Lifecycle`: `[T]` Teorema (a própria §1 da crônica prova o
 fechamento em CVE do artefato da crônica — veja §1 abaixo). A
-declaração `self_reference` é diferente de `None` porque este
+declaração `self_reference` é diferente de `Maybe.None` porque este
 documento **é** o ponto fixo do operador sob si mesmo.
 
 Uma lei arquitetural CVE-L4 sem um mecanismo explícito de revisão
@@ -100,9 +100,9 @@ fechamento em CVE:
   defeitos classificados como refinamento L2 modificam a camada
   metodológica sem tocar em L4. A lista
   [`AntiPatternCode`](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)
-  do lado Verum (`core/architecture/anti_patterns.vr::AntiPatternCode`)
+  do lado Verum (`core.architecture.anti_patterns.AntiPatternCode`)
   e o [registro `ArchitecturalDefect`](#defect-record)
-  (`core/architecture/types.vr::ArchitecturalDefect`) tornam o
+  (`core.architecture.types.ArchitecturalDefect`) tornam o
   procedimento tratável por máquina.
 
 Isso fecha a recursão da lei arquitetural: sua evolução é
@@ -571,7 +571,7 @@ classe e um antipadrão dedicado em ambos os lados:
    cog exibe um padrão auto-X (`self_path` em `composes_with`,
    tags de recurso `Read`/`Write` ou tags `CustomCapability` em
    `exposes`/`requires`) enquanto `declarations.self_reference` é
-   `None`.
+   `Maybe.None`.
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    ponte de descarga do núcleo em `core/architecture/anti_patterns.vr`.
 

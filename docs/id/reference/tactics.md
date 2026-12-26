@@ -4,7 +4,7 @@ title: Katalog Taktik
 description: Setiap taktik bawaan — tanda tangan, semantik, dan kapan menggunakan masing-masing.
 locale: "id"
 canonicalId: "reference/tactics"
-canonicalSha256: "b5b69a0a81abae35"
+canonicalSha256: "5fca2f0e95bb888b"
 slug: "/id/docs/reference/tactics"
 ---
 
@@ -69,8 +69,7 @@ Menutup target apa pun jika hipotesis memuat kontradiksi logis
 
 ```verum
 theorem ex_falso(p: Bool)
-    given h: p
-    given nh: !p
+    requires p, !p
     ensures forall x: Int. x == x
 {
     proof by contradiction
@@ -105,9 +104,9 @@ implikasi. Langkah pembuka yang umum digunakan.
 Menyediakan suku bukti yang persis — digunakan ketika pemanggil sudah memiliki saksi.
 
 ```verum
-theorem refl<T>(x: T): Path<T>(x, x)
+theorem refl_eq<T>(x: T): HottPath<T>(x, x)
 {
-    proof by exact(path_refl(x))
+    proof by exact(refl(x))
 }
 ```
 
@@ -133,8 +132,8 @@ proof {
 
 ### `simp` {#simp}
 
-Penyederhana berbasis penulisan ulang (rewrite). Menerapkan himpunan lemma terkurasi — *lemma simp*
-— ditambah penulisan ulang yang ditandai pengguna (`@simp`) hingga mencapai titik tetap.
+Penyederhana berbasis penulisan ulang (rewrite). Menerapkan himpunan lemma
+penyederhanaan bawaan dan kesamaan dalam lingkup hingga mencapai titik tetap.
 
 ```text
 proof by simp
@@ -143,11 +142,11 @@ proof by simp
 `simp` adalah hal pertama yang dicoba untuk identitas aljabar, kontainer
 trivial, dan lemma pustaka standar.
 
-Bentuk berparameter: `simp(on = [lemma1, lemma2])` membatasi pada suatu himpunan
-lemma; `simp(off = [lemma3])` mengecualikan lemma tertentu dari himpunan
-bawaan. Backend taktik menolak `simp at hypothesis` hingga dapat memeriksa
-transformasi hipotesis tersebut secara khusus; backend tidak menggantikan operasi
-yang diminta dengan pembentangan (unfolding) atau penyederhanaan target.
+Verum tidak memiliki sintaks pemanggilan argumen bernama; untuk memasok lemma
+tambahan ke penyederhanaan, gunakan `simp_with([lemma1, lemma2])`. Backend
+taktik menolak `simp at hypothesis` hingga dapat memeriksa transformasi
+hipotesis tersebut secara khusus; backend tidak menggantikan operasi yang
+diminta dengan pembentangan (unfolding) atau penyederhanaan target.
 
 ### `unfold(name)` {#unfold-name}
 
@@ -164,12 +163,16 @@ proof {
 
 ### `rewrite(eq)` {#rewrite-eq}
 
-Menulis ulang target dari kiri ke kanan menggunakan kesamaan yang diberikan. Dari kanan ke kiri
-adalah `rewrite(eq, ltr = false)`.
+Menulis ulang target dari kiri ke kanan menggunakan kesamaan yang diberikan
+(`rewrite` atau alias pendeknya `rw`). Untuk penulisan ulang dari kanan ke kiri
+(terbalik), letakkan `<` sebelum suku kesamaan (`rewrite < eq`). Klausa
+opsional `at hyp` menargetkan suatu hipotesis apabila didukung oleh backend
+pembuktian:
 
 ```text
 proof {
     rewrite add_comm(a, b);    // mengganti `a + b` dengan `b + a`
+    rewrite < add_zero(a);     // arah terbalik
     simp
 }
 ```
@@ -185,7 +188,7 @@ Menyelesaikan:
 
 ```text
 ensures 2 * (a + b) == 2 * a + 2 * b
-ensures forall i in 0..n. 0 <= i < n
+ensures forall i in 0..n. 0 <= i && i < n
 ```
 
 **Tidak** menyelesaikan target non-linear (`a * b == b * a` dapat gagal,
@@ -207,8 +210,8 @@ hipotesis bahwa penyebut tidak bernilai nol.
 
 ```verum
 theorem div_dist(a: Float, b: Float, c: Float)
-    given h: c != 0.0
-    ensures (a + b) / c == a/c + b/c
+    requires c != 0.0
+    ensures (a + b) / c == a / c + b / c
 {
     proof by field
 }
@@ -308,13 +311,13 @@ mengarahkannya.
 
 Menyelesaikan kesamaan melalui penalaran kubikal: `transport`, `hcomp`, dan
 hukum koherensi dalam teori tipe kubikal. Diperlukan untuk bukti yang melibatkan
-lintasan `Path<T>(a, b)`.
+lintasan `HottPath<T>(a, b)`.
 
 Lihat [verification/cubical-hott](/id/docs/verification/cubical-hott).
 
 ```verum
-theorem loop_equiv<T>(p: Path<T>(a, b))
-    ensures transport(p, transport(p.inv(), x)) == x
+theorem transport_roundtrip<A, B>(p: HottPath<Type>(A, B), x: A)
+    ensures transport(sym_type(p), transport(p, x)) == x
 {
     proof by cubical
 }
@@ -329,7 +332,7 @@ Menyederhanakan diagram komutatif dan identitas kategorikal. Mengenali
 dan hukum adjungsi.
 
 ```verum
-theorem unit_law<F: Monad>(m: F<T>)
+theorem unit_law<F<_>: Monad, T>(m: F<T>)
     ensures m.bind(F.pure) == m
 {
     proof by category_simp
@@ -513,18 +516,14 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` bukan fungsi meta yang dikenali kompiler"}
+:::warning{title="`@llm_oracle` bukan fungsi meta yang terdaftar"}
 
-Nama tersebut tidak dideklarasikan di mana pun dalam kompiler, sehingga pemanggilan
-pada blok di atas menghasilkan
-
-    warning<E0410>: unknown meta-function `@llm_oracle`
-
-dan ekspresinya mengambil tipe `Unit`, yang tidak akan berunifikasi dengan
-`Giry<Prop>` — sehingga contoh ini berhenti pada pemeriksaan tipe. Pustaka standar
-memanggilnya juga, di `core/math/tactics.vr`, di balik gerbang `@cfg(feature =
-"llm_oracle")` yang nonaktif secara bawaan. Baca blok tersebut sebagai bentuk yang
-dimaksudkan dari taktik oracle; tabel jenis parameter di bawah ini tidak terpengaruh.
+`@llm_oracle` tidak terdaftar dalam `verum_ast::meta_fn::REGISTRY`. Pada posisi
+ekspresi biasa, memanggil `@name(...)` yang tidak dikenal ditolak dengan
+`error<E0410>: unknown meta-function`. Di dalam badan `tactic` (seperti
+`core/math/tactics.vr`, yang menggunakan `TacticProp`), badan tersebut diurai
+tanpa pemeriksaan tipe. Baca blok di atas sebagai bentuk yang dimaksudkan dari
+taktik oracle; tabel jenis parameter di bawah ini tidak terpengaruh.
 :::
 
 | Jenis parameter | Makna                                                       |
@@ -587,9 +586,9 @@ tactic_stmt =
 | Identitas polinomial                        | `ring`          | `field`, `smt`     |
 | Induksi integer bertanda                    | `induction`     | `auto` pada setiap kewajiban yang dihasilkan |
 | Pemecahan kasus sekali jalan                | `cases`         | `blast`            |
-| Tulis ulang dengan lemma yang diketahui     | `rewrite`       | `simp(on = [...])` |
+| Tulis ulang dengan lemma yang diketahui     | `rewrite`       | `simp_with([...])` |
 | Bentangkan definisi bernama                 | `unfold`        | `simp`             |
-| Tidak diketahui — teori SMT umum            | `smt`           | `auto(depth = 12)` |
+| Tidak diketahui — teori SMT umum            | `smt`           | `auto`             |
 | Lintasan kubikal / HoTT                     | `cubical`       | —                  |
 | Hukum kategori / funktor / monad            | `category_simp` | `category_law`     |
 | "Saya punya saksi"                          | `exact`         | `apply`            |

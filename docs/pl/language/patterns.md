@@ -4,7 +4,7 @@ title: "Wzorce"
 description: "Dokumentacja Verum: Wzorce."
 locale: "pl"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/pl/docs/language/patterns"
 ---
 
@@ -241,7 +241,7 @@ match value {
 }
 ```
 
-`x is T` jest wzorcem dopasowującym wartości typu czasu kompilacji `T`
+`x is T` jest wzorcem dopasowującym wartości, których typ w czasie wykonania to `T`,
 i zawężającym wiązanie. Występuje również jako wyrażenie dla predykatów
 logicznych:
 
@@ -278,11 +278,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -351,11 +351,11 @@ Dodaj gałąź bez strażnika (`0 => zero()` lub `_ => other()`), aby zamknąć
 
 ### Weryfikacja strażników za pomocą SMT {#guard-verification-with-smt}
 
-Włącz weryfikację SMT logicznych i arytmetycznych strażników poprzez
-`@verify(exhaustiveness)`:
+Włącz formalną weryfikację SMT logicznych i arytmetycznych strażników poprzez
+`@verify(formal)`, gdy weryfikacja strażników SMT jest włączona:
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -415,14 +415,11 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### Parametry konfiguracji {#configuration-knobs}
 
-Moduł sprawdzania wyczerpywalności udostępnia cztery powierzchnie konfiguracji; każde
-udokumentowane pole w każdej z nich jest honorowane przez konsumenta (brak martwych
-zabezpieczeń). Kontrakt z użytkownikiem brzmi „ustaw pole, zaobserwuj
-różnicę”. Główna konfiguracja `ExhaustivenessConfig` oraz wariant
-dla wzorców zależnych współdzielą tę samą semantykę emisji —
-przełączenie `warn_all_guarded` lub `max_witnesses` wywołuje
-identyczne obserwowalne efekty niezależnie od tego, przez który kontroler
-orkiestrator kieruje wykonanie.
+Moduł sprawdzania wyczerpywalności udostępnia cztery powierzchnie konfiguracji,
+z których każde pole bezpośrednio steruje zachowaniem analizy. Główna konfiguracja
+`ExhaustivenessConfig` oraz wariant dla wzorców zależnych współdzielą tę samą
+semantykę emisji — przełączenie `warn_all_guarded` lub `max_witnesses` daje
+takie samo obserwowalne zachowanie w obu mechanizmach sprawdzających.
 
 #### `ExhaustivenessConfig` (główna ścieżka) {#exhaustivenessconfig-main-path}
 
@@ -453,7 +450,7 @@ orkiestrator kieruje wykonanie.
 | `check_redundancy`        | `true`           | Przełącza przebieg sprawdzania nadmiarowości w macierzy. |
 | `warn_all_guarded`        | `true`           | Emituje diagnostykę W0603 `AllGuarded`, gdy każdy wzorzec ma strażnika. Udostępniane przez `warn_all_guarded_enabled()`. |
 | `use_smt_for_guards`      | `false`          | Udostępniane przez `use_smt_for_guards_enabled()`. Podrzędne orkiestratory opakowujące kontroler za pomocą `SmtGuardVerifier` (z `verum_smt`) sprawdzają tę flagę, aby zdecydować, czy przepuścić wzorce ze strażnikami przez SMT przed ogłoszeniem dopasowania za wyczerpujące. |
-| `track_index_refinements` | `true`           | Faza 4 (wyliczanie uściśleń indeksów dla każdego wzorca). |
+| `track_index_refinements` | `true`           | Śledzi uściślenia indeksów dla każdego wzorca w przypadku wartości zależnych i indeksowanych. |
 
 #### `SmtGuardConfig` (interfejs verum_types, implementacja verum_smt) {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

@@ -4,7 +4,7 @@ title: "Grammatica (EBNF)"
 description: "La grammatica lessicale e sintattica completa di Verum: la specifica autorevole."
 locale: "it"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "6feed61f0e788e74"
+canonicalSha256: "fd7dd244a03e82ab"
 slug: "/it/docs/reference/grammar-ebnf"
 ---
 
@@ -232,7 +232,7 @@ tagged_interpolated  = format_tag , '#' , tagged_interpolated_content ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 
-Il tag di formato abilita la **validazione del contenuto a tempo di compilazione** per categoria:
+Il tag di formato assegna un tipo semantico nominale dedicato per categoria:
 
 | Categoria | Tag |
 |---|---|
@@ -248,10 +248,14 @@ Il tag di formato abilita la **validazione del contenuto a tempo di compilazione
 | Scientifici | `chem`, `music`, `geo` |
 | Personalizzati | qualsiasi `identifier` |
 
-`json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` — il parser instrada
-al validatore del tag e costruisce il tipo semantico corrispondente
-(`JsonValue`, `SqlQuery`, `Regex`, `Url`, …) a tempo di compilazione. Un contenuto
-non valido è un **errore di compilazione**, non un'eccezione a runtime.
+Durante il controllo dei tipi, tag come `json#"…"`, `sql#"""…"""`, `rx#"…"`
+e `url#"…"` ricevono i rispettivi tipi semantici (`JsonValue`,
+`SqlQuery`, `Regex`, `Url`, …) anziché `Text`. La convalida del contenuto a
+tempo di compilazione tramite `LiteralRegistry` viene eseguita in
+`MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), mentre la
+pipeline CLI predefinita `verum check` / `verum run` attualmente assegna il
+tipo nominale senza convalidare il contenuto del letterale; si veda
+[Letterali con tag](/it/docs/language/tagged-literals).
 
 #### 1.4.5 Letterali compositi e adattivi al contesto {#1-4-5-composite-context-adaptive-literals}
 
@@ -400,10 +404,7 @@ la scala completa). La forma a lista concatena una sequenza di ripiego:
 `@verify([proof, static, runtime])` esegue prima `proof`; in caso di fallimento
 ripiega su `static`, poi su `runtime`. Le catene si scrivono
 dalla più fidata alla meno fidata; il kernel rifiuta le catene che violano la monotonia
-come `@verify([runtime, proof])`. `assume` è la via di fuga fuori scala —
-usarla in una catena disattiva la verifica per il resto della catena
-ed è tracciato in audit tramite
-`verum audit --assumptions`.
+come `@verify([runtime, proof])`.
 
 #### Classificazione degli attributi {#attribute-classification}
 
@@ -676,7 +677,7 @@ copattern_arm       = '.' , identifier , '=>' , expression ;
 |---|---|
 | `pure` | Proprietà computazionale pura verificata dal compilatore (nessun I/O né mutazione esterna) |
 | `meta`, `meta(N)` | Esecuzione a tempo di compilazione; stadiata al livello `N` |
-| `async` | Restituisce `Future<T>` |
+| `async` | Contesto di funzione asincrona che consente `.await` nel proprio corpo (le chiamate vengono eseguite immediatamente e restituiscono il tipo di risultato dichiarato; usare `spawn` o valori espliciti `Future<Output = T>` per l'esecuzione differita) |
 | `cofix` | Punto fisso coinduttivo; il corpo deve essere `copattern_body` |
 | `unsafe` | Consente operazioni non sicure che richiedono prove manuali di sicurezza |
 
@@ -838,10 +839,13 @@ scrive direttamente la funzione dipendente e lascia che venga elaborata:
 ```verum
 fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] { [x; n] }
 
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T>(v: List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v;
+    out.push(x);
+    out
+}
 ```
 
 Entrambe le forme vengono elaborate nello stesso nodo `Ty::Pi`. `type X is Pi (n: Int) . T;`
@@ -863,18 +867,18 @@ universe_level_expr = integer_lit | identifier
 
 Si veda [language/universes.md](../language/universes.md).
 
-#### Tipi tensore (array tipizzati per forma) {#tensor-types-shape-typed-arrays}
+#### Letterali tensoriali e tensori della libreria standard {#tensor-literals-and-standard-library-tensors}
 
-In posizione di tipo, i tensori utilizzano la sintassi generica canonica
-`Tensor<Element, [Shape]>`, dove ogni dimensione di forma è un letterale intero,
-un identificatore di dimensione associato o un'espressione di meta-aritmetica. I *valori* tensore
-possono essere costruiti con l'espressione letterale `tensor<shape> Element { ... }`
-(`tensor_literal_expr`, §2.11):
+I letterali tensoriali CPU a forma fissa utilizzano la produzione di
+espressione `tensor<shape> Element { ... }` (`tensor_literal_expr`, §2.11),
+dove le estensioni concrete vengono inferite e verificate per forma nei legami
+`let` e nelle operazioni elemento per elemento. I tensori con forma dinamica
+nella libreria standard usano `core.math.tensor.Tensor<T>` (un alias di
+`DynTensor<T>`):
 
 ```verum
-let weights: Tensor<Float, [N, M]> = ...;
-let image: Tensor<Float32, [3, 224, 224]> = ...;
-let vec3: Tensor<Float, [3]> = tensor<3> Float { 1.0, 2.0, 3.0 };
+let vec3 = tensor<3> Float { 1.0, 2.0, 3.0 };
+let matrix = tensor<2, 3> Float32 { { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
 ```
 
 Si veda [language/tensor-types.md](../language/tensor-types.md).

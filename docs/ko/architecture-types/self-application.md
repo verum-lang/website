@@ -5,7 +5,7 @@ description: "ATS-V는 자기 자신의 타입을 검사합니다. 아키텍처 
 slug: "/ko/docs/architecture-types/self-application"
 locale: "ko"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "7d20239788255388"
+canonicalSha256: "5a5f1591e3582329"
 ---
 
 # 자기 적용 — ATS-V로 주석된 ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -28,7 +28,7 @@ ATS-V의 기본 요소는 `core.architecture.types`에 위치합니다. `core/ar
 )
 module core.architecture.types;
 
-// `Bool`, `Int`, `Maybe`, `List`, `Text`는 내장 프렐류드 타입입니다.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -63,7 +63,7 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-`core.architecture.types`는 `core/architecture/` 아래의 모든 모듈(`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`, `counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`, `phase`, `parse`)과 마찬가지로 자신을 `Lifecycle.Definition`, `Foundation.ZfcTwoInacc`, `MsfsStratum.LFnd`로 선언합니다. 컴파일러는 다른 모든 주석된 cog를 검사하는 것과 동일한 방식으로 해당 모듈에 대해 이러한 주장을 검증합니다.
+`core.architecture.types`는 `core/architecture/` 아래의 모든 모듈(`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`, `counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`, `phase`, `parse`)과 마찬가지로 자신을 `Lifecycle.Definition`, `Foundation.ZfcTwoInacc`, `MsfsStratum.LFnd`로 선언합니다. 이러한 자기 증명(self-attestation) 규율은 표준 라이브러리 전체로 확장됩니다. `core/` 아래의 모듈을 포함하는 `.vr` 파일의 **100%**가 `@arch_module(...)` 선언을 지니며, 이는 `crates/verum_kernel/tests/k_arch_v_alignment.rs`의 `pin_universal_arch_module_coverage_in_core`에 의해 구조적으로 강제됩니다. 컴파일러는 다른 모든 주석된 cog를 검사하는 것과 동일한 방식으로 각 모듈에 대해 이러한 주장을 검증합니다.
 
 ## 2. 규율 — 특권적 우회 경로 없음 {#2-the-discipline-no-privileged-escape}
 

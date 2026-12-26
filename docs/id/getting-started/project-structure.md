@@ -1,10 +1,10 @@
 ---
-sidebar_position: 4
+sidebar_position: 6
 title: Struktur Proyek
 description: "Anatomi proyek Verum — berkas, modul, visibilitas, dan ruang kerja."
 locale: "id"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "2b4c142b5333fe7f"
+canonicalSha256: "566f09f984162119"
 slug: "/id/docs/getting-started/project-structure"
 ---
 
@@ -52,8 +52,8 @@ Subpohon tingkat proyek opsional yang dikenali oleh sistem build:
 | `tests/` | Pengujian integrasi — satu berkas per biner |
 | `benches/` | Tolok ukur statistik bawaan yang dapat dijalankan dengan `verum bench` |
 | `examples/` | Contoh yang dapat dieksekusi dengan `verum run examples/<name>.vr` |
-| `proofs/` | Bundel `.verum-cert` yang diekspor (dihasilkan oleh `@verify(certified)`) |
-| `target/` | Artefak build (diabaikan git). `debug/`, `release/`, ditambah `target/smt-cache/` — singgahan hasil SMT berbasis alamat konten. |
+| `proofs/` | Direktori opsional untuk sertifikat teorema (`verum elaborate-proof` secara bawaan mengarah ke `<source-dir>/elaborated/*.vproof`; timpa dengan `--output-dir`; ekspor pembuktian proyek asing secara umum belum tersedia) |
+| `target/` | Artefak build (diabaikan git): `debug/`, `release/`, `doc/`, ditambah `target/.verum_cache/closure-hashes/` bila `--closure-cache` digunakan. Singgahan verifikasi bawaan berada di `.verum/verify-cache` (dapat dikonfigurasi melalui `[verify].cache_dir`). |
 | `verum.lock` | Berkas pengunci dependensi (`Verum.lock` kapital juga dikenali) |
 
 Hanya tiga hal yang wajib ada: `verum.toml`, `src/`, dan salah satu dari
@@ -96,7 +96,7 @@ tls          = []
 metrics      = ["dep:optional-dep"]
 
 [verify]
-default_strategy       = "formal"   # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
+default_strategy       = "formal"   # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
 solver_timeout_ms      = 10000
 enable_telemetry       = true
 persist_stats          = true
@@ -104,8 +104,10 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-target       = ""              # "" = host
-opt_level    = 0               # 0..3
+# Bagian prospektif (kontrol aktif saat ini: [llvm].target_triple / --target,
+# [profile.*], dan [linker].lto).
+target       = "native"        # "native" = host
+opt_level    = 2               # 0..3
 incremental  = false
 lto          = false
 panic        = "unwind"        # unwind | abort
@@ -119,7 +121,7 @@ overflow_checks = false
 lto             = true
 
 [runtime]
-cbgr_mode            = "mixed"   # all | mixed | optimized
+cbgr_mode            = "mixed"   # managed | checked | mixed | unsafe
 async_scheduler      = "work_stealing"
 async_worker_threads = 0         # 0 = jumlah CPU
 futures              = true
@@ -143,12 +145,19 @@ bagian tambahan untuk `[codegen]`, `[meta]`, `[protocols]`,
 `[context]`, `[safety]`, `[test]`, `[debug]`, `[lsp]`, `[registry]`,
 dan `[verify.modules]`.
 
-Ketiga belas strategi verifikasi — `runtime`, `static`, `fast`,
-`complexity_typed`, `formal`, `proof`, `thorough`, `reliable`,
-`certified`, `coherent_static`, `coherent_runtime`, `coherent`, dan
-`synthesize` — ditambah jalan pintas `assume` yang dilacak audit serta
-penanda khusus manifes `none` diterima pada kolom `default_strategy` dan
-`verification` profil. Lihat
+`[verify].default_strategy` menerima sembilan nilai `runtime`, `static`,
+`formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, dan
+`synthesize` (nilai lain gagal pada validasi manifes).
+`[profile.*].verification` menerima `none`, sembilan strategi yang sama,
+serta ejaan huruf kecil tanpa garis bawah `complexitytyped`,
+`coherentstatic`, `coherentruntime`, dan `coherent` (tidak ada tingkat
+profil `assume`). Ketiga belas strategi — termasuk ejaan bergaris bawah
+`complexity_typed`, `coherent_static`, `coherent_runtime`, dan
+`coherent` — ditambah jalan pintas `assume` yang dilacak audit tersedia
+pada atribut `@verify(...)` / `@assume(...)` tingkat sumber. (Untuk
+kebijakan CBGR, `[runtime].cbgr_mode` menerima `managed`, `checked`,
+`mixed`, atau `unsafe`, sedangkan `[profile.*].cbgr_checks` menerima
+`all`, `optimized`, `proven`, atau `audit-points`.) Lihat
 [verifikasi bertahap](/id/docs/verification/gradual-verification) untuk
 fungsi masing-masing strategi.
 
@@ -164,10 +173,10 @@ verifikasi bawaan untuk proyek:
 |--------|---------------|---------------------------------------|-----------------|
 | `application` (bawaan) | Dilarang | `runtime` / `runtime` | Layanan, CLI, API web (aman secara bawaan). |
 | `systems` | Diizinkan | `runtime` / `runtime` | Alokator, driver, FFI, OS dan kode tingkat rendah. |
-| `research` | Diizinkan | `formal` / `certified` | Tipe dependen, pembuktian formal, pekerjaan padat SMT. |
+| `research` | Dilarang | `formal` / `certified` | Tipe dependen, pembuktian formal, pekerjaan padat SMT. |
 
-Timpa pengaturan apa pun secara individual di `[verify]`, `[safety]`, `[build]`,
-atau `[profile.*]`.
+Timpa pengaturan apa pun secara individual di `[verify]`, `[safety]`, `[llvm]`,
+`[linker]`, atau `[profile.*]`.
 
 ## Sistem modul {#the-module-system}
 
@@ -313,8 +322,8 @@ fn addition_commutes() {
     assert(1 + 2 == 2 + 1);
 }
 
-// Pengujian berbasis properti — harness memilih 100 pasangan (Int, Int) acak dan
-// menyusutkan kegagalan apa pun ke contoh penyangkal minimal.
+// Pengujian berbasis properti — harness menghasilkan 256 masukan List<Int>
+// acak secara bawaan dan menyusutkan kegagalan apa pun ke contoh penyangkal minimal.
 @property
 fn sort_is_idempotent(xs: List<Int>) {
     assert_eq(xs.sorted().sorted(), xs.sorted());
@@ -355,13 +364,15 @@ garis dasar (*baseline*) tersimpan. Tolok ukur berada di `benches/`:
 
 ```verum
 @bench
-fn sort_1000_random() using [Benchmark] {
-    // Konteksnya adalah `Benchmark`; `Bencher` adalah yang diberikannya kepada Anda.
-    let xs = random_ints(1000);
-    let mut b = Benchmark.new("sort_1000_random");
-    b.iter(|| xs.clone().sort());
+fn sort_1000_random() {
+    let mut xs = random_ints(1000);
+    xs.sort();
 }
 ```
+
+`verum bench` menemukan fungsi `@bench` tanpa argumen dan mengukur waktunya
+secara langsung (dalam proses pada Tingkat 0 dengan `--interp`, atau melalui
+biner penggerak yang disintesis pada Tingkat 1 AOT secara bawaan).
 
 Jalankan:
 
@@ -489,18 +500,19 @@ perlu memancarkan kode mengembalikan `TokenStream` — lihat
 
 ```
 target/
-├── debug/              # keluaran `verum build`
-│   ├── my-project      # biner (atau my-project.cog untuk pustaka)
-│   └── deps/           # berkas objek per cog
-├── release/            # keluaran `verum build --release`
-├── doc/                # keluaran `verum doc` (dokumen HTML)
-├── proof-cache/        # memo pemecah SMT (mempercepat verifikasi ulang)
-└── expand/             # keluaran `verum expand` (ekspansi makro)
+├── debug/                      # keluaran `verum build`
+│   ├── my-project              # biner (atau my-project.cog untuk pustaka)
+│   └── deps/                   # berkas objek per cog
+├── release/                    # keluaran `verum build --release`
+├── doc/                        # keluaran `verum doc` (dokumen HTML)
+└── .verum_cache/
+    └── closure-hashes/         # singgahan inkremental `verum verify --closure-cache`
 ```
 
 `target/` aman untuk dihapus; direktori ini akan dibuat ulang dari awal.
-`proof-cache/` layak dipertahankan — direktori ini menyimpan hasil SMT tersinggah yang
-mempercepat verifikasi berikutnya.
+Singgahan verifikasi pada diska bawaan berada di luar `target/`, tepatnya di
+`.verum/verify-cache` (dapat dikonfigurasi melalui `[verify].cache_dir`) —
+mempertahankannya mempercepat verifikasi berikutnya.
 
 ## Pola pengabaian {#ignore-patterns}
 

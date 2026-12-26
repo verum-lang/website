@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Dokumentasi Verum: Verum.toml."
 locale: "id"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "81b896d6daae94af"
+canonicalSha256: "c75b162bbdf55100"
 slug: "/id/docs/reference/verum-toml"
 ---
 
@@ -59,9 +59,9 @@ profile = "application"          # application | systems | research
 
 | Profil | Unsafe | Tipe dependen | Target pengguna |
 |--------|--------|---------------|-----------------|
-| `application` (bawaan) | — | ikut serta (*opt-in*) | ~80% pengguna — tanpa `unsafe`, penyempurnaan + pemeriksaan runtime |
+| `application` (bawaan) | ✗ | ikut serta (*opt-in*) | ~80% pengguna — tanpa `unsafe`, penyempurnaan + pemeriksaan runtime |
 | `systems`              | ✓ | ✓ | alokator, penggerak (*driver*), kode OS |
-| `research`             | ✓ | ✓ + verifikasi wajib | kode padat pembuktian |
+| `research`             | ✗ | ✓ + verifikasi wajib | kode padat pembuktian (pembuktian formal, tanpa `unsafe`) |
 
 ## `[dependencies]`, `[dev_dependencies]`, `[build_dependencies]` {#dependencies-devdependencies-builddependencies}
 
@@ -130,15 +130,28 @@ semua sisi dependensi akan dipilih dengan benar.
 
 ```toml
 [build]
-target            = "native"         # atau target triple
-opt_level         = 2                # 0-3
-incremental       = true
-lto               = false            # bool di sini; gunakan [lto] untuk strategi
-codegen_units     = 16
-panic             = "unwind"         # unwind | abort
+# Pengaturan aktif
 windows_subsystem = "console"        # console | gui (hanya Windows PE; CLI --windows-subsystem menimpa)
 strict_codegen    = false            # promosikan pelompatan longgar kelas-bug menjadi galat keras (--strict-codegen menimpa)
+
+# Pengaturan prospektif (diurai & divalidasi, belum terhubung ke alur build)
+target            = "native"         # kontrol aktif: [llvm].target_triple atau CLI --target
+opt_level         = 2                # kontrol aktif: [profile.<dev|release>].opt_level atau --release
+incremental       = true             # prospektif
+lto               = false            # kontrol aktif: [linker].lto atau CLI --lto
+codegen_units     = 16               # prospektif
+panic             = "unwind"         # prospektif (unwind | abort)
 ```
+
+:::note{title="Bidang `[build]` aktif vs. prospektif"}
+Hanya `windows_subsystem` dan `strict_codegen` di bawah `[build]` yang terhubung
+ke dalam alur build. Bidang lainnya (`target`, `opt_level`, `incremental`,
+`lto`, `codegen_units`, dan `panic`) diurai serta divalidasi oleh pemuat manifes,
+yang memancarkan diagnostik debug saat ditetapkan ke nilai non-bawaan, tetapi
+belum memengaruhi pembuatan kode. Gunakan `[llvm].target_triple` / `--target`,
+`[profile.<dev|release>].opt_level` / `--release`, dan `[linker].lto` /
+`--lto` untuk kontrol aktif.
+:::
 
 `windows_subsystem` mengontrol apakah berkas eksekusi Windows PE mengalokasikan
 jendela konsol saat startup (`/SUBSYSTEM:CONSOLE` vs `/SUBSYSTEM:WINDOWS`) dan
@@ -181,32 +194,37 @@ dapat dibuktikan, dan `audit-points` membatasi pemeriksaan hanya pada titik
 batas. Setiap kunci dan setiap sub-tabel bersifat opsional; ketiadaan
 `[profile.release]` akan kembali menggunakan bawaan rilis kompilator.
 
-### Tingkat verifikasi — tangga empat belas strategi {#verification-levels-fourteen-strategy-ladder}
+### Tingkat verifikasi — tangga tiga belas strategi {#verification-levels-fourteen-strategy-ladder}
 
-Bidang `verification` di setiap profil (serta `default_strategy` pada
-`[verify]` di bawah) menerima salah satu dari lima belas string huruf kecil:
-empat belas strategi verifikasi yang diterima oleh tata bahasa ditambah satu
-sentinel `none` yang hanya ada di sisi perkakas. Strategi diurutkan pada
-tangga ordinal-ν yang monoton ketat sehingga promosi selalu diperiksa dalam
-satu arah (longgar → ketat).
+Bidang `verification` pada setiap sub-tabel `[profile.*]` menerima salah satu
+dari empat belas string huruf kecil: tiga belas strategi verifikasi yang diterima
+oleh tata bahasa ditambah sentinel `none` yang hanya ada di sisi perkakas. Strategi
+diurutkan pada tangga ordinal-ν yang monoton ketat sehingga promosi selalu
+diperiksa dalam satu arah (longgar → ketat).
 
-| Nilai                | Ordinal-ν      | Strategi                                                                                       | Kapan dipilih |
-|----------------------|:--------------:|------------------------------------------------------------------------------------------------|--------------|
-| `none`               | —              | Tidak diperiksa (sentinel khusus perkakas — tidak berkorespondensi dengan atribut `@verify(...)`) | Tidak pernah dipilih otomatis; hanya lewat penimpaan eksplisit. |
-| `runtime`            | 0              | Asersi runtime; tanpa bukti formal                                                             | Bawaan untuk profil `application`. |
-| `static`             | 1              | Aliran data (*dataflow*) + CBGR                                                                | Penyempurnaan yang mudah diputuskan tanpa SMT. |
-| `fast`               | 2              | Perute kapabilitas (*capability router*) dengan batas waktu diperpendek (≤ 100 ms / target)    | Toleran terhadap UNKNOWN; pengembangan iteratif. |
-| `complexity_typed`   | < ω (n)        | Verifikasi aritmetika terbatas (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); waktu polinomial; CI ≤ 30 dtk | Protokol kripto, waktu nyata (*real-time*), terbenam (*embedded*). |
-| `formal`             | ω              | Verifikasi SMT penuh (strategi bawaan)                                                         | `dev` bawaan untuk profil `research`. |
-| `proof`              | ω + 1          | Blok taktik pengguna + pemeriksaan ulang kernel (mendominasi SMT; mendukung induksi)          | Teorema / lema fondasional. |
-| `thorough`           | ω · 2          | Perlombaan portofolio dengan batas waktu diperpanjang; wajib `decreases` / `invariant` / `frame` | Menangkap spesifikasi yang terlewat. |
-| `reliable`           | ω · 2 + 1      | `thorough` + kesepakatan lintas pemecah (*cross-solver*): dua adaptor harus sama-sama menghasilkan UNSAT | UNKNOWN jika tidak sepakat. |
-| `certified`          | ω · 2 + 2      | `reliable` + materialisasi sertifikat + ekspor multi-format                                    | `release` bawaan untuk profil `research`; wajib untuk ekspor `.verum-cert` (Coq / Lean / Dedukti / Metamath). |
-| `coherent_static`    | ω · 2 + 3      | Koherensi operasional lemah — α-cert + klaim-ε simbolik; polinomial dalam `\|P\|·\|φ\|`; CI ≤ 60 dtk | Cadangan produksi untuk kode yang mewajibkan koherensi. |
-| `coherent_runtime`   | ω · 2 + 4      | Koherensi operasional hibrida — α-cert + pemantau-ε runtime; dibatasi jejak; CI ≤ 5 mnt        | Koherensi hibrida; pemantauan runtime dapat diterima. |
-| `coherent`           | ω · 2 + 5      | Koherensi operasional ketat — pemeriksaan dua arah α/ε; eksponensial tunggal; CI ≤ 30 mnt      | Kode keselamatan kritis yang mewajibkan koherensi operasional penuh. |
-| `synthesize`         | ≤ ω · 3 + 1    | Pencarian bukti terbalik (sintesis); lubang diisi adaptor SyGuS yang dikirim perute kapabilitas | Biaya tidak terbatas — hanya dengan ikut serta (*opt-in*). |
-| `assume`             | —              | **Tidak ada verifikasi yang dilakukan** — pintu darurat keluar dari tangga                     | Dilacak audit lewat `verum audit --assumptions`; gunakan hanya bila kewajiban telah ditetapkan di luar jalur verifikasi. |
+Karena `VerificationLevel` dideserialisasi dengan nama varian huruf kecil
+(tanpa garis bawah), `[profile.*].verification` mengeja ketiga strategi
+multi-kata tanpa garis bawah (`complexitytyped`, `coherentstatic`,
+`coherentruntime`), sedangkan atribut `@verify(...)` tingkat sumber dan
+`[verify].default_strategy` menggunakan ejaan bergaris bawah dari tata bahasa
+(`complexity_typed`, `coherent_static`, `coherent_runtime`).
+
+| `[profile.*].verification` | Ejaan `@verify(...)` | Ordinal-ν | Strategi | Kapan dipilih |
+|----------------------------|----------------------|:---------:|----------|---------------|
+| `none` | *(khusus perkakas)* | — | Tidak diperiksa (sentinel khusus perkakas — tidak berkorespondensi dengan atribut `@verify(...)`) | Tidak pernah dipilih otomatis; hanya lewat penimpaan eksplisit. |
+| `runtime` | `runtime` | 0 | Asersi runtime; tanpa bukti formal | Bawaan untuk profil `application`. |
+| `static` | `static` | 1 | Aliran data (*dataflow*) + CBGR | Penyempurnaan yang mudah diputuskan tanpa SMT. |
+| `fast` | `fast` | 2 | Perute kapabilitas (*capability router*) dengan batas waktu diperpendek (≤ 100 ms / target) | Toleran terhadap UNKNOWN; pengembangan iteratif. |
+| `complexitytyped` | `complexity_typed` | < ω (n) | Verifikasi aritmetika terbatas (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); waktu polinomial; CI ≤ 30 dtk | Protokol kripto, waktu nyata (*real-time*), terbenam (*embedded*). |
+| `formal` | `formal` | ω | Verifikasi SMT penuh (strategi bawaan) | `dev` bawaan untuk profil `research`. |
+| `proof` | `proof` | ω + 1 | Blok taktik pengguna + pemeriksaan ulang kernel (mendominasi SMT; mendukung induksi) | Teorema / lema fondasional. |
+| `thorough` | `thorough` | ω · 2 | Perlombaan portofolio dengan batas waktu diperpanjang; wajib `decreases` / `invariant` / `frame` | Menangkap spesifikasi yang terlewat. |
+| `reliable` | `reliable` | ω · 2 + 1 | `thorough` + kesepakatan lintas pemecah (*cross-solver*): dua adaptor harus sama-sama menghasilkan UNSAT | UNKNOWN jika tidak sepakat. |
+| `certified` | `certified` | ω · 2 + 2 | `reliable` + materialisasi sertifikat + ekspor multi-format | `release` bawaan untuk profil `research`; wajib untuk ekspor `.verum-cert` (Coq / Lean / Dedukti / Metamath). |
+| `coherentstatic` | `coherent_static` | ω · 2 + 3 | Koherensi operasional lemah — α-cert + klaim-ε simbolik; polinomial dalam `\|P\|·\|φ\|`; CI ≤ 60 dtk | Cadangan produksi untuk kode yang mewajibkan koherensi. |
+| `coherentruntime` | `coherent_runtime` | ω · 2 + 4 | Koherensi operasional hibrida — α-cert + pemantau-ε runtime; dibatasi jejak; CI ≤ 5 mnt | Koherensi hibrida; pemantauan runtime dapat diterima. |
+| `coherent` | `coherent` | ω · 2 + 5 | Koherensi operasional ketat — pemeriksaan dua arah α/ε; eksponensial tunggal; CI ≤ 30 mnt | Kode keselamatan kritis yang mewajibkan koherensi operasional penuh. |
+| `synthesize` | `synthesize` | ≤ ω · 3 + 1 | Pencarian bukti terbalik (sintesis); lubang diisi adaptor SyGuS yang dikirim perute kapabilitas | Biaya tidak terbatas — hanya dengan ikut serta (*opt-in*). |
 
 **Arah** — `@verify(proof)` pada fungsi yang dikompilasi di bawah
 `@verify(runtime)` selalu diterima (longgar → ketat, monoton dalam
@@ -222,12 +240,13 @@ serta kompromi biaya / kelengkapan tiap strategi.
 ```toml
 [verify]
 # Perilaku dasar
-default_strategy      = "formal"          # runtime | static | formal | fast |
-                                          # thorough | certified | synthesize
+default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
+                                          # proof | thorough | reliable | certified |
+                                          # coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # tulis .verum/state/smt-stats.json
 persist_stats         = true
-fail_on_divergence    = true              # certified + divergensi lintas verifikator = build gagal
+fail_on_divergence    = true              # prospektif: diurai & divalidasi, belum terhubung
 
 # Pengaturan anggaran / pemrofilan — lihat `docs/verification/performance.md` dan
 # `docs/verification/cli-workflow.md` untuk alur kerjanya.
@@ -245,17 +264,16 @@ cache_ttl               = "30d"           # keluarkan entri yang lebih lama dari
 distributed_cache       = "s3://my-bucket/verify-cache"
 distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
-# Penimpaan per modul: cakupan lebih sempit daripada [verify] tingkat atas.
+# Penimpaan per modul prospektif (diurai & divalidasi, belum terhubung ke pengiriman).
 [verify.modules."crypto.signing"]
 strategy                = "certified"
 solver_timeout_ms       = 60_000
 
 # Profil bernama — dipilih melalui `verum verify --verify-profile <name>`.
-# Pewarisan: flag CLI > profil > [verify] > bawaan.
+# Pewarisan aktif: flag CLI > profil > [verify] > bawaan.
 [verify.profiles.release]
 default_strategy        = "certified"
 solver_timeout_ms       = 300_000
-fail_on_divergence      = true
 
 [verify.profiles.ci]
 default_strategy        = "fast"
@@ -263,17 +281,26 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
+:::note{title="Bidang `[verify]` prospektif"}
+`[verify.modules."<path>"]` dan `[verify].fail_on_divergence` diurai
+serta divalidasi oleh pemuat manifes (memancarkan jejak debug saat ditetapkan),
+tetapi belum terhubung ke dalam alur pengiriman verifikasi. Profil bernama
+di bawah `[verify.profiles.<name>]`, `default_strategy`, `solver_timeout_ms`,
+`enable_telemetry`, `persist_stats`, dan `[verify.solver.*]` bersifat aktif.
+:::
+
 Pengali batas waktu khusus strategi: `fast 0.3×`, `thorough 2×`,
 `certified 3×`, `synthesize 5×`.
 
-Urutan prioritas (tertinggi → terendah):
+Prioritas aktif (tertinggi → terendah):
 
 1. Flag CLI (`--solver`, `--timeout`, `--budget`, `--distributed-cache`, …).
 2. `[verify.profiles.<name>]` aktif jika `--verify-profile <name>` ditetapkan.
-3. Penimpaan per modul di `[verify.modules."module.path"]` (untuk fungsi
-   yang berada di modul tersebut beserta turunannya).
-4. `[verify]` tingkat atas.
-5. Bawaan terpasang.
+3. `[verify]` tingkat atas.
+4. Bawaan terpasang.
+
+*(Tabel `[verify.modules."module.path"]` yang dicadangkan diurai tetapi belum
+dikonsultasikan selama pengiriman.)*
 
 Durasi yang mudah dibaca manusia: akhiran `s`, `m`, `h`, `d` (atau bilangan bulat
 polos = detik).
@@ -636,59 +663,68 @@ strip             = true
 
 ## `[llvm]`, `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]` {#llvm-optimization-lto-pgo-crosscompile}
 
-Penyetelan halus backend LLVM. Bagian-bagian ini memungkinkan Anda mengontrol
-generator kode asli melampaui apa yang diekspos oleh `[build]`.
+Konfigurasi backend LLVM dan bagian build asli prospektif.
+Hanya `[llvm]` yang dikonsumsi secara aktif oleh pembuatan kode; `[optimization]`,
+`[lto]`, `[pgo]`, dan `[cross_compile]` diurai serta divalidasi oleh
+pemuat manifes, tetapi belum terhubung ke dalam alur build.
 
 ```toml
+# Aktif: dikonsumsi oleh backend LLVM
 [llvm]
-target_triple    = "x86_64-unknown-linux-gnu"   # timpa `[build].target` untuk LLVM
+target_triple    = "x86_64-unknown-linux-gnu"   # target triple untuk codegen LLVM
 target_cpu       = "native"                     # "native" | "generic" | "znver3" | …
 target_features  = "+avx2,+fma"                 # dipisah koma, diawali `+`/`-`
 
+# Prospektif: diurai & divalidasi, belum terhubung ke codegen
 [optimization]
-level    = 3           # 0–3, ortogonal terhadap `[build].opt_level` saat Anda perlu
-size_opt = false       # menyimpang dari pemetaan debug/release CLI
+level    = 3           # kontrol aktif: [profile.<dev|release>].opt_level atau --release
+size_opt = false
 inline   = true
 
 [lto]
-enabled = true
-mode    = "thin"       # "thin" (cepat, peningkatan sedang) | "full" (lambat, peningkatan maksimal)
+enabled = true         # kontrol aktif: [linker].lto = "thin" | "full" atau --lto
+mode    = "thin"
 
 [pgo]
-enabled      = true
+enabled      = true    # belum terhubung ke backend LLVM/MLIR
 profile_path = "target/pgo/default.profdata"
 
 [cross_compile]
-target  = "aarch64-apple-darwin"
-sysroot = "/opt/xcode-sdks/MacOSX.sdk"
-linker  = "clang"
+target  = "aarch64-apple-darwin"                # kontrol aktif: [llvm].target_triple atau --target
+sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # belum terhubung
+linker  = "clang"                               # belum terhubung
 ```
 
-**`[cross_compile]` diurai dan divalidasi, tetapi belum ada mekanisme yang
-menghubungkan `target` / `sysroot` / `linker` ke pemanggilan *toolchain*** —
-menetapkannya memang teramati (build memancarkan baris log debug yang mencatat
-nilai-nilainya) dan selain itu tidak berdampak apa pun. Jalur kompilasi silang
-(*cross-compile*) yang aktif adalah `[llvm].target_triple` atau flag CLI
-`--target`; `sysroot` dan `linker` belum memiliki padanan manifes yang
-berfungsi — teruskan ke penaut sistem Anda sebagaimana Anda melakukannya untuk
-*toolchain* kompilasi silang lainnya (lihat
-[Instalasi → Kompilasi silang program Verum](/id/docs/getting-started/installation#cross-compiling-verum-programs)).
+:::warning{title="Bagian prospektif: `[optimization]`, `[lto]`, `[pgo]`, dan `[cross_compile]`"}
+Pemuat manifes mengurai dan memvalidasi `[optimization]`, `[lto]`,
+`[pgo]`, dan `[cross_compile]` (mencatat diagnostik bila nilai non-bawaan
+hadir), tetapi keempat bagian ini belum ada yang mengalir ke dalam alur
+build atau penaut. Gunakan kontrol aktif sebagai gantinya:
 
-Padanan CLI (waktu build):
+- **Target triple / kompilasi silang:** `[llvm].target_triple` atau
+  `--target <TRIPLE>` (lihat
+  [Instalasi → Kompilasi silang program Verum](/id/docs/getting-started/installation#cross-compiling-verum-programs)).
+- **Tingkat optimasi:** `[profile.<dev|release>].opt_level` atau
+  `--release`.
+- **LTO:** `[linker].lto = "thin" | "full"` (atau
+  `[profile.release.linker].lto`) atau `--lto thin|full`.
+- **PGO, sysroot khusus, dan penggerak penaut khusus:** teruskan flag
+  platform melalui `[linker].extra_flags` atau penaut sistem Anda secara langsung.
+:::
 
-| Bidang TOML | Flag CLI |
-|-------------|----------|
-| `[build].target`, `[llvm].target_triple` | `--target TRIPLE` |
-| `[optimization].level`, `[build].opt_level` | `--release` (= 3) |
-| `[lto].enabled` + `[lto].mode` | `--lto thin\|full` |
-| `[build].incremental` | `--timings` memicu laporan saat diaktifkan |
-| penautan statis | `--static-link` |
-| penghapusan simbol (*stripping*) | `--strip` / `--strip-debug` |
+Kontrol manifes aktif beserta padanan CLI-nya (waktu build):
+
+| Bidang TOML aktif | Flag CLI |
+|-------------------|----------|
+| `[llvm].target_triple` | `--target TRIPLE` |
+| `[profile.release].opt_level` | `--release` (= 3) |
+| `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
+| `[linker].static_link` | `--static-link` |
+| `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |
 | keluaran artefak | `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc` |
 
-Flag CLI **selalu menimpa** manifes untuk build saat ini; nilai `verum.toml`
-menjelaskan garis dasar proyek. `[cross_compile]` adalah pengecualiannya —
-sesuai catatan di atas, bagian ini belum mencapai tahap build sama sekali.
+Flag CLI **selalu menimpa** kontrol manifes aktif untuk build saat ini;
+nilai `Verum.toml` menjelaskan garis dasar proyek.
 
 ## `[lint]` — kebijakan linter {#lint-linter-policy}
 
@@ -715,8 +751,8 @@ exempt-types         = ["UserId", "Hash"]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }
 
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "std"] }
-domain = { allow_imports = ["core", "std", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.refinement_policy]
 public_api_must_refine_int   = true

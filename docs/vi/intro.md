@@ -5,7 +5,7 @@ description: Khám phá nền tảng ngôn ngữ Verum — ngôn ngữ, thực t
 slug: "/vi/docs/intro"
 locale: "vi"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # Nền tảng ngôn ngữ Verum {#the-verum-language-platform}
@@ -45,7 +45,8 @@ fn main() {
 }
 ```
 
-Lưu đoạn mã này thành `order.vr` và chạy `verum run --interp order.vr` (in ra
+Lưu đoạn mã này thành `order.vr` và chạy `verum run --interp order.vr`
+(`--interp` là dạng viết tắt của `--tier interpret`, in ra
 `Order 1 paid: 42`) hoặc `verum verify order.vr` để giải phóng các ràng buộc kiểu
 tinh chỉnh `Positive` một cách tĩnh. Một cú pháp thống nhất `type ... is` bao
 phủ cả kiểu tinh chỉnh, bản ghi và kiểu tổng; `implement` gắn phương thức;
@@ -87,13 +88,15 @@ trực tiếp mã byte đó, trong khi LLVM AOT biên dịch nó thành chương
 gốc. Hãy chỉ định chế độ tường minh khi so sánh hành vi:
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # viết tắt: verum run --interp events.vr
+verum run --tier aot events.vr         # viết tắt: verum run --aot events.vr
 ```
 
-Các chế độ này dùng chung một ngôn ngữ và biểu diễn trung gian, nhưng mức độ bao
-phủ hiện thực của chúng phải được đánh giá cho đúng khối lượng công việc bạn sử
-dụng. [Hướng dẫn các tầng thực thi](/vi/docs/architecture/runtime-tiers) giải
+`--interp` và `--aot` là dạng viết tắt của `--tier interpret` và
+`--tier aot`. Các chế độ này dùng chung một ngôn ngữ và biểu diễn trung
+gian, nhưng mức độ bao phủ hiện thực của chúng phải được đánh giá cho
+đúng khối lượng công việc bạn sử dụng.
+[Hướng dẫn các tầng thực thi](/vi/docs/architecture/runtime-tiers) giải
 thích cách chọn chế độ và các giới hạn liên quan.
 
 Các bộ bổ nghĩa tham chiếu mô tả chính sách truy cập và kiểm tra. Chúng tách
@@ -141,7 +144,11 @@ trực tiếp.
 ### Công cụ và vòng lặp phát triển {#tools-and-the-development-loop}
 
 CLI kết nối việc biên dịch và thực thi cùng các lệnh định dạng, kiểm thử và phân
-tích. Tích hợp trình soạn thảo sử dụng language server. Hãy bắt đầu với
+tích. Để có một không gian làm việc cục bộ tích hợp gồm trình soạn thảo, góc
+nhìn kiến trúc mã nguồn và kết quả chạy gắn với mã nguồn, hãy khởi chạy
+**Verum Studio** bằng `verum studio .` (xem
+[Tổng quan Studio](/vi/studio) và [Sổ tay Studio](/vi/docs/tooling/studio)).
+Tích hợp trình soạn thảo sử dụng language server. Hãy bắt đầu với
 [công cụ CLI](/vi/docs/tooling/cli),
 [hỗ trợ trình soạn thảo](/vi/docs/tooling/lsp), hoặc
 [tài liệu tham chiếu lệnh](/vi/docs/reference/cli-commands).

@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: "Hello, World"
 description: "첫 번째 Verum 프로그램 — 표준 출력, 정제 타입, 그리고 실제 동작하는 SMT 검증을 살펴봅니다."
 locale: "ko"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "3ac82b1c5109c95a"
+canonicalSha256: "4f2acd12efc3ca86"
 slug: "/ko/docs/getting-started/hello-world"
 ---
 
@@ -68,7 +68,7 @@ benches  examples  README.md  src  tests  verum.toml
 
 ```verum
 // hello — Verum 애플리케이션
-// 프로파일: application (기본 안전, `unsafe` 블록 없음)
+// 프로파일: application (기본 안전, @unsafe 없음)
 
 mount core.base.{List, Text, Maybe};
 
@@ -98,7 +98,7 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp`는 VBC(Verum 바이트코드)로 컴파일한 뒤 네이티브 실행 파일을 링크하지 않고 바로 실행합니다. CLI는 실행 시간도 보고하며, 이는 머신과 프로그램에 따라 달라집니다.
+`--interp`(`--tier interpret`의 축약형)는 VBC(Verum 바이트코드)로 컴파일한 뒤 네이티브 실행 파일을 링크하지 않고 바로 실행합니다. `verum new`가 다음 단계로 `verum build`와 `verum run`을 안내하더라도, 빠른 피드백만 원할 때는 `--interp`로 시작하면 초기 LLVM AOT 컴파일을 건너뛸 수 있습니다. CLI는 실행 시간도 보고하며, 이는 머신과 프로그램에 따라 달라집니다.
 
 명시적인 모드를 지정하지 않으면 프로젝트 실행은 매니페스트의 `[codegen].tier` 설정을 따르며, 기본값은 `"aot"`입니다. 네이티브 바이너리를 컴파일하고 실행하려면 `verum run --aot`을 사용하고, 나중에 실행할 바이너리를 빌드만 하려면 다음과 같이 실행합니다.
 
@@ -195,7 +195,7 @@ error<E500>: refinement constraint failed: {… > 0}
 error: compilation failed with 1 error
 ```
 
-`application` 프로파일에서 `verum build`는 정적 검사가 처리하지 못한 정제에 대해 런타임 검사로 폴백합니다. 별도의 `verum verify` 진입점은 전용 SMT 파이프라인을 실행하며, 술어의 이론 조합에 따라 어댑터나 포트폴리오를 선택하는 `verum_smt.BackendSwitcher`를 통해 라우팅됩니다. 솔버가 증명한 정제는 런타임에서 제거되고, 해소하지 못한 정제는 `application` 프로파일 아래에서 런타임 단언으로 이어집니다.
+`application` 프로파일에서 `verum build`는 정적 검사가 처리하지 못한 정제에 대해 런타임 검사로 폴백합니다. 별도의 `verum verify` 진입점은 전용 SMT 파이프라인을 실행하며, 술어의 이론 조합에 따라 어댑터나 포트폴리오를 선택하는 `verum_smt::SmtBackendSwitcher`를 통해 라우팅됩니다. 솔버가 증명한 정제는 런타임에서 제거되고, 해소하지 못한 정제는 `application` 프로파일 아래에서 런타임 단언으로 이어집니다.
 
 유계되지 않은 입력에 대한 정제(예: 임의의 `Text` 매개변수로 구성된 f-문자열의 길이 상한 지정)의 경우, SMT 처리 가능 여부는 해당 술어가 선택된 솔버의 결정 가능 단편에 맞는지에 달려 있습니다. 전체 결정 매트릭스는 [verification/gradual-verification](/ko/docs/verification/gradual-verification)을 참조하세요.
 
@@ -268,4 +268,4 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 - **[프로젝트 구조](/ko/docs/getting-started/project-structure)** —
   `verum.toml`, 모듈, cog 패키지, 작업 공간 레이아웃.
 - **[타입 지정 CLI 도구 튜토리얼](/ko/docs/tutorials/cli-tool)** — 작지만 실용적인 프로그램을 처음부터 구축하기(30분).
-- **[철학](/ko/docs/foundations/principles)** — 모든 Verum 설계 결정을 이끄는 여섯 가지 설계 원칙.
+- **[엔지니어링 원칙](/ko/docs/foundations/principles)** — 모든 Verum 설계 결정을 이끄는 열 가지 엔지니어링 원칙.

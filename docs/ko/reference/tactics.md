@@ -4,7 +4,7 @@ title: 전술 카탈로그
 description: 모든 내장 전술 — 시그니처, 의미론, 상황별 선택 기준.
 locale: "ko"
 canonicalId: "reference/tactics"
-canonicalSha256: "b5b69a0a81abae35"
+canonicalSha256: "5fca2f0e95bb888b"
 slug: "/ko/docs/reference/tactics"
 ---
 
@@ -63,8 +63,7 @@ theorem h(p: Bool) requires p ensures p { proof by assumption }
 
 ```verum
 theorem ex_falso(p: Bool)
-    given h: p
-    given nh: !p
+    requires p, !p
     ensures forall x: Int. x == x
 {
     proof by contradiction
@@ -98,9 +97,9 @@ proof {
 정확한 증명 항(proof term)을 직접 제공합니다 — 호출자가 증인(witness)을 가지고 있을 때 사용합니다.
 
 ```verum
-theorem refl<T>(x: T): Path<T>(x, x)
+theorem refl_eq<T>(x: T): HottPath<T>(x, x)
 {
-    proof by exact(path_refl(x))
+    proof by exact(refl(x))
 }
 ```
 
@@ -119,7 +118,7 @@ proof {
 
 ### `simp` {#simp}
 
-재작성(rewrite) 기반 단순화기입니다. 선별된 보조정리 집합(*simp lemmas*)과 사용자가 표시한 재작성 규칙(`@simp`)을 고정점에 도달할 때까지 적용합니다.
+재작성(rewrite) 기반 단순화기입니다. 내장 단순화 보조정리 집합과 스코프 내 등식을 고정점에 도달할 때까지 적용합니다.
 
 ```text
 proof by simp
@@ -127,7 +126,7 @@ proof by simp
 
 `simp`는 대수적 항등식, 자명한 컨테이너, 표준 라이브러리 보조정리에 대해 가장 먼저 시도해 볼 전술입니다.
 
-매개변수화된 형태: `simp(on = [lemma1, lemma2])`는 지정한 보조정리 집합으로 제한하며, `simp(off = [lemma3])`는 기본 집합에서 특정 보조정리를 제외합니다. 전술 백엔드는 특정 가설의 변환을 검증할 수 있을 때까지 `simp at hypothesis`를 거부하며, 요청된 연산 대신 전개(unfolding)나 목표 단순화로 대체하지 않습니다.
+Verum에는 이름 있는 인자 호출 문법이 없습니다. 단순화에 추가 보조정리를 제공하려면 `simp_with([lemma1, lemma2])`를 사용하십시오. 전술 백엔드는 특정 가설의 변환을 검증할 수 있을 때까지 `simp at hypothesis`를 거부하며, 요청된 연산 대신 전개(unfolding)나 목표 단순화로 대체하지 않습니다.
 
 ### `unfold(name)` {#unfold-name}
 
@@ -143,11 +142,12 @@ proof {
 
 ### `rewrite(eq)` {#rewrite-eq}
 
-주어진 등식을 사용하여 목표를 왼쪽에서 오른쪽으로 재작성합니다. 오른쪽에서 왼쪽으로 재작성하려면 `rewrite(eq, ltr = false)`를 사용합니다.
+주어진 등식을 사용하여 목표를 왼쪽에서 오른쪽으로 재작성합니다(`rewrite` 또는 짧은 별칭 `rw`). 오른쪽에서 왼쪽(역방향)으로 재작성하려면 등식 항 앞에 `<`를 배치합니다(`rewrite < eq`). 증명 백엔드가 지원하는 경우 선택적 `at hyp` 절로 특정 가설을 대상으로 지정할 수 있습니다.
 
 ```text
 proof {
     rewrite add_comm(a, b);    // `a + b`를 `b + a`로 치환
+    rewrite < add_zero(a);     // 역방향
     simp
 }
 ```
@@ -162,7 +162,7 @@ proof {
 
 ```text
 ensures 2 * (a + b) == 2 * a + 2 * b
-ensures forall i in 0..n. 0 <= i < n
+ensures forall i in 0..n. 0 <= i && i < n
 ```
 
 비선형 목표(`a * b == b * a`는 실패할 수 있으며, `a * a >= 0`은 실패함)는 해결하지 **못합니다**. 이러한 경우에는 `ring`을 사용하십시오.
@@ -181,8 +181,8 @@ proof by ring          // (a + b)² = a² + 2ab + b²에 대해 사용
 
 ```verum
 theorem div_dist(a: Float, b: Float, c: Float)
-    given h: c != 0.0
-    ensures (a + b) / c == a/c + b/c
+    requires c != 0.0
+    ensures (a + b) / c == a / c + b / c
 {
     proof by field
 }
@@ -251,13 +251,13 @@ proof by smt
 
 ### `cubical` {#cubical}
 
-큐비컬 타입 이론의 `transport`, `hcomp`, 그리고 일관성 법칙(coherence laws)을 통해 큐비컬 추론으로 등식을 해결합니다. `Path<T>(a, b)` 경로가 포함된 증명에 필요합니다.
+큐비컬 타입 이론의 `transport`, `hcomp`, 그리고 일관성 법칙(coherence laws)을 통해 큐비컬 추론으로 등식을 해결합니다. `HottPath<T>(a, b)` 경로가 포함된 증명에 필요합니다.
 
 [verification/cubical-hott](/ko/docs/verification/cubical-hott)를 참조하십시오.
 
 ```verum
-theorem loop_equiv<T>(p: Path<T>(a, b))
-    ensures transport(p, transport(p.inv(), x)) == x
+theorem transport_roundtrip<A, B>(p: HottPath<Type>(A, B), x: A)
+    ensures transport(sym_type(p), transport(p, x)) == x
 {
     proof by cubical
 }
@@ -270,7 +270,7 @@ theorem loop_equiv<T>(p: Path<T>(a, b))
 가환 도표와 범주론적 항등식을 단순화합니다. `id ; f = f`, `f ; (g ; h) = (f ; g) ; h`, 함자 법칙(functor laws), 모나드 법칙(monad laws), 수반 법칙(adjunction laws)을 알고 있습니다.
 
 ```verum
-theorem unit_law<F: Monad>(m: F<T>)
+theorem unit_law<F<_>: Monad, T>(m: F<T>)
     ensures m.bind(F.pure) == m
 {
     proof by category_simp
@@ -432,13 +432,9 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle`은 컴파일러가 인식하는 메타 함수가 아닙니다"}
+:::warning{title="`@llm_oracle`은 등록된 메타 함수가 아닙니다"}
 
-이 이름은 컴파일러 어디에도 선언되어 있지 않으므로, 위 블록의 호출은 다음 경고를 발생시킵니다:
-
-    warning<E0410>: unknown meta-function `@llm_oracle`
-
-그리고 표현식은 `Unit` 타입을 가지게 되어 `Giry<Prop>`과 단일화(unify)되지 않으므로 예시는 타입 검사에서 멈춥니다. 표준 라이브러리도 `core/math/tactics.vr`에서 이를 호출하지만, 기본값이 꺼져 있는 `@cfg(feature = "llm_oracle")` 게이트 뒤에 감싸져 있습니다. 위 블록은 오라클 전술의 의도된 형태로만 읽으시기 바라며, 아래의 매개변수 카인드 표에는 영향을 주지 않습니다.
+`@llm_oracle`은 `verum_ast::meta_fn::REGISTRY`에 등록되어 있지 않습니다. 일반 표현식 위치에서 알 수 없는 `@name(...)`을 호출하면 `error<E0410>: unknown meta-function` 오류로 거부됩니다. (`TacticProp`을 사용하는 `core/math/tactics.vr` 같은) `tactic` 본문 내부에서는 본문이 타입 검사 없이 파싱됩니다. 위 블록은 오라클 전술의 의도된 형태로만 읽으시기 바라며, 아래의 매개변수 카인드 표에는 영향을 주지 않습니다.
 :::
 
 | 매개변수 카인드 | 의미                                                     |
@@ -497,9 +493,9 @@ tactic_stmt =
 | 다항식 항등식                         | `ring`          | `field`, `smt`     |
 | 부호 있는 정수 귀납법                    | `induction`     | 생성된 각 의무에 대해 `auto` |
 | 단발성 경우의 수 분할(case split)                         | `cases`         | `blast`            |
-| 알려진 보조정리로 재작성                    | `rewrite`       | `simp(on = [...])` |
+| 알려진 보조정리로 재작성                    | `rewrite`       | `simp_with([...])` |
 | 명명된 정의 전개                   | `unfold`        | `simp`             |
-| 미지 — 일반 SMT 이론                 | `smt`           | `auto(depth = 12)` |
+| 미지 — 일반 SMT 이론                 | `smt`           | `auto`             |
 | 큐비컬 경로 / HoTT                         | `cubical`       | —                  |
 | 범주 / 함자 / 모나드 법칙              | `category_simp` | `category_law`     |
 | "증인이 있음"                           | `exact`         | `apply`            |

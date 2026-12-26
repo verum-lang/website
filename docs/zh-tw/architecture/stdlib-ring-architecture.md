@@ -4,7 +4,7 @@ title: "標準程式庫環狀架構"
 description: "Verum `core/` 的九環無循環相依架構、內聚環、執行期設定檔，以及預編譯的 `.vbca` 封存檔。"
 locale: "zh-tw"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "10d723951ab7b933"
+canonicalSha256: "1f8cb63cbc315c92"
 slug: "/zh-tw/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -71,12 +71,12 @@ Verum 不像某些語言將標準程式庫拆分為獨立的 `core`、`alloc` �
 
 ```mermaid
 flowchart BT
-    R0["Ring 0 · primitive（內聚）<br/>base, types, intrinsics, collections.{list,map,set}, text.text"]
+    R0["Ring 0 · primitive（內聚）<br/>base, types, intrinsics, collections.{list,map,set,slice}, text.{text,char,binary64}"]
     R05["Ring 0.5 · contract<br/>context.random, base.serde"]
-    R1["Ring 1 · platform（內聚）<br/>sys, mem, sync.atomic, intrinsics.lowlevel, net.addr, base.env"]
+    R1["Ring 1 · platform（內聚）<br/>sys, mem, target, sync.atomic, intrinsics.lowlevel, simd, net.addr, base.env"]
     R15["Ring 1.5 · byte-primitive<br/>hash, mac, random, subtle, security.{ecc,cipher,aead,kdf.hkdf,kdf.pbkdf2}"]
-    R2["Ring 2 · data<br/>collections, text, encoding, math, simd, logic, io, time, sync, configuration, id, ..."]
-    R3["Ring 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, cache, action, eval, ..."]
+    R2["Ring 2 · data<br/>collections, text, encoding, math, simd.bytes, logic, io, time, sync, net.url, sys.interrupt, configuration, id, ..."]
+    R3["Ring 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, sys.signal, cache, action, eval, ..."]
     R4["Ring 4 · language-services<br/>meta, cog, proof, verify, archive, script, diagnostics"]
     R5["Ring 5 · domain<br/>database, net, security, term, shell, cli, mesh, storage, redis, protobuf, search, compress, money, ..."]
     R55["Ring 5.5 · integration-client<br/>security.{sigstore,tuf,oidc,secrets,transparency_log,spiffe.workload_api,x509.{crl,ocsp,verifier}}, mesh.{xds.client,k8s}"]
@@ -97,12 +97,12 @@ flowchart BT
 
 | 環級 | 名稱 | 內聚 | 宣告模組（`core/rings.toml`） | 架構職責 |
 |---|---|---|---|---|
-| `0` | `primitive` | 是（`inherited_budget = 40`） | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `text.text` | 由文法、型別檢查器、`@derive` 與 prelude 所指名的語言基礎詞彙 |
+| `0` | `primitive` | 是（`inherited_budget = 40`） | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `collections.slice`, `text.text`, `text.char`, `text.binary64` | 由文法、型別檢查器、`@derive` 與 prelude 所指名的語言基礎詞彙 |
 | `0.5` | `contract` | 否 | `context.random`, `base.serde` | 僅相依於 Ring `0` 的純粹協定與 `context` 合約，不含平台或 I/O 實作 |
-| `1` | `platform` | 是 | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` | 硬體、系統呼叫、CBGR 配置器、記憶體順序、處理程序環境與位址值邊界 |
+| `1` | `platform` | 是 | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` | 硬體、目標中繼資料、SIMD 基元、系統呼叫、CBGR 配置器、記憶體順序、處理程序環境與位址值邊界 |
 | `1.5` | `byte-primitive` | 否 | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.hkdf`, `security.kdf.pbkdf2`, `security.cipher`, `security.aead` | 位元組上的純粹運算：雜湊摘要、金鑰 MAC、亂數熵、常數時間運算、橢圓曲線、KDF、對稱加密器與 AEAD |
-| `2` | `data` | 否 | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | 容器、格式化、序列化、代數數學、SIMD、同步 I/O、掛鐘/單調時鐘、鎖定機制與數值演算法 |
-| `3` | `runtime` | 否 | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | 執行服務：非同步執行器、任務、通道、結構化監管、DI 上下文作用域、可觀測性與執行期支援的數學模組 |
+| `2` | `data` | 否 | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | 容器、格式化、序列化、代數數學、位元組層級 SIMD 輔助函式、URL 解析、中斷輔助函式、同步 I/O、掛鐘/單調時鐘、鎖定機制與數值演算法 |
+| `3` | `runtime` | 否 | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | 執行服務：非同步執行器、任務、通道、結構化監管、DI 上下文作用域、訊號監視、可觀測性與執行期支援的數學模組 |
 | `4` | `language-services` | 否 | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` | 編譯期超編程、套件清單/簽章、證明核心橋接、驗證 API、內嵌指令碼與診斷 |
 | `5` | `domain` | 否 | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.frameworks`, `math.foundations`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` | 完整應用子系統：SQLite/Postgres/MySQL 用戶端、HTTP/TLS/QUIC 網路、X.509/原則安全性、TUI、CLI/Shell DSL、配接器 |
 | `5.5` | `integration-client` | 否 | `security.spiffe.workload_api`, `security.x509.crl_client`, `security.x509.ocsp_client`, `security.x509.verifier`, `security.sigstore`, `security.tuf`, `security.oidc`, `security.transparency_log`, `security.secrets`, `mesh.xds.client`, `mesh.k8s` | 嚴格位於 `net`（Ring `5`）之上的網路呼叫整合用戶端 |
@@ -148,8 +148,8 @@ python3 scripts/ci/check_core_rings.py --census
 
 檔案所屬的環係透過 `core/rings.toml` 中的**最長宣告前綴**來解析。這讓單一面向使用者的目錄能夠乾淨地跨越多個環：
 
-- **降級覆寫**：`collections.list`、`collections.map`、`collections.set` 與 `text.text` 降至 Ring `0`，而特化容器（`deque`、`btree`、`bloom`）與正規表示式/格式化則維持在 Ring `2`；`sync.atomic` 與 `net.addr` 降至 Ring `1`，而互斥鎖維持在 Ring `2`、DNS 解析（`net.resolve`）維持在 Ring `5`。
-- **升級覆寫**：`base.serde` 升至 Ring `0.5`（Ring `0` 不使用的序列化協定）、`base.env` 升至 Ring `1`（作業系統環境查詢），而數值演算法（`base.semver`、`base.glob`、`base.string_distance`、`base.data`、`base.log`、`base.retry`、`base.coinductive`）升至 Ring `2`。
+- **降級覆寫**：`collections.{list,map,set,slice}` 與 `text.{text,char,binary64}` 降至 Ring `0`，而特化容器（`deque`、`btree`、`bloom`）與正規表示式/格式化則維持在 Ring `2`；`sync.atomic` 與 `net.addr` 降至 Ring `1`，而互斥鎖維持在 Ring `2`、DNS 解析（`net.resolve`）維持在 Ring `5`；`net.url` 降至 Ring `2`。
+- **升級覆寫**：`base.serde` 升至 Ring `0.5`（Ring `0` 不使用的序列化協定）、`base.env` 升至 Ring `1`（作業系統環境查詢），`simd.bytes`、`sys.interrupt` 以及數值演算法（`base.semver`、`base.semver_constraint`、`base.glob`、`base.string_distance`、`base.data`、`base.log`、`base.retry`、`base.coinductive`）升至 Ring `2`，而 `sys.signal` 則與 `signal` 一同升至 Ring `3`。
 
 由於前綴解析會將傘狀模組視為位於其自身的環級，Ring `0` 的檔案必須匯入定義所在的子模組（`mount core.collections.list.List;`），而非 Ring `2` 的傘狀模組（`mount core.collections.List;`），否則會引入向上相依性。
 

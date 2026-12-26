@@ -4,7 +4,7 @@ title: Tipi dipendenti
 description: "Documentazione di Verum: Tipi dipendenti."
 locale: "it"
 canonicalId: "language/dependent-types"
-canonicalSha256: "d140ff99a80e2c05"
+canonicalSha256: "093fa3fb48e8283a"
 slug: "/it/docs/language/dependent-types"
 ---
 
@@ -63,18 +63,13 @@ sito di dichiarazione della stdlib, quindi l'inferenza assegna a qualsiasi nome 
 di tipo fresca* — che si unifica con `Int`, con `Wrapped`, con qualsiasi cosa
 la firma circostante dichiari.
 
-Il `warning<E0410>: unknown meta-function` che in passato accompagnava queste
-chiamate non c'è più, e non è mai stato la diagnostica corretta:
-al parser mancava la regola di prefisso presente sia nel type checker che nel
-validatore degli attributi, per cui segnalava nomi che il compilatore accetta
-deliberatamente. Ciò che lo ha sostituito si manifesta solo quando nulla implementa un nome, e
-parla dalla codegen, dove tale informazione è nota.
-
-Quindi i VALORI ora sono reali — `@builtin_refl(x)` raggiunge il suo
-ramo `CubicalExtended` anziché compilare a `nil`. Il TIPO è ancora
-la variabile fresca sopra menzionata, ed è per questo che l'esempio seguente supera il type checking
-dove non dovrebbe. Leggi la garanzia, non l'accettazione, come intento
-progettuale.
+Sebbene `@builtin_refl(x)` compili verso il proprio ramo di bytecode
+`CubicalExtended` senza emettere `E0410`, l'inferenza assegna comunque
+alle chiamate `@builtin_*` quella variabile di tipo fresca — per cui una
+firma non corrispondente come `let x: Int = myrefl(7);` non viene rifiutata
+in fase di type checking. Considera le garanzie a livello di tipo negli
+esempi HoTT seguenti come intento progettuale finché la tipizzazione di
+`@builtin_*` non sarà collegata alle rispettive dichiarazioni nella stdlib.
 :::
 
 ## Tipi Sigma (coppie dipendenti) {#sigma-types-dependent-pairs}
@@ -113,7 +108,7 @@ dipende dal _valore_ `n`, non da un numerale a livello di tipo.
 
 Verum consente di scrivere una funzione dipendente in due modi equivalenti.
 Entrambi elaborano nello stesso tipo di funzione dipendente (`Π`) del core nel
-kernel. Entrambi sono stati compilati prima di essere scritti qui.
+kernel.
 
 **1. Firma `fn` dipendente da valore** — la forma di uso quotidiano:
 
@@ -123,14 +118,18 @@ fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
 }
 ```
 
-**2. Clausola `where` / `ensures`** — preferita quando la relazione è
-complessa o quando si desidera un nome separato per la dimostrazione:
+**2. Clausola `requires` / `ensures` di contratto** — preferita quando la
+relazione è complessa o quando si desidera mettere esplicitamente in
+relazione input e output:
 
 ```verum
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v.clone();
+    out.push(x);
+    out
+}
 ```
 
 :::caution{title="Non esiste una sintassi di superficie esplicita per `Pi`"}
@@ -185,10 +184,10 @@ I raffinamenti e i tipi dipendenti sono **due sintassi per un unico meccanismo**
 ```verum
 type Apply<F<_>, A> is F<A>;
 
-type Matrix<const R: Int, const C: Int, T> is
+type Matrix<R: meta Int, C: meta Int, T> is
     { data: [[T; C]; R] };
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     m1: &Matrix<A, B, T>,
     m2: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -247,11 +246,12 @@ a questa pagina per sapere cosa comporta.
 
 ## Tipo intervallo {#interval-type}
 
-L'intervallo `I` è il dominio dei cammini: `I` ha due estremi
-`i0, i1` e una struttura continua.
+La primitiva integrata `Interval` (con alias `I` in `core.math.hott`) è
+il dominio dei cammini: ha due estremi `i0` e `i1` e una struttura
+continua di algebra di De Morgan.
 
 ```verum
-type PathLike<A> is fn(i: I) -> A;
+type PathLike<A> is fn(i: Interval) -> A;
 // dove p(i0) = a e p(i1) = b
 ```
 
@@ -281,7 +281,7 @@ type Interval is
 ```
 
 La **forma con annotazione di tipo** rispecchia la presentazione matematica `Path<C>(a, b)`
-ed è la grafia usata in tutto `core/math/hott.vr`:
+(e usa `HottPath<...>` in `core/math/hott.vr`, come in `Pushout`):
 
 ```verum
 type S1 is
@@ -296,7 +296,7 @@ type Susp<A> is
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
-    | push(c: C): Path<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
+    | push(c: C): HottPath<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
 ```
 
 Entrambe le forme vengono abbassate negli stessi metadati `PathConstructor` sulla
@@ -318,7 +318,7 @@ trasporto lungo quel cammino si comporta operativamente.
 e risiede in `core/math/hott.vr`:
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> Path<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
 ```
 
 Poiché è un assioma anziché un meta-intrinseco, qualsiasi uso di `ua`
@@ -327,7 +327,7 @@ concreta è quindi possibile effettuare il trasporto:
 
 ```verum
 // Ora possiamo trasportare un valore lungo l'equivalenza:
-let p: Path<Type>(A, B) = ua(e);
+let p: HottPath<Type>(A, B) = ua(e);
 let b: B = transport(p, a);
 // E il normalizzatore cubico calcola ciò che fa transport —
 //   transport(ua(e), x)       ↦ e.forward(x)
@@ -335,7 +335,7 @@ let b: B = transport(p, a);
 //   transport(refl, x)        ↦ x
 // — quindi non c'è alcun proxy a runtime; l'equivalenza viene eliminata
 // computazionalmente dalle regole di riduzione cubica in
-// verum_smt.cubical_tactic.
+// verum_types::cubical e verum_smt::cubical_tactic.
 ```
 
 ## Cancellazione delle dimostrazioni {#proof-erasure}
@@ -357,8 +357,8 @@ operazioni identità nel bytecode. Il modello dei costi:
   prima di poter accettare un'altra richiesta».
 - **Validazione a costo zero**: `Vec` con la lunghezza nel tipo significa che non
   è mai necessario alcun controllo dei limiti.
-- **Ragionamento in stile HoTT**: tipi quoziente, localizzazioni, gestori di effetti
-  espressi come equivalenze.
+- **Ragionamento in stile HoTT**: tipi quoziente, localizzazioni e strutture
+  algebriche espresse a meno di equivalenza.
 
 ## Quando non farlo {#when-not-to}
 
@@ -366,63 +366,79 @@ operazioni identità nel bytecode. Il modello dei costi:
 - Prima lettura di Verum. Inizia con i raffinamenti e passa ai tipi dipendenti quando
   ne hai motivo.
 
-## Tensori — la forma nel tipo {#tensors-shape-in-the-type}
+## Tensori — forme statiche e a runtime {#tensors-shape-in-the-type}
 
-`Tensor<T: Numeric, meta Shape: [USize]>` della stdlib è l'uso
-in produzione dei tipi dipendenti. La forma è una lista a tempo di compilazione
-di dimensioni; il compilatore verifica ogni operazione rispetto a essa.
+Verum separa il tracciamento statico della forma a tempo di compilazione dal
+calcolo tensoriale N-dimensionale con forma a runtime su tre superfici:
+
+1. **Letterali tensoriali CPU a livello di linguaggio** (`tensor<D1, D2> Float32 { ... }`) —
+   le estensioni concrete vengono tracciate direttamente dal compilatore,
+   segnalando eventuali discrepanze di broadcasting prima dell'esecuzione (vedi
+   **[Tipi tensore](/it/docs/language/tensor-types)**).
+2. **Array e matrici con forma a tempo di compilazione** (`[T; N]`, oltre a
+   `StaticVector<T, N>` e `StaticMatrix<T, M, N>` in `core.math.linalg`) —
+   le dimensioni sono parametri `meta` (`N: meta USize`), e il codice utente può
+   costruire wrapper con forma statica parametrizzati da `Shape: meta [USize]`.
+3. **Tensori N-dimensionali con forma a runtime** (`core.math.tensor`) —
+   `public type Tensor<T> is DynTensor<T>;` accetta un singolo parametro per il
+   tipo degli elementi ed espone operazioni libere (`matmul`, `transpose`,
+   `permute`, `softmax`, `reshape`) che convalidano le forme dinamicamente.
+
+Un kernel di scaled dot-product attention su `core.math.tensor.Tensor<T>`
+utilizza queste funzioni libere con forma a runtime:
 
 ```verum
-mount core.math.tensor.{Tensor, matmul, softmax, reshape};
+mount core.math.tensor.{Tensor, matmul, permute, softmax};
 
-fn attention<
-    T: Numeric,
-    const B: USize,          // batch
-    const H: USize,          // teste
-    const L: USize,          // lunghezza della sequenza
-    const D: USize,          // dimensione per testa
->(
-    q: &Tensor<T, [B, H, L, D]>,
-    k: &Tensor<T, [B, H, L, D]>,
-    v: &Tensor<T, [B, H, L, D]>,
-) -> Tensor<T, [B, H, L, D]> {
-    let kt = k.transpose<[0, 1, 3, 2]>();              // [B, H, D, L]
-    let scores: Tensor<T, [B, H, L, L]> = matmul(q, &kt);
-    let probs = softmax<_, _, 3>(&scores);             // softmax sull'ultima dim
-    matmul(&probs, v)
+fn attention(
+    q: &Tensor<Float>,   // forma [B, H, L, D]
+    k: &Tensor<Float>,   // forma [B, H, L, D]
+    v: &Tensor<Float>,   // forma [B, H, L, D]
+) -> Tensor<Float> {
+    let kt = permute(k, &[0, 1, 3, 2]);          // [B, H, D, L]
+    let scores = matmul(q, &kt);                 // [B, H, L, L]
+    let probs = softmax(&scores, 3);             // softmax sull'ultimo asse
+    matmul(&probs, v)                            // [B, H, L, D]
 }
 ```
 
-Tutto ciò che è portante viene *controllato dai tipi*:
+Quando desideri che gli invarianti di forma vengano verificati staticamente tra
+wrapper personalizzati di rango N, parametrizza un tipo wrapper con la sintassi
+canonica `name: meta Type` e aggiungi vincoli `where meta`:
 
-- `matmul(a: [M, K], b: [K, N]) -> [M, N]` — una mancata corrispondenza delle dimensioni
-  sarebbe un errore di compilazione, non un `DimensionError` a tempo di esecuzione.
-- `transpose<Perm>` porta `where meta Perm.is_permutation_of(0..ndim)`.
-- `softmax<_, _, Dim>` porta `where meta Dim < ndim`.
-- `reshape<NewShape>` porta `where meta Shape.product() == NewShape.product()`.
+```verum
+type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
+    inner: Tensor<T>,
+};
 
-Lo stesso tipo `Tensor` è il percorso di codice per SIMD su CPU, GPU (MLIR)
-e autodiff (`@differentiable`). Scendere a forme a tempo di esecuzione è
-esplicito — `DynTensor<T>` con una conversione `try_static<Shape>() ->
-Maybe<Tensor<T, Shape>>` ai confini.
+fn reshape_static<
+    T: Numeric,
+    OldShape: meta [USize],
+    NewShape: meta [USize],
+>(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
+    where meta OldShape.product() == NewShape.product()
+{
+    ShapedTensor { inner: reshape(&t.inner, &NewShape) }
+}
+```
 
 ## Esempio svolto — un'API per matrici sicura rispetto alla forma {#worked-example-a-shape-safe-matrix-api}
 
 ```verum
-type Matrix<const R: Int, const C: Int, T: Numeric> is
+type Matrix<R: meta Int, C: meta Int, T: Numeric> is
     { data: [[T; C]; R] };
 
-fn zeros<const R: Int, const C: Int, T: Numeric>() -> Matrix<R, C, T> {
+fn zeros<R: meta Int, C: meta Int, T: Numeric>() -> Matrix<R, C, T> {
     Matrix { data: [[T.zero(); C]; R] }
 }
 
-fn identity<const N: Int, T: Numeric>() -> Matrix<N, N, T> {
+fn identity<N: meta Int, T: Numeric>() -> Matrix<N, N, T> {
     let mut m = zeros<N, N, T>();
     for i in 0..N { m.data[i][i] = T.one(); }
     m
 }
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     x: &Matrix<A, B, T>,
     y: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -447,7 +463,8 @@ fn caller() {
 
 L'errore di forma è una mancata corrispondenza di tipi, non un `DimensionError` a tempo di esecuzione.
 Vedi **[Ricettario → tensori sicuri rispetto alla forma](/it/docs/cookbook/shape-safe)**
-per il tipo `Tensor<Dims, T>` della stdlib che generalizza questo schema.
+per `StaticMatrix<T, M, N>` in `core.math.linalg` accanto a
+`DynTensor<T>` / `Tensor<T>` con forma a runtime in `core.math.tensor`.
 
 ## Relazione con il kernel fidato {#relation-to-the-trusted-kernel}
 

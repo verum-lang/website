@@ -4,7 +4,7 @@ title: "Từ TypeScript"
 description: "Dành cho lập trình viên web — ánh xạ tổng quan các khái niệm TS sang Verum."
 locale: "vi"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "6d9967f93a8ba0c4"
+canonicalSha256: "99c936b764263b0f"
 slug: "/vi/docs/migrating/from-typescript"
 ---
 
@@ -23,7 +23,7 @@ sau bước kiểm chứng.
 | `type Foo = { x: number }` | `type Foo is { x: Int };` (cùng dạng cú pháp) |
 | `type Status = "ok" \| "error"` | `type Status is Ok \| Error;` — kiểu tổng thực thụ |
 | `class Foo { constructor(x) {} greet() {} }` | `type Foo is { x: Int }; implement Foo { fn new(x: Int) -> Foo; fn greet(&self); }` |
-| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); }` |
+| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); };` |
 | `class Impl implements Greeter` | `implement Greeter for Impl` |
 | `array.map(f)`, `array.filter(p)` | `xs.iter().map(f).collect()`, `xs.iter().filter(p).collect()` |
 | `async function / await` | `async fn` / `.await` (tương tự) |
@@ -39,15 +39,15 @@ sau bước kiểm chứng.
 | `any` | `unknown` — kiểu đỉnh (top type), phải thu hẹp kiểu trước khi dùng |
 | `unknown` | `unknown` (cùng mục đích) |
 | `never` | `!` — kiểu never |
-| `keyof T`, `T[K]` | phản xạ ở cấp độ kiểu qua `@type_fields(T)` |
+| `keyof T`, `T[K]` | phản xạ tại thời điểm biên dịch qua `core.meta.contexts.TypeInfo` trong `meta fn` |
 | `as const` | `const NAME: T = ...;` tại vị trí gắn kết |
 | `readonly` | `&T` — tham chiếu mặc định là bất biến; dùng `&mut T` để thay đổi |
 | `throw new Error("msg")` | `throw Error.new("msg")` (trong một hàm khai báo `throws`) |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo` (hoặc `mount bar.{foo, baz}`) |
 | `export default` | `public fn / type / const` |
-| `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
-| `JSON.stringify(v)` | `json::to_string(&v)` |
+| `JSON.parse(s)` | `json.parse(&s) -> Result<JsonValue, JsonError>` (hoặc `parse_json(s) -> Result<Data, DataError>` với `Text` sở hữu) |
+| `JSON.stringify(v)` | `json.stringify(&v)` (hoặc `json.stringify_pretty(&v)` / `data.to_json()`) |
 | template literal `` `hi ${x}` `` | `f"hi {x}"` (literal định dạng) |
 
 ---
@@ -148,11 +148,11 @@ implement Counter {
 ```verum
 type Serializable is protocol {
     fn serialize(&self) -> Text;
-}
+};
 
 implement Serializable for User {
     fn serialize(&self) -> Text {
-        f"""{"id": {self.id}, "name": "{self.name}"}"""
+        f"""{{"id": {self.id}, "name": "{self.name}"}}"""
     }
 }
 ```
@@ -169,8 +169,11 @@ Các giao thức có thể kế thừa các giao thức khác — `extends Base1
 - **Ràng buộc phủ định**: `<T: Send + !Sync>` — không có tương đương trong TS.
 - **Bậc cao (Higher-kinded)**: `<F<_>: Functor>` — TS có thể phần nào làm điều này với
   kiểu điều kiện; Verum hỗ trợ trực tiếp.
-- `keyof`, `typeof`, mapped type → dùng `@type_fields`, `@type_name`,
-  v.v., tại thời điểm biên dịch thông qua các hàm meta.
+- `keyof`, `typeof`, mapped type → dùng phản xạ tại thời điểm biên dịch thông qua
+  `core.meta.contexts.TypeInfo` (`TypeInfo.fields_of<T>()`,
+  `TypeInfo.name_of<T>()`, v.v.) bên trong một `meta fn`. (Các cú pháp
+  rút gọn ở vị trí biểu thức `@type_fields` và `@type_name` hiện chưa
+  được triển khai và bị từ chối tại thời điểm biên dịch.)
 
 ---
 
@@ -181,7 +184,7 @@ Gần như giống hệt:
 - `async function` → `async fn`.
 - `await` → `.await` (hậu tố).
 - `Promise<T>` → `Future<Output = T>`.
-- `Promise.all([p1, p2])` → `join_all(&[p1, p2]).await` hoặc
+- `Promise.all([p1, p2])` → `join_all([p1, p2]).await` hoặc
   `join(p1, p2).await` (trả về một tuple).
 - `Promise.race([p1, p2])` → `race(p1, p2).await`.
 
@@ -204,14 +207,14 @@ export const bar = 42;
 Verum:
 
 ```verum
-mount .self.util.{foo, bar};
+mount self.util.{foo, bar};
 
 public type Foo is { ... };
 public const BAR: Int = 42;
 ```
 
-Không có export mặc định — chỉ có export đặt tên. `.self` trỏ đến cog hiện tại;
-`.super` trỏ đến mô-đun cha; `.crate` trỏ đến gốc cog.
+Không có export mặc định — chỉ có export đặt tên. `self` trỏ đến mô-đun hiện tại;
+`super` trỏ đến mô-đun cha; `cog` trỏ đến gốc cog hiện tại.
 
 ---
 
@@ -231,8 +234,8 @@ try {
 
 ```verum
 // Verum: Result + `?`
-fn load(input: &Text) -> Result<Output, Error> {
-    let x = parse_json(input)?;
+fn load(input: &Text) -> Result<Output, JsonError> {
+    let x = json.parse(input)?;
     process(x)
 }
 
@@ -255,12 +258,12 @@ fn load_or_default(input: &Text) -> Output {
 | `tsc` / `tsc --noEmit` | `verum build` / `verum check` |
 | `jest` / `vitest` | `verum test` (bộ cờ kiểu libtest) |
 | `fast-check` | `@property` (tích hợp sẵn — kiểu tinh chỉnh cấp dữ liệu cho bộ sinh) |
-| `jest --coverage` | `verum test --coverage` (độ bao phủ dựa trên mã nguồn của LLVM) |
+| `jest --coverage` | `verum test --coverage` (chèn bộ đếm hàm; xuất ra đĩa chưa được triển khai) |
 | `jest-junit` | `verum test --format junit` (tích hợp sẵn) |
 | `eslint` | `verum lint` |
 | `prettier` | `verum fmt` |
-| `tsconfig.json` | `verum.toml` |
-| `package.json` | `verum.toml` (cùng một tệp) |
+| `tsconfig.json` | `Verum.toml` (cũng chấp nhận `verum.toml`) |
+| `package.json` | `Verum.toml` (cùng một tệp) |
 
 ---
 
@@ -309,7 +312,7 @@ Các ánh xạ đáng chú ý:
 - **Các khối `describe`** → tách thành các tệp `tests/*.vr` riêng biệt.
 - **`expect(...).toBe(...)`** → `assert_eq(left, right)`.
 - **`expect(...).toBeCloseTo(x, digits)`** → `assert_approx_eq(a, b, tol)`.
-- **`expect(fn).toThrow()`** → `catch_unwind(\|\| fn())` và khẳng định `Result` là `Err`. (`assert_panics` đọc có vẻ sát nghĩa hơn nhưng hiện chưa hoạt động — xem hướng dẫn kiểm thử.)
+- **`expect(fn).toThrow()`** → `catch_unwind(|| f())` và khẳng định `Result` là `Result.Err`. (`assert_panics` đọc có vẻ sát nghĩa hơn nhưng hiện chưa hoạt động — xem hướng dẫn kiểm thử.)
 - **`test.each(...)`** → `@test_case(...)` (mỗi dòng một thuộc tính).
 - **`fc.assert(fc.property(...))`** → `@property` trên một hàm `fn` có định kiểu.
 - **`it.skip` / `xit`** → `@ignore(reason = "…")`.
@@ -332,7 +335,9 @@ Hướng dẫn thực hành: **[Hướng dẫn → Thực hành kiểm thử](/v
    có chủ đích — nó sẽ phá vỡ hệ thống kiểu.
 3. **«Định kiểu cấu trúc (structural typing) đâu?»** — Verum dùng định kiểu danh định (nominal typing) để đảm bảo
    an toàn. Hai kiểu bản ghi giống hệt nhau về cấu trúc vẫn là hai kiểu khác nhau.
-   Dùng `@derive(From, Into)` để chuyển đổi tường minh.
+   Hãy viết một khối `implement From<A> for B { fn from(value: A) -> B { ... } }`
+   tường minh để chuyển đổi rõ ràng (cũng tự động cung cấp `Into<B>` thông qua
+   triển khai bao phủ chuẩn).
 4. **«Nối chuỗi phương thức trên chuỗi ký tự ở đâu?»** — `s.trim().to_uppercase().replace(&"A", &"B")`.
    Cùng cấu trúc; một số phương thức nhận `&Text` ở nơi TS nhận chuỗi thường.
 5. **«Tại sao là `List<T>` chứ không phải `T[]`?»** — `[T; N]` là mảng kích thước cố định;

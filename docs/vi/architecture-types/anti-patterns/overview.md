@@ -5,7 +5,7 @@ description: "Bốn mươi sáu khiếm khuyết kiến trúc chuẩn tắc mà 
 slug: "/vi/docs/architecture-types/anti-patterns"
 locale: "vi"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "bf74eb65d35a8475"
+canonicalSha256: "0df0ac8837192807"
 ---
 
 # Danh mục phản mẫu — tổng quan {#anti-pattern-catalog-overview}
@@ -143,7 +143,7 @@ chứng minh được nhân xác minh.
 
 **Khắc phục.** Thay thế các trường chứng từ boolean trần bằng một hạng tử
 chứng minh định kiểu có thể kiểm tra bởi nhân, hoặc phân loại tường minh
-mô-đun là `MechanisationStatus::SkeletonOnly`.
+mô-đun là `verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly`.
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
 
@@ -167,7 +167,8 @@ phát lại chứng minh.
 
 **Khắc phục.** Phát lại hạng tử chứng minh qua
 `verum_kernel::verify_full`, hoặc ghi nhận phụ thuộc một cách tường minh
-như một trích dẫn chưa xác minh thay vì `Evidence::Computed`.
+như một trích dẫn chưa xác minh thay vì
+`verum_kernel::intrinsic_dispatch::Evidence::Computed`.
 
 ### AP-046 — MissingNegativeControl {#ap-046}
 
@@ -215,7 +216,7 @@ Ba tính chất giữ vai trò trụ cột:
    dựa vào mã này như một định danh vĩnh viễn.
 2. **Vị từ được công bố.** Mọi kiểm tra được gọi bởi
    `check_all_anti_patterns` đều ánh xạ tới một mục đã đăng ký trong
-   `AntiPatternCode::full_list()`.
+   `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`.
 3. **Mỗi mẫu đều có một đầu dò thực thi được.** `verum_kernel::arch_probe`
    ghép cặp mỗi mã với cả một phản ví dụ vi phạm (đối chứng dương) và đường
    cơ sở mặc định sạch (đối chứng âm), ngăn chặn việc âm thầm gỡ bỏ trình
@@ -238,32 +239,34 @@ Việc chọn mức độ nghiêm trọng được mã hóa theo từng hàm `ch
 `AP-039`, `AP-040`) leo thang từ `Warning` lên `Error` khi
 `@arch_module(strict: true)` được thiết lập. Ngoài ra, `AP-010`
 (`CveIncomplete`) được phân loại là nghĩa vụ chưa đáp ứng thông qua
-`AntiPatternCode::is_unmet_obligation()`: quá trình biên dịch thông
-thường hiển thị nó dưới dạng cảnh báo với cùng mã ổn định để khoản nợ
-chứng minh chưa trả không lan truyền dây chuyền sang các mô-đun phụ thuộc,
-trong khi `verum arch check --strict` và `verum audit` coi nó là lỗi gây
-thất bại.
+`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`:
+quá trình biên dịch thông thường hiển thị nó dưới dạng cảnh báo với cùng mã
+ổn định để khoản nợ chứng minh chưa trả không lan truyền dây chuyền sang các
+mô-đun phụ thuộc, while `verum arch check --strict` và `verum audit` coi nó là
+lỗi gây thất bại.
 
 ## 5. Các pha {#5-phases}
 
 Các mẫu được kích hoạt qua ba pha kiểm tra kiến trúc:
 
-- **arch-check** — trong pha `phase_ats_v` (Pha 6.5 trong đường ống biên
-  dịch), theo từng cog. Các kiểm tra năng lực/CVE lõi, kiểm tra bản thể
-  học, kiểm tra CVE-AH cục bộ và kiểm tra tính trung thực chứng minh đều
-  chạy tại đây.
+- **arch-check** — trong pha `phase_ats_v`
+  (`verum_compiler::pipeline::ats_v_phase`, được gọi mỗi khi từng mô-đun được
+  phân tích cú pháp qua `on_module_parsed` và trước bước sinh mã/thực thi),
+  theo từng cog. Các kiểm tra năng lực/CVE lõi, kiểm tra bản thể học, kiểm tra
+  CVE-AH cục bộ và kiểm tra tính trung thực chứng minh đều chạy tại đây.
 - **post-arch** — duyệt qua sổ đăng ký ngang hàng xuyên cog và đồ thị phụ
   thuộc bắc cầu (`AP-003`, `AP-005`, `AP-009`, `AP-012`, `AP-018`, `AP-019`,
   `AP-022`, `AP-023`, `AP-024`, `AP-033`, `AP-036`).
 - **bundle** — tại thời điểm kiểm toán, khi `verum audit --bundle` thực thi
   các đầu vào tình thái–thời gian trên toàn dự án (`AP-027` .. `AP-032`
-  thông qua `DiagnosticContext::temporal_samples`, `counterfactual_pairs`,
+  thông qua các trường của `verum_kernel::arch_anti_pattern::DiagnosticContext`
+  gồm `temporal_samples`, `counterfactual_pairs`,
   `refactorings_without_adjoint`, `claimed_universal_property`,
   `declared_evolutions` và `yoneda_observer_diff`).
 
 ## 6. Cầu nối và chứng từ tường minh (không bỏ qua âm thầm) {#6-suppressions-and-exceptions}
 
-ATS-V không có cờ bỏ qua toàn cục và không có cửa thoát `#[allow(...)]`;
+ATS-V không có cờ bỏ qua toàn cục và không có cửa thoát `@allow(...)`;
 các khiếm khuyết kiến trúc vẫn quan sát được trong đầu ra của trình biên
 dịch và kiểm toán. Khi một sự giao cắt hoặc mẫu cấu trúc là có chủ đích,
 tác giả phải khai báo cầu nối hoặc chứng từ định kiểu tương ứng thay vì
@@ -298,7 +301,8 @@ Danh mục này chỉ nối thêm (append-only):
 ## 8. Cổng kiểm toán {#8-the-audit-gate}
 
 `verum audit --arch-discharges` điều phối các nội tại giải trừ nhân
-ATS-V, liệt kê `AntiPatternCode::full_list()` và ghi tệp
+ATS-V, liệt kê
+`verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()` và ghi tệp
 `target/audit-reports/arch-discharges.json`:
 
 ```json
@@ -321,7 +325,7 @@ ATS-V, liệt kê `AntiPatternCode::full_list()` và ghi tệp
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -473,9 +477,10 @@ hai đối chứng:
 
 - phản ví dụ vi phạm phải được báo cáo với đúng mã của mẫu đó, để một
   kiểm tra bị xóa, chưa nối dây hoặc rỗng tuếch sẽ thất bại (`CheckerSilent`);
-- đường cơ sở sạch (`Shape::default_for_unannotated()` với một
-  `DiagnosticContext` rỗng) phải giữ im lặng, để một kiểm tra kích hoạt
-  bừa bãi sẽ thất bại (`CheckerIndiscriminate`).
+- đường cơ sở sạch
+  (`verum_kernel::arch::Shape::default_for_unannotated()` với một
+  `verum_kernel::arch_anti_pattern::DiagnosticContext` rỗng) phải giữ im lặng,
+  để một kiểm tra kích hoạt bừa bãi sẽ thất bại (`CheckerIndiscriminate`).
 
 Do đó, toàn bộ 46 mẫu đều là các đầu dò chẩn đoán có thể bác bỏ độc lập.
 Kết luận phân biệt giữa các kiểm tra chẩn đoán *được tính toán* (computed)

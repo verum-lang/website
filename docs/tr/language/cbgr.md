@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum belgelendirmesi: CBGR."
 locale: "tr"
 canonicalId: "language/cbgr"
-canonicalSha256: "4045b81ce4a3b72c"
+canonicalSha256: "ddaa91b5cbf15823"
 slug: "/tr/docs/language/cbgr"
 ---
 
@@ -54,23 +54,25 @@ kullanım için 4 baytlık ayrılmış bir alan.
 
 ## Bir başlık nasıl görünür {#what-a-header-looks-like}
 
-**`AllocationHeader` — 32 bayt, önbellek satırı (32 bayt) hizalı, nesne yükünün hemen önüne yerleştirilir:**
+**`AllocationHeader` — 32 bayt, `@repr(C, align(32))`, nesne yükünün hemen önüne yerleştirilir (`core/mem/header.vr`):**
 
-| Ofset | Boyut | Alan            | Amaç                                 |
-|------:|------:|-----------------|--------------------------------------|
-|     0 | `u32` | `size`          | bayt cinsinden yük boyutu            |
-|     4 | `u32` | `align`         | yük hizalaması                       |
-|     8 | `u32` | `generation`    | serbest bırakmada/iptalde artırılır  |
-|    12 | `u16` | `epoch`         | kapsam dönemi (epoch)                |
-|    14 | `u16` | `capabilities`  | yetki bitleri                        |
-|    16 | `u32` | `type_id`       | çalışma zamanı tür tanımlayıcısı     |
-|    20 | `u32` | `flags`         | işaretleme/sabitleme/dondurma bitleri|
-|    24 | `u64` | `reserved`      | gelecekteki kullanım için ayrılmış   |
+| Ofset | Tür | Alan | Amaç |
+|------:|-----|------|------|
+| 0 | `UInt32` | `size` | bayt cinsinden yük boyutu (başlık hariç) |
+| 4 | `UInt16` | `alignment` | istenen kullanıcı hizalaması (≤ 4096 olarak doğrulanır) |
+| 6 | `UInt16` | `base_offset` | başlık adresi − malloc tabanı (ön hizalama boşluğu) |
+| 8 | `UInt32` | `generation` | geçerli nesil sayacı (atomik; serbest bırakmada/iptalde artırılır) |
+| 12 | `UInt32` | `epoch_and_caps` | paketlenmiş atomik sözcük: `UInt16` dönem (ofset 12, alt 16 bit) + `UInt16` yetkiler (ofset 14, üst 16 bit) |
+| 16 | `UInt32` | `type_id` | çalışma zamanı tür tanımlayıcısı |
+| 20 | `UInt32` | `flags` | tahsis durumu bayrakları |
+| 24 | `UInt32` | `ref_count` | atomik referans sayacı (1 ile başlar) |
+| 28 | `UInt32` | `total` | tam malloc kapsamı (ön boşluk + 32 baytlık başlık + kullanıcı boyutu) |
 
-`generation` (u32) ve `epoch` (u16), hızlı yolda tek bir 64 bit atomik yüklemeye
-sığacak şekilde yerleştirilmiştir; bir nesneyi serbest bırakmak bu sözcüğü
-`Release` ile artırır ve her okuyucu karşılaştırmadan önce bir `Acquire` yüklemesi
-yapar. Tam bit yerleşimi için bkz.
+`generation` (ofset 8'deki `UInt32`) ve `epoch_and_caps` (ofset 12'deki
+`UInt32`), sıcak yolda tek bir 64 bit `Acquire` atomik yüklemesine sığacak
+şekilde 8 baytlık bir sınırda bitişik durur; bir nesneyi serbest bırakmak
+veya iptal etmek bunları `Release`/`AcqRel` sıralamasıyla günceller. Tam bit
+yerleşimi için bkz.
 **[mimari → CBGR iç yapısı](/tr/docs/architecture/cbgr-internals#allocationheader)**.
 
 ## Denetim {#the-check}
@@ -85,13 +87,10 @@ fn deref(r: ThinRef<T>) -> &T {
 }
 ```
 
-Üç yükleme, bir karşılaştırma, bir koşullu dallanma. `production_targets`
-karşılaştırmasında (x86_64, release derlemesi) bu **1,2–1,7 ns** olarak
-ölçülür — projenin kendi
-[`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)
-(Üç Katmanlı Referans Modeli) belgesinde belirtilen ≤ 15 ns tasarım hedefinin
-çok altındadır. Mekanizmanın kendisi
-[Mimari → CBGR iç yapısı](../architecture/cbgr-internals.md) sayfasında
+Üç yükleme, bir karşılaştırma, bir koşullu dallanma — Katman 0 doğrulamasını
+Verum'un `< 15 ns` tasarım bütçesi (üç katmanlı referans modeli) içinde
+tutmayı sağlar. Mekanizmanın kendisi
+[Mimari → CBGR iç yapısı](/tr/docs/architecture/cbgr-internals) sayfasında
 açıklanmıştır.
 
 Katman 1 yerel AOT'ta çalışma zamanı doğrulaması (`verum_cbgr_validate_ref`,
@@ -153,7 +152,8 @@ budur — `Database` referansının `Write` biti temizlenir ve `Database.write(.
 çağrısı tek bir AND artı tek bir dallanma (~1 ns) olan bir yetki denetiminde
 başarısız olur.
 
-Derleme zamanında yön denetlenir ve her iki yarı bir kontrolle doğrulanmıştır:
+Derleme zamanında yetki alt türlemesi, tekdüze daraltmayı yalnızca tek bir
+yönde zorunlu kılar:
 
     [Read] gereken yerde bir [ReadWrite] değeri    kabul edildi
     [ReadWrite] gereken yerde bir [Read] değeri    error<E411>
@@ -179,7 +179,7 @@ türetilen bir işaretçi salt okunur korumayı aşamaz.
 
 ## Denetim ne zaman atlanır {#when-the-check-is-elided}
 
-Derleyici `&T` için tam CBGR denetimini (1,2–1,7 ns) üretir. `&checked T` için
+Derleyici `&T` için tam CBGR denetimini (`< 15 ns` hedefleyerek) üretir. `&checked T` için
 **hiçbir şey** üretmez — kaçış analizi (escape analysis) (`verum_cbgr` içindeki
 on bir derleme zamanı analizinden biri) denetimin gereksiz olduğunu kanıtlamıştır.
 Kanıt derleme çıktılarında tanıklanır; hangi referansların terfi ettiğini
@@ -206,7 +206,7 @@ daraltılırlar. GPU çekirdeklerinde CBGR tasarım gereği devre dışıdır
 
 ## Performans değerleri {#performance-numbers}
 
-LTO ile release derlemesi yapılan bir Apple M3 Max üzerinde raporlanan değerler:
+Modern 64 bit donanımda temsili maliyet profili (LTO ile release derlemesi):
 
 | İşlem | Döngü | Nanosaniye |
 |-----------|--------|-------------|
@@ -224,7 +224,8 @@ kalıplarında zaten sıcaktır.
 
 CBGR'yi **tüm bir CVE sınıfının tamamen ortadan kaldırılması karşılığında her
 referans çözmede küçük bir sabit faktör ek yükünü takas etmek** olarak düşünün.
-1,2–1,7 ns düzeyinde bu çoğu kodda görünmezdir. Sıcak döngüler için kaçış
+Denetim başına birkaç nanosaniye düzeyinde bu ek yük çoğu kodda görünmezdir. Sıcak
+döngüler için kaçış
 analizi denetimi ortadan kaldırır. Kaldıramadığı kodlar için `&checked T`
 istediğinizi açıkça belirtebilir ve neyin yeniden düzenlenmesi gerektiğini
 derleyicinin size söylemesine izin verebilirsiniz.

@@ -4,7 +4,7 @@ title: Modelo Mental e Pedra de Roseta
 description: "Vindo de Rust, TypeScript, Go ou C++ — mapa de sintaxe lado a lado e as cinco principais mudanças de paradigma em Verum."
 locale: "pt-br"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "ffde9beaa30b949c"
+canonicalSha256: "9df0ae1e14a7789d"
 slug: "/pt-br/docs/getting-started/mental-model"
 ---
 
@@ -81,7 +81,7 @@ em toda assinatura. Você escolhe quanta verificação cada referência carrega:
 |-------|---------|-----------------|---------------------------------|
 | Nível 0 (padrão) | `&T`, `&mut T` | `< 15 ns` | Verificação de geração na desreferência; sem necessidade de anotações de tempo de vida. |
 | Nível 1 | `&checked T` | `0 ns` | A análise de escape prova estaticamente que o referente vive mais do que a referência. |
-| Nível 2 | `&unsafe T` | `0 ns` | Prova manual de segurança exigida dentro de código `unsafe` (perfis `systems` / `research`). |
+| Nível 2 | `&unsafe T` | `0 ns` | Prova manual de segurança exigida dentro de código `unsafe` (perfil `systems`). |
 
 Escreva `&T` comum primeiro. Quando o profiling identificar um laço interno
 crítico, promova as referências provadas para `&checked T` sem reescrever suas

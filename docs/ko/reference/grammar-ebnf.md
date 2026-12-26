@@ -4,7 +4,7 @@ title: "문법 (EBNF)"
 description: "Verum의 전체 어휘 및 구문 문법 — 공식 규범 명세입니다."
 locale: "ko"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "6feed61f0e788e74"
+canonicalSha256: "fd7dd244a03e82ab"
 slug: "/ko/docs/reference/grammar-ebnf"
 ---
 
@@ -194,7 +194,7 @@ tagged_interpolated  = format_tag , '#' , tagged_interpolated_content ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 
-포맷 태그는 범주별 **컴파일 타임 콘텐츠 검증**을 가능하게 합니다.
+포맷 태그는 범주별로 고유한 명목 시맨틱 타입을 할당합니다.
 
 | 범주 | 태그 |
 |---|---|
@@ -210,7 +210,7 @@ tagged_interpolation = '${' , expression , '}' ;
 | 과학 | `chem`, `music`, `geo` |
 | 사용자 정의 | 임의의 `identifier` |
 
-`json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` — 파서는 해당 태그의 검증기(validator)로 디스패치하고 컴파일 타임에 대응하는 시맨틱 타입(`JsonValue`, `SqlQuery`, `Regex`, `Url`, …)을 생성합니다. 유효하지 않은 콘텐츠는 런타임 예외가 아닌 **컴파일 오류**가 됩니다.
+타입 검사 중에 `json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` 등의 태그는 `Text`가 아니라 대응하는 시맨틱 타입(`JsonValue`, `SqlQuery`, `Regex`, `Url`, …)을 부여받습니다. `LiteralRegistry`를 통한 컴파일 타임 콘텐츠 검증은 `MacroExpansionPhase`(`verum_compiler::api::compile_with_config`)에서 실행되는 반면, 기본 CLI `verum check` / `verum run` 파이프라인은 현재 리터럴 콘텐츠를 검증하지 않고 명목 타입을 할당합니다. [태그된 리터럴](/ko/docs/language/tagged-literals)을 참조하십시오.
 
 #### 1.4.5 복합 및 컨텍스트 적응형 리터럴 {#1-4-5-composite-context-adaptive-literals}
 
@@ -345,7 +345,7 @@ verify_strategy      =
 
 `@verify`는 특정 솔버가 아니라 **시맨틱 전략(semantic strategy)**을 선택합니다. 컴파일러는 라우터에 따라 어댑터나 포트폴리오를 선택합니다. [SMT 라우팅](/ko/docs/verification/smt-routing)을 참조하십시오.
 
-`verify_strategy`에 있는 13개의 표준 전략은 엄격하게 단조로운(strictly monotone) ν-서수(ν-ordinal) 사다리 위에 배치됩니다(전체 사다리는 [점진적 검증](/ko/docs/verification/gradual-verification) 참조). 리스트 형식은 폴백(fallback) 시퀀스를 연결합니다: `@verify([proof, static, runtime])`은 먼저 `proof`를 실행하고, 실패하면 `static`, 그다음 `runtime`으로 폴백합니다. 체인은 신뢰도가 가장 높은 것에서 가장 낮은 것 순으로 작성하며, 커널은 `@verify([runtime, proof])`와 같이 단조성을 위반하는 체인을 거부합니다. `assume`은 사다리 밖의 탈출구(escape hatch)로, 체인에서 이를 사용하면 나머지 체인의 검증이 비활성화되며 `verum audit --assumptions`를 통해 감사 추적됩니다.
+`verify_strategy`에 있는 13개의 표준 전략은 엄격하게 단조로운(strictly monotone) ν-서수(ν-ordinal) 사다리 위에 배치됩니다(전체 사다리는 [점진적 검증](/ko/docs/verification/gradual-verification) 참조). 리스트 형식은 폴백(fallback) 시퀀스를 연결합니다: `@verify([proof, static, runtime])`은 먼저 `proof`를 실행하고, 실패하면 `static`, 그다음 `runtime`으로 폴백합니다. 체인은 신뢰도가 가장 높은 것에서 가장 낮은 것 순으로 작성하며, 커널은 `@verify([runtime, proof])`와 같이 단조성을 위반하는 체인을 거부합니다.
 
 #### 어트리뷰트 분류 {#attribute-classification}
 
@@ -588,7 +588,7 @@ copattern_arm       = '.' , identifier , '=>' , expression ;
 |---|---|
 | `pure` | 컴파일러가 검증한 순수 계산 속성(I/O 또는 외부 변이 없음) |
 | `meta`, `meta(N)` | 컴파일 타임 실행; 스테이지 `N`에서 단계화됨 |
-| `async` | `Future<T>` 반환 |
+| `async` | 본문에서 `.await`를 허용하는 비동기 함수 컨텍스트(호출은 즉시 실행되어 선언된 결과 타입을 반환하며, 지연 실행에는 `spawn` 또는 명시적 `Future<Output = T>` 값을 사용함) |
 | `cofix` | 공귀납적 부동점(coinductive fixpoint); 본문은 `copattern_body`여야 함 |
 | `unsafe` | 수동 안전성 증명이 필요한 안전하지 않은 연산 허용 |
 
@@ -742,10 +742,13 @@ type_binding             = identifier , '=' , type_expr ;
 ```verum
 fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] { [x; n] }
 
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T>(v: List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v;
+    out.push(x);
+    out
+}
 ```
 
 두 형식 모두 동일한 `Ty::Pi` 노드로 정교화됩니다. `type X is Pi (n: Int) . T;`는 파스 오류이며 파서는 `.`에서 멈춥니다. [의존 타입](../language/dependent-types.md#the-two-surface-forms-of-π)을 참조하십시오.
@@ -765,14 +768,13 @@ universe_level_expr = integer_lit | identifier
 
 [language/universes.md](../language/universes.md)를 참조하십시오.
 
-#### 텐서 타입(형상 지정 배열) {#tensor-types-shape-typed-arrays}
+#### 텐서 리터럴과 표준 라이브러리 텐서 {#tensor-literals-and-standard-library-tensors}
 
-타입 위치에서 텐서는 표준 제네릭 타입 구문 `Tensor<Element, [Shape]>`를 사용하며, 각 형상 차원은 정수 리터럴, 바인딩된 차원 식별자 또는 메타 산술 표현식입니다. 텐서 *값*은 `tensor<shape> Element { ... }` 리터럴 표현식(`tensor_literal_expr`, §2.11)으로 구성할 수 있습니다.
+고정 형상 CPU 텐서 리터럴은 `tensor<shape> Element { ... }` 표현식 생성 규칙(`tensor_literal_expr`, §2.11)을 사용하며, 구체적인 크기가 추론되어 `let` 바인딩과 원소별 연산 전반에서 형상이 검사됩니다. 표준 라이브러리의 동적 형상 텐서는 `core.math.tensor.Tensor<T>`(`DynTensor<T>`의 별칭)를 사용합니다.
 
 ```verum
-let weights: Tensor<Float, [N, M]> = ...;
-let image: Tensor<Float32, [3, 224, 224]> = ...;
-let vec3: Tensor<Float, [3]> = tensor<3> Float { 1.0, 2.0, 3.0 };
+let vec3 = tensor<3> Float { 1.0, 2.0, 3.0 };
+let matrix = tensor<2, 3> Float32 { { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
 ```
 
 [language/tensor-types.md](../language/tensor-types.md)를 참조하십시오.

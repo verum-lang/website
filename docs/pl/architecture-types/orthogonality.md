@@ -5,7 +5,7 @@ description: "Dlaczego Verum utrzymuje trzy niezależne wymiary śledzenia staty
 slug: "/pl/docs/architecture-types/orthogonality"
 locale: "pl"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "ce610216623ad7e1"
+canonicalSha256: "640b4e8855328911"
 ---
 
 # Trzy ortogonalne osie — Capability, Property, Context {#three-orthogonal-axes-capability-property-context}
@@ -70,9 +70,12 @@ fn log_result(x: Int) -> Int
 ```
 
 - **Capability:** *cog* deklaruje `Capability.Read(ResourceTag.Logger)` (lub
-  kanoniczny znacznik niestandardowy `Capability.Custom("logger")`) w swoim
-  `requires`, gdy kotwiczy swoją architektoniczną powierzchnię uprawnień.
-  Sama funkcja nie wprowadza nowej deklaracji architektonicznej.
+  kanoniczne niestandardowe uprawnienie zapisywane jako
+  `Capability.Custom("logger")` wewnątrz `@arch_module(...)`, odpowiadające
+  wariantowi Verum `Capability.CustomCapability("logger")` w
+  `core.architecture.types.Capability`) w swoim `requires`, gdy kotwiczy
+  swoją architektoniczną powierzchnię uprawnień. Sama funkcja nie wprowadza
+  nowej deklaracji architektonicznej.
 - **Property:** `{IO}` — ciało wykonuje operację wejścia/wyjścia poprzez `Logger`.
 - **Context:** `using [Logger]` — środowisko uruchomieniowe musi wstrzyknąć
   dostawcę `Logger`.
@@ -121,8 +124,9 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 - **Capability:** cog kotwiczy
   `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)` (dla
   wychodzącego gRPC), `Capability.Read(ResourceTag.Logger)` oraz
-  `Capability.Custom("tracing")` (z kanonicznej ontologii uprawnień w
-  `core.architecture.capability_ontology`).
+  `Capability.Custom("tracing")` w `@arch_module(...)` (reprezentowane
+  jako `Capability.CustomCapability("tracing")` w wyliczeniu `Capability`
+  języka Verum i zarejestrowane w `core.architecture.capability_ontology`).
 - **Property:** `{Async, Fallible, IO}`.
 - **Context:** `using [FraudClient, Logger, Tracer]`.
 
@@ -363,9 +367,11 @@ funkcji; ograniczenie kontekstu dotyczy *jednego* wywołania.
 Nie. `using [Logger]` jest *wiązaniem DI czasu wykonania* — dostawca `Logger`
 musi zostać dostarczony przez `provide` w miejscu wywołania. Odpowiadającym
 uprawnieniem architektonicznym jest `Capability.Read(ResourceTag.Logger)` (lub
-`Capability.Custom("logger")`), które jest zezwoleniem architektonicznym
-czasu kompilacji w `@arch_module(...)`. Oba mechanizmy działają w innych
-warstwach i odpowiadają na inne pytania.
+zapis `Capability.Custom("logger")` w `@arch_module(...)`, reprezentowany
+jako `Capability.CustomCapability("logger")` w
+`core.architecture.types.Capability`), które jest zezwoleniem
+architektonicznym czasu kompilacji w `@arch_module(...)`. Oba mechanizmy
+działają w innych warstwach i odpowiadają na inne pytania.
 
 ### „Czy nie są to po prostu efekty algebraiczne?” {#aren-t-algebraic-effects-exactly-this}
 

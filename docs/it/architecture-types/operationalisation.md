@@ -5,7 +5,7 @@ description: "Come i concetti metodologici di ATS-V vengono esposti come `public
 slug: "/it/docs/architecture-types/operationalisation"
 locale: "it"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # Operazionalizzazione — helper su dati puri e pin di solidità {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -104,7 +104,7 @@ entrambi i lati.
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | Tag di audit stabile. |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | Ordine parziale cronologico; `false` per coppie incomparabili. |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | Vero se e solo se `d.chosen` è `Some(_)`. |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | Vero se e solo se `d.chosen` è `Maybe.Some(_)`. |
 | `observer_tag(o)`                  | `Observer → Text`                | Tag di audit stabile. |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | L'elenco canonico dei 5 osservatori (`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`). |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | Tag di audit stabile. |
@@ -161,6 +161,13 @@ entrambi i lati.
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | Tag di audit stabile. |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | I 13 nomi di campo base fissati di `@arch_module(...)`. |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | Pin: la dimensione dell'elenco base è esattamente 13. |
+
+`core.architecture.parse.ArchParseError` espone le 5 varianti di errore
+canoniche di Verum (`UnknownField`, `InvalidValue`, `MissingRequired`,
+`UnknownVariant`, `NotAnArchModuleAttribute`) e implementa `Display`, `Debug`,
+`PartialEq` ed `Eq` (mentre `verum_kernel::arch_parse::ArchParseError`
+aggiunge una 6ª variante solo per il kernel `DuplicateDeclaration` per
+dichiarazioni o campi ripetuti).
 
 Oltre ai 13 nomi di campo base fissati (`exposes`,
 `requires`, `preserves`, `consumes`, `at_tier`, `foundation`,
@@ -285,7 +292,7 @@ requisito:
 - `stratum_is_admissible` effettua il pattern matching sulla variante — 4 rami.
 - `foundation_directly_subsumed_by` effettua il pattern matching sulla coppia — analisi finita per casi.
 - `tier_compatible_with` ha essenzialmente la stessa forma, con una scansione interna limitata `tier_list_contains`.
-- `cve_closure_degree` conta i discriminanti `Some` su un record a tre campi.
+- `cve_closure_degree` conta i discriminanti `Maybe.Some` su un record a tre campi.
 - `time_point_precedes` effettua il pattern matching sulla coppia — i futuri ramificati sono esplicitamente incomparabili.
 
 Ciò che *non* è dato puro:
@@ -438,6 +445,6 @@ Sia `core.architecture.types.Tier` sia `verum_kernel::arch::Tier`
 nominano `Check` (non `TierCheck`) il livello di esecuzione di solo
 type-checking. Il parser del kernel `verum_kernel::arch_parse::parse_tier`
 accetta `Tier.Check` in `@arch_module(at_tier: Tier.Check)` e rifiuta
-`Tier.TierCheck` con `UnknownVariant { kind: "Tier", value: "TierCheck" }`.
+`Tier.TierCheck` con `ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }`.
 Il test di allineamento incrociato `pin_tier_variants_aligned` impone
 che entrambi i lati mantengano l'identificatore `Check`.

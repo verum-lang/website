@@ -1,9 +1,9 @@
 ---
-title: "기존 함수에 `@verify(formal)` 추가하기"
+title: "기존 함수에 @verify(formal) 추가하기"
 description: "일반 함수를 검증 사다리 위로 단계적으로 끌어올립니다."
 locale: "ko"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "48523f2f151a94aa"
+canonicalSha256: "af1368222bbaf967"
 slug: "/ko/docs/cookbook/adding-verification"
 ---
 

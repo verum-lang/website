@@ -4,7 +4,7 @@ title: Kowzorce i koindukcja
 description: "Nieskończone struktury danych poprzez obserwacje — `cofix`, ciała kowzorcowe i produktywność."
 locale: "pl"
 canonicalId: "language/copatterns"
-canonicalSha256: "a1a42f906734e5e2"
+canonicalSha256: "d0a0de884fc0b22e"
 slug: "/pl/docs/language/copatterns"
 ---
 
@@ -64,6 +64,9 @@ fn_keyword      = 'fn' , [ '*' ] ;
 function_modifiers = [ 'pure' ] , [ meta_modifier ] , [ 'async' ]
                    , [ 'cofix' ] , [ 'unsafe' ] | epsilon ;
 
+coinductive_def = ( 'coinductive' | 'codata' ) ,
+                  ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
+
 copattern_body  = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , '}' ;
 copattern_arm   = '.' , identifier , '=>' , expression ;
 ```
@@ -107,9 +110,10 @@ zarówno dla definicji produktywnych, jak i nieproduktywnych, zanim uruchomi si�
 sprawdzanie produktywności.
 :::
 
-## Protokoły koindukcyjne {#coinductive-protocols}
+## Protokoły i typy koindukcyjne {#coinductive-protocols}
 
-Protokół, na który odpowiada funkcja `cofix`, jest zwykłym protokołem:
+Protokół, na który odpowiada funkcja `cofix`, może być zadeklarowany jako
+zwykły protokół:
 
 ```verum
 type Stream<T> is protocol {
@@ -124,8 +128,25 @@ type Conway is protocol {
 };
 ```
 
-Każdy protokół, którego metody zwracają ten sam protokół (lub inny typ
-koindukcyjny), jest dopuszczalny jako typ docelowy dla `cofix`.
+Gramatyka udostępnia również dedykowane definicje typów `coinductive` oraz
+`codata` (`coinductive_def`) do deklarowania typów bezpośrednio przez ich
+obserwacje (jako destruktory metod lub jako pola rekordu):
+
+```verum
+type Stream<A> is coinductive {
+    fn head(&self) -> A;
+    fn tail(&self) -> Stream<A>;
+};
+
+// Zapis w formie rekordu (`codata` jest identyfikatorem kontekstowym):
+type StreamRecord<A> is codata {
+    head: A,
+    tail: StreamRecord<A>,
+};
+```
+
+Każdy protokół lub typ koindukcyjny, którego obserwacje zwracają ten sam
+typ (lub inny typ koindukcyjny), jest dopuszczalny jako typ docelowy dla `cofix`.
 
 ## Przykład praktyczny: liczby Hamminga {#worked-example-hamming-numbers}
 
@@ -176,8 +197,13 @@ cofix fn zip<A, B>(a: Stream<A>, b: Stream<B>) -> Stream<(A, B)> {
 }
 
 fn take<T>(s: Stream<T>, n: Int) -> List<T> {
-    if n == 0 { List.new() }
-    else      { List.prepend(s.head(), take(s.tail(), n - 1)) }
+    if n <= 0 {
+        List.new()
+    } else {
+        let mut rest = take(s.tail(), n - 1);
+        rest.insert(0, s.head());
+        rest
+    }
 }
 ```
 
@@ -205,7 +231,7 @@ poznać równości ścieżek i taktykę `cubical`.
 
 ```verum
 async cofix fn readings() -> AsyncStream<Reading>
-    using [SensorBus]
+    using [bus: SensorBus]
 {
     .head => bus.read().await,
     .tail => readings(),

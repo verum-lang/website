@@ -4,7 +4,7 @@ title: Karşılaştırmalar
 description: "Verum'un Rust, OCaml, Swift, Idris, Dafny ve F* karşısındaki konumu."
 locale: "tr"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "8db70bf71c9a68d7"
+canonicalSha256: "7b94c885ccd33bf0"
 slug: "/tr/docs/foundations/comparisons"
 ---
 
@@ -24,13 +24,13 @@ söyler.
 | SMT güdümlü                          | evet (yönlendirmeli)| kani ile     | hayır             | hayır             | LH (harici)  | hayır        | evet         | evet        |
 | Sahiplik / ödünç alma                | üç katman + CBGR   | borrow-ck     | ARC               | hayır             | hayır        | doğrusal opt.| GC           | F\*→C       |
 | İmzalarda yaşam süreleri             | hayır              | evet          | hayır             | hayır             | hayır        | hayır        | hayır        | hayır       |
-| İmzada görünür etkiler               | bağlamlar + throws | hayır\*       | throws            | etkiler (OCaml 5) | IO / etki türleri | etkiler | belirtimler  | etkiler     |
+| İmzada yan etkiler / bağımlılıklar    | bağlamlar (`using`) + `throws` + çıkarılan hesaplama özellikleri (cebirsel etkiler yok) | hayır\* | throws | etkiler (OCaml 5) | IO / etki türleri | etkiler | belirtimler | etkiler |
 | Birinci sınıf async                  | evet               | evet          | evet              | evet (OCaml 5)    | IO           | hayır        | hayır        | hayır       |
 | Yapısal eşzamanlılık (nursery)       | yerleşik           | tokio paketi  | task groups       | lwt / eio         | stm          | hayır        | hayır        | hayır       |
 | Yetki tabanlı daraltma               | yerleşik           | hayır         | hayır             | hayır             | hayır        | hayır        | hayır        | hayır       |
 | Anlamsal dürüst stdlib adları        | evet               | `Vec` vb.     | `Array` vb.       | `list` / `array`  | `[]`         | `List`       | `seq` vb.    | `list`      |
-| Ayrılmış anahtar sözcükler           | 3                  | 52            | 70+               | 42                | ~50          | ~40          | ~50          | ~40         |
-| Etiketli sabitler (`sql#`, `rx#`)    | 40+ yerleşik       | hayır         | hayır             | hayır             | TH           | hayır        | hayır        | hayır       |
+| Ayrılmış anahtar sözcükler           | 3 çekirdek (bağlama konumunda 54 bağlanamaz)‡ | 52 | 70+ | 42 | ~50 | ~40 | ~50 | ~40 |
+| Etiketli sabitler (`sql#`, `rx#`)    | 40+ yerleşik§      | hayır         | hayır             | hayır             | TH           | hayır        | hayır        | hayır       |
 | Güvenlik için sıfır maliyet varsayılanı | katman-1 otomatik | debug_assert | ARC elision       | —                 | —            | doğrusal opt.| —            | —           |
 | LLVM üzerinden yerel ikili dosya     | evet               | evet          | evet              | evet (flambda)    | GHC→LLVM     | LLVM arka ucu| —            | çıkarım→C   |
 | Kanıt sertifikaları                  | evet (cert strat)  | hayır         | hayır             | hayır             | LH (harici)  | evet         | hayır        | evet        |
@@ -45,6 +45,15 @@ eder. Asgari `.vproof` kalkülüsü Π/Σ ve bunun özdeşlik türü parçasın�
 destekler; keyfî kübik türetmeleri denetlemez. Kaynak ayrıntılandırma,
 kanıt dışa aktarımı ve yürütme kapsamı ayrı ayrı değerlendirilmelidir.
 Bkz. [çekirdek sınırı başvurusu](../architecture/trusted-kernel.md).
+
+‡ Yalnızca 3 anahtar sözcük (`let`, `fn`, `is`) her yerde çekirdek olarak
+ayrılmıştır, ancak ayrıştırıcı değişken bağlama konumlarında 54 anahtar
+sözcük belirtecini reddeder. Bkz.
+[Anahtar sözcükler başvurusu](/tr/docs/reference/keywords).
+
+§ Derleyici 48 hedef türe eşlenen 71 etiket yazımını sözcükler ve
+bunların 16'sının şu anda `core/` içinde bildirimi vardır; bkz.
+[Verum vs Rust](#verum-vs-rust) altındaki uyarı.
 
 ---
 
@@ -61,7 +70,7 @@ eşdeğerler `typed-builder`, çalışma zamanı `assert!` makroları veya
 [`kani`](https://model-checking.github.io/kani/) ve
 [`creusot`](https://github.com/creusot-rs/creusot) gibi harici araçlardır.
 
-**Bağımlı türler.** `type Vec is n: Int, data: [Int; n];`, "`n`
+**Bağımlı türler.** `type SizedVec is n: Int, data: [Int; n];`, "`n`
 uzunluğu, tam olarak `n` adet `Int` içeren yük" anlamına gelir —
 derleyici indeks erişimlerinin güvenli olduğunu kanıtlayabilir. Rust,
 önemli kısıtlamalara sahip `const generics` sunar (bağımlı dönüş
@@ -75,7 +84,7 @@ arkasındaki çözücü bağdaştırıcılarına dağıtır.) Rust'ta SMT tabanl
 doğrulama, kaynak kodu yeniden ayrıştıran harici araçlarda yaşar.
 
 **Üç katmanlı referanslar.** Verum'da `&T` (yönetilen, CBGR denetimli,
-**ölçülen 1.2–1.7 ns**), `&checked T` (derleyici tarafından kanıtlanmış,
+`< 15 ns` tasarım bütçesi), `&checked T` (derleyici tarafından kanıtlanmış,
 0 ns), `&unsafe T` (programcı tarafından kanıtlanmış, 0 ns) bulunur.
 Rust'ta `&T` (ödünç alma denetimli, 0 ns) ve `unsafe` (programcı
 tarafından kanıtlanmış) vardır. Rust'ın tek katmanı kaynak düzeyinde
@@ -115,14 +124,14 @@ doğrulamadır.
 
 :::warning{title="Çoğu henüz kullanılabilir bir değer üretmemektedir"}
 
-derleyici 48 farklı türe eşlenen 71 etiket yazımını tanır ve **bu
+Derleyici 48 farklı türe eşlenen 71 etiket yazımını tanır ve **bu
 türlerden 16'sı `core/` içinde mevcuttur — 32'si mevcut değildir**.
 `d#"2026-04-17"` ifadesi `DateTime` olarak türlendirilir, ancak
 `core/time/` bunu bildirmez, dolayısıyla üzerinde hiçbir şey
 çağrılamaz; `sql#"..."` ifadesi `SqlQuery` olarak türlendirilir, o da
 aynı şekilde eksiktir. Mevcut olan on altı tür için bile sabit değer
 çalışma zamanında düz bir dize saklar, bu nedenle bir yöntem çağrısı
-bir `Text` üzerinde dağıtılır — bunun ölçülen sonuçları
+bir `Text` üzerinde dağıtılır — bunun belgelenen sonuçları
 [cookbook/regex](/tr/docs/cookbook/regex) sayfasında görülebilir.
 
 Bu paragrafta adlandırılan beş biçimden üçü bu gruptadır. Bunlardan
@@ -171,7 +180,10 @@ protokoller.
 - **SMT doğrulaması.** Swift'te yoktur.
 - **Anlamsal dürüst stdlib.** Swift'in `Array`, `String`, `Dictionary`
   adları işlemsel dürüstlüğe daha yakındır.
-- **3 ayrılmış anahtar sözcük.** Swift'te 70+; Verum'da 3.
+- **3 çekirdek ayrılmış anahtar sözcük.** Swift'te 70+; Verum 3 çekirdek
+  anahtar sözcük (`let`, `fn`, `is`) ayırırken, değişken bağlama
+  konumunda 54 anahtar sözcük belirteci bağlanamaz (bkz.
+  [Anahtar sözcükler başvurusu](/tr/docs/reference/keywords)).
 
 ### Swift ne zaman doğru tercihtir {#when-swift-is-the-right-call}
 
@@ -192,7 +204,7 @@ varyantlar, tür çıkarımı, hızlı derleme, işlevsel-öncelikli ifade güc�
 - **İyileştirme türleri.** OCaml'da yoktur.
 - **Bağımlı türler.** OCaml'da GADT'ler vardır ancak Σ/Π/yol türleri
   yoktur.
-- **Etkiler.** OCaml 5, sürdürülebilir işleyicilere (resumable
+- **Cebirsel etkilere karşı bağlamlar.** OCaml 5, sürdürülebilir işleyicilere (resumable
   handlers) ve lif tabanlı yığın değiştirmeye sahip cebirsel etkilere
   sahiptir. Verum ise **yetki tabanlı bağlamlara** (`using [...]`) ve
   açık `throws` bildirimlerine sahiptir — bilinçli olarak daha hafif
@@ -411,7 +423,9 @@ Bu Dafny mekanizmaları kendi
   Verum'da CBGR + üç katman vardır.
 - **Async.** Zig 0.11 sürümünde async özelliğini kaldırdı; Verum'un
   async modeli yapısal eşzamanlılık önceliklidir.
-- **Ayrılmış anahtar sözcükler.** Verum 3, Zig ~40.
+- **Ayrılmış anahtar sözcükler.** Verum 3 çekirdek anahtar sözcük ayırır
+  (bağlama konumunda 54 bağlanamaz; bkz.
+  [Anahtar sözcükler başvurusu](/tr/docs/reference/keywords)); Zig ~40.
 
 ### Zig ne zaman doğru tercihtir {#when-zig-is-the-right-call}
 
@@ -466,8 +480,8 @@ buna göre yapın.
 
 ## Ayrıca bkz. {#see-also}
 
-- **[Tasarım İlkeleri](/tr/docs/foundations/principles)** — Verum'un
-  kendine dayattığı altı kısıtlama.
+- **[Mühendislik İlkeleri](/tr/docs/foundations/principles)** — Verum'un
+  zorunlu kıldığı on mühendislik ilkesi.
 - **[Anlamsal Dürüstlük](/tr/docs/foundations/semantic-honesty)** —
   standart kütüphaneyi şekillendiren adlandırma felsefesi.
 - **[Kademeli Doğrulama](/tr/docs/foundations/gradual-verification)** —

@@ -4,7 +4,7 @@ title: 검증 파이프라인
 description: "SMT 검증 서브시스템 — VCGen, 라우팅, 포트폴리오, 증명 추출 및 리플레이 경계, 캐싱, 신뢰 커널 검사 API."
 locale: "ko"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "35c91fec62bf29fd"
+canonicalSha256: "4d1275285d1ade5a"
 slug: "/ko/docs/architecture/verification-pipeline"
 ---
 
@@ -45,11 +45,11 @@ slug: "/ko/docs/architecture/verification-pipeline"
 | **5.4** | 실행기 | 동기식 / 포트폴리오 / 교차 검증, 의무별 타임아웃 |
 | **5.5** | 증명 추출 및 리플레이 경계 | 진단용 솔버 로그 추출; 커널은 불투명한 SMT 트레이스를 거부함(`UnsupportedSmtCertificate`) |
 | **5.6** | 캐싱 | SMT-LIB 지문 → 결과, `target/smt-cache/` |
-| **5.7** | 경계 검사 제거 및 CBGR 힌트 | 증명으로 안전성이 입증된 배열 접근 및 참조 티어 정보를 Phase 6에 전달 |
+| **5.7** | 경계 검사 제거 및 CBGR 힌트 | 증명으로 안전성이 입증된 배열 접근 및 참조 티어 정보를 Phase 5 VBC 코드 생성과 Phase 6 단형화(monomorphization)에 전달 |
 
 ```mermaid
 flowchart TD
-    IN[["검증된 HIR<br/>(Phase 4에서 전달)"]]
+    IN[["TypedAST<br/>(Phase 4에서 전달)"]]
     S1["5.1 · 의무 수집<br/><i>정제 타입, ensures/requires,<br/>루프 불변식, CBGR 힌트</i>"]
     S2["5.2 · SMT 인코딩<br/><i>expr_to_smtlib + 반영된 정의</i>"]
     S3["5.3 · 기능 라우터<br/><i>이론 분류 →<br/>어댑터 / 포트폴리오</i>"]
@@ -57,14 +57,14 @@ flowchart TD
     S5["5.5 · 증명 추출 및 리플레이 경계<br/><i>솔버 로그 추출 · 명시적 커널 경계</i>"]
     S6["5.6 · 캐싱<br/><i>SMT-LIB 지문 → 결과</i>"]
     S7["5.7 · 경계 검사 제거 및 CBGR 힌트<br/><i>안전한 배열 접근 · 참조 티어</i>"]
-    OUT[["어노테이션된 HIR + 검증 증거"]]
+    OUT[["어노테이션된 TypedAST + 검증 증거"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
 
 ## 5.1 — 의무 수집 {#5-1-obligation-collection}
 
-타입이 부여된 HIR을 순회하며 성립해야 하는 논리적 주장마다 하나의
+`TypedAST`(및 하강된 경우 검증 트랙 MIR)를 순회하며 성립해야 하는 논리적 주장마다 하나의
 `VerificationObligation`을 생성합니다.
 
 각 `VerificationObligation`은 식별자, 종류, 문맥을 구성하는 스코프 내

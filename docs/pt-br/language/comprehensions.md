@@ -4,7 +4,7 @@ title: Compreensões
 description: "Compreensões de listas, streams, mapas, conjuntos e geradores com sintaxe de cláusulas unificada."
 locale: "pt-br"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/pt-br/docs/language/comprehensions"
 ---
 
@@ -155,9 +155,10 @@ fn main() {
 A forma mais preguiçosa entre os contêineres — sem materialização, sem infraestrutura
 de stream, apenas o protocolo de iterador. Uma expressão `gen{…}` é avaliada para
 um `Generator<T>`; uma função pode retorná-lo sob esse nome concreto ou
-ocultá-lo atrás de um existencial `some I: Iterator<Item = T>` —
-Verum não possui açúcar sintático `impl Trait` em posição de retorno; `some` é a
-palavra-chave real (consulte
+ocultá-lo atrás da sintaxe canônica de tipo de retorno existencial
+`some I: Iterator<Item = T>` (a gramática também aceita `implement Protocol`
+e `impl Protocol` para tipos de protocolo estáticos, enquanto `some` é a
+forma existencial idiomática; consulte
 [Genéricos → Tipos existenciais](/pt-br/docs/language/generics#existential-types)).
 
 ```verum
@@ -179,7 +180,7 @@ Embora `core.async.generator.Generator<T>` implemente `Iterator`, o tipo
 genérico `Generator<T>` inferido para uma expressão `gen{...}` ainda não
 conecta o despacho de métodos de `Iterator` no verificador de tipos: chamar
 `.collect()` ou `.next()` produz `error<E400>`, e conduzi-lo com `for`
-produz `error<E405>`. Para iteradores preguiçosos executáveis hoje, use os
+produz `error<E405>`. Para iteradores preguiçosos executáveis, use os
 construtores em `core.async.generator` (`Generator.from_fn`,
 `generator_from_fn`, `generator_unfold`, `generator_range`,
 `generator_repeat`, `generator_successors`) ou defina uma função geradora (`fn*`).
@@ -257,7 +258,7 @@ let inc    = stream[0..=100];            // [0, 100] preguiçoso
 
 Literais de stream são aceitos pelo parser (`stream_literal_expr`) e
 possuem rebaixamento para VBC, embora a inferência de tipos isolada para literais de stream
-atualmente exija contexto de tipo adicional. Para streams executáveis hoje,
+atualmente exija contexto de tipo adicional. Para streams executáveis,
 use os construtores em `core.async.stream` (`iter`, `stream_once`,
 `stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`,
 `stream_unfold`, `interval`; consulte [`stdlib/async`](/pt-br/docs/stdlib/async)).

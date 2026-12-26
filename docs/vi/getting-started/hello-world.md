@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: "Hello, World"
 description: "Chương trình Verum đầu tiên của bạn — lệnh print kinh điển, một kiểu tinh chỉnh và bộ giải SMT trong thực tế."
 locale: "vi"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "3ac82b1c5109c95a"
+canonicalSha256: "4f2acd12efc3ca86"
 slug: "/vi/docs/getting-started/hello-world"
 ---
 
@@ -70,7 +70,7 @@ Xem [Cấu trúc dự án](/vi/docs/getting-started/project-structure) để bi�
 
 ```verum
 // hello — ứng dụng Verum
-// Hồ sơ: application (mặc định an toàn, không có khối `unsafe`)
+// Hồ sơ: application (mặc định an toàn, không có @unsafe)
 
 mount core.base.{List, Text, Maybe};
 
@@ -103,7 +103,12 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp` biên dịch sang mã byte VBC (mã byte Verum) và thực thi mà không cần liên kết thành tệp thực thi gốc. CLI cũng báo cáo thời gian thực thi, vốn phụ thuộc vào máy và chương trình của bạn.
+`--interp` (viết tắt của `--tier interpret`) biên dịch sang mã byte VBC (mã byte
+Verum) và thực thi ngay lập tức mà không cần liên kết thành tệp thực thi gốc.
+Mặc dù `verum new` liệt kê `verum build` và `verum run` làm các bước tiếp theo,
+việc bắt đầu với `--interp` giúp bỏ qua bước biên dịch LLVM AOT ban đầu khi bạn
+chỉ muốn phản hồi nhanh. CLI cũng báo cáo thời gian thực thi, vốn phụ thuộc vào
+máy và chương trình của bạn.
 
 Khi không chỉ định chế độ tường minh, việc chạy dự án tuân theo `[codegen].tier` trong tệp kê khai; mặc định là `"aot"`. Dùng `verum run --aot` để biên dịch và thực thi tệp nhị phân gốc, hoặc biên dịch trước để chạy sau:
 
@@ -202,7 +207,7 @@ error<E500>: refinement constraint failed: {… > 0}
 error: compilation failed with 1 error
 ```
 
-`verum build` trong hồ sơ `application` sẽ chuyển về kiểm tra khi chạy đối với các kiểu tinh chỉnh mà bộ kiểm tra tĩnh không thể xử lý. Điểm vào riêng biệt `verum verify` chạy đường ống SMT chuyên dụng — được điều tuyến qua `verum_smt.BackendSwitcher`, thành phần chọn một bộ điều hợp hoặc một danh mục bộ giải dựa trên tổ hợp lý thuyết của vị từ. Các kiểu tinh chỉnh được bộ giải chứng minh sẽ bị xóa bỏ khi chạy; những kiểu mà bộ giải không thể giải trừ sẽ rơi về kiểm tra khẳng định khi chạy dưới hồ sơ `application`.
+`verum build` trong hồ sơ `application` sẽ chuyển về kiểm tra khi chạy đối với các kiểu tinh chỉnh mà bộ kiểm tra tĩnh không thể xử lý. Điểm vào riêng biệt `verum verify` chạy đường ống SMT chuyên dụng — được điều tuyến qua `verum_smt::SmtBackendSwitcher`, thành phần chọn một bộ điều hợp hoặc một danh mục bộ giải dựa trên tổ hợp lý thuyết của vị từ. Các kiểu tinh chỉnh được bộ giải chứng minh sẽ bị xóa bỏ khi chạy; những kiểu mà bộ giải không thể giải trừ sẽ rơi về kiểm tra khẳng định khi chạy dưới hồ sơ `application`.
 
 Đối với các kiểu tinh chỉnh trên đầu vào không bị chặn (chẳng hạn chặn trên độ dài của một chuỗi f-string tạo từ tham số `Text` tùy ý), khả năng của SMT phụ thuộc vào việc vị từ đó có nằm trong mảnh quyết định được của bộ giải đã chọn hay không. Xem
 [verification/gradual-verification](/vi/docs/verification/gradual-verification)
@@ -279,4 +284,4 @@ Bạn đã:
 - **[Cấu trúc dự án](/vi/docs/getting-started/project-structure)** —
   `verum.toml`, mô-đun, gói cog, bố cục không gian làm việc.
 - **[Hướng dẫn xây dựng công cụ CLI định kiểu](/vi/docs/tutorials/cli-tool)** — xây dựng một chương trình thực tế nhỏ từ đầu (30 phút).
-- **[Triết lý thiết kế](/vi/docs/foundations/principles)** — sáu nguyên lý thiết kế định hình mọi quyết định của Verum.
+- **[Nguyên lý kỹ thuật](/vi/docs/foundations/principles)** — mười nguyên lý kỹ thuật định hình mọi quyết định của Verum.

@@ -4,7 +4,7 @@ title: Funkcje
 description: "Dokumentacja Verum: Funkcje."
 locale: "pl"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/pl/docs/language/functions"
 ---
 
@@ -188,7 +188,7 @@ obliczeniowe takie jak IO nie są niejawnie dostępnymi deklaracjami kontekstu. 
 Wzorce parametrów, nie tylko nazwy:
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -449,7 +449,9 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Wiele warunków wstępnych łączy się przecinkami w jednym wierszu `requires`.
+Wiele warunków wstępnych można rozdzielić przecinkami w pojedynczej
+klauzuli `requires` albo połączyć koniunkcją poprzez powtórzenie słowa
+kluczowego `requires` w osobnych wierszach.
 
 ### `ensures` — warunki końcowe {#ensures-postconditions}
 
@@ -462,12 +464,12 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Każde słowo kluczowe `ensures` przyjmuje jedno wyrażenie logiczne; wiele klauzul
-łączy się koniunkcją poprzez powtórzenie słowa kluczowego. `result` odnosi się
-do wartości zwracanej. Zobacz
-**[weryfikacja → kontrakty](/pl/docs/verification/contracts)**, aby zapoznać się
-z podsumowaniem dwóch typowych pułapek (brak `where requires`; jedno `ensures` na
-klauzulę).
+Wiele warunków końcowych można zapisać, rozdzielając je przecinkami w
+pojedynczej klauzuli `ensures` albo powtarzając słowo kluczowe `ensures`;
+dla warunków końcowych akceptowany jest również zapis `where ensures <expr>`
+(`where requires` nie parsuje się). `result` odnosi się do wartości
+zwracanej. Pełną gramatykę klauzul opisano w
+**[weryfikacja → kontrakty](/pl/docs/verification/contracts)**.
 
 ### `old(expr)` w warunkach końcowych {#old-expr-in-postconditions}
 
@@ -478,7 +480,7 @@ w kontraktach przyrostowych („delta”):
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -538,8 +540,10 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 
 - `?` propaguje `Result.Err` lub `Maybe.None` poprzez konwersję powrotu obiektu
   wywoływalnego lub jego lokalny handler `try`.
-- `throw E` konstruuje i propaguje błąd; jest poprawne tylko wtedy, gdy
-  zadeklarowano `throws(...)`.
+- `throw E` konstruuje i propaguje błąd. Poza blokiem `try ... recover`
+  użycie `throw` w funkcji bez pasującej klauzuli `throws(...)` emituje
+  ostrzeżenie kompilatora (zadeklaruj `throws(...)` w sygnaturze albo
+  obsłuż błąd w `try ... recover`).
 
 ## Domknięcia {#closures}
 
@@ -710,5 +714,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

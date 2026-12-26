@@ -4,7 +4,7 @@ title: Genéricos
 description: "Parâmetros de tipo, restrições, HKT, tipos existenciais, anotações de kind, polimorfismo de contexto e polimorfismo de universo."
 locale: "pt-br"
 canonicalId: "language/generics"
-canonicalSha256: "77ff4bb03b0e050f"
+canonicalSha256: "7281d6767fd877ba"
 slug: "/pt-br/docs/language/generics"
 ---
 
@@ -111,15 +111,15 @@ As próprias implementações podem ser genéricas sobre restrições:
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -178,20 +178,20 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 ```
 
 Quatro formas de cláusulas podem se empilhar em uma função — duas sob `where`
-(restrições / meta) e duas como palavras-chave isoladas em suas próprias linhas
-de assinatura (cláusulas de contrato):
+(restrições / meta) e duas cláusulas de contrato (palavras-chave isoladas,
+além de `where ensures` para pós-condições):
 
 - `where T: Bound` — restrições genéricas (após a palavra-chave `where`).
 - `where meta <expr>` — predicados em tempo de compilação sobre genéricos.
-- `requires <expr>` — pré-condição em tempo de execução. Isolada, em sua própria
-  linha de assinatura; repita a palavra-chave para múltiplas pré-condições
-  (sem junção por vírgula).
-- `ensures <expr>` — pós-condição em tempo de execução. Isolada; uma palavra-chave por
-  cláusula (sem junção por vírgula).
+- `requires <expr>` — cláusula de pré-condição. Isolada, em sua própria
+  linha de assinatura; múltiplos predicados podem ser separados por vírgula
+  (`requires a, b`) ou escritos repetindo a palavra-chave `requires`.
+- `ensures <expr>` — cláusula de pós-condição. Isolada (`ensures p, q` ou
+  cláusulas `ensures` repetidas), ou escrita com `where ensures <expr>`
+  (itens `ensures` separados por vírgula).
 
-As formas `where requires` / `where ensures` que combinam um prefixo `where`
-com a palavra-chave do contrato **não** são aceitas pelo parser atualmente — use as
-formas isoladas.
+`where requires` **não** é aceito pelo parser — sempre escreva pré-condições
+com a palavra-chave isolada `requires`.
 
 Consulte [language/functions](/pt-br/docs/language/functions#contracts) e
 [verification → contracts](/pt-br/docs/verification/contracts) para a
@@ -372,7 +372,9 @@ não conhece o tipo concreto. Três conceitos relacionados, porém distintos:
 - Uma restrição genérica simples, `<T: P>` (posição de parâmetro) — o chamador
   escolhe o tipo concreto; a função é monomorfizada por tipo,
   exatamente como em [Despacho estático vs. dinâmico](/pt-br/docs/language/protocols#static-vs-dynamic-dispatch).
-  Verum não possui açúcar sintático `impl Trait` em posição de argumento para isso.
+  Parâmetros explícitos `<T: P>` são o estilo idiomático, embora a
+  gramática também aceite tipos de protocolo estáticos escritos como
+  `implement P` (ou o alias contextual `impl P`).
 - `dyn T` — polimorfismo em tempo de execução via vtable; menos eficiente, mas
   coleções heterogêneas funcionam.
 
@@ -389,9 +391,9 @@ Consulte [language/types](/pt-br/docs/language/types#existential-opaque-types).
 Compute tipos a partir de tipos em tempo de compilação:
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 O lado direito é uma expressão de tipo usando os parâmetros; não há

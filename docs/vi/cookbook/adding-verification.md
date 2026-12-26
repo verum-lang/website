@@ -1,9 +1,9 @@
 ---
-title: "Thêm `@verify(formal)` vào một hàm hiện có"
+title: "Thêm @verify(formal) vào một hàm hiện có"
 description: "Đưa một hàm thông thường lên các bậc kiểm chứng cao hơn."
 locale: "vi"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "48523f2f151a94aa"
+canonicalSha256: "af1368222bbaf967"
 slug: "/vi/docs/cookbook/adding-verification"
 ---
 

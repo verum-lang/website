@@ -4,15 +4,15 @@ title: Diagnostica Meta
 description: "Riferimento completo dei codici di errore del sottosistema meta (`M0xx`–`M6xx`), errori delle meta-funzioni in posizione di espressione (`E0410`, `E0441`–`E0446`), avvisi sugli attributi (`W0400`–`W0403`), avvisi sugli stage (`W1000`–`W1002`) e segnalazioni del meta-linter."
 locale: "it"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "534e82bf1741bd90"
+canonicalSha256: "a43a6c0e2b1c6031"
 slug: "/it/docs/language/meta/error-codes"
 ---
 
 # Diagnostica del sottosistema meta {#meta-subsystem-diagnostics}
 
 Il sottosistema di metaprogrammazione emette diagnostica strutturata attraverso la
-pipeline diagnostica standard del compilatore (`verum build`, `verum check`, LSP e
-`--format json`).
+pipeline diagnostica standard del compilatore (`verum build`, `verum check` e
+LSP).
 
 Questa pagina documenta tutti i codici emessi da:
 
@@ -39,7 +39,7 @@ dell'inferenza di tipo:
 | `E0444` | Un argomento della meta-funzione viola il suo `ArgKind` (`TextLiteral`, `Ident`, `Numeric`, `Float`, `Interval`), oppure un marcatore di tipo cubico è usato in posizione di valore. |
 | `E0445` | Errore a tempo di compilazione sollevato dalla chiamata `@error("...")` del programma stesso. |
 | `E0446` | Meta-funzione con arità diversa da zero nominata senza parentesi (non può essere passata come valore; racchiudila in una lambda). |
-| `E0000` / `W0000` | Diagnostica sollevata direttamente dal codice a tempo di compilazione (`@compile_error` / `@compile_warning`). |
+| `E0000` / `W0000` | Diagnostica sollevata all'interno di una `meta fn` tramite i builtin `compile_error` / `compile_warning` (`using [CompileDiag]`); in posizione di espressione, usa `@error("...")` (`E0445`) o `@warning("...")`. |
 
 ## Avvisi su attributi di dichiarazione, derive e stage {#declaration-attribute-derive-and-stage-warnings}
 
@@ -214,9 +214,12 @@ error[M402]: Hygiene violation for 'x': accidental capture of caller binding
    = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-Passando `--format json` a `verum build` o `verum check` vengono emessi oggetti
-diagnostici JSON leggibili dalle macchine, adatti agli strumenti per editor e alle
-pipeline CI.
+`verum build` e `verum check` stampano la diagnostica in formato leggibile su
+stderr (nessuno dei due comandi accetta attualmente il flag `--format json`). La
+diagnostica JSON leggibile dalle macchine è disponibile tramite LSP e sui comandi
+che supportano l'output JSON, come `verum lint --format json`,
+`verum test --format json`, `verum bench --format json`,
+`verum audit --format json` e `verum verify --lsp-mode`.
 
 ## Vedi anche {#see-also}
 

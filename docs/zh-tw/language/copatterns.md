@@ -4,7 +4,7 @@ title: 餘模式與餘歸納
 description: "透過觀察定義的無限資料結構 — `cofix`、餘模式主體與生產性。"
 locale: "zh-tw"
 canonicalId: "language/copatterns"
-canonicalSha256: "a1a42f906734e5e2"
+canonicalSha256: "d0a0de884fc0b22e"
 slug: "/zh-tw/docs/language/copatterns"
 ---
 
@@ -54,6 +54,9 @@ fn_keyword      = 'fn' , [ '*' ] ;
 function_modifiers = [ 'pure' ] , [ meta_modifier ] , [ 'async' ]
                    , [ 'cofix' ] , [ 'unsafe' ] | epsilon ;
 
+coinductive_def = ( 'coinductive' | 'codata' ) ,
+                  ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
+
 copattern_body  = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , '}' ;
 copattern_arm   = '.' , identifier , '=>' , expression ;
 ```
@@ -86,9 +89,9 @@ cofix fn bad() -> Stream<Int> {
 語法剖析器接受帶有餘模式主體的 `cofix` 函式，且編譯器也接線了結構生產性檢查（`check_cofix_productivity`），但針對 `copattern body` 運算式的型別推論尚未完整；在生產性檢查執行之前，無論是有生產性還是無生產性的定義皆會回報 `Type inference for expression kind 'copattern body' requires additional context`。
 :::
 
-## 餘歸納協定 {#coinductive-protocols}
+## 餘歸納協定與型別 {#coinductive-protocols}
 
-`cofix` 函式所對應的協定是一般協定：
+`cofix` 函式所對應的協定可宣告為一般協定：
 
 ```verum
 type Stream<T> is protocol {
@@ -103,7 +106,22 @@ type Conway is protocol {
 };
 ```
 
-只要協定的方法回傳相同協定（或另一個餘歸納型別），即可作為 `cofix` 的目標型別。
+語法亦提供專用的 `coinductive` 與 `codata` 型別定義（`coinductive_def`），可直接依其觀察（以方法解構子或記錄欄位的形式）宣告型別：
+
+```verum
+type Stream<A> is coinductive {
+    fn head(&self) -> A;
+    fn tail(&self) -> Stream<A>;
+};
+
+// 記錄形式拼寫（`codata` 為上下文識別字）：
+type StreamRecord<A> is codata {
+    head: A,
+    tail: StreamRecord<A>,
+};
+```
+
+只要協定或餘歸納型別的觀察回傳相同型別（或另一個餘歸納型別），即可作為 `cofix` 的目標型別。
 
 ## 實戰範例：Hamming 數列 {#worked-example-hamming-numbers}
 
@@ -148,8 +166,13 @@ cofix fn zip<A, B>(a: Stream<A>, b: Stream<B>) -> Stream<(A, B)> {
 }
 
 fn take<T>(s: Stream<T>, n: Int) -> List<T> {
-    if n == 0 { List.new() }
-    else      { List.prepend(s.head(), take(s.tail(), n - 1)) }
+    if n <= 0 {
+        List.new()
+    } else {
+        let mut rest = take(s.tail(), n - 1);
+        rest.insert(0, s.head());
+        rest
+    }
 }
 ```
 
@@ -167,7 +190,7 @@ fn take<T>(s: Stream<T>, n: Int) -> List<T> {
 
 ```verum
 async cofix fn readings() -> AsyncStream<Reading>
-    using [SensorBus]
+    using [bus: SensorBus]
 {
     .head => bus.read().await,
     .tail => readings(),

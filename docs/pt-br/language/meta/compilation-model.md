@@ -4,7 +4,7 @@ title: "Modelo de compilação"
 description: "Como o compilador de Verum agenda a metaprogramação — arquitetura multipassagem, sandbox meta, garantias de determinismo e limites de recursos."
 locale: "pt-br"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/pt-br/docs/language/meta/compilation-model"
 ---
 
@@ -30,12 +30,26 @@ Ao final da Passagem 1, o compilador possui uma visão entre arquivos de todos o
 
 ### Passagem 2 — Expandir macros {#pass-2-expand-macros}
 
-Usando os registros da Passagem 1, a fase de expansão de macros expande construções em tempo de compilação:
+Usando os registros da Passagem 1, `MacroExpansionPhase`
+(`crates/verum_compiler/src/phases/macro_expansion.rs`, conectada em
+`verum_compiler::api::compile_with_config`) expande construções em tempo de compilação:
 
 1. Derivações integradas de código-fonte (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`, além de `Ord` e `Default` em compilações de projeto) geram blocos `implement` comuns.
-2. Literais com tag são analisados e validados por meio de `LiteralRegistry`.
+2. Literais com tag (`LiteralKind::Tagged`) são analisados e validados por meio de `LiteralRegistry`.
 3. `MetaLinter` analisa funções meta em busca de padrões inseguros (`@safe`/`@unsafe`).
 4. Emendas (`splices`) de `quote` são expandidas sob o sistema de higiene, seguidas por uma verificação de higiene pós-emenda para capturar capturas acidentais.
+
+:::note{title="Pipeline padrão da CLI vs `MacroExpansionPhase`"}
+
+O pipeline padrão `CompilationPipeline` da CLI (`verum check`, `verum run`,
+`verum build`) não invoca `LiteralRegistry::parse_literal` em literais com
+tag: `verum_fast_parser` verifica a estrutura básica para `json#` e `sh#`,
+`verum_types` atribui tipos nominais de tag e `verum_vbc` rebaixa `sh#`
+diretamente para `ShellCommand.new(...)`. Consulte
+**[Literais com tag](/pt-br/docs/language/tagged-literals)** e
+**[Manipuladores de literais](./literal-handlers)** para a fronteira exata do pipeline.
+
+:::
 
 ### Passagem 3 — Análise semântica {#pass-3-semantic-analysis}
 

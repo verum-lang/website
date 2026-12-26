@@ -5,7 +5,7 @@ description: "Empat puluh enam cacat arsitektural kanonis yang dideteksi ATS-V d
 slug: "/id/docs/architecture-types/anti-patterns"
 locale: "id"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "bf74eb65d35a8475"
+canonicalSha256: "0df0ac8837192807"
 ---
 
 # Katalog antipola — ringkasan {#anti-pattern-catalog-overview}
@@ -138,7 +138,7 @@ kernel.
 
 **Remediasi.** Ganti bidang saksi boolean telanjang dengan suku pembuktian bertipe
 yang dapat diperiksa kernel, atau klasifikasikan modul tersebut secara eksplisit
-sebagai `MechanisationStatus::SkeletonOnly`.
+sebagai `verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly`.
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
 
@@ -161,7 +161,7 @@ bukti tanpa verifikasi kernel yang terikat pada pernyataan atau pemutaran ulang.
 
 **Remediasi.** Putar ulang suku pembuktian melalui `verum_kernel::verify_full`,
 atau catat dependensi tersebut secara eksplisit sebagai sitasi tak terverifikasi
-alih-alih `Evidence::Computed`.
+alih-alih `verum_kernel::intrinsic_dispatch::Evidence::Computed`.
 
 ### AP-046 — MissingNegativeControl {#ap-046}
 
@@ -206,7 +206,7 @@ Tiga properti bersifat penumpu beban (*load-bearing*):
    kode ini sebagai pengidentifikasi permanen.
 2. **Predikat dipublikasikan.** Setiap pemeriksaan yang dipanggil oleh
    `check_all_anti_patterns` memetakan ke entri terdaftar dalam
-   `AntiPatternCode::full_list()`.
+   `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`.
 3. **Setiap pola memiliki kuar (*probe*) yang dapat dieksekusi.** `verum_kernel::arch_probe`
    memasangkan setiap kode dengan contoh penyangkal yang melanggar (kontrol positif)
    dan garis dasar bersih bawaan (kontrol negatif), sehingga mencegah penghapusan
@@ -228,32 +228,37 @@ Pemilihan tingkat keparahan dikodekan per fungsi `check_*` di
 `verum_kernel::arch_anti_pattern`. Empat pemeriksaan (`AP-001`, `AP-034`, `AP-039`,
 `AP-040`) meningkat dari `Warning` menjadi `Error` ketika `@arch_module(strict: true)`
 diatur. `AP-010` (`CveIncomplete`) juga diklasifikasikan sebagai kewajiban belum
-terpenuhi melalui `AntiPatternCode::is_unmet_obligation()`: kompilasi biasa
-memunculkannya sebagai peringatan dengan kode stabil yang sama agar utang bukti yang
-terutang tidak mengalir ke modul dependen, sementara `verum arch check --strict` dan
-`verum audit` memperlakukannya sebagai galat yang menggagalkan.
+terpenuhi melalui
+`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`:
+kompilasi biasa memunculkannya sebagai peringatan dengan kode stabil yang sama
+agar utang bukti yang terutang tidak mengalir ke modul dependen, sementara
+`verum arch check --strict` dan `verum audit` memperlakukannya sebagai galat yang
+menggagalkan.
 
 
 ## 5. Fase {#5-phases}
 
 Pola terpicu di tiga fase pemeriksaan arsitektural:
 
-- **arch-check** — selama `phase_ats_v` (Fase 6.5 dalam alur kompilasi), cog demi
-  cog. Pemeriksaan kapabilitas/CVE inti, pemeriksaan ontologi, pemeriksaan CVE-AH
+- **arch-check** — selama `phase_ats_v`
+  (`verum_compiler::pipeline::ats_v_phase`, dipanggil setelah setiap modul diurai
+  melalui `on_module_parsed` dan sebelum codegen/eksekusi), cog demi cog.
+  Pemeriksaan kapabilitas/CVE inti, pemeriksaan ontologi, pemeriksaan CVE-AH
   lokal, dan pemeriksaan kejujuran bukti aktif di sini.
 - **post-arch** — menelusuri registri rekan lintas-cog dan graf dependensi transitif
   (`AP-003`, `AP-005`, `AP-009`, `AP-012`, `AP-018`, `AP-019`, `AP-022`, `AP-023`,
   `AP-024`, `AP-033`, `AP-036`).
 - **bundle** — pada waktu audit, ketika `verum audit --bundle` menjalankan masukan
-  modal-temporal tingkat proyek (`AP-027` .. `AP-032` melalui
-  `DiagnosticContext::temporal_samples`, `counterfactual_pairs`,
+  modal-temporal tingkat proyek (`AP-027` .. `AP-032` melalui bidang
+  `verum_kernel::arch_anti_pattern::DiagnosticContext` yakni
+  `temporal_samples`, `counterfactual_pairs`,
   `refactorings_without_adjoint`, `claimed_universal_property`, `declared_evolutions`,
   dan `yoneda_observer_diff`).
 
 ## 6. Jembatan dan saksi eksplisit (tanpa penekanan diam-diam) {#6-suppressions-and-exceptions}
 
 ATS-V tidak memiliki bendera penekanan global dan tidak memiliki pintu darurat
-`#[allow(...)]`; cacat arsitektural tetap teramati dalam keluaran kompilator dan
+`@allow(...)`; cacat arsitektural tetap teramati dalam keluaran kompilator dan
 audit. Ketika suatu persilangan atau pola struktural memang disengaja, penulis
 mendeklarasikan jembatan atau saksi bertipe yang sesuai alih-alih membungkam
 diagnostik:
@@ -287,7 +292,8 @@ Katalog bersifat hanya-tambah (*append-only*):
 ## 8. Gerbang audit {#8-the-audit-gate}
 
 `verum audit --arch-discharges` mengirimkan intrinsik penuntasan-kernel ATS-V,
-mengenumerasi `AntiPatternCode::full_list()`, dan menulis
+mengenumerasi
+`verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`, dan menulis
 `target/audit-reports/arch-discharges.json`:
 
 ```json
@@ -310,7 +316,7 @@ mengenumerasi `AntiPatternCode::full_list()`, dan menulis
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -461,9 +467,10 @@ tersebut terhadap penggerak langsung `check_all_anti_patterns` dengan kedua kont
 
 - contoh penyangkal yang melanggar harus dilaporkan dengan kode pola tersebut, sehingga
   pemeriksaan yang terhapus, tidak tersambung, atau hampa akan gagal (`CheckerSilent`);
-- garis dasar bersih (`Shape::default_for_unannotated()` dengan `DiagnosticContext`
-  kosong) harus tetap senyap, sehingga pemeriksaan yang membabi buta akan gagal
-  (`CheckerIndiscriminate`).
+- garis dasar bersih
+  (`verum_kernel::arch::Shape::default_for_unannotated()` dengan
+  `verum_kernel::arch_anti_pattern::DiagnosticContext` kosong) harus tetap
+  senyap, sehingga pemeriksaan yang membabi buta akan gagal (`CheckerIndiscriminate`).
 
 Dengan demikian ke-46 pola tersebut merupakan kuar diagnostik yang dapat difalsifikasi
 secara terpisah. Putusan membedakan pemeriksaan diagnostik *terkomputasi* dari

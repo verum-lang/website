@@ -5,7 +5,7 @@ description: "Dieci vettori di attacco espliciti contro il sistema di tipi archi
 slug: "/it/docs/architecture-types/red-team"
 locale: "it"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # Modellazione avversaria delle minacce — vettori di attacco chiusi {#adversarial-threat-modelling-closed-attack-vectors}
@@ -37,12 +37,12 @@ module evil.cog;
 
 In `core.architecture.types`, le capability personalizzate usano
 `Capability.CustomCapability(Text)`, rispecchiata lato kernel da
-`Capability::Custom { tag, schema }` con un record `CapabilitySchema`
-(`description`, `transfers_privilege`, `subsumed_by`). A tempo di
-parsing, `@arch_module(...)` converte `Capability.Custom("admin")` (e
-qualsiasi espressione di capability non riconosciuta) in
-`Capability::Custom` con valori predefiniti conservativi dello schema
-(`transfers_privilege: false`).
+`verum_kernel::arch::Capability::Custom { tag, schema }` con un record
+`CapabilitySchema` (`description`, `transfers_privilege`, `subsumed_by`).
+A tempo di parsing, `@arch_module(...)` converte `Capability.Custom("admin")`
+(e qualsiasi espressione di capability non riconosciuta) in
+`verum_kernel::arch::Capability::Custom` con valori predefiniti conservativi
+dello schema (`transfers_privilege: false`).
 
 **Perché funzionerebbe senza chiusura.** Il parser del kernel popola lo
 schema con valori predefiniti conservativi quando il sorgente fornisce un
@@ -377,10 +377,10 @@ varianti CHL integrate (`ZfcTwoInacc`, `Cic`, `Mltt`, `Hott`, `Cubical`,
 `Eff`) — ossia `Foundation.CustomFoundation(...)` — quando
 `declarations.anchoring` è `Maybe.None` (`Severity.Error` quando
 `strict: true`, `Severity.Warning` quando `strict: false`). Si noti che
-`arch_parse::parse_foundation` attualmente analizza solo le sei varianti
-CHL integrate su `@arch_module(...)`; `AP-039` fa rispettare il confine
-ogniqualvolta una Shape `Foundation::Custom` entra nella verifica degli
-anti-pattern del kernel.
+`verum_kernel::arch_parse::parse_foundation` attualmente analizza solo le
+sei varianti CHL integrate su `@arch_module(...)`; `AP-039` fa rispettare
+il confine ogniqualvolta una Shape `verum_kernel::arch::Foundation::Custom`
+entra nella verifica degli anti-pattern del kernel.
 
 ## Come vengono aggiunti nuovi vettori {#how-new-vectors-get-added}
 

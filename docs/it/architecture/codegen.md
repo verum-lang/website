@@ -4,7 +4,7 @@ title: "Generazione del codice"
 description: "Documentazione Verum: generazione del codice."
 locale: "it"
 canonicalId: "architecture/codegen"
-canonicalSha256: "17c6cfa27dc65590"
+canonicalSha256: "044698797fa78a9e"
 slug: "/it/docs/architecture/codegen"
 ---
 
@@ -79,6 +79,7 @@ modulo in fase di abbassamento:
 | `static_initialization.ll` | Coordinamento dell'inizializzazione singola per gli static di modulo | `static_initialization.rs` |
 | `recording_guards.ll` | Guardie di registrazione del gradiente per autodiff | `recording_guards.rs` |
 | `dense_hessian.ll` | Helper autodiff per Hessiana densa | `dense_hessian.rs` |
+| `reverse_tape.ll` | Registrazione su nastro e replay VJP per autodiff scalare in modalità inversa | `dense_hessian.rs` |
 
 Vedere **[Contratti degli intrinseci e ABI](/it/docs/architecture/intrinsic-and-abi-contracts)**
 per l'autorità completa di dispatch degli intrinseci, le regole sul
@@ -195,8 +196,9 @@ primitivi.
 
 `asm.rs` abbassa l'espressione `@asm(...)` di Verum direttamente ad
 assembly inline LLVM per kernel e driver, con operandi a vincolo tipizzato
-(`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) e opzioni (`nostack`,
-`nomem`, `preserves_flags`, `noreturn`, `att_syntax`, `raw`):
+(`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) e opzioni (`pure`, `volatile`,
+`nostack`, `nomem`, `readonly`, `preserves_flags`, `noreturn`, `may_unwind`,
+`intel` / `att_syntax`, `raw`):
 
 ```verum
 let result: Int = unsafe {
@@ -262,8 +264,11 @@ di scendere a `linalg`.
 
 Tutte le operazioni tensoriali passano attraverso l'opcode primario
 `TensorExtended` (`0xFC`), smistando su un secondo byte `TensorSubOpcode`
-(oppure sul sub-opcode di overflow `TensorExtSubOpcode`) definito in
-`crates/verum_vbc/src/instruction.rs`:
+definito in `crates/verum_vbc/src/instruction.rs`. Le operazioni di
+overflow in `TensorExtSubOpcode` utilizzano il byte di escape riservato
+`TENSOR_EXT_ESCAPE_SUB_OP = 0xFF` in un involucro prefissato da lunghezza
+(`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`, mostrato
+sotto tramite il prefisso di opcode `0xFC 0xFF <ext_sub_op>`):
 
 | Sub-opcode VBC (`TensorExtended`, `0xFC`) | Codifica | Op `verum.tensor` / MLIR | Abbassamento target |
 |-------------------------------------------|----------|--------------------------|---------------------|
@@ -273,11 +278,11 @@ Tutte le operazioni tensoriali passano attraverso l'opcode primario
 | `TensorSubOpcode::Einsum` | `0xFC 0xF7` | `linalg.generic` | contrazione specifica del target |
 | `TensorSubOpcode::Softmax` | `0xFC 0xFD` | `scf.for` + `arith` | softmax online |
 | `TensorSubOpcode::LayerNorm` | `0xFC 0xFE` | personalizzato | kernel fuso |
-| `TensorSubOpcode::BatchNorm` | `0xFC 0xFF` | personalizzato | kernel fuso |
-| `TensorExtSubOpcode::RmsNorm` | `0xFC 0x00` | personalizzato | kernel fuso |
-| `TensorExtSubOpcode::FlashAttention` | `0xFC 0x01` | `verum.tensor.flash_attention` | intrinseco del vendor |
+| `TensorSubOpcode::BatchNorm` | `0xFC 0xB9` | personalizzato | kernel fuso |
+| `TensorExtSubOpcode::RmsNorm` | `0xFC 0xFF 0x00` | personalizzato | kernel fuso |
+| `TensorExtSubOpcode::FlashAttention` | `0xFC 0xFF 0x01` | `verum.tensor.flash_attention` | intrinseco del vendor |
 
-La flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0x01`)
+La flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`)
 rimane una singola operazione `verum.tensor.flash_attention` fino al
 target — l'abbassamento emette direttamente gli intrinseci del vendor
 invece di ricostruire il pattern da `linalg`.

@@ -4,7 +4,7 @@ title: Bağlam Sistemi
 description: "Verum belgeleri: Bağlam Sistemi."
 locale: "tr"
 canonicalId: "language/context-system"
-canonicalSha256: "68a7821bd4325b8f"
+canonicalSha256: "c5aa409ab416952c"
 slug: "/tr/docs/language/context-system"
 ---
 
@@ -324,14 +324,17 @@ fn maybe_log(msg: &Text)
            Metrics if cfg.metrics_enabled]
 {
     Logger.info(msg);
-    if cfg.analytics_enabled { Analytics.track(msg); }
-    if cfg.metrics_enabled   { Metrics.increment("msgs"); }
+    @cfg(feature = "analytics_enabled") { Analytics.track(msg); }
+    @cfg(feature = "metrics_enabled")   { Metrics.increment("msgs"); }
 }
 ```
 
-`cfg.flag`, `Verum.toml` özelliklerinden gelen bir derleme zamanı
-mantıksal değeridir. `--features analytics` ile derlemek koşullu
-yeteneği etkinleştirir; o olmadan bağlam ne gereklidir ne de üretilir.
+`using [...]` içinde `cfg.<flag>`, `Verum.toml` `[features]` tarafından
+desteklenen derleme zamanı bir koşuldur; işlev gövdeleri içinde
+`@cfg(feature = "...")` kullanın (bkz.
+[Öznitelikler → Koşullu derleme](/tr/docs/language/attributes#conditional-compilation-cfg)).
+`--features analytics_enabled` ile derlemek koşullu yeteneği etkinleştirir;
+o olmadan bağlam ne gereklidir ne de üretilir.
 
 Koşul şunlar da olabilir:
 
@@ -547,7 +550,7 @@ uygulama tarafından sağlanır — `core` ise `PgConfig`, `PgAdapter`,
 üzerinden) sağlar.
 
 ```verum
-fn main() {
+async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
             Clock    = SystemClock.new(),
@@ -557,15 +560,16 @@ fn main() {
         let mut server = HttpServer.bind(&":8080").await?;
         server.serve(|req| handle(req)).await?;
     }
+    Result.Ok(())
 }
 
-async fn handle(req: Request) -> Response
+async fn handle(req: Request) -> Result<Response, AppError>
     using [Database, Logger, Clock, Metrics]
 {
     let now = Clock.now();
     Logger.info(&f"req {req.path} at {now}");
     Metrics.increment("requests.total");
-    ok_response(&Database.find_user(req.auth)?)
+    Result.Ok(ok_response(&Database.find_user(req.auth)?))
 }
 ```
 
@@ -606,7 +610,7 @@ async fn test_handler() {
             Clock    = FakeClock.at(epoch()),
             Metrics  = NullMetrics.new() {
         let req = Request.get("/users/42");
-        let resp = handle(req).await;
+        let resp = handle(req).await.unwrap();
         assert_eq(resp.status.code(), 200);
     }
 }
@@ -628,8 +632,9 @@ type NullMetrics is {};
 ```
 :::
 
-Taklit çerçevesi yok. DI kapsayıcısı yok. Bağlamlar yalnızca türlerdir;
-`provide` yalnızca atamadır; gerisini derleyici halleder.
+Taklit çerçevesi yok. DI kapsayıcısı yok. Bağlamlar bildirilen yetenek
+arayüzleridir (sıradan değer türleri değil); `provide` sözcüksel bir kapsam
+için somut bir gerçeklenimi bağlar ve gerisini derleyici doğrular.
 
 Tam kurulum [HTTP servisi öğreticisi](/tr/docs/tutorials/http-service)
 içindedir.

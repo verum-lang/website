@@ -4,7 +4,7 @@ title: Tür Özellikleri
 description: "T.size, T.alignment, T.name ve benzerleri aracılığıyla derleme zamanı tür üstverisi."
 locale: "tr"
 canonicalId: "language/type-properties"
-canonicalSha256: "092052cd335f30e2"
+canonicalSha256: "c319564898e16670"
 slug: "/tr/docs/language/type-properties"
 ---
 
@@ -18,7 +18,7 @@ kümesi taşır:
 ```verum
 let s = Int.size;          // 8
 let a = Float.alignment;   // 8
-let m = u32.max;           // 4294967295
+let m = UInt32.max;        // 4294967295
 let n = Int.name;          // "Int"
 ```
 
@@ -68,9 +68,9 @@ ilkel türlerin yanı sıra kullanıcı tanımlı türlerde de çalışır.
 ```verum
 // İlkeller
 Int.size                       // 8
-i32.size                       // 4
-i32.bits                       // 32
-i32.max                        // 2147483647
+Int32.size                     // 4
+Int32.bits                     // 32
+Int32.max                      // 2147483647
 Float.alignment                // 8
 Bool.size                      // 1
 Char.size                      // 4 (Unicode skaler değeri)
@@ -250,7 +250,7 @@ Tür özellikleri iyileştirme yüklemlerinde ve dizi sınırlarında yer alır:
 
 ```verum
 type ChunkBuffer is [Byte; 4096]
-    where ensures self.len() % Int.size == 0;
+    where self.len() % Int.size == 0;
 
 fn pack(x: Int) -> [Byte; Int.size] { ... }
 
@@ -266,8 +266,14 @@ sayısal değişmezler olarak ele alır.
 ### Arena boyutlandırma {#arena-sizing}
 
 ```verum
-fn arena_for<T>(n: Int) -> Arena<T> {
-    Arena.with_capacity(n * T.stride, T.alignment)
+mount core.mem.arena.GenerationalArena;
+
+fn arena_for<T>(n: Int) -> GenerationalArena {
+    GenerationalArena.new(n * T.stride)
+}
+
+fn alloc_slot<T>(arena: &mut GenerationalArena) -> Int {
+    arena.alloc_aligned(T.size, T.alignment)
 }
 ```
 
@@ -288,7 +294,7 @@ fn main() {
 ### Derleme zamanı doğrulaması {#compile-time-assertion}
 
 ```verum
-const _: () = if Int.size != 8 { @error("Expected 8-byte Int") };
+const _CHECK_INT_SIZE: () = if Int.size != 8 { @error("Expected 8-byte Int") };
 ```
 
 ## Ayrıca bkz. {#see-also}

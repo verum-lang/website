@@ -4,7 +4,7 @@ title: 메타 함수
 description: "`@` 접두사 컴파일 타임 함수 및 표현식 위치 컴파일러 기본 연산의 전체 레지스트리."
 locale: "ko"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "56ea6db9093a4dc1"
+canonicalSha256: "6b0aa8b669945964"
 slug: "/ko/docs/reference/meta-functions"
 ---
 
@@ -103,7 +103,7 @@ type Buffer is [Byte; @const(64 * 4)];
 
 ### 빈 면 위의 `Glue` {#empty-face-glue}
 
-`@builtin_glue_empty(@builtin_i0, family, evidence, base)`는 `Glue<A>(@builtin_i0, family, evidence)` 타입의 값을 생성합니다. 기본 끝점을 직접 전달하십시오. `i0`라는 이름의 변수로는 해당 면이 비어 있음을 확립할 수 없습니다. 컴파일러는 `family: pure fn(I) -> Type`, `evidence: fn(i: I) -> Equiv<family(i), A>`, 그리고 `base: A`를 검사합니다. 이 면 위에는 벽(wall)이 없으므로 동치 사상(equivalence map)은 실행되지 않습니다.
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)`는 `Glue<A>(@builtin_i0, family, evidence)` 타입의 값을 생성합니다. 기본 끝점을 직접 전달하십시오. `i0`라는 이름의 변수로는 해당 면이 비어 있음을 확립할 수 없습니다. 컴파일러는 `family: pure fn(Interval) -> Type`, `evidence: fn(i: Interval) -> Equiv<family(i), A>`(여기서 `core.math.hott.I`는 `Interval`의 표준 라이브러리 별칭), 그리고 `base: A`를 검사합니다. 이 면 위에는 벽(wall)이 없으므로 동치 사상(equivalence map)은 실행되지 않습니다.
 
 반복된 투영(projection)은 동일한 base를 반환할 수 있습니다. 소유권을 보존하기 위해 `@builtin_glue_empty`는 아핀(affine) base나 배타적 대여(exclusive borrow)를 `E405`로 거부합니다.
 
@@ -382,7 +382,7 @@ let name = @type_name(Int);
 - **`@size_of(T)` / `@align_of(T)` / `@type_id(T)`** — 타입 속성 `T.size`, `T.alignment`, `T.id`로 대체되었습니다.
 
 ```verum
-// meta fn 내부에서 의도된 리플렉션 형태 (현재는 TypeInfo 메서드를 사용하십시오):
+// meta fn 내부에서 의도된 리플렉션 형태 (TypeInfo 메서드 사용):
 meta fn describe<T>() using [TypeInfo] {
     for field in TypeInfo.fields_of<T>() {
         print(f"  {field.name}: {field.type_name}");
@@ -421,7 +421,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ### 버전 스탬핑 내장 함수 (`ProjectInfo`) {#version-stamping-builtins-projectinfo}
 
-파이프라인은 재현 가능한 빌드를 위해 결정적 폴백(deterministic fallback)과 함께 프로젝트 메타데이터(`Verum.toml` 버전, git 리비전, 빌드 타임스탬프)를 채웁니다(`--no-version-stamp`는 git 리비전에 `""`, 빌드 시간에 `0`을 반환합니다):
+파이프라인은 프로젝트 메타데이터(`Verum.toml` 버전, git 리비전, 빌드 타임스탬프)를 메타 컨텍스트에 채웁니다. git 리비전이나 시스템 시계 캡처를 사용할 수 없거나(또는 메타 컨텍스트에 채워지지 않은 경우), `project_git_revision()`은 `""`로, `project_build_time_ms()`는 `0`으로 폴백됩니다:
 
 | 내장 함수 | 시그니처 | 폴백 | `@`-표현식 상태 |
 |---------|-----------|----------|-----------------|
@@ -431,7 +431,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## 전체 레지스트리 요약 {#complete-registry-summary-all-66-rows-builtin}
 
-아래의 모든 항목은 `crates/verum_ast/src/meta_fn.rs::REGISTRY`와 글자 그대로 일치합니다. **미구현**으로 표시된 행은 호출 시 `E0442`로 거부됩니다.
+아래에 등록된 모든 68개 항목은 `crates/verum_ast/src/meta_fn.rs::REGISTRY`(및 열린 `@builtin_*` 네임스페이스)와 글자 그대로 일치합니다. **미구현**으로 표시된 행은 호출 시 `E0442`로 거부됩니다.
 
 | 메타 함수 | 항수 | 인자 종류 | 문법 목록 | 반환 | 상태 |
 |---------------|-------|-----------|--------------|---------|--------|

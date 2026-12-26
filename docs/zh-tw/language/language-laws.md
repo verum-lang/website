@@ -4,7 +4,7 @@ title: 語言律則
 description: "讓整類缺陷無法表達的良構規則 — 建構子可視範圍界線與布林相等性清晰度。"
 locale: "zh-tw"
 canonicalId: "language/language-laws"
-canonicalSha256: "6eb710511af9503b"
+canonicalSha256: "fa62a6d6a1f1e00c"
 slug: "/zh-tw/docs/language/language-laws"
 ---
 
@@ -141,22 +141,14 @@ set{ pair.1
 
 ### 設計原因 {#why-2}
 
-匹配失敗的模式不會繫結任何東西，而且沒有任何提示。這個問題最先是在函式參數上被發現的：宣告為傳回 `Int` 的 `fn handle(Event.Keypress(code): Event)` 在被傳入 `Event.Click(999)` 呼叫時，竟傳回了一個原始變體控制代碼（variant handle）——沒有 panic，也不是 payload，而是錯誤型別的錯誤值。推導式的情況更糟，因為它的降階是一次無條件的繫結且沒有任何匹配檢查：該繫結會持有一個未經檢查的 payload 槽位，第一次讀取其欄位就會解參考空指標（dereference null）。
+匹配失敗的模式不會繫結任何東西，而且沒有任何提示。在函式參數位置上，像 `fn handle(Event.Keypress(code): Event)` 這樣未經檢查的比對在傳入 `Event.Click(999)` 呼叫時，會將原始變體控制代碼直接暴露為 `Int`，而非有效的 payload。在推導式中，可反駁的 `let` 子句會降階為無條件繫結且沒有任何匹配檢查，讓該繫結持有一個未經檢查的 payload 槽位，第一次讀取其欄位就會解參考無效位址。
 
-與律則 1 和律則 2 不同，這條律則沒有分階段推行——E429 在上述三個位置一律直接報錯，沒有警告模式，因為在任何解讀下該程式都不可能正常運作。
+與律則 1 和律則 2 不同，這條律則沒有分階段推行——`E429` 在上述三個位置一律直接報錯，沒有警告模式，因為在任何解讀下該程式都不可能正常運作。
 
 :::caution{title="變體部分的檢查尚未強制執行"}
-不帶 `else` 的 `let Maybe.Some(x) = v;` 目前仍會被接受，且仍會繫結未經檢查的 payload。要判斷某個變體是否可反駁需要已解析的型別資訊——在單一變體的 newtype 上寫 `let UserId(n) = id;` 永遠能匹配且必須保持合法——然而目前觸發 E429 的檢查只讀取了模式的語法結構。原始碼樹中完全沒有任何不帶 `else` 的限定寫法 `let Type.Variant(…)`，而既有五處解構變體的地方都已經使用了 `let … else`。這項普查只需要一行指令，而它印出的數字正是關鍵所在：
-
-```bash
-grep -rnE '^\s*let\s+[A-Z][A-Za-z0-9_]*\.[A-Z][A-Za-z0-9_]*\(' \
-     --include='*.vr' core vcs core-tests tests \
-  | tee /dev/stderr | grep -vc else
-```
-
-標準錯誤輸出會印出五行，而輸出結果為 `0` —— 沒有任何一處缺少 `else`。只要型別擁有多於一個變體，請務必使用 `let … else` 寫法。
+不帶 `else` 的 `let Maybe.Some(x) = v;` 目前仍會被接受，且會繫結未經檢查的 payload。要判斷某個變體是否可反駁需要已解析的型別資訊——在單一變體的 newtype 上寫 `let UserId(n) = id;` 永遠能匹配且必須保持合法——然而目前觸發 `E429` 的語法檢查只會檢視模式本身的語法結構。只要受檢型別擁有多於一個變體，請務必撰寫 `let Type.Variant(...) = v else { ... };`。
 :::
 
 ## 與驗證的互動 {#interaction-with-verification}
 
-律則 1 與律則 2 最初是為了證明介面而存在的。虛假通過的 `ensures` 比失敗的更危險；繫結到錯誤所有者的建構子會產生針對錯誤型別的證明義務（obligation）。在 `@verify(thorough)` 與決定性（deterministic）設定檔下，這些律則的 strict 模式是隱含啟用的。律則 3 則不需要分階段——未曾發生的繫結根本無法承載關於自身數值的證明義務。
+律則 1 與律則 2 最初是為了證明介面而存在的。虛假通過的 `ensures` 比失敗的更危險；繫結到錯誤所有者的建構子會產生針對錯誤型別的證明義務（obligation）。使用 `@verify(thorough)` 或 `research` 設定檔驗證程式碼時，請搭配 `VERUM_LANGUAGE_LAWS=strict` 執行，使建構子可視範圍界線與布林相等性違規皆以硬性錯誤拒絕。律則 3 則不需要分階段——未曾發生的繫結根本無法承載關於自身數值的證明義務。

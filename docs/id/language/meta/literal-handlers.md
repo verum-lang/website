@@ -1,45 +1,65 @@
 ---
 sidebar_position: 8
 title: Handler Literal
-description: "Literal berpenanda waktu-kompilasi (`sql#\"...\"`, `rx#\"...\"`, `json#\"...\"`, `sh#\"...\"`), interpolasi berpenanda (`${expr}`), `@tagged_literal`, dan `@interpolation_handler`."
+description: "Literal berpenanda (`sql#\"...\"`, `rx#\"...\"`, `json#\"...\"`, `sh#\"...\"`), pengurai `LiteralRegistry`, interpolasi berpenanda (`${expr}`), `@tagged_literal`, dan `@interpolation_handler`."
 locale: "id"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "533381eef2b053bf"
+canonicalSha256: "b7e3db2704d6987b"
 slug: "/id/docs/language/meta/literal-handlers"
 ---
 
 # Handler literal {#literal-handlers}
 
-Verum memvalidasi literal khusus-domain pada waktu kompilasi alih-alih
-membiarkan kueri SQL, ekspresi reguler, tanggal, URI, dokumen JSON, atau
-perintah shell sebagai string `Text` yang tidak diperiksa.
+Arsitektur handler literal Verum memisahkan literal khusus-domain — kueri
+SQL, ekspresi reguler, tanggal, URI, dokumen JSON, dan perintah shell — dari
+string `Text` tak bertipe melalui tipe domain nominal dan pengurai
+waktu-kompilasi di `LiteralRegistry`.
 
 Tata bahasa (`grammar/verum.ebnf`) mendukung:
 
 - **Literal berpenanda** — `tag#"content"` (string biasa dengan escape) dan
   `tag#"""content"""` (string multibaris mentah).
 - **Literal berpenanda terinterpolasi** — `tag#"prefix ${expr} suffix"` dan
-  `tag#"""... ${expr} ..."""`, menggabungkan penguraian domain waktu-kompilasi
-  dengan interpolasi `${expr}` yang aman.
+  `tag#"""... ${expr} ..."""`, menggabungkan penanda domain dengan interpolasi
+  `${expr}`.
 - **String format dan handler interpolasi aman** — bawaan `f"..."` / `fmt"..."`
   dan handler kustom yang dideklarasikan dengan
   `@interpolation_handler("name")`.
 
+:::warning{title="Cakupan pipeline: `MacroExpansionPhase` vs CLI bawaan"}
+
+Penguraian waktu-kompilasi penuh melalui `LiteralRegistry::parse_literal`
+berjalan di `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
+ketika memproses simpul `LiteralKind::Tagged`.
+
+`CompilationPipeline` CLI bawaan (`verum check`, `verum run`, `verum build`)
+saat ini **tidak** memanggil `LiteralRegistry::parse_literal`: pipeline
+tersebut menjalankan pemeriksaan struktural dasar waktu-parsing pada `json#`
+dan `sh#` (`verum_fast_parser`), menetapkan tipe penanda nominal di
+`verum_types`, serta menurunkan `sh#` secara langsung ke
+`core.shell.command.ShellCommand.new(...)` dengan escaping POSIX
+(`Escaper.posix`), tanpa memvalidasi konten pada penanda lain. Lihat
+**[Literal berpenanda](/id/docs/language/tagged-literals)** untuk tabel tipe
+CLI bawaan dan perilaku penurunan yang lengkap.
+
+:::
+
 ## Mengapa handler literal {#why-literal-handlers}
 
 ```verum
-// Tanpa literal berpenanda — Text biasa, galat menunggu hingga waktu jalan:
+// Text biasa — tanpa tipe domain:
 let raw_sql: Text = "SELECT * FROM users WHERE id = ?";
 let raw_re: Text = """^[a-z]+@[a-z]+\.[a-z]+$""";
 
-// Dengan literal berpenanda — diuraikan dan divalidasi pada waktu kompilasi:
+// Literal berpenanda — tipe domain nominal, dengan pengurai LiteralRegistry:
 let q = sql#"SELECT * FROM users WHERE id = ${user_id}";
 let re = rx#"^[a-z]+@[a-z]+\.[a-z]+$";
 let created = d#"2025-01-15T10:30:00Z";
 ```
 
-Galat sintaks di dalam literal berpenanda dilaporkan pada waktu kompilasi
-dengan rentang sumber milik literal tersebut.
+Ketika `MacroExpansionPhase` memanggil `LiteralRegistry::parse_literal`, galat
+sintaks di dalam literal berpenanda yang didukung dilaporkan pada waktu
+kompilasi dengan rentang sumber milik literal tersebut.
 
 ## Literal berpenanda {#tagged-literals}
 
@@ -56,9 +76,10 @@ tagged_interpolation = '${' , expression , '}' ;
 ### Bentuk multibaris {#multi-line-form}
 
 Tanda kutip rangkap tiga `"""..."""` adalah string multibaris mentah (tanpa
-pemrosesan escape garis miring terbalik; tulis `""""` untuk tanda kutip rangkap
-tiga literal) sambil tetap mengizinkan interpolasi `${expr}` dalam literal
-berpenanda terinterpolasi:
+pemrosesan escape garis miring terbalik; `"` dan `""` yang disematkan bersifat
+literal, dan deretan `N >= 3` tanda kutip berturut-turut menutup literal dengan
+`N - 3` tanda kutip literal di akhir) sambil tetap mengizinkan interpolasi
+`${expr}` dalam literal berpenanda terinterpolasi:
 
 ```verum
 let payload = json#"""
@@ -76,26 +97,27 @@ let query = sql#"""
 """;
 ```
 
-### Literal berpenanda bawaan yang disertakan bersama kompilator {#built-in-tagged-literals-shipped-with-the-compiler}
+### Literal berpenanda bawaan di `LiteralRegistry` {#built-in-tagged-literals-shipped-with-the-compiler}
 
-Kompilator mendaftarkan terlebih dahulu pengurai literal berpenanda bawaan ini
-di dalam `LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`):
+`LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`)
+mendaftarkan terlebih dahulu pengurai literal berpenanda bawaan ini untuk
+`MacroExpansionPhase` (`verum_compiler::api::compile_with_config`):
 
-| Penanda | Representasi terurai | Deskripsi |
+| Penanda | Varian `ParsedLiteral` | Deskripsi |
 |---------|----------------------|-----------|
 | `d#`, `date#`, `datetime#` | `DateTime` (stempel waktu Unix) | Tanggal / tanggal-waktu ISO 8601 (mis. `d#"2025-01-15T10:30:00Z"`) |
 | `duration#`, `dur#` | `Duration` (nanodetik) | Literal durasi (mis. `dur#"500ms"`, `duration#"2h30m"`) |
-| `rx#`, `regex#` | `Regex` | Ekspresi reguler yang divalidasi pada waktu kompilasi |
+| `rx#`, `regex#` | `Regex` | Validator ekspresi reguler |
 | `interval#` | `Interval` | Interval numerik dengan batas inklusif/eksklusif (mis. `interval#"[0, 100)"`) |
 | `mat#`, `matrix#` | `Matrix` | Matriks titik-mengambang dalam urutan baris-utama (mis. `mat#"[[1, 2], [3, 4]]"`) |
-| `url#`, `uri#` | `Uri` | URI / URL yang divalidasi menurut RFC 3986 |
-| `email#` | `Email` | Alamat surel yang tervalidasi |
-| `uuid#`, `guid#` | `Uuid` | UUID yang tervalidasi dan ternormalisasi |
-| `json#` | `Json` | Nilai JSON yang divalidasi pada waktu kompilasi |
-| `xml#` | `Xml` | Dokumen XML yang divalidasi pada waktu kompilasi |
-| `yaml#`, `yml#` | `Yaml` | Dokumen YAML yang divalidasi pada waktu kompilasi |
-| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | SQL yang divalidasi pada waktu kompilasi dengan penanda dialek, slot parameter `${expr}`, dan sidik jari pernyataan 64-bit |
-| `sh#` | `ShellCmd` | Templat perintah shell yang diturunkan ke `core.shell.exec.sh()` dengan `${expr}` di-escape otomatis melalui `core.shell.escape.Escaper.posix` (`$unsafe{...}` melewati escaping di dalam `unsafe`) |
+| `url#`, `uri#` | `Uri` | Pengurai URI / URL RFC 3986 |
+| `email#` | `Email` | Pengurai alamat surel |
+| `uuid#`, `guid#` | `Uuid` | Pengurai UUID ternormalisasi |
+| `json#` | `Json` | Pengurai JSON (juga diperiksa secara struktural pada waktu parsing di CLI bawaan) |
+| `xml#` | `Xml` | Pengurai dokumen XML |
+| `yaml#`, `yml#` | `Yaml` | Pengurai dokumen YAML |
+| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Pengurai SQL dengan penanda dialek, slot parameter `${expr}`, dan sidik jari pernyataan 64-bit |
+| `sh#` | `ShellCmd` | Templat perintah shell; di codegen VBC (`verum_vbc`) diturunkan langsung ke `core.shell.command.ShellCommand.new(...)` dengan `${expr}` di-escape otomatis melalui `core.shell.escape.Escaper.posix` (`$unsafe{...}` melewati escaping) |
 
 Selain itu, `contract#"..."` dikenali dalam tata bahasa untuk anotasi kontrak
 verifikasi formal.
@@ -131,14 +153,21 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Penyaluran saat ini untuk handler `@tagged_literal` kustom"}
+:::note{title="Penyaluran saat ini untuk handler `@tagged_literal` bawaan dan kustom"}
 
-Penanda bawaan yang tercantum di atas menjalankan pengurai waktu-kompilasi
-penuh di `LiteralRegistry`. Handler `@tagged_literal("tag")` yang didefinisikan
-pengguna divalidasi dan didaftarkan di `LiteralRegistry` selama Lintasan 1,
-sementara pemanggilan waktu-kompilasi terhadap fungsi handler Verum pengguna
-sembarang saat ini menghasilkan `ParsedLiteral::Custom` alih-alih mengeksekusi
-tubuh pengguna secara sebaris.
+Di dalam `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`),
+penanda bawaan yang tercantum di atas menjalankan pengurai waktu-kompilasinya
+di `LiteralRegistry` untuk simpul `LiteralKind::Tagged`, sementara handler
+`@tagged_literal("tag")` yang didefinisikan pengguna divalidasi dan didaftarkan
+selama Lintasan 1 dan saat ini menghasilkan `ParsedLiteral::Custom` alih-alih
+mengeksekusi tubuh Verum pengguna secara sebaris.
+
+Di dalam `CompilationPipeline` CLI bawaan (`verum check`, `verum run`,
+`verum build`), `LiteralRegistry::parse_literal` tidak dipanggil: literal
+berpenanda menerima tipe nominal di `verum_types`, pemeriksaan struktural dasar
+waktu-parsing berjalan untuk `json#` dan `sh#`, dan `sh#` diturunkan langsung
+ke `ShellCommand.new(...)`. Lihat
+**[Literal berpenanda](/id/docs/language/tagged-literals)**.
 
 :::
 
@@ -167,10 +196,13 @@ public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStrea
 }
 ```
 
-Untuk templat SQL dan shell dalam kode biasa saat ini, lebih utamakan bentuk
-terinterpolasi berpenanda bawaan `sql#"SELECT * FROM users WHERE id = ${id}"`
-dan `sh#"ls -la ${dir}"`, yang melakukan penguraian waktu-kompilasi,
-parameterisasi, dan escaping POSIX secara langsung di dalam kompilator.
+Dalam kode yang dapat dieksekusi pada pipeline CLI bawaan,
+`sh#"ls -la ${dir}"` diturunkan secara langsung ke `ShellCommand.new(...)`
+dengan escaping POSIX otomatis pada `${expr}` di kedua Tingkat 0 dan AOT
+Tingkat 1; penguraian slot parameter `sql#"SELECT * FROM users WHERE id = ${id}"`
+berjalan di `LiteralRegistry` di bawah `MacroExpansionPhase` (di luar
+`MacroExpansionPhase`, gunakan API kueri berparameter di `core.database` saat
+mengeksekusi kueri pada waktu jalan).
 
 ## Anotasi keamanan linter (`@safe` / `@unsafe`) {#linter-safety-annotations-safe-unsafe}
 

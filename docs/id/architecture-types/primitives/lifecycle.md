@@ -5,7 +5,7 @@ description: "Bagaimana Verum mengodekan kematangan setiap artefak arsitektural:
 slug: "/id/docs/architecture-types/primitives/lifecycle"
 locale: "id"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "2662ccca7e4bbf1b"
+canonicalSha256: "366f970ee2fd999e"
 ---
 
 # Lifecycle — taksonomi 7 simbol CVE {#lifecycle-cve-7-symbol-taxonomy}
@@ -164,7 +164,7 @@ rangkap tiga CVE yang tertutup penuh memicu
 `Error` di `verum_kernel::arch_anti_pattern` **terlepas dari
 flag `strict`** (penutupan AT-2 `check_theorem_cve_required_v`). Karena
 `CveIncomplete` diklasifikasikan sebagai kewajiban yang belum terpenuhi
-(`AntiPatternCode::is_unmet_obligation()`), kompilasi biasa
+(`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`), kompilasi biasa
 menampilkannya sebagai peringatan yang membawa `ATS-V-AP-010` agar utang pembuktian tidak
 merambat ke para bergantung, sementara `verum arch check --strict` dan
 `verum audit` memperlakukannya sebagai galat yang menggagalkan (dan `strict: true` mewajibkan
@@ -392,7 +392,7 @@ di `verum_kernel::arch_anti_pattern` dan `verum_kernel::arch_parse`:
 |-------------|--------------|-------------|
 | Cog pengutip berperingkat lebih tinggi secara ketat daripada cog yang dikutip | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) (`ATS-V-AP-009`) | kutipan langsung |
 | Rantai transitif (`depth ≥ 2`) mencapai cog berperingkat lebih rendah | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | penelusuran rekan transitif |
-| `Lifecycle.Theorem(...)` tanpa penutupan CVE lengkap (atau `strict: true` kehilangan sumbu CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError::MissingRequired` | deklarasi / arch-check |
+| `Lifecycle.Theorem(...)` tanpa penutupan CVE lengkap (atau `strict: true` kehilangan sumbu CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | deklarasi / arch-check |
 | Cog aktif mengutip cog `[✗]` `Retracted` | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | kutipan langsung |
 | `[H]` `Hypothesis` tanpa `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | lokasi deklarasi |
 | `[I]` `Interpretation` dalam `strict: true` atau korpus matang | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | lokasi deklarasi |

@@ -4,7 +4,7 @@ title: Funções
 description: "Documentação do Verum: Funções."
 locale: "pt-br"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/pt-br/docs/language/functions"
 ---
 
@@ -196,7 +196,7 @@ para as verificações de contexto suportadas.
 Padrões de parâmetro, não apenas nomes:
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -464,7 +464,8 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Múltiplas pré-condições são unidas por vírgula em uma única linha `requires`.
+Múltiplas pré-condições podem ser separadas por vírgula em uma única cláusula `requires`
+ou conjungidas repetindo a palavra-chave `requires` em linhas separadas.
 
 ### `ensures` — pós-condições {#ensures-postconditions}
 
@@ -477,12 +478,12 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Cada palavra-chave `ensures` recebe uma expressão booleana; múltiplas
-cláusulas são conjungidas repetindo a palavra-chave. `result` refere-se ao
-valor de retorno. Consulte
-**[verificação → contratos](/pt-br/docs/verification/contracts)** para o
-resumo das duas armadilhas (nada de `where requires`; um `ensures` por
-cláusula).
+Múltiplas pós-condições podem ser escritas separadas por vírgula em uma
+única cláusula `ensures` ou repetindo a palavra-chave `ensures`; `where
+ensures <expr>` também é aceito para pós-condições (`where requires`
+não é analisado sintaticamente). `result` refere-se ao valor de retorno. Consulte
+**[verificação → contratos](/pt-br/docs/verification/contracts)** para a
+gramática completa das cláusulas.
 
 ### `old(expr)` em pós-condições {#old-expr-in-postconditions}
 
@@ -493,7 +494,7 @@ contratos de «delta»:
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -554,8 +555,10 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 
 - `?` propaga um `Result.Err` ou `Maybe.None` por meio da conversão de
   retorno do chamável ou de seu manipulador `try` local.
-- `throw E` constrói e propaga um erro, válido apenas quando `throws(...)` é
-  declarado.
+- `throw E` constrói e propaga um erro. Fora de um bloco `try ... recover`,
+  usar `throw` em uma função sem uma cláusula `throws(...)` correspondente
+  emite um aviso do compilador (declare `throws(...)` na assinatura ou trate o
+  erro em `try ... recover`).
 
 ## Closures {#closures}
 
@@ -730,5 +733,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

@@ -4,7 +4,7 @@ title: "Các lệnh CLI"
 description: "Tài liệu Verum: Các lệnh CLI."
 locale: "vi"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "bc888653b0e625ab"
+canonicalSha256: "220aa63b27801ba4"
 slug: "/vi/docs/reference/cli-commands"
 ---
 
@@ -17,11 +17,25 @@ Tài liệu tham chiếu đầy đủ cho lệnh `verum`. Để xem tổng quan 
 
 ### `verum new <name>` {#verum-new}
 
-Tạo một dự án mới.
+Tạo một dự án Verum mới.
 
-### `verum init [path]` {#verum-init-path}
+Các cờ:
+- `-p, --profile <application|systems|research>` — hồ sơ ngôn ngữ quy định các tính năng khả dụng.
+- `-t, --template <binary|library|web-api|cli-app>` — mẫu dự án cần khởi tạo (mặc định `binary`).
+- `--lib` — tạo dự án thư viện (viết tắt của `--template library`).
+- `--vcs <git|none>` — hệ thống quản lý phiên bản cần khởi tạo (mặc định `git`).
+- `--path <DIR>` — tạo dự án tại một thư mục tùy chọn thay vì `./<name>`.
 
-Khởi tạo một thư mục hiện có.
+### `verum init --profile <PROFILE>` {#verum-init-profile}
+
+Khởi tạo một dự án Verum trong thư mục hiện tại.
+
+Các cờ:
+- `-p, --profile <application|systems|research>` (bắt buộc) — hồ sơ ngôn ngữ quy định các tính năng khả dụng.
+- `-t, --template <binary|library|web-api|cli-app>` — mẫu dự án cần khởi tạo (mặc định `binary`).
+- `--lib` — tạo dự án thư viện (viết tắt của `--template library`).
+- `--force` — ghi đè lên tệp `verum.toml` đã tồn tại.
+- `--name <NAME>` — ghi đè tên dự án (mặc định: tên thư mục hiện tại).
 
 ### `verum deps add <name>` {#verum-deps-add}
 
@@ -244,6 +258,10 @@ Các cờ (mở rộng từ `--fix` / `--deny-warnings` hiện có):
   qua biến môi trường `VERUM_LINT_PROFILE`.
 - `--explain <RULE>` — in tài liệu của quy tắc, ví dụ về
   các vi phạm, và cách sửa được khuyến nghị.
+- `--open` — mở trang tài liệu trực tuyến của quy tắc trong trình duyệt
+  hệ thống (yêu cầu `--explain <RULE>`).
+- `--inspect` — kiểm tra mã nguồn không gian làm việc đã lưu và xuất báo cáo
+  JSON gắn với phiên bản cùng các chỉnh sửa đã duyệt (loại trừ lẫn nhau với các cờ lint chuẩn).
 - `--list-rules` — mọi quy tắc đã biết + danh mục và mức độ nghiêm trọng
   mặc định của nó.
 - `--validate-config` — chỉ chạy trình xác thực của bộ nạp cấu hình;
@@ -252,10 +270,8 @@ Các cờ (mở rộng từ `--fix` / `--deny-warnings` hiện có):
   (`HEAD~1`, `origin/main`, `abc123`, …).
 - `--severity <LEVEL>` — báo cáo từ mức này trở lên
   (`error | warn | info | hint`).
-- `--format <FMT>` — `pretty` (mặc định) | `json` | `sarif` |
-  `github-actions` | `tap`.
-- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — ghi đè từng quy tắc đơn lẻ
-  (deny / warn / allow / forbid). Cùng quy ước với các cờ lúc biên dịch.
+- `--format <FMT>` — `pretty` (mặc định) | `human` | `json` | `sarif` |
+  `github-actions` (`gha`) | `tap`.
 - `--watch` — tự động lint lại khi tệp thay đổi. Quét ban đầu chạy trước, sau đó
   bộ theo dõi chống dội sự kiện hệ thống tệp (300 ms) và chạy lại
   quy trình. Các dòng biểu ngữ (`Watching for changes`, `change detected`)
@@ -278,9 +294,16 @@ Các cờ (mở rộng từ `--fix` / `--deny-warnings` hiện có):
   (ghi đè `--deny-warnings` khi cả hai được đặt; `N=0` tương đương hoàn toàn với `--deny-warnings`).
 - `--new-only-since <GIT_REF>` — tương tự `--since`, nhưng lọc bỏ thêm
   các vấn đề đã có mặt tại `<GIT_REF>` —
-  chỉ hiển thị các vấn đề mới phát sinh bởi nhánh hiện tại.
-- `--list-groups` — liệt kê mọi tập quy tắc đặt sẵn / nhóm (`verum.strict`,
-  `verum.pedantic`, v.v.) và các quy tắc mà mỗi nhóm chứa.
+  chỉ hiển thị các vấn đề mới phát sinh bởi nhánh hiện tại (loại trừ lẫn
+  nhau với `--since`).
+- `--list-groups` — liệt kê mọi nhóm lint (`verum::correctness`,
+  `verum::strict`, `verum::pedantic`, `verum::nursery`,
+  `verum::deprecated`) và các quy tắc mà mỗi nhóm chứa.
+
+Ghi đè mức độ nghiêm trọng theo từng quy tắc cho `verum lint` được cấu hình
+trong `[lint.severity]` của `verum.toml` hoặc bằng các thuộc tính `@allow` /
+`@warn` / `@deny` trong mã nguồn; các cờ `-D` / `-W` / `-A` / `-F` áp dụng
+cho các lint trình biên dịch của `verum build` chứ không áp dụng cho `verum lint`.
 
 #### Thứ tự xuất kết quả với `--format json` {#output-ordering-with-format-json}
 

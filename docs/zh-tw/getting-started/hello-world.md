@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: Hello, World
 description: "你的第一個 Verum 程式——經典的印出範例、精化型別，以及 SMT 實際運作展示。"
 locale: "zh-tw"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "3ac82b1c5109c95a"
+canonicalSha256: "4f2acd12efc3ca86"
 slug: "/zh-tw/docs/getting-started/hello-world"
 ---
 
@@ -67,7 +67,7 @@ benches  examples  README.md  src  tests  verum.toml
 
 ```verum
 // hello — Verum application
-// Profile: application (safe by default, no `unsafe` blocks)
+// Profile: application (safe by default, no @unsafe)
 
 mount core.base.{List, Text, Maybe};
 
@@ -98,7 +98,7 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp` 會編譯為 VBC（Verum 位元組碼）並直接執行，不需連結原生執行檔。CLI 也會回報耗時，實際時間取決於你的機器與程式。
+`--interp`（`--tier interpret` 的簡寫）會編譯為 VBC（Verum 位元組碼）並立即執行，不需連結原生執行檔。雖然 `verum new` 將 `verum build` 與 `verum run` 列為後續步驟，但若你只想取得快速回饋，從 `--interp` 起步可以跳過初始的 LLVM AOT 編譯。CLI 也會回報耗時，實際時間取決於你的機器與程式。
 
 若未明確指定模式，專案執行會依循資訊檔中的 `[codegen].tier`，其預設值為 `"aot"`。使用 `verum run --aot` 可編譯並執行原生二進位檔，或先行建置供後續執行：
 
@@ -195,7 +195,7 @@ error<E500>: refinement constraint failed: {… > 0}
 error: compilation failed with 1 error
 ```
 
-在 `application` 設定檔中，對於靜態檢查無法消解的精化條件，`verum build` 會退回為執行期檢查。獨立的 `verum verify` 進入點則會執行專用的 SMT 管線——經由 `verum_smt.BackendSwitcher` 路由，依據述詞的理論組合選擇適配器或投資組合策略（portfolio）。由求解器證明成立的精化條件會在執行期被消除；無法解除的精化條件則在 `application` 設定檔下退回為執行期斷言。
+在 `application` 設定檔中，對於靜態檢查無法消解的精化條件，`verum build` 會退回為執行期檢查。獨立的 `verum verify` 進入點則會執行專用的 SMT 管線——經由 `verum_smt::SmtBackendSwitcher` 路由，依據述詞的理論組合選擇適配器或投資組合策略（portfolio）。由求解器證明成立的精化條件會在執行期被消除；無法解除的精化條件則在 `application` 設定檔下退回為執行期斷言。
 
 對於無界輸入上的精化條件（例如對由任意 `Text` 參數組成的 f-string 設定長度上界），SMT 的能力取決於該述詞是否符合所選求解器的可判定片段。完整的決策矩陣請參閱 [verification/gradual-verification](/zh-tw/docs/verification/gradual-verification)。
 
@@ -266,4 +266,4 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 - **[語言導覽](/zh-tw/docs/getting-started/tour)** — 用十分鐘瀏覽語言的其餘特性。
 - **[專案結構](/zh-tw/docs/getting-started/project-structure)** — `verum.toml`、模組、cog 套件、工作區配置。
 - **[型別安全 CLI 工具教學](/zh-tw/docs/tutorials/cli-tool)** — 從頭打造一個小巧實用的程式（30 分鐘）。
-- **[設計哲學](/zh-tw/docs/foundations/principles)** — 塑造 Verum 每項決策的六大設計原則。
+- **[工程原則](/zh-tw/docs/foundations/principles)** — 塑造 Verum 每項決策的十大工程原則。

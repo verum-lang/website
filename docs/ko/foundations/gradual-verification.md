@@ -4,7 +4,7 @@ title: 점진적 검증
 description: "런타임 단언문부터 교차 검증된 증명 인증서 및 일관성 검사까지 이어지는 13가지 전략 사다리를 설명합니다."
 locale: "ko"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "ba086265d329a12f"
+canonicalSha256: "a4dab0a845208391"
 slug: "/ko/docs/foundations/gradual-verification"
 ---
 
@@ -72,11 +72,11 @@ fn experimental(x: Int) -> Int
 - CBGR(권한 기반 세대 참조): 참조 계층([language/cbgr](/ko/docs/language/cbgr) 참고).
 - 술어가 SMT 네이티브이고 결정 가능한 경우의 정제 타입 검사.
 - 비자명한 의무에는 솔버를 실행하지 않으며, 해당 부분은 런타임 검사로 처리됩니다.
-- 비용: 컴파일 시간만 소요되며, 어노테이션이 없는 코드의 기본값입니다.
+- 비용: 컴파일 시간만 소요되며, `@verify(static)`, `[verify].default_strategy = "static"` 또는 빌드 프로파일의 `verification = "static"`을 통해 선택할 수 있습니다.
 - 용도: 컴파일러의 정적 검사만으로 충분한 모든 곳.
 
 ```verum
-// Implicit @verify(static) for any fn without @verify annotation:
+@verify(static)
 fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
     a / b                // no division-by-zero check needed
 }
@@ -87,7 +87,7 @@ fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
 **의도**: "SMT 엔진으로 모든 의무를 증명하라."
 
 - SMT로 해결(discharge) 가능한 모든 목표를 솔버에 전달합니다.
-- 솔버는 기본 제한 시간(의무당 기본 500 ms, 빌드별로 설정 가능)으로 실행됩니다.
+- 솔버는 설정된 제한 시간으로 실행됩니다(`verum.toml`의 `[verify].solver_timeout_ms` 기본값은 10,000 ms이며, CLI에서 `verum verify --timeout`의 기본값은 120 s입니다).
 - 충족 불가능한 목표는 반례와 함께 컴파일 오류로 보고됩니다.
 - 비용: 의무당 10 ms – 10 s.
 - 용도: 비즈니스 로직, 도메인 불변식, 일반 서비스의 핵심 함수.
@@ -118,9 +118,9 @@ fn balance_after_debit(balance: Money, debit: Money) -> Money
 
 **의도**: "빠르게 증명할 수 있는 만큼만 증명하고, 나머지는 런타임으로 내려라."
 
-- 짧은 제한 시간(의무당 기본 100 ms)의 SMT.
+- 짧은 제한 시간(기본 `[verify].solver_timeout_ms`의 `0.3×`)을 적용한 SMT.
 - 제한 시간을 초과한 의무는 조용히 런타임 검사로 강등됩니다.
-- 컴파일러는 어떤 의무가 강등되었는지 기록합니다(`verum verify --report` 참고).
+- 컴파일러는 검증 소요 시간과 비용 내역을 기록합니다(`verum verify --profile --show-cost` 참고).
 - 비용: 컴파일 속도는 `formal`보다 3배 빠르며, 증명된 의무는 추가 런타임 비용이 0이고 강등된 의무에만 작은 비용이 듭니다.
 - 용도: 반복 개발 루프, 브랜치의 CI, 빌드 시간이 가장 큰 부담인 중요도가 낮은 코드.
 
@@ -173,7 +173,7 @@ fn balance_after_debit(balance: Money, debit: Money) -> Money
 coherence 계열은 두 아티팩트, 즉 정적 α-인증서와 ε-측면(`@enact(epsilon = ...)`에 첨부된 런타임 동작 주장)을 서로 대조하여 검사합니다:
 
 - **`coherent_static`** — α-측면은 `certified` 방식으로 검증하고, ε-측면은 *기호적* ε-주장을 통해 해결합니다. 런타임 모니터는 없습니다. 다항 시간이며 CI 예산은 ≤ 60 s입니다(ν = ω·2 + 3).
-- **`coherent_runtime`** — α-측면은 `certified`로 검증하고, ε-측면은 `core.action.coherence_monitor`가 연결한 모니터를 통해 런타임에 검사합니다. 트레이스 유계이며 CI 예산은 ≤ 5 min입니다(ν = ω·2 + 4).
+- **`coherent_runtime`** — α-측면은 `certified`로 검증하고, ε-측면은 런타임 ε-모니터 계층을 통해 런타임에 검사합니다(`verum audit --coherent`는 완전한 coherent-rule 커널 검증이 완료되는 동안 현재 대기 상태를 보고합니다). 트레이스 유계이며 CI 예산은 ≤ 5 min입니다(ν = ω·2 + 4).
 - **`coherent`** — 엄격한 형태: α-구문(articulation)과 ε-좌표 **모두**를 컴파일 타임에 해결하고 커널이 두 인증서를 모두 재검사합니다. 단일 지수 시간 최악 복잡도이며 CI 예산은 ≤ 30 min입니다(ν = ω·2 + 5).
 
 이는 `verum_kernel::eps_mu` 일관성 메커니즘으로 뒷받침됩니다([Actic dual](../verification/actic-dual.md) 및 [검증 섹션의 점진적 검증](../verification/gradual-verification.md) 참고).
@@ -204,15 +204,15 @@ fn maximum(xs: &List<Int>) -> Int
 
 ## `@verify` 어노테이션이 없을 때의 기본값 {#default-without-a-verify-annotation}
 
-어노테이션이 없는 함수는 기본적으로 **`static`**으로 실행됩니다. 데이터플로, CBGR, 정제 타입 검사는 무료로 제공되지만, 명시적으로 선택(opt-in)하기 전까지는 SMT로 해결되는 `ensures` 절을 얻지 못합니다.
+어노테이션이 없는 함수는 활성 프로젝트 프로파일과 매니페스트 기본값을 따릅니다. `application` 및 `systems` 프로파일은 `dev`와 `release` 모두에서 기본값이 **`runtime`**인 반면, `research` 프로파일은 기본값이 **`formal`**(`dev` / `test`) 및 **`certified`**(`release`)입니다. 이와 별도로 `verum.toml`의 `[verify].default_strategy` 기본값은 **`"formal"`**입니다(`solver_timeout_ms = 10000` 포함).
 
-프로젝트 전체 기본값을 변경하려면 다음과 같이 설정합니다:
+프로젝트 전체의 검증 기본값을 명시적으로 설정하려면 다음과 같이 구성합니다:
 
 ```toml
 # verum.toml
 [verify]
 default_strategy = "formal"
-default_timeout_ms = 500
+solver_timeout_ms = 10000
 ```
 
 ## 현실적인 혼합 구성 {#a-realistic-mixture}
@@ -231,7 +231,7 @@ public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
-// Ordinary code — static by default
+// Ordinary code — follows the active profile default
 public fn format_duration(d: Duration) -> Text { ... }
 
 // Prototype code; refine later
@@ -246,8 +246,8 @@ fn experimental_retry_policy(attempt: Int) -> Duration { ... }
 승격은 **기계적**입니다:
 
 1. `runtime`으로 시작합니다. 단언문을 작성하고 테스트합니다.
-2. `verum verify --report`를 확인합니다. 어떤 런타임 단언문을 정적으로 해결할 수 있는지 보여줍니다.
-3. 해당 부분에 정제 타입이나 `ensures` 절을 붙입니다.
+2. `verum verify --profile --show-cost`(또는 `verum verify --ladder`)를 확인합니다 — 함수별 소요 시간, 비용 내역, 전략 판정을 보고합니다.
+3. 핵심(hot) 불변식에 정제 타입이나 `ensures` 절을 붙입니다.
 4. `@verify(formal)`로 올리면 컴파일러가 SMT 의무를 생성합니다.
 5. 핵심 구간은 `@verify(thorough)` 또는 `@verify(certified)`로 격상합니다.
 
@@ -279,7 +279,7 @@ fn experimental_retry_policy(attempt: Int) -> Duration { ... }
 
 지불하는 비용은 컴파일 시간과 불변식을 작성하는 인지 비용뿐입니다. *결과물*인 바이너리는 오히려 더 많이 증명될수록 **더 작아지는** 경우가 많습니다. 중복된 런타임 검사가 제거되기 때문입니다.
 
-또한 점진적이라는 말이 신뢰의 **연속성**을 뜻하지도 않습니다. `runtime` 함수는 `formal` 호출자에게 부분적으로 신뢰받지 않습니다. 호출자의 `formal` 어노테이션은 "자신의 의무를 증명하라"는 뜻이며, 그중 일부가 `runtime` 피호출자에서 온 것이라면 솔버는 이를 공리로 간주합니다 — 이 사실은 증명 출력과 `.verum-cert` 인증서에 명확히 표시됩니다.
+또한 점진적이라는 말이 신뢰의 **연속성**을 뜻하지도 않습니다. `runtime` 함수는 `formal` 호출자에게 부분적으로 신뢰받지 않습니다. 호출자의 `formal` 어노테이션은 "자신의 의무를 증명하라"는 뜻이며, 그중 일부가 `runtime` 피호출자에서 온 것이라면 솔버는 이를 공리로 간주합니다 — 이 사실은 증명 출력과 정교화된(elaborated) `.vproof` 인증서(`verum check-proof`로 재검사)에 명확히 표시됩니다.
 
 ## 호출 경계를 넘나드는 `@verify` 전략 간 상호작용 {#interaction-with-verify-strategies-across-call-boundaries}
 
@@ -292,16 +292,16 @@ fn experimental_retry_policy(attempt: Int) -> Duration { ... }
 
 ## 도구 {#tooling}
 
-- **`verum check`** — 현재 전략으로 검증기를 실행합니다.
-- **`verum check --strategy formal`** — 어노테이션이 없는 모든 함수를 임시로 상향하여 검사합니다.
-- **`verum verify --report`** — 함수별 검증 상태, 솔버 소요 시간, 상향 제안을 출력합니다.
+- **`verum check`** — 활성 설정 아래에서 타입 검사와 정적 검사를 실행합니다.
+- **`verum check -Z verify.default_strategy=formal`** (또는 **`verum build --verify formal`**) — CLI에서 기본 검증 전략을 임시로 재정의합니다.
+- **`verum verify --profile` / `--show-cost` / `--ladder`** — 함수별 검증 시간, 비용 내역, 13단계 전략 사다리 판정을 보고합니다(JSON 저장 시 `--export <PATH>` 전달).
 - **[네이티브 증명 리플레이](/ko/docs/tooling/native-proof-replay)** — 명시적 프로파일 아래 정확한 네이티브 판단이나 지원되는 소스 선언을 검사합니다.
 
 전체 명령 체계는 [tooling/cli](/ko/docs/tooling/cli)를 참고하시기 바랍니다.
 
 ## 함께 보기 {#see-also}
 
-- **[설계 원칙](/ko/docs/foundations/principles)** — 원칙 2(및 검증 스펙트럼 원칙).
+- **[엔지니어링 원칙](/ko/docs/foundations/principles)** — 원칙 4.
 - **[verification/gradual-verification](/ko/docs/verification/gradual-verification)** — 전략들이 합성되는 메커니즘.
 - **[verification/smt-routing](/ko/docs/verification/smt-routing)** — 라우터가 백엔드를 선택하는 방법.
 - **[verification/proofs](/ko/docs/verification/proofs)** — 함수를 사다리 위로 승격시키는 실습 예제.

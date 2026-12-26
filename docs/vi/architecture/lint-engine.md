@@ -4,7 +4,7 @@ title: "Bộ máy lint"
 description: "Cách verum lint kết hợp bộ máy quét văn bản chịu lỗi cú pháp và bộ máy duyệt AST verum_fast_parser với quy tắc tùy chỉnh khai báo và bộ nhớ đệm mã băm theo từng tệp."
 locale: "vi"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "a18279a2a3e2b747"
+canonicalSha256: "21d6871e8d56f0dd"
 slug: "/vi/docs/architecture/lint-engine"
 ---
 
@@ -204,29 +204,16 @@ biết các thư mục bộ nhớ đệm biên dịch và kiểm chứng riêng 
 
 ## Cam kết hiệu năng {#performance-contract}
 
-Trình lint có ba mô hình chi phí riêng biệt, mỗi mô hình được neo giữ bằng các
-bài kiểm thử để bất kỳ sự thoái lui nào trong tương lai cũng làm gãy CI thay vì
-lọt qua quá trình rà soát:
+Trình lint được thiết kế xoay quanh các ngân sách độ trễ có thể dự đoán trước cho cả lượt chạy tương tác trên từng tệp đơn lẻ lẫn quét kho mã nguồn song song:
 
-| Kịch bản | Mục tiêu | Nơi được kiểm chứng |
-|----------|--------|---------------------|
-| Một tệp ~1 KLOC, bật mọi quy tắc | < 5 ms | benchmark criterion `lint_single_file` |
-| Quét nguội 100 tệp, 8 luồng | < 500 ms | benchmark criterion `lint_repo_parallel` + kiểm thử tích hợp giới hạn thời gian thực ở mức 2 s |
-| Quét bộ nhớ đệm ấm 100 tệp, 8 luồng | < 50 ms | benchmark criterion `lint_cache_hit` + kiểm thử tích hợp giới hạn thời gian thực ở mức 1 s |
-| Trình chạy song song so với tuần tự ở 200 tệp | trong khoảng ±50 % | `lint_perf_contract::parallel_speedup_is_at_least_1_5x` (ngưỡng sàn chống thoái lui nghiêm trọng) |
+| Kịch bản | Mục tiêu | Hồ sơ chi phí |
+|----------|----------|---------------|
+| Tệp đơn lẻ (~1.000 dòng, bật mọi quy tắc) | `< 5 ms` | Đọc mã nguồn một lần, duyệt qua các dòng một lượt và duyệt AST dùng chung một lần cho tất cả các lượt đã đăng ký |
+| Quét nguội kho mã nguồn 100 tệp (8 luồng) | `< 500 ms` | Công việc theo từng tệp được phân phối qua các luồng công nhân mà không dùng chung trạng thái AST khả biến |
+| Quét bộ nhớ đệm ấm kho mã nguồn 100 tệp (8 luồng) | `< 50 ms` | Phục vụ từ `target/lint-cache/` sau khi kiểm tra mã băm cấu hình và mã nguồn |
+| Mở rộng song song đa tệp (200 tệp) | Tăng tốc `>= 1.5x` so với tuần tự | Mở rộng tuyến tính theo số lượng tệp, ngăn ngừa các lượt quét bậc hai ngoài ý muốn |
 
-Chạy các benchmark bằng lệnh:
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-Các bài kiểm thử tích hợp chạy như một phần của `cargo test -p verum_cli` và
-có ngưỡng giới hạn thời gian thực được đặt cố ý khoảng ~3× mục tiêu criterion
-để chúng không bị chập chờn trên các máy chạy chậm trong khi vẫn bắt được
-trường hợp ai đó vô tình đưa trở lại hành vi O(n²).
+CI liên tục kiểm thử hồi quy các ngân sách này trên cả tải công việc đơn tệp lẫn đa tệp để các lỗi thoái lui `O(n²)` vô tình xuất hiện bị chặn lại trước khi phát hành.
 
 ## Xem thêm {#see-also}
 

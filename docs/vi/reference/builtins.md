@@ -4,7 +4,7 @@ title: "Hàm dựng sẵn"
 description: "Danh mục chuẩn mực về các hàm dựng sẵn do trình biên dịch cung cấp, các kiểu nguyên thủy và các cấu trúc ngôn ngữ không dùng macro của Verum."
 locale: "vi"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/vi/docs/reference/builtins"
 ---
 
@@ -67,6 +67,21 @@ eprint(f"Error: could not open {path}");
 ```
 
 Để dùng các luồng cấp thấp hơn (`stdout()`, `stderr()`, `stdin()`, `read_line()`), hãy nạp `core.io.stdio`.
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+Định dạng `value` bằng bản cài đặt `Debug` của nó, ghi ra luồng lỗi chuẩn
+kèm theo một ký tự xuống dòng, và trả về `value` nguyên vẹn để có thể chèn
+trực tiếp vào một biểu thức. Được xuất từ `core.base.panic` và nằm trong
+`core.prelude`.
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -206,7 +221,11 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // Compiler built-in supports 2+ futures; core.async also exports join3, join4, join5.
 ```
 
-Thăm dò đồng thời tất cả các future và giải quyết thành một bộ giá trị (tuple) chứa các đầu ra của chúng khi mọi future đều hoàn tất.
+`join(...)` là một hàm dựng sẵn **biến thiên (variadic)** do trình biên dịch xử lý:
+nó nhận từ hai future trở lên, thăm dò đồng thời tất cả và giải quyết thành một
+bộ giá trị (tuple) chứa các đầu ra của chúng với số lượng phần tử tương ứng khi mọi
+future đều hoàn tất (khác với các hàm có số lượng đối số cố định `join3`, `join4`,
+và `join5` được xuất bởi `core.async`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -437,5 +456,5 @@ Các lời gọi `@name(...)` ở vị trí biểu thức được kiểm tra h�
 
 - **[Hàm Meta](/vi/docs/reference/meta-functions)** — các hàm tương ứng tại thời điểm biên dịch mang tiền tố `@` (`@const`, `@cfg`, `@stringify`, `@concat`, `@file`, `@line`) và bảng trạng thái đầy đủ của `meta_fn::REGISTRY`.
 - **[Bất đồng bộ & Đồng thời](/vi/docs/language/async-concurrency)** — `select`, `nursery`, `spawn` và `core.async`.
-- **[Hằng gắn thẻ](/vi/docs/language/tagged-literals)** — `f"..."` và các hằng được kiểm tra hợp lệ tại thời điểm biên dịch (`json#"..."`, `sql#"..."`, `rx#"..."`).
+- **[Hằng gắn thẻ](/vi/docs/language/tagged-literals)** — `f"..."` và các hằng gắn thẻ (`json#"..."`, `sql#"..."`, `rx#"..."`).
 - **[Ngữ pháp (EBNF)](/vi/docs/reference/grammar-ebnf)** — đặc tả cú pháp đầy đủ.

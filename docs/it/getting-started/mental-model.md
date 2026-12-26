@@ -4,7 +4,7 @@ title: Modello mentale e Stele di Rosetta
 description: "Se provieni da Rust, TypeScript, Go o C++: mappa sintattica affiancata e i cinque principali cambi di paradigma in Verum."
 locale: "it"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "ffde9beaa30b949c"
+canonicalSha256: "9df0ae1e14a7789d"
 slug: "/it/docs/getting-started/mental-model"
 ---
 
@@ -82,7 +82,7 @@ riferimento:
 |---------|----------|--------------------|-----------------------------------|
 | Livello 0 (predefinito) | `&T`, `&mut T` | `< 15 ns` | Controllo generazionale al dereferenziamento; nessuna annotazione di lifetime richiesta. |
 | Livello 1 | `&checked T` | `0 ns` | L'analisi di escape dimostra staticamente che il referente sopravvive al riferimento. |
-| Livello 2 | `&unsafe T` | `0 ns` | Prova manuale di sicurezza richiesta dentro codice `unsafe` (profili `systems` / `research`). |
+| Livello 2 | `&unsafe T` | `0 ns` | Prova manuale di sicurezza richiesta dentro codice `unsafe` (profilo `systems`). |
 
 Scrivi prima i normali `&T`. Quando il profiling individua un ciclo interno
 critico, promuovi i riferimenti dimostrati a `&checked T` senza riscrivere le

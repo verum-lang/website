@@ -4,7 +4,7 @@ title: Mühendislik İlkeleri
 description: "Verum'daki her kararı şekillendiren mühendislik ilkeleri — kullandığın kadar öde, anlamsal dürüstlük, üç eksenli kapanış, gizli çalışma zamanı olmaması ve tek bir kaynağın mikrodenetleyici belleniminden doğrulanmış teorem derlemelerine kadar uzanmasını sağlayan ilkeler."
 locale: "tr"
 canonicalId: "foundations/principles"
-canonicalSha256: "926a5db62f70a94f"
+canonicalSha256: "450770dbc6c9bdd2"
 slug: "/tr/docs/foundations/principles"
 ---
 
@@ -197,7 +197,7 @@ bir araştırma teorem derlemi (tüm modül boyunca `@verify(proof)`) için
 — *aynı projede* — gerçekleme dili olarak rahattır. **Bkz.
 [Doğrulama → kademeli doğrulama](/tr/docs/verification/gradual-verification).**
 
-## 5. Gizli durum yok, gizli etki yok {#5-no-hidden-state-no-hidden-effects}
+## 5. Gizli durum yok, gizli bağımlılık yok {#5-no-hidden-state-no-hidden-dependencies}
 
 Her bağımlılık **açıktır**. Bir `Database` gerektiren bir fonksiyon
 `using [Database]` bildirir. Bir `Logger` gerektiren bir fonksiyon
@@ -319,7 +319,7 @@ görünür olan yük taşıyıcı bir mühendislik kararıdır. Atıfta bulunula
 bir aksiyomu kaldırmak ölçülebilir bir güven-tabanı küçültmesidir.
 Borç senediyle-kabul-edilmiş bir kuralı çerçeve-tarafından-boşaltılmış
 düzeyine yükseltmek somut, atfedilebilir bir iyileştirmedir. **Bkz.
-[Doğrulama → güvenilir çekirdek](/tr/docs/verification/trusted-kernel).**
+[Mimari → güvenilir çekirdek](/tr/docs/architecture/trusted-kernel).**
 
 ## 8. Tek kaynak, lehçeler arasında çatallanma yok {#8-single-source-no-fork-between-dialects}
 
@@ -396,9 +396,9 @@ etrafında inşa edilmiştir. Dil şunları kabul eder:
   görmez.
 - Σ, Π, özdeşlik türleri ve kübik yollarla **bağımlı türler**.
   Uzunluğu tür düzeyi bir tam sayı olan uzunluk indeksli bir dizi
-  `[T; n]` (veya `List<T, n>`) normal genel çağrı noktalarıyla
-  birleşir. İki değer arasındaki bir yol `Path<A>(a, b)`, eşitliklerinin
-  birinci sınıf bir kanıtıdır.
+  `[T; n]` (veya bağımlı bir çift `type SizedVec is n: Int, data: [Int; n];`)
+  normal genel çağrı noktalarıyla birleşir. İki değer arasındaki bir yol
+  `Path<A>(a, b)`, eşitliklerinin birinci sınıf bir kanıtıdır.
 - Tam olarak bir kez veya en fazla bir kez kullanılması gereken
   kaynaklar için **doğrusal ve afin türler**. `@quantity(0)`,
   `@quantity(1)` ve `@quantity(omega)` bağlayıcı öznitelikleri, standart

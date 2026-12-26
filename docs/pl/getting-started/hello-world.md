@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: Hello, World
 description: "Twój pierwszy program w Verum — kanoniczne print, typ uściślający oraz SMT w akcji."
 locale: "pl"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "3ac82b1c5109c95a"
+canonicalSha256: "4f2acd12efc3ca86"
 slug: "/pl/docs/getting-started/hello-world"
 ---
 
@@ -74,7 +74,7 @@ Plik `src/main.vr` (wygenerowany przez profil `application`):
 
 ```verum
 // hello — aplikacja Verum
-// Profil: application (domyślnie bezpieczny, brak bloków `unsafe`)
+// Profil: application (domyślnie bezpieczny, brak @unsafe)
 
 mount core.base.{List, Text, Maybe};
 
@@ -110,9 +110,12 @@ Hello from hello!
 Sum: 15
 ```
 
-Flaga `--interp` kompiluje kod do kodu bajtowego VBC i wykonuje go bez
-konsolidacji natywnego pliku wykonywalnego. CLI podaje również czas
-wykonania, który zależy od maszyny i programu.
+Flaga `--interp` (skrót od `--tier interpret`) kompiluje kod do kodu bajtowego
+VBC i wykonuje go natychmiast bez konsolidacji natywnego pliku
+wykonywalnego. Chociaż `verum new` wymienia `verum build` oraz `verum run` jako
+kolejne kroki, rozpoczęcie od `--interp` pomija początkową kompilację LLVM
+AOT, gdy zależy Ci wyłącznie na szybkiej informacji zwrotnej. CLI podaje
+również czas wykonania, który zależy od maszyny i programu.
 
 Bez jawnie podanego trybu wykonanie projektu wynika z pola `[codegen].tier`
 w manifeście; jego wartość domyślna to `"aot"`. Użyj `verum run --aot`,
@@ -232,7 +235,7 @@ error: compilation failed with 1 error
 Polecenie `verum build` w profilu `application` przełącza się na sprawdzenia
 w czasie wykonania dla uściśleń, których kontroler statyczny nie potrafi
 rozstrzygnąć. Osobny punkt wejścia `verum verify` uruchamia dedykowany potok
-SMT — kierowany przez `verum_smt.BackendSwitcher`, który wybiera adapter albo
+SMT — kierowany przez `verum_smt::SmtBackendSwitcher`, który wybiera adapter albo
 portfel strategii na podstawie mieszanki teorii w predykacie. Uściślenia
 udowodnione przez solver są usuwane w czasie wykonania; uściślenia, których nie
 potrafi rozstrzygnąć, spadają w profilu `application` do asercji w czasie
@@ -342,5 +345,5 @@ Taki jest pełny rytm codziennej pracy w Verum. Każdy program:
   `verum.toml`, moduły, pakiety cog, układ przestrzeni roboczej.
 - **[Samouczek narzędzia CLI z typami](/pl/docs/tutorials/cli-tool)** — zbuduj
   niewielki, prawdziwy program od zera (30 min).
-- **[Filozofia](/pl/docs/foundations/principles)** — sześć zasad projektowych
-  kształtujących każdą decyzję w Verum.
+- **[Zasady inżynierskie](/pl/docs/foundations/principles)** — dziesięć
+  zasad inżynierskich kształtujących każdą decyzję w Verum.

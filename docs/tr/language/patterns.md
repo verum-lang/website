@@ -4,7 +4,7 @@ title: Örüntüler
 description: "Verum dokümantasyonu: Örüntüler."
 locale: "tr"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/tr/docs/language/patterns"
 ---
 
@@ -247,7 +247,7 @@ match value {
 }
 ```
 
-`x is T`, derleme zamanı türü `T` olan değerlerle eşleşen ve bağlamayı
+`x is T`, çalışma zamanı türü `T` olan değerlerle eşleşen ve bağlamayı
 daraltan bir örüntüdür. Mantıksal yüklemler için bir ifade olarak da mevcuttur:
 
 ```verum
@@ -284,11 +284,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -356,11 +356,11 @@ ekleyin.
 
 ### SMT ile koruma doğrulaması {#guard-verification-with-smt}
 
-`@verify(exhaustiveness)` ile mantıksal/aritmetik korumaların SMT
-doğrulamasına dahil olun:
+SMT koruma doğrulaması etkinleştirildiğinde, mantıksal ve aritmetik
+korumaların biçimsel SMT doğrulamasına `@verify(formal)` ile katılın:
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -419,13 +419,11 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### Yapılandırma düğmeleri {#configuration-knobs}
 
-Kapsamlılık denetleyicisi dört yapılandırma yüzeyi sunar; her birindeki
-belgelenmiş her alan tüketici tarafından dikkate alınır (etkisiz savunma
-yoktur). Kullanıcıya dönük sözleşme "alanı ayarla, farkı gözlemle" ilkesidir.
-Ana `ExhaustivenessConfig` ve bağımlı-örüntü varyantı aynı yayma anlambilimini
-paylaşır — `warn_all_guarded` veya `max_witnesses` ayarını değiştirmek,
-düzenleyicinin (orchestrator) hangi denetleyici üzerinden yönlendirdiğinden
-bağımsız olarak özdeş gözlemlenebilir etkiler üretir.
+Kapsamlılık denetleyicisi dört yapılandırma yüzeyi sunar ve bunlardaki
+her alan analiz davranışını doğrudan denetler. Ana `ExhaustivenessConfig`
+ve bağımlı-örüntü varyantı aynı yayma anlambilimini paylaşır —
+`warn_all_guarded` veya `max_witnesses` ayarını değiştirmek her iki
+denetleyicide de aynı gözlemlenebilir davranışı üretir.
 
 #### `ExhaustivenessConfig` (ana yol) {#exhaustivenessconfig-main-path}
 
@@ -456,7 +454,7 @@ bağımsız olarak özdeş gözlemlenebilir etkiler üretir.
 | `check_redundancy`        | `true`     | Matris üzerindeki gereksizlik geçişini açıp kapatır. |
 | `warn_all_guarded`        | `true`     | Her örüntü bir koruma taşıdığında W0603 `AllGuarded` tanısını yayar. `warn_all_guarded_enabled()` ile sunulur. |
 | `use_smt_for_guards`      | `false`    | `use_smt_for_guards_enabled()` ile sunulur. Denetleyiciyi bir `SmtGuardVerifier` (`verum_smt` kaynaklı) ile saran alt akış düzenleyicileri, eşlemeyi kapsamlı ilan etmeden önce korumalı örüntülerin SMT üzerinden beslenip beslenmeyeceğine karar vermek için buna başvurur. |
-| `track_index_refinements` | `true`     | Evre 4 (örüntü başına indis iyileştirmelerini hesapla). |
+| `track_index_refinements` | `true`     | Bağımlı ve indisli incelenen değerler (scrutinees) için örüntü başına indis iyileştirmelerini izler. |
 
 #### `SmtGuardConfig` (verum_types arayüzü, verum_smt gerçekleştirimi) {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

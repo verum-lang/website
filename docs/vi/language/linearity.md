@@ -4,7 +4,7 @@ title: "Kiểu tuyến tính & Affine"
 description: "Tài nguyên dùng đúng một lần và nhiều nhất một lần ở mức kiểu, được cưỡng chế tại thời điểm biên dịch với chi phí thực thi bằng không."
 locale: "vi"
 canonicalId: "language/linearity"
-canonicalSha256: "822315a04c2d99d1"
+canonicalSha256: "e9465ba4cb3c9217"
 slug: "/vi/docs/language/linearity"
 ---
 
@@ -87,7 +87,9 @@ type_def        = visibility , 'type' , [ linearity_qualifier ] , identifier , [
                 , 'is' , type_definition_body ;
 ```
 
-Cả `linear` và `affine` đều là từ khóa **theo ngữ cảnh** — ba từ khóa dành riêng của Verum vẫn là `let`, `fn`, `is`. Bạn vẫn có thể đặt tên biến là `linear` nếu thực sự muốn.
+Mặc dù Verum chỉ chỉ định `let`, `fn`, và `is` là các từ khóa từ vựng
+cốt lõi, cả `linear` lẫn `affine` đều là các token dành riêng trong lexer
+và bị từ chối ở vị trí ràng buộc biến (`E071`).
 
 ### Ví dụ cú pháp {#worked-syntax}
 
@@ -250,7 +252,9 @@ Bạn hiếm khi cần bận tâm đến điều này một cách tường minh;
 
 ## Tính tuyến tính và bất đồng bộ {#linearity-and-async}
 
-Một `async fn` nhận tham số tuyến tính là hoàn toàn hợp lệ — tham số đó được tiêu thụ nhiều nhất một lần cho mỗi `Future`. Nhưng việc **await một future tuyến tính nhiều hơn một lần** là lỗi kiểu:
+Một `async fn` nhận tham số tuyến tính sẽ tiêu thụ nó một lần khi
+được gọi. Việc khởi tạo (spawn) một tác vụ bắt giữ dữ liệu tuyến tính tạo ra
+một tay cầm tác vụ không thể được await hoặc nhân bản quá một lần:
 
 ```verum
 type linear AuthToken is { bytes: List<Byte> };
@@ -259,14 +263,15 @@ async fn fetch(tok: AuthToken) -> Response using [Net] {
     http_get_with(tok).await
 }
 
-fn bad(t: AuthToken) {
-    let fut = fetch(t);
-    let r1 = fut.await;
-    // let r2 = fut.await; // LỖI: fut là tuyến tính, đã được await rồi
+async fn bad(t: AuthToken) using [Net] {
+    let task = spawn fetch(t);
+    let r1 = task.await;
+    // let r2 = task.await; // LỖI: task bắt giữ dữ liệu tuyến tính và đã được await rồi
 }
 ```
 
-Bản thân `Future<T>` mang tính tuyến tính khi tác vụ của nó bắt giữ dữ liệu tuyến tính.
+Một tác vụ hoặc `Future<T>` bắt giữ dữ liệu tuyến tính sẽ kế thừa tính
+tuyến tính và phải được tiêu thụ một lần.
 
 ## Các mẫu thiết kế: API tuyến tính chuẩn tắc {#patterns-canonical-linear-apis}
 
@@ -298,10 +303,11 @@ Mỗi phép chuyển trạng thái đều **tiêu thụ** trạng thái cũ và 
 ### Bộ dựng bảo đảm đầy đủ tại thời điểm biên dịch {#builder-with-compile-time-completeness}
 
 ```verum
-type linear BuilderWithHost<S>    is { url: Text, host: Text };
-type linear BuilderWithAuth<S>    is { url: Text, host: Text, auth: Auth };
+type linear BuilderEmpty    is { url: Text };
+type linear BuilderWithHost is { url: Text, host: Text };
+type linear BuilderWithAuth is { url: Text, host: Text, auth: Auth };
 
-fn start() -> BuilderEmpty { ... }
+fn start(url: Text) -> BuilderEmpty { BuilderEmpty { url } }
 
 implement BuilderEmpty {
     fn host(self, h: Text) -> BuilderWithHost { ... }
@@ -324,10 +330,10 @@ type linear Receiver<T> is { ... };
 
 fn oneshot<T>() -> (Sender<T>, Receiver<T>) { ... }
 
-implement Sender<T> {
+implement<T> Sender<T> {
     fn send(self, value: T) { ... }  // tiêu thụ Sender, không thể gửi hai lần
 }
-implement Receiver<T> {
+implement<T> Receiver<T> {
     async fn recv(self) -> T { ... }
 }
 ```
@@ -337,7 +343,7 @@ implement Receiver<T> {
 ```verum
 type linear Nonce is { bytes: [Byte; 12] };
 
-fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> [Byte] {
+fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> List<Byte> {
     // n bị tiêu thụ; không thể tái sử dụng
     ...
 }
@@ -363,8 +369,8 @@ Kiểu tinh chỉnh được kiểm tra bởi SMT; tính tuyến tính được 
 Một giá trị tuyến tính đi qua ranh giới ngữ cảnh vẫn giữ nguyên tính tuyến tính:
 
 ```verum
-fn run<C>(action: fn(Tx) -> Result using C) -> Result
-    using [Database]
+fn run<T, E, using C>(action: fn(Tx) -> Result<T, E> using C) -> Result<T, E>
+    using [Database, C]
 {
     let tx = db_begin();
     action(tx)  // tx bị tiêu thụ bởi action, hoặc action trả về lỗi

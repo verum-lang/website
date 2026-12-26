@@ -4,7 +4,7 @@ title: "Hệ thống mô-đun"
 description: "Cách bộ nạp, sổ đăng ký, bộ cấp phát ID, quy tắc từ khóa và phân giải phương thức phối hợp trong các lượt biên dịch Verum."
 locale: "vi"
 canonicalId: "architecture/module-system"
-canonicalSha256: "898638192468772b"
+canonicalSha256: "ee99ca772da501e1"
 slug: "/vi/docs/architecture/module-system"
 ---
 
@@ -55,8 +55,8 @@ Cùng một tệp có thể xuất hiện dưới hai đường dẫn phân các
 Cả hai phải phân giải về cùng một khóa. Việc đặt `cog_name` trên
 `ModuleLoader` và `ModuleRegistry` đảm bảo điều này: bất kỳ đường dẫn nào có
 phân đoạn đầu tiên khớp với tên cog sẽ được chuẩn hóa bằng cách tước bỏ phân
-đoạn đó. `Pipeline::new_core` và `Pipeline::new` đều ghim `cog_name = "core"`
-trên sổ đăng ký toàn phiên và trên mọi bộ nạp xuất phát từ phiên đó, nhờ vậy
+đoạn đó. `CompilationPipeline::new_core` và `CompilationPipeline::new` đều
+ghim `cog_name = "core"` trên sổ đăng ký toàn phiên và trên mọi bộ nạp xuất phát từ phiên đó, nhờ vậy
 mọi bộ nạp đều thấy cùng một quy tắc chuẩn hóa.
 
 ## Cấp phát ID hợp nhất — đảm bảo bất biến #2 và #3 {#unified-id-allocation-ensuring-invariants-2-and-3}
@@ -75,7 +75,7 @@ Việc cấp phát `FileId` và `ModuleId` thuộc quyền sở hữu tập trun
   nạp mà nó tạo ra.
 - `Session::module_id_allocator()` và `Session::file_id_allocator()` cấp phát
   các tay cầm `Shared<AtomicU32>` cho các bộ nạp thứ cấp được tạo ở nơi khác
-  (như `lazy_resolver` của `Pipeline::new`).
+  (như `lazy_resolver` của `CompilationPipeline::new`).
 
 Quy tắc thực hành là: **mọi `ModuleLoader` được tạo ra trong một lượt biên
 dịch phải được khởi tạo qua `session.create_module_loader()` hoặc phải gắn cả

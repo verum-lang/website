@@ -4,7 +4,7 @@ title: "Bảng thuật ngữ"
 description: "Tài liệu Verum: Bảng thuật ngữ."
 locale: "vi"
 canonicalId: "reference/glossary"
-canonicalSha256: "e81d6de13174f841"
+canonicalSha256: "1e9cf5bf9c7f6469"
 slug: "/vi/docs/reference/glossary"
 ---
 
@@ -24,15 +24,17 @@ Các thuật ngữ xuất hiện xuyên suốt tài liệu Verum, kèm theo ý n
 
 ## C {#c}
 
-**Capability (Quyền năng)** — (1) Trong hệ thống ngữ cảnh, một quyền năng có kiểu như `Database` hoặc `Logger`. (2) Trong CBGR, một trong tám bit biểu thị các thao tác được phép của một tham chiếu (`READ`, `WRITE`, `EXECUTE`, `DELEGATE`, `REVOKE`, `BORROWED`, `MUTABLE`, `NO_ESCAPE`), tuân theo quy tắc thu hẹp đơn điệu.
+**Capability (Quyền năng)** — (1) Trong hệ thống ngữ cảnh, một phụ thuộc hoặc quyền hạn thời gian chạy đã khai báo (chẳng hạn `Database` hoặc `Database with [Read]`) được cung cấp qua `provide` và được yêu cầu qua `using [...]`. (2) Trong CBGR, một trong tám bit biểu thị các thao tác được phép của một tham chiếu (`READ`, `WRITE`, `EXECUTE`, `DELEGATE`, `REVOKE`, `BORROWED`, `MUTABLE`, `NO_ESCAPE`), tuân theo quy tắc thu hẹp đơn điệu.
 
-**CBGR** — Tham chiếu thế hệ dựa trên quyền năng (Capability-Based Generational References). Cơ chế an toàn bộ nhớ mặc định của Verum: kiểm tra thời gian chạy 1.2–1.7 ns cho mỗi lần giải tham chiếu (mục tiêu thiết kế ≤ 15 ns).
+**CBGR** — Tham chiếu thế hệ dựa trên quyền năng (Capability-Based Generational References). Cơ chế an toàn bộ nhớ mặc định của Verum, hướng tới chi phí kiểm tra thời gian chạy `< 15 ns` cho mỗi lần giải tham chiếu.
 
 **Cog** — Một gói Verum. Tệp lưu trữ có thể phân phối chứa VBC (mã byte Verum), siêu dữ liệu và tùy chọn các chứng chỉ chứng minh.
 
-**Context (Ngữ cảnh)** — Một quyền năng có kiểu được yêu cầu qua `using [...]` và được cung cấp qua `provide`. Thay thế cho biến toàn cục / biến cục bộ theo luồng (thread-local).
+**Computational property (Tính chất tính toán)** — Một phân loại tác dụng phụ tại thời điểm biên dịch được trình kiểm tra kiểu suy diễn (`Pure`, `IO`, `Async`, `Fallible`, `Mutates`, `Divergent`) với chi phí thời gian chạy bằng 0. Tách biệt khỏi ngữ cảnh thời gian chạy (`using [...]`); Verum không có hiệu ứng đại số (algebraic effects).
 
-**Contract (Hợp đồng)** — Đặc tả của hàm: `where requires`, `where ensures`, `invariant` của vòng lặp, `decreases`.
+**Context (Ngữ cảnh)** — Một giao diện phụ thuộc thời gian chạy đã khai báo được yêu cầu qua `using [...]` và được cung cấp qua `provide`. Thay thế cho biến toàn cục và biến cục bộ theo luồng (thread-local).
+
+**Contract (Hợp đồng)** — Đặc tả của hàm hoặc vòng lặp: `requires`, `ensures` (hoặc `where ensures`), `invariant` của vòng lặp, và `decreases`.
 
 **Cubical (Lý thuyết kiểu hình khối)** — Lý thuyết kiểu hình khối (Cubical type theory). Nền tảng của Verum cho các kiểu đường đi (path type) và kiểu quy nạp bậc cao (higher-inductive type) với tính đơn trị tính toán (computational univalence).
 
@@ -50,7 +52,7 @@ Các thuật ngữ xuất hiện xuyên suốt tài liệu Verum, kèm theo ý n
 
 **Execution mode (Chế độ thực thi)** — Trình thông dịch (thông dịch VBC trực tiếp, khởi động tức thì) hoặc AOT (hạ cấp VBC qua LLVM cho CPU, hoặc MLIR cho mã `@device(gpu)`). Verum không có tầng JIT. Xem **[Các tầng thời gian chạy](/vi/docs/architecture/runtime-tiers)**.
 
-**Execution tier (Tầng thực thi)** — Tầng an toàn CBGR được gắn cho mỗi tham chiếu: `Tier0_Full` (mục tiêu thiết kế ≤ 15 ns; 1.2–1.7 ns), `Tier1_Epoch` (1.2–1.7 ns), `Tier2_Gen` (< Tier1_Epoch), `Tier3_Unchecked` (0 ns). Độc lập với chế độ thực thi.
+**Execution tier (Tầng thực thi)** — Một trong hai tầng biên dịch và thực thi của Verum: **Tier 0** (trình thông dịch mã byte VBC trực tiếp) và **Tier 1** (biên dịch nhị phân gốc AOT qua LLVM). Độc lập với tầng tham chiếu. Xem **[Các tầng thời gian chạy](/vi/docs/architecture/runtime-tiers)**.
 
 ## F {#f}
 
@@ -86,11 +88,7 @@ Các thuật ngữ xuất hiện xuyên suốt tài liệu Verum, kèm theo ý n
 
 ## M {#m}
 
-**Theory interop (Tương tác lý thuyết)** — `core.theory_interop`, mô-đun thư viện chuẩn hướng đến nghiên cứu giúp tổ chức các lý thuyết được biểu diễn hình thức như các đối tượng trong một ∞-topos, chuyển dịch giữa chúng qua mở rộng Kan và kiểm toán tính nhất quán qua điều kiện hạ bậc (descent conditions).
-
 **Meta function (Hàm meta)** — `meta fn` — hàm chạy tại thời điểm biên dịch.
-
-**MIR** — Biểu diễn trung gian cấp trung (Mid-level IR) được sử dụng trong các pha tối ưu hóa, nằm giữa AST và VBC.
 
 **Module (Mô-đun)** — Một tệp `.vr` hoặc thư mục có chứa `mod.vr`. Được nạp vào bằng `mount`.
 
@@ -110,9 +108,11 @@ Các thuật ngữ xuất hiện xuyên suốt tài liệu Verum, kèm theo ý n
 
 **Portfolio (verification) (Kiểm chứng danh mục song song)** — Chạy song song nhiều bộ điều hợp bộ giải trên cùng một nghĩa vụ chứng minh và kiểm chứng chéo kết quả.
 
-**Protocol (Giao thức)** — Tên gọi của Verum cho khái niệm mà các ngôn ngữ khác gọi là trait hoặc interface. Được khai báo là `type P is protocol { ... }`.
+**Protocol (Giao thức)** — Tên gọi của Verum cho khái niệm mà các ngôn ngữ khác gọi là trait hoặc interface. Được khai báo là `type P is protocol { ... };`.
 
 ## R {#r}
+
+**Reference tier (Tầng tham chiếu)** — Một trong ba tầng an toàn tham chiếu CBGR của Verum: **Tier 0** (`&T` / `&mut T`, tham chiếu CBGR được quản lý mặc định với mục tiêu kiểm tra `< 15 ns`), **Tier 1** (`&checked T` / `&checked mut T`, tham chiếu được trình biên dịch chứng minh là an toàn thoát với kiểm tra thời gian chạy `0 ns`), và **Tier 2** (`&unsafe T` / `&unsafe mut T`, tham chiếu không kiểm tra với chi phí `0 ns` đòi hỏi chứng minh an toàn thủ công). Độc lập với tầng thực thi.
 
 **Refinement type (Kiểu tinh chỉnh)** — Một kiểu cộng với một vị từ mà mọi giá trị phải thỏa mãn: `Int { self > 0 }`.
 
@@ -133,6 +133,8 @@ Các thuật ngữ xuất hiện xuyên suốt tài liệu Verum, kèm theo ý n
 **Task (Tác vụ)** — Một đơn vị thực thi bất đồng bộ. Được khởi tạo bằng `spawn`; hợp nhất thông qua `JoinHandle`.
 
 **Theorem (Định lý)** — Một phát biểu đã được chứng minh, khai báo bằng từ khóa `theorem`.
+
+**Theory interop (Tương tác lý thuyết)** — `core.theory_interop`, mô-đun thư viện chuẩn hướng đến nghiên cứu giúp tổ chức các lý thuyết được biểu diễn hình thức như các đối tượng trong một ∞-topos, chuyển dịch giữa chúng qua mở rộng Kan và kiểm toán tính nhất quán qua điều kiện hạ bậc (descent conditions).
 
 **ThinRef** — Tham chiếu 16 byte dành cho các kiểu có kích thước cố định.
 

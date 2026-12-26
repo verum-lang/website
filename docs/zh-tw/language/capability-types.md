@@ -4,7 +4,7 @@ title: 權能型別
 description: "透過 `T with [Read, Write, ...]` 實現型別安全的權能衰減。"
 locale: "zh-tw"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ed17863073773bb"
+canonicalSha256: "2579012bed96def0"
 slug: "/zh-tw/docs/language/capability-types"
 ---
 
@@ -125,7 +125,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -153,28 +153,34 @@ fn page(req: Request) -> Response
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 `Mutation` 無法接受 `DatabaseReadOnly` — 協定約束會禁止此行為。
 
-## 呼叫端的權能斷言 {#capability-assertion-at-call-sites}
+## 邊界上的權能檢查 {#capability-assertion-at-call-sites}
 
-針對跨邊界的 API（FFI、非型別化上下文邊界），**`assert_capability`** 內建函式會執行一次性的執行期檢查並限縮型別：
+在一般的 Verum 程式碼內部，權能檢查完全屬於靜態機制——函式參數型別（`db: Database with [Read, Write]`）會在編譯時期強制執行衰減，而無須任何執行時期巨集或轉型。
+
+在非型別化邊界（例如 FFI 控制代碼或外部描述子）處，請將邊界包裝在一個受檢的建構函式中，以驗證權限並回傳攜帶限縮後權能型別的 `Result`：
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // 若缺少則 panic
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-在一般的 Verum 程式碼中極少需要這個逃生門 — 靜態子型別關係會自動傳遞權能。
+一旦建構完成，靜態子型別關係便會自動將權能集合傳遞至每一個下游呼叫。
 
 ## 與 `&T`、`&mut T` 及分級的關係 {#relationship-with-t-mut-t-and-tiers}
 

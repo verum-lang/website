@@ -4,7 +4,7 @@ title: 上下文系統
 description: "Verum 文件：上下文系統。"
 locale: "zh-tw"
 canonicalId: "language/context-system"
-canonicalSha256: "68a7821bd4325b8f"
+canonicalSha256: "c5aa409ab416952c"
 slug: "/zh-tw/docs/language/context-system"
 ---
 
@@ -242,12 +242,12 @@ fn maybe_log(msg: &Text)
            Metrics if cfg.metrics_enabled]
 {
     Logger.info(msg);
-    if cfg.analytics_enabled { Analytics.track(msg); }
-    if cfg.metrics_enabled   { Metrics.increment("msgs"); }
+    @cfg(feature = "analytics_enabled") { Analytics.track(msg); }
+    @cfg(feature = "metrics_enabled")   { Metrics.increment("msgs"); }
 }
 ```
 
-`cfg.flag` 是來自 `Verum.toml` 功能設定（features）的編譯時期布林值。使用 `--features analytics` 編譯時會啟用該條件能力；未啟用時則既不要求也不會發出該上下文。
+在 `using [...]` 內部，`cfg.<flag>` 是由 `Verum.toml` `[features]` 支援的編譯時期條件；在函式主體內部，則請使用 `@cfg(feature = "...")`（請參閱[屬性 → 條件編譯](/zh-tw/docs/language/attributes#conditional-compilation-cfg)）。使用 `--features analytics_enabled` 編譯時會啟用該條件能力；未啟用時則既不要求也不會發出該上下文。
 
 條件也可以是：
 
@@ -397,7 +397,7 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 典型的頂層進入點會一次分層提供所有上下文。以下是一份結構草圖，而非獨立可執行程式：`ConsoleLogger`、`PrometheusMetrics`、`HttpServer`、`Request`/`Response` 與 `ok_response` 由應用程式提供——`core` 則內建了 `PgConfig`、`PgAdapter`、`LogLevel` 以及 `SystemClock`（透過 `core.database.sqlite.native.l0_vfs.clock.system_clock()`）。
 
 ```verum
-fn main() {
+async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
             Clock    = SystemClock.new(),
@@ -407,15 +407,16 @@ fn main() {
         let mut server = HttpServer.bind(&":8080").await?;
         server.serve(|req| handle(req)).await?;
     }
+    Result.Ok(())
 }
 
-async fn handle(req: Request) -> Response
+async fn handle(req: Request) -> Result<Response, AppError>
     using [Database, Logger, Clock, Metrics]
 {
     let now = Clock.now();
     Logger.info(&f"req {req.path} at {now}");
     Metrics.increment("requests.total");
-    ok_response(&Database.find_user(req.auth)?)
+    Result.Ok(ok_response(&Database.find_user(req.auth)?))
 }
 ```
 
@@ -445,7 +446,7 @@ async fn test_handler() {
             Clock    = FakeClock.at(epoch()),
             Metrics  = NullMetrics.new() {
         let req = Request.get("/users/42");
-        let resp = handle(req).await;
+        let resp = handle(req).await.unwrap();
         assert_eq(resp.status.code(), 200);
     }
 }
@@ -462,7 +463,7 @@ type NullMetrics is {};
 ```
 :::
 
-不需要模擬框架，也不需要 DI 容器。上下文只是型別；`provide` 只是指派；編譯器會處理其餘一切。
+不需要模擬框架，也不需要 DI 容器。上下文是已宣告的能力介面（而非一般的值型別）；`provide` 會為詞法作用域繫結一個具體實作，編譯器則會驗證其餘一切。
 
 完整建置流程請參閱 [HTTP 服務教學](/zh-tw/docs/tutorials/http-service)。
 

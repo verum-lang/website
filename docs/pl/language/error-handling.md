@@ -4,7 +4,7 @@ title: Obsługa błędów
 description: "Dokumentacja Verum: Obsługa błędów."
 locale: "pl"
 canonicalId: "language/error-handling"
-canonicalSha256: "29c73e213663aea1"
+canonicalSha256: "319eef3518946566"
 slug: "/pl/docs/language/error-handling"
 ---
 
@@ -193,23 +193,35 @@ Nie ma tu wariantu `Err(DivByZero)`, ponieważ `b` nie może wynosić zero — w
 
 ## Nadzór {#supervision}
 
-W długo działających systemach współbieżnych `Supervisor` restartuje zadania,
-które uległy awarii, zgodnie z przyjętą polityką:
+W długo działających systemach współbieżnych `SupervisorHandle` (implementujący
+protokół `Supervisor` w `core.runtime.supervisor`) nadzoruje i restartuje
+zadania potomne, które uległy awarii, zgodnie ze strategią `SupervisionStrategy`:
 
 ```verum
-let sup = Supervisor.new(SupervisionStrategy.OneForOne);
-sup.spawn(ChildSpec {
-    name: "worker",
-    task: worker_loop(),
-    restart: RestartPolicy.Permanent,
-});
-sup.run().await;
+mount core.runtime.supervisor.{
+    ChildSpec,
+    SupervisorConfig,
+    SupervisorError,
+    SupervisorHandle,
+};
+
+async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
+    let sup = SupervisorHandle.new(SupervisorConfig.one_for_one("workers"));
+    sup.supervise(worker_loop, ChildSpec.permanent("worker")).await?;
+    Result.Ok(sup)
+}
 ```
 
-Polityki:
-- `OneForOne` — zrestartuj zadanie, które uległo awarii, pozostawiając jego rodzeństwo uruchomione.
-- `OneForAll` — zrestartuj zadanie, które uległo awarii, oraz całe jego rodzeństwo.
-- `RestForOne` — zrestartuj zadanie, które uległo awarii, oraz wszystkie uruchomione po nim.
+`supervise` przyjmuje fabrykę obiektów future (`fn() -> F`), dzięki czemu
+nadzorca może utworzyć nowy obiekt future przy każdym restarcie, w parze z
+`ChildSpec` skonfigurowanym za pomocą `SupervisorRestartStrategy`
+(`Permanent`, `Transient` lub `Temporary`). Wywołaj `sup.shutdown().await`,
+aby czysto zatrzymać nadzorcę oraz wszystkie nadzorowane zadania potomne.
+
+Strategie nadzoru (`SupervisionStrategy`):
+- `OneForOne` — zrestartuj wyłącznie zadanie potomne, które uległo awarii, pozostawiając jego rodzeństwo uruchomione.
+- `OneForAll` — zrestartuj zadanie potomne, które uległo awarii, oraz całe jego rodzeństwo.
+- `RestForOne` — zrestartuj zadanie potomne, które uległo awarii, oraz wszystkie zadania potomne uruchomione po nim.
 
 ## Wyłączniki obwodu {#circuit-breakers}
 
@@ -332,9 +344,8 @@ async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
         else               { breaker.record_failure(); }
 
         match outcome {
-            Result.Ok(_)                  => Logger.info(&f"sent {ev.id}"),
-            Result.Err(Error.CircuitOpen) => return Result.Err(Error.CircuitOpen),
-            Result.Err(e)                 => return Result.Err(Error.Exhausted),
+            Result.Ok(_)  => Logger.info(&f"sent {ev.id}"),
+            Result.Err(_) => return Result.Err(Error.Exhausted),
         }
     }
     Result.Ok(())

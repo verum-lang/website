@@ -4,7 +4,7 @@ title: Sözlük
 description: "Verum belgeleri: Sözlük."
 locale: "tr"
 canonicalId: "reference/glossary"
-canonicalSha256: "e81d6de13174f841"
+canonicalSha256: "1e9cf5bf9c7f6469"
 slug: "/tr/docs/reference/glossary"
 ---
 
@@ -31,26 +31,35 @@ bir değiştirilebilir (`&mut T`) referans.
 
 ## C {#c}
 
-**Yetki (Capability)** — (1) Bağlam sisteminde `Database` veya `Logger`
-gibi tiplenmiş bir etki. (2) CBGR'de (yetki tabanlı nesil referansları),
-monotonik daraltmaya tabi olarak bir referansın izin verilen işlemlerini
-belirten sekiz bitten biri (`READ`, `WRITE`, `EXECUTE`, `DELEGATE`,
-`REVOKE`, `BORROWED`, `MUTABLE`, `NO_ESCAPE`).
+**Yetki (Capability)** — (1) Bağlam sisteminde `provide` aracılığıyla
+sağlanan ve `using [...]` aracılığıyla istenen, bildirilmiş bir çalışma
+zamanı bağımlılığı veya izni (`Database` veya `Database with [Read]`
+gibi). (2) CBGR'de (yetki tabanlı nesil referansları), monotonik
+daraltmaya tabi olarak bir referansın izin verilen işlemlerini belirten
+sekiz bitten biri (`READ`, `WRITE`, `EXECUTE`, `DELEGATE`, `REVOKE`,
+`BORROWED`, `MUTABLE`, `NO_ESCAPE`).
 
 **CBGR** — Yetki Tabanlı Nesil Referansları (Capability-Based
-Generational References). Verum'un varsayılan bellek güvenliği
-mekanizması: dereferans başına 1.2–1.7 ns çalışma zamanı denetimi
-(≤ 15 ns tasarım hedefi).
+Generational References). Dereferans başına `< 15 ns` çalışma zamanı
+denetim ek yükünü hedefleyen Verum'un varsayılan bellek güvenliği
+mekanizması.
 
 **Cog** — Bir Verum paketi. VBC (Verum bayt kodu), meta veri ve isteğe
 bağlı kanıt sertifikaları içeren dağıtılabilir arşiv.
 
-**Bağlam (Context)** — `using [...]` aracılığıyla istenen ve `provide`
-ile sağlanan tiplenmiş bir yetki. Global / iş parçacığı-yerel
-(thread-local) değişkenlerin yerini alır.
+**Hesaplama özelliği (Computational property)** — Tür denetleyicisi
+tarafından sıfır çalışma zamanı ek yüküyle çıkarılan derleme zamanı yan
+etki sınıflandırması (`Pure`, `IO`, `Async`, `Fallible`, `Mutates`,
+`Divergent`). Çalışma zamanı bağlamlarından (`using [...]`) ayrıdır;
+Verum'da cebirsel etkiler (algebraic effects) yoktur.
 
-**Sözleşme (Contract)** — Bir fonksiyon belirtimi: `where requires`,
-`where ensures`, döngü `invariant`, `decreases`.
+**Bağlam (Context)** — `using [...]` aracılığıyla istenen ve `provide`
+ile sağlanan, bildirilmiş bir çalışma zamanı bağımlılığı arayüzü. Global
+ve iş parçacığı-yerel (thread-local) değişkenlerin yerini alır.
+
+**Sözleşme (Contract)** — Bir fonksiyon veya döngü belirtimi:
+`requires`, `ensures` (veya `where ensures`), döngü `invariant` ve
+`decreases`.
 
 **Kübik (Cubical)** — Kübik tip kuramı (Cubical type theory).
 Hesaplamalı tekdeğerlilik (computational univalence) ile yol türleri ve
@@ -81,10 +90,10 @@ yorumlama, anında başlatma) veya AOT (CPU için LLVM üzerinden, ya da
 `@device(gpu)` kodu için MLIR üzerinden indirgenen VBC). Verum'da JIT
 katmanı yoktur. Bkz. **[Çalışma zamanı katmanları](/tr/docs/architecture/runtime-tiers)**.
 
-**Yürütme katmanı (Execution tier)** — Her referansa eklenen CBGR
-güvenlik katmanı: `Tier0_Full` (≤ 15 ns tasarım hedefi; 1.2–1.7 ns),
-`Tier1_Epoch` (1.2–1.7 ns), `Tier2_Gen` (< `Tier1_Epoch`),
-`Tier3_Unchecked` (0 ns). Yürütme kipinden bağımsızdır.
+**Yürütme katmanı (Execution tier)** — Verum'un iki derleme ve yürütme
+katmanından biri: **Katman 0** (doğrudan VBC bayt kodu yorumlayıcısı)
+ve **Katman 1** (LLVM AOT yerel ikili derlemesi). Referans katmanından
+bağımsızdır. Bkz. **[Çalışma zamanı katmanları](/tr/docs/architecture/runtime-tiers)**.
 
 ## F {#f}
 
@@ -135,17 +144,8 @@ LSP 3.17'yi gerçekler.
 
 ## M {#m}
 
-**Kuram birlikte çalışabilirliği (Theory interop)** — `core.theory_interop`;
-biçimsel olarak temsil edilen kuramları bir ∞-topos içindeki nesneler
-olarak düzenleyen, Kan uzantıları aracılığıyla aralarında çeviri yapan
-ve iniş (descent) koşulları aracılığıyla tutarlılığı denetleyen
-araştırma odaklı standart kütüphane modülü.
-
 **Meta fonksiyon (Meta function)** — `meta fn` — derleme zamanında çalışan
 bir fonksiyon.
-
-**MIR** — AST ile VBC arasında, optimizasyon aşamalarında kullanılan orta
-düzey ara temsil (Mid-level IR).
 
 **Modül (Module)** — Bir `.vr` dosyası veya içinde `mod.vr` bulunan bir
 dizin. `mount` ile içe aktarılır.
@@ -176,10 +176,19 @@ eşit olduğunun, taşınabilen (transport) veri olarak ele alınan kanıtı.
 çapraz doğrulama.
 
 **Protokol (Protocol)** — Diğer dillerin trait veya interface olarak
-adlandırdığı yapının Verum'daki adı. `type P is protocol { ... }`
+adlandırdığı yapının Verum'daki adı. `type P is protocol { ... };`
 şeklinde bildirilir.
 
 ## R {#r}
+
+**Referans katmanı (Reference tier)** — Verum'un üç CBGR referans
+güvenliği katmanından biri: **Katman 0** (`&T` / `&mut T`, `< 15 ns`
+doğrulama hedefli varsayılan yönetilen CBGR referansı), **Katman 1**
+(`&checked T` / `&checked mut T`, `0 ns` çalışma zamanı denetimli,
+derleyici tarafından kaçış-güvenli olduğu kanıtlanmış referans) ve
+**Katman 2** (`&unsafe T` / `&unsafe mut T`, elle güvenlik kanıtı
+gerektiren `0 ns` ek yüklü denetimsiz referans). Yürütme katmanından
+bağımsızdır.
 
 **İyileştirme türü (Refinement type)** — Bir tür ile her değerin
 sağlaması gereken bir yüklem: `Int { self > 0 }`.
@@ -214,6 +223,12 @@ başlatılır; bir `JoinHandle` aracılığıyla birleştirilir.
 
 **Teorem (Theorem)** — `theorem` anahtar sözcüğüyle bildirilen
 kanıtlanmış ifade.
+
+**Kuram birlikte çalışabilirliği (Theory interop)** — `core.theory_interop`;
+biçimsel olarak temsil edilen kuramları bir ∞-topos içindeki nesneler
+olarak düzenleyen, Kan uzantıları aracılığıyla aralarında çeviri yapan
+ve iniş (descent) koşulları aracılığıyla tutarlılığı denetleyen
+araştırma odaklı standart kütüphane modülü.
 
 **ThinRef** — Boyutlu türler için 16 baytlık referans.
 

@@ -1,10 +1,10 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: Jam Pertama Anda
 description: "Buka ruang kerja Studio, jalankan program dan skrip, serta verifikasi kontrak fungsi terbatas."
 locale: "id"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1186caea19151155"
+canonicalSha256: "9c039ec0d42d5b4d"
 slug: "/id/docs/getting-started/first-hour"
 ---
 
@@ -48,10 +48,11 @@ fn main() {
 }
 ```
 
-Pilih **Check module**, lalu **Run**. Program mencetak `49`. Saat editor
-aktif, Command/Ctrl + Shift + Enter memeriksa modul dan Command/Ctrl + Enter
-menjalankannya. Kedua tindakan tersebut menggunakan buffer editor yang dikirimkan,
-sehingga suntingan yang belum disimpan dapat memiliki hasilnya sendiri. Command/Ctrl + S
+Pilih **Check source** (tombol **Check**), lalu **Run source** (**Run**). Program
+mencetak `49`. Saat editor aktif, Command/Ctrl + Shift + Enter menjalankan
+**Check source** dan Command/Ctrl + Enter menjalankan **Run source**. Kedua
+tindakan tersebut menggunakan buffer editor yang dikirimkan, sehingga suntingan
+yang belum disimpan dapat memiliki hasilnya sendiri. Command/Ctrl + S
 menyimpan kode sumber ke disk.
 
 Perintah terminal yang setara menggunakan berkas yang telah disimpan:
@@ -76,7 +77,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-Pilih **Run** untuk mencetak `42`. Baris shebang memilih penguraian skrip, yang
+Pilih **Run source** (**Run**) untuk mencetak `42`. Baris shebang memilih penguraian skrip, yang
 mengizinkan pernyataan tingkat atas tanpa `fn main()`. Skrip tersimpan yang sama dapat
 dijalankan secara langsung:
 
@@ -114,7 +115,10 @@ besar daripada masukannya. Di terminal, minta verifikasi untuk fungsi ini:
 verum verify increment.vr --function increment --timeout 15
 ```
 
-Laporan harus berisi **1 proved, 0 failed, 0 timeout, 0 skipped**. Ini adalah hasil
+Baris ringkasan melaporkan setiap kategori hasil secara terpisah — untuk berkas ini:
+`Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`
+(dengan `1 without obligations` adalah `main`). Periksa bahwa `proved` bernilai
+`1` dan bahwa `failed`, `timeout`, serta `skipped` semuanya bernilai `0`. Ini adalah hasil
 mesin verifikasi formal untuk fungsi yang dipilih beserta kontraknya yang dinyatakan
 di bawah model pemverifikasi. Ini bukan pembuktian atas keseluruhan aplikasi,
 kompiler, atau semua perilaku waktu jalan. Kewajiban yang mengalami timeout atau dilewati

@@ -4,7 +4,7 @@ title: Modello di compilazione
 description: "Come il compilatore di Verum pianifica la metaprogrammazione: architettura multi-pass, sandbox meta, garanzie di determinismo e limiti di risorse."
 locale: "it"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/it/docs/language/meta/compilation-model"
 ---
 
@@ -45,16 +45,32 @@ dichiarazioni.
 
 ### Passaggio 2 — Espansione delle macro {#pass-2-expand-macros}
 
-Utilizzando i registri del Passaggio 1, la fase di espansione delle macro espande i
-costrutti a tempo di compilazione:
+Utilizzando i registri del Passaggio 1, `MacroExpansionPhase`
+(`crates/verum_compiler/src/phases/macro_expansion.rs`, collegata in
+`verum_compiler::api::compile_with_config`) espande i costrutti a tempo
+di compilazione:
 
 1. I derive integrati a livello di sorgente (`Clone`, `PartialEq`, `Eq`, `Hash`,
    `TypedRow`, `MysqlTypedRow`, oltre a `Ord` e `Default` nei progetti) generano normali
    blocchi `implement`.
-2. I letterali con tag vengono analizzati e validati tramite `LiteralRegistry`.
+2. I letterali con tag (`LiteralKind::Tagged`) vengono analizzati e validati
+   tramite `LiteralRegistry`.
 3. `MetaLinter` analizza le meta-funzioni per rilevare schemi non sicuri (`@safe`/`@unsafe`).
 4. Gli splice di quote vengono espansi sotto il sistema di igiene, seguiti da un
    controllo di igiene post-splice per intercettare eventuali catture accidentali.
+
+:::note{title="Pipeline CLI predefinita vs `MacroExpansionPhase`"}
+
+La `CompilationPipeline` CLI predefinita (`verum check`, `verum run`,
+`verum build`) non invoca `LiteralRegistry::parse_literal` sui letterali con
+tag: `verum_fast_parser` verifica la struttura di base per `json#` e `sh#`,
+`verum_types` assegna i tipi nominali dei tag e `verum_vbc` abbassa `sh#`
+direttamente a `ShellCommand.new(...)`. Consulta
+**[Letterali con tag](/it/docs/language/tagged-literals)** e
+**[Gestori di letterali](./literal-handlers)** per il confine esatto della
+pipeline.
+
+:::
 
 ### Passaggio 3 — Analisi semantica {#pass-3-semantic-analysis}
 

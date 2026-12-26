@@ -4,7 +4,7 @@ title: Padrões Ativos
 description: "Padrões definidos pelo usuário no estilo F# — totais, parciais e parametrizados."
 locale: "pt-br"
 canonicalId: "language/active-patterns"
-canonicalSha256: "338e160592facad1"
+canonicalSha256: "272b4e3851b09d28"
 slug: "/pt-br/docs/language/active-patterns"
 ---
 
@@ -110,7 +110,7 @@ o **segundo** contém o sujeito da correspondência. Padrões totais parametriza
 Um padrão que retorna `Maybe<T>` é **parcial**: ao corresponder, ele produz um `T` que o ramo de `match` pode vincular:
 
 ```verum
-pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int();
+pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int().ok();
 
 match input {
     ParseInt()(n) => print(f"parsed {n}"),
@@ -123,13 +123,18 @@ Os segundos parênteses `(n)` contêm um **padrão de vinculação** — um padr
 Padrões parciais parametrizados funcionam da mesma maneira:
 
 ```verum
+mount core.text.regex.Regex;
+
 pattern RegexMatch(re: Text)(s: &Text) -> Maybe<List<Text>> =
-    Regex.new(re).captures(s).map(|caps| caps.groups());
+    match Regex.new(re) {
+        Result.Ok(compiled) => compiled.captures(s.clone()),
+        Result.Err(_) => Maybe.None,
+    };
 
 fn describe(email: &Text) {
     match email {
         RegexMatch("^([^@]+)@([^@]+)$")(groups) =>
-            print(f"user = {groups[0]}, domain = {groups[1]}"),
+            print(f"user = {groups[1]}, domain = {groups[2]}"),
         _ => print("invalid email"),
     }
 }
@@ -140,7 +145,7 @@ Ou a forma enxuta sem parâmetros:
 ```verum
 pattern HeadTail<T>(xs: &List<T>) -> Maybe<(T, List<T>)> =
     if xs.is_empty() { Maybe.None }
-    else { Maybe.Some((xs[0], xs.slice_from(1))) };
+    else { Maybe.Some((xs[0], xs.slice(1, xs.len()))) };
 
 match items {
     HeadTail()((h, t)) => process(h, t),
@@ -156,7 +161,7 @@ Padrões ativos aparecem **em qualquer lugar onde um padrão possa aparecer** �
 let [Positive() & Even() & first, ..] = numbers
     else { fallback() };
 
-for (InRange(0, 255)(byte), offset) in stream.enumerate() {
+for (InRange(0, 255)() & byte, offset) in stream.enumerate() {
     write_at(offset, byte);
 }
 
@@ -189,17 +194,14 @@ Prefira padrões ativos quando a condição for reutilizável ou aparecer em vá
 
 ## Visibilidade {#visibility}
 
-Um `public pattern` é exportado como qualquer outro item. Padrões privados são locais ao módulo. Padrões podem ser definidos em blocos `implement` e herdam os parâmetros genéricos do implementador.
+Um `public pattern` é exportado como qualquer outro item de nível superior. Padrões privados são locais ao módulo. Padrões ativos são sempre declarações de nível superior — blocos `implement` admitem funções, tipos associados, constantes e cláusulas `proof`, não itens `pattern` —, portanto um padrão com escopo em um tipo genérico declara seus próprios parâmetros de tipo:
 
 ```verum
-// Um padrão é um item de nível superior: `impl_item` na gramática admite
-// `fn`, um alias de tipo, uma const e uma cláusula proof — não `pattern` — portanto,
-// um padrão com escopo em um tipo carrega ele mesmo seu parâmetro de tipo.
 public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
-    forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1];
 
 match numbers {
-    List.Sorted() => "already sorted",
+    Sorted() => "already sorted",
     _ => "needs sort",
 }
 ```
@@ -237,13 +239,13 @@ O corpo de `unreachable()` é otimizado e eliminado se o solucionador puder prov
 
 ## Guia rápido de declarações {#declaration-cheatsheet}
 
-| Formato                              | Declaração                                                | Uso no local de `match`  |
-|--------------------------------------|-----------------------------------------------------------|--------------------------|
-| Total, sem parâmetros                | `pattern Even(n) -> Bool = n%2==0;`                       | `Even()`                 |
-| Total, com parâmetros                | `pattern InRange(lo, hi)(n) -> Bool = lo<=n<=hi;`          | `InRange(0, 100)()`      |
-| Parcial, sem parâmetros              | `pattern Parse(s) -> Maybe<Int> = s.parse_int();`          | `Parse()(n)`             |
-| Parcial, com parâmetros              | `pattern Match(re)(s) -> Maybe<Text> = re.find(s);`        | `Match(rx#"...")(g)`     |
-| Parcial genérico                     | `pattern First<T>(xs) -> Maybe<T> = xs.first();`           | `First()(h)`             |
+| Formato                              | Declaração                                                                | Uso no local de `match` |
+|--------------------------------------|---------------------------------------------------------------------------|-------------------------|
+| Total, sem parâmetros                | `pattern Even(n: Int) -> Bool = n % 2 == 0;`                              | `Even()`                |
+| Total, com parâmetros                | `pattern InRange(lo: Int, hi: Int)(n: Int) -> Bool = lo <= n && n <= hi;` | `InRange(0, 100)()`     |
+| Parcial, sem parâmetros              | `pattern Parse(s: &Text) -> Maybe<Int> = s.parse_int().ok();`             | `Parse()(n)`            |
+| Parcial, com parâmetros              | `pattern Match(re: Regex)(s: &Text) -> Maybe<Text> = re.find(s.clone());` | `Match(rx#"...")(g)`    |
+| Parcial genérico                     | `pattern First<T>(xs: &List<T>) -> Maybe<T> = xs.first();`                | `First()(h)`            |
 
 ## Gramática {#grammar}
 

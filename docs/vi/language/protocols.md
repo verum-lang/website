@@ -4,7 +4,7 @@ title: "Giao thức"
 description: "Tài liệu Verum: Giao thức."
 locale: "vi"
 canonicalId: "language/protocols"
-canonicalSha256: "acbf5010e255412e"
+canonicalSha256: "86b2e5709d15b59d"
 slug: "/vi/docs/language/protocols"
 ---
 
@@ -283,7 +283,7 @@ chữ ký:
 type Iterator is protocol {
     type Item;
     fn fold<U>(self, init: U, f: fn(U, Self.Item) -> U) -> U;
-}
+};
 ```
 
 `Self.Item` đến từ triển khai iterator. Mỗi lời gọi chọn

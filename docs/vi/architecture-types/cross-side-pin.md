@@ -5,7 +5,7 @@ description: "Cách các khai báo `core.architecture.*` phía Verum duy trì s�
 slug: "/vi/docs/architecture-types/cross-side-pin"
 locale: "vi"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "73e287727d595b95"
+canonicalSha256: "6c1cfbf9019146ef"
 ---
 
 # Căn chỉnh liên phía — các phép kiểm tra ghim nhân ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}
@@ -21,7 +21,7 @@ ATS-V tách phần cài đặt của mình ra hai phía:
   thông qua các hàm nội tại (intrinsic).
 
 Cả hai phía phải thống nhất với nhau. Bộ phân tích cú pháp chấp nhận chuỗi
-biến thể `"Check"` để dựng `Tier::Check`; nếu kiểu ở phía Verum được đặt
+biến thể `"Check"` để dựng `verum_kernel::arch::Tier::Check`; nếu kiểu ở phía Verum được đặt
 tên là `Tier.TierCheck`, sẽ không có cog nào tạo ra được một khai báo có
 thể phân tích cú pháp được. Bộ kiểm tra ghim liên phía loại bỏ hoàn toàn
 lớp trôi lệch âm thầm này.
@@ -106,6 +106,14 @@ chiều trên tất cả các mô-đun `core/architecture/*.vr` và
 | `CorpusInvariant` | `core.architecture.corpus.CorpusInvariant` | `verum_kernel::arch_corpus::CorpusInvariant` | 4 |
 | `CorpusViolation` | `core.architecture.corpus.CorpusViolation` | `verum_kernel::arch_corpus::CorpusViolation` | bản ghi |
 | `CorpusReport` | `core.architecture.corpus.CorpusReport` | `verum_kernel::arch_corpus::CorpusReport` | bản ghi |
+
+Đối với việc phân tích cú pháp thuộc tính, `core.architecture.parse.ArchParseError`
+phản chiếu 5 biến thể lỗi chuẩn tắc phía Verum (`UnknownField`, `InvalidValue`,
+`MissingRequired`, `UnknownVariant`, `NotAnArchModuleAttribute`) và triển khai
+`Display`, `Debug`, `PartialEq`, và `Eq`, trong khi
+`verum_kernel::arch_parse::ArchParseError` bổ sung thêm biến thể thứ 6 chỉ có
+ở nhân là `DuplicateDeclaration` cho các khai báo hoặc trường bị lặp mà không
+có thứ tự ưu tiên ghi đè ngầm định.
 
 ### 1.6 Căn chỉnh hàm bổ trợ {#1-6-helper-function-alignment}
 
@@ -193,7 +201,7 @@ không khớp.
 Những chú thích khẳng định "sự căn chỉnh liên phía đã được ghim" mà không
 có một bài kiểm tra thực thi được sẽ tạo ra một *bất biến dối trá*: khai báo
 ở phía Verum có thể âm thầm tách rời khỏi bộ phân tích cú pháp của nhân
-(ví dụ, khai báo `| TierCheck` trong khi `arch_parse::parse_tier` chỉ chấp
+(ví dụ, khai báo `| TierCheck` trong khi `verum_kernel::arch_parse::parse_tier` chỉ chấp
 nhận `"Check"`). `pin_tier_variants_aligned` khẳng định tường minh cả việc
 `| Check` có mặt lẫn việc `| TierCheck` vắng mặt, biến quy tắc căn chỉnh
 thành một phép kiểm tra được cưỡng chế khi biên dịch thay vì văn xuôi.
@@ -288,15 +296,19 @@ mang một khai báo tự chứng thực `@arch_module(...)`.
 
 ### `pin_universal_arch_module_coverage_in_core` {#pinuniversalarchmodulecoverageincore}
 
-Mọi tệp `.vr` nằm đệ quy dưới `core/` (loại trừ `target/`) mà phân tích cú
-pháp được với tiêu đề `module core...;` đều phải mang siêu dữ liệu ranh giới
-mô-đun `@arch_module(...)` hợp lệ được chấp nhận bởi
+Thư viện chuẩn `core/` duy trì **100% độ bao phủ `@arch_module`** trên
+toàn bộ các tệp `.vr` mang khai báo mô-đun: mọi tệp `.vr` nằm đệ quy
+dưới `core/` (loại trừ `target/`) mà phân tích cú pháp được với tiêu đề
+`module core...;` đều phải mang siêu dữ liệu ranh giới mô-đun
+`@arch_module(...)` hợp lệ được chấp nhận bởi
 `verum_fast_parser::FastParser` và
 `verum_kernel::arch_parse::declared_arch_shape_of_module`. Phép kiểm tra
-này khẳng định độ bao phủ khai báo (không phải độ bao phủ chứng minh hay
-sự tuân thủ của mô-đun) và ghim một ngưỡng sàn an toàn ít nhất 1500 cog có
-chú thích nhằm chống lại việc xóa nhầm thư mục. Các tệp không có tiêu đề
-`module core...;` sẽ được tự động bỏ qua.
+này khẳng định độ bao phủ khai báo hoàn chỉnh với zero tệp mang mô-đun
+chưa được chú thích (không phải độ bao phủ chứng minh hay sự tuân thủ của
+mô-đun), được hậu thuẫn bởi ngưỡng sàn an toàn chống thoái lui trong
+`k_arch_v_alignment.rs` (ít nhất 1500 cog có chú thích) nhằm chống lại
+việc xóa nhầm thư mục. Các tệp không có tiêu đề `module core...;` sẽ
+được tự động bỏ qua.
 
 ### `pin_counterfactual_helpers_present` / `pin_adjunction_helpers_present` / `pin_yoneda_helpers_present` {#pincounterfactualhelperspresent-pinadjunctionhelperspresent-pinyonedahelperspresent}
 
@@ -456,7 +468,7 @@ Cả khai báo Rust (`pub enum` / `pub struct` trong
 | `anti_patterns.vr` ↔ `arch_anti_pattern.rs` | 4 | `AntiPatternCode`, `Severity`, `AntiPatternViolation`, `DiagnosticContext` |
 | `corpus.vr` ↔ `arch_corpus.rs` | 3 | `CorpusInvariant`, `CorpusViolation`, `CorpusReport` |
 | `composition.vr` ↔ `arch_composition.rs` | 1 | `CompositionResult` |
-| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` |
+| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` (5 biến thể phía Verum triển khai `Display`, `Debug`, `PartialEq`, `Eq`; nhân bổ sung biến thể thứ 6 `DuplicateDeclaration`) |
 | `phase.vr` ↔ `arch_phase.rs` | 4 | `ModuleArchResult`, `ArchPhaseReport`, `CompositionStep`, `CompositionVerificationReport` |
 | `mtac.vr` ↔ `arch_mtac.rs` | 11 | `TimePoint`, `DecisionOption`, `Decision`, `Observer`, `ArchProposition`, `ModalAssertion`, `ComplexityClass`, `Reversibility`, `ArchEvolution`, `CounterfactualPair`, `AdjunctionWitness` |
 | `counterfactual.vr` ↔ `arch_counterfactual.rs` | 6 | `ArchMetric`, `MetricValue`, `InvariantStatus`, `MetricComparison`, `InvariantEvaluation`, `CounterfactualReport` |

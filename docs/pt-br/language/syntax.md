@@ -4,7 +4,7 @@ title: Sintaxe
 description: A superfície léxica e sintática completa de Verum.
 locale: "pt-br"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/pt-br/docs/language/syntax"
 ---
 
@@ -82,9 +82,10 @@ palavras-chave recusadas em posição de vinculação e de todas as palavras-cha
 | **Contratos**        | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some`    |
 | **Provas**           | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **Tipos**            | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **Valores**          | `true`, `false`, `null`                                              |
+| **Valores**          | `true`, `false`                                                      |
 
-A enumeração completa é normativa e está em
+Verum não possui a palavra-chave nem o literal `null`; a ausência é representada
+por `Maybe.None`. A enumeração completa é normativa e está em
 **[Palavras-chave](/pt-br/docs/reference/keywords)**.
 
 ### Identificadores {#identifiers}
@@ -219,12 +220,14 @@ mas o abaixamento de especificadores de formato ainda não despacha para eles.
 :::
 
 Strings multilinhas brutas (`"""..."""`) não processam sequências de escape e
-não interpolam; um `"""` literal dentro do corpo é escapado
-duplicando para `""""`:
+não interpolam. Aspas `"` e `""` embutidas não exigem escape; uma sequência de
+três ou mais `"` consecutivas fecha o literal, com quaisquer aspas excedentes
+além do `"""` de fechamento retidas como aspas finais literais:
 
 ```verum
-let r1 = """content with " inside""";        // single quotes need no escaping
-let r2 = """""value""""";                    // literal """ doubled as """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value" (4 aspas de fechamento -> 1 " literal + """)
+let r3 = """""double-quoted""""";            // ""double-quoted"" (5 aspas de fechamento -> 2 "" literais + """)
 ```
 
 Para strings multilinhas com interpolação, use `f"""..."""` (com
@@ -239,11 +242,15 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-Literais com tag são **validados em tempo de compilação** pela gramática da tag
-e produzem valores tipados (`JsonValue`, `SqlQuery`, `Regex`, `Url`,
-`DateTime`, `IpAddress`…). Veja
+Literais com tag carregam uma etiqueta de domínio que atribui um tipo nominal
+(`Json`, `SqlQuery`, `Regex`, `Uri`, `DateTime`, `IpAddr`, `ShellCommand`, …)
+em vez de `Text` simples. No pipeline padrão da CLI, `json#` e `sh#` recebem
+verificações estruturais em tempo de análise sintática e `sh#` é rebaixado
+diretamente para `ShellCommand`; a análise completa de conteúdo em tempo de
+compilação via `LiteralRegistry` executa em `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`). Veja
 **[Literais com tag](/pt-br/docs/language/tagged-literals)** para o registro
-completo.
+completo e os limites atuais de validação.
 
 ### Literais de caractere {#character-literals}
 

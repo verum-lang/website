@@ -5,7 +5,7 @@ description: "Quarantasei difetti architetturali canonici rilevati da ATS-V in c
 slug: "/it/docs/architecture-types/anti-patterns"
 locale: "it"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "bf74eb65d35a8475"
+canonicalSha256: "0df0ac8837192807"
 ---
 
 # Catalogo degli anti-pattern — panoramica {#anti-pattern-catalog-overview}
@@ -142,7 +142,7 @@ termini di prova verificati dal kernel.
 
 **Rimedio.** Sostituire i campi testimone booleani nudi con un termine di prova
 tipizzato verificabile dal kernel, oppure classificare esplicitamente il modulo
-come `MechanisationStatus::SkeletonOnly`.
+come `verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly`.
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
 
@@ -166,7 +166,8 @@ autorità di prova senza verifica nel kernel vincolata all'enunciato o replay.
 
 **Rimedio.** Eseguire il replay del termine di prova tramite
 `verum_kernel::verify_full`, oppure registrare esplicitamente la dipendenza
-come citazione non verificata anziché `Evidence::Computed`.
+come citazione non verificata anziché
+`verum_kernel::intrinsic_dispatch::Evidence::Computed`.
 
 ### AP-046 — MissingNegativeControl {#ap-046}
 
@@ -214,7 +215,7 @@ Tre proprietà sono portanti:
    possono fare affidamento sul codice come identificatore permanente.
 2. **Il predicato è pubblico.** Ogni controllo invocato da
    `check_all_anti_patterns` corrisponde a una voce registrata in
-   `AntiPatternCode::full_list()`.
+   `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`.
 3. **Ogni pattern ha una sonda eseguibile.** `verum_kernel::arch_probe`
    abbina ciascun codice sia a un controesempio violante (controllo positivo)
    sia alla baseline pulita predefinita (controllo negativo), impedendo la
@@ -238,18 +239,20 @@ La selezione della gravità è codificata per ciascuna funzione `check_*` in
 `AP-039`, `AP-040`) passano da `Warning` a `Error` quando è impostato
 `@arch_module(strict: true)`. `AP-010` (`CveIncomplete`) è inoltre
 classificato come obbligo non soddisfatto tramite
-`AntiPatternCode::is_unmet_obligation()`: la compilazione ordinaria lo segnala
-come avviso con lo stesso codice stabile affinché il debito di prova dovuto
-non si propaghi a cascata tra i moduli dipendenti, mentre
-`verum arch check --strict` e `verum audit` lo trattano come un errore
-bloccante.
+`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`:
+la compilazione ordinaria lo segnala come avviso con lo stesso codice stabile
+affinché il debito di prova dovuto non si propaghi a cascata tra i moduli
+dipendenti, mentre `verum arch check --strict` e `verum audit` lo trattano
+come un errore bloccante.
 
 ## 5. Fasi {#5-phases}
 
 I pattern si attivano in tre fasi di verifica architetturale:
 
-- **arch-check** — durante `phase_ats_v` (Fase 6.5 nella pipeline di
-  compilazione), cog per cog. Qui si attivano i controlli core su
+- **arch-check** — durante `phase_ats_v`
+  (`verum_compiler::pipeline::ats_v_phase`, invocata una volta che ogni modulo
+  viene analizzato tramite `on_module_parsed` e prima della generazione di
+  codice / esecuzione), cog per cog. Qui si attivano i controlli core su
   capability/CVE, i controlli ontologici, i controlli CVE-AH locali e i
   controlli di onestà delle prove.
 - **post-arch** — attraversando il registro dei pari inter-cog e il grafo
@@ -257,14 +260,15 @@ I pattern si attivano in tre fasi di verifica architetturale:
   `AP-018`, `AP-019`, `AP-022`, `AP-023`, `AP-024`, `AP-033`, `AP-036`).
 - **bundle** — in fase di audit, quando `verum audit --bundle` esercita gli
   input modali-temporali a livello di progetto (`AP-027` .. `AP-032` tramite
-  `DiagnosticContext::temporal_samples`, `counterfactual_pairs`,
+  i campi di `verum_kernel::arch_anti_pattern::DiagnosticContext`
+  `temporal_samples`, `counterfactual_pairs`,
   `refactorings_without_adjoint`, `claimed_universal_property`,
   `declared_evolutions` e `yoneda_observer_diff`).
 
 ## 6. Ponti e testimoni espliciti (nessuna soppressione silenziosa) {#6-suppressions-and-exceptions}
 
 ATS-V non dispone di alcun flag di soppressione globale né di scappatoie
-`#[allow(...)]`; i difetti architetturali restano osservabili nell'output del
+`@allow(...)`; i difetti architetturali restano osservabili nell'output del
 compilatore e dell'audit. Quando un attraversamento o uno schema strutturale
 è intenzionale, l'autore dichiara il corrispondente ponte o testimone
 tipizzato anziché silenziare la diagnostica:
@@ -300,7 +304,8 @@ Il catalogo è append-only:
 ## 8. Il gate di audit {#8-the-audit-gate}
 
 `verum audit --arch-discharges` smista gli intrinseci di scarico del kernel
-ATS-V, enumera `AntiPatternCode::full_list()` e scrive
+ATS-V, enumera
+`verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()` e scrive
 `target/audit-reports/arch-discharges.json`:
 
 ```json
@@ -323,7 +328,7 @@ ATS-V, enumera `AntiPatternCode::full_list()` e scrive
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -478,9 +483,11 @@ controesempio canonico del pattern contro il driver attivo
 - il controesempio violante deve essere segnalato con il codice di quel
   pattern, in modo che un controllo eliminato, scollegato o vacuo fallisca
   (`CheckerSilent`);
-- la baseline pulita (`Shape::default_for_unannotated()` con un
-  `DiagnosticContext` vuoto) deve rimanere silenziosa, in modo che un
-  controllo indiscriminato fallisca (`CheckerIndiscriminate`).
+- la baseline pulita
+  (`verum_kernel::arch::Shape::default_for_unannotated()` con un
+  `verum_kernel::arch_anti_pattern::DiagnosticContext` vuoto) deve rimanere
+  silenziosa, in modo che un controllo indiscriminato fallisca
+  (`CheckerIndiscriminate`).
 
 Tutti e 46 i pattern sono pertanto sonde diagnostiche separatamente
 falsificabili. Il verdetto distingue i controlli diagnostici *calcolati*

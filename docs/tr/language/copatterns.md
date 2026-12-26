@@ -4,7 +4,7 @@ title: Eşörüntüler ve Eşindüksiyon
 description: "Gözlemler aracılığıyla sonsuz veri yapıları — `cofix`, eşörüntü gövdeleri ve üretkenlik."
 locale: "tr"
 canonicalId: "language/copatterns"
-canonicalSha256: "a1a42f906734e5e2"
+canonicalSha256: "d0a0de884fc0b22e"
 slug: "/tr/docs/language/copatterns"
 ---
 
@@ -64,6 +64,9 @@ fn_keyword      = 'fn' , [ '*' ] ;
 function_modifiers = [ 'pure' ] , [ meta_modifier ] , [ 'async' ]
                    , [ 'cofix' ] , [ 'unsafe' ] | epsilon ;
 
+coinductive_def = ( 'coinductive' | 'codata' ) ,
+                  ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
+
 copattern_body  = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , '}' ;
 copattern_arm   = '.' , identifier , '=>' , expression ;
 ```
@@ -107,9 +110,10 @@ için `Type inference for expression kind 'copattern body' requires additional c
 hatasını bildirir.
 :::
 
-## Eşindüktif protokoller {#coinductive-protocols}
+## Eşindüktif protokoller ve türler {#coinductive-protocols}
 
-Bir `cofix` işlevinin yanıt verdiği protokol sıradandır:
+Bir `cofix` işlevinin yanıt verdiği protokol sıradan bir protokol olarak
+bildirilebilir:
 
 ```verum
 type Stream<T> is protocol {
@@ -124,8 +128,26 @@ type Conway is protocol {
 };
 ```
 
-Yöntemleri aynı protokolü (veya başka bir eşindüktif türü) döndüren
-herhangi bir protokol, `cofix` hedefi olarak kabul edilebilir.
+Dilbilgisi ayrıca türleri doğrudan gözlemlerine göre (yöntem yıkıcıları
+veya kayıt alanları olarak) bildirmek için özel `coinductive` ve
+`codata` tür tanımları (`coinductive_def`) sağlar:
+
+```verum
+type Stream<A> is coinductive {
+    fn head(&self) -> A;
+    fn tail(&self) -> Stream<A>;
+};
+
+// Kayıt biçimli yazılış (`codata` bağlamsal bir tanımlayıcıdır):
+type StreamRecord<A> is codata {
+    head: A,
+    tail: StreamRecord<A>,
+};
+```
+
+Gözlemleri aynı türü (veya başka bir eşindüktif türü) döndüren herhangi
+bir protokol veya eşindüktif tür, `cofix` hedefi olarak kabul
+edilebilir.
 
 ## Uygulamalı örnek: Hamming sayıları {#worked-example-hamming-numbers}
 
@@ -177,8 +199,13 @@ cofix fn zip<A, B>(a: Stream<A>, b: Stream<B>) -> Stream<(A, B)> {
 }
 
 fn take<T>(s: Stream<T>, n: Int) -> List<T> {
-    if n == 0 { List.new() }
-    else      { List.prepend(s.head(), take(s.tail(), n - 1)) }
+    if n <= 0 {
+        List.new()
+    } else {
+        let mut rest = take(s.tail(), n - 1);
+        rest.insert(0, s.head());
+        rest
+    }
 }
 ```
 
@@ -208,7 +235,7 @@ gözlemleri G/Ç (I/O) gerçekleştiren bir `Stream` üretir:
 
 ```verum
 async cofix fn readings() -> AsyncStream<Reading>
-    using [SensorBus]
+    using [bus: SensorBus]
 {
     .head => bus.read().await,
     .tail => readings(),

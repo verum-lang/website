@@ -4,7 +4,7 @@ title: 記憶體模型
 description: "Verum 的記憶體模型 — 預設依值複製、可選擇啟用的仿射（affine）與線性（linear）所有權、三層式 CBGR 參考、值複製語意，以及配置器架構。"
 locale: "zh-tw"
 canonicalId: "language/memory-model"
-canonicalSha256: "c548c9c0c8b4aebd"
+canonicalSha256: "964dda46a5e55d23"
 slug: "/zh-tw/docs/language/memory-model"
 ---
 
@@ -253,24 +253,25 @@ Heap (thread-local)  →  Segment (32 MiB)  →  Page (64 KiB / 512 KiB)
 - **Segment（區段）** — 一個 32 MiB 區塊，由單次 `mmap`（Linux）／`mach_vm_allocate`（macOS）／`VirtualAlloc`（Windows）支撐。追蹤其 512 × 64 KiB 切片中哪些已提交（committed）以及哪些排定清除（purging）。
 - **Page（分頁）** — 每個分頁僅服務單一大小類別。包含三條空閒串列：執行緒區域（`free`）、延遲區域（`local_free`）與跨執行緒（`xthread_free`，具原子性）。
 
-### 73 種大小類別（間距 12.5 %） {#73-size-classes-12-5-spacing}
+### 73 種大小類別（每個倍頻程 4 個子區間） {#73-size-classes-12-5-spacing}
 
 | 範圍             | 類別數  | 間距 |
 |------------------|---------|------|
 | 8 – 64 B         | 8       | 精確 8 位元組區間 |
-| 80 – 1 024 B     | 16      | 對數級距，12.5 % |
-| 1 280 B – 64 KiB | 32      | 對數級距 |
-| 80 KiB – 4 MiB   | 16      | 對數級距 |
-| > 5 MiB          | 1       | `huge` 區間 — 專用區段 |
+| 80 – 1 024 B     | 16      | 對數級距，每個倍頻程 4 個區間 |
+| 1 280 B – 64 KiB | 24      | 對數級距，每個倍頻程 4 個區間 |
+| 80 KiB – 4 MiB   | 24      | 對數級距，每個倍頻程 4 個區間 |
+| 5 MiB            | 1       | 最高一般區間（`5 242 880` B） |
+| > 5 MiB          | —       | `huge` 區間 — 專用區段 |
 
 配置類別：
 
-| 類別   | 大小      | 分頁大小 |
-|--------|-----------|-----------|
-| small  | ≤ 8 KiB   | 64 KiB |
-| medium | ≤ 64 KiB  | 512 KiB |
-| large  | ≤ 16 MiB  | 專用 |
-| huge   | > 16 MiB  | 專用區段 |
+| 類別   | 大小     | 分頁大小 |
+|--------|----------|-----------|
+| small  | ≤ 8 KiB  | 64 KiB |
+| medium | ≤ 64 KiB | 512 KiB |
+| large  | ≤ 5 MiB  | 專用 |
+| huge   | > 5 MiB  | 專用區段 |
 
 ### 快速路徑（約 7 道指令） {#fast-path-7-instructions}
 

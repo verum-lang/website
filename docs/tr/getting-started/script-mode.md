@@ -1,10 +1,10 @@
 ---
-sidebar_position: 5
+sidebar_position: 7
 title: Betik modu
 description: "Tek dosyalık, sıfır şablon kodlu Verum betikleri; satır içi değerlendirme, talep odaklı önyükleme (prelude), çıkış kodu yayılımı, ayrıntılı izinler ve yorumlayıcı veya yerel AOT yürütme."
 locale: "tr"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "d6689888bea60206"
+canonicalSha256: "6018053a3d247233"
 slug: "/tr/docs/getting-started/script-mode"
 ---
 
@@ -47,7 +47,7 @@ seçer:
 | **Yorumlayıcı** | Betik | `verum file.vr [args…]` *veya* `./file.vr` | 0. baytta `#!` shebang |
 | **Yorumlayıcı** | Betik | `verum run [--interp] file.vr [-- args…]` | `#!` veya `// /// script` |
 | **AOT** | Betik | `verum run --aot file.vr [-- args…]` | `#!` veya `// /// script` |
-| **Bağımsız ikili dosya** | Betik | `verum build file.vr [-o bin]` | `#!` veya `// /// script` |
+| **Bağımsız ikili dosya** | Betik | `verum build file.vr` | `#!` veya `// /// script` |
 | **Satır içi / Stdin** | Betik | `verum -e '<code_or_expr>'` / `verum -` | Örtük betik modu |
 | **İzleme** | Betik | `verum watch file.vr [--aot] [--clear] [-- args…]` | Kaydedildiğinde yeniden çalışır |
 
@@ -81,8 +81,10 @@ chmod +x hello.vr
 ./hello.vr                  # İşletim sistemi shebang yürütmesi
 verum hello.vr              # yalın çağrı (Katman 0, önbelleğe alınmış VBC)
 verum run --aot hello.vr    # yerel ikili dosya (Katman 1, execve ile önbelleğe alınmış AOT)
-verum build hello.vr -o hi  # bağımsız yerel çalıştırılabilir dosya
+verum build hello.vr        # bağımsız yerel çalıştırılabilir dosya
 ```
+
+(`verum build` üzerinde `-o <FILE>`, `--emit-obj` veya `--emit-asm` ile son çıktılar için ayrılmıştır; bağımsız bir yerel çalıştırılabilir dosya derlemek, `verum build` tarafından yazdırılan varsayılan çıktı yoluna yazar.)
 
 Derlenen bayt kodu `~/.verum/script-cache/` içinde (otomatik LRU çıkarma ile
 LZ4 sıkıştırmalı olarak), derlenen yerel ikili dosyalar ise

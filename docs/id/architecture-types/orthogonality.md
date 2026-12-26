@@ -5,7 +5,7 @@ description: "Mengapa Verum memiliki tiga dimensi pelacakan statis yang independ
 slug: "/id/docs/architecture-types/orthogonality"
 locale: "id"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "ce610216623ad7e1"
+canonicalSha256: "640b4e8855328911"
 ---
 
 # Tiga sumbu ortogonal — Kapabilitas, Properti, Konteks {#three-orthogonal-axes-capability-property-context}
@@ -73,8 +73,11 @@ fn log_result(x: Int) -> Int
 ```
 
 - **Kapabilitas:** *cog* mendeklarasikan
-  `Capability.Read(ResourceTag.Logger)` (atau tag kustom kanonik
-  `Capability.Custom("logger")`) dalam `requires`-nya saat
+  `Capability.Read(ResourceTag.Logger)` (atau kapabilitas kustom
+  kanonik yang dieja `Capability.Custom("logger")` di dalam
+  `@arch_module(...)`, yang berkorespondensi dengan varian Verum
+  `Capability.CustomCapability("logger")` di
+  `core.architecture.types.Capability`) dalam `requires`-nya saat
   memin permukaan kapabilitas arsitekturalnya. Fungsi itu sendiri
   tidak memperkenalkan deklarasi arsitektural baru.
 - **Properti:** `{IO}` — bodi melakukan I/O melalui `Logger`.
@@ -126,8 +129,10 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 - **Kapabilitas:** cog memin
   `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`
   (untuk gRPC keluar), `Capability.Read(ResourceTag.Logger)`, dan
-  `Capability.Custom("tracing")` (dari ontologi kapabilitas kanonik
-  di `core.architecture.capability_ontology`).
+  `Capability.Custom("tracing")` di dalam `@arch_module(...)`
+  (direpresentasikan sebagai `Capability.CustomCapability("tracing")` pada
+  enum `Capability` Verum dan didaftarkan di
+  `core.architecture.capability_ontology`).
 - **Properti:** `{Async, Fallible, IO}`.
 - **Konteks:** `using [FraudClient, Logger, Tracer]`.
 
@@ -373,8 +378,10 @@ untuk *satu* pemanggilan.
 Bukan. `using [Logger]` adalah *ikatan DI waktu eksekusi* — penyedia `Logger`
 harus dipasok melalui `provide` di titik pemanggilan.
 Kapabilitas arsitektural yang berkorespondensi dengannya adalah
-`Capability.Read(ResourceTag.Logger)` (atau
-`Capability.Custom("logger")`), yang merupakan izin arsitektural
+`Capability.Read(ResourceTag.Logger)` (atau ejaan `@arch_module(...)`
+`Capability.Custom("logger")`, yang direpresentasikan sebagai
+`Capability.CustomCapability("logger")` di
+`core.architecture.types.Capability`), yang merupakan izin arsitektural
 waktu kompilasi di dalam `@arch_module(...)`. Keduanya berada pada
 lapisan yang berbeda dan menjawab pertanyaan yang berbeda.
 

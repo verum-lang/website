@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Dokumentasi Verum: Bytecode VBC."
 locale: "id"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "de2d03953c8d203d"
+canonicalSha256: "498264f38f3256c3"
 slug: "/id/docs/architecture/vbc-bytecode"
 ---
 
@@ -189,8 +189,8 @@ deserialisasi zero-copy.
 
 ### Kompatibilitas arsip dan visibilitas bidang {#archive-compatibility-and-field-visibility}
 
-Format modul biner VBC saat ini adalah **`2.148`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 148` di `crates/verum_vbc/src/format.rs`). Kontainer
+Format modul biner VBC saat ini adalah **`2.155`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 155` di `crates/verum_vbc/src/format.rs`). Kontainer
 arsip `.vbca` bagian luar membawa versinya sendiri, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` di
 `crates/verum_vbc/src/archive.rs`), yang menambahkan halaman rentang byte
@@ -238,7 +238,7 @@ dari persamaan tipe eksak `where F = fn(A) -> B`. Persyaratan callable
 memeriksa apakah sebuah argumen memenuhi kontrak pemanggilan yang dideklarasikan;
 ia tidak menggantikan identitas argumen tersebut dengan tanda tangannya (signature).
 VBC mempertahankan pembedaan ini dalam deklarasi fungsi, tipe, dan implementasi
-yang dipertahankan (diperkenalkan pada VBC 2.64 dan diteruskan pada 2.148).
+yang dipertahankan (diperkenalkan pada VBC 2.64 dan diteruskan pada 2.155).
 Pembawa yang lebih lama yang tidak dapat menetapkan pembedaan ini akan ditolak;
 deklarasi yang tidak terkait dan tidak ambigu tidak memerlukan representasi sumber
 yang lebih baru tersebut.

@@ -4,7 +4,7 @@ title: "Quy trình kiểm chứng"
 description: "Hệ thống con kiểm chứng SMT — VCGen, định tuyến, portfolio, trích xuất chứng minh và ranh giới phát lại, bộ nhớ đệm, cùng các API kiểm tra nhân tin cậy."
 locale: "vi"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "35c91fec62bf29fd"
+canonicalSha256: "4d1275285d1ade5a"
 slug: "/vi/docs/architecture/verification-pipeline"
 ---
 
@@ -44,11 +44,11 @@ công khai của pipeline.
 | **5.4** | Bộ thực thi | đồng bộ / portfolio / kiểm chứng chéo, giới hạn thời gian theo từng nghĩa vụ |
 | **5.5** | Trích xuất chứng minh & ranh giới phát lại | trích xuất nhật ký chẩn đoán của bộ giải; nhân từ chối dấu vết SMT mờ đục (`UnsupportedSmtCertificate`) |
 | **5.6** | Bộ nhớ đệm | dấu vân tay SMT-LIB → kết quả, `target/smt-cache/` |
-| **5.7** | Loại bỏ kiểm tra biên & gợi ý CBGR | thông báo cho Giai đoạn 6 về các truy cập mảng đã chứng minh an toàn và các tầng tham chiếu |
+| **5.7** | Loại bỏ kiểm tra biên & gợi ý CBGR | thông báo cho sinh mã VBC Giai đoạn 5 và đơn hình hóa Giai đoạn 6 về các truy cập mảng đã chứng minh an toàn và các tầng tham chiếu |
 
 ```mermaid
 flowchart TD
-    IN[["HIR đã kiểm chứng<br/>(từ Giai đoạn 4)"]]
+    IN[["TypedAST<br/>(từ Giai đoạn 4)"]]
     S1["5.1 · Thu thập nghĩa vụ<br/><i>tinh chỉnh, ensures/requires,<br/>bất biến vòng lặp, gợi ý CBGR</i>"]
     S2["5.2 · Mã hóa SMT<br/><i>expr_to_smtlib + các định nghĩa phản chiếu</i>"]
     S3["5.3 · Bộ định tuyến năng lực<br/><i>phân loại lý thuyết →<br/>bộ chuyển đổi / portfolio</i>"]
@@ -56,14 +56,14 @@ flowchart TD
     S5["5.5 · Trích xuất chứng minh & ranh giới phát lại<br/><i>trích xuất nhật ký bộ giải · ranh giới nhân tường minh</i>"]
     S6["5.6 · Bộ nhớ đệm<br/><i>dấu vân tay SMT-LIB → kết quả</i>"]
     S7["5.7 · Loại bỏ kiểm tra biên & gợi ý CBGR<br/><i>truy cập mảng an toàn · các tầng</i>"]
-    OUT[["HIR có chú thích + bằng chứng kiểm chứng"]]
+    OUT[["TypedAST có chú thích + bằng chứng kiểm chứng"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
 
 ## 5.1 — Thu thập nghĩa vụ kiểm chứng {#5-1-obligation-collection}
 
-Duyệt qua HIR đã gán kiểu và phát ra một `VerificationObligation` cho mỗi
+Duyệt qua `TypedAST` (và MIR nhánh kiểm chứng khi được hạ bậc) và phát ra một `VerificationObligation` cho mỗi
 khẳng định logic phải thỏa mãn:
 
 Mỗi `VerificationObligation` mang một định danh, một loại, các ràng buộc

@@ -4,7 +4,7 @@ title: Typy uprawnień
 description: "Bezpieczne typowo osłabianie uprawnień za pomocą `T with [Read, Write, ...]`."
 locale: "pl"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ed17863073773bb"
+canonicalSha256: "2579012bed96def0"
 slug: "/pl/docs/language/capability-types"
 ---
 
@@ -153,7 +153,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -184,32 +184,41 @@ wymagań uprawnień. Typowy wzorzec:
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 `Mutation` nie może przyjąć `DatabaseReadOnly` — ograniczenie protokołu
 tego zabrania.
 
-## Asercja uprawnień w miejscach wywołania {#capability-assertion-at-call-sites}
+## Sprawdzanie uprawnień na granicach {#capability-assertion-at-call-sites}
 
-Dla API przekraczających granice (FFI, nietypowane granice kontekstów)
-funkcja wewnętrzna **`assert_capability`** wykonuje jednorazowe
-sprawdzenie w czasie wykonania i zawęża typ:
+Wewnątrz zwykłego kodu Verum sprawdzanie uprawnień jest czysto statyczne —
+typy parametrów funkcji (`db: Database with [Read, Write]`) wymuszają
+osłabianie w czasie kompilacji bez żadnego makra czasu wykonania ani
+rzutowania.
+
+Na nietypowanych granicach (takich jak uchwyty FFI lub zewnętrzne
+deskryptory) owiń granicę sprawdzonym konstruktorem, który waliduje
+uprawnienia i zwraca `Result` niosący zawężony typ uprawnień:
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // panika, jeśli brakuje
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-Wewnątrz zwykłego kodu Verum ta furtka awaryjna jest rzadko potrzebna —
-statyczna relacja podtypowania przenosi uprawnienia dalej.
+Po skonstruowaniu statyczna relacja podtypowania automatycznie przenosi
+zbiór uprawnień przez każde kolejne wywołanie.
 
 ## Związek z `&T`, `&mut T` i poziomami referencji {#relationship-with-t-mut-t-and-tiers}
 

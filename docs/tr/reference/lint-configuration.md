@@ -4,7 +4,7 @@ title: Lint yapılandırması
 description: "Verum belgeleri: Lint yapılandırması."
 locale: "tr"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "6dc0d45c19e06867"
+canonicalSha256: "49127def75c18460"
 slug: "/tr/docs/reference/lint-configuration"
 ---
 
@@ -143,7 +143,7 @@ report-glob-imports      = true         # hiçbir şeyle eşleşmeyen `mount foo
 [lint.rules.missing-error-context]
 required-fns        = ["?", "Result.context"]
 
-[lint.rules.public-api-must-have-doc]
+[lint.rules.public-must-have-doc]
 require-since-tag    = false
 require-example-block = false
 ```
@@ -201,10 +201,10 @@ strict_layering = true                 # yasaklanan her içe aktarmada hata ver
 report_metrics  = true                 # fan-in / fan-out ipuçlarını yüzeye çıkar
 
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
-ui      = { allow_imports = ["core", "std", "domain", "adapter", "ui"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
+ui      = { allow_imports = ["core", "domain", "adapter", "ui"] }
 
 [lint.architecture.bans]
 # yön duyarlı: "X, Y'den içe aktaramaz"
@@ -285,15 +285,17 @@ allow_io_in_pure_modules = false
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
+measurements     = "target/cbgr-profile.json"
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
 "core.runtime.*" = { max_check_ns = 0 }    # 0 ⇒ &checked / &unsafe gerekli
 ```
 
-`cbgr-hotspot` tarafından okunur. Profilleyici verisi mevcut olduğunda
-(`target/profile/last.json`), lint ölçülen maliyeti bütçeyle karşılaştırır;
-aksi durumda statik bir tahmine geri döner.
+`cbgr-budget-exceeded` tarafından okunur. `measurements` aracılığıyla
+geçerli bir profil dosyası yapılandırıldığında, lint kaydedilen
+`deref_ns_p99` değerini bütçeyle karşılaştırır; aksi durumda dereferans
+başına statik 15 ns tahminine geri döner.
 
 ### `[lint.verification_policy]` {#lint-verificationpolicy}
 
@@ -337,7 +339,7 @@ emit_disabled_summary     = true
 error_on_unknown_rule     = true           # yazım hatası koruması
 
 [lint.output]
-format     = "pretty"        # pretty | json | sarif | github-actions | tap
+format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
 colour     = "auto"
 file       = ""              # "" = stdout
 ```
@@ -475,17 +477,20 @@ iletilerin GitHub'ın satır yönelimli ek açıklama ayrıştırıcısından sa
 
 ## Kaynak içi öznitelikler {#in-source-attributes}
 
-`verum.toml` dosyasına dokunmadan tek bir öğe için geçersiz kılın:
+`verum.toml` dosyasına dokunmadan tek bir öğe için geçersiz kılın.
+Kebab-case kural adları dize hazır değerleri olarak tırnak içine
+alınmalıdır (tırnak olmadan `unused-import`, `unused - import` çıkarma
+işlemi olarak ayrıştırılır):
 
 ```verum
-@allow(unused-import, reason = "needed by derive macro")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "needed by derive macro")
+mount core.base.protocols.*;
 
-@deny(todo-in-code)
-public fn ship_critical() { … }
+@deny("todo-in-code")
+public fn ship_critical() { /* ... */ }
 
-@warn(deprecated-syntax)
-fn experiment() { … }
+@warn("deprecated-syntax")
+fn experiment() { /* ... */ }
 ```
 
 `require_allow_reason = true` (`strict` önayarında varsayılan) olduğunda
@@ -494,9 +499,10 @@ böylece gözden geçirenler bir lint'in *neden* susturulduğunu görür.
 
 Öznitelik kapsamı:
 
-- bir `fn` üzerinde → fonksiyon gövdesini kapsar
-- bir `type` üzerinde → türü ve ona bağlı tüm `implement` bloklarını kapsar
-- bir `module` bildirimi üzerinde → dosyadaki her öğeyi kapsar
+- bir `fn` üzerinde → işlevin kaynak aralığını kapsar
+- bir `type` üzerinde → tür bildiriminin kaynak aralığını kapsar
+- bir `theorem`, `lemma`, `corollary` veya `axiom` üzerinde → o bildirimin kaynak aralığını kapsar
+- modül (dosya) düzeyinde → dosyadaki her satırı kapsar
 
 ## Kural kullanımdan kaldırma ve geçiş {#rule-deprecations-migration}
 
@@ -683,32 +689,46 @@ Gerçekleme: `lint` modülündeki `LintPreset.level_for` işlevine bakın.
 
 ## Öncelik yığını {#precedence-stack}
 
-Lint aracı `(rule, file, item)` için etkin önem düzeyini çözümlerken bu
-listeyi yukarıdan aşağıya doğru izler — eşleşen en üstteki kural kazanır:
+`verum lint`, `(rule, file, item)` için etkin önem düzeyini çözümlerken
+kuralları şu sırayla uygular — en yüksek öncelik ilk gelir:
 
-1. **CLI bayrağı** — `-D rule`, `-W rule`, `-A rule`, `-F rule`.
-2. **Kaynak içi öznitelik** — öğe veya çevreleyen herhangi bir kapsam
-   üzerindeki `@allow`, `@deny`, `@warn`.
-3. **Etkin profil** — `--profile <name>` ile seçilir.
-4. **Dosya başına geçersiz kılma** — `[lint.per_file_overrides]`.
-5. **Kural başına önem düzeyi** — `[lint.severity]`.
-6. **Allow / deny / warn / disable listeleri** — üst düzey `[lint]`.
-7. **Extends önayarı** — `recommended` / `strict` / vb.
-8. **Yerleşik varsayılan** — kuralın kendi içkin düzeyi.
+1. **Kaynak içi öznitelikler** — öğe veya kapsayan dosya üzerindeki
+   `@allow("rule")`, `@deny("rule")`, `@warn("rule")` (eşleşen en küçük
+   satır aralığı kazanır). `@allow`, yapılandırma önem düzeyi araması
+   çalışmadan önce eşleşen tanıları düşürür; `@deny` ve `@warn` ise
+   bir dosya veya kural yapılandırma girdisi tarafından geçersiz
+   kılınmadığı sürece öğenin tanı düzeyini belirler.
+2. **Etkin profil** — `--profile <name>` veya `$VERUM_LINT_PROFILE`
+   (` [lint.profiles.<name>] `) ile seçilir, temel yapılandırmanın
+   üzerine birleştirilir.
+3. **Dosya başına geçersiz kılma** — `[lint.per_file_overrides]`
+   (eşleşen en uzun glob örüntüsü kazanır).
+4. **Kural başına önem düzeyi** — `[lint.severity]`.
+5. **Allow / deny / warn / disable listeleri** — üst düzey `[lint]`
+   (`disabled`, `allowed`, `denied`, `warned`).
+6. **Extends önayarı veya grubu** — `recommended` / `strict` /
+   `minimal` / `relaxed` veya `verum::<group>`.
+7. **Yerleşik varsayılan** — kuralın kendi içkin düzeyi.
 
-Boş / ayarlanmamış girdiler bir alt katmana geçer. Açık `off`, art arda
-değerlendirmeyi o katmanda durdurur.
+Boş veya ayarlanmamış girdiler bir alt katmana geçer. Açık `off`
+(veya `allow` / `disable`) o katmanda kuralı bastırır. Kural başına
+önem düzeyi çözümlendikten sonra CLI çalışma zamanı seçenekleri
+uygulanır: `--severity <level>` çıktıyı bu eşikteki veya üzerindeki
+tanılarla sınırlar, `--baseline` temel alınan sorunları susturur ve
+`--deny-warnings` / `--max-warnings <N>` çıkış durumunu denetler.
 
 ## CLI yüzeyi {#cli-surface}
 
-Mevcut `--fix` ve `--deny-warnings` seçeneklerinin ötesinde:
+`--fix` ve `--deny-warnings` seçeneklerinin ötesinde:
 
 ```bash
 verum lint --profile ci                  # etkin profil
 verum lint --explain unused-import       # bir kural için belgeler + örnekler
 verum lint --list-rules                  # bilinen her kural + kategori
+verum lint --list-groups                 # her lint grubu + üye kurallar
 verum lint --validate-config             # yalnızca yapılandırma doğrulaması, 0/0-dışı çıkış
 verum lint --since origin/main           # yalnızca ref'e göre değişen dosyalar
+verum lint --new-only-since origin/main  # yalnızca ref'e göre yeni eklenen sorunlar
 verum lint --severity error              # bu düzeyde veya daha yüksek düzeyde raporla
 verum lint --format human                # aralık altı çizili insan çıktısı
 verum lint --format sarif > x.sarif      # makine tarafından okunabilir
@@ -720,8 +740,13 @@ verum lint --watch                       # değişiklikleri izle, kaydetmede yen
 verum lint --threads 4                   # işçi sayısı (0 = sıralı)
 ```
 
-`verum build` içindeki `-D`, `-W`, `-A`, `-F` bayrakları tek kural geçersiz
-kılmaları olarak çalışmaya devam eder.
+`verum lint`, `-D`, `-W`, `-A` veya `-F` bayraklarını **kabul etmez** —
+bu bayraklar derleyici derleme lint'leri (`missing_intrinsic`,
+`missing_docs`, `missing_param_docs` ve `doc_integrity` gibi) için
+`verum build` komutuna aittir. Tekil `verum lint` kurallarını ayarlamak
+için `[lint.severity]`, `[lint.per_file_overrides]`,
+`[lint.profiles.*]` veya kaynak içi `@allow` / `@deny` / `@warn`
+özniteliklerini kullanın.
 
 ### `--max-warnings N` bütçesi — `verum lint` {#--max-warnings-n-budget}
 
@@ -799,9 +824,9 @@ require_cap_for_ffi    = true
 [lint.architecture]
 strict_layering = true
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
 public_must_have_doc     = true

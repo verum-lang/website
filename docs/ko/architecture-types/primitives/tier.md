@@ -5,7 +5,7 @@ description: "Tier 기본 요소: cog의 코드가 실행되는 위치(Interp, A
 slug: "/ko/docs/architecture-types/primitives/tier"
 locale: "ko"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "b3ecf7ebb457b5ef"
+canonicalSha256: "4bb5518d00d76ae0"
 ---
 
 # Tier — 실행 배치 {#tier-execution-placement}
@@ -38,7 +38,7 @@ cog는 `@arch_module(at_tier: Tier.Aot)`를 통해 자신의 티어를 선언합
 
 :::note{title="양측 정렬"}
 검사 전용 배리언트는 `core.architecture.types.Tier`와 `verum_kernel::arch::Tier::Check`
-모두에서 `Tier.Check`로 표기되며 `arch_parse::parse_tier`에 의해 파싱됩니다.
+모두에서 `Tier.Check`로 표기되며 `verum_kernel::arch_parse::parse_tier`에 의해 파싱됩니다.
 인식되지 않는 배리언트 이름은 `ArchParseError.UnknownVariant`로 파싱에 실패합니다.
 정렬 규율에 대해서는 [양측 고정 테스트(cross-side pin test)](../cross-side-pin.md)를
 참조하십시오.
@@ -126,7 +126,7 @@ Check 티어는 실행 코드를 방출하지 않고 cog를 정적으로 검사�
 라이브러리처럼 여러 티어를 정당하게 대상으로 삼는 cog는
 `Tier.MultiTier([Tier.Interp, Tier.Aot])`를 선언합니다.
 
-`tier_compatible_with`(및 커널 `Tier::compatible_with`) 아래에서 `MultiTier`
+`tier_compatible_with`(및 커널 `verum_kernel::arch::Tier::compatible_with`) 아래에서 `MultiTier`
 cog는 허용 목록에 포함된 티어를 가진 모든 cog와 `AP-004`를 유발하지 않고
 직접 합성됩니다. 두 `MultiTier` shape가 `A ⊗ B`로 합성될 때는 허용된 티어
 목록이 교집합을 이룹니다.
@@ -174,8 +174,7 @@ public fn dump(tx: Text) -> () {
 :::caution{title="현재 제한 사항"}
 `@bridge_tier(...)`는 아키텍처 메타데이터로 파싱되고 검증되지만, 컴파일러가
 호출 지점에 런타임 AOT-투-인터프리터 전환 썽크(thunk)를 자동으로 합성하지는
-않으며, `check_tier_mixing`은 선언된 모듈 shape와 해결된 피어 `callee_tiers`에
-대해 `Tier::compatible_with`를 검사합니다. 인터프리터와 네이티브 빌드 간에
+않으며, `check_tier_mixing`은 선언된 모듈 shape와 해결된 피어 `callee_tiers`에 대해 `verum_kernel::arch::Tier::compatible_with`를 검사합니다. 인터프리터와 네이티브 빌드 간에
 공유되는 코드에는 `Tier.MultiTier([Tier.Interp, Tier.Aot])`를 사용하는 것이 좋습니다.
 :::
 
@@ -225,8 +224,8 @@ Foundation과 Tier의 호환성 표는 서로 독립적입니다. `(Foundation.H
 
 ## 11. 상호 참조 {#11-cross-references}
 
-- [Stratum 기본 요소](./stratum.md) — `AP-006 RegisterMixing`에 참여하는
-  논리적 허용 계층.
+- [Stratum 기본 요소](./stratum.md) — `AP-011 AbsoluteBoundaryAttempt`(및
+  `CorpusInvariant.NoLAbsClaim`)에 의해 강제되는 논리적 허용 계층.
 - [Lifecycle 기본 요소](./lifecycle.md) — Tier와 상호작용하는 CVE 7-기호 분류체계.
 - [Foundation 기본 요소](./foundation.md) — Tier와 직교하는 메타이론적 프로파일.
 - [안티패턴 AP-004 TierMixing](../anti-patterns/classical.md#ap-004).

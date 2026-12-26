@@ -5,7 +5,7 @@ description: "Verum tarafındaki `core.architecture.*` bildirimlerinin Rust tara
 slug: "/tr/docs/architecture-types/cross-side-pin"
 locale: "tr"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "73e287727d595b95"
+canonicalSha256: "6c1cfbf9019146ef"
 ---
 
 # Taraflar arası hizalama — çekirdek ↔ Verum sabitleme testleri {#cross-side-alignment-kernel-verum-pin-tests}
@@ -22,10 +22,10 @@ ATS-V, gerçeklemesini iki tarafa ayırır:
   mimari değişmezleri içsel işlevler (intrinsics) aracılığıyla doğrulayan
   Rust gerçeklemesidir.
 
-Her iki taraf da birbiriyle uyumlu olmalıdır. Ayrıştırıcı, `Tier::Check`
-oluşturmak için `"Check"` varyant dizesini kabul eder; Verum tarafındaki
-tür `Tier.TierCheck` olarak adlandırılsaydı, hiçbir cog ayrıştırılabilir
-bir bildirim üretemezdi. Taraflar arası sabitleme test paketi bu türden
+Her iki taraf da birbiriyle uyumlu olmalıdır. Ayrıştırıcı,
+`verum_kernel::arch::Tier::Check` oluşturmak için `"Check"` varyant
+dizesini kabul eder; Verum tarafındaki tür `Tier.TierCheck` olarak
+adlandırılsaydı, hiçbir cog ayrıştırılabilir bir bildirim üretemezdi. Taraflar arası sabitleme test paketi bu türden
 sessiz sapmaları ortadan kaldırır.
 
 ## 1. Senkronize tutulan bileşenler {#1-what-stays-in-sync}
@@ -108,6 +108,14 @@ envanter için §10'a bakın.
 | `CorpusInvariant` | `core.architecture.corpus.CorpusInvariant` | `verum_kernel::arch_corpus::CorpusInvariant` | 4 |
 | `CorpusViolation` | `core.architecture.corpus.CorpusViolation` | `verum_kernel::arch_corpus::CorpusViolation` | kayıt |
 | `CorpusReport` | `core.architecture.corpus.CorpusReport` | `verum_kernel::arch_corpus::CorpusReport` | kayıt |
+
+Öznitelik ayrıştırma için `core.architecture.parse.ArchParseError`,
+5 kanonik Verum hata varyantını (`UnknownField`, `InvalidValue`,
+`MissingRequired`, `UnknownVariant`, `NotAnArchModuleAttribute`)
+yansıtır ve `Display`, `Debug`, `PartialEq` ile `Eq` protokollerini
+uygular; buna karşılık `verum_kernel::arch_parse::ArchParseError`,
+örtük geçersiz kılma önceliği olmayan yinelenen bildirimler veya alanlar
+için çekirdeğe özgü 6. bir `DuplicateDeclaration` varyantı ekler.
 
 ### 1.6 Yardımcı işlev hizalaması {#1-6-helper-function-alignment}
 
@@ -196,7 +204,7 @@ eksik veya uyuşmayan öğeyi adlandıran bir tanı ile başarısız olur.
 Yürütülebilir bir test olmadan "taraflar arası hizalama sabitlenmiştir"
 iddiasında bulunan yorumlar *yalancı bir değişmez* yaratır: Verum
 tarafındaki bildirim çekirdek ayrıştırıcısından sessizce sapabilir
-(örneğin `arch_parse::parse_tier` yalnızca `"Check"` kabul ederken
+(örneğin `verum_kernel::arch_parse::parse_tier` yalnızca `"Check"` kabul ederken
 `| TierCheck` bildirilmesi). `pin_tier_variants_aligned`, hem
 `| Check` varyantının varlığını hem de `| TierCheck` varyantının
 yokluğunu açıkça doğrular; böylece hizalama kuralını düz yazı yerine
@@ -296,15 +304,18 @@ dosyası bir `@arch_module(...)` öz-onay bildirimi taşımalıdır.
 
 ### `pin_universal_arch_module_coverage_in_core` {#pinuniversalarchmodulecoverageincore}
 
-`core/` altında özyinelemeli olarak (`target/` hariç) bir
-`module core...;` üstbilgisiyle ayrıştırılan her `.vr` dosyası,
-`verum_fast_parser::FastParser` ve
+`core/` standart kütüphanesi tüm modül taşıyan `.vr` dosyalarında **%100
+`@arch_module` kapsamını** korur: `core/` altında özyinelemeli olarak
+(`target/` hariç) bir `module core...;` üstbilgisiyle ayrıştırılan her
+`.vr` dosyası, `verum_fast_parser::FastParser` ve
 `verum_kernel::arch_parse::declared_arch_shape_of_module` tarafından
 kabul edilen geçerli modül sınırı `@arch_module(...)` meta verisi
-taşımalıdır. Bu, bildirim kapsamını doğrular (kanıt kapsamını veya
-modül uyumluluğunu değil) ve kazara dizin silmeye karşı en az 1500
-ek açıklamalı cog tutarlılık alt sınırını sabitler. `module core...;`
-üstbilgisi olmayan dosyalar otomatik olarak atlanır.
+taşımalıdır. Bu, sıfır ek açıklamasız modül taşıyan dosya ile tam
+bildirim kapsamını doğrular (kanıt kapsamını veya modül uyumluluğunu
+değil) ve kazara dizin silmeye karşı `k_arch_v_alignment.rs` içindeki
+gerileme tutarlılık alt sınırıyla (en az 1500 ek açıklamalı cog)
+desteklenir. `module core...;` üstbilgisi olmayan dosyalar otomatik
+olarak atlanır.
 
 ### `pin_counterfactual_helpers_present` / `pin_adjunction_helpers_present` / `pin_yoneda_helpers_present` {#pincounterfactualhelperspresent-pinadjunctionhelperspresent-pinyonedahelperspresent}
 
@@ -474,7 +485,7 @@ için mevcuttur:
 | `anti_patterns.vr` ↔ `arch_anti_pattern.rs` | 4 | `AntiPatternCode`, `Severity`, `AntiPatternViolation`, `DiagnosticContext` |
 | `corpus.vr` ↔ `arch_corpus.rs` | 3 | `CorpusInvariant`, `CorpusViolation`, `CorpusReport` |
 | `composition.vr` ↔ `arch_composition.rs` | 1 | `CompositionResult` |
-| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` |
+| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` (`Display`, `Debug`, `PartialEq`, `Eq` uygulayan 5 Verum varyantı; çekirdek 6. `DuplicateDeclaration` varyantını ekler) |
 | `phase.vr` ↔ `arch_phase.rs` | 4 | `ModuleArchResult`, `ArchPhaseReport`, `CompositionStep`, `CompositionVerificationReport` |
 | `mtac.vr` ↔ `arch_mtac.rs` | 11 | `TimePoint`, `DecisionOption`, `Decision`, `Observer`, `ArchProposition`, `ModalAssertion`, `ComplexityClass`, `Reversibility`, `ArchEvolution`, `CounterfactualPair`, `AdjunctionWitness` |
 | `counterfactual.vr` ↔ `arch_counterfactual.rs` | 6 | `ArchMetric`, `MetricValue`, `InvariantStatus`, `MetricComparison`, `InvariantEvaluation`, `CounterfactualReport` |

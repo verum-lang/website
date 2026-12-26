@@ -4,7 +4,7 @@ title: "從 Rust 遷移"
 description: "為轉向 Verum 的 Rust 開發者提供逐概念對照指南。"
 locale: "zh-tw"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "75031d76dd7f4d02"
+canonicalSha256: "1b25d7d1f3b6bee8"
 slug: "/zh-tw/docs/migrating/from-rust"
 ---
 
@@ -49,7 +49,7 @@ Rust 開發者對 Verum 會感到相當熟悉。下方的整體對照表能讓�
 | `async fn f() -> T` | `async fn f() -> T`（相同） |
 | `.await` | `.await`（相同） |
 | `use std::collections::*;` | `mount core.collections.*;` |
-| `mod foo;` | `module foo;` |
+| `mod foo;` | `module foo;`（子模組；帶點號的 `module a.b;` 宣告目前檔案的模組路徑） |
 | `pub`, `pub(crate)`, `pub(super)` | `public`（`pub` 亦為可接受的同義詞）、`public(cog)`、`public(super)` |
 | （無對應） | `public(in path)` —— 限制於具名子樹中 |
 | （無對應） | `protected` —— 由存取檢查器限制僅於定義模組內存取 |
@@ -71,7 +71,7 @@ Rust 開發者對 Verum 會感到相當熟悉。下方的整體對照表能讓�
 
 **函式簽章中無生命週期標註。** CBGR（基於權能與世代的參考）的執行期世代檢查吸收了 Rust 生命週期分析原本在靜態時期追蹤的工作。語法上仍可接受 —— `fn f<'a>(x: &'a T)` 能夠通過解析 —— 但生命週期標註會被捨棄且不具任何約束力，因此它並不是處理 CBGR 無法表達之情境的逃生出口。當您希望編譯器拒絕需要執行期檢查的程式碼時，請使用 `&checked T`。
 
-**三層參考模型。** `&T` 受 CBGR 檢查（設計預算為 < 15 ns，每次解參考通常為 1–2 ns —— 僅為單次快取列本地的世代與 epoch 比對）。逃逸分析會在編譯期將多數 `&T` 升級為 `&checked T`（零成本）。當您希望編譯器拒絕任何會被迫進行執行期檢查的程式碼時，請**明確**使用 `&checked T`。`&unsafe T` 則用於 FFI 與原語實作。
+**三層參考模型。** `&T` 受 CBGR 檢查（設計預算為 < 15 ns，每次解參考通常僅為個位數奈秒的前半段 —— 僅為單次快取列本地的世代與 epoch 比對）。逃逸分析會在編譯期將多數 `&T` 升級為 `&checked T`（零成本）。當您希望編譯器拒絕任何會被迫進行執行期檢查的程式碼時，請**明確**使用 `&checked T`。`&unsafe T` 則用於 FFI 與原語實作。
 
 **不再「與借用檢查器搏鬥」。** Rust 開發者過去為了滿足生命週期而必須重構的程式碼，Verum 大多能直接接受 —— 代價僅是極小的執行期成本，且逃逸分析往往能將其消除。
 
@@ -126,7 +126,7 @@ type Ord is protocol extends Eq {
 };
 ```
 
-**一致性（Coherence）**：遵循與 Rust 相同的「孤兒規則（orphan rule）」—— 協定或型別兩者中至少有一方應屬於提供該實作的 cog。移植前請留意一項差異：對於 rustc 會直接報錯的違規情況，Verum 目前會發出*警告*，因此過去被 `cargo` 拒絕的孤兒實作在此處仍可編譯。請將此警告視為您應該修正的錯誤。
+**一致性（Coherence）**：遵循與 Rust 相同的「孤兒規則（orphan rule）」—— 協定或型別兩者中至少有一方應屬於提供該實作的 cog。在預設的 `strict` 一致性模式下，未帶有 `@specialize` 的重疊實作會成為硬錯誤（`error<E405>`），而未重疊的孤兒實作目前則會發出 `[coherence]` 警告而非使編譯失敗。請將此警告視為您應該修正的錯誤（在橋接外部型別與協定時，請使用 newtype 包裝器）。
 
 ---
 
@@ -190,7 +190,7 @@ type Foo is { ... };            // 屬性
 
 ## No-std 與嵌入式開發 {#no-std-embedded}
 
-`verum.toml`：
+`Verum.toml`（亦接受 `verum.toml`）：
 
 ```toml
 [language]
@@ -253,21 +253,21 @@ fn sqrt(x: Float { self >= 0.0 }) -> Float
 | `cargo test` | `verum test`（相容於 libtest 的旗標集；詳見下文） |
 | `cargo bench` | `verum bench`（時間預算取樣、基準線比較） |
 | `proptest!` 巨集 | `@property fn(args)` 屬性 —— 內建，無需外部套件 |
-| `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
+| `cargo-llvm-cov` | `verum test --coverage`（插入函式計數器檢測；磁碟／`llvm-cov` 匯出尚未實作） |
 | `cargo check` | `verum check` |
 | `cargo doc` | `verum doc` |
 | `cargo fmt` | `verum fmt` |
 | `cargo clippy` | `verum lint` |
 | `cargo publish` | `verum package publish` |
-| `Cargo.toml` | `verum.toml` |
-| `Cargo.lock` | `Verum.lock` |
+| `Cargo.toml` | `Verum.toml`（亦接受 `verum.toml`） |
+| `Cargo.lock` | `Verum.lock`（亦接受 `verum.lock`） |
 | `rustup` | 不需要 —— `verum` 為單一獨立的執行檔 |
 
 ---
 
 ## 測試 {#testing}
 
-Verum 的測試介面直接內建於 `verum` 二進位檔中 —— 無需另外安裝 `proptest`、`criterion`、`insta` 或 `cargo-llvm-cov` 等套件。整體心智對應大致維持 libtest 的風格，並原生內建特性測試：
+Verum 的測試介面直接內建於 `verum` 二進位檔中 —— 無需另外安裝 `proptest`、`criterion` 或 `insta` 等套件（`verum test --coverage` 亦提供基礎的函式計數器檢測，但磁碟／`llvm-cov` 匯出尚未實作）。整體心智對應大致維持 libtest 的風格，並原生內建特性測試：
 
 ```rust
 // Rust —— 需依賴外部套件
@@ -329,5 +329,5 @@ fn add_commutes(a: Int { self >= 0 }, b: Int { self >= 0 }) {
 ## 延伸閱讀 {#see-also}
 
 - **[語言導覽](/zh-tw/docs/getting-started/tour)** —— 10 分鐘快速入門。
-- **[設計哲學](/zh-tw/docs/foundations/principles)** —— 為何 Verum 做出不同的設計抉擇。
+- **[工程原則](/zh-tw/docs/foundations/principles)** —— 為何 Verum 做出不同的設計抉擇。
 - **[驗證光譜](/zh-tw/docs/verification/gradual-verification)** —— Rust 所不具備的特性。

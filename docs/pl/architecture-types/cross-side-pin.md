@@ -5,7 +5,7 @@ description: "Jak deklaracje `core.architecture.*` po stronie Verum pozostają s
 slug: "/pl/docs/architecture-types/cross-side-pin"
 locale: "pl"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "73e287727d595b95"
+canonicalSha256: "6c1cfbf9019146ef"
 ---
 
 # Spójność międzystronowa — testy przypięcia jądro ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}
@@ -23,7 +23,7 @@ ATS-V dzieli swoją implementację na dwie strony:
   poprzez operacje wewnętrzne (intrinsics).
 
 Obie strony muszą się zgadzać. Parser akceptuje ciąg nazwy wariantu
-`"Check"`, aby zbudować `Tier::Check`; gdyby typ po stronie Verum miał
+`"Check"`, aby zbudować `verum_kernel::arch::Tier::Check`; gdyby typ po stronie Verum miał
 nazwę `Tier.TierCheck`, żaden cog nie mógłby wytworzyć deklaracji
 możliwej do sparsowania. Zestaw testów przypięcia międzystronowego
 eliminuje tę kategorię cichego dryfu.
@@ -108,6 +108,14 @@ oraz `crates/verum_kernel/src/arch*.rs` znajduje się w §10.
 | `CorpusInvariant` | `core.architecture.corpus.CorpusInvariant` | `verum_kernel::arch_corpus::CorpusInvariant` | 4 |
 | `CorpusViolation` | `core.architecture.corpus.CorpusViolation` | `verum_kernel::arch_corpus::CorpusViolation` | rekord |
 | `CorpusReport` | `core.architecture.corpus.CorpusReport` | `verum_kernel::arch_corpus::CorpusReport` | rekord |
+
+W przypadku parsowania atrybutów `core.architecture.parse.ArchParseError`
+odzwierciedla 5 kanonicznych wariantów błędów Verum (`UnknownField`,
+`InvalidValue`, `MissingRequired`, `UnknownVariant`,
+`NotAnArchModuleAttribute`) i implementuje `Display`, `Debug`, `PartialEq`
+oraz `Eq`, natomiast `verum_kernel::arch_parse::ArchParseError` dodaje
+szósty wariant wyłącznie po stronie jądra, `DuplicateDeclaration`, dla
+powtórzonych deklaracji lub pól bez niejawnego pierwszeństwa nadpisywania.
 
 ### 1.6 Spójność funkcji pomocniczych {#1-6-helper-function-alignment}
 
@@ -196,7 +204,7 @@ błędem z diagnostyką wskazującą brakujący lub niezgodny element.
 Komentarze twierdzące, że „spójność międzystronowa jest przypięta”, bez
 wykonywalnego testu tworzą *kłamliwy niezmiennik*: deklaracja po stronie
 Verum może po cichu rozjechać się z parserem jądra (na przykład
-deklarując `| TierCheck`, gdy `arch_parse::parse_tier` akceptuje
+deklarując `| TierCheck`, gdy `verum_kernel::arch_parse::parse_tier` akceptuje
 wyłącznie `"Check"`). Test `pin_tier_variants_aligned` jawnie sprawdza
 zarówno to, że `| Check` jest obecne, jak i to, że `| TierCheck` jest
 nieobecne, przekształcając regułę spójności w wymuszane podczas
@@ -298,14 +306,17 @@ zawierać deklarację samozaświadczenia `@arch_module(...)`.
 
 ### `pin_universal_arch_module_coverage_in_core` {#pinuniversalarchmodulecoverageincore}
 
-Każdy plik `.vr` rekurencyjnie pod `core/` (z wyłączeniem `target/`),
-który parsuje się z nagłówkiem `module core...;`, musi zawierać poprawne
-metadane granicy modułu `@arch_module(...)` akceptowane przez
+Biblioteka standardowa `core/` utrzymuje **100% pokrycia `@arch_module`**
+we wszystkich plikach `.vr` definiujących moduły: każdy plik `.vr`
+rekurencyjnie pod `core/` (z wyłączeniem `target/`), który parsuje się z
+nagłówkiem `module core...;`, musi zawierać poprawne metadane granicy
+modułu `@arch_module(...)` akceptowane przez
 `verum_fast_parser::FastParser` oraz
 `verum_kernel::arch_parse::declared_arch_shape_of_module`. Sprawdza to
-pokrycie deklaracjami (a nie pokrycie dowodami ani zgodność modułu) i
-przypina próg bezpieczeństwa co najmniej 1500 adnotowanych cogów chroniący
-przed przypadkowym usunięciem katalogu. Pliki bez nagłówka
+pełne pokrycie deklaracjami bez nieadnotowanych plików definiujących moduły
+(a nie pokrycie dowodami ani zgodność modułu), poparte progiem bezpieczeństwa
+regresji w `k_arch_v_alignment.rs` (co najmniej 1500 adnotowanych cogów)
+chroniącym przed przypadkowym usunięciem katalogu. Pliki bez nagłówka
 `module core...;` są automatycznie pomijane.
 
 ### `pin_counterfactual_helpers_present` / `pin_adjunction_helpers_present` / `pin_yoneda_helpers_present` {#pincounterfactualhelperspresent-pinadjunctionhelperspresent-pinyonedahelperspresent}
@@ -471,7 +482,7 @@ sparowanych modułach:
 | `anti_patterns.vr` ↔ `arch_anti_pattern.rs` | 4 | `AntiPatternCode`, `Severity`, `AntiPatternViolation`, `DiagnosticContext` |
 | `corpus.vr` ↔ `arch_corpus.rs` | 3 | `CorpusInvariant`, `CorpusViolation`, `CorpusReport` |
 | `composition.vr` ↔ `arch_composition.rs` | 1 | `CompositionResult` |
-| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` |
+| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` (5 wariantów Verum implementujących `Display`, `Debug`, `PartialEq`, `Eq`; jądro dodaje szósty wariant `DuplicateDeclaration`) |
 | `phase.vr` ↔ `arch_phase.rs` | 4 | `ModuleArchResult`, `ArchPhaseReport`, `CompositionStep`, `CompositionVerificationReport` |
 | `mtac.vr` ↔ `arch_mtac.rs` | 11 | `TimePoint`, `DecisionOption`, `Decision`, `Observer`, `ArchProposition`, `ModalAssertion`, `ComplexityClass`, `Reversibility`, `ArchEvolution`, `CounterfactualPair`, `AdjunctionWitness` |
 | `counterfactual.vr` ↔ `arch_counterfactual.rs` | 6 | `ArchMetric`, `MetricValue`, `InvariantStatus`, `MetricComparison`, `InvariantEvaluation`, `CounterfactualReport` |

@@ -4,7 +4,7 @@ title: 패턴
 description: "Verum 문서: 패턴."
 locale: "ko"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/ko/docs/language/patterns"
 ---
 
@@ -239,7 +239,7 @@ match value {
 }
 ```
 
-`x is T`는 컴파일 타임 타입 `T`의 값과 일치하고 바인딩을 좁히는 패턴입니다.
+`x is T`는 런타임 타입이 `T`인 값과 일치하고 바인딩을 좁히는 패턴입니다.
 이는 불리언 술어를 위한 표현식으로도 존재합니다:
 
 ```verum
@@ -275,11 +275,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -346,11 +346,11 @@ match n {
 
 ### SMT를 통한 가드 검증 {#guard-verification-with-smt}
 
-`@verify(exhaustiveness)`를 사용하면 불리언/산술 가드의 SMT 검증을
-선택적으로 활성화할 수 있습니다:
+SMT 가드 검증이 활성화된 경우 `@verify(formal)`을 사용하여 불리언 및 산술
+가드의 정형 SMT 검증을 선택적으로 활성화할 수 있습니다:
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -409,12 +409,11 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### 설정 옵션 {#configuration-knobs}
 
-망라성 검사기는 네 가지 설정 인터페이스를 노출하며, 각 인터페이스에 문서화된
-모든 필드는 소비자(consumer)가 실제로 반영합니다(무의미한 방어 필드 없음).
-사용자 대면 계약은 "필드를 설정하면 그 차이를 관찰할 수 있다"입니다. 기본
-`ExhaustivenessConfig`와 의존 패턴 변형은 동일한 방출(emission) 시맨틱을
-공유하므로, 오케스트레이터가 어느 검사기로 라우팅하든 `warn_all_guarded`나
-`max_witnesses`를 전환하면 동일하게 관찰 가능한 효과를 냅니다.
+망라성 검사기는 네 가지 설정 인터페이스를 노출하며, 각 인터페이스의 모든
+필드는 분석 동작을 직접 제어합니다. 기본 `ExhaustivenessConfig`와 의존 패턴
+변형은 동일한 방출(emission) 시맨틱을 공유하므로, 어느 검사기를 통해서든
+`warn_all_guarded`나 `max_witnesses`를 전환하면 동일하게 관찰 가능한 동작을
+보입니다.
 
 #### `ExhaustivenessConfig` (주 경로) {#exhaustivenessconfig-main-path}
 
@@ -445,7 +444,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `check_redundancy` | `true` | 행렬에 대한 중복성 검사 패스를 전환합니다. |
 | `warn_all_guarded` | `true` | 모든 패턴에 가드가 있을 때 W0603 `AllGuarded` 진단을 방출합니다. `warn_all_guarded_enabled()`를 통해 노출됩니다. |
 | `use_smt_for_guards` | `false` | `use_smt_for_guards_enabled()`를 통해 노출됩니다. (`verum_smt`의) `SmtGuardVerifier`로 검사기를 감싸는 하위 오케스트레이터는 매치를 망라적이라고 선언하기 전에 가드 패턴을 SMT로 전달할지 결정할 때 이 값을 참조합니다. |
-| `track_index_refinements` | `true` | 4단계 (패턴별 인덱스 정제 계산). |
+| `track_index_refinements` | `true` | 의존 및 인덱싱된 검사 대상에 대해 패턴별 인덱스 정제를 추적합니다. |
 
 #### `SmtGuardConfig` (verum_types 인터페이스, verum_smt 구현) {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

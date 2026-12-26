@@ -4,7 +4,7 @@ title: "Từ Rust"
 description: "Ánh xạ từng khái niệm cho lập trình viên Rust chuyển sang Verum."
 locale: "vi"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "75031d76dd7f4d02"
+canonicalSha256: "1b25d7d1f3b6bee8"
 slug: "/vi/docs/migrating/from-rust"
 ---
 
@@ -51,7 +51,7 @@ dưới đây giúp bạn viết mã nhanh chóng; các sắc thái tinh tế đ
 | `async fn f() -> T` | `async fn f() -> T` (tương tự) |
 | `.await` | `.await` (tương tự) |
 | `use std::collections::*;` | `mount core.collections.*;` |
-| `mod foo;` | `module foo;` |
+| `mod foo;` | `module foo;` (mô-đun con; dạng dấu chấm `module a.b;` khai báo đường dẫn mô-đun của tệp hiện tại) |
 | `pub`, `pub(crate)`, `pub(super)` | `public` (`pub` là từ đồng nghĩa được chấp nhận), `public(cog)`, `public(super)` |
 | (không có tương đương) | `public(in path)` — giới hạn trong một cây con đặt tên |
 | (không có tương đương) | `protected` — được trình kiểm tra truy cập giới hạn trong mô-đun định nghĩa |
@@ -85,11 +85,11 @@ lối thoát cho trường hợp CBGR không thể biểu đạt. Hãy dùng `&c
 bạn muốn trình biên dịch từ chối đoạn mã cần kiểm tra tại thời điểm chạy.
 
 **Ba tầng tham chiếu.** `&T` được kiểm tra bởi CBGR (ngân sách thiết kế < 15 ns,
-thông thường 1–2 ns mỗi lần giải tham chiếu — chỉ một phép so sánh generation+epoch
-nội bộ trong cacheline). Phân tích thoát (escape analysis) nâng cấp hầu hết `&T` lên `&checked T` (chi phí bằng không)
-tại thời điểm biên dịch. Hãy dùng `&checked T` **tường minh** khi bạn muốn
-trình biên dịch từ chối đoạn mã vốn sẽ buộc phải kiểm tra tại thời điểm chạy.
-`&unsafe T` dành cho FFI và các thao tác cấp thấp.
+thông thường chỉ vài nano-giây ở mức một chữ số cho mỗi lần giải tham chiếu — chỉ
+một phép so sánh generation+epoch nội bộ trong cacheline). Phân tích thoát (escape analysis)
+nâng cấp hầu hết `&T` lên `&checked T` (chi phí bằng không) tại thời điểm biên dịch.
+Hãy dùng `&checked T` **tường minh** khi bạn muốn trình biên dịch từ chối đoạn mã
+vốn sẽ buộc phải kiểm tra tại thời điểm chạy. `&unsafe T` dành cho FFI và các thao tác cấp thấp.
 
 **Không còn «vật lộn với borrow checker».** Hầu hết những gì lập trình viên Rust
 từng phải cấu trúc lại vì lifetime, Verum chấp nhận trực tiếp — với một chi phí nhỏ
@@ -149,10 +149,12 @@ type Ord is protocol extends Eq {
 ```
 
 **Tính nhất quán (Coherence)**: cùng «quy tắc mồ côi» (orphan rule) như Rust — ít nhất một trong
-giao thức hoặc kiểu phải thuộc về cog cung cấp phần `implement`. Một
-điểm khác biệt cần biết trước khi chuyển mã: Verum *cảnh báo* khi vi phạm ở nơi
-rustc báo lỗi, nên một triển khai mồ côi bị `cargo` từ chối vẫn sẽ biên dịch tại đây.
-Hãy coi cảnh báo đó như một lỗi bạn nên giải quyết.
+giao thức hoặc kiểu phải thuộc về cog cung cấp phần `implement`. Các bản cài đặt
+chồng lấn không có `@specialize` là lỗi cứng (`error<E405>`) dưới chế độ
+`strict` mặc định, trong khi các bản cài đặt mồ côi không chồng lấn hiện phát ra
+cảnh báo `[coherence]` thay vì làm thất bại quá trình biên dịch. Hãy coi cảnh báo
+đó như một lỗi bạn nên giải quyết (dùng một lớp bọc newtype khi làm cầu nối giữa
+các kiểu và giao thức ngoại lai).
 
 ---
 
@@ -227,7 +229,7 @@ Xem [siêu lập trình (metaprogramming)](/vi/docs/language/meta/overview).
 
 ## No-std / nhúng {#no-std-embedded}
 
-`verum.toml`:
+`Verum.toml` (cũng chấp nhận `verum.toml`):
 
 ```toml
 [language]
@@ -300,14 +302,14 @@ Xem [kiểm chứng tăng dần](/vi/docs/verification/gradual-verification).
 | `cargo test` | `verum test` (bộ cờ tương thích libtest; xem bên dưới) |
 | `cargo bench` | `verum bench` (lấy mẫu theo ngân sách thời gian, đường cơ sở) |
 | macro `proptest!` | thuộc tính `@property fn(args)` — tích hợp sẵn, không cần crate |
-| `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
+| `cargo-llvm-cov` | `verum test --coverage` (gắn bộ đếm hàm; tính năng xuất ra đĩa/`llvm-cov` hiện chưa được triển khai) |
 | `cargo check` | `verum check` |
 | `cargo doc` | `verum doc` |
 | `cargo fmt` | `verum fmt` |
 | `cargo clippy` | `verum lint` |
 | `cargo publish` | `verum package publish` |
-| `Cargo.toml` | `verum.toml` |
-| `Cargo.lock` | `Verum.lock` |
+| `Cargo.toml` | `Verum.toml` (cũng chấp nhận `verum.toml`) |
+| `Cargo.lock` | `Verum.lock` (cũng chấp nhận `verum.lock`) |
 | `rustup` | không cần — `verum` là một tệp nhị phân đơn nhất tự hoàn chỉnh |
 
 ---
@@ -315,9 +317,10 @@ Xem [kiểm chứng tăng dần](/vi/docs/verification/gradual-verification).
 ## Kiểm thử {#testing}
 
 Bề mặt kiểm thử của Verum được tích hợp sẵn trong tệp nhị phân `verum` — không cần
-cài đặt riêng các crate `proptest`, `criterion`, `insta`, hay `cargo-llvm-cov`.
-Ánh xạ tư duy gần với phong cách libtest, có sẵn
-kiểm thử tính chất nguyên bản:
+cài đặt riêng các crate `proptest`, `criterion`, hay `insta`
+(`verum test --coverage` cũng bổ sung bộ đếm hàm cơ bản, dù tính năng xuất ra
+đĩa/`llvm-cov` hiện chưa được triển khai). Ánh xạ tư duy gần với phong cách
+libtest, có sẵn kiểm thử tính chất nguyên bản:
 
 ```rust
 // Rust — các crate riêng biệt
@@ -401,7 +404,7 @@ mô phỏng đúng chu trình phát triển hướng kiểm thử mà lập trì
 ## Xem thêm {#see-also}
 
 - **[Dạo quanh ngôn ngữ](/vi/docs/getting-started/tour)** — khóa học cấp tốc 10 phút.
-- **[Triết lý → các nguyên lý](/vi/docs/foundations/principles)** — lý do Verum đưa ra
+- **[Nguyên lý kỹ thuật](/vi/docs/foundations/principles)** — lý do Verum đưa ra
   những lựa chọn thiết kế khác biệt.
 - **[Phổ kiểm chứng](/vi/docs/verification/gradual-verification)**
   — tính năng mà Rust không có.

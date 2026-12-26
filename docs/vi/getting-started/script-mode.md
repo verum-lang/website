@@ -1,10 +1,10 @@
 ---
-sidebar_position: 5
+sidebar_position: 7
 title: Chế độ kịch bản
 description: "Kịch bản Verum một tệp không cần mã khung mẫu, đánh giá biểu thức trực tiếp, prelude nạp theo nhu cầu, lan truyền mã thoát, cấp quyền chi tiết và thực thi qua trình thông dịch hoặc AOT gốc."
 locale: "vi"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "d6689888bea60206"
+canonicalSha256: "6018053a3d247233"
 slug: "/vi/docs/getting-started/script-mode"
 ---
 
@@ -43,7 +43,7 @@ Backend thực thi quyết định điểm vào đó chạy trong trình thông 
 | **Trình thông dịch** | Kịch bản | `verum file.vr [args…]` *hoặc* `./file.vr` | Shebang `#!` tại byte 0 |
 | **Trình thông dịch** | Kịch bản | `verum run [--interp] file.vr [-- args…]` | `#!` hoặc `// /// script` |
 | **AOT** | Kịch bản | `verum run --aot file.vr [-- args…]` | `#!` hoặc `// /// script` |
-| **Nhị phân độc lập** | Kịch bản | `verum build file.vr [-o bin]` | `#!` hoặc `// /// script` |
+| **Nhị phân độc lập** | Kịch bản | `verum build file.vr` | `#!` hoặc `// /// script` |
 | **Nội tuyến / Stdin** | Kịch bản | `verum -e '<code_or_expr>'` / `verum -` | Chế độ kịch bản ngầm định |
 | **Theo dõi** | Kịch bản | `verum watch file.vr [--aot] [--clear] [-- args…]` | Tự động chạy lại khi lưu |
 
@@ -77,8 +77,12 @@ chmod +x hello.vr
 ./hello.vr                  # thực thi qua shebang của hệ điều hành
 verum hello.vr              # gọi trực tiếp (Tầng 0, VBC được lưu đệm)
 verum run --aot hello.vr    # tệp nhị phân gốc (Tầng 1, AOT được lưu đệm với execve)
-verum build hello.vr -o hi  # tệp thực thi gốc độc lập
+verum build hello.vr        # tệp thực thi gốc độc lập
 ```
+
+(`-o <FILE>` trên `verum build` được dành riêng cho các đầu ra kết thúc với
+`--emit-obj` hoặc `--emit-asm`; việc biên dịch một tệp thực thi gốc độc lập
+sẽ ghi ra đường dẫn đầu ra mặc định do `verum build` in ra.)
 
 Mã byte đã biên dịch được lưu đệm trong `~/.verum/script-cache/` (nén LZ4 với cơ chế
 loại bỏ LRU tự động) và các tệp nhị phân gốc đã biên dịch được lưu đệm trong

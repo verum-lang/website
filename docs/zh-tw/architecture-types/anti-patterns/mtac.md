@@ -5,7 +5,7 @@ description: "MTAC 區段：時序不一致、反事實脆弱性、遺漏伴隨�
 slug: "/zh-tw/docs/architecture-types/anti-patterns/mtac"
 locale: "zh-tw"
 canonicalId: "architecture-types/anti-patterns/mtac"
-canonicalSha256: "3b2324d7d1768f48"
+canonicalSha256: "fd3e684d0a69595b"
 ---
 
 # 模態時序反模式 (AP-027 .. AP-032) {#modal-temporal-anti-patterns-ap-027-ap-032}
@@ -93,7 +93,7 @@ ATS-V-AP-027 [error] in cog `my_app.alpha`:
 
 **述詞。** `forall (observer, equivalent) ∈ DiagnosticContext.yoneda_observer_diff. equivalent == true`，且（在 AT-3 閉包檢查 `check_yoneda_canonical_roster_complete_v` 下）`yoneda_verdicts_claimed` 中每個宣稱 `equivalent: true` 的判定結果都必須涵蓋全部五位典型觀察者（`EndUser`、`PeerCog`、`Stakeholder`、`Auditor`、`Adversary`）。
 
-**重要性。** 根據架構 Yoneda 原理，當且僅當每位典型觀察者的投影一致時，兩個架構才是 Yoneda 等價的（參閱 [`core.architecture.yoneda`](../../verification/proofs)）。若某項重構宣稱 Yoneda 等價，卻改變了任一觀察者的投影——或在檢查中遺漏了典型觀察者——即構成不健全的等價宣稱。
+**重要性。** 根據架構 Yoneda 原理，當且僅當每位典型觀察者的投影一致時，兩個架構才是 Yoneda 等價的（參閱 [`core.architecture.yoneda`](../operationalisation.md#2-10-core-architecture-yoneda)）。若某項重構宣稱 Yoneda 等價，卻改變了任一觀察者的投影——或在檢查中遺漏了典型觀察者——即構成不健全的等價宣稱。
 
 **補救方法。** 更新重構以使全部五位典型觀察者（`observer_full_canonical_roster()`）達成一致，或將該宣稱降級為較弱的結構關係並通知受影響的觀察者。
 

@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 문서: Verum.toml."
 locale: "ko"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "81b896d6daae94af"
+canonicalSha256: "c75b162bbdf55100"
 slug: "/ko/docs/reference/verum-toml"
 ---
 
@@ -51,9 +51,9 @@ profile = "application"          # application | systems | research
 
 | 프로파일 | `unsafe` | 의존 타입 | 대상 사용자 |
 |---------|--------|-----------------|-----------------|
-| `application` (기본값) | — | 선택적 활성화(opt-in) | 사용자의 ~80% — `unsafe` 없음, 정제 타입 + 런타임 검사 |
+| `application` (기본값) | ✗ | 선택적 활성화(opt-in) | 사용자의 ~80% — `unsafe` 없음, 정제 타입 + 런타임 검사 |
 | `systems`               | ✓ | ✓ | 할당자, 드라이버, OS 코드 |
-| `research`              | ✓ | ✓ + 필수 검증 | 증명 비중이 높은 코드 |
+| `research`              | ✗ | ✓ + 필수 검증 | 증명 비중이 높은 코드(정형 증명, `unsafe` 없음) |
 
 ## `[dependencies]`, `[dev_dependencies]`, `[build_dependencies]` {#dependencies-devdependencies-builddependencies}
 
@@ -105,15 +105,22 @@ CLI는 `verum build --features gpu`와 `--all-features`를 허용합니다. 배�
 
 ```toml
 [build]
-target            = "native"         # 또는 타겟 트리플
-opt_level         = 2                # 0-3
-incremental       = true
-lto               = false            # 여기서는 bool; 전략 설정은 [lto] 사용
-codegen_units     = 16
-panic             = "unwind"         # unwind | abort
+# 활성 설정
 windows_subsystem = "console"        # console | gui (Windows PE 전용; CLI --windows-subsystem이 재정의)
 strict_codegen    = false            # 버그성 관대한 건너뛰기를 하드 오류로 승격 (--strict-codegen이 재정의)
+
+# 향후 지원 예정 설정 (파싱 및 검증만 수행되며, 아직 빌드 파이프라인에 연결되지 않음)
+target            = "native"         # 활성 제어: [llvm].target_triple 또는 CLI --target
+opt_level         = 2                # 활성 제어: [profile.<dev|release>].opt_level 또는 --release
+incremental       = true             # 향후 지원 예정
+lto               = false            # 활성 제어: [linker].lto 또는 CLI --lto
+codegen_units     = 16               # 향후 지원 예정
+panic             = "unwind"         # 향후 지원 예정 (unwind | abort)
 ```
+
+:::note{title="활성 `[build]` 필드와 향후 지원 예정 `[build]` 필드"}
+`[build]` 아래에서 빌드 파이프라인에 실제로 연결된 필드는 `windows_subsystem`과 `strict_codegen`뿐입니다. 나머지 필드(`target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`)는 매니페스트 로더가 파싱 및 검증하여 기본값이 아닌 값으로 설정되면 디버그 진단을 내보내지만, 아직 코드 생성에는 영향을 미치지 않습니다. 실제 제어에는 `[llvm].target_triple` / `--target`, `[profile.<dev|release>].opt_level` / `--release`, `[linker].lto` / `--lto`를 사용하십시오.
+:::
 
 `windows_subsystem`은 Windows PE 실행 파일이 시작 시 콘솔 창을 할당할지 여부를 제어하며(`/SUBSYSTEM:CONSOLE` 대 `/SUBSYSTEM:WINDOWS`), 비-Windows 타겟에서는 무시됩니다. 우선순위는 `--windows-subsystem`, `[build].windows_subsystem`, `fn main`의 소스 수준 `@gui` / `@console` 어트리뷰트, 그리고 `console` 순서입니다.
 
@@ -139,27 +146,28 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 
 `tier`는 인터프리터 모드의 경우 `"0"`, `"interpreter"`, `"interp"` 문자열을, AOT 모드의 경우 `"1"`, `"aot"`, `"release"`, `"native"` 문자열을 허용합니다. `cbgr_checks`는 케밥 케이스(kebab-case)이며 [3티어 참조 모델](/ko/docs/language/cbgr)에 대응합니다. `optimized`는 이스케이프 분석이 안전하다고 증명할 수 있는 검사를 생략할 수 있게 하며, `proven`은 증명되지 않은 부분만 검사하고, `audit-points`는 검사를 경계 지점으로만 제한합니다. 모든 키와 하위 테이블은 선택 사항이며, `[profile.release]`가 없으면 컴파일러의 릴리스 기본값으로 대체됩니다.
 
-### 검증 수준 — 14단계 전략 사다리 {#verification-levels-fourteen-strategy-ladder}
+### 검증 수준 — 13단계 전략 사다리 {#verification-levels-fourteen-strategy-ladder}
 
-모든 프로파일의 `verification` 필드(및 아래 `[verify]`의 `default_strategy`)는 15개의 소문자 문자열 중 하나를 허용합니다. 이는 문법에서 허용하는 14개의 검증 전략과 도구 측 전용 센티넬인 `none`으로 구성됩니다. 전략들은 엄격하게 단조 증가하는 ν-서수 사다리(ν-ordinal ladder) 상에 정렬되어 있으므로, 승격은 항상 한 방향(완화 → 엄격)으로만 검사됩니다.
+모든 `[profile.*]` 하위 테이블의 `verification` 필드는 14개의 소문자 문자열 중 하나를 허용합니다. 이는 문법에서 허용하는 13개의 검증 전략과 도구 측 전용 센티넬인 `none`으로 구성됩니다. 전략들은 엄격하게 단조 증가하는 ν-서수 사다리(ν-ordinal ladder) 상에 정렬되어 있으므로, 승격은 항상 한 방향(완화 → 엄격)으로만 검사됩니다.
 
-| 값 | ν-서수 | 전략 | 선택 기준 |
-|----------------------|:--------------:|------------------------------------------------------------------------------------------------|--------------|
-| `none`               | —              | 검사 안 함 (도구 전용 센티넬 — `@verify(...)` 어트리뷰트에 대응하지 않음)          | 자동 선택되지 않으며, 명시적 재정의 시에만 사용합니다. |
-| `runtime`            | 0              | 런타임 어설션; 정형 증명 없음                                                            | `application` 프로파일의 기본값입니다. |
-| `static`             | 1              | 데이터 흐름 + CBGR(권한 기반 세대 참조)                                                                                | SMT 없이 자명하게 결정 가능한 정제 타입에 사용합니다. |
-| `fast`               | 2              | 단축된 타임아웃(목표당 ≤ 100 ms)을 사용하는 능력 라우터(capability router)                                       | UNKNOWN 허용; 반복 개발 단계에 적합합니다. |
-| `complexity_typed`   | < ω (n)        | 유계 산술 검증(V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); 다항 시간; CI ≤ 30 s | 암호 프로토콜, 실시간, 임베디드 코드에 적합합니다. |
-| `formal`             | ω              | 전체 SMT 검증 (기본 전략)                                                       | `research` 프로파일의 `dev` 기본값입니다. |
-| `proof`              | ω + 1          | 사용자 전술 블록 + 커널 재검사 (SMT보다 우위; 귀납법 허용)                          | 정리 및 기초 보조정리에 적합합니다. |
-| `thorough`           | ω · 2          | 확장된 타임아웃을 사용하는 포트폴리오 경합; 필수 `decreases` / `invariant` / `frame`             | 누락된 명세를 탐지합니다. |
-| `reliable`           | ω · 2 + 1      | `thorough` + 교차 솔버 합의: 두 어댑터가 모두 UNSAT을 반환해야 함                       | 불일치 시 UNKNOWN을 반환합니다. |
-| `certified`          | ω · 2 + 2      | `reliable` + 인증서 구체화 + 다중 포맷 내보내기                                 | `research` 프로파일의 `release` 기본값이며, `.verum-cert` 내보내기(Coq / Lean / Dedukti / Metamath)에 필수입니다. |
-| `coherent_static`    | ω · 2 + 3      | 약한 연산적 일관성(operational coherence) — α-인증서 + 심볼릭 ε-주장; `\|P\|·\|φ\|`에 대한 다항 시간; CI ≤ 60 s | 일관성이 요구되는 코드의 프로덕션 대체 옵션입니다. |
-| `coherent_runtime`   | ω · 2 + 4      | 하이브리드 연산적 일관성 — α-인증서 + 런타임 ε-모니터; 트레이스 유계; CI ≤ 5 min            | 하이브리드 일관성; 런타임 모니터링이 허용될 때 사용합니다. |
-| `coherent`           | ω · 2 + 5      | 엄격한 연산적 일관성 — α/ε 양방향 검사; 단일 지수 시간; CI ≤ 30 min        | 완전한 연산적 일관성이 필요한 안전 필수 코드에 사용합니다. |
-| `synthesize`         | ≤ ω · 3 + 1    | 역방향 증명 탐색(합성); 능력 라우터가 디스패치한 SyGuS 어댑터로 빈칸 채움   | 비용이 무한정 증가할 수 있으므로 선택적 활성화(opt-in) 전용입니다. |
-| `assume`             | —              | **검증을 수행하지 않음** — 사다리 밖의 탈출구                                  | `verum audit --assumptions`로 감사 추적되며, 검증 파이프라인 외부에서 의무가 입증된 경우에만 사용합니다. |
+`VerificationLevel`은 밑줄 없는 소문자 배리언트 이름으로 역직렬화되므로, `[profile.*].verification`에서는 세 가지 다중 단어 전략을 밑줄 없이(`complexitytyped`, `coherentstatic`, `coherentruntime`) 표기하는 반면, 소스 수준의 `@verify(...)` 어트리뷰트와 `[verify].default_strategy`에서는 문법의 밑줄 표기(`complexity_typed`, `coherent_static`, `coherent_runtime`)를 사용합니다.
+
+| `[profile.*].verification` | `@verify(...)` 표기 | ν-서수 | 전략 | 선택 기준 |
+|----------------------------|-------------------------|:---------:|----------|--------------|
+| `none` | *(도구 전용)* | — | 검사 안 함 (도구 전용 센티넬 — `@verify(...)` 어트리뷰트에 대응하지 않음) | 자동 선택되지 않으며, 명시적 재정의 시에만 사용합니다. |
+| `runtime` | `runtime` | 0 | 런타임 어설션; 정형 증명 없음 | `application` 프로파일의 기본값입니다. |
+| `static` | `static` | 1 | 데이터 흐름 + CBGR(권한 기반 세대 참조) | SMT 없이 자명하게 결정 가능한 정제 타입에 사용합니다. |
+| `fast` | `fast` | 2 | 단축된 타임아웃(목표당 ≤ 100 ms)을 사용하는 능력 라우터(capability router) | UNKNOWN 허용; 반복 개발 단계에 적합합니다. |
+| `complexitytyped` | `complexity_typed` | < ω (n) | 유계 산술 검증(V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); 다항 시간; CI ≤ 30 s | 암호 프로토콜, 실시간, 임베디드 코드에 적합합니다. |
+| `formal` | `formal` | ω | 전체 SMT 검증 (기본 전략) | `research` 프로파일의 `dev` 기본값입니다. |
+| `proof` | `proof` | ω + 1 | 사용자 전술 블록 + 커널 재검사 (SMT보다 우위; 귀납법 허용) | 정리 및 기초 보조정리에 적합합니다. |
+| `thorough` | `thorough` | ω · 2 | 확장된 타임아웃을 사용하는 포트폴리오 경합; 필수 `decreases` / `invariant` / `frame` | 누락된 명세를 탐지합니다. |
+| `reliable` | `reliable` | ω · 2 + 1 | `thorough` + 교차 솔버 합의: 두 어댑터가 모두 UNSAT을 반환해야 함 | 불일치 시 UNKNOWN을 반환합니다. |
+| `certified` | `certified` | ω · 2 + 2 | `reliable` + 인증서 구체화 + 다중 포맷 내보내기 | `research` 프로파일의 `release` 기본값이며, `.verum-cert` 내보내기(Coq / Lean / Dedukti / Metamath)에 필수입니다. |
+| `coherentstatic` | `coherent_static` | ω · 2 + 3 | 약한 연산적 일관성(operational coherence) — α-인증서 + 심볼릭 ε-주장; `\|P\|·\|φ\|`에 대한 다항 시간; CI ≤ 60 s | 일관성이 요구되는 코드의 프로덕션 대체 옵션입니다. |
+| `coherentruntime` | `coherent_runtime` | ω · 2 + 4 | 하이브리드 연산적 일관성 — α-인증서 + 런타임 ε-모니터; 트레이스 유계; CI ≤ 5 min | 하이브리드 일관성; 런타임 모니터링이 허용될 때 사용합니다. |
+| `coherent` | `coherent` | ω · 2 + 5 | 엄격한 연산적 일관성 — α/ε 양방향 검사; 단일 지수 시간; CI ≤ 30 min | 완전한 연산적 일관성이 필요한 안전 필수 코드에 사용합니다. |
+| `synthesize` | `synthesize` | ≤ ω · 3 + 1 | 역방향 증명 탐색(합성); 능력 라우터가 디스패치한 SyGuS 어댑터로 빈칸 채움 | 비용이 무한정 증가할 수 있으므로 선택적 활성화(opt-in) 전용입니다. |
 
 **방향** — `@verify(runtime)` 하에서 컴파일되는 함수에 `@verify(proof)`를 적용하는 것은 항상 허용됩니다(완화 → 엄격, ν-서수 기준 단조 증가). 그 반대는 재증명이 필요하므로 수준 추론 패스(level-inference pass)에서 거부됩니다.
 
@@ -170,12 +178,13 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 ```toml
 [verify]
 # 기본 동작
-default_strategy      = "formal"          # runtime | static | formal | fast |
-                                          # thorough | certified | synthesize
+default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
+                                          # proof | thorough | reliable | certified |
+                                          # coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # .verum/state/smt-stats.json 작성
 persist_stats         = true
-fail_on_divergence    = true              # certified + 교차 검증기 불일치 = 빌드 실패
+fail_on_divergence    = true              # 향후 지원 예정: 파싱 및 검증만 수행되며, 아직 연결되지 않음
 
 # 예산 / 프로파일링 제어 — 워크플로는 `docs/verification/performance.md`와
 # `docs/verification/cli-workflow.md`를 참조하십시오.
@@ -193,17 +202,16 @@ cache_ttl               = "30d"           # 이 기간보다 오래된 항목 �
 distributed_cache       = "s3://my-bucket/verify-cache"
 distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
-# 모듈별 재정의: 최상위 [verify]보다 좁은 범위.
+# 향후 지원 예정 모듈별 재정의 (파싱 및 검증만 수행되며, 아직 디스패치에 연결되지 않음).
 [verify.modules."crypto.signing"]
 strategy                = "certified"
 solver_timeout_ms       = 60_000
 
 # 이름 지정 프로파일 — `verum verify --verify-profile <name>`으로 선택.
-# 상속 순서: CLI 플래그 > 프로파일 > [verify] > 기본값.
+# 활성 상속 순서: CLI 플래그 > 프로파일 > [verify] > 기본값.
 [verify.profiles.release]
 default_strategy        = "certified"
 solver_timeout_ms       = 300_000
-fail_on_divergence      = true
 
 [verify.profiles.ci]
 default_strategy        = "fast"
@@ -211,15 +219,20 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
+:::note{title="향후 지원 예정 `[verify]` 필드"}
+`[verify.modules."<path>"]`와 `[verify].fail_on_divergence`는 매니페스트 로더에서 파싱 및 검증되며(설정 시 디버그 트레이스 출력), 아직 검증 디스패치 파이프라인에는 연결되어 있지 않습니다. `[verify.profiles.<name>]`의 이름 지정 프로파일, `default_strategy`, `solver_timeout_ms`, `enable_telemetry`, `persist_stats`, 그리고 `[verify.solver.*]`는 활성화되어 있습니다.
+:::
+
 전략별 타임아웃 배수는 `fast 0.3×`, `thorough 2×`, `certified 3×`, `synthesize 5×`입니다.
 
-우선순위(높음 → 낮음):
+활성 우선순위(높음 → 낮음):
 
 1. CLI 플래그(`--solver`, `--timeout`, `--budget`, `--distributed-cache`, …).
 2. `--verify-profile <name>`이 설정된 경우 활성화된 `[verify.profiles.<name>]`.
-3. `[verify.modules."module.path"]`의 모듈별 재정의(해당 모듈 및 그 하위 모듈에 있는 함수에 적용).
-4. 최상위 `[verify]`.
-5. 내장 기본값.
+3. 최상위 `[verify]`.
+4. 내장 기본값.
+
+*(예약된 `[verify.modules."module.path"]` 테이블은 파싱은 되지만 아직 디스패치 중에 참조되지 않습니다.)*
 
 사람이 읽을 수 있는 기간 단위: `s`, `m`, `h`, `d` 접미사(또는 접미사 없는 정수는 초 단위).
 
@@ -538,48 +551,56 @@ strip             = true
 
 ## `[llvm]`, `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]` {#llvm-optimization-lto-pgo-crosscompile}
 
-LLVM 백엔드 세부 튜닝입니다. 이 섹션들을 사용하면 `[build]`가 노출하는 범위 이상으로 네이티브 코드 생성기를 제어할 수 있습니다.
+LLVM 백엔드 구성 및 향후 지원 예정 네이티브 빌드 섹션입니다. 코드 생성에서는 `[llvm]`만 실제로 소비되며, `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`은 매니페스트 로더가 파싱 및 검증하지만 아직 빌드 파이프라인에 연결되지 않았습니다.
 
 ```toml
+# 활성: LLVM 백엔드에서 소비됨
 [llvm]
-target_triple    = "x86_64-unknown-linux-gnu"   # LLVM용 `[build].target` 재정의
+target_triple    = "x86_64-unknown-linux-gnu"   # LLVM 코드 생성용 타겟 트리플
 target_cpu       = "native"                     # "native" | "generic" | "znver3" | …
 target_features  = "+avx2,+fma"                 # 쉼표로 구분, `+`/`-` 접두사
 
+# 향후 지원 예정: 파싱 및 검증만 수행되며, 아직 코드 생성에 연결되지 않음
 [optimization]
-level    = 3           # 0–3, CLI의 debug/release 매핑과 다르게 설정해야 할 때
-size_opt = false       # `[build].opt_level`과 직교적으로 사용
+level    = 3           # 활성 제어: [profile.<dev|release>].opt_level 또는 --release
+size_opt = false
 inline   = true
 
 [lto]
-enabled = true
-mode    = "thin"       # "thin" (빠름, 보통 수준의 이득) | "full" (느림, 최대 이득)
+enabled = true         # 활성 제어: [linker].lto = "thin" | "full" 또는 --lto
+mode    = "thin"
 
 [pgo]
-enabled      = true
+enabled      = true    # 아직 LLVM/MLIR 백엔드에 연결되지 않음
 profile_path = "target/pgo/default.profdata"
 
 [cross_compile]
-target  = "aarch64-apple-darwin"
-sysroot = "/opt/xcode-sdks/MacOSX.sdk"
-linker  = "clang"
+target  = "aarch64-apple-darwin"                # 활성 제어: [llvm].target_triple 또는 --target
+sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # 아직 연결되지 않음
+linker  = "clang"                               # 아직 연결되지 않음
 ```
 
-**`[cross_compile]`은 파싱 및 유효성 검사는 수행되지만, 아직 `target` / `sysroot` / `linker`를 툴체인 호출에 연결하는 동작은 구현되어 있지 않습니다.** 이를 설정하면 빌드 시 해당 값을 기록하는 디버그 로그 줄이 출력될 뿐 그 외의 효과는 없습니다. 활성화된 크로스 컴파일 경로는 `[llvm].target_triple` 또는 `--target` CLI 플래그입니다. `sysroot`와 `linker`는 아직 매니페스트에서 동작하는 등가 설정이 없으므로 다른 크로스 컴파일 툴체인과 마찬가지로 시스템 링커에 직접 전달하십시오([설치 → Verum 프로그램 크로스 컴파일](/ko/docs/getting-started/installation#cross-compiling-verum-programs) 참조).
+:::warning{title="향후 지원 예정 섹션: `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`"}
+매니페스트 로더는 `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`을 파싱하고 검증하지만(기본값이 아닌 값이 있을 때 진단 로그를 남김), 이 네 섹션 중 어느 것도 현재 빌드나 링커 파이프라인으로 전달되지 않습니다. 대신 아래의 활성 제어를 사용하십시오:
 
-CLI 대응 옵션(빌드 시점):
+- **타겟 트리플 / 크로스 컴파일:** `[llvm].target_triple` 또는 `--target <TRIPLE>`([설치 → Verum 프로그램 크로스 컴파일](/ko/docs/getting-started/installation#cross-compiling-verum-programs) 참조).
+- **최적화 수준:** `[profile.<dev|release>].opt_level` 또는 `--release`.
+- **LTO:** `[linker].lto = "thin" | "full"`(또는 `[profile.release.linker].lto`) 또는 `--lto thin|full`.
+- **PGO, 사용자 지정 sysroot 및 사용자 지정 링커 드라이버:** `[linker].extra_flags` 또는 시스템 링커에 직접 플랫폼 플래그를 전달하십시오.
+:::
 
-| TOML 필드 | CLI 플래그 |
-|------------|----------|
-| `[build].target`, `[llvm].target_triple` | `--target TRIPLE` |
-| `[optimization].level`, `[build].opt_level` | `--release` (= 3) |
-| `[lto].enabled` + `[lto].mode` | `--lto thin\|full` |
-| `[build].incremental` | 활성화 시 `--timings`가 보고서 생성 트리거 |
-| 정적 링킹 | `--static-link` |
-| 심볼 제거(stripping) | `--strip` / `--strip-debug` |
+활성 매니페스트 제어와 이에 대응하는 CLI 옵션(빌드 시점):
+
+| 활성 TOML 필드 | CLI 플래그 |
+|-------------------|----------|
+| `[llvm].target_triple` | `--target TRIPLE` |
+| `[profile.release].opt_level` | `--release` (= 3) |
+| `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
+| `[linker].static_link` | `--static-link` |
+| `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |
 | 아티팩트 출력 | `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc` |
 
-현재 빌드에 대해서는 CLI 플래그가 **항상** 매니페스트를 재정의하며, `verum.toml` 값은 프로젝트 기본 기준선을 정의합니다. 단, 위 참고 사항에 따라 아직 빌드에 전혀 전달되지 않는 `[cross_compile]`은 예외입니다.
+현재 빌드에 대해서는 CLI 플래그가 **항상** 활성 매니페스트 제어를 재정의하며, `Verum.toml` 값은 프로젝트 기본 기준선을 정의합니다.
 
 ## `[lint]` — 린터 정책 {#lint-linter-policy}
 
@@ -603,8 +624,8 @@ exempt-types         = ["UserId", "Hash"]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }
 
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "std"] }
-domain = { allow_imports = ["core", "std", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.refinement_policy]
 public_api_must_refine_int   = true

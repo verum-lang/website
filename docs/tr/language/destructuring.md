@@ -4,7 +4,7 @@ title: Yapı Bozma
 description: "`let`, atama ve parametrelerde demet, dizi, kayıt ve iç içe yapı bozma."
 locale: "tr"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/tr/docs/language/destructuring"
 ---
 
@@ -98,7 +98,9 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### Varyantlar {#variants}
 
-Varyant yapı bozması kayıt ve demet biçimlerini birleştirir:
+Varyant yapı bozması kayıt ve demet biçimlerini birleştirir. Çok varyantlı
+bir toplam türü **çürütülebilir** olduğundan, yalın `let` reddedilir —
+`let ... else`, `if let` veya `match` kullanın:
 
 ```verum
 type Event is
@@ -106,10 +108,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // demet varyantı
-let Event.Keypress { code, modifiers } = ev; // kayıt varyantı
-let Event.Tick = ev;                         // birim varyant
+let Event.Click(pos) = ev else { return; };  // çürütülebilir demet varyantı
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+Yalın bir `let` yalnızca çürütülemez tek varyantlı bir tür için geçerlidir.
 
 ## Yapı bozmalı atama {#destructuring-assignment}
 
@@ -125,11 +133,14 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // dizi konumu ataması
 ```
 
-Kayıt yapı bozmalı atama:
+Kayıt yapı bozmalı atama, örüntü tarafından adlandırılan mevcut değiştirilebilir
+değişkenleri yeniden atar:
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // timeout alanını güncelle
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // yerel `timeout` değişkenini yeniden atar
+cfg.timeout = timeout;
 ```
 
 ### Yapı bozma ile bileşik atama {#compound-assignment-with-destructuring}
@@ -151,7 +162,7 @@ Bir yapı bozma başarısız olabileceğinde — çürütülebilir bir örüntü
 kullanın:
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -182,8 +193,8 @@ Birden fazla çürütülebilir örüntü `if`/`while` içinde `&&` ile
 zincirlenebilir:
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -197,7 +208,7 @@ bunların **hiçbirini** görmez.
 `while let` aynı şekilde çalışır:
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -224,22 +235,27 @@ for (i, item) in items.enumerate() {
 
 ## İşlev parametrelerinde yapı bozma {#destructuring-in-function-parameters}
 
-Bir parametrenin örüntüsü herhangi bir örüntü olabilir:
+Bir parametrenin örüntüsü herhangi bir **çürütülemez** örüntü olabilir
+(demetler, kayıtlar, sabit uzunluklu diziler):
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// Reddedilir — çok varyantlı bir toplam türünün varyantı çürütülebilirdir:
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
 Parametrelerdeki örüntüler **çürütülemez** olmalıdır — her zaman
-eşleşmelidir. Parametre konumunda çürütülebilir bir örüntü (ör. bir
-varyant) bir derleme hatasıdır. Çürütülebilir bir biçime gereksinim
-duyduğunuzda bunun yerine gövde içinde `match` kullanın.
+eşleşmelidir. Parametre konumunda çürütülebilir bir örüntü (örneğin
+çok varyantlı bir toplam türünün varyantı) bir derleme hatasıdır.
+Çürütülebilir bir biçime gereksinim duyduğunuzda bunun yerine gövde
+içinde `match` kullanın.
 
 ## Kalan ve yok sayma {#rest-and-ignore}
 
@@ -273,14 +289,21 @@ Yapı bozma, atama ve `let else` tümüyle iç içe biçimleri destekler.
 
 ## Örüntüler üzerinde öznitelikler {#attributes-on-patterns}
 
-Tekil örüntü bağlamaları, eniyileme ipuçları veya belgeleme amacıyla
-öznitelikler taşıyabilir:
+İşlev parametresi örüntüleri `@unused`, `@noescape` veya `@no_alias` gibi
+parametreye geçerli öznitelikler taşıyabilir:
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+`@must_use` ve `@cold` gibi işlev veya tür hedefli öznitelikler, tekil
+parametrelere (`W0401`) veya `let` bağlamalarına (`let` deyimleri `let` ile
+örüntü arasında öznitelik kabul etmez) değil, işlev veya tür bildirimine
+bağlanır.
 
 ## Dil bilgisi {#grammar}
 

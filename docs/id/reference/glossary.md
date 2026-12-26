@@ -4,7 +4,7 @@ title: Glosarium
 description: "Dokumentasi Verum: Glosarium."
 locale: "id"
 canonicalId: "reference/glossary"
-canonicalSha256: "e81d6de13174f841"
+canonicalSha256: "1e9cf5bf9c7f6469"
 slug: "/id/docs/reference/glossary"
 ---
 
@@ -31,25 +31,32 @@ awalan `@`, seperti `@derive(Clone)` atau `@verify(formal)`.
 
 ## C {#c}
 
-**Capability (Kapabilitas)** — (1) Dalam sistem konteks, efek bertipe
-seperti `Database` atau `Logger`. (2) Dalam CBGR, salah satu dari delapan
-bit yang menunjukkan operasi yang diizinkan pada sebuah referensi (`READ`,
-`WRITE`, `EXECUTE`, `DELEGATE`, `REVOKE`, `BORROWED`, `MUTABLE`,
-`NO_ESCAPE`), yang tunduk pada atenuasi monotonik.
+**Capability (Kapabilitas)** — (1) Dalam sistem konteks, dependensi atau izin
+runtime terdeklarasi (seperti `Database` atau `Database with [Read]`) yang
+disediakan melalui `provide` dan diminta melalui `using [...]`. (2) Dalam CBGR,
+salah satu dari delapan bit yang menunjukkan operasi yang diizinkan pada sebuah
+referensi (`READ`, `WRITE`, `EXECUTE`, `DELEGATE`, `REVOKE`, `BORROWED`,
+`MUTABLE`, `NO_ESCAPE`), yang tunduk pada atenuasi monotonik.
 
 **CBGR** — Referensi generasional berbasis kapabilitas (*Capability-Based
-Generational References*). Mekanisme keamanan memori bawaan Verum:
-pemeriksaan runtime 1,2–1,7 ns per dereferensi (target desain ≤ 15 ns).
+Generational References*). Mekanisme keamanan memori bawaan Verum, yang
+menargetkan overhead pemeriksaan runtime `< 15 ns` per dereferensi.
 
 **Cog** — Sebuah paket Verum. Arsip yang dapat didistribusikan yang berisi
 VBC, metadata, dan sertifikat bukti opsional.
 
-**Context (Konteks)** — Kapabilitas bertipe yang diminta melalui
-`using [...]` dan disediakan melalui `provide`. Menggantikan variabel
-global / thread-local.
+**Computational property (Properti komputasional)** — Klasifikasi efek samping
+waktu kompilasi yang disimpulkan oleh pemeriksa tipe (`Pure`, `IO`, `Async`,
+`Fallible`, `Mutates`, `Divergent`) dengan nol overhead runtime. Berbeda dari
+konteks runtime (`using [...]`); Verum tidak memiliki efek aljabar (*algebraic
+effects*).
 
-**Contract (Kontrak)** — Spesifikasi fungsi: `where requires`, `where
-ensures`, `invariant` perulangan, dan `decreases`.
+**Context (Konteks)** — Antarmuka dependensi runtime terdeklarasi yang diminta
+melalui `using [...]` dan disediakan melalui `provide`. Menggantikan variabel
+global dan thread-local.
+
+**Contract (Kontrak)** — Spesifikasi fungsi atau perulangan: `requires`,
+`ensures` (atau `where ensures`), `invariant` perulangan, dan `decreases`.
 
 **Cubical (Kubikal)** — Teori tipe kubikal. Fondasi Verum untuk tipe jalur
 dan tipe induktif tingkat tinggi dengan univalensi komputasional.
@@ -80,10 +87,10 @@ langsung, startup instan) atau AOT (VBC diturunkan melalui LLVM untuk CPU,
 atau MLIR untuk kode `@device(gpu)`). Verum tidak memiliki tingkat JIT.
 Lihat **[Tingkat runtime](/id/docs/architecture/runtime-tiers)**.
 
-**Execution tier (Tingkat eksekusi)** — Tingkat keamanan CBGR yang melekat
-pada setiap referensi: `Tier0_Full` (target desain ≤ 15 ns; 1,2–1,7 ns),
-`Tier1_Epoch` (1,2–1,7 ns), `Tier2_Gen` (< Tier1_Epoch),
-`Tier3_Unchecked` (0 ns). Independen dari mode eksekusi.
+**Execution tier (Tingkat eksekusi)** — Salah satu dari dua tingkat kompilasi
+dan eksekusi Verum: **Tingkat 0** (interpreter bytecode VBC langsung) dan
+**Tingkat 1** (kompilasi biner asli AOT LLVM). Independen dari tingkat
+referensi. Lihat **[Tingkat runtime](/id/docs/architecture/runtime-tiers)**.
 
 ## F {#f}
 
@@ -133,17 +140,8 @@ LSP 3.17.
 
 ## M {#m}
 
-**Theory interop (Interop teori)** — `core.theory_interop`, modul pustaka
-standar berorientasi riset yang mengorganisasi teori yang direpresentasikan
-secara formal sebagai objek dalam suatu ∞-topos, menerjemahkan di antara
-teori-teori tersebut melalui ekstensi Kan, dan mengaudit koherensi melalui
-kondisi penurunan (*descent conditions*).
-
 **Meta function (Fungsi meta)** — `meta fn` — fungsi yang berjalan pada
 waktu kompilasi.
-
-**MIR** — Representasi perantara tingkat menengah (*Mid-level IR*) yang
-digunakan selama fase optimasi, di antara AST dan VBC.
 
 **Module (Modul)** — Berkas `.vr` atau direktori dengan `mod.vr`.
 Diimpor dengan `mount`.
@@ -175,9 +173,17 @@ dan melakukan validasi silang.
 
 **Protocol (Protokol)** — Nama Verum untuk konsep yang oleh bahasa lain
 disebut *trait* atau *interface*. Dideklarasikan sebagai
-`type P is protocol { ... }`.
+`type P is protocol { ... };`.
 
 ## R {#r}
+
+**Reference tier (Tingkat referensi)** — Salah satu dari tiga tingkat keamanan
+referensi CBGR Verum: **Tingkat 0** (`&T` / `&mut T`, referensi CBGR terkelola
+bawaan dengan target validasi `< 15 ns`), **Tingkat 1** (`&checked T` /
+`&checked mut T`, referensi aman-pelolosan yang terbukti oleh kompiler dengan
+pemeriksaan runtime `0 ns`), dan **Tingkat 2** (`&unsafe T` / `&unsafe mut T`,
+referensi tak terperiksa dengan overhead `0 ns` yang mensyaratkan bukti
+keamanan manual). Independen dari tingkat eksekusi.
 
 **Refinement type (Tipe penyempurnaan)** — Tipe beserta predikat yang
 harus dipenuhi oleh setiap nilai: `Int { self > 0 }`.
@@ -210,6 +216,12 @@ digabungkan melalui `JoinHandle`.
 
 **Theorem (Teorema)** — Pernyataan terbukti yang dideklarasikan dengan
 kata kunci `theorem`.
+
+**Theory interop (Interop teori)** — `core.theory_interop`, modul pustaka
+standar berorientasi riset yang mengorganisasi teori yang direpresentasikan
+secara formal sebagai objek dalam suatu ∞-topos, menerjemahkan di antara
+teori-teori tersebut melalui ekstensi Kan, dan mengaudit koherensi melalui
+kondisi penurunan (*descent conditions*).
 
 **ThinRef** — Referensi 16-byte untuk tipe berukuran tetap.
 

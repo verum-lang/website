@@ -4,7 +4,7 @@ title: "Zihinsel Model ve Rosetta Taşı"
 description: "Rust, TypeScript, Go veya C++'tan gelenler için — yan yana sözdizimi haritası ve Verum'daki beş temel paradigma değişimi."
 locale: "tr"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "ffde9beaa30b949c"
+canonicalSha256: "9df0ae1e14a7789d"
 slug: "/tr/docs/getting-started/mental-model"
 ---
 
@@ -79,7 +79,7 @@ referansın ne kadar denetim taşıyacağını siz seçersiniz:
 |--------|-----------|--------------|----------------------------|
 | Katman 0 (varsayılan) | `&T`, `&mut T` | `< 15 ns` | Başvurudan okuma sırasında nesil denetimi; yaşam süresi ek açıklaması gerekmez. |
 | Katman 1 | `&checked T` | `0 ns` | Kaçış analizi (escape analysis), gönderge edilen nesnenin referanstan daha uzun yaşadığını durağan olarak kanıtlar. |
-| Katman 2 | `&unsafe T` | `0 ns` | `unsafe` kodu içinde el ile güvenlik kanıtı gerektirir (`systems` / `research` profilleri). |
+| Katman 2 | `&unsafe T` | `0 ns` | `unsafe` kodu içinde el ile güvenlik kanıtı gerektirir (`systems` profili). |
 
 Önce sıradan `&T` yazın. Profil oluşturma sıcak bir iç döngü belirlediğinde,
 veri yapılarınızı yaşam süresi parametreleri etrafında yeniden yazmadan

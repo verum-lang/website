@@ -4,7 +4,7 @@ title: "Kiểu dữ liệu"
 description: "Hệ thống kiểu thống nhất của Verum — kiểu nguyên thủy, bản ghi, kiểu tổng, bộ giá trị, mảng, lát cắt, hàm, kiểu tổng quát, kiểu tinh chỉnh, kiểu phụ thuộc và kiểu giới hạn quyền năng."
 locale: "vi"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/vi/docs/language/types"
 ---
 
@@ -357,10 +357,15 @@ Bên gọi nhìn thấy *một* kiểu nào đó triển khai `Iterator<Item = I
 ## Đối tượng động (giao thức) {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P` là một đối tượng giao thức đa hình tại thời gian chạy. `List<T>` được khởi tạo trực tiếp từ một hằng mảng `[a, b, c]` — không cần macro tập hợp nào. Xem **[Giao thức](/vi/docs/language/protocols)** để biết khi nào nên ưu tiên ràng buộc tổng quát tĩnh thay vì `dyn`.
+`dyn P` là một đối tượng giao thức đa hình tại thời gian chạy chưa xác định kích thước (unsized),
+vì vậy các tập hợp không đồng nhất lưu trữ tay cầm sở hữu đóng hộp (`Heap<dyn P>`)
+hoặc tham chiếu mượn (`&dyn P`) thay vì các giá trị chưa đóng hộp. `List<T>` được khởi tạo trực tiếp từ một hằng mảng `[a, b, c]` — không cần macro tập hợp nào. Xem **[Giao thức](/vi/docs/language/protocols)** để biết khi nào nên ưu tiên ràng buộc tổng quát tĩnh thay vì `dyn`.
 
 ## Kiểu tổng quát {#generics}
 

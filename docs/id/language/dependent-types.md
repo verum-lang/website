@@ -4,7 +4,7 @@ title: Tipe Dependen
 description: "Dokumentasi Verum: Tipe Dependen."
 locale: "id"
 canonicalId: "language/dependent-types"
-canonicalSha256: "d140ff99a80e2c05"
+canonicalSha256: "093fa3fb48e8283a"
 slug: "/id/docs/language/dependent-types"
 ---
 
@@ -63,18 +63,13 @@ deklarasi pustaka standar, sehingga inferensi memberi setiap nama di bawahnya se
 tipe baru* — yang menyatu dengan `Int`, dengan `Wrapped`, dengan apa pun
 yang kebetulan dideklarasikan oleh tanda tangan di sekitarnya.
 
-`warning<E0410>: unknown meta-function` yang dulu menyertai pemanggilan ini
-sudah hilang, dan itu memang tidak pernah menjadi diagnostik yang tepat:
-parser tidak memiliki aturan awalan yang sama-sama dimiliki oleh pemeriksa tipe dan validator
-atribut, sehingga ia melaporkan nama-nama yang sengaja diterima oleh
-kompilator. Apa yang menggantikannya hanya berbicara ketika tidak ada yang mengimplementasikan suatu nama, dan
-ia berbicara dari codegen, tempat hal itu dapat diketahui.
-
-Jadi NILAI-nilainya sekarang nyata — `@builtin_refl(x)` mencapai cabang
-`CubicalExtended`-nya alih-alih dikompilasi menjadi `nil`. TIPE-nya masih
-berupa variabel baru di atas, yang merupakan alasan contoh di bawah ini lolos pemeriksaan tipe
-padahal seharusnya tidak. Bacalah jaminan, bukan penerimaannya, sebagai maksud
-desainnya.
+Meskipun `@builtin_refl(x)` dikompilasi ke cabang bytecode
+`CubicalExtended`-nya tanpa memancarkan `E0410`, inferensi tetap
+memberikan variabel tipe baru tersebut kepada pemanggilan `@builtin_*` —
+sehingga tanda tangan yang tidak cocok seperti `let x: Int = myrefl(7);`
+tidak ditolak pada waktu pemeriksaan tipe. Perlakukan jaminan tingkat-tipe
+pada contoh-contoh HoTT di bawah ini sebagai maksud desain hingga pengetipan
+`@builtin_*` terhubung ke deklarasi pustaka standarnya.
 :::
 
 ## Tipe Sigma (pasangan dependen) {#sigma-types-dependent-pairs}
@@ -112,7 +107,7 @@ bergantung pada _nilai_ `n`, bukan pada numeral tingkat tipe.
 
 Verum memungkinkan Anda menulis fungsi dependen dalam dua cara yang setara.
 Keduanya dielaborasi ke tipe fungsi-dependen (`Π`) inti yang sama di dalam
-kernel. Keduanya telah dikompilasi sebelum ditulis di sini.
+kernel.
 
 **1. Tanda tangan `fn` bergantung-nilai** — bentuk sehari-hari:
 
@@ -122,14 +117,18 @@ fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
 }
 ```
 
-**2. Klausa `where` / `ensures`** — lebih disukai ketika relasinya
-kompleks atau ketika Anda menginginkan nama terpisah untuk buktinya:
+**2. Klausa kontrak `requires` / `ensures`** — lebih disukai ketika relasinya
+kompleks atau ketika Anda ingin mengaitkan masukan dan keluaran secara
+eksplisit:
 
 ```verum
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v.clone();
+    out.push(x);
+    out
+}
 ```
 
 :::caution{title="Tidak ada sintaks permukaan eksplisit untuk `Pi`"}
@@ -184,10 +183,10 @@ Tipe penyempurnaan dan tipe dependen adalah **dua sintaks untuk satu mekanisme**
 ```verum
 type Apply<F<_>, A> is F<A>;
 
-type Matrix<const R: Int, const C: Int, T> is
+type Matrix<R: meta Int, C: meta Int, T> is
     { data: [[T; C]; R] };
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     m1: &Matrix<A, B, T>,
     m2: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -246,11 +245,12 @@ halaman ini untuk konsekuensi dari hal tersebut.
 
 ## Tipe interval {#interval-type}
 
-Interval `I` adalah ranah jalur: `I` memiliki dua titik ujung
-`i0, i1` dan struktur kontinu.
+Primitif bawaan `Interval` (beralias `I` di `core.math.hott`) adalah
+ranah jalur: ia memiliki dua titik ujung `i0` dan `i1` serta struktur
+aljabar De Morgan kontinu.
 
 ```verum
-type PathLike<A> is fn(i: I) -> A;
+type PathLike<A> is fn(i: Interval) -> A;
 // dengan p(i0) = a dan p(i1) = b
 ```
 
@@ -280,7 +280,8 @@ type Interval is
 ```
 
 **Bentuk anotasi tipe** mencerminkan penyajian matematis `Path<C>(a, b)`
-dan merupakan penulisan yang digunakan di seluruh `core/math/hott.vr`:
+penyajiannya (dan menggunakan `HottPath<...>` di `core/math/hott.vr`, seperti pada
+`Pushout`):
 
 ```verum
 type S1 is
@@ -295,7 +296,7 @@ type Susp<A> is
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
-    | push(c: C): Path<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
+    | push(c: C): HottPath<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
 ```
 
 Kedua bentuk diturunkan ke metadata `PathConstructor` yang sama pada
@@ -317,7 +318,7 @@ transport sepanjang jalur tersebut berperilaku secara operasional.
 kanonis) dan berada di `core/math/hott.vr`:
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> Path<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
 ```
 
 Karena ia adalah aksioma, bukan meta-intrinsik, setiap penggunaan `ua`
@@ -326,7 +327,7 @@ konkret Anda kemudian dapat melakukan transport:
 
 ```verum
 // Sekarang kita dapat melakukan transport nilai sepanjang ekivalensi tersebut:
-let p: Path<Type>(A, B) = ua(e);
+let p: HottPath<Type>(A, B) = ua(e);
 let b: B = transport(p, a);
 // Dan normaliser kubikal menghitung apa yang dilakukan transport —
 //   transport(ua(e), x)       ↦ e.forward(x)
@@ -334,7 +335,7 @@ let b: B = transport(p, a);
 //   transport(refl, x)        ↦ x
 // — sehingga tidak ada proksi waktu jalan; ekivalensi tersebut dieliminasi secara
 // komputasional oleh aturan reduksi kubikal di
-// verum_smt.cubical_tactic.
+// verum_types::cubical dan verum_smt::cubical_tactic.
 ```
 
 ## Penghapusan bukti (proof erasure) {#proof-erasure}
@@ -356,8 +357,8 @@ operasi identitas di dalam bytecode. Model biayanya:
   sebelum dapat menerima permintaan lain".
 - **Validasi tanpa biaya**: `Vec` dengan panjang di dalam tipe berarti
   pemeriksaan batas tidak pernah diperlukan.
-- **Penalaran bergaya HoTT**: tipe kuosien, lokalisasi, handler efek
-  yang dinyatakan sebagai ekivalensi.
+- **Penalaran bergaya HoTT**: tipe kuosien, lokalisasi, dan struktur aljabar
+  yang dinyatakan hingga ke tingkat ekivalensi.
 
 ## Kapan tidak menggunakannya {#when-not-to}
 
@@ -365,63 +366,79 @@ operasi identitas di dalam bytecode. Model biayanya:
 - Baru pertama kali membaca Verum. Mulailah dengan tipe penyempurnaan, naik tingkat saat
   Anda memiliki alasan.
 
-## Tensor — bentuk (shape) di dalam tipe {#tensors-shape-in-the-type}
+## Tensor — bentuk statis dan waktu jalan {#tensors-shape-in-the-type}
 
-`Tensor<T: Numeric, meta Shape: [USize]>` dari pustaka standar adalah
-penggunaan produksi dari tipe dependen. Bentuknya adalah daftar ukuran
-waktu kompilasi; kompilator memeriksa setiap operasi terhadapnya.
+Verum memisahkan pelacakan bentuk waktu-kompilasi dari komputasi tensor
+berdimensi-N berbentuk waktu-jalan di tiga permukaan:
+
+1. **Literal tensor CPU tingkat-bahasa** (`tensor<D1, D2> Float32 { ... }`) —
+   ekstensi konkret dilacak langsung oleh kompilator, menandai
+   ketidakcocokan *broadcasting* sebelum eksekusi (lihat
+   **[Tipe tensor](/id/docs/language/tensor-types)**).
+2. **Larik dan matriks berbentuk waktu-kompilasi** (`[T; N]`, ditambah
+   `StaticVector<T, N>` dan `StaticMatrix<T, M, N>` di `core.math.linalg`) —
+   dimensi merupakan parameter `meta` (`N: meta USize`), dan kode pengguna
+   dapat membangun pembungkus berbentuk statis yang diparameterisasi oleh `Shape: meta [USize]`.
+3. **Tensor berdimensi-N berbentuk waktu-jalan** (`core.math.tensor`) —
+   `public type Tensor<T> is DynTensor<T>;` menerima satu parameter
+   tipe-elemen dan memaparkan operasi bebas (`matmul`, `transpose`, `permute`,
+   `softmax`, `reshape`) yang memvalidasi bentuk secara dinamis.
+
+Kernel *scaled dot-product attention* di atas `core.math.tensor.Tensor<T>`
+menggunakan fungsi-fungsi bebas berbentuk waktu-jalan tersebut:
 
 ```verum
-mount core.math.tensor.{Tensor, matmul, softmax, reshape};
+mount core.math.tensor.{Tensor, matmul, permute, softmax};
 
-fn attention<
-    T: Numeric,
-    const B: USize,          // batch
-    const H: USize,          // head
-    const L: USize,          // panjang urutan
-    const D: USize,          // dimensi per-head
->(
-    q: &Tensor<T, [B, H, L, D]>,
-    k: &Tensor<T, [B, H, L, D]>,
-    v: &Tensor<T, [B, H, L, D]>,
-) -> Tensor<T, [B, H, L, D]> {
-    let kt = k.transpose<[0, 1, 3, 2]>();              // [B, H, D, L]
-    let scores: Tensor<T, [B, H, L, L]> = matmul(q, &kt);
-    let probs = softmax<_, _, 3>(&scores);             // softmax pada dimensi terakhir
-    matmul(&probs, v)
+fn attention(
+    q: &Tensor<Float>,   // bentuk [B, H, L, D]
+    k: &Tensor<Float>,   // bentuk [B, H, L, D]
+    v: &Tensor<Float>,   // bentuk [B, H, L, D]
+) -> Tensor<Float> {
+    let kt = permute(k, &[0, 1, 3, 2]);          // [B, H, D, L]
+    let scores = matmul(q, &kt);                 // [B, H, L, L]
+    let probs = softmax(&scores, 3);             // softmax pada sumbu terakhir
+    matmul(&probs, v)                            // [B, H, L, D]
 }
 ```
 
-Semua yang krusial *diperiksa oleh tipe*:
+Saat Anda ingin invarian bentuk diperiksa secara statis di seluruh pembungkus
+rank-N kustom, parameterisasi tipe pembungkus dengan sintaks kanonik
+`name: meta Type` dan lampirkan batasan `where meta`:
 
-- `matmul(a: [M, K], b: [K, N]) -> [M, N]` — ketidakcocokan dimensi
-  akan menjadi kesalahan kompilasi, bukan `DimensionError` waktu jalan.
-- `transpose<Perm>` membawa `where meta Perm.is_permutation_of(0..ndim)`.
-- `softmax<_, _, Dim>` membawa `where meta Dim < ndim`.
-- `reshape<NewShape>` membawa `where meta Shape.product() == NewShape.product()`.
+```verum
+type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
+    inner: Tensor<T>,
+};
 
-Tipe `Tensor` yang sama adalah jalur kode untuk SIMD CPU, GPU (MLIR),
-dan autodiff (`@differentiable`). Turun ke bentuk waktu jalan bersifat
-eksplisit — `DynTensor<T>` dengan konversi `try_static<Shape>() ->
-Maybe<Tensor<T, Shape>>` di batas-batasnya.
+fn reshape_static<
+    T: Numeric,
+    OldShape: meta [USize],
+    NewShape: meta [USize],
+>(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
+    where meta OldShape.product() == NewShape.product()
+{
+    ShapedTensor { inner: reshape(&t.inner, &NewShape) }
+}
+```
 
 ## Contoh terapan — API matriks yang aman terhadap bentuk {#worked-example-a-shape-safe-matrix-api}
 
 ```verum
-type Matrix<const R: Int, const C: Int, T: Numeric> is
+type Matrix<R: meta Int, C: meta Int, T: Numeric> is
     { data: [[T; C]; R] };
 
-fn zeros<const R: Int, const C: Int, T: Numeric>() -> Matrix<R, C, T> {
+fn zeros<R: meta Int, C: meta Int, T: Numeric>() -> Matrix<R, C, T> {
     Matrix { data: [[T.zero(); C]; R] }
 }
 
-fn identity<const N: Int, T: Numeric>() -> Matrix<N, N, T> {
+fn identity<N: meta Int, T: Numeric>() -> Matrix<N, N, T> {
     let mut m = zeros<N, N, T>();
     for i in 0..N { m.data[i][i] = T.one(); }
     m
 }
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     x: &Matrix<A, B, T>,
     y: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -446,7 +463,8 @@ fn caller() {
 
 Kesalahan bentuk adalah ketidakcocokan tipe, bukan `DimensionError` waktu jalan.
 Lihat **[Cookbook → tensor aman-bentuk](/id/docs/cookbook/shape-safe)**
-untuk `Tensor<Dims, T>` pustaka standar yang menggeneralisasi pola ini.
+untuk `StaticMatrix<T, M, N>` di `core.math.linalg` bersama
+`DynTensor<T>` / `Tensor<T>` berbentuk waktu-jalan di `core.math.tensor`.
 
 ## Hubungan dengan kernel tepercaya {#relation-to-the-trusted-kernel}
 

@@ -5,7 +5,7 @@ description: "§20.4 자기 적용 연대기 — CVE 아키텍처 명세가 비�
 slug: "/ko/docs/architecture-types/cve/architectural-revisions"
 locale: "ko"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "96510ae4459d20de"
+canonicalSha256: "9c4751ecd15d0b2c"
 ---
 
 # CVE — 아키텍처 개정 연대기 {#cve-architectural-revisions-chronicle}
@@ -39,7 +39,7 @@ ShapeDeclarations {
 
 `Lifecycle`: `[T]` 정리(Theorem) (연대기 자체의 §1이 연대기 산출물의
 CVE 폐쇄성을 증명합니다 — 아래 §1 참조). 이 문서가 자기 자신에 대한
-연산자의 고정점**이기 때문에** `self_reference` 선언은 `None`이 아닙니다.
+연산자의 고정점**이기 때문에** `self_reference` 선언은 `Maybe.None`이 아닙니다.
 
 명시적인 개정 메커니즘이 없는 CVE-L4 아키텍처 법칙은, 호스트 지식
 체계가 진화하는 속도에 비례해 교조화됩니다. 경직을 방지하기 위해
@@ -93,9 +93,9 @@ CVE 아키텍처는 CVE-L5의 감사 연대기([7개 계층](./seven-layers.md)
   아키텍처 법칙을 수정하고, L2 정제로 분류된 결함은 L4를 건드리지
   않고 방법론 계층을 수정합니다. Verum 측
   [`AntiPatternCode` 목록](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)
-  (`core/architecture/anti_patterns.vr::AntiPatternCode`)과
+  (`core.architecture.anti_patterns.AntiPatternCode`)과
   [`ArchitecturalDefect` 레코드](#defect-record)
-  (`core/architecture/types.vr::ArchitecturalDefect`)는 이
+  (`core.architecture.types.ArchitecturalDefect`)는 이
   절차를 기계가 다룰 수 있게 만듭니다.
 
 이로써 아키텍처 법칙의 재귀가 닫힙니다. 즉, 법칙의 진화는 외부
@@ -520,7 +520,7 @@ critique)**입니다. 공개된 모든 감사, 모든 적대적 공격 분석, �
    — `purpose`, `substrate`, `anchoring`, `e_sense`와 함께 증인을
    패키징합니다.
 4. **`AP-040 SelfReferenceWithoutOperator`** —
-   `declarations.self_reference`가 `None`인 상태에서 cog의 `Shape`가
+   `declarations.self_reference`가 `Maybe.None`인 상태에서 cog의 `Shape`가
    self-X 패턴(`composes_with` 내의 `self_path`, 또는
    `exposes`/`requires` 내의 `Read`/`Write` 리소스 태그나
    `CustomCapability` 태그)을 보일 때 발생합니다(엄격 모드에서는

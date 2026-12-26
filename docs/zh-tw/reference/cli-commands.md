@@ -4,7 +4,7 @@ title: CLI 指令
 description: "Verum 文件：CLI 指令。"
 locale: "zh-tw"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "bc888653b0e625ab"
+canonicalSha256: "220aa63b27801ba4"
 slug: "/zh-tw/docs/reference/cli-commands"
 ---
 
@@ -17,11 +17,25 @@ slug: "/zh-tw/docs/reference/cli-commands"
 
 ### `verum new <name>` {#verum-new}
 
-建立新專案。
+建立新的 Verum 專案。
 
-### `verum init [path]` {#verum-init-path}
+旗標：
+- `-p, --profile <application|systems|research>` — 控制可用語言特性的語言設定檔。
+- `-t, --template <binary|library|web-api|cli-app>` — 要產生的專案範本（預設 `binary`）。
+- `--lib` — 建立程式庫專案（`--template library` 的簡寫）。
+- `--vcs <git|none>` — 要初始化的版本控制系統（預設 `git`）。
+- `--path <DIR>` — 在自訂目錄而非 `./<name>` 建立專案。
 
-初始化現有目錄。
+### `verum init --profile <PROFILE>` {#verum-init-profile}
+
+在目前目錄初始化 Verum 專案。
+
+旗標：
+- `-p, --profile <application|systems|research>`（必填）— 控制可用語言特性的語言設定檔。
+- `-t, --template <binary|library|web-api|cli-app>` — 要產生的專案範本（預設 `binary`）。
+- `--lib` — 建立程式庫專案（`--template library` 的簡寫）。
+- `--force` — 覆寫現有的 `verum.toml`。
+- `--name <NAME>` — 覆寫專案名稱（預設為目前目錄名稱）。
 
 ### `verum deps add <name>` {#verum-deps-add}
 
@@ -236,6 +250,10 @@ Verum 的靜態分析套件。可透過 `verum.toml` 中的 `[lint]` 區塊進�
   `VERUM_LINT_PROFILE` 環境變數選擇。
 - `--explain <RULE>` — 印出該規則的文件、違規範例
   以及建議的修正方式。
+- `--open` — 在系統瀏覽器中開啟該規則的線上文件頁面
+  （需搭配 `--explain <RULE>`）。
+- `--inspect` — 檢查已儲存的工作區原始碼，並輸出帶有審查修訂的
+  修訂版繫結 JSON 報告（與標準 lint 旗標互斥）。
 - `--list-rules` — 列出所有已知規則及其類別與預設
   嚴重性。
 - `--validate-config` — 僅執行設定載入器的驗證器；
@@ -244,10 +262,8 @@ Verum 的靜態分析套件。可透過 `verum.toml` 中的 `[lint]` 區塊進�
   （`HEAD~1`、`origin/main`、`abc123` 等）。
 - `--severity <LEVEL>` — 報告此等級或更高的問題
   （`error | warn | info | hint`）。
-- `--format <FMT>` — `pretty`（預設）| `json` | `sarif` |
-  `github-actions` | `tap`。
-- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — 單一規則
-  覆寫（deny / warn / allow / forbid）。與建置時期旗標採用相同慣例。
+- `--format <FMT>` — `pretty`（預設）| `human` | `json` | `sarif` |
+  `github-actions`（`gha`）| `tap`。
 - `--watch` — 在檔案變更時重新執行 lint。先執行初始掃描，接著
   監看器會對檔案系統事件進行防彈跳處理（300 ms）並重新執行
   管線。橫幅行（`Watching for changes`、`change detected`）
@@ -270,9 +286,14 @@ Verum 的靜態分析套件。可透過 `verum.toml` 中的 `[lint]` 區塊進�
   `--deny-warnings`）。
 - `--new-only-since <GIT_REF>` — 與 `--since` 類似，但額外
   過濾掉在 `<GIT_REF>` 時即已存在的問題 —
-  僅浮現由目前分支引入的問題。
-- `--list-groups` — 列出所有預設集／群組（`verum.strict`、
-  `verum.pedantic` 等）以及各群組包含的規則。
+  僅浮現由目前分支引入的問題（與 `--since` 互斥）。
+- `--list-groups` — 列出所有 lint 群組（`verum::correctness`、
+  `verum::strict`、`verum::pedantic`、`verum::nursery`、
+  `verum::deprecated`）以及各群組包含的規則。
+
+`verum lint` 的單一規則嚴重性覆寫係於 `verum.toml` 的 `[lint.severity]` 中設定，
+或透過原始碼內的 `@allow` / `@warn` / `@deny` 屬性設定；
+`-D` / `-W` / `-A` / `-F` 旗標適用於 `verum build` 編譯器 lint，而非 `verum lint`。
 
 #### 使用 `--format json` 時的輸出順序 {#output-ordering-with-format-json}
 

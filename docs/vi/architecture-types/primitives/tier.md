@@ -5,7 +5,7 @@ description: "Nguyên thủy Tier: nơi mã của một cog chạy (Interp, Aot,
 slug: "/vi/docs/architecture-types/primitives/tier"
 locale: "vi"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "b3ecf7ebb457b5ef"
+canonicalSha256: "4bb5518d00d76ae0"
 ---
 
 # Tier — vị trí thực thi {#tier-execution-placement}
@@ -41,7 +41,7 @@ hoạt [`AP-004 TierMixing`](../anti-patterns/classical.md#ap-004).
 :::note{title="Căn chỉnh hai phía"}
 Biến thể chỉ-kiểm-tra được viết là `Tier.Check` trong cả
 `core.architecture.types.Tier` lẫn `verum_kernel::arch::Tier::Check`, và
-được phân tích cú pháp bởi `arch_parse::parse_tier`. Bất kỳ tên biến thể
+được phân tích cú pháp bởi `verum_kernel::arch_parse::parse_tier`. Bất kỳ tên biến thể
 nào không được nhận diện đều thất bại khi phân tích cú pháp với
 `ArchParseError.UnknownVariant`. Xem
 [kiểm thử ghim hai phía](../cross-side-pin.md) để nắm rõ kỷ luật căn
@@ -145,7 +145,7 @@ Một cog nhắm tới nhiều tầng một cách hợp lệ — ví dụ, một
 học được dùng ở cả Tầng 0 (cho đánh giá trong REPL) lẫn Tầng 1 (cho sản
 xuất) — khai báo `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 
-Theo `tier_compatible_with` (và `Tier::compatible_with` trong nhân), một
+Theo `tier_compatible_with` (và `verum_kernel::arch::Tier::compatible_with` trong nhân), một
 cog `MultiTier` tổ hợp trực tiếp với bất kỳ cog nào có tầng nằm trong
 danh sách cho phép của nó mà không kích hoạt `AP-004`. Khi hai shape
 `MultiTier` tổ hợp theo phép `A ⊗ B`, danh sách các tầng cho phép của
@@ -197,7 +197,7 @@ xác thực cả hai đối số đặt tên bắt buộc (`from` và `to`) đ�
 `@bridge_tier(...)` được phân tích cú pháp và xác thực như siêu dữ liệu
 kiến trúc, nhưng trình biên dịch chưa tự động tổng hợp một thunk chuyển
 tiếp lúc chạy từ AOT sang trình thông dịch tại điểm gọi, và
-`check_tier_mixing` kiểm tra `Tier::compatible_with` trên các shape mô-đun
+`check_tier_mixing` kiểm tra `verum_kernel::arch::Tier::compatible_with` trên các shape mô-đun
 đã khai báo cùng `callee_tiers` ngang hàng đã phân giải. Đối với mã
 dùng chung giữa bản dựng thông dịch và bản dựng gốc, hãy ưu tiên
 `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
@@ -252,8 +252,8 @@ và tạo phẩm; chỉ riêng kiểm tra kiểu không chứng minh được r�
 
 ## 11. Tham chiếu chéo {#11-cross-references}
 
-- [Nguyên thủy Stratum](./stratum.md) — phân tầng khả chấp logic tham
-  gia vào `AP-006 RegisterMixing`.
+- [Nguyên thủy Stratum](./stratum.md) — phân tầng khả chấp logic được thực
+  thi bởi `AP-011 AbsoluteBoundaryAttempt` (và `CorpusInvariant.NoLAbsClaim`).
 - [Nguyên thủy Lifecycle](./lifecycle.md) — phân loại 7 ký hiệu CVE
   tương tác với Tier.
 - [Nguyên thủy Foundation](./foundation.md) — hồ sơ siêu lý thuyết trực

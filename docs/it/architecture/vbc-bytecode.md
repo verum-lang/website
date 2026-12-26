@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Documentazione di Verum: Bytecode VBC."
 locale: "it"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "de2d03953c8d203d"
+canonicalSha256: "498264f38f3256c3"
 slug: "/it/docs/architecture/vbc-bytecode"
 ---
 
@@ -189,8 +189,8 @@ zero-copy.
 
 ### Compatibilità degli archivi e visibilità dei campi {#archive-compatibility-and-field-visibility}
 
-L'attuale formato binario dei moduli VBC è **`2.148`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 148` in `crates/verum_vbc/src/format.rs`). Il contenitore
+L'attuale formato binario dei moduli VBC è **`2.155`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 155` in `crates/verum_vbc/src/format.rs`). Il contenitore
 esterno dell'archivio `.vbca` reca una propria versione, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` in
 `crates/verum_vbc/src/archive.rs`), che aggiunge pagine compresse condivise di
@@ -240,7 +240,7 @@ verifica se un argomento soddisfa il contratto di chiamata dichiarato;
 non sostituisce l'identità di quell'argomento con la
 firma. VBC preserva questa distinzione nelle dichiarazioni conservate di funzione, tipo
 e implementazione (introdotta in VBC 2.64 e mantenuta
-in 2.148). I contenitori più vecchi che non possono stabilire tale
+in 2.155). I contenitori più vecchi che non possono stabilire tale
 distinzione vengono rifiutati; dichiarazioni non correlate e non ambigue non
 richiedono quella rappresentazione sorgente più recente.
 

@@ -4,7 +4,7 @@ title: "Lint 規則"
 description: "Verum 文件：Lint 規則。"
 locale: "zh-tw"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "f5e2e25bb7860810"
+canonicalSha256: "b81fe942cf397830"
 slug: "/zh-tw/docs/reference/lint-rules"
 ---
 
@@ -199,19 +199,29 @@ write_to_disk(&buf)?;                 // 向上傳播
 
 ### `missing-cleanup` — *warn* {#missing-cleanup-warn}
 
-持有資源（檔案、socket、鎖、記憶體配置）的型別缺少 `Cleanup` 協定實作。若沒有 `Cleanup`，除非明確釋放，否則資源將會洩漏——依賴使用者記得手動呼叫 `close()`，正是 RAII / `Cleanup` 最初發明來防範的錯誤模式。
+定義手動資源釋放方法（`close()` 或 `free()`）的型別缺少自動解構子實作。依賴呼叫端記得明確呼叫 `close()`，在提早回傳或錯誤路徑上將會導致資源洩漏。
+
+Verum 標準程式庫 `core.base.protocols` 中的解構子協定為 `Drop`（`fn drop(&mut self)`），當擁有值（owned value）離開作用域時，會由執行時期自動叫用：
 
 ```verum
-// 觸發
+// 觸發——只有手動 close() 而沒有解構子協定
 type FileHandle is { fd: Int };
 
-// 已消除——銷毀時會自動釋放 FD
+implement FileHandle {
+    public fn close(&mut self) { close_fd(self.fd); }
+}
+
+// 使用 core.base.protocols.Drop 的慣用 RAII 清理方式
 type FileHandle is { fd: Int };
 
-implement Cleanup for FileHandle {
-    fn cleanup(self) { close_fd(self.fd); }
+implement Drop for FileHandle {
+    fn drop(&mut self) { close_fd(self.fd); }
 }
 ```
+
+:::note{title="目前的文字掃描檢查"}
+`missing-cleanup` 文字掃描階段目前檢查的是 `implement Cleanup for <Type>` 標頭，而非 `implement Drop for <Type>`。如果資源型別已實作 `Drop` 卻仍觸發 `missing-cleanup`，請在宣告上使用 `@allow("missing-cleanup", reason = "implements Drop")` 加以抑制。
+:::
 
 ### `missing-timeout` — *warn* {#missing-timeout-warn}
 
@@ -307,7 +317,7 @@ fn render(scene: &Scene) { … }        // 已消除
 
 ### `cbgr-hotspot` — *info* {#cbgr-hotspot-info}
 
-包含大量由 CBGR（基於權能與世代的參考）管理之參考解參考的緊密迴圈。每次解參考需付出約 15 ns 成本；將其提升為 `&checked`（由編譯器證明安全）即可降為 0 ns。閾值可透過 `--cbgr-hotspot.loop-iteration-threshold` 設定選項調整。
+包含大量由 CBGR（基於權能與世代的參考）管理之參考解參考的緊密迴圈。每次解參考需付出約 15 ns 成本；將其提升為 `&checked`（由編譯器證明安全）即可降為 0 ns。閾值可透過 `[lint.rules.cbgr-hotspot].loop-iteration-threshold` 設定選項調整。
 
 ```verum
 let n = vec.len();
@@ -347,19 +357,19 @@ fn greet(name: Text) {
 
 ### `cbgr-budget-exceeded` — *warn* {#cbgr-budget-exceeded-warn}
 
-靜態結合剖析資料驅動的 CBGR 預算強制檢查。透過 `[lint.cbgr_budgets]` 宣告的逐模組預算，會與靜態估算的每次受管解參考 15 ns（預設）或剖析檔案中實測的 `deref_ns_p99` 進行比較。
+強制執行在 `[lint.cbgr_budgets]` 下宣告的逐模組 CBGR 解參考成本預算。當模組的 `max_check_ns` 預算低於有效的每次解參考成本時，模組內使用的受管 CBGR 參考（`&` / `&mut`）便會觸發此規則；請將熱點參考提升為 `&checked`（編譯器證明安全，0 ns）或 `&unsafe`（手動安全性證明，0 ns）。
 
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
-measurements     = "target/cbgr-profile.json"
+measurements     = "target/cbgr-profile.json"   # 選用的剖析 JSON
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
-"core.runtime"   = { max_check_ns = 0 }   # 0 = 禁止受管參考
+"core.runtime.*" = { max_check_ns = 0 }         # 0 = 禁止受管參考
 ```
 
-剖析檔案格式（來自 `verum bench --emit-cbgr-profile`）：
+解析規則會選取最具體的模組模式，並退回至 `default_check_ns`。當 `measurements` 指向符合下方結構描述的可讀取 JSON 剖析檔案時，系統會將模組所記錄的 `deref_ns_p99` 與 `max_check_ns` 進行比較（當 `max_check_ns < deref_ns_p99` 時觸發）：
 
 ```json
 {
@@ -370,21 +380,7 @@ measurements     = "target/cbgr-profile.json"
 }
 ```
 
-當某個模組出現在剖析資料中時，以其量測成本為準——當 `max_check_ns < deref_ns_p99` 時觸發規則。當剖析檔案遺失或無法剖析時，會退回靜態估算，並在 stderr 顯示警告。
-
-
-在 `[lint.cbgr_budgets].max_check_ns` 預算低於靜態每次解參考成本的模組中，使用了受管 CBGR 參考（`&` / `&mut`，每次解參考約 15 ns）。請將其提升為 `&checked`（編譯器證明安全，0 ns）或 `&unsafe`（手動確保安全，0 ns）。
-
-```toml
-[lint.cbgr_budgets]
-default_check_ns = 15            # 預設值：符合規格
-
-[lint.cbgr_budgets.modules]
-"app.handlers.*" = { max_check_ns = 30 }
-"core.runtime.*" = { max_check_ns = 0 }    # 0 = 禁止受管參考
-```
-
-解析規則：最具體的模組模式優先；否則退回 `default_check_ns`。此檢查為**靜態**強制執行：若設定的預算低於 `15 ns`（最便宜的單次解參考成本），相符模組內的每一個受管 `&` 參考都會觸發警告。此檢查旨在作為警戒線——為熱點模組設定預算後，Linter 甚至在執行任何效能剖析前，就能標記出*無法*達標的參考型態。
+當省略 `measurements`、找不到檔案或無法剖析時，將改用靜態估算的每次解參考 15 ns 進行強制檢查（若已設定的檔案剖析失敗，會在 stderr 發出警告）：任何預算低於 15 ns 的模組都會在靜態階段標記每一個受管 `&` / `&mut` 參考。
 
 ## 風格 {#style}
 
@@ -527,8 +523,8 @@ public fn yes_doc() -> Int { 0 }   // 已消除
 
 ```toml
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "stdlib"] }
-domain = { allow_imports = ["core", "stdlib", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.architecture.bans]
 "core.crypto" = ["core.testing"]
@@ -647,7 +643,7 @@ enabled = true
 
 ### `mount-cycle-via-stdlib` — *warn* {#mount-cycle-via-stdlib-warn}
 
-使用者語料庫中的檔案掛載了標準程式庫路徑（`stdlib.X` 或 `core.X`），且其第一個非標準程式庫區段與頂層使用者命名空間重疊。負責捕捉因標準程式庫在 Linter 視角中屬於黑箱而讓 `circular-import` 漏掉的往返循環。誤報很少見但仍可能發生——當該標準程式庫路徑確實是不同名稱的合法轉發時，請使用 `@allow("mount-cycle-via-stdlib")` 抑制。
+使用者語料庫中的檔案掛載了標準程式庫路徑（`core.X`，或舊版的 `stdlib.X`），且其前綴之後的第一個區段與頂層使用者命名空間重疊。負責捕捉因標準程式庫在 Linter 視角中屬於黑箱而讓 `circular-import` 漏掉的往返循環。誤報很少見但仍可能發生——當該路徑確實是不同名稱的合法轉發時，請使用 `@allow("mount-cycle-via-stdlib")` 抑制。
 
 ### `pub-exports-unsafe` — *warn* {#pub-exports-unsafe-warn}
 
@@ -698,13 +694,13 @@ AST 驅動規則（建構於 `verum_ast.Visitor` 之上）在各自關注的面�
 
 ## 編譯器內部 Lint 家族 {#compiler-internal-lint-families}
 
-上述 Lint 使用 **kebab-case** 識別字並在使用者原始碼上觸發。第二層 Lint 則來自編譯器內部——它們捕捉使用者程式碼與內建函式（intrinsic）／分階中繼（staged-meta）／標準程式庫子系統之間的不一致。這類規則使用 **snake_case** 識別字（即 `verum lint -D <name>`、`[lint.severity]`、`@allow / @deny / @warn` 所預期的介面形式），以及取自三個保留範圍的 `Wxxxx` / `Exxxx` 代碼：
+上述獨立的 `verum lint` 規則使用 **kebab-case** 識別字，並可透過 `verum lint --list-rules` 列舉。另一組編譯器內部 Lint（定義於 `verum_compiler::lint`）會在編譯期間（`verum build`）觸發，用於捕捉內建函式、分階中繼（staged-meta）與標準程式庫子系統中的偏移。這類規則使用 **snake_case** 識別字，以及取自三個範圍的 `Wxxxx` / `Exxxx` 代碼：
 
-  * `09xx`——內建函式呼叫診斷。
-  * `10xx`——分階中繼求值診斷。
-  * `11xx`——標準程式庫 API 風險。
+* `09xx`——內建函式呼叫診斷（`W0900`–`W0903`、`E0900`–`E0906`）。
+* `10xx`——分階中繼求值診斷（`W1000`–`W1002`、`E1000`–`E1005`）。
+* `05xx`——標準程式庫 API 風險（`W0505` / `E0500`）。
 
-套用方式與上方的 kebab-case 規則完全相同（CLI 旗標、設定檔、屬性）——Linter 在相同介面上同時接受兩種形式。
+在 `verum build` 上，`-D <name>`、`-W <name>`、`-A <name>` 與 `-F <name>` 用於設定 `verum_compiler::lint::LintConfig` 所接受的建置 Lint（所有 `intrinsic_*` / `missing_intrinsic` 規則、`missing_docs`、`missing_param_docs`、`doc_integrity` 與 `warnings`）。這些編譯器內部家族獨立於 `verum lint` 目錄之外，不會出現在 `verum lint --list-rules` 中。
 
 ### `intrinsic_*` — 內建函式呼叫診斷 {#intrinsic-intrinsic-call-diagnostics}
 
@@ -723,25 +719,23 @@ AST 驅動規則（建構於 `verum_ast.Visitor` 之上）在各自關注的面�
 
 ### 分階中繼診斷 {#staged-meta-diagnostics}
 
-當違反階段紀律（stage discipline）時，由分階中繼求值器（`@meta` / `@const` / `@derive` / `@cfg` 時期的求值遍歷）觸發。
+當違反階段紀律（stage discipline）時，由分階中繼求值器（`meta fn` / `meta(N)` / `@const` / `@derive` / `@cfg` 時期的求值遍歷）觸發。
 
 | 規則                    | 預設 | 警告 / 錯誤代碼 | 觸發對象                                                                                     |
 |-------------------------|---------|-------------------|----------------------------------------------------------------------------------------------|
-| `stage_mismatch`        | error   | `W1000` / `E1001` | 在 `@meta` 主體中參考了執行時期階段的運算式（或反之亦然）。                  |
-| `cross_stage_call`      | error   | `W1000` / `E1002` | 在未加上跨階段橋接屬性的情況下，從執行時期函式呼叫 `@meta fn`（或反之亦然）。  |
-| `stage_overflow`        | error   | `W1000` / `E1003` | 階段索引超出設定的階段塔（stage-tower）深度。                                        |
-| `cyclic_stage`          | error   | `W1000` / `E1004` | 階段呼叫圖包含循環（在 `@const` 時期將無法終止）。                      |
-| `invalid_stage_escape`  | error   | `W1000` / `E1005` | 在其階段未繫結的上下文中使用了 `@const` 逸出（例如 `escape! { ... }`）。       |
-| `unused_stage`          | warn    | `W1001` / `E1000` | `@meta` 匯入已帶入作用域，但從未在任何中繼求值位置被具現化。   |
-| `stage_downgrade`       | warn    | `W1002` / `E1000` | 透過屬性明確降級階段；加以標記以便稽核遍歷檢視此選擇。  |
+| `stage_mismatch`        | error   | `W1000` / `E1001` | `meta` / `meta(N)` 函式中的 `quote { ... }` 產生了錯誤階段的程式碼（第 N 階段必須產生第 N−1 階段的程式碼）。 |
+| `cross_stage_call`      | error   | `W1000` / `E1002` | 較高階段的 `meta` 函式直接呼叫了較低階段的函式，而非產生呼叫它的程式碼。 |
+| `stage_overflow`        | error   | `W1000` / `E1003` | 函式宣告的階段超過了 `Verum.toml` 中設定的 `max_stage_level`。            |
+| `cyclic_stage`          | error   | `W1000` / `E1004` | `meta` 函式之間的階段呼叫圖包含循環（在編譯時期將無法終止）。 |
+| `invalid_stage_escape`  | error   | `W1000` / `E1005` | 階段逸出 `$(stage N){ expr }`（或 `lift(expr)`）指定了無效或未繫結的階段。 |
+| `unused_stage`          | warn    | `W1001` / `E1000` | 已定義 `meta(N)` 函式，但在編譯期間從未被叫用。                        |
+| `stage_downgrade`       | warn    | `W1002` / `E1000` | `meta(N)` 函式僅為第 N−2 階段或更低階段產生程式碼，可降級至較低階段。 |
 
 ### 標準程式庫 API 風險 {#stdlib-api-hazards}
 
 | 規則              | 預設 | 警告 / 錯誤代碼 | 觸發對象                                                                                        |
 |-------------------|---------|-------------------|-------------------------------------------------------------------------------------------------|
 | `map_get_hazard`  | warn    | `W0505` / `E0500` | 使用了 `Map.get(key)`，而較建議的慣用語為 `Map.get_or(key, default)` 或對回傳的 `Maybe` 進行模式比對。 |
-
-本節列出的名稱會由 `verum lint --list-rules` 原樣輸出，並接受與其他所有規則相同的嚴重程度控制機制。
 
 ## 如何控制規則嚴重程度 {#how-to-control-rule-severity}
 
@@ -760,20 +754,20 @@ extends = "strict"           # 將安全性／驗證警告提升為錯誤
 # 3. 依類別設定——透過上方的預設集對照表隱含套用。
 ```
 
-此外還可在原始碼內的呼叫點進行控制——最具體的作用域優先，優先權高於 `[lint.severity]` 與 CLI 旗標：
+此外還可在原始碼內的呼叫點進行控制——kebab-case 規則名稱必須以字串字面值加上引號（若未加引號，`unused-import` 會被剖析為減法運算）。當範圍重疊時，以最具體的原始碼區間為準，且 `@allow` 會在組態嚴重程度查詢執行之前即抑制相符的診斷：
 
 ```verum
-@allow(unused-import, reason = "needed by derive macro to see it")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "needed by derive macro to see it")
+mount core.base.protocols.*;
 
-@deny(unused-result)
+@deny("unused-result")
 fn must_use_result() -> Result<Int, Error> { /* ... */ }
 
-@warn(redundant-clone)
+@warn("redundant-clone")
 type LegacyShim is { /* 將此型別重新納入更嚴格的檢查 */ };
 ```
 
-傳遞給 `@allow / @deny / @warn` 的規則名稱，與 `verum lint --list-rules` 顯示的識別字相同。
+傳遞給 `@allow` / `@deny` / `@warn` 的規則名稱，與 `verum lint --list-rules` 顯示的 kebab-case 識別字相同。
 
 ## 延伸閱讀 {#see-also}
 

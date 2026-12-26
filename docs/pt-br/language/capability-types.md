@@ -4,7 +4,7 @@ title: Tipos de Capacidade
 description: "Atenuação de capacidades com segurança de tipos via `T with [Read, Write, ...]`."
 locale: "pt-br"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ed17863073773bb"
+canonicalSha256: "2579012bed96def0"
 slug: "/pt-br/docs/language/capability-types"
 ---
 
@@ -125,7 +125,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -153,28 +153,39 @@ Protocolos na biblioteca padrão são genéricos sobre sua demanda de capacidade
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 Uma `Mutation` não pode aceitar um `DatabaseReadOnly` — a restrição do protocolo proíbe isso.
 
-## Asserção de capacidade em locais de chamada {#capability-assertion-at-call-sites}
+## Verificações de capacidade em fronteiras {#capability-assertion-at-call-sites}
 
-Para APIs que cruzam fronteiras (FFI, limites de contexto sem tipo), o intrínseco **`assert_capability`** executa uma verificação única em tempo de execução e restringe o tipo:
+Dentro de código Verum normal, a verificação de capacidades é puramente estática — tipos de
+parâmetros de função (`db: Database with [Read, Write]`) impõem a atenuação em
+tempo de compilação sem nenhuma macro ou conversão em tempo de execução.
+
+Em fronteiras sem tipo (como handles FFI ou descritores externos), envolva a
+fronteira em um construtor verificado que valida as permissões e retorna um
+`Result` carregando o tipo de capacidade restringido:
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // entra em pânico se faltar
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-Dentro de código Verum normal essa válvula de escape raramente é necessária — a relação estática de subtipos propaga as capacidades automaticamente.
+Uma vez construído, a relação estática de subtipos propaga o conjunto de capacidades
+por todas as chamadas a jusante automaticamente.
 
 ## Relação com `&T`, `&mut T` e níveis {#relationship-with-t-mut-t-and-tiers}
 

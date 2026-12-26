@@ -1,9 +1,9 @@
 ---
-title: "使用 `calc` 撰寫小型證明"
+title: "使用 calc 撰寫小型證明"
 description: "如同代數演算般易讀的等式證明——一步一步推導。"
 locale: "zh-tw"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/zh-tw/docs/cookbook/calc-proofs"
 ---
 

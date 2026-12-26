@@ -4,7 +4,7 @@ title: Registri Atribut
 description: "Referensi lengkap atribut deklarasi Verum, target yang valid, argumen, dan aturan validasinya."
 locale: "id"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "efe69f5688c50c6b"
+canonicalSha256: "e58a84b043a12e3a"
 slug: "/id/docs/reference/attribute-registry"
 ---
 
@@ -77,7 +77,7 @@ Lihat [implementasi protokol turunan](/id/docs/language/meta/derives).
 | `@repr(transparent)` | type (satu field) | tata letak identik dengan field di dalamnya |
 | `@repr(align(N))` | type | paksa perataan ke `N` byte |
 | `@repr(packed)` | type | tanpa padding di antara field |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | tipe jumlah | pilih lebar diskriminan |
+| `@repr(UInt8)`, `@repr(UInt16)`, `@repr(UInt32)`, `@repr(UInt64)` | tipe jumlah | pilih lebar diskriminan (`Int8`..`Int64` bertanda, `Byte`, `USize`/`ISize`, dan alias huruf kecil seperti `u8`..`u64` juga diterima) |
 | `@align(N)` | type, field | paksa perataan ke `N` byte |
 | `@packed` | type | hapus padding di antara field (bertentangan dengan `@bitfield`) |
 | `@bitfield` | type | deklarasikan wadah bitfield padat (bertentangan dengan `@repr` dan `@packed`) |
@@ -118,7 +118,6 @@ Kumpulan lengkap yang diterima oleh tata bahasa:
 | `@verify(coherent_runtime)` | fn, type | ω · 2 + 4 | koherensi operasional hibrida — α-cert + pemantau ε runtime; terbatas jejak; CI ≤ 5 mnt |
 | `@verify(coherent)` | fn, type | ω · 2 + 5 | koherensi operasional ketat — pemeriksaan dua arah α/ε; eksponensial tunggal; CI ≤ 30 mnt. Gunakan untuk kode keselamatan kritis yang memerlukan koherensi operasional penuh |
 | `@verify(synthesize)` | fn, type | ≤ ω · 3 + 1 | mode sintesis — hasilkan term yang memenuhi spesifikasi alih-alih memeriksanya; perute kapabilitas mengirim ke adapter berkemampuan sintesis (berbasis SyGuS) |
-| `@verify(assume)` | fn, type | — | jalur pelarian — percayai pemrogram; **tidak ada verifikasi yang dilakukan**. Di luar tangga; dilacak audit melalui `verum audit --assumptions` |
 | `@framework(name, "citation")` | axiom, theorem, lemma | — | tandai pernyataan sebagai aksioma tepercaya yang dipinjam dari kerangka kerja eksternal. Ditampilkan oleh `verum audit --framework-axioms`. |
 | `@framework_translate(src, dst, "citation")` | axiom, theorem, lemma | — | sitasi jembatan translasi lintas kerangka kerja. |
 
@@ -135,7 +134,7 @@ tangga strategi di sisi kernel memberlakukan monotonisitas ketat, sehingga
 |---------|--------|----------|
 | `@trusted` | fn | tandai fungsi sebagai terverifikasi-aman meskipun terdapat operasi tidak aman (dilacak audit) |
 | `@unsafe_fn` | fn | tandai fungsi sebagai memerlukan konteks tidak aman |
-| `@must_use` / `@must_use("msg")` | fn, type, param | beri peringatan jika nilai kembalian tidak digunakan |
+| `@must_use` / `@must_use("msg")` | fn, type | beri peringatan jika nilai kembalian tidak digunakan |
 | `@must_consume` | type | alias untuk `type linear` — nilai harus dikonsumsi tepat satu kali |
 | `@must_handle` | type | tipe galat/hasil yang wajib ditangani pemanggil |
 | `@noescape` | param | batasi peminjaman parameter terkelola pada panggilan sinkron |
@@ -221,7 +220,7 @@ public fn double(n: Int) -> Int { n + n }
 // Ekstraksi saksi saja (Coq).
 @extract_witness(coq)
 public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n })
+    ensures result * result <= n
 { ... }
 
 // Ekstraksi yang mempertahankan kontrak melintasi batas FFI.
@@ -267,8 +266,8 @@ dari `verum.toml` — lihat
 | `@no_mangle` | fn, static | pertahankan nama simbol untuk penautan |
 | `@link_name("name")` | fn | timpa nama simbol penaut |
 | `@link_section("name")` | fn | tempatkan simbol di bagian ELF / Mach-O / PE bernama |
-| `@ownership(transfer_to = "caller" \| "callee")` | item ffi | transfer kepemilikan di batas |
-| `@ownership(borrow = [...])` | item ffi | parameter dipinjam, bukan ditransfer |
+| `@ownership(transfer_to = "ptr")` / `@ownership(transfer_from = "ptr")` | item ffi | transfer kepemilikan di batas |
+| `@ownership(borrow)` / `@ownership(shared)` | item ffi | kepemilikan dipinjam atau dibagikan melintasi batas |
 | `@console` | `fn main` | Windows PE `/SUBSYSTEM:CONSOLE` (bawaan; diabaikan di non-Windows) |
 | `@gui` | `fn main` | Windows PE `/SUBSYSTEM:WINDOWS` (tanpa jendela konsol; diabaikan di non-Windows) |
 
@@ -297,8 +296,8 @@ dari `verum.toml` — lihat
 | `@inline(always)` | fn | paksa inlining di setiap titik pemanggilan |
 | `@inline(never)` | fn | larang inlining (untuk jalur galat dingin) |
 | `@inline(release)` | fn | lakukan inline hanya pada build rilis; diperlakukan sebagai `suggest` pada build debug |
-| `@hot` | fn, match arm | tandai sebagai jalur panas; arahkan optimasi / tata letak (bertentangan dengan `@cold`) |
-| `@cold` | fn, match arm | tandai sebagai jalur dingin; jauhkan bias (bertentangan dengan `@hot` dan `@inline`) |
+| `@hot` | fn | tandai sebagai jalur panas; arahkan optimasi / tata letak (bertentangan dengan `@cold`) |
+| `@cold` | fn | tandai sebagai jalur dingin; jauhkan bias (bertentangan dengan `@hot` dan `@inline`) |
 | `@likely` | expr, match arm | petunjuk prediksi cabang — kemungkinan besar diambil (bertentangan dengan `@unlikely`) |
 | `@unlikely` | expr, match arm | petunjuk prediksi cabang — kemungkinan kecil diambil (bertentangan dengan `@likely`) |
 
@@ -319,7 +318,7 @@ dari `verum.toml` — lihat
 | `@parallel` | loop | tandai untuk eksekusi perulangan paralel |
 | `@reduce(op)` | loop | deklarasikan operator reduksi (`add`, `multiply`, `min`, `max`, `bitand`, `bitor`, `bitxor`, `and`, `or`, atau token operator yang sesuai) |
 | `@prefetch(access = read \| write, locality = N)` | stmt, expr | petunjuk prefetch cache; `locality` bernilai 0–3 (0 = streaming; 3 = lokalitas temporal tinggi) |
-| `@assume(expr)` | stmt, expr, fn | berikan predikat asumsi optimasi |
+| `@assume(expr)` | stmt, expr | berikan predikat asumsi optimasi |
 | `@access_pattern(sequential \| random \| streaming)` | field, expr | deklarasikan pola akses untuk optimasi tata letak / prefetch |
 
 ### Pembuatan kode {#code-generation}
@@ -372,7 +371,7 @@ dari `verum.toml` — lihat
 | Atribut | Target | Semantik |
 |---------|--------|----------|
 | `@test` | fn (tanpa argumen) | daftarkan sebagai pengujian unit; lulus jika dan hanya jika kembali tanpa panik |
-| `@property` | fn (parameter bertipe) | pengujian berbasis properti — harness memasukkan masukan acak (bawaan 100) dan menyusutkan saat gagal. Lihat **[Perkakas → Pengujian properti](/id/docs/tooling/property-testing)**. |
+| `@property` | fn (parameter bertipe) | pengujian berbasis properti — harness memasukkan masukan acak (bawaan 256) dan menyusutkan saat gagal. Lihat **[Perkakas → Pengujian properti](/id/docs/tooling/property-testing)**. |
 | `@property(runs = N)` | fn | timpa jumlah iterasi per-properti (bilangan bulat positif). |
 | `@property(seed = 0x…)` | fn | sematkan satu seed deterministik untuk CI atau reproduksi. |
 | `@test_case(args…)` | fn (parameter posisional) | parameterisasi pengujian. Mengulang atribut akan memperluasnya menjadi kasus uji terpisah yang menerima literal `Int`, `Bool`, `Text`, dan `Float`. |
@@ -396,7 +395,7 @@ dari `verum.toml` — lihat
 | Atribut | Target | Semantik |
 |---------|--------|----------|
 | `@unused` | param, field, item | senyapkan peringatan tidak digunakan |
-| `@must_use` | fn, type, param | beri peringatan jika hasil dibuang |
+| `@must_use` | fn, type | beri peringatan jika hasil dibuang |
 | `@validate(min_length = N, max_length = N, min = X, max = Y)` | type, field | batasan validasi |
 | `@range(min = X, max = Y)` | field | batasan rentang numerik |
 | `@length(min = N, max = N, exact = N)` | field | batasan panjang teks atau koleksi |
@@ -434,7 +433,7 @@ dari `verum.toml` — lihat
 
 | Atribut | Target | Semantik |
 |---------|--------|----------|
-| `@std` / `@std(Group)` | fn, type | penyediaan konteks standar otomatis |
+| `@std` / `@std(Group)` | fn | penyediaan konteks standar otomatis |
 | `@specialize` / `@specialize(negative = ..., rank = N)` | impl | spesialisasi implementasi protokol |
 | `@marker` | protocol | tandai protokol sebagai protokol penanda (tanpa metode) |
 | `@auto` | protocol | implementasikan protokol secara otomatis untuk tipe yang memenuhi syarat |

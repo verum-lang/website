@@ -4,7 +4,7 @@ title: Instalasi
 description: "Periksa ketersediaan rilis stabil, pasang build dev untuk Linux, macOS, atau Windows, atau bangun Verum dari kode sumber."
 locale: "id"
 canonicalId: "getting-started/installation"
-canonicalSha256: "3ea24fad92ff67ed"
+canonicalSha256: "47abd39a50aaace8"
 slug: "/id/docs/getting-started/installation"
 ---
 
@@ -326,14 +326,17 @@ Kedua jalur melakukan pekerjaan ujung-ke-ujung yang sama pada kali pertama:
   secara otomatis (~30–60 menit pada mesin 4 inti, sepenuhnya senyap kecuali
   baris `warning:` dari cargo);
 - setiap crate ruang kerja dikompilasi dengan set fitur bawaan
-  lengkap (`verification`, `parallel-compilation`, `incremental`,
-  `profiling`, `distributed-cache`, `redis-cache`, `ipfs`).
+  lengkap (`default = ["runtime", "embedded-aot", "embedded-studio"]`,
+  di mana `runtime` mengaktifkan `parallel-compilation`, `incremental`,
+  `profiling`, `verification`, `distributed-cache`, `redis-cache`,
+  dan `ipfs`).
 
-Setiap kemampuan yang terlihat oleh pengguna AKTIF secara bawaan — tidak ada
-opsi `--features verification` yang harus diingat. Nonaktifkan fitur
-individual hanya jika Anda memiliki alasan khusus untuk mendistribusikan
-biner terbatas (misalnya `--no-default-features --features
-parallel-compilation` untuk build tanpa verifikasi).
+Setiap kemampuan yang terlihat oleh pengguna — termasuk mesin SMT yang
+dibundel (`verum_smt`), codegen LLVM AOT tertanam (`embedded-aot`), dan Verum
+Studio tertanam (`embedded-studio`) — AKTIF secara bawaan. Menghilangkan
+`embedded-aot` atau `embedded-studio` membangun CLI tanpa kompilasi AOT
+bawaan atau Studio, sehingga memerlukan biner pendamping `verum-aot` /
+`verum-studio` jika Anda masih memerlukan fitur-fitur tersebut.
 
 Perkirakan **10–25 menit** untuk ruang kerja Rust itu sendiri, di luar
 pembangunan LLVM satu kali. Build berikutnya menggunakan ulang dependensi yang tidak berubah.
@@ -352,23 +355,32 @@ ringkasan komponen.
 
 ### Build fitur Cargo kustom {#custom-cargo-feature-builds}
 
-Build bawaan mengaktifkan setiap kemampuan CLI opsional
-(`parallel-compilation`, `incremental`, `profiling`, `verification`,
-`distributed-cache`, `redis-cache`, `ipfs`). Baik backend pembangkitan kode LLVM
-maupun mesin verifikasi formal (`verum_smt`) adalah dependensi tanpa syarat
-dari `verum_cli`. Untuk mengecualikan fitur singgahan opsional atau IPFS dalam
-build sumber minimal, teruskan `--no-default-features` dan aktifkan hanya
-fitur yang Anda butuhkan:
+`verum_cli` mendefinisikan `default = ["runtime", "embedded-aot", "embedded-studio"]`,
+di mana `runtime` mengaktifkan `parallel-compilation`, `incremental`,
+`profiling`, `verification`, `distributed-cache`, `redis-cache`, dan `ipfs`.
+Mesin verifikasi formal (`verum_smt`) merupakan dependensi tanpa syarat dari
+`verum_cli`, sedangkan codegen LLVM AOT (`verum_codegen`, `verum_llvm`,
+`verum_llvm_sys`, `verum_compiler/aot`) bersifat opsional di balik
+`embedded-aot` dan Verum Studio (`verum_workbench`) bersifat opsional di balik
+`embedded-studio`. Menghilangkan `embedded-aot` atau `embedded-studio`
+membangun CLI tanpa kompilasi AOT bawaan atau Studio (memerlukan biner
+pendamping `verum-aot` / `verum-studio` jika Anda menggunakan alur kerja
+tersebut).
+
+Untuk mengecualikan fitur singgahan terdistribusi, Redis, dan IPFS opsional
+sambil tetap mempertahankan codegen AOT bawaan dan Studio, teruskan
+`--no-default-features` dan aktifkan fitur persis yang Anda inginkan:
 
 ```bash
 cargo build --release -p verum_cli \
     --no-default-features \
-    --features parallel-compilation,incremental,profiling
+    --features embedded-aot,embedded-studio,parallel-compilation,incremental,profiling
 ```
 
-Untuk melewati pembangunan LLVM dalam pohon saat mengompilasi dari sumber, arahkan ke
-instalasi LLVM 23.1.8 prakompilasi melalui `VERUM_LLVM_DIR` atau pasang arsip
-`dev` prakompilasi.
+Hilangkan `embedded-aot` jika Anda sengaja menginginkan CLI host khusus
+interpreter tanpa LLVM, atau pertahankan `embedded-aot` dan arahkan
+`VERUM_LLVM_DIR` ke instalasi LLVM 23.1.8 prakompilasi untuk melewati
+pembangunan LLVM dalam pohon.
 
 ## Pilih rilis {#versioned-releases-once-tagged}
 
@@ -474,16 +486,23 @@ solver_timeout_ms = 5000
 # target_cpu = "generic-rv32"
 # target_features = "+m,+c"
 
-[build]
-# pengaturan waktu build
+[profile.release]
+# opt_level = 3
+# verification = "runtime"
 ```
 
-Bagian nyata lainnya: `[dev_dependencies]`, `[build_dependencies]`,
+Bagian aktif lainnya mencakup `[dev_dependencies]`, `[build_dependencies]`,
 `[features]`, `[profile]`, `[workspace]`, `[lsp]`, `[registry]`,
-`[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`, `[types]`,
+`[linker]` (termasuk `[linker].lto = "thin" | "full"`), `[types]`,
 `[runtime]`, `[codegen]`, `[meta]`, `[protocols]`, `[context]`,
-`[safety]`, `[test]`, `[debug]`. Hanya kolom yang Anda timpa yang perlu
+`[safety]`, `[test]`, dan `[debug]`. Hanya kolom yang Anda timpa yang perlu
 dicantumkan; nilai bawaan sudah tersedia di dalamnya.
+
+Parser manifes juga menerima `[build]`, `[optimization]`, `[lto]`, `[pgo]`,
+dan `[cross_compile]` sebagai bagian berwawasan ke depan, tetapi saat ini
+bagian-bagian tersebut belum aktif di codegen — gunakan `[profile.*]`,
+`[llvm].target_triple` (atau `--target` CLI), dan `[linker].lto` untuk kontrol
+optimasi, target, dan LTO yang aktif.
 
 Menyematkan versi toolchain `verum` tertentu di dalam `verum.toml` tidak
 didukung — sematkan biner pada lapisan instalasi sebagai gantinya.
@@ -647,10 +666,12 @@ Naikkan batas waktu per kewajiban di manifes Anda:
 solver_timeout_ms = 10000
 ```
 
-atau pada satu fungsi:
+teruskan batas waktu CLI yang lebih tinggi dalam detik
+(`verum verify --timeout 180`, bawaan `120` dtk), atau anotasikan satu fungsi
+dengan `timeout` (dalam milidetik):
 
 ```verum
-@verify(formal, timeout_ms = 10000)
+@verify(formal, timeout = 10000)
 fn hard_to_prove() { ... }
 ```
 

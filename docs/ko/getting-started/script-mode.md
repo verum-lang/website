@@ -1,10 +1,10 @@
 ---
-sidebar_position: 5
+sidebar_position: 7
 title: 스크립트 모드
 description: "보일러플레이트 없는 단일 파일 Verum 스크립트, 인라인 평가, 온디맨드 프렐류드, 종료 코드 전파, 세분화된 권한, 인터프리터 및 네이티브 AOT 실행을 다룹니다."
 locale: "ko"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "d6689888bea60206"
+canonicalSha256: "6018053a3d247233"
 slug: "/ko/docs/getting-started/script-mode"
 ---
 
@@ -42,7 +42,7 @@ Verum은 `.vr` 소스 파일이 수행할 수 있는 두 가지 **역할**을 �
 | **인터프리터** | 스크립트 | `verum file.vr [args…]` *또는* `./file.vr` | 바이트 0 위치의 `#!` 셔뱅 |
 | **인터프리터** | 스크립트 | `verum run [--interp] file.vr [-- args…]` | `#!` 또는 `// /// script` |
 | **AOT** | 스크립트 | `verum run --aot file.vr [-- args…]` | `#!` 또는 `// /// script` |
-| **독립 실행 바이너리** | 스크립트 | `verum build file.vr [-o bin]` | `#!` 또는 `// /// script` |
+| **독립 실행 바이너리** | 스크립트 | `verum build file.vr` | `#!` 또는 `// /// script` |
 | **인라인 / 표준 입력** | 스크립트 | `verum -e '<code_or_expr>'` / `verum -` | 암묵적 스크립트 모드 |
 | **감시 모드** | 스크립트 | `verum watch file.vr [--aot] [--clear] [-- args…]` | 저장 시 재실행 |
 
@@ -76,8 +76,12 @@ chmod +x hello.vr
 ./hello.vr                  # OS 셔뱅 실행
 verum hello.vr              # 축약 호출 (Tier 0, 캐시된 VBC)
 verum run --aot hello.vr    # 네이티브 바이너리 (Tier 1, execve를 사용한 캐시된 AOT)
-verum build hello.vr -o hi  # 독립 네이티브 실행 파일
+verum build hello.vr        # 독립 네이티브 실행 파일
 ```
+
+(`verum build`에서 `-o <FILE>`은 `--emit-obj` 또는 `--emit-asm`으로 최종 산출물을
+내보낼 때만 사용하며, 독립 네이티브 실행 파일을 빌드할 때는 `verum build`가
+출력하는 기본 출력 경로에 기록됩니다.)
 
 컴파일된 바이트코드는 `~/.verum/script-cache/`에 캐시되며(LZ4 압축 및 자동 LRU 제거 적용),
 컴파일된 네이티브 바이너리는 `~/.verum/script-aot-cache/`에 캐시됩니다. 두 캐시 모두

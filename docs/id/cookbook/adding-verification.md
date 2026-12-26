@@ -1,9 +1,9 @@
 ---
-title: "Menambahkan `@verify(formal)` ke fungsi yang sudah ada"
+title: "Menambahkan @verify(formal) ke fungsi yang sudah ada"
 description: Naikkan sebuah fungsi biasa secara bertahap melalui tangga verifikasi.
 locale: "id"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "48523f2f151a94aa"
+canonicalSha256: "af1368222bbaf967"
 slug: "/id/docs/cookbook/adding-verification"
 ---
 

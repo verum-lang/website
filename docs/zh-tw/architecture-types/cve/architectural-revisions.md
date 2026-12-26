@@ -5,7 +5,7 @@ description: "§20.4 自套用編年史 — CVE 架構規範如何在批判下�
 slug: "/zh-tw/docs/architecture-types/cve/architectural-revisions"
 locale: "zh-tw"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "96510ae4459d20de"
+canonicalSha256: "9c4751ecd15d0b2c"
 ---
 
 # CVE — 架構修訂編年史 {#cve-architectural-revisions-chronicle}
@@ -37,7 +37,7 @@ ShapeDeclarations {
 ```
 
 `Lifecycle`：`[T]` 定理（本編年史自身的 §1 證明了該編年史產出物的 CVE 閉包性 — 見下方
-§1）。`self_reference` 宣告不為 `None`，因為本文件**正是**該算子作用於自身的不動點。
+§1）。`self_reference` 宣告不為 `Maybe.None`，因為本文件**正是**該算子作用於自身的不動點。
 
 缺乏明確修訂機制的 CVE-L4
 架構律，會隨著其所處知識系統的演進速度而淪為教條。為防止僵化，CVE 架構在 CVE-L4
@@ -68,8 +68,8 @@ ShapeDeclarations {
      七個層級與三個軸向必須能在不發生跨層滲漏的前提下清楚區分產出物。若缺陷系統性地無法定位到單一層級，則代表該原則包含冗餘或缺失的分類。
 - **E（可執行，Executable）** — 解決程序可透過 L3 後設方法論分派執行：歸類為 L4
   修訂的缺陷會修改架構律；歸類為 L2 精煉的缺陷則修改方法論層而不觸動 L4。Verum 端的
-  [`AntiPatternCode` 名冊](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)（`core/architecture/anti_patterns.vr::AntiPatternCode`）與
-  [`ArchitecturalDefect` 記錄](#defect-record)（`core/architecture/types.vr::ArchitecturalDefect`）使此程序可由機器處理。
+  [`AntiPatternCode` 名冊](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)（`core.architecture.anti_patterns.AntiPatternCode`）與
+  [`ArchitecturalDefect` 記錄](#defect-record)（`core.architecture.types.ArchitecturalDefect`）使此程序可由機器處理。
 
 這完成了架構律的遞迴閉環：它的演進由其自身治理，無須訴諸外部權威。
 
@@ -392,7 +392,7 @@ CVE 區域之外。此邊界已透過
 4. **`AP-040 SelfReferenceWithoutOperator`** — 當 cog 的 `Shape` 展現
    self-X 模式（`composes_with` 中的 `self_path`、`exposes`/`requires`
    中的 `Read`/`Write` 資源標籤或 `CustomCapability` 標籤）而
-   `declarations.self_reference` 為 `None` 時觸發（嚴格模式下為 `Error`，否則為
+   `declarations.self_reference` 為 `Maybe.None` 時觸發（嚴格模式下為 `Error`，否則為
    `Warning`）。
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    位於 `core/architecture/anti_patterns.vr` 的核心消解橋接。

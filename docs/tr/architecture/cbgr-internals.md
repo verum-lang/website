@@ -4,7 +4,7 @@ title: "CBGR İç Yapısı"
 description: "Verum belgeleri: CBGR İç Yapısı."
 locale: "tr"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/tr/docs/architecture/cbgr-internals"
 ---
 
@@ -204,7 +204,7 @@ ulaştığında:
 2. CAS aracılığıyla `generation` değerini `GEN_INITIAL` değerine
    sıfırlar.
 3. Küresel dönem yöneticisini bilgilendirir
-   (`core/mem/epoch.vr::notify_generation_wraparound`).
+   (`core.mem.epoch.notify_generation_wraparound` — `core/mem/epoch.vr` içinde).
 
 Önceki dönemi taşıyan herhangi bir bayat referans, 32 bitlik nesil
 sayacı aynı değere yeniden ulaşsa bile bir sonraki dereferansında

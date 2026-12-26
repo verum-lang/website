@@ -3,7 +3,7 @@ title: Códigos de diagnóstico
 description: Os códigos de diagnóstico que você tem mais probabilidade de encontrar, o que significam e o que costuma causá-los.
 locale: "pt-br"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "824d8c73cf220b0c"
+canonicalSha256: "839e4065b619d9e3"
 slug: "/pt-br/docs/reference/diagnostics"
 ---
 
@@ -60,7 +60,7 @@ erro de análise sintática.
 | `E01xx` | Memória | 3 | `E0101` uso após liberação detectado |
 | `E02xx` | Tipo | 5 | `E0203` tipo de erro do operando `?` não se converte |
 | `E03xx` | Tipo / Contexto / Verificação | 19 | `E0307` restrição avançada de protocolo não satisfeita |
-| `E04xx` | Módulo / Nome / Análise sintática / Tipo | 9 | `E0401` bootstrap da stdlib não conseguiu resolver uma superfície de módulo |
+| `E04xx` | Módulo / Nome / Análise sintática / Tipo | 15 | `E0401` bootstrap da stdlib não conseguiu resolver uma superfície de módulo |
 | `E05xx` | Lint / Verificação | 2 | `E0500` lint negado (geral) |
 | `E06xx` | Tipo | 2 | `E0601` padrões não exaustivos |
 | `E07xx` | Contexto / Interno | 3 | `E0700` geração de código VBC recebeu a forma de entrada errada |
@@ -96,11 +96,12 @@ códigos de extensão — uma palavra-chave do Rust (`E0E0`), um nome de tipo do
 Rust (`E0E1`), uma chamada de macro `name!(...)` (`E0E2`). São os únicos três
 códigos em todo o registro cuja descrição menciona Rust.
 
-O registro contém 361 códigos ao todo — 202 de três dígitos, 111 de quatro
-dígitos, 48 hexadecimais. As seções abaixo cobrem as famílias de três dígitos,
-que são as que programas comuns atingem; para qualquer código em qualquer um dos
-três esquemas, `verum explain <code>` imprime sua entrada e, para `E0E2`,
-imprime toda a tabela de mapeamento de Rust para Verum.
+O registro abrange três esquemas de códigos de erro — códigos de três dígitos,
+quatro dígitos e hexadecimais de análise sintática — além de códigos de aviso (`W…`).
+As seções abaixo cobrem as famílias de três dígitos, que são as que programas
+comuns atingem; para qualquer código em qualquer um dos três esquemas,
+`verum explain <code>` imprime sua entrada e, para `E0E2`, imprime toda a
+tabela de mapeamento de Rust para Verum.
 
 ## Análise sintática — `E0xx` {#parse-e0xx}
 
@@ -143,9 +144,8 @@ match s { ... }
 | `E106` | marcador de tipo não resolvido | sim |
 
 `E104` não tem ponto de emissão — uma redeclaração é reportada pelos códigos
-de tipo. `E106` faltava nesta tabela e de fato é disparado: é o que você
-recebe quando um tipo é *referenciado mas nunca definido*, em contraste com
-`E101` (tipo indefinido em um local de uso).
+de tipo. `E106` é disparado quando um tipo é *referenciado mas nunca definido*,
+em contraste com `E101` (um nome de tipo indefinido em um local de uso).
 
 `E102` também cobre chamar uma função com poucos argumentos — a mensagem nomeia
 a aridade:
@@ -279,20 +279,19 @@ set{ pair.1
      let pair = email.split_once(&"@").unwrap() }  // depois vincula
 ```
 
-:::caution{title="Um padrão de variante ainda não é capturado"}
-`let Maybe.Some(x) = v;` sem um `else` ainda é aceito e vincula uma carga útil
-não verificada — ler um campo de `x` então desreferencia nulo. Decidir a
-refutabilidade para uma variante exige o tipo resolvido, e a verificação que
-levanta E429 atua sobre a sintaxe do padrão: um *newtype* de variante única
-desestruturado pelo nome (`let UserId(n) = id;`) sempre corresponde e precisa
-permanecer válido. Até que essa metade chegue, escreva `let … else` sempre que o
-tipo tiver mais de uma variante.
+:::caution{title="Padrões de variante em vinculações let simples"}
+`let Maybe.Some(x) = v;` sem um `else` atualmente é aceito e vincula uma
+carga útil não verificada — ler um campo de `x` então desreferencia nulo.
+Decidir a refutabilidade para uma variante exige o tipo resolvido, enquanto a
+verificação que levanta `E429` inspeciona a sintaxe do padrão para que
+desestruturar um *newtype* de variante única (`let UserId(n) = id;`) permaneça
+válido. Escreva sempre `let … else` quando o tipo correspondido tiver mais de
+uma variante.
 :::
 
-Um código com três significados não pode ser consultado da forma como esta
-página pretende ser usada — você lê a mensagem, não o número. A sobrecarga é
-o motivo pelo qual `E200`/`E203` acima estão inativos: suas condições foram
-incorporadas em `E401`/`E402` e o espaço de nomes de módulos foi mantido de pé.
+Como `E401` e `E402` carregam falhas de busca de módulo juntamente com erros
+de tipo, leia a mensagem de diagnóstico além do código. `E200` e `E203`
+permanecem entradas reservadas do registro sem pontos de emissão.
 
 Para `E400`, leia a mensagem para identificar qual informação de tipo está
 disponível.
@@ -414,37 +413,13 @@ um `&Tree` é um `E400`, não um `E407`.
 | `E505` | função correcursiva é não produtiva |
 | `E506` | argumento meta viola seu refinamento |
 
-`E501` **é** uma rejeição do seu programa, e este parágrafo costumava dizer o
-oposto — que o resolvedor havia esgotado o orçamento. Essa era a redação do
-registro, não a do compilador. O código tem exatamente dois pontos de emissão e
-nenhum deles menciona tempo limite:
-
-```
-grep -rn 'invalid refinement predicate' crates/verum_types/src/lib.rs
-grep -rn 'must be pure but has side effects' crates/verum_types/src/lib.rs
-```
-
-Executar `grep` pelo próprio código é o comando óbvio e o errado: `.code("E501")`
-e a mensagem que ele carrega ficam em linhas diferentes, portanto uma busca
-orientada a linhas mostra o código sem o texto ou o texto sem o código. As duas
-mensagens acima são o que os pontos de emissão constroem.
-
-Portanto, leia-o como "o predicado em si não é um refinamento válido", ou como
-uma violação de pureza em uma função meta. Veja
+`E501` rejeita o programa quando um predicado de refinamento é malformado
+(`invalid refinement predicate`) ou quando uma `meta fn` realiza efeitos
+colaterais (`must be pure but has side effects`). Veja
 [Tipos de refinamento](../language/refinement-types.md).
 
-`E504` foi corrigido na mesma revisão e pelo mesmo motivo. O registro o chama
-de "pós-condição não estabelecida"; seu único produtor no verificador de tipos
-relata
-
-> `` `.await` can only be used inside an async context (async fn, async
-> block, or async closure) ``
-
-que é o que o leitor realmente verá. Esse caso é invisível para a verificação
-automática de códigos de erro do site, porque a mensagem é montada como
-`format!("E504: {}", message)` com o texto fornecido de outro lugar — algo útil
-de saber se você estiver contando com essa verificação para capturar essa
-classe.
+`E504` é emitido pelo verificador de tipos quando `.await` aparece fora de um
+contexto assíncrono (`async fn`, bloco `async` ou *closure* `async`).
 
 ## Contexto — `E6xx` {#context-e6xx}
 
@@ -469,19 +444,16 @@ classe.
 partir de um escopo sem `provide` para ele. Veja
 [Sistema de contextos](../language/context-system.md).
 
-`E601` e `E602` são reservados em vez de ativos. Ambos costumavam ser emitidos —
-mas para condições pertencentes a outras categorias: `E601` relatava uma
-violação de visibilidade e `E602` um nome ambíguo, nenhum dos quais é um erro
-de contexto. Agora eles são relatados sob os códigos que já significavam isso,
-[`E202`](#module-e2xx) e [`E105`](#name-resolution-e1xx), de modo que o contrato
-de intervalos com o qual esta página abre — `E1xx` um nome, `E6xx` o sistema
-de contextos — vale para eles também. Nada emite `E601` ou `E602` hoje.
+`E601` e `E602` são entradas reservadas do registro sem pontos de emissão ativos.
+Erros de visibilidade são relatados sob [`E202`](#module-e2xx), e nomes ambíguos
+são relatados sob [`E105`](#name-resolution-e1xx).
 
 ## Assíncrono — `E7xx`, FFI — `E8xx`, Interno — `E9xx` {#async-e7xx-ffi-e8xx-internal-e9xx}
 
-:::warning{title="Nenhum destes nove tem ponto de emissão"}
-todo código abaixo é uma entrada do registro que nenhuma parte do compilador
-produz. Três categorias inteiras estão reservadas em vez de ativas.
+:::warning{title="A maioria dos códigos nestes intervalos está reservada"}
+Apenas três códigos nesta tabela (`E803`, `E804` e `E808`) são emitidos
+ativamente pelo compilador. Os outros nove (`E700`–`E702`, `E800`–`E802` e
+`E900`–`E902`) são entradas reservadas do registro sem ponto de emissão.
 
 | Código | Significado | Emitido? |
 |--------|-------------|----------|
@@ -498,14 +470,11 @@ produz. Três categorias inteiras estão reservadas em vez de ativas.
 | `E901` | asserção do compilador falhou | não |
 | `E902` | estado inesperado do compilador | não |
 
-Eles estão listados porque o registro os contém e `verum --explain` responde
-por eles — não porque um programa possa provocar um deles. Um uso indevido
-assíncrono ou um erro de FFI aparece hoje como um erro de tipo comum `E4xx`, e
-uma falha interna aparece como um pânico com *backtrace* em vez de um
-diagnóstico codificado.
-
-`make check-doc-error-codes` mantém isso em quatorze códigos citados porém não
-emitidos, de modo que a lista não pode crescer silenciosamente.
+Os códigos reservados são listados porque existem no registro de diagnósticos
+e `verum explain <code>` os documenta. Erros assíncronos e de FFI fora de
+`E803`, `E804` e `E808` aparecem como erros de tipo `E4xx` ou `E504` (`.await`
+fora de um contexto assíncrono), e falhas internas do compilador abortam com
+um *backtrace* em vez de um diagnóstico codificado.
 :::
 
 Um `E9xx`, se algum dia aparecer, é um bug do compilador e nunca um problema

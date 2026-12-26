@@ -4,7 +4,7 @@ title: "Sistema dei moduli"
 description: "Come il loader, il registro, gli allocatori di ID, le regole sulle parole chiave e la risoluzione dei metodi cooperano nelle compilazioni di Verum."
 locale: "it"
 canonicalId: "architecture/module-system"
-canonicalSha256: "898638192468772b"
+canonicalSha256: "ee99ca772da501e1"
 slug: "/it/docs/architecture/module-system"
 ---
 
@@ -54,7 +54,8 @@ Lo stesso file può comparire sotto due percorsi puntati:
 Entrambe devono risolversi nella stessa chiave. Impostare `cog_name` su
 `ModuleLoader` e `ModuleRegistry` impone questo comportamento: qualsiasi percorso il cui
 primo segmento corrisponda al nome del cog viene canonicalizzato rimuovendo
-tale segmento. `Pipeline::new_core` e `Pipeline::new` fissano entrambi
+tale segmento. `CompilationPipeline::new_core` e `CompilationPipeline::new`
+fissano entrambi
 `cog_name = "core"` sul registro a livello di sessione e su ogni loader
 derivato dalla sessione, in modo che ogni loader applichi la medesima
 regola di canonicalizzazione.
@@ -77,7 +78,7 @@ affinché loader indipendenti non generino mai ID in collisione:
   ogni loader che crea.
 - `Session::module_id_allocator()` e `Session::file_id_allocator()`
   forniscono gli handle `Shared<AtomicU32>` ai loader secondari
-  creati altrove (come `lazy_resolver` di `Pipeline::new`).
+  creati altrove (come `lazy_resolver` di `CompilationPipeline::new`).
 
 La regola pratica: **ogni `ModuleLoader` creato durante una
 compilazione deve essere costruito tramite

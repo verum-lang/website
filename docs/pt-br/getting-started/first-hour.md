@@ -1,10 +1,10 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: Sua Primeira Hora
 description: Abra um workspace do Studio, execute um programa e um script, e verifique um contrato de função limitado.
 locale: "pt-br"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1186caea19151155"
+canonicalSha256: "9c039ec0d42d5b4d"
 slug: "/pt-br/docs/getting-started/first-hour"
 ---
 
@@ -49,10 +49,12 @@ fn main() {
 }
 ```
 
-Escolha **Check module** e depois **Run**. O programa imprime `49`. Com o editor
-focado, Command/Ctrl + Shift + Enter verifica o módulo e Command/Ctrl + Enter o
-executa. Ambas as ações usam o buffer enviado do editor, portanto uma edição não
-salva pode ter seu próprio resultado. Command/Ctrl + S salva o código-fonte em disco.
+Escolha **Check source** (o botão **Check**) e depois **Run source** (**Run**).
+O programa imprime `49`. Com o editor focado, Command/Ctrl + Shift + Enter
+executa **Check source** e Command/Ctrl + Enter executa **Run source**.
+Ambas as ações usam o buffer enviado do editor, portanto uma edição não
+salva pode ter seu próprio resultado. Command/Ctrl + S salva o código-fonte
+em disco.
 
 Os comandos equivalentes no terminal usam o arquivo salvo:
 
@@ -76,7 +78,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-Escolha **Run** para imprimir `42`. O shebang seleciona a análise de script,
+Escolha **Run source** (**Run**) para imprimir `42`. O shebang seleciona a análise de script,
 permitindo instruções de nível superior sem `fn main()`. O mesmo script salvo
 executa diretamente:
 
@@ -114,10 +116,14 @@ maior que a entrada. No terminal, solicite a verificação desta função:
 verum verify increment.vr --function increment --timeout 15
 ```
 
-O relatório deve conter **1 proved, 0 failed, 0 timeout, 0 skipped**. Esse é um
-resultado do motor de verificação formal para a função selecionada e seu contrato
-declarado sob o modelo do verificador. Não é uma prova de toda a aplicação, do
-compilador ou de todo comportamento em tempo de execução. Um timeout ou uma obrigação
+A linha de resumo relata cada categoria de resultado separadamente — para este
+arquivo:
+`Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`
+(onde `1 without obligations` é `main`). Verifique se `proved` é `1` e se
+`failed`, `timeout` e `skipped` são todos `0`. Esse é um resultado do motor
+de verificação formal para a função selecionada e seu contrato declarado sob o
+modelo do verificador. Não é uma prova de toda a aplicação, do compilador ou
+de todo comportamento em tempo de execução. Um timeout ou uma obrigação
 ignorada não constitui uma prova bem-sucedida.
 
 Substitua `value + 1` por `value - 1` e execute o mesmo comando de verificação. A

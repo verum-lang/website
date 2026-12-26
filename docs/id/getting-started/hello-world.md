@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: "Halo, Dunia"
 description: "Program Verum pertama Anda — pemanggilan print kanonis, tipe penyempurnaan, dan SMT dalam praktik."
 locale: "id"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "3ac82b1c5109c95a"
+canonicalSha256: "4f2acd12efc3ca86"
 slug: "/id/docs/getting-started/hello-world"
 ---
 
@@ -76,7 +76,7 @@ skema manifes lengkap.
 
 ```verum
 // hello — aplikasi Verum
-// Profil: application (aman secara bawaan, tanpa blok `unsafe`)
+// Profil: application (aman secara bawaan, tanpa @unsafe)
 
 mount core.base.{List, Text, Maybe};
 
@@ -113,9 +113,12 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp` mengompilasi ke VBC (bytecode Verum) dan mengeksekusinya tanpa menautkan
-eksekutabel asli. CLI juga melaporkan waktu eksekusi, yang bergantung pada
-mesin dan program Anda.
+`--interp` (singkatan dari `--tier interpret`) mengompilasi ke VBC
+(bytecode Verum) dan langsung mengeksekusinya tanpa menautkan eksekutabel
+asli. Meskipun `verum new` mencantumkan `verum build` dan `verum run` sebagai
+langkah berikutnya, memulai dengan `--interp` melewati kompilasi LLVM AOT
+awal saat Anda hanya menginginkan umpan balik cepat. CLI juga melaporkan waktu
+eksekusi, yang bergantung pada mesin dan program Anda.
 
 Tanpa mode eksplisit, eksekusi proyek mengikuti `[codegen].tier`
 dalam manifes; bawaannya adalah `"aot"`. Gunakan `verum run --aot` untuk
@@ -235,7 +238,7 @@ error: compilation failed with 1 error
 `verum build` dalam profil `application` beralih ke pemeriksaan waktu jalan
 untuk penyempurnaan yang tidak dapat diselesaikan oleh pemeriksaan statis. Titik masuk
 terpisah `verum verify` menjalankan pipeline SMT khusus — dirutekan
-melalui `verum_smt.BackendSwitcher`, yang memilih adaptor atau
+melalui `verum_smt::SmtBackendSwitcher`, yang memilih adaptor atau
 portofolio berdasarkan campuran teori dari predikat tersebut. Penyempurnaan yang
 dibuktikan oleh pemecah akan dihapus pada waktu jalan; penyempurnaan yang tidak dapat
 dilunasinya akan jatuh ke asersi waktu jalan di bawah profil `application`.
@@ -344,5 +347,5 @@ Itulah keseluruhan bentuk pemrograman Verum sehari-hari. Setiap program:
   `verum.toml`, modul, paket cog, tata letak ruang kerja.
 - **[Tutorial alat CLI bertipe](/id/docs/tutorials/cli-tool)** — bangun
   program nyata berukuran kecil dari awal (30 menit).
-- **[Filosofi](/id/docs/foundations/principles)** — enam prinsip desain
-  yang membentuk setiap keputusan di Verum.
+- **[Prinsip Rekayasa](/id/docs/foundations/principles)** — sepuluh prinsip
+  rekayasa yang membentuk setiap keputusan di Verum.

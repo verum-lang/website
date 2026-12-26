@@ -1,10 +1,10 @@
 ---
-sidebar_position: 5
+sidebar_position: 7
 title: Tryb skryptowy
 description: "Jednoplikowe skrypty Verum bez kodu szablonowego, z ewaluacją w linii, preludium ładowanym na żądanie, propagacją kodów wyjścia, granularnymi uprawnieniami oraz wykonaniem w interpreterze lub natywnym AOT."
 locale: "pl"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "d6689888bea60206"
+canonicalSha256: "6018053a3d247233"
 slug: "/pl/docs/getting-started/script-mode"
 ---
 
@@ -46,7 +46,7 @@ Backend wykonawczy decyduje, czy ten punkt wejścia działa w interpreterze VBC
 | **Interpreter** | Skrypt | `verum file.vr [args…]` *lub* `./file.vr` | shebang `#!` na bajcie 0 |
 | **Interpreter** | Skrypt | `verum run [--interp] file.vr [-- args…]` | `#!` lub `// /// script` |
 | **AOT** | Skrypt | `verum run --aot file.vr [-- args…]` | `#!` lub `// /// script` |
-| **Samodzielny plik binarny** | Skrypt | `verum build file.vr [-o bin]` | `#!` lub `// /// script` |
+| **Samodzielny plik binarny** | Skrypt | `verum build file.vr` | `#!` lub `// /// script` |
 | **W linii / Stdin** | Skrypt | `verum -e '<code_or_expr>'` / `verum -` | Niejawny tryb skryptowy |
 | **Obserwacja (Watch)** | Skrypt | `verum watch file.vr [--aot] [--clear] [-- args…]` | Ponowne uruchomienie po zapisie |
 
@@ -80,8 +80,13 @@ chmod +x hello.vr
 ./hello.vr                  # uruchomienie przez shebang systemu OS
 verum hello.vr              # skrócone wywołanie (Poziom 0, buforowany VBC)
 verum run --aot hello.vr    # natywny plik binarny (Poziom 1, buforowany AOT z execve)
-verum build hello.vr -o hi  # samodzielny natywny plik wykonywalny
+verum build hello.vr        # samodzielny natywny plik wykonywalny
 ```
+
+(`-o <FILE>` w poleceniu `verum build` jest zarezerwowane dla emisji końcowych
+z `--emit-obj` lub `--emit-asm`; budowanie samodzielnego natywnego pliku
+wykonywalnego zapisuje wynik w domyślnej ścieżce wyjściowej wypisywanej przez
+`verum build`.)
 
 Skompilowany kod bajtowy jest buforowany w `~/.verum/script-cache/` (kompresja
 LZ4 z automatycznym usuwaniem najdawniej używanych wpisów — LRU), a skompilowane

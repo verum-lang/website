@@ -4,7 +4,7 @@ title: "從 TypeScript 遷移"
 description: "寫給網頁開發者的指南 —— TypeScript 概念與 Verum 的高階對照。"
 locale: "zh-tw"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "6d9967f93a8ba0c4"
+canonicalSha256: "99c936b764263b0f"
 slug: "/zh-tw/docs/migrating/from-typescript"
 ---
 
@@ -20,7 +20,7 @@ Verum 與 TypeScript 同樣出於對靜態型別的直覺追求，但更進一�
 | `type Foo = { x: number }` | `type Foo is { x: Int };`（相同的語法形式） |
 | `type Status = "ok" \| "error"` | `type Status is Ok \| Error;` —— 真正的和型別 |
 | `class Foo { constructor(x) {} greet() {} }` | `type Foo is { x: Int }; implement Foo { fn new(x: Int) -> Foo; fn greet(&self); }` |
-| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); }` |
+| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); };` |
 | `class Impl implements Greeter` | `implement Greeter for Impl` |
 | `array.map(f)`, `array.filter(p)` | `xs.iter().map(f).collect()`, `xs.iter().filter(p).collect()` |
 | `async function / await` | `async fn` / `.await`（相同） |
@@ -36,15 +36,15 @@ Verum 與 TypeScript 同樣出於對靜態型別的直覺追求，但更進一�
 | `any` | `unknown` —— 頂層型別，使用前必須限縮型別 |
 | `unknown` | `unknown`（相同意圖） |
 | `never` | `!` —— never 型別 |
-| `keyof T`, `T[K]` | 透過 `@type_fields(T)` 進行型別層級反射 |
+| `keyof T`, `T[K]` | 透過 `meta fn` 中的 `core.meta.contexts.TypeInfo` 進行編譯期反射 |
 | `as const` | 於繫結處使用 `const NAME: T = ...;` |
 | `readonly` | `&T` —— 參考預設即為不可變；可變時使用 `&mut T` |
 | `throw new Error("msg")` | `throw Error.new("msg")`（於宣告 `throws` 的函式內） |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo`（或 `mount bar.{foo, baz}`） |
 | `export default` | `public fn / type / const` |
-| `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
-| `JSON.stringify(v)` | `json::to_string(&v)` |
+| `JSON.parse(s)` | `json.parse(&s) -> Result<JsonValue, JsonError>`（或使用擁有所有權的 `Text` 呼叫 `parse_json(s) -> Result<Data, DataError>`） |
+| `JSON.stringify(v)` | `json.stringify(&v)`（或 `json.stringify_pretty(&v)` / `data.to_json()`） |
 | 樣板字面值 `` `hi ${x}` `` | `f"hi {x}"`（格式化字面值） |
 
 ---
@@ -140,11 +140,11 @@ implement Counter {
 ```verum
 type Serializable is protocol {
     fn serialize(&self) -> Text;
-}
+};
 
 implement Serializable for User {
     fn serialize(&self) -> Text {
-        f"""{"id": {self.id}, "name": "{self.name}"}"""
+        f"""{{"id": {self.id}, "name": "{self.name}"}}"""
     }
 }
 ```
@@ -160,7 +160,7 @@ implement Serializable for User {
 - `<T extends Serializable & Clone>` → `<T: Serializable + Clone>`。
 - **負向約束**：`<T: Send + !Sync>` —— TS 無對應功能。
 - **高階型別（Higher-kinded）**：`<F<_>: Functor>` —— TS 只能透過條件型別勉強模擬；Verum 則直接提供原生支援。
-- `keyof`、`typeof`、映射型別 → 透過 meta 函式於編譯期使用 `@type_fields`、`@type_name` 等。
+- `keyof`、`typeof`、映射型別 → 在 `meta fn` 中透過 `core.meta.contexts.TypeInfo`（`TypeInfo.fields_of<T>()`、`TypeInfo.name_of<T>()` 等）進行編譯期反射。（運算式位置的 `@type_fields` 與 `@type_name` 簡寫目前尚未實作，於編譯時期會被拒絕。）
 
 ---
 
@@ -171,7 +171,7 @@ implement Serializable for User {
 - `async function` → `async fn`。
 - `await` → `.await`（後綴形式）。
 - `Promise<T>` → `Future<Output = T>`。
-- `Promise.all([p1, p2])` → `join_all(&[p1, p2]).await` 或 `join(p1, p2).await`（傳回元組）。
+- `Promise.all([p1, p2])` → `join_all([p1, p2]).await` 或 `join(p1, p2).await`（傳回元組）。
 - `Promise.race([p1, p2])` → `race(p1, p2).await`。
 
 **全新特性**：透過 `nursery { ... }` 實現結構化並行 —— 再也不會出現「unhandled rejection」警告，因為 nursery 作用域保證每個子任務都會被 await 或取消。
@@ -191,13 +191,13 @@ export const bar = 42;
 Verum：
 
 ```verum
-mount .self.util.{foo, bar};
+mount self.util.{foo, bar};
 
 public type Foo is { ... };
 public const BAR: Int = 42;
 ```
 
-沒有預設匯出（default exports）—— 僅支援具名匯出。`.self` 代表目前的 cog；`.super` 代表父模組；`.crate` 代表 cog 根目錄。
+沒有預設匯出（default exports）—— 僅支援具名匯出。`self` 代表目前的模組；`super` 代表父模組；`cog` 代表目前的 cog 根模組。
 
 ---
 
@@ -217,8 +217,8 @@ try {
 
 ```verum
 // Verum：Result + `?`
-fn load(input: &Text) -> Result<Output, Error> {
-    let x = parse_json(input)?;
+fn load(input: &Text) -> Result<Output, JsonError> {
+    let x = json.parse(input)?;
     process(x)
 }
 
@@ -241,12 +241,12 @@ fn load_or_default(input: &Text) -> Output {
 | `tsc` / `tsc --noEmit` | `verum build` / `verum check` |
 | `jest` / `vitest` | `verum test`（libtest 風格的旗標集） |
 | `fast-check` | `@property`（內建 —— 精化型別會直接引導產生器） |
-| `jest --coverage` | `verum test --coverage`（LLVM 原始碼層級涵蓋率） |
+| `jest --coverage` | `verum test --coverage`（插入函式計數器儀表化；磁碟匯出尚未實作） |
 | `jest-junit` | `verum test --format junit`（內建） |
 | `eslint` | `verum lint` |
 | `prettier` | `verum fmt` |
-| `tsconfig.json` | `verum.toml` |
-| `package.json` | `verum.toml`（同一個檔案） |
+| `tsconfig.json` | `Verum.toml`（亦接受 `verum.toml`） |
+| `package.json` | `Verum.toml`（同一個檔案） |
 
 ---
 
@@ -293,7 +293,7 @@ fn add_table(a: Int, b: Int, expected: Int) {
 - **`describe` 區塊** → 拆分為獨立的 `tests/*.vr` 檔案。
 - **`expect(...).toBe(...)`** → `assert_eq(left, right)`。
 - **`expect(...).toBeCloseTo(x, digits)`** → `assert_approx_eq(a, b, tol)`。
-- **`expect(fn).toThrow()`** → `catch_unwind(\|\| fn())` 並斷言傳回的 `Result` 為 `Err`。（`assert_panics` 看起來雖更接近，但目前無法正常運作 —— 請參閱測試指南。）
+- **`expect(fn).toThrow()`** → `catch_unwind(|| f())` 並斷言傳回的 `Result` 為 `Result.Err`。（`assert_panics` 看起來雖更接近，但目前無法正常運作 —— 請參閱測試指南。）
 - **`test.each(...)`** → `@test_case(...)`（每列資料一個屬性）。
 - **`fc.assert(fc.property(...))`** → 套用於具型別函式的 `@property`。
 - **`it.skip` / `xit`** → `@ignore(reason = "…")`。
@@ -310,7 +310,7 @@ CI 輸出：`verum test --format junit > results.xml` 可直接取代 `jest-juni
 
 1. **「為什麼非要編譯不可？」** —— Verum 編譯為原生二進位檔，以提供可預測的效能並實現強大的靜態保證。
 2. **「`any` 在哪裡？」** —— `unknown` 是頂層型別；使用前必須透過 `match` 或 `is` 進行型別限縮。語言刻意不提供 `any` —— 它會瓦解整個型別系統。
-3. **「結構化型別（structural typing）在哪裡？」** —— Verum 為了安全性採用名義型別（nominal typing）。兩個結構完全相同的記錄仍然是不同的型別。請使用 `@derive(From, Into)` 進行明確轉換。
+3. **「結構化型別（structural typing）在哪裡？」** —— Verum 為了安全性採用名義型別（nominal typing）。兩個結構完全相同的記錄仍然是不同的型別。請明確撰寫 `implement From<A> for B { fn from(value: A) -> B { ... } }` 區塊來進行轉換（這也會透過標準的覆蓋實作一併提供 `Into<B>`）。
 4. **「字串上的方法鏈結（method chaining）要怎麼寫？」** —— `s.trim().to_uppercase().replace(&"A", &"B")`。形式相同；部分方法在 TS 接收一般字串的位置，在 Verum 則接收 `&Text`。
 5. **「為什麼是 `List<T>` 而不是 `T[]`？」** —— `[T; N]` 是固定大小的陣列；`List<T>` 才是動態清單。這兩者之間的區分（「陣列 vs. 元組」）比 TS 更加鮮明。
 

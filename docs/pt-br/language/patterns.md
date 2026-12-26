@@ -4,7 +4,7 @@ title: Padrões
 description: "Documentação do Verum: Padrões."
 locale: "pt-br"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/pt-br/docs/language/patterns"
 ---
 
@@ -241,7 +241,7 @@ match value {
 }
 ```
 
-`x is T` é um padrão que corresponde a valores do tipo em tempo de compilação `T`
+`x is T` é um padrão que corresponde a valores cujo tipo em tempo de execução é `T`
 e estreita a vinculação. Também existe como expressão para predicados
 booleanos:
 
@@ -278,11 +278,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -351,11 +351,11 @@ Adicione um braço sem guarda (`0 => zero()` ou `_ => other()`) para fechar o
 
 ### Verificação de guardas com SMT {#guard-verification-with-smt}
 
-Opte pela verificação SMT de guardas booleanas/aritméticas com
-`@verify(exhaustiveness)`:
+Opte pela verificação formal via SMT de guardas booleanas e aritméticas com
+`@verify(formal)` quando a verificação de guardas por SMT estiver habilitada:
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -415,14 +415,12 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### Controles de configuração {#configuration-knobs}
 
-O verificador de exaustividade expõe quatro superfícies de configuração; todo
-campo documentado em cada uma é honrado pelo consumidor (sem defesas
-inertes). O contrato voltado ao usuário é «defina o campo, observe
-a diferença». O `ExhaustivenessConfig` principal e a
-variante de padrões dependentes compartilham a mesma semântica de emissão —
-alternar `warn_all_guarded` ou `max_witnesses` produz
-efeitos observáveis idênticos independentemente de por qual verificador o
-orquestrador roteie.
+O verificador de exaustividade expõe quatro superfícies de configuração, em
+que cada campo controla diretamente o comportamento da análise. O
+`ExhaustivenessConfig` principal e a variante de padrões dependentes
+compartilham a mesma semântica de emissão — alternar `warn_all_guarded` ou
+`max_witnesses` produz o mesmo comportamento observável em qualquer um dos
+verificadores.
 
 #### `ExhaustivenessConfig` (caminho principal) {#exhaustivenessconfig-main-path}
 
@@ -453,7 +451,7 @@ orquestrador roteie.
 | `check_redundancy`        | `true`  | Alterna o passo de redundância sobre a matriz.      |
 | `warn_all_guarded`        | `true`  | Emite o diagnóstico W0603 `AllGuarded` quando todo padrão possui uma guarda. Exposto via `warn_all_guarded_enabled()`. |
 | `use_smt_for_guards`      | `false` | Exposto via `use_smt_for_guards_enabled()`. Orquestradores a jusante que envolvem o verificador com um `SmtGuardVerifier` (de `verum_smt`) consultam isso para decidir se alimentam padrões guardados pelo SMT antes de declarar o `match` exaustivo. |
-| `track_index_refinements` | `true`  | Fase 4 (calcular refinamentos de índice por padrão). |
+| `track_index_refinements` | `true`  | Rastreia refinamentos de índice por padrão para escrutinados dependentes e indexados. |
 
 #### `SmtGuardConfig` (interface `verum_types`, implementação `verum_smt`) {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

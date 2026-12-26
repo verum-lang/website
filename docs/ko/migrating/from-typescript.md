@@ -4,7 +4,7 @@ title: TypeScript에서 전환하기
 description: 웹 개발자를 위한 TypeScript 개념의 Verum 개괄적 대응 가이드.
 locale: "ko"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "6d9967f93a8ba0c4"
+canonicalSha256: "99c936b764263b0f"
 slug: "/ko/docs/migrating/from-typescript"
 ---
 
@@ -20,7 +20,7 @@ Verum은 정적 타입을 추구한다는 점에서 TypeScript와 맞닿아 있�
 | `type Foo = { x: number }` | `type Foo is { x: Int };` (동일한 문법 형태) |
 | `type Status = "ok" \| "error"` | `type Status is Ok \| Error;` — 진정한 합 타입 |
 | `class Foo { constructor(x) {} greet() {} }` | `type Foo is { x: Int }; implement Foo { fn new(x: Int) -> Foo; fn greet(&self); }` |
-| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); }` |
+| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); };` |
 | `class Impl implements Greeter` | `implement Greeter for Impl` |
 | `array.map(f)`, `array.filter(p)` | `xs.iter().map(f).collect()`, `xs.iter().filter(p).collect()` |
 | `async function / await` | `async fn` / `.await` (동일) |
@@ -36,15 +36,15 @@ Verum은 정적 타입을 추구한다는 점에서 TypeScript와 맞닿아 있�
 | `any` | `unknown` — 최상위 타입, 반드시 좁히기(narrowing) 필요 |
 | `unknown` | `unknown` (동일한 의도) |
 | `never` | `!` — never 타입 |
-| `keyof T`, `T[K]` | `@type_fields(T)`를 통한 타입 수준 리플렉션 |
+| `keyof T`, `T[K]` | `meta fn` 내의 `core.meta.contexts.TypeInfo`를 통한 컴파일 타임 리플렉션 |
 | `as const` | 바인딩 위치에서 `const NAME: T = ...;` |
 | `readonly` | `&T` — 참조는 기본적으로 불변; 가변 참조는 `&mut T` 사용 |
 | `throw new Error("msg")` | `throw Error.new("msg")` (`throws`로 선언된 함수 내부) |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo` (또는 `mount bar.{foo, baz}`) |
 | `export default` | `public fn / type / const` |
-| `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
-| `JSON.stringify(v)` | `json::to_string(&v)` |
+| `JSON.parse(s)` | `json.parse(&s) -> Result<JsonValue, JsonError>` (또는 소유권을 가진 `Text`와 함께 `parse_json(s) -> Result<Data, DataError>`) |
+| `JSON.stringify(v)` | `json.stringify(&v)` (또는 `json.stringify_pretty(&v)` / `data.to_json()`) |
 | 템플릿 리터럴 `` `hi ${x}` `` | `f"hi {x}"` (포맷 리터럴) |
 
 ---
@@ -140,11 +140,11 @@ implement Counter {
 ```verum
 type Serializable is protocol {
     fn serialize(&self) -> Text;
-}
+};
 
 implement Serializable for User {
     fn serialize(&self) -> Text {
-        f"""{"id": {self.id}, "name": "{self.name}"}"""
+        f"""{{"id": {self.id}, "name": "{self.name}"}}"""
     }
 }
 ```
@@ -160,7 +160,7 @@ implement Serializable for User {
 - `<T extends Serializable & Clone>` → `<T: Serializable + Clone>`.
 - **부정 바운드(Negative bounds)**: `<T: Send + !Sync>` — TS에는 이에 해당하는 기능이 없습니다.
 - **고차 타입(Higher-kinded)**: `<F<_>: Functor>` — TS에서는 조건부 타입으로 어느 정도 흉내만 낼 수 있지만, Verum은 직접 지원합니다.
-- `keyof`, `typeof`, 매핑된 타입(mapped types) → 컴파일 타임에 메타 함수를 통해 `@type_fields`, `@type_name` 등을 사용합니다.
+- `keyof`, `typeof`, 매핑된 타입(mapped types) → `meta fn` 내부에서 `core.meta.contexts.TypeInfo`(`TypeInfo.fields_of<T>()`, `TypeInfo.name_of<T>()` 등)를 통한 컴파일 타임 리플렉션을 사용합니다. (표현식 위치의 `@type_fields` 및 `@type_name` 축약 표기는 현재 구현되어 있지 않으며 컴파일 타임에 거부됩니다.)
 
 ---
 
@@ -171,7 +171,7 @@ implement Serializable for User {
 - `async function` → `async fn`.
 - `await` → `.await` (후위 표기).
 - `Promise<T>` → `Future<Output = T>`.
-- `Promise.all([p1, p2])` → `join_all(&[p1, p2]).await` 또는 `join(p1, p2).await` (튜플 반환).
+- `Promise.all([p1, p2])` → `join_all([p1, p2]).await` 또는 `join(p1, p2).await` (튜플 반환).
 - `Promise.race([p1, p2])` → `race(p1, p2).await`.
 
 **새로운 점**: `nursery { ... }`를 통한 구조화된 동시성 — `nursery` 스코프가 모든 자식 태스크가 대기되거나 취소됨을 보장하므로 "처리되지 않은 거부(unhandled rejection)" 경고가 발생하지 않습니다.
@@ -191,13 +191,13 @@ export const bar = 42;
 Verum:
 
 ```verum
-mount .self.util.{foo, bar};
+mount self.util.{foo, bar};
 
 public type Foo is { ... };
 public const BAR: Int = 42;
 ```
 
-기본 내보내기(default export)는 없으며 이름 있는 내보내기(named export)만 지원합니다. 현재 cog는 `.self`, 부모 모듈은 `.super`, cog 루트는 `.crate`로 가리킵니다.
+기본 내보내기(default export)는 없으며 이름 있는 내보내기(named export)만 지원합니다. 현재 모듈은 `self`, 부모 모듈은 `super`, 현재 cog 루트는 `cog`로 가리킵니다.
 
 ---
 
@@ -217,8 +217,8 @@ try {
 
 ```verum
 // Verum: Result + `?`
-fn load(input: &Text) -> Result<Output, Error> {
-    let x = parse_json(input)?;
+fn load(input: &Text) -> Result<Output, JsonError> {
+    let x = json.parse(input)?;
     process(x)
 }
 
@@ -241,12 +241,12 @@ fn load_or_default(input: &Text) -> Output {
 | `tsc` / `tsc --noEmit` | `verum build` / `verum check` |
 | `jest` / `vitest` | `verum test` (libtest 스타일 플래그 집합) |
 | `fast-check` | `@property` (내장 — 정제 타입이 생성기에 정보를 제공) |
-| `jest --coverage` | `verum test --coverage` (LLVM 소스 기반 커버리지) |
+| `jest --coverage` | `verum test --coverage` (함수 카운터를 계측함; 디스크 내보내기는 아직 구현되지 않음) |
 | `jest-junit` | `verum test --format junit` (내장) |
 | `eslint` | `verum lint` |
 | `prettier` | `verum fmt` |
-| `tsconfig.json` | `verum.toml` |
-| `package.json` | `verum.toml` (동일 파일) |
+| `tsconfig.json` | `Verum.toml` (`verum.toml`도 허용) |
+| `package.json` | `Verum.toml` (동일 파일) |
 
 ---
 
@@ -293,7 +293,7 @@ fn add_table(a: Int, b: Int, expected: Int) {
 - **`describe` 블록** → 별도의 `tests/*.vr` 파일로 분리합니다.
 - **`expect(...).toBe(...)`** → `assert_eq(left, right)`.
 - **`expect(...).toBeCloseTo(x, digits)`** → `assert_approx_eq(a, b, tol)`.
-- **`expect(fn).toThrow()`** → `catch_unwind(\|\| fn())` 호출 후 `Result`가 `Err`인지 단언합니다. (`assert_panics`가 더 비슷해 보이지만 현재는 동작하지 않습니다 — 테스팅 가이드를 참고하십시오.)
+- **`expect(fn).toThrow()`** → `catch_unwind(|| f())` 호출 후 `Result`가 `Result.Err`인지 단언합니다. (`assert_panics`가 더 비슷해 보이지만 현재는 동작하지 않습니다 — 테스팅 가이드를 참고하십시오.)
 - **`test.each(...)`** → `@test_case(...)` (행마다 어트리뷰트 하나씩 지정).
 - **`fc.assert(fc.property(...))`** → 타입이 지정된 함수에 `@property` 적용.
 - **`it.skip` / `xit`** → `@ignore(reason = "…")`.
@@ -310,7 +310,7 @@ CI 출력: `verum test --format junit > results.xml`은 `jest-junit`을 그대�
 
 1. **"왜 굳이 컴파일해야 하나요?"** — Verum은 예측 가능한 성능을 확보하고 강력한 정적 보장을 제공하기 위해 네이티브 바이너리로 컴파일합니다.
 2. **"`any`는 어디 있나요?"** — `unknown`이 최상위 타입이며, 값을 사용하기 전에 반드시 `match` 또는 `is`로 타입을 좁혀야 합니다. `any`가 없는 것은 의도적인 설계입니다 — 있다면 타입 시스템 전체가 무너집니다.
-3. **"구조적 타이핑(structural typing)은 어디 있나요?"** — Verum은 안전성을 위해 명목적 타이핑(nominal typing)을 사용합니다. 구조가 같더라도 두 레코드는 서로 다른 타입입니다. 명시적으로 변환하려면 `@derive(From, Into)`를 사용하십시오.
+3. **"구조적 타이핑(structural typing)은 어디 있나요?"** — Verum은 안전성을 위해 명목적 타이핑(nominal typing)을 사용합니다. 구조가 같더라도 두 레코드는 서로 다른 타입입니다. 명시적으로 변환하려면 `implement From<A> for B { fn from(value: A) -> B { ... } }` 블록을 직접 작성하십시오(이는 표준 블랭킷 구현을 통해 `Into<B>`도 함께 제공합니다).
 4. **"문자열 메서드 체이닝은 어디 있나요?"** — `s.trim().to_uppercase().replace(&"A", &"B")`. 형태는 같으며, TS가 일반 문자열을 받는 자리에서 일부 메서드가 `&Text`를 받는다는 점만 다릅니다.
 5. **"왜 `T[]`가 아니라 `List<T>`인가요?"** — `[T; N]`은 고정 크기 배열이고, `List<T>`는 동적 배열입니다. 이 둘("배열 대 튜플")의 구분이 TS보다 훨씬 엄격합니다.
 

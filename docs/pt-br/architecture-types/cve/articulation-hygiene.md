@@ -5,7 +5,7 @@ description: "A disciplina que protege o arcabouço CVE contra armadilhas antifi
 slug: "/pt-br/docs/architecture-types/cve/articulation-hygiene"
 locale: "pt-br"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE — higiene de articulação (L6) {#cve-articulation-hygiene-l6}
@@ -337,7 +337,7 @@ $$
 $$
 
 O tipo `FixpointClass` do lado Verum
-(`core/architecture/types.vr::FixpointClass`, espelhado por
+(`core.architecture.types.FixpointClass`, espelhado por
 `verum_kernel::arch::FixpointClass`) habita diretamente esse
 classificador universal: ele é o tipo registro
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$,
@@ -381,7 +381,8 @@ triplas canônicas $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$:
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | conforme citado |
 
 Uma testemunha é construída ergonomicamente chamando
-`fixpoint_class_banach()` (correspondendo a `FixpointClass::banach()`
+`fixpoint_class_banach()` (correspondendo a
+`verum_kernel::arch::FixpointClass::banach()`
 no lado do núcleo), enquanto expõe a categoria e a classe de
 endomorfismos como campos consultáveis de primeira classe em vez
 de ocultá-los dentro de uma etiqueta plana.
@@ -403,7 +404,7 @@ enum componente é testado por pino por
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 **`SelfReferenceWitness`**
-(`core/architecture/types.vr::SelfReferenceWitness`) empacota o
+(`core.architecture.types.SelfReferenceWitness`) empacota o
 par operador + ponto fixo mais a classe de ponto fixo citada:
 
 ```verum
@@ -416,7 +417,7 @@ public type SelfReferenceWitness is {
 
 A testemunha reside em `ShapeDeclarations.self_reference:
 Maybe<SelfReferenceWitness>`
-(`core/architecture/types.vr::ShapeDeclarations`) ao lado de
+(`core.architecture.types.ShapeDeclarations`) ao lado de
 `purpose`, `substrate`, `anchoring` e `e_sense`. O predicado
 `check_self_reference_without_operator` de `AP-040` em
 `crates/verum_kernel/src/arch_anti_pattern.rs` impõe que qualquer

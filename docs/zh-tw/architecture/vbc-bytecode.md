@@ -4,7 +4,7 @@ title: VBC 位元組碼
 description: "Verum 文件：VBC 位元組碼。"
 locale: "zh-tw"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "de2d03953c8d203d"
+canonicalSha256: "498264f38f3256c3"
 slug: "/zh-tw/docs/architecture/vbc-bytecode"
 ---
 
@@ -188,9 +188,9 @@ metadata:            module-level attributes
 
 ### 封存相容性與欄位可見性 {#archive-compatibility-and-field-visibility}
 
-目前的 VBC 二進位模組格式為 **`2.148`**
+目前的 VBC 二進位模組格式為 **`2.155`**
 （`crates/verum_vbc/src/format.rs` 中的 `VERSION_MAJOR = 2`、
-`VERSION_MINOR = 148`）。外層 `.vbca` 封存容器則攜帶自己的版本
+`VERSION_MINOR = 155`）。外層 `.vbca` 封存容器則攜帶自己的版本
 **`1.2`**（`crates/verum_vbc/src/archive.rs` 中的
 `ARCHIVE_VERSION_MAJOR = 1`、`ARCHIVE_VERSION_MINOR = 2`），
 其中加入了具可逆位元組預測差值行程編碼（delta runs）的壓縮共用
@@ -232,7 +232,7 @@ metadata:            module-level attributes
 原始碼中繼資料會區分可呼叫要求 `F: fn(A) -> B` 與精確型別等式
 `where F = fn(A) -> B`。可呼叫要求檢查的是引數是否滿足宣告的
 呼叫契約；它不會將該引數的身分替換為該簽章。VBC 會在保留的函式、
-型別與實作宣告中維持此項區分（於 VBC 2.64 引入並延續至 2.148）。
+型別與實作宣告中維持此項區分（於 VBC 2.64 引入並延續至 2.155）。
 無法確立此區分的較舊承載格式會遭到拒絕；無關且無歧義的宣告則不
 需要該較新的原始碼表示。
 

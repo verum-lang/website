@@ -4,7 +4,7 @@ title: "Dil Bilgisi (EBNF)"
 description: "Verum'un tam sözcüksel ve sözdizimsel dil bilgisi — yetkili belirtim."
 locale: "tr"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "6feed61f0e788e74"
+canonicalSha256: "fd7dd244a03e82ab"
 slug: "/tr/docs/reference/grammar-ebnf"
 ---
 
@@ -234,7 +234,7 @@ tagged_interpolated  = format_tag , '#' , tagged_interpolated_content ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 
-Biçim etiketi, kategoriye göre **derleme zamanı içerik doğrulamasını** etkinleştirir:
+Biçim etiketi, kategoriye göre özel bir adsal (nominal) anlamsal tür atar:
 
 | Kategori | Etiketler |
 |---|---|
@@ -250,10 +250,13 @@ Biçim etiketi, kategoriye göre **derleme zamanı içerik doğrulamasını** et
 | Bilimsel | `chem`, `music`, `geo` |
 | Özel | herhangi bir `identifier` |
 
-`json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` — ayrıştırıcı etiketin
-doğrulayıcısına yönlendirir ve derleme zamanında ilgili anlamsal türü
-(`JsonValue`, `SqlQuery`, `Regex`, `Url`, …) oluşturur. Geçersiz içerik bir
-çalışma zamanı istisnası değil, **derleme hatasıdır**.
+Tür denetimi sırasında `json#"…"`, `sql#"""…"""`, `rx#"…"` ve `url#"…"`
+gibi etiketler `Text` yerine karşılık gelen anlamsal türlerini (`JsonValue`,
+`SqlQuery`, `Regex`, `Url`, …) alır. `LiteralRegistry` üzerinden derleme zamanı
+içerik doğrulaması `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
+içinde çalışırken, varsayılan CLI `verum check` / `verum run` hattı şu anda
+değişmez içeriğini doğrulamadan adsal türü atar; bkz.
+[Etiketli Değişmezler](/tr/docs/language/tagged-literals).
 
 #### 1.4.5 Bileşik ve bağlama uyarlanan değişmezler {#1-4-5-composite-context-adaptive-literals}
 
@@ -401,10 +404,7 @@ Bkz. [SMT yönlendirmesi](/tr/docs/verification/smt-routing).
 bir geri dönüş sırası zincirler: `@verify([proof, static, runtime])` önce
 `proof` çalıştırır; başarısız olursa `static`, ardından `runtime` stratejisine
 döner. Zincirler en güvenilirden en az güvenilire doğru yazılır; çekirdek
-`@verify([runtime, proof])` gibi monotonluğu bozan zincirleri reddeder. `assume`,
-merdiven dışı kaçış kapısıdır — bir zincirde kullanılması zincirin geri kalanı
-için doğrulamayı devre dışı bırakır ve `verum audit --assumptions` üzerinden
-denetimle izlenir.
+`@verify([runtime, proof])` gibi monotonluğu bozan zincirleri reddeder.
 
 #### Öznitelik sınıflandırması {#attribute-classification}
 
@@ -679,7 +679,7 @@ copattern_arm       = '.' , identifier , '=>' , expression ;
 |---|---|
 | `pure` | Derleyici tarafından doğrulanmış saf hesaplama özelliği (G/Ç veya dış mutasyon yok) |
 | `meta`, `meta(N)` | Derleme zamanı yürütmesi; `N` düzeyinde aşamalı |
-| `async` | `Future<T>` döndürür |
+| `async` | Gövdesinde `.await` kullanımına izin veren eşzamansız işlev bağlamı (çağrılar hevesle yürütülür ve bildirilen sonuç türünü döndürür; ertelenmiş yürütme için `spawn` veya açık `Future<Output = T>` değerleri kullanın) |
 | `cofix` | Eş-tümevarımsal sabit nokta; gövde `copattern_body` olmalıdır |
 | `unsafe` | Manuel güvenlik kanıtları gerektiren güvenli olmayan işlemlere izin verir |
 
@@ -843,10 +843,13 @@ yazar ve onun çözümlenmesine izin verir:
 ```verum
 fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] { [x; n] }
 
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T>(v: List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v;
+    out.push(x);
+    out
+}
 ```
 
 Her iki biçim de aynı `Ty::Pi` düğümüne çözümlenir. `type X is Pi (n: Int) . T;`
@@ -868,18 +871,17 @@ universe_level_expr = integer_lit | identifier
 
 Bkz. [language/universes.md](../language/universes.md).
 
-#### Tensör türleri (şekil-türlü diziler) {#tensor-types-shape-typed-arrays}
+#### Tensör değişmezleri ve standart kütüphane tensörleri {#tensor-literals-and-standard-library-tensors}
 
-Tür konumunda tensörler kurallı genel tür sözdizimi `Tensor<Element, [Shape]>`
-biçimini kullanır; burada her şekil boyutu bir tamsayı değişmezi, bağlı bir
-boyut tanımlayıcısı veya bir meta-aritmetik ifadedir. Tensör *değerleri*,
-`tensor<shape> Element { ... }` değişmez ifadesiyle oluşturulabilir
-(`tensor_literal_expr`, §2.11):
+Sabit şekilli CPU tensör değişmezleri `tensor<shape> Element { ... }`
+ifade üretimini (`tensor_literal_expr`, §2.11) kullanır; burada somut boyutlar
+çıkarılır ve `let` bağlamaları ile eleman bazlı işlemler boyunca şekil
+denetiminden geçirilir. Standart kütüphanedeki dinamik şekilli tensörler
+`core.math.tensor.Tensor<T>` (bir `DynTensor<T>` takma adı) kullanır:
 
 ```verum
-let weights: Tensor<Float, [N, M]> = ...;
-let image: Tensor<Float32, [3, 224, 224]> = ...;
-let vec3: Tensor<Float, [3]> = tensor<3> Float { 1.0, 2.0, 3.0 };
+let vec3 = tensor<3> Float { 1.0, 2.0, 3.0 };
+let matrix = tensor<2, 3> Float32 { { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
 ```
 
 Bkz. [language/tensor-types.md](../language/tensor-types.md).

@@ -3,7 +3,7 @@ title: Kode diagnostik
 description: Kode diagnostik yang paling sering Anda temui, artinya, dan penyebab umumnya.
 locale: "id"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "824d8c73cf220b0c"
+canonicalSha256: "839e4065b619d9e3"
 slug: "/id/docs/reference/diagnostics"
 ---
 
@@ -58,7 +58,7 @@ galat **memori**, bukan galat penguraian.
 | `E01xx` | Memori | 3 | `E0101` use-after-free terdeteksi |
 | `E02xx` | Tipe | 5 | `E0203` tipe galat operan `?` tidak dapat dikonversi |
 | `E03xx` | Tipe / Konteks / Verifikasi | 19 | `E0307` batasan protokol lanjutan tidak terpenuhi |
-| `E04xx` | Modul / Nama / Penguraian / Tipe | 9 | `E0401` bootstrap stdlib tidak dapat menyelesaikan permukaan modul |
+| `E04xx` | Modul / Nama / Penguraian / Tipe | 15 | `E0401` bootstrap stdlib tidak dapat menyelesaikan permukaan modul |
 | `E05xx` | Lint / Verifikasi | 2 | `E0500` lint ditolak (umum) |
 | `E06xx` | Tipe | 2 | `E0601` pola tidak menyeluruh |
 | `E07xx` | Konteks / Internal | 3 | `E0700` pembuatan kode VBC menerima bentuk masukan yang salah |
@@ -94,11 +94,11 @@ kode — kata kunci Rust (`E0E0`), nama tipe Rust (`E0E1`), pemanggilan makro
 `name!(...)` (`E0E2`). Ketiganya adalah satu-satunya kode di seluruh registri yang
 deskripsinya menyebut Rust sama sekali.
 
-Registri berisi 361 kode secara keseluruhan — 202
-tiga digit, 111 empat digit, 48 heksadesimal. Bagian di bawah ini membahas
-keluarga tiga digit, yang merupakan kode yang ditemui program biasa; untuk kode apa pun
-dalam salah satu dari tiga skema, `verum explain <code>` mencetak entrinya, dan untuk
-`E0E2` ia mencetak seluruh tabel pemetaan Rust-ke-Verum.
+Registri mencakup tiga skema kode galat — tiga digit, empat digit, dan
+kode penguraian heksadesimal — bersama kode peringatan (`W…`). Bagian di bawah ini
+membahas keluarga tiga digit, yang merupakan kode yang ditemui program biasa; untuk
+kode apa pun dalam salah satu dari tiga skema, `verum explain <code>` mencetak entrinya,
+dan untuk `E0E2` ia mencetak tabel pemetaan Rust-ke-Verum lengkap.
 
 ## Penguraian — `E0xx` {#parse-e0xx}
 
@@ -139,10 +139,9 @@ match s { ... }
 | `E105` | nama ambigu — dapat merujuk pada beberapa protokol, atau diimpor dari lebih dari satu modul | ya |
 | `E106` | penampung tipe belum terselesaikan | ya |
 
-`E104` tidak memiliki titik pemancaran — deklarasi ulang dilaporkan oleh kode tipe.
-`E106` sebelumnya tidak ada dalam tabel ini dan memang dipancarkan: ini adalah kode yang Anda dapatkan
-ketika suatu tipe *direferensikan tetapi tidak pernah didefinisikan*, berbeda dari `E101`
-(tipe tidak terdefinisi pada titik penggunaan).
+`E104` tidak memiliki titik pemancaran — deklarasi ulang dilaporkan di bawah kode tipe.
+`E106` dipancarkan ketika suatu tipe *direferensikan tetapi tidak pernah didefinisikan*,
+berbeda dari `E101` (nama tipe yang tidak terdefinisi pada titik penggunaan).
 
 `E102` juga mencakup pemanggilan fungsi dengan terlalu sedikit argumen — pesannya
 menyebutkan aritasnya:
@@ -273,20 +272,18 @@ set{ pair.1
      let pair = email.split_once(&"@").unwrap() }  // then bind
 ```
 
-:::caution{title="Pola varian belum tertangkap"}
-`let Maybe.Some(x) = v;` tanpa `else` masih diterima, dan mengikat
+:::caution{title="Pola varian dalam pengikatan let biasa"}
+`let Maybe.Some(x) = v;` tanpa `else` saat ini diterima dan mengikat
 muatan yang belum diperiksa — membaca field dari `x` lalu mendereferensikan null.
-Menentukan refutabilitas untuk sebuah varian memerlukan tipe yang terselesaikan, dan
-pemeriksaan yang memunculkan E429 bekerja pada sintaks pola: newtype varian tunggal
-yang didestrukturisasi berdasarkan nama (`let UserId(n) = id;`) selalu cocok dan
-harus tetap sah. Hingga separuh bagian tersebut selesai, tulis `let … else` kapan pun
-tipe memiliki lebih dari satu varian.
+Menentukan refutabilitas untuk sebuah varian memerlukan tipe yang terselesaikan, sementara
+pemeriksaan yang memunculkan `E429` memeriksa sintaks pola agar destrukturisasi
+newtype varian tunggal (`let UserId(n) = id;`) tetap sah. Selalu tulis
+`let … else` kapan pun tipe yang dicocokkan memiliki lebih dari satu varian.
 :::
 
-Kode dengan tiga arti tidak dapat dicari dengan cara halaman ini
-dimaksudkan untuk digunakan — Anda membaca pesannya, bukan angkanya. Kelebihan beban
-inilah alasan `E200`/`E203` di atas mati: kondisinya digabungkan ke dalam
-`E401`/`E402` dan ruang nama modul dibiarkan tetap ada.
+Karena `E401` dan `E402` membawa kegagalan pencarian modul bersama galat tipe,
+baca pesan diagnostik serta kodenya. `E200` dan `E203` tetap merupakan
+entri registri yang dicadangkan tanpa titik pemancaran.
 
 Untuk `E400`, baca pesan untuk mengidentifikasi informasi tipe mana yang tersedia.
 
@@ -403,36 +400,13 @@ adalah `E400`, bukan `E407`.
 | `E505` | fungsi korekursif tidak produktif |
 | `E506` | argumen meta melanggar penyempurnaannya |
 
-`E501` **adalah** penolakan terhadap program Anda, dan paragraf ini dulu mengatakan
-sebaliknya — bahwa solver kehabisan anggaran. Itu adalah rumusan
-registri, bukan kompiler. Kode tersebut
-memiliki tepat dua titik pemancaran dan tidak satu pun menyebut batas waktu:
-
-```
-grep -rn 'invalid refinement predicate' crates/verum_types/src/lib.rs
-grep -rn 'must be pure but has side effects' crates/verum_types/src/lib.rs
-```
-
-Melakukan grep untuk kode itu sendiri adalah perintah yang jelas sekaligus salah:
-`.code("E501")` dan pesan yang dibawanya berada pada baris yang berbeda, sehingga
-pencarian berorientasi baris menampilkan kode tanpa teks atau teks
-tanpa kode. Kedua pesan di atas adalah apa yang dibangun oleh titik pemancaran.
-
-Jadi bacalah sebagai "predikat itu sendiri bukanlah penyempurnaan yang valid", atau sebagai
-pelanggaran kemurnian dalam fungsi meta. Lihat
+`E501` menolak program ketika predikat penyempurnaan cacat bentuk
+(`invalid refinement predicate`) atau ketika sebuah `meta fn` melakukan efek
+samping (`must be pure but has side effects`). Lihat
 [Tipe penyempurnaan](../language/refinement-types.md).
 
-`E504` dikoreksi pada lintasan yang sama dan untuk alasan yang sama. Registri
-menyebutnya "pascakondisi tidak ditetapkan"; penghasil tunggalnya
-di pemeriksa tipe melaporkan
-
-> `` `.await` can only be used inside an async context (async fn, async
-> block, or async closure) ``
-
-yang merupakan pesan yang sebenarnya akan dilihat pembaca. Yang satu ini tidak terlihat oleh
-gerbang kode galat situs tersebut, karena pesan dirakit sebagai
-`format!("E504: {}", message)` dengan teks dipasok dari tempat lain —
-perlu diketahui jika Anda mengandalkan gerbang tersebut untuk menangkap kelas ini.
+`E504` dipancarkan oleh pemeriksa tipe ketika `.await` muncul di luar
+konteks asinkron (`async fn`, blok `async`, atau closure `async`).
 
 ## Konteks — `E6xx` {#context-e6xx}
 
@@ -456,20 +430,16 @@ perlu diketahui jika Anda mengandalkan gerbang tersebut untuk menangkap kelas in
 `E600` berarti fungsi yang dideklarasikan `using [Database]` dipanggil dari cakupan
 tanpa `provide` untuknya. Lihat [Sistem konteks](../language/context-system.md).
 
-`E601` dan `E602` dicadangkan alih-alih aktif. Keduanya dulu dipancarkan —
-tetapi untuk kondisi yang termasuk kategori lain: `E601` melaporkan
-pelanggaran visibilitas dan `E602` nama ambigu, yang keduanya bukan merupakan
-galat konteks. Keduanya kini melaporkan di bawah kode yang memang sudah mengartikannya,
-[`E202`](#module-e2xx) dan [`E105`](#name-resolution-e1xx), sehingga kontrak
-rentang yang membuka halaman ini — `E1xx` nama, `E6xx` sistem konteks —
-berlaku pula bagi keduanya. Tidak ada yang memancarkan `E601` atau `E602` saat ini.
+`E601` dan `E602` adalah entri registri yang dicadangkan tanpa titik pemancaran aktif.
+Galat visibilitas dilaporkan di bawah [`E202`](#module-e2xx), dan nama ambigu
+dilaporkan di bawah [`E105`](#name-resolution-e1xx).
 
 ## Asinkron — `E7xx`, FFI — `E8xx`, Internal — `E9xx` {#async-e7xx-ffi-e8xx-internal-e9xx}
 
-:::warning{title="Tidak satu pun dari sembilan kode ini memiliki titik pemancaran"}
-setiap kode di bawah ini adalah entri registri yang tidak dihasilkan oleh bagian mana pun
-dari kompiler. Tiga kategori keseluruhan dicadangkan alih-alih
-aktif.
+:::warning{title="Sebagian besar kode dalam rentang ini dicadangkan"}
+Hanya tiga kode dalam tabel ini (`E803`, `E804`, dan `E808`) yang secara aktif
+dipancarkan oleh kompiler. Sembilan lainnya (`E700`–`E702`, `E800`–`E802`, dan
+`E900`–`E902`) adalah entri registri yang dicadangkan tanpa titik pemancaran.
 
 | Kode | Arti | Dikeluarkan? |
 |------|------|--------------|
@@ -486,14 +456,11 @@ aktif.
 | `E901` | asersi kompiler gagal | tidak |
 | `E902` | keadaan kompiler tak terduga | tidak |
 
-Semuanya tercantum karena registri memilikinya dan `verum --explain`
-akan menjawabnya — bukan karena program dapat memicunya. Penyalahgunaan
-asinkron atau kesalahan FFI saat ini muncul sebagai galat tipe `E4xx`
-biasa, dan kegagalan internal sebagai panik dengan backtrace alih-alih
-diagnostik berkode.
-
-`make check-doc-error-codes` menahan angka ini pada empat belas kode yang dikutip namun tidak dipancarkan,
-sehingga daftarnya tidak dapat bertambah secara diam-diam.
+Kode yang dicadangkan tersebut tercantum karena ada di dalam registri diagnostik
+dan `verum explain <code>` mendokumentasikannya. Galat asinkron dan FFI di luar
+`E803`, `E804`, dan `E808` muncul sebagai galat tipe `E4xx` atau `E504`
+(`.await` di luar konteks asinkron), dan kegagalan kompiler internal berhenti
+dengan backtrace alih-alih diagnostik berkode.
 :::
 
 `E9xx`, jika pernah muncul, adalah bug kompiler dan bukan masalah

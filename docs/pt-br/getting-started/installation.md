@@ -4,7 +4,7 @@ title: Instalação
 description: "Verifique a disponibilidade de versões estáveis, instale uma compilação dev para Linux, macOS ou Windows ou compile o Verum a partir do código-fonte."
 locale: "pt-br"
 canonicalId: "getting-started/installation"
-canonicalSha256: "3ea24fad92ff67ed"
+canonicalSha256: "47abd39a50aaace8"
 slug: "/pt-br/docs/getting-started/installation"
 ---
 
@@ -331,14 +331,17 @@ Qualquer um dos caminhos faz o mesmo trabalho de ponta a ponta na primeira vez:
   automaticamente (~30–60 min em uma máquina de 4 núcleos, totalmente silenciosa
   exceto por linhas `warning:` do cargo);
 - todo crate do workspace compila com o conjunto padrão completo de recursos
-  (`verification`, `parallel-compilation`, `incremental`, `profiling`,
-  `distributed-cache`, `redis-cache`, `ipfs`).
+  (`default = ["runtime", "embedded-aot", "embedded-studio"]`, em que
+  `runtime` habilita `parallel-compilation`, `incremental`, `profiling`,
+  `verification`, `distributed-cache`, `redis-cache` e `ipfs`).
 
-Todo recurso visível ao usuário está ATIVADO por padrão — não há nenhum
-`--features verification` para lembrar de habilitar. Desabilite recursos
-individuais apenas se tiver um motivo específico para distribuir um binário
-restrito (por exemplo, `--no-default-features --features parallel-compilation`
-para uma compilação sem verificação).
+Todo recurso visível ao usuário — incluindo o motor SMT empacotado
+(`verum_smt`), o backend de geração de código LLVM AOT embarcado
+(`embedded-aot`) e o Verum Studio embarcado (`embedded-studio`) — está
+ATIVADO por padrão. Omitir `embedded-aot` ou `embedded-studio` compila uma
+CLI sem compilação AOT integrada ou sem o Studio, exigindo os binários
+companheiros `verum-aot` / `verum-studio` caso você ainda precise desses
+recursos.
 
 Espere **10–25 minutos** para o próprio workspace Rust, além da compilação
 única do LLVM. Compilações posteriores reutilizam dependências inalteradas.
@@ -358,23 +361,31 @@ resumo dos componentes.
 
 ### Compilações com recursos Cargo personalizados {#custom-cargo-feature-builds}
 
-A compilação padrão habilita todo recurso opcional da CLI
-(`parallel-compilation`, `incremental`, `profiling`, `verification`,
-`distributed-cache`, `redis-cache`, `ipfs`). Tanto o backend de geração de
-código LLVM quanto o motor de verificação formal (`verum_smt`) são dependências
-incondicionais de `verum_cli`. Para omitir recursos opcionais de cache ou IPFS
-em uma compilação mínima a partir do código-fonte, passe `--no-default-features`
-e habilite apenas os recursos de que precisa:
+`verum_cli` define `default = ["runtime", "embedded-aot", "embedded-studio"]`,
+em que `runtime` habilita `parallel-compilation`, `incremental`, `profiling`,
+`verification`, `distributed-cache`, `redis-cache` e `ipfs`. O motor de
+verificação formal (`verum_smt`) é uma dependência incondicional de
+`verum_cli`, enquanto a geração de código LLVM AOT (`verum_codegen`,
+`verum_llvm`, `verum_llvm_sys`, `verum_compiler/aot`) é opcional atrás de
+`embedded-aot` e o Verum Studio (`verum_workbench`) é opcional atrás de
+`embedded-studio`. Omitir `embedded-aot` ou `embedded-studio` compila uma CLI
+sem compilação AOT integrada ou sem o Studio (exigindo os binários irmãos
+`verum-aot` / `verum-studio` caso você utilize esses fluxos de trabalho).
+
+Para omitir recursos opcionais de cache distribuído, Redis e IPFS mantendo a
+geração de código AOT integrada e o Studio, passe `--no-default-features` e
+habilite exatamente os recursos desejados:
 
 ```bash
 cargo build --release -p verum_cli \
     --no-default-features \
-    --features parallel-compilation,incremental,profiling
+    --features embedded-aot,embedded-studio,parallel-compilation,incremental,profiling
 ```
 
-Para pular a compilação do LLVM em árvore ao compilar do código-fonte, aponte
-para uma instalação pré-compilada do LLVM 23.1.8 via `VERUM_LLVM_DIR` ou instale
-um arquivo `dev` pré-compilado.
+Remova `embedded-aot` se você quiser intencionalmente uma CLI de host apenas
+com interpretador e sem LLVM, ou mantenha `embedded-aot` e aponte
+`VERUM_LLVM_DIR` para uma instalação pré-compilada do LLVM 23.1.8 para pular
+a compilação do LLVM em árvore.
 
 ## Escolha um lançamento {#versioned-releases-once-tagged}
 
@@ -486,16 +497,23 @@ solver_timeout_ms = 5000
 # target_cpu = "generic-rv32"
 # target_features = "+m,+c"
 
-[build]
-# ajustes de tempo de compilação
+[profile.release]
+# opt_level = 3
+# verification = "runtime"
 ```
 
-Outras seções reais: `[dev_dependencies]`, `[build_dependencies]`,
+Outras seções ativas incluem `[dev_dependencies]`, `[build_dependencies]`,
 `[features]`, `[profile]`, `[workspace]`, `[lsp]`, `[registry]`,
-`[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`, `[types]`,
+`[linker]` (incluindo `[linker].lto = "thin" | "full"`), `[types]`,
 `[runtime]`, `[codegen]`, `[meta]`, `[protocols]`, `[context]`,
-`[safety]`, `[test]`, `[debug]`. Apenas os campos que você sobrescreve
+`[safety]`, `[test]` e `[debug]`. Apenas os campos que você sobrescreve
 precisam estar presentes; os padrões já são integrados.
+
+O parser do manifesto também aceita `[build]`, `[optimization]`, `[lto]`,
+`[pgo]` e `[cross_compile]` como seções prospectivas, mas elas são
+atualmente inertes na geração de código — use `[profile.*]`,
+`[llvm].target_triple` (ou `--target` na CLI) e `[linker].lto` para controles
+ativos de otimização, destino e LTO.
 
 Fixar uma versão específica da cadeia de ferramentas `verum` dentro de
 `verum.toml` não é suportado — fixe o binário na camada de instalação.
@@ -666,10 +684,11 @@ Aumente o timeout por obrigação no seu manifesto:
 solver_timeout_ms = 10000
 ```
 
-ou em uma única função:
+passe um timeout maior pela CLI em segundos (`verum verify --timeout 180`,
+padrão `120` s), ou anote uma única função com `timeout` (em milissegundos):
 
 ```verum
-@verify(formal, timeout_ms = 10000)
+@verify(formal, timeout = 10000)
 fn hard_to_prove() { ... }
 ```
 

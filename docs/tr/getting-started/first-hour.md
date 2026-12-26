@@ -1,10 +1,10 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: "Verum ile İlk Saatiniz"
 description: "Bir Studio çalışma alanı açın, bir program ve bir betik çalıştırın ve sınırlı bir fonksiyon sözleşmesini doğrulayın."
 locale: "tr"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1186caea19151155"
+canonicalSha256: "9c039ec0d42d5b4d"
 slug: "/tr/docs/getting-started/first-hour"
 ---
 
@@ -51,9 +51,10 @@ fn main() {
 }
 ```
 
-Önce **Check module**, ardından **Run** seçeneğini seçin. Program `49`
-yazdırır. Düzenleyici odaktayken Command/Ctrl + Shift + Enter modülü denetler
-ve Command/Ctrl + Enter programı çalıştırır. Her iki eylem de gönderilen
+Önce **Check source** (**Check** düğmesi), ardından **Run source** (**Run**)
+seçeneğini seçin. Program `49` yazdırır. Düzenleyici odaktayken
+Command/Ctrl + Shift + Enter **Check source** komutunu, Command/Ctrl + Enter
+ise **Run source** komutunu çalıştırır. Her iki eylem de gönderilen
 düzenleyici arabelleğini kullanır; bu nedenle kaydedilmemiş bir düzenlemenin
 kendi sonucu olabilir. Command/Ctrl + S kaynağı diske kaydeder.
 
@@ -80,7 +81,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-`42` yazdırmak için **Run** seçeneğini seçin. Shebang satırı betik
+`42` yazdırmak için **Run source** (**Run**) seçeneğini seçin. Shebang satırı betik
 ayrıştırmasını seçerek `fn main()` olmadan üst düzey deyimlere izin verir.
 Kaydedilmiş aynı betik doğrudan da çalışır:
 
@@ -118,11 +119,15 @@ olmasını gerektirir. Terminalde bu fonksiyonun doğrulanmasını isteyin:
 verum verify increment.vr --function increment --timeout 15
 ```
 
-Rapor **1 proved, 0 failed, 0 timeout, 0 skipped** içermelidir. Bu, seçilen
-fonksiyon ve belirtilen sözleşmesi için doğrulayıcı modeli altında elde edilen
-bir biçimsel doğrulama motoru sonucudur. Tüm uygulamanın, derleyicinin veya tüm
-çalışma zamanı davranışının kanıtı değildir. Zaman aşımı veya atlanmış bir
-yükümlülük başarılı bir kanıt değildir.
+Özet satırı her sonuç kovasını ayrı ayrı raporlar — bu dosya için:
+`Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`
+(burada `1 without obligations` olan `main`'dir). `proved` değerinin `1`
+ve `failed`, `timeout` ve `skipped` değerlerinin tümünün `0` olduğunu
+doğrulayın. Bu, seçilen fonksiyon ve belirtilen sözleşmesi için doğrulayıcı
+modeli altında elde edilen bir biçimsel doğrulama motoru sonucudur. Tüm
+uygulamanın, derleyicinin veya tüm çalışma zamanı davranışının kanıtı
+değildir. Zaman aşımı veya atlanmış bir yükümlülük başarılı bir kanıt
+değildir.
 
 `value + 1` ifadesini `value - 1` ile değiştirin ve aynı doğrulama komutunu
 çalıştırın. Son koşul başarısız olur; rapor bir karşı örnek sunar ve komut

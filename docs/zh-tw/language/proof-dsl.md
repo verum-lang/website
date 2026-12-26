@@ -4,7 +4,7 @@ title: "證明 DSL"
 description: "Verum 中的定理、引理、策略（tactic）與計算式證明。"
 locale: "zh-tw"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9a6fe738ec2768d2"
+canonicalSha256: "9622a75fcf4a809a"
 slug: "/zh-tw/docs/language/proof-dsl"
 ---
 
@@ -181,13 +181,13 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` 並非編譯器已知的元函式"}
+:::warning{title="`@llm_oracle` 並非已註冊的編譯器元函式"}
 
-此名稱未在編譯器任何位置宣告，因此上述呼叫會引發
+在運算式位置中的每個 `@name(...)` 都會在型別推論前，針對單一的 `verum_ast::meta_fn::REGISTRY` 權威註冊表進行檢查。由於 `@llm_oracle` 既非已註冊的編譯器元函式，也非作用域內的 `meta` 宣告，在受檢查的程式碼中呼叫它會直接遭到拒絕，並發出
 
-    warning<E0410>: unknown meta-function `@llm_oracle`
+    error<E0410>: unknown meta-function `@llm_oracle`
 
-且該表達式會取得 `Unit` 型別——無法與 `Giry<Prop>` 合一，因此該範例會在型別檢查階段停止。標準程式庫也在 `core/math/tactics.vr` 中呼叫過它，並置於預設關閉的 `@cfg(feature = "llm_oracle")` 閘門後方。請將此程式碼區塊視為神諭（oracle）策略的預期結構範例，而非可直接執行的策略。
+而非型別化為 `Unit` 或降階為 `nil`（呼叫未展開的區域 `meta` 宣告同樣會以 `error<E0441>` 遭到拒絕）。在 `tactic` 主體內部，由於型別檢查不會進入該主體（如前所述），因此該處僅適用剖析器的 `E0410` 警告。標準程式庫曾在 `core/math/tactics.vr` 中參考過 `@llm_oracle`，並置於預設關閉的 `@cfg(feature = "llm_oracle")` 閘門後方。請將上方程式碼區塊視為神諭（oracle）策略的預期結構，而非可執行的程式碼。
 :::
 
 完整的語法、參數種類表與組合子參考請參閱 **[reference/tactics — 使用者自訂策略](/zh-tw/docs/reference/tactics#user-defined-tactics)**。
@@ -225,9 +225,11 @@ theorem distributivity(a: Int, b: Int, c: Int)
 證明項——該命題型別的明確表達式。當你已經擁有構造性見證（constructive witness）時使用。
 
 ```verum
-theorem refl<T>(x: T) -> Path<T>(x, x)
+mount core.math.hott.{HottPath, refl};
+
+theorem eq_refl<T>(x: T) -> HottPath<T>(x, x)
 {
-    proof = path_refl(x)
+    proof = refl(x)
 }
 ```
 

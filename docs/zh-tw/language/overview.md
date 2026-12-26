@@ -4,7 +4,7 @@ title: 語言概覽
 description: "Verum 語言介面的完整地圖——詞彙結構、型別、記憶體、上下文、計算屬性、元程式設計與證明。"
 locale: "zh-tw"
 canonicalId: "language/overview"
-canonicalSha256: "4839127f4213048c"
+canonicalSha256: "ff0a61da47101f6e"
 slug: "/zh-tw/docs/language/overview"
 ---
 
@@ -68,7 +68,7 @@ Verum 刻意將**執行時期相依注入**與**編譯時期副作用追蹤**分
 - **[線性型別](/zh-tw/docs/language/linearity)** — `linear` 與 `affine` 型別，用於「恰好一次」與「至多一次」的資源管理，於編譯時期強制執行且零執行時期成本。
 - **[宇宙層級](/zh-tw/docs/language/universes)** — `Type(n)` / `Prop` 階層、證明無關性（proof irrelevance）、宇宙多型性與層級運算（`max`）。
 - **[列多型性](/zh-tw/docs/language/row-polymorphism)** — 開放記錄型別 `{ x: Int | r }` 與目前的實作邊界。
-- **[張量型別](/zh-tw/docs/language/tensor-types)** — 具形狀型別的多維陣列（`Tensor<Float32, [3, H, W]>`），在編譯時期進行形狀檢查且形狀資訊零執行時期額外開銷。
+- **[張量型別](/zh-tw/docs/language/tensor-types)** — 具形狀型別的 CPU 張量（`tensor<3, 224, 224> Float32`），具備編譯時期形狀與廣播（broadcast）檢查，並與 `core.math.tensor` 中的動態執行時期形狀 `Tensor<Float32>` 並存。
 - **[協定](/zh-tw/docs/language/protocols)** — Verum 的介面機制：方法、關聯型別、GAT、特化與負面界限（negative bounds）。
 - **[泛型](/zh-tw/docs/language/generics)** — 型別參數、界限、種類（kind）標註、二階（rank-2）函式、HKT 與宇宙多型性。
 - **[型別屬性](/zh-tw/docs/language/type-properties)** — 編譯時期型別中繼資料：`T.size`、`T.alignment`、`T.stride`、`T.name`。

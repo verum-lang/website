@@ -4,7 +4,7 @@ title: Đồng mẫu & Đồng quy nạp
 description: "Cấu trúc dữ liệu vô hạn thông qua quan sát — `cofix`, thân đồng mẫu và tính sinh sản."
 locale: "vi"
 canonicalId: "language/copatterns"
-canonicalSha256: "a1a42f906734e5e2"
+canonicalSha256: "d0a0de884fc0b22e"
 slug: "/vi/docs/language/copatterns"
 ---
 
@@ -64,6 +64,9 @@ fn_keyword      = 'fn' , [ '*' ] ;
 function_modifiers = [ 'pure' ] , [ meta_modifier ] , [ 'async' ]
                    , [ 'cofix' ] , [ 'unsafe' ] | epsilon ;
 
+coinductive_def = ( 'coinductive' | 'codata' ) ,
+                  ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
+
 copattern_body  = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , '}' ;
 copattern_arm   = '.' , identifier , '=>' , expression ;
 ```
@@ -107,9 +110,9 @@ cho cả các định nghĩa sinh sản lẫn không sinh sản trước khi bư
 kịp chạy.
 :::
 
-## Giao thức đồng quy nạp {#coinductive-protocols}
+## Giao thức và kiểu đồng quy nạp {#coinductive-protocols}
 
-Giao thức mà một hàm `cofix` đáp ứng là một giao thức thông thường:
+Giao thức mà một hàm `cofix` đáp ứng có thể được khai báo như một giao thức thông thường:
 
 ```verum
 type Stream<T> is protocol {
@@ -124,8 +127,22 @@ type Conway is protocol {
 };
 ```
 
-Bất kỳ giao thức nào có các phương thức trả về chính giao thức đó (hoặc một kiểu
-đồng quy nạp khác) đều được chấp nhận làm đích cho `cofix`.
+Ngữ pháp cũng cung cấp các định nghĩa kiểu `coinductive` và `codata` chuyên biệt (`coinductive_def`) để khai báo kiểu trực tiếp bằng các phép quan sát của chúng (dưới dạng các hàm hủy phương thức hoặc các trường bản ghi):
+
+```verum
+type Stream<A> is coinductive {
+    fn head(&self) -> A;
+    fn tail(&self) -> Stream<A>;
+};
+
+// Cách viết dạng bản ghi (`codata` là định danh theo ngữ cảnh):
+type StreamRecord<A> is codata {
+    head: A,
+    tail: StreamRecord<A>,
+};
+```
+
+Bất kỳ giao thức hoặc kiểu đồng quy nạp nào có các phép quan sát trả về chính kiểu đó (hoặc một kiểu đồng quy nạp khác) đều được chấp nhận làm đích cho `cofix`.
 
 ## Ví dụ minh họa: Dãy số Hamming {#worked-example-hamming-numbers}
 
@@ -176,8 +193,13 @@ cofix fn zip<A, B>(a: Stream<A>, b: Stream<B>) -> Stream<(A, B)> {
 }
 
 fn take<T>(s: Stream<T>, n: Int) -> List<T> {
-    if n == 0 { List.new() }
-    else      { List.prepend(s.head(), take(s.tail(), n - 1)) }
+    if n <= 0 {
+        List.new()
+    } else {
+        let mut rest = take(s.tail(), n - 1);
+        rest.insert(0, s.head());
+        rest
+    }
 }
 ```
 
@@ -205,7 +227,7 @@ một `Stream` mà các phép quan sát của nó thực hiện I/O:
 
 ```verum
 async cofix fn readings() -> AsyncStream<Reading>
-    using [SensorBus]
+    using [bus: SensorBus]
 {
     .head => bus.read().await,
     .tail => readings(),

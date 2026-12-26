@@ -5,7 +5,7 @@ description: "La primitiva Tier: dove viene eseguito il codice di un cog (Interp
 slug: "/it/docs/architecture-types/primitives/tier"
 locale: "it"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "b3ecf7ebb457b5ef"
+canonicalSha256: "4bb5518d00d76ae0"
 ---
 
 # Tier — collocazione di esecuzione {#tier-execution-placement}
@@ -40,7 +40,7 @@ attivano [`AP-004 TierMixing`](../anti-patterns/classical.md#ap-004).
 :::note{title="Allineamento tra i due lati"}
 La variante di sola verifica si scrive `Tier.Check` sia in
 `core.architecture.types.Tier` sia in `verum_kernel::arch::Tier::Check`,
-ed è analizzata da `arch_parse::parse_tier`. Qualsiasi nome di variante non
+ed è analizzata da `verum_kernel::arch_parse::parse_tier`. Qualsiasi nome di variante non
 riconosciuto fallisce il parsing con `ArchParseError.UnknownVariant`. Si
 veda il [test di pin incrociato](../cross-side-pin.md) per la disciplina
 di allineamento.
@@ -139,7 +139,7 @@ matematica usata sia al Livello 0 (per la valutazione in REPL) sia al
 Livello 1 (per la produzione) — dichiara `Tier.MultiTier([Tier.Interp,
 Tier.Aot])`.
 
-Sotto `tier_compatible_with` (e `Tier::compatible_with` nel kernel), un
+Sotto `tier_compatible_with` (e `verum_kernel::arch::Tier::compatible_with` nel kernel), un
 cog `MultiTier` si compone direttamente con qualsiasi cog il cui livello
 compaia nel proprio elenco consentito senza attivare `AP-004`. Quando due
 Shape `MultiTier` si compongono sotto `A ⊗ B`, i rispettivi elenchi di
@@ -191,7 +191,7 @@ a `Tier` e produce un valore `verum_kernel::arch::BridgeTier`.
 `@bridge_tier(...)` viene analizzato dal parser e validato come
 metadato architetturale, ma il compilatore non sintetizza automaticamente
 un thunk di transizione da AOT a interprete a runtime nel sito di
-chiamata, e `check_tier_mixing` verifica `Tier::compatible_with` sulle
+chiamata, e `check_tier_mixing` verifica `verum_kernel::arch::Tier::compatible_with` sulle
 Shape di modulo dichiarate e sui `callee_tiers` risolti dei pari. Per il
 codice condiviso tra build interpretate e native, è preferibile usare
 `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
@@ -247,7 +247,8 @@ non dimostra che l'output collegato lo soddisfi.
 ## 11. Riferimenti incrociati {#11-cross-references}
 
 - [Primitiva Stratum](./stratum.md) — lo strato di ammissibilità logica
-  che partecipa ad `AP-006 RegisterMixing`.
+  imposto da `AP-011 AbsoluteBoundaryAttempt` (e
+  `CorpusInvariant.NoLAbsClaim`).
 - [Primitiva Lifecycle](./lifecycle.md) — la tassonomia CVE a 7 simboli
   che interagisce con Tier.
 - [Primitiva Foundation](./foundation.md) — il profilo meta-teorico

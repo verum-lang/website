@@ -4,7 +4,7 @@ title: Genel Türler
 description: "Tür parametreleri, sınırlar, yüksek mertebeli türler (HKT), varoluşsal türler, kind açıklamaları, bağlam çok biçimliliği ve evren çok biçimliliği."
 locale: "tr"
 canonicalId: "language/generics"
-canonicalSha256: "77ff4bb03b0e050f"
+canonicalSha256: "7281d6767fd877ba"
 slug: "/tr/docs/language/generics"
 ---
 
@@ -86,15 +86,15 @@ Uygulamaların kendileri de sınırlar üzerinde genel olabilir:
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -143,14 +143,21 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 }
 ```
 
-Bir işlev üzerinde dört yan tümce biçimi üst üste gelebilir — ikisi `where` altında (sınırlar / meta) ve ikisi kendi imza satırlarında yalın anahtar sözcükler olarak (sözleşme yan tümceleri):
+Bir işlev üzerinde dört yan tümce biçimi üst üste gelebilir — ikisi `where`
+altında (sınırlar / meta) ve ikisi sözleşme yan tümcesi olarak (yalın anahtar
+sözcükler, ayrıca son koşullar için `where ensures`):
 
 - `where T: Bound` — genel kısıtlamalar (`where` anahtar sözcüğünden sonra).
 - `where meta <expr>` — genel türler üzerinde derleme zamanı yüklemleri.
-- `requires <expr>` — çalışma zamanı ön koşulu. Yalın, kendi imza satırında; birden çok ön koşul için anahtar sözcüğü tekrarlayın (virgülle birleştirme yoktur).
-- `ensures <expr>` — çalışma zamanı son koşulu. Yalın; yan tümce başına bir anahtar sözcük (virgülle birleştirme yoktur).
+- `requires <expr>` — ön koşul yan tümcesi. Yalın, kendi imza satırında; birden
+  çok yüklem virgülle ayrılabilir (`requires a, b`) veya `requires` anahtar
+  sözcüğü tekrarlanarak yazılabilir.
+- `ensures <expr>` — son koşul yan tümcesi. Yalın (`ensures p, q` veya
+  tekrarlanan `ensures` yan tümceleri) ya da `where ensures <expr>` ile
+  yazılabilir (virgülle ayrılmış `ensures` öğeleri).
 
-`where` ön ekini sözleşme anahtar sözcüğüyle birleştiren `where requires` / `where ensures` biçimleri bugün ayrıştırılmaz — yalın biçimleri kullanın.
+`where requires` ayrıştırılmaz — ön koşulları her zaman yalın `requires`
+anahtar sözcüğüyle yazın.
 
 Tam dilbilgisi için [language/functions](/tr/docs/language/functions#contracts) ve [doğrulama → sözleşmeler](/tr/docs/verification/contracts) sayfalarına bakın.
 
@@ -281,7 +288,7 @@ fn make_iter() -> some I: Iterator<Item = Int> {
 Çağıran "*bir* `Int` yineleyicisi" görür — yineleyebilir, ancak somut türü bilmez. İlişkili ama birbirinden ayrı üç şey:
 
 - `some I: P` (dönüş konumu) — varoluşsalın kendisi: bu işlev, işlev tarafından seçilen ve çağıran için opak olan tek bir somut türü `P` sınırının arkasına gizler.
-- Yalın bir genel sınır, `<T: P>` (parametre konumu) — somut türü çağıran seçer; işlev her tür için tekbiçimleştirilir (monomorphised), tıpkı [Statik ve dinamik dağıtım](/tr/docs/language/protocols#static-vs-dynamic-dispatch) bölümünde olduğu gibi. Verum'da bunun için argüman konumunda `impl Trait` şekeri yoktur.
+- Yalın bir genel sınır, `<T: P>` (parametre konumu) — somut türü çağıran seçer; işlev her tür için tekbiçimleştirilir (monomorphised), tıpkı [Statik ve dinamik dağıtım](/tr/docs/language/protocols#static-vs-dynamic-dispatch) bölümünde olduğu gibi. Açık `<T: P>` parametreleri deyimsel üslup iken, dilbilgisi `implement P` (veya bağlamsal takma ad `impl P`) şeklinde yazılan statik protokol türlerini de kabul eder.
 - `dyn T` — vtable aracılığıyla çalışma zamanı çok biçimliliği; daha az verimlidir ancak heterojen koleksiyonlar çalışır.
 
 Varoluşsal tür takma adları:
@@ -297,9 +304,9 @@ Bkz. [language/types](/tr/docs/language/types#existential-opaque-types).
 Derleme zamanında türlerden türler hesaplayın:
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 Sağ taraf, parametreleri kullanan bir tür ifadesidir; çalıştırılacak bir işlev gövdesi yoktur — derleyici örnekleme sırasında yerine koyar.

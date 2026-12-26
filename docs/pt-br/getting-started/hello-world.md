@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: Olá, Mundo
 description: Seu primeiro programa em Verum — o print canônico, um tipo de refinamento e SMT em ação.
 locale: "pt-br"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "3ac82b1c5109c95a"
+canonicalSha256: "4f2acd12efc3ca86"
 slug: "/pt-br/docs/getting-started/hello-world"
 ---
 
@@ -75,7 +75,7 @@ o esquema completo do manifesto.
 
 ```verum
 // hello — aplicação Verum
-// Perfil: application (seguro por padrão, sem blocos `unsafe`)
+// Perfil: application (seguro por padrão, sem @unsafe)
 
 mount core.base.{List, Text, Maybe};
 
@@ -112,9 +112,11 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp` compila para bytecode VBC e o executa sem vincular um executável
-nativo. A CLI também relata o tempo decorrido, que depende da sua máquina e
-do programa.
+`--interp` (abreviação de `--tier interpret`) compila para bytecode VBC e o
+executa imediatamente sem vincular um executável nativo. Embora `verum new`
+liste `verum build` e `verum run` como próximos passos, começar com `--interp`
+pula a compilação LLVM AOT inicial quando você só quer retorno rápido. A CLI
+também relata o tempo decorrido, que depende da sua máquina e do programa.
 
 Sem um modo explícito, a execução do projeto segue `[codegen].tier`
 no manifesto; o padrão é `"aot"`. Use `verum run --aot` para compilar e
@@ -238,7 +240,7 @@ error: compilation failed with 1 error
 `verum build` no perfil `application` recorre a verificações em tempo de
 execução para refinamentos que a verificação estática não consegue despachar.
 O ponto de entrada separado `verum verify` executa o pipeline SMT dedicado —
-roteado por meio de `verum_smt.BackendSwitcher`, que escolhe um adaptador ou
+roteado através de `verum_smt::SmtBackendSwitcher`, que escolhe um adaptador ou
 um portfólio com base na combinação de teorias do predicado. Refinamentos que
 o solucionador prova são apagados em tempo de execução; refinamentos que ele
 não consegue descarregar viram asserções em tempo de execução sob `application`.
@@ -346,5 +348,5 @@ Esse é o formato completo do dia a dia em Verum. Todo programa:
   `verum.toml`, módulos, pacotes cog e organização de workspaces.
 - **[Tutorial de ferramenta CLI tipada](/pt-br/docs/tutorials/cli-tool)** — construa
   um programa pequeno e real do zero (30 min).
-- **[Filosofia](/pt-br/docs/foundations/principles)** — os seis princípios de design
-  que moldam cada decisão do Verum.
+- **[Princípios de Engenharia](/pt-br/docs/foundations/principles)** — os dez
+  princípios de engenharia que moldam cada decisão do Verum.

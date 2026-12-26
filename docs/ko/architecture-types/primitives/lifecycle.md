@@ -5,7 +5,7 @@ description: "Verum이 모든 아키텍처 아티팩트의 성숙도를 부호�
 slug: "/ko/docs/architecture-types/primitives/lifecycle"
 locale: "ko"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "2662ccca7e4bbf1b"
+canonicalSha256: "366f970ee2fd999e"
 ---
 
 # Lifecycle — CVE 7-기호 분류 체계 {#lifecycle-cve-7-symbol-taxonomy}
@@ -151,7 +151,7 @@ cog `B`(순위 6)를 인용하고, 다시 `B`가 cog `C`(순위 2 `[H]`)를 인�
 **`strict` 플래그와 무관하게** `verum_kernel::arch_anti_pattern`에서 `Error`
 심각도로 [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010)가
 발생합니다(AT-2 폐포 `check_theorem_cve_required_v`). `CveIncomplete`는
-미이행 의무(`AntiPatternCode::is_unmet_obligation()`)로 분류되므로, 일반
+미이행 의무(`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`)로 분류되므로, 일반
 컴파일에서는 증명 부채가 의존 모듈로 연쇄 전파되지 않도록 `ATS-V-AP-010`을
 포함한 경고로 표시하는 반면, `verum arch check --strict`와 `verum audit`는
 이를 실패 오류로 처리합니다(또한 `strict: true`는 파싱 시점에 세 CVE 필드를
@@ -377,7 +377,7 @@ module my_app.crypto.des_legacy;
 |-------|--------------|---------------|
 | 인용하는 cog의 순위가 인용되는 cog보다 엄격하게 높음 | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) (`ATS-V-AP-009`) | 직접 인용 |
 | 추이적 체인(`depth ≥ 2`)이 더 낮은 순위의 cog에 도달함 | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | 추이적 피어 탐색 |
-| 완전한 CVE 폐포가 없는 `Lifecycle.Theorem(...)` (또는 CVE 축이 누락된 `strict: true`) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError::MissingRequired` | 선언 / 아키텍처 검사 |
+| 완전한 CVE 폐포가 없는 `Lifecycle.Theorem(...)` (또는 CVE 축이 누락된 `strict: true`) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | 선언 / 아키텍처 검사 |
 | 활성 cog가 `[✗]` `Retracted` cog를 인용함 | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | 직접 인용 |
 | `@plan(...)`이 없는 `[H]` `Hypothesis` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | 선언 위치 |
 | `strict: true` 또는 성숙한 코퍼스 내의 `[I]` `Interpretation` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | 선언 위치 |

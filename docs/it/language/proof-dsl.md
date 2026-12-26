@@ -4,7 +4,7 @@ title: "DSL delle prove"
 description: "Teoremi, lemmi, tattiche e prove calcolative in Verum."
 locale: "it"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9a6fe738ec2768d2"
+canonicalSha256: "9622a75fcf4a809a"
 slug: "/it/docs/language/proof-dsl"
 ---
 
@@ -222,19 +222,24 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` non è una meta-funzione nota al compilatore"}
+:::warning{title="`@llm_oracle` non è una meta-funzione del compilatore registrata"}
 
-Il nome non è dichiarato in alcun punto del compilatore, quindi la chiamata
-precedente produce
+Ogni `@name(...)` in posizione di espressione viene controllato rispetto
+all'unica autorità `verum_ast::meta_fn::REGISTRY` prima dell'inferenza dei
+tipi. Poiché `@llm_oracle` non è né una meta-funzione del compilatore
+registrata né una dichiarazione `meta` nello scope, invocarla in codice
+verificato viene rifiutato direttamente con
 
-    warning<E0410>: unknown meta-function `@llm_oracle`
+    error<E0410>: unknown meta-function `@llm_oracle`
 
-e l'espressione assume il tipo `Unit` — che non si unificherà con
-`Giry<Prop>`, quindi l'esempio si arresta al controllo dei tipi. Anche la
-libreria standard la chiama, in `core/math/tactics.vr`, dietro una guardia
-`@cfg(feature = "llm_oracle")` disattivata per impostazione predefinita. Leggi
-il blocco come la forma prevista di una tattica oracolo, non come una tattica
-eseguibile.
+anziché essere tipizzato come `Unit` o abbassato a `nil` (anche le chiamate
+a una dichiarazione `meta` locale non espansa vengono rifiutate con
+`error<E0441>`). All'interno di un corpo `tactic`, il controllo dei tipi non
+entra nel corpo (come indicato sopra), quindi lì si applica solo l'avviso
+`E0410` del parser. La libreria standard fa riferimento a `@llm_oracle` in
+`core/math/tactics.vr` dietro una guardia `@cfg(feature = "llm_oracle")`
+disattivata per impostazione predefinita. Leggi il blocco precedente come la
+forma prevista di una tattica oracolo anziché come codice eseguibile.
 :::
 
 Consulta **[reference/tactics — Tattiche definite dall'utente](/it/docs/reference/tactics#user-defined-tactics)**
@@ -298,9 +303,11 @@ Un termine di prova — un'espressione esplicita del tipo della proposizione.
 Si usa quando si dispone già di un testimone costruttivo.
 
 ```verum
-theorem refl<T>(x: T) -> Path<T>(x, x)
+mount core.math.hott.{HottPath, refl};
+
+theorem eq_refl<T>(x: T) -> HottPath<T>(x, x)
 {
-    proof = path_refl(x)
+    proof = refl(x)
 }
 ```
 

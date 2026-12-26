@@ -4,7 +4,7 @@ title: Operator
 description: Tabel operator lengkap — presedensi, asosiativitas, dan protokol overload.
 locale: "id"
 canonicalId: "reference/operators"
-canonicalSha256: "bebc81aaae2a6599"
+canonicalSha256: "401c915f3074a7ea"
 slug: "/id/docs/reference/operators"
 ---
 
@@ -19,25 +19,34 @@ Dari yang **paling ketat** (dievaluasi terlebih dahulu) hingga yang **paling lon
 
 | Pres | Operator                                                         | Asosiativitas | Protokol overload         |
 |-----:|------------------------------------------------------------------|---------------|---------------------------|
-| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | kiri          | —                         |
-| 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&unsafe x`, `*x` | prefiks       | `Neg`, `Not`, `BitNot` / `Deref` |
-| 3    | `as` (cast)                                                      | kiri          | `From`, `Into`            |
-| 4    | `**` (eksponen)                                                  | kanan         | `Pow`                     |
+| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | kiri          | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | prefiks | `Neg`, `Not`, `Deref` |
+| 3    | `as` (cast)                                                      | kiri          | — (konversi diperiksa kompilator) |
+| 4    | `**` (eksponen)                                                  | kanan         | — (numerik bawaan)        |
 | 5    | `*`, `/`, `%`                                                    | kiri          | `Mul`, `Div`, `Rem`       |
 | 6    | `+`, `-`                                                         | kiri          | `Add`, `Sub`              |
 | 7    | `<<`, `>>`                                                       | kiri          | `Shl`, `Shr`              |
 | 8    | `&` (bitand)                                                     | kiri          | `BitAnd`                  |
 | 9    | `^` (bitxor)                                                     | kiri          | `BitXor`                  |
 | 10   | `\|` (bitor)                                                     | kiri          | `BitOr`                   |
-| 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is`                     | kiri          | `Eq`, `Ord` / `PartialOrd`|
+| 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`          | kiri          | `Eq` / `PartialEq`, `Ord` / `PartialOrd` |
 | 12   | `&&` (AND logis)                                                 | kiri          | short-circuit             |
 | 13   | `\|\|` (OR logis)                                                | kiri          | short-circuit             |
-| 14   | `??`, `..`, `..=`, `->` / `implies`, `=>`, `<->` / `iff`         | kanan         | —                         |
-| 15   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | kanan       | `AddAssign`, `SubAssign`, …|
-| 16   | `\|>` (pipe)                                                     | kiri          | —                         |
+| 14   | `..`, `..=` (rentang)                                            | non-asos      | —                         |
+| 15   | `??` (null-coalesce)                                             | kanan         | —                         |
+| 16   | `->` / `implies`, `=>`, `<->` / `iff` (implikasi / bikondisional) | kanan        | —                         |
+| 17   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | kanan       | `AddAssign`, `SubAssign`, … |
+| 18   | `\|>` (pipe)                                                     | kiri          | —                         |
 
 **Angka lebih rendah = pengikatan lebih ketat.** `a + b * c` di-parse sebagai
 `a + (b * c)` karena `*` (5) mengikat lebih ketat daripada `+` (6).
+
+**Rentang, null-coalescing, dan implikasi menempati tiga tingkat berbeda**
+(14, 15, dan 16): `..` / `..=` mengikat lebih ketat daripada `??`, yang mengikat
+lebih ketat daripada `->` / `implies` / `=>` / `<->` / `iff`. Baik `??` maupun
+operator implikasi bersifat asosiatif kanan (`a ?? b ?? c` dikelompokkan sebagai
+`a ?? (b ?? c)` dan `P implies Q implies R` dikelompokkan sebagai
+`P implies (Q implies R)`).
 
 **Ketiga operator bitwise berada di tiga tingkat, bukan satu** — `&`
 lebih ketat daripada `^` yang lebih ketat daripada `|`, seperti pada C. Jadi `a | b & c` adalah
@@ -50,9 +59,9 @@ ditolak oleh pemeriksa tipe (`Bool` dibandingkan dengan angka); tuliskan
 `a < b && b < c` sebagai gantinya. `is` dan `in` juga berada pada tingkat ini.
 
 **Penugasan mengambil seluruh sisi kanan**: `x = a ?? b` adalah
-`x = (a ?? b)`. Hanya pipeline `|>` yang lebih longgar, sehingga `x = a |> f`
-dikelompokkan sebagai `(x = a) |> f` — beri tanda kurung jika Anda bermaksud mengalirkan
-nilainya: `x = (a |> f)`.
+`x = (a ?? b)`. Hanya pipeline `|>` (tingkat 18) yang lebih longgar, sehingga
+`x = a |> f` dikelompokkan sebagai `(x = a) |> f` — beri tanda kurung jika
+Anda bermaksud mengalirkan nilainya: `x = (a |> f)`.
 
 **Operator prefiks mengikat lebih ketat daripada `as`**: `-a as Int` adalah
 `(-a) as Int`, dan `-2 ** 2` adalah `(-2) ** 2`.
@@ -68,10 +77,8 @@ Implementasikan protokol yang tercantum agar suatu operator berfungsi pada tipe 
 | `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
 | `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
 | `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
-| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
 | `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
-| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
-| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `!a`, `~a`     | `Not`                    | `fn not(self) -> Self.Output`                         |
 | `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
 | `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
 | `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
@@ -81,7 +88,7 @@ Implementasikan protokol yang tercantum agar suatu operator berfungsi pada tipe 
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
 | (serupa untuk `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`) |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
-| `a < b`        | `Ord`, `PartialOrd`      | melalui `cmp(&Self) -> Ordering`                      |
+| `a < b`        | `Ord`, `PartialOrd`      | `fn cmp(&self, other: &Self) -> Ordering` / `fn partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
@@ -118,6 +125,7 @@ Operator-operator ini memiliki semantik tetap:
 |-----------|---------------------------------------------------------|
 | `&&`      | AND logis, short-circuit (sisi kanan dilewati jika kiri salah). |
 | `\|\|`    | OR logis, short-circuit.                                |
+| `**`      | Eksponen (operasi numerik bawaan; asosiatif kanan).     |
 | `=`       | Penugasan.                                              |
 | `..`      | Rentang eksklusif.                                      |
 | `..=`     | Rentang inklusif.                                       |
@@ -154,7 +162,7 @@ tipe elemennya.
 ## Operator referensi unari {#unary-reference-operators}
 
 ```verum
-&x              // dikelola Tingkat 0 (CBGR 1.2–1.7 ns)
+&x              // dikelola Tingkat 0 (target CBGR < 15 ns)
 &checked x      // dibuktikan kompiler Tingkat 1 (0 ns)
 &unsafe x       // dibuktikan pemrogram Tingkat 2 (0 ns), memerlukan blok `unsafe`
 &mut x          // referensi mutabel
@@ -192,7 +200,7 @@ ekspresi pengujian jika dapat diakses.
 :::note{title="`is` tidak menerima guard, dan pengujian tipe merupakan sebuah pola"}
 
 **Guard setelah pola adalah kesalahan parse.** Tidak ada `is P if cond`;
-`matches!(x, P if cond)` menjadi `match` dengan lengan ber-guard.
+uji pola ber-guard harus ditulis sebagai `match` dengan lengan ber-guard.
 
     if v is Some2(n) if n > 0 { ... }
     error<E018>: Parse error: unexpected keyword `if`, expected `{`
@@ -214,17 +222,23 @@ Lihat [language/patterns](/id/docs/language/patterns) dan
 
 ## Operator `as` {#the-as-operator}
 
-`as` melakukan **konversi nilai** — bukan reinterpretasi mentah:
+`as` melakukan **konversi yang diperiksa kompilator** di antara tipe primitif,
+numerik, karakter, boolean, pointer, referensi, dan objek-protokol yang
+kompatibel:
 
 ```verum
-let n: Int = 3.7 as Int;        // memotong menjadi 3 (melalui Float.to_int)
-let s: Int = "42" as Int;       // mem-parse — error pada waktu kompilasi jika mustahil
+let n: Int = 3.7 as Int;        // memotong menuju nol ke 3 (disertai peringatan pemotongan)
+let code: Int = 'A' as Int;     // nilai skalar Unicode (65)
 let p: &unsafe Byte = slice.as_ptr();
 let b: Byte = n as Byte;
 ```
 
-`as` mengirimkan ke protokol `From`/`Into` bila diimplementasikan, atau
-ke konversi bawaan kompiler untuk tipe primitif.
+`as` **tidak** mengirim ke protokol `From` / `Into` dan tidak dapat
+mengurai `Text` (menulis `"42" as Int` adalah galat tipe). Untuk penguraian
+teks, gunakan `Text.parse_int()` atau `FromStr.from_str` (misalnya
+`"42".parse_int()` atau `Int.from_str(&"42")`). Untuk konversi tipe
+yang didefinisikan pengguna, panggil `From.from(...)`, `.into()`,
+`TryFrom.try_from(...)`, atau `.try_into()`.
 
 ## Pipe `|>` dan pipe metode `|> .method()` {#pipe-and-method-pipe-method}
 
@@ -273,7 +287,7 @@ let name = preferred ?? default ?? "anonymous";
 ```
 
 `a ?? b` mengembalikan `a.unwrap()` jika `a.is_some()`, selain itu `b`. Dirantai
-secara asosiatif kiri.
+secara asosiatif kanan (`a ?? b ?? c` dikelompokkan sebagai `a ?? (b ?? c)`).
 
 ## Propagasi error `?` {#error-propagation}
 

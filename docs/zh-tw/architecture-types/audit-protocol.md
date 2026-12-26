@@ -5,7 +5,7 @@ description: "如何執行、解讀與封存架構稽核閘門。包含套組聚
 slug: "/zh-tw/docs/architecture-types/audit-protocol"
 locale: "zh-tw"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "97daa4c577900fa1"
+canonicalSha256: "6085fd8e062775f6"
 ---
 
 # 稽核協定 — 執行各閘門 {#audit-protocol-running-the-gates}
@@ -29,15 +29,15 @@ Verum 端的 `Shape.declarations.purpose: Maybe<Purpose>` 承載此項宣告：
 @arch_module(
     lifecycle: Lifecycle.Theorem("v1.0"),
     declarations: ShapeDeclarations {
-        purpose: Some(Purpose {
+        purpose: Maybe.Some(Purpose {
             role: "payment.checkout fan-out router",
             k_min: CveThresholdK.FullWitness,
             v_min: CveThresholdV.TypecheckPlusTests,
             e_min: CveThresholdE.StructurallyReady,
         }),
-        substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-        anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-        e_sense: Some(ExecutabilitySense.StructuralReadiness),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense: Maybe.Some(ExecutabilitySense.StructuralReadiness),
     },
 )
 module my_app.payment.checkout;
@@ -65,10 +65,13 @@ module my_app.payment.checkout;
 | `--kernel-rules` | 可信基底推論規則清單（每條規則一列，附引用來源） | `kernel-rules.json` |
 | `--kernel-recheck` | 針對可信基底重新檢查專案中的每一個定理 | `kernel-recheck.json` |
 | `--kernel-soundness` | 抽象規則清冊、各後端涵蓋率與 Lean / Coq 綱要檔案 | `kernel-soundness/`（多檔案） |
-| `--kernel-v0-roster` | kernel_v0 Verum 自託管資訊清單與檔案系統之比對 | `kernel-v0-roster.json` |
+| `--trust-extension-report` | 依規則快照，將每條核心規則依解除／引用狀態分類 | `trust-extension/report.json` |
+| `--external-prover-replay` | 透過 Lake（Lean 4）與 `coqc`（Coq/Rocq）執行核心健全性綱要目錄；支援 `--backend` 與 `--strict` | `external-prover-replay.json` |
+| `--differential-lean-checker` | 針對標準測試組進行逐憑證 Rust ↔ Lean `ReferenceChecker` 一致性檢查 | `differential-lean/{battery,agreement}.json` |
+| `--kernel-v0-roster` | `kernel_v0` Verum 自託管資訊清單與檔案系統之比對 | `kernel-v0-roster.json` |
 | `--kernel-intrinsics` | 核心內建函式註冊表——每一個 `kernel_*` 分派條目 | `kernel-intrinsics.json` |
 | `--kernel-discharged-axioms` | 內建函式證據清冊；結構狀態與零筆證明解除 | `kernel-discharged-axioms.json` |
-| `--differential-kernel` | 雙核心一致性（可信基底 vs NbE） | `differential-kernel.json` |
+| `--differential-kernel` | 三槽位核心一致性（`proof_checker`、`proof_checker_nbe`、`kernel_v0`） | `differential-kernel.json` |
 | `--differential-kernel-fuzz` | 針對核心註冊表的變異性質模糊測試器（fuzzer） | `differential-kernel-fuzz.json` |
 | `--reflection-tower` | 已宣告的足跡與有限反射診斷，無定理重播 | `reflection-tower.json` |
 | `--codegen-attestation` | 逐 Pass 程式碼生成核心解除狀態（6 個程式碼生成 Pass） | `codegen-attestation.json` |
@@ -77,7 +80,7 @@ module my_app.payment.checkout;
 
 | 旗標 | 驗證內容 | 輸出 |
 |------|----------|--------|
-| `--arch-discharges` | 40 模式反模式目錄 | `arch-discharges.json` |
+| `--arch-discharges` | 46 模式反模式目錄與 20 個 ATS-V 核心內建函式 | `arch-discharges.json` |
 | `--arch-coverage` | 註記密度＋遺漏 Shape 報告 | `arch-coverage.json` |
 | `--arch-corpus` | 依 Lifecycle 分類的已註記 cogs 清冊 | `arch-corpus.json` |
 | `--counterfactual` | 針對 Shapes 的非破壞性情境測試組（battery） | `counterfactual.json` |
@@ -96,7 +99,7 @@ module my_app.payment.checkout;
 | `--soundness-iou` | 依類別劃分的未解析規則，分別統計承認（admissions）、未驗證參考、不支援操作與遺漏模型判定 | `soundness-iou.json` |
 | `--dependent-theorems <axiom>` | 用於下游定理影響分析的套用圖（apply-graph）遍歷器 | `dependent-theorems-<axiom>.json` |
 | `--apply-graph` | 相依性解析，以及單獨回報的未驗證定理義務 | `apply-graph.json` |
-| `--bridge-discharge` | Diakrisis 橋接 `@effect(...)` 標記解除 | `bridge-discharge.json` |
+| `--bridge-discharge` | 透過 `verum_kernel::dispatch_intrinsic` 重播證明本體中的 `apply kernel_*_strict(...)` 呼叫點 | `bridge-discharge.json` |
 | `--bridge-admits` | 橋接標記承認及其引用 IOU | `bridge-admits.json` |
 
 ### 1.4 衛生＋連貫性頻帶 {#1-4-hygiene-coherence-band}
@@ -106,9 +109,9 @@ module my_app.payment.checkout;
 | `--hygiene` | 表述衛生檢查：每個 self-X 皆分解為 `(Φ, κ, t)` | `hygiene.json` |
 | `--hygiene-strict` | 嚴格模式衛生；警告升級為錯誤 | `hygiene-strict.json` |
 | `--coord` | 每個 cog 的 MSFS 座標列舉（Foundation × Stratum） | `coord.json` |
-| `--coord-consistency` | 跨 cog MSFS 座標一致性（M4.B；所引用座標之上確界閘門） | `coord-consistency.json` |
+| `--coord-consistency` | 跨 cog MSFS 座標一致性（所引用座標之上確界閘門） | `coord-consistency.json` |
 | `--no-coord` | 缺少 MSFS 座標宣告的 cogs | `no-coord.json` |
-| `--coherent` | 操作連貫性（M4.E）：α/ε 雙向憑證裁決 | `coherent.json` |
+| `--coherent` | 操作連貫性：α/ε 雙向憑證裁決 | `coherent.json` |
 | `--epsilon` | ε 側實施（enactment）稽核（Diakrisis 108.T 對偶性） | `epsilon.json` |
 | `--proof-honesty` | 跨 9 個類別的語法證明本體分類（無證明重播）；與 `verum_verification::contract_honesty`（`ARH-001..004`）配對 | `proof-honesty.json` |
 
@@ -116,8 +119,9 @@ module my_app.payment.checkout;
 
 | 旗標 | 驗證內容 | 輸出 |
 |------|----------|--------|
-| `--round-trip` | Lean / Coq / Dedukti / Metamath / Isabelle 證明匯出往返測試 | `round-trip.json` |
-| `--cross-format` | 跨格式涵蓋矩陣（哪些證明可匯出至哪個證明器） | `cross-format.json` |
+| `--round-trip` | 108.T AC/OC 對偶性往返狀態分類（`Decidable` / `SemiDecidable` / `Undecidable`） | `round-trip.json` |
+| `--cross-format-roundtrip` | 逐定理 Coq（`.v`）與 Lean 4（`.lean`）輸出並以 `coqc` / `lean` 檢查（支援 `--docker`） | `cross-format-roundtrip/cross-format-roundtrip.json` |
+| `--cross-format` | 跨必要外部後端（Coq、Lean 4、Isabelle、Dedukti）的跨格式 CI 硬閘門 | stdout / JSON（`--format json`） |
 | `--owl2-classify` | 語料庫的 OWL 2 FS 本體論分類圖 | `owl2-classify.json` |
 
 ### 1.6 機械化與涵蓋率頻帶 {#16-roadmap-coverage-band}
@@ -136,8 +140,11 @@ module my_app.payment.checkout;
 | 旗標 | 驗證內容 | 輸出 |
 |------|----------|--------|
 | `--proof-term-library` | 標準證明項範例清冊 | `proof-term-library.json` |
-| `--signatures` | 跨格式往返簽章稽核 | `signatures.json` |
-| `--docker` | 容器映像檔可重現性檢查 | `docker.json` |
+| `--signatures` | 跨格式往返來源簽章稽核 | `signatures.json` |
+| `--attribute-registry` | 編譯器屬性登錄表匯出（每一個已知屬性、目標與參數個數） | `attribute-registry.json` |
+| `--stdlib-layers` | 內嵌標準程式庫分層分類（`runtime` / `proof` / `meta`） | `stdlib-layers.{md,json}` |
+| `--proof-archive` | 內嵌 VBC 證明封存檔定理收據與完整性稽核 | `proof-archive.{md,json}` |
+| `--docker` | `--cross-format-roundtrip` 的容器後端修飾旗標（於標準映像檔中執行 `coqc` / `lean`） | `--cross-format-roundtrip` 的修飾旗標 |
 
 ### 1.8 聚合器 {#1-8-aggregator}
 
@@ -151,7 +158,7 @@ module my_app.payment.checkout;
 
 `verum audit --bundle` 協調已組態的稽核閘門，並在全新的執行 ID 與執行檔雜湊值下記錄其執行結果。它不會匯入舊有的報告檔案，因為那些檔案的輸入與呼叫未經綁定。`checks_passed` 回報已組態閘門的執行情況；`l4_load_bearing` 為 false。套組（bundle）並非證明證據，也不是對儲存庫中每一個定理的隱式重播。關於精確執行（exact-run）的證明收據，請參閱[原生重播](../tooling/native-proof-replay.md)。
 
-成功的意義因各閘門而異。相依性解析、中繼資料一致性、有限診斷樣本以及憑證重播分別回答不同的問題。在其中一項取得正面結果，並不能解除另一項中未驗證的義務。`VerificationVerdict::StructuralOnly` 在裁決聚合期間保留這項區分。
+成功的意義因各閘門而異。相依性解析、中繼資料一致性、有限診斷樣本以及憑證重播分別回答不同的問題。在其中一項取得正面結果，並不能解除另一項中未驗證的義務。`verum_kernel::verdict::VerificationVerdict::StructuralOnly` 在裁決聚合期間保留這項區分。
 
 對於證明採納（proof-admission）工作流程，請封存確切的原始碼陳述、其明確假設、精化（elaboration）收據以及原生憑證結果。綠燈的架構稽核，或是針對產生鷹架（scaffold）所進行的成功外部編譯，皆無法取代上述產物。
 
@@ -159,13 +166,9 @@ module my_app.payment.checkout;
 
 ### 3.1 `--arch-discharges` — 目錄閘門 {#3-1-arch-discharges-the-catalog-gate}
 
-針對每個已註記的 cog 執行 [40 模式目錄](./anti-patterns/overview.md) 中的每一個條目。每個模式的裁決結果如下：
+分派 20 個 ATS-V 核心解除內建函式（8 個基礎、4 個表面、4 個操作引擎與 4 個對抗性封閉內建函式），並連同穩定的 RFC 代碼與文件 URL 列舉 [46 模式目錄](./anti-patterns/overview.md)（`AP-001`..`AP-046`）中的所有 46 個條目，寫入 `target/audit-reports/arch-discharges.json`。若列出的任何內建函式分派失敗，此閘門將以非零結束碼結束。
 
-- `ok` — 專案中無此類情況發生。
-- `violations` — 至少發生一次；JSON 會列出每一處違規。
-- `suppressed` — 該模式已透過 `@suppress(...)` 並附上書面理由加以抑制。
-
-嚴重度遵循 `verum.toml` 中的逐專案覆寫設定。`error` 嚴重度的違規會使閘門失敗；`warning` 與 `hint` 則不會（但仍會回報）。
+逐 cog 的反模式檢查會在編譯期間於 `phase_ats_v` 中執行，並在 `--arch-corpus` 下跨越整個語料庫執行。ATS-V **沒有**抑制屬性，也沒有全域抑制覆寫：蓄意的跨界必須透過具型別的橋接或見證來宣告（請參閱[顯式橋接與見證](./anti-patterns/overview.md#6-suppressions-and-exceptions)）。
 
 ### 3.2 `--counterfactual` — 非破壞性情境測試組 {#3-2-counterfactual-non-destructive-scenario-battery}
 
@@ -173,23 +176,24 @@ module my_app.payment.checkout;
 
 > *給定此 Shape，若我們改變其中一個原語，該不變式是否依然成立？*
 
-當測試組中的每個項目皆回傳 `HoldsBoth`（不變式在基準與反事實兩者中皆成立）時，閘門裁決為 `stable`。`HoldsBaseOnly` 項目代表一個*脆弱的*不變式——它在基準 Shape 上成立，但在反事實變更下會失效。`HoldsNeither` 項目代表該不變式*根本上不穩定*——閘門因此失敗。
+當測試組中的每個項目皆回傳 `HoldsBoth`（不變式在基準與反事實兩者中皆成立）時，閘門裁決為 `stable`。`HoldsBaseOnly` 或 `HoldsAltOnly` 項目代表一個*脆弱的*不變式——其真偽取決於選擇了哪一項決策。`HoldsNeither` 項目代表該不變式在兩個分支中皆不成立——閘門因此失敗。
 
-輸出 JSON 會攜帶每個測試項目的 `InvariantStatus`（四個分支：`HoldsBoth` / `HoldsBaseOnly` / `HoldsVarOnly` / `HoldsNeither`），讓稽核員無需重新執行閘門即可找出脆弱的不變式。
+輸出 JSON 會攜帶每個測試項目的 `InvariantStatus`（四個分支：`HoldsBoth` / `HoldsBaseOnly` / `HoldsAltOnly` / `HoldsNeither`），讓稽核員無需重新執行閘門即可找出脆弱的不變式。
 
-### 3.3 `--differential-kernel` — 雙核心一致性 {#3-3-differential-kernel-two-kernel-agreement}
+### 3.3 `--differential-kernel` — 三槽位核心一致性 {#3-3-differential-kernel-two-kernel-agreement}
 
-透過不同的檢查實作執行標準憑證測試組。替換（substitution）與正規化（normalization）路徑分別為：
+透過 **3 槽位**的 `verum_kernel::kernel_registry::KernelRegistry::default()` 註冊表執行標準憑證測試組：
 
-1. **可信基底（trusted-base）**核心（`verum_kernel::proof_checker`），即 Verum 視為具權威性的 LCF 風格實作。
-2. **NbE 核心**（`verum_kernel::proof_checker_nbe`），依據不同演算法規格撰寫的獨立求值即正規化（normalisation-by-evaluation）實作。
+1. **`proof_checker`**（演算法 A）—— 採用顯式替換與 WHNF 的雙向型別檢查（`verum_proof::proof_checker`，於 `verum_kernel::proof_checker` 重新匯出），即 LCF 風格的可信基底。
+2. **`proof_checker_nbe`**（演算法 B）—— 採用閉包與層級索引引述（level-indexed quote）的獨立求值即正規化實作（`verum_proof::proof_checker_nbe`，於 `verum_kernel::proof_checker_nbe` 重新匯出）。
+3. **`kernel_v0`**（槽位 C）—— 圍繞演算法 A 的啟動（bootstrap）中繼資料一致性包裝器（`verum_kernel::kernel_registry::KernelV0Kernel`），負責檢查憑證接納狀態加上資訊清單潔淨度、有界基礎足跡與嚴格內建函式分派（並非獨立的項檢查實作）。
 
-對於每條規則，閘門回報：
+對於每張憑證，閘門會發出 `verum_kernel::kernel_registry::AgreementVerdict`：
 
-- `BothAccept` — 兩個核心皆接納該憑證（通過）。
-- `BothReject` — 兩個核心皆拒絕（預期的負向測試）。
-- `Disagreement` — 兩核心意見不一致（使閘門失敗；表示存在核心實作缺陷）。
-- `NotYetSelfHosting` — 僅供觀察，當其中一個核心尚無可檢查的憑證時回報。
+- `Unanimous`（JSON 標籤 `"unanimous_accept"`）—— 所有已註冊的核心皆接納該憑證。
+- `UnanimousReject`（JSON 標籤 `"unanimous_reject"`）—— 所有已註冊的核心皆拒絕（預期的負向對照）。
+- `Disagreement`（JSON 標籤 `"disagreement"`）—— 各核心意見不一致，並列出 `accepting` 與 `rejecting` 核心名稱（使閘門失敗；表示存在檢查器分歧缺陷）。
+- `Incomplete`（JSON 標籤 `"incomplete"`）—— 某個檢查器在操作上未能完成，或實際執行的不同核心少於兩個。
 
 一致性僅關乎所提供的憑證。它並不代表每個原始碼定理皆已經過精化與檢查，也不構成對檢查器自身健全性的證明。任何不一致都會使稽核失敗。
 
@@ -222,7 +226,7 @@ Verum 的程式碼生成管線是一系列 Pass 的鏈條（VBC 降階、SSA 建
 
 遍歷公理、定理與引理上的每一個 `@framework(name, "citation")` 標記；依框架分組；並輸出結構化清冊。這*正是*專案的外部信任邊界。
 
-閱讀該清冊的稽核員應能依引用逐一列舉專案證明健全性所依賴的外部語料庫究竟有哪些。系統中不存在隱式的框架公理——若某個證明使用了未引用的古典公理（例如 AC、LEM），將會觸發 `AP-014 UndisclosedDependency`。
+閱讀該清冊的稽核員應能依引用逐一列舉專案證明健全性所依賴的外部語料庫究竟有哪些。基礎與引用之間的不匹配會由 [`AP-023 FoundationForgery`](./anti-patterns/articulation.md#ap-023)（宣告的基礎與所引用的 `@framework` 語料庫矛盾）與 [`AP-026 FoundationContentMismatch`](./anti-patterns/articulation.md#ap-026)（程式碼本體在未經橋接的情況下使用來自外部基礎的構造）捕捉，而 `--coord-consistency` 則會標記缺少 `@framework(...)` 引用的已驗證定理。
 
 ### 3.8 `--kernel-soundness` — 外部規則模型 {#3-8-kernel-soundness-external-rule-models}
 
@@ -261,7 +265,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo install verum-cli
+      - name: Install Verum CLI (workspace crate verum_cli)
+        run: cargo install --path crates/verum_cli
       - run: verum audit --bundle
       - uses: actions/upload-artifact@v4
         with:
@@ -333,7 +338,7 @@ AT-4（`composes_with` 解析中的組合路徑遍歷）委派給模組載入器
 
 ### 10.3 驗證此層 {#10-3-verifying-the-layer}
 
-跨側釘選頻帶中有四個條目專屬於此層（使對齊數量從 **39 → 43**）；完整合約請參閱[跨側釘選測試 §7](./cross-side-pin#7-transitive-peer-walker-pins)。
+跨側釘選測試套件包含四個專屬於此層的釘選項目；完整合約請參閱[跨側釘選測試 §7](./cross-side-pin#7-transitive-peer-walker-pins)。
 
 套組閘門 `--arch-discharges` 會遍歷每一筆回報的違規。遞移條目在 JSON 中會以明確的 `via` 鏈呈現，方便稽核員閱讀路徑：
 
@@ -354,14 +359,14 @@ AT-4（`composes_with` 解析中的組合路徑遍歷）委派給模組載入器
 
 需要深度感知遍歷的跨 cog 反模式可共用此遍歷器，使循環防範與 32 跳深度界限在整個稽核目錄中保持一致：
 
-- AP-018 `CompositionPathDeception` — 檢查直接邊；跨中間 cogs 的遞移權能交接不在其直接邊檢查範圍內。
+- AP-018 `MissingHandoff` — 檢查直接邊中是否有 `exposes` 所遺漏的必要對等端權能；跨中間 cogs 的遞移權能交接不在其直接邊檢查範圍內。
 - AP-022 `CapabilityLaundering` — 在權限鏈上執行自身的多跳遍歷，而非共用遞移對等遍歷器。
 
 僅需要*第一筆*違規的配接器可提早短路（short-circuit）中止遍歷——對於高扇出（high-fanout）對等圖而言，這是一項實用的最佳化。
 
 ## 11. 交叉參考 {#11-cross-references}
 
-- [反模式總覽](./anti-patterns/overview.md)——`--arch-discharges` 閘門所取用的 40 模式目錄。
+- [反模式總覽](./anti-patterns/overview.md)——`--arch-discharges` 閘門所取用的 46 模式目錄。
 - [對抗性威脅建模](./red-team.md)——AT-1..AT-10 攻擊向量及其封閉的詳細闡述。
 - [跨側釘選測試](./cross-side-pin.md)——防止解除目錄發生漂移的核心 ↔ Verum 對齊紀律。
 - [可操作化介面](./operationalisation.md)——稽核報告所引用的純資料輔助函式。

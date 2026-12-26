@@ -4,7 +4,7 @@ title: 模組系統
 description: "說明載入器、登錄表、ID 配置器、關鍵字規則與方法解析如何在 Verum 編譯過程中協同運作。"
 locale: "zh-tw"
 canonicalId: "architecture/module-system"
-canonicalSha256: "898638192468772b"
+canonicalSha256: "ee99ca772da501e1"
 slug: "/zh-tw/docs/architecture/module-system"
 ---
 
@@ -43,7 +43,7 @@ slug: "/zh-tw/docs/architecture/module-system"
 
 兩者必須解析為同一個鍵。在 `ModuleLoader` 與 `ModuleRegistry` 上設定 `cog_name`
 可強制執行這一點：任何首個區段符合 cog 名稱的路徑，都會透過剝除該區段來進行正規化。
-`Pipeline::new_core` 與 `Pipeline::new` 皆會在整個 session
+`CompilationPipeline::new_core` 與 `CompilationPipeline::new` 皆會在整個 session
 共用的登錄表與每一個從該 session 衍生出的載入器上固定 `cog_name = "core"`，因此所有載入器看到的都是同一套正規化規則。
 
 ## 統一 ID 配置 —— 確保不變量 #2 與 #3 {#unified-id-allocation-ensuring-invariants-2-and-3}
@@ -57,7 +57,7 @@ slug: "/zh-tw/docs/architecture/module-system"
   `set_file_id_allocator` 與 `set_module_id_allocator` 接收共享配置器。
 - `Session::create_module_loader` 會將兩個共享配置器接線至它所建立的每一個載入器。
 - `Session::module_id_allocator()` 與 `Session::file_id_allocator()` 會將
-  `Shared<AtomicU32>` 控制碼分發給在其他地方建立的次要載入器（例如 `Pipeline::new` 的 `lazy_resolver`）。
+  `Shared<AtomicU32>` 控制碼分發給在其他地方建立的次要載入器（例如 `CompilationPipeline::new` 的 `lazy_resolver`）。
 
 實務規則：**編譯期間建立的每一個 `ModuleLoader`，都必須透過
 `session.create_module_loader()` 建構，或透過 setter 明確掛載兩個配置器**。單獨呼叫

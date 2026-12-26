@@ -4,7 +4,7 @@ title: "Lint 組態"
 description: "Verum 文件：Lint 組態。"
 locale: "zh-tw"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "6dc0d45c19e06867"
+canonicalSha256: "49127def75c18460"
 slug: "/zh-tw/docs/reference/lint-configuration"
 ---
 
@@ -127,7 +127,7 @@ report-glob-imports      = true         # `mount foo.*` matching nothing
 [lint.rules.missing-error-context]
 required-fns        = ["?", "Result.context"]
 
-[lint.rules.public-api-must-have-doc]
+[lint.rules.public-must-have-doc]
 require-since-tag    = false
 require-example-block = false
 ```
@@ -180,10 +180,10 @@ strict_layering = true                 # error on any banned import
 report_metrics  = true                 # surface fan-in / fan-out hints
 
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
-ui      = { allow_imports = ["core", "std", "domain", "adapter", "ui"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
+ui      = { allow_imports = ["core", "domain", "adapter", "ui"] }
 
 [lint.architecture.bans]
 # direction-aware: "X cannot import from Y"
@@ -257,13 +257,14 @@ allow_io_in_pure_modules = false
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
+measurements     = "target/cbgr-profile.json"
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
 "core.runtime.*" = { max_check_ns = 0 }    # 0 ⇒ &checked / &unsafe required
 ```
 
-由 `cbgr-hotspot` 讀取。當分析器資料可用時（`target/profile/last.json`），lint 會將實測成本與預算比較；否則退回使用靜態估算值。
+由 `cbgr-budget-exceeded` 讀取。當透過 `measurements` 組態有效的剖析檔案時，lint 會將記錄的 `deref_ns_p99` 值與預算進行比較；否則退回使用每次解參考 15 ns 的靜態估算值。
 
 ### `[lint.verification_policy]` {#lint-verificationpolicy}
 
@@ -307,7 +308,7 @@ emit_disabled_summary     = true
 error_on_unknown_rule     = true           # typo guard
 
 [lint.output]
-format     = "pretty"        # pretty | json | sarif | github-actions | tap
+format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
 colour     = "auto"
 file       = ""              # "" = stdout
 ```
@@ -402,26 +403,27 @@ error[deprecated-syntax]: Use 'Heap.new(x)' instead of 'Box::new(x)'
 
 ## 原始碼內屬性 {#in-source-attributes}
 
-在不更動 `verum.toml` 的情況下針對單一項目進行覆寫：
+在不更動 `verum.toml` 的情況下針對單一項目進行覆寫。Kebab-case 規則名稱必須以字串字面值加上引號（若不加引號，`unused-import` 會被剖析為減法 `unused - import`）：
 
 ```verum
-@allow(unused-import, reason = "needed by derive macro")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "needed by derive macro")
+mount core.base.protocols.*;
 
-@deny(todo-in-code)
-public fn ship_critical() { … }
+@deny("todo-in-code")
+public fn ship_critical() { /* ... */ }
 
-@warn(deprecated-syntax)
-fn experiment() { … }
+@warn("deprecated-syntax")
+fn experiment() { /* ... */ }
 ```
 
 當 `require_allow_reason = true`（`strict` 預設集中的預設值）時，必須提供 `reason = "..."`。此理由會寫入 `--format json` 輸出中，讓審查者了解*為何*某個 lint 被靜音。
 
 屬性作用範圍：
 
-- 套用於 `fn` → 涵蓋該函式主體
-- 套用於 `type` → 涵蓋該型別以及附加於其上的任何 `implement` 區塊
-- 套用於 `module` 宣告 → 涵蓋檔案中的每個項目
+- 套用於 `fn` → 涵蓋該函式的原始碼範圍（span）
+- 套用於 `type` → 涵蓋該型別宣告的原始碼範圍
+- 套用於 `theorem`、`lemma`、`corollary` 或 `axiom` → 涵蓋該宣告的原始碼範圍
+- 套用於模組（檔案）層級 → 涵蓋檔案中的每一行
 
 ## 規則棄用與遷移 {#rule-deprecations-migration}
 
@@ -571,29 +573,30 @@ kind = "unsafe_block"
 
 ## 優先順序堆疊 {#precedence-stack}
 
-當 linter 解析 `(rule, file, item)` 的有效嚴重性時，會由上而下走訪此清單 — 最上層符合的規則勝出：
+當 `verum lint` 解析 `(rule, file, item)` 的有效嚴重性時，會依下列順序套用規則 — 優先權最高者優先：
 
-1. **CLI 旗標** — `-D rule`、`-W rule`、`-A rule`、`-F rule`。
-2. **原始碼內屬性** — 項目本身或任何外圍作用域上的 `@allow`、`@deny`、`@warn`。
-3. **作用中設定檔** — 透過 `--profile <name>` 選取。
-4. **個別檔案覆寫** — `[lint.per_file_overrides]`。
-5. **個別規則嚴重性** — `[lint.severity]`。
-6. **allow / deny / warn / disable 清單** — 頂層 `[lint]`。
-7. **Extends 預設集** — `recommended` / `strict` 等。
-8. **內建預設值** — 規則本身的固有層級。
+1. **原始碼內屬性** — 項目本身或外圍檔案上的 `@allow("rule")`、`@deny("rule")`、`@warn("rule")`（符合的最小行範圍勝出）。`@allow` 會在執行組態嚴重性查詢之前先捨棄符合的診斷；`@deny` 與 `@warn` 則會設定該項目的診斷層級，除非遭檔案或規則組態項目覆寫。
+2. **作用中設定檔** — 透過 `--profile <name>` 或 `$VERUM_LINT_PROFILE`（`[lint.profiles.<name>]`）選取，合併於基礎組態之上。
+3. **個別檔案覆寫** — `[lint.per_file_overrides]`（最長符合的 glob 模式勝出）。
+4. **個別規則嚴重性** — `[lint.severity]`。
+5. **allow / deny / warn / disable 清單** — 頂層 `[lint]`（`disabled`、`allowed`、`denied`、`warned`）。
+6. **Extends 預設集或群組** — `recommended` / `strict` / `minimal` / `relaxed` 或 `verum::<group>`。
+7. **內建預設值** — 規則本身的固有層級。
 
-空項目或未設定項目會向下遞補。明確的 `off` 會在該層停止串聯查找。
+空項目或未設定項目會向下遞補。明確的 `off`（或 `allow` / `disable`）會在該層抑制規則。個別規則嚴重性解析完成後，接著套用 CLI 執行期選項：`--severity <level>` 將輸出篩選至達到或高於該門檻的診斷、`--baseline` 靜音基準線內的既有問題，而 `--deny-warnings` / `--max-warnings <N>` 則控制結束狀態。
 
 ## CLI 介面 {#cli-surface}
 
-除了現有的 `--fix` 與 `--deny-warnings` 之外：
+除了 `--fix` 與 `--deny-warnings` 之外：
 
 ```bash
 verum lint --profile ci                  # active profile
 verum lint --explain unused-import       # docs + examples for a rule
 verum lint --list-rules                  # every known rule + category
+verum lint --list-groups                 # every lint group + member rules
 verum lint --validate-config             # config-only validation, exits 0/non-0
 verum lint --since origin/main           # only files changed vs ref
+verum lint --new-only-since origin/main  # only new issues introduced vs ref
 verum lint --severity error              # report at this level or higher
 verum lint --format human                # span-underlined human output
 verum lint --format sarif > x.sarif      # machine-readable
@@ -605,7 +608,7 @@ verum lint --watch                       # watch for changes, re-lint on save
 verum lint --threads 4                   # worker count (0 = sequential)
 ```
 
-來自 `verum build` 的 `-D`、`-W`、`-A`、`-F` 仍可作為單一規則覆寫繼續使用。
+`verum lint` **不**接受 `-D`、`-W`、`-A` 或 `-F` 旗標 — 那些旗標屬於 `verum build`，用於編譯器建置 lint（例如 `missing_intrinsic`、`missing_docs`、`missing_param_docs` 與 `doc_integrity`）。若要調整個別 `verum lint` 規則，請使用 `[lint.severity]`、`[lint.per_file_overrides]`、`[lint.profiles.*]` 或原始碼內的 `@allow` / `@deny` / `@warn` 屬性。
 
 ### `--max-warnings N` 預算 — `verum lint` {#--max-warnings-n-budget}
 
@@ -673,9 +676,9 @@ require_cap_for_ffi    = true
 [lint.architecture]
 strict_layering = true
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
 public_must_have_doc     = true

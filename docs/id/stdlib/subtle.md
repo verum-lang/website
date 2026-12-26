@@ -6,7 +6,7 @@ status: partial
 status_detail: "constant_time memiliki cakupan interpreter dan native parsial di core-tests/security/util/constant_time; zeroize tetap berstatus unverified di core-tests/security/util/zeroize (dengan pelestarian memset volatil disematkan pada tingkat codegen)."
 locale: "id"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "c99480fe7cb30cf5"
+canonicalSha256: "e0a709fbb5c2b4ad"
 slug: "/id/docs/stdlib/subtle"
 ---
 
@@ -19,9 +19,9 @@ Kode biasa ditentukan oleh nilai yang dihitungnya. Primitif di dalam
 menghitungnya — itulah sebabnya penulisan ulang naif lulus pengujian unit
 sambil membocorkan rahasia di produksi.
 
-- `core.subtle.constant_time` — kesetaraan irisan byte dan perbandingan tiga
-  arah yang disusun dengan masking bit tanpa-percabangan alih-alih `==` yang
-  melakukan hubung singkat.
+- `core.subtle.constant_time` — kesetaraan irisan byte, kesetaraan `Text`
+  UTF-8, dan perbandingan irisan byte tiga arah yang disusun dengan masking
+  bit tanpa-percabangan alih-alih `==` yang melakukan hubung singkat.
 - `core.subtle.zeroize` — penghapusan memori volatil (`secure_zero`,
   `secure_zero_text`, `secure_zero_bytes`) yang bertahan melewati eliminasi
   penyimpanan-mati di berbagai tingkat optimasi.
@@ -33,6 +33,7 @@ antara CSPRNG (`core.random.secure`) dan generator yang dapat direproduksi
 | Kebutuhan | Alternatif naif yang gagal | Gunakan sebagai gantinya |
 |---|---|---|
 | Membandingkan tag atau kunci rahasia terhadap byte tidak tepercaya | `==` (keluar pada byte berbeda pertama) | [`constant_time_eq`](#constant-time-equality) |
+| Membandingkan string UTF-8 rahasia (digest hex, token pembawa, MAC base64) | `==` pada `Text` (hubung singkat pada byte berbeda pertama) | [`constant_time_eq_text`](#constant-time-equality) |
 | Membandingkan array byte rahasia bilangan bulat besar atau panjang tetap | Perulangan `<` / `==` leksikografis | [`constant_time_compare`](#constant-time-equality) |
 | Menghapus byte rahasia atau `Text` sebelum drop | Penugasan biasa atau `memset` non-volatil (dihapus oleh DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
@@ -53,6 +54,10 @@ tag MAC atau token rahasia satu byte demi satu byte.
 rahasia dan pencarian memori yang diindeks rahasia pada tingkat sumber Verum:
 
 - `constant_time_eq(a, b)` memeriksa panjang publik terlebih dahulu, lalu berulang di setiap byte sambil mengakumulasikan `diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32))` dan menguji `diff == 0` satu kali setelah perulangan.
+- `constant_time_eq_text(a, b)` mendelegasikan secara langsung ke
+  `constant_time_eq(a.as_bytes(), b.as_bytes())` pada irisan byte UTF-8 yang
+  mendasarinya sehingga perbandingan string rahasia berbagi akumulator
+  tanpa-percabangan yang sama.
 - `constant_time_compare(a, b)` mengiterasi setiap byte dari irisan berpanjang sama dan menggunakan masker-nol bebas-percabangan `let nonzero_mask = (diff | (0 - diff)) >> 63; let zero_mask = !nonzero_mask; diff = diff | (d & zero_mask);` sehingga perbedaan byte tak-nol pertama dikunci tanpa percabangan di dalam perulangan; hanya nilai kembalian publik akhir (`-1`, `0`, atau `1`) yang diklasifikasikan pada akhirnya.
 
 ### Permukaan API {#api-surface}
@@ -60,11 +65,15 @@ rahasia dan pencarian memori yang diindeks rahasia pada tingkat sumber Verum:
 ```verum
 mount core.subtle.constant_time.{
     constant_time_eq,
+    constant_time_eq_text,
     constant_time_compare,
 };
 
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
+
+@verify(constant_time)
+public fn constant_time_eq_text(a: &Text, b: &Text) -> Bool;
 
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
@@ -73,10 +82,11 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | Fungsi | Kembalian | Perilaku pada panjang tidak sama |
 |---|---|---|
 | `constant_time_eq(a: &[Byte], b: &[Byte])` | `Bool` | Langsung mengembalikan `false`; panjang diperlakukan sebagai publik |
+| `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Langsung mengembalikan `false`; panjang byte UTF-8 diperlakukan sebagai publik |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Langsung membandingkan panjang (`-1` jika `a.len() < b.len()`, `1` jika tidak) |
 
 :::warning{title="Batas codegen saat ini untuk `@verify(constant_time)`"}
-Kedua fungsi membawa `@verify(constant_time)` di sumber untuk mendokumentasikan
+Ketiga fungsi membawa `@verify(constant_time)` di sumber untuk mendokumentasikan
 maksudnya dan menggunakan algoritma masker-bit murni-Verum yang menghindari
 percabangan bergantung-rahasia di tingkat sumber. **Verifikasi
 kompilator/codegen otomatis atas penurunan mesin waktu-konstan belum
@@ -89,9 +99,12 @@ dihasilkan untuk platform dan tingkat optimasi Anda.
 
 ### Kapan digunakan {#when-to-use}
 
-Selalu gunakan `constant_time_eq` alih-alih `==` saat membandingkan:
+Selalu gunakan `constant_time_eq` (untuk irisan byte) atau
+`constant_time_eq_text` (untuk nilai `Text` UTF-8) alih-alih `==` saat
+membandingkan:
 
-- Tag autentikasi berkunci HMAC, Poly1305, atau BLAKE3.
+- Tag autentikasi berkunci HMAC, Poly1305, atau BLAKE3 (byte mentah, hex,
+  atau base64).
 - Hash kata sandi, token pembawa (bearer token), kunci API, dan pengenal sesi.
 - Sidik jari sertifikat dan komponen byte tanda tangan.
 
@@ -102,11 +115,15 @@ panjang tetap yang sama sebelum membandingkan.
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
-mount core.subtle.constant_time.{constant_time_eq};
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
 
 fn verify_tag(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
     constant_time_eq(&expected, tag)
+}
+
+fn verify_bearer_token(expected: &Text, provided: &Text) -> Bool {
+    constant_time_eq_text(expected, provided)
 }
 ```
 
@@ -174,7 +191,7 @@ fn use_ephemeral_secret() {
 | Berkas | Peran |
 |---|---|
 | `core/subtle/mod.vr` | Modul payung yang mengekspor `constant_time` dan `zeroize` |
-| `core/subtle/constant_time.vr` | `constant_time_eq` dan `constant_time_compare` |
+| `core/subtle/constant_time.vr` | `constant_time_eq`, `constant_time_eq_text`, dan `constant_time_compare` |
 | `core/subtle/zeroize.vr` | `secure_zero`, `secure_zero_text`, dan `secure_zero_bytes` |
 
 ## Lihat juga {#see-also}

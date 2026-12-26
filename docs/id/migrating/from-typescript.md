@@ -4,7 +4,7 @@ title: Dari TypeScript
 description: "Untuk pengembang web — pemetaan tingkat tinggi konsep TS ke Verum."
 locale: "id"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "6d9967f93a8ba0c4"
+canonicalSha256: "99c936b764263b0f"
 slug: "/id/docs/migrating/from-typescript"
 ---
 
@@ -23,7 +23,7 @@ sepenuhnya setelah verifikasi.
 | `type Foo = { x: number }` | `type Foo is { x: Int };` (bentuk sintaksis yang sama) |
 | `type Status = "ok" \| "error"` | `type Status is Ok \| Error;` — tipe jumlah sejati |
 | `class Foo { constructor(x) {} greet() {} }` | `type Foo is { x: Int }; implement Foo { fn new(x: Int) -> Foo; fn greet(&self); }` |
-| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); }` |
+| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); };` |
 | `class Impl implements Greeter` | `implement Greeter for Impl` |
 | `array.map(f)`, `array.filter(p)` | `xs.iter().map(f).collect()`, `xs.iter().filter(p).collect()` |
 | `async function / await` | `async fn` / `.await` (sama) |
@@ -39,15 +39,15 @@ sepenuhnya setelah verifikasi.
 | `any` | `unknown` — tipe puncak, harus dipersempit |
 | `unknown` | `unknown` (maksud yang sama) |
 | `never` | `!` — tipe never |
-| `keyof T`, `T[K]` | refleksi tingkat tipe melalui `@type_fields(T)` |
+| `keyof T`, `T[K]` | refleksi waktu kompilasi melalui `core.meta.contexts.TypeInfo` dalam `meta fn` |
 | `as const` | `const NAME: T = ...;` di lokasi pengikatan |
 | `readonly` | `&T` — referensi bersifat imutabel secara bawaan; gunakan `&mut T` |
 | `throw new Error("msg")` | `throw Error.new("msg")` (di dalam fn yang mendeklarasikan `throws`) |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo` (atau `mount bar.{foo, baz}`) |
 | `export default` | `public fn / type / const` |
-| `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
-| `JSON.stringify(v)` | `json::to_string(&v)` |
+| `JSON.parse(s)` | `json.parse(&s) -> Result<JsonValue, JsonError>` (atau `parse_json(s) -> Result<Data, DataError>` dengan `Text` yang dimiliki) |
+| `JSON.stringify(v)` | `json.stringify(&v)` (atau `json.stringify_pretty(&v)` / `data.to_json()`) |
 | literal templat `` `hi ${x}` `` | `f"hi {x}"` (literal format) |
 
 ---
@@ -148,11 +148,11 @@ implement Counter {
 ```verum
 type Serializable is protocol {
     fn serialize(&self) -> Text;
-}
+};
 
 implement Serializable for User {
     fn serialize(&self) -> Text {
-        f"""{"id": {self.id}, "name": "{self.name}"}"""
+        f"""{{"id": {self.id}, "name": "{self.name}"}}"""
     }
 }
 ```
@@ -169,8 +169,11 @@ Antarmuka dapat memperluas antarmuka lain — `extends Base1 + Base2`.
 - **Batasan negatif**: `<T: Send + !Sync>` — tidak ada padanan di TS.
 - **Higher-kinded**: `<F<_>: Functor>` — TS agak bisa melakukan ini dengan
   tipe kondisional; Verum mendukungnya secara langsung.
-- `keyof`, `typeof`, tipe terpetakan (mapped types) → gunakan `@type_fields`, `@type_name`,
-  dll., pada waktu kompilasi melalui fungsi meta.
+- `keyof`, `typeof`, tipe terpetakan (mapped types) → gunakan refleksi waktu
+  kompilasi melalui `core.meta.contexts.TypeInfo` (`TypeInfo.fields_of<T>()`,
+  `TypeInfo.name_of<T>()`, dll.) di dalam `meta fn`. (Singkatan posisi
+  ekspresi `@type_fields` dan `@type_name` saat ini belum diimplementasikan
+  dan ditolak pada waktu kompilasi.)
 
 ---
 
@@ -181,7 +184,7 @@ Hampir identik:
 - `async function` → `async fn`.
 - `await` → `.await` (postfix).
 - `Promise<T>` → `Future<Output = T>`.
-- `Promise.all([p1, p2])` → `join_all(&[p1, p2]).await` atau
+- `Promise.all([p1, p2])` → `join_all([p1, p2]).await` atau
   `join(p1, p2).await` (mengembalikan tuple).
 - `Promise.race([p1, p2])` → `race(p1, p2).await`.
 
@@ -204,14 +207,14 @@ export const bar = 42;
 Verum:
 
 ```verum
-mount .self.util.{foo, bar};
+mount self.util.{foo, bar};
 
 public type Foo is { ... };
 public const BAR: Int = 42;
 ```
 
-Tidak ada ekspor bawaan (default export) — hanya ekspor bernama. `.self` untuk cog saat ini;
-`.super` untuk modul induk; `.crate` untuk akar cog.
+Tidak ada ekspor bawaan (default export) — hanya ekspor bernama. `self` untuk modul saat ini;
+`super` untuk modul induk; `cog` untuk akar cog saat ini.
 
 ---
 
@@ -231,8 +234,8 @@ try {
 
 ```verum
 // Verum: Result + `?`
-fn load(input: &Text) -> Result<Output, Error> {
-    let x = parse_json(input)?;
+fn load(input: &Text) -> Result<Output, JsonError> {
+    let x = json.parse(input)?;
     process(x)
 }
 
@@ -255,12 +258,12 @@ fn load_or_default(input: &Text) -> Output {
 | `tsc` / `tsc --noEmit` | `verum build` / `verum check` |
 | `jest` / `vitest` | `verum test` (himpunan flag bergaya libtest) |
 | `fast-check` | `@property` (bawaan — tipe penyempurnaan memberi makan generator) |
-| `jest --coverage` | `verum test --coverage` (cakupan berbasis sumber LLVM) |
+| `jest --coverage` | `verum test --coverage` (menginstrumentasi penghitung fungsi; ekspor ke diska belum diimplementasikan) |
 | `jest-junit` | `verum test --format junit` (bawaan) |
 | `eslint` | `verum lint` |
 | `prettier` | `verum fmt` |
-| `tsconfig.json` | `verum.toml` |
-| `package.json` | `verum.toml` (berkas yang sama) |
+| `tsconfig.json` | `Verum.toml` (juga menerima `verum.toml`) |
+| `package.json` | `Verum.toml` (berkas yang sama) |
 
 ---
 
@@ -309,7 +312,7 @@ Pemetaan penting:
 - **Blok `describe`** → pecah menjadi berkas `tests/*.vr` terpisah.
 - **`expect(...).toBe(...)`** → `assert_eq(left, right)`.
 - **`expect(...).toBeCloseTo(x, digits)`** → `assert_approx_eq(a, b, tol)`.
-- **`expect(fn).toThrow()`** → `catch_unwind(\|\| fn())` dan pastikan `Result`-nya adalah `Err`. (`assert_panics` terbaca sebagai padanan yang lebih dekat tetapi saat ini tidak berfungsi — lihat panduan pengujian.)
+- **`expect(fn).toThrow()`** → `catch_unwind(|| f())` dan pastikan `Result`-nya adalah `Result.Err`. (`assert_panics` terbaca sebagai padanan yang lebih dekat tetapi saat ini tidak berfungsi — lihat panduan pengujian.)
 - **`test.each(...)`** → `@test_case(...)` (satu atribut per baris).
 - **`fc.assert(fc.property(...))`** → `@property` pada `fn` bertipe.
 - **`it.skip` / `xit`** → `@ignore(reason = "…")`.
@@ -332,7 +335,9 @@ Panduan langkah demi langkah: **[Tutorial → Panduan langkah demi langkah pengu
    — karena akan merusak sistem tipe.
 3. **"Di mana pengetikan struktural?"** — Verum menggunakan pengetikan nominal demi
    keamanan. Dua rekaman yang identik secara struktural merupakan tipe yang berbeda.
-   Gunakan `@derive(From, Into)` untuk mengonversi secara eksplisit.
+   Tulis blok `implement From<A> for B { fn from(value: A) -> B { ... } }`
+   eksplisit untuk mengonversi secara eksplisit (yang juga menyediakan `Into<B>`
+   melalui implementasi selimut standar).
 4. **"Di mana perantaian metode pada string?"** — `s.trim().to_uppercase().replace(&"A", &"B")`.
    Bentuknya sama; sebagian metode menerima `&Text` di mana TS menerima string biasa.
 5. **"Mengapa `List<T>` bukan `T[]`?"** — `[T; N]` adalah larik berukuran tetap;

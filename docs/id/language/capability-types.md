@@ -4,7 +4,7 @@ title: "Tipe Kapabilitas"
 description: "Atenuasi kapabilitas yang aman terhadap tipe dengan `T with [Read, Write, ...]`."
 locale: "id"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ed17863073773bb"
+canonicalSha256: "2579012bed96def0"
 slug: "/id/docs/language/capability-types"
 ---
 
@@ -151,7 +151,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -182,32 +182,40 @@ kapabilitasnya. Pola umumnya:
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 Sebuah `Mutation` tidak dapat menerima `DatabaseReadOnly` — batas protokol
 melarangnya.
 
-## Asersi kapabilitas di situs pemanggilan {#capability-assertion-at-call-sites}
+## Pemeriksaan kapabilitas di batas {#capability-assertion-at-call-sites}
 
-Untuk API lintas-batas (FFI, batas konteks tak bertipe),
-intrinsik **`assert_capability`** melakukan pemeriksaan *runtime* satu kali
-dan mempersempit tipenya:
+Di dalam kode Verum biasa, pemeriksaan kapabilitas bersifat statis sepenuhnya —
+tipe parameter fungsi (`db: Database with [Read, Write]`) menegakkan atenuasi
+pada waktu kompilasi tanpa makro atau cast waktu jalan apa pun.
+
+Pada batas tanpa tipe (seperti *handle* FFI atau deskriptor eksternal), bungkus
+batas tersebut dalam konstruktor terperiksa yang memvalidasi izin dan
+mengembalikan `Result` yang membawa tipe kapabilitas yang telah dipersempit:
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // panik jika tidak ada
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-Di dalam kode Verum biasa, pintu keluar darurat ini jarang diperlukan — relasi
-subtipe statis membawa kapabilitas secara otomatis.
+Setelah dikonstruksi, relasi subtipe statis membawa himpunan kapabilitas
+melalui setiap pemanggilan hilir secara otomatis.
 
 ## Hubungan dengan `&T`, `&mut T`, dan tingkat referensi {#relationship-with-t-mut-t-and-tiers}
 

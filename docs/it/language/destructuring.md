@@ -4,7 +4,7 @@ title: Destrutturazione
 description: "Destrutturazione di tuple, array, record e pattern annidati in `let`, assegnamento e parametri."
 locale: "it"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/it/docs/language/destructuring"
 ---
 
@@ -96,7 +96,9 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### Varianti {#variants}
 
-La destrutturazione di varianti combina le forme a record e a tupla:
+La destrutturazione di varianti combina le forme a record e a tupla. Poiché un
+tipo somma a più varianti è **refutabile**, un semplice `let` viene rifiutato
+— usa `let ... else`, `if let` o `match`:
 
 ```verum
 type Event is
@@ -104,10 +106,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // variante a tupla
-let Event.Keypress { code, modifiers } = ev; // variante a record
-let Event.Tick = ev;                         // variante unitaria
+let Event.Click(pos) = ev else { return; };  // variante a tupla refutabile
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+Un semplice `let` è valido solo per un tipo irrefutabile a singola variante.
 
 ## Assegnamento con destrutturazione {#destructuring-assignment}
 
@@ -124,11 +132,14 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // assegnamento per posizione nell'array
 ```
 
-Assegnamento con destrutturazione di record:
+L'assegnamento con destrutturazione di record riassegna variabili mutabili
+esistenti nominate dal pattern:
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // aggiorna il campo timeout
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // riassegna la locale `timeout`
+cfg.timeout = timeout;
 ```
 
 ### Assegnamento composto con destrutturazione {#compound-assignment-with-destructuring}
@@ -149,7 +160,7 @@ Quando una destrutturazione può fallire — un pattern refutabile — usa `let 
 per imporre un ramo alternativo divergente:
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -178,8 +189,8 @@ all'uscita dallo scope sia al Livello 0 sia al Livello 1 AOT.
 Più pattern refutabili possono concatenarsi con `&&` in `if`/`while`:
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -193,7 +204,7 @@ I binding si accumulano: `a` è nello scope quando si valuta il pattern di
 `while let` funziona allo stesso modo:
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -220,22 +231,26 @@ for (i, item) in items.enumerate() {
 
 ## Destrutturazione nei parametri di funzione {#destructuring-in-function-parameters}
 
-Il pattern di un parametro può essere qualsiasi pattern:
+Il pattern di un parametro può essere qualsiasi pattern **irrefutabile**
+(tuple, record, array a lunghezza fissa):
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// Rifiutato — una variante di un tipo somma a più varianti è refutabile:
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
 I pattern sui parametri devono essere **irrefutabili** — devono sempre
-corrispondere. Un pattern refutabile (ad esempio una variante) in posizione di parametro
-è un errore di compilazione. Usa `match` all'interno del corpo quando ti
-serve una forma refutabile.
+corrispondere. Un pattern refutabile (come una variante di un tipo somma a più
+varianti) in posizione di parametro è un errore di compilazione. Usa `match`
+all'interno del corpo quando ti serve una forma refutabile.
 
 ## Resto e valori ignorati {#rest-and-ignore}
 
@@ -269,14 +284,21 @@ Destrutturazione, assegnamento e `let else` supportano tutti le forme annidate.
 
 ## Attributi sui pattern {#attributes-on-patterns}
 
-I singoli binding di un pattern possono portare attributi, per suggerimenti
-di ottimizzazione o documentazione:
+I pattern dei parametri di funzione possono portare attributi validi per i
+parametri, come `@unused`, `@noescape` o `@no_alias`:
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+Gli attributi destinati a funzioni o tipi, come `@must_use` e `@cold`, si
+associano alla dichiarazione della funzione o del tipo anziché ai singoli
+parametri (`W0401`) o ai binding `let` (le istruzioni `let` non accettano
+attributi tra `let` e il pattern).
 
 ## Grammatica {#grammar}
 

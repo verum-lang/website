@@ -4,7 +4,7 @@ title: 泛型
 description: "型別參數、約束邊界、高階型別 (HKT)、存在型別、kind 標註、上下文多型與宇宙多型。"
 locale: "zh-tw"
 canonicalId: "language/generics"
-canonicalSha256: "77ff4bb03b0e050f"
+canonicalSha256: "7281d6767fd877ba"
 slug: "/zh-tw/docs/language/generics"
 ---
 
@@ -86,15 +86,15 @@ fn show_all<I: Iterator>(it: I)
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -143,14 +143,14 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 }
 ```
 
-單一函式上可以疊加四種契約／約束子句形式——兩種置於 `where` 之下（約束邊界／meta），以及兩種作為裸關鍵字各自獨立成行的簽章（契約子句）：
+單一函式上可以疊加四種契約／約束子句形式——兩種置於 `where` 之下（約束邊界／meta），以及兩種契約子句（裸關鍵字，外加用於後置條件的 `where ensures`）：
 
 - `where T: Bound` — 泛型約束（緊接在 `where` 關鍵字之後）。
 - `where meta <expr>` — 針對泛型的編譯期述詞。
-- `requires <expr>` — 執行期前置條件（precondition）。裸寫，獨立佔用自己的簽章行；若有多個前置條件請重複該關鍵字（不可用逗號連接）。
-- `ensures <expr>` — 執行期後置條件（postcondition）。裸寫；每個子句一個關鍵字（不可用逗號連接）。
+- `requires <expr>` — 前置條件（precondition）子句。裸寫，獨立佔用自己的簽章行；多個述詞可以使用逗號分隔（`requires a, b`），或重複 `requires` 關鍵字。
+- `ensures <expr>` — 後置條件（postcondition）子句。裸寫（`ensures p, q` 或重複 `ensures` 子句），或使用 `where ensures <expr>`（以逗號分隔的 `ensures` 項目）。
 
-將 `where` 前綴與契約關鍵字結合的 `where requires` / `where ensures` 寫法目前**無法**通過語法解析——請使用裸寫形式。
+`where requires` 目前**無法**通過語法解析——請一律使用裸寫的 `requires` 關鍵字撰寫前置條件。
 
 完整語法請參閱 [language/functions](/zh-tw/docs/language/functions#contracts) 與 [驗證 → 契約](/zh-tw/docs/verification/contracts)。
 
@@ -280,7 +280,7 @@ fn make_iter() -> some I: Iterator<Item = Int> {
 呼叫端看到的只是「*某個*產生 `Int` 的迭代器」——他們可以進行迭代，但不知道具體型別。三個相關但截然不同的概念：
 
 - `some I: P`（位於回傳位置）—— 存在型別（existential）本身：此函式將一個具體型別隱藏在約束邊界 `P` 之後，該型別由函式決定，對呼叫端是不透明的（opaque）。
-- 一般的泛型約束 `<T: P>`（位於參數位置）—— 由呼叫端選擇具體型別；函式會針對每個型別進行單態化（monomorphised），與[靜態 vs 動態分派](/zh-tw/docs/language/protocols#static-vs-dynamic-dispatch)相同。Verum 沒有提供 `impl Trait` 出現在引數位置的語法糖。
+- 一般的泛型約束 `<T: P>`（位於參數位置）—— 由呼叫端選擇具體型別；函式會針對每個型別進行單態化（monomorphised），與[靜態 vs 動態分派](/zh-tw/docs/language/protocols#static-vs-dynamic-dispatch)相同。明確的 `<T: P>` 參數為慣用風格，而語法亦接受寫作 `implement P`（或上下文別名 `impl P`）的靜態協定型別。
 - `dyn T` —— 透過 vtable 實現的執行期多型；效率較低，但支援異質集合。
 
 存在型別別名：
@@ -296,9 +296,9 @@ type Plugin is some P: PluginInterface;
 在編譯期從型別計算出型別：
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 右側是使用這些參數的型別運算式；沒有需要執行的函式主體——編譯器會在具現化時直接替換。

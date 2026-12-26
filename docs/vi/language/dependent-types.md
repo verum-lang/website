@@ -4,7 +4,7 @@ title: Kiểu phụ thuộc
 description: "Tài liệu Verum: Kiểu phụ thuộc."
 locale: "vi"
 canonicalId: "language/dependent-types"
-canonicalSha256: "d140ff99a80e2c05"
+canonicalSha256: "093fa3fb48e8283a"
 slug: "/vi/docs/language/dependent-types"
 ---
 
@@ -60,17 +60,7 @@ vị trí khai báo trong thư viện chuẩn, nên bước suy luận cấp cho
 kiểu mới* — và biến kiểu này hợp nhất với `Int`, với `Wrapped`, với bất kỳ thứ gì
 mà chữ ký bao quanh vô tình khai báo.
 
-Cảnh báo `warning<E0410>: unknown meta-function` từng đi kèm với những lời gọi này
-nay đã không còn, và nó vốn chưa bao giờ là chẩn đoán đúng:
-bộ phân tích cú pháp trước đây thiếu quy tắc tiền tố mà cả bộ kiểm tra kiểu và trình
-xác thực thuộc tính đều có, nên nó báo lỗi cho những tên mà trình biên dịch cố ý
-chấp nhận. Thứ thay thế nó chỉ lên tiếng khi không có gì triển khai tên đó, và
-nó lên tiếng từ khâu sinh mã, nơi có thể biết được điều đó.
-
-Vì vậy, các GIÁ TRỊ nay đã là thật — `@builtin_refl(x)` chạm tới nhánh
-`CubicalExtended` của nó thay vì biên dịch thành `nil`. Kiểu (TYPE) thì vẫn là
-biến kiểu mới ở trên, đó là lý do ví dụ dưới đây kiểm tra kiểu thành công
-ở nơi lẽ ra nó không nên thành công. Hãy đọc sự bảo đảm đó như ý định thiết kế, chứ không phải hành vi chấp nhận hiện tại.
+Mặc dù `@builtin_refl(x)` biên dịch thành nhánh mã byte `CubicalExtended` mà không phát ra `E0410`, bước suy luận vẫn gán cho các lời gọi `@builtin_*` biến kiểu mới đó — vì vậy một chữ ký không khớp như `let x: Int = myrefl(7);` không bị từ chối ở thời điểm kiểm tra kiểu. Hãy xem các bảo đảm ở mức kiểu trong các ví dụ HoTT dưới đây là ý định thiết kế cho đến khi việc định kiểu `@builtin_*` được nối kết với các khai báo trong thư viện chuẩn của chúng.
 :::
 
 ## Kiểu Sigma (cặp phụ thuộc) {#sigma-types-dependent-pairs}
@@ -109,7 +99,7 @@ phụ thuộc vào _giá trị_ `n`, chứ không phải một chữ số ở m�
 
 Verum cho phép bạn viết một hàm phụ thuộc theo hai cách tương đương nhau.
 Cả hai đều được tinh chế (elaborate) thành cùng một kiểu hàm phụ thuộc lõi (`Π`) trong
-nhân. Cả hai đều đã được biên dịch trước khi viết tại đây.
+nhân.
 
 **1. Chữ ký `fn` phụ thuộc giá trị** — dạng dùng hằng ngày:
 
@@ -119,14 +109,17 @@ fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
 }
 ```
 
-**2. Mệnh đề `where` / `ensures`** — được ưu tiên khi quan hệ
-phức tạp hoặc khi bạn muốn đặt một tên riêng cho chứng minh:
+**2. Mệnh đề hợp đồng `requires` / `ensures`** — được ưu tiên khi quan hệ
+phức tạp hoặc khi bạn muốn liên hệ đầu vào và đầu ra một cách tường minh:
 
 ```verum
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v.clone();
+    out.push(x);
+    out
+}
 ```
 
 :::caution{title="Không có cú pháp bề mặt `Pi` tường minh"}
@@ -181,10 +174,10 @@ Kiểu tinh chỉnh và kiểu phụ thuộc là **hai cú pháp cho cùng một
 ```verum
 type Apply<F<_>, A> is F<A>;
 
-type Matrix<const R: Int, const C: Int, T> is
+type Matrix<R: meta Int, C: meta Int, T> is
     { data: [[T; C]; R] };
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     m1: &Matrix<A, B, T>,
     m2: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -243,11 +236,12 @@ này để biết điều đó khiến bạn phải trả giá gì.
 
 ## Kiểu khoảng {#interval-type}
 
-Khoảng `I` là miền xác định của các đường đi: `I` có hai điểm đầu mút
-`i0, i1` và một cấu trúc liên tục.
+Kiểu nguyên thủy tích hợp sẵn `Interval` (được đặt bí danh là `I` trong `core.math.hott`)
+là miền xác định của các đường đi: nó có hai điểm đầu mút `i0` và `i1` cùng một
+cấu trúc đại số De Morgan liên tục.
 
 ```verum
-type PathLike<A> is fn(i: I) -> A;
+type PathLike<A> is fn(i: Interval) -> A;
 // với p(i0) = a và p(i1) = b
 ```
 
@@ -277,7 +271,7 @@ type Interval is
 ```
 
 **Dạng chú thích kiểu** phản ánh cách trình bày toán học `Path<C>(a, b)`
-và là cách viết được sử dụng xuyên suốt `core/math/hott.vr`:
+(và dùng `HottPath<...>` trong `core/math/hott.vr`, như trong `Pushout`):
 
 ```verum
 type S1 is
@@ -292,7 +286,7 @@ type Susp<A> is
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
-    | push(c: C): Path<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
+    | push(c: C): HottPath<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
 ```
 
 Cả hai dạng đều hạ bậc xuống cùng một siêu dữ liệu `PathConstructor` trên
@@ -314,7 +308,7 @@ phép vận chuyển dọc theo đường đi đó vận hành thực sự ở m
 và nằm trong `core/math/hott.vr`:
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> Path<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
 ```
 
 Vì nó là một tiên đề chứ không phải một nội hàm meta, mọi lần sử dụng `ua`
@@ -323,14 +317,15 @@ cụ thể, bạn có thể thực hiện vận chuyển:
 
 ```verum
 // Bây giờ chúng ta có thể vận chuyển một giá trị dọc theo phép tương đương:
-let p: Path<Type>(A, B) = ua(e);
+let p: HottPath<Type>(A, B) = ua(e);
 let b: B = transport(p, a);
 // Và bộ chuẩn hóa lập phương tính toán xem transport làm gì —
 //   transport(ua(e), x)       ↦ e.forward(x)
 //   transport(sym(ua(e)), x)  ↦ e.inverse(x)
 //   transport(refl, x)        ↦ x
 // — nên không có proxy lúc chạy; phép tương đương được khử về mặt tính toán
-// bởi các quy tắc rút gọn lập phương trong verum_smt.cubical_tactic.
+// bởi các quy tắc rút gọn lập phương trong
+// verum_types::cubical và verum_smt::cubical_tactic.
 ```
 
 ## Xóa bỏ chứng minh {#proof-erasure}
@@ -352,8 +347,8 @@ thao tác đồng nhất trong mã byte. Mô hình chi phí:
   trước khi có thể chấp nhận một yêu cầu khác".
 - **Xác thực không chi phí**: `Vec` có độ dài nằm trong kiểu đồng nghĩa với việc
   không bao giờ cần kiểm tra biên lúc chạy.
-- **Lập luận kiểu HoTT**: kiểu thương (quotient types), địa phương hóa (localisations), bộ xử lý hiệu ứng
-  được biểu diễn như các phép tương đương.
+- **Lập luận kiểu HoTT**: kiểu thương (quotient types), địa phương hóa (localisations), và các cấu trúc
+  đại số được biểu diễn sai khác một phép tương đương.
 
 ## Khi nào không nên dùng {#when-not-to}
 
@@ -361,63 +356,79 @@ thao tác đồng nhất trong mã byte. Mô hình chi phí:
 - Khi mới đọc Verum lần đầu. Hãy bắt đầu với kiểu tinh chỉnh, chỉ nâng lên khi
   bạn có lý do thực sự.
 
-## Tensor — hình dạng trong kiểu {#tensors-shape-in-the-type}
+## Tensor — hình dạng tĩnh và lúc chạy {#tensors-shape-in-the-type}
 
-Kiểu `Tensor<T: Numeric, meta Shape: [USize]>` của thư viện chuẩn là
-ứng dụng thực chiến của kiểu phụ thuộc. Hình dạng là một danh sách kích thước
-tại thời điểm biên dịch; trình biên dịch kiểm tra mọi phép toán đối chiếu với nó.
+Verum tách biệt việc theo dõi hình dạng tại thời điểm biên dịch khỏi tính toán tensor
+N chiều có hình dạng lúc chạy trên ba bề mặt:
+
+1. **Hằng tensor CPU ở cấp độ ngôn ngữ** (`tensor<D1, D2> Float32 { ... }`) —
+   các kích thước cụ thể được trình biên dịch theo dõi trực tiếp, đánh dấu lỗi
+   không khớp quảng bá (broadcasting) trước khi thực thi (xem
+   **[Kiểu tensor](/vi/docs/language/tensor-types)**).
+2. **Mảng và ma trận có hình dạng tại thời điểm biên dịch** (`[T; N]`, cùng với
+   `StaticVector<T, N>` và `StaticMatrix<T, M, N>` trong `core.math.linalg`) —
+   các chiều là tham số `meta` (`N: meta USize`), và mã người dùng có thể
+   xây dựng các lớp bọc có hình dạng tĩnh được tham số hóa bởi `Shape: meta [USize]`.
+3. **Tensor N chiều có hình dạng lúc chạy** (`core.math.tensor`) —
+   `public type Tensor<T> is DynTensor<T>;` nhận một tham số kiểu phần tử
+   duy nhất và cung cấp các hàm tự do (`matmul`, `transpose`, `permute`,
+   `softmax`, `reshape`) để kiểm tra hợp lệ hình dạng một cách động.
+
+Một hạt nhân chú ý tích vô hướng có tỷ lệ (scaled dot-product attention) trên
+`core.math.tensor.Tensor<T>` sử dụng các hàm tự do có hình dạng lúc chạy đó:
 
 ```verum
-mount core.math.tensor.{Tensor, matmul, softmax, reshape};
+mount core.math.tensor.{Tensor, matmul, permute, softmax};
 
-fn attention<
-    T: Numeric,
-    const B: USize,          // lô (batch)
-    const H: USize,          // số đầu (heads)
-    const L: USize,          // độ dài chuỗi (sequence length)
-    const D: USize,          // số chiều mỗi đầu
->(
-    q: &Tensor<T, [B, H, L, D]>,
-    k: &Tensor<T, [B, H, L, D]>,
-    v: &Tensor<T, [B, H, L, D]>,
-) -> Tensor<T, [B, H, L, D]> {
-    let kt = k.transpose<[0, 1, 3, 2]>();              // [B, H, D, L]
-    let scores: Tensor<T, [B, H, L, L]> = matmul(q, &kt);
-    let probs = softmax<_, _, 3>(&scores);             // softmax trên chiều cuối
-    matmul(&probs, v)
+fn attention(
+    q: &Tensor<Float>,   // hình dạng [B, H, L, D]
+    k: &Tensor<Float>,   // hình dạng [B, H, L, D]
+    v: &Tensor<Float>,   // hình dạng [B, H, L, D]
+) -> Tensor<Float> {
+    let kt = permute(k, &[0, 1, 3, 2]);          // [B, H, D, L]
+    let scores = matmul(q, &kt);                 // [B, H, L, L]
+    let probs = softmax(&scores, 3);             // softmax trên trục cuối
+    matmul(&probs, v)                            // [B, H, L, D]
 }
 ```
 
-Mọi thứ chịu tải chính đều được *kiểm tra kiểu*:
+Khi bạn muốn các bất biến hình dạng được kiểm tra tĩnh trên các lớp bọc bậc N
+tùy chỉnh, hãy tham số hóa kiểu lớp bọc bằng cú pháp chuẩn `name: meta Type`
+và gắn ràng buộc `where meta`:
 
-- `matmul(a: [M, K], b: [K, N]) -> [M, N]` — sự sai lệch kích thước
-  sẽ là một lỗi biên dịch, chứ không phải lỗi `DimensionError` lúc chạy.
-- `transpose<Perm>` mang ràng buộc `where meta Perm.is_permutation_of(0..ndim)`.
-- `softmax<_, _, Dim>` mang ràng buộc `where meta Dim < ndim`.
-- `reshape<NewShape>` mang ràng buộc `where meta Shape.product() == NewShape.product()`.
+```verum
+type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
+    inner: Tensor<T>,
+};
 
-Cùng kiểu `Tensor` đó là đường dẫn mã cho SIMD trên CPU, GPU (MLIR),
-và vi phân tự động (`@differentiable`). Việc hạ xuống hình dạng động lúc chạy là
-tường minh — `DynTensor<T>` với phép chuyển đổi `try_static<Shape>() ->
-Maybe<Tensor<T, Shape>>` ở các ranh giới.
+fn reshape_static<
+    T: Numeric,
+    OldShape: meta [USize],
+    NewShape: meta [USize],
+>(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
+    where meta OldShape.product() == NewShape.product()
+{
+    ShapedTensor { inner: reshape(&t.inner, &NewShape) }
+}
+```
 
 ## Ví dụ minh họa — API ma trận an toàn về hình dạng {#worked-example-a-shape-safe-matrix-api}
 
 ```verum
-type Matrix<const R: Int, const C: Int, T: Numeric> is
+type Matrix<R: meta Int, C: meta Int, T: Numeric> is
     { data: [[T; C]; R] };
 
-fn zeros<const R: Int, const C: Int, T: Numeric>() -> Matrix<R, C, T> {
+fn zeros<R: meta Int, C: meta Int, T: Numeric>() -> Matrix<R, C, T> {
     Matrix { data: [[T.zero(); C]; R] }
 }
 
-fn identity<const N: Int, T: Numeric>() -> Matrix<N, N, T> {
+fn identity<N: meta Int, T: Numeric>() -> Matrix<N, N, T> {
     let mut m = zeros<N, N, T>();
     for i in 0..N { m.data[i][i] = T.one(); }
     m
 }
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     x: &Matrix<A, B, T>,
     y: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -442,7 +453,8 @@ fn caller() {
 
 Lỗi hình dạng là một sự không khớp kiểu, không phải lỗi `DimensionError` lúc chạy.
 Xem **[Sổ tay mẫu → tensor an toàn hình dạng](/vi/docs/cookbook/shape-safe)**
-để tìm hiểu `Tensor<Dims, T>` của thư viện chuẩn giúp tổng quát hóa mẫu hình này.
+để tìm hiểu `StaticMatrix<T, M, N>` trong `core.math.linalg` bên cạnh
+`DynTensor<T>` / `Tensor<T>` có hình dạng lúc chạy trong `core.math.tensor`.
 
 ## Liên hệ với nhân tin cậy {#relation-to-the-trusted-kernel}
 

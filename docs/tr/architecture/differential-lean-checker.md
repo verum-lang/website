@@ -4,7 +4,7 @@ title: Diferansiyel Lean Denetleyicisi
 description: "Verum'un güvenilir taban çekirdeği ile bağımsız bir Lean yürütülebilir dosyası (`verum_replay_checker`) arasındaki sertifika bazlı uyuşma kapısı. 24 sertifikalık kanonik bir test demeti her iki sistemden geçirilir; sertifika bazlı kararların uyuşması gerekir. Üçlü kanıtlayıcı yeniden oynatması sağlamlık dışa aktarımının meta-teori biçimini denetlerken, bu kapı işlemsel çekirdeği — yani yeniden gerçeklenim ile aynı kabul/ret yargılarını — denetler."
 locale: "tr"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "f2adbc41d72fc6b8"
+canonicalSha256: "759fc92cde047fa1"
 slug: "/tr/docs/architecture/differential-lean-checker"
 ---
 
@@ -40,7 +40,7 @@ ortaya çıkardığı temsili hata sınıfı için
 | Çekirdek | Gerçeklenim |
 |----------|-------------|
 | **Güvenilir taban** | Bir de Bruijn `Term` kalkülüsü üzerinde çekirdeğin çift yönlü tür denetleyicisi. Karar otoritesi. |
-| **Lean referansı** | Yapısal olarak özdeş bir `Term` ADT üzerinde Lean 4 ile bağımsız yeniden gerçeklenim (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`). Dört DEFECT düzeltmesinin tümünü yansıtır (η-tamlığı, evren taşması koruması, whnf yakıt tavanı, iddia edilen türün bir tür olduğu doğrulaması). |
+| **Lean referansı** | Yapısal olarak özdeş bir `Term` ADT üzerinde Lean 4 ile bağımsız yeniden gerçeklenim (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`). Sağlamlaştırılmış dört çekirdek değişmezini yansıtır: η-tamlığı, evren taşması koruması, WHNF yakıt tavanı ve iddia edilen tür doğrulaması. |
 
 İki gerçeklenim aynı türleme kuralı belirtimine
 (`crates/verum_kernel/src/proof_tree.rs` ve

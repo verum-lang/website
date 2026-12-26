@@ -5,7 +5,7 @@ description: "Các phản mẫu bản thể luận ranh giới, vòng đời và
 slug: "/vi/docs/architecture-types/anti-patterns/articulation"
 locale: "vi"
 canonicalId: "architecture-types/anti-patterns/articulation"
-canonicalSha256: "82fb9658ea960b6e"
+canonicalSha256: "1ddb5d6f5c568d50"
 ---
 
 # Bản thể luận ranh giới / vòng đời / quyền năng + vệ sinh diễn đạt CVE (AP-011..AP-026 + AP-033..AP-040) {#boundary-lifecycle-capability-ontology-cve-articulation-hygiene-ap-011-ap-026-ap-033-ap-040}
@@ -543,21 +543,31 @@ thuyết ô-tô-mát, lý thuyết điều khiển, giao thức phân tán, hệ
 thiết kế thể chế) đòi hỏi phải khai báo tường minh để tạo tác không âm
 thầm kế thừa ngữ nghĩa CHL mà nó không thỏa mãn.
 
-**Khắc phục.** Thêm `anchoring` vào `@arch_module(declarations: ...)`:
+**Khắc phục.** Cung cấp `anchoring` bên trong `ShapeDeclarations` bất cứ khi nào một cog `Lifecycle.Theorem(...)` vận hành dưới một nền tảng tùy chỉnh không thuộc CHL. Vì `verum_kernel::arch_parse::parse_foundation` hiện chỉ chấp nhận sáu biến thể trần chuẩn tắc thuộc CHL (`ZfcTwoInacc`, `Hott`, `Cubical`, `Cic`, `Mltt`, `Eff`) trong `@arch_module(foundation: ...)` và từ chối `CustomFoundation(...)` với lỗi `ArchParseError.UnknownVariant`, một nền tảng tùy chỉnh được khởi tạo bằng mã trên `ModuleShape` (hoặc được trích dẫn qua `@framework(<corpus>, "<citation>")` cùng với khai báo thuộc tính):
 
 ```verum
-@arch_module(
-    lifecycle: Lifecycle.Theorem("v1.0"),
-    foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
-    declarations: ShapeDeclarations {
-        anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
-        // ... hoặc ControlTheory, DistributedProtocols, FunctionalSystems,
-        //     InstitutionalDesign, CustomAnchoring("...")
-        ..shape_declarations_empty()
-    },
-)
-module my_app.automaton;
+mount core.architecture.types.{
+    FormalAnchoring, Foundation, Lifecycle, ModuleShape,
+    ShapeDeclarations, shape_declarations_empty,
+    shape_default_for_unannotated,
+};
+
+public fn automaton_shape() -> ModuleShape {
+    ModuleShape {
+        lifecycle:  Lifecycle.Theorem("v1.0"),
+        foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
+        declarations: Maybe.Some(ShapeDeclarations {
+            anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
+            // ... hoặc ControlTheory, DistributedProtocols, FunctionalSystems,
+            //     InstitutionalDesign, CustomAnchoring("...")
+            ..shape_declarations_empty()
+        }),
+        ..shape_default_for_unannotated()
+    }
+}
 ```
+
+Khi dùng `@arch_module(...)` trên một mô-đun có kho ngữ liệu bên ngoài nằm ngoài CHL, hãy gắn `@framework(dfa_corpus, "...")` và khai báo `declarations: ShapeDeclarations { anchoring: Maybe.Some(FormalAnchoring.AutomataTheory), ..shape_declarations_empty() }` trực tiếp trên thuộc tính.
 
 ---
 

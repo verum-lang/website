@@ -4,7 +4,7 @@ title: "Xử lý lỗi"
 description: "Tài liệu Verum: Xử lý lỗi."
 locale: "vi"
 canonicalId: "language/error-handling"
-canonicalSha256: "29c73e213663aea1"
+canonicalSha256: "319eef3518946566"
 slug: "/vi/docs/language/error-handling"
 ---
 
@@ -194,23 +194,35 @@ Không có trường hợp `Err(DivByZero)` vì `b` không thể bằng không �
 
 ## Giám sát {#supervision}
 
-Đối với các hệ thống đồng thời chạy dài hạn, `Supervisor` khởi động lại các
-tác vụ bị lỗi theo một chính sách:
+Đối với các hệ thống đồng thời chạy dài hạn, `SupervisorHandle` (triển khai
+giao thức `Supervisor` trong `core.runtime.supervisor`) giám sát và khởi động
+lại các tác vụ con bị lỗi theo một `SupervisionStrategy`:
 
 ```verum
-let sup = Supervisor.new(SupervisionStrategy.OneForOne);
-sup.spawn(ChildSpec {
-    name: "worker",
-    task: worker_loop(),
-    restart: RestartPolicy.Permanent,
-});
-sup.run().await;
+mount core.runtime.supervisor.{
+    ChildSpec,
+    SupervisorConfig,
+    SupervisorError,
+    SupervisorHandle,
+};
+
+async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
+    let sup = SupervisorHandle.new(SupervisorConfig.one_for_one("workers"));
+    sup.supervise(worker_loop, ChildSpec.permanent("worker")).await?;
+    Result.Ok(sup)
+}
 ```
 
-Các chính sách:
-- `OneForOne` — khởi động lại tác vụ bị lỗi, giữ các tác vụ ngang hàng tiếp tục chạy.
-- `OneForAll` — khởi động lại tác vụ bị lỗi và tất cả các tác vụ ngang hàng của nó.
-- `RestForOne` — khởi động lại tác vụ bị lỗi và tất cả các tác vụ được khởi động sau nó.
+`supervise` nhận vào một hàm tạo future (`fn() -> F`) để bộ giám sát có thể
+khởi tạo một future mới ở mỗi lần khởi động lại, đi kèm một `ChildSpec` được
+cấu hình với `SupervisorRestartStrategy` (`Permanent`, `Transient`, hoặc
+`Temporary`). Gọi `sup.shutdown().await` để dừng bộ giám sát và toàn bộ các
+tác vụ con đang được giám sát một cách gọn gàng.
+
+Các chiến lược giám sát (`SupervisionStrategy`):
+- `OneForOne` — chỉ khởi động lại tác vụ con bị lỗi, giữ các tác vụ ngang hàng tiếp tục chạy.
+- `OneForAll` — khởi động lại tác vụ con bị lỗi và tất cả các tác vụ ngang hàng của nó.
+- `RestForOne` — khởi động lại tác vụ con bị lỗi và tất cả các tác vụ con được khởi động sau nó.
 
 ## Cầu dao ngắt mạch {#circuit-breakers}
 
@@ -335,9 +347,8 @@ async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
         else               { breaker.record_failure(); }
 
         match outcome {
-            Result.Ok(_)                  => Logger.info(&f"sent {ev.id}"),
-            Result.Err(Error.CircuitOpen) => return Result.Err(Error.CircuitOpen),
-            Result.Err(e)                 => return Result.Err(Error.Exhausted),
+            Result.Ok(_)  => Logger.info(&f"sent {ev.id}"),
+            Result.Err(_) => return Result.Err(Error.Exhausted),
         }
     }
     Result.Ok(())

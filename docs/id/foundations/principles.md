@@ -4,7 +4,7 @@ title: "Prinsip Rekayasa"
 description: "Prinsip rekayasa yang membentuk setiap keputusan di Verum — bayar sesuai pemakaian, kejujuran semantik, ketertutupan tiga sumbu, tanpa runtime tersembunyi, dan prinsip yang memungkinkan satu sumber tunggal menjangkau firmware mikrokontroler hingga korpus teorema terverifikasi."
 locale: "id"
 canonicalId: "foundations/principles"
-canonicalSha256: "926a5db62f70a94f"
+canonicalSha256: "450770dbc6c9bdd2"
 slug: "/id/docs/foundations/principles"
 ---
 
@@ -202,7 +202,7 @@ teorema riset (`@verify(proof)` di seluruh
 modul) — *dalam proyek yang sama*. **Lihat [Verifikasi →
 verifikasi bertahap](/id/docs/verification/gradual-verification).**
 
-## 5. Tanpa state tersembunyi, tanpa efek tersembunyi {#5-no-hidden-state-no-hidden-effects}
+## 5. Tanpa state tersembunyi, tanpa dependensi tersembunyi {#5-no-hidden-state-no-hidden-dependencies}
 
 Setiap dependensi bersifat **eksplisit**. Fungsi yang membutuhkan
 `Database` mendeklarasikan `using [Database]`. Fungsi yang membutuhkan
@@ -323,8 +323,8 @@ dan audit mensyaratkan enumerasi.
 rekayasa penopang yang terlihat dalam kronik audit. Menghapus
 aksioma yang disitasi merupakan pengurangan basis kepercayaan yang terukur. Mempromosikan
 aturan diterima-dengan-IOU menjadi dilepaskan-oleh-kerangka-kerja merupakan
-peningkatan yang konkret dan dapat diatribusikan. **Lihat [Verifikasi →
-kernel tepercaya](/id/docs/verification/trusted-kernel).**
+peningkatan yang konkret dan dapat diatribusikan. **Lihat [Arsitektur →
+kernel tepercaya](/id/docs/architecture/trusted-kernel).**
 
 ## 8. Sumber tunggal, tanpa percabangan antar dialek {#8-single-source-no-fork-between-dialects}
 
@@ -405,10 +405,11 @@ di tempat yang layak". Bahasa ini menerima:
   melepaskan predikatnya di titik penggunaan; runtime tidak pernah melihat
   penyempurnaan tersebut.
 - **Tipe dependen** dengan Σ, Π, tipe identitas, dan path
-  cubical. Larik terindeks-panjang `[T; n]` (atau `List<T, n>`) yang
-  panjangnya merupakan bilangan bulat tingkat-tipe berkomposisi dengan titik
-  pemanggilan generik normal. Sebuah path `Path<A>(a, b)` antara dua nilai adalah
-  bukti kelas satu atas kesetaraannya.
+  cubical. Larik terindeks-panjang `[T; n]` (atau pasangan dependen
+  `type SizedVec is n: Int, data: [Int; n];`) yang panjangnya merupakan
+  bilangan bulat tingkat-tipe berkomposisi dengan titik pemanggilan generik
+  normal. Sebuah path `Path<A>(a, b)` antara dua nilai adalah bukti kelas
+  satu atas kesetaraannya.
 - **Tipe linear dan afine** untuk sumber daya yang harus digunakan
   tepat satu kali atau paling banyak satu kali. Atribut pengikat `@quantity(0)`, `@quantity(1)`,
   dan `@quantity(omega)` memilih kuantitas substruktural

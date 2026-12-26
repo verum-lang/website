@@ -4,7 +4,7 @@ title: Tipe
 description: "Sistem tipe terpadu Verum — tipe primitif, rekaman, tipe jumlah, tupel, larik, irisan, fungsi, generik, tipe penyempurnaan, tipe dependen, dan tipe kapabilitas."
 locale: "id"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/id/docs/language/types"
 ---
 
@@ -489,13 +489,18 @@ tipe konkretnya bocor ke dalam tanda tangan.
 ## Objek dinamis (protokol) {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P` adalah objek protokol polimorfik-waktu-jalan. `List<T>`
-dikonstruksi langsung dari literal larik `[a, b, c]` — tidak ada makro
-koleksi yang dibutuhkan. Lihat **[Protokol](/id/docs/language/protocols)** untuk mengetahui kapan harus
-lebih memilih batas generik statis dibanding `dyn`.
+`dyn P` adalah objek protokol polimorfik-waktu-jalan yang tidak berukuran tetap
+(*unsized*), sehingga koleksi heterogen menyimpan pegangan pemilik berkotak
+(`Heap<dyn P>`) atau referensi pinjaman (`&dyn P`) alih-alih nilai tanpa kotak.
+`List<T>` dikonstruksi langsung dari literal larik `[a, b, c]` — tidak ada makro
+koleksi yang dibutuhkan. Lihat **[Protokol](/id/docs/language/protocols)** untuk
+mengetahui kapan harus lebih memilih batas generik statis dibanding `dyn`.
 
 ## Generik {#generics}
 

@@ -5,7 +5,7 @@ description: "Perché Verum mantiene tre dimensioni indipendenti di tracciamento
 slug: "/it/docs/architecture-types/orthogonality"
 locale: "it"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "ce610216623ad7e1"
+canonicalSha256: "640b4e8855328911"
 ---
 
 # Tre assi ortogonali — Capability, Proprietà, Contesto {#three-orthogonal-axes-capability-property-context}
@@ -73,8 +73,10 @@ fn log_result(x: Int) -> Int
 ```
 
 - **Capability:** il *cog* dichiara
-  `Capability.Read(ResourceTag.Logger)` (oppure il tag personalizzato
-  canonico `Capability.Custom("logger")`) nel proprio `requires` quando
+  `Capability.Read(ResourceTag.Logger)` (oppure la capability personalizzata
+  canonica scritta `Capability.Custom("logger")` dentro `@arch_module(...)`,
+  corrispondente alla variante Verum `Capability.CustomCapability("logger")`
+  in `core.architecture.types.Capability`) nel proprio `requires` quando
   fissa la propria superficie architetturale di capability. La funzione
   in sé non introduce una nuova dichiarazione architetturale.
 - **Proprietà:** `{IO}` — il corpo esegue I/O tramite `Logger`.
@@ -126,8 +128,9 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 - **Capability:** il cog fissa
   `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`
   (per gRPC in uscita), `Capability.Read(ResourceTag.Logger)` e
-  `Capability.Custom("tracing")` (dall'ontologia canonica delle
-  capability in `core.architecture.capability_ontology`).
+  `Capability.Custom("tracing")` in `@arch_module(...)` (rappresentata come
+  `Capability.CustomCapability("tracing")` sull'enum `Capability` di Verum
+  e registrata in `core.architecture.capability_ontology`).
 - **Proprietà:** `{Async, Fallible, IO}`.
 - **Contesto:** `using [FraudClient, Logger, Tracer]`.
 
@@ -379,8 +382,10 @@ contesto si applica a *una* chiamata.
 No. `using [Logger]` è un *binding DI a runtime* — un provider
 `Logger` deve essere fornito tramite `provide` al sito di chiamata. La
 capability architetturale corrispondente è
-`Capability.Read(ResourceTag.Logger)` (o
-`Capability.Custom("logger")`), che è un permesso architetturale a
+`Capability.Read(ResourceTag.Logger)` (oppure la grafia per
+`@arch_module(...)` `Capability.Custom("logger")`, rappresentata come
+`Capability.CustomCapability("logger")` in
+`core.architecture.types.Capability`), che è un permesso architetturale a
 tempo di compilazione in `@arch_module(...)`. I due meccanismi vivono
 su livelli diversi e rispondono a domande diverse.
 

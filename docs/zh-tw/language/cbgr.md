@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum 文件：CBGR（基於權能與世代的參考）。"
 locale: "zh-tw"
 canonicalId: "language/cbgr"
-canonicalSha256: "4045b81ce4a3b72c"
+canonicalSha256: "ddaa91b5cbf15823"
 slug: "/zh-tw/docs/language/cbgr"
 ---
 
@@ -38,20 +38,22 @@ Verum 同時想要控制權_與_安全性。CBGR 正是兩者之間的權衡之�
 
 ## 標頭的外觀結構 {#what-a-header-looks-like}
 
-**`AllocationHeader` — 32 位元組，快取行（32 位元組）對齊，緊鄰放置於物件酬載之前：**
+**`AllocationHeader` — 32 位元組，`@repr(C, align(32))`，緊鄰放置於物件酬載之前（`core/mem/header.vr`）：**
 
-| 位移量 | 大小 | 欄位 | 用途 |
-|-------:|------:|-----------------|--------------------------------------|
-| 0 | `u32` | `size` | 以位元組計的酬載大小 |
-| 4 | `u32` | `align` | 酬載對齊 |
-| 8 | `u32` | `generation` | 釋放／撤銷時遞增 |
-| 12 | `u16` | `epoch` | 作用域紀元 |
-| 14 | `u16` | `capabilities` | 權能位元 |
-| 16 | `u32` | `type_id` | 執行期型別識別碼 |
-| 20 | `u32` | `flags` | 標記／釘選／凍結位元 |
-| 24 | `u64` | `reserved` | 保留供未來使用 |
+| 位移量 | 型別 | 欄位 | 用途 |
+|-------:|------|-------|---------|
+| 0 | `UInt32` | `size` | 以位元組計的酬載大小（不含標頭） |
+| 4 | `UInt16` | `alignment` | 請求的使用者對齊（已驗證 ≤ 4096） |
+| 6 | `UInt16` | `base_offset` | 標頭位址 − malloc 基底位址（前端對齊填充空間） |
+| 8 | `UInt32` | `generation` | 目前的世代計數器（原子操作；釋放／撤銷時遞增） |
+| 12 | `UInt32` | `epoch_and_caps` | 緊密打包的原子字組：`UInt16` 紀元（位移量 12，低 16 位元）+ `UInt16` 權能（位移量 14，高 16 位元） |
+| 16 | `UInt32` | `type_id` | 執行期型別識別碼 |
+| 20 | `UInt32` | `flags` | 配置狀態旗標 |
+| 24 | `UInt32` | `ref_count` | 原子參考計數（初始值為 1） |
+| 28 | `UInt32` | `total` | 完整 malloc 範圍（前端填充空間 + 32 位元組標頭 + 使用者大小） |
 
-`generation`（u32）與 `epoch`（u16）的排列方式使它們在快速路徑（fast path）上能放進單一 64 位元的原子載入指令中；釋放物件時會以 `Release` 語意遞增該字組，而每個讀取者在比對前都會執行一次 `Acquire` 載入。確切的位元配置請參閱**[架構 → CBGR 內部架構](/zh-tw/docs/architecture/cbgr-internals#allocationheader)**。
+`generation`（位於位移量 8 的 `UInt32`）與 `epoch_and_caps`（位於位移量 12 的 `UInt32`）相鄰配置於 8 位元組邊界上，使它們在熱路徑上能放進單一 64 位元的 `Acquire` 原子載入指令中；釋放或撤銷物件時會以 `Release`/`AcqRel` 記憶體排序更新它們。確切的位元配置請參閱
+**[架構 → CBGR 內部架構](/zh-tw/docs/architecture/cbgr-internals#allocationheader)**。
 
 ## 檢查邏輯 {#the-check}
 
@@ -65,7 +67,7 @@ fn deref(r: ThinRef<T>) -> &T {
 }
 ```
 
-三次載入、一次比對、一次條件分支。在 `production_targets` 基準測試（x86_64，release 建置）上實測為 **1.2–1.7 奈秒** — 遠低於專案自身 [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)（Three-Tier Reference Model）所陳述的 ≤ 15 奈秒設計目標。該機制本身則描述於[架構 → CBGR 內部架構](../architecture/cbgr-internals.md)。
+三次載入、一次比對、一次條件分支——將 Tier 0 驗證維持在遠低於 Verum `< 15 ns` 設計預算的範圍內（三層參考模型）。該機制本身則描述於[架構 → CBGR 內部架構](/zh-tw/docs/architecture/cbgr-internals)。
 
 在 Tier 1 原生 AOT 中，執行期驗證（`verum_cbgr_validate_ref`、`verum_cbgr_check`、`verum_cbgr_check_write`、`verum_cbgr_check_fat`）與撤銷（`verum_cbgr_invalidate`）會在配置登錄表的貯體鎖（bucket lock）保護下驗證存活配置成員資格，然後才讀取世代、紀元或權能欄位。這能防止存取未映射或已釋放的配置（包含大型由作業系統取消映射的分頁）時發生錯誤，並在無需訊號遮罩（signal masking）或未經檢查的驗證後標頭讀取下，消除並行回收時的 TOCTOU 競爭條件。
 
@@ -96,7 +98,7 @@ fn deref(r: ThinRef<T>) -> &T {
 
 這正是 `Database with [Read]` 在執行期成為實際值的運作方式 — 該 `Database` 參考的 `Write` 位元已被清除，因此呼叫 `Database.write(...)` 時會在一次位元 AND 加上一次分支的權能檢查中失敗（約 1 奈秒）。
 
-在編譯期就會檢查權能傳遞的方向，且兩個方向皆經過對照驗證：
+在編譯期，權能子型別化僅在單一方向上強制執行單調衰減：
 
     在需要 [Read] 處傳入 [ReadWrite] 值    接受
     在需要 [ReadWrite] 處傳入 [Read] 值    error<E411>
@@ -107,7 +109,7 @@ fn deref(r: ThinRef<T>) -> &T {
 
 ## 何時會省略檢查 {#when-the-check-is-elided}
 
-編譯器會為 `&T` 發出完整的 CBGR 檢查（1.2–1.7 奈秒）。對於 `&checked T` 則**不發出任何檢查** — 逃逸分析（`verum_cbgr` 中十一項編譯期分析之一）已經證明不需要該項檢查。此證明會記錄於編譯產物中；你可以透過以下指令檢視哪些參考獲得了提升：
+編譯器會為 `&T` 發出完整的 CBGR 檢查（目標為 `< 15 ns`）。對於 `&checked T` 則**不發出任何檢查** — 逃逸分析（`verum_cbgr` 中十一項編譯期分析之一）已經證明不需要該項檢查。此證明會記錄於編譯產物中；你可以透過以下指令檢視哪些參考獲得了提升：
 
 ```bash
 $ verum analyze --escape ./src/main.vr
@@ -124,7 +126,7 @@ tight_loop      8       0       8       0           8/8  (100%)
 
 ## 效能數據 {#performance-numbers}
 
-於 Apple M3 Max 上以啟用 LTO 的 release 建置測得之報告數據：
+現代 64 位元硬體上的代表性成本分佈（啟用 LTO 的 release 建置）：
 
 | 操作 | 週期數 | 奈秒 |
 |-----------|--------|-------------|
@@ -138,7 +140,7 @@ tight_loop      8       0       8       0           8/8  (100%)
 
 ## 心智模型 {#mental-model}
 
-把 CBGR 想成是：**在每次參考解參考上付出微小的常數倍負擔，藉此徹底消滅一整類的 CVE 安全漏洞**。在 1.2–1.7 奈秒的開銷下，這在大多數程式碼中幾乎無感。對於熱迴圈，逃逸分析會自動省略檢查。對於無法自動省略的程式碼，你可以明確指定需要 `&checked T`，讓編譯器告訴你哪些地方需要重構。
+把 CBGR 想成是：**在每次參考解參考上付出微小的常數倍負擔，藉此徹底消滅一整類的 CVE 安全漏洞**。在每次檢查僅幾奈秒的開銷下，這在大多數程式碼中幾乎無感。對於熱迴圈，逃逸分析會自動省略檢查。對於無法自動省略的程式碼，你可以明確指定需要 `&checked T`，讓編譯器告訴你哪些地方需要重構。
 
 ## 延伸閱讀 {#see-also}
 

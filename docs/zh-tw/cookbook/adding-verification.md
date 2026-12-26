@@ -1,9 +1,9 @@
 ---
-title: "為現有函式加上 `@verify(formal)`"
+title: "為現有函式加上 @verify(formal)"
 description: "逐步將一般函式提升至更高的驗證層級。"
 locale: "zh-tw"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "48523f2f151a94aa"
+canonicalSha256: "af1368222bbaf967"
 slug: "/zh-tw/docs/cookbook/adding-verification"
 ---
 

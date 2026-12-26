@@ -4,7 +4,7 @@ title: Asynchroniczność i współbieżność
 description: "Dokumentacja Verum: Asynchroniczność i współbieżność."
 locale: "pl"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/pl/docs/language/async-concurrency"
 ---
 
@@ -116,7 +116,7 @@ wsparcia dla anulowania ani nie wstawia warstwy błędu złączenia
 aby poznać tę różnicę, zwłaszcza gdy `T` samo jest typu `Result`.
 
 **Znane ograniczenie:** dwukrotne użycie `.await` na tym samym uchwycie
-było akceptowane. Nie polegaj na narzędziu sprawdzającym w kwestii
+jest obecnie akceptowane. Nie polegaj na narzędziu sprawdzającym w kwestii
 egzekwowania dyscypliny pojedynczego konsumenta uchwytu. Zużywaj uchwyty
 przez wartość podczas zbierania wyników zadań.
 
@@ -441,8 +441,11 @@ Proponowane profile uruchomieniowe opisano w
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

@@ -4,7 +4,7 @@ title: "린트 엔진"
 description: "`verum lint`가 파싱 오류 허용 텍스트 스캔 엔진과 `verum_fast_parser` AST 패스 엔진을 선언적 사용자 정의 규칙 및 파일별 다이제스트 캐싱과 결합하는 방식입니다."
 locale: "ko"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "a18279a2a3e2b747"
+canonicalSha256: "21d6871e8d56f0dd"
 slug: "/ko/docs/architecture/lint-engine"
 ---
 
@@ -203,28 +203,18 @@ Actions 포매터, severity-map / 프리셋 / `--validate-config` 연결이 모�
 
 ## 성능 계약 {#performance-contract}
 
-린터에는 세 가지 구별되는 비용 모델이 있으며, 각각은 향후 회귀가
-검토를 통과하지 않고 CI를 실패시키도록 테스트로 고정되어 있습니다:
+린터는 대화형 단일 파일 실행과 병렬 저장소 스캔 모두에 대해 예측 가능한
+지연 시간 예산을 중심으로 설계되었습니다:
 
-| 시나리오 | 목표 | 검증 위치 |
-|----------|------|-----------|
-| 약 1 KLOC 파일 1개, 모든 규칙 활성화 | < 5 ms | criterion 벤치마크 `lint_single_file` |
-| 100개 파일 콜드 스캔, 8스레드 | < 500 ms | criterion 벤치마크 `lint_repo_parallel` + 통합 테스트에서 월 클록 상한 2 s |
-| 100개 파일 웜 캐시 스캔, 8스레드 | < 50 ms | criterion 벤치마크 `lint_cache_hit` + 통합 테스트에서 월 클록 상한 1 s |
-| 200개 파일에서 병렬 실행기 대 순차 실행 | ±50% 이내 | `lint_perf_contract::parallel_speedup_is_at_least_1_5x` (치명적 회귀 하한선) |
+| 시나리오 | 목표 | 비용 프로파일 |
+|----------|------|---------------|
+| 단일 파일 (약 1,000줄, 모든 규칙 활성화) | `< 5 ms` | 단일 소스 읽기, 줄 단위 1회 패스, 그리고 등록된 모든 패스에 걸친 1회 공유 AST 순회 |
+| 100개 파일 콜드 저장소 스캔 (8스레드) | `< 500 ms` | 공유 가변 AST 상태 없이 워커 스레드 간 파일별 작업 분산 |
+| 100개 파일 웜 캐시 저장소 스캔 (8스레드) | `< 50 ms` | 설정 및 소스 다이제스트 검사 후 `target/lint-cache/`에서 제공 |
+| 다중 파일 병렬 확장성 (200개 파일) | 순차 실행 대비 `>= 1.5x` 속도 향상 | 파일 수에 비례하는 선형 확장성, 우발적 이차(quadratic) 스캔 방지 |
 
-벤치마크 실행 명령:
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-통합 테스트는 `cargo test -p verum_cli`의 일부로 실행되며, 느린 러너에서
-불안정하게 실패(flake)하지 않으면서 누군가 O(n²) 동작을 다시 도입하는
-사례는 여전히 포착할 수 있도록 의도적으로 criterion 목표의 약 3배 수준으로
-월 클록 상한을 설정해 두었습니다.
+CI는 단일 파일 및 다중 파일 워크로드 전반에서 이러한 예산을 지속적으로 회귀
+테스트하므로 우발적인 `O(n²)` 회귀가 릴리스 전에 실패 처리됩니다.
 
 ## 함께 보기 {#see-also}
 

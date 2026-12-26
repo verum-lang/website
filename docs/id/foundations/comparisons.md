@@ -4,7 +4,7 @@ title: "Perbandingan"
 description: "Bagaimana posisi Verum dibandingkan dengan Rust, OCaml, Swift, Idris, Dafny, dan F*."
 locale: "id"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "8db70bf71c9a68d7"
+canonicalSha256: "7b94c885ccd33bf0"
 slug: "/id/docs/foundations/comparisons"
 ---
 
@@ -24,13 +24,13 @@ menyatakan hal tersebut secara terbuka.
 | Berbasis SMT                         | ya (dirutekan)    | melalui kani  | tidak             | tidak           | LH (eksternal)| tidak       | ya           | ya          |
 | Kepemilikan / peminjaman             | tiga tingkat + CBGR | borrow-ck   | ARC               | tidak           | tidak        | linear opt.  | GC           | F\*→C       |
 | Lifetime dalam tanda tangan          | tidak             | ya            | tidak             | tidak           | tidak        | tidak        | tidak        | tidak       |
-| Efek terlihat dalam tanda tangan     | konteks + throws  | tidak*        | throws            | efek (OCaml 5)  | IO / tipe efek | efek       | spesifikasi  | efek        |
+| Efek samping / dependensi dalam tanda tangan | konteks (`using`) + `throws` + properti komputasional terinferensi (tanpa efek aljabar) | tidak* | throws | efek (OCaml 5) | IO / tipe efek | efek | spesifikasi | efek |
 | Async kelas satu                     | ya                | ya            | ya                | ya (OCaml 5)    | IO           | tidak        | tidak        | tidak       |
 | Konkurensi terstruktur (nursery)     | bawaan            | crate tokio   | task groups       | lwt / eio       | stm          | tidak        | tidak        | tidak       |
 | Atenuasi berbasis kapabilitas        | bawaan            | tidak         | tidak             | tidak           | tidak        | tidak        | tidak        | tidak       |
 | Nama pustaka standar jujur semantik  | ya                | `Vec` dll.    | `Array` dll.      | `list` / `array`| `[]`         | `List`       | `seq` dll.   | `list`      |
-| Kata kunci cadangan                  | 3                 | 52            | 70+               | 42              | ~50          | ~40          | ~50          | ~40         |
-| Literal bertag (`sql#`, `rx#`)       | 40+ bawaan        | tidak         | tidak             | tidak           | TH           | tidak        | tidak        | tidak       |
+| Kata kunci cadangan                  | 3 inti (54 tidak dapat diikat di posisi pengikatan)‡ | 52 | 70+ | 42 | ~50 | ~40 | ~50 | ~40 |
+| Literal bertag (`sql#`, `rx#`)       | 40+ bawaan§       | tidak         | tidak             | tidak           | TH           | tidak        | tidak        | tidak       |
 | Bawaan tanpa biaya untuk keamanan    | Tingkat 1 otomatis| debug_assert  | ARC elision       | —               | —            | linear opt.  | —            | —           |
 | Biner asli melalui LLVM              | ya                | ya            | ya                | ya (flambda)    | GHC→LLVM     | backend LLVM | —            | extract→C   |
 | Sertifikat bukti                     | ya (strategi cert)| tidak         | tidak             | tidak           | LH (eksternal)| ya          | tidak        | ya          |
@@ -44,6 +44,14 @@ tidak memiliki anotasi *efek* kelas satu yang mencakup IO, state, dan sebagainya
 memeriksa derivasi cubical sembarang. Elaborasi sumber, ekspor bukti, dan
 cakupan eksekusi harus dinilai secara terpisah. Lihat
 [referensi batas kernel](../architecture/trusted-kernel.md).
+
+‡ Hanya 3 kata kunci (`let`, `fn`, `is`) yang dicadangkan secara inti di mana saja,
+tetapi parser menolak 54 token kata kunci pada posisi pengikatan variabel. Lihat
+[Referensi kata kunci](/id/docs/reference/keywords).
+
+§ Kompilator melakukan lexing terhadap 71 ejaan tag yang dipetakan ke 48 tipe
+target, dengan 16 di antaranya saat ini memiliki deklarasi di `core/`; lihat
+peringatan di bawah [Verum vs Rust](#verum-vs-rust).
 
 ---
 
@@ -60,7 +68,7 @@ bukan newtype yang diperiksa saat runtime. Padanan terdekat di Rust adalah
 [`kani`](https://model-checking.github.io/kani/) dan
 [`creusot`](https://github.com/creusot-rs/creusot).
 
-**Tipe dependen.** `type Vec is n: Int, data: [Int; n];` menyatakan
+**Tipe dependen.** `type SizedVec is n: Int, data: [Int; n];` menyatakan
 "panjang `n`, muatan tepat `n` buah `Int`" — kompilator dapat membuktikan
 akses indeks aman. Rust memiliki const generics dengan pembatasan yang
 signifikan (tidak ada tipe kembalian dependen, tidak ada interaksi penyempurnaan).
@@ -72,7 +80,7 @@ kewajiban ke adaptor solver di balik perute kapabilitas.) Di Rust,
 verifikasi berbasis SMT berada di alat eksternal yang mem-parse ulang kode sumber.
 
 **Referensi tiga tingkat.** Verum memiliki `&T` (terkelola, diperiksa CBGR,
-**terukur 1,2–1,7 ns**), `&checked T` (dibuktikan kompilator, 0 ns), `&unsafe T`
+anggaran desain `< 15 ns`), `&checked T` (dibuktikan kompilator, 0 ns), `&unsafe T`
 (dibuktikan pemrogram, 0 ns). Rust memiliki `&T` (diperiksa borrow checker, 0 ns) dan
 `unsafe` (dibuktikan pemrogram). Tingkat tunggal Rust lebih membatasi
 pada level kode sumber — CBGR menerima pola yang ditolak oleh borrow checker
@@ -107,13 +115,13 @@ adalah makro eksternal dan validasi berbasis `proc-macro`, per crate.
 
 :::warning{title="Sebagian besar belum menghasilkan nilai yang dapat digunakan"}
 
-kompilator mengenali 71 ejaan tag yang dipetakan ke
+Kompilator mengenali 71 ejaan tag yang dipetakan ke
 48 tipe berbeda, dan **16 dari tipe tersebut ada di `core/` — 32 tidak
 ada**. `d#"2026-04-17"` bertipe `DateTime`, yang tidak dideklarasikan oleh
 `core/time/`, sehingga tidak ada yang dapat dipanggil padanya; `sql#"..."` bertipe
 `SqlQuery`, yang juga tidak ada. Bahkan untuk enam belas tipe yang ada,
 literal tersebut menyimpan string polos saat runtime, sehingga pemanggilan metode melakukan dispatch
-terhadap `Text` — dengan konsekuensi terukur pada
+terhadap `Text` — dengan konsekuensi terdokumentasi pada
 [cookbook/regex](/id/docs/cookbook/regex).
 
 Tiga dari lima bentuk yang disebutkan dalam paragraf ini berada di kelompok tersebut.
@@ -157,7 +165,10 @@ klausa `throws` pada fungsi, pencocokan pola, protokol.
 - **Verifikasi SMT.** Swift tidak memilikinya.
 - **Pustaka standar jujur secara semantik.** `Array`, `String`,
   `Dictionary` di Swift lebih mendekati kejujuran operasional.
-- **3 kata kunci cadangan.** Swift memiliki 70+; Verum memiliki 3.
+- **3 kata kunci cadangan inti.** Swift memiliki 70+; Verum mencadangkan 3 kata
+  kunci inti (`let`, `fn`, `is`), sementara 54 token kata kunci tidak dapat diikat
+  pada posisi pengikatan variabel (lihat
+  [Referensi kata kunci](/id/docs/reference/keywords)).
 
 ### Kapan Swift menjadi pilihan yang tepat {#when-swift-is-the-right-call}
 
@@ -178,7 +189,7 @@ fungsional.
   tiga tingkat referensi tanpa GC.
 - **Tipe penyempurnaan.** OCaml tidak memilikinya.
 - **Tipe dependen.** OCaml memiliki GADT tetapi tanpa tipe Σ/Π/path.
-- **Efek.** OCaml 5 memiliki efek aljabar dengan handler yang dapat dilanjutkan
+- **Efek aljabar vs konteks.** OCaml 5 memiliki efek aljabar dengan handler yang dapat dilanjutkan
   dan peralihan tumpukan berbasis fiber. Verum memiliki **konteks berbasis
   kapabilitas** (`using [...]`) ditambah `throws` eksplisit — alternatif yang secara sadar
   dirancang lebih ringan. Konteks adalah dispatch vtable pada penyimpanan
@@ -377,7 +388,9 @@ di Verum), tanpa alokasi tersembunyi.
   secara eksplisit. Verum memiliki CBGR + tiga tingkat.
 - **Async.** Zig menghapus async di 0.11; async di Verum
   mengutamakan konkurensi terstruktur.
-- **Kata kunci cadangan.** Verum 3, Zig ~40.
+- **Kata kunci cadangan.** Verum mencadangkan 3 kata kunci inti (54 tidak dapat
+  diikat pada posisi pengikatan; lihat
+  [Referensi kata kunci](/id/docs/reference/keywords)); Zig ~40.
 
 ### Kapan Zig menjadi pilihan yang tepat {#when-zig-is-the-right-call}
 
@@ -429,8 +442,8 @@ konsensus yang tidak diverifikasi terkadang *memang* demikian. Pilihlah sesuai k
 
 ## Lihat juga {#see-also}
 
-- **[Prinsip Desain](/id/docs/foundations/principles)** — batasan-batasan
-  yang diterapkan Verum pada dirinya sendiri.
+- **[Prinsip Rekayasa](/id/docs/foundations/principles)** — sepuluh prinsip
+  rekayasa yang ditegakkan Verum.
 - **[Kejujuran Semantik](/id/docs/foundations/semantic-honesty)** —
   filosofi penamaan yang membentuk pustaka standar.
 - **[Verifikasi Bertahap](/id/docs/foundations/gradual-verification)** —

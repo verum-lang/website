@@ -4,7 +4,7 @@ title: Referências
 description: "Documentação do Verum: Referências."
 locale: "pt-br"
 canonicalId: "language/references"
-canonicalSha256: "cb7a34ca29486f30"
+canonicalSha256: "bc4548f1ae7e579c"
 slug: "/pt-br/docs/language/references"
 ---
 
@@ -36,8 +36,8 @@ Para tipos sem tamanho fixo (fatias, `dyn Protocol`), a referência é um `FatRe
 de 32 bytes que carrega um comprimento adicional ou ponteiro de vtable.
 
 **Cada desreferência** realiza uma verificação CBGR (referências geracionais baseadas em capacidades) contra o cabeçalho
-do objeto — remedida em 1,2–1,7 ns no benchmark `production_targets`
-(x86_64, build de release), bem abaixo da meta de design ≤ 15 ns. Se
+do objeto, com um orçamento-alvo de projeto `< 15 ns` (eliminado para `0 ns`
+quando a análise de escape promove a referência para `&checked T`). Se
 a geração tiver avançado, a verificação aborta com um
 `UseAfterFreeError`.
 
@@ -74,7 +74,7 @@ segura, e não remove as obrigações do chamador quando o ponteiro
 se originou em código inseguro.
 
 `&checked T` é tipicamente usado:
-- em caminhos críticos onde mesmo os 1,2–1,7 ns por desreferência se acumulam em
+- em caminhos críticos onde mesmo uma verificação CBGR por desreferência se acumula em
   sobrecarga mensurável (bilhões de iterações por quadro);
 - em fronteiras de função onde o chamador naturalmente fornece uma referência de curta duração;
 - em código genérico numérico / de iteradores onde a análise de escape do
@@ -377,7 +377,7 @@ inicialização preguiçosa). A biblioteca padrão expõe isso via:
 - `Cell<T>` — mutabilidade interior baseada em cópia, `!Sync`.
 - `RefCell<T>` — verificada quanto a empréstimo em tempo de execução, `!Sync`.
 - `OnceCell<T>` — escrita única, `!Sync`.
-- `AtomicCell<T>` — atômica, `Sync`.
+- `AtomicInt`, `AtomicBool`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64`, `AtomicPtr<T>` — atômicos sem bloqueio (`core.sync.atomic`), `Sync`.
 - `Mutex<T>` / `RwLock<T>` — com bloqueio, `Sync`.
 
 Esses tipos carregam a API de mutação; sua referência ainda é `&T` por
@@ -541,10 +541,10 @@ sobreviva por todo o caminho do compilador até o executor:
 
 | Opcode | Hex | Nível | Comportamento em tempo de execução |
 |--------|-----|-------|------------------------------------|
-| `Ref` | 0x70 | 0 | desref validada por CBGR (1,2–1,7 ns) |
-| `RefMut` | 0x71 | 0 | mutável validada por CBGR |
-| `Deref` | 0x72 | — | desref com validação |
-| `DerefMut` | 0x73 | — | desref mutável com validação |
+| `Ref` | 0x70 | 0 | cria referência gerenciada de Nível 0 (`&src`) |
+| `RefMut` | 0x71 | 0 | cria referência mutável gerenciada de Nível 0 (`&mut src`) |
+| `Deref` | 0x72 | — | desreferência com validação CBGR (meta `< 15 ns`) |
+| `DerefMut` | 0x73 | — | desreferência mutável com validação CBGR |
 | `ChkRef` | 0x74 | — | guarda de validação explícita |
 | `RefChecked` | 0x75 | 1 | 0 ns — provada segura pelo compilador |
 | `RefUnsafe` | 0x76 | 2 | 0 ns — insegura, atestada pelo usuário |
@@ -558,7 +558,7 @@ não substitui seu endereço. Veja
 
 ## Modelo de promoção por análise de escape {#escape-analysis-promotion-model}
 
-A suíte de análise de 11 módulos do compilador (`verum_cbgr`) classifica
+A suíte de análise de escape do compilador (`verum_cbgr`) classifica
 cada referência em um de quatro estados de escape:
 
 | Estado | Significado | Decisão de nível |
@@ -575,7 +575,7 @@ inconclusivas. Taxa típica de promoção em código idiomático: 60–95 %.
 ## Exemplo prático — todos os três níveis {#worked-example-all-three-tiers}
 
 ```verum
-fn process_batch(data: &List<Record>) using [Database, Logger] {
+fn process_batch(data: &List<Record>) -> Result<(), DbError> using [Database, Logger] {
     // Nível 0 (&T): a referência `data` pode escapar para Logger
     Logger.info(f"processing {data.len()} records");
 
@@ -583,16 +583,18 @@ fn process_batch(data: &List<Record>) using [Database, Logger] {
         // Nível 1 (&checked): o compilador prova que `record` não pode
         // escapar do corpo do laço. Sem sobrecarga de CBGR aqui.
         let id: &checked Int = &checked record.id;
-        insert_record(*id);
+        insert_record(*id)?;
     }
+    Result.Ok(())
 }
 
-fn insert_record(id: Int) using [Database] {
+fn insert_record(id: Int) -> Result<(), DbError> using [Database] {
     // Nível 2 (&unsafe): ponteiro bruto para uma região mapeada em memória.
     // Sabemos que o buffer vive mais que esta chamada porque o chamador
     // mantém o guarda do mmap.
     let buf: &unsafe Byte = unsafe { mmap_region.as_ptr() };
     Database.execute("INSERT INTO log(id) VALUES($1)", [f"{id}"])?;
+    Result.Ok(())
 }
 ```
 

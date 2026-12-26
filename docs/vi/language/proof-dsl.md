@@ -4,7 +4,7 @@ title: "DSL chứng minh"
 description: "Định lý, bổ đề, chiến thuật và chứng minh tính toán trong Verum."
 locale: "vi"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9a6fe738ec2768d2"
+canonicalSha256: "9622a75fcf4a809a"
 slug: "/vi/docs/language/proof-dsl"
 ---
 
@@ -217,18 +217,22 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` không phải là siêu hàm mà trình biên dịch biết"}
+:::warning{title="`@llm_oracle` không phải là một siêu hàm đã đăng ký của trình biên dịch"}
 
-Tên này không được khai báo ở đâu trong trình biên dịch, vì vậy lời gọi
-trên sẽ phát sinh
+Mọi `@name(...)` ở vị trí biểu thức đều được kiểm tra đối chiếu với nguồn thẩm quyền
+duy nhất `verum_ast::meta_fn::REGISTRY` trước bước suy luận kiểu. Vì `@llm_oracle`
+không phải là một siêu hàm đã đăng ký của trình biên dịch cũng không phải một khai báo
+`meta` trong phạm vi, việc gọi nó trong mã được kiểm tra sẽ bị từ chối thẳng với
 
-    warning<E0410>: unknown meta-function `@llm_oracle`
+    error<E0410>: unknown meta-function `@llm_oracle`
 
-và biểu thức nhận kiểu `Unit` — kiểu này sẽ không hợp nhất được với
-`Giry<Prop>`, nên ví dụ dừng lại ở bước kiểm tra kiểu. Thư viện chuẩn
-cũng gọi nó trong `core/math/tactics.vr`, đằng sau cờ cổng `@cfg(feature =
-"llm_oracle")` vốn tắt theo mặc định. Hãy đọc khối mã này như hình thức dự kiến
-của một chiến thuật oracle, chứ không phải mã có thể chạy được.
+thay vì được gán kiểu `Unit` hay hạ bậc xuống `nil` (các lời gọi tới một khai báo
+`meta` cục bộ chưa được mở rộng cũng bị từ chối tương tự với `error<E0441>`).
+Bên trong thân `tactic`, bước kiểm tra kiểu không đi vào phần thân (như đã lưu ý
+ở trên), nên tại đó chỉ có cảnh báo `E0410` của bộ phân tích cú pháp được áp dụng.
+Thư viện chuẩn tham chiếu tới `@llm_oracle` trong `core/math/tactics.vr` phía sau
+cổng `@cfg(feature = "llm_oracle")` vốn tắt theo mặc định. Hãy đọc khối mã trên như
+hình thức dự kiến của một chiến thuật oracle, chứ không phải mã có thể chạy được.
 :::
 
 Xem **[reference/tactics — Chiến thuật do người dùng định nghĩa](/vi/docs/reference/tactics#user-defined-tactics)**
@@ -288,9 +292,11 @@ Một biểu thức chứng minh — một biểu thức tường minh thuộc k
 khi bạn đã có sẵn một chứng nhân kiến thiết.
 
 ```verum
-theorem refl<T>(x: T) -> Path<T>(x, x)
+mount core.math.hott.{HottPath, refl};
+
+theorem eq_refl<T>(x: T) -> HottPath<T>(x, x)
 {
-    proof = path_refl(x)
+    proof = refl(x)
 }
 ```
 

@@ -4,7 +4,7 @@ title: Registro degli attributi
 description: "Riferimento completo degli attributi di dichiarazione di Verum, dei target validi, degli argomenti e delle regole di validazione."
 locale: "it"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "efe69f5688c50c6b"
+canonicalSha256: "e58a84b043a12e3a"
 slug: "/it/docs/reference/attribute-registry"
 ---
 
@@ -80,7 +80,7 @@ generato tramite un generatore di derive registrato dallo strumento. Vedi
 | `@repr(transparent)` | type (un campo) | layout identico a quello del campo interno |
 | `@repr(align(N))` | type | forza l'allineamento a `N` byte |
 | `@repr(packed)` | type | nessun padding tra i campi |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | tipo somma | seleziona l'ampiezza del discriminante |
+| `@repr(UInt8)`, `@repr(UInt16)`, `@repr(UInt32)`, `@repr(UInt64)` | tipo somma | seleziona l'ampiezza del discriminante (sono accettati anche i tipi con segno `Int8`..`Int64`, `Byte`, `USize`/`ISize` e gli alias in minuscolo come `u8`..`u64`) |
 | `@align(N)` | type, field | forza l'allineamento a `N` byte |
 | `@packed` | type | rimuove il padding tra i campi (in conflitto con `@bitfield`) |
 | `@bitfield` | type | dichiara un contenitore bitfield compatto (in conflitto con `@repr` e `@packed`) |
@@ -121,7 +121,6 @@ L'insieme completo ammesso dalla grammatica:
 | `@verify(coherent_runtime)` | fn, type | ω · 2 + 4 | coerenza operazionale ibrida — α-cert + ε-monitor a runtime; limitata sulla traccia; CI ≤ 5 min |
 | `@verify(coherent)` | fn, type | ω · 2 + 5 | coerenza operazionale stretta — controllo bidirezionale α/ε; esponenziale singolo; CI ≤ 30 min. Usare per codice critico per la sicurezza che richiede coerenza operazionale completa |
 | `@verify(synthesize)` | fn, type | ≤ ω · 3 + 1 | modalità di sintesi — genera un termine che soddisfa la specifica anziché verificarlo; il capability router indirizza a un adattatore capace di sintesi (basato su SyGuS) |
-| `@verify(assume)` | fn, type | — | via di fuga — si fida del programmatore; **non viene eseguita alcuna verifica**. Fuori scala; tracciato negli audit tramite `verum audit --assumptions` |
 | `@framework(name, "citation")` | axiom, theorem, lemma | — | contrassegna un enunciato come assioma fidato preso in prestito da un framework esterno. Segnalato da `verum audit --framework-axioms`. |
 | `@framework_translate(src, dst, "citation")` | axiom, theorem, lemma | — | citazione del ponte di traduzione tra framework. |
 
@@ -139,7 +138,7 @@ rifiutata come catena malformata.
 |-----------|--------|-----------|
 | `@trusted` | fn | contrassegna la funzione come verificata-sicura nonostante operazioni unsafe (tracciata negli audit) |
 | `@unsafe_fn` | fn | contrassegna la funzione come richiedente un contesto unsafe |
-| `@must_use` / `@must_use("msg")` | fn, type, param | avvisa se il valore di ritorno è inutilizzato |
+| `@must_use` / `@must_use("msg")` | fn, type | avvisa se il valore di ritorno è inutilizzato |
 | `@must_consume` | type | alias per `type linear` — il valore deve essere consumato esattamente una volta |
 | `@must_handle` | type | tipo di errore/risultato che i chiamanti devono gestire |
 | `@noescape` | param | limita un prestito di parametro gestito alla chiamata sincrona |
@@ -226,7 +225,7 @@ public fn double(n: Int) -> Int { n + n }
 // Witness-only extraction (Coq).
 @extract_witness(coq)
 public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n })
+    ensures result * result <= n
 { ... }
 
 // Contract-preserving extraction across an FFI boundary.
@@ -272,8 +271,8 @@ risiedono nella sezione `[verify]` di `verum.toml` — vedi
 | `@no_mangle` | fn, static | preserva il nome del simbolo per il linking |
 | `@link_name("name")` | fn | sovrascrive il nome del simbolo per il linker |
 | `@link_section("name")` | fn | colloca il simbolo in una sezione ELF / Mach-O / PE con nome |
-| `@ownership(transfer_to = "caller" \| "callee")` | elemento ffi | trasferimento della proprietà al confine |
-| `@ownership(borrow = [...])` | elemento ffi | i parametri sono presi in prestito, non trasferiti |
+| `@ownership(transfer_to = "ptr")` / `@ownership(transfer_from = "ptr")` | elemento ffi | trasferimento della proprietà al confine |
+| `@ownership(borrow)` / `@ownership(shared)` | elemento ffi | proprietà presa in prestito o condivisa attraverso il confine |
 | `@console` | `fn main` | Windows PE `/SUBSYSTEM:CONSOLE` (predefinito; ignorato su sistemi non Windows) |
 | `@gui` | `fn main` | Windows PE `/SUBSYSTEM:WINDOWS` (nessuna finestra di console; ignorato su sistemi non Windows) |
 
@@ -303,8 +302,8 @@ risiedono nella sezione `[verify]` di `verum.toml` — vedi
 | `@inline(always)` | fn | forza l'inlining in ogni punto di chiamata |
 | `@inline(never)` | fn | vieta l'inlining (per percorsi di errore freddi) |
 | `@inline(release)` | fn | esegue l'inlining solo nelle build release; trattato come `suggest` nelle build di debug |
-| `@hot` | fn, match arm | contrassegna come percorso caldo; orienta l'ottimizzazione e il layout (in conflitto con `@cold`) |
-| `@cold` | fn, match arm | contrassegna come percorso freddo; allontana dal percorso caldo (in conflitto con `@hot` e `@inline`) |
+| `@hot` | fn | contrassegna come percorso caldo; orienta l'ottimizzazione e il layout (in conflitto con `@cold`) |
+| `@cold` | fn | contrassegna come percorso freddo; allontana dal percorso caldo (in conflitto con `@hot` e `@inline`) |
 | `@likely` | expr, match arm | suggerimento per la predizione dei salti — ramo probabilmente preso (in conflitto con `@unlikely`) |
 | `@unlikely` | expr, match arm | suggerimento per la predizione dei salti — ramo probabilmente non preso (in conflitto con `@likely`) |
 
@@ -325,7 +324,7 @@ risiedono nella sezione `[verify]` di `verum.toml` — vedi
 | `@parallel` | loop | contrassegna il ciclo per l'esecuzione parallela |
 | `@reduce(op)` | loop | dichiara un operatore di riduzione (`add`, `multiply`, `min`, `max`, `bitand`, `bitor`, `bitxor`, `and`, `or`, o i corrispondenti token operatore) |
 | `@prefetch(access = read \| write, locality = N)` | stmt, expr | suggerimento di prefetch della cache; `locality` è 0–3 (0 = streaming; 3 = alta località temporale) |
-| `@assume(expr)` | stmt, expr, fn | fornisce un predicato di assunzione per l'ottimizzazione |
+| `@assume(expr)` | stmt, expr | fornisce un predicato di assunzione per l'ottimizzazione |
 | `@access_pattern(sequential \| random \| streaming)` | field, expr | dichiara il pattern di accesso per ottimizzazioni di layout / prefetch |
 
 ### Generazione del codice {#code-generation}
@@ -378,7 +377,7 @@ risiedono nella sezione `[verify]` di `verum.toml` — vedi
 | Attributo | Target | Semantica |
 |-----------|--------|-----------|
 | `@test` | fn (nessun argomento) | registra come test unitario; supera il test se e solo se ritorna senza panic |
-| `@property` | fn (parametri tipizzati) | test basato su proprietà — l'harness fornisce input casuali (predefinito 100) e riduce al minimo in caso di fallimento. Vedi **[Tooling → Testing basato su proprietà](/it/docs/tooling/property-testing)**. |
+| `@property` | fn (parametri tipizzati) | test basato su proprietà — l'harness fornisce input casuali (predefinito 256) e riduce al minimo in caso di fallimento. Vedi **[Tooling → Testing basato su proprietà](/it/docs/tooling/property-testing)**. |
 | `@property(runs = N)` | fn | sovrascrive il numero di iterazioni per proprietà (intero positivo). |
 | `@property(seed = 0x…)` | fn | fissa un singolo seed deterministico per CI o riproduzione. |
 | `@test_case(args…)` | fn (parametri posizionali) | parametrizza un test. Ripetere l'attributo si espande in casi di test separati che accettano letterali `Int`, `Bool`, `Text` e `Float`. |
@@ -402,7 +401,7 @@ risiedono nella sezione `[verify]` di `verum.toml` — vedi
 | Attributo | Target | Semantica |
 |-----------|--------|-----------|
 | `@unused` | param, field, item | silenzia gli avvisi di inutilizzato |
-| `@must_use` | fn, type, param | avvisa se il risultato viene scartato |
+| `@must_use` | fn, type | avvisa se il risultato viene scartato |
 | `@validate(min_length = N, max_length = N, min = X, max = Y)` | type, field | vincoli di validazione |
 | `@range(min = X, max = Y)` | field | vincolo di intervallo numerico |
 | `@length(min = N, max = N, exact = N)` | field | vincolo di lunghezza per testo o collezioni |
@@ -440,7 +439,7 @@ risiedono nella sezione `[verify]` di `verum.toml` — vedi
 
 | Attributo | Target | Semantica |
 |-----------|--------|-----------|
-| `@std` / `@std(Group)` | fn, type | fornitura automatica del contesto standard |
+| `@std` / `@std(Group)` | fn | fornitura automatica del contesto standard |
 | `@specialize` / `@specialize(negative = ..., rank = N)` | impl | specializzazione dell'implementazione di un protocollo |
 | `@marker` | protocol | contrassegna un protocollo come protocollo marcatore (senza metodi) |
 | `@auto` | protocol | implementa automaticamente il protocollo per i tipi idonei |

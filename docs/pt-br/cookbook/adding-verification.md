@@ -1,9 +1,9 @@
 ---
-title: "Adicionando `@verify(formal)` a uma função existente"
+title: "Adicionando @verify(formal) a uma função existente"
 description: "Leve uma função comum pela escada de verificação."
 locale: "pt-br"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "48523f2f151a94aa"
+canonicalSha256: "af1368222bbaf967"
 slug: "/pt-br/docs/cookbook/adding-verification"
 ---
 

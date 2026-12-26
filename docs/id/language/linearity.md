@@ -4,7 +4,7 @@ title: "Tipe Linear & Afine"
 description: "Sumber daya tepat-satu-kali dan paling-banyak-satu-kali pada tingkat tipe, ditegakkan pada waktu kompilasi tanpa biaya waktu-jalan."
 locale: "id"
 canonicalId: "language/linearity"
-canonicalSha256: "822315a04c2d99d1"
+canonicalSha256: "e9465ba4cb3c9217"
 slug: "/id/docs/language/linearity"
 ---
 
@@ -114,9 +114,9 @@ type_def        = visibility , 'type' , [ linearity_qualifier ] , identifier , [
                 , 'is' , type_definition_body ;
 ```
 
-Baik `linear` maupun `affine` adalah kata kunci **kontekstual** — tiga
-kata yang dicadangkan di Verum tetap `let`, `fn`, `is`. Anda masih dapat
-menamai variabel `linear` jika benar-benar menginginkannya.
+Meskipun Verum hanya menetapkan `let`, `fn`, dan `is` sebagai kata kunci
+kosakata intinya, baik `linear` maupun `affine` adalah token tercadang dalam
+leksikal (lexer) dan ditolak pada posisi pengikatan variabel (`E071`).
 
 ### Contoh sintaksis {#worked-syntax}
 
@@ -305,9 +305,10 @@ membuat jenis yang tepat muncul dengan sendirinya.
 
 ## Linearitas dan async {#linearity-and-async}
 
-`async fn` yang menerima parameter linear tidak masalah — parameternya
-dikonsumsi paling banyak satu kali per `Future`. Namun **menunggu (`await`) future linear
-lebih dari satu kali** adalah galat tipe:
+Sebuah `async fn` yang menerima parameter linear mengonsumsinya satu kali saat
+dipanggil. Melahirkan tugas (*spawning a task*) yang menangkap data linear
+menghasilkan pegangan tugas yang tidak dapat ditunggu (`await`) atau diduplikasi
+lebih dari satu kali:
 
 ```verum
 type linear AuthToken is { bytes: List<Byte> };
@@ -316,14 +317,15 @@ async fn fetch(tok: AuthToken) -> Response using [Net] {
     http_get_with(tok).await
 }
 
-fn bad(t: AuthToken) {
-    let fut = fetch(t);
-    let r1 = fut.await;
-    // let r2 = fut.await; // GALAT: fut bersifat linear, sudah di-await
+async fn bad(t: AuthToken) using [Net] {
+    let task = spawn fetch(t);
+    let r1 = task.await;
+    // let r2 = task.await; // GALAT: tugas menangkap data linear dan sudah di-await
 }
 ```
 
-`Future<T>` sendiri bersifat linear ketika tugasnya menangkap data linear.
+Tugas atau `Future<T>` yang menangkap data linear mewarisi linearitas dan
+harus dikonsumsi satu kali.
 
 ## Pola: API linear kanonik {#patterns-canonical-linear-apis}
 
@@ -357,10 +359,11 @@ koneksi yang tertutup atau menutup dua kali.
 ### Builder dengan kelengkapan waktu-kompilasi {#builder-with-compile-time-completeness}
 
 ```verum
-type linear BuilderWithHost<S>    is { url: Text, host: Text };
-type linear BuilderWithAuth<S>    is { url: Text, host: Text, auth: Auth };
+type linear BuilderEmpty    is { url: Text };
+type linear BuilderWithHost is { url: Text, host: Text };
+type linear BuilderWithAuth is { url: Text, host: Text, auth: Auth };
 
-fn start() -> BuilderEmpty { ... }
+fn start(url: Text) -> BuilderEmpty { BuilderEmpty { url } }
 
 implement BuilderEmpty {
     fn host(self, h: Text) -> BuilderWithHost { ... }
@@ -385,10 +388,10 @@ type linear Receiver<T> is { ... };
 
 fn oneshot<T>() -> (Sender<T>, Receiver<T>) { ... }
 
-implement Sender<T> {
+implement<T> Sender<T> {
     fn send(self, value: T) { ... }  // mengonsumsi Sender, tidak dapat mengirim dua kali
 }
-implement Receiver<T> {
+implement<T> Receiver<T> {
     async fn recv(self) -> T { ... }
 }
 ```
@@ -398,7 +401,7 @@ implement Receiver<T> {
 ```verum
 type linear Nonce is { bytes: [Byte; 12] };
 
-fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> [Byte] {
+fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> List<Byte> {
     // n dikonsumsi; mustahil digunakan ulang
     ...
 }
@@ -427,8 +430,8 @@ pelacak sumber daya. Keduanya tidak saling menggantikan.
 Nilai linear yang mengalir melewati batas konteks tetap bersifat linear:
 
 ```verum
-fn run<C>(action: fn(Tx) -> Result using C) -> Result
-    using [Database]
+fn run<T, E, using C>(action: fn(Tx) -> Result<T, E> using C) -> Result<T, E>
+    using [Database, C]
 {
     let tx = db_begin();
     action(tx)  // tx dikonsumsi oleh action, atau action mengalami galat

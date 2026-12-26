@@ -4,7 +4,7 @@ title: Funzioni built-in
 description: "Registro autorevole delle funzioni built-in fornite dal compilatore Verum, dei tipi primitivi e dei costrutti linguistici privi di macro."
 locale: "it"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/it/docs/reference/builtins"
 ---
 
@@ -80,6 +80,21 @@ eprint(f"Error: could not open {path}");
 
 Per handle di flusso a livello più basso (`stdout()`, `stderr()`, `stdin()`,
 `read_line()`), monta `core.io.stdio`.
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+Formatta `value` usando la sua implementazione di `Debug`, lo scrive sullo
+standard error seguito da un carattere di fine riga e restituisce `value`
+invariato così da poterlo inserire direttamente in un'espressione. Esportata
+da `core.base.panic` e inclusa in `core.prelude`.
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -252,8 +267,11 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // Compiler built-in supports 2+ futures; core.async also exports join3, join4, join5.
 ```
 
-Esegue il polling di tutti i future in concorrenza e si risolve in una tupla
-dei loro risultati una volta che tutti i future sono completati.
+`join(...)` è un built-in **variadico** gestito dal compilatore: accetta due o
+più future, ne esegue il polling in concorrenza e si risolve in una tupla dei
+loro risultati con arità corrispondente una volta che ogni future è completato
+(distinto dalle funzioni ad arità fissa `join3`, `join4` e `join5` esportate
+da `core.async`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -535,6 +553,5 @@ restituire silenziosamente `nil`; usa invece le proprietà dei tipi (`T.name`,
 - **[Async e concorrenza](/it/docs/language/async-concurrency)** — `select`,
   `nursery`, `spawn` e `core.async`.
 - **[Letterali etichettati](/it/docs/language/tagged-literals)** — `f"..."` e
-  letterali validati a tempo di compilazione (`json#"..."`, `sql#"..."`,
-  `rx#"..."`).
+  letterali etichettati (`json#"..."`, `sql#"..."`, `rx#"..."`).
 - **[Grammatica (EBNF)](/it/docs/reference/grammar-ebnf)** — specifica completa della sintassi.

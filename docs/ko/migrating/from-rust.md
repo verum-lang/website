@@ -4,7 +4,7 @@ title: Rust에서 전환하기
 description: Verum으로 전환하는 Rust 개발자를 위한 개념별 대응 가이드.
 locale: "ko"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "75031d76dd7f4d02"
+canonicalSha256: "1b25d7d1f3b6bee8"
 slug: "/ko/docs/migrating/from-rust"
 ---
 
@@ -49,7 +49,7 @@ Rust 개발자에게 Verum은 금방 친숙하게 느껴질 것입니다. 아래
 | `async fn f() -> T` | `async fn f() -> T` (동일) |
 | `.await` | `.await` (동일) |
 | `use std::collections::*;` | `mount core.collections.*;` |
-| `mod foo;` | `module foo;` |
+| `mod foo;` | `module foo;` (하위 모듈; 점으로 구분된 `module a.b;`는 현재 파일의 모듈 경로를 선언함) |
 | `pub`, `pub(crate)`, `pub(super)` | `public` (`pub`도 동의어로 허용), `public(cog)`, `public(super)` |
 | (해당 기능 없음) | `public(in path)` — 지정한 하위 트리로 접근 제한 |
 | (해당 기능 없음) | `protected` — 접근 검사기에 의해 정의된 모듈 내부로 제한 |
@@ -70,7 +70,7 @@ Rust 개발자에게 Verum은 금방 친숙하게 느껴질 것입니다. 아래
 
 **시그니처에 수명(lifetime) 주석이 필요 없습니다.** CBGR(권한 기반 세대 참조)의 런타임 세대 검사가 Rust의 수명 분석이 정적으로 추적하던 역할을 흡수합니다. `fn f<'a>(x: &'a T)`처럼 수명 주석 문법 자체는 파싱되지만, 실제로는 버려지며 아무런 제약도 걸지 않으므로 CBGR이 표현할 수 없는 경우를 우회하는 탈출구로 쓸 수 없습니다. 런타임 검사가 필요한 코드를 컴파일러가 거부하도록 하려면 `&checked T`를 사용하십시오.
 
-**세 가지 참조 티어.** `&T`는 CBGR로 검사됩니다(설계 예산 < 15 ns, 일반적으로 역참조당 1–2 ns — 단일 캐시라인 내의 세대+에포크 비교). 이스케이프 분석은 컴파일 타임에 대부분의 `&T`를 `&checked T`(제로 비용)로 승격합니다. 런타임 검사를 강제하는 코드를 컴파일러가 거부하게 하려면 `&checked T`를 **명시적으로** 사용하십시오. `&unsafe T`는 FFI와 저수준 기본 연산을 위한 것입니다.
+**세 가지 참조 티어.** `&T`는 CBGR로 검사됩니다(설계 예산 < 15 ns, 일반적으로 역참조당 한 자릿수 초반의 나노초 — 단일 캐시라인 내의 세대+에포크 비교). 이스케이프 분석은 컴파일 타임에 대부분의 `&T`를 `&checked T`(제로 비용)로 승격합니다. 런타임 검사를 강제하는 코드를 컴파일러가 거부하게 하려면 `&checked T`를 **명시적으로** 사용하십시오. `&unsafe T`는 FFI와 저수준 기본 연산을 위한 것입니다.
 
 **"대여 검사기(borrow checker)와 싸울" 필요가 없습니다.** Rust 개발자가 수명을 맞추기 위해 구조를 뜯어고쳐야 했던 대부분의 코드를 Verum은 그대로 허용하며, 이때 발생하는 작은 런타임 비용도 이스케이프 분석이 대부분 제거해 줍니다.
 
@@ -125,7 +125,7 @@ type Ord is protocol extends Eq {
 };
 ```
 
-**일관성(Coherence)**: Rust와 같은 "고아 규칙(orphan rule)"이 적용됩니다 — 프로토콜이나 타입 중 적어도 하나는 해당 구현을 제공하는 cog에 속해야 합니다. 이식 전에 알아둘 한 가지 차이점이 있습니다. `rustc`가 오류를 내는 위반 사항에 대해 Verum은 *경고*를 발생시키므로, `cargo`가 거부하던 고아 구현도 여기서는 컴파일됩니다. 이 경고는 해결해야 할 오류로 취급하십시오.
+**일관성(Coherence)**: Rust와 같은 "고아 규칙(orphan rule)"이 적용됩니다 — 프로토콜이나 타입 중 적어도 하나는 해당 구현을 제공하는 cog에 속해야 합니다. 기본 `strict` 일관성 아래에서 `@specialize`가 없는 중첩 구현은 하드 오류(`error<E405>`)인 반면, 중첩되지 않은 고아 구현은 현재 컴파일에 실패하는 대신 `[coherence]` 경고를 발생시킵니다. 이 경고는 해결해야 할 오류로 취급하십시오(외부 타입과 프로토콜을 연결할 때는 뉴타입 래퍼를 사용하십시오).
 
 ---
 
@@ -189,7 +189,7 @@ type Foo is { ... };            // 어트리뷰트
 
 ## No-std / 임베디드 {#no-std-embedded}
 
-`verum.toml`:
+`Verum.toml` (`verum.toml`도 허용):
 
 ```toml
 [language]
@@ -252,21 +252,21 @@ fn sqrt(x: Float { self >= 0.0 }) -> Float
 | `cargo test` | `verum test` (libtest 호환 플래그 집합; 아래 참고) |
 | `cargo bench` | `verum bench` (시간 예산 샘플링, 베이스라인) |
 | `proptest!` 매크로 | `@property fn(args)` 어트리뷰트 — 별도 크레이트 없이 내장 |
-| `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
+| `cargo-llvm-cov` | `verum test --coverage` (함수 카운터를 계측함; 디스크/`llvm-cov` 내보내기는 아직 구현되지 않음) |
 | `cargo check` | `verum check` |
 | `cargo doc` | `verum doc` |
 | `cargo fmt` | `verum fmt` |
 | `cargo clippy` | `verum lint` |
 | `cargo publish` | `verum package publish` |
-| `Cargo.toml` | `verum.toml` |
-| `Cargo.lock` | `Verum.lock` |
+| `Cargo.toml` | `Verum.toml` (`verum.toml`도 허용) |
+| `Cargo.lock` | `Verum.lock` (`verum.lock`도 허용) |
 | `rustup` | 불필요 — `verum`은 단일 독립 실행 바이너리입니다 |
 
 ---
 
 ## 테스팅 {#testing}
 
-Verum의 테스팅 기능은 `verum` 바이너리에 내장되어 있어 `proptest`, `criterion`, `insta`, `cargo-llvm-cov` 같은 별도 크레이트를 설치할 필요가 없습니다. 개념적 대응은 대체로 libtest와 비슷하며, 속성 기반 테스트가 네이티브로 포함됩니다:
+Verum의 테스팅 기능은 `verum` 바이너리에 내장되어 있어 `proptest`, `criterion`, `insta` 같은 별도 크레이트를 설치할 필요가 없습니다(`verum test --coverage`도 기본 함수 카운터 계측을 추가하지만, 디스크/`llvm-cov` 내보내기는 아직 구현되지 않았습니다). 개념적 대응은 대체로 libtest와 비슷하며, 속성 기반 테스트가 네이티브로 포함됩니다:
 
 ```rust
 // Rust — 별도 크레이트 사용
@@ -328,5 +328,5 @@ fn add_commutes(a: Int { self >= 0 }, b: Int { self >= 0 }) {
 ## 관련 문서 {#see-also}
 
 - **[언어 둘러보기](/ko/docs/getting-started/tour)** — 10분 속성 코스.
-- **[철학](/ko/docs/foundations/principles)** — Verum이 다른 설계 선택을 한 이유.
+- **[엔지니어링 원칙](/ko/docs/foundations/principles)** — Verum이 다른 설계 선택을 한 이유.
 - **[검증 스펙트럼](/ko/docs/verification/gradual-verification)** — Rust에는 없는 Verum만의 기능.

@@ -4,7 +4,7 @@ title: "표준 라이브러리 링 아키텍처"
 description: "Verum core/의 9계층 비순환 의존성 아키텍처, 응집 링, 런타임 프로파일 및 사전 컴파일된 .vbca 아카이브를 설명합니다."
 locale: "ko"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "10d723951ab7b933"
+canonicalSha256: "1f8cb63cbc315c92"
 slug: "/ko/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -71,12 +71,12 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 
 ```mermaid
 flowchart BT
-    R0["Ring 0 · primitive (응집)<br/>base, types, intrinsics, collections.{list,map,set}, text.text"]
+    R0["Ring 0 · primitive (응집)<br/>base, types, intrinsics, collections.{list,map,set,slice}, text.{text,char,binary64}"]
     R05["Ring 0.5 · contract<br/>context.random, base.serde"]
-    R1["Ring 1 · platform (응집)<br/>sys, mem, sync.atomic, intrinsics.lowlevel, net.addr, base.env"]
+    R1["Ring 1 · platform (응집)<br/>sys, mem, target, sync.atomic, intrinsics.lowlevel, simd, net.addr, base.env"]
     R15["Ring 1.5 · byte-primitive<br/>hash, mac, random, subtle, security.{ecc,cipher,aead,kdf.hkdf,kdf.pbkdf2}"]
-    R2["Ring 2 · data<br/>collections, text, encoding, math, simd, logic, io, time, sync, configuration, id, ..."]
-    R3["Ring 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, cache, action, eval, ..."]
+    R2["Ring 2 · data<br/>collections, text, encoding, math, simd.bytes, logic, io, time, sync, net.url, sys.interrupt, configuration, id, ..."]
+    R3["Ring 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, sys.signal, cache, action, eval, ..."]
     R4["Ring 4 · language-services<br/>meta, cog, proof, verify, archive, script, diagnostics"]
     R5["Ring 5 · domain<br/>database, net, security, term, shell, cli, mesh, storage, redis, protobuf, search, compress, money, ..."]
     R55["Ring 5.5 · integration-client<br/>security.{sigstore,tuf,oidc,secrets,transparency_log,spiffe.workload_api,x509.{crl,ocsp,verifier}}, mesh.{xds.client,k8s}"]
@@ -97,12 +97,12 @@ flowchart BT
 
 | 링 | 이름 | 응집 여부 | 선언된 모듈 (`core/rings.toml`) | 아키텍처 역할 |
 |---|---|---|---|---|
-| `0` | `primitive` | 예 (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `text.text` | 문법, 타입 검사기, `@derive` 및 프렐류드가 참조하는 언어 어휘 |
+| `0` | `primitive` | 예 (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `collections.slice`, `text.text`, `text.char`, `text.binary64` | 문법, 타입 검사기, `@derive` 및 프렐류드가 참조하는 언어 어휘 |
 | `0.5` | `contract` | 아니오 | `context.random`, `base.serde` | 플랫폼이나 I/O 구현 없이 링 `0`에만 의존하는 순수 프로토콜 및 `context` 계약 |
-| `1` | `platform` | 예 | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` | 하드웨어, 시스템 콜, CBGR 할당기, 메모리 순서, 프로세스 환경 및 주소 값 경계 |
+| `1` | `platform` | 예 | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` | 하드웨어, 타겟 메타데이터, SIMD 프리미티브, 시스템 콜, CBGR 할당기, 메모리 순서, 프로세스 환경 및 주소 값 경계 |
 | `1.5` | `byte-primitive` | 아니오 | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.hkdf`, `security.kdf.pbkdf2`, `security.cipher`, `security.aead` | 바이트 기반 순수 연산: 다이제스트, 키 기반 MAC, 엔트로피, 상수 시간 연산, 타원 곡선, KDF, 암호화기 및 AEAD |
-| `2` | `data` | 아니오 | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | 컨테이너, 포매팅, 직렬화, 대수 수학, SIMD, 동기 I/O, 벽시계/단조 시계, 락 및 값 알고리즘 |
-| `3` | `runtime` | 아니오 | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | 실행 서비스: 비동기 실행기, 태스크, 채널, 구조적 슈퍼비전, DI 컨텍스트 스코프, 관측 가능성 및 런타임 지원 수학 |
+| `2` | `data` | 아니오 | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | 컨테이너, 포매팅, 직렬화, 대수 수학, 바이트 수준 SIMD 헬퍼, URL 파싱, 인터럽트 헬퍼, 동기 I/O, 벽시계/단조 시계, 락 및 값 알고리즘 |
+| `3` | `runtime` | 아니오 | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | 실행 서비스: 비동기 실행기, 태스크, 채널, 구조적 슈퍼비전, DI 컨텍스트 스코프, 시그널 감시, 관측 가능성 및 런타임 지원 수학 |
 | `4` | `language-services` | 아니오 | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` | 컴파일 타임 메타프로그래밍, 패키지 매니페스트/서명, 증명 커널 브리지, 검증 API, 내장 스크립팅 및 진단 |
 | `5` | `domain` | 아니오 | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.frameworks`, `math.foundations`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` | 전체 애플리케이션 하위 시스템: SQLite/Postgres/MySQL 클라이언트, HTTP/TLS/QUIC 네트워킹, X.509/정책 보안, TUI, CLI/셸 DSL, 어댑터 |
 | `5.5` | `integration-client` | 아니오 | `security.spiffe.workload_api`, `security.x509.crl_client`, `security.x509.ocsp_client`, `security.x509.verifier`, `security.sigstore`, `security.tuf`, `security.oidc`, `security.transparency_log`, `security.secrets`, `mesh.xds.client`, `mesh.k8s` | `net`(링 `5`) 엄격히 상위에 위치하는 네트워크 호출 통합 클라이언트 |
@@ -148,8 +148,8 @@ python3 scripts/ci/check_core_rings.py --census
 
 파일의 링은 `core/rings.toml`에서 **가장 긴 선언 접두사**로 해석됩니다. 이를 통해 단일 사용자 중심 디렉터리가 여러 링에 깔끔하게 걸쳐 있을 수 있습니다.
 
-- **하향 재정의**: `collections.list`, `collections.map`, `collections.set`, `text.text`는 링 `0`으로 내려가고, 특수 컨테이너(`deque`, `btree`, `bloom`)와 정규식/포매팅은 링 `2`에 남습니다. `sync.atomic`과 `net.addr`은 링 `1`로 내려가고, 뮤텍스는 링 `2`에, DNS 해석(`net.resolve`)은 링 `5`에 남습니다.
-- **상향 재정의**: `base.serde`는 링 `0.5`(링 `0`에서 사용하지 않는 직렬화 프로토콜)로, `base.env`는 링 `1`(OS 환경 조회)로 올라가며, 값 알고리즘(`base.semver`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`)은 링 `2`로 올라갑니다.
+- **하향 재정의**: `collections.{list,map,set,slice}`와 `text.{text,char,binary64}`는 링 `0`으로 내려가고, 특수 컨테이너(`deque`, `btree`, `bloom`)와 정규식/포매팅은 링 `2`에 남습니다. `sync.atomic`과 `net.addr`은 링 `1`로 내려가고, 뮤텍스는 링 `2`에, DNS 해석(`net.resolve`)은 링 `5`에 남으며, `net.url`은 링 `2`로 내려갑니다.
+- **상향 재정의**: `base.serde`는 링 `0.5`(링 `0`에서 사용하지 않는 직렬화 프로토콜)로, `base.env`는 링 `1`(OS 환경 조회)로 올라가며, `simd.bytes`, `sys.interrupt`, 그리고 값 알고리즘(`base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`)은 링 `2`로 올라가고, `sys.signal`은 `signal`과 함께 링 `3`으로 올라갑니다.
 
 접두사 해석은 우산 모듈을 자체 링에서 바라보기 때문에, 링 `0` 파일은 상향 의존성을 유발하는 링 `2` 우산 모듈(`mount core.collections.List;`) 대신 정의 서브모듈(`mount core.collections.list.List;`)을 임포트해야 합니다.
 

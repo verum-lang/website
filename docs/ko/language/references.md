@@ -4,7 +4,7 @@ title: 참조
 description: "Verum 문서: 참조."
 locale: "ko"
 canonicalId: "language/references"
-canonicalSha256: "cb7a34ca29486f30"
+canonicalSha256: "bc4548f1ae7e579c"
 slug: "/ko/docs/language/references"
 ---
 
@@ -30,7 +30,7 @@ Verum은 세 가지 참조 티어와 원시 포인터(raw pointer)를 제공합�
 
 크기가 정해지지 않은 타입(슬라이스, `dyn Protocol`)의 경우, 추가 길이 또는 vtable 포인터를 담는 32바이트 `FatRef<T>`가 됩니다.
 
-**각 역참조(dereference)**는 객체 헤더를 대상으로 한 번의 CBGR 검사를 수행합니다 — `production_targets` 벤치마크(x86_64, 릴리스 빌드)에서 1.2–1.7 ns로 재측정되었으며, 이는 ≤ 15 ns 설계 목표를 크게 밑돕니다. 세대가 이미 진행(advance)된 경우 검사는 `UseAfterFreeError`로 중단됩니다.
+**각 역참조(dereference)**는 객체 헤더를 대상으로 `< 15 ns` 설계 목표 예산으로 한 번의 CBGR 검사를 수행합니다(이스케이프 분석이 참조를 `&checked T`로 승격시키면 `0 ns`로 생략됩니다). 세대가 이미 진행(advance)된 경우 검사는 `UseAfterFreeError`로 중단됩니다.
 
 ```verum
 fn first<T>(xs: &List<T>) -> &T { &xs[0] }
@@ -53,7 +53,7 @@ fn tight_loop(data: &checked List<Int>) -> Int {
 `&checked T`는 컴파일러가 증명한 참조에 대한 요구사항을 표현합니다. 이는 수명과 에일리어싱 사실이 분석기에 제공되는 경계에서 유용합니다. 임의의 메모리를 안전하게 만드는 캐스트가 아니며, 포인터가 `unsafe` 코드에서 유래한 경우 호출자의 의무를 면제해 주지도 않습니다.
 
 `&checked T`는 일반적으로 다음과 같은 경우에 사용됩니다:
-- 역참조당 1.2–1.7 ns조차 누적되어 측정 가능한 오버헤드가 되는 핫 패스(프레임당 수십억 회 반복);
+- 역참조당 CBGR 검사조차 누적되어 측정 가능한 오버헤드가 되는 핫 패스(프레임당 수십억 회 반복);
 - 호출자가 자연스럽게 짧은 수명의 참조를 제공하는 함수 경계;
 - 컴파일러의 이스케이프 분석이 견고하게 동작하는 제네릭 수치 / 이터레이터 코드.
 
@@ -241,7 +241,7 @@ fn probe_scopes() -> Int {
 - `Cell<T>` — 복사 기반 내부 가변성, `!Sync`.
 - `RefCell<T>` — 런타임 차용 검사, `!Sync`.
 - `OnceCell<T>` — 단 한 번만 쓰기 가능, `!Sync`.
-- `AtomicCell<T>` — 원자적 연산, `Sync`.
+- `AtomicInt`, `AtomicBool`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64`, `AtomicPtr<T>` — 락 프리(lock-free) 원자적 연산 (`core.sync.atomic`), `Sync`.
 - `Mutex<T>` / `RwLock<T>` — 잠금 기반, `Sync`.
 
 이 타입들은 변경 API를 제공하지만, 외부에서 보는 참조 형태는 여전히 `&T`입니다.
@@ -349,10 +349,10 @@ let u: &unsafe Int  = &unsafe x;    // 명시적 지정
 
 | 옵코드 | 16진수 | 티어 | 런타임 동작 |
 |--------|-----|------|-------------------|
-| `Ref` | 0x70 | 0 | CBGR 검증 역참조 (1.2–1.7 ns) |
-| `RefMut` | 0x71 | 0 | 가변 CBGR 검증 |
-| `Deref` | 0x72 | — | 검증을 동반한 역참조 |
-| `DerefMut` | 0x73 | — | 검증을 동반한 가변 역참조 |
+| `Ref` | 0x70 | 0 | Tier 0 관리 참조 생성 (`&src`) |
+| `RefMut` | 0x71 | 0 | 가변 Tier 0 관리 참조 생성 (`&mut src`) |
+| `Deref` | 0x72 | — | CBGR 검증을 동반한 역참조 (`< 15 ns` 목표) |
+| `DerefMut` | 0x73 | — | CBGR 검증을 동반한 가변 역참조 |
 | `ChkRef` | 0x74 | — | 명시적 검증 가드 |
 | `RefChecked` | 0x75 | 1 | 0 ns — 컴파일러가 안전성 증명 |
 | `RefUnsafe` | 0x76 | 2 | 0 ns — unsafe, 사용자 보증 |
@@ -362,7 +362,7 @@ let u: &unsafe Int  = &unsafe x;    // 명시적 지정
 
 ## 이스케이프 분석 승격 모델 {#escape-analysis-promotion-model}
 
-컴파일러의 11개 모듈로 구성된 분석 모음(`verum_cbgr`)은 모든 참조를 네 가지 이스케이프 상태 중 하나로 분류합니다:
+컴파일러의 이스케이프 분석 모음(`verum_cbgr`)은 모든 참조를 네 가지 이스케이프 상태 중 하나로 분류합니다:
 
 | 상태 | 의미 | 티어 결정 |
 |-------|---------|---------------|
@@ -376,7 +376,7 @@ let u: &unsafe Int  = &unsafe x;    // 명시적 지정
 ## 실전 예제 — 세 가지 티어 모두 사용하기 {#worked-example-all-three-tiers}
 
 ```verum
-fn process_batch(data: &List<Record>) using [Database, Logger] {
+fn process_batch(data: &List<Record>) -> Result<(), DbError> using [Database, Logger] {
     // Tier 0 (&T): 참조 `data`가 Logger로 탈출할 가능성이 있음
     Logger.info(f"processing {data.len()} records");
 
@@ -384,16 +384,18 @@ fn process_batch(data: &List<Record>) using [Database, Logger] {
         // Tier 1 (&checked): 컴파일러가 `record`가 루프 본문을
         // 탈출할 수 없음을 증명함. 여기서는 CBGR 오버헤드가 없음.
         let id: &checked Int = &checked record.id;
-        insert_record(*id);
+        insert_record(*id)?;
     }
+    Result.Ok(())
 }
 
-fn insert_record(id: Int) using [Database] {
+fn insert_record(id: Int) -> Result<(), DbError> using [Database] {
     // Tier 2 (&unsafe): 메모리 매핑 버퍼를 가리키는 원시 포인터.
     // 호출자가 mmap 가드를 보유하고 있으므로 버퍼가 이 호출보다
     // 오래 산다는 것을 알고 있음.
     let buf: &unsafe Byte = unsafe { mmap_region.as_ptr() };
     Database.execute("INSERT INTO log(id) VALUES($1)", [f"{id}"])?;
+    Result.Ok(())
 }
 ```
 

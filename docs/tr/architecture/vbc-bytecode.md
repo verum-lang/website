@@ -4,7 +4,7 @@ title: VBC Bayt Kodu
 description: "Verum belgeleri: VBC Bayt Kodu."
 locale: "tr"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "de2d03953c8d203d"
+canonicalSha256: "498264f38f3256c3"
 slug: "/tr/docs/architecture/vbc-bytecode"
 ---
 
@@ -196,9 +196,9 @@ seriden çıkarmayı (zero-copy deserialisation) garanti etmez.
 
 ### Arşiv uyumluluğu ve alan görünürlüğü {#archive-compatibility-and-field-visibility}
 
-Geçerli VBC ikili modül biçimi **`2.148`** sürümüdür
+Geçerli VBC ikili modül biçimi **`2.155`** sürümüdür
 (`crates/verum_vbc/src/format.rs` içinde `VERSION_MAJOR = 2`,
-`VERSION_MINOR = 148`). Dış `.vbca` arşiv kapsayıcısı kendi sürümü olan
+`VERSION_MINOR = 155`). Dış `.vbca` arşiv kapsayıcısı kendi sürümü olan
 **`1.2`** sürümünü taşır (`crates/verum_vbc/src/archive.rs` içinde
 `ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2`); bu sürüm,
 bir arşiv içindeki modüllerin özdeş baytları yeniden saklamadan ortak
@@ -249,7 +249,7 @@ Kaynak üst verisi `F: fn(A) -> B` çağrılabilir gereksinimini
 çağrılabilir gereksinimi bir argümanın bildirilmiş çağrı sözleşmesini
 sağlayıp sağlamadığını denetler; o argümanın kimliğini imzayla
 değiştirmez. VBC bu ayrımı korunan işlev, tür ve uygulama
-bildirimlerinde saklar (VBC 2.64'te tanıtılmış ve 2.148'de
+bildirimlerinde saklar (VBC 2.64'te tanıtılmış ve 2.155'te
 sürdürülmüştür). Bu ayrımı tesis edemeyen eski taşıyıcılar reddedilir;
 ilişkisiz, belirsizlik içermeyen bildirimler bu daha yeni kaynak
 temsilini gerektirmez.

@@ -4,7 +4,7 @@ title: "Pemeriksa Lean Diferensial"
 description: "Gerbang kesepakatan sertifikat demi sertifikat antara kernel basis tepercaya Verum dan eksekutable Lean independen (`verum_replay_checker`). Baterai kanonik 24-sertifikat dijalankan melalui keduanya; putusan per-sertifikat harus sepakat. Di mana pemutaran ulang tri-prover memeriksa bentuk meta-teori dari ekspor kesahihan, gerbang ini memeriksa kernel operasional — penilaian terima/tolak yang sama seperti implementasi ulang."
 locale: "id"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "f2adbc41d72fc6b8"
+canonicalSha256: "759fc92cde047fa1"
 slug: "/id/docs/architecture/differential-lean-checker"
 ---
 
@@ -40,7 +40,7 @@ bug representatif yang diungkap oleh pola desain ini.
 | Kernel | Implementasi |
 |--------|--------------|
 | **Basis tepercaya (Trusted-base)** | Pemeriksa tipe dua arah milik kernel di atas kalkulus `Term` de Bruijn. Otoritas putusan. |
-| **Referensi Lean** | Implementasi ulang independen di Lean 4 (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`) di atas ADT `Term` yang identik secara struktural. Mencerminkan seluruh empat perbaikan DEFECT (kelengkapan η, penjaga luapan semesta, batas bahan bakar whnf, validasi tipe-yang-diklaim-adalah-sebuah-tipe). |
+| **Referensi Lean** | Implementasi ulang independen di Lean 4 (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`) di atas ADT `Term` yang identik secara struktural. Mencerminkan keempat invarian kernel yang diperkuat: kelengkapan η, penjaga luapan semesta, batas bahan bakar WHNF, dan validasi tipe-yang-diklaim. |
 
 Kedua implementasi ditulis secara terpisah terhadap spesifikasi aturan
 pengetikan yang sama (`crates/verum_kernel/src/proof_tree.rs` dan

@@ -5,7 +5,7 @@ description: "Cara menjalankan, menafsirkan, dan mengarsipkan gerbang audit arsi
 slug: "/id/docs/architecture-types/audit-protocol"
 locale: "id"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "97daa4c577900fa1"
+canonicalSha256: "6085fd8e062775f6"
 ---
 
 # Protokol audit — menjalankan gerbang {#audit-protocol-running-the-gates}
@@ -38,15 +38,15 @@ eksplisit pada sumbu K/V/E.
 @arch_module(
     lifecycle: Lifecycle.Theorem("v1.0"),
     declarations: ShapeDeclarations {
-        purpose: Some(Purpose {
+        purpose: Maybe.Some(Purpose {
             role: "payment.checkout fan-out router",
             k_min: CveThresholdK.FullWitness,
             v_min: CveThresholdV.TypecheckPlusTests,
             e_min: CveThresholdE.StructurallyReady,
         }),
-        substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-        anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-        e_sense: Some(ExecutabilitySense.StructuralReadiness),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense: Maybe.Some(ExecutabilitySense.StructuralReadiness),
     },
 )
 module my_app.payment.checkout;
@@ -86,10 +86,13 @@ mengelompokkan gerbang-gerbangnya ke dalam delapan pita:
 | `--kernel-rules` | Daftar aturan inferensi basis tepercaya (satu baris per aturan beserta sitasi) | `kernel-rules.json` |
 | `--kernel-recheck` | Memeriksa ulang setiap teorema dalam proyek terhadap basis tepercaya | `kernel-recheck.json` |
 | `--kernel-soundness` | Inventaris aturan abstrak, cakupan per backend, dan berkas skema Lean / Coq | `kernel-soundness/` (multi-berkas) |
+| `--trust-extension-report` | Cuplikan per aturan yang mengklasifikasikan setiap aturan kernel berdasarkan status penuntasan / sitasi | `trust-extension/report.json` |
+| `--external-prover-replay` | Menjalankan katalog skema keabsahan kernel melalui Lake (Lean 4) dan `coqc` (Coq/Rocq); mendukung `--backend` dan `--strict` | `external-prover-replay.json` |
+| `--differential-lean-checker` | Kesepakatan `ReferenceChecker` Rust ↔ Lean sertifikat demi sertifikat atas rangkaian kanonis | `differential-lean/{battery,agreement}.json` |
 | `--kernel-v0-roster` | Manifes swa-inang Verum `kernel_v0` vs sistem berkas | `kernel-v0-roster.json` |
 | `--kernel-intrinsics` | Registri intrinsik kernel — setiap entri pengiriman `kernel_*` | `kernel-intrinsics.json` |
 | `--kernel-discharged-axioms` | Inventaris bukti intrinsik; status struktural dan nol penuntasan bukti | `kernel-discharged-axioms.json` |
-| `--differential-kernel` | Kesepakatan dua kernel (basis tepercaya vs NbE) | `differential-kernel.json` |
+| `--differential-kernel` | Kesepakatan kernel tiga-slot (`proof_checker`, `proof_checker_nbe`, `kernel_v0`) | `differential-kernel.json` |
 | `--differential-kernel-fuzz` | Fuzzer properti mutasi atas registri kernel | `differential-kernel-fuzz.json` |
 | `--reflection-tower` | Jejak kaki terdeklarasi dan diagnostik refleksi hingga, tanpa pemutaran ulang teorema | `reflection-tower.json` |
 | `--codegen-attestation` | Status penuntasan-kernel pembangkitan kode per lintasan (6 lintasan codegen) | `codegen-attestation.json` |
@@ -98,7 +101,7 @@ mengelompokkan gerbang-gerbangnya ke dalam delapan pita:
 
 | Bendera | Memverifikasi | Keluaran |
 |---|---|---|
-| `--arch-discharges` | Katalog antipola 40 pola | `arch-discharges.json` |
+| `--arch-discharges` | Katalog antipola 46 pola dan 20 intrinsik kernel ATS-V | `arch-discharges.json` |
 | `--arch-coverage` | Kepadatan anotasi + laporan Shape yang hilang | `arch-coverage.json` |
 | `--arch-corpus` | Inventaris per-Lifecycle dari cog beranotasi | `arch-corpus.json` |
 | `--counterfactual` | Rangkaian skenario nondestruktif atas Shape | `counterfactual.json` |
@@ -117,7 +120,7 @@ mengelompokkan gerbang-gerbangnya ke dalam delapan pita:
 | `--soundness-iou` | Aturan belum terselesaikan menurut kategori, dengan hitungan terpisah untuk pengakuan, referensi tak terverifikasi, operasi tak didukung, dan penilaian model yang hilang | `soundness-iou.json` |
 | `--dependent-theorems <axiom>` | Penelusur graf-penerapan untuk dampak teorema hilir | `dependent-theorems-<axiom>.json` |
 | `--apply-graph` | Resolusi dependensi, kewajiban teorema tak terverifikasi yang dilaporkan terpisah | `apply-graph.json` |
-| `--bridge-discharge` | Penuntasan penanda `@effect(...)` jembatan-Diakrisis | `bridge-discharge.json` |
+| `--bridge-discharge` | Pemutaran ulang situs panggilan `apply kernel_*_strict(...)` di badan pembuktian melalui `verum_kernel::dispatch_intrinsic` | `bridge-discharge.json` |
 | `--bridge-admits` | Pengakuan penanda-jembatan + IOU sitasinya | `bridge-admits.json` |
 
 ### 1.4 Pita higienitas + koherensi {#1-4-hygiene-coherence-band}
@@ -127,9 +130,9 @@ mengelompokkan gerbang-gerbangnya ke dalam delapan pita:
 | `--hygiene` | Pemeriksaan higienitas-artikulasi: setiap self-X terfaktorisasi sebagai `(Φ, κ, t)` | `hygiene.json` |
 | `--hygiene-strict` | Higienitas mode-ketat; peringatan dipromosikan menjadi galat | `hygiene-strict.json` |
 | `--coord` | Enumerasi koordinat MSFS per cog (Foundation × Stratum) | `coord.json` |
-| `--coord-consistency` | Konsistensi koordinat-MSFS lintas-cog (M4.B; gerbang supremum-dari-koordinat-tersitasi) | `coord-consistency.json` |
+| `--coord-consistency` | Konsistensi koordinat-MSFS lintas-cog (gerbang supremum-dari-koordinat-tersitasi) | `coord-consistency.json` |
 | `--no-coord` | Cog yang kehilangan deklarasi koordinat-MSFS | `no-coord.json` |
-| `--coherent` | Koherensi operasional (M4.E): putusan sertifikat dua arah α/ε | `coherent.json` |
+| `--coherent` | Koherensi operasional: putusan sertifikat dua arah α/ε | `coherent.json` |
 | `--epsilon` | Audit pemberlakuan sisi-ε (dualitas Diakrisis 108.T) | `epsilon.json` |
 | `--proof-honesty` | Klasifikasi badan-pembuktian sintaktis di 9 kategori (tanpa pemutaran ulang bukti); berpasangan dengan `verum_verification::contract_honesty` (`ARH-001..004`) | `proof-honesty.json` |
 
@@ -137,8 +140,9 @@ mengelompokkan gerbang-gerbangnya ke dalam delapan pita:
 
 | Bendera | Memverifikasi | Keluaran |
 |---|---|---|
-| `--round-trip` | Perjalanan bolak-balik ekspor bukti Lean / Coq / Dedukti / Metamath / Isabelle | `round-trip.json` |
-| `--cross-format` | Matriks cakupan lintas format (bukti mana yang diekspor ke pembukti mana) | `cross-format.json` |
+| `--round-trip` | Klasifikasi status perjalanan bolak-balik dualitas 108.T AC/OC (`Decidable` / `SemiDecidable` / `Undecidable`) | `round-trip.json` |
+| `--cross-format-roundtrip` | Pemancaran Coq (`.v`) dan Lean 4 (`.lean`) per teorema yang diperiksa oleh `coqc` / `lean` (mendukung `--docker`) | `cross-format-roundtrip/cross-format-roundtrip.json` |
+| `--cross-format` | Gerbang keras CI lintas format di seluruh backend asing yang diwajibkan (Coq, Lean 4, Isabelle, Dedukti) | stdout / JSON (`--format json`) |
 | `--owl2-classify` | Graf klasifikasi ontologi OWL 2 FS untuk korpus | `owl2-classify.json` |
 
 ### 1.6 Pita mekanisasi dan cakupan {#16-roadmap-coverage-band}
@@ -157,8 +161,11 @@ mengelompokkan gerbang-gerbangnya ke dalam delapan pita:
 | Bendera | Memverifikasi | Keluaran |
 |---|---|---|
 | `--proof-term-library` | Inventaris contoh suku-pembuktian kanonis | `proof-term-library.json` |
-| `--signatures` | Audit tanda tangan perjalanan-bolak-balik lintas-format | `signatures.json` |
-| `--docker` | Pemeriksaan keterulangan citra kontainer | `docker.json` |
+| `--signatures` | Audit tanda tangan asal-usul perjalanan-bolak-balik lintas-format | `signatures.json` |
+| `--attribute-registry` | Ekspor registri atribut kompilator (setiap atribut yang dikenal, target, dan aritas) | `attribute-registry.json` |
+| `--stdlib-layers` | Klasifikasi lapisan stdlib tertanam (`runtime` / `proof` / `meta`) | `stdlib-layers.{md,json}` |
+| `--proof-archive` | Tanda terima teorema arsip bukti VBC tertanam dan audit integritas | `proof-archive.{md,json}` |
+| `--docker` | Pengubah backend kontainer untuk `--cross-format-roundtrip` (menjalankan `coqc` / `lean` dalam citra kanonis) | pengubah untuk `--cross-format-roundtrip` |
 
 ### 1.8 Agregator {#1-8-aggregator}
 
@@ -184,7 +191,7 @@ eksekusi-tepat.
 Makna keberhasilan bersifat spesifik bagi setiap gerbang. Resolusi dependensi,
 konsistensi metadata, sampel diagnostik hingga, dan pemutaran ulang sertifikat
 menjawab pertanyaan yang berbeda. Hasil positif pada salah satunya tidak menuntaskan
-kewajiban yang belum terverifikasi pada yang lain. `VerificationVerdict::StructuralOnly`
+kewajiban yang belum terverifikasi pada yang lain. `verum_kernel::verdict::VerificationVerdict::StructuralOnly`
 menjaga pembedaan tersebut selama agregasi putusan.
 
 Untuk alur kerja penerimaan-bukti (*proof-admission*), arsipkan pernyataan sumber
@@ -196,16 +203,18 @@ yang dihasilkan tidak dapat menggantikan artefak-artefak tersebut.
 
 ### 3.1 `--arch-discharges` — gerbang katalog {#3-1-arch-discharges-the-catalog-gate}
 
-Menjalankan setiap entri dalam [katalog 40 pola](./anti-patterns/overview.md) terhadap
-setiap cog beranotasi. Putusan per pola:
+Mengirimkan ke-20 intrinsik penuntasan kernel ATS-V (8 intrinsik dasar, 4
+permukaan, 4 mesin operasional, dan 4 penutupan adversarial) serta mengenumerasi
+seluruh 46 entri dalam [katalog 46 pola](./anti-patterns/overview.md)
+(`AP-001`..`AP-046`) beserta kode RFC stabil dan URL dokumentasinya, lalu
+menulis `target/audit-reports/arch-discharges.json`. Gerbang keluar dengan status
+bukan-nol jika ada intrinsik terdaftar yang gagal dikirimkan.
 
-- `ok` — tidak ada kemunculan dalam proyek.
-- `violations` — setidaknya satu kemunculan; JSON mencantumkan masing-masing.
-- `suppressed` — pola ditekan melalui `@suppress(...)` dengan alasan terdokumentasi.
-
-Tingkat keparahan mematuhi penimpaan per proyek dalam `verum.toml`. Pelanggaran
-berkeparahan `error` menggagalkan gerbang; `warning` dan `hint` tidak (tetapi
-dilaporkan).
+Pemeriksaan antipola per-cog berjalan di `phase_ats_v` selama kompilasi dan
+di seluruh korpus di bawah `--arch-corpus`. ATS-V **tidak** memiliki atribut
+penekanan maupun penimpaan penekanan global: persilangan yang disengaja
+dideklarasikan melalui jembatan bertipe atau saksi (lihat
+[Jembatan eksplisit dan saksi](./anti-patterns/overview.md#6-suppressions-and-exceptions)).
 
 ### 3.2 `--counterfactual` — rangkaian skenario nondestruktif {#3-2-counterfactual-non-destructive-scenario-battery}
 
@@ -219,33 +228,43 @@ rangkaian menanyakan:
 
 Putusan gerbang bernilai `stable` ketika setiap entri rangkaian mengembalikan
 `HoldsBoth` (invarian berlaku baik pada dasar maupun kontrafaktual). Entri
-`HoldsBaseOnly` menandakan invarian yang *rapuh* — berlaku pada Shape dasar tetapi
-runtuh di bawah perubahan kontrafaktual. Entri `HoldsNeither` menandakan invarian
-*secara fundamental tidak stabil* — gerbang gagal.
+`HoldsBaseOnly` atau `HoldsAltOnly` menandakan invarian yang *rapuh* — kebenarannya
+bergantung pada keputusan mana yang dipilih. Entri `HoldsNeither` menandakan
+invarian gagal di kedua cabang — gerbang gagal.
 
 Keluaran JSON memuat `InvariantStatus` setiap entri rangkaian (empat cabang:
-`HoldsBoth` / `HoldsBaseOnly` / `HoldsVarOnly` / `HoldsNeither`) agar auditor dapat
+`HoldsBoth` / `HoldsBaseOnly` / `HoldsAltOnly` / `HoldsNeither`) agar auditor dapat
 menemukan invarian yang rapuh tanpa menjalankan ulang gerbang.
 
-### 3.3 `--differential-kernel` — kesepakatan dua kernel {#3-3-differential-kernel-two-kernel-agreement}
+### 3.3 `--differential-kernel` — kesepakatan kernel tiga-slot {#3-3-differential-kernel-two-kernel-agreement}
 
-Menjalankan rangkaian sertifikat kanonis melalui implementasi pemeriksaan yang
-berbeda. Jalur substitusi dan normalisasi tersebut adalah:
+Menjalankan rangkaian sertifikat kanonis melalui registri **3-slot**
+`verum_kernel::kernel_registry::KernelRegistry::default()`:
 
-1. **Kernel basis tepercaya** (`verum_kernel::proof_checker`), implementasi bergaya
-   LCF yang dianggap otoritatif oleh Verum.
-2. **Kernel NbE** (`verum_kernel::proof_checker_nbe`), implementasi
-   *normalisation-by-evaluation* independen yang ditulis mengikuti spesifikasi
-   algoritmik yang berbeda.
+1. **`proof_checker`** (Algoritma A) — pemeriksaan tipe dua arah dengan
+   substitusi eksplisit + WHNF (`verum_proof::proof_checker`, diekspor ulang di
+   `verum_kernel::proof_checker`), basis tepercaya bergaya LCF.
+2. **`proof_checker_nbe`** (Algoritma B) — *normalisation-by-evaluation*
+   independen dengan closure + kutipan terindeks-tingkat
+   (`verum_proof::proof_checker_nbe`, diekspor ulang di
+   `verum_kernel::proof_checker_nbe`).
+3. **`kernel_v0`** (Slot C) — pembungkus konsistensi metadata bootstrap di atas
+   Algoritma A (`verum_kernel::kernel_registry::KernelV0Kernel`), yang memeriksa
+   penerimaan sertifikat ditambah kebersihan manifes, jejak kaki fondasional
+   terbatas, dan pengiriman intrinsik-ketat (bukan implementasi pemeriksa
+   suku independen).
 
-Per aturan, gerbang melaporkan:
+Per sertifikat, gerbang memancarkan `verum_kernel::kernel_registry::AgreementVerdict`:
 
-- `BothAccept` — kedua kernel menerima sertifikat (diterima).
-- `BothReject` — kedua kernel menolak (negatif yang disengaja).
-- `Disagreement` — kernel tidak sepakat (menggagalkan gerbang; menandakan bug
-  implementasi kernel).
-- `NotYetSelfHosting` — observabilitas saja ketika salah satu kernel tidak memiliki
-  sertifikat untuk diperiksa.
+- `Unanimous` (tag JSON `"unanimous_accept"`) — semua kernel terdaftar menerima
+  sertifikat.
+- `UnanimousReject` (tag JSON `"unanimous_reject"`) — semua kernel terdaftar
+  menolak (kontrol negatif yang disengaja).
+- `Disagreement` (tag JSON `"disagreement"`) — kernel tidak sepakat, mencantumkan
+  nama kernel `accepting` dan `rejecting` (menggagalkan gerbang; menandakan bug
+  divergensi pemeriksa).
+- `Incomplete` (tag JSON `"incomplete"`) — pemeriksa gagal selesai secara
+  operasional atau kurang dari dua kernel berbeda yang berjalan.
 
 Kesepakatan menyangkut sertifikat yang dipasok. Hal ini tidak berarti setiap teorema
 sumber telah dielaborasi dan diperiksa, serta bukan merupakan bukti atas keabsahan
@@ -308,8 +327,13 @@ Inilah batas kepercayaan eksternal proyek.
 
 Auditor yang membaca inventaris tersebut harus dapat mengenumerasi, berdasarkan
 sitasi, korpus eksternal mana saja yang menjadi sandaran keabsahan bukti proyek.
-Tidak ada aksioma kerangka kerja implisit — bukti yang menggunakan aksioma klasik
-tanpa sitasi (misalnya AC, LEM) memicu `AP-014 UndisclosedDependency`.
+Ketidakcocokan fondasi dan sitasi ditangkap oleh
+[`AP-023 FoundationForgery`](./anti-patterns/articulation.md#ap-023)
+(fondasi yang dideklarasikan bertentangan dengan korpus `@framework` yang disitasi)
+dan [`AP-026 FoundationContentMismatch`](./anti-patterns/articulation.md#ap-026)
+(badan kode menggunakan konstruk dari fondasi asing tanpa jembatan), sementara
+`--coord-consistency` menandai teorema terverifikasi yang tidak memiliki sitasi
+`@framework(...)`.
 
 ### 3.8 `--kernel-soundness` — model aturan eksternal {#3-8-kernel-soundness-external-rule-models}
 
@@ -363,7 +387,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo install verum-cli
+      - name: Install Verum CLI (workspace crate verum_cli)
+        run: cargo install --path crates/verum_cli
       - run: verum audit --bundle
       - uses: actions/upload-artifact@v4
         with:
@@ -493,8 +518,8 @@ sadar-registri yang mengambil cuplikan graf rekan sebelum melakukan resolusi.
 
 ### 10.3 Memverifikasi lapisan {#10-3-verifying-the-layer}
 
-Pita pin lintas-sisi memiliki empat entri yang dikhususkan bagi lapisan ini
-(menaikkan jumlah penyelarasan dari **39 → 43**); lihat
+Rangkaian pin lintas-sisi menyertakan empat pin yang dikhususkan bagi lapisan ini;
+lihat
 [Pengujian pin lintas-sisi §7](./cross-side-pin#7-transitive-peer-walker-pins) untuk
 kontrak lengkapnya.
 
@@ -523,9 +548,9 @@ Antipola lintas-cog yang memerlukan penjelajahan sadar-kedalaman dapat berbagi
 penelusur ini agar pencegahan siklus dan batas kedalaman 32-lompatan tetap seragam
 di seluruh katalog audit:
 
-- AP-018 `CompositionPathDeception` — memeriksa sisi langsung; serah terima
-  kapabilitas transitif lintas cog perantara berada di luar pemeriksaan sisi
-  langsungnya.
+- AP-018 `MissingHandoff` — memeriksa sisi langsung untuk kapabilitas rekan
+  yang disyaratkan namun tidak ada dalam `exposes`; serah terima kapabilitas
+  transitif lintas cog perantara berada di luar pemeriksaan sisi langsungnya.
 - AP-022 `CapabilityLaundering` — melakukan penelusuran multi-lompatannya sendiri
   pada rantai hak istimewa alih-alih berbagi penelusur rekan transitif.
 
@@ -534,7 +559,7 @@ lebih awal — optimasi yang berguna bagi graf rekan ber-fanout tinggi.
 
 ## 11. Referensi silang {#11-cross-references}
 
-- [Ringkasan antipola](./anti-patterns/overview.md) — katalog 40-pola yang dikonsumsi
+- [Ringkasan antipola](./anti-patterns/overview.md) — katalog 46-pola yang dikonsumsi
   gerbang `--arch-discharges`.
 - [Pemodelan ancaman adversarial](./red-team.md) — pemaparan terperinci vektor
   serangan AT-1..AT-10 beserta penutupannya.

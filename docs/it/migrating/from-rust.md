@@ -4,7 +4,7 @@ title: Da Rust
 description: Mappatura concetto per concetto per sviluppatori Rust che passano a Verum.
 locale: "it"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "75031d76dd7f4d02"
+canonicalSha256: "1b25d7d1f3b6bee8"
 slug: "/it/docs/migrating/from-rust"
 ---
 
@@ -51,7 +51,7 @@ sono segnalate come **Differenze**.
 | `async fn f() -> T` | `async fn f() -> T` (uguale) |
 | `.await` | `.await` (uguale) |
 | `use std::collections::*;` | `mount core.collections.*;` |
-| `mod foo;` | `module foo;` |
+| `mod foo;` | `module foo;` (sottomodulo; la forma puntata `module a.b;` dichiara il percorso del modulo del file corrente) |
 | `pub`, `pub(crate)`, `pub(super)` | `public` (`pub` è un sinonimo accettato), `public(cog)`, `public(super)` |
 | (nessun equivalente) | `public(in path)` — limita a un sottoalbero con nome |
 | (nessun equivalente) | `protected` — limitato al modulo di definizione dal controllo degli accessi |
@@ -87,8 +87,8 @@ esprimere. Usa `&checked T` quando vuoi che il compilatore rifiuti codice
 che richiederebbe un controllo a runtime.
 
 **Tre livelli di riferimento.** `&T` è verificato tramite CBGR (budget di
-progettazione < 15 ns, tipicamente 1–2 ns per dereferenziazione — un singolo
-confronto locale alla cacheline tra generazione ed epoca). L'analisi di
+progettazione < 15 ns, tipicamente pochi nanosecondi per dereferenziazione — un
+singolo confronto locale alla cacheline tra generazione ed epoca). L'analisi di
 escape promuove la maggior parte dei `&T` a `&checked T` (costo zero) a
 tempo di compilazione. Usa `&checked T` **esplicitamente** quando vuoi che
 il compilatore rifiuti codice che altrimenti imporrebbe un controllo a
@@ -154,10 +154,12 @@ type Ord is protocol extends Eq {
 
 **Coerenza**: stessa "regola degli orfani" (orphan rule) di Rust — almeno
 uno tra il protocollo o il tipo deve appartenere al cog che fornisce
-l'implementazione. Una differenza da conoscere prima del porting: Verum
-emette un *avviso* su una violazione dove `rustc` dà errore, quindi un'impl
-orfana rifiutata da `cargo` qui verrà compilata. Tratta l'avviso come un
-errore da risolvere.
+l'implementazione. Le implementazioni sovrapposte prive di `@specialize` sono
+errori bloccanti (`error<E405>`) sotto la coerenza `strict` predefinita,
+mentre le implementazioni orfane non sovrapposte emettono attualmente un avviso
+`[coherence]` anziché far fallire la compilazione. Tratta quell'avviso come un
+errore da risolvere (usa un wrapper newtype quando metti in ponte tipi e
+protocolli esterni).
 
 ---
 
@@ -231,7 +233,7 @@ Vedi [metaprogrammazione](/it/docs/language/meta/overview).
 
 ## No-std / embedded {#no-std-embedded}
 
-`verum.toml`:
+`Verum.toml` (accetta anche `verum.toml`):
 
 ```toml
 [language]
@@ -305,14 +307,14 @@ Vedi [verifica graduale](/it/docs/verification/gradual-verification).
 | `cargo test` | `verum test` (set di flag compatibile con libtest; vedi sotto) |
 | `cargo bench` | `verum bench` (campionamento a budget temporale, baseline) |
 | macro `proptest!` | attributo `@property fn(args)` — integrato, nessun crate |
-| `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
+| `cargo-llvm-cov` | `verum test --coverage` (strumenta i contatori di funzione; l'esportazione su disco/`llvm-cov` non è ancora implementata) |
 | `cargo check` | `verum check` |
 | `cargo doc` | `verum doc` |
 | `cargo fmt` | `verum fmt` |
 | `cargo clippy` | `verum lint` |
 | `cargo publish` | `verum package publish` |
-| `Cargo.toml` | `verum.toml` |
-| `Cargo.lock` | `Verum.lock` |
+| `Cargo.toml` | `Verum.toml` (accetta anche `verum.toml`) |
+| `Cargo.lock` | `Verum.lock` (accetta anche `verum.lock`) |
 | `rustup` | non necessario — `verum` è un singolo binario autonomo |
 
 ---
@@ -320,8 +322,10 @@ Vedi [verifica graduale](/it/docs/verification/gradual-verification).
 ## Testing {#testing}
 
 La superficie di test di Verum è integrata nel binario `verum` — nessun
-crate separato come `proptest`, `criterion`, `insta` o `cargo-llvm-cov`
-da installare. La mappa mentale è grosso modo in stile libtest, con il
+crate separato come `proptest`, `criterion` o `insta` da installare
+(`verum test --coverage` aggiunge anche la strumentazione di base dei contatori
+di funzione, sebbene l'esportazione su disco/`llvm-cov` non sia ancora
+implementata). La mappa mentale è grosso modo in stile libtest, con il
 property testing nativo:
 
 ```rust
@@ -408,7 +412,7 @@ si aspetta.
 ## Vedi anche {#see-also}
 
 - **[Tour del linguaggio](/it/docs/getting-started/tour)** — corso intensivo di 10 minuti.
-- **[Filosofia](/it/docs/foundations/principles)** — perché Verum ha fatto
+- **[Principi di ingegneria](/it/docs/foundations/principles)** — perché Verum ha fatto
   scelte di progettazione diverse.
 - **[Spettro della verifica](/it/docs/verification/gradual-verification)**
   — la funzionalità che Rust non possiede.

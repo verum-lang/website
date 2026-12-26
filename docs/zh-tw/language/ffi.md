@@ -4,7 +4,7 @@ title: 外部函式介面（FFI）
 description: "Verum 文件：外部函式介面（FFI）。"
 locale: "zh-tw"
 canonicalId: "language/ffi"
-canonicalSha256: "b1fe1ed7bf1c3859"
+canonicalSha256: "63a4b4137cae349a"
 slug: "/zh-tw/docs/language/ffi"
 ---
 
@@ -60,7 +60,7 @@ extern "C" {
 fn win_api_call(x: Int) -> Int;
 ```
 
-支援的呼叫慣例：`C`、`stdcall`、`fastcall`、`aapcs`、`swiftcall` 以及 `naked`（用於組合語言互通）。
+支援的呼叫慣例：`C`、`stdcall`、`fastcall`、`sysv64`、`system`、`interrupt` 以及 `naked`（用於組合語言互通）。
 
 ## 將 Verum 公開給 C {#exposing-verum-to-c}
 
@@ -93,7 +93,7 @@ ffi MyLib {
     memory_effects = Writes(out);
     thread_safe   = true;
     errors_via    = ReturnCode(result < 0);
-    @ownership(transfer_to = "caller", borrow = [input])
+    @ownership(transfer_to = "caller")
 }
 ```
 
@@ -114,8 +114,8 @@ ffi MyLib {
   - `Errno` —— 執行緒區域的 `errno`。
   - `ReturnCode(pattern)` —— 哨兵回傳值。該模式指定何種情況視為錯誤：`ReturnCode(result < 0)` 表示「負的回傳值為錯誤」。
   - `ReturnValue(expr)` —— 呼叫會回傳特定區別值；若等於 `expr`，即代表發出錯誤訊號。選用的 `with Errno` 後綴表示由 errno 攜帶錯誤碼：`ReturnValue(null) with Errno`。
-  - `Exception` —— C++ 例外（用於 `extern "C++"`）。
-- **`@ownership(...)`** —— 誰擁有配置記憶體、何者為借用、何者會轉移所有權。模式包含：
+  - `Exception` —— FFI 錯誤協定文法中的外部展開／例外邊界（`extern "C++"` 本身不受支援；請將 C++ 程式庫包裝於 `extern "C"` 墊片中）。
+- **`@ownership(...)`** —— 為邊界宣告單一所有權模式：
   - `transfer_to = "caller"` —— 呼叫會回傳一個被擁有的資源；呼叫端必須負責釋放。
   - `transfer_from = "caller"` —— 呼叫會接管某個引數的所有權；呼叫端之後不得再使用它。
   - `borrow` —— 不改變所有權；呼叫端保留所有權。
@@ -158,7 +158,7 @@ type CStruct is {
 
 - 陣列長度必須解析為佈局大小上限內的正數常數，且聚合巢狀與別名展開深度受限（最多 8 層）。
 - 不支援的非 C 欄位型別 —— `Tuple`、未定大小的 `Slice`、`Text`、泛型型別、未解析的型別路徑、未帶有明確整數 `@repr(...)` 的和型別、循環或過深的型別別名，以及遞迴傳值記錄 —— 皆屬於編譯時期錯誤。
-- 固定陣列 `[T; N]`（無論直接宣告或透過型別別名）皆不可在外部函式簽章中以傳值方式傳入或回傳。請改傳指標或參考：`&[T; N]`、`&mut [T; N]`、`&unsafe [T; N]`、`*const [T; N]` 與 `*mut [T; N]` 仍是有效的指標參數（`CType::Ptr`）。
+- 固定陣列 `[T; N]`（無論直接宣告或透過型別別名）皆不可在外部函式簽章中以傳值方式傳入或回傳。請改傳指標或參考：`&[T; N]`、`&mut [T; N]`、`&unsafe [T; N]`、`*const [T; N]` 與 `*mut [T; N]` 仍是有效的指標參數。
 
 在 64 位元 ARM 與 x86 目標架構上，AOT 呼叫端可將區域建構、僅含布林與整數欄位的扁平 `@repr(C)` 記錄借用給固定簽章的外部函式。編譯器會將各欄位配置在其宣告的 C 偏移量上；針對可變參數，呼叫結束後會將欄位複製寫回。例如，Darwin 的 `kevent` 針對包含四個位元組的管線會回報四個可用位元組，其帶號篩選器與完整的指標寬度使用者值都能正確送達呼叫端。
 
@@ -209,12 +209,19 @@ fn compare_bytes(left: *const Byte, right: *const Byte) -> Int32 {
 `verum.toml`：
 
 ```toml
-[dependencies]
-openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+[linker]
+library_paths = ["/usr/local/lib"]
+libraries = ["ssl", "crypto"]
+extra_flags = ["-Wl,--as-needed"]
 
-[build]
-link-search = ["/usr/local/lib"]
-c-flags = ["-DOPENSSL_VERSION=3"]
+[linker.linux]
+libraries = ["ssl", "crypto"]
+
+[linker.macos]
+extra_flags = ["-framework", "Security"]
+
+[linker.windows]
+libraries = ["kernel32", "user32"]
 ```
 
 或者在複雜設定時使用建置指令碼。請參閱 **[建置系統](/zh-tw/docs/tooling/build-system)**。
@@ -249,7 +256,7 @@ ffi Sodium {
     memory_effects = Writes(ciphertext);
     thread_safe   = true;
     errors_via    = ReturnCode(result != 0);
-    @ownership(borrow = [message, nonce, key, ciphertext])
+    @ownership(borrow)
 }
 
 const KEY_BYTES:    Int = 32;
@@ -259,23 +266,23 @@ const MAC_BYTES:    Int = 16;
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce = [0u8; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
     unsafe {
-        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+        Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
     out.resize(message.len() + MAC_BYTES, 0);
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
             out.as_mut_ptr(), message.as_ptr(), message.len(),
-            nonce.as_ptr(), key.as_ptr(),
+            (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
     let mut framed = List.from(nonce);
-    framed.extend(out);
+    framed.extend(out.into_iter());
     framed
 }
 ```

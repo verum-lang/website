@@ -1,37 +1,45 @@
 ---
 sidebar_position: 8
 title: "Manipuladores de literais"
-description: 'Literais com tag em tempo de compilação (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), interpolação com tag (`${expr}`), `@tagged_literal` e `@interpolation_handler`.'
+description: 'Literais com tag (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), analisadores `LiteralRegistry`, interpolação com tag (`${expr}`), `@tagged_literal` e `@interpolation_handler`.'
 locale: "pt-br"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "533381eef2b053bf"
+canonicalSha256: "b7e3db2704d6987b"
 slug: "/pt-br/docs/language/meta/literal-handlers"
 ---
 
 # Manipuladores de literais {#literal-handlers}
 
-Verum valida literais específicos de domínio em tempo de compilação em vez de deixar consultas SQL, expressões regulares, datas, URIs, documentos JSON ou comandos shell como strings `Text` não verificadas.
+A arquitetura de manipuladores de literais do Verum separa literais específicos de domínio — consultas SQL, expressões regulares, datas, URIs, documentos JSON e comandos shell — de strings `Text` não tipadas por meio de tipos nominais de domínio e analisadores em tempo de compilação no `LiteralRegistry`.
 
 A gramática (`grammar/verum.ebnf`) oferece suporte a:
 
 - **Literais com tag** — `tag#"content"` (string simples com escapes) e `tag#"""content"""` (string multilinha bruta).
-- **Literais interpolados com tag** — `tag#"prefix ${expr} suffix"` e `tag#"""... ${expr} ..."""`, combinando análise sintática de domínio em tempo de compilação com interpolação segura `${expr}`.
+- **Literais interpolados com tag** — `tag#"prefix ${expr} suffix"` e `tag#"""... ${expr} ..."""`, combinando tags de domínio com interpolação `${expr}`.
 - **Strings de formatação e manipuladores de interpolação segura** — `f"..."` / `fmt"..."` integrados e manipuladores personalizados declarados com `@interpolation_handler("name")`.
+
+:::warning{title="Escopo do pipeline: `MacroExpansionPhase` vs CLI padrão"}
+
+A análise sintática completa em tempo de compilação por meio de `LiteralRegistry::parse_literal` é executada na `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`) ao processar nós `LiteralKind::Tagged`.
+
+O `CompilationPipeline` padrão da CLI (`verum check`, `verum run`, `verum build`) **não** invoca `LiteralRegistry::parse_literal` atualmente: ele executa verificações estruturais básicas em tempo de análise para `json#` e `sh#` (`verum_fast_parser`), atribui tipos nominais de tag em `verum_types` e rebaixa `sh#` diretamente para `core.shell.command.ShellCommand.new(...)` com escape POSIX (`Escaper.posix`), sem validar o conteúdo de outras tags. Consulte **[Literais com tag](/pt-br/docs/language/tagged-literals)** para a tabela completa de tipos da CLI padrão e o comportamento de rebaixamento.
+
+:::
 
 ## Por que manipuladores de literais {#why-literal-handlers}
 
 ```verum
-// Sem literais com tag — Text simples, erros ficam para o tempo de execução:
+// Text simples — sem tipo de domínio:
 let raw_sql: Text = "SELECT * FROM users WHERE id = ?";
 let raw_re: Text = """^[a-z]+@[a-z]+\.[a-z]+$""";
 
-// Com literais com tag — analisados e validados em tempo de compilação:
+// Literais com tag — tipos nominais de domínio, com analisadores em LiteralRegistry:
 let q = sql#"SELECT * FROM users WHERE id = ${user_id}";
 let re = rx#"^[a-z]+@[a-z]+\.[a-z]+$";
 let created = d#"2025-01-15T10:30:00Z";
 ```
 
-Erros de sintaxe dentro de um literal com tag são relatados em tempo de compilação com o span de código-fonte do literal.
+Quando a `MacroExpansionPhase` invoca `LiteralRegistry::parse_literal`, erros de sintaxe dentro de um literal com tag suportado são relatados em tempo de compilação com o span de código-fonte do literal.
 
 ## Literais com tag {#tagged-literals}
 
@@ -47,7 +55,7 @@ tagged_interpolation = '${' , expression , '}' ;
 
 ### Forma multilinha {#multi-line-form}
 
-Aspas triplas `"""..."""` são strings multilinhas brutas (sem processamento de escape por barra invertida; escreva `""""` para uma aspa tripla literal) que ainda permitem interpolação `${expr}` em literais interpolados com tag:
+Aspas triplas `"""..."""` são strings multilinhas brutas (sem processamento de escape por barra invertida; `"` e `""` embutidos são literais, e uma sequência de `N >= 3` aspas consecutivas fecha o literal com `N - 3` aspas literais finais) que ainda permitem interpolação `${expr}` em literais interpolados com tag:
 
 ```verum
 let payload = json#"""
@@ -65,25 +73,25 @@ let query = sql#"""
 """;
 ```
 
-### Literais com tag integrados fornecidos com o compilador {#built-in-tagged-literals-shipped-with-the-compiler}
+### Literais com tag integrados em `LiteralRegistry` {#built-in-tagged-literals-shipped-with-the-compiler}
 
-O compilador pré-registra estes analisadores integrados de literais com tag em `LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`):
+`LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`) pré-registra estes analisadores integrados de literais com tag para a `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`):
 
-| Tag(s) | Representação analisada | Descrição |
-|--------|-------------------------|-----------|
+| Tag(s) | Variante `ParsedLiteral` | Descrição |
+|--------|--------------------------|-----------|
 | `d#`, `date#`, `datetime#` | `DateTime` (timestamp Unix) | Data / data-hora ISO 8601 (ex.: `d#"2025-01-15T10:30:00Z"`) |
 | `duration#`, `dur#` | `Duration` (nanossegundos) | Literal de duração (ex.: `dur#"500ms"`, `duration#"2h30m"`) |
-| `rx#`, `regex#` | `Regex` | Expressão regular validada em tempo de compilação |
+| `rx#`, `regex#` | `Regex` | Validador de expressões regulares |
 | `interval#` | `Interval` | Intervalo numérico com limites inclusivos/exclusivos (ex.: `interval#"[0, 100)"`) |
 | `mat#`, `matrix#` | `Matrix` | Matriz de ponto flutuante em ordem row-major (ex.: `mat#"[[1, 2], [3, 4]]"`) |
-| `url#`, `uri#` | `Uri` | URI / URL validada segundo a RFC 3986 |
-| `email#` | `Email` | Endereço de e-mail validado |
-| `uuid#`, `guid#` | `Uuid` | UUID validado e normalizado |
-| `json#` | `Json` | Valor JSON validado em tempo de compilação |
-| `xml#` | `Xml` | Documento XML validado em tempo de compilação |
-| `yaml#`, `yml#` | `Yaml` | Documento YAML validado em tempo de compilação |
-| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | SQL validado em tempo de compilação com tag de dialeto, slots de parâmetro `${expr}` e impressão digital da instrução de 64 bits |
-| `sh#` | `ShellCmd` | Modelo de comando shell rebaixado para `core.shell.exec.sh()` com `${expr}` escapado automaticamente via `core.shell.escape.Escaper.posix` (`$unsafe{...}` ignora o escape dentro de `unsafe`) |
+| `url#`, `uri#` | `Uri` | Analisador de URI / URL segundo a RFC 3986 |
+| `email#` | `Email` | Analisador de endereço de e-mail |
+| `uuid#`, `guid#` | `Uuid` | Analisador de UUID normalizado |
+| `json#` | `Json` | Analisador de JSON (também verificado estruturalmente em tempo de análise na CLI padrão) |
+| `xml#` | `Xml` | Analisador de documento XML |
+| `yaml#`, `yml#` | `Yaml` | Analisador de documento YAML |
+| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Analisador de SQL com tag de dialeto, slots de parâmetro `${expr}` e impressão digital da instrução de 64 bits |
+| `sh#` | `ShellCmd` | Modelo de comando shell; na geração de código VBC (`verum_vbc`), rebaixado diretamente para `core.shell.command.ShellCommand.new(...)` com `${expr}` escapado automaticamente via `core.shell.escape.Escaper.posix` (`$unsafe{...}` ignora o escape) |
 
 Além disso, `contract#"..."` é reconhecido na gramática para anotações de contratos de verificação formal.
 
@@ -116,9 +124,11 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Despacho atual para manipuladores `@tagged_literal` personalizados"}
+:::note{title="Despacho atual para manipuladores `@tagged_literal` integrados e personalizados"}
 
-As tags integradas listadas acima executam analisadores completos em tempo de compilação em `LiteralRegistry`. Manipuladores `@tagged_literal("tag")` definidos pelo usuário são validados e registrados em `LiteralRegistry` durante a Passagem 1, enquanto a invocação em tempo de compilação de funções manipuladoras Verum arbitrárias do usuário atualmente produz `ParsedLiteral::Custom` em vez de executar o corpo do usuário em linha.
+Na `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), as tags integradas listadas acima executam seus analisadores em tempo de compilação no `LiteralRegistry` para nós `LiteralKind::Tagged`, enquanto manipuladores `@tagged_literal("tag")` definidos pelo usuário são validados e registrados durante a Passagem 1 e atualmente produzem `ParsedLiteral::Custom` em vez de executar o corpo Verum do usuário em linha.
+
+No `CompilationPipeline` padrão da CLI (`verum check`, `verum run`, `verum build`), `LiteralRegistry::parse_literal` não é invocado: literais com tag recebem tipos nominais em `verum_types`, verificações estruturais básicas em tempo de análise são executadas para `json#` e `sh#`, e `sh#` é rebaixado diretamente para `ShellCommand.new(...)`. Consulte **[Literais com tag](/pt-br/docs/language/tagged-literals)**.
 
 :::
 
@@ -143,7 +153,7 @@ public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStrea
 }
 ```
 
-Para modelos de SQL e shell no código comum hoje, prefira as formas interpoladas com tag integradas `sql#"SELECT * FROM users WHERE id = ${id}"` e `sh#"ls -la ${dir}"`, que realizam análise sintática, parametrização e escape POSIX em tempo de compilação diretamente no compilador.
+Em código executável no pipeline padrão da CLI, `sh#"ls -la ${dir}"` é rebaixado diretamente para `ShellCommand.new(...)` com escape POSIX automático em `${expr}` tanto no Nível 0 quanto em AOT de Nível 1; a análise sintática de slots de parâmetro de `sql#"SELECT * FROM users WHERE id = ${id}"` é executada no `LiteralRegistry` sob a `MacroExpansionPhase` (fora da `MacroExpansionPhase`, use APIs de consulta parametrizada em `core.database` ao executar consultas em tempo de execução).
 
 ## Anotações de segurança do linter (`@safe` / `@unsafe`) {#linter-safety-annotations-safe-unsafe}
 

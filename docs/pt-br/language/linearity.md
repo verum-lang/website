@@ -4,7 +4,7 @@ title: Tipos Lineares e Afins
 description: "Recursos usados exatamente uma vez e no máximo uma vez no nível de tipos, impostos em tempo de compilação com custo zero em tempo de execução."
 locale: "pt-br"
 canonicalId: "language/linearity"
-canonicalSha256: "822315a04c2d99d1"
+canonicalSha256: "e9465ba4cb3c9217"
 slug: "/pt-br/docs/language/linearity"
 ---
 
@@ -114,9 +114,9 @@ type_def        = visibility , 'type' , [ linearity_qualifier ] , identifier , [
                 , 'is' , type_definition_body ;
 ```
 
-Tanto `linear` quanto `affine` são palavras-chave **contextuais** — as três
-palavras reservadas de Verum continuam sendo `let`, `fn`, `is`. Você ainda pode
-nomear uma variável `linear` se realmente quiser.
+Embora Verum designe apenas `let`, `fn` e `is` como suas palavras-chave de
+vocabulário central, tanto `linear` quanto `affine` são tokens reservados no
+lexer e são rejeitados na posição de vinculação de variável (`E071`).
 
 ### Sintaxe aplicada {#worked-syntax}
 
@@ -305,9 +305,9 @@ fazem com que a espécie correta decorra naturalmente.
 
 ## Linearidade e `async` {#linearity-and-async}
 
-Uma `async fn` que recebe um parâmetro linear funciona perfeitamente — o parâmetro é
-consumido no máximo uma vez por `Future`. Mas **aguardar (`await`) um futuro linear
-mais de uma vez** é um erro de tipo:
+Uma `async fn` que recebe um parâmetro linear o consome uma vez quando
+chamada. Disparar uma tarefa que captura dados lineares produz um manipulador
+de tarefa que não pode ser aguardado ou duplicado mais de uma vez:
 
 ```verum
 type linear AuthToken is { bytes: List<Byte> };
@@ -316,14 +316,15 @@ async fn fetch(tok: AuthToken) -> Response using [Net] {
     http_get_with(tok).await
 }
 
-fn bad(t: AuthToken) {
-    let fut = fetch(t);
-    let r1 = fut.await;
-    // let r2 = fut.await; // ERRO: fut é linear, já foi aguardado
+async fn bad(t: AuthToken) using [Net] {
+    let task = spawn fetch(t);
+    let r1 = task.await;
+    // let r2 = task.await; // ERRO: task captura dados lineares e já foi aguardada
 }
 ```
 
-`Future<T>` é ele próprio linear quando sua tarefa captura dados lineares.
+Uma tarefa ou `Future<T>` que captura dados lineares herda a linearidade e
+deve ser consumida uma vez.
 
 ## Padrões: APIs lineares canônicas {#patterns-canonical-linear-apis}
 
@@ -357,10 +358,11 @@ nem fechar duas vezes.
 ### Builder com completude em tempo de compilação {#builder-with-compile-time-completeness}
 
 ```verum
-type linear BuilderWithHost<S>    is { url: Text, host: Text };
-type linear BuilderWithAuth<S>    is { url: Text, host: Text, auth: Auth };
+type linear BuilderEmpty    is { url: Text };
+type linear BuilderWithHost is { url: Text, host: Text };
+type linear BuilderWithAuth is { url: Text, host: Text, auth: Auth };
 
-fn start() -> BuilderEmpty { ... }
+fn start(url: Text) -> BuilderEmpty { BuilderEmpty { url } }
 
 implement BuilderEmpty {
     fn host(self, h: Text) -> BuilderWithHost { ... }
@@ -385,10 +387,10 @@ type linear Receiver<T> is { ... };
 
 fn oneshot<T>() -> (Sender<T>, Receiver<T>) { ... }
 
-implement Sender<T> {
+implement<T> Sender<T> {
     fn send(self, value: T) { ... }  // consome Sender, não pode enviar duas vezes
 }
-implement Receiver<T> {
+implement<T> Receiver<T> {
     async fn recv(self) -> T { ... }
 }
 ```
@@ -398,7 +400,7 @@ implement Receiver<T> {
 ```verum
 type linear Nonce is { bytes: [Byte; 12] };
 
-fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> [Byte] {
+fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> List<Byte> {
     // n consumido; impossível reutilizar
     ...
 }
@@ -427,8 +429,8 @@ rastreador de recursos. Nenhum dos dois subsume o outro.
 Um valor linear que flui através de uma fronteira de contexto continua linear:
 
 ```verum
-fn run<C>(action: fn(Tx) -> Result using C) -> Result
-    using [Database]
+fn run<T, E, using C>(action: fn(Tx) -> Result<T, E> using C) -> Result<T, E>
+    using [Database, C]
 {
     let tx = db_begin();
     action(tx)  // tx consumido por action, ou action retorna erro

@@ -4,7 +4,7 @@ title: 推導式
 description: 具備統一子句語法的清單、串流、映射、集合與產生器推導式。
 locale: "zh-tw"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/zh-tw/docs/language/comprehensions"
 ---
 
@@ -140,7 +140,7 @@ fn main() {
 
 ## 產生器 — `gen{expr for ... }` {#generators-gen-expr-for}
 
-所有容器形式中最惰性的一種——不進行實體化（materialisation），也不需要串流管線，只遵循疊代器協定。`gen{…}` 運算式會求值為 `Generator<T>`；函式可以該具體名稱回傳，或將其隱藏在存在型別 `some I: Iterator<Item = T>` 背後——Verum 沒有回傳位置的 `impl Trait` 語法糖，`some` 才是真正的關鍵字（參閱[泛型 → 存在型別](/zh-tw/docs/language/generics#existential-types)）。
+所有容器形式中最惰性的一種——不進行實體化（materialisation），也不需要串流管線，只遵循疊代器協定。`gen{…}` 運算式會求值為 `Generator<T>`；函式可以該具體名稱回傳，或將其隱藏在標準的存在型別回傳語法 `some I: Iterator<Item = T>` 之後（文法亦接受用於靜態協定型別的 `implement Protocol` 與 `impl Protocol`，而 `some` 則為慣用的存在型別形式；參閱[泛型 → 存在型別](/zh-tw/docs/language/generics#existential-types)）。
 
 ```verum
 fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
@@ -156,7 +156,7 @@ let g = gen{ i * i for i in 0..5 };
 ```
 
 :::caution{title="`gen{...}` 運算式的目前限制"}
-儘管 `core.async.generator.Generator<T>` 實作了 `Iterator`，為 `gen{...}` 運算式推導出的泛型 `Generator<T>` 型別在型別檢查器中尚未接通 `Iterator` 方法分派：呼叫 `.collect()` 或 `.next()` 會產生 `error<E400>`，而以 `for` 驅動則會產生 `error<E405>`。若要立即使用可執行的惰性疊代器，請改用 `core.async.generator` 中的建構子（`Generator.from_fn`、`generator_from_fn`、`generator_unfold`、`generator_range`、`generator_repeat`、`generator_successors`），或定義產生器函式（`fn*`）。
+儘管 `core.async.generator.Generator<T>` 實作了 `Iterator`，為 `gen{...}` 運算式推導出的泛型 `Generator<T>` 型別在型別檢查器中尚未接通 `Iterator` 方法分派：呼叫 `.collect()` 或 `.next()` 會產生 `error<E400>`，而以 `for` 驅動則會產生 `error<E405>`。若要使用可執行的惰性疊代器，請改用 `core.async.generator` 中的建構子（`Generator.from_fn`、`generator_from_fn`、`generator_unfold`、`generator_range`、`generator_repeat`、`generator_successors`），或定義產生器函式（`fn*`）。
 :::
 
 有一項語法剖析器注意事項：若直接將產生器放在可疊代位置（`for v in gen{…}`），其中的 `{` 會被讀取為迴圈主體——請先將產生器繫結至 `let`，或加上括號 `(gen{…})`。這與 `if` 條件中記錄字面值的消歧義規則相同。
@@ -221,7 +221,7 @@ let lazy_r = stream[0..100];             // 惰性區間 [0, 100)
 let inc    = stream[0..=100];            // 惰性區間 [0, 100]
 ```
 
-語法剖析器（`stream_literal_expr`）接受串流字面值並具備 VBC 降階（lowering），不過目前串流字面值的獨立型別推論仍需額外的型別上下文。若要立即使用可執行的串流，請改用 `core.async.stream` 中的建構子（`iter`、`stream_once`、`stream_empty`、`stream_repeat`、`stream_repeat_n`、`stream_from_fn`、`stream_unfold`、`interval`；參閱 [`stdlib/async`](/zh-tw/docs/stdlib/async)）。
+語法剖析器（`stream_literal_expr`）接受串流字面值並具備 VBC 降階（lowering），不過目前串流字面值的獨立型別推論仍需額外的型別上下文。若要使用可執行的串流，請改用 `core.async.stream` 中的建構子（`iter`、`stream_once`、`stream_empty`、`stream_repeat`、`stream_repeat_n`、`stream_from_fn`、`stream_unfold`、`interval`；參閱 [`stdlib/async`](/zh-tw/docs/stdlib/async)）。
 
 ## 串流模式 {#stream-patterns}
 

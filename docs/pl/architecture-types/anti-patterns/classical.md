@@ -5,7 +5,7 @@ description: "Pierwsze dziesięć antywzorców ATS-V: dyscyplina uprawnień, alg
 slug: "/pl/docs/architecture-types/anti-patterns/classical"
 locale: "pl"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "3b834e9daff1f655"
+canonicalSha256: "02f53a1acb3a9ed5"
 ---
 
 # Rdzeń uprawnień i kompozycji (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -313,14 +313,14 @@ twierdzenie nie komponuje się w dyscyplinie CVE.
     cve_closure: CveClosure {
         constructive:        Maybe.Some("explicit_constructor_path"),
         verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
-        executable:          Maybe.Some("verum extract --target=rust"),
+        executable:          Maybe.Some("verum build"),
     },
 )
 module my_app.checkout;
 ```
 
 albo jako płaskie pola `cve_closure_C: "…", cve_closure_V_strategy:
-Certified, cve_closure_E: "…"` (oba zapisy zasilają tę samą trójkę) — **lub**
+VerifyStrategy.Certified, cve_closure_E: "…"` (oba zapisy zasilają tę samą trójkę) — **lub**
 obniż cykl życia do uczciwego statusu (`Definition` / `Conditional` /
 `Postulate` / `Plan` / `Hypothesis`).
 

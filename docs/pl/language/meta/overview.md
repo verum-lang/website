@@ -4,7 +4,7 @@ title: Metaprogramowanie
 description: "System metaprogramowania Verum — jeden język używany w czasie kompilacji i w czasie wykonania, jednoczący atrybuty, derywacje, makra, cytowania, procedury obsługi literałów oraz refleksję w czasie kompilacji."
 locale: "pl"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/pl/docs/language/meta/overview"
 ---
 
@@ -175,10 +175,16 @@ uchwytów AST (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`,
 ### Procedury obsługi literałów {#literal-handlers}
 
 Literały znacznikowe (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`,
-`sh#"..."`) są parsowane i walidowane w czasie kompilacji przez rejestr
-`LiteralRegistry` kompilatora. Procedury obsługi definiowane przez użytkownika
-deklaruje się za pomocą `@tagged_literal("tag")` i
-`@interpolation_handler("name")`. Zobacz
+`sh#"..."`) przypisują nominalne typy domenowe w `verum_types` i
+współpracują z parserami czasu kompilacji w `LiteralRegistry` (wywoływanym
+podczas `MacroExpansionPhase` w `verum_compiler::api::compile_with_config`).
+W domyślnym potoku CLI `CompilationPipeline` (`verum check`, `verum run`,
+`verum build`) walidacja zawartości przez `LiteralRegistry` nie jest
+uruchamiana — `json#` i `sh#` otrzymują podstawowe sprawdzenia strukturalne w
+czasie parsowania, a `sh#` obniża się bezpośrednio do `ShellCommand.new(...)`.
+Procedury obsługi definiowane przez użytkownika deklaruje się za pomocą
+`@tagged_literal("tag")` i `@interpolation_handler("name")`. Zobacz
+[Literały znacznikowe](/pl/docs/language/tagged-literals) oraz
 [Procedury obsługi literałów](./literal-handlers).
 
 ### Cztery rodzaje makr {#the-four-macro-kinds}
@@ -258,7 +264,7 @@ buforowanie. Zobacz
 | Dodanie `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord` lub `Default` | `@derive(...)` |
 | Zdefiniowanie niestandardowej procedury derywującej | `@derive_macro("Name")` na `meta fn` |
 | Wstawienie ewaluacji czasu kompilacji jako stałej | `@const(expr)` lub `meta fn` |
-| Walidacja typowanego literału SQL, regex, JSON, URI lub powłoki | Wbudowany literał znacznikowy (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| Zapisanie domenowo typowanego literału SQL, regex, JSON, URI lub powłoki | Wbudowany literał znacznikowy (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
 | Dodanie literału znacznikowego specyficznego dla domeny | `@tagged_literal("tag")` na `meta fn` |
 | Automatyczne eskejpowanie interpolowanych wartości | `@interpolation_handler("name")` na `meta fn` |
 | Dopasowywanie wzorców składniowych do prostszej składni | Deklaratywne `meta name(params) { pattern => expr }` |

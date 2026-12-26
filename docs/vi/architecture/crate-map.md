@@ -4,13 +4,13 @@ title: "Bản đồ các crate"
 description: "Tài liệu Verum: Bản đồ các crate."
 locale: "vi"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "0943567185e683e6"
+canonicalSha256: "7711ae75592d62ee"
 slug: "/vi/docs/architecture/crate-map"
 ---
 
 # Bản đồ các crate {#crate-map}
 
-Mọi crate trong không gian làm việc (workspace) của trình biên dịch Verum — tất cả 42 thành viên được khai báo trong tệp `Cargo.toml` gốc — cùng vai trò và các điểm vào tiêu biểu của chúng. Không gian làm việc này là một Cargo workspace duy nhất đặt tại thư mục gốc của kho lưu trữ; cách phân chia `Tầng 0 → Tầng 4` bên dưới phản ánh thứ tự phụ thuộc khi dựng (build dependency order) thay vì bố cục thư mục.
+Mọi crate trong không gian làm việc (workspace) của trình biên dịch Verum — tất cả 43 thành viên được khai báo trong tệp `Cargo.toml` gốc — cùng vai trò và các điểm vào tiêu biểu của chúng. Không gian làm việc này là một Cargo workspace duy nhất đặt tại thư mục gốc của kho lưu trữ; cách phân chia `Tầng 0 → Tầng 4` bên dưới phản ánh thứ tự phụ thuộc khi dựng (build dependency order) thay vì bố cục thư mục.
 
 ## Tầng 0 — Nền tảng {#layer-0-foundation}
 
@@ -45,7 +45,7 @@ Mọi crate trong không gian làm việc (workspace) của trình biên dịch 
 | `verum_smt`          | Tầng SMT định tuyến theo năng lực: bộ thực thi danh mục trên một trait bộ chuyển đổi bộ giải có thể cắm ghép, kho chứng chỉ, cầu nối phát lại chứng minh, các backend tinh chỉnh / phụ thuộc / vét cạn, chiến thuật lập phương, cầu nối nhân tách biệt. Giao diện backend độc lập với bộ giải; các bộ chuyển đổi cụ thể nằm sau các cờ tính năng. | `capability_router.rs`, `portfolio_executor.rs`, `solver_adapters.rs`, `solver_capability.rs`, `proof_search.rs`, `cubical_tactic.rs`, `cert_store.rs`, `refinement_backend.rs`, `dependent_backend.rs`, `exhaustiveness_backend.rs`, `separation_kernel_bridge.rs` |
 | `verum_verification` | Logic Hoare, VCGen, các mức kiểm chứng tăng dần, đánh giá chiến thuật, bộ kiểm chứng phụ thuộc, phát lại chứng chỉ, điểm vào kiểm tra lại ở nhân. | `hoare_logic.rs`, `vcgen.rs`, `level.rs`, `proof_validator.rs`, `tactic_evaluation.rs`, `dependent_verification.rs`, `cert_replay.rs`, `kernel_recheck.rs`, `passes/` |
 | `verum_proof`        | Bộ kiểm tra hạng tử chứng minh gốc di động, `#![forbid(unsafe_code)]`, không phụ thuộc trình biên dịch hay bộ giải SMT. Sở hữu các bộ kiểm tra chứng chỉ kép thay thế (`proof_checker.rs`) + NbE (`proof_checker_nbe.rs`) của `verum-native/1` (và `verum-native-funext/1`), cơ chế tiếp nhận phát lại có giới hạn và cô lập tiến trình worker, xuất Lean, và tệp nhị phân độc lập `verum-proof`. | `proof_checker.rs`, `proof_checker_nbe.rs`, `admission.rs`, `derivation.rs`, `limits.rs`, `process.rs`, `lean_export.rs`, `main.rs` |
-| `verum_kernel`       | **Lõi nhân chứng minh tin cậy kiểu LCF.** Xuất lại các bộ kiểm tra kép thay thế + NbE của `verum_proof` (`proof_checker.rs`, `proof_checker_nbe.rs`) và cung cấp bộ kiểm tra nâng vũ trụ meta, cây chứng minh, sổ đăng ký tiên đề, bộ quy tắc chuẩn, sổ đăng ký nhân đối chiếu, điều phối hàm nội tại, kiểm tra kiểu kiến trúc ATS-V, logic tách biệt, và các bộ xuất tính đúng đắn cho Lean / Coq / Isabelle / Agda. Ngân sách kiểm toán: một người đánh giá trong một phiên. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
+| `verum_kernel`       | **Lõi nhân chứng minh tin cậy kiểu LCF.** Xuất lại các bộ kiểm tra kép thay thế + NbE của `verum_proof` (`proof_checker.rs`, `proof_checker_nbe.rs`) và cung cấp bộ kiểm tra nâng vũ trụ meta, cây chứng minh, sổ đăng ký tiên đề, bộ quy tắc chuẩn, sổ đăng ký nhân đối chiếu, điều phối hàm nội tại, kiểm tra kiểu kiến trúc ATS-V, logic tách biệt, và các bộ xuất lược đồ tính đúng đắn phát ra danh mục lược đồ tính đúng đắn của nhân 38 quy tắc trừu tượng cho Lean, Coq, Isabelle (mảnh cấu trúc), và Agda (kiểm kê) — tách biệt với `verum export`, vốn từ chối xuất định lý sang bộ trợ giúp chứng minh ngoài theo cơ chế fail-closed với mã thoát `106`. Ngân sách kiểm toán: một người đánh giá trong một phiên. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
 | `verum_source_proof` | Kiểm chứng chứng minh mã nguồn ngoài tiến trình và phát triển có phạm vi (tệp nhị phân `verum-source-replay`). Phát triển chính xác mã nguồn Verum thông qua `verum_fast_parser` thành các phán quyết gốc di động của `verum_proof` và chạy phát lại không tin cậy bên trong một tiến trình worker chủ bị giới hạn tài nguyên. | `lib.rs`, `main.rs`, `profile.rs`, `scoped.rs`, `finite.rs` |
 | `verum_core`         | IR quy trình đã định kiểu — hợp đồng ổn định giữa `verum_ast` và `verum_kernel`, được tách ra để các giai đoạn kiểm chứng dùng chung một IR thay vì suy ra lại sự kiện từ các nút AST thô. | `expr.rs`, `ty.rs`, `module.rs`, `obligation.rs` |
 | `verum_diagnostics`  | Định dạng lỗi, span, nhãn, khung mã nguồn và các trình kết xuất chẩn đoán phong phú. | `diagnostic.rs`, `renderer.rs`, `rich_renderer.rs` |
@@ -64,7 +64,7 @@ Mọi crate trong không gian làm việc (workspace) của trình biên dịch 
 |-------|---------|-----------|
 | `verum_compiler`    | Điều phối quy trình biên dịch: các pha, dẫn xuất (`derives`), tính vệ sinh (`hygiene`), bộ nạp ngữ cảnh kho lưu trữ, khởi động stdlib nhúng sẵn, nạp phụ trợ siêu dữ liệu `VRMETA2`, lưu trữ định địa chỉ theo nội dung, trình biên dịch tăng dần, đường dẫn đơn mô-đun, quy trình theo giai đoạn, công cụ lint, truy vấn ngữ nghĩa, đặc tả mục tiêu, cấu hình trình liên kết, hệ thống hồ sơ. | `pipeline.rs`, `pipeline/`, `phases/`, `derives/`, `hygiene/`, `passes/`, `archive_ctx_loader.rs`, `archive_metadata.rs`, `embedded_stdlib.rs`, `embedded_stdlib_metadata.rs`, `core_source.rs`, `core_compiler.rs`, `core_cache.rs`, `precompile.rs`, `incremental_compiler.rs`, `staged_pipeline.rs`, `linker_config.rs`, `lint.rs`, `quote.rs` |
 | `verum_stdlib_precompiler` | Tệp nhị phân độc lập tạo ra `target/precompiled-stdlib/runtime.vbca` và tệp phụ trợ siêu dữ liệu `VRMETA2` của nó. Được `verum_compiler/build.rs` gọi khi mã kiểm tra BLAKE3 của kho lưu trữ đệm đã cũ. Đứng ngoài `verum_cli` để tránh vòng lặp con gà–quả trứng của một CLI cần kho lưu trữ nhúng sẵn để dựng chính mình. | `main.rs` |
-| `verum_lsp`         | Cài đặt Language Server Protocol (LSP 3.17): hoàn thành mã, chẩn đoán, di chuột (hover), tác vụ mã, token ngữ nghĩa, kiểm tra hợp lệ tinh chỉnh, gợi ý vét cạn, gợi ý CBGR, giá trị nội tuyến, phân cấp kiểu, chỉ mục không gian làm việc, phân tích cú pháp chế độ kịch bản. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `script/` |
+| `verum_lsp`         | Cài đặt Language Server Protocol (LSP 3.17): hoàn thành mã, chẩn đoán, di chuột (hover), tác vụ mã, token ngữ nghĩa, kiểm tra hợp lệ tinh chỉnh, gợi ý vét cạn, gợi ý CBGR, giá trị nội tuyến, phân cấp kiểu, chỉ mục không gian làm việc, phân tích cú pháp chế độ kịch bản. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Máy chủ Debug Adapter Protocol. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Máy chủ Studio, phân tích dự án, thao tác tác nhân được rà soát, tích hợp chứng minh mã nguồn ngoài tiến trình và giao diện không gian làm việc trên trình duyệt. | `src/`, `ui/` |
 | `verum_cli`         | Giao diện dòng lệnh (tệp nhị phân `verum`). Chứa mọi lệnh con: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
@@ -97,7 +97,12 @@ Không gian làm việc con `crates/llvm/` chứa các liên kết LLVM/MLIR n�
 | `verum_mlir_macro`    | Các macro thủ tục cho `verum_mlir`. |
 | `verum_tblgen`        | Liên kết Rust an toàn tới TableGen. |
 
-Các liên kết đến bộ máy kiểm chứng nền tảng là nội bộ của `verum_smt`; tầng kiểm chứng công khai độc lập với bộ giải và không ràng buộc ngữ nghĩa ngôn ngữ với bất kỳ nhà cung cấp bộ giải ngoài nào.
+Hai thành viên bổ sung trong không gian làm việc (`crates/cvc5-sys` và
+`crates/z3-src`, nâng tổng số thành viên trong không gian làm việc lên 43 bên
+cạnh 41 crate được liệt kê trong các bảng trên) cung cấp các liên kết bộ giải
+SMT nội bộ chỉ được tiêu thụ riêng bởi `verum_smt`. Tầng kiểm chứng công khai
+vẫn độc lập với bộ giải và không ràng buộc ngữ nghĩa ngôn ngữ với bất kỳ nhà
+cung cấp bộ giải ngoài nào.
 
 ## Thứ tự dựng {#build-order}
 
@@ -124,6 +129,11 @@ Không gian làm việc con LLVM/MLIR dưới `crates/llvm/` được dựng the
 
 - **[Tổng quan kiến trúc](/vi/docs/architecture/overview)** — cách các crate kết hợp thành quy trình năm tầng.
 - **[Quy trình biên dịch](/vi/docs/architecture/compilation-pipeline)** — các pha theo thứ tự thực thi.
-- **[Nhân tin cậy](/vi/docs/architecture/trusted-kernel)** — những gì thuộc và không thuộc TCB, và cách `verum_proof` cùng `verum_kernel` giữ cho lõi kiểm tra gọn nhẹ trong khi hỗ trợ kiểm tra lại trên Lean / Coq / Isabelle / Agda.
+- **[Nhân tin cậy](/vi/docs/architecture/trusted-kernel)** — những gì thuộc và
+  không thuộc TCB, và cách `verum_proof` cùng `verum_kernel` giữ cho lõi kiểm
+  tra gọn nhẹ trong khi xuất danh mục lược đồ tính đúng đắn của nhân 38 quy tắc
+  trừu tượng cho Lean, Coq, Isabelle (mảnh cấu trúc) và Agda (kiểm kê) (tách
+  biệt với `verum export`, vốn từ chối xuất định lý sang bộ trợ giúp chứng minh
+  ngoài với mã thoát `106`).
 - **[Nội bộ CBGR](/vi/docs/architecture/cbgr-internals)** — bộ phân tích bên trong `verum_cbgr`.
 - **[Mã byte VBC](/vi/docs/architecture/vbc-bytecode)** — định dạng và trình thông dịch ở trung tâm của `verum_vbc`.

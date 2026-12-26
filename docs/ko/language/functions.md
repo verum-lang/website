@@ -4,7 +4,7 @@ title: 함수
 description: "Verum 문서: 함수."
 locale: "ko"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/ko/docs/language/functions"
 ---
 
@@ -98,7 +98,7 @@ fn reverse() -> Int { apply(difference, 11, 27) } // -5
 단순한 이름뿐만 아니라 매개변수 패턴도 사용할 수 있습니다:
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -270,7 +270,7 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-여러 선행 조건은 단일 `requires` 줄에 쉼표로 연결합니다.
+여러 선행 조건은 단일 `requires` 절에 쉼표로 구분하여 작성하거나, 별도의 줄에 `requires` 키워드를 반복하여 논리곱으로 연결할 수 있습니다.
 
 ### `ensures` — 후행 조건 {#ensures-postconditions}
 
@@ -283,7 +283,7 @@ fn abs(x: Int) -> Int
 }
 ```
 
-각 `ensures` 키워드는 하나의 불리언 표현식을 받으며, 여러 절은 키워드를 반복하여 논리곱(conjoin)으로 연결합니다. `result`는 반환값을 가리킵니다. 두 가지 주의 사항 요약(`where requires` 금지, 절마다 하나의 `ensures`)은 **[검증 → 계약](/ko/docs/verification/contracts)**을 참조하세요.
+여러 후행 조건은 단일 `ensures` 절에 쉼표로 구분하여 작성하거나 `ensures` 키워드를 반복하여 작성할 수 있습니다. 후행 조건에는 `where ensures <expr>`도 허용됩니다(`where requires`는 파싱되지 않음). `result`는 반환값을 가리킵니다. 전체 절 문법은 **[검증 → 계약](/ko/docs/verification/contracts)**을 참조하세요.
 
 ### 후행 조건에서의 `old(expr)` {#old-expr-in-postconditions}
 
@@ -293,7 +293,7 @@ fn abs(x: Int) -> Int
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -344,7 +344,7 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 ```
 
 - `?`는 호출 가능 객체의 반환 변환이나 지역 `try` 핸들러를 통해 `Result.Err` 또는 `Maybe.None`을 전파합니다.
-- `throw E`는 오류를 생성하여 전파하며, `throws(...)`가 선언된 경우에만 유효합니다.
+- `throw E`는 오류를 생성하여 전파합니다. `try ... recover` 블록 바깥에서 일치하는 `throws(...)` 절 없이 함수에서 `throw`를 사용하면 컴파일러 경고가 발생합니다(시그니처에 `throws(...)`를 선언하거나 `try ... recover`에서 오류를 처리하세요).
 
 ## 클로저 {#closures}
 
@@ -444,5 +444,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

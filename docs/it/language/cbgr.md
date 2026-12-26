@@ -4,7 +4,7 @@ title: CBGR
 description: "Documentazione di Verum: CBGR."
 locale: "it"
 canonicalId: "language/cbgr"
-canonicalSha256: "4045b81ce4a3b72c"
+canonicalSha256: "ddaa91b5cbf15823"
 slug: "/it/docs/language/cbgr"
 ---
 
@@ -59,23 +59,25 @@ l'uso futuro.
 
 ## Com'è fatto un header {#what-a-header-looks-like}
 
-**`AllocationHeader` — 32 byte, allineato alla cache line (32 byte), collocato immediatamente prima del payload dell'oggetto:**
+**`AllocationHeader` — 32 byte, `@repr(C, align(32))`, collocato immediatamente prima del payload dell'oggetto (`core/mem/header.vr`):**
 
-| Offset | Dimensione | Campo          | Scopo                                  |
-|-------:|-----------:|----------------|----------------------------------------|
-|      0 | `u32`      | `size`         | dimensione del payload in byte         |
-|      4 | `u32`      | `align`        | allineamento del payload               |
-|      8 | `u32`      | `generation`   | incrementato su free/revoke            |
-|     12 | `u16`      | `epoch`        | epoca dello scope                      |
-|     14 | `u16`      | `capabilities` | bit di capability                      |
-|     16 | `u32`      | `type_id`      | identificatore di tipo a runtime       |
-|     20 | `u32`      | `flags`        | bit di mark/pin/frozen                 |
-|     24 | `u64`      | `reserved`     | riservato per uso futuro               |
+| Offset | Tipo | Campo | Scopo |
+|-------:|------|-------|-------|
+| 0 | `UInt32` | `size` | dimensione del payload in byte (escluso l'header) |
+| 4 | `UInt16` | `alignment` | allineamento richiesto dall'utente (validato ≤ 4096) |
+| 6 | `UInt16` | `base_offset` | indirizzo dell'header − base di malloc (margine di allineamento iniziale) |
+| 8 | `UInt32` | `generation` | contatore di generazione corrente (atomico; incrementato su free/revoke) |
+| 12 | `UInt32` | `epoch_and_caps` | word atomica impaccata: `UInt16` epoca (offset 12, 16 bit bassi) + `UInt16` capability (offset 14, 16 bit alti) |
+| 16 | `UInt32` | `type_id` | identificatore di tipo a runtime |
+| 20 | `UInt32` | `flags` | flag di stato dell'allocazione |
+| 24 | `UInt32` | `ref_count` | contatore di riferimenti atomico (parte da 1) |
+| 28 | `UInt32` | `total` | estensione completa di malloc (margine iniziale + header da 32 byte + dimensione utente) |
 
-`generation` (u32) ed `epoch` (u16) sono disposti in modo da rientrare
-in una singola lettura atomica a 64 bit sul percorso veloce; la
-liberazione di un oggetto incrementa con semantica `Release` quella word,
-e ogni lettore esegue una lettura `Acquire` prima del confronto. Vedi
+`generation` (`UInt32` all'offset 8) ed `epoch_and_caps` (`UInt32`
+all'offset 12) siedono adiacenti su un confine a 8 byte in modo da rientrare
+in una singola lettura atomica `Acquire` a 64 bit sul percorso veloce; la
+liberazione o la revoca di un oggetto li aggiorna con ordinamento
+`Release`/`AcqRel`. Vedi
 **[architettura → interni di CBGR](/it/docs/architecture/cbgr-internals#allocationheader)**
 per il layout esatto dei bit.
 
@@ -91,13 +93,10 @@ fn deref(r: ThinRef<T>) -> &T {
 }
 ```
 
-Tre letture, un confronto, un salto condizionale. Sul benchmark
-`production_targets` (x86_64, build release) questo misura
-**1.2–1.7 ns** — ben al di sotto dell'obiettivo di progetto ≤ 15 ns,
-indicato nello stesso
-[`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)
-del progetto (Modello di riferimento a tre livelli). Il meccanismo in sé è
-descritto in [Architettura → Interni di CBGR](../architecture/cbgr-internals.md).
+Tre letture, un confronto, un salto condizionale — mantenendo la validazione di
+Livello 0 ben entro il budget di progetto `< 15 ns` di Verum (modello di
+riferimento a tre livelli). Il meccanismo in sé è descritto in
+[Architettura → Interni di CBGR](/it/docs/architecture/cbgr-internals).
 
 In AOT nativo di Livello 1, la convalida a runtime
 (`verum_cbgr_validate_ref`, `verum_cbgr_check`, `verum_cbgr_check_write`,
@@ -163,8 +162,8 @@ riferimento `Database` ha `Write` azzerato e una chiamata a
 `Database.write(...)` fallisce un controllo di capability che consiste in
 un AND più un salto (~1 ns).
 
-A compile-time la direzione viene verificata ed entrambi i casi sono stati
-testati con un controllo:
+A compile-time, la sottotipizzazione delle capability impone l'attenuazione
+monotonica in una sola direzione:
 
     un valore [ReadWrite] dove è richiesto [Read]   accettato
     un valore [Read] dove è richiesto [ReadWrite]   error<E411>
@@ -194,7 +193,7 @@ sola lettura.
 
 ## Quando il controllo viene eliso {#when-the-check-is-elided}
 
-Il compilatore emette il controllo CBGR completo (1.2–1.7 ns) per `&T`.
+Il compilatore emette il controllo CBGR completo (con obiettivo `< 15 ns`) per `&T`.
 Non emette **nulla** per `&checked T` — l'analisi di escape (una delle
 undici analisi a compile-time in `verum_cbgr`) ha dimostrato che il
 controllo non è necessario. La prova è attestata negli artefatti di
@@ -221,7 +220,7 @@ verificati staticamente).
 
 ## Dati sulle prestazioni {#performance-numbers}
 
-Riportati su un Apple M3 Max, build release con LTO:
+Profilo di costo rappresentativo su hardware moderno a 64 bit (build release con LTO):
 
 | Operazione | Cicli | Nanosecondi |
 |------------|-------|-------------|
@@ -239,9 +238,9 @@ accesso tipici è già caldo in cache.
 
 Pensa a CBGR come al **baratto di un piccolo fattore costante di overhead
 su ogni dereferenziazione di riferimento in cambio dell'eliminazione
-completa di un'intera classe di CVE**. A 1.2–1.7 ns è invisibile nella
-maggior parte del codice. Per i cicli critici, l'analisi di escape elide
-il controllo. Per il codice in cui non può farlo, puoi richiedere
+completa di un'intera classe di CVE**. A pochi nanosecondi per controllo tale overhead è
+invisibile nella maggior parte del codice. Per i cicli critici, l'analisi di
+escape elide il controllo. Per il codice in cui non può farlo, puoi richiedere
 esplicitamente `&checked T` e lasciare che il compilatore ti indichi cosa
 va rifattorizzato.
 

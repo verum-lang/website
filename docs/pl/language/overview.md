@@ -4,7 +4,7 @@ title: "Przegląd języka"
 description: "Mapa powierzchni języka Verum — struktura leksykalna, typy, pamięć, konteksty, własności obliczeniowe, metaprogramowanie i dowody."
 locale: "pl"
 canonicalId: "language/overview"
-canonicalSha256: "4839127f4213048c"
+canonicalSha256: "ff0a61da47101f6e"
 slug: "/pl/docs/language/overview"
 ---
 
@@ -100,9 +100,10 @@ operacje kompilator wnioskuje w wykonaniu funkcji*.
   poziomów (`max`).
 - **[Polimorfizm wierszowy](/pl/docs/language/row-polymorphism)** — otwarte typy
   rekordowe `{ x: Int | r }` i obecne granice implementacji.
-- **[Typy tensorowe](/pl/docs/language/tensor-types)** — wielowymiarowe tablice
-  typowane kształtem (`Tensor<Float32, [3, H, W]>`) ze sprawdzaniem kształtu w czasie
-  kompilacji i zerowym narzutem czasu wykonania na kształt.
+- **[Typy tensorowe](/pl/docs/language/tensor-types)** — tensory CPU typowane
+  kształtem (`tensor<3, 224, 224> Float32`) ze sprawdzaniem kształtu i
+  rozgłaszania w czasie kompilacji, obok dynamicznego typu `Tensor<Float32>`
+  o kształcie ustalanym w czasie wykonania w `core.math.tensor`.
 - **[Protokoły](/pl/docs/language/protocols)** — interfejsy Verum:
   metody, typy powiązane, GAT, specjalizacja oraz ograniczenia negatywne.
 - **[Typy generyczne](/pl/docs/language/generics)** — parametry typów, ograniczenia,

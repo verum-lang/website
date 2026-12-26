@@ -5,7 +5,7 @@ description: "ATS-V metodolojik kavramlarının Verum tarafında `public fn` ola
 slug: "/tr/docs/architecture-types/operationalisation"
 locale: "tr"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # İşlemselleştirme — saf veri yardımcıları ve sağlamlık sabitleyicileri {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -103,7 +103,7 @@ taraflar arası sabitleyici testi her iki tarafı da karşılaştırır.
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | Kararlı denetim etiketi. |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | Kronolojik kısmi sıra; karşılaştırılamaz çiftler için `false`. |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | Yalnızca `d.chosen` değeri `Some(_)` olduğunda doğru. |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | Yalnızca `d.chosen` değeri `Maybe.Some(_)` olduğunda doğru. |
 | `observer_tag(o)`                  | `Observer → Text`                | Kararlı denetim etiketi. |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | Kanonik 5'li liste (`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`). |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | Kararlı denetim etiketi. |
@@ -160,6 +160,13 @@ taraflar arası sabitleyici testi her iki tarafı da karşılaştırır.
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | Kararlı denetim etiketi. |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | `@arch_module(...)` yapısının 13 sabitlenmiş temel alan adı. |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | Sabitleyici: temel liste boyutu tam olarak 13'tür. |
+
+`core.architecture.parse.ArchParseError`, 5 kanonik Verum hata varyantını
+(`UnknownField`, `InvalidValue`, `MissingRequired`, `UnknownVariant`,
+`NotAnArchModuleAttribute`) sunar ve `Display`, `Debug`, `PartialEq` ile
+`Eq` protokollerini gerçekler (oysa `verum_kernel::arch_parse::ArchParseError`
+yinelenen bildirimler veya alanlar için çekirdeğe özgü 6. bir
+`DuplicateDeclaration` varyantı ekler).
 
 13 sabitlenmiş temel alan adına (`exposes`, `requires`, `preserves`,
 `consumes`, `at_tier`, `foundation`, `stratum`, `lifecycle`,
@@ -283,7 +290,7 @@ karara bağlanabilir* niteliktedir. Yukarıdaki yardımcıların tümü bunu sa�
   sonlu durum analizi.
 - `tier_compatible_with`, sınırlı bir iç `tier_list_contains` taramasıyla
   esas olarak aynı biçime sahiptir.
-- `cve_closure_degree`, üç alanlı bir kayıttaki `Some` ayırıcılarını sayar.
+- `cve_closure_degree`, üç alanlı bir kayıttaki `Maybe.Some` ayırıcılarını sayar.
 - `time_point_precedes` çift üzerinde eşler — dallanan gelecekler
   açıkça karşılaştırılamazdır.
 
@@ -427,6 +434,6 @@ Hem `core.architecture.types.Tier` hem de `verum_kernel::arch::Tier`,
 yalnızca tür denetimi yapan yürütme katmanını `Check` olarak adlandırır
 (`TierCheck` değil). Çekirdek ayrıştırıcısı `verum_kernel::arch_parse::parse_tier`,
 `@arch_module(at_tier: Tier.Check)` içinde `Tier.Check` değerini kabul eder
-ve `Tier.TierCheck` değerini `UnknownVariant { kind: "Tier", value: "TierCheck" }`
+ve `Tier.TierCheck` değerini `ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }`
 hatasıyla reddeder. Taraflar arası hizalama testi `pin_tier_variants_aligned`,
 her iki tarafın da `Check` tanımlayıcısını korumasını zorunlu kılar.

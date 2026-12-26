@@ -4,7 +4,7 @@ title: "모듈 시스템"
 description: "Verum 컴파일 전반에서 로더, 레지스트리, ID 할당기, 키워드 규칙 및 메서드 해석이 협력하는 방식입니다."
 locale: "ko"
 canonicalId: "architecture/module-system"
-canonicalSha256: "898638192468772b"
+canonicalSha256: "ee99ca772da501e1"
 slug: "/ko/docs/architecture/module-system"
 ---
 
@@ -54,7 +54,7 @@ slug: "/ko/docs/architecture/module-system"
 둘 다 동일한 키로 해석되어야 합니다. `ModuleLoader`와 `ModuleRegistry`에
 `cog_name`을 설정하면 이를 강제할 수 있습니다. 첫 번째 세그먼트가 cog
 이름과 일치하는 모든 경로는 해당 세그먼트를 제거하여 정규화됩니다.
-`Pipeline::new_core`와 `Pipeline::new` 모두 세션 전체 레지스트리와
+`CompilationPipeline::new_core`와 `CompilationPipeline::new` 모두 세션 전체 레지스트리와
 세션에서 파생된 모든 로더에 `cog_name = "core"`를 고정하므로, 모든
 로더가 동일한 정규화 규칙을 따릅니다.
 
@@ -73,7 +73,7 @@ slug: "/ko/docs/architecture/module-system"
 - `Session::create_module_loader`는 생성하는 모든 로더에 두 공유
   할당기를 모두 연결합니다.
 - `Session::module_id_allocator()`와 `Session::file_id_allocator()`는
-  다른 곳(`Pipeline::new`의 `lazy_resolver` 등)에서 생성된 보조 로더에
+  다른 곳(`CompilationPipeline::new`의 `lazy_resolver` 등)에서 생성된 보조 로더에
   `Shared<AtomicU32>` 핸들을 제공합니다.
 
 실무 규칙: **컴파일 중에 생성되는 모든 `ModuleLoader`는

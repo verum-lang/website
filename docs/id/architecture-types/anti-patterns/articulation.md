@@ -5,7 +5,7 @@ description: "Anti-pola ontologi batas, siklus hidup, dan kapabilitas (AP-011..A
 slug: "/id/docs/architecture-types/anti-patterns/articulation"
 locale: "id"
 canonicalId: "architecture-types/anti-patterns/articulation"
-canonicalSha256: "82fb9658ea960b6e"
+canonicalSha256: "1ddb5d6f5c568d50"
 ---
 
 # Ontologi batas / siklus hidup / kapabilitas + higienitas artikulasi CVE (AP-011..AP-026 + AP-033..AP-040) {#boundary-lifecycle-capability-ontology-cve-articulation-hygiene-ap-011-ap-026-ap-033-ap-040}
@@ -574,21 +574,41 @@ automata, teori kendali, protokol terdistribusi, sistem fungsional, desain
 institusional) mensyaratkan deklarasi eksplisit agar artefak tidak mewarisi
 semantik CHL yang tidak dipenuhinya secara diam-diam.
 
-**Remediasi.** Tambahkan `anchoring` ke `@arch_module(declarations: ...)`:
+**Remediasi.** Sediakan `anchoring` di dalam `ShapeDeclarations` kapan pun cog
+`Lifecycle.Theorem(...)` beroperasi di bawah fondasi kustom non-CHL. Karena
+`verum_kernel::arch_parse::parse_foundation` saat ini hanya menerima enam
+varian dasar CHL kanonis (`ZfcTwoInacc`, `Hott`, `Cubical`, `Cic`, `Mltt`,
+`Eff`) dalam `@arch_module(foundation: ...)` dan menolak `CustomFoundation(...)`
+dengan `ArchParseError.UnknownVariant`, fondasi kustom dikonstruksi secara
+terprogram pada `ModuleShape` (atau dikutip melalui
+`@framework(<corpus>, "<citation>")` bersama deklarasi atribut):
 
 ```verum
-@arch_module(
-    lifecycle: Lifecycle.Theorem("v1.0"),
-    foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
-    declarations: ShapeDeclarations {
-        anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
-        // ... atau ControlTheory, DistributedProtocols, FunctionalSystems,
-        //     InstitutionalDesign, CustomAnchoring("...")
-        ..shape_declarations_empty()
-    },
-)
-module my_app.automaton;
+mount core.architecture.types.{
+    FormalAnchoring, Foundation, Lifecycle, ModuleShape,
+    ShapeDeclarations, shape_declarations_empty,
+    shape_default_for_unannotated,
+};
+
+public fn automaton_shape() -> ModuleShape {
+    ModuleShape {
+        lifecycle:  Lifecycle.Theorem("v1.0"),
+        foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
+        declarations: Maybe.Some(ShapeDeclarations {
+            anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
+            // ... atau ControlTheory, DistributedProtocols, FunctionalSystems,
+            //     InstitutionalDesign, CustomAnchoring("...")
+            ..shape_declarations_empty()
+        }),
+        ..shape_default_for_unannotated()
+    }
+}
 ```
+
+Saat menggunakan `@arch_module(...)` pada modul yang korpus eksternalnya berada
+di luar CHL, lampirkan `@framework(dfa_corpus, "...")` dan deklarasikan
+`declarations: ShapeDeclarations { anchoring: Maybe.Some(FormalAnchoring.AutomataTheory), ..shape_declarations_empty() }`
+secara langsung pada atribut.
 
 ---
 

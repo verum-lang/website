@@ -4,7 +4,7 @@ title: Architektura pierścieniowa biblioteki standardowej
 description: "Dziewięciopierścieniowa acykliczna architektura zależności biblioteki core/ języka Verum, pierścienie spójne, profile środowiska uruchomieniowego oraz prekompilowane archiwum .vbca."
 locale: "pl"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "10d723951ab7b933"
+canonicalSha256: "1f8cb63cbc315c92"
 slug: "/pl/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -71,12 +71,12 @@ Warstwowa struktura `core/` jest zadeklarowana jako dane w pliku `core/rings.tom
 
 ```mermaid
 flowchart BT
-    R0["Pierścień 0 · primitive (spójny)<br/>base, types, intrinsics, collections.{list,map,set}, text.text"]
+    R0["Pierścień 0 · primitive (spójny)<br/>base, types, intrinsics, collections.{list,map,set,slice}, text.{text,char,binary64}"]
     R05["Pierścień 0.5 · contract<br/>context.random, base.serde"]
-    R1["Pierścień 1 · platform (spójny)<br/>sys, mem, sync.atomic, intrinsics.lowlevel, net.addr, base.env"]
+    R1["Pierścień 1 · platform (spójny)<br/>sys, mem, target, sync.atomic, intrinsics.lowlevel, simd, net.addr, base.env"]
     R15["Pierścień 1.5 · byte-primitive<br/>hash, mac, random, subtle, security.{ecc,cipher,aead,kdf.hkdf,kdf.pbkdf2}"]
-    R2["Pierścień 2 · data<br/>collections, text, encoding, math, simd, logic, io, time, sync, configuration, id, ..."]
-    R3["Pierścień 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, cache, action, eval, ..."]
+    R2["Pierścień 2 · data<br/>collections, text, encoding, math, simd.bytes, logic, io, time, sync, net.url, sys.interrupt, configuration, id, ..."]
+    R3["Pierścień 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, sys.signal, cache, action, eval, ..."]
     R4["Pierścień 4 · language-services<br/>meta, cog, proof, verify, archive, script, diagnostics"]
     R5["Pierścień 5 · domain<br/>database, net, security, term, shell, cli, mesh, storage, redis, protobuf, search, compress, money, ..."]
     R55["Pierścień 5.5 · integration-client<br/>security.{sigstore,tuf,oidc,secrets,transparency_log,spiffe.workload_api,x509.{crl,ocsp,verifier}}, mesh.{xds.client,k8s}"]
@@ -97,12 +97,12 @@ Każdy moduł biblioteki standardowej i nadpisanie podmodułu zadeklarowane w `c
 
 | Pierścień | Nazwa | Spójny | Zadeklarowane moduły (`core/rings.toml`) | Rola architektoniczna |
 |---|---|---|---|---|
-| `0` | `primitive` | Tak (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `text.text` | Słownictwo języka nazywane przez gramatykę, weryfikator typów, `@derive` i preludium |
+| `0` | `primitive` | Tak (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `collections.slice`, `text.text`, `text.char`, `text.binary64` | Słownictwo języka nazywane przez gramatykę, weryfikator typów, `@derive` i preludium |
 | `0.5` | `contract` | Nie | `context.random`, `base.serde` | Czyste kontrakty protokołów i `context` zależne wyłącznie od Pierścienia `0`, bez implementacji platformowych ani I/O |
-| `1` | `platform` | Tak | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` | Granica sprzętu, wywołań systemowych (syscall), alokatora CBGR, porządkowania pamięci, środowiska procesu i wartości adresowych |
+| `1` | `platform` | Tak | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` | Granica sprzętu, metadanych celu, prymitywów SIMD, wywołań systemowych (syscall), alokatora CBGR, porządkowania pamięci, środowiska procesu i wartości adresowych |
 | `1.5` | `byte-primitive` | Nie | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.hkdf`, `security.kdf.pbkdf2`, `security.cipher`, `security.aead` | Czyste obliczenia na bajtach: skróty, kluczowane kody MAC, entropia, operacje stałoczasowe, krzywe eliptyczne, funkcje KDF, szyfry i AEAD |
-| `2` | `data` | Nie | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Kontenery, formatowanie, serializacja, matematyka algebraiczna, SIMD, synchroniczne I/O, zegary ścienne/monotoniczne, blokady i algorytmy na wartościach |
-| `3` | `runtime` | Nie | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Usługi wykonawcze: egzekutory asynchroniczne, zadania, kanały, strukturalny nadzór, zakresy kontekstów DI, obserwowalność i matematyka wspierana przez runtime |
+| `2` | `data` | Nie | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Kontenery, formatowanie, serializacja, matematyka algebraiczna, pomocniki SIMD na poziomie bajtów, parsowanie URL, pomocniki przerwań, synchroniczne I/O, zegary ścienne/monotoniczne, blokady i algorytmy na wartościach |
+| `3` | `runtime` | Nie | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Usługi wykonawcze: egzekutory asynchroniczne, zadania, kanały, strukturalny nadzór, zakresy kontekstów DI, obserwatory sygnałów, obserwowalność i matematyka wspierana przez runtime |
 | `4` | `language-services` | Nie | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` | Metaprogramowanie czasu kompilacji, manifesty i podpisywanie pakietów, mostki jądra dowodzenia, interfejsy API weryfikacji, osadzone skryptowanie i diagnostyka |
 | `5` | `domain` | Nie | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.frameworks`, `math.foundations`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` | Pełne podsystemy aplikacyjne: klienci SQLite/Postgres/MySQL, sieć HTTP/TLS/QUIC, bezpieczeństwo X.509/polityk, TUI, DSL-e CLI/powłoki, adaptery |
 | `5.5` | `integration-client` | Nie | `security.spiffe.workload_api`, `security.x509.crl_client`, `security.x509.ocsp_client`, `security.x509.verifier`, `security.sigstore`, `security.tuf`, `security.oidc`, `security.transparency_log`, `security.secrets`, `mesh.xds.client`, `mesh.k8s` | Klienci integracyjni wykonujący wywołania sieciowe, umiejscowieni ściśle powyżej `net` (Pierścień `5`) |
@@ -148,8 +148,8 @@ Sprawdzanie cykli pomija *wyłącznie* pierścienie jawnie oznaczone jako `cohes
 
 Pierścień pliku jest wyznaczany przez **najdłuższy zadeklarowany prefiks** w `core/rings.toml`. Pozwala to pojedynczemu katalogowi widocznemu dla użytkownika obejmować w przejrzysty sposób wiele pierścieni:
 
-- **Obniżone nadpisania**: `collections.list`, `collections.map`, `collections.set` oraz `text.text` schodzą do Pierścienia `0`, podczas gdy wyspecjalizowane kontenery (`deque`, `btree`, `bloom`) oraz wyrażenia regularne i formatowanie pozostają w Pierścieniu `2`; `sync.atomic` i `net.addr` schodzą do Pierścienia `1`, podczas gdy muteksy pozostają w Pierścieniu `2`, a rozwiązywanie DNS (`net.resolve`) pozostaje w Pierścieniu `5`.
-- **Podwyższone nadpisania**: `base.serde` trafia do Pierścienia `0.5` (protokoły serializacji nieużywane w Pierścieniu `0`), `base.env` trafia do Pierścienia `1` (zapytania o środowisko OS), a algorytmy wartościowe (`base.semver`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) trafiają do Pierścienia `2`.
+- **Obniżone nadpisania**: `collections.{list,map,set,slice}` oraz `text.{text,char,binary64}` schodzą do Pierścienia `0`, podczas gdy wyspecjalizowane kontenery (`deque`, `btree`, `bloom`) oraz wyrażenia regularne i formatowanie pozostają w Pierścieniu `2`; `sync.atomic` i `net.addr` schodzą do Pierścienia `1`, podczas gdy muteksy pozostają w Pierścieniu `2`, a rozwiązywanie DNS (`net.resolve`) pozostaje w Pierścieniu `5`; `net.url` schodzi do Pierścienia `2`.
+- **Podwyższone nadpisania**: `base.serde` trafia do Pierścienia `0.5` (protokoły serializacji nieużywane w Pierścieniu `0`), `base.env` trafia do Pierścienia `1` (zapytania o środowisko OS), `simd.bytes`, `sys.interrupt` oraz algorytmy wartościowe (`base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) trafiają do Pierścienia `2`, a `sys.signal` trafia do Pierścienia `3` obok `signal`.
 
 Ponieważ rozwiązywanie po prefiksie widzi moduły parasolowe w ich własnym pierścieniu, pliki Pierścienia `0` muszą importować podmoduły definiujące (`mount core.collections.list.List;`) zamiast parasola z Pierścienia `2` (`mount core.collections.List;`), co wprowadziłoby zależność skierowaną w górę.
 

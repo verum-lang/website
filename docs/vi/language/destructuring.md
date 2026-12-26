@@ -4,7 +4,7 @@ title: Giải cấu trúc
 description: "Giải cấu trúc bộ, mảng, bản ghi và cấu trúc lồng nhau trong `let`, phép gán và tham số."
 locale: "vi"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/vi/docs/language/destructuring"
 ---
 
@@ -94,7 +94,7 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### Biến thể {#variants}
 
-Giải cấu trúc biến thể kết hợp dạng bản ghi và dạng bộ:
+Giải cấu trúc biến thể kết hợp dạng bản ghi và dạng bộ. Vì một kiểu tổng nhiều biến thể có tính **khả bác (refutable)**, lệnh `let` trần sẽ bị từ chối — hãy dùng `let ... else`, `if let`, hoặc `match`:
 
 ```verum
 type Event is
@@ -102,10 +102,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // biến thể bộ
-let Event.Keypress { code, modifiers } = ev; // biến thể bản ghi
-let Event.Tick = ev;                         // biến thể đơn vị
+let Event.Click(pos) = ev else { return; };  // biến thể bộ khả bác
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+Lệnh `let` trần chỉ hợp lệ đối với một kiểu đơn biến thể bất khả bác.
 
 ## Phép gán giải cấu trúc {#destructuring-assignment}
 
@@ -122,11 +128,13 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // gán theo vị trí mảng
 ```
 
-Phép gán giải cấu trúc bản ghi:
+Phép gán giải cấu trúc bản ghi gán lại các biến khả biến có sẵn được nêu tên trong mẫu:
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // cập nhật trường timeout
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // gán lại biến cục bộ `timeout`
+cfg.timeout = timeout;
 ```
 
 ### Phép gán kết hợp với giải cấu trúc {#compound-assignment-with-destructuring}
@@ -147,7 +155,7 @@ Khi một phép giải cấu trúc có thể thất bại — một mẫu khả 
 để bắt buộc có một nhánh dự phòng phân kỳ:
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -176,8 +184,8 @@ khi thoát khỏi phạm vi trên cả Tầng 0 lẫn Tầng 1 AOT.
 Nhiều mẫu khả bác có thể nối chuỗi với `&&` trong `if`/`while`:
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -191,7 +199,7 @@ Các gắn kết tích lũy dần: `a` đã nằm trong phạm vi khi lượng g
 `while let` hoạt động theo cùng một cách:
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -218,21 +226,24 @@ for (i, item) in items.enumerate() {
 
 ## Giải cấu trúc trong tham số hàm {#destructuring-in-function-parameters}
 
-Mẫu của một tham số có thể là bất kỳ mẫu nào:
+Mẫu của một tham số có thể là bất kỳ mẫu **bất khả bác (irrefutable)** nào (bộ, bản ghi, mảng kích thước cố định):
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// Bị từ chối — một biến thể của kiểu tổng nhiều biến thể có tính khả bác:
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
 Mẫu trên tham số bắt buộc phải **bất khả bác** — chúng phải luôn
-khớp. Một mẫu khả bác (ví dụ một biến thể) ở vị trí tham số
-là lỗi biên dịch. Hãy dùng `match` bên trong thân hàm khi bạn
+khớp. Một mẫu khả bác (chẳng hạn một biến thể của kiểu tổng nhiều biến thể)
+ở vị trí tham số là lỗi biên dịch. Hãy dùng `match` bên trong thân hàm khi bạn
 cần một hình thái khả bác.
 
 ## Phần còn lại và bỏ qua {#rest-and-ignore}
@@ -267,14 +278,21 @@ Giải cấu trúc, phép gán và `let else` đều hỗ trợ các dạng lồ
 
 ## Thuộc tính trên mẫu {#attributes-on-patterns}
 
-Từng gắn kết mẫu riêng lẻ có thể mang các thuộc tính, dùng làm gợi ý tối ưu hóa
-hoặc để ghi chú tài liệu:
+Mẫu tham số hàm có thể mang các thuộc tính hợp lệ cho tham số như
+`@unused`, `@noescape`, hoặc `@no_alias`:
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+Các thuộc tính nhắm tới hàm hoặc kiểu như `@must_use` và `@cold`
+gắn vào khai báo hàm hoặc kiểu thay vì gắn vào từng tham số riêng lẻ
+(`W0401`) hoặc gắn kết `let` (câu lệnh `let` không chấp nhận thuộc tính
+nằm giữa `let` và mẫu).
 
 ## Văn phạm {#grammar}
 

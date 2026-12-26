@@ -1,9 +1,9 @@
 ---
-title: "`Shared<T>` dan pemutusan siklus dengan `Weak<T>`"
+title: "Shared<T> dan pemutusan siklus dengan Weak<T>"
 description: "Heap multipemilik, penghitungan referensi, dan pemutusan siklus tanpa kebocoran."
 locale: "id"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "0cc5b63b9288910b"
+canonicalSha256: "c52b1488619dd0c7"
 slug: "/id/docs/cookbook/shared-ownership"
 ---
 

@@ -4,7 +4,7 @@ title: "Kiến trúc Vòng của Thư viện Chuẩn"
 description: "Kiến trúc phụ thuộc không chu trình gồm chín vòng của Verum `core/`, các vòng gắn kết, hồ sơ thực thi và kho lưu trữ biên dịch sẵn `.vbca`."
 locale: "vi"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "10d723951ab7b933"
+canonicalSha256: "1f8cb63cbc315c92"
 slug: "/vi/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -71,12 +71,12 @@ Việc phân tầng của `core/` được khai báo dưới dạng dữ liệu 
 
 ```mermaid
 flowchart BT
-    R0["Vòng 0 · primitive (gắn kết)<br/>base, types, intrinsics, collections.{list,map,set}, text.text"]
+    R0["Vòng 0 · primitive (gắn kết)<br/>base, types, intrinsics, collections.{list,map,set,slice}, text.{text,char,binary64}"]
     R05["Vòng 0.5 · contract<br/>context.random, base.serde"]
-    R1["Vòng 1 · platform (gắn kết)<br/>sys, mem, sync.atomic, intrinsics.lowlevel, net.addr, base.env"]
+    R1["Vòng 1 · platform (gắn kết)<br/>sys, mem, target, sync.atomic, intrinsics.lowlevel, simd, net.addr, base.env"]
     R15["Vòng 1.5 · byte-primitive<br/>hash, mac, random, subtle, security.{ecc,cipher,aead,kdf.hkdf,kdf.pbkdf2}"]
-    R2["Vòng 2 · data<br/>collections, text, encoding, math, simd, logic, io, time, sync, configuration, id, ..."]
-    R3["Vòng 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, cache, action, eval, ..."]
+    R2["Vòng 2 · data<br/>collections, text, encoding, math, simd.bytes, logic, io, time, sync, net.url, sys.interrupt, configuration, id, ..."]
+    R3["Vòng 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, sys.signal, cache, action, eval, ..."]
     R4["Vòng 4 · language-services<br/>meta, cog, proof, verify, archive, script, diagnostics"]
     R5["Vòng 5 · domain<br/>database, net, security, term, shell, cli, mesh, storage, redis, protobuf, search, compress, money, ..."]
     R55["Vòng 5.5 · integration-client<br/>security.{sigstore,tuf,oidc,secrets,transparency_log,spiffe.workload_api,x509.{crl,ocsp,verifier}}, mesh.{xds.client,k8s}"]
@@ -97,12 +97,12 @@ Mọi mô-đun thư viện chuẩn và quy tắc ghi đè mô-đun con được 
 
 | Vòng | Tên | Gắn kết | Các mô-đun được khai báo (`core/rings.toml`) | Vai trò Kiến trúc |
 |---|---|---|---|---|
-| `0` | `primitive` | Có (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `text.text` | Từ vựng ngôn ngữ được gọi tên bởi văn phạm, bộ kiểm tra kiểu, `@derive` và prelude |
+| `0` | `primitive` | Có (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `collections.slice`, `text.text`, `text.char`, `text.binary64` | Từ vựng ngôn ngữ được gọi tên bởi văn phạm, bộ kiểm tra kiểu, `@derive` và prelude |
 | `0.5` | `contract` | Không | `context.random`, `base.serde` | Các giao thức thuần túy và hợp đồng `context` chỉ phụ thuộc vào Vòng `0`, không có cài đặt nền tảng hay I/O |
-| `1` | `platform` | Có | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` | Ranh giới phần cứng, lời gọi hệ thống, bộ cấp phát CBGR, thứ tự bộ nhớ, môi trường tiến trình và giá trị địa chỉ |
+| `1` | `platform` | Có | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` | Ranh giới phần cứng, siêu dữ liệu đích, các nguyên thủy SIMD, lời gọi hệ thống, bộ cấp phát CBGR, thứ tự bộ nhớ, môi trường tiến trình và giá trị địa chỉ |
 | `1.5` | `byte-primitive` | Không | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.hkdf`, `security.kdf.pbkdf2`, `security.cipher`, `security.aead` | Tính toán thuần túy trên byte: hàm băm, MAC có khóa, entropy, thao tác thời gian hằng số, đường cong elliptic, KDF, bộ mã hóa và AEAD |
-| `2` | `data` | Không | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Bộ chứa, định dạng, tuần tự hóa, toán đại số, SIMD, I/O đồng bộ, đồng hồ hệ thống/đơn điệu, khóa đồng bộ và thuật toán giá trị |
-| `3` | `runtime` | Không | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Các dịch vụ thực thi: bộ thực thi bất đồng bộ, tác vụ, kênh giao tiếp, giám sát có cấu trúc, phạm vi ngữ cảnh DI, khả năng quan sát và toán học dựa trên runtime |
+| `2` | `data` | Không | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Bộ chứa, định dạng, tuần tự hóa, toán đại số, trợ giúp SIMD cấp byte, phân tích URL, trợ giúp ngắt, I/O đồng bộ, đồng hồ hệ thống/đơn điệu, khóa đồng bộ và thuật toán giá trị |
+| `3` | `runtime` | Không | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Các dịch vụ thực thi: bộ thực thi bất đồng bộ, tác vụ, kênh giao tiếp, giám sát có cấu trúc, phạm vi ngữ cảnh DI, theo dõi tín hiệu, khả năng quan sát và toán học dựa trên runtime |
 | `4` | `language-services` | Không | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` | Siêu lập trình tại thời điểm biên dịch, bản kê khai/ký số gói, cầu nối nhân chứng minh, API kiểm chứng, kịch bản nhúng và chẩn đoán |
 | `5` | `domain` | Không | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.frameworks`, `math.foundations`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` | Các phân hệ ứng dụng hoàn chỉnh: trình khách SQLite/Postgres/MySQL, mạng HTTP/TLS/QUIC, bảo mật X.509/chính sách, TUI, DSL CLI/shell, bộ điều hợp |
 | `5.5` | `integration-client` | Không | `security.spiffe.workload_api`, `security.x509.crl_client`, `security.x509.ocsp_client`, `security.x509.verifier`, `security.sigstore`, `security.tuf`, `security.oidc`, `security.transparency_log`, `security.secrets`, `mesh.xds.client`, `mesh.k8s` | Các trình khách tích hợp gọi qua mạng nằm hoàn toàn phía trên `net` (Vòng `5`) |
@@ -148,8 +148,8 @@ Việc kiểm tra chu trình *chỉ* bỏ qua các vòng được đánh dấu t
 
 Vòng của một tệp được phân giải bằng **tiền tố dài nhất được khai báo** trong `core/rings.toml`. Điều này cho phép một thư mục hướng người dùng duy nhất trải rộng qua nhiều vòng một cách gọn gàng:
 
-- **Ghi đè hạ bậc**: `collections.list`, `collections.map`, `collections.set` và `text.text` hạ xuống Vòng `0` trong khi các bộ chứa chuyên biệt (`deque`, `btree`, `bloom`), biểu thức chính quy và định dạng vẫn ở Vòng `2`; `sync.atomic` và `net.addr` hạ xuống Vòng `1` trong khi mutex vẫn ở Vòng `2` và phân giải DNS (`net.resolve`) vẫn ở Vòng `5`.
-- **Ghi đè nâng bậc**: `base.serde` nâng lên Vòng `0.5` (các giao thức tuần tự hóa không được Vòng `0` sử dụng), `base.env` nâng lên Vòng `1` (truy vấn môi trường HĐH), và các thuật toán giá trị (`base.semver`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) nâng lên Vòng `2`.
+- **Ghi đè hạ bậc**: `collections.{list,map,set,slice}` và `text.{text,char,binary64}` hạ xuống Vòng `0` trong khi các bộ chứa chuyên biệt (`deque`, `btree`, `bloom`), biểu thức chính quy và định dạng vẫn ở Vòng `2`; `sync.atomic` và `net.addr` hạ xuống Vòng `1` trong khi mutex vẫn ở Vòng `2` và phân giải DNS (`net.resolve`) vẫn ở Vòng `5`; `net.url` hạ xuống Vòng `2`.
+- **Ghi đè nâng bậc**: `base.serde` nâng lên Vòng `0.5` (các giao thức tuần tự hóa không được Vòng `0` sử dụng), `base.env` nâng lên Vòng `1` (truy vấn môi trường HĐH), `simd.bytes`, `sys.interrupt`, và các thuật toán giá trị (`base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) nâng lên Vòng `2`, và `sys.signal` nâng lên Vòng `3` cùng với `signal`.
 
 Vì phân giải tiền tố nhìn thấy các mô-đun gộp ở đúng vòng của chúng, các tệp ở Vòng `0` phải nhập các mô-đun con định nghĩa (`mount core.collections.list.List;`) thay vì mô-đun gộp ở Vòng `2` (`mount core.collections.List;`), vốn sẽ tạo ra một phụ thuộc hướng lên.
 

@@ -4,7 +4,7 @@ title: Model mentalny i kamień z Rosetty
 description: "Przechodząc z Rust, TypeScript, Go lub C++ — porównawcza mapa składni oraz pięć kluczowych zmian paradygmatu w Verum."
 locale: "pl"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "ffde9beaa30b949c"
+canonicalSha256: "9df0ae1e14a7789d"
 slug: "/pl/docs/getting-started/mental-model"
 ---
 
@@ -80,7 +80,7 @@ sygnaturze. Sam wybierasz, jak silne sprawdzenia niesie każda referencja:
 |--------|----------|-----------------|-----------------------------------|
 | Poziom 0 (domyślny) | `&T`, `&mut T` | `< 15 ns` | Sprawdzenie generacji przy dereferencji; nie wymaga adnotacji czasu życia. |
 | Poziom 1 | `&checked T` | `0 ns` | Analiza ucieczki (escape analysis) dowodzi statycznie, że obiekt wskazywany przeżywa referencję. |
-| Poziom 2 | `&unsafe T` | `0 ns` | Wymagany ręczny dowód bezpieczeństwa wewnątrz kodu `unsafe` (profile `systems` / `research`). |
+| Poziom 2 | `&unsafe T` | `0 ns` | Wymagany ręczny dowód bezpieczeństwa wewnątrz kodu `unsafe` (profil `systems`). |
 
 Najpierw pisz zwykłe `&T`. Gdy profilowanie wskaże gorącą pętlę wewnętrzną,
 awansuj udowodnione referencje do `&checked T` bez przepisywania struktur

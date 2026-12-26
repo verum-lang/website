@@ -4,7 +4,7 @@ title: Mô hình biên dịch
 description: Cách trình biên dịch Verum lập lịch siêu lập trình — kiến trúc đa pha, hộp cát meta, đảm bảo tính tất định và giới hạn tài nguyên.
 locale: "vi"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/vi/docs/language/meta/compilation-model"
 ---
 
@@ -42,18 +42,33 @@ xử lý đã đăng ký bất kể thứ tự tệp hay thứ tự khai báo.
 
 ### Pha 2 — Mở rộng macro {#pass-2-expand-macros}
 
-Sử dụng các sổ đăng ký của Pha 1, pha mở rộng macro mở rộng các cấu trúc thời
-điểm biên dịch:
+Sử dụng các sổ đăng ký của Pha 1, `MacroExpansionPhase`
+(`crates/verum_compiler/src/phases/macro_expansion.rs`, được nối vào
+`verum_compiler::api::compile_with_config`) mở rộng các cấu trúc thời điểm
+biên dịch:
 
 1. Các derive mã nguồn tích hợp sẵn (`Clone`, `PartialEq`, `Eq`, `Hash`,
    `TypedRow`, `MysqlTypedRow`, cùng với `Ord` và `Default` cấp dự án) sinh ra
    các khối `implement` thông thường.
-2. Các tagged literal được phân tích cú pháp và kiểm chứng thông qua
-   `LiteralRegistry`.
+2. Các literal gắn thẻ (`LiteralKind::Tagged`) được phân tích cú pháp và
+   kiểm chứng thông qua `LiteralRegistry`.
 3. `MetaLinter` phân tích các hàm meta để tìm các mẫu không an toàn
    (`@safe`/`@unsafe`).
 4. Các đoạn ghép `quote` được mở rộng dưới hệ thống vệ sinh (hygiene), theo sau
    bởi bước kiểm tra vệ sinh hậu ghép để bắt lỗi chiếm đoạt tên vô ý.
+
+:::note{title="Đường ống CLI mặc định so với `MacroExpansionPhase`"}
+
+Đường ống `CompilationPipeline` CLI mặc định (`verum check`, `verum run`,
+`verum build`) không gọi `LiteralRegistry::parse_literal` trên các literal
+gắn thẻ: `verum_fast_parser` kiểm tra cấu trúc cơ bản cho `json#` và `sh#`,
+`verum_types` gán các kiểu thẻ danh nghĩa, và `verum_vbc` hạ tầng hóa trực
+tiếp `sh#` thành `ShellCommand.new(...)`. Xem
+**[Literal gắn thẻ](/vi/docs/language/tagged-literals)** và
+**[Trình xử lý literal](./literal-handlers)** để biết ranh giới chính xác của
+đường ống.
+
+:::
 
 ### Pha 3 — Phân tích ngữ nghĩa {#pass-3-semantic-analysis}
 

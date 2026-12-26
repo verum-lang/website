@@ -4,7 +4,7 @@ title: "Quy trình biên dịch"
 description: "Các pha từ đầu đến cuối của trình biên dịch ưu tiên VBC trong Verum — phân tích cú pháp trực tiếp thành AST, đăng ký meta, kiểm chứng, phân tích ngữ nghĩa, hạ bậc VBC, đơn hình hóa, thực thi và liên kết."
 locale: "vi"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "fe90c9dad5a7bf50"
+canonicalSha256: "8dae2e57ec498785"
 slug: "/vi/docs/architecture/compilation-pipeline"
 ---
 
@@ -13,7 +13,7 @@ slug: "/vi/docs/architecture/compilation-pipeline"
 Trình biên dịch có **kiến trúc ưu tiên VBC** (VBC — mã byte Verum):
 mọi chương trình đều được hạ bậc xuống mã byte VBC, và VBC được thông
 dịch (Tầng 0) hoặc biên dịch thành mã máy gốc thông qua LLVM (Tầng 1).
-Việc điều phối nằm trong `verum_compiler::pipeline::Pipeline`.
+Việc điều phối nằm trong `verum_compiler::pipeline::CompilationPipeline`.
 
 ## Hình thái tổng thể {#high-level-shape}
 
@@ -72,6 +72,7 @@ flowchart TD
 | 3a  | Kiểm chứng hợp đồng (SMT)                | theo từng nghĩa vụ     | `phases/contract_verification.rs` (+ `contract_verification_diagnostics.rs`) |
 | 3b  | Kiểm tra lại cổng an toàn                | theo từng mô-đun       | Cùng cổng như 2.9, chạy lại bên trong `phase_type_check` để phòng vệ nhiều lớp |
 | 4   | Phân tích ngữ nghĩa (kiểu + CBGR)        | theo từng mô-đun       | `verum_types::infer`, `phases/semantic_analysis.rs` |
+| 4 (ATS-V) | Kiểm tra kiểu kiến trúc            | theo từng mô-đun       | `pipeline/ats_v_phase.rs` (`CompilationPipeline::phase_ats_v`) — kiểm tra các khai báo `@arch_module(...)` qua `verum_kernel::arch_phase` |
 | 4a  | Biên dịch vi phân tự động (autodiff)     | theo từng `@differentiable` | `phases/autodiff_compilation.rs` |
 | 4b  | Kiểm tra hợp lệ hệ thống ngữ cảnh        | theo từng hàm          | `phases/context_validation.rs` — kiểm soát bởi `[context].enabled` |
 | 4c  | Kiểm tra hợp lệ Send/Sync                | theo từng mô-đun       | `phases/send_sync_validation.rs` |
@@ -86,8 +87,8 @@ flowchart TD
 | 6   | Đơn hình hóa VBC                         | theo từng chuyên biệt hóa | `phases/vbc_mono.rs` |
 | 6a  | Tối ưu hóa (nhánh kiểm chứng)            | theo từng hàm          | `phases/optimization.rs` trên MIR của `phases/mir_lowering.rs` — các nghĩa vụ loại bỏ biên / loại bỏ CBGR / SMT-VC nằm tại đây, KHÔNG trên đường chính |
 | 6b  | Pha kiểm chứng                           | theo từng nghĩa vụ     | `phases/verification_phase.rs` — điều phối dải kiểm chứng tăng dần + định tuyến theo năng lực |
-| 7   | Thực thi — Tầng 0 (thông dịch)           | theo từng mục tiêu     | `pipeline::phase_interpret` |
-| 7   | Thực thi — Tầng 1 (AOT)                  | theo từng mục tiêu     | `pipeline::run_native_compilation`, `phases/codegen_tiers.rs` |
+| 7   | Thực thi — Tầng 0 (thông dịch)           | theo từng mục tiêu     | `CompilationPipeline::phase_interpret` (`pipeline/interpreter.rs`) |
+| 7   | Thực thi — Tầng 1 (AOT)                  | theo từng mục tiêu     | `CompilationPipeline::run_native_compilation` (`pipeline/interpreter.rs`), `phases/codegen_tiers.rs` |
 | 7.5 | Liên kết cuối                            | tuần tự                | `phases/linking.rs` + LLD nhúng sẵn |
 
 :::note{title="MIR *không* nằm trong quy trình chính"}

@@ -4,7 +4,7 @@ title: Attributi
 description: "Annotazioni `@name` a compile-time in Verum: derivazioni, layout di memoria, verifica, FFI, ottimizzazione, test e compilazione condizionale."
 locale: "it"
 canonicalId: "language/attributes"
-canonicalSha256: "183935ec7d50e9d2"
+canonicalSha256: "09442f5a6bb944e1"
 slug: "/it/docs/language/attributes"
 ---
 
@@ -92,15 +92,19 @@ può essere combinato con `@repr` o `@packed`.
 ### Verifica — `@verify` {#verification-verify}
 
 ```verum
-@verify(runtime)      // solo asserzioni a runtime
-@verify(static)       // controlli statici a livello di tipo e CBGR
-@verify(formal)       // verifica SMT completa (predefinito consigliato in produzione)
-@verify(fast)         // timeout breve; può rinunciare sugli obiettivi difficili
-@verify(proof)        // prova a tattiche fornita dall'utente, riverificata dal kernel
-@verify(thorough)     // gara a portfolio con timeout esteso + controlli di terminazione
-@verify(reliable)     // thorough + accordo unanime di doppio risolutore
-@verify(certified)    // reliable + certificato di prova esportabile riverificato dal kernel
-@verify(synthesize)   // sintetizza un termine dalla specifica
+@verify(runtime)           // solo asserzioni a runtime
+@verify(static)            // controlli statici a livello di tipo e CBGR
+@verify(formal)            // verifica SMT completa (predefinito consigliato in produzione)
+@verify(fast)              // timeout breve; può rinunciare sugli obiettivi difficili
+@verify(proof)             // prova a tattiche fornita dall'utente, riverificata dal kernel
+@verify(thorough)          // gara a portfolio con timeout esteso + controlli di terminazione
+@verify(reliable)          // thorough + accordo unanime di doppio risolutore
+@verify(certified)         // reliable + certificato di prova esportabile riverificato dal kernel
+@verify(synthesize)        // sintetizza un termine dalla specifica
+@verify(complexity_typed)  // verifica in tempo polinomiale ad aritmetica limitata
+@verify(coherent_static)   // controlli statici di coerenza operazionale
+@verify(coherent_runtime)  // coherent_static + emissione di monitor a runtime
+@verify(coherent)          // verifica completa bidirezionale della coerenza statica + a runtime
 ```
 
 La strategia controlla **quale tipo di garanzia** desideri; il
@@ -114,10 +118,16 @@ l'obbligazione tramite il router delle capability.
 | `runtime` | — | n/d | — | — | sviluppo / debug, accetta il costo a runtime |
 | `static` | — | n/d | — | — | soli controlli strutturali / CBGR |
 | `formal` | ✓ | 1× | — | — | predefinito per obbligazioni di raffinamento |
+| `proof` | ✓ / tattica | 1× | riverifica kernel | — | prove a tattiche fornite dall'utente |
 | `fast` | ✓ | 0.3× | — | — | IDE / durante la digitazione, accetta copertura parziale |
-| `thorough` | ✓ | 2× | portfolio | — | build di rilascio, completezza estesa |
-| `certified` | ✓ | 3× | portfolio + replay del kernel | ✓ | distribuzione di certificati di prova |
+| `thorough` | ✓ | 2× | portfolio | — | build di rilascio, invarianti obbligatori e terminazione |
+| `reliable` | ✓ | 2× | accordo doppio risolutore | — | codice ad alta affidabilità che richiede accordo tra risolutori |
+| `certified` | ✓ | 3× | portfolio + replay del kernel | ✓ | distribuzione di certificati di prova esportabili |
 | `synthesize` | ✓ | 5× | — | — | derivazione di corpi di funzione dalle specifiche |
+| `complexity_typed` | ✓ | limitato | — | — | frammenti in tempo polinomiale ad aritmetica limitata |
+| `coherent_static` | ✓ | 1× | — | — | controlli di coerenza operazionale a compile-time |
+| `coherent_runtime` | ✓ | 1× | — | — | `coherent_static` più emissione di monitor a runtime |
+| `coherent` | ✓ | 2× | bidirezionale | — | convalida completa della coerenza statica + a runtime |
 
 Le impostazioni lato risolutore (timeout, limiti di memoria, strategia per
 i quantificatori, caching) risiedono in `verum.toml` sotto
@@ -127,12 +137,20 @@ e **[verifica → instradamento SMT](/it/docs/verification/smt-routing)**.
 
 **Precedenza** (dalla più alta alla più bassa):
 
-1. Flag CLI (`verum verify --strategy thorough`).
+1. Flag CLI (`verum verify --mode thorough` o `-m thorough`).
 2. `[verify.profiles.<name>]` se è impostato `--verify-profile <name>`.
-3. `[verify.modules."<path>"]` per le funzioni in quel sottoalbero di moduli.
-4. Attributo `@verify(<strategy>)` sull'elemento.
-5. `[verify].default_strategy` a livello principale.
-6. Predefinito integrato (`formal`).
+3. Attributo `@verify(<strategy>)` sull'elemento.
+4. `[verify].default_strategy` a livello principale.
+5. Predefinito integrato (`formal`).
+
+:::note{title="Sovrascritture per singolo modulo nel manifest"}
+`[verify.modules."<path>"]` è accettato dal parser del manifest `verum.toml`
+come sezione riservata per estensioni future, ma il dispatch per singolo
+modulo non è ancora collegato nella pipeline di verifica. Usa gli attributi
+`@verify(...)` a livello di elemento oppure i profili con nome
+`[verify.profiles.<name>]` tramite `--verify-profile` per sovrascritture
+attive.
+:::
 
 `@verify` non è ripetibile (`W0403` se impilato due volte su un unico
 elemento). Concatena strategie di fallback in un singolo attributo
@@ -145,14 +163,22 @@ fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
 }
 ```
 
-La `VerificationConfig.mode` a livello di fase (in `[verify]`) funge da
-fallback per le funzioni non annotate:
+La verifica di fallback a livello di progetto si configura in `verum.toml` tramite
+`[verify].default_strategy` (per la pipeline di verifica) e
+`[profile.<name>].verification` (per i profili di compilazione):
 
-| `[verify].mode` | Effetto su `fn` senza `@verify` |
-|---|---|
-| `runtime` | salta completamente SMT (equivalente a `@verify(runtime)`) |
-| `auto` | procede con SMT (predefinito equivalente a `formal`) |
-| `proof` | instrada verso la prova a tattiche / replay del kernel |
+```toml
+[verify]
+default_strategy = "formal"       # una qualsiasi delle 13 strategie grammaticali
+
+[profile.release]
+verification = "certified"        # qualsiasi strategia o "none" (minuscolo, senza trattini bassi)
+```
+
+| Impostazione | Predefinito | Valori accettati |
+|---|---|---|
+| `[verify].default_strategy` | `"formal"` | Una qualsiasi delle 13 strategie grammaticali (`runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize`, `complexity_typed`, `coherent_static`, `coherent_runtime`, `coherent`). |
+| `[profile.<name>].verification` | `"runtime"` | `"none"` o qualsiasi livello di verifica serializzato in minuscolo (`runtime`, `static`, `fast`, `formal`, `proof`, `thorough`, `reliable`, `certified`, `synthesize`, `complexitytyped`, `coherentstatic`, `coherentruntime`, `coherent`). |
 
 ### Determinismo — `@deterministic_fp` {#determinism-deterministicfp}
 

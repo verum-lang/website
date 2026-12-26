@@ -4,7 +4,7 @@ title: Tipi
 description: "Il sistema dei tipi unificato di Verum: tipi primitivi, record, tipi somma, tuple, array, slice, funzioni, generici, tipi di raffinamento, tipi dipendenti e tipi con capability."
 locale: "it"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/it/docs/language/types"
 ---
 
@@ -497,10 +497,16 @@ che il tipo concreto trapeli nella firma.
 ## Oggetti dinamici (di protocollo) {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P` è un oggetto di protocollo polimorfo a runtime. `List<T>` viene
+`dyn P` è un oggetto di protocollo polimorfo a runtime privo di dimensione
+fissa (`unsized`), pertanto le collezioni eterogenee memorizzano handle
+proprietari allocati su heap (`Heap<dyn P>`) o riferimenti presi in prestito
+(`&dyn P`) anziché valori non incapsulati. `List<T>` viene
 costruita direttamente da un letterale array `[a, b, c]` — non occorre alcuna
 macro per le collezioni. Vedi **[Protocolli](/it/docs/language/protocols)** per
 sapere quando preferire un vincolo generico statico rispetto a `dyn`.

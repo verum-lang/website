@@ -4,7 +4,7 @@ title: 한정자
 description: "forall 및 exists — 보편 한정 표현식과 존재 한정 표현식."
 locale: "ko"
 canonicalId: "language/quantifiers"
-canonicalSha256: "283790564a006eb0"
+canonicalSha256: "7e7194128ff50d6a"
 slug: "/ko/docs/language/quantifiers"
 ---
 
@@ -157,7 +157,7 @@ SMT 기반 명세 검사에서 사용합니다.
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -210,7 +210,7 @@ SMT 라우터가 해소를 포기하는 경우 `@verify(thorough)`(병렬 포트
 
 몇 가지 실용적인 원칙은 다음과 같습니다.
 
-1. **유계 도메인(bounded domain)을 우선 사용하십시오.** `forall i in 0..n. ...`은 거의 항상 `forall i: Int. 0 <= i < n => ...`보다 풀기 쉽습니다.
+1. **유계 도메인(bounded domain)을 우선 사용하십시오.** `forall i in 0..n. ...`은 거의 항상 `forall i: Int. (0 <= i && i < n) => ...`보다 풀기 쉽습니다.
 2. **중첩 한정자를 풀어내십시오.** 선택이 `i`와 무관하다면 `forall i. exists j. P`보다 `exists j. forall i. P`가 더 다루기 쉽습니다.
    수학적으로 허용된다면 순서를 바꾸십시오.
 3. **정제 타입을 사용해 한정자를 생략하십시오.** `List<Int> { forall x in self. x > 0 }`와 같은 타입은

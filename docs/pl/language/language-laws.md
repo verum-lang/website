@@ -4,7 +4,7 @@ title: Prawa języka
 description: "Reguły poprawności konstrukcji uniemożliwiające wyrażenie całych klas defektów — horyzont widoczności konstruktorów oraz jednoznaczność równości logicznych."
 locale: "pl"
 canonicalId: "language/language-laws"
-canonicalSha256: "6eb710511af9503b"
+canonicalSha256: "fa62a6d6a1f1e00c"
 slug: "/pl/docs/language/language-laws"
 ---
 
@@ -216,14 +216,13 @@ set{ pair.1
 ### Dlaczego {#why-2}
 
 Wzorzec, który się nie dopasuje, nie wiąże niczego, a nic o tym nie
-informuje. Jako pierwszy zmierzono przypadek parametru: funkcja
-`fn handle(Event.Keypress(code): Event)` wywołana z argumentem
-`Event.Click(999)` zwróciła surowy uchwyt wariantu z funkcji
-zadeklarowanej jako zwracająca `Int` — nie panikę, nie ładunek wariantu,
-lecz błędną wartość błędnego typu. Przypadek wyrażeń składanych jest
-jeszcze gorszy, ponieważ ich obniżanie to bezwarunkowe wiązanie bez
-testu dopasowania: powiązana zmienna zawiera niesprawdzony slot ładunku,
-a pierwszy odczyt pola z niej dereferencjuje `null`.
+informuje. W pozycji parametru niesprawdzane dopasowanie, takie jak
+`fn handle(Event.Keypress(code): Event)` wywołane z argumentem
+`Event.Click(999)`, ujawniłoby surowy uchwyt wariantu jako `Int` zamiast
+poprawnego ładunku. W wyrażeniu składanym odrzucalna klauzula `let`
+obniża się do bezwarunkowego wiązania bez testu dopasowania, pozostawiając
+wiązaną zmienną z niesprawdzonym gniazdem ładunku, którego pierwszy odczyt
+pola dereferencjuje nieprawidłowy adres.
 
 W przeciwieństwie do praw 1 i 2 to prawo nie jest wprowadzane etapami —
 `E429` jest błędem we wszystkich trzech pozycjach, bez trybu ostrzeżeń,
@@ -235,20 +234,9 @@ Zapis `let Maybe.Some(x) = v;` bez `else` jest nadal akceptowany i nadal
 wiąże niesprawdzony ładunek. Rozstrzygnięcie odrzucalności dla wariantu
 wymaga znajomości rozwiązanego typu — `let UserId(n) = id;` dla
 jednowariantowego nowego typu (newtype) zawsze pasuje i musi pozostać
-legalne — podczas gdy sprawdzenie zgłaszające `E429` analizuje samą
-składnię wzorca. Drzewo kodu nie zawiera w ogóle kwalifikowanego
-`let Type.Variant(…)` bez `else`, a pięć miejsc, które destrukturyzują
-taki wariant, już używa `let … else`. Przegląd ma jedną linijkę,
-a wypisywana przez niego liczba jest tym, co się liczy:
-
-```bash
-grep -rnE '^\s*let\s+[A-Z][A-Za-z0-9_]*\.[A-Z][A-Za-z0-9_]*\(' \
-     --include='*.vr' core vcs core-tests tests \
-  | tee /dev/stderr | grep -vc else
-```
-
-Pięć wierszy na standardowe wyjście błędów i `0` — żaden z nich nie
-występuje bez `else`. Warto pisać w ten sposób zawsze, gdy typ ma więcej
+legalne — podczas gdy sprawdzenie składniowe zgłaszające `E429` analizuje
+wyłącznie składnię wzorca. Zawsze pisz
+`let Type.Variant(...) = v else { ... };`, gdy analizowany typ ma więcej
 niż jeden wariant.
 :::
 
@@ -257,7 +245,9 @@ niż jeden wariant.
 Prawa 1 i 2 istnieją przede wszystkim na potrzeby powierzchni dowodowej.
 Pusta (vacuous) klauzula `ensures` jest gorsza niż klauzula zawodząca;
 konstruktor związany z niewłaściwym właścicielem formułuje zobowiązanie
-dotyczące niewłaściwego typu. W trybie `@verify(thorough)` oraz w profilu
-deterministycznym tryb ścisły tych praw obowiązuje automatycznie. Prawo 3
-nie potrzebuje etapowania — wiązanie, do którego nie doszło, nie może
-nieść zobowiązania dowodowego dotyczącego własnej wartości.
+dotyczące niewłaściwego typu. Weryfikując kod z `@verify(thorough)` lub
+profilem `research`, uruchamiaj kompilator z `VERUM_LANGUAGE_LAWS=strict`,
+aby naruszenia horyzontu konstruktorów oraz równości logicznych były
+odrzucane jako twarde błędy. Prawo 3 nie potrzebuje etapowania — wiązanie,
+do którego nie doszło, nie może nieść zobowiązania dowodowego dotyczącego
+własnej wartości.

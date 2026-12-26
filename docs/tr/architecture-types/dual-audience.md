@@ -5,7 +5,7 @@ description: "Her ATS-V yapıtı aynı anda iki hedef kitle için işlenir: özl
 slug: "/tr/docs/architecture-types/dual-audience"
 locale: "tr"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "17df7e775cb20c7b"
+canonicalSha256: "f2b518fb5d07fb75"
 ---
 
 # Çift hedef kitleli yüzey {#dual-audience-surface}
@@ -132,7 +132,7 @@ error: [ATS-V ATS-V-AP-001] CapabilityEscalation (in `payment.settlement`): Capa
 note: cog declares
         @arch_module(requires: [Capability.Read(ResourceTag.Database("ledger"))])
 note: Suggested fix: Add to @arch_module(requires: [..., Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)])
-note: docs: https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001
+note: docs: https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001
 ```
 
 Yoğun, konum işaretçili, düzeltme önerisi ve kararlı bir

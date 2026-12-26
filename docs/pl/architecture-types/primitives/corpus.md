@@ -5,7 +5,7 @@ description: "Strona korpusowa ATS-V: warianty CorpusInvariant, deklaracje @arch
 slug: "/pl/docs/architecture-types/primitives/corpus"
 locale: "pl"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "2a1e3004ccda16be"
+canonicalSha256: "6b2ae6f8d740b01d"
 ---
 
 # Corpus — prymitywy międzycogowe {#corpus-cross-cog-primitives}
@@ -193,7 +193,7 @@ module my_app.root;
 ```
 
 Przekazanie nierozpoznanych nazw pól do `@arch_corpus(...)` powoduje
-błąd `ArchParseError::UnknownField`. Gdy `invariants` zostanie pominięte, domyślnie
+błąd `ArchParseError.UnknownField`. Gdy `invariants` zostanie pominięte, domyślnie
 obowiązuje pełny kanoniczny zestaw 4 niezmienników.
 
 ## 5. Przechodni przeszukiwacz sąsiadów (AP-019 / AP-024) {#5-transitive-peer-walker-ap-019-ap-024}

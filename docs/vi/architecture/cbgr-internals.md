@@ -4,7 +4,7 @@ title: "Cơ chế bên trong CBGR"
 description: "Tài liệu Verum: Cơ chế bên trong CBGR."
 locale: "vi"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/vi/docs/architecture/cbgr-internals"
 ---
 
@@ -200,7 +200,7 @@ hiện:
    đột bí danh ABA).
 2. Đặt lại `generation` về `GEN_INITIAL` thông qua CAS.
 3. Thông báo cho trình quản lý epoch toàn cục
-   (`core/mem/epoch.vr::notify_generation_wraparound`).
+   (`core.mem.epoch.notify_generation_wraparound` trong `core/mem/epoch.vr`).
 
 Bất kỳ tham chiếu cũ nào mang epoch trước đó đều thất bại khi kiểm tra
 hợp lệ ở lần giải tham chiếu tiếp theo, ngay cả khi bộ đếm thế hệ

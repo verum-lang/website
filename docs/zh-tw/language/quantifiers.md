@@ -4,7 +4,7 @@ title: "量詞"
 description: "forall 與 exists —— 全稱與存在量詞表達式。"
 locale: "zh-tw"
 canonicalId: "language/quantifiers"
-canonicalSha256: "283790564a006eb0"
+canonicalSha256: "7e7194128ff50d6a"
 slug: "/zh-tw/docs/language/quantifiers"
 ---
 
@@ -148,7 +148,7 @@ fn dedup<T: Eq>(xs: &List<T>) -> List<T>
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -198,7 +198,7 @@ forall x: Int x * 2 == x + x         // parse error — need `.`
 
 以下為幾項經驗法則：
 
-1. **優先使用有界定義域。** `forall i in 0..n. ...` 幾乎總是比 `forall i: Int. 0 <= i < n => ...` 更容易求解。
+1. **優先使用有界定義域。** `forall i in 0..n. ...` 幾乎總是比 `forall i: Int. (0 <= i && i < n) => ...` 更容易求解。
 2. **展開巢狀量詞。** 當選擇與 `i` 無關時，`forall i. exists j. P` 比 `exists j. forall i. P` 更難求解。若數學上允許，請重新排列順序。
 3. **使用精化型別省略量詞。** 像 `List<Int> { forall x in self. x > 0 }` 這樣的型別會將量詞推至型別邊界，使每個呼叫點都能省略前置條件。
 4. **避免在後置條件中使用 `exists`。** 帶有 `exists` 的 `ensures` 會觸發 **Skolem 化（skolemisation）**——求解器必須構造一個見證（witness）。請盡可能直接提供該見證。

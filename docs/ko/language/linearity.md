@@ -4,7 +4,7 @@ title: 선형 및 아핀 타입
 description: "정확히 한 번(linear) 또는 최대 한 번(affine) 사용하는 리소스를 타입 수준에서 표현하며, 런타임 비용 없이 컴파일 타임에 강제합니다."
 locale: "ko"
 canonicalId: "language/linearity"
-canonicalSha256: "822315a04c2d99d1"
+canonicalSha256: "e9465ba4cb3c9217"
 slug: "/ko/docs/language/linearity"
 ---
 
@@ -87,7 +87,7 @@ type_def        = visibility , 'type' , [ linearity_qualifier ] , identifier , [
                 , 'is' , type_definition_body ;
 ```
 
-`linear`와 `affine`은 모두 **문맥적(contextual)** 키워드입니다. Verum의 핵심 예약어 세 개는 여전히 `let`, `fn`, `is`입니다. 원한다면 변수 이름을 `linear`로 지을 수도 있습니다.
+Verum은 핵심 어휘 키워드로 `let`, `fn`, `is`만 지정하고 있지만, `linear`와 `affine` 역시 렉서에서 예약된 토큰이므로 변수 바인딩 위치에서는 거부됩니다(`E071`).
 
 ### 문법 예시 {#worked-syntax}
 
@@ -250,7 +250,7 @@ fn use_once<T>(f: fn(Linear) -> T) -> T { f(make()) }
 
 ## 선형성과 비동기(async) {#linearity-and-async}
 
-선형 매개변수를 받는 `async fn`은 문제없이 동작합니다. 매개변수는 `Future`당 최대 한 번 소비됩니다. 하지만 **선형 퓨처를 두 번 이상 `await`하는 것**은 타입 오류입니다.
+선형 매개변수를 받는 `async fn`은 호출 시 매개변수를 한 번 소비합니다. 선형 데이터를 캡처하는 태스크를 스폰하면 한 번을 초과하여 `await`하거나 복제할 수 없는 태스크 핸들이 생성됩니다.
 
 ```verum
 type linear AuthToken is { bytes: List<Byte> };
@@ -259,14 +259,14 @@ async fn fetch(tok: AuthToken) -> Response using [Net] {
     http_get_with(tok).await
 }
 
-fn bad(t: AuthToken) {
-    let fut = fetch(t);
-    let r1 = fut.await;
-    // let r2 = fut.await; // 오류: fut는 선형이며 이미 await되었습니다
+async fn bad(t: AuthToken) using [Net] {
+    let task = spawn fetch(t);
+    let r1 = task.await;
+    // let r2 = task.await; // 오류: task는 선형 데이터를 캡처하며 이미 await되었습니다
 }
 ```
 
-태스크가 선형 데이터를 캡처하면 `Future<T>` 자체도 선형이 됩니다.
+선형 데이터를 캡처하는 태스크나 `Future<T>`는 선형성을 상속받으며 반드시 한 번 소비되어야 합니다.
 
 ## 패턴: 정준 선형 API {#patterns-canonical-linear-apis}
 
@@ -298,10 +298,11 @@ implement Open {
 ### 컴파일 타임 완전성을 갖춘 빌더 {#builder-with-compile-time-completeness}
 
 ```verum
-type linear BuilderWithHost<S>    is { url: Text, host: Text };
-type linear BuilderWithAuth<S>    is { url: Text, host: Text, auth: Auth };
+type linear BuilderEmpty    is { url: Text };
+type linear BuilderWithHost is { url: Text, host: Text };
+type linear BuilderWithAuth is { url: Text, host: Text, auth: Auth };
 
-fn start() -> BuilderEmpty { ... }
+fn start(url: Text) -> BuilderEmpty { BuilderEmpty { url } }
 
 implement BuilderEmpty {
     fn host(self, h: Text) -> BuilderWithHost { ... }
@@ -324,10 +325,10 @@ type linear Receiver<T> is { ... };
 
 fn oneshot<T>() -> (Sender<T>, Receiver<T>) { ... }
 
-implement Sender<T> {
+implement<T> Sender<T> {
     fn send(self, value: T) { ... }  // Sender를 소비하므로 두 번 보낼 수 없음
 }
-implement Receiver<T> {
+implement<T> Receiver<T> {
     async fn recv(self) -> T { ... }
 }
 ```
@@ -337,7 +338,7 @@ implement Receiver<T> {
 ```verum
 type linear Nonce is { bytes: [Byte; 12] };
 
-fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> [Byte] {
+fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> List<Byte> {
     // n이 소비되어 재사용이 불가능함
     ...
 }
@@ -363,8 +364,8 @@ type linear Buffer is { data: Heap<[Byte]>, len: Int }
 컨텍스트 경계를 통과하는 선형 값도 여전히 선형입니다.
 
 ```verum
-fn run<C>(action: fn(Tx) -> Result using C) -> Result
-    using [Database]
+fn run<T, E, using C>(action: fn(Tx) -> Result<T, E> using C) -> Result<T, E>
+    using [Database, C]
 {
     let tx = db_begin();
     action(tx)  // tx는 action에 의해 소비되거나 action이 오류를 반환함

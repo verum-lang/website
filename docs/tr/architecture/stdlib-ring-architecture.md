@@ -4,7 +4,7 @@ title: Standart Kütüphane Halka Mimarisi
 description: "Verum core/ kütüphanesinin dokuz halkalı çevrimsiz bağımlılık mimarisi, uyumlu (cohesive) halkalar, çalışma zamanı profilleri ve önceden derlenmiş .vbca arşivi."
 locale: "tr"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "10d723951ab7b933"
+canonicalSha256: "1f8cb63cbc315c92"
 slug: "/tr/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -71,12 +71,12 @@ Varsayılan arşiv ön derlemesi sırasında `crates/verum_compiler/src/module_u
 
 ```mermaid
 flowchart BT
-    R0["Halka 0 · primitive (uyumlu)<br/>base, types, intrinsics, collections.{list,map,set}, text.text"]
+    R0["Halka 0 · primitive (uyumlu)<br/>base, types, intrinsics, collections.{list,map,set,slice}, text.{text,char,binary64}"]
     R05["Halka 0.5 · contract<br/>context.random, base.serde"]
-    R1["Halka 1 · platform (uyumlu)<br/>sys, mem, sync.atomic, intrinsics.lowlevel, net.addr, base.env"]
+    R1["Halka 1 · platform (uyumlu)<br/>sys, mem, target, sync.atomic, intrinsics.lowlevel, simd, net.addr, base.env"]
     R15["Halka 1.5 · byte-primitive<br/>hash, mac, random, subtle, security.{ecc,cipher,aead,kdf.hkdf,kdf.pbkdf2}"]
-    R2["Halka 2 · data<br/>collections, text, encoding, math, simd, logic, io, time, sync, configuration, id, ..."]
-    R3["Halka 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, cache, action, eval, ..."]
+    R2["Halka 2 · data<br/>collections, text, encoding, math, simd.bytes, logic, io, time, sync, net.url, sys.interrupt, configuration, id, ..."]
+    R3["Halka 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, sys.signal, cache, action, eval, ..."]
     R4["Halka 4 · language-services<br/>meta, cog, proof, verify, archive, script, diagnostics"]
     R5["Halka 5 · domain<br/>database, net, security, term, shell, cli, mesh, storage, redis, protobuf, search, compress, money, ..."]
     R55["Halka 5.5 · integration-client<br/>security.{sigstore,tuf,oidc,secrets,transparency_log,spiffe.workload_api,x509.{crl,ocsp,verifier}}, mesh.{xds.client,k8s}"]
@@ -97,12 +97,12 @@ flowchart BT
 
 | Halka | Ad | Uyumlu (Cohesive) | Bildirilen Modüller (`core/rings.toml`) | Mimari Rol |
 |---|---|---|---|---|
-| `0` | `primitive` | Evet (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `text.text` | Gramer, tür denetleyicisi, `@derive` ve prelude tarafından adlandırılan dil söz dağarcığı |
+| `0` | `primitive` | Evet (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `collections.slice`, `text.text`, `text.char`, `text.binary64` | Gramer, tür denetleyicisi, `@derive` ve prelude tarafından adlandırılan dil söz dağarcığı |
 | `0.5` | `contract` | Hayır | `context.random`, `base.serde` | Platform veya G/Ç uygulaması olmadan yalnızca Halka `0`'a bağımlı saf protokol ve `context` sözleşmeleri |
-| `1` | `platform` | Evet | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` | Donanım, sistem çağrısı, CBGR ayırıcı, bellek sıralama, süreç ortamı ve adres değeri sınırı |
+| `1` | `platform` | Evet | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` | Donanım, hedef meta verileri, SIMD ilkelleri, sistem çağrısı, CBGR ayırıcı, bellek sıralama, süreç ortamı ve adres değeri sınırı |
 | `1.5` | `byte-primitive` | Hayır | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.hkdf`, `security.kdf.pbkdf2`, `security.cipher`, `security.aead` | Baytlar üzerinde saf hesaplama: özetler (digests), anahtarlı MAC'ler, entropi, sabit zamanlı işlemler, eliptik eğriler, KDF'ler, şifreler ve AEAD'ler |
-| `2` | `data` | Hayır | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Taşıyıcı, biçimlendirme, serileştirme, cebirsel matematik, SIMD, eşzamanlı G/Ç, duvar/monoton saatler, kilitler ve değer algoritmaları |
-| `3` | `runtime` | Hayır | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Yürütme servisleri: asenkron yürütücüler, görevler, kanallar, yapılandırılmış denetim, DI bağlam kapsamları, gözlemlenebilirlik ve çalışma zamanı destekli matematik |
+| `2` | `data` | Hayır | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Taşıyıcı, biçimlendirme, serileştirme, cebirsel matematik, bayt düzeyi SIMD yardımcıları, URL ayrıştırma, kesme yardımcıları, eşzamanlı G/Ç, duvar/monoton saatler, kilitler ve değer algoritmaları |
+| `3` | `runtime` | Hayır | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Yürütme servisleri: asenkron yürütücüler, görevler, kanallar, yapılandırılmış denetim, DI bağlam kapsamları, sinyal izlemeleri, gözlemlenebilirlik ve çalışma zamanı destekli matematik |
 | `4` | `language-services` | Hayır | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` | Derleme zamanı üstprogramlama, paket bildirimleri/imzalama, kanıt çekirdeği köprüleri, doğrulama API'leri, gömülü betikleme ve tanılamalar |
 | `5` | `domain` | Hayır | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.frameworks`, `math.foundations`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` | Tam uygulama alt sistemleri: SQLite/Postgres/MySQL istemcileri, HTTP/TLS/QUIC ağ iletişimi, X.509/ilke güvenliği, TUI, CLI/kabuk DSL'leri, bağdaştırıcılar |
 | `5.5` | `integration-client` | Hayır | `security.spiffe.workload_api`, `security.x509.crl_client`, `security.x509.ocsp_client`, `security.x509.verifier`, `security.sigstore`, `security.tuf`, `security.oidc`, `security.transparency_log`, `security.secrets`, `mesh.xds.client`, `mesh.k8s` | Kesinlikle `net` (Halka `5`) üzerinde oturan ağ çağrılı entegrasyon istemcileri |
@@ -148,8 +148,8 @@ Döngü denetimi *yalnızca* açıkça `cohesive = true` olarak işaretlenen hal
 
 Bir dosyanın halkası `core/rings.toml` içindeki **en uzun bildirilen ön ek** ile çözümlenir. Bu, kullanıcıya dönük tek bir dizinin birden çok halkaya temiz bir şekilde yayılmasını sağlar:
 
-- **Aşağı çekilen geçersiz kılmalar**: `collections.list`, `collections.map`, `collections.set` ve `text.text` Halka `0`'a düşerken uzmanlaşmış taşıyıcılar (`deque`, `btree`, `bloom`) ve düzenli ifadeler/biçimlendirme Halka `2`'de kalır; `sync.atomic` ve `net.addr` Halka `1`'e düşerken mutex'ler Halka `2`'de ve DNS çözümlemesi (`net.resolve`) Halka `5`'te kalır.
-- **Yukarı çıkarılan geçersiz kılmalar**: `base.serde` Halka `0.5`'e (Halka `0` tarafından kullanılmayan serileştirme protokolleri), `base.env` Halka `1`'e (OS ortam sorguları) ve değer algoritmaları (`base.semver`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) Halka `2`'ye yükselir.
+- **Aşağı çekilen geçersiz kılmalar**: `collections.{list,map,set,slice}` ve `text.{text,char,binary64}` Halka `0`'a düşerken uzmanlaşmış taşıyıcılar (`deque`, `btree`, `bloom`) ve düzenli ifadeler/biçimlendirme Halka `2`'de kalır; `sync.atomic` ve `net.addr` Halka `1`'e düşerken mutex'ler Halka `2`'de ve DNS çözümlemesi (`net.resolve`) Halka `5`'te kalır; `net.url` Halka `2`'ye düşer.
+- **Yukarı çıkarılan geçersiz kılmalar**: `base.serde` Halka `0.5`'e (Halka `0` tarafından kullanılmayan serileştirme protokolleri), `base.env` Halka `1`'e (OS ortam sorguları), `simd.bytes`, `sys.interrupt` ve değer algoritmaları (`base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) Halka `2`'ye yükselir ve `sys.signal`, `signal` ile birlikte Halka `3`'e yükselir.
 
 Ön ek çözümlemesi şemsiye modülleri kendi halkalarında gördüğünden, Halka `0` dosyaları yukarı yönlü bir bağımlılık getirecek olan Halka `2` şemsiyesi (`mount core.collections.List;`) yerine tanımlayıcı alt modülleri (`mount core.collections.list.List;`) içe aktarmalıdır.
 

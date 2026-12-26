@@ -4,7 +4,7 @@ title: 策略目錄
 description: 所有內建策略 — 簽章、語意，以及何時選用何種策略。
 locale: "zh-tw"
 canonicalId: "reference/tactics"
-canonicalSha256: "b5b69a0a81abae35"
+canonicalSha256: "5fca2f0e95bb888b"
 slug: "/zh-tw/docs/reference/tactics"
 ---
 
@@ -63,8 +63,7 @@ theorem h(p: Bool) requires p ensures p { proof by assumption }
 
 ```verum
 theorem ex_falso(p: Bool)
-    given h: p
-    given nh: !p
+    requires p, !p
     ensures forall x: Int. x == x
 {
     proof by contradiction
@@ -98,9 +97,9 @@ proof {
 提供精確的證明項 — 當呼叫端手邊已有見證（witness）時使用。
 
 ```verum
-theorem refl<T>(x: T): Path<T>(x, x)
+theorem refl_eq<T>(x: T): HottPath<T>(x, x)
 {
-    proof by exact(path_refl(x))
+    proof by exact(refl(x))
 }
 ```
 
@@ -119,7 +118,7 @@ proof {
 
 ### `simp` {#simp}
 
-基於重寫（rewrite-based）的化簡器。套用一組精心挑選的引理集合 — *simp 引理* — 以及使用者標記的重寫規則（`@simp`），直到達到固定點（fixed point）為止。
+基於重寫（rewrite-based）的化簡器。套用內建的化簡引理集合以及作用範圍內的等式，直到達到固定點（fixed point）為止。
 
 ```text
 proof by simp
@@ -127,7 +126,7 @@ proof by simp
 
 面對代數恆等式、平凡容器與標準程式庫引理時，`simp` 是首選的嘗試策略。
 
-參數化形式：`simp(on = [lemma1, lemma2])` 限制僅使用指定的引理集合；`simp(off = [lemma3])` 從預設集合中排除特定引理。在策略後端能夠驗證特定假設的轉換之前，它會拒絕 `simp at hypothesis`；它不會以展開定義或化簡目標來替代所請求的操作。
+Verum 沒有具名引數呼叫語法；若要為化簡提供額外引理，請使用 `simp_with([lemma1, lemma2])`。在策略後端能夠驗證特定假設的轉換之前，它會拒絕 `simp at hypothesis`；它不會以展開定義或化簡目標來替代所請求的操作。
 
 ### `unfold(name)` {#unfold-name}
 
@@ -143,11 +142,12 @@ proof {
 
 ### `rewrite(eq)` {#rewrite-eq}
 
-依指定的等式由左至右重寫目標。由右至左重寫則為 `rewrite(eq, ltr = false)`。
+依指定的等式由左至右重寫目標（`rewrite` 或其簡寫別名 `rw`）。若要由右至左（反向）重寫，請在等式項之前加上 `<`（`rewrite < eq`）。在證明後端支援的情況下，選用的 `at hyp` 子句可指定某個假設作為目標：
 
 ```text
 proof {
     rewrite add_comm(a, b);    // 將 `a + b` 替換為 `b + a`
+    rewrite < add_zero(a);     // 反向重寫
     simp
 }
 ```
@@ -162,7 +162,7 @@ proof {
 
 ```text
 ensures 2 * (a + b) == 2 * a + 2 * b
-ensures forall i in 0..n. 0 <= i < n
+ensures forall i in 0..n. 0 <= i && i < n
 ```
 
 **無法**解決非線性目標（`a * b == b * a` 可能會失敗，`a * a >= 0` 會失敗）。這類情況請使用 `ring`。
@@ -181,8 +181,8 @@ proof by ring          // 適用於 (a + b)² = a² + 2ab + b²
 
 ```verum
 theorem div_dist(a: Float, b: Float, c: Float)
-    given h: c != 0.0
-    ensures (a + b) / c == a/c + b/c
+    requires c != 0.0
+    ensures (a + b) / c == a / c + b / c
 {
     proof by field
 }
@@ -251,13 +251,13 @@ proof by smt
 
 ### `cubical` {#cubical}
 
-透過立方推理（cubical reasoning）解決等式：包含立方型別論中的 `transport`、`hcomp` 與一致性律（coherence laws）。涉及 `Path<T>(a, b)` 路徑的證明皆需要此策略。
+透過立方推理（cubical reasoning）解決等式：包含立方型別論中的 `transport`、`hcomp` 與一致性律（coherence laws）。涉及 `HottPath<T>(a, b)` 路徑的證明皆需要此策略。
 
 參見 [驗證 / 立方 HoTT](/zh-tw/docs/verification/cubical-hott)。
 
 ```verum
-theorem loop_equiv<T>(p: Path<T>(a, b))
-    ensures transport(p, transport(p.inv(), x)) == x
+theorem transport_roundtrip<A, B>(p: HottPath<Type>(A, B), x: A)
+    ensures transport(sym_type(p), transport(p, x)) == x
 {
     proof by cubical
 }
@@ -270,7 +270,7 @@ theorem loop_equiv<T>(p: Path<T>(a, b))
 化簡交換圖與範疇恆等式。熟知 `id ; f = f`、`f ; (g ; h) = (f ; g) ; h`、函子律（functor laws）、單子律（monad laws）與伴隨律（adjunction laws）。
 
 ```verum
-theorem unit_law<F: Monad>(m: F<T>)
+theorem unit_law<F<_>: Monad, T>(m: F<T>)
     ensures m.bind(F.pure) == m
 {
     proof by category_simp
@@ -432,13 +432,9 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` 並非編譯器所知的元函式"}
+:::warning{title="`@llm_oracle` 並非已註冊的元函式"}
 
-編譯器中任何地方都沒有宣告此名稱，因此上方區塊中的呼叫會產生
-
-    warning<E0410>: unknown meta-function `@llm_oracle`
-
-且該運算式的型別會取為 `Unit`，無法與 `Giry<Prop>` 合一（unify） — 因此該範例會在型別檢查階段停止。標準程式庫在 `core/math/tactics.vr` 中也呼叫了它，但置於預設關閉的 `@cfg(feature = "llm_oracle")` 閘門之後。請將該區塊視為預期的預言機（oracle）策略形狀；下方的參數種類表不受影響。
+`@llm_oracle` 並未註冊於 `verum_ast::meta_fn::REGISTRY` 中。在一般運算式位置呼叫未知的 `@name(...)` 會遭到 `error<E0410>: unknown meta-function` 拒絕。而在 `tactic` 主體內（例如使用 `TacticProp` 的 `core/math/tactics.vr`），主體僅經過語法剖析而不進行型別檢查。請將上方區塊視為預期的預言機（oracle）策略形狀；下方的參數種類表不受影響。
 :::
 
 | 參數種類       | 含義                                                        |
@@ -497,9 +493,9 @@ tactic_stmt =
 | 多項式恆等式                                | `ring`          | `field`、`smt`     |
 | 有號整數歸納法                              | `induction`     | 對每個產生的義務使用 `auto` |
 | 單次情況分割                                | `cases`         | `blast`            |
-| 依已知引理重寫                              | `rewrite`       | `simp(on = [...])` |
+| 依已知引理重寫                              | `rewrite`       | `simp_with([...])` |
 | 展開具名定義                                | `unfold`        | `simp`             |
-| 未知 — 一般 SMT 理論                        | `smt`           | `auto(depth = 12)` |
+| 未知 — 一般 SMT 理論                        | `smt`           | `auto`             |
 | 立方路徑 / HoTT                             | `cubical`       | —                  |
 | 範疇 / 函子 / 單子律                        | `category_simp` | `category_law`     |
 | 「我手上有見證」                            | `exact`         | `apply`            |

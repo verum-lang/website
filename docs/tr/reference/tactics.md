@@ -4,7 +4,7 @@ title: Taktik Kataloğu
 description: "Tüm yerleşik taktikler — imzalar, anlam bilimi ve hangisinin ne zaman kullanılacağı."
 locale: "tr"
 canonicalId: "reference/tactics"
-canonicalSha256: "b5b69a0a81abae35"
+canonicalSha256: "5fca2f0e95bb888b"
 slug: "/tr/docs/reference/tactics"
 ---
 
@@ -69,8 +69,7 @@ ile birlikte `a <= b`) herhangi bir hedefi kapatır.
 
 ```verum
 theorem ex_falso(p: Bool)
-    given h: p
-    given nh: !p
+    requires p, !p
     ensures forall x: Int. x == x
 {
     proof by contradiction
@@ -106,9 +105,9 @@ Tam kanıt terimini sağlar — çağıran kişi bir tanığa sahip olduğunda
 kullanılır.
 
 ```verum
-theorem refl<T>(x: T): Path<T>(x, x)
+theorem refl_eq<T>(x: T): HottPath<T>(x, x)
 {
-    proof by exact(path_refl(x))
+    proof by exact(refl(x))
 }
 ```
 
@@ -134,9 +133,8 @@ proof {
 
 ### `simp` {#simp}
 
-Yeniden yazma tabanlı sadeleştirici. Seçkin bir lemma kümesini — *simp
-lemmaları* — ve kullanıcı tarafından işaretlenen yeniden yazmaları (`@simp`)
-sabit bir noktaya ulaşılana kadar uygular.
+Yeniden yazma tabanlı sadeleştirici. Sabit bir noktaya ulaşılana kadar
+yerleşik sadeleştirme lemma kümesini ve kapsamdaki eşitlikleri uygular.
 
 ```text
 proof by simp
@@ -145,11 +143,11 @@ proof by simp
 `simp`, cebirsel özdeşlikler, önemsiz kapsayıcılar ve standart kütüphane
 lemmaları için ilk denenmesi gereken taktiktir.
 
-Parametreli biçim: `simp(on = [lemma1, lemma2])` belirli bir lemma
-kümesiyle sınırlar; `simp(off = [lemma3])` belirli lemmaları varsayılan
-kümeden hariç tutar. Taktik arka ucu, söz konusu varsayımın dönüşümünü
-denetleyebilene kadar `simp at hypothesis` biçimini reddeder; istenen işlem
-yerine açma (unfolding) veya hedef sadeleştirme koymaz.
+Verum'da adlandırılmış argüman çağrı sözdizimi yoktur; sadeleştirmeye
+ek lemmalar sağlamak için `simp_with([lemma1, lemma2])` kullanın. Taktik
+arka ucu, söz konusu varsayımın dönüşümünü denetleyebilene kadar
+`simp at hypothesis` biçimini reddeder; istenen işlem yerine açma
+(unfolding) veya hedef sadeleştirme koymaz.
 
 ### `unfold(name)` {#unfold-name}
 
@@ -166,12 +164,15 @@ proof {
 
 ### `rewrite(eq)` {#rewrite-eq}
 
-Verilen eşitliğe göre hedefi soldan sağa yeniden yazar. Sağdan sola yazım
-için `rewrite(eq, ltr = false)` kullanılır.
+Verilen eşitliğe göre hedefi soldan sağa yeniden yazar (`rewrite` veya kısa
+takma adı `rw`). Sağdan sola (ters) yeniden yazma için eşitlik teriminden
+önce `<` koyun (`rewrite < eq`). İsteğe bağlı bir `at hyp` yan tümcesi,
+kanıt arka ucu tarafından desteklenen yerlerde bir varsayımı hedefler:
 
 ```text
 proof {
     rewrite add_comm(a, b);    // `a + b` ifadesini `b + a` ile değiştirir
+    rewrite < add_zero(a);     // ters yön
     simp
 }
 ```
@@ -187,7 +188,7 @@ proof {
 
 ```text
 ensures 2 * (a + b) == 2 * a + 2 * b
-ensures forall i in 0..n. 0 <= i < n
+ensures forall i in 0..n. 0 <= i && i < n
 ```
 
 Doğrusal olmayan hedefleri **çözmez** (`a * b == b * a` başarısız olabilir,
@@ -209,8 +210,8 @@ verir. Paydaların sıfır olmadığına dair varsayımlar gerektirir.
 
 ```verum
 theorem div_dist(a: Float, b: Float, c: Float)
-    given h: c != 0.0
-    ensures (a + b) / c == a/c + b/c
+    requires c != 0.0
+    ensures (a + b) / c == a / c + b / c
 {
     proof by field
 }
@@ -311,14 +312,14 @@ bakın.
 ### `cubical` {#cubical}
 
 Eşitlikleri kübik akıl yürütmeyle çözer: kübik tip kuramında `transport`,
-`hcomp` ve tutarlılık yasaları. `Path<T>(a, b)` yollarını içeren kanıtlar
+`hcomp` ve tutarlılık yasaları. `HottPath<T>(a, b)` yollarını içeren kanıtlar
 için gereklidir.
 
 Bkz. [verification/cubical-hott](/tr/docs/verification/cubical-hott).
 
 ```verum
-theorem loop_equiv<T>(p: Path<T>(a, b))
-    ensures transport(p, transport(p.inv(), x)) == x
+theorem transport_roundtrip<A, B>(p: HottPath<Type>(A, B), x: A)
+    ensures transport(sym_type(p), transport(p, x)) == x
 {
     proof by cubical
 }
@@ -333,7 +334,7 @@ Değişmeli diyagramları ve kategorik özdeşlikleri sadeleştirir.
 yasalarını, eklenik (adjunction) yasalarını bilir.
 
 ```verum
-theorem unit_law<F: Monad>(m: F<T>)
+theorem unit_law<F<_>: Monad, T>(m: F<T>)
     ensures m.bind(F.pure) == m
 {
     proof by category_simp
@@ -519,19 +520,15 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` derleyicinin bildiği bir meta işlev değildir"}
+:::warning{title="`@llm_oracle` kayıtlı bir meta işlev değildir"}
 
-Ad derleyicinin hiçbir yerinde bildirilmemiştir; bu nedenle yukarıdaki
-bloktaki çağrı
-
-    warning<E0410>: unknown meta-function `@llm_oracle`
-
-uyarısını üretir ve ifade `Unit` türünü alır; bu da `Giry<Prop>` ile
-birleşmeyeceğinden örnek tür denetiminde durur. Standart kütüphane de bunu
-`core/math/tactics.vr` içinde varsayılan olarak kapalı olan bir
-`@cfg(feature = "llm_oracle")` kapısının arkasında çağırır. Bloğu bir kâhin
-(oracle) taktiğinin amaçlanan biçimi olarak okuyun; aşağıdaki parametre türü
-tablosu bundan etkilenmez.
+`@llm_oracle`, `verum_ast::meta_fn::REGISTRY` içinde kayıtlı değildir.
+Sıradan ifade konumunda bilinmeyen bir `@name(...)` çağrısı
+`error<E0410>: unknown meta-function` hatasıyla reddedilir. Bir `tactic`
+gövdesinin içinde (`TacticProp` kullanan `core/math/tactics.vr` gibi),
+gövde tür denetimi yapılmadan ayrıştırılır. Yukarıdaki bloğu bir kâhin
+(oracle) taktiğinin amaçlanan biçimi olarak okuyun; aşağıdaki parametre
+türü tablosu bundan etkilenmez.
 :::
 
 | Parametre türü | Anlam                                                      |
@@ -594,9 +591,9 @@ tactic_stmt =
 | Polinom özdeşliği                           | `ring`          | `field`, `smt`     |
 | İşaretli tamsayı tümevarımı                 | `induction`     | üretilen her yükümlülükte `auto` |
 | Tek seferlik durum bölünmesi                | `cases`         | `blast`            |
-| Bilinen bir lemmayla yeniden yazma          | `rewrite`       | `simp(on = [...])` |
+| Bilinen bir lemmayla yeniden yazma          | `rewrite`       | `simp_with([...])` |
 | Adlandırılmış bir tanımı genişletme         | `unfold`        | `simp`             |
-| Bilinmeyen — genel SMT kuramı               | `smt`           | `auto(depth = 12)` |
+| Bilinmeyen — genel SMT kuramı               | `smt`           | `auto`             |
 | Kübik yol / HoTT                            | `cubical`       | —                  |
 | Kategori / funktor / monad yasası           | `category_simp` | `category_law`     |
 | "Bir tanığım var"                           | `exact`         | `apply`            |

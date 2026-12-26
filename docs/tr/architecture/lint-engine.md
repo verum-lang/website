@@ -4,7 +4,7 @@ title: "Lint motoru"
 description: "verum lint aracının ayrıştırmaya dayanıklı metin tarama motorunu ve verum_fast_parser AST geçiş motorunu bildirimsel özel kurallarla ve dosya başına özet önbelleklemeyle nasıl birleştirdiği."
 locale: "tr"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "a18279a2a3e2b747"
+canonicalSha256: "21d6871e8d56f0dd"
 slug: "/tr/docs/architecture/lint-engine"
 ---
 
@@ -225,30 +225,19 @@ belgesine bakın.
 
 ## Başarım sözleşmesi {#performance-contract}
 
-Linter'ın her biri testlerle sabitlenmiş üç ayrı maliyet modeli
-vardır; böylece gelecekteki bir gerileme incelemeden kaçmak yerine
-CI'ı kırar:
+Linter hem etkileşimli tek dosyalık çalıştırmalar hem de paralel depo
+taramaları için öngörülebilir gecikme bütçeleri etrafında tasarlanmıştır:
 
-| Senaryo | Hedef | Doğrulandığı yer |
-|---------|-------|------------------|
-| Yaklaşık 1 KLOC tek dosya, her kural açık | < 5 ms | criterion karşılaştırması `lint_single_file` |
-| 100 dosyalık soğuk tarama, 8 iş parçacığı | < 500 ms | criterion karşılaştırması `lint_repo_parallel` + tümleştirme testi duvar saatini 2 s ile sınırlar |
-| 100 dosyalık sıcak önbellek taraması, 8 iş parçacığı | < 50 ms | criterion karşılaştırması `lint_cache_hit` + tümleştirme testi duvar saatini 1 s ile sınırlar |
-| 200 dosyada paralel çalıştırıcıya karşı sıralı | ±%50 içinde | `lint_perf_contract::parallel_speedup_is_at_least_1_5x` (yıkıcı gerileme tabanı) |
+| Senaryo | Hedef | Maliyet profili |
+|---------|-------|-----------------|
+| Tek dosya (~1.000 satır, tüm kurallar etkin) | `< 5 ms` | Tek kaynak okuma, satırlar üzerinde tek geçiş ve kayıtlı tüm geçişler arasında paylaşılan tek AST gezintisi |
+| 100 dosyalık soğuk depo taraması (8 iş parçacığı) | `< 500 ms` | Paylaşılan değiştirilebilir AST durumu olmadan işçi iş parçacıklarına dağıtılan dosya başına iş |
+| 100 dosyalık sıcak önbellek depo taraması (8 iş parçacığı) | `< 50 ms` | Yapılandırma ve kaynak özeti denetimlerinden sonra `target/lint-cache/` üzerinden sunulur |
+| Çok dosyalı paralel ölçekleme (200 dosya) | sıralıya göre `>= 1.5x` hızlanma | Yanlışlıkla karesel (quadratic) taramalara karşı koruyan, dosya sayısıyla doğrusal ölçekleme |
 
-Karşılaştırmaları şu komutlarla çalıştırın:
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-Tümleştirme testleri `cargo test -p verum_cli` kapsamında çalışır ve
-yavaş çalıştırıcılarda dalgalanmaması için duvar saati üst sınırları
-bilerek criterion hedeflerinin ~3 katı olarak ayarlanmıştır; buna
-karşın birinin O(n²) davranışını yeniden sokması durumunu yine de
-yakalar.
+CI, yanlışlıkla oluşan `O(n²)` gerilemelerin yayımdan önce başarısız
+olması için tek dosyalı ve çok dosyalı iş yükleri genelinde bu
+bütçeleri sürekli olarak gerileme testine tabi tutar.
 
 ## Ayrıca bkz. {#see-also}
 

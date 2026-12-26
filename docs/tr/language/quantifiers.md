@@ -4,7 +4,7 @@ title: Niceleyiciler
 description: "forall ve exists — evrensel ve varoluşsal olarak nicelenmiş ifadeler."
 locale: "tr"
 canonicalId: "language/quantifiers"
-canonicalSha256: "283790564a006eb0"
+canonicalSha256: "7e7194128ff50d6a"
 slug: "/tr/docs/language/quantifiers"
 ---
 
@@ -170,7 +170,7 @@ SMT destekli belirtim denetimleri:
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -231,7 +231,7 @@ bir kanıt yazmayı düşünün.
 Birkaç temel kural:
 
 1. **Sınırlı tanım kümelerini yeğleyin.** `forall i in 0..n. ...` neredeyse
-   her zaman `forall i: Int. 0 <= i < n => ...` biçiminden daha kolaydır.
+   her zaman `forall i: Int. (0 <= i && i < n) => ...` biçiminden daha kolaydır.
 2. **İç içe niceleyicileri açın.** Seçim `i`'den bağımsız olduğunda
    `forall i. exists j. P` ifadesi `exists j. forall i. P` ifadesinden daha
    zordur. Matematik izin veriyorsa sıralamayı değiştirin.

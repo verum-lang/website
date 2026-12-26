@@ -5,7 +5,7 @@ description: "Sisi korpus ATS-V: varian CorpusInvariant, deklarasi @arch_corpus,
 slug: "/id/docs/architecture-types/primitives/corpus"
 locale: "id"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "2a1e3004ccda16be"
+canonicalSha256: "6b2ae6f8d740b01d"
 ---
 
 # Corpus — primitif lintas-cog {#corpus-cross-cog-primitives}
@@ -194,7 +194,7 @@ module my_app.root;
 ```
 
 Memberikan nama bidang yang tidak dikenali ke `@arch_corpus(...)`
-menghasilkan `ArchParseError::UnknownField`. Ketika `invariants`
+menghasilkan `ArchParseError.UnknownField`. Ketika `invariants`
 dihilangkan, daftar lengkap 4 invarian kanonik berlaku secara bawaan.
 
 ## 5. Penelusur sejawat transitif (AP-019 / AP-024) {#5-transitive-peer-walker-ap-019-ap-024}

@@ -1,9 +1,9 @@
 ---
-title: "Pisanie małego dowodu za pomocą `calc`"
+title: "Pisanie małego dowodu za pomocą calc"
 description: "Dowody równościowe, które czyta się jak algebrę — krok po kroku."
 locale: "pl"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/pl/docs/cookbook/calc-proofs"
 ---
 

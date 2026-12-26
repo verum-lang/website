@@ -4,7 +4,7 @@ title: "Kopattern & Koinduksi"
 description: "Struktur data tak hingga melalui observasi — `cofix`, badan kopattern, dan produktivitas."
 locale: "id"
 canonicalId: "language/copatterns"
-canonicalSha256: "a1a42f906734e5e2"
+canonicalSha256: "d0a0de884fc0b22e"
 slug: "/id/docs/language/copatterns"
 ---
 
@@ -64,6 +64,9 @@ fn_keyword      = 'fn' , [ '*' ] ;
 function_modifiers = [ 'pure' ] , [ meta_modifier ] , [ 'async' ]
                    , [ 'cofix' ] , [ 'unsafe' ] | epsilon ;
 
+coinductive_def = ( 'coinductive' | 'codata' ) ,
+                  ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
+
 copattern_body  = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , '}' ;
 copattern_arm   = '.' , identifier , '=>' , expression ;
 ```
@@ -107,9 +110,10 @@ baik untuk definisi yang produktif maupun yang tidak produktif sebelum pemeriksa
 berjalan.
 :::
 
-## Protokol koinduktif {#coinductive-protocols}
+## Protokol dan tipe koinduktif {#coinductive-protocols}
 
-Protokol yang dijawab oleh fungsi `cofix` bersifat biasa:
+Protokol yang dijawab oleh fungsi `cofix` dapat dideklarasikan sebagai protokol
+biasa:
 
 ```verum
 type Stream<T> is protocol {
@@ -124,8 +128,25 @@ type Conway is protocol {
 };
 ```
 
-Protokol apa pun yang metodenya mengembalikan protokol yang sama (atau tipe
-koinduktif lainnya) dapat diterima sebagai target `cofix`.
+Tata bahasa juga menyediakan definisi tipe `coinductive` dan `codata` khusus
+(`coinductive_def`) untuk mendeklarasikan tipe secara langsung berdasarkan
+observasinya (baik sebagai destruktor metode maupun sebagai bidang rekaman):
+
+```verum
+type Stream<A> is coinductive {
+    fn head(&self) -> A;
+    fn tail(&self) -> Stream<A>;
+};
+
+// Penulisan bentuk rekaman (`codata` adalah pengidentifikasi kontekstual):
+type StreamRecord<A> is codata {
+    head: A,
+    tail: StreamRecord<A>,
+};
+```
+
+Protokol atau tipe koinduktif apa pun yang observasinya mengembalikan tipe
+yang sama (atau tipe koinduktif lainnya) dapat diterima sebagai target `cofix`.
 
 ## Contoh terapan: bilangan Hamming {#worked-example-hamming-numbers}
 
@@ -176,8 +197,13 @@ cofix fn zip<A, B>(a: Stream<A>, b: Stream<B>) -> Stream<(A, B)> {
 }
 
 fn take<T>(s: Stream<T>, n: Int) -> List<T> {
-    if n == 0 { List.new() }
-    else      { List.prepend(s.head(), take(s.tail(), n - 1)) }
+    if n <= 0 {
+        List.new()
+    } else {
+        let mut rest = take(s.tail(), n - 1);
+        rest.insert(0, s.head());
+        rest
+    }
 }
 ```
 
@@ -205,7 +231,7 @@ kesamaan jalur dan taktik `cubical`.
 
 ```verum
 async cofix fn readings() -> AsyncStream<Reading>
-    using [SensorBus]
+    using [bus: SensorBus]
 {
     .head => bus.read().await,
     .tail => readings(),

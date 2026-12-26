@@ -4,7 +4,7 @@ title: Kuantor
 description: "forall dan exists — ekspresi berkuantor universal dan eksistensial."
 locale: "id"
 canonicalId: "language/quantifiers"
-canonicalSha256: "283790564a006eb0"
+canonicalSha256: "7e7194128ff50d6a"
 slug: "/id/docs/language/quantifiers"
 ---
 
@@ -168,7 +168,7 @@ Pemeriksaan spesifikasi berbasis SMT:
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -230,7 +230,7 @@ Jika router SMT menyerah, pertimbangkan beralih ke `@verify(thorough)`
 Beberapa aturan praktis:
 
 1. **Utamakan domain terbatas.** `forall i in 0..n. ...` hampir selalu
-   lebih mudah daripada `forall i: Int. 0 <= i < n => ...`.
+   lebih mudah daripada `forall i: Int. (0 <= i && i < n) => ...`.
 2. **Uraikan kuantor bersarang.** `forall i. exists j. P` lebih sulit
    daripada `exists j. forall i. P` ketika pilihannya tidak bergantung
    pada `i`. Ubah urutannya jika matematika memungkinkan.

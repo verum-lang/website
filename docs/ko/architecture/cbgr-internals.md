@@ -4,7 +4,7 @@ title: "CBGR 내부 구조"
 description: "Verum 문서: CBGR 내부 구조."
 locale: "ko"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/ko/docs/architecture/cbgr-internals"
 ---
 
@@ -122,7 +122,7 @@ CBGR 검증 빠른 경로는 Tier 0 역참조당 **`< 15 ns` 설계 예산**을 
 
 1. `epoch_and_caps`에 대한 CAS 루프를 통해 16비트 에포크를 원자적으로 증가시킵니다(상위 16비트 권한 마스크를 보존하며, 조용히 래핑되어 ABA 에일리어싱을 유발하는 대신 `0xFFFF`에서 `UInt16` 오버플로 시 패닉을 발생시킵니다).
 2. CAS를 통해 `generation`을 `GEN_INITIAL`로 재설정합니다.
-3. 전역 에포크 관리자(`core/mem/epoch.vr::notify_generation_wraparound`)에 알립니다.
+3. 전역 에포크 관리자(`core/mem/epoch.vr`의 `core.mem.epoch.notify_generation_wraparound`)에 알립니다.
 
 이전 에포크를 지닌 오래된 참조(stale reference)는 32비트 세대 카운터가 다시 같은 값에 도달하더라도 다음 역참조 시 검증에 실패합니다.
 

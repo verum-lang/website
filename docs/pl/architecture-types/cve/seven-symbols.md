@@ -5,7 +5,7 @@ description: "Siedmioglifowa taksonomia klasyfikująca każdy artefakt Verum: [T
 slug: "/pl/docs/architecture-types/cve/seven-symbols"
 locale: "pl"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "c33a0aa24808efe7"
+canonicalSha256: "f41d7e15ddce4f2e"
 ---
 
 # CVE — siedem kanonicznych symboli {#cve-seven-canonical-symbols}
@@ -75,7 +75,7 @@ gdzie znajduje się kanoniczne ujednoznacznienie:
 | **Kronika post factum** | Zgromadzona historia przeszłych wykonań | Materiał do kroniki antykruchości §15, NIE oś E |
 
 Wyliczenie `ExecutabilitySense` po stronie Verum
-(`core/architecture/types.vr::ExecutabilitySense`) udostępnia
+(`core.architecture.types.ExecutabilitySense`) udostępnia
 wszystkie trzy; przypięcie poprawności
 `executability_sense_canonical_unique`
 (`core/architecture/types.vr`) wymusza, aby dokładnie jedno z nich
@@ -158,7 +158,7 @@ module my_app.crypto.aead;
 
 public fn encrypt(key: Key32, nonce: Nonce, plaintext: &Bytes)
     -> Bytes
-    where ensures (decrypt(key, nonce, result) == Some(plaintext))
+    where ensures (decrypt(key, nonce, result) == Maybe.Some(plaintext))
 { … }
 ```
 
@@ -222,7 +222,7 @@ zweryfikować w miejscu wywołania.
 module my_app.fs.canonical;
 
 public fn canonicalise(path: &Text) -> Result<Text, Error>
-    where ensures (result is Ok(c) => is_absolute(c) && no_dotdot(c))
+    where ensures (result is Result.Ok(c) => is_absolute(c) && no_dotdot(c))
 { … }
 ```
 
@@ -362,11 +362,15 @@ dziedziczne istnieją na potrzeby migracji.
 |---|---|
 | Kod źródłowy (Verum) | `Lifecycle.Theorem("v1.0")` |
 | Komunikat diagnostyczny | `[T]` |
-| `Lifecycle::meta()` jądra | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
+| `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | JSON korpusu audytu (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
 | Podpowiedź LSP przy najechaniu | `[T] theorem · since v1.0` |
-| Eksport Coq | `Theorem … : … . Proof. … Qed.` |
-| Eksport Lean | `theorem …` |
+
+`verum export` obsługuje wyłącznie `typed-ir` oraz `owl2-fs` i odrzuca
+eksport twierdzeń dla zewnętrznych asystentów dowodów (`coq`, `lean`, `agda`,
+`dedukti`, `metamath`) w trybie fail-closed z kodem wyjścia `106` (jedynie
+abstrakcyjny katalog schematów reguł jądra jest emitowany osobno przez
+`verum audit --kernel-soundness`).
 
 Renderowania są stabilne między wersjami. Kanoniczne tokeny
 glifów to `"T"`, `"D"`, `"C"`, `"P"`, `"H"`, `"I"`, `"✗"`
@@ -378,7 +382,7 @@ glifów to `"T"`, `"D"`, `"C"`, `"P"`, `"H"`, `"I"`, `"✗"`
 Po **stronie jądra Rust** `verum_kernel::arch::Lifecycle`
 udostępnia `.cve_glyph() -> &'static str`, `.tag() -> &'static str`
 oraz `.rank() -> u8` (wszystkie będące cienkimi projekcjami nad
-`Lifecycle::meta()`).
+`verum_kernel::arch::Lifecycle::meta()`).
 
 Po **stronie biblioteki standardowej Verum** `core.architecture.types`
 udostępnia odpowiadające im czyste funkcje na danych:

@@ -4,7 +4,7 @@ title: Bellek Modeli
 description: "Verum'un bellek modeli — değere göre kopyalama varsayılanları, isteğe bağlı afin ve doğrusal sahiplik, üç katmanlı CBGR referansları, değer-kopyalama anlambilimi ve ayırıcı mimarisi."
 locale: "tr"
 canonicalId: "language/memory-model"
-canonicalSha256: "c548c9c0c8b4aebd"
+canonicalSha256: "964dda46a5e55d23"
 slug: "/tr/docs/language/memory-model"
 ---
 
@@ -380,24 +380,25 @@ Heap (iş parçacığı-yerel)  →  Segment (32 MiB)  →  Sayfa (64 KiB / 512 
   iş parçacığı-yerel (`free`), ertelenmiş-yerel (`local_free`) ve iş
   parçacıkları arası (`xthread_free`, atomik).
 
-### 73 boyut sınıfı (%12,5 aralık) {#73-size-classes-12-5-spacing}
+### 73 boyut sınıfı (oktav başına 4 alt kutu) {#73-size-classes-12-5-spacing}
 
 | Aralık           | Sınıflar | Aralıklandırma |
 |------------------|----------|----------------|
 | 8 – 64 B         | 8        | tam 8 baytlık kutular |
-| 80 – 1 024 B     | 16       | logaritmik, %12,5 |
-| 1 280 B – 64 KiB | 32       | logaritmik |
-| 80 KiB – 4 MiB   | 16       | logaritmik |
-| > 5 MiB          | 1        | `huge` kutusu — ayrılmış segment |
+| 80 – 1 024 B     | 16       | logaritmik, oktav başına 4 kutu |
+| 1 280 B – 64 KiB | 24       | logaritmik, oktav başına 4 kutu |
+| 80 KiB – 4 MiB   | 24       | logaritmik, oktav başına 4 kutu |
+| 5 MiB            | 1        | en üst olağan kutu (`5 242 880` B) |
+| > 5 MiB          | —        | `huge` kutusu — ayrılmış segment |
 
 Ayırma sınıfları:
 
-| Sınıf  | Boyut     | Sayfa boyutu |
-|--------|-----------|--------------|
-| small  | ≤ 8 KiB   | 64 KiB |
-| medium | ≤ 64 KiB  | 512 KiB |
-| large  | ≤ 16 MiB  | ayrılmış (dedicated) |
-| huge   | > 16 MiB  | ayrılmış segment |
+| Sınıf  | Boyut    | Sayfa boyutu |
+|--------|----------|--------------|
+| small  | ≤ 8 KiB  | 64 KiB |
+| medium | ≤ 64 KiB | 512 KiB |
+| large  | ≤ 5 MiB  | ayrılmış (dedicated) |
+| huge   | > 5 MiB  | ayrılmış segment |
 
 ### Hızlı yol (~7 yönerge) {#fast-path-7-instructions}
 

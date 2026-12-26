@@ -4,7 +4,7 @@ title: Protokol
 description: "Dokumentasi Verum: Protokol."
 locale: "id"
 canonicalId: "language/protocols"
-canonicalSha256: "acbf5010e255412e"
+canonicalSha256: "86b2e5709d15b59d"
 slug: "/id/docs/language/protocols"
 ---
 
@@ -312,7 +312,7 @@ dengan tipe terkait protokol dalam tanda tangan yang sama:
 type Iterator is protocol {
     type Item;
     fn fold<U>(self, init: U, f: fn(U, Self.Item) -> U) -> U;
-}
+};
 ```
 
 `Self.Item` berasal dari implementasi iterator. Setiap pemanggilan memilih

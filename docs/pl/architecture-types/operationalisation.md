@@ -5,7 +5,7 @@ description: "Jak pojęcia metodologiczne ATS-V są udostępniane jako `public f
 slug: "/pl/docs/architecture-types/operationalisation"
 locale: "pl"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # Operacjonalizacja — funkcje pomocnicze na czystych danych i kotwice poprawności {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -102,7 +102,7 @@ test kotwicy międzystronnej porównuje obie strony.
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | Stabilny znacznik audytowy. |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | Chronologiczny porządek częściowy; `false` dla par nieporównywalnych. |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | Prawda wtedy i tylko wtedy, gdy `d.chosen` to `Some(_)`. |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | Prawda wtedy i tylko wtedy, gdy `d.chosen` to `Maybe.Some(_)`. |
 | `observer_tag(o)`                  | `Observer → Text`                | Stabilny znacznik audytowy. |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | Kanoniczna lista 5 obserwatorów (`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`). |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | Stabilny znacznik audytowy. |
@@ -159,6 +159,13 @@ test kotwicy międzystronnej porównuje obie strony.
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | Stabilny znacznik audytowy. |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | 13 zakotwiczonych bazowych nazw pól `@arch_module(...)`. |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | Kotwica: rozmiar listy bazowej wynosi dokładnie 13. |
+
+`core.architecture.parse.ArchParseError` udostępnia 5 kanonicznych
+wariantów błędów Verum (`UnknownField`, `InvalidValue`, `MissingRequired`,
+`UnknownVariant`, `NotAnArchModuleAttribute`) oraz implementuje `Display`,
+`Debug`, `PartialEq` i `Eq` (natomiast `verum_kernel::arch_parse::ArchParseError`
+dodaje 6. wariant dostępny wyłącznie w jądrze, `DuplicateDeclaration`,
+dla powtarzających się deklaracji lub pól).
 
 Oprócz 13 zakotwiczonych bazowych nazw pól (`exposes`, `requires`,
 `preserves`, `consumes`, `at_tier`, `foundation`, `stratum`, `lifecycle`,
@@ -282,7 +289,7 @@ Wszystkie powyższe funkcje pomocnicze spełniają ten warunek:
 - `foundation_directly_subsumed_by` dopasowuje parę — skończona analiza przypadków.
 - `tier_compatible_with` ma zasadniczo tę samą postać z ograniczonym wewnętrznym
   przeglądem `tier_list_contains`.
-- `cve_closure_degree` zlicza dyskryminanty `Some` w trójpolowym rekordzie.
+- `cve_closure_degree` zlicza dyskryminanty `Maybe.Some` w trójpolowym rekordzie.
 - `time_point_precedes` dopasowuje parę — rozgałęziające się przyszłości są
   jawnie nieporównywalne.
 
@@ -424,6 +431,6 @@ Zarówno `core.architecture.types.Tier`, jak i `verum_kernel::arch::Tier`
 nazywają poziom wykonania ograniczony wyłącznie do sprawdzania typów `Check`
 (a nie `TierCheck`). Parser jądra `verum_kernel::arch_parse::parse_tier`
 akceptuje `Tier.Check` w `@arch_module(at_tier: Tier.Check)` i odrzuca
-`Tier.TierCheck` błędem `UnknownVariant { kind: "Tier", value: "TierCheck" }`.
+`Tier.TierCheck` błędem `ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }`.
 Test wyrównania międzystronnego `pin_tier_variants_aligned` wymusza, aby obie
 strony zachowały identyfikator `Check`.

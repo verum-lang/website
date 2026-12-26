@@ -5,7 +5,7 @@ description: "Tier 原語：cog 程式碼的執行位置（Interp、Aot、Gpu、
 slug: "/zh-tw/docs/architecture-types/primitives/tier"
 locale: "zh-tw"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "b3ecf7ebb457b5ef"
+canonicalSha256: "4bb5518d00d76ae0"
 ---
 
 # Tier — 執行配置層級 {#tier-execution-placement}
@@ -32,7 +32,7 @@ public type Tier is
 cog 透過 `@arch_module(at_tier: Tier.Aot)` 宣告其層級。不相容的層級組合與跨層級呼叫會觸發 [`AP-004 TierMixing`](../anti-patterns/classical.md#ap-004)。
 
 :::note{title="跨側對齊"}
-僅檢查變體在 `core.architecture.types.Tier` 與 `verum_kernel::arch::Tier::Check` 兩側皆拼寫為 `Tier.Check`，並由 `arch_parse::parse_tier` 進行剖析。任何未識別的變體名稱都會以 `ArchParseError.UnknownVariant` 剖析失敗。相關對齊紀律請參閱[跨側釘選測試](../cross-side-pin.md)。
+僅檢查變體在 `core.architecture.types.Tier` 與 `verum_kernel::arch::Tier::Check` 兩側皆拼寫為 `Tier.Check`，並由 `verum_kernel::arch_parse::parse_tier` 進行剖析。任何未識別的變體名稱都會以 `ArchParseError.UnknownVariant` 剖析失敗。相關對齊紀律請參閱[跨側釘選測試](../cross-side-pin.md)。
 :::
 
 ## 1. 執行層級全貌 {#1-the-execution-tier-landscape}
@@ -99,7 +99,7 @@ Check 層級僅對 cog 進行靜態檢查，不產生可執行碼。適用於：
 
 合理鎖定多個層級的 cog——例如同時在 Tier 0（用於 REPL 求值）與 Tier 1（用於正式環境）使用的數學程式庫——應宣告 `Tier.MultiTier([Tier.Interp, Tier.Aot])`。
 
-在 `tier_compatible_with`（與核心中的 `Tier::compatible_with`）規則下，`MultiTier` cog 可與其允許清單內所列任一層級的 cog 直接組合，而不會觸發 `AP-004`。當兩個 `MultiTier` 形狀在 `A ⊗ B` 下組合時，它們的允許層級清單會取交集。
+在 `tier_compatible_with`（與核心中的 `verum_kernel::arch::Tier::compatible_with`）規則下，`MultiTier` cog 可與其允許清單內所列任一層級的 cog 直接組合，而不會觸發 `AP-004`。當兩個 `MultiTier` 形狀在 `A ⊗ B` 下組合時，它們的允許層級清單會取交集。
 
 ## 7. 層級混用檢查 {#7-the-tier-mixing-check}
 
@@ -136,7 +136,7 @@ public fn dump(tx: Text) -> () {
 屬性剖析器（`verum_kernel::arch_parse::parse_bridge_tier`）會依 `Tier` 驗證兩個必填具名引數（`from` 與 `to`），並產生一個 `verum_kernel::arch::BridgeTier` 值。
 
 :::caution{title="目前限制"}
-`@bridge_tier(...)` 會作為架構中繼資料進行剖析與驗證，但編譯器並不會在呼叫端自動合成執行期的 AOT 至直譯器轉換 thunk，且 `check_tier_mixing` 會針對已宣告的模組形狀與已解析的同儕 `callee_tiers` 檢查 `Tier::compatible_with`。對於在直譯器與原生建置間共用的程式碼，建議優先使用 `Tier.MultiTier([Tier.Interp, Tier.Aot])`。
+`@bridge_tier(...)` 會作為架構中繼資料進行剖析與驗證，但編譯器並不會在呼叫端自動合成執行期的 AOT 至直譯器轉換 thunk，且 `check_tier_mixing` 會針對已宣告的模組形狀與已解析的同儕 `callee_tiers` 檢查 `verum_kernel::arch::Tier::compatible_with`。對於在直譯器與原生建置間共用的程式碼，建議優先使用 `Tier.MultiTier([Tier.Interp, Tier.Aot])`。
 :::
 
 ## 9. Tier 與 CVE Lifecycle 的互動 {#9-tier-and-cve-lifecycle-interaction}
@@ -174,7 +174,7 @@ Foundation 與 Tier 的相容性表格彼此獨立。位於 `(Foundation.Hott, T
 
 ## 11. 交叉參考 {#11-cross-references}
 
-- [Stratum 原語](./stratum.md) —— 參與 `AP-006 RegisterMixing` 的邏輯可允許性階層。
+- [Stratum 原語](./stratum.md) —— 由 `AP-011 AbsoluteBoundaryAttempt`（與 `CorpusInvariant.NoLAbsClaim`）強制執行的邏輯可允許性階層。
 - [Lifecycle 原語](./lifecycle.md) —— 與 Tier 互動的 CVE 七符號分類法。
 - [Foundation 原語](./foundation.md) —— 與 Tier 正交的後設理論設定檔。
 - [反模式 AP-004 TierMixing](../anti-patterns/classical.md#ap-004)。

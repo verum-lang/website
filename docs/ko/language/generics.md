@@ -4,7 +4,7 @@ title: 제네릭
 description: "타입 매개변수, 바운드, 고계 타입(HKT), 존재 타입, 카인드 어노테이션, 컨텍스트 다형성, 우주 다형성."
 locale: "ko"
 canonicalId: "language/generics"
-canonicalSha256: "77ff4bb03b0e050f"
+canonicalSha256: "7281d6767fd877ba"
 slug: "/ko/docs/language/generics"
 ---
 
@@ -86,15 +86,15 @@ fn show_all<I: Iterator>(it: I)
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -143,14 +143,14 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 }
 ```
 
-하나의 함수에는 네 가지 절 형태가 중첩될 수 있습니다. 두 가지는 `where` 아래에(바운드 / 메타), 두 가지는 시그니처의 독립된 줄에 키워드 단독으로(계약 절) 작성합니다.
+하나의 함수에는 네 가지 절 형태가 중첩될 수 있습니다. 두 가지는 `where` 아래에(바운드 / 메타), 두 가지는 계약 절(단독 키워드, 그리고 후행 조건을 위한 `where ensures`)입니다.
 
 - `where T: Bound` — 제네릭 제약(`where` 키워드 뒤).
 - `where meta <expr>` — 제네릭에 대한 컴파일 타임 술어.
-- `requires <expr>` — 런타임 선행 조건. `where` 없이 별도 시그니처 줄에 단독으로 작성하며, 여러 선행 조건이 필요하면 키워드를 반복합니다(쉼표 연결 불가).
-- `ensures <expr>` — 런타임 후행 조건. 단독 키워드이며, 절마다 키워드 하나를 사용합니다(쉼표 연결 불가).
+- `requires <expr>` — 선행 조건 절. `where` 없이 별도 시그니처 줄에 단독으로 작성하며, 여러 술어는 쉼표로 구분하거나(`requires a, b`) `requires` 키워드를 반복해 작성할 수 있습니다.
+- `ensures <expr>` — 후행 조건 절. 단독 키워드(`ensures p, q` 또는 `ensures` 절 반복)로 작성하거나 `where ensures <expr>`(쉼표로 구분된 `ensures` 항목)로 작성합니다.
 
-`where` 접두사와 계약 키워드를 결합한 `where requires` / `where ensures` 형태는 현재 파싱되지 **않으므로** 단독 형태를 사용하십시오.
+`where requires`는 파싱되지 **않으므로** — 선행 조건은 항상 단독 `requires` 키워드로 작성하십시오.
 
 전체 문법은 [language/functions](/ko/docs/language/functions#contracts)와 [검증 → 계약](/ko/docs/verification/contracts)을 참고하십시오.
 
@@ -280,7 +280,7 @@ fn make_iter() -> some I: Iterator<Item = Int> {
 호출자는 "`Int`의 *어떤* 반복자"만 보게 되므로, 순회할 수는 있지만 구체 타입이 무엇인지는 알지 못합니다. 관련이 있지만 서로 구분되는 세 가지 개념이 있습니다.
 
 - `some I: P` (반환 위치) — 존재 타입(existential type) 자체입니다. 이 함수는 바운드 `P` 뒤에 하나의 구체 타입을 숨기며, 그 타입은 함수가 선택하고 호출자에게는 불투명(opaque)합니다.
-- 일반 제네릭 바운드 `<T: P>` (매개변수 위치) — 호출자가 구체 타입을 선택하며, 함수는 타입별로 단형성화(monomorphise)됩니다. 이는 [정적 디스패치 vs 동적 디스패치](/ko/docs/language/protocols#static-vs-dynamic-dispatch)와 동일합니다. Verum에는 이를 위한 인자 위치의 `impl Trait` 문법적 설탕이 없습니다.
+- 일반 제네릭 바운드 `<T: P>` (매개변수 위치) — 호출자가 구체 타입을 선택하며, 함수는 타입별로 단형성화(monomorphise)됩니다. 이는 [정적 디스패치 vs 동적 디스패치](/ko/docs/language/protocols#static-vs-dynamic-dispatch)와 동일합니다. 명시적 `<T: P>` 매개변수가 관용적인 스타일이지만, 문법은 `implement P`(또는 문맥적 별칭 `impl P`)로 표기되는 정적 프로토콜 타입도 허용합니다.
 - `dyn T` — vtable을 통한 런타임 다형성입니다. 효율은 낮지만 이질적인(heterogeneous) 컬렉션을 다룰 수 있습니다.
 
 존재 타입 별칭:
@@ -296,9 +296,9 @@ type Plugin is some P: PluginInterface;
 컴파일 타임에 타입으로부터 타입을 계산합니다.
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 우변은 매개변수를 사용하는 타입 표현식이며, 실행할 함수 본문은 없습니다. 컴파일러가 인스턴스화 시점에 치환을 수행합니다.

@@ -5,7 +5,7 @@ description: "O Sistema de Tipos Arquiteturais do Verum — tornando a própria 
 slug: "/pt-br/docs/architecture-types"
 locale: "pt-br"
 canonicalId: "architecture-types/index"
-canonicalSha256: "09a19f9e02cd3370"
+canonicalSha256: "d0a7d2a2cc3d39e7"
 ---
 
 # Arquitetura como Tipos (ATS-V) {#architecture-as-types-ats-v}
@@ -359,7 +359,7 @@ $ verum arch query --at src/checkout.vr --json # linhas de capacidade inferidas 
 $ verum audit --arch-discharges                # 46 antipadrões + intrínsecos arquiteturais do núcleo
 $ verum audit --counterfactual                 # o que muda se trocarmos uma decisão?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
-$ verum audit --differential-kernel            # dois núcleos independentes concordam
+$ verum audit --differential-kernel            # verificação de 3 slots: substituição + NbE + invólucro de política kernel_v0
 $ verum audit --reflection-tower               # metasolidez indexada por ordinais
 $ verum audit --bundle                         # diagnósticos de execução de portas atuais; sem afirmação de prova agregada
 ```

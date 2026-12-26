@@ -4,7 +4,7 @@ title: Lint kuralları
 description: "Verum belgeleri: Lint kuralları."
 locale: "tr"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "f5e2e25bb7860810"
+canonicalSha256: "b81fe942cf397830"
 slug: "/tr/docs/reference/lint-rules"
 ---
 
@@ -241,22 +241,38 @@ write_to_disk(&buf)?;                 // yayma
 
 ### `missing-cleanup` — *warn* {#missing-cleanup-warn}
 
-Bir kaynak (dosya, soket, kilit, bellek ayırma) tutan türde `Cleanup` protokolü
-gerçeklemesi eksiktir. `Cleanup` olmadan, kaynak açıkça serbest bırakılmadığı
-sürece sızar — kullanıcının açık bir `close()` çağrısını hatırlamasına güvenmek,
-tam olarak RAII / `Cleanup` mekanizmasının önlemek için icat edildiği hata örüntüsüdür.
+El ile kaynak serbest bırakma yöntemleri (`close()` veya `free()`)
+tanımlayan bir türde otomatik yıkıcı (destructor) gerçeklemesi eksiktir.
+Çağıranların açık bir `close()` çağrısını hatırlamasına güvenmek, erken
+dönüşlerde veya hata yollarında kaynak sızıntısına yol açar.
+
+Verum'un `core.base.protocols` içindeki standart kütüphane yıkıcı protokolü,
+sahiplenilen bir değer kapsam dışına çıktığında çalışma zamanı tarafından
+otomatik olarak çağrılan `Drop` (`fn drop(&mut self)`) protokolüdür:
 
 ```verum
-// tetikler
+// tetikler — yıkıcı protokolü olmayan el ile close()
 type FileHandle is { fd: Int };
 
-// susturulur — yok etme işlemi FD'yi otomatik olarak serbest bırakır
+implement FileHandle {
+    public fn close(&mut self) { close_fd(self.fd); }
+}
+
+// core.base.protocols.Drop kullanan idyomatik RAII temizliği
 type FileHandle is { fd: Int };
 
-implement Cleanup for FileHandle {
-    fn cleanup(self) { close_fd(self.fd); }
+implement Drop for FileHandle {
+    fn drop(&mut self) { close_fd(self.fd); }
 }
 ```
+
+:::note{title="Geçerli metin tarama denetimi"}
+`missing-cleanup` metin tarama geçişi şu anda `implement Drop for <Type>`
+yerine bir `implement Cleanup for <Type>` başlığı aramaktadır. Bir kaynak
+türü `Drop` gerçekliyor ve hâlâ `missing-cleanup` uyarısını tetikliyorsa,
+bildirim üzerinde `@allow("missing-cleanup", reason = "implements Drop")`
+ile bastırın.
+:::
 
 ### `missing-timeout` — *warn* {#missing-timeout-warn}
 
@@ -374,7 +390,7 @@ fn render(scene: &Scene) { … }        // susturulur
 çözümlemesi (dereference) içeren sıkı bir döngü. Her çözümleme ~15 ns maliyet
 öder; `&checked` (derleyici tarafından güvenli olduğu kanıtlanmış) katmanına
 yükseltmek bu maliyeti 0 ns'ye düşürür. Eşik değeri
-`--cbgr-hotspot.loop-iteration-threshold` yapılandırma düğmesidir.
+`[lint.rules.cbgr-hotspot].loop-iteration-threshold` yapılandırma düğmesidir.
 
 ```verum
 let n = vec.len();
@@ -417,22 +433,26 @@ yükü LSP kod eylemleri için kesin bayt aralığını taşır.
 
 ### `cbgr-budget-exceeded` — *warn* {#cbgr-budget-exceeded-warn}
 
-Statik + profil tabanlı CBGR bütçe zorlaması. `[lint.cbgr_budgets]` aracılığıyla
-bildirilen modül başına bütçeler, ya yönetilen çözümleme başına 15 ns statik
-tahminiyle (varsayılan) ya da bir profil dosyasından ölçülen `deref_ns_p99`
-değeriyle karşılaştırılır.
+`[lint.cbgr_budgets]` altında bildirilen modül başına CBGR çözümleme maliyeti
+bütçelerini zorunlu kılar. `max_check_ns` bütçesi etkin çözümleme başına
+maliyetin altında olan bir modül içindeki yönetilen CBGR referansı (`&` / `&mut`)
+bu kuralı tetikler; sıcak referansları `&checked` (derleyici kanıtlı, 0 ns) veya
+`&unsafe` (manuel güvenlik kanıtı, 0 ns) katmanına yükseltin.
 
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
-measurements     = "target/cbgr-profile.json"
+measurements     = "target/cbgr-profile.json"   # isteğe bağlı profil JSON'u
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
-"core.runtime"   = { max_check_ns = 0 }   # 0 = yönetilen referanslar yasaktır
+"core.runtime.*" = { max_check_ns = 0 }         # 0 = yönetilen referanslar yasaktır
 ```
 
-Profil dosyası biçimi (`verum bench --emit-cbgr-profile` çıktısından):
+Çözümleme en özgül modül desenini seçer ve `default_check_ns` değerine geri
+döner. `measurements` aşağıdaki şemayla eşleşen okunabilir bir JSON profiline
+işaret ettiğinde, modülün kayıtlı `deref_ns_p99` değeri `max_check_ns` ile
+karşılaştırılır (`max_check_ns < deref_ns_p99` olduğunda tetiklenir):
 
 ```json
 {
@@ -443,32 +463,10 @@ Profil dosyası biçimi (`verum bench --emit-cbgr-profile` çıktısından):
 }
 ```
 
-Bir modül profilde yer aldığında ölçülen maliyeti geçerli olur —
-`max_check_ns < deref_ns_p99` olduğunda kural tetiklenir. Profil eksik
-veya ayrıştırılamaz olduğunda statik geri dönüş uygulanır ve stderr üzerinde
-bir uyarı görüntülenir.
-
-
-`[lint.cbgr_budgets].max_check_ns` bütçesi statik çözümleme başına maliyetin
-altında olan bir modülde yönetilen CBGR referansı (`&` / `&mut`, çözümleme başına ~15 ns)
-kullanılması. `&checked` (derleyici kanıtlı, 0 ns) veya `&unsafe` (manuel güvenlik,
-0 ns) katmanına yükseltin.
-
-```toml
-[lint.cbgr_budgets]
-default_check_ns = 15            # varsayılan: belirtimle eşleşir
-
-[lint.cbgr_budgets.modules]
-"app.handlers.*" = { max_check_ns = 30 }
-"core.runtime.*" = { max_check_ns = 0 }    # 0 = yönetilen referanslar yasaktır
-```
-
-Çözümleme: en özgül modül deseni kazanır; yoksa `default_check_ns` değerine
-düşer. Zorlama **statiktir**: yapılandırılan bütçe `15 ns` (en ucuz tek çözümleme)
-altındaysa, eşleşen modül içindeki her yönetilen `&` referansı tetiklenir. Bu
-denetim bir erken uyarı teli olarak tasarlanmıştır — sıcak modüller için bütçeyi
-ayarladığınızda, linter daha herhangi bir profil çalıştırılmadan önce bu bütçeyi
-*karşılayamayacak* tüm referans biçimlerini işaretler.
+`measurements` atlandığında, eksik olduğunda veya ayrıştırılamadığında zorlama,
+çözümleme başına 15 ns statik tahminini kullanır (yapılandırılan bir dosya
+ayrıştırılamazsa stderr üzerinde bir uyarı yayar): bütçesi 15 ns altında olan
+herhangi bir modül her yönetilen `&` / `&mut` referansını statik olarak işaretler.
 
 ## Stil {#style}
 
@@ -634,8 +632,8 @@ yasaklar bildirerek etkinleştirin:
 
 ```toml
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "stdlib"] }
-domain = { allow_imports = ["core", "stdlib", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.architecture.bans]
 "core.crypto" = ["core.testing"]
@@ -793,12 +791,13 @@ enabled = true
 
 ### `mount-cycle-via-stdlib` — *warn* {#mount-cycle-via-stdlib-warn}
 
-Bir kullanıcı derlemi dosyası, standart kütüphane dışı ilk segmenti üst düzey
-bir kullanıcı ad alanıyla çakışan bir stdlib yolunu (`stdlib.X` veya `core.X`)
-bağlar. Standart kütüphane linter açısından bir kara kutu olduğu için
-`circular-import` kuralının kaçırdığı gidiş-dönüş döngüsünü yakalar. Yanlış
-pozitifler nadirdir ancak olasıdır — stdlib yolu farklı bir adın meşru bir
-yönlendirmesi olduğunda `@allow("mount-cycle-via-stdlib")` ile bastırın.
+Bir kullanıcı derlemi dosyası, ön ekten sonraki ilk segmenti üst düzey bir
+kullanıcı ad alanıyla çakışan bir standart kütüphane yolunu (`core.X`, veya
+eski `stdlib.X`) bağlar. Standart kütüphane linter açısından bir kara kutu
+olduğu için `circular-import` kuralının kaçırdığı gidiş-dönüş döngüsünü
+yakalar. Yanlış pozitifler nadirdir ancak olasıdır — yol farklı bir adın
+meşru bir yönlendirmesi olduğunda `@allow("mount-cycle-via-stdlib")` ile
+bastırın.
 
 ### `pub-exports-unsafe` — *warn* {#pub-exports-unsafe-warn}
 
@@ -858,21 +857,24 @@ doğru araçtır.
 
 ## Derleyici içi lint aileleri {#compiler-internal-lint-families}
 
-Yukarıdaki lint kuralları **kebab-case** tanımlayıcılar kullanır ve kullanıcı
-kaynak kodu üzerinde tetiklenir. İkinci bir lint katmanı ise derleyici iç
-yapılarından tetiklenir — kullanıcı kodu ile yerleşik işlev (`intrinsic`) /
-aşamalı meta (`staged-meta`) / stdlib alt sistemleri arasındaki sapmayı
-yakalarlar. Bunlar **snake_case** tanımlayıcılar (`verum lint -D <name>`,
-`[lint.severity]`, `@allow / @deny / @warn` tarafından beklenen aktarım biçimi)
-ve ayrılmış üç aralıktan alınan `Wxxxx` / `Exxxx` kodları kullanır:
+Yukarıdaki bağımsız `verum lint` kuralları **kebab-case** tanımlayıcılar
+kullanır ve `verum lint --list-rules` tarafından listelenir. Ayrı bir
+derleyici içi lint kümesi (`verum_compiler::lint` içinde tanımlanmıştır),
+yerleşik işlev (`intrinsic`), aşamalı meta (`staged-meta`) ve standart
+kütüphane alt sistemlerindeki sapmaları yakalamak için derleme sırasında
+(`verum build`) tetiklenir. Bunlar **snake_case** tanımlayıcılar ve üç
+aralıktan alınan `Wxxxx` / `Exxxx` kodları kullanır:
 
-  * `09xx` — yerleşik işlev (`intrinsic`) çağrısı tanı iletileri.
-  * `10xx` — aşamalı meta (`staged-meta`) değerlendirme tanı iletileri.
-  * `11xx` — stdlib API tehlikeleri.
+* `09xx` — yerleşik işlev (`intrinsic`) çağrısı tanı iletileri (`W0900`–`W0903`, `E0900`–`E0906`).
+* `10xx` — aşamalı meta (`staged-meta`) değerlendirme tanı iletileri (`W1000`–`W1002`, `E1000`–`E1005`).
+* `05xx` — stdlib API tehlikeleri (`W0505` / `E0500`).
 
-Bunları yukarıdaki kebab-case kurallarıyla aynı şekilde uygulayın (CLI bayrağı,
-yapılandırma dosyası, öznitelik) — linter aynı yüzeylerde her iki aktarım
-biçimini de kabul eder.
+`verum build` üzerinde `-D <name>`, `-W <name>`, `-A <name>` ve `-F <name>`
+bayrakları `verum_compiler::lint::LintConfig` tarafından kabul edilen derleme
+lintlerini yapılandırır (tüm `intrinsic_*` / `missing_intrinsic` kuralları,
+`missing_docs`, `missing_param_docs`, `doc_integrity` ve `warnings`). Bu
+derleyici içi aileler `verum lint` kataloğundan ayrıdır ve
+`verum lint --list-rules` çıktısında görünmez.
 
 ### `intrinsic_*` — yerleşik işlev çağrısı tanı iletileri {#intrinsic-intrinsic-call-diagnostics}
 
@@ -892,27 +894,25 @@ eşleşmeyen bir şekilde başvurulduğunda tetiklenir.
 
 ### Aşamalı meta tanı iletileri {#staged-meta-diagnostics}
 
-Aşama disiplini ihlal edildiğinde aşamalı meta değerlendiricisinden (`@meta` /
-`@const` / `@derive` / `@cfg`-zamanlı değerlendirme geçişleri) tetiklenir.
+Aşama disiplini ihlal edildiğinde aşamalı meta değerlendiricisinden (`meta fn` /
+`meta(N)` / `@const` / `@derive` / `@cfg`-zamanlı değerlendirme geçişleri)
+tetiklenir.
 
-| Kural                   | Varsayılan | Uyarı / Hata kodu | Tetiklendiği durumlar                                                                                            |
-|-------------------------|------------|-------------------|------------------------------------------------------------------------------------------------------------------|
-| `stage_mismatch`        | error      | `W1000` / `E1001` | Çalışma zamanı aşamasındaki bir ifadeye `@meta` gövdesinden (veya tersi) başvurulduğunda.                        |
-| `cross_stage_call`      | error      | `W1000` / `E1002` | `@meta fn` bir çalışma zamanı işlevinden (veya tersi) aşama köprüsü özniteliği olmadan çağrıldığında.            |
-| `stage_overflow`        | error      | `W1000` / `E1003` | Aşama dizini yapılandırılmış aşama kulesi derinliğini aştığında.                                                 |
-| `cyclic_stage`          | error      | `W1000` / `E1004` | Aşama çağrı grafı bir döngü içerdiğinde (`@const` zamanında sonlanmazdı).                                        |
-| `invalid_stage_escape`  | error      | `W1000` / `E1005` | `@const` kaçışı (ör. `escape! { ... }`) aşamasının bağlı olmadığı bir bağlamda kullanıldığında.                  |
-| `unused_stage`          | warn       | `W1001` / `E1000` | Bir `@meta` içe aktarması kapsama alındığında ancak hiçbir meta değerlendirme noktasında örneklenmediğinde.      |
-| `stage_downgrade`       | warn       | `W1002` / `E1000` | Aşama öznitelik aracılığıyla açıkça düşürüldüğünde; denetim geçişinin seçimi inceleyebilmesi için işaretlenir.   |
+| Kural                   | Varsayılan | Uyarı / Hata kodu | Tetiklendiği durumlar                                                                                                     |
+|-------------------------|------------|-------------------|---------------------------------------------------------------------------------------------------------------------------|
+| `stage_mismatch`        | error      | `W1000` / `E1001` | Bir `meta` / `meta(N)` işlevindeki `quote { ... }` yanlış aşama için kod ürettiğinde (Aşama N, Aşama N−1 üretmelidir).    |
+| `cross_stage_call`      | error      | `W1000` / `E1002` | Daha yüksek aşamalı `meta` işlevi, daha düşük aşamalı işlevi çağıran kod üretmek yerine onu doğrudan çağırdığında.        |
+| `stage_overflow`        | error      | `W1000` / `E1003` | İşlev, `Verum.toml` içinde yapılandırılan `max_stage_level` değerini aşan bir aşama bildirdiğinde.                        |
+| `cyclic_stage`          | error      | `W1000` / `E1004` | `meta` işlevleri arasındaki aşama çağrı grafı bir döngü içerdiğinde (derleme zamanında sonlanmazdı).                      |
+| `invalid_stage_escape`  | error      | `W1000` / `E1005` | `$(stage N){ expr }` aşama kaçışı (veya `lift(expr)`) geçersiz ya da bağlı olmayan bir aşama belirttiğinde.               |
+| `unused_stage`          | warn       | `W1001` / `E1000` | Bir `meta(N)` işlevi tanımlandığında ancak derleme sırasında hiç çağrılmadığında.                                         |
+| `stage_downgrade`       | warn       | `W1002` / `E1000` | Bir `meta(N)` işlevi yalnızca Aşama N−2 veya daha düşük aşamalar için kod ürettiğinde ve daha düşük bir aşamaya indirilebildiğinde. |
 
 ### Stdlib API tehlikeleri {#stdlib-api-hazards}
 
 | Kural             | Varsayılan | Uyarı / Hata kodu | Tetiklendiği durumlar                                                                                                     |
 |-------------------|------------|-------------------|---------------------------------------------------------------------------------------------------------------------------|
 | `map_get_hazard`  | warn       | `W0505` / `E0500` | `Map.get_or(key, default)` veya `Maybe` dönüşü üzerinde örüntü eşleme önerilen deyimken `Map.get(key)` kullanıldığında.   |
-
-Bu bölümde listelenen adlar `verum lint --list-rules` tarafından olduğu gibi
-sunulur ve diğer tüm kurallarla aynı önem derecesi denetimlerini kabul eder.
 
 ## Kural önem derecesi nasıl denetlenir {#how-to-control-rule-severity}
 
@@ -931,22 +931,26 @@ extends = "strict"           # güvenlik/doğrulama uyarılarını hatalara yük
 # 3. Kategoriye göre — yukarıdaki ön ayar tablosu aracılığıyla örtük olarak.
 ```
 
-Ayrıca doğrudan kaynak kodun içinde çağrı noktası denetimi — en özgül kapsam
-kazanır ve hem `[lint.severity]` ayarını hem de CLI bayraklarını geçersiz kılar:
+Ayrıca doğrudan kaynak kodun içinde çağrı noktası denetimi — kebab-case kural
+adları dize değişmezi olarak tırnak içine alınmalıdır (tırnak olmadan
+`unused-import` çıkarma işlemi olarak ayrıştırılır). Çakışma durumunda en
+özgül kaynak aralığı kazanır ve `@allow`, yapılandırma önem derecesi araması
+çalışmadan önce eşleşen tanı iletilerini bastırır:
 
 ```verum
-@allow(unused-import, reason = "derive makrosunun görebilmesi için gerekli")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "derive makrosunun görebilmesi için gerekli")
+mount core.base.protocols.*;
 
-@deny(unused-result)
+@deny("unused-result")
 fn must_use_result() -> Result<Int, Error> { /* ... */ }
 
-@warn(redundant-clone)
+@warn("redundant-clone")
 type LegacyShim is { /* bu türü daha sıkı denetime geri dahil et */ };
 ```
 
-`@allow / @deny / @warn` özniteliklerine geçirilen kural adı, `verum lint --list-rules`
-çıktısında gösterilen tanımlayıcıyla aynıdır.
+`@allow` / `@deny` / `@warn` özniteliklerine geçirilen kural adı,
+`verum lint --list-rules` çıktısında gösterilen kebab-case tanımlayıcıyla
+aynıdır.
 
 ## Ayrıca bkz. {#see-also}
 

@@ -1,9 +1,9 @@
 ---
-title: "Scrivere una breve dimostrazione con `calc`"
+title: "Scrivere una breve dimostrazione con calc"
 description: "Dimostrazioni equazionali che si leggono come algebra — passo dopo passo."
 locale: "it"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/it/docs/cookbook/calc-proofs"
 ---
 

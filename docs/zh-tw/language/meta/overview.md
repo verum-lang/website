@@ -4,7 +4,7 @@ title: "元程式設計"
 description: "Verum 元程式設計系統——在編譯期與執行期使用同一套語言，統一屬性、衍生、巨集、引述、字面值處理器與編譯期反射。"
 locale: "zh-tw"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/zh-tw/docs/language/meta/overview"
 ---
 
@@ -127,7 +127,7 @@ quote {
 
 ### 字面值處理器 {#literal-handlers}
 
-標記字面值（`d#"..."`、`rx#"..."`、`json#"..."`、`sql#"..."`、`sh#"..."`）會在編譯期透過編譯器的 `LiteralRegistry` 進行剖析與驗證。使用者自訂處理器則透過 `@tagged_literal("tag")` 與 `@interpolation_handler("name")` 宣告。請參閱[字面值處理器](./literal-handlers)。
+標記字面值（`d#"..."`、`rx#"..."`、`json#"..."`、`sql#"..."`、`sh#"..."`）會在 `verum_types` 中賦予名義領域型別，並與 `LiteralRegistry` 中的編譯期剖析器配對（於 `verum_compiler::api::compile_with_config` 的 `MacroExpansionPhase` 期間叫用）。在預設的 CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）中，不會執行 `LiteralRegistry` 內容驗證——`json#` 與 `sh#` 會進行基本的剖析期結構檢查，且 `sh#` 會直接降階為 `ShellCommand.new(...)`。使用者自訂處理器則透過 `@tagged_literal("tag")` 與 `@interpolation_handler("name")` 宣告。請參閱[標籤字面值](/zh-tw/docs/language/tagged-literals)與[字面值處理器](./literal-handlers)。
 
 ### 四種巨集類型 {#the-four-macro-kinds}
 
@@ -185,7 +185,7 @@ Verum 將編譯期語法產生組織為四種表面形式（請參閱[巨集類�
 | 加入 `Clone`、`PartialEq`、`Eq`、`Hash`、`Ord` 或 `Default` | `@derive(...)` |
 | 定義自訂衍生處理器 | 在 `meta fn` 上標註 `@derive_macro("Name")` |
 | 將編譯期求值內嵌為常數 | `@const(expr)` 或 `meta fn` |
-| 驗證具型別的 SQL、正規表示式、JSON、URI 或 shell 字面值 | 內建標記字面值（`sql#`、`rx#`、`json#`、`uri#`、`sh#`） |
+| 撰寫具領域型別的 SQL、正規表示式、JSON、URI 或 shell 字面值 | 內建標記字面值（`sql#`、`rx#`、`json#`、`uri#`、`sh#`） |
 | 新增領域專用的標記字面值 | 在 `meta fn` 上標註 `@tagged_literal("tag")` |
 | 自動跳脫插值數值 | 在 `meta fn` 上標註 `@interpolation_handler("name")` |
 | 以模式比對將語法轉換為更精簡的語法 | 宣告式 `meta name(params) { pattern => expr }` |

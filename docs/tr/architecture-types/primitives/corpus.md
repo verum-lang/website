@@ -5,7 +5,7 @@ description: "ATS-V'nin corpus tarafı: CorpusInvariant varyantları, @arch_corp
 slug: "/tr/docs/architecture-types/primitives/corpus"
 locale: "tr"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "2a1e3004ccda16be"
+canonicalSha256: "6b2ae6f8d740b01d"
 ---
 
 # Corpus — cog'lar arası ilkeler {#corpus-cross-cog-primitives}
@@ -195,7 +195,7 @@ module my_app.root;
 ```
 
 `@arch_corpus(...)` özniteliğine tanınmayan alan adları geçirmek
-`ArchParseError::UnknownField` üretir. `invariants` atlandığında,
+`ArchParseError.UnknownField` üretir. `invariants` atlandığında,
 varsayılan olarak tam kanonik 4 değişmezlik liste uygulanır.
 
 ## 5. Geçişli eş gezgini (AP-019 / AP-024) {#5-transitive-peer-walker-ap-019-ap-024}

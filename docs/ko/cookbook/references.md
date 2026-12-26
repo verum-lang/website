@@ -1,9 +1,9 @@
 ---
-title: "`&checked T` vs `&T` vs `&unsafe T` 사용 시점"
+title: "&checked T vs &T vs &unsafe T 사용 시점"
 description: 세 가지 참조 티어, 하나의 결정 기준입니다.
 locale: "ko"
 canonicalId: "cookbook/references"
-canonicalSha256: "8099dc3ce2ef1268"
+canonicalSha256: "30efc9124dea6071"
 slug: "/ko/docs/cookbook/references"
 ---
 

@@ -4,7 +4,7 @@ title: "Pipeline Kompilasi"
 description: "Fase menyeluruh dari kompilator Verum yang mengutamakan VBC (VBC-first) — penguraian langsung ke AST, registrasi meta, verifikasi, analisis semantik, penurunan VBC, monomorfisasi, eksekusi, dan penautan."
 locale: "id"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "fe90c9dad5a7bf50"
+canonicalSha256: "8dae2e57ec498785"
 slug: "/id/docs/architecture/compilation-pipeline"
 ---
 
@@ -13,7 +13,7 @@ slug: "/id/docs/architecture/compilation-pipeline"
 Kompilator memiliki **arsitektur yang mengutamakan VBC (VBC-first)**: setiap program diturunkan
 ke bytecode Verum (VBC), dan VBC tersebut diinterpretasikan (Tingkat 0) atau dikompilasi
 menjadi kode native melalui LLVM (Tingkat 1). Orkestrasi berada di
-`verum_compiler::pipeline::Pipeline`.
+`verum_compiler::pipeline::CompilationPipeline`.
 
 ## Bentuk tingkat tinggi {#high-level-shape}
 
@@ -72,6 +72,7 @@ flowchart TD
 | 3a  | Verifikasi kontrak (SMT)               | per-kewajiban          | `phases/contract_verification.rs` (+ `contract_verification_diagnostics.rs`) |
 | 3b  | Pemeriksaan ulang gerbang keamanan     | per-modul              | Gerbang yang sama seperti 2.9, dijalankan ulang di dalam `phase_type_check` untuk pertahanan berlapis |
 | 4   | Analisis semantik (tipe + CBGR)        | per-modul              | `verum_types::infer`, `phases/semantic_analysis.rs` |
+| 4 (ATS-V) | Pemeriksaan tipe arsitektural    | per-modul              | `pipeline/ats_v_phase.rs` (`CompilationPipeline::phase_ats_v`) — memeriksa deklarasi `@arch_module(...)` melalui `verum_kernel::arch_phase` |
 | 4a  | Kompilasi autodiff                     | per `@differentiable`  | `phases/autodiff_compilation.rs` |
 | 4b  | Validasi sistem konteks                | per-fungsi             | `phases/context_validation.rs` — diatur oleh `[context].enabled` |
 | 4c  | Validasi Send/Sync                     | per-modul              | `phases/send_sync_validation.rs` |
@@ -86,8 +87,8 @@ flowchart TD
 | 6   | Monomorfisasi VBC                      | per-spesialisasi       | `phases/vbc_mono.rs` |
 | 6a  | Optimasi (jalur verifikasi)            | per-fungsi             | `phases/optimization.rs` di atas MIR `phases/mir_lowering.rs` — eliminasi batas / eliminasi CBGR / kewajiban SMT-VC berada di sini, BUKAN di jalur utama |
 | 6b  | Fase verifikasi                        | per-kewajiban          | `phases/verification_phase.rs` — menggerakkan gradien verifikasi bertahap + pengiriman router kapabilitas |
-| 7   | Eksekusi — Tingkat 0 (interpretasi)    | per-target             | `pipeline::phase_interpret` |
-| 7   | Eksekusi — Tingkat 1 (AOT)             | per-target             | `pipeline::run_native_compilation`, `phases/codegen_tiers.rs` |
+| 7   | Eksekusi — Tingkat 0 (interpretasi)    | per-target             | `CompilationPipeline::phase_interpret` (`pipeline/interpreter.rs`) |
+| 7   | Eksekusi — Tingkat 1 (AOT)             | per-target             | `CompilationPipeline::run_native_compilation` (`pipeline/interpreter.rs`), `phases/codegen_tiers.rs` |
 | 7.5 | Penautan akhir                         | sekuensial             | `phases/linking.rs` + LLD tertanam |
 
 :::note{title="MIR *tidak* berada di pipeline utama"}

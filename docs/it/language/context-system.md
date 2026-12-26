@@ -4,7 +4,7 @@ title: Sistema di contesti
 description: "Documentazione di Verum: Sistema di contesti."
 locale: "it"
 canonicalId: "language/context-system"
-canonicalSha256: "68a7821bd4325b8f"
+canonicalSha256: "c5aa409ab416952c"
 slug: "/it/docs/language/context-system"
 ---
 
@@ -315,13 +315,16 @@ fn maybe_log(msg: &Text)
            Metrics if cfg.metrics_enabled]
 {
     Logger.info(msg);
-    if cfg.analytics_enabled { Analytics.track(msg); }
-    if cfg.metrics_enabled   { Metrics.increment("msgs"); }
+    @cfg(feature = "analytics_enabled") { Analytics.track(msg); }
+    @cfg(feature = "metrics_enabled")   { Metrics.increment("msgs"); }
 }
 ```
 
-`cfg.flag` è un booleano a tempo di compilazione dalle feature in `Verum.toml`.
-Compilare con `--features analytics` abilita la capability
+All'interno di `using [...]`, `cfg.<flag>` è una condizione a tempo di
+compilazione basata su `Verum.toml` `[features]`; all'interno dei corpi delle
+funzioni, usa `@cfg(feature = "...")` (vedi
+[Attributi → Compilazione condizionale](/it/docs/language/attributes#conditional-compilation-cfg)).
+Compilare con `--features analytics_enabled` abilita la capability
 condizionale; senza di essa il contesto non viene né richiesto né emesso.
 
 La condizione può essere anche:
@@ -541,7 +544,7 @@ uno schema strutturale, non un programma autonomo: `ConsoleLogger`,
 `core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
-fn main() {
+async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
             Clock    = SystemClock.new(),
@@ -551,15 +554,16 @@ fn main() {
         let mut server = HttpServer.bind(&":8080").await?;
         server.serve(|req| handle(req)).await?;
     }
+    Result.Ok(())
 }
 
-async fn handle(req: Request) -> Response
+async fn handle(req: Request) -> Result<Response, AppError>
     using [Database, Logger, Clock, Metrics]
 {
     let now = Clock.now();
     Logger.info(&f"req {req.path} at {now}");
     Metrics.increment("requests.total");
-    ok_response(&Database.find_user(req.auth)?)
+    Result.Ok(ok_response(&Database.find_user(req.auth)?))
 }
 ```
 
@@ -600,7 +604,7 @@ async fn test_handler() {
             Clock    = FakeClock.at(epoch()),
             Metrics  = NullMetrics.new() {
         let req = Request.get("/users/42");
-        let resp = handle(req).await;
+        let resp = handle(req).await.unwrap();
         assert_eq(resp.status.code(), 200);
     }
 }
@@ -622,8 +626,10 @@ type NullMetrics is {};
 ```
 :::
 
-Nessun framework di mocking. Nessun container di DI. I contesti sono semplici tipi;
-`provide` è un semplice assegnamento; al resto pensa il compilatore.
+Nessun framework di mocking. Nessun container di DI. I contesti sono
+interfacce di capability dichiarate (non normali tipi di valore); `provide`
+associa un'implementazione concreta a uno scope lessicale e il compilatore
+verifica il resto.
 
 Build completa nel [tutorial del servizio HTTP](/it/docs/tutorials/http-service).
 

@@ -5,7 +5,7 @@ description: "Konstruktywność / Weryfikowalność / Wykonalność: trzy niezal
 slug: "/pl/docs/architecture-types/cve/three-axes"
 locale: "pl"
 canonicalId: "architecture-types/cve/three-axes"
-canonicalSha256: "1a142ef71235c21f"
+canonicalSha256: "511a058c73c26184"
 ---
 
 # CVE — trzy osie (C / V / E) {#cve-three-axes-c-v-e}
@@ -55,7 +55,7 @@ którym język potrafi manipulować jako bytem pierwszoklasowym.
 | Tryb | Znaczenie | Powierzchnia Verum |
 |------|-----------|--------------------|
 | **Obecna** | Konstruktor zrealizowany; świadek obliczalny. | `fn id<T>(x: T) -> T { x }` — polimorficzna identyczność jest konstruktorem. |
-| **Częściowa** | Konstruktor sformułowany; typ świadka istnieje, lecz nie wskazano żadnego elementu zamieszkującego. | `type Halts(p: Program);` (brak konstruktora) |
+| **Częściowa** | Konstruktor sformułowany; typ świadka istnieje, lecz nie wskazano żadnego elementu zamieszkującego. | `type Halts is (Program);` (brak konstruktora) |
 | **Nieobecna** | Brak konstruktora, nawet częściowego; twierdzenie jest czysto opisowe. | „Ten problem jest trudny.” |
 
 ### 1.2 Dlaczego konstruktywność ma znaczenie {#1-2-why-constructiveness-matters}
@@ -69,10 +69,13 @@ weryfikacji to rozróżnienie ma realne konsekwencje:
 - Niekonstruktywny dowód informuje program, że świadek istnieje,
   lecz nie daje żadnego sposobu na jego uzyskanie.
 
-Potok `verum extract` + ekstrakcji programów w Verum polega na
-konstruktywności. `[T]` Twierdzenie o treści dowodowej wyłącznie
-klasycznej ekstrahuje się do metateorii, ale nie do uruchamialnego
-kodu.
+Projekt potoku `verum extract` + ekstrakcji programów w Verum opiera się na
+konstruktywności (`verum extract` emituje obecnie szkielety źródłowe dla
+poszczególnych celów — `.vr`, `.ml`, `.lean`, `.v` — na podstawie atrybutów
+`@extract` / `@extract_witness` / `@extract_contract`, zamiast wykonywać pełną
+ekstrakcję elaboryzowanych termów dowodowych). `[T]` Twierdzenie o treści
+dowodowej wyłącznie klasycznej pozostaje metateoretyczne zamiast redukować się
+do uruchamialnego kodu.
 
 ### 1.3 Konstruktywność a istotność dowodu {#1-3-constructiveness-vs-proof-relevance}
 
@@ -161,7 +164,7 @@ odmiennych znaczeń. Ich mieszanie jest typowym źródłem niejasnych
 osądów maskujących rzeczywisty stan artefaktu. Oś CVE-E opiera się
 na **jednym** z tych znaczeń i musi odróżniać je od sąsiednich.
 Wyliczenie `ExecutabilitySense` w Verum
-(`core/architecture/types.vr::ExecutabilitySense`) udostępnia
+(`core.architecture.types.ExecutabilitySense`) udostępnia
 wszystkie trzy; przypięcie poprawności
 `executability_sense_canonical_unique`
 (`core/architecture/types.vr`) wymusza, aby dokładnie jedno z nich
@@ -197,7 +200,7 @@ ponownego wdrożenia.
 
 Funkcja pomocnicza Verum `executability_sense_is_canonical_e`
 (odzwierciedlająca metodę jądra
-`ExecutabilitySense::is_canonical_e`) potwierdza, że spośród
+`verum_kernel::arch::ExecutabilitySense::is_canonical_e`) potwierdza, że spośród
 trzech konstruktorów jedynie `StructuralReadiness` jest kanoniczne
 dla E:
 
@@ -241,7 +244,10 @@ wdrożeń.
 Dlatego też [potok ekstrakcji
 programów](../../verification/program-extraction.md) w Verum jest
 podsystemem pierwszoklasowym, a nie funkcją poboczną: ekstrakcja
-*jest* osią E uczynioną operacyjną.
+ma za zadanie uczynić oś E operacyjną (przy czym `verum extract`
+emituje obecnie szkielety źródłowe `.vr`, `.ml`, `.lean` oraz `.v`
+dla poszczególnych celów na podstawie atrybutów `@extract`, podczas
+gdy pełne obniżanie elaboryzowanych termów dowodowych pozostaje osobne).
 
 ### 3.3 Wykonalność a wydajność {#3-3-executability-vs-efficiency}
 

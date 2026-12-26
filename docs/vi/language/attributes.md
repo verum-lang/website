@@ -4,7 +4,7 @@ title: Thuộc tính
 description: "Các chú thích thời điểm biên dịch `@name` trong Verum: dẫn xuất, bố cục bộ nhớ, kiểm chứng, FFI, tối ưu hóa, kiểm thử và biên dịch có điều kiện."
 locale: "vi"
 canonicalId: "language/attributes"
-canonicalSha256: "183935ec7d50e9d2"
+canonicalSha256: "09442f5a6bb944e1"
 slug: "/vi/docs/language/attributes"
 ---
 
@@ -72,15 +72,19 @@ type Flags is {
 ### Kiểm chứng — `@verify` {#verification-verify}
 
 ```verum
-@verify(runtime)      // chỉ kiểm tra khẳng định lúc chạy
-@verify(static)       // kiểm tra tĩnh cấp kiểu và CBGR
-@verify(formal)       // kiểm chứng SMT đầy đủ (mặc định khuyến nghị cho production)
-@verify(fast)         // thời gian chờ ngắn; có thể bỏ cuộc ở các mục tiêu khó
-@verify(proof)        // chứng minh chiến thuật do người dùng cung cấp, nhân chứng minh kiểm tra lại
-@verify(thorough)     // chạy đua nhiều cấu hình với thời gian chờ mở rộng + kiểm tra kết thúc
-@verify(reliable)     // thorough + đồng thuận nhất trí từ bộ giải kép
-@verify(certified)    // reliable + chứng chỉ chứng minh xuất được do nhân kiểm tra lại
-@verify(synthesize)   // tổng hợp một biểu thức từ đặc tả
+@verify(runtime)           // chỉ kiểm tra khẳng định lúc chạy
+@verify(static)            // kiểm tra tĩnh cấp kiểu và CBGR
+@verify(formal)            // kiểm chứng SMT đầy đủ (mặc định khuyến nghị cho production)
+@verify(fast)              // thời gian chờ ngắn; có thể bỏ cuộc ở các mục tiêu khó
+@verify(proof)             // chứng minh chiến thuật do người dùng cung cấp, nhân chứng minh kiểm tra lại
+@verify(thorough)          // chạy đua nhiều cấu hình với thời gian chờ mở rộng + kiểm tra kết thúc
+@verify(reliable)          // thorough + đồng thuận nhất trí từ bộ giải kép
+@verify(certified)         // reliable + chứng chỉ chứng minh xuất được do nhân kiểm tra lại
+@verify(synthesize)        // tổng hợp một biểu thức từ đặc tả
+@verify(complexity_typed)  // kiểm chứng thời gian đa thức theo số học có chặn
+@verify(coherent_static)   // kiểm tra tĩnh tính mạch lạc vận hành (operational coherence)
+@verify(coherent_runtime)  // coherent_static + phát sinh bộ giám sát lúc chạy
+@verify(coherent)          // kiểm chứng tính mạch lạc hai chiều đầy đủ cả tĩnh lẫn lúc chạy
 ```
 
 Chiến lược kiểm soát **loại đảm bảo nào** bạn muốn; hệ thống con bộ giải chọn **backend nào** để giải phóng nghĩa vụ chứng minh thông qua bộ định tuyến năng lực.
@@ -92,21 +96,30 @@ Chiến lược kiểm soát **loại đảm bảo nào** bạn muốn; hệ th�
 | `runtime` | — | n/a | — | — | phát triển / gỡ lỗi, chấp nhận chi phí lúc chạy |
 | `static` | — | n/a | — | — | chỉ kiểm tra cấu trúc / CBGR |
 | `formal` | ✓ | 1× | — | — | mặc định cho các nghĩa vụ tinh chỉnh |
+| `proof` | ✓ / tactic | 1× | phát lại nhân | — | chứng minh chiến thuật do người dùng cung cấp |
 | `fast` | ✓ | 0.3× | — | — | IDE / khi đang gõ, chấp nhận độ bao phủ một phần |
-| `thorough` | ✓ | 2× | portfolio | — | bản dựng phát hành, tăng tính đầy đủ |
-| `certified` | ✓ | 3× | portfolio + phát lại nhân | ✓ | phát hành kèm chứng chỉ chứng minh |
+| `thorough` | ✓ | 2× | portfolio | — | bản dựng phát hành, bất biến & kết thúc bắt buộc |
+| `reliable` | ✓ | 2× | đồng thuận bộ giải kép | — | mã bảo đảm cao đòi hỏi sự đồng thuận của các bộ giải |
+| `certified` | ✓ | 3× | portfolio + phát lại nhân | ✓ | phát hành kèm chứng chỉ chứng minh xuất được |
 | `synthesize` | ✓ | 5× | — | — | suy diễn thân hàm từ đặc tả |
+| `complexity_typed` | ✓ | có chặn | — | — | phân mảnh thời gian đa thức theo số học có chặn |
+| `coherent_static` | ✓ | 1× | — | — | kiểm tra tính mạch lạc vận hành tại thời điểm biên dịch |
+| `coherent_runtime` | ✓ | 1× | — | — | `coherent_static` kèm phát sinh bộ giám sát lúc chạy |
+| `coherent` | ✓ | 2× | hai chiều | — | kiểm chứng tính mạch lạc đầy đủ cả tĩnh lẫn lúc chạy |
 
 Các tham số điều chỉnh phía bộ giải (thời gian chờ, giới hạn bộ nhớ, chiến lược lượng từ, bộ nhớ đệm) nằm trong `verum.toml` dưới mục `[verify.solver]` — xem **[kiểm chứng → tinh chỉnh bộ giải](/vi/docs/verification/solver-tuning)** và **[kiểm chứng → định tuyến SMT](/vi/docs/verification/smt-routing)**.
 
 **Thứ tự ưu tiên** (cao nhất → thấp nhất):
 
-1. Cờ CLI (`verum verify --strategy thorough`).
+1. Cờ CLI (`verum verify --mode thorough` hoặc `-m thorough`).
 2. `[verify.profiles.<name>]` nếu `--verify-profile <name>` được thiết lập.
-3. `[verify.modules."<path>"]` cho các hàm trong cây con mô-đun đó.
-4. Thuộc tính `@verify(<strategy>)` trên mục khai báo.
-5. Mục cấp cao `[verify].default_strategy`.
-6. Mặc định tích hợp sẵn (`formal`).
+3. Thuộc tính `@verify(<strategy>)` trên mục khai báo.
+4. Mục cấp cao `[verify].default_strategy`.
+5. Mặc định tích hợp sẵn (`formal`).
+
+:::note{title="Ghi đè theo mô-đun trong manifest"}
+`[verify.modules."<path>"]` được trình phân tích manifest `verum.toml` chấp nhận như một mục dự trữ hướng tới tương lai, nhưng điều phối theo từng mô-đun hiện chưa được nối vào đường ống kiểm chứng. Hãy dùng thuộc tính `@verify(...)` ở cấp từng mục hoặc các hồ sơ có tên `[verify.profiles.<name>]` cùng `--verify-profile` để ghi đè thực tế.
+:::
 
 `@verify` không thể lặp lại (`W0403` nếu xếp chồng hai lần trên cùng một mục). Hãy nối chuỗi các chiến lược dự phòng trong một thuộc tính duy nhất (`@verify([proof, static, runtime])`):
 
@@ -117,13 +130,20 @@ fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
 }
 ```
 
-Cấu hình cấp pha `VerificationConfig.mode` (trong `[verify]`) đóng vai trò dự phòng cho các hàm không gắn chú thích:
+Cấu hình kiểm chứng dự phòng toàn dự án được thiết lập trong `verum.toml` thông qua `[verify].default_strategy` (cho đường ống kiểm chứng) và `[profile.<name>].verification` (cho cấu hình biên dịch):
 
-| `[verify].mode` | Ảnh hưởng lên `fn` không có `@verify` |
-|---|---|
-| `runtime` | bỏ qua hoàn toàn SMT (tương đương `@verify(runtime)`) |
-| `auto` | tiếp tục với SMT (tương đương mặc định `formal`) |
-| `proof` | định tuyến tới chứng minh chiến thuật / phát lại nhân |
+```toml
+[verify]
+default_strategy = "formal"       # bất kỳ chiến lược nào trong 13 chiến lược của văn phạm
+
+[profile.release]
+verification = "certified"        # bất kỳ chiến lược nào hoặc "none" (chữ thường, không gạch dưới)
+```
+
+| Thiết lập | Mặc định | Các giá trị được chấp nhận |
+|---|---|---|
+| `[verify].default_strategy` | `"formal"` | Bất kỳ chiến lược nào trong 13 chiến lược của văn phạm (`runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize`, `complexity_typed`, `coherent_static`, `coherent_runtime`, `coherent`). |
+| `[profile.<name>].verification` | `"runtime"` | `"none"` hoặc bất kỳ mức kiểm chứng nào được tuần tự hóa bằng chữ thường (`runtime`, `static`, `fast`, `formal`, `proof`, `thorough`, `reliable`, `certified`, `synthesize`, `complexitytyped`, `coherentstatic`, `coherentruntime`, `coherent`). |
 
 ### Tính tất định — `@deterministic_fp` {#determinism-deterministicfp}
 

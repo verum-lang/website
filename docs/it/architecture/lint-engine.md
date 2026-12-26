@@ -4,7 +4,7 @@ title: "Motore di lint"
 description: "Come verum lint combina un motore di scansione testuale tollerante agli errori di parsing e un motore di passaggi AST basato su verum_fast_parser con regole dichiarative personalizzate e caching basato su digest per singolo file."
 locale: "it"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "a18279a2a3e2b747"
+canonicalSha256: "21d6871e8d56f0dd"
 slug: "/it/docs/architecture/lint-engine"
 ---
 
@@ -211,28 +211,20 @@ per le directory separate delle cache di compilazione e di verifica.
 
 ## Contratto sulle prestazioni {#performance-contract}
 
-Il linter ha tre distinti modelli di costo, ciascuno fissato da test affinché
-una futura regressione interrompa la CI anziché sfuggire alla revisione:
+Il linter è progettato attorno a budget di latenza prevedibili sia per le
+esecuzioni interattive su singolo file sia per le scansioni parallele di
+repository:
 
-| Scenario | Obiettivo | Dove viene verificato |
-|----------|--------|---------------------|
-| Un file da ~1 KLOC, tutte le regole attive | < 5 ms | benchmark criterion `lint_single_file` |
-| Scansione a freddo su 100 file, 8 thread | < 500 ms | benchmark criterion `lint_repo_parallel` + test di integrazione che limita il tempo di esecuzione a 2 s |
-| Scansione a cache calda su 100 file, 8 thread | < 50 ms | benchmark criterion `lint_cache_hit` + test di integrazione che limita il tempo di esecuzione a 1 s |
-| Esecutore parallelo vs sequenziale su 200 file | entro ±50 % | `lint_perf_contract::parallel_speedup_is_at_least_1_5x` (soglia di regressione catastrofica) |
+| Scenario | Obiettivo | Profilo di costo |
+|----------|-----------|------------------|
+| Singolo file (~1.000 righe, tutte le regole abilitate) | `< 5 ms` | Una sola lettura del sorgente, un passaggio sulle righe e un attraversamento AST condiviso tra tutti i passaggi registrati |
+| Scansione a freddo di un repository da 100 file (8 thread) | `< 500 ms` | Lavoro per singolo file distribuito sui thread worker senza stato AST mutabile condiviso |
+| Scansione a cache calda di un repository da 100 file (8 thread) | `< 50 ms` | Servita da `target/lint-cache/` dopo i controlli dei digest di configurazione e sorgente |
+| Scalabilità parallela multi-file (200 file) | accelerazione `>= 1.5x` rispetto al sequenziale | Scalabilità lineare con il numero di file, a protezione contro scansioni quadratiche accidentali |
 
-Eseguire i benchmark con:
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-I test di integrazione vengono eseguiti come parte di `cargo test -p verum_cli` e
-hanno limiti di tempo intenzionalmente ~3× superiori agli obiettivi criterion affinché
-non risultino instabili su runner lenti pur intercettando il caso in cui
-qualcuno reintroduca un comportamento O(n²).
+La CI esegue continuamente test di regressione su questi budget tra carichi di
+lavoro su singolo file e multi-file in modo che regressioni `O(n²)` accidentali
+falliscano prima del rilascio.
 
 ## Vedi anche {#see-also}
 

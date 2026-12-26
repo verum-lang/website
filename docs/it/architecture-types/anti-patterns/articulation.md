@@ -5,7 +5,7 @@ description: "Anti-pattern di ontologia di confine, ciclo di vita e capability (
 slug: "/it/docs/architecture-types/anti-patterns/articulation"
 locale: "it"
 canonicalId: "architecture-types/anti-patterns/articulation"
-canonicalSha256: "82fb9658ea960b6e"
+canonicalSha256: "1ddb5d6f5c568d50"
 ---
 
 # Ontologia di confine / ciclo di vita / capability + igiene dell'articolazione CVE (AP-011..AP-026 + AP-033..AP-040) {#boundary-lifecycle-capability-ontology-cve-articulation-hygiene-ap-011-ap-026-ap-033-ap-040}
@@ -597,22 +597,42 @@ funzionali, progettazione istituzionale) richiede una dichiarazione
 esplicita affinché l'artefatto non erediti silenziosamente una semantica
 CHL che non soddisfa.
 
-**Remediazione.** Aggiungere `anchoring` ad
-`@arch_module(declarations: ...)`:
+**Remediazione.** Fornire `anchoring` all'interno di `ShapeDeclarations`
+ogniqualvolta un cog `Lifecycle.Theorem(...)` opera sotto una fondazione
+personalizzata non CHL. Poiché `verum_kernel::arch_parse::parse_foundation`
+accetta attualmente solo le sei varianti nude canoniche CHL (`ZfcTwoInacc`,
+`Hott`, `Cubical`, `Cic`, `Mltt`, `Eff`) in `@arch_module(foundation: ...)` e
+rifiuta `CustomFoundation(...)` con `ArchParseError.UnknownVariant`, una
+fondazione personalizzata viene costruita programmaticamente su `ModuleShape`
+(oppure citata tramite `@framework(<corpus>, "<citation>")` accanto alla
+dichiarazione dell'attributo):
 
 ```verum
-@arch_module(
-    lifecycle: Lifecycle.Theorem("v1.0"),
-    foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
-    declarations: ShapeDeclarations {
-        anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
-        // ... oppure ControlTheory, DistributedProtocols, FunctionalSystems,
-        //     InstitutionalDesign, CustomAnchoring("...")
-        ..shape_declarations_empty()
-    },
-)
-module my_app.automaton;
+mount core.architecture.types.{
+    FormalAnchoring, Foundation, Lifecycle, ModuleShape,
+    ShapeDeclarations, shape_declarations_empty,
+    shape_default_for_unannotated,
+};
+
+public fn automaton_shape() -> ModuleShape {
+    ModuleShape {
+        lifecycle:  Lifecycle.Theorem("v1.0"),
+        foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
+        declarations: Maybe.Some(ShapeDeclarations {
+            anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
+            // ... oppure ControlTheory, DistributedProtocols, FunctionalSystems,
+            //     InstitutionalDesign, CustomAnchoring("...")
+            ..shape_declarations_empty()
+        }),
+        ..shape_default_for_unannotated()
+    }
+}
 ```
+
+Quando si usa `@arch_module(...)` su un modulo il cui corpus esterno risiede
+al di fuori di CHL, associare `@framework(dfa_corpus, "...")` e dichiarare
+`declarations: ShapeDeclarations { anchoring: Maybe.Some(FormalAnchoring.AutomataTheory), ..shape_declarations_empty() }`
+direttamente sull'attributo.
 
 ---
 

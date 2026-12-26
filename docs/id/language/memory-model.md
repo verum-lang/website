@@ -4,7 +4,7 @@ title: Model Memori
 description: "Model memori Verum — penyalinan berdasarkan nilai secara bawaan, kepemilikan afin dan linier secara opt-in, referensi CBGR tiga tingkat, semantik penyalinan nilai, dan arsitektur alokator."
 locale: "id"
 canonicalId: "language/memory-model"
-canonicalSha256: "c548c9c0c8b4aebd"
+canonicalSha256: "964dda46a5e55d23"
 slug: "/id/docs/language/memory-model"
 ---
 
@@ -387,24 +387,25 @@ Heap (thread-local)  →  Segment (32 MiB)  →  Page (64 KiB / 512 KiB)
   (`free`), lokal-tertunda (`local_free`), dan lintas-utas (`xthread_free`,
   atomik).
 
-### 73 kelas ukuran (jarak 12,5 %) {#73-size-classes-12-5-spacing}
+### 73 kelas ukuran (4 sub-bin per oktaf) {#73-size-classes-12-5-spacing}
 
 | Rentang          | Kelas | Jarak |
 |------------------|-------|-------|
 | 8 – 64 B         | 8     | bin tepat 8-byte |
-| 80 – 1 024 B     | 16    | logaritmik, 12,5 % |
-| 1 280 B – 64 KiB | 32    | logaritmik |
-| 80 KiB – 4 MiB   | 16    | logaritmik |
-| > 5 MiB          | 1     | bin `huge` — segmen khusus |
+| 80 – 1 024 B     | 16    | logaritmik, 4 bin per oktaf |
+| 1 280 B – 64 KiB | 24    | logaritmik, 4 bin per oktaf |
+| 80 KiB – 4 MiB   | 24    | logaritmik, 4 bin per oktaf |
+| 5 MiB            | 1     | bin reguler teratas (`5 242 880` B) |
+| > 5 MiB          | —     | bin `huge` — segmen khusus |
 
 Kelas alokasi:
 
-| Kelas  | Ukuran    | Ukuran halaman |
-|--------|-----------|----------------|
-| small  | ≤ 8 KiB   | 64 KiB |
-| medium | ≤ 64 KiB  | 512 KiB |
-| large  | ≤ 16 MiB  | khusus |
-| huge   | > 16 MiB  | segmen khusus |
+| Kelas  | Ukuran   | Ukuran halaman |
+|--------|----------|----------------|
+| small  | ≤ 8 KiB  | 64 KiB |
+| medium | ≤ 64 KiB | 512 KiB |
+| large  | ≤ 5 MiB  | khusus |
+| huge   | > 5 MiB  | segmen khusus |
 
 ### Jalur cepat (~7 instruksi) {#fast-path-7-instructions}
 

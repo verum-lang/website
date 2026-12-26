@@ -4,7 +4,7 @@ title: "Kwantyfikatory"
 description: "forall i exists — wyrażenia kwantyfikowane uniwersalnie i egzystencjalnie."
 locale: "pl"
 canonicalId: "language/quantifiers"
-canonicalSha256: "283790564a006eb0"
+canonicalSha256: "7e7194128ff50d6a"
 slug: "/pl/docs/language/quantifiers"
 ---
 
@@ -149,7 +149,7 @@ Kontrole specyfikacji wspierane przez SMT:
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -199,7 +199,7 @@ Jeśli router SMT się podda, warto rozważyć przełączenie na `@verify(thorou
 
 Kilka praktycznych wskazówek:
 
-1. **Preferuj ograniczone dziedziny.** `forall i in 0..n. ...` jest niemal zawsze prostsze niż `forall i: Int. 0 <= i < n => ...`.
+1. **Preferuj ograniczone dziedziny.** `forall i in 0..n. ...` jest niemal zawsze prostsze niż `forall i: Int. (0 <= i && i < n) => ...`.
 2. **Rozdzielaj zagnieżdżone kwantyfikatory.** `forall i. exists j. P` jest trudniejsze niż `exists j. forall i. P`, gdy wybór nie zależy od `i`. Jeśli matematyka na to pozwala, zmień kolejność.
 3. **Używaj typów uściślających do eliminowania kwantyfikatorów.** Typ taki jak `List<Int> { forall x in self. x > 0 }` przenosi kwantyfikator na granicę typu, pozwalając pominąć warunek wstępny w każdym miejscu wywołania.
 4. **Unikaj `exists` w warunkach końcowych.** Klauzula `ensures` z `exists` oznacza **skolemizację** — solver musi wyprodukować świadka. Dostarcz go zawsze, gdy to możliwe.

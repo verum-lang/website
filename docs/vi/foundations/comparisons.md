@@ -4,7 +4,7 @@ title: So sánh với các ngôn ngữ khác
 description: Vị thế của Verum khi đặt cạnh Rust, OCaml, Swift, Idris, Dafny và F*.
 locale: "vi"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "8db70bf71c9a68d7"
+canonicalSha256: "7b94c885ccd33bf0"
 slug: "/vi/docs/foundations/comparisons"
 ---
 
@@ -24,13 +24,13 @@ trang này sẽ nói rõ điều đó.
 | Kiểm chứng hướng SMT                 | có (định tuyến)    | qua kani      | không             | không            | LH (ngoài)   | không        | có           | có          |
 | Sở hữu / mượn                        | ba tầng + CBGR     | borrow-ck     | ARC               | không            | không        | tuyến tính tùy chọn | GC    | F\*→C       |
 | Thời gian sống trong chữ ký          | không              | có            | không             | không            | không        | không        | không        | không       |
-| Tác dụng hiển thị trong chữ ký       | ngữ cảnh + throws  | không*        | throws            | effects (OCaml 5)| IO / kiểu effect | effects  | đặc tả       | effects     |
+| Tác dụng phụ / phụ thuộc trong chữ ký | ngữ cảnh (`using`) + `throws` + thuộc tính tính toán được suy luận (không có hiệu ứng đại số) | không* | throws | effects (OCaml 5)| IO / kiểu effect | effects | đặc tả | effects |
 | Bất đồng bộ hạng nhất                | có                 | có            | có                | có (OCaml 5)     | IO           | không        | không        | không       |
 | Đồng thời có cấu trúc (nursery)      | tích hợp sẵn       | crate tokio   | task groups       | lwt / eio        | stm          | không        | không        | không       |
 | Giảm trừ theo quyền năng             | tích hợp sẵn       | không         | không             | không            | không        | không        | không        | không       |
 | Tên thư viện chuẩn trung thực ngữ nghĩa | có              | `Vec` v.v.    | `Array` v.v.      | `list` / `array` | `[]`         | `List`       | `seq` v.v.   | `list`      |
-| Từ khóa dành riêng                   | 3                  | 52            | 70+               | 42               | ~50          | ~40          | ~50          | ~40         |
-| Chuỗi hằng gắn thẻ (`sql#`, `rx#`)   | 40+ tích hợp sẵn   | không         | không             | không            | TH           | không        | không        | không       |
+| Từ khóa dành riêng                   | 3 cốt lõi (54 không thể ràng buộc ở vị trí ràng buộc)‡ | 52 | 70+ | 42 | ~50 | ~40 | ~50 | ~40 |
+| Chuỗi hằng gắn thẻ (`sql#`, `rx#`)   | 40+ tích hợp sẵn§  | không         | không             | không            | TH           | không        | không        | không       |
 | Mặc định không chi phí cho an toàn   | tự động Tầng 1     | debug_assert  | loại bỏ ARC       | —                | —            | tuyến tính tùy chọn | —     | —           |
 | Mã nhị phân gốc qua LLVM             | có                 | có            | có                | có (flambda)     | GHC→LLVM     | backend LLVM | —            | trích xuất→C|
 | Chứng chỉ chứng minh                 | có (chiến lược cert)| không        | không             | không            | LH (ngoài)   | có           | không        | có          |
@@ -44,6 +44,14 @@ Phép tính `.vproof` tối giản hỗ trợ Π/Σ và phân mảnh kiểu đ�
 không kiểm tra các dẫn xuất cubical tùy ý. Quá trình tinh chế mã nguồn, xuất
 chứng minh và phạm vi thực thi phải được đánh giá riêng biệt. Xem
 [tài liệu tham chiếu ranh giới nhân tin cậy](../architecture/trusted-kernel.md).
+
+‡ Chỉ có 3 từ khóa (`let`, `fn`, `is`) là từ khóa dành riêng cốt lõi ở
+mọi nơi, nhưng bộ phân tích cú pháp từ chối 54 token từ khóa ở vị trí
+ràng buộc biến. Xem [Tham chiếu từ khóa](/vi/docs/reference/keywords).
+
+§ Trình biên dịch tách từ vựng 71 cách viết thẻ ánh xạ tới 48 kiểu đích,
+trong đó hiện có 16 kiểu có khai báo trong `core/`; xem cảnh báo ở mục
+[Verum so với Rust](#verum-vs-rust).
 
 ---
 
@@ -60,7 +68,7 @@ không phải một newtype kiểm tra lúc chạy. Tương đương gần nhấ
 [`kani`](https://model-checking.github.io/kani/) và
 [`creusot`](https://github.com/creusot-rs/creusot).
 
-**Kiểu phụ thuộc.** `type Vec is n: Int, data: [Int; n];` diễn đạt
+**Kiểu phụ thuộc.** `type SizedVec is n: Int, data: [Int; n];` diễn đạt
 «độ dài `n`, dữ liệu gồm đúng `n` giá trị `Int`» — trình biên dịch có thể chứng minh
 truy cập chỉ mục là an toàn. Rust có const generics với nhiều hạn chế đáng kể
 (không có kiểu trả về phụ thuộc, không tương tác với kiểu tinh chỉnh).
@@ -72,7 +80,7 @@ tới các bộ điều hợp bộ giải thông qua bộ định tuyến quyề
 kiểm chứng dựa trên SMT nằm ở các công cụ bên ngoài phải phân tích cú pháp lại mã nguồn.
 
 **Tham chiếu ba tầng.** Verum có `&T` (được quản lý, kiểm tra CBGR,
-**đo được 1,2–1,7 ns**), `&checked T` (trình biên dịch chứng minh, 0 ns), `&unsafe T`
+ngân sách thiết kế `< 15 ns`), `&checked T` (trình biên dịch chứng minh, 0 ns), `&unsafe T`
 (lập trình viên chứng minh, 0 ns). Rust có `&T` (kiểm tra mượn, 0 ns) và
 `unsafe` (lập trình viên chứng minh). Mô hình một tầng của Rust chặt chẽ hơn ở mức
 mã nguồn — CBGR chấp nhận nhiều mẫu mà trình kiểm tra mượn của Rust từ chối.
@@ -112,9 +120,8 @@ và **16 trong số các kiểu đó tồn tại trong `core/` — 32 kiểu th�
 `d#"2026-04-17"` được định kiểu là `DateTime`, mà `core/time/` không khai báo,
 nên không thể gọi bất kỳ thao tác nào trên nó; `sql#"..."` được định kiểu là
 `SqlQuery`, cũng vắng mặt tương tự. Ngay cả với 16 kiểu có tồn tại, chuỗi hằng
-vẫn lưu dưới dạng chuỗi thuần lúc chạy, nên lời gọi phương thức sẽ điều phối
-trên `Text` — với các hệ quả đã đo đạc tại
-[cookbook/regex](/vi/docs/cookbook/regex).
+vẫn lưu dưới dạng chuỗi thuần lúc chạy, nên lời gọi phương thức sẽ điều phối trên `Text` — với các hệ quả đã được
+ghi nhận tại [cookbook/regex](/vi/docs/cookbook/regex).
 
 Ba trong số năm dạng được nêu ở đoạn trên thuộc nhóm đó. Bạn có thể tự kiểm tra
 bất kỳ dạng nào theo cùng một cách — câu trả lời nằm trọn trong phép thử này:
@@ -158,7 +165,10 @@ mệnh đề `throws` trên hàm, khớp mẫu (pattern matching), giao thức (
 - **Kiểm chứng SMT.** Swift không có.
 - **Thư viện chuẩn trung thực ngữ nghĩa.** `Array`, `String`, `Dictionary`
   của Swift thiên về trung thực theo cách vận hành (operational-honest).
-- **3 từ khóa dành riêng.** Swift có hơn 70 từ khóa; Verum có 3.
+- **3 từ khóa dành riêng cốt lõi.** Swift có hơn 70 từ khóa; Verum dành riêng
+  3 từ khóa cốt lõi (`let`, `fn`, `is`), trong khi 54 token từ khóa không thể
+  dùng ở vị trí ràng buộc biến (xem
+  [Tham chiếu từ khóa](/vi/docs/reference/keywords)).
 
 ### Khi nào Swift là lựa chọn đúng {#when-swift-is-the-right-call}
 
@@ -178,7 +188,7 @@ suy diễn kiểu, biên dịch nhanh, khả năng biểu đạt ưu tiên hàm 
   tham chiếu ba tầng và không dùng GC.
 - **Kiểu tinh chỉnh.** OCaml không có.
 - **Kiểu phụ thuộc.** OCaml có GADT nhưng không có kiểu Σ/Π/đường dẫn.
-- **Tác dụng (Effects).** OCaml 5 có hiệu ứng đại số (algebraic effects) với
+- **Hiệu ứng đại số so với ngữ cảnh.** OCaml 5 có hiệu ứng đại số (algebraic effects) với
   bộ xử lý có thể tiếp tục (resumable handlers) và chuyển ngăn xếp dựa trên fiber.
   Verum có **ngữ cảnh dựa trên quyền năng** (`using [...]`) cùng `throws`
   tường minh — một giải pháp thay thế nhẹ hơn có chủ đích. Ngữ cảnh sử dụng
@@ -376,7 +386,9 @@ không cấp phát ngầm ẩn.
   tường minh. Verum có CBGR + ba tầng tham chiếu.
 - **Bất đồng bộ.** Zig đã gỡ bỏ async ở bản 0.11; bất đồng bộ của Verum đặt
   đồng thời có cấu trúc làm trọng tâm.
-- **Từ khóa dành riêng.** Verum có 3, Zig khoảng ~40.
+- **Từ khóa dành riêng.** Verum dành riêng 3 từ khóa cốt lõi (54 không thể
+  ràng buộc ở vị trí ràng buộc; xem
+  [Tham chiếu từ khóa](/vi/docs/reference/keywords)); Zig khoảng ~40.
 
 ### Khi nào Zig là lựa chọn đúng {#when-zig-is-the-right-call}
 
@@ -425,8 +437,8 @@ chưa được kiểm chứng thì đôi khi *có*. Hãy lựa chọn cho phù h
 
 ## Xem thêm {#see-also}
 
-- **[Nguyên lý thiết kế](/vi/docs/foundations/principles)** — các ràng buộc mà Verum
-  tự đặt ra cho chính mình.
+- **[Nguyên lý kỹ thuật](/vi/docs/foundations/principles)** — mười nguyên lý
+  kỹ thuật mà Verum thực thi.
 - **[Tính trung thực ngữ nghĩa](/vi/docs/foundations/semantic-honesty)** — triết lý
   đặt tên định hình nên thư viện chuẩn.
 - **[Kiểm chứng tiệm tiến](/vi/docs/foundations/gradual-verification)** — thang

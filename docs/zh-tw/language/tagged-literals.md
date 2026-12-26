@@ -1,16 +1,16 @@
 ---
 sidebar_position: 25
 title: 標籤字面值
-description: "編譯期驗證的字面值 — sql#、json#、rx#、url#、d# 等。"
+description: "領域型別化字面值 — sql#、json#、rx#、url#、d#、sh# 等。"
 locale: "zh-tw"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "5e6bc2e21c7a3f0a"
+canonicalSha256: "bde00343242e2272"
 slug: "/zh-tw/docs/language/tagged-literals"
 ---
 
 # 標籤字面值 {#tagged-literals}
 
-Verum 的標籤字面值（tagged literal）是位元組字串與強型別、編譯期驗證值之間的橋樑。語法允許任何識別碼作為標籤；編譯器開箱即識別約四十種標籤，並產生真實型別（`SqlQuery`、`Regex`、`Uri` 等）而非單純的 `Text`。
+Verum 的標籤字面值（tagged literal）會將領域標籤附加至字串內容，使編譯器賦予領域型別（`SqlQuery`、`Regex`、`Uri`、`Json`、`ShellCommand`、…），而非單純的 `Text`。語法允許任何識別碼作為標籤，編譯器開箱即識別約四十種內建標籤。
 
 其拼寫方式始終一致：
 
@@ -19,216 +19,205 @@ tag#"content"          // 單行 — 會處理跳脫序列
 tag#"""content"""      // 原始多行 — 不處理跳脫序列
 ```
 
-編譯器會在剖析期賦予每個標籤字面值專屬的**型別**——這一半機制運作正常，也正是捕捉在需要 `Int` 處誤用 `Uri` 的關鍵所在。
+:::warning{title="目前各管線間的驗證與降階範圍"}
+標籤字面值的處理方式在預設 CLI 管線與獨立巨集展開管線之間有所不同：
 
-:::warning{title="內容並未經過驗證"}
-明顯無效的內容仍會被**所有**標籤接受。完整驗證探針包含三個檔案，並隨附於此說明中供您重新執行驗證：
+- **預設 CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）**：
+  - **剖析期結構檢查（`verum_fast_parser`）** 僅針對 `json#`（有效的開頭 JSON 語彙記號與成對的 `{}` / `[]` / 引號）與 `sh#`（成對引號且在 `${...}` 之外無尾隨反斜線）執行。所有其他標籤（`url#`、`ip#`、`d#`、`ver#`、`rx#`、`sql#`、…）皆會在不檢查內容的情況下通過剖析。
+  - **型別檢查（`verum_types`）** 會為每個識別出的標籤指派其名義型別（`Uri`、`IpAddr`、`DateTime`、`Version`、`Regex`、`SqlQuery`、`ShellCommand`、…），因此型別不符會被拒絕：
 
-```verum
-// bad.vr — 以下每個字面值對其標籤而言皆無意義
-fn main() {
-    let a = url#"ht!tp:// not a url ??";
-    let b = ip#"999.999.999.999";
-    let c = d#"not-a-date";
-    let e = ver#"not-a-version";
-    let f = rx#"[unclosed";
-    let g = sql#"!!! not sql @@@";
-    print("done");
-}
-```
+    ```verum
+    fn main() {
+        let a = url#"https://example.com/path";
+        let n: Int = a;   // error<E400>: Type mismatch: expected 'Int', found 'Uri'
+    }
+    ```
 
-`verum check bad.vr` 會以 **0** 結束且不產生任何診斷訊息。將每個字面值替換為格式正確的內容同樣會以 0 結束，但這本身無法證明任何事——一個直接忽略檔案的檢查器也會兩次都回傳 0。因此探針包含第三個「必須失敗」的檔案：
+    除 `json#` 與 `sh#` 之外的標籤，即使內容格式錯誤也不會被 `verum check` 拒絕：
 
-```verum
-// mustfail.vr — 對照組
-fn main() {
-    let a = url#"https://example.com/path";
-    let n: Int = a;   // error<E400>: Type mismatch: expected 'Int', found 'Uri'
-    print("done");
-}
-```
+    ```verum
+    fn main() {
+        let a = url#"ht!tp:// not a url ??";
+        let b = ip#"999.999.999.999";
+        let c = d#"not-a-date";
+        let e = ver#"not-a-version";
+        let f = rx#"[unclosed";
+        let g = sql#"!!! not sql @@@";
+    }
+    ```
 
-```
-verum check mustfail.vr
-error<E400>: Type mismatch: expected 'Int', found 'Uri'
-# exit 101
-```
+  - **程式碼生成（`verum_vbc`）**：**`sh#"..."`** 會直接降階為 `core.shell.command.ShellCommand.new(...)`，在 Tier 0 與 Tier 1 AOT 中皆會透過 `core.shell.escape.Escaper.posix` 對 `${expr}` 自動套用 POSIX 跳脫，並支援明確的非跳脫內插 `$unsafe{expr}`。其他標籤字面值目前在執行期皆降階為普通字串常數。
+- **`MacroExpansionPhase` + `LiteralRegistry`（`verum_compiler::api::compile_with_config`）**：
+  內建標籤（`d#`、`dur#`、`rx#`、`interval#`、`mat#`、`url#`/`uri#`、`email#`、`uuid#`/`guid#`、`json#`、`xml#`、`yaml#`/`yml#`、`sql#` 加上方言標籤，以及 `sh#`）的完整編譯期內容剖析器位於 `LiteralRegistry`（`crates/verum_compiler/src/literal_registry.rs`），並在 `MacroExpansionPhase` 處理 `LiteralKind::Tagged` 節點時執行。關於 `LiteralRegistry` API 與階段架構，請參閱 **[字面值處理器](/zh-tw/docs/language/meta/literal-handlers)**。
 
-該對照組發揮兩項作用：它證實檢查器確實讀取了此檔案，且標籤確實賦予了字面值一個型別——是 `Uri`，而非 `Text`。型別已經指派，只是內容尚未接受檢查。因此，格式錯誤的字面值目前不會觸發編譯錯誤；請在取用該值的位置自行規劃錯誤處理。
+在 `sh#"..."` 之外的情境中，若執行期需要驗證與領域方法，請透過各標準程式庫型別自身的建構子（例如 `Regex.new`、`Url.parse` 或 `Uuid.parse`）來建構執行期領域物件。
 :::
 
 ## 為何需要標籤字面值？ {#why-tagged-literals}
 
-普通的 `Text` 無法告知編譯器其所攜帶位元組的結構形狀。標籤字面值則會附加一個**語法**與一個**結果型別**：
+普通的 `Text` 無法告知編譯器其所攜帶位元組的所屬領域。標籤字面值則會附加一個**領域標籤**、一個**名義結果型別**，以及（透過 `LiteralRegistry`）一個**編譯期剖析器**：
 
-| 撰寫內容                               | 取得型別           | 驗證機制                       |
-|----------------------------------------|--------------------|--------------------------------|
-| `json#"{\"k\": 1}"`                    | `Json`             | 寬鬆 JSON5 剖析器              |
-| `sql#"SELECT * FROM u WHERE id = 1"`   | `SqlQuery`         | SQL 語法                       |
-| `rx#"\\d{3}-\\d{4}"`                   | `Regex`            | 正規表示式編譯器               |
-| `url#"https://example.com/path"`       | `Uri`              | URL 剖析器（RFC 3986）         |
-| `d#"2026-04-17T12:00:00Z"`             | `DateTime`         | ISO-8601 剖析器                |
-| `ip#"2001:db8::1"`                     | `IpAddr`           | IPv4/IPv6 剖析器               |
-| `ver#"1.2.3-rc.4"`                     | `Version`          | 語意化版本剖析器               |
+| 撰寫內容                               | 名義型別（`verum_types`） | `LiteralRegistry` 剖析器                  |
+|----------------------------------------|--------------------------|-------------------------------------------|
+| `json#"{\"k\": 1}"`                    | `Json`                   | JSON 剖析器（+ 剖析期結構檢查）           |
+| `sql#"SELECT * FROM u WHERE id = 1"`   | `SqlQuery`               | SQL 方言剖析器                            |
+| `rx#"\\d{3}-\\d{4}"`                   | `Regex`                  | 正規表示式驗證器                          |
+| `url#"https://example.com/path"`       | `Uri`                    | URI 剖析器（RFC 3986）                    |
+| `d#"2026-04-17T12:00:00Z"`             | `DateTime`               | ISO-8601 剖析器                           |
+| `ip#"2001:db8::1"`                     | `IpAddr`                 | *（僅具型別；無內建剖析器）*              |
+| `ver#"1.2.3-rc.4"`                     | `Version`                | *（僅具型別；無內建剖析器）*              |
 
-其重要性質在於：格式錯誤的值**不可能存在**於 Verum 程式中。驗證器會在產生任何程式碼之前執行。
+指派各自獨立的名義型別能在型別檢查期間將領域字面值與未定型別的 `Text` 區隔開來，而 `LiteralRegistry` 則提供在 `MacroExpansionPhase` 中使用的編譯期剖析器。
 
 ## 完整標籤登錄表 {#the-full-tag-registry}
 
-語法依類別將標籤分組。以下列出的每個類別皆為編譯器所接受；自訂標籤則會退回交由使用者定義的巨集處理。
+剖析器會將每個 `tag#"..."` / `tag#"""..."""` 原始碼字面值（使用 `LiteralKind::Contract` 的 `contract#` 除外）降階為 `LiteralKind::Composite`，而 `verum_types` 會指派如下所示的名義型別（`crates/verum_types/src/infer/env.rs`）。未識別的標籤除非由自訂 `@tagged_literal` 宣告處理，否則皆退回為 `Text`。
 
 ### 資料交換 {#data-interchange}
 
-以下為各標籤的結果型別，透過將字面值傳遞給預期 `Int` 的位置並讀取編譯器所報告的型別驗證而得：
-
 ```verum
-json#"..."     → Json
-json5#"..."    → Text            // 非獨立型別 — 詳見下文
-yaml#"..."     → Yaml
+json#"..."     → Json            // 剖析期執行基本結構檢查
+json5#"..."    → Text            // 未於 Composite 定型中比對；退回為 Text
+yaml#"..."     → Yaml            // 別名：yml#
 toml#"..."     → TomlValue
 xml#"..."      → Xml
 html#"..."     → HtmlTemplate
 csv#"..."      → CsvData
 ```
 
-`json5#` 是個特例：它會產生普通的 `Text`，因此在拼寫上僅作為別名，不具備其他標籤所帶有的型別紀律。若需要檢查器的協助，請改寫 `json#`。
-
-`json#` 實作了**寬鬆（relaxed）**語法——接近 JSON5：
+`json#` 會在剖析期檢查基本的 JSON 結構（有效的開頭 JSON 語彙記號與成對的大括號、中括號及引號），並在 `LiteralRegistry` 中剖析完整的 JSON：
 
 ```verum
 let cfg = json#"""
     {
-        name: "verum",       // 未加引號的鍵名
-        features: [
+        "name": "verum",
+        "features": [
             "refinement",
-            "dependent",     // 允許結尾逗號
-        ],
-        /* 允許區塊註解 */
-        quoted_ok: 'single quotes too',
+            "dependent"
+        ]
     }
 """;
 ```
 
-上述寬鬆語法範例展示了該標籤的設計用途；請留意本頁頂端警告所述的現況：目前內容實際上並未針對該語法進行檢查，因此完全不是 JSON 的主體同樣也能通過編譯。
+`json5#` 受詞法分析器的標籤語法識別，但剖析器的 `Composite` 定型表並未為其指派獨立的名義型別，因此會退回為 `Text`。當需要名義型別檢查與剖析期結構檢查時，請優先使用 `json#`。
 
 ### 查詢語言 {#query-languages}
 
 ```verum
-sql#"..."      → SqlQuery        // 含常見擴充的 SQL-92
-gql#"..."      → GraphQLDoc      // 別名：graphql#
-cypher#"..."   → CypherQuery     // Neo4j Cypher
+sql#"..."      → SqlQuery
+gql#"..."      → GraphQLQuery    // 別名：graphql#
+cypher#"..."   → CypherQuery
 sparql#"..."   → SparqlQuery
 ```
 
-SQL 字面值會參與*結構化查詢型別檢查（structured query typing）*：編譯器會從查詢的繫結變數推論參數型別與結果列形狀。
-
-```verum
-let q = sql#"SELECT id, email FROM users WHERE age >= $1";
-// q : SqlQuery<Params=(Int,), Row={id: Int, email: Text}>
-```
+`verum_types` 目前會為 `sql#` 字面值指派非參數化的名義型別 `SqlQuery`。在 `LiteralRegistry` 中，SQL 剖析器（`sql#`、`sql.postgres#`、`pg#`、`psql#`、`sql.sqlite#`、`sqlite#`、`sql.mysql#`、`mysql#`）會驗證方言語法、計算 `${expr}` 參數槽位數，並計算 64 位元陳述式指紋。
 
 ### 模式比對 {#pattern-matching}
 
 ```verum
-rx#"..."       → Regex           // 別名：re#、regex#
-glob#"..."     → GlobPattern     // shell 風格萬用字元比對
+rx#"..."       → Regex           // 別名：re#、regex#、regexp#
+glob#"..."     → GlobPattern
 xpath#"..."    → XPathExpr
-jpath#"..."    → JsonPathExpr    // JSONPath
+jpath#"..."    → JsonPath        // 別名：jsonpath#
 ```
 
-正規表示式字面值會在編譯期進行驗證，但**不會**被編譯為正規表示式物件——請參閱 [cookbook/regex](/zh-tw/docs/cookbook/regex) 上的危險提示方塊，其中實測了 `rx#"..."` 目前的實際行為。其公開 API 為 [`text/regex`](/zh-tw/docs/stdlib/text)。
+`LiteralRegistry` 包含針對 `rx#` 與 `regex#` 的編譯期正規表示式驗證器（於 `MacroExpansionPhase` 中執行）。在預設 CLI 管線中，`rx#"..."` 會指派 `Regex` 型別，而不會將模式驗證或編譯為執行期 `Regex` 值——欲透過 `Regex.new(...)` 建構可執行的模式，請參閱 [實用指南 → 正規表示式](/zh-tw/docs/cookbook/regex) 與 [`text/regex`](/zh-tw/docs/stdlib/text)。
 
-:::danger{title="本頁所述十八種形式中有十種指涉不存在的型別"}
+:::danger{title="名義標籤型別 vs core/ 中的具體宣告"}
 
-針對 `core/` 中宣告的所有型別進行普查（已剝除註解，避免註解內的名稱被誤認為宣告）：
+由 `verum_types` 指派的多個標籤型別為符號名義名稱，在 `core/` 中並無對應的具體 `type` 宣告：
 
-```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'   # 無任何結果
-```
+- **已宣告於 `core/`**：`Regex`、`GlobPattern`、`JsonPath`、`JsonValue`、`TomlValue`、`PathBuf`、`Url`、`IpAddr`、`Uuid`、`Time`、`Duration`、`Interval`、`Matrix`、`Vector`、`Tensor`、`SemVer` 與 `ShellCommand`（請注意，`core.net.http.Version` 是 HTTP 協定版本列舉，而非語意化版本型別）。
+- **僅名義存在（無具體 `core/` 型別宣告）**：`CsvData`、`CypherQuery`、`DateTime`、`Email`、`GraphQLQuery`、`HtmlTemplate`、`MimeType`、`SparqlQuery`、`SqlQuery`、`Uri`、`Urn`、`XPathExpr`、`Xml`、`Yaml`、`CssStyles`、`CidrRange`、`MacAddr`、`Hostname`、`Base64`、`HexBytes`、`PercentEncoded`、`LuaScript`、`Assembly`、`GeoCoord`、`ChemicalFormula` 與 `MusicNotation`。
 
-不存在的型別：`csv` → `CsvData`、`cypher` → `CypherQuery`、**`d`/`date` → `DateTime`**、`email` → `Email`、`gql` → `GraphQLQuery`、`mime` → `MimeType`、`sparql` → `SparqlQuery`、`sql` → `SqlQuery`、`urn` → `Urn`、`xpath` → `XPathExpr`。
+此外，型別檢查器中維護了兩份獨立的標籤表：被剖析為 `LiteralKind::Composite` 的原始碼字面值（`crates/verum_types/src/infer/env.rs`）使用 `Uri`、`Json`、`Yaml`、`Xml`、`HtmlTemplate`、`CssStyles`、`Hostname`、`ChemicalFormula`、`MusicNotation` 與 `GeoCoord`；而針對 `LiteralKind::Tagged` 的 `infer_tagged_literal_type`（`crates/verum_types/src/infer/modules.rs`）則將這些標籤對應至 `Url`、`JsonValue`、`YamlValue`、`XmlDocument`、`HtmlDocument`、`CssStylesheet`、`Host`、`Chemical`、`Musical` 與 `GeoPoint`（同時亦將 `json5#` 對應至 `JsonValue`、將 `ratio#` 對應至 `Ratio`）。由於原始碼中的 `url#"..."` 採用 `Composite` 路徑，其型別推斷結果為 `Uri` 而非 `core.net.url.Url`。
 
-實際存在且可作為型別使用的項目：`Regex`、`GlobPattern`、`JsonPath`、`JsonValue`、`PathBuf`、`Url`、`Uuid`、`Duration` 與 `ShellCommand`。不同於其他標籤——它們目前在執行期儲存為普通字串，因此方法呼叫會分派至 `Text`——**`sh#"..."` 會直接降階為 `core.shell.command.ShellCommand`**（`ShellCommand.new(...)`），在 Tier 0 與 Tier 1 AOT 中皆會透過 `Escaper.posix` 對 `${expr}` 自動套用 POSIX 跳脫，並支援明確的非跳脫內插 `$unsafe{expr}`（參閱[指令碼模式 → `sh#` 字面值](/zh-tw/docs/getting-started/script-mode#top-level-statements)）。至於其他標籤，正規表示式頁面記錄了目前的普通字串行為。
-
-編譯器的兩半部分對於 `url#` 也存在歧見：一份對照表稱之為 `Url`，另一份稱之為 `Uri`，而 `Uri` 在任何地方皆未宣告——檢查器將針對一個不存在的型別回報「型別 `Uri` 缺少方法」。
-
-除了 `sh#"..."` 之外，請將下方的標籤登錄表視為預期表層設計，並在實際執行程式碼時透過各型別自身的建構子建立具型別的值。
+不同於其他標籤——目前在執行期皆降階為普通字串常數——**`sh#"..."` 會直接降階為 `core.shell.command.ShellCommand`**（`ShellCommand.new(...)`），在 Tier 0 與 Tier 1 AOT 中皆會透過 `Escaper.posix` 對 `${expr}` 自動套用 POSIX 跳脫，並支援明確的非跳脫內插 `$unsafe{expr}`（參閱[指令碼模式 → `sh#` 字面值](/zh-tw/docs/getting-started/script-mode#top-level-statements)）。至於可執行程式碼中的其他領域，請透過各標準程式庫型別自身的建構子（`Regex.new`、`Url.parse`、`Uuid.parse` 等）來建構值。
 :::
 
 ### 識別碼 {#identifiers}
 
 ```verum
-url#"..."      → Url             // RFC 3986
-uri#"..."      → Uri             // 通用 URI（URL 的超集）
-email#"..."    → EmailAddress    // RFC 5321 local+domain
-path#"..."     → Path            // 檔案系統路徑，具備平台感知能力
+url#"..."      → Uri             // RFC 3986（在 infer_tagged_literal_type 中為 `Url`）
+uri#"..."      → Uri             // 通用 URI（在 infer_tagged_literal_type 中為 `Url`）
+email#"..."    → Email           // 別名：mail#
+path#"..."     → PathBuf         // 檔案系統路徑
 mime#"..."     → MimeType        // RFC 6838
-uuid#"..."     → Uuid            // RFC 4122 (v1–v8)
+uuid#"..."     → Uuid            // 別名：guid#
 urn#"..."      → Urn
 ```
 
 ### 時間 {#temporal}
 
 ```verum
-d#"2026-04-17"                → Date
+d#"2026-04-17"                → DateTime   // 別名：date#、datetime#、dt#
 d#"2026-04-17T12:00:00Z"      → DateTime
-d#"12:00:00"                  → Time
-dur#"2h30m"                   → Duration
-tz#"Europe/Warsaw"            → TimeZone
+time#"12:00:00"                → Time
+dur#"2h30m"                   → Duration   // 別名：duration#
+tz#"Europe/Warsaw"            → Timezone   // 別名：timezone#
 ```
 
-別名：`date#`、`time#`、`datetime#`。編譯器會檢視內容來消歧義 `d#"..."`——無需明確指定種類。
+所有 `d#`、`date#`、`datetime#` 與 `dt#` 字面值皆會指派名義型別 `DateTime`；請使用 `time#` 表示 `Time`、`dur#`/`duration#` 表示 `Duration`，以及 `tz#`/`timezone#` 表示 `Timezone`。
 
 ### 網路 {#networking}
 
 ```verum
-ip#"192.168.1.1"              → IpAddress    // v4 或 v6
-ip#"2001:db8::1"              → IpAddress
-cidr#"10.0.0.0/8"             → CidrBlock
-mac#"aa:bb:cc:dd:ee:ff"       → MacAddress
-host#"api.example.com"        → HostName
+ip#"192.168.1.1"              → IpAddr     // v4 或 v6
+ip#"2001:db8::1"              → IpAddr
+cidr#"10.0.0.0/8"             → CidrRange
+mac#"aa:bb:cc:dd:ee:ff"       → MacAddr
+host#"api.example.com"        → Hostname   // 在 infer_tagged_literal_type 中為 `Host`
 ```
 
 ### 版本控制與編碼 {#versioning-encoding}
 
 ```verum
-ver#"1.2.3"                   → SemVer        // 別名：semver#
-b64#"SGVsbG8="                → Bytes         // 經 Base64 驗證
-hex#"deadbeef"                → Bytes
-pct#"Hello%20World"           → Text          // 百分比編碼 → Text
+ver#"1.2.3"                   → Version    // 別名：semver#、version#
+b64#"SGVsbG8="                → Base64     // 別名：base64#
+hex#"deadbeef"                → HexBytes
+pct#"Hello%20World"           → PercentEncoded // 別名：percent#
 ```
 
 ### 結構化資料 {#structured}
 
 ```verum
-mat#"1 2; 3 4"                → Matrix        // 列優先矩陣
-vec#"1, 2, 3"                 → Vector
+mat#"1 2; 3 4"                → Matrix     // 別名：matrix#
+vec#"1, 2, 3"                 → Vector     // 別名：vector#
 interval#"[0, 1)"             → Interval
-ratio#"3/4"                   → Ratio
-tensor#"..."                  → Tensor
+ratio#"3/4"                   → Text       // 在 infer_tagged_literal_type 中為 `Ratio`
+tensor#"[[1, 2], [3, 4]]"     → Tensor<Int, [2, 2]>
 ```
 
 ### 程式碼 / 指令碼 {#code-script}
 
 ```verum
-sh#"..."                      → ShellCommand  // POSIX 跳脫的 `${expr}` + `$unsafe{expr}` 內插
-css#"..."                     → CssDoc
+sh#"..."                      → ShellCommand  // 別名：shell#、bash#；POSIX 跳脫的 `${expr}` + `$unsafe{expr}`
+css#"..."                     → CssStyles     // 別名：style#（在 infer_tagged_literal_type 中為 `CssStylesheet`）
 lua#"..."                     → LuaScript
-asm#"..."                     → AsmBlock
-contract#"..."                → Contract      // 形式規格
+asm#"..."                     → Assembly
+contract#"..."                → Text          // 形式規格字面值（`LiteralKind::Contract`）
 ```
 
 ### 科學領域 {#scientific}
 
 ```verum
-chem#"H2O"                    → ChemFormula
-music#"C major"               → MusicExpr
-geo#"POINT(-74.006 40.7128)"  → GeoShape      // WKT
+chem#"H2O"                    → ChemicalFormula  // 別名：chemical#、formula#
+music#"C major"               → MusicNotation    // 別名：note#、melody#
+geo#"40.7128,-74.0060"        → GeoCoord         // 在 infer_tagged_literal_type 中為 `GeoPoint`
 ```
 
 ## 內插：標籤字面值中的 `${expr}` {#interpolation-expr-inside-tagged-literals}
 
-標籤字面值支援具備**捕獲安全（capture-safe）**替換機制的運算式內插。跳脫前綴一律為 `${expr}`——單獨的 `$` 則視為字面字元。
+標籤字面值支援以 `${expr}` 進行運算式內插——單獨的 `$` 視為字面字元。
+
+在 `sh#"..."` 中，VBC 程式碼生成器會在 Tier 0 與 Tier 1 AOT 中直接降階 `${expr}` 拼接，透過 `core.shell.escape.Escaper.posix` 跳脫每個內插值（而 `$unsafe{expr}` 則明確拼接未跳脫的文字）：
+
+```verum
+let dir = "/tmp/my reports";
+let cmd = sh#"ls -la ${dir}";
+```
+
+在 `sql#` 與 `json#` 中，`${expr}` 會為領域剖析器標記參數或值的拼接位置：
 
 ```verum
 let table = "users";
@@ -240,10 +229,6 @@ let q = sql#"""
     WHERE id = ${id}
 """;
 ```
-
-產生的 SQL 會經過**參數化**——不會進行字串串接。SQL 驗證器會將 `${table}` 解讀為識別碼位置；`${id}` 則會被推論為參數。這正是標籤字面值消除注入攻擊的方式：由驗證器而非程式設計師決定哪些位置允許內插。
-
-對於 JSON：
 
 ```verum
 let user = User { id: 42, email: "a@b" };
@@ -257,35 +242,37 @@ let payload = json#"""
 """;
 ```
 
-JSON 驗證器要求 `${...}` 內插必須位於預期 JSON 值的位置；將原始位元組內插到鍵（key）的位置屬於錯誤：
-
-```verum
-// 錯誤：${user.field_name} 位於 JSON 鍵的位置
-let bad = json#"{\"${user.field_name}\": 1}";
-```
+請注意，`sql#` 參數槽位擷取執行於 `LiteralRegistry`（`MacroExpansionPhase`），而在預設 CLI 管線中，目前僅有 `sh#` 執行完整的 `${expr}` 執行期降階。
 
 ## 單引號與三重引號 {#single-vs-triple-quotes}
 
-| 形式                 | 處理跳脫？ | 多行？ | `"""` 重複規則          |
-|----------------------|------------|--------|-------------------------|
-| `tag#"..."`          | 是         | 否     | 不適用                  |
-| `tag#"""..."""`      | 否         | 是     | `""""..."""" `          |
+| 形式                 | 處理跳脫？ | 多行？ | 結尾引號規則 |
+|----------------------|------------|--------|--------------|
+| `tag#"..."`          | 是         | 否     | `"` 結束字面值；內部引號請以 `\"` 跳脫 |
+| `tag#"""..."""`      | 否         | 是     | 內嵌的 `"` 與 `""` 視為字面字元；連續 `N >= 3` 個 `"` 會以結尾保留 `N - 3` 個字面引號的方式結束字面值 |
 
-三重引號的內容是**原始（raw）**的——不處理 `\n`，也不處理 `\t`。唯一的跳脫規則是四重引號規則：內容中的 `"""` 必須寫成 `""""`。
+三重引號的內容是**原始（raw）**的——不處理 `\n`，也不處理 `\t`。主體內單獨的 `"` 與成對的 `""` 無需跳脫；連續三個或更多個 `"` 會結束該字面值，並在內容尾端保留 `N - 3` 個引號：
 
 ```verum
-let literal = rx#""""bar"""";   // 比對字串 bar""" 的正規表示式
+let quoted = rx#""""bar"""";    // 模式為 "bar"（4 個結尾引號 -> 1 個字面 " + """）
 ```
 
 單引號與三重引號形式皆支援內插（`${expr}`）。
 
 ## 自訂標籤 {#custom-tags}
 
-標籤登錄表對編譯器的內建驗證器而言是封閉的，但對使用者程式碼則是開放的。名稱與未知標籤相符的使用者定義巨集（`meta fn foo`）會在剖析期攔截該字面值：
+使用者自訂的標籤字面值處理器是透過將 `@tagged_literal("tag")` 附加至單一參數且帶有明確回傳型別的 `meta fn` 來宣告：
 
 ```verum
-meta fn kdl(input: tt) -> meta TokenStream {
-    // 在編譯期剖析 KDL，發出一個 KdlDoc
+mount core.meta.contexts.CompileDiag;
+mount core.meta.span.MetaSpan;
+mount core.meta.token.TokenStream;
+
+@tagged_literal("kdl")
+public meta fn kdl(raw: Text) -> TokenStream
+    using [CompileDiag]
+{
+    // 在編譯期剖析 KDL 並發出建構 KdlDoc 的語彙記號
 }
 
 let doc = kdl#"""
@@ -295,47 +282,43 @@ let doc = kdl#"""
 """;
 ```
 
-自訂標籤的規則：
+Pass 1（`MetaRegistryPhase`）期間強制執行的規則：
 
-1. 巨集**必須**宣告為 `meta fn` 並回傳 `TokenStream`。
-2. 巨集名稱即為標籤名稱。
-3. 主體會以 `tt`（token tree——包裝後的原始 UTF-8 位元組）接收字面值內容。
-4. 驗證錯誤透過 `@error(...)` 回報；編譯將會中止並顯示該巨集的診斷訊息。
+1. 處理器**必須**在 `meta fn` 上攜帶 `@tagged_literal("tag")`。
+2. 處理器**必須**恰接收一個參數（字面值內容）並宣告明確的回傳型別。
+3. 驗證錯誤透過 `CompileDiag.emit_error(...)`（或在運算式位置透過 `@error(...)`）回報。
+
+關於完整的登錄與分派狀態（`ParsedLiteral::Custom` vs 內建 `LiteralRegistry` 剖析器），請參閱 **[字面值處理器](/zh-tw/docs/language/meta/literal-handlers)**。
 
 ## 型別系統中的標籤字面值 {#tagged-literals-in-the-type-system}
 
-標籤字面值的結果型別會與完整的型別系統互動：
+標籤字面值的名義型別可與精化條件及 `const` 宣告組合使用：
 
 ```verum
-// 精化標籤字面值：
+// 精化值：
 let even: Int { self % 2 == 0 } = 42;
 
-// 具精化長度的正規表示式（編譯期）：
-let short_id: Regex { self.as_str().len() <= 16 } = rx#"[A-Z]{4}";
-
-// 作為 const 上下文的標籤字面值：
-const ROUTE: Url = url#"https://verum-lang.org/docs";
+// 帶有其名義型別的標籤字面值：
+const ROUTE: Uri = url#"https://verum-lang.org/docs";
 ```
-
-結果型別上的精化條件會在驗證之後進行檢查。
 
 ## 與 `@verify` 的互動 {#interaction-with-verify}
 
-標籤字面值對於經過 SMT 驗證的程式碼特別有價值：
+在驗證針對正規表示式進行比對的程式碼時，請使用 `Regex.new(...)` 建構已編譯的 `Regex` 並呼叫 `.is_match(text)`（`Text.matches` 為子字串疊代器，而非正規表示式述詞）：
 
 ```verum
+mount core.text.regex.Regex;
+
 @verify(formal)
-fn route(req: Request) -> Response
+fn route(req: Request, users_re: &Regex) -> Response
     where ensures result.status != 400
 {
     match req.path {
-        p if p.matches(rx#"/api/v1/users/\d+") => user_handler(req),
+        p if users_re.is_match(p) => user_handler(req),
         _ => Response.not_found(),
     }
 }
 ```
-
-正規表示式在驗證期只會編譯一次。SMT 引擎是針對模式集合進行推理，而非針對任意字串。
 
 ## 語法定義 {#grammar}
 
@@ -355,7 +338,8 @@ tagged_interpolation  = '${' , expression , '}' ;
 
 ## 延伸閱讀 {#see-also}
 
-- **[語法](/zh-tw/docs/language/syntax#tagged-literals)** — 詞法登錄表。
-- **[元程式設計](/zh-tw/docs/language/meta/overview)** — 定義自訂標籤。
+- **[語法](/zh-tw/docs/language/syntax#tagged-literals)** — 詞法介面。
+- **[字面值處理器](/zh-tw/docs/language/meta/literal-handlers)** — `LiteralRegistry`、`@tagged_literal` 與 `@interpolation_handler`。
+- **[元程式設計](/zh-tw/docs/language/meta/overview)** — 編譯期程式設計與多趟登錄機制。
 - **[`text/regex`](/zh-tw/docs/stdlib/text)** — `Regex` API。
-- **[安全性](/zh-tw/docs/guides/security)** — 將標籤字面值作為防範注入攻擊的防線。
+- **[安全性](/zh-tw/docs/guides/security)** — 安全內插與注入防禦。

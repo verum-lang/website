@@ -4,7 +4,7 @@ title: "차분 Lean 체커"
 description: "Verum의 신뢰 기반 커널과 독립 Lean 실행 파일(verum_replay_checker) 간의 인증서별 일치 게이트입니다. 24개 인증서 정규 배터리를 두 체커 모두에서 실행하며, 인증서별 판정이 일치해야 합니다. 3중 증명기 리플레이가 건전성 내보내기의 메타이론 형태를 검사하는 반면, 이 게이트는 재구현체와 동일한 수락/거부 판정을 내리는지 운영 커널을 검사합니다."
 locale: "ko"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "f2adbc41d72fc6b8"
+canonicalSha256: "759fc92cde047fa1"
 slug: "/ko/docs/architecture/differential-lean-checker"
 ---
 
@@ -27,7 +27,7 @@ slug: "/ko/docs/architecture/differential-lean-checker"
 | 커널 | 구현 |
 |--------|----------------|
 | **신뢰 기반(Trusted-base)** | de Bruijn `Term` 계산법 위의 커널 양방향 타입 체커입니다. 판정의 권위 있는 기준(authority)입니다. |
-| **Lean 참조(Lean reference)** | 구조적으로 동일한 `Term` ADT 위에 Lean 4로 작성된 독립 재구현체(`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`)입니다. 4가지 DEFECT 수정 사항(η-완전성, 유니버스 오버플로 가드, whnf fuel 상한, 주장된 타입이 타입인지 검증)을 모두 동일하게 반영합니다. |
+| **Lean 참조(Lean reference)** | 구조적으로 동일한 `Term` ADT 위에 Lean 4로 작성된 독립 재구현체(`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`)입니다. 네 가지 강화된 커널 불변량(η-완전성, 유니버스 오버플로 가드, WHNF fuel 상한, 주장된 타입 검증)을 동일하게 반영합니다. |
 
 두 구현체는 동일한 타이핑 규칙 명세(`crates/verum_kernel/src/proof_tree.rs` 및 `crates/verum_proof/src/proof_checker.rs`)를 기준으로 별도로 작성되었으며, 한쪽에 버그가 있을 때만 서로 다른 판정을 내리도록 설계되었습니다.
 

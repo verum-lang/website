@@ -4,7 +4,7 @@ title: Copattern e coinduzione
 description: "Strutture dati infinite tramite osservazioni — `cofix`, corpi copattern e produttività."
 locale: "it"
 canonicalId: "language/copatterns"
-canonicalSha256: "a1a42f906734e5e2"
+canonicalSha256: "d0a0de884fc0b22e"
 slug: "/it/docs/language/copatterns"
 ---
 
@@ -64,6 +64,9 @@ fn_keyword      = 'fn' , [ '*' ] ;
 function_modifiers = [ 'pure' ] , [ meta_modifier ] , [ 'async' ]
                    , [ 'cofix' ] , [ 'unsafe' ] | epsilon ;
 
+coinductive_def = ( 'coinductive' | 'codata' ) ,
+                  ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
+
 copattern_body  = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , '}' ;
 copattern_arm   = '.' , identifier , '=>' , expression ;
 ```
@@ -107,9 +110,10 @@ sia per le definizioni produttive che per quelle non produttive prima che il con
 venga eseguito.
 :::
 
-## Protocolli coinduttivi {#coinductive-protocols}
+## Protocolli e tipi coinduttivi {#coinductive-protocols}
 
-Il protocollo a cui risponde una funzione `cofix` è un protocollo ordinario:
+Il protocollo a cui risponde una funzione `cofix` può essere dichiarato come un
+protocollo ordinario:
 
 ```verum
 type Stream<T> is protocol {
@@ -124,8 +128,26 @@ type Conway is protocol {
 };
 ```
 
-Qualsiasi protocollo i cui metodi restituiscano lo stesso protocollo (o un altro
-tipo coinduttivo) è ammissibile come destinazione di `cofix`.
+La grammatica fornisce inoltre definizioni dedicate per tipi `coinductive` e
+`codata` (`coinductive_def`) per dichiarare tipi direttamente mediante le loro
+osservazioni (come distruttori di metodo oppure come campi di record):
+
+```verum
+type Stream<A> is coinductive {
+    fn head(&self) -> A;
+    fn tail(&self) -> Stream<A>;
+};
+
+// Grafia in forma di record (`codata` è un identificatore contestuale):
+type StreamRecord<A> is codata {
+    head: A,
+    tail: StreamRecord<A>,
+};
+```
+
+Qualsiasi protocollo o tipo coinduttivo le cui osservazioni restituiscano lo
+stesso tipo (o un altro tipo coinduttivo) è ammissibile come destinazione di
+`cofix`.
 
 ## Esempio svolto: i numeri di Hamming {#worked-example-hamming-numbers}
 
@@ -176,8 +198,13 @@ cofix fn zip<A, B>(a: Stream<A>, b: Stream<B>) -> Stream<(A, B)> {
 }
 
 fn take<T>(s: Stream<T>, n: Int) -> List<T> {
-    if n == 0 { List.new() }
-    else      { List.prepend(s.head(), take(s.tail(), n - 1)) }
+    if n <= 0 {
+        List.new()
+    } else {
+        let mut rest = take(s.tail(), n - 1);
+        rest.insert(0, s.head());
+        rest
+    }
 }
 ```
 
@@ -205,7 +232,7 @@ uno `Stream` le cui osservazioni eseguono I/O:
 
 ```verum
 async cofix fn readings() -> AsyncStream<Reading>
-    using [SensorBus]
+    using [bus: SensorBus]
 {
     .head => bus.read().await,
     .tail => readings(),

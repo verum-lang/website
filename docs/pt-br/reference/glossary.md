@@ -4,7 +4,7 @@ title: Glossário
 description: "Documentação do Verum: Glossário."
 locale: "pt-br"
 canonicalId: "reference/glossary"
-canonicalSha256: "e81d6de13174f841"
+canonicalSha256: "1e9cf5bf9c7f6469"
 slug: "/pt-br/docs/reference/glossary"
 ---
 
@@ -31,26 +31,33 @@ com o prefixo `@`, como `@derive(Clone)` ou `@verify(formal)`.
 
 ## C {#c}
 
-**Capacidade (Capability)** — (1) No sistema de contextos, um efeito
-tipado como `Database` ou `Logger`. (2) No CBGR, um de oito bits que
-indicam as operações permitidas de uma referência (`READ`, `WRITE`,
-`EXECUTE`, `DELEGATE`, `REVOKE`, `BORROWED`, `MUTABLE`, `NO_ESCAPE`),
-sujeito a atenuação monotônica.
+**Capacidade (Capability)** — (1) No sistema de contextos, uma dependência
+ou permissão declarada em tempo de execução (como `Database` ou
+`Database with [Read]`) fornecida via `provide` e solicitada via
+`using [...]`. (2) No CBGR, um de oito bits que indicam as operações
+permitidas de uma referência (`READ`, `WRITE`, `EXECUTE`, `DELEGATE`,
+`REVOKE`, `BORROWED`, `MUTABLE`, `NO_ESCAPE`), sujeito a atenuação monotônica.
 
 **CBGR** — Referências geracionais baseadas em capacidades
 (Capability-Based Generational References). O mecanismo padrão de
-segurança de memória do Verum: verificação em tempo de execução de
-1,2–1,7 ns por desreferência (meta de projeto ≤ 15 ns).
+segurança de memória do Verum, visando uma sobrecarga de verificação em
+tempo de execução de `< 15 ns` por desreferência.
 
 **Cog** — Um pacote Verum. Arquivo distribuível contendo VBC,
 metadados e certificados de prova opcionais.
 
-**Contexto (Context)** — Uma capacidade tipada solicitada via
-`using [...]` e fornecida via `provide`. Substitui variáveis globais e
-locais de thread (thread-locals).
+**Propriedade computacional (Computational property)** — Uma classificação de
+efeitos colaterais em tempo de compilação inferida pelo verificador de tipos
+(`Pure`, `IO`, `Async`, `Fallible`, `Mutates`, `Divergent`) com sobrecarga
+zero em tempo de execução. Distinta de contextos em tempo de execução
+(`using [...]`); o Verum não possui efeitos algébricos.
 
-**Contrato (Contract)** — Uma especificação de função: `where requires`,
-`where ensures`, `invariant` de laço e `decreases`.
+**Contexto (Context)** — Uma interface declarada de dependência em tempo de
+execução solicitada via `using [...]` e fornecida via `provide`. Substitui
+variáveis globais e locais de thread (thread-locals).
+
+**Contrato (Contract)** — Uma especificação de função ou laço: `requires`,
+`ensures` (ou `where ensures`), `invariant` de laço e `decreases`.
 
 **Cúbica (Cubical)** — Teoria de tipos cúbica. A base do Verum para
 tipos de caminho e tipos indutivos superiores com univalência
@@ -82,10 +89,10 @@ direta de VBC, inicialização instantânea) ou AOT (VBC rebaixado via
 LLVM para CPU, ou MLIR para código `@device(gpu)`). O Verum não possui
 um nível JIT. Veja **[Níveis de execução](/pt-br/docs/architecture/runtime-tiers)**.
 
-**Nível de execução (Execution tier)** — O nível de segurança CBGR
-associado a cada referência: `Tier0_Full` (meta de projeto ≤ 15 ns;
-1,2–1,7 ns), `Tier1_Epoch` (1,2–1,7 ns), `Tier2_Gen` (< Tier1_Epoch),
-`Tier3_Unchecked` (0 ns). Independente do modo de execução.
+**Nível de execução (Execution tier)** — Um dos dois níveis de compilação e
+execução do Verum: **Nível 0** (interpretador direto de bytecode VBC) e
+**Nível 1** (compilação nativa AOT via LLVM). Independente do nível de
+referência. Veja **[Níveis de execução](/pt-br/docs/architecture/runtime-tiers)**.
 
 ## F {#f}
 
@@ -135,17 +142,8 @@ exatamente uma vez. Mais restritivo que um tipo afim.
 
 ## M {#m}
 
-**Interoperabilidade de teorias (Theory interop)** —
-`core.theory_interop`, o módulo da biblioteca padrão voltado à pesquisa
-que organiza teorias representadas formalmente como objetos em um
-∞-topos, traduz entre elas via extensões de Kan e audita a coerência
-por meio de condições de descida.
-
 **Meta-função (Meta function)** — `meta fn` — uma função executada em
 tempo de compilação.
-
-**MIR** — Representação intermediária de nível médio (Mid-level IR)
-usada durante as fases de otimização, entre a AST e o VBC.
 
 **Módulo (Module)** — Um arquivo `.vr` ou um diretório com `mod.vr`.
 Importado com `mount`.
@@ -177,9 +175,17 @@ múltiplos adaptadores de resolvedores em paralelo sobre a mesma
 obrigação e realizar validação cruzada.
 
 **Protocolo (Protocol)** — O termo do Verum para o que outras linguagens
-chamam de trait ou interface. Declarado como `type P is protocol { ... }`.
+chamam de trait ou interface. Declarado como `type P is protocol { ... };`.
 
 ## R {#r}
+
+**Nível de referência (Reference tier)** — Um dos três níveis de segurança de
+referência CBGR do Verum: **Nível 0** (`&T` / `&mut T`, referência CBGR
+gerenciada padrão com meta de validação `< 15 ns`), **Nível 1** (`&checked T`
+/ `&checked mut T`, referência comprovadamente segura quanto a escape pelo
+compilador com verificação em tempo de execução de `0 ns`) e **Nível 2**
+(`&unsafe T` / `&unsafe mut T`, referência não verificada com sobrecarga de
+`0 ns` exigindo prova manual de segurança). Independente do nível de execução.
 
 **Tipo de refinamento (Refinement type)** — Um tipo acrescido de um
 predicado que todo valor deve satisfazer: `Int { self > 0 }`.
@@ -215,6 +221,12 @@ de suas tarefas.
 
 **Teorema (Theorem)** — Uma afirmação provada declarada com a
 palavra-chave `theorem`.
+
+**Interoperabilidade de teorias (Theory interop)** —
+`core.theory_interop`, o módulo da biblioteca padrão voltado à pesquisa
+que organiza teorias representadas formalmente como objetos em um
+∞-topos, traduz entre elas via extensões de Kan e audita a coerência
+por meio de condições de descida.
 
 **ThinRef** — Referência de 16 bytes para tipos com tamanho conhecido.
 

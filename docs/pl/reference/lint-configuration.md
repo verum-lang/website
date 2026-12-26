@@ -4,7 +4,7 @@ title: Konfiguracja lintera
 description: "Dokumentacja Verum: Konfiguracja lintera."
 locale: "pl"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "6dc0d45c19e06867"
+canonicalSha256: "49127def75c18460"
 slug: "/pl/docs/reference/lint-configuration"
 ---
 
@@ -140,7 +140,7 @@ report-glob-imports      = true         # `mount foo.*` niepasujące do niczego
 [lint.rules.missing-error-context]
 required-fns        = ["?", "Result.context"]
 
-[lint.rules.public-api-must-have-doc]
+[lint.rules.public-must-have-doc]
 require-since-tag    = false
 require-example-block = false
 ```
@@ -198,10 +198,10 @@ strict_layering = true                 # błąd przy dowolnym zakazanym imporcie
 report_metrics  = true                 # zgłaszaj podpowiedzi fan-in / fan-out
 
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
-ui      = { allow_imports = ["core", "std", "domain", "adapter", "ui"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
+ui      = { allow_imports = ["core", "domain", "adapter", "ui"] }
 
 [lint.architecture.bans]
 # świadome kierunku: "X nie może importować z Y"
@@ -283,15 +283,17 @@ VPN. Rozwiązywanie następuje zgodnie z pierwszeństwem wzorców glob sekcji ma
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
+measurements     = "target/cbgr-profile.json"
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
 "core.runtime.*" = { max_check_ns = 0 }    # 0 ⇒ wymagane &checked / &unsafe
 ```
 
-Odczytywane przez `cbgr-hotspot`. Gdy dostępne są dane profilera
-(`target/profile/last.json`), reguła porównuje zmierzony koszt z
-budżetem; w przeciwnym razie korzysta z estymacji statycznej.
+Odczytywane przez `cbgr-budget-exceeded`. Gdy poprzez `measurements`
+skonfigurowany jest prawidłowy plik profilu, reguła porównuje zapisaną wartość
+`deref_ns_p99` z budżetem; w przeciwnym razie wraca do statycznego
+oszacowania 15 ns na dereferencję.
 
 ### `[lint.verification_policy]` {#lint-verificationpolicy}
 
@@ -335,7 +337,7 @@ emit_disabled_summary     = true
 error_on_unknown_rule     = true           # ochrona przed literówkami
 
 [lint.output]
-format     = "pretty"        # pretty | json | sarif | github-actions | tap
+format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
 colour     = "auto"
 file       = ""              # "" = stdout
 ```
@@ -470,17 +472,19 @@ wierszowy parser adnotacji serwisu GitHub.
 
 ## Atrybuty w kodzie źródłowym {#in-source-attributes}
 
-Nadpisanie dla jednego elementu bez dotykania pliku `verum.toml`:
+Nadpisanie dla jednego elementu bez dotykania pliku `verum.toml`. Nazwy reguł
+w notacji kebab-case muszą być ujęte w cudzysłów jako literały znakowe (bez
+cudzysłowu `unused-import` parsuje się jako odejmowanie `unused - import`):
 
 ```verum
-@allow(unused-import, reason = "needed by derive macro")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "needed by derive macro")
+mount core.base.protocols.*;
 
-@deny(todo-in-code)
-public fn ship_critical() { … }
+@deny("todo-in-code")
+public fn ship_critical() { /* ... */ }
 
-@warn(deprecated-syntax)
-fn experiment() { … }
+@warn("deprecated-syntax")
+fn experiment() { /* ... */ }
 ```
 
 `reason = "..."` jest wymagane, gdy `require_allow_reason = true`
@@ -489,10 +493,10 @@ dzięki czemu recenzenci widzą, *dlaczego* reguła lintera została wyciszona.
 
 Zakres atrybutu:
 
-- na `fn` → obejmuje ciało funkcji
-- na `type` → obejmuje typ oraz wszelkie powiązane z nim bloki
-  `implement`
-- na deklaracji `module` → obejmuje każdy element w pliku
+- na `fn` → obejmuje zakres źródłowy funkcji
+- na `type` → obejmuje zakres źródłowy deklaracji typu
+- na `theorem`, `lemma`, `corollary` lub `axiom` → obejmuje zakres źródłowy tej deklaracji
+- na poziomie modułu (pliku) → obejmuje każdy wiersz w pliku
 
 ## Wycofywanie reguł i migracja {#rule-deprecations-migration}
 
@@ -675,33 +679,46 @@ module `lint`.
 
 ## Stos pierwszeństwa {#precedence-stack}
 
-Gdy linter ustala efektywną ważność dla `(rule, file,
-item)`, przechodzi przez tę listę od góry do dołu — wygrywa najwyższa pasująca
-reguła:
+Gdy `verum lint` ustala efektywną ważność dla `(rule, file, item)`,
+stosuje reguły w następującej kolejności — najwyższy priorytet jako pierwszy:
 
-1. **Flaga CLI** — `-D rule`, `-W rule`, `-A rule`, `-F rule`.
-2. **Atrybut w kodzie źródłowym** — `@allow`, `@deny`, `@warn` na elemencie
-   lub dowolnym otaczającym zakresie.
-3. **Aktywny profil** — wybrany przez `--profile <name>`.
-4. **Nadpisanie dla pliku** — `[lint.per_file_overrides]`.
-5. **Ważność dla reguły** — `[lint.severity]`.
-6. **Listy allow / deny / warn / disable** — najwyższy poziom `[lint]`.
-7. **Dziedziczony zestaw predefiniowany** — `recommended` / `strict` / itd.
-8. **Wbudowana wartość domyślna** — wewnętrzny poziom reguły.
+1. **Atrybuty w kodzie źródłowym** — `@allow("rule")`, `@deny("rule")`,
+   `@warn("rule")` na elemencie lub otaczającym pliku (wygrywa najmniejszy
+   pasujący zakres wierszy). `@allow` odrzuca pasujące diagnostyki przed
+   sprawdzeniem ważności w konfiguracji; `@deny` i `@warn` ustawiają poziom
+   diagnostyki elementu, chyba że zostaną nadpisane wpisem konfiguracji pliku
+   lub reguły.
+2. **Aktywny profil** — wybrany przez `--profile <name>` lub
+   `$VERUM_LINT_PROFILE` (`[lint.profiles.<name>]`), scalany na wierzchu
+   konfiguracji bazowej.
+3. **Nadpisanie dla pliku** — `[lint.per_file_overrides]` (wygrywa najdłuższy
+   pasujący wzorzec glob).
+4. **Ważność dla reguły** — `[lint.severity]`.
+5. **Listy allow / deny / warn / disable** — najwyższy poziom `[lint]`
+   (`disabled`, `allowed`, `denied`, `warned`).
+6. **Dziedziczony zestaw predefiniowany lub grupa** — `recommended` / `strict` /
+   `minimal` / `relaxed` lub `verum::<group>`.
+7. **Wbudowana wartość domyślna** — wewnętrzny poziom reguły.
 
-Puste / nieustawione wpisy przechodzą dalej. Jawne `off` zatrzymuje kaskadę
-na tej warstwie.
+Puste lub nieustawione wpisy przechodzą dalej. Jawne `off` (lub `allow` /
+`disable`) wycisza regułę na tej warstwie. Po rozstrzygnięciu ważności dla
+poszczególnych reguł zastosowanie mają opcje uruchomieniowe CLI: `--severity
+<level>` filtruje wyjście do diagnostyk na tym progu lub wyższym, `--baseline`
+wycisza problemy ujęte w punkcie bazowym, a `--deny-warnings` / `--max-warnings
+<N>` sterują kodem wyjścia.
 
 ## Interfejs CLI {#cli-surface}
 
-Poza istniejącymi `--fix` i `--deny-warnings`:
+Poza `--fix` i `--deny-warnings`:
 
 ```bash
 verum lint --profile ci                  # aktywny profil
 verum lint --explain unused-import       # dokumentacja + przykłady dla reguły
 verum lint --list-rules                  # każda znana reguła + kategoria
+verum lint --list-groups                 # każda grupa reguł + reguły członkowskie
 verum lint --validate-config             # walidacja wyłącznie konfiguracji, kod wyjścia 0/nie-0
 verum lint --since origin/main           # tylko pliki zmienione względem ref
+verum lint --new-only-since origin/main  # tylko nowe problemy wprowadzone względem ref
 verum lint --severity error              # zgłaszaj na tym poziomie lub wyższym
 verum lint --format human                # wyjście czytelne z podkreśleniem zakresu
 verum lint --format sarif > x.sarif      # format maszynowy
@@ -713,8 +730,12 @@ verum lint --watch                       # obserwuj zmiany, sprawdzaj ponownie p
 verum lint --threads 4                   # liczba wątków roboczych (0 = sekwencyjnie)
 ```
 
-Flagi `-D`, `-W`, `-A`, `-F` z `verum build` nadal działają jako
-nadpisania pojedynczych reguł.
+`verum lint` **nie** akceptuje flag `-D`, `-W`, `-A` ani `-F` — te flagi należą
+do `verum build` dla reguł budowania kompilatora (takich jak
+`missing_intrinsic`, `missing_docs`, `missing_param_docs` i `doc_integrity`).
+Aby dostosować poszczególne reguły `verum lint`, użyj `[lint.severity]`,
+`[lint.per_file_overrides]`, `[lint.profiles.*]` lub atrybutów w kodzie
+źródłowym `@allow` / `@deny` / `@warn`.
 
 ### Budżet `--max-warnings N` — `verum lint` {#--max-warnings-n-budget}
 
@@ -790,9 +811,9 @@ require_cap_for_ffi    = true
 [lint.architecture]
 strict_layering = true
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
 public_must_have_doc     = true

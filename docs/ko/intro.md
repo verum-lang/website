@@ -5,7 +5,7 @@ description: "Verum 언어 플랫폼(언어, 실행, 라이브러리, 도구, �
 slug: "/ko/docs/intro"
 locale: "ko"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # Verum 언어 플랫폼 {#the-verum-language-platform}
@@ -36,7 +36,7 @@ fn main() {
 }
 ```
 
-이 코드를 `order.vr`로 저장한 뒤 `verum run --interp order.vr`을 실행하면(`Order 1 paid: 42` 출력) 프로그램이 동작하며, `verum verify order.vr`을 실행하면 `Positive` 정제 타입을 정적으로 해소합니다. 통합된 단일 `type ... is` 구문이 정제 타입, 레코드, 합 타입을 모두 포괄하고, `implement`가 메서드를 연결하며, `match`가 완전성(exhaustiveness)을 검사하고, `print(f"...")`는 매크로 구문 없이 출력을 포맷하고 기록합니다.
+이 코드를 `order.vr`로 저장한 뒤 `verum run --interp order.vr`을 실행하면(`--interp`는 `--tier interpret`의 축약형이며, `Order 1 paid: 42` 출력) 프로그램이 동작하며, `verum verify order.vr`을 실행하면 `Positive` 정제 타입을 정적으로 해소합니다. 통합된 단일 `type ... is` 구문이 정제 타입, 레코드, 합 타입을 모두 포괄하고, `implement`가 메서드를 연결하며, `match`가 완전성(exhaustiveness)을 검사하고, `print(f"...")`는 매크로 구문 없이 출력을 포맷하고 기록합니다.
 
 ## 시작 지점 선택하기 {#choose-a-starting-point}
 
@@ -63,11 +63,11 @@ fn main() {
 컴파일러는 소스를 Verum 바이트코드로 하향 변환(lowering)합니다. 인터프리터는 해당 바이트코드를 직접 실행하고, LLVM AOT는 이를 네이티브 프로그램으로 컴파일합니다. 동작을 비교할 때는 명시적 모드를 사용하십시오:
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # 축약형: verum run --interp events.vr
+verum run --tier aot events.vr         # 축약형: verum run --aot events.vr
 ```
 
-두 모드는 언어와 중간 표현을 공유하지만, 사용하려는 워크로드에 대한 구현 지원 범위는 별도로 평가해야 합니다. [런타임 가이드](/ko/docs/architecture/runtime-tiers)에서 모드 선택과 제한 사항을 설명합니다.
+`--interp`와 `--aot`는 각각 `--tier interpret`와 `--tier aot`의 축약형입니다. 두 모드는 언어와 중간 표현을 공유하지만, 사용하려는 워크로드에 대한 구현 지원 범위는 별도로 평가해야 합니다. [런타임 가이드](/ko/docs/architecture/runtime-tiers)에서 모드 선택과 제한 사항을 설명합니다.
 
 참조 한정자(reference qualifier)는 접근 및 검사 정책을 기술합니다. 이는 실행 모드나 소유권, 리소스 정리와는 별개입니다. 수명 보장을 표현하기 위해 참조 한정자에 의존하기 전에 [참조 가이드](/ko/docs/language/references)를 읽어 보십시오.
 
@@ -89,7 +89,7 @@ verum run --tier aot events.vr
 
 ### 도구와 개발 루프 {#tools-and-the-development-loop}
 
-CLI는 포맷팅, 테스트, 분석 명령과 함께 컴파일과 실행을 하나로 묶어 제공합니다. 에디터 통합에는 언어 서버(language server)가 사용됩니다. [CLI 도구](/ko/docs/tooling/cli), [에디터 지원](/ko/docs/tooling/lsp), 또는 [명령어 레퍼런스](/ko/docs/reference/cli-commands)부터 시작해 보십시오.
+CLI는 포맷팅, 테스트, 분석 명령과 함께 컴파일과 실행을 하나로 묶어 제공합니다. 에디터, 소스 아키텍처 뷰, 소스 바인딩 실행 결과를 갖춘 통합 로컬 작업 공간을 사용하려면 `verum studio .` 명령으로 **Verum Studio**를 실행하십시오([Studio 개요](/ko/studio) 및 [Studio 매뉴얼](/ko/docs/tooling/studio) 참조). 에디터 통합에는 언어 서버(language server)가 사용됩니다. [CLI 도구](/ko/docs/tooling/cli), [에디터 지원](/ko/docs/tooling/lsp), 또는 [명령어 레퍼런스](/ko/docs/reference/cli-commands)부터 시작해 보십시오.
 
 ## 현재 구현 상태 {#current-implementation}
 

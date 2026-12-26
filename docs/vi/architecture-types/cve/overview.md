@@ -5,7 +5,7 @@ description: "Khung chuẩn đúng đắn phổ quát mà Verum áp dụng cho m
 slug: "/vi/docs/architecture-types/cve"
 locale: "vi"
 canonicalId: "architecture-types/cve/overview"
-canonicalSha256: "17b08082fb368598"
+canonicalSha256: "f0e7b5a4d877ad8f"
 ---
 
 # CVE — Kiến tạo / Kiểm chứng / Thực thi {#cve-constructive-verifiable-executable}
@@ -332,7 +332,7 @@ không phải sự nhượng bộ.
 | **`TraditionTransmitting`** | Bản sắc của tạo tác nằm trong sự tái tạo qua nhiều thế hệ. | CVE nắm bắt các bất biến diễn đạt được của dòng truyền thừa. |
 
 Kiểu liệt kê `CognitiveSubstrate` phía Verum
-(`core/architecture/types.vr::CognitiveSubstrate`) công khai cả bốn
+(`core.architecture.types.CognitiveSubstrate`) công khai cả bốn
 giá trị. Trong các cog `[T]` chế độ nghiêm ngặt, việc bỏ qua khai
 báo nền tảng tường minh sẽ kích hoạt
 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038):
@@ -430,7 +430,7 @@ CVE áp dụng trong hai chế độ: **CVE phương pháp luận** (trước kh
 có neo hình thức trong một lĩnh vực) và **CVE hình thức có neo**
 (sau khi có). Một cog `[T]` Định lý dưới nền tảng phi-CHL
 (`CustomFoundation`) mà không khai báo `FormalAnchoring`
-(`core/architecture/types.vr::FormalAnchoring`) sẽ kích hoạt
+(`core.architecture.types.FormalAnchoring`) sẽ kích hoạt
 [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
 (`Error` ở chế độ nghiêm ngặt, `Warning` ở chế độ khác; vị từ
 `check_anchoring_overextension` trong

@@ -4,7 +4,7 @@ title: "Hàm"
 description: "Tài liệu Verum: Hàm."
 locale: "vi"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/vi/docs/language/functions"
 ---
 
@@ -199,7 +199,7 @@ trợ.
 Mẫu tham số, không chỉ là tên:
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -468,7 +468,9 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Nhiều tiền điều kiện được nối bằng dấu phẩy trên một dòng `requires`.
+Nhiều tiền điều kiện có thể được phân tách bằng dấu phẩy trên một mệnh đề
+`requires` duy nhất hoặc kết hợp hội bằng cách lặp lại từ khóa `requires` trên
+các dòng riêng biệt.
 
 ### `ensures` — hậu điều kiện {#ensures-postconditions}
 
@@ -481,10 +483,12 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Mỗi từ khóa `ensures` nhận một biểu thức boolean; nhiều mệnh đề được hội
-lại bằng cách lặp lại từ khóa. `result` tham chiếu tới giá trị trả về. Xem
-**[kiểm chứng → khế ước](/vi/docs/verification/contracts)** để biết tóm tắt
-hai điểm dễ nhầm lẫn (không dùng `where requires`; mỗi `ensures` một mệnh đề).
+Nhiều hậu điều kiện có thể được viết phân tách bằng dấu phẩy trên một mệnh đề
+`ensures` duy nhất hoặc bằng cách lặp lại từ khóa `ensures`; `where ensures <expr>`
+cũng được chấp nhận cho hậu điều kiện (`where requires` không phân tích cú pháp
+được). `result` tham chiếu tới giá trị trả về. Xem
+**[kiểm chứng → khế ước](/vi/docs/verification/contracts)** để biết đầy đủ văn
+phạm của mệnh đề.
 
 ### `old(expr)` trong hậu điều kiện {#old-expr-in-postconditions}
 
@@ -495,7 +499,7 @@ khế ước "biến thiên" (delta):
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -556,8 +560,10 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 
 - `?` lan truyền `Result.Err` hoặc `Maybe.None` qua phép chuyển đổi trả về
   của hàm khả gọi hoặc trình xử lý `try` cục bộ của nó.
-- `throw E` khởi tạo và lan truyền một lỗi, chỉ hợp lệ khi `throws(...)`
-  được khai báo.
+- `throw E` khởi tạo và lan truyền một lỗi. Bên ngoài khối `try ... recover`,
+  việc dùng `throw` trong một hàm không có mệnh đề `throws(...)` khớp sẽ phát
+  ra cảnh báo của trình biên dịch (hãy khai báo `throws(...)` trên chữ ký hoặc
+  xử lý lỗi trong `try ... recover`).
 
 ## Closure {#closures}
 
@@ -726,5 +732,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

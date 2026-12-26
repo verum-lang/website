@@ -4,7 +4,7 @@ title: Verificação Gradual
 description: "A escada de treze estratégias, desde asserções em tempo de execução até certificados de prova com validação cruzada e verificações de coerência."
 locale: "pt-br"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "ba086265d329a12f"
+canonicalSha256: "a4dab0a845208391"
 slug: "/pt-br/docs/foundations/gradual-verification"
 ---
 
@@ -89,11 +89,13 @@ fn experimental(x: Int) -> Int
 - Tipagem de refinamento quando o predicado é nativo de SMT e decidível.
 - Nenhum resolvedor é executado para obrigações não triviais — essas se
   tornam verificações em tempo de execução.
-- Custo: apenas em tempo de compilação; o padrão para código *sem anotação*.
+- Custo: apenas em tempo de compilação; opte por ela via `@verify(static)`,
+  `[verify].default_strategy = "static"` ou `verification = "static"`
+  em um perfil de compilação.
 - Uso: em todo lugar onde as verificações estáticas do compilador bastarem.
 
 ```verum
-// @verify(static) implícito para qualquer fn sem anotação @verify:
+@verify(static)
 fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
     a / b                // nenhuma verificação de divisão por zero necessária
 }
@@ -104,8 +106,9 @@ fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
 **Intenção**: "prove cada obrigação com o motor SMT".
 
 - Todos os objetivos descarregáveis por SMT são enviados ao resolvedor.
-- O resolvedor executa com o tempo limite padrão (500 ms por obrigação por
-  padrão; configurável por compilação).
+- O resolvedor executa com o tempo limite configurado (`[verify].solver_timeout_ms`
+  tem padrão de 10 000 ms em `verum.toml`; `verum verify --timeout`
+  tem padrão de 120 s na CLI).
 - Objetivos insatisfazíveis tornam-se erros de compilação com um
   contraexemplo.
 - Custo: 10 ms – 10 s por obrigação.
@@ -144,10 +147,11 @@ Historicamente um apelido de `formal`; hoje uma estratégia **distinta**:
 **Intenção**: "prove o máximo que pudermos rapidamente; degrade o restante
 para tempo de execução".
 
-- SMT com um tempo limite apertado (padrão de 100 ms por obrigação).
+- SMT com um tempo limite apertado (`0.3×` o `[verify].solver_timeout_ms` base).
 - Obrigações que excedem o tempo limite são rebaixadas silenciosamente para
   verificações em tempo de execução.
-- O compilador registra quais foram rebaixadas (veja `verum verify --report`).
+- O compilador registra os tempos de verificação e o detalhamento de custos
+  (veja `verum verify --profile --show-cost`).
 - Custo: 3× mais rápido que `formal` na compilação; custo extra zero em
   tempo de execução para obrigações provadas, custo pequeno para as
   rebaixadas.
@@ -240,9 +244,10 @@ execução anexada em `@enact(epsilon = ...)`):
   lado ε é descarregado por meio da afirmação ε *simbólica*; sem monitor em
   tempo de execução. Polinomial; orçamento de CI ≤ 60 s (ν = ω·2 + 3).
 - **`coherent_runtime`** — lado α `certified`, lado ε verificado em tempo
-  de execução por meio do monitor conectado por
-  `core.action.coherence_monitor`. Limitado a rastros; orçamento de CI
-  ≤ 5 min (ν = ω·2 + 4).
+  de execução por meio da camada de monitor ε em tempo de execução (observe que
+  `verum audit --coherent` atualmente relata um status pendente enquanto
+  a verificação completa das regras coerentes no núcleo é concluída).
+  Limitado a rastros; orçamento de CI ≤ 5 min (ν = ω·2 + 4).
 - **`coherent`** — a forma estrita: **tanto** a articulação α quanto a
   coordenada ε são descarregadas em tempo de compilação e o núcleo
   reverifica ambos os certificados. Exponencial simples; orçamento de CI
@@ -287,17 +292,20 @@ usar `formal`, a menos que a função seja genuinamente mecânica.
 
 ## Padrão sem anotação `@verify` {#default-without-a-verify-annotation}
 
-Uma função sem anotação executa em **`static`** por padrão. Você obtém
-fluxo de dados, CBGR e tipagem de refinamento gratuitamente; você *não*
-obtém cláusulas `ensures` descarregadas por SMT até optar por isso.
+Funções sem anotação seguem o perfil ativo do projeto e os padrões do
+manifesto: os perfis `application` e `systems` usam **`runtime`** como padrão
+tanto em `dev` quanto em `release`, enquanto o perfil `research` usa
+**`formal`** (`dev` / `test`) e **`certified`** (`release`). Separadamente,
+`[verify].default_strategy` em `verum.toml` tem padrão **`"formal"`**
+(com `solver_timeout_ms = 10000`).
 
-Para alterar o padrão em todo o projeto:
+Para configurar explicitamente os padrões de verificação em todo o projeto:
 
 ```toml
 # verum.toml
 [verify]
 default_strategy = "formal"
-default_timeout_ms = 500
+solver_timeout_ms = 10000
 ```
 
 ## Uma mistura realista {#a-realistic-mixture}
@@ -316,7 +324,7 @@ public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
-// Código comum — static por padrão
+// Código comum — segue o padrão do perfil ativo
 public fn format_duration(d: Duration) -> Text { ... }
 
 // Código de protótipo; refinar depois
@@ -333,9 +341,10 @@ merece `certified`?".
 A promoção é **mecânica**:
 
 1. Comece em `runtime`. Escreva asserções. Teste.
-2. Inspecione `verum verify --report` — ele mostra quais asserções em tempo
-   de execução seriam descarregáveis estaticamente.
-3. Anote essas com tipos de refinamento ou cláusulas `ensures`.
+2. Inspecione `verum verify --profile --show-cost` (ou
+   `verum verify --ladder`) — ele relata os tempos por função, o detalhamento
+   de custos e os veredictos de estratégia.
+3. Anote invariantes críticos com tipos de refinamento ou cláusulas `ensures`.
 4. Promova para `@verify(formal)`; o compilador emite obrigações SMT.
 5. Para a fatia crítica, escale para `@verify(thorough)` ou
    `@verify(certified)`.
@@ -379,7 +388,8 @@ Gradual também não é uma **continuidade** de confiança: uma função `runtim
 não é parcialmente confiável para um chamador `formal`. A própria anotação
 `formal` do chamador significa "prove suas obrigações"; se algumas vierem de
 um chamado `runtime`, o resolvedor as verá como axiomas — o que é
-claramente marcado na saída da prova e no certificado `.verum-cert`.
+claramente marcado na saída da prova e em qualquer certificado
+`.vproof` elaborado (reverificado via `verum check-proof`).
 
 ## Interação com estratégias `@verify` através de fronteiras de chamada {#interaction-with-verify-strategies-across-call-boundaries}
 
@@ -397,11 +407,14 @@ nada, mas suas assinaturas alimentam as provas do núcleo.
 
 ## Ferramental {#tooling}
 
-- **`verum check`** — executa o verificador na estratégia atual.
-- **`verum check --strategy formal`** — promove temporariamente todas as
-  funções sem anotação.
-- **`verum verify --report`** — imprime o status de verificação por função,
-  tempos de resolvedor e sugestões de promoção.
+- **`verum check`** — verifica tipos e executa verificações estáticas sob a
+  configuração ativa.
+- **`verum check -Z verify.default_strategy=formal`** (ou
+  **`verum build --verify formal`**) — sobrescreve temporariamente a estratégia
+  de verificação padrão pela CLI.
+- **`verum verify --profile` / `--show-cost` / `--ladder`** — relata
+  tempos de verificação por função, detalhamentos de custo e veredictos da
+  escada de 13 estratégias (passe `--export <PATH>` para salvar em JSON).
 - **[Reprodução nativa de provas](/pt-br/docs/tooling/native-proof-replay)** —
   verifica um julgamento nativo exato ou uma declaração de código-fonte
   suportada sob um perfil explícito.
@@ -411,7 +424,7 @@ comandos.
 
 ## Veja também {#see-also}
 
-- **[Princípios de Engenharia](/pt-br/docs/foundations/principles)** — princípio 2.
+- **[Princípios de Engenharia](/pt-br/docs/foundations/principles)** — princípio 4.
 - **[verification/gradual-verification](/pt-br/docs/verification/gradual-verification)** —
   a mecânica de como as estratégias se compõem.
 - **[verification/smt-routing](/pt-br/docs/verification/smt-routing)** —

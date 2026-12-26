@@ -5,7 +5,7 @@ description: "Kronik aplikasi-diri §20.4 — bagaimana spesifikasi arsitektur-C
 slug: "/id/docs/architecture-types/cve/architectural-revisions"
 locale: "id"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "96510ae4459d20de"
+canonicalSha256: "9c4751ecd15d0b2c"
 ---
 
 # CVE — kronik revisi arsitektural {#cve-architectural-revisions-chronicle}
@@ -39,7 +39,7 @@ ShapeDeclarations {
 
 `Lifecycle`: `[T]` Teorema (§1 dari kronik ini sendiri membuktikan
 ketertutupan CVE dari artefak kronik — lihat §1 di bawah). Deklarasi
-`self_reference` tidak bernilai `None` karena dokumen ini **adalah**
+`self_reference` tidak bernilai `Maybe.None` karena dokumen ini **adalah**
 titik tetap dari operator tersebut di bawah dirinya sendiri.
 
 Suatu hukum arsitektural CVE-L4 tanpa mekanisme revisi yang eksplisit
@@ -100,9 +100,9 @@ Kronik revisi arsitektural itu sendiri tunduk pada ketertutupan CVE:
   diklasifikasikan sebagai penyempurnaan-L2 memodifikasi lapisan
   metodologi tanpa menyentuh L4. Daftar
   [`AntiPatternCode`](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)
-  di sisi Verum (`core/architecture/anti_patterns.vr::AntiPatternCode`)
+  di sisi Verum (`core.architecture.anti_patterns.AntiPatternCode`)
   dan rekaman [`ArchitecturalDefect`](#defect-record)
-  (`core/architecture/types.vr::ArchitecturalDefect`) menjadikan
+  (`core.architecture.types.ArchitecturalDefect`) menjadikan
   prosedur ini dapat ditangani oleh mesin.
 
 Hal ini menutup rekursi hukum arsitektural: evolusinya diatur oleh
@@ -558,7 +558,7 @@ antipola khusus di kedua sisi:
    pola self-X (`self_path` dalam `composes_with`, tag sumber daya
    `Read`/`Write`, atau tag `CustomCapability` dalam
    `exposes`/`requires`) sementara `declarations.self_reference` bernilai
-   `None`.
+   `Maybe.None`.
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    jembatan pelepasan-kernel dalam `core/architecture/anti_patterns.vr`.
 

@@ -4,7 +4,7 @@ title: "CBGR"
 description: "Dokumentasi Verum: CBGR."
 locale: "id"
 canonicalId: "language/cbgr"
-canonicalSha256: "4045b81ce4a3b72c"
+canonicalSha256: "ddaa91b5cbf15823"
 slug: "/id/docs/language/cbgr"
 ---
 
@@ -54,23 +54,25 @@ cadangan 4-bita untuk perataan dan penggunaan di masa depan.
 
 ## Seperti apa bentuk tajuk {#what-a-header-looks-like}
 
-**`AllocationHeader` — 32 bita, diratakan ke garis tembolok (*cache-line*) 32-bita, ditempatkan tepat sebelum *payload* objek:**
+**`AllocationHeader` — 32 bita, `@repr(C, align(32))`, ditempatkan tepat sebelum *payload* objek (`core/mem/header.vr`):**
 
-| Offset | Ukuran | Bidang          | Tujuan                               |
-|-------:|-------:|-----------------|--------------------------------------|
-|      0 | `u32`  | `size`          | ukuran *payload* dalam bita          |
-|      4 | `u32`  | `align`         | perataan *payload*                   |
-|      8 | `u32`  | `generation`    | dinaikkan saat pembebasan/pencabutan |
-|     12 | `u16`  | `epoch`         | epok cakupan                         |
-|     14 | `u16`  | `capabilities`  | bit kapabilitas                      |
-|     16 | `u32`  | `type_id`       | pengidentifikasi tipe *runtime*      |
-|     20 | `u32`  | `flags`         | bit penanda/pin/beku                 |
-|     24 | `u64`  | `reserved`      | dicadangkan untuk penggunaan masa depan |
+| Offset | Tipe | Bidang | Tujuan |
+|-------:|------|--------|--------|
+| 0 | `UInt32` | `size` | ukuran *payload* dalam bita (tidak termasuk tajuk) |
+| 4 | `UInt16` | `alignment` | perataan pengguna yang diminta (divalidasi ≤ 4096) |
+| 6 | `UInt16` | `base_offset` | alamat tajuk − basis malloc (kelonggaran perataan depan) |
+| 8 | `UInt32` | `generation` | pencacah generasi saat ini (atomik; dinaikkan saat pembebasan/pencabutan) |
+| 12 | `UInt32` | `epoch_and_caps` | kata atomik terkemas: epok `UInt16` (offset 12, 16 bit rendah) + kapabilitas `UInt16` (offset 14, 16 bit tinggi) |
+| 16 | `UInt32` | `type_id` | pengidentifikasi tipe *runtime* |
+| 20 | `UInt32` | `flags` | bendera status alokasi |
+| 24 | `UInt32` | `ref_count` | pencacah referensi atomik (dimulai dari 1) |
+| 28 | `UInt32` | `total` | cakupan malloc penuh (kelonggaran depan + tajuk 32-bita + ukuran pengguna) |
 
-`generation` (u32) dan `epoch` (u16) ditata agar muat ke dalam
-satu pemuatan atomik 64-bit pada jalur cepat; membebaskan objek
-menaikkan kata tersebut secara `Release`, dan setiap pembaca melakukan pemuatan `Acquire`
-sebelum membandingkan. Lihat **[arsitektur → Internal CBGR](/id/docs/architecture/cbgr-internals#allocationheader)**
+`generation` (`UInt32` pada offset 8) dan `epoch_and_caps` (`UInt32` pada
+offset 12) duduk berdampingan pada batas 8-bita agar muat ke dalam satu
+pemuatan atomik `Acquire` 64-bit pada jalur panas; membebaskan atau mencabut
+objek memperbaruinya dengan pengurutan `Release`/`AcqRel`. Lihat
+**[arsitektur → Internal CBGR](/id/docs/architecture/cbgr-internals#allocationheader)**
 untuk tata letak bit persisnya.
 
 ## Pemeriksaannya {#the-check}
@@ -85,12 +87,10 @@ fn deref(r: ThinRef<T>) -> &T {
 }
 ```
 
-Tiga pemuatan, satu perbandingan, satu percabangan kondisional. Pada tolok ukur
-`production_targets` (x86_64, build rilis) ini terukur
-**1,2–1,7 ns** — jauh di bawah target desain ≤ 15 ns, yang dinyatakan
-di [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md) proyek itu sendiri
-(Model Referensi Tiga Tingkat). Mekanismenya sendiri dijelaskan di
-[Arsitektur → Internal CBGR](../architecture/cbgr-internals.md).
+Tiga pemuatan, satu perbandingan, satu percabangan kondisional — menjaga validasi
+Tingkat 0 tetap berada jauh di dalam anggaran desain `< 15 ns` Verum (model referensi
+tiga tingkat). Mekanismenya sendiri dijelaskan di
+[Arsitektur → Internal CBGR](/id/docs/architecture/cbgr-internals).
 
 Pada AOT nativ Tingkat 1, validasi *runtime* (`verum_cbgr_validate_ref`,
 `verum_cbgr_check`, `verum_cbgr_check_write`, `verum_cbgr_check_fat`) dan
@@ -151,7 +151,8 @@ Beginilah cara `Database with [Read]` menjadi nilai saat *runtime* — referensi
 `Database.write(...)` gagal pada pemeriksaan kapabilitas yang hanya berupa satu AND ditambah
 satu percabangan (~1 ns).
 
-Pada waktu kompilasi arahnya diperiksa, dan kedua sisinya diperiksa dengan sebuah kontrol:
+Pada waktu kompilasi, subpengetikan kapabilitas menegakkan atenuasi monoton
+hanya dalam satu arah:
 
     nilai [ReadWrite] di tempat [Read] diperlukan     diterima
     nilai [Read] di tempat [ReadWrite] diperlukan     error<E411>
@@ -177,7 +178,7 @@ dari pinjaman imutabel tidak dapat memintas perlindungan hanya-baca.
 
 ## Kapan pemeriksaan dihilangkan {#when-the-check-is-elided}
 
-Kompiler memancarkan pemeriksaan CBGR penuh (1,2–1,7 ns) untuk
+Kompiler memancarkan pemeriksaan CBGR penuh (menargetkan `< 15 ns`) untuk
 `&T`. Ia **tidak memancarkan apa pun** untuk `&checked T` — analisis pelolosan (*escape analysis*)
 (salah satu dari sebelas analisis waktu-kompilasi di `verum_cbgr`) telah membuktikan
 bahwa pemeriksaan tersebut tidak diperlukan. Bukti tersebut disaksikan dalam artefak
@@ -203,7 +204,7 @@ beroperasi pada arena memori terpisah dengan akses yang diperiksa secara statis)
 
 ## Angka performa {#performance-numbers}
 
-Dilaporkan pada Apple M3 Max, build rilis dengan LTO:
+Profil biaya representatif pada perangkat keras 64-bit modern (build rilis dengan LTO):
 
 | Operasi | Siklus | Nanodetik |
 |-----------|--------|-------------|
@@ -221,7 +222,7 @@ sudah hangat di tembolok.
 
 Anggaplah CBGR sebagai **menukar *overhead* faktor konstan kecil pada setiap
 dereferensi referensi demi penghapusan total seluruh kelas
-CVE**. Pada 1,2–1,7 ns hal itu tidak terlihat di sebagian besar kode. Untuk *hot
+of CVEs**. Pada beberapa nanodetik per pemeriksaan *overhead* tersebut tidak terlihat di sebagian besar kode. Untuk *hot
 loop*, analisis pelolosan
 menghilangkan pemeriksaannya. Untuk kode yang tidak dapat dianalisisnya, Anda dapat menyatakan
 secara eksplisit bahwa Anda menginginkan `&checked T` dan membiarkan kompiler memberi tahu bagian mana yang

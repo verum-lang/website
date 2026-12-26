@@ -4,7 +4,7 @@ title: "Pola Aktif"
 description: "Pola yang didefinisikan pengguna bergaya F# — total, parsial, dan berparameter."
 locale: "id"
 canonicalId: "language/active-patterns"
-canonicalSha256: "338e160592facad1"
+canonicalSha256: "272b4e3851b09d28"
 slug: "/id/docs/language/active-patterns"
 ---
 
@@ -122,7 +122,7 @@ Pola yang mengembalikan `Maybe<T>` bersifat **parsial**: saat cocok, ia menghasi
 `T` yang dapat diikat oleh cabang pencocokan:
 
 ```verum
-pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int();
+pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int().ok();
 
 match input {
     ParseInt()(n) => print(f"parsed {n}"),
@@ -136,13 +136,18 @@ biasa yang mengikat apa pun yang diekstrak oleh pola parsial.
 Pola parsial berparameter bekerja dengan cara yang sama:
 
 ```verum
+mount core.text.regex.Regex;
+
 pattern RegexMatch(re: Text)(s: &Text) -> Maybe<List<Text>> =
-    Regex.new(re).captures(s).map(|caps| caps.groups());
+    match Regex.new(re) {
+        Result.Ok(compiled) => compiled.captures(s.clone()),
+        Result.Err(_) => Maybe.None,
+    };
 
 fn describe(email: &Text) {
     match email {
         RegexMatch("^([^@]+)@([^@]+)$")(groups) =>
-            print(f"user = {groups[0]}, domain = {groups[1]}"),
+            print(f"user = {groups[1]}, domain = {groups[2]}"),
         _ => print("invalid email"),
     }
 }
@@ -153,7 +158,7 @@ Atau bentuk ringkas tanpa parameter:
 ```verum
 pattern HeadTail<T>(xs: &List<T>) -> Maybe<(T, List<T>)> =
     if xs.is_empty() { Maybe.None }
-    else { Maybe.Some((xs[0], xs.slice_from(1))) };
+    else { Maybe.Some((xs[0], xs.slice(1, xs.len()))) };
 
 match items {
     HeadTail()((h, t)) => process(h, t),
@@ -170,7 +175,7 @@ di tingkat atas `match`:
 let [Positive() & Even() & first, ..] = numbers
     else { fallback() };
 
-for (InRange(0, 255)(byte), offset) in stream.enumerate() {
+for (InRange(0, 255)() & byte, offset) in stream.enumerate() {
     write_at(offset, byte);
 }
 
@@ -206,19 +211,18 @@ banyak tempat; utamakan penjaga untuk pemeriksaan sekali pakai.
 
 ## Visibilitas {#visibility}
 
-`public pattern` diekspor seperti item lainnya. Pola privat bersifat
-lokal terhadap modul. Pola dapat didefinisikan di dalam blok implementasi dan mewarisi
-parameter generik pengimplementasinya.
+`public pattern` diekspor seperti item tingkat atas lainnya. Pola privat bersifat
+lokal terhadap modul. Pola aktif selalu merupakan deklarasi tingkat atas — blok
+`implement` menerima fungsi, tipe terasosiasi, konstanta, dan klausa pembuktian,
+bukan item `pattern` — sehingga pola yang dilingkupkan ke suatu tipe generik
+mendeklarasikan parameter tipenya sendiri:
 
 ```verum
-// Pola adalah item tingkat atas: `impl_item` dalam tata bahasa mengizinkan
-// `fn`, alias tipe, const, dan klausa bukti — bukan `pattern` — sehingga
-// pola yang dilingkupkan ke suatu tipe membawa parameter tipenya sendiri.
 public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
-    forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1];
 
 match numbers {
-    List.Sorted() => "already sorted",
+    Sorted() => "already sorted",
     _ => "needs sort",
 }
 ```
@@ -261,13 +265,13 @@ cabang-cabangnya lengkap di dalam fungsi `@verify(formal)` — lihat
 
 ## Lembar contekan deklarasi {#declaration-cheatsheet}
 
-| Bentuk                               | Deklarasi                                                 | Penggunaan di situs pencocokan |
-|--------------------------------------|-----------------------------------------------------------|--------------------------------|
-| Total, tanpa parameter               | `pattern Even(n) -> Bool = n%2==0;`                       | `Even()`                       |
-| Total, dengan parameter              | `pattern InRange(lo, hi)(n) -> Bool = lo<=n<=hi;`          | `InRange(0, 100)()`            |
-| Parsial, tanpa parameter             | `pattern Parse(s) -> Maybe<Int> = s.parse_int();`          | `Parse()(n)`                   |
-| Parsial, dengan parameter            | `pattern Match(re)(s) -> Maybe<Text> = re.find(s);`        | `Match(rx#"...")(g)`           |
-| Parsial generik                      | `pattern First<T>(xs) -> Maybe<T> = xs.first();`           | `First()(h)`                   |
+| Bentuk                               | Deklarasi                                                                 | Penggunaan di situs pencocokan |
+|--------------------------------------|---------------------------------------------------------------------------|--------------------------------|
+| Total, tanpa parameter               | `pattern Even(n: Int) -> Bool = n % 2 == 0;`                              | `Even()`                       |
+| Total, dengan parameter              | `pattern InRange(lo: Int, hi: Int)(n: Int) -> Bool = lo <= n && n <= hi;` | `InRange(0, 100)()`            |
+| Parsial, tanpa parameter             | `pattern Parse(s: &Text) -> Maybe<Int> = s.parse_int().ok();`             | `Parse()(n)`                   |
+| Parsial, dengan parameter            | `pattern Match(re: Regex)(s: &Text) -> Maybe<Text> = re.find(s.clone());` | `Match(rx#"...")(g)`           |
+| Parsial generik                      | `pattern First<T>(xs: &List<T>) -> Maybe<T> = xs.first();`                | `First()(h)`                   |
 
 ## Tata bahasa {#grammar}
 

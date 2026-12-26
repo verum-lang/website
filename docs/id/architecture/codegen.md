@@ -4,7 +4,7 @@ title: Pembuatan Kode
 description: "Dokumentasi Verum: Pembuatan Kode."
 locale: "id"
 canonicalId: "architecture/codegen"
-canonicalSha256: "17c6cfa27dc65590"
+canonicalSha256: "044698797fa78a9e"
 slug: "/id/docs/architecture/codegen"
 ---
 
@@ -78,6 +78,7 @@ penurunan:
 | `static_initialization.ll` | Koordinasi inisialisasi sekali pakai untuk statik modul | `static_initialization.rs` |
 | `recording_guards.ll` | Penjaga perekaman gradien autodiff | `recording_guards.rs` |
 | `dense_hessian.ll` | Pembantu autodiff Hessian padat | `dense_hessian.rs` |
+| `reverse_tape.ll` | Perekaman pita autodiff mode-terbalik skalar dan pemutaran ulang VJP | `dense_hessian.rs` |
 
 Lihat **[Kontrak intrinsik dan ABI](/id/docs/architecture/intrinsic-and-abi-contracts)**
 untuk otoritas pengiriman intrinsik lengkap, aturan pembawa referensi
@@ -194,8 +195,8 @@ loop primitif.
 `asm.rs` menurunkan ekspresi `@asm(...)` Verum secara langsung ke
 perakitan inline LLVM untuk kernel dan driver, dengan operan batasan
 bertipe (`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) dan opsi
-(`nostack`, `nomem`, `preserves_flags`, `noreturn`, `att_syntax`,
-`raw`):
+(`pure`, `volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`,
+`noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`):
 
 ```verum
 let result: Int = unsafe {
@@ -261,9 +262,12 @@ hidup cukup lama agar lintasan fusi dapat berjalan sebelum turun ke
 ### Pemetaan VBC → dialek (pilihan) {#vbc-dialect-mapping-selected}
 
 Semua operasi tensor mengalir melalui opcode utama `TensorExtended`
-(`0xFC`), dikirimkan pada byte kedua `TensorSubOpcode` (atau sub-opcode
-luapan `TensorExtSubOpcode`) yang didefinisikan di
-`crates/verum_vbc/src/instruction.rs`:
+(`0xFC`), dikirimkan pada byte kedua `TensorSubOpcode` yang didefinisikan di
+`crates/verum_vbc/src/instruction.rs`. Operasi luapan pada
+`TensorExtSubOpcode` menggunakan byte pelarian tercadang
+`TENSOR_EXT_ESCAPE_SUB_OP = 0xFF` dalam amplop berprefiks-panjang
+(`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`, ditunjukkan
+di bawah ini dengan prefiks opcode `0xFC 0xFF <ext_sub_op>`):
 
 | Sub-opcode VBC (`TensorExtended`, `0xFC`) | Penyandian | Op `verum.tensor` / MLIR | Penurunan target |
 |-------------------------------------------|------------|--------------------------|------------------|
@@ -273,11 +277,11 @@ luapan `TensorExtSubOpcode`) yang didefinisikan di
 | `TensorSubOpcode::Einsum` | `0xFC 0xF7` | `linalg.generic` | kontraksi spesifik target |
 | `TensorSubOpcode::Softmax` | `0xFC 0xFD` | `scf.for` + `arith` | softmax daring |
 | `TensorSubOpcode::LayerNorm` | `0xFC 0xFE` | kustom | kernel terfusi |
-| `TensorSubOpcode::BatchNorm` | `0xFC 0xFF` | kustom | kernel terfusi |
-| `TensorExtSubOpcode::RmsNorm` | `0xFC 0x00` | kustom | kernel terfusi |
-| `TensorExtSubOpcode::FlashAttention` | `0xFC 0x01` | `verum.tensor.flash_attention` | intrinsik vendor |
+| `TensorSubOpcode::BatchNorm` | `0xFC 0xB9` | kustom | kernel terfusi |
+| `TensorExtSubOpcode::RmsNorm` | `0xFC 0xFF 0x00` | kustom | kernel terfusi |
+| `TensorExtSubOpcode::FlashAttention` | `0xFC 0xFF 0x01` | `verum.tensor.flash_attention` | intrinsik vendor |
 
-*Flash attention* (`TensorExtSubOpcode::FlashAttention`, `0xFC 0x01`)
+*Flash attention* (`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`)
 tetap menjadi satu op `verum.tensor.flash_attention` tunggal hingga ke
 target — penurunannya memancarkan intrinsik vendor secara langsung
 alih-alih merekonstruksi pola tersebut dari `linalg`.

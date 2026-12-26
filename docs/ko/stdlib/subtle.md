@@ -6,7 +6,7 @@ status: partial
 status_detail: "constant_time은 core-tests/security/util/constant_time에서 인터프리터 및 네이티브 커버리지를 부분적으로 보유하며, zeroize는 core-tests/security/util/zeroize에서 unverified 상태입니다(휘발성 memset 보존은 코드 생성 수준에서 고정됨)."
 locale: "ko"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "c99480fe7cb30cf5"
+canonicalSha256: "e0a709fbb5c2b4ad"
 slug: "/ko/docs/stdlib/subtle"
 ---
 
@@ -19,7 +19,8 @@ slug: "/ko/docs/stdlib/subtle"
 테스트는 통과하면서도 프로덕션에서 비밀을 유출하게 됩니다.
 
 - `core.subtle.constant_time` — 단락 평가(short-circuiting) `==` 대신 분기 없는
-  비트 마스킹으로 구성된 바이트 슬라이스 동등성 및 3방향 비교 연산입니다.
+  비트 마스킹으로 구성된 바이트 슬라이스 동등성, UTF-8 `Text` 동등성 및 3방향
+  바이트 슬라이스 비교 연산입니다.
 - `core.subtle.zeroize` — 모든 최적화 수준에서 죽은 저장 제거(dead-store elimination)를
   거쳐도 살아남는 휘발성 메모리 지우기(`secure_zero`, `secure_zero_text`,
   `secure_zero_bytes`)입니다.
@@ -30,6 +31,7 @@ slug: "/ko/docs/stdlib/subtle"
 | 필요 | 실패하는 순진한 대안 | 대신 사용할 항목 |
 |---|---|---|
 | 신뢰할 수 없는 바이트와 비밀 태그 또는 키 비교 | `==` (첫 번째 다른 바이트에서 종료) | [`constant_time_eq`](#constant-time-equality) |
+| 비밀 UTF-8 문자열(16진수 다이제스트, 베어러 토큰, base64 MAC) 비교 | `Text`에 대한 `==` (첫 번째 다른 바이트에서 단락 평가) | [`constant_time_eq_text`](#constant-time-equality) |
 | 큰 정수 또는 고정 길이 비밀 바이트 배열 비교 | 사전식 `<` / `==` 루프 | [`constant_time_compare`](#constant-time-equality) |
 | 드롭 전에 비밀 바이트 또는 `Text` 삭제 | 일반 대입 또는 비휘발성 `memset` (DSE로 삭제됨) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
@@ -51,6 +53,9 @@ slug: "/ko/docs/stdlib/subtle"
 - `constant_time_eq(a, b)`는 먼저 공개 길이를 검사한 뒤, 모든 바이트를 순회하며
   `diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32))`를 누적하고 루프가 끝난 뒤
   한 번만 `diff == 0`을 검사합니다.
+- `constant_time_eq_text(a, b)`는 기반 UTF-8 바이트 슬라이스에 대해
+  `constant_time_eq(a.as_bytes(), b.as_bytes())`에 직접 위임하므로 비밀 문자열
+  비교도 동일한 분기 없는 누산기를 공유합니다.
 - `constant_time_compare(a, b)`는 길이가 같은 슬라이스의 모든 바이트를 순회하며
   분기 없는 제로 마스크 `let nonzero_mask = (diff | (0 - diff)) >> 63; let zero_mask = !nonzero_mask; diff = diff | (d & zero_mask);`를
   사용하여 루프 내부 분기 없이 첫 번째 0이 아닌 바이트 차이를 래치(latch)하고,
@@ -61,11 +66,15 @@ slug: "/ko/docs/stdlib/subtle"
 ```verum
 mount core.subtle.constant_time.{
     constant_time_eq,
+    constant_time_eq_text,
     constant_time_compare,
 };
 
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
+
+@verify(constant_time)
+public fn constant_time_eq_text(a: &Text, b: &Text) -> Bool;
 
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
@@ -74,10 +83,11 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | 함수 | 반환값 | 길이가 다를 때의 동작 |
 |---|---|---|
 | `constant_time_eq(a: &[Byte], b: &[Byte])` | `Bool` | 즉시 `false` 반환; 길이는 공개 정보로 취급됨 |
+| `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | 즉시 `false` 반환; UTF-8 바이트 길이는 공개 정보로 취급됨 |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | 길이를 즉시 비교함 (`a.len() < b.len()`이면 `-1`, 아니면 `1`) |
 
 :::warning{title="현재 `@verify(constant_time)`의 코드 생성 경계"}
-두 함수 모두 의도를 문서화하기 위해 소스에 `@verify(constant_time)`을 지니며,
+세 함수 모두 의도를 문서화하기 위해 소스에 `@verify(constant_time)`을 지니며,
 소스 수준에서 비밀 의존적 분기를 피하는 순수 Verum 비트 마스크 알고리즘을 사용합니다.
 **상수 시간 기계어 로어링(lowering)에 대한 자동 컴파일러/코드 생성 검증은 아직
 강제되지 않습니다**: 현재 LLVM 최적화 패스는 어떠한 대상 명령어도 비밀 의존적 분기를
@@ -88,9 +98,9 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 
 ### 사용 시점 {#when-to-use}
 
-다음을 비교할 때는 항상 `==` 대신 `constant_time_eq`를 사용하십시오:
+다음을 비교할 때는 항상 `==` 대신 `constant_time_eq`(바이트 슬라이스용) 또는 `constant_time_eq_text`(UTF-8 `Text` 값용)를 사용하십시오:
 
-- HMAC, Poly1305 또는 BLAKE3 키 기반 인증 태그.
+- HMAC, Poly1305 또는 BLAKE3 키 기반 인증 태그(원시 바이트, 16진수 또는 base64).
 - 비밀번호 해시, 베어러 토큰, API 키 및 세션 식별자.
 - 인증서 지문 및 서명 바이트 구성 요소.
 
@@ -100,11 +110,15 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
-mount core.subtle.constant_time.{constant_time_eq};
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
 
 fn verify_tag(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
     constant_time_eq(&expected, tag)
+}
+
+fn verify_bearer_token(expected: &Text, provided: &Text) -> Bool {
+    constant_time_eq_text(expected, provided)
 }
 ```
 
@@ -173,7 +187,7 @@ fn use_ephemeral_secret() {
 | 파일 | 역할 |
 |---|---|
 | `core/subtle/mod.vr` | `constant_time`과 `zeroize`를 내보내는 통합 모듈 |
-| `core/subtle/constant_time.vr` | `constant_time_eq` 및 `constant_time_compare` |
+| `core/subtle/constant_time.vr` | `constant_time_eq`, `constant_time_eq_text` 및 `constant_time_compare` |
 | `core/subtle/zeroize.vr` | `secure_zero`, `secure_zero_text` 및 `secure_zero_bytes` |
 
 ## 함께 보기 {#see-also}

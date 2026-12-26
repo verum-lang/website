@@ -4,13 +4,13 @@ title: "Mapa pakietów (crate)"
 description: "Dokumentacja Verum: Mapa pakietów (crate)."
 locale: "pl"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "0943567185e683e6"
+canonicalSha256: "7711ae75592d62ee"
 slug: "/pl/docs/architecture/crate-map"
 ---
 
 # Mapa pakietów (crate) {#crate-map}
 
-Każdy pakiet (crate) w przestrzeni roboczej kompilatora Verum — wszystkie 42
+Każdy pakiet (crate) w przestrzeni roboczej kompilatora Verum — wszystkie 43
 elementy zadeklarowane w głównym `Cargo.toml` — wraz z jego rolą i
 reprezentatywnymi punktami wejścia. Przestrzeń robocza jest pojedynczą
 przestrzenią roboczą Cargo zakorzenioną w repozytorium; poniższy podział
@@ -50,7 +50,7 @@ układ katalogów.
 | `verum_smt`          | Warstwa SMT z trasowaniem według możliwości: egzekutor portfelowy nad wymienną cechą adaptera solwera, magazyn certyfikatów, mostek odtwarzania dowodów, zaplecza typów uściślających / zależnych / wyczerpywalności, taktyki kubiczne, mostek jądra separacji. Interfejs backendu jest niezależny od solwera; konkretne adaptery kryją się za flagami funkcji (feature flags). | `capability_router.rs`, `portfolio_executor.rs`, `solver_adapters.rs`, `solver_capability.rs`, `proof_search.rs`, `cubical_tactic.rs`, `cert_store.rs`, `refinement_backend.rs`, `dependent_backend.rs`, `exhaustiveness_backend.rs`, `separation_kernel_bridge.rs` |
 | `verum_verification` | Logika Hoare’a, VCGen, poziomy stopniowej weryfikacji, ewaluacja taktyk, weryfikator zależny, odtwarzanie certyfikatów, punkt wejścia ponownego sprawdzania w jądrze. | `hoare_logic.rs`, `vcgen.rs`, `level.rs`, `proof_validator.rs`, `tactic_evaluation.rs`, `dependent_verification.rs`, `cert_replay.rs`, `kernel_recheck.rs`, `passes/` |
 | `verum_proof`        | Przenośny weryfikator termów dowodowych z `#![forbid(unsafe_code)]`, bez zależności od kompilatora ani solwera SMT. Jest właścicielem podwójnego weryfikatora certyfikatów `verum-native/1` (oraz `verum-native-funext/1`) opartego na podstawianiu (`proof_checker.rs`) + NbE (`proof_checker_nbe.rs`), ograniczonego dopuszczania odtwarzania i izolacji procesów roboczych, eksportu do Lean oraz samodzielnego pliku binarnego `verum-proof`. | `proof_checker.rs`, `proof_checker_nbe.rs`, `admission.rs`, `derivation.rs`, `limits.rs`, `process.rs`, `lean_export.rs`, `main.rs` |
-| `verum_kernel`       | **Zaufane jądro dowodzenia w stylu LCF.** Ponownie eksportuje podwójne weryfikatory podstawiania + NbE z `verum_proof` (`proof_checker.rs`, `proof_checker_nbe.rs`) i dostarcza weryfikator podnoszenia uniwersów meta, drzewa dowodów, rejestr aksjomatów, baterię reguł kanonicznych, różnicowy rejestr jąder, dyspozytor funkcji wewnętrznych (intrinsics), architektoniczne sprawdzanie typów ATS-V, logikę separacji oraz eksportery poprawności dla Lean / Coq / Isabelle / Agda. Budżet audytu: jeden recenzent podczas jednej sesji. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
+| `verum_kernel`       | **Zaufane jądro dowodzenia w stylu LCF.** Ponownie eksportuje podwójne weryfikatory podstawiania + NbE z `verum_proof` (`proof_checker.rs`, `proof_checker_nbe.rs`) i dostarcza weryfikator podnoszenia uniwersów meta, drzewa dowodów, rejestr aksjomatów, baterię reguł kanonicznych, różnicowy rejestr jąder, dyspozytor funkcji wewnętrznych (intrinsics), architektoniczne sprawdzanie typów ATS-V, logikę separacji oraz eksportery schematów poprawności emitujące abstrakcyjny 38-regułowy katalog schematów poprawności jądra dla Lean, Coq, Isabelle (fragment strukturalny) oraz Agda (inwentarz) — odrębny od `verum export`, który odmawia eksportu twierdzeń do zewnętrznych asystentów dowodzenia w trybie fail-closed z kodem wyjścia `106`. Budżet audytu: jeden recenzent podczas jednej sesji. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
 | `verum_source_proof` | Pozaprocesowa weryfikacja dowodów źródłowych i zakresowa elaboracja (plik binarny `verum-source-replay`). Przekształca dokładny kod źródłowy Verum przez `verum_fast_parser` w przenośne osądy natywne `verum_proof` i uruchamia niezaufane odtwarzanie wewnątrz procesu roboczego hosta o ograniczonych zasobach. | `lib.rs`, `main.rs`, `profile.rs`, `scoped.rs`, `finite.rs` |
 | `verum_core`         | Typowany IR potoku — stabilny kontrakt między `verum_ast` a `verum_kernel`, wyodrębniony tak, aby etapy weryfikacji współdzieliły jeden IR zamiast ponownie wyprowadzać fakty z surowych węzłów AST. | `expr.rs`, `ty.rs`, `module.rs`, `obligation.rs` |
 | `verum_diagnostics`  | Formatowanie błędów, przedziały źródłowe (spans), etykiety, ramki kodu oraz rozbudowane mechanizmy renderowania diagnostyki. | `diagnostic.rs`, `renderer.rs`, `rich_renderer.rs` |
@@ -69,7 +69,7 @@ układ katalogów.
 |-------|---------|-----------|
 | `verum_compiler`    | Orkiestracja potoku kompilacji: fazy, derywacje, higiena, loader kontekstu archiwum, rozruch wbudowanego stdlib, ładowanie towarzyszących metadanych `VRMETA2`, pamięć adresowana treścią, kompilator przyrostowy, ścieżka jednomodułowa, potok etapowy, silnik lintera, zapytania semantyczne, specyfikacja celu, konfiguracja konsolidatora, system profili. | `pipeline.rs`, `pipeline/`, `phases/`, `derives/`, `hygiene/`, `passes/`, `archive_ctx_loader.rs`, `archive_metadata.rs`, `embedded_stdlib.rs`, `embedded_stdlib_metadata.rs`, `core_source.rs`, `core_compiler.rs`, `core_cache.rs`, `precompile.rs`, `incremental_compiler.rs`, `staged_pipeline.rs`, `linker_config.rs`, `lint.rs`, `quote.rs` |
 | `verum_stdlib_precompiler` | Samodzielny plik binarny tworzący `target/precompiled-stdlib/runtime.vbca` oraz towarzyszące mu metadane `VRMETA2`. Wywoływany przez `verum_compiler/build.rs`, gdy suma kontrolna BLAKE3 zbuforowanego archiwum jest nieaktualna. Pozostaje poza `verum_cli`, aby uniknąć problemu jajka i kury w CLI, które do zbudowania potrzebuje wbudowanego archiwum. | `main.rs` |
-| `verum_lsp`         | Implementacja Language Server Protocol (LSP 3.17): uzupełnianie kodu, diagnostyka, podpowiedzi po najechaniu (hover), akcje kodu, tokeny semantyczne, walidacja uściśleń, podpowiedzi wyczerpywalności, podpowiedzi CBGR, wartości w linii, hierarchia typów, indeks przestrzeni roboczej, parsowanie w trybie skryptowym. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `script/` |
+| `verum_lsp`         | Implementacja Language Server Protocol (LSP 3.17): uzupełnianie kodu, diagnostyka, podpowiedzi po najechaniu (hover), akcje kodu, tokeny semantyczne, walidacja uściśleń, podpowiedzi wyczerpywalności, podpowiedzi CBGR, wartości w linii, hierarchia typów, indeks przestrzeni roboczej, parsowanie w trybie skryptowym. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Serwer Debug Adapter Protocol. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Host Verum Studio, analiza projektów, recenzowane operacje agentowe, pozaprocesowa integracja dowodów źródłowych oraz przeglądarkowy interfejs przestrzeni roboczej. | `src/`, `ui/` |
 | `verum_cli`         | Interfejs wiersza poleceń (plik binarny `verum`). Mieści wszystkie podpolecenia: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
@@ -106,9 +106,12 @@ wersję API LLVM 23.1.8, na której polega.
 | `verum_mlir_macro`    | Makra proceduralne dla `verum_mlir`. |
 | `verum_tblgen`        | Bezpieczne powiązania w Rust do TableGen. |
 
-Powiązania z bazowymi silnikami weryfikacji są wewnętrzne dla `verum_smt`;
-publiczna warstwa weryfikacji jest niezależna od solwera i nie wiąże semantyki
-języka z żadnym zewnętrznym dostawcą solwerów.
+Dwa dodatkowe elementy przestrzeni roboczej (`crates/cvc5-sys` oraz
+`crates/z3-src`, zwiększające łączną liczbę elementów przestrzeni roboczej
+do 43 obok 41 pakietów wymienionych w powyższych tabelach) dostarczają
+wewnętrznych powiązań solwerów SMT konsumowanych wyłącznie przez `verum_smt`.
+Publiczna warstwa weryfikacji pozostaje niezależna od solwera i nie wiąże
+semantyki języka z żadnym zewnętrznym dostawcą solwerów.
 
 ## Kolejność budowania {#build-order}
 
@@ -142,8 +145,11 @@ i jest konsumowana przez `verum_codegen` (a `verum_mlir` przez `verum_vbc`).
   — fazy w kolejności wykonywania.
 - **[Zaufane jądro](/pl/docs/architecture/trusted-kernel)** —
   co należy, a co nie należy do TCB oraz jak `verum_proof` i `verum_kernel`
-  utrzymują mały rdzeń sprawdzający przy jednoczesnym wsparciu ponownego
-  sprawdzania w Lean / Coq / Isabelle / Agda.
+  utrzymują mały rdzeń sprawdzający przy jednoczesnym eksportowaniu
+  abstrakcyjnego 38-regułowego katalogu schematów poprawności jądra dla Lean,
+  Coq, Isabelle (fragment strukturalny) oraz Agda (inwentarz) (odróżnionym
+  od `verum export`, które odmawia eksportu twierdzeń do zewnętrznych
+  asystentów dowodzenia z kodem wyjścia `106`).
 - **[Wnętrze CBGR](/pl/docs/architecture/cbgr-internals)** —
   zestaw analiz wewnątrz `verum_cbgr`.
 - **[Kod bajtowy VBC](/pl/docs/architecture/vbc-bytecode)** —

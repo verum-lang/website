@@ -1,9 +1,9 @@
 ---
-title: "Escrevendo uma pequena prova com `calc`"
+title: "Escrevendo uma pequena prova com calc"
 description: "Provas equacionais que se leem como álgebra — passo a passo."
 locale: "pt-br"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/pt-br/docs/cookbook/calc-proofs"
 ---
 

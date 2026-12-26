@@ -4,7 +4,7 @@ title: 키워드
 description: Verum의 예약어, 바인딩 불가 키워드, 문맥적 키워드에 대한 전체 3계층 레퍼런스입니다.
 locale: "ko"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/ko/docs/reference/keywords"
 ---
 
@@ -150,7 +150,7 @@ let is_ready = true;        // 유효함
 | `ghost` | `theorem` 및 `lemma` 선언의 증명 전용 소거 계약 절 접두사. |
 | `some` | 존재 타입 접두사 (`some I: Iterator<Item = Int>`). |
 | `dyn` | 동적 프로토콜 객체 타입 접두사 (`dyn Display`). |
-| `universe` | 제네릭의 우주 수준 매개변수 (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `universe` | 제네릭의 우주 수준 매개변수 (`fn retain_at<universe u>(value: Type(u)) -> Type(u)`). |
 | `Type` | 타입 우주(`Type`, `Type(0)`, `Type(u)`) 및 카인드 주석 (`F: Type -> Type`). |
 | `Prop` | 증명 무관(proof-irrelevant) 명제들의 우주 (`Prop : Type(1)`). |
 | `Level` | 우주 수준 카인드 주석 (`u: Level`). |

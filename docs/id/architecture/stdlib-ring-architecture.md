@@ -4,7 +4,7 @@ title: Arsitektur Cincin Pustaka Standar
 description: "Arsitektur dependensi asiklik sembilan cincin pada core/ Verum, cincin kohesif, profil runtime, dan arsip terkompilasi awal .vbca."
 locale: "id"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "10d723951ab7b933"
+canonicalSha256: "1f8cb63cbc315c92"
 slug: "/id/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -71,12 +71,12 @@ Pelapisan `core/` dideklarasikan sebagai data di `core/rings.toml`. Cincin mengg
 
 ```mermaid
 flowchart BT
-    R0["Cincin 0 · primitive (kohesif)<br/>base, types, intrinsics, collections.{list,map,set}, text.text"]
+    R0["Cincin 0 · primitive (kohesif)<br/>base, types, intrinsics, collections.{list,map,set,slice}, text.{text,char,binary64}"]
     R05["Cincin 0.5 · contract<br/>context.random, base.serde"]
-    R1["Cincin 1 · platform (kohesif)<br/>sys, mem, sync.atomic, intrinsics.lowlevel, net.addr, base.env"]
+    R1["Cincin 1 · platform (kohesif)<br/>sys, mem, target, sync.atomic, intrinsics.lowlevel, simd, net.addr, base.env"]
     R15["Cincin 1.5 · byte-primitive<br/>hash, mac, random, subtle, security.{ecc,cipher,aead,kdf.hkdf,kdf.pbkdf2}"]
-    R2["Cincin 2 · data<br/>collections, text, encoding, math, simd, logic, io, time, sync, configuration, id, ..."]
-    R3["Cincin 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, cache, action, eval, ..."]
+    R2["Cincin 2 · data<br/>collections, text, encoding, math, simd.bytes, logic, io, time, sync, net.url, sys.interrupt, configuration, id, ..."]
+    R3["Cincin 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, sys.signal, cache, action, eval, ..."]
     R4["Cincin 4 · language-services<br/>meta, cog, proof, verify, archive, script, diagnostics"]
     R5["Cincin 5 · domain<br/>database, net, security, term, shell, cli, mesh, storage, redis, protobuf, search, compress, money, ..."]
     R55["Cincin 5.5 · integration-client<br/>security.{sigstore,tuf,oidc,secrets,transparency_log,spiffe.workload_api,x509.{crl,ocsp,verifier}}, mesh.{xds.client,k8s}"]
@@ -97,12 +97,12 @@ Setiap modul pustaka standar dan penimpaan submodul yang dideklarasikan di `core
 
 | Cincin | Nama | Kohesif | Modul Terdeklarasi (`core/rings.toml`) | Peran Arsitektural |
 |---|---|---|---|---|
-| `0` | `primitive` | Ya (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `text.text` | Kosakata bahasa yang dirujuk oleh tata bahasa, pemeriksa tipe, `@derive`, dan prelude |
+| `0` | `primitive` | Ya (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `collections.slice`, `text.text`, `text.char`, `text.binary64` | Kosakata bahasa yang dirujuk oleh tata bahasa, pemeriksa tipe, `@derive`, dan prelude |
 | `0.5` | `contract` | Tidak | `context.random`, `base.serde` | Protokol murni dan kontrak `context` yang hanya bergantung pada Cincin `0`, tanpa implementasi platform atau I/O |
-| `1` | `platform` | Ya | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` | Batas perangkat keras, syscall, alokator CBGR, pengurutan memori, lingkungan proses, dan nilai alamat |
+| `1` | `platform` | Ya | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` | Batas perangkat keras, metadata target, primitif SIMD, syscall, alokator CBGR, pengurutan memori, lingkungan proses, dan nilai alamat |
 | `1.5` | `byte-primitive` | Tidak | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.hkdf`, `security.kdf.pbkdf2`, `security.cipher`, `security.aead` | Komputasi murni atas byte: digest, MAC berkunci, entropi, operasi waktu-konstan, kurva eliptik, KDF, cipher, dan AEAD |
-| `2` | `data` | Tidak | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Kontainer, pemformatan, serialisasi, matematika aljabar, SIMD, I/O sinkron, jam dinding/monotonik, kunci sinkronisasi, dan algoritma nilai |
-| `3` | `runtime` | Tidak | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Layanan eksekusi: eksekutor asinkron, tugas, kanal, supervisi terstruktur, cakupan sistem konteks DI, observabilitas, dan matematika berbasis runtime |
+| `2` | `data` | Tidak | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Kontainer, pemformatan, serialisasi, matematika aljabar, pembantu SIMD tingkat-byte, penguraian URL, pembantu interupsi, I/O sinkron, jam dinding/monotonik, kunci sinkronisasi, dan algoritma nilai |
+| `3` | `runtime` | Tidak | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Layanan eksekusi: eksekutor asinkron, tugas, kanal, supervisi terstruktur, cakupan sistem konteks DI, pemantauan sinyal, observabilitas, dan matematika berbasis runtime |
 | `4` | `language-services` | Tidak | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` | Metapemrograman waktu-kompilasi, manifes/penandatanganan paket, jembatan kernel pembuktian, API verifikasi, skrip tertanam, dan diagnostik |
 | `5` | `domain` | Tidak | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.frameworks`, `math.foundations`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` | Subsistem aplikasi penuh: klien SQLite/Postgres/MySQL, jaringan HTTP/TLS/QUIC, keamanan X.509/kebijakan, TUI, DSL CLI/shell, adaptor |
 | `5.5` | `integration-client` | Tidak | `security.spiffe.workload_api`, `security.x509.crl_client`, `security.x509.ocsp_client`, `security.x509.verifier`, `security.sigstore`, `security.tuf`, `security.oidc`, `security.transparency_log`, `security.secrets`, `mesh.xds.client`, `mesh.k8s` | Klien integrasi pemanggil jaringan yang duduk tepat di atas `net` (Cincin `5`) |
@@ -148,8 +148,8 @@ Pemeriksaan siklus *hanya* melewati cincin yang ditandai secara eksplisit `cohes
 
 Cincin sebuah berkas diresolusi oleh **awalan terpanjang yang dideklarasikan** di `core/rings.toml`. Hal ini memungkinkan satu direktori yang dihadapi pengguna membentang di beberapa cincin secara rapi:
 
-- **Penimpaan ke bawah**: `collections.list`, `collections.map`, `collections.set`, dan `text.text` turun ke Cincin `0` sementara kontainer khusus (`deque`, `btree`, `bloom`) serta regex/pemformatan tetap di Cincin `2`; `sync.atomic` dan `net.addr` turun ke Cincin `1` sementara mutex tetap di Cincin `2` dan resolusi DNS (`net.resolve`) tetap di Cincin `5`.
-- **Penimpaan ke atas**: `base.serde` naik ke Cincin `0.5` (protokol serialisasi yang tidak dipakai Cincin `0`), `base.env` naik ke Cincin `1` (kueri lingkungan OS), dan algoritma nilai (`base.semver`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) naik ke Cincin `2`.
+- **Penimpaan ke bawah**: `collections.{list,map,set,slice}` dan `text.{text,char,binary64}` turun ke Cincin `0` sementara kontainer khusus (`deque`, `btree`, `bloom`) serta regex/pemformatan tetap di Cincin `2`; `sync.atomic` dan `net.addr` turun ke Cincin `1` sementara mutex tetap di Cincin `2` dan resolusi DNS (`net.resolve`) tetap di Cincin `5`; `net.url` turun ke Cincin `2`.
+- **Penimpaan ke atas**: `base.serde` naik ke Cincin `0.5` (protokol serialisasi yang tidak dipakai Cincin `0`), `base.env` naik ke Cincin `1` (kueri lingkungan OS), `simd.bytes`, `sys.interrupt`, dan algoritma nilai (`base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) naik ke Cincin `2`, dan `sys.signal` naik ke Cincin `3` bersama `signal`.
 
 Karena resolusi awalan melihat modul payung pada cincinnya sendiri, berkas Cincin `0` harus mengimpor submodul pendefinisi (`mount core.collections.list.List;`) alih-alih payung Cincin `2` (`mount core.collections.List;`), yang akan memunculkan dependensi ke atas.
 

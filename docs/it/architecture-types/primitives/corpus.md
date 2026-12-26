@@ -5,7 +5,7 @@ description: "Il lato corpus di ATS-V: varianti di CorpusInvariant, dichiarazion
 slug: "/it/docs/architecture-types/primitives/corpus"
 locale: "it"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "2a1e3004ccda16be"
+canonicalSha256: "6b2ae6f8d740b01d"
 ---
 
 # Corpus — primitive cross-cog {#corpus-cross-cog-primitives}
@@ -193,7 +193,7 @@ module my_app.root;
 ```
 
 Passare nomi di campi non riconosciuti a `@arch_corpus(...)` produce
-`ArchParseError::UnknownField`. Quando `invariants` viene omesso, si applica
+`ArchParseError.UnknownField`. Quando `invariants` viene omesso, si applica
 per impostazione predefinita l'intero elenco canonico dei 4 invarianti.
 
 ## 5. Walker transitivo dei peer (AP-019 / AP-024) {#5-transitive-peer-walker-ap-019-ap-024}

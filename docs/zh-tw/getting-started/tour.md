@@ -1,10 +1,10 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: 語言導覽
 description: 十分鐘快速瀏覽 Verum — 型別、協定、精化型別、參考、上下文、並行、驗證與後設程式設計。
 locale: "zh-tw"
 canonicalId: "getting-started/tour"
-canonicalSha256: "727f1ccede4af4bc"
+canonicalSha256: "7f8e5bc9dda4ef84"
 slug: "/zh-tw/docs/getting-started/tour"
 ---
 
@@ -79,7 +79,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 ```
 
 精化述詞是型別本身的一部分。當數值從無約束型別流向受精化型別的邊界時會進行檢查，
-並在證明成功後於執行時期完全消除。SMT 權能路由器（`verum_smt.BackendSwitcher`）
+並在證明成功後於執行時期完全消除。SMT 權能路由器（`verum_smt::SmtBackendSwitcher`）
 會依據述詞所使用的理論組合，選擇單一配接器或投資組合式求解後端。
 
 ## 5. 三層參考模型 {#5-three-tier-references}
@@ -173,7 +173,8 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
   **13 種驗證策略**——`runtime`、`static`、`fast`、`complexity_typed`、`formal`、
   `proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、
   `coherent` 與 `synthesize`——外加受稽核追蹤的 `assume` 逃生艙口
-  （`verum audit --assumptions`）。請參閱[漸進式驗證](/zh-tw/docs/verification/gradual-verification)。
+  （可透過 `verum audit --proof-honesty` 檢視證明與公理清冊，並透過
+  `verum audit --framework-axioms` 檢視外部公設）。請參閱[漸進式驗證](/zh-tw/docs/verification/gradual-verification)。
 
 ## 9. 相依型別與定理 {#9-dependent-types-and-theorems}
 

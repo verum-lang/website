@@ -1,10 +1,10 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: Przewodnik po języku
 description: "Dziesięciominutowy przegląd języka Verum — typy, protokoły, typy uściślające, referencje, konteksty, współbieżność, weryfikacja i metaprogramowanie."
 locale: "pl"
 canonicalId: "getting-started/tour"
-canonicalSha256: "727f1ccede4af4bc"
+canonicalSha256: "7f8e5bc9dda4ef84"
 slug: "/pl/docs/getting-started/tour"
 ---
 
@@ -85,7 +85,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 Predykaty uściślające są częścią typu. Są one sprawdzane na granicach, gdzie
 wartości przepływają od typów nieograniczonych do uściślonych, i wymazywane
 w czasie wykonania, gdy dowód się powiedzie. Router możliwości SMT
-(`verum_smt.BackendSwitcher`) wybiera backend — pojedynczy adapter lub
+(`verum_smt::SmtBackendSwitcher`) wybiera backend — pojedynczy adapter lub
 portfolio — na podstawie mieszanki teorii występujących w predykacie.
 
 ## 5. Trójpoziomowe referencje {#5-three-tier-references}
@@ -182,7 +182,9 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
   `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
   `reliable`, `certified`, `coherent_static`, `coherent_runtime`,
   `coherent` oraz `synthesize` — a także śledzoną audytem klapę bezpieczeństwa
-  `assume` (`verum audit --assumptions`). Zobacz
+  `assume` (inwentarze dowodów i aksjomatów można zbadać za pomocą
+  `verum audit --proof-honesty`, a postulaty zewnętrzne za pomocą
+  `verum audit --framework-axioms`). Zobacz
   [Weryfikacja stopniowa](/pl/docs/verification/gradual-verification).
 
 ## 9. Typy zależne i twierdzenia {#9-dependent-types-and-theorems}

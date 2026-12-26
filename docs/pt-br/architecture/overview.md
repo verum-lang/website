@@ -4,7 +4,7 @@ title: Visão geral da arquitetura
 description: "A arquitetura em camadas do compilador Verum — orientada a VBC (VBC-first), SMT com roteamento por capacidades e os dois sentidos de \"nível\" mantidos separados."
 locale: "pt-br"
 canonicalId: "architecture/overview"
-canonicalSha256: "9b5528b41a43f182"
+canonicalSha256: "51110d0801c3e46c"
 slug: "/pt-br/docs/architecture/overview"
 ---
 
@@ -28,7 +28,7 @@ nativo LLVM AOT). Os níveis de CBGR são os três tipos de referência —
 `&T` (verificado em tempo de execução), `&checked T` e `&unsafe T` (custo
 zero de verificação de desreferência sob AOT) — e são o que
 `CbgrTier::Tier0/1/2` nomeia em `verum_vbc`. O compilador é um workspace
-Rust com 42 membros organizado em cinco camadas, além de uma fina
+Rust com 43 membros organizado em cinco camadas, além de uma fina
 Camada 1.5 de definições compartilhadas de tipos de protocolo para
 quebrar o que de outra forma seria uma dependência circular entre o
 sistema de tipos e o backend SMT.
@@ -138,6 +138,8 @@ A tabela destaca os componentes principais. Os crates de suporte incluem:
 - os sete crates internos de binding para LLVM / MLIR sob `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — o projeto não utiliza `inkwell` nem `melior`;
+- dois crates internos de binding para resolvedores SMT (`cvc5-sys`, `z3-src`)
+  por trás de `verum_smt`;
 - os cinco crates executores sob `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
@@ -222,7 +224,12 @@ completos das fases:
 - Caminho MLIR GPU AOT (`verum.tensor` → `linalg` → `gpu` → PTX / HSACO /
   SPIR-V / Metal) acionado por `@device(gpu)`.
 - Arquivos VBC portadores de provas com substituição dupla `verum-native/1` +
-  reprodução NbE (`verum_proof`) e exportação para Coq / Lean / Isabelle / Agda.
+  reprodução NbE (`verum_proof`). `verum export` suporta `typed-ir` e
+  `owl2-fs` e recusa a exportação de teoremas para provadores externos de forma
+  *fail-closed* (código de saída `106`), enquanto `verum audit --kernel-soundness`
+  e `--external-prover-replay` exportam o catálogo abstrato de esquemas de
+  solidez do núcleo de 38 regras para Lean, Coq, Isabelle (fragmento estrutural)
+  e Agda (inventário).
 - Geração de autodiff (VJP) para funções `@differentiable`.
 - Tipos coindutivos com análise de produtividade.
 
@@ -332,10 +339,11 @@ toda função:
 - **Sistema de contextos (injeção de dependências em tempo de execução)** —
   declarado com `context`, instalado com `provide` e requisitado via
   `using [Logger, Database, ...]`. Contextos da biblioteca padrão em
-  `core/context/standard.vr` (`Logger`, `Database`, `Clock`, `Metrics`,
-  `RateLimiter`) e contextos definidos pelo usuário nunca são ambientais; um
-  local de chamada enxerga na assinatura toda dependência de tempo de
-  execução exigida.
+  `core/context/standard.vr` (`Logger`, `Database`, `Auth`, `Config`,
+  `Cache`, `Metrics`, `Tracer`, `Clock`, `FileSystem`, além do `Random`
+  reexportado de `core/context/random.vr`) e contextos definidos pelo usuário
+  nunca são ambientais; um local de chamada enxerga na assinatura toda
+  dependência de tempo de execução exigida.
 - **Propriedades computacionais (rastreamento de efeitos colaterais em tempo
   de compilação)** — `Pure`, `IO`, `Async`, `Fallible` e `Mutates` são
   rastreadas em tempo de compilação com custo zero em tempo de execução
@@ -488,5 +496,5 @@ fases por crate.
   — impressão digital e estratégia de cache.
 - **[Ambiente de execução (θ+)](/pt-br/docs/architecture/execution-environment)**
   — memória unificada por tarefa / capacidades / recuperação / concorrência.
-- **[Mapa de crates](/pt-br/docs/architecture/crate-map)** — todos os 42
+- **[Mapa de crates](/pt-br/docs/architecture/crate-map)** — todos os 43
   crates do workspace com arquivos-chave e ordem de compilação.

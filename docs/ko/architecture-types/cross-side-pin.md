@@ -5,7 +5,7 @@ description: "Verum 측 `core.architecture.*` 선언이 Rust 측 `verum_kernel::
 slug: "/ko/docs/architecture-types/cross-side-pin"
 locale: "ko"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "73e287727d595b95"
+canonicalSha256: "6c1cfbf9019146ef"
 ---
 
 # 교차 측 정렬 — 커널 ↔ Verum 핀 테스트 {#cross-side-alignment-kernel-verum-pin-tests}
@@ -15,7 +15,7 @@ ATS-V는 구현을 두 측으로 나눕니다:
 - **Verum 측**(`core/architecture/*.vr`)은 cog가 `@arch_module(...)`과 순수 데이터 분석 헬퍼를 작성할 때 보게 되는 표면으로, 타입, 배리언트, 헬퍼 함수, `@kernel_discharge(...)` 공리로 구성됩니다.
 - **커널 측**(`crates/verum_kernel/src/arch*.rs`)은 `@arch_module(...)`을 파싱하고, `Shape`를 구축하며, 46개 패턴 카탈로그(`AP-001`..`AP-046`)를 실행하고, 내장 함수(intrinsics)를 통해 아키텍처 불변식을 해소하는 Rust 구현입니다.
 
-양측은 반드시 일치해야 합니다. 파서는 `Tier::Check`를 구축하기 위해 배리언트 문자열 `"Check"`를 받습니다. 만약 Verum 측 타입이 `Tier.TierCheck`로 명명된다면 어떤 cog도 파싱 가능한 선언을 생성할 수 없습니다. 교차 측 핀 테스트 스위트는 이러한 종류의 조용한 드리프트(silent drift)를 원천적으로 제거합니다.
+양측은 반드시 일치해야 합니다. 파서는 `verum_kernel::arch::Tier::Check`를 구축하기 위해 배리언트 문자열 `"Check"`를 받습니다. 만약 Verum 측 타입이 `Tier.TierCheck`로 명명된다면 어떤 cog도 파싱 가능한 선언을 생성할 수 없습니다. 교차 측 핀 테스트 스위트는 이러한 종류의 조용한 드리프트(silent drift)를 원천적으로 제거합니다.
 
 ## 1. 동기화 유지 대상 {#1-what-stays-in-sync}
 
@@ -94,6 +94,8 @@ ATS-V는 구현을 두 측으로 나눕니다:
 | `CorpusViolation` | `core.architecture.corpus.CorpusViolation` | `verum_kernel::arch_corpus::CorpusViolation` | 레코드 |
 | `CorpusReport` | `core.architecture.corpus.CorpusReport` | `verum_kernel::arch_corpus::CorpusReport` | 레코드 |
 
+어트리뷰트 파싱의 경우 `core.architecture.parse.ArchParseError`는 5개의 표준 Verum 오류 배리언트(`UnknownField`, `InvalidValue`, `MissingRequired`, `UnknownVariant`, `NotAnArchModuleAttribute`)를 미러링하고 `Display`, `Debug`, `PartialEq`, `Eq`를 구현하는 반면, `verum_kernel::arch_parse::ArchParseError`는 암묵적 재정의 우선순위가 없는 중복 선언이나 필드를 위해 커널 전용의 6번째 배리언트인 `DuplicateDeclaration`을 추가합니다.
+
 ### 1.6 헬퍼 함수 정렬 {#1-6-helper-function-alignment}
 
 핀 스위트는 고정된 커널 `tag()` / `code()` / `rank()` / 술어 메서드가 `core/architecture/*.vr` 전반에 걸쳐 일치하는 Verum 측 `public fn` 헬퍼를 갖도록 강제합니다:
@@ -142,7 +144,7 @@ CI가 핀 스위트를 실행할 때 어느 한쪽 방향으로라도 드리프�
 
 ## 3. 주석이 아닌 실제 테스트를 사용하는 이유 {#3-why-a-real-test-rather-than-a-comment}
 
-실행 가능한 테스트 없이 "교차 측 정렬이 고정되어 있다"고 주장하는 주석은 *거짓 불변식(lying invariant)* 을 만듭니다. Verum 측 선언이 커널 파서와 조용히 어긋날 수 있기 때문입니다(예: `arch_parse::parse_tier`가 `"Check"`만 허용하는데 `| TierCheck`를 선언하는 경우). `pin_tier_variants_aligned`는 `| Check`가 존재하고 `| TierCheck`가 부재함을 명시적으로 단언하여, 정렬 규칙을 단순한 산문이 아닌 빌드에서 강제되는 검사로 전환합니다.
+실행 가능한 테스트 없이 "교차 측 정렬이 고정되어 있다"고 주장하는 주석은 *거짓 불변식(lying invariant)* 을 만듭니다. Verum 측 선언이 커널 파서와 조용히 어긋날 수 있기 때문입니다(예: `verum_kernel::arch_parse::parse_tier`가 `"Check"`만 허용하는데 `| TierCheck`를 선언하는 경우). `pin_tier_variants_aligned`는 `| Check`가 존재하고 `| TierCheck`가 부재함을 명시적으로 단언하여, 정렬 규칙을 단순한 산문이 아닌 빌드에서 강제되는 검사로 전환합니다.
 
 ## 4. 새 배리언트 추가 — 워크플로 {#4-adding-a-new-variant-the-workflow}
 
@@ -193,7 +195,7 @@ CI가 핀 스위트를 실행할 때 어느 한쪽 방향으로라도 드리프�
 
 ### `pin_universal_arch_module_coverage_in_core` {#pinuniversalarchmodulecoverageincore}
 
-`core/` 아래(`target/` 제외)에서 재귀적으로 탐색했을 때 `module core...;` 헤더로 파싱되는 모든 `.vr` 파일은 `verum_fast_parser::FastParser`와 `verum_kernel::arch_parse::declared_arch_shape_of_module`이 수용하는 유효한 모듈 경계 `@arch_module(...)` 메타데이터를 포함해야 합니다. 이는(증명 커버리지나 모듈 적합성이 아닌) 선언 커버리지를 단언하며, 우발적인 디렉터리 삭제를 방지하기 위해 최소 1500개 이상의 주석 달린 cog라는 정상성(sanity) 하한선을 고정합니다. `module core...;` 헤더가 없는 파일은 자동으로 건너뜁니다.
+`core/` 표준 라이브러리는 모든 모듈을 포함하는 `.vr` 파일 전반에 걸쳐 **100% `@arch_module` 커버리지**를 유지합니다. 즉, `core/` 아래(`target/` 제외)에서 재귀적으로 탐색했을 때 `module core...;` 헤더로 파싱되는 모든 `.vr` 파일은 `verum_fast_parser::FastParser`와 `verum_kernel::arch_parse::declared_arch_shape_of_module`이 수용하는 유효한 모듈 경계 `@arch_module(...)` 메타데이터를 포함해야 합니다. 이는(증명 커버리지나 모듈 적합성이 아닌) 모듈을 포함하는 파일에 누락이 전혀 없는 완전한 선언 커버리지를 단언하며, 우발적인 디렉터리 삭제를 방지하기 위해 `k_arch_v_alignment.rs`의 회귀 정상성(sanity) 하한선(최소 1500개 이상의 주석 달린 cog)으로 뒷받침됩니다. `module core...;` 헤더가 없는 파일은 자동으로 건너뜁니다.
 
 ### `pin_counterfactual_helpers_present` / `pin_adjunction_helpers_present` / `pin_yoneda_helpers_present` {#pincounterfactualhelperspresent-pinadjunctionhelperspresent-pinyonedahelperspresent}
 
@@ -273,7 +275,7 @@ CI가 핀 스위트를 실행할 때 어느 한쪽 방향으로라도 드리프�
 | `anti_patterns.vr` ↔ `arch_anti_pattern.rs` | 4 | `AntiPatternCode`, `Severity`, `AntiPatternViolation`, `DiagnosticContext` |
 | `corpus.vr` ↔ `arch_corpus.rs` | 3 | `CorpusInvariant`, `CorpusViolation`, `CorpusReport` |
 | `composition.vr` ↔ `arch_composition.rs` | 1 | `CompositionResult` |
-| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` |
+| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` (`Display`, `Debug`, `PartialEq`, `Eq`를 구현하는 5개의 Verum 배리언트; 커널은 6번째 `DuplicateDeclaration` 배리언트 추가) |
 | `phase.vr` ↔ `arch_phase.rs` | 4 | `ModuleArchResult`, `ArchPhaseReport`, `CompositionStep`, `CompositionVerificationReport` |
 | `mtac.vr` ↔ `arch_mtac.rs` | 11 | `TimePoint`, `DecisionOption`, `Decision`, `Observer`, `ArchProposition`, `ModalAssertion`, `ComplexityClass`, `Reversibility`, `ArchEvolution`, `CounterfactualPair`, `AdjunctionWitness` |
 | `counterfactual.vr` ↔ `arch_counterfactual.rs` | 6 | `ArchMetric`, `MetricValue`, `InvariantStatus`, `MetricComparison`, `InvariantEvaluation`, `CounterfactualReport` |

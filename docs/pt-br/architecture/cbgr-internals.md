@@ -4,7 +4,7 @@ title: Funcionamento Interno do CBGR
 description: "Documentação do Verum: Funcionamento Interno do CBGR."
 locale: "pt-br"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/pt-br/docs/architecture/cbgr-internals"
 ---
 
@@ -208,7 +208,7 @@ atinge `GEN_MAX`, ele:
    ABA).
 2. Redefine `generation` de volta para `GEN_INITIAL` via CAS.
 3. Notifica o gerenciador global de épocas
-   (`core/mem/epoch.vr::notify_generation_wraparound`).
+   (`core.mem.epoch.notify_generation_wraparound` em `core/mem/epoch.vr`).
 
 Qualquer referência obsoleta que carregue a época anterior falha na
 validação em sua próxima desreferenciação, mesmo que o contador de

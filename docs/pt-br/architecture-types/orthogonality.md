@@ -5,7 +5,7 @@ description: "Por que Verum mantém três dimensões independentes de rastreamen
 slug: "/pt-br/docs/architecture-types/orthogonality"
 locale: "pt-br"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "ce610216623ad7e1"
+canonicalSha256: "640b4e8855328911"
 ---
 
 # Três eixos ortogonais — Capacidade, Propriedade, Contexto {#three-orthogonal-axes-capability-property-context}
@@ -73,7 +73,10 @@ fn log_result(x: Int) -> Int
 ```
 
 - **Capacidade:** o *cog* declara `Capability.Read(ResourceTag.Logger)`
-  (ou o rótulo personalizado canônico `Capability.Custom("logger")`) em
+  (ou a capacidade personalizada canônica grafada como
+  `Capability.Custom("logger")` dentro de `@arch_module(...)`,
+  correspondendo à variante Verum `Capability.CustomCapability("logger")` em
+  `core.architecture.types.Capability`) em
   seu `requires` ao fixar sua superfície arquitetural de capacidades. A
   função em si não introduz uma nova declaração arquitetural.
 - **Propriedade:** `{IO}` — o corpo realiza E/S via `Logger`.
@@ -125,8 +128,9 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 - **Capacidade:** o cog fixa
   `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)` (para
   gRPC de saída), `Capability.Read(ResourceTag.Logger)` e
-  `Capability.Custom("tracing")` (da ontologia canônica de capacidades
-  em `core.architecture.capability_ontology`).
+  `Capability.Custom("tracing")` em `@arch_module(...)` (representada como
+  `Capability.CustomCapability("tracing")` no enum `Capability` do Verum e
+  registrada em `core.architecture.capability_ontology`).
 - **Propriedade:** `{Async, Fallible, IO}`.
 - **Contexto:** `using [FraudClient, Logger, Tracer]`.
 
@@ -371,8 +375,10 @@ aplica-se a *uma* chamada.
 Não. `using [Logger]` é uma *ligação de DI em tempo de execução* — um
 provedor `Logger` deve ser fornecido via `provide` no local de chamada.
 A capacidade arquitetural correspondente é
-`Capability.Read(ResourceTag.Logger)` (ou
-`Capability.Custom("logger")`), que é uma permissão arquitetural em
+`Capability.Read(ResourceTag.Logger)` (ou a grafia
+`Capability.Custom("logger")` em `@arch_module(...)`, representada como
+`Capability.CustomCapability("logger")` em
+`core.architecture.types.Capability`), que é uma permissão arquitetural em
 tempo de compilação em `@arch_module(...)`. Os dois vivem em camadas
 diferentes e respondem a perguntas diferentes.
 

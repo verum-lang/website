@@ -4,7 +4,7 @@ title: "Toán tử"
 description: "Bảng toán tử đầy đủ — độ ưu tiên, tính kết hợp và giao thức nạp chồng."
 locale: "vi"
 canonicalId: "reference/operators"
-canonicalSha256: "bebc81aaae2a6599"
+canonicalSha256: "401c915f3074a7ea"
 slug: "/vi/docs/reference/operators"
 ---
 
@@ -17,27 +17,36 @@ và giao thức bạn nạp chồng để thay đổi hành vi của toán tử 
 
 Từ **chặt nhất** (được định giá trước) đến **lỏng nhất**.
 
-| Độ ưu tiên | Toán tử                                                        | Tính kết hợp | Giao thức nạp chồng         |
-|-----------:|----------------------------------------------------------------|--------------|---------------------------|
-| 1          | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`      | trái         | —                         |
-| 2          | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&unsafe x`, `*x` | tiền tố   | `Neg`, `Not`, `BitNot` / `Deref` |
-| 3          | `as` (ép kiểu)                                                 | trái         | `From`, `Into`            |
-| 4          | `**` (lũy thừa)                                                | phải         | `Pow`                     |
-| 5          | `*`, `/`, `%`                                                  | trái         | `Mul`, `Div`, `Rem`       |
-| 6          | `+`, `-`                                                       | trái         | `Add`, `Sub`              |
-| 7          | `<<`, `>>`                                                     | trái         | `Shl`, `Shr`              |
-| 8          | `&` (AND theo bit)                                             | trái         | `BitAnd`                  |
-| 9          | `^` (XOR theo bit)                                             | trái         | `BitXor`                  |
-| 10         | `\|` (OR theo bit)                                             | trái         | `BitOr`                   |
-| 11         | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is`                   | trái         | `Eq`, `Ord` / `PartialOrd`|
-| 12         | `&&` (AND logic)                                               | trái         | đoản mạch (short-circuit) |
-| 13         | `\|\|` (OR logic)                                              | trái         | đoản mạch (short-circuit) |
-| 14         | `??`, `..`, `..=`, `->` / `implies`, `=>`, `<->` / `iff`       | phải         | —                         |
-| 15         | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | phải     | `AddAssign`, `SubAssign`, …|
-| 16         | `\|>` (đường ống)                                              | trái         | —                         |
+| Độ ưu tiên | Toán tử                                                                         | Tính kết hợp  | Giao thức nạp chồng                          |
+|-----------:|---------------------------------------------------------------------------------|---------------|----------------------------------------------|
+| 1          | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`                       | trái          | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 2          | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | tiền tố | `Neg`, `Not`, `Deref` |
+| 3          | `as` (ép kiểu)                                                                  | trái          | — (ép kiểu do trình biên dịch kiểm tra)      |
+| 4          | `**` (lũy thừa)                                                                 | phải          | — (phép toán số học tích hợp sẵn)            |
+| 5          | `*`, `/`, `%`                                                                   | trái          | `Mul`, `Div`, `Rem`                          |
+| 6          | `+`, `-`                                                                        | trái          | `Add`, `Sub`                                 |
+| 7          | `<<`, `>>`                                                                      | trái          | `Shl`, `Shr`                                 |
+| 8          | `&` (AND theo bit)                                                              | trái          | `BitAnd`                                     |
+| 9          | `^` (XOR theo bit)                                                              | trái          | `BitXor`                                     |
+| 10         | `\|` (OR theo bit)                                                              | trái          | `BitOr`                                      |
+| 11         | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`                         | trái          | `Eq` / `PartialEq`, `Ord` / `PartialOrd`     |
+| 12         | `&&` (AND logic)                                                                | trái          | đoản mạch (short-circuit)                    |
+| 13         | `\|\|` (OR logic)                                                               | trái          | đoản mạch (short-circuit)                    |
+| 14         | `..`, `..=` (khoảng)                                                            | không kết hợp | —                                            |
+| 15         | `??` (kết hợp rỗng)                                                             | phải          | —                                            |
+| 16         | `->` / `implies`, `=>`, `<->` / `iff` (kéo theo / tương đương hai chiều)        | phải          | —                                            |
+| 17         | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`              | phải          | `AddAssign`, `SubAssign`, …                  |
+| 18         | `\|>` (đường ống)                                                               | trái          | —                                            |
 
 **Số nhỏ hơn = gắn kết chặt hơn.** `a + b * c` được phân tích cú pháp thành
 `a + (b * c)` vì `*` (5) gắn kết chặt hơn `+` (6).
+
+**Khoảng, kết hợp rỗng, và phép kéo theo chiếm ba mức riêng biệt**
+(14, 15, và 16): `..` / `..=` gắn kết chặt hơn `??`, còn `??` gắn kết
+chặt hơn `->` / `implies` / `=>` / `<->` / `iff`. Cả `??` và các toán tử
+kéo theo đều kết hợp theo chiều phải (`a ?? b ?? c` được nhóm thành
+`a ?? (b ?? c)` và `P implies Q implies R` được nhóm thành
+`P implies (Q implies R)`).
 
 **Ba toán tử theo bit nằm ở ba mức khác nhau, không phải một mức** — `&`
 chặt hơn `^`, và `^` chặt hơn `|`, giống như trong C. Do đó `a | b & c` là
@@ -50,9 +59,9 @@ bị trình kiểm tra kiểu từ chối (một giá trị `Bool` được so s
 `a < b && b < c` thay thế. `is` và `in` cũng nằm ở mức này.
 
 **Phép gán lấy toàn bộ vế phải**: `x = a ?? b` là
-`x = (a ?? b)`. Chỉ có toán tử đường ống `|>` là lỏng hơn, nên `x = a |> f`
-được nhóm thành `(x = a) |> f` — hãy đặt ngoặc đơn nếu bạn muốn truyền
-giá trị qua đường ống: `x = (a |> f)`.
+`x = (a ?? b)`. Chỉ có toán tử đường ống `|>` (mức 18) là lỏng hơn, nên
+`x = a |> f` được nhóm thành `(x = a) |> f` — hãy đặt ngoặc đơn nếu bạn
+muốn truyền giá trị qua đường ống: `x = (a |> f)`.
 
 **Toán tử tiền tố gắn kết chặt hơn `as`**: `-a as Int` là
 `(-a) as Int`, và `-2 ** 2` là `(-2) ** 2`.
@@ -68,10 +77,8 @@ Triển khai giao thức tương ứng được liệt kê để làm cho một 
 | `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
 | `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
 | `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
-| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
 | `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
-| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
-| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `!a`, `~a`     | `Not`                    | `fn not(self) -> Self.Output`                         |
 | `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
 | `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
 | `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
@@ -81,7 +88,7 @@ Triển khai giao thức tương ứng được liệt kê để làm cho một 
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
 | (tương tự cho `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`) |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
-| `a < b`        | `Ord`, `PartialOrd`      | qua `cmp(&Self) -> Ordering`                          |
+| `a < b`        | `Ord`, `PartialOrd`      | `fn cmp(&self, other: &Self) -> Ordering` / `fn partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
@@ -118,6 +125,7 @@ Các toán tử này có ngữ nghĩa cố định:
 |-----------|---------------------------------------------------------|
 | `&&`      | AND logic, đoản mạch (bỏ qua vế phải nếu vế trái sai).  |
 | `\|\|`    | OR logic, đoản mạch.                                    |
+| `**`      | Lũy thừa (phép toán số học tích hợp sẵn; kết hợp theo chiều phải). |
 | `=`       | Phép gán.                                               |
 | `..`      | Khoảng loại trừ cận trên.                               |
 | `..=`     | Khoảng bao gồm cận trên.                                |
@@ -154,7 +162,7 @@ kiểu phần tử của nó.
 ## Toán tử tham chiếu một ngôi {#unary-reference-operators}
 
 ```verum
-&x              // quản lý tầng 0 (CBGR 1.2–1.7 ns)
+&x              // quản lý tầng 0 (mục tiêu CBGR < 15 ns)
 &checked x      // chứng minh bởi trình biên dịch tầng 1 (0 ns)
 &unsafe x       // chứng minh bởi lập trình viên tầng 2 (0 ns), cần khối `unsafe`
 &mut x          // tham chiếu khả biến
@@ -192,7 +200,7 @@ biểu thức kiểm tra tại những nơi có thể truy cập được.
 :::note{title="`is` không nhận điều kiện bảo vệ (guard), và phép kiểm tra kiểu là một mẫu"}
 
 **Một điều kiện bảo vệ sau mẫu là lỗi phân tích cú pháp.** Không có dạng `is P if cond`;
-`matches!(x, P if cond)` trở thành một biểu thức `match` với nhánh có điều kiện bảo vệ.
+một phép kiểm tra mẫu có điều kiện bảo vệ phải được viết dưới dạng `match` với nhánh có điều kiện bảo vệ.
 
     if v is Some2(n) if n > 0 { ... }
     error<E018>: Parse error: unexpected keyword `if`, expected `{`
@@ -214,17 +222,23 @@ Xem [language/patterns](/vi/docs/language/patterns) và
 
 ## Toán tử `as` {#the-as-operator}
 
-`as` thực hiện **chuyển đổi giá trị** — không phải diễn giải lại vùng nhớ thô:
+`as` thực hiện **một phép chuyển đổi được trình biên dịch kiểm tra** giữa
+các kiểu nguyên thủy, số học, ký tự, boolean, con trỏ, tham chiếu và
+đối tượng giao thức tương thích:
 
 ```verum
-let n: Int = 3.7 as Int;        // cắt cụt thành 3 (qua Float.to_int)
-let s: Int = "42" as Int;       // phân tích cú pháp — lỗi tại thời điểm biên dịch nếu không thể
+let n: Int = 3.7 as Int;        // cắt cụt về 0 thành 3 (kèm cảnh báo cắt cụt)
+let code: Int = 'A' as Int;     // giá trị vô hướng Unicode (65)
 let p: &unsafe Byte = slice.as_ptr();
 let b: Byte = n as Byte;
 ```
 
-`as` điều phối đến giao thức `From`/`Into` khi được triển khai, hoặc
-đến một chuyển đổi tích hợp sẵn trong trình biên dịch đối với các kiểu nguyên thủy.
+`as` **không** điều phối đến các giao thức `From` / `Into` và không thể
+phân tích `Text` (viết `"42" as Int` là một lỗi kiểu). Để phân tích văn
+bản, hãy dùng `Text.parse_int()` hoặc `FromStr.from_str` (ví dụ
+`"42".parse_int()` hoặc `Int.from_str(&"42")`). Đối với các phép chuyển
+đổi kiểu do người dùng định nghĩa, hãy gọi `From.from(...)`, `.into()`,
+`TryFrom.try_from(...)`, hoặc `.try_into()`.
 
 ## Đường ống `|>` và đường ống phương thức `|> .method()` {#pipe-and-method-pipe-method}
 
@@ -273,7 +287,7 @@ let name = preferred ?? default ?? "anonymous";
 ```
 
 `a ?? b` trả về `a.unwrap()` nếu `a.is_some()`, ngược lại trả về `b`. Xâu chuỗi
-kết hợp theo chiều trái.
+kết hợp theo chiều phải (`a ?? b ?? c` được nhóm thành `a ?? (b ?? c)`).
 
 ## Lan truyền lỗi `?` {#error-propagation}
 

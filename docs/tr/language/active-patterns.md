@@ -4,7 +4,7 @@ title: Etkin Desenler
 description: "F# tarzı kullanıcı tanımlı desenler — tam, kısmi ve parametreli."
 locale: "tr"
 canonicalId: "language/active-patterns"
-canonicalSha256: "338e160592facad1"
+canonicalSha256: "272b4e3851b09d28"
 slug: "/tr/docs/language/active-patterns"
 ---
 
@@ -119,7 +119,7 @@ kullanır: `InRange(0, 100)()`.
 bağlayabileceği bir `T` üretir:
 
 ```verum
-pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int();
+pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int().ok();
 
 match input {
     ParseInt()(n) => print(f"parsed {n}"),
@@ -133,13 +133,18 @@ match input {
 Parametreli kısmi desenler de aynı şekilde çalışır:
 
 ```verum
+mount core.text.regex.Regex;
+
 pattern RegexMatch(re: Text)(s: &Text) -> Maybe<List<Text>> =
-    Regex.new(re).captures(s).map(|caps| caps.groups());
+    match Regex.new(re) {
+        Result.Ok(compiled) => compiled.captures(s.clone()),
+        Result.Err(_) => Maybe.None,
+    };
 
 fn describe(email: &Text) {
     match email {
         RegexMatch("^([^@]+)@([^@]+)$")(groups) =>
-            print(f"user = {groups[0]}, domain = {groups[1]}"),
+            print(f"user = {groups[1]}, domain = {groups[2]}"),
         _ => print("invalid email"),
     }
 }
@@ -150,7 +155,7 @@ Veya parametresiz yalın biçim:
 ```verum
 pattern HeadTail<T>(xs: &List<T>) -> Maybe<(T, List<T>)> =
     if xs.is_empty() { Maybe.None }
-    else { Maybe.Some((xs[0], xs.slice_from(1))) };
+    else { Maybe.Some((xs[0], xs.slice(1, xs.len()))) };
 
 match items {
     HeadTail()((h, t)) => process(h, t),
@@ -167,7 +172,7 @@ her yerde** görünebilir:
 let [Positive() & Even() & first, ..] = numbers
     else { fallback() };
 
-for (InRange(0, 255)(byte), offset) in stream.enumerate() {
+for (InRange(0, 255)() & byte, offset) in stream.enumerate() {
     write_at(offset, byte);
 }
 
@@ -204,19 +209,18 @@ desenleri; tek seferlik denetimler içinse muhafızları tercih edin.
 
 ## Görünürlük {#visibility}
 
-`public pattern`, diğer herhangi bir öğe gibi dışa aktarılır. Özel desenler
-modül yerelidir. Desenler `implement` bloklarında tanımlanabilir ve uygulayıcının
-genel (generic) parametrelerini devralır.
+`public pattern`, diğer herhangi bir üst düzey öğe gibi dışa aktarılır. Özel
+desenler modül yerelidir. Etkin desenler her zaman üst düzey bildirimlerdir
+— `implement` blokları `pattern` öğelerini değil; işlevleri, ilişkili türleri,
+sabitleri ve kanıt tümcelerini kabul eder — bu nedenle genel (generic) bir türe
+kapsamlı bir desen kendi tür parametrelerini bildirir:
 
 ```verum
-// Bir desen üst düzey bir öğedir: dilbilgisindeki `impl_item` yalnızca
-// `fn`, bir tür takma adı, bir sabit ve bir kanıt tümcesi kabul eder — `pattern`
-// kabul etmez — bu nedenle bir türe kapsamlı desen kendi tür parametresini taşır.
 public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
-    forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1];
 
 match numbers {
-    List.Sorted() => "already sorted",
+    Sorted() => "already sorted",
     _ => "needs sort",
 }
 ```
@@ -258,13 +262,13 @@ match n {
 
 ## Bildirim hızlı başvuru tablosu {#declaration-cheatsheet}
 
-| Biçim                                | Bildirim                                                  | Eşleme noktası kullanımı |
-|--------------------------------------|-----------------------------------------------------------|--------------------------|
-| Tam, parametresiz                    | `pattern Even(n) -> Bool = n%2==0;`                       | `Even()`                 |
-| Tam, parametreli                     | `pattern InRange(lo, hi)(n) -> Bool = lo<=n<=hi;`          | `InRange(0, 100)()`      |
-| Kısmi, parametresiz                  | `pattern Parse(s) -> Maybe<Int> = s.parse_int();`          | `Parse()(n)`             |
-| Kısmi, parametreli                   | `pattern Match(re)(s) -> Maybe<Text> = re.find(s);`        | `Match(rx#"...")(g)`     |
-| Genel kısmi                          | `pattern First<T>(xs) -> Maybe<T> = xs.first();`           | `First()(h)`             |
+| Biçim                                | Bildirim                                                                  | Eşleme noktası kullanımı |
+|--------------------------------------|---------------------------------------------------------------------------|--------------------------|
+| Tam, parametresiz                    | `pattern Even(n: Int) -> Bool = n % 2 == 0;`                              | `Even()`                 |
+| Tam, parametreli                     | `pattern InRange(lo: Int, hi: Int)(n: Int) -> Bool = lo <= n && n <= hi;` | `InRange(0, 100)()`      |
+| Kısmi, parametresiz                  | `pattern Parse(s: &Text) -> Maybe<Int> = s.parse_int().ok();`             | `Parse()(n)`             |
+| Kısmi, parametreli                   | `pattern Match(re: Regex)(s: &Text) -> Maybe<Text> = re.find(s.clone());` | `Match(rx#"...")(g)`     |
+| Genel kısmi                          | `pattern First<T>(xs: &List<T>) -> Maybe<T> = xs.first();`                | `First()(h)`             |
 
 ## Dilbilgisi {#grammar}
 

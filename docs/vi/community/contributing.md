@@ -4,7 +4,7 @@ title: "Đóng góp"
 description: "Cách đề xuất thay đổi, mở issue và gửi pull request."
 locale: "vi"
 canonicalId: "community/contributing"
-canonicalSha256: "51b9b8ec50c3c663"
+canonicalSha256: "3b6f45d07563e925"
 slug: "/vi/docs/community/contributing"
 ---
 
@@ -71,12 +71,14 @@ Yêu cầu tiên quyết:
 - **Bộ công cụ Rust**: được cố định bởi `rust-toolchain.toml` (Rust edition 2024; `rustup` tự động cài đặt kênh nightly đã cố định khi bạn chạy `cargo`).
 - **LLVM 23.1.8**: được biên dịch cục bộ tại `llvm/install/` thông qua `./llvm/build.sh` (`verum_llvm_sys` và `verum_codegen` liên kết tới bản này).
 - Bản dựng mặc định biên dịch Z3 5.5.0 từ `vendor/z3`. Backend cvc5 tùy chọn sử dụng cvc5 1.5.0.
-- **Hệ điều hành máy chủ**: macOS hoặc Linux.
+- **Hệ điều hành máy chủ**: macOS hoặc Linux bản địa; Windows được hỗ trợ qua MSVC hoặc WSL2.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
 git submodule update --init --depth 1 -- vendor/z3
+# Tùy chọn: nếu làm việc với backend cvc5, hãy khởi tạo thêm submodule của nó:
+# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
 ./llvm/build.sh                  # biên dịch LLVM 23.1.8 cục bộ tại llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
@@ -163,8 +165,11 @@ cổng kiểm chứng phát hành.
 - **`verum fmt`** trước khi commit.
 - **`verum lint --deny-warnings`** phải vượt qua.
 - **Kiểu tinh chỉnh** ở mọi nơi bất biến đóng vai trò chịu tải.
-- **`@verify(static)`** là mặc định; nâng lên `@verify(formal)` cho các hàm
-  trọng yếu về an toàn.
+- **Chú thích kiểm chứng**: hồ sơ dự án mặc định là `runtime` (`application`
+  và `systems`) hoặc `formal` / `certified` (`research`), và
+  `[verify].default_strategy` mặc định là `"formal"`; hãy chú thích tường minh
+  các hàm thư viện chuẩn trọng yếu về an toàn bằng `@verify(formal)` (hoặc
+  cao hơn).
 
 ### Thông điệp commit {#commit-messages}
 

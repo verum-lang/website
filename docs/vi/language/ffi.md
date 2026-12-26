@@ -4,7 +4,7 @@ title: "FFI"
 description: "Tài liệu Verum: FFI."
 locale: "vi"
 canonicalId: "language/ffi"
-canonicalSha256: "b1fe1ed7bf1c3859"
+canonicalSha256: "63a4b4137cae349a"
 slug: "/vi/docs/language/ffi"
 ---
 
@@ -75,8 +75,8 @@ Hãy dùng bộ chỉ định định dạng 64-bit, hoặc tự thu hẹp giá 
 fn win_api_call(x: Int) -> Int;
 ```
 
-Các quy ước gọi: `C`, `stdcall`, `fastcall`, `aapcs`, `swiftcall`,
-và `naked` (cho tương tác hợp ngữ).
+Các quy ước gọi: `C`, `stdcall`, `fastcall`, `sysv64`, `system`,
+`interrupt`, và `naked` (cho tương tác hợp ngữ).
 
 ## Phơi bày Verum ra C {#exposing-verum-to-c}
 
@@ -111,7 +111,7 @@ ffi MyLib {
     memory_effects = Writes(out);
     thread_safe   = true;
     errors_via    = ReturnCode(result < 0);
-    @ownership(transfer_to = "caller", borrow = [input])
+    @ownership(transfer_to = "caller")
 }
 ```
 
@@ -137,9 +137,10 @@ Các thành phần của khế ước:
   - `ReturnValue(expr)` — lời gọi trả về một giá trị phân biệt; nếu nó bằng
     `expr`, lỗi đã được báo hiệu. Hậu tố tùy chọn `with Errno` cho biết errno
     mang mã lỗi: `ReturnValue(null) with Errno`.
-  - `Exception` — ngoại lệ C++ (cho `extern "C++"`).
-- **`@ownership(...)`** — ai sở hữu vùng cấp phát, cái gì được mượn, cái gì
-  được chuyển giao. Các chế độ:
+  - `Exception` — ranh giới tháo gỡ/ngoại lệ ngoại lai trong văn phạm giao thức
+    lỗi FFI (bản thân `extern "C++"` không được hỗ trợ; hãy bọc các thư viện
+    C++ trong một lớp đệm `extern "C"`).
+- **`@ownership(...)`** — khai báo một chế độ sở hữu duy nhất cho ranh giới:
   - `transfer_to = "caller"` — lời gọi trả về một tài nguyên được sở hữu;
     bên gọi phải giải phóng nó.
   - `transfer_from = "caller"` — lời gọi nhận quyền sở hữu của một đối số;
@@ -211,8 +212,7 @@ vì âm thầm bịa ra các trường kích thước bằng con trỏ:
 - Mảng cố định `[T; N]` (trực tiếp hoặc qua bí danh kiểu) không thể được truyền
   hoặc trả về theo giá trị trong chữ ký hàm ngoại lai. Hãy truyền một con trỏ
   hoặc tham chiếu thay thế: `&[T; N]`, `&mut [T; N]`, `&unsafe [T; N]`,
-  `*const [T; N]`, và `*mut [T; N]` vẫn là các tham số con trỏ hợp lệ
-  (`CType::Ptr`).
+  `*const [T; N]`, và `*mut [T; N]` vẫn là các tham số con trỏ hợp lệ.
 
 Trên các mục tiêu ARM và x86 64-bit, bên gọi AOT có thể cho mượn một bản ghi
 `@repr(C)` phẳng được khởi tạo cục bộ gồm các trường Boolean và số nguyên cho
@@ -288,12 +288,19 @@ truyền theo giá trị đòi hỏi một giao diện khác.
 `verum.toml`:
 
 ```toml
-[dependencies]
-openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+[linker]
+library_paths = ["/usr/local/lib"]
+libraries = ["ssl", "crypto"]
+extra_flags = ["-Wl,--as-needed"]
 
-[build]
-link-search = ["/usr/local/lib"]
-c-flags = ["-DOPENSSL_VERSION=3"]
+[linker.linux]
+libraries = ["ssl", "crypto"]
+
+[linker.macos]
+extra_flags = ["-framework", "Security"]
+
+[linker.windows]
+libraries = ["kernel32", "user32"]
 ```
 
 Hoặc dùng kịch bản biên dịch cho các thiết lập phức tạp. Xem
@@ -332,7 +339,7 @@ ffi Sodium {
     memory_effects = Writes(ciphertext);
     thread_safe   = true;
     errors_via    = ReturnCode(result != 0);
-    @ownership(borrow = [message, nonce, key, ciphertext])
+    @ownership(borrow)
 }
 
 const KEY_BYTES:    Int = 32;
@@ -342,23 +349,23 @@ const MAC_BYTES:    Int = 16;
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce = [0u8; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
     unsafe {
-        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+        Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
     out.resize(message.len() + MAC_BYTES, 0);
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
             out.as_mut_ptr(), message.as_ptr(), message.len(),
-            nonce.as_ptr(), key.as_ptr(),
+            (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
     let mut framed = List.from(nonce);
-    framed.extend(out);
+    framed.extend(out.into_iter());
     framed
 }
 ```

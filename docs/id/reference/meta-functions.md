@@ -4,7 +4,7 @@ title: Fungsi Meta
 description: "Registri lengkap fungsi waktu kompilasi berawalan `@` dan primitif kompiler pada posisi ekspresi."
 locale: "id"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "56ea6db9093a4dc1"
+canonicalSha256: "6b0aa8b669945964"
 slug: "/id/docs/reference/meta-functions"
 ---
 
@@ -123,7 +123,7 @@ operan `Interval` yang diperiksa:
 
 ### `Glue` pada muka kosong {#empty-face-glue}
 
-`@builtin_glue_empty(@builtin_i0, family, evidence, base)` membentuk nilai bertipe `Glue<A>(@builtin_i0, family, evidence)`. Teruskan titik ujung primitif secara langsung. Variabel bernama `i0` tidak dapat membuktikan bahwa muka tersebut kosong. Kompiler memeriksa `family: pure fn(I) -> Type`, `evidence: fn(i: I) -> Equiv<family(i), A>` dan `base: A`. Tidak ada dinding pada muka ini, sehingga tidak ada pemetaan ekuivalensi yang dijalankan.
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` membentuk nilai bertipe `Glue<A>(@builtin_i0, family, evidence)`. Teruskan titik ujung primitif secara langsung. Variabel bernama `i0` tidak dapat membuktikan bahwa muka tersebut kosong. Kompiler memeriksa `family: pure fn(Interval) -> Type`, `evidence: fn(i: Interval) -> Equiv<family(i), A>` (dengan `core.math.hott.I` sebagai alias pustaka standar untuk `Interval`), dan `base: A`. Tidak ada dinding pada muka ini, sehingga tidak ada pemetaan ekuivalensi yang dijalankan.
 
 Proyeksi berulang dapat mengembalikan basis yang sama. Untuk menjaga kepemilikan, `@builtin_glue_empty` menolak basis afina atau pinjaman eksklusif dengan `E405`.
 
@@ -444,7 +444,7 @@ argumen tipe generik.
   tipe `T.size`, `T.alignment`, dan `T.id`.
 
 ```verum
-// Bentuk refleksi yang dimaksudkan di dalam meta fn (gunakan metode TypeInfo saat ini):
+// Bentuk refleksi yang dimaksudkan di dalam meta fn (menggunakan metode TypeInfo):
 meta fn describe<T>() using [TypeInfo] {
     for field in TypeInfo.fields_of<T>() {
         print(f"  {field.name}: {field.type_name}");
@@ -494,8 +494,10 @@ yang dikonfigurasi:
 ### Builtin penandaan versi (`ProjectInfo`) {#version-stamping-builtins-projectinfo}
 
 Pipeline mengisi metadata proyek (versi `Verum.toml`, revisi git,
-dan stempel waktu build) dengan cadangan deterministik untuk build yang dapat direproduksi
-(`--no-version-stamp` menghasilkan `""` untuk revisi git dan `0` untuk waktu build):
+dan stempel waktu build) ke dalam konteks meta. Ketika revisi git atau
+pembacaan jam sistem tidak tersedia (atau tidak diisi di dalam konteks meta),
+`project_git_revision()` jatuh kembali ke `""` dan `project_build_time_ms()`
+jatuh kembali ke `0`:
 
 | Builtin | Tanda tangan | Cadangan | Status ekspresi `@` |
 |---------|--------------|----------|---------------------|
@@ -505,8 +507,10 @@ dan stempel waktu build) dengan cadangan deterministik untuk build yang dapat di
 
 ## Ringkasan registri lengkap {#complete-registry-summary-all-66-rows-builtin}
 
-Setiap entri di bawah ini sesuai secara verbatim dengan `crates/verum_ast/src/meta_fn.rs::REGISTRY`.
-Baris yang ditandai **Belum Diimplementasikan** ditolak dengan `E0442` saat pemanggilan.
+Seluruh 68 entri terdaftar di bawah ini sesuai secara verbatim dengan
+`crates/verum_ast/src/meta_fn.rs::REGISTRY` (ditambah ruang nama terbuka
+`@builtin_*`). Baris yang ditandai **Belum Diimplementasikan** ditolak dengan
+`E0442` saat pemanggilan.
 
 | Fungsi meta | Aritas | Jenis argumen | Daftar tata bahasa | Kembalian | Status |
 |-------------|--------|---------------|--------------------|-----------|--------|

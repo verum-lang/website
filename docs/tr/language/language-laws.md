@@ -4,7 +4,7 @@ title: Dil Yasaları
 description: "Tüm hata sınıflarını ifade edilemez kılan iyi biçimlilik kuralları — yapıcı görünürlük ufku ve mantıksal eşitlik netliği."
 locale: "tr"
 canonicalId: "language/language-laws"
-canonicalSha256: "6eb710511af9503b"
+canonicalSha256: "fa62a6d6a1f1e00c"
 slug: "/tr/docs/language/language-laws"
 ---
 
@@ -207,36 +207,26 @@ set{ pair.1
 ### Neden {#why-2}
 
 Eşleşmeyen bir örüntü hiçbir şey bağlamaz ve hiçbir şey bunu söylemez.
-İlk olarak parametre durumu ölçüldü: `Event.Click(999)` ile çağrılan
-`fn handle(Event.Keypress(code): Event)`, `Int` döndüreceği bildirilen
-bir işlevden ham bir varyant tutamacı döndürdü — bir panik değil, yük
-(payload) değil, yanlış türde yanlış bir değer. Kavrayış durumu daha
-kötüdür, çünkü indirme (lowering) biçimi eşleşme testi olmayan koşulsuz
-bir bağlamadır: bağlama, denetlenmemiş bir yük yuvası tutar ve üzerindeki
-ilk alan okuması boş işaretçiyi (null) çözer.
+Parametre konumunda, `Event.Click(999)` ile çağrılan
+`fn handle(Event.Keypress(code): Event)` gibi denetlenmemiş bir eşleşme,
+geçerli bir yük (payload) yerine ham bir varyant tutamacını `Int` olarak
+açığa çıkarabilir. Bir kavrayışta ise reddedilebilir bir `let` yan
+tümcesi, eşleşme testi olmayan koşulsuz bir bağlamaya indirilir; bu da
+bağlamanın denetlenmemiş bir yük yuvası tutmasına ve üzerindeki ilk alan
+okumasının geçersiz bir adresi çözmesine yol açar.
 
-Yasa 1 ve 2'nin aksine bu yasa aşamalı değildir — E429 her üç konumda da
+Yasa 1 ve 2'nin aksine bu yasa aşamalı değildir — `E429` her üç konumda da
 uyarı kipi olmaksızın bir hatadır, çünkü programın çalışmasının
 amaçlandığı hiçbir okuma yoktur.
 
 :::caution{title="Varyant kısmı henüz zorunlu kılınmıyor"}
-`else` olmadan `let Maybe.Some(x) = v;` hâlâ kabul edilmekte ve hâlâ
+`else` olmadan `let Maybe.Some(x) = v;` hâlâ kabul edilmekte ve
 denetlenmemiş bir yük bağlamaktadır. Bir varyant için reddedilebilirliğe
 karar vermek çözümlenmiş türü gerektirir — tek varyantlı bir newtype
 üzerindeki `let UserId(n) = id;` her zaman eşleşir ve yasal kalmalıdır —
-oysa E429'u yükselten denetim örüntünün sözdizimini okur. Kaynak ağacı
-`else` olmadan nitelenmiş hiçbir `let Type.Variant(…)` içermez ve birini
-ayrıştıran beş yer zaten `let … else` kullanır. Sayım tek satırdır ve
-yazdırdığı sayı önemli olandır:
-
-```bash
-grep -rnE '^\s*let\s+[A-Z][A-Za-z0-9_]*\.[A-Z][A-Za-z0-9_]*\(' \
-     --include='*.vr' core vcs core-tests tests \
-  | tee /dev/stderr | grep -vc else
-```
-
-Standart hataya beş satır ve `0` — hiçbiri `else` olmadan değil. Tür
-birden fazla varyanta sahip olduğunda her zaman bu şekilde yazın.
+oysa `E429` hatasını yükselten sözdizimsel denetim yalnızca örüntü
+sözdizimini inceler. İncelenen tür birden fazla varyanta sahip olduğunda
+her zaman `let Type.Variant(...) = v else { ... };` yazın.
 :::
 
 ## Doğrulama ile etkileşim {#interaction-with-verification}
@@ -244,7 +234,8 @@ birden fazla varyanta sahip olduğunda her zaman bu şekilde yazın.
 Yasa 1 ve 2 öncelikle kanıt yüzeyi için vardır. Boş yere sağlanan
 (vacuous) bir `ensures` başarısız olan birinden daha kötüdür; yanlış
 sahibe bağlanan bir yapıcı, yanlış tür hakkında bir yükümlülük
-oluşturur. `@verify(thorough)` ve belirlenimci profil altında bu yasaların
-katı (strict) kipi örtük olarak geçerlidir. Yasa 3 aşamalandırma
-gerektirmez — gerçekleşmemiş bir bağlama, kendi değeri hakkında bir kanıt
-yükümlülüğü taşıyamaz.
+oluşturur. Kodu `@verify(thorough)` veya `research` profiliyle
+doğrularken, yapıcı-ufuk ve mantıksal-eşitlik ihlallerinin kesin hata
+olarak reddedilmesi için `VERUM_LANGUAGE_LAWS=strict` ile çalıştırın.
+Yasa 3 aşamalandırma gerektirmez — gerçekleşmemiş bir bağlama, kendi
+değeri hakkında bir kanıt yükümlülüğü taşıyamaz.

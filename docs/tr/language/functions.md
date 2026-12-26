@@ -4,7 +4,7 @@ title: Fonksiyonlar
 description: "Verum dokümantasyonu: Fonksiyonlar."
 locale: "tr"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/tr/docs/language/functions"
 ---
 
@@ -196,7 +196,7 @@ bağlam bildirimleri değildir. Desteklenen bağlam denetimleri için
 Yalnızca adlar değil, parametre örüntüleri:
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -463,7 +463,8 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Birden çok önkoşul tek bir `requires` satırında virgülle birleştirilir.
+Birden çok önkoşul tek bir `requires` tümceciğinde virgülle ayrılabildiği gibi
+`requires` anahtar sözcüğünü ayrı satırlarda tekrarlayarak da birleştirilebilir.
 
 ### `ensures` — Sonkoşullar {#ensures-postconditions}
 
@@ -476,11 +477,11 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Her `ensures` anahtar sözcüğü tek bir mantıksal ifade alır; birden çok
-tümcecik anahtar sözcüğün tekrarlanmasıyla birleştirilir (VE bağlacıyla).
-`result` dönüş değerini ifade eder. İki yaygın hatanın özeti için
-**[doğrulama → sözleşmeler](/tr/docs/verification/contracts)** sayfasına
-bakın (`where requires` yoktur; tümcecik başına bir `ensures`).
+Birden çok sonkoşul ya tek bir `ensures` tümceciğinde virgülle ayrılarak ya da
+`ensures` anahtar sözcüğü tekrarlanarak yazılabilir; sonkoşullar için
+`where ensures <expr>` biçimi de kabul edilir (`where requires` ayrıştırılmaz).
+`result` dönüş değerini ifade eder. Tümcecik dilbilgisinin tamamı için
+**[doğrulama → sözleşmeler](/tr/docs/verification/contracts)** sayfasına bakın.
 
 ### Sonkoşullarda `old(expr)` {#old-expr-in-postconditions}
 
@@ -491,7 +492,7 @@ sözleşmeleri için kullanışlıdır:
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -552,8 +553,10 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 
 - `?`, çağrılabilirin dönüş dönüşümü veya yerel `try` işleyicisi üzerinden
   bir `Result.Err` veya `Maybe.None` değerini yayar.
-- `throw E`, bir hata oluşturur ve yayar; yalnızca `throws(...)`
-  bildirildiğinde geçerlidir.
+- `throw E`, bir hata oluşturur ve yayar. Bir `try ... recover` bloğunun
+  dışında, eşleşen bir `throws(...)` tümceciği olmayan bir fonksiyonda `throw`
+  kullanmak bir derleyici uyarısı yayar (imzada `throws(...)` bildirin veya
+  hatayı `try ... recover` içinde ele alın).
 
 ## Kapanışlar (Closures) {#closures}
 
@@ -725,5 +728,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

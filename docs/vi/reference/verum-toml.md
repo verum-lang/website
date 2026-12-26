@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Tài liệu Verum: Verum.toml."
 locale: "vi"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "81b896d6daae94af"
+canonicalSha256: "c75b162bbdf55100"
 slug: "/vi/docs/reference/verum-toml"
 ---
 
@@ -57,9 +57,9 @@ profile = "application"          # application | systems | research
 
 | Hồ sơ | Unsafe | Kiểu phụ thuộc (Dependent types) | Đối tượng mục tiêu |
 |-------|--------|----------------------------------|--------------------|
-| `application` (mặc định) | — | tùy chọn bật (opt-in) | ~80 % người dùng — không có `unsafe`, kiểu tinh chỉnh + kiểm tra lúc chạy |
+| `application` (mặc định) | ✗ | tùy chọn bật (opt-in) | ~80 % người dùng — không có `unsafe`, kiểu tinh chỉnh + kiểm tra lúc chạy |
 | `systems`                | ✓ | ✓ | bộ cấp phát, trình điều khiển, mã hệ điều hành |
-| `research`               | ✓ | ✓ + bắt buộc kiểm chứng | mã nặng về chứng minh |
+| `research`               | ✗ | ✓ + bắt buộc kiểm chứng | mã nặng về chứng minh (chứng minh hình thức, không có `unsafe`) |
 
 ## `[dependencies]`, `[dev_dependencies]`, `[build_dependencies]` {#dependencies-devdependencies-builddependencies}
 
@@ -128,15 +128,29 @@ tính năng bắc cầu chưa được tích hợp đầy đủ; việc khai bá
 
 ```toml
 [build]
-target            = "native"         # hoặc một target triple
-opt_level         = 2                # 0-3
-incremental       = true
-lto               = false            # bool tại đây; dùng [lto] cho các chiến lược
-codegen_units     = 16
-panic             = "unwind"         # unwind | abort
+# Thiết lập đang hoạt động
 windows_subsystem = "console"        # console | gui (chỉ Windows PE; CLI --windows-subsystem ghi đè)
 strict_codegen    = false            # nâng các lần bỏ qua nới lỏng thuộc lớp lỗi thành lỗi nghiêm trọng (--strict-codegen ghi đè)
+
+# Thiết lập hướng tới tương lai (được phân tích & xác thực, chưa nối vào đường ống biên dịch)
+target            = "native"         # điều khiển đang hoạt động: [llvm].target_triple hoặc CLI --target
+opt_level         = 2                # điều khiển đang hoạt động: [profile.<dev|release>].opt_level hoặc --release
+incremental       = true             # hướng tới tương lai
+lto               = false            # điều khiển đang hoạt động: [linker].lto hoặc CLI --lto
+codegen_units     = 16               # hướng tới tương lai
+panic             = "unwind"         # hướng tới tương lai (unwind | abort)
 ```
+
+:::note{title="Các trường `[build]` đang hoạt động so với hướng tới tương lai"}
+Chỉ `windows_subsystem` và `strict_codegen` dưới `[build]` được nối
+vào đường ống biên dịch. Các trường còn lại (`target`, `opt_level`,
+`incremental`, `lto`, `codegen_units`, và `panic`) được trình nạp tệp
+kê khai phân tích và kiểm tra hợp lệ, phát ra một thông báo chẩn đoán
+gỡ lỗi khi chúng được đặt khác giá trị mặc định, nhưng chúng hiện chưa
+ảnh hưởng tới quá trình sinh mã. Hãy dùng `[llvm].target_triple` /
+`--target`, `[profile.<dev|release>].opt_level` / `--release`, và
+`[linker].lto` / `--lto` để điều khiển trực tiếp.
+:::
 
 `windows_subsystem` kiểm soát việc tệp thực thi Windows PE có cấp phát cửa sổ
 console khi khởi động hay không (`/SUBSYSTEM:CONSOLE` so với `/SUBSYSTEM:WINDOWS`)
@@ -177,32 +191,38 @@ minh, và `audit-points` giới hạn kiểm tra tại các điểm ranh giới.
 mọi bảng con đều là tùy chọn; khi thiếu `[profile.release]`, hệ thống sẽ quay về
 các giá trị mặc định cho bản phát hành của trình biên dịch.
 
-### Các mức độ kiểm chứng — thang mười bốn chiến lược {#verification-levels-fourteen-strategy-ladder}
+### Các mức độ kiểm chứng — thang mười ba chiến lược {#verification-levels-fourteen-strategy-ladder}
 
-Trường `verification` của mọi hồ sơ (và `default_strategy` của `[verify]` bên
-dưới) chấp nhận một trong mười lăm chuỗi viết thường: mười bốn chiến lược kiểm
-chứng được văn phạm chấp nhận cộng với giá trị canh gác `none` chỉ dành cho phía
-công cụ. Các chiến lược được sắp xếp trên một thang thứ tự ν (ν-ordinal) đơn
-điệu nghiêm ngặt sao cho việc thăng cấp luôn được kiểm tra theo một chiều
+Trường `verification` của mọi bảng con `[profile.*]` chấp nhận một trong
+mười bốn chuỗi viết thường: mười ba chiến lược kiểm chứng được văn phạm
+chấp nhận cộng với giá trị canh gác `none` chỉ dành cho phía công cụ. Các
+chiến lược được sắp xếp trên một thang thứ tự ν (ν-ordinal) đơn điệu
+nghiêm ngặt sao cho việc thăng cấp luôn được kiểm tra theo một chiều
 (nới lỏng → nghiêm ngặt).
 
-| Giá trị              | Thứ tự ν       | Chiến lược                                                                                       | Khi nào nên chọn |
-|----------------------|:--------------:|--------------------------------------------------------------------------------------------------|------------------|
-| `none`               | —              | Không kiểm tra (giá trị canh gác chỉ dành cho công cụ — không tương ứng với thuộc tính `@verify(...)`) | Không bao giờ được tự động chọn; chỉ dùng khi ghi đè tường minh. |
-| `runtime`            | 0              | Khẳng định lúc chạy (runtime assertions); không có chứng minh hình thức                          | Mặc định cho hồ sơ `application`. |
-| `static`             | 1              | Luồng dữ liệu (dataflow) + CBGR                                                                  | Các kiểu tinh chỉnh dễ dàng quyết định được mà không cần SMT. |
-| `fast`               | 2              | Bộ định tuyến năng lực (capability router) với thời gian chờ rút ngắn (≤ 100 ms / mục tiêu)      | Chấp nhận `UNKNOWN`; phát triển lặp nhanh. |
-| `complexity_typed`   | < ω (n)        | Kiểm chứng số học bị chặn (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); thời gian đa thức; CI ≤ 30 s      | Giao thức mật mã, thời gian thực, hệ thống nhúng. |
-| `formal`             | ω              | Kiểm chứng SMT đầy đủ (chiến lược mặc định)                                                      | Mặc định `dev` cho hồ sơ `research`. |
-| `proof`              | ω + 1          | Khối chiến thuật người dùng + kiểm tra lại bởi nhân (áp đảo SMT; chấp nhận quy nạp)               | Các định lý / bổ đề nền tảng. |
-| `thorough`           | ω · 2          | Chạy đua danh mục (portfolio race) với thời gian chờ mở rộng; bắt buộc `decreases` / `invariant` / `frame` | Phát hiện các đặc tả còn thiếu. |
-| `reliable`           | ω · 2 + 1      | `thorough` + đồng thuận chéo giữa các bộ giải: hai bộ điều hợp đều phải trả về UNSAT              | Trả về `UNKNOWN` khi có bất đồng. |
-| `certified`          | ω · 2 + 2      | `reliable` + hiện thực hóa chứng chỉ + xuất đa định dạng                                         | Mặc định `release` cho hồ sơ `research`; bắt buộc để xuất `.verum-cert` (Coq / Lean / Dedukti / Metamath). |
-| `coherent_static`    | ω · 2 + 3      | Nhất quán vận hành yếu — chứng chỉ α + khẳng định ε ký hiệu; đa thức theo `\|P\|·\|φ\|`; CI ≤ 60 s | Phương án dự phòng sản xuất cho mã yêu cầu tính nhất quán. |
-| `coherent_runtime`   | ω · 2 + 4      | Nhất quán vận hành lai — chứng chỉ α + bộ giám sát ε lúc chạy; giới hạn vết; CI ≤ 5 phút         | Nhất quán lai; chấp nhận giám sát lúc chạy. |
-| `coherent`           | ω · 2 + 5      | Nhất quán vận hành nghiêm ngặt — kiểm tra hai chiều α/ε; đơn mũ; CI ≤ 30 phút                    | Mã an toàn trọng yếu đòi hỏi tính nhất quán vận hành đầy đủ. |
-| `synthesize`         | ≤ ω · 3 + 1    | Tìm kiếm chứng minh nghịch đảo (tổng hợp); các lỗ hổng được điền bởi bộ điều hợp SyGuS do bộ định tuyến năng lực điều phối | Chi phí không giới hạn — chỉ bật khi chủ động chọn (opt-in). |
-| `assume`             | —              | **Không thực hiện kiểm chứng nào** — lối thoát khỏi thang                                        | Theo dõi kiểm toán qua `verum audit --assumptions`; chỉ dùng khi nghĩa vụ được thiết lập bên ngoài đường ống kiểm chứng. |
+Vì `VerificationLevel` giải tuần tự hóa theo tên biến thể viết thường
+(không có dấu gạch dưới), `[profile.*].verification` viết ba chiến lược
+nhiều từ mà không có dấu gạch dưới (`complexitytyped`, `coherentstatic`,
+`coherentruntime`), trong khi thuộc tính cấp mã nguồn `@verify(...)` và
+`[verify].default_strategy` dùng cách viết có dấu gạch dưới theo văn phạm
+(`complexity_typed`, `coherent_static`, `coherent_runtime`).
+
+| `[profile.*].verification` | Cách viết `@verify(...)` | Thứ tự ν | Chiến lược | Khi nào nên chọn |
+|----------------------------|--------------------------|:--------:|------------|------------------|
+| `none` | *(chỉ dành cho công cụ)* | — | Không kiểm tra (giá trị canh gác chỉ dành cho công cụ — không tương ứng với thuộc tính `@verify(...)`) | Không bao giờ được tự động chọn; chỉ dùng khi ghi đè tường minh. |
+| `runtime` | `runtime` | 0 | Khẳng định lúc chạy (runtime assertions); không có chứng minh hình thức | Mặc định cho hồ sơ `application`. |
+| `static` | `static` | 1 | Luồng dữ liệu (dataflow) + CBGR | Các kiểu tinh chỉnh dễ dàng quyết định được mà không cần SMT. |
+| `fast` | `fast` | 2 | Bộ định tuyến năng lực (capability router) với thời gian chờ rút ngắn (≤ 100 ms / mục tiêu) | Chấp nhận `UNKNOWN`; phát triển lặp nhanh. |
+| `complexitytyped` | `complexity_typed` | < ω (n) | Kiểm chứng số học bị chặn (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); thời gian đa thức; CI ≤ 30 s | Giao thức mật mã, thời gian thực, hệ thống nhúng. |
+| `formal` | `formal` | ω | Kiểm chứng SMT đầy đủ (chiến lược mặc định) | Mặc định `dev` cho hồ sơ `research`. |
+| `proof` | `proof` | ω + 1 | Khối chiến thuật người dùng + kiểm tra lại bởi nhân (áp đảo SMT; chấp nhận quy nạp) | Các định lý / bổ đề nền tảng. |
+| `thorough` | `thorough` | ω · 2 | Chạy đua danh mục (portfolio race) với thời gian chờ mở rộng; bắt buộc `decreases` / `invariant` / `frame` | Phát hiện các đặc tả còn thiếu. |
+| `reliable` | `reliable` | ω · 2 + 1 | `thorough` + đồng thuận chéo giữa các bộ giải: hai bộ điều hợp đều phải trả về UNSAT | Trả về `UNKNOWN` khi có bất đồng. |
+| `certified` | `certified` | ω · 2 + 2 | `reliable` + hiện thực hóa chứng chỉ + xuất đa định dạng | Mặc định `release` cho hồ sơ `research`; bắt buộc để xuất `.verum-cert` (Coq / Lean / Dedukti / Metamath). |
+| `coherentstatic` | `coherent_static` | ω · 2 + 3 | Nhất quán vận hành yếu — chứng chỉ α + khẳng định ε ký hiệu; đa thức theo `\|P\|·\|φ\|`; CI ≤ 60 s | Phương án dự phòng sản xuất cho mã yêu cầu tính nhất quán. |
+| `coherentruntime` | `coherent_runtime` | ω · 2 + 4 | Nhất quán vận hành lai — chứng chỉ α + bộ giám sát ε lúc chạy; giới hạn vết; CI ≤ 5 phút | Nhất quán lai; chấp nhận giám sát lúc chạy. |
+| `coherent` | `coherent` | ω · 2 + 5 | Nhất quán vận hành nghiêm ngặt — kiểm tra hai chiều α/ε; đơn mũ; CI ≤ 30 phút | Mã an toàn trọng yếu đòi hỏi tính nhất quán vận hành đầy đủ. |
+| `synthesize` | `synthesize` | ≤ ω · 3 + 1 | Tìm kiếm chứng minh nghịch đảo (tổng hợp); các lỗ hổng được điền bởi bộ điều hợp SyGuS do bộ định tuyến năng lực điều phối | Chi phí không giới hạn — chỉ bật khi chủ động chọn (opt-in). |
 
 **Chiều hướng** — `@verify(proof)` trên một hàm được biên dịch dưới
 `@verify(runtime)` luôn được chấp nhận (nới lỏng → nghiêm ngặt, đơn điệu theo
@@ -218,12 +238,13 @@ giữa chi phí / tính đầy đủ cho từng chiến lược.
 ```toml
 [verify]
 # Hành vi cơ sở
-default_strategy      = "formal"          # runtime | static | formal | fast |
-                                          # thorough | certified | synthesize
+default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
+                                          # proof | thorough | reliable | certified |
+                                          # coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # ghi .verum/state/smt-stats.json
 persist_stats         = true
-fail_on_divergence    = true              # certified + bất đồng kiểm chứng chéo = lỗi biên dịch
+fail_on_divergence    = true              # hướng tới tương lai: được phân tích & xác thực, chưa nối dây
 
 # Các nút chỉnh ngân sách / đo hiệu năng — xem `docs/verification/performance.md` và
 # `docs/verification/cli-workflow.md` để biết quy trình làm việc.
@@ -241,17 +262,16 @@ cache_ttl               = "30d"           # loại bỏ các mục cũ hơn th�
 distributed_cache       = "s3://my-bucket/verify-cache"
 distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
-# Ghi đè theo từng mô-đun: phạm vi hẹp hơn [verify] ở cấp cao nhất.
+# Ghi đè theo từng mô-đun hướng tới tương lai (được phân tích & xác thực, chưa nối vào điều phối).
 [verify.modules."crypto.signing"]
 strategy                = "certified"
 solver_timeout_ms       = 60_000
 
 # Các hồ sơ đặt tên — được chọn qua `verum verify --verify-profile <name>`.
-# Kế thừa: cờ CLI > profile > [verify] > mặc định.
+# Kế thừa đang hoạt động: cờ CLI > profile > [verify] > mặc định.
 [verify.profiles.release]
 default_strategy        = "certified"
 solver_timeout_ms       = 300_000
-fail_on_divergence      = true
 
 [verify.profiles.ci]
 default_strategy        = "fast"
@@ -259,17 +279,27 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
+:::note{title="Các trường `[verify]` hướng tới tương lai"}
+`[verify.modules."<path>"]` và `[verify].fail_on_divergence` được trình
+nạp tệp kê khai phân tích và kiểm tra hợp lệ (phát ra vết gỡ lỗi khi được
+đặt), nhưng hiện chưa được nối vào đường ống điều phối kiểm chứng. Các
+hồ sơ đặt tên dưới `[verify.profiles.<name>]`, `default_strategy`,
+`solver_timeout_ms`, `enable_telemetry`, `persist_stats`, và
+`[verify.solver.*]` đều đang hoạt động.
+:::
+
 Hệ số nhân thời gian chờ theo chiến lược: `fast 0.3×`, `thorough 2×`,
 `certified 3×`, `synthesize 5×`.
 
-Thứ tự ưu tiên (cao nhất → thấp nhất):
+Thứ tự ưu tiên đang hoạt động (cao nhất → thấp nhất):
 
 1. Cờ CLI (`--solver`, `--timeout`, `--budget`, `--distributed-cache`, …).
 2. `[verify.profiles.<name>]` đang hoạt động nếu `--verify-profile <name>` được đặt.
-3. Ghi đè theo từng mô-đun trong `[verify.modules."module.path"]` (dành cho các
-   hàm nằm trong mô-đun đó và các mô-đun con của nó).
-4. `[verify]` ở cấp cao nhất.
-5. Giá trị mặc định tích hợp sẵn.
+3. `[verify]` ở cấp cao nhất.
+4. Giá trị mặc định tích hợp sẵn.
+
+*(Các bảng `[verify.modules."module.path"]` được dành riêng hiện đã
+được phân tích cú pháp nhưng chưa được tra cứu trong quá trình điều phối.)*
 
 Khoảng thời gian dễ đọc cho người: hậu tố `s`, `m`, `h`, `d` (hoặc một số
 nguyên trần = giây).
@@ -634,59 +664,69 @@ strip             = true
 
 ## `[llvm]`, `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]` {#llvm-optimization-lto-pgo-crosscompile}
 
-Tinh chỉnh phụ trợ LLVM. Các phần này cho phép bạn điều khiển trình sinh mã gốc
-vượt ra ngoài những gì `[build]` phơi bày.
+Cấu hình phụ trợ LLVM và các phần dựng mã gốc hướng tới tương lai.
+Chỉ `[llvm]` được bước sinh mã tiêu thụ tích cực; `[optimization]`,
+`[lto]`, `[pgo]`, và `[cross_compile]` được trình nạp tệp kê khai phân
+tích và kiểm tra hợp lệ nhưng hiện chưa được nối vào đường ống biên dịch.
 
 ```toml
+# Đang hoạt động: được phụ trợ LLVM tiêu thụ
 [llvm]
-target_triple    = "x86_64-unknown-linux-gnu"   # ghi đè `[build].target` cho LLVM
+target_triple    = "x86_64-unknown-linux-gnu"   # target triple cho sinh mã LLVM
 target_cpu       = "native"                     # "native" | "generic" | "znver3" | …
 target_features  = "+avx2,+fma"                 # phân tách bằng dấu phẩy, tiền tố `+`/`-`
 
+# Hướng tới tương lai: được phân tích & xác thực, chưa nối vào sinh mã
 [optimization]
-level    = 3           # 0–3, trực giao với `[build].opt_level` khi bạn cần
-size_opt = false       # tách biệt khỏi ánh xạ debug/release của CLI
+level    = 3           # điều khiển đang hoạt động: [profile.<dev|release>].opt_level hoặc --release
+size_opt = false
 inline   = true
 
 [lto]
-enabled = true
-mode    = "thin"       # "thin" (nhanh, cải thiện vừa phải) | "full" (chậm, cải thiện tối đa)
+enabled = true         # điều khiển đang hoạt động: [linker].lto = "thin" | "full" hoặc --lto
+mode    = "thin"
 
 [pgo]
-enabled      = true
+enabled      = true    # chưa nối vào phụ trợ LLVM/MLIR
 profile_path = "target/pgo/default.profdata"
 
 [cross_compile]
-target  = "aarch64-apple-darwin"
-sysroot = "/opt/xcode-sdks/MacOSX.sdk"
-linker  = "clang"
+target  = "aarch64-apple-darwin"                # điều khiển đang hoạt động: [llvm].target_triple hoặc --target
+sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # chưa nối dây
+linker  = "clang"                               # chưa nối dây
 ```
 
-**`[cross_compile]` được phân tích và kiểm tra hợp lệ, nhưng hiện chưa có gì
-nối dây `target` / `sysroot` / `linker` vào lệnh gọi chuỗi công cụ** — việc đặt
-mục này chỉ được ghi nhận (một bản dựng sẽ phát ra một dòng nhật ký gỡ lỗi ghi
-chú các giá trị) và ngoài ra không có tác dụng gì. Đường dẫn biên dịch chéo đang
-hoạt động là `[llvm].target_triple` hoặc cờ CLI `--target`; `sysroot` và
-`linker` hiện chưa có tùy chọn tương đương hoạt động được trong tệp kê khai —
-hãy truyền chúng cho trình liên kết hệ thống của bạn theo cách bạn vẫn làm đối
-với bất kỳ chuỗi công cụ biên dịch chéo nào khác (xem
-[Cài đặt → Biên dịch chéo các chương trình Verum](/vi/docs/getting-started/installation#cross-compiling-verum-programs)).
+:::warning{title="Các phần hướng tới tương lai: `[optimization]`, `[lto]`, `[pgo]`, và `[cross_compile]`"}
+Trình nạp tệp kê khai phân tích và kiểm tra hợp lệ `[optimization]`, `[lto]`,
+`[pgo]`, và `[cross_compile]` (ghi một dòng chẩn đoán khi có giá trị khác
+mặc định), nhưng chưa phần nào trong bốn phần này thực sự đi vào đường ống
+biên dịch hoặc trình liên kết. Hãy dùng các tùy chọn điều khiển đang hoạt động thay thế:
 
-Các tùy chọn CLI tương đương (lúc biên dịch):
+- **Target triple / biên dịch chéo:** `[llvm].target_triple` hoặc
+  `--target <TRIPLE>` (xem
+  [Cài đặt → Biên dịch chéo các chương trình Verum](/vi/docs/getting-started/installation#cross-compiling-verum-programs)).
+- **Mức tối ưu hóa:** `[profile.<dev|release>].opt_level` hoặc
+  `--release`.
+- **LTO:** `[linker].lto = "thin" | "full"` (hoặc
+  `[profile.release.linker].lto`) hoặc `--lto thin|full`.
+- **PGO, sysroot tùy chỉnh, và trình điều khiển liên kết tùy chỉnh:** truyền
+  các cờ nền tảng qua `[linker].extra_flags` hoặc trực tiếp qua trình liên kết
+  hệ thống của bạn.
+:::
 
-| Trường TOML | Cờ CLI |
-|-------------|--------|
-| `[build].target`, `[llvm].target_triple` | `--target TRIPLE` |
-| `[optimization].level`, `[build].opt_level` | `--release` (= 3) |
-| `[lto].enabled` + `[lto].mode` | `--lto thin\|full` |
-| `[build].incremental` | `--timings` kích hoạt báo cáo khi được bật |
-| liên kết tĩnh | `--static-link` |
-| loại bỏ ký hiệu (stripping) | `--strip` / `--strip-debug` |
+Các tùy chọn tệp kê khai đang hoạt động và cờ CLI tương đương (lúc biên dịch):
+
+| Trường TOML đang hoạt động | Cờ CLI |
+|----------------------------|--------|
+| `[llvm].target_triple` | `--target TRIPLE` |
+| `[profile.release].opt_level` | `--release` (= 3) |
+| `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
+| `[linker].static_link` | `--static-link` |
+| `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |
 | xuất tạo tác (artefacts) | `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc` |
 
-Các cờ CLI **luôn ghi đè** tệp kê khai cho bản dựng hiện tại; các giá trị trong
-`verum.toml` mô tả đường cơ sở của dự án. `[cross_compile]` là ngoại lệ — theo
-lưu ý ở trên, nó hoàn toàn chưa đi tới bước biên dịch.
+Các cờ CLI **luôn ghi đè** các thiết lập tệp kê khai đang hoạt động cho bản
+dựng hiện tại; các giá trị trong `Verum.toml` mô tả đường cơ sở của dự án.
 
 ## `[lint]` — chính sách linter {#lint-linter-policy}
 
@@ -713,8 +753,8 @@ exempt-types         = ["UserId", "Hash"]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }
 
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "std"] }
-domain = { allow_imports = ["core", "std", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.refinement_policy]
 public_api_must_refine_int   = true

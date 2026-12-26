@@ -5,7 +5,7 @@ description: 探索 Verum 語言平台——語言、執行環境、程式庫、
 slug: "/zh-tw/docs/intro"
 locale: "zh-tw"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # Verum 語言平台 {#the-verum-language-platform}
@@ -36,7 +36,7 @@ fn main() {
 }
 ```
 
-將上述內容儲存為 `order.vr`，並執行 `verum run --interp order.vr`（會印出 `Order 1 paid: 42`）或執行 `verum verify order.vr` 以靜態消解 `Positive` 精化型別。單一統一的 `type ... is` 語法涵蓋了精化型別、記錄型別與和型別；`implement` 用於附加方法；`match` 會檢查窮盡性；`print(f"...")` 不需巨集語法即可進行格式化並輸出內容。
+將上述內容儲存為 `order.vr`，並執行 `verum run --interp order.vr`（`--interp` 是 `--tier interpret` 的簡寫，會印出 `Order 1 paid: 42`）或執行 `verum verify order.vr` 以靜態消解 `Positive` 精化型別。單一統一的 `type ... is` 語法涵蓋了精化型別、記錄型別與和型別；`implement` 用於附加方法；`match` 會檢查窮盡性；`print(f"...")` 不需巨集語法即可進行格式化並輸出內容。
 
 ## 選擇起點 {#choose-a-starting-point}
 
@@ -63,11 +63,11 @@ fn main() {
 編譯器會將原始碼降階為 Verum 位元組碼。直譯器直接執行該位元組碼，而 LLVM AOT 則將其編譯為原生程式。比較不同模式下的行為時，請明確指定執行模式：
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # 簡寫：verum run --interp events.vr
+verum run --tier aot events.vr         # 簡寫：verum run --aot events.vr
 ```
 
-這兩種模式共用相同的語言與中間表示法，但仍須針對您使用的工作負載評估其實作覆蓋範圍。[執行時期指南](/zh-tw/docs/architecture/runtime-tiers)說明了模式的選擇與限制。
+`--interp` 與 `--aot` 分別是 `--tier interpret` 與 `--tier aot` 的簡寫。這兩種模式共用相同的語言與中間表示法，但仍須針對您使用的工作負載評估其實作覆蓋範圍。[執行時期指南](/zh-tw/docs/architecture/runtime-tiers)說明了模式的選擇與限制。
 
 參考修飾詞描述存取與檢查策略，與執行模式、所有權或資源清理相互獨立。在依賴參考修飾詞來表達生命週期保證之前，請先閱讀[參考指南](/zh-tw/docs/language/references)。
 
@@ -89,7 +89,7 @@ verum run --tier aot events.vr
 
 ### 工具與開發循環 {#tools-and-the-development-loop}
 
-CLI 將編譯與執行整合在一起，並提供格式化、測試與分析等指令。編輯器整合則透過語言伺服器運作。您可以從 [CLI 工具](/zh-tw/docs/tooling/cli)、[編輯器支援](/zh-tw/docs/tooling/lsp)或[指令參考](/zh-tw/docs/reference/cli-commands)開始。
+CLI 將編譯與執行整合在一起，並提供格式化、測試與分析等指令。若需要整合編輯器、原始碼架構檢視與原始碼繫結執行結果的本機工作區，請使用 `verum studio .` 啟動 **Verum Studio**（見 [Studio 概觀](/zh-tw/studio)與 [Studio 手冊](/zh-tw/docs/tooling/studio)）。編輯器整合則透過語言伺服器運作。您可以從 [CLI 工具](/zh-tw/docs/tooling/cli)、[編輯器支援](/zh-tw/docs/tooling/lsp)或[指令參考](/zh-tw/docs/reference/cli-commands)開始。
 
 ## 目前實作狀況 {#current-implementation}
 

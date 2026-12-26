@@ -5,7 +5,7 @@ description: "Sistem Tipe Arsitektural Verum — menjadikan arsitektur itu sendi
 slug: "/id/docs/architecture-types"
 locale: "id"
 canonicalId: "architecture-types/index"
-canonicalSha256: "09a19f9e02cd3370"
+canonicalSha256: "d0a7d2a2cc3d39e7"
 ---
 
 # Arsitektur sebagai Tipe (ATS-V) {#architecture-as-types-ats-v}
@@ -362,7 +362,7 @@ $ verum arch query --at src/checkout.vr --json # inferred vs pinned capability r
 $ verum audit --arch-discharges                # 46 anti-patterns + kernel architectural intrinsics
 $ verum audit --counterfactual                 # what changes if we swap a decision?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
-$ verum audit --differential-kernel            # two independent kernels agree
+$ verum audit --differential-kernel            # 3-slot check: substitution + NbE + kernel_v0 policy wrapper
 $ verum audit --reflection-tower               # ordinal-indexed meta-soundness
 $ verum audit --bundle                         # current gate execution diagnostics; no aggregate proof claim
 ```

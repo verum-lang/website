@@ -4,7 +4,7 @@ title: Penanganan Kesalahan
 description: "Dokumentasi Verum: Penanganan Kesalahan."
 locale: "id"
 canonicalId: "language/error-handling"
-canonicalSha256: "29c73e213663aea1"
+canonicalSha256: "319eef3518946566"
 slug: "/id/docs/language/error-handling"
 ---
 
@@ -191,23 +191,36 @@ Tidak ada kasus `Err(DivByZero)` karena `b` tidak dapat bernilai nol — memangg
 
 ## Supervisi {#supervision}
 
-Untuk sistem konkuren yang berjalan lama, `Supervisor` memulai ulang tugas yang gagal
-sesuai kebijakan:
+Untuk sistem konkuren yang berjalan lama, `SupervisorHandle` (yang
+mengimplementasikan protokol `Supervisor` di `core.runtime.supervisor`)
+mensupervisi dan memulai ulang tugas anak yang gagal sesuai dengan
+`SupervisionStrategy`:
 
 ```verum
-let sup = Supervisor.new(SupervisionStrategy.OneForOne);
-sup.spawn(ChildSpec {
-    name: "worker",
-    task: worker_loop(),
-    restart: RestartPolicy.Permanent,
-});
-sup.run().await;
+mount core.runtime.supervisor.{
+    ChildSpec,
+    SupervisorConfig,
+    SupervisorError,
+    SupervisorHandle,
+};
+
+async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
+    let sup = SupervisorHandle.new(SupervisorConfig.one_for_one("workers"));
+    sup.supervise(worker_loop, ChildSpec.permanent("worker")).await?;
+    Result.Ok(sup)
+}
 ```
 
-Kebijakan:
-- `OneForOne` — mulai ulang tugas yang gagal, biarkan tugas saudaranya tetap berjalan.
-- `OneForAll` — mulai ulang tugas yang gagal dan seluruh tugas saudaranya.
-- `RestForOne` — mulai ulang tugas yang gagal dan semua tugas yang dimulai setelahnya.
+`supervise` menerima pabrik *future* (`fn() -> F`) sehingga supervisor dapat
+membangun *future* baru pada setiap mulai ulang, dipasangkan dengan `ChildSpec`
+yang dikonfigurasi dengan `SupervisorRestartStrategy` (`Permanent`, `Transient`,
+atau `Temporary`). Panggil `sup.shutdown().await` untuk menghentikan supervisor
+dan semua tugas anak yang disupervisi secara bersih.
+
+Strategi supervisi (`SupervisionStrategy`):
+- `OneForOne` — mulai ulang hanya tugas anak yang gagal, biarkan tugas saudaranya tetap berjalan.
+- `OneForAll` — mulai ulang tugas anak yang gagal dan seluruh tugas saudaranya.
+- `RestForOne` — mulai ulang tugas anak yang gagal dan semua anak yang dimulai setelahnya.
 
 ## Pemutus sirkuit {#circuit-breakers}
 
@@ -329,9 +342,8 @@ async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
         else               { breaker.record_failure(); }
 
         match outcome {
-            Result.Ok(_)                  => Logger.info(&f"sent {ev.id}"),
-            Result.Err(Error.CircuitOpen) => return Result.Err(Error.CircuitOpen),
-            Result.Err(e)                 => return Result.Err(Error.Exhausted),
+            Result.Ok(_)  => Logger.info(&f"sent {ev.id}"),
+            Result.Err(_) => return Result.Err(Error.Exhausted),
         }
     }
     Result.Ok(())

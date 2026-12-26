@@ -1,9 +1,9 @@
 ---
-title: "`Shared<T>` i przerywanie cykli za pomocą `Weak<T>`"
+title: "Shared<T> i przerywanie cykli za pomocą Weak<T>"
 description: "Sterta z wieloma właścicielami, zliczanie referencji, przerywanie cykli bez wycieków."
 locale: "pl"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "0cc5b63b9288910b"
+canonicalSha256: "c52b1488619dd0c7"
 slug: "/pl/docs/cookbook/shared-ownership"
 ---
 

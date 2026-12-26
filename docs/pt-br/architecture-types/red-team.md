@@ -5,7 +5,7 @@ description: "Dez vetores de ataque explícitos contra o sistema de tipos arquit
 slug: "/pt-br/docs/architecture-types/red-team"
 locale: "pt-br"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # Modelagem adversarial de ameaças — vetores de ataque fechados {#adversarial-threat-modelling-closed-attack-vectors}
@@ -37,11 +37,11 @@ module evil.cog;
 
 Em `core.architecture.types`, capacidades customizadas usam
 `Capability.CustomCapability(Text)`, espelhadas no lado do núcleo como
-`Capability::Custom { tag, schema }` com um registro `CapabilitySchema`
+`verum_kernel::arch::Capability::Custom { tag, schema }` com um registro `CapabilitySchema`
 (`description`, `transfers_privilege`, `subsumed_by`). Em tempo de
 análise sintática, `@arch_module(...)` analisa `Capability.Custom("admin")`
 (e qualquer expressão de capacidade não reconhecida) como
-`Capability::Custom` com padrões conservadores de esquema
+`verum_kernel::arch::Capability::Custom` com padrões conservadores de esquema
 (`transfers_privilege: false`).
 
 **Por que funcionaria sem fechamento.** O analisador sintático do núcleo
@@ -372,9 +372,9 @@ variantes CHL integradas (`ZfcTwoInacc`, `Cic`, `Mltt`, `Hott`,
 `Cubical`, `Eff`) — isto é, `Foundation.CustomFoundation(...)` — quando
 `declarations.anchoring` é `Maybe.None` (`Severity.Error` quando
 `strict: true`, `Severity.Warning` quando `strict: false`). Note que
-`arch_parse::parse_foundation` analisa sintaticamente atualmente apenas
+`verum_kernel::arch_parse::parse_foundation` analisa sintaticamente atualmente apenas
 as seis variantes CHL integradas em `@arch_module(...)`; `AP-039` impõe
-a fronteira sempre que um shape `Foundation::Custom` entra na
+a fronteira sempre que um shape `verum_kernel::arch::Foundation::Custom` entra na
 verificação de antipadrões do núcleo.
 
 ## Como novos vetores são adicionados {#how-new-vectors-get-added}

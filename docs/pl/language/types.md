@@ -4,7 +4,7 @@ title: "Typy"
 description: "Zunifikowany system typów Verum — typy prymitywne, rekordy, typy sumaryczne, krotki, tablice, wycinki, funkcje, generyki, typy uściślające, typy zależne oraz typy z uprawnieniami."
 locale: "pl"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/pl/docs/language/types"
 ---
 
@@ -506,14 +506,19 @@ ujawniania konkretnego typu w sygnaturze.
 ## Obiekty dynamiczne (protokołów) {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P` to polimorficzny w czasie wykonania obiekt protokołu. `List<T>`
-konstruuje się bezpośrednio z literału tablicowego `[a, b, c]` — bez
-potrzeby stosowania makra kolekcji. Zobacz **[Protokoły](/pl/docs/language/protocols)**,
-aby dowiedzieć się, kiedy preferować statyczne ograniczenie generyczne
-zamiast `dyn`.
+`dyn P` to niedopasowany rozmiarowo (unsized) obiekt protokołu polimorficzny w
+czasie wykonania, dlatego niejednorodne kolekcje przechowują opakowane uchwyty
+posiadające (`Heap<dyn P>`) lub pożyczone referencje (`&dyn P`) zamiast
+nieopakowanych wartości. `List<T>` konstruuje się bezpośrednio z literału
+tablicowego `[a, b, c]` — bez potrzeby stosowania makra kolekcji. Zobacz
+**[Protokoły](/pl/docs/language/protocols)**, aby dowiedzieć się, kiedy
+preferować statyczne ograniczenie generyczne zamiast `dyn`.
 
 ## Generyki {#generics}
 

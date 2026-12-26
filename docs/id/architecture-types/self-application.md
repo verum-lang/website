@@ -5,7 +5,7 @@ description: "ATS-V memberi tipe pada dirinya sendiri. Setiap primitif sistem ti
 slug: "/id/docs/architecture-types/self-application"
 locale: "id"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "7d20239788255388"
+canonicalSha256: "5a5f1591e3582329"
 ---
 
 # Aplikasi diri — ATS-V dianotasi oleh ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -40,7 +40,7 @@ Primitif-primitif ATS-V berada di `core.architecture.types`. Deklarasi
 )
 module core.architecture.types;
 
-// `Bool`, `Int`, `Maybe`, `List`, dan `Text` adalah tipe bawaan prelude.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -79,8 +79,12 @@ public type Lifecycle is
 (`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`,
 `counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`,
 `phase`, `parse`) — mendeklarasikan dirinya sebagai `Lifecycle.Definition`,
-`Foundation.ZfcTwoInacc`, dan `MsfsStratum.LFnd`. Kompilator memeriksa
-klaim-klaim ini terhadap modul tersebut sebagaimana kompilator memeriksa
+`Foundation.ZfcTwoInacc`, dan `MsfsStratum.LFnd`. Disiplin pengesahan diri
+tersebut berlaku di seluruh pustaka standar: **100%** berkas `.vr` pembawa
+modul di bawah `core/` membawa deklarasi `@arch_module(...)`, yang ditegakkan
+secara struktural oleh `pin_universal_arch_module_coverage_in_core` di
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`. Kompilator memeriksa
+klaim-klaim ini terhadap setiap modul sebagaimana kompilator memeriksa
 cog beranotasi lainnya.
 
 ## 2. Disiplin — tanpa jalan keluar berhak istimewa {#2-the-discipline-no-privileged-escape}

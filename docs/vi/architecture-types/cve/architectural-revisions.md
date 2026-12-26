@@ -5,7 +5,7 @@ description: "Biên niên sử tự áp dụng §20.4 — cách đặc tả ki�
 slug: "/vi/docs/architecture-types/cve/architectural-revisions"
 locale: "vi"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "96510ae4459d20de"
+canonicalSha256: "9c4751ecd15d0b2c"
 ---
 
 # CVE — biên niên sử sửa đổi kiến trúc {#cve-architectural-revisions-chronicle}
@@ -39,7 +39,7 @@ ShapeDeclarations {
 
 `Lifecycle`: `[T]` Định lý (chính §1 của biên niên sử chứng minh tính khép kín CVE
 của tạo phẩm biên niên sử — xem §1 bên dưới). Khai báo
-`self_reference` khác `None` vì chính tài liệu này **là**
+`self_reference` khác `Maybe.None` vì chính tài liệu này **là**
 điểm bất động của toán tử dưới tác động lên chính nó.
 
 Một quy luật kiến trúc CVE-L4 nếu thiếu cơ chế sửa đổi tường minh
@@ -97,9 +97,9 @@ tính khép kín CVE:
   L4-revision sửa đổi quy luật kiến trúc; các khiếm khuyết phân loại
   L2-refinement sửa đổi lớp phương pháp luận mà không chạm vào L4.
   Danh mục [`AntiPatternCode`](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)
-  phía Verum (`core/architecture/anti_patterns.vr::AntiPatternCode`)
+  phía Verum (`core.architecture.anti_patterns.AntiPatternCode`)
   và bản ghi [`ArchitecturalDefect`](#defect-record)
-  (`core/architecture/types.vr::ArchitecturalDefect`) làm cho quy trình này
+  (`core.architecture.types.ArchitecturalDefect`) làm cho quy trình này
   có thể xử lý bằng máy.
 
 Điều này khép lại phép đệ quy của quy luật kiến trúc: sự tiến hóa của nó
@@ -542,7 +542,7 @@ một phản mẫu chuyên biệt ở cả hai phía:
    chế độ strict, `Warning` ở chế độ khác) khi `Shape` của cog biểu hiện
    một mẫu tự-X (`self_path` trong `composes_with`, các thẻ tài nguyên
    `Read`/`Write`, hoặc các thẻ `CustomCapability` trong `exposes`/`requires`)
-   trong khi `declarations.self_reference` là `None`.
+   trong khi `declarations.self_reference` là `Maybe.None`.
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    cầu nối xác chứng tại nhân trong `core/architecture/anti_patterns.vr`.
 

@@ -4,7 +4,7 @@ title: CBGR
 description: "Tài liệu Verum: CBGR."
 locale: "vi"
 canonicalId: "language/cbgr"
-canonicalSha256: "4045b81ce4a3b72c"
+canonicalSha256: "ddaa91b5cbf15823"
 slug: "/vi/docs/language/cbgr"
 ---
 
@@ -60,23 +60,24 @@ dự trữ 4 byte để căn lề và dùng cho tương lai.
 
 ## Hình dạng của một tiêu đề (header) {#what-a-header-looks-like}
 
-**`AllocationHeader` — 32 byte, căn lề theo dòng đệm (32 byte), đặt ngay trước phần tải dữ liệu (payload) của đối tượng:**
+**`AllocationHeader` — 32 byte, `@repr(C, align(32))`, đặt ngay trước phần tải dữ liệu (payload) của đối tượng (`core/mem/header.vr`):**
 
-| Độ lệch | Kích thước | Trường          | Mục đích                             |
-|--------:|-----------:|-----------------|--------------------------------------|
-|       0 | `u32`      | `size`          | kích thước payload theo byte         |
-|       4 | `u32`      | `align`         | căn lề của payload                   |
-|       8 | `u32`      | `generation`    | tăng khi giải phóng / thu hồi        |
-|      12 | `u16`      | `epoch`         | kỷ nguyên phạm vi                    |
-|      14 | `u16`      | `capabilities`  | các bit quyền năng                   |
-|      16 | `u32`      | `type_id`       | định danh kiểu lúc chạy              |
-|      20 | `u32`      | `flags`         | các bit đánh dấu / ghim / đóng băng  |
-|      24 | `u64`      | `reserved`      | dự trữ cho tương lai                 |
+| Độ lệch | Kiểu | Trường | Mục đích |
+|--------:|------|--------|----------|
+| 0 | `UInt32` | `size` | kích thước payload theo byte (không gồm header) |
+| 4 | `UInt16` | `alignment` | căn lề người dùng yêu cầu (kiểm tra ≤ 4096) |
+| 6 | `UInt16` | `base_offset` | địa chỉ header − địa chỉ gốc malloc (khoảng bù căn lề đầu) |
+| 8 | `UInt32` | `generation` | bộ đếm thế hệ hiện tại (nguyên tử; tăng khi giải phóng / thu hồi) |
+| 12 | `UInt32` | `epoch_and_caps` | từ nguyên tử đóng gói: `UInt16` epoch (độ lệch 12, 16 bit thấp) + `UInt16` capabilities (độ lệch 14, 16 bit cao) |
+| 16 | `UInt32` | `type_id` | định danh kiểu lúc chạy |
+| 20 | `UInt32` | `flags` | cờ trạng thái cấp phát |
+| 24 | `UInt32` | `ref_count` | bộ đếm tham chiếu nguyên tử (bắt đầu từ 1) |
+| 28 | `UInt32` | `total` | toàn bộ kích thước malloc (khoảng bù đầu + header 32 byte + kích thước người dùng) |
 
-`generation` (u32) và `epoch` (u16) được bố trí sao cho chúng khớp gọn
-vào một phép nạp nguyên tử 64-bit duy nhất trên đường dẫn nhanh; giải
-phóng một đối tượng sẽ tăng từ đó theo ngữ nghĩa `Release`, và mọi bên
-đọc thực hiện một phép nạp `Acquire` trước khi so sánh. Xem
+`generation` (`UInt32` tại độ lệch 8) và `epoch_and_caps` (`UInt32` tại
+độ lệch 12) nằm kề nhau trên ranh giới 8-byte để vừa khít vào một phép nạp
+nguyên tử `Acquire` 64-bit duy nhất trên đường dẫn nóng; giải phóng hoặc thu hồi
+một đối tượng sẽ cập nhật chúng với thứ tự `Release`/`AcqRel`. Xem
 **[kiến trúc → cấu trúc nội tại CBGR](/vi/docs/architecture/cbgr-internals#allocationheader)**
 để biết bố cục bit chính xác.
 
@@ -92,12 +93,10 @@ fn deref(r: ThinRef<T>) -> &T {
 }
 ```
 
-Ba lệnh nạp, một phép so sánh, một nhánh điều kiện. Trên bài đo chuẩn
-`production_targets` (x86_64, bản dựng phát hành) thao tác này đo được
-**1,2–1,7 ns** — thấp hơn rất nhiều so với mục tiêu thiết kế ≤ 15 ns
-được nêu trong [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)
-của chính dự án (Mô hình tham chiếu ba tầng). Bản thân cơ chế được mô tả
-tại [Kiến trúc → Cấu trúc nội tại CBGR](../architecture/cbgr-internals.md).
+Ba lệnh nạp, một phép so sánh, một nhánh điều kiện — giữ cho bước xác thực
+Tầng 0 nằm gọn trong ngân sách thiết kế `< 15 ns` của Verum (mô hình tham chiếu
+ba tầng). Bản thân cơ chế được mô tả tại
+[Kiến trúc → Cấu trúc nội tại CBGR](/vi/docs/architecture/cbgr-internals).
 
 Ở Tầng 1 AOT bản địa, bước xác thực lúc chạy (`verum_cbgr_validate_ref`,
 `verum_cbgr_check`, `verum_cbgr_check_write`, `verum_cbgr_check_fat`) và
@@ -161,8 +160,8 @@ chiếu `Database` bị xóa bit `Write`, và một lời gọi tới
 `Database.write(...)` sẽ thất bại tại phép kiểm tra quyền năng vốn chỉ
 tốn một lệnh AND cộng một lệnh rẽ nhánh (~1 ns).
 
-Tại thời điểm biên dịch, chiều truyền quyền năng được kiểm tra, và cả
-hai phía đều được đối chiếu bằng đối chứng:
+Tại thời điểm biên dịch, quan hệ kiểu con quyền năng chỉ cưỡng chế phép thu hẹp
+đơn điệu theo một chiều duy nhất:
 
     một giá trị [ReadWrite] ở nơi yêu cầu [Read]    được chấp nhận
     một giá trị [Read] ở nơi yêu cầu [ReadWrite]    error<E411>
@@ -191,7 +190,7 @@ từ một lượt mượn bất biến không thể vượt qua cơ chế bảo
 
 ## Khi nào phép kiểm tra được lược bỏ {#when-the-check-is-elided}
 
-Trình biên dịch phát sinh phép kiểm tra CBGR đầy đủ (1,2–1,7 ns) cho
+Trình biên dịch phát sinh phép kiểm tra CBGR đầy đủ (hướng tới `< 15 ns`) cho
 `&T`. Nó **không phát sinh gì cả** cho `&checked T` — phân tích thoát
 (escape analysis) (một trong mười một bước phân tích thời điểm biên dịch
 trong `verum_cbgr`) đã chứng minh phép kiểm tra là không cần thiết.
@@ -220,7 +219,7 @@ truy cập đã được kiểm tra tĩnh).
 
 ## Số liệu hiệu năng {#performance-numbers}
 
-Được ghi nhận trên chip Apple M3 Max, bản dựng phát hành có bật LTO:
+Hồ sơ chi phí tiêu biểu trên phần cứng 64-bit hiện đại (bản dựng phát hành có bật LTO):
 
 | Thao tác | Số chu kỳ | Nano-giây |
 |-----------|--------|-------------|
@@ -238,8 +237,8 @@ hình nó thường đã nóng sẵn trong bộ đệm.
 
 Hãy hình dung CBGR là việc **đánh đổi một chi phí hằng số nhỏ trên mỗi
 lần giải tham chiếu để loại bỏ hoàn toàn cả một lớp lỗ hổng bảo mật
-CVE**. Ở mức 1,2–1,7 ns, chi phí này gần như vô hình trong đa số mã
-nguồn. Đối với các vòng lặp nóng, phân tích thoát (escape analysis) sẽ
+của CVEs**. Ở mức vài nano-giây cho mỗi lần kiểm tra, chi phí này gần như vô
+hình trong đa số mã nguồn. Đối với các vòng lặp nóng, phân tích thoát (escape analysis) sẽ
 lược bỏ phép kiểm tra. Đối với những đoạn mã mà bộ phân tích không thể
 tự suy diễn, bạn có thể chủ động yêu cầu `&checked T` và để trình biên
 dịch chỉ cho bạn biết phần nào cần tái cấu trúc.

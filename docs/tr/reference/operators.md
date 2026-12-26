@@ -4,7 +4,7 @@ title: Operatörler
 description: "Eksiksiz operatör tablosu — öncelik, birleşme yönü, aşırı yükleme protokolü."
 locale: "tr"
 canonicalId: "reference/operators"
-canonicalSha256: "bebc81aaae2a6599"
+canonicalSha256: "401c915f3074a7ea"
 slug: "/tr/docs/reference/operators"
 ---
 
@@ -19,26 +19,35 @@ davranışını değiştirmek için aşırı yükleyeceğiniz protokol ile birli
 
 | Önc. | Operatörler                                                      | Birleşme yönü | Aşırı yükleme protokolü   |
 |-----:|------------------------------------------------------------------|---------------|---------------------------|
-| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | sol           | —                         |
-| 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&unsafe x`, `*x` | önek          | `Neg`, `Not`, `BitNot` / `Deref` |
-| 3    | `as` (tür dönüştürme)                                            | sol           | `From`, `Into`            |
-| 4    | `**` (üs)                                                        | sağ           | `Pow`                     |
+| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | sol           | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | önek | `Neg`, `Not`, `Deref` |
+| 3    | `as` (tür dönüştürme)                                            | sol           | — (derleyici denetimli tür dönüştürme) |
+| 4    | `**` (üs)                                                        | sağ           | — (yerleşik sayısal)      |
 | 5    | `*`, `/`, `%`                                                    | sol           | `Mul`, `Div`, `Rem`       |
 | 6    | `+`, `-`                                                         | sol           | `Add`, `Sub`              |
 | 7    | `<<`, `>>`                                                       | sol           | `Shl`, `Shr`              |
 | 8    | `&` (bit düzeyinde VE)                                           | sol           | `BitAnd`                  |
 | 9    | `^` (bit düzeyinde XOR)                                          | sol           | `BitXor`                  |
 | 10   | `\|` (bit düzeyinde VEYA)                                        | sol           | `BitOr`                   |
-| 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is`                     | sol           | `Eq`, `Ord` / `PartialOrd`|
+| 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`          | sol           | `Eq` / `PartialEq`, `Ord` / `PartialOrd` |
 | 12   | `&&` (mantıksal VE)                                              | sol           | kısa devre                |
 | 13   | `\|\|` (mantıksal VEYA)                                          | sol           | kısa devre                |
-| 14   | `??`, `..`, `..=`, `->` / `implies`, `=>`, `<->` / `iff`         | sağ           | —                         |
-| 15   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | sağ         | `AddAssign`, `SubAssign`, …|
-| 16   | `\|>` (boru hattı)                                               | sol           | —                         |
+| 14   | `..`, `..=` (aralık)                                             | birleşmesiz   | —                         |
+| 15   | `??` (null birleştirme)                                          | sağ           | —                         |
+| 16   | `->` / `implies`, `=>`, `<->` / `iff` (gerektirme / çift gerektirme) | sağ       | —                         |
+| 17   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | sağ         | `AddAssign`, `SubAssign`, … |
+| 18   | `\|>` (boru hattı)                                               | sol           | —                         |
 
 **Daha küçük sayı = daha sıkı bağlanma.** `a + b * c` ifadesi
 `a + (b * c)` olarak ayrıştırılır; çünkü `*` (5), `+` (6) operatöründen
 daha sıkı bağlanır.
+
+**Aralıklar, null birleştirme ve gerektirme üç ayrı düzeyde yer alır**
+(14, 15 ve 16): `..` / `..=` işleci `??` işlecinden daha sıkı bağlanır;
+`??` ise `->` / `implies` / `=>` / `<->` / `iff` işleçlerinden daha sıkı
+bağlanır. Hem `??` hem de gerektirme operatörleri sağ birleşmelidir
+(`a ?? b ?? c` ifadesi `a ?? (b ?? c)` olarak ve `P implies Q implies R`
+ifadesi `P implies (Q implies R)` olarak gruplanır).
 
 **Üç bit düzeyinde operatör tek bir düzey değil, üç ayrı düzeydir** — C'deki
 gibi `&`, `^` operatöründen; `^` ise `|` operatöründen daha sıkıdır.
@@ -53,7 +62,7 @@ ayrıştırılır ve ardından tür denetleyicisi tarafından reddedilir (bir
 `a < b && b < c` yazın. `is` ve `in` de bu düzeyde yer alır.
 
 **Atama tüm sağ tarafı kapsar**: `x = a ?? b` ifadesi `x = (a ?? b)`
-şeklindedir. Yalnızca `|>` boru hattı daha gevşektir; bu nedenle
+şeklindedir. Yalnızca `|>` boru hattı (düzey 18) daha gevşektir; bu nedenle
 `x = a |> f` ifadesi `(x = a) |> f` olarak gruplanır — değeri boruya
 aktarmak istiyorsanız parantez kullanın: `x = (a |> f)`.
 
@@ -72,10 +81,8 @@ uygulayın.
 | `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
 | `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
 | `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
-| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
 | `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
-| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
-| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `!a`, `~a`     | `Not`                    | `fn not(self) -> Self.Output`                         |
 | `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
 | `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
 | `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
@@ -85,7 +92,7 @@ uygulayın.
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
 | (benzer şekilde `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` için) |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
-| `a < b`        | `Ord`, `PartialOrd`      | `cmp(&Self) -> Ordering` üzerinden                    |
+| `a < b`        | `Ord`, `PartialOrd`      | `fn cmp(&self, other: &Self) -> Ordering` / `fn partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
@@ -123,6 +130,7 @@ Bu operatörlerin sabit anlam bilimi vardır:
 |-----------|---------------------------------------------------------|
 | `&&`      | Mantıksal VE, kısa devre (sol taraf false ise sağ taraf atlanır). |
 | `\|\|`    | Mantıksal VEYA, kısa devre.                             |
+| `**`      | Üs alma (yerleşik sayısal işlem; sağ birleşmeli).       |
 | `=`       | Atama.                                                  |
 | `..`      | Hariç tutan aralık (exclusive range).                   |
 | `..=`     | Dâhil eden aralık (inclusive range).                    |
@@ -159,7 +167,7 @@ uygulaması gerektirir.
 ## Tekli referans operatörleri {#unary-reference-operators}
 
 ```verum
-&x              // Katman 0 yönetilen (CBGR 1.2–1.7 ns)
+&x              // Katman 0 yönetilen (CBGR < 15 ns hedefi)
 &checked x      // Katman 1 derleyici tarafından kanıtlanmış (0 ns)
 &unsafe x       // Katman 2 programcı tarafından kanıtlanmış (0 ns), `unsafe` bloğu gerektirir
 &mut x          // değişebilir (mutable) referans
@@ -197,8 +205,8 @@ yerde test ifadesinin dışındaki kapsama yayılır.
 :::note{title="`is` koruma koşulu almaz ve tür testi bir kalıptır"}
 
 **Kalıptan sonra koruma koşulu (guard) yazmak ayrıştırma hatasıdır.**
-`is P if cond` yoktur; `matches!(x, P if cond)` korumalı bir kola sahip
-bir `match` ifadesine dönüşür.
+`is P if cond` yoktur; korumalı bir kalıp testi, korumalı bir kola sahip
+bir `match` olarak yazılmalıdır.
 
     if v is Some2(n) if n > 0 { ... }
     error<E018>: Parse error: unexpected keyword `if`, expected `{`
@@ -220,17 +228,23 @@ Bkz. [language/patterns](/tr/docs/language/patterns) ve
 
 ## `as` operatörü {#the-as-operator}
 
-`as` ham bir yeniden yorumlama değil, bir **değer dönüşümü** gerçekleştirir:
+`as`, uyumlu ilkel, sayısal, karakter, mantıksal, işaretçi, referans ve
+protokol nesnesi türleri arasında **derleyici denetimli bir dönüşüm**
+gerçekleştirir:
 
 ```verum
-let n: Int = 3.7 as Int;        // 3'e kırpar (Float.to_int üzerinden)
-let s: Int = "42" as Int;       // ayrıştırır — imkânsızsa derleme zamanında hata
+let n: Int = 3.7 as Int;        // sıfıra doğru 3'e kırpar (kırpma uyarısıyla)
+let code: Int = 'A' as Int;     // Unicode skaler değeri (65)
 let p: &unsafe Byte = slice.as_ptr();
 let b: Byte = n as Byte;
 ```
 
-`as`, uygulandığında `From`/`Into` protokolüne ya da ilkel türler için
-derleyici yerleşik dönüşümüne yönlendirir.
+`as`, `From` / `Into` protokollerine **yönlendirmez** ve `Text` ayrıştıramaz
+(`"42" as Int` yazmak bir tür hatasıdır). Metin ayrıştırmak için
+`Text.parse_int()` veya `FromStr.from_str` kullanın (örneğin
+`"42".parse_int()` veya `Int.from_str(&"42")`). Kullanıcı tanımlı tür
+dönüşümleri için `From.from(...)`, `.into()`, `TryFrom.try_from(...)`
+veya `.try_into()` çağırın.
 
 ## Boru `|>` ve yöntem borusu `|> .method()` {#pipe-and-method-pipe-method}
 
@@ -279,7 +293,8 @@ let name = preferred ?? default ?? "anonymous";
 ```
 
 `a ?? b`, `a.is_some()` doğruysa `a.unwrap()` döndürür, aksi hâlde `b`
-döndürür. Sol birleşmeli olarak zincirlenir.
+döndürür. Sağ birleşmeli olarak zincirlenir (`a ?? b ?? c` ifadesi
+`a ?? (b ?? c)` olarak gruplanır).
 
 ## Hata yayılımı `?` {#error-propagation}
 

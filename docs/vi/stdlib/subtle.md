@@ -6,7 +6,7 @@ status: partial
 status_detail: "constant_time có độ bao phủ một phần trên trình thông dịch và mã gốc trong core-tests/security/util/constant_time; zeroize vẫn chưa được xác minh trong core-tests/security/util/zeroize (với việc bảo toàn volatile-memset được ghim ở cấp sinh mã)."
 locale: "vi"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "c99480fe7cb30cf5"
+canonicalSha256: "e0a709fbb5c2b4ad"
 slug: "/vi/docs/stdlib/subtle"
 ---
 
@@ -19,9 +19,9 @@ thủy trong `core.subtle` được đặc tả bởi điều **không** đượ
 khi tính toán — đó là lý do vì sao các cách viết lại ngây thơ vẫn vượt qua kiểm
 thử đơn vị nhưng lại làm rò rỉ bí mật trong môi trường sản xuất.
 
-- `core.subtle.constant_time` — kiểm tra bằng nhau và so sánh ba chiều trên lát
-  cắt byte được cấu trúc bằng mặt nạ bit không rẽ nhánh thay vì toán tử `==`
-  ngắn mạch.
+- `core.subtle.constant_time` — kiểm tra bằng nhau trên lát cắt byte, kiểm tra
+  bằng nhau trên `Text` UTF-8 và so sánh ba chiều trên lát cắt byte được cấu trúc
+  bằng mặt nạ bit không rẽ nhánh thay vì toán tử `==` ngắn mạch.
 - `core.subtle.zeroize` — các thao tác xóa trắng bộ nhớ khả biến (`secure_zero`,
   `secure_zero_text`, `secure_zero_bytes`) sống sót qua pha loại bỏ phép ghi
   chết (dead-store elimination) ở mọi cấp độ tối ưu hóa.
@@ -33,6 +33,7 @@ nơi lựa chọn giữa CSPRNG (`core.random.secure`) và bộ sinh tái lập 
 | Nhu cầu | Phương án ngây thơ bị lỗi | Dùng thay thế bằng |
 |---|---|---|
 | So sánh một thẻ bí mật hoặc khóa với các byte không đáng tin cậy | `==` (thoát ở byte khác nhau đầu tiên) | [`constant_time_eq`](#constant-time-equality) |
+| So sánh các chuỗi UTF-8 bí mật (mã băm hex, bearer token, MAC base64) | `==` trên `Text` (ngắn mạch ở byte khác nhau đầu tiên) | [`constant_time_eq_text`](#constant-time-equality) |
 | So sánh mảng byte bí mật số nguyên lớn hoặc độ dài cố định | Vòng lặp `<` / `==` theo thứ tự từ điển | [`constant_time_compare`](#constant-time-equality) |
 | Xóa các byte hoặc `Text` bí mật trước khi hủy | Gán thông thường hoặc `memset` không khả biến (bị DSE xóa mất) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
@@ -55,6 +56,9 @@ mật từng byte một.
 - `constant_time_eq(a, b)` kiểm tra độ dài công khai trước, rồi lặp qua từng
   byte tích lũy `diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32))` và kiểm
   tra `diff == 0` một lần sau vòng lặp.
+- `constant_time_eq_text(a, b)` ủy quyền trực tiếp cho
+  `constant_time_eq(a.as_bytes(), b.as_bytes())` trên các lát cắt byte UTF-8
+  nền để phép so sánh chuỗi bí mật dùng chung bộ tích lũy không rẽ nhánh.
 - `constant_time_compare(a, b)` duyệt qua từng byte của hai lát cắt có độ dài
   bằng nhau và dùng mặt nạ không rẽ nhánh
   `let nonzero_mask = (diff | (0 - diff)) >> 63; let zero_mask = !nonzero_mask; diff = diff | (d & zero_mask);`
@@ -67,11 +71,15 @@ mật từng byte một.
 ```verum
 mount core.subtle.constant_time.{
     constant_time_eq,
+    constant_time_eq_text,
     constant_time_compare,
 };
 
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
+
+@verify(constant_time)
+public fn constant_time_eq_text(a: &Text, b: &Text) -> Bool;
 
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
@@ -80,10 +88,11 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | Hàm | Giá trị trả về | Hành vi khi độ dài không bằng nhau |
 |---|---|---|
 | `constant_time_eq(a: &[Byte], b: &[Byte])` | `Bool` | Trả về `false` ngay lập tức; độ dài được coi là công khai |
+| `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Trả về `false` ngay lập tức; độ dài byte UTF-8 được coi là công khai |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | So sánh độ dài ngay lập tức (`-1` nếu `a.len() < b.len()`, `1` nếu ngược lại) |
 
 :::warning{title="Ranh giới sinh mã hiện tại cho `@verify(constant_time)`"}
-Cả hai hàm đều mang `@verify(constant_time)` trong mã nguồn để ghi nhận chủ
+Cả ba hàm đều mang `@verify(constant_time)` trong mã nguồn để ghi nhận chủ
 đích và sử dụng các thuật toán mặt nạ bit thuần Verum nhằm tránh rẽ nhánh phụ
 thuộc bí mật ở cấp mã nguồn. **Việc xác minh tự động ở trình biên dịch/sinh mã
 cho quá trình hạ bậc máy thời gian hằng hiện chưa được cưỡng chế**: các pha tối
@@ -95,9 +104,10 @@ kiểm tra mã hợp ngữ đích được sinh ra cho nền tảng và mức t�
 
 ### Khi nào sử dụng {#when-to-use}
 
-Luôn dùng `constant_time_eq` thay cho `==` khi so sánh:
+Luôn dùng `constant_time_eq` (cho lát cắt byte) hoặc `constant_time_eq_text`
+(cho các giá trị `Text` UTF-8) thay cho `==` khi so sánh:
 
-- Thẻ xác thực HMAC, Poly1305, hoặc BLAKE3 có khóa.
+- Thẻ xác thực HMAC, Poly1305, hoặc BLAKE3 có khóa (byte thô, hex, hoặc base64).
 - Giá trị băm mật khẩu, bearer token, khóa API, và định danh phiên.
 - Dấu vân tay chứng chỉ và các thành phần byte chữ ký.
 
@@ -108,11 +118,15 @@ trước khi so sánh.
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
-mount core.subtle.constant_time.{constant_time_eq};
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
 
 fn verify_tag(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
     constant_time_eq(&expected, tag)
+}
+
+fn verify_bearer_token(expected: &Text, provided: &Text) -> Bool {
+    constant_time_eq_text(expected, provided)
 }
 ```
 
@@ -184,7 +198,7 @@ fn use_ephemeral_secret() {
 | Tệp | Vai trò |
 |---|---|
 | `core/subtle/mod.vr` | Mô-đun tổng xuất ra `constant_time` và `zeroize` |
-| `core/subtle/constant_time.vr` | `constant_time_eq` và `constant_time_compare` |
+| `core/subtle/constant_time.vr` | `constant_time_eq`, `constant_time_eq_text`, và `constant_time_compare` |
 | `core/subtle/zeroize.vr` | `secure_zero`, `secure_zero_text`, và `secure_zero_bytes` |
 
 ## Xem thêm {#see-also}

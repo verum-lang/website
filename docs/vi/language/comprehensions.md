@@ -4,7 +4,7 @@ title: Biểu thức gộp
 description: "Biểu thức gộp danh sách, luồng, ánh xạ, tập hợp và bộ sinh với cú pháp mệnh đề thống nhất."
 locale: "vi"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/vi/docs/language/comprehensions"
 ---
 
@@ -153,9 +153,10 @@ fn main() {
 Đây là dạng lười biếng nhất trong các dạng bộ chứa — không vật chất hóa, không đường ống luồng,
 chỉ thuần giao thức bộ lặp (iterator). Một biểu thức `gen{…}` lượng giá
 thành `Generator<T>`; một hàm có thể trả về nó dưới tên cụ thể đó
-hoặc ẩn nó sau kiểu tồn tại `some I: Iterator<Item = T>` —
-Verum không có cú pháp rút gọn kiểu `impl Trait` ở vị trí kiểu trả về, `some` mới là
-từ khóa thực sự (xem
+hoặc ẩn nó sau cú pháp kiểu trả về tồn tại chuẩn tắc
+`some I: Iterator<Item = T>` (văn phạm cũng chấp nhận `implement Protocol`
+và `impl Protocol` cho các kiểu giao thức tĩnh, trong khi `some` là
+dạng tồn tại chuẩn mực; xem
 [Kiểu tổng quát → Kiểu tồn tại](/vi/docs/language/generics#existential-types)).
 
 ```verum
@@ -177,7 +178,7 @@ Mặc dù `core.async.generator.Generator<T>` có triển khai `Iterator`, kiể
 `Generator<T>` tổng quát được suy luận cho một biểu thức `gen{...}` hiện
 chưa nối kết điều phối phương thức `Iterator` trong trình kiểm tra kiểu: gọi
 `.collect()` hoặc `.next()` gây ra lỗi `error<E400>` và điều khiển nó bằng
-`for` gây ra lỗi `error<E405>`. Để có bộ lặp lười biếng chạy được ngay hôm nay, hãy dùng các
+`for` gây ra lỗi `error<E405>`. Để có bộ lặp lười biếng chạy được, hãy dùng các
 hàm khởi tạo trong `core.async.generator` (`Generator.from_fn`,
 `generator_from_fn`, `generator_unfold`, `generator_range`,
 `generator_repeat`, `generator_successors`) hoặc định nghĩa một hàm sinh
@@ -256,7 +257,7 @@ let inc    = stream[0..=100];            // [0, 100] lười biếng
 
 Giá trị hằng luồng được bộ phân tích cú pháp chấp nhận (`stream_literal_expr`) và
 đã có bước hạ bậc sang VBC, mặc dù việc suy luận kiểu độc lập cho giá trị hằng luồng
-hiện vẫn cần thêm ngữ cảnh kiểu. Để có luồng chạy được ngay hôm nay,
+hiện vẫn cần thêm ngữ cảnh kiểu. Để có luồng chạy được,
 hãy dùng các hàm khởi tạo trong `core.async.stream` (`iter`, `stream_once`,
 `stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`,
 `stream_unfold`, `interval`; xem [`stdlib/async`](/vi/docs/stdlib/async)).

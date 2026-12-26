@@ -1,10 +1,10 @@
 ---
-sidebar_position: 4
+sidebar_position: 6
 title: Cấu trúc dự án
 description: Giải phẫu một dự án Verum — các tệp, mô-đun, phạm vi hiển thị và không gian làm việc.
 locale: "vi"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "2b4c142b5333fe7f"
+canonicalSha256: "566f09f984162119"
 slug: "/vi/docs/getting-started/project-structure"
 ---
 
@@ -50,8 +50,8 @@ Các cây thư mục con tùy chọn ở cấp dự án được hệ thống bi
 | `tests/` | Kiểm thử tích hợp — mỗi tệp là một tệp nhị phân |
 | `benches/` | Kiểm chuẩn thống kê tích hợp sẵn chạy bằng `verum bench` |
 | `examples/` | Các ví dụ thực thi được chạy bằng `verum run examples/<name>.vr` |
-| `proofs/` | Các gói `.verum-cert` được xuất ra (tạo bởi `@verify(certified)`) |
-| `target/` | Các tạo phẩm biên dịch (được bỏ qua trong git). `debug/`, `release/`, cùng `target/smt-cache/` — bộ nhớ đệm kết quả SMT theo địa chỉ nội dung. |
+| `proofs/` | Thư mục tùy chọn cho chứng chỉ định lý (`verum elaborate-proof` mặc định xuất vào `<source-dir>/elaborated/*.vproof`; ghi đè bằng `--output-dir`; hiện chưa hỗ trợ xuất chứng minh cho dự án ngoại lai tổng quát) |
+| `target/` | Các tạo phẩm biên dịch (được bỏ qua trong git): `debug/`, `release/`, `doc/`, cùng `target/.verum_cache/closure-hashes/` khi dùng `--closure-cache`. Bộ nhớ đệm kiểm chứng mặc định nằm tại `.verum/verify-cache` (cấu hình qua `[verify].cache_dir`). |
 | `verum.lock` | Tệp khóa phụ thuộc (tên viết hoa `Verum.lock` cũng được nhận diện) |
 
 Chỉ cần ba thứ bắt buộc: `verum.toml`, `src/`, và `main.vr` hoặc `lib.vr` bên trong `src/`.
@@ -91,7 +91,7 @@ tls          = []
 metrics      = ["dep:optional-dep"]
 
 [verify]
-default_strategy       = "formal"   # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
+default_strategy       = "formal"   # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
 solver_timeout_ms      = 10000
 enable_telemetry       = true
 persist_stats          = true
@@ -99,8 +99,10 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-target       = ""              # "" = host
-opt_level    = 0               # 0..3
+# Phần hướng tới tương lai (các điều khiển đang hoạt động hiện nay: [llvm].target_triple / --target,
+# [profile.*], và [linker].lto).
+target       = "native"        # "native" = host
+opt_level    = 2               # 0..3
 incremental  = false
 lto          = false
 panic        = "unwind"        # unwind | abort
@@ -114,7 +116,7 @@ overflow_checks = false
 lto             = true
 
 [runtime]
-cbgr_mode            = "mixed"   # all | mixed | optimized
+cbgr_mode            = "mixed"   # managed | checked | mixed | unsafe
 async_scheduler      = "work_stealing"
 async_worker_threads = 0         # 0 = CPU count
 futures              = true
@@ -134,7 +136,20 @@ coherence_check_depth  = 16
 
 Ví dụ này phản ánh một tệp `verum.toml` tiêu biểu sau khi chạy `verum new --profile application`, được rút gọn để dễ đọc. Lược đồ đầy đủ bao gồm thêm các mục cho `[codegen]`, `[meta]`, `[protocols]`, `[context]`, `[safety]`, `[test]`, `[debug]`, `[lsp]`, `[registry]` và `[verify.modules]`.
 
-Tất cả mười ba chiến lược kiểm chứng — `runtime`, `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`, `reliable`, `certified`, `coherent_static`, `coherent_runtime`, `coherent` và `synthesize` — cùng với lối thoát có kiểm toán `assume` và giá trị đánh dấu chỉ dùng trong tệp kê khai `none` đều được chấp nhận trong các trường `default_strategy` và `verification` của hồ sơ. Xem [kiểm chứng tăng tiến](/vi/docs/verification/gradual-verification) để biết chức năng của từng chiến lược.
+`[verify].default_strategy` chấp nhận chín giá trị `runtime`, `static`,
+`formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, và
+`synthesize` (mọi giá trị khác đều làm thất bại bước xác thực tệp kê khai).
+`[profile.*].verification` chấp nhận `none`, chín chiến lược tương tự đó,
+và các cách viết chữ thường không có dấu gạch dưới `complexitytyped`,
+`coherentstatic`, `coherentruntime`, và `coherent` (không có mức hồ sơ
+`assume`). Tất cả mười ba chiến lược — bao gồm các cách viết có dấu gạch dưới
+`complexity_typed`, `coherent_static`, `coherent_runtime`, và `coherent` —
+cùng với lối thoát có kiểm toán `assume` đều khả dụng trên các thuộc tính
+cấp mã nguồn `@verify(...)` / `@assume(...)`. (Đối với chính sách CBGR,
+`[runtime].cbgr_mode` chấp nhận `managed`, `checked`, `mixed`, hoặc `unsafe`,
+trong khi `[profile.*].cbgr_checks` chấp nhận `all`, `optimized`, `proven`,
+hoặc `audit-points`.) Xem
+[kiểm chứng tăng tiến](/vi/docs/verification/gradual-verification) để biết chức năng của từng chiến lược.
 
 Xem [reference/verum-toml](/vi/docs/reference/verum-toml) để biết toàn bộ lược đồ và mọi trường có thể cấu hình.
 
@@ -146,9 +161,9 @@ Xem [reference/verum-toml](/vi/docs/reference/verum-toml) để biết toàn b�
 |-------|---------------|----------------------------------------|----------------------------|
 | `application` (mặc định) | Không cho phép | `runtime` / `runtime` | Dịch vụ, CLI, API web (mặc định an toàn). |
 | `systems` | Cho phép | `runtime` / `runtime` | Bộ cấp phát, trình điều khiển, FFI, mã hệ điều hành và cấp thấp. |
-| `research` | Cho phép | `formal` / `certified` | Kiểu phụ thuộc, chứng minh hình thức, tác vụ dùng nhiều SMT. |
+| `research` | Không cho phép | `formal` / `certified` | Kiểu phụ thuộc, chứng minh hình thức, tác vụ dùng nhiều SMT. |
 
-Bạn có thể ghi đè bất kỳ thiết lập riêng lẻ nào trong `[verify]`, `[safety]`, `[build]` hoặc `[profile.*]`.
+Bạn có thể ghi đè bất kỳ thiết lập riêng lẻ nào trong `[verify]`, `[safety]`, `[llvm]`, `[linker]` hoặc `[profile.*]`.
 
 ## Hệ thống mô-đun {#the-module-system}
 
@@ -266,8 +281,8 @@ fn addition_commutes() {
     assert(1 + 2 == 2 + 1);
 }
 
-// Kiểm thử dựa trên thuộc tính — bộ chạy chọn ngẫu nhiên 100 cặp (Int, Int) và
-// thu gọn mọi lỗi thành phản ví dụ tối tiểu.
+// Kiểm thử dựa trên thuộc tính — bộ chạy mặc định sinh ngẫu nhiên 256 đầu vào List<Int>
+// và thu gọn mọi lỗi thành phản ví dụ tối tiểu.
 @property
 fn sort_is_idempotent(xs: List<Int>) {
     assert_eq(xs.sorted().sorted(), xs.sorted());
@@ -304,13 +319,15 @@ Verum tích hợp sẵn một bộ khung kiểm chuẩn thống kê (`verum benc
 
 ```verum
 @bench
-fn sort_1000_random() using [Benchmark] {
-    // Ngữ cảnh là `Benchmark`; `Bencher` là đối tượng mà nó cấp cho bạn.
-    let xs = random_ints(1000);
-    let mut b = Benchmark.new("sort_1000_random");
-    b.iter(|| xs.clone().sort());
+fn sort_1000_random() {
+    let mut xs = random_ints(1000);
+    xs.sort();
 }
 ```
+
+`verum bench` tự động phát hiện các hàm `@bench` không có tham số và đo thời gian
+trực tiếp cho chúng (trong tiến trình ở Tầng 0 với `--interp`, hoặc mặc định thông
+qua một tệp nhị phân điều khiển được tổng hợp ở Tầng 1 AOT).
 
 Chạy:
 
@@ -420,17 +437,19 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 
 ```
 target/
-├── debug/              # đầu ra của `verum build`
-│   ├── my-project      # tệp nhị phân (hoặc my-project.cog cho thư viện)
-│   └── deps/           # tệp đối tượng theo từng cog
-├── release/            # đầu ra của `verum build --release`
-├── doc/                # đầu ra của `verum doc` (tài liệu HTML)
-├── proof-cache/        # kết quả ghi nhớ của bộ giải SMT (tăng tốc kiểm chứng lại)
-└── expand/             # đầu ra của `verum expand` (mã mở rộng macro)
+├── debug/                      # đầu ra của `verum build`
+│   ├── my-project              # tệp nhị phân (hoặc my-project.cog cho thư viện)
+│   └── deps/                   # tệp đối tượng theo từng cog
+├── release/                    # đầu ra của `verum build --release`
+├── doc/                        # đầu ra của `verum doc` (tài liệu HTML)
+└── .verum_cache/
+    └── closure-hashes/         # bộ nhớ đệm gia tăng `verum verify --closure-cache`
 ```
 
-Thư mục `target/` an toàn để xóa; nó sẽ được tạo lại từ đầu.
-Thư mục `proof-cache/` đáng để giữ lại — nó lưu trữ các kết quả SMT đã đệm nhằm tăng tốc những lần kiểm chứng tiếp theo.
+Thư mục `target/` an toàn để xóa; nó sẽ được tạo lại từ đầu. Bộ nhớ đệm
+kiểm chứng mặc định trên đĩa nằm bên ngoài `target/` tại `.verum/verify-cache`
+(cấu hình qua `[verify].cache_dir`) — giữ lại nó giúp tăng tốc những lần
+kiểm chứng tiếp theo.
 
 ## Các mẫu bỏ qua (Ignore patterns) {#ignore-patterns}
 

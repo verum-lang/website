@@ -4,7 +4,7 @@ title: Hata Yönetimi
 description: "Verum dokümantasyonu: Hata Yönetimi."
 locale: "tr"
 canonicalId: "language/error-handling"
-canonicalSha256: "29c73e213663aea1"
+canonicalSha256: "319eef3518946566"
 slug: "/tr/docs/language/error-handling"
 ---
 
@@ -197,23 +197,37 @@ bir `b` ile `divide` çağırmak bir tür hatasıdır.
 
 ## Gözetim (Supervision) {#supervision}
 
-Uzun ömürlü eşzamanlı sistemler için `Supervisor`, başarısız olan görevleri
-bir politikaya göre yeniden başlatır:
+Uzun ömürlü eşzamanlı sistemler için (`core.runtime.supervisor` içinde
+`Supervisor` protokolünü gerçekleyen) `SupervisorHandle`, başarısız olan alt
+görevleri bir `SupervisionStrategy` politikasına göre gözetler ve yeniden
+başlatır:
 
 ```verum
-let sup = Supervisor.new(SupervisionStrategy.OneForOne);
-sup.spawn(ChildSpec {
-    name: "worker",
-    task: worker_loop(),
-    restart: RestartPolicy.Permanent,
-});
-sup.run().await;
+mount core.runtime.supervisor.{
+    ChildSpec,
+    SupervisorConfig,
+    SupervisorError,
+    SupervisorHandle,
+};
+
+async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
+    let sup = SupervisorHandle.new(SupervisorConfig.one_for_one("workers"));
+    sup.supervise(worker_loop, ChildSpec.permanent("worker")).await?;
+    Result.Ok(sup)
+}
 ```
 
-Politikalar:
-- `OneForOne` — başarısız olan görevi yeniden başlat, kardeşleri çalışır durumda bırak.
-- `OneForAll` — başarısız olan görevi ve tüm kardeşlerini yeniden başlat.
-- `RestForOne` — başarısız olan görevi ve ondan sonra başlatılanların tümünü yeniden başlat.
+`supervise`, gözetmenin her yeniden başlatmada taze bir future oluşturabilmesi
+için bir future fabrikası (`fn() -> F`) kabul eder ve bu fabrika
+`SupervisorRestartStrategy` (`Permanent`, `Transient` veya `Temporary`) ile
+yapılandırılmış bir `ChildSpec` ile eşleştirilir. Gözetmeni ve gözetlenen tüm
+alt görevleri temiz bir şekilde durdurmak için `sup.shutdown().await` çağrısı
+yapın.
+
+Gözetim stratejileri (`SupervisionStrategy`):
+- `OneForOne` — yalnızca başarısız olan alt görevi yeniden başlat, kardeşleri çalışır durumda bırak.
+- `OneForAll` — başarısız olan alt görevi ve tüm kardeşlerini yeniden başlat.
+- `RestForOne` — başarısız olan alt görevi ve ondan sonra başlatılan tüm alt görevleri yeniden başlat.
 
 ## Devre Kesiciler {#circuit-breakers}
 
@@ -340,9 +354,8 @@ async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
         else               { breaker.record_failure(); }
 
         match outcome {
-            Result.Ok(_)                  => Logger.info(&f"sent {ev.id}"),
-            Result.Err(Error.CircuitOpen) => return Result.Err(Error.CircuitOpen),
-            Result.Err(e)                 => return Result.Err(Error.Exhausted),
+            Result.Ok(_)  => Logger.info(&f"sent {ev.id}"),
+            Result.Err(_) => return Result.Err(Error.Exhausted),
         }
     }
     Result.Ok(())

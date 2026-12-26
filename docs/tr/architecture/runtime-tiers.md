@@ -4,7 +4,7 @@ title: Çalışma Zamanı Katmanları ve Profilleri
 description: "Yürütme kipleri (yorumlayıcı ve AOT), CBGR güvenlik katmanları ve standart kütüphanenin düzenlendiği altı çalışma zamanı profili — her eksende nelerin gerçeklendiği belirtilerek."
 locale: "tr"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "05f27f8680f1f112"
+canonicalSha256: "3a6db56e33902c4a"
 slug: "/tr/docs/architecture/runtime-tiers"
 ---
 
@@ -143,8 +143,8 @@ flowchart TD
     VBC[["VBC bayt kodu"]]
     CPU["CPU yolu<br/>VBC → LLVM IR → yerel x86_64 / aarch64"]
     GPU["GPU yolu<br/>VBC → MLIR (verum.tensor → linalg → gpu → …)<br/>→ PTX / HSACO / SPIR-V / Metal"]
-    CPUIMPL[/"pipeline.rs::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
-    GPUIMPL[/"pipeline.rs::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>tetikleyici:</b> @device(GPU) veya tensör işlemi eşiği"/]
+    CPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
+    GPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>tetikleyici:</b> @device(GPU) veya tensör işlemi eşiği"/]
 
     VBC --> CPU --> CPUIMPL
     VBC --> GPU --> GPUIMPL

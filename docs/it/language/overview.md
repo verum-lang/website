@@ -4,7 +4,7 @@ title: Panoramica del linguaggio
 description: La mappa della superficie linguistica di Verum — struttura lessicale, tipi, memoria, contesti, proprietà computazionali, metaprogrammazione e prove.
 locale: "it"
 canonicalId: "language/overview"
-canonicalSha256: "4839127f4213048c"
+canonicalSha256: "ff0a61da47101f6e"
 slug: "/it/docs/language/overview"
 ---
 
@@ -100,9 +100,10 @@ operazioni il compilatore deduce che una funzione esegua*.
   livelli (`max`).
 - **[Polimorfismo di riga](/it/docs/language/row-polymorphism)** — tipi record
   aperti `{ x: Int | r }` e attuali confini dell'implementazione.
-- **[Tipi tensore](/it/docs/language/tensor-types)** — array multidimensionali
-  tipizzati per forma (`Tensor<Float32, [3, H, W]>`) con verifica della forma
-  a tempo di compilazione e sovraccarico zero a runtime per la forma.
+- **[Tipi tensore](/it/docs/language/tensor-types)** — tensori CPU
+  tipizzati per forma (`tensor<3, 224, 224> Float32`) con verifica della
+  forma e del broadcast a tempo di compilazione, insieme al tipo dinamico
+  a forma determinata a runtime `Tensor<Float32>` in `core.math.tensor`.
 - **[Protocolli](/it/docs/language/protocols)** — le interfacce di Verum:
   metodi, tipi associati, GAT, specializzazione e vincoli negativi.
 - **[Generici](/it/docs/language/generics)** — parametri di tipo, vincoli,

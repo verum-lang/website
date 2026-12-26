@@ -5,7 +5,7 @@ description: "Vì sao Verum mang ba chiều theo dõi tĩnh độc lập, mỗi 
 slug: "/vi/docs/architecture-types/orthogonality"
 locale: "vi"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "ce610216623ad7e1"
+canonicalSha256: "640b4e8855328911"
 ---
 
 # Ba trục trực giao — Capability, Property, Context {#three-orthogonal-axes-capability-property-context}
@@ -72,8 +72,10 @@ fn log_result(x: Int) -> Int
 ```
 
 - **Capability:** *cog* khai báo
-  `Capability.Read(ResourceTag.Logger)` (hoặc thẻ tùy chỉnh chuẩn
-  `Capability.Custom("logger")`) trong `requires` khi ghim bề mặt
+  `Capability.Read(ResourceTag.Logger)` (hoặc quyền năng tùy chỉnh chuẩn
+  được viết là `Capability.Custom("logger")` bên trong `@arch_module(...)`,
+  tương ứng với biến thể Verum `Capability.CustomCapability("logger")` trong
+  `core.architecture.types.Capability`) trong `requires` khi ghim bề mặt
   quyền năng kiến trúc của mình. Bản thân hàm không đưa ra khai báo
   kiến trúc mới.
 - **Property:** `{IO}` — thân hàm thực hiện I/O thông qua `Logger`.
@@ -125,7 +127,9 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 - **Capability:** cog ghim
   `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`
   (cho gRPC đi ra), `Capability.Read(ResourceTag.Logger)`, và
-  `Capability.Custom("tracing")` (từ bản thể học quyền năng chuẩn trong
+  `Capability.Custom("tracing")` trong `@arch_module(...)`
+  (được biểu diễn thành `Capability.CustomCapability("tracing")` trên
+  enum `Capability` của Verum và được đăng ký trong
   `core.architecture.capability_ontology`).
 - **Property:** `{Async, Fallible, IO}`.
 - **Context:** `using [FraudClient, Logger, Tracer]`.
@@ -364,8 +368,10 @@ một ràng buộc ngữ cảnh áp dụng cho *một* lời gọi.
 
 Không. `using [Logger]` là một *ràng buộc DI thời điểm chạy* — một bộ
 cung cấp `Logger` phải được cung cấp qua `provide` tại điểm gọi. Quyền
-năng kiến trúc tương ứng là `Capability.Read(ResourceTag.Logger)` (hoặc
-`Capability.Custom("logger")`), là một sự cấp phép kiến trúc tại thời
+năng kiến trúc tương ứng là `Capability.Read(ResourceTag.Logger)` (hoặc cách
+viết trong `@arch_module(...)` là `Capability.Custom("logger")`, được biểu diễn
+thành `Capability.CustomCapability("logger")` trong
+`core.architecture.types.Capability`), là một sự cấp phép kiến trúc tại thời
 điểm biên dịch trong `@arch_module(...)`. Hai thứ này nằm ở các tầng
 khác nhau và trả lời các câu hỏi khác nhau.
 

@@ -4,7 +4,7 @@ title: FFI
 description: "Documentazione di Verum: FFI."
 locale: "it"
 canonicalId: "language/ffi"
-canonicalSha256: "b1fe1ed7bf1c3859"
+canonicalSha256: "63a4b4137cae349a"
 slug: "/it/docs/language/ffi"
 ---
 
@@ -75,8 +75,8 @@ Usa lo specificatore a 64 bit, oppure restringi il valore esplicitamente prima d
 fn win_api_call(x: Int) -> Int;
 ```
 
-Convenzioni di chiamata: `C`, `stdcall`, `fastcall`, `aapcs`, `swiftcall`
-e `naked` (per l'interoperabilità con l'assembly).
+Convenzioni di chiamata: `C`, `stdcall`, `fastcall`, `sysv64`, `system`,
+`interrupt` e `naked` (per l'interoperabilità con l'assembly).
 
 ## Esporre Verum al C {#exposing-verum-to-c}
 
@@ -111,7 +111,7 @@ ffi MyLib {
     memory_effects = Writes(out);
     thread_safe   = true;
     errors_via    = ReturnCode(result < 0);
-    @ownership(transfer_to = "caller", borrow = [input])
+    @ownership(transfer_to = "caller")
 }
 ```
 
@@ -139,9 +139,11 @@ I componenti del contratto:
     equivale a `expr`, l'errore è stato segnalato. Il suffisso opzionale
     `with Errno` indica che `errno` trasporta il codice di errore:
     `ReturnValue(null) with Errno`.
-  - `Exception` — eccezione C++ (per `extern "C++"`).
-- **`@ownership(...)`** — chi possiede le allocazioni, cosa viene preso in
-  prestito, cosa viene trasferito. Modalità:
+  - `Exception` — confine di unwind/eccezione esterno nella grammatica del
+    protocollo di errore FFI (`extern "C++"` in sé non è supportato; avvolgi
+    le librerie C++ in uno shim `extern "C"`).
+- **`@ownership(...)`** — dichiara un'unica modalità di ownership per il
+  confine:
   - `transfer_to = "caller"` — la chiamata restituisce una risorsa posseduta;
     il chiamante deve rilasciarla.
   - `transfer_from = "caller"` — la chiamata assume la proprietà di un
@@ -215,7 +217,7 @@ anziché fabbricare silenziosamente campi della dimensione di un puntatore:
   essere passati né restituiti per valore nelle firme di funzioni esterne. Passa
   invece un puntatore o un riferimento: `&[T; N]`, `&mut [T; N]`,
   `&unsafe [T; N]`, `*const [T; N]` e `*mut [T; N]` restano parametri puntatore
-  validi (`CType::Ptr`).
+  validi.
 
 Sulle architetture target ARM e x86 a 64 bit, un chiamante AOT può prestare un
 record `@repr(C)` piatto costruito localmente, composto da campi booleani e
@@ -294,12 +296,19 @@ diversa.
 `verum.toml`:
 
 ```toml
-[dependencies]
-openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+[linker]
+library_paths = ["/usr/local/lib"]
+libraries = ["ssl", "crypto"]
+extra_flags = ["-Wl,--as-needed"]
 
-[build]
-link-search = ["/usr/local/lib"]
-c-flags = ["-DOPENSSL_VERSION=3"]
+[linker.linux]
+libraries = ["ssl", "crypto"]
+
+[linker.macos]
+extra_flags = ["-framework", "Security"]
+
+[linker.windows]
+libraries = ["kernel32", "user32"]
 ```
 
 Oppure usa uno script di build per configurazioni complesse. Consulta **[Sistema di build](/it/docs/tooling/build-system)**.
@@ -337,7 +346,7 @@ ffi Sodium {
     memory_effects = Writes(ciphertext);
     thread_safe   = true;
     errors_via    = ReturnCode(result != 0);
-    @ownership(borrow = [message, nonce, key, ciphertext])
+    @ownership(borrow)
 }
 
 const KEY_BYTES:    Int = 32;
@@ -347,23 +356,23 @@ const MAC_BYTES:    Int = 16;
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce = [0u8; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
     unsafe {
-        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+        Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
     out.resize(message.len() + MAC_BYTES, 0);
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
             out.as_mut_ptr(), message.as_ptr(), message.len(),
-            nonce.as_ptr(), key.as_ptr(),
+            (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
     let mut framed = List.from(nonce);
-    framed.extend(out);
+    framed.extend(out.into_iter());
     framed
 }
 ```

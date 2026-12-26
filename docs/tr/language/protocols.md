@@ -4,7 +4,7 @@ title: Protokoller
 description: "Verum belgeleri: Protokoller."
 locale: "tr"
 canonicalId: "language/protocols"
-canonicalSha256: "acbf5010e255412e"
+canonicalSha256: "86b2e5709d15b59d"
 slug: "/tr/docs/language/protocols"
 ---
 
@@ -304,7 +304,7 @@ imzada protokolün ilişkili türleriyle birleşir:
 type Iterator is protocol {
     type Item;
     fn fold<U>(self, init: U, f: fn(U, Self.Item) -> U) -> U;
-}
+};
 ```
 
 `Self.Item` yineleyici gerçeklemesinden gelir. Her çağrı `U` türünü seçer.

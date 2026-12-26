@@ -5,7 +5,7 @@ description: "Bagaimana deklarasi `core.architecture.*` di sisi Verum tetap sela
 slug: "/id/docs/architecture-types/cross-side-pin"
 locale: "id"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "73e287727d595b95"
+canonicalSha256: "6c1cfbf9019146ef"
 ---
 
 # Penyelarasan lintas sisi — uji pin kernel ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}
@@ -22,7 +22,7 @@ ATS-V membagi implementasinya menjadi dua sisi:
   menuntaskan invarian arsitektural melalui intrinsik.
 
 Kedua sisi harus sepakat. Parser menerima string varian `"Check"`
-untuk membangun `Tier::Check`; jika tipe di sisi Verum dinamai
+untuk membangun `verum_kernel::arch::Tier::Check`; jika tipe di sisi Verum dinamai
 `Tier.TierCheck`, tidak ada cog yang dapat menghasilkan deklarasi yang
 dapat diurai. Rangkaian uji pin lintas sisi menghilangkan kategori
 penyimpangan diam-diam ini.
@@ -107,6 +107,14 @@ setiap kode RFC yang stabil** untuk sistem tipe arsitektural. Lihat
 | `CorpusInvariant` | `core.architecture.corpus.CorpusInvariant` | `verum_kernel::arch_corpus::CorpusInvariant` | 4 |
 | `CorpusViolation` | `core.architecture.corpus.CorpusViolation` | `verum_kernel::arch_corpus::CorpusViolation` | rekaman |
 | `CorpusReport` | `core.architecture.corpus.CorpusReport` | `verum_kernel::arch_corpus::CorpusReport` | rekaman |
+
+Untuk penguraian atribut, `core.architecture.parse.ArchParseError` mencerminkan
+5 varian Verum kanonis (`UnknownField`, `InvalidValue`,
+`MissingRequired`, `UnknownVariant`, `NotAnArchModuleAttribute`) dan
+mengimplementasikan `Display`, `Debug`, `PartialEq`, serta `Eq`, sementara
+`verum_kernel::arch_parse::ArchParseError` menambahkan varian ke-6 khusus-kernel
+`DuplicateDeclaration` untuk deklarasi atau bidang berulang tanpa prioritas
+penimpaan implisit.
 
 ### 1.6 Penyelarasan fungsi pembantu {#1-6-helper-function-alignment}
 
@@ -196,7 +204,7 @@ Komentar yang menyatakan "penyelarasan lintas sisi dipin" tanpa
 pengujian yang dapat dieksekusi menciptakan *invarian dusta*:
 deklarasi di sisi Verum dapat menyimpang secara diam-diam dari parser
 kernel (misalnya, mendeklarasikan `| TierCheck` ketika
-`arch_parse::parse_tier` hanya menerima `"Check"`).
+`verum_kernel::arch_parse::parse_tier` hanya menerima `"Check"`).
 `pin_tier_variants_aligned` secara eksplisit menegaskan bahwa
 `| Check` ada dan `| TierCheck` tidak ada, mengubah aturan
 penyelarasan menjadi pemeriksaan yang ditegakkan oleh build, bukan
@@ -298,14 +306,16 @@ harus memuat deklarasi swa-atestasi `@arch_module(...)`.
 
 ### `pin_universal_arch_module_coverage_in_core` {#pinuniversalarchmodulecoverageincore}
 
-Setiap berkas `.vr` secara rekursif di bawah `core/` (kecuali
-`target/`) yang diurai dengan tajuk `module core...;` harus memuat
-metadata `@arch_module(...)` batas modul yang valid dan diterima
+Pustaka standar `core/` mempertahankan **cakupan `@arch_module` 100%**
+di seluruh berkas `.vr` pembawa modul: setiap berkas `.vr` secara rekursif
+di bawah `core/` (kecuali `target/`) yang diurai dengan tajuk `module core...;`
+harus memuat metadata `@arch_module(...)` batas modul yang valid dan diterima
 oleh `verum_fast_parser::FastParser` serta
 `verum_kernel::arch_parse::declared_arch_shape_of_module`. Ini
-menegaskan cakupan deklarasi (bukan cakupan bukti atau kesesuaian
-modul) dan mengunci batas kewajaran minimal 1500 cog beranotasi
-terhadap penghapusan direktori secara tidak sengaja. Berkas tanpa
+menegaskan cakupan deklarasi yang lengkap tanpa berkas pembawa modul yang
+belum beranotasi (bukan cakupan bukti atau kesesuaian modul), yang didukung
+oleh batas kewajaran regresi di `k_arch_v_alignment.rs` (minimal 1500 cog
+beranotasi) terhadap penghapusan direktori secara tidak sengaja. Berkas tanpa
 tajuk `module core...;` dilewati secara otomatis.
 
 ### `pin_counterfactual_helpers_present` / `pin_adjunction_helpers_present` / `pin_yoneda_helpers_present` {#pincounterfactualhelperspresent-pinadjunctionhelperspresent-pinyonedahelperspresent}
@@ -474,7 +484,7 @@ sepuluh modul berpasangan:
 | `anti_patterns.vr` ↔ `arch_anti_pattern.rs` | 4 | `AntiPatternCode`, `Severity`, `AntiPatternViolation`, `DiagnosticContext` |
 | `corpus.vr` ↔ `arch_corpus.rs` | 3 | `CorpusInvariant`, `CorpusViolation`, `CorpusReport` |
 | `composition.vr` ↔ `arch_composition.rs` | 1 | `CompositionResult` |
-| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` |
+| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` (5 varian Verum yang mengimplementasikan `Display`, `Debug`, `PartialEq`, `Eq`; kernel menambahkan varian ke-6 `DuplicateDeclaration`) |
 | `phase.vr` ↔ `arch_phase.rs` | 4 | `ModuleArchResult`, `ArchPhaseReport`, `CompositionStep`, `CompositionVerificationReport` |
 | `mtac.vr` ↔ `arch_mtac.rs` | 11 | `TimePoint`, `DecisionOption`, `Decision`, `Observer`, `ArchProposition`, `ModalAssertion`, `ComplexityClass`, `Reversibility`, `ArchEvolution`, `CounterfactualPair`, `AdjunctionWitness` |
 | `counterfactual.vr` ↔ `arch_counterfactual.rs` | 6 | `ArchMetric`, `MetricValue`, `InvariantStatus`, `MetricComparison`, `InvariantEvaluation`, `CounterfactualReport` |

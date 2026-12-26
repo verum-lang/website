@@ -4,7 +4,7 @@ title: 工程原則
 description: "塑造 Verum 每項決策的工程原則——按使用量付費、語意誠實、三軸閉合、無隱藏執行期機制，以及讓單一原始碼能橫跨微控制器韌體至已驗證定理語料庫的核心原則。"
 locale: "zh-tw"
 canonicalId: "foundations/principles"
-canonicalSha256: "926a5db62f70a94f"
+canonicalSha256: "450770dbc6c9bdd2"
 slug: "/zh-tw/docs/foundations/principles"
 ---
 
@@ -137,7 +137,7 @@ Verum 沒有所謂的驗證模式——驗證是在個別呼叫點依需求選�
 **結果：** Verum 能夠同時勝任微控制器開機載入程式（零形式驗證）、網路處理常式（在剖析器上使用精化型別）、密碼學原語（對常數時間屬性使用 `@verify(formal)`）、支付帳本（對複式記帳不變量使用 `@verify(certified)`），以及研究型定理語料庫（對整個模組使用 `@verify(proof)`）的實作語言——而且全部都能存在於*同一個專案之中*。
 **見[驗證 → 漸進式驗證](/zh-tw/docs/verification/gradual-verification)。**
 
-## 5. 無隱藏狀態，無隱藏效應 {#5-no-hidden-state-no-hidden-effects}
+## 5. 無隱藏狀態，無隱藏相依性 {#5-no-hidden-state-no-hidden-dependencies}
 
 每一項相依性都是**顯式的**。
 需要 `Database` 的函式會宣告 `using [Database]`。
@@ -215,7 +215,7 @@ Verum 拒絕上述每一項——信任邊界就是審查者能夠稽核的範�
 **結果：** 新增一項框架公理是一次重大的工程決策，會明確記錄在稽核編年史中。
 移除一項已引用的公理則是可量測的信任基底縮減。
 將一條「附帶欠條接納（admitted-with-IOU）」的規則推進為「由框架消解（discharged-by-framework）」是一項具體、可歸因的改進。
-**見[驗證 → 可信核心](/zh-tw/docs/verification/trusted-kernel)。**
+**見[架構 → 可信核心](/zh-tw/docs/architecture/trusted-kernel)。**
 
 ## 8. 單一原始碼，方言之間不分裂 {#8-single-source-no-fork-between-dialects}
 
@@ -269,7 +269,7 @@ Verum 拒絕這一切——綠燈稽核是一份具有穩定綱要與可比對�
   驗證引擎在使用點消解述詞；
   執行期完全看不見精化部分。
 - **相依型別**具備 Σ、Π、等式型別（identity types）與立方路徑（cubical paths）。
-  長度由型別層級整數索引的陣列 `[T; n]`（或 `List<T, n>`）可與一般泛型呼叫點自然組合。
+  長度由型別層級整數索引的陣列 `[T; n]`（或相依對 `type SizedVec is n: Int, data: [Int; n];`）可與一般泛型呼叫點自然組合。
   兩個值之間的路徑 `Path<A>(a, b)` 本身就是兩者相等的一等證明。
 - **線性與仿射型別（Linear and affine types）**用於必須恰好使用一次或至多使用一次的資源。
   `@quantity(0)`、`@quantity(1)` 與 `@quantity(omega)` 繫結器屬性可與 `affine` 型別宣告搭配選取子結構數量（substructural quantities），而不必脫離標準型別檢查紀律。

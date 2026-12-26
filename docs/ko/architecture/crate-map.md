@@ -4,13 +4,13 @@ title: "크레이트 맵"
 description: "Verum 문서: 크레이트 맵."
 locale: "ko"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "0943567185e683e6"
+canonicalSha256: "7711ae75592d62ee"
 slug: "/ko/docs/architecture/crate-map"
 ---
 
 # 크레이트 맵 {#crate-map}
 
-루트 `Cargo.toml`에 선언된 Verum 컴파일러 워크스페이스의 모든 크레이트(전체 42개 멤버)와 각각의 역할 및 대표 진입점을 정리합니다. 워크스페이스는 리포지토리 루트에 위치한 단일 Cargo 워크스페이스이며, 아래의 `Layer 0 → Layer 4` 구분은 디렉터리 배치가 아니라 빌드 의존성 순서를 반영합니다.
+루트 `Cargo.toml`에 선언된 Verum 컴파일러 워크스페이스의 모든 크레이트(전체 43개 멤버)와 각각의 역할 및 대표 진입점을 정리합니다. 워크스페이스는 리포지토리 루트에 위치한 단일 Cargo 워크스페이스이며, 아래의 `Layer 0 → Layer 4` 구분은 디렉터리 배치가 아니라 빌드 의존성 순서를 반영합니다.
 
 ## Layer 0 — 기반 {#layer-0-foundation}
 
@@ -45,7 +45,7 @@ slug: "/ko/docs/architecture/crate-map"
 | `verum_smt`          | 기능 라우팅(capability-routed) SMT 계층: 교체 가능한 솔버 어댑터 트레이트 기반 포트폴리오 실행기, 인증서 저장소, 증명 리플레이 브리지, 정제/의존/망라성 백엔드, 큐비컬 전술, 분리 커널 브리지를 제공합니다. 백엔드 인터페이스는 솔버 비종속적이며 구체 어댑터는 feature 플래그 뒤에 위치합니다. | `capability_router.rs`, `portfolio_executor.rs`, `solver_adapters.rs`, `solver_capability.rs`, `proof_search.rs`, `cubical_tactic.rs`, `cert_store.rs`, `refinement_backend.rs`, `dependent_backend.rs`, `exhaustiveness_backend.rs`, `separation_kernel_bridge.rs` |
 | `verum_verification` | 호어(Hoare) 논리, VCGen, 점진적 검증 수준, 전술 평가, 의존 검증기, 인증서 리플레이, 커널 재검사 진입점을 제공합니다. | `hoare_logic.rs`, `vcgen.rs`, `level.rs`, `proof_validator.rs`, `tactic_evaluation.rs`, `dependent_verification.rs`, `cert_replay.rs`, `kernel_recheck.rs`, `passes/` |
 | `verum_proof`        | 컴파일러 및 SMT 솔버 의존성이 전혀 없는 이식 가능한 `#![forbid(unsafe_code)]` 네이티브 증명 항 체커입니다. `verum-native/1`(및 `verum-native-funext/1`) 이중 치환(`proof_checker.rs`) + NbE(`proof_checker_nbe.rs`) 인증서 체커, 바운드 리플레이 수락 및 워커 프로세스 격리, Lean 내보내기 및 독립형 `verum-proof` 바이너리를 소유합니다. | `proof_checker.rs`, `proof_checker_nbe.rs`, `admission.rs`, `derivation.rs`, `limits.rs`, `process.rs`, `lean_export.rs`, `main.rs` |
-| `verum_kernel`       | **LCF 스타일 신뢰 증명 커널 코어.** `verum_proof`의 이중 치환 + NbE 체커(`proof_checker.rs`, `proof_checker_nbe.rs`)를 재내보내기하며, 메타 유니버스 리프트 체커, 증명 트리, 공리 레지스트리, 정규 규칙 배터리, 차분 커널 레지스트리, 내장 함수 디스패치, ATS-V 아키텍처 타입 검사, 분리 논리 및 Lean / Coq / Isabelle / Agda용 건전성 내보내기 도구를 제공합니다. 감사 예산: 단일 리뷰어가 한 세션 내에 감사 가능한 크기입니다. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
+| `verum_kernel`       | **LCF 스타일 신뢰 증명 커널 코어.** `verum_proof`의 이중 치환 + NbE 체커(`proof_checker.rs`, `proof_checker_nbe.rs`)를 재내보내기하며, 메타 유니버스 리프트 체커, 증명 트리, 공리 레지스트리, 정규 규칙 배터리, 차분 커널 레지스트리, 내장 함수 디스패치, ATS-V 아키텍처 타입 검사, 분리 논리 및 Lean, Coq, Isabelle(구조적 단편), Agda(인벤토리)용 추상 38규칙 커널 건전성 스키마 카탈로그를 내보내는 건전성 스키마 내보내기 도구(종료 코드 `106`으로 외부 증명 보조기 정리 내보내기를 fail-closed 거부하는 `verum export`와는 별개)를 제공합니다. 감사 예산: 단일 리뷰어가 한 세션 내에 감사 가능한 크기입니다. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
 | `verum_source_proof` | 프로세스 외부 소스 증명 검증 및 스코프 정교화(`verum-source-replay` 바이너리)를 담당합니다. 정확한 Verum 소스를 `verum_fast_parser`를 통해 이식 가능한 `verum_proof` 네이티브 판정으로 정교화하고, 리소스가 제한된 호스트 워커 프로세스 내에서 비신뢰 리플레이를 실행합니다. | `lib.rs`, `main.rs`, `profile.rs`, `scoped.rs`, `finite.rs` |
 | `verum_core`         | 타입화된 파이프라인 IR — 검증 단계들이 원시 AST 노드에서 사실을 다시 유도하는 대신 하나의 IR을 공유할 수 있도록 추출된, `verum_ast`와 `verum_kernel` 간의 안정적인 계약입니다. | `expr.rs`, `ty.rs`, `module.rs`, `obligation.rs` |
 | `verum_diagnostics`  | 오류 포매팅, 스팬, 레이블, 코드 프레임 및 리치 진단 렌더러를 제공합니다. | `diagnostic.rs`, `renderer.rs`, `rich_renderer.rs` |
@@ -64,7 +64,7 @@ slug: "/ko/docs/architecture/crate-map"
 |-------|---------|-----------|
 | `verum_compiler`    | 컴파일 파이프라인 오케스트레이션: 단계(phase), derive, 위생(hygiene), 아카이브 컨텍스트 로더, 임베디드 stdlib 부트스트랩, `VRMETA2` 메타데이터 사이드카 로딩, 콘텐츠 주소 지정 스토리지, 증분 컴파일러, 단일 모듈 경로, 스테이지드 파이프라인, 린트 엔진, 의미 질의, 타깃 명세, 링커 설정, 프로필 시스템을 담당합니다. | `pipeline.rs`, `pipeline/`, `phases/`, `derives/`, `hygiene/`, `passes/`, `archive_ctx_loader.rs`, `archive_metadata.rs`, `embedded_stdlib.rs`, `embedded_stdlib_metadata.rs`, `core_source.rs`, `core_compiler.rs`, `core_cache.rs`, `precompile.rs`, `incremental_compiler.rs`, `staged_pipeline.rs`, `linker_config.rs`, `lint.rs`, `quote.rs` |
 | `verum_stdlib_precompiler` | `target/precompiled-stdlib/runtime.vbca`와 `VRMETA2` 메타데이터 동반 파일을 생성하는 독립형 바이너리입니다. 캐시된 아카이브의 BLAKE3 체크섬이 오래된 경우 `verum_compiler/build.rs`에서 호출됩니다. 빌드 시 임베디드 아카이브가 필요한 CLI의 순환 의존 문제(닭과 달걀 문제)를 피하기 위해 `verum_cli` 밖에 위치합니다. | `main.rs` |
-| `verum_lsp`         | Language Server Protocol 구현(LSP 3.17): 자동 완성, 진단, 호버, 코드 액션, 의미 토큰, 정제 검증, 망라성 힌트, CBGR 힌트, 인라인 값, 타입 계층, 워크스페이스 인덱스, 스크립트 모드 파싱을 제공합니다. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `script/` |
+| `verum_lsp`         | Language Server Protocol 구현(LSP 3.17): 자동 완성, 진단, 호버, 코드 액션, 의미 토큰, 정제 검증, 망라성 힌트, CBGR 힌트, 인라인 값, 타입 계층, 워크스페이스 인덱스, 스크립트 모드 파싱을 제공합니다. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Debug Adapter Protocol 서버입니다. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Studio 호스트, 프로젝트 분석, 검토된 에이전트 작업, 프로세스 외부 소스 증명 통합 및 브라우저 워크스페이스 UI를 담당합니다. | `src/`, `ui/` |
 | `verum_cli`         | 명령줄 프론트엔드(바이너리 `verum`). 모든 하위 명령을 포함합니다: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
@@ -97,7 +97,7 @@ slug: "/ko/docs/architecture/crate-map"
 | `verum_mlir_macro`    | `verum_mlir`용 절차적 매크로. |
 | `verum_tblgen`        | TableGen에 대한 안전한 Rust 바인딩. |
 
-기반 검증 엔진 바인딩은 `verum_smt` 내부에 캡슐화되어 있으며, 공개 검증 계층은 솔버 비종속적이므로 언어 의미론을 특정 외부 솔버 벤더에 종속시키지 않습니다.
+두 개의 추가 워크스페이스 멤버(`crates/cvc5-sys`와 `crates/z3-src`, 위 표에 나열된 41개 크레이트와 함께 워크스페이스 전체 43개 멤버를 구성)는 `verum_smt`에서만 소비하는 내부 SMT 솔버 바인딩을 제공합니다. 공개 검증 계층은 여전히 솔버 비종속적이므로 언어 의미론을 특정 외부 솔버 벤더에 종속시키지 않습니다.
 
 ## 빌드 순서 {#build-order}
 
@@ -124,6 +124,6 @@ slug: "/ko/docs/architecture/crate-map"
 
 - **[아키텍처 개요](/ko/docs/architecture/overview)** — 크레이트들이 5계층 파이프라인으로 조합되는 방식.
 - **[컴파일 파이프라인](/ko/docs/architecture/compilation-pipeline)** — 실행 순서에 따른 컴파일 단계.
-- **[신뢰 커널](/ko/docs/architecture/trusted-kernel)** — TCB(신뢰 컴퓨팅 기반)에 포함되는 것과 포함되지 않는 것, 그리고 Lean / Coq / Isabelle / Agda 재검사를 지원하면서 `verum_proof`와 `verum_kernel`이 검사 코어를 작게 유지하는 방식.
+- **[신뢰 커널](/ko/docs/architecture/trusted-kernel)** — TCB(신뢰 컴퓨팅 기반)에 포함되는 것과 포함되지 않는 것, 그리고 Lean, Coq, Isabelle(구조적 단편) 및 Agda(인벤토리)용 추상 38규칙 커널 건전성 스키마 카탈로그를 내보내면서(종료 코드 `106`으로 외부 증명 보조기 정리 내보내기를 거부하는 `verum export`와는 별개) `verum_proof`와 `verum_kernel`이 검사 코어를 작게 유지하는 방식.
 - **[CBGR 내부 구조](/ko/docs/architecture/cbgr-internals)** — `verum_cbgr` 내부의 분석 모음.
 - **[VBC 바이트코드](/ko/docs/architecture/vbc-bytecode)** — `verum_vbc`의 핵심인 형식과 인터프리터.

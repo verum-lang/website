@@ -4,7 +4,7 @@ title: Dari Go
 description: "Untuk pengembang Go — memetakan idiom ke Verum."
 locale: "id"
 canonicalId: "migrating/from-go"
-canonicalSha256: "7d5209bdcfe3c414"
+canonicalSha256: "bdf2e14196256f6b"
 slug: "/id/docs/migrating/from-go"
 ---
 
@@ -27,7 +27,7 @@ tipe jumlah bersifat nyata, dan galat adalah nilai namun dengan desain yang lebi
 | `chan T` (berpenyangga) | `let (tx, rx) = bounded<T>(N)` |
 | `chan T` (tanpa penyangga) | yang terdekat adalah `bounded<T>(1)` — kapasitas harus positif |
 | `go f()` | `spawn f()` |
-| `select { case ... }` | `select { arm.await => ... }` (ekspresi kata kunci) |
+| `select { case ... }` | `select { v = arm.await => ... }` (ekspresi kata kunci) |
 | `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
 | `sync.WaitGroup` | `WaitGroup` |
 | `sync.Once` | `Once`, `OnceLock<T>` |
@@ -37,7 +37,7 @@ tipe jumlah bersifat nyata, dan galat adalah nilai namun dengan desain yang lebi
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | operator `?` |
 | `errors.Is` / `errors.As` | pencocokan pola pada tipe jumlah galat |
-| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Printf("x=%d", x)` | `print(f"x={x}")` |
 | `fmt.Sprintf(...)` | literal format `f"..."` |
 | `import "foo/bar"` | `mount foo.bar` |
 | `package foo` | jalur modul ditentukan oleh struktur direktori |
@@ -280,8 +280,8 @@ saat ini mengeluarkan peringatan `[coherence]`.
 type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
 
 match user.manager {
-    Maybe.Some(m) => print(&f"manager: {m.name}"),
-    Maybe.None    => print(&"top-level"),
+    Maybe.Some(m) => print(f"manager: {m.name}"),
+    Maybe.None    => print("top-level"),
 }
 ```
 
@@ -291,12 +291,13 @@ Tidak ada dereferensi pointer `nil` secara konstruksi.
 
 ## Performa {#performance}
 
-- **Referensi CBGR (1,2–1,7 ns per pemeriksaan)** kira-kira setara dengan
-  biaya pemeriksaan batas (bounds-check) di Go — jauh lebih murah daripada peningkatan refcount.
+- **Referensi CBGR (anggaran desain `< 15 ns`, lazimnya beberapa nanodetik
+  tunggal per pemeriksaan)** kira-kira setara dengan biaya pemeriksaan batas
+  (bounds-check) di Go — jauh lebih murah daripada peningkatan refcount.
   Analisis pelolosan (escape analysis) menghilangkan pemeriksaan sepenuhnya untuk referensi
   yang dapat dipromosikan menjadi `&checked T`.
-- **Biner asli melalui LLVM** dengan optimasi agresif — harapkan
-  kecepatan 0,9–1,0× C.
+- **Biner asli melalui LLVM** dengan optimasi agresif — menargetkan paritas
+  kecepatan C asli.
 - **Tanpa GC.** Manajemen memori melalui RAII + CBGR (referensi generasional berbasis kapabilitas). Tidak ada jeda GC.
 - **`Mutex<T>` didukung oleh OS (futex)**: `core.sync.mutex.Mutex<T>` memblokir
   thread OS saat terjadi kontensi, dengan overhead rendah tanpa kontensi dan tanpa
@@ -319,7 +320,7 @@ Tidak ada dereferensi pointer `nil` secara konstruksi.
 | `pprof` | `verum profile` (pengaturan waktu fase kompilator dan model biaya CBGR statis) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (bawaan) |
-| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `go test -coverprofile=cover.out` | `verum test --coverage` (menginstrumentasikan penghitung fungsi; ekspor berkas belum diimplementasikan) |
 | `delve` (debugger) | `verum dap` (server DAP) |
 
 ---

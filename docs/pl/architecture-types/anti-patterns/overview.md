@@ -5,7 +5,7 @@ description: "Czterdzieści sześć kanonicznych defektów architektonicznych wy
 slug: "/pl/docs/architecture-types/anti-patterns"
 locale: "pl"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "bf74eb65d35a8475"
+canonicalSha256: "0df0ac8837192807"
 ---
 
 # Katalog antywzorców — przegląd {#anti-pattern-catalog-overview}
@@ -146,7 +146,8 @@ zamiast termów dowodowych zweryfikowanych przez jądro.
 
 **Naprawa.** Zastąp gołe boolowskie pola świadków typowanym termem
 dowodowym możliwym do sprawdzenia przez jądro albo sklasyfikuj moduł
-jawnie jako `MechanisationStatus::SkeletonOnly`.
+jawnie jako
+`verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly`.
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
 
@@ -172,7 +173,7 @@ powiązanej ze zdaniem ani odtworzenia w jądrze.
 
 **Naprawa.** Odtwórz term dowodowy przez `verum_kernel::verify_full` albo
 zapisz zależność jawnie jako niezweryfikowane cytowanie zamiast
-`Evidence::Computed`.
+`verum_kernel::intrinsic_dispatch::Evidence::Computed`.
 
 ### AP-046 — MissingNegativeControl {#ap-046}
 
@@ -220,7 +221,7 @@ Trzy własności są nośne (load-bearing):
    mogą polegać na tym kodzie jako trwałym identyfikatorze.
 2. **Predykat jest opublikowany.** Każde sprawdzenie wywoływane przez
    `check_all_anti_patterns` odwzorowuje się na zarejestrowany wpis w
-   `AntiPatternCode::full_list()`.
+   `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`.
 3. **Każdy wzorzec ma wykonywalną sondę (probe).** `verum_kernel::arch_probe`
    łączy każdy kod zarówno z naruszającym kontrprzykładem (kontrola
    pozytywna), jak i z czystym stanem bazowym (kontrola negatywna),
@@ -245,33 +246,36 @@ Wybór ważności jest zakodowany w poszczególnych funkcjach `check_*` w
 `AP-034`, `AP-039`, `AP-040`) eskalują z `Warning` do `Error`, gdy
 ustawiono `@arch_module(strict: true)`. `AP-010` (`CveIncomplete`) jest
 dodatkowo klasyfikowany jako niespełnione zobowiązanie poprzez
-`AntiPatternCode::is_unmet_obligation()`: zwykła kompilacja wyświetla go
-jako ostrzeżenie z tym samym stabilnym kodem, dzięki czemu zaległy dług
-dowodowy nie rozlewa się kaskadowo po modułach zależnych, natomiast
-`verum arch check --strict` i `verum audit` traktują go jako błąd
-kończący się niepowodzeniem.
+`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`:
+zwykła kompilacja wyświetla go jako ostrzeżenie z tym samym stabilnym
+kodem, dzięki czemu zaległy dług dowodowy nie rozlewa się kaskadowo po
+modułach zależnych, natomiast `verum arch check --strict` i `verum audit`
+traktują go jako błąd kończący się niepowodzeniem.
 
 ## 5. Fazy {#5-phases}
 
 Wzorce uruchamiają się w trzech fazach sprawdzania architektury:
 
-- **arch-check** — podczas `phase_ats_v` (faza 6.5 potoku kompilacji),
-  cog po cogu. Uruchamiają się tu podstawowe sprawdzenia uprawnień/CVE,
-  sprawdzenia ontologii, lokalne sprawdzenia CVE-AH oraz sprawdzenia
-  uczciwości dowodowej.
+- **arch-check** — podczas `phase_ats_v`
+  (`verum_compiler::pipeline::ats_v_phase`, wywoływanej po sparsowaniu
+  każdego modułu przez `on_module_parsed` i przed generowaniem
+  kodu/wykonaniem), cog po cogu. Uruchamiają się tu podstawowe sprawdzenia
+  uprawnień/CVE, sprawdzenia ontologii, lokalne sprawdzenia CVE-AH oraz
+  sprawdzenia uczciwości dowodowej.
 - **post-arch** — podczas przechodzenia rejestru partnerów między cogami
   oraz grafu zależności przechodnich (`AP-003`, `AP-005`, `AP-009`,
   `AP-012`, `AP-018`, `AP-019`, `AP-022`, `AP-023`, `AP-024`, `AP-033`,
   `AP-036`).
 - **bundle** — w czasie audytu, gdy `verum audit --bundle` przetwarza
   ogólnoprojektowe wejścia modalno-temporalne (`AP-027` .. `AP-032`
-  poprzez `DiagnosticContext::temporal_samples`, `counterfactual_pairs`,
+  poprzez pola `verum_kernel::arch_anti_pattern::DiagnosticContext`:
+  `temporal_samples`, `counterfactual_pairs`,
   `refactorings_without_adjoint`, `claimed_universal_property`,
   `declared_evolutions` oraz `yoneda_observer_diff`).
 
 ## 6. Jawne mosty i świadkowie (brak cichego tłumienia) {#6-suppressions-and-exceptions}
 
-ATS-V nie ma globalnej flagi tłumienia ani furtki `#[allow(...)]`;
+ATS-V nie ma globalnej flagi tłumienia ani furtki `@allow(...)`;
 defekty architektoniczne pozostają widoczne w wyjściu kompilatora
 i audytu. Tam, gdzie przekroczenie granicy lub wzorzec strukturalny
 jest zamierzony, autor deklaruje odpowiedni typowany most lub świadka
@@ -305,7 +309,8 @@ Katalog jest wyłącznie dopisywany (append-only):
 ## 8. Bramka audytu {#8-the-audit-gate}
 
 `verum audit --arch-discharges` wywołuje operacje wewnętrzne rozliczenia
-jądra ATS-V, wylicza `AntiPatternCode::full_list()` i zapisuje
+jądra ATS-V, wylicza
+`verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()` i zapisuje
 `target/audit-reports/arch-discharges.json`:
 
 ```json
@@ -328,7 +333,7 @@ jądra ATS-V, wylicza `AntiPatternCode::full_list()` i zapisuje
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -482,9 +487,11 @@ kontrprzykład wzorca względem działającego sterownika
 - naruszający kontrprzykład musi zostać zgłoszony z kodem tego wzorca,
   dzięki czemu usunięte, niepodłączone lub puste sprawdzenie kończy się
   niepowodzeniem (`CheckerSilent`);
-- czysty stan bazowy (`Shape::default_for_unannotated()` z pustym
-  `DiagnosticContext`) musi pozostać cichy, dzięki czemu bezkrytyczne
-  sprawdzenie kończy się niepowodzeniem (`CheckerIndiscriminate`).
+- czysty stan bazowy
+  (`verum_kernel::arch::Shape::default_for_unannotated()` z pustym
+  `verum_kernel::arch_anti_pattern::DiagnosticContext`) musi pozostać cichy,
+  dzięki czemu bezkrytyczne sprawdzenie kończy się niepowodzeniem
+  (`CheckerIndiscriminate`).
 
 Wszystkie 46 wzorców to zatem osobno falsyfikowalne sondy diagnostyczne.
 Werdykt odróżnia *obliczone* sprawdzenia diagnostyczne od formalnego

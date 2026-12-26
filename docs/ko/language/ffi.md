@@ -4,7 +4,7 @@ title: FFI
 description: "Verum 문서: FFI."
 locale: "ko"
 canonicalId: "language/ffi"
-canonicalSha256: "b1fe1ed7bf1c3859"
+canonicalSha256: "63a4b4137cae349a"
 slug: "/ko/docs/language/ffi"
 ---
 
@@ -60,7 +60,7 @@ Verum에서 사용할 수 있는 C 함수를 선언합니다. 이 선언들은 �
 fn win_api_call(x: Int) -> Int;
 ```
 
-호출 규약: `C`, `stdcall`, `fastcall`, `aapcs`, `swiftcall`, 그리고 `naked`(어셈블리 상호 운용용).
+호출 규약: `C`, `stdcall`, `fastcall`, `sysv64`, `system`, `interrupt`, 그리고 `naked`(어셈블리 상호 운용용).
 
 ## Verum을 C에 노출하기 {#exposing-verum-to-c}
 
@@ -93,7 +93,7 @@ ffi MyLib {
     memory_effects = Writes(out);
     thread_safe   = true;
     errors_via    = ReturnCode(result < 0);
-    @ownership(transfer_to = "caller", borrow = [input])
+    @ownership(transfer_to = "caller")
 }
 ```
 
@@ -114,8 +114,8 @@ ffi MyLib {
   - `Errno` — 스레드 지역 `errno`.
   - `ReturnCode(pattern)` — 센티널(sentinel) 반환값. 패턴은 오류로 간주되는 조건을 지정합니다: `ReturnCode(result < 0)`은 "음수 반환값이 오류"임을 뜻합니다.
   - `ReturnValue(expr)` — 호출이 구별되는 특정 값을 반환하며, `expr`과 같으면 오류가 신호된 것입니다. 선택적 `with Errno` 접미사는 `errno`가 오류 코드를 담고 있음을 나타냅니다: `ReturnValue(null) with Errno`.
-  - `Exception` — C++ 예외(`extern "C++"`용).
-- **`@ownership(...)`** — 할당의 소유자, 대여(borrow) 대상, 이전(transfer) 대상을 지정합니다. 모드:
+  - `Exception` — FFI 오류 프로토콜 문법에서의 외부 언와인드(unwind)/예외 경계(`extern "C++"` 자체는 지원되지 않으므로 C++ 라이브러리는 `extern "C"` 심(shim)으로 감싸야 합니다).
+- **`@ownership(...)`** — 경계에 대한 단일 소유권 모드를 선언합니다:
   - `transfer_to = "caller"` — 호출이 소유된 리소스를 반환하며, 호출자가 이를 해제해야 합니다.
   - `transfer_from = "caller"` — 호출이 인자의 소유권을 가져가며, 호출자는 더 이상 이를 사용할 수 없습니다.
   - `borrow` — 소유권 변화 없음; 호출자가 소유권을 유지합니다.
@@ -158,7 +158,7 @@ type CStruct is {
 
 - 배열 크기는 레이아웃 크기 제한 내의 양의 상수로 해석되어야 하며, 집합체 중첩과 별칭 확장은 깊이가 제한됩니다(최대 8단계).
 - 지원되지 않는 비-C 필드 타입 — `Tuple`, 크기가 지정되지 않은 `Slice`, `Text`, 제네릭 타입, 해석되지 않은 타입 경로, 명시적 정수 `@repr(...)`가 없는 합 타입, 순환하거나 너무 깊은 타입 별칭, 재귀적인 값 전달 레코드 — 은 컴파일 타임 오류입니다.
-- 고정 배열 `[T; N]`은 (직접이든 타입 별칭을 통해서든) 외부 함수 시그니처에서 값으로 전달되거나 반환될 수 없습니다. 대신 포인터나 참조를 전달하세요: `&[T; N]`, `&mut [T; N]`, `&unsafe [T; N]`, `*const [T; N]`, `*mut [T; N]`은 유효한 포인터 매개변수(`CType::Ptr`)로 유지됩니다.
+- 고정 배열 `[T; N]`은 (직접이든 타입 별칭을 통해서든) 외부 함수 시그니처에서 값으로 전달되거나 반환될 수 없습니다. 대신 포인터나 참조를 전달하세요: `&[T; N]`, `&mut [T; N]`, `&unsafe [T; N]`, `*const [T; N]`, `*mut [T; N]`은 유효한 포인터 매개변수로 유지됩니다.
 
 64비트 ARM 및 x86 타깃에서 AOT 호출자는 불리언 및 정수 필드로 구성된 지역에서 생성된 평면 `@repr(C)` 레코드를 고정 시그니처 외부 함수에 빌려줄 수 있습니다. 컴파일러는 각 필드를 선언된 C 오프셋에 배치합니다. 가변 매개변수의 경우 호출 후 필드를 다시 복사합니다. 예를 들어 Darwin `kevent`는 4바이트가 들어 있는 파이프에 대해 사용 가능한 4바이트를 보고하며, 부호 있는 필터와 전체 포인터 크기의 사용자 값이 호출자에게 전달됩니다.
 
@@ -209,12 +209,19 @@ fn compare_bytes(left: *const Byte, right: *const Byte) -> Int32 {
 `verum.toml`:
 
 ```toml
-[dependencies]
-openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+[linker]
+library_paths = ["/usr/local/lib"]
+libraries = ["ssl", "crypto"]
+extra_flags = ["-Wl,--as-needed"]
 
-[build]
-link-search = ["/usr/local/lib"]
-c-flags = ["-DOPENSSL_VERSION=3"]
+[linker.linux]
+libraries = ["ssl", "crypto"]
+
+[linker.macos]
+extra_flags = ["-framework", "Security"]
+
+[linker.windows]
+libraries = ["kernel32", "user32"]
 ```
 
 복잡한 설정에는 빌드 스크립트를 사용하세요. **[빌드 시스템](/ko/docs/tooling/build-system)**을 참조하세요.
@@ -249,7 +256,7 @@ ffi Sodium {
     memory_effects = Writes(ciphertext);
     thread_safe   = true;
     errors_via    = ReturnCode(result != 0);
-    @ownership(borrow = [message, nonce, key, ciphertext])
+    @ownership(borrow)
 }
 
 const KEY_BYTES:    Int = 32;
@@ -259,23 +266,23 @@ const MAC_BYTES:    Int = 16;
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce = [0u8; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
     unsafe {
-        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+        Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
     out.resize(message.len() + MAC_BYTES, 0);
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
             out.as_mut_ptr(), message.as_ptr(), message.len(),
-            nonce.as_ptr(), key.as_ptr(),
+            (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
     let mut framed = List.from(nonce);
-    framed.extend(out);
+    framed.extend(out.into_iter());
     framed
 }
 ```

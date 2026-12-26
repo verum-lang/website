@@ -4,7 +4,7 @@ title: "Metaprogramlama"
 description: "Verum metaprogramlama sistemi — öznitelikleri, türetmeleri, makroları, alıntıları, sabit işleyicilerini ve derleme zamanı yansımasını birleştiren, derleme zamanında ve çalışma zamanında kullanılan tek bir dil."
 locale: "tr"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/tr/docs/language/meta/overview"
 ---
 
@@ -171,10 +171,16 @@ gerektiğinde, `core.meta.token` içinden `TokenStream` / `TokenTree` / `Token`,
 ### Sabit değer işleyicileri {#literal-handlers}
 
 Etiketli sabitler (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`, `sh#"..."`)
-derleme zamanında derleyicinin `LiteralRegistry` mekanizması aracılığıyla
-ayrıştırılır ve doğrulanır. Kullanıcı tanımlı işleyiciler
+`verum_types` içinde adsal alan türleri atar ve `LiteralRegistry` içindeki
+derleme zamanı ayrıştırıcılarıyla eşleşir (`verum_compiler::api::compile_with_config`
+içinde `MacroExpansionPhase` sırasında çağrılır). Varsayılan CLI
+`CompilationPipeline` (`verum check`, `verum run`, `verum build`) içinde
+`LiteralRegistry` içerik doğrulaması çalıştırılmaz — `json#` ve `sh#`
+ayrıştırma zamanında temel yapısal denetimlerden geçer ve `sh#` doğrudan
+`ShellCommand.new(...)` çağrısına indirgenir. Kullanıcı tanımlı işleyiciler
 `@tagged_literal("tag")` ve `@interpolation_handler("name")` ile bildirilir.
-Bkz. [Sabit değer işleyicileri](./literal-handlers).
+Bkz. [Etiketli sabitler](/tr/docs/language/tagged-literals) ve
+[Sabit değer işleyicileri](./literal-handlers).
 
 ### Dört makro türü {#the-four-macro-kinds}
 
@@ -252,7 +258,7 @@ bir işlevi olarak tutarak yeniden üretilebilir derlemeleri ve artımlı
 | `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord` veya `Default` eklemek | `@derive(...)` |
 | Özel bir türetme işleyicisi tanımlamak | Bir `meta fn` üzerinde `@derive_macro("Name")` |
 | Derleme zamanı değerlendirmesini bir sabitin içine satır içi işlemek | `@const(expr)` veya bir `meta fn` |
-| Türlendirilmiş bir SQL, regex, JSON, URI veya kabuk sabitini doğrulamak | Yerleşik etiketli sabit (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| Alana göre türlendirilmiş bir SQL, regex, JSON, URI veya kabuk sabiti yazmak | Yerleşik etiketli sabit (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
 | Alana özgü bir etiketli sabit eklemek | Bir `meta fn` üzerinde `@tagged_literal("tag")` |
 | Enterpolasyonlu değerleri otomatik olarak kaçışlamak | Bir `meta fn` üzerinde `@interpolation_handler("name")` |
 | Sözdizimini örüntü eşleme ile daha yalın sözdizimine dönüştürmek | Bildirimsel `meta name(params) { pattern => expr }` |

@@ -4,15 +4,14 @@ title: Chẩn đoán Meta
 description: 'Tham chiếu đầy đủ các mã lỗi hệ thống meta (`M0xx`–`M6xx`), lỗi hàm meta ở vị trí biểu thức (`E0410`, `E0441`–`E0446`), cảnh báo thuộc tính (`W0400`–`W0403`), cảnh báo giai đoạn (`W1000`–`W1002`) và khuyến nghị của trình kiểm tra meta.'
 locale: "vi"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "534e82bf1741bd90"
+canonicalSha256: "a43a6c0e2b1c6031"
 slug: "/vi/docs/language/meta/error-codes"
 ---
 
 # Chẩn đoán phân hệ meta {#meta-subsystem-diagnostics}
 
 Phân hệ siêu lập trình phát ra các chẩn đoán có cấu trúc thông qua đường ống
-chẩn đoán chuẩn của trình biên dịch (`verum build`, `verum check`, LSP và
-`--format json`).
+chẩn đoán chuẩn của trình biên dịch (`verum build`, `verum check`, và LSP).
 
 Trang này ghi chép mọi mã được phát ra bởi:
 
@@ -38,7 +37,7 @@ trước khi suy luận kiểu:
 | `E0444` | Đối số của hàm meta vi phạm `ArgKind` của nó (`TextLiteral`, `Ident`, `Numeric`, `Float`, `Interval`), hoặc một điểm đánh dấu kiểu lập phương (cubical) được dùng ở vị trí giá trị. |
 | `E0445` | Lỗi thời điểm biên dịch do chính lệnh gọi `@error("...")` của chương trình phát ra. |
 | `E0446` | Hàm meta có số ngôi khác không được gọi tên trần không có dấu ngoặc đơn (không thể truyền như một giá trị; hãy bọc trong lambda). |
-| `E0000` / `W0000` | Chẩn đoán được phát ra trực tiếp bởi mã thời điểm biên dịch (`@compile_error` / `@compile_warning`). |
+| `E0000` / `W0000` | Chẩn đoán được phát ra bên trong `meta fn` thông qua các hàm dựng sẵn `compile_error` / `compile_warning` (`using [CompileDiag]`); ở vị trí biểu thức, hãy dùng `@error("...")` (`E0445`) hoặc `@warning("...")`. |
 
 ## Cảnh báo thuộc tính khai báo, derive và giai đoạn {#declaration-attribute-derive-and-stage-warnings}
 
@@ -214,9 +213,12 @@ error[M402]: Hygiene violation for 'x': accidental capture of caller binding
    = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-Truyền `--format json` cho `verum build` hoặc `verum check` sẽ xuất ra các đối
-tượng chẩn đoán JSON máy đọc được, phù hợp cho công cụ trình soạn thảo và đường
-ống CI.
+`verum build` và `verum check` kết xuất các chẩn đoán ở dạng con người đọc được
+trên stderr (cả hai lệnh hiện đều không chấp nhận cờ `--format json`). Chẩn đoán
+JSON máy đọc được khả dụng thông qua LSP và trên các lệnh có hỗ trợ xuất JSON,
+chẳng hạn `verum lint --format json`, `verum test --format json`,
+`verum bench --format json`, `verum audit --format json`, và
+`verum verify --lsp-mode`.
 
 ## Xem thêm {#see-also}
 

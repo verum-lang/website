@@ -4,7 +4,7 @@ title: Zasady inżynierskie
 description: "Zasady inżynierskie kształtujące każdą decyzję w Verum — płać tylko za to, czego używasz, uczciwość semantyczna, domknięcie trójosiowe, brak ukrytego środowiska wykonawczego oraz reguły sprawiające, że ten sam kod źródłowy obejmuje zarówno firmware mikrokontrolerów, jak i zweryfikowane korpusy twierdzeń."
 locale: "pl"
 canonicalId: "foundations/principles"
-canonicalSha256: "926a5db62f70a94f"
+canonicalSha256: "450770dbc6c9bdd2"
 slug: "/pl/docs/foundations/principles"
 ---
 
@@ -204,7 +204,7 @@ zapisu) oraz badawczego korpusu twierdzeń (`@verify(proof)` w całym
 module) — *w obrębie tego samego projektu*. **Zobacz [Weryfikacja →
 weryfikacja stopniowa](/pl/docs/verification/gradual-verification).**
 
-## 5. Brak ukrytego stanu, brak ukrytych efektów {#5-no-hidden-state-no-hidden-effects}
+## 5. Brak ukrytego stanu, brak ukrytych zależności {#5-no-hidden-state-no-hidden-dependencies}
 
 Każda zależność jest **jawna**. Funkcja potrzebująca `Database`
 deklaruje `using [Database]`. Funkcja potrzebująca `Logger` deklaruje
@@ -326,8 +326,8 @@ mogą zaudytować, a audyt wymaga wyliczenia.
 inżynierską widoczną w kronice audytowej. Usunięcie cytowanego aksjomatu
 stanowi mierzalną redukcję bazy zaufania. Podniesienie reguły przyjętej
 z zobowiązaniem (admitted-with-IOU) do rozstrzygniętej przez framework
-jest konkretną, przypisywalną poprawą. **Zobacz [Weryfikacja →
-zaufane jądro](/pl/docs/verification/trusted-kernel).**
+jest konkretną, przypisywalną poprawą. **Zobacz [Architektura →
+zaufane jądro](/pl/docs/architecture/trusted-kernel).**
 
 ## 8. Jedno źródło, bez rozwidlenia na dialekty {#8-single-source-no-fork-between-dialects}
 
@@ -404,10 +404,11 @@ zarabia”. Język dopuszcza:
   zwykłe wnioskowanie o typach; silnik weryfikacji zamyka predykaty
   w miejscach użycia; środowisko wykonawcze nigdy nie widzi uściślenia.
 - **Typy zależne** z Σ, Π, typami identyczności oraz ścieżkami
-  kubicznymi. Tablica indeksowana długością `[T; n]` (lub `List<T, n>`),
-  której długość jest liczbą całkowitą na poziomie typów, komponuje się
-  ze zwykłymi wywołaniami generycznymi. Ścieżka `Path<A>(a, b)` między
-  dwiema wartościami jest pierwszoklasowym dowodem ich równości.
+  kubicznymi. Tablica indeksowana długością `[T; n]` (lub para zależna
+  `type SizedVec is n: Int, data: [Int; n];`), której długość jest liczbą
+  całkowitą na poziomie typów, komponuje się ze zwykłymi wywołaniami
+  generycznymi. Ścieżka `Path<A>(a, b)` między dwiema wartościami jest
+  pierwszoklasowym dowodem ich równości.
 - **Typy liniowe i afiniczne** dla zasobów, które muszą zostać użyte
   dokładnie raz lub co najwyżej raz. Atrybuty wiązań `@quantity(0)`,
   `@quantity(1)` oraz `@quantity(omega)` wybierają krotności

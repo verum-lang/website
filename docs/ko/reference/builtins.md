@@ -4,7 +4,7 @@ title: "내장 함수"
 description: "Verum의 컴파일러 제공 내장 함수, 원시 타입 및 매크로 없는 언어 구문에 대한 공식 레지스트리입니다."
 locale: "ko"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/ko/docs/reference/builtins"
 ---
 
@@ -76,6 +76,20 @@ eprint(f"Error: could not open {path}");
 
 더 저수준의 스트림 핸들(`stdout()`, `stderr()`, `stdin()`, `read_line()`)을 사용하려면
 `core.io.stdio`를 마운트하십시오.
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+`Debug` 구현을 사용해 `value`를 포맷팅하고 줄바꿈과 함께 표준 오류에 기록한 뒤,
+표현식 내부에 바로 끼워 넣을 수 있도록 `value`를 변경하지 않고 그대로 반환합니다.
+`core.base.panic`에서 내보내며 `core.prelude`에 포함되어 있습니다.
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -242,7 +256,10 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // 컴파일러 내장 함수는 2개 이상의 Future를 지원하며, core.async는 join3, join4, join5도 내보냅니다.
 ```
 
-모든 Future를 동시에 폴링하고, 모든 Future가 완료되면 각 출력값의 튜플로 귀결(resolve)됩니다.
+`join(...)`은 컴파일러가 처리하는 **가변 인자(variadic)** 내장 함수로, 두 개 이상의
+Future를 받아 동시에 폴링한 뒤 모든 Future가 완료되면 그에 맞는 항수(arity)를 가진
+출력값 튜플로 귀결됩니다(`core.async`에서 내보내는 고정 항수 함수인 `join3`,
+`join4`, `join5`와는 구별됩니다).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -507,5 +524,5 @@ type  = x | X | o | b | e | E | f | F | ?
 - **[메타 함수](/ko/docs/reference/meta-functions)** — `@` 접두사 컴파일 타임 대응 기능
   (`@const`, `@cfg`, `@stringify`, `@concat`, `@file`, `@line`) 및 전체 `meta_fn::REGISTRY` 상태 표.
 - **[비동기 및 동시성](/ko/docs/language/async-concurrency)** — `select`, `nursery`, `spawn`, 및 `core.async`.
-- **[태그 리터럴](/ko/docs/language/tagged-literals)** — `f"..."` 및 컴파일 타임 검증 리터럴(`json#"..."`, `sql#"..."`, `rx#"..."`).
+- **[태그 리터럴](/ko/docs/language/tagged-literals)** — `f"..."` 및 태그된 리터럴(`json#"..."`, `sql#"..."`, `rx#"..."`).
 - **[문법 (EBNF)](/ko/docs/reference/grammar-ebnf)** — 전체 구문 명세.

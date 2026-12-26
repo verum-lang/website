@@ -4,7 +4,7 @@ title: 非同步與並行
 description: "Verum 文件：非同步與並行。"
 locale: "zh-tw"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/zh-tw/docs/language/async-concurrency"
 ---
 
@@ -69,7 +69,7 @@ let handle = spawn { fetch(url).await };
 
 程式庫 `core.async.task.JoinHandle<T>` 宣告的 `Future.Output` 為 `Result<T, JoinError>`。關鍵字的任務表示法與此程式庫記錄並不共用單一受檢查的完成路徑：推導出的關鍵字控制代碼可以直接產出 `T`。程式庫型別註記本身並不會確立取消支援，也不會插入 join-error 層。請參閱[任務結果邊界](/zh-tw/docs/cookbook/async-basics#task-results-and-join-errors)以了解其中差異，特別是在 `T` 本身就是 `Result` 的情況下。
 
-**已知限制：** 同一個控制代碼被 await 兩次曾被接受。請勿仰賴檢查器來強制執行單一消費者控制代碼紀律。在收集任務結果時，請以傳值方式消耗控制代碼。
+**已知限制：** 同一個控制代碼被 await 兩次目前會被接受。請勿仰賴檢查器來強制執行單一消費者控制代碼紀律。在收集任務結果時，請以傳值方式消耗控制代碼。
 
 ### 上下文轉遞 {#context-forwarding}
 
@@ -300,8 +300,11 @@ async_worker_threads = 0          # 自動決定工作執行緒數量
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

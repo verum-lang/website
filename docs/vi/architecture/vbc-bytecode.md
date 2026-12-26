@@ -4,7 +4,7 @@ title: Mã byte VBC
 description: "Tài liệu Verum: Mã byte VBC."
 locale: "vi"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "de2d03953c8d203d"
+canonicalSha256: "498264f38f3256c3"
 slug: "/vi/docs/architecture/vbc-bytecode"
 ---
 
@@ -197,8 +197,8 @@ không sao chép (zero-copy deserialisation).
 
 ### Tính tương thích kho lưu trữ và phạm vi hiển thị trường {#archive-compatibility-and-field-visibility}
 
-Định dạng mô-đun nhị phân VBC hiện tại là **`2.148`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 148` trong `crates/verum_vbc/src/format.rs`). Vỏ chứa
+Định dạng mô-đun nhị phân VBC hiện tại là **`2.155`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 155` trong `crates/verum_vbc/src/format.rs`). Vỏ chứa
 kho lưu trữ `.vbca` bên ngoài mang phiên bản riêng của nó, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` trong
 `crates/verum_vbc/src/archive.rs`), bổ sung các trang dải byte hằng
@@ -250,7 +250,7 @@ phương trình kiểu chính xác `where F = fn(A) -> B`. Một yêu cầu kh�
 kiểm tra xem một đối số có thỏa mãn hợp đồng gọi đã khai báo hay không;
 nó không thay thế danh tính của đối số đó bằng chữ ký hàm. VBC bảo toàn
 sự phân biệt này trong các khai báo hàm, kiểu và triển khai được giữ
-lại (được đưa vào từ VBC 2.64 và tiếp tục duy trì trong 2.148). Các
+lại (được đưa vào từ VBC 2.64 và tiếp tục duy trì trong 2.155). Các
 vật mang cũ hơn không thể thiết lập sự phân biệt này sẽ bị từ chối; các
 khai báo độc lập, không mơ hồ không đòi hỏi biểu diễn mã nguồn mới hơn
 đó.

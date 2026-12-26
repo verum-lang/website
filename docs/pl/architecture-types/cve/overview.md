@@ -5,7 +5,7 @@ description: "Uniwersalna rama poprawności stosowana przez Verum do każdego zd
 slug: "/pl/docs/architecture-types/cve"
 locale: "pl"
 canonicalId: "architecture-types/cve/overview"
-canonicalSha256: "17b08082fb368598"
+canonicalSha256: "f0e7b5a4d877ad8f"
 ---
 
 # CVE — Konstruktywne / Weryfikowalne / Wykonywalne {#cve-constructive-verifiable-executable}
@@ -339,7 +339,7 @@ własne kryteria dojrzałości. Zgodność, nie ustępstwo.
 | **`TraditionTransmitting`** | Tożsamość artefaktu tkwi w wielopokoleniowej reprodukcji. | CVE ujmuje artykułowalne niezmienniki linii przekazu. |
 
 Typ wyliczeniowy `CognitiveSubstrate` po stronie Verum
-(`core/architecture/types.vr::CognitiveSubstrate`) udostępnia
+(`core.architecture.types.CognitiveSubstrate`) udostępnia
 wszystkie cztery. W cog-ach `[T]` w trybie ścisłym pominięcie
 jawnej deklaracji substratu uruchamia
 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038):
@@ -434,7 +434,7 @@ stosuje się w dwóch reżimach: **CVE metodologiczne** (przed
 zakotwiczeniem formalnym w domenie) oraz **CVE formalnie
 zakotwiczone** (po nim). Cog o statusie `[T]` Theorem pod
 fundamentem nie-CHL (`CustomFoundation`) bez zadeklarowanego
-`FormalAnchoring` (`core/architecture/types.vr::FormalAnchoring`)
+`FormalAnchoring` (`core.architecture.types.FormalAnchoring`)
 wyzwala [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
 (`Error` w trybie ścisłym, `Warning` w przeciwnym razie; predykat
 `check_anchoring_overextension` w

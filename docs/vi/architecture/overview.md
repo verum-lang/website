@@ -4,7 +4,7 @@ title: "Tổng quan kiến trúc"
 description: "Kiến trúc phân tầng của trình biên dịch Verum — ưu tiên VBC, SMT định tuyến theo năng lực và phân biệt rõ hai nghĩa của từ \"tầng\"."
 locale: "vi"
 canonicalId: "architecture/overview"
-canonicalSha256: "9b5528b41a43f182"
+canonicalSha256: "51110d0801c3e46c"
 slug: "/vi/docs/architecture/overview"
 ---
 
@@ -12,7 +12,7 @@ slug: "/vi/docs/architecture/overview"
 
 Verum là một trình biên dịch **ưu tiên VBC** (mã byte Verum): mọi chương trình đều được hạ cấp (lower) xuống VBC, và VBC thực thi qua **hai tầng thực thi chính thức (production)** — **trình thông dịch VBC Tầng 0** hoặc **mã gốc LLVM AOT Tầng 1**. Một đường dẫn **MLIR AOT** đồng hành sẽ biên dịch trước (ahead-of-time) các hạt nhân `@device(gpu)` thành mã nhị phân GPU được nhúng trong tệp thực thi cuối cùng. Các điểm vào JIT thử nghiệm (`execute_llvm_jit` và `run_mlir_jit` trong `verum_compiler::pipeline`, được đặt sau cổng `CompilationMode::Jit` và `CompilationMode::MlirJit`) tồn tại để phục vụ phát triển tương tác và tải lại nóng (hot-reload), nhưng JIT không phải là một tầng thực thi chính thức.
 
-**"Tầng" (Tier) mang hai nghĩa khác nhau trong cơ sở mã này, và nhầm lẫn giữa chúng là lỗi đọc hiểu phổ biến nhất trên trang này.** Các tầng thực thi gồm Tầng 0 (trình thông dịch VBC) và Tầng 1 (trình biên dịch gốc LLVM AOT). Các tầng CBGR (tham chiếu thế hệ dựa trên quyền năng) là ba loại tham chiếu — `&T` (được kiểm tra lúc chạy), `&checked T` và `&unsafe T` (không có chi phí kiểm tra giải tham chiếu dưới AOT) — và chúng chính là những gì `CbgrTier::Tier0/1/2` trong `verum_vbc` đặt tên. Trình biên dịch là một không gian làm việc Rust gồm 42 thành viên được tổ chức thành năm tầng, cộng thêm một Tầng 1.5 mỏng chứa các định nghĩa kiểu giao thức dùng chung nhằm phá vỡ sự phụ thuộc vòng lẽ ra sẽ xảy ra giữa hệ thống kiểu và backend SMT.
+**"Tầng" (Tier) mang hai nghĩa khác nhau trong cơ sở mã này, và nhầm lẫn giữa chúng là lỗi đọc hiểu phổ biến nhất trên trang này.** Các tầng thực thi gồm Tầng 0 (trình thông dịch VBC) và Tầng 1 (trình biên dịch gốc LLVM AOT). Các tầng CBGR (tham chiếu thế hệ dựa trên quyền năng) là ba loại tham chiếu — `&T` (được kiểm tra lúc chạy), `&checked T` và `&unsafe T` (không có chi phí kiểm tra giải tham chiếu dưới AOT) — và chúng chính là những gì `CbgrTier::Tier0/1/2` trong `verum_vbc` đặt tên. Trình biên dịch là một không gian làm việc Rust gồm 43 thành viên được tổ chức thành năm tầng, cộng thêm một Tầng 1.5 mỏng chứa các định nghĩa kiểu giao thức dùng chung nhằm phá vỡ sự phụ thuộc vòng lẽ ra sẽ xảy ra giữa hệ thống kiểu và backend SMT.
 
 ## Lộ trình đọc {#reading-paths}
 
@@ -117,6 +117,8 @@ Bảng trên nêu bật các thành phần chính. Các crate hỗ trợ bao g�
 - bảy crate gắn kết LLVM / MLIR nội bộ dưới `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — dự án không sử dụng `inkwell` hay `melior`;
+- hai crate gắn kết bộ giải SMT nội bộ (`cvc5-sys`, `z3-src`) đứng sau
+  `verum_smt`;
 - năm crate trình chạy (runner) dưới `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
@@ -198,7 +200,12 @@ và các lượt tối ưu hóa nâng cao. Chi tiết đầy đủ các pha:
 - Đường dẫn MLIR GPU AOT (`verum.tensor` → `linalg` → `gpu` → PTX / HSACO /
   SPIR-V / Metal) được kích hoạt bởi `@device(gpu)`.
 - Các gói lưu trữ VBC mang chứng minh (proof-carrying VBC archives) với phát lại kép
-  thay thế + NbE theo `verum-native/1` (`verum_proof`) và xuất sang Coq / Lean / Isabelle / Agda.
+  thay thế + NbE theo `verum-native/1` (`verum_proof`). `verum export` hỗ trợ
+  `typed-ir` và `owl2-fs` và từ chối xuất định lý sang bộ trợ giúp chứng minh
+  ngoài theo cơ chế fail-closed (mã thoát `106`), trong khi
+  `verum audit --kernel-soundness` và `--external-prover-replay` xuất danh mục
+  lược đồ tính đúng đắn của nhân 38 quy tắc trừu tượng cho Lean, Coq, Isabelle
+  (mảnh cấu trúc) và Agda (kiểm kê).
 - Sinh mã vi phân tự động (VJP) cho các hàm `@differentiable`.
 - Các kiểu đồng quy nạp (coinductive types) với phân tích tính sinh sản (productivity analysis).
 
@@ -302,9 +309,10 @@ Verum tách biệt hai cơ chế trực giao và phơi bày cả hai trong mọi
 - **Hệ thống ngữ cảnh (tiêm phụ thuộc lúc chạy)** — khai báo bằng
   `context`, cài đặt bằng `provide`, và yêu cầu qua `using [Logger, Database, ...]`.
   Các ngữ cảnh thư viện chuẩn trong `core/context/standard.vr` (`Logger`, `Database`,
-  `Clock`, `Metrics`, `RateLimiter`) và các ngữ cảnh do người dùng định nghĩa không bao
-  giờ tự có sẵn (ambient); tại điểm gọi luôn nhìn thấy mọi phụ thuộc thời gian chạy
-  được yêu cầu trong chữ ký.
+  `Auth`, `Config`, `Cache`, `Metrics`, `Tracer`, `Clock`, `FileSystem`, cộng thêm
+  `Random` được xuất lại từ `core/context/random.vr`) và các ngữ cảnh do người
+  dùng định nghĩa không bao giờ tự có sẵn (ambient); tại điểm gọi luôn nhìn thấy
+  mọi phụ thuộc thời gian chạy được yêu cầu trong chữ ký.
 - **Thuộc tính tính toán (theo dõi tác dụng phụ lúc biên dịch)** —
   `Pure`, `IO`, `Async`, `Fallible`, và `Mutates` được theo dõi tại thời điểm
   biên dịch với chi phí thời gian chạy bằng không (`verum_types/src/computational_properties.rs`)
@@ -450,5 +458,5 @@ sẽ dễ suy luận hơn nhiều so với việc triển khai pha rải rác tr
   — tạo dấu vân tay và chiến lược bộ đệm.
 - **[Môi trường thực thi (θ+)](/vi/docs/architecture/execution-environment)**
   — bộ nhớ thống nhất theo tác vụ / quyền năng / khôi phục / đồng thời.
-- **[Bản đồ crate](/vi/docs/architecture/crate-map)** — toàn bộ 42 crate trong
+- **[Bản đồ crate](/vi/docs/architecture/crate-map)** — toàn bộ 43 crate trong
   không gian làm việc kèm các tệp chính và thứ tự build.

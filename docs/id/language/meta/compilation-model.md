@@ -4,7 +4,7 @@ title: Model Kompilasi
 description: "Cara kompilator Verum menjadwalkan metaprogramming — arsitektur multi-lintasan, sandbox meta, jaminan determinisme, dan batas sumber daya."
 locale: "id"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/id/docs/language/meta/compilation-model"
 ---
 
@@ -44,18 +44,33 @@ handler yang terdaftar terlepas dari urutan berkas atau deklarasi.
 
 ### Lintasan 2 — Ekspansi Makro {#pass-2-expand-macros}
 
-Dengan menggunakan registri dari Lintasan 1, fase ekspansi makro mengekspansi
-konstruksi waktu-kompilasi:
+Dengan menggunakan registri dari Lintasan 1, `MacroExpansionPhase`
+(`crates/verum_compiler/src/phases/macro_expansion.rs`, yang dihubungkan ke
+`verum_compiler::api::compile_with_config`) mengekspansi konstruksi
+waktu-kompilasi:
 
 1. Derive sumber bawaan (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`,
    `MysqlTypedRow`, ditambah `Ord` dan `Default` proyek) menghasilkan blok
    `implement` biasa.
-2. Literal berpenanda diuraikan dan divalidasi melalui `LiteralRegistry`.
+2. Literal berpenanda (`LiteralKind::Tagged`) diurai dan divalidasi melalui
+   `LiteralRegistry`.
 3. `MetaLinter` menganalisis fungsi meta untuk pola tidak aman
    (`@safe`/`@unsafe`).
 4. Sambungan kutipan (quote splices) diekspansi di bawah sistem kebersihan
    (hygiene), diikuti oleh pemeriksaan kebersihan pasca-sambungan untuk
    menangkap penangkapan nama yang tidak disengaja.
+
+:::note{title="Pipeline CLI bawaan vs `MacroExpansionPhase`"}
+
+`CompilationPipeline` CLI bawaan (`verum check`, `verum run`,
+`verum build`) tidak memanggil `LiteralRegistry::parse_literal` pada literal
+berpenanda: `verum_fast_parser` memeriksa struktur dasar untuk `json#` dan
+`sh#`, `verum_types` menetapkan tipe tag nominal, dan `verum_vbc` menurunkan
+`sh#` secara langsung ke `ShellCommand.new(...)`. Lihat
+**[Literal bertag](/id/docs/language/tagged-literals)** dan
+**[Penangan literal](./literal-handlers)** untuk batas pipeline persisnya.
+
+:::
 
 ### Lintasan 3 — Analisis Semantik {#pass-3-semantic-analysis}
 

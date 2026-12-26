@@ -5,7 +5,7 @@ description: "Verum이 정적 추적의 독립적인 세 차원을 유지하는 
 slug: "/ko/docs/architecture-types/orthogonality"
 locale: "ko"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "ce610216623ad7e1"
+canonicalSha256: "640b4e8855328911"
 ---
 
 # 세 가지 직교 축 — Capability, Property, Context {#three-orthogonal-axes-capability-property-context}
@@ -57,7 +57,7 @@ fn log_result(x: Int) -> Int
 }
 ```
 
-- **Capability:** *cog*는 자신의 아키텍처 권한 표면을 고정할 때 `requires`에 `Capability.Read(ResourceTag.Logger)`(또는 표준 커스텀 태그 `Capability.Custom("logger")`)를 선언합니다. 함수 자체는 새로운 아키텍처 선언을 도입하지 않습니다.
+- **Capability:** *cog*는 자신의 아키텍처 권한 표면을 고정할 때 `requires`에 `Capability.Read(ResourceTag.Logger)`(또는 `@arch_module(...)` 내부에서 `Capability.Custom("logger")`로 표기하며 `core.architecture.types.Capability`의 Verum 배리언트 `Capability.CustomCapability("logger")`에 대응하는 표준 커스텀 권한)를 선언합니다. 함수 자체는 새로운 아키텍처 선언을 도입하지 않습니다.
 - **Property:** `{IO}` — 본문이 `Logger`를 통해 I/O를 수행합니다.
 - **Context:** `using [Logger]` — 런타임이 `Logger` 제공자를 주입해야 합니다.
 
@@ -94,7 +94,7 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 }
 ```
 
-- **Capability:** cog는 (`core.architecture.capability_ontology`의 표준 권한 온톨로지에서 가져온) `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`(아웃바운드 gRPC용), `Capability.Read(ResourceTag.Logger)`, 그리고 `Capability.Custom("tracing")`을 고정합니다.
+- **Capability:** cog는 `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`(아웃바운드 gRPC용), `Capability.Read(ResourceTag.Logger)`, 그리고 `@arch_module(...)`의 `Capability.Custom("tracing")`(Verum `Capability` 열거형에서는 `Capability.CustomCapability("tracing")`으로 표현되며 `core.architecture.capability_ontology`에 등록됨)을 고정합니다.
 - **Property:** `{Async, Fallible, IO}`.
 - **Context:** `using [FraudClient, Logger, Tracer]`.
 
@@ -287,7 +287,7 @@ public async fn score_user(uid: UserId) -> Result<FraudScore, Error>
 
 ### "`using [Logger]`가 이미 Capability 아닌가요?" {#isn-t-using-logger-already-a-capability}
 
-아닙니다. `using [Logger]`는 *런타임 DI 바인딩*입니다 — 호출 지점에서 `provide`를 통해 `Logger` 제공자가 공급되어야 합니다. 이에 대응하는 아키텍처 권한은 `Capability.Read(ResourceTag.Logger)`(또는 `Capability.Custom("logger")`)이며, 이는 `@arch_module(...)` 내의 컴파일 타임 아키텍처 허가입니다. 둘은 서로 다른 계층에 존재하며 서로 다른 질문에 답합니다.
+아닙니다. `using [Logger]`는 *런타임 DI 바인딩*입니다 — 호출 지점에서 `provide`를 통해 `Logger` 제공자가 공급되어야 합니다. 이에 대응하는 아키텍처 권한은 `Capability.Read(ResourceTag.Logger)`(또는 `@arch_module(...)` 표기인 `Capability.Custom("logger")`, `core.architecture.types.Capability`에서는 `Capability.CustomCapability("logger")`로 표현됨)이며, 이는 `@arch_module(...)` 내의 컴파일 타임 아키텍처 허가입니다. 둘은 서로 다른 계층에 존재하며 서로 다른 질문에 답합니다.
 
 ### "대수적 이펙트가 정확히 이것 아닌가요?" {#aren-t-algebraic-effects-exactly-this}
 

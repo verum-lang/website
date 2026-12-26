@@ -4,7 +4,7 @@ title: 差異化 Lean 檢查器
 description: "Verum 可信基礎核心與獨立 Lean 可執行檔（`verum_replay_checker`）之間的逐憑證一致性閘道。兩者皆會執行 24 份憑證的標準測試組；每份憑證的判定結果必須一致。三方證明器重播檢查健全性匯出結果的後設理論形狀，而此閘道則檢查操作核心——與獨立重新實作擁有相同的接受／拒絕判定。"
 locale: "zh-tw"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "f2adbc41d72fc6b8"
+canonicalSha256: "759fc92cde047fa1"
 slug: "/zh-tw/docs/architecture/differential-lean-checker"
 ---
 
@@ -27,7 +27,7 @@ slug: "/zh-tw/docs/architecture/differential-lean-checker"
 | 核心 | 實作方式 |
 |--------|----------------|
 | **可信基礎（Trusted-base）** | 基於 de Bruijn `Term` 演算的核心雙向型別檢查器。為判定的權威來源。 |
-| **Lean 參考實作** | 在 Lean 4 中針對結構完全相同的 `Term` ADT 所做的獨立重新實作（`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`）。完整反映所有四項 DEFECT 修復（η-完備性、宇宙溢位防護、whnf 燃料上限、宣告型別本身須為型別的驗證）。 |
+| **Lean 參考實作** | 在 Lean 4 中針對結構完全相同的 `Term` ADT 所做的獨立重新實作（`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`）。反映四項經強化的核心不變式：η-完備性、宇宙溢位防護、WHNF 燃料上限，以及宣告型別驗證。 |
 
 這兩個實作是依據同一份型別規則規格（`crates/verum_kernel/src/proof_tree.rs` 與 `crates/verum_proof/src/proof_checker.rs`）分別獨立撰寫的——設計上它們只有在其中一方有錯誤時才會產生歧異。
 

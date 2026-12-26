@@ -1,9 +1,9 @@
 ---
-title: "Quando usar `&checked T` vs `&T` vs `&unsafe T`"
+title: "Quando usar &checked T vs &T vs &unsafe T"
 description: Três níveis de referência, uma decisão.
 locale: "pt-br"
 canonicalId: "cookbook/references"
-canonicalSha256: "8099dc3ce2ef1268"
+canonicalSha256: "30efc9124dea6071"
 slug: "/pt-br/docs/cookbook/references"
 ---
 

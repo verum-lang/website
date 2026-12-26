@@ -4,7 +4,7 @@ title: 코패턴과 공귀납
 description: "관찰을 통한 무한 자료구조 — `cofix`, 코패턴 본문, 그리고 생산성(productivity)."
 locale: "ko"
 canonicalId: "language/copatterns"
-canonicalSha256: "a1a42f906734e5e2"
+canonicalSha256: "d0a0de884fc0b22e"
 slug: "/ko/docs/language/copatterns"
 ---
 
@@ -54,6 +54,9 @@ fn_keyword      = 'fn' , [ '*' ] ;
 function_modifiers = [ 'pure' ] , [ meta_modifier ] , [ 'async' ]
                    , [ 'cofix' ] , [ 'unsafe' ] | epsilon ;
 
+coinductive_def = ( 'coinductive' | 'codata' ) ,
+                  ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
+
 copattern_body  = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , '}' ;
 copattern_arm   = '.' , identifier , '=>' , expression ;
 ```
@@ -86,9 +89,9 @@ cofix fn bad() -> Stream<Int> {
 파서는 코패턴 본문을 가진 `cofix` 함수를 허용하고 컴파일러도 구조적 생산성 검사(`check_cofix_productivity`)를 연결하고 있으나, `copattern body` 표현식에 대한 타입 추론이 아직 불완전하여 생산적인 정의와 비생산적인 정의 모두에 대해 생산성 검사가 실행되기 전에 `Type inference for expression kind 'copattern body' requires additional context`를 보고합니다.
 :::
 
-## 공귀납적 프로토콜 {#coinductive-protocols}
+## 공귀납적 프로토콜 및 타입 {#coinductive-protocols}
 
-`cofix` 함수가 응답하는 대상 프로토콜은 일반 프로토콜입니다.
+`cofix` 함수가 응답하는 대상 프로토콜은 일반 프로토콜로 선언할 수 있습니다.
 
 ```verum
 type Stream<T> is protocol {
@@ -103,7 +106,22 @@ type Conway is protocol {
 };
 ```
 
-메서드가 동일한 프로토콜(또는 다른 공귀납적 타입)을 반환하는 프로토콜이라면 어떤 것이든 `cofix`의 대상으로 허용됩니다.
+또한 문법은 메서드 소멸자(destructor)나 레코드 필드로 관찰을 직접 지정하여 타입을 선언할 수 있도록 전용 `coinductive` 및 `codata` 타입 정의(`coinductive_def`)를 제공합니다.
+
+```verum
+type Stream<A> is coinductive {
+    fn head(&self) -> A;
+    fn tail(&self) -> Stream<A>;
+};
+
+// 레코드 형태 표기 (`codata`는 문맥적 식별자입니다):
+type StreamRecord<A> is codata {
+    head: A,
+    tail: StreamRecord<A>,
+};
+```
+
+관찰이 동일한 타입(또는 다른 공귀납적 타입)을 반환하는 프로토콜이나 공귀납적 타입이라면 어떤 것이든 `cofix`의 대상으로 허용됩니다.
 
 ## 실전 예제: 해밍 수 {#worked-example-hamming-numbers}
 
@@ -148,8 +166,13 @@ cofix fn zip<A, B>(a: Stream<A>, b: Stream<B>) -> Stream<(A, B)> {
 }
 
 fn take<T>(s: Stream<T>, n: Int) -> List<T> {
-    if n == 0 { List.new() }
-    else      { List.prepend(s.head(), take(s.tail(), n - 1)) }
+    if n <= 0 {
+        List.new()
+    } else {
+        let mut rest = take(s.tail(), n - 1);
+        rest.insert(0, s.head());
+        rest
+    }
 }
 ```
 
@@ -167,7 +190,7 @@ fn take<T>(s: Stream<T>, n: Int) -> List<T> {
 
 ```verum
 async cofix fn readings() -> AsyncStream<Reading>
-    using [SensorBus]
+    using [bus: SensorBus]
 {
     .head => bus.read().await,
     .tail => readings(),

@@ -4,7 +4,7 @@ title: Leis da Linguagem
 description: "Regras de boa formação que tornam classes inteiras de defeitos inexprimíveis — horizonte de visibilidade de construtores e clareza em igualdade booleana."
 locale: "pt-br"
 canonicalId: "language/language-laws"
-canonicalSha256: "6eb710511af9503b"
+canonicalSha256: "fa62a6d6a1f1e00c"
 slug: "/pt-br/docs/language/language-laws"
 ---
 
@@ -205,44 +205,35 @@ set{ pair.1
 
 ### Por quê {#why-2}
 
-Um padrão que não corresponde não vincula nada, e nada avisa sobre isso. O
-caso de parâmetro foi medido primeiro: `fn handle(Event.Keypress(code):
-Event)` chamado com `Event.Click(999)` retornava um manipulador de variante bruto
-de uma função declarada para retornar `Int` — não um pânico, não o payload,
-um valor errado do tipo errado. O caso da compreensão é pior,
-porque seu rebaixamento é uma vinculação incondicional sem teste de correspondência: a
-vinculação mantém um espaço de payload não verificado e a primeira leitura de campo nela
-desreferencia nulo.
+Um padrão que não corresponde não vincula nada, e nada avisa sobre isso. Em
+posição de parâmetro, uma correspondência não verificada como
+`fn handle(Event.Keypress(code): Event)` chamada com `Event.Click(999)` exporia
+um manipulador de variante bruto como um `Int` em vez de uma carga útil válida.
+Em uma compreensão, uma cláusula `let` refutável é rebaixada para uma vinculação
+incondicional sem teste de correspondência, deixando a vinculação com um espaço
+de carga útil não verificado no qual a primeira leitura de campo desreferencia
+um endereço inválido.
 
-Ao contrário das Leis 1 e 2, esta não é implantada em estágios — E429 é um erro em todas
+Ao contrário das Leis 1 e 2, esta não é implantada em estágios — `E429` é um erro em todas
 as três posições, sem modo warn, porque não existe nenhuma leitura sob
 a qual o programa pudesse funcionar como pretendido.
 
 :::caution{title="A metade referente a variantes ainda não é aplicada"}
-`let Maybe.Some(x) = v;` sem um `else` ainda é aceito e ainda
-vincula um payload não verificado. Decidir a refutabilidade de uma variante exige
-o tipo resolvido — `let UserId(n) = id;` em um newtype de variante única
-sempre corresponde e deve permanecer legal — enquanto a verificação que levanta E429
-lê a sintaxe do padrão. A árvore não contém nenhum
-`let Type.Variant(…)` qualificado sem `else`, e os cinco
-lugares que desestruturam um já usam `let … else`. O censo tem uma
-linha, e o número que ele imprime é o que importa:
-
-```bash
-grep -rnE '^\s*let\s+[A-Z][A-Za-z0-9_]*\.[A-Z][A-Za-z0-9_]*\(' \
-     --include='*.vr' core vcs core-tests tests \
-  | tee /dev/stderr | grep -vc else
-```
-
-Cinco linhas para stderr, e `0` — nenhuma delas sem um `else`. Escreva dessa
-forma sempre que o tipo tiver mais de uma variante.
+`let Maybe.Some(x) = v;` sem um `else` ainda é aceito e vincula
+uma carga útil não verificada. Decidir a refutabilidade de uma variante exige o
+tipo resolvido — `let UserId(n) = id;` em um newtype de variante única
+sempre corresponde e deve permanecer legal — enquanto a verificação sintática
+que levanta `E429` inspeciona apenas a sintaxe do padrão. Escreva sempre
+`let Type.Variant(...) = v else { ... };` sempre que o tipo do escrutínio
+tiver mais de uma variante.
 :::
 
 ## Interação com a verificação {#interaction-with-verification}
 
 As Leis 1 e 2 existem primeiramente para a superfície de provas. Um `ensures` vacuoso é
 pior do que um que falha; um construtor vinculado ao proprietário errado
-cria uma obrigação sobre o tipo errado. Sob
-`@verify(thorough)` e o perfil determinístico, o modo strict dessas
-leis é implícito. A Lei 3 não precisa de estágios — uma vinculação que não
+cria uma obrigação sobre o tipo errado. Ao verificar código com
+`@verify(thorough)` ou com o perfil `research`, execute com
+`VERUM_LANGUAGE_LAWS=strict` para que violações do horizonte de construtores e de
+igualdade booleana sejam rejeitadas como erros fatais. A Lei 3 não precisa de estágios — uma vinculação que não
 aconteceu não pode carregar uma obrigação de prova sobre seu próprio valor.

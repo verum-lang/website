@@ -4,7 +4,7 @@ title: Różnicowy weryfikator Lean
 description: "Bramka zgodności certyfikat po certyfikacie między jądrem zaufanej bazy języka Verum a niezależnym plikiem wykonywalnym Lean (`verum_replay_checker`). Przez oba narzędzia przepuszczana jest kanoniczna bateria 24 certyfikatów; werdykty dla każdego certyfikatu muszą być zgodne. Podczas gdy trójdowodowe odtwarzanie weryfikuje kształt metateorii eksportu poprawności, ta bramka sprawdza jądro operacyjne — te same decyzje akceptacji i odrzucenia co w niezależnej reimplementacji."
 locale: "pl"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "f2adbc41d72fc6b8"
+canonicalSha256: "759fc92cde047fa1"
 slug: "/pl/docs/architecture/differential-lean-checker"
 ---
 
@@ -41,7 +41,7 @@ klasę błędów ujawnianą przez ten wzorzec projektowy.
 | Jądro | Implementacja |
 |--------|----------------|
 | **Zaufana baza** | Dwukierunkowy weryfikator typów jądra nad rachunkiem `Term` w reprezentacji de Bruijna. Wyrocznia werdyktu. |
-| **Referencja w Lean** | Niezależna reimplementacja w Lean 4 (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`) nad strukturalnie identycznym ADT `Term`. Odzwierciedla wszystkie cztery poprawki DEFECT (zupełność η, strażnik przepełnienia uniwersum, limit paliwa dla whnf, walidacja czy deklarowany typ jest typem). |
+| **Referencja w Lean** | Niezależna reimplementacja w Lean 4 (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`) nad strukturalnie identycznym ADT `Term`. Odzwierciedla cztery wzmocnione niezmienniki jądra: zupełność η, strażnik przepełnienia uniwersum, limit paliwa dla WHNF oraz walidację deklarowanego typu. |
 
 Obie implementacje zostały napisane niezależnie na podstawie tej samej
 specyfikacji reguł typowania (`crates/verum_kernel/src/proof_tree.rs` oraz

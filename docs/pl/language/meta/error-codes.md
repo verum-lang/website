@@ -4,15 +4,15 @@ title: "Diagnostyka podsystemu meta"
 description: "Pełne zestawienie kodów błędów podsystemu meta (`M0xx`–`M6xx`), błędów metafunkcji w pozycji wyrażenia (`E0410`, `E0441`–`E0446`), ostrzeżeń atrybutów (`W0400`–`W0403`), ostrzeżeń etapów (`W1000`–`W1002`) oraz zaleceń lintera meta."
 locale: "pl"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "534e82bf1741bd90"
+canonicalSha256: "a43a6c0e2b1c6031"
 slug: "/pl/docs/language/meta/error-codes"
 ---
 
 # Diagnostyka podsystemu meta {#meta-subsystem-diagnostics}
 
 Podsystem metaprogramowania emituje ustrukturyzowaną diagnostykę poprzez
-standardowy potok diagnostyczny kompilatora (`verum build`, `verum check`, LSP
-oraz `--format json`).
+standardowy potok diagnostyczny kompilatora (`verum build`, `verum check`
+oraz LSP).
 
 Ta strona dokumentuje każdy kod emitowany przez:
 
@@ -38,7 +38,7 @@ inferencją typów:
 | `E0444` | Argument metafunkcji narusza swój `ArgKind` (`TextLiteral`, `Ident`, `Numeric`, `Float`, `Interval`) albo znacznik typu kubicznego został użyty w pozycji wartości. |
 | `E0445` | Błąd czasu kompilacji zgłoszony przez własne wywołanie `@error("...")` programu. |
 | `E0446` | Metafunkcja o niezerowej arności przywołana bezpośrednio bez nawiasów (nie może być przekazana jako wartość; owiń w wyrażenie lambda). |
-| `E0000` / `W0000` | Diagnostyka zgłoszona bezpośrednio przez kod czasu kompilacji (`@compile_error` / `@compile_warning`). |
+| `E0000` / `W0000` | Diagnostyka zgłoszona wewnątrz funkcji `meta fn` poprzez wbudowane operacje `compile_error` / `compile_warning` (`using [CompileDiag]`); w pozycji wyrażenia użyj `@error("...")` (`E0445`) lub `@warning("...")`. |
 
 ## Ostrzeżenia atrybutów deklaracji, wyprowadzeń i etapów {#declaration-attribute-derive-and-stage-warnings}
 
@@ -215,9 +215,13 @@ error[M402]: Naruszenie higieny dla 'x': przypadkowe przechwycenie wiązania wyw
    = help: przekaż `x` jako parametr do funkcji meta i wstaw go przez `$x`
 ```
 
-Przekazanie `--format json` do `verum build` lub `verum check` emituje obiekty
-diagnostyczne JSON czytelne maszynowo, odpowiednie dla narzędzi edytorskich i
-potoków CI.
+`verum build` oraz `verum check` renderują diagnostykę w formie czytelnej dla
+człowieka na strumieniu stderr (żadne z tych poleceń nie akceptuje obecnie
+flagi `--format json`). Czytelna maszynowo diagnostyka JSON jest dostępna
+przez LSP oraz w poleceniach obsługujących wyjście JSON, takich jak
+`verum lint --format json`, `verum test --format json`,
+`verum bench --format json`, `verum audit --format json` oraz
+`verum verify --lsp-mode`.
 
 ## Zobacz także {#see-also}
 

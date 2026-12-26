@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum belgeleri: Verum.toml."
 locale: "tr"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "81b896d6daae94af"
+canonicalSha256: "c75b162bbdf55100"
 slug: "/tr/docs/reference/verum-toml"
 ---
 
@@ -59,9 +59,9 @@ profile = "application"          # application | systems | research
 
 | Profil | Güvensiz (`unsafe`) | Bağımlı türler | Hedef kitle |
 |---|---|---|---|
-| `application` (varsayılan) | — | isteğe bağlı (`opt-in`) | kullanıcıların ~%80'i — `unsafe` yok, iyileştirme türleri + çalışma zamanı denetimleri |
+| `application` (varsayılan) | ✗ | isteğe bağlı (`opt-in`) | kullanıcıların ~%80'i — `unsafe` yok, iyileştirme türleri + çalışma zamanı denetimleri |
 | `systems` | ✓ | ✓ | ayırıcılar (allocators), sürücüler, işletim sistemi kodu |
-| `research` | ✓ | ✓ + zorunlu doğrulama | kanıt ağırlıklı kod |
+| `research` | ✗ | ✓ + zorunlu doğrulama | kanıt ağırlıklı kod (biçimsel kanıtlar, `unsafe` yok) |
 
 ## `[dependencies]`, `[dev_dependencies]`, `[build_dependencies]` {#dependencies-devdependencies-builddependencies}
 
@@ -131,15 +131,29 @@ kenarlarının doğru seçileceğini garanti etmez.
 
 ```toml
 [build]
-target            = "native"         # veya bir hedef üçlüsü (target triple)
-opt_level         = 2                # 0-3
-incremental       = true
-lto               = false            # burada Boole; stratejiler için [lto] kullanın
-codegen_units     = 16
-panic             = "unwind"         # unwind | abort
+# Etkin ayarlar
 windows_subsystem = "console"        # console | gui (yalnızca Windows PE; CLI --windows-subsystem geçersiz kılar)
 strict_codegen    = false            # hata sınıfı esnek atlamaları kesin hataya yükseltir (--strict-codegen geçersiz kılar)
+
+# İleriye dönük ayarlar (ayrıştırılır ve doğrulanır, henüz derleme boru hattına bağlanmamıştır)
+target            = "native"         # etkin denetim: [llvm].target_triple veya CLI --target
+opt_level         = 2                # etkin denetim: [profile.<dev|release>].opt_level veya --release
+incremental       = true             # ileriye dönük
+lto               = false            # etkin denetim: [linker].lto veya CLI --lto
+codegen_units     = 16               # ileriye dönük
+panic             = "unwind"         # ileriye dönük (unwind | abort)
 ```
+
+:::note{title="Etkin ve ileriye dönük `[build]` alanları"}
+`[build]` altında yalnızca `windows_subsystem` ve `strict_codegen`
+derleme boru hattına bağlanmıştır. Diğer alanlar (`target`, `opt_level`,
+`incremental`, `lto`, `codegen_units` ve `panic`) bildirim yükleyicisi
+tarafından ayrıştırılıp doğrulanır — varsayılan dışı değerlere
+ayarlandıklarında bir hata ayıklama tanılaması yayımlanır — ancak henüz
+kod üretimini etkilemezler. Etkin denetim için `[llvm].target_triple` /
+`--target`, `[profile.<dev|release>].opt_level` / `--release` ve
+`[linker].lto` / `--lto` kullanın.
+:::
 
 `windows_subsystem`, Windows PE çalıştırılabilir dosyalarının başlangıçta
 bir konsol penceresi ayırıp ayırmayacağını denetler (`/SUBSYSTEM:CONSOLE`
@@ -184,32 +198,39 @@ elemesine izin verir, `proven` yalnızca kanıtlanamayanları denetler ve
 alt tablo isteğe bağlıdır; eksik bir `[profile.release]` derleyicinin
 sürüm varsayılanlarına geri döner.
 
-### Doğrulama düzeyleri — on dört stratejili merdiven {#verification-levels-fourteen-strategy-ladder}
+### Doğrulama düzeyleri — on üç stratejili merdiven {#verification-levels-fourteen-strategy-ladder}
 
-Her profilin `verification` alanı (ve aşağıdaki `[verify]` bölümünün
-`default_strategy` alanı) on beş küçük harfli dizeden birini kabul eder:
-dil bilgisi tarafından kabul edilen on dört doğrulama stratejisi ve
-yalnızca araç tarafına özgü `none` gözcü değeri. Yükseltmelerin her zaman
-tek yönde (gevşek → katı) denetlenebilmesi için stratejiler kesin olarak
-monoton bir ν-ordinal merdiven üzerinde sıralanmıştır.
+Her `[profile.*]` alt tablosunun `verification` alanı on dört küçük
+harfli dizeden birini kabul eder: dil bilgisi tarafından kabul edilen
+on üç doğrulama stratejisi ve yalnızca araç tarafına özgü `none` gözcü
+değeri. Yükseltmelerin her zaman tek yönde (gevşek → katı)
+denetlenebilmesi için stratejiler kesin olarak monoton bir ν-ordinal
+merdiven üzerinde sıralanmıştır.
 
-| Değer | ν-ordinal | Strateji | Ne zaman seçilmeli |
-|---|:---:|---|---|
-| `none` | — | Denetimsiz (yalnızca araca özgü gözcü — bir `@verify(...)` özniteliğine karşılık gelmez) | Asla otomatik seçilmez; yalnızca açık geçersiz kılma ile. |
-| `runtime` | 0 | Çalışma zamanı doğrulamaları; biçimsel kanıt yok | `application` profili için varsayılan. |
-| `static` | 1 | Veri akışı + CBGR | SMT olmadan önemsiz biçimde karar verilebilir iyileştirme türleri. |
-| `fast` | 2 | Azaltılmış zaman aşımına sahip yetenek yönlendiricisi (≤ 100 ms / hedef) | UNKNOWN toleranslı; yinelemeli geliştirme. |
-| `complexity_typed` | < ω (n) | Sınırlı aritmetik doğrulaması (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); polinom zamanlı; CI ≤ 30 sn | Kripto protokoller, gerçek zamanlı, gömülü sistemler. |
-| `formal` | ω | Tam SMT doğrulaması (varsayılan strateji) | `research` profili için varsayılan `dev`. |
-| `proof` | ω + 1 | Kullanıcı taktik bloğu + çekirdek yeniden denetimi (SMT'ye baskın gelir; tümevarımı kabul eder) | Teoremler / temel yardımcı teoremler. |
-| `thorough` | ω · 2 | Uzatılmış zaman aşımlı portföy yarışı; zorunlu `decreases` / `invariant` / `frame` | Eksik belirtimleri yakalar. |
-| `reliable` | ω · 2 + 1 | `thorough` + çapraz çözücü mutabakatı: iki bağdaştırıcı da UNSAT döndürmelidir | Uyuşmazlıkta UNKNOWN. |
-| `certified` | ω · 2 + 2 | `reliable` + sertifika somutlaştırma + çok biçimli dışa aktarma | `research` profili için varsayılan `release`; `.verum-cert` dışa aktarımı için zorunludur (Coq / Lean / Dedukti / Metamath). |
-| `coherent_static` | ω · 2 + 3 | Zayıf işlemsel tutarlılık — α-sertifikası + sembolik ε-iddiası; `\|P\|·\|φ\|` içinde polinom; CI ≤ 60 sn | Tutarlılık gerektiren kod için üretim yedeği. |
-| `coherent_runtime` | ω · 2 + 4 | Hibrit işlemsel tutarlılık — α-sertifikası + çalışma zamanı ε-izleyicisi; iz sınırlı; CI ≤ 5 dk | Hibrit tutarlılık; çalışma zamanı izlemesi kabul edilebilir. |
-| `coherent` | ω · 2 + 5 | Katı işlemsel tutarlılık — α/ε çift yönlü denetim; tek üstel; CI ≤ 30 dk | Tam işlemsel tutarlılık gerektiren kritik güvenlik kodu. |
-| `synthesize` | ≤ ω · 3 + 1 | Ters kanıt araması (sentez); boşluklar yetenek yönlendiricisi tarafından dağıtılan SyGuS bağdaştırıcısı ile doldurulur | Maliyet sınırsızdır — yalnızca isteğe bağlı (`opt-in`). |
-| `assume` | — | **Hiçbir doğrulama yapılmaz** — merdiven dışı kaçış kapağı | `verum audit --assumptions` aracılığıyla denetimle izlenir; yalnızca yükümlülük doğrulama boru hattı dışında kanıtlandığında kullanın. |
+`VerificationLevel` küçük harfli varyant adlarıyla (alt çizgisiz) seri
+durumdan çıkarıldığı için `[profile.*].verification` üç çok sözcüklü
+stratejiyi alt çizgisiz yazar (`complexitytyped`, `coherentstatic`,
+`coherentruntime`); buna karşılık kaynak düzeyindeki `@verify(...)`
+öznitelikleri ve `[verify].default_strategy` dil bilgisinin alt çizgili
+yazımlarını (`complexity_typed`, `coherent_static`, `coherent_runtime`)
+kullanır.
+
+| `[profile.*].verification` | `@verify(...)` yazımı | ν-ordinal | Strateji | Ne zaman seçilmeli |
+|---|---|:-:|---|---|
+| `none` | *(yalnızca araca özgü)* | — | Denetimsiz (yalnızca araca özgü gözcü — bir `@verify(...)` özniteliğine karşılık gelmez) | Asla otomatik seçilmez; yalnızca açık geçersiz kılma ile. |
+| `runtime` | `runtime` | 0 | Çalışma zamanı doğrulamaları; biçimsel kanıt yok | `application` profili için varsayılan. |
+| `static` | `static` | 1 | Veri akışı + CBGR | SMT olmadan önemsiz biçimde karar verilebilir iyileştirme türleri. |
+| `fast` | `fast` | 2 | Azaltılmış zaman aşımına sahip yetenek yönlendiricisi (≤ 100 ms / hedef) | UNKNOWN toleranslı; yinelemeli geliştirme. |
+| `complexitytyped` | `complexity_typed` | < ω (n) | Sınırlı aritmetik doğrulaması (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); polinom zamanlı; CI ≤ 30 sn | Kripto protokoller, gerçek zamanlı, gömülü sistemler. |
+| `formal` | `formal` | ω | Tam SMT doğrulaması (varsayılan strateji) | `research` profili için varsayılan `dev`. |
+| `proof` | `proof` | ω + 1 | Kullanıcı taktik bloğu + çekirdek yeniden denetimi (SMT'ye baskın gelir; tümevarımı kabul eder) | Teoremler / temel yardımcı teoremler. |
+| `thorough` | `thorough` | ω · 2 | Uzatılmış zaman aşımlı portföy yarışı; zorunlu `decreases` / `invariant` / `frame` | Eksik belirtimleri yakalar. |
+| `reliable` | `reliable` | ω · 2 + 1 | `thorough` + çapraz çözücü mutabakatı: iki bağdaştırıcı da UNSAT döndürmelidir | Uyuşmazlıkta UNKNOWN. |
+| `certified` | `certified` | ω · 2 + 2 | `reliable` + sertifika somutlaştırma + çok biçimli dışa aktarma | `research` profili için varsayılan `release`; `.verum-cert` dışa aktarımı için zorunludur (Coq / Lean / Dedukti / Metamath). |
+| `coherentstatic` | `coherent_static` | ω · 2 + 3 | Zayıf işlemsel tutarlılık — α-sertifikası + sembolik ε-iddiası; `\|P\|·\|φ\|` içinde polinom; CI ≤ 60 sn | Tutarlılık gerektiren kod için üretim yedeği. |
+| `coherentruntime` | `coherent_runtime` | ω · 2 + 4 | Hibrit işlemsel tutarlılık — α-sertifikası + çalışma zamanı ε-izleyicisi; iz sınırlı; CI ≤ 5 dk | Hibrit tutarlılık; çalışma zamanı izlemesi kabul edilebilir. |
+| `coherent` | `coherent` | ω · 2 + 5 | Katı işlemsel tutarlılık — α/ε çift yönlü denetim; tek üstel; CI ≤ 30 dk | Tam işlemsel tutarlılık gerektiren kritik güvenlik kodu. |
+| `synthesize` | `synthesize` | ≤ ω · 3 + 1 | Ters kanıt araması (sentez); boşluklar yetenek yönlendiricisi tarafından dağıtılan SyGuS bağdaştırıcısı ile doldurulur | Maliyet sınırsızdır — yalnızca isteğe bağlı (`opt-in`). |
 
 **Yön** — `@verify(runtime)` altında derlenen bir işlevde `@verify(proof)`
 her zaman kabul edilir (gevşek → katı, ν-ordinal içinde monoton). Tersi
@@ -225,12 +246,13 @@ sayfasına bakın.
 ```toml
 [verify]
 # Temel davranış
-default_strategy      = "formal"          # runtime | static | formal | fast |
-                                          # thorough | certified | synthesize
+default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
+                                          # proof | thorough | reliable | certified |
+                                          # coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # .verum/state/smt-stats.json dosyasına yazar
 persist_stats         = true
-fail_on_divergence    = true              # certified + çapraz doğrulayıcı uyuşmazlığı = derleme hatası
+fail_on_divergence    = true              # ileriye dönük: ayrıştırılır ve doğrulanır, henüz bağlanmamıştır
 
 # Bütçe / profilleme düğmeleri — iş akışı için `docs/verification/performance.md`
 # ve `docs/verification/cli-workflow.md` dosyalarına bakın.
@@ -248,17 +270,16 @@ cache_ttl               = "30d"           # bundan eski girdileri çıkar
 distributed_cache       = "s3://my-bucket/verify-cache"
 distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
-# Modül başına geçersiz kılma: üst düzey [verify] bölümünden daha dar kapsam.
+# İleriye dönük modül başına geçersiz kılma (ayrıştırılır ve doğrulanır, henüz dağıtıma bağlanmamıştır).
 [verify.modules."crypto.signing"]
 strategy                = "certified"
 solver_timeout_ms       = 60_000
 
 # Adlandırılmış profiller — `verum verify --verify-profile <name>` ile seçilir.
-# Kalıtım: CLI bayrağı > profil > [verify] > varsayılan.
+# Etkin kalıtım: CLI bayrağı > profil > [verify] > varsayılan.
 [verify.profiles.release]
 default_strategy        = "certified"
 solver_timeout_ms       = 300_000
-fail_on_divergence      = true
 
 [verify.profiles.ci]
 default_strategy        = "fast"
@@ -266,16 +287,27 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
+:::note{title="İleriye dönük `[verify]` alanları"}
+`[verify.modules."<path>"]` ve `[verify].fail_on_divergence` bildirim
+yükleyicisi tarafından ayrıştırılıp doğrulanır (ayarlandığında bir hata
+ayıklama izi yayımlanır), ancak henüz doğrulama dağıtım boru hattına
+bağlanmamıştır. `[verify.profiles.<name>]` altındaki adlandırılmış
+profiller, `default_strategy`, `solver_timeout_ms`, `enable_telemetry`,
+`persist_stats` ve `[verify.solver.*]` etkindir.
+:::
+
 Stratejiye özgü zaman aşımı çarpanları: `fast 0.3×`, `thorough 2×`,
 `certified 3×`, `synthesize 5×`.
 
-Öncelik sırası (en yüksek → en düşük):
+Etkin öncelik sırası (en yüksek → en düşük):
 
 1. CLI bayrağı (`--solver`, `--timeout`, `--budget`, `--distributed-cache`, …).
 2. `--verify-profile <name>` ayarlanmışsa etkin `[verify.profiles.<name>]`.
-3. `[verify.modules."module.path"]` içindeki modül başına geçersiz kılma (bu modül ve alt modüllerinde yer alan işlevler için).
-4. Üst düzey `[verify]`.
-5. Yerleşik varsayılan.
+3. Üst düzey `[verify]`.
+4. Yerleşik varsayılan.
+
+*(Ayrılmış `[verify.modules."module.path"]` tabloları ayrıştırılır ancak
+dağıtım sırasında henüz başvurulmaz.)*
 
 İnsan tarafından okunabilir süreler: `s`, `m`, `h`, `d` son ekleri (veya
 yalın bir tam sayı = saniye).
@@ -640,59 +672,72 @@ strip             = true
 
 ## `[llvm]`, `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]` {#llvm-optimization-lto-pgo-crosscompile}
 
-LLVM arka ucu ince ayarı. Bu bölümler yerel kod üreticisini `[build]`
-bölümünün sunduğunun ötesinde denetlemenize olanak tanır.
+LLVM arka ucu yapılandırması ve ileriye dönük yerel derleme bölümleri.
+Kod üretimi tarafından yalnızca `[llvm]` etkin biçimde tüketilir;
+`[optimization]`, `[lto]`, `[pgo]` ve `[cross_compile]` bildirim
+yükleyicisi tarafından ayrıştırılıp doğrulanır ancak henüz derleme boru
+hattına bağlanmamıştır.
 
 ```toml
+# Etkin: LLVM arka ucu tarafından tüketilir
 [llvm]
-target_triple    = "x86_64-unknown-linux-gnu"   # LLVM için `[build].target` değerini geçersiz kılar
+target_triple    = "x86_64-unknown-linux-gnu"   # LLVM kod üretimi için hedef üçlüsü
 target_cpu       = "native"                     # "native" | "generic" | "znver3" | …
 target_features  = "+avx2,+fma"                 # virgülle ayrılmış, `+`/`-` ön ekli
 
+# İleriye dönük: ayrıştırılır ve doğrulanır, henüz kod üretimine bağlanmamıştır
 [optimization]
-level    = 3           # CLI'nin debug/release eşlemesinden ayrılmak
-size_opt = false       # istediğinizde `[build].opt_level` değerinden bağımsız olarak 0–3
+level    = 3           # etkin denetim: [profile.<dev|release>].opt_level veya --release
+size_opt = false
 inline   = true
 
 [lto]
-enabled = true
-mode    = "thin"       # "thin" (hızlı, orta düzey kazanç) | "full" (yavaş, azami kazanç)
+enabled = true         # etkin denetim: [linker].lto = "thin" | "full" veya --lto
+mode    = "thin"
 
 [pgo]
-enabled      = true
+enabled      = true    # henüz LLVM/MLIR arka ucuna bağlanmamıştır
 profile_path = "target/pgo/default.profdata"
 
 [cross_compile]
-target  = "aarch64-apple-darwin"
-sysroot = "/opt/xcode-sdks/MacOSX.sdk"
-linker  = "clang"
+target  = "aarch64-apple-darwin"                # etkin denetim: [llvm].target_triple veya --target
+sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # henüz bağlanmamıştır
+linker  = "clang"                               # henüz bağlanmamıştır
 ```
 
-**`[cross_compile]` ayrıştırılır ve doğrulanır, ancak henüz `target` /
-`sysroot` / `linker` değerlerini araç zinciri çağrısına bağlayan hiçbir
-mekanizma yoktur** — bunu ayarlamak gözlemlenir (derleme, değerleri
-belirten bir hata ayıklama günlüğü satırı yayımlar) ve bunun dışında
-etkisizdir. Etkin çapraz derleme yolu `[llvm].target_triple` veya
-`--target` CLI bayrağıdır; `sysroot` ve `linker` henüz çalışan bir
-bildirim eşdeğerine sahip değildir — bunları diğer çapraz derlenmiş araç
-zincirlerinde olduğu gibi sistem bağlayıcınıza geçirin (bkz.
-[Kurulum → Verum programlarını çapraz derleme](/tr/docs/getting-started/installation#cross-compiling-verum-programs)).
+:::warning{title="İleriye dönük bölümler: `[optimization]`, `[lto]`, `[pgo]` ve `[cross_compile]`"}
+Bildirim yükleyicisi `[optimization]`, `[lto]`, `[pgo]` ve
+`[cross_compile]` bölümlerini ayrıştırıp doğrular (varsayılan dışı
+değerler bulunduğunda bir tanılama günlüğe kaydeder), ancak bu dört
+bölümden hiçbiri şu anda derleme veya bağlayıcı boru hattına aktarılmaz.
+Bunun yerine etkin denetimleri kullanın:
 
-CLI eşdeğerleri (derleme zamanı):
+- **Hedef üçlüsü / çapraz derleme:** `[llvm].target_triple` veya
+  `--target <TRIPLE>` (bkz.
+  [Kurulum → Verum programlarını çapraz derleme](/tr/docs/getting-started/installation#cross-compiling-verum-programs)).
+- **Eniyileme düzeyi:** `[profile.<dev|release>].opt_level` veya
+  `--release`.
+- **LTO:** `[linker].lto = "thin" | "full"` (veya
+  `[profile.release.linker].lto`) ya da `--lto thin|full`.
+- **PGO, özel sysroot ve özel bağlayıcı sürücüsü:** platform bayraklarını
+  doğrudan `[linker].extra_flags` üzerinden veya sistem bağlayıcınıza
+  geçirin.
+:::
 
-| TOML alanı | CLI bayrağı |
+Etkin bildirim denetimleri ve CLI eşdeğerleri (derleme zamanı):
+
+| Etkin TOML alanı | CLI bayrağı |
 |---|---|
-| `[build].target`, `[llvm].target_triple` | `--target TRIPLE` |
-| `[optimization].level`, `[build].opt_level` | `--release` (= 3) |
-| `[lto].enabled` + `[lto].mode` | `--lto thin\|full` |
-| `[build].incremental` | `--timings` etkin olduğunda rapor tetikler |
-| statik bağlama | `--static-link` |
-| ayıklama bilgisi soyma | `--strip` / `--strip-debug` |
+| `[llvm].target_triple` | `--target TRIPLE` |
+| `[profile.release].opt_level` | `--release` (= 3) |
+| `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
+| `[linker].static_link` | `--static-link` |
+| `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |
 | çıktı üretme | `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc` |
 
-CLI bayrakları geçerli derleme için bildirimi **her zaman geçersiz kılar**;
-`verum.toml` değerleri proje temel çizgisini tanımlar. `[cross_compile]`
-istisnadır — yukarıdaki nota göre henüz derlemeye hiç ulaşmaz.
+CLI bayrakları geçerli derleme için etkin bildirim denetimlerini **her
+zaman geçersiz kılar**; `Verum.toml` değerleri proje temel çizgisini
+tanımlar.
 
 ## `[lint]` — linter politikası {#lint-linter-policy}
 
@@ -719,8 +764,8 @@ exempt-types         = ["UserId", "Hash"]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }
 
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "std"] }
-domain = { allow_imports = ["core", "std", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.refinement_policy]
 public_api_must_refine_int   = true

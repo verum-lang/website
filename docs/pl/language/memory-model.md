@@ -4,7 +4,7 @@ title: "Model pamięci"
 description: "Model pamięci Verum — domyślne kopiowanie przez wartość, opcjonalna własność afiniczna i liniowa, trójpoziomowe referencje CBGR, semantyka kopiowania wartości oraz architektura alokatora."
 locale: "pl"
 canonicalId: "language/memory-model"
-canonicalSha256: "c548c9c0c8b4aebd"
+canonicalSha256: "964dda46a5e55d23"
 slug: "/pl/docs/language/memory-model"
 ---
 
@@ -376,15 +376,16 @@ Heap (lokalna dla wątku)  →  Segment (32 MiB)  →  Page (64 KiB / 512 KiB)
   lokalna dla wątku (`free`), odroczona lokalna (`local_free`) oraz
   międzywątkowa (`xthread_free`, atomowa).
 
-### 73 klasy rozmiarów (odstęp 12,5 %) {#73-size-classes-12-5-spacing}
+### 73 klasy rozmiarów (4 podprzedziały na oktawę) {#73-size-classes-12-5-spacing}
 
 | Zakres            | Klasy | Odstęp |
 |-------------------|-------|--------|
 | 8 – 64 B          | 8     | dokładne przedziały co 8 bajtów |
-| 80 – 1 024 B      | 16    | logarytmiczny, 12,5 % |
-| 1 280 B – 64 KiB  | 32    | logarytmiczny |
-| 80 KiB – 4 MiB    | 16    | logarytmiczny |
-| > 5 MiB           | 1     | przedział `huge` — dedykowany segment |
+| 80 – 1 024 B      | 16    | logarytmiczny, 4 podprzedziały na oktawę |
+| 1 280 B – 64 KiB  | 24    | logarytmiczny, 4 podprzedziały na oktawę |
+| 80 KiB – 4 MiB    | 24    | logarytmiczny, 4 podprzedziały na oktawę |
+| 5 MiB             | 1     | najwyższy zwykły przedział (`5 242 880` B) |
+| > 5 MiB           | —     | przedział `huge` — dedykowany segment |
 
 Klasy alokacji:
 
@@ -392,8 +393,8 @@ Klasy alokacji:
 |--------|-----------|----------------|
 | small  | ≤ 8 KiB   | 64 KiB |
 | medium | ≤ 64 KiB  | 512 KiB |
-| large  | ≤ 16 MiB  | dedykowany |
-| huge   | > 16 MiB  | dedykowany segment |
+| large  | ≤ 5 MiB   | dedykowany |
+| huge   | > 5 MiB   | dedykowany segment |
 
 ### Szybka ścieżka (~7 instrukcji) {#fast-path-7-instructions}
 

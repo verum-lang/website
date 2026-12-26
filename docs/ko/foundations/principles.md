@@ -4,7 +4,7 @@ title: 엔지니어링 원칙
 description: "사용한 만큼만 비용 지불, 의미론적 정직성, 3축 폐쇄, 숨겨진 런타임 배제 등 마이크로컨트롤러 펌웨어부터 검증된 정리 코퍼스까지 단일 소스로 아우르게 하는 Verum의 모든 결정을 이끄는 엔지니어링 원칙을 설명합니다."
 locale: "ko"
 canonicalId: "foundations/principles"
-canonicalSha256: "926a5db62f70a94f"
+canonicalSha256: "450770dbc6c9bdd2"
 slug: "/ko/docs/foundations/principles"
 ---
 
@@ -174,7 +174,7 @@ Verum에는 별도의 검증 모드가 없습니다 — 검증은 호출 지점�
 적용), 연구용 정리 코퍼스(모듈 전체에 `@verify(proof)` 적용)를 *모두
 같은 프로젝트 안에서* 자연스럽게 구현할 수 있는 언어입니다. **[검증 → 점진적 검증](/ko/docs/verification/gradual-verification)을 참고하시기 바랍니다.**
 
-## 5. 숨겨진 상태 없음, 숨겨진 이펙트 없음 {#5-no-hidden-state-no-hidden-effects}
+## 5. 숨겨진 상태 없음, 숨겨진 의존성 없음 {#5-no-hidden-state-no-hidden-dependencies}
 
 모든 의존성은 **명시적**입니다. `Database`가 필요한 함수는 `using [Database]`를
 선언합니다. `Logger`가 필요한 함수는 `using [Logger]`를 선언합니다.
@@ -281,7 +281,7 @@ Verum은 이 모두를 거부합니다 — 신뢰 경계란 검토자가 감사�
 가시적으로 남는 중요한 엔지니어링 결정입니다. 인용된 공리를 제거하는
 것은 측정 가능한 신뢰 기반 축소입니다. IOU로 허용된 규칙을 프레임워크에
 의해 해결된 규칙으로 승격하는 것은 구체적이고 귀속 가능한 개선입니다.
-**[검증 → 신뢰 커널](/ko/docs/verification/trusted-kernel)을 참고하시기 바랍니다.**
+**[아키텍처 → 신뢰 커널](/ko/docs/architecture/trusted-kernel)을 참고하시기 바랍니다.**
 
 ## 8. 단일 소스, 방언 간 분기 없음 {#8-single-source-no-fork-between-dialects}
 
@@ -348,7 +348,7 @@ Verum은 다음을 허용합니다:
   동작하고, 검증 엔진은 사용 지점에서 술어를 해결하며, 런타임은 정제를
   전혀 보지 않습니다.
 - Σ, Π, 항등 타입, 큐비컬 경로를 갖춘 **의존 타입**. 길이가 타입 수준
-  정수인 길이 인덱스 배열 `[T; n]`(또는 `List<T, n>`)은 일반 제네릭
+  정수인 길이 인덱스 배열 `[T; n]`(또는 의존 쌍 `type SizedVec is n: Int, data: [Int; n];`)은 일반 제네릭
   호출 지점과 합성됩니다. 두 값 사이의 경로 `Path<A>(a, b)`는 둘의
   동등성에 대한 일급 증명입니다.
 - 정확히 한 번 또는 최대 한 번 사용되어야 하는 자원을 위한 **선형 및

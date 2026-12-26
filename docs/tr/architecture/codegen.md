@@ -4,7 +4,7 @@ title: "Kod Üretimi"
 description: "Verum belgeleri: Kod Üretimi."
 locale: "tr"
 canonicalId: "architecture/codegen"
-canonicalSha256: "17c6cfa27dc65590"
+canonicalSha256: "044698797fa78a9e"
 slug: "/tr/docs/architecture/codegen"
 ---
 
@@ -78,6 +78,7 @@ modülleri olarak bulunur ve doğrudan alçaltma modülüne bağlanır:
 | `static_initialization.ll` | Modül statikleri için tek seferlik başlatma koordinasyonu | `static_initialization.rs` |
 | `recording_guards.ll` | Otomatik türev (autodiff) gradyan kayıt koruyucuları | `recording_guards.rs` |
 | `dense_hessian.ll` | Yoğun Hessian otomatik türev yardımcıları | `dense_hessian.rs` |
+| `reverse_tape.ll` | Skaler ters-kip otomatik türev şerit kaydı ve VJP yeniden oynatması | `dense_hessian.rs` |
 
 Yerleşik dağıtım yetkisi, döndürülen referans taşıyıcı kuralları ve FFI
 bayt tamponu sözleşmelerinin tamamı için bkz.
@@ -191,10 +192,10 @@ döngülerden yeniden kurulmak yerine hedef yerleşikleri doğrudan
 ### Satır içi assembly {#inline-assembly}
 
 `asm.rs`, Verum'un `@asm(...)` ifadesini çekirdekler ve sürücüler için
-türlenmiş kısıt işlenenleri (`in("reg")`, `out("reg")`, `inout("reg")`,
-`sym`) ve seçeneklerle (`nostack`, `nomem`, `preserves_flags`,
-`noreturn`, `att_syntax`, `raw`) doğrudan LLVM satır içi assembly'sine
-alçaltır:
+türlenmiş kısıt işlenenleri (`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) ve seçeneklerle
+(`pure`, `volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`,
+`noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`) doğrudan LLVM
+satır içi assembly'sine alçaltır:
 
 ```verum
 let result: Int = unsafe {
@@ -260,8 +261,11 @@ kadar uzun süre canlı tutar.
 
 Tüm tensör işlemleri birincil `TensorExtended` (`0xFC`) işlem kodu
 üzerinden akar ve `crates/verum_vbc/src/instruction.rs` içinde
-tanımlanan ikinci baytlık bir `TensorSubOpcode` (veya
-`TensorExtSubOpcode` taşma alt işlem kodu) üzerine dağıtılır:
+tanımlanan ikinci baytlık bir `TensorSubOpcode` üzerine dağıtılır.
+`TensorExtSubOpcode` içindeki taşma işlemleri, uzunluk ön ekli bir
+zarf içinde ayrılmış kaçış baytı `TENSOR_EXT_ESCAPE_SUB_OP = 0xFF`
+kullanır (`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`,
+aşağıda `0xFC 0xFF <ext_sub_op>` işlem kodu ön ekiyle gösterilmiştir):
 
 | VBC alt işlem kodu (`TensorExtended`, `0xFC`) | Kodlama | `verum.tensor` / MLIR işlemi | Hedef alçaltma |
 |-----------------------------------------------|---------|------------------------------|----------------|
@@ -271,11 +275,11 @@ tanımlanan ikinci baytlık bir `TensorSubOpcode` (veya
 | `TensorSubOpcode::Einsum` | `0xFC 0xF7` | `linalg.generic` | hedefe özgü daraltma (contraction) |
 | `TensorSubOpcode::Softmax` | `0xFC 0xFD` | `scf.for` + `arith` | çevrimiçi softmax |
 | `TensorSubOpcode::LayerNorm` | `0xFC 0xFE` | özel | kaynaşık çekirdek |
-| `TensorSubOpcode::BatchNorm` | `0xFC 0xFF` | özel | kaynaşık çekirdek |
-| `TensorExtSubOpcode::RmsNorm` | `0xFC 0x00` | özel | kaynaşık çekirdek |
-| `TensorExtSubOpcode::FlashAttention` | `0xFC 0x01` | `verum.tensor.flash_attention` | üretici yerleşiği |
+| `TensorSubOpcode::BatchNorm` | `0xFC 0xB9` | özel | kaynaşık çekirdek |
+| `TensorExtSubOpcode::RmsNorm` | `0xFC 0xFF 0x00` | özel | kaynaşık çekirdek |
+| `TensorExtSubOpcode::FlashAttention` | `0xFC 0xFF 0x01` | `verum.tensor.flash_attention` | üretici yerleşiği |
 
-Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0x01`),
+Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`),
 hedefe kadar tek bir `verum.tensor.flash_attention` işlemi olarak kalır
 — alçaltma, örüntüyü `linalg` üzerinden yeniden kurmak yerine doğrudan
 üretici yerleşiklerini üretir.

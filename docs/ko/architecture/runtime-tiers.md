@@ -4,7 +4,7 @@ title: "런타임 티어와 프로파일"
 description: "실행 모드(인터프리터 vs AOT), CBGR(권한 기반 세대 참조) 안전성 티어, 그리고 표준 라이브러리를 구성하는 여섯 가지 런타임 프로파일 — 각 축에서 구현된 항목을 함께 표시합니다."
 locale: "ko"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "05f27f8680f1f112"
+canonicalSha256: "3a6db56e33902c4a"
 slug: "/ko/docs/architecture/runtime-tiers"
 ---
 
@@ -136,8 +136,8 @@ flowchart TD
     VBC[["VBC 바이트코드"]]
     CPU["CPU 경로<br/>VBC → LLVM IR → 네이티브 x86_64 / aarch64"]
     GPU["GPU 경로<br/>VBC → MLIR (verum.tensor → linalg → gpu → …)<br/>→ PTX / HSACO / SPIR-V / Metal"]
-    CPUIMPL[/"pipeline.rs::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
-    GPUIMPL[/"pipeline.rs::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>트리거:</b> @device(GPU) 또는 텐서 연산 임계값"/]
+    CPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
+    GPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>트리거:</b> @device(GPU) 또는 텐서 연산 임계값"/]
 
     VBC --> CPU --> CPUIMPL
     VBC --> GPU --> GPUIMPL

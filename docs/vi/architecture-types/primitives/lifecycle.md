@@ -5,7 +5,7 @@ description: "Cách Verum mã hóa độ trưởng thành của mọi tạo tác
 slug: "/vi/docs/architecture-types/primitives/lifecycle"
 locale: "vi"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "2662ccca7e4bbf1b"
+canonicalSha256: "366f970ee2fd999e"
 ---
 
 # Lifecycle — hệ phân loại 7 ký hiệu CVE {#lifecycle-cve-7-symbol-taxonomy}
@@ -169,7 +169,7 @@ ba CVE khép kín hoàn toàn sẽ kích hoạt
 nghiêm trọng `Error` trong `verum_kernel::arch_anti_pattern` **bất kể cờ
 `strict`** (bao đóng AT-2 `check_theorem_cve_required_v`). Vì
 `CveIncomplete` được phân loại là một nghĩa vụ chưa được đáp ứng
-(`AntiPatternCode::is_unmet_obligation()`), quá trình biên dịch thông
+(`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`), quá trình biên dịch thông
 thường hiển thị nó dưới dạng cảnh báo mang mã `ATS-V-AP-010` để nợ
 chứng minh không lan truyền dây chuyền sang các thành phần phụ thuộc,
 trong khi `verum arch check --strict` và `verum audit` coi nó là lỗi gây
@@ -408,7 +408,7 @@ Lifecycle sau đây trong `verum_kernel::arch_anti_pattern` và
 |----------|----------|-------------------|
 | Cog trích dẫn có thứ hạng cao hơn hẳn cog được trích dẫn | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) (`ATS-V-AP-009`) | trích dẫn trực tiếp |
 | Chuỗi bắc cầu (`depth ≥ 2`) chạm tới một cog có thứ hạng thấp hơn | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | duyệt ngang bắc cầu |
-| `Lifecycle.Theorem(...)` thiếu bao đóng CVE đầy đủ (hoặc `strict: true` thiếu các trục CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError::MissingRequired` | khai báo / kiểm tra kiến trúc |
+| `Lifecycle.Theorem(...)` thiếu bao đóng CVE đầy đủ (hoặc `strict: true` thiếu các trục CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | khai báo / kiểm tra kiến trúc |
 | Cog đang hoạt động trích dẫn một cog `[✗]` `Retracted` | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | trích dẫn trực tiếp |
 | `[H]` `Hypothesis` không có `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | vị trí khai báo |
 | `[I]` `Interpretation` trong `strict: true` hoặc kho trưởng thành | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | vị trí khai báo |

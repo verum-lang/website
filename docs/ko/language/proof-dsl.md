@@ -4,7 +4,7 @@ title: 증명 DSL
 description: Verum에서의 정리, 보조정리, 전술(tactic), 계산적 증명.
 locale: "ko"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9a6fe738ec2768d2"
+canonicalSha256: "9622a75fcf4a809a"
 slug: "/ko/docs/language/proof-dsl"
 ---
 
@@ -199,15 +199,21 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle`은 컴파일러가 인식하는 메타 함수가 아닙니다"}
+:::warning{title="`@llm_oracle`은 등록된 컴파일러 메타 함수가 아닙니다"}
 
-이 이름은 컴파일러 어디에도 선언되어 있지 않으므로, 위 호출은 다음 경고를 발생시킵니다.
+표현식 위치의 모든 `@name(...)`은 타입 추론 전에 단일
+`verum_ast::meta_fn::REGISTRY` 권한을 기준으로 검사됩니다. `@llm_oracle`은
+등록된 컴파일러 메타 함수도 아니고 스코프 내의 `meta` 선언도 아니므로,
+검사되는 코드에서 이를 호출하면 `Unit`으로 타입이 지정되거나 `nil`로 로어링되는 대신
 
-    warning<E0410>: unknown meta-function `@llm_oracle`
+    error<E0410>: unknown meta-function `@llm_oracle`
 
-그리고 이 표현식의 타입은 `Unit`이 되며, `Giry<Prop>`와 단일화(unify)되지 않으므로 예시는 타입 검사에서 중단됩니다.
-표준 라이브러리 역시 `core/math/tactics.vr`에서 이를 호출하지만, 기본값이 꺼져 있는 `@cfg(feature = "llm_oracle")` 게이트 뒤에 숨겨져 있습니다.
-이 블록은 실제로 실행되는 코드가 아니라 오라클 전술의 의도된 형태를 보여 주는 예시로 읽으십시오.
+오류로 즉시 거부됩니다(확장되지 않은 지역 `meta` 선언에 대한 호출도 마찬가지로
+`error<E0441>`로 거부됩니다). `tactic` 본문 내부에서는 위에서 설명했듯이 타입 검사가
+본문으로 진입하지 않으므로 거기서는 파서의 `E0410` 경고만 적용됩니다. 표준 라이브러리는
+`core/math/tactics.vr`에서 기본값이 꺼져 있는 `@cfg(feature = "llm_oracle")` 게이트
+뒤에 `@llm_oracle`을 참조하고 있습니다. 위 블록은 실행 가능한 코드가 아니라 오라클
+전술의 의도된 형태를 보여 주는 예시로 읽으십시오.
 :::
 
 전체 문법, 매개변수 종류 표, 콤비네이터 레퍼런스는
@@ -255,9 +261,11 @@ theorem distributivity(a: Int, b: Int, c: Int)
 증명 항(proof term)은 명제 타입을 갖는 명시적 표현식입니다. 이미 구성적 증인(constructive witness)을 가지고 있을 때 사용합니다.
 
 ```verum
-theorem refl<T>(x: T) -> Path<T>(x, x)
+mount core.math.hott.{HottPath, refl};
+
+theorem eq_refl<T>(x: T) -> HottPath<T>(x, x)
 {
-    proof = path_refl(x)
+    proof = refl(x)
 }
 ```
 

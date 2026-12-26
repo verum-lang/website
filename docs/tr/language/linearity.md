@@ -4,7 +4,7 @@ title: Doğrusal ve Afin Türler
 description: "Çalışma zamanı maliyeti olmadan derleme zamanında uygulanan, tür düzeyinde tam bir kez ve en fazla bir kez kaynak kullanımı."
 locale: "tr"
 canonicalId: "language/linearity"
-canonicalSha256: "822315a04c2d99d1"
+canonicalSha256: "e9465ba4cb3c9217"
 slug: "/tr/docs/language/linearity"
 ---
 
@@ -87,7 +87,10 @@ type_def        = visibility , 'type' , [ linearity_qualifier ] , identifier , [
                 , 'is' , type_definition_body ;
 ```
 
-Hem `linear` hem de `affine` **bağlamsal** anahtar sözcüklerdir — Verum'un üç ayrılmış sözcüğü `let`, `fn`, `is` olarak kalır. Gerçekten isterseniz bir değişkene yine de `linear` adını verebilirsiniz.
+Verum yalnızca `let`, `fn` ve `is` sözcüklerini çekirdek sözcük dağarcığı
+anahtar sözcükleri olarak belirlese de, hem `linear` hem de `affine`
+sözcükçözümleyicide ayrılmış belirteçlerdir ve değişken bağlama
+konumunda reddedilir (`E071`).
 
 ### İşlenmiş sözdizimi {#worked-syntax}
 
@@ -250,7 +253,9 @@ Bunu nadiren açıkça düşünmeniz gerekir; kapanış yakalama kuralları doğ
 
 ## Doğrusallık ve async {#linearity-and-async}
 
-Doğrusal bir parametre alan `async fn` sorunsuzdur — parametre `Future` başına en fazla bir kez tüketilir. Ancak **doğrusal bir future'ı birden fazla kez `await` etmek** bir tür hatasıdır:
+Doğrusal bir parametre alan bir `async fn`, çağrıldığında onu bir kez
+tüketir. Doğrusal veri yakalayan bir görev başlatmak (spawning), birden
+fazla kez `await` edilemeyen veya çoğaltılamayan bir görev tutamacı üretir:
 
 ```verum
 type linear AuthToken is { bytes: List<Byte> };
@@ -259,14 +264,15 @@ async fn fetch(tok: AuthToken) -> Response using [Net] {
     http_get_with(tok).await
 }
 
-fn bad(t: AuthToken) {
-    let fut = fetch(t);
-    let r1 = fut.await;
-    // let r2 = fut.await; // HATA: fut doğrusal, zaten await edildi
+async fn bad(t: AuthToken) using [Net] {
+    let task = spawn fetch(t);
+    let r1 = task.await;
+    // let r2 = task.await; // HATA: task doğrusal veri yakalar ve zaten await edildi
 }
 ```
 
-Görevi doğrusal veri yakaladığında `Future<T>` değerinin kendisi de doğrusaldır.
+Doğrusal veri yakalayan bir görev veya `Future<T>` doğrusallığı
+devralır ve bir kez tüketilmelidir.
 
 ## Örüntüler: kurallı doğrusal API'ler {#patterns-canonical-linear-apis}
 
@@ -298,10 +304,11 @@ Her geçiş eski durumu **tüketir** ve yenisini **üretir**. Derleyici kapalı 
 ### Derleme zamanı tamlığına sahip oluşturucu (builder) {#builder-with-compile-time-completeness}
 
 ```verum
-type linear BuilderWithHost<S>    is { url: Text, host: Text };
-type linear BuilderWithAuth<S>    is { url: Text, host: Text, auth: Auth };
+type linear BuilderEmpty    is { url: Text };
+type linear BuilderWithHost is { url: Text, host: Text };
+type linear BuilderWithAuth is { url: Text, host: Text, auth: Auth };
 
-fn start() -> BuilderEmpty { ... }
+fn start(url: Text) -> BuilderEmpty { BuilderEmpty { url } }
 
 implement BuilderEmpty {
     fn host(self, h: Text) -> BuilderWithHost { ... }
@@ -324,10 +331,10 @@ type linear Receiver<T> is { ... };
 
 fn oneshot<T>() -> (Sender<T>, Receiver<T>) { ... }
 
-implement Sender<T> {
+implement<T> Sender<T> {
     fn send(self, value: T) { ... }  // Sender'ı tüketir, iki kez gönderilemez
 }
-implement Receiver<T> {
+implement<T> Receiver<T> {
     async fn recv(self) -> T { ... }
 }
 ```
@@ -337,7 +344,7 @@ implement Receiver<T> {
 ```verum
 type linear Nonce is { bytes: [Byte; 12] };
 
-fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> [Byte] {
+fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> List<Byte> {
     // n tüketildi; yeniden kullanmak imkansız
     ...
 }
@@ -363,8 +370,8 @@ type linear Buffer is { data: Heap<[Byte]>, len: Int }
 Bir bağlam sınırından geçen doğrusal bir değer hâlâ doğrusaldır:
 
 ```verum
-fn run<C>(action: fn(Tx) -> Result using C) -> Result
-    using [Database]
+fn run<T, E, using C>(action: fn(Tx) -> Result<T, E> using C) -> Result<T, E>
+    using [Database, C]
 {
     let tx = db_begin();
     action(tx)  // tx action tarafından tüketilir veya action hata verir

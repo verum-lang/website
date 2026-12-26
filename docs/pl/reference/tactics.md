@@ -4,7 +4,7 @@ title: "Katalog taktyk"
 description: "Wszystkie wbudowane taktyki — sygnatury, semantyka oraz kiedy sięgać po którą z nich."
 locale: "pl"
 canonicalId: "reference/tactics"
-canonicalSha256: "b5b69a0a81abae35"
+canonicalSha256: "5fca2f0e95bb888b"
 slug: "/pl/docs/reference/tactics"
 ---
 
@@ -69,8 +69,7 @@ Zamyka dowolny cel, jeśli hipotezy zawierają logiczną sprzeczność
 
 ```verum
 theorem ex_falso(p: Bool)
-    given h: p
-    given nh: !p
+    requires p, !p
     ensures forall x: Int. x == x
 {
     proof by contradiction
@@ -105,9 +104,9 @@ implikacją. Częsty ruch otwierający.
 Dostarcza dokładny term dowodowy — używane, gdy wywołujący ma już świadka.
 
 ```verum
-theorem refl<T>(x: T): Path<T>(x, x)
+theorem refl_eq<T>(x: T): HottPath<T>(x, x)
 {
-    proof by exact(path_refl(x))
+    proof by exact(refl(x))
 }
 ```
 
@@ -133,9 +132,8 @@ proof {
 
 ### `simp` {#simp}
 
-Upraszczacz oparty na przepisywaniu. Stosuje wyselekcjonowany zestaw lematów —
-*lematy simp* — wraz z regułami przepisywania oznaczonymi przez użytkownika
-(`@simp`) aż do osiągnięcia punktu stałego.
+Upraszczacz oparty na przepisywaniu. Stosuje wbudowany zestaw lematów
+upraszczających oraz równości będące w zasięgu aż do osiągnięcia punktu stałego.
 
 ```text
 proof by simp
@@ -144,11 +142,11 @@ proof by simp
 `simp` jest pierwszą taktyką, po którą warto sięgnąć w przypadku tożsamości
 algebraicznych, trywialnych kontenerów i lematów biblioteki standardowej.
 
-Forma sparametryzowana: `simp(on = [lemma1, lemma2])` ogranicza działanie do
-podanego zestawu lematów; `simp(off = [lemma3])` wyklucza określone lematy z
-domyślnego zestawu. Backend taktyk odrzuca `simp at hypothesis`, dopóki nie
-potrafi sprawdzić przekształcenia tej konkretnej hipotezy; nie zastępuje
-żądanej operacji rozwijaniem definicji ani upraszczaniem celu.
+Verum nie posiada składni wywołań z argumentami nazwanymi; aby przekazać do
+upraszczania dodatkowe lematy, użyj `simp_with([lemma1, lemma2])`. Backend
+taktyk odrzuca `simp at hypothesis`, dopóki nie potrafi sprawdzić
+przekształcenia tej konkretnej hipotezy; nie zastępuje żądanej operacji
+rozwijaniem definicji ani upraszczaniem celu.
 
 ### `unfold(name)` {#unfold-name}
 
@@ -165,12 +163,16 @@ proof {
 
 ### `rewrite(eq)` {#rewrite-eq}
 
-Przepisuje cel od strony lewej do prawej przy użyciu podanej równości. Kierunek
-od prawej do lewej to `rewrite(eq, ltr = false)`.
+Przepisuje cel od strony lewej do prawej przy użyciu podanej równości
+(`rewrite` lub jego krótki alias `rw`). Aby przepisać od strony prawej do lewej
+(w kierunku odwrotnym), umieść `<` przed termem równości (`rewrite < eq`).
+Opcjonalna klauzula `at hyp` wskazuje hipotezę tam, gdzie jest to obsługiwane
+przez backend dowodowy:
 
 ```text
 proof {
     rewrite add_comm(a, b);    // zastępuje `a + b` przez `b + a`
+    rewrite < add_zero(a);     // kierunek odwrotny
     simp
 }
 ```
@@ -187,7 +189,7 @@ Rozwiązuje:
 
 ```text
 ensures 2 * (a + b) == 2 * a + 2 * b
-ensures forall i in 0..n. 0 <= i < n
+ensures forall i in 0..n. 0 <= i && i < n
 ```
 
 **Nie** rozwiązuje celów nieliniowych (`a * b == b * a` może się nie powieść,
@@ -209,8 +211,8 @@ niezerowe. Wymaga hipotez potwierdzających, że mianowniki są niezerowe.
 
 ```verum
 theorem div_dist(a: Float, b: Float, c: Float)
-    given h: c != 0.0
-    ensures (a + b) / c == a/c + b/c
+    requires c != 0.0
+    ensures (a + b) / c == a / c + b / c
 {
     proof by field
 }
@@ -311,13 +313,13 @@ poznać czynniki sterujące wyborem.
 
 Rozwiązuje równości za pomocą wnioskowania kubicznego: `transport`, `hcomp`
 oraz praw koherencji w kubicznej teorii typów. Wymagana w dowodach
-obejmujących ścieżki `Path<T>(a, b)`.
+obejmujących ścieżki `HottPath<T>(a, b)`.
 
 Zobacz [verification/cubical-hott](/pl/docs/verification/cubical-hott).
 
 ```verum
-theorem loop_equiv<T>(p: Path<T>(a, b))
-    ensures transport(p, transport(p.inv(), x)) == x
+theorem transport_roundtrip<A, B>(p: HottPath<Type>(A, B), x: A)
+    ensures transport(sym_type(p), transport(p, x)) == x
 {
     proof by cubical
 }
@@ -332,7 +334,7 @@ Upraszcza diagramy przemienne i tożsamości kategoryjne. Zna prawa
 prawa sprzężeń.
 
 ```verum
-theorem unit_law<F: Monad>(m: F<T>)
+theorem unit_law<F<_>: Monad, T>(m: F<T>)
     ensures m.bind(F.pure) == m
 {
     proof by category_simp
@@ -516,19 +518,14 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` nie jest funkcją meta znaną kompilatorowi"}
+:::warning{title="`@llm_oracle` nie jest zarejestrowaną funkcją meta"}
 
-Ta nazwa nie jest zadeklarowana nigdzie w kompilatorze, więc wywołanie w
-powyższym bloku powoduje ostrzeżenie
-
-    warning<E0410>: unknown meta-function `@llm_oracle`
-
-a wyrażenie otrzymuje typ `Unit`, który nie zunifikuje się z `Giry<Prop>` —
-zatem przykład zatrzymuje się na etapie sprawdzania typów. Biblioteka
-standardowa również je wywołuje w `core/math/tactics.vr`, za bramką
-`@cfg(feature = "llm_oracle")`, która jest domyślnie wyłączona. Traktuj ten
-blok jako zamierzony kształt taktyki wyroczni; poniższa tabela rodzajów
-parametrów pozostaje bez zmian.
+`@llm_oracle` nie jest zarejestrowane w `verum_ast::meta_fn::REGISTRY`.
+W zwykłej pozycji wyrażenia wywołanie nieznanego `@name(...)` jest odrzucane
+błędem `error<E0410>: unknown meta-function`. Wewnątrz ciała `tactic`
+(takiego jak `core/math/tactics.vr`, które używa `TacticProp`) ciało jest
+parsowane bez sprawdzania typów. Traktuj powyższy blok jako zamierzony kształt
+taktyki wyroczni; poniższa tabela rodzajów parametrów pozostaje bez zmian.
 :::
 
 | Rodzaj parametru | Znaczenie                                                               |
@@ -593,9 +590,9 @@ tactic_stmt =
 | Tożsamość wielomianowa                      | `ring`           | `field`, `smt`                       |
 | Indukcja po liczbach całkowitych ze znakiem | `induction`      | `auto` na każdym wygenerowanym zobowiązaniu |
 | Jednorazowe rozbicie na przypadki           | `cases`          | `blast`                              |
-| Przepisanie przez znany lemat               | `rewrite`        | `simp(on = [...])`                   |
-| Rozwinięcie nazwanej definicji              | `unfold`         | `simp`                               |
-| Nieznany — ogólna teoria SMT                | `smt`            | `auto(depth = 12)`                   |
+| Przepisanie przez znany lemat               | `rewrite`       | `simp_with([...])`                   |
+| Rozwinięcie nazwanej definicji              | `unfold`        | `simp`                               |
+| Nieznany — ogólna teoria SMT                | `smt`           | `auto`                               |
 | Ścieżka kubiczna / HoTT                     | `cubical`        | —                                    |
 | Prawo kategorii / funktora / monady         | `category_simp`  | `category_law`                       |
 | „Mam świadka”                               | `exact`          | `apply`                              |

@@ -1,10 +1,10 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: "Tour pela Linguagem"
 description: "Um tour de dez minutos por Verum — tipos, protocolos, refinamentos, referências, contextos, concorrência, verificação e metaprogramação."
 locale: "pt-br"
 canonicalId: "getting-started/tour"
-canonicalSha256: "727f1ccede4af4bc"
+canonicalSha256: "7f8e5bc9dda4ef84"
 slug: "/pt-br/docs/getting-started/tour"
 ---
 
@@ -85,7 +85,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 Predicados de refinamento fazem parte do tipo. Eles são verificados nas
 fronteiras onde valores fluem de não restringidos para refinados, e apagados
 em tempo de execução quando a prova tem sucesso. O roteador de capacidades SMT
-(`verum_smt.BackendSwitcher`) escolhe o backend — um único adaptador ou um
+(`verum_smt::SmtBackendSwitcher`) escolhe o backend — um único adaptador ou um
 portfólio — com base na combinação de teorias do predicado.
 
 ## 5. Referências em três níveis {#5-three-tier-references}
@@ -182,7 +182,9 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
   `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
   `reliable`, `certified`, `coherent_static`, `coherent_runtime`,
   `coherent` e `synthesize` — além da válvula de escape `assume` rastreada
-  por auditoria (`verum audit --assumptions`). Consulte
+  por auditoria (inspecione inventários de provas e axiomas com
+  `verum audit --proof-honesty` e postulados externos com
+  `verum audit --framework-axioms`). Consulte
   [Verificação gradual](/pt-br/docs/verification/gradual-verification).
 
 ## 9. Tipos dependentes e teoremas {#9-dependent-types-and-theorems}

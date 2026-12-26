@@ -5,7 +5,7 @@ description: "Verum 應用於每一項命題的通用正確性框架：涵蓋型
 slug: "/zh-tw/docs/architecture-types/cve"
 locale: "zh-tw"
 canonicalId: "architecture-types/cve/overview"
-canonicalSha256: "17b08082fb368598"
+canonicalSha256: "f0e7b5a4d877ad8f"
 ---
 
 # CVE — 可構造／可驗證／可執行 {#cve-constructive-verifiable-executable}
@@ -197,7 +197,7 @@ CVE 稽核的涵蓋範圍內——這是一條明確的適用邊界，即 [CVE �
 | **`TraditionTransmitting`** | 產物的認同存於跨世代的再生產之中。 | CVE 捕捉傳承譜系中可表述的不變量。 |
 
 Verum 端的 `CognitiveSubstrate`
-列舉（`core/architecture/types.vr::CognitiveSubstrate`）公開了全部四種基底。在嚴格模式的
+列舉（`core.architecture.types.CognitiveSubstrate`）公開了全部四種基底。在嚴格模式的
 `[T]` cog 中，若省略明確的基底宣告，將會觸發 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)：這在操作上無異於提出空洞的普適性宣稱。
 
 #### CVE 區與非 CVE 區 {#cve-zone}
@@ -267,7 +267,7 @@ CHL 是代表性典範，**並非**唯一有效的錨定。CVE
 適用於兩種機制：**方法論 CVE**（在領域尚未完成形式錨定之前）與**已錨定形式 CVE**（完成之後）。若在非
 CHL 基礎（`CustomFoundation`）下的 `[T]`
 定理 cog 未宣告
-`FormalAnchoring`（`core/architecture/types.vr::FormalAnchoring`），將觸發
+`FormalAnchoring`（`core.architecture.types.FormalAnchoring`），將觸發
 [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)（在嚴格模式下為
 `Error`，否則為 `Warning`；述詞
 `check_anchoring_overextension` 位於

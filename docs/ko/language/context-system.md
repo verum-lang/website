@@ -4,7 +4,7 @@ title: 컨텍스트 시스템
 description: "Verum 문서: 컨텍스트 시스템."
 locale: "ko"
 canonicalId: "language/context-system"
-canonicalSha256: "68a7821bd4325b8f"
+canonicalSha256: "c5aa409ab416952c"
 slug: "/ko/docs/language/context-system"
 ---
 
@@ -242,12 +242,12 @@ fn maybe_log(msg: &Text)
            Metrics if cfg.metrics_enabled]
 {
     Logger.info(msg);
-    if cfg.analytics_enabled { Analytics.track(msg); }
-    if cfg.metrics_enabled   { Metrics.increment("msgs"); }
+    @cfg(feature = "analytics_enabled") { Analytics.track(msg); }
+    @cfg(feature = "metrics_enabled")   { Metrics.increment("msgs"); }
 }
 ```
 
-`cfg.flag`는 `Verum.toml`의 features에서 가져오는 컴파일 타임 불리언입니다. `--features analytics`로 컴파일하면 조건부 기능이 활성화되며, 해당 피처가 없으면 컨텍스트는 요구되지도 않고 코드로 방출되지도 않습니다.
+`using [...]` 내부에서 `cfg.<flag>`는 `Verum.toml`의 `[features]`가 지원하는 컴파일 타임 조건이며, 함수 본문 내부에서는 `@cfg(feature = "...")`를 사용합니다([어트리뷰트 → 조건부 컴파일](/ko/docs/language/attributes#conditional-compilation-cfg) 참조). `--features analytics_enabled`로 컴파일하면 조건부 기능이 활성화되며, 해당 피처가 없으면 컨텍스트는 요구되지도 않고 코드로 방출되지도 않습니다.
 
 조건은 다음 중 하나일 수도 있습니다.
 
@@ -397,7 +397,7 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 전형적인 최상위 진입점은 모든 컨텍스트를 한 번에 계층화합니다. 아래 코드는 독립 실행형 프로그램이 아니라 구조적 스케치입니다. `ConsoleLogger`, `PrometheusMetrics`, `HttpServer`, `Request`/`Response`, `ok_response`는 애플리케이션이 제공하는 요소이며, `core`는 `PgConfig`, `PgAdapter`, `LogLevel`, 그리고 (`core.database.sqlite.native.l0_vfs.clock.system_clock()`를 통한) `SystemClock`을 제공합니다.
 
 ```verum
-fn main() {
+async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
             Clock    = SystemClock.new(),
@@ -407,15 +407,16 @@ fn main() {
         let mut server = HttpServer.bind(&":8080").await?;
         server.serve(|req| handle(req)).await?;
     }
+    Result.Ok(())
 }
 
-async fn handle(req: Request) -> Response
+async fn handle(req: Request) -> Result<Response, AppError>
     using [Database, Logger, Clock, Metrics]
 {
     let now = Clock.now();
     Logger.info(&f"req {req.path} at {now}");
     Metrics.increment("requests.total");
-    ok_response(&Database.find_user(req.auth)?)
+    Result.Ok(ok_response(&Database.find_user(req.auth)?))
 }
 ```
 
@@ -445,7 +446,7 @@ async fn test_handler() {
             Clock    = FakeClock.at(epoch()),
             Metrics  = NullMetrics.new() {
         let req = Request.get("/users/42");
-        let resp = handle(req).await;
+        let resp = handle(req).await.unwrap();
         assert_eq(resp.status.code(), 200);
     }
 }
@@ -462,7 +463,7 @@ type NullMetrics is {};
 ```
 :::
 
-모킹 프레임워크도, DI 컨테이너도 필요 없습니다. 컨텍스트는 그저 타입이고 `provide`는 그저 대입이며, 나머지는 컴파일러가 처리합니다.
+모킹 프레임워크도, DI 컨테이너도 필요 없습니다. 컨텍스트는 선언된 기능(capability) 인터페이스(일반 값 타입이 아님)이며, `provide`는 어휘적 스코프에 구체적인 구현을 바인딩하고, 나머지는 컴파일러가 검증합니다.
 
 전체 빌드는 [HTTP 서비스 튜토리얼](/ko/docs/tutorials/http-service)에서 확인할 수 있습니다.
 

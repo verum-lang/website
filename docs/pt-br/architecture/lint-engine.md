@@ -4,7 +4,7 @@ title: Motor de lint
 description: "Como o verum lint combina um motor de varredura textual tolerante a erros de análise sintática e um motor de passagens sobre a AST do verum_fast_parser com regras personalizadas declarativas e cache por resumo criptográfico de arquivo."
 locale: "pt-br"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "a18279a2a3e2b747"
+canonicalSha256: "21d6871e8d56f0dd"
 slug: "/pt-br/docs/architecture/lint-engine"
 ---
 
@@ -211,28 +211,20 @@ para os diretórios separados de cache de compilação e verificação.
 
 ## Contrato de desempenho {#performance-contract}
 
-O linter possui três modelos de custo distintos, cada um fixado por testes para que
-uma regressão futura quebre a CI em vez de passar despercebida na revisão:
+O linter foi projetado em torno de orçamentos de latência previsíveis tanto
+para execuções interativas em um único arquivo quanto para varreduras
+paralelas de repositórios:
 
-| Cenário | Meta | Onde é verificado |
-|----------|--------|---------------------|
-| Um arquivo de ~1 KLOC, todas as regras ativadas | < 5 ms | benchmark criterion `lint_single_file` |
-| Varredura a frio de 100 arquivos, 8 threads | < 500 ms | benchmark criterion `lint_repo_parallel` + teste de integração limita o tempo de relógio em 2 s |
-| Varredura com cache aquecido de 100 arquivos, 8 threads | < 50 ms | benchmark criterion `lint_cache_hit` + teste de integração limita o tempo de relógio em 1 s |
-| Executor paralelo vs. sequencial em 200 arquivos | dentro de ±50 % | `lint_perf_contract::parallel_speedup_is_at_least_1_5x` (piso de regressão catastrófica) |
+| Cenário | Meta | Perfil de custo |
+|---------|------|-----------------|
+| Arquivo único (~1.000 linhas, todas as regras ativadas) | `< 5 ms` | Leitura única do código-fonte, uma passagem pelas linhas e um percurso compartilhado da AST entre todas as passagens registradas |
+| Varredura a frio de repositório com 100 arquivos (8 threads) | `< 500 ms` | Trabalho por arquivo distribuído entre threads trabalhadoras sem estado mutável de AST compartilhado |
+| Varredura com cache aquecido de repositório com 100 arquivos (8 threads) | `< 50 ms` | Servida a partir de `target/lint-cache/` após verificações de digest de configuração e código-fonte |
+| Escalonamento paralelo multiarquivo (200 arquivos) | aceleração `>= 1.5x` sobre execução sequencial | Escalonamento linear com a contagem de arquivos, protegendo contra varreduras quadráticas acidentais |
 
-Execute os benchmarks com:
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-Os testes de integração executam como parte de `cargo test -p verum_cli` e
-têm limites de tempo de relógio deliberadamente ~3× maiores que as metas do criterion para
-não falharem de forma intermitente em executores lentos, enquanto ainda capturam o caso em
-que alguém reintroduz comportamento $O(n^2)$.
+A CI testa continuamente a regressão desses orçamentos em cargas de trabalho
+de arquivo único e multiarquivo para que regressões `O(n²)` acidentais
+falhem antes do lançamento.
 
 ## Veja também {#see-also}
 

@@ -4,7 +4,7 @@ title: CLI Komutları
 description: "Verum dokümantasyonu: CLI Komutları."
 locale: "tr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "bc888653b0e625ab"
+canonicalSha256: "220aa63b27801ba4"
 slug: "/tr/docs/reference/cli-commands"
 ---
 
@@ -17,11 +17,25 @@ Eksiksiz `verum` komut referansı. Kullanım odaklı bir genel bakış için bkz
 
 ### `verum new <name>` {#verum-new}
 
-Yeni bir proje oluşturur.
+Yeni bir Verum projesi oluşturur.
 
-### `verum init [path]` {#verum-init-path}
+Bayraklar:
+- `-p, --profile <application|systems|research>` — kullanılabilir özellikleri denetleyen dil profili.
+- `-t, --template <binary|library|web-api|cli-app>` — oluşturulacak proje şablonu (varsayılan `binary`).
+- `--lib` — bir kütüphane projesi oluşturur (`--template library` kısaltması).
+- `--vcs <git|none>` — başlatılacak sürüm denetim sistemi (varsayılan `git`).
+- `--path <DIR>` — projeyi `./<name>` yerine özel bir dizinde oluşturur.
 
-Mevcut bir dizini ilklendirir.
+### `verum init --profile <PROFILE>` {#verum-init-profile}
+
+Geçerli dizinde bir Verum projesini ilklendirir.
+
+Bayraklar:
+- `-p, --profile <application|systems|research>` (zorunlu) — kullanılabilir özellikleri denetleyen dil profili.
+- `-t, --template <binary|library|web-api|cli-app>` — oluşturulacak proje şablonu (varsayılan `binary`).
+- `--lib` — bir kütüphane projesi oluşturur (`--template library` kısaltması).
+- `--force` — mevcut bir `verum.toml` dosyasının üzerine yazar.
+- `--name <NAME>` — proje adını geçersiz kılar (varsayılan: geçerli dizin adı).
 
 ### `verum deps add <name>` {#verum-deps-add}
 
@@ -208,12 +222,13 @@ Bayraklar (mevcut `--fix` / `--deny-warnings` bayraklarını genişletir):
 - `--deny-warnings` — her uyarı bir hataya dönüşür (CI kapısı).
 - `--profile <NAME>` — `[lint.profiles.<NAME>]` profilini uygular. `VERUM_LINT_PROFILE` ortam değişkeniyle de seçilebilir.
 - `--explain <RULE>` — kuralın dokümantasyonunu, ihlal örneklerini ve önerilen düzeltmeyi yazdırır.
+- `--open` — kuralın çevrimiçi dokümantasyon sayfasını sistem tarayıcısında açar (`--explain <RULE>` gerektirir).
+- `--inspect` — kaydedilmiş çalışma alanı kaynaklarını inceler ve gözden geçirilmiş düzenlemelerle revizyona bağlı bir JSON raporu yayar (standart lint bayraklarıyla karşılıklı dışlayıcıdır).
 - `--list-rules` — bilinen her kuralı + kategorisini ve varsayılan önem düzeyini listeler.
 - `--validate-config` — yalnızca yapılandırma yükleyicisinin doğrulayıcısını çalıştırır; 0 / sıfır dışı çıkış kodu verir. Pre-commit kancalarında kullanın.
 - `--since <GIT_REF>` — yalnızca belirtilen ref'ten (`HEAD~1`, `origin/main`, `abc123`, …) bu yana değişen dosyaları denetler.
 - `--severity <LEVEL>` — bu düzeyde veya daha yüksek düzeydekileri bildirir (`error | warn | info | hint`).
-- `--format <FMT>` — `pretty` (varsayılan) | `json` | `sarif` | `github-actions` | `tap`.
-- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — tek kural geçersiz kılma (reddet / uyar / izin ver / yasakla). Derleme zamanı bayraklarıyla aynı kural.
+- `--format <FMT>` — `pretty` (varsayılan) | `human` | `json` | `sarif` | `github-actions` (`gha`) | `tap`.
 - `--watch` — dosya değişikliklerinde yeniden denetler. İlk tarama çalışır, ardından izleyici dosya sistemi olaylarını debouncing ile gruplar (300 ms) ve hattı yeniden çalıştırır. Başlık satırları (`Watching for changes`, `change detected`) stderr'e gider.
 - `--watch-clear` — `--watch` gibidir, ancak her yeniden çalıştırmadan önce ekranı temizler (ANSI `2J` + imleci başa alma).
 - `--threads <N>` — dosya başına aşama için rayon iş parçacığı sayısı. `0` = sıralı (hata ayıklama yardımcısı). Varsayılanı mantıksal CPU sayısıdır.
@@ -223,8 +238,10 @@ Bayraklar (mevcut `--fix` / `--deny-warnings` bayraklarını genişletir):
 - `--write-baseline` — mevcut çalıştırmanın sorun kümesinin anlık görüntüsünü `.verum/lint-baseline.json` (veya `--baseline` ile geçilen yol) dosyasına yazar ve sorun sayısından bağımsız olarak 0 ile çıkar.
 - `--no-baseline` — varsayılan yolda bir dosya mevcut olsa bile temel değer okuma yolunu devre dışı bırakır.
 - `--max-warnings <N>` — uyarı sayısı `N` değerini aşarsa çalıştırmayı başarısız kılar (ikisi de ayarlandığında `--deny-warnings` yerine geçer; `N=0`, `--deny-warnings` ile özdeştir).
-- `--new-only-since <GIT_REF>` — `--since` gibidir, ancak ek olarak `<GIT_REF>` noktasında da mevcut olan sorunları filtreler — yalnızca mevcut dal tarafından eklenen sorunları yüzeye çıkarır.
-- `--list-groups` — her ön ayarı / grubu (`verum.strict`, `verum.pedantic`, vb.) ve her birinin içerdiği kuralları listeler.
+- `--new-only-since <GIT_REF>` — `--since` gibidir, ancak ek olarak `<GIT_REF>` noktasında da mevcut olan sorunları filtreler — yalnızca mevcut dal tarafından eklenen sorunları yüzeye çıkarır (`--since` ile karşılıklı dışlayıcıdır).
+- `--list-groups` — her lint grubunu (`verum::correctness`, `verum::strict`, `verum::pedantic`, `verum::nursery`, `verum::deprecated`) ve her birinin içerdiği kuralları listeler.
+
+`verum lint` için kural başına önem düzeyi geçersiz kılmaları `verum.toml` içindeki `[lint.severity]` altında veya kaynak içi `@allow` / `@warn` / `@deny` öznitelikleriyle yapılandırılır; `-D` / `-W` / `-A` / `-F` bayrakları `verum lint` yerine `verum build` derleyici lint'lerine uygulanır.
 
 #### `--format json` ile çıktı sıralaması {#output-ordering-with-format-json}
 

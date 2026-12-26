@@ -4,7 +4,7 @@ title: Siêu lập trình
 description: "Hệ thống siêu lập trình Verum — một ngôn ngữ duy nhất dùng cả lúc biên dịch và lúc chạy, hợp nhất thuộc tính (attribute), derive, macro, quote, trình xử lý literal và phản chiếu lúc biên dịch."
 locale: "vi"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/vi/docs/language/meta/overview"
 ---
 
@@ -127,7 +127,7 @@ Khi một hàm meta cần kiểm tra trực tiếp token hoặc siêu dữ liệ
 
 ### Trình xử lý literal {#literal-handlers}
 
-Các tagged literal (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`, `sh#"..."`) được phân tích và xác thực lúc biên dịch thông qua `LiteralRegistry` của trình biên dịch. Trình xử lý do người dùng định nghĩa được khai báo bằng `@tagged_literal("tag")` và `@interpolation_handler("name")`. Xem [Trình xử lý literal](./literal-handlers).
+Các tagged literal (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`, `sh#"..."`) gán các kiểu miền định danh trong `verum_types` và đi kèm với các bộ phân tích thời điểm biên dịch trong `LiteralRegistry` (được gọi trong `MacroExpansionPhase` ở `verum_compiler::api::compile_with_config`). Trong đường ống CLI mặc định `CompilationPipeline` (`verum check`, `verum run`, `verum build`), việc kiểm chứng nội dung của `LiteralRegistry` không chạy — `json#` và `sh#` nhận kiểm tra cấu trúc cơ bản tại thời điểm phân tích cú pháp và `sh#` hạ bậc trực tiếp xuống `ShellCommand.new(...)`. Trình xử lý do người dùng định nghĩa được khai báo bằng `@tagged_literal("tag")` và `@interpolation_handler("name")`. Xem [Tagged literal](/vi/docs/language/tagged-literals) và [Trình xử lý literal](./literal-handlers).
 
 ### Bốn loại macro {#the-four-macro-kinds}
 
@@ -185,7 +185,7 @@ Mọi `meta fn` đều thực thi trong một hộp cát tất định nghiêm c
 | Thêm `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord`, hoặc `Default` | `@derive(...)` |
 | Định nghĩa trình xử lý derive tùy chỉnh | `@derive_macro("Name")` trên một `meta fn` |
 | Đánh giá nội tuyến lúc biên dịch thành hằng số | `@const(expr)` hoặc một `meta fn` |
-| Xác thực literal SQL, regex, JSON, URI, hoặc shell có kiểu | Tagged literal dựng sẵn (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| Viết literal SQL, regex, JSON, URI, hoặc shell có kiểu miền | Tagged literal dựng sẵn (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
 | Thêm tagged literal chuyên biệt theo miền ứng dụng | `@tagged_literal("tag")` trên một `meta fn` |
 | Tự động thoát (escape) các giá trị được nội suy | `@interpolation_handler("name")` trên một `meta fn` |
 | Khớp mẫu cú pháp thành cú pháp đơn giản hơn | Quy tắc khai báo `meta name(params) { pattern => expr }` |

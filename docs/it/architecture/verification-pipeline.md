@@ -4,7 +4,7 @@ title: Pipeline di verifica
 description: "Il sottosistema di verifica SMT — VCGen, routing, portfolio, estrazione delle prove e confine di replay, caching e API di controllo del kernel fidato."
 locale: "it"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "35c91fec62bf29fd"
+canonicalSha256: "4d1275285d1ade5a"
 slug: "/it/docs/architecture/verification-pipeline"
 ---
 
@@ -50,11 +50,11 @@ della pipeline.
 | **5.4**    | Esecutore                                   | sincrono / portfolio / validazione incrociata, timeout per singolo obbligo              |
 | **5.5**    | Estrazione delle prove e confine di replay  | estrazione diagnostica dei log del solver; il kernel rifiuta tracce SMT opache (`UnsupportedSmtCertificate`) |
 | **5.6**    | Caching                                     | impronta SMT-LIB → risultato, `target/smt-cache/`                                       |
-| **5.7**    | Elim. limiti e suggerimenti CBGR            | informa la Fase 6 sugli accessi agli array dimostrabilmente sicuri e sui livelli dei riferimenti |
+| **5.7**    | Elim. limiti e suggerimenti CBGR            | informa la generazione di codice VBC della Fase 5 e la monomorfizzazione della Fase 6 sugli accessi agli array dimostrabilmente sicuri e sui livelli dei riferimenti |
 
 ```mermaid
 flowchart TD
-    IN[["HIR verificato<br/>(dalla Fase 4)"]]
+    IN[["TypedAST<br/>(dalla Fase 4)"]]
     S1["5.1 · Raccolta degli obblighi<br/><i>raffinamenti, ensures/requires,<br/>invarianti di ciclo, suggerimenti CBGR</i>"]
     S2["5.2 · Codifica SMT<br/><i>expr_to_smtlib + definizioni riflesse</i>"]
     S3["5.3 · Router delle capacità<br/><i>classificazione delle teorie →<br/>adattatore / portfolio</i>"]
@@ -62,14 +62,14 @@ flowchart TD
     S5["5.5 · Estrazione delle prove e confine di replay<br/><i>estrazione log solver · confine esplicito del kernel</i>"]
     S6["5.6 · Caching<br/><i>impronta SMT-LIB → risultato</i>"]
     S7["5.7 · Eliminazione dei limiti e suggerimenti CBGR<br/><i>accessi sicuri agli array · livelli</i>"]
-    OUT[["HIR annotato + evidenze di verifica"]]
+    OUT[["TypedAST annotato + evidenze di verifica"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
 
 ## 5.1 — Raccolta degli obblighi {#5-1-obligation-collection}
 
-Attraversa l'HIR tipizzato ed emette un `VerificationObligation` per
+Attraversa il `TypedAST` (e il MIR del percorso di verifica dove abbassato) ed emette un `VerificationObligation` per
 ciascuna asserzione logica che deve valere:
 
 Ogni `VerificationObligation` trasporta un identificatore, un tipo (`kind`),

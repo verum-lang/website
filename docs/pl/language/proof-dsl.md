@@ -4,7 +4,7 @@ title: "DSL dowodowy"
 description: "Twierdzenia, lematy, taktyki i dowody rachunkowe w języku Verum."
 locale: "pl"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9a6fe738ec2768d2"
+canonicalSha256: "9622a75fcf4a809a"
 slug: "/pl/docs/language/proof-dsl"
 ---
 
@@ -181,13 +181,24 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` nie jest metafunkcją znaną kompilatorowi"}
+:::warning{title="`@llm_oracle` nie jest zarejestrowaną metafunkcją kompilatora"}
 
-Ta nazwa nie jest nigdzie zadeklarowana w kompilatorze, więc powyższe wywołanie generuje ostrzeżenie
+Każde `@name(...)` na pozycji wyrażenia jest sprawdzane względem jednego źródła
+prawdy `verum_ast::meta_fn::REGISTRY` przed wnioskowaniem typów. Ponieważ
+`@llm_oracle` nie jest ani zarejestrowaną metafunkcją kompilatora, ani
+deklaracją `meta` w zasięgu, wywołanie jej w sprawdzanym kodzie jest wprost
+odrzucane błędem
 
-    warning<E0410>: unknown meta-function `@llm_oracle`
+    error<E0410>: unknown meta-function `@llm_oracle`
 
-a wyrażenie otrzymuje typ `Unit` — który nie zunifikuje się z `Giry<Prop>`, przez co przykład zatrzymuje się na etapie sprawdzania typów. Biblioteka standardowa również wywołuje tę metafunkcję w `core/math/tactics.vr`, za bramką `@cfg(feature = "llm_oracle")`, która jest domyślnie wyłączona. Blok ten należy traktować jako docelowy kształt taktyki wyroczni, a nie przykład gotowy do uruchomienia.
+zamiast otrzymania typu `Unit` czy obniżenia do `nil` (wywołania nierozwiniętej
+lokalnej deklaracji `meta` są podobnie odrzucane z błędem `error<E0441>`).
+Wewnątrz ciała `tactic` sprawdzanie typów nie wchodzi do wnętrza ciała (jak
+wspomniano wyżej), więc obowiązuje tam jedynie ostrzeżenie parsera `E0410`.
+Biblioteka standardowa odwołuje się do `@llm_oracle` w `core/math/tactics.vr`
+za bramką `@cfg(feature = "llm_oracle")`, która jest domyślnie wyłączona.
+Powyższy blok należy traktować jako zamierzony kształt taktyki wyroczni, a nie
+kod gotowy do uruchomienia.
 :::
 
 Pełną gramatykę, tabelę rodzajów parametrów oraz opis kombinatorów można znaleźć w **[reference/tactics — Taktyki definiowane przez użytkownika](/pl/docs/reference/tactics#user-defined-tactics)**.
@@ -224,9 +235,11 @@ Adnotacje typów przy wiązaniach `let` w dowodach strukturalnych są zachowywan
 Term dowodowy — jawne wyrażenie typu odpowiadającego propozycji. Stosowany wtedy, gdy dysponujemy już konstruktywnym świadkiem.
 
 ```verum
-theorem refl<T>(x: T) -> Path<T>(x, x)
+mount core.math.hott.{HottPath, refl};
+
+theorem eq_refl<T>(x: T) -> HottPath<T>(x, x)
 {
-    proof = path_refl(x)
+    proof = refl(x)
 }
 ```
 

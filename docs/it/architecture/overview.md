@@ -4,7 +4,7 @@ title: Panoramica dell'architettura
 description: "L'architettura a strati del compilatore Verum — VBC-first, SMT instradato per capability e i due significati distinti di «livello»."
 locale: "it"
 canonicalId: "architecture/overview"
-canonicalSha256: "9b5528b41a43f182"
+canonicalSha256: "51110d0801c3e46c"
 slug: "/it/docs/architecture/overview"
 ---
 
@@ -27,7 +27,7 @@ AOT). I livelli CBGR (riferimenti generazionali basati su capability) sono i tre
 tipi di riferimento — `&T` (controllato a runtime), `&checked T` e `&unsafe T`
 (zero overhead di controllo alla dereferenziazione in AOT) — ed è a questi che
 fa riferimento `CbgrTier::Tier0/1/2` in `verum_vbc`.
-Il compilatore è un workspace Rust composto da 42 crate organizzato in cinque
+Il compilatore è un workspace Rust composto da 43 membri organizzato in cinque
 strati, più un sottile Strato 1.5 di definizioni condivise di tipi di protocollo
 per interrompere quella che altrimenti sarebbe una dipendenza circolare tra il
 sistema di tipi e il backend SMT.
@@ -137,6 +137,8 @@ La tabella evidenzia i componenti principali. I crate di supporto includono:
 - i sette crate di binding LLVM / MLIR inclusi nell'albero sotto `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — il progetto non usa `inkwell` né `melior`;
+- due crate interni di binding per i risolutori SMT (`cvc5-sys`, `z3-src`)
+  dietro `verum_smt`;
 - i cinque crate runner sotto `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
@@ -220,8 +222,12 @@ delle fasi: **[pipeline di compilazione](/it/docs/architecture/compilation-pipel
 - Percorso MLIR GPU AOT (`verum.tensor` → `linalg` → `gpu` → PTX / HSACO /
   SPIR-V / Metal) attivato da `@device(gpu)`.
 - Archivi VBC con prova incorporata dotati di replay `verum-native/1` con
-  sostituzione duale + NbE (`verum_proof`) ed esportazione verso Coq / Lean /
-  Isabelle / Agda.
+  sostituzione duale + NbE (`verum_proof`). `verum export` supporta
+  `typed-ir` e `owl2-fs` e rifiuta in modo fail-closed l'esportazione di
+  teoremi verso proof assistant esterni (codice di uscita `106`), mentre
+  `verum audit --kernel-soundness` e `--external-prover-replay` esportano il
+  catalogo astratto a 38 regole dello schema di correttezza del kernel per
+  Lean, Coq, Isabelle (frammento strutturale) e Agda (inventario).
 - Generazione di autodiff (VJP) per funzioni `@differentiable`.
 - Tipi coinduttivi con analisi di produttività.
 
@@ -329,11 +335,13 @@ Verum separa due meccanismi ortogonali ed espone entrambi in ogni firma di
 funzione:
 
 - **Sistema di contesti (dependency injection a runtime)** — dichiarato con
-  `context`, installato con `provide` e richiesto tramite
+  `context`, installato con `provide`, e richiesto tramite
   `using [Logger, Database, ...]`. I contesti della libreria standard in
-  `core/context/standard.vr` (`Logger`, `Database`, `Clock`, `Metrics`,
-  `RateLimiter`) e i contesti definiti dall'utente non sono mai ambientali; un
-  sito di chiamata vede ogni dipendenza runtime richiesta nella firma.
+  `core/context/standard.vr` (`Logger`, `Database`, `Auth`, `Config`,
+  `Cache`, `Metrics`, `Tracer`, `Clock`, `FileSystem`, oltre a `Random`
+  riesportato da `core/context/random.vr`) e i contesti definiti dall'utente
+  non sono mai ambientali; un sito di chiamata vede ogni dipendenza runtime
+  richiesta nella firma.
 - **Proprietà computazionali (tracciamento degli effetti collaterali a tempo di compilazione)** —
   `Pure`, `IO`, `Async`, `Fallible` e `Mutates` vengono tracciate a tempo di
   compilazione con zero overhead a runtime (`verum_types/src/computational_properties.rs`)
@@ -486,5 +494,5 @@ singolo crate.
   — fingerprinting e strategia di cache.
 - **[Ambiente di esecuzione (θ+)](/it/docs/architecture/execution-environment)**
   — memoria unificata per task / capability / ripristino / concorrenza.
-- **[Mappa dei crate](/it/docs/architecture/crate-map)** — tutti i 42 crate del
+- **[Mappa dei crate](/it/docs/architecture/crate-map)** — tutti i 43 crate del
   workspace con file chiave e ordine di compilazione.

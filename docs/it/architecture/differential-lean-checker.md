@@ -4,7 +4,7 @@ title: Checker differenziale in Lean
 description: "Gate di concordanza certificato per certificato tra il kernel con base fidata di Verum e un eseguibile Lean indipendente (`verum_replay_checker`). Una batteria canonica di 24 certificati viene eseguita su entrambi; i verdetti per ciascun certificato devono coincidere. Laddove il replay tri-prover verifica la forma metateorica dell'esportazione di correttezza, questo gate verifica il kernel operativo: gli stessi giudizi di accettazione/rifiuto di una reimplementazione."
 locale: "it"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "f2adbc41d72fc6b8"
+canonicalSha256: "759fc92cde047fa1"
 slug: "/it/docs/architecture/differential-lean-checker"
 ---
 
@@ -43,7 +43,7 @@ rappresentativa che questo schema progettuale porta alla luce.
 | Kernel | Implementazione |
 |--------|-----------------|
 | **Base fidata** | Il type checker bidirezionale del kernel su un calcolo `Term` alla de Bruijn. L'autorità del verdetto. |
-| **Riferimento Lean** | Reimplementazione indipendente in Lean 4 (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`) su un ADT `Term` strutturalmente identico. Rispecchia tutte e quattro le correzioni DEFECT (completezza η, guardia contro l'overflow degli universi, tetto di fuel per whnf, validazione che il tipo rivendicato sia un tipo). |
+| **Riferimento Lean** | Reimplementazione indipendente in Lean 4 (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`) su un ADT `Term` strutturalmente identico. Rispecchia i quattro invarianti rafforzati del kernel: completezza η, guardia contro l'overflow degli universi, tetto di fuel per WHNF e validazione del tipo rivendicato. |
 
 Le due implementazioni sono state sviluppate separatamente rispetto alla
 stessa specifica delle regole di tipizzazione (`crates/verum_kernel/src/proof_tree.rs`

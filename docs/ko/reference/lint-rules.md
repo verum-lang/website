@@ -4,7 +4,7 @@ title: "린트 규칙"
 description: "Verum 문서: 린트 규칙."
 locale: "ko"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "f5e2e25bb7860810"
+canonicalSha256: "b81fe942cf397830"
 slug: "/ko/docs/reference/lint-rules"
 ---
 
@@ -199,19 +199,29 @@ write_to_disk(&buf)?;                 // 전파
 
 ### `missing-cleanup` — *경고* {#missing-cleanup-warn}
 
-리소스(파일, 소켓, 락, 메모리 할당)를 보유하는 타입에 `Cleanup` 프로토콜 구현이 없습니다. `Cleanup`이 없으면 명시적으로 해제하지 않는 한 리소스가 누수되며, 사용자가 명시적 `close()` 호출을 기억하도록 의존하는 방식은 바로 RAII / `Cleanup`이 방지하기 위해 만들어진 버그 패턴입니다.
+수동 리소스 해제 메서드(\`close()\` 또는 \`free()\`)를 정의하지만 자동 소멸자 구현이 없는 타입입니다. 호출자가 명시적인 \`close()\` 호출을 기억하도록 의존하면 조기 반환이나 오류 경로에서 리소스가 누수됩니다.
+
+\`core.base.protocols\`에 정의된 Verum의 표준 라이브러리 소멸자 프로토콜은 \`Drop\`(\`fn drop(&mut self)\`)이며, 소유된 값이 스코프를 벗어날 때 런타임에 의해 자동으로 호출됩니다:
 
 ```verum
-// 발생
+// 발생 — 소멸자 프로토콜 없이 수동 close() 사용
 type FileHandle is { fd: Int };
 
-// 억제됨 — 소멸 시 파일 서술자(FD)가 자동으로 해제됨
+implement FileHandle {
+    public fn close(&mut self) { close_fd(self.fd); }
+}
+
+// core.base.protocols.Drop을 사용한 관용적 RAII 정리
 type FileHandle is { fd: Int };
 
-implement Cleanup for FileHandle {
-    fn cleanup(self) { close_fd(self.fd); }
+implement Drop for FileHandle {
+    fn drop(&mut self) { close_fd(self.fd); }
 }
 ```
+
+:::note{title="현재 텍스트 스캔 검사"}
+\`missing-cleanup\` 텍스트 스캔 패스는 현재 \`implement Drop for <Type>\` 대신 \`implement Cleanup for <Type>\` 헤더를 검사합니다. 리소스 타입이 \`Drop\`을 구현했는데도 여전히 \`missing-cleanup\`을 트리거하는 경우 선언에 \`@allow("missing-cleanup", reason = "implements Drop")\`을 붙여 억제하십시오.
+:::
 
 ### `missing-timeout` — *경고* {#missing-timeout-warn}
 
@@ -308,7 +318,7 @@ fn render(scene: &Scene) { … }        // 억제됨
 
 ### `cbgr-hotspot` — *정보* {#cbgr-hotspot-info}
 
-CBGR(권한 기반 세대 참조)이 관리하는 참조 역참조가 많은 빡빡한(tight) 루프입니다. 각 역참조는 약 15ns의 비용이 들며, `&checked`(컴파일러가 안전성을 증명함)로 승격하면 비용이 0ns로 줄어듭니다. 임계값은 `--cbgr-hotspot.loop-iteration-threshold` 설정 옵션으로 제어합니다.
+CBGR(권한 기반 세대 참조)이 관리하는 참조 역참조가 많은 빡빡한(tight) 루프입니다. 각 역참조는 약 15ns의 비용이 들며, `&checked`(컴파일러가 안전성을 증명함)로 승격하면 비용이 0ns로 줄어듭니다. 임계값은 `[lint.rules.cbgr-hotspot].loop-iteration-threshold` 설정 옵션으로 제어합니다.
 
 ```verum
 let n = vec.len();
@@ -348,19 +358,19 @@ fn greet(name: Text) {
 
 ### `cbgr-budget-exceeded` — *경고* {#cbgr-budget-exceeded-warn}
 
-정적 및 프로파일 기반 CBGR 예산 강제 규칙입니다. `[lint.cbgr_budgets]`로 선언된 모듈별 예산은 정적 관리형 역참조당 15ns 추정치(기본값) 또는 프로파일 파일에서 측정된 `deref_ns_p99`와 비교됩니다.
+`[lint.cbgr_budgets]` 아래에 선언된 모듈별 CBGR 역참조 비용 예산을 강제합니다. `max_check_ns` 예산이 유효 역참조당 비용보다 낮은 모듈 내부의 관리형 CBGR 참조(`&` / `&mut`)는 이 규칙을 발생시킵니다. 핫 참조는 `&checked`(컴파일러 증명, 0 ns) 또는 `&unsafe`(수동 안전성 증명, 0 ns)로 승격하십시오.
 
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
-measurements     = "target/cbgr-profile.json"
+measurements     = "target/cbgr-profile.json"   # 선택적 프로파일 JSON
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
-"core.runtime"   = { max_check_ns = 0 }   # 0 = 관리형 참조 금지
+"core.runtime.*" = { max_check_ns = 0 }         # 0 = 관리형 참조 금지
 ```
 
-프로파일 파일 형식(`verum bench --emit-cbgr-profile`에서 생성):
+해석 시 가장 구체적인 모듈 패턴을 선택하며 일치하는 패턴이 없으면 `default_check_ns`로 폴백합니다. `measurements`가 아래 스키마와 일치하는 읽기 가능한 JSON 프로파일을 가리킬 경우, 모듈에 기록된 `deref_ns_p99`를 `max_check_ns`와 비교합니다(`max_check_ns < deref_ns_p99`일 때 규칙 발생):
 
 ```json
 {
@@ -371,21 +381,7 @@ measurements     = "target/cbgr-profile.json"
 }
 ```
 
-모듈이 프로파일에 존재하면 측정된 비용이 우선 적용되며, `max_check_ns < deref_ns_p99`일 때 규칙이 발생합니다. 프로파일이 없거나 파싱할 수 없는 경우 정적 폴백이 적용되고 stderr 경고가 출력됩니다.
-
-
-`[lint.cbgr_budgets].max_check_ns` 예산이 정적 역참조당 비용보다 낮게 설정된 모듈에서 관리형 CBGR 참조(`&` / `&mut`, 역참조당 약 15ns)가 사용되었습니다. `&checked`(컴파일러 증명, 0ns) 또는 `&unsafe`(수동 안전성, 0ns)로 승격하십시오.
-
-```toml
-[lint.cbgr_budgets]
-default_check_ns = 15            # 기본값: 명세와 일치
-
-[lint.cbgr_budgets.modules]
-"app.handlers.*" = { max_check_ns = 30 }
-"core.runtime.*" = { max_check_ns = 0 }    # 0 = 관리형 참조 금지
-```
-
-해석 규칙: 가장 구체적인 모듈 패턴이 우선하며, 없으면 `default_check_ns`로 폴백합니다. 강제는 **정적**으로 이루어집니다. 즉, 설정된 예산이 `15 ns`(가장 저렴한 단일 역참조 비용) 미만이면 일치하는 모듈 내부의 모든 관리형 `&` 참조에서 규칙이 발생합니다. 이 검사는 인계철선(tripwire) 역할을 하도록 설계되었습니다. 핫 모듈에 예산을 설정해 두면 프로파일이 실행되기도 전에 예산을 충족할 *수 없는* 모든 참조 형태를 린터가 미리 지적해 줍니다.
+`measurements`가 생략되었거나, 없거나, 파싱할 수 없는 경우 정적 역참조당 15 ns 추정치를 사용하여 강제 적용됩니다(설정된 파일 파싱에 실패하면 stderr 경고가 출력됨). 즉, 예산이 15 ns 미만인 모듈은 모든 관리형 `&` / `&mut` 참조에 대해 정적으로 플래그가 지정됩니다.
 
 ## 스타일 {#style}
 
@@ -528,8 +524,8 @@ public fn yes_doc() -> Int { 0 }   // 억제됨
 
 ```toml
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "stdlib"] }
-domain = { allow_imports = ["core", "stdlib", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.architecture.bans]
 "core.crypto" = ["core.testing"]
@@ -648,7 +644,7 @@ enabled = true
 
 ### `mount-cycle-via-stdlib` — *경고* {#mount-cycle-via-stdlib-warn}
 
-사용자 코퍼스 파일이 마운트한 표준 라이브러리 경로(`stdlib.X` 또는 `core.X`)의 첫 번째 비-stdlib 세그먼트가 최상위 사용자 네임스페이스와 겹치는 경우입니다. 린터 관점에서 표준 라이브러리는 블랙박스이기 때문에 `circular-import`가 놓치는 왕복 순환을 포착합니다. 오탐은 드물지만 가능하므로, 해당 stdlib 경로가 다른 이름의 정당한 전달(forward)인 경우 `@allow("mount-cycle-via-stdlib")`로 억제하십시오.
+사용자 코퍼스 파일이 마운트한 표준 라이브러리 경로(`core.X` 또는 레거시 `stdlib.X`)의 접두사 다음 첫 번째 세그먼트가 최상위 사용자 네임스페이스와 겹치는 경우입니다. 린터 관점에서 표준 라이브러리는 블랙박스이기 때문에 `circular-import`가 놓치는 왕복 순환을 포착합니다. 오탐은 드물지만 가능하므로, 해당 경로가 다른 이름의 정당한 전달(forward)인 경우 `@allow("mount-cycle-via-stdlib")`로 억제하십시오.
 
 ### `pub-exports-unsafe` — *경고* {#pub-exports-unsafe-warn}
 
@@ -699,13 +695,13 @@ AST 기반 규칙(`verum_ast.Visitor` 위에 구축됨)은 해당 관심사에 �
 
 ## 컴파일러 내부 린트 계열 {#compiler-internal-lint-families}
 
-위 린트들은 **kebab-case** 식별자를 사용하며 사용자 소스에서 발생합니다. 두 번째 계층의 린트들은 컴파일러 내부에서 발생하며, 사용자 코드와 인트린식(intrinsic) / 단계적 메타(staged-meta) / 표준 라이브러리 하위 시스템 간의 불일치를 포착합니다. 이들은 **snake_case** 식별자(`verum lint -D <name>`, `[lint.severity]`, `@allow / @deny / @warn`이 기대하는 와이어 형식)와 세 개의 예약된 범위에서 가져온 `Wxxxx` / `Exxxx` 코드를 사용합니다.
+위의 독립 실행형 `verum lint` 규칙들은 **kebab-case** 식별자를 사용하며 `verum lint --list-rules`로 열거됩니다. 이와 별개로 컴파일러 내부 린트 집합(`verum_compiler::lint`에 정의됨)은 컴파일(`verum build`) 중에 실행되어 인트린식(intrinsic), 단계적 메타(staged-meta) 및 표준 라이브러리 하위 시스템의 불일치를 포착합니다. 이들은 **snake_case** 식별자와 세 개의 범위에서 가져온 `Wxxxx` / `Exxxx` 코드를 사용합니다:
 
-  * `09xx` — 인트린식 호출 진단.
-  * `10xx` — 단계적 메타(staged-meta) 평가 진단.
-  * `11xx` — 표준 라이브러리 API 위험 요소.
+* `09xx` — 인트린식 호출 진단(`W0900`–`W0903`, `E0900`–`E0906`).
+* `10xx` — 단계적 메타(staged-meta) 평가 진단(`W1000`–`W1002`, `E1000`–`E1005`).
+* `05xx` — 표준 라이브러리 API 위험 요소(`W0505` / `E0500`).
 
-위의 kebab-case 규칙과 동일한 방식(CLI 플래그, 설정 파일, 어트리뷰트)으로 적용하십시오. 린터는 동일한 인터페이스에서 두 와이어 형식을 모두 허용합니다.
+`verum build`에서 `-D <name>`, `-W <name>`, `-A <name>`, `-F <name>`은 `verum_compiler::lint::LintConfig`가 허용하는 빌드 린트(모든 `intrinsic_*` / `missing_intrinsic` 규칙, `missing_docs`, `missing_param_docs`, `doc_integrity`, `warnings`)를 설정합니다. 이러한 컴파일러 내부 계열은 `verum lint` 카탈로그와 별개이며 `verum lint --list-rules`에는 나타나지 않습니다.
 
 ### `intrinsic_*` — 인트린식 호출 진단 {#intrinsic-intrinsic-call-diagnostics}
 
@@ -724,25 +720,23 @@ AST 기반 규칙(`verum_ast.Visitor` 위에 구축됨)은 해당 관심사에 �
 
 ### 단계적 메타 진단 {#staged-meta-diagnostics}
 
-스테이지 규율(stage discipline)이 위반될 때 단계적 메타 평가기(`@meta` / `@const` / `@derive` / `@cfg` 시점 평가 패스)에서 발생합니다.
+스테이지 규율(stage discipline)이 위반될 때 단계적 메타 평가기(`meta fn` / `meta(N)` / `@const` / `@derive` / `@cfg` 시점 평가 패스)에서 발생합니다.
 
 | 규칙                    | 기본값 | 경고 / 오류 코드 | 발생 조건                                                                                     |
 |-------------------------|---------|-------------------|----------------------------------------------------------------------------------------------|
-| `stage_mismatch`        | 오류   | `W1000` / `E1001` | `@meta` 본문에서 런타임 스테이지의 표현식을 참조함(또는 그 반대).                  |
-| `cross_stage_call`      | 오류   | `W1000` / `E1002` | 스테이지 브리지 어트리뷰트 없이 런타임 함수에서 `@meta fn`을 호출함(또는 그 반대).  |
-| `stage_overflow`        | 오류   | `W1000` / `E1003` | 스테이지 인덱스가 설정된 스테이지 타워 깊이를 벗어남.                                        |
-| `cyclic_stage`          | 오류   | `W1000` / `E1004` | 스테이지 호출 그래프에 순환이 포함되어 있음(@const 시점에 종료되지 않음).                      |
-| `invalid_stage_escape`  | 오류   | `W1000` / `E1005` | 스테이지가 바인딩되지 않은 컨텍스트에서 `@const` 탈출(예: `escape! { ... }`)이 사용됨.       |
-| `unused_stage`          | 경고    | `W1001` / `E1000` | `@meta` 임포트가 스코프로 가져와졌으나 어떤 메타 평가 지점에서도 인스턴스화되지 않음.   |
-| `stage_downgrade`       | 경고    | `W1002` / `E1000` | 어트리뷰트를 통해 스테이지가 명시적으로 하향 조정됨; 감사 패스에서 선택을 검토할 수 있도록 표시됨.  |
+| `stage_mismatch`        | 오류   | `W1000` / `E1001` | `meta` / `meta(N)` 함수의 `quote { ... }`가 잘못된 스테이지용 코드를 생성함(Stage N은 Stage N−1을 생성해야 함). |
+| `cross_stage_call`      | 오류   | `W1000` / `E1002` | 상위 스테이지 `meta` 함수가 하위 스테이지 함수를 호출하는 코드를 생성하지 않고 직접 호출함. |
+| `stage_overflow`        | 오류   | `W1000` / `E1003` | 함수가 `Verum.toml`에 설정된 `max_stage_level`을 초과하는 스테이지를 선언함.            |
+| `cyclic_stage`          | 오류   | `W1000` / `E1004` | `meta` 함수 간의 스테이지 호출 그래프에 순환이 포함되어 있음(컴파일 타임에 종료되지 않음). |
+| `invalid_stage_escape`  | 오류   | `W1000` / `E1005` | 스테이지 탈출 `$(stage N){ expr }`(또는 `lift(expr)`)이 유효하지 않거나 바인딩되지 않은 스테이지를 지정함. |
+| `unused_stage`          | 경고    | `W1001` / `E1000` | `meta(N)` 함수가 정의되었으나 컴파일 중에 한 번도 호출되지 않음.                        |
+| `stage_downgrade`       | 경고    | `W1002` / `E1000` | `meta(N)` 함수가 Stage N−2 이하의 코드만 생성하여 더 낮은 스테이지로 하향 조정할 수 있음. |
 
 ### 표준 라이브러리 API 위험 요소 {#stdlib-api-hazards}
 
 | 규칙              | 기본값 | 경고 / 오류 코드 | 발생 조건                                                                                        |
 |-------------------|---------|-------------------|-------------------------------------------------------------------------------------------------|
 | `map_get_hazard`  | 경고    | `W0505` / `E0500` | `Map.get_or(key, default)` 또는 `Maybe` 반환값에 대한 패턴 매칭이 권장 관용구인 곳에서 `Map.get(key)`가 사용됨. |
-
-이 절에 나열된 이름들은 `verum lint --list-rules`에 의해 그대로 출력되며, 다른 모든 규칙과 동일한 심각도 제어를 허용합니다.
 
 ## 규칙 심각도 제어 방법 {#how-to-control-rule-severity}
 
@@ -761,20 +755,20 @@ extends = "strict"           # 안전성/검증 경고를 오류로 승격
 # 3. 범주별 — 위의 프리셋 표를 통해 암묵적으로 적용됨.
 ```
 
-또한 소스 자체 내부에서의 호출 지점 제어도 지원하며, `[lint.severity]`와 CLI 플래그를 모두 이기고 가장 구체적인 스코프가 우선합니다.
+또한 소스 자체 내부에서의 호출 지점 제어도 지원합니다. kebab-case 규칙 이름은 반드시 문자열 리터럴로 따옴표 처리해야 합니다(따옴표가 없으면 `unused-import`가 뺄셈으로 파싱됩니다). 겹치는 경우 가장 구체적인 소스 스팬이 우선하며, `@allow`는 설정 심각도 조회가 실행되기 전에 일치하는 진단을 억제합니다:
 
 ```verum
-@allow(unused-import, reason = "derive 매크로가 이를 볼 수 있도록 필요함")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "derive 매크로가 이를 볼 수 있도록 필요함")
+mount core.base.protocols.*;
 
-@deny(unused-result)
+@deny("unused-result")
 fn must_use_result() -> Result<Int, Error> { /* ... */ }
 
-@warn(redundant-clone)
+@warn("redundant-clone")
 type LegacyShim is { /* 이 타입만 다시 더 엄격한 검사 대상으로 설정 */ };
 ```
 
-`@allow / @deny / @warn`에 전달하는 규칙 이름은 `verum lint --list-rules`에 표시되는 식별자와 동일합니다.
+`@allow` / `@deny` / `@warn`에 전달하는 규칙 이름은 `verum lint --list-rules`에 표시되는 kebab-case 식별자와 동일합니다.
 
 ## 참고 항목 {#see-also}
 

@@ -5,7 +5,7 @@ description: "Sepuluh vektor serangan eksplisit terhadap sistem tipe arsitektura
 slug: "/id/docs/architecture-types/red-team"
 locale: "id"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # Pemodelan ancaman adversial — vektor serangan tertutup {#adversarial-threat-modelling-closed-attack-vectors}
@@ -37,10 +37,10 @@ module evil.cog;
 
 Dalam `core.architecture.types`, kapabilitas kustom menggunakan
 `Capability.CustomCapability(Text)`, yang dicerminkan di sisi kernel sebagai
-`Capability::Custom { tag, schema }` dengan rekaman `CapabilitySchema`
+`verum_kernel::arch::Capability::Custom { tag, schema }` dengan rekaman `CapabilitySchema`
 (`description`, `transfers_privilege`, `subsumed_by`). Pada waktu urai
 (parse time), `@arch_module(...)` mengurai `Capability.Custom("admin")`
-(serta ekspresi kapabilitas tak dikenal lainnya) menjadi `Capability::Custom`
+(serta ekspresi kapabilitas tak dikenal lainnya) menjadi `verum_kernel::arch::Capability::Custom`
 dengan nilai bawaan skema konservatif (`transfers_privilege: false`).
 
 **Mengapa ini akan berhasil tanpa penutupan.** Pengurai kernel mengisi
@@ -366,9 +366,9 @@ varian CHL bawaan (`ZfcTwoInacc`, `Cic`, `Mltt`, `Hott`, `Cubical`, `Eff`)
 — yaitu `Foundation.CustomFoundation(...)` — ketika
 `declarations.anchoring` bernilai `Maybe.None` (`Severity.Error` saat
 `strict: true`, `Severity.Warning` saat `strict: false`). Perhatikan bahwa
-`arch_parse::parse_foundation` saat ini hanya mengurai keenam varian CHL
+`verum_kernel::arch_parse::parse_foundation` saat ini hanya mengurai keenam varian CHL
 bawaan pada `@arch_module(...)`; `AP-039` menegakkan batas tersebut kapan
-pun shape `Foundation::Custom` memasuki pemeriksaan anti-pola kernel.
+pun shape `verum_kernel::arch::Foundation::Custom` memasuki pemeriksaan anti-pola kernel.
 
 ## Bagaimana vektor baru ditambahkan {#how-new-vectors-get-added}
 

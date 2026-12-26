@@ -4,7 +4,7 @@ title: Quy tắc lint
 description: "Tài liệu Verum: Quy tắc lint."
 locale: "vi"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "f5e2e25bb7860810"
+canonicalSha256: "b81fe942cf397830"
 slug: "/vi/docs/reference/lint-rules"
 ---
 
@@ -241,22 +241,38 @@ write_to_disk(&buf)?;                 // lan truyền lỗi
 
 ### `missing-cleanup` — *warn* {#missing-cleanup-warn}
 
-Một kiểu nắm giữ tài nguyên (tệp, socket, khóa, vùng cấp phát) nhưng thiếu
-triển khai giao thức `Cleanup`. Nếu không có `Cleanup`, tài nguyên sẽ bị rò rỉ
-trừ khi được giải phóng tường minh — việc trông chờ người dùng tự nhớ gọi
-`close()` tường minh chính là mẫu lỗi mà RAII / `Cleanup` được tạo ra để ngăn chặn.
+Một kiểu định nghĩa các phương thức giải phóng tài nguyên thủ công (`close()`
+hoặc `free()`) nhưng thiếu triển khai hàm hủy tự động. Việc trông chờ bên gọi
+tự nhớ gọi `close()` tường minh sẽ làm rò rỉ tài nguyên trên các nhánh trả về
+sớm hoặc nhánh lỗi.
+
+Giao thức hàm hủy trong thư viện chuẩn của Verum tại `core.base.protocols` là
+`Drop` (`fn drop(&mut self)`), được môi trường chạy tự động gọi khi một giá trị
+có sở hữu ra khỏi phạm vi:
 
 ```verum
-// kích hoạt
+// kích hoạt — close() thủ công không có giao thức hàm hủy
 type FileHandle is { fd: Int };
 
-// đã im lặng — quá trình hủy tự động giải phóng FD
+implement FileHandle {
+    public fn close(&mut self) { close_fd(self.fd); }
+}
+
+// dọn dẹp theo kiểu RAII chuẩn mực dùng core.base.protocols.Drop
 type FileHandle is { fd: Int };
 
-implement Cleanup for FileHandle {
-    fn cleanup(self) { close_fd(self.fd); }
+implement Drop for FileHandle {
+    fn drop(&mut self) { close_fd(self.fd); }
 }
 ```
+
+:::note{title="Kiểm tra quét văn bản hiện tại"}
+Lượt quét văn bản `missing-cleanup` hiện tại kiểm tra phần đầu
+`implement Cleanup for <Type>` thay vì `implement Drop for <Type>`.
+Nếu một kiểu tài nguyên đã triển khai `Drop` mà vẫn kích hoạt
+`missing-cleanup`, hãy tắt cảnh báo trên khai báo đó bằng
+`@allow("missing-cleanup", reason = "implements Drop")`.
+:::
 
 ### `missing-timeout` — *warn* {#missing-timeout-warn}
 
@@ -373,7 +389,8 @@ fn render(scene: &Scene) { … }        // đã im lặng
 Một vòng lặp chặt có nhiều thao tác giải tham chiếu (dereference) tham chiếu được
 quản lý bởi CBGR (tham chiếu thế hệ dựa trên quyền năng). Mỗi lần giải tham chiếu
 tốn ~15 ns; việc nâng cấp lên `&checked` (được trình biên dịch chứng minh an toàn)
-kéo chi phí xuống 0 ns. Ngưỡng được cấu hình qua tùy chọn `--cbgr-hotspot.loop-iteration-threshold`.
+kéo chi phí xuống 0 ns. Ngưỡng được cấu hình qua tùy chọn
+`[lint.rules.cbgr-hotspot].loop-iteration-threshold`.
 
 ```verum
 let n = vec.len();
@@ -416,22 +433,27 @@ mang phạm vi byte chính xác phục vụ cho các thao tác sửa mã nguồn
 
 ### `cbgr-budget-exceeded` — *warn* {#cbgr-budget-exceeded-warn}
 
-Áp đặt ngân sách CBGR (tham chiếu thế hệ dựa trên quyền năng) dạng tĩnh + dựa trên hồ sơ đo đạc (profile).
-Ngân sách theo từng mô-đun được khai báo qua `[lint.cbgr_budgets]` được so sánh với
-ước lượng tĩnh 15 ns cho mỗi lần giải tham chiếu được quản lý (mặc định) hoặc với
-giá trị `deref_ns_p99` đo được từ tệp hồ sơ.
+Áp đặt ngân sách chi phí giải tham chiếu CBGR (tham chiếu thế hệ dựa trên quyền năng)
+theo từng mô-đun được khai báo dưới `[lint.cbgr_budgets]`. Một tham chiếu CBGR
+được quản lý (`&` / `&mut`) bên trong một mô-đun có ngân sách `max_check_ns` thấp
+hơn chi phí thực tế cho mỗi lần giải tham chiếu sẽ kích hoạt quy tắc này; hãy
+nâng cấp các tham chiếu nóng lên `&checked` (được trình biên dịch chứng minh, 0 ns)
+hoặc `&unsafe` (chứng minh an toàn thủ công, 0 ns).
 
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
-measurements     = "target/cbgr-profile.json"
+measurements     = "target/cbgr-profile.json"   # JSON hồ sơ tùy chọn
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
-"core.runtime"   = { max_check_ns = 0 }   # 0 = cấm tham chiếu được quản lý
+"core.runtime.*" = { max_check_ns = 0 }         # 0 = cấm tham chiếu được quản lý
 ```
 
-Cấu trúc tệp hồ sơ (tạo từ `verum bench --emit-cbgr-profile`):
+Cơ chế phân giải chọn mẫu mô-đun cụ thể nhất và quay về `default_check_ns` nếu
+không khớp. Khi `measurements` trỏ tới một hồ sơ JSON đọc được và khớp với lược
+đồ bên dưới, giá trị `deref_ns_p99` được ghi nhận của mô-đun sẽ được so sánh với
+`max_check_ns` (kích hoạt khi `max_check_ns < deref_ns_p99`):
 
 ```json
 {
@@ -442,33 +464,10 @@ Cấu trúc tệp hồ sơ (tạo từ `verum bench --emit-cbgr-profile`):
 }
 ```
 
-Khi một mô-đun xuất hiện trong hồ sơ, chi phí đo được sẽ được ưu tiên —
-quy tắc kích hoạt khi `max_check_ns < deref_ns_p99`. Khi tệp hồ sơ bị thiếu
-hoặc không phân tích cú pháp được, hệ thống quay về chế độ tĩnh mặc định và
-hiển thị một cảnh báo trên stderr.
-
-
-Tham chiếu CBGR (tham chiếu thế hệ dựa trên quyền năng) được quản lý (`&` / `&mut`,
-~15 ns mỗi lần giải tham chiếu) được sử dụng trong một mô-đun có ngân sách
-`[lint.cbgr_budgets].max_check_ns` thấp hơn chi phí tĩnh cho mỗi lần giải tham chiếu.
-Hãy nâng cấp lên `&checked` (được trình biên dịch chứng minh, 0 ns) hoặc `&unsafe`
-(an toàn thủ công, 0 ns).
-
-```toml
-[lint.cbgr_budgets]
-default_check_ns = 15            # mặc định: khớp với đặc tả
-
-[lint.cbgr_budgets.modules]
-"app.handlers.*" = { max_check_ns = 30 }
-"core.runtime.*" = { max_check_ns = 0 }    # 0 = cấm tham chiếu được quản lý
-```
-
-Cơ chế phân giải: mẫu mô-đun cụ thể nhất sẽ thắng; nếu không khớp thì quay về
-`default_check_ns`. Việc thực thi là **tĩnh**: nếu ngân sách được cấu hình thấp hơn
-`15 ns` (một lần giải tham chiếu đơn rẻ nhất), mọi tham chiếu `&` được quản lý
-bên trong mô-đun khớp mẫu đều kích hoạt cảnh báo. Kiểm tra này đóng vai trò như
-một dây bẫy — đặt ngân sách cho các mô-đun nóng (hot module) và trình lint sẽ
-gắn cờ mọi dạng tham chiếu *không thể* đáp ứng ngân sách đó, ngay cả trước khi chạy hồ sơ đo đạc.
+Khi `measurements` bị bỏ qua, bị thiếu hoặc không phân tích cú pháp được, hệ thống
+sẽ áp dụng ước lượng tĩnh 15 ns cho mỗi lần giải tham chiếu (và phát ra một cảnh
+báo trên stderr nếu tệp được cấu hình phân tích cú pháp thất bại): mọi mô-đun có
+ngân sách dưới 15 ns đều gắn cờ mọi tham chiếu `&` / `&mut` được quản lý ở chế độ tĩnh.
 
 ## Phong cách mã nguồn {#style}
 
@@ -635,8 +634,8 @@ các tầng (layers) và/hoặc các lệnh cấm (bans):
 
 ```toml
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "stdlib"] }
-domain = { allow_imports = ["core", "stdlib", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.architecture.bans]
 "core.crypto" = ["core.testing"]
@@ -793,11 +792,11 @@ enabled = true
 ### `mount-cycle-via-stdlib` — *warn* {#mount-cycle-via-stdlib-warn}
 
 Một tệp trong tập mã nguồn người dùng `mount` một đường dẫn thư viện chuẩn
-(`stdlib.X` hoặc `core.X`) có đoạn đầu tiên không thuộc thư viện chuẩn trùng với
+(`core.X`, hoặc dạng cũ `stdlib.X`) có đoạn đầu tiên sau tiền tố trùng với
 một không gian tên cấp cao nhất của người dùng. Quy tắc bắt chu trình đi vòng mà
 `circular-import` bỏ sót vì thư viện chuẩn là một hộp đen theo góc nhìn của trình
 lint. Dương tính giả rất hiếm nhưng có thể xảy ra — hãy tắt bằng
-`@allow("mount-cycle-via-stdlib")` khi đường dẫn thư viện chuẩn đó là một chuyển
+`@allow("mount-cycle-via-stdlib")` khi đường dẫn đó là một chuyển
 tiếp hợp lệ của một tên khác.
 
 ### `pub-exports-unsafe` — *warn* {#pub-exports-unsafe-warn}
@@ -857,20 +856,23 @@ bản đọc *chuỗi*, và mỗi bộ máy là công cụ phù hợp cho một 
 
 ## Các nhóm lint nội bộ trình biên dịch {#compiler-internal-lint-families}
 
-Các quy tắc lint ở trên dùng định danh dạng **kebab-case** và kích hoạt trên mã nguồn
-người dùng. Một tầng lint thứ hai được kích hoạt từ bên trong trình biên dịch — chúng bắt
-sự sai lệch giữa mã người dùng và các hệ thống con intrinsic / staged-meta / stdlib.
-Các quy tắc này dùng định danh dạng **snake_case** (dạng truyền tải mà
-`verum lint -D <name>`, `[lint.severity]`, `@allow / @deny / @warn` kỳ vọng) cùng các mã
-`Wxxxx` / `Exxxx` lấy từ ba dải mã dành riêng:
+Các quy tắc `verum lint` độc lập ở trên dùng định danh dạng **kebab-case** và
+được liệt kê bởi `verum lint --list-rules`. Một tập hợp các lint nội bộ trình
+biên dịch tách biệt (được định nghĩa trong `verum_compiler::lint`) kích hoạt trong
+quá trình biên dịch (`verum build`) để bắt sự sai lệch trong các hệ thống con
+intrinsic, staged-meta và thư viện chuẩn. Các quy tắc này dùng định danh dạng
+**snake_case** cùng các mã `Wxxxx` / `Exxxx` lấy từ ba dải mã:
 
-  * `09xx` — chẩn đoán lời gọi nội tại (intrinsic).
-  * `10xx` — chẩn đoán đánh giá siêu lập trình theo giai đoạn (staged-meta).
-  * `11xx` — rủi ro API thư viện chuẩn.
+* `09xx` — chẩn đoán lời gọi nội tại (`W0900`–`W0903`, `E0900`–`E0906`).
+* `10xx` — chẩn đoán đánh giá siêu lập trình theo giai đoạn (`W1000`–`W1002`, `E1000`–`E1005`).
+* `05xx` — rủi ro API thư viện chuẩn (`W0505` / `E0500`).
 
-Bạn áp dụng chúng theo cùng cách như các quy tắc kebab-case ở trên (cờ CLI,
-tệp cấu hình, thuộc tính) — trình lint chấp nhận cả hai dạng định danh trên cùng
-các bề mặt cấu hình đó.
+Trên `verum build`, các cờ `-D <name>`, `-W <name>`, `-A <name>` và `-F <name>`
+cấu hình các lint khi dựng được chấp nhận bởi `verum_compiler::lint::LintConfig`
+(tất cả các quy tắc `intrinsic_*` / `missing_intrinsic`, `missing_docs`,
+`missing_param_docs`, `doc_integrity`, và `warnings`). Các nhóm nội bộ trình
+biên dịch này tách biệt khỏi danh mục `verum lint` và không xuất hiện trong
+`verum lint --list-rules`.
 
 ### `intrinsic_*` — chẩn đoán lời gọi nội tại (intrinsic) {#intrinsic-intrinsic-call-diagnostics}
 
@@ -891,27 +893,23 @@ theo cách không khớp với cấu trúc trong sổ đăng ký (registry).
 ### Chẩn đoán siêu lập trình theo giai đoạn (staged-meta) {#staged-meta-diagnostics}
 
 Kích hoạt từ trình đánh giá siêu lập trình theo giai đoạn (các lượt đánh giá ở thời điểm
-`@meta` / `@const` / `@derive` / `@cfg`) khi kỷ luật phân giai đoạn bị vi phạm.
+`meta fn` / `meta(N)` / `@const` / `@derive` / `@cfg`) khi kỷ luật phân giai đoạn bị vi phạm.
 
 | Quy tắc                    | Mặc định | Mã Warn / Error | Kích hoạt trên                                                                                     |
 |-------------------------|---------|-------------------|----------------------------------------------------------------------------------------------|
-| `stage_mismatch`        | error   | `W1000` / `E1001` | Biểu thức ở giai đoạn runtime được tham chiếu từ thân `@meta` (hoặc ngược lại).                  |
-| `cross_stage_call`      | error   | `W1000` / `E1002` | `@meta fn` được gọi từ hàm runtime hoặc ngược lại mà không có thuộc tính cầu nối giai đoạn.  |
-| `stage_overflow`        | error   | `W1000` / `E1003` | Chỉ số giai đoạn vượt quá độ sâu tháp giai đoạn (stage-tower) đã cấu hình.                                        |
-| `cyclic_stage`          | error   | `W1000` / `E1004` | Đồ thị lời gọi giai đoạn chứa chu trình (sẽ không dừng tại thời điểm `@const`).                      |
-| `invalid_stage_escape`  | error   | `W1000` / `E1005` | Biểu thức thoát `@const` (ví dụ `escape! { ... }`) dùng trong ngữ cảnh mà giai đoạn của nó chưa được ràng buộc.       |
-| `unused_stage`          | warn    | `W1001` / `E1000` | Một mục nhập `@meta` được đưa vào phạm vi nhưng không bao giờ được khởi tạo tại bất kỳ điểm đánh giá meta nào.   |
-| `stage_downgrade`       | warn    | `W1002` / `E1000` | Giai đoạn bị hạ cấp tường minh qua thuộc tính; được gắn cờ để lượt kiểm toán có thể rà soát lựa chọn này.  |
+| `stage_mismatch`        | error   | `W1000` / `E1001` | `quote { ... }` trong hàm `meta` / `meta(N)` sinh mã cho sai giai đoạn (Giai đoạn N phải sinh Giai đoạn N−1). |
+| `cross_stage_call`      | error   | `W1000` / `E1002` | Hàm `meta` bậc cao hơn gọi trực tiếp một hàm bậc thấp hơn thay vì sinh mã gọi nó. |
+| `stage_overflow`        | error   | `W1000` / `E1003` | Hàm khai báo một giai đoạn vượt quá `max_stage_level` được cấu hình trong `Verum.toml`.            |
+| `cyclic_stage`          | error   | `W1000` / `E1004` | Đồ thị lời gọi giai đoạn giữa các hàm `meta` chứa chu trình (sẽ không dừng tại thời điểm biên dịch). |
+| `invalid_stage_escape`  | error   | `W1000` / `E1005` | Phép thoát giai đoạn `$(stage N){ expr }` (hoặc `lift(expr)`) chỉ định một giai đoạn không hợp lệ hoặc chưa ràng buộc. |
+| `unused_stage`          | warn    | `W1001` / `E1000` | Một hàm `meta(N)` được định nghĩa nhưng không bao giờ được gọi trong quá trình biên dịch.                        |
+| `stage_downgrade`       | warn    | `W1002` / `E1000` | Một hàm `meta(N)` chỉ sinh mã cho Giai đoạn N−2 trở xuống và có thể hạ xuống một giai đoạn thấp hơn. |
 
 ### Rủi ro API thư viện chuẩn {#stdlib-api-hazards}
 
 | Quy tắc              | Mặc định | Mã Warn / Error | Kích hoạt trên                                                                                        |
 |-------------------|---------|-------------------|-------------------------------------------------------------------------------------------------|
 | `map_get_hazard`  | warn    | `W0505` / `E0500` | Dùng `Map.get(key)` ở nơi mà `Map.get_or(key, default)` hoặc khớp mẫu trên giá trị trả về `Maybe` là cách viết được khuyến nghị. |
-
-Các tên được liệt kê trong phần này được xuất nguyên văn bởi
-`verum lint --list-rules` và chấp nhận cùng các điều khiển mức độ nghiêm trọng
-như mọi quy tắc khác.
 
 ## Cách điều khiển mức độ nghiêm trọng của quy tắc {#how-to-control-rule-severity}
 
@@ -930,22 +928,25 @@ extends = "strict"           # nâng các cảnh báo safety/verification thành
 # 3. Theo danh mục — ngầm định thông qua bảng preset ở trên.
 ```
 
-Ngoài ra còn có điều khiển ngay tại điểm gọi bên trong mã nguồn — phạm vi cụ thể
-nhất sẽ thắng, ghi đè cả `[lint.severity]` lẫn cờ CLI:
+Ngoài ra còn có điều khiển ngay tại điểm gọi bên trong mã nguồn — tên quy tắc
+kebab-case phải được bọc trong dấu ngoặc kép như chuỗi ký tự (nếu không có
+ngoặc kép, `unused-import` sẽ được phân tích cú pháp thành phép trừ). Phạm vi mã
+nguồn cụ thể nhất sẽ thắng khi chồng lấn, và `@allow` triệt tiêu các chẩn đoán
+khớp trước khi quá trình tra cứu mức độ nghiêm trọng từ cấu hình chạy:
 
 ```verum
-@allow(unused-import, reason = "needed by derive macro to see it")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "needed by derive macro to see it")
+mount core.base.protocols.*;
 
-@deny(unused-result)
+@deny("unused-result")
 fn must_use_result() -> Result<Int, Error> { /* ... */ }
 
-@warn(redundant-clone)
+@warn("redundant-clone")
 type LegacyShim is { /* opt this type back into stricter checking */ };
 ```
 
-Tên quy tắc truyền vào `@allow / @deny / @warn` chính là định danh
-hiển thị trong `verum lint --list-rules`.
+Tên quy tắc truyền vào `@allow` / `@deny` / `@warn` chính là định danh
+kebab-case hiển thị trong `verum lint --list-rules`.
 
 ## Xem thêm {#see-also}
 

@@ -4,7 +4,7 @@ title: Quantificatori
 description: "forall ed exists — espressioni quantificate universalmente ed esistenzialmente."
 locale: "it"
 canonicalId: "language/quantifiers"
-canonicalSha256: "283790564a006eb0"
+canonicalSha256: "7e7194128ff50d6a"
 slug: "/it/docs/language/quantifiers"
 ---
 
@@ -169,7 +169,7 @@ Verifiche delle specifiche supportate da SMT:
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -230,7 +230,7 @@ parallelo) oppure di scrivere una prova esplicita tramite
 Alcune regole pratiche:
 
 1. **Preferisci domini limitati.** `forall i in 0..n. ...` è quasi sempre più
-   facile di `forall i: Int. 0 <= i < n => ...`.
+   facile di `forall i: Int. (0 <= i && i < n) => ...`.
 2. **Svolgi i quantificatori annidati.** `forall i. exists j. P` è più difficile
    di `exists j. forall i. P` quando la scelta è indipendente da `i`. Riordina
    se la matematica lo consente.

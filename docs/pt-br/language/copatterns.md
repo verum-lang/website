@@ -4,7 +4,7 @@ title: Copadrões e Coindução
 description: "Estruturas de dados infinitas via observações — `cofix`, corpos de copadrão e produtividade."
 locale: "pt-br"
 canonicalId: "language/copatterns"
-canonicalSha256: "a1a42f906734e5e2"
+canonicalSha256: "d0a0de884fc0b22e"
 slug: "/pt-br/docs/language/copatterns"
 ---
 
@@ -64,6 +64,9 @@ fn_keyword      = 'fn' , [ '*' ] ;
 function_modifiers = [ 'pure' ] , [ meta_modifier ] , [ 'async' ]
                    , [ 'cofix' ] , [ 'unsafe' ] | epsilon ;
 
+coinductive_def = ( 'coinductive' | 'codata' ) ,
+                  ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
+
 copattern_body  = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , '}' ;
 copattern_arm   = '.' , identifier , '=>' , expression ;
 ```
@@ -107,9 +110,10 @@ tanto para definições produtivas quanto para improdutivas antes que a verifica
 seja executada.
 :::
 
-## Protocolos coindutivos {#coinductive-protocols}
+## Protocolos e tipos coindutivos {#coinductive-protocols}
 
-O protocolo contra o qual uma função `cofix` responde é comum:
+O protocolo contra o qual uma função `cofix` responde pode ser declarado como
+um protocolo comum:
 
 ```verum
 type Stream<T> is protocol {
@@ -124,8 +128,25 @@ type Conway is protocol {
 };
 ```
 
-Qualquer protocolo cujos métodos retornam o mesmo protocolo (ou outro
-tipo coindutivo) é admissível como alvo de `cofix`.
+A gramática também fornece definições de tipo dedicadas `coinductive` e
+`codata` (`coinductive_def`) para declarar tipos diretamente por suas
+observações (seja como destrutores de método ou como campos de registro):
+
+```verum
+type Stream<A> is coinductive {
+    fn head(&self) -> A;
+    fn tail(&self) -> Stream<A>;
+};
+
+// Grafia em forma de registro (`codata` é um identificador contextual):
+type StreamRecord<A> is codata {
+    head: A,
+    tail: StreamRecord<A>,
+};
+```
+
+Qualquer protocolo ou tipo coindutivo cujas observações retornam o mesmo
+tipo (ou outro tipo coindutivo) é admissível como alvo de `cofix`.
 
 ## Exemplo resolvido: números de Hamming {#worked-example-hamming-numbers}
 
@@ -176,8 +197,13 @@ cofix fn zip<A, B>(a: Stream<A>, b: Stream<B>) -> Stream<(A, B)> {
 }
 
 fn take<T>(s: Stream<T>, n: Int) -> List<T> {
-    if n == 0 { List.new() }
-    else      { List.prepend(s.head(), take(s.tail(), n - 1)) }
+    if n <= 0 {
+        List.new()
+    } else {
+        let mut rest = take(s.tail(), n - 1);
+        rest.insert(0, s.head());
+        rest
+    }
 }
 ```
 
@@ -205,7 +231,7 @@ um `Stream` cujas observações realizam E/S:
 
 ```verum
 async cofix fn readings() -> AsyncStream<Reading>
-    using [SensorBus]
+    using [bus: SensorBus]
 {
     .head => bus.read().await,
     .tail => readings(),

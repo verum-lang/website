@@ -4,7 +4,7 @@ title: Kurulum
 description: "Kararlı sürüm durumunu kontrol edin, Linux, macOS veya Windows için bir dev derlemesi kurun ya da Verum'u kaynak koddan derleyin."
 locale: "tr"
 canonicalId: "getting-started/installation"
-canonicalSha256: "3ea24fad92ff67ed"
+canonicalSha256: "47abd39a50aaace8"
 slug: "/tr/docs/getting-started/installation"
 ---
 
@@ -333,14 +333,18 @@ Her iki yol da ilk seferde aynı uçtan uca işi yapar:
   (4 çekirdekli bir makinede ~30–60 dk, cargo `warning:` satırları dışında
   tamamen sessizdir);
 - her çalışma alanı sandığı tam varsayılan özellik kümesiyle derlenir
-  (`verification`, `parallel-compilation`, `incremental`, `profiling`,
-  `distributed-cache`, `redis-cache`, `ipfs`).
+  (`default = ["runtime", "embedded-aot", "embedded-studio"]`, burada
+  `runtime` şu özellikleri etkinleştirir: `parallel-compilation`,
+  `incremental`, `profiling`, `verification`, `distributed-cache`,
+  `redis-cache` ve `ipfs`).
 
-Kullanıcıya görünür her yetenek varsayılan olarak AÇIKTIR — hatırlamanız
-gereken bir `--features verification` seçeneği yoktur. Yalnızca kısıtlı bir
-ikili dosya dağıtmak için özel bir nedeniniz varsa tekil özellikleri devre
-dışı bırakın (örneğin doğrulamasız bir derleme için
-`--no-default-features --features parallel-compilation`).
+Kullanıcıya görünür her yetenek — paketlenmiş SMT motoru (`verum_smt`),
+gömülü LLVM AOT kod üretimi (`embedded-aot`) ve gömülü Verum Studio
+(`embedded-studio`) dahil — varsayılan olarak AÇIKTIR. `embedded-aot`
+veya `embedded-studio` özelliklerini dışarıda bırakmak, yerleşik AOT
+derlemesi veya Studio olmadan bir CLI derler ve bu özelliklere hâlâ
+gereksinim duyuyorsanız eşlikçi `verum-aot` / `verum-studio` ikili
+dosyalarını gerektirir.
 
 Tek seferlik LLVM derlemesine ek olarak Rust çalışma alanının kendisi için
 **10–25 dakika** bekleyin. Sonraki derlemeler değişmeyen bağımlılıkları
@@ -360,23 +364,34 @@ yazdırdığını doğrulayın.
 
 ### Özel Cargo özellikli derlemeler {#custom-cargo-feature-builds}
 
-Varsayılan derleme tüm isteğe bağlı CLI yeteneklerini etkinleştirir
-(`parallel-compilation`, `incremental`, `profiling`, `verification`,
-`distributed-cache`, `redis-cache`, `ipfs`). Hem LLVM kod üretim arka ucu
-hem de biçimsel doğrulama motoru (`verum_smt`), `verum_cli` için koşulsuz
-bağımlılıklardır. En küçük kaynak derlemesinde isteğe bağlı önbellek veya
-IPFS özelliklerini dışarıda bırakmak için `--no-default-features` geçirin ve
-yalnızca gereksinim duyduğunuz özellikleri etkinleştirin:
+`verum_cli`, `default = ["runtime", "embedded-aot", "embedded-studio"]`
+tanımlar; burada `runtime` şu özellikleri etkinleştirir:
+`parallel-compilation`, `incremental`, `profiling`, `verification`,
+`distributed-cache`, `redis-cache` ve `ipfs`. Biçimsel doğrulama motoru
+(`verum_smt`), `verum_cli` için koşulsuz bir bağımlılıktır; oysa LLVM
+AOT kod üretimi (`verum_codegen`, `verum_llvm`, `verum_llvm_sys`,
+`verum_compiler/aot`) `embedded-aot` arkasında isteğe bağlıdır ve Verum
+Studio (`verum_workbench`) `embedded-studio` arkasında isteğe bağlıdır.
+`embedded-aot` veya `embedded-studio` özelliklerini dışarıda bırakmak,
+yerleşik AOT derlemesi veya Studio olmadan bir CLI derler (bu iş
+akışlarını kullanıyorsanız kardeş `verum-aot` / `verum-studio` ikili
+dosyalarını gerektirir).
+
+Yerleşik AOT kod üretimini ve Studio'yu korurken isteğe bağlı
+distributed-cache, Redis ve IPFS özelliklerini dışarıda bırakmak için
+`--no-default-features` geçirin ve tam olarak istediğiniz özellikleri
+etkinleştirin:
 
 ```bash
 cargo build --release -p verum_cli \
     --no-default-features \
-    --features parallel-compilation,incremental,profiling
+    --features embedded-aot,embedded-studio,parallel-compilation,incremental,profiling
 ```
 
-Kaynak koddan derlerken ağaç içi LLVM derlemesini atlamak için
-`VERUM_LLVM_DIR` aracılığıyla önceden derlenmiş bir LLVM 23.1.8 kurulumunu
-gösterin veya önceden derlenmiş bir `dev` arşivi kurun.
+LLVM olmadan yalnızca yorumlayıcı içeren bir ana makine CLI'si
+istiyorsanız `embedded-aot` özelliğini çıkarın veya ağaç içi LLVM
+derlemesini atlamak için `embedded-aot` özelliğini tutup `VERUM_LLVM_DIR`
+değişkenini önceden derlenmiş bir LLVM 23.1.8 kurulumuna yönlendirin.
 
 ## Bir sürüm seçin {#versioned-releases-once-tagged}
 
@@ -483,16 +498,23 @@ solver_timeout_ms = 5000
 # target_cpu = "generic-rv32"
 # target_features = "+m,+c"
 
-[build]
-# derleme zamanı ayarları
+[profile.release]
+# opt_level = 3
+# verification = "runtime"
 ```
 
-Diğer gerçek bölümler: `[dev_dependencies]`, `[build_dependencies]`,
+Diğer etkin bölümler `[dev_dependencies]`, `[build_dependencies]`,
 `[features]`, `[profile]`, `[workspace]`, `[lsp]`, `[registry]`,
-`[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`, `[types]`,
+`[linker]` (`[linker].lto = "thin" | "full"` dahil), `[types]`,
 `[runtime]`, `[codegen]`, `[meta]`, `[protocols]`, `[context]`,
-`[safety]`, `[test]`, `[debug]`. Yalnızca geçersiz kıldığınız alanların
-bulunması gerekir; varsayılanlar yerleşiktir.
+`[safety]`, `[test]` ve `[debug]` bölümlerini içerir. Yalnızca geçersiz
+kıldığınız alanların bulunması gerekir; varsayılanlar yerleşiktir.
+
+Manifest ayrıştırıcısı ileriye dönük bölümler olarak `[build]`,
+`[optimization]`, `[lto]`, `[pgo]` ve `[cross_compile]` bölümlerini de
+kabul eder, ancak bunlar şu anda kod üretiminde etkisizdir — etkin
+eniyileme, hedef ve LTO denetimleri için `[profile.*]`,
+`[llvm].target_triple` (veya CLI `--target`) ve `[linker].lto` kullanın.
 
 `verum.toml` içinde belirli bir `verum` araç zinciri sürümünü sabitlemek
 desteklenmez — bunun yerine ikili dosyayı kurulum katmanında sabitleyin.
@@ -657,10 +679,12 @@ Manifestinizde yükümlülük başına zaman aşımını yükseltin:
 solver_timeout_ms = 10000
 ```
 
-veya tek bir fonksiyonda:
+saniye cinsinden daha yüksek bir CLI zaman aşımı geçirin (`verum verify --timeout 180`,
+varsayılan `120` sn) veya tek bir fonksiyona `timeout` (milisaniye
+cinsinden) ek açıklamasını ekleyin:
 
 ```verum
-@verify(formal, timeout_ms = 10000)
+@verify(formal, timeout = 10000)
 fn hard_to_prove() { ... }
 ```
 

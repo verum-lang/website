@@ -1,9 +1,9 @@
 ---
-title: "Khi nào nên dùng `&checked T` so với `&T` so với `&unsafe T`"
+title: "Khi nào nên dùng &checked T so với &T so với &unsafe T"
 description: "Ba tầng tham chiếu, một quyết định."
 locale: "vi"
 canonicalId: "cookbook/references"
-canonicalSha256: "8099dc3ce2ef1268"
+canonicalSha256: "30efc9124dea6071"
 slug: "/vi/docs/cookbook/references"
 ---
 

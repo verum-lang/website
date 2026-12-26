@@ -4,7 +4,7 @@ title: "Metaprogramação"
 description: "O sistema de metaprogramação de Verum — uma única linguagem usada em tempo de compilação e em tempo de execução, unificando atributos, derives, macros, quotes, manipuladores de literais e reflexão em tempo de compilação."
 locale: "pt-br"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/pt-br/docs/language/meta/overview"
 ---
 
@@ -174,10 +174,17 @@ registros de reflexão (`FieldInfo`, `VariantInfo`, `FunctionInfo`,
 ### Manipuladores de literais {#literal-handlers}
 
 Literais marcados (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`,
-`sh#"..."`) são analisados e validados em tempo de compilação por meio do
-`LiteralRegistry` do compilador. Manipuladores definidos pelo usuário são
-declarados com `@tagged_literal("tag")` e `@interpolation_handler("name")`.
-Veja [Manipuladores de literais](./literal-handlers).
+`sh#"..."`) atribuem tipos de domínio nominais em `verum_types` e fazem par
+com analisadores em tempo de compilação no `LiteralRegistry` (invocado durante
+`MacroExpansionPhase` em `verum_compiler::api::compile_with_config`). No
+`CompilationPipeline` padrão da CLI (`verum check`, `verum run`,
+`verum build`), a validação de conteúdo do `LiteralRegistry` não é executada —
+`json#` e `sh#` recebem verificações estruturais básicas em tempo de análise
+sintática e `sh#` é rebaixado diretamente para `ShellCommand.new(...)`.
+Manipuladores definidos pelo usuário são declarados com
+`@tagged_literal("tag")` e `@interpolation_handler("name")`. Veja
+[Literais marcados](/pt-br/docs/language/tagged-literals) e
+[Manipuladores de literais](./literal-handlers).
 
 ### Os quatro tipos de macros {#the-four-macro-kinds}
 
@@ -255,7 +262,7 @@ reprodutíveis e cache incremental. Veja
 | Adicionar `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord` ou `Default` | `@derive(...)` |
 | Definir um manipulador de derive personalizado | `@derive_macro("Name")` em uma `meta fn` |
 | Avaliar inline em tempo de compilação para uma constante | `@const(expr)` ou uma `meta fn` |
-| Validar um literal tipado de SQL, regex, JSON, URI ou shell | Literal marcado integrado (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| Escrever um literal tipado por domínio de SQL, regex, JSON, URI ou shell | Literal marcado integrado (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
 | Adicionar um literal marcado específico de domínio | `@tagged_literal("tag")` em uma `meta fn` |
 | Escapar valores interpolados automaticamente | `@interpolation_handler("name")` em uma `meta fn` |
 | Fazer correspondência de padrões sintáticos em sintaxe mais simples | `meta name(params) { pattern => expr }` declarativa |

@@ -5,7 +5,7 @@ description: "CVE çerçevesini felsefi tuzaklardan koruyan disiplin: ifade düz
 slug: "/tr/docs/architecture-types/cve/articulation-hygiene"
 locale: "tr"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE — ifade hijyeni (L6) {#cve-articulation-hygiene-l6}
@@ -323,7 +323,7 @@ $$
 $$
 
 Verum tarafındaki `FixpointClass`
-(`core/architecture/types.vr::FixpointClass`, karşılığı
+(`core.architecture.types.FixpointClass`, karşılığı
 `verum_kernel::arch::FixpointClass`) bu evrensel sınıflandırıcıyı
 doğrudan gerçekleştirir: her bileşenin ayrı bir enum olduğu
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$
@@ -367,7 +367,7 @@ sabitleyen **akıllı kurucular** tarafından üretilir:
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | atıf yapıldığı gibi |
 
 Bir tanık, `fixpoint_class_banach()` çağrılarak ergonomik biçimde
-oluşturulur (çekirdek tarafındaki `FixpointClass::banach()` ile
+oluşturulur (çekirdek tarafındaki `verum_kernel::arch::FixpointClass::banach()` ile
 eşleşir) ve kategori ile endomorfizm sınıfını düz bir etiketin
 içine gizlemek yerine birinci sınıf sorgulanabilir alanlar olarak
 dışa açar.
@@ -388,7 +388,7 @@ genişler.
 tabi tutulur.
 
 **`SelfReferenceWitness`**
-(`core/architecture/types.vr::SelfReferenceWitness`), operatör + sabit
+(`core.architecture.types.SelfReferenceWitness`), operatör + sabit
 nokta çiftini ve atıf yapılan sabit nokta sınıfını paketler:
 
 ```verum
@@ -401,7 +401,7 @@ public type SelfReferenceWitness is {
 
 Tanık, `purpose`, `substrate`, `anchoring` ve `e_sense` ile
 birlikte `ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`
-(`core/architecture/types.vr::ShapeDeclarations`) içinde yer alır.
+(`core.architecture.types.ShapeDeclarations`) içinde yer alır.
 `AP-040`’ın `crates/verum_kernel/src/arch_anti_pattern.rs` içindeki
 `check_self_reference_without_operator` yüklemi, `Shape`’i bir öz-X
 örüntüsü sergileyen herhangi bir cog’un `None` olmayan bir tanık

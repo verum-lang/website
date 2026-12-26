@@ -4,7 +4,7 @@ title: "Model kompilacji"
 description: "Jak kompilator Verum planuje metaprogramowanie — architektura wieloprzebiegowa, piaskownica meta, gwarancje determinizmu oraz limity zasobów."
 locale: "pl"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/pl/docs/language/meta/compilation-model"
 ---
 
@@ -44,16 +44,32 @@ zarejestrowanych procedur obsługi niezależnie od kolejności plików czy dekla
 
 ### Przebieg 2 — Rozwijanie makr {#pass-2-expand-macros}
 
-Korzystając z rejestrów z Przebiegu 1, faza rozwijania makr rozwija konstrukcje
-czasu kompilacji:
+Korzystając z rejestrów z Przebiegu 1, `MacroExpansionPhase`
+(`crates/verum_compiler/src/phases/macro_expansion.rs`, wpięta do
+`verum_compiler::api::compile_with_config`) rozwija konstrukcje czasu
+kompilacji:
 
 1. Wbudowane wyprowadzenia źródłowe (`Clone`, `PartialEq`, `Eq`, `Hash`,
    `TypedRow`, `MysqlTypedRow`, a także projektowe `Ord` i `Default`) generują
    zwykłe bloki `implement`.
-2. Literały ze znacznikiem są parsowane i walidowane przez `LiteralRegistry`.
+2. Literały znakowane (`LiteralKind::Tagged`) są parsowane i walidowane
+   przez `LiteralRegistry`.
 3. `MetaLinter` analizuje funkcje meta pod kątem niebezpiecznych wzorców (`@safe`/`@unsafe`).
 4. Wstawki `quote` są rozwijane pod kontrolą systemu higieny, po czym następuje
    sprawdzenie higieny po wstawieniu, aby wychwycić przypadkowe przechwycenie nazw.
+
+:::note{title="Domyślny potok CLI a `MacroExpansionPhase`"}
+
+Domyślny `CompilationPipeline` CLI (`verum check`, `verum run`, `verum build`)
+nie wywołuje `LiteralRegistry::parse_literal` na literałach znakowanych:
+`verum_fast_parser` sprawdza podstawową strukturę dla `json#` i `sh#`,
+`verum_types` przypisuje nominalne typy znaczników, a `verum_vbc` obniża `sh#`
+bezpośrednio do `ShellCommand.new(...)`. Zobacz
+**[Literały znakowane](/pl/docs/language/tagged-literals)** oraz
+**[Procedury obsługi literałów](./literal-handlers)**, aby poznać dokładną
+granicę potoków.
+
+:::
 
 ### Przebieg 3 — Analiza semantyczna {#pass-3-semantic-analysis}
 

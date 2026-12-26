@@ -4,7 +4,7 @@ title: 型別
 description: "Verum 的統一型別系統 — 基本型別、記錄型別、和型別、元組、陣列、切片、函式、泛型、精化型別、相依型別與權能型別。"
 locale: "zh-tw"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/zh-tw/docs/language/types"
 ---
 
@@ -336,10 +336,13 @@ fn make_iter() -> some I: Iterator<Item = Int> { 0..100 }
 ## 動態（協定）物件 {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P` 是執行期多型的協定物件。`List<T>` 可直接從陣列實字 `[a, b, c]` 建構——無須任何集合巨集。關於何時應優先使用靜態泛型邊界而非 `dyn`，請參閱 **[協定](/zh-tw/docs/language/protocols)**。
+`dyn P` 是無大小（unsized）的執行期多型協定物件，因此異質集合會儲存盒裝擁有權控制代碼（`Heap<dyn P>`）或借用參考（`&dyn P`），而非未盒裝的值。`List<T>` 可直接從陣列實字 `[a, b, c]` 建構——無須任何集合巨集。關於何時應優先使用靜態泛型邊界而非 `dyn`，請參閱 **[協定](/zh-tw/docs/language/protocols)**。
 
 ## 泛型 {#generics}
 

@@ -4,7 +4,7 @@ title: Kiểu quyền năng
 description: "Thu hẹp quyền năng an toàn kiểu với `T with [Read, Write, ...]`."
 locale: "vi"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ed17863073773bb"
+canonicalSha256: "2579012bed96def0"
 slug: "/vi/docs/language/capability-types"
 ---
 
@@ -125,7 +125,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -153,28 +153,39 @@ Các giao thức trong thư viện chuẩn được tổng quát hóa theo yêu 
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 Một `Mutation` không thể chấp nhận `DatabaseReadOnly` — ràng buộc giao thức nghiêm cấm điều đó.
 
-## Khẳng định quyền năng tại vị trí gọi hàm {#capability-assertion-at-call-sites}
+## Kiểm tra quyền năng tại các ranh giới {#capability-assertion-at-call-sites}
 
-Đối với các API xuyên ranh giới (FFI, các ranh giới ngữ cảnh không có kiểu), nội tại **`assert_capability`** thực hiện một kiểm tra lúc chạy duy nhất và thu hẹp kiểu:
+Bên trong mã Verum thông thường, việc kiểm tra quyền năng hoàn toàn mang tính
+tĩnh — kiểu tham số hàm (`db: Database with [Read, Write]`) thực thi phép thu
+hẹp tại thời điểm biên dịch mà không cần bất kỳ macro hay ép kiểu nào lúc chạy.
+
+Tại các ranh giới không định kiểu (chẳng hạn handle FFI hoặc bộ mô tả bên ngoài),
+hãy bọc ranh giới đó trong một hàm khởi tạo có kiểm tra để xác thực quyền và trả
+về `Result` mang kiểu quyền năng đã được thu hẹp:
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // panic nếu thiếu
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-Bên trong mã Verum thông thường hiếm khi cần tới lối thoát này — quan hệ kiểu con tĩnh tự động mang theo các quyền năng xuyên suốt chương trình.
+Sau khi khởi tạo, quan hệ kiểu con tĩnh tự động mang theo tập quyền năng xuyên
+suốt mọi lời gọi ở tầng dưới.
 
 ## Quan hệ với `&T`, `&mut T`, và các tầng tham chiếu {#relationship-with-t-mut-t-and-tiers}
 

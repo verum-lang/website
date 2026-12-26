@@ -1,44 +1,63 @@
 ---
 sidebar_position: 8
 title: Trình xử lý literal
-description: 'Các tagged literal tại thời điểm biên dịch (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), nội suy có gắn thẻ (`${expr}`), `@tagged_literal` và `@interpolation_handler`.'
+description: 'Tagged literal (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), bộ phân tích `LiteralRegistry`, nội suy có gắn thẻ (`${expr}`), `@tagged_literal` và `@interpolation_handler`.'
 locale: "vi"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "533381eef2b053bf"
+canonicalSha256: "b7e3db2704d6987b"
 slug: "/vi/docs/language/meta/literal-handlers"
 ---
 
 # Trình xử lý literal {#literal-handlers}
 
-Verum kiểm chứng các literal đặc thù miền ngay tại thời điểm biên dịch thay vì
-để các truy vấn SQL, biểu thức chính quy, ngày tháng, URI, tài liệu JSON hay
-lệnh shell ở dạng chuỗi `Text` chưa kiểm tra.
+Kiến trúc trình xử lý literal của Verum tách biệt các literal đặc thù miền —
+truy vấn SQL, biểu thức chính quy, ngày tháng, URI, tài liệu JSON và lệnh
+shell — khỏi chuỗi `Text` không định kiểu thông qua các kiểu miền định danh và
+bộ phân tích thời điểm biên dịch trong `LiteralRegistry`.
 
 Văn phạm (`grammar/verum.ebnf`) hỗ trợ:
 
 - **Tagged literal** — `tag#"content"` (chuỗi thường có ký tự thoát) và
   `tag#"""content"""` (chuỗi thô nhiều dòng).
 - **Tagged interpolated literal** — `tag#"prefix ${expr} suffix"` và
-  `tag#"""... ${expr} ..."""`, kết hợp phân tích cú pháp miền tại thời điểm biên
-  dịch với phép nội suy `${expr}` an toàn.
+  `tag#"""... ${expr} ..."""`, kết hợp thẻ miền với phép nội suy `${expr}`.
 - **Chuỗi định dạng và trình xử lý nội suy an toàn** — `f"..."` / `fmt"..."` tích
   hợp sẵn và các trình xử lý tùy chỉnh được khai báo bằng
   `@interpolation_handler("name")`.
 
+:::warning{title="Phạm vi quy trình: `MacroExpansionPhase` so với CLI mặc định"}
+
+Quá trình phân tích đầy đủ tại thời điểm biên dịch thông qua
+`LiteralRegistry::parse_literal` chạy trong `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`) khi xử lý các nút
+`LiteralKind::Tagged`.
+
+`CompilationPipeline` mặc định của CLI (`verum check`, `verum run`,
+`verum build`) hiện **không** gọi `LiteralRegistry::parse_literal`: nó chạy các
+kiểm tra cấu trúc cơ bản lúc phân tích cú pháp trên `json#` và `sh#`
+(`verum_fast_parser`), gán kiểu thẻ định danh trong `verum_types`, và hạ bậc
+trực tiếp `sh#` xuống `core.shell.command.ShellCommand.new(...)` với thoát ký tự
+POSIX (`Escaper.posix`), mà không kiểm chứng nội dung ở các thẻ khác. Xem
+**[Tagged literal](/vi/docs/language/tagged-literals)** để biết bảng kiểu đầy đủ
+và hành vi hạ bậc của CLI mặc định.
+
+:::
+
 ## Vì sao cần trình xử lý literal {#why-literal-handlers}
 
 ```verum
-// Không có tagged literal — Text thuần túy, lỗi chờ đến lúc chạy:
+// Text thuần túy — không có kiểu miền:
 let raw_sql: Text = "SELECT * FROM users WHERE id = ?";
 let raw_re: Text = """^[a-z]+@[a-z]+\.[a-z]+$""";
 
-// Có tagged literal — được phân tích và kiểm chứng tại thời điểm biên dịch:
+// Tagged literal — kiểu miền định danh, kèm bộ phân tích LiteralRegistry:
 let q = sql#"SELECT * FROM users WHERE id = ${user_id}";
 let re = rx#"^[a-z]+@[a-z]+\.[a-z]+$";
 let created = d#"2025-01-15T10:30:00Z";
 ```
 
-Lỗi cú pháp bên trong một tagged literal được báo cáo tại thời điểm biên dịch
+Khi `MacroExpansionPhase` gọi `LiteralRegistry::parse_literal`, lỗi cú pháp bên
+trong một tagged literal được hỗ trợ sẽ được báo cáo tại thời điểm biên dịch
 cùng với vị trí mã nguồn (span) của literal đó.
 
 ## Tagged literal {#tagged-literals}
@@ -56,8 +75,9 @@ tagged_interpolation = '${' , expression , '}' ;
 ### Dạng nhiều dòng {#multi-line-form}
 
 Dấu nháy ba `"""..."""` là chuỗi thô nhiều dòng (không xử lý ký tự thoát bằng
-dấu gạch chéo ngược; viết `""""` cho một cụm nháy ba literal) trong khi vẫn cho
-phép nội suy `${expr}` ở các tagged interpolated literal:
+dấu gạch chéo ngược; `"` và `""` lồng bên trong được giữ nguyên theo nghĩa đen, và
+một dãy `N >= 3` dấu nháy liên tiếp sẽ đóng literal với `N - 3` dấu nháy literal
+ở cuối) trong khi vẫn cho phép nội suy `${expr}` ở các tagged interpolated literal:
 
 ```verum
 let payload = json#"""
@@ -75,26 +95,27 @@ let query = sql#"""
 """;
 ```
 
-### Các tagged literal tích hợp sẵn đi kèm trình biên dịch {#built-in-tagged-literals-shipped-with-the-compiler}
+### Các tagged literal tích hợp sẵn trong `LiteralRegistry` {#built-in-tagged-literals-shipped-with-the-compiler}
 
-Trình biên dịch đăng ký sẵn các bộ phân tích tagged literal tích hợp này trong
-`LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`):
+`LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`) đăng ký sẵn
+các bộ phân tích tagged literal tích hợp này cho `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`):
 
-| Thẻ | Biểu diễn sau phân tích | Mô tả |
-|-----|-------------------------|-------|
+| Thẻ | Biến thể `ParsedLiteral` | Mô tả |
+|-----|--------------------------|-------|
 | `d#`, `date#`, `datetime#` | `DateTime` (dấu thời gian Unix) | Ngày / ngày-giờ ISO 8601 (ví dụ: `d#"2025-01-15T10:30:00Z"`) |
 | `duration#`, `dur#` | `Duration` (nano-giây) | Literal khoảng thời gian (ví dụ: `dur#"500ms"`, `duration#"2h30m"`) |
-| `rx#`, `regex#` | `Regex` | Biểu thức chính quy được kiểm chứng tại thời điểm biên dịch |
+| `rx#`, `regex#` | `Regex` | Trình kiểm chứng biểu thức chính quy |
 | `interval#` | `Interval` | Khoảng số với cận đóng/mở (ví dụ: `interval#"[0, 100)"`) |
 | `mat#`, `matrix#` | `Matrix` | Ma trận số thực dấu phẩy động theo thứ tự ưu tiên hàng (ví dụ: `mat#"[[1, 2], [3, 4]]"`) |
-| `url#`, `uri#` | `Uri` | URI / URL được kiểm chứng theo RFC 3986 |
-| `email#` | `Email` | Địa chỉ email đã được kiểm chứng |
-| `uuid#`, `guid#` | `Uuid` | UUID đã được kiểm chứng và chuẩn hóa |
-| `json#` | `Json` | Giá trị JSON được kiểm chứng tại thời điểm biên dịch |
-| `xml#` | `Xml` | Tài liệu XML được kiểm chứng tại thời điểm biên dịch |
-| `yaml#`, `yml#` | `Yaml` | Tài liệu YAML được kiểm chứng tại thời điểm biên dịch |
-| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | SQL được kiểm chứng tại thời điểm biên dịch với thẻ phương ngữ, các khe tham số `${expr}` và dấu vân tay câu lệnh 64-bit |
-| `sh#` | `ShellCmd` | Mẫu lệnh shell được hạ xuống `core.shell.exec.sh()` với `${expr}` tự động thoát qua `core.shell.escape.Escaper.posix` (`$unsafe{...}` bỏ qua việc thoát bên trong `unsafe`) |
+| `url#`, `uri#` | `Uri` | Bộ phân tích URI / URL theo RFC 3986 |
+| `email#` | `Email` | Bộ phân tích địa chỉ email |
+| `uuid#`, `guid#` | `Uuid` | Bộ phân tích UUID chuẩn hóa |
+| `json#` | `Json` | Bộ phân tích JSON (cũng được kiểm tra cấu trúc lúc phân tích cú pháp trong CLI mặc định) |
+| `xml#` | `Xml` | Bộ phân tích tài liệu XML |
+| `yaml#`, `yml#` | `Yaml` | Bộ phân tích tài liệu YAML |
+| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Bộ phân tích SQL với thẻ phương ngữ, các khe tham số `${expr}` và dấu vân tay câu lệnh 64-bit |
+| `sh#` | `ShellCmd` | Mẫu lệnh shell; trong sinh mã VBC (`verum_vbc`) hạ bậc trực tiếp xuống `core.shell.command.ShellCommand.new(...)` với `${expr}` tự động thoát qua `core.shell.escape.Escaper.posix` (`$unsafe{...}` bỏ qua việc thoát) |
 
 Ngoài ra, `contract#"..."` được nhận diện trong văn phạm cho các chú thích
 hợp đồng kiểm chứng hình thức.
@@ -130,14 +151,21 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Cơ chế điều phối hiện tại cho trình xử lý `@tagged_literal` tùy chỉnh"}
+:::note{title="Cơ chế điều phối hiện tại cho trình xử lý `@tagged_literal` tích hợp và tùy chỉnh"}
 
-Các thẻ tích hợp sẵn liệt kê ở trên chạy bộ phân tích đầy đủ tại thời điểm biên
-dịch trong `LiteralRegistry`. Các trình xử lý `@tagged_literal("tag")` do người
-dùng định nghĩa được kiểm chứng và đăng ký vào `LiteralRegistry` trong Pha 1,
-còn việc gọi hàm xử lý Verum tùy ý của người dùng tại thời điểm biên dịch hiện
-tại tạo ra `ParsedLiteral::Custom` thay vì thực thi trực tiếp thân hàm người
-dùng.
+Trong `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), các
+thẻ tích hợp sẵn liệt kê ở trên chạy bộ phân tích thời điểm biên dịch trong
+`LiteralRegistry` cho các nút `LiteralKind::Tagged`, trong khi các trình xử lý
+`@tagged_literal("tag")` do người dùng định nghĩa được kiểm chứng và đăng ký
+trong Pha 1 và hiện tại tạo ra `ParsedLiteral::Custom` thay vì thực thi trực
+tiếp thân hàm Verum của người dùng.
+
+Trong `CompilationPipeline` mặc định của CLI (`verum check`, `verum run`,
+`verum build`), `LiteralRegistry::parse_literal` không được gọi: các tagged
+literal nhận kiểu định danh trong `verum_types`, kiểm tra cấu trúc cơ bản lúc
+phân tích cú pháp chạy cho `json#` và `sh#`, và `sh#` hạ bậc trực tiếp xuống
+`ShellCommand.new(...)`. Xem
+**[Tagged literal](/vi/docs/language/tagged-literals)**.
 
 :::
 
@@ -166,10 +194,12 @@ public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStrea
 }
 ```
 
-Đối với các mẫu SQL và shell trong mã thông thường hiện nay, hãy ưu tiên các
-dạng nội suy có gắn thẻ tích hợp sẵn `sql#"SELECT * FROM users WHERE id = ${id}"`
-và `sh#"ls -la ${dir}"`, vốn thực hiện phân tích cú pháp, tham số hóa và thoát
-ký tự POSIX tại thời điểm biên dịch trực tiếp trong trình biên dịch.
+Trong mã thực thi trên quy trình CLI mặc định, `sh#"ls -la ${dir}"` hạ bậc trực
+tiếp xuống `ShellCommand.new(...)` với thoát ký tự POSIX tự động trên `${expr}`
+qua cả Tầng 0 lẫn Tầng 1 AOT; việc phân tích khe tham số của
+`sql#"SELECT * FROM users WHERE id = ${id}"` chạy trong `LiteralRegistry` thuộc
+`MacroExpansionPhase` (bên ngoài `MacroExpansionPhase`, hãy dùng các API truy
+vấn tham số hóa trong `core.database` khi thực thi truy vấn lúc chạy).
 
 ## Chú thích an toàn của linter (`@safe` / `@unsafe`) {#linter-safety-annotations-safe-unsafe}
 

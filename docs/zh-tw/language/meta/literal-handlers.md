@@ -1,37 +1,45 @@
 ---
 sidebar_position: 8
 title: 字面值處理器
-description: '編譯期標記字面值（`sql#"..."`、`rx#"..."`、`json#"..."`、`sh#"..."`）、標記插值（`${expr}`）、`@tagged_literal` 與 `@interpolation_handler`。'
+description: '標記字面值（`sql#"..."`、`rx#"..."`、`json#"..."`、`sh#"..."`）、`LiteralRegistry` 剖析器、標記插值（`${expr}`）、`@tagged_literal` 與 `@interpolation_handler`。'
 locale: "zh-tw"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "533381eef2b053bf"
+canonicalSha256: "b7e3db2704d6987b"
 slug: "/zh-tw/docs/language/meta/literal-handlers"
 ---
 
 # 字面值處理器 {#literal-handlers}
 
-Verum 會在編譯期驗證領域專屬的字面值，而不會將 SQL 查詢、正規表示式、日期、URI、JSON 文件或 shell 指令留作未經檢查的 `Text` 字串。
+Verum 的字面值處理器架構透過具名領域型別（nominal domain types）與 `LiteralRegistry` 中的編譯期剖析器，將領域專屬的字面值——SQL 查詢、正規表示式、日期、URI、JSON 文件與 shell 指令——與無型別的 `Text` 字串區隔開來。
 
 文法（`grammar/verum.ebnf`）支援：
 
 - **標記字面值（Tagged literals）** — `tag#"content"`（含跳脫字元的一般字串）與 `tag#"""content"""`（原始多行字串）。
-- **標記插值字面值（Tagged interpolated literals）** — `tag#"prefix ${expr} suffix"` 與 `tag#"""... ${expr} ..."""`，將編譯期領域剖析與安全的 `${expr}` 插值結合在一起。
+- **標記插值字面值（Tagged interpolated literals）** — `tag#"prefix ${expr} suffix"` 與 `tag#"""... ${expr} ..."""`，將領域標記與 `${expr}` 插值結合在一起。
 - **格式字串與安全插值處理器** — 內建的 `f"..."` / `fmt"..."` 以及使用 `@interpolation_handler("name")` 宣告的自訂處理器。
+
+:::warning{title="管線範圍：`MacroExpansionPhase` 與預設 CLI 的差異"}
+
+透過 `LiteralRegistry::parse_literal` 進行的完整編譯期剖析，會在 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）處理 `LiteralKind::Tagged` 節點時執行。
+
+預設的 CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）目前並**不會**呼叫 `LiteralRegistry::parse_literal`：它僅對 `json#` 與 `sh#` 執行基礎的剖析期結構檢查（`verum_fast_parser`），在 `verum_types` 中指派具名標記型別，並將 `sh#` 直接降階為帶有 POSIX 跳脫（`Escaper.posix`）的 `core.shell.command.ShellCommand.new(...)`，而不會驗證其他標記的內容。完整的預設 CLI 型別對照表與降階行為，請參閱 **[標記字面值](/zh-tw/docs/language/tagged-literals)**。
+
+:::
 
 ## 為何需要字面值處理器 {#why-literal-handlers}
 
 ```verum
-// 不使用標記字面值 — 純 Text，錯誤要等到執行期才會發現：
+// 純 Text — 沒有領域型別：
 let raw_sql: Text = "SELECT * FROM users WHERE id = ?";
 let raw_re: Text = """^[a-z]+@[a-z]+\.[a-z]+$""";
 
-// 使用標記字面值 — 在編譯期進行剖析與驗證：
+// 標記字面值 — 具名領域型別，搭配 LiteralRegistry 剖析器：
 let q = sql#"SELECT * FROM users WHERE id = ${user_id}";
 let re = rx#"^[a-z]+@[a-z]+\.[a-z]+$";
 let created = d#"2025-01-15T10:30:00Z";
 ```
 
-標記字面值內部的語法錯誤會在編譯期回報，並附帶該字面值的原始碼範圍。
+當 `MacroExpansionPhase` 叫用 `LiteralRegistry::parse_literal` 時，受支援標記字面值內部的語法錯誤會在編譯期回報，並附帶該字面值的原始碼範圍。
 
 ## 標記字面值 {#tagged-literals}
 
@@ -47,7 +55,7 @@ tagged_interpolation = '${' , expression , '}' ;
 
 ### 多行形式 {#multi-line-form}
 
-三重引號 `"""..."""` 為原始多行字串（不處理反斜線跳脫；若要表示字面意義的三重引號請寫 `""""`），同時在標記插值字面值中仍允許 `${expr}` 插值：
+三重引號 `"""..."""` 為原始多行字串（不處理反斜線跳脫；內嵌的 `"` 與 `""` 皆視為字面字元，而連續 `N >= 3` 個引號會關閉字面值並保留 `N - 3` 個尾端字面引號），同時在標記插值字面值中仍允許 `${expr}` 插值：
 
 ```verum
 let payload = json#"""
@@ -65,25 +73,25 @@ let query = sql#"""
 """;
 ```
 
-### 編譯器隨附的內建標記字面值 {#built-in-tagged-literals-shipped-with-the-compiler}
+### `LiteralRegistry` 中的內建標記字面值 {#built-in-tagged-literals-shipped-with-the-compiler}
 
-編譯器在 `LiteralRegistry`（`crates/verum_compiler/src/literal_registry.rs`）中預先登錄了以下內建標記字面值剖析器：
+`LiteralRegistry`（`crates/verum_compiler/src/literal_registry.rs`）為 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）預先登錄了這些內建標記字面值剖析器：
 
-| 標記 | 剖析後表示法 | 說明 |
-|--------|-----------------------|-------------|
+| 標記 | `ParsedLiteral` 變體 | 說明 |
+|--------|-------------------------|-------------|
 | `d#`、`date#`、`datetime#` | `DateTime`（Unix 時間戳記） | ISO 8601 日期／日期時間（例如 `d#"2025-01-15T10:30:00Z"`） |
 | `duration#`、`dur#` | `Duration`（奈秒） | 持續時間字面值（例如 `dur#"500ms"`、`duration#"2h30m"`） |
-| `rx#`、`regex#` | `Regex` | 編譯期驗證的正規表示式 |
+| `rx#`、`regex#` | `Regex` | 正規表示式驗證器 |
 | `interval#` | `Interval` | 帶有包含／排除邊界的數值區間（例如 `interval#"[0, 100)"`） |
 | `mat#`、`matrix#` | `Matrix` | 列優先順序（row-major order）的浮點矩陣（例如 `mat#"[[1, 2], [3, 4]]"`） |
-| `url#`、`uri#` | `Uri` | 符合 RFC 3986 驗證的 URI / URL |
-| `email#` | `Email` | 經過驗證的電子郵件地址 |
-| `uuid#`、`guid#` | `Uuid` | 經過驗證與正規化的 UUID |
-| `json#` | `Json` | 編譯期驗證的 JSON 值 |
-| `xml#` | `Xml` | 編譯期驗證的 XML 文件 |
-| `yaml#`、`yml#` | `Yaml` | 編譯期驗證的 YAML 文件 |
-| `sql#`、`sql.postgres#`、`pg#`、`psql#`、`sql.sqlite#`、`sqlite#`、`sql.mysql#`、`mysql#` | `Sql` | 編譯期驗證的 SQL，附帶方言標記、`${expr}` 參數插槽與 64 位元陳述式指紋 |
-| `sh#` | `ShellCmd` | 降階為 `core.shell.exec.sh()` 的 shell 指令範本，其中 `${expr}` 會透過 `core.shell.escape.Escaper.posix` 自動跳脫（`$unsafe{...}` 可在 `unsafe` 內繞過跳脫） |
+| `url#`、`uri#` | `Uri` | RFC 3986 URI / URL 剖析器 |
+| `email#` | `Email` | 電子郵件地址剖析器 |
+| `uuid#`、`guid#` | `Uuid` | 正規化 UUID 剖析器 |
+| `json#` | `Json` | JSON 剖析器（在預設 CLI 中亦於剖析期進行結構檢查） |
+| `xml#` | `Xml` | XML 文件剖析器 |
+| `yaml#`、`yml#` | `Yaml` | YAML 文件剖析器 |
+| `sql#`、`sql.postgres#`、`pg#`、`psql#`、`sql.sqlite#`、`sqlite#`、`sql.mysql#`、`mysql#` | `Sql` | SQL 剖析器，附帶方言標記、`${expr}` 參數插槽與 64 位元陳述式指紋 |
+| `sh#` | `ShellCmd` | Shell 指令範本；在 VBC 程式碼產生（`verum_vbc`）中直接降階為 `core.shell.command.ShellCommand.new(...)`，並透過 `core.shell.escape.Escaper.posix` 自動跳脫 `${expr}`（`$unsafe{...}` 可繞過跳脫） |
 
 此外，文法中亦識別 `contract#"..."` 以用於形式化驗證契約註記。
 
@@ -116,9 +124,11 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="目前自訂 `@tagged_literal` 處理器的分派行為"}
+:::note{title="內建與自訂 `@tagged_literal` 處理器目前的分派行為"}
 
-上述內建標記會執行 `LiteralRegistry` 中完整的編譯期剖析器。使用者定義的 `@tagged_literal("tag")` 處理器雖會在 Pass 1 期間於 `LiteralRegistry` 中接受驗證與登錄，但目前在編譯期呼叫任意使用者 Verum 處理器函式時，會產生 `ParsedLiteral::Custom`，而非行內執行該使用者主體。
+在 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）中，上述內建標記會針對 `LiteralKind::Tagged` 節點執行其在 `LiteralRegistry` 中的編譯期剖析器；而使用者定義的 `@tagged_literal("tag")` 處理器則會在 Pass 1 期間接受驗證與登錄，目前會產生 `ParsedLiteral::Custom`，而非行內執行該使用者 Verum 主體。
+
+在預設的 CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）中，不會叫用 `LiteralRegistry::parse_literal`：標記字面值會在 `verum_types` 中取得具名型別，`json#` 與 `sh#` 會執行基礎的剖析期結構檢查，且 `sh#` 會直接降階為 `ShellCommand.new(...)`。請參閱 **[標記字面值](/zh-tw/docs/language/tagged-literals)**。
 
 :::
 
@@ -143,7 +153,7 @@ public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStrea
 }
 ```
 
-在現今一般程式碼中撰寫 SQL 與 shell 範本時，請優先使用內建的標記插值形式 `sql#"SELECT * FROM users WHERE id = ${id}"` 與 `sh#"ls -la ${dir}"`，它們會直接在編譯器中執行編譯期剖析、參數化與 POSIX 跳脫。
+在預設 CLI 管線的可執行程式碼中，`sh#"ls -la ${dir}"` 會在 Tier 0 與 Tier 1 AOT 兩者上直接降階為 `ShellCommand.new(...)`，並對 `${expr}` 自動執行 POSIX 跳脫；`sql#"SELECT * FROM users WHERE id = ${id}"` 的參數插槽剖析則是在 `MacroExpansionPhase` 下於 `LiteralRegistry` 中執行（在 `MacroExpansionPhase` 之外，請於執行期執行查詢時使用 `core.database` 中的參數化查詢 API）。
 
 ## Lint 檢查器安全性註記（`@safe` / `@unsafe`） {#linter-safety-annotations-safe-unsafe}
 

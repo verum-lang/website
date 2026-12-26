@@ -4,7 +4,7 @@ title: Assincronia e Concorrência
 description: "Documentação do Verum: Assincronia e Concorrência."
 locale: "pt-br"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/pt-br/docs/language/async-concurrency"
 ---
 
@@ -71,7 +71,8 @@ A biblioteca `core.async.task.JoinHandle<T>` declara um `Future.Output` igual a 
 [limites de resultado de tarefas](/pt-br/docs/cookbook/async-basics#task-results-and-join-errors)
 para essa distinção, especialmente quando `T` já é um `Result`.
 
-**Limitação conhecida:** aguardar o mesmo manipulador duas vezes era aceito. Não confie no verificador para impor uma disciplina de manipulador de consumidor único. Consuma manipuladores por valor ao coletar resultados de tarefas.
+**Limitação conhecida:** aguardar o mesmo manipulador duas vezes
+é atualmente aceito. Não confie no verificador para impor uma disciplina de manipulador de consumidor único. Consuma manipuladores por valor ao coletar resultados de tarefas.
 
 ### Encaminhamento de contextos {#context-forwarding}
 
@@ -308,8 +309,11 @@ O modo de execução é selecionado separadamente por meio de `[codegen].tier` o
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

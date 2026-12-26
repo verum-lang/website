@@ -4,7 +4,7 @@ title: Mô hình tư duy & Bảng đối chiếu
 description: Chuyển từ Rust, TypeScript, Go hoặc C++ — bảng ánh xạ cú pháp song song và năm chuyển dịch mô hình cốt lõi trong Verum.
 locale: "vi"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "ffde9beaa30b949c"
+canonicalSha256: "9df0ae1e14a7789d"
 slug: "/vi/docs/getting-started/mental-model"
 ---
 
@@ -63,7 +63,7 @@ An toàn bộ nhớ trong Verum được xây dựng trên **CBGR (tham chiếu 
 |------|---------|------------------|------------------------|
 | Tầng 0 (mặc định) | `&T`, `&mut T` | `< 15 ns` | Kiểm tra thế hệ khi giải tham chiếu; không cần chú thích vòng đời. |
 | Tầng 1 | `&checked T` | `0 ns` | Phân tích thoát (escape analysis) chứng minh tĩnh rằng đối tượng được tham chiếu sống lâu hơn tham chiếu. |
-| Tầng 2 | `&unsafe T` | `0 ns` | Đòi hỏi chứng minh an toàn thủ công bên trong mã `unsafe` (hồ sơ `systems` / `research`). |
+| Tầng 2 | `&unsafe T` | `0 ns` | Đòi hỏi chứng minh an toàn thủ công bên trong mã `unsafe` (hồ sơ `systems`). |
 
 Hãy viết `&T` thông thường trước. Khi đo hiệu năng xác định được một vòng lặp nóng, hãy nâng cấp các tham chiếu đã được chứng minh lên `&checked T` mà không cần viết lại cấu trúc dữ liệu xoay quanh tham số vòng đời, và chỉ dành `&unsafe T` cho các ranh giới FFI hoặc bộ cấp phát cấp thấp.
 

@@ -5,7 +5,7 @@ description: "MTAC bandı: zamansal tutarsızlık, karşı-olgusal kırılganlı
 slug: "/tr/docs/architecture-types/anti-patterns/mtac"
 locale: "tr"
 canonicalId: "architecture-types/anti-patterns/mtac"
-canonicalSha256: "3b2324d7d1768f48"
+canonicalSha256: "fd3e684d0a69595b"
 ---
 
 # Kipli-zamansal anti-kalıplar (AP-027 .. AP-032) {#modal-temporal-anti-patterns-ap-027-ap-032}
@@ -163,7 +163,7 @@ altında) `yoneda_verdicts_claimed` içinde iddia edilen her
 
 **Neden önemlidir.** Mimari Yoneda ilkesi uyarınca, iki mimari yalnızca
 ve yalnızca her kanonik gözlemcinin izdüşümü uyuştuğunda
-Yoneda-eşdeğerdir (bkz. [`core.architecture.yoneda`](../../verification/proofs)).
+Yoneda-eşdeğerdir (bkz. [`core.architecture.yoneda`](../operationalisation.md#2-10-core-architecture-yoneda)).
 Herhangi bir gözlemci için izdüşümü değiştirirken — veya kanonik
 gözlemcileri denetimden dışlarken — Yoneda-eşdeğer olduğu iddia edilen
 bir yeniden düzenleme sağlam olmayan bir eşdeğerlik iddiasıdır.

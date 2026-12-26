@@ -4,7 +4,7 @@ title: Generowanie kodu
 description: "Dokumentacja Verum: Generowanie kodu."
 locale: "pl"
 canonicalId: "architecture/codegen"
-canonicalSha256: "17c6cfa27dc65590"
+canonicalSha256: "044698797fa78a9e"
 slug: "/pl/docs/architecture/codegen"
 ---
 
@@ -82,6 +82,7 @@ modułem obniżającym:
 | `static_initialization.ll` | Koordynacja jednorazowej inicjalizacji zmiennych statycznych modułu | `static_initialization.rs` |
 | `recording_guards.ll` | Strażnicy rejestracji gradientów dla automatycznego różniczkowania | `recording_guards.rs` |
 | `dense_hessian.ll` | Pomocnicze funkcje gęstego hesjanu dla automatycznego różniczkowania | `dense_hessian.rs` |
+| `reverse_tape.ll` | Rejestracja taśmy skalarnego automatycznego różniczkowania wstecznego i odtwarzanie VJP | `dense_hessian.rs` |
 
 Pełne zasady autorytetu dyspozycji funkcji wbudowanych, reguły nośników
 zwracanych referencji oraz kontrakty buforów bajtowych FFI opisano w
@@ -200,8 +201,8 @@ emitowane bezpośrednio, zamiast odtwarzania ich z prymitywnych pętli.
 `asm.rs` obniża wyrażenie `@asm(...)` języka Verum bezpośrednio do
 asemblera wstawkowego LLVM dla jąder i sterowników, z typowanymi
 operandami ograniczeń (`in("reg")`, `out("reg")`, `inout("reg")`,
-`sym`) i opcjami (`nostack`, `nomem`, `preserves_flags`, `noreturn`,
-`att_syntax`, `raw`):
+`sym`) i opcjami (`pure`, `volatile`, `nostack`, `nomem`, `readonly`,
+`preserves_flags`, `noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`):
 
 ```verum
 let result: Int = unsafe {
@@ -268,8 +269,11 @@ przejściem do `linalg`.
 
 Wszystkie operacje tensorowe przechodzą przez główny kod operacji
 `TensorExtended` (`0xFC`), rozsyłając według drugiego bajtu
-`TensorSubOpcode` (lub podkodu przepełnienia `TensorExtSubOpcode`)
-zdefiniowanego w `crates/verum_vbc/src/instruction.rs`:
+`TensorSubOpcode` zdefiniowanego w `crates/verum_vbc/src/instruction.rs`.
+Operacje przepełnienia w `TensorExtSubOpcode` używają zarezerwowanego
+bajtu ucieczki `TENSOR_EXT_ESCAPE_SUB_OP = 0xFF` w kopercie poprzedzonej
+długością (`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`,
+pokazanej poniżej przez prefiks kodu operacji `0xFC 0xFF <ext_sub_op>`):
 
 | Podkod VBC (`TensorExtended`, `0xFC`) | Kodowanie | Operacja `verum.tensor` / MLIR | Obniżenie docelowe |
 |---------------------------------------|-----------|--------------------------------|--------------------|
@@ -279,11 +283,11 @@ zdefiniowanego w `crates/verum_vbc/src/instruction.rs`:
 | `TensorSubOpcode::Einsum` | `0xFC 0xF7` | `linalg.generic` | kontrakcja specyficzna dla celu |
 | `TensorSubOpcode::Softmax` | `0xFC 0xFD` | `scf.for` + `arith` | softmax online |
 | `TensorSubOpcode::LayerNorm` | `0xFC 0xFE` | niestandardowa | połączone jądro |
-| `TensorSubOpcode::BatchNorm` | `0xFC 0xFF` | niestandardowa | połączone jądro |
-| `TensorExtSubOpcode::RmsNorm` | `0xFC 0x00` | niestandardowa | połączone jądro |
-| `TensorExtSubOpcode::FlashAttention` | `0xFC 0x01` | `verum.tensor.flash_attention` | funkcja wbudowana producenta |
+| `TensorSubOpcode::BatchNorm` | `0xFC 0xB9` | niestandardowa | połączone jądro |
+| `TensorExtSubOpcode::RmsNorm` | `0xFC 0xFF 0x00` | niestandardowa | połączone jądro |
+| `TensorExtSubOpcode::FlashAttention` | `0xFC 0xFF 0x01` | `verum.tensor.flash_attention` | funkcja wbudowana producenta |
 
-Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0x01`)
+Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`)
 pozostaje pojedynczą operacją `verum.tensor.flash_attention` aż do
 samego celu — obniżanie emituje funkcje wbudowane producenta bezpośrednio,
 zamiast rekonstruować ten wzorzec z `linalg`.

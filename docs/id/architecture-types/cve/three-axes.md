@@ -5,7 +5,7 @@ description: "Constructive / Verifiable / Executable: tiga dimensi independen ya
 slug: "/id/docs/architecture-types/cve/three-axes"
 locale: "id"
 canonicalId: "architecture-types/cve/three-axes"
-canonicalSha256: "1a142ef71235c21f"
+canonicalSha256: "511a058c73c26184"
 ---
 
 # CVE — tiga sumbu (C / V / E) {#cve-three-axes-c-v-e}
@@ -55,7 +55,7 @@ dimanipulasi oleh bahasa sebagai entitas kelas satu.
 | Mode | Arti | Permukaan Verum |
 |------|------|-----------------|
 | **Hadir** | Konstruktor direalisasikan; saksi dapat dikomputasi. | `fn id<T>(x: T) -> T { x }` — identitas polimorfik adalah sebuah konstruktor. |
-| **Parsial** | Konstruktor dirumuskan; tipe saksi ada namun tidak ada penghuni yang diperlihatkan. | `type Halts(p: Program);` (tanpa konstruktor) |
+| **Parsial** | Konstruktor dirumuskan; tipe saksi ada namun tidak ada penghuni yang diperlihatkan. | `type Halts is (Program);` (tanpa konstruktor) |
 | **Absen** | Tidak ada konstruktor, bahkan secara parsial; klaim sepenuhnya deskriptif. | "Masalah ini sulit." |
 
 ### 1.2 Mengapa kekonstruktifan penting {#1-2-why-constructiveness-matters}
@@ -69,9 +69,13 @@ pembedaan ini memiliki konsekuensi nyata:
 - Bukti non-konstruktif memberi tahu program bahwa saksi itu ada
   tetapi tidak menawarkan cara apa pun untuk memperolehnya.
 
-`verum extract` + alur ekstraksi program milik Verum bergantung pada
-kekonstruktifan. Sebuah `[T]` Teorema dengan konten bukti klasik semata
-dapat diekstrak ke metateori, tetapi tidak menjadi kode yang dapat dijalankan.
+Rancangan `verum extract` + alur ekstraksi program milik Verum bergantung pada
+kekonstruktifan (`verum extract` saat ini memancarkan kerangka sumber
+per-target — `.vr`, `.ml`, `.lean`, `.v` — dari atribut `@extract` /
+`@extract_witness` / `@extract_contract` alih-alih melakukan ekstraksi
+suku bukti terelaborasi secara penuh). Sebuah `[T]` Teorema dengan konten
+bukti klasik semata tetap bersifat metateoretis alih-alih tereduksi
+menjadi kode yang dapat dijalankan.
 
 ### 1.3 Kekonstruktifan vs relevansi bukti {#1-3-constructiveness-vs-proof-relevance}
 
@@ -158,7 +162,7 @@ umum penilaian kabur yang menutupi keadaan nyata sebuah
 artefak. Sumbu CVE-E bertumpu pada **satu** dari makna ini dan
 harus membedakannya dari makna di sekitarnya. Enum
 `ExecutabilitySense` milik Verum
-(`core/architecture/types.vr::ExecutabilitySense`)
+(`core.architecture.types.ExecutabilitySense`)
 memaparkan ketiganya; pin kesahihan
 `executability_sense_canonical_unique`
 (`core/architecture/types.vr`)
@@ -195,7 +199,7 @@ titik masuk khas bagi tabrakan register
 artefak tidak dapat diterapkan ulang.
 
 Pembantu Verum `executability_sense_is_canonical_e` (yang mencerminkan
-metode kernel `ExecutabilitySense::is_canonical_e`) memastikan
+metode kernel `verum_kernel::arch::ExecutabilitySense::is_canonical_e`) memastikan
 bahwa di antara ketiga konstruktornya hanya `StructuralReadiness` yang
 merupakan E-kanonis:
 
@@ -237,7 +241,10 @@ karena bukti itulah yang dapat dikirim ke produksi.
 
 Inilah pula mengapa [alur ekstraksi program](../../verification/program-extraction.md)
 milik Verum merupakan subsistem kelas satu alih-alih fitur sampingan: ekstraksi
-*adalah* sumbu E yang dioperasionalkan.
+dirancang untuk mengoperasionalkan sumbu E (dengan `verum extract`
+saat ini memancarkan kerangka sumber `.vr`, `.ml`, `.lean`, dan `.v`
+per-target dari atribut `@extract`, sementara penurunan suku bukti
+terelaborasi secara penuh tetap terpisah).
 
 ### 3.3 Keterlaksanaan vs efisiensi {#3-3-executability-vs-efficiency}
 

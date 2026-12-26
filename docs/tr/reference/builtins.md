@@ -4,7 +4,7 @@ title: "Yerleşik İşlevler"
 description: "Verum'un derleyici tarafından sağlanan yerleşik işlevlerinin, ilkel türlerinin ve makrosuz dil yapılarının yetkili kayıt defteri."
 locale: "tr"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/tr/docs/reference/builtins"
 ---
 
@@ -79,6 +79,22 @@ eprint(f"Error: could not open {path}");
 
 Daha alt düzey akış tutamaçları (`stdout()`, `stderr()`, `stdin()`,
 `read_line()`) için `core.io.stdio` modülünü bağlayın.
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+`value` değerini `Debug` gerçeklenimini kullanarak biçimlendirir,
+standart hataya ardından bir yeni satır karakteriyle yazar ve doğrudan
+bir ifadenin içine yerleştirilebilmesi için `value` değerini değiştirmeden
+döndürür. `core.base.panic` modülünden dışa aktarılır ve `core.prelude`
+içine dahildir.
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -252,8 +268,12 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // Derleyici yerleşiği 2+ gelecek (future) destekler; core.async ayrıca join3, join4, join5 dışa aktarır.
 ```
 
-Tüm gelecekleri eşzamanlı olarak yoklar (poll) ve her gelecek tamamlandığında
-çıktılarının bir demetine çözümlenir.
+`join(...)`, derleyici tarafından işlenen **değişken sayılı argüman alan
+(variadic)** bir yerleşiktir: iki veya daha fazla gelecek kabul eder,
+bunları eşzamanlı olarak yoklar ve her gelecek tamamlandığında
+çıktılarının eşleşen sayıda üye içeren bir demetine çözümlenir
+(`core.async` tarafından dışa aktarılan sabit argümanlı `join3`, `join4`
+ve `join5` işlevlerinden farklıdır).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -534,7 +554,6 @@ kullanın.
 - **[Eşzamansızlık ve Eşzamanlılık](/tr/docs/language/async-concurrency)** —
   `select`, `nursery`, `spawn` ve `core.async`.
 - **[Etiketli Değişmezler](/tr/docs/language/tagged-literals)** — `f"..."` ve
-  derleme zamanında doğrulanan değişmezler (`json#"..."`, `sql#"..."`,
-  `rx#"..."`).
+  etiketli değişmezler (`json#"..."`, `sql#"..."`, `rx#"..."`).
 - **[Dilbilgisi (EBNF)](/tr/docs/reference/grammar-ebnf)** — tam sözdizimi
   belirtimi.

@@ -4,7 +4,7 @@ title: Modello di memoria
 description: "Il modello di memoria di Verum: valori copiati per valore per impostazione predefinita, proprietà affine e lineare su base opt-in, riferimenti CBGR a tre livelli, semantica della copia dei valori e architettura dell'allocatore."
 locale: "it"
 canonicalId: "language/memory-model"
-canonicalSha256: "c548c9c0c8b4aebd"
+canonicalSha256: "964dda46a5e55d23"
 slug: "/it/docs/language/memory-model"
 ---
 
@@ -378,15 +378,16 @@ Heap (thread-local)  →  Segment (32 MiB)  →  Page (64 KiB / 512 KiB)
   thread (`free`), locale differita (`local_free`) e cross-thread (`xthread_free`,
   atomica).
 
-### 73 classi di dimensione (spaziatura 12,5 %) {#73-size-classes-12-5-spacing}
+### 73 classi di dimensione (4 sub-bin per ottava) {#73-size-classes-12-5-spacing}
 
 | Intervallo       | Classi | Spaziatura |
 |------------------|--------|------------|
 | 8 – 64 B         | 8      | bin esatti da 8 byte |
-| 80 – 1 024 B     | 16     | logaritmica, 12,5 % |
-| 1 280 B – 64 KiB | 32     | logaritmica |
-| 80 KiB – 4 MiB   | 16     | logaritmica |
-| > 5 MiB          | 1      | bin `huge` — segmento dedicato |
+| 80 – 1 024 B     | 16     | logaritmica, 4 bin per ottava |
+| 1 280 B – 64 KiB | 24     | logaritmica, 4 bin per ottava |
+| 80 KiB – 4 MiB   | 24     | logaritmica, 4 bin per ottava |
+| 5 MiB            | 1      | bin regolare massimo (`5 242 880` B) |
+| > 5 MiB          | —      | bin `huge` — segmento dedicato |
 
 Classi di allocazione:
 
@@ -394,8 +395,8 @@ Classi di allocazione:
 |--------|------------|-------------------|
 | small  | ≤ 8 KiB    | 64 KiB |
 | medium | ≤ 64 KiB   | 512 KiB |
-| large  | ≤ 16 MiB   | dedicata |
-| huge   | > 16 MiB   | segmento dedicato |
+| large  | ≤ 5 MiB    | dedicata |
+| huge   | > 5 MiB    | segmento dedicato |
 
 ### Percorso rapido (~7 istruzioni) {#fast-path-7-instructions}
 

@@ -4,7 +4,7 @@ title: "Eşzamansızlık ve Eşzamanlılık"
 description: "Verum belgelendirmesi: Eşzamansızlık ve Eşzamanlılık."
 locale: "tr"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/tr/docs/language/async-concurrency"
 ---
 
@@ -108,9 +108,9 @@ kurmaz veya bir birleştirme hatası katmanı eklemez. Özellikle `T`'nin kendis
 bir `Result` olduğunda aradaki ayrım için bkz.
 [görev sonucu sınırları](/tr/docs/cookbook/async-basics#task-results-and-join-errors).
 
-**Bilinen sınırlama:** aynı tutamacı iki kez beklemek kabul ediliyordu.
-Tek tüketici tutamak disiplinini zorlamak için denetleyiciye güvenmeyin.
-Görev sonuçlarını toplarken tutamaçları değer olarak tüketin.
+**Bilinen sınırlama:** aynı tutamacı iki kez beklemek şu anda kabul
+edilmektedir. Tek tüketici tutamak disiplinini zorlamak için denetleyiciye
+güvenmeyin. Görev sonuçlarını toplarken tutamaçları değer olarak tüketin.
 
 ### Bağlam iletimi {#context-forwarding}
 
@@ -423,8 +423,11 @@ seçicisi değildir.
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

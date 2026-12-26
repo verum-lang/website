@@ -4,7 +4,7 @@ title: Leggi del linguaggio
 description: "Regole di buona formazione che rendono inesprimibili intere classi di difetti: orizzonte di visibilità dei costruttori e chiarezza dell'uguaglianza booleana."
 locale: "it"
 canonicalId: "language/language-laws"
-canonicalSha256: "6eb710511af9503b"
+canonicalSha256: "fa62a6d6a1f1e00c"
 slug: "/it/docs/language/language-laws"
 ---
 
@@ -208,44 +208,36 @@ set{ pair.1
 
 ### Perché {#why-2}
 
-Un pattern che non corrisponde non lega nulla, e nulla lo segnala. Il caso
-dei parametri è stato misurato per primo: `fn handle(Event.Keypress(code):
-Event)` chiamata con `Event.Click(999)` restituiva un handle di variante
-grezzo da una funzione dichiarata per restituire `Int` — non un panic, non
-il payload, ma un valore sbagliato del tipo sbagliato. Il caso delle
-comprehension è peggiore, perché il suo lowering è un binding incondizionato
-senza test di corrispondenza: il binding contiene uno slot di payload non
-controllato e la prima lettura di campo su di esso dereferenzia null.
+Un pattern che non corrisponde non lega nulla, e nulla lo segnala. In
+posizione di parametro, un match non verificato come
+`fn handle(Event.Keypress(code): Event)` chiamato con `Event.Click(999)`
+esporrebbe un handle di variante grezzo come `Int` anziché un payload valido.
+In una comprehension, una clausola `let` refutabile esegue il lowering in un
+binding incondizionato senza test di corrispondenza, lasciando il binding con
+uno slot di payload non controllato in cui la prima lettura di campo
+dereferenzia un indirizzo non valido.
 
-A differenza delle Leggi 1 e 2 questa non è graduale — E429 è un errore in
+A differenza delle Leggi 1 e 2 questa non è graduale — `E429` è un errore in
 tutte e tre le posizioni, senza modalità warn, perché non esiste alcuna
 lettura secondo cui il programma fosse destinato a funzionare.
 
 :::caution{title="La metà relativa alle varianti non è ancora applicata"}
-`let Maybe.Some(x) = v;` senza un `else` è tuttora accettato e lega ancora
-un payload non controllato. Decidere la refutabilità per una variante
-richiede il tipo risolto — `let UserId(n) = id;` su un newtype a singola
-variante corrisponde sempre e deve restare lecito — mentre il controllo che
-solleva E429 legge la sintassi del pattern. L'albero dei sorgenti non
-contiene affatto `let Type.Variant(…)` qualificati privi di `else`, e i
-cinque punti che ne destrutturano uno usano già `let … else`. Il censimento
-è una sola riga, e il numero che stampa è quello che conta:
-
-```bash
-grep -rnE '^\s*let\s+[A-Z][A-Za-z0-9_]*\.[A-Z][A-Za-z0-9_]*\(' \
-     --include='*.vr' core vcs core-tests tests \
-  | tee /dev/stderr | grep -vc else
-```
-
-Cinque righe su stderr e `0` — nessuna di esse senza `else`. Scrivilo così
-ogni volta che il tipo ha più di una variante.
+`let Maybe.Some(x) = v;` senza un `else` è tuttora accettato e lega un
+payload non controllato. Decidere la refutabilità per una variante richiede
+il tipo risolto — `let UserId(n) = id;` su un newtype a singola variante
+corrisponde sempre e deve restare lecito — mentre il controllo sintattico che
+solleva `E429` ispeziona soltanto la sintassi del pattern. Scrivi sempre
+`let Type.Variant(...) = v else { ... };` ogni volta che il tipo scrutinato
+ha più di una variante.
 :::
 
 ## Interazione con la verifica {#interaction-with-verification}
 
 Le Leggi 1 e 2 esistono anzitutto per la superficie di prova. Un `ensures`
 vacuo è peggiore di uno che fallisce; un costruttore legato al proprietario
-sbagliato crea un obbligo sul tipo sbagliato. Con `@verify(thorough)` e il
-profilo deterministico, la modalità strict di queste leggi è implicita. La
-Legge 3 non ha bisogno di fasi graduali — un binding che non è avvenuto non
-può portare con sé un obbligo di prova sul proprio valore.
+sbagliato crea un obbligo sul tipo sbagliato. Quando si verifica codice con
+`@verify(thorough)` o con il profilo `research`, esegui con
+`VERUM_LANGUAGE_LAWS=strict` in modo che le violazioni dell'orizzonte dei
+costruttori e dell'uguaglianza booleana vengano rifiutate come errori
+bloccanti. La Legge 3 non ha bisogno di fasi graduali — un binding che non è
+avvenuto non può portare con sé un obbligo di prova sul proprio valore.

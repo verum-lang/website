@@ -4,7 +4,7 @@ title: "Modül sistemi"
 description: "Verum derlemeleri boyunca yükleyici, kayıt defteri, kimlik ayırıcılar, anahtar sözcük kuralları ve yöntem çözümlemesinin nasıl iş birliği yaptığı."
 locale: "tr"
 canonicalId: "architecture/module-system"
-canonicalSha256: "898638192468772b"
+canonicalSha256: "ee99ca772da501e1"
 slug: "/tr/docs/architecture/module-system"
 ---
 
@@ -58,7 +58,7 @@ Aynı dosya iki noktalı yol altında görünebilir:
 Her ikisi de aynı anahtara çözümlenmelidir. `ModuleLoader` ve
 `ModuleRegistry` üzerinde `cog_name` ayarlamak bunu zorunlu kılar:
 ilk bölütü cog adıyla eşleşen her yol, o bölüt kırpılarak
-kanonikleştirilir. `Pipeline::new_core` ve `Pipeline::new` her ikisi
+kanonikleştirilir. `CompilationPipeline::new_core` ve `CompilationPipeline::new` her ikisi
 de oturum genelindeki kayıt defteri ve oturumdan türetilen her
 yükleyici üzerinde `cog_name = "core"` olarak sabitler; böylece her
 yükleyici aynı kanonikleştirme kuralını görür.
@@ -80,7 +80,7 @@ tarafından sahiplenilir:
 - `Session::create_module_loader`, oluşturduğu her yükleyiciye her
   iki paylaşılan ayırıcıyı da bağlar.
 - `Session::module_id_allocator()` ve `Session::file_id_allocator()`,
-  başka yerlerde oluşturulan ikincil yükleyicilere (`Pipeline::new`
+  başka yerlerde oluşturulan ikincil yükleyicilere (`CompilationPipeline::new`
   içindeki `lazy_resolver` gibi) `Shared<AtomicU32>` tutamaçlarını
   verir.
 

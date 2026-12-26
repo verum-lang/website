@@ -4,7 +4,7 @@ title: Cài đặt
 description: "Kiểm tra tính khả dụng của bản phát hành ổn định, cài đặt bản dựng dev cho Linux, macOS hoặc Windows, hoặc biên dịch Verum từ mã nguồn."
 locale: "vi"
 canonicalId: "getting-started/installation"
-canonicalSha256: "3ea24fad92ff67ed"
+canonicalSha256: "47abd39a50aaace8"
 slug: "/vi/docs/getting-started/installation"
 ---
 
@@ -267,9 +267,9 @@ Cả hai cách đều thực hiện cùng một quy trình từ đầu đến cu
 
 - các bộ giải SMT đi kèm được biên dịch và liên kết tĩnh;
 - phụ thuộc LLVM gốc được biên dịch và cài đặt tự động ngay trong cây mã nguồn (~30–60 phút trên máy 4 lõi, hoàn toàn im lặng ngoại trừ các dòng `warning:` của cargo);
-- mọi crate trong workspace đều được biên dịch với đầy đủ bộ tính năng mặc định (`verification`, `parallel-compilation`, `incremental`, `profiling`, `distributed-cache`, `redis-cache`, `ipfs`).
+- mọi crate trong workspace đều được biên dịch với đầy đủ bộ tính năng mặc định (`default = ["runtime", "embedded-aot", "embedded-studio"]`, trong đó `runtime` bật `parallel-compilation`, `incremental`, `profiling`, `verification`, `distributed-cache`, `redis-cache`, và `ipfs`).
 
-Mọi năng lực hiển thị tới người dùng đều được BẬT theo mặc định — không cần nhớ thêm tùy chọn `--features verification`. Chỉ tắt từng tính năng riêng lẻ nếu bạn có lý do cụ thể để phát hành một tệp nhị phân bị giới hạn tính năng (ví dụ `--no-default-features --features parallel-compilation` cho bản dựng không có kiểm chứng).
+Mọi năng lực hiển thị tới người dùng — bao gồm bộ máy SMT đi kèm (`verum_smt`), sinh mã AOT LLVM nhúng (`embedded-aot`), và Verum Studio nhúng (`embedded-studio`) — đều được BẬT theo mặc định. Việc lược bỏ `embedded-aot` hoặc `embedded-studio` sẽ dựng một CLI không có sẵn biên dịch AOT hay Studio tích hợp, đòi hỏi phải có các tệp nhị phân đồng hành `verum-aot` / `verum-studio` nếu bạn vẫn cần các tính năng đó.
 
 Hãy dự trù **10–25 phút** cho bản thân workspace Rust, cộng thêm thời gian biên dịch LLVM một lần duy nhất. Các lần biên dịch sau sẽ tái sử dụng những phụ thuộc không đổi. Thay đổi đối với trình biên dịch hoặc thư viện chuẩn có thể làm biên dịch lại kho lưu trữ thư viện chuẩn nhúng sẵn, vì vậy một lần dựng tăng tiến (incremental build) vẫn có thể mất khá nhiều thời gian.
 
@@ -285,15 +285,17 @@ tóm tắt các thành phần.
 
 ### Tùy biến các tính năng Cargo khi biên dịch {#custom-cargo-feature-builds}
 
-Bản dựng mặc định bật mọi năng lực CLI tùy chọn (`parallel-compilation`, `incremental`, `profiling`, `verification`, `distributed-cache`, `redis-cache`, `ipfs`). Cả backend sinh mã LLVM lẫn bộ máy kiểm chứng hình thức (`verum_smt`) đều là các phần phụ thuộc bắt buộc của `verum_cli`. Để lược bỏ các tính năng bộ nhớ đệm hoặc IPFS tùy chọn trong một bản dựng từ mã nguồn tối giản, hãy truyền `--no-default-features` và chỉ bật các tính năng bạn cần:
+`verum_cli` định nghĩa `default = ["runtime", "embedded-aot", "embedded-studio"]`, trong đó `runtime` bật `parallel-compilation`, `incremental`, `profiling`, `verification`, `distributed-cache`, `redis-cache`, và `ipfs`. Bộ máy kiểm chứng hình thức (`verum_smt`) là một phần phụ thuộc bắt buộc của `verum_cli`, trong khi sinh mã AOT LLVM (`verum_codegen`, `verum_llvm`, `verum_llvm_sys`, `verum_compiler/aot`) là tùy chọn phía sau `embedded-aot` và Verum Studio (`verum_workbench`) là tùy chọn phía sau `embedded-studio`. Việc lược bỏ `embedded-aot` hoặc `embedded-studio` sẽ dựng một CLI không có sẵn biên dịch AOT hay Studio tích hợp (đòi hỏi phải có các tệp nhị phân đồng hành `verum-aot` / `verum-studio` nếu bạn sử dụng các quy trình đó).
+
+Để lược bỏ các tính năng bộ nhớ đệm phân tán, Redis và IPFS tùy chọn trong khi vẫn giữ nguyên sinh mã AOT và Studio tích hợp sẵn, hãy truyền `--no-default-features` và bật chính xác các tính năng bạn muốn:
 
 ```bash
 cargo build --release -p verum_cli \
     --no-default-features \
-    --features parallel-compilation,incremental,profiling
+    --features embedded-aot,embedded-studio,parallel-compilation,incremental,profiling
 ```
 
-Để bỏ qua bước biên dịch LLVM trong cây mã nguồn khi biên dịch từ nguồn, hãy trỏ tới một bản cài đặt LLVM 23.1.8 đã biên dịch sẵn qua `VERUM_LLVM_DIR` hoặc cài đặt một bản lưu trữ `dev` dựng sẵn.
+Hãy bỏ `embedded-aot` nếu bạn chủ đích muốn một CLI máy chủ chỉ chạy trình thông dịch không có LLVM, hoặc giữ lại `embedded-aot` và trỏ `VERUM_LLVM_DIR` tới một bản cài đặt LLVM 23.1.8 đã biên dịch sẵn để bỏ qua bước biên dịch LLVM trong cây mã nguồn.
 
 ## Chọn một bản phát hành {#versioned-releases-once-tagged}
 
@@ -395,11 +397,14 @@ solver_timeout_ms = 5000
 # target_cpu = "generic-rv32"
 # target_features = "+m,+c"
 
-[build]
-# build-time knobs
+[profile.release]
+# opt_level = 3
+# verification = "runtime"
 ```
 
-Các mục hợp lệ khác: `[dev_dependencies]`, `[build_dependencies]`, `[features]`, `[profile]`, `[workspace]`, `[lsp]`, `[registry]`, `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`, `[types]`, `[runtime]`, `[codegen]`, `[meta]`, `[protocols]`, `[context]`, `[safety]`, `[test]`, `[debug]`. Bạn chỉ cần khai báo những trường muốn ghi đè; các giá trị mặc định đã được tích hợp sẵn.
+Các mục hoạt động khác bao gồm `[dev_dependencies]`, `[build_dependencies]`, `[features]`, `[profile]`, `[workspace]`, `[lsp]`, `[registry]`, `[linker]` (bao gồm `[linker].lto = "thin" | "full"`), `[types]`, `[runtime]`, `[codegen]`, `[meta]`, `[protocols]`, `[context]`, `[safety]`, `[test]`, và `[debug]`. Bạn chỉ cần khai báo những trường muốn ghi đè; các giá trị mặc định đã được tích hợp sẵn.
+
+Trình phân tích cú pháp tệp kê khai cũng chấp nhận `[build]`, `[optimization]`, `[lto]`, `[pgo]`, và `[cross_compile]` như các mục hướng tới tương lai, nhưng hiện tại chúng không có tác dụng trong pha sinh mã — hãy sử dụng `[profile.*]`, `[llvm].target_triple` (hoặc cờ CLI `--target`), và `[linker].lto` cho các thiết lập tối ưu hóa, đích và LTO đang hoạt động.
 
 Không hỗ trợ ghim một phiên bản chuỗi công cụ `verum` cụ thể bên trong `verum.toml` — thay vào đó hãy ghim tệp nhị phân ở tầng cài đặt.
 
@@ -529,10 +534,10 @@ Tăng thời gian chờ cho mỗi nghĩa vụ trong tệp kê khai của bạn:
 solver_timeout_ms = 10000
 ```
 
-hoặc trên một hàm đơn lẻ:
+truyền giá trị thời gian chờ CLI cao hơn theo đơn vị giây (`verum verify --timeout 180`, mặc định `120` s), hoặc chú thích trên một hàm đơn lẻ với `timeout` (theo mili-giây):
 
 ```verum
-@verify(formal, timeout_ms = 10000)
+@verify(formal, timeout = 10000)
 fn hard_to_prove() { ... }
 ```
 

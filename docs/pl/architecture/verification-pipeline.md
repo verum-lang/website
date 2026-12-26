@@ -4,7 +4,7 @@ title: "Potok weryfikacji"
 description: "Podsystem weryfikacji SMT — generator warunków weryfikacyjnych (VCGen), trasowanie, tryb portfelowy, granica ekstrakcji i odtwarzania dowodów, pamięć podręczna oraz API sprawdzające zaufanego jądra."
 locale: "pl"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "35c91fec62bf29fd"
+canonicalSha256: "4d1275285d1ade5a"
 slug: "/pl/docs/architecture/verification-pipeline"
 ---
 
@@ -50,11 +50,11 @@ podsystemu — pracę solvera, a nie publiczne fazy potoku.
 | **5.4** | Moduł wykonawczy                          | synchroniczny / portfelowy / walidacja krzyżowa, limit czasu na zobowiązanie                  |
 | **5.5** | Granica ekstrakcji i odtwarzania dowodów  | ekstrakcja diagnostycznych dzienników solvera; jądro odrzuca nieprzejrzyste ślady SMT (`UnsupportedSmtCertificate`) |
 | **5.6** | Pamięć podręczna                          | odcisk palca SMT-LIB → wynik, `target/smt-cache/`                                             |
-| **5.7** | Eliminacja granic i wskazówki CBGR        | informowanie Fazy 6 o dowiedzenie bezpiecznych dostępach do tablic i poziomach referencji     |
+| **5.7** | Eliminacja granic i wskazówki CBGR        | informowanie Fazy 5 generacji kodu VBC i Fazy 6 monomorfizacji o dowiedzenie bezpiecznych dostępach do tablic i poziomach referencji |
 
 ```mermaid
 flowchart TD
-    IN[["Zweryfikowany HIR<br/>(z Fazy 4)"]]
+    IN[["TypedAST<br/>(z Fazy 4)"]]
     S1["5.1 · Zbieranie zobowiązań<br/><i>uściślenia, ensures/requires,<br/>niezmienniki pętli, wskazówki CBGR</i>"]
     S2["5.2 · Kodowanie SMT<br/><i>expr_to_smtlib + definicje odzwierciedlone</i>"]
     S3["5.3 · Router możliwości<br/><i>klasyfikacja teorii →<br/>adapter / tryb portfelowy</i>"]
@@ -62,14 +62,14 @@ flowchart TD
     S5["5.5 · Granica ekstrakcji i odtwarzania dowodów<br/><i>ekstrakcja dziennika solvera · jawna granica jądra</i>"]
     S6["5.6 · Pamięć podręczna<br/><i>odcisk palca SMT-LIB → wynik</i>"]
     S7["5.7 · Eliminacja granic i wskazówki CBGR<br/><i>bezpieczne dostępy do tablic · poziomy</i>"]
-    OUT[["Adnotowany HIR + dowody weryfikacji"]]
+    OUT[["Adnotowany TypedAST + dowody weryfikacji"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
 
 ## 5.1 — Zbieranie zobowiązań {#5-1-obligation-collection}
 
-Przechodzi otypowany HIR i emituje jedno `VerificationObligation` dla
+Przechodzi `TypedAST` (oraz MIR ścieżki weryfikacji tam, gdzie jest obniżany) i emituje jedno `VerificationObligation` dla
 każdego twierdzenia logicznego, które musi być spełnione:
 
 Każde `VerificationObligation` zawiera identyfikator, rodzaj, wiązania będące

@@ -5,7 +5,7 @@ description: "구성적(Constructive) / 검증 가능(Verifiable) / 실행 가�
 slug: "/ko/docs/architecture-types/cve/three-axes"
 locale: "ko"
 canonicalId: "architecture-types/cve/three-axes"
-canonicalSha256: "1a142ef71235c21f"
+canonicalSha256: "511a058c73c26184"
 ---
 
 # CVE — 세 축 (C / V / E) {#cve-three-axes-c-v-e}
@@ -51,7 +51,7 @@ ShapeDeclarations {
 | 모드 | 의미 | Verum 표면 |
 |------|------|------------|
 | **존재(Present)** | 생성자가 실현됨; 증인을 계산할 수 있음. | `fn id<T>(x: T) -> T { x }` — 다형성 항등 함수 자체가 생성자입니다. |
-| **부분적(Partial)** | 생성자가 정식화됨; 증인 타입은 존재하지만 거주자(inhabitant)가 제시되지 않음. | `type Halts(p: Program);` (생성자 없음) |
+| **부분적(Partial)** | 생성자가 정식화됨; 증인 타입은 존재하지만 거주자(inhabitant)가 제시되지 않음. | `type Halts is (Program);` (생성자 없음) |
 | **부재(Absent)** | 부분적인 생성자조차 없음; 주장이 순전히 기술적(descriptive)임. | "이 문제는 어렵다." |
 
 ### 1.2 왜 구성성이 중요한가 {#1-2-why-constructiveness-matters}
@@ -65,9 +65,7 @@ ShapeDeclarations {
 - 비구성적 증명은 증인이 존재한다는 사실만 알려 줄 뿐, 그것을 얻는
   방법은 제공하지 않습니다.
 
-Verum의 `verum extract` + 프로그램 추출 파이프라인은 구성성에 의존합니다.
-고전적 증명 내용만을 지닌 `[T]` 정리는 메타이론으로는 추출되지만 실행
-가능한 코드로는 추출되지 않습니다.
+Verum의 `verum extract` + 프로그램 추출 설계는 구성성에 의존합니다(`verum extract`는 현재 완전히 정교화된 증명 항 추출을 수행하기보다는 `@extract` / `@extract_witness` / `@extract_contract` 어트리뷰트로부터 대상별 소스 스캐폴드(`.vr`, `.ml`, `.lean`, `.v`)를 생성합니다). 고전적 증명 내용만을 지닌 `[T]` 정리는 실행 가능한 코드로 축약되기보다는 메타이론 영역에 머무릅니다.
 
 ### 1.3 구성성 대 증명 관련성 {#1-3-constructiveness-vs-proof-relevance}
 
@@ -144,7 +142,7 @@ Verum은 두 구분을 독립적으로 유지합니다.
 여러 의미를 지닙니다. 이들을 혼동하는 것은 산출물의 실제 상태를 가리는
 불명확한 판단의 전형적인 원인입니다. CVE-E 축은 이 의미들 중 **하나**에
 기초하며 이를 이웃한 의미들과 구별해야 합니다. Verum의 `ExecutabilitySense`
-열거형(`core/architecture/types.vr::ExecutabilitySense`)은 세 가지를
+열거형(`core.architecture.types.ExecutabilitySense`)은 세 가지를
 모두 노출하며, 건전성 고정 검사 `executability_sense_canonical_unique`
 (`core/architecture/types.vr`)는 그중 정확히 하나(`StructuralReadiness`)만이
 CVE-E를 정초하도록 강제합니다.
@@ -175,7 +173,7 @@ E의 증거로 인용하는 것은
 않은데도 감사에서는 "실행 가능"으로 읽히는 것입니다.
 
 Verum 헬퍼 `executability_sense_is_canonical_e`(커널 메서드
-`ExecutabilitySense::is_canonical_e`를 미러링함)는 세 생성자 중 오직
+`verum_kernel::arch::ExecutabilitySense::is_canonical_e`를 미러링함)는 세 생성자 중 오직
 `StructuralReadiness`만이 표준-E임을 확인합니다.
 
 | 생성자 | `is_canonical_e()` |
@@ -215,8 +213,10 @@ module my_app.cog;
 배포되기 때문입니다.
 
 이것이 또한 Verum의 [프로그램 추출 파이프라인](../../verification/program-extraction.md)이
-부가 기능이 아니라 일급 하위 시스템인 이유입니다. 추출은 곧 E 축이
-운용화된 형태입니다.
+부가 기능이 아니라 일급 하위 시스템인 이유입니다. 추출은 E 축을 운용화하도록
+설계되어 있습니다(현재 `verum extract`는 `@extract` 어트리뷰트로부터 대상별
+`.vr`, `.ml`, `.lean`, `.v` 소스 스캐폴드를 방출하며, 완전한 정교화 증명 항
+로어링은 별도로 유지됩니다).
 
 ### 3.3 실행 가능성 대 효율성 {#3-3-executability-vs-efficiency}
 

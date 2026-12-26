@@ -4,7 +4,7 @@ title: "Kuotasi Multi-Tahap"
 description: "Metaprogramming bertahap N-tingkat di Verum — `meta(N)`, `quote(M)`, `lift` lintas-tahap, `$(stage N){ ... }`, dan pelolosan `$$`."
 locale: "id"
 canonicalId: "language/meta/staging"
-canonicalSha256: "6e48ddee46b60c87"
+canonicalSha256: "758393d259c2284b"
 slug: "/id/docs/language/meta/staging"
 ---
 
@@ -261,7 +261,7 @@ public meta(2) fn make_tiled_forward(
             let dims: List<Int> = $(stage 2){ lift(shape) };
             let tile: Int = if dims.is_empty() { 16 } else { dims[0] };
             quote(0) {
-                public fn $$fn_ident(input: &Tensor) -> Tensor {
+                public fn $$fn_ident(input: &Tensor<Float32>) -> Tensor<Float32> {
                     tiled_forward_kernel(input, lift(tile))
                 }
             }

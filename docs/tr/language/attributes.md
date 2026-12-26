@@ -4,7 +4,7 @@ title: Öznitelikler
 description: "Verum’da derleme zamanı `@name` açıklamaları: türetmeler, bellek yerleşimi, doğrulama, FFI, optimizasyon, testler ve koşullu derleme."
 locale: "tr"
 canonicalId: "language/attributes"
-canonicalSha256: "183935ec7d50e9d2"
+canonicalSha256: "09442f5a6bb944e1"
 slug: "/tr/docs/language/attributes"
 ---
 
@@ -86,15 +86,19 @@ değil). `@bitfield`, `@repr` veya `@packed` ile birleştirilemez.
 ### Doğrulama — `@verify` {#verification-verify}
 
 ```verum
-@verify(runtime)      // yalnızca çalışma zamanı doğrulamaları
-@verify(static)       // statik tür düzeyi ve CBGR denetimleri
-@verify(formal)       // tam SMT doğrulaması (önerilen üretim varsayılanı)
-@verify(fast)         // kısa zaman aşımı; zor hedeflerden vazgeçebilir
-@verify(proof)        // kullanıcı tarafından sağlanan taktik kanıtı, çekirdekte yeniden denetlenir
-@verify(thorough)     // genişletilmiş zaman aşımı + sonlanma denetimleriyle portföy yarışı
-@verify(reliable)     // thorough + çift çözücü oybirliği anlaşması
-@verify(certified)    // reliable + çekirdekte yeniden denetlenmiş dışa aktarılabilir kanıt sertifikası
-@verify(synthesize)   // belirtimden bir terim sentezle
+@verify(runtime)           // yalnızca çalışma zamanı doğrulamaları
+@verify(static)            // static tür düzeyi ve CBGR denetimleri
+@verify(formal)            // tam SMT doğrulaması (önerilen üretim varsayılanı)
+@verify(fast)              // kısa zaman aşımı; zor hedeflerden vazgeçebilir
+@verify(proof)             // kullanıcı tarafından sağlanan taktik kanıtı, çekirdekte yeniden denetlenir
+@verify(thorough)          // genişletilmiş zaman aşımı + sonlanma denetimleriyle portföy yarışı
+@verify(reliable)          // thorough + çift çözücü oybirliği anlaşması
+@verify(certified)         // reliable + çekirdekte yeniden denetlenmiş dışa aktarılabilir kanıt sertifikası
+@verify(synthesize)        // belirtimden bir terim sentezle
+@verify(complexity_typed)  // sınırlı aritmetik polinom zamanlı doğrulama
+@verify(coherent_static)   // statik işlemsel-tutarlılık denetimleri
+@verify(coherent_runtime)  // coherent_static + çalışma zamanı izleyicisi yayımı
+@verify(coherent)          // tam iki yönlü statik + çalışma zamanı tutarlılık doğrulaması
 ```
 
 Strateji **ne tür bir güvence** istediğinizi denetler; çözücü alt sistemi ise
@@ -108,10 +112,16 @@ getireceğini seçer.
 | `runtime` | — | uygl. değil | — | — | geliştirme / hata ayıklama, çalışma zamanı maliyetini kabul et |
 | `static` | — | uygl. değil | — | — | yalnızca yapısal / CBGR denetimleri |
 | `formal` | ✓ | 1× | — | — | iyileştirme yükümlülükleri için varsayılan |
+| `proof` | ✓ / taktik | 1× | çekirdek-yeniden-denetim | — | kullanıcı tarafından sağlanan taktik kanıtları |
 | `fast` | ✓ | 0.3× | — | — | IDE / yazarken, kısmi kapsamı kabul et |
-| `thorough` | ✓ | 2× | portföy | — | sürüm derlemeleri, genişletilmiş tamlık |
-| `certified` | ✓ | 3× | portföy + çekirdek-yeniden-oynatma | ✓ | kanıt sertifikaları dağıtırken |
+| `thorough` | ✓ | 2× | portföy | — | sürüm derlemeleri, zorunlu değişmezler ve sonlanma |
+| `reliable` | ✓ | 2× | çift çözücü anlaşması | — | çözücü anlaşması gerektiren yüksek güvenceli kod |
+| `certified` | ✓ | 3× | portföy + çekirdek-yeniden-oynatma | ✓ | dışa aktarılabilir kanıt sertifikaları dağıtırken |
 | `synthesize` | ✓ | 5× | — | — | işlev gövdelerini belirtimlerden türet |
+| `complexity_typed` | ✓ | sınırlı | — | — | sınırlı aritmetik polinom zamanlı parçalar |
+| `coherent_static` | ✓ | 1× | — | — | derleme zamanı işlemsel-tutarlılık denetimleri |
+| `coherent_runtime` | ✓ | 1× | — | — | `coherent_static` artı çalışma zamanı izleyicisi yayımı |
+| `coherent` | ✓ | 2× | iki yönlü | — | tam statik + çalışma zamanı tutarlılık doğrulaması |
 
 Çözücü tarafındaki ayarlar (zaman aşımları, bellek sınırları, niceleyici
 stratejisi, önbellekleme) `verum.toml` içinde `[verify.solver]` altında yer alır
@@ -120,12 +130,19 @@ stratejisi, önbellekleme) `verum.toml` içinde `[verify.solver]` altında yer a
 
 **Öncelik sırası** (en yüksek → en düşük):
 
-1. CLI bayrağı (`verum verify --strategy thorough`).
+1. CLI bayrağı (`verum verify --mode thorough` veya `-m thorough`).
 2. `--verify-profile <name>` ayarlanmışsa `[verify.profiles.<name>]`.
-3. O modül alt ağacındaki işlevler için `[verify.modules."<path>"]`.
-4. Öğe üzerindeki `@verify(<strategy>)` özniteliği.
-5. Üst düzey `[verify].default_strategy`.
-6. Yerleşik varsayılan (`formal`).
+3. Öğe üzerindeki `@verify(<strategy>)` özniteliği.
+4. Üst düzey `[verify].default_strategy`.
+5. Yerleşik varsayılan (`formal`).
+
+:::note{title="Modül başına bildirim geçersiz kılmaları"}
+`[verify.modules."<path>"]`, `verum.toml` bildirim ayrıştırıcısı tarafından
+ileriye dönük ayrılmış bir bölüm olarak kabul edilir; ancak modül başına
+dağıtım henüz doğrulama hattına bağlanmamıştır. Etkin geçersiz kılmalar için
+öğe düzeyinde `@verify(...)` özniteliklerini veya `--verify-profile` ile
+adlandırılmış `[verify.profiles.<name>]` profillerini kullanın.
+:::
 
 `@verify` tekrarlanamaz (bir öğe üzerinde iki kez üst üste konursa `W0403`).
 Geri dönüş stratejilerini tek bir öznitelikte zincirleyin
@@ -138,14 +155,23 @@ fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
 }
 ```
 
-Aşama düzeyindeki `VerificationConfig.mode` (`[verify]` içinde), açıklamasız
-işlevler için geri dönüş işlevi görür:
+Proje çapında geri dönüş doğrulaması `verum.toml` içinde
+`[verify].default_strategy` (doğrulama hattı için) ve
+`[profile.<name>].verification` (derleme profilleri için) aracılığıyla
+yapılandırılır:
 
-| `[verify].mode` | `@verify` olmayan `fn` üzerindeki etki |
-|---|---|
-| `runtime` | SMT'yi tamamen atla (`@verify(runtime)` yansıması) |
-| `auto` | SMT ile devam et (varsayılan `formal` eşdeğeri) |
-| `proof` | taktik kanıtına / kanıt yeniden oynatmaya yönlendir |
+```toml
+[verify]
+default_strategy = "formal"       # 13 dilbilgisi stratejisinden herhangi biri
+
+[profile.release]
+verification = "certified"        # herhangi bir strateji veya "none" (küçük harf, alt çizgisiz)
+```
+
+| Ayar | Varsayılan | Kabul edilen değerler |
+|---|---|---|
+| `[verify].default_strategy` | `"formal"` | 13 dilbilgisi stratejisinden herhangi biri (`runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize`, `complexity_typed`, `coherent_static`, `coherent_runtime`, `coherent`). |
+| `[profile.<name>].verification` | `"runtime"` | `"none"` veya küçük harfle serileştirilmiş herhangi bir doğrulama düzeyi (`runtime`, `static`, `fast`, `formal`, `proof`, `thorough`, `reliable`, `certified`, `synthesize`, `complexitytyped`, `coherentstatic`, `coherentruntime`, `coherent`). |
 
 ### Determinizm — `@deterministic_fp` {#determinism-deterministicfp}
 

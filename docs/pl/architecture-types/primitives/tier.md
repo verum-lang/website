@@ -5,7 +5,7 @@ description: "Prymityw Tier: gdzie wykonywany jest kod coga (Interp, Aot, Gpu, C
 slug: "/pl/docs/architecture-types/primitives/tier"
 locale: "pl"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "b3ecf7ebb457b5ef"
+canonicalSha256: "4bb5518d00d76ae0"
 ---
 
 # Tier — miejsce wykonania {#tier-execution-placement}
@@ -40,7 +40,7 @@ Niezgodne kompozycje poziomów oraz wywołania międzypoziomowe wyzwalają
 :::note{title="Spójność między obiema stronami"}
 Wariant służący wyłącznie do sprawdzania ma pisownię `Tier.Check` zarówno
 w `core.architecture.types.Tier`, jak i w `verum_kernel::arch::Tier::Check`,
-a parsowany jest przez `arch_parse::parse_tier`. Każda nierozpoznana nazwa
+a parsowany jest przez `verum_kernel::arch_parse::parse_tier`. Każda nierozpoznana nazwa
 wariantu kończy parsowanie błędem `ArchParseError.UnknownVariant`. Zobacz
 [test przypięcia obu stron](../cross-side-pin.md), aby poznać dyscyplinę
 utrzymywania spójności.
@@ -144,8 +144,8 @@ Cog, który zasadnie celuje w wiele poziomów — na przykład biblioteka
 matematyczna używana zarówno na Poziomie 0 (do ewaluacji w REPL), jak i na
 Poziomie 1 (w produkcji) — deklaruje `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 
-W ramach `tier_compatible_with` (oraz jądrowego `Tier::compatible_with`)
-cog `MultiTier` komponuje się bezpośrednio z dowolnym cogiem, którego poziom
+W ramach `tier_compatible_with` (oraz jądrowego
+`verum_kernel::arch::Tier::compatible_with`) cog `MultiTier` komponuje się bezpośrednio z dowolnym cogiem, którego poziom
 znajduje się na jego liście dozwolonych poziomów, bez wyzwalania `AP-004`.
 Gdy dwa kształty `MultiTier` komponują się w ramach `A ⊗ B`, ich listy
 dozwolonych poziomów ulegają przecięciu.
@@ -196,7 +196,7 @@ wytwarza wartość `verum_kernel::arch::BridgeTier`.
 `@bridge_tier(...)` jest parsowany i walidowany jako metadane
 architektoniczne, ale kompilator nie syntetyzuje automatycznie w miejscu
 wywołania kodu przejścia w czasie wykonania z AOT do interpretera, a
-`check_tier_mixing` sprawdza `Tier::compatible_with` dla zadeklarowanych
+`check_tier_mixing` sprawdza `verum_kernel::arch::Tier::compatible_with` dla zadeklarowanych
 kształtów modułów oraz rozwiązanych poziomów równorzędnych `callee_tiers`.
 Dla kodu współdzielonego między kompilacjami interpretera a natywnymi
 zaleca się `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
@@ -253,7 +253,8 @@ skonsolidowane wyjście go spełnia.
 ## 11. Odsyłacze {#11-cross-references}
 
 - [Prymityw Stratum](./stratum.md) — warstwa dopuszczalności logicznej
-  uczestnicząca w `AP-006 RegisterMixing`.
+  wymuszana przez `AP-011 AbsoluteBoundaryAttempt` (oraz
+  `CorpusInvariant.NoLAbsClaim`).
 - [Prymityw Lifecycle](./lifecycle.md) — taksonomia 7 symboli CVE
   współdziałająca z Tier.
 - [Prymityw Foundation](./foundation.md) — profil metateoretyczny

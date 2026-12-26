@@ -4,7 +4,7 @@ title: Typy generyczne
 description: "Parametry typowe, ograniczenia, HKT, typy egzystencjalne, adnotacje rodzajów, polimorfizm kontekstów oraz polimorfizm uniwersów."
 locale: "pl"
 canonicalId: "language/generics"
-canonicalSha256: "77ff4bb03b0e050f"
+canonicalSha256: "7281d6767fd877ba"
 slug: "/pl/docs/language/generics"
 ---
 
@@ -86,15 +86,15 @@ Same implementacje mogą być generyczne względem ograniczeń:
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -143,14 +143,14 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 }
 ```
 
-Cztery formy klauzul mogą występować na jednej funkcji — dwie w ramach `where` (ograniczenia / meta) oraz dwie jako gołe słowa kluczowe w osobnych wierszach sygnatury (klauzule kontraktu):
+Cztery formy klauzul mogą występować na jednej funkcji — dwie w ramach `where` (ograniczenia / meta) oraz dwie klauzule kontraktu (gołe słowa kluczowe, a także `where ensures` dla warunków końcowych):
 
 - `where T: Bound` — ograniczenia generyczne (po słowie kluczowym `where`).
 - `where meta <expr>` — predykaty czasu kompilacji dla typów generycznych.
-- `requires <expr>` — warunek wstępny czasu wykonania. Zapisywany bezpośrednio, w osobnym wierszu sygnatury; dla wielu warunków wstępnych należy powtórzyć słowo kluczowe (bez łączenia przecinkiem).
-- `ensures <expr>` — warunek końcowy czasu wykonania. Zapisywany bezpośrednio; jedno słowo kluczowe na klauzulę (bez łączenia przecinkiem).
+- `requires <expr>` — klauzula warunku wstępnego. Zapisywana bezpośrednio, w osobnym wierszu sygnatury; wiele predykatów można rozdzielić przecinkiem (`requires a, b`) lub powtarzając słowo kluczowe `requires`.
+- `ensures <expr>` — klauzula warunku końcowego. Zapisywana bezpośrednio (`ensures p, q` lub powtarzane klauzule `ensures`), albo za pomocą `where ensures <expr>` (elementy `ensures` rozdzielone przecinkami).
 
-Formy `where requires` / `where ensures` łączące prefiks `where` ze słowem kluczowym kontraktu **nie** parsują się obecnie — należy używać form bezpośrednich.
+Forma `where requires` **nie** parsuje się — warunki wstępne należy zawsze zapisywać z użyciem gołego słowa kluczowego `requires`.
 
 Pełną gramatykę opisują strony [language/functions](/pl/docs/language/functions#contracts) oraz [weryfikacja → kontrakty](/pl/docs/verification/contracts).
 
@@ -280,7 +280,7 @@ fn make_iter() -> some I: Iterator<Item = Int> {
 Wywołujący widzi „*pewien* iterator po `Int`” — może po nim iterować, ale nie zna jego konkretnego typu. Trzy powiązane, lecz odrębne mechanizmy:
 
 - `some I: P` (pozycja zwracana) — właściwy typ egzystencjalny: ta funkcja ukrywa jeden konkretny typ za ograniczeniem `P`, wybrany przez funkcję i nieprzezroczysty dla wywołującego.
-- Zwykłe ograniczenie generyczne, `<T: P>` (pozycja parametru) — konkretny typ wybiera wywołujący; funkcja jest monomorfizowana dla każdego typu, tak jak w [Dyspozycja statyczna vs dynamiczna](/pl/docs/language/protocols#static-vs-dynamic-dispatch). Verum nie ma lukru składniowego w stylu `impl Trait` na pozycji argumentu.
+- Zwykłe ograniczenie generyczne, `<T: P>` (pozycja parametru) — konkretny typ wybiera wywołujący; funkcja jest monomorfizowana dla każdego typu, tak jak w [Dyspozycja statyczna vs dynamiczna](/pl/docs/language/protocols#static-vs-dynamic-dispatch). Jawne parametry `<T: P>` są stylem idiomatycznym, podczas gdy gramatyka dopuszcza także statyczne typy protokołów zapisane jako `implement P` (lub alias kontekstowy `impl P`).
 - `dyn T` — polimorfizm czasu wykonania przez tablicę metod wirtualnych (vtable); mniej wydajny, ale obsługuje kolekcje heterogeniczne.
 
 Aliasy typów egzystencjalnych:
@@ -296,9 +296,9 @@ Zobacz [language/types](/pl/docs/language/types#existential-opaque-types).
 Obliczanie typów z typów w czasie kompilacji:
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 Prawa strona jest wyrażeniem typowym wykorzystującym parametry; nie ma tu ciała funkcji do wykonania — kompilator podstawia je w momencie instancjacji.

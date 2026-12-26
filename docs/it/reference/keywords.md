@@ -4,7 +4,7 @@ title: Parole chiave
 description: "Riferimento completo su tre livelli delle parole chiave riservate, non associabili e contestuali di Verum."
 locale: "it"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/it/docs/reference/keywords"
 ---
 
@@ -203,7 +203,7 @@ funzioni ovunque altrove:
 | `ghost` | Prefisso di clausola di contratto cancellata per la sola prova nelle dichiarazioni `theorem` e `lemma`. |
 | `some` | Prefisso di tipo esistenziale (`some I: Iterator<Item = Int>`). |
 | `dyn` | Prefisso di tipo oggetto di protocollo dinamico (`dyn Display`). |
-| `universe` | Parametro di livello d'universo nei generici (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `universe` | Parametro di livello d'universo nei generici (`fn retain_at<universe u>(value: Type(u)) -> Type(u)`). |
 | `Type` | Universo dei tipi (`Type`, `Type(0)`, `Type(u)`) e annotazione di kind (`F: Type -> Type`). |
 | `Prop` | Universo delle proposizioni irrilevanti per la prova (`Prop : Type(1)`). |
 | `Level` | Annotazione di kind di livello d'universo (`u: Level`). |

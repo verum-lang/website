@@ -4,7 +4,7 @@ title: Tipi lineari e affini
 description: "Risorse esattamente-una-volta e al-massimo-una-volta a livello di tipo, fatte rispettare a tempo di compilazione con costo nullo a runtime."
 locale: "it"
 canonicalId: "language/linearity"
-canonicalSha256: "822315a04c2d99d1"
+canonicalSha256: "e9465ba4cb3c9217"
 slug: "/it/docs/language/linearity"
 ---
 
@@ -87,7 +87,9 @@ type_def        = visibility , 'type' , [ linearity_qualifier ] , identifier , [
                 , 'is' , type_definition_body ;
 ```
 
-Sia `linear` sia `affine` sono parole chiave **contestuali** — le tre parole riservate di Verum restano `let`, `fn`, `is`. Puoi ancora chiamare una variabile `linear` se proprio lo desideri.
+Sebbene Verum designi soltanto `let`, `fn` e `is` come parole chiave del
+proprio vocabolario di base, sia `linear` sia `affine` sono token riservati
+nel lexer e vengono rifiutati in posizione di binding di variabile (`E071`).
 
 ### Sintassi illustrata {#worked-syntax}
 
@@ -250,7 +252,10 @@ Raramente devi pensarci esplicitamente; le regole di cattura delle closure fanno
 
 ## Linearità e async {#linearity-and-async}
 
-Una `async fn` che riceve un parametro lineare va benissimo — il parametro viene consumato al massimo una volta per `Future`. Ma **attendere con await più di una volta un future lineare** è un errore di tipo:
+Una `async fn` che riceve un parametro lineare lo consuma una sola volta al
+momento della chiamata. Avviare un task che cattura dati lineari produce un
+handle di task che non può essere atteso con await né duplicato più di una
+volta:
 
 ```verum
 type linear AuthToken is { bytes: List<Byte> };
@@ -259,14 +264,15 @@ async fn fetch(tok: AuthToken) -> Response using [Net] {
     http_get_with(tok).await
 }
 
-fn bad(t: AuthToken) {
-    let fut = fetch(t);
-    let r1 = fut.await;
-    // let r2 = fut.await; // ERRORE: fut è lineare, già atteso con await
+async fn bad(t: AuthToken) using [Net] {
+    let task = spawn fetch(t);
+    let r1 = task.await;
+    // let r2 = task.await; // ERRORE: task cattura dati lineari ed è già stato atteso con await
 }
 ```
 
-`Future<T>` è esso stesso lineare quando il suo task cattura dati lineari.
+Un task o un `Future<T>` che cattura dati lineari eredita la linearità e deve
+essere consumato una sola volta.
 
 ## Pattern: API lineari canoniche {#patterns-canonical-linear-apis}
 
@@ -298,10 +304,11 @@ Ogni transizione **consuma** il vecchio stato e **produce** il nuovo. Il compila
 ### Builder con completezza a tempo di compilazione {#builder-with-compile-time-completeness}
 
 ```verum
-type linear BuilderWithHost<S>    is { url: Text, host: Text };
-type linear BuilderWithAuth<S>    is { url: Text, host: Text, auth: Auth };
+type linear BuilderEmpty    is { url: Text };
+type linear BuilderWithHost is { url: Text, host: Text };
+type linear BuilderWithAuth is { url: Text, host: Text, auth: Auth };
 
-fn start() -> BuilderEmpty { ... }
+fn start(url: Text) -> BuilderEmpty { BuilderEmpty { url } }
 
 implement BuilderEmpty {
     fn host(self, h: Text) -> BuilderWithHost { ... }
@@ -324,10 +331,10 @@ type linear Receiver<T> is { ... };
 
 fn oneshot<T>() -> (Sender<T>, Receiver<T>) { ... }
 
-implement Sender<T> {
+implement<T> Sender<T> {
     fn send(self, value: T) { ... }  // consuma Sender, non può inviare due volte
 }
-implement Receiver<T> {
+implement<T> Receiver<T> {
     async fn recv(self) -> T { ... }
 }
 ```
@@ -337,7 +344,7 @@ implement Receiver<T> {
 ```verum
 type linear Nonce is { bytes: [Byte; 12] };
 
-fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> [Byte] {
+fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> List<Byte> {
     // n consumato; impossibile da riutilizzare
     ...
 }
@@ -363,8 +370,8 @@ Il raffinamento è verificato tramite SMT; la linearità è verificata dal tracc
 Un valore lineare che attraversa un confine di contesto resta lineare:
 
 ```verum
-fn run<C>(action: fn(Tx) -> Result using C) -> Result
-    using [Database]
+fn run<T, E, using C>(action: fn(Tx) -> Result<T, E> using C) -> Result<T, E>
+    using [Database, C]
 {
     let tx = db_begin();
     action(tx)  // tx consumato da action, oppure action restituisce errore

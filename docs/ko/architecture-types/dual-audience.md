@@ -5,7 +5,7 @@ description: "모든 ATS-V 산출물은 간결한 개발자용 인체공학적 �
 slug: "/ko/docs/architecture-types/dual-audience"
 locale: "ko"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "17df7e775cb20c7b"
+canonicalSha256: "f2b518fb5d07fb75"
 ---
 
 # 이중 대상 표면 {#dual-audience-surface}
@@ -108,7 +108,7 @@ error: [ATS-V ATS-V-AP-001] CapabilityEscalation (in `payment.settlement`): Capa
 note: cog declares
         @arch_module(requires: [Capability.Read(ResourceTag.Database("ledger"))])
 note: Suggested fix: Add to @arch_module(requires: [..., Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)])
-note: docs: https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001
+note: docs: https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001
 ```
 
 간결하고 소스 위치(span)를 정확히 가리키며, 수정 안내와 안정적인 문서 링크를 제공합니다. 개발자는 이를 보고 몇 초 만에 문제를 수정할 수 있습니다.

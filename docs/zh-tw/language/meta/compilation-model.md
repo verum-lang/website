@@ -4,7 +4,7 @@ title: 編譯模型
 description: Verum 編譯器如何排程元程式設計 — 多趟編譯架構、meta 沙盒、決定性保證與資源限制。
 locale: "zh-tw"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/zh-tw/docs/language/meta/compilation-model"
 ---
 
@@ -30,12 +30,18 @@ cog 中的原始碼檔案會被剖析為 AST，而元登錄階段（`crates/veru
 
 ### Pass 2 — 展開巨集 {#pass-2-expand-macros}
 
-Macro-expansion 階段利用 Pass 1 的登錄表展開編譯期建構：
+`MacroExpansionPhase`（`crates/verum_compiler/src/phases/macro_expansion.rs`，接線至 `verum_compiler::api::compile_with_config`）利用 Pass 1 的登錄表展開編譯期建構：
 
 1. 內建原始碼衍生（`Clone`、`PartialEq`、`Eq`、`Hash`、`TypedRow`、`MysqlTypedRow`，加上專案建置中的 `Ord` 與 `Default`）會產生一般的 `implement` 區塊。
-2. 標記字面值透過 `LiteralRegistry` 進行剖析與驗證。
+2. 標記字面值（`LiteralKind::Tagged`）透過 `LiteralRegistry` 進行剖析與驗證。
 3. `MetaLinter` 分析元函式是否含有不安全模式（`@safe`/`@unsafe`）。
 4. 在衛生性系統下展開 `quote` 拼接（splice），接著進行拼接後衛生性檢查以捕捉意外的名稱捕獲（accidental capture）。
+
+:::note{title="預設 CLI 管線 vs MacroExpansionPhase"}
+
+預設的 CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）不會對標籤字面值呼叫 `LiteralRegistry::parse_literal`：`verum_fast_parser` 僅檢查 `json#` 與 `sh#` 的基本結構，`verum_types` 指派名義標籤型別，而 `verum_vbc` 則將 `sh#` 直接降階為 `ShellCommand.new(...)`。確切的管線邊界請參閱 **[標籤字面值](/zh-tw/docs/language/tagged-literals)** 與 **[字面值處理器](./literal-handlers)**。
+
+:::
 
 ### Pass 3 — 語意分析 {#pass-3-semantic-analysis}
 

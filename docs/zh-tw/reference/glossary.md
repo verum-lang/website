@@ -4,7 +4,7 @@ title: "詞彙表"
 description: "Verum 文件：詞彙表。"
 locale: "zh-tw"
 canonicalId: "reference/glossary"
-canonicalSha256: "e81d6de13174f841"
+canonicalSha256: "1e9cf5bf9c7f6469"
 slug: "/zh-tw/docs/reference/glossary"
 ---
 
@@ -24,15 +24,17 @@ slug: "/zh-tw/docs/reference/glossary"
 
 ## C {#c}
 
-**Capability（權能）** — (1) 在上下文系統中，指稱具型別的權能（capability），例如 `Database` 或 `Logger`。(2) 在 CBGR（基於權能與世代的參考）中，指八個位元之一，用以標示參考所允許的操作（`READ`、`WRITE`、`EXECUTE`、`DELEGATE`、`REVOKE`、`BORROWED`、`MUTABLE`、`NO_ESCAPE`），並受單調遞減（monotonic attenuation）規範。
+**Capability（權能）** — (1) 在上下文系統中，指透過 `provide` 提供並透過 `using [...]` 請求的已宣告執行時期相依性或權限（例如 `Database` 或 `Database with [Read]`）。(2) 在 CBGR（基於權能與世代的參考）中，指八個位元之一，用以標示參考所允許的操作（`READ`、`WRITE`、`EXECUTE`、`DELEGATE`、`REVOKE`、`BORROWED`、`MUTABLE`、`NO_ESCAPE`），並受單調遞減（monotonic attenuation）規範。
 
-**CBGR（基於權能與世代的參考，Capability-Based Generational References）** — Verum 的預設記憶體安全機制：每次解參考的執行時期檢查成本為 1.2–1.7 ns（設計目標為 ≤ 15 ns）。
+**CBGR（基於權能與世代的參考，Capability-Based Generational References）** — Verum 的預設記憶體安全機制，設計目標為每次解參考的執行時期檢查開銷 `< 15 ns`。
 
 **Cog** — Verum 的套件（package）。包含 VBC（Verum 位元組碼）、中繼資料以及選用證明憑證的可散佈封存檔。
 
-**Context（上下文）** — 透過 `using [...]` 請求並透過 `provide` 提供的具型別權能。用來取代全域變數與執行緒區域變數（thread-local）。
+**Computational property（計算屬性）** — 由型別檢查器推斷的編譯期副作用分類（`Pure`、`IO`、`Async`、`Fallible`、`Mutates`、`Divergent`），零執行時期開銷。與執行時期上下文（`using [...]`）不同；Verum 沒有代數效應（algebraic effects）。
 
-**Contract（合約）** — 函式規格：`where requires`、`where ensures`、迴圈 `invariant`、`decreases`。
+**Context（上下文）** — 透過 `using [...]` 請求並透過 `provide` 提供的已宣告執行時期相依性介面。用來取代全域變數與執行緒區域變數（thread-local）。
+
+**Contract（合約）** — 函式或迴圈規格：`requires`、`ensures`（或 `where ensures`）、迴圈 `invariant` 與 `decreases`。
 
 **Cubical（立方型別理論）** — 立方型別理論（Cubical type theory）。Verum 針對路徑型別與具計算性單價公理（computational univalence）之高階歸納型別的理論基礎。
 
@@ -50,7 +52,7 @@ slug: "/zh-tw/docs/reference/glossary"
 
 **Execution mode（執行模式）** — 直譯器（Interpreter，直接直譯 VBC，即時啟動）或 AOT（將 VBC 透過 LLVM 降階為 CPU 程式碼，或透過 MLIR 降階為 `@device(gpu)` 程式碼）。Verum 沒有 JIT 層級。請參閱**[執行時期層級](/zh-tw/docs/architecture/runtime-tiers)**。
 
-**Execution tier（執行層級）** — 附加於每個參考上的 CBGR 安全層級：`Tier0_Full`（≤ 15 ns 設計目標；1.2–1.7 ns）、`Tier1_Epoch`（1.2–1.7 ns）、`Tier2_Gen`（< Tier1_Epoch）、`Tier3_Unchecked`（0 ns）。獨立於執行模式之外。
+**Execution tier（執行層級）** — Verum 兩個編譯與執行層級之一：**Tier 0**（直接 VBC 位元組碼直譯器）與 **Tier 1**（LLVM AOT 原生二進位檔編譯）。獨立於參考層級之外。請參閱**[執行時期層級](/zh-tw/docs/architecture/runtime-tiers)**。
 
 ## F {#f}
 
@@ -86,11 +88,7 @@ slug: "/zh-tw/docs/reference/glossary"
 
 ## M {#m}
 
-**Theory interop（理論互通）** — `core.theory_interop`，面向研究的標準程式庫模組，將形式化表示的理論組織為 ∞-topos 中的物件，透過 Kan 擴展（Kan extensions）在理論之間進行轉換，並透過下降條件（descent conditions）稽核一致性。
-
 **Meta function（元函式）** — `meta fn` — 在編譯期執行的函式。
-
-**MIR** — 在最佳化階段使用的中階表示（Mid-level IR），位於 AST 與 VBC 之間。
 
 **Module（模組）** — 一個 `.vr` 檔案或包含 `mod.vr` 的目錄。使用 `mount` 匯入。
 
@@ -110,9 +108,11 @@ slug: "/zh-tw/docs/reference/glossary"
 
 **Portfolio (verification)（組合驗證）** — 針對同一驗證義務並行執行多個求解器配接器並進行交叉驗證。
 
-**Protocol（協定）** — Verum 對其他語言所謂 trait 或 interface 的稱呼。宣告方式為 `type P is protocol { ... }`。
+**Protocol（協定）** — Verum 對其他語言所謂 trait 或 interface 的稱呼。宣告方式為 `type P is protocol { ... };`。
 
 ## R {#r}
+
+**Reference tier（參考層級）** — Verum 三個 CBGR 參考安全層級之一：**Tier 0**（`&T` / `&mut T`，預設受管 CBGR 參考，驗證目標 `< 15 ns`）、**Tier 1**（`&checked T` / `&checked mut T`，編譯器證明逃逸安全的參考，執行時期檢查為 `0 ns`）與 **Tier 2**（`&unsafe T` / `&unsafe mut T`，`0 ns` 開銷的未檢查參考，需要手動安全性證明）。獨立於執行層級之外。
 
 **Refinement type（精化型別）** — 型別加上每個值都必須滿足的謂詞：`Int { self > 0 }`。
 
@@ -133,6 +133,8 @@ slug: "/zh-tw/docs/reference/glossary"
 **Task（任務）** — 非同步執行的基本單位。以 `spawn` 生成；透過 `JoinHandle` 會合。
 
 **Theorem（定理）** — 使用 `theorem` 關鍵字宣告的已證明陳述。
+
+**Theory interop（理論互通）** — `core.theory_interop`，面向研究的標準程式庫模組，將形式化表示的理論組織為 ∞-topos 中的物件，透過 Kan 擴展（Kan extensions）在理論之間進行轉換，並透過下降條件（descent conditions）稽核一致性。
 
 **ThinRef** — 用於固定大小型別的 16 位元組參考。
 

@@ -4,7 +4,7 @@ title: 心智模型與語言對照表
 description: "從 Rust、TypeScript、Go 或 C++ 轉來——並列語法對照與 Verum 的五個核心典範轉移。"
 locale: "zh-tw"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "ffde9beaa30b949c"
+canonicalSha256: "9df0ae1e14a7789d"
 slug: "/zh-tw/docs/getting-started/mental-model"
 ---
 
@@ -62,7 +62,7 @@ Verum 的記憶體安全建立在 **CBGR（基於權能與世代的參考，Capa
 |------|------|----------|------------------|
 | Tier 0（預設） | `&T`, `&mut T` | `< 15 ns` | 解參考時進行世代檢查；不需生命週期標註。 |
 | Tier 1 | `&checked T` | `0 ns` | 逃逸分析在靜態期證明被參考者的生命週期長於參考。 |
-| Tier 2 | `&unsafe T` | `0 ns` | 在 `unsafe` 程式碼中需提供手動安全證明（`systems` / `research` 設定檔）。 |
+| Tier 2 | `&unsafe T` | `0 ns` | 在 `unsafe` 程式碼中需提供手動安全證明（`systems` 設定檔）。 |
 
 先寫一般的 `&T`。當效能分析指出熱路徑內迴圈時，再將已被證明的參考升級為 `&checked T`，完全不需要為了生命週期參數去重寫資料結構；至於 `&unsafe T` 則保留給底層 FFI 或配置器邊界。
 

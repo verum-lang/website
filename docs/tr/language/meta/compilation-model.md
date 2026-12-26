@@ -4,7 +4,7 @@ title: Derleme Modeli
 description: "Verum derleyicisinin metaprogramlamayı nasıl zamanladığı — çok geçişli mimari, meta korumalı alanı (sandbox), belirlenimlilik garantileri ve kaynak sınırları."
 locale: "tr"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/tr/docs/language/meta/compilation-model"
 ---
 
@@ -44,18 +44,33 @@ kayıtlı tüm işleyicilerin dosyalar arası bir görünümüne sahip olur.
 
 ### 2. Geçiş — Makroları Genişletme {#pass-2-expand-macros}
 
-1. Geçiş kayıtlarını kullanan makro genişletme aşaması, derleme zamanı
-yapılarını genişletir:
+1. Geçiş kayıtlarını kullanan `MacroExpansionPhase`
+(`crates/verum_compiler/src/phases/macro_expansion.rs`,
+`verum_compiler::api::compile_with_config` içine bağlanmıştır),
+derleme zamanı yapılarını genişletir:
 
 1. Yerleşik kaynak türetmeleri (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`,
    `MysqlTypedRow` ile proje `Ord` ve `Default` türetmeleri) sıradan
    `implement` blokları üretir.
-2. Etiketli değişmezler `LiteralRegistry` üzerinden ayrıştırılır ve doğrulanır.
+2. Etiketli değişmezler (`LiteralKind::Tagged`) `LiteralRegistry` üzerinden
+   ayrıştırılır ve doğrulanır.
 3. `MetaLinter`, meta fonksiyonları güvensiz örüntüler (`@safe`/`@unsafe`)
    açısından analiz eder.
 4. Alıntı eklemeleri (quote splices) hijyen sistemi altında genişletilir ve
    ardından kazara ad yakalamayı saptamak için ekleme sonrası hijyen denetimi
    yapılır.
+
+:::note{title="Varsayılan CLI ardışık düzeni ile MacroExpansionPhase karşılaştırması"}
+
+Varsayılan CLI `CompilationPipeline` (`verum check`, `verum run`,
+`verum build`), etiketli değişmezler üzerinde `LiteralRegistry::parse_literal`
+çağırmaz: `verum_fast_parser` yalnızca `json#` ve `sh#` için temel yapıyı
+denetler, `verum_types` nominal etiket türlerini atar ve `verum_vbc` `sh#`
+etiketini doğrudan `ShellCommand.new(...)` içine alçaltır. Kesin ardışık
+düzen sınırı için **[Etiketli değişmezler](/tr/docs/language/tagged-literals)**
+ve **[Değişmez işleyicileri](./literal-handlers)** sayfalarına bakın.
+
+:::
 
 ### 3. Geçiş — Anlamsal Analiz {#pass-3-semantic-analysis}
 

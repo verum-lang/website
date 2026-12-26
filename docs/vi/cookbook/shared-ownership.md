@@ -1,9 +1,9 @@
 ---
-title: "`Shared<T>` và phá vỡ chu trình bằng `Weak<T>`"
+title: "Shared<T> và phá vỡ chu trình bằng Weak<T>"
 description: "Heap đa chủ sở hữu, đếm tham chiếu, phá vỡ chu trình mà không rò rỉ bộ nhớ."
 locale: "vi"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "0cc5b63b9288910b"
+canonicalSha256: "c52b1488619dd0c7"
 slug: "/vi/docs/cookbook/shared-ownership"
 ---
 

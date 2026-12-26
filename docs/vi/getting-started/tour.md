@@ -1,10 +1,10 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: Tham quan ngôn ngữ
 description: "Chuyến tham quan Verum trong mười phút — kiểu dữ liệu, giao thức, kiểu tinh chỉnh, tham chiếu, ngữ cảnh, đồng thời, kiểm chứng và siêu lập trình."
 locale: "vi"
 canonicalId: "getting-started/tour"
-canonicalSha256: "727f1ccede4af4bc"
+canonicalSha256: "7f8e5bc9dda4ef84"
 slug: "/vi/docs/getting-started/tour"
 ---
 
@@ -85,7 +85,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 Các vị từ tinh chỉnh là một phần của kiểu dữ liệu. Chúng được kiểm tra tại
 các ranh giới nơi giá trị đi từ không ràng buộc sang được tinh chỉnh, và bị xóa bỏ
 khi chạy nếu chứng minh thành công. Bộ định tuyến năng lực SMT
-(`verum_smt.BackendSwitcher`) chọn backend — một bộ điều hợp đơn lẻ hoặc
+(`verum_smt::SmtBackendSwitcher`) chọn backend — một bộ điều hợp đơn lẻ hoặc
 một tổ hợp (portfolio) — dựa trên tổ hợp lý thuyết của vị từ.
 
 ## 5. Tham chiếu ba tầng {#5-three-tier-references}
@@ -181,7 +181,8 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
   `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
   `reliable`, `certified`, `coherent_static`, `coherent_runtime`,
   `coherent`, và `synthesize` — cùng với lối thoát có theo dõi kiểm toán `assume`
-  (`verum audit --assumptions`). Xem
+  (kiểm tra bảng kê chứng minh và tiên đề với `verum audit --proof-honesty` và
+  các định đề bên ngoài với `verum audit --framework-axioms`). Xem
   [Kiểm chứng tiệm tiến](/vi/docs/verification/gradual-verification).
 
 ## 9. Kiểu phụ thuộc và định lý {#9-dependent-types-and-theorems}

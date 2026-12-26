@@ -5,7 +5,7 @@ description: "為何 Verum 具備三個獨立的靜態追蹤維度、各自追�
 slug: "/zh-tw/docs/architecture-types/orthogonality"
 locale: "zh-tw"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "ce610216623ad7e1"
+canonicalSha256: "640b4e8855328911"
 ---
 
 # 三個正交軸線 — 權能、屬性、上下文 {#three-orthogonal-axes-capability-property-context}
@@ -59,7 +59,7 @@ fn log_result(x: Int) -> Int
 }
 ```
 
-- **權能（Capability）：** 當 *cog* 釘選其架構權能表面時，會在 `requires` 中宣告 `Capability.Read(ResourceTag.Logger)`（或標準自訂標籤 `Capability.Custom("logger")`）。函式本身並不引入新的架構宣告。
+- **權能（Capability）：** 當 *cog* 釘選其架構權能表面時，會在 `requires` 中宣告 `Capability.Read(ResourceTag.Logger)`（或於 `@arch_module(...)` 內拼寫為 `Capability.Custom("logger")` 的標準自訂權能，對應 `core.architecture.types.Capability` 中的 Verum 變體 `Capability.CustomCapability("logger")`）。函式本身並不引入新的架構宣告。
 - **計算屬性（Property）：** `{IO}` — 主體透過 `Logger` 執行 I/O。
 - **上下文（Context）：** `using [Logger]` — 執行期必須注入一個 `Logger` 提供者。
 
@@ -96,7 +96,7 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 }
 ```
 
-- **權能（Capability）：** Cog 釘選了 `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`（用於外連 gRPC）、`Capability.Read(ResourceTag.Logger)` 以及 `Capability.Custom("tracing")`（來自 `core.architecture.capability_ontology` 中的標準權能本體）。
+- **權能（Capability）：** Cog 釘選了 `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`（用於外連 gRPC）、`Capability.Read(ResourceTag.Logger)` 以及 `@arch_module(...)` 中的 `Capability.Custom("tracing")`（在 Verum 的 `Capability` 列舉中表示為 `Capability.CustomCapability("tracing")`，並登錄於 `core.architecture.capability_ontology`）。
 - **計算屬性（Property）：** `{Async, Fallible, IO}`。
 - **上下文（Context）：** `using [FraudClient, Logger, Tracer]`。
 
@@ -289,7 +289,7 @@ public async fn score_user(uid: UserId) -> Result<FraudScore, Error>
 
 ### 「`using [Logger]` 不就已經是一種權能了嗎？」 {#isn-t-using-logger-already-a-capability}
 
-不是。`using [Logger]` 是一種*執行期 DI 繫結* — 呼叫端必須透過 `provide` 提供一個 `Logger` 提供者。對應的架構權能則是 `Capability.Read(ResourceTag.Logger)`（或 `Capability.Custom("logger")`），它是 `@arch_module(...)` 中的編譯期架構許可。兩者位於不同的層級，回答不同的問題。
+不是。`using [Logger]` 是一種*執行期 DI 繫結* — 呼叫端必須透過 `provide` 提供一個 `Logger` 提供者。對應的架構權能則是 `Capability.Read(ResourceTag.Logger)`（或 `@arch_module(...)` 中拼寫為 `Capability.Custom("logger")`、在 `core.architecture.types.Capability` 中表示為 `Capability.CustomCapability("logger")` 的項目），它是 `@arch_module(...)` 中的編譯期架構許可。兩者位於不同的層級，回答不同的問題。
 
 ### 「這不就是代數效應（algebraic effects）嗎？」 {#aren-t-algebraic-effects-exactly-this}
 

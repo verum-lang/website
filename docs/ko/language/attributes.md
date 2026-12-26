@@ -4,7 +4,7 @@ title: 속성
 description: "Verum의 컴파일 타임 `@name` 어노테이션: 파생(derive), 메모리 레이아웃, 검증, FFI, 최적화, 테스트 및 조건부 컴파일."
 locale: "ko"
 canonicalId: "language/attributes"
-canonicalSha256: "183935ec7d50e9d2"
+canonicalSha256: "09442f5a6bb944e1"
 slug: "/ko/docs/language/attributes"
 ---
 
@@ -84,15 +84,19 @@ type Flags is {
 ### 검증 — `@verify` {#verification-verify}
 
 ```verum
-@verify(runtime)      // 런타임 단언문만 사용
-@verify(static)       // 정적 타입 수준 및 CBGR 검사
-@verify(formal)       // 전체 SMT 검증 (권장 프로덕션 기본값)
-@verify(fast)         // 짧은 타임아웃; 어려운 목표는 포기할 수 있음
-@verify(proof)        // 사용자 제공 전술 증명, 커널 재검증
-@verify(thorough)     // 확장 타임아웃 + 종료 검사 포함 포트폴리오 경합
-@verify(reliable)     // thorough + 이중 솔버 만장일치 합의
-@verify(certified)    // reliable + 커널 재검증된 내보내기 가능한 증명 인증서
-@verify(synthesize)   // 명세로부터 항(term) 합성
+@verify(runtime)           // 런타임 단언문만 사용
+@verify(static)            // 정적 타입 수준 및 CBGR 검사
+@verify(formal)            // 전체 SMT 검증 (권장 프로덕션 기본값)
+@verify(fast)              // 짧은 타임아웃; 어려운 목표는 포기할 수 있음
+@verify(proof)             // 사용자 제공 전술 증명, 커널 재검증
+@verify(thorough)          // 확장 타임아웃 + 종료 검사 포함 포트폴리오 경합
+@verify(reliable)          // thorough + 이중 솔버 만장일치 합의
+@verify(certified)         // reliable + 커널 재검증된 내보내기 가능한 증명 인증서
+@verify(synthesize)        // 명세로부터 항(term) 합성
+@verify(complexity_typed)  // 유계 산술 다항 시간 검증
+@verify(coherent_static)   // 정적 연산 일관성(coherence) 검사
+@verify(coherent_runtime)  // coherent_static + 런타임 모니터 방출
+@verify(coherent)          // 양방향 정적 + 런타임 일관성 전체 검증
 ```
 
 전략은 **어떤 종류의 보증**을 원하는지를 제어하며, 솔버 하위 시스템은 기능
@@ -105,10 +109,16 @@ type Flags is {
 | `runtime` | — | 해당 없음 | — | — | 개발/디버그, 런타임 비용 감수 |
 | `static` | — | 해당 없음 | — | — | 구조적 / CBGR 전용 검사 |
 | `formal` | ✓ | 1× | — | — | 정제 의무를 위한 기본값 |
+| `proof` | ✓ / 전술 | 1× | 커널 재검증 | — | 사용자 제공 전술 증명 |
 | `fast` | ✓ | 0.3× | — | — | IDE / 입력 중 검사, 부분 커버리지 허용 |
-| `thorough` | ✓ | 2× | 포트폴리오 | — | 릴리스 빌드, 확장된 완전성 |
-| `certified` | ✓ | 3× | 포트폴리오 + 커널 리플레이 | ✓ | 증명 인증서 배포 |
+| `thorough` | ✓ | 2× | 포트폴리오 | — | 릴리스 빌드, 필수 불변식 및 종료 검사 |
+| `reliable` | ✓ | 2× | 이중 솔버 합의 | — | 솔버 합의가 필요한 고신뢰 코드 |
+| `certified` | ✓ | 3× | 포트폴리오 + 커널 리플레이 | ✓ | 내보내기 가능한 증명 인증서 배포 |
 | `synthesize` | ✓ | 5× | — | — | 명세로부터 함수 본문 도출 |
+| `complexity_typed` | ✓ | 유계 | — | — | 유계 산술 다항 시간 단편 |
+| `coherent_static` | ✓ | 1× | — | — | 컴파일 타임 연산 일관성 검사 |
+| `coherent_runtime` | ✓ | 1× | — | — | `coherent_static` 및 런타임 모니터 방출 |
+| `coherent` | ✓ | 2× | 양방향 | — | 정적 + 런타임 일관성 전체 검증 |
 
 솔버 측 세부 설정(타임아웃, 메모리 상한, 양화사 전략, 캐싱)은 `verum.toml`의
 `[verify.solver]` 아래에 위치합니다. **[검증 → 솔버 튜닝](/ko/docs/verification/solver-tuning)** 및
@@ -116,12 +126,19 @@ type Flags is {
 
 **우선순위** (높음 → 낮음):
 
-1. CLI 플래그 (`verum verify --strategy thorough`).
+1. CLI 플래그 (`verum verify --mode thorough` 또는 `-m thorough`).
 2. `--verify-profile <name>`이 설정된 경우 `[verify.profiles.<name>]`.
-3. 해당 모듈 하위 트리의 함수에 대한 `[verify.modules."<path>"]`.
-4. 항목에 붙은 `@verify(<strategy>)` 속성.
-5. 최상위 `[verify].default_strategy`.
-6. 내장 기본값 (`formal`).
+3. 항목에 붙은 `@verify(<strategy>)` 속성.
+4. 최상위 `[verify].default_strategy`.
+5. 내장 기본값 (`formal`).
+
+:::note{title="매니페스트의 모듈별 재정의"}
+`[verify.modules."<path>"]`는 `verum.toml` 매니페스트 파서에서 향후 확장을 위해
+예약된 섹션으로 허용되지만, 모듈별 디스패치는 아직 검증 파이프라인에 연결되어
+있지 않습니다. 활성 재정의에는 항목 수준의 `@verify(...)` 속성이나
+`--verify-profile`과 함께 이름 있는 `[verify.profiles.<name>]` 프로파일을
+사용하십시오.
+:::
 
 `@verify`는 중복 사용할 수 없습니다(한 항목에 두 번 쌓으면 `W0403`). 폴백 전략은
 하나의 속성 안에서 연쇄 지정하십시오(`@verify([proof, static, runtime])`):
@@ -133,14 +150,21 @@ fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
 }
 ```
 
-단계 수준의 `VerificationConfig.mode`(`[verify]` 내)는 어노테이션이 없는 함수에 대한
-폴백으로 동작합니다:
+프로젝트 전역의 폴백 검증은 `verum.toml`에서 `[verify].default_strategy`(검증
+파이프라인용) 및 `[profile.<name>].verification`(빌드 프로파일용)을 통해 구성합니다:
 
-| `[verify].mode` | `@verify` 없는 `fn`에 미치는 영향 |
-|---|---|
-| `runtime` | SMT를 완전히 건너뜀 (`@verify(runtime)`과 동일) |
-| `auto` | SMT 진행 (기본 `formal`과 동등) |
-| `proof` | 전술 증명 / 커널 리플레이로 라우팅 |
+```toml
+[verify]
+default_strategy = "formal"       # 문법의 13개 전략 중 하나
+
+[profile.release]
+verification = "certified"        # 임의의 전략 또는 "none" (소문자, 밑줄 없음)
+```
+
+| 설정 | 기본값 | 허용되는 값 |
+|---|---|---|
+| `[verify].default_strategy` | `"formal"` | 문법의 13개 전략 중 하나 (`runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize`, `complexity_typed`, `coherent_static`, `coherent_runtime`, `coherent`). |
+| `[profile.<name>].verification` | `"runtime"` | `"none"` 또는 소문자로 직렬화된 임의의 검증 수준 (`runtime`, `static`, `fast`, `formal`, `proof`, `thorough`, `reliable`, `certified`, `synthesize`, `complexitytyped`, `coherentstatic`, `coherentruntime`, `coherent`). |
 
 ### 결정성 — `@deterministic_fp` {#determinism-deterministicfp}
 

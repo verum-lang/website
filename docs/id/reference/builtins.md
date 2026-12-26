@@ -4,7 +4,7 @@ title: Fungsi Bawaan
 description: Registri otoritatif fungsi bawaan yang disediakan kompiler Verum, tipe primitif, dan konstruksi bahasa tanpa makro.
 locale: "id"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/id/docs/reference/builtins"
 ---
 
@@ -78,6 +78,21 @@ eprint(f"Error: could not open {path}");
 
 Untuk pegangan aliran tingkat rendah (`stdout()`, `stderr()`, `stdin()`, `read_line()`),
 impor `core.io.stdio`.
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+Memformat `value` menggunakan implementasi `Debug`-nya, menuliskannya ke galat
+standar diikuti oleh baris baru, dan mengembalikan `value` tanpa perubahan sehingga
+dapat disisipkan langsung ke dalam ekspresi. Diekspor dari `core.base.panic` dan
+disertakan dalam `core.prelude`.
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -244,8 +259,10 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // Bawaan kompiler mendukung 2+ future; core.async juga mengekspor join3, join4, join5.
 ```
 
-Melakukan poll semua future secara bersamaan dan menyelesaikan ke tuple keluarannya setelah
-setiap future selesai.
+`join(...)` adalah fungsi bawaan **variadik** yang ditangani kompiler: ia menerima dua
+atau lebih future, melakukan poll secara bersamaan, dan menyelesaikan ke tuple keluarannya
+dengan aritas yang sesuai setelah setiap future selesai (berbeda dari fungsi beraritas tetap
+`join3`, `join4`, dan `join5` yang diekspor oleh `core.async`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -521,5 +538,5 @@ diam-diam mengembalikan `nil`; gunakan properti tipe (`T.name`, `T.size`,
 - **[Asinkron & Konkurensi](/id/docs/language/async-concurrency)** — `select`,
   `nursery`, `spawn`, dan `core.async`.
 - **[Literal Bertag](/id/docs/language/tagged-literals)** — `f"..."` dan
-  literal yang divalidasi pada waktu kompilasi (`json#"..."`, `sql#"..."`, `rx#"..."`).
+  literal bertag (`json#"..."`, `sql#"..."`, `rx#"..."`).
 - **[Tata Bahasa (EBNF)](/id/docs/reference/grammar-ebnf)** — spesifikasi sintaks lengkap.

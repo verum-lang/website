@@ -4,7 +4,7 @@ title: Komprehensi
 description: "Komprehensi list, stream, map, set, dan generator dengan sintaks klausa terpadu."
 locale: "id"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/id/docs/language/comprehensions"
 ---
 
@@ -155,9 +155,10 @@ fn main() {
 Bentuk wadah yang paling malas — tanpa materialisasi, tanpa perpipaan
 stream, hanya protokol iterator. Ekspresi `gen{…}` dievaluasi menjadi
 `Generator<T>`; sebuah fungsi dapat mengembalikannya dengan nama konkret
-tersebut atau menyembunyikannya di balik eksistensial `some I: Iterator<Item = T>` —
-Verum tidak memiliki sintaks gula `impl Trait`-di-posisi-kembali, `some`
-adalah kata kunci sesungguhnya (lihat
+tersebut atau menyembunyikannya di balik sintaks tipe kembalian eksistensial
+kanonis `some I: Iterator<Item = T>` (tata bahasa juga menerima
+`implement Protocol` dan `impl Protocol` untuk tipe protokol statis,
+sedangkan `some` adalah bentuk eksistensial yang idiomatis; lihat
 [Generik → Tipe eksistensial](/id/docs/language/generics#existential-types)).
 
 ```verum
@@ -179,7 +180,7 @@ Meskipun `core.async.generator.Generator<T>` mengimplementasikan `Iterator`,
 tipe generik `Generator<T>` yang disimpulkan untuk ekspresi `gen{...}` belum
 menghubungkan pemanggilan metode `Iterator` di pemeriksa tipe: memanggil
 `.collect()` atau `.next()` menghasilkan `error<E400>` dan menjalankannya dengan
-`for` menghasilkan `error<E405>`. Untuk iterator malas yang dapat dijalankan saat ini, gunakan
+`for` menghasilkan `error<E405>`. Untuk iterator malas yang dapat dijalankan, gunakan
 konstruktor di `core.async.generator` (`Generator.from_fn`,
 `generator_from_fn`, `generator_unfold`, `generator_range`,
 `generator_repeat`, `generator_successors`) atau definisikan fungsi generator (`fn*`).
@@ -257,7 +258,7 @@ let inc    = stream[0..=100];            // malas [0, 100]
 
 Literal stream diterima oleh parser (`stream_literal_expr`) dan
 memiliki penurunan (lowering) ke VBC (bytecode Verum), meskipun inferensi tipe mandiri untuk literal stream
-saat ini memerlukan konteks tipe tambahan. Untuk stream yang dapat dijalankan saat ini,
+saat ini memerlukan konteks tipe tambahan. Untuk stream yang dapat dijalankan,
 gunakan konstruktor di `core.async.stream` (`iter`, `stream_once`,
 `stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`,
 `stream_unfold`, `interval`; lihat [`stdlib/async`](/id/docs/stdlib/async)).

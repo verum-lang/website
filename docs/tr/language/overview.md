@@ -4,7 +4,7 @@ title: Dile Genel Bakış
 description: "Verum dil yüzeyinin haritası — sözlüksel yapı, türler, bellek, bağlamlar, hesaplama özellikleri, metaprogramlama ve kanıtlar."
 locale: "tr"
 canonicalId: "language/overview"
-canonicalSha256: "4839127f4213048c"
+canonicalSha256: "ff0a61da47101f6e"
 slug: "/tr/docs/language/overview"
 ---
 
@@ -100,8 +100,9 @@ bir işlevin gerçekleştirdiğini çıkarsadığı işlemleri* tanımlar.
 - **[Satır Çokbiçimliliği](/tr/docs/language/row-polymorphism)** — açık kayıt
   türleri `{ x: Int | r }` ve mevcut gerçekleştirim sınırları.
 - **[Tensör Türleri](/tr/docs/language/tensor-types)** — derleme zamanında
-  şekil denetimi yapan ve şekil için sıfır çalışma zamanı ek yükü taşıyan
-  şekil-türlü çok boyutlu diziler (`Tensor<Float32, [3, H, W]>`).
+  şekil ve yayınım (broadcast) denetimi yapan şekil-türlü CPU tensörleri
+  (`tensor<3, 224, 224> Float32`) ile `core.math.tensor` içinde dinamik
+  çalışma zamanı şekilli `Tensor<Float32>`.
 - **[Protokoller](/tr/docs/language/protocols)** — Verum'un arayüzleri:
   yöntemler, ilişkili türler, GAT'ler, özelleştirme ve olumsuz sınırlar.
 - **[Soysal Türler](/tr/docs/language/generics)** — tür parametreleri, sınırlar,

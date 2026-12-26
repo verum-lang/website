@@ -4,7 +4,7 @@ title: "Typy liniowe i afiniczne"
 description: "Zasoby jednokrotnego i co najwyżej jednokrotnego użycia na poziomie typów, egzekwowane w czasie kompilacji przy zerowym narzucie w czasie wykonania."
 locale: "pl"
 canonicalId: "language/linearity"
-canonicalSha256: "822315a04c2d99d1"
+canonicalSha256: "e9465ba4cb3c9217"
 slug: "/pl/docs/language/linearity"
 ---
 
@@ -87,7 +87,9 @@ type_def        = visibility , 'type' , [ linearity_qualifier ] , identifier , [
                 , 'is' , type_definition_body ;
 ```
 
-Zarówno `linear`, jak i `affine` są słowami kluczowymi **kontekstowymi** — trzema zastrzeżonymi słowami Verum pozostają `let`, `fn`, `is`. Jeśli naprawdę zechcesz, nadal możesz nazwać zmienną `linear`.
+Chociaż Verum wyznacza jedynie `let`, `fn` oraz `is` jako swoje główne słowa
+kluczowe, zarówno `linear`, jak i `affine` są zastrzeżonymi tokenami w lekserze
+i są odrzucane na pozycji wiązania zmiennej (`E071`).
 
 ### Przykłady składniowe {#worked-syntax}
 
@@ -250,7 +252,10 @@ Rzadko trzeba o tym myśleć jawnie; reguły przechwytywania domknięć automaty
 
 ## Liniowość i kod asynchroniczny {#linearity-and-async}
 
-Funkcja `async fn` przyjmująca parametr liniowy jest całkowicie poprawna — parametr jest konsumowany co najwyżej raz na jedno `Future`. Natomiast **ponowne oczekiwanie (`await`) na liniowym `Future`** jest błędem typu:
+Funkcja `async fn` przyjmująca parametr liniowy konsumuje go raz w momencie
+wywołania. Uruchomienie zadania (`spawn`), które przechwytuje dane liniowe,
+tworzy uchwyt zadania, którego nie można oczekiwać (`await`) ani powielać
+więcej niż raz:
 
 ```verum
 type linear AuthToken is { bytes: List<Byte> };
@@ -259,14 +264,15 @@ async fn fetch(tok: AuthToken) -> Response using [Net] {
     http_get_with(tok).await
 }
 
-fn bad(t: AuthToken) {
-    let fut = fetch(t);
-    let r1 = fut.await;
-    // let r2 = fut.await; // BŁĄD: fut jest liniowe, już oczekiwane
+async fn bad(t: AuthToken) using [Net] {
+    let task = spawn fetch(t);
+    let r1 = task.await;
+    // let r2 = task.await; // BŁĄD: task przechwytuje dane liniowe i został już oczekiwany
 }
 ```
 
-Typ `Future<T>` jest sam w sobie liniowy, gdy jego zadanie przechwytuje dane liniowe.
+Zadanie lub `Future<T>`, które przechwytuje dane liniowe, dziedziczy liniowość
+i musi zostać skonsumowane raz.
 
 ## Wzorce: kanoniczne liniowe API {#patterns-canonical-linear-apis}
 
@@ -298,10 +304,11 @@ Każde przejście **konsumuje** stary stan i **produkuje** nowy. Kompilator dowo
 ### Budowniczy z kompletnością w czasie kompilacji {#builder-with-compile-time-completeness}
 
 ```verum
-type linear BuilderWithHost<S>    is { url: Text, host: Text };
-type linear BuilderWithAuth<S>    is { url: Text, host: Text, auth: Auth };
+type linear BuilderEmpty    is { url: Text };
+type linear BuilderWithHost is { url: Text, host: Text };
+type linear BuilderWithAuth is { url: Text, host: Text, auth: Auth };
 
-fn start() -> BuilderEmpty { ... }
+fn start(url: Text) -> BuilderEmpty { BuilderEmpty { url } }
 
 implement BuilderEmpty {
     fn host(self, h: Text) -> BuilderWithHost { ... }
@@ -324,10 +331,10 @@ type linear Receiver<T> is { ... };
 
 fn oneshot<T>() -> (Sender<T>, Receiver<T>) { ... }
 
-implement Sender<T> {
+implement<T> Sender<T> {
     fn send(self, value: T) { ... }  // konsumuje Sender, nie można wysłać dwukrotnie
 }
-implement Receiver<T> {
+implement<T> Receiver<T> {
     async fn recv(self) -> T { ... }
 }
 ```
@@ -337,7 +344,7 @@ implement Receiver<T> {
 ```verum
 type linear Nonce is { bytes: [Byte; 12] };
 
-fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> [Byte] {
+fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> List<Byte> {
     // n skonsumowane; niemożliwe do ponownego użycia
     ...
 }
@@ -363,8 +370,8 @@ Uściślenie jest sprawdzane przez SMT; liniowość jest sprawdzana przez moduł
 Wartość liniowa przechodząca przez granicę kontekstu nadal pozostaje liniowa:
 
 ```verum
-fn run<C>(action: fn(Tx) -> Result using C) -> Result
-    using [Database]
+fn run<T, E, using C>(action: fn(Tx) -> Result<T, E> using C) -> Result<T, E>
+    using [Database, C]
 {
     let tx = db_begin();
     action(tx)  // tx skonsumowane przez action, albo action zwraca błąd

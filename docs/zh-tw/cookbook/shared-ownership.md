@@ -1,9 +1,9 @@
 ---
-title: "`Shared<T>` 與使用 `Weak<T>` 打破循環"
+title: "Shared<T> 與使用 Weak<T> 打破循環"
 description: "多擁有者堆積、參考計數，以及在不造成記憶體洩漏的情況下打破循環。"
 locale: "zh-tw"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "0cc5b63b9288910b"
+canonicalSha256: "c52b1488619dd0c7"
 slug: "/zh-tw/docs/cookbook/shared-ownership"
 ---
 

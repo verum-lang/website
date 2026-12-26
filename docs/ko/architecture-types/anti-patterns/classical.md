@@ -5,7 +5,7 @@ description: "처음 10가지 ATS-V 안티패턴: 권한 규율, 합성 대수, 
 slug: "/ko/docs/architecture-types/anti-patterns/classical"
 locale: "ko"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "3b834e9daff1f655"
+canonicalSha256: "02f53a1acb3a9ed5"
 ---
 
 # 권한 / 합성 코어 (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -203,13 +203,13 @@ ATS-V-AP-009 [error] in cog `my_app.checkout`:
     cve_closure: CveClosure {
         constructive:        Maybe.Some("explicit_constructor_path"),
         verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
-        executable:          Maybe.Some("verum extract --target=rust"),
+        executable:          Maybe.Some("verum build"),
     },
 )
 module my_app.checkout;
 ```
 
-또는 평면 필드 `cve_closure_C: "…", cve_closure_V_strategy: Certified, cve_closure_E: "…"`(두 표기법 모두 동일한 삼중항으로 전달됨)으로 추가하거나, **아니면** 생명주기를 솔직한 상태(`Definition` / `Conditional` / `Postulate` / `Plan` / `Hypothesis`)로 강등하십시오.
+또는 평면 필드 `cve_closure_C: "…", cve_closure_V_strategy: VerifyStrategy.Certified, cve_closure_E: "…"`(두 표기법 모두 동일한 삼중항으로 전달됨)으로 추가하거나, **아니면** 생명주기를 솔직한 상태(`Definition` / `Conditional` / `Postulate` / `Plan` / `Hypothesis`)로 강등하십시오.
 
 ---
 

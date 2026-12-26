@@ -1,10 +1,10 @@
 ---
-sidebar_position: 4
+sidebar_position: 6
 title: "Proje Yapısı"
 description: "Bir Verum projesinin anatomisi — dosyalar, modüller, görünürlük ve çalışma alanları."
 locale: "tr"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "2b4c142b5333fe7f"
+canonicalSha256: "566f09f984162119"
 slug: "/tr/docs/getting-started/project-structure"
 ---
 
@@ -52,8 +52,8 @@ Derleme sisteminin algıladığı isteğe bağlı proje düzeyindeki alt dizinle
 | `tests/`      | Tümleştirme testleri — her dosya ayrı bir ikili     |
 | `benches/`    | `verum bench` ile çalıştırılabilen yerleşik istatistiksel kıyaslamalar |
 | `examples/`   | `verum run examples/<name>.vr` ile çalıştırılabilen örnekler |
-| `proofs/`     | Dışa aktarılan `.verum-cert` paketleri (`@verify(certified)` tarafından üretilir) |
-| `target/`     | Derleme çıktıları (git tarafından yoksayılır). `debug/`, `release/`, ayrıca `target/smt-cache/` — içerik adreslemeli SMT sonuç önbelleği. |
+| `proofs/`     | Teorem sertifikaları için isteğe bağlı dizin (`verum elaborate-proof` varsayılan olarak `<source-dir>/elaborated/*.vproof` kullanır; `--output-dir` ile geçersiz kılın; genel yabancı proje kanıt dışa aktarımı kullanılamaz) |
+| `target/`     | Derleme çıktıları (git tarafından yoksayılır): `debug/`, `release/`, `doc/`, ayrıca `--closure-cache` kullanıldığında `target/.verum_cache/closure-hashes/`. Varsayılan doğrulama önbelleği `.verum/verify-cache` konumundadır (`[verify].cache_dir` ile yapılandırılabilir). |
 | `verum.lock`  | Bağımlılık kilit dosyası (büyük harfli `Verum.lock` da tanınır) |
 
 Yalnızca üç şey zorunludur: `verum.toml`, `src/` ve `src/` içinde `main.vr`
@@ -96,7 +96,7 @@ tls          = []
 metrics      = ["dep:optional-dep"]
 
 [verify]
-default_strategy       = "formal"   # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
+default_strategy       = "formal"   # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
 solver_timeout_ms      = 10000
 enable_telemetry       = true
 persist_stats          = true
@@ -104,8 +104,10 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-target       = ""              # "" = host
-opt_level    = 0               # 0..3
+# İleriye dönük bölüm (bugün etkin denetimler: [llvm].target_triple / --target,
+# [profile.*] ve [linker].lto).
+target       = "native"        # "native" = host
+opt_level    = 2               # 0..3
 incremental  = false
 lto          = false
 panic        = "unwind"        # unwind | abort
@@ -119,7 +121,7 @@ overflow_checks = false
 lto             = true
 
 [runtime]
-cbgr_mode            = "mixed"   # all | mixed | optimized
+cbgr_mode            = "mixed"   # managed | checked | mixed | unsafe
 async_scheduler      = "work_stealing"
 async_worker_threads = 0         # 0 = CPU sayısı
 futures              = true
@@ -143,12 +145,19 @@ Bu örnek, `verum new --profile application` sonrasında oluşan temsili bir
 `[debug]`, `[lsp]`, `[registry]` ve `[verify.modules]` için ek bölümler de
 kapsar.
 
-On üç doğrulama stratejisinin tamamı — `runtime`, `static`, `fast`,
-`complexity_typed`, `formal`, `proof`, `thorough`, `reliable`, `certified`,
-`coherent_static`, `coherent_runtime`, `coherent` ve `synthesize` — ayrıca
-denetim izli `assume` kaçış kapağı ve yalnızca manifestte kullanılan `none`
-işaretçisi `default_strategy` ve profil `verification` alanlarında kabul edilir.
-Her birinin ne yaptığı için
+`[verify].default_strategy` dokuz değeri kabul eder: `runtime`, `static`,
+`formal`, `proof`, `fast`, `thorough`, `reliable`, `certified` ve
+`synthesize` (diğer herhangi bir değer manifest doğrulamasında başarısız olur).
+`[profile.*].verification` alanı `none`, aynı dokuz stratejiyi ve küçük
+harfli alt çizgisiz yazımları (`complexitytyped`, `coherentstatic`,
+`coherentruntime` ve `coherent`) kabul eder (`assume` profil düzeyi yoktur).
+On üç stratejinin tamamı — alt çizgili `complexity_typed`, `coherent_static`,
+`coherent_runtime` ve `coherent` yazımları dâhil — ayrıca denetim izli
+`assume` kaçış kapağı kaynak düzeyindeki `@verify(...)` / `@assume(...)`
+özniteliklerinde kullanılabilir. (CBGR politikası için `[runtime].cbgr_mode`
+`managed`, `checked`, `mixed` veya `unsafe` değerlerini kabul ederken,
+`[profile.*].cbgr_checks` `all`, `optimized`, `proven` veya `audit-points`
+değerlerini kabul eder.) Her stratejinin ne yaptığı için
 [kademeli doğrulama](/tr/docs/verification/gradual-verification) sayfasına
 bakın.
 
@@ -164,10 +173,10 @@ ayarlarını seçer:
 |--------|-------------------|------------------------------------------|----------------|
 | `application` (varsayılan) | İzin verilmez | `runtime` / `runtime` | Hizmetler, CLI'lar, web API'leri (varsayılan olarak güvenli). |
 | `systems` | İzin verilir | `runtime` / `runtime` | Ayırıcılar, sürücüler, FFI, işletim sistemi ve düşük düzey kod. |
-| `research` | İzin verilir | `formal` / `certified` | Bağımlı türler, biçimsel kanıtlar, SMT ağırlıklı çalışmalar. |
+| `research` | İzin verilmez | `formal` / `certified` | Bağımlı türler, biçimsel kanıtlar, SMT ağırlıklı çalışmalar. |
 
-Tekil herhangi bir ayarı `[verify]`, `[safety]`, `[build]` veya `[profile.*]`
-bölümünde geçersiz kılabilirsiniz.
+Tekil herhangi bir ayarı `[verify]`, `[safety]`, `[llvm]`, `[linker]` veya
+`[profile.*]` bölümünde geçersiz kılabilirsiniz.
 
 ## Modül sistemi {#the-module-system}
 
@@ -317,8 +326,9 @@ fn addition_commutes() {
     assert(1 + 2 == 2 + 1);
 }
 
-// Özellik tabanlı test — test düzeneği 100 rastgele (Int, Int) çifti seçer ve
-// herhangi bir başarısızlığı en küçük karşı örneğe küçültür.
+// Özellik tabanlı test — test düzeneği varsayılan olarak 256 rastgele
+// List<Int> girdisi üretir ve herhangi bir başarısızlığı en küçük karşı
+// örneğe küçültür.
 @property
 fn sort_is_idempotent(xs: List<Int>) {
     assert_eq(xs.sorted().sorted(), xs.sorted());
@@ -361,13 +371,15 @@ düzeneği (`verum bench`) içerir. Kıyaslamalar `benches/` içinde yer alır:
 
 ```verum
 @bench
-fn sort_1000_random() using [Benchmark] {
-    // Bağlam `Benchmark`tır; size verdiği ise `Bencher`dır.
-    let xs = random_ints(1000);
-    let mut b = Benchmark.new("sort_1000_random");
-    b.iter(|| xs.clone().sort());
+fn sort_1000_random() {
+    let mut xs = random_ints(1000);
+    xs.sort();
 }
 ```
+
+`verum bench` sıfır argümanlı `@bench` fonksiyonlarını keşfeder ve bunları
+doğrudan zamanlar (`--interp` ile Katman 0'da işlem içi veya varsayılan
+olarak Katman 1 AOT'ta sentezlenmiş bir sürücü ikilisi aracılığıyla).
 
 Çalıştırın:
 
@@ -494,18 +506,19 @@ döndürür — bkz. [meta/overview](/tr/docs/language/meta/overview).
 
 ```
 target/
-├── debug/              # `verum build` çıktısı
-│   ├── my-project      # ikili dosya (veya kütüphaneler için my-project.cog)
-│   └── deps/           # cog başına nesne dosyaları
-├── release/            # `verum build --release` çıktısı
-├── doc/                # `verum doc` çıktısı (HTML belgeleri)
-├── proof-cache/        # SMT çözücü önbellekleri (yeniden doğrulamayı hızlandırır)
-└── expand/             # `verum expand` çıktıları (makro açılımları)
+├── debug/                      # `verum build` çıktısı
+│   ├── my-project              # ikili dosya (veya kütüphaneler için my-project.cog)
+│   └── deps/                   # cog başına nesne dosyaları
+├── release/                    # `verum build --release` çıktısı
+├── doc/                        # `verum doc` çıktısı (HTML belgeleri)
+└── .verum_cache/
+    └── closure-hashes/         # `verum verify --closure-cache` artımlı önbelleği
 ```
 
 `target/` dizinini silmek güvenlidir; sıfırdan yeniden oluşturulur.
-`proof-cache/` dizinini saklamaya değer — sonraki doğrulamaları hızlandıran
-önbelleğe alınmış SMT sonuçlarını tutar.
+Varsayılan disk üzeri doğrulama önbelleği `target/` dışında,
+`.verum/verify-cache` konumunda yer alır (`[verify].cache_dir` ile
+yapılandırılabilir) — bunu saklamak sonraki doğrulamaları hızlandırır.
 
 ## Yoksayma kalıpları {#ignore-patterns}
 

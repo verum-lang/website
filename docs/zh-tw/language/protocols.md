@@ -4,7 +4,7 @@ title: "協定"
 description: "Verum 文件：協定（Protocols）。"
 locale: "zh-tw"
 canonicalId: "language/protocols"
-canonicalSha256: "acbf5010e255412e"
+canonicalSha256: "86b2e5709d15b59d"
 slug: "/zh-tw/docs/language/protocols"
 ---
 
@@ -213,7 +213,7 @@ implement<T: Sensor> Readable for Sample<T> {
 type Iterator is protocol {
     type Item;
     fn fold<U>(self, init: U, f: fn(U, Self.Item) -> U) -> U;
-}
+};
 ```
 
 `Self.Item` 來自迭代器實作。每次呼叫會選定 `U`。簽章檢查會保留這兩個作用域。然而在標準程式庫的 `Rev.fold` 中，如 `self.iter.rfold(init, f)` 這樣的呼叫（其中接收者是透過協定約束得知，且所選方法擁有自己的型別參數）目前仍會被 VBC 降階拒絕。

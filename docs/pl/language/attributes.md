@@ -4,7 +4,7 @@ title: Atrybuty
 description: "Adnotacje czasu kompilacji `@name` w Verum: derywacje, układ pamięci, weryfikacja, FFI, optymalizacja, testy i kompilacja warunkowa."
 locale: "pl"
 canonicalId: "language/attributes"
-canonicalSha256: "183935ec7d50e9d2"
+canonicalSha256: "09442f5a6bb944e1"
 slug: "/pl/docs/language/attributes"
 ---
 
@@ -90,15 +90,19 @@ type Flags is {
 ### Weryfikacja — `@verify` {#verification-verify}
 
 ```verum
-@verify(runtime)      // tylko asercje czasu wykonania
-@verify(static)       // statyczne sprawdzenia poziomu typów i CBGR
-@verify(formal)       // pełna weryfikacja SMT (zalecana domyślnie w produkcji)
-@verify(fast)         // krótki limit czasu; może poddać się przy trudnych celach
-@verify(proof)        // dowód taktykowy dostarczony przez użytkownika, ponownie sprawdzany przez jądro
-@verify(thorough)     // wyścig portfelowy z wydłużonym limitem czasu + sprawdzenia terminacji
-@verify(reliable)     // thorough + jednomyślna zgoda dwóch solverów
-@verify(certified)    // reliable + eksportowalny certyfikat dowodu ponownie sprawdzony przez jądro
-@verify(synthesize)   // synteza termu ze specyfikacji
+@verify(runtime)           // tylko asercje czasu wykonania
+@verify(static)            // statyczne sprawdzenia poziomu typów i CBGR
+@verify(formal)            // pełna weryfikacja SMT (zalecana domyślnie w produkcji)
+@verify(fast)              // krótki limit czasu; może poddać się przy trudnych celach
+@verify(proof)             // dowód taktykowy dostarczony przez użytkownika, ponownie sprawdzany przez jądro
+@verify(thorough)          // wyścig portfelowy z wydłużonym limitem czasu + sprawdzenia terminacji
+@verify(reliable)          // thorough + jednomyślna zgoda dwóch solverów
+@verify(certified)         // reliable + eksportowalny certyfikat dowodu ponownie sprawdzony przez jądro
+@verify(synthesize)        // synteza termu ze specyfikacji
+@verify(complexity_typed)  // weryfikacja wielomianowa w arytmetyce ograniczonej
+@verify(coherent_static)   // statyczne sprawdzenia spójności operacyjnej
+@verify(coherent_runtime)  // coherent_static + emisja monitora czasu wykonania
+@verify(coherent)          // pełna dwukierunkowa weryfikacja spójności statycznej i czasu wykonania
 ```
 
 Strategia określa, **jakiego rodzaju gwarancji** oczekujesz; podsystem
@@ -112,10 +116,16 @@ routera możliwości.
 | `runtime` | — | nd. | — | — | rozwój / debugowanie, akceptacja kosztu w czasie wykonania |
 | `static` | — | nd. | — | — | sprawdzenia wyłącznie strukturalne / CBGR |
 | `formal` | ✓ | 1× | — | — | domyślna dla zobowiązań uściślających |
+| `proof` | ✓ / taktyka | 1× | ponowne sprawdzenie przez jądro | — | dowody taktykowe dostarczane przez użytkownika |
 | `fast` | ✓ | 0.3× | — | — | IDE / podczas pisania, akceptacja częściowego pokrycia |
-| `thorough` | ✓ | 2× | portfel | — | kompilacje wydaniowe, rozszerzona zupełność |
-| `certified` | ✓ | 3× | portfel + odtwarzanie w jądrze | ✓ | dostarczanie certyfikatów dowodów |
+| `thorough` | ✓ | 2× | portfel | — | kompilacje wydaniowe, obowiązkowe niezmienniki i terminacja |
+| `reliable` | ✓ | 2× | zgoda dwóch solverów | — | kod o wysokim zaufaniu wymagający zgodności solverów |
+| `certified` | ✓ | 3× | portfel + odtwarzanie w jądrze | ✓ | dostarczanie eksportowalnych certyfikatów dowodów |
 | `synthesize` | ✓ | 5× | — | — | wyprowadzanie ciał funkcji ze specyfikacji |
+| `complexity_typed` | ✓ | ograniczony | — | — | fragmenty wielomianowe w arytmetyce ograniczonej |
+| `coherent_static` | ✓ | 1× | — | — | sprawdzenia spójności operacyjnej w czasie kompilacji |
+| `coherent_runtime` | ✓ | 1× | — | — | `coherent_static` oraz emisja monitora czasu wykonania |
+| `coherent` | ✓ | 2× | dwukierunkowa | — | pełna walidacja spójności statycznej i czasu wykonania |
 
 Pokrętła po stronie solvera (limity czasu, limity pamięci, strategia
 kwantyfikatorów, buforowanie) znajdują się w `verum.toml` w sekcji
@@ -125,12 +135,19 @@ kwantyfikatorów, buforowanie) znajdują się w `verum.toml` w sekcji
 
 **Pierwszeństwo** (od najwyższego do najniższego):
 
-1. Flaga CLI (`verum verify --strategy thorough`).
+1. Flaga CLI (`verum verify --mode thorough` lub `-m thorough`).
 2. `[verify.profiles.<name>]`, jeśli ustawiono `--verify-profile <name>`.
-3. `[verify.modules."<path>"]` dla funkcji w tym poddrzewie modułów.
-4. Atrybut `@verify(<strategy>)` na elemencie.
-5. Najwyższego poziomu `[verify].default_strategy`.
-6. Wbudowana wartość domyślna (`formal`).
+3. Atrybut `@verify(<strategy>)` na elemencie.
+4. Najwyższego poziomu `[verify].default_strategy`.
+5. Wbudowana wartość domyślna (`formal`).
+
+:::note{title="Nadpisania w manifeście na poziomie modułów"}
+Sekcja `[verify.modules."<path>"]` jest akceptowana przez parser manifestu
+`verum.toml` jako zarezerwowana sekcja na przyszłość, ale dyspozycja na
+poziomie modułów nie jest jeszcze podpięta do potoku weryfikacji. Do aktywnych
+nadpisań używaj atrybutów `@verify(...)` na poziomie elementów albo nazwanych
+profili `[verify.profiles.<name>]` z flagą `--verify-profile`.
+:::
 
 `@verify` jest niepowtarzalne (`W0403` przy dwukrotnym nałożeniu na jeden
 element). Łańcuch strategii zapasowych należy zapisać w jednym atrybucie
@@ -143,14 +160,22 @@ fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
 }
 ```
 
-Poziom fazy `VerificationConfig.mode` (w `[verify]`) działa jako opcja
-zapasowa dla nieadnotowanych funkcji:
+Ogólnoprojektowa weryfikacja zapasowa jest konfigurowana w `verum.toml` za
+pomocą `[verify].default_strategy` (dla potoku weryfikacji) oraz
+`[profile.<name>].verification` (dla profili budowania):
 
-| `[verify].mode` | Wpływ na `fn` bez `@verify` |
-|---|---|
-| `runtime` | całkowicie pomija SMT (odpowiednik `@verify(runtime)`) |
-| `auto` | kontynuuje z SMT (domyślnie odpowiednik `formal`) |
-| `proof` | kieruje do dowodu taktykowego / odtwarzania w jądrze |
+```toml
+[verify]
+default_strategy = "formal"       # dowolna z 13 strategii gramatyki
+
+[profile.release]
+verification = "certified"        # dowolna strategia lub "none" (małe litery, bez podkreśleń)
+```
+
+| Ustawienie | Domyślnie | Akceptowane wartości |
+|---|---|---|
+| `[verify].default_strategy` | `"formal"` | Dowolna z 13 strategii gramatyki (`runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize`, `complexity_typed`, `coherent_static`, `coherent_runtime`, `coherent`). |
+| `[profile.<name>].verification` | `"runtime"` | `"none"` lub dowolny poziom weryfikacji serializowany małymi literami (`runtime`, `static`, `fast`, `formal`, `proof`, `thorough`, `reliable`, `certified`, `synthesize`, `complexitytyped`, `coherentstatic`, `coherentruntime`, `coherent`). |
 
 ### Determinizm — `@deterministic_fp` {#determinism-deterministicfp}
 

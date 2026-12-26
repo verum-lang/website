@@ -5,7 +5,7 @@ description: "경계, 생명주기 및 권한 온톨로지 안티패턴(AP-011..
 slug: "/ko/docs/architecture-types/anti-patterns/articulation"
 locale: "ko"
 canonicalId: "architecture-types/anti-patterns/articulation"
-canonicalSha256: "82fb9658ea960b6e"
+canonicalSha256: "1ddb5d6f5c568d50"
 ---
 
 # 경계 / 생명주기 / 권한 온톨로지 + CVE 서술 위생 (AP-011..AP-026 + AP-033..AP-040) {#boundary-lifecycle-capability-ontology-cve-articulation-hygiene-ap-011-ap-026-ap-033-ap-040}
@@ -342,21 +342,31 @@ CHL 도메인은 `{ZfcTwoInacc, Cic, Mltt, Hott, Cubical, Eff}`이며, `CustomFo
 
 **중요한 이유.** [cve-architecture spec §4.5](../cve/overview.md#anchoring-disclosure)에 따라, Curry-Howard-Lawvere 앵커링 너머(오토마타 이론, 제어 이론, 분산 프로토콜, 함수형 시스템, 제도 설계)로 CVE 법칙을 확장하려면 명시적 선언이 필요하며, 이를 통해 아티팩트가 자신이 충족하지 못하는 CHL 의미론을 조용히 상속받지 않도록 합니다.
 
-**해결 방법.** `@arch_module(declarations: ...)`에 `anchoring`을 추가하십시오:
+**해결 방법.** `Lifecycle.Theorem(...)` cog가 CHL 이외의 사용자 정의 기반 아래에서 동작할 때마다 `ShapeDeclarations` 내부에 `anchoring`을 제공하십시오. `verum_kernel::arch_parse::parse_foundation`은 현재 `@arch_module(foundation: ...)`에서 여섯 개의 표준 CHL 단독 배리언트(`ZfcTwoInacc`, `Hott`, `Cubical`, `Cic`, `Mltt`, `Eff`)만 허용하고 `CustomFoundation(...)`은 `ArchParseError.UnknownVariant`로 거부하므로, 사용자 정의 기반은 `ModuleShape` 상에서 프로그래밍 방식으로 구성(또는 어트리뷰트 선언과 함께 `@framework(<corpus>, "<citation>")`를 통해 인용)합니다:
 
 ```verum
-@arch_module(
-    lifecycle: Lifecycle.Theorem("v1.0"),
-    foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
-    declarations: ShapeDeclarations {
-        anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
-        // ... or ControlTheory, DistributedProtocols, FunctionalSystems,
-        //     InstitutionalDesign, CustomAnchoring("...")
-        ..shape_declarations_empty()
-    },
-)
-module my_app.automaton;
+mount core.architecture.types.{
+    FormalAnchoring, Foundation, Lifecycle, ModuleShape,
+    ShapeDeclarations, shape_declarations_empty,
+    shape_default_for_unannotated,
+};
+
+public fn automaton_shape() -> ModuleShape {
+    ModuleShape {
+        lifecycle:  Lifecycle.Theorem("v1.0"),
+        foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
+        declarations: Maybe.Some(ShapeDeclarations {
+            anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
+            // ... or ControlTheory, DistributedProtocols, FunctionalSystems,
+            //     InstitutionalDesign, CustomAnchoring("...")
+            ..shape_declarations_empty()
+        }),
+        ..shape_default_for_unannotated()
+    }
+}
 ```
+
+외부 코퍼스가 CHL 외부에 존재하는 모듈에서 `@arch_module(...)`을 사용할 때는 `@framework(dfa_corpus, "...")`를 부착하고 어트리뷰트에 직접 `declarations: ShapeDeclarations { anchoring: Maybe.Some(FormalAnchoring.AutomataTheory), ..shape_declarations_empty() }`를 선언하십시오.
 
 ---
 

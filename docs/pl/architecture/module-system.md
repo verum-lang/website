@@ -4,7 +4,7 @@ title: "System modułów"
 description: "Jak moduł ładujący, rejestr, alokatory identyfikatorów, reguły słów kluczowych oraz rozwiązywanie metod współpracują podczas kompilacji w Verum."
 locale: "pl"
 canonicalId: "architecture/module-system"
-canonicalSha256: "898638192468772b"
+canonicalSha256: "ee99ca772da501e1"
 slug: "/pl/docs/architecture/module-system"
 ---
 
@@ -56,7 +56,7 @@ Ten sam plik może występować pod dwiema ścieżkami kropkowymi:
 Obie muszą rozwiązać się do tego samego klucza. Ustawienie `cog_name` na
 `ModuleLoader` i `ModuleRegistry` wymusza to zachowanie: każda ścieżka, której
 pierwszy segment pasuje do nazwy `cog`, jest kanonizowana przez usunięcie tego
-segmentu. Zarówno `Pipeline::new_core`, jak i `Pipeline::new` przypinają
+segmentu. Zarówno `CompilationPipeline::new_core`, jak i `CompilationPipeline::new` przypinają
 `cog_name = "core"` na rejestrze całej sesji oraz na każdym module ładującym
 utworzonym z sesji, dzięki czemu każdy moduł ładujący widzi tę samą regułę
 kanonizacji.
@@ -78,7 +78,7 @@ identyfikatorów:
   każdego tworzonego przez siebie modułu ładującego.
 - `Session::module_id_allocator()` oraz `Session::file_id_allocator()` wydają
   uchwyty `Shared<AtomicU32>` drugorzędnym modułom ładującym utworzonym w
-  innych miejscach (takim jak `lazy_resolver` z `Pipeline::new`).
+  innych miejscach (takim jak `lazy_resolver` z `CompilationPipeline::new`).
 
 Praktyczna zasada: **każdy `ModuleLoader` utworzony podczas kompilacji musi
 zostać skonstruowany przez `session.create_module_loader()` lub musi jawnie

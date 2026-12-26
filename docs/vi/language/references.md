@@ -4,7 +4,7 @@ title: "Tham chiếu"
 description: "Tài liệu Verum: Tham chiếu."
 locale: "vi"
 canonicalId: "language/references"
-canonicalSha256: "cb7a34ca29486f30"
+canonicalSha256: "bc4548f1ae7e579c"
 slug: "/vi/docs/language/references"
 ---
 
@@ -38,10 +38,10 @@ chiếu là một `FatRef<T>` 32 byte mang thêm độ dài hoặc con trỏ b�
 (vtable).
 
 **Mỗi lần giải tham chiếu** thực hiện một bước kiểm tra CBGR đối chiếu
-với phần đầu (header) của đối tượng — đo lại ở mức 1.2–1.7 ns trên
-benchmark `production_targets` (x86_64, bản build release), thấp hơn
-nhiều so với mục tiêu thiết kế ≤ 15 ns. Nếu thế hệ đã tăng lên, bước
-kiểm tra sẽ hủy bỏ với lỗi `UseAfterFreeError`.
+với phần đầu (header) của đối tượng, với ngân sách mục tiêu thiết kế
+`< 15 ns` (được lược bỏ về `0 ns` khi phân tích thoát thăng cấp tham
+chiếu lên `&checked T`). Nếu thế hệ đã tăng lên, bước kiểm tra sẽ hủy
+bỏ với lỗi `UseAfterFreeError`.
 
 ```verum
 fn first<T>(xs: &List<T>) -> &T { &xs[0] }
@@ -77,9 +77,9 @@ kiểu làm cho vùng nhớ tùy ý trở nên an toàn, và cũng không xóa b
 vụ của bên gọi khi con trỏ bắt nguồn từ mã không an toàn.
 
 `&checked T` thường được dùng:
-- trên các đường nóng (hot paths) nơi ngay cả 1.2–1.7 ns cho mỗi lần
-  giải tham chiếu cũng cộng dồn thành chi phí đáng kể (hàng tỷ vòng lặp
-  mỗi khung hình);
+- trên các đường nóng (hot paths) nơi ngay cả một lần kiểm tra CBGR cho
+  mỗi lần giải tham chiếu cũng cộng dồn thành chi phí đáng kể (hàng tỷ
+  vòng lặp mỗi khung hình);
 - tại ranh giới hàm nơi bên gọi một cách tự nhiên cung cấp một tham chiếu
   ngắn hạn;
 - trong mã số học / iterator tổng quát nơi phân tích thoát (escape
@@ -429,7 +429,7 @@ khởi tạo lười). Thư viện chuẩn cung cấp điều này qua:
 - `Cell<T>` — khả biến nội tại dựa trên sao chép, `!Sync`.
 - `RefCell<T>` — kiểm tra mượn lúc chạy, `!Sync`.
 - `OnceCell<T>` — ghi một lần, `!Sync`.
-- `AtomicCell<T>` — nguyên tử, `Sync`.
+- `AtomicInt`, `AtomicBool`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64`, `AtomicPtr<T>` — nguyên tử phi khóa (`core.sync.atomic`), `Sync`.
 - `Mutex<T>` / `RwLock<T>` — có khóa, `Sync`.
 
 Các kiểu này mang API đột biến; tham chiếu bên ngoài của chúng vẫn là
@@ -603,10 +603,10 @@ tầng được bảo toàn xuyên suốt từ trình biên dịch đến bộ t
 
 | Mã lệnh | Hex | Tầng | Hành vi lúc chạy |
 |--------|-----|------|-------------------|
-| `Ref` | 0x70 | 0 | giải tham chiếu được CBGR kiểm tra (1.2–1.7 ns) |
-| `RefMut` | 0x71 | 0 | khả biến, được CBGR kiểm tra |
-| `Deref` | 0x72 | — | giải tham chiếu có kiểm tra |
-| `DerefMut` | 0x73 | — | giải tham chiếu khả biến có kiểm tra |
+| `Ref` | 0x70 | 0 | tạo tham chiếu được quản lý Tầng 0 (`&src`) |
+| `RefMut` | 0x71 | 0 | tạo tham chiếu khả biến được quản lý Tầng 0 (`&mut src`) |
+| `Deref` | 0x72 | — | giải tham chiếu có kiểm tra CBGR (mục tiêu `< 15 ns`) |
+| `DerefMut` | 0x73 | — | giải tham chiếu khả biến có kiểm tra CBGR |
 | `ChkRef` | 0x74 | — | bước bảo vệ kiểm tra tường minh |
 | `RefChecked` | 0x75 | 1 | 0 ns — trình biên dịch chứng minh an toàn |
 | `RefUnsafe` | 0x76 | 2 | 0 ns — không an toàn, người dùng tự chứng thực |
@@ -620,7 +620,7 @@ cho địa chỉ của nó. Xem
 
 ## Mô hình thăng tầng bằng phân tích thoát {#escape-analysis-promotion-model}
 
-Bộ phân tích 11 mô-đun của trình biên dịch (`verum_cbgr`) phân loại mọi
+Bộ phân tích thoát của trình biên dịch (`verum_cbgr`) phân loại mọi
 tham chiếu vào một trong bốn trạng thái thoát:
 
 | Trạng thái | Ý nghĩa | Quyết định tầng |
@@ -638,7 +638,7 @@ thành ngữ Verum: 60–95 %.
 ## Ví dụ minh họa — cả ba tầng {#worked-example-all-three-tiers}
 
 ```verum
-fn process_batch(data: &List<Record>) using [Database, Logger] {
+fn process_batch(data: &List<Record>) -> Result<(), DbError> using [Database, Logger] {
     // Tầng 0 (&T): tham chiếu `data` có thể thoát vào Logger
     Logger.info(f"processing {data.len()} records");
 
@@ -646,16 +646,18 @@ fn process_batch(data: &List<Record>) using [Database, Logger] {
         // Tầng 1 (&checked): trình biên dịch chứng minh `record` không thể
         // thoát khỏi thân vòng lặp. Không có chi phí CBGR ở đây.
         let id: &checked Int = &checked record.id;
-        insert_record(*id);
+        insert_record(*id)?;
     }
+    Result.Ok(())
 }
 
-fn insert_record(id: Int) using [Database] {
+fn insert_record(id: Int) -> Result<(), DbError> using [Database] {
     // Tầng 2 (&unsafe): con trỏ thô trỏ vào bộ đệm ánh xạ bộ nhớ.
     // Ta biết bộ đệm sống lâu hơn lời gọi này vì bên gọi
     // đang giữ lớp bảo vệ mmap.
     let buf: &unsafe Byte = unsafe { mmap_region.as_ptr() };
     Database.execute("INSERT INTO log(id) VALUES($1)", [f"{id}"])?;
+    Result.Ok(())
 }
 ```
 

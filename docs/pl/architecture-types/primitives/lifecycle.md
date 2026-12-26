@@ -5,7 +5,7 @@ description: "Jak Verum koduje dojrzałość każdego artefaktu architektoniczne
 slug: "/pl/docs/architecture-types/primitives/lifecycle"
 locale: "pl"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "2662ccca7e4bbf1b"
+canonicalSha256: "366f970ee2fd999e"
 ---
 
 # Lifecycle — siedmiosymbolowa taksonomia CVE {#lifecycle-cve-7-symbol-taxonomy}
@@ -169,7 +169,7 @@ domkniętej trójki CVE wyzwala
 poziomie `Error` w `verum_kernel::arch_anti_pattern` **niezależnie od
 flagi `strict`** (domknięcie AT-2 `check_theorem_cve_required_v`).
 Ponieważ `CveIncomplete` jest klasyfikowane jako niespełnione
-zobowiązanie (`AntiPatternCode::is_unmet_obligation()`), zwykła
+zobowiązanie (`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`), zwykła
 kompilacja zgłasza je jako ostrzeżenie opatrzone `ATS-V-AP-010`, aby
 dług dowodowy nie rozlewał się kaskadowo po zależnościach, podczas gdy
 `verum arch check --strict` oraz `verum audit` traktują je jako błąd
@@ -403,7 +403,7 @@ następujące sprawdzenia związane z Lifecycle:
 |-------|--------------|---------------|
 | Cog cytujący ma ściśle wyższą rangę niż cog cytowany | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) (`ATS-V-AP-009`) | bezpośrednie cytowanie |
 | Łańcuch przechodni (`depth ≥ 2`) dociera do coga niższej rangi | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | przechodnie przejście po sąsiadach |
-| `Lifecycle.Theorem(...)` bez pełnego domknięcia CVE (lub `strict: true` z brakującymi osiami CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError::MissingRequired` | deklaracja / sprawdzanie architektury |
+| `Lifecycle.Theorem(...)` bez pełnego domknięcia CVE (lub `strict: true` z brakującymi osiami CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | deklaracja / sprawdzanie architektury |
 | Aktywny cog cytuje wycofany cog `[✗]` `Retracted` | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | bezpośrednie cytowanie |
 | `[H]` `Hypothesis` bez `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | miejsce deklaracji |
 | `[I]` `Interpretation` w `strict: true` lub dojrzałym korpusie | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | miejsce deklaracji |

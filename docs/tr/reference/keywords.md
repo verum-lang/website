@@ -4,7 +4,7 @@ title: Anahtar Sözcükler
 description: "Verum'un ayrılmış, bağlanamaz ve bağlamsal anahtar sözcüklerinin eksiksiz 3 katmanlı başvurusu."
 locale: "tr"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/tr/docs/reference/keywords"
 ---
 
@@ -202,7 +202,7 @@ parametre ve fonksiyon adlarıdır:
 | `ghost` | `theorem` ve `lemma` bildirimlerinde yalnızca kanıta özgü silinen sözleşme yan tümcesi öneki. |
 | `some` | Varoluşsal tür öneki (`some I: Iterator<Item = Int>`). |
 | `dyn` | Dinamik protokol nesnesi tür öneki (`dyn Display`). |
-| `universe` | Genel türlerde evren düzeyi parametresi (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `universe` | Genel türlerde evren düzeyi parametresi (`fn retain_at<universe u>(value: Type(u)) -> Type(u)`). |
 | `Type` | Tür evreni (`Type`, `Type(0)`, `Type(u)`) ve cins (kind) ek açıklaması (`F: Type -> Type`). |
 | `Prop` | Kanıttan bağımsız önermeler evreni (`Prop : Type(1)`). |
 | `Level` | Evren düzeyi cins ek açıklaması (`u: Level`). |

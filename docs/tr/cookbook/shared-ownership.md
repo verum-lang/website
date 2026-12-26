@@ -1,9 +1,9 @@
 ---
-title: "`Shared<T>` ve `Weak<T>` ile döngü kırma"
+title: "Shared<T> ve Weak<T> ile döngü kırma"
 description: "Çok sahipli yığın (heap), başvuru sayımı, sızıntı olmadan döngüleri kırma."
 locale: "tr"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "0cc5b63b9288910b"
+canonicalSha256: "c52b1488619dd0c7"
 slug: "/tr/docs/cookbook/shared-ownership"
 ---
 

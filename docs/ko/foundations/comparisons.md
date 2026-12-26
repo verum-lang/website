@@ -4,7 +4,7 @@ title: 비교
 description: "Verum이 Rust, OCaml, Swift, Idris, Dafny, F*와 비교해 어떤 위치에 있는지 설명합니다."
 locale: "ko"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "8db70bf71c9a68d7"
+canonicalSha256: "7b94c885ccd33bf0"
 slug: "/ko/docs/foundations/comparisons"
 ---
 
@@ -21,13 +21,13 @@ Verum이 아이디어를 차용했거나 사용자를 끌어들일 가능성이 
 | SMT 기반 검증 | 지원 (라우팅) | kani 경유 | 미지원 | 미지원 | LH (외부 도구) | 미지원 | 지원 | 지원 |
 | 소유권 / 대여 | 3계층 + CBGR | borrow-ck | ARC | 미지원 | 미지원 | 선형 옵션 | GC | F\*→C |
 | 시그니처의 라이프타임 | 없음 | 있음 | 없음 | 없음 | 없음 | 없음 | 없음 | 없음 |
-| 시그니처에 드러나는 이펙트 | 컨텍스트 + throws | 없음\* | throws | 이펙트 (OCaml 5) | IO / 이펙트 타입 | 이펙트 | 명세(specs) | 이펙트 |
+| 시그니처의 부수 효과 / 의존성 | 컨텍스트(`using`) + `throws` + 추론된 계산 속성(대수적 이펙트 없음) | 없음\* | throws | 이펙트 (OCaml 5) | IO / 이펙트 타입 | 이펙트 | 명세(specs) | 이펙트 |
 | 일급 비동기(async) | 지원 | 지원 | 지원 | 지원 (OCaml 5) | IO | 미지원 | 미지원 | 미지원 |
 | 구조적 동시성 (nursery) | 내장 | tokio 크레이트 | task groups | lwt / eio | stm | 미지원 | 미지원 | 미지원 |
 | 역량 기반 감쇠(attenuation) | 내장 | 미지원 | 미지원 | 미지원 | 미지원 | 미지원 | 미지원 | 미지원 |
 | 의미론적으로 정직한 stdlib 이름 | 지원 | `Vec` 등 | `Array` 등 | `list` / `array` | `[]` | `List` | `seq` 등 | `list` |
-| 예약 키워드 수 | 3 | 52 | 70+ | 42 | ~50 | ~40 | ~50 | ~40 |
-| 태그 리터럴 (`sql#`, `rx#`) | 40+ 내장 | 미지원 | 미지원 | 미지원 | TH | 미지원 | 미지원 | 미지원 |
+| 예약 키워드 수 | 핵심 3개 (바인딩 위치에서 바인딩 불가 54개)‡ | 52 | 70+ | 42 | ~50 | ~40 | ~50 | ~40 |
+| 태그 리터럴 (`sql#`, `rx#`) | 40+ 내장§ | 미지원 | 미지원 | 미지원 | TH | 미지원 | 미지원 | 미지원 |
 | 안전성을 위한 제로 코스트 기본값 | Tier 1 자동 | debug_assert | ARC 생략 | — | — | 선형 옵션 | — | — |
 | LLVM 기반 네이티브 바이너리 | 지원 | 지원 | 지원 | 지원 (flambda) | GHC→LLVM | LLVM 백엔드 | — | extract→C |
 | 증명 인증서 | 지원 (cert 전략) | 미지원 | 미지원 | 미지원 | LH (외부 도구) | 지원 | 미지원 | 지원 |
@@ -36,6 +36,10 @@ Verum이 아이디어를 차용했거나 사용자를 끌어들일 가능성이 
 \* Rust는 `async fn`으로 비동기를, `const fn`으로 순수성을 나타내지만 IO, 상태 등을 포괄하는 일급 *이펙트* 어노테이션은 없습니다.
 
 † Verum의 더 넓은 `CoreTerm`은 큐비컬/경로 연산을 표현합니다. 최소 `.vproof` 계산체계는 Π/Σ 및 그 항등 타입 단편을 지원하지만 임의의 큐비컬 도출을 검사하지는 않습니다. 소스 정교화(elaboration), 증명 내보내기, 실행 커버리지는 별도로 평가해야 합니다. [커널 경계 레퍼런스](../architecture/trusted-kernel.md)를 참고하시기 바랍니다.
+
+‡ 오직 3개의 키워드(`let`, `fn`, `is`)만 모든 곳에서 핵심 예약어이지만, 파서는 변수 바인딩 위치에서 54개의 키워드 토큰을 거부합니다. [키워드 레퍼런스](/ko/docs/reference/keywords)를 참고하시기 바랍니다.
+
+§ 컴파일러는 48개의 대상 타입에 매핑되는 71개의 태그 철자를 렉싱하며, 그중 16개는 현재 `core/`에 선언이 있습니다. [Verum vs Rust](#verum-vs-rust) 아래의 경고를 참고하시기 바랍니다.
 
 ---
 
@@ -47,11 +51,11 @@ Verum이 아이디어를 차용했거나 사용자를 끌어들일 가능성이 
 
 **정제 타입이 일급 기능입니다.** `Int { self > 0 }`는 런타임에 검사하는 뉴타입(newtype)이 아니라 타입 그 자체입니다. Rust에서 이에 가장 가까운 것은 `typed-builder`, 런타임 `assert!`, 또는 [`kani`](https://model-checking.github.io/kani/)나 [`creusot`](https://github.com/creusot-rs/creusot) 같은 외부 도구입니다.
 
-**의존 타입.** `type Vec is n: Int, data: [Int; n];`는 "길이 `n`, 정확히 `n`개의 `Int`로 이루어진 페이로드"를 표현하며, 컴파일러는 인덱스 접근이 안전함을 증명할 수 있습니다. Rust에는 const generics가 있지만 상당한 제약이 있습니다(의존 반환 타입 불가, 정제 타입과의 상호작용 없음).
+**의존 타입.** `type SizedVec is n: Int, data: [Int; n];`는 "길이 `n`, 정확히 `n`개의 `Int`로 이루어진 페이로드"를 표현하며, 컴파일러는 인덱스 접근이 안전함을 증명할 수 있습니다. Rust에는 const generics가 있지만 상당한 제약이 있습니다(의존 반환 타입 불가, 정제 타입과의 상호작용 없음).
 
 **컴파일러 단계로서의 SMT 기반 검증.** Verum은 SMT 백엔드를 일급 컴파일 단계로 통합합니다. `@verify(formal)`은 외부 도구 훅이 아니라 문법 자체입니다. (구현체는 역량 라우터 뒤의 솔버 어댑터로 의무(obligation)를 전달합니다.) Rust에서는 SMT 기반 검증이 소스를 다시 파싱하는 외부 도구에 존재합니다.
 
-**3계층 참조.** Verum에는 `&T`(관리됨, CBGR(권한 기반 세대 참조) 검사, **실측 1.2–1.7 ns**), `&checked T`(컴파일러가 증명함, 0 ns), `&unsafe T`(프로그래머가 증명함, 0 ns)가 있습니다. Rust에는 `&T`(대여 검사됨, 0 ns)와 `unsafe`(프로그래머가 증명함)가 있습니다. Rust의 단일 계층은 소스 수준에서 더 제한적이므로 CBGR은 Rust의 대여 검사기(borrow checker)가 거부하는 패턴도 허용합니다. 반면 Rust의 단일 계층은 더 단순하다는 장점도 있습니다.
+**3계층 참조.** Verum에는 `&T`(관리됨, CBGR(권한 기반 세대 참조) 검사, `< 15 ns` 설계 예산), `&checked T`(컴파일러가 증명함, 0 ns), `&unsafe T`(프로그래머가 증명함, 0 ns)가 있습니다. Rust에는 `&T`(대여 검사됨, 0 ns)와 `unsafe`(프로그래머가 증명함)가 있습니다. Rust의 단일 계층은 소스 수준에서 더 제한적이므로 CBGR은 Rust의 대여 검사기(borrow checker)가 거부하는 패턴도 허용합니다. 반면 Rust의 단일 계층은 더 단순하다는 장점도 있습니다.
 
 **시그니처에 라이프타임이 없습니다.** CBGR의 세대 카운터가 라이프타임이 인코딩하는 대부분의 역할을 흡수합니다. `fn head<T>(xs: &List<T>) -> &T`처럼 `'a`가 필요하지 않습니다. 이는 시그니처를 단순화하고 고차 제네릭 코드를 훨씬 작성하기 쉽게 만듭니다. 대신 Tier 0에서는 CBGR 런타임 검사 비용이 발생합니다.
 
@@ -67,7 +71,7 @@ Verum이 아이디어를 차용했거나 사용자를 끌어들일 가능성이 
 
 :::warning{title="대부분은 아직 사용 가능한 값을 생성하지 않습니다"}
 
-컴파일러는 48개의 고유한 타입에 매핑되는 71개의 태그 철자를 인식하지만, **그중 16개 타입만 `core/`에 존재하고 32개는 존재하지 않습니다**. `d#"2026-04-17"`의 타입은 `DateTime`이지만 `core/time/`에 선언되어 있지 않아 아무 메서드도 호출할 수 없으며, `sql#"..."`의 타입인 `SqlQuery` 역시 마찬가지입니다. 실제로 존재하는 16개의 경우에도 리터럴은 런타임에 일반 문자열을 저장하므로 메서드 호출은 `Text`를 대상으로 디스패치됩니다 — 그 실측 결과는 [cookbook/regex](/ko/docs/cookbook/regex)에서 확인할 수 있습니다.
+컴파일러는 48개의 고유한 타입에 매핑되는 71개의 태그 철자를 인식하지만, **그중 16개 타입만 `core/`에 존재하고 32개는 존재하지 않습니다**. `d#"2026-04-17"`의 타입은 `DateTime`이지만 `core/time/`에 선언되어 있지 않아 아무 메서드도 호출할 수 없으며, `sql#"..."`의 타입인 `SqlQuery` 역시 마찬가지입니다. 실제로 존재하는 16개의 경우에도 리터럴은 런타임에 일반 문자열을 저장하므로 메서드 호출은 `Text`를 대상으로 디스패치됩니다 — 그 문서화된 결과는 [cookbook/regex](/ko/docs/cookbook/regex)에서 확인할 수 있습니다.
 
 이 문단에서 언급한 다섯 가지 형태 중 세 가지가 이 그룹에 속합니다. 어느 것이든 동일한 방식으로 확인해 볼 수 있으며, 그 결과가 곧 전체 테스트입니다:
 
@@ -99,7 +103,7 @@ grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
 - **타입 추상화와 의존성.** Swift의 `some P`는 구체 타입의 정체성을 유지하면서 숨기며, `any P`는 기저 타입이 달라질 수 있는 존재적 컨테이너입니다. 둘 다 Verum의 값 인덱스(value-indexed) Π/Σ 구조와 동일시해서는 안 됩니다. 이는 강도의 서열이 아니라 서로 다른 메커니즘입니다. [Swift의 opaque 및 boxed 프로토콜 타입](https://docs.swift.org/latest/documentation/the-swift-programming-language/opaquetypes/)을 참고하시기 바랍니다.
 - **SMT 검증.** Swift에는 없습니다.
 - **의미론적으로 정직한 stdlib.** Swift의 `Array`, `String`, `Dictionary`는 구현 방식 중심(operational-honest)에 더 가깝습니다.
-- **3개의 예약 키워드.** Swift는 70개 이상인 반면, Verum은 3개입니다.
+- **3개의 핵심 예약 키워드.** Swift는 70개 이상인 반면, Verum은 3개의 핵심 키워드(`let`, `fn`, `is`)를 예약하며 변수 바인딩 위치에서는 54개의 키워드 토큰을 바인딩할 수 없습니다([키워드 레퍼런스](/ko/docs/reference/keywords) 참고).
 
 ### Swift가 적합한 경우 {#when-swift-is-the-right-call}
 
@@ -117,7 +121,7 @@ grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
 - **소유권과 참조.** OCaml은 일괄 GC를 사용하지만, Verum은 GC 없이 3계층 참조를 사용합니다.
 - **정제 타입.** OCaml에는 없습니다.
 - **의존 타입.** OCaml에는 GADT가 있지만 Σ/Π/경로 타입은 없습니다.
-- **이펙트.** OCaml 5에는 재개 가능한 핸들러와 파이버 기반 스택 스위칭을 갖춘 대수적 이펙트가 있습니다. Verum에는 **역량 기반 컨텍스트**(`using [...]`)와 명시적 `throws`가 있으며, 이는 의도적으로 더 가벼운 대안입니다. 컨텍스트는 태스크 로컬 저장소 기반의 vtable 디스패치(~5–30 ns)이며 `resume`을 지원하지 않지만, 모든 호출마다 이펙트 연산 비용을 지불하지도 않습니다. 이 트레이드오프에 대한 자세한 설명은 [언어 → 컨텍스트 시스템 → 컨텍스트가 *아닌* 것](/ko/docs/language/context-system#what-contexts-are-not-a-deliberate-alternative-to-algebraic-effects)에 나와 있습니다.
+- **대수적 이펙트 vs 컨텍스트.** OCaml 5에는 재개 가능한 핸들러와 파이버 기반 스택 스위칭을 갖춘 대수적 이펙트가 있습니다. Verum에는 **역량 기반 컨텍스트**(`using [...]`)와 명시적 `throws`가 있으며, 이는 의도적으로 더 가벼운 대안입니다. 컨텍스트는 태스크 로컬 저장소 기반의 vtable 디스패치(~5–30 ns)이며 `resume`을 지원하지 않지만, 모든 호출마다 이펙트 연산 비용을 지불하지도 않습니다. 이 트레이드오프에 대한 자세한 설명은 [언어 → 컨텍스트 시스템 → 컨텍스트가 *아닌* 것](/ko/docs/language/context-system#what-contexts-are-not-a-deliberate-alternative-to-algebraic-effects)에 나와 있습니다.
 - **동시성.** Verum은 구조적 동시성(`nursery`)과 `select`를 기본 제공하며, OCaml은 `eio` / `lwt` 라이브러리에 의존합니다.
 - **증명 DSL.** OCaml에는 없으며, Verum은 정리와 전술(tactic)을 통합합니다.
 
@@ -229,7 +233,7 @@ Verum은 시스템 프로그래밍, 메모리/참조 규율, 계약, 증명 아�
 - **검증.** Verum에는 컴파일러 단계로서의 SMT 검증이 있지만 Zig는 런타임 테스트와 `unreachable`에 의존합니다.
 - **소유권.** Zig에는 소유권 모델이 없어 프로그래머가 할당자를 명시적으로 관리합니다. Verum에는 CBGR + 3계층 참조가 있습니다.
 - **비동기.** Zig는 0.11에서 비동기를 제거했습니다. Verum의 비동기는 구조적 동시성을 우선합니다.
-- **예약 키워드.** Verum 3개, Zig 약 40개.
+- **예약 키워드.** Verum은 핵심 키워드 3개를 예약하며(바인딩 위치에서 바인딩 불가 54개; [키워드 레퍼런스](/ko/docs/reference/keywords) 참고), Zig는 약 40개입니다.
 
 ### Zig가 적합한 경우 {#when-zig-is-the-right-call}
 
@@ -267,7 +271,7 @@ Verum은 이들과 직접 경쟁하지 않습니다. 이러한 언어들은 빠�
 
 ## 함께 보기 {#see-also}
 
-- **[설계 원칙](/ko/docs/foundations/principles)** — Verum이 스스로에게 부과하는 여섯 가지 제약(및 전체 원칙).
+- **[엔지니어링 원칙](/ko/docs/foundations/principles)** — Verum이 강제하는 열 가지 엔지니어링 원칙.
 - **[의미론적 정직성](/ko/docs/foundations/semantic-honesty)** — 표준 라이브러리를 형성하는 명명 철학.
 - **[점진적 검증](/ko/docs/foundations/gradual-verification)** — Verum을 Rust 및 Coq 모두와 구분 짓는 13가지 전략 사다리.
 - **[Rust / TypeScript / Go에서 마이그레이션하기](/ko/docs/migrating/from-rust)** — 구체적인 변환 가이드.

@@ -5,7 +5,7 @@ description: Esplora la piattaforma del linguaggio Verum — linguaggio, esecuzi
 slug: "/it/docs/intro"
 locale: "it"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # La piattaforma del linguaggio Verum {#the-verum-language-platform}
@@ -47,7 +47,8 @@ fn main() {
 ```
 
 Salva questo codice come `order.vr` ed esegui `verum run --interp order.vr`
-(stampa `Order 1 paid: 42`) oppure `verum verify order.vr` per
+(`--interp` è l'abbreviazione di `--tier interpret`, e stampa
+`Order 1 paid: 42`) oppure `verum verify order.vr` per
 scaricare staticamente i raffinamenti `Positive`. Un'unica forma
 unificata `type ... is` copre tipi di raffinamento, record e tipi somma;
 `implement` associa i metodi; `match` verifica l'esaustività;
@@ -89,10 +90,11 @@ programma nativo. Usa modalità esplicite quando confronti il
 comportamento:
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # abbreviazione: verum run --interp events.vr
+verum run --tier aot events.vr         # abbreviazione: verum run --aot events.vr
 ```
 
+`--interp` e `--aot` sono abbreviazioni di `--tier interpret` e `--tier aot`.
 Le modalità condividono lo stesso linguaggio e la stessa rappresentazione
 intermedia, ma la copertura delle rispettive implementazioni va valutata
 per il carico di lavoro che utilizzi. La
@@ -150,8 +152,12 @@ struttura prevista.
 ### Strumenti e ciclo di sviluppo {#tools-and-the-development-loop}
 
 La CLI riunisce compilazione ed esecuzione insieme ai comandi per
-formattazione, test e analisi. L'integrazione con gli editor utilizza il
-language server. Inizia con gli
+formattazione, test e analisi. Per un workspace locale integrato con editor,
+vista sull'architettura dei sorgenti e risultati di esecuzione associati ai
+sorgenti, avvia **Verum Studio** con `verum studio .` (consulta la
+[panoramica di Studio](/it/studio) e il
+[manuale di Studio](/it/docs/tooling/studio)). L'integrazione con gli editor
+utilizza il language server. Inizia con gli
 [strumenti CLI](/it/docs/tooling/cli), il
 [supporto per editor](/it/docs/tooling/lsp) o il
 [riferimento dei comandi](/it/docs/reference/cli-commands).

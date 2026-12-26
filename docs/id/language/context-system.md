@@ -4,7 +4,7 @@ title: Sistem Konteks
 description: "Dokumentasi Verum: Sistem Konteks."
 locale: "id"
 canonicalId: "language/context-system"
-canonicalSha256: "68a7821bd4325b8f"
+canonicalSha256: "c5aa409ab416952c"
 slug: "/id/docs/language/context-system"
 ---
 
@@ -315,13 +315,16 @@ fn maybe_log(msg: &Text)
            Metrics if cfg.metrics_enabled]
 {
     Logger.info(msg);
-    if cfg.analytics_enabled { Analytics.track(msg); }
-    if cfg.metrics_enabled   { Metrics.increment("msgs"); }
+    @cfg(feature = "analytics_enabled") { Analytics.track(msg); }
+    @cfg(feature = "metrics_enabled")   { Metrics.increment("msgs"); }
 }
 ```
 
-`cfg.flag` adalah boolean waktu kompilasi dari fitur `Verum.toml`.
-Mengompilasi dengan `--features analytics` mengaktifkan kapabilitas
+Di dalam `using [...]`, `cfg.<flag>` adalah kondisi waktu kompilasi yang
+didukung oleh `[features]` di `Verum.toml`; di dalam badan fungsi, gunakan
+`@cfg(feature = "...")` (lihat
+[Atribut → Kompilasi bersyarat](/id/docs/language/attributes#conditional-compilation-cfg)).
+Mengompilasi dengan `--features analytics_enabled` mengaktifkan kapabilitas
 bersyarat tersebut; tanpanya, konteks tidak diperlukan maupun dipancarkan.
 
 Kondisinya juga dapat berupa:
@@ -541,7 +544,7 @@ sketsa struktural, bukan program yang berdiri sendiri: `ConsoleLogger`,
 `core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
-fn main() {
+async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
             Clock    = SystemClock.new(),
@@ -551,15 +554,16 @@ fn main() {
         let mut server = HttpServer.bind(&":8080").await?;
         server.serve(|req| handle(req)).await?;
     }
+    Result.Ok(())
 }
 
-async fn handle(req: Request) -> Response
+async fn handle(req: Request) -> Result<Response, AppError>
     using [Database, Logger, Clock, Metrics]
 {
     let now = Clock.now();
     Logger.info(&f"req {req.path} at {now}");
     Metrics.increment("requests.total");
-    ok_response(&Database.find_user(req.auth)?)
+    Result.Ok(ok_response(&Database.find_user(req.auth)?))
 }
 ```
 
@@ -600,7 +604,7 @@ async fn test_handler() {
             Clock    = FakeClock.at(epoch()),
             Metrics  = NullMetrics.new() {
         let req = Request.get("/users/42");
-        let resp = handle(req).await;
+        let resp = handle(req).await.unwrap();
         assert_eq(resp.status.code(), 200);
     }
 }
@@ -622,8 +626,10 @@ type NullMetrics is {};
 ```
 :::
 
-Tanpa kerangka mocking. Tanpa kontainer DI. Konteks hanyalah tipe;
-`provide` hanyalah penugasan; kompilator mengerjakan sisanya.
+Tanpa kerangka mocking. Tanpa kontainer DI. Konteks adalah antarmuka
+kapabilitas yang dideklarasikan (bukan tipe nilai biasa); `provide` mengikat
+implementasi konkret untuk suatu cakupan leksikal, dan kompilator
+memverifikasi sisanya.
 
 Implementasi lengkap ada di [tutorial layanan HTTP](/id/docs/tutorials/http-service).
 

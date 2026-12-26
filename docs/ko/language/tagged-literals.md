@@ -1,16 +1,16 @@
 ---
 sidebar_position: 25
 title: 태그 리터럴
-description: "컴파일 타임에 검증되는 리터럴 — `sql#`, `json#`, `rx#`, `url#`, `d#` 등."
+description: "도메인 타입 리터럴 — sql#, json#, rx#, url#, d#, sh# 등."
 locale: "ko"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "5e6bc2e21c7a3f0a"
+canonicalSha256: "bde00343242e2272"
 slug: "/ko/docs/language/tagged-literals"
 ---
 
 # 태그 리터럴 {#tagged-literals}
 
-Verum의 태그 리터럴은 바이트 문자열과 컴파일 타임에 검증되는 강타입 값 사이의 다리 역할을 합니다. 문법상 모든 식별자를 태그로 사용할 수 있으며, 컴파일러가 기본으로 약 40개의 태그를 인식하여 `Text`가 아닌 실제 타입(`SqlQuery`, `Regex`, `Uri`, …)을 생성합니다.
+Verum의 태그 리터럴(tagged literal)은 문자열 내용에 도메인 태그를 붙여 컴파일러가 일반 `Text` 대신 도메인 타입(`SqlQuery`, `Regex`, `Uri`, `Json`, `ShellCommand`, …)을 할당하도록 합니다. 문법은 모든 식별자를 태그로 허용하며, 컴파일러는 약 40개의 내장 태그를 기본으로 인식합니다.
 
 표기법은 항상 동일합니다:
 
@@ -19,217 +19,205 @@ tag#"content"          // single-line — escapes processed
 tag#"""content"""      // raw, multi-line — no escapes
 ```
 
-컴파일러는 파싱 시점에 각 태그 리터럴에 고유한 **타입**을 부여합니다. 이 부분은 실제로 동작하며, `Int`가 필요한 곳에 `Uri`를 사용한 오류를 잡아내는 데 중요한 역할을 합니다.
+:::warning{title="파이프라인별 현재 검증 및 로어링 범위"}
+태그 리터럴 처리는 기본 CLI 파이프라인과 독립형 매크로 확장 파이프라인 간에 차이가 있습니다:
 
-:::warning{title="내용은 검증되지 않습니다"}
-명백히 잘못된 내용도 **모든** 태그에서 허용됩니다. 전체 검증 프로브는 세 개의 파일로 구성되어 있으며, 직접 다시 실행해 볼 수 있도록 이 주장과 함께 제공됩니다:
+- **기본 CLI `CompilationPipeline` (`verum check`, `verum run`, `verum build`)**:
+  - **파싱 시점 구조 검사(`verum_fast_parser`)**는 `json#`(유효한 선행 JSON 토큰 및 짝이 맞는 `{}` / `[]` / 따옴표)과 `sh#`(짝이 맞는 따옴표 및 `${...}` 외부의 후행 백슬래시 없음)에 대해서만 실행됩니다. 그 외의 모든 태그(`url#`, `ip#`, `d#`, `ver#`, `rx#`, `sql#`, …)는 내용 검증 없이 허용됩니다.
+  - **타입 검사(`verum_types`)**는 인식된 각 태그에 명목 타입(`Uri`, `IpAddr`, `DateTime`, `Version`, `Regex`, `SqlQuery`, `ShellCommand`, …)을 할당하므로 타입 불일치는 거부됩니다:
 
-```verum
-// bad.vr — every literal below is nonsense for its tag
-fn main() {
-    let a = url#"ht!tp:// not a url ??";
-    let b = ip#"999.999.999.999";
-    let c = d#"not-a-date";
-    let e = ver#"not-a-version";
-    let f = rx#"[unclosed";
-    let g = sql#"!!! not sql @@@";
-    print("done");
-}
-```
+    ```verum
+    fn main() {
+        let a = url#"https://example.com/path";
+        let n: Int = a;   // error<E400>: Type mismatch: expected 'Int', found 'Uri'
+    }
+    ```
 
-`verum check bad.vr`은 진단 메시지 없이 **0**으로 종료됩니다. 모든 리터럴을 올바른 형식으로 바꾸어도 마찬가지로 0으로 종료되지만, 파일을 무시하는 검사기 역시 두 경우 모두 0을 반환하므로 이것만으로는 아무것도 증명하지 못합니다. 따라서 프로브에는 반드시 실패해야 하는 세 번째 파일이 포함됩니다:
+    `json#`과 `sh#` 이외의 태그에 담긴 잘못된 형식의 본문은 `verum check`에서 거부되지 않습니다:
 
-```verum
-// mustfail.vr — the control
-fn main() {
-    let a = url#"https://example.com/path";
-    let n: Int = a;   // error<E400>: Type mismatch: expected 'Int', found 'Uri'
-    print("done");
-}
-```
+    ```verum
+    fn main() {
+        let a = url#"ht!tp:// not a url ??";
+        let b = ip#"999.999.999.999";
+        let c = d#"not-a-date";
+        let e = ver#"not-a-version";
+        let f = rx#"[unclosed";
+        let g = sql#"!!! not sql @@@";
+    }
+    ```
 
-```
-verum check mustfail.vr
-error<E400>: Type mismatch: expected 'Int', found 'Uri'
-# exit 101
-```
+  - **코드 생성(`verum_vbc`)**: **`sh#"..."`**는 Tier 0과 Tier 1 AOT 전반에서 `core.shell.escape.Escaper.posix`를 통한 `${expr}` 자동 POSIX 이스케이핑 및 명시적 `$unsafe{expr}` 스플라이스(splice)와 함께 `core.shell.command.ShellCommand.new(...)`로 직접 로어링(lowering)됩니다. 다른 태그 리터럴은 현재 런타임에 일반 문자열 상수로 로어링됩니다.
+- **`MacroExpansionPhase` + `LiteralRegistry` (`verum_compiler::api::compile_with_config`)**:
+  내장 태그(`d#`, `dur#`, `rx#`, `interval#`, `mat#`, `url#`/`uri#`, `email#`, `uuid#`/`guid#`, `json#`, `xml#`, `yaml#`/`yml#`, `sql#` + 방언 태그, `sh#`)에 대한 전체 컴파일 타임 내용 파서는 `LiteralRegistry`(`crates/verum_compiler/src/literal_registry.rs`)에 있으며, `MacroExpansionPhase`가 `LiteralKind::Tagged` 노드를 처리할 때 실행됩니다. `LiteralRegistry` API와 패스 아키텍처는 **[리터럴 핸들러](/ko/docs/language/meta/literal-handlers)**를 참조하십시오.
 
-이 대조군은 두 가지 역할을 합니다. 첫째, 검사기가 실제로 이 파일을 읽고 있음을 보여 주며, 둘째, 태그가 리터럴에 `Text`가 아닌 `Uri`라는 타입을 **실제로** 부여함을 보여 줍니다. 타입은 할당되지만 내용만 검사되지 않고 지나갑니다. 따라서 현재로서는 잘못된 형식의 리터럴이 컴파일 오류가 되지 않으므로, 값을 소비하는 지점에서 실패를 처리하도록 계획해야 합니다.
+`sh#"..."` 외의 영역에서 런타임에 검증과 도메인 메서드가 필요한 경우에는 각 표준 라이브러리 타입의 생성자(예: `Regex.new`, `Url.parse` 또는 `Uuid.parse`)를 통해 런타임 도메인 객체를 생성하십시오.
 :::
 
 ## 태그 리터럴을 사용하는 이유 {#why-tagged-literals}
 
-일반 `Text`는 자신이 담고 있는 바이트의 형태에 대해 컴파일러에 아무런 정보도 알려 주지 않습니다. 태그 리터럴은 **문법**과 **결과 타입**을 함께 부여합니다:
+일반 `Text`는 자신이 담고 있는 바이트의 도메인에 대해 컴파일러에 아무런 정보도 알려 주지 않습니다. 태그 리터럴은 **도메인 태그**, **명목 결과 타입**, 그리고 (`LiteralRegistry`를 통한) **컴파일 타임 파서**를 함께 부여합니다:
 
-| 작성한 코드                            | 얻는 타입          | 검증기                         |
-|----------------------------------------|--------------------|--------------------------------|
-| `json#"{\"k\": 1}"`                    | `Json`             | JSON5-relaxed 파서             |
-| `sql#"SELECT * FROM u WHERE id = 1"`   | `SqlQuery`         | SQL 문법                       |
-| `rx#"\\d{3}-\\d{4}"`                   | `Regex`            | 정규 표현식 컴파일러           |
-| `url#"https://example.com/path"`       | `Uri`              | URL 파서 (RFC 3986)            |
-| `d#"2026-04-17T12:00:00Z"`             | `DateTime`         | ISO-8601 파서                  |
-| `ip#"2001:db8::1"`                     | `IpAddr`           | IPv4/IPv6 파서                 |
-| `ver#"1.2.3-rc.4"`                     | `Version`          | 유의적 버전 관리 파서          |
+| 작성한 코드                            | 명목 타입 (`verum_types`) | `LiteralRegistry` 파서                      |
+|----------------------------------------|---------------------------|---------------------------------------------|
+| `json#"{\"k\": 1}"`                    | `Json`                    | JSON 파서 (+ 파싱 시점 구조 검사)           |
+| `sql#"SELECT * FROM u WHERE id = 1"`   | `SqlQuery`                | SQL 방언 파서                               |
+| `rx#"\\d{3}-\\d{4}"`                   | `Regex`                   | 정규 표현식 검증기                          |
+| `url#"https://example.com/path"`       | `Uri`                     | URI 파서 (RFC 3986)                         |
+| `d#"2026-04-17T12:00:00Z"`             | `DateTime`                | ISO-8601 파서                               |
+| `ip#"2001:db8::1"`                     | `IpAddr`                  | *(타입 전용; 내장 파서 없음)*               |
+| `ver#"1.2.3-rc.4"`                     | `Version`                 | *(타입 전용; 내장 파서 없음)*               |
 
-중요한 속성은 잘못된 형식의 값이 Verum 프로그램에 **존재할 수 없다**는 것입니다. 검증기는 어떤 코드도 생성되기 전에 실행됩니다.
+고유한 명목 타입을 할당하면 타입 검사 중 도메인 리터럴을 타입 없는 `Text`와 분리할 수 있으며, `LiteralRegistry`는 `MacroExpansionPhase`에서 사용되는 컴파일 타임 파서를 제공합니다.
 
 ## 전체 태그 레지스트리 {#the-full-tag-registry}
 
-문법은 태그를 범주별로 분류합니다. 아래에 나열된 모든 범주는 컴파일러가 허용하며, 사용자 지정 태그는 사용자 정의 매크로로 폴백됩니다.
+파서는 모든 `tag#"..."` / `tag#"""..."""` 소스 리터럴(`LiteralKind::Contract`를 사용하는 `contract#` 제외)을 `LiteralKind::Composite`으로 로어링하며, `verum_types`는 아래에 표시된 명목 타입을 할당합니다(`crates/verum_types/src/infer/env.rs`). 인식되지 않은 태그는 사용자 지정 `@tagged_literal` 선언으로 처리되지 않는 한 `Text`로 폴백됩니다.
 
 ### 데이터 교환 {#data-interchange}
 
-`Int`가 필요한 위치에 각 리터럴을 전달하고 컴파일러가 표시하는 타입을 읽어 확인한 결과 타입은 다음과 같습니다:
-
 ```verum
-json#"..."     → Json
-json5#"..."    → Text            // NOT a distinct type — see below
-yaml#"..."     → Yaml
+json#"..."     → Json            // basic structural check at parse time
+json5#"..."    → Text            // not matched in Composite typing; falls back to Text
+yaml#"..."     → Yaml            // alias: yml#
 toml#"..."     → TomlValue
 xml#"..."      → Xml
 html#"..."     → HtmlTemplate
 csv#"..."      → CsvData
 ```
 
-`json5#`는 특이하게도 일반 `Text`를 생성하므로 표기상의 별칭일 뿐 다른 태그들이 가진 타입 규율을 전혀 갖추지 못합니다. 타입 검사기의 도움을 받으려면 `json#`를 작성하십시오.
-
-`json#`는 JSON5에 가까운 **완화된(relaxed)** 문법을 구현합니다:
+`json#`는 파싱 시점에 기본 JSON 구조(유효한 선행 JSON 토큰과 짝이 맞는 중괄호, 대괄호, 따옴표)를 검사하고, `LiteralRegistry`에서 전체 JSON을 파싱합니다:
 
 ```verum
 let cfg = json#"""
     {
-        name: "verum",       // unquoted keys
-        features: [
+        "name": "verum",
+        "features": [
             "refinement",
-            "dependent",     // trailing comma ok
-        ],
-        /* block comments ok */
-        quoted_ok: 'single quotes too',
+            "dependent"
+        ]
     }
 """;
 ```
 
-위의 완화된 문법 예제는 이 태그의 *본래 목적*을 보여 주며, 이 페이지 상단의 경고에서 언급했듯이 현재는 해당 문법에 대해 내용을 실제로 검사하지 않으므로 JSON이 전혀 아닌 본문도 그대로 컴파일됩니다.
+`json5#`는 렉서의 태그 문법에는 인식되지만 파서의 `Composite` 타이핑 테이블이 별도의 명목 타입을 할당하지 않으므로 `Text`로 폴백됩니다. 명목 타이핑과 파싱 시점 구조 검사가 필요하면 `json#`를 사용하십시오.
 
 ### 질의 언어 {#query-languages}
 
 ```verum
-sql#"..."      → SqlQuery        // SQL-92 with common extensions
-gql#"..."      → GraphQLDoc      // alias: graphql#
-cypher#"..."   → CypherQuery     // Neo4j Cypher
+sql#"..."      → SqlQuery
+gql#"..."      → GraphQLQuery    // alias: graphql#
+cypher#"..."   → CypherQuery
 sparql#"..."   → SparqlQuery
 ```
 
-SQL 리터럴은 *구조적 질의 타이핑(structured query typing)*에 참여합니다. 컴파일러는 질의의 바인드 변수로부터 매개변수 타입과 결과 행 형태를 추론합니다.
-
-```verum
-let q = sql#"SELECT id, email FROM users WHERE age >= $1";
-// q : SqlQuery<Params=(Int,), Row={id: Int, email: Text}>
-```
+`verum_types`는 현재 `sql#` 리터럴에 매개변수화되지 않은 명목 타입 `SqlQuery`를 할당합니다. `LiteralRegistry`에서 SQL 파서(`sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#`)는 방언 문법을 검증하고, `${expr}` 매개변수 슬롯 수를 세며, 64비트 문장 지문(fingerprint)을 계산합니다.
 
 ### 패턴 매칭 {#pattern-matching}
 
 ```verum
-rx#"..."       → Regex           // alias: re#, regex#
-glob#"..."     → GlobPattern     // shell-style globbing
+rx#"..."       → Regex           // aliases: re#, regex#, regexp#
+glob#"..."     → GlobPattern
 xpath#"..."    → XPathExpr
-jpath#"..."    → JsonPathExpr    // JSONPath
+jpath#"..."    → JsonPath        // alias: jsonpath#
 ```
 
-정규 표현식 리터럴은 컴파일 타임에 검증됩니다. 이들은 정규 표현식으로 컴파일되지 **않습니다** — 오늘날 `rx#"..."`가 실제로 수행하는 동작을 측정한 [cookbook/regex](/ko/docs/cookbook/regex)의 danger 상자를 참고하십시오. 공개 API는 [`text/regex`](/ko/docs/stdlib/text)입니다.
+`LiteralRegistry`에는 `rx#` 및 `regex#`용 컴파일 타임 정규 표현식 검증기가 포함되어 있습니다(`MacroExpansionPhase`에서 실행). 기본 CLI 파이프라인에서 `rx#"..."`는 패턴을 검증하거나 런타임 `Regex` 값으로 컴파일하지 않고 `Regex` 타입만 할당합니다. `Regex.new(...)`로 실행 가능한 패턴을 생성하는 방법은 [쿡북 → 정규 표현식](/ko/docs/cookbook/regex) 및 [`text/regex`](/ko/docs/stdlib/text)를 참조하십시오.
 
-:::danger{title="이 페이지의 18개 형태 중 10개는 존재하지 않는 타입을 가리킵니다"}
+:::danger{title="`core/`의 명목 태그 타입 vs 구체 선언"}
 
-주석이 내부 이름을 선언으로 오인하지 않도록 주석을 제거한 상태에서 `core/`에 선언된 모든 타입을 전수 조사했습니다:
+`verum_types`가 할당하는 여러 태그 타입은 `core/`에 대응하는 구체 `type` 선언이 없는 기호 명목 이름입니다:
 
-```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'   # nothing
-```
+- **`core/`에 선언됨**: `Regex`, `GlobPattern`, `JsonPath`, `JsonValue`, `TomlValue`, `PathBuf`, `Url`, `IpAddr`, `Uuid`, `Time`, `Duration`, `Interval`, `Matrix`, `Vector`, `Tensor`, `SemVer`, 및 `ShellCommand`(`core.net.http.Version`은 유의적 버전 타입이 아니라 HTTP 프로토콜 버전 열거형임에 유의하십시오).
+- **명목 전용(구체 `core/` 타입 선언 없음)**: `CsvData`, `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`, `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`, `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`, `ChemicalFormula`, 및 `MusicNotation`.
 
-부재하는 타입: `csv` → `CsvData`, `cypher` → `CypherQuery`, **`d`/`date` → `DateTime`**, `email` → `Email`, `gql` → `GraphQLQuery`, `mime` → `MimeType`, `sparql` → `SparqlQuery`, `sql` → `SqlQuery`, `urn` → `Urn`, `xpath` → `XPathExpr`.
+또한 타입 검사기는 두 개의 별도 태그 테이블을 유지합니다. `LiteralKind::Composite`(`crates/verum_types/src/infer/env.rs`)로 파싱된 소스 리터럴은 `Uri`, `Json`, `Yaml`, `Xml`, `HtmlTemplate`, `CssStyles`, `Hostname`, `ChemicalFormula`, `MusicNotation`, `GeoCoord`를 사용하는 반면, `LiteralKind::Tagged`(`crates/verum_types/src/infer/modules.rs`)용 `infer_tagged_literal_type`은 해당 태그들을 `Url`, `JsonValue`, `YamlValue`, `XmlDocument`, `HtmlDocument`, `CssStylesheet`, `Host`, `Chemical`, `Musical`, `GeoPoint`로 매핑합니다(그리고 `json5#`를 `JsonValue`로, `ratio#`를 `Ratio`로도 매핑합니다). 소스의 `url#"..."`는 `Composite` 경로를 타므로 `core.net.url.Url`이 아니라 `Uri`로 타입이 지정됩니다.
 
-존재하며 타입으로 사용 가능한 것: `Regex`, `GlobPattern`, `JsonPath`, `JsonValue`, `PathBuf`, `Url`, `Uuid`, `Duration` 및 `ShellCommand`. 현재 런타임에 일반 문자열을 저장하여 메서드 호출이 `Text`를 대상으로 디스패치되는 다른 태그들과 달리, **`sh#"..."`는 `core.shell.command.ShellCommand` (`ShellCommand.new(...)`)로 직접 로어링(lowering)됩니다**. 이때 `${expr}`에는 `Escaper.posix`를 통한 자동 POSIX 이스케이핑이 적용되고, Tier 0과 Tier 1 AOT 모두에서 명시적인 `$unsafe{expr}` 비이스케이프 삽입을 지원합니다([스크립트 모드 → `sh#` 리터럴](/ko/docs/getting-started/script-mode#top-level-statements) 참고). 다른 태그들의 경우, regex 페이지에서 현재의 일반 문자열 동작을 문서화하고 있습니다.
-
-컴파일러의 두 부분도 `url#`에 대해 의견이 일치하지 않습니다. 한 테이블은 `Url`이라 하고 다른 테이블은 `Uri`라고 하며, `Uri`는 어디에도 선언되어 있지 않습니다 — 검사기는 존재하지 않는 타입인 "`Uri` 타입에 대한" 누락 메서드를 보고하게 됩니다.
-
-`sh#"..."`를 제외하면, 아래의 태그 레지스트리는 의도된 표면 사양으로 취급하고 코드를 실행할 때는 각 타입의 고유 생성자를 통해 타입 지정 값을 생성하십시오.
+현재 런타임에 일반 문자열 상수로 로어링되는 다른 태그들과 달리, **`sh#"..."`는 Tier 0과 Tier 1 AOT 모두에서 `core.shell.command.ShellCommand`**(`ShellCommand.new(...)`)로 직접 로어링됩니다. 이때 `${expr}`에는 `Escaper.posix`를 통한 자동 POSIX 이스케이핑이 적용되며, 명시적인 `$unsafe{expr}` 비이스케이프 스플라이스도 지원합니다([스크립트 모드 → `sh#` 리터럴](/ko/docs/getting-started/script-mode#top-level-statements) 참조). 실행 가능한 코드의 다른 도메인에서는 각 표준 라이브러리 타입의 자체 생성자(`Regex.new`, `Url.parse`, `Uuid.parse` 등)를 통해 값을 생성하십시오.
 :::
-
 
 ### 식별자 {#identifiers}
 
 ```verum
-url#"..."      → Url             // RFC 3986
-uri#"..."      → Uri             // generic URI (superset of URL)
-email#"..."    → EmailAddress    // RFC 5321 local+domain
-path#"..."     → Path            // file-system path, platform-aware
+url#"..."      → Uri             // RFC 3986 (`Url` in infer_tagged_literal_type)
+uri#"..."      → Uri             // generic URI (`Url` in infer_tagged_literal_type)
+email#"..."    → Email           // alias: mail#
+path#"..."     → PathBuf         // file-system path
 mime#"..."     → MimeType        // RFC 6838
-uuid#"..."     → Uuid            // RFC 4122 (v1–v8)
+uuid#"..."     → Uuid            // alias: guid#
 urn#"..."      → Urn
 ```
 
 ### 시간 {#temporal}
 
 ```verum
-d#"2026-04-17"                → Date
+d#"2026-04-17"                → DateTime   // aliases: date#, datetime#, dt#
 d#"2026-04-17T12:00:00Z"      → DateTime
-d#"12:00:00"                  → Time
-dur#"2h30m"                   → Duration
-tz#"Europe/Warsaw"            → TimeZone
+time#"12:00:00"                → Time
+dur#"2h30m"                   → Duration   // alias: duration#
+tz#"Europe/Warsaw"            → Timezone   // alias: timezone#
 ```
 
-별칭: `date#`, `time#`, `datetime#`. 컴파일러는 내용을 검사하여 `d#"..."`의 종류를 자동으로 판별하므로 명시적인 종류 지정이 필요하지 않습니다.
+모든 `d#`, `date#`, `datetime#`, `dt#` 리터럴은 명목 타입 `DateTime`을 할당합니다. `Time`에는 `time#`, `Duration`에는 `dur#`/`duration#`, `Timezone`에는 `tz#`/`timezone#`을 사용하십시오.
 
 ### 네트워킹 {#networking}
 
 ```verum
-ip#"192.168.1.1"              → IpAddress    // v4 or v6
-ip#"2001:db8::1"              → IpAddress
-cidr#"10.0.0.0/8"             → CidrBlock
-mac#"aa:bb:cc:dd:ee:ff"       → MacAddress
-host#"api.example.com"        → HostName
+ip#"192.168.1.1"              → IpAddr     // v4 or v6
+ip#"2001:db8::1"              → IpAddr
+cidr#"10.0.0.0/8"             → CidrRange
+mac#"aa:bb:cc:dd:ee:ff"       → MacAddr
+host#"api.example.com"        → Hostname   // `Host` in infer_tagged_literal_type
 ```
 
-### 버전 관리 및 인코딩 {#versioning-encoding}
+### 버전 관리, 인코딩 {#versioning-encoding}
 
 ```verum
-ver#"1.2.3"                   → SemVer        // alias: semver#
-b64#"SGVsbG8="                → Bytes         // base64-validated
-hex#"deadbeef"                → Bytes
-pct#"Hello%20World"           → Text          // percent-encoded → Text
+ver#"1.2.3"                   → Version    // aliases: semver#, version#
+b64#"SGVsbG8="                → Base64     // alias: base64#
+hex#"deadbeef"                → HexBytes
+pct#"Hello%20World"           → PercentEncoded // alias: percent#
 ```
 
 ### 구조화 데이터 {#structured}
 
 ```verum
-mat#"1 2; 3 4"                → Matrix        // row-major matrix
-vec#"1, 2, 3"                 → Vector
+mat#"1 2; 3 4"                → Matrix     // alias: matrix#
+vec#"1, 2, 3"                 → Vector     // alias: vector#
 interval#"[0, 1)"             → Interval
-ratio#"3/4"                   → Ratio
-tensor#"..."                  → Tensor
+ratio#"3/4"                   → Text       // `Ratio` in infer_tagged_literal_type
+tensor#"[[1, 2], [3, 4]]"     → Tensor<Int, [2, 2]>
 ```
 
 ### 코드 / 스크립트 {#code-script}
 
 ```verum
-sh#"..."                      → ShellCommand  // POSIX-escaped `${expr}` + `$unsafe{expr}` splice
-css#"..."                     → CssDoc
+sh#"..."                      → ShellCommand  // aliases: shell#, bash#; POSIX-escaped `${expr}` + `$unsafe{expr}`
+css#"..."                     → CssStyles     // alias: style# (`CssStylesheet` in infer_tagged_literal_type)
 lua#"..."                     → LuaScript
-asm#"..."                     → AsmBlock
-contract#"..."                → Contract      // formal spec
+asm#"..."                     → Assembly
+contract#"..."                → Text          // formal specification literal (`LiteralKind::Contract`)
 ```
 
 ### 과학 표기 {#scientific}
 
 ```verum
-chem#"H2O"                    → ChemFormula
-music#"C major"               → MusicExpr
-geo#"POINT(-74.006 40.7128)"  → GeoShape      // WKT
+chem#"H2O"                    → ChemicalFormula  // aliases: chemical#, formula#
+music#"C major"               → MusicNotation    // aliases: note#, melody#
+geo#"40.7128,-74.0060"        → GeoCoord         // `GeoPoint` in infer_tagged_literal_type
 ```
 
 ## 보간: 태그 리터럴 내부의 `${expr}` {#interpolation-expr-inside-tagged-literals}
 
-태그 리터럴은 **캡처 안전(capture-safe)** 치환을 사용하는 표현식 보간을 지원합니다. 이스케이프는 항상 `${expr}`이며, 단일 `$`는 리터럴 문자로 취급됩니다.
+태그 리터럴은 `${expr}`을 통한 표현식 보간을 지원하며, 단일 `$`는 리터럴 문자로 취급됩니다.
+
+`sh#"..."`에서 VBC 코드 생성기는 Tier 0과 Tier 1 AOT 전반에서 `${expr}` 스플라이스를 직접 로어링하여 보간된 각 값을 `core.shell.escape.Escaper.posix`로 이스케이프합니다(반면 `$unsafe{expr}`은 이스케이프되지 않은 텍스트를 명시적으로 스플라이스합니다):
+
+```verum
+let dir = "/tmp/my reports";
+let cmd = sh#"ls -la ${dir}";
+```
+
+`sql#`와 `json#`에서는 `${expr}`이 도메인 파서를 위한 매개변수 또는 값 스플라이스 위치를 표시합니다:
 
 ```verum
 let table = "users";
@@ -241,10 +229,6 @@ let q = sql#"""
     WHERE id = ${id}
 """;
 ```
-
-생성된 SQL은 **매개변수화(parameterised)**되며 문자열 연결은 일어나지 않습니다. `${table}`은 SQL 검증기에 의해 식별자 위치로 해석되고, `${id}`는 매개변수로 추론됩니다. 이처럼 태그 리터럴은 프로그래머가 아니라 검증기가 삽입(splice)이 안전한 위치를 결정함으로써 인젝션 공격을 원천 차단합니다.
-
-JSON의 경우:
 
 ```verum
 let user = User { id: 42, email: "a@b" };
@@ -258,35 +242,37 @@ let payload = json#"""
 """;
 ```
 
-JSON 검증기는 JSON 값이 올 수 있는 위치에만 `${...}` 삽입을 허용하며, 키 위치에 원시 바이트를 삽입하면 오류가 발생합니다:
-
-```verum
-// Error: ${user.field_name} at a JSON key position
-let bad = json#"{\"${user.field_name}\": 1}";
-```
+`sql#` 매개변수 슬롯 추출은 `LiteralRegistry`(`MacroExpansionPhase`)에서 실행되는 반면, 기본 CLI 파이프라인에서는 현재 `sh#`만 전체 `${expr}` 런타임 로어링을 수행한다는 점에 유의하십시오.
 
 ## 단일 따옴표 vs. 삼중 따옴표 {#single-vs-triple-quotes}
 
-| 형태                 | 이스케이프 지원? | 여러 줄? | `"""` 중복 규칙       |
-|----------------------|------------------|----------|-----------------------|
-| `tag#"..."`          | 예               | 아니오   | 해당 없음             |
-| `tag#"""..."""`      | 아니오           | 예       | `""""...""""`         |
+| 형태                 | 이스케이프 지원? | 여러 줄? | 닫는 따옴표 규칙                                                                                   |
+|----------------------|------------------|----------|----------------------------------------------------------------------------------------------------|
+| `tag#"..."`          | 예               | 아니오   | `"`가 리터럴을 닫음; 내부 따옴표는 `\"`로 이스케이프                                               |
+| `tag#"""..."""`      | 아니오           | 예       | 내부의 `"`와 `""`는 리터럴; 연속된 `N >= 3`개의 `"`는 끝에 `N - 3`개의 리터럴 따옴표를 남기고 닫힘 |
 
-삼중 따옴표 내용은 **원시(raw)** 문자열이므로 `\n`이나 `\t`가 처리되지 않습니다. 유일한 이스케이프는 사중 따옴표 규칙으로, 내용 안의 `"""`를 `""""`로 적는 것입니다.
+삼중 따옴표 내용은 **원시(raw)** 문자열이므로 `\n`이나 `\t`가 처리되지 않습니다. 본문 내부의 단일 `"`와 이중 `""`에는 이스케이프가 필요 없으며, 세 개 이상 연속된 `"`가 리터럴을 닫고 내용 끝에 `N - 3`개의 따옴표를 유지합니다:
 
 ```verum
-let literal = rx#""""bar"""";   // regex that matches the string bar"""
+let quoted = rx#""""bar"""";    // pattern is "bar" (4 closing quotes -> 1 literal " + """)
 ```
 
 보간(`${expr}`)은 단일 따옴표와 삼중 따옴표 형태 모두에서 동작합니다.
 
 ## 사용자 지정 태그 {#custom-tags}
 
-태그 레지스트리는 컴파일러 내장 검증기에 대해서는 닫혀 있지만 사용자 코드에 대해서는 열려 있습니다. 알 수 없는 태그와 이름이 일치하는 사용자 정의 매크로(`meta fn foo`)는 파싱 시점에 해당 리터럴을 가로챕니다:
+사용자 정의 태그 리터럴 핸들러는 명시적 반환 타입을 가진 단일 매개변수 `meta fn`에 `@tagged_literal("tag")`를 붙여 선언합니다:
 
 ```verum
-meta fn kdl(input: tt) -> meta TokenStream {
-    // parse KDL at compile time, emit a KdlDoc
+mount core.meta.contexts.CompileDiag;
+mount core.meta.span.MetaSpan;
+mount core.meta.token.TokenStream;
+
+@tagged_literal("kdl")
+public meta fn kdl(raw: Text) -> TokenStream
+    using [CompileDiag]
+{
+    // parse KDL at compile time and emit tokens constructing a KdlDoc
 }
 
 let doc = kdl#"""
@@ -296,47 +282,43 @@ let doc = kdl#"""
 """;
 ```
 
-사용자 지정 태그 규칙:
+패스 1(`MetaRegistryPhase`)에서 적용되는 규칙:
 
-1. 매크로는 **반드시** `meta fn`으로 선언되고 `TokenStream`을 반환해야 합니다.
-2. 매크로 이름이 태그가 됩니다.
-3. 본문은 리터럴의 내용을 `tt`(토큰 트리 — 원시 UTF-8 바이트 래핑)로 전달받습니다.
-4. 검증 오류는 `@error(...)`를 통해 보고되며, 컴파일은 매크로의 진단 메시지와 함께 중단됩니다.
+1. 핸들러는 **반드시** `meta fn`에 `@tagged_literal("tag")`를 가져야 합니다.
+2. 매개변수를 **정확히 하나**(리터럴 내용) 받아야 하며 명시적 반환 타입을 선언해야 합니다.
+3. 검증 오류는 `CompileDiag.emit_error(...)`(또는 표현식 위치의 `@error(...)`)를 통해 보고됩니다.
+
+전체 등록 및 디스패치 상태(`ParsedLiteral::Custom` vs 내장 `LiteralRegistry` 파서)는 **[리터럴 핸들러](/ko/docs/language/meta/literal-handlers)**를 참조하십시오.
 
 ## 타입 시스템에서의 태그 리터럴 {#tagged-literals-in-the-type-system}
 
-태그 리터럴의 결과 타입은 전체 타입 시스템과 상호작용합니다:
+태그 리터럴의 명목 타입은 정제 타입 및 `const` 선언과 함께 조합됩니다:
 
 ```verum
-// Refined tagged literal:
+// Refined value:
 let even: Int { self % 2 == 0 } = 42;
 
-// A regex with refined length (compile-time):
-let short_id: Regex { self.as_str().len() <= 16 } = rx#"[A-Z]{4}";
-
-// Tagged literals as const context:
-const ROUTE: Url = url#"https://verum-lang.org/docs";
+// Tagged literal with its nominal type:
+const ROUTE: Uri = url#"https://verum-lang.org/docs";
 ```
-
-결과에 대한 정제는 검증 후에 검사됩니다.
 
 ## `@verify`와의 상호작용 {#interaction-with-verify}
 
-태그 리터럴은 SMT로 검증되는 코드에서 특히 유용합니다:
+정규 표현식과 매칭하는 코드를 검증할 때는 `Regex.new(...)`로 컴파일된 `Regex`를 생성하고 `.is_match(text)`를 호출하십시오(`Text.matches`는 정규 표현식 술어가 아니라 부분 문자열 반복자입니다):
 
 ```verum
+mount core.text.regex.Regex;
+
 @verify(formal)
-fn route(req: Request) -> Response
+fn route(req: Request, users_re: &Regex) -> Response
     where ensures result.status != 400
 {
     match req.path {
-        p if p.matches(rx#"/api/v1/users/\d+") => user_handler(req),
+        p if users_re.is_match(p) => user_handler(req),
         _ => Response.not_found(),
     }
 }
 ```
-
-정규 표현식은 검증 시점에 한 번 컴파일됩니다. SMT 엔진은 임의의 문자열이 아니라 패턴 집합에 대해 추론합니다.
 
 ## 문법 {#grammar}
 
@@ -356,7 +338,8 @@ tagged_interpolation  = '${' , expression , '}' ;
 
 ## 참고 {#see-also}
 
-- **[구문](/ko/docs/language/syntax#tagged-literals)** — 어휘 레지스트리.
-- **[메타프로그래밍](/ko/docs/language/meta/overview)** — 사용자 지정 태그 정의.
+- **[구문](/ko/docs/language/syntax#tagged-literals)** — 어휘 표면.
+- **[리터럴 핸들러](/ko/docs/language/meta/literal-handlers)** — `LiteralRegistry`, `@tagged_literal`, 및 `@interpolation_handler`.
+- **[메타프로그래밍](/ko/docs/language/meta/overview)** — 컴파일 타임 프로그래밍 및 다중 패스 등록.
 - **[`text/regex`](/ko/docs/stdlib/text)** — `Regex` API.
-- **[보안](/ko/docs/guides/security)** — 인젝션 방어 수단으로서의 태그 리터럴.
+- **[보안](/ko/docs/guides/security)** — 안전한 보간 및 인젝션 방어.

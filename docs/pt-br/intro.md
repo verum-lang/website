@@ -5,7 +5,7 @@ description: Explore a plataforma da linguagem Verum — linguagem, execução, 
 slug: "/pt-br/docs/intro"
 locale: "pt-br"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # A plataforma da linguagem Verum {#the-verum-language-platform}
@@ -44,7 +44,8 @@ fn main() {
 }
 ```
 
-Salve isto como `order.vr` e execute `verum run --interp order.vr` (imprime
+Salve isto como `order.vr` e execute `verum run --interp order.vr`
+(`--interp` é uma abreviação para `--tier interpret`, imprimindo
 `Order 1 paid: 42`) ou `verum verify order.vr` para descarregar estaticamente os
 refinamentos de `Positive`. Uma única forma unificada `type ... is`
 abrange tipos de refinamento, registros e tipos soma; `implement` associa
@@ -85,10 +86,11 @@ esse bytecode diretamente, enquanto o LLVM AOT o compila para um programa nativo
 Use modos explícitos ao comparar comportamentos:
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # abreviação: verum run --interp events.vr
+verum run --tier aot events.vr         # abreviação: verum run --aot events.vr
 ```
 
+`--interp` e `--aot` são abreviações para `--tier interpret` e `--tier aot`.
 Os modos compartilham uma linguagem e uma representação intermediária, mas sua
 cobertura de implementação deve ser avaliada para a carga de trabalho que você utiliza.
 O [guia de execução](/pt-br/docs/architecture/runtime-tiers) explica a seleção de
@@ -136,8 +138,13 @@ e seu status no ciclo de vida tornam a estrutura pretendida inspecionável.
 ### Ferramentas e o ciclo de desenvolvimento {#tools-and-the-development-loop}
 
 A CLI reúne compilação e execução com comandos para
-formatação, testes e análise. A integração com editores utiliza o servidor de
-linguagem. Comece com as [ferramentas da CLI](/pt-br/docs/tooling/cli),
+formatação, testes e análise. Para um workspace local integrado com
+editor, visão de arquitetura do código-fonte e resultados de execução
+vinculados ao código-fonte, inicie o **Verum Studio** com `verum studio .`
+(veja a [visão geral do Studio](/pt-br/studio) e o
+[manual do Studio](/pt-br/docs/tooling/studio)).
+A integração com editores utiliza o servidor de linguagem. Comece com as
+[ferramentas da CLI](/pt-br/docs/tooling/cli),
 [suporte a editores](/pt-br/docs/tooling/lsp) ou a
 [referência de comandos](/pt-br/docs/reference/cli-commands).
 

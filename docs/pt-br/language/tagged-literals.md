@@ -1,20 +1,16 @@
 ---
 sidebar_position: 25
 title: Literais com tag
-description: "Literais validados em tempo de compilação — sql#, json#, rx#, url#, d# e mais."
+description: "Literais tipados por domínio — sql#, json#, rx#, url#, d#, sh# e mais."
 locale: "pt-br"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "5e6bc2e21c7a3f0a"
+canonicalSha256: "bde00343242e2272"
 slug: "/pt-br/docs/language/tagged-literals"
 ---
 
 # Literais com tag {#tagged-literals}
 
-Os literais com tag de Verum são a ponte entre uma cadeia de bytes e um
-valor fortemente tipado e validado em tempo de compilação. A gramática permite qualquer
-identificador como tag; cerca de quarenta tags são reconhecidas nativamente pelo compilador
-e produzem tipos reais (`SqlQuery`, `Regex`, `Uri`, …) em vez
-de `Text`.
+Os literais com tag de Verum anexam uma tag de domínio ao conteúdo de uma string para que o compilador atribua um tipo de domínio (`SqlQuery`, `Regex`, `Uri`, `Json`, `ShellCommand`, …) em vez de `Text` simples. A gramática permite qualquer identificador como tag, e cerca de quarenta tags nativas são reconhecidas pelo compilador imediatamente.
 
 A grafia é sempre a mesma:
 
@@ -23,260 +19,205 @@ tag#"content"          // single-line — escapes processed
 tag#"""content"""      // raw, multi-line — no escapes
 ```
 
-O compilador atribui a cada literal com tag seu próprio **tipo** em tempo de análise sintática —
-essa metade funciona, e é a metade que importa para capturar um `Uri`
-usado onde um `Int` era esperado.
+:::warning{title="Escopo atual de validação e rebaixamento entre pipelines"}
+O tratamento de literais com tag difere entre o pipeline padrão da CLI e o pipeline autônomo de expansão de macros:
 
-:::warning{title="O conteúdo não é validado"}
-Conteúdo claramente inválido é aceito por **toda** tag. A sonda inteira consiste em três arquivos e acompanha esta
-afirmação para que você possa executá-la novamente:
+- **Pipeline padrão `CompilationPipeline` da CLI (`verum check`, `verum run`, `verum build`)**:
+  - **Verificações estruturais em tempo de análise sintática (`verum_fast_parser`)** executam apenas para `json#` (token inicial JSON válido e `{}` / `[]` / aspas balanceados) e `sh#` (aspas balanceadas e nenhuma barra invertida à direita fora de `${...}`). Todas as outras tags (`url#`, `ip#`, `d#`, `ver#`, `rx#`, `sql#`, …) são aceitas sem validação de conteúdo.
+  - **A verificação de tipos (`verum_types`)** atribui a cada tag reconhecida seu tipo nominal (`Uri`, `IpAddr`, `DateTime`, `Version`, `Regex`, `SqlQuery`, `ShellCommand`, …), de modo que incompatibilidades de tipo são rejeitadas:
 
-```verum
-// bad.vr — every literal below is nonsense for its tag
-fn main() {
-    let a = url#"ht!tp:// not a url ??";
-    let b = ip#"999.999.999.999";
-    let c = d#"not-a-date";
-    let e = ver#"not-a-version";
-    let f = rx#"[unclosed";
-    let g = sql#"!!! not sql @@@";
-    print("done");
-}
-```
+    ```verum
+    fn main() {
+        let a = url#"https://example.com/path";
+        let n: Int = a;   // error<E400>: Type mismatch: expected 'Int', found 'Uri'
+    }
+    ```
 
-`verum check bad.vr` encerra com código **0** sem nenhum diagnóstico. Substituir cada
-literal por um bem-formado também encerra com 0, o que por si só não
-provaria nada — um verificador que ignorasse o arquivo também responderia 0 duas vezes.
-Portanto, a sonda inclui um terceiro arquivo que DEVE falhar:
+    Corpos malformados em tags diferentes de `json#` e `sh#` não são rejeitados por `verum check`:
 
-```verum
-// mustfail.vr — the control
-fn main() {
-    let a = url#"https://example.com/path";
-    let n: Int = a;   // error<E400>: Type mismatch: expected 'Int', found 'Uri'
-    print("done");
-}
-```
+    ```verum
+    fn main() {
+        let a = url#"ht!tp:// not a url ??";
+        let b = ip#"999.999.999.999";
+        let c = d#"not-a-date";
+        let e = ver#"not-a-version";
+        let f = rx#"[unclosed";
+        let g = sql#"!!! not sql @@@";
+    }
+    ```
 
-```
-verum check mustfail.vr
-error<E400>: Type mismatch: expected 'Int', found 'Uri'
-# exit 101
-```
+  - **Geração de código (`verum_vbc`)**: **`sh#"..."`** é rebaixado diretamente para `core.shell.command.ShellCommand.new(...)` com escape POSIX automático em `${expr}` via `core.shell.escape.Escaper.posix` e interpolações explícitas `$unsafe{expr}` tanto no Nível 0 quanto no AOT de Nível 1. Outros literais com tag atualmente são rebaixados para constantes de string simples em tempo de execução.
+- **`MacroExpansionPhase` + `LiteralRegistry` (`verum_compiler::api::compile_with_config`)**:
+  Parsers completos de conteúdo em tempo de compilação para tags nativas (`d#`, `dur#`, `rx#`, `interval#`, `mat#`, `url#`/`uri#`, `email#`, `uuid#`/`guid#`, `json#`, `xml#`, `yaml#`/`yml#`, `sql#` + tags de dialeto e `sh#`) residem em `LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`) e executam quando `MacroExpansionPhase` processa nós `LiteralKind::Tagged`. Consulte **[Manipuladores de literais](/pt-br/docs/language/meta/literal-handlers)** para a API de `LiteralRegistry` e a arquitetura de passagens.
 
-Esse controle cumpre dois papéis. Ele mostra que o verificador realmente lê este arquivo,
-e mostra que a tag DE FATO atribui um tipo ao literal — `Uri`, não `Text`.
-O tipo é atribuído; apenas o conteúdo passa sem exame. Logo, um literal malformado
-não é um erro de compilação hoje; planeje o tratamento da falha no ponto em que você
-consome o valor.
+Fora de `sh#"..."`, construa objetos de domínio em tempo de execução por meio do construtor de cada tipo da biblioteca padrão (por exemplo, `Regex.new`, `Url.parse` ou `Uuid.parse`) quando validação e métodos de domínio forem necessários em tempo de execução.
 :::
 
 ## Por que literais com tag? {#why-tagged-literals}
 
-Um `Text` simples não diz nada ao compilador sobre o formato dos bytes
-que carrega. Literais com tag associam uma **gramática** e um **tipo de resultado**:
+Um `Text` simples não diz nada ao compilador sobre o domínio dos bytes que carrega. Literais com tag associam uma **tag de domínio**, um **tipo de resultado nominal** e (por meio de `LiteralRegistry`) um **parser em tempo de compilação**:
 
-| Você escreve                           | Você obtém         | Validado por                   |
-|----------------------------------------|--------------------|--------------------------------|
-| `json#"{\"k\": 1}"`                    | `Json`             | parser JSON5 relaxado          |
-| `sql#"SELECT * FROM u WHERE id = 1"`   | `SqlQuery`         | gramática SQL                  |
-| `rx#"\\d{3}-\\d{4}"`                   | `Regex`            | compilador de regex            |
-| `url#"https://example.com/path"`       | `Uri`              | parser de URL (RFC 3986)       |
-| `d#"2026-04-17T12:00:00Z"`             | `DateTime`         | parser ISO-8601                |
-| `ip#"2001:db8::1"`                     | `IpAddr`           | parser IPv4/IPv6               |
-| `ver#"1.2.3-rc.4"`                     | `Version`          | parser de versionamento semântico |
+| Você escreve                           | Tipo nominal (`verum_types`) | Parser de `LiteralRegistry`                |
+|----------------------------------------|------------------------------|--------------------------------------------|
+| `json#"{\"k\": 1}"`                    | `Json`                       | Parser JSON (+ verificação estrutural em tempo de análise) |
+| `sql#"SELECT * FROM u WHERE id = 1"`   | `SqlQuery`                   | Parser de dialeto SQL                      |
+| `rx#"\\d{3}-\\d{4}"`                   | `Regex`                      | Validador de regex                         |
+| `url#"https://example.com/path"`       | `Uri`                        | Parser de URI (RFC 3986)                   |
+| `d#"2026-04-17T12:00:00Z"`             | `DateTime`                   | Parser ISO-8601                            |
+| `ip#"2001:db8::1"`                     | `IpAddr`                     | *(somente tipo; sem parser nativo)*        |
+| `ver#"1.2.3-rc.4"`                     | `Version`                    | *(somente tipo; sem parser nativo)*        |
 
-A propriedade importante: um valor malformado **não pode existir** em um programa
-Verum. Validadores executam antes que qualquer código seja gerado.
+Atribuir tipos nominais distintos separa literais de domínio de `Text` não tipado durante a verificação de tipos, enquanto `LiteralRegistry` fornece os parsers em tempo de compilação usados em `MacroExpansionPhase`.
 
 ## O registro completo de tags {#the-full-tag-registry}
 
-A gramática agrupa tags por categoria. Toda categoria listada abaixo é
-aceita pelo compilador; tags personalizadas recorrem a macros definidas pelo usuário.
+O parser rebaixa todo literal de código-fonte `tag#"..."` / `tag#"""..."""` (exceto `contract#`, que usa `LiteralKind::Contract`) para `LiteralKind::Composite`, e `verum_types` atribui os tipos nominais mostrados abaixo (`crates/verum_types/src/infer/env.rs`). Tags não reconhecidas recaem para `Text`, a menos que sejam tratadas por uma declaração `@tagged_literal` personalizada.
 
 ### Intercâmbio de dados {#data-interchange}
 
-Tipos de resultado, verificados ao passar cada literal onde um `Int`
-é exigido e ler o tipo que o compilador informa:
-
 ```verum
-json#"..."     → Json
-json5#"..."    → Text            // NOT a distinct type — see below
-yaml#"..."     → Yaml
+json#"..."     → Json            // basic structural check at parse time
+json5#"..."    → Text            // not matched in Composite typing; falls back to Text
+yaml#"..."     → Yaml            // alias: yml#
 toml#"..."     → TomlValue
 xml#"..."      → Xml
 html#"..."     → HtmlTemplate
 csv#"..."      → CsvData
 ```
 
-`json5#` é o caso atípico: produz `Text` comum, portanto é um alias apenas
-na grafia e não carrega nenhuma da disciplina de tipos das demais. Se
-você quiser a ajuda do verificador, escreva `json#`.
-
-`json#` implementa uma gramática **relaxada** — próxima de JSON5:
+`json#` verifica a estrutura básica de JSON em tempo de análise sintática (token inicial JSON válido e chaves, colchetes e aspas balanceados) e analisa JSON completo em `LiteralRegistry`:
 
 ```verum
 let cfg = json#"""
     {
-        name: "verum",       // unquoted keys
-        features: [
+        "name": "verum",
+        "features": [
             "refinement",
-            "dependent",     // trailing comma ok
-        ],
-        /* block comments ok */
-        quoted_ok: 'single quotes too',
+            "dependent"
+        ]
     }
 """;
 ```
 
-O exemplo de gramática relaxada acima mostra *para que serve* a tag; observe pelo
-aviso no topo desta página que o conteúdo não é de fato verificado
-contra essa gramática hoje, de modo que um corpo que não seja JSON algum também
-compila.
+`json5#` é reconhecida pela gramática de tags do lexer, mas a tabela de tipagem `Composite` do parser não lhe atribui um tipo nominal separado, portanto ela recai para `Text`. Prefira `json#` quando quiser tipagem nominal e verificações estruturais em tempo de análise sintática.
 
 ### Linguagens de consulta {#query-languages}
 
 ```verum
-sql#"..."      → SqlQuery        // SQL-92 with common extensions
-gql#"..."      → GraphQLDoc      // alias: graphql#
-cypher#"..."   → CypherQuery     // Neo4j Cypher
+sql#"..."      → SqlQuery
+gql#"..."      → GraphQLQuery    // alias: graphql#
+cypher#"..."   → CypherQuery
 sparql#"..."   → SparqlQuery
 ```
 
-Literais SQL participam da *tipagem estruturada de consultas*: o compilador
-infere os tipos dos parâmetros e o formato da linha de resultado a partir das
-variáveis de vinculação da consulta.
-
-```verum
-let q = sql#"SELECT id, email FROM users WHERE age >= $1";
-// q : SqlQuery<Params=(Int,), Row={id: Int, email: Text}>
-```
+`verum_types` atualmente atribui o tipo nominal não parametrizado `SqlQuery` a literais `sql#`. Em `LiteralRegistry`, o parser SQL (`sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#`) valida a sintaxe do dialeto, conta os slots de parâmetros `${expr}` e computa uma impressão digital (*fingerprint*) de instrução de 64 bits.
 
 ### Correspondência de padrões {#pattern-matching}
 
 ```verum
-rx#"..."       → Regex           // alias: re#, regex#
-glob#"..."     → GlobPattern     // shell-style globbing
+rx#"..."       → Regex           // aliases: re#, regex#, regexp#
+glob#"..."     → GlobPattern
 xpath#"..."    → XPathExpr
-jpath#"..."    → JsonPathExpr    // JSONPath
+jpath#"..."    → JsonPath        // alias: jsonpath#
 ```
 
-Literais de expressão regular são validados em tempo de compilação. Eles **não** são compilados
-em uma regex — veja o quadro de perigo em
-[cookbook/regex](/pt-br/docs/cookbook/regex), que mede o que `rx#"..."`
-realmente faz hoje. Sua API pública é
-[`text/regex`](/pt-br/docs/stdlib/text).
+`LiteralRegistry` inclui um validador de regex em tempo de compilação para `rx#` e `regex#` (executado em `MacroExpansionPhase`). No pipeline padrão da CLI, `rx#"..."` atribui o tipo `Regex` sem validar nem compilar o padrão em um valor `Regex` em tempo de execução — consulte [Cookbook → Regex](/pt-br/docs/cookbook/regex) e [`text/regex`](/pt-br/docs/stdlib/text) para construir padrões executáveis com `Regex.new(...)`.
 
-:::danger{title="Dez das dezoito formas nesta página nomeiam um tipo que não existe"}
+:::danger{title="Tipos nominais de tag vs declarações concretas em `core/`"}
 
-Censo de todos os tipos declarados em `core/`, com comentários
-removidos para que um nome dentro de um comentário não seja confundido com uma declaração:
+Vários tipos de tag atribuídos por `verum_types` são nomes nominais simbólicos sem uma declaração `type` concreta correspondente em `core/`:
 
-```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'   # nothing
-```
+- **Declarados em `core/`**: `Regex`, `GlobPattern`, `JsonPath`, `JsonValue`, `TomlValue`, `PathBuf`, `Url`, `IpAddr`, `Uuid`, `Time`, `Duration`, `Interval`, `Matrix`, `Vector`, `Tensor`, `SemVer` e `ShellCommand` (note que `core.net.http.Version` é a enumeração de versão do protocolo HTTP em vez de um tipo de versão semântica).
+- **Somente nominais (sem declaração de tipo concreta em `core/`)**: `CsvData`, `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`, `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`, `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`, `ChemicalFormula` e `MusicNotation`.
 
-Ausentes: `csv` → `CsvData`, `cypher` → `CypherQuery`, **`d`/`date` →
-`DateTime`**, `email` → `Email`, `gql` → `GraphQLQuery`, `mime` →
-`MimeType`, `sparql` → `SparqlQuery`, `sql` → `SqlQuery`, `urn` →
-`Urn`, `xpath` → `XPathExpr`.
+Além disso, o verificador de tipos carrega duas tabelas de tags separadas: literais de código-fonte analisados como `LiteralKind::Composite` (`crates/verum_types/src/infer/env.rs`) usam `Uri`, `Json`, `Yaml`, `Xml`, `HtmlTemplate`, `CssStyles`, `Hostname`, `ChemicalFormula`, `MusicNotation` e `GeoCoord`, ao passo que `infer_tagged_literal_type` para `LiteralKind::Tagged` (`crates/verum_types/src/infer/modules.rs`) mapeia essas tags para `Url`, `JsonValue`, `YamlValue`, `XmlDocument`, `HtmlDocument`, `CssStylesheet`, `Host`, `Chemical`, `Musical` e `GeoPoint` (e também mapeia `json5#` para `JsonValue` e `ratio#` para `Ratio`). Como `url#"..."` no código-fonte segue o caminho `Composite`, ele é tipado como `Uri` em vez de `core.net.url.Url`.
 
-Presentes e utilizáveis como tipos: `Regex`, `GlobPattern`, `JsonPath`,
-`JsonValue`, `PathBuf`, `Url`, `Uuid`, `Duration` e `ShellCommand`.
-Diferentemente das outras tags — que atualmente armazenam uma string simples em tempo de execução, de modo que chamadas
-de método despacham contra `Text` — **`sh#"..."` é rebaixado diretamente para
-`core.shell.command.ShellCommand`** (`ShellCommand.new(...)`) com escape POSIX
-automático em `${expr}` via `Escaper.posix` e interpolações explícitas sem escape
-`$unsafe{expr}` tanto no Nível 0 quanto no AOT de Nível 1 (veja
-[Modo script → Literais `sh#`](/pt-br/docs/getting-started/script-mode#top-level-statements)).
-Para as outras tags, a página de regex documenta o comportamento atual como string simples.
-
-As duas metades do compilador também discordam sobre `url#`: uma tabela
-diz `Url`, outra diz `Uri`, e `Uri` não é declarado em lugar algum — o
-verificador relatará um método ausente "for type `Uri`" em um tipo que
-não existe.
-
-Exceto por `sh#"..."`, trate o registro de tags abaixo como a superfície pretendida e
-construa valores tipados por meio do próprio construtor de cada tipo ao executar código.
+Diferentemente das outras tags — que atualmente são rebaixadas para constantes de string simples em tempo de execução — **`sh#"..."` é rebaixado diretamente para `core.shell.command.ShellCommand`** (`ShellCommand.new(...)`) com escape POSIX automático em `${expr}` via `Escaper.posix` e interpolações explícitas sem escape `$unsafe{expr}` tanto no Nível 0 quanto no AOT de Nível 1 (consulte [Modo script → literais `sh#`](/pt-br/docs/getting-started/script-mode#top-level-statements)). Para outros domínios em código executável, construa valores por meio do próprio construtor de cada tipo da biblioteca padrão (`Regex.new`, `Url.parse`, `Uuid.parse`, etc.).
 :::
 
 ### Identificadores {#identifiers}
 
 ```verum
-url#"..."      → Url             // RFC 3986
-uri#"..."      → Uri             // generic URI (superset of URL)
-email#"..."    → EmailAddress    // RFC 5321 local+domain
-path#"..."     → Path            // file-system path, platform-aware
+url#"..."      → Uri             // RFC 3986 (`Url` in infer_tagged_literal_type)
+uri#"..."      → Uri             // generic URI (`Url` in infer_tagged_literal_type)
+email#"..."    → Email           // alias: mail#
+path#"..."     → PathBuf         // file-system path
 mime#"..."     → MimeType        // RFC 6838
-uuid#"..."     → Uuid            // RFC 4122 (v1–v8)
+uuid#"..."     → Uuid            // alias: guid#
 urn#"..."      → Urn
 ```
 
 ### Temporais {#temporal}
 
 ```verum
-d#"2026-04-17"                → Date
+d#"2026-04-17"                → DateTime   // aliases: date#, datetime#, dt#
 d#"2026-04-17T12:00:00Z"      → DateTime
-d#"12:00:00"                  → Time
-dur#"2h30m"                   → Duration
-tz#"Europe/Warsaw"            → TimeZone
+time#"12:00:00"                → Time
+dur#"2h30m"                   → Duration   // alias: duration#
+tz#"Europe/Warsaw"            → Timezone   // alias: timezone#
 ```
 
-Aliases: `date#`, `time#`, `datetime#`. O compilador desambigua
-`d#"..."` inspecionando o conteúdo — nenhum tipo explícito é necessário.
-
+Todos os literais `d#`, `date#`, `datetime#` e `dt#` atribuem o tipo nominal `DateTime`; use `time#` para `Time`, `dur#`/`duration#` para `Duration` e `tz#`/`timezone#` para `Timezone`.
 
 ### Redes {#networking}
 
 ```verum
-ip#"192.168.1.1"              → IpAddress    // v4 or v6
-ip#"2001:db8::1"             → IpAddress
-cidr#"10.0.0.0/8"             → CidrBlock
-mac#"aa:bb:cc:dd:ee:ff"      → MacAddress
-host#"api.example.com"       → HostName
+ip#"192.168.1.1"              → IpAddr     // v4 or v6
+ip#"2001:db8::1"              → IpAddr
+cidr#"10.0.0.0/8"             → CidrRange
+mac#"aa:bb:cc:dd:ee:ff"       → MacAddr
+host#"api.example.com"        → Hostname   // `Host` in infer_tagged_literal_type
 ```
 
 ### Versionamento, codificação {#versioning-encoding}
 
 ```verum
-ver#"1.2.3"                  → SemVer        // alias: semver#
-b64#"SGVsbG8="               → Bytes         // base64-validated
-hex#"deadbeef"               → Bytes
-pct#"Hello%20World"          → Text          // percent-encoded → Text
+ver#"1.2.3"                   → Version    // aliases: semver#, version#
+b64#"SGVsbG8="                → Base64     // alias: base64#
+hex#"deadbeef"                → HexBytes
+pct#"Hello%20World"           → PercentEncoded // alias: percent#
 ```
 
 ### Estruturados {#structured}
 
 ```verum
-mat#"1 2; 3 4"               → Matrix        // row-major matrix
-vec#"1, 2, 3"                → Vector
-interval#"[0, 1)"            → Interval
-ratio#"3/4"                  → Ratio
-tensor#"..."                 → Tensor
+mat#"1 2; 3 4"                → Matrix     // alias: matrix#
+vec#"1, 2, 3"                 → Vector     // alias: vector#
+interval#"[0, 1)"             → Interval
+ratio#"3/4"                   → Text       // `Ratio` in infer_tagged_literal_type
+tensor#"[[1, 2], [3, 4]]"     → Tensor<Int, [2, 2]>
 ```
 
 ### Código / script {#code-script}
 
 ```verum
-sh#"..."                     → ShellCommand  // POSIX-escaped `${expr}` + `$unsafe{expr}` splice
-css#"..."                    → CssDoc
-lua#"..."                    → LuaScript
-asm#"..."                    → AsmBlock
-contract#"..."               → Contract      // formal spec
+sh#"..."                      → ShellCommand  // aliases: shell#, bash#; POSIX-escaped `${expr}` + `$unsafe{expr}`
+css#"..."                     → CssStyles     // alias: style# (`CssStylesheet` in infer_tagged_literal_type)
+lua#"..."                     → LuaScript
+asm#"..."                     → Assembly
+contract#"..."                → Text          // formal specification literal (`LiteralKind::Contract`)
 ```
 
 ### Científicos {#scientific}
 
 ```verum
-chem#"H2O"                   → ChemFormula
-music#"C major"              → MusicExpr
-geo#"POINT(-74.006 40.7128)" → GeoShape      // WKT
+chem#"H2O"                    → ChemicalFormula  // aliases: chemical#, formula#
+music#"C major"               → MusicNotation    // aliases: note#, melody#
+geo#"40.7128,-74.0060"        → GeoCoord         // `GeoPoint` in infer_tagged_literal_type
 ```
 
 ## Interpolação: `${expr}` dentro de literais com tag {#interpolation-expr-inside-tagged-literals}
 
-Literais com tag suportam interpolação de expressões com substituição
-**segura contra captura**. O escape é sempre `${expr}` — um `$` isolado é literal.
+Literais com tag oferecem suporte à interpolação de expressões com `${expr}` — um `$` isolado é literal.
+
+Em `sh#"..."`, o gerador de código VBC rebaixa interpolações `${expr}` diretamente tanto no Nível 0 quanto no AOT de Nível 1, aplicando escape a cada valor interpolado por meio de `core.shell.escape.Escaper.posix` (enquanto `$unsafe{expr}` interpola texto sem escape explicitamente):
+
+```verum
+let dir = "/tmp/my reports";
+let cmd = sh#"ls -la ${dir}";
+```
+
+Em `sql#` e `json#`, `${expr}` marca posições de parâmetro ou de interpolação de valor para o parser de domínio:
 
 ```verum
 let table = "users";
@@ -288,13 +229,6 @@ let q = sql#"""
     WHERE id = ${id}
 """;
 ```
-
-O SQL gerado é **parametrizado** — não ocorre concatenação de strings.
-`${table}` é interpretado pelo validador SQL como uma posição de identificador;
-`${id}` é inferido como um parâmetro. É assim que literais com tag neutralizam
-injeções: o validador, não o programador, decide onde as interpolações são seguras.
-
-Para JSON:
 
 ```verum
 let user = User { id: 42, email: "a@b" };
@@ -308,39 +242,37 @@ let payload = json#"""
 """;
 ```
 
-O validador JSON exige interpolações `${...}` em posições onde um valor JSON
-é esperado; interpolar bytes brutos em uma posição de chave é um erro:
-
-```verum
-// Error: ${user.field_name} at a JSON key position
-let bad = json#"{\"${user.field_name}\": 1}";
-```
+Observe que a extração de slots de parâmetros de `sql#` executa em `LiteralRegistry` (`MacroExpansionPhase`), enquanto no pipeline padrão da CLI apenas `sh#` realiza atualmente o rebaixamento completo em tempo de execução de `${expr}`.
 
 ## Aspas simples vs. aspas triplas {#single-vs-triple-quotes}
 
-| Forma                | Escapes? | Multilinha? | Regra de duplicação para `"""` |
-|----------------------|----------|-------------|--------------------------------|
-| `tag#"..."`          | sim      | não         | n/d                            |
-| `tag#"""..."""`      | não      | sim         | `""""...""""`                  |
+| Forma                | Escapes? | Multilinha? | Regra de fechamento de aspas |
+|----------------------|----------|-------------|------------------------------|
+| `tag#"..."`          | sim      | não         | `"` fecha o literal; escape aspas internas com `\"` |
+| `tag#"""..."""`      | não      | sim         | `"` e `""` embutidas são literais; `N >= 3` aspas `"` consecutivas fecham com `N - 3` aspas finais literais |
 
-Conteúdo entre aspas triplas é **bruto** — sem `\n`, sem `\t`. O único escape é
-a regra das aspas quádruplas: `"""` dentro do conteúdo é escrito como `""""`.
+Conteúdo entre aspas triplas é **bruto** — sem `\n`, sem `\t`. `"` simples e `""` duplas dentro do corpo não precisam de escape; uma sequência de três ou mais `"` consecutivas fecha o literal, retendo `N - 3` aspas ao final do conteúdo:
 
 ```verum
-let literal = rx#""""bar"""";   // regex that matches the string bar"""
+let quoted = rx#""""bar"""";    // pattern is "bar" (4 closing quotes -> 1 literal " + """)
 ```
 
 A interpolação (`${expr}`) funciona tanto na forma simples quanto na forma tripla.
 
 ## Tags personalizadas {#custom-tags}
 
-O registro de tags é fechado para os validadores do compilador, mas aberto para
-código de usuário. Uma macro definida pelo usuário (`meta fn foo`) cujo nome corresponda a uma
-tag desconhecida intercepta o literal em tempo de análise sintática:
+Manipuladores de literais com tag definidos pelo usuário são declarados anexando `@tagged_literal("tag")` a uma `meta fn` de um único parâmetro com um tipo de retorno explícito:
 
 ```verum
-meta fn kdl(input: tt) -> meta TokenStream {
-    // parse KDL at compile time, emit a KdlDoc
+mount core.meta.contexts.CompileDiag;
+mount core.meta.span.MetaSpan;
+mount core.meta.token.TokenStream;
+
+@tagged_literal("kdl")
+public meta fn kdl(raw: Text) -> TokenStream
+    using [CompileDiag]
+{
+    // parse KDL at compile time and emit tokens constructing a KdlDoc
 }
 
 let doc = kdl#"""
@@ -350,50 +282,43 @@ let doc = kdl#"""
 """;
 ```
 
-Regras para tags personalizadas:
+Regras impostas durante a Passagem 1 (`MetaRegistryPhase`):
 
-1. A macro **deve** ser declarada como `meta fn` e retornar um `TokenStream`.
-2. O nome da macro é a tag.
-3. O corpo recebe o conteúdo do literal como um `tt` (*token tree* — bytes
-   UTF-8 brutos encapsulados).
-4. Erros de validação são relatados via `@error(...)`; a compilação é
-   abortada com o diagnóstico da macro.
+1. O manipulador **deve** carregar `@tagged_literal("tag")` em uma `meta fn`.
+2. Ele **deve** receber exatamente um parâmetro (o conteúdo do literal) e declarar um tipo de retorno explícito.
+3. Erros de validação são relatados via `CompileDiag.emit_error(...)` (ou `@error(...)` em posição de expressão).
+
+Consulte **[Manipuladores de literais](/pt-br/docs/language/meta/literal-handlers)** para o status completo de registro e despacho (`ParsedLiteral::Custom` vs parsers nativos de `LiteralRegistry`).
 
 ## Literais com tag no sistema de tipos {#tagged-literals-in-the-type-system}
 
-O tipo de resultado de um literal com tag interage com o sistema de tipos completo:
+O tipo nominal de um literal com tag compõe-se com refinamentos e declarações `const`:
 
 ```verum
-// Refined tagged literal:
+// Refined value:
 let even: Int { self % 2 == 0 } = 42;
 
-// A regex with refined length (compile-time):
-let short_id: Regex { self.as_str().len() <= 16 } = rx#"[A-Z]{4}";
-
-// Tagged literals as const context:
-const ROUTE: Url = url#"https://verum-lang.org/docs";
+// Tagged literal with its nominal type:
+const ROUTE: Uri = url#"https://verum-lang.org/docs";
 ```
-
-Refinamentos sobre o resultado são verificados após a validação.
 
 ## Interação com `@verify` {#interaction-with-verify}
 
-Literais com tag são particularmente valiosos para código verificado por SMT:
+Ao verificar código que faz correspondência com expressões regulares, construa uma `Regex` compilada com `Regex.new(...)` e chame `.is_match(text)` (`Text.matches` é um iterador de substrings, não um predicado de regex):
 
 ```verum
+mount core.text.regex.Regex;
+
 @verify(formal)
-fn route(req: Request) -> Response
+fn route(req: Request, users_re: &Regex) -> Response
     where ensures result.status != 400
 {
     match req.path {
-        p if p.matches(rx#"/api/v1/users/\d+") => user_handler(req),
+        p if users_re.is_match(p) => user_handler(req),
         _ => Response.not_found(),
     }
 }
 ```
-
-A expressão regular é compilada uma única vez em tempo de verificação. O mecanismo SMT
-raciocina sobre o conjunto de padrões, e não sobre strings arbitrárias.
 
 ## Gramática {#grammar}
 
@@ -413,8 +338,8 @@ tagged_interpolation  = '${' , expression , '}' ;
 
 ## Veja também {#see-also}
 
-- **[Sintaxe](/pt-br/docs/language/syntax#tagged-literals)** — o registro léxico.
-- **[Metaprogramação](/pt-br/docs/language/meta/overview)** — definindo tags personalizadas.
+- **[Sintaxe](/pt-br/docs/language/syntax#tagged-literals)** — a superfície léxica.
+- **[Manipuladores de literais](/pt-br/docs/language/meta/literal-handlers)** — `LiteralRegistry`, `@tagged_literal` e `@interpolation_handler`.
+- **[Metaprogramação](/pt-br/docs/language/meta/overview)** — programação em tempo de compilação e registro multipassagem.
 - **[`text/regex`](/pt-br/docs/stdlib/text)** — a API `Regex`.
-- **[Segurança](/pt-br/docs/guides/security)** — literais com tag como defesa
-  contra injeção.
+- **[Segurança](/pt-br/docs/guides/security)** — interpolação segura e defesa contra injeção.

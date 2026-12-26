@@ -1,9 +1,9 @@
 ---
-title: "Kapan menggunakan `&checked T` vs `&T` vs `&unsafe T`"
+title: "Kapan menggunakan &checked T vs &T vs &unsafe T"
 description: Tiga tingkat referensi, satu keputusan.
 locale: "id"
 canonicalId: "cookbook/references"
-canonicalSha256: "8099dc3ce2ef1268"
+canonicalSha256: "30efc9124dea6071"
 slug: "/id/docs/cookbook/references"
 ---
 

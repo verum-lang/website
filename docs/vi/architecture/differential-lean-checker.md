@@ -4,7 +4,7 @@ title: "Trình kiểm chứng đối chiếu Lean"
 description: "Cổng kiểm tra đồng thuận theo từng chứng chỉ giữa nhân nền tảng tin cậy của Verum và tệp thực thi Lean độc lập (`verum_replay_checker`). Bộ kiểm thử chuẩn 24 chứng chỉ được chạy qua cả hai; kết luận trên từng chứng chỉ phải khớp nhau. Trong khi phát lại trên ba trình chứng minh kiểm tra hình thái siêu lý thuyết của bản xuất tính đúng đắn, cổng này kiểm tra nhân vận hành — cùng các phán quyết chấp nhận/từ chối như một bản cài đặt lại."
 locale: "vi"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "f2adbc41d72fc6b8"
+canonicalSha256: "759fc92cde047fa1"
 slug: "/vi/docs/architecture/differential-lean-checker"
 ---
 
@@ -27,7 +27,7 @@ Một lỗi trong một trong hai nhân mà không lộ ra dưới dạng sai kh
 | Nhân | Cài đặt |
 |--------|----------------|
 | **Nền tảng tin cậy (Trusted-base)** | Bộ kiểm tra kiểu hai chiều của nhân trên phép tính `Term` de Bruijn. Thẩm quyền phán quyết chính thức. |
-| **Tham chiếu Lean (Lean reference)** | Bản cài đặt lại độc lập bằng Lean 4 (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`) trên một ADT `Term` đồng nhất về mặt cấu trúc. Phản ánh cả bốn bản sửa lỗi DEFECT (tính đầy đủ η, bảo vệ tràn vũ trụ, giới hạn nhiên liệu whnf, kiểm tra hợp lệ rằng kiểu được tuyên bố là một kiểu). |
+| **Tham chiếu Lean (Lean reference)** | Bản cài đặt lại độc lập bằng Lean 4 (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`) trên một ADT `Term` đồng nhất về mặt cấu trúc. Phản ánh bốn bất biến nhân đã được gia cố: tính đầy đủ η, bảo vệ tràn vũ trụ, giới hạn nhiên liệu WHNF và kiểm tra hợp lệ kiểu được tuyên bố. |
 
 Hai bản cài đặt được viết tách biệt dựa trên cùng một đặc tả quy tắc định kiểu (`crates/verum_kernel/src/proof_tree.rs` và `crates/verum_proof/src/proof_checker.rs`) — chúng chỉ được phép bất đồng khi một trong hai có lỗi.
 

@@ -5,7 +5,7 @@ description: "반철학적 함정으로부터 CVE 프레임워크를 보호하�
 slug: "/ko/docs/architecture-types/cve/articulation-hygiene"
 locale: "ko"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE — 발화 위생 (L6) {#cve-articulation-hygiene-l6}
@@ -200,7 +200,7 @@ $$
         \exists\, \mathrm{Fix}(\mathcal{T})\bigr).
 $$
 
-Verum 측 `FixpointClass`(`core/architecture/types.vr::FixpointClass`, 대응 타입 `verum_kernel::arch::FixpointClass`)는 이 보편 분류기에 직접 속합니다. 즉, 각 구성 요소가 별도의 열거형인 레코드 타입 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$입니다.
+Verum 측 `FixpointClass`(`core.architecture.types.FixpointClass`, 대응 타입 `verum_kernel::arch::FixpointClass`)는 이 보편 분류기에 직접 속합니다. 즉, 각 구성 요소가 별도의 열거형인 레코드 타입 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$입니다.
 
 ```verum
 public type FixpointCategory is
@@ -237,13 +237,13 @@ public type FixpointClass is {
 | `fixpoint_class_adamek()` | (`CocompleteCategory`, `ContinuousFunctor`, `Adamek`) | 표준 동형 사상까지 유일함(초기 대수) |
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | 인용된 바에 따름 |
 
-증인은 `fixpoint_class_banach()`를 호출하여 인체공학적으로 구성할 수 있으며(커널 측의 `FixpointClass::banach()`와 대응), 범주와 자기사상 부류를 평면 태그 안에 숨기지 않고 질의 가능한 일급 필드로 노출합니다.
+증인은 `fixpoint_class_banach()`를 호출하여 인체공학적으로 구성할 수 있으며(커널 측의 `verum_kernel::arch::FixpointClass::banach()`와 대응), 범주와 자기사상 부류를 평면 태그 안에 숨기지 않고 질의 가능한 일급 필드로 노출합니다.
 
 이 세 쌍은 **열려 있습니다(open)**. 다른 명명된 정리들(Knaster–Tarski 격자 변형, dcpo 위의 Kleene 고정점, 콤팩트 볼록 집합의 연속 자기사상에 대한 Brouwer, 대수위상적 사상에 대한 Lefschetz 등)은 `verum audit --framework-axioms`를 통해 열거 가능한 `@framework(...)` 인용을 지닌 `fixpoint_class_custom_fixpoint(citation)`을 통해 허용됩니다. 프로젝트의 프레임워크 레지스트리에 새로운 고정점 정리가 추가될 때 어떤 열거형도 수정하지 않고 보편 분류기가 확장됩니다.
 
 교차 측 동등성: 모든 스마트 생성자와 모든 구성 요소 열거형 배리언트는 `crates/verum_kernel/tests/k_arch_v_alignment.rs`의 `pin_fixpoint_class_four_canonical`에 의해 핀 테스트됩니다.
 
-**`SelfReferenceWitness`**(`core/architecture/types.vr::SelfReferenceWitness`)는 연산자 + 고정점 쌍과 인용된 고정점 부류를 함께 묶습니다.
+**`SelfReferenceWitness`**(`core.architecture.types.SelfReferenceWitness`)는 연산자 + 고정점 쌍과 인용된 고정점 부류를 함께 묶습니다.
 
 ```verum
 public type SelfReferenceWitness is {
@@ -253,7 +253,7 @@ public type SelfReferenceWitness is {
 };
 ```
 
-증인은 `purpose`, `substrate`, `anchoring`, `e_sense`와 함께 `ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`(`core/architecture/types.vr::ShapeDeclarations`)에 위치합니다. `crates/verum_kernel/src/arch_anti_pattern.rs`에 있는 `AP-040`의 술어 `check_self_reference_without_operator`는 `Shape`가 self-X 패턴을 보이는 모든 cog가 `None`이 아닌 증인을 지니도록 강제합니다.
+증인은 `purpose`, `substrate`, `anchoring`, `e_sense`와 함께 `ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`(`core.architecture.types.ShapeDeclarations`)에 위치합니다. `crates/verum_kernel/src/arch_anti_pattern.rs`에 있는 `AP-040`의 술어 `check_self_reference_without_operator`는 `Shape`가 self-X 패턴을 보이는 모든 cog가 `None`이 아닌 증인을 지니도록 강제합니다.
 
 ### 8.2 탐지 규칙 (AP-040) {#8-2-the-detection-rule-ap-040}
 

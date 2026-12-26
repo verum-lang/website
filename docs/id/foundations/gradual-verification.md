@@ -4,7 +4,7 @@ title: "Verifikasi Bertahap"
 description: "Tangga tiga belas strategi dari asersi runtime hingga sertifikat bukti yang divalidasi silang dan pemeriksaan koherensi."
 locale: "id"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "ba086265d329a12f"
+canonicalSha256: "a4dab0a845208391"
 slug: "/id/docs/foundations/gradual-verification"
 ---
 
@@ -88,11 +88,13 @@ fn experimental(x: Int) -> Int
 - Pengetikan penyempurnaan ketika predikatnya asli-SMT dan dapat diputuskan (decidable).
 - Tidak ada solver yang dijalankan untuk kewajiban non-trivial — kewajiban tersebut menjadi pemeriksaan
   runtime.
-- Biaya: waktu kompilasi saja; default untuk kode *tanpa anotasi*.
+- Biaya: waktu kompilasi saja; aktifkan melalui `@verify(static)`,
+  `[verify].default_strategy = "static"`, atau `verification = "static"`
+  di dalam profil bangun.
 - Penggunaan: di mana pun pemeriksaan statis kompilator sudah mencukupi.
 
 ```verum
-// @verify(static) implisit untuk setiap fn tanpa anotasi @verify:
+@verify(static)
 fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
     a / b                // tidak perlu pemeriksaan pembagian-dengan-nol
 }
@@ -103,8 +105,9 @@ fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
 **Maksud**: "buktikan setiap kewajiban dengan mesin SMT".
 
 - Semua tujuan yang dapat dilepaskan SMT dikirim ke solver.
-- Solver berjalan dengan batas waktu default (500 ms per kewajiban secara
-  default; dapat dikonfigurasi per build).
+- Solver berjalan dengan batas waktu yang dikonfigurasi (`[verify].solver_timeout_ms`
+  secara bawaan bernilai 10 000 ms di `verum.toml`; `verum verify --timeout`
+  secara bawaan bernilai 120 dtk di CLI).
 - Tujuan yang tidak dapat dipenuhi (unsatisfiable) menjadi galat kompilasi beserta contoh-penyangkal.
 - Biaya: 10 ms – 10 dtk per kewajiban.
 - Penggunaan: logika bisnis, invarian domain, fungsi kritis pada
@@ -142,9 +145,10 @@ Secara historis merupakan alias dari `formal`; kini merupakan strategi yang **be
 **Maksud**: "buktikan sebanyak mungkin secara cepat; turunkan sisanya ke
 runtime".
 
-- SMT dengan batas waktu ketat (default 100 ms per kewajiban).
+- SMT dengan batas waktu ketat (`0.3×` dari `[verify].solver_timeout_ms` dasar).
 - Kewajiban yang habis waktunya diturunkan secara diam-diam menjadi pemeriksaan runtime.
-- Kompilator mencatat kewajiban mana yang diturunkan (lihat `verum verify --report`).
+- Kompilator mencatat pewaktuan verifikasi dan perincian biaya (lihat
+  `verum verify --profile --show-cost`).
 - Biaya: 3× lebih cepat daripada `formal` saat kompilasi; nol biaya runtime
   tambahan untuk kewajiban yang terbukti, biaya kecil untuk yang diturunkan.
 - Penggunaan: siklus pengembangan iteratif, CI pada branch, kode berkekritisan
@@ -230,9 +234,10 @@ ditempelkan pada `@enact(epsilon = ...)`):
   sisi-ε dilepaskan melalui klaim-ε *simbolis*; tanpa monitor
   runtime. Polinomial; anggaran CI ≤ 60 dtk (ν = ω·2 + 3).
 - **`coherent_runtime`** — sisi-α `certified`, sisi-ε diperiksa saat
-  runtime melalui monitor yang dihubungkan oleh
-  `core.action.coherence_monitor`. Terbatas-jejak; anggaran CI ≤ 5 mnt
-  (ν = ω·2 + 4).
+  runtime melalui lapisan monitor-ε runtime (perhatikan bahwa
+  `verum audit --coherent` saat ini melaporkan status tertunda selagi
+  verifikasi kernel aturan koheren penuh dirampungkan).
+  Terbatas-jejak; anggaran CI ≤ 5 mnt (ν = ω·2 + 4).
 - **`coherent`** — bentuk ketat: **baik** artikulasi-α maupun
   koordinat-ε dilepaskan pada waktu kompilasi dan kernel
   memeriksa ulang kedua sertifikat. Eksponensial-tunggal; anggaran CI ≤ 30 mnt
@@ -276,17 +281,20 @@ dan gunakan `formal` kecuali fungsinya benar-benar bersifat mekanis.
 
 ## Default tanpa anotasi `@verify` {#default-without-a-verify-annotation}
 
-Fungsi tanpa anotasi berjalan pada **`static`** secara default. Anda mendapatkan
-aliran data, CBGR, dan pengetikan penyempurnaan secara gratis; Anda *tidak* mendapatkan
-klausa `ensures` yang dilepaskan SMT hingga Anda memilih untuk mengaktifkannya.
+Fungsi tanpa anotasi mengikuti profil proyek aktif dan bawaan manifes:
+profil `application` dan `systems` secara bawaan menggunakan **`runtime`**
+baik di `dev` maupun `release`, sedangkan profil `research` secara bawaan
+menggunakan **`formal`** (`dev` / `test`) dan **`certified`** (`release`).
+Secara terpisah, `[verify].default_strategy` di `verum.toml` secara bawaan
+bernilai **`"formal"`** (dengan `solver_timeout_ms = 10000`).
 
-Untuk mengubah default di seluruh proyek:
+Untuk mengonfigurasi bawaan verifikasi seluruh proyek secara eksplisit:
 
 ```toml
 # verum.toml
 [verify]
 default_strategy = "formal"
-default_timeout_ms = 500
+solver_timeout_ms = 10000
 ```
 
 ## Campuran yang realistis {#a-realistic-mixture}
@@ -305,7 +313,7 @@ public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
-// Kode biasa — static secara default
+// Kode biasa — mengikuti bawaan profil aktif
 public fn format_duration(d: Duration) -> Text { ... }
 
 // Kode prototipe; perhalus nanti
@@ -322,9 +330,10 @@ layak mendapat `certified`?".
 Promosi bersifat **mekanis**:
 
 1. Mulai dari `runtime`. Tulis asersi. Uji.
-2. Periksa `verum verify --report` — laporan tersebut menunjukkan asersi runtime
-   mana yang dapat dilepaskan secara statis.
-3. Beri anotasi pada bagian tersebut dengan tipe penyempurnaan atau klausa `ensures`.
+2. Periksa `verum verify --profile --show-cost` (atau
+   `verum verify --ladder`) — perintah ini melaporkan waktu per fungsi,
+   perincian biaya, dan putusan strategi.
+3. Beri anotasi pada invarian panas dengan tipe penyempurnaan atau klausa `ensures`.
 4. Tingkatkan ke `@verify(formal)`; kompilator memancarkan kewajiban SMT.
 5. Untuk irisan kritis, eskalasi ke `@verify(thorough)` atau
    `@verify(certified)`.
@@ -366,8 +375,8 @@ Bertahap juga bukan **kesinambungan** kepercayaan: fungsi `runtime`
 tidak dipercaya secara parsial oleh pemanggil `formal`. Anotasi `formal`
 pemanggil sendiri berarti "buktikan kewajiban Anda"; jika sebagian berasal dari
 terpanggil `runtime`, solver akan melihatnya sebagai aksioma — yang
-ditandai dengan jelas dalam keluaran bukti dan dalam sertifikat
-`.verum-cert`.
+ditandai dengan jelas dalam keluaran bukti dan dalam setiap sertifikat
+`.vproof` yang dielaborasi (diperiksa ulang melalui `verum check-proof`).
 
 ## Interaksi dengan strategi `@verify` lintas batas pemanggilan {#interaction-with-verify-strategies-across-call-boundaries}
 
@@ -385,11 +394,14 @@ tetapi tanda tangannya memasok bukti bagi inti.
 
 ## Perkakas {#tooling}
 
-- **`verum check`** — jalankan pemverifikasi pada strategi saat ini.
-- **`verum check --strategy formal`** — tingkatkan sementara semua
-  fungsi tanpa anotasi.
-- **`verum verify --report`** — cetak status verifikasi per fungsi,
-  waktu solver, dan saran peningkatan.
+- **`verum check`** — periksa tipe dan jalankan pemeriksaan statis di bawah
+  konfigurasi aktif.
+- **`verum check -Z verify.default_strategy=formal`** (atau
+  **`verum build --verify formal`**) — timpa sementara strategi
+  verifikasi bawaan dari CLI.
+- **`verum verify --profile` / `--show-cost` / `--ladder`** — laporkan
+  waktu verifikasi per fungsi, perincian biaya, dan putusan tangga
+  13-strategi (teruskan `--export <PATH>` untuk menyimpan JSON).
 - **[Pemutaran ulang bukti asli](/id/docs/tooling/native-proof-replay)** — periksa
   penilaian asli yang tepat atau deklarasi sumber yang didukung di bawah profil
   eksplisit.
@@ -398,7 +410,7 @@ Lihat [tooling/cli](/id/docs/tooling/cli) untuk permukaan perintah lengkap.
 
 ## Lihat juga {#see-also}
 
-- **[Prinsip Desain](/id/docs/foundations/principles)** — prinsip 2.
+- **[Prinsip Rekayasa](/id/docs/foundations/principles)** — prinsip 4.
 - **[verification/gradual-verification](/id/docs/verification/gradual-verification)** —
   mekanika bagaimana strategi berkomposisi.
 - **[verification/smt-routing](/id/docs/verification/smt-routing)** —

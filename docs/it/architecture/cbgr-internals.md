@@ -4,7 +4,7 @@ title: "Dettagli interni di CBGR"
 description: "Documentazione Verum: dettagli interni di CBGR."
 locale: "it"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/it/docs/architecture/cbgr-internals"
 ---
 
@@ -200,7 +200,7 @@ alti di `ThinRef.epoch_and_caps` / `FatRef.epoch_and_caps`. Quando
    andare in wrap silenziosamente e creare aliasing ABA).
 2. Reimposta `generation` a `GEN_INITIAL` tramite CAS.
 3. Notifica il gestore globale delle epoche
-   (`core/mem/epoch.vr::notify_generation_wraparound`).
+   (`core.mem.epoch.notify_generation_wraparound` in `core/mem/epoch.vr`).
 
 Qualunque riferimento stantio che trasporta l'epoca precedente fallisce la
 validazione alla successiva dereferenziazione, anche se il contatore di

@@ -4,7 +4,7 @@ title: Metaprogrammazione
 description: "Il sistema di metaprogrammazione di Verum — un unico linguaggio usato a tempo di compilazione e a tempo di esecuzione, che unifica attributi, derivazioni, macro, quote, gestori di letterali e riflessione a tempo di compilazione."
 locale: "it"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/it/docs/language/meta/overview"
 ---
 
@@ -177,9 +177,16 @@ handle AST opachi (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`,
 ### Gestori di letterali {#literal-handlers}
 
 I letterali etichettati (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`,
-`sh#"..."`) vengono analizzati e validati a tempo di compilazione tramite il
-`LiteralRegistry` del compilatore. I gestori definiti dall'utente si dichiarano
-con `@tagged_literal("tag")` e `@interpolation_handler("name")`. Vedi
+`sh#"..."`) assegnano tipi di dominio nominali in `verum_types` e si abbinano
+a parser a tempo di compilazione in `LiteralRegistry` (invocato durante
+`MacroExpansionPhase` in `verum_compiler::api::compile_with_config`). Nella
+`CompilationPipeline` predefinita della CLI (`verum check`, `verum run`,
+`verum build`), la validazione del contenuto tramite `LiteralRegistry` non viene
+eseguita — `json#` e `sh#` ricevono controlli strutturali di base al momento del
+parsing e `sh#` si abbassa direttamente a `ShellCommand.new(...)`. I gestori
+definiti dall'utente si dichiarano con `@tagged_literal("tag")` e
+`@interpolation_handler("name")`. Vedi
+[Letterali etichettati](/it/docs/language/tagged-literals) e
 [Gestori di letterali](./literal-handlers).
 
 ### I quattro tipi di macro {#the-four-macro-kinds}
@@ -261,7 +268,7 @@ e caching incrementale. Vedi
 | Aggiungere `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord` o `Default` | `@derive(...)` |
 | Definire un gestore di derivazione personalizzato | `@derive_macro("Name")` su una `meta fn` |
 | Valutazione inline a tempo di compilazione in una costante | `@const(expr)` o una `meta fn` |
-| Validare un letterale tipizzato SQL, regex, JSON, URI o shell | Letterale etichettato predefinito (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| Scrivere un letterale tipizzato SQL, regex, JSON, URI o shell | Letterale etichettato predefinito (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
 | Aggiungere un letterale etichettato specifico del dominio | `@tagged_literal("tag")` su una `meta fn` |
 | Eseguire automaticamente l'escape dei valori interpolati | `@interpolation_handler("name")` su una `meta fn` |
 | Trasformare sintassi tramite pattern matching in sintassi più semplice | `meta name(params) { pattern => expr }` dichiarativa |

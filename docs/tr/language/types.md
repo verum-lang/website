@@ -4,7 +4,7 @@ title: Türler
 description: "Verum'un birleşik tür sistemi — ilkel türler, kayıtlar, toplam türleri, demetler, diziler, dilimler, fonksiyonlar, jenerikler, iyileştirmeler, bağımlı türler ve yetki türleri."
 locale: "tr"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/tr/docs/language/types"
 ---
 
@@ -497,13 +497,19 @@ gerçekleyen _bir_ tür görür.
 ## Dinamik (protokol) nesneler {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P`, çalışma zamanında çok biçimli bir protokol nesnesidir. `List<T>`,
-doğrudan bir `[a, b, c]` dizi değişmezinden yapılandırılır — koleksiyon
-makrosuna gerek yoktur. `dyn` yerine statik jenerik bir sınırın ne zaman
-tercih edileceği için **[Protokoller](/tr/docs/language/protocols)** sayfasına
+`dyn P`, boyutu belirsiz (unsized) bir çalışma zamanında çok biçimli
+protokol nesnesidir; bu nedenle karma koleksiyonlar kutulanmamış değerler
+yerine kutulanmış sahiplenici tutamaçlar (`Heap<dyn P>`) veya ödünç
+alınmış referanslar (`&dyn P`) saklar. `List<T>`, doğrudan bir
+`[a, b, c]` dizi değişmezinden yapılandırılır — koleksiyon makrosuna
+gerek yoktur. `dyn` yerine statik jenerik bir sınırın ne zaman tercih
+edileceği için **[Protokoller](/tr/docs/language/protocols)** sayfasına
 bakın.
 
 ## Jenerikler {#generics}

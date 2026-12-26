@@ -4,7 +4,7 @@ title: "메모리 모델"
 description: "Verum의 메모리 모델 — 값 복사 기본값, 선택적 아핀 및 선형 소유권, 3단계 CBGR 참조, 값 복사 시맨틱스 및 할당자 아키텍처를 설명합니다."
 locale: "ko"
 canonicalId: "language/memory-model"
-canonicalSha256: "c548c9c0c8b4aebd"
+canonicalSha256: "964dda46a5e55d23"
 slug: "/ko/docs/language/memory-model"
 ---
 
@@ -238,24 +238,25 @@ Heap (thread-local)  →  Segment (32 MiB)  →  Page (64 KiB / 512 KiB)
 - **Segment** — 단일 `mmap`(Linux) / `mach_vm_allocate`(macOS) / `VirtualAlloc`(Windows)으로 뒷받침되는 32 MiB 청크입니다. 512 × 64 KiB 슬라이스 중 어느 것이 커밋되었고 어느 것이 퍼징 예정인지 추적합니다.
 - **Page** — 페이지당 단일 크기 클래스를 가집니다. 스레드 로컬(`free`), 지연 로컬(`local_free`) 및 스레드 간(`xthread_free`, 원자적)의 세 가지 자유 목록(free list)을 가집니다.
 
-### 73개 크기 클래스 (12.5 % 간격) {#73-size-classes-12-5-spacing}
+### 73개 크기 클래스 (옥타브당 4개 서브 빈) {#73-size-classes-12-5-spacing}
 
 | 범위             | 클래스 | 간격 |
 |------------------|--------|------|
 | 8 – 64 B         | 8      | 정확한 8바이트 빈 |
-| 80 – 1 024 B     | 16     | 로그 스케일, 12.5 % |
-| 1 280 B – 64 KiB | 32     | 로그 스케일 |
-| 80 KiB – 4 MiB   | 16     | 로그 스케일 |
-| > 5 MiB          | 1      | `huge` 빈 — 전용 세그먼트 |
+| 80 – 1 024 B     | 16     | 로그 스케일, 옥타브당 4개 빈 |
+| 1 280 B – 64 KiB | 24     | 로그 스케일, 옥타브당 4개 빈 |
+| 80 KiB – 4 MiB   | 24     | 로그 스케일, 옥타브당 4개 빈 |
+| 5 MiB            | 1      | 최상위 일반 빈 (`5 242 880` B) |
+| > 5 MiB          | —      | `huge` 빈 — 전용 세그먼트 |
 
 할당 클래스:
 
-| 클래스 | 크기      | 페이지 크기 |
-|--------|-----------|-------------|
-| small  | ≤ 8 KiB   | 64 KiB |
-| medium | ≤ 64 KiB  | 512 KiB |
-| large  | ≤ 16 MiB  | 전용 |
-| huge   | > 16 MiB  | 전용 세그먼트 |
+| 클래스 | 크기     | 페이지 크기 |
+|--------|----------|-------------|
+| small  | ≤ 8 KiB  | 64 KiB |
+| medium | ≤ 64 KiB | 512 KiB |
+| large  | ≤ 5 MiB  | 전용 |
+| huge   | > 5 MiB  | 전용 세그먼트 |
 
 ### 빠른 경로 (약 7개 명령어) {#fast-path-7-instructions}
 

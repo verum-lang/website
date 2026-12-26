@@ -4,7 +4,7 @@ title: "Rust'tan"
 description: "Rust'tan Verum'a geçen geliştiriciler için kavram kavram eşleştirme."
 locale: "tr"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "75031d76dd7f4d02"
+canonicalSha256: "1b25d7d1f3b6bee8"
 slug: "/tr/docs/migrating/from-rust"
 ---
 
@@ -51,7 +51,7 @@ eşleştirme hızlıca kod yazmaya başlamanızı sağlar; ince ayrımlar ise
 | `async fn f() -> T` | `async fn f() -> T` (aynı) |
 | `.await` | `.await` (aynı) |
 | `use std::collections::*;` | `mount core.collections.*;` |
-| `mod foo;` | `module foo;` |
+| `mod foo;` | `module foo;` (alt modül; noktalı `module a.b;` geçerli dosyanın modül yolunu bildirir) |
 | `pub`, `pub(crate)`, `pub(super)` | `public` (`pub` kabul edilen bir eşanlamlıdır), `public(cog)`, `public(super)` |
 | (karşılığı yok) | `public(in path)` — adlandırılmış bir alt ağaçla sınırla |
 | (karşılığı yok) | `protected` — erişim denetleyicisi tarafından tanımlayan modülle sınırlandırılır |
@@ -87,11 +87,11 @@ yolu değildir. Derleyicinin çalışma zamanı denetimi gerektirecek kodu
 reddetmesini istediğinizde `&checked T` kullanın.
 
 **Üç referans katmanı.** `&T`, CBGR denetimlidir (< 15 ns tasarım bütçesi,
-genellikle dereferans başına 1–2 ns — tek bir önbellek satırı yerel
-nesil+dönem karşılaştırması). Kaçış analizi (escape analysis), derleme
-zamanında çoğu `&T` referansını `&checked T` (sıfır maliyet) düzeyine
-yükseltir. Derleyicinin aksi hâlde çalışma zamanı denetimi zorlayacak
-kodu reddetmesini istediğinizde **açıkça** `&checked T` kullanın.
+genellikle dereferans başına düşük tek haneli nanosaniyeler — tek bir
+önbellek satırı yerel nesil+dönem karşılaştırması). Kaçış analizi (escape
+analysis), derleme zamanında çoğu `&T` referansını `&checked T` (sıfır
+maliyet) düzeyine yükseltir. Derleyicinin aksi hâlde çalışma zamanı denetimi
+zorlayacak kodu reddetmesini istediğinizde **açıkça** `&checked T` kullanın.
 `&unsafe T` ise FFI ve ilkel işlemler içindir.
 
 **"Ödünç denetleyicisiyle savaşmak" yok.** Bir Rust geliştiricisinin yaşam
@@ -153,10 +153,12 @@ type Ord is protocol extends Eq {
 ```
 
 **Tutarlılık (coherence)**: Rust ile aynı "yetim kuralı" — protokolün veya
-türün en az biri `implement` sağlayan cog'a ait olmalıdır. Kodu taşımadan
-önce bilmeniz gereken bir fark: `rustc` hata verirken Verum ihlalde
-*uyarı* verir; yani `cargo`'nun reddettiği bir yetim impl burada
-derlenecektir. Bu uyarıyı çözmeniz gereken bir hata gibi ele alın.
+türün en az biri `implement` sağlayan cog'a ait olmalıdır. Varsayılan
+`strict` tutarlılık altında `@specialize` olmadan örtüşen uygulamalar kesin
+hatadır (`error<E405>`); oysa örtüşmeyen yetim uygulamalar şu anda derlemeyi
+başarısız kılmak yerine bir `[coherence]` uyarısı yayar. Bu uyarıyı çözmeniz
+gereken bir hata gibi ele alın (yabancı türler ve protokoller arasında köprü
+kurarken yeni tür sarmalayıcısı kullanın).
 
 ---
 
@@ -231,7 +233,7 @@ Bkz. [meta programlama](/tr/docs/language/meta/overview).
 
 ## No-std / gömülü {#no-std-embedded}
 
-`verum.toml`:
+`Verum.toml` (`verum.toml` da kabul edilir):
 
 ```toml
 [language]
@@ -306,14 +308,14 @@ Bkz. [kademeli doğrulama](/tr/docs/verification/gradual-verification).
 | `cargo test` | `verum test` (libtest uyumlu bayrak kümesi; aşağıya bakın) |
 | `cargo bench` | `verum bench` (zaman bütçeli örnekleme, taban çizgileri) |
 | `proptest!` makrosu | `@property fn(args)` özniteliği — yerleşik, crate yok |
-| `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
+| `cargo-llvm-cov` | `verum test --coverage` (işlev sayaçlarını enstrümante eder; disk/`llvm-cov` dışa aktarımı henüz uygulanmamıştır) |
 | `cargo check` | `verum check` |
 | `cargo doc` | `verum doc` |
 | `cargo fmt` | `verum fmt` |
 | `cargo clippy` | `verum lint` |
 | `cargo publish` | `verum package publish` |
-| `Cargo.toml` | `verum.toml` |
-| `Cargo.lock` | `Verum.lock` |
+| `Cargo.toml` | `Verum.toml` (`verum.toml` da kabul edilir) |
+| `Cargo.lock` | `Verum.lock` (`verum.lock` da kabul edilir) |
 | `rustup` | gerekmez — `verum` tek bir bağımsız ikili dosyadır |
 
 ---
@@ -321,9 +323,11 @@ Bkz. [kademeli doğrulama](/tr/docs/verification/gradual-verification).
 ## Test {#testing}
 
 Verum'un test yüzeyi `verum` ikilisinin içinde yerleşiktir — kurulacak
-ayrı `proptest`, `criterion`, `insta` veya `cargo-llvm-cov` crate'leri
-yoktur. Zihinsel eşleştirme kabaca libtest biçimindedir ve özellik
-(property) testi yerleşik olarak gelir:
+ayrı `proptest`, `criterion` veya `insta` crate'leri yoktur
+(`verum test --coverage` temel işlev sayacı enstrümantasyonu da ekler,
+ancak disk/`llvm-cov` dışa aktarımı henüz uygulanmamıştır). Zihinsel
+eşleştirme kabaca libtest biçimindedir ve özellik (property) testi yerleşik
+olarak gelir:
 
 ```rust
 // Rust — ayrı crate'ler
@@ -412,7 +416,7 @@ döngüsünü birebir yansıtır.
 ## Ayrıca bkz. {#see-also}
 
 - **[Dil turu](/tr/docs/getting-started/tour)** — 10 dakikalık hızlandırılmış kurs.
-- **[Felsefe](/tr/docs/foundations/principles)** — Verum'un neden farklı
+- **[Mühendislik İlkeleri](/tr/docs/foundations/principles)** — Verum'un neden farklı
   tasarım seçimleri yaptığı.
 - **[Doğrulama yelpazesi](/tr/docs/verification/gradual-verification)**
   — Rust'ta bulunmayan özellik.

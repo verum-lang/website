@@ -5,7 +5,7 @@ description: "O ATS-V tipa a si mesmo. Cada primitiva do sistema de tipos arquit
 slug: "/pt-br/docs/architecture-types/self-application"
 locale: "pt-br"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "7d20239788255388"
+canonicalSha256: "5a5f1591e3582329"
 ---
 
 # Autoaplicação — ATS-V anotado pelo ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -40,7 +40,7 @@ declaração `@arch_module(...)` e seus `mount`s reais em
 )
 module core.architecture.types;
 
-// `Bool`, `Int`, `Maybe`, `List` e `Text` são tipos nativos do prelúdio.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -79,9 +79,14 @@ public type Lifecycle is
 (`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`,
 `counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`,
 `phase`, `parse`) — declara-se como `Lifecycle.Definition`,
-`Foundation.ZfcTwoInacc` e `MsfsStratum.LFnd`. O compilador verifica
-essas declarações no módulo exatamente como verifica qualquer outro cog
-anotado.
+`Foundation.ZfcTwoInacc` e `MsfsStratum.LFnd`. Essa disciplina de
+autoatestação estende-se por toda a biblioteca padrão: **100%** dos
+arquivos `.vr` com módulos sob `core/` carregam declarações
+`@arch_module(...)`, impostas estruturalmente por
+`pin_universal_arch_module_coverage_in_core` em
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`. O compilador
+verifica essas declarações em cada módulo exatamente como verifica
+qualquer outro cog anotado.
 
 ## 2. A disciplina — nenhuma escapatória privilegiada {#2-the-discipline-no-privileged-escape}
 

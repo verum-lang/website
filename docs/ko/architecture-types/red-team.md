@@ -5,7 +5,7 @@ description: "ATS-V 아키텍처 타입 시스템에 대한 열 가지 명시적
 slug: "/ko/docs/architecture-types/red-team"
 locale: "ko"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # 적대적 위협 모델링 — 차단된 공격 벡터 {#adversarial-threat-modelling-closed-attack-vectors}
@@ -35,10 +35,10 @@ module evil.cog;
 `core.architecture.types`에서 사용자 정의 capability는
 `Capability.CustomCapability(Text)`를 사용하며, 커널 측에서는
 `CapabilitySchema` 레코드(`description`, `transfers_privilege`, `subsumed_by`)를
-가진 `Capability::Custom { tag, schema }`로 미러링됩니다. 파싱 시점에
+가진 `verum_kernel::arch::Capability::Custom { tag, schema }`로 미러링됩니다. 파싱 시점에
 `@arch_module(...)`은 `Capability.Custom("admin")`(및 인식되지 않은 모든
 capability 표현식)을 보수적 스키마 기본값(`transfers_privilege: false`)을 가진
-`Capability::Custom`으로 파싱합니다.
+`verum_kernel::arch::Capability::Custom`으로 파싱합니다.
 
 **폐쇄 없이 작동할 수 있는 이유.** 커널 파서는 소스가 사용자 정의 태그를
 제공할 때 보수적인 기본값으로 스키마를 채우지만, 레지스트리에 대해 `tag`를
@@ -337,8 +337,8 @@ CVE가 적용됩니다. 명시적인 `FormalAnchoring`이 없으면 사용자 �
 `Foundation.CustomFoundation(...)` — 에 놓여 있고 `declarations.anchoring`이
 `Maybe.None`인 모든 `Lifecycle.Theorem(...)` shape에 대해 발생합니다
 (`strict: true`일 때는 `Severity.Error`, `strict: false`일 때는 `Severity.Warning`).
-참고로 `arch_parse::parse_foundation`은 현재 `@arch_module(...)`에서 여섯 가지
-내장 CHL 배리언트만 파싱하며, `AP-039`는 `Foundation::Custom` shape가 커널
+참고로 `verum_kernel::arch_parse::parse_foundation`은 현재 `@arch_module(...)`에서 여섯 가지
+내장 CHL 배리언트만 파싱하며, `AP-039`는 `verum_kernel::arch::Foundation::Custom` shape가 커널
 안티패턴 검사에 들어올 때마다 이 경계를 강제합니다.
 
 ## 새로운 벡터가 추가되는 방식 {#how-new-vectors-get-added}

@@ -1,9 +1,9 @@
 ---
-title: "`Shared<T>` e quebra de ciclos com `Weak<T>`"
+title: "Shared<T> e quebra de ciclos com Weak<T>"
 description: "Heap com múltiplos proprietários, contagem de referências e quebra de ciclos sem vazamentos."
 locale: "pt-br"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "0cc5b63b9288910b"
+canonicalSha256: "c52b1488619dd0c7"
 slug: "/pt-br/docs/cookbook/shared-ownership"
 ---
 

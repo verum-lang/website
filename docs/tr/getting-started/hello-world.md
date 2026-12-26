@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: "Merhaba, Dünya"
 description: "İlk Verum programınız — klasik çıktı yazdırma, bir iyileştirme türü ve iş başında SMT."
 locale: "tr"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "3ac82b1c5109c95a"
+canonicalSha256: "4f2acd12efc3ca86"
 slug: "/tr/docs/getting-started/hello-world"
 ---
 
@@ -76,7 +76,7 @@ sayfasına bakın.
 
 ```verum
 // hello — Verum uygulaması
-// Profil: application (varsayılan olarak güvenli, `unsafe` bloğu yok)
+// Profil: application (varsayılan olarak güvenli, @unsafe yok)
 
 mount core.base.{List, Text, Maybe};
 
@@ -114,9 +114,12 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp`, yerel bir yürütülebilir dosya bağlamadan VBC (Verum bayt kodu)
-biçimine derler ve çalıştırır. CLI ayrıca makinenize ve programınıza bağlı olan
-süre bilgisini de raporlar.
+`--interp` (`--tier interpret` için kısaltma), yerel bir yürütülebilir dosya
+bağlamadan VBC (Verum bayt kodu) biçimine derler ve hemen yürütür.
+`verum new` sonraki adımlar olarak `verum build` ve `verum run` komutlarını
+listelese de, yalnızca hızlı geri bildirim istediğinizde `--interp` ile
+başlamak başlangıçtaki LLVM AOT derlemesini atlar. CLI ayrıca makinenize ve
+programınıza bağlı olan süre bilgisini de raporlar.
 
 Açık bir kip belirtilmediğinde proje yürütmesi manifestteki `[codegen].tier`
 ayarını izler; varsayılanı `"aot"` şeklindedir. Yerel bir ikili dosya derleyip
@@ -238,7 +241,7 @@ error: compilation failed with 1 error
 `application` profilindeki `verum build`, durağan denetimin gidemediği
 iyileştirmeler için çalışma zamanı denetimlerine geri döner. Ayrı
 `verum verify` giriş noktası ise yüklemin teori karışımına göre bir bağdaştırıcı
-veya portföy seçen `verum_smt.BackendSwitcher` üzerinden yönlendirilen özel SMT
+veya portföy seçen `verum_smt::SmtBackendSwitcher` üzerinden yönlendirilen özel SMT
 işlem hattını çalıştırır. Çözücünün kanıtladığı iyileştirmeler çalışma zamanında
 silinir; gideremediği iyileştirmeler `application` altında çalışma zamanı
 doğrulamalarına düşer.
@@ -348,5 +351,5 @@ Gündelik Verum programlamanın bütün biçimi budur. Her program:
   `verum.toml`, modüller, cog paketleri, çalışma alanı düzeni.
 - **[Türlü CLI aracı eğitimi](/tr/docs/tutorials/cli-tool)** — sıfırdan küçük,
   gerçek bir program oluşturun (30 dk).
-- **[Felsefe](/tr/docs/foundations/principles)** — her Verum kararını
-  şekillendiren altı tasarım ilkesi.
+- **[Mühendislik İlkeleri](/tr/docs/foundations/principles)** — her Verum
+  kararını şekillendiren on mühendislik ilkesi.

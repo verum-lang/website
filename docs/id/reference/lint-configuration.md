@@ -4,7 +4,7 @@ title: Konfigurasi Lint
 description: "Dokumentasi Verum: Konfigurasi Lint."
 locale: "id"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "6dc0d45c19e06867"
+canonicalSha256: "49127def75c18460"
 slug: "/id/docs/reference/lint-configuration"
 ---
 
@@ -142,7 +142,7 @@ report-glob-imports      = true         # `mount foo.*` yang tidak cocok apa pun
 [lint.rules.missing-error-context]
 required-fns        = ["?", "Result.context"]
 
-[lint.rules.public-api-must-have-doc]
+[lint.rules.public-must-have-doc]
 require-since-tag    = false
 require-example-block = false
 ```
@@ -201,10 +201,10 @@ strict_layering = true                 # galat pada setiap impor yang dilarang
 report_metrics  = true                 # tampilkan petunjuk fan-in / fan-out
 
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
-ui      = { allow_imports = ["core", "std", "domain", "adapter", "ui"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
+ui      = { allow_imports = ["core", "domain", "adapter", "ui"] }
 
 [lint.architecture.bans]
 # sadar arah: "X tidak dapat mengimpor dari Y"
@@ -287,15 +287,16 @@ yang lebih spesifik menang).
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
+measurements     = "target/cbgr-profile.json"
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
 "core.runtime.*" = { max_check_ns = 0 }    # 0 ⇒ &checked / &unsafe wajib
 ```
 
-Dibaca oleh `cbgr-hotspot`. Ketika data profiler tersedia
-(`target/profile/last.json`), lint membandingkan biaya terukur dengan
-anggaran; jika tidak tersedia, lint kembali ke estimasi statis.
+Dibaca oleh `cbgr-budget-exceeded`. Ketika berkas profil yang valid dikonfigurasi
+melalui `measurements`, lint membandingkan nilai `deref_ns_p99` yang tercatat
+dengan anggaran; jika tidak, lint kembali ke estimasi statis 15 ns per dereferensi.
 
 ### `[lint.verification_policy]` {#lint-verificationpolicy}
 
@@ -339,7 +340,7 @@ emit_disabled_summary     = true
 error_on_unknown_rule     = true           # penjaga salah ketik
 
 [lint.output]
-format     = "pretty"        # pretty | json | sarif | github-actions | tap
+format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
 colour     = "auto"
 file       = ""              # "" = stdout
 ```
@@ -479,17 +480,19 @@ parser anotasi berbasis baris milik GitHub.
 
 ## Atribut dalam kode sumber {#in-source-attributes}
 
-Timpa untuk satu item tanpa menyentuh `verum.toml`:
+Timpa untuk satu item tanpa menyentuh `verum.toml`. Nama aturan dalam format
+kebab-case harus diapit sebagai literal string (tanpa tanda kutip, `unused-import`
+diurai sebagai pengurangan `unused - import`):
 
 ```verum
-@allow(unused-import, reason = "needed by derive macro")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "needed by derive macro")
+mount core.base.protocols.*;
 
-@deny(todo-in-code)
-public fn ship_critical() { … }
+@deny("todo-in-code")
+public fn ship_critical() { /* ... */ }
 
-@warn(deprecated-syntax)
-fn experiment() { … }
+@warn("deprecated-syntax")
+fn experiment() { /* ... */ }
 ```
 
 `reason = "..."` diwajibkan ketika `require_allow_reason = true`
@@ -498,10 +501,10 @@ fn experiment() { … }
 
 Cakupan atribut:
 
-- pada sebuah fn → mencakup tubuh fungsi
-- pada sebuah `type` → mencakup tipe tersebut dan setiap blok `implement`
-  yang melekat padanya
-- pada deklarasi `module` → mencakup setiap item dalam berkas
+- pada sebuah `fn` → mencakup rentang sumber fungsi tersebut
+- pada sebuah `type` → mencakup rentang sumber deklarasi tipe tersebut
+- pada sebuah `theorem`, `lemma`, `corollary`, atau `axiom` → mencakup rentang sumber deklarasi tersebut
+- pada tingkat modul (berkas) → mencakup setiap baris dalam berkas
 ## Penghentian bertahap & migrasi aturan {#rule-deprecations-migration}
 
 Ketika sebuah aturan diganti namanya (atau dijadwalkan untuk dihapus),
@@ -686,33 +689,46 @@ Implementasi: lihat `LintPreset.level_for` di modul `lint`.
 
 ## Tumpukan presedensi {#precedence-stack}
 
-Ketika linter menyelesaikan keparahan efektif untuk `(rule, file, item)`,
-ia menelusuri daftar ini dari atas ke bawah — aturan yang cocok paling
-atas yang menang:
+Ketika `verum lint` menyelesaikan keparahan efektif untuk `(rule, file, item)`,
+ia menerapkan aturan dalam urutan berikut — prioritas tertinggi lebih dulu:
 
-1. **Flag CLI** — `-D rule`, `-W rule`, `-A rule`, `-F rule`.
-2. **Atribut dalam kode sumber** — `@allow`, `@deny`, `@warn` pada item
-   atau cakupan melingkup mana pun.
-3. **Profil aktif** — dipilih melalui `--profile <name>`.
-4. **Penimpaan per berkas** — `[lint.per_file_overrides]`.
-5. **Keparahan per aturan** — `[lint.severity]`.
-6. **Daftar allow / deny / warn / disable** — `[lint]` tingkat atas.
-7. **Preset extends** — `recommended` / `strict` / dll.
-8. **Bawaan sistem** — tingkat intrinsik aturan tersebut.
+1. **Atribut dalam kode sumber** — `@allow("rule")`, `@deny("rule")`,
+   `@warn("rule")` pada item atau berkas melingkup (rentang baris terkecil
+   yang cocok menang). `@allow` membuang diagnostik yang cocok sebelum
+   pencarian keparahan konfigurasi berjalan; `@deny` dan `@warn` menyetel
+   tingkat diagnostik item kecuali ditimpa oleh entri konfigurasi berkas atau
+   aturan.
+2. **Profil aktif** — dipilih melalui `--profile <name>` atau
+   `$VERUM_LINT_PROFILE` (`[lint.profiles.<name>]`), digabungkan di atas
+   konfigurasi dasar.
+3. **Penimpaan per berkas** — `[lint.per_file_overrides]` (pola glob terpanjang
+   yang cocok menang).
+4. **Keparahan per aturan** — `[lint.severity]`.
+5. **Daftar allow / deny / warn / disable** — `[lint]` tingkat atas
+   (`disabled`, `allowed`, `denied`, `warned`).
+6. **Preset atau kelompok extends** — `recommended` / `strict` / `minimal` /
+   `relaxed` atau `verum::<group>`.
+7. **Bawaan sistem** — tingkat intrinsik aturan tersebut.
 
-Entri yang kosong / tidak disetel diteruskan ke lapisan berikutnya.
-`off` eksplisit menghentikan kaskade pada lapisan tersebut.
+Entri yang kosong atau tidak disetel diteruskan ke lapisan berikutnya.
+`off` eksplisit (atau `allow` / `disable`) membungkam aturan pada lapisan
+tersebut. Setelah keparahan per aturan diselesaikan, opsi runtime CLI
+berlaku: `--severity <level>` menyaring keluaran ke diagnostik pada atau di
+atas ambang tersebut, `--baseline` membungkam isu yang ada di baseline, serta
+`--deny-warnings` / `--max-warnings <N>` mengendalikan status keluar.
 
 ## Antarmuka CLI {#cli-surface}
 
-Selain `--fix` dan `--deny-warnings` yang sudah ada:
+Selain `--fix` dan `--deny-warnings`:
 
 ```bash
 verum lint --profile ci                  # profil aktif
 verum lint --explain unused-import       # dokumentasi + contoh untuk suatu aturan
 verum lint --list-rules                  # setiap aturan yang dikenal + kategori
+verum lint --list-groups                 # setiap kelompok lint + aturan anggotanya
 verum lint --validate-config             # validasi konfigurasi saja, keluar 0/non-0
 verum lint --since origin/main           # hanya berkas yang berubah dibanding ref
+verum lint --new-only-since origin/main  # hanya isu baru yang masuk dibanding ref
 verum lint --severity error              # laporkan pada tingkat ini atau lebih tinggi
 verum lint --format human                # keluaran manusia bergaris bawah rentang
 verum lint --format sarif > x.sarif      # terbaca mesin
@@ -724,8 +740,12 @@ verum lint --watch                       # pantau perubahan, lint ulang saat dis
 verum lint --threads 4                   # jumlah pekerja (0 = sekuensial)
 ```
 
-`-D`, `-W`, `-A`, `-F` dari `verum build` terus bekerja sebagai
-penimpaan aturan tunggal.
+`verum lint` **tidak** menerima flag `-D`, `-W`, `-A`, atau `-F` — flag
+tersebut milik `verum build` untuk lint build kompilator (seperti
+`missing_intrinsic`, `missing_docs`, `missing_param_docs`, dan
+`doc_integrity`). Untuk menyesuaikan aturan `verum lint` satu per satu,
+gunakan `[lint.severity]`, `[lint.per_file_overrides]`, `[lint.profiles.*]`,
+atau atribut `@allow` / `@deny` / `@warn` dalam kode sumber.
 
 ### Anggaran `--max-warnings N` — `verum lint` {#--max-warnings-n-budget}
 
@@ -803,9 +823,9 @@ require_cap_for_ffi    = true
 [lint.architecture]
 strict_layering = true
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
 public_must_have_doc     = true

@@ -4,13 +4,13 @@ title: "Diagnósticos de meta"
 description: "Referência completa dos códigos de erro do subsistema meta (`M0xx`–`M6xx`), erros de meta-função em posição de expressão (`E0410`, `E0441`–`E0446`), avisos de atributos (`W0400`–`W0403`), avisos de estágio (`W1000`–`W1002`) e recomendações do linter meta."
 locale: "pt-br"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "534e82bf1741bd90"
+canonicalSha256: "a43a6c0e2b1c6031"
 slug: "/pt-br/docs/language/meta/error-codes"
 ---
 
 # Diagnósticos do subsistema meta {#meta-subsystem-diagnostics}
 
-O subsistema de metaprogramação emite diagnósticos estruturados por meio do pipeline padrão de diagnósticos do compilador (`verum build`, `verum check`, LSP e `--format json`).
+O subsistema de metaprogramação emite diagnósticos estruturados por meio do pipeline padrão de diagnósticos do compilador (`verum build`, `verum check` e o LSP).
 
 Esta página documenta cada código emitido por:
 
@@ -31,7 +31,7 @@ Validados contra a autoridade única `verum_ast::meta_fn::REGISTRY` antes da inf
 | `E0444` | Argumento de meta-função viola seu `ArgKind` (`TextLiteral`, `Ident`, `Numeric`, `Float`, `Interval`), ou um marcador de tipo cúbico é usado em posição de valor. |
 | `E0445` | Erro em tempo de compilação gerado pela própria chamada `@error("...")` do programa. |
 | `E0446` | Meta-função de aridade diferente de zero nomeada isoladamente sem parênteses (não pode ser passada como valor; envolva em uma lambda). |
-| `E0000` / `W0000` | Diagnóstico gerado diretamente por código em tempo de compilação (`@compile_error` / `@compile_warning`). |
+| `E0000` / `W0000` | Diagnóstico gerado dentro de uma `meta fn` por meio dos builtins `compile_error` / `compile_warning` (`using [CompileDiag]`); em posição de expressão, use `@error("...")` (`E0445`) ou `@warning("...")`. |
 
 ## Avisos de atributo de declaração, derivação e estágio {#declaration-attribute-derive-and-stage-warnings}
 
@@ -185,7 +185,7 @@ error[M402]: Hygiene violation for 'x': accidental capture of caller binding
    = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-Passar `--format json` para `verum build` ou `verum check` emite objetos JSON de diagnóstico legíveis por máquina, adequados para ferramentas de editor e pipelines de CI.
+`verum build` e `verum check` renderizam diagnósticos em formato legível por humanos na saída de erro padrão (nenhum dos dois comandos aceita atualmente a flag `--format json`). Diagnósticos JSON legíveis por máquina estão disponíveis por meio do LSP e nos comandos que oferecem suporte à saída JSON, como `verum lint --format json`, `verum test --format json`, `verum bench --format json`, `verum audit --format json` e `verum verify --lsp-mode`.
 
 ## Veja também {#see-also}
 

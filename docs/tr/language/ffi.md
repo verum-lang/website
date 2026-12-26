@@ -4,7 +4,7 @@ title: FFI
 description: "Verum dokümantasyonu: FFI."
 locale: "tr"
 canonicalId: "language/ffi"
-canonicalSha256: "b1fe1ed7bf1c3859"
+canonicalSha256: "63a4b4137cae349a"
 slug: "/tr/docs/language/ffi"
 ---
 
@@ -76,8 +76,8 @@ genişlikleriyle taşınırlar: `Int` 64 bit, `Float` 64 bit. Bu, `%ld`, `%lld`,
 fn win_api_call(x: Int) -> Int;
 ```
 
-Çağrı kuralları: `C`, `stdcall`, `fastcall`, `aapcs`, `swiftcall` ve `naked`
-(assembly birlikte çalışabilirliği için).
+Çağrı kuralları: `C`, `stdcall`, `fastcall`, `sysv64`, `system`, `interrupt`
+ve `naked` (assembly birlikte çalışabilirliği için).
 
 ## Verum’u C’ye Açma {#exposing-verum-to-c}
 
@@ -112,7 +112,7 @@ ffi MyLib {
     memory_effects = Writes(out);
     thread_safe   = true;
     errors_via    = ReturnCode(result < 0);
-    @ownership(transfer_to = "caller", borrow = [input])
+    @ownership(transfer_to = "caller")
 }
 ```
 
@@ -139,9 +139,10 @@ Sözleşme bileşenleri:
   - `ReturnValue(expr)` — çağrı ayırt edici bir değer döndürür; `expr` ile
     eşitse hata işaret edilmiştir. İsteğe bağlı `with Errno` son eki hata
     kodunu errno’nun taşıdığını belirtir: `ReturnValue(null) with Errno`.
-  - `Exception` — C++ istisnası (`extern "C++"` için).
-- **`@ownership(...)`** — ayırmaların sahibinin kim olduğu, neyin ödünç
-  alındığı, neyin aktarıldığı. Kipler:
+  - `Exception` — FFI hata protokolü dilbilgisindeki yabancı geri sarma/istisna
+    sınırı (`extern "C++"` desteklenmez; C++ kütüphanelerini bir `extern "C"`
+    ara katmanı içinde sarmalayın).
+- **`@ownership(...)`** — sınır için tek bir sahiplik kipi bildirir:
   - `transfer_to = "caller"` — çağrı sahipli bir kaynak döndürür; çağıran
     onu serbest bırakmalıdır.
   - `transfer_from = "caller"` — çağrı bir argümanın sahipliğini alır; çağıran
@@ -216,7 +217,7 @@ derleme zamanında kapalı biçimde hata verir (fails closed):
   fonksiyon imzalarında değer olarak geçirilemez veya döndürülemez. Bunun
   yerine bir işaretçi veya referans geçirin: `&[T; N]`, `&mut [T; N]`,
   `&unsafe [T; N]`, `*const [T; N]` ve `*mut [T; N]` geçerli işaretçi
-  parametreleri (`CType::Ptr`) olarak kalır.
+  parametreleri olarak kalır.
 
 64 bit ARM ve x86 hedeflerinde bir AOT çağıranı, Mantıksal (Boolean) ve tamsayı
 alanlarından oluşan yerel olarak oluşturulmuş düz bir `@repr(C)` kaydını sabit
@@ -292,12 +293,19 @@ bileşikler (aggregates) farklı bir arayüz gerektirir.
 `verum.toml`:
 
 ```toml
-[dependencies]
-openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+[linker]
+library_paths = ["/usr/local/lib"]
+libraries = ["ssl", "crypto"]
+extra_flags = ["-Wl,--as-needed"]
 
-[build]
-link-search = ["/usr/local/lib"]
-c-flags = ["-DOPENSSL_VERSION=3"]
+[linker.linux]
+libraries = ["ssl", "crypto"]
+
+[linker.macos]
+extra_flags = ["-framework", "Security"]
+
+[linker.windows]
+libraries = ["kernel32", "user32"]
 ```
 
 Veya karmaşık kurulumlar için bir derleme betiği kullanın. Bkz.
@@ -337,7 +345,7 @@ ffi Sodium {
     memory_effects = Writes(ciphertext);
     thread_safe   = true;
     errors_via    = ReturnCode(result != 0);
-    @ownership(borrow = [message, nonce, key, ciphertext])
+    @ownership(borrow)
 }
 
 const KEY_BYTES:    Int = 32;
@@ -347,23 +355,23 @@ const MAC_BYTES:    Int = 16;
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce = [0u8; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
     unsafe {
-        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+        Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
     out.resize(message.len() + MAC_BYTES, 0);
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
             out.as_mut_ptr(), message.as_ptr(), message.len(),
-            nonce.as_ptr(), key.as_ptr(),
+            (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
     let mut framed = List.from(nonce);
-    framed.extend(out);
+    framed.extend(out.into_iter());
     framed
 }
 ```

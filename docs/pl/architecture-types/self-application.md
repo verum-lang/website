@@ -5,7 +5,7 @@ description: "ATS-V typuje sam siebie. Każdy prymityw architektonicznego system
 slug: "/pl/docs/architecture-types/self-application"
 locale: "pl"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "7d20239788255388"
+canonicalSha256: "5a5f1591e3582329"
 ---
 
 # Autoaplikacja — ATS-V opatrzony adnotacjami ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -42,7 +42,7 @@ faktyczna deklaracja `@arch_module(...)` oraz instrukcje `mount` w
 )
 module core.architecture.types;
 
-// `Bool`, `Int`, `Maybe`, `List`, and `Text` are built-in prelude types.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -82,8 +82,13 @@ public type Lifecycle is
 `anti_patterns`, `mtac`, `counterfactual`, `adjunction`, `yoneda`,
 `composition`, `corpus`, `phase`, `parse`) — deklaruje się jako
 `Lifecycle.Definition`, `Foundation.ZfcTwoInacc` oraz
-`MsfsStratum.LFnd`. Kompilator weryfikuje te deklaracje względem modułu
-dokładnie tak samo, jak sprawdza każdy inny cog opatrzony adnotacjami.
+`MsfsStratum.LFnd`. Ta dyscyplina samoatestacji obejmuje całą bibliotekę
+standardową: **100%** plików `.vr` zawierających moduły w katalogu `core/`
+posiada deklaracje `@arch_module(...)`, co jest egzekwowane strukturalnie
+przez `pin_universal_arch_module_coverage_in_core` w
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`. Kompilator weryfikuje
+te deklaracje względem każdego modułu dokładnie tak samo, jak sprawdza
+każdy inny cog opatrzony adnotacjami.
 
 ## 2. Dyscyplina — brak uprzywilejowanego obejścia {#2-the-discipline-no-privileged-escape}
 

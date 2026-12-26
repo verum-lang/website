@@ -5,7 +5,7 @@ description: "Setiap artefak ATS-V dirender untuk dua audiens secara bersamaan: 
 slug: "/id/docs/architecture-types/dual-audience"
 locale: "id"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "17df7e775cb20c7b"
+canonicalSha256: "f2b518fb5d07fb75"
 ---
 
 # Permukaan audiens ganda {#dual-audience-surface}
@@ -132,7 +132,7 @@ error: [ATS-V ATS-V-AP-001] CapabilityEscalation (in `payment.settlement`): Capa
 note: cog declares
         @arch_module(requires: [Capability.Read(ResourceTag.Database("ledger"))])
 note: Suggested fix: Add to @arch_module(requires: [..., Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)])
-note: docs: https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001
+note: docs: https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001
 ```
 
 Ringkas, menunjuk rentang (*span*) secara tepat, dilengkapi panduan

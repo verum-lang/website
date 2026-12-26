@@ -5,7 +5,7 @@ description: "§20.4 öz-uygulama güncesi — CVE mimari belirtiminin eleştiri
 slug: "/tr/docs/architecture-types/cve/architectural-revisions"
 locale: "tr"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "96510ae4459d20de"
+canonicalSha256: "9c4751ecd15d0b2c"
 ---
 
 # CVE — mimari revizyon güncesi {#cve-architectural-revisions-chronicle}
@@ -38,9 +38,8 @@ ShapeDeclarations {
 ```
 
 `Lifecycle`: `[T]` Teorem (güncenin kendi §1 bölümü bu günce yapıtının
-CVE kapanışını kanıtlar — aşağıda §1’e bakınız). `self_reference`
-bildirimi `None` değildir çünkü bu belge kendi altındaki operatörün
-sabit noktasıdır (**fixed point**).
+CVE kapanışını kanıtlar — aşağıda §1’e bakınız). `self_reference` bildirimi `Maybe.None` değildir çünkü bu belge kendi
+altındaki operatörün sabit noktasıdır (**fixed point**).
 
 Açık bir revizyon mekanizmasından yoksun bir CVE-L4 mimari yasası,
 barındırdığı bilgi sisteminin evrilme hızıyla doğru orantılı olarak
@@ -96,9 +95,9 @@ Mimari revizyon güncesi de bizzat CVE kapanışına tabidir:
   L2-iyileştirmesi olarak sınıflandırılan kusurlar L4’e dokunmadan
   metodoloji katmanını değiştirir. Verum tarafındaki
   [`AntiPatternCode` listesi](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)
-  (`core/architecture/anti_patterns.vr::AntiPatternCode`)
+  (`core.architecture.anti_patterns.AntiPatternCode`)
   ve [`ArchitecturalDefect` kaydı](#defect-record)
-  (`core/architecture/types.vr::ArchitecturalDefect`) prosedürü
+  (`core.architecture.types.ArchitecturalDefect`) prosedürü
   makine tarafından işlenebilir kılar.
 
 Bu durum mimari yasanın özyinelemesini kapatır: yasanın evrimi,
@@ -545,7 +544,7 @@ denetim yoktu.
    — tanığı `purpose`, `substrate`, `anchoring` ve `e_sense` ile
    birlikte paketler.
 4. **`AP-040 SelfReferenceWithoutOperator`** — `declarations.self_reference`
-   `None` iken cog’un `Shape`’i bir öz-X örüntüsü (`composes_with`
+   `Maybe.None` iken cog’un `Shape`’i bir öz-X örüntüsü (`composes_with`
    içinde `self_path`, `exposes`/`requires` içinde `Read`/`Write`
    kaynak etiketleri veya `CustomCapability` etiketleri) sergilediğinde
    tetiklenir (katı kipte `Error`, aksi durumda `Warning`).

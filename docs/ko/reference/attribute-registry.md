@@ -4,7 +4,7 @@ title: "어트리뷰트 레지스트리"
 description: "Verum 선언 어트리뷰트, 유효한 적용 대상, 인자 및 검증 규칙에 대한 전체 레퍼런스입니다."
 locale: "ko"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "efe69f5688c50c6b"
+canonicalSha256: "e58a84b043a12e3a"
 slug: "/ko/docs/reference/attribute-registry"
 ---
 
@@ -73,7 +73,7 @@ slug: "/ko/docs/reference/attribute-registry"
 | `@repr(transparent)` | type (단일 필드) | 내부 필드와 동일한 레이아웃 |
 | `@repr(align(N))` | type | 정렬(alignment)을 `N`바이트로 강제 |
 | `@repr(packed)` | type | 필드 간 패딩 없음 |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | 합 타입 | 판별자(discriminant) 너비 선택 |
+| `@repr(UInt8)`, `@repr(UInt16)`, `@repr(UInt32)`, `@repr(UInt64)` | 합 타입 | 판별자(discriminant) 너비 선택(부호 있는 `Int8`..`Int64`, `Byte`, `USize`/`ISize`, 및 `u8`..`u64` 같은 소문자 별칭도 허용됨) |
 | `@align(N)` | type, field | 정렬을 `N`바이트로 강제 |
 | `@packed` | type | 필드 간 패딩 제거(`@bitfield`와 충돌) |
 | `@bitfield` | type | 패킹된 비트필드 컨테이너 선언(`@repr` 및 `@packed`와 충돌) |
@@ -113,7 +113,6 @@ slug: "/ko/docs/reference/attribute-registry"
 | `@verify(coherent_runtime)` | fn, type | ω · 2 + 4 | 하이브리드 연산 일관성 — α-cert + 런타임 ε-모니터; 트레이스 유계; CI ≤ 5분 |
 | `@verify(coherent)` | fn, type | ω · 2 + 5 | 엄격한 연산 일관성 — α/ε 양방향 검사; 단일 지수 시간; CI ≤ 30분. 완전한 연산 일관성이 요구되는 안전 필수 코드에 사용 |
 | `@verify(synthesize)` | fn, type | ≤ ω · 3 + 1 | 합성(synthesis) 모드 — 명세를 검사하는 대신 이를 만족하는 항(term)을 생성; 기능 라우터가 합성 가능 어댑터(SyGuS 기반)로 디스패치 |
-| `@verify(assume)` | fn, type | — | 탈출구(escape hatch) — 프로그래머를 신뢰하며 **검증을 수행하지 않음**. 사다리 외(off-ladder); `verum audit --assumptions`로 감사 추적 |
 | `@framework(name, "citation")` | axiom, theorem, lemma | — | 외부 프레임워크에서 차용한 신뢰할 수 있는 공리로 문장을 표시함. `verum audit --framework-axioms`로 노출됨. |
 | `@framework_translate(src, dst, "citation")` | axiom, theorem, lemma | — | 프레임워크 간 번역 브리지 인용. |
 
@@ -129,7 +128,7 @@ slug: "/ko/docs/reference/attribute-registry"
 |-----------|---------|-----------|
 | `@trusted` | fn | unsafe 연산이 포함되더라도 검증된 안전 함수로 표시(감사 추적) |
 | `@unsafe_fn` | fn | unsafe 컨텍스트가 필요한 함수로 표시 |
-| `@must_use` / `@must_use("msg")` | fn, type, param | 반환값이 사용되지 않으면 경고 |
+| `@must_use` / `@must_use("msg")` | fn, type | 반환값이 사용되지 않으면 경고 |
 | `@must_consume` | type | `type linear`의 별칭 — 값을 정확히 한 번 소비해야 함 |
 | `@must_handle` | type | 호출자가 반드시 처리해야 하는 오류/결과 타입 |
 | `@noescape` | param | 관리되는 매개변수 대여(borrow)를 동기 호출 범위로 제한 |
@@ -213,7 +212,7 @@ public fn double(n: Int) -> Int { n + n }
 // 증인 전용 추출 (Coq).
 @extract_witness(coq)
 public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n })
+    ensures result * result <= n
 { ... }
 
 // FFI 경계에서 계약을 보존하는 추출.
@@ -259,8 +258,8 @@ public theorem div_uniqueness(
 | `@no_mangle` | fn, static | 링킹을 위해 심볼 이름 보존 |
 | `@link_name("name")` | fn | 링커 심볼 이름 재정의 |
 | `@link_section("name")` | fn | 지정된 ELF / Mach-O / PE 섹션에 심볼 배치 |
-| `@ownership(transfer_to = "caller" \| "callee")` | ffi item | 경계에서의 소유권 이전 |
-| `@ownership(borrow = [...])` | ffi item | 매개변수를 이전하지 않고 대여함 |
+| `@ownership(transfer_to = "ptr")` / `@ownership(transfer_from = "ptr")` | ffi item | 경계에서의 소유권 이전 |
+| `@ownership(borrow)` / `@ownership(shared)` | ffi item | 경계 전반에 걸친 대여(borrowed) 또는 공유(shared) 소유권 |
 | `@console` | `fn main` | Windows PE `/SUBSYSTEM:CONSOLE` (기본값; 비-Windows에서는 무시됨) |
 | `@gui` | `fn main` | Windows PE `/SUBSYSTEM:WINDOWS` (콘솔 창 없음; 비-Windows에서는 무시됨) |
 
@@ -290,8 +289,8 @@ public theorem div_uniqueness(
 | `@inline(always)` | fn | 모든 호출 지점에서 인라이닝 강제 |
 | `@inline(never)` | fn | 인라이닝 금지(콜드 오류 경로용) |
 | `@inline(release)` | fn | 릴리스 빌드에서만 인라이닝; 디버그 빌드에서는 `suggest`로 처리 |
-| `@hot` | fn, match arm | 핫 패스로 표시; 최적화 / 레이아웃에 우선 반영(`@cold`와 충돌) |
-| `@cold` | fn, match arm | 콜드 패스로 표시; 최적화 / 레이아웃에서 후순위로 배치(`@hot` 및 `@inline`과 충돌) |
+| `@hot` | fn | 핫 패스로 표시; 최적화 / 레이아웃에 우선 반영(`@cold`와 충돌) |
+| `@cold` | fn | 콜드 패스로 표시; 최적화 / 레이아웃에서 후순위로 배치(`@hot` 및 `@inline`과 충돌) |
 | `@likely` | expr, match arm | 분기 예측 힌트 — 분기 선택 가능성 높음(`@unlikely`와 충돌) |
 | `@unlikely` | expr, match arm | 분기 예측 힌트 — 분기 선택 가능성 낮음(`@likely`와 충돌) |
 
@@ -312,7 +311,7 @@ public theorem div_uniqueness(
 | `@parallel` | loop | 병렬 루프 실행 대상으로 표시 |
 | `@reduce(op)` | loop | 축약(reduction) 연산자 선언(`add`, `multiply`, `min`, `max`, `bitand`, `bitor`, `bitxor`, `and`, `or` 또는 해당하는 연산자 토큰) |
 | `@prefetch(access = read \| write, locality = N)` | stmt, expr | 캐시 프리페치(prefetch) 힌트; `locality`는 0–3 (0 = 스트리밍; 3 = 높은 시간적 지역성) |
-| `@assume(expr)` | stmt, expr, fn | 최적화 가정 술어(predicate) 제공 |
+| `@assume(expr)` | stmt, expr | 최적화 가정 술어(predicate) 제공 |
 | `@access_pattern(sequential \| random \| streaming)` | field, expr | 레이아웃 / 프리페치 최적화를 위한 접근 패턴 선언 |
 
 ### 코드 생성 {#code-generation}
@@ -365,7 +364,7 @@ public theorem div_uniqueness(
 | 어트리뷰트 | 적용 대상 | 의미론 |
 |-----------|---------|-----------|
 | `@test` | fn (인자 없음) | 단위 테스트로 등록; 패닉 없이 반환하면 통과 |
-| `@property` | fn (타입 지정 매개변수) | 속성 기반 테스트 — 하네스가 무작위 입력(기본 100회)을 주입하고 실패 시 축소(shrink)합니다. **[도구 → 속성 기반 테스팅](/ko/docs/tooling/property-testing)**을 참조하십시오. |
+| `@property` | fn (타입 지정 매개변수) | 속성 기반 테스트 — 하네스가 무작위 입력(기본 256회)을 주입하고 실패 시 축소(shrink)합니다. **[도구 → 속성 기반 테스팅](/ko/docs/tooling/property-testing)**을 참조하십시오. |
 | `@property(runs = N)` | fn | 속성별 반복 횟수 재정의(양의 정수) |
 | `@property(seed = 0x…)` | fn | CI 또는 재현을 위해 단일 결정적 시드 고정 |
 | `@test_case(args…)` | fn (위치 매개변수) | 테스트 매개변수화. 어트리뷰트를 반복하면 `Int`, `Bool`, `Text`, `Float` 리터럴을 받는 별도의 테스트 케이스로 확장됩니다. |
@@ -389,7 +388,7 @@ public theorem div_uniqueness(
 | 어트리뷰트 | 적용 대상 | 의미론 |
 |-----------|---------|-----------|
 | `@unused` | param, field, item | 미사용 경고 억제 |
-| `@must_use` | fn, type, param | 결과를 버리면 경고 |
+| `@must_use` | fn, type | 결과를 버리면 경고 |
 | `@validate(min_length = N, max_length = N, min = X, max = Y)` | type, field | 유효성 검증 제약 조건 |
 | `@range(min = X, max = Y)` | field | 수치 범위 제약 조건 |
 | `@length(min = N, max = N, exact = N)` | field | 텍스트 또는 컬렉션 길이 제약 조건 |
@@ -427,7 +426,7 @@ public theorem div_uniqueness(
 
 | 어트리뷰트 | 적용 대상 | 의미론 |
 |-----------|---------|-----------|
-| `@std` / `@std(Group)` | fn, type | 자동 표준 컨텍스트 프로비저닝 |
+| `@std` / `@std(Group)` | fn | 자동 표준 컨텍스트 프로비저닝 |
 | `@specialize` / `@specialize(negative = ..., rank = N)` | impl | 프로토콜 구현 특수화 |
 | `@marker` | protocol | 프로토콜을 마커 프로토콜(메서드 없음)로 표시 |
 | `@auto` | protocol | 조건을 충족하는 타입에 프로토콜 자동 구현 |

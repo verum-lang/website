@@ -4,7 +4,7 @@ title: Polecenia CLI
 description: "Dokumentacja Verum: Polecenia CLI."
 locale: "pl"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "bc888653b0e625ab"
+canonicalSha256: "220aa63b27801ba4"
 slug: "/pl/docs/reference/cli-commands"
 ---
 
@@ -17,11 +17,25 @@ znajduje się w rozdziale **[Narzędzia → CLI](/pl/docs/tooling/cli)**.
 
 ### `verum new <name>` {#verum-new}
 
-Tworzy nowy projekt.
+Tworzy nowy projekt Verum.
 
-### `verum init [path]` {#verum-init-path}
+Flagi:
+- `-p, --profile <application|systems|research>` — profil języka sterujący dostępnymi cechami.
+- `-t, --template <binary|library|web-api|cli-app>` — szablon projektu do wygenerowania (domyślnie `binary`).
+- `--lib` — tworzy projekt biblioteki (skrót dla `--template library`).
+- `--vcs <git|none>` — system kontroli wersji do zainicjalizowania (domyślnie `git`).
+- `--path <DIR>` — tworzy projekt we własnym katalogu zamiast `./<name>`.
 
-Inicjalizuje istniejący katalog.
+### `verum init --profile <PROFILE>` {#verum-init-profile}
+
+Inicjalizuje projekt Verum w bieżącym katalogu.
+
+Flagi:
+- `-p, --profile <application|systems|research>` (wymagana) — profil języka sterujący dostępnymi cechami.
+- `-t, --template <binary|library|web-api|cli-app>` — szablon projektu do wygenerowania (domyślnie `binary`).
+- `--lib` — tworzy projekt biblioteki (skrót dla `--template library`).
+- `--force` — nadpisuje istniejący plik `verum.toml`.
+- `--name <NAME>` — nadpisuje nazwę projektu (domyślnie: nazwa bieżącego katalogu).
 
 ### `verum deps add <name>` {#verum-deps-add}
 
@@ -246,6 +260,11 @@ Flagi (rozszerzające istniejące `--fix` / `--deny-warnings`):
   także przez zmienną środowiskową `VERUM_LINT_PROFILE`.
 - `--explain <RULE>` — wypisuje dokumentację reguły, przykłady
   naruszeń oraz zalecaną poprawkę.
+- `--open` — otwiera stronę dokumentacji reguły w przeglądarce
+  systemowej (wymaga `--explain <RULE>`).
+- `--inspect` — bada zapisane źródła w przestrzeni roboczej i emituje
+  raport JSON powiązany z rewizją wraz z przejrzanymi poprawkami
+  (wyklucza się ze standardowymi flagami lintera).
 - `--list-rules` — wszystkie znane reguły wraz z kategorią i domyślnym
   poziomem ważności.
 - `--validate-config` — uruchamia wyłącznie walidator mechanizmu ładowania konfiguracji;
@@ -254,11 +273,8 @@ Flagi (rozszerzające istniejące `--fix` / `--deny-warnings`):
   (`HEAD~1`, `origin/main`, `abc123`, …).
 - `--severity <LEVEL>` — raportuje od tego poziomu wzwyż
   (`error | warn | info | hint`).
-- `--format <FMT>` — `pretty` (domyślnie) | `json` | `sarif` |
-  `github-actions` | `tap`.
-- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — nadpisanie pojedynczej reguły
-  (deny / warn / allow / forbid). Ta sama konwencja co przy flagach
-  czasu budowania.
+- `--format <FMT>` — `pretty` (domyślnie) | `human` | `json` | `sarif` |
+  `github-actions` (`gha`) | `tap`.
 - `--watch` — ponownie uruchamia linter po zmianach plików. Po początkowym skanowaniu
   obserwator eliminuje drgania zdarzeń systemu plików (300 ms) i ponownie uruchamia
   potok. Linie banerów (`Watching for changes`, `change detected`)
@@ -282,9 +298,16 @@ Flagi (rozszerzające istniejące `--fix` / `--deny-warnings`):
   równoważne `--deny-warnings`).
 - `--new-only-since <GIT_REF>` — jak `--since`, ale dodatkowo
   odfiltrowuje problemy, które występowały już w `<GIT_REF>` —
-  ujawnia wyłącznie problemy wprowadzone przez bieżącą gałąź.
-- `--list-groups` — wypisuje każdy zestaw predefiniowany / grupę (`verum.strict`,
-  `verum.pedantic` itd.) oraz reguły zawarte w każdym z nich.
+  ujawnia wyłącznie problemy wprowadzone przez bieżącą gałąź (wyklucza się
+  z `--since`).
+- `--list-groups` — wypisuje każdą grupę reguł lintera (`verum::correctness`,
+  `verum::strict`, `verum::pedantic`, `verum::nursery`,
+  `verum::deprecated`) oraz reguły zawarte w każdej z nich.
+
+Nadpisania poziomu ważności poszczególnych reguł dla `verum lint` konfiguruje się
+w `[lint.severity]` w pliku `verum.toml` albo za pomocą atrybutów `@allow` /
+`@warn` / `@deny` w źródle; flagi `-D` / `-W` / `-A` / `-F` dotyczą ostrzeżeń
+kompilatora w `verum build`, a nie polecenia `verum lint`.
 
 #### Kolejność wyjścia przy `--format json` {#output-ordering-with-format-json}
 

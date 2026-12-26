@@ -4,7 +4,7 @@ title: "Bất đồng bộ & Đồng thời"
 description: "Tài liệu Verum: Bất đồng bộ & Đồng thời."
 locale: "vi"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/vi/docs/language/async-concurrency"
 ---
 
@@ -69,7 +69,7 @@ Sự hoàn tất của handle và `Future.poll` tường minh là hai cơ chế 
 
 Thư viện `core.async.task.JoinHandle<T>` khai báo `Future.Output` là `Result<T, JoinError>`. Biểu diễn tác vụ của từ khóa và kiểu bản ghi thư viện này không dùng chung một đường dẫn hoàn tất được kiểm tra: một handle từ khóa được suy luận có thể trả về trực tiếp `T`. Một chú thích kiểu thư viện không thiết lập hỗ trợ hủy bỏ hay chèn thêm một lớp lỗi join. Xem [ranh giới kết quả tác vụ](/vi/docs/cookbook/async-basics#task-results-and-join-errors) để nắm rõ sự phân biệt, đặc biệt khi bản thân `T` là một `Result`.
 
-**Giới hạn đã biết:** việc await cùng một handle hai lần từng được chấp nhận. Đừng dựa vào bộ kiểm tra để cưỡng chế kỷ luật handle tiêu thụ một lần (single-consumer). Hãy tiêu thụ các handle theo giá trị khi thu thập kết quả tác vụ.
+**Giới hạn đã biết:** việc await cùng một handle hai lần hiện vẫn được chấp nhận. Đừng dựa vào bộ kiểm tra để cưỡng chế kỷ luật handle tiêu thụ một lần (single-consumer). Hãy tiêu thụ các handle theo giá trị khi thu thập kết quả tác vụ.
 
 ### Chuyển tiếp ngữ cảnh {#context-forwarding}
 
@@ -300,8 +300,11 @@ Chế độ thực thi được chọn riêng thông qua `[codegen].tier` hoặc
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

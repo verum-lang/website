@@ -1,10 +1,10 @@
 ---
-sidebar_position: 5
+sidebar_position: 7
 title: 指令碼模式
 description: 具備零樣板程式碼、行內求值、按需載入預載環境、結束代碼傳播、細粒度權限，以及直譯器或原生 AOT 執行的單檔案 Verum 指令碼。
 locale: "zh-tw"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "d6689888bea60206"
+canonicalSha256: "6018053a3d247233"
 slug: "/zh-tw/docs/getting-started/script-mode"
 ---
 
@@ -42,7 +42,7 @@ Verum 區分 `.vr` 原始碼可扮演的兩種**角色**：
 | **直譯器** | 指令碼 | `verum file.vr [args…]` *或* `./file.vr` | 第 0 位元組的 `#!` shebang |
 | **直譯器** | 指令碼 | `verum run [--interp] file.vr [-- args…]` | `#!` 或 `// /// script` |
 | **AOT** | 指令碼 | `verum run --aot file.vr [-- args…]` | `#!` 或 `// /// script` |
-| **獨立執行檔** | 指令碼 | `verum build file.vr [-o bin]` | `#!` 或 `// /// script` |
+| **獨立執行檔** | 指令碼 | `verum build file.vr` | `#!` 或 `// /// script` |
 | **行內 / 標準輸入** | 指令碼 | `verum -e '<code_or_expr>'` / `verum -` | 隱含指令碼模式 |
 | **監看** | 指令碼 | `verum watch file.vr [--aot] [--clear] [-- args…]` | 存檔時重新執行 |
 
@@ -76,8 +76,10 @@ chmod +x hello.vr
 ./hello.vr                  # 作業系統 shebang 執行
 verum hello.vr              # 裸露呼叫（Tier 0，快取的 VBC）
 verum run --aot hello.vr    # 原生執行檔（Tier 1，透過 execve 執行快取的 AOT）
-verum build hello.vr -o hi  # 獨立的原生可執行檔
+verum build hello.vr        # 獨立的原生可執行檔
 ```
+
+（`verum build` 上的 `-o <FILE>` 保留給搭配 `--emit-obj` 或 `--emit-asm` 的終端輸出使用；建置獨立的原生可執行檔時，會寫入至 `verum build` 所印出的預設輸出路徑。）
 
 編譯後的位元組碼會快取在 `~/.verum/script-cache/`（採用 LZ4 壓縮並具備
 自動 LRU 淘汰機制），而編譯後的原生執行檔則快取在

@@ -4,7 +4,7 @@ title: 元函式
 description: "`@` 前綴編譯期函式與運算式位置編譯器原語的完整登錄表。"
 locale: "zh-tw"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "56ea6db9093a4dc1"
+canonicalSha256: "6b0aa8b669945964"
 slug: "/zh-tw/docs/reference/meta-functions"
 ---
 
@@ -103,7 +103,7 @@ type Buffer is [Byte; @const(64 * 4)];
 
 ### 空面上的 `Glue` {#empty-face-glue}
 
-`@builtin_glue_empty(@builtin_i0, family, evidence, base)` 建構型別為 `Glue<A>(@builtin_i0, family, evidence)` 的值。請直接傳入原語端點。名為 `i0` 的變數無法確立該面為空。編譯器會檢查 `family: pure fn(I) -> Type`、`evidence: fn(i: I) -> Equiv<family(i), A>` 與 `base: A`。由於此面上沒有牆壁（walls），因此不會執行任何等價映射。
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` 建構型別為 `Glue<A>(@builtin_i0, family, evidence)` 的值。請直接傳入原語端點。名為 `i0` 的變數無法確立該面為空。編譯器會檢查 `family: pure fn(Interval) -> Type`、`evidence: fn(i: Interval) -> Equiv<family(i), A>`（其中 `core.math.hott.I` 為標準程式庫中 `Interval` 的別名），以及 `base: A`。由於此面上沒有牆壁（walls），因此不會執行任何等價映射。
 
 重複投影可回傳相同的基礎值（base）。為維持所有權語意，`@builtin_glue_empty` 會以 `E405` 拒絕仿射（affine）基礎值或獨佔借用。
 
@@ -382,7 +382,7 @@ let name = @type_name(Int);
 - **`@size_of(T)` / `@align_of(T)` / `@type_id(T)`** — 已由型別屬性 `T.size`、`T.alignment` 與 `T.id` 取代。
 
 ```verum
-// meta fn 內部預定的反射寫法（現今請改用 TypeInfo 方法）：
+// meta fn 內部預定的反射寫法（使用 TypeInfo 方法）：
 meta fn describe<T>() using [TypeInfo] {
     for field in TypeInfo.fields_of<T>() {
         print(f"  {field.name}: {field.type_name}");
@@ -421,7 +421,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ### 版本標記內建函式（`ProjectInfo`） {#version-stamping-builtins-projectinfo}
 
-管線會填入專案中繼資料（`Verum.toml` 版本、git 修訂版本與建置時間戳記），並為可重現建置提供決定性後備值（`--no-version-stamp` 會使 git 修訂版本產出 `""`，建置時間產出 `0`）：
+管線會將專案中繼資料（`Verum.toml` 版本、git 修訂版本與建置時間戳記）填入 meta 上下文。當無法擷取 git 修訂版本或系統時鐘（或未填入 meta 上下文中）時，`project_git_revision()` 會退回 `""`，而 `project_build_time_ms()` 會退回 `0`：
 
 | 內建函式 | 簽章 | 後備值 | `@` 運算式狀態 |
 |----------|------|--------|----------------|
@@ -431,7 +431,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## 完整登錄表摘要 {#complete-registry-summary-all-66-rows-builtin}
 
-以下每一個條目皆與 `crates/verum_ast/src/meta_fn.rs::REGISTRY` 逐字對應。標記為**未實作**的列在呼叫時會以 `E0442` 拒絕。
+以下全部 68 個已登錄條目皆與 `crates/verum_ast/src/meta_fn.rs::REGISTRY` 逐字對應（外加開放的 `@builtin_*` 命名空間）。標記為**未實作**的列在呼叫時會以 `E0442` 拒絕。
 
 | 元函式 | 參數數量 | 參數種類 | 文法清單 | 回傳 | 狀態 |
 |--------|----------|----------|----------|------|------|

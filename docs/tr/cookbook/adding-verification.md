@@ -1,9 +1,9 @@
 ---
-title: "Mevcut bir işleve `@verify(formal)` ekleme"
+title: "Mevcut bir işleve @verify(formal) ekleme"
 description: "Düz bir işlevi doğrulama basamaklarında yukarı taşıyın."
 locale: "tr"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "48523f2f151a94aa"
+canonicalSha256: "af1368222bbaf967"
 slug: "/tr/docs/cookbook/adding-verification"
 ---
 

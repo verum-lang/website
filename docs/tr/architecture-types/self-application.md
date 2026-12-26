@@ -5,7 +5,7 @@ description: "ATS-V kendi kendini türler. Mimari tür sisteminin her bir ilkeli
 slug: "/tr/docs/architecture-types/self-application"
 locale: "tr"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "7d20239788255388"
+canonicalSha256: "5a5f1591e3582329"
 ---
 
 # Öz-uygulama — ATS-V tarafından ek açıklanan ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -41,7 +41,7 @@ bildirimi ve `mount` ifadeleri şöyledir:
 )
 module core.architecture.types;
 
-// `Bool`, `Int`, `Maybe`, `List` ve `Text` yerleşik prelude türleridir.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -80,9 +80,14 @@ public type Lifecycle is
 gibi (`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`,
 `counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`,
 `phase`, `parse`) — kendini `Lifecycle.Definition`,
-`Foundation.ZfcTwoInacc` ve `MsfsStratum.LFnd` olarak bildirir. Derleyici
-bu iddiaları modüle karşı, ek açıklamalı herhangi bir başka cog'u
-denetlediği gibi denetler.
+`Foundation.ZfcTwoInacc` ve `MsfsStratum.LFnd` olarak bildirir. Bu
+öz-doğrulama disiplini tüm standart kütüphaneye yayılır: `core/` altındaki
+modül barındıran `.vr` dosyalarının **%100**'ü `@arch_module(...)`
+bildirimleri taşır ve bu durum
+`crates/verum_kernel/tests/k_arch_v_alignment.rs` içindeki
+`pin_universal_arch_module_coverage_in_core` tarafından yapısal olarak
+zorunlu kılınır. Derleyici bu iddiaları her modüle karşı, ek açıklamalı
+herhangi bir başka cog'u denetlediği gibi denetler.
 
 ## 2. Disiplin — ayrıcalıklı kaçış yok {#2-the-discipline-no-privileged-escape}
 

@@ -5,7 +5,7 @@ description: "Hệ phân loại bảy ký tự phân loại mọi tạo tác Ver
 slug: "/vi/docs/architecture-types/cve/seven-symbols"
 locale: "vi"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "c33a0aa24808efe7"
+canonicalSha256: "f41d7e15ddce4f2e"
 ---
 
 # CVE — Bảy ký hiệu chuẩn tắc {#cve-seven-canonical-symbols}
@@ -75,7 +75,7 @@ phân giải nghĩa chuẩn tắc:
 | **Biên niên sử hậu kiểm (Post-factum chronicle)** | Lịch sử tích lũy của các lần thực thi trong quá khứ | Tư liệu cho biên niên sử phản mong manh §15, KHÔNG phải trục E |
 
 Kiểu liệt kê `ExecutabilitySense` phía Verum
-(`core/architecture/types.vr::ExecutabilitySense`) phơi bày cả ba; chốt
+(`core.architecture.types.ExecutabilitySense`) phơi bày cả ba; chốt
 kiểm định tính đúng đắn `executability_sense_canonical_unique`
 (`core/architecture/types.vr`) cưỡng chế rằng chỉ có đúng một giá trị
 (`StructuralReadiness`) làm neo cho CVE-E. Đánh đồng các nghĩa với nhau
@@ -155,7 +155,7 @@ module my_app.crypto.aead;
 
 public fn encrypt(key: Key32, nonce: Nonce, plaintext: &Bytes)
     -> Bytes
-    where ensures (decrypt(key, nonce, result) == Some(plaintext))
+    where ensures (decrypt(key, nonce, result) == Maybe.Some(plaintext))
 { … }
 ```
 
@@ -218,7 +218,7 @@ tại điểm gọi.
 module my_app.fs.canonical;
 
 public fn canonicalise(path: &Text) -> Result<Text, Error>
-    where ensures (result is Ok(c) => is_absolute(c) && no_dotdot(c))
+    where ensures (result is Result.Ok(c) => is_absolute(c) && no_dotdot(c))
 { … }
 ```
 
@@ -354,11 +354,15 @@ tồn tại phục vụ việc chuyển đổi.
 |---|---|
 | Mã nguồn (Verum) | `Lifecycle.Theorem("v1.0")` |
 | Thông báo chẩn đoán | `[T]` |
-| `Lifecycle::meta()` của nhân | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
+| `verum_kernel::arch::Lifecycle::meta()` của nhân | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | JSON kho kiểm toán (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
 | Di chuột LSP | `[T] theorem · since v1.0` |
-| Xuất Coq | `Theorem … : … . Proof. … Qed.` |
-| Xuất Lean | `theorem …` |
+
+`verum export` chỉ hỗ trợ `typed-ir` và `owl2-fs` và từ chối việc xuất
+định lý sang các trình trợ giúp chứng minh bên ngoài (`coq`, `lean`, `agda`,
+`dedukti`, `metamath`) theo cơ chế thất bại đóng (fail-closed) với mã
+thoát `106` (chỉ danh mục lược đồ quy tắc nhân trừu tượng được phát ra
+riêng qua `verum audit --kernel-soundness`).
 
 Cách hiển thị ổn định qua các phiên bản. Các token ký hiệu chuẩn tắc là
 `"T"`, `"D"`, `"C"`, `"P"`, `"H"`, `"I"`, `"✗"` (dấu X đánh dấu Unicode,
@@ -370,7 +374,7 @@ kế thừa.
 Ở **phía nhân Rust**, `verum_kernel::arch::Lifecycle`
 cung cấp `.cve_glyph() -> &'static str`, `.tag() -> &'static str`,
 và `.rank() -> u8` (tất cả đều là các phép chiếu mỏng trên
-`Lifecycle::meta()`).
+`verum_kernel::arch::Lifecycle::meta()`).
 
 Ở **phía thư viện chuẩn Verum**, `core.architecture.types` cung cấp
 các hàm thuần dữ liệu tương ứng là `lifecycle_cve_glyph`,

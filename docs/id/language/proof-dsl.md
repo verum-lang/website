@@ -4,7 +4,7 @@ title: DSL Pembuktian
 description: "Teorema, lema, taktik, dan pembuktian kalkulatif dalam Verum."
 locale: "id"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9a6fe738ec2768d2"
+canonicalSha256: "9622a75fcf4a809a"
 slug: "/id/docs/language/proof-dsl"
 ---
 
@@ -223,19 +223,23 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` bukan meta-fungsi yang dikenali kompiler"}
+:::warning{title="`@llm_oracle` bukan meta-fungsi kompiler terdaftar"}
 
-Nama tersebut tidak dideklarasikan di mana pun dalam kompiler, sehingga
-pemanggilan di atas menghasilkan
+Setiap `@name(...)` pada posisi ekspresi diperiksa terhadap otoritas tunggal
+`verum_ast::meta_fn::REGISTRY` sebelum inferensi tipe. Karena
+`@llm_oracle` bukan meta-fungsi kompiler terdaftar maupun deklarasi `meta`
+dalam cakupan, memanggilnya dalam kode terperiksa langsung ditolak dengan
 
-    warning<E0410>: unknown meta-function `@llm_oracle`
+    error<E0410>: unknown meta-function `@llm_oracle`
 
-dan ekspresinya mengambil tipe `Unit` — yang tidak akan berunifikasi
-dengan `Giry<Prop>`, sehingga contoh tersebut berhenti pada pemeriksaan
-tipe. Pustaka standar juga memanggilnya di `core/math/tactics.vr`, di
-balik gerbang `@cfg(feature = "llm_oracle")` yang nonaktif secara bawaan.
-Bacalah blok tersebut sebagai bentuk yang dimaksudkan dari sebuah taktik
-oracle, bukan sebagai taktik yang dapat dijalankan.
+alih-alih diberi tipe `Unit` atau diturunkan menjadi `nil` (pemanggilan ke
+deklarasi `meta` lokal yang belum diekspansi juga ditolak dengan `error<E0441>`).
+Di dalam badan `tactic`, pemeriksaan tipe tidak memasuki badan (sebagaimana dicatat
+di atas), sehingga hanya peringatan `E0410` dari parser yang berlaku di sana.
+Pustaka standar mereferensikan `@llm_oracle` di `core/math/tactics.vr` di balik
+gerbang `@cfg(feature = "llm_oracle")` yang nonaktif secara bawaan. Bacalah
+blok di atas sebagai bentuk yang dimaksudkan dari sebuah taktik oracle, bukan
+kode yang dapat dijalankan.
 :::
 
 Lihat **[reference/tactics — Taktik yang didefinisikan pengguna](/id/docs/reference/tactics#user-defined-tactics)**
@@ -300,9 +304,11 @@ Sebuah term pembuktian — ekspresi eksplisit dari tipe proposisi tersebut.
 Digunakan ketika Anda sudah memiliki saksi konstruktif.
 
 ```verum
-theorem refl<T>(x: T) -> Path<T>(x, x)
+mount core.math.hott.{HottPath, refl};
+
+theorem eq_refl<T>(x: T) -> HottPath<T>(x, x)
 {
-    proof = path_refl(x)
+    proof = refl(x)
 }
 ```
 

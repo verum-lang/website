@@ -4,7 +4,7 @@ title: 타입
 description: "Verum의 통합 타입 시스템 — 원시 타입, 레코드, 합 타입, 튜플, 배열, 슬라이스, 함수, 제네릭, 정제 타입, 의존 타입 및 역량 타입."
 locale: "ko"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/ko/docs/language/types"
 ---
 
@@ -481,10 +481,15 @@ fn make_iter() -> some I: Iterator<Item = Int> { 0..100 }
 ## 동적(프로토콜) 객체 {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P`는 런타임 다형 프로토콜 객체입니다. `List<T>`는 배열 리터럴
+`dyn P`는 크기가 정해지지 않은(unsized) 런타임 다형 프로토콜 객체이므로,
+이질적인(heterogeneous) 컬렉션에는 언박싱된 값 대신 박싱된 소유 핸들
+(`Heap<dyn P>`)이나 대여 참조(`&dyn P`)를 저장합니다. `List<T>`는 배열 리터럴
 `[a, b, c]`에서 직접 생성되므로 컬렉션 매크로가 필요하지 않습니다. `dyn`보다
 정적 제네릭 바운드를 우선해야 하는 경우는
 **[프로토콜](/ko/docs/language/protocols)**을 참조하십시오.

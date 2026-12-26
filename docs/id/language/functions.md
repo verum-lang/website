@@ -4,7 +4,7 @@ title: Fungsi
 description: "Dokumentasi Verum: Fungsi."
 locale: "id"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/id/docs/language/functions"
 ---
 
@@ -189,7 +189,7 @@ deklarasi konteks yang tersedia secara implisit. Lihat
 Pola parameter, bukan sekadar nama:
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -449,7 +449,9 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Beberapa prakondisi digabung dengan koma pada satu baris `requires`.
+Beberapa prakondisi dapat dipisahkan dengan koma pada satu klausa
+`requires` atau digabung secara konjungsi dengan mengulang kata kunci
+`requires` pada baris terpisah.
 
 ### `ensures` — pascakondisi {#ensures-postconditions}
 
@@ -462,12 +464,12 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Setiap kata kunci `ensures` menerima satu ekspresi boolean; beberapa
-klausa digabung secara konjungsi dengan mengulang kata kunci tersebut. `result` merujuk
-pada nilai kembalian. Lihat
-**[verifikasi → kontrak](/id/docs/verification/contracts)** untuk
-ringkasan dua hal yang perlu diwaspadai (tidak ada `where requires`; satu `ensures` per
-klausa).
+Beberapa pascakondisi dapat ditulis baik secara terpisah dengan koma pada
+satu klausa `ensures` maupun dengan mengulang kata kunci `ensures`;
+`where ensures <expr>` juga diterima untuk pascakondisi (`where requires`
+tidak dapat diurai). `result` merujuk pada nilai kembalian. Lihat
+**[verifikasi → kontrak](/id/docs/verification/contracts)** untuk tata
+bahasa klausa lengkapnya.
 
 ### `old(expr)` dalam pascakondisi {#old-expr-in-postconditions}
 
@@ -478,7 +480,7 @@ untuk kontrak "delta":
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -538,7 +540,10 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 
 - `?` menyebarkan `Result.Err` atau `Maybe.None` melalui konversi
   pengembalian callable atau penangan `try` lokalnya.
-- `throw E` membangun dan menyebarkan kesalahan, hanya valid apabila `throws(...)` dideklarasikan.
+- `throw E` membangun dan menyebarkan kesalahan. Di luar blok `try ... recover`,
+  penggunaan `throw` dalam fungsi tanpa klausa `throws(...)` yang cocok
+  memancarkan peringatan kompilator (deklarasikan `throws(...)` pada tanda
+  tangan atau tangani kesalahan di `try ... recover`).
 
 ## Closure {#closures}
 
@@ -697,5 +702,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

@@ -4,7 +4,7 @@ title: Kata Kunci
 description: Referensi 3 tingkat lengkap untuk kata kunci tercadang, tidak dapat diikat, dan kontekstual di Verum.
 locale: "id"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/id/docs/reference/keywords"
 ---
 
@@ -202,7 +202,7 @@ yang sepenuhnya bebas di mana saja selain posisi tersebut:
 | `ghost` | Awalan klausa kontrak khusus-pembuktian yang dihapus pada deklarasi `theorem` dan `lemma`. |
 | `some` | Awalan tipe eksistensial (`some I: Iterator<Item = Int>`). |
 | `dyn` | Awalan tipe objek protokol dinamis (`dyn Display`). |
-| `universe` | Parameter tingkat semesta dalam generik (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `universe` | Parameter tingkat semesta dalam generik (`fn retain_at<universe u>(value: Type(u)) -> Type(u)`). |
 | `Type` | Semesta tipe (`Type`, `Type(0)`, `Type(u)`) dan anotasi *kind* (`F: Type -> Type`). |
 | `Prop` | Semesta proposisi tak relevan bukti (*proof-irrelevant*) (`Prop : Type(1)`). |
 | `Level` | Anotasi *kind* tingkat semesta (`u: Level`). |

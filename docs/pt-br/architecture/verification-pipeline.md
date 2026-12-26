@@ -4,7 +4,7 @@ title: Pipeline de Verificação
 description: "O subsistema de verificação SMT — VCGen, roteamento, portfólio, fronteira de extração e reprodução de provas, cache e APIs de verificação do núcleo confiável."
 locale: "pt-br"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "35c91fec62bf29fd"
+canonicalSha256: "4d1275285d1ade5a"
 slug: "/pt-br/docs/architecture/verification-pipeline"
 ---
 
@@ -49,11 +49,11 @@ do subsistema — o trabalho do resolvedor, e não as fases públicas do pipelin
 | **5.4** | Executor | síncrono / portfólio / validação cruzada, tempo limite por obrigação |
 | **5.5** | Fronteira de extração e reprodução de provas | extração de logs de diagnóstico do resolvedor; o núcleo recusa rastros SMT opacos (`UnsupportedSmtCertificate`) |
 | **5.6** | Cache | impressão digital SMT-LIB → resultado, `target/smt-cache/` |
-| **5.7** | Elim. de limites e dicas de CBGR | informar a Fase 6 sobre acessos a arrays comprovadamente seguros e níveis de referência |
+| **5.7** | Elim. de limites e dicas de CBGR | informar a Fase 5 (geração de código VBC) e a Fase 6 (monomorfização) sobre acessos a arrays comprovadamente seguros e níveis de referência |
 
 ```mermaid
 flowchart TD
-    IN[["HIR verificado<br/>(da Fase 4)"]]
+    IN[["TypedAST<br/>(da Fase 4)"]]
     S1["5.1 · Coleta de obrigações<br/><i>refinamentos, ensures/requires,<br/>invariantes de laço, dicas de CBGR</i>"]
     S2["5.2 · Codificação SMT<br/><i>expr_to_smtlib + definições refletidas</i>"]
     S3["5.3 · Roteador de capacidades<br/><i>classificação por teoria →<br/>adaptador / portfólio</i>"]
@@ -61,14 +61,14 @@ flowchart TD
     S5["5.5 · Fronteira de extração e reprodução de provas<br/><i>extração de log do resolvedor · fronteira explícita do núcleo</i>"]
     S6["5.6 · Cache<br/><i>impressão digital SMT-LIB → resultado</i>"]
     S7["5.7 · Eliminação de limites e dicas de CBGR<br/><i>acessos seguros a arrays · níveis</i>"]
-    OUT[["HIR anotado + evidência de verificação"]]
+    OUT[["TypedAST anotada + evidência de verificação"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
 
 ## 5.1 — Coleta de obrigações {#5-1-obligation-collection}
 
-Percorre o HIR tipado e emite uma `VerificationObligation` por
+Percorre a `TypedAST` (e a MIR da trilha de verificação quando rebaixada) e emite uma `VerificationObligation` por
 afirmação lógica que deve valer:
 
 Cada `VerificationObligation` carrega um identificador, um tipo (`kind`), as

@@ -4,7 +4,7 @@ title: "Sinh mã"
 description: "Tài liệu Verum: Sinh mã."
 locale: "vi"
 canonicalId: "architecture/codegen"
-canonicalSha256: "17c6cfa27dc65590"
+canonicalSha256: "044698797fa78a9e"
 slug: "/vi/docs/architecture/codegen"
 ---
 
@@ -77,6 +77,7 @@ liên kết trực tiếp vào mô-đun hạ bậc:
 | `static_initialization.ll` | Điều phối khởi tạo một lần cho các biến tĩnh mô-đun | `static_initialization.rs` |
 | `recording_guards.ll` | Các chốt bảo vệ ghi nhận đạo hàm tự động | `recording_guards.rs` |
 | `dense_hessian.ll` | Các hàm trợ giúp Hessian đặc cho đạo hàm tự động | `dense_hessian.rs` |
+| `reverse_tape.ll` | Ghi nhận băng đạo hàm tự động chế độ ngược vô hướng và phát lại VJP | `dense_hessian.rs` |
 
 Xem **[Các hợp đồng nội tại và ABI](/vi/docs/architecture/intrinsic-and-abi-contracts)**
 để biết đầy đủ thẩm quyền điều phối nội tại, quy tắc mang giá trị tham
@@ -190,8 +191,8 @@ phải dựng lại từ các vòng lặp sơ khai.
 `asm.rs` hạ bậc trực tiếp biểu thức `@asm(...)` của Verum xuống hợp ngữ
 nội tuyến LLVM cho các kernel và trình điều khiển, với các toán hạng
 ràng buộc có kiểu (`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) và
-các tùy chọn (`nostack`, `nomem`, `preserves_flags`, `noreturn`,
-`att_syntax`, `raw`):
+các tùy chọn (`pure`, `volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`,
+`noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`):
 
 ```verum
 let result: Int = unsafe {
@@ -256,9 +257,12 @@ lượt hợp nhất (fusion) chạy xong trước khi hạ xuống `linalg`.
 ### Ánh xạ VBC → phương ngữ (chọn lọc) {#vbc-dialect-mapping-selected}
 
 Mọi phép toán tensor đi qua opcode chính `TensorExtended` (`0xFC`),
-điều phối theo byte thứ hai `TensorSubOpcode` (hoặc sub-opcode mở rộng
-`TensorExtSubOpcode`) được định nghĩa trong
-`crates/verum_vbc/src/instruction.rs`:
+điều phối theo byte thứ hai `TensorSubOpcode` được định nghĩa trong
+`crates/verum_vbc/src/instruction.rs`. Các phép toán tràn trong
+`TensorExtSubOpcode` sử dụng byte thoát dành riêng
+`TENSOR_EXT_ESCAPE_SUB_OP = 0xFF` trong một khung có tiền tố độ dài
+(`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`, được
+biểu diễn bên dưới bằng tiền tố opcode `0xFC 0xFF <ext_sub_op>`):
 
 | Sub-opcode VBC (`TensorExtended`, `0xFC`) | Mã hóa | Op `verum.tensor` / MLIR | Hạ bậc đích |
 |-------------------------------------------|--------|--------------------------|-------------|
@@ -268,14 +272,14 @@ Mọi phép toán tensor đi qua opcode chính `TensorExtended` (`0xFC`),
 | `TensorSubOpcode::Einsum` | `0xFC 0xF7` | `linalg.generic` | thu gọn đặc thù đích |
 | `TensorSubOpcode::Softmax` | `0xFC 0xFD` | `scf.for` + `arith` | softmax trực tuyến |
 | `TensorSubOpcode::LayerNorm` | `0xFC 0xFE` | tùy chỉnh | kernel hợp nhất |
-| `TensorSubOpcode::BatchNorm` | `0xFC 0xFF` | tùy chỉnh | kernel hợp nhất |
-| `TensorExtSubOpcode::RmsNorm` | `0xFC 0x00` | tùy chỉnh | kernel hợp nhất |
-| `TensorExtSubOpcode::FlashAttention` | `0xFC 0x01` | `verum.tensor.flash_attention` | hàm nội tại hãng phần cứng |
+| `TensorSubOpcode::BatchNorm` | `0xFC 0xB9` | tùy chỉnh | kernel hợp nhất |
+| `TensorExtSubOpcode::RmsNorm` | `0xFC 0xFF 0x00` | tùy chỉnh | kernel hợp nhất |
+| `TensorExtSubOpcode::FlashAttention` | `0xFC 0xFF 0x01` | `verum.tensor.flash_attention` | hàm nội tại hãng phần cứng |
 
-Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0x01`) giữ
-nguyên thành một op `verum.tensor.flash_attention` duy nhất xuyên suốt
-tới đích — bước hạ bậc phát ra trực tiếp các hàm nội tại của hãng phần
-cứng thay vì dựng lại mẫu từ `linalg`.
+Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`)
+giữ nguyên thành một op `verum.tensor.flash_attention` duy nhất xuyên
+suốt tới đích — bước hạ bậc phát ra trực tiếp các hàm nội tại của hãng
+phần cứng thay vì dựng lại mẫu từ `linalg`.
 
 ### Các đích GPU {#gpu-targets}
 

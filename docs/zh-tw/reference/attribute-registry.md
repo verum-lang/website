@@ -4,7 +4,7 @@ title: "屬性登錄表"
 description: "Verum 宣告屬性、有效目標、引數與驗證規則的完整參考。"
 locale: "zh-tw"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "efe69f5688c50c6b"
+canonicalSha256: "e58a84b043a12e3a"
 slug: "/zh-tw/docs/reference/attribute-registry"
 ---
 
@@ -61,7 +61,7 @@ slug: "/zh-tw/docs/reference/attribute-registry"
 | `@repr(transparent)` | type（單一欄位） | 與內部欄位完全相同的佈局 |
 | `@repr(align(N))` | type | 強制對齊至 `N` 個位元組 |
 | `@repr(packed)` | type | 移除欄位之間的填補位元組（padding） |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | sum type | 選擇判別子（discriminant）位元寬度 |
+| `@repr(UInt8)`, `@repr(UInt16)`, `@repr(UInt32)`, `@repr(UInt64)` | sum type | 選擇判別子（discriminant）位元寬度（亦接受有號 `Int8`..`Int64`、`Byte`、`USize`/`ISize`，以及 `u8`..`u64` 等小寫別名） |
 | `@align(N)` | type, field | 強制對齊至 `N` 個位元組 |
 | `@packed` | type | 移除欄位之間的填補位元組（與 `@bitfield` 衝突） |
 | `@bitfield` | type | 宣告緊密打包的位元欄位容器（與 `@repr` 及 `@packed` 衝突） |
@@ -94,7 +94,6 @@ slug: "/zh-tw/docs/reference/attribute-registry"
 | `@verify(coherent_runtime)` | fn, type | ω · 2 + 4 | 混合操作一致性——α 憑證 + 執行期 ε 監控器；軌跡有界；CI ≤ 5 min |
 | `@verify(coherent)` | fn, type | ω · 2 + 5 | 嚴格操作一致性——α/ε 雙向檢查；單指數時間；CI ≤ 30 min。適用於需要完整操作一致性的關鍵安全程式碼 |
 | `@verify(synthesize)` | fn, type | ≤ ω · 3 + 1 | 合成模式——產生滿足規格的項而非檢查它；能力路由器會派送至具備合成能力的配接器（基於 SyGuS） |
-| `@verify(assume)` | fn, type | — | 逃生門——信任程式設計師；**不執行任何驗證**。位於階梯之外；透過 `verum audit --assumptions` 稽核追蹤 |
 | `@framework(name, "citation")` | axiom, theorem, lemma | — | 將陳述標記為借用自外部框架的可信公理。透過 `verum audit --framework-axioms` 顯示。 |
 | `@framework_translate(src, dst, "citation")` | axiom, theorem, lemma | — | 跨框架轉譯橋接引文。 |
 
@@ -106,7 +105,7 @@ slug: "/zh-tw/docs/reference/attribute-registry"
 |-----------|---------|-----------|
 | `@trusted` | fn | 標記函式雖包含不安全操作但已驗證為安全（受稽核追蹤） |
 | `@unsafe_fn` | fn | 標記函式需要在 unsafe 上下文中呼叫 |
-| `@must_use` / `@must_use("msg")` | fn, type, param | 若傳回值未被使用則發出警告 |
+| `@must_use` / `@must_use("msg")` | fn, type | 若傳回值未被使用則發出警告 |
 | `@must_consume` | type | `type linear` 的別名——值必須恰好被消耗一次 |
 | `@must_handle` | type | 呼叫端必須處理的錯誤/結果型別 |
 | `@noescape` | param | 將受管參數借用限制於同步呼叫之內 |
@@ -180,7 +179,7 @@ public fn double(n: Int) -> Int { n + n }
 // 僅擷取見證（Coq）。
 @extract_witness(coq)
 public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n })
+    ensures result * result <= n
 { ... }
 
 // 跨 FFI 邊界保留契約的擷取。
@@ -222,8 +221,8 @@ public theorem div_uniqueness(
 | `@no_mangle` | fn, static | 保留符號名稱以供連結 |
 | `@link_name("name")` | fn | 覆寫連結器符號名稱 |
 | `@link_section("name")` | fn | 將符號置於具名的 ELF / Mach-O / PE 區段 |
-| `@ownership(transfer_to = "caller" \| "callee")` | ffi item | 邊界處的所有權轉移 |
-| `@ownership(borrow = [...])` | ffi item | 參數為借用，不進行轉移 |
+| `@ownership(transfer_to = "ptr")` / `@ownership(transfer_from = "ptr")` | ffi item | 邊界處的所有權轉移 |
+| `@ownership(borrow)` / `@ownership(shared)` | ffi item | 跨邊界借用或共用所有權 |
 | `@console` | `fn main` | Windows PE `/SUBSYSTEM:CONSOLE`（預設；於非 Windows 平台忽略） |
 | `@gui` | `fn main` | Windows PE `/SUBSYSTEM:WINDOWS`（無主控台視窗；於非 Windows 平台忽略） |
 
@@ -252,8 +251,8 @@ public theorem div_uniqueness(
 | `@inline(always)` | fn | 在每個呼叫點強制內聯 |
 | `@inline(never)` | fn | 禁止內聯（用於冷錯誤路徑） |
 | `@inline(release)` | fn | 僅在 release 建置中內聯；在 debug 建置中視為 `suggest` |
-| `@hot` | fn, match arm | 標記為熱路徑；偏向最佳化 / 佈局（與 `@cold` 衝突） |
-| `@cold` | fn, match arm | 標記為冷路徑；反向偏向（與 `@hot` 及 `@inline` 衝突） |
+| `@hot` | fn | 標記為熱路徑；偏向最佳化 / 佈局（與 `@cold` 衝突） |
+| `@cold` | fn | 標記為冷路徑；反向偏向（與 `@hot` 及 `@inline` 衝突） |
 | `@likely` | expr, match arm | 分支預測提示——傾向採納（與 `@unlikely` 衝突） |
 | `@unlikely` | expr, match arm | 分支預測提示——傾向不採納（與 `@likely` 衝突） |
 
@@ -274,7 +273,7 @@ public theorem div_uniqueness(
 | `@parallel` | loop | 標記為可並行執行的迴圈 |
 | `@reduce(op)` | loop | 宣告歸約運算子（`add`、`multiply`、`min`、`max`、`bitand`、`bitor`、`bitxor`、`and`、`or`，或對應的運算子語彙基元） |
 | `@prefetch(access = read \| write, locality = N)` | stmt, expr | 快取預取提示；`locality` 為 0–3（0 = 串流存取；3 = 高時間局部性） |
-| `@assume(expr)` | stmt, expr, fn | 提供最佳化假設謂詞 |
+| `@assume(expr)` | stmt, expr | 提供最佳化假設謂詞 |
 | `@access_pattern(sequential \| random \| streaming)` | field, expr | 為佈局 / 預取最佳化宣告存取模式 |
 
 ### 程式碼產生 {#code-generation}
@@ -327,7 +326,7 @@ public theorem div_uniqueness(
 | 屬性 | 目標 | 語意 |
 |-----------|---------|-----------|
 | `@test` | fn（無引數） | 註冊為單元測試；當且僅當未觸發 panic 即返回時通過 |
-| `@property` | fn（具型別參數） | 性質測試（property-based test）——測試架構會餵入隨機輸入（預設 100 次）並在失敗時進行縮減（shrink）。請參閱**[工具鏈 → 性質測試](/zh-tw/docs/tooling/property-testing)**。 |
+| `@property` | fn（具型別參數） | 性質測試（property-based test）——測試架構會餵入隨機輸入（預設 256 次）並在失敗時進行縮減（shrink）。請參閱**[工具鏈 → 性質測試](/zh-tw/docs/tooling/property-testing)**。 |
 | `@property(runs = N)` | fn | 覆寫個別性質測試的迭代次數（正整數）。 |
 | `@property(seed = 0x…)` | fn | 為 CI 或問題重現固定單一決定性種子。 |
 | `@test_case(args…)` | fn（位置參數） | 參數化測試。重複套用此屬性會展開為接受 `Int`、`Bool`、`Text` 與 `Float` 字面值的獨立測試案例。 |
@@ -351,7 +350,7 @@ public theorem div_uniqueness(
 | 屬性 | 目標 | 語意 |
 |-----------|---------|-----------|
 | `@unused` | param, field, item | 消除未使用警告 |
-| `@must_use` | fn, type, param | 若結果被捨棄則發出警告 |
+| `@must_use` | fn, type | 若結果被捨棄則發出警告 |
 | `@validate(min_length = N, max_length = N, min = X, max = Y)` | type, field | 驗證限制條件 |
 | `@range(min = X, max = Y)` | field | 數值範圍限制條件 |
 | `@length(min = N, max = N, exact = N)` | field | 文字或集合長度限制條件 |
@@ -389,7 +388,7 @@ public theorem div_uniqueness(
 
 | 屬性 | 目標 | 語意 |
 |-----------|---------|-----------|
-| `@std` / `@std(Group)` | fn, type | 自動佈建標準上下文 |
+| `@std` / `@std(Group)` | fn | 自動佈建標準上下文 |
 | `@specialize` / `@specialize(negative = ..., rank = N)` | impl | 協定實作特化（specialization） |
 | `@marker` | protocol | 將協定標記為標記協定（無方法） |
 | `@auto` | protocol | 為符合資格的型別自動實作協定 |

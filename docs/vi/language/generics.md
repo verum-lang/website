@@ -4,7 +4,7 @@ title: "Kiểu tổng quát (Generics)"
 description: "Tham số kiểu, ràng buộc, HKT, kiểu tồn tại, chú thích loại (kind), đa hình ngữ cảnh, đa hình vũ trụ."
 locale: "vi"
 canonicalId: "language/generics"
-canonicalSha256: "77ff4bb03b0e050f"
+canonicalSha256: "7281d6767fd877ba"
 slug: "/vi/docs/language/generics"
 ---
 
@@ -86,15 +86,15 @@ Bản thân các phần triển khai cũng có thể mang tính tổng quát the
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -143,14 +143,14 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 }
 ```
 
-Bốn dạng mệnh đề xếp chồng được trên một hàm — hai dạng dưới `where` (ràng buộc / meta) và hai dạng là từ khóa trần nằm trên dòng chữ ký riêng của chúng (các mệnh đề khế ước):
+Bốn dạng mệnh đề xếp chồng được trên một hàm — hai dạng dưới `where` (ràng buộc / meta) và hai mệnh đề khế ước (từ khóa trần, cộng thêm `where ensures` cho hậu điều kiện):
 
 - `where T: Bound` — các ràng buộc tổng quát (sau từ khóa `where`).
 - `where meta <expr>` — các vị từ thời điểm biên dịch trên tham số tổng quát.
-- `requires <expr>` — tiền điều kiện thời điểm thực thi. Viết trần trên dòng chữ ký riêng; lặp lại từ khóa cho nhiều tiền điều kiện (không nối bằng dấu phẩy).
-- `ensures <expr>` — hậu điều kiện thời điểm thực thi. Viết trần; mỗi mệnh đề một từ khóa (không nối bằng dấu phẩy).
+- `requires <expr>` — mệnh đề tiền điều kiện. Viết trần trên dòng chữ ký riêng; nhiều vị từ có thể ngăn cách bằng dấu phẩy (`requires a, b`) hoặc lặp lại từ khóa `requires`.
+- `ensures <expr>` — mệnh đề hậu điều kiện. Viết trần (`ensures p, q` hoặc lặp lại các mệnh đề `ensures`), hoặc viết với `where ensures <expr>` (các mục `ensures` ngăn cách bằng dấu phẩy).
 
-Các dạng `where requires` / `where ensures` kết hợp tiền tố `where` với từ khóa khế ước hiện **không** phân tích cú pháp được — hãy dùng các dạng trần.
+Dạng `where requires` **không** phân tích cú pháp được — luôn viết tiền điều kiện bằng từ khóa trần `requires`.
 
 Xem [language/functions](/vi/docs/language/functions#contracts) và [verification → contracts](/vi/docs/verification/contracts) để biết đầy đủ văn phạm.
 
@@ -280,7 +280,7 @@ fn make_iter() -> some I: Iterator<Item = Int> {
 Phía gọi chỉ thấy "*một* bộ lặp nào đó của `Int`" — họ có thể lặp qua nó, nhưng không biết kiểu cụ thể là gì. Ba khái niệm liên quan nhưng tách biệt:
 
 - `some I: P` (ở vị trí trả về) — chính là kiểu tồn tại: hàm này ẩn một kiểu cụ thể đằng sau ràng buộc `P`, do hàm lựa chọn và mờ đục đối với phía gọi.
-- Một ràng buộc tổng quát thông thường, `<T: P>` (ở vị trí tham số) — phía gọi chọn kiểu cụ thể; hàm được đơn hình hóa (monomorphised) theo từng kiểu, giống như [Điều phối tĩnh và động](/vi/docs/language/protocols#static-vs-dynamic-dispatch). Verum không có cú pháp rút gọn kiểu `impl Trait` ở vị trí tham số cho trường hợp này.
+- Một ràng buộc tổng quát thông thường, `<T: P>` (ở vị trí tham số) — phía gọi chọn kiểu cụ thể; hàm được đơn hình hóa (monomorphised) theo từng kiểu, giống như [Điều phối tĩnh và động](/vi/docs/language/protocols#static-vs-dynamic-dispatch). Tham số tường minh `<T: P>` là phong cách chuẩn tắc, đồng thời văn phạm cũng chấp nhận các kiểu giao thức tĩnh được viết là `implement P` (hoặc bí danh theo ngữ cảnh `impl P`).
 - `dyn T` — đa hình thời điểm thực thi qua bảng ảo (vtable); kém hiệu quả hơn nhưng dùng được cho các tập hợp dị biệt.
 
 Bí danh kiểu tồn tại:
@@ -296,9 +296,9 @@ Xem [language/types](/vi/docs/language/types#existential-opaque-types).
 Tính toán kiểu từ các kiểu khác tại thời điểm biên dịch:
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 Vế phải là một biểu thức kiểu sử dụng các tham số; không có thân hàm nào để chạy — trình biên dịch thay thế trực tiếp khi thể hiện hóa.

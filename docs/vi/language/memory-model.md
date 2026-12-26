@@ -4,7 +4,7 @@ title: Mô hình bộ nhớ
 description: Mô hình bộ nhớ của Verum — mặc định sao chép theo giá trị, quyền sở hữu affine và tuyến tính tùy chọn, tham chiếu CBGR ba tầng, ngữ nghĩa sao chép giá trị và kiến trúc bộ cấp phát.
 locale: "vi"
 canonicalId: "language/memory-model"
-canonicalSha256: "c548c9c0c8b4aebd"
+canonicalSha256: "964dda46a5e55d23"
 slug: "/vi/docs/language/memory-model"
 ---
 
@@ -390,15 +390,16 @@ Heap (cục bộ theo luồng)  →  Segment (32 MiB)  →  Page (64 KiB / 512 K
   cục bộ theo luồng (`free`), cục bộ trì hoãn (`local_free`) và xuyên luồng
   (`xthread_free`, nguyên tử).
 
-### 73 lớp kích thước (giãn cách 12,5 %) {#73-size-classes-12-5-spacing}
+### 73 lớp kích thước (4 ngăn con mỗi quãng tám) {#73-size-classes-12-5-spacing}
 
 | Khoảng           | Số lớp | Giãn cách |
 |------------------|--------|-----------|
 | 8 – 64 B         | 8      | ngăn chính xác 8 byte |
-| 80 – 1 024 B     | 16     | theo logarit, 12,5 % |
-| 1 280 B – 64 KiB | 32     | theo logarit |
-| 80 KiB – 4 MiB   | 16     | theo logarit |
-| > 5 MiB          | 1      | ngăn `huge` — phân đoạn dành riêng |
+| 80 – 1 024 B     | 16     | theo logarit, 4 ngăn mỗi quãng tám |
+| 1 280 B – 64 KiB | 24     | theo logarit, 4 ngăn mỗi quãng tám |
+| 80 KiB – 4 MiB   | 24     | theo logarit, 4 ngăn mỗi quãng tám |
+| 5 MiB            | 1      | ngăn chính cao nhất (`5 242 880` B) |
+| > 5 MiB          | —      | ngăn `huge` — phân đoạn dành riêng |
 
 Các lớp cấp phát:
 
@@ -406,8 +407,8 @@ Các lớp cấp phát:
 |--------|------------|------------------|
 | small  | ≤ 8 KiB    | 64 KiB |
 | medium | ≤ 64 KiB   | 512 KiB |
-| large  | ≤ 16 MiB   | dành riêng |
-| huge   | > 16 MiB   | phân đoạn dành riêng |
+| large  | ≤ 5 MiB    | dành riêng |
+| huge   | > 5 MiB    | phân đoạn dành riêng |
 
 ### Đường dẫn nhanh (~7 lệnh) {#fast-path-7-instructions}
 

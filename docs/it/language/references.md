@@ -4,7 +4,7 @@ title: Riferimenti
 description: "Documentazione di Verum: Riferimenti."
 locale: "it"
 canonicalId: "language/references"
-canonicalSha256: "cb7a34ca29486f30"
+canonicalSha256: "bc4548f1ae7e579c"
 slug: "/it/docs/language/references"
 ---
 
@@ -36,9 +36,9 @@ Per i tipi unsized (slice, `dyn Protocol`), il riferimento è un `FatRef<T>`
 da 32 byte che trasporta una lunghezza aggiuntiva o un puntatore alla vtable.
 
 **Ogni dereferenziazione** esegue un controllo CBGR rispetto all'intestazione
-dell'oggetto — rimisurato a 1,2–1,7 ns nel benchmark `production_targets`
-(x86_64, build release), ben al di sotto dell'obiettivo di progetto ≤ 15 ns.
-Se la generazione è avanzata, il controllo interrompe l'esecuzione con un
+dell'oggetto, con un budget obiettivo di progetto `< 15 ns` (eliso a `0 ns`
+quando l'analisi di escape promuove il riferimento a `&checked T`). Se la
+generazione è avanzata, il controllo interrompe l'esecuzione con un
 `UseAfterFreeError`.
 
 ```verum
@@ -76,8 +76,8 @@ memoria arbitraria e non rimuove gli obblighi del chiamante quando il
 puntatore ha avuto origine in codice unsafe.
 
 `&checked T` è tipicamente usato:
-- nei percorsi critici dove anche 1,2–1,7 ns per dereferenziazione si
-  sommano in un overhead misurabile (miliardi di iterazioni per frame);
+- nei percorsi critici dove anche un controllo CBGR per dereferenziazione si
+  somma in un overhead misurabile (miliardi di iterazioni per frame);
 - ai confini di funzione dove il chiamante fornisce naturalmente un riferimento a breve durata;
 - nel codice generico numerico / su iteratori dove l'analisi di escape del
   compilatore è robusta.
@@ -430,7 +430,7 @@ A volte è necessaria la mutazione attraverso un riferimento immutabile
 - `Cell<T>` — mutabilità interna basata su copia, `!Sync`.
 - `RefCell<T>` — controllo dei prestiti a runtime, `!Sync`.
 - `OnceCell<T>` — scrittura singola, `!Sync`.
-- `AtomicCell<T>` — atomica, `Sync`.
+- `AtomicInt`, `AtomicBool`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64`, `AtomicPtr<T>` — atomici lock-free (`core.sync.atomic`), `Sync`.
 - `Mutex<T>` / `RwLock<T>` — con lock, `Sync`.
 
 Questi tipi trasportano l'API di mutazione; il loro riferimento rimane `&T`
@@ -606,10 +606,10 @@ decisione sul livello sopravviva fino all'esecutore:
 
 | Opcode | Hex | Livello | Comportamento a runtime |
 |--------|-----|---------|-------------------------|
-| `Ref` | 0x70 | 0 | dereferenziazione convalidata da CBGR (1,2–1,7 ns) |
-| `RefMut` | 0x71 | 0 | mutabile convalidato da CBGR |
-| `Deref` | 0x72 | — | dereferenziazione con convalida |
-| `DerefMut` | 0x73 | — | dereferenziazione mutabile con convalida |
+| `Ref` | 0x70 | 0 | crea un riferimento gestito di Livello 0 (`&src`) |
+| `RefMut` | 0x71 | 0 | crea un riferimento gestito mutabile di Livello 0 (`&mut src`) |
+| `Deref` | 0x72 | — | dereferenziazione con convalida CBGR (obiettivo `< 15 ns`) |
+| `DerefMut` | 0x73 | — | dereferenziazione mutabile con convalida CBGR |
 | `ChkRef` | 0x74 | — | guardia di convalida esplicita |
 | `RefChecked` | 0x75 | 1 | 0 ns — dimostrato sicuro dal compilatore |
 | `RefUnsafe` | 0x76 | 2 | 0 ns — unsafe, attestato dall'utente |
@@ -623,7 +623,7 @@ contenuto non è un sostituto del suo indirizzo. Vedi
 
 ## Modello di promozione dell'analisi di escape {#escape-analysis-promotion-model}
 
-La suite di analisi a 11 moduli del compilatore (`verum_cbgr`) classifica
+La suite di analisi di escape del compilatore (`verum_cbgr`) classifica
 ogni riferimento in uno tra quattro stati di escape:
 
 | Stato | Significato | Decisione di livello |
@@ -641,7 +641,7 @@ non sono conclusive. Tasso di promozione tipico sul codice idiomatico:
 ## Esempio svolto — tutti e tre i livelli {#worked-example-all-three-tiers}
 
 ```verum
-fn process_batch(data: &List<Record>) using [Database, Logger] {
+fn process_batch(data: &List<Record>) -> Result<(), DbError> using [Database, Logger] {
     // Livello 0 (&T): il riferimento `data` può sfuggire dentro Logger
     Logger.info(f"processing {data.len()} records");
 
@@ -649,16 +649,18 @@ fn process_batch(data: &List<Record>) using [Database, Logger] {
         // Livello 1 (&checked): il compilatore dimostra che `record` non può
         // sfuggire dal corpo del ciclo. Nessun overhead CBGR qui.
         let id: &checked Int = &checked record.id;
-        insert_record(*id);
+        insert_record(*id)?;
     }
+    Result.Ok(())
 }
 
-fn insert_record(id: Int) using [Database] {
+fn insert_record(id: Int) -> Result<(), DbError> using [Database] {
     // Livello 2 (&unsafe): puntatore grezzo in un buffer mappato in memoria.
     // Sappiamo che il buffer sopravvive a questa chiamata perché il chiamante
     // detiene la guardia mmap.
     let buf: &unsafe Byte = unsafe { mmap_region.as_ptr() };
     Database.execute("INSERT INTO log(id) VALUES($1)", [f"{id}"])?;
+    Result.Ok(())
 }
 ```
 

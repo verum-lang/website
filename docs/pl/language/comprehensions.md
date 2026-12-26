@@ -4,7 +4,7 @@ title: Wyrażenia komprehensyjne
 description: Wyrażenia listowe, strumieniowe, map, zbiorów i generatorowe z ujednoliconą składnią klauzul.
 locale: "pl"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/pl/docs/language/comprehensions"
 ---
 
@@ -153,9 +153,10 @@ fn main() {
 Najbardziej leniwa z form kontenerowych — bez materializacji i bez
 infrastruktury strumieni, wyłącznie protokół iteratora. Wyrażenie `gen{…}`
 ewaluuje się do `Generator<T>`; funkcja może zwracać je pod tą konkretną
-nazwą albo ukryć za typem egzystencjalnym `some I: Iterator<Item = T>` —
-Verum nie ma lukru składniowego `impl Trait` w pozycji zwracanej, słowo
-kluczowe `some` jest właściwą konstrukcją (zobacz
+nazwą albo ukryć za kanoniczną składnią egzystencjalnego typu zwracanego
+`some I: Iterator<Item = T>` (gramatyka akceptuje również `implement Protocol`
+oraz `impl Protocol` dla statycznych typów protokołów, natomiast `some` jest
+idiomatyczną formą egzystencjalną; zobacz
 [Typy generyczne → Typy egzystencjalne](/pl/docs/language/generics#existential-types)).
 
 ```verum
@@ -178,7 +179,7 @@ generyczny typ `Generator<T>` wnioskowany dla wyrażenia `gen{...}` nie
 łączy jeszcze w mechanizmie sprawdzania typów dynamicznego wywoływania
 metod `Iterator`: wywołanie `.collect()` lub `.next()` daje błąd
 `error<E400>`, a sterowanie nim w pętli `for` daje `error<E405>`. Aby
-korzystać dziś z uruchamialnych leniwych iteratorów, użyj konstruktorów
+korzystać z uruchamialnych leniwych iteratorów, użyj konstruktorów
 w `core.async.generator` (`Generator.from_fn`, `generator_from_fn`,
 `generator_unfold`, `generator_range`, `generator_repeat`,
 `generator_successors`) albo zdefiniuj funkcję generatorową (`fn*`).
@@ -256,7 +257,7 @@ let inc    = stream[0..=100];            // leniwy zakres [0, 100]
 
 Literały strumieniowe są akceptowane przez parser (`stream_literal_expr`) i mają
 obniżanie do VBC, choć samodzielne wnioskowanie typów dla literałów strumieniowych
-wymaga obecnie dodatkowego kontekstu typu. Aby korzystać dziś z uruchamialnych
+wymaga obecnie dodatkowego kontekstu typu. Aby korzystać z uruchamialnych
 strumieni, użyj konstruktorów w `core.async.stream` (`iter`, `stream_once`,
 `stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`,
 `stream_unfold`, `interval`; zobacz [`stdlib/async`](/pl/docs/stdlib/async)).

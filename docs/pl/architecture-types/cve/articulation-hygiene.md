@@ -5,7 +5,7 @@ description: "Dyscyplina chroniąca ramę CVE przed pułapkami antyfilozoficznym
 slug: "/pl/docs/architecture-types/cve/articulation-hygiene"
 locale: "pl"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE — higiena artykulacji (L6) {#cve-articulation-hygiene-l6}
@@ -345,7 +345,7 @@ $$
 $$
 
 Typ `FixpointClass` po stronie Verum
-(`core/architecture/types.vr::FixpointClass`, odzwierciedlony przez
+(`core.architecture.types.FixpointClass`, odzwierciedlony przez
 `verum_kernel::arch::FixpointClass`) bezpośrednio zamieszkuje ten
 uniwersalny klasyfikator: jest to typ rekordowy
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$,
@@ -389,7 +389,8 @@ kanoniczne trójki $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$:
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | zgodnie z cytowaniem |
 
 Świadka konstruuje się ergonomicznie poprzez wywołanie
-`fixpoint_class_banach()` (odpowiadające `FixpointClass::banach()`
+`fixpoint_class_banach()` (odpowiadające
+`verum_kernel::arch::FixpointClass::banach()`
 po stronie jądra), przy jednoczesnym udostępnieniu kategorii i
 klasy endomorfizmów jako pól pierwszej klasy możliwych do
 odpytywania zamiast ukrywania ich w płaskim znaczniku.
@@ -412,7 +413,7 @@ testem przypinającym `pin_fixpoint_class_four_canonical` w
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 **`SelfReferenceWitness`**
-(`core/architecture/types.vr::SelfReferenceWitness`) pakuje parę
+(`core.architecture.types.SelfReferenceWitness`) pakuje parę
 operator + punkt stały wraz z cytowaną klasą punktu stałego:
 
 ```verum
@@ -425,7 +426,7 @@ public type SelfReferenceWitness is {
 
 Świadek znajduje się w polu `ShapeDeclarations.self_reference:
 Maybe<SelfReferenceWitness>`
-(`core/architecture/types.vr::ShapeDeclarations`) obok
+(`core.architecture.types.ShapeDeclarations`) obok
 `purpose`, `substrate`, `anchoring` oraz `e_sense`. Predykat
 antywzorca `AP-040` `check_self_reference_without_operator` w
 `crates/verum_kernel/src/arch_anti_pattern.rs` wymusza, aby każdy

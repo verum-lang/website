@@ -1,10 +1,10 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: 처음 한 시간
 description: "Studio 작업 공간을 열고, 프로그램과 스크립트를 실행하며, 유계 함수 계약을 검증해 봅니다."
 locale: "ko"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1186caea19151155"
+canonicalSha256: "9c039ec0d42d5b4d"
 slug: "/ko/docs/getting-started/first-hour"
 ---
 
@@ -40,7 +40,7 @@ fn main() {
 }
 ```
 
-**Check module**을 선택한 다음 **Run**을 선택합니다. 프로그램은 `49`를 출력합니다. 편집기에 포커스가 있는 상태에서 Command/Ctrl + Shift + Enter는 모듈을 검사하고, Command/Ctrl + Enter는 모듈을 실행합니다. 두 작업 모두 제출된 편집기 버퍼를 사용하므로, 저장하지 않은 편집 내용도 그에 맞는 자체 결과를 얻을 수 있습니다. Command/Ctrl + S를 누르면 소스가 디스크에 저장됩니다.
+**Check source**(**Check** 버튼)를 선택한 다음 **Run source**(**Run**)를 선택합니다. 프로그램은 `49`를 출력합니다. 편집기에 포커스가 있는 상태에서 Command/Ctrl + Shift + Enter는 **Check source**를 실행하고, Command/Ctrl + Enter는 **Run source**를 실행합니다. 두 작업 모두 제출된 편집기 버퍼를 사용하므로, 저장하지 않은 편집 내용도 그에 맞는 자체 결과를 얻을 수 있습니다. Command/Ctrl + S를 누르면 소스가 디스크에 저장됩니다.
 
 동일한 작업을 터미널 명령으로 수행할 때는 저장된 파일을 사용합니다.
 
@@ -61,7 +61,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-**Run**을 선택하면 `42`가 출력됩니다. 셔뱅(`#!`)은 스크립트 파싱을 선택하여 `fn main()` 없이 최상위 문장을 작성할 수 있게 해줍니다. 저장된 동일한 스크립트를 터미널에서 직접 실행할 수도 있습니다.
+**Run source**(**Run**)를 선택하면 `42`가 출력됩니다. 셔뱅(`#!`)은 스크립트 파싱을 선택하여 `fn main()` 없이 최상위 문장을 작성할 수 있게 해줍니다. 저장된 동일한 스크립트를 터미널에서 직접 실행할 수도 있습니다.
 
 ```bash
 verum experiment.vr
@@ -93,7 +93,7 @@ fn main() {
 verum verify increment.vr --function increment --timeout 15
 ```
 
-보고서에는 **1 proved, 0 failed, 0 timeout, 0 skipped**가 포함되어야 합니다. 이는 검증기의 모델 아래에서 선택한 함수와 명시된 계약에 대한 정형 검증 엔진의 결과입니다. 애플리케이션 전체, 컴파일러 또는 모든 런타임 동작에 대한 증명은 아닙니다. 시간 초과(timeout)나 건너뛴 의무(skipped obligation)는 성공적인 증명이 아닙니다.
+요약 줄은 각 결과 버킷을 별도로 보고합니다 — 이 파일의 경우: `Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`(여기서 `1 without obligations`는 `main`입니다). `proved`가 `1`이고 `failed`, `timeout`, `skipped`가 모두 `0`인지 확인하세요. 이는 검증기의 모델 아래에서 선택한 함수와 명시된 계약에 대한 정형 검증 엔진의 결과입니다. 애플리케이션 전체, 컴파일러 또는 모든 런타임 동작에 대한 증명은 아닙니다. 시간 초과(timeout)나 건너뛴 의무(skipped obligation)는 성공적인 증명이 아닙니다.
 
 `value + 1`을 `value - 1`로 바꾸고 동일한 검증 명령을 실행해 보세요. 사후 조건이 실패하며, 보고서는 반례를 제공하고 명령은 실패 상태로 종료됩니다. 계속하기 전에 원래 구현으로 되돌리세요.
 

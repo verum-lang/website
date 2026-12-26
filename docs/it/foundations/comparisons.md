@@ -4,7 +4,7 @@ title: Confronti
 description: "Come si posiziona Verum rispetto a Rust, OCaml, Swift, Idris, Dafny e F*."
 locale: "it"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "8db70bf71c9a68d7"
+canonicalSha256: "7b94c885ccd33bf0"
 slug: "/it/docs/foundations/comparisons"
 ---
 
@@ -24,13 +24,13 @@ per un'attività, questa pagina lo dice chiaramente.
 | Guidato da SMT                       | sì (instradato)    | tramite kani  | no                | no              | LH (esterno) | no           | sì           | sì          |
 | Ownership / prestito                 | tre livelli + CBGR | borrow-ck     | ARC               | no              | no           | lineare opz. | GC           | F\*→C       |
 | Lifetime nelle firme                 | no                 | sì            | no                | no              | no           | no           | no           | no          |
-| Effetti visibili nella firma         | contesti + throws  | no*           | throws            | effetti (OCaml 5)| IO / tipi effetto | effetti  | specifiche   | effetti     |
+| Effetti collaterali / dipendenze nella firma | contesti (`using`) + `throws` + proprietà computazionali inferite (nessun effetto algebrico) | no* | throws | effetti (OCaml 5) | IO / tipi effetto | effetti | specifiche | effetti |
 | Async di prima classe                | sì                 | sì            | sì                | sì (OCaml 5)    | IO           | no           | no           | no          |
 | Concorrenza strutturata (nursery)    | integrata          | crate tokio   | task groups       | lwt / eio       | stm          | no           | no           | no          |
 | Attenuazione basata su capability    | integrata          | no            | no                | no              | no           | no           | no           | no          |
 | Nomi stdlib semanticamente onesti    | sì                 | `Vec` ecc.    | `Array` ecc.      | `list` / `array`| `[]`         | `List`       | `seq` ecc.   | `list`      |
-| Parole chiave riservate              | 3                  | 52            | 70+               | 42              | ~50          | ~40          | ~50          | ~40         |
-| Letterali etichettati (`sql#`, `rx#`)| oltre 40 integrati | no            | no                | no              | TH           | no           | no           | no          |
+| Parole chiave riservate              | 3 fondamentali (54 non legabili in posizione di binding)‡ | 52 | 70+ | 42 | ~50 | ~40 | ~50 | ~40 |
+| Letterali etichettati (`sql#`, `rx#`)| oltre 40 integrati§ | no            | no                | no              | TH           | no           | no           | no          |
 | Default a costo zero per la sicurezza| Livello 1 automatico | debug_assert| elisione ARC      | —               | —            | lineare opz. | —            | —           |
 | Binario nativo tramite LLVM          | sì                 | sì            | sì                | sì (flambda)    | GHC→LLVM     | backend LLVM | —            | extract→C   |
 | Certificati di prova                 | sì (strat. cert.)  | no            | no                | no              | LH (esterno) | sì           | no           | sì          |
@@ -44,6 +44,15 @@ minimale `.vproof` supporta Π/Σ e il suo frammento con tipo identità; non ver
 derivazioni cubiche arbitrarie. Elaborazione dal sorgente, esportazione delle prove e
 copertura dell'esecuzione devono essere valutate separatamente. Si veda il
 [riferimento sul confine del kernel](../architecture/trusted-kernel.md).
+
+‡ Solo 3 parole chiave (`let`, `fn`, `is`) sono riservate a livello
+fondamentale ovunque, ma il parser rifiuta 54 token di parole chiave nelle
+posizioni di binding delle variabili. Si veda
+[Riferimento delle parole chiave](/it/docs/reference/keywords).
+
+§ Il compilatore riconosce lessicalmente 71 varianti di tag che mappano a
+48 tipi di destinazione, di cui 16 hanno attualmente dichiarazioni in `core/`;
+si veda l'avviso sotto [Verum rispetto a Rust](#verum-vs-rust).
 
 ---
 
@@ -60,7 +69,7 @@ non un newtype verificato a runtime. Gli equivalenti più vicini in Rust sono
 [`kani`](https://model-checking.github.io/kani/) e
 [`creusot`](https://github.com/creusot-rs/creusot).
 
-**Tipi dipendenti.** `type Vec is n: Int, data: [Int; n];` esprime
+**Tipi dipendenti.** `type SizedVec is n: Int, data: [Int; n];` esprime
 «lunghezza `n`, payload di esattamente `n` `Int`» — il compilatore può dimostrare
 che gli accessi indicizzati sono sicuri. Rust dispone dei const generics con
 limitazioni significative (nessun tipo di ritorno dipendente, nessuna interazione
@@ -74,8 +83,8 @@ capability.) In Rust, la verifica basata su SMT risiede in strumenti esterni che
 analizzano nuovamente il sorgente.
 
 **Riferimenti a tre livelli.** Verum dispone di `&T` (gestito, verificato tramite
-CBGR — riferimenti generazionali basati su capability — con **1,2–1,7 ns misurati**),
-`&checked T` (dimostrato dal compilatore, 0 ns), `&unsafe T` (dimostrato dal
+CBGR — riferimenti generazionali basati su capability — con
+budget di progetto `< 15 ns`), `&checked T` (dimostrato dal compilatore, 0 ns), `&unsafe T` (dimostrato dal
 programmatore, 0 ns). Rust dispone di `&T` (verificato dal borrow checker, 0 ns) e
 `unsafe` (dimostrato dal programmatore). Il livello unico di Rust è più restrittivo
 a livello di sorgente: CBGR ammette pattern che il borrow checker di Rust rifiuta.
@@ -118,7 +127,7 @@ Il compilatore riconosce 71 varianti di tag che mappano a
 quindi non è possibile invocare nulla su di esso; `sql#"..."` ha tipo
 `SqlQuery`, ugualmente assente. Anche per i sedici tipi che esistono, il
 letterale memorizza una semplice stringa a runtime, quindi una chiamata a
-metodo effettua il dispatch su un `Text` — con conseguenze misurate in
+metodo effettua il dispatch su un `Text` — con conseguenze documentate in
 [cookbook/regex](/it/docs/cookbook/regex).
 
 Tre delle cinque forme nominate in questo paragrafo appartengono a quel gruppo.
@@ -162,7 +171,10 @@ clausole `throws` sulle funzioni, pattern matching, protocolli.
 - **Verifica SMT.** Swift non ne dispone.
 - **Libreria standard semanticamente onesta.** `Array`, `String`, `Dictionary`
   in Swift sono più vicini all'onestà operazionale.
-- **3 parole chiave riservate.** Swift ne ha più di 70; Verum ne ha 3.
+- **3 parole chiave riservate fondamentali.** Swift ne ha più di 70; Verum
+  riserva 3 parole chiave fondamentali (`let`, `fn`, `is`), mentre 54 token di
+  parole chiave non sono legabili in posizione di binding delle variabili (si
+  veda [Riferimento delle parole chiave](/it/docs/reference/keywords)).
 
 ### Quando Swift è la scelta giusta {#when-swift-is-the-right-call}
 
@@ -183,7 +195,7 @@ paradigma funzionale.
   di riferimento senza GC.
 - **Tipi di raffinamento.** OCaml non ne dispone.
 - **Tipi dipendenti.** OCaml ha i GADT ma non i tipi Σ/Π/path.
-- **Effetti.** OCaml 5 dispone di effetti algebrici con handler rieseguibili e
+- **Effetti algebrici rispetto ai contesti.** OCaml 5 dispone di effetti algebrici con handler rieseguibili e
   cambio di stack basato su fibre. Verum adotta un **sistema di contesti basato
   su capability** (`using [...]`) più `throws` esplicito — un'alternativa
   deliberatamente più leggera. I contesti utilizzano il dispatch tramite vtable
@@ -390,7 +402,9 @@ Questi meccanismi di Dafny sono specificati nel suo
   allocatori. Verum ha CBGR + tre livelli.
 - **Async.** Zig ha rimosso async nella 0.11; l'async di Verum è progettato
   attorno alla concorrenza strutturata.
-- **Parole chiave riservate.** Verum 3, Zig ~40.
+- **Parole chiave riservate.** Verum riserva 3 parole chiave fondamentali (54
+  non legabili in posizione di binding; si veda
+  [Riferimento delle parole chiave](/it/docs/reference/keywords)); Zig ~40.
 
 ### Quando Zig è la scelta giusta {#when-zig-is-the-right-call}
 
@@ -441,8 +455,8 @@ di un servizio CRUD verificato. Un algoritmo di consenso non verificato talvolta
 
 ## Vedi anche {#see-also}
 
-- **[Principi di progettazione](/it/docs/foundations/principles)** — i sei
-  vincoli che Verum impone a se stesso.
+- **[Principi di ingegneria](/it/docs/foundations/principles)** — i dieci
+  principi ingegneristici che Verum impone.
 - **[Onestà semantica](/it/docs/foundations/semantic-honesty)** — la filosofia
   di denominazione che plasma la libreria standard.
 - **[Verifica graduale](/it/docs/foundations/gradual-verification)** — la scala

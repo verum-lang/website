@@ -4,7 +4,7 @@ title: "執行期層級與設定檔"
 description: "執行模式（直譯器 vs AOT）、CBGR 安全層級，以及標準程式庫所組織的六種執行期設定檔 —— 並標明每個維度上已實作的功能。"
 locale: "zh-tw"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "05f27f8680f1f112"
+canonicalSha256: "3a6db56e33902c4a"
 slug: "/zh-tw/docs/architecture/runtime-tiers"
 ---
 
@@ -90,8 +90,8 @@ flowchart TD
     VBC[["VBC 位元組碼"]]
     CPU["CPU 路徑<br/>VBC → LLVM IR → 原生 x86_64 / aarch64"]
     GPU["GPU 路徑<br/>VBC → MLIR (verum.tensor → linalg → gpu → …)<br/>→ PTX / HSACO / SPIR-V / Metal"]
-    CPUIMPL[/"pipeline.rs::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
-    GPUIMPL[/"pipeline.rs::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>觸發條件：</b> @device(GPU) 或張量運算門檻"/]
+    CPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
+    GPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>觸發條件：</b> @device(GPU) 或張量運算門檻"/]
 
     VBC --> CPU --> CPUIMPL
     VBC --> GPU --> GPUIMPL

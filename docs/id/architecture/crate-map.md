@@ -4,13 +4,13 @@ title: "Peta Crate"
 description: "Dokumentasi Verum: Peta Crate."
 locale: "id"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "0943567185e683e6"
+canonicalSha256: "7711ae75592d62ee"
 slug: "/id/docs/architecture/crate-map"
 ---
 
 # Peta Crate {#crate-map}
 
-Setiap crate di dalam ruang kerja (workspace) kompilator Verum — seluruh 42 anggota
+Setiap crate di dalam ruang kerja (workspace) kompilator Verum — seluruh 43 anggota
 yang dideklarasikan di `Cargo.toml` akar — beserta peran dan titik masuk representatifnya.
 Ruang kerja ini adalah satu ruang kerja Cargo tunggal yang berakar di repositori;
 partisi `Lapisan 0 → Lapisan 4` di bawah mencerminkan urutan dependensi build,
@@ -49,7 +49,7 @@ bukan tata letak direktori.
 | `verum_smt`          | Lapisan SMT dengan perutean kapabilitas: eksekutor portofolio di atas trait adaptor solver yang dapat dipasang-lepas, penyimpanan sertifikat, jembatan pemutaran ulang bukti, backend penyempurnaan / dependen / kelengkapan, taktik kubikal, jembatan kernel pemisahan. Antarmuka backend bersifat agnostik terhadap solver; adaptor konkret berada di balik flag fitur. | `capability_router.rs`, `portfolio_executor.rs`, `solver_adapters.rs`, `solver_capability.rs`, `proof_search.rs`, `cubical_tactic.rs`, `cert_store.rs`, `refinement_backend.rs`, `dependent_backend.rs`, `exhaustiveness_backend.rs`, `separation_kernel_bridge.rs` |
 | `verum_verification` | Logika Hoare, VCGen, tingkat verifikasi bertahap, evaluasi taktik, verifikator dependen, pemutaran ulang sertifikat, titik masuk pemeriksaan ulang kernel. | `hoare_logic.rs`, `vcgen.rs`, `level.rs`, `proof_validator.rs`, `tactic_evaluation.rs`, `dependent_verification.rs`, `cert_replay.rs`, `kernel_recheck.rs`, `passes/` |
 | `verum_proof`        | Pemeriksa term bukti native portabel `#![forbid(unsafe_code)]` tanpa dependensi kompilator atau solver SMT. Memiliki pemeriksa sertifikat ganda substitusi (`proof_checker.rs`) + NbE (`proof_checker_nbe.rs`) untuk `verum-native/1` (dan `verum-native-funext/1`), penerimaan pemutaran ulang terbatas dan isolasi proses worker, ekspor Lean, serta biner mandiri `verum-proof`. | `proof_checker.rs`, `proof_checker_nbe.rs`, `admission.rs`, `derivation.rs`, `limits.rs`, `process.rs`, `lean_export.rs`, `main.rs` |
-| `verum_kernel`       | **Inti kernel pembuktian tepercaya bergaya LCF.** Mengekspor ulang pemeriksa ganda substitusi + NbE dari `verum_proof` (`proof_checker.rs`, `proof_checker_nbe.rs`) dan menyediakan pemeriksa pengangkatan semesta meta, pohon bukti, registri aksioma, baterai aturan kanonik, registri kernel diferensial, pengiriman intrinsik, pemeriksaan tipe arsitektural ATS-V, logika pemisahan, dan pengekspor kesahihan (soundness) untuk Lean / Coq / Isabelle / Agda. Anggaran audit: satu peninjau dalam satu sesi. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
+| `verum_kernel`       | **Inti kernel pembuktian tepercaya bergaya LCF.** Mengekspor ulang pemeriksa ganda substitusi + NbE dari `verum_proof` (`proof_checker.rs`, `proof_checker_nbe.rs`) dan menyediakan pemeriksa pengangkatan semesta meta, pohon bukti, registri aksioma, baterai aturan kanonik, registri kernel diferensial, pengiriman intrinsik, pemeriksaan tipe arsitektural ATS-V, logika pemisahan, dan pengekspor skema kesahihan (soundness-schema) yang memancarkan katalog skema kesahihan-kernel 38-aturan abstrak untuk Lean, Coq, Isabelle (fragmen struktural), dan Agda (inventaris) — berbeda dari `verum export`, yang menolak ekspor teorema pembantu-bukti eksternal secara fail-closed dengan kode keluar `106`. Anggaran audit: satu peninjau dalam satu sesi. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
 | `verum_source_proof` | Verifikasi bukti sumber di luar proses dan elaborasi bercakupan (biner `verum-source-replay`). Mengelaborasi sumber Verum persis melalui `verum_fast_parser` menjadi penilaian native `verum_proof` yang portabel dan menjalankan pemutaran ulang tidak tepercaya di dalam proses worker host yang terbatas sumber dayanya. | `lib.rs`, `main.rs`, `profile.rs`, `scoped.rs`, `finite.rs` |
 | `verum_core`         | IR pipeline bertipe — kontrak stabil antara `verum_ast` dan `verum_kernel`, diekstrak agar tahap-tahap verifikasi berbagi satu IR alih-alih menurunkan ulang fakta dari simpul AST mentah. | `expr.rs`, `ty.rs`, `module.rs`, `obligation.rs` |
 | `verum_diagnostics`  | Pemformatan kesalahan, rentang (spans), label, bingkai kode, dan perender diagnostik kaya. | `diagnostic.rs`, `renderer.rs`, `rich_renderer.rs` |
@@ -68,7 +68,7 @@ bukan tata letak direktori.
 |-------|--------|--------------|
 | `verum_compiler`    | Orkestrasi pipeline kompilasi: fase, derive, higienitas, pemuat konteks arsip, bootstrap stdlib tertanam, pemuatan pendamping metadata `VRMETA2`, penyimpanan beralamat konten, kompilator inkremental, jalur modul tunggal, pipeline bertahap, mesin lint, kueri semantik, spesifikasi target, konfigurasi linker, sistem profil. | `pipeline.rs`, `pipeline/`, `phases/`, `derives/`, `hygiene/`, `passes/`, `archive_ctx_loader.rs`, `archive_metadata.rs`, `embedded_stdlib.rs`, `embedded_stdlib_metadata.rs`, `core_source.rs`, `core_compiler.rs`, `core_cache.rs`, `precompile.rs`, `incremental_compiler.rs`, `staged_pipeline.rs`, `linker_config.rs`, `lint.rs`, `quote.rs` |
 | `verum_stdlib_precompiler` | Biner mandiri yang menghasilkan `target/precompiled-stdlib/runtime.vbca` dan pendamping metadata `VRMETA2`-nya. Dipanggil oleh `verum_compiler/build.rs` ketika checksum BLAKE3 arsip yang di-cache sudah usang. Tetap terpisah dari `verum_cli` untuk menghindari masalah ayam-dan-telur berupa CLI yang membutuhkan arsip tertanam agar dapat dibangun. | `main.rs` |
-| `verum_lsp`         | Implementasi Language Server Protocol (LSP 3.17): pelengkapan otomatis, diagnostik, hover, aksi kode, token semantik, validasi penyempurnaan, petunjuk kelengkapan, petunjuk CBGR, nilai sebaris, hierarki tipe, indeks ruang kerja, penguraian mode skrip. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `script/` |
+| `verum_lsp`         | Implementasi Language Server Protocol (LSP 3.17): pelengkapan otomatis, diagnostik, hover, aksi kode, token semantik, validasi penyempurnaan, petunjuk kelengkapan, petunjuk CBGR, nilai sebaris, hierarki tipe, indeks ruang kerja, penguraian mode skrip. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Server Debug Adapter Protocol. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Host Studio, analisis proyek, operasi agen yang ditinjau, integrasi bukti sumber di luar proses, dan UI ruang kerja peramban. | `src/`, `ui/` |
 | `verum_cli`         | Antarmuka baris perintah (biner `verum`). Menampung setiap subperintah: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
@@ -105,9 +105,12 @@ secara persis API LLVM 23.1.8 yang diandalkannya.
 | `verum_mlir_macro`    | Makro prosedural untuk `verum_mlir`. |
 | `verum_tblgen`        | Ikatan Rust yang aman ke TableGen. |
 
-Ikatan mesin verifikasi yang mendasarinya bersifat internal bagi `verum_smt`;
-lapisan verifikasi publik bersifat agnostik terhadap solver dan tidak mengikat
-semantik bahasa pada vendor solver eksternal mana pun.
+Dua anggota ruang kerja tambahan (`crates/cvc5-sys` dan `crates/z3-src`,
+menjadikan total ruang kerja menjadi 43 anggota bersama 41 crate yang
+tercantum pada tabel-tabel di atas) menyediakan ikatan pemecah SMT internal
+yang dikonsumsi secara eksklusif oleh `verum_smt`. Lapisan verifikasi publik
+tetap agnostik terhadap pemecah dan tidak mengikat semantik bahasa pada
+vendor pemecah eksternal mana pun.
 
 ## Urutan pembangunan (build) {#build-order}
 
@@ -141,7 +144,10 @@ dan dikonsumsi oleh `verum_codegen` (dan `verum_mlir` oleh `verum_vbc`).
   — fase-fase dalam urutan eksekusi.
 - **[Kernel tepercaya](/id/docs/architecture/trusted-kernel)** —
   apa saja yang berada dan tidak berada di dalam TCB, dan bagaimana `verum_proof` serta `verum_kernel`
-  menjaga inti pemeriksaan tetap kecil sambil mendukung pemeriksaan ulang Lean / Coq / Isabelle / Agda.
+  menjaga inti pemeriksaan tetap kecil sambil mengekspor katalog skema
+  kesahihan-kernel 38-aturan abstrak untuk Lean, Coq, Isabelle (fragmen
+  struktural), dan Agda (inventaris) (berbeda dari `verum export`, yang
+  menolak ekspor teorema pembantu-bukti eksternal dengan kode keluar `106`).
 - **[Internal CBGR](/id/docs/architecture/cbgr-internals)** —
   rangkaian analisis di dalam `verum_cbgr`.
 - **[Bytecode VBC](/id/docs/architecture/vbc-bytecode)** —

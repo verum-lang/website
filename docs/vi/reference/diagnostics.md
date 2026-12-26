@@ -3,7 +3,7 @@ title: "Mã chẩn đoán"
 description: "Các mã chẩn đoán bạn có nhiều khả năng gặp nhất, ý nghĩa của chúng và nguyên nhân thường gặp."
 locale: "vi"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "824d8c73cf220b0c"
+canonicalSha256: "839e4065b619d9e3"
 slug: "/vi/docs/reference/diagnostics"
 ---
 
@@ -51,7 +51,7 @@ Một mã có BỐN chữ số sau chữ `E` không tuân theo bảng trên, và
 | `E01xx` | Bộ nhớ | 3 | `E0101` phát hiện dùng sau khi giải phóng (use-after-free) |
 | `E02xx` | Kiểu | 5 | `E0203` kiểu lỗi của toán hạng `?` không chuyển đổi được |
 | `E03xx` | Kiểu / Ngữ cảnh / Kiểm chứng | 19 | `E0307` ràng buộc giao thức nâng cao không được thỏa mãn |
-| `E04xx` | Mô-đun / Tên / Phân tích cú pháp / Kiểu | 9 | `E0401` khởi động thư viện chuẩn không phân giải được bề mặt mô-đun |
+| `E04xx` | Mô-đun / Tên / Phân tích cú pháp / Kiểu | 15 | `E0401` khởi động thư viện chuẩn không phân giải được bề mặt mô-đun |
 | `E05xx` | Lint / Kiểm chứng | 2 | `E0500` lint bị từ chối (chung) |
 | `E06xx` | Kiểu | 2 | `E0601` các mẫu chưa bao quát hết |
 | `E07xx` | Ngữ cảnh / Nội bộ | 3 | `E0700` trình sinh mã VBC (mã byte Verum) nhận sai dạng đầu vào |
@@ -78,7 +78,7 @@ Mỗi mã trong số 48 mã đó đều là lỗi phân tích cú pháp, nên h�
 
 Dải `E0Exx` là dải chuyển đổi từ Rust, và nó có đúng ba mã — một từ khóa Rust (`E0E0`), một tên kiểu Rust (`E0E1`), một lời gọi macro `name!(...)` (`E0E2`). Đó là ba mã duy nhất trong toàn bộ danh mục có phần mô tả nhắc đến Rust.
 
-Danh mục chứa tổng cộng 361 mã — 202 mã ba chữ số, 111 mã bốn chữ số, 48 mã thập lục phân. Các mục bên dưới trình bày các nhóm mã ba chữ số, là những mã mà các chương trình thông thường hay gặp phải; đối với bất kỳ mã nào thuộc một trong ba hệ thống trên, `verum explain <code>` sẽ in mục của nó, và riêng với `E0E2` nó sẽ in toàn bộ bảng ánh xạ Rust sang Verum.
+Danh mục bao gồm ba hệ thống mã lỗi — mã ba chữ số, bốn chữ số và mã phân tích cú pháp thập lục phân — cùng các mã cảnh báo (`W…`). Các mục bên dưới trình bày các nhóm mã ba chữ số, là những mã mà các chương trình thông thường hay gặp phải; đối với bất kỳ mã nào thuộc một trong ba hệ thống trên, `verum explain <code>` sẽ in mục của nó, và riêng với `E0E2` nó sẽ in toàn bộ bảng ánh xạ Rust sang Verum.
 
 ## Phân tích cú pháp — `E0xx` {#parse-e0xx}
 
@@ -114,7 +114,7 @@ match s { ... }
 | `E105` | tên mơ hồ — nó có thể trỏ tới nhiều giao thức, hoặc được nhập từ nhiều mô-đun | có |
 | `E106` | chỗ giữ chỗ kiểu chưa được phân giải | có |
 
-`E104` không có vị trí phát ra lỗi — việc khai báo lại được báo cáo bởi các mã kiểu. `E106` trước đây bị thiếu trong bảng này và thực tế có kích hoạt: đó là mã bạn nhận được khi một kiểu được *tham chiếu nhưng chưa bao giờ được định nghĩa*, khác với `E101` (kiểu chưa được định nghĩa tại điểm sử dụng).
+`E104` không có vị trí phát ra lỗi — việc khai báo lại được báo cáo dưới các mã kiểu. `E106` kích hoạt khi một kiểu được *tham chiếu nhưng chưa bao giờ được định nghĩa*, khác với `E101` (tên kiểu chưa được định nghĩa tại điểm sử dụng).
 
 `E102` cũng bao gồm việc gọi hàm với quá ít đối số — thông báo sẽ nêu rõ số lượng tham số:
 
@@ -227,11 +227,11 @@ set{ pair.1
      let pair = email.split_once(&"@").unwrap() }  // then bind
 ```
 
-:::caution{title="Mẫu biến thể hiện chưa bị bắt lỗi"}
-`let Maybe.Some(x) = v;` không có `else` hiện vẫn được chấp nhận, và gắn kết một phần tải chưa kiểm tra — việc đọc một trường của `x` sau đó sẽ giải tham chiếu null. Việc quyết định tính có thể thất bại đối với một biến thể đòi hỏi phải có kiểu đã phân giải, trong khi phép kiểm tra phát sinh E429 hiện làm việc trên cú pháp của mẫu: một kiểu newtype đơn biến thể được phân rã theo tên (`let UserId(n) = id;`) luôn khớp và phải giữ nguyên tính hợp lệ. Cho đến khi phần kiểm tra còn lại hoàn thiện, hãy viết `let … else` bất cứ khi nào kiểu có nhiều hơn một biến thể.
+:::caution{title="Mẫu biến thể trong lệnh let thông thường"}
+`let Maybe.Some(x) = v;` không có `else` hiện vẫn được chấp nhận và gắn kết một phần tải chưa kiểm tra — việc đọc một trường của `x` sau đó sẽ giải tham chiếu null. Việc quyết định tính có thể thất bại đối với một biến thể đòi hỏi phải có kiểu đã phân giải, trong khi phép kiểm tra phát sinh `E429` kiểm tra cú pháp mẫu để việc phân rã một kiểu newtype đơn biến thể (`let UserId(n) = id;`) vẫn hợp lệ. Luôn viết `let … else` bất cứ khi nào kiểu được khớp có nhiều hơn một biến thể.
 :::
 
-Một mã có tới ba ý nghĩa không thể tra cứu theo cách mà trang này hướng tới — bạn cần đọc thông báo lỗi, chứ không chỉ nhìn con số. Việc quá tải ý nghĩa đó là lý do khiến `E200`/`E203` ở trên trở thành mã chết: các điều kiện của chúng đã được gộp vào `E401`/`E402` còn không gian tên mô-đun vẫn được giữ nguyên.
+Vì `E401` và `E402` mang các lỗi tra cứu mô-đun song song với lỗi kiểu, hãy đọc cả thông báo chẩn đoán lẫn mã lỗi. `E200` và `E203` vẫn là các mục danh mục được giữ chỗ và không có vị trí phát ra lỗi.
 
 Đối với `E400`, hãy đọc thông báo để xác định thông tin kiểu nào đang sẵn có.
 
@@ -314,22 +314,9 @@ Lưu ý rằng một phép *duyệt* đệ quy trên một cây như vậy cần
 | `E505` | hàm đồng đệ quy (corecursive) không sinh giá trị |
 | `E506` | đối số meta vi phạm kiểu tinh chỉnh của nó |
 
-`E501` **chính là** sự từ chối chương trình của bạn, và đoạn văn này trước đây từng nói điều ngược lại — rằng bộ giải đã dùng hết ngân sách. Đó là cách diễn đạt của danh mục, không phải của trình biên dịch. Mã này chỉ có đúng hai vị trí phát sinh và không vị trí nào nhắc tới quá thời gian chờ:
+`E501` từ chối chương trình khi một vị từ kiểu tinh chỉnh không hợp lệ (`invalid refinement predicate`) hoặc khi một `meta fn` thực hiện tác dụng phụ (`must be pure but has side effects`). Xem [Kiểu tinh chỉnh](../language/refinement-types.md).
 
-```
-grep -rn 'invalid refinement predicate' crates/verum_types/src/lib.rs
-grep -rn 'must be pure but has side effects' crates/verum_types/src/lib.rs
-```
-
-Tìm kiếm theo chính mã lỗi là lệnh hiển nhiên nhưng lại sai: `.code("E501")` và thông báo mà nó mang nằm trên hai dòng khác nhau, nên tìm kiếm theo dòng sẽ chỉ cho bạn thấy mã mà không thấy văn bản, hoặc thấy văn bản mà không thấy mã. Hai thông báo trên là những gì các vị trí phát sinh tạo ra.
-
-Do đó, hãy hiểu mã này là "bản thân vị từ không phải là một kiểu tinh chỉnh hợp lệ", hoặc là một lỗi vi phạm tính thuần túy trong hàm meta. Xem [Kiểu tinh chỉnh](../language/refinement-types.md).
-
-`E504` đã được hiệu đính trong cùng lượt rà soát và vì cùng lý do. Danh mục gọi nó là "hậu điều kiện chưa được thiết lập"; vị trí phát sinh duy nhất của nó trong trình kiểm tra kiểu lại báo cáo:
-
-> `` `.await` can only be used inside an async context (async fn, async block, or async closure) ``
-
-đó mới là thông báo mà người đọc thực sự nhìn thấy. Thông báo đó từng lọt qua cổng kiểm tra mã lỗi của trang, vì thông báo được ghép dưới dạng `format!("E504: {}", message)` với phần nội dung được truyền từ nơi khác — đáng để biết nếu bạn đang dựa vào cổng kiểm tra đó để phát hiện nhóm lỗi này.
+`E504` được trình kiểm tra kiểu phát ra khi `.await` xuất hiện bên ngoài ngữ cảnh bất đồng bộ (`async fn`, khối `async`, hoặc closure `async`).
 
 ## Ngữ cảnh — `E6xx` {#context-e6xx}
 
@@ -352,12 +339,12 @@ Do đó, hãy hiểu mã này là "bản thân vị từ không phải là một
 
 `E600` có nghĩa là một hàm khai báo `using [Database]` đã được gọi từ một phạm vi không có `provide` cho ngữ cảnh đó. Xem [Hệ thống ngữ cảnh](../language/context-system.md).
 
-`E601` và `E602` là các mã được giữ chỗ thay vì đang hoạt động. Cả hai từng được phát ra trước đây — nhưng lại cho những điều kiện thuộc về danh mục khác: `E601` từng báo lỗi vi phạm khả năng hiển thị còn `E602` báo lỗi tên mơ hồ, cả hai đều không phải lỗi ngữ cảnh. Hiện nay chúng được báo cáo dưới các mã vốn đã mang đúng ý nghĩa đó là [`E202`](#module-e2xx) và [`E105`](#name-resolution-e1xx), nhờ vậy quy ước dải mã ở đầu trang này — `E1xx` là tên, `E6xx` là hệ thống ngữ cảnh — cũng được giữ đúng cho chúng. Ngày nay không có chỗ nào phát ra `E601` hay `E602`.
+`E601` và `E602` là các mục danh mục được giữ chỗ và không có vị trí phát ra lỗi đang hoạt động. Lỗi khả năng hiển thị được báo cáo dưới mã [`E202`](#module-e2xx), và tên mơ hồ được báo cáo dưới mã [`E105`](#name-resolution-e1xx).
 
 ## Bất đồng bộ — `E7xx`, FFI — `E8xx`, Nội bộ — `E9xx` {#async-e7xx-ffi-e8xx-internal-e9xx}
 
-:::warning{title="Không có mã nào trong chín mã này có vị trí phát sinh lỗi"}
-mọi mã bên dưới đều là một mục trong danh mục mà không có phần nào của trình biên dịch tạo ra. Ba danh mục nguyên vẹn được giữ chỗ thay vì đang hoạt động.
+:::warning{title="Phần lớn các mã trong các dải này đều được giữ chỗ"}
+Chỉ có ba mã trong bảng này (`E803`, `E804`, và `E808`) được trình biên dịch phát ra tích cực. Chín mã còn lại (`E700`–`E702`, `E800`–`E802`, và `E900`–`E902`) là các mục danh mục được giữ chỗ và không có vị trí phát ra lỗi.
 
 | Mã | Ý nghĩa | Có phát ra? |
 |------|---------|----------|
@@ -374,9 +361,7 @@ mọi mã bên dưới đều là một mục trong danh mục mà không có ph
 | `E901` | khẳng định của trình biên dịch thất bại | không |
 | `E902` | trạng thái trình biên dịch không mong đợi | không |
 
-Chúng được liệt kê vì danh mục có chứa chúng và `verum --explain` sẽ trả lời cho chúng — chứ không phải vì một chương trình có thể kích hoạt được chúng. Việc dùng sai bất đồng bộ hay lỗi FFI ngày nay hiển thị dưới dạng một lỗi kiểu `E4xx` thông thường, còn một lỗi nội bộ hiển thị dưới dạng panic kèm dấu vết ngăn xếp thay vì một thông báo chẩn đoán có mã.
-
-`make check-doc-error-codes` giữ danh sách này ở mức mười bốn mã được trích dẫn nhưng không phát ra, nên danh sách này không thể âm thầm phình to.
+Các mã được giữ chỗ được liệt kê vì chúng tồn tại trong danh mục chẩn đoán và `verum explain <code>` mô tả chúng. Các lỗi bất đồng bộ và FFI ngoài `E803`, `E804`, và `E808` hiển thị dưới dạng lỗi kiểu `E4xx` hoặc `E504` (`.await` bên ngoài ngữ cảnh bất đồng bộ), và lỗi nội bộ trình biên dịch kết thúc bằng dấu vết ngăn xếp thay vì thông báo chẩn đoán có mã.
 :::
 
 Mã `E9xx`, nếu có bao giờ xuất hiện, là lỗi của trình biên dịch và không bao giờ là lỗi ở chương trình của bạn. Hãy báo cáo nó cùng với đầu vào nhỏ nhất tái hiện được lỗi.

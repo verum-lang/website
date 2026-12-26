@@ -4,13 +4,13 @@ title: "메타 진단"
 description: '메타 시스템 오류 코드(`M0xx`–`M6xx`), 표현식 위치 메타 함수 오류(`E0410`, `E0441`–`E0446`), 속성 경고(`W0400`–`W0403`), 스테이지 경고(`W1000`–`W1002`) 및 메타 린터 권고 사항의 전체 레퍼런스입니다.'
 locale: "ko"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "534e82bf1741bd90"
+canonicalSha256: "a43a6c0e2b1c6031"
 slug: "/ko/docs/language/meta/error-codes"
 ---
 
 # 메타 하위 시스템 진단 {#meta-subsystem-diagnostics}
 
-메타프로그래밍 하위 시스템은 표준 컴파일러 진단 파이프라인(`verum build`, `verum check`, LSP 및 `--format json`)을 통해 구조화된 진단을 방출합니다.
+메타프로그래밍 하위 시스템은 표준 컴파일러 진단 파이프라인(`verum build`, `verum check` 및 LSP)을 통해 구조화된 진단을 방출합니다.
 
 이 페이지에서는 다음 각 구성 요소가 방출하는 모든 코드를 문서화합니다:
 
@@ -31,7 +31,7 @@ slug: "/ko/docs/language/meta/error-codes"
 | `E0444` | 메타 함수 인수가 `ArgKind`(`TextLiteral`, `Ident`, `Numeric`, `Float`, `Interval`)를 위반했거나, 큐비컬(cubical) 타입 마커가 값 위치에 사용되었습니다. |
 | `E0445` | 프로그램 자체의 `@error("...")` 호출에 의해 발생한 컴파일 타임 오류입니다. |
 | `E0446` | 인자 수가 0이 아닌 메타 함수가 괄호 없이 이름만 단독으로 사용되었습니다(값으로 전달할 수 없으므로 람다로 감싸야 함). |
-| `E0000` / `W0000` | 컴파일 타임 코드(`@compile_error` / `@compile_warning`)에 의해 직접 발생한 진단입니다. |
+| `E0000` / `W0000` | `compile_error` / `compile_warning` 내장 함수(`using [CompileDiag]`)를 통해 `meta fn` 내부에서 발생한 진단입니다. 표현식 위치에서는 `@error("...")`(`E0445`) 또는 `@warning("...")`를 사용하십시오. |
 
 ## 선언 속성, 파생 및 스테이지 경고 {#declaration-attribute-derive-and-stage-warnings}
 
@@ -185,7 +185,7 @@ error[M402]: Hygiene violation for 'x': accidental capture of caller binding
    = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-`verum build` 또는 `verum check`에 `--format json`을 전달하면 편집기 도구 및 CI 파이프라인에 적합한 기계 판독 가능한 JSON 진단 객체를 방출합니다.
+`verum build`와 `verum check`는 진단을 stderr에 사람이 읽을 수 있는 형태로 렌더링합니다(두 명령 모두 현재 `--format json` 플래그를 허용하지 않습니다). 기계 판독 가능한 JSON 진단은 LSP를 통하거나 `verum lint --format json`, `verum test --format json`, `verum bench --format json`, `verum audit --format json`, `verum verify --lsp-mode`처럼 JSON 출력을 지원하는 명령에서 사용할 수 있습니다.
 
 ## 참고 항목 {#see-also}
 

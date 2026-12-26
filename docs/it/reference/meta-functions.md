@@ -4,7 +4,7 @@ title: Metafunzioni
 description: "Il registro completo delle funzioni a tempo di compilazione con prefisso `@` e delle primitive del compilatore in posizione di espressione."
 locale: "it"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "56ea6db9093a4dc1"
+canonicalSha256: "6b0aa8b669945964"
 slug: "/it/docs/reference/meta-functions"
 ---
 
@@ -124,7 +124,7 @@ operandi `Interval` verificati:
 
 ### `Glue` sulla faccia vuota {#empty-face-glue}
 
-`@builtin_glue_empty(@builtin_i0, family, evidence, base)` costruisce un valore di `Glue<A>(@builtin_i0, family, evidence)`. Passare direttamente l'estremo primitivo. Una variabile chiamata `i0` non può stabilire che la faccia sia vuota. Il compilatore verifica `family: pure fn(I) -> Type`, `evidence: fn(i: I) -> Equiv<family(i), A>` e `base: A`. Non ci sono pareti su questa faccia, quindi non viene eseguita alcuna mappa di equivalenza.
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` costruisce un valore di `Glue<A>(@builtin_i0, family, evidence)`. Passare direttamente l'estremo primitivo. Una variabile chiamata `i0` non può stabilire che la faccia sia vuota. Il compilatore verifica `family: pure fn(Interval) -> Type`, `evidence: fn(i: Interval) -> Equiv<family(i), A>` (dove `core.math.hott.I` è l'alias della libreria standard per `Interval`), e `base: A`. Non ci sono pareti su questa faccia, quindi non viene eseguita alcuna mappa di equivalenza.
 
 Proiezioni ripetute possono restituire la stessa base. Per preservare la proprietà, `@builtin_glue_empty` rifiuta una base affine o un prestito esclusivo con `E405`.
 
@@ -446,7 +446,7 @@ argomento di tipo generico.
   dei tipi `T.size`, `T.alignment` e `T.id`.
 
 ```verum
-// Forma di riflessione prevista dentro una meta fn (usare oggi i metodi di TypeInfo):
+// Forma di riflessione prevista dentro una meta fn (usando i metodi di TypeInfo):
 meta fn describe<T>() using [TypeInfo] {
     for field in TypeInfo.fields_of<T>() {
         print(f"  {field.name}: {field.type_name}");
@@ -496,8 +496,10 @@ degli asset configurate:
 ### Builtin per la marcatura di versione (`ProjectInfo`) {#version-stamping-builtins-projectinfo}
 
 La pipeline popola i metadati del progetto (versione da `Verum.toml`, revisione git
-e timestamp di compilazione) con fallback deterministici per compilazioni riproducibili
-(`--no-version-stamp` produce `""` per la revisione git e `0` per il tempo di compilazione):
+e timestamp di compilazione) nel meta-contesto. Quando la revisione git o
+l'acquisizione dell'orologio di sistema non sono disponibili (oppure non vengono
+popolate nel meta-contesto), `project_git_revision()` ripiega su `""` e
+`project_build_time_ms()` ripiega su `0`:
 
 | Builtin | Firma | Fallback | Stato `@`-expr |
 |---------|-------|----------|----------------|
@@ -507,8 +509,10 @@ e timestamp di compilazione) con fallback deterministici per compilazioni riprod
 
 ## Riepilogo completo del registro {#complete-registry-summary-all-66-rows-builtin}
 
-Ogni voce qui sotto corrisponde testualmente a `crates/verum_ast/src/meta_fn.rs::REGISTRY`.
-Le righe contrassegnate come **Non implementato** vengono rifiutate con `E0442` al momento della chiamata.
+Tutte le 68 voci registrate qui sotto corrispondono testualmente a
+`crates/verum_ast/src/meta_fn.rs::REGISTRY` (oltre al namespace aperto
+`@builtin_*`). Le righe contrassegnate come **Non implementato** vengono
+rifiutate con `E0442` al momento della chiamata.
 
 | Metafunzione | Arità | Tipi di argomento | Lista grammaticale | Restituisce | Stato |
 |--------------|-------|-------------------|--------------------|-------------|-------|

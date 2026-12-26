@@ -3,7 +3,7 @@ title: "Tanılama Kodları"
 description: "Karşılaşmanız en olası tanılama kodları, anlamları ve genellikle neyin bunlara yol açtığı."
 locale: "tr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "824d8c73cf220b0c"
+canonicalSha256: "839e4065b619d9e3"
 slug: "/tr/docs/reference/diagnostics"
 ---
 
@@ -59,7 +59,7 @@ hatası değil, bir **bellek** hatasıdır.
 | `E01xx` | Bellek | 3 | `E0101` serbest bırakma sonrası kullanım (use-after-free) algılandı |
 | `E02xx` | Tür | 5 | `E0203` `?` işleneni hata türü dönüştürülemiyor |
 | `E03xx` | Tür / Bağlam / Doğrulama | 19 | `E0307` gelişmiş protokol kısıtı karşılanmadı |
-| `E04xx` | Modül / Ad / Ayrıştırma / Tür | 9 | `E0401` standart kitaplık önyüklemesi bir modül yüzeyini çözümleyemedi |
+| `E04xx` | Modül / Ad / Ayrıştırma / Tür | 15 | `E0401` standart kitaplık önyüklemesi bir modül yüzeyini çözümleyemedi |
 | `E05xx` | Lint / Doğrulama | 2 | `E0500` reddedilen lint (genel) |
 | `E06xx` | Tür | 2 | `E0601` kapsayıcı olmayan örüntüler |
 | `E07xx` | Bağlam / Dahili | 3 | `E0700` VBC kod üretimi yanlış girdi biçimi aldı |
@@ -95,10 +95,11 @@ bir Rust anahtar sözcüğü (`E0E0`), bir Rust tür adı (`E0E1`), bir `name!(.
 makro çağrısı (`E0E2`). Tüm kayıt defterinde açıklamasında Rust'tan söz eden
 yalnızca bu üç kod vardır.
 
-Kayıt defteri toplamda 361 kod içerir — 202 üç basamaklı, 111 dört basamaklı,
-48 onaltılık. Aşağıdaki bölümler sıradan programların karşılaştığı üç basamaklı
+Kayıt defteri, uyarı kodlarının (`W…`) yanı sıra üç hata kodu şemasını
+— üç basamaklı, dört basamaklı ve onaltılık ayrıştırma kodlarını —
+kapsar. Aşağıdaki bölümler sıradan programların karşılaştığı üç basamaklı
 aileleri kapsar; üç şemadan herhangi birindeki herhangi bir kod için
-`verum explain <code>` kendi girdisini yazdırır ve `E0E2` için tüm
+`verum explain <code>` kendi girdisini yazdırır ve `E0E2` için tam
 Rust'tan Verum'a eşleme tablosunu yazdırır.
 
 ## Ayrıştırma — `E0xx` {#parse-e0xx}
@@ -142,10 +143,10 @@ match s { ... }
 | `E105` | belirsiz ad — birkaç protokole işaret ediyor veya birden fazla modülden içe aktarılmış olabilir | evet |
 | `E106` | çözümlenmemiş tür yer tutucusu | evet |
 
-`E104`'ün üretim yeri yoktur — yeniden bildirim tür kodları tarafından
-bildirilir. `E106` bu tabloda eksikti ve gerçekten tetiklenir: `E101`'den
-(kullanım noktasında tanımsız tür) farklı olarak, bir türe *başvurulduğunda
-ancak hiç tanımlanmadığında* aldığınız koddur.
+`E104`'ün üretim yeri yoktur — yeniden bildirim tür kodları altında
+bildirilir. `E106`, kullanım noktasında tanımsız bir tür adı olan `E101`'den
+farklı olarak, bir türe *başvurulduğunda ancak hiç tanımlanmadığında*
+tetiklenir.
 
 `E102` ayrıca bir işlevi çok az argümanla çağırmayı da kapsar — ileti argüman
 sayısını belirtir:
@@ -279,20 +280,19 @@ set{ pair.1
      let pair = email.split_once(&"@").unwrap() }  // sonra bağla
 ```
 
-:::caution{title="Bir varyant örüntüsü henüz yakalanmaz"}
-`else` olmadan `let Maybe.Some(x) = v;` hâlâ kabul edilir ve denetlenmemiş
+:::caution{title="Düz let bağlamalarında varyant örüntüleri"}
+`else` olmadan `let Maybe.Some(x) = v;` şu anda kabul edilir ve denetlenmemiş
 bir yük bağlar — ardından `x` öğesinin bir alanını okumak null başvurusu
 yapar. Bir varyant için çürütülebilirliğe karar vermek çözümlenmiş türü
-gerektirir ve E429'u yükselten denetim örüntünün sözdizimi üzerinde çalışır:
-adıyla yıkılan (destructure) tek varyantlı bir yeni tür (`let UserId(n) = id;`)
-her zaman eşleşir ve yasal kalmalıdır. Bu diğer yarı tamamlanana kadar, türün
-birden fazla varyantı olduğunda her zaman `let … else` yazın.
+gerektirir; `E429`'u yükselten denetim ise tek varyantlı bir yeni türün
+(`let UserId(n) = id;`) yapı bozmasının yasal kalması için örüntü
+sözdizimini inceler. Eşlenen türün birden fazla varyantı olduğunda her
+zaman `let … else` yazın.
 :::
 
-Üç anlama sahip bir kod, bu sayfanın kullanılması amaçlandığı biçimde
-aranamaz — numarayı değil iletiyi okursunuz. Bu aşırı yükleme, yukarıdaki
-`E200`/`E203` kodlarının neden ölü olduğunun sebebidir: koşulları `E401`/`E402`
-içine katlandı ve modül ad alanı öylece bırakıldı.
+`E401` ve `E402` tür hatalarının yanında modül arama başarısızlıklarını da
+taşıdığından, kodun yanı sıra tanılama iletisini de okuyun. `E200` ve `E203`,
+üretim yeri olmayan ayrılmış kayıt defteri girdileri olarak kalır.
 
 `E400` için hangi tür bilgisinin mevcut olduğunu belirlemek üzere iletiyi
 okuyun.
@@ -411,35 +411,14 @@ Böyle bir ağaç üzerinde özyinelemeli bir *dolaşmanın*, alt öğe iletilme
 | `E505` | eşözyinelemeli (corecursive) işlev üretken değil |
 | `E506` | meta argümanı iyileştirmesini ihlal ediyor |
 
-`E501` programınızın bir reddi**dir** ve bu paragraf eskiden tam tersini
-— çözücünün bütçesinin tükendiğini — söylüyordu. Bu derleyicinin değil, kayıt
-defterinin ifadesiydi. Kodun tam olarak iki üretim yeri vardır ve hiçbiri bir
-zaman aşımından söz etmez:
+`E501`, bir iyileştirme yüklemi hatalı biçimlendirildiğinde
+(`invalid refinement predicate`) veya bir `meta fn` yan etkiler
+gerçekleştirdiğinde (`must be pure but has side effects`) programı reddeder.
+Bkz. [İyileştirme türleri](../language/refinement-types.md).
 
-```
-grep -rn 'invalid refinement predicate' crates/verum_types/src/lib.rs
-grep -rn 'must be pure but has side effects' crates/verum_types/src/lib.rs
-```
-
-Doğrudan kodu grep ile aramak bariz ama yanlış komuttur: `.code("E501")` ve
-taşıdığı ileti farklı satırlarda durur; bu yüzden satır odaklı bir arama size
-metin olmadan kodu veya kod olmadan metni gösterir. Yukarıdaki iki ileti
-üretim yerlerinin oluşturduğu iletilerdir.
-
-Dolayısıyla bunu "yüklemin kendisi geçerli bir iyileştirme değildir" veya bir
-meta işlevde saflık ihlali olarak okuyun. Bkz.
-[İyileştirme türleri](../language/refinement-types.md).
-
-`E504` aynı geçişte ve aynı nedenle düzeltildi. Kayıt defteri buna
-"sonkoşul sağlanmadı" adını verir; tür denetleyicisindeki tek üreticisi ise
-
-> `` `.await` can only be used inside an async context (async fn, async
-> block, or async closure) ``
-
-iletisini bildirir ve bir okuyucunun gerçekten göreceği şey budur. Bu ileti
-sitenin hata kodu kapısına görünmezdir, çünkü ileti metni başka bir yerden
-sağlanarak `format!("E504: {}", message)` biçiminde birleştirilir — bu sınıfı
-yakalamak için o kapıya güveniyorsanız bilmeye değer.
+`E504`, `.await` eşzamansız bir bağlam (`async fn`, `async` bloğu veya
+`async` kapaması) dışında göründüğünde tür denetleyicisi tarafından
+üretilir.
 
 ## Bağlam — `E6xx` {#context-e6xx}
 
@@ -464,20 +443,17 @@ yakalamak için o kapıya güveniyorsanız bilmeye değer.
 `provide` bulunmayan bir kapsamdan çağrıldığı anlamına gelir. Bkz.
 [Bağlam sistemi](../language/context-system.md).
 
-`E601` ve `E602` canlı olmaktan ziyade ayrılmıştır. İkisi de eskiden
-üretiliyordu — ancak başka kategorilere ait koşullar için: `E601` bir
-görünürlük ihlalini, `E602` ise belirsiz bir adı bildiriyordu; bunların
-hiçbiri bağlam hatası değildir. Artık zaten kendilerini ifade eden
-[`E202`](#module-e2xx) ve [`E105`](#name-resolution-e1xx) kodları altında
-bildiriliyorlar; böylece bu sayfanın açılışında belirtilen aralık sözleşmesi
-— `E1xx` bir ad, `E6xx` bağlam sistemi — onlar için de geçerlidir. Bugün
-hiçbir şey `E601` veya `E602` üretmez.
+`E601` ve `E602`, etkin üretim yeri olmayan ayrılmış kayıt defteri
+girdileridir. Görünürlük hataları [`E202`](#module-e2xx) altında,
+belirsiz adlar ise [`E105`](#name-resolution-e1xx) altında bildirilir.
 
 ## Eşzamansızlık — `E7xx`, FFI — `E8xx`, Dahili — `E9xx` {#async-e7xx-ffi-e8xx-internal-e9xx}
 
-:::warning{title="Bu dokuzunun hiçbirinin üretim yeri yoktur"}
-aşağıdaki her kod, derleyicinin hiçbir parçasının üretmediği bir kayıt
-defteri girdisidir. Üç bütün kategori canlı olmaktan ziyade ayrılmıştır.
+:::warning{title="Bu aralıklardaki kodların çoğu ayrılmıştır"}
+Bu tablodaki yalnızca üç kod (`E803`, `E804` ve `E808`) derleyici
+tarafından etkin olarak üretilir. Diğer dokuzu (`E700`–`E702`,
+`E800`–`E802` ve `E900`–`E902`) üretim yeri olmayan ayrılmış kayıt
+defteri girdileridir.
 
 | Kod | Anlam | Üretilir mi? |
 |-----|-------|--------------|
@@ -494,14 +470,12 @@ defteri girdisidir. Üç bütün kategori canlı olmaktan ziyade ayrılmıştır
 | `E901` | derleyici doğrulaması başarısız oldu | hayır |
 | `E902` | beklenmeyen derleyici durumu | hayır |
 
-Bunlar bir programın tetikleyebileceği kodlar oldukları için değil — kayıt
-defterinde yer aldıkları ve `verum --explain` komutu bunlar için yanıt
-vereceği için listelenmiştir. Eşzamansız bir yanlış kullanım veya FFI hatası
-bugün sıradan bir `E4xx` tür hatası olarak, dahili bir başarısızlık ise kodlu
-bir tanılama yerine geri izlemeli (backtrace) bir panik olarak yüzeye çıkar.
-
-`make check-doc-error-codes` bu sayıyı anılan-ancak-üretilmeyen on dört kodda
-tutar; böylece liste sessizce büyüyemez.
+Ayrılmış kodlar, tanılama kayıt defterinde bulundukları ve
+`verum explain <code>` komutu bunları belgelediği için listelenmiştir.
+`E803`, `E804` ve `E808` dışındaki eşzamansızlık ve FFI hataları `E4xx`
+tür hataları veya `E504` (eşzamansız bağlam dışında `.await`) olarak
+yüzeye çıkar; dahili derleyici başarısızlıkları ise kodlu bir tanılama
+yerine geri izlemeyle (backtrace) sonlanır.
 :::
 
 Bir `E9xx` hatası, eğer bir gün görünürse, bir derleyici hatasıdır ve asla

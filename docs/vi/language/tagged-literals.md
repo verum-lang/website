@@ -1,16 +1,20 @@
 ---
 sidebar_position: 25
 title: "Literal gắn thẻ"
-description: "Literal được kiểm chứng tại thời điểm biên dịch — sql#, json#, rx#, url#, d#, và nhiều loại khác."
+description: "Literal định kiểu theo miền — sql#, json#, rx#, url#, d#, sh#, và nhiều loại khác."
 locale: "vi"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "5e6bc2e21c7a3f0a"
+canonicalSha256: "bde00343242e2272"
 slug: "/vi/docs/language/tagged-literals"
 ---
 
 # Literal gắn thẻ {#tagged-literals}
 
-Literal gắn thẻ của Verum là cầu nối giữa một chuỗi byte và một giá trị được định kiểu mạnh, kiểm chứng tại thời điểm biên dịch. Ngữ pháp cho phép bất kỳ định danh nào làm thẻ; khoảng bốn mươi thẻ được trình biên dịch nhận diện sẵn và tạo ra các kiểu thực (`SqlQuery`, `Regex`, `Uri`, …) thay vì `Text`.
+Literal gắn thẻ của Verum gắn một thẻ miền vào nội dung chuỗi để trình biên
+dịch gán một kiểu miền (`SqlQuery`, `Regex`, `Uri`, `Json`, `ShellCommand`, …)
+thay vì kiểu `Text` thông thường. Ngữ pháp cho phép bất kỳ định danh nào làm
+thẻ, và khoảng bốn mươi thẻ tích hợp sẵn được trình biên dịch nhận diện ngay từ
+đầu.
 
 Cách viết luôn giống nhau:
 
@@ -19,216 +23,288 @@ tag#"content"          // một dòng — xử lý chuỗi thoát
 tag#"""content"""      // thô, nhiều dòng — không xử lý chuỗi thoát
 ```
 
-Trình biên dịch gán cho mỗi literal gắn thẻ một **kiểu** riêng ngay tại thời điểm phân tích cú pháp — nửa đó hoạt động, và đó là nửa quan trọng để bắt lỗi một `Uri` được dùng ở nơi cần `Int`.
+:::warning{title="Phạm vi kiểm chứng và hạ tầng hóa hiện tại giữa các đường ống"}
+Cách xử lý literal gắn thẻ khác nhau giữa đường ống CLI mặc định và đường ống
+mở rộng macro độc lập:
 
-:::warning{title="Nội dung chưa được kiểm chứng"}
-Nội dung sai rõ rệt vẫn được chấp nhận bởi **mọi** thẻ. Toàn bộ phép thử gồm ba tệp, và nó đi kèm với khẳng định này để bạn có thể chạy lại:
+- **Đường ống `CompilationPipeline` CLI mặc định (`verum check`, `verum run`, `verum build`)**:
+  - **Các kiểm tra cấu trúc tại thời điểm phân tích cú pháp (`verum_fast_parser`)**
+    chỉ chạy cho `json#` (token JSON mở đầu hợp lệ và cặp `{}` / `[]` / dấu nháy
+    cân bằng) và `sh#` (dấu nháy cân bằng và không có dấu gạch chéo ngược ở
+    cuối ngoài `${...}`). Tất cả các thẻ khác (`url#`, `ip#`, `d#`, `ver#`,
+    `rx#`, `sql#`, …) đều được chấp nhận mà không kiểm chứng nội dung.
+  - **Kiểm tra kiểu (`verum_types`)** gán cho mỗi thẻ được nhận diện kiểu
+    danh nghĩa của nó (`Uri`, `IpAddr`, `DateTime`, `Version`, `Regex`,
+    `SqlQuery`, `ShellCommand`, …), nên các lỗi không khớp kiểu sẽ bị từ chối:
 
-```verum
-// bad.vr — mọi literal bên dưới đều vô nghĩa đối với thẻ của nó
-fn main() {
-    let a = url#"ht!tp:// not a url ??";
-    let b = ip#"999.999.999.999";
-    let c = d#"not-a-date";
-    let e = ver#"not-a-version";
-    let f = rx#"[unclosed";
-    let g = sql#"!!! not sql @@@";
-    print("done");
-}
-```
+    ```verum
+    fn main() {
+        let a = url#"https://example.com/path";
+        let n: Int = a;   // error<E400>: Type mismatch: expected 'Int', found 'Uri'
+    }
+    ```
 
-`verum check bad.vr` thoát với mã **0** và không có chẩn đoán nào. Thay mọi literal bằng một giá trị hợp lệ cũng thoát với mã 0, điều này tự nó không chứng minh được gì — một bộ kiểm tra bỏ qua tệp cũng sẽ trả về 0 cả hai lần. Vì vậy phép thử mang theo tệp thứ ba BẮT BUỘC phải thất bại:
+    Nội dung sai định dạng trong các thẻ ngoài `json#` và `sh#` không bị từ
+    chối bởi `verum check`:
 
-```verum
-// mustfail.vr — tệp đối chứng
-fn main() {
-    let a = url#"https://example.com/path";
-    let n: Int = a;   // error<E400>: Type mismatch: expected 'Int', found 'Uri'
-    print("done");
-}
-```
+    ```verum
+    fn main() {
+        let a = url#"ht!tp:// not a url ??";
+        let b = ip#"999.999.999.999";
+        let c = d#"not-a-date";
+        let e = ver#"not-a-version";
+        let f = rx#"[unclosed";
+        let g = sql#"!!! not sql @@@";
+    }
+    ```
 
-```
-verum check mustfail.vr
-error<E400>: Type mismatch: expected 'Int', found 'Uri'
-# exit 101
-```
+  - **Sinh mã (`verum_vbc`)**: **`sh#"..."`** được hạ tầng hóa trực tiếp
+    thành `core.shell.command.ShellCommand.new(...)` với cơ chế thoát ký tự
+    POSIX tự động trên `${expr}` thông qua `core.shell.escape.Escaper.posix`
+    và chèn tường minh `$unsafe{expr}` trên cả Tầng 0 và Tầng 1 AOT. Các
+    literal gắn thẻ khác hiện hạ tầng hóa thành các hằng chuỗi thuần túy tại
+    thời điểm chạy.
+- **`MacroExpansionPhase` + `LiteralRegistry` (`verum_compiler::api::compile_with_config`)**:
+  Các trình phân tích nội dung đầy đủ tại thời điểm biên dịch cho các thẻ tích
+  hợp sẵn (`d#`, `dur#`, `rx#`, `interval#`, `mat#`, `url#`/`uri#`, `email#`,
+  `uuid#`/`guid#`, `json#`, `xml#`, `yaml#`/`yml#`, `sql#` + các thẻ phương ngữ,
+  và `sh#`) nằm trong `LiteralRegistry`
+  (`crates/verum_compiler/src/literal_registry.rs`) và chạy khi
+  `MacroExpansionPhase` xử lý các nút `LiteralKind::Tagged`. Xem
+  **[Trình xử lý literal](/vi/docs/language/meta/literal-handlers)** để biết
+  API `LiteralRegistry` và kiến trúc các lượt (pass).
 
-Tệp đối chứng đó làm hai việc. Nó chứng tỏ bộ kiểm tra thực sự đọc tệp này, và nó chứng tỏ thẻ CÓ gán cho literal một kiểu — `Uri`, không phải `Text`. Kiểu được gán; chỉ có nội dung là chưa được kiểm tra. Vì vậy một literal sai định dạng hiện chưa phải là lỗi biên dịch; hãy dự phòng khả năng thất bại tại nơi bạn tiêu thụ giá trị.
+Ngoài `sh#"..."`, hãy khởi tạo các đối tượng miền thời điểm chạy thông qua hàm
+khởi tạo của từng kiểu trong thư viện chuẩn (ví dụ `Regex.new`, `Url.parse`,
+hoặc `Uuid.parse`) khi cần kiểm chứng và dùng các phương thức miền tại thời điểm
+chạy.
 :::
 
 ## Tại sao cần literal gắn thẻ? {#why-tagged-literals}
 
-Một `Text` thuần túy không cho trình biên dịch biết gì về hình dạng của các byte mà nó mang theo. Literal gắn thẻ gắn kèm một **ngữ pháp** và một **kiểu kết quả**:
+Một `Text` thông thường không cho trình biên dịch biết gì về miền ngữ nghĩa của
+chuỗi byte mà nó mang. Literal gắn thẻ gắn một **thẻ miền**, một **kiểu kết
+quả danh nghĩa**, và (thông qua `LiteralRegistry`) một **trình phân tích tại
+thời điểm biên dịch**:
 
-| Bạn viết                               | Bạn nhận được      | Được kiểm chứng bởi            |
-|----------------------------------------|--------------------|--------------------------------|
-| `json#"{\"k\": 1}"`                    | `Json`             | trình phân tích JSON5 nới lỏng |
-| `sql#"SELECT * FROM u WHERE id = 1"`   | `SqlQuery`         | ngữ pháp SQL                   |
-| `rx#"\\d{3}-\\d{4}"`                   | `Regex`            | trình biên dịch regex          |
-| `url#"https://example.com/path"`       | `Uri`              | trình phân tích URL (RFC 3986) |
-| `d#"2026-04-17T12:00:00Z"`             | `DateTime`         | trình phân tích ISO-8601       |
-| `ip#"2001:db8::1"`                     | `IpAddr`           | trình phân tích IPv4/IPv6      |
-| `ver#"1.2.3-rc.4"`                     | `Version`          | trình phân tích phiên bản ngữ nghĩa |
+| Bạn viết                               | Kiểu danh nghĩa (`verum_types`) | Trình phân tích `LiteralRegistry` |
+|----------------------------------------|---------------------------------|-----------------------------------|
+| `json#"{\"k\": 1}"`                    | `Json`                          | Trình phân tích JSON (+ kiểm tra cấu trúc lúc phân tích cú pháp) |
+| `sql#"SELECT * FROM u WHERE id = 1"`   | `SqlQuery`                      | Trình phân tích phương ngữ SQL |
+| `rx#"\\d{3}-\\d{4}"`                   | `Regex`                         | Trình kiểm chứng regex |
+| `url#"https://example.com/path"`       | `Uri`                           | Trình phân tích URI (RFC 3986) |
+| `d#"2026-04-17T12:00:00Z"`             | `DateTime`                      | Trình phân tích ISO-8601 |
+| `ip#"2001:db8::1"`                     | `IpAddr`                        | *(chỉ định kiểu; không có trình phân tích tích hợp)* |
+| `ver#"1.2.3-rc.4"`                     | `Version`                       | *(chỉ định kiểu; không có trình phân tích tích hợp)* |
 
-Thuộc tính quan trọng: một giá trị sai định dạng **không thể tồn tại** trong một chương trình Verum. Các trình kiểm chứng chạy trước khi bất kỳ mã nào được sinh ra.
+Việc gán các kiểu danh nghĩa tách biệt giúp tách bạch các literal miền khỏi
+`Text` chưa định kiểu trong quá trình kiểm tra kiểu, trong khi `LiteralRegistry`
+cung cấp các trình phân tích tại thời điểm biên dịch được dùng trong
+`MacroExpansionPhase`.
 
 ## Danh mục thẻ đầy đủ {#the-full-tag-registry}
 
-Ngữ pháp phân nhóm các thẻ theo danh mục. Mọi danh mục liệt kê dưới đây đều được trình biên dịch chấp nhận; các thẻ tùy chỉnh lùi về macro do người dùng định nghĩa.
+Trình phân tích cú pháp hạ tầng hóa mọi literal mã nguồn `tag#"..."` /
+`tag#"""..."""` (ngoại trừ `contract#`, vốn dùng `LiteralKind::Contract`) thành
+`LiteralKind::Composite`, và `verum_types` gán các kiểu danh nghĩa được trình
+bày bên dưới (`crates/verum_types/src/infer/env.rs`). Các thẻ không được nhận
+diện sẽ rơi về `Text` trừ khi được xử lý bởi một khai báo `@tagged_literal`
+tùy chỉnh.
 
 ### Trao đổi dữ liệu {#data-interchange}
 
-Các kiểu kết quả, được kiểm tra bằng cách truyền từng literal vào nơi yêu cầu `Int` và đọc tên kiểu mà trình biên dịch báo ra:
-
 ```verum
-json#"..."     → Json
-json5#"..."    → Text            // KHÔNG phải kiểu riêng biệt — xem bên dưới
-yaml#"..."     → Yaml
+json#"..."     → Json            // kiểm tra cấu trúc cơ bản tại thời điểm phân tích cú pháp
+json5#"..."    → Text            // không khớp trong bảng kiểu Composite; rơi về Text
+yaml#"..."     → Yaml            // bí danh: yml#
 toml#"..."     → TomlValue
 xml#"..."      → Xml
 html#"..."     → HtmlTemplate
 csv#"..."      → CsvData
 ```
 
-`json5#` là trường hợp ngoại lệ: nó tạo ra `Text` thuần túy, vì vậy nó chỉ là bí danh về cách viết và không mang bất kỳ kỷ luật kiểu nào như các thẻ khác. Nếu bạn muốn sự trợ giúp của trình kiểm tra kiểu, hãy viết `json#`.
-
-`json#` triển khai một ngữ pháp **nới lỏng** — gần với JSON5:
+`json#` kiểm tra cấu trúc JSON cơ bản tại thời điểm phân tích cú pháp (token
+JSON mở đầu hợp lệ cùng dấu ngoặc nhọn, ngoặc vuông và dấu nháy cân bằng) và
+phân tích đầy đủ JSON trong `LiteralRegistry`:
 
 ```verum
 let cfg = json#"""
     {
-        name: "verum",       // khóa không cần nháy kép
-        features: [
+        "name": "verum",
+        "features": [
             "refinement",
-            "dependent",     // cho phép dấu phẩy cuối
-        ],
-        /* cho phép chú thích khối */
-        quoted_ok: 'nháy đơn cũng hợp lệ',
+            "dependent"
+        ]
     }
 """;
 ```
 
-Ví dụ ngữ pháp nới lỏng ở trên là mục đích thiết kế của thẻ; hãy lưu ý từ cảnh báo ở đầu trang này rằng nội dung hiện thực sự chưa được kiểm tra theo ngữ pháp đó, nên một phần thân hoàn toàn không phải JSON vẫn biên dịch được.
+`json5#` được nhận diện bởi ngữ pháp thẻ của bộ tách từ, nhưng bảng gán kiểu
+`Composite` của trình phân tích cú pháp không gán cho nó một kiểu danh nghĩa
+riêng, nên nó rơi về `Text`. Hãy ưu tiên `json#` khi bạn muốn có định kiểu
+danh nghĩa và kiểm tra cấu trúc lúc phân tích cú pháp.
 
 ### Ngôn ngữ truy vấn {#query-languages}
 
 ```verum
-sql#"..."      → SqlQuery        // SQL-92 với các phần mở rộng phổ biến
-gql#"..."      → GraphQLDoc      // bí danh: graphql#
-cypher#"..."   → CypherQuery     // Neo4j Cypher
+sql#"..."      → SqlQuery
+gql#"..."      → GraphQLQuery    // bí danh: graphql#
+cypher#"..."   → CypherQuery
 sparql#"..."   → SparqlQuery
 ```
 
-Các literal SQL tham gia vào *định kiểu truy vấn có cấu trúc*: trình biên dịch suy luận các kiểu tham số và hình dạng hàng kết quả từ các biến liên kết của truy vấn.
-
-```verum
-let q = sql#"SELECT id, email FROM users WHERE age >= $1";
-// q : SqlQuery<Params=(Int,), Row={id: Int, email: Text}>
-```
+`verum_types` hiện gán kiểu danh nghĩa không tham số hóa `SqlQuery` cho các
+literal `sql#`. Trong `LiteralRegistry`, trình phân tích SQL (`sql#`,
+`sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`,
+`mysql#`) kiểm chứng cú pháp phương ngữ, đếm số khe tham số `${expr}` và tính
+một dấu vân tay câu lệnh 64-bit.
 
 ### Khớp mẫu {#pattern-matching}
 
 ```verum
-rx#"..."       → Regex           // bí danh: re#, regex#
-glob#"..."     → GlobPattern     // glob kiểu shell
+rx#"..."       → Regex           // bí danh: re#, regex#, regexp#
+glob#"..."     → GlobPattern
 xpath#"..."    → XPathExpr
-jpath#"..."    → JsonPathExpr    // JSONPath
+jpath#"..."    → JsonPath        // bí danh: jsonpath#
 ```
 
-Literal regex được kiểm chứng tại thời điểm biên dịch. Chúng **không** được biên dịch thành regex — hãy xem hộp cảnh báo nguy hiểm ở trang [cookbook/regex](/vi/docs/cookbook/regex), nơi đo lường những gì `rx#"..."` thực sự làm hiện nay. API công khai của chúng là [`text/regex`](/vi/docs/stdlib/text).
+`LiteralRegistry` bao gồm một trình kiểm chứng regex tại thời điểm biên dịch
+cho `rx#` và `regex#` (chạy trong `MacroExpansionPhase`). Trong đường ống CLI
+mặc định, `rx#"..."` gán kiểu `Regex` mà không kiểm chứng hay biên dịch mẫu
+thành một giá trị `Regex` thời điểm chạy — xem
+[Sổ tay → Regex](/vi/docs/cookbook/regex) và
+[`text/regex`](/vi/docs/stdlib/text) để biết cách khởi tạo các mẫu thực thi
+được bằng `Regex.new(...)`.
 
-:::danger{title="Mười trong số mười tám dạng trên trang này nêu tên một kiểu không tồn tại"}
+:::danger{title="Kiểu thẻ danh nghĩa so với khai báo cụ thể trong `core/`"}
 
-Kết quả rà soát qua mọi kiểu được khai báo trong `core/`, đã loại bỏ phần chú thích để không nhầm tên bên trong chú thích thành một khai báo:
+Một số kiểu thẻ do `verum_types` gán là tên danh nghĩa mang tính ký hiệu mà
+không có khai báo `type` cụ thể tương ứng trong `core/`:
 
-```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'   # nothing
-```
+- **Được khai báo trong `core/`**: `Regex`, `GlobPattern`, `JsonPath`,
+  `JsonValue`, `TomlValue`, `PathBuf`, `Url`, `IpAddr`, `Uuid`, `Time`,
+  `Duration`, `Interval`, `Matrix`, `Vector`, `Tensor`, `SemVer`, và
+  `ShellCommand` (lưu ý rằng `core.net.http.Version` là kiểu liệt kê phiên bản
+  giao thức HTTP chứ không phải kiểu phiên bản ngữ nghĩa).
+- **Chỉ danh nghĩa (không có khai báo kiểu cụ thể trong `core/`)**: `CsvData`,
+  `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`,
+  `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`,
+  `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`,
+  `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`,
+  `GeoCoord`, `ChemicalFormula`, và `MusicNotation`.
 
-Các kiểu vắng mặt: `csv` → `CsvData`, `cypher` → `CypherQuery`, **`d`/`date` → `DateTime`**, `email` → `Email`, `gql` → `GraphQLQuery`, `mime` → `MimeType`, `sparql` → `SparqlQuery`, `sql` → `SqlQuery`, `urn` → `Urn`, `xpath` → `XPathExpr`.
+Ngoài ra, bộ kiểm tra kiểu mang hai bảng thẻ tách biệt: các literal mã nguồn
+được phân tích cú pháp thành `LiteralKind::Composite`
+(`crates/verum_types/src/infer/env.rs`) dùng `Uri`, `Json`, `Yaml`, `Xml`,
+`HtmlTemplate`, `CssStyles`, `Hostname`, `ChemicalFormula`, `MusicNotation`, và
+`GeoCoord`, trong khi `infer_tagged_literal_type` cho `LiteralKind::Tagged`
+(`crates/verum_types/src/infer/modules.rs`) ánh xạ các thẻ đó sang `Url`,
+`JsonValue`, `YamlValue`, `XmlDocument`, `HtmlDocument`, `CssStylesheet`,
+`Host`, `Chemical`, `Musical`, và `GeoPoint` (đồng thời ánh xạ `json5#` sang
+`JsonValue` và `ratio#` sang `Ratio`). Vì `url#"..."` trong mã nguồn đi theo
+nhánh `Composite`, nó được định kiểu là `Uri` thay vì `core.net.url.Url`.
 
-Các kiểu hiện có và dùng được như một kiểu dữ liệu: `Regex`, `GlobPattern`, `JsonPath`, `JsonValue`, `PathBuf`, `Url`, `Uuid`, `Duration`, và `ShellCommand`. Khác với các thẻ khác—hiện lưu một chuỗi thuần túy tại thời điểm chạy khiến lời gọi phương thức điều phối trên `Text`—**`sh#"..."` hạ bậc trực tiếp thành `core.shell.command.ShellCommand`** (`ShellCommand.new(...)`) với cơ chế thoát POSIX tự động trên `${expr}` thông qua `Escaper.posix` và phép ghép không thoát tường minh `$unsafe{expr}` trên cả Tầng 0 và AOT Tầng 1 (xem [Chế độ kịch bản → literal `sh#`](/vi/docs/getting-started/script-mode#top-level-statements)). Đối với các thẻ khác, trang regex ghi nhận hành vi chuỗi thuần túy hiện tại.
-
-Hai nửa của trình biên dịch cũng bất đồng về `url#`: một bảng ghi `Url`, bảng khác ghi `Uri`, và `Uri` không được khai báo ở đâu cả — trình kiểm tra sẽ báo thiếu phương thức "for type `Uri`" trên một kiểu không hề tồn tại.
-
-Ngoại trừ `sh#"..."`, hãy coi danh mục thẻ dưới đây là bề mặt dự kiến và khởi tạo các giá trị định kiểu thông qua hàm tạo riêng của từng kiểu khi chạy mã.
+Khác với các thẻ còn lại — vốn hiện hạ tầng hóa thành các hằng chuỗi thuần túy
+tại thời điểm chạy — **`sh#"..."` hạ tầng hóa trực tiếp thành
+`core.shell.command.ShellCommand`** (`ShellCommand.new(...)`) với cơ chế thoát
+ký tự POSIX tự động trên `${expr}` thông qua `Escaper.posix` và chèn không
+thoát ký tự tường minh `$unsafe{expr}` trên cả Tầng 0 và Tầng 1 AOT (xem
+[Chế độ kịch bản → literal `sh#`](/vi/docs/getting-started/script-mode#top-level-statements)).
+Đối với các miền khác trong mã thực thi được, hãy khởi tạo giá trị thông qua
+hàm khởi tạo riêng của từng kiểu trong thư viện chuẩn (`Regex.new`, `Url.parse`,
+`Uuid.parse`, v.v.).
 :::
 
 ### Định danh {#identifiers}
 
 ```verum
-url#"..."      → Url             // RFC 3986
-uri#"..."      → Uri             // URI tổng quát (tập cha của URL)
-email#"..."    → EmailAddress    // local+domain theo RFC 5321
-path#"..."     → Path            // đường dẫn hệ thống tệp, nhận biết nền tảng
+url#"..."      → Uri             // RFC 3986 (`Url` trong infer_tagged_literal_type)
+uri#"..."      → Uri             // URI tổng quát (`Url` trong infer_tagged_literal_type)
+email#"..."    → Email           // bí danh: mail#
+path#"..."     → PathBuf         // đường dẫn hệ thống tệp
 mime#"..."     → MimeType        // RFC 6838
-uuid#"..."     → Uuid            // RFC 4122 (v1–v8)
+uuid#"..."     → Uuid            // bí danh: guid#
 urn#"..."      → Urn
 ```
 
 ### Thời gian {#temporal}
 
 ```verum
-d#"2026-04-17"                → Date
+d#"2026-04-17"                → DateTime   // bí danh: date#, datetime#, dt#
 d#"2026-04-17T12:00:00Z"      → DateTime
-d#"12:00:00"                  → Time
-dur#"2h30m"                   → Duration
-tz#"Europe/Warsaw"            → TimeZone
+time#"12:00:00"                → Time
+dur#"2h30m"                   → Duration   // bí danh: duration#
+tz#"Europe/Warsaw"            → Timezone   // bí danh: timezone#
 ```
 
-Bí danh: `date#`, `time#`, `datetime#`. Trình biên dịch phân giải nhập nhằng của `d#"..."` bằng cách kiểm tra nội dung — không cần chỉ định loại tường minh.
+Mọi literal `d#`, `date#`, `datetime#`, và `dt#` đều gán kiểu danh nghĩa
+`DateTime`; hãy dùng `time#` cho `Time`, `dur#`/`duration#` cho `Duration`, và
+`tz#`/`timezone#` cho `Timezone`.
 
 ### Mạng {#networking}
 
 ```verum
-ip#"192.168.1.1"              → IpAddress    // v4 hoặc v6
-ip#"2001:db8::1"              → IpAddress
-cidr#"10.0.0.0/8"             → CidrBlock
-mac#"aa:bb:cc:dd:ee:ff"       → MacAddress
-host#"api.example.com"        → HostName
+ip#"192.168.1.1"              → IpAddr     // v4 hoặc v6
+ip#"2001:db8::1"              → IpAddr
+cidr#"10.0.0.0/8"             → CidrRange
+mac#"aa:bb:cc:dd:ee:ff"       → MacAddr
+host#"api.example.com"        → Hostname   // `Host` trong infer_tagged_literal_type
 ```
 
 ### Phiên bản, mã hóa {#versioning-encoding}
 
 ```verum
-ver#"1.2.3"                   → SemVer        // bí danh: semver#
-b64#"SGVsbG8="                → Bytes         // kiểm chứng base64
-hex#"deadbeef"                → Bytes
-pct#"Hello%20World"           → Text          // mã hóa phần trăm → Text
+ver#"1.2.3"                   → Version    // bí danh: semver#, version#
+b64#"SGVsbG8="                → Base64     // bí danh: base64#
+hex#"deadbeef"                → HexBytes
+pct#"Hello%20World"           → PercentEncoded // bí danh: percent#
 ```
 
 ### Dữ liệu có cấu trúc {#structured}
 
 ```verum
-mat#"1 2; 3 4"                → Matrix        // ma trận theo hàng (row-major)
-vec#"1, 2, 3"                 → Vector
+mat#"1 2; 3 4"                → Matrix     // bí danh: matrix#
+vec#"1, 2, 3"                 → Vector     // bí danh: vector#
 interval#"[0, 1)"             → Interval
-ratio#"3/4"                   → Ratio
-tensor#"..."                  → Tensor
+ratio#"3/4"                   → Text       // `Ratio` trong infer_tagged_literal_type
+tensor#"[[1, 2], [3, 4]]"     → Tensor<Int, [2, 2]>
 ```
 
 ### Mã / kịch bản {#code-script}
 
 ```verum
-sh#"..."                      → ShellCommand  // ghép `${expr}` thoát POSIX + `$unsafe{expr}`
-css#"..."                     → CssDoc
+sh#"..."                      → ShellCommand  // bí danh: shell#, bash#; `${expr}` thoát POSIX + `$unsafe{expr}`
+css#"..."                     → CssStyles     // bí danh: style# (`CssStylesheet` trong infer_tagged_literal_type)
 lua#"..."                     → LuaScript
-asm#"..."                     → AsmBlock
-contract#"..."                → Contract      // đặc tả hình thức
+asm#"..."                     → Assembly
+contract#"..."                → Text          // literal đặc tả hình thức (`LiteralKind::Contract`)
 ```
 
 ### Khoa học {#scientific}
 
 ```verum
-chem#"H2O"                    → ChemFormula
-music#"C major"               → MusicExpr
-geo#"POINT(-74.006 40.7128)"  → GeoShape      // WKT
+chem#"H2O"                    → ChemicalFormula  // bí danh: chemical#, formula#
+music#"C major"               → MusicNotation    // bí danh: note#, melody#
+geo#"40.7128,-74.0060"        → GeoCoord         // `GeoPoint` trong infer_tagged_literal_type
 ```
 
 ## Nội suy: `${expr}` bên trong literal gắn thẻ {#interpolation-expr-inside-tagged-literals}
 
-Literal gắn thẻ hỗ trợ nội suy biểu thức với phép thay thế **an toàn bắt giữ** (capture-safe). Chuỗi thoát luôn là `${expr}` — một dấu `$` đơn lẻ là ký tự nguyên văn.
+Literal gắn thẻ hỗ trợ nội suy biểu thức bằng `${expr}` — một dấu `$` đơn lẻ
+được xem là ký tự thông thường.
+
+Trong `sh#"..."`, bộ sinh mã VBC hạ tầng hóa trực tiếp các phép chèn `${expr}`
+trên cả Tầng 0 và Tầng 1 AOT, tự động thoát từng giá trị được nội suy thông qua
+`core.shell.escape.Escaper.posix` (trong khi `$unsafe{expr}` chèn văn bản không
+thoát ký tự một cách tường minh):
+
+```verum
+let dir = "/tmp/my reports";
+let cmd = sh#"ls -la ${dir}";
+```
+
+Trong `sql#` và `json#`, `${expr}` đánh dấu các vị trí chèn tham số hoặc giá
+trị cho trình phân tích miền:
 
 ```verum
 let table = "users";
@@ -240,10 +316,6 @@ let q = sql#"""
     WHERE id = ${id}
 """;
 ```
-
-SQL được sinh ra được **tham số hóa** — phép nối chuỗi không xảy ra. `${table}` được trình kiểm chứng SQL hiểu là một vị trí định danh; `${id}` được suy luận là một tham số. Đây là cách literal gắn thẻ vô hiệu hóa lỗi tiêm mã (injection): trình kiểm chứng, chứ không phải lập trình viên, quyết định nơi nào phép ghép là an toàn.
-
-Đối với JSON:
 
 ```verum
 let user = User { id: 42, email: "a@b" };
@@ -257,35 +329,44 @@ let payload = json#"""
 """;
 ```
 
-Trình kiểm chứng JSON yêu cầu các phép ghép `${...}` nằm tại vị trí kỳ vọng một giá trị JSON; việc ghép các byte thô vào vị trí khóa (key) là một lỗi:
-
-```verum
-// Lỗi: ${user.field_name} tại vị trí khóa JSON
-let bad = json#"{\"${user.field_name}\": 1}";
-```
+Lưu ý rằng việc trích xuất khe tham số của `sql#` chạy trong `LiteralRegistry`
+(`MacroExpansionPhase`), trong khi ở đường ống CLI mặc định hiện chỉ có `sh#`
+thực hiện hạ tầng hóa đầy đủ `${expr}` tại thời điểm chạy.
 
 ## Nháy đơn so với nháy ba {#single-vs-triple-quotes}
 
-| Dạng                 | Thoát ký tự? | Nhiều dòng? | Quy tắc nhân đôi cho `"""` |
-|----------------------|--------------|-------------|----------------------------|
-| `tag#"..."`          | có           | không       | không áp dụng              |
-| `tag#"""..."""`      | không        | có          | `""""..."""" `             |
+| Dạng                 | Xử lý thoát? | Nhiều dòng? | Quy tắc đóng dấu nháy |
+|----------------------|--------------|-------------|-----------------------|
+| `tag#"..."`          | có           | không       | `"` đóng literal; thoát dấu nháy bên trong bằng `\"` |
+| `tag#"""..."""`      | không        | có          | `"` và `""` lồng bên trong là ký tự thường; `N >= 3` dấu `"` liên tiếp đóng với `N - 3` dấu nháy thường ở cuối |
 
-Nội dung trong nháy ba là **thô** — không có `\n`, không có `\t`. Phép thoát duy nhất là quy tắc bốn dấu nháy: `"""` bên trong nội dung được viết thành `""""`.
+Nội dung trong dấu nháy ba là **thô (raw)** — không có `\n`, không có `\t`.
+Dấu nháy đơn `"` và nháy kép `""` bên trong thân không cần thoát; một chuỗi từ
+ba dấu `"` liên tiếp trở lên sẽ đóng literal, giữ lại `N - 3` dấu nháy ở cuối
+nội dung:
 
 ```verum
-let literal = rx#""""bar"""";   // regex khớp với chuỗi bar"""
+let quoted = rx#""""bar"""";    // mẫu là "bar" (4 dấu nháy đóng -> 1 dấu " thường + """)
 ```
 
 Phép nội suy (`${expr}`) hoạt động ở cả dạng nháy đơn và nháy ba.
 
 ## Thẻ tùy chỉnh {#custom-tags}
 
-Danh mục thẻ đóng đối với các trình kiểm chứng của trình biên dịch, nhưng mở đối với mã người dùng. Một macro do người dùng định nghĩa (`meta fn foo`) có tên trùng với một thẻ chưa biết sẽ chặn literal đó tại thời điểm phân tích cú pháp:
+Trình xử lý literal gắn thẻ do người dùng định nghĩa được khai báo bằng cách
+gắn `@tagged_literal("tag")` vào một `meta fn` một tham số có kiểu trả về
+tường minh:
 
 ```verum
-meta fn kdl(input: tt) -> meta TokenStream {
-    // phân tích KDL tại thời điểm biên dịch, phát ra KdlDoc
+mount core.meta.contexts.CompileDiag;
+mount core.meta.span.MetaSpan;
+mount core.meta.token.TokenStream;
+
+@tagged_literal("kdl")
+public meta fn kdl(raw: Text) -> TokenStream
+    using [CompileDiag]
+{
+    // phân tích cú pháp KDL tại thời điểm biên dịch và phát ra các token khởi tạo một KdlDoc
 }
 
 let doc = kdl#"""
@@ -295,47 +376,50 @@ let doc = kdl#"""
 """;
 ```
 
-Quy tắc cho thẻ tùy chỉnh:
+Các quy tắc được cưỡng chế trong Lượt 1 (`MetaRegistryPhase`):
 
-1. Macro **phải** được khai báo là `meta fn` và trả về một `TokenStream`.
-2. Tên macro là tên thẻ.
-3. Phần thân nhận nội dung của literal dưới dạng `tt` (cây token — các byte UTF-8 thô được bọc lại).
-4. Lỗi kiểm chứng được báo qua `@error(...)`; quá trình biên dịch dừng lại với chẩn đoán của macro.
+1. Trình xử lý **bắt buộc** phải mang `@tagged_literal("tag")` trên một `meta fn`.
+2. Hàm **bắt buộc** chỉ nhận đúng một tham số (nội dung literal) và khai báo
+   kiểu trả về tường minh.
+3. Lỗi kiểm chứng được báo cáo qua `CompileDiag.emit_error(...)` (hoặc
+   `@error(...)` ở vị trí biểu thức).
+
+Xem **[Trình xử lý literal](/vi/docs/language/meta/literal-handlers)** để biết
+đầy đủ trạng thái đăng ký và điều phối (`ParsedLiteral::Custom` so với các
+trình phân tích `LiteralRegistry` tích hợp sẵn).
 
 ## Literal gắn thẻ trong hệ thống kiểu {#tagged-literals-in-the-type-system}
 
-Kiểu kết quả của literal gắn thẻ tương tác với toàn bộ hệ thống kiểu:
+Kiểu danh nghĩa của một literal gắn thẻ kết hợp tự nhiên với các kiểu tinh
+chỉnh và khai báo `const`:
 
 ```verum
-// Literal gắn thẻ được tinh chỉnh:
+// Giá trị được tinh chỉnh:
 let even: Int { self % 2 == 0 } = 42;
 
-// Một regex có độ dài được tinh chỉnh (thời điểm biên dịch):
-let short_id: Regex { self.as_str().len() <= 16 } = rx#"[A-Z]{4}";
-
-// Literal gắn thẻ trong ngữ cảnh const:
-const ROUTE: Url = url#"https://verum-lang.org/docs";
+// Literal gắn thẻ với kiểu danh nghĩa của nó:
+const ROUTE: Uri = url#"https://verum-lang.org/docs";
 ```
-
-Các tinh chỉnh trên kết quả được kiểm tra sau khi kiểm chứng.
 
 ## Tương tác với `@verify` {#interaction-with-verify}
 
-Literal gắn thẻ đặc biệt hữu ích cho mã được kiểm chứng bằng SMT:
+Khi kiểm chứng mã nguồn đối khớp với biểu thức chính quy, hãy khởi tạo một
+`Regex` đã biên dịch bằng `Regex.new(...)` và gọi `.is_match(text)`
+(`Text.matches` là một trình lặp chuỗi con, không phải vị từ regex):
 
 ```verum
+mount core.text.regex.Regex;
+
 @verify(formal)
-fn route(req: Request) -> Response
+fn route(req: Request, users_re: &Regex) -> Response
     where ensures result.status != 400
 {
     match req.path {
-        p if p.matches(rx#"/api/v1/users/\d+") => user_handler(req),
+        p if users_re.is_match(p) => user_handler(req),
         _ => Response.not_found(),
     }
 }
 ```
-
-Biểu thức regex được biên dịch một lần tại thời điểm kiểm chứng. Bộ máy SMT suy luận trên tập mẫu thay vì trên các chuỗi tùy ý.
 
 ## Ngữ pháp {#grammar}
 
@@ -355,7 +439,8 @@ tagged_interpolation  = '${' , expression , '}' ;
 
 ## Xem thêm {#see-also}
 
-- **[Cú pháp](/vi/docs/language/syntax#tagged-literals)** — danh mục từ vựng.
-- **[Siêu lập trình](/vi/docs/language/meta/overview)** — định nghĩa thẻ tùy chỉnh.
-- **[`text/regex`](/vi/docs/stdlib/text)** — API `Regex`.
-- **[Bảo mật](/vi/docs/guides/security)** — literal gắn thẻ như một lớp phòng thủ chống tiêm mã.
+- **[Cú pháp](/vi/docs/language/syntax#tagged-literals)** — bề mặt từ vựng.
+- **[Trình xử lý literal](/vi/docs/language/meta/literal-handlers)** — `LiteralRegistry`, `@tagged_literal`, và `@interpolation_handler`.
+- **[Siêu lập trình](/vi/docs/language/meta/overview)** — lập trình tại thời điểm biên dịch và đăng ký đa lượt.
+- **[`text/regex`](/vi/docs/stdlib/text)** — API của `Regex`.
+- **[Bảo mật](/vi/docs/guides/security)** — nội suy an toàn và phòng chống tiêm nhiễm.

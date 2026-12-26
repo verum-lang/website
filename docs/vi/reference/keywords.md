@@ -4,7 +4,7 @@ title: "Từ khóa"
 description: "Tài liệu tham chiếu đầy đủ 3 tầng về các từ khóa dành riêng, không thể gán ràng buộc và theo ngữ cảnh của Verum."
 locale: "vi"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/vi/docs/reference/keywords"
 ---
 
@@ -199,7 +199,7 @@ tham số hay hàm ở mọi nơi khác:
 | `ghost` | Tiền tố mệnh đề hợp đồng chỉ dùng cho chứng minh (bị xóa khi chạy) trong khai báo `theorem` và `lemma`. |
 | `some` | Tiền tố kiểu tồn tại (`some I: Iterator<Item = Int>`). |
 | `dyn` | Tiền tố kiểu đối tượng giao thức động (`dyn Display`). |
-| `universe` | Tham số cấp độ vũ trụ trong kiểu tham số hóa (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `universe` | Tham số cấp độ vũ trụ trong kiểu tham số hóa (`fn retain_at<universe u>(value: Type(u)) -> Type(u)`). |
 | `Type` | Vũ trụ kiểu (`Type`, `Type(0)`, `Type(u)`) và chú thích kind (`F: Type -> Type`). |
 | `Prop` | Vũ trụ các mệnh đề bất khả phân biệt chứng minh (`Prop : Type(1)`). |
 | `Level` | Chú thích kind cho cấp độ vũ trụ (`u: Level`). |

@@ -5,7 +5,7 @@ description: "Sepuluh anti-pola ATS-V pertama: disiplin kapabilitas, aljabar kom
 slug: "/id/docs/architecture-types/anti-patterns/classical"
 locale: "id"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "3b834e9daff1f655"
+canonicalSha256: "02f53a1acb3a9ed5"
 ---
 
 # Inti kapabilitas / komposisi (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -309,14 +309,14 @@ dikomposisikan di bawah disiplin CVE.
     cve_closure: CveClosure {
         constructive:        Maybe.Some("explicit_constructor_path"),
         verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
-        executable:          Maybe.Some("verum extract --target=rust"),
+        executable:          Maybe.Some("verum build"),
     },
 )
 module my_app.checkout;
 ```
 
-maupun bidang datar `cve_closure_C: "…", cve_closure_V_strategy: Certified,
-cve_closure_E: "…"` (kedua penulisan mengisi tripel yang sama) — **atau**
+maupun bidang datar `cve_closure_C: "…", cve_closure_V_strategy:
+VerifyStrategy.Certified, cve_closure_E: "…"` (kedua penulisan mengisi tripel yang sama) — **atau**
 turunkan siklus hidup ke status yang jujur (`Definition` / `Conditional` /
 `Postulate` / `Plan` / `Hypothesis`).
 

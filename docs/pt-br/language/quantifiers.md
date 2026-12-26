@@ -4,7 +4,7 @@ title: Quantificadores
 description: "forall e exists — expressões quantificadas universalmente e existencialmente."
 locale: "pt-br"
 canonicalId: "language/quantifiers"
-canonicalSha256: "283790564a006eb0"
+canonicalSha256: "7e7194128ff50d6a"
 slug: "/pt-br/docs/language/quantifiers"
 ---
 
@@ -168,7 +168,7 @@ Verificações de especificação apoiadas por SMT:
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -230,7 +230,7 @@ Se o roteador SMT desistir, considere alternar para `@verify(thorough)`
 Algumas regras práticas:
 
 1. **Prefira domínios limitados.** `forall i in 0..n. ...` é quase sempre
-   mais fácil do que `forall i: Int. 0 <= i < n => ...`.
+   mais fácil do que `forall i: Int. (0 <= i && i < n) => ...`.
 2. **Desdobre quantificadores aninhados.** `forall i. exists j. P` é mais difícil
    que `exists j. forall i. P` quando a escolha independe de `i`.
    Reordene se a matemática permitir.

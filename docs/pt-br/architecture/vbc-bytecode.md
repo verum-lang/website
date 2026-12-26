@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Documentação do Verum: Bytecode VBC."
 locale: "pt-br"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "de2d03953c8d203d"
+canonicalSha256: "498264f38f3256c3"
 slug: "/pt-br/docs/architecture/vbc-bytecode"
 ---
 
@@ -192,8 +192,8 @@ promete desserialização zero-copy.
 
 ### Compatibilidade de arquivos e visibilidade de campos {#archive-compatibility-and-field-visibility}
 
-O formato binário atual de módulo VBC é **`2.148`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 148` em `crates/verum_vbc/src/format.rs`). O contêiner
+O formato binário atual de módulo VBC é **`2.155`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 155` em `crates/verum_vbc/src/format.rs`). O contêiner
 externo `.vbca` carrega sua própria versão, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` em
 `crates/verum_vbc/src/archive.rs`), que adiciona páginas comprimidas de
@@ -248,7 +248,7 @@ da equação exata de tipo `where F = fn(A) -> B`. Um requisito chamável
 verifica se um argumento satisfaz o contrato de chamada declarado; ele não
 substitui a identidade desse argumento pela assinatura. O VBC preserva
 essa distinção nas declarações retidas de função, tipo e implementação
-(introduzido no VBC 2.64 e mantido no 2.148). Portadores mais antigos que
+(introduzido no VBC 2.64 e mantido no 2.155). Portadores mais antigos que
 não conseguem estabelecer a distinção são rejeitados; declarações não
 relacionadas e inequívocas não exigem essa representação mais recente de
 origem.

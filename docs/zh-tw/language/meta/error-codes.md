@@ -4,13 +4,13 @@ title: Meta 診斷
 description: "meta 系統錯誤碼（`M0xx`–`M6xx`）、運算式位置元函式錯誤（`E0410`、`E0441`–`E0446`）、屬性警告（`W0400`–`W0403`）、階段警告（`W1000`–`W1002`）與 meta lint 建議的完整參考。"
 locale: "zh-tw"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "534e82bf1741bd90"
+canonicalSha256: "a43a6c0e2b1c6031"
 slug: "/zh-tw/docs/language/meta/error-codes"
 ---
 
 # Meta 子系統診斷 {#meta-subsystem-diagnostics}
 
-元程式設計子系統透過標準編譯器診斷管線（`verum build`、`verum check`、LSP 與 `--format json`）發出結構化診斷訊息。
+元程式設計子系統透過標準編譯器診斷管線（`verum build`、`verum check` 與 LSP）發出結構化診斷訊息。
 
 本頁記錄以下元件發出的所有代碼：
 
@@ -31,7 +31,7 @@ slug: "/zh-tw/docs/language/meta/error-codes"
 | `E0444` | 元函式引數違反其 `ArgKind`（`TextLiteral`、`Ident`、`Numeric`、`Float`、`Interval`），或在值位置使用了立方（cubical）型別標記。 |
 | `E0445` | 由程式自身的 `@error("...")` 呼叫所引發的編譯期錯誤。 |
 | `E0446` | 具非零元數（non-zero-arity）的元函式未加括號而裸名參考（無法作為值傳遞；請以 lambda 包裝）。 |
-| `E0000` / `W0000` | 由編譯期程式碼直接引發的診斷（`@compile_error` / `@compile_warning`）。 |
+| `E0000` / `W0000` | 在 `meta fn` 內部透過 `compile_error` / `compile_warning` 內建函式（`using [CompileDiag]`）引發的診斷；在運算式位置請使用 `@error("...")`（`E0445`）或 `@warning("...")`。 |
 
 ## 宣告屬性、衍生與階段警告 {#declaration-attribute-derive-and-stage-warnings}
 
@@ -185,7 +185,7 @@ error[M402]: Hygiene violation for 'x': accidental capture of caller binding
    = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-將 `--format json` 傳遞給 `verum build` 或 `verum check`，即可輸出機器可讀的 JSON 診斷物件，適用於編輯器工具與 CI 管線。
+`verum build` 與 `verum check` 會在 stderr 上以人類可讀的形式輸出診斷訊息（這兩個指令目前皆不接受 `--format json` 旗標）。機器可讀的 JSON 診斷可透過 LSP 以及支援 JSON 輸出的指令取得，例如 `verum lint --format json`、`verum test --format json`、`verum bench --format json`、`verum audit --format json` 與 `verum verify --lsp-mode`。
 
 ## 延伸閱讀 {#see-also}
 

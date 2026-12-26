@@ -4,7 +4,7 @@ title: Hukum Bahasa
 description: "Aturan keapikan bentuk (well-formedness) yang membuat seluruh kelas cacat tidak dapat diekspresikan — cakrawala visibilitas konstruktor dan kejelasan kesetaraan boolean."
 locale: "id"
 canonicalId: "language/language-laws"
-canonicalSha256: "6eb710511af9503b"
+canonicalSha256: "fa62a6d6a1f1e00c"
 slug: "/id/docs/language/language-laws"
 ---
 
@@ -205,44 +205,36 @@ set{ pair.1
 
 ### Mengapa {#why-2}
 
-Pola yang tidak cocok tidak mengikat apa pun, dan tidak ada yang memberi tahu. Kasus
-parameter diukur lebih dahulu: `fn handle(Event.Keypress(code):
-Event)` yang dipanggil dengan `Event.Click(999)` mengembalikan pegangan varian mentah
-dari fungsi yang dideklarasikan mengembalikan `Int` — bukan panic, bukan muatan (*payload*),
-melainkan nilai yang salah dengan tipe yang salah. Kasus komprehensi lebih buruk lagi,
-karena penurunannya (*lowering*) adalah pengikatan tanpa syarat tanpa pengujian kecocokan:
-pengikatan menyimpan slot muatan yang belum diperiksa dan pembacaan medan pertama padanya
-mendereferensikan null.
+Pola yang tidak cocok tidak mengikat apa pun, dan tidak ada yang memberi tahu.
+Pada posisi parameter, pencocokan tak terperiksa seperti
+`fn handle(Event.Keypress(code): Event)` yang dipanggil dengan `Event.Click(999)`
+akan memaparkan pegangan varian mentah sebagai `Int` alih-alih muatan yang valid.
+Di dalam komprehensi, klausa `let` yang dapat dibantah diturunkan menjadi pengikatan
+tanpa syarat tanpa pengujian kecocokan, sehingga pengikatan menyimpan slot muatan
+yang belum diperiksa dan pembacaan medan pertama padanya mendereferensikan alamat
+yang tidak valid.
 
-Tidak seperti Hukum 1 dan 2, hukum ini tidak bertahap — E429 adalah galat di ketiga
-posisi tersebut, tanpa mode warn, karena tidak ada pembacaan mana pun
+Tidak seperti Hukum 1 dan 2, hukum ini tidak bertahap — `E429` adalah galat di
+ketiga posisi tersebut, tanpa mode warn, karena tidak ada pembacaan mana pun
 yang membuat program itu dimaksudkan untuk bekerja.
 
 :::caution{title="Setengah varian belum diberlakukan"}
-`let Maybe.Some(x) = v;` tanpa `else` masih diterima dan masih
-mengikat muatan yang belum diperiksa. Menentukan sifat dapat dibantah untuk suatu varian membutuhkan
-tipe yang telah diselesaikan — `let UserId(n) = id;` pada newtype bervarian tunggal
-selalu cocok dan harus tetap sah — sedangkan pemeriksaan yang memunculkan E429
-membaca sintaksis polanya. Pohon kode tidak memiliki satu pun
-`let Type.Variant(…)` terkualifikasi tanpa `else`, dan lima
-tempat yang mendestrukturisasikannya sudah menggunakan `let … else`. Sensusnya hanya satu
-baris, dan angka yang dicetaknya adalah angka yang penting:
-
-```bash
-grep -rnE '^\s*let\s+[A-Z][A-Za-z0-9_]*\.[A-Z][A-Za-z0-9_]*\(' \
-     --include='*.vr' core vcs core-tests tests \
-  | tee /dev/stderr | grep -vc else
-```
-
-Lima baris ke stderr, dan `0` — tidak satu pun tanpa `else`. Tulis dengan
-cara itu setiap kali tipenya memiliki lebih dari satu varian.
+`let Maybe.Some(x) = v;` tanpa `else` masih diterima dan masih mengikat
+muatan yang belum diperiksa. Menentukan sifat dapat dibantah untuk suatu varian
+membutuhkan tipe yang telah diselesaikan — `let UserId(n) = id;` pada newtype
+bervarian tunggal selalu cocok dan harus tetap sah — sedangkan pemeriksaan
+sintaksis yang memunculkan `E429` hanya memeriksa sintaksis polanya. Selalu tulis
+`let Type.Variant(...) = v else { ... };` kapan pun tipe yang diperiksa
+(*scrutinee*) memiliki lebih dari satu varian.
 :::
 
 ## Interaksi dengan verifikasi {#interaction-with-verification}
 
 Hukum 1 dan 2 hadir pertama-tama untuk permukaan pembuktian. `ensures` yang hampa lebih
 buruk daripada yang gagal; konstruktor yang terikat pada pemilik yang salah
-membuat kewajiban pembuktian atas tipe yang salah. Di bawah
-`@verify(thorough)` dan profil deterministik, mode strict dari
-hukum-hukum ini tersirat. Hukum 3 tidak memerlukan pentahapan — pengikatan yang tidak
-terjadi tidak dapat membawa kewajiban pembuktian tentang nilainya sendiri.
+membuat kewajiban pembuktian atas tipe yang salah. Saat memverifikasi kode dengan
+`@verify(thorough)` atau profil `research`, jalankan dengan
+`VERUM_LANGUAGE_LAWS=strict` sehingga pelanggaran cakrawala konstruktor dan
+kesetaraan boolean ditolak sebagai galat keras. Hukum 3 tidak memerlukan
+pentahapan — pengikatan yang tidak terjadi tidak dapat membawa kewajiban
+pembuktian tentang nilainya sendiri.

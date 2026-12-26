@@ -1,9 +1,9 @@
 ---
-title: "`calc`로 작은 증명 작성하기"
+title: "calc로 작은 증명 작성하기"
 description: "대수학처럼 읽히는 등식 증명 — 단계별로 작성합니다."
 locale: "ko"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/ko/docs/cookbook/calc-proofs"
 ---
 

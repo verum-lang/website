@@ -4,7 +4,7 @@ title: Derleme Hattı
 description: "Verum'un VBC öncelikli derleyicisinin uçtan uca aşamaları — doğrudan AST'ye ayrıştırma, meta kaydı, doğrulama, anlamsal analiz, VBC alçaltma, tekbiçimlendirme, yürütme ve bağlama."
 locale: "tr"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "fe90c9dad5a7bf50"
+canonicalSha256: "8dae2e57ec498785"
 slug: "/tr/docs/architecture/compilation-pipeline"
 ---
 
@@ -13,7 +13,7 @@ slug: "/tr/docs/architecture/compilation-pipeline"
 Derleyici **VBC öncelikli bir mimariye** sahiptir: her program
 VBC (Verum bayt kodu) biçimine alçaltılır ve VBC ya yorumlanır (Katman 0)
 ya da LLVM aracılığıyla yerel koda derlenir (Katman 1). Orkestrasyon
-`verum_compiler::pipeline::Pipeline` içinde yer alır.
+`verum_compiler::pipeline::CompilationPipeline` içinde yer alır.
 
 ## Üst düzey yapı {#high-level-shape}
 
@@ -72,6 +72,7 @@ flowchart TD
 | 3a  | Sözleşme doğrulaması (SMT)             | yükümlülük başına      | `phases/contract_verification.rs` (+ `contract_verification_diagnostics.rs`) |
 | 3b  | Güvenlik kapısı yeniden denetimi       | modül başına           | 2.9 ile aynı kapı, derinlemesine savunma için `phase_type_check` içinde yeniden çalıştırılır |
 | 4   | Anlamsal analiz (türler + CBGR)        | modül başına           | `verum_types::infer`, `phases/semantic_analysis.rs` |
+| 4 (ATS-V) | Mimari tür denetimi              | modül başına           | `pipeline/ats_v_phase.rs` (`CompilationPipeline::phase_ats_v`) — `@arch_module(...)` bildirimlerini `verum_kernel::arch_phase` aracılığıyla denetler |
 | 4a  | Otomatik türevleme derlemesi           | `@differentiable` başına | `phases/autodiff_compilation.rs` |
 | 4b  | Bağlam sistemi doğrulaması             | işlev başına           | `phases/context_validation.rs` — `[context].enabled` ile kapılıdır |
 | 4c  | Send/Sync doğrulaması                  | modül başına           | `phases/send_sync_validation.rs` |
@@ -86,8 +87,8 @@ flowchart TD
 | 6   | VBC tekbiçimlendirmesi (monomorphization) | özelleştirme başına | `phases/vbc_mono.rs` |
 | 6a  | Eniyileme (doğrulama yolu)             | işlev başına           | `phases/mir_lowering.rs` MIR üzerinde `phases/optimization.rs` — sınır eleme / CBGR eleme / SMT-VC yükümlülükleri burada yer alır, ana yolda DEĞİLDİR |
 | 6b  | Doğrulama aşaması                      | yükümlülük başına      | `phases/verification_phase.rs` — kademeli doğrulama gradyanını + yetenek yönlendirici dağıtımını sürer |
-| 7   | Yürütme — Katman 0 (yorumlama)         | hedef başına           | `pipeline::phase_interpret` |
-| 7   | Yürütme — Katman 1 (AOT)               | hedef başına           | `pipeline::run_native_compilation`, `phases/codegen_tiers.rs` |
+| 7   | Yürütme — Katman 0 (yorumlama)         | hedef başına           | `CompilationPipeline::phase_interpret` (`pipeline/interpreter.rs`) |
+| 7   | Yürütme — Katman 1 (AOT)               | hedef başına           | `CompilationPipeline::run_native_compilation` (`pipeline/interpreter.rs`), `phases/codegen_tiers.rs` |
 | 7.5 | Son bağlama                            | sıralı                 | `phases/linking.rs` + gömülü LLD |
 
 :::note{title="MIR ana hatta *yer almaz*"}

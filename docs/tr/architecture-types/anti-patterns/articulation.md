@@ -5,7 +5,7 @@ description: "Sınır, yaşam döngüsü ve yetkinlik ontolojisi anti-kalıplar�
 slug: "/tr/docs/architecture-types/anti-patterns/articulation"
 locale: "tr"
 canonicalId: "architecture-types/anti-patterns/articulation"
-canonicalSha256: "82fb9658ea960b6e"
+canonicalSha256: "1ddb5d6f5c568d50"
 ---
 
 # Sınır / yaşam döngüsü / yetkinlik ontolojisi + CVE ifade hijyeni (AP-011..AP-026 + AP-033..AP-040) {#boundary-lifecycle-capability-ontology-cve-articulation-hygiene-ap-011-ap-026-ap-033-ap-040}
@@ -584,21 +584,42 @@ uyarınca CVE yasasını Curry-Howard-Lawvere dayanaklandırmasının ötesine
 sistemler, kurumsal tasarım) genişletmek, eserin sağlamadığı CHL
 semantiğini sessizce devralmaması için açık bildirim gerektirir.
 
-**Giderme.** `@arch_module(declarations: ...)` içine `anchoring` ekleyin:
+**Giderme.** Bir `Lifecycle.Theorem(...)` cog'u CHL dışı özel bir temel
+altında çalıştığında `ShapeDeclarations` içinde `anchoring` sağlayın.
+`verum_kernel::arch_parse::parse_foundation` şu anda
+`@arch_module(foundation: ...)` içinde yalnızca altı kanonik CHL yalın
+varyantını (`ZfcTwoInacc`, `Hott`, `Cubical`, `Cic`, `Mltt`, `Eff`)
+kabul edip `CustomFoundation(...)` varyantını
+`ArchParseError.UnknownVariant` ile reddettiğinden, özel bir temel
+programatik olarak `ModuleShape` üzerinde kurulur (veya öznitelik
+bildirimi yanında `@framework(<corpus>, "<citation>")` ile atıf yapılır):
 
 ```verum
-@arch_module(
-    lifecycle: Lifecycle.Theorem("v1.0"),
-    foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
-    declarations: ShapeDeclarations {
-        anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
-        // ... veya ControlTheory, DistributedProtocols, FunctionalSystems,
-        //     InstitutionalDesign, CustomAnchoring("...")
-        ..shape_declarations_empty()
-    },
-)
-module my_app.automaton;
+mount core.architecture.types.{
+    FormalAnchoring, Foundation, Lifecycle, ModuleShape,
+    ShapeDeclarations, shape_declarations_empty,
+    shape_default_for_unannotated,
+};
+
+public fn automaton_shape() -> ModuleShape {
+    ModuleShape {
+        lifecycle:  Lifecycle.Theorem("v1.0"),
+        foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
+        declarations: Maybe.Some(ShapeDeclarations {
+            anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
+            // ... veya ControlTheory, DistributedProtocols, FunctionalSystems,
+            //     InstitutionalDesign, CustomAnchoring("...")
+            ..shape_declarations_empty()
+        }),
+        ..shape_default_for_unannotated()
+    }
+}
 ```
+
+Harici külliyatı CHL dışında bulunan bir modülde `@arch_module(...)`
+kullanırken, doğrudan öznitelik üzerine `@framework(dfa_corpus, "...")`
+ekleyin ve `declarations: ShapeDeclarations { anchoring: Maybe.Some(FormalAnchoring.AutomataTheory), ..shape_declarations_empty() }`
+bildirin.
 
 ---
 

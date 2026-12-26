@@ -4,7 +4,7 @@ title: "Từ Go"
 description: "Dành cho lập trình viên Go — ánh xạ các mẫu ngôn ngữ sang Verum."
 locale: "vi"
 canonicalId: "migrating/from-go"
-canonicalSha256: "7d5209bdcfe3c414"
+canonicalSha256: "bdf2e14196256f6b"
 slug: "/vi/docs/migrating/from-go"
 ---
 
@@ -27,7 +27,7 @@ kiểu tổng là kiểu thực thụ, lỗi là giá trị nhưng chặt chẽ 
 | `chan T` (có bộ đệm) | `let (tx, rx) = bounded<T>(N)` |
 | `chan T` (không bộ đệm) | gần nhất là `bounded<T>(1)` — dung lượng phải dương |
 | `go f()` | `spawn f()` |
-| `select { case ... }` | `select { arm.await => ... }` (biểu thức từ khóa) |
+| `select { case ... }` | `select { v = arm.await => ... }` (biểu thức từ khóa) |
 | `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
 | `sync.WaitGroup` | `WaitGroup` |
 | `sync.Once` | `Once`, `OnceLock<T>` |
@@ -37,7 +37,7 @@ kiểu tổng là kiểu thực thụ, lỗi là giá trị nhưng chặt chẽ 
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | toán tử `?` |
 | `errors.Is` / `errors.As` | khớp mẫu (pattern matching) trên kiểu tổng lỗi |
-| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Printf("x=%d", x)` | `print(f"x={x}")` |
 | `fmt.Sprintf(...)` | literal định dạng `f"..."` |
 | `import "foo/bar"` | `mount foo.bar` |
 | `package foo` | đường dẫn mô-đun xác định theo cấu trúc thư mục |
@@ -278,8 +278,8 @@ hiện phát cảnh báo `[coherence]`.
 type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
 
 match user.manager {
-    Maybe.Some(m) => print(&f"manager: {m.name}"),
-    Maybe.None    => print(&"top-level"),
+    Maybe.Some(m) => print(f"manager: {m.name}"),
+    Maybe.None    => print("top-level"),
 }
 ```
 
@@ -289,12 +289,12 @@ Không có lỗi giải tham chiếu con trỏ `nil` ngay từ thiết kế.
 
 ## Hiệu năng {#performance}
 
-- **Tham chiếu CBGR (1,2–1,7 ns mỗi lần kiểm tra)** có chi phí xấp xỉ
+- **Tham chiếu CBGR (ngân sách thiết kế < 15 ns, thường ở mức vài nano-giây thấp mỗi lần kiểm tra)** có chi phí xấp xỉ
   một lần kiểm tra biên mảng trong Go — rẻ hơn nhiều so với việc tăng bộ đếm tham chiếu.
   Phân tích thoát (escape analysis) loại bỏ hoàn toàn bước kiểm tra cho những tham chiếu
   có thể nâng cấp lên `&checked T`.
-- **Tệp nhị phân gốc qua LLVM** với tối ưu hóa mạnh mẽ — kỳ vọng tốc độ
-  đạt 0,9–1,0× so với C.
+- **Tệp nhị phân gốc qua LLVM** với tối ưu hóa mạnh mẽ — hướng tới
+  ngang bằng tốc độ C bản địa.
 - **Không có GC.** Quản lý bộ nhớ qua RAII + CBGR (tham chiếu thế hệ dựa trên quyền năng). Không có khoảng dừng GC.
 - **`Mutex<T>` dựa trên hệ điều hành (futex)**: `core.sync.mutex.Mutex<T>` chặn
   luồng OS khi có tranh chấp, với chi phí cực thấp khi không tranh chấp và không
@@ -317,7 +317,7 @@ Không có lỗi giải tham chiếu con trỏ `nil` ngay từ thiết kế.
 | `pprof` | `verum profile` (đo thời gian các pha biên dịch và mô hình chi phí CBGR tĩnh) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (tích hợp sẵn) |
-| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `go test -coverprofile=cover.out` | `verum test --coverage` (gắn bộ đếm hàm; xuất ra tệp chưa được cài đặt) |
 | `delve` (trình gỡ lỗi) | `verum dap` (máy chủ DAP) |
 
 ---

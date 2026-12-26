@@ -4,7 +4,7 @@ title: "메타프로그래밍"
 description: "Verum 메타프로그래밍 시스템 — 어트리뷰트, 파생(derive), 매크로, 인용(quote), 리터럴 핸들러, 컴파일 타임 리플렉션을 하나로 통합하여 컴파일 타임과 런타임에 동일한 언어를 사용합니다."
 locale: "ko"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/ko/docs/language/meta/overview"
 ---
 
@@ -127,7 +127,17 @@ quote {
 
 ### 리터럴 핸들러 {#literal-handlers}
 
-태그드 리터럴(`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`, `sh#"..."`)은 컴파일러의 `LiteralRegistry`를 통해 컴파일 타임에 파싱되고 검증됩니다. 사용자 정의 핸들러는 `@tagged_literal("tag")`와 `@interpolation_handler("name")`으로 선언합니다. [리터럴 핸들러](./literal-handlers)를 참고하십시오.
+태그드 리터럴(`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`, `sh#"..."`)은
+`verum_types`에서 명목 도메인 타입을 할당받으며, `LiteralRegistry`의
+컴파일 타임 파서(`verum_compiler::api::compile_with_config`의
+`MacroExpansionPhase` 중에 호출됨)와 쌍을 이룹니다. 기본 CLI
+`CompilationPipeline`(`verum check`, `verum run`, `verum build`)에서는
+`LiteralRegistry` 콘텐츠 검증이 실행되지 않으며, `json#`과 `sh#`는 기본적인
+파싱 시점 구조 검사를 받고 `sh#`는 `ShellCommand.new(...)`로 직접
+로우어링됩니다. 사용자 정의 핸들러는 `@tagged_literal("tag")`와
+`@interpolation_handler("name")`으로 선언합니다.
+[태그드 리터럴](/ko/docs/language/tagged-literals) 및
+[리터럴 핸들러](./literal-handlers)를 참고하십시오.
 
 ### 네 가지 매크로 종류 {#the-four-macro-kinds}
 
@@ -185,7 +195,7 @@ Verum은 컴파일 타임 구문 생성을 네 가지 표면 형식으로 구성
 | `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord` 또는 `Default` 추가 | `@derive(...)` |
 | 사용자 정의 파생 핸들러 정의 | `meta fn`에 `@derive_macro("Name")` 사용 |
 | 컴파일 타임 평가를 상수로 인라인화 | `@const(expr)` 또는 `meta fn` |
-| 타입 지정된 SQL, 정규식, JSON, URI, 셸 리터럴 검증 | 내장 태그드 리터럴(`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| 도메인 타입 지정 SQL, 정규식, JSON, URI, 셸 리터럴 작성 | 내장 태그드 리터럴(`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
 | 도메인 특화 태그드 리터럴 추가 | `meta fn`에 `@tagged_literal("tag")` 사용 |
 | 보간된 값을 자동으로 이스케이프 | `meta fn`에 `@interpolation_handler("name")` 사용 |
 | 구문을 패턴 매칭하여 더 단순한 구문으로 변환 | 선언적 `meta name(params) { pattern => expr }` |

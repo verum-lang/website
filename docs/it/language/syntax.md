@@ -4,7 +4,7 @@ title: "Sintassi"
 description: "La superficie lessicale e sintattica completa di Verum."
 locale: "it"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/it/docs/language/syntax"
 ---
 
@@ -82,10 +82,11 @@ parole chiave rifiutate in posizione di binding e di tutte le parole chiave cont
 | **Contratti**        | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some`    |
 | **Dimostrazioni**    | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **Tipi**             | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **Valori**           | `true`, `false`, `null`                                              |
+| **Valori**           | `true`, `false`                                                      |
 
-L'enumerazione completa è normativa e si trova in
-**[Parole chiave](/it/docs/reference/keywords)**.
+Verum non ha alcuna parola chiave o letterale `null`; l'assenza è
+rappresentata da `Maybe.None`. L'enumerazione completa è normativa e si trova
+in **[Parole chiave](/it/docs/reference/keywords)**.
 
 ### Identificatori {#identifiers}
 
@@ -219,12 +220,15 @@ ma l'abbassamento degli specificatori di formato non effettua ancora il dispatch
 :::
 
 Le stringhe grezze multiriga (`"""..."""`) non elaborano sequenze di escape e
-non interpolano; un `"""` letterale all'interno del corpo viene sottoposto a escape
-raddoppiandolo in `""""`:
+non interpolano. Le virgolette incorporate `"` e `""` non richiedono escape; una
+sequenza di tre o più `"` consecutivi chiude il letterale, e ogni virgoletta in
+eccesso oltre la sequenza di chiusura `"""` viene conservata come virgoletta
+finale letterale:
 
 ```verum
-let r1 = """content with " inside""";        // le virgolette singole non richiedono escape
-let r2 = """""value""""";                    // """ letterale raddoppiato in """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value" (4 virgolette finali -> 1 " letterale + """)
+let r3 = """""double-quoted""""";            // ""double-quoted"" (5 virgolette finali -> 2 "" letterali + """)
 ```
 
 Per stringhe multiriga con interpolazione, usa `f"""..."""` (con
@@ -239,11 +243,15 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-I letterali etichettati sono **validati a tempo di compilazione** dalla grammatica del tag
-e producono valori tipizzati (`JsonValue`, `SqlQuery`, `Regex`, `Url`,
-`DateTime`, `IpAddress`…). Vedi
+I letterali etichettati portano un tag di dominio che assegna un tipo nominale
+(`Json`, `SqlQuery`, `Regex`, `Uri`, `DateTime`, `IpAddr`, `ShellCommand`, …)
+anziché un semplice `Text`. Nella pipeline CLI predefinita, `json#` e `sh#`
+ricevono controlli strutturali al momento del parsing e `sh#` si abbassa
+direttamente a `ShellCommand`; il parsing completo del contenuto a tempo di
+compilazione tramite `LiteralRegistry` viene eseguito in `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`). Vedi
 **[Letterali etichettati](/it/docs/language/tagged-literals)** per il
-registro completo.
+registro completo e gli attuali confini di validazione.
 
 ### Letterali carattere {#character-literals}
 

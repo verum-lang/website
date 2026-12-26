@@ -5,7 +5,7 @@ description: "Kiến tạo / Kiểm chứng / Thực thi: ba chiều độc lậ
 slug: "/vi/docs/architecture-types/cve/three-axes"
 locale: "vi"
 canonicalId: "architecture-types/cve/three-axes"
-canonicalSha256: "1a142ef71235c21f"
+canonicalSha256: "511a058c73c26184"
 ---
 
 # CVE — ba trục (C / V / E) {#cve-three-axes-c-v-e}
@@ -53,7 +53,7 @@ tính toán — mà ngôn ngữ có thể thao tác như một thực thể hạ
 | Chế độ | Ý nghĩa | Bề mặt Verum |
 |------|---------|---------------|
 | **Có mặt (Present)** | Bộ kiến tạo được hiện thực hóa; chứng nhân tính toán được. | `fn id<T>(x: T) -> T { x }` — hàm đồng nhất đa hình là một bộ kiến tạo. |
-| **Bán phần (Partial)** | Bộ kiến tạo đã được phát biểu; kiểu chứng nhân tồn tại nhưng chưa chỉ ra được phần tử nào thuộc về nó. | `type Halts(p: Program);` (không có bộ kiến tạo) |
+| **Bán phần (Partial)** | Bộ kiến tạo đã được phát biểu; kiểu chứng nhân tồn tại nhưng chưa chỉ ra được phần tử nào thuộc về nó. | `type Halts is (Program);` (không có bộ kiến tạo) |
 | **Vắng mặt (Absent)** | Không có bộ kiến tạo, dù chỉ là bán phần; khẳng định thuần túy mang tính mô tả. | "Bài toán này rất khó." |
 
 ### 1.2 Tại sao tính kiến tạo lại quan trọng {#1-2-why-constructiveness-matters}
@@ -67,10 +67,12 @@ kiểm chứng, sự phân biệt này có hệ quả thực tế:
 - Một chứng minh phi kiến tạo chỉ báo cho chương trình biết chứng nhân
   tồn tại nhưng không cung cấp cách nào để thu được nó.
 
-Đường ống `verum extract` + trích xuất chương trình của Verum dựa trên
-tính kiến tạo. Một `[T]` Định lý chỉ có nội dung chứng minh cổ điển
-sẽ trích xuất được về siêu lý thuyết nhưng không trích xuất thành mã
-chạy được.
+Thiết kế của `verum extract` + trích xuất chương trình của Verum dựa trên
+tính kiến tạo (`verum extract` hiện phát ra các khung mã nguồn theo từng đích —
+`.vr`, `.ml`, `.lean`, `.v` — từ các thuộc tính `@extract` / `@extract_witness` /
+`@extract_contract` thay vì thực hiện trích xuất hạng thức chứng minh đã
+tinh chế đầy đủ). Một `[T]` Định lý chỉ có nội dung chứng minh cổ điển
+vẫn ở mức siêu lý thuyết thay vì quy giản thành mã chạy được.
 
 ### 1.3 Tính kiến tạo so với tính liên quan chứng minh {#1-3-constructiveness-vs-proof-relevance}
 
@@ -156,7 +158,7 @@ khác nhau về mặt vận hành. Đánh đồng chúng là nguồn gốc đi�
 những phán đoán mơ hồ che lấp trạng thái thực của một tạo tác. Trục
 CVE-E dựa trên **một** trong các nghĩa này và phải phân biệt rõ nó với
 các nghĩa lân cận. Kiểu liệt kê `ExecutabilitySense` của Verum
-(`core/architecture/types.vr::ExecutabilitySense`) phơi bày cả ba;
+(`core.architecture.types.ExecutabilitySense`) phơi bày cả ba;
 chốt kiểm định tính đúng đắn `executability_sense_canonical_unique`
 (`core/architecture/types.vr`) cưỡng chế rằng chỉ có đúng một trong số
 đó (`StructuralReadiness`) làm neo cho CVE-E.
@@ -190,7 +192,7 @@ khởi phát điển hình cho va chạm ngữ vực
 triển khai lại.
 
 Hàm trợ giúp của Verum `executability_sense_is_canonical_e` (phản chiếu
-phương thức nhân `ExecutabilitySense::is_canonical_e`) xác nhận rằng
+phương thức nhân `verum_kernel::arch::ExecutabilitySense::is_canonical_e`) xác nhận rằng
 trong ba bộ kiến tạo của nó chỉ có `StructuralReadiness` là E chuẩn tắc:
 
 | Bộ kiến tạo              | `is_canonical_e()` |
@@ -231,8 +233,10 @@ C, V và E vì đó là những thứ thực sự được đưa vào sản ph�
 
 Đây cũng là lý do [đường ống trích xuất chương
 trình](../../verification/program-extraction.md) của Verum là một phân
-hệ hạng nhất chứ không phải tính năng phụ: bản thân quá trình trích xuất
-*chính là* trục E được vận hành hóa.
+hệ hạng nhất chứ không phải tính năng phụ: quá trình trích xuất được thiết kế
+để vận hành hóa trục E (với `verum extract` hiện phát ra các khung mã nguồn
+theo từng đích `.vr`, `.ml`, `.lean`, và `.v` từ các thuộc tính `@extract`,
+trong khi hạ bậc hạng thức chứng minh đã tinh chế đầy đủ vẫn tách biệt).
 
 ### 3.3 Tính thực thi được so với hiệu năng {#3-3-executability-vs-efficiency}
 

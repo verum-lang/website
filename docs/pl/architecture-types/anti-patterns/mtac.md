@@ -5,7 +5,7 @@ description: "Pasmo MTAC: niespójność czasowa, kruchość kontrfaktyczna, bra
 slug: "/pl/docs/architecture-types/anti-patterns/mtac"
 locale: "pl"
 canonicalId: "architecture-types/anti-patterns/mtac"
-canonicalSha256: "3b2324d7d1768f48"
+canonicalSha256: "fd3e684d0a69595b"
 ---
 
 # Antywzorce modalno-czasowe (AP-027 .. AP-032) {#modal-temporal-anti-patterns-ap-027-ap-032}
@@ -160,7 +160,7 @@ musi obejmować wszystkich pięciu kanonicznych obserwatorów (`EndUser`,
 **Dlaczego to ma znaczenie.** Zgodnie z architektoniczną zasadą Yonedy dwie
 architektury są równoważne w sensie Yonedy wtedy i tylko wtedy, gdy
 rzuty dla każdego kanonicznego obserwatora są zgodne (zob.
-[`core.architecture.yoneda`](../../verification/proofs)). Refaktoryzacja
+[`core.architecture.yoneda`](../operationalisation.md#2-10-core-architecture-yoneda)). Refaktoryzacja
 deklarowana jako równoważna w sensie Yonedy przy jednoczesnej zmianie rzutu
 dla któregokolwiek obserwatora — lub pominięciu kanonicznych obserwatorów w
 sprawdzeniu — stanowi niepoprawne roszczenie równoważności.

@@ -4,7 +4,7 @@ title: 비동기 및 동시성
 description: "Verum 문서: 비동기 및 동시성."
 locale: "ko"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/ko/docs/language/async-concurrency"
 ---
 
@@ -102,7 +102,7 @@ let handle = spawn { fetch(url).await };
 구분은 [태스크 결과 경계](/ko/docs/cookbook/async-basics#task-results-and-join-errors)를
 참고하십시오.
 
-**알려진 제한 사항:** 동일한 핸들을 두 번 `await`하는 코드가 허용되었습니다.
+**알려진 제한 사항:** 동일한 핸들을 두 번 `await`하는 코드는 현재 허용됩니다.
 검사기가 단일 소비자(single-consumer) 핸들 규율을 강제할 것이라고 의존하지 마십시오.
 태스크 결과를 수집할 때는 핸들을 값으로 소비하십시오.
 
@@ -410,8 +410,11 @@ async_worker_threads = 0          # 자동 워커 수
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

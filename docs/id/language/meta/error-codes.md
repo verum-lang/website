@@ -4,15 +4,14 @@ title: Diagnostik Meta
 description: "Referensi lengkap kode galat sistem meta (`M0xx`–`M6xx`), galat fungsi-meta posisi-ekspresi (`E0410`, `E0441`–`E0446`), peringatan atribut (`W0400`–`W0403`), peringatan tahap (`W1000`–`W1002`), dan anjuran linter-meta."
 locale: "id"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "534e82bf1741bd90"
+canonicalSha256: "a43a6c0e2b1c6031"
 slug: "/id/docs/language/meta/error-codes"
 ---
 
 # Diagnostik subsistem meta {#meta-subsystem-diagnostics}
 
 Subsistem metaprogramming memancarkan diagnostik terstruktur melalui pipeline
-diagnostik kompilator standar (`verum build`, `verum check`, LSP, dan
-`--format json`).
+diagnostik kompilator standar (`verum build`, `verum check`, dan LSP).
 
 Halaman ini mendokumentasikan setiap kode yang dipancarkan oleh:
 
@@ -38,7 +37,7 @@ inferensi tipe:
 | `E0444` | Argumen fungsi-meta melanggar `ArgKind`-nya (`TextLiteral`, `Ident`, `Numeric`, `Float`, `Interval`), atau penanda tipe kubikal digunakan pada posisi nilai. |
 | `E0445` | Galat waktu-kompilasi dimunculkan oleh pemanggilan `@error("...")` milik program itu sendiri. |
 | `E0446` | Fungsi-meta beraritas bukan nol ditulis telanjang tanpa tanda kurung (tidak dapat diteruskan sebagai nilai; bungkus dalam lambda). |
-| `E0000` / `W0000` | Diagnostik dimunculkan langsung oleh kode waktu-kompilasi (`@compile_error` / `@compile_warning`). |
+| `E0000` / `W0000` | Diagnostik dimunculkan di dalam `meta fn` melalui bawaan `compile_error` / `compile_warning` (`using [CompileDiag]`); pada posisi ekspresi, gunakan `@error("...")` (`E0445`) atau `@warning("...")`. |
 
 ## Peringatan atribut deklarasi, derive, dan tahap {#declaration-attribute-derive-and-stage-warnings}
 
@@ -215,9 +214,13 @@ error[M402]: Hygiene violation for 'x': accidental capture of caller binding
    = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-Meneruskan `--format json` ke `verum build` atau `verum check` memancarkan
-objek diagnostik JSON yang dapat dibaca mesin dan cocok untuk perkakas editor
-serta pipeline CI.
+`verum build` dan `verum check` merender diagnostik dalam bentuk yang dapat
+dibaca manusia pada stderr (kedua perintah tersebut saat ini tidak menerima
+flag `--format json`). Diagnostik JSON yang dapat dibaca mesin tersedia
+melalui LSP dan pada perintah yang mendukung keluaran JSON, seperti
+`verum lint --format json`, `verum test --format json`,
+`verum bench --format json`, `verum audit --format json`, dan
+`verum verify --lsp-mode`.
 
 ## Lihat juga {#see-also}
 

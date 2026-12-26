@@ -5,7 +5,7 @@ description: "Kỷ luật bảo vệ khung CVE khỏi các cạm bẫy phản tr
 slug: "/vi/docs/architecture-types/cve/articulation-hygiene"
 locale: "vi"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE — vệ sinh diễn đạt (L6) {#cve-articulation-hygiene-l6}
@@ -320,7 +320,7 @@ $$
 $$
 
 `FixpointClass` phía Verum
-(`core/architecture/types.vr::FixpointClass`, được phản chiếu bởi
+(`core.architecture.types.FixpointClass`, được phản chiếu bởi
 `verum_kernel::arch::FixpointClass`) cư trú trực tiếp trong bộ phân loại
 phổ quát này: nó là kiểu bản ghi
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$
@@ -364,7 +364,8 @@ chuẩn tắc $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$:
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | theo trích dẫn |
 
 Một chứng nhân được dựng một cách thuận tiện bằng cách gọi
-`fixpoint_class_banach()` (khớp với `FixpointClass::banach()` ở phía nhân),
+`fixpoint_class_banach()` (khớp với
+`verum_kernel::arch::FixpointClass::banach()` ở phía nhân),
 đồng thời phơi bày phạm trù và lớp tự đồng cấu như các trường hạng nhất
 có thể truy vấn thay vì giấu chúng bên trong một thẻ phẳng.
 
@@ -382,7 +383,7 @@ thành phần đều được kiểm thử chốt bởi `pin_fixpoint_class_four
 trong `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 **`SelfReferenceWitness`**
-(`core/architecture/types.vr::SelfReferenceWitness`) đóng gói cặp
+(`core.architecture.types.SelfReferenceWitness`) đóng gói cặp
 toán tử + điểm bất động cùng với lớp điểm bất động được trích dẫn:
 
 ```verum
@@ -395,7 +396,7 @@ public type SelfReferenceWitness is {
 
 Chứng nhân nằm trong `ShapeDeclarations.self_reference:
 Maybe<SelfReferenceWitness>`
-(`core/architecture/types.vr::ShapeDeclarations`) song hành cùng
+(`core.architecture.types.ShapeDeclarations`) song hành cùng
 `purpose`, `substrate`, `anchoring`, và `e_sense`. Vị từ
 `check_self_reference_without_operator` của `AP-040` trong
 `crates/verum_kernel/src/arch_anti_pattern.rs` cưỡng chế rằng bất kỳ

@@ -4,7 +4,7 @@ title: 컴프리헨션
 description: "통합 절 문법을 사용하는 리스트, 스트림, 맵, 집합, 제너레이터 컴프리헨션."
 locale: "ko"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/ko/docs/language/comprehensions"
 ---
 
@@ -141,7 +141,7 @@ fn main() {
 
 ## 제너레이터 — `gen{expr for ... }` {#generators-gen-expr-for}
 
-컨테이너 형태 중 가장 지연 평가되는 형태입니다. 메모리 구체화(materialisation)도, 스트림 배관(plumbing)도 없이 오직 이터레이터 프로토콜만 사용합니다. `gen{…}` 표현식은 `Generator<T>`로 평가되며, 함수는 이를 구체 타입 이름으로 반환하거나 존재 타입 `some I: Iterator<Item = T>` 뒤에 숨길 수 있습니다. Verum에는 반환 위치의 `impl Trait` 문법 설탕이 없으며 `some`이 실제 키워드입니다([제네릭 → 존재 타입](/ko/docs/language/generics#existential-types) 참조).
+컨테이너 형태 중 가장 지연 평가되는 형태입니다. 메모리 구체화(materialisation)도, 스트림 배관(plumbing)도 없이 오직 이터레이터 프로토콜만 사용합니다. `gen{…}` 표현식은 `Generator<T>`로 평가되며, 함수는 이를 구체 타입 이름으로 반환하거나 표준 존재 반환 타입 문법인 `some I: Iterator<Item = T>` 뒤에 숨길 수 있습니다(문법에서는 정적 프로토콜 타입으로 `implement Protocol` 및 `impl Protocol`도 허용하지만, `some`이 관용적인 존재 타입 형식입니다. [제네릭 → 존재 타입](/ko/docs/language/generics#existential-types) 참조).
 
 ```verum
 fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
@@ -157,7 +157,7 @@ let g = gen{ i * i for i in 0..5 };
 ```
 
 :::caution{title="현재 `gen{...}` 표현식의 제한 사항"}
-`core.async.generator.Generator<T>`가 `Iterator`를 구현하고 있음에도, `gen{...}` 표현식에 대해 추론되는 제네릭 `Generator<T>` 타입은 아직 타입 검사기에서 `Iterator` 메서드 디스패치가 연결되어 있지 않습니다. `.collect()`나 `.next()`를 호출하면 `error<E400>`이 발생하고, `for`로 구동하면 `error<E405>`가 발생합니다. 현재 실행 가능한 지연 이터레이터를 사용하려면 `core.async.generator`의 생성자(`Generator.from_fn`, `generator_from_fn`, `generator_unfold`, `generator_range`, `generator_repeat`, `generator_successors`)를 사용하거나 제너레이터 함수(`fn*`)를 정의하십시오.
+`core.async.generator.Generator<T>`가 `Iterator`를 구현하고 있음에도, `gen{...}` 표현식에 대해 추론되는 제네릭 `Generator<T>` 타입은 아직 타입 검사기에서 `Iterator` 메서드 디스패치가 연결되어 있지 않습니다. `.collect()`나 `.next()`를 호출하면 `error<E400>`이 발생하고, `for`로 구동하면 `error<E405>`가 발생합니다. 실행 가능한 지연 이터레이터를 사용하려면 `core.async.generator`의 생성자(`Generator.from_fn`, `generator_from_fn`, `generator_unfold`, `generator_range`, `generator_repeat`, `generator_successors`)를 사용하거나 제너레이터 함수(`fn*`)를 정의하십시오.
 :::
 
 파서 주의 사항 하나: 반복 대상 위치에 직접 배치하면(`for v in gen{…}`) `{`가 루프 본문으로 해석되므로, 먼저 `let`에 제너레이터를 바인딩하거나 `(gen{…})`처럼 괄호로 감싸십시오. 이는 `if` 조건문의 레코드 리터럴과 동일한 모호성 해소 규칙입니다.
@@ -222,7 +222,7 @@ let lazy_r = stream[0..100];             // 지연 평가 [0, 100)
 let inc    = stream[0..=100];            // 지연 평가 [0, 100]
 ```
 
-스트림 리터럴은 파서(`stream_literal_expr`)에서 허용되며 VBC(Verum 바이트코드) 로우어링도 갖추고 있으나, 현재 스트림 리터럴에 대한 독립 실행형 타입 추론에는 추가적인 타입 문맥이 필요합니다. 현재 바로 실행 가능한 스트림을 사용하려면 `core.async.stream`의 생성자(`iter`, `stream_once`, `stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`, `stream_unfold`, `interval`)를 사용하십시오([`stdlib/async`](/ko/docs/stdlib/async) 참조).
+스트림 리터럴은 파서(`stream_literal_expr`)에서 허용되며 VBC(Verum 바이트코드) 로우어링도 갖추고 있으나, 현재 스트림 리터럴에 대한 독립 실행형 타입 추론에는 추가적인 타입 문맥이 필요합니다. 실행 가능한 스트림을 사용하려면 `core.async.stream`의 생성자(`iter`, `stream_once`, `stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`, `stream_unfold`, `interval`)를 사용하십시오([`stdlib/async`](/ko/docs/stdlib/async) 참조).
 
 ## 스트림 패턴 {#stream-patterns}
 

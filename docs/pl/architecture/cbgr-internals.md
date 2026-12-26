@@ -4,7 +4,7 @@ title: Szczegóły wewnętrzne CBGR
 description: "Dokumentacja Verum: Szczegóły wewnętrzne CBGR."
 locale: "pl"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/pl/docs/architecture/cbgr-internals"
 ---
 
@@ -200,7 +200,7 @@ osiąga `GEN_MAX`:
    zgłaszając panikę przy przepełnieniu `UInt16` na `0xFFFF`, zamiast
    po cichu zawinąć licznik i dopuścić do aliasingu ABA).
 2. Resetuje `generation` z powrotem do `GEN_INITIAL` za pomocą CAS.
-3. Powiadamia globalnego menedżera epok (`core/mem/epoch.vr::notify_generation_wraparound`).
+3. Powiadamia globalnego menedżera epok (`core.mem.epoch.notify_generation_wraparound` w `core/mem/epoch.vr`).
 
 Każda nieaktualna referencja niosąca poprzednią epokę nie przejdzie
 walidacji przy kolejnej dereferencji, nawet jeśli 32-bitowy licznik

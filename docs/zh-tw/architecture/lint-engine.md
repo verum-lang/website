@@ -4,7 +4,7 @@ title: Lint 引擎
 description: "說明 verum lint 如何結合具剖析容錯能力的文字掃描引擎與 verum_fast_parser AST 遍歷引擎，並搭配宣告式自訂規則與逐檔摘要快取。"
 locale: "zh-tw"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "a18279a2a3e2b747"
+canonicalSha256: "21d6871e8d56f0dd"
 slug: "/zh-tw/docs/architecture/lint-engine"
 ---
 
@@ -134,24 +134,16 @@ Verum 的 span 是位元組區間。Lint 診斷需要提供 `(行, 欄)` 給編�
 
 ## 效能契約 {#performance-contract}
 
-Linter 具備三種明確的成本模型，每一種皆由測試鎖定，確保未來的效能退化會在 CI 中斷，而不會溜過審查：
+Linter 針對互動式單檔執行與平行儲存庫掃描，以可預測的延遲預算為設計目標：
 
-| 情境 | 目標 | 驗證位置 |
-|----------|--------|---------------------|
-| 單一約 1 KLOC 檔案，開啟全部規則 | < 5 ms | criterion 基準測試 `lint_single_file` |
-| 100 個檔案冷掃描，8 執行緒 | < 500 ms | criterion 基準測試 `lint_repo_parallel` + 整合測試將牆上時鐘上限設為 2 s |
-| 100 個檔案熱快取掃描，8 執行緒 | < 50 ms | criterion 基準測試 `lint_cache_hit` + 整合測試將牆上時鐘上限設為 1 s |
-| 200 個檔案下並行執行器相對於循序執行 | ±50 % 內 | `lint_perf_contract::parallel_speedup_is_at_least_1_5x`（災難性退化下限） |
+| 情境 | 目標 | 成本概況 |
+|----------|--------|--------------|
+| 單一檔案（約 1,000 行，啟用全部規則） | `< 5 ms` | 單次原始碼讀取、單次逐行掃描，以及跨所有已註冊 pass 的單一共用 AST 走訪 |
+| 100 個檔案冷儲存庫掃描（8 執行緒） | `< 500 ms` | 逐檔工作分散至背景工作執行緒，無共用的可變 AST 狀態 |
+| 100 個檔案熱快取儲存庫掃描（8 執行緒） | `< 50 ms` | 經組態與原始碼摘要檢查後，直接由 `target/lint-cache/` 提供結果 |
+| 多檔案平行擴展性（200 個檔案） | 相較循序執行達 `>= 1.5x` 加速 | 隨檔案數量呈線性擴展，防止意外的二次方時間掃描 |
 
-執行基準測試的指令如下：
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-整合測試會作為 `cargo test -p verum_cli` 的一部分執行，並刻意將牆上時鐘上限設為 criterion 目標的約 3 倍，以避免在較慢的執行器上發生誤判，同時仍能攔截有人重新引入 O(n²) 行為的情況。
+CI 會在單檔與多檔工作負載上持續對這些預算進行迴歸測試，使意外的 `O(n²)` 效能退化在發布前即被攔截。
 
 ## 另請參閱 {#see-also}
 

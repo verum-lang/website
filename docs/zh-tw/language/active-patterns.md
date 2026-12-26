@@ -4,7 +4,7 @@ title: 主動模式
 description: "F# 風格的使用者自訂模式 — 全模式、部分模式與參數化模式。"
 locale: "zh-tw"
 canonicalId: "language/active-patterns"
-canonicalSha256: "338e160592facad1"
+canonicalSha256: "272b4e3851b09d28"
 slug: "/zh-tw/docs/language/active-patterns"
 ---
 
@@ -109,7 +109,7 @@ match temperature {
 回傳 `Maybe<T>` 的模式為**部分模式**：在匹配時，它會產生一個 `T`，讓匹配分支能夠進行繫結：
 
 ```verum
-pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int();
+pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int().ok();
 
 match input {
     ParseInt()(n) => print(f"parsed {n}"),
@@ -122,13 +122,18 @@ match input {
 參數化的部分模式運作方式相同：
 
 ```verum
+mount core.text.regex.Regex;
+
 pattern RegexMatch(re: Text)(s: &Text) -> Maybe<List<Text>> =
-    Regex.new(re).captures(s).map(|caps| caps.groups());
+    match Regex.new(re) {
+        Result.Ok(compiled) => compiled.captures(s.clone()),
+        Result.Err(_) => Maybe.None,
+    };
 
 fn describe(email: &Text) {
     match email {
         RegexMatch("^([^@]+)@([^@]+)$")(groups) =>
-            print(f"user = {groups[0]}, domain = {groups[1]}"),
+            print(f"user = {groups[1]}, domain = {groups[2]}"),
         _ => print("invalid email"),
     }
 }
@@ -139,7 +144,7 @@ fn describe(email: &Text) {
 ```verum
 pattern HeadTail<T>(xs: &List<T>) -> Maybe<(T, List<T>)> =
     if xs.is_empty() { Maybe.None }
-    else { Maybe.Some((xs[0], xs.slice_from(1))) };
+    else { Maybe.Some((xs[0], xs.slice(1, xs.len()))) };
 
 match items {
     HeadTail()((h, t)) => process(h, t),
@@ -155,7 +160,7 @@ match items {
 let [Positive() & Even() & first, ..] = numbers
     else { fallback() };
 
-for (InRange(0, 255)(byte), offset) in stream.enumerate() {
+for (InRange(0, 255)() & byte, offset) in stream.enumerate() {
     write_at(offset, byte);
 }
 
@@ -188,17 +193,14 @@ match n {
 
 ## 可見性 {#visibility}
 
-`public pattern` 與其他任何項目一樣會被匯出；私有模式則僅限於模組內部。模式可定義於實作區塊中，並繼承實作者的泛型參數。
+`public pattern` 與其他任何頂層項目一樣會被匯出；私有模式則僅限於模組內部。主動模式永遠是頂層宣告——`implement` 區塊僅允許函式、相關型別、常數與證明子句，不允許 `pattern` 項目——因此作用於泛型型別的模式必須自行宣告其型別參數：
 
 ```verum
-// 模式屬於頂層項目：語法中的 `impl_item` 允許
-// `fn`、型別別名、常數與證明子句 — 不包含 `pattern` — 因此
-// 作用於某型別的模式必須自行攜帶其型別參數。
 public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
-    forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1];
 
 match numbers {
-    List.Sorted() => "already sorted",
+    Sorted() => "already sorted",
     _ => "needs sort",
 }
 ```
@@ -236,12 +238,12 @@ match n {
 ## 宣告速查表 {#declaration-cheatsheet}
 
 | 形式 | 宣告方式 | 匹配點用法 |
-|--------------------------------------|-----------------------------------------------------------|--------------------------|
-| 全模式，無參數 | `pattern Even(n) -> Bool = n%2==0;` | `Even()` |
-| 全模式，帶參數 | `pattern InRange(lo, hi)(n) -> Bool = lo<=n<=hi;` | `InRange(0, 100)()` |
-| 部分模式，無參數 | `pattern Parse(s) -> Maybe<Int> = s.parse_int();` | `Parse()(n)` |
-| 部分模式，帶參數 | `pattern Match(re)(s) -> Maybe<Text> = re.find(s);` | `Match(rx#"...")(g)` |
-| 泛型部分模式 | `pattern First<T>(xs) -> Maybe<T> = xs.first();` | `First()(h)` |
+|--------------------------------------|---------------------------------------------------------------------------|----------------------|
+| 全模式，無參數 | `pattern Even(n: Int) -> Bool = n % 2 == 0;` | `Even()` |
+| 全模式，帶參數 | `pattern InRange(lo: Int, hi: Int)(n: Int) -> Bool = lo <= n && n <= hi;` | `InRange(0, 100)()` |
+| 部分模式，無參數 | `pattern Parse(s: &Text) -> Maybe<Int> = s.parse_int().ok();` | `Parse()(n)` |
+| 部分模式，帶參數 | `pattern Match(re: Regex)(s: &Text) -> Maybe<Text> = re.find(s.clone());` | `Match(rx#"...")(g)` |
+| 泛型部分模式 | `pattern First<T>(xs: &List<T>) -> Maybe<T> = xs.first();` | `First()(h)` |
 
 ## 語法 {#grammar}
 

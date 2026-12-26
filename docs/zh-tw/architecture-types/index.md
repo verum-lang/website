@@ -5,7 +5,7 @@ description: "Verum 的架構型別系統 — 使架構本身成為具型別且�
 slug: "/zh-tw/docs/architecture-types"
 locale: "zh-tw"
 canonicalId: "architecture-types/index"
-canonicalSha256: "09a19f9e02cd3370"
+canonicalSha256: "d0a7d2a2cc3d39e7"
 ---
 
 # 架構即型別 (ATS-V) {#architecture-as-types-ats-v}
@@ -224,7 +224,7 @@ $ verum arch query --at src/checkout.vr --json # 推斷能力列與鎖定能力�
 $ verum audit --arch-discharges                # 46 種反模式 + 核心架構內建函式
 $ verum audit --counterfactual                 # 若更換一項決策會發生什麼變化？
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
-$ verum audit --differential-kernel            # 兩個獨立核心達成一致
+$ verum audit --differential-kernel            # 3 插槽檢查：替換 + NbE + kernel_v0 策略包裝器
 $ verum audit --reflection-tower               # 序數索引的後設健全性
 $ verum audit --bundle                         # 目前關卡執行診斷；不提出彙總證明宣告
 ```

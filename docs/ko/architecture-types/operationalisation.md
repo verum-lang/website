@@ -5,7 +5,7 @@ description: "ATS-V 방법론적 개념이 Verum 측에서 `public fn`으로 어
 slug: "/ko/docs/architecture-types/operationalisation"
 locale: "ko"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # 운용화(Operationalisation) — 순수 데이터 헬퍼와 건전성 핀 {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -83,7 +83,7 @@ ATS-V는 세 개의 계층에 존재합니다:
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | 안정적인 감사 태그입니다. |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | 연대기적 부분 순서입니다. 비교 불가능한 쌍에 대해서는 `false`를 반환합니다. |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | `d.chosen`이 `Some(_)`인 경우에만 참입니다. |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | `d.chosen`이 `Maybe.Some(_)`인 경우에만 참입니다. |
 | `observer_tag(o)`                  | `Observer → Text`                | 안정적인 감사 태그입니다. |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | 표준 5인 명단(`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`)입니다. |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | 안정적인 감사 태그입니다. |
@@ -140,6 +140,8 @@ ATS-V는 세 개의 계층에 존재합니다:
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | 안정적인 감사 태그입니다. |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | `@arch_module(...)`의 고정된 13개 기본 필드 이름입니다. |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | 핀: 기본 명단 크기가 정확히 13개인지 확인합니다. |
+
+`core.architecture.parse.ArchParseError`는 5개의 표준 Verum 오류 배리언트(`UnknownField`, `InvalidValue`, `MissingRequired`, `UnknownVariant`, `NotAnArchModuleAttribute`)를 노출하고 `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다(반면 `verum_kernel::arch_parse::ArchParseError`는 중복 선언 또는 필드를 위한 커널 전용 6번째 배리언트 `DuplicateDeclaration`을 추가합니다).
 
 고정된 13개 기본 필드 이름(`exposes`, `requires`, `preserves`, `consumes`, `at_tier`, `foundation`, `stratum`, `lifecycle`, `cve_closure_C`, `cve_closure_V_strategy`, `cve_closure_E`, `composes_with`, `strict`) 외에도 `verum_kernel::arch_parse::parse_arch_module`은 레코드 필드 `declarations` (`ShapeDeclarations`) 및 `cve_closure` (`CveClosure`, 세 개의 평면 `cve_closure_*` 필드와 동등함)를 허용합니다.
 
@@ -244,7 +246,7 @@ Verum 측 헬퍼는 `verum_kernel::arch::*`에 있는 Rust 측 계산을 미러�
 - `stratum_is_admissible`은 배리언트에 대해 매칭합니다 — 4개 분기입니다.
 - `foundation_directly_subsumed_by`는 쌍에 대해 매칭합니다 — 유한 사례 분석입니다.
 - `tier_compatible_with`는 본질적으로 동일한 형태이며 내부에 유계(bounded) `tier_list_contains` 순회를 포함합니다.
-- `cve_closure_degree`는 세 필드 레코드에서 `Some` 판별자를 셉니다.
+- `cve_closure_degree`는 세 필드 레코드에서 `Maybe.Some` 판별자를 셉니다.
 - `time_point_precedes`는 쌍에 대해 매칭합니다 — 분기하는 미래들은 명시적으로 비교 불가능합니다.
 
 순수 데이터가 *아닌* 것들:
@@ -334,4 +336,4 @@ module my_app.corpus_root;
 
 ## 8. 배리언트 명명 참고 — `Tier.Check` {#8-variant-naming-note-tier-check}
 
-`core.architecture.types.Tier`와 `verum_kernel::arch::Tier`는 모두 타입 검사 전용 실행 티어의 이름을 (`TierCheck`가 아닌) `Check`로 지정합니다. 커널 파서 `verum_kernel::arch_parse::parse_tier`는 `@arch_module(at_tier: Tier.Check)`에서 `Tier.Check`를 허용하고, `Tier.TierCheck`는 `UnknownVariant { kind: "Tier", value: "TierCheck" }`로 거부합니다. 교차 측 정렬 테스트 `pin_tier_variants_aligned`는 양쪽 모두 `Check` 식별자를 유지하도록 강제합니다.
+`core.architecture.types.Tier`와 `verum_kernel::arch::Tier`는 모두 타입 검사 전용 실행 티어의 이름을 (`TierCheck`가 아닌) `Check`로 지정합니다. 커널 파서 `verum_kernel::arch_parse::parse_tier`는 `@arch_module(at_tier: Tier.Check)`에서 `Tier.Check`를 허용하고, `Tier.TierCheck`는 `ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }`로 거부합니다. 교차 측 정렬 테스트 `pin_tier_variants_aligned`는 양쪽 모두 `Check` 식별자를 유지하도록 강제합니다.

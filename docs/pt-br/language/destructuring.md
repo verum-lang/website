@@ -4,7 +4,7 @@ title: Desestruturação
 description: "Desestruturação de tuplas, arrays, registros e padrões aninhados em `let`, atribuição e parâmetros."
 locale: "pt-br"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/pt-br/docs/language/destructuring"
 ---
 
@@ -96,7 +96,9 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### Variantes {#variants}
 
-A desestruturação de variantes combina formas de registro e de tupla:
+A desestruturação de variantes combina formas de registro e de tupla. Como um
+tipo soma com múltiplas variantes é **refutável**, `let` simples é rejeitado —
+use `let ... else`, `if let` ou `match`:
 
 ```verum
 type Event is
@@ -104,10 +106,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // variante de tupla
-let Event.Keypress { code, modifiers } = ev; // variante de registro
-let Event.Tick = ev;                         // variante unitária
+let Event.Click(pos) = ev else { return; };  // variante de tupla refutável
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+Um `let` simples só é válido para um tipo irrefutável de variante única.
 
 ## Atribuição com desestruturação {#destructuring-assignment}
 
@@ -124,11 +132,14 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // atribuição por posição no array
 ```
 
-Atribuição com desestruturação de registro:
+Atribuição com desestruturação de registro reatribui variáveis mutáveis
+existentes nomeadas pelo padrão:
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // atualiza o campo timeout
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // reatribui a variável local `timeout`
+cfg.timeout = timeout;
 ```
 
 ### Atribuição composta com desestruturação {#compound-assignment-with-destructuring}
@@ -149,7 +160,7 @@ Quando uma desestruturação pode falhar — um padrão refutável — use `let 
 para forçar um desvio divergente:
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -178,8 +189,8 @@ na saída do escopo tanto no Nível 0 quanto no Nível 1 AOT.
 Vários padrões refutáveis podem ser encadeados com `&&` em `if`/`while`:
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -193,7 +204,7 @@ Os vínculos acumulam-se: `a` está em escopo ao avaliar o padrão de
 `while let` funciona da mesma maneira:
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -220,22 +231,26 @@ for (i, item) in items.enumerate() {
 
 ## Desestruturação em parâmetros de função {#destructuring-in-function-parameters}
 
-O padrão de um parâmetro pode ser qualquer padrão:
+O padrão de um parâmetro pode ser qualquer padrão **irrefutável** (tuplas,
+registros, arrays de tamanho fixo):
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// Rejeitado — uma variante de um tipo soma multivariante é refutável:
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
 Padrões em parâmetros devem ser **irrefutáveis** — eles precisam sempre
-casar. Um padrão refutável (por exemplo, uma variante) na posição de parâmetro
-é um erro de compilação. Use `match` dentro do corpo quando precisar
-de uma forma refutável.
+casar. Um padrão refutável (como uma variante de um tipo soma multivariante) na
+posição de parâmetro é um erro de compilação. Use `match` dentro do corpo
+quando precisar de uma forma refutável.
 
 ## Restante e descarte {#rest-and-ignore}
 
@@ -269,14 +284,21 @@ Desestruturação, atribuição e `let else` suportam todas as formas aninhadas.
 
 ## Atributos em padrões {#attributes-on-patterns}
 
-Vínculos individuais de padrão podem carregar atributos, para dicas de
-otimização ou documentação:
+Padrões de parâmetros de função podem carregar atributos válidos para
+parâmetros, como `@unused`, `@noescape` ou `@no_alias`:
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+Atributos direcionados a funções ou tipos, como `@must_use` e `@cold`,
+anexam-se à declaração de função ou tipo em vez de parâmetros individuais
+(`W0401`) ou vinculações `let` (instruções `let` não aceitam atributos entre
+`let` e o padrão).
 
 ## Gramática {#grammar}
 

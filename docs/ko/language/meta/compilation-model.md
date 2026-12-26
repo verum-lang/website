@@ -4,7 +4,7 @@ title: "컴파일 모델"
 description: "Verum 컴파일러가 메타프로그래밍을 스케줄링하는 방식 — 다중 패스 아키텍처, 메타 샌드박스, 결정성 보장 및 리소스 제한을 설명합니다."
 locale: "ko"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/ko/docs/language/meta/compilation-model"
 ---
 
@@ -30,12 +30,18 @@ cog의 소스 파일이 AST로 파싱되고, 메타 레지스트리 단계(`crat
 
 ### 패스 2 — 매크로 확장 {#pass-2-expand-macros}
 
-매크로 확장 단계에서는 패스 1 레지스트리를 사용하여 컴파일 타임 구문을 확장합니다:
+패스 1 레지스트리를 사용하여 `MacroExpansionPhase`(`crates/verum_compiler/src/phases/macro_expansion.rs`, `verum_compiler::api::compile_with_config`에 연결됨)가 컴파일 타임 구문을 확장합니다:
 
 1. 내장 소스 파생(`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow` 및 프로젝트의 `Ord`와 `Default`)은 일반 `implement` 블록을 생성합니다.
-2. 태그 리터럴은 `LiteralRegistry`를 통해 파싱 및 검증됩니다.
+2. 태그 리터럴(`LiteralKind::Tagged`)은 `LiteralRegistry`를 통해 파싱 및 검증됩니다.
 3. `MetaLinter`는 안전하지 않은 패턴(`@safe`/`@unsafe`)에 대해 메타 함수를 분석합니다.
 4. 인용 스플라이스(quote splice)는 위생(hygiene) 시스템 아래에서 확장되며, 이후 우발적인 캡처를 잡기 위한 스플라이스 후 위생 검사가 이어집니다.
+
+:::note{title="기본 CLI 파이프라인 vs `MacroExpansionPhase`"}
+
+기본 CLI `CompilationPipeline` (`verum check`, `verum run`, `verum build`)은 태그 리터럴에 대해 `LiteralRegistry::parse_literal`을 호출하지 않습니다. `verum_fast_parser`가 `json#`과 `sh#`의 기본 구조를 검사하고, `verum_types`가 명목 태그 타입을 할당하며, `verum_vbc`가 `sh#`를 `ShellCommand.new(...)`로 직접 로어링합니다. 정확한 파이프라인 경계는 **[태그 리터럴](/ko/docs/language/tagged-literals)** 및 **[리터럴 핸들러](./literal-handlers)**를 참조하십시오.
+
+:::
 
 ### 패스 3 — 시맨틱 분석 {#pass-3-semantic-analysis}
 

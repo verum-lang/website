@@ -1,9 +1,9 @@
 ---
-title: "`Shared<T>`와 `Weak<T>`를 이용한 순환 참조 끊기"
+title: "Shared<T>와 Weak<T>를 이용한 순환 참조 끊기"
 description: "다중 소유자 힙, 참조 카운팅, 메모리 누수 없이 순환 참조 끊기."
 locale: "ko"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "0cc5b63b9288910b"
+canonicalSha256: "c52b1488619dd0c7"
 slug: "/ko/docs/cookbook/shared-ownership"
 ---
 

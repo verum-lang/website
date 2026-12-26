@@ -4,7 +4,7 @@ title: "關鍵字"
 description: "Verum 保留字、不可繫結字與上下文關鍵字的完整三層級參考。"
 locale: "zh-tw"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/zh-tw/docs/reference/keywords"
 ---
 
@@ -151,7 +151,7 @@ let is_ready = true;        // 有效
 | `ghost` | `theorem` 與 `lemma` 宣告中僅用於證明且會被抹除的合約子句前綴。 |
 | `some` | 存在型別（existential type）前綴（`some I: Iterator<Item = Int>`）。 |
 | `dyn` | 動態協定物件型別前綴（`dyn Display`）。 |
-| `universe` | 泛型中的宇宙層級（universe-level）參數（`fn id<universe u, A: Type(u)>(x: A) -> A`）。 |
+| `universe` | 泛型中的宇宙層級（universe-level）參數（`fn retain_at<universe u>(value: Type(u)) -> Type(u)`）。 |
 | `Type` | 型別宇宙（`Type`、`Type(0)`、`Type(u)`）與種類註記（`F: Type -> Type`）。 |
 | `Prop` | 與證明無關之命題宇宙（`Prop : Type(1)`）。 |
 | `Level` | 宇宙層級種類註記（`u: Level`）。 |

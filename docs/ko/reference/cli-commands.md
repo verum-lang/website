@@ -4,7 +4,7 @@ title: CLI 명령어
 description: "Verum 문서: CLI 명령어."
 locale: "ko"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "bc888653b0e625ab"
+canonicalSha256: "220aa63b27801ba4"
 slug: "/ko/docs/reference/cli-commands"
 ---
 
@@ -17,11 +17,25 @@ slug: "/ko/docs/reference/cli-commands"
 
 ### `verum new <name>` {#verum-new}
 
-새 프로젝트를 생성합니다.
+새 Verum 프로젝트를 생성합니다.
 
-### `verum init [path]` {#verum-init-path}
+플래그:
+- `-p, --profile <application|systems|research>` — 사용 가능한 기능을 제어하는 언어 프로파일입니다.
+- `-t, --template <binary|library|web-api|cli-app>` — 생성할 프로젝트 템플릿입니다(기본값 `binary`).
+- `--lib` — 라이브러리 프로젝트를 생성합니다(`--template library`의 축약형).
+- `--vcs <git|none>` — 초기화할 버전 관리 시스템입니다(기본값 `git`).
+- `--path <DIR>` — `./<name>` 대신 지정한 디렉터리에 프로젝트를 생성합니다.
 
-기존 디렉터리를 초기화합니다.
+### `verum init --profile <PROFILE>` {#verum-init-profile}
+
+현재 디렉터리에서 Verum 프로젝트를 초기화합니다.
+
+플래그:
+- `-p, --profile <application|systems|research>` (필수) — 사용 가능한 기능을 제어하는 언어 프로파일입니다.
+- `-t, --template <binary|library|web-api|cli-app>` — 생성할 프로젝트 템플릿입니다(기본값 `binary`).
+- `--lib` — 라이브러리 프로젝트를 생성합니다(`--template library`의 축약형).
+- `--force` — 기존 `verum.toml`을 덮어씁니다.
+- `--name <NAME>` — 프로젝트 이름을 재정의합니다(기본값: 현재 디렉터리 이름).
 
 ### `verum deps add <name>` {#verum-deps-add}
 
@@ -240,6 +254,10 @@ Verum의 정적 분석 스위트입니다. `verum.toml`의 `[lint]` 블록을 �
   환경 변수를 통해서도 선택할 수 있습니다.
 - `--explain <RULE>` — 규칙에 대한 문서, 위반 예시, 권장 수정 방법을
   출력합니다.
+- `--open` — 시스템 브라우저에서 규칙의 온라인 문서 페이지를 엽니다
+  (`--explain <RULE>`이 필요합니다).
+- `--inspect` — 저장된 워크스페이스 소스를 검사하고 검토된 편집 내용이 담긴
+  리비전 바인딩 JSON 리포트를 방출합니다(표준 린트 플래그와 함께 사용할 수 없습니다).
 - `--list-rules` — 알려진 모든 규칙과 카테고리 및 기본 심각도를
   출력합니다.
 - `--validate-config` — 설정 로더의 검증기만 실행하여 0 또는 0이 아닌 값으로
@@ -248,10 +266,8 @@ Verum의 정적 분석 스위트입니다. `verum.toml`의 `[lint]` 블록을 �
   (`HEAD~1`, `origin/main`, `abc123`, …).
 - `--severity <LEVEL>` — 지정한 수준 이상만 보고합니다
   (`error | warn | info | hint`).
-- `--format <FMT>` — `pretty`(기본값) | `json` | `sarif` |
-  `github-actions` | `tap`.
-- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — 단일 규칙
-  재정의(deny / warn / allow / forbid). 빌드 시점 플래그와 동일한 규칙입니다.
+- `--format <FMT>` — `pretty`(기본값) | `human` | `json` | `sarif` |
+  `github-actions` (`gha`) | `tap`.
 - `--watch` — 파일 변경 시 다시 린트합니다. 초기 스캔을 실행한 뒤
   워처가 파일 시스템 이벤트를 디바운싱(300 ms)하여 파이프라인을 재실행합니다.
   배너 줄(`Watching for changes`, `change detected`)은 stderr로 출력됩니다.
@@ -271,9 +287,15 @@ Verum의 정적 분석 스위트입니다. `verum.toml`의 `[lint]` 블록을 �
 - `--max-warnings <N>` — 경고가 `N`개를 초과하면 실행을 실패 처리합니다
   (둘 다 설정된 경우 `--deny-warnings`보다 우선하며, `N=0`은 `--deny-warnings`와 동일합니다).
 - `--new-only-since <GIT_REF>` — `--since`와 같지만 `<GIT_REF>` 시점에도 존재했던 이슈를
-  추가로 걸러내어 현재 브랜치에서 새로 도입된 이슈만 표시합니다.
-- `--list-groups` — 모든 프리셋 / 그룹(`verum.strict`, `verum.pedantic` 등)과
+  추가로 걸러내어 현재 브랜치에서 새로 도입된 이슈만 표시합니다
+  (`--since`와 함께 사용할 수 없습니다).
+- `--list-groups` — 모든 린트 그룹(`verum::correctness`, `verum::strict`,
+  `verum::pedantic`, `verum::nursery`, `verum::deprecated`)과
   각 그룹에 포함된 규칙을 나열합니다.
+
+`verum lint`의 규칙별 심각도 재정의는 `verum.toml`의 `[lint.severity]`나
+소스 내 `@allow` / `@warn` / `@deny` 속성으로 구성하며, `-D` / `-W` / `-A` / `-F`
+플래그는 `verum lint`가 아니라 `verum build` 컴파일러 린트에 적용됩니다.
 
 #### `--format json` 사용 시 출력 순서 {#output-ordering-with-format-json}
 

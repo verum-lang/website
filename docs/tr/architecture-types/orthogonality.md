@@ -5,7 +5,7 @@ description: "Verum'un neden üç bağımsız statik izleme boyutu taşıdığı
 slug: "/tr/docs/architecture-types/orthogonality"
 locale: "tr"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "ce610216623ad7e1"
+canonicalSha256: "640b4e8855328911"
 ---
 
 # Üç ortogonal eksen — Capability, Property, Context {#three-orthogonal-axes-capability-property-context}
@@ -72,7 +72,10 @@ fn log_result(x: Int) -> Int
 
 - **Yetkinlik (Capability):** *cog*, mimari yetkinlik yüzeyini
   sabitlerken `requires` içinde `Capability.Read(ResourceTag.Logger)`
-  (veya kanonik özel etiket `Capability.Custom("logger")`) bildirir.
+  (veya `@arch_module(...)` içinde `Capability.Custom("logger")`
+  biçiminde yazılan ve `core.architecture.types.Capability` içindeki
+  `Capability.CustomCapability("logger")` Verum varyantına karşılık gelen
+  kanonik özel yetkinlik) bildirir.
   İşlevin kendisi yeni bir mimari bildirim getirmez.
 - **Hesaplama özelliği (Property):** `{IO}` — gövde `Logger` üzerinden
   G/Ç gerçekleştirir.
@@ -124,9 +127,11 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 
 - **Yetkinlik (Capability):** `cog`,
   `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)` (giden
-  gRPC için), `Capability.Read(ResourceTag.Logger)` ve
-  `Capability.Custom("tracing")` (`core.architecture.capability_ontology`
-  içindeki kanonik yetkinlik ontolojisinden) yetkinliklerini sabitler.
+  gRPC için), `Capability.Read(ResourceTag.Logger)` ve `@arch_module(...)`
+  içinde `Capability.Custom("tracing")` (Verum `Capability`
+  numaralandırmasında `Capability.CustomCapability("tracing")` olarak
+  temsil edilir ve `core.architecture.capability_ontology` içinde
+  kayıtlıdır) yetkinliklerini sabitler.
 - **Hesaplama özelliği (Property):** `{Async, Fallible, IO}`.
 - **Bağlam (Context):** `using [FraudClient, Logger, Tracer]`.
 
@@ -367,8 +372,10 @@ uygulanır; bir bağlam kısıtı ise *tek bir* çağrıya uygulanır.
 Hayır. `using [Logger]` bir *çalışma zamanı DI bağlamasıdır* — çağrı
 noktasında `provide` aracılığıyla bir `Logger` sağlayıcısı verilmelidir.
 Karşılık gelen mimari yetkinlik `Capability.Read(ResourceTag.Logger)`
-(veya `Capability.Custom("logger")`) olup, `@arch_module(...)` içinde
-derleme zamanlı bir mimari izindir. İkisi farklı katmanlarda yaşar ve
+(veya `core.architecture.types.Capability` içinde
+`Capability.CustomCapability("logger")` olarak temsil edilen
+`@arch_module(...)` yazımı `Capability.Custom("logger")`) olup,
+`@arch_module(...)` içinde derleme zamanlı bir mimari izindir. İkisi farklı katmanlarda yaşar ve
 farklı soruları yanıtlar.
 
 ### "Cebirsel etkiler tam olarak bu değil mi?" {#aren-t-algebraic-effects-exactly-this}

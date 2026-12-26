@@ -1,10 +1,10 @@
 ---
-sidebar_position: 4
+sidebar_position: 6
 title: 專案結構
 description: Verum 專案的結構剖析——檔案、模組、可見性與工作區。
 locale: "zh-tw"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "2b4c142b5333fe7f"
+canonicalSha256: "566f09f984162119"
 slug: "/zh-tw/docs/getting-started/project-structure"
 ---
 
@@ -50,8 +50,8 @@ my-project/src/
 | `tests/` | 整合測試——每個檔案對應一個執行檔 |
 | `benches/` | 內建統計基準測試，可使用 `verum bench` 執行 |
 | `examples/` | 可執行範例，可使用 `verum run examples/<name>.vr` 執行 |
-| `proofs/` | 匯出的 `.verum-cert` 憑證套件（由 `@verify(certified)` 產生） |
-| `target/` | 建置產物（已加入 gitignore）。包含 `debug/`、`release/`，以及 `target/smt-cache/`——內容定址的 SMT 結果快取。 |
+| `proofs/` | 選用的定理憑證目錄（`verum elaborate-proof` 預設輸出至 `<source-dir>/elaborated/*.vproof`；可用 `--output-dir` 覆寫；一般的跨專案外部證明匯出目前不可用） |
+| `target/` | 建置產物（已加入 gitignore）：`debug/`、`release/`、`doc/`，以及使用 `--closure-cache` 時產生的 `target/.verum_cache/closure-hashes/`。預設的驗證快取位於 `.verum/verify-cache`（可透過 `[verify].cache_dir` 設定）。 |
 | `verum.lock` | 相依性鎖定檔案（亦接受大寫開頭的 `Verum.lock`） |
 
 必要項目只有三個：`verum.toml`、`src/`，以及 `src/` 內的 `main.vr` 或 `lib.vr` 其中之一。
@@ -91,7 +91,7 @@ tls          = []
 metrics      = ["dep:optional-dep"]
 
 [verify]
-default_strategy       = "formal"   # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
+default_strategy       = "formal"   # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
 solver_timeout_ms      = 10000
 enable_telemetry       = true
 persist_stats          = true
@@ -99,8 +99,10 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-target       = ""              # "" = host
-opt_level    = 0               # 0..3
+# 前瞻性區段（目前生效的控制項：[llvm].target_triple / --target、
+# [profile.*] 與 [linker].lto）。
+target       = "native"        # "native" = host
+opt_level    = 2               # 0..3
 incremental  = false
 lto          = false
 panic        = "unwind"        # unwind | abort
@@ -114,7 +116,7 @@ overflow_checks = false
 lto             = true
 
 [runtime]
-cbgr_mode            = "mixed"   # all | mixed | optimized
+cbgr_mode            = "mixed"   # managed | checked | mixed | unsafe
 async_scheduler      = "work_stealing"
 async_worker_threads = 0         # 0 = CPU count
 futures              = true
@@ -134,7 +136,7 @@ coherence_check_depth  = 16
 
 這份範例對應執行 `verum new --profile application` 後產生的典型 `verum.toml`，為便於閱讀做了精簡。完整結構還涵蓋 `[codegen]`、`[meta]`、`[protocols]`、`[context]`、`[safety]`、`[test]`、`[debug]`、`[lsp]`、`[registry]` 與 `[verify.modules]` 等區段。
 
-`default_strategy` 與設定檔 `verification` 欄位支援全部十三種驗證策略——`runtime`、`static`、`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent` 與 `synthesize`——以及會留存稽核紀錄的 `assume` 逃脫機制與僅限資訊檔使用的 `none` 哨兵值。各項策略的具體行為請參閱[漸進式驗證](/zh-tw/docs/verification/gradual-verification)。
+`[verify].default_strategy` 接受九種數值：`runtime`、`static`、`formal`、`proof`、`fast`、`thorough`、`reliable`、`certified` 與 `synthesize`（任何其他數值皆無法通過資訊檔驗證）。`[profile.*].verification` 接受 `none`、上述九種策略，以及無底線的小寫拼寫 `complexitytyped`、`coherentstatic`、`coherentruntime` 與 `coherent`（設定檔層級沒有 `assume`）。全部十三種策略——包含帶底線拼寫的 `complexity_typed`、`coherent_static`、`coherent_runtime` 與 `coherent`——以及會留存稽核紀錄的 `assume` 逃脫機制，皆可用於原始碼層級的 `@verify(...)` / `@assume(...)` 屬性。（在 CBGR 原則方面，`[runtime].cbgr_mode` 接受 `managed`、`checked`、`mixed` 或 `unsafe`，而 `[profile.*].cbgr_checks` 則接受 `all`、`optimized`、`proven` 或 `audit-points`。）各項策略的具體行為請參閱[漸進式驗證](/zh-tw/docs/verification/gradual-verification)。
 
 完整結構與所有可設定欄位請參閱 [reference/verum-toml](/zh-tw/docs/reference/verum-toml)。
 
@@ -146,9 +148,9 @@ coherence_check_depth  = 16
 |--------|---------------|-------------------------------|----------|
 | `application`（預設） | 禁止 | `runtime` / `runtime` | 服務、CLI 工具、Web API（預設安全）。 |
 | `systems` | 允許 | `runtime` / `runtime` | 配置器、驅動程式、FFI、作業系統與底層程式碼。 |
-| `research` | 允許 | `formal` / `certified` | 相依型別、形式化證明、大量使用 SMT 的研究專案。 |
+| `research` | 禁止 | `formal` / `certified` | 相依型別、形式化證明、大量使用 SMT 的研究專案。 |
 
-你可以透過 `[verify]`、`[safety]`、`[build]` 或 `[profile.*]` 覆寫任何個別設定。
+你可以透過 `[verify]`、`[safety]`、`[llvm]`、`[linker]` 或 `[profile.*]` 覆寫任何個別設定。
 
 ## 模組系統 {#the-module-system}
 
@@ -263,8 +265,8 @@ fn addition_commutes() {
     assert(1 + 2 == 2 + 1);
 }
 
-// Property-based test — harness picks 100 random (Int, Int) pairs and
-// shrinks any failure to a minimal counterexample.
+// Property-based test — harness generates 256 random List<Int> inputs
+// by default and shrinks any failure to a minimal counterexample.
 @property
 fn sort_is_idempotent(xs: List<Int>) {
     assert_eq(xs.sorted().sorted(), xs.sorted());
@@ -299,13 +301,13 @@ Verum 內建統計基準測試架構（`verum bench`），具備暖機預算（w
 
 ```verum
 @bench
-fn sort_1000_random() using [Benchmark] {
-    // The context is `Benchmark`; `Bencher` is what it hands you.
-    let xs = random_ints(1000);
-    let mut b = Benchmark.new("sort_1000_random");
-    b.iter(|| xs.clone().sort());
+fn sort_1000_random() {
+    let mut xs = random_ints(1000);
+    xs.sort();
 }
 ```
+
+`verum bench` 會探索零引數的 `@bench` 函式並直接計時（使用 `--interp` 時於 Tier 0 同行程內執行，預設則透過合成的驅動二進位檔於 Tier 1 AOT 執行）。
 
 執行：
 
@@ -415,16 +417,16 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 
 ```
 target/
-├── debug/              # `verum build` output
-│   ├── my-project      # binary (or my-project.cog for libraries)
-│   └── deps/           # per-cog object files
-├── release/            # `verum build --release` output
-├── doc/                # `verum doc` output (HTML docs)
-├── proof-cache/        # SMT solver memos (speed up re-verification)
-└── expand/             # `verum expand` outputs (macro expansions)
+├── debug/                      # `verum build` output
+│   ├── my-project              # binary (or my-project.cog for libraries)
+│   └── deps/                   # per-cog object files
+├── release/                    # `verum build --release` output
+├── doc/                        # `verum doc` output (HTML docs)
+└── .verum_cache/
+    └── closure-hashes/         # `verum verify --closure-cache` incremental cache
 ```
 
-刪除 `target/` 是安全的，系統會從頭重新產生。`proof-cache/` 值得保留——它保存快取的 SMT 結果，可大幅加速後續驗證。
+刪除 `target/` 是安全的，系統會從頭重新產生。預設的磁碟驗證快取位於 `target/` 之外的 `.verum/verify-cache`（可透過 `[verify].cache_dir` 設定）——保留它可大幅加速後續驗證。
 
 ## 忽略模式 {#ignore-patterns}
 

@@ -4,7 +4,7 @@ title: 屬性
 description: "Verum 中的編譯期 `@name` 註解：衍生實作、記憶體配置、驗證、FFI、最佳化、測試與條件編譯。"
 locale: "zh-tw"
 canonicalId: "language/attributes"
-canonicalSha256: "183935ec7d50e9d2"
+canonicalSha256: "09442f5a6bb944e1"
 slug: "/zh-tw/docs/language/attributes"
 ---
 
@@ -72,15 +72,19 @@ type Flags is {
 ### 驗證 — `@verify` {#verification-verify}
 
 ```verum
-@verify(runtime)      // 僅執行期斷言
-@verify(static)       // 靜態型別層級與 CBGR 檢查
-@verify(formal)       // 完整 SMT 驗證（建議的正式環境預設值）
-@verify(fast)         // 短逾時；對困難目標可能會放棄
-@verify(proof)        // 使用者提供的策略證明，由可信核心重新檢查
-@verify(thorough)     // 具延長逾時與終止檢查的組合競速（portfolio race）
-@verify(reliable)     // thorough + 雙求解器一致同意
-@verify(certified)    // reliable + 可匯出的可信核心重檢證明憑證
-@verify(synthesize)   // 從規格合成項（term）
+@verify(runtime)           // 僅執行期斷言
+@verify(static)            // 靜態型別層級與 CBGR 檢查
+@verify(formal)            // 完整 SMT 驗證（建議的正式環境預設值）
+@verify(fast)              // 短逾時；對困難目標可能會放棄
+@verify(proof)             // 使用者提供的策略證明，由可信核心重新檢查
+@verify(thorough)          // 具延長逾時與終止檢查的組合競速（portfolio race）
+@verify(reliable)          // thorough + 雙求解器一致同意
+@verify(certified)         // reliable + 可匯出的可信核心重檢證明憑證
+@verify(synthesize)        // 從規格合成項（term）
+@verify(complexity_typed)  // 有界算術多項式時間驗證
+@verify(coherent_static)   // 靜態操作一致性檢查
+@verify(coherent_runtime)  // coherent_static + 執行期監視器發出
+@verify(coherent)          // 完整的雙向靜態 + 執行期一致性驗證
 ```
 
 策略控制你想要的**保證類型**；求解器子系統則透過權能路由器挑選**哪個後端**來清償驗證義務。
@@ -92,21 +96,30 @@ type Flags is {
 | `runtime` | — | 不適用 | — | — | 開發／除錯，接受執行期成本 |
 | `static` | — | 不適用 | — | — | 僅結構／CBGR 檢查 |
 | `formal` | ✓ | 1× | — | — | 精化義務的預設策略 |
+| `proof` | ✓ / 策略 | 1× | 核心重檢 | — | 使用者提供的策略證明 |
 | `fast` | ✓ | 0.3× | — | — | IDE／輸入即時檢查，接受部分覆蓋率 |
-| `thorough` | ✓ | 2× | 組合（portfolio） | — | 發行建置，擴大完備性 |
-| `certified` | ✓ | 3× | 組合 + 核心重播 | ✓ | 隨附發佈證明憑證 |
+| `thorough` | ✓ | 2× | 組合（portfolio） | — | 發行建置，強制不變量與終止檢查 |
+| `reliable` | ✓ | 2× | 雙求解器一致同意 | — | 需要求解器一致同意的高保證程式碼 |
+| `certified` | ✓ | 3× | 組合 + 核心重播 | ✓ | 隨附發佈可匯出證明憑證 |
 | `synthesize` | ✓ | 5× | — | — | 從規格推導函式主體 |
+| `complexity_typed` | ✓ | 有界 | — | — | 有界算術多項式時間片段 |
+| `coherent_static` | ✓ | 1× | — | — | 編譯期操作一致性檢查 |
+| `coherent_runtime` | ✓ | 1× | — | — | `coherent_static` 加上執行期監視器發出 |
+| `coherent` | ✓ | 2× | 雙向 | — | 完整靜態 + 執行期一致性驗證 |
 
 求解器端的調整參數（逾時、記憶體上限、量詞策略、快取）位於 `verum.toml` 的 `[verify.solver]` 區段下 — 請參閱**[驗證 → 求解器調校](/zh-tw/docs/verification/solver-tuning)** 與**[驗證 → SMT 路由](/zh-tw/docs/verification/smt-routing)**。
 
 **優先順序**（由高至低）：
 
-1. CLI 旗標（`verum verify --strategy thorough`）。
+1. CLI 旗標（`verum verify --mode thorough` 或 `-m thorough`）。
 2. 若設定了 `--verify-profile <name>`，則採用 `[verify.profiles.<name>]`。
-3. 針對該模組子樹函式的 `[verify.modules."<path>"]`。
-4. 項目上的 `@verify(<strategy>)` 屬性。
-5. 頂層的 `[verify].default_strategy`。
-6. 內建預設值（`formal`）。
+3. 項目上的 `@verify(<strategy>)` 屬性。
+4. 頂層的 `[verify].default_strategy`。
+5. 內建預設值（`formal`）。
+
+:::note{title="每個模組的資訊清單覆寫"}
+`[verify.modules."<path>"]` 會被 `verum.toml` 資訊清單剖析器接受為保留的未來擴充區段，但每個模組的分派目前尚未接線至驗證管線。請使用項目層級的 `@verify(...)` 屬性，或搭配 `--verify-profile` 使用具名的 `[verify.profiles.<name>]` 設定檔來進行有效覆寫。
+:::
 
 `@verify` 不可重複（在同一項目上疊加兩次會產生 `W0403`）。若要串接後備策略，請寫在單一屬性中（`@verify([proof, static, runtime])`）：
 
@@ -117,13 +130,20 @@ fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
 }
 ```
 
-階段層級的 `VerificationConfig.mode`（位於 `[verify]`）會作為未加註記函式的後備選項：
+專案層級的後備驗證會在 `verum.toml` 中透過 `[verify].default_strategy`（用於驗證管線）與 `[profile.<name>].verification`（用於建置設定檔）進行組態：
 
-| `[verify].mode` | 對無 `@verify` 之 `fn` 的影響 |
-|---|---|
-| `runtime` | 完全跳過 SMT（等同於 `@verify(runtime)`） |
-| `auto` | 進行 SMT 驗證（預設等同 `formal`） |
-| `proof` | 導向至策略證明／核心重播 |
+```toml
+[verify]
+default_strategy = "formal"       # 13 種文法策略中的任一種
+
+[profile.release]
+verification = "certified"        # 任一策略或 "none"（小寫，不含底線）
+```
+
+| 設定 | 預設值 | 可接受的值 |
+|---|---|---|
+| `[verify].default_strategy` | `"formal"` | 13 種文法策略中的任一種（`runtime`、`static`、`formal`、`proof`、`fast`、`thorough`、`reliable`、`certified`、`synthesize`、`complexity_typed`、`coherent_static`、`coherent_runtime`、`coherent`）。 |
+| `[profile.<name>].verification` | `"runtime"` | `"none"` 或任何以小寫序列化的驗證層級（`runtime`、`static`、`fast`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`synthesize`、`complexitytyped`、`coherentstatic`、`coherentruntime`、`coherent`）。 |
 
 ### 決定性 — `@deterministic_fp` {#determinism-deterministicfp}
 

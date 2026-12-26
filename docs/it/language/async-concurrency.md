@@ -4,7 +4,7 @@ title: Async e concorrenza
 description: "Documentazione di Verum: Async e concorrenza."
 locale: "it"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/it/docs/language/async-concurrency"
 ---
 
@@ -114,7 +114,7 @@ supporto alla cancellazione né inserisce un livello di join-error. Vedi
 [confini dei risultati dei task](/it/docs/cookbook/async-basics#task-results-and-join-errors)
 per la distinzione, soprattutto quando `T` è a sua volta un `Result`.
 
-**Limitazione nota:** l'attesa dello stesso handle due volte risultava
+**Limitazione nota:** l'attesa dello stesso handle due volte è attualmente
 accettata. Non fare affidamento sul verificatore per imporre una disciplina
 di handle a singolo consumatore. Consuma gli handle per valore quando
 raccogli i risultati dei task.
@@ -448,8 +448,11 @@ descritti in
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {
