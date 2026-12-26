@@ -4,7 +4,7 @@ title: "Cấu hình lint"
 description: "Tài liệu Verum: Cấu hình lint."
 locale: "vi"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "49127def75c18460"
+canonicalSha256: "0093222e327d0ad4"
 slug: "/vi/docs/reference/lint-configuration"
 ---
 
@@ -23,9 +23,10 @@ bộ duyệt AST thông thường không thể làm được:
 - **Nhận thức kiểu tinh chỉnh (Refinement-aware)** — quy tắc có thể đọc
   hình dạng vị từ (`Int{ x > 0 }`) và phản hồi trước các ràng buộc dư
   thừa hoặc bị thiếu.
-- **Nhận thức quyền năng (Capability-aware)** — các khai báo `@cap` tham
-  gia vào quyết định của quy tắc (ví dụ: *"dùng `unsafe { … }` ở đây
-  là hợp lệ, nhưng chỉ khi hàm có khai báo `@cap(unsafe, …)`"*).
+- **Nhận thức quyền năng (Capability-aware)** — các quy tắc `[lint.capability_policy]`
+  được cấu hình cho các chú thích quyền năng tường minh (lưu ý: `@cap(...)`
+  hiện chưa được đăng ký trong bộ xác thực thuộc tính và phát ra `W0400`;
+  xem [bộ đăng ký thuộc tính](/vi/docs/reference/attribute-registry)).
 - **Nhận thức ngữ cảnh (Context-aware)** — mệnh đề `using [Database, Logger]`
   là đầu vào hạng nhất của quy tắc.
 - **Nhận thức tầng CBGR (CBGR-tier-aware)** — tham chiếu được quản lý
@@ -255,6 +256,13 @@ disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
+
+:::note{title="Trạng thái dự kiến của thuộc tính `@cap(...)`"}
+Các khóa lược đồ `[lint.capability_policy]` bên dưới được phân tích cú pháp trong `verum.toml`,
+nhưng `@cap(...)` chưa được đăng ký trong bộ xác thực thuộc tính của trình biên dịch
+(việc sử dụng `@cap(...)` hiện phát ra `W0400`; xem
+[Tham chiếu → Bộ đăng ký thuộc tính](/vi/docs/reference/attribute-registry)).
+:::
 
 ```toml
 [lint.capability_policy]

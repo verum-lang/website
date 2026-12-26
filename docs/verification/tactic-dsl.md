@@ -116,6 +116,10 @@ Inside a theorem's proof block, invoke custom tactics by name (with
 optional type arguments and parentheses):
 
 ```verum
+tactic ring_law() {
+    ring
+}
+
 theorem add_mul_comm(a: Int, b: Int, c: Int):
     a * (b + c) == a * b + a * c
 {

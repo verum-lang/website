@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5（ドメイン）。core-tests/security/labels は Label バリアント、Labeled 構築、flows_to 順序、および join に対するインタプリタ回帰カバレッジを保持しています。"
 locale: "ja"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "19d0fd92dad5698a"
+canonicalSha256: "3d56713f3c7c8179"
 slug: "/ja/docs/stdlib/security/labels"
 ---
 
@@ -43,7 +43,7 @@ Public ⊑ Internal ⊑ Secret ⊑ TopSecret
 
 ## `Labeled<T>` ラッパー {#the-labeled-wrapper}
 
-`Labeled<T>` は `label: Label` と `value: T` を保持します。宣言上、どちらのフィールドも非公開です。公開 API が提供しているのは `labeled` ファクトリと `combine` のみであり、フィールドアクセサ、抽出メソッド、あるいは `map` 関数は提供されていません。外部コードはレコードを直接構築したりフィールドを直接読み取ったりするのではなく、エクスポートされた操作を使用する必要があります。
+`Labeled<T>` は 2 つの公開フィールド `public label: Label` と `public value: T` を公開しています（また `Label.Custom` は `public name: Text` を公開しています）。タグ付きの値を構築するには `labeled` ファクトリを使用し、二項演算を跨いでラベルを伝播させるには `combine` を使用してください。外部コードは適切な箇所で `x.label` や `x.value` を直接参照できます：
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -57,7 +57,7 @@ public fn combine<T, U>(
 
 `labeled` は値がどのように得られたかを検証することなく指定されたタグを付与します。`combine` は 2 つの生の値で `op` を呼び出し、その結果に `join` で結合したタグを付けて返します。コールバックは `T` を返すため、`combine` は `Labeled<T>` から `Labeled<U>` への一般的な変換ではありません。
 
-コールバックは通常の関数です。ラベル伝播はコールバックの副作用を制限したり、引数の露出を防いだりするものではありません。機密性が重要な箇所ではどこでもコールバックの振る舞いと出力操作を確認してください。非公開フィールドだけでは情報フロー制御は確立されません。
+コールバックは通常の関数です。ラベル伝播はコールバックの副作用を制限したり、引数の露出を防いだりするものではありません。機密性が重要な箇所ではどこでもコールバックの振る舞いと出力操作を確認してください。実行時ラベルは、コンパイル時の情報フロー閉じ込めではなく、明示的な分類メタデータを保持するものです。
 
 ## タグの比較と結合 {#comparing-and-combining-tags}
 

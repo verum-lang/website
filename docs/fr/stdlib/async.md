@@ -6,7 +6,7 @@ status: partial
 status_detail: "La couverture de conformité varie selon l'API et le backend. Certains programmes asynchrones compilent et s'exécutent nativement, mais cela n'établit pas la parité pour chaque exécuteur, échéance, annulation ou chemin de nettoyage. La séquence LocalExecutor prescrite par cette page panique dès qu'elle a une tâche à piloter, et block_on échoue également ; spawn suivi de l'attente sur le handle fonctionne — voir la section LocalExecutor."
 locale: "fr"
 canonicalId: "stdlib/async"
-canonicalSha256: "0eca2a41e9b0c396"
+canonicalSha256: "78aefd78add3112a"
 slug: "/fr/docs/stdlib/async"
 ---
 
@@ -392,7 +392,11 @@ avant de stocker des handles dans une collection ou une enveloppe générique.
 
 ### `JoinSet<T>` — collection dynamique de tâches {#joinset-dynamic-task-collection}
 
+Importez `JoinSet` explicitement depuis `core.async.task` (la racine `core.async` ne le réexporte pas) :
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -425,10 +429,10 @@ Détruire le récepteur fait que `try_send(value)` renvoie la valeur non envoyé
 `TrySendError.Disconnected(value)`.
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // non borné
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // alias de channel()
-bounded_channel<T>(cap)                                 // alias de bounded()
+channel<T>() -> (Sender<T>, Receiver<T>)                // non borné (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+unbounded_channel<T>()                                  // alias dans `core.async.channel`
+bounded_channel<T>(cap)                                 // alias dans `core.async.channel`
 
 // API synchrone
 tx.send(value)  -> Result<(), SendError<T>>               // bloque (futex) si borné plein
@@ -1164,7 +1168,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select` définit également `TimeoutError` comme alias de `SelectTimeoutError`
+type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` définit également `TimeoutError` comme alias de `SelectTimeoutError`)
 type ExecutionEnv is { ... };              // contexte θ+
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1300,7 +1304,7 @@ valeur. Il rejette un visiteur qui modifie une variable de pile capturée.
 liste vide. Ces quatre fonctions auxiliaires traitent leur entrée séquentiellement quel que soit le
 nombre de travailleurs, y compris zéro.
 
-`parallel_scan_exclusive` prend une opération associative et une valeur
+`parallel_scan_exclusive` (importé depuis `core.async.parallel`) prend une opération associative et une valeur
 initiale. Sa première sortie est la valeur initiale et chaque sortie suivante
 inclut les entrées précédentes. Une liste vide produit une liste vide.
 Une longueur non vide doit être une puissance de deux. Les autres longueurs paniquent.

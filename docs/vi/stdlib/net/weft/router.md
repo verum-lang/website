@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Định tuyến cây radix, lồng ghép và điều phối dự phòng được cài đặt trong core.net.weft.router; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/vi/docs/stdlib/net/weft/router"
 ---
 
@@ -25,20 +25,22 @@ slug: "/vi/docs/stdlib/net/weft/router"
 - Một phân đoạn ký tự đại diện (`*name`) phải là phân đoạn **cuối cùng** của mẫu; đặt ký tự đại diện ở giữa sẽ gây panic khi đăng ký tuyến đường.
 - Phân đoạn tĩnh được ưu tiên hơn phân đoạn `:param`, và phân đoạn `:param` được ưu tiên hơn phân đoạn `*wildcard`.
 
+`Router.route` chấp nhận bất kỳ kiểu nào cài đặt `Handler` (`core.net.weft.handler.Handler`):
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // chính xác
-        .route("/users/:id",    Method.Get, get_user)       // tham số
-        .route("/users/admin",  Method.Get, get_admin_user) // chính xác thắng :id
-        .route("/static/*path", Method.Get, serve_static)   // phần đuôi đại diện
+        .route("/users",        Method.Get, ListUsersHandler {})    // chính xác
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // tham số
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // chính xác thắng :id
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // phần đuôi đại diện
 }
 ```
 
-`/users/admin` điều phối tới `get_admin_user` thay vì `get_user`.
+`/users/admin` điều phối tới `GetAdminHandler` thay vì `GetUserHandler`.
 
 ## Điều phối nhận biết phương thức {#method-aware-dispatch}
 

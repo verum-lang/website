@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Anel 5 (domínio). core-tests/security/labels possui cobertura de regressão no interpretador sobre variantes de Label, construção de Labeled, ordenação flows_to e join."
 locale: "pt-br"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "19d0fd92dad5698a"
+canonicalSha256: "3d56713f3c7c8179"
 slug: "/pt-br/docs/stdlib/security/labels"
 ---
 
@@ -53,11 +53,11 @@ ela deve implementar e aplicar essa política separadamente.
 
 ## O wrapper `Labeled<T>` {#the-labeled-wrapper}
 
-`Labeled<T>` armazena um `label: Label` e um `value: T`. Ambos os campos são
-privados em sua declaração. A API pública fornece a fábrica `labeled` e
-`combine`; não fornece acessadores de campo, método de extração nem função
-`map`. Código externo deve usar as operações exportadas em vez de construir o
-registro ou ler seus campos diretamente.
+`Labeled<T>` expõe dois campos públicos: `public label: Label` e
+`public value: T` (e `Label.Custom` expõe `public name: Text`).
+Use a fábrica `labeled` para construir valores marcados e `combine` para
+propagar rótulos em operações binárias; código externo pode inspecionar
+`x.label` e `x.value` diretamente quando apropriado:
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -77,7 +77,8 @@ conversão geral de `Labeled<T>` para `Labeled<U>`.
 O callback é uma função comum. A propagação de rótulos não restringe seus
 efeitos colaterais nem o impede de expor seus argumentos. Revise o comportamento
 do callback e as operações de saída sempre que a confidencialidade importar;
-os campos privados por si sós não estabelecem controle de fluxo de informações.
+rótulos em tempo de execução carregam metadados explícitos de classificação em
+vez de confinamento de fluxo de informações em tempo de compilação.
 
 ## Comparando e combinando tags {#comparing-and-combining-tags}
 

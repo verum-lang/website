@@ -137,7 +137,7 @@ async fn fetch_all(ids: &List<Id>) -> List<Data>
         let handles = ids.iter()
             .map(|id| spawn fetch_one(*id))
             .collect();
-        handles.iter().map(|h| h.await).collect()
+        join_all(handles).await
     }
 }
 ```

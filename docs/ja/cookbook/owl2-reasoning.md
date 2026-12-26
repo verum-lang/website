@@ -3,7 +3,7 @@ title: "OWL 2 推論 — 分類・整合性・包摂"
 description: "Verum で記述する小規模な Pizza 風オントロジ。階層の分類、整合性チェック、包摂クエリまでを、信頼カーネルが再検証する同一のソースから実行します。"
 locale: "ja"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "383f36975ba402a8"
+canonicalSha256: "edc1273da1f5e60a"
 slug: "/ja/docs/cookbook/owl2-reasoning"
 ---
 
@@ -139,16 +139,22 @@ error: OWL 2 classification graph is inconsistent — 0 cycle(s), 1 disjoint/sub
 
 ## 4. 包摂クエリ {#4-subsumption-query}
 
+Verum では `x is Ident` がパターンマッチとして扱われるため（レコード型に対する非修飾識別子は、公称型の OWL 2 クラス所属をテストするのではなく変数を束縛します）、OWL 2 クラス判定は明示的な述語または直和型バリアントを通じて表現してください：
+
 ```verum
+pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
+    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+}
+
 @verify(formal)
 public fn is_vegetarian(p: Pizza) -> Bool
-    where ensures (result == true => p is VegetarianPizza)
+    where ensures (result == has_only_veg_toppings(&p))
 {
-    p is VegetarianPizza
+    has_only_veg_toppings(&p)
 }
 ```
 
-`@verify(formal)` による証明解消（discharge）は、OWL 2 フレームワーク公理（`subClassOf` / `disjointClasses` の SMT エンコーディング）と Verum の値レベル型チェッカーを参照します。事後条件 `result == true => p is VegetarianPizza` は、`VegetarianPizza ⊏ Pizza` がフレームワーク公理パッケージに含まれているため SMT 層によって受理されます。証明はわずか 2 行のクラス階層ルックアップです。
+`@verify(formal)` による証明解消（discharge）は、OWL 2 フレームワーク公理（`subClassOf` / `disjointClasses` の SMT エンコーディング）と Verum の値レベル型チェッカーを参照します。
 
 ## 5. 有限ドメイン上の `count_o` {#5-counto-on-a-finite-domain}
 
@@ -159,7 +165,7 @@ mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
-let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
+let veg_count: Int = count_o(pizzas, |p| has_only_veg_toppings(&p));
 // → 2 (margherita + four_cheese)
 ```
 

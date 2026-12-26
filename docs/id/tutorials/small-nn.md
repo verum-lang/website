@@ -4,7 +4,7 @@ title: Melatih jaringan saraf kecil
 description: Klasifier MNIST dengan math.nn, autodiff, dan tensor dinamis.
 locale: "id"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "b46b2665d9f73a4e"
+canonicalSha256: "0de94673369b1eff"
 slug: "/id/docs/tutorials/small-nn"
 ---
 
@@ -38,8 +38,8 @@ profile = "application"
 [dependencies]
 # Semua yang kita butuhkan sudah tersedia bersama stdlib.
 
-[optimization]
-level = 3
+[profile.release]
+opt_level = 3
 
 [llvm]
 target_cpu = "native"        # aktifkan vektorisasi AVX2 / NEON untuk tensor
@@ -388,10 +388,10 @@ fn run_training() using [Random, ComputeDevice] {
 
         let avg_loss = total_loss / (num_batches as Float);
         let test_acc = accuracy(&model, &test_images, &test_labels);
-        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc:.2%}  ({start.elapsed().as_secs()}s)");
+        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc * 100.0:.2}%  ({start.elapsed().as_secs()}s)");
     }
 
-    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels):.2%}");
+    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels) * 100.0:.2}%");
 }
 ```
 
@@ -524,7 +524,7 @@ let (loss, grad_w) = evaluate(w1.clone());
   pelatihan.
 - **Pengoptimal `AdamW`** dengan beta yang dapat dikonfigurasi dan peluruhan
   bobot terpisah.
-- **Vektorisasi SIMD natif** melalui `[optimization] level = 3` dan
+- **Vektorisasi SIMD natif** melalui `[profile.release] opt_level = 3` dan
   `[llvm] target_cpu = "native"` di `verum.toml`.
 
 ## Lihat juga {#see-also}

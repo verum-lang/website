@@ -6,7 +6,7 @@ status: partial
 status_detail: "Phạm vi kiểm thử tuân thủ khác nhau tùy theo API và backend. Một số chương trình bất đồng bộ biên dịch và chạy ở chế độ native, nhưng điều này không chứng minh sự tương đồng cho mọi bộ thực thi, thời hạn, đường dẫn hủy bỏ hay dọn dẹp tài nguyên. Chuỗi lệnh LocalExecutor được mô tả trên trang này sẽ gây panic ngay khi có tác vụ cần điều phối, và block_on cũng thất bại; sử dụng spawn kết hợp await trên handle thì hoạt động — xem mục LocalExecutor."
 locale: "vi"
 canonicalId: "stdlib/async"
-canonicalSha256: "0eca2a41e9b0c396"
+canonicalSha256: "78aefd78add3112a"
 slug: "/vi/docs/stdlib/async"
 ---
 
@@ -381,7 +381,11 @@ trước khi lưu trữ các handle trong một tập hợp hoặc một lớp b
 
 ### `JoinSet<T>` — tập tác vụ động {#joinset-dynamic-task-collection}
 
+Mount `JoinSet` một cách tường minh từ `core.async.task` (gốc `core.async` không tái xuất nó):
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -414,10 +418,10 @@ Hủy bỏ receiver làm cho `try_send(value)` trả lại giá trị chưa gử
 `TrySendError.Disconnected(value)`.
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // không giới hạn
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // bí danh cho channel()
-bounded_channel<T>(cap)                                 // bí danh cho bounded()
+channel<T>() -> (Sender<T>, Receiver<T>)                // không giới hạn (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+unbounded_channel<T>()                                  // bí danh trong `core.async.channel`
+bounded_channel<T>(cap)                                 // bí danh trong `core.async.channel`
 
 // API đồng bộ
 tx.send(value)  -> Result<(), SendError<T>>               // chặn (futex) nếu kênh có giới hạn bị đầy
@@ -1148,7 +1152,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select` cũng đặt bí danh `SelectTimeoutError` là `TimeoutError`
+type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` cũng đặt bí danh `SelectTimeoutError` là `TimeoutError`)
 type ExecutionEnv is { ... };              // ngữ cảnh θ+
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1284,7 +1288,7 @@ giá trị. Nó từ chối một visitor làm biến đổi một biến ngăn 
 danh sách rỗng. Bốn hàm hỗ trợ này xử lý đầu vào tuần tự đối với mọi
 số lượng worker, bao gồm cả bằng không.
 
-`parallel_scan_exclusive` nhận một phép toán kết hợp và một giá trị
+`parallel_scan_exclusive` (được mount từ `core.async.parallel`) nhận một phép toán kết hợp và một giá trị
 khởi tạo. Đầu ra đầu tiên của nó là giá trị khởi tạo và mỗi đầu ra tiếp theo
 bao gồm các đầu vào đứng trước. Một danh sách rỗng tạo ra một danh sách rỗng.
 Độ dài khác rỗng phải là lũy thừa của hai. Các độ dài khác gây panic.

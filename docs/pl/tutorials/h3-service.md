@@ -4,7 +4,7 @@ title: Tworzenie zweryfikowanej usługi HTTP/3
 description: Przewodnik krok po kroku — konfiguracja certyfikatu TLS 1.3, powiązanie serwera QUIC, obsługa żądań, strumieniowanie i obserwowalność — na stosie Weft i HTTP/3 w czystym Verum.
 locale: "pl"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "1494d9a4d0b80ab1"
+canonicalSha256: "5e180f12de141df9"
 slug: "/pl/docs/tutorials/h3-service"
 ---
 
@@ -53,8 +53,7 @@ version = "0.1.0"
 profile = "application"
 ```
 
-Biblioteka standardowa `core` jest wbudowana w zestaw narzędzi i nie
-umieszcza się jej w sekcji `[dependencies]`.
+Biblioteka standardowa `core` jest wbudowana w zestaw narzędzi (`verum new` zapisuje też domyślnie `stdlib = "0.1"` w sekcji `[dependencies]` na potrzeby przypięcia wersji w manifeście, jednak moduły `core.*` rozwiązują się automatycznie bez dodawania dodatkowych zależności).
 
 ## 2. Certyfikat samopodpisany {#2-self-signed-certificate}
 

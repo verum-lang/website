@@ -34,8 +34,8 @@ profile = "application"
 [dependencies]
 # All we need ships with the stdlib.
 
-[optimization]
-level = 3
+[profile.release]
+opt_level = 3
 
 [llvm]
 target_cpu = "native"        # enable AVX2 / NEON vectorisation for tensors
@@ -384,10 +384,10 @@ fn run_training() using [Random, ComputeDevice] {
 
         let avg_loss = total_loss / (num_batches as Float);
         let test_acc = accuracy(&model, &test_images, &test_labels);
-        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc:.2%}  ({start.elapsed().as_secs()}s)");
+        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc * 100.0:.2}%  ({start.elapsed().as_secs()}s)");
     }
 
-    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels):.2%}");
+    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels) * 100.0:.2}%");
 }
 ```
 
@@ -520,7 +520,7 @@ let (loss, grad_w) = evaluate(w1.clone());
   training loop.
 - **`AdamW` optimiser** with configurable betas and decoupled weight
   decay.
-- **Native SIMD vectorisation** via `[optimization] level = 3` and
+- **Native SIMD vectorisation** via `[profile.release] opt_level = 3` and
   `[llvm] target_cpu = "native"` in `verum.toml`.
 
 ## See also

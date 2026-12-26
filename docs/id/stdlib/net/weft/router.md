@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Perutean pohon radix, penyarangan, dan pengiriman cadangan diimplementasikan dalam core.net.weft.router; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/id/docs/stdlib/net/weft/router"
 ---
 
@@ -28,20 +28,22 @@ induk melalui `.nest()`, atau dibungkus middleware melalui `ServiceBuilder`.
 - Segmen wildcard (`*name`) harus menjadi segmen **terakhir** dari pola; menempatkan wildcard di tengah memicu panic saat mendaftarkan rute.
 - Segmen statis diprioritaskan di atas segmen `:param`, yang diprioritaskan di atas segmen `*wildcard`.
 
+`Router.route` menerima tipe apa pun yang mengimplementasikan `Handler` (`core.net.weft.handler.Handler`):
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // persis
-        .route("/users/:id",    Method.Get, get_user)       // parameter
-        .route("/users/admin",  Method.Get, get_admin_user) // persis mengalahkan :id
-        .route("/static/*path", Method.Get, serve_static)   // ekor wildcard
+        .route("/users",        Method.Get, ListUsersHandler {})    // persis
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // parameter
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // persis mengalahkan :id
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // ekor wildcard
 }
 ```
 
-`/users/admin` dikirim ke `get_admin_user` alih-alih `get_user`.
+`/users/admin` dikirim ke `GetAdminHandler` alih-alih `GetUserHandler`.
 
 ## Pengiriman sadar-metode {#method-aware-dispatch}
 

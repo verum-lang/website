@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pokrycie testami zgodności zależy od API i backendu. Niektóre programy asynchroniczne kompilują się i działają natywnie, ale nie dowodzi to równorzędności dla każdego egzekutora, terminu (deadline), ścieżki anulowania czy zwalniania zasobów. Sekwencja LocalExecutor opisana na tej stronie wywołuje panikę, gdy tylko otrzyma zadanie do wykonania, a block_on również zawodzi; spawn wraz z oczekiwaniem na uchwyt działa — zobacz sekcję LocalExecutor."
 locale: "pl"
 canonicalId: "stdlib/async"
-canonicalSha256: "0eca2a41e9b0c396"
+canonicalSha256: "78aefd78add3112a"
 slug: "/pl/docs/stdlib/async"
 ---
 
@@ -388,7 +388,11 @@ przed umieszczaniem uchwytów w kolekcji lub w generycznym opakowaniu.
 
 ### `JoinSet<T>` — dynamiczna kolekcja zadań {#joinset-dynamic-task-collection}
 
+Zaimportuj `JoinSet` jawnie z `core.async.task` (korzeń `core.async` go nie reeksportuje):
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -421,10 +425,10 @@ Usunięcie odbiorcy sprawia, że `try_send(value)` zwraca niewysłaną wartość
 `TrySendError.Disconnected(value)`.
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // nieograniczony
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // alias dla channel()
-bounded_channel<T>(cap)                                 // alias dla bounded()
+channel<T>() -> (Sender<T>, Receiver<T>)                // nieograniczony (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+unbounded_channel<T>()                                  // alias w `core.async.channel`
+bounded_channel<T>(cap)                                 // alias w `core.async.channel`
 
 // API synchroniczne
 tx.send(value)  -> Result<(), SendError<T>>               // blokuje (futex), gdy ograniczony jest pełny
@@ -1163,7 +1167,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select` definiuje też alias `TimeoutError` dla `SelectTimeoutError`
+type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` definiuje też alias `TimeoutError` dla `SelectTimeoutError`)
 type ExecutionEnv is { ... };              // kontekst θ+
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1318,7 +1322,7 @@ przez wartość. Odrzuca funkcję odwiedzającą, która mutuje przechwyconą zm
 Te cztery funkcje pomocnicze przetwarzają dane wejściowe sekwencyjnie dla każdej liczby wątków
 roboczych, włącznie z zerem.
 
-`parallel_scan_exclusive` przyjmuje operację łączną oraz wartość początkową. Jego pierwszym
+`parallel_scan_exclusive` (importowana z `core.async.parallel`) przyjmuje operację łączną oraz wartość początkową. Jego pierwszym
 wynikiem jest wartość początkowa, a każdy kolejny wynik uwzględnia poprzedzające elementy
 wejściowe. Pusta lista daje pustą listę. Niepusta długość musi być potęgą dwójki. Inne
 długości wywołują panikę.

@@ -4,7 +4,7 @@ title: Lint 配置
 description: "Verum 文档：Lint 配置。"
 locale: "zh"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "49127def75c18460"
+canonicalSha256: "0093222e327d0ad4"
 slug: "/zh/docs/reference/lint-configuration"
 ---
 
@@ -15,7 +15,7 @@ slug: "/zh/docs/reference/lint-configuration"
 它与你此前用过的 linter 的区别在于，其规则具有**语言感知能力**，这是通用的 AST 访问器无法做到的：
 
 - **精化感知（Refinement-aware）** — 规则可以读取谓词形态（`Int{ x > 0 }`），并对冗余或缺失的约束作出响应。
-- **能力感知（Capability-aware）** — `@cap` 声明参与规则判定（例如 *“`unsafe { … }` 在此处可以接受，但前提是函数声明了 `@cap(unsafe, …)`”*）。
+- **能力感知（Capability-aware）** — `[lint.capability_policy]` 规则用于配置显式能力注解（注意：`@cap(...)` 目前在属性验证器中尚未注册，使用时会发出 `W0400`；请参阅[属性注册表](/zh/docs/reference/attribute-registry)）。
 - **上下文感知（Context-aware）** — `using [Database, Logger]` 子句是一等规则输入。
 - **CBGR 层级感知（CBGR-tier-aware）** — 受管 `&`（约 15 ns）、`&checked`（0 ns）与 `&unsafe` 都会体现在诊断信息中，并可通过预算规则强制执行每模块的开销上限。
 
@@ -229,6 +229,10 @@ disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
+
+:::note{title="前瞻性 `@cap(...)` 属性状态"}
+下方的 `[lint.capability_policy]` 配置模式键可在 `verum.toml` 中解析，但 `@cap(...)` 尚未在编译器的属性验证器中注册（使用 `@cap(...)` 目前会发出 `W0400`；请参阅[参考 → 属性注册表](/zh/docs/reference/attribute-registry)）。
+:::
 
 ```toml
 [lint.capability_policy]

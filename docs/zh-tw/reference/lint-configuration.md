@@ -4,7 +4,7 @@ title: "Lint 組態"
 description: "Verum 文件：Lint 組態。"
 locale: "zh-tw"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "49127def75c18460"
+canonicalSha256: "0093222e327d0ad4"
 slug: "/zh-tw/docs/reference/lint-configuration"
 ---
 
@@ -15,7 +15,7 @@ slug: "/zh-tw/docs/reference/lint-configuration"
 它與您過去使用過的 linter 不同之處在於，這些規則能以通用 AST 走訪器無法做到的方式**感知語言特性**：
 
 - **感知精化（Refinement-aware）** — 規則能夠讀取謂詞形式（`Int{ x > 0 }`）並針對多餘或缺失的限制式做出反應。
-- **感知權能（Capability-aware）** — `@cap` 宣告會參與規則決策（例如：*「此處使用 `unsafe { … }` 是允許的，但前提是函式必須宣告 `@cap(unsafe, …)`」*）。
+- **感知權能（Capability-aware）** — `[lint.capability_policy]` 規則是為顯式權能標註所組態（註：`@cap(...)` 目前在屬性驗證器中尚未註冊，使用時會發出 `W0400`；請參閱[屬性登錄表](/zh-tw/docs/reference/attribute-registry)）。
 - **感知上下文（Context-aware）** — `using [Database, Logger]` 子句是規則的一等輸入。
 - **感知 CBGR 層級（CBGR-tier-aware）** — 受控的 `&`（約 15 ns）與 `&checked`（0 ns）以及 `&unsafe` 會顯示在診斷訊息中，並透過預算規則強制執行每個模組的成本上限。
 
@@ -228,6 +228,10 @@ disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
+
+:::note{title="前瞻性 `@cap(...)` 屬性狀態"}
+下方 `[lint.capability_policy]` 結構描述鍵已可於 `verum.toml` 中解析，但 `@cap(...)` 尚未註冊於編譯器的屬性驗證器中（目前使用 `@cap(...)` 會發出 `W0400`；請參閱[參考資料 → 屬性登錄表](/zh-tw/docs/reference/attribute-registry)）。
+:::
 
 ```toml
 [lint.capability_policy]

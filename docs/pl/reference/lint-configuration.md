@@ -4,7 +4,7 @@ title: Konfiguracja lintera
 description: "Dokumentacja Verum: Konfiguracja lintera."
 locale: "pl"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "49127def75c18460"
+canonicalSha256: "0093222e327d0ad4"
 slug: "/pl/docs/reference/lint-configuration"
 ---
 
@@ -21,9 +21,10 @@ reguły są **świadome języka** w sposób niedostępny dla ogólnego wizytator
 
 - **Świadome uściśleń** — reguły potrafią odczytywać kształty predykatów
   (`Int{ x > 0 }`) i reagować na nadmiarowe lub brakujące ograniczenia.
-- **Świadome uprawnień** — deklaracje `@cap` uczestniczą w
-  decyzjach reguł (np. *„`unsafe { … }` jest tu w porządku, ale tylko wtedy, gdy
-  funkcja deklaruje `@cap(unsafe, …)`”*).
+- **Świadome uprawnień** — reguły `[lint.capability_policy]` są skonfigurowane
+  pod kątem jawnych adnotacji uprawnień (uwaga: `@cap(...)` nie jest obecnie
+  zarejestrowany w walidatorze atrybutów i emituje `W0400`; zobacz
+  [rejestr atrybutów](/pl/docs/reference/attribute-registry)).
 - **Świadome kontekstów** — klauzula `using [Database, Logger]` stanowi
   pierwszoklasowe dane wejściowe dla reguł.
 - **Świadome poziomów CBGR** — zarządzane `&` (~15 ns) względem `&checked` (0 ns)
@@ -252,6 +253,13 @@ disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
+
+:::note{title="Przyszłościowy status atrybutu `@cap(...)`"}
+Poniższe klucze schematu `[lint.capability_policy]` są parsowane w `verum.toml`,
+jednak `@cap(...)` nie jest jeszcze zarejestrowany w walidatorze atrybutów
+kompilatora (użycie `@cap(...)` obecnie emituje `W0400`; zobacz
+[Dokumentacja → Rejestr atrybutów](/pl/docs/reference/attribute-registry)).
+:::
 
 ```toml
 [lint.capability_policy]

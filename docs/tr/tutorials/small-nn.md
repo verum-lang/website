@@ -4,7 +4,7 @@ title: "Küçük bir sinir ağı eğitin"
 description: "math.nn, autodiff ve dinamik tensörlerle MNIST sınıflandırıcısı."
 locale: "tr"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "b46b2665d9f73a4e"
+canonicalSha256: "0de94673369b1eff"
 slug: "/tr/docs/tutorials/small-nn"
 ---
 
@@ -39,8 +39,8 @@ profile = "application"
 [dependencies]
 # Gereken her şey standart kütüphaneyle birlikte gelir.
 
-[optimization]
-level = 3
+[profile.release]
+opt_level = 3
 
 [llvm]
 target_cpu = "native"        # tensörler için AVX2 / NEON vektörleştirmesini etkinleştir
@@ -388,10 +388,10 @@ fn run_training() using [Random, ComputeDevice] {
 
         let avg_loss = total_loss / (num_batches as Float);
         let test_acc = accuracy(&model, &test_images, &test_labels);
-        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc:.2%}  ({start.elapsed().as_secs()}s)");
+        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc * 100.0:.2}%  ({start.elapsed().as_secs()}s)");
     }
 
-    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels):.2%}");
+    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels) * 100.0:.2}%");
 }
 ```
 
@@ -526,7 +526,7 @@ let (loss, grad_w) = evaluate(w1.clone());
 - Eğitim döngüsü için **`value_and_grad`, `cross_entropy` ve `clip_grad_norm`**.
 - Yapılandırılabilir beta değerleri ve ayrıştırılmış ağırlık azaltma ile
   **`AdamW` eniyileyicisi**.
-- `verum.toml` içinde `[optimization] level = 3` ve `[llvm] target_cpu = "native"`
+- `verum.toml` içinde `[profile.release] opt_level = 3` ve `[llvm] target_cpu = "native"`
   üzerinden **yerel SIMD vektörleştirme**.
 
 ## Ayrıca bakınız {#see-also}

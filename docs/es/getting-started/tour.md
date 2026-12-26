@@ -4,7 +4,7 @@ title: Recorrido por el lenguaje
 description: "Un recorrido de diez minutos por Verum: tipos, protocolos, refinamientos, referencias, contextos, concurrencia, verificación y metaprogramación."
 locale: "es"
 canonicalId: "getting-started/tour"
-canonicalSha256: "7f8e5bc9dda4ef84"
+canonicalSha256: "5be32d59afa88216"
 slug: "/es/docs/getting-started/tour"
 ---
 
@@ -141,7 +141,7 @@ async fn fetch_all(ids: &List<Id>) -> List<Data>
         let handles = ids.iter()
             .map(|id| spawn fetch_one(*id))
             .collect();
-        handles.iter().map(|h| h.await).collect()
+        join_all(handles).await
     }
 }
 ```

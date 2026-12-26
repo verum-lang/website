@@ -4,7 +4,7 @@ title: "DSL de tactiques"
 description: "Documentation Verum : DSL de tactiques."
 locale: "fr"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "0840802589d3a1b7"
+canonicalSha256: "081103b049038bc8"
 slug: "/fr/docs/verification/tactic-dsl"
 ---
 
@@ -122,6 +122,10 @@ Dans le bloc de preuve d’un théorème, invoquez les tactiques personnalisées
 leur nom (avec des arguments de type et des parenthèses optionnels) :
 
 ```verum
+tactic ring_law() {
+    ring
+}
+
 theorem add_mul_comm(a: Int, b: Int, c: Int):
     a * (b + c) == a * b + a * c
 {

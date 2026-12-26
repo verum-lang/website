@@ -4,7 +4,7 @@ title: "Instradamento SMT"
 description: "Documentazione Verum: Instradamento SMT."
 locale: "it"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "5fce98da43f8c77d"
+canonicalSha256: "f473721e2774ee5c"
 slug: "/it/docs/verification/smt-routing"
 ---
 
@@ -188,7 +188,7 @@ primary Unknown    →  complementary backend (same obligation, new context)
 complementary Tmo  →  primary (symmetric — less common in practice)
 ```
 
-Configurabile tramite `verum.toml`:
+Configurabile tramite `verum.toml` (`[verify.modules."..."]` viene analizzato nello schema del manifest come chiave futura per gli override per modulo):
 
 ```toml
 [verify]

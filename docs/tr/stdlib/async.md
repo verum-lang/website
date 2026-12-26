@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uyumluluk kapsamı API'ye ve arka uca göre değişir. Bazı asenkron programlar yerel (native) olarak derlenip çalışır; ancak bu durum her yürütücü, son tarih, iptal veya temizleme yolu için eşitlik sağlamaz. Bu sayfanın önerdiği LocalExecutor dizisi sürülecek bir görev alır almaz panik verir ve block_on da başarısız olur; spawn ve ardından tutamacı await etmek çalışır — LocalExecutor bölümüne bakın."
 locale: "tr"
 canonicalId: "stdlib/async"
-canonicalSha256: "0eca2a41e9b0c396"
+canonicalSha256: "78aefd78add3112a"
 slug: "/tr/docs/stdlib/async"
 ---
 
@@ -406,7 +406,11 @@ bölümüne bakın.
 
 ### `JoinSet<T>` — dinamik görev koleksiyonu {#joinset-dynamic-task-collection}
 
+`JoinSet` türünü `core.async.task` modülünden açıkça içe aktarın (`core.async` kökü bunu yeniden dışa aktarmaz):
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -440,10 +444,10 @@ bırakıldıktan sonra alıcı kuyruktaki iletileri boşaltabilir, ardından
 `TrySendError.Disconnected(value)` içinde döndürmesine neden olur.
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // sınırsız
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // channel() için takma ad
-bounded_channel<T>(cap)                                 // bounded() için takma ad
+channel<T>() -> (Sender<T>, Receiver<T>)                // sınırsız (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+unbounded_channel<T>()                                  // `core.async.channel` içinde takma ad
+bounded_channel<T>(cap)                                 // `core.async.channel` içinde takma ad
 
 // Senkron API
 tx.send(value)  -> Result<(), SendError<T>>               // sınırlı kanal doluysa (futex ile) bloklar
@@ -1234,7 +1238,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select` ayrıca `SelectTimeoutError`'ı `TimeoutError` olarak adlandırır
+type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` ayrıca `SelectTimeoutError`'ı `TimeoutError` olarak adlandırır)
 type ExecutionEnv is { ... };              // θ+ bağlamı
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1398,7 +1402,7 @@ değişkenini değiştiren bir ziyaretçiyi reddeder.
 liste için `Maybe.None` döndürür. Bu dört yardımcı, sıfır dahil her çalışan
 sayısı için girdilerini sıralı olarak işler.
 
-`parallel_scan_exclusive` birleşmeli (associative) bir işlem ve bir
+`parallel_scan_exclusive` (`core.async.parallel` içinden içe aktarılır) birleşmeli (associative) bir işlem ve bir
 başlangıç değeri alır. İlk çıktısı başlangıç değeridir ve sonraki her
 çıktı önceki girdileri içerir. Boş bir liste boş bir liste üretir. Boş
 olmayan bir uzunluk ikinin kuvveti olmalıdır. Diğer uzunluklar panik verir.

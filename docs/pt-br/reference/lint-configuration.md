@@ -4,7 +4,7 @@ title: Configuração de lint
 description: "Documentação do Verum: Configuração de lint."
 locale: "pt-br"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "49127def75c18460"
+canonicalSha256: "0093222e327d0ad4"
 slug: "/pt-br/docs/reference/lint-configuration"
 ---
 
@@ -23,9 +23,10 @@ não consegue ser:
 
 - **Ciente de refinamentos** — as regras podem ler formas de predicados
   (`Int{ x > 0 }`) e reagir a restrições redundantes ou ausentes.
-- **Ciente de capacidades** — declarações `@cap` participam das
-  decisões das regras (por exemplo, *"aqui `unsafe { … }` é permitido,
-  mas apenas se a função declarar `@cap(unsafe, …)`"*).
+- **Ciente de capacidades** — as regras de `[lint.capability_policy]` são
+  configuradas para anotações explícitas de capacidade (observação: `@cap(...)`
+  ainda não está registrado no validador de atributos e emite `W0400`; veja o
+  [registro de atributos](/pt-br/docs/reference/attribute-registry)).
 - **Ciente de contextos** — a cláusula `using [Database, Logger]` é uma
   entrada de regra de primeira classe.
 - **Ciente dos níveis de CBGR** — referências gerenciadas `&` (~15 ns) vs
@@ -258,6 +259,13 @@ disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
+
+:::note{title="Status prospectivo do atributo `@cap(...)`"}
+As chaves de esquema de `[lint.capability_policy]` abaixo são analisadas em
+`verum.toml`, mas `@cap(...)` ainda não está registrado no validador de atributos
+do compilador (usar `@cap(...)` atualmente emite `W0400`; veja
+[Referência → Registro de atributos](/pt-br/docs/reference/attribute-registry)).
+:::
 
 ```toml
 [lint.capability_policy]

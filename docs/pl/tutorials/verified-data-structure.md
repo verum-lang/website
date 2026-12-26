@@ -4,7 +4,7 @@ title: Zweryfikowana struktura danych
 description: Zaimplementuj posortowaną listę — i udowodnij niezmiennik sortowania za pomocą SMT.
 locale: "pl"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "d1ce9a8a295488c7"
+canonicalSha256: "775cf1c755bffdc4"
 slug: "/pl/docs/tutorials/verified-data-structure"
 ---
 
@@ -24,7 +24,7 @@ mount core.collections.List;
 
 /// Posortowana lista z typem uściślającym: każda operacja zachowuje
 /// warunek `xs[i] <= xs[i+1]`.
-public type SortedList<T: Ord> is List<T> { is_sorted(self) };
+public type SortedList<T: Ord> is List<T> { is_sorted(&self) };
 
 /// Nazwany predykat — podlegający refleksji do SMT.
 public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
@@ -38,14 +38,14 @@ W tym miejscu `SortedList<T>` jest uściśleniem typu `List<T>` — kompilator w
 
 ```verum
 public fn empty<T: Ord>() -> SortedList<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     // Pusto spełnione (vacuously true): pusta lista nie ma sąsiednich par.
     List.new()
 }
 
 public fn singleton<T: Ord>(x: T) -> SortedList<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     [x]
 }
@@ -60,7 +60,7 @@ Trudniejszy przypadek. Musimy udowodnić, że wstawienie elementu na właściwą
 ```verum
 @verify(formal)
 public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
-    where ensures is_sorted(result),
+    where ensures is_sorted(&result),
           ensures result.len() == xs.len() + 1
 {
     let mut out: List<T> = xs.clone();
@@ -88,7 +88,7 @@ Backend SMT uzyskuje to z następujących faktów:
 @verify(formal)
 public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
-    where ensures is_sorted(result.0),
+    where ensures is_sorted(&result.0),
           ensures result.0.len() == xs.len() - 1
 {
     let mut out = xs.clone();
@@ -104,7 +104,7 @@ Warunek wstępny `0 <= index < xs.len()` gwarantuje bezpieczeństwo indeksowania
 ```verum
 @verify(formal)
 public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
-    where ensures is_sorted(result),
+    where ensures is_sorted(&result),
           ensures result.len() == a.len() + b.len()
 {
     let mut out = List.with_capacity(a.len() + b.len());
@@ -170,7 +170,7 @@ Obie pętle końcowe również muszą zachowywać niezmienniki długości i ogra
 
 ```verum
 // tests/sorted_list_test.vr
-mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
+mount cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
 @test
 fn insert_preserves_sort() {

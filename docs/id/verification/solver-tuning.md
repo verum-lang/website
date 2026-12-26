@@ -4,7 +4,7 @@ title: Penyetelan Solver
 description: "Referensi lengkap untuk menyetel mesin verifikasi formal Verum — anggaran agnostik-solver, strategi, profil, penimpaan per modul, parameter subsistem, dan resep alur kerja."
 locale: "id"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "4b2ad61265205ba1"
+canonicalSha256: "44e5bd22e6b31f08"
 slug: "/id/docs/verification/solver-tuning"
 ---
 
@@ -82,8 +82,10 @@ Flag CLI (--solver, --timeout)   ← penimpaan per pemanggilan
 Atribut @verify(strategy)        ← penimpaan per fungsi
 ```
 
-Lapisan yang **paling spesifik** menang. Urutan prioritas lengkap
-(tertinggi → terendah):
+Lapisan yang **paling spesifik** menang. Urutan prioritas terencana yang
+lengkap (tertinggi → terendah; perhatikan bahwa `[verify.modules."<path>"]`
+dan `fail_on_divergence` saat ini diurai sebagai kunci manifes yang
+berorientasi masa depan dan belum dihubungkan ke pengiriman verifikasi):
 
 1. Flag CLI (`verum verify --timeout 60`, dalam bilangan bulat detik)
 2. Profil manifes aktif (`[verify.profiles.<name>]` saat
@@ -106,13 +108,13 @@ dan penimpaan per modul:
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # bawaan @verify (CLI `verum verify` secara bawaan memakai `--mode proof`)
 solver_timeout_ms     = 10_000       # anggaran dasar; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # kunci manifes yang berorientasi masa depan
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # kunci penimpaan per modul yang berorientasi masa depan
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

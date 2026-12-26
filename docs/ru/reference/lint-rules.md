@@ -4,7 +4,7 @@ title: Правила линтера
 description: "Документация Verum: Правила линтера."
 locale: "ru"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b81fe942cf397830"
+canonicalSha256: "b611bc5e64364da6"
 slug: "/ru/docs/reference/lint-rules"
 ---
 
@@ -316,7 +316,9 @@ public fn raw_buffer(buf: &checked [Byte]) -> Int {
 Функция объявляет блоки `unsafe { ... }`, но не имеет атрибута
 `@cap(...)`. Система способностей Verum делает каждое
 ослабление безопасности явным на уровне типов; это правило превращает данное
-соглашение в статическую проверку.
+соглашение в статическую проверку. (Примечание: атрибут `@cap(...)` в настоящее время
+не зарегистрирован в валидаторе атрибутов компилятора и выдаёт `W0400`; см.
+[реестр атрибутов](/ru/docs/reference/attribute-registry).)
 
 ```toml
 [lint.capability_policy]

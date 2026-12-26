@@ -4,7 +4,7 @@ title: DSL тактик
 description: "Документація Verum: DSL тактик."
 locale: "uk"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "0840802589d3a1b7"
+canonicalSha256: "081103b049038bc8"
 slug: "/uk/docs/verification/tactic-dsl"
 ---
 
@@ -120,6 +120,10 @@ tactic category_law<C: Category>() {
 необов'язковими аргументами типів та дужками):
 
 ```verum
+tactic ring_law() {
+    ring
+}
+
 theorem add_mul_comm(a: Int, b: Int, c: Int):
     a * (b + c) == a * b + a * c
 {

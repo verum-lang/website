@@ -314,7 +314,9 @@ public fn raw_buffer(buf: &checked [Byte]) -> Int {
 Function declares `unsafe { ... }` blocks but doesn't carry a
 `@cap(...)` attribute. Verum's capability system makes every
 safety-relaxation explicit at the type level; this rule turns that
-convention into a static check.
+convention into a static check. (Note: `@cap(...)` is currently unregistered
+in the compiler's attribute validator and emits `W0400`; see the
+[attribute registry](/docs/reference/attribute-registry).)
 
 ```toml
 [lint.capability_policy]

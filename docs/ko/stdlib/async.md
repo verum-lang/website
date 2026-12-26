@@ -6,7 +6,7 @@ status: partial
 status_detail: "적합성 커버리지는 API와 백엔드에 따라 다릅니다. 일부 비동기 프로그램은 네이티브로 컴파일되고 실행되지만, 이것이 모든 실행기, 데드라인, 취소 또는 정리 경로의 동등성을 보장하지는 않습니다. 이 문서에서 설명하는 LocalExecutor 호출 순서는 구동할 태스크가 생기는 즉시 패닉하며, block_on 역시 실패합니다. spawn 호출 후 핸들을 await하는 방식은 동작하므로 LocalExecutor 섹션을 참고하시기 바랍니다."
 locale: "ko"
 canonicalId: "stdlib/async"
-canonicalSha256: "0eca2a41e9b0c396"
+canonicalSha256: "78aefd78add3112a"
 slug: "/ko/docs/stdlib/async"
 ---
 
@@ -383,7 +383,11 @@ await합니다. 그 값을 반환하고 폴링되지 않은 Future들을 해제�
 
 ### `JoinSet<T>` — 동적 태스크 컬렉션 {#joinset-dynamic-task-collection}
 
+`core.async.task`에서 `JoinSet`을 명시적으로 마운트하십시오(`core.async` 루트는 이를 다시 내보내지 않습니다):
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -415,10 +419,10 @@ while !set.is_empty() {
 전송되지 않은 값을 `TrySendError.Disconnected(value)`에 담아 반환합니다.
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // 무제한(unbounded)
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // channel()의 별칭
-bounded_channel<T>(cap)                                 // bounded()의 별칭
+channel<T>() -> (Sender<T>, Receiver<T>)                // 무제한(unbounded) (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+unbounded_channel<T>()                                  // `core.async.channel`의 별칭
+bounded_channel<T>(cap)                                 // `core.async.channel`의 별칭
 
 // 동기 API
 tx.send(value)  -> Result<(), SendError<T>>               // 유계 채널이 가득 차면(futex) 블로킹
@@ -1184,7 +1188,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select`에서는 `SelectTimeoutError`의 별칭으로 `TimeoutError`도 제공
+type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select`에서는 `SelectTimeoutError`의 별칭으로 `TimeoutError`도 제공)
 type ExecutionEnv is { ... };              // θ+ 컨텍스트
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1339,7 +1343,7 @@ assert(!breaker.is_call_allowed());
 `Maybe.None`을 반환합니다. 이 네 가지 헬퍼는 0을 포함한 모든 워커 수에서 입력을
 순차적으로 처리합니다.
 
-`parallel_scan_exclusive`는 결합 법칙을 만족하는 연산과 초기값을 받습니다. 첫
+`parallel_scan_exclusive`(`core.async.parallel`에서 마운트)는 결합 법칙을 만족하는 연산과 초기값을 받습니다. 첫
 번째 출력은 초기값이며 이후 각 출력에는 그 이전 입력들이 포함됩니다. 빈 리스트는
 빈 리스트를 생성합니다. 비어 있지 않은 길이는 2의 거듭제곱이어야 합니다. 그 밖의
 길이는 패닉합니다.

@@ -4,7 +4,7 @@ title: 언어 둘러보기
 description: "10분 만에 살펴보는 Verum — 타입, 프로토콜, 정제 타입, 참조, 컨텍스트, 동시성, 검증, 메타프로그래밍을 소개합니다."
 locale: "ko"
 canonicalId: "getting-started/tour"
-canonicalSha256: "7f8e5bc9dda4ef84"
+canonicalSha256: "5be32d59afa88216"
 slug: "/ko/docs/getting-started/tour"
 ---
 
@@ -136,7 +136,7 @@ async fn fetch_all(ids: &List<Id>) -> List<Data>
         let handles = ids.iter()
             .map(|id| spawn fetch_one(*id))
             .collect();
-        handles.iter().map(|h| h.await).collect()
+        join_all(handles).await
     }
 }
 ```

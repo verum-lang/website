@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Routing na drzewie radix, zagnieżdżanie oraz rozsyłanie awaryjne są zaimplementowane w core.net.weft.router; w INVENTORY.md nie ma dedykowanego wiersza zgodności dla tego podmodułu."
 locale: "pl"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/pl/docs/stdlib/net/weft/router"
 ---
 
@@ -25,20 +25,22 @@ slug: "/pl/docs/stdlib/net/weft/router"
 - Segment wieloznaczny (`*name`) musi być **ostatnim** segmentem wzorca; umieszczenie go w środku wywołuje panikę podczas rejestracji trasy.
 - Segmenty statyczne mają pierwszeństwo przed segmentami `:param`, a te z kolei przed segmentami `*wildcard`.
 
+`Router.route` przyjmuje dowolny typ implementujący `Handler` (`core.net.weft.handler.Handler`):
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // dokładne
-        .route("/users/:id",    Method.Get, get_user)       // parametr
-        .route("/users/admin",  Method.Get, get_admin_user) // dokładne wygrywa z :id
-        .route("/static/*path", Method.Get, serve_static)   // ogon wieloznaczny
+        .route("/users",        Method.Get, ListUsersHandler {})    // dokładne
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // parametr
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // dokładne wygrywa z :id
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // ogon wieloznaczny
 }
 ```
 
-Żądanie `/users/admin` trafia do `get_admin_user` zamiast `get_user`.
+Żądanie `/users/admin` trafia do `GetAdminHandler` zamiast `GetUserHandler`.
 
 ## Rozsyłanie świadome metod {#method-aware-dispatch}
 

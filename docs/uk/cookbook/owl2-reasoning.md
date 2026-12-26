@@ -3,7 +3,7 @@ title: "Міркування в OWL 2 — класифікація, узгодж
 description: "Невелика онтологія в стилі Pizza на Verum. Класифікуйте ієрархію, перевіряйте узгодженість, виконуйте запити підпорядкування — усе з одного джерела, яке повторно перевіряє довірене ядро."
 locale: "uk"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "383f36975ba402a8"
+canonicalSha256: "edc1273da1f5e60a"
 slug: "/uk/docs/cookbook/owl2-reasoning"
 ---
 
@@ -153,21 +153,27 @@ error: OWL 2 classification graph is inconsistent — 0 cycle(s), 1 disjoint/sub
 
 ## 4. Запит підпорядкування {#4-subsumption-query}
 
+Оскільки `x is Ident` у Verum є зіставленням із зразком (тож некваліфікований
+ідентифікатор для типу-запису зв’язує змінну, а не перевіряє номінальну
+належність до класу OWL 2), виражайте перевірки класів OWL 2 через явні
+предикати або варіанти типів-сум:
+
 ```verum
+pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
+    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+}
+
 @verify(formal)
 public fn is_vegetarian(p: Pizza) -> Bool
-    where ensures (result == true => p is VegetarianPizza)
+    where ensures (result == has_only_veg_toppings(&p))
 {
-    p is VegetarianPizza
+    has_only_veg_toppings(&p)
 }
 ```
 
 Закриття `@verify(formal)` звертається до фреймворк-аксіом OWL 2
 (SMT-кодування `subClassOf` / `disjointClasses`), а також до перевірника
-типів рівня значень у Verum. Післяумова `result == true => p is
-VegetarianPizza` приймається шаром SMT, оскільки `VegetarianPizza ⊏ Pizza`
-присутнє в пакеті фреймворк-аксіом — доведення зводиться до двох рядків
-пошуку в ієрархії класів.
+типів рівня значень у Verum.
 
 ## 5. `count_o` на скінченній області {#5-counto-on-a-finite-domain}
 
@@ -179,7 +185,7 @@ mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
-let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
+let veg_count: Int = count_o(pizzas, |p| has_only_veg_toppings(&p));
 // → 2 (margherita + four_cheese)
 ```
 

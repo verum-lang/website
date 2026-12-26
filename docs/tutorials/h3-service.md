@@ -50,8 +50,7 @@ version = "0.1.0"
 profile = "application"
 ```
 
-The `core` standard library is built into the toolchain and does not
-belong in `[dependencies]`.
+The `core` standard library is built into the toolchain (`verum new` also writes `stdlib = "0.1"` under `[dependencies]` by default for manifest version pinning, but `core.*` modules resolve automatically without adding extra dependencies).
 
 ## 2. Self-signed certificate
 

@@ -4,7 +4,7 @@ title: Trasowanie SMT
 description: "Dokumentacja Verum: Trasowanie SMT."
 locale: "pl"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "5fce98da43f8c77d"
+canonicalSha256: "f473721e2774ee5c"
 slug: "/pl/docs/verification/smt-routing"
 ---
 
@@ -173,7 +173,7 @@ główny Unknown         →  backend komplementarny (to samo zobowiązanie, now
 komplementarny Tmo     →  główny (symetrycznie — rzadsze w praktyce)
 ```
 
-Konfigurowalne w `verum.toml`:
+Konfigurowalne w `verum.toml` (`[verify.modules."..."]` jest parsowane w schemacie manifestu jako przyszłościowy klucz nadpisania dla poszczególnych modułów):
 
 ```toml
 [verify]

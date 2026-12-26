@@ -6,7 +6,7 @@ status: partial
 status_detail: "Покриття відповідністю залежить від API та бекенду. Деякі асинхронні програми компілюються й виконуються нативно, але це не встановлює паритет для кожного виконавця, дедлайну, шляху скасування чи очищення ресурсів. Наведена на цій сторінці послідовність LocalExecutor викликає паніку, щойно з’являється завдання для виконання, і block_on також завершується помилкою; натомість працює spawn з очікуванням дескриптора — див. розділ LocalExecutor."
 locale: "uk"
 canonicalId: "stdlib/async"
-canonicalSha256: "0eca2a41e9b0c396"
+canonicalSha256: "78aefd78add3112a"
 slug: "/uk/docs/stdlib/async"
 ---
 
@@ -293,7 +293,11 @@ API завдань оголошено в [`core.async.task`](https://github.com/
 
 ### `JoinSet<T>` — динамічна колекція завдань {#joinset-dynamic-task-collection}
 
+Імпортуйте `JoinSet` явно з `core.async.task` (корінь `core.async` його не реекспортує):
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -321,10 +325,10 @@ while !set.is_empty() {
 Кожна кінцева точка є афінною. Переміщення відправника в запис передає цього відправника записові. Викликайте `tx.clone()`, коли надсилати мають два власники. Знищення одного відправника залишає його колег під’єднаними. Після знищення останнього відправника отримувач може вичерпати повідомлення в черзі, а потім `try_recv()` повідомить `TryRecvError.Disconnected`. Знищення отримувача змушує `try_send(value)` повертати ненадіслане значення у `TrySendError.Disconnected(value)`.
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // необмежений
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // псевдонім для channel()
-bounded_channel<T>(cap)                                 // псевдонім для bounded()
+channel<T>() -> (Sender<T>, Receiver<T>)                // необмежений (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+unbounded_channel<T>()                                  // псевдонім у `core.async.channel`
+bounded_channel<T>(cap)                                 // псевдонім у `core.async.channel`
 
 // Синхронний API
 tx.send(value)  -> Result<(), SendError<T>>               // блокується (futex), якщо обмежений канал заповнений
@@ -946,7 +950,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select` також визначає псевдонім `TimeoutError` для `SelectTimeoutError`
+type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` також визначає псевдонім `TimeoutError` для `SelectTimeoutError`)
 type ExecutionEnv is { ... };              // контекст θ+
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1068,7 +1072,7 @@ assert(!breaker.is_call_allowed());
 
 `parallel_reduce` виконує ліве згортання та повертає `Maybe.None` для порожнього списку. Ці чотири помічники обробляють свої вхідні дані послідовно за будь-якої кількості робітників, включно з нулем.
 
-`parallel_scan_exclusive` приймає асоціативну операцію та початкове значення. Його перший вивід — початкове значення, а кожен наступний вивід містить попередні вхідні значення. Порожній список дає порожній список. Непорожня довжина повинна бути степенем двійки. Інші довжини спричиняють паніку.
+`parallel_scan_exclusive` (імпортується з `core.async.parallel`) приймає асоціативну операцію та початкове значення. Його перший вивід — початкове значення, а кожен наступний вивід містить попередні вхідні значення. Порожній список дає порожній список. Непорожня довжина повинна бути степенем двійки. Інші довжини спричиняють паніку.
 
 ```verum
 let inputs: List<Int> = [3, 1, 4, 1];

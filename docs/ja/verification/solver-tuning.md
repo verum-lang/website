@@ -4,7 +4,7 @@ title: ソルバチューニング
 description: Verum の形式検証エンジンをチューニングするための完全リファレンス — ソルバ非依存の予算、戦略、プロファイル、モジュールごとのオーバーライド、サブシステムパラメータ、およびワークフローレシピ。
 locale: "ja"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "4b2ad61265205ba1"
+canonicalSha256: "44e5bd22e6b31f08"
 slug: "/ja/docs/verification/solver-tuning"
 ---
 
@@ -52,7 +52,7 @@ CLI フラグ (--solver, --timeout)  ← 呼び出しごとのオーバーライ
 @verify(strategy) 属性           ← 関数ごとのオーバーライド
 ```
 
-**最も具体的な**層が優先されます。完全な優先順位（高 → 低）は次のとおりです。
+**最も具体的な**層が優先されます。計画されている優先順位（高 → 低。なお、`[verify.modules."<path>"]` と `fail_on_divergence` は現在将来予定のマニフェストキーとしてパースされており、検証ディスパッチにはまだ接続されていません）は次のとおりです。
 
 1. CLI フラグ（`verum verify --timeout 60`、整数秒指定）
 2. アクティブなマニフェストプロファイル（`--verify-profile <name>` 指定時の `[verify.profiles.<name>]`）
@@ -71,13 +71,13 @@ CLI フラグ (--solver, --timeout)  ← 呼び出しごとのオーバーライ
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # @verify のデフォルト（`verum verify` CLI のデフォルトは `--mode proof`）
 solver_timeout_ms     = 10_000       # 基本予算; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # 将来予定のマニフェストキー
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # 将来予定のモジュール単位オーバーライドキー
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

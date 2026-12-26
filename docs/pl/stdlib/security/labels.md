@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domena). Zestaw core-tests/security/labels posiada pokrycie regresyjne interpretera obejmujące warianty Label, konstrukcję Labeled, porządek flows_to oraz join."
 locale: "pl"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "19d0fd92dad5698a"
+canonicalSha256: "3d56713f3c7c8179"
 slug: "/pl/docs/stdlib/security/labels"
 ---
 
@@ -54,11 +54,11 @@ politykę osobno.
 
 ## Opakowanie `Labeled<T>` {#the-labeled-wrapper}
 
-`Labeled<T>` przechowuje pola `label: Label` oraz `value: T`. Oba pola są
-prywatne w deklaracji tego typu. Publiczne API udostępnia fabrykę `labeled`
-oraz `combine`; nie udostępnia akcesorów pól, metody wyodrębniającej ani
-funkcji `map`. Kod zewnętrzny powinien używać eksportowanych operacji zamiast
-bezpośredniego konstruowania rekordu lub odczytywania jego pól.
+`Labeled<T>` udostępnia dwa pola publiczne: `public label: Label` oraz
+`public value: T` (a `Label.Custom` udostępnia `public name: Text`).
+Użyj fabryki `labeled`, aby tworzyć wartości ze znacznikiem, oraz `combine`,
+aby propagować etykiety przez operacje dwuargumentowe; kod zewnętrzny może
+bezpośrednio odczytywać `x.label` i `x.value`, gdy jest to właściwe:
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -78,7 +78,8 @@ ze znacznikami połączonymi przez `join`. Funkcja zwrotna zwraca `T`, więc
 Funkcja zwrotna jest zwykłą funkcją. Propagacja etykiet nie ogranicza jej
 efektów ubocznych ani nie uniemożliwia ujawnienia argumentów. Weryfikuj
 zachowanie funkcji zwrotnych i operacji wyjścia wszędzie tam, gdzie liczy się
-poufność; same prywatne pola nie ustanawiają kontroli przepływu informacji.
+poufność; etykiety czasu wykonania przenoszą jawne metadane klasyfikacji,
+a nie kompilacyjną izolację przepływu informacji.
 
 ## Porównywanie i łączenie znaczników {#comparing-and-combining-tags}
 

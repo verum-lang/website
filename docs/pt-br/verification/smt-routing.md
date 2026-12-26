@@ -4,7 +4,7 @@ title: "Roteamento SMT"
 description: "Documentação do Verum: Roteamento SMT."
 locale: "pt-br"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "5fce98da43f8c77d"
+canonicalSha256: "f473721e2774ee5c"
 slug: "/pt-br/docs/verification/smt-routing"
 ---
 
@@ -181,7 +181,7 @@ primário Unknown      →  backend complementar (mesma obrigação, novo contex
 complementar Tmo      →  primário (simétrico — menos comum na prática)
 ```
 
-Configurável via `verum.toml`:
+Configurável via `verum.toml` (`[verify.modules."..."]` é analisado no esquema do manifesto como uma chave prospectiva de substituição por módulo):
 
 ```toml
 [verify]

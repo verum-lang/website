@@ -4,7 +4,7 @@ title: Doğrulanmış bir HTTP/3 servisi geliştirme
 description: Uçtan uca kılavuz — saf Verum Weft ve HTTP/3 yığını üzerinde TLS 1.3 sertifika kurulumu, QUIC sunucu bağlama, istek işleme, akış ve gözlemlenebilirlik.
 locale: "tr"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "1494d9a4d0b80ab1"
+canonicalSha256: "5e180f12de141df9"
 slug: "/tr/docs/tutorials/h3-service"
 ---
 
@@ -55,8 +55,10 @@ version = "0.1.0"
 profile = "application"
 ```
 
-`core` standart kütüphanesi araç zincirinin içine gömülüdür ve
-`[dependencies]` bölümünde yer almaz.
+`core` standart kütüphanesi araç zincirinin içine gömülüdür (`verum new`
+ayrıca bildirim sürümü sabitlemesi için varsayılan olarak `[dependencies]`
+altına `stdlib = "0.1"` yazar, ancak `core.*` modülleri ek bağımlılık
+eklemeden otomatik olarak çözümlenir).
 
 ## 2. Kendinden imzalı sertifika {#2-self-signed-certificate}
 

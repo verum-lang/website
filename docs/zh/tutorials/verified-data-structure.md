@@ -4,7 +4,7 @@ title: 已验证的数据结构
 description: "实现一个有序列表——并使用 SMT 证明其排序不变量。"
 locale: "zh"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "d1ce9a8a295488c7"
+canonicalSha256: "775cf1c755bffdc4"
 slug: "/zh/docs/tutorials/verified-data-structure"
 ---
 
@@ -23,7 +23,7 @@ mount core.collections.List;
 
 /// 带精化类型的有序列表：每次操作都保持
 /// `xs[i] <= xs[i+1]`。
-public type SortedList<T: Ord> is List<T> { is_sorted(self) };
+public type SortedList<T: Ord> is List<T> { is_sorted(&self) };
 
 /// 具名谓词 — 可反射至 SMT。
 public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
@@ -37,14 +37,14 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
 
 ```verum
 public fn empty<T: Ord>() -> SortedList<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     // 虚真（Vacuously true）：空列表不存在相邻元素对。
     List.new()
 }
 
 public fn singleton<T: Ord>(x: T) -> SortedList<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     [x]
 }
@@ -59,7 +59,7 @@ public fn singleton<T: Ord>(x: T) -> SortedList<T>
 ```verum
 @verify(formal)
 public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
-    where ensures is_sorted(result),
+    where ensures is_sorted(&result),
           ensures result.len() == xs.len() + 1
 {
     let mut out: List<T> = xs.clone();
@@ -86,7 +86,7 @@ SMT 后端通过以下事实完成推导：
 @verify(formal)
 public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
-    where ensures is_sorted(result.0),
+    where ensures is_sorted(&result.0),
           ensures result.0.len() == xs.len() - 1
 {
     let mut out = xs.clone();
@@ -102,7 +102,7 @@ public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < 
 ```verum
 @verify(formal)
 public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
-    where ensures is_sorted(result),
+    where ensures is_sorted(&result),
           ensures result.len() == a.len() + b.len()
 {
     let mut out = List.with_capacity(a.len() + b.len());
@@ -168,7 +168,7 @@ public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
 
 ```verum
 // tests/sorted_list_test.vr
-mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
+mount cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
 @test
 fn insert_preserves_sort() {

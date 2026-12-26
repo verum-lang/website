@@ -3,7 +3,7 @@ title: derive 매크로 작성하기
 description: "프로토콜 구현을 생성하는 작은 `meta fn`입니다."
 locale: "ko"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "a0014ed7cadf27d1"
+canonicalSha256: "6715201cf3c6b6e5"
 slug: "/ko/docs/cookbook/write-a-derive"
 ---
 
@@ -14,35 +14,44 @@ slug: "/ko/docs/cookbook/write-a-derive"
 
 ### 매크로 {#the-macro}
 
+:::note{title="사용자 정의 파생(derive)의 현재 확장 상태"}
+사용자 정의 파생 핸들러를 등록할 때는 `meta fn`에 `@derive_macro("Name")`을 사용합니다. 현재 일반 컴파일 경로에서 `@derive(...)`는 내장 파생(`Debug`, `Clone`, `PartialEq`, `Default`, `Serialize`, `Deserialize`, `Command`)으로 디스패치되며, 사용자 정의 `@derive_macro` 핸들러는 `MetaRegistry`에 등록되고 적용되지 않을 때 `W0507`을 발생시킵니다. [언어 → 메타 → 파생](/ko/docs/language/meta/derives)을 참고하십시오.
+:::
+
 `src/derives.vr`:
 
 ```verum
 mount core.meta.*;
+mount core.meta.token.Token;
 
+@derive_macro("DisplayAll")
 public meta fn derive_display_all<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag]
 {
-    let name = TypeInfo.name_of<T>();
+    let name_text = TypeInfo.name_of<T>();
+    let name_ident = Token.ident(name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     if fields.is_empty() {
         CompileDiag.emit_warning(
-            f"DisplayAll has nothing to display for unit type {name}",
+            f"DisplayAll has nothing to display for unit type {name_text}",
             MetaSpan.call_site(),
         );
     }
 
     quote {
-        implement Display for ${name} {
+        implement Display for $name_ident {
             fn fmt(&self, f: &mut Formatter) -> FmtResult {
-                f.write_str(&f"${lift(name)} {{")?;
+                f.write_str(&${lift(name_text.clone())})?;
+                f.write_str(&" {")?;
                 $[for (i, field) in fields.iter().enumerate() {
+                    let fname = Token.ident(field.name.clone());
                     $[if i > 0 {
                         f.write_str(&", ")?;
                     }]
                     f.write_str(&${lift(field.name.clone())})?;
                     f.write_str(&": ")?;
-                    self.${field.name}.fmt(f)?;
+                    self.$fname.fmt(f)?;
                 }]
                 f.write_str(&"}")?;
                 Result.Ok(())
@@ -69,8 +78,7 @@ fn main() {
 
 ### 동작 방식 {#how-it-works}
 
-**`public meta fn`**은 추가적인 매크로 선언 속성 없이도 컴파일 타임 함수를
-직접 표시합니다.
+**`@derive_macro("DisplayAll")` + `public meta fn`**은 컴파일 타임 파생 핸들러를 `MetaRegistry`에 이름으로 등록합니다(`Text` 이름을 타입이나 필드 위치에 스플라이스할 때는 문자열 리터럴이 아니라 식별자 토큰을 생성하도록 `Token.ident(...)`를 사용합니다).
 
 **`using [TypeInfo, AstAccess, CompileDiag]`**는 필요한 컴파일러 제공
 기능 컨텍스트 세 가지를 선언합니다:
@@ -104,45 +112,49 @@ fn main() {
 
 ```verum
 mount core.meta.*;
+mount core.meta.token.Token;
 
+@derive_macro("Getters")
 public meta fn derive_getters<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
-    let name = TypeInfo.name_of<T>();
+    let name_ident = Token.ident(TypeInfo.name_of<T>());
     let fields = TypeInfo.fields_of<T>();
 
     let getters: List<TokenStream> = fields.iter().map(|f| {
+        let fname = Token.ident(f.name.clone());
+        let ftype = Token.ident(f.type_name.clone());
         quote {
-            public fn ${f.name}(&self) -> ${f.type_name} {
-                self.${f.name}.clone()
+            public fn $fname(&self) -> $ftype {
+                self.$fname.clone()
             }
         }
     }).collect();
 
     quote {
-        implement ${name} {
+        implement $name_ident {
             $[for g in getters { ${g} }]
         }
     }
 }
 ```
 
-이제 `@derive(Getters) type Point is { x: Float, y: Float };`를 작성하면
-`.x()`와 `.y()` 메서드를 자동으로 얻을 수 있습니다.
+이제 `@derive(Getters) type Point is { x: Float, y: Float };`는 생성되는
+`.x()` 및 `.y()` 접근자 패턴을 보여줍니다.
 
 ### derive 테스트하기 {#testing-a-derive}
 
-```verum
-@cfg(test)
-module tests {
-    @derive(DisplayAll)
-    type Pair is { a: Int, b: Int };
+`verum test`는 (`src/` 내부의 인라인 `@cfg(test) module tests`가 아니라) `tests/` 아래 `.vr` 파일의 최상위 `@test` 함수를 탐색합니다. 파생 테스트는 `tests/derives_test.vr`에 작성하십시오:
 
-    @test
-    fn renders_pair() {
-        let p = Pair { a: 1, b: 2 };
-        assert_eq(f"{p}", "Pair {a: 1, b: 2}");
-    }
+```verum
+// tests/derives_test.vr
+@derive(Debug, Clone, PartialEq)
+type Pair is { a: Int, b: Int };
+
+@test
+fn derives_clone_and_eq() {
+    let p = Pair { a: 1, b: 2 };
+    assert_eq(p.clone(), Pair { a: 1, b: 2 });
 }
 ```
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Roteamento em árvore radix, aninhamento e despacho de fallback estão implementados em core.net.weft.router; não existe nenhuma linha de conformidade dedicada por submódulo em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/pt-br/docs/stdlib/net/weft/router"
 ---
 
@@ -25,20 +25,22 @@ slug: "/pt-br/docs/stdlib/net/weft/router"
 - Um segmento curinga (`*name`) deve ser o **último** segmento do padrão; colocar um curinga no meio entra em pânico ao registrar a rota.
 - Segmentos estáticos têm precedência sobre segmentos `:param`, que têm precedência sobre segmentos `*wildcard`.
 
+`Router.route` aceita qualquer tipo que implemente `Handler` (`core.net.weft.handler.Handler`):
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // exato
-        .route("/users/:id",    Method.Get, get_user)       // parâmetro
-        .route("/users/admin",  Method.Get, get_admin_user) // exato vence :id
-        .route("/static/*path", Method.Get, serve_static)   // cauda curinga
+        .route("/users",        Method.Get, ListUsersHandler {})    // exato
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // parâmetro
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // exato vence :id
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // cauda curinga
 }
 ```
 
-`/users/admin` despacha para `get_admin_user` em vez de `get_user`.
+`/users/admin` despacha para `GetAdminHandler` em vez de `GetUserHandler`.
 
 ## Despacho sensível ao método {#method-aware-dispatch}
 

@@ -4,7 +4,7 @@ title: "Metaprogramação"
 description: "O sistema de metaprogramação de Verum — uma única linguagem usada em tempo de compilação e em tempo de execução, unificando atributos, derives, macros, quotes, manipuladores de literais e reflexão em tempo de compilação."
 locale: "pt-br"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e8b666ddce9c2f1a"
+canonicalSha256: "8d70a524af044039"
 slug: "/pt-br/docs/language/meta/overview"
 ---
 
@@ -303,19 +303,27 @@ public meta fn derive_url_like<T>() -> TokenStream
                 let mut $tmp = List<Text>.new();
                 $[for f in fields.iter() {
                     let fname = Token.ident(f.name.clone());
-                    $tmp.push(f"{${lift(f.name.clone())}}={percent_encode(&self.$fname.to_text())}");
+                    let key_lit = lift(f.name.clone());
+                    let encoded = percent_encode(&self.$fname.to_text());
+                    $tmp.push(f"{$key_lit}={encoded}");
                 }]
                 $tmp.join("&")
             }
 
             fn from_url_query(q: &Text) -> Result<Self, UrlError> {
-                let map = parse_url_query(q)?;
+                let map = parse_query_map(q)?;
                 Result.Ok(Self {
                     $[for f in fields.iter() {
                         let fname = Token.ident(f.name.clone());
-                        $fname: map.get(${lift(f.name.clone())})
-                            .ok_or(UrlError.missing(${lift(f.name.clone())}))
-                            .and_then(|v| percent_decode(v))?,
+                        let key_lit = lift(f.name.clone());
+                        $fname: match map.get($key_lit) {
+                            Maybe.Some(v) => percent_decode(v)?,
+                            Maybe.None => return Result.Err(UrlError {
+                                kind: UrlErrorKind.InvalidQuery,
+                                position: 0,
+                                message: f"missing query key {$key_lit}",
+                            }),
+                        },
                     }]
                 })
             }
@@ -324,8 +332,11 @@ public meta fn derive_url_like<T>() -> TokenStream
 }
 ```
 
-`percent_encode` e `percent_decode` são funções livres em `core.net.url`
-(`percent_decode` retorna `Result<Text, UrlError>`, encadeada com `and_then`).
+`percent_encode`, `percent_decode`, `UrlError` e `UrlErrorKind` residem em
+`core.net.url` (`parse_query_map` é um auxiliar local da aplicação que divide
+pares `k=v&...` em um `Map<Text, Text>`). Observe que `$key_lit` é vinculado
+fora da string `f"..."` para que a interpolação do quote se expanda em nível de
+árvore de tokens em vez de dentro de um literal de string.
 
 :::note{title="Status atual de expansão para derives definidos pelo usuário"}
 

@@ -4,7 +4,7 @@ title: "DSL chiến thuật"
 description: "Tài liệu Verum: DSL chiến thuật."
 locale: "vi"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "0840802589d3a1b7"
+canonicalSha256: "081103b049038bc8"
 slug: "/vi/docs/verification/tactic-dsl"
 ---
 
@@ -120,6 +120,10 @@ Bên trong khối chứng minh của một định lý, hãy gọi các chiến 
 theo tên (với đối số kiểu và dấu ngoặc đơn tùy chọn):
 
 ```verum
+tactic ring_law() {
+    ring
+}
+
 theorem add_mul_comm(a: Int, b: Int, c: Int):
     a * (b + c) == a * b + a * c
 {

@@ -6,7 +6,7 @@ status: partial
 status_detail: "A cobertura de conformidade varia conforme a API e o backend. Alguns programas assíncronos compilam e executam nativamente, mas isso não estabelece paridade para todos os caminhos de executor, prazo, cancelamento ou limpeza. A sequência de LocalExecutor prescrita nesta página entra em pânico assim que há uma tarefa para conduzir, e block_on também falha; usar spawn e aguardar o handle com await funciona — veja a seção LocalExecutor."
 locale: "pt-br"
 canonicalId: "stdlib/async"
-canonicalSha256: "0eca2a41e9b0c396"
+canonicalSha256: "78aefd78add3112a"
 slug: "/pt-br/docs/stdlib/async"
 ---
 
@@ -401,7 +401,11 @@ antes de armazenar handles em uma coleção ou em um wrapper genérico.
 
 ### `JoinSet<T>` — coleção dinâmica de tarefas {#joinset-dynamic-task-collection}
 
+Importe `JoinSet` explicitamente de `core.async.task` (a raiz `core.async` não o reexporta):
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -435,10 +439,10 @@ receptor faz `try_send(value)` retornar o valor não enviado em
 `TrySendError.Disconnected(value)`.
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // ilimitado
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // apelido para channel()
-bounded_channel<T>(cap)                                 // apelido para bounded()
+channel<T>() -> (Sender<T>, Receiver<T>)                // ilimitado (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+unbounded_channel<T>()                                  // apelido em `core.async.channel`
+bounded_channel<T>(cap)                                 // apelido em `core.async.channel`
 
 // API síncrona
 tx.send(value)  -> Result<(), SendError<T>>               // bloqueia (futex) se limitado estiver cheio
@@ -1193,7 +1197,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select` também define apelido `SelectTimeoutError` como `TimeoutError`
+type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` também define apelido `SelectTimeoutError` como `TimeoutError`)
 type ExecutionEnv is { ... };              // contexto θ+
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1354,7 +1358,7 @@ uma variável de pilha capturada.
 para uma lista vazia. Esses quatro auxiliares processam sua entrada
 sequencialmente para qualquer contagem de workers, incluindo zero.
 
-`parallel_scan_exclusive` recebe uma operação associativa e um valor inicial.
+`parallel_scan_exclusive` (importado de `core.async.parallel`) recebe uma operação associativa e um valor inicial.
 Sua primeira saída é o valor inicial e cada saída subsequente inclui as entradas
 anteriores. Uma lista vazia produz uma lista vazia. Um comprimento não vazio
 deve ser uma potência de dois. Outros comprimentos entram em pânico.

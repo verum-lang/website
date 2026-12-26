@@ -4,7 +4,7 @@ title: Solver-Tuning
 description: "Vollständige Referenz zum Tuning der formalen Verifikations-Engine von Verum — solver-agnostische Budgets, Strategien, Profile, modulbezogene Überschreibungen, Subsystem-Parameter und Arbeitsablauf-Rezepte."
 locale: "de"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "4b2ad61265205ba1"
+canonicalSha256: "44e5bd22e6b31f08"
 slug: "/de/docs/verification/solver-tuning"
 ---
 
@@ -80,8 +80,10 @@ CLI-Flag (--solver, --timeout)   ← Überschreibung pro Aufruf
 @verify(strategy)-Attribut       ← Überschreibung pro Funktion
 ```
 
-Die **spezifischste** Ebene gewinnt. Die vollständige Rangfolge
-(höchste → niedrigste):
+Die **spezifischste** Ebene gewinnt. Die geplante Rangfolge
+(höchste → niedrigste; beachten Sie, dass `[verify.modules."<path>"]` und
+`fail_on_divergence` derzeit als vorausschauende Manifest-Schlüssel geparst
+werden und noch nicht in das Verifikations-Dispatching eingebunden sind):
 
 1. CLI-Flag (`verum verify --timeout 60`, in ganzzahligen Sekunden)
 2. Aktives Manifest-Profil (`[verify.profiles.<name>]` bei
@@ -104,13 +106,13 @@ werden, sowie modulbezogene Überschreibungen:
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # @verify-Standard (`verum verify` CLI verwendet standardmäßig `--mode proof`)
 solver_timeout_ms     = 10_000       # Basisbudget; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # vorausschauender Manifest-Schlüssel
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # vorausschauender Modul-Überschreibungsschlüssel
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

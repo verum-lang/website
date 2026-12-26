@@ -4,7 +4,7 @@ title: Kiểu tinh chỉnh
 description: Xây dựng một bộ đệm vòng có giới hạn đã được kiểm chứng và xem bộ giải SMT giải quyết mọi bất biến.
 locale: "vi"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "fb1dbed2c8b3bb89"
+canonicalSha256: "f276633de132e6c2"
 slug: "/vi/docs/tutorials/refinement-types"
 ---
 
@@ -216,13 +216,26 @@ thì `len` giảm đi 1; nếu `None`, `len` không đổi." Bộ giải SMT ki�
 
 ```verum
 implement RingBuffer {
-    public fn sum(&self) -> Int {
+    /// Tổng logic của `count` phần tử đầu tiên theo thứ tự quay vòng.
+    pure fn sum_prefix(&self, count: Int { 0 <= self && self <= self.len }) -> Int
+        decreases count
+    {
+        if count == 0 {
+            0
+        } else {
+            self.sum_prefix(count - 1)
+                + self.data[(self.head + count - 1) % self.capacity]
+        }
+    }
+
+    public fn sum(&self) -> Int
+        ensures result == self.sum_prefix(self.len)
+    {
         let mut total = 0;
         let mut i = 0;
         while i < self.len
             invariant 0 <= i && i <= self.len
-            invariant total == self.data
-                          .iter().skip(self.head).take(i).sum()
+            invariant total == self.sum_prefix(i)
             decreases self.len - i
         {
             total += self.data[(self.head + i) % self.capacity];
@@ -301,7 +314,7 @@ Verification Report:
 
       Violates: postcondition violation
 
-Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Đối với `push` khi thiếu tiền điều kiện, báo cáo in ra cấu trúc tương tự với

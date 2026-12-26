@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (도메인). core-tests/security/labels는 Label 배리언트, Labeled 생성, flows_to 순서 및 join에 대한 인터프리터 회귀 테스트를 포함합니다."
 locale: "ko"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "19d0fd92dad5698a"
+canonicalSha256: "3d56713f3c7c8179"
 slug: "/ko/docs/stdlib/security/labels"
 ---
 
@@ -53,11 +53,7 @@ API가 없습니다. 애플리케이션에 다른 순서가 필요하다면 해�
 
 ## `Labeled<T>` 래퍼 {#the-labeled-wrapper}
 
-`Labeled<T>`는 `label: Label`과 `value: T`를 저장합니다. 두 필드 모두
-선언부에서 비공개(private)입니다. 공개 API는 `labeled` 팩토리와 `combine`을
-제공하며, 필드 접근자, 추출 메서드 또는 `map` 함수는 제공하지 않습니다.
-외부 코드는 레코드를 직접 생성하거나 필드를 읽는 대신 내보내진 연산을
-사용해야 합니다.
+`Labeled<T>`는 두 개의 공개 필드 `public label: Label`과 `public value: T`를 노출합니다(`Label.Custom` 역시 `public name: Text`를 노출합니다). 태그된 값을 생성할 때는 `labeled` 팩토리를, 이항 연산에서 레이블을 전파할 때는 `combine`을 사용하십시오. 적절한 경우 외부 코드에서 `x.label`과 `x.value`를 직접 조회할 수 있습니다:
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -76,8 +72,8 @@ public fn combine<T, U>(
 
 콜백은 일반 함수입니다. 레이블 전파는 콜백의 부수 효과를 제한하거나
 인자가 노출되는 것을 막지 못합니다. 기밀성이 중요한 모든 곳에서는 콜백의
-동작과 출력 연산을 검토하십시오. 비공개 필드만으로는 정보 흐름 제어가
-보장되지 않습니다.
+동작과 출력 연산을 검토하십시오. 런타임 레이블은 컴파일 타임 정보 흐름
+격리가 아니라 명시적인 분류 메타데이터를 전달합니다.
 
 ## 태그 비교 및 결합 {#comparing-and-combining-tags}
 

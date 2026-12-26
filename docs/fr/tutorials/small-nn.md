@@ -4,7 +4,7 @@ title: "Entraîner un petit réseau de neurones"
 description: "Classifieur MNIST avec math.nn, autodiff et tenseurs dynamiques."
 locale: "fr"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "b46b2665d9f73a4e"
+canonicalSha256: "0de94673369b1eff"
 slug: "/fr/docs/tutorials/small-nn"
 ---
 
@@ -38,8 +38,8 @@ profile = "application"
 [dependencies]
 # Tout ce dont nous avons besoin est fourni par la stdlib.
 
-[optimization]
-level = 3
+[profile.release]
+opt_level = 3
 
 [llvm]
 target_cpu = "native"        # active la vectorisation AVX2 / NEON pour les tenseurs
@@ -387,10 +387,10 @@ fn run_training() using [Random, ComputeDevice] {
 
         let avg_loss = total_loss / (num_batches as Float);
         let test_acc = accuracy(&model, &test_images, &test_labels);
-        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc:.2%}  ({start.elapsed().as_secs()}s)");
+        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc * 100.0:.2}%  ({start.elapsed().as_secs()}s)");
     }
 
-    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels):.2%}");
+    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels) * 100.0:.2}%");
 }
 ```
 
@@ -523,7 +523,7 @@ let (loss, grad_w) = evaluate(w1.clone());
   boucle d'entraînement.
 - **Optimiseur `AdamW`** avec bêtas configurables et décroissance découplée
   des poids.
-- **Vectorisation SIMD native** via `[optimization] level = 3` et
+- **Vectorisation SIMD native** via `[profile.release] opt_level = 3` et
   `[llvm] target_cpu = "native"` dans `verum.toml`.
 
 ## Voir aussi {#see-also}

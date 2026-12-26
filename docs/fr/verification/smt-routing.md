@@ -4,7 +4,7 @@ title: "Routage SMT"
 description: "Documentation Verum : Routage SMT."
 locale: "fr"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "5fce98da43f8c77d"
+canonicalSha256: "f473721e2774ee5c"
 slug: "/fr/docs/verification/smt-routing"
 ---
 
@@ -181,7 +181,7 @@ primaire Unknown        →  dorsal complémentaire (même obligation, nouveau c
 complémentaire Tmo      →  primaire (symétrique — plus rare en pratique)
 ```
 
-Configurable via `verum.toml` :
+Configurable via `verum.toml` (`[verify.modules."..."]` est analysé dans le schéma du manifeste comme clé prospective de surcharge par module) :
 
 ```toml
 [verify]

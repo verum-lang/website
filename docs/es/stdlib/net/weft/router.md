@@ -6,7 +6,7 @@ status: unverified
 status_detail: "El enrutamiento en árbol radix, el anidamiento y el despacho de respaldo están implementados en core.net.weft.router; no existe una fila de conformidad dedicada por submódulo en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/es/docs/stdlib/net/weft/router"
 ---
 
@@ -25,20 +25,22 @@ slug: "/es/docs/stdlib/net/weft/router"
 - Un segmento comodín (`*name`) debe ser el **último** segmento del patrón; colocar un comodín en medio provoca un pánico al registrar la ruta.
 - Los segmentos estáticos tienen precedencia sobre los segmentos `:param`, los cuales tienen precedencia sobre los segmentos `*wildcard`.
 
+`Router.route` acepta cualquier tipo que implemente `Handler` (`core.net.weft.handler.Handler`):
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // exacto
-        .route("/users/:id",    Method.Get, get_user)       // parámetro
-        .route("/users/admin",  Method.Get, get_admin_user) // exacto vence a :id
-        .route("/static/*path", Method.Get, serve_static)   // cola comodín
+        .route("/users",        Method.Get, ListUsersHandler {})    // exacto
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // parámetro
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // exacto vence a :id
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // cola comodín
 }
 ```
 
-`/users/admin` despacha a `get_admin_user` en lugar de a `get_user`.
+`/users/admin` despacha a `GetAdminHandler` en lugar de a `GetUserHandler`.
 
 ## Despacho consciente del método {#method-aware-dispatch}
 

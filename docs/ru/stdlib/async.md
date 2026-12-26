@@ -6,7 +6,7 @@ status: partial
 status_detail: "Покрытие соответствия различается по API и бэкендам. Некоторые асинхронные программы компилируются и выполняются нативно, однако это не гарантирует паритета для каждого исполнителя, дедлайна, пути отмены или очистки ресурсов. Последовательность вызовов LocalExecutor, предписанная на этой странице, паникует, как только появляется задача для исполнения, а block_on также завершается ошибкой; при этом spawn с последующим ожиданием дескриптора работает — см. раздел LocalExecutor."
 locale: "ru"
 canonicalId: "stdlib/async"
-canonicalSha256: "0eca2a41e9b0c396"
+canonicalSha256: "78aefd78add3112a"
 slug: "/ru/docs/stdlib/async"
 ---
 
@@ -400,7 +400,11 @@ API задач объявлены в
 
 ### `JoinSet<T>` — динамическая коллекция задач {#joinset-dynamic-task-collection}
 
+Импортируйте `JoinSet` явно из `core.async.task` (корень `core.async` его не реэкспортирует):
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -434,10 +438,10 @@ while !set.is_empty() {
 вернуть неотправленное значение внутри `TrySendError.Disconnected(value)`.
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // неограниченный
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // псевдоним для channel()
-bounded_channel<T>(cap)                                 // псевдоним для bounded()
+channel<T>() -> (Sender<T>, Receiver<T>)                // неограниченный (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+unbounded_channel<T>()                                  // псевдоним в `core.async.channel`
+bounded_channel<T>(cap)                                 // псевдоним в `core.async.channel`
 
 // Синхронный API
 tx.send(value)  -> Result<(), SendError<T>>               // блокируется (futex), если ограниченный канал полон
@@ -1218,7 +1222,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select` также задаёт псевдоним `TimeoutError` для `SelectTimeoutError`
+type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` также задаёт псевдоним `TimeoutError` для `SelectTimeoutError`)
 type ExecutionEnv is { ... };              // контекст θ+
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1383,7 +1387,7 @@ assert(!breaker.is_call_allowed());
 пустого списка. Эти четыре помощника обрабатывают входные данные последовательно
 при любом количестве воркеров, включая ноль.
 
-`parallel_scan_exclusive` принимает ассоциативную операцию и начальное значение.
+`parallel_scan_exclusive` (импортируется из `core.async.parallel`) принимает ассоциативную операцию и начальное значение.
 Его первый выход — это начальное значение, а каждый последующий выход
 включает предшествующие входы. Пустой список даёт пустой список. Непустая
 длина должна быть степенью двойки. Другие длины вызывают панику.

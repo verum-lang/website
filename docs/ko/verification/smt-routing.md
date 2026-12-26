@@ -4,7 +4,7 @@ title: "SMT 라우팅"
 description: "Verum 문서: SMT 라우팅."
 locale: "ko"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "5fce98da43f8c77d"
+canonicalSha256: "f473721e2774ee5c"
 slug: "/ko/docs/verification/smt-routing"
 ---
 
@@ -125,7 +125,7 @@ Verum은 보조 백엔드를 "차선책"이 아니라 **상호 보완적인 결�
 보완 백엔드 Tmo      →  주 백엔드 (대칭적 — 실제 사례에서는 드묾)
 ```
 
-`verum.toml`에서 설정할 수 있습니다.
+`verum.toml`에서 설정할 수 있습니다(`[verify.modules."..."]`는 향후 제공 예정인 모듈별 재정의 키로 매니페스트 스키마에서 파싱됩니다):
 
 ```toml
 [verify]

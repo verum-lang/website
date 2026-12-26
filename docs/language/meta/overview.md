@@ -290,19 +290,27 @@ public meta fn derive_url_like<T>() -> TokenStream
                 let mut $tmp = List<Text>.new();
                 $[for f in fields.iter() {
                     let fname = Token.ident(f.name.clone());
-                    $tmp.push(f"{${lift(f.name.clone())}}={percent_encode(&self.$fname.to_text())}");
+                    let key_lit = lift(f.name.clone());
+                    let encoded = percent_encode(&self.$fname.to_text());
+                    $tmp.push(f"{$key_lit}={encoded}");
                 }]
                 $tmp.join("&")
             }
 
             fn from_url_query(q: &Text) -> Result<Self, UrlError> {
-                let map = parse_url_query(q)?;
+                let map = parse_query_map(q)?;
                 Result.Ok(Self {
                     $[for f in fields.iter() {
                         let fname = Token.ident(f.name.clone());
-                        $fname: map.get(${lift(f.name.clone())})
-                            .ok_or(UrlError.missing(${lift(f.name.clone())}))
-                            .and_then(|v| percent_decode(v))?,
+                        let key_lit = lift(f.name.clone());
+                        $fname: match map.get($key_lit) {
+                            Maybe.Some(v) => percent_decode(v)?,
+                            Maybe.None => return Result.Err(UrlError {
+                                kind: UrlErrorKind.InvalidQuery,
+                                position: 0,
+                                message: f"missing query key {$key_lit}",
+                            }),
+                        },
                     }]
                 })
             }
@@ -311,8 +319,11 @@ public meta fn derive_url_like<T>() -> TokenStream
 }
 ```
 
-`percent_encode` and `percent_decode` are free functions in `core.net.url`
-(`percent_decode` returns `Result<Text, UrlError>`, chained with `and_then`).
+`percent_encode`, `percent_decode`, `UrlError`, and `UrlErrorKind` live in
+`core.net.url` (`parse_query_map` is an application-local helper splitting
+`k=v&...` pairs into a `Map<Text, Text>`). Note that `$key_lit` is bound
+outside the `f"..."` string so quote splicing expands at token-tree level
+rather than inside a string literal.
 
 :::note{title="Current expansion status for user-defined derives"}
 

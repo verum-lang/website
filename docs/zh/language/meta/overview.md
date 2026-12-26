@@ -4,7 +4,7 @@ title: 元编程
 description: "Verum 元编程系统——在编译期与运行期使用同一种语言，统一属性、派生、宏、引用模板、字面量处理器与编译期反射。"
 locale: "zh"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e8b666ddce9c2f1a"
+canonicalSha256: "8d70a524af044039"
 slug: "/zh/docs/language/meta/overview"
 ---
 
@@ -224,19 +224,27 @@ public meta fn derive_url_like<T>() -> TokenStream
                 let mut $tmp = List<Text>.new();
                 $[for f in fields.iter() {
                     let fname = Token.ident(f.name.clone());
-                    $tmp.push(f"{${lift(f.name.clone())}}={percent_encode(&self.$fname.to_text())}");
+                    let key_lit = lift(f.name.clone());
+                    let encoded = percent_encode(&self.$fname.to_text());
+                    $tmp.push(f"{$key_lit}={encoded}");
                 }]
                 $tmp.join("&")
             }
 
             fn from_url_query(q: &Text) -> Result<Self, UrlError> {
-                let map = parse_url_query(q)?;
+                let map = parse_query_map(q)?;
                 Result.Ok(Self {
                     $[for f in fields.iter() {
                         let fname = Token.ident(f.name.clone());
-                        $fname: map.get(${lift(f.name.clone())})
-                            .ok_or(UrlError.missing(${lift(f.name.clone())}))
-                            .and_then(|v| percent_decode(v))?,
+                        let key_lit = lift(f.name.clone());
+                        $fname: match map.get($key_lit) {
+                            Maybe.Some(v) => percent_decode(v)?,
+                            Maybe.None => return Result.Err(UrlError {
+                                kind: UrlErrorKind.InvalidQuery,
+                                position: 0,
+                                message: f"missing query key {$key_lit}",
+                            }),
+                        },
                     }]
                 })
             }
@@ -245,7 +253,7 @@ public meta fn derive_url_like<T>() -> TokenStream
 }
 ```
 
-`percent_encode` 与 `percent_decode` 是 `core.net.url` 中的自由函数（`percent_decode` 返回 `Result<Text, UrlError>`，通过 `and_then` 链式调用）。
+`percent_encode`、`percent_decode`、`UrlError` 与 `UrlErrorKind` 位于 `core.net.url` 中（`parse_query_map` 是将 `k=v&...` 键值对拆分为 `Map<Text, Text>` 的应用本地辅助函数）。注意 `$key_lit` 绑定在 `f"..."` 字符串外部，这样引用模板拼接会在词法单元树（token-tree）层级展开，而不是在字符串字面量内部展开。
 
 :::note{title="用户自定义派生的当前展开状态"}
 

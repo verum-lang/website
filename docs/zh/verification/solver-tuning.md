@@ -4,7 +4,7 @@ title: 求解器调优
 description: "Verum 形式化验证引擎调优完整参考——涵盖求解器无关的预算、策略、配置档、按模块覆盖、子系统参数以及常见工作流配置方案。"
 locale: "zh"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "4b2ad61265205ba1"
+canonicalSha256: "44e5bd22e6b31f08"
 slug: "/zh/docs/verification/solver-tuning"
 ---
 
@@ -52,7 +52,7 @@ CLI 标志（--solver, --timeout）  ← 单次调用覆盖
 @verify(strategy) 属性           ← 单函数覆盖
 ```
 
-**最具体**的层级生效。完整优先级顺序（从高到低）：
+**最具体**的层级生效。规划中的优先级顺序（从高到低；注意 `[verify.modules."<path>"]` 与 `fail_on_divergence` 目前作为前瞻性清单键进行解析，尚未接入验证分派）：
 
 1. CLI 标志（`verum verify --timeout 60`，单位为整数秒）
 2. 激活的清单配置文件（指定 `--verify-profile <name>` 时的 `[verify.profiles.<name>]`）
@@ -71,13 +71,13 @@ CLI 标志（--solver, --timeout）  ← 单次调用覆盖
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # @verify 默认值（`verum verify` CLI 默认为 `--mode proof`）
 solver_timeout_ms     = 10_000       # 基础预算；fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # 前瞻性清单键
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # 前瞻性的按模块覆盖键
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

@@ -4,7 +4,7 @@ title: "솔버 튜닝"
 description: "Verum 정형 검증 엔진 튜닝의 완전한 레퍼런스 — 솔버 비의존 예산, 전략, 프로파일, 모듈별 재정의, 하위 시스템 매개변수 및 워크플로 레시피를 다룹니다."
 locale: "ko"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "4b2ad61265205ba1"
+canonicalSha256: "44e5bd22e6b31f08"
 slug: "/ko/docs/verification/solver-tuning"
 ---
 
@@ -52,7 +52,7 @@ CLI flag (--solver, --timeout)   ← 호출별 재정의
 @verify(strategy) attribute      ← 함수별 재정의
 ```
 
-**가장 구체적인** 계층이 우선합니다. 전체 우선순위는 다음과 같습니다(높음 → 낮음):
+**가장 구체적인** 계층이 우선합니다. 계획된 우선순위는 다음과 같습니다(높음 → 낮음; 참고: `[verify.modules."<path>"]`와 `fail_on_divergence`는 현재 향후 제공 예정 매니페스트 키로 파싱되며 아직 검증 디스패치에 연결되어 있지 않습니다):
 
 1. CLI 플래그 (`verum verify --timeout 60`, 정수 초 단위)
 2. 활성 매니페스트 프로파일 (`--verify-profile <name>` 사용 시 `[verify.profiles.<name>]`)
@@ -71,13 +71,13 @@ CLI flag (--solver, --timeout)   ← 호출별 재정의
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # @verify 기본값 (`verum verify` CLI는 기본적으로 `--mode proof` 사용)
 solver_timeout_ms     = 10_000       # base budget; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # 향후 제공 예정 매니페스트 키
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # 향후 제공 예정 모듈별 재정의 키
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

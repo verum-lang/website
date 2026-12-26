@@ -4,7 +4,7 @@ title: 构建一个经验证的 HTTP/3 服务
 description: 端到端实战指南——基于纯 Verum 的 Weft 与 HTTP/3 协议栈完成 TLS 1.3 证书配置、QUIC 服务器绑定、请求处理、流式传输与可观测性。
 locale: "zh"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "1494d9a4d0b80ab1"
+canonicalSha256: "5e180f12de141df9"
 slug: "/zh/docs/tutorials/h3-service"
 ---
 
@@ -45,7 +45,7 @@ version = "0.1.0"
 profile = "application"
 ```
 
-`core` 标准库已内置于工具链中，无需写入 `[dependencies]`。
+`core` 标准库已内置于工具链中（`verum new` 默认还会在 `[dependencies]` 下写入 `stdlib = "0.1"` 以固定清单版本，但 `core.*` 模块无需额外添加依赖即可自动解析）。
 
 ## 2. 自签名证书 {#2-self-signed-certificate}
 

@@ -183,7 +183,7 @@ primary Unknown    →  complementary backend (same obligation, new context)
 complementary Tmo  →  primary (symmetric — less common in practice)
 ```
 
-Configurable via `verum.toml`:
+Configurable via `verum.toml` (`[verify.modules."..."]` is parsed in the manifest schema as a forward-looking per-module override key):
 
 ```toml
 [verify]

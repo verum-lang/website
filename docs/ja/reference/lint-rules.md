@@ -4,7 +4,7 @@ title: Lint ルール
 description: "Verum ドキュメント: Lint ルール。"
 locale: "ja"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b81fe942cf397830"
+canonicalSha256: "b611bc5e64364da6"
 slug: "/ja/docs/reference/lint-rules"
 ---
 
@@ -254,7 +254,7 @@ public fn raw_buffer(buf: &checked [Byte]) -> Int {
 
 ### `unsafe-without-capability` — *warn* {#unsafe-without-capability-warn}
 
-関数が `unsafe { ... }` ブロックを宣言しているにもかかわらず、`@cap(...)` 属性を持っていません。Verum のケイパビリティシステムはあらゆる安全性緩和を型レベルで明示します。このルールはその規約を静的な検査へと変換します。
+関数が `unsafe { ... }` ブロックを宣言しているにもかかわらず、`@cap(...)` 属性を持っていません。Verum のケイパビリティシステムはあらゆる安全性緩和を型レベルで明示します。このルールはその規約を静的な検査へと変換します。（注：`@cap(...)` は現在コンパイラの属性バリデータに未登録であり、`W0400` を出力します。[属性レジストリ](/ja/docs/reference/attribute-registry)を参照してください。）
 
 ```toml
 [lint.capability_policy]

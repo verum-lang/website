@@ -4,7 +4,7 @@ title: "小さなニューラルネットを訓練する"
 description: "math.nn、自動微分、動的テンソルを用いた MNIST 分類器。"
 locale: "ja"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "b46b2665d9f73a4e"
+canonicalSha256: "0de94673369b1eff"
 slug: "/ja/docs/tutorials/small-nn"
 ---
 
@@ -34,8 +34,8 @@ profile = "application"
 [dependencies]
 # 必要なものはすべて標準ライブラリに含まれています。
 
-[optimization]
-level = 3
+[profile.release]
+opt_level = 3
 
 [llvm]
 target_cpu = "native"        # テンソル向けに AVX2 / NEON ベクトル化を有効化
@@ -376,10 +376,10 @@ fn run_training() using [Random, ComputeDevice] {
 
         let avg_loss = total_loss / (num_batches as Float);
         let test_acc = accuracy(&model, &test_images, &test_labels);
-        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc:.2%}  ({start.elapsed().as_secs()}s)");
+        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc * 100.0:.2}%  ({start.elapsed().as_secs()}s)");
     }
 
-    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels):.2%}");
+    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels) * 100.0:.2}%");
 }
 ```
 
@@ -495,7 +495,7 @@ let (loss, grad_w) = evaluate(w1.clone());
 - `core.math.nn` の **`Module<In, Out>` および `Parameterized` プロトコル**。
 - 訓練ループのための **`value_and_grad`、`cross_entropy`、`clip_grad_norm`**。
 - 設定可能なベータ値と分離された重み減衰を備えた **`AdamW` オプティマイザ**。
-- `verum.toml` の `[optimization] level = 3` と `[llvm] target_cpu = "native"` による**ネイティブ SIMD ベクトル化**。
+- `verum.toml` の `[profile.release] opt_level = 3` と `[llvm] target_cpu = "native"` による**ネイティブ SIMD ベクトル化**。
 
 ## 関連項目 {#see-also}
 

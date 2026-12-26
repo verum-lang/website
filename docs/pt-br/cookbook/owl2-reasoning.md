@@ -3,7 +3,7 @@ title: "Raciocínio OWL 2 — classificação, consistência, subsunção"
 description: "Uma pequena ontologia no estilo Pizza em Verum. Classifique a hierarquia, verifique consistência e consulte subsunção — tudo a partir do mesmo código-fonte que o núcleo confiável reverifica."
 locale: "pt-br"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "383f36975ba402a8"
+canonicalSha256: "edc1273da1f5e60a"
 slug: "/pt-br/docs/cookbook/owl2-reasoning"
 ---
 
@@ -155,21 +155,27 @@ subclasse (`A ⊑* A`). Nenhuma verificação em tempo de execução é gerada.
 
 ## 4. Consulta de subsunção {#4-subsumption-query}
 
+Como `x is Ident` no Verum é uma correspondência de padrões (de modo que um
+identificador não qualificado em um tipo de registro vincula uma variável em vez
+de testar a pertinência nominal a uma classe OWL 2), expresse verificações de
+classes OWL 2 por meio de predicados explícitos ou variantes de tipos soma:
+
 ```verum
+pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
+    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+}
+
 @verify(formal)
 public fn is_vegetarian(p: Pizza) -> Bool
-    where ensures (result == true => p is VegetarianPizza)
+    where ensures (result == has_only_veg_toppings(&p))
 {
-    p is VegetarianPizza
+    has_only_veg_toppings(&p)
 }
 ```
 
 A descarga de `@verify(formal)` consulta os axiomas do arcabouço OWL 2 (a
 codificação SMT de `subClassOf` / `disjointClasses`) mais o verificador de
-tipos em nível de valor do Verum. A pós-condição `result == true => p is VegetarianPizza`
-é admitida pela camada SMT porque `VegetarianPizza ⊏ Pizza` está no pacote
-de axiomas do arcabouço — a prova resume-se a duas linhas de consulta na
-hierarquia de classes.
+tipos em nível de valor do Verum.
 
 ## 5. count_o em um domínio finito {#5-counto-on-a-finite-domain}
 
@@ -181,7 +187,7 @@ mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
-let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
+let veg_count: Int = count_o(pizzas, |p| has_only_veg_toppings(&p));
 // → 2 (margherita + four_cheese)
 ```
 

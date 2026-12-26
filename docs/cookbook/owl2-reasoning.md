@@ -149,21 +149,27 @@ cycles (`A ⊑* A`). No runtime check is generated.
 
 ## 4. Subsumption query
 
+Because `x is Ident` in Verum is a pattern match (so an unqualified identifier
+on a record type binds a variable rather than testing nominal OWL 2 class
+membership), express OWL 2 class checks through explicit predicates or sum-type
+variants:
+
 ```verum
+pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
+    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+}
+
 @verify(formal)
 public fn is_vegetarian(p: Pizza) -> Bool
-    where ensures (result == true => p is VegetarianPizza)
+    where ensures (result == has_only_veg_toppings(&p))
 {
-    p is VegetarianPizza
+    has_only_veg_toppings(&p)
 }
 ```
 
 The `@verify(formal)` discharge consults the OWL 2 framework
 axioms (the `subClassOf` / `disjointClasses` SMT encoding) plus
-Verum's value-level type checker. The post-condition `result ==
-true => p is VegetarianPizza` is admitted by the SMT layer
-because `VegetarianPizza ⊏ Pizza` is in the framework axiom
-package — the proof is two lines of class-hierarchy lookup.
+Verum's value-level type checker.
 
 ## 5. count_o on a finite domain
 
@@ -175,7 +181,7 @@ mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
-let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
+let veg_count: Int = count_o(pizzas, |p| has_only_veg_toppings(&p));
 // → 2 (margherita + four_cheese)
 ```
 

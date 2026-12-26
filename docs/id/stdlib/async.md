@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cakupan kesesuaian bervariasi menurut API dan backend. Beberapa program asinkron dikompilasi dan berjalan secara natif, tetapi ini tidak menetapkan paritas untuk setiap eksekutor, tenggat waktu, pembatalan, atau jalur pembersihan. Urutan LocalExecutor yang dijelaskan halaman ini mengalami panic segera setelah memiliki tugas untuk dijalankan, dan block_on juga gagal; spawn disertai menunggu handle-nya berfungsi — lihat bagian LocalExecutor."
 locale: "id"
 canonicalId: "stdlib/async"
-canonicalSha256: "0eca2a41e9b0c396"
+canonicalSha256: "78aefd78add3112a"
 slug: "/id/docs/stdlib/async"
 ---
 
@@ -393,7 +393,11 @@ sebelum menyimpan handle dalam koleksi atau pembungkus generik.
 
 ### `JoinSet<T>` — koleksi tugas dinamis {#joinset-dynamic-task-collection}
 
+Mount `JoinSet` secara eksplisit dari `core.async.task` (akar `core.async` tidak mengekspornya kembali):
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -426,10 +430,10 @@ Men-drop receiver membuat `try_send(value)` mengembalikan nilai yang belum terki
 `TrySendError.Disconnected(value)`.
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // unbounded
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // alias for channel()
-bounded_channel<T>(cap)                                 // alias for bounded()
+channel<T>() -> (Sender<T>, Receiver<T>)                // unbounded (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+unbounded_channel<T>()                                  // alias in `core.async.channel`
+bounded_channel<T>(cap)                                 // alias in `core.async.channel`
 
 // Sync API
 tx.send(value)  -> Result<(), SendError<T>>               // blocks (futex) if bounded full
@@ -1160,7 +1164,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select` also aliases `SelectTimeoutError` as `TimeoutError`
+type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` also aliases `SelectTimeoutError` as `TimeoutError`)
 type ExecutionEnv is { ... };              // θ+ context
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1296,7 +1300,7 @@ nilai. Interpreter menolak visitor yang mengubah variabel stack yang ditangkap.
 daftar kosong. Keempat pembantu ini memproses masukannya secara berurutan untuk setiap
 jumlah worker, termasuk nol.
 
-`parallel_scan_exclusive` mengambil operasi asosiatif dan nilai awal.
+`parallel_scan_exclusive` (di-mount dari `core.async.parallel`) mengambil operasi asosiatif dan nilai awal.
 Keluaran pertamanya adalah nilai awal dan setiap keluaran berikutnya
 menyertakan masukan sebelumnya. Daftar kosong menghasilkan daftar kosong.
 Panjang tak kosong harus merupakan pangkat dua. Panjang lainnya menyebabkan panic.

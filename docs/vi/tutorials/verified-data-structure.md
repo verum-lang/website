@@ -4,7 +4,7 @@ title: "Cấu trúc dữ liệu đã kiểm chứng"
 description: "Cài đặt một danh sách có thứ tự — và chứng minh bất biến sắp xếp bằng SMT."
 locale: "vi"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "d1ce9a8a295488c7"
+canonicalSha256: "775cf1c755bffdc4"
 slug: "/vi/docs/tutorials/verified-data-structure"
 ---
 
@@ -24,7 +24,7 @@ mount core.collections.List;
 
 /// Danh sách sắp xếp có kiểu tinh chỉnh: mọi thao tác đều bảo toàn
 /// `xs[i] <= xs[i+1]`.
-public type SortedList<T: Ord> is List<T> { is_sorted(self) };
+public type SortedList<T: Ord> is List<T> { is_sorted(&self) };
 
 /// Vị từ đặt tên — có thể phản chiếu sang SMT.
 public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
@@ -38,14 +38,14 @@ Tại điểm này, `SortedList<T>` là một kiểu tinh chỉnh của `List<T>
 
 ```verum
 public fn empty<T: Ord>() -> SortedList<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     // Đúng một cách hiển nhiên: danh sách rỗng không có cặp phần tử kề nhau nào.
     List.new()
 }
 
 public fn singleton<T: Ord>(x: T) -> SortedList<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     [x]
 }
@@ -60,7 +60,7 @@ Trường hợp khó. Ta cần chứng minh rằng việc chèn vào đúng vị
 ```verum
 @verify(formal)
 public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
-    where ensures is_sorted(result),
+    where ensures is_sorted(&result),
           ensures result.len() == xs.len() + 1
 {
     let mut out: List<T> = xs.clone();
@@ -89,7 +89,7 @@ Backend SMT suy ra điều này từ:
 @verify(formal)
 public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
-    where ensures is_sorted(result.0),
+    where ensures is_sorted(&result.0),
           ensures result.0.len() == xs.len() - 1
 {
     let mut out = xs.clone();
@@ -105,7 +105,7 @@ Tiền điều kiện `0 <= index < xs.len()` bảo đảm việc truy cập ch�
 ```verum
 @verify(formal)
 public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
-    where ensures is_sorted(result),
+    where ensures is_sorted(&result),
           ensures result.len() == a.len() + b.len()
 {
     let mut out = List.with_capacity(a.len() + b.len());
@@ -177,7 +177,7 @@ trong các tệp `.vr` dưới `tests/`. Hãy tạo `tests/sorted_list_test.vr`:
 
 ```verum
 // tests/sorted_list_test.vr
-mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
+mount cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
 @test
 fn insert_preserves_sort() {

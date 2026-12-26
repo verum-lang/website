@@ -4,7 +4,7 @@ title: "Réglage du solveur"
 description: "Référence complète pour le réglage du moteur de vérification formelle de Verum — budgets, stratégies, profils, surcharges par module, paramètres de sous-systèmes indépendants du solveur et recettes de flux de travail."
 locale: "fr"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "4b2ad61265205ba1"
+canonicalSha256: "44e5bd22e6b31f08"
 slug: "/fr/docs/verification/solver-tuning"
 ---
 
@@ -83,8 +83,10 @@ Option CLI (--solver, --timeout) ← surcharge par invocation
 Attribut @verify(strategy)       ← surcharge par fonction
 ```
 
-La couche la **plus spécifique** l’emporte. L’ordre complet de priorité
-(de la plus haute à la plus basse) est :
+La couche la **plus spécifique** l’emporte. L’ordre de priorité prévu
+(de la plus haute à la plus basse ; notez que `[verify.modules."<path>"]` et
+`fail_on_divergence` sont actuellement analysés comme des clés prospectives du
+manifeste et ne sont pas encore câblés dans la répartition de vérification) :
 
 1. Option CLI (`verum verify --timeout 60`, en secondes entières)
 2. Profil actif du manifeste (`[verify.profiles.<name>]` avec
@@ -107,13 +109,13 @@ et de surcharges par module :
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # valeur par défaut de @verify (`verum verify` en CLI utilise `--mode proof` par défaut)
 solver_timeout_ms     = 10_000       # budget de base ; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # clé prospective du manifeste
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # clé prospective de surcharge par module
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

@@ -3,7 +3,7 @@ title: "OWL 2 推理 — 分類、一致性、包含關係"
 description: "在 Verum 中建構一個小型 Pizza 風格本體論。對階層進行分類、檢查一致性、查詢包含關係 — 全數源自可信核心會重新驗證的同一份原始碼。"
 locale: "zh-tw"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "383f36975ba402a8"
+canonicalSha256: "edc1273da1f5e60a"
 slug: "/zh-tw/docs/cookbook/owl2-reasoning"
 ---
 
@@ -137,16 +137,22 @@ error: OWL 2 classification graph is inconsistent — 0 cycle(s), 1 disjoint/sub
 
 ## 4. 包含關係查詢 {#4-subsumption-query}
 
+因為 Verum 中的 `x is Ident` 屬於模式比對（因此記錄型別上的未限定識別字會繫結變數，而非測試名目上的 OWL 2 類別成員資格），請透過明確述詞或和型別（sum-type）變體來表達 OWL 2 類別檢查：
+
 ```verum
+pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
+    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+}
+
 @verify(formal)
 public fn is_vegetarian(p: Pizza) -> Bool
-    where ensures (result == true => p is VegetarianPizza)
+    where ensures (result == has_only_veg_toppings(&p))
 {
-    p is VegetarianPizza
+    has_only_veg_toppings(&p)
 }
 ```
 
-`@verify(formal)` 的證畢（discharge）過程會參考 OWL 2 框架公理（即 `subClassOf` / `disjointClasses` 的 SMT 編碼）以及 Verum 的值層級型別檢查器。後置條件 `result == true => p is VegetarianPizza` 能通過 SMT 層驗證，因為 `VegetarianPizza ⊏ Pizza` 已包含於框架公理套件之中 — 整個證明僅需兩行類別階層查詢。
+`@verify(formal)` 的證畢（discharge）過程會參考 OWL 2 框架公理（即 `subClassOf` / `disjointClasses` 的 SMT 編碼）以及 Verum 的值層級型別檢查器。
 
 ## 5. 在有限領域上使用 count_o {#5-counto-on-a-finite-domain}
 
@@ -157,7 +163,7 @@ mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
-let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
+let veg_count: Int = count_o(pizzas, |p| has_only_veg_toppings(&p));
 // → 2（margherita + four_cheese）
 ```
 

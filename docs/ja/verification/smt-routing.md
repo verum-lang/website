@@ -4,7 +4,7 @@ title: SMT ルーティング
 description: "Verum ドキュメント: SMT ルーティング。"
 locale: "ja"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "5fce98da43f8c77d"
+canonicalSha256: "f473721e2774ee5c"
 slug: "/ja/docs/verification/smt-routing"
 ---
 
@@ -120,7 +120,7 @@ primary Unknown    →  complementary backend (same obligation, new context)
 complementary Tmo  →  primary (symmetric — less common in practice)
 ```
 
-`verum.toml` で設定可能です。
+`verum.toml` で設定可能です（`[verify.modules."..."]` は将来予定のモジュール単位オーバーライドキーとしてマニフェストスキーマでパースされます）：
 
 ```toml
 [verify]

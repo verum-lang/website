@@ -4,7 +4,7 @@ title: "Tinh chỉnh bộ giải"
 description: "Tài liệu tham chiếu đầy đủ về tinh chỉnh công cụ kiểm chứng hình thức của Verum — ngân sách độc lập bộ giải, chiến lược, hồ sơ cấu hình, ghi đè theo mô-đun, tham số hệ thống con và các công thức quy trình làm việc."
 locale: "vi"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "4b2ad61265205ba1"
+canonicalSha256: "44e5bd22e6b31f08"
 slug: "/vi/docs/verification/solver-tuning"
 ---
 
@@ -76,8 +76,10 @@ CLI flag (--solver, --timeout)   ← ghi đè cho từng lần gọi
 @verify(strategy) attribute      ← ghi đè cho từng hàm
 ```
 
-Tầng **cụ thể nhất** sẽ thắng. Thứ tự ưu tiên đầy đủ
-(cao nhất → thấp nhất):
+Tầng **cụ thể nhất** sẽ thắng. Thứ tự ưu tiên dự kiến
+(cao nhất → thấp nhất; lưu ý rằng `[verify.modules."<path>"]` và
+`fail_on_divergence` hiện được phân tích cú pháp như các khóa tệp kê khai
+mang tính định hướng tương lai và chưa được nối vào bộ điều phối kiểm chứng):
 
 1. Cờ CLI (`verum verify --timeout 60`, tính bằng giây nguyên)
 2. Hồ sơ tệp kê khai đang kích hoạt (`[verify.profiles.<name>]` khi
@@ -100,13 +102,13 @@ mô-đun:
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # mặc định cho @verify (CLI `verum verify` mặc định là `--mode proof`)
 solver_timeout_ms     = 10_000       # base budget; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # khóa tệp kê khai định hướng tương lai
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # khóa ghi đè theo mô-đun định hướng tương lai
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

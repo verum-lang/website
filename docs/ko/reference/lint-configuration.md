@@ -4,7 +4,7 @@ title: 린트 설정
 description: "Verum 문서: 린트 설정."
 locale: "ko"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "49127def75c18460"
+canonicalSha256: "0093222e327d0ad4"
 slug: "/ko/docs/reference/lint-configuration"
 ---
 
@@ -15,7 +15,10 @@ slug: "/ko/docs/reference/lint-configuration"
 기존 린터와 다른 점은 규칙들이 일반적인 AST 방문자(visitor)로는 불가능한 방식으로 **언어 인지적(language-aware)**이라는 것입니다.
 
 - **정제 인지(Refinement-aware)** — 규칙이 술어 형태(`Int{ x > 0 }`)를 읽고 중복되거나 누락된 제약에 반응할 수 있습니다.
-- **역량 인지(Capability-aware)** — `@cap` 선언이 규칙 판단에 참여합니다(예: *"여기서 `unsafe { … }`는 허용되지만, 함수가 `@cap(unsafe, …)`를 선언한 경우에만 해당함"*).
+- **역량 인지(Capability-aware)** — `[lint.capability_policy]` 규칙은 명시적
+  역량 애노테이션을 위해 구성됩니다(참고: `@cap(...)`은 현재 어트리뷰트
+  검증기에 등록되어 있지 않아 `W0400`을 발생시킵니다.
+  [어트리뷰트 레지스트리](/ko/docs/reference/attribute-registry)를 참고하십시오).
 - **컨텍스트 인지(Context-aware)** — `using [Database, Logger]` 절이 일급 규칙 입력으로 사용됩니다.
 - **CBGR(권한 기반 세대 참조) 계층 인지(CBGR-tier-aware)** — 관리되는 `&`(~15 ns) 대 `&checked`(0 ns) 대 `&unsafe` 구분이 진단에 표시되며, 예산 규칙이 모듈별 비용 상한을 강제합니다.
 
@@ -228,6 +231,13 @@ disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
+
+:::note{title="향후 제공 예정인 `@cap(...)` 어트리뷰트 상태"}
+아래 `[lint.capability_policy]` 스키마 키들은 `verum.toml`에서 파싱되지만,
+`@cap(...)`은 아직 컴파일러의 어트리뷰트 검증기에 등록되어 있지 않습니다(현재
+`@cap(...)`을 사용하면 `W0400`이 발생합니다.
+[레퍼런스 → 어트리뷰트 레지스트리](/ko/docs/reference/attribute-registry)를 참고하십시오).
+:::
 
 ```toml
 [lint.capability_policy]

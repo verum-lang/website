@@ -4,7 +4,7 @@ title: Quy tắc lint
 description: "Tài liệu Verum: Quy tắc lint."
 locale: "vi"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b81fe942cf397830"
+canonicalSha256: "b611bc5e64364da6"
 slug: "/vi/docs/reference/lint-rules"
 ---
 
@@ -315,7 +315,9 @@ public fn raw_buffer(buf: &checked [Byte]) -> Int {
 
 Hàm khai báo các khối `unsafe { ... }` nhưng không mang thuộc tính `@cap(...)`.
 Hệ thống quyền năng của Verum làm cho mọi sự nới lỏng an toàn trở nên tường minh
-ở cấp độ kiểu; quy tắc này biến quy ước đó thành một kiểm tra tĩnh.
+ở cấp độ kiểu; quy tắc này biến quy ước đó thành một kiểm tra tĩnh. (Lưu ý: `@cap(...)`
+hiện chưa được đăng ký trong bộ xác thực thuộc tính của trình biên dịch và phát ra `W0400`;
+xem [bộ đăng ký thuộc tính](/vi/docs/reference/attribute-registry).)
 
 ```toml
 [lint.capability_policy]

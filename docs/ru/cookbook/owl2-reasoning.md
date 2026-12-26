@@ -3,7 +3,7 @@ title: "Рассуждения на OWL 2 — классификация, неп
 description: "Небольшая онтология в стиле Pizza на Verum. Классифицируйте иерархию, проверьте непротиворечивость, выполните запрос поглощения — всё из того же исходного кода, который повторно проверяет доверенное ядро."
 locale: "ru"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "383f36975ba402a8"
+canonicalSha256: "edc1273da1f5e60a"
 slug: "/ru/docs/cookbook/owl2-reasoning"
 ---
 
@@ -153,20 +153,27 @@ error: OWL 2 classification graph is inconsistent — 0 cycle(s), 1 disjoint/sub
 
 ## 4. Запрос поглощения (subsumption) {#4-subsumption-query}
 
+Поскольку `x is Ident` в Verum является сопоставлением с образцом (поэтому
+неквалифицированный идентификатор на типе-записи связывает переменную, а не
+проверяет принадлежность номинальному классу OWL 2), выражайте проверки классов
+OWL 2 через явные предикаты или варианты типов-сумм:
+
 ```verum
+pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
+    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+}
+
 @verify(formal)
 public fn is_vegetarian(p: Pizza) -> Bool
-    where ensures (result == true => p is VegetarianPizza)
+    where ensures (result == has_only_veg_toppings(&p))
 {
-    p is VegetarianPizza
+    has_only_veg_toppings(&p)
 }
 ```
 
 Закрытие обязательства `@verify(formal)` обращается к аксиомам фреймворка OWL 2
 (SMT-кодировке `subClassOf` / `disjointClasses`) и к проверщику типов уровня
-значений в Verum. Постусловие `result == true => p is VegetarianPizza` принимается
-слоем SMT, так как `VegetarianPizza ⊏ Pizza` входит в пакет аксиом фреймворка —
-доказательство сводится к двум строкам поиска по иерархии классов.
+значений в Verum.
 
 ## 5. `count_o` над конечной областью {#5-counto-on-a-finite-domain}
 
@@ -177,7 +184,7 @@ mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
-let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
+let veg_count: Int = count_o(pizzas, |p| has_only_veg_toppings(&p));
 // → 2 (margherita + four_cheese)
 ```
 

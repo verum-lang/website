@@ -4,7 +4,7 @@ title: "Định tuyến SMT"
 description: "Tài liệu Verum: Định tuyến SMT."
 locale: "vi"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "5fce98da43f8c77d"
+canonicalSha256: "f473721e2774ee5c"
 slug: "/vi/docs/verification/smt-routing"
 ---
 
@@ -174,7 +174,7 @@ primary Unknown    →  complementary backend (same obligation, new context)
 complementary Tmo  →  primary (symmetric — less common in practice)
 ```
 
-Có thể cấu hình qua `verum.toml`:
+Có thể cấu hình qua `verum.toml` (`[verify.modules."..."]` được phân tích cú pháp trong lược đồ tệp kê khai như một khóa ghi đè theo mô-đun mang tính định hướng tương lai):
 
 ```toml
 [verify]

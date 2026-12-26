@@ -3,7 +3,7 @@ title: "OWL 2 akıl yürütme — sınıflandırma, tutarlılık, kapsama"
 description: "Verum'da küçük bir Pizza tarzı ontoloji. Hiyerarşiyi sınıflandırın, tutarlılığı denetleyin, kapsamayı sorgulayın — tümü güvenilir çekirdeğin yeniden denetlediği aynı kaynaktan."
 locale: "tr"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "383f36975ba402a8"
+canonicalSha256: "edc1273da1f5e60a"
 slug: "/tr/docs/cookbook/owl2-reasoning"
 ---
 
@@ -154,21 +154,27 @@ Aynı çizge geçişi geçişli alt sınıf zincirlerini (örneğin `A` sınıf�
 
 ## 4. Kapsama sorgusu {#4-subsumption-query}
 
+Verum'da `x is Ident` bir örüntü eşlemesi olduğundan (dolayısıyla bir kayıt
+türü üzerindeki nitelenmemiş bir tanımlayıcı, nominal OWL 2 sınıf üyeliğini
+test etmek yerine bir değişken bağlar), OWL 2 sınıf denetimlerini açık
+yüklemler veya toplam-tür (sum-type) varyantları aracılığıyla ifade edin:
+
 ```verum
+pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
+    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+}
+
 @verify(formal)
 public fn is_vegetarian(p: Pizza) -> Bool
-    where ensures (result == true => p is VegetarianPizza)
+    where ensures (result == has_only_veg_toppings(&p))
 {
-    p is VegetarianPizza
+    has_only_veg_toppings(&p)
 }
 ```
 
 `@verify(formal)` doğrulaması, OWL 2 çerçeve aksiyomlarına (`subClassOf` /
 `disjointClasses` SMT kodlaması) ek olarak Verum'un değer düzeyi tür
-denetleyicisine danışır. `result == true => p is VegetarianPizza`
-sonkoşulu, `VegetarianPizza ⊏ Pizza` ilişkisi çerçeve aksiyom paketinde
-bulunduğundan SMT katmanı tarafından kabul edilir — kanıt iki satırlık
-bir sınıf hiyerarşisi aramasından ibarettir.
+denetleyicisine danışır.
 
 ## 5. Sonlu bir tanım kümesinde `count_o` {#5-counto-on-a-finite-domain}
 
@@ -179,7 +185,7 @@ mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
-let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
+let veg_count: Int = count_o(pizzas, |p| has_only_veg_toppings(&p));
 // → 2 (margherita + four_cheese)
 ```
 

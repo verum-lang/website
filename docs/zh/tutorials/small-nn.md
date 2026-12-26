@@ -4,7 +4,7 @@ title: 训练小型神经网络
 description: "使用 math.nn、autodiff 与动态张量构建 MNIST 分类器。"
 locale: "zh"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "b46b2665d9f73a4e"
+canonicalSha256: "0de94673369b1eff"
 slug: "/zh/docs/tutorials/small-nn"
 ---
 
@@ -34,8 +34,8 @@ profile = "application"
 [dependencies]
 # 所需一切均已随标准库提供。
 
-[optimization]
-level = 3
+[profile.release]
+opt_level = 3
 
 [llvm]
 target_cpu = "native"        # 为张量运算启用 AVX2 / NEON 向量化
@@ -376,10 +376,10 @@ fn run_training() using [Random, ComputeDevice] {
 
         let avg_loss = total_loss / (num_batches as Float);
         let test_acc = accuracy(&model, &test_images, &test_labels);
-        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc:.2%}  ({start.elapsed().as_secs()}s)");
+        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc * 100.0:.2}%  ({start.elapsed().as_secs()}s)");
     }
 
-    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels):.2%}");
+    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels) * 100.0:.2}%");
 }
 ```
 
@@ -495,7 +495,7 @@ let (loss, grad_w) = evaluate(w1.clone());
 - 来自 `core.math.nn` 的 **`Module<In, Out>` 与 `Parameterized` 协议**。
 - 用于训练循环的 **`value_and_grad`、`cross_entropy` 与 `clip_grad_norm`**。
 - 具有可配置 beta 参数与解耦权重衰减的 **`AdamW` 优化器**。
-- 通过 `verum.toml` 中的 `[optimization] level = 3` 与 `[llvm] target_cpu = "native"` 启用**原生 SIMD 向量化**。
+- 通过 `verum.toml` 中的 `[profile.release] opt_level = 3` 与 `[llvm] target_cpu = "native"` 启用**原生 SIMD 向量化**。
 
 ## 另请参阅 {#see-also}
 

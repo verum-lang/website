@@ -4,7 +4,7 @@ title: 精化型別
 description: 建構經過驗證的有界環形緩衝區，觀察 SMT 求解器如何消除每一項不變式。
 locale: "zh-tw"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "fb1dbed2c8b3bb89"
+canonicalSha256: "f276633de132e6c2"
 slug: "/zh-tw/docs/tutorials/refinement-types"
 ---
 
@@ -197,13 +197,26 @@ implement RingBuffer {
 
 ```verum
 implement RingBuffer {
-    public fn sum(&self) -> Int {
+    /// 依環形順序取前 `count` 個元素的邏輯總和。
+    pure fn sum_prefix(&self, count: Int { 0 <= self && self <= self.len }) -> Int
+        decreases count
+    {
+        if count == 0 {
+            0
+        } else {
+            self.sum_prefix(count - 1)
+                + self.data[(self.head + count - 1) % self.capacity]
+        }
+    }
+
+    public fn sum(&self) -> Int
+        ensures result == self.sum_prefix(self.len)
+    {
         let mut total = 0;
         let mut i = 0;
         while i < self.len
             invariant 0 <= i && i <= self.len
-            invariant total == self.data
-                          .iter().skip(self.head).take(i).sum()
+            invariant total == self.sum_prefix(i)
             decreases self.len - i
         {
             total += self.data[(self.head + i) % self.capacity];
@@ -272,7 +285,7 @@ Verification Report:
 
       Violates: postcondition violation
 
-Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 對於沒有前置條件的 `push`，報告會印出相同結構，並以 `self.len` 與 `self.capacity` 繫結顯示緩衝區已滿（`self.len == self.capacity`），在遞增 `self.len` 後違反了整體記錄不變式 `self.len <= self.capacity`。反例會列出求解器找到的最弱違規賦值，讓您立即看出缺少了哪一項前置條件。

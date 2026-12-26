@@ -3,7 +3,7 @@ title: Menulis derive
 description: "Sebuah `meta fn` kecil yang menghasilkan implementasi protokol."
 locale: "id"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "a0014ed7cadf27d1"
+canonicalSha256: "6715201cf3c6b6e5"
 slug: "/id/docs/cookbook/write-a-derive"
 ---
 
@@ -14,35 +14,49 @@ mencetak setiap bidang dari suatu rekaman.
 
 ### Makronya {#the-macro}
 
+:::note{title="Status ekspansi saat ini untuk derive buatan pengguna"}
+Pendaftaran penangan derive kustom menggunakan `@derive_macro("Name")` pada `meta fn`.
+Pada jalur kompilasi biasa saat ini, `@derive(...)` mengirimkan ke derive bawaan
+(`Debug`, `Clone`, `PartialEq`, `Default`, `Serialize`, `Deserialize`,
+`Command`), sedangkan penangan `@derive_macro` buatan pengguna terdaftar di
+`MetaRegistry` dan menghasilkan `W0507` saat tidak diterapkan. Lihat
+[Bahasa → Meta → Derive](/id/docs/language/meta/derives).
+:::
+
 `src/derives.vr`:
 
 ```verum
 mount core.meta.*;
+mount core.meta.token.Token;
 
+@derive_macro("DisplayAll")
 public meta fn derive_display_all<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag]
 {
-    let name = TypeInfo.name_of<T>();
+    let name_text = TypeInfo.name_of<T>();
+    let name_ident = Token.ident(name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     if fields.is_empty() {
         CompileDiag.emit_warning(
-            f"DisplayAll has nothing to display for unit type {name}",
+            f"DisplayAll has nothing to display for unit type {name_text}",
             MetaSpan.call_site(),
         );
     }
 
     quote {
-        implement Display for ${name} {
+        implement Display for $name_ident {
             fn fmt(&self, f: &mut Formatter) -> FmtResult {
-                f.write_str(&f"${lift(name)} {{")?;
+                f.write_str(&${lift(name_text.clone())})?;
+                f.write_str(&" {")?;
                 $[for (i, field) in fields.iter().enumerate() {
+                    let fname = Token.ident(field.name.clone());
                     $[if i > 0 {
                         f.write_str(&", ")?;
                     }]
                     f.write_str(&${lift(field.name.clone())})?;
                     f.write_str(&": ")?;
-                    self.${field.name}.fmt(f)?;
+                    self.$fname.fmt(f)?;
                 }]
                 f.write_str(&"}")?;
                 Result.Ok(())
@@ -69,8 +83,10 @@ fn main() {
 
 ### Cara kerjanya {#how-it-works}
 
-**`public meta fn`** menandai fungsi waktu kompilasi secara langsung —
-tidak diperlukan atribut deklarasi makro tambahan.
+**`@derive_macro("DisplayAll")` + `public meta fn`** mendaftarkan penangan
+derive waktu kompilasi berdasarkan nama di `MetaRegistry` (menyisipkan nama
+`Text` ke posisi tipe atau bidang menggunakan `Token.ident(...)` sehingga
+memancarkan token pengidentifikasi alih-alih literal string).
 
 **`using [TypeInfo, AstAccess, CompileDiag]`** mendeklarasikan tiga
 konteks kapabilitas yang disediakan kompilator yang kita perlukan:
@@ -104,45 +120,51 @@ yang dihasilkan dengan `verum check` dan `verum run`.
 
 ```verum
 mount core.meta.*;
+mount core.meta.token.Token;
 
+@derive_macro("Getters")
 public meta fn derive_getters<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
-    let name = TypeInfo.name_of<T>();
+    let name_ident = Token.ident(TypeInfo.name_of<T>());
     let fields = TypeInfo.fields_of<T>();
 
     let getters: List<TokenStream> = fields.iter().map(|f| {
+        let fname = Token.ident(f.name.clone());
+        let ftype = Token.ident(f.type_name.clone());
         quote {
-            public fn ${f.name}(&self) -> ${f.type_name} {
-                self.${f.name}.clone()
+            public fn $fname(&self) -> $ftype {
+                self.$fname.clone()
             }
         }
     }).collect();
 
     quote {
-        implement ${name} {
+        implement $name_ident {
             $[for g in getters { ${g} }]
         }
     }
 }
 ```
 
-Sekarang `@derive(Getters) type Point is { x: Float, y: Float };` mendapatkan
-metode `.x()` dan `.y()` secara otomatis.
+Sekarang `@derive(Getters) type Point is { x: Float, y: Float };` mengilustrasikan
+pola pengakses `.x()` dan `.y()` yang dihasilkan.
 
 ### Menguji sebuah derive {#testing-a-derive}
 
-```verum
-@cfg(test)
-module tests {
-    @derive(DisplayAll)
-    type Pair is { a: Int, b: Int };
+`verum test` menemukan fungsi `@test` tingkat atas dalam berkas `.vr` di bawah
+`tests/` (bukan `@cfg(test) module tests` sebaris di dalam `src/`). Letakkan
+pengujian derive di `tests/derives_test.vr`:
 
-    @test
-    fn renders_pair() {
-        let p = Pair { a: 1, b: 2 };
-        assert_eq(f"{p}", "Pair {a: 1, b: 2}");
-    }
+```verum
+// tests/derives_test.vr
+@derive(Debug, Clone, PartialEq)
+type Pair is { a: Int, b: Int };
+
+@test
+fn derives_clone_and_eq() {
+    let p = Pair { a: 1, b: 2 };
+    assert_eq(p.clone(), Pair { a: 1, b: 2 });
 }
 ```
 

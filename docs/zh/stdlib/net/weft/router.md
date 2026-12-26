@@ -6,7 +6,7 @@ status: unverified
 status_detail: "基数树路由、嵌套与回退分派已在 core.net.weft.router 中实现；INVENTORY.md 中尚无单独的逐子模块一致性状态行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/zh/docs/stdlib/net/weft/router"
 ---
 
@@ -25,20 +25,22 @@ slug: "/zh/docs/stdlib/net/weft/router"
 - 通配符片段（`*name`）必须是模式的**最后一个**片段；将通配符放在中间会在注册路由时触发 panic。
 - 静态片段优先级高于 `:param` 片段，后者又高于 `*wildcard` 片段。
 
+`Router.route` 接受任意实现了 `Handler`（`core.net.weft.handler.Handler`）的类型：
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // 精确匹配
-        .route("/users/:id",    Method.Get, get_user)       // 参数匹配
-        .route("/users/admin",  Method.Get, get_admin_user) // 精确匹配胜出 :id
-        .route("/static/*path", Method.Get, serve_static)   // 尾部通配符
+        .route("/users",        Method.Get, ListUsersHandler {})    // 精确匹配
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // 参数匹配
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // 精确匹配胜出 :id
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // 尾部通配符
 }
 ```
 
-`/users/admin` 会分派至 `get_admin_user` 而非 `get_user`。
+`/users/admin` 会分派至 `GetAdminHandler` 而非 `GetUserHandler`。
 
 ## 方法感知派发 {#method-aware-dispatch}
 

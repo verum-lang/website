@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性涵蓋率依 API 與後端而異。部分非同步程式可編譯並在原生環境執行，但這並不代表每個執行器、期限、取消或資源清理路徑皆已達到同等支援。本頁所列的 LocalExecutor 呼叫順序一旦有任務需要驅動便會觸發 panic，且 block_on 亦會失敗；使用 spawn 並對控制代碼執行 await 則可正常運作——詳見 LocalExecutor 一節。"
 locale: "zh-tw"
 canonicalId: "stdlib/async"
-canonicalSha256: "0eca2a41e9b0c396"
+canonicalSha256: "78aefd78add3112a"
 slug: "/zh-tw/docs/stdlib/async"
 ---
 
@@ -286,7 +286,11 @@ timeout_ms(ms, future)         -> Timeout<F>
 
 ### `JoinSet<T>` — 動態任務集合 {#joinset-dynamic-task-collection}
 
+請明確從 `core.async.task` 掛載 `JoinSet`（`core.async` 根模組不會重新匯出它）：
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -314,10 +318,10 @@ while !set.is_empty() {
 每個端點皆具仿射（affine）特性。將傳送端移入記錄會將該傳送端的所有權轉移至該記錄。當需要兩個擁有者進行傳送時，請呼叫 `tx.clone()`。丟棄其中一個傳送端不會影響其同儕的連線狀態。在最後一個傳送端被丟棄後，接收端仍可排空佇列中剩餘的訊息，隨後 `try_recv()` 會回報 `TryRecvError.Disconnected`。丟棄接收端後，呼叫 `try_send(value)` 會透過 `TrySendError.Disconnected(value)` 將未送出的值退回。
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // 無界通道
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // channel() 的別名
-bounded_channel<T>(cap)                                 // bounded() 的別名
+channel<T>() -> (Sender<T>, Receiver<T>)                // 無界通道（`core.async`）
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // （`core.async`）
+unbounded_channel<T>()                                  // 位於 `core.async.channel` 中的別名
+bounded_channel<T>(cap)                                 // 位於 `core.async.channel` 中的別名
 
 // 同步 API
 tx.send(value)  -> Result<(), SendError<T>>               // 若有界通道已滿則阻塞（futex）
@@ -933,7 +937,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select` 亦將 `SelectTimeoutError` 別名為 `TimeoutError`
+type ExecutorTimeoutError is ();           // `core.async.executor`（`core.async.select` 亦將 `SelectTimeoutError` 別名為 `TimeoutError`）
 type ExecutionEnv is { ... };              // θ+ 上下文
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1055,7 +1059,7 @@ assert(!breaker.is_call_allowed());
 
 `parallel_reduce` 會執行左摺疊（left fold），並在輸入為空清單時回傳 `Maybe.None`。這四個輔助函式在任何工作執行緒數量（包括零）下，皆會循序處理其輸入。
 
-`parallel_scan_exclusive` 接受一個具結合律的操作與初始值。它的第一個輸出為初始值，而每個後續輸出都會包含先前的所有輸入。空清單會產生空清單。非空清單的長度必須為二的冪次；其他長度則會觸發 panic。
+`parallel_scan_exclusive`（自 `core.async.parallel` 掛載）接受一個具結合律的操作與初始值。它的第一個輸出為初始值，而每個後續輸出都會包含先前的所有輸入。空清單會產生空清單。非空清單的長度必須為二的冪次；其他長度則會觸發 panic。
 
 ```verum
 let inputs: List<Int> = [3, 1, 4, 1];

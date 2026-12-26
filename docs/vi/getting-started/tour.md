@@ -4,7 +4,7 @@ title: Tham quan ngôn ngữ
 description: "Chuyến tham quan Verum trong mười phút — kiểu dữ liệu, giao thức, kiểu tinh chỉnh, tham chiếu, ngữ cảnh, đồng thời, kiểm chứng và siêu lập trình."
 locale: "vi"
 canonicalId: "getting-started/tour"
-canonicalSha256: "7f8e5bc9dda4ef84"
+canonicalSha256: "5be32d59afa88216"
 slug: "/vi/docs/getting-started/tour"
 ---
 
@@ -141,7 +141,7 @@ async fn fetch_all(ids: &List<Id>) -> List<Data>
         let handles = ids.iter()
             .map(|id| spawn fetch_one(*id))
             .collect();
-        handles.iter().map(|h| h.await).collect()
+        join_all(handles).await
     }
 }
 ```

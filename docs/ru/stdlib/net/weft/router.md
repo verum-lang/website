@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Маршрутизация на радикс-дереве, вложение и резервная диспетчеризация реализованы в core.net.weft.router; отдельная строка соответствия подмодуля в INVENTORY.md отсутствует."
 locale: "ru"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/ru/docs/stdlib/net/weft/router"
 ---
 
@@ -29,20 +29,22 @@ slug: "/ru/docs/stdlib/net/weft/router"
 - Подстановочный сегмент (`*name`) обязан быть **последним** сегментом шаблона; размещение подстановки в середине вызывает панику при регистрации маршрута.
 - Статические сегменты имеют приоритет над сегментами `:param`, которые имеют приоритет над сегментами `*wildcard`.
 
+`Router.route` принимает любой тип, реализующий `Handler` (`core.net.weft.handler.Handler`):
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // точное совпадение
-        .route("/users/:id",    Method.Get, get_user)       // параметр
-        .route("/users/admin",  Method.Get, get_admin_user) // точное побеждает :id
-        .route("/static/*path", Method.Get, serve_static)   // подстановочный хвост
+        .route("/users",        Method.Get, ListUsersHandler {})    // точное совпадение
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // параметр
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // точное побеждает :id
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // подстановочный хвост
 }
 ```
 
-`/users/admin` направляется в `get_admin_user`, а не в `get_user`.
+`/users/admin` направляется в `GetAdminHandler`, а не в `GetUserHandler`.
 
 ## Диспетчеризация с учётом метода {#method-aware-dispatch}
 

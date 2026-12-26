@@ -4,7 +4,7 @@ title: "Ottimizzazione del solver"
 description: "Riferimento completo per la configurazione del motore di verifica formale di Verum — budget indipendenti dal solver, strategie, profili, override per modulo, parametri dei sottosistemi e ricette operative."
 locale: "it"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "4b2ad61265205ba1"
+canonicalSha256: "44e5bd22e6b31f08"
 slug: "/it/docs/verification/solver-tuning"
 ---
 
@@ -86,8 +86,10 @@ Flag CLI (--solver, --timeout)   ← override per singola invocazione
 Attributo @verify(strategy)      ← override per singola funzione
 ```
 
-Vince il livello **più specifico**. L'ordine di precedenza completo
-(dal più alto al più basso):
+Vince il livello **più specifico**. L'ordine di precedenza pianificato
+(dal più alto al più basso; nota che `[verify.modules."<path>"]` e
+`fail_on_divergence` sono attualmente analizzati come chiavi future del
+manifest e non sono ancora collegati al dispatch della verifica):
 
 1. Flag CLI (`verum verify --timeout 60`, in secondi interi)
 2. Profilo del manifest attivo (`[verify.profiles.<name>]` quando si
@@ -110,13 +112,13 @@ di primo livello `[verify]`, dei profili con nome selezionati tramite
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # predefinito di @verify (la CLI `verum verify` usa `--mode proof` come predefinito)
 solver_timeout_ms     = 10_000       # budget base; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # chiave futura del manifest
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # chiave futura per override per modulo
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

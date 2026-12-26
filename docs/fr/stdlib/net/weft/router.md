@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Le routage par arbre radix, l’imbrication et la répartition de repli sont implémentés dans core.net.weft.router ; aucune ligne de conformité par sous-module dédiée n’existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/fr/docs/stdlib/net/weft/router"
 ---
 
@@ -25,20 +25,22 @@ slug: "/fr/docs/stdlib/net/weft/router"
 - Un segment générique (`*name`) doit être le **dernier** segment du motif ; placer un segment générique au milieu déclenche une panique lors de l’enregistrement de la route.
 - Les segments statiques ont priorité sur les segments `:param`, qui ont eux-mêmes priorité sur les segments `*wildcard`.
 
+`Router.route` accepte tout type implémentant `Handler` (`core.net.weft.handler.Handler`) :
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // exact
-        .route("/users/:id",    Method.Get, get_user)       // param
-        .route("/users/admin",  Method.Get, get_admin_user) // exact l’emporte sur :id
-        .route("/static/*path", Method.Get, serve_static)   // queue générique
+        .route("/users",        Method.Get, ListUsersHandler {})    // exact
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // param
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // exact l’emporte sur :id
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // queue générique
 }
 ```
 
-`/users/admin` est acheminé vers `get_admin_user` plutôt que vers `get_user`.
+`/users/admin` est acheminé vers `GetAdminHandler` plutôt que vers `GetUserHandler`.
 
 ## Répartition sensible à la méthode {#method-aware-dispatch}
 

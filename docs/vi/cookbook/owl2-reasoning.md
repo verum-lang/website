@@ -3,7 +3,7 @@ title: "Suy luận OWL 2 — phân loại, nhất quán, bao hàm"
 description: "Một bản thể học kiểu Pizza nhỏ bằng Verum. Phân loại hệ thống phân cấp, kiểm tra tính nhất quán, truy vấn quan hệ bao hàm — tất cả từ cùng một nguồn mã mà nhân tin cậy kiểm tra lại."
 locale: "vi"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "383f36975ba402a8"
+canonicalSha256: "edc1273da1f5e60a"
 slug: "/vi/docs/cookbook/owl2-reasoning"
 ---
 
@@ -152,21 +152,27 @@ Cùng một lượt duyệt đồ thị đó kiểm tra các chuỗi lớp con b
 
 ## 4. Truy vấn quan hệ bao hàm {#4-subsumption-query}
 
+Vì `x is Ident` trong Verum là một phép khớp mẫu (nên một định danh không định danh
+đầy đủ trên kiểu bản ghi sẽ ràng buộc một biến thay vì kiểm tra tư cách thành viên
+lớp danh nghĩa OWL 2), hãy diễn đạt các kiểm tra lớp OWL 2 thông qua các vị từ
+tường minh hoặc các biến thể kiểu tổng:
+
 ```verum
+pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
+    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+}
+
 @verify(formal)
 public fn is_vegetarian(p: Pizza) -> Bool
-    where ensures (result == true => p is VegetarianPizza)
+    where ensures (result == has_only_veg_toppings(&p))
 {
-    p is VegetarianPizza
+    has_only_veg_toppings(&p)
 }
 ```
 
 Lượt giải tỏa `@verify(formal)` tham vấn các tiên đề khuôn khổ OWL 2
 (mã hóa SMT cho `subClassOf` / `disjointClasses`) cùng với
-bộ kiểm tra kiểu mức giá trị của Verum. Hậu điều kiện `result ==
-true => p is VegetarianPizza` được tầng SMT chấp nhận
-vì `VegetarianPizza ⊏ Pizza` nằm trong gói tiên đề khuôn khổ —
-chứng minh chỉ tốn hai dòng tra cứu hệ thống phân cấp lớp.
+bộ kiểm tra kiểu mức giá trị của Verum.
 
 ## 5. `count_o` trên một miền hữu hạn {#5-counto-on-a-finite-domain}
 
@@ -178,7 +184,7 @@ mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
-let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
+let veg_count: Int = count_o(pizzas, |p| has_only_veg_toppings(&p));
 // → 2 (margherita + four_cheese)
 ```
 

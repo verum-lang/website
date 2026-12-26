@@ -4,7 +4,7 @@ title: Construir un servicio HTTP verificado
 description: Un pequeño acortador de URL con tipos de refinamiento, concurrencia con nursery y almacenamiento inyectado.
 locale: "es"
 canonicalId: "tutorials/http-service"
-canonicalSha256: "9cd1572755fec0fc"
+canonicalSha256: "01485ea0f2c5cf29"
 slug: "/es/docs/tutorials/http-service"
 ---
 
@@ -579,7 +579,7 @@ Verification Report:
 ============================================================
   ✓ codegen.generate: Proved in 28.000ms
 
-Summary: 1 proved, 0 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 
 $ verum test
    test shortl_test::codegen_produces_valid_code          ... ok

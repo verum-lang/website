@@ -4,7 +4,7 @@ title: "SMT Yönlendirmesi"
 description: "Verum dokümantasyonu: SMT Yönlendirmesi."
 locale: "tr"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "5fce98da43f8c77d"
+canonicalSha256: "f473721e2774ee5c"
 slug: "/tr/docs/verification/smt-routing"
 ---
 
@@ -175,7 +175,7 @@ birincil Unknown     →  tamamlayıcı arka uç (aynı yükümlülük, yeni ba�
 tamamlayıcı Tmo      →  birincil (simetrik — pratikte daha az yaygın)
 ```
 
-`verum.toml` üzerinden yapılandırılabilir:
+`verum.toml` üzerinden yapılandırılabilir (`[verify.modules."..."]`, manifest şemasında ileriye dönük modül bazlı geçersiz kılma anahtarı olarak ayrıştırılır):
 
 ```toml
 [verify]

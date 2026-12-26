@@ -4,7 +4,7 @@ title: Einen verifizierten HTTP/3-Dienst bauen
 description: "Durchgehender Praxisleitfaden — TLS-1.3-Zertifikatseinrichtung, QUIC-Server-Bindung, Anfrageverarbeitung, Streaming und Observability — auf dem reinen Verum-Weft- und HTTP/3-Stack."
 locale: "de"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "1494d9a4d0b80ab1"
+canonicalSha256: "5e180f12de141df9"
 slug: "/de/docs/tutorials/h3-service"
 ---
 
@@ -54,8 +54,7 @@ version = "0.1.0"
 profile = "application"
 ```
 
-Die Standardbibliothek `core` ist in die Toolchain eingebaut und gehört
-nicht in `[dependencies]`.
+Die Standardbibliothek `core` ist in die Toolchain eingebaut (`verum new` schreibt standardmäßig außerdem `stdlib = "0.1"` unter `[dependencies]` zur Festlegung der Manifest-Version, aber `core.*`-Module werden automatisch aufgelöst, ohne dass zusätzliche Abhängigkeiten hinzugefügt werden müssen).
 
 ## 2. Selbstsigniertes Zertifikat {#2-self-signed-certificate}
 

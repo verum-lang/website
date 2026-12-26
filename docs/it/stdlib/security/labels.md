@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domain). core-tests/security/labels mantiene la copertura di regressione dell'interprete su varianti Label, costruzione di Labeled, ordinamento flows_to e join."
 locale: "it"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "19d0fd92dad5698a"
+canonicalSha256: "3d56713f3c7c8179"
 slug: "/it/docs/stdlib/security/labels"
 ---
 
@@ -53,11 +53,11 @@ ordinamento diverso, deve implementare e applicare tale policy separatamente.
 
 ## Il wrapper `Labeled<T>` {#the-labeled-wrapper}
 
-`Labeled<T>` memorizza un `label: Label` e un `value: T`. Entrambi i campi
-sono privati nella sua dichiarazione. L'API pubblica fornisce la factory
-`labeled` e `combine`; non fornisce accessor ai campi, metodi di estrazione né
-funzioni `map`. Il codice esterno dovrebbe utilizzare le operazioni esportate
-invece di costruire il record o leggerne i campi direttamente.
+`Labeled<T>` espone due campi pubblici: `public label: Label` e
+`public value: T` (e `Label.Custom` espone `public name: Text`).
+Usa la factory `labeled` per costruire valori etichettati e `combine` per
+propagare le etichette tra operazioni binarie; il codice esterno può ispezionare
+direttamente `x.label` e `x.value` quando opportuno:
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -77,8 +77,9 @@ quindi `combine` non è una conversione generale da `Labeled<T>` a `Labeled<U>`.
 La callback è una funzione ordinaria. La propagazione delle etichette non
 limita i suoi effetti collaterali né le impedisce di esporre i suoi argomenti.
 Esamina il comportamento della callback e le operazioni di output ovunque conti
-la riservatezza; i soli campi privati non stabiliscono un controllo del flusso
-informativo.
+la riservatezza; le etichette a runtime trasportano metadati espliciti di
+classificazione anziché imporre un confinamento del flusso informativo a tempo
+di compilazione.
 
 ## Confronto e combinazione dei tag {#comparing-and-combining-tags}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "基數樹路由、巢狀組合與後備分派皆已實作於 core.net.weft.router；INVENTORY.md 中尚無專用的逐子模組一致性列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/zh-tw/docs/stdlib/net/weft/router"
 ---
 
@@ -25,20 +25,22 @@ slug: "/zh-tw/docs/stdlib/net/weft/router"
 - 萬用字元區段（`*name`）必須是模式的**最後一個**區段；將萬用字元置於中間會在註冊路由時觸發 panic。
 - 靜態區段的優先權高於 `:param` 區段，而 `:param` 區段的優先權高於 `*wildcard` 區段。
 
+`Router.route` 接受任何實作 `Handler`（`core.net.weft.handler.Handler`）的型別：
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // 精確比對
-        .route("/users/:id",    Method.Get, get_user)       // 參數比對
-        .route("/users/admin",  Method.Get, get_admin_user) // 精確比對勝過 :id
-        .route("/static/*path", Method.Get, serve_static)   // 萬用字元尾部
+        .route("/users",        Method.Get, ListUsersHandler {})    // 精確比對
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // 參數比對
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // 精確比對勝過 :id
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // 萬用字元尾部
 }
 ```
 
-`/users/admin` 會分派至 `get_admin_user` 而非 `get_user`。
+`/users/admin` 會分派至 `GetAdminHandler` 而非 `GetUserHandler`。
 
 ## 方法感知分派 {#method-aware-dispatch}
 

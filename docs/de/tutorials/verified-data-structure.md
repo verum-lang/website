@@ -4,7 +4,7 @@ title: Eine verifizierte Datenstruktur
 description: "Implementieren Sie eine sortierte Liste — und beweisen Sie die Sortierinvariante mit SMT."
 locale: "de"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "d1ce9a8a295488c7"
+canonicalSha256: "775cf1c755bffdc4"
 slug: "/de/docs/tutorials/verified-data-structure"
 ---
 
@@ -25,7 +25,7 @@ mount core.collections.List;
 
 /// Eine sortierte Liste mit Verfeinerungstyp: jede Operation erhält
 /// `xs[i] <= xs[i+1]`.
-public type SortedList<T: Ord> is List<T> { is_sorted(self) };
+public type SortedList<T: Ord> is List<T> { is_sorted(&self) };
 
 /// Das benannte Prädikat — in SMT reflektierbar.
 public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
@@ -40,14 +40,14 @@ Compiler verlangt, dass jeder Wert dieses Typs `is_sorted` erfüllt.
 
 ```verum
 public fn empty<T: Ord>() -> SortedList<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     // Leer-wahr (vacuously true): leere Liste hat keine benachbarten Paare.
     List.new()
 }
 
 public fn singleton<T: Ord>(x: T) -> SortedList<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     [x]
 }
@@ -64,7 +64,7 @@ Position die Sortiertheit erhält.
 ```verum
 @verify(formal)
 public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
-    where ensures is_sorted(result),
+    where ensures is_sorted(&result),
           ensures result.len() == xs.len() + 1
 {
     let mut out: List<T> = xs.clone();
@@ -93,7 +93,7 @@ Das SMT-Backend erhält dies aus:
 @verify(formal)
 public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
-    where ensures is_sorted(result.0),
+    where ensures is_sorted(&result.0),
           ensures result.0.len() == xs.len() - 1
 {
     let mut out = xs.clone();
@@ -111,7 +111,7 @@ der Solver beweist, dass das Löschen eines Elements die Sortiertheit erhält
 ```verum
 @verify(formal)
 public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
-    where ensures is_sorted(result),
+    where ensures is_sorted(&result),
           ensures result.len() == a.len() + b.len()
 {
     let mut out = List.with_capacity(a.len() + b.len());
@@ -187,7 +187,7 @@ vorherigen Maximum von `out` bleibt.
 
 ```verum
 // tests/sorted_list_test.vr
-mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
+mount cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
 @test
 fn insert_preserves_sort() {

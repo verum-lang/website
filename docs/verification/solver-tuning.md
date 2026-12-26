@@ -74,8 +74,10 @@ CLI flag (--solver, --timeout)   ← per-invocation override
 @verify(strategy) attribute      ← per-function override
 ```
 
-The **most-specific** layer wins. The full precedence order
-(highest → lowest):
+The **most-specific** layer wins. The planned precedence order
+(highest → lowest; note that `[verify.modules."<path>"]` and
+`fail_on_divergence` are currently parsed as forward-looking manifest keys
+and not yet wired into verification dispatch):
 
 1. CLI flag (`verum verify --timeout 60`, in integer seconds)
 2. Active manifest profile (`[verify.profiles.<name>]` when
@@ -98,13 +100,13 @@ overrides:
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # @verify default (`verum verify` CLI defaults to `--mode proof`)
 solver_timeout_ms     = 10_000       # base budget; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # forward-looking manifest key
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # forward-looking per-module override key
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

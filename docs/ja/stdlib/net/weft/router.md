@@ -6,7 +6,7 @@ status: unverified
 status_detail: "基数木ルーティング、ネスト、およびフォールバックディスパッチは core.net.weft.router に実装されていますが、INVENTORY.md に専用のサブモジュール別適合性行はまだ存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/ja/docs/stdlib/net/weft/router"
 ---
 
@@ -25,20 +25,22 @@ slug: "/ja/docs/stdlib/net/weft/router"
 - ワイルドカードセグメント（`*name`）はパターンの**最後の**セグメントでなければなりません。途中にワイルドカードを配置すると、ルート登録時にパニックします。
 - 静的セグメントは `:param` セグメントより優先され、`:param` は `*wildcard` セグメントより優先されます。
 
+`Router.route` は `Handler`（`core.net.weft.handler.Handler`）を実装する任意の型を受け入れます：
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // 完全一致
-        .route("/users/:id",    Method.Get, get_user)       // パラメータ
-        .route("/users/admin",  Method.Get, get_admin_user) // 完全一致は :id に勝つ
-        .route("/static/*path", Method.Get, serve_static)   // ワイルドカード末尾
+        .route("/users",        Method.Get, ListUsersHandler {})    // 完全一致
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // パラメータ
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // 完全一致は :id に勝つ
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // ワイルドカード末尾
 }
 ```
 
-`/users/admin` は `get_user` ではなく `get_admin_user` にディスパッチされます。
+`/users/admin` は `GetUserHandler` ではなく `GetAdminHandler` にディスパッチされます。
 
 ## メソッド対応ディスパッチ {#method-aware-dispatch}
 

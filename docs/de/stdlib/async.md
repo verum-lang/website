@@ -6,7 +6,7 @@ status: partial
 status_detail: "Die Konformitätsabdeckung variiert je nach API und Backend. Einige asynchrone Programme lassen sich nativ kompilieren und ausführen, was jedoch keine Parität für jeden Executor-, Frist-, Abbruch- oder Bereinigungspfad belegt. Die auf dieser Seite vorgeschriebene LocalExecutor-Sequenz löst eine Panic aus, sobald ein Task abzuarbeiten ist, und auch block_on schlägt fehl; spawn zusammen mit dem Awaiten des Handles funktioniert — siehe den Abschnitt LocalExecutor."
 locale: "de"
 canonicalId: "stdlib/async"
-canonicalSha256: "0eca2a41e9b0c396"
+canonicalSha256: "78aefd78add3112a"
 slug: "/de/docs/stdlib/async"
 ---
 
@@ -413,7 +413,11 @@ bevor Sie Handles in einer Collection oder einem generischen Wrapper speichern.
 
 ### `JoinSet<T>` — dynamische Task-Sammlung {#joinset-dynamic-task-collection}
 
+Binden Sie `JoinSet` explizit aus `core.async.task` ein (das Wurzelmodul `core.async` re-exportiert es nicht):
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -447,10 +451,10 @@ Das Droppen des Empfängers bewirkt, dass `try_send(value)` den ungesendeten
 Wert in `TrySendError.Disconnected(value)` zurückgibt.
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // unbegrenzt
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // Alias für channel()
-bounded_channel<T>(cap)                                 // Alias für bounded()
+channel<T>() -> (Sender<T>, Receiver<T>)                // unbegrenzt (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+unbounded_channel<T>()                                  // Alias in `core.async.channel`
+bounded_channel<T>(cap)                                 // Alias in `core.async.channel`
 
 // Synchrone API
 tx.send(value)  -> Result<(), SendError<T>>               // blockiert (Futex), wenn begrenzt voll
@@ -1254,7 +1258,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select` definiert außerdem `SelectTimeoutError` als Alias `TimeoutError`
+type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` definiert außerdem `SelectTimeoutError` als Alias `TimeoutError`)
 type ExecutionEnv is { ... };              // θ+-Kontext
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1420,7 +1424,7 @@ ab, der eine erfasste Stack-Variable verändert.
 `Maybe.None` zurück. Diese vier Hilfsfunktionen verarbeiten ihre Eingabe für
 jede Worker-Anzahl, einschließlich null, sequenziell.
 
-`parallel_scan_exclusive` nimmt eine assoziative Operation und einen
+`parallel_scan_exclusive` (eingebunden aus `core.async.parallel`) nimmt eine assoziative Operation und einen
 Anfangswert entgegen. Seine erste Ausgabe ist der Anfangswert, und jede
 nachfolgende Ausgabe schließt die vorhergehenden Eingaben ein. Eine leere Liste
 erzeugt eine leere Liste. Eine nicht-leere Länge muss eine Zweierpotenz sein.

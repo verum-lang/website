@@ -4,7 +4,7 @@ title: Reguły lintera
 description: "Dokumentacja Verum: Reguły lintera."
 locale: "pl"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b81fe942cf397830"
+canonicalSha256: "b611bc5e64364da6"
 slug: "/pl/docs/reference/lint-rules"
 ---
 
@@ -323,7 +323,9 @@ public fn raw_buffer(buf: &checked [Byte]) -> Int {
 Funkcja deklaruje bloki `unsafe { ... }`, ale nie posiada atrybutu
 `@cap(...)`. System uprawnień (capabilities) w Verum czyni każde złagodzenie
 bezpieczeństwa jawnym na poziomie typów; ta reguła zamienia tę konwencję w
-sprawdzenie statyczne.
+sprawdzenie statyczne. (Uwaga: `@cap(...)` nie jest obecnie zarejestrowany
+w walidatorze atrybutów kompilatora i emituje `W0400`; zobacz
+[rejestr atrybutów](/pl/docs/reference/attribute-registry).)
 
 ```toml
 [lint.capability_policy]

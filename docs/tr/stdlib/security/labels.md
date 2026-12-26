@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (alan). core-tests/security/labels, Label varyantları, Labeled oluşturma, flows_to sıralaması ve join üzerinde yorumlayıcı gerileme kapsamı taşır."
 locale: "tr"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "19d0fd92dad5698a"
+canonicalSha256: "3d56713f3c7c8179"
 slug: "/tr/docs/stdlib/security/labels"
 ---
 
@@ -53,11 +53,11 @@ uygulamalı ve yürütmelidir.
 
 ## `Labeled<T>` sarmalayıcısı {#the-labeled-wrapper}
 
-`Labeled<T>`, bir `label: Label` ve bir `value: T` alanı saklar. Her iki alan da
-bildiriminde özeldir (private). Genel API `labeled` fabrikasını ve `combine`
-işlevini sağlar; alan erişimcileri, çıkarma yöntemi veya `map` işlevi sunmaz.
-Dış kod, kaydı doğrudan oluşturmak veya alanlarını okumak yerine dışa aktarılan
-işlemleri kullanmalıdır.
+`Labeled<T>` iki genel alan sunar: `public label: Label` ve
+`public value: T` (ve `Label.Custom` da `public name: Text` alanını sunar).
+Etiketli değerler oluşturmak için `labeled` fabrikasını ve etiketleri ikili
+işlemler boyunca yaymak için `combine` işlevini kullanın; dış kod uygun
+olduğu yerlerde `x.label` ve `x.value` alanlarını doğrudan inceleyebilir:
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -78,7 +78,8 @@ değildir.
 Geri çağrı sıradan bir işlevdir. Etiket yayılımı, geri çağrının yan etkilerini
 kısıtlamaz veya argümanlarını açığa çıkarmasını engellemez. Gizliliğin önemli
 olduğu her yerde geri çağrı davranışını ve çıktı işlemlerini gözden geçirin;
-özel alanlar tek başına bilgi akışı denetimini sağlamaz.
+çalışma zamanı etiketleri derleme zamanı bilgi akışı kısıtlaması yerine
+açık sınıflandırma üstverisi taşır.
 
 ## Etiketleri karşılaştırma ve birleştirme {#comparing-and-combining-tags}
 

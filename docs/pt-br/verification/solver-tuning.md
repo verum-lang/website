@@ -4,7 +4,7 @@ title: Ajuste do Solucionador
 description: "Referência completa para ajustar o motor de verificação formal do Verum — orçamentos agnósticos ao solucionador, estratégias, perfis, substituições por módulo, parâmetros de subsistemas e receitas de fluxo de trabalho."
 locale: "pt-br"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "4b2ad61265205ba1"
+canonicalSha256: "44e5bd22e6b31f08"
 slug: "/pt-br/docs/verification/solver-tuning"
 ---
 
@@ -85,8 +85,10 @@ CLI flag (--solver, --timeout)   ← substituição por invocação
 @verify(strategy) attribute      ← substituição por função
 ```
 
-A camada **mais específica** prevalece. A ordem completa de precedência
-(maior → menor):
+A camada **mais específica** prevalece. A ordem de precedência planejada
+(maior → menor; observe que `[verify.modules."<path>"]` e
+`fail_on_divergence` são atualmente analisados como chaves prospectivas do
+manifesto e ainda não estão conectados ao despacho de verificação):
 
 1. Flag de CLI (`verum verify --timeout 60`, em segundos inteiros)
 2. Perfil ativo do manifesto (`[verify.profiles.<name>]` quando
@@ -109,13 +111,13 @@ superior em `[verify]`, perfis nomeados selecionados com
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # padrão de @verify (a CLI `verum verify` usa `--mode proof` por padrão)
 solver_timeout_ms     = 10_000       # orçamento base; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # chave prospectiva do manifesto
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # chave prospectiva de substituição por módulo
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

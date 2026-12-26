@@ -4,7 +4,7 @@ title: Membangun layanan HTTP/3 terverifikasi
 description: "Panduan menyeluruh — penyiapan sertifikat TLS 1.3, pengikatan server QUIC, penanganan permintaan, streaming, dan observabilitas — di atas tumpukan Weft dan HTTP/3 Verum murni."
 locale: "id"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "1494d9a4d0b80ab1"
+canonicalSha256: "5e180f12de141df9"
 slug: "/id/docs/tutorials/h3-service"
 ---
 
@@ -54,8 +54,7 @@ version = "0.1.0"
 profile = "application"
 ```
 
-Pustaka standar `core` sudah terpasang dalam *toolchain* dan tidak perlu
-dimasukkan ke `[dependencies]`.
+Pustaka standar `core` sudah terpasang di dalam *toolchain* (`verum new` juga menulis `stdlib = "0.1"` di bawah `[dependencies]` secara bawaan untuk penguncian versi manifes, tetapi modul `core.*` otomatis terselesaikan tanpa menambahkan dependensi tambahan).
 
 ## 2. Sertifikat yang ditandatangani sendiri {#2-self-signed-certificate}
 

@@ -49,11 +49,11 @@ apply that policy separately.
 
 ## The `Labeled<T>` wrapper
 
-`Labeled<T>` stores a `label: Label` and a `value: T`. Both fields are
-private in its declaration. The public API provides the `labeled`
-factory and `combine`; it provides no field accessors, extraction
-method, or `map` function. External code should use the exported
-operations rather than construct the record or read its fields directly.
+`Labeled<T>` exposes two public fields: `public label: Label` and
+`public value: T` (and `Label.Custom` exposes `public name: Text`).
+Use the `labeled` factory to construct tagged values and `combine` to
+propagate labels across binary operations; external code can inspect
+`x.label` and `x.value` directly where appropriate:
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -73,8 +73,8 @@ result with the tags combined by `join`. The callback returns `T`, so
 The callback is an ordinary function. Label propagation does not
 restrict its side effects or prevent it from exposing its arguments.
 Review callback behavior and output operations wherever confidentiality
-matters; the private fields alone do not establish information-flow
-control.
+matters; runtime labels carry explicit classification metadata rather
+than compile-time information-flow confinement.
 
 ## Comparing and combining tags
 

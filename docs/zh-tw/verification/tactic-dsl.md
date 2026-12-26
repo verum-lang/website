@@ -4,7 +4,7 @@ title: "策略 DSL"
 description: "Verum 文件：策略 DSL。"
 locale: "zh-tw"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "0840802589d3a1b7"
+canonicalSha256: "081103b049038bc8"
 slug: "/zh-tw/docs/verification/tactic-dsl"
 ---
 
@@ -93,6 +93,10 @@ tactic category_law<C: Category>() {
 在定理的證明區塊中，可依名稱呼叫自訂策略（可選帶型別引數與括號）：
 
 ```verum
+tactic ring_law() {
+    ring
+}
+
 theorem add_mul_comm(a: Int, b: Int, c: Int):
     a * (b + c) == a * b + a * c
 {

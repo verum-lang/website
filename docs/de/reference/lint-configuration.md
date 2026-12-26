@@ -4,7 +4,7 @@ title: Lint-Konfiguration
 description: "Verum-Dokumentation: Lint-Konfiguration."
 locale: "de"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "49127def75c18460"
+canonicalSha256: "0093222e327d0ad4"
 slug: "/de/docs/reference/lint-configuration"
 ---
 
@@ -23,9 +23,10 @@ nicht sein kann:
 - **Verfeinerungsbewusst** — Regeln können Prädikatformen lesen
   (`Int{ x > 0 }`) und auf redundante oder fehlende Einschränkungen
   reagieren.
-- **Capability-bewusst** — `@cap`-Deklarationen fließen in
-  Regelentscheidungen ein (z. B. *„`unsafe { … }` ist hier in Ordnung,
-  aber nur, wenn die Funktion `@cap(unsafe, …)` deklariert“*).
+- **Capability-bewusst** — `[lint.capability_policy]`-Regeln sind für
+  explizite Capability-Annotationen konfiguriert (Hinweis: `@cap(...)` ist
+  derzeit im Attribut-Validator nicht registriert und gibt `W0400` aus;
+  siehe die [Attribut-Registry](/de/docs/reference/attribute-registry)).
 - **Kontextbewusst** — die `using [Database, Logger]`-Klausel ist eine
   erstklassige Regeleingabe.
 - **CBGR-Stufen-bewusst** — verwaltetes `&` (~15 ns) gegenüber
@@ -259,6 +260,13 @@ disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
+
+:::note{title="Vorausschauender Status des `@cap(...)`-Attributs"}
+Die untenstehenden Schemaschlüssel unter `[lint.capability_policy]` werden in
+`verum.toml` geparst, aber `@cap(...)` ist im Attribut-Validator des Compilers
+noch nicht registriert (die Verwendung von `@cap(...)` gibt derzeit `W0400`
+aus; siehe [Referenz → Attribut-Registry](/de/docs/reference/attribute-registry)).
+:::
 
 ```toml
 [lint.capability_policy]

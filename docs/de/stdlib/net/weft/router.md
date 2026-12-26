@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Radix-Baum-Routing, Verschachtelung und Fallback-Dispatching sind in core.net.weft.router implementiert; in INVENTORY.md existiert keine eigene Submodul-Konformitätszeile."
 locale: "de"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/de/docs/stdlib/net/weft/router"
 ---
 
@@ -31,20 +31,22 @@ komponiert oder über `ServiceBuilder` mit Middleware umschlossen werden.
 - Statische Segmente haben Vorrang vor `:param`-Segmenten, die wiederum Vorrang
   vor `*wildcard`-Segmenten haben.
 
+`Router.route` akzeptiert jeden Typ, der `Handler` (`core.net.weft.handler.Handler`) implementiert:
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // exakt
-        .route("/users/:id",    Method.Get, get_user)       // Parameter
-        .route("/users/admin",  Method.Get, get_admin_user) // exakt schlägt :id
-        .route("/static/*path", Method.Get, serve_static)   // Wildcard-Rest
+        .route("/users",        Method.Get, ListUsersHandler {})    // exakt
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // Parameter
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // exakt schlägt :id
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // Wildcard-Rest
 }
 ```
 
-`/users/admin` dispatcht zu `get_admin_user` statt zu `get_user`.
+`/users/admin` dispatcht zu `GetAdminHandler` statt zu `GetUserHandler`.
 
 ## Methodenbewusstes Dispatching {#method-aware-dispatch}
 

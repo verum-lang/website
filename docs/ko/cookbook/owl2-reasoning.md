@@ -3,7 +3,7 @@ title: "OWL 2 추론 — 분류, 일관성, 포섭"
 description: Verum으로 작성한 작은 피자 스타일 온톨로지입니다. 계층을 분류하고, 일관성을 검사하며, 포섭을 질의하는 모든 과정을 신뢰 커널이 재검사하는 동일한 소스에서 수행합니다.
 locale: "ko"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "383f36975ba402a8"
+canonicalSha256: "edc1273da1f5e60a"
 slug: "/ko/docs/cookbook/owl2-reasoning"
 ---
 
@@ -137,16 +137,22 @@ error: OWL 2 classification graph is inconsistent — 0 cycle(s), 1 disjoint/sub
 
 ## 4. 포섭 질의 {#4-subsumption-query}
 
+Verum에서 `x is Ident`는 패턴 매칭이므로(따라서 레코드 타입에 대한 수식 없는 식별자는 명목적 OWL 2 클래스 멤버십을 검사하는 대신 변수를 바인딩함), OWL 2 클래스 검사는 명시적 술어나 합 타입 배리언트로 표현하십시오:
+
 ```verum
+pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
+    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+}
+
 @verify(formal)
 public fn is_vegetarian(p: Pizza) -> Bool
-    where ensures (result == true => p is VegetarianPizza)
+    where ensures (result == has_only_veg_toppings(&p))
 {
-    p is VegetarianPizza
+    has_only_veg_toppings(&p)
 }
 ```
 
-`@verify(formal)` 검증은 OWL 2 프레임워크 공리(`subClassOf` / `disjointClasses` SMT 인코딩)와 Verum의 값 수준 타입 검사기를 함께 참조합니다. `VegetarianPizza ⊏ Pizza`가 프레임워크 공리 패키지에 있으므로 사후조건 `result == true => p is VegetarianPizza`는 SMT 계층에서 승인됩니다. 이 증명은 두 줄 분량의 클래스 계층 조회에 해당합니다.
+`@verify(formal)` 검증은 OWL 2 프레임워크 공리(`subClassOf` / `disjointClasses` SMT 인코딩)와 Verum의 값 수준 타입 검사기를 함께 참조합니다.
 
 ## 5. 유한 도메인에서의 count_o {#5-counto-on-a-finite-domain}
 
@@ -157,7 +163,7 @@ mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
-let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
+let veg_count: Int = count_o(pizzas, |p| has_only_veg_toppings(&p));
 // → 2 (margherita + four_cheese)
 ```
 

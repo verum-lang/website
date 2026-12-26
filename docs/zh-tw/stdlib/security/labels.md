@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5（領域）。core-tests/security/labels 具備針對 Label 變體、Labeled 建構、flows_to 排序與 join 的直譯器迴歸測試覆蓋。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "19d0fd92dad5698a"
+canonicalSha256: "3d56713f3c7c8179"
 slug: "/zh-tw/docs/stdlib/security/labels"
 ---
 
@@ -43,7 +43,7 @@ Public ⊑ Internal ⊑ Secret ⊑ TopSecret
 
 ## `Labeled<T>` 包裝器 {#the-labeled-wrapper}
 
-`Labeled<T>` 儲存一個 `label: Label` 與一個 `value: T`。兩個欄位在其宣告中皆為私有。公開 API 提供 `labeled` 工廠函式與 `combine`；它不提供任何欄位存取子、提取方法或 `map` 函式。外部程式碼應使用匯出的操作，而非直接建構該記錄或讀取其欄位。
+`Labeled<T>` 公開兩個欄位：`public label: Label` 與 `public value: T`（而 `Label.Custom` 公開 `public name: Text`）。請使用 `labeled` 工廠函式來建構帶標籤的值，並使用 `combine` 跨二元操作傳播標籤；在適當的情況下，外部程式碼可直接檢視 `x.label` 與 `x.value`：
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -57,7 +57,7 @@ public fn combine<T, U>(
 
 `labeled` 會附加所提供的標籤，而不會驗證該值是如何取得的。`combine` 會以兩個原始值呼叫 `op`，接著將其結果搭配由 `join` 組合的標籤回傳。由於回呼函式回傳 `T`，因此 `combine` 並非從 `Labeled<T>` 到 `Labeled<U>` 的通用轉換。
 
-該回呼函式是一般函式。標籤傳播不會限制其副作用，也不會防止它將引數暴露出去。在機密性至關重要的任何地方，請檢視回呼行為與輸出操作；單憑私有欄位並不能建立資訊流控制（information-flow control）。
+該回呼函式是一般函式。標籤傳播不會限制其副作用，也不會防止它將引數暴露出去。在機密性至關重要的任何地方，請檢視回呼行為與輸出操作；執行期標籤攜帶明確的分類中繼資料，而非編譯時期的資訊流隔離（information-flow confinement）。
 
 ## 比較與組合標籤 {#comparing-and-combining-tags}
 

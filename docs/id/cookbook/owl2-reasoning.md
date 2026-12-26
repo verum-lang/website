@@ -3,7 +3,7 @@ title: "Penalaran OWL 2 — klasifikasi, konsistensi, subsumpsi"
 description: "Ontologi kecil bergaya Pizza di Verum. Klasifikasikan hierarki, periksa konsistensi, kueri subsumpsi — semuanya dari sumber yang sama yang diperiksa ulang oleh kernel tepercaya."
 locale: "id"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "383f36975ba402a8"
+canonicalSha256: "edc1273da1f5e60a"
 slug: "/id/docs/cookbook/owl2-reasoning"
 ---
 
@@ -154,21 +154,27 @@ pemeriksaan runtime yang dihasilkan.
 
 ## 4. Kueri subsumpsi {#4-subsumption-query}
 
+Karena `x is Ident` dalam Verum adalah pencocokan pola (sehingga pengidentifikasi
+yang tidak dikualifikasikan pada tipe rekaman mengikat variabel alih-alih menguji
+keanggotaan kelas OWL 2 nominal), nyatakan pemeriksaan kelas OWL 2 melalui predikat
+eksplisit atau varian tipe-jumlah (*sum type*):
+
 ```verum
+pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
+    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+}
+
 @verify(formal)
 public fn is_vegetarian(p: Pizza) -> Bool
-    where ensures (result == true => p is VegetarianPizza)
+    where ensures (result == has_only_veg_toppings(&p))
 {
-    p is VegetarianPizza
+    has_only_veg_toppings(&p)
 }
 ```
 
 Pelepasan `@verify(formal)` berkonsultasi dengan aksioma kerangka kerja OWL 2
 (pengodean SMT `subClassOf` / `disjointClasses`) ditambah pemeriksa tipe
-tingkat-nilai Verum. Pasca-kondisi `result == true => p is VegetarianPizza`
-diterima oleh lapisan SMT karena `VegetarianPizza ⊏ Pizza` berada di dalam
-paket aksioma kerangka kerja — buktinya hanyalah dua baris pencarian hierarki
-kelas.
+tingkat-nilai Verum.
 
 ## 5. count_o pada domain berhingga {#5-counto-on-a-finite-domain}
 
@@ -180,7 +186,7 @@ mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
-let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
+let veg_count: Int = count_o(pizzas, |p| has_only_veg_toppings(&p));
 // → 2 (margherita + four_cheese)
 ```
 

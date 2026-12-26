@@ -4,7 +4,7 @@ title: Огляд мови
 description: Десятихвилинний огляд Verum — типи, протоколи, уточнення, посилання, контексти, конкурентність, верифікація та метапрограмування.
 locale: "uk"
 canonicalId: "getting-started/tour"
-canonicalSha256: "7f8e5bc9dda4ef84"
+canonicalSha256: "5be32d59afa88216"
 slug: "/uk/docs/getting-started/tour"
 ---
 
@@ -126,7 +126,7 @@ async fn fetch_all(ids: &List<Id>) -> List<Data>
         let handles = ids.iter()
             .map(|id| spawn fetch_one(*id))
             .collect();
-        handles.iter().map(|h| h.await).collect()
+        join_all(handles).await
     }
 }
 ```

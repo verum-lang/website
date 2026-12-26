@@ -4,7 +4,7 @@ title: "语言导览"
 description: "十分钟速览 Verum —— 类型、协议、精化类型、引用、上下文、并发、验证与元编程。"
 locale: "zh"
 canonicalId: "getting-started/tour"
-canonicalSha256: "7f8e5bc9dda4ef84"
+canonicalSha256: "5be32d59afa88216"
 slug: "/zh/docs/getting-started/tour"
 ---
 
@@ -126,7 +126,7 @@ async fn fetch_all(ids: &List<Id>) -> List<Data>
         let handles = ids.iter()
             .map(|id| spawn fetch_one(*id))
             .collect();
-        handles.iter().map(|h| h.await).collect()
+        join_all(handles).await
     }
 }
 ```

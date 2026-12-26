@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "アンブレラの core-tests/net/weft は regression-only カバレッジを保持しています。個々の Weft サブモジュールスイートは未検証のままであり、エンドツーエンドのネイティブリスナー／シャットダウンサービングには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "3d6838dc77e6ae0c"
+canonicalSha256: "ea20a1a538bde568"
 slug: "/ja/docs/stdlib/net/weft/overview"
 ---
 
@@ -98,25 +98,33 @@ Weft（`core/rings.toml` における **Ring 5 — domain**）は、Verum の型
 ## Hello world {#hello-world}
 
 ```verum
-@runtime(work_stealing)
-mount core.net.weft.{Router, Method, WeftApp, WeftRequest, resp_ok, resp_text};
-mount core.net.http.{Response};
+// verum.toml で `[runtime] async_scheduler = "work_stealing"` を設定してください。
+mount core.net.weft.{Router, Method, WeftApp, WeftRequest, Handler, resp_ok, resp_text};
+mount core.net.http.{Response, StatusCode};
 
-async fn hello(_req: WeftRequest) -> Response {
-    resp_ok()
+type HelloHandler is ();
+implement Handler for HelloHandler {
+    type Error = StatusCode;
+    async fn handle(&self, _req: WeftRequest) -> Result<Response, StatusCode> {
+        Result.Ok(resp_ok())
+    }
 }
 
-async fn echo_name(req: WeftRequest) -> Response {
-    match req.path_param(&"name") {
-        Maybe.Some(name) => resp_text(f"Hello, {name}!"),
-        Maybe.None       => resp_text("no name"),
+type EchoNameHandler is ();
+implement Handler for EchoNameHandler {
+    type Error = StatusCode;
+    async fn handle(&self, req: WeftRequest) -> Result<Response, StatusCode> {
+        match req.path_param(&"name") {
+            Maybe.Some(name) => Result.Ok(resp_text(f"Hello, {name}!")),
+            Maybe.None       => Result.Ok(resp_text("no name")),
+        }
     }
 }
 
 async fn main() {
     let app = Router.new()
-        .route("/", Method.Get, hello)
-        .route("/hello/:name", Method.Get, echo_name);
+        .route("/", Method.Get, HelloHandler)
+        .route("/hello/:name", Method.Get, EchoNameHandler);
 
     let outcome = match WeftApp.new(app).bind("0.0.0.0:8080") {
         Result.Ok(server) => server.serve().await,
@@ -137,7 +145,7 @@ async fn main() {
 `ServiceBuilder.layer` は各ミドルウェアレイヤーを**参照渡し**（`&L`）で受け取るため、`&layer` を渡す前にスコープ内でレイヤーを束縛してください：
 
 ```verum
-@runtime(work_stealing)
+// verum.toml で `[runtime] async_scheduler = "work_stealing"` を設定してください。
 mount core.net.weft.*;
 mount core.runtime.{SupervisorHandle, ChildSpec};
 mount core.runtime.supervisor.{SupervisorConfig};
@@ -166,25 +174,30 @@ implement IntoResponse for ApiError {
     }
 }
 
-async fn get_user(req: WeftRequest)
-    -> Result<Json<User>, ApiError>
-    using [Database]
-{
-    let raw_id = match req.path_param_int(&"id") {
-        Maybe.Some(n) if n >= 1 => n,
-        _ => return Result.Err(ApiError.Validation("id must be >= 1")),
-    };
-    let id: UserId = raw_id;
-    let user = Database.find(id).await;
-    match user {
-        Maybe.Some(u) => Result.Ok(Json { inner: u }),
-        Maybe.None    => Result.Err(ApiError.NotFound),
+type GetUserHandler is ();
+
+implement Handler for GetUserHandler {
+    type Error = ApiError;
+    async fn handle(&self, req: WeftRequest)
+        -> Result<Response, ApiError>
+        using [Database]
+    {
+        let raw_id = match req.path_param_int(&"id") {
+            Maybe.Some(n) if n >= 1 => n,
+            _ => return Result.Err(ApiError.Validation("id must be >= 1")),
+        };
+        let id: UserId = raw_id;
+        let user = Database.find(id).await;
+        match user {
+            Maybe.Some(u) => Result.Ok(Json { inner: u }.into_response()),
+            Maybe.None    => Result.Err(ApiError.NotFound),
+        }
     }
 }
 
 async fn main() using [Config] {
     let router = Router.new()
-        .route("/users/:id", Method.Get, get_user);
+        .route("/users/:id", Method.Get, GetUserHandler);
 
     let tracing = TracingLayer.new();
     let timeout = TimeoutLayer.ms(5_000);
@@ -201,19 +214,23 @@ async fn main() using [Config] {
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
     root.supervise(
-        || PgAdapter.connect(&PgConfig.new(
-               Config.get_or("db.host", "localhost"),
-               5432,
-               Config.get_or("db.user", "app"),
-               Config.get_or("db.password", ""),
-               Config.get_or("db.name", "app"),
-           )),
+        || async {
+            PgAdapter.connect(&PgConfig.new(
+                Config.get_or("db.host", "localhost"),
+                5432,
+                Config.get_or("db.user", "app"),
+                Config.get_or("db.password", ""),
+                Config.get_or("db.name", "app"),
+            ))
+        },
         ChildSpec.permanent("db"),
     ).await?;
     root.supervise(
-        || {
-            let server = WeftApp.new(app).bind("0.0.0.0:8080")?;
-            server.serve()
+        || async {
+            match WeftApp.new(app).bind("0.0.0.0:8080") {
+                Result.Ok(server) => server.serve().await,
+                Result.Err(e)     => Result.Err(e),
+            }
         },
         ChildSpec.permanent("http"),
     ).await?;

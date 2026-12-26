@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性覆盖范围因 API 和后端而异。部分异步程序可以原生编译并运行，但这并不代表对每个执行器、截止时间、取消或清理路径都已实现等价支持。本页给出的 LocalExecutor 调用序列一旦有任务需要驱动就会发生 panic，block_on 也会失败；通过 spawn 并 await 其句柄可以正常工作——参见 LocalExecutor 一节。"
 locale: "zh"
 canonicalId: "stdlib/async"
-canonicalSha256: "0eca2a41e9b0c396"
+canonicalSha256: "78aefd78add3112a"
 slug: "/zh/docs/stdlib/async"
 ---
 
@@ -287,7 +287,11 @@ timeout_ms(ms, future)         -> Timeout<F>
 
 ### `JoinSet<T>` — 动态任务集合 {#joinset-dynamic-task-collection}
 
+请从 `core.async.task` 显式导入 `JoinSet`（`core.async` 根模块不会重新导出它）：
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -314,10 +318,10 @@ while !set.is_empty() {
 每个端点都是仿射（affine）类型。将发送端移动到记录中会将该发送端的所有权转移给该记录。当需要两个所有者同时发送时，请调用 `tx.clone()`。丢弃其中一个发送端后，其余对等端仍保持连接。当最后一个发送端被丢弃后，接收端可以排空队列中的剩余消息，之后 `try_recv()` 会报告 `TryRecvError.Disconnected`。丢弃接收端会使 `try_send(value)` 通过 `TrySendError.Disconnected(value)` 退回未发送的值。
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // 无界通道
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // channel() 的别名
-bounded_channel<T>(cap)                                 // bounded() 的别名
+channel<T>() -> (Sender<T>, Receiver<T>)                // 无界通道（`core.async`）
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // （`core.async`）
+unbounded_channel<T>()                                  // `core.async.channel` 中的别名
+bounded_channel<T>(cap)                                 // `core.async.channel` 中的别名
 
 // 同步 API
 tx.send(value)  -> Result<(), SendError<T>>               // 若有界队列已满则阻塞（futex）
@@ -931,7 +935,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select` 同时将 `SelectTimeoutError` 别名为 `TimeoutError`
+type ExecutorTimeoutError is ();           // `core.async.executor`（`core.async.select` 同时将 `SelectTimeoutError` 别名为 `TimeoutError`）
 type ExecutionEnv is { ... };              // θ+ 上下文
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1054,7 +1058,7 @@ assert(!breaker.is_call_allowed());
 
 `parallel_reduce` 执行左折叠，对于空列表返回 `Maybe.None`。对于包括零在内的任意工作线程数，这四个辅助函数都会按顺序处理输入。
 
-`parallel_scan_exclusive` 接受一个结合律运算和一个初始值。其第一个输出为初始值，随后的每个输出都包含之前的所有输入。空列表产生空列表。非空列表的长度必须是 2 的幂；其他长度会触发 panic。
+`parallel_scan_exclusive`（从 `core.async.parallel` 导入）接受一个结合律运算和一个初始值。其第一个输出为初始值，随后的每个输出都包含之前的所有输入。空列表产生空列表。非空列表的长度必须是 2 的幂；其他长度会触发 panic。
 
 ```verum
 let inputs: List<Int> = [3, 1, 4, 1];

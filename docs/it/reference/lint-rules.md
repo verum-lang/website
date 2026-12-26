@@ -4,7 +4,7 @@ title: Regole di lint
 description: "Documentazione di Verum: Regole di lint."
 locale: "it"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b81fe942cf397830"
+canonicalSha256: "b611bc5e64364da6"
 slug: "/it/docs/reference/lint-rules"
 ---
 
@@ -315,7 +315,9 @@ public fn raw_buffer(buf: &checked [Byte]) -> Int {
 La funzione dichiara blocchi `unsafe { ... }` ma non porta un
 attributo `@cap(...)`. Il sistema di capability di Verum rende esplicito a livello di tipi
 ogni rilassamento della sicurezza; questa regola trasforma tale convenzione
-in un controllo statico.
+in un controllo statico. (Nota: `@cap(...)` non è attualmente registrato
+nel validatore degli attributi del compilatore ed emette `W0400`; vedi il
+[registro degli attributi](/it/docs/reference/attribute-registry).)
 
 ```toml
 [lint.capability_policy]

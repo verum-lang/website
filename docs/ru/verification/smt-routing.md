@@ -4,7 +4,7 @@ title: Маршрутизация SMT
 description: "Документация Verum: Маршрутизация SMT."
 locale: "ru"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "5fce98da43f8c77d"
+canonicalSha256: "f473721e2774ee5c"
 slug: "/ru/docs/verification/smt-routing"
 ---
 
@@ -183,7 +183,7 @@ primary Unknown    →  complementary backend (same obligation, new context)
 complementary Tmo  →  primary (symmetric — less common in practice)
 ```
 
-Настраивается через `verum.toml`:
+Настраивается через `verum.toml` (`[verify.modules."..."]` разбирается в схеме манифеста как перспективный ключ помодульного переопределения):
 
 ```toml
 [verify]

@@ -4,7 +4,7 @@ title: "篩型"
 description: "検証済みの有界リングバッファを構築し、SMT ソルバーがあらゆる不変条件を解消する様子を確認します。"
 locale: "ja"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "fb1dbed2c8b3bb89"
+canonicalSha256: "f276633de132e6c2"
 slug: "/ja/docs/tutorials/refinement-types"
 ---
 
@@ -197,13 +197,26 @@ implement RingBuffer {
 
 ```verum
 implement RingBuffer {
-    public fn sum(&self) -> Int {
+    /// 折り返し順における先頭 `count` 個の要素の論理和。
+    pure fn sum_prefix(&self, count: Int { 0 <= self && self <= self.len }) -> Int
+        decreases count
+    {
+        if count == 0 {
+            0
+        } else {
+            self.sum_prefix(count - 1)
+                + self.data[(self.head + count - 1) % self.capacity]
+        }
+    }
+
+    public fn sum(&self) -> Int
+        ensures result == self.sum_prefix(self.len)
+    {
         let mut total = 0;
         let mut i = 0;
         while i < self.len
             invariant 0 <= i && i <= self.len
-            invariant total == self.data
-                          .iter().skip(self.head).take(i).sum()
+            invariant total == self.sum_prefix(i)
             decreases self.len - i
         {
             total += self.data[(self.head + i) % self.capacity];
@@ -272,7 +285,7 @@ Verification Report:
 
       Violates: postcondition violation
 
-Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 事前条件のない `push` についても、レポートは同じ構造で `self.len` と `self.capacity` の束縛を出力し、`self.len` をインクリメントした後にレコード全体の不変条件 `self.len <= self.capacity` に違反する満杯のバッファ（`self.len == self.capacity`）を示します。反例にはソルバーが見つけた最も弱い違反割り当てが列挙されるため、どの事前条件が欠けているかを即座に把握できます。

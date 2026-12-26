@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Anneau 5 (domain). core-tests/security/labels dispose d'une couverture de régression sous l'interpréteur sur les variantes de Label, la construction de Labeled, l'ordre flows_to et join."
 locale: "fr"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "19d0fd92dad5698a"
+canonicalSha256: "3d56713f3c7c8179"
 slug: "/fr/docs/stdlib/security/labels"
 ---
 
@@ -54,11 +54,11 @@ ordre, elle doit implémenter et appliquer cette politique séparément.
 
 ## L'enveloppe `Labeled<T>` {#the-labeled-wrapper}
 
-`Labeled<T>` stocke un `label: Label` et une `value: T`. Les deux champs sont
-privés dans sa déclaration. L'API publique fournit la fabrique `labeled` et
-`combine` ; elle ne fournit ni accesseurs de champs, ni méthode d'extraction, ni
-fonction `map`. Le code externe doit utiliser les opérations exportées plutôt que
-de construire l'enregistrement ou d'en lire directement les champs.
+`Labeled<T>` expose deux champs publics : `public label: Label` et
+`public value: T` (et `Label.Custom` expose `public name: Text`).
+Utilisez la fabrique `labeled` pour construire des valeurs étiquetées et
+`combine` pour propager les étiquettes lors d'opérations binaires ; le code
+externe peut inspecter `x.label` et `x.value` directement le cas échéant :
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -79,8 +79,9 @@ vers `Labeled<U>`.
 La fonction de rappel est une fonction ordinaire. La propagation d'étiquettes ne
 restreint pas ses effets de bord et ne l'empêche pas d'exposer ses arguments.
 Examinez le comportement des fonctions de rappel et les opérations de sortie
-partout où la confidentialité importe ; les champs privés seuls n'établissent
-pas un contrôle de flux d'information.
+partout où la confidentialité importe ; les étiquettes à l'exécution portent des
+métadonnées de classification explicites plutôt qu'un confinement de flux
+d'information à la compilation.
 
 ## Comparer et combiner les étiquettes {#comparing-and-combining-tags}
 

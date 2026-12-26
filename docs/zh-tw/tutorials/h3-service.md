@@ -4,7 +4,7 @@ title: 建置經驗證的 HTTP/3 服務
 description: 端對端完整教學 —— 在純 Verum 的 Weft 與 HTTP/3 堆疊上進行 TLS 1.3 憑證設定、QUIC 伺服器繫結、請求處理、串流傳輸與可觀測性。
 locale: "zh-tw"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "1494d9a4d0b80ab1"
+canonicalSha256: "5e180f12de141df9"
 slug: "/zh-tw/docs/tutorials/h3-service"
 ---
 
@@ -44,7 +44,7 @@ version = "0.1.0"
 profile = "application"
 ```
 
-`core` 標準程式庫已內建於工具鏈中，不應列在 `[dependencies]` 裡。
+`core` 標準程式庫已內建於工具鏈中（`verum new` 預設亦會在 `[dependencies]` 下寫入 `stdlib = "0.1"` 以固定資訊清單版本，但 `core.*` 模組無須新增額外相依項目即可自動解析）。
 
 ## 2. 自簽憑證 {#2-self-signed-certificate}
 

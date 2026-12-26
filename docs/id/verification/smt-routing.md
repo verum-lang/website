@@ -4,7 +4,7 @@ title: Perutean SMT
 description: "Dokumentasi Verum: Perutean SMT."
 locale: "id"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "5fce98da43f8c77d"
+canonicalSha256: "f473721e2774ee5c"
 slug: "/id/docs/verification/smt-routing"
 ---
 
@@ -186,7 +186,7 @@ primary Unknown    →  complementary backend (same obligation, new context)
 complementary Tmo  →  primary (symmetric — less common in practice)
 ```
 
-Dapat dikonfigurasi melalui `verum.toml`:
+Dapat dikonfigurasi melalui `verum.toml` (`[verify.modules."..."]` diurai dalam skema manifes sebagai kunci penimpaan per modul yang berorientasi masa depan):
 
 ```toml
 [verify]

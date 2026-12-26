@@ -4,7 +4,7 @@ title: Xây dựng dịch vụ HTTP/3 đã kiểm chứng
 description: Hướng dẫn đầu-cuối — thiết lập chứng chỉ TLS 1.3, gắn kết máy chủ QUIC, xử lý yêu cầu, phát luồng và khả năng quan sát — trên ngăn xếp Weft và HTTP/3 thuần Verum.
 locale: "vi"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "1494d9a4d0b80ab1"
+canonicalSha256: "5e180f12de141df9"
 slug: "/vi/docs/tutorials/h3-service"
 ---
 
@@ -54,8 +54,7 @@ version = "0.1.0"
 profile = "application"
 ```
 
-Thư viện chuẩn `core` được tích hợp sẵn trong chuỗi công cụ và không cần
-khai báo trong `[dependencies]`.
+Thư viện chuẩn `core` được tích hợp sẵn trong chuỗi công cụ (`verum new` cũng mặc định ghi `stdlib = "0.1"` dưới mục `[dependencies]` để ghim phiên bản trong tệp kê khai, nhưng các mô-đun `core.*` tự động phân giải mà không cần thêm phần phụ thuộc nào khác).
 
 ## 2. Chứng chỉ tự ký {#2-self-signed-certificate}
 

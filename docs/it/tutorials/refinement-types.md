@@ -4,7 +4,7 @@ title: Tipi di raffinamento
 description: Costruisci un ring buffer limitato verificato e osserva il risolutore SMT scaricare ogni invariante.
 locale: "it"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "fb1dbed2c8b3bb89"
+canonicalSha256: "f276633de132e6c2"
 slug: "/it/docs/tutorials/refinement-types"
 ---
 
@@ -219,13 +219,26 @@ Le clausole `ensures` utilizzano l'operatore di implicazione delle specifiche
 
 ```verum
 implement RingBuffer {
-    public fn sum(&self) -> Int {
+    /// Somma logica dei primi `count` elementi in ordine circolare (wrap-around).
+    pure fn sum_prefix(&self, count: Int { 0 <= self && self <= self.len }) -> Int
+        decreases count
+    {
+        if count == 0 {
+            0
+        } else {
+            self.sum_prefix(count - 1)
+                + self.data[(self.head + count - 1) % self.capacity]
+        }
+    }
+
+    public fn sum(&self) -> Int
+        ensures result == self.sum_prefix(self.len)
+    {
         let mut total = 0;
         let mut i = 0;
         while i < self.len
             invariant 0 <= i && i <= self.len
-            invariant total == self.data
-                          .iter().skip(self.head).take(i).sum()
+            invariant total == self.sum_prefix(i)
             decreases self.len - i
         {
             total += self.data[(self.head + i) % self.capacity];
@@ -307,7 +320,7 @@ Verification Report:
 
       Violates: postcondition violation
 
-Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Per `push` priva della sua precondizione, il report stampa la stessa struttura

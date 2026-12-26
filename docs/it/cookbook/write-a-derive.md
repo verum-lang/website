@@ -3,7 +3,7 @@ title: Scrivere un derive
 description: "Una piccola `meta fn` che genera un'implementazione di protocollo."
 locale: "it"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "a0014ed7cadf27d1"
+canonicalSha256: "6715201cf3c6b6e5"
 slug: "/it/docs/cookbook/write-a-derive"
 ---
 
@@ -14,35 +14,50 @@ ogni campo di un record.
 
 ### La macro {#the-macro}
 
+:::note{title="Stato attuale dell'espansione per i derive definiti dall'utente"}
+La registrazione di un gestore di derive personalizzato usa `@derive_macro("Name")`
+su una `meta fn`. Sul percorso ordinario di compilazione attuale, `@derive(...)`
+effettua il dispatch verso i derive integrati (`Debug`, `Clone`, `PartialEq`,
+`Default`, `Serialize`, `Deserialize`, `Command`), mentre i gestori `@derive_macro`
+definiti dall'utente vengono registrati in `MetaRegistry` e producono `W0507`
+quando non applicati. Vedi
+[Linguaggio → Meta → Derive](/it/docs/language/meta/derives).
+:::
+
 `src/derives.vr`:
 
 ```verum
 mount core.meta.*;
+mount core.meta.token.Token;
 
+@derive_macro("DisplayAll")
 public meta fn derive_display_all<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag]
 {
-    let name = TypeInfo.name_of<T>();
+    let name_text = TypeInfo.name_of<T>();
+    let name_ident = Token.ident(name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     if fields.is_empty() {
         CompileDiag.emit_warning(
-            f"DisplayAll has nothing to display for unit type {name}",
+            f"DisplayAll has nothing to display for unit type {name_text}",
             MetaSpan.call_site(),
         );
     }
 
     quote {
-        implement Display for ${name} {
+        implement Display for $name_ident {
             fn fmt(&self, f: &mut Formatter) -> FmtResult {
-                f.write_str(&f"${lift(name)} {{")?;
+                f.write_str(&${lift(name_text.clone())})?;
+                f.write_str(&" {")?;
                 $[for (i, field) in fields.iter().enumerate() {
+                    let fname = Token.ident(field.name.clone());
                     $[if i > 0 {
                         f.write_str(&", ")?;
                     }]
                     f.write_str(&${lift(field.name.clone())})?;
                     f.write_str(&": ")?;
-                    self.${field.name}.fmt(f)?;
+                    self.$fname.fmt(f)?;
                 }]
                 f.write_str(&"}")?;
                 Result.Ok(())
@@ -69,8 +84,10 @@ fn main() {
 
 ### Come funziona {#how-it-works}
 
-**`public meta fn`** contrassegna direttamente una funzione a tempo di
-compilazione — non è necessario alcun attributo aggiuntivo di dichiarazione macro.
+**`@derive_macro("DisplayAll")` + `public meta fn`** registra per nome il
+gestore di derive a tempo di compilazione in `MetaRegistry` (lo splicing di
+nomi `Text` in posizioni di tipo o campo usa `Token.ident(...)` affinché emettano
+token identificatore anziché letterali stringa).
 
 **`using [TypeInfo, AstAccess, CompileDiag]`** dichiara i tre contesti di
 capability forniti dal compilatore di cui abbiamo bisogno:
@@ -106,45 +123,51 @@ e verifica il comportamento delle dichiarazioni risultanti con `verum check` e
 
 ```verum
 mount core.meta.*;
+mount core.meta.token.Token;
 
+@derive_macro("Getters")
 public meta fn derive_getters<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
-    let name = TypeInfo.name_of<T>();
+    let name_ident = Token.ident(TypeInfo.name_of<T>());
     let fields = TypeInfo.fields_of<T>();
 
     let getters: List<TokenStream> = fields.iter().map(|f| {
+        let fname = Token.ident(f.name.clone());
+        let ftype = Token.ident(f.type_name.clone());
         quote {
-            public fn ${f.name}(&self) -> ${f.type_name} {
-                self.${f.name}.clone()
+            public fn $fname(&self) -> $ftype {
+                self.$fname.clone()
             }
         }
     }).collect();
 
     quote {
-        implement ${name} {
+        implement $name_ident {
             $[for g in getters { ${g} }]
         }
     }
 }
 ```
 
-Ora `@derive(Getters) type Point is { x: Float, y: Float };` ottiene
-gratuitamente i metodi `.x()` e `.y()`.
+Ora `@derive(Getters) type Point is { x: Float, y: Float };` illustra il
+pattern degli accessor `.x()` e `.y()` generati.
 
 ### Testare un derive {#testing-a-derive}
 
-```verum
-@cfg(test)
-module tests {
-    @derive(DisplayAll)
-    type Pair is { a: Int, b: Int };
+`verum test` individua le funzioni `@test` di primo livello nei file `.vr`
+sotto `tests/` (non nei blocchi inline `@cfg(test) module tests` dentro
+`src/`). Inserisci i test dei derive in `tests/derives_test.vr`:
 
-    @test
-    fn renders_pair() {
-        let p = Pair { a: 1, b: 2 };
-        assert_eq(f"{p}", "Pair {a: 1, b: 2}");
-    }
+```verum
+// tests/derives_test.vr
+@derive(Debug, Clone, PartialEq)
+type Pair is { a: Int, b: Int };
+
+@test
+fn derives_clone_and_eq() {
+    let p = Pair { a: 1, b: 2 };
+    assert_eq(p.clone(), Pair { a: 1, b: 2 });
 }
 ```
 

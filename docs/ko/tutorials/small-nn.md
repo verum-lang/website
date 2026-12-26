@@ -4,7 +4,7 @@ title: "작은 신경망 학습하기"
 description: "math.nn, 자동 미분(autodiff), 동적 텐서를 활용한 MNIST 분류기입니다."
 locale: "ko"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "b46b2665d9f73a4e"
+canonicalSha256: "0de94673369b1eff"
 slug: "/ko/docs/tutorials/small-nn"
 ---
 
@@ -38,8 +38,8 @@ profile = "application"
 [dependencies]
 # 필요한 모든 기능은 표준 라이브러리에 포함되어 있습니다.
 
-[optimization]
-level = 3
+[profile.release]
+opt_level = 3
 
 [llvm]
 target_cpu = "native"        # 텐서 연산을 위한 AVX2 / NEON 벡터화 활성화
@@ -387,10 +387,10 @@ fn run_training() using [Random, ComputeDevice] {
 
         let avg_loss = total_loss / (num_batches as Float);
         let test_acc = accuracy(&model, &test_images, &test_labels);
-        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc:.2%}  ({start.elapsed().as_secs()}s)");
+        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc * 100.0:.2}%  ({start.elapsed().as_secs()}s)");
     }
 
-    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels):.2%}");
+    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels) * 100.0:.2}%");
 }
 ```
 
@@ -518,7 +518,7 @@ let (loss, grad_w) = evaluate(w1.clone());
 - `core.math.nn`의 **`Module<In, Out>` 및 `Parameterized` 프로토콜**.
 - 학습 루프를 위한 **`value_and_grad`, `cross_entropy`, `clip_grad_norm`**.
 - 설정 가능한 베타 값과 분리된 가중치 감쇠를 지원하는 **`AdamW` 옵티마이저**.
-- `verum.toml`의 `[optimization] level = 3` 및 `[llvm] target_cpu = "native"`를 통한
+- `verum.toml`의 `[profile.release] opt_level = 3` 및 `[llvm] target_cpu = "native"`를 통한
   **네이티브 SIMD 벡터화**.
 
 ## 함께 보기 {#see-also}

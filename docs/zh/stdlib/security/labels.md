@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5（domain）。core-tests/security/labels 携带了覆盖 Label 变体、Labeled 构造、flows_to 排序与 join 的解释器回归测试。"
 locale: "zh"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "19d0fd92dad5698a"
+canonicalSha256: "3d56713f3c7c8179"
 slug: "/zh/docs/stdlib/security/labels"
 ---
 
@@ -43,7 +43,7 @@ Public ⊑ Internal ⊑ Secret ⊑ TopSecret
 
 ## `Labeled<T>` 包装器 {#the-labeled-wrapper}
 
-`Labeled<T>` 存储了 `label: Label` 与 `value: T`。两个字段在其声明中均为私有。公开 API 提供了 `labeled` 工厂函数与 `combine`；它不提供字段访问器、解包提取方法或 `map` 函数。外部代码应使用导出的操作，而不应直接构造该记录或读取其字段。
+`Labeled<T>` 公开暴露两个字段：`public label: Label` 与 `public value: T`（且 `Label.Custom` 公开暴露 `public name: Text`）。请使用 `labeled` 工厂函数构造带标签的值，并使用 `combine` 在二元操作间传播标签；外部代码在合适场景下可直接检查 `x.label` 与 `x.value`：
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -57,7 +57,7 @@ public fn combine<T, U>(
 
 `labeled` 直接附加传入的标签，而不验证值是如何取得的。`combine` 使用两个原始值调用 `op`，然后返回带有通过 `join` 组合后的标签的结果。该回调返回 `T`，因此 `combine` 并非从 `Labeled<T>` 到 `Labeled<U>` 的通用转换。
 
-该回调是普通函数。标签传播不会限制其副作用或阻止其暴露参数。在涉及机密性的场合，请审查回调行为和输出操作；私有字段本身并不构成信息流控制。
+该回调是普通函数。标签传播不会限制其副作用或阻止其暴露参数。在涉及机密性的场合，请审查回调行为和输出操作；运行时标签携带的是显式分类元数据，而非编译期信息流限制。
 
 ## 比较与组合标签 {#comparing-and-combining-tags}
 

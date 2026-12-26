@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Radix ağacı yönlendirmesi, yuvalama ve geri dönüş dağıtımı core.net.weft.router içinde uygulanmıştır; INVENTORY.md üzerinde alt modüle özgü ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/tr/docs/stdlib/net/weft/router"
 ---
 
@@ -29,20 +29,22 @@ sarmalanabilir.
 - Joker kesimi (`*name`) kalıbın **son** kesimi olmalıdır; ortaya bir joker koymak yolu kaydederken panikler.
 - Statik kesimler `:param` kesimlerinden, `:param` kesimleri de `*wildcard` kesimlerinden önceliklidir.
 
+`Router.route`, `Handler` (`core.net.weft.handler.Handler`) uygulayan herhangi bir türü kabul eder:
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // tam eşleşme
-        .route("/users/:id",    Method.Get, get_user)       // param
-        .route("/users/admin",  Method.Get, get_admin_user) // tam eşleşme :id'yi yener
-        .route("/static/*path", Method.Get, serve_static)   // joker kuyruğu
+        .route("/users",        Method.Get, ListUsersHandler {})    // tam eşleşme
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // param
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // tam eşleşme :id'yi yener
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // joker kuyruğu
 }
 ```
 
-`/users/admin` yolu `get_user` yerine `get_admin_user` işleyicisine dağıtılır.
+`/users/admin` yolu `GetUserHandler` yerine `GetAdminHandler` işleyicisine dağıtılır.
 
 ## Yöntem duyarlı dağıtım {#method-aware-dispatch}
 

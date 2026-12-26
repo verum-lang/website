@@ -4,7 +4,7 @@ title: SMT-Routing
 description: "Verum-Dokumentation: SMT-Routing."
 locale: "de"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "5fce98da43f8c77d"
+canonicalSha256: "f473721e2774ee5c"
 slug: "/de/docs/verification/smt-routing"
 ---
 
@@ -176,7 +176,7 @@ primary Unknown    →  komplementäres Backend (gleiche Verpflichtung, neuer Ko
 complementary Tmo  →  primäres (symmetrisch — in der Praxis seltener)
 ```
 
-Konfigurierbar über `verum.toml`:
+Konfigurierbar über `verum.toml` (`[verify.modules."..."]` wird im Manifest-Schema als vorausschauender Modul-Überschreibungsschlüssel geparst):
 
 ```toml
 [verify]

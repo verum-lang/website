@@ -4,7 +4,7 @@ title: "정제 타입"
 description: "검증된 바운드 링 버퍼를 구현하며 SMT 솔버가 모든 불변식을 검증하는 과정을 살펴봅니다."
 locale: "ko"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "fb1dbed2c8b3bb89"
+canonicalSha256: "f276633de132e6c2"
 slug: "/ko/docs/tutorials/refinement-types"
 ---
 
@@ -212,13 +212,26 @@ implement RingBuffer {
 
 ```verum
 implement RingBuffer {
-    public fn sum(&self) -> Int {
+    /// 순환 버퍼 순서대로 처음 `count`개 원소의 논리적 합계입니다.
+    pure fn sum_prefix(&self, count: Int { 0 <= self && self <= self.len }) -> Int
+        decreases count
+    {
+        if count == 0 {
+            0
+        } else {
+            self.sum_prefix(count - 1)
+                + self.data[(self.head + count - 1) % self.capacity]
+        }
+    }
+
+    public fn sum(&self) -> Int
+        ensures result == self.sum_prefix(self.len)
+    {
         let mut total = 0;
         let mut i = 0;
         while i < self.len
             invariant 0 <= i && i <= self.len
-            invariant total == self.data
-                          .iter().skip(self.head).take(i).sum()
+            invariant total == self.sum_prefix(i)
             decreases self.len - i
         {
             total += self.data[(self.head + i) % self.capacity];
@@ -291,7 +304,7 @@ Verification Report:
 
       Violates: postcondition violation
 
-Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 선행 조건이 없는 `push`의 경우, 보고서는 `self.len`을 증가시킨 후 레코드 전체 불변식 `self.len <= self.capacity`를 위반하는 가득 찬 버퍼(`self.len == self.capacity`)를 나타내는 `self.len` 및 `self.capacity` 바인딩과 함께 동일한 구조를 출력합니다. 반례는 솔버가 찾은 가장 약한 위반 할당을 나열하므로 어떤 선행 조건이 누락되었는지 즉시 파악할 수 있습니다.

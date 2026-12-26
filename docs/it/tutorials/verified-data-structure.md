@@ -4,7 +4,7 @@ title: Una struttura dati verificata
 description: "Implementa una lista ordinata — e dimostra l'invariante di ordinamento con SMT."
 locale: "it"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "d1ce9a8a295488c7"
+canonicalSha256: "775cf1c755bffdc4"
 slug: "/it/docs/tutorials/verified-data-structure"
 ---
 
@@ -26,7 +26,7 @@ mount core.collections.List;
 
 /// Lista ordinata con tipo di raffinamento: ogni operazione preserva
 /// `xs[i] <= xs[i+1]`.
-public type SortedList<T: Ord> is List<T> { is_sorted(self) };
+public type SortedList<T: Ord> is List<T> { is_sorted(&self) };
 
 /// Il predicato nominato — riflettibile in SMT.
 public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
@@ -41,14 +41,14 @@ compilatore richiede che ogni valore di questo tipo soddisfi `is_sorted`.
 
 ```verum
 public fn empty<T: Ord>() -> SortedList<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     // Vacuamente vero: la lista vuota non ha coppie adiacenti.
     List.new()
 }
 
 public fn singleton<T: Ord>(x: T) -> SortedList<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     [x]
 }
@@ -65,7 +65,7 @@ corretta preserva l'ordinamento.
 ```verum
 @verify(formal)
 public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
-    where ensures is_sorted(result),
+    where ensures is_sorted(&result),
           ensures result.len() == xs.len() + 1
 {
     let mut out: List<T> = xs.clone();
@@ -94,7 +94,7 @@ Il backend SMT ricava questo da:
 @verify(formal)
 public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
-    where ensures is_sorted(result.0),
+    where ensures is_sorted(&result.0),
           ensures result.0.len() == xs.len() - 1
 {
     let mut out = xs.clone();
@@ -112,7 +112,7 @@ il risolutore dimostra che eliminare un elemento preserva l'ordinamento
 ```verum
 @verify(formal)
 public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
-    where ensures is_sorted(result),
+    where ensures is_sorted(&result),
           ensures result.len() == a.len() + b.len()
 {
     let mut out = List.with_capacity(a.len() + b.len());
@@ -185,7 +185,7 @@ file `.vr` sotto `tests/`. Crea `tests/sorted_list_test.vr`:
 
 ```verum
 // tests/sorted_list_test.vr
-mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
+mount cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
 @test
 fn insert_preserves_sort() {

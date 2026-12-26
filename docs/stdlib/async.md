@@ -387,7 +387,11 @@ before storing handles in a collection or a generic wrapper.
 
 ### `JoinSet<T>` — dynamic task collection
 
+Mount `JoinSet` explicitly from `core.async.task` (`core.async` root does not re-export it):
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -420,10 +424,10 @@ Dropping the receiver makes `try_send(value)` return the unsent value in
 `TrySendError.Disconnected(value)`.
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // unbounded
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // alias for channel()
-bounded_channel<T>(cap)                                 // alias for bounded()
+channel<T>() -> (Sender<T>, Receiver<T>)                // unbounded (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+unbounded_channel<T>()                                  // alias in `core.async.channel`
+bounded_channel<T>(cap)                                 // alias in `core.async.channel`
 
 // Sync API
 tx.send(value)  -> Result<(), SendError<T>>               // blocks (futex) if bounded full
@@ -1155,7 +1159,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select` also aliases `SelectTimeoutError` as `TimeoutError`
+type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` also aliases `SelectTimeoutError` as `TimeoutError`)
 type ExecutionEnv is { ... };              // θ+ context
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1291,7 +1295,7 @@ value. It rejects a visitor that mutates a captured stack variable.
 empty list. These four helpers process their input sequentially for every
 worker count, including zero.
 
-`parallel_scan_exclusive` takes an associative operation and an initial
+`parallel_scan_exclusive` (mounted from `core.async.parallel`) takes an associative operation and an initial
 value. Its first output is the initial value and each subsequent output
 includes the preceding inputs. An empty list produces an empty list.
 A nonempty length must be a power of two. Other lengths panic.

@@ -4,7 +4,7 @@ title: Налаштування розв'язувача
 description: Повний довідник із налаштування рушія формальної верифікації Verum — незалежні від розв'язувача бюджети, стратегії, профілі, помодульні перевизначення, параметри підсистем та рецепти робочих процесів.
 locale: "uk"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "4b2ad61265205ba1"
+canonicalSha256: "44e5bd22e6b31f08"
 slug: "/uk/docs/verification/solver-tuning"
 ---
 
@@ -78,8 +78,10 @@ CLI flag (--solver, --timeout)   ← перевизначення для одн�
 @verify(strategy) attribute      ← перевизначення для окремої функції
 ```
 
-Перемагає **найбільш специфічний** шар. Повний порядок пріоритету
-(від найвищого до найнижчого):
+Перемагає **найбільш специфічний** шар. Запланований порядок пріоритету
+(від найвищого до найнижчого; зауважте, що `[verify.modules."<path>"]` та
+`fail_on_divergence` наразі розбираються як перспективні ключі маніфесту й
+ще не підключені до диспетчеризації верифікації):
 
 1. Прапорець CLI (`verum verify --timeout 60`, у цілих секундах)
 2. Активний профіль маніфесту (`[verify.profiles.<name>]`, коли передано
@@ -101,13 +103,13 @@ CLI flag (--solver, --timeout)   ← перевизначення для одн�
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # типово для @verify (CLI `verum verify` типово використовує `--mode proof`)
 solver_timeout_ms     = 10_000       # базовий бюджет; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # перспективний ключ маніфесту
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # перспективний ключ помодульного перевизначення
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

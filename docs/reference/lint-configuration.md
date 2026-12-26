@@ -17,9 +17,10 @@ rules are **language-aware** in ways a generic AST visitor cannot be:
 
 - **Refinement-aware** — rules can read predicate shapes
   (`Int{ x > 0 }`) and react to redundant or missing constraints.
-- **Capability-aware** — `@cap` declarations participate in
-  rule decisions (e.g. *"`unsafe { … }` is fine here, but only if
-  the function declares `@cap(unsafe, …)`"*).
+- **Capability-aware** — `[lint.capability_policy]` rules are configured
+  for explicit capability annotations (note: `@cap(...)` is currently
+  unregistered in the attribute validator and emits `W0400`; see the
+  [attribute registry](/docs/reference/attribute-registry)).
 - **Context-aware** — the `using [Database, Logger]` clause is a
   first-class rule input.
 - **CBGR-tier-aware** — managed `&` (~15 ns) vs `&checked` (0 ns)
@@ -248,6 +249,13 @@ disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]`
+
+:::note{title="Forward-looking `@cap(...)` attribute status"}
+The `[lint.capability_policy]` schema keys below are parsed in `verum.toml`,
+but `@cap(...)` is not yet registered in the compiler's attribute validator
+(using `@cap(...)` currently emits `W0400`; see
+[Reference → Attribute registry](/docs/reference/attribute-registry)).
+:::
 
 ```toml
 [lint.capability_policy]

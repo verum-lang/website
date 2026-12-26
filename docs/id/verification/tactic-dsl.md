@@ -4,7 +4,7 @@ title: "DSL Taktik"
 description: "Dokumentasi Verum: DSL Taktik."
 locale: "id"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "0840802589d3a1b7"
+canonicalSha256: "081103b049038bc8"
 slug: "/id/docs/verification/tactic-dsl"
 ---
 
@@ -120,6 +120,10 @@ Di dalam blok bukti teorema, panggil taktik kustom berdasarkan namanya (dengan
 argumen tipe dan tanda kurung opsional):
 
 ```verum
+tactic ring_law() {
+    ring
+}
+
 theorem add_mul_comm(a: Int, b: Int, c: Int):
     a * (b + c) == a * b + a * c
 {

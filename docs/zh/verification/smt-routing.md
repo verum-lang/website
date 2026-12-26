@@ -4,7 +4,7 @@ title: SMT 路由
 description: "Verum 文档：SMT 路由。"
 locale: "zh"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "5fce98da43f8c77d"
+canonicalSha256: "f473721e2774ee5c"
 slug: "/zh/docs/verification/smt-routing"
 ---
 
@@ -119,7 +119,7 @@ primary Unknown    →  complementary backend (same obligation, new context)
 complementary Tmo  →  primary (symmetric — less common in practice)
 ```
 
-可通过 `verum.toml` 进行配置：
+可通过 `verum.toml` 进行配置（`[verify.modules."..."]` 在清单模式中作为前瞻性的按模块覆盖键进行解析）：
 
 ```toml
 [verify]

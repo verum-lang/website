@@ -4,7 +4,7 @@ title: 訓練小型神經網路
 description: 使用 math.nn、自動微分與動態張量實作 MNIST 分類器。
 locale: "zh-tw"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "b46b2665d9f73a4e"
+canonicalSha256: "0de94673369b1eff"
 slug: "/zh-tw/docs/tutorials/small-nn"
 ---
 
@@ -34,8 +34,8 @@ profile = "application"
 [dependencies]
 # 我們所需的一切皆已內建於標準程式庫。
 
-[optimization]
-level = 3
+[profile.release]
+opt_level = 3
 
 [llvm]
 target_cpu = "native"        # 為張量啟用 AVX2 / NEON 向量化
@@ -376,10 +376,10 @@ fn run_training() using [Random, ComputeDevice] {
 
         let avg_loss = total_loss / (num_batches as Float);
         let test_acc = accuracy(&model, &test_images, &test_labels);
-        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc:.2%}  ({start.elapsed().as_secs()}s)");
+        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc * 100.0:.2}%  ({start.elapsed().as_secs()}s)");
     }
 
-    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels):.2%}");
+    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels) * 100.0:.2}%");
 }
 ```
 
@@ -495,7 +495,7 @@ let (loss, grad_w) = evaluate(w1.clone());
 - 來自 `core.math.nn` 的 **`Module<In, Out>` 與 `Parameterized` 協定（protocol）**。
 - 用於訓練迴圈的 **`value_and_grad`、`cross_entropy` 與 `clip_grad_norm`**。
 - 具備可設定 beta 參數與解耦權重衰減的 **`AdamW` 最佳化器**。
-- 透過 `verum.toml` 中的 `[optimization] level = 3` 與 `[llvm] target_cpu = "native"` 啟用**原生 SIMD 向量化**。
+- 透過 `verum.toml` 中的 `[profile.release] opt_level = 3` 與 `[llvm] target_cpu = "native"` 啟用**原生 SIMD 向量化**。
 
 ## 延伸閱讀 {#see-also}
 

@@ -4,7 +4,7 @@ title: 검증된 HTTP/3 서비스 만들기
 description: 순수 Verum Weft 및 HTTP/3 스택에서 TLS 1.3 인증서 설정, QUIC 서버 바인딩, 요청 처리, 스트리밍 및 관측 가능성까지 전 과정을 다룹니다.
 locale: "ko"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "1494d9a4d0b80ab1"
+canonicalSha256: "5e180f12de141df9"
 slug: "/ko/docs/tutorials/h3-service"
 ---
 
@@ -51,8 +51,7 @@ version = "0.1.0"
 profile = "application"
 ```
 
-`core` 표준 라이브러리는 도구 체인에 내장되어 있으므로 `[dependencies]`에
-포함하지 않습니다.
+`core` 표준 라이브러리는 도구 체인에 내장되어 있습니다(`verum new`는 매니페스트 버전 고정을 위해 기본적으로 `[dependencies]` 아래에 `stdlib = "0.1"`도 기록하지만, `core.*` 모듈은 별도의 의존성을 추가하지 않고도 자동으로 해석됩니다).
 
 ## 2. 자체 서명 인증서 {#2-self-signed-certificate}
 

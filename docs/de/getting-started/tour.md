@@ -4,7 +4,7 @@ title: Sprachtour
 description: Eine zehnminütige Tour durch Verum – Typen, Protokolle, Verfeinerungen, Referenzen, Kontexte, Nebenläufigkeit, Verifikation und Metaprogrammierung.
 locale: "de"
 canonicalId: "getting-started/tour"
-canonicalSha256: "7f8e5bc9dda4ef84"
+canonicalSha256: "5be32d59afa88216"
 slug: "/de/docs/getting-started/tour"
 ---
 
@@ -141,7 +141,7 @@ async fn fetch_all(ids: &List<Id>) -> List<Data>
         let handles = ids.iter()
             .map(|id| spawn fetch_one(*id))
             .collect();
-        handles.iter().map(|h| h.await).collect()
+        join_all(handles).await
     }
 }
 ```

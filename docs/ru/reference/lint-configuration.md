@@ -4,7 +4,7 @@ title: Конфигурация линтера
 description: "Документация Verum: Конфигурация линтера."
 locale: "ru"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "49127def75c18460"
+canonicalSha256: "0093222e327d0ad4"
 slug: "/ru/docs/reference/lint-configuration"
 ---
 
@@ -21,9 +21,10 @@ slug: "/ru/docs/reference/lint-configuration"
 
 - **Учёт типов-уточнений** — правила умеют читать форму предикатов
   (`Int{ x > 0 }`) и реагировать на избыточные или отсутствующие ограничения.
-- **Учёт способностей** — объявления `@cap` участвуют в принятии
-  решений правилами (например: *«`unsafe { … }` здесь допустим, но только если
-  функция объявляет `@cap(unsafe, …)`»*).
+- **Учёт способностей** — правила `[lint.capability_policy]` настраиваются для
+  явных аннотаций способностей (примечание: атрибут `@cap(...)` в настоящее время
+  не зарегистрирован в валидаторе атрибутов и выдаёт `W0400`; см.
+  [реестр атрибутов](/ru/docs/reference/attribute-registry)).
 - **Учёт контекстов** — конструкция `using [Database, Logger]` является
   полноправным входным параметром правил.
 - **Учёт уровней CBGR** — управляемые ссылки `&` (~15 нс) vs `&checked` (0 нс)
@@ -252,6 +253,13 @@ disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
+
+:::note{title="Перспективный статус атрибута `@cap(...)`"}
+Приведённые ниже ключи схемы `[lint.capability_policy]` разбираются в `verum.toml`,
+но атрибут `@cap(...)` пока не зарегистрирован в валидаторе атрибутов компилятора
+(использование `@cap(...)` сейчас выдаёт `W0400`; см.
+[Справочник → Реестр атрибутов](/ru/docs/reference/attribute-registry)).
+:::
 
 ```toml
 [lint.capability_policy]

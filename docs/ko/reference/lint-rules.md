@@ -4,7 +4,7 @@ title: "린트 규칙"
 description: "Verum 문서: 린트 규칙."
 locale: "ko"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b81fe942cf397830"
+canonicalSha256: "b611bc5e64364da6"
 slug: "/ko/docs/reference/lint-rules"
 ---
 
@@ -254,7 +254,7 @@ public fn raw_buffer(buf: &checked [Byte]) -> Int {
 
 ### `unsafe-without-capability` — *경고* {#unsafe-without-capability-warn}
 
-함수가 `unsafe { ... }` 블록을 선언했지만 `@cap(...)` 어트리뷰트를 갖지 않습니다. Verum의 기능(capability) 시스템은 모든 안전성 완화를 타입 수준에서 명시적으로 드러내며, 이 규칙은 해당 관례를 정적 검사로 전환합니다.
+함수가 `unsafe { ... }` 블록을 선언했지만 `@cap(...)` 어트리뷰트를 갖지 않습니다. Verum의 기능(capability) 시스템은 모든 안전성 완화를 타입 수준에서 명시적으로 드러내며, 이 규칙은 해당 관례를 정적 검사로 전환합니다. (참고: `@cap(...)`은 현재 컴파일러의 어트리뷰트 검증기에 등록되어 있지 않아 `W0400`을 발생시킵니다. [어트리뷰트 레지스트리](/ko/docs/reference/attribute-registry)를 참고하십시오.)
 
 ```toml
 [lint.capability_policy]

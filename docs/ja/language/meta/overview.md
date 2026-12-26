@@ -4,7 +4,7 @@ title: メタプログラミング
 description: "Verum メタプログラミングシステム — コンパイル時と実行時で同一の言語を使用し、属性、derive、マクロ、quote、リテラルハンドラ、およびコンパイル時リフレクションを統合します。"
 locale: "ja"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e8b666ddce9c2f1a"
+canonicalSha256: "8d70a524af044039"
 slug: "/ja/docs/language/meta/overview"
 ---
 
@@ -224,19 +224,27 @@ public meta fn derive_url_like<T>() -> TokenStream
                 let mut $tmp = List<Text>.new();
                 $[for f in fields.iter() {
                     let fname = Token.ident(f.name.clone());
-                    $tmp.push(f"{${lift(f.name.clone())}}={percent_encode(&self.$fname.to_text())}");
+                    let key_lit = lift(f.name.clone());
+                    let encoded = percent_encode(&self.$fname.to_text());
+                    $tmp.push(f"{$key_lit}={encoded}");
                 }]
                 $tmp.join("&")
             }
 
             fn from_url_query(q: &Text) -> Result<Self, UrlError> {
-                let map = parse_url_query(q)?;
+                let map = parse_query_map(q)?;
                 Result.Ok(Self {
                     $[for f in fields.iter() {
                         let fname = Token.ident(f.name.clone());
-                        $fname: map.get(${lift(f.name.clone())})
-                            .ok_or(UrlError.missing(${lift(f.name.clone())}))
-                            .and_then(|v| percent_decode(v))?,
+                        let key_lit = lift(f.name.clone());
+                        $fname: match map.get($key_lit) {
+                            Maybe.Some(v) => percent_decode(v)?,
+                            Maybe.None => return Result.Err(UrlError {
+                                kind: UrlErrorKind.InvalidQuery,
+                                position: 0,
+                                message: f"missing query key {$key_lit}",
+                            }),
+                        },
                     }]
                 })
             }
@@ -245,7 +253,7 @@ public meta fn derive_url_like<T>() -> TokenStream
 }
 ```
 
-`percent_encode` と `percent_decode` は `core.net.url` 内の自由関数です（`percent_decode` は `Result<Text, UrlError>` を返し、`and_then` で連鎖されます）。
+`percent_encode`、`percent_decode`、`UrlError`、および `UrlErrorKind` は `core.net.url` に含まれています（`parse_query_map` は `k=v&...` のペアを `Map<Text, Text>` に分割するアプリケーションローカルのヘルパーです）。文字列リテラル内部ではなくトークンツリーレベルでクォートスプライスが展開されるよう、`$key_lit` が `f"..."` 文字列の外側で束縛されている点に注意してください。
 
 :::note{title="ユーザー定義 derive の現在の展開状況"}
 

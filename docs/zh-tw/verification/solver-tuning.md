@@ -4,7 +4,7 @@ title: 求解器調校
 description: "Verum 形式化驗證引擎調校完整參考手冊——與求解器無關的預算、策略、設定檔、各模組覆寫、子系統參數與工作流程配方。"
 locale: "zh-tw"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "4b2ad61265205ba1"
+canonicalSha256: "44e5bd22e6b31f08"
 slug: "/zh-tw/docs/verification/solver-tuning"
 ---
 
@@ -52,7 +52,7 @@ CLI flag (--solver, --timeout)   ← 單次呼叫覆寫
 @verify(strategy) attribute      ← 單一函式覆寫
 ```
 
-**最具體**的層級優先勝出。完整的優先順序（最高 → 最低）：
+**最具體**的層級優先勝出。規劃的優先順序（最高 → 最低；請注意 `[verify.modules."<path>"]` 與 `fail_on_divergence` 目前解析為前瞻性資訊清單鍵，尚未接入驗證分派）：
 
 1. CLI 旗標（`verum verify --timeout 60`，以整數秒為單位）
 2. 啟用中的清單檔設定檔（搭配 `--verify-profile <name>` 時的 `[verify.profiles.<name>]`）
@@ -71,13 +71,13 @@ CLI flag (--solver, --timeout)   ← 單次呼叫覆寫
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # @verify default (`verum verify` CLI defaults to `--mode proof`)
 solver_timeout_ms     = 10_000       # base budget; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # forward-looking manifest key
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # forward-looking per-module override key
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

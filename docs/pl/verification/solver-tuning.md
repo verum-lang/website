@@ -4,7 +4,7 @@ title: "Strojenie solvera"
 description: "Kompletna dokumentacja referencyjna strojenia niezależnego od solvera silnika weryfikacji formalnej Verum — budżety, strategie, profile, nadpisania dla poszczególnych modułów, parametry podsystemów oraz przepisy przepływów pracy."
 locale: "pl"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "4b2ad61265205ba1"
+canonicalSha256: "44e5bd22e6b31f08"
 slug: "/pl/docs/verification/solver-tuning"
 ---
 
@@ -84,8 +84,10 @@ Flaga CLI (--solver, --timeout)  ← nadpisanie dla pojedynczego wywołania
 Atrybut @verify(strategy)        ← nadpisanie dla pojedynczej funkcji
 ```
 
-Wygrywa warstwa **najbardziej szczegółowa**. Pełna kolejność pierwszeństwa
-(od najwyższego → do najniższego):
+Wygrywa warstwa **najbardziej szczegółowa**. Planowana kolejność pierwszeństwa
+(od najwyższego → do najniższego; pamiętaj, że `[verify.modules."<path>"]` oraz
+`fail_on_divergence` są obecnie parsowane jako przyszłościowe klucze manifestu
+i nie są jeszcze podłączone do rozsyłania weryfikacji):
 
 1. Flaga CLI (`verum verify --timeout 60`, w całkowitych sekundach)
 2. Aktywny profil manifestu (`[verify.profiles.<name>]` przy użyciu
@@ -109,13 +111,13 @@ modułów:
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # domyślna wartość @verify (CLI `verum verify` domyślnie używa `--mode proof`)
 solver_timeout_ms     = 10_000       # budżet bazowy; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # przyszłościowy klucz manifestu
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # przyszłościowy klucz nadpisania dla modułu
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

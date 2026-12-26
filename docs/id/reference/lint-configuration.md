@@ -4,7 +4,7 @@ title: Konfigurasi Lint
 description: "Dokumentasi Verum: Konfigurasi Lint."
 locale: "id"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "49127def75c18460"
+canonicalSha256: "0093222e327d0ad4"
 slug: "/id/docs/reference/lint-configuration"
 ---
 
@@ -22,9 +22,10 @@ dengan cara yang tidak dapat dilakukan oleh penjelajah AST generik:
 
 - **Sadar penyempurnaan** — aturan dapat membaca bentuk predikat
   (`Int{ x > 0 }`) dan bereaksi terhadap kendala yang redundan atau hilang.
-- **Sadar kapabilitas** — deklarasi `@cap` ikut menentukan keputusan
-  aturan (misalnya *"``unsafe { … }`` boleh di sini, tetapi hanya jika
-  fungsi mendeklarasikan `@cap(unsafe, …)`"*).
+- **Sadar kapabilitas** — aturan `[lint.capability_policy]` dikonfigurasi
+  untuk anotasi kapabilitas eksplisit (catatan: `@cap(...)` saat ini belum
+  terdaftar di validator atribut dan memancarkan `W0400`; lihat
+  [registri atribut](/id/docs/reference/attribute-registry)).
 - **Sadar konteks** — klausa `using [Database, Logger]` merupakan
   masukan aturan kelas satu.
 - **Sadar tingkat CBGR** — referensi terkelola `&` (~15 ns) vs
@@ -256,6 +257,13 @@ disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
+
+:::note{title="Status atribut `@cap(...)` yang berorientasi masa depan"}
+Kunci skema `[lint.capability_policy]` di bawah ini diurai di `verum.toml`,
+tetapi `@cap(...)` belum terdaftar di validator atribut kompilator
+(menggunakan `@cap(...)` saat ini memancarkan `W0400`; lihat
+[Referensi → Registri atribut](/id/docs/reference/attribute-registry)).
+:::
 
 ```toml
 [lint.capability_policy]

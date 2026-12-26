@@ -4,7 +4,7 @@ title: Lint 設定
 description: "Verum ドキュメント: Lint 設定。"
 locale: "ja"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "49127def75c18460"
+canonicalSha256: "0093222e327d0ad4"
 slug: "/ja/docs/reference/lint-configuration"
 ---
 
@@ -15,7 +15,7 @@ slug: "/ja/docs/reference/lint-configuration"
 これまでのリンターと一線を画しているのは、汎用的な AST ビジターでは実現できないレベルでルールが**言語を認識する（language-aware）**点です。
 
 - **篩型対応（Refinement-aware）** — ルールは述語の形状（`Int{ x > 0 }`）を読み取り、冗長な制約や欠落している制約に反応できます。
-- **ケイパビリティ対応（Capability-aware）** — `@cap` 宣言がルールの判定に参加します（例：*「ここで `unsafe { … }` を使うのは問題ないが、関数が `@cap(unsafe, …)` を宣言している場合に限る」*）。
+- **ケイパビリティ対応（Capability-aware）** — `[lint.capability_policy]` ルールは明示的なケイパビリティアノテーション向けに構成されています（注：`@cap(...)` は現在属性バリデータに未登録であり、`W0400` を出力します。[属性レジストリ](/ja/docs/reference/attribute-registry)を参照してください）。
 - **コンテキスト対応（Context-aware）** — `using [Database, Logger]` 節が第一級のルール入力として扱われます。
 - **CBGR ティア対応（CBGR-tier-aware）** — 管理された `&`（約 15 ns）と `&checked`（0 ns）と `&unsafe` の違いが診断に表れ、バジェットルールによってモジュールごとのコスト上限が強制されます。
 
@@ -228,6 +228,10 @@ disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
+
+:::note{title="将来予定の `@cap(...)` 属性のステータス"}
+以下の `[lint.capability_policy]` スキーマキーは `verum.toml` でパースされますが、`@cap(...)` はコンパイラの属性バリデータにまだ登録されていません（現在 `@cap(...)` を使用すると `W0400` が出力されます。[リファレンス → 属性レジストリ](/ja/docs/reference/attribute-registry)を参照してください）。
+:::
 
 ```toml
 [lint.capability_policy]

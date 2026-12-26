@@ -4,7 +4,7 @@ title: Configurazione di lint
 description: "Documentazione Verum: Configurazione di lint."
 locale: "it"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "49127def75c18460"
+canonicalSha256: "0093222e327d0ad4"
 slug: "/it/docs/reference/lint-configuration"
 ---
 
@@ -21,9 +21,10 @@ Ciò che lo distingue dai linter che hai già usato è che le regole sono
 
 - **Consapevole dei raffinamenti** — le regole possono leggere le forme dei
   predicati (`Int{ x > 0 }`) e reagire a vincoli ridondanti o mancanti.
-- **Consapevole delle capability** — le dichiarazioni `@cap` partecipano alle
-  decisioni delle regole (ad es. *«`unsafe { … }` qui va bene, ma solo se la
-  funzione dichiara `@cap(unsafe, …)`»*).
+- **Consapevole delle capability** — le regole `[lint.capability_policy]` sono
+  configurate per annotazioni esplicite di capability (nota: `@cap(...)` non è
+  attualmente registrato nel validatore degli attributi ed emette `W0400`;
+  vedi il [registro degli attributi](/it/docs/reference/attribute-registry)).
 - **Consapevole dei contesti** — la clausola `using [Database, Logger]` è un
   input di prima classe per le regole.
 - **Consapevole dei livelli CBGR** — i riferimenti gestiti `&` (~15 ns) rispetto
@@ -256,6 +257,13 @@ disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
+
+:::note{title="Stato futuro dell'attributo `@cap(...)`"}
+Le chiavi dello schema `[lint.capability_policy]` seguenti vengono analizzate
+in `verum.toml`, ma `@cap(...)` non è ancora registrato nel validatore degli
+attributi del compilatore (l'uso di `@cap(...)` emette attualmente `W0400`;
+vedi [Riferimento → Registro degli attributi](/it/docs/reference/attribute-registry)).
+:::
 
 ```toml
 [lint.capability_policy]

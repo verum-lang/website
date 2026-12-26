@@ -4,7 +4,7 @@ title: Lint kuralları
 description: "Verum belgeleri: Lint kuralları."
 locale: "tr"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b81fe942cf397830"
+canonicalSha256: "b611bc5e64364da6"
 slug: "/tr/docs/reference/lint-rules"
 ---
 
@@ -315,7 +315,9 @@ public fn raw_buffer(buf: &checked [Byte]) -> Int {
 
 İşlev `unsafe { ... }` blokları bildirir ancak `@cap(...)` özniteliği taşımaz.
 Verum'un yetenek sistemi her güvenlik gevşetmesini tür düzeyinde açık hale
-getirir; bu kural bu uzlaşımı statik bir denetime dönüştürür.
+getirir; bu kural bu uzlaşımı statik bir denetime dönüştürür. (Not: `@cap(...)`
+şu anda derleyicinin öznitelik doğrulayıcısında kayıtlı değildir ve `W0400`
+yayar; bkz. [öznitelik kayıt defteri](/tr/docs/reference/attribute-registry).)
 
 ```toml
 [lint.capability_policy]

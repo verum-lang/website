@@ -3,7 +3,7 @@ title: "Raisonnement OWL 2 — classification, cohérence, subsomption"
 description: "Une petite ontologie de style Pizza en Verum. Classifiez la hiérarchie, vérifiez la cohérence, interrogez la subsomption — le tout depuis la même source que le noyau de confiance revérifie."
 locale: "fr"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "383f36975ba402a8"
+canonicalSha256: "edc1273da1f5e60a"
 slug: "/fr/docs/cookbook/owl2-reasoning"
 ---
 
@@ -153,21 +153,27 @@ sous-classes (`A ⊑* A`). Aucune vérification à l’exécution n’est géné
 
 ## 4. Requête de subsomption {#4-subsumption-query}
 
+Parce que `x is Ident` en Verum est un filtrage par motif (un identifiant non
+qualifié sur un type enregistrement lie donc une variable plutôt que de tester
+l’appartenance nominale à une classe OWL 2), exprimez les vérifications de classe
+OWL 2 à l’aide de prédicats explicites ou de variantes de type somme :
+
 ```verum
+pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
+    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+}
+
 @verify(formal)
 public fn is_vegetarian(p: Pizza) -> Bool
-    where ensures (result == true => p is VegetarianPizza)
+    where ensures (result == has_only_veg_toppings(&p))
 {
-    p is VegetarianPizza
+    has_only_veg_toppings(&p)
 }
 ```
 
 La décharge `@verify(formal)` consulte les axiomes du cadre OWL 2
 (l’encodage SMT `subClassOf` / `disjointClasses`) ainsi que le vérificateur
-de types au niveau des valeurs de Verum. La post-condition `result ==
-true => p is VegetarianPizza` est admise par la couche SMT parce que
-`VegetarianPizza ⊏ Pizza` figure dans le paquet d’axiomes du cadre — la
-preuve tient en deux lignes de consultation de la hiérarchie de classes.
+de types au niveau des valeurs de Verum.
 
 ## 5. count_o sur un domaine fini {#5-counto-on-a-finite-domain}
 
@@ -179,7 +185,7 @@ mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
-let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
+let veg_count: Int = count_o(pizzas, |p| has_only_veg_toppings(&p));
 // → 2 (margherita + four_cheese)
 ```
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "適合性カバレッジは API およびバックエンドによって異なります。一部の非同期プログラムはネイティブでコンパイル・実行できますが、すべてのエグゼキュータ、デッドライン、キャンセル、またはクリーンアップ経路の同等性を保証するものではありません。本ページで示している LocalExecutor の手順は、駆動すべきタスクが存在すると即座にパニックし、block_on も失敗します。spawn とそのハンドルの await は動作します — LocalExecutor セクションを参照してください。"
 locale: "ja"
 canonicalId: "stdlib/async"
-canonicalSha256: "0eca2a41e9b0c396"
+canonicalSha256: "78aefd78add3112a"
 slug: "/ja/docs/stdlib/async"
 ---
 
@@ -286,7 +286,11 @@ timeout_ms(ms, future)         -> Timeout<F>
 
 ### `JoinSet<T>` — 動的タスクコレクション {#joinset-dynamic-task-collection}
 
+`JoinSet` は `core.async.task` から明示的にマウントしてください（`core.async` ルートはこれを再エクスポートしません）：
+
 ```verum
+mount core.async.task.JoinSet;
+
 let mut set: JoinSet<Int> = JoinSet.new();
 set.spawn(task_a());
 set.spawn(task_b());
@@ -314,10 +318,10 @@ while !set.is_empty() {
 各エンドポイントはアフィン（affine）です。送信側をレコードへムーブすると、その送信側の所有権がレコードへ移ります。2 つの所有者が送信する必要がある場合は `tx.clone()` を呼び出してください。1 つの送信側をドロップしても、他のピアは接続されたままです。最後の送信側がドロップされた後、受信側はキュー内のメッセージをドレインでき、その後 `try_recv()` は `TryRecvError.Disconnected` を報告します。受信側をドロップすると、`try_send(value)` は未送信の値を `TrySendError.Disconnected(value)` に格納して返します。
 
 ```verum
-channel<T>() -> (Sender<T>, Receiver<T>)                // 無制限（unbounded）
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
-unbounded_channel<T>()                                  // channel() のエイリアス
-bounded_channel<T>(cap)                                 // bounded() のエイリアス
+channel<T>() -> (Sender<T>, Receiver<T>)                // 無制限（unbounded）（`core.async`）
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // （`core.async`）
+unbounded_channel<T>()                                  // `core.async.channel` 内のエイリアス
+bounded_channel<T>(cap)                                 // `core.async.channel` 内のエイリアス
 
 // 同期 API
 tx.send(value)  -> Result<(), SendError<T>>               // 有界チャネルが満杯ならブロック（futex）
@@ -932,7 +936,7 @@ async fn five_ticks() {
 type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type ExecutorTimeoutError is ();           // `core.async.select` では `SelectTimeoutError` も `TimeoutError` としてエイリアス
+type ExecutorTimeoutError is ();           // `core.async.executor`（`core.async.select` では `SelectTimeoutError` も `TimeoutError` としてエイリアス）
 type ExecutionEnv is { ... };              // θ+ コンテキスト
 
 RuntimeBuilder.new() -> RuntimeBuilder
@@ -1054,7 +1058,7 @@ assert(!breaker.is_call_allowed());
 
 `parallel_reduce` は左畳み込みを実行し、空リストに対しては `Maybe.None` を返します。これら 4 つのヘルパーは、ワーカー数（0 を含む）に関係なく入力を逐次処理します。
 
-`parallel_scan_exclusive` は結合法則を満たす演算と初期値を受け取ります。最初の出力は初期値であり、以降の各出力にはそれより前の入力が含まれます。空リストからは空リストが生成されます。空でない場合の長さは 2 のべき乗でなければなりません。それ以外の長さではパニックします。
+`parallel_scan_exclusive`（`core.async.parallel` からマウント）は結合法則を満たす演算と初期値を受け取ります。最初の出力は初期値であり、以降の各出力にはそれより前の入力が含まれます。空リストからは空リストが生成されます。空でない場合の長さは 2 のべき乗でなければなりません。それ以外の長さではパニックします。
 
 ```verum
 let inputs: List<Int> = [3, 1, 4, 1];

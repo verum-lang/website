@@ -3,7 +3,7 @@ title: 编写 derive
 description: 使用小型 `meta fn` 生成协议实现。
 locale: "zh"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "a0014ed7cadf27d1"
+canonicalSha256: "6715201cf3c6b6e5"
 slug: "/zh/docs/cookbook/write-a-derive"
 ---
 
@@ -13,35 +13,44 @@ slug: "/zh/docs/cookbook/write-a-derive"
 
 ### 宏实现 {#the-macro}
 
+:::note{title="用户自定义派生的当前展开状态"}
+在 `meta fn` 上使用 `@derive_macro("Name")` 注册自定义派生处理器。在当今的常规编译路径上，`@derive(...)` 会分派至内置派生（`Debug`、`Clone`、`PartialEq`、`Default`、`Serialize`、`Deserialize`、`Command`），而用户自定义的 `@derive_macro` 处理器则注册在 `MetaRegistry` 中，并在未应用时产生 `W0507`。请参阅[语言特性 → 元编程 → 派生](/zh/docs/language/meta/derives)。
+:::
+
 `src/derives.vr`：
 
 ```verum
 mount core.meta.*;
+mount core.meta.token.Token;
 
+@derive_macro("DisplayAll")
 public meta fn derive_display_all<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag]
 {
-    let name = TypeInfo.name_of<T>();
+    let name_text = TypeInfo.name_of<T>();
+    let name_ident = Token.ident(name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     if fields.is_empty() {
         CompileDiag.emit_warning(
-            f"DisplayAll has nothing to display for unit type {name}",
+            f"DisplayAll has nothing to display for unit type {name_text}",
             MetaSpan.call_site(),
         );
     }
 
     quote {
-        implement Display for ${name} {
+        implement Display for $name_ident {
             fn fmt(&self, f: &mut Formatter) -> FmtResult {
-                f.write_str(&f"${lift(name)} {{")?;
+                f.write_str(&${lift(name_text.clone())})?;
+                f.write_str(&" {")?;
                 $[for (i, field) in fields.iter().enumerate() {
+                    let fname = Token.ident(field.name.clone());
                     $[if i > 0 {
                         f.write_str(&", ")?;
                     }]
                     f.write_str(&${lift(field.name.clone())})?;
                     f.write_str(&": ")?;
-                    self.${field.name}.fmt(f)?;
+                    self.$fname.fmt(f)?;
                 }]
                 f.write_str(&"}")?;
                 Result.Ok(())
@@ -68,7 +77,7 @@ fn main() {
 
 ### 工作原理 {#how-it-works}
 
-**`public meta fn`** 直接标记一个编译期函数——无需额外的宏声明属性。
+**`@derive_macro("DisplayAll")` + `public meta fn`** 按名称在 `MetaRegistry` 中注册编译期派生处理器（将 `Text` 名称拼接到类型或字段位置时需使用 `Token.ident(...)`，以便发出标识符词法单元而非字符串字面量）。
 
 **`using [TypeInfo, AstAccess, CompileDiag]`** 声明了所需的三个由编译器提供的能力上下文：
 
@@ -94,44 +103,48 @@ fn main() {
 
 ```verum
 mount core.meta.*;
+mount core.meta.token.Token;
 
+@derive_macro("Getters")
 public meta fn derive_getters<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
-    let name = TypeInfo.name_of<T>();
+    let name_ident = Token.ident(TypeInfo.name_of<T>());
     let fields = TypeInfo.fields_of<T>();
 
     let getters: List<TokenStream> = fields.iter().map(|f| {
+        let fname = Token.ident(f.name.clone());
+        let ftype = Token.ident(f.type_name.clone());
         quote {
-            public fn ${f.name}(&self) -> ${f.type_name} {
-                self.${f.name}.clone()
+            public fn $fname(&self) -> $ftype {
+                self.$fname.clone()
             }
         }
     }).collect();
 
     quote {
-        implement ${name} {
+        implement $name_ident {
             $[for g in getters { ${g} }]
         }
     }
 }
 ```
 
-现在只需编写 `@derive(Getters) type Point is { x: Float, y: Float };`，即可自动获得 `.x()` 和 `.y()` 方法。
+现在 `@derive(Getters) type Point is { x: Float, y: Float };` 展示了所生成的 `.x()` 和 `.y()` 访问器模式。
 
 ### 测试 derive {#testing-a-derive}
 
-```verum
-@cfg(test)
-module tests {
-    @derive(DisplayAll)
-    type Pair is { a: Int, b: Int };
+`verum test` 会在 `tests/` 下的 `.vr` 文件中自动发现顶层 `@test` 函数（而非 `src/` 内的内联 `@cfg(test) module tests`）。请将 derive 测试放在 `tests/derives_test.vr` 中：
 
-    @test
-    fn renders_pair() {
-        let p = Pair { a: 1, b: 2 };
-        assert_eq(f"{p}", "Pair {a: 1, b: 2}");
-    }
+```verum
+// tests/derives_test.vr
+@derive(Debug, Clone, PartialEq)
+type Pair is { a: Int, b: Int };
+
+@test
+fn derives_clone_and_eq() {
+    let p = Pair { a: 1, b: 2 };
+    assert_eq(p.clone(), Pair { a: 1, b: 2 });
 }
 ```
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domain). core-tests/security/labels membawa cakupan regresi interpreter atas varian Label, konstruksi Labeled, pengurutan flows_to, dan join."
 locale: "id"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "19d0fd92dad5698a"
+canonicalSha256: "3d56713f3c7c8179"
 slug: "/id/docs/stdlib/security/labels"
 ---
 
@@ -55,11 +55,11 @@ secara terpisah.
 
 ## Pembungkus `Labeled<T>` {#the-labeled-wrapper}
 
-`Labeled<T>` menyimpan `label: Label` dan `value: T`. Kedua bidang bersifat
-privat dalam deklarasinya. API publik menyediakan pabrik `labeled` dan
-`combine`; tidak ada pengakses bidang, metode ekstraksi, atau fungsi `map`.
-Kode eksternal sebaiknya menggunakan operasi yang diekspor alih-alih
-membangun rekaman atau membaca bidangnya secara langsung.
+`Labeled<T>` mengekspos dua bidang publik: `public label: Label` dan
+`public value: T` (serta `Label.Custom` mengekspos `public name: Text`).
+Gunakan pabrik `labeled` untuk mengonstruksi nilai bertag dan `combine`
+untuk menyebarkan label melintasi operasi biner; kode eksternal dapat
+memeriksa `x.label` dan `x.value` secara langsung jika diperlukan:
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -79,8 +79,9 @@ mengembalikan `T`, sehingga `combine` bukanlah konversi umum dari
 
 Callback adalah fungsi biasa. Propagasi label tidak membatasi efek
 sampingnya atau mencegahnya mengekspos argumennya. Tinjau perilaku callback
-dan operasi keluaran di mana pun kerahasiaan penting; bidang privat saja
-tidak menetapkan kendali aliran informasi.
+dan operasi keluaran di mana pun kerahasiaan penting; label runtime
+membawa metadata klasifikasi eksplisit alih-alih pembatasan aliran
+informasi pada waktu kompilasi.
 
 ## Membandingkan dan menggabungkan tag {#comparing-and-combining-tags}
 

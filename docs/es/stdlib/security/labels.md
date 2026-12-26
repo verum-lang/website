@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domain). core-tests/security/labels contiene cobertura de regresión en el intérprete sobre variantes de Label, construcción de Labeled, ordenamiento flows_to y join."
 locale: "es"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "19d0fd92dad5698a"
+canonicalSha256: "3d56713f3c7c8179"
 slug: "/es/docs/stdlib/security/labels"
 ---
 
@@ -53,11 +53,11 @@ debe implementar y aplicar esa política por separado.
 
 ## El envoltorio `Labeled<T>` {#the-labeled-wrapper}
 
-`Labeled<T>` almacena una `label: Label` y un `value: T`. Ambos campos son
-privados en su declaración. La API pública proporciona la fábrica `labeled` y
-`combine`; no proporciona accesores de campos, método de extracción ni función
-`map`. El código externo debe usar las operaciones exportadas en lugar de
-construir el registro o leer sus campos directamente.
+`Labeled<T>` expone dos campos públicos: `public label: Label` y
+`public value: T` (y `Label.Custom` expone `public name: Text`).
+Usa la fábrica `labeled` para construir valores etiquetados y `combine` para
+propagar etiquetas a través de operaciones binarias; el código externo puede
+inspeccionar `x.label` y `x.value` directamente cuando corresponda:
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -78,8 +78,9 @@ a `Labeled<U>`.
 La función de retorno es una función ordinaria. La propagación de etiquetas no
 restringe sus efectos secundarios ni impide que exponga sus argumentos. Revise
 el comportamiento de las funciones de retorno y las operaciones de salida donde
-importe la confidencialidad; los campos privados por sí solos no establecen
-control de flujo de información.
+importe la confidencialidad; las etiquetas en tiempo de ejecución portan
+metadatos explícitos de clasificación en lugar de confinamiento de flujo de
+información en tiempo de compilación.
 
 ## Comparar y combinar etiquetas {#comparing-and-combining-tags}
 

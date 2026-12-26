@@ -4,7 +4,7 @@ title: タクティク DSL
 description: "Verum ドキュメント: タクティク DSL。"
 locale: "ja"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "0840802589d3a1b7"
+canonicalSha256: "081103b049038bc8"
 slug: "/ja/docs/verification/tactic-dsl"
 ---
 
@@ -93,6 +93,10 @@ tactic category_law<C: Category>() {
 定理の証明ブロック内部では、カスタムタクティクを名前（必要に応じて型引数と括弧を付加）で呼び出します。
 
 ```verum
+tactic ring_law() {
+    ring
+}
+
 theorem add_mul_comm(a: Int, b: Int, c: Int):
     a * (b + c) == a * b + a * c
 {

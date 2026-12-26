@@ -21,20 +21,22 @@ status_detail: "Radix-tree routing, nesting, and fallback dispatch are implement
 - A wildcard segment (`*name`) must be the **last** segment of the pattern; placing a wildcard in the middle panics when registering the route.
 - Static segments take precedence over `:param` segments, which take precedence over `*wildcard` segments.
 
+`Router.route` accepts any type implementing `Handler` (`core.net.weft.handler.Handler`):
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // exact
-        .route("/users/:id",    Method.Get, get_user)       // param
-        .route("/users/admin",  Method.Get, get_admin_user) // exact beats :id
-        .route("/static/*path", Method.Get, serve_static)   // wildcard tail
+        .route("/users",        Method.Get, ListUsersHandler {})    // exact
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // param
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // exact beats :id
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // wildcard tail
 }
 ```
 
-`/users/admin` dispatches to `get_admin_user` rather than `get_user`.
+`/users/admin` dispatches to `GetAdminHandler` rather than `GetUserHandler`.
 
 ## Method-aware dispatch
 

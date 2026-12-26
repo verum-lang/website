@@ -4,7 +4,7 @@ title: Çözücü Ayarlaması
 description: "Verum'un biçimsel doğrulama motorunu ayarlamak için eksiksiz başvuru kılavuzu — çözücüden bağımsız bütçeler, stratejiler, profiller, modül bazlı geçersiz kılmalar, alt sistem parametreleri ve iş akışı tarifleri."
 locale: "tr"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "4b2ad61265205ba1"
+canonicalSha256: "44e5bd22e6b31f08"
 slug: "/tr/docs/verification/solver-tuning"
 ---
 
@@ -82,8 +82,10 @@ CLI bayrağı (--solver, --timeout) ← çağrı bazlı geçersiz kılma
 @verify(strategy) özniteliği     ← işlev bazlı geçersiz kılma
 ```
 
-**En özgül** katman kazanır. Tam öncelik sırası
-(en yüksek → en düşük):
+**En özgül** katman kazanır. Planlanan öncelik sırası
+(en yüksek → en düşük; `[verify.modules."<path>"]` ve `fail_on_divergence`
+anahtarlarının şu anda ileriye dönük manifest anahtarları olarak
+ayrıştırıldığına ve henüz doğrulama dağıtımına bağlanmadığına dikkat edin):
 
 1. CLI bayrağı (`verum verify --timeout 60`, tam sayı saniye cinsinden)
 2. Etkin manifest profili (`--verify-profile <name>` verildiğinde
@@ -106,13 +108,13 @@ bazlı geçersiz kılmalara ihtiyaç duyar:
 
 ```toml
 [verify]
-default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+default_strategy      = "formal"     # @verify varsayılanı (`verum verify` CLI varsayılan olarak `--mode proof` kullanır)
 solver_timeout_ms     = 10_000       # taban bütçe; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
 total_budget          = "120s"
 slow_threshold        = "5s"
-fail_on_divergence    = true
+fail_on_divergence    = true         # ileriye dönük manifest anahtarı
 
-[verify.modules."crypto.signing"]
+[verify.modules."crypto.signing"]    # ileriye dönük modül bazlı geçersiz kılma anahtarı
 strategy              = "certified"
 solver_timeout_ms     = 60_000
 

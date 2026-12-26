@@ -3,7 +3,7 @@ title: Viết một derive
 description: "Một `meta fn` nhỏ sinh mã triển khai giao thức."
 locale: "vi"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "a0014ed7cadf27d1"
+canonicalSha256: "6715201cf3c6b6e5"
 slug: "/vi/docs/cookbook/write-a-derive"
 ---
 
@@ -13,35 +13,49 @@ Chúng ta sẽ xây dựng `@derive(DisplayAll)` — một phần triển khai `
 
 ### Macro {#the-macro}
 
+:::note{title="Trạng thái mở rộng hiện tại cho derive do người dùng định nghĩa"}
+Việc đăng ký trình xử lý derive tùy chỉnh sử dụng `@derive_macro("Name")` trên một `meta fn`.
+Trên đường dẫn biên dịch thông thường hiện nay, `@derive(...)` điều phối tới các derive
+dựng sẵn (`Debug`, `Clone`, `PartialEq`, `Default`, `Serialize`, `Deserialize`,
+`Command`), trong khi các trình xử lý `@derive_macro` tùy chỉnh do người dùng định nghĩa được đăng ký
+trong `MetaRegistry` và phát ra `W0507` khi chưa được áp dụng. Xem
+[Ngôn ngữ → Siêu lập trình → Derives](/vi/docs/language/meta/derives).
+:::
+
 `src/derives.vr`:
 
 ```verum
 mount core.meta.*;
+mount core.meta.token.Token;
 
+@derive_macro("DisplayAll")
 public meta fn derive_display_all<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag]
 {
-    let name = TypeInfo.name_of<T>();
+    let name_text = TypeInfo.name_of<T>();
+    let name_ident = Token.ident(name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     if fields.is_empty() {
         CompileDiag.emit_warning(
-            f"DisplayAll has nothing to display for unit type {name}",
+            f"DisplayAll has nothing to display for unit type {name_text}",
             MetaSpan.call_site(),
         );
     }
 
     quote {
-        implement Display for ${name} {
+        implement Display for $name_ident {
             fn fmt(&self, f: &mut Formatter) -> FmtResult {
-                f.write_str(&f"${lift(name)} {{")?;
+                f.write_str(&${lift(name_text.clone())})?;
+                f.write_str(&" {")?;
                 $[for (i, field) in fields.iter().enumerate() {
+                    let fname = Token.ident(field.name.clone());
                     $[if i > 0 {
                         f.write_str(&", ")?;
                     }]
                     f.write_str(&${lift(field.name.clone())})?;
                     f.write_str(&": ")?;
-                    self.${field.name}.fmt(f)?;
+                    self.$fname.fmt(f)?;
                 }]
                 f.write_str(&"}")?;
                 Result.Ok(())
@@ -68,7 +82,10 @@ fn main() {
 
 ### Cơ chế hoạt động {#how-it-works}
 
-**`public meta fn`** đánh dấu trực tiếp một hàm thời điểm biên dịch — không cần thêm thuộc tính khai báo macro nào khác.
+**`@derive_macro("DisplayAll")` + `public meta fn`** đăng ký trình xử lý derive thời điểm biên dịch
+theo tên trong `MetaRegistry` (việc ghép nối các tên `Text` vào vị trí kiểu hoặc
+trường sử dụng `Token.ident(...)` để chúng phát ra các token định danh thay
+vì literal chuỗi).
 
 **`using [TypeInfo, AstAccess, CompileDiag]`** khai báo ba ngữ cảnh quyền năng do trình biên dịch cung cấp mà chúng ta cần:
 
@@ -96,44 +113,51 @@ Không có lệnh `verum expand-macros` hay công cụ xuất riêng quá trình
 
 ```verum
 mount core.meta.*;
+mount core.meta.token.Token;
 
+@derive_macro("Getters")
 public meta fn derive_getters<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
-    let name = TypeInfo.name_of<T>();
+    let name_ident = Token.ident(TypeInfo.name_of<T>());
     let fields = TypeInfo.fields_of<T>();
 
     let getters: List<TokenStream> = fields.iter().map(|f| {
+        let fname = Token.ident(f.name.clone());
+        let ftype = Token.ident(f.type_name.clone());
         quote {
-            public fn ${f.name}(&self) -> ${f.type_name} {
-                self.${f.name}.clone()
+            public fn $fname(&self) -> $ftype {
+                self.$fname.clone()
             }
         }
     }).collect();
 
     quote {
-        implement ${name} {
+        implement $name_ident {
             $[for g in getters { ${g} }]
         }
     }
 }
 ```
 
-Bây giờ `@derive(Getters) type Point is { x: Float, y: Float };` tự động có sẵn các phương thức `.x()` và `.y()`.
+Bây giờ `@derive(Getters) type Point is { x: Float, y: Float };` minh họa mẫu
+hàm truy cập `.x()` và `.y()` được sinh ra.
 
 ### Kiểm thử một derive {#testing-a-derive}
 
-```verum
-@cfg(test)
-module tests {
-    @derive(DisplayAll)
-    type Pair is { a: Int, b: Int };
+`verum test` tự động phát hiện các hàm `@test` ở cấp cao nhất trong các tệp `.vr` dưới `tests/`
+(không phải `module tests` có `@cfg(test)` nội tuyến bên trong `src/`). Hãy đặt các bài kiểm thử derive trong
+`tests/derives_test.vr`:
 
-    @test
-    fn renders_pair() {
-        let p = Pair { a: 1, b: 2 };
-        assert_eq(f"{p}", "Pair {a: 1, b: 2}");
-    }
+```verum
+// tests/derives_test.vr
+@derive(Debug, Clone, PartialEq)
+type Pair is { a: Int, b: Int };
+
+@test
+fn derives_clone_and_eq() {
+    let p = Pair { a: 1, b: 2 };
+    assert_eq(p.clone(), Pair { a: 1, b: 2 });
 }
 ```
 

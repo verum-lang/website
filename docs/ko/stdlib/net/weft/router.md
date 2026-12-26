@@ -6,7 +6,7 @@ status: unverified
 status_detail: "기수 트리 라우팅, 중첩 및 폴백 디스패치가 core.net.weft.router에 구현되어 있으며, INVENTORY.md에 하위 모듈별 전용 적합성 행은 아직 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/ko/docs/stdlib/net/weft/router"
 ---
 
@@ -28,20 +28,22 @@ slug: "/ko/docs/stdlib/net/weft/router"
 - 와일드카드 세그먼트(`*name`)는 패턴의 **마지막** 세그먼트여야 합니다. 중간에 와일드카드를 배치하면 라우트 등록 시 패닉이 발생합니다.
 - 정적 세그먼트는 `:param` 세그먼트보다 우선하며, `:param` 세그먼트는 `*wildcard` 세그먼트보다 우선합니다.
 
+`Router.route`는 `Handler`(`core.net.weft.handler.Handler`)를 구현하는 모든 타입을 받습니다:
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // 정확 일치
-        .route("/users/:id",    Method.Get, get_user)       // 매개변수
-        .route("/users/admin",  Method.Get, get_admin_user) // 정확 일치가 :id보다 우선
-        .route("/static/*path", Method.Get, serve_static)   // 와일드카드 꼬리
+        .route("/users",        Method.Get, ListUsersHandler {})    // 정확 일치
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // 매개변수
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // 정확 일치가 :id보다 우선
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // 와일드카드 꼬리
 }
 ```
 
-`/users/admin`은 `get_user` 대신 `get_admin_user`로 디스패치됩니다.
+`/users/admin`은 `GetUserHandler` 대신 `GetAdminHandler`로 디스패치됩니다.
 
 ## 메서드 인식 디스패치 {#method-aware-dispatch}
 

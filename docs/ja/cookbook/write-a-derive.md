@@ -3,7 +3,7 @@ title: derive を書く
 description: "プロトコル実装を生成する小さな `meta fn` です。"
 locale: "ja"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "a0014ed7cadf27d1"
+canonicalSha256: "6715201cf3c6b6e5"
 slug: "/ja/docs/cookbook/write-a-derive"
 ---
 
@@ -13,35 +13,44 @@ slug: "/ja/docs/cookbook/write-a-derive"
 
 ### マクロ本体 {#the-macro}
 
+:::note{title="ユーザー定義 derive の現在の展開状況"}
+カスタム derive ハンドラを登録するには、`meta fn` に `@derive_macro("Name")` を付与します。現在の通常のコンパイルパスでは、`@derive(...)` は組み込みの derive（`Debug`、`Clone`、`PartialEq`、`Default`、`Serialize`、`Deserialize`、`Command`）にディスパッチされる一方、ユーザー定義の `@derive_macro` ハンドラは `MetaRegistry` に登録され、未適用の場合は `W0507` を出力します。[言語仕様 → Meta → Derive](/ja/docs/language/meta/derives) を参照してください。
+:::
+
 `src/derives.vr`:
 
 ```verum
 mount core.meta.*;
+mount core.meta.token.Token;
 
+@derive_macro("DisplayAll")
 public meta fn derive_display_all<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag]
 {
-    let name = TypeInfo.name_of<T>();
+    let name_text = TypeInfo.name_of<T>();
+    let name_ident = Token.ident(name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     if fields.is_empty() {
         CompileDiag.emit_warning(
-            f"DisplayAll has nothing to display for unit type {name}",
+            f"DisplayAll has nothing to display for unit type {name_text}",
             MetaSpan.call_site(),
         );
     }
 
     quote {
-        implement Display for ${name} {
+        implement Display for $name_ident {
             fn fmt(&self, f: &mut Formatter) -> FmtResult {
-                f.write_str(&f"${lift(name)} {{")?;
+                f.write_str(&${lift(name_text.clone())})?;
+                f.write_str(&" {")?;
                 $[for (i, field) in fields.iter().enumerate() {
+                    let fname = Token.ident(field.name.clone());
                     $[if i > 0 {
                         f.write_str(&", ")?;
                     }]
                     f.write_str(&${lift(field.name.clone())})?;
                     f.write_str(&": ")?;
-                    self.${field.name}.fmt(f)?;
+                    self.$fname.fmt(f)?;
                 }]
                 f.write_str(&"}")?;
                 Result.Ok(())
@@ -68,7 +77,7 @@ fn main() {
 
 ### 仕組み {#how-it-works}
 
-**`public meta fn`** はコンパイル時関数を直接マークします — 追加のマクロ宣言属性は不要です。
+**`@derive_macro("DisplayAll")` + `public meta fn`** はコンパイル時の derive ハンドラを名前付きで `MetaRegistry` に登録します（`Text` の名前を型やフィールドの位置へスプライスする場合は、文字列リテラルではなく識別子トークンを出力するために `Token.ident(...)` を使用します）。
 
 **`using [TypeInfo, AstAccess, CompileDiag]`** は、必要となるコンパイラ提供の 3 つのケイパビリティコンテキストを宣言します。
 
@@ -94,44 +103,48 @@ fn main() {
 
 ```verum
 mount core.meta.*;
+mount core.meta.token.Token;
 
+@derive_macro("Getters")
 public meta fn derive_getters<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
-    let name = TypeInfo.name_of<T>();
+    let name_ident = Token.ident(TypeInfo.name_of<T>());
     let fields = TypeInfo.fields_of<T>();
 
     let getters: List<TokenStream> = fields.iter().map(|f| {
+        let fname = Token.ident(f.name.clone());
+        let ftype = Token.ident(f.type_name.clone());
         quote {
-            public fn ${f.name}(&self) -> ${f.type_name} {
-                self.${f.name}.clone()
+            public fn $fname(&self) -> $ftype {
+                self.$fname.clone()
             }
         }
     }).collect();
 
     quote {
-        implement ${name} {
+        implement $name_ident {
             $[for g in getters { ${g} }]
         }
     }
 }
 ```
 
-これで、`@derive(Getters) type Point is { x: Float, y: Float };` に対して `.x()` メソッドと `.y()` メソッドが自動的に生成されます。
+これで、`@derive(Getters) type Point is { x: Float, y: Float };` は生成される `.x()` および `.y()` アクセサパターンを示す例になります。
 
 ### derive のテスト {#testing-a-derive}
 
-```verum
-@cfg(test)
-module tests {
-    @derive(DisplayAll)
-    type Pair is { a: Int, b: Int };
+`verum test` は（`src/` 内のインラインな `@cfg(test) module tests` ではなく）`tests/` 配下の `.vr` ファイルにあるトップレベルの `@test` 関数を検出します。derive のテストは `tests/derives_test.vr` に配置してください：
 
-    @test
-    fn renders_pair() {
-        let p = Pair { a: 1, b: 2 };
-        assert_eq(f"{p}", "Pair {a: 1, b: 2}");
-    }
+```verum
+// tests/derives_test.vr
+@derive(Debug, Clone, PartialEq)
+type Pair is { a: Int, b: Int };
+
+@test
+fn derives_clone_and_eq() {
+    let p = Pair { a: 1, b: 2 };
+    assert_eq(p.clone(), Pair { a: 1, b: 2 });
 }
 ```
 

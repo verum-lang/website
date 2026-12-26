@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domain). core-tests/security/labels cung cấp mức bao phủ hồi quy trên trình thông dịch cho các biến thể Label, khởi tạo Labeled, thứ tự flows_to và join."
 locale: "vi"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "19d0fd92dad5698a"
+canonicalSha256: "3d56713f3c7c8179"
 slug: "/vi/docs/stdlib/security/labels"
 ---
 
@@ -52,11 +52,11 @@ cần một thứ tự khác, nó phải tự cài đặt và áp dụng chính 
 
 ## Lớp bọc `Labeled<T>` {#the-labeled-wrapper}
 
-`Labeled<T>` lưu một `label: Label` và một `value: T`. Cả hai trường đều là
-riêng tư trong khai báo của nó. API công khai cung cấp hàm nhà máy `labeled`
-và `combine`; nó không cung cấp hàm truy cập trường, phương thức trích xuất hay
-hàm `map`. Mã bên ngoài nên dùng các thao tác được xuất khẩu thay vì tự khởi
-tạo bản ghi hoặc đọc trực tiếp các trường của nó.
+`Labeled<T>` phơi bày hai trường công khai: `public label: Label` và
+`public value: T` (và `Label.Custom` phơi bày `public name: Text`).
+Hãy dùng hàm nhà máy `labeled` để khởi tạo các giá trị gắn thẻ và `combine` để
+lan truyền nhãn qua các phép toán hai ngôi; mã bên ngoài có thể kiểm tra
+trực tiếp `x.label` và `x.value` khi phù hợp:
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -76,8 +76,8 @@ kèm theo các thẻ được kết hợp bởi `join`. Hàm gọi lại trả v
 Hàm gọi lại là một hàm thông thường. Việc lan truyền nhãn không hạn chế tác
 dụng phụ của nó hay ngăn nó làm lộ các đối số của mình. Hãy rà soát hành vi
 của hàm gọi lại và các thao tác xuất ở bất cứ nơi nào tính bí mật là quan
-trọng; chỉ riêng các trường riêng tư không tự thiết lập kiểm soát luồng thông
-tin.
+trọng; các nhãn thời điểm chạy mang siêu dữ liệu phân loại tường minh thay
+vì cơ chế cô lập luồng thông tin tại thời điểm biên dịch.
 
 ## So sánh và kết hợp thẻ {#comparing-and-combining-tags}
 

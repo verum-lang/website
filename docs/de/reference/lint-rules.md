@@ -4,7 +4,7 @@ title: Lint-Regeln
 description: "Verum-Dokumentation: Lint-Regeln."
 locale: "de"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b81fe942cf397830"
+canonicalSha256: "b611bc5e64364da6"
 slug: "/de/docs/reference/lint-rules"
 ---
 
@@ -333,7 +333,9 @@ public fn raw_buffer(buf: &checked [Byte]) -> Int {
 Eine Funktion deklariert `unsafe { ... }`-Blöcke, trägt aber kein
 `@cap(...)`-Attribut. Das Capability-System von Verum macht jede
 Sicherheitslockerung auf Typebene explizit; diese Regel macht diese
-Konvention zu einer statischen Prüfung.
+Konvention zu einer statischen Prüfung. (Hinweis: `@cap(...)` ist derzeit im
+Attribut-Validator des Compilers nicht registriert und gibt `W0400` aus;
+siehe die [Attribut-Registry](/de/docs/reference/attribute-registry).)
 
 ```toml
 [lint.capability_policy]

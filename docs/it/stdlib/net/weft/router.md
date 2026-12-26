@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Routing su albero radix, annidamento e dispatch di fallback sono implementati in core.net.weft.router; non esiste alcuna riga di conformità dedicata per sottomodulo in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/it/docs/stdlib/net/weft/router"
 ---
 
@@ -31,20 +31,22 @@ da handler radice di `WeftApp`, essere composto dentro router genitori tramite
 - I segmenti statici hanno la precedenza sui segmenti `:param`, i quali hanno la
   precedenza sui segmenti `*wildcard`.
 
+`Router.route` accetta qualsiasi tipo che implementa `Handler` (`core.net.weft.handler.Handler`):
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // esatto
-        .route("/users/:id",    Method.Get, get_user)       // parametro
-        .route("/users/admin",  Method.Get, get_admin_user) // esatto batte :id
-        .route("/static/*path", Method.Get, serve_static)   // coda wildcard
+        .route("/users",        Method.Get, ListUsersHandler {})    // esatto
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // parametro
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // esatto batte :id
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // coda wildcard
 }
 ```
 
-`/users/admin` effettua il dispatch verso `get_admin_user` anziché `get_user`.
+`/users/admin` effettua il dispatch verso `GetAdminHandler` anziché `GetUserHandler`.
 
 ## Dispatch sensibile al metodo {#method-aware-dispatch}
 

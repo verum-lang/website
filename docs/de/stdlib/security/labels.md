@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domain). core-tests/security/labels bietet Interpreter-Regressionsabdeckung für Label-Varianten, Labeled-Konstruktion, flows_to-Ordnung und join."
 locale: "de"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "19d0fd92dad5698a"
+canonicalSha256: "3d56713f3c7c8179"
 slug: "/de/docs/stdlib/security/labels"
 ---
 
@@ -54,12 +54,11 @@ und anwenden.
 
 ## Der Wrapper `Labeled<T>` {#the-labeled-wrapper}
 
-`Labeled<T>` speichert ein `label: Label` und einen `value: T`. Beide Felder
-sind in ihrer Deklaration privat. Die öffentliche API stellt die Factory
-`labeled` und `combine` bereit; sie bietet keine Feldakzessoren, keine
-Extraktionsmethode und keine `map`-Funktion. Externer Code sollte die
-exportierten Operationen nutzen, statt den Record direkt zu konstruieren oder
-seine Felder zu lesen.
+`Labeled<T>` legt zwei öffentliche Felder frei: `public label: Label` und
+`public value: T` (und `Label.Custom` legt `public name: Text` frei).
+Verwenden Sie die Factory `labeled`, um getaggte Werte zu konstruieren, und
+`combine`, um Labels über binäre Operationen hinweg zu propagieren; externer
+Code kann `x.label` und `x.value` direkt prüfen, wo dies angebracht ist:
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -80,8 +79,8 @@ daher ist `combine` keine allgemeine Konvertierung von `Labeled<T>` nach
 Der Callback ist eine gewöhnliche Funktion. Die Label-Propagierung schränkt
 weder seine Nebeneffekte ein noch verhindert sie, dass er seine Argumente
 offenlegt. Prüfen Sie Callback-Verhalten und Ausgabeoperationen überall dort, wo
-Vertraulichkeit zählt; die privaten Felder allein begründen keine
-Informationsflusskontrolle.
+Vertraulichkeit zählt; Laufzeit-Labels tragen explizite Klassifikations-Metadaten
+statt einer Informationsfluss-Abschottung zur Kompilierzeit.
 
 ## Tags vergleichen und kombinieren {#comparing-and-combining-tags}
 

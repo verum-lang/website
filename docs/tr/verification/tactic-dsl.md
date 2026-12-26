@@ -4,7 +4,7 @@ title: "Taktik DSL"
 description: "Verum belgeleri: Taktik DSL."
 locale: "tr"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "0840802589d3a1b7"
+canonicalSha256: "081103b049038bc8"
 slug: "/tr/docs/verification/tactic-dsl"
 ---
 
@@ -123,6 +123,10 @@ Bir teoremin kanıt bloğu içinde özel taktikleri adıyla (isteğe bağlı
 tür argümanları ve parantezlerle) çağırın:
 
 ```verum
+tactic ring_law() {
+    ring
+}
+
 theorem add_mul_comm(a: Int, b: Int, c: Int):
     a * (b + c) == a * b + a * c
 {

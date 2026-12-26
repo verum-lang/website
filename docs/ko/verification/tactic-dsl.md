@@ -4,7 +4,7 @@ title: "전술 DSL"
 description: "Verum 문서: 전술 DSL."
 locale: "ko"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "0840802589d3a1b7"
+canonicalSha256: "081103b049038bc8"
 slug: "/ko/docs/verification/tactic-dsl"
 ---
 
@@ -93,6 +93,10 @@ tactic category_law<C: Category>() {
 정리의 `proof` 블록 내부에서는 이름(및 선택적 타입 인수와 괄호)으로 커스텀 전술을 호출합니다:
 
 ```verum
+tactic ring_law() {
+    ring
+}
+
 theorem add_mul_comm(a: Int, b: Int, c: Int):
     a * (b + c) == a * b + a * c
 {

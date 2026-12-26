@@ -4,7 +4,7 @@ title: 検証済み HTTP/3 サービスを作る
 description: 純粋 Verum 製 Weft および HTTP/3 スタック上での TLS 1.3 証明書設定、QUIC サーバーバインド、リクエスト処理、ストリーミング、可観測性までのエンドツーエンド解説。
 locale: "ja"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "1494d9a4d0b80ab1"
+canonicalSha256: "5e180f12de141df9"
 slug: "/ja/docs/tutorials/h3-service"
 ---
 
@@ -45,7 +45,7 @@ version = "0.1.0"
 profile = "application"
 ```
 
-`core` 標準ライブラリはツールチェーンに組み込まれているため、`[dependencies]` に記述する必要はありません。
+`core` 標準ライブラリはツールチェーンに組み込まれています（`verum new` はマニフェストのバージョン固定のためにデフォルトで `[dependencies]` 配下に `stdlib = "0.1"` も書き込みますが、`core.*` モジュールは追加の依存関係を加えることなく自動的に解決されます）。
 
 ## 2. 自己署名証明書 {#2-self-signed-certificate}
 

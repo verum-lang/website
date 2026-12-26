@@ -4,7 +4,7 @@ title: Lint 规则
 description: "Verum 文档：Lint 规则。"
 locale: "zh"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b81fe942cf397830"
+canonicalSha256: "b611bc5e64364da6"
 slug: "/zh/docs/reference/lint-rules"
 ---
 
@@ -253,7 +253,7 @@ public fn raw_buffer(buf: &checked [Byte]) -> Int {
 
 ### `unsafe-without-capability` — *warn* {#unsafe-without-capability-warn}
 
-函数声明了 `unsafe { ... }` 块，但未携带 `@cap(...)` 属性。Verum 的能力系统让每一次安全性放宽都在类型层面显式可见；该规则将这一约定转化为静态检查。
+函数声明了 `unsafe { ... }` 块，但未携带 `@cap(...)` 属性。Verum 的能力系统让每一次安全性放宽都在类型层面显式可见；该规则将这一约定转化为静态检查。（注意：`@cap(...)` 目前在编译器的属性验证器中尚未注册，使用时会发出 `W0400`；请参阅[属性注册表](/zh/docs/reference/attribute-registry)。）
 
 ```toml
 [lint.capability_policy]

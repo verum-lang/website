@@ -3,7 +3,7 @@ title: Ragionamento OWL 2 — classificazione, coerenza, sussunzione
 description: Una piccola ontologia in stile Pizza in Verum. Classificare la gerarchia, verificare la coerenza, interrogare la sussunzione — tutto dalla stessa sorgente riverificata dal kernel fidato.
 locale: "it"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "383f36975ba402a8"
+canonicalSha256: "edc1273da1f5e60a"
 slug: "/it/docs/cookbook/owl2-reasoning"
 ---
 
@@ -153,21 +153,27 @@ sottoclassi (`A ⊑* A`). Non viene generato alcun controllo a runtime.
 
 ## 4. Query di sussunzione {#4-subsumption-query}
 
+Poiché `x is Ident` in Verum è un pattern match (per cui un identificatore non
+qualificato su un tipo record lega una variabile anziché verificare
+l'appartenenza nominale a una classe OWL 2), esprimi i controlli di classe OWL 2
+tramite predicati espliciti o varianti di tipi somma:
+
 ```verum
+pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
+    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+}
+
 @verify(formal)
 public fn is_vegetarian(p: Pizza) -> Bool
-    where ensures (result == true => p is VegetarianPizza)
+    where ensures (result == has_only_veg_toppings(&p))
 {
-    p is VegetarianPizza
+    has_only_veg_toppings(&p)
 }
 ```
 
 La dimostrazione `@verify(formal)` consulta gli assiomi del framework OWL 2
 (la codifica SMT di `subClassOf` / `disjointClasses`) insieme al type checker
-a livello di valore di Verum. La postcondizione `result == true => p is
-VegetarianPizza` viene ammessa dal livello SMT perché `VegetarianPizza ⊏ Pizza`
-fa parte del pacchetto di assiomi del framework — la dimostrazione richiede due
-righe di consultazione della gerarchia di classi.
+a livello di valore di Verum.
 
 ## 5. count_o su un dominio finito {#5-counto-on-a-finite-domain}
 
@@ -179,7 +185,7 @@ mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
-let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
+let veg_count: Int = count_o(pizzas, |p| has_only_veg_toppings(&p));
 // → 2 (margherita + four_cheese)
 ```
 

@@ -4,7 +4,7 @@ title: 精化类型
 description: "构建一个经过验证的有界环形缓冲区，见证 SMT 求解器消解每一个不变量。"
 locale: "zh"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "fb1dbed2c8b3bb89"
+canonicalSha256: "f276633de132e6c2"
 slug: "/zh/docs/tutorials/refinement-types"
 ---
 
@@ -197,13 +197,26 @@ implement RingBuffer {
 
 ```verum
 implement RingBuffer {
-    public fn sum(&self) -> Int {
+    /// 按回绕顺序计算前 `count` 个元素的逻辑和。
+    pure fn sum_prefix(&self, count: Int { 0 <= self && self <= self.len }) -> Int
+        decreases count
+    {
+        if count == 0 {
+            0
+        } else {
+            self.sum_prefix(count - 1)
+                + self.data[(self.head + count - 1) % self.capacity]
+        }
+    }
+
+    public fn sum(&self) -> Int
+        ensures result == self.sum_prefix(self.len)
+    {
         let mut total = 0;
         let mut i = 0;
         while i < self.len
             invariant 0 <= i && i <= self.len
-            invariant total == self.data
-                          .iter().skip(self.head).take(i).sum()
+            invariant total == self.sum_prefix(i)
             decreases self.len - i
         {
             total += self.data[(self.head + i) % self.capacity];
@@ -272,7 +285,7 @@ Verification Report:
 
       Violates: postcondition violation
 
-Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 对于缺少前置条件的 `push`，报告会打印相同的结构，其中 `self.len` 和 `self.capacity` 的绑定展示了一个已满的缓冲区（`self.len == self.capacity`），该缓冲区在 `self.len` 递增后违反了整条记录不变量 `self.len <= self.capacity`。反例会列出求解器找到的最弱违规赋值，使你能一眼看出缺少了哪条前置条件。

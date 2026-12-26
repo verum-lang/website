@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Маршрутизація на префіксному дереві, вкладеність і резервна диспетчеризація реалізовані в core.net.weft.router; окремого рядка відповідності для цього підмодуля в INVENTORY.md немає."
 locale: "uk"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "e3f763e482fff281"
+canonicalSha256: "9b5d8e7286e5fb11"
 slug: "/uk/docs/stdlib/net/weft/router"
 ---
 
@@ -28,20 +28,22 @@ slug: "/uk/docs/stdlib/net/weft/router"
 - Сегмент із шаблоном підстановки (`*name`) повинен бути **останнім** сегментом патерна; розміщення `*name` посередині викликає паніку під час реєстрації маршруту.
 - Статичні сегменти мають пріоритет над `:param`-сегментами, які своєю чергою мають пріоритет над `*wildcard`-сегментами.
 
+`Router.route` приймає будь-який тип, що реалізує `Handler` (`core.net.weft.handler.Handler`):
+
 ```verum
 mount core.net.http.{Method};
 mount core.net.weft.router.{Router};
 
 fn build_routes() -> Router {
     Router.new()
-        .route("/users",        Method.Get, list_users)     // точний
-        .route("/users/:id",    Method.Get, get_user)       // параметр
-        .route("/users/admin",  Method.Get, get_admin_user) // точний перемагає :id
-        .route("/static/*path", Method.Get, serve_static)   // wildcard-хвіст
+        .route("/users",        Method.Get, ListUsersHandler {})    // точний
+        .route("/users/:id",    Method.Get, GetUserHandler {})      // параметр
+        .route("/users/admin",  Method.Get, GetAdminHandler {})     // точний перемагає :id
+        .route("/static/*path", Method.Get, ServeStaticHandler {})  // wildcard-хвіст
 }
 ```
 
-`/users/admin` спрямовується до `get_admin_user`, а не до `get_user`.
+`/users/admin` спрямовується до `GetAdminHandler`, а не до `GetUserHandler`.
 
 ## Диспетчеризація з урахуванням методу {#method-aware-dispatch}
 

@@ -4,7 +4,7 @@ title: Навчання невеликої нейромережі
 description: Класифікатор MNIST із math.nn, autodiff та динамічними тензорами.
 locale: "uk"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "b46b2665d9f73a4e"
+canonicalSha256: "0de94673369b1eff"
 slug: "/uk/docs/tutorials/small-nn"
 ---
 
@@ -38,8 +38,8 @@ profile = "application"
 [dependencies]
 # Усе необхідне постачається зі стандартною бібліотекою.
 
-[optimization]
-level = 3
+[profile.release]
+opt_level = 3
 
 [llvm]
 target_cpu = "native"        # увімкнути векторизацію AVX2 / NEON для тензорів
@@ -387,10 +387,10 @@ fn run_training() using [Random, ComputeDevice] {
 
         let avg_loss = total_loss / (num_batches as Float);
         let test_acc = accuracy(&model, &test_images, &test_labels);
-        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc:.2%}  ({start.elapsed().as_secs()}s)");
+        print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4}  test_acc={test_acc * 100.0:.2}%  ({start.elapsed().as_secs()}s)");
     }
 
-    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels):.2%}");
+    print(f"final test accuracy: {accuracy(&model, &test_images, &test_labels) * 100.0:.2}%");
 }
 ```
 
@@ -521,7 +521,7 @@ let (loss, grad_w) = evaluate(w1.clone());
 - **`value_and_grad`, `cross_entropy` та `clip_grad_norm`** для циклу навчання.
 - **Оптимізатор `AdamW`** із налаштовуваними бета-коефіцієнтами та відокремленим
   згасанням ваг.
-- **Нативна SIMD-векторизація** через `[optimization] level = 3` та
+- **Нативна SIMD-векторизація** через `[profile.release] opt_level = 3` та
   `[llvm] target_cpu = "native"` у `verum.toml`.
 
 ## Дивіться також {#see-also}

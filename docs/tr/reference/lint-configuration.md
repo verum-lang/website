@@ -4,7 +4,7 @@ title: Lint yapılandırması
 description: "Verum belgeleri: Lint yapılandırması."
 locale: "tr"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "49127def75c18460"
+canonicalSha256: "0093222e327d0ad4"
 slug: "/tr/docs/reference/lint-configuration"
 ---
 
@@ -23,9 +23,10 @@ sahip olmasıdır:
 - **İyileştirme farkındalığı (Refinement-aware)** — kurallar yüklem biçimlerini
   (`Int{ x > 0 }`) okuyabilir ve gereksiz ya da eksik kısıtlamalara tepki
   verebilir.
-- **Yetki farkındalığı (Capability-aware)** — `@cap` bildirimleri kural
-  kararlarına katılır (örneğin *"`unsafe { … }` burada sorun değil, ancak
-  yalnızca fonksiyon `@cap(unsafe, …)` bildiriyorsa"*).
+- **Yetki farkındalığı (Capability-aware)** — `[lint.capability_policy]`
+  kuralları açık yetki ek açıklamaları için yapılandırılır (not: `@cap(...)`
+  şu anda öznitelik doğrulayıcısında kayıtlı değildir ve `W0400` yayar; bkz.
+  [öznitelik kayıt defteri](/tr/docs/reference/attribute-registry)).
 - **Bağlam farkındalığı (Context-aware)** — `using [Database, Logger]` yan
   tümcesi birinci sınıf bir kural girdisidir.
 - **CBGR-katmanı farkındalığı** — yönetilen `&` (~15 ns) ile `&checked` (0 ns)
@@ -255,6 +256,13 @@ disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
+
+:::note{title="İleriye dönük `@cap(...)` öznitelik durumu"}
+Aşağıdaki `[lint.capability_policy]` şema anahtarları `verum.toml` içinde
+ayrıştırılır, ancak `@cap(...)` henüz derleyicinin öznitelik doğrulayıcısında
+kayıtlı değildir (`@cap(...)` kullanmak şu anda `W0400` yayar; bkz.
+[Başvuru → Öznitelik kayıt defteri](/tr/docs/reference/attribute-registry)).
+:::
 
 ```toml
 [lint.capability_policy]

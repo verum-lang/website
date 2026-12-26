@@ -4,7 +4,7 @@ title: 검증된 자료구조
 description: 정렬된 리스트를 구현하고 SMT로 정렬 불변식을 증명합니다.
 locale: "ko"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "d1ce9a8a295488c7"
+canonicalSha256: "775cf1c755bffdc4"
 slug: "/ko/docs/tutorials/verified-data-structure"
 ---
 
@@ -24,7 +24,7 @@ mount core.collections.List;
 
 /// 정제 타입이 적용된 정렬 리스트: 모든 연산은
 /// `xs[i] <= xs[i+1]`을 보존합니다.
-public type SortedList<T: Ord> is List<T> { is_sorted(self) };
+public type SortedList<T: Ord> is List<T> { is_sorted(&self) };
 
 /// 이름이 지정된 술어 — SMT로 반영(reflect)할 수 있습니다.
 public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
@@ -38,14 +38,14 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
 
 ```verum
 public fn empty<T: Ord>() -> SortedList<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     // 공허하게 참(vacuously true): 빈 리스트에는 인접한 쌍이 없습니다.
     List.new()
 }
 
 public fn singleton<T: Ord>(x: T) -> SortedList<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     [x]
 }
@@ -60,7 +60,7 @@ public fn singleton<T: Ord>(x: T) -> SortedList<T>
 ```verum
 @verify(formal)
 public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
-    where ensures is_sorted(result),
+    where ensures is_sorted(&result),
           ensures result.len() == xs.len() + 1
 {
     let mut out: List<T> = xs.clone();
@@ -87,7 +87,7 @@ SMT 백엔드는 다음 정보로부터 이를 도출합니다.
 @verify(formal)
 public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
-    where ensures is_sorted(result.0),
+    where ensures is_sorted(&result.0),
           ensures result.0.len() == xs.len() - 1
 {
     let mut out = xs.clone();
@@ -103,7 +103,7 @@ public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < 
 ```verum
 @verify(formal)
 public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
-    where ensures is_sorted(result),
+    where ensures is_sorted(&result),
           ensures result.len() == a.len() + b.len()
 {
     let mut out = List.with_capacity(a.len() + b.len());
@@ -169,7 +169,7 @@ public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
 
 ```verum
 // tests/sorted_list_test.vr
-mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
+mount cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
 @test
 fn insert_preserves_sort() {
