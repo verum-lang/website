@@ -4,7 +4,7 @@ title: Comandi CLI
 description: "Documentazione di Verum: Comandi CLI."
 locale: "it"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "9c4437e74f0dc59d"
+canonicalSha256: "bc888653b0e625ab"
 slug: "/it/docs/reference/cli-commands"
 ---
 
@@ -104,6 +104,9 @@ Flag:
 - `--tier <interpret|aot>` — selettore esplicito del livello di esecuzione che sovrascrive `[codegen].tier`.
 - `-r, --release` — compila con ottimizzazioni di rilascio senza cambiare il livello selezionato.
 - `--timings` — mostra su `stderr` la modalità di esecuzione effettiva e la durata, anche quando si usa la cache. Con AOT la misura termina prima dell’avvio del programma nativo.
+  Esegui di nuovo `verum run --interp --timings .` nella directory principale del progetto.
+  `ProjectCachedVbc` indica che l’interprete ha riutilizzato il bytecode nella cache.
+  `ProjectInterpreter` indica che Verum ha ricompilato il progetto.
 - `--allow <SCOPE>` (ripetibile) — aggiunge una concessione di permessi per lo script (`<kind>[=<targets>]`,
   es. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — concede incondizionatamente ogni tipo di permesso allo script; mutuamente esclusivo con `--deny-all`.
@@ -782,9 +785,14 @@ Consulta **[Verum Studio](/it/studio)** e **[Manuale di riferimento di Studio](.
 
 ### `verum cache <COMMAND>` {#verum-cache}
 
-Ispeziona e gestisce la cache persistente del bytecode VBC in modalità script (radice predefinita:
-`$HOME/.verum/script-cache`). Ogni sottocomando accetta `--root <DIR>` per indirizzare
-una directory di cache non predefinita.
+Consente di consultare e gestire la cache persistente di VBC. Gli script e i progetti locali usano
+voci separate nella stessa directory, per impostazione predefinita `$HOME/.verum/script-cache`.
+Ogni sottocomando accetta `--root <DIR>` per scegliere un’altra directory.
+
+Per i progetti locali senza dipendenze esterne né impostazioni sovrascritte tramite variabili
+d’ambiente, l’interprete può riutilizzare il bytecode se la verifica precedente si è conclusa senza
+errori o avvisi. Prima di riutilizzarlo, Verum controlla che il manifesto, l’elenco dei file
+sorgente e il loro contenuto siano invariati.
 
 Sottocomandi:
 - `path` — stampa la directory radice della cache risolta.

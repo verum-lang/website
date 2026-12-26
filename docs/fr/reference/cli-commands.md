@@ -4,7 +4,7 @@ title: Commandes CLI
 description: "Documentation Verum : Commandes CLI."
 locale: "fr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "9c4437e74f0dc59d"
+canonicalSha256: "bc888653b0e625ab"
 slug: "/fr/docs/reference/cli-commands"
 ---
 
@@ -107,6 +107,9 @@ Options :
 - `--tier <interpret|aot>` — sélecteur explicite du niveau d’exécution remplaçant `[codegen].tier`.
 - `-r, --release` — compile avec les optimisations release sans changer le niveau sélectionné.
 - `--timings` — affiche sur `stderr` le mode d’exécution effectif et la durée, y compris lorsque le cache est utilisé. En AOT, la mesure s’arrête avant le lancement du programme natif.
+  Relancez `verum run --interp --timings .` à la racine du projet. `ProjectCachedVbc` indique que
+  l’interpréteur a réutilisé le bytecode en cache. `ProjectInterpreter` indique que Verum a
+  recompilé le projet.
 - `--allow <SCOPE>` (répétable) — ajoute une autorisation de script (`<kind>[=<targets>]`,
   par ex. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — accorde toutes les catégories de permissions de script sans condition ; mutuellement exclusif avec `--deny-all`.
@@ -792,9 +795,14 @@ Voir **[Verum Studio](/fr/studio)** et **[Manuel de référence de Studio](../to
 
 ### `verum cache <COMMAND>` {#verum-cache}
 
-Inspecte et gère le cache persistant de bytecode VBC en mode script (racine par défaut :
-`$HOME/.verum/script-cache`). Chaque sous-commande accepte `--root <DIR>` pour cibler
-un répertoire de cache non standard.
+Consulte et gère le cache persistant de VBC. Les scripts et les projets locaux utilisent des
+entrées distinctes dans un même répertoire, par défaut `$HOME/.verum/script-cache`. Chaque
+sous-commande accepte `--root <DIR>` pour choisir un autre répertoire.
+
+Pour un projet local sans dépendances externes ni paramètres redéfinis par des variables
+d’environnement, l’interpréteur peut réutiliser le bytecode si la vérification précédente n’a
+produit ni erreur ni avertissement. Verum vérifie au préalable que le manifeste, la liste des
+fichiers sources et leur contenu sont inchangés.
 
 Sous-commandes :
 - `path` — affiche le répertoire racine de cache résolu.

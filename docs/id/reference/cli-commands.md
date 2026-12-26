@@ -4,7 +4,7 @@ title: Perintah CLI
 description: "Dokumentasi Verum: Perintah CLI."
 locale: "id"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "9c4437e74f0dc59d"
+canonicalSha256: "bc888653b0e625ab"
 slug: "/id/docs/reference/cli-commands"
 ---
 
@@ -106,6 +106,9 @@ Flag:
 - `--tier <interpret|aot>` — pemilih tingkat eksekusi eksplisit yang menimpa `[codegen].tier`.
 - `-r, --release` — mengompilasi dengan optimasi rilis tanpa mengubah tingkat yang dipilih.
 - `--timings` — menampilkan jalur eksekusi aktual dan durasi di `stderr`, termasuk saat menggunakan cache. Untuk AOT, pengukuran berakhir sebelum program native dimulai.
+  Jalankan kembali `verum run --interp --timings .` di direktori akar proyek. `ProjectCachedVbc`
+  berarti interpreter menggunakan kembali bytecode dari cache. `ProjectInterpreter` berarti Verum
+  mengompilasi ulang proyek.
 - `--allow <SCOPE>` (dapat diulang) — menambahkan izin skrip (`<kind>[=<targets>]`,
   mis. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — memberikan setiap jenis izin skrip tanpa syarat; saling eksklusif dengan `--deny-all`.
@@ -785,9 +788,14 @@ Lihat **[Verum Studio](/id/studio)** dan **[Manual Referensi Studio](../tooling/
 
 ### `verum cache <COMMAND>` {#verum-cache}
 
-Memeriksa dan mengelola singgahan bytecode VBC mode skrip persisten (akar bawaan:
-`$HOME/.verum/script-cache`). Setiap subperintah menerima `--root <DIR>` untuk menargetkan
-direktori singgahan non-bawaan.
+Menampilkan dan mengelola cache VBC persisten. Skrip dan proyek lokal menggunakan entri terpisah di
+direktori yang sama, secara bawaan `$HOME/.verum/script-cache`. Setiap subperintah menerima
+`--root <DIR>` untuk memilih direktori lain.
+
+Untuk proyek lokal tanpa dependensi eksternal atau pengaturan yang ditimpa melalui variabel
+lingkungan, interpreter dapat menggunakan kembali bytecode jika pemeriksaan sebelumnya selesai
+tanpa kesalahan atau peringatan. Verum terlebih dahulu memastikan bahwa manifes, daftar berkas
+sumber, dan isi berkas tersebut tidak berubah.
 
 Subperintah:
 - `path` — mencetak direktori akar singgahan yang diselesaikan.

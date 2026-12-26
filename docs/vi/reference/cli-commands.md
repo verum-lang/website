@@ -4,7 +4,7 @@ title: "Các lệnh CLI"
 description: "Tài liệu Verum: Các lệnh CLI."
 locale: "vi"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "9c4437e74f0dc59d"
+canonicalSha256: "bc888653b0e625ab"
 slug: "/vi/docs/reference/cli-commands"
 ---
 
@@ -106,6 +106,9 @@ Các cờ:
 - `--tier <interpret|aot>` — bộ chọn tầng thực thi tường minh, ghi đè `[codegen].tier`.
 - `-r, --release` — biên dịch với tối ưu hóa phát hành mà không thay đổi tầng đã chọn.
 - `--timings` — ghi đường thực thi thực tế và thời gian đã dùng vào `stderr`, kể cả khi dùng bộ nhớ đệm. Với AOT, phép đo kết thúc trước khi chương trình mã máy bắt đầu.
+  Chạy lại `verum run --interp --timings .` tại thư mục gốc của dự án. `ProjectCachedVbc` cho biết
+  trình thông dịch đã dùng lại mã byte trong bộ nhớ đệm. `ProjectInterpreter` cho biết Verum đã
+  biên dịch lại dự án.
 - `--allow <SCOPE>` (có thể lặp lại) — thêm một cấp phép cho script (`<kind>[=<targets>]`,
   ví dụ `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — cấp vô điều kiện mọi loại quyền cho script; loại trừ lẫn nhau với `--deny-all`.
@@ -783,9 +786,14 @@ Xem **[Verum Studio](/vi/studio)** và **[Sổ tay tham chiếu Studio](../tooli
 
 ### `verum cache <COMMAND>` {#verum-cache}
 
-Kiểm tra và quản lý bộ nhớ đệm mã byte VBC (mã byte Verum) bền vững ở chế độ script (thư mục gốc mặc định:
-`$HOME/.verum/script-cache`). Mọi lệnh con đều chấp nhận `--root <DIR>` để nhắm tới
-một thư mục bộ nhớ đệm không mặc định.
+Xem và quản lý bộ nhớ đệm VBC lưu trên đĩa. Tập lệnh và dự án cục bộ có các mục riêng trong cùng
+một thư mục, mặc định là `$HOME/.verum/script-cache`. Mọi lệnh con đều cho phép chọn thư mục khác
+bằng `--root <DIR>`.
+
+Với dự án cục bộ không có phụ thuộc bên ngoài và không có thiết lập nào bị biến môi trường ghi đè,
+trình thông dịch có thể dùng lại mã byte nếu lần kiểm tra trước không có lỗi hay cảnh báo. Trước
+khi dùng lại, Verum xác nhận rằng tệp kê khai, danh sách tệp mã nguồn và nội dung các tệp này không
+thay đổi.
 
 Các lệnh con:
 - `path` — in thư mục gốc bộ nhớ đệm đã phân giải.

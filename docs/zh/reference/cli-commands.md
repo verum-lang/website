@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "9c4437e74f0dc59d"
+canonicalSha256: "bc888653b0e625ab"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -101,6 +101,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--tier <interpret|aot>` — 显式选择执行层，覆盖 `[codegen].tier`。
 - `-r, --release` — 启用发布优化构建，但不改变所选执行层。
 - `--timings` — 将实际执行路径和耗时写入 `stderr`，包括命中缓存的情况。使用 AOT 时，计时在原生程序启动前结束。
+  在项目根目录再次运行 `verum run --interp --timings .`。`ProjectCachedVbc` 表示解释器复用了缓存中的字节码。`ProjectInterpreter` 表示 Verum 重新编译了项目。
 - `--allow <SCOPE>`（可重复）— 授予脚本权限（`<kind>[=<targets>]`，例如 `fs:read=./data`、`net=api.example.com:443`、`env=APP_MODE`）。
 - `--allow-all` — 无条件授予全部脚本权限类别；与 `--deny-all` 互斥。
 - `--deny-all` — 撤回全部脚本权限（含 frontmatter 声明）；与 `--allow-all` 互斥。
@@ -574,7 +575,9 @@ SMT 证书检查与适配器报告。结构检查不等同于逻辑证明回放�
 
 ### `verum cache <COMMAND>` {#verum-cache}
 
-检查并管理持久化的脚本模式 VBC 字节码缓存（默认根目录：`$HOME/.verum/script-cache`）。每个子命令均接受 `--root <DIR>` 以操作非默认缓存目录。
+查看和管理持久化的 VBC 缓存。脚本和本地项目共用同一目录，各自保存独立的缓存条目。默认目录为 `$HOME/.verum/script-cache`。所有子命令均可通过 `--root <DIR>` 指定其他目录。
+
+对于没有外部依赖且未通过环境变量覆盖配置的本地项目，如果上次检查没有出现错误或警告，解释器可以复用字节码。复用前，Verum 会确认项目清单、源文件列表和各文件的内容均未发生变化。
 
 子命令：
 - `path` — 打印解析后的缓存根目录。

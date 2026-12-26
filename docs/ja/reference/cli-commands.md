@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "9c4437e74f0dc59d"
+canonicalSha256: "bc888653b0e625ab"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -102,6 +102,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--tier <interpret|aot>` — `[codegen].tier` を上書きする明示的な実行ティア指定。
 - `-r, --release` — 選択されたティアを変更せずにリリース最適化付きでビルドします。
 - `--timings` — キャッシュを使った場合も含め、実際の実行経路と所要時間を `stderr` に出力します。AOT ではネイティブプログラムの起動直前に計測を終了します。
+  プロジェクトのルートで `verum run --interp --timings .` を再実行します。`ProjectCachedVbc` はインタープリタがキャッシュ内のバイトコードを再利用したことを、`ProjectInterpreter` は Verum がプロジェクトを再コンパイルしたことを示します。
 - `--allow <SCOPE>`（複数回指定可能） — スクリプトの権限を追加付与します（`<kind>[=<targets>]` 形式、例: `fs:read=./data`、`net=api.example.com:443`、`env=APP_MODE`）。
 - `--allow-all` — すべてのスクリプト権限種別を無条件で付与します（`--deny-all` と排他的）。
 - `--deny-all` — フロントマター宣言を含むすべてのスクリプト権限を無効化します（`--allow-all` と排他的）。
@@ -575,7 +576,9 @@ Cubical / HoTT プリミティブカタログです。サブコマンド:
 
 ### `verum cache <COMMAND>` {#verum-cache}
 
-永続スクリプトモード VBC バイトコードキャッシュ（デフォルトルート: `$HOME/.verum/script-cache`）を検査・管理します。すべてのサブコマンドはデフォルト以外のキャッシュディレクトリを指定するための `--root <DIR>` を受け付けます。
+ディスク上の VBC キャッシュを確認・管理します。スクリプトとローカルプロジェクトは同じディレクトリに別々のエントリを保存します。既定のディレクトリは `$HOME/.verum/script-cache` です。どのサブコマンドでも `--root <DIR>` で別のディレクトリを指定できます。
+
+外部依存関係や環境変数による設定の上書きがないローカルプロジェクトでは、前回の検査でエラーも警告も出なかった場合に、インタープリタがバイトコードを再利用することがあります。再利用の前に、Verum はマニフェスト、ソースファイルの一覧、各ファイルの内容に変更がないことを確認します。
 
 サブコマンド:
 - `path` — 解決されたキャッシュルートディレクトリを出力します。

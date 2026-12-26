@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "9c4437e74f0dc59d"
+canonicalSha256: "bc888653b0e625ab"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -107,6 +107,9 @@ Flags:
 - `--tier <interpret|aot>` — expliziter Ausführungsstufen-Selektor, überschreibt `[codegen].tier`.
 - `-r, --release` — mit Release-Optimierungen bauen, ohne die gewählte Stufe zu ändern.
 - `--timings` — gibt den tatsächlichen Ausführungsweg und die Dauer auf `stderr` aus, auch bei einem Cache-Treffer. Bei AOT endet die Messung vor dem Start des nativen Programms.
+  Führen Sie `verum run --interp --timings .` im Stammverzeichnis des Projekts erneut aus. Bei
+  `ProjectCachedVbc` hat der Interpreter Bytecode aus dem Cache verwendet. Bei `ProjectInterpreter`
+  hat Verum das Projekt neu kompiliert.
 - `--allow <SCOPE>` (wiederholbar) — gewährt eine Skriptberechtigung (`<kind>[=<targets>]`,
   z. B. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — gewährt alle Skriptberechtigungsarten bedingungslos; schließt sich mit `--deny-all` aus.
@@ -793,9 +796,15 @@ Siehe **[Verum Studio](/de/studio)** und **[Studio-Referenzhandbuch](../tooling/
 
 ### `verum cache <COMMAND>` {#verum-cache}
 
-Inspiziert und verwaltet den persistenten VBC-Bytecode-Cache für den Skriptmodus
-(Standardverzeichnis: `$HOME/.verum/script-cache`). Jeder Unterbefehl akzeptiert
-`--root <DIR>`, um ein abweichendes Cache-Verzeichnis anzusprechen.
+Zeigt den persistenten VBC-Cache an und verwaltet ihn. Skripte und lokale Projekte nutzen getrennte
+Einträge im selben Verzeichnis. Standardmäßig ist das `$HOME/.verum/script-cache`. Jeder
+Unterbefehl akzeptiert `--root <DIR>` für ein anderes Verzeichnis.
+
+Bei einem lokalen Projekt kann der Interpreter Bytecode wiederverwenden, wenn die letzte Prüfung
+ohne Fehler und Warnungen abgeschlossen wurde. Das setzt voraus, dass das Projekt keine externen
+Abhängigkeiten hat und keine Umgebungsvariablen die Einstellungen überschreiben. Vor der
+Wiederverwendung prüft Verum, ob das Manifest, die Liste der Quelldateien und deren Inhalt
+unverändert sind.
 
 Unterbefehle:
 - `path` — gibt das aufgelöste Cache-Wurzelverzeichnis aus.

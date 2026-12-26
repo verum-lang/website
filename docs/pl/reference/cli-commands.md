@@ -4,7 +4,7 @@ title: Polecenia CLI
 description: "Dokumentacja Verum: Polecenia CLI."
 locale: "pl"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "9c4437e74f0dc59d"
+canonicalSha256: "bc888653b0e625ab"
 slug: "/pl/docs/reference/cli-commands"
 ---
 
@@ -106,6 +106,9 @@ Flagi:
 - `--tier <interpret|aot>` — jawny selektor poziomu wykonania nadpisujący `[codegen].tier`.
 - `-r, --release` — buduje z optymalizacjami wydania bez zmiany wybranego poziomu.
 - `--timings` — wypisuje na `stderr` rzeczywisty tryb wykonania i czas trwania, również przy trafieniu w pamięć podręczną. W trybie AOT pomiar kończy się przed uruchomieniem programu natywnego.
+  Uruchom ponownie `verum run --interp --timings .` w katalogu głównym projektu. `ProjectCachedVbc`
+  oznacza, że interpreter użył kodu bajtowego z pamięci podręcznej. `ProjectInterpreter` oznacza,
+  że Verum ponownie skompilował projekt.
 - `--allow <SCOPE>` (powtarzalna) — dodaje uprawnienie dla skryptu (`<kind>[=<targets>]`,
   np. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — przyznaje bezwarunkowo każdy rodzaj uprawnień skryptu; wyklucza się wzajemnie z `--deny-all`.
@@ -784,9 +787,14 @@ Zobacz **[Verum Studio](/pl/studio)** oraz **[Podręcznik referencyjny Studio](.
 
 ### `verum cache <COMMAND>` {#verum-cache}
 
-Inspekcjonuje trwałą pamięć podręczną kodu bajtowego VBC dla trybu skryptowego i zarządza nią (domyślny katalog główny:
-`$HOME/.verum/script-cache`). Każde podpolecenie akceptuje `--root <DIR>`, aby wskazać
-inny niż domyślny katalog pamięci podręcznej.
+Wyświetla zawartość trwałej pamięci podręcznej VBC i pozwala nią zarządzać. Skrypty i projekty
+lokalne mają osobne wpisy w tym samym katalogu, domyślnie `$HOME/.verum/script-cache`. W każdym
+podpoleceniu można wskazać inny katalog za pomocą `--root <DIR>`.
+
+W lokalnym projekcie bez zewnętrznych zależności ani ustawień nadpisanych przez zmienne
+środowiskowe interpreter może ponownie użyć kodu bajtowego, jeśli poprzednia weryfikacja zakończyła
+się bez błędów i ostrzeżeń. Wcześniej Verum sprawdza, czy manifest, lista plików źródłowych i ich
+zawartość pozostały bez zmian.
 
 Podpolecenia:
 - `path` — wypisuje rozwiązany katalog główny pamięci podręcznej.

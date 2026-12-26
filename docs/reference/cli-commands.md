@@ -102,6 +102,9 @@ Flags:
 - `--tier <interpret|aot>` — explicit execution tier selector overriding `[codegen].tier`.
 - `-r, --release` — build with release optimizations without changing the selected tier.
 - `--timings` — show the actual execution route and elapsed time on `stderr`, including cache hits. For AOT the timer stops before the native program starts.
+  Run `verum run --interp --timings .` again at the project root. `ProjectCachedVbc` means the
+  interpreter reused cached bytecode. `ProjectInterpreter` means Verum compiled the project for
+  this run.
 - `--allow <SCOPE>` (repeatable) — add a script permission grant (`<kind>[=<targets>]`,
   e.g. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — grant every script permission kind unconditionally; mutually exclusive with `--deny-all`.
@@ -783,9 +786,13 @@ See **[Verum Studio](/studio)** and **[Studio Reference Manual](../tooling/studi
 
 ### `verum cache <COMMAND>`
 
-Inspect and manage the persistent script-mode VBC bytecode cache (default root:
-`$HOME/.verum/script-cache`). Every subcommand accepts `--root <DIR>` to target
-a non-default cache directory.
+Inspect and manage the persistent VBC cache. Scripts and local projects use separate entries in the
+same directory, `$HOME/.verum/script-cache` by default. Every subcommand accepts `--root <DIR>` to
+select another directory.
+
+The interpreter can reuse bytecode for a local project without external dependencies or environment
+overrides if the previous check found no errors or warnings. Before reuse, Verum checks that the
+manifest, the set of source files and their contents are unchanged.
 
 Subcommands:
 - `path` — print the resolved cache root directory.

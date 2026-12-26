@@ -4,7 +4,7 @@ title: "Comandos da CLI"
 description: "Documentação do Verum: Comandos da CLI."
 locale: "pt-br"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "9c4437e74f0dc59d"
+canonicalSha256: "bc888653b0e625ab"
 slug: "/pt-br/docs/reference/cli-commands"
 ---
 
@@ -104,6 +104,9 @@ Flags:
 - `--tier <interpret|aot>` — seletor explícito do nível de execução que sobrescreve `[codegen].tier`.
 - `-r, --release` — compila com otimizações de release sem alterar o nível selecionado.
 - `--timings` — mostra em `stderr` o modo de execução efetivo e a duração, inclusive quando há um acerto no cache. Com AOT, a medição termina antes do início do programa nativo.
+  Execute `verum run --interp --timings .` novamente na raiz do projeto. `ProjectCachedVbc` indica
+  que o interpretador reutilizou o bytecode em cache. `ProjectInterpreter` indica que o Verum
+  recompilou o projeto.
 - `--allow <SCOPE>` (repetível) — adiciona uma concessão de permissão de script (`<kind>[=<targets>]`,
   ex.: `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — concede incondicionalmente todos os tipos de permissão de script; mutuamente exclusivo com `--deny-all`.
@@ -783,9 +786,14 @@ Consulte **[Verum Studio](/pt-br/studio)** e **[Manual de Referência do Studio]
 
 ### `verum cache <COMMAND>` {#verum-cache}
 
-Inspeciona e gerencia o cache persistente de bytecode VBC no modo de script (raiz padrão:
-`$HOME/.verum/script-cache`). Todo subcomando aceita `--root <DIR>` para apontar para
-um diretório de cache diferente do padrão.
+Consulta e gerencia o cache persistente de VBC. Scripts e projetos locais usam entradas separadas
+no mesmo diretório, por padrão `$HOME/.verum/script-cache`. Cada subcomando aceita `--root <DIR>`
+para selecionar outro diretório.
+
+O interpretador pode reutilizar o bytecode de um projeto local sem dependências externas nem
+configurações sobrescritas por variáveis de ambiente se a verificação anterior terminou sem erros
+ou avisos. Antes disso, o Verum confere se o manifesto, a lista de arquivos de código-fonte e o
+conteúdo desses arquivos permanecem inalterados.
 
 Subcomandos:
 - `path` — imprime o diretório raiz do cache resolvido.

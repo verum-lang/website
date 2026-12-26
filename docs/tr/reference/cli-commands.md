@@ -4,7 +4,7 @@ title: CLI Komutları
 description: "Verum dokümantasyonu: CLI Komutları."
 locale: "tr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "9c4437e74f0dc59d"
+canonicalSha256: "bc888653b0e625ab"
 slug: "/tr/docs/reference/cli-commands"
 ---
 
@@ -104,6 +104,9 @@ Bayraklar:
 - `--tier <interpret|aot>` — `[codegen].tier` ayarını geçersiz kılan açık yürütme katmanı seçicisi.
 - `-r, --release` — seçilen katmanı değiştirmeden yayın optimizasyonlarıyla derler.
 - `--timings` — önbellek isabetleri dahil, gerçek yürütme yolunu ve geçen süreyi `stderr` akışına yazar. AOT için ölçüm yerel program başlamadan önce biter.
+  Projenin kök dizininde `verum run --interp --timings .` komutunu yeniden çalıştırın.
+  `ProjectCachedVbc`, yorumlayıcının önbellekteki bayt kodunu kullandığını gösterir.
+  `ProjectInterpreter` ise Verum’un projeyi yeniden derlediğini gösterir.
 - `--allow <SCOPE>` (tekrarlanabilir) — bir betik izin yetkisi ekler (`<kind>[=<targets>]`,
   ör. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — her betik izin türünü koşulsuz olarak verir; `--deny-all` ile karşılıklı dışlayıcıdır.
@@ -596,7 +599,14 @@ Bkz. **[Verum Studio](/tr/studio)** ve **[Studio Başvuru Kılavuzu](../tooling/
 
 ### `verum cache <COMMAND>` {#verum-cache}
 
-Kalıcı betik kipi VBC bayt kodu önbelleğini inceler ve yönetir (varsayılan kök: `$HOME/.verum/script-cache`). Her alt komut, varsayılan olmayan bir önbellek dizinini hedeflemek için `--root <DIR>` kabul eder.
+Kalıcı VBC önbelleğini görüntüler ve yönetir. Betikler ve yerel projeler aynı dizinde ayrı kayıtlar
+kullanır. Varsayılan olarak `$HOME/.verum/script-cache` dizini kullanılır. Her alt komutta
+`--root <DIR>` ile başka bir dizin seçebilirsiniz.
+
+Yerel bir projenin dış bağımlılığı yoksa ve ayarları ortam değişkenleriyle değiştirilmemişse
+yorumlayıcı, önceki denetimin hatasız ve uyarısız tamamlanması koşuluyla bayt kodunu yeniden
+kullanabilir. Verum önce proje bildiriminin, kaynak dosya listesinin ve dosya içeriklerinin
+değişmediğini doğrular.
 
 Alt komutlar:
 - `path` — çözümlenmiş önbellek kök dizinini yazdırır.

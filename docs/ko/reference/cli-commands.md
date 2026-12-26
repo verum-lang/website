@@ -4,7 +4,7 @@ title: CLI 명령어
 description: "Verum 문서: CLI 명령어."
 locale: "ko"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "9c4437e74f0dc59d"
+canonicalSha256: "bc888653b0e625ab"
 slug: "/ko/docs/reference/cli-commands"
 ---
 
@@ -106,6 +106,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--tier <interpret|aot>` — `[codegen].tier`를 재정의하는 명시적 실행 티어 선택기입니다.
 - `-r, --release` — 선택한 티어를 변경하지 않고 릴리스 최적화로 빌드합니다.
 - `--timings` — 캐시를 사용한 경우를 포함해 실제 실행 경로와 소요 시간을 `stderr`에 출력합니다. AOT에서는 네이티브 프로그램이 시작되기 직전에 측정을 마칩니다.
+  프로젝트 루트에서 `verum run --interp --timings .`를 다시 실행합니다. `ProjectCachedVbc`는 인터프리터가 캐시된 바이트코드를 재사용했음을, `ProjectInterpreter`는 Verum이 프로젝트를 다시 컴파일했음을 뜻합니다.
 - `--allow <SCOPE>`(반복 가능) — 스크립트 권한 부여를 추가합니다(`<kind>[=<targets>]`,
   예: `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — 모든 스크립트 권한 종류를 무조건 허용합니다. `--deny-all`과 함께 사용할 수 없습니다.
@@ -736,9 +737,9 @@ HTTPS 리버스 프록시, WireGuard/Tailscale, 또는 SSH 포트 포워딩을 �
 
 ### `verum cache <COMMAND>` {#verum-cache}
 
-영구 스크립트 모드 VBC 바이트코드 캐시(기본 루트: `$HOME/.verum/script-cache`)를
-검사하고 관리합니다. 모든 하위 명령어는 기본이 아닌 캐시 디렉터리를 지정하기 위해
-`--root <DIR>`을 받습니다.
+디스크에 저장된 VBC 캐시를 조회하고 관리합니다. 스크립트와 로컬 프로젝트는 같은 디렉터리에 별도의 항목을 저장합니다. 기본 디렉터리는 `$HOME/.verum/script-cache`입니다. 모든 하위 명령에서 `--root <DIR>`로 다른 디렉터리를 지정할 수 있습니다.
+
+외부 의존성이 없고 환경 변수로 설정을 재정의하지 않은 로컬 프로젝트는 이전 검사에서 오류와 경고가 없었다면 인터프리터가 바이트코드를 재사용할 수 있습니다. 재사용하기 전에 Verum은 매니페스트, 소스 파일 목록, 각 파일의 내용이 바뀌지 않았는지 확인합니다.
 
 하위 명령어:
 - `path` — 해석된 캐시 루트 디렉터리를 출력합니다.

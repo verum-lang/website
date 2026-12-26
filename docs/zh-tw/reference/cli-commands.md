@@ -4,7 +4,7 @@ title: CLI 指令
 description: "Verum 文件：CLI 指令。"
 locale: "zh-tw"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "9c4437e74f0dc59d"
+canonicalSha256: "bc888653b0e625ab"
 slug: "/zh-tw/docs/reference/cli-commands"
 ---
 
@@ -105,6 +105,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--tier <interpret|aot>` — 明確的執行層級選擇器，覆寫 `[codegen].tier`。
 - `-r, --release` — 在不變更所選層級的情況下以發行最佳化進行建置。
 - `--timings` — 將實際執行路徑與耗時寫入 `stderr`，包括命中快取的情況。使用 AOT 時，計時在原生程式啟動前結束。
+  在專案根目錄再次執行 `verum run --interp --timings .`。`ProjectCachedVbc` 表示直譯器重用了快取中的位元組碼。`ProjectInterpreter` 表示 Verum 重新編譯了專案。
 - `--allow <SCOPE>`（可重複）— 新增指令碼權限授權（`<kind>[=<targets>]`，
   例如 `fs:read=./data`、`net=api.example.com:443`、`env=APP_MODE`）。
 - `--allow-all` — 無條件授與所有指令碼權限類型；與 `--deny-all` 互斥。
@@ -738,9 +739,9 @@ Studio 在其繫結的監聽器上提供純 HTTP 服務；當將 Studio 公開�
 
 ### `verum cache <COMMAND>` {#verum-cache}
 
-檢視並管理持久化的指令碼模式 VBC（Verum 位元組碼）快取（預設根目錄：
-`$HOME/.verum/script-cache`）。所有子指令皆接受 `--root <DIR>` 以指定
-非預設的快取目錄。
+檢視並管理儲存在磁碟上的 VBC 快取。指令碼和本機專案共用同一個目錄，各自儲存獨立的快取項目。預設目錄為 `$HOME/.verum/script-cache`。所有子指令都可以透過 `--root <DIR>` 指定其他目錄。
+
+如果本機專案沒有外部相依性，也沒有透過環境變數覆寫設定，且上次檢查沒有出現錯誤或警告，直譯器就可以重用位元組碼。重用前，Verum 會確認專案資訊清單、原始碼檔案清單和各檔案的內容都沒有變更。
 
 子指令：
 - `path` — 印出解析後的快取根目錄。

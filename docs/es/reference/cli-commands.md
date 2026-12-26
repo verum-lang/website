@@ -4,7 +4,7 @@ title: Comandos de la CLI
 description: "Documentación de Verum: Comandos de la CLI."
 locale: "es"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "9c4437e74f0dc59d"
+canonicalSha256: "bc888653b0e625ab"
 slug: "/es/docs/reference/cli-commands"
 ---
 
@@ -107,6 +107,9 @@ Opciones:
 - `--tier <interpret|aot>` — selector explícito del nivel de ejecución que anula `[codegen].tier`.
 - `-r, --release` — compila con optimizaciones de lanzamiento sin cambiar el nivel seleccionado.
 - `--timings` — muestra en `stderr` el modo de ejecución efectivo y la duración, incluso si se usa la caché. Con AOT la medición termina antes de iniciar el programa nativo.
+  Vuelve a ejecutar `verum run --interp --timings .` en la raíz del proyecto. `ProjectCachedVbc`
+  indica que el intérprete reutilizó el bytecode de la caché. `ProjectInterpreter` indica que Verum
+  volvió a compilar el proyecto.
 - `--allow <SCOPE>` (repetible) — concede un permiso de script (`<kind>[=<targets>]`,
   p. ej. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — concede todos los tipos de permisos de script sin restricciones; mutuamente excluyente con `--deny-all`.
@@ -793,9 +796,14 @@ Consulte **[Verum Studio](/es/studio)** y **[Manual de referencia de Studio](../
 
 ### `verum cache <COMMAND>` {#verum-cache}
 
-Inspecciona y gestiona la caché persistente de bytecode VBC en modo script (raíz
-predeterminada: `$HOME/.verum/script-cache`). Cada subcomando acepta
-`--root <DIR>` para apuntar a un directorio de caché distinto del predeterminado.
+Consulta y gestiona la caché persistente de VBC. Los scripts y los proyectos locales usan entradas
+independientes en un mismo directorio, que por defecto es `$HOME/.verum/script-cache`. Cada
+subcomando acepta `--root <DIR>` para seleccionar otro directorio.
+
+El intérprete puede reutilizar el bytecode de un proyecto local sin dependencias externas ni
+ajustes sobrescritos mediante variables de entorno si la verificación anterior terminó sin errores
+ni advertencias. Antes de reutilizarlo, Verum comprueba que el manifiesto, la lista de archivos
+fuente y su contenido no hayan cambiado.
 
 Subcomandos:
 - `path` — imprime el directorio raíz de caché resuelto.
