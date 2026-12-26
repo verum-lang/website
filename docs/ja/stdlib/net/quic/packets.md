@@ -6,7 +6,7 @@ status: unverified
 status_detail: "パケットヘッダコーデック、結合（coalescing）、および TX/RX パイプラインは core.net.quic.packet および core.net.quic.connection_sm.{tx, rx, coalesce, retry} に実装されています。パケットスイートは現在 INVENTORY.md 上で未検証（unverified）です。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c895948524f41034"
+canonicalSha256: "fdaec859f26f55fa"
 slug: "/ja/docs/stdlib/net/quic/packets"
 ---
 
@@ -131,6 +131,32 @@ frames: List<QuicFrame>
 - **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` および `ShortPacketInput.new` は CID、フレーム、および方向別の `QuicSpaceKeys` を借用し、`build_long_packet` または `build_short_packet` へ渡します。短いペイロード（1 バイト PN + 1 バイト `PING` など）では 16 バイトのヘッダ保護サンプルを確保するために `PADDING` が必要です。`>= 2⁶²` のパケット番号は `TxError.InvalidPacketNumber` で失敗し、`LongPacketType.Retry` を渡すと `TxError.InvalidLongPacketType` を返します。
 - **結合 (`core.net.quic.connection_sm.coalesce`)**: `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` エントリを `CoalescePlan.new(version, dcid, scid, packets, pad_to)` に渡し、`assemble(&plan)` を呼び出します。ショートヘッダパケットは最大 1 つのみ、かつ末尾にのみ配置できます（`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`）。`pad_to` は最後のパケットの認証済みペイロード内に `PADDING` を追加することで、最大 `MAX_PLPMTU` までの最小データグラム長を設定します（非ゼロの `pad_to` を伴う空のプランは `CoalesceError.InvalidDatagramSize` を返します）。
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` と `parse_short_packet` は `Result<InboundPacket, RxError>` を返します。`InboundPacket.consumed()` はすべてのバリアントにわたって消費されたワイヤバイト数を報告し、`InboundLongPacket` と `InboundShortPacket` は `packet_number()` と `payload()` を公開します。タグ検証の失敗は `RxError.AeadFailure` を返します。
+
+## パケット番号とヘッダの例 {#packet-number-and-header-example}
+
+```verum
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // largest_acked = 0x0001_0000 を指定してパケット番号 0x0001_0005 を切り詰める。
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // 平文の Initial パケットをデコードする（1 バイト PN、4 バイト DCID、空の SCID／トークン）。
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+}
+```
 
 ## 関連項目 {#see-also}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Adaptor sesi core.net.http3.qpack berstatus stable di core-tests/net/http3/qpack; rangkaian terperinci core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "534a4e5c69128bc3"
+canonicalSha256: "54cc3d11c02879e0"
 slug: "/id/docs/stdlib/net/http3/qpack"
 ---
 
@@ -121,6 +121,29 @@ Gunakan `core.net.h3.qpack.{encode_field_section, decode_field_section}` untuk b
 2. Masukkan bita aliran-enkoder terurut ke `QpackDecoder.feed_encoder_stream` (instruksi parsial disangga di seluruh pemanggilan), lalu panggil `decode` dengan `stream_id` dan bagian bidang lengkap.
 3. Pada `DecodeOutput.Blocked`, pertahankan bagian tersandi dan coba lagi setelah pembaruan enkoder tambahan tiba, atau panggil `cancel_stream` saat meninggalkan aliran. Melampaui batas aliran terblokir yang dinegosiasikan mengembalikan `BlockedStreamLimitExceeded`.
 4. Kuras umpan balik dekoder dengan `take_decoder_stream` dan masukkan ke `feed_decoder_stream` milik peer agar referensi tabel dinamis yang masih aktif dapat dilepaskan.
+
+## Contoh bagian bidang tanpa status {#stateless-field-section-example}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+
+fn main() {
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+}
+```
 
 ## Lihat juga {#see-also}
 

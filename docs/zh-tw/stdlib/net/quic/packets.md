@@ -6,7 +6,7 @@ status: unverified
 status_detail: "封包標頭編解碼器、合併與 TX/RX 管線已實作於 core.net.quic.packet 與 core.net.quic.connection_sm.{tx, rx, coalesce, retry}；封包測試套件目前在 INVENTORY.md 中為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c895948524f41034"
+canonicalSha256: "fdaec859f26f55fa"
 slug: "/zh-tw/docs/stdlib/net/quic/packets"
 ---
 
@@ -131,6 +131,32 @@ frames: List<QuicFrame>
 - **TX（`core.net.quic.connection_sm.tx`）**：`LongPacketInput.new` 與 `ShortPacketInput.new` 借用 CID、訊框與具方向性的 `QuicSpaceKeys`，接著傳遞給 `build_long_packet` 或 `build_short_packet`。短載荷（例如 1 位元組 PN 加上 1 位元組 `PING`）需要補上 `PADDING`，以確保能取得 16 位元組的標頭保護取樣。`>= 2⁶²` 的封包編號會以 `TxError.InvalidPacketNumber` 失敗；傳入 `LongPacketType.Retry` 則回傳 `TxError.InvalidLongPacketType`。
 - **合併（`core.net.quic.connection_sm.coalesce`）**：將 `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` 項目傳入 `CoalescePlan.new(version, dcid, scid, packets, pad_to)` 並呼叫 `assemble(&plan)`。至多只能出現一個短標頭封包，且必須位於最後（`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`）。`pad_to` 會在最後一個封包的已驗證載荷內附加 `PADDING`，以設定最高至 `MAX_PLPMTU` 的最小資料報長度（空計畫搭配非零 `pad_to` 會回傳 `CoalesceError.InvalidDatagramSize`）。
 - **RX（`core.net.quic.connection_sm.rx`）**：`parse_long_packet` 與 `parse_short_packet` 回傳 `Result<InboundPacket, RxError>`。`InboundPacket.consumed()` 回報所有變體所消耗的線路位元組數；`InboundLongPacket` 與 `InboundShortPacket` 暴露 `packet_number()` 與 `payload()`。標籤驗證失敗會回傳 `RxError.AeadFailure`。
+
+## 封包編號與標頭範例 {#packet-number-and-header-example}
+
+```verum
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // 在給定 largest_acked = 0x0001_0000 的情況下，截斷封包編號 0x0001_0005。
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // 解碼明文 Initial 封包（1 位元組 PN、4 位元組 DCID、空的 SCID／token）。
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+}
+```
 
 ## 延伸閱讀 {#see-also}
 

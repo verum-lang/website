@@ -6,7 +6,7 @@ status: partial
 status_detail: "Abarca Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (seguridad de dominio) y Ring 5.5 (clientes de integración). sig/rsa tiene cobertura parcial en ambos niveles; labels y jwt son solo de regresión; los restantes subárboles criptográficos, PKI, de cadena de suministro y de clientes permanecen sin verificar en el inventario de conformidad."
 locale: "es"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "b2214e02ecbc98c3"
+canonicalSha256: "9966ec94ded7c1f2"
 slug: "/es/docs/stdlib/security/overview"
 ---
 
@@ -151,6 +151,29 @@ El módulo paraguas `core.security` reexporta `Sha256`, `Sha1`, `Blake3`,
 `hmac_sha256`, `hkdf_extract_sha256`, `hkdf_expand_sha256`,
 `hkdf_sha256`, `HkdfError`, `constant_time_eq` y
 `constant_time_compare`.
+
+## Ejemplo rápido {#quick-example}
+
+```verum
+mount core.collections.list.{List};
+mount core.security.{Sha256, hmac_sha256, hkdf_sha256, constant_time_eq};
+
+fn main() {
+    let payload: [Byte; 5] = [0x68_u8, 0x65_u8, 0x6C_u8, 0x6C_u8, 0x6F_u8];
+    let digest = Sha256.digest(&payload[..]);
+
+    let key: [Byte; 4] = [0x01_u8, 0x02_u8, 0x03_u8, 0x04_u8];
+    let tag_a = hmac_sha256(&key[..], &digest[..]);
+    let tag_b = hmac_sha256(&key[..], &digest[..]);
+    assert(constant_time_eq(&tag_a[..], &tag_b[..]));
+
+    let mut derived: List<Byte> = List.new();
+    let salt: [Byte; 0] = [];
+    let info: [Byte; 4] = [0x76_u8, 0x31_u8, 0x2D_u8, 0x6B_u8];
+    hkdf_sha256(&salt[..], &key[..], &info[..], 32, &mut derived).unwrap();
+    assert_eq(derived.len(), 32);
+}
+```
 
 ## Mapa de documentación {#documentation-map}
 

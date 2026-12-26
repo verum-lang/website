@@ -6,7 +6,7 @@ status: unverified
 status_detail: "I codec degli header dei pacchetti, la coalescenza e le pipeline TX/RX sono implementati in core.net.quic.packet e core.net.quic.connection_sm.{tx, rx, coalesce, retry}; le suite dei pacchetti risultano attualmente non verificate in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c895948524f41034"
+canonicalSha256: "fdaec859f26f55fa"
 slug: "/it/docs/stdlib/net/quic/packets"
 ---
 
@@ -157,6 +157,32 @@ frames: List<QuicFrame>
 - **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` e `ShortPacketInput.new` prendono in prestito i CID, i frame e le `QuicSpaceKeys` direzionali, poi li passano a `build_long_packet` o `build_short_packet`. I payload brevi (come un PN da 1 byte più un `PING` da 1 byte) richiedono `PADDING` affinché sia disponibile il campione da 16 byte per la protezione dell'header. I numeri di pacchetto `>= 2⁶²` falliscono con `TxError.InvalidPacketNumber`; passare `LongPacketType.Retry` restituisce `TxError.InvalidLongPacketType`.
 - **Coalescenza (`core.net.quic.connection_sm.coalesce`)**: passa le voci `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` in `CoalescePlan.new(version, dcid, scid, packets, pad_to)` e chiama `assemble(&plan)`. Può comparire al massimo un pacchetto short-header, e solo per ultimo (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` imposta la lunghezza minima del datagramma fino a `MAX_PLPMTU` accodando `PADDING` all'interno del payload autenticato dell'ultimo pacchetto (un piano vuoto con `pad_to` non nullo restituisce `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` e `parse_short_packet` restituiscono `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` segnala i byte su filo consumati su tutte le varianti; `InboundLongPacket` e `InboundShortPacket` espongono `packet_number()` e `payload()`. I fallimenti di verifica del tag restituiscono `RxError.AeadFailure`.
+
+## Esempio di numero di pacchetto e header {#packet-number-and-header-example}
+
+```verum
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // Tronca il numero di pacchetto 0x0001_0005 dato largest_acked = 0x0001_0000.
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // Decodifica un pacchetto Initial in chiaro (PN a 1 byte, DCID a 4 byte, SCID/token vuoti).
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+}
+```
 
 ## Vedi anche {#see-also}
 

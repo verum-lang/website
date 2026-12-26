@@ -6,7 +6,7 @@ status: partial
 status_detail: "Couvre l'Anneau 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), l'Anneau 5 (sécurité de domaine) et l'Anneau 5.5 (clients d'intégration). sig/rsa dispose d'une couverture partielle sur les deux niveaux ; labels et jwt sont uniquement en régression ; les sous-arborescences restantes de cryptographie, PKI, chaîne logistique et clients restent non vérifiées dans l'inventaire de conformité."
 locale: "fr"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "b2214e02ecbc98c3"
+canonicalSha256: "9966ec94ded7c1f2"
 slug: "/fr/docs/stdlib/security/overview"
 ---
 
@@ -153,6 +153,29 @@ Le chapeau `core.security` réexporte `Sha256`, `Sha1`, `Blake3`, `blake3`,
 `blake3_keyed`, `blake3_derive_key`, `HmacSha256`, `hmac_sha256`,
 `hkdf_extract_sha256`, `hkdf_expand_sha256`, `hkdf_sha256`, `HkdfError`,
 `constant_time_eq` et `constant_time_compare`.
+
+## Exemple rapide {#quick-example}
+
+```verum
+mount core.collections.list.{List};
+mount core.security.{Sha256, hmac_sha256, hkdf_sha256, constant_time_eq};
+
+fn main() {
+    let payload: [Byte; 5] = [0x68_u8, 0x65_u8, 0x6C_u8, 0x6C_u8, 0x6F_u8];
+    let digest = Sha256.digest(&payload[..]);
+
+    let key: [Byte; 4] = [0x01_u8, 0x02_u8, 0x03_u8, 0x04_u8];
+    let tag_a = hmac_sha256(&key[..], &digest[..]);
+    let tag_b = hmac_sha256(&key[..], &digest[..]);
+    assert(constant_time_eq(&tag_a[..], &tag_b[..]));
+
+    let mut derived: List<Byte> = List.new();
+    let salt: [Byte; 0] = [];
+    let info: [Byte; 4] = [0x76_u8, 0x31_u8, 0x2D_u8, 0x6B_u8];
+    hkdf_sha256(&salt[..], &key[..], &info[..], 32, &mut derived).unwrap();
+    assert_eq(derived.len(), 32);
+}
+```
 
 ## Carte de la documentation {#documentation-map}
 

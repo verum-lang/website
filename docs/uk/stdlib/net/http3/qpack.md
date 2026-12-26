@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Сесійні адаптери core.net.http3.qpack стабільні в core-tests/net/http3/qpack; гранулярні набори core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} залишаються неперевіреними в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "534a4e5c69128bc3"
+canonicalSha256: "54cc3d11c02879e0"
 slug: "/uk/docs/stdlib/net/http3/qpack"
 ---
 
@@ -121,6 +121,29 @@ else:
 2. Подайте впорядковані байти потоку кодувальника до `QpackDecoder.feed_encoder_stream` (неповні інструкції буферизуються між викликами), а потім викличте `decode` із `stream_id` та повною секцією полів.
 3. При `DecodeOutput.Blocked` збережіть закодовану секцію і повторіть спробу після надходження нових оновлень кодувальника, або викличте `cancel_stream`, якщо відмовляєтеся від потоку. Перевищення узгодженого ліміту заблокованих потоків повертає `BlockedStreamLimitExceeded`.
 4. Вичерпайте зворотний зв’язок декодувальника через `take_decoder_stream` і подайте його до `feed_decoder_stream` віддаленої сторони, щоб можна було звільнити активні посилання на динамічну таблицю.
+
+## Приклад безстанової секції полів {#stateless-field-section-example}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+
+fn main() {
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+}
+```
 
 ## Див. також {#see-also}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/3 çerçeve kodekleri ve akış türü yardımcıları core.net.h3.{frame, settings} içinde gerçekleştirilmiştir; core-tests/net/h3/frame şu anda INVENTORY.md içinde doğrulanmamış (unverified) durumdadır (temel DATA, GOAWAY ve denetim akışı ön ek denetimleri core-tests/net/h3 içinde çalışır)."
 locale: "tr"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "b0eef6387c63ed4d"
+canonicalSha256: "0c338434906e6664"
 slug: "/tr/docs/stdlib/net/http3/frames"
 ---
 
@@ -139,6 +139,33 @@ Tek bir varint taşıyan denetim akışındaki zarif kapatma sinyali:
 
 Bu eşiğin ötesindeki akışlar `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`)
 ile reddedilir.
+
+## HTTP/3 çerçeveleriyle çalışma {#working-with-h3-frames}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.frame.{
+    H3Frame, encode_frame, decode_frame,
+    SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE,
+};
+
+fn main() {
+    let entries: List<(UInt64, UInt64)> = [
+        (SETTING_QPACK_MAX_TABLE_CAPACITY, 4_u64),
+        (SETTING_MAX_FIELD_SECTION_SIZE, 8_u64),
+    ];
+    let settings = H3Frame.SettingsFrame(entries);
+    assert(settings.is_control_stream_legal());
+    assert(!settings.is_request_stream_legal());
+
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&settings, &mut wire);
+
+    let (decoded, consumed) = decode_frame(wire.as_slice(), 0).unwrap();
+    assert_eq(consumed, wire.len());
+    assert(decoded.is_control_stream_legal());
+}
+```
 
 ## Ayrıca bkz. {#see-also}
 

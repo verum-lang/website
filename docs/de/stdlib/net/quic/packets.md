@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Paket-Header-Codecs, Koaleszierung und TX/RX-Pipelines sind in core.net.quic.packet und core.net.quic.connection_sm.{tx, rx, coalesce, retry} implementiert; Paket-Suiten sind in INVENTORY.md derzeit unverifiziert."
 locale: "de"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c895948524f41034"
+canonicalSha256: "fdaec859f26f55fa"
 slug: "/de/docs/stdlib/net/quic/packets"
 ---
 
@@ -179,6 +179,32 @@ frames: List<QuicFrame>
   Varianten; `InboundLongPacket` und `InboundShortPacket` stellen
   `packet_number()` und `payload()` bereit. Fehler bei der Tag-Verifizierung
   liefern `RxError.AeadFailure`.
+
+## Beispiel für Paketnummern und Header {#packet-number-and-header-example}
+
+```verum
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // Paketnummer 0x0001_0005 bei gegebenem largest_acked = 0x0001_0000 kürzen.
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // Klartext-Initial-Paket dekodieren (1-Byte-PN, 4-Byte-DCID, leere SCID/Token).
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+}
+```
 
 ## Siehe auch {#see-also}
 

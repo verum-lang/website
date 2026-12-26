@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.http3.qpack 세션 어댑터는 core-tests/net/http3/qpack에서 stable 상태이며, 세분화된 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 스위트는 INVENTORY.md에서 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "534a4e5c69128bc3"
+canonicalSha256: "54cc3d11c02879e0"
 slug: "/ko/docs/stdlib/net/http3/qpack"
 ---
 
@@ -146,6 +146,29 @@ AOT 컴파일은 현재 디코더의 고정 크기 작업 배열을 로어링(lo
 2. 순서가 지정된 인코더 스트림 바이트를 `QpackDecoder.feed_encoder_stream`에 공급한 뒤(부분 명령은 호출 간에 버퍼링됨), `stream_id`와 완전한 필드 섹션으로 `decode`를 호출합니다.
 3. `DecodeOutput.Blocked` 시 인코딩된 섹션을 보관하고 더 많은 인코더 갱신이 도착한 뒤 재시도하거나, 스트림을 포기할 때 `cancel_stream`을 호출합니다. 협상된 차단 스트림 제한을 초과하면 `BlockedStreamLimitExceeded`를 반환합니다.
 4. `take_decoder_stream`으로 디코더 피드백을 비우고 피어의 `feed_decoder_stream`에 공급하여 미결 동적 테이블 참조를 해제할 수 있게 합니다.
+
+## 무상태 필드 섹션 예제 {#stateless-field-section-example}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+
+fn main() {
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+}
+```
 
 ## 참고 항목 {#see-also}
 

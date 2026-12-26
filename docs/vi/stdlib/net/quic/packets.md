@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Bộ mã hóa/giải mã tiêu đề gói tin, gộp gói và các quy trình TX/RX đã được triển khai trong core.net.quic.packet và core.net.quic.connection_sm.{tx, rx, coalesce, retry}; các bộ kiểm thử gói tin hiện chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c895948524f41034"
+canonicalSha256: "fdaec859f26f55fa"
 slug: "/vi/docs/stdlib/net/quic/packets"
 ---
 
@@ -153,6 +153,32 @@ frames: List<QuicFrame>
 - **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` và `ShortPacketInput.new` mượn các CID, danh sách khung và `QuicSpaceKeys` theo chiều, sau đó truyền vào `build_long_packet` hoặc `build_short_packet`. Các phần tải ngắn (như PN 1 byte kèm một khung `PING` 1 byte) đòi hỏi `PADDING` để mẫu bảo vệ tiêu đề 16 byte được khả dụng. Số hiệu gói tin `>= 2⁶²` thất bại với `TxError.InvalidPacketNumber`; truyền `LongPacketType.Retry` trả về `TxError.InvalidLongPacketType`.
 - **Gộp gói (`core.net.quic.connection_sm.coalesce`)**: truyền các mục `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` vào `CoalescePlan.new(version, dcid, scid, packets, pad_to)` rồi gọi `assemble(&plan)`. Tối đa chỉ một gói tiêu đề ngắn được phép xuất hiện, và chỉ ở vị trí cuối cùng (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` đặt độ dài datagram tối thiểu lên tới `MAX_PLPMTU` bằng cách nối thêm `PADDING` bên trong phần tải đã xác thực của gói cuối cùng (kế hoạch rỗng với `pad_to` khác không trả về `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` và `parse_short_packet` trả về `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` báo cáo số byte đường truyền đã tiêu thụ trên mọi biến thể; `InboundLongPacket` và `InboundShortPacket` phơi bày `packet_number()` và `payload()`. Lỗi xác minh thẻ trả về `RxError.AeadFailure`.
+
+## Ví dụ số hiệu gói tin và tiêu đề {#packet-number-and-header-example}
+
+```verum
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // Cắt gọn số hiệu gói tin 0x0001_0005 với largest_acked = 0x0001_0000.
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // Giải mã một gói Initial bản rõ (PN 1 byte, DCID 4 byte, SCID/token rỗng).
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+}
+```
 
 ## Xem thêm {#see-also}
 

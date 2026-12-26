@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.http3.qpack セッションアダプタは core-tests/net/http3/qpack において stable です。より細かい core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} スイートは INVENTORY.md において unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "534a4e5c69128bc3"
+canonicalSha256: "54cc3d11c02879e0"
 slug: "/ja/docs/stdlib/net/http3/qpack"
 ---
 
@@ -121,6 +121,29 @@ else:
 2. 順序通りのエンコーダストリームバイト列を `QpackDecoder.feed_encoder_stream` へ投入し（部分命令は呼び出しを跨いでバッファリングされます）、その後 `stream_id` と完全なフィールドセクションを指定して `decode` を呼び出します。
 3. `DecodeOutput.Blocked` が返された場合は、エンコード済みセクションを保持してさらなるエンコーダ更新の到着後に再試行するか、ストリームを破棄する際に `cancel_stream` を呼び出します。ネゴシエートされたブロックストリーム上限を超えると `BlockedStreamLimitExceeded` が返されます。
 4. `take_decoder_stream` でデコーダフィードバックを取り出し、未解決の動的テーブル参照を解放できるようピアの `feed_decoder_stream` へ渡します。
+
+## ステートレスなフィールドセクションの例 {#stateless-field-section-example}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+
+fn main() {
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+}
+```
 
 ## 関連項目 {#see-also}
 

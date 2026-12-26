@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Los adaptadores de sesión de core.net.http3.qpack son estables en core-tests/net/http3/qpack; las suites granulares core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} permanecen sin verificar en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "534a4e5c69128bc3"
+canonicalSha256: "54cc3d11c02879e0"
 slug: "/es/docs/stdlib/net/http3/qpack"
 ---
 
@@ -121,6 +121,29 @@ Utilice `core.net.h3.qpack.{encode_field_section, decode_field_section}` para se
 2. Entregue los bytes ordenados del flujo de codificador a `QpackDecoder.feed_encoder_stream` (las instrucciones parciales se almacenan en búfer entre llamadas) y luego llame a `decode` con `stream_id` y la sección de campos completa.
 3. Ante `DecodeOutput.Blocked`, conserve la sección codificada y reintente después de que lleguen más actualizaciones del codificador, o llame a `cancel_stream` al abandonar el flujo. Superar el límite negociado de flujos bloqueados devuelve `BlockedStreamLimitExceeded`.
 4. Vacíe la retroalimentación del decodificador con `take_decoder_stream` y entréguela al `feed_decoder_stream` del par para que puedan liberarse las referencias pendientes en la tabla dinámica.
+
+## Ejemplo de sección de campos sin estado {#stateless-field-section-example}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+
+fn main() {
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+}
+```
 
 ## Véase también {#see-also}
 

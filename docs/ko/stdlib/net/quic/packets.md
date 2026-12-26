@@ -6,7 +6,7 @@ status: unverified
 status_detail: "패킷 헤더 코덱, 병합(coalescing) 및 TX/RX 파이프라인은 core.net.quic.packet 및 core.net.quic.connection_sm.{tx, rx, coalesce, retry}에 구현되어 있습니다. 패킷 스위트는 현재 INVENTORY.md에서 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c895948524f41034"
+canonicalSha256: "fdaec859f26f55fa"
 slug: "/ko/docs/stdlib/net/quic/packets"
 ---
 
@@ -131,6 +131,32 @@ frames: List<QuicFrame>
 - **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new`와 `ShortPacketInput.new`는 CID, 프레임 및 방향성 `QuicSpaceKeys`를 대여한 뒤 `build_long_packet` 또는 `build_short_packet`에 전달합니다. 짧은 페이로드(예: 1바이트 PN + 1바이트 `PING`)에는 16바이트 헤더 보호 샘플을 확보할 수 있도록 `PADDING`이 필요합니다. `2⁶²` 이상의 패킷 번호는 `TxError.InvalidPacketNumber`로 실패하며, `LongPacketType.Retry`를 전달하면 `TxError.InvalidLongPacketType`을 반환합니다.
 - **병합 (`core.net.quic.connection_sm.coalesce`)**: `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` 항목을 `CoalescePlan.new(version, dcid, scid, packets, pad_to)`에 전달하고 `assemble(&plan)`을 호출하십시오. 짧은 헤더 패킷은 최대 하나만 나타날 수 있으며 반드시 마지막에만 위치해야 합니다(`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to`는 마지막 패킷의 인증된 페이로드 내부에 `PADDING`을 추가하여 최대 `MAX_PLPMTU`까지의 최소 데이터그램 길이를 설정합니다(0이 아닌 `pad_to`를 가진 빈 플랜은 `CoalesceError.InvalidDatagramSize`를 반환합니다).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet`과 `parse_short_packet`은 `Result<InboundPacket, RxError>`를 반환합니다. `InboundPacket.consumed()`는 모든 배리언트에 걸쳐 소비된 와이어 바이트 수를 보고하며, `InboundLongPacket`과 `InboundShortPacket`은 `packet_number()`와 `payload()`를 노출합니다. 태그 검증 실패는 `RxError.AeadFailure`를 반환합니다.
+
+## 패킷 번호 및 헤더 예제 {#packet-number-and-header-example}
+
+```verum
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // largest_acked = 0x0001_0000이 주어졌을 때 패킷 번호 0x0001_0005를 잘라냅니다.
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // 평문 Initial 패킷(1바이트 PN, 4바이트 DCID, 빈 SCID/토큰)을 디코딩합니다.
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+}
+```
 
 ## 함께 보기 {#see-also}
 

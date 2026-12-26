@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Кодеки заголовків пакетів, об'єднання пакетів (coalescing) та конвеєри TX/RX реалізовані в core.net.quic.packet і core.net.quic.connection_sm.{tx, rx, coalesce, retry}; набори тестів пакетів наразі неперевірені в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c895948524f41034"
+canonicalSha256: "fdaec859f26f55fa"
 slug: "/uk/docs/stdlib/net/quic/packets"
 ---
 
@@ -151,6 +151,32 @@ frames: List<QuicFrame>
 - **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` і `ShortPacketInput.new` позичають CID, фрейми та спрямовані `QuicSpaceKeys`, а далі передаються до `build_long_packet` або `build_short_packet`. Короткі корисні навантаження (наприклад, 1-байтовий PN плюс 1-байтовий `PING`) потребують `PADDING`, щоб була доступна 16-байтова вибірка захисту заголовків. Номери пакетів `>= 2⁶²` завершуються з `TxError.InvalidPacketNumber`; передавання `LongPacketType.Retry` повертає `TxError.InvalidLongPacketType`.
 - **Об'єднання пакетів (`core.net.quic.connection_sm.coalesce`)**: передавайте записи `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` до `CoalescePlan.new(version, dcid, scid, packets, pad_to)` і викликайте `assemble(&plan)`. У дейтаграмі може бути щонайбільше один пакет із коротким заголовком, і лише останнім (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` задає мінімальну довжину дейтаграми до `MAX_PLPMTU`, додаючи `PADDING` усередину автентифікованого корисного навантаження останнього пакета (порожній план із ненульовим `pad_to` повертає `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` і `parse_short_packet` повертають `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` повідомляє кількість спожитих байтів дроту для всіх варіантів; `InboundLongPacket` та `InboundShortPacket` надають `packet_number()` і `payload()`. Збої перевірки тегу повертають `RxError.AeadFailure`.
+
+## Приклад номера пакета та заголовка {#packet-number-and-header-example}
+
+```verum
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // Усікти номер пакета 0x0001_0005 за заданого largest_acked = 0x0001_0000.
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // Декодувати відкритий пакет Initial (1-байтовий PN, 4-байтовий DCID, порожні SCID і токен).
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+}
+```
 
 ## Див. також {#see-also}
 

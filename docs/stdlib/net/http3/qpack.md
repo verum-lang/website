@@ -118,6 +118,29 @@ Use `core.net.h3.qpack.{encode_field_section, decode_field_section}` for statele
 3. On `DecodeOutput.Blocked`, retain the encoded section and retry after more encoder updates arrive, or call `cancel_stream` when abandoning the stream. Exceeding the negotiated blocked-stream limit returns `BlockedStreamLimitExceeded`.
 4. Drain decoder feedback with `take_decoder_stream` and feed it to the peer's `feed_decoder_stream` so outstanding dynamic-table references can be released.
 
+## Stateless field-section example {#stateless-field-section-example}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+
+fn main() {
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+}
+```
+
 ## See also
 
 - [`core.net.h3` overview](/docs/stdlib/net/http3/) — module map and conformance table.

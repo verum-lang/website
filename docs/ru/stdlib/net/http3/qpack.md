@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Адаптеры сессий core.net.http3.qpack имеют статус stable в core-tests/net/http3/qpack; детализированные наборы тестов core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} остаются непроверенными в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "534a4e5c69128bc3"
+canonicalSha256: "54cc3d11c02879e0"
 slug: "/ru/docs/stdlib/net/http3/qpack"
 ---
 
@@ -121,6 +121,29 @@ else:
 2. Подавайте упорядоченные байты потока кодировщика в `QpackDecoder.feed_encoder_stream` (частичные инструкции буферизуются между вызовами), затем вызовите `decode` с `stream_id` и полной секцией полей.
 3. При `DecodeOutput.Blocked` сохраните закодированную секцию и повторите попытку после поступления новых обновлений от кодировщика либо вызовите `cancel_stream` при закрытии потока. Превышение согласованного лимита заблокированных потоков возвращает `BlockedStreamLimitExceeded`.
 4. Извлекайте обратную связь декодировщика через `take_decoder_stream` и передавайте её в `feed_decoder_stream` пира, чтобы освобождать активные ссылки на динамическую таблицу.
+
+## Пример секции полей без состояния {#stateless-field-section-example}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+
+fn main() {
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+}
+```
 
 ## См. также {#see-also}
 

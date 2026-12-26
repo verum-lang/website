@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (alan güvenliği) ve Ring 5.5 (entegrasyon istemcileri) katmanlarını kapsar. sig/rsa kısmi çift katmanlı kapsama sahiptir; labels ve jwt yalnızca gerileme (regression-only) kapsamındadır; kalan kriptografik, PKI, tedarik zinciri ve istemci alt ağaçları uyumluluk envanterinde henüz doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "b2214e02ecbc98c3"
+canonicalSha256: "9966ec94ded7c1f2"
 slug: "/tr/docs/stdlib/security/overview"
 ---
 
@@ -149,6 +149,29 @@ core/security/
 `blake3_derive_key`, `HmacSha256`, `hmac_sha256`, `hkdf_extract_sha256`,
 `hkdf_expand_sha256`, `hkdf_sha256`, `HkdfError`, `constant_time_eq` ve
 `constant_time_compare` öğelerini yeniden dışa aktarır.
+
+## Hızlı örnek {#quick-example}
+
+```verum
+mount core.collections.list.{List};
+mount core.security.{Sha256, hmac_sha256, hkdf_sha256, constant_time_eq};
+
+fn main() {
+    let payload: [Byte; 5] = [0x68_u8, 0x65_u8, 0x6C_u8, 0x6C_u8, 0x6F_u8];
+    let digest = Sha256.digest(&payload[..]);
+
+    let key: [Byte; 4] = [0x01_u8, 0x02_u8, 0x03_u8, 0x04_u8];
+    let tag_a = hmac_sha256(&key[..], &digest[..]);
+    let tag_b = hmac_sha256(&key[..], &digest[..]);
+    assert(constant_time_eq(&tag_a[..], &tag_b[..]));
+
+    let mut derived: List<Byte> = List.new();
+    let salt: [Byte; 0] = [];
+    let info: [Byte; 4] = [0x76_u8, 0x31_u8, 0x2D_u8, 0x6B_u8];
+    hkdf_sha256(&salt[..], &key[..], &info[..], 32, &mut derived).unwrap();
+    assert_eq(derived.len(), 32);
+}
+```
 
 ## Belgelendirme haritası {#documentation-map}
 

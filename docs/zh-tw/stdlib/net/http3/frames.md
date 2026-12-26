@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/3 訊框編解碼器與串流型別輔助函式已實作於 core.net.h3.{frame, settings}；core-tests/net/h3/frame 目前在 INVENTORY.md 中為未驗證狀態（基本 DATA、GOAWAY 與控制串流前綴檢查於 core-tests/net/h3 中執行）。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "b0eef6387c63ed4d"
+canonicalSha256: "0c338434906e6664"
 slug: "/zh-tw/docs/stdlib/net/http3/frames"
 ---
 
@@ -119,6 +119,33 @@ SETTINGS Frame {
 - **用戶端對伺服器**：用戶端將接受的最後一個 `push_id`。
 
 超過該門檻的串流會以 `H3ErrorCode.H3_REQUEST_CANCELLED`（`0x010C`）遭拒。
+
+## 使用 HTTP/3 訊框 {#working-with-h3-frames}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.frame.{
+    H3Frame, encode_frame, decode_frame,
+    SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE,
+};
+
+fn main() {
+    let entries: List<(UInt64, UInt64)> = [
+        (SETTING_QPACK_MAX_TABLE_CAPACITY, 4_u64),
+        (SETTING_MAX_FIELD_SECTION_SIZE, 8_u64),
+    ];
+    let settings = H3Frame.SettingsFrame(entries);
+    assert(settings.is_control_stream_legal());
+    assert(!settings.is_request_stream_legal());
+
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&settings, &mut wire);
+
+    let (decoded, consumed) = decode_frame(wire.as_slice(), 0).unwrap();
+    assert_eq(consumed, wire.len());
+    assert(decoded.is_control_stream_legal());
+}
+```
 
 ## 延伸閱讀 {#see-also}
 

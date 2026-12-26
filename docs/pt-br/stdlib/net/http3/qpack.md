@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Os adaptadores de sessão core.net.http3.qpack são stable em core-tests/net/http3/qpack; as suítes granulares de core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} permanecem não verificadas em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "534a4e5c69128bc3"
+canonicalSha256: "54cc3d11c02879e0"
 slug: "/pt-br/docs/stdlib/net/http3/qpack"
 ---
 
@@ -121,6 +121,29 @@ Use `core.net.h3.qpack.{encode_field_section, decode_field_section}` para seçõ
 2. Alimente bytes ordenados do fluxo do codificador em `QpackDecoder.feed_encoder_stream` (instruções parciais ficam em buffer entre chamadas) e então chame `decode` com `stream_id` e a seção de campos completa.
 3. Em `DecodeOutput.Blocked`, retenha a seção codificada e tente novamente após a chegada de mais atualizações do codificador, ou chame `cancel_stream` ao abandonar o fluxo. Exceder o limite negociado de fluxos bloqueados retorna `BlockedStreamLimitExceeded`.
 4. Drene o retorno do decodificador com `take_decoder_stream` e alimente-o em `feed_decoder_stream` do par para que referências pendentes na tabela dinâmica possam ser liberadas.
+
+## Exemplo de seção de campos sem estado {#stateless-field-section-example}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+
+fn main() {
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+}
+```
 
 ## Veja também {#see-also}
 

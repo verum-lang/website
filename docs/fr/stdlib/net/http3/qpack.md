@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Les adaptateurs de session core.net.http3.qpack sont stables dans core-tests/net/http3/qpack ; les suites granulaires core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} restent non vérifiées dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "534a4e5c69128bc3"
+canonicalSha256: "54cc3d11c02879e0"
 slug: "/fr/docs/stdlib/net/http3/qpack"
 ---
 
@@ -121,6 +121,29 @@ Utilisez `core.net.h3.qpack.{encode_field_section, decode_field_section}` pour l
 2. Alimentez `QpackDecoder.feed_encoder_stream` avec les octets ordonnés du flux encodeur (les instructions partielles sont mises en tampon entre les appels), puis appelez `decode` avec `stream_id` et la section de champs complète.
 3. Sur `DecodeOutput.Blocked`, conservez la section encodée et réessayez après l’arrivée de nouvelles mises à jour de l’encodeur, ou appelez `cancel_stream` lors de l’abandon du flux. Dépasser la limite négociée de flux bloqués renvoie `BlockedStreamLimitExceeded`.
 4. Videz le retour du décodeur avec `take_decoder_stream` et transmettez-le au `feed_decoder_stream` du pair afin que les références en attente dans la table dynamique puissent être libérées.
+
+## Exemple de section de champs sans état {#stateless-field-section-example}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+
+fn main() {
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+}
+```
 
 ## Voir aussi {#see-also}
 

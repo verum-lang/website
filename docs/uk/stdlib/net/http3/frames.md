@@ -6,7 +6,7 @@ description: "Дротовий формат кожного типу фреймі
 status: unverified
 status_detail: "Кодеки фреймів HTTP/3 і допоміжні засоби типів потоків реалізовані в core.net.h3.{frame, settings}; core-tests/net/h3/frame наразі неперевірений в INVENTORY.md (базові перевірки DATA, GOAWAY та префіксів потоків керування виконуються в core-tests/net/h3)."
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "b0eef6387c63ed4d"
+canonicalSha256: "0c338434906e6664"
 slug: "/uk/docs/stdlib/net/http3/frames"
 ---
 
@@ -119,6 +119,33 @@ SETTINGS Frame {
 - **Від клієнта до сервера**: останній `push_id`, який клієнт прийме.
 
 Потоки поза цією межею відхиляються з кодом `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
+
+## Робота з фреймами HTTP/3 {#working-with-h3-frames}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.frame.{
+    H3Frame, encode_frame, decode_frame,
+    SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE,
+};
+
+fn main() {
+    let entries: List<(UInt64, UInt64)> = [
+        (SETTING_QPACK_MAX_TABLE_CAPACITY, 4_u64),
+        (SETTING_MAX_FIELD_SECTION_SIZE, 8_u64),
+    ];
+    let settings = H3Frame.SettingsFrame(entries);
+    assert(settings.is_control_stream_legal());
+    assert(!settings.is_request_stream_legal());
+
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&settings, &mut wire);
+
+    let (decoded, consumed) = decode_frame(wire.as_slice(), 0).unwrap();
+    assert_eq(consumed, wire.len());
+    assert(decoded.is_control_stream_legal());
+}
+```
 
 ## Див. також {#see-also}
 

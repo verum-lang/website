@@ -128,6 +128,32 @@ frames: List<QuicFrame>
 - **Coalescing (`core.net.quic.connection_sm.coalesce`)**: pass `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` entries into `CoalescePlan.new(version, dcid, scid, packets, pad_to)` and call `assemble(&plan)`. At most one short-header packet may appear, and only last (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` sets minimum datagram length up to `MAX_PLPMTU` by appending `PADDING` inside the final packet's authenticated payload (an empty plan with nonzero `pad_to` returns `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` and `parse_short_packet` return `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` reports wire bytes consumed across all variants; `InboundLongPacket` and `InboundShortPacket` expose `packet_number()` and `payload()`. Tag verification failures return `RxError.AeadFailure`.
 
+## Packet-number and header example {#packet-number-and-header-example}
+
+```verum
+mount core.net.quic.packet.{
+    Packet, parse_long, encode_packet_number_len, decode_packet_number,
+};
+
+fn main() {
+    // Truncate packet number 0x0001_0005 given largest_acked = 0x0001_0000.
+    let (truncated, pn_bytes) = encode_packet_number_len(65541_u64, Maybe.Some(65536_u64));
+    let recovered = decode_packet_number(65536_u64, truncated, (pn_bytes as UInt32) * 8_u32);
+    assert_eq(recovered, 65541_u64);
+
+    // Decode a plaintext Initial packet (1-byte PN, 4-byte DCID, empty SCID/token).
+    let raw: [Byte; 17] = [
+        0xC0_u8,
+        0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8,
+        0x04_u8, 0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8,
+        0x00_u8, 0x00_u8, 0x04_u8, 0x02_u8,
+        0x01_u8, 0x02_u8, 0x03_u8,
+    ];
+    let packet = parse_long(&raw[..]).unwrap();
+    assert(packet is Packet.Long(_));
+}
+```
+
 ## See also
 
 - [`core.net.quic` overview](/docs/stdlib/net/quic/) — module map and conformance status.

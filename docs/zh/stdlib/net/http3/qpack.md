@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.http3.qpack 会话适配器在 core-tests/net/http3/qpack 中已稳定（stable）；细粒度的 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 测试套件在 INVENTORY.md 中仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "534a4e5c69128bc3"
+canonicalSha256: "54cc3d11c02879e0"
 slug: "/zh/docs/stdlib/net/http3/qpack"
 ---
 
@@ -121,6 +121,29 @@ else:
 2. 将有序的编码器流字节喂入 `QpackDecoder.feed_encoder_stream`（跨调用会缓冲不完整指令），随后使用 `stream_id` 与完整的字段节调用 `decode`。
 3. 遇到 `DecodeOutput.Blocked` 时，保留已编码字段节并在收到更多编码器更新后重试，或者在放弃该流时调用 `cancel_stream`。超过协商的阻塞流上限会返回 `BlockedStreamLimitExceeded`。
 4. 使用 `take_decoder_stream` 排空解码器反馈，并将其喂给对端的 `feed_decoder_stream`，以便释放未决的动态表引用。
+
+## 无状态字段节示例 {#stateless-field-section-example}
+
+```verum
+mount core.collections.list.{List};
+mount core.net.h3.qpack.{
+    QpackHeaderField, encode_field_section, decode_field_section,
+};
+
+fn main() {
+    let headers: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method".clone(), value: "GET".clone() },
+        QpackHeaderField { name: ":scheme".clone(), value: "https".clone() },
+        QpackHeaderField { name: ":path".clone(), value: "/".clone() },
+    ];
+
+    let encoded = encode_field_section(&headers);
+    let decoded = decode_field_section(encoded.as_slice()).unwrap();
+    assert_eq(decoded.len(), 3);
+    assert_eq(decoded[0].name, ":method");
+    assert_eq(decoded[0].value, "GET");
+}
+```
 
 ## 另见 {#see-also}
 
