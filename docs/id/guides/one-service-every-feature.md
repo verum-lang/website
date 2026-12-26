@@ -4,7 +4,7 @@ title: Satu layanan, setiap fitur
 description: "Registri paket yang dibangun dengan fitur-fitur yang dimiliki Verum dan tidak dimiliki sebagian besar bahasa — masing-masing mendapatkan tempatnya berdasarkan aturan nyata."
 locale: "id"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "9de46e245b328168"
+canonicalSha256: "2a47cf1b54d0705f"
 slug: "/id/docs/guides/one-service-every-feature"
 ---
 
@@ -17,7 +17,10 @@ waktu adalah masukan alih-alih fakta ambien. Setiap aturan di bawah ini dinyatak
 dalam sistem tipe atau dibuktikan oleh kompilator, dan setiap bagian menjelaskan
 biaya dari alternatifnya.
 
-Tidak ada yang bersifat aspirasional di sini — kode ini dikompilasi dan dijalankan.
+Tidak ada yang bersifat aspirasional di sini — cuplikan di bawah ini adalah
+petikan terfokus dari layanan registri paket yang dikompilasi dan dapat
+dijalankan, dengan menghilangkan kode pelengkap penyimpanan dan pembantu yang
+tidak berkaitan dengan fitur yang ditampilkan.
 
 ## Invarian berada di dalam tipe {#the-invariant-lives-in-the-type}
 
@@ -142,7 +145,8 @@ pure fn d(x: &mut Int) -> Int { *x = 1; 1 }  E503 … side effects: Mutates
 Perhatikan apa yang *tidak* ditolak: `pure fn` boleh menetapkan nilai ke variabel
 lokalnya sendiri. Perulangan yang berakumulasi ke `let mut acc` sama murninya
 dengan operasi `fold` yang diuraikannya, karena tidak ada pemanggil yang dapat
-mengamatinya. Properti tersebut melacak efek yang dapat diamati, bukan sintaks.
+mengamatinya. Properti komputasional melacak efek samping yang dapat diamati,
+bukan mutabilitas sintaktis.
 
 Di Haskell pelapisan ini dilakukan secara manual dengan monad transformer. Di sini
 hal itu disimpulkan secara otomatis, dan anotasinya diperiksa terhadap hasil inferensi.
@@ -254,6 +258,8 @@ besar bahasa menjawab hal itu sekali, untuk seluruh program:
 Verum menjadikannya keputusan per referensi, dengan bawaan yang aman:
 
 ```verum
+type Blob is { name: Text, size: Int };
+
 // tingkat 0 — tidak ada yang ditulis, dan referensi diperiksa generasinya
 pure fn describe(b: &Blob) -> Text { b.name }
 
@@ -272,7 +278,7 @@ referensi yang tidak dapat dibuktikan kompilator **tidak dapat dieja seperti itu
 
 ```verum
 fn leak() -> &checked Blob {
-    let local = Blob { size: 1 };
+    let local = Blob { name: "pkg", size: 1 };
     &checked local        // error<E312>: `local` does not live long enough
 }
 ```

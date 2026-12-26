@@ -5,7 +5,7 @@ description: "Arka uçtan bağımsız nesne depolama alt sistemi — ObjectStore
 status: regression-only
 locale: "tr"
 canonicalId: "stdlib/storage"
-canonicalSha256: "58b1b6b06650ed2f"
+canonicalSha256: "173c51f0d153ac4d"
 slug: "/tr/docs/stdlib/storage"
 ---
 
@@ -148,7 +148,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Hata taksonomisi {#error-taxonomy}
 
-`StorageError`, `Display` ve `Debug` uygular (`PartialEq` veya `Eq` uygulamaz):
+`StorageError`; `Display`, `Debug`, `PartialEq` ve `Eq` uygular (varyantlar ve yükler arasında yapısal eşitlik):
 
 | Varyant | Yük | Anlam |
 | --- | --- | --- |

@@ -4,7 +4,7 @@ title: "Nicel Türler (Atkey QTT)"
 description: "Verum dokümantasyonu: Nicel Türler (Atkey QTT)."
 locale: "tr"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "e06405c8e85d8982"
+canonicalSha256: "5d7386af3a4932ce"
 slug: "/tr/docs/verification/quantitative-types"
 ---
 
@@ -45,7 +45,7 @@ Kanonik biçim, bir parametrenin önüne eklenen `@quantity(...)`
 özniteliğidir:
 
 ```verum
-public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
+public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes, IoError>;
 public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
@@ -79,7 +79,7 @@ döndürerek).
 | `@quantity(affine)` | reddedilir — `affine` *tür düzeyi* bir değiştiricidir (bkz. §6), ancak Atkey QTT’de bağlayıcı niceliği değildir |
 | `@quantity` (argümansız) | reddedilir — gerekli argüman eksik |
 | `@quantity(0, 1)` | reddedilir — tam olarak bir argüman gereklidir |
-| `@inline(0)` | etkisiz — öznitelik adı `quantity` olmadığı için `from_attribute` `None` döndürür |
+| `@inline(0)` | etkisiz — öznitelik adı `quantity` olmadığı için `from_attribute` `Maybe.None` döndürür |
 
 Yukarıdaki her reddetme yolu, derleyicinin öznitelik işleme test
 paketindeki ayrıştırıcı test fikstürleriyle kapsanmaktadır; bu nedenle
@@ -93,7 +93,6 @@ değişikliği hem de eşlik eden bir test gerektirir.
 ### 3.1 Dosya tanıtıcısı doğrusallığı (q=1) {#3-1-file-handle-linearity-q-1}
 
 ```verum
-@quantity(1)
 public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     let bytes = read_all(f);   // f tam olarak bir kez kullanıldı — GEÇERLİ
     bytes
@@ -207,7 +206,7 @@ nicelik *kullanım sayısını* izlerken iyileştirme *değer yüklemini* izler.
 İkisi de aynı bağlayıcıyı süsleyebilir:
 
 ```verum
-public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte> { self.len() <= 4096 }) -> Bytes;
 ```
 
 İyileştirme denetimi (`verum_kernel` içindeki `K-Refine`) ve QTT kullanım
@@ -220,15 +219,15 @@ dolaşımı (`verum_types::qtt_usage`), etkileşime girmeden aynı AST düğüm�
 
 ```verum
 public fn debit_account(
-    @quantity(1) tx: Transaction{state == Open},
+    @quantity(1) tx: Transaction { self.state == TxState.Open },
     amount: Int,
-) -> Transaction{state == Closed};
+) -> Transaction { self.state == TxState.Closed };
 ```
 
 Doğrusal disiplin işlemin *tam olarak bir kez* tüketilmesini sağlar (çifte
-harcama yok); iyileştirme ise girişte durumun `Open` ve çıkışta `Closed`
-olmasını sağlar. Verum’un birleşimi, F\* ve Liquid Haskell’in ayrı ayrı
-yaptıklarını bir arada sunar.
+harcama yok); iyileştirme ise girişte durumun `TxState.Open` ve çıkışta
+`TxState.Closed` olmasını sağlar. Verum’un birleşimi, F\* ve Liquid
+Haskell’in ayrı ayrı yaptıklarını bir arada sunar.
 
 ### 5.3 CBGR bellek güvenliği {#5-3-cbgr-memory-safety}
 
@@ -242,7 +241,7 @@ alabilir:
 public fn write_through(
     @quantity(1) handle: FileHandle,
     buf: &checked [Byte],
-) -> Result<()>;
+) -> Result<(), IoError>;
 ```
 
 ### 5.4 Bağlam sistemi {#5-4-context-system}
@@ -292,8 +291,9 @@ diğer çağrı yerleri kısıtlanmaz).
 ## 7. CLI iş akışı {#7-cli-workflow}
 
 ```bash
-verum check src/                     # @quantity(...) özniteliğini ayrıştırır ve çıkarım sonrası QTT kullanım dolaşımını çalıştırır
-verum verify src/                    # sözleşmeler ve iyileştirmeler üzerinde biçimsel doğrulama çalıştırır
+verum check                          # @quantity(...) özniteliğini ayrıştırır ve çıkarım sonrası QTT kullanım dolaşımını çalıştırır
+verum verify                         # projedeki sözleşmeler ve iyileştirmeler üzerinde biçimsel doğrulama çalıştırır
+verum verify src/main.vr             # tek bir .vr dosyasını doğrular
 verum audit --epsilon                # @enact (Actic) nicelikten bağımsızdır
 ```
 

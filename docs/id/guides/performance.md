@@ -4,7 +4,7 @@ title: Kinerja
 description: Mengukur, memahami, dan meningkatkan kinerja Verum.
 locale: "id"
 canonicalId: "guides/performance"
-canonicalSha256: "d41a32ef8b94e960"
+canonicalSha256: "741822b300f68ccc"
 slug: "/id/docs/guides/performance"
 ---
 
@@ -48,20 +48,33 @@ verum analyze --refinement               # cakupan penyempurnaan
 verum build --timings                    # waktu kompilasi per fase
 ```
 
-Tulis tolok ukur dengan pembantu `Bencher`:
+Tulis tolok ukur sebagai fungsi `@bench` tanpa argumen (ditemukan di
+`benches/`, `tests/`, dan `src/` oleh `verum bench`):
 
 ```verum
+const ITERS: Int = 200;
+
 @bench
-fn bench_sort_10k(b: &mut Bencher) {
-    let data = generate_test_vec(10_000);
-    b.iter(|| data.clone().sorted());
+fn bench_sort_10k() {
+    let data = generate_test_list(10_000);
+    let mut i = 0;
+    while i < ITERS {
+        let _ = data.sorted();
+        i += 1;
+    }
 }
 ```
+
+`verum bench` memanggil setiap fungsi `@bench` tanpa argumen melintasi fase
+pemanasan (*warm-up*) dan pengukuran, serta menghitung median dan interval
+kepercayaan. (Untuk harness pewaktuan terprogram di dalam kode di luar
+`verum bench`, `core.runtime.Bencher` menyediakan `Bencher.new()` dan
+`.iter(...)`.)
 
 Jangan pernah melakukan mikro-optimasi sebelum memrofilkan. Secara khusus:
 
 - **Overhead CBGR sering kali nol** (dipromosikan ke `&checked T`).
-- **LLVM melakukan inlining secara agresif** pada `optimize = "aggressive"`.
+- **LLVM melakukan inlining secara agresif** pada `[optimization] level = 3` (build rilis).
 - **`Iterator.fold` umumnya sama cepatnya dengan perulangan tulisan tangan.**
 
 ## 5 peningkatan terbesar {#the-top-5-wins}
@@ -79,8 +92,13 @@ selalu ukur pada build rilis.
 
 ```toml
 [profile.release]
-lto = "thin"           # atau "full" untuk satu persen tambahan dengan biaya kompilasi jauh lebih tinggi
-codegen-units = 1      # unit translasi lebih sedikit = inlining lebih baik
+opt_level = 3
+lto = true
+codegen_units = 1      # unit translasi lebih sedikit = inlining lebih baik
+
+[lto]
+enabled = true
+mode = "thin"          # atau "full" untuk satu persen tambahan dengan biaya kompilasi jauh lebih tinggi
 ```
 
 LTO `thin` memberikan sebagian besar manfaat dengan ~2× waktu kompilasi tanpa
@@ -89,10 +107,10 @@ LTO. LTO `full` menambah beberapa persen ekstra dengan 5–10× waktu kompilasi.
 ### 3. CPU spesifik-target {#3-target-specific-cpu}
 
 ```toml
-[build]
-target-cpu = "native"       # untuk mesin tempat Anda melakukan deployment
+[llvm]
+target_cpu = "native"       # untuk mesin tempat Anda melakukan deployment
 # atau untuk baseline ISA tertentu:
-target-cpu = "x86_64-v3"
+target_cpu = "x86_64-v3"
 ```
 
 `native` membuka AVX2 / AVX-512 / BMI / FMA / apa pun yang dimiliki target.
@@ -139,16 +157,17 @@ Lihat [`simd`](/id/docs/stdlib/simd).
 ### Pengiriman CPU waktu-jalan dengan `@multiversion` {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
 :::caution{title="Kompilasi versi tunggal"}
 
-Atribut ini diterima dan variannya dicatat, tetapi kompilator memancarkan satu
-badan terkompilasi tunggal tanpa pengiriman CPUID waktu-jalan. Tulis
-implementasi bawaan agar lengkap dan benar dengan sendirinya, karena itu adalah
-satu-satunya versi yang dieksekusi.
+`@multiversion` memerlukan setidaknya satu entri `variant = "features"`
+bernamai; variannya dicatat oleh *front end*, tetapi kompilator memancarkan
+satu badan terkompilasi tunggal tanpa pengiriman CPUID waktu-jalan. Tulis
+implementasi bawaan agar lengkap dan benar dengan sendirinya, karena itu
+adalah satu-satunya versi yang dieksekusi.
 
 :::
 
@@ -156,7 +175,7 @@ satu-satunya versi yang dieksekusi.
 
 ```verum
 @inline(always)
-fn bounds_check(xs: &[T], i: Int) { assert(i < xs.len()); }
+fn bounds_check<T>(xs: &[T], i: Int) { assert(i < xs.len()); }
 
 @hot
 fn ray_intersect(...) { ... }
@@ -171,14 +190,14 @@ ini untuk kasus yang ditunjukkan pemrofilan sebagai hal penting.
 ### Petunjuk unrolling perulangan dan vektorisasi {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(factor = 4)
+@unroll(4)                  // jumlah posisional N, atau @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
     for x in xs { s += x; }
     s
 }
 
-@vectorize(lanes = 8)
+@vectorize(width = 8)       // atau posisional @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
@@ -206,8 +225,9 @@ Setiap `Heap.new` / `Shared.new` adalah sebuah alokasi. Untuk jalur panas yang
 membuat banyak nilai heap berumur pendek, pertimbangkan:
 
 1. **Penyangga lokal** yang digunakan kembali lintas iterasi.
-2. **Arena** (`GenerationalArena<T>`) — satu alokasi di muka, pembebasan
-   massal O(1).
+2. **Arena** (`core.mem.arena.GenerationalArena`) — arena *bump* byte
+   non-generik dengan pertumbuhan *pinning* berpotongan (*chunked*) dan
+   reset massal O(1).
 
 ### Utamakan `&[T]` daripada `List<T>` dalam parameter {#prefer-t-over-list-in-parameters}
 
@@ -235,24 +255,26 @@ Profilkan keduanya.
 
 ### Jangan `await` di dalam penjaga `Mutex` {#don-t-await-inside-a-mutex-guard}
 
-Menserialisasikan segalanya melalui kunci. Sebaliknya: kumpulkan pekerjaan yang
-Anda perlukan, lepaskan penjaga, lalu lakukan `await`.
+`core.sync.mutex.Mutex.lock()` bersifat sinkron dan memblokir utas OS.
+Menahan `MutexGuard`-nya melintasi titik `.await` memblokir utas pekerja dan
+menserialisasikan tugas lainnya. Kumpulkan pekerjaan yang Anda perlukan,
+lepaskan penjaga, lalu lakukan `await`:
 
 ```verum
 // Jangan
-let mut guard = mu.lock().await;
-let data = guard.fetch_or_load().await;     // memblokir pemanggil lain
+let mut guard = mu.lock().unwrap();
+let data = guard.fetch_or_load().await;     // memblokir utas pekerja melintasi .await
 guard.commit(data);
 
 // Lakukan
 let info;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     info = g.take_request_info();
 }
 let data = remote_fetch(info).await;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     g.commit(data);
 }
 ```
@@ -268,9 +290,11 @@ tugas lainnya.
 
 ### Pilih eksekutor yang tepat {#pick-the-right-executor}
 
-`full` adalah bawaannya. Untuk beban kerja berutas-tunggal yang sensitif
-terhadap latensi (gim, GUI, embedded), coba `single_thread` — menghilangkan
-overhead sinkronisasi pada setiap kebangkitan tugas.
+Konfigurasikan penjadwal async di bawah `[runtime].async_scheduler` dalam
+`verum.toml`. `work_stealing` adalah bawaannya (`multi_threaded` juga
+tersedia). Untuk beban kerja berutas-tunggal yang sensitif terhadap latensi
+(gim, GUI, embedded), pilih `single_threaded` — menghilangkan overhead
+sinkronisasi lintas utas pada setiap kebangkitan tugas.
 
 ## Kinerja verifikasi {#verification-performance}
 
@@ -300,13 +324,17 @@ Jika `verum build` lambat pada build bersih:
 
 ```toml
 [profile.dev]
-codegen-units = 256      # paralelisme lebih banyak
-lto = "off"
+codegen_units = 256      # paralelisme lebih banyak
+lto = false
 incremental = true
 
 [profile.release]
-codegen-units = 16
-lto = "thin"
+codegen_units = 16
+lto = true
+
+[lto]
+enabled = true
+mode = "thin"
 ```
 
 `verum build --timings` menunjukkan ke mana waktu dihabiskan. Titik panas umum:

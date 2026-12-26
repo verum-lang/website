@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` jest najsłabszym modułem w drzewie — negacja na odbiorniku całkowitoliczbowym nie jest rozsyłana, z czego wynikają kolejne błędy w dalszej części. `bigint` jest kompletny."
 locale: "pl"
 canonicalId: "stdlib/text"
-canonicalSha256: "f5c60aceb6bb37c6"
+canonicalSha256: "4bb4f28371832dd5"
 slug: "/pl/docs/stdlib/text"
 ---
 
@@ -934,15 +934,22 @@ czyli kolację udostępnianą od razu przez natywny port SQLite.
 
 ## Numeryczne reprezentacje tekstowe {#numeric-text-representations}
 
-Pięć podmodułów w `core.text.numeric`:
+Pięć podmodułów w `core.text.numeric` (pełna referencja znajduje się w [`core.text.numeric`](./decimal.md)):
 
 | Moduł | Typ | Przeznaczenie |
 |---|---|---|
 | `decimal` | `Decimal { coefficient: Int, scale: Int }` | Stała precyzja (skala 0..=18, 64-bitowy współczynnik `Int` ze znakiem). Kodek PG `NUMERIC`. Obciążenia finansowe. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Liczba całkowita ze znakiem o dowolnej precyzji (fragmenty o podstawie `10^9`, little-endian). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Odpowiednik `Decimal` ze współczynnikiem `BigInt`. Skala do 1024. |
-| `rational` | `Rational { num: BigInt, den: BigInt }` | Dokładna arytmetyka wymierna w postaci kanonicznej skróconej (euklidesowe NWD). |
+| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | Dokładna arytmetyka wymierna w postaci kanonicznej skróconej (euklidesowe NWD). |
 | `modular` | (funkcje wolne) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
+
+Pokrycie standardowych protokołów w `core.text.numeric`:
+
+- `Decimal` implementuje `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` oraz `Ord`.
+- `RoundingMode` implementuje `Clone`, `Copy`, `Display`, `Debug`, `PartialEq` oraz `Eq`.
+- `BigInt`, `BigDecimal` i `Rational` implementują `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` oraz `Ord`.
+- Wszystkie pięć typów błędów (`DecimalError`, `BigIntError`, `BigDecimalError`, `RationalError`, `ModularError`) implementują `Clone`, `Display`, `Debug`, `PartialEq` oraz `Eq`.
 
 ### `Decimal` {#decimal}
 
@@ -1004,7 +1011,7 @@ Taka sama powierzchnia API jak `Decimal`, lecz ze współczynnikiem `BigInt`. `M
 ### `Rational` {#rational}
 
 Dokładna arytmetyka wymierna. Zawsze w postaci kanonicznej (skróconej przez NWD). API obejmuje
-`add` / `sub` / `mul` / `div` / `inv` oraz `parse_rational`.
+`add` / `sub` / `mul` / `div` / `reciprocal` oraz `parse_rational`.
 
 ### `modular` {#modular}
 

@@ -4,7 +4,7 @@ title: "Otomatik makale üreticisi"
 description: "Verum dokümantasyonu: Otomatik makale üreticisi."
 locale: "tr"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "61ccad16b17c32cf"
+canonicalSha256: "f701dc7fbabbc1d5"
 slug: "/tr/docs/tooling/auto-paper"
 ---
 
@@ -296,5 +296,9 @@ aşamaya bağlanabilir; böylece her CI çalıştırması işlenmiş çıktılar
 - **[Doğrulama → kanıt derlemleri](/tr/docs/verification/proof-corpora)** —
   derlem düzeyindeki kurallar (dosya yerleşimi, çerçeve atfı, kanıt dürüstlüğü).
 - **[Doğrulama → kanıt dışa aktarımı](/tr/docs/verification/proof-export)** —
-  dikey dışa aktarım hattı (Coq / Lean / Dedukti / Metamath için yalnızca
-  ifade içeren sertifikalar).
+  dışa aktarım durumu ve yapıt sınırları (`verum export` şu anda `typed-ir`
+  ve `owl2-fs` hedeflerini etkinleştirir; Coq, Lean, Dedukti, Agda ve Metamath
+  gibi yabancı kanıt hedeflerini yazmadan önce reddeder; denetlenmiş yerel
+  kanıt terimleri için
+  [yerel kanıt yeniden oynatma](/tr/docs/tooling/native-proof-replay)
+  sayfasını kullanın).

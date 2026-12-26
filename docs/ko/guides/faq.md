@@ -4,7 +4,7 @@ title: 자주 묻는 질문(FAQ)
 description: 설치하기 전에 궁금했던 질문에 대한 답변입니다.
 locale: "ko"
 canonicalId: "guides/faq"
-canonicalSha256: "447b7e531c7b521b"
+canonicalSha256: "3ce12e93edbaab4b"
 slug: "/ko/docs/guides/faq"
 ---
 
@@ -14,10 +14,9 @@ slug: "/ko/docs/guides/faq"
 
 ### 현재 안정성 수준은 어떠한가요? {#what-is-the-current-stability}
 
-문서화된 기능 집합은 모두 구현되어 테스트되었습니다: 정제 타입,
-의존 타입, 큐비컬 HoTT, SMT 검증, VBC(Verum 바이트코드) 인터프리터,
-LLVM AOT가 모두 단일 `verum` 바이너리로 제공됩니다.
-1,507개 적합성 검사 중 1,506개가 통과합니다(99.93%). 비교적 최신
+문서화된 핵심 기능 집합은 적합성 스위트에서 구현 및 검증되고 있습니다:
+정제 타입, 의존 타입, 큐비컬 HoTT, SMT 검증, VBC(Verum 바이트코드) 인터프리터,
+LLVM AOT가 모두 단일 `verum` 바이너리로 제공됩니다. 비교적 최신
 기능(큐비컬 정규화, MLIR GPU) 주변에는 아직 거친 부분이 남아 있습니다.
 초기 도입자 수준의 마찰이 있을 수 있습니다.
 
@@ -27,19 +26,23 @@ LLVM-AOT 빌드는 **네이티브 C와 동등한 수준(1×)을 기준**으로 �
 동등 수준 미만으로 실행되는 워크로드는 감수해야 할 범위가 아니라 해결해야 할
 결함으로 다룹니다.
 [CBGR(권한 기반 세대 참조) 모델](/ko/docs/language/cbgr)은 승격되지 않은
-역참조에 1.2–1.7 ns(`production_targets` 벤치마크에서 측정되었으며, ≤ 15 ns
-설계 목표보다 훨씬 낮음)를 추가합니다 — 대부분의 코드에서는 눈에 띄지 않으며,
-타이트한 루프에서만 측정 가능합니다(이 경우에도 이스케이프 분석이
-대개 이를 제거합니다).
+Tier-0 역참조에 **< 15 ns** 설계 목표를 적용합니다 — 대부분의 코드에서는
+눈에 띄지 않으며 이스케이프 분석이 참조를 `&checked T`로 승격하는 경우
+완전히 제거(`0 ns`)됩니다.
 
 ### 임베디드 / 베어메탈 작업에 사용할 수 있나요? {#can-i-use-it-for-embedded-bare-metal-work}
 
-네. `verum.toml`은 `runtime = "embedded"`(스택 할당기, 힙 없음)와
-`runtime = "no_runtime"`(커널 / 부트로더)를 지원합니다. 생성된 AOT
-프로그램은 Linux/FreeBSD에서는 직접 시스템 콜을, macOS에서는 libSystem을,
-Windows에서는 kernel32/ntdll을, 임베디드 타깃에서는 베어메탈 기능을
-요구합니다. 네이티브 구현 공백이 일부 남아 있으므로 독립 실행형(freestanding)
-배포용 아티팩트에 의존하기 전에 [AOT libc 비의존 현황](/ko/docs/architecture/no-libc-architecture)을
+네. 표준 라이브러리는 `@cfg(runtime = "embedded")`(스택 전용, 힙 없음)와
+`@cfg(runtime = "none")`(런타임 없음, `core/sys/no_runtime.vr`)으로
+독립 실행형(freestanding) 및 최소 타깃을 구분합니다. `verum.toml`에서
+`[runtime]`은 문자열 `runtime = "..."` 키를 받는 대신 런타임 동작(`cbgr_mode`,
+`async_scheduler`, `heap_policy` 등)을 구성합니다. 정확한 프로파일 매트릭스와
+현재 CLI 선택기 제한 사항은
+[런타임 티어 및 프로파일](/ko/docs/architecture/runtime-tiers#axis-3-runtime-profiles)을
+참고하세요. 생성된 AOT 프로그램은 Linux/FreeBSD에서는 직접 시스템 콜을,
+macOS에서는 libSystem을, Windows에서는 kernel32/ntdll을, 임베디드 타깃에서는
+베어메탈 기능을 요구합니다. 네이티브 구현 공백이 일부 남아 있으므로 독립
+실행형 배포용 아티팩트에 의존하기 전에 [AOT libc 비의존 현황](/ko/docs/architecture/no-libc-architecture)을
 확인하세요. 호스트 CLI와 인터프리터는 별도의 클린 OS 호환성 요구사항을
 가지며 libc를 사용할 수 있습니다.
 
@@ -47,13 +50,15 @@ Windows에서는 kernel32/ntdll을, 임베디드 타깃에서는 베어메탈 �
 
 아니요. CBGR이 메모리 모델입니다: 단독 소유권(`Heap<T>`), 원자적
 참조 카운팅 기반 공유(`Shared<T>`), 그리고 역참조 시 세대 카운터를
-검사하는 빌림 참조(`&T`, 1.2–1.7 ns)로 구성됩니다. GC 멈춤 현상이 없습니다.
+검사하는 빌림 참조(`&T`, `< 15 ns` 설계 목표, 이스케이프 분석으로 승격 시
+`0 ns`)로 구성됩니다. GC 멈춤 현상이 없습니다.
 
 ### 비동기는 어떻게 지원되나요? {#what-about-async}
 
 일급 기능으로 지원됩니다: `async fn`, `.await`, 작업 훔치기(work-stealing)
-실행기, 비동기 채널 / 뮤텍스 / 읽기-쓰기 락, `nursery`를 통한 구조화된
-동시성, 키워드 표현식인 `select`를 제공합니다. 자세한 내용은
+실행기, 비동기 채널, 브로드캐스트, 세마포어, `nursery`를 통한 구조화된
+동시성, 키워드 표현식인 `select`를 제공합니다(이와 함께 `core.sync`에서
+동기식 `Mutex`와 `RwLock`도 제공). 자세한 내용은
 [async](/ko/docs/stdlib/async)를 참고하세요.
 
 ### Windows / macOS / Linux에서 동작하나요? {#does-it-work-on-windows-macos-linux}
@@ -88,7 +93,7 @@ iOS와 Android 타깃은 아직 지원되지 않습니다.
 
 ### 솔버가 타임아웃되면 어떻게 되나요? {#what-happens-when-the-solver-times-out}
 
-검증 의무당 기본 타임아웃은 5초입니다. 타임아웃 시 폴백 경로가 다른
+검증 의무당 기본 타임아웃은 10초(`solver_timeout_ms = 10000`)입니다. 타임아웃 시 폴백 경로가 다른
 솔버로 재시도합니다. `verum.toml [verify]`의 `solver_timeout_ms` 및
 모듈별 `[verify.modules."my.module"]` 재정의를 통해 설정할 수 있습니다.
 
@@ -113,11 +118,13 @@ iOS와 Android 타깃은 아직 지원되지 않습니다.
 그것이 주된 용도입니다:
 
 ```verum
-type Port     is Int  { 1 <= self && self <= 65535 };
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type NonEmpty is List { self.len() > 0 };
+type Port        is Int     { 1 <= self && self <= 65535 };
+type AsciiToken  is Text    { self.len() > 0 && self.is_ascii() };
+type NonEmpty<T> is List<T> { self.len() > 0 };
 ```
 
+이메일 주소처럼 전체 정규표현식 형식을 검증해야 하는 경우에는 경계에서
+`core.text.regex.Regex.new`로 검증하고 그 결과를 뉴타입으로 감싸세요.
 [정제 패턴](/ko/docs/cookbook/refinements)을 참고하세요.
 
 ### `List<T>`와 `Vec<T>`의 차이는 무엇인가요? {#what-s-the-difference-between-list-and-vec}
@@ -211,7 +218,7 @@ CLI 매니페스트는 IPFS 의존성 필드를 거부합니다. 지원되는 �
 
 ### 왜 세 가지 참조 티어가 있나요? {#why-three-reference-tiers}
 
-티어가 하나뿐이라면 매번 검사 비용을 내거나(1.2–1.7 ns — 작지만
+티어가 하나뿐이라면 매번 검사 비용을 내거나(`< 15 ns` 설계 목표 — 작지만
 핫 루프에서는 무료가 아님) 항상 비용이 0이어야(기본값으로 쓰기엔
 너무 위험함) 하기 때문입니다. 이스케이프 분석은 안전성이 증명되는 경우
 `&T`를 `&checked T`로 자동 승격하므로, 사용자는 인체공학을 유지하면서
@@ -219,9 +226,10 @@ CLI 매니페스트는 IPFS 의존성 필드를 거부합니다. 지원되는 �
 
 ### 왜 매크로에 `!` 대신 `@`를 쓰나요? {#why-not-for-macros}
 
-Verum에서 `!`는 논리 NOT 연산자이며, 위치 기반으로 전달할 매크로 인자가
-없기 때문입니다. `@` 접두사는 다른 컴파일 타임 구문(`@derive`, `@cfg`,
-`@verify`, 사용자 정의 매크로 `@sql_query`)과 일관됩니다.
+`!`는 논리 NOT과 never 타입을 위해 예약되어 있으므로, Verum은 컴파일 타임
+구문(`@derive`, `@cfg`, `@verify`, 및 `@sql_query` 같은 사용자 정의 매크로)에
+일관되게 `@` 접두사를 사용하고, `print(...)`와 `assert(...)` 같은 내장
+연산은 일반 함수로, `f"..."`는 포맷 리터럴로 제공합니다.
 
 ### 왜 패키지 관리자를 `cog`라고 이름 붙였나요? {#why-name-the-package-manager-cog}
 

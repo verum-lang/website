@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: "커널 모듈 맵 — 신뢰 인프라 목록"
-description: "`kernel` 크레이트의 모든 모듈, 각 모듈의 역할, 부여되는 신뢰 수준, 그리고 감사 게이트에서의 활용 방식을 설명합니다."
+description: "verum_kernel 크레이트의 모든 모듈, 각 모듈의 역할, 부여되는 신뢰 수준, 그리고 감사 게이트에서의 활용 방식을 설명합니다."
 slug: "/ko/docs/verification/kernel-module-map"
 locale: "ko"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "2c99eefaea56449e"
+canonicalSha256: "6916bfc2844a01e8"
 ---
 
 # 커널 모듈 맵 {#kernel-module-map}
@@ -26,16 +26,18 @@ canonicalSha256: "2c99eefaea56449e"
 
 | 모듈 | 역할 |
 |--------|------|
-| `proof_checker` | 치환 기반 Π/Σ/Id 검사기: 양방향 `infer` / `check`, 유니버스 처리, fuel로 제한된 `whnf`, 그리고 변수 포획 회피 치환(capture-avoiding substitution). |
+| `proof_checker` | 치환 기반 Π/Σ/Id, 1차 인덱스 귀납(indexed-inductive), 투명한 `Let` 검사기(17개 규칙): 양방향 `infer` / `check`, 유니버스 처리, fuel로 제한된 `whnf`, 그리고 변수 포획 회피 치환(capture-avoiding substitution). |
 | `proof_checker_nbe` | 클로저와 레벨 인덱스 인용(level-indexed quotation)을 사용하는 평가에 의한 정규화(NbE) 검사기. 제공된 판단에 대한 일치성 검사는 [차분 테스팅](./two-kernel-architecture.md)을 참조하십시오. |
-| `kernel_registry::KernelV0Kernel` | 매니페스트 기반 부트스트랩 검증기. 구조적 검사, 선언된 풋프린트 및 내장 함수 진단은 네이티브 증명 항의 리플레이를 대체하지 않습니다. |
 | `proof_checker_meta` | `shift_universes`와 `shift_universes_in_context`를 포함한 유니버스 승격 연산. 항 변환 자체는 자기 일관성 정리를 확립하지 않습니다. |
-| `support` | 공유 `CoreTerm` 정규화기 제품군(`NORMALIZE_STEP_LIMIT`으로 제한된 드라이버 상의 `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`), 포획 회피 `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, 입방체 면/구간 마커(`is_face_top` / `is_face_bot` / `is_interval_one`), 그리고 SMT 인증서 리플레이 인터페이스(`replay_smt_cert` / `replay_smt_cert_with_obligation`). Π/Σ/Id 관점에서의 계층 A 신뢰 대상은 아니지만, 정규화기를 소비하는 **모든** 확장 커널 규칙에 대해서는 계층 A 신뢰 대상입니다. |
-| `term` | `CoreTerm` 데이터 타입 — 증명 항 표현. Π/Σ + 입방체(PathTy/Refl/PathOver/HComp/Transport/Glue) + 정제 + 몫(Quotient/QuotIntro/QuotElim) + 귀납(Inductive/Elim) + SMT-proof + 프레임워크 공리 + Diakrisis(EpsilonOf/AlphaOf/ModalBox/ModalDiamond/ModalBigAnd/Shape/Flat/Sharp)를 포괄하는 31개 생성자. |
+| `support` | 공유 `CoreTerm` 정규화기 제품군(`NORMALIZE_STEP_LIMIT`으로 제한된 드라이버 상의 `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`), 포획 회피 `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, 입방체 면/구간 마커(`is_face_top` / `is_face_bot` / `is_interval_one`), 그리고 fail-closed `replay_smt_cert` / `replay_smt_cert_with_obligation` 엔벨로프 검증기(엔벨로프 스키마/해시를 검증한 뒤 `Err(KernelError::UnsupportedSmtCertificate)` 반환). |
+| `term` | `CoreTerm` 데이터 타입 — 증명 항 표현. `Var` / `Constructor` / `Universe` / Π / Σ + 입방체(`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + 정제 + 몫(`Quotient` / `QuotIntro` / `QuotElim`) + 귀납(`Inductive` / `Elim`) + SMT 엔벨로프(`SmtProof`) + 프레임워크 공리 + Diakrisis(`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`)를 포괄하는 32개 생성자. |
 | `ctx` | 타이핑 컨텍스트(`Context`) + 프레임워크 공리 귀속(`FrameworkId`). 인터페이스: `extend` / `lookup` / `depth`; 등록된 모든 공리는 `FrameworkId`를 보유하므로 `verum audit --framework-axioms`가 전체 외부 신뢰 집합을 열거할 수 있습니다. |
 | `errors` | `CheckError` / `KernelError` — 커널의 오류 인터페이스. |
 | `verdict` | `StructuralOnly`를 포함한 정규 `VerificationVerdict`. 집계(Aggregation)는 구조적 의무를 보존하며, 무관한 수락된 판단과 결합하더라도 이 의무가 해소된 증명으로 전환될 수는 없습니다. |
 | `canonical_battery` | 24개 인증서로 구성된 정규 테스트 묶음 — `verum audit --differential-kernel`(인프로세스 N-커널)과 `--differential-lean-checker`(Rust ↔ Lean)가 공유하는 단일 진실 공급원. 각 `CanonicalCert`는 자체 `expected_outcome`을 포함합니다(병렬 조회 테이블 없음). |
+| `equivalence` | 이름 있는 `CoreTerm` 구문의 알파 동치성(alpha-equivalence) — 자유 이름 정체성은 보존하면서 어휘적 섀도잉을 포함한 바인더 위치 기준으로 바운드 이름을 비교합니다. |
+| `antichain` | 구간 및 여파이버화 대수에 사용되는 유한 분배 격자 정규형을 위한 공유 정규화(`minimal`). |
+| `record_telescope` | 순서 있는 치환과 부분 쓰기 계획을 통해 커널의 일반 Σ 규칙으로 정교화되는 이름 있는 레코드 연산. |
 
 `verum_proof`의 이식 가능한 네이티브 승인 경로는 정확한 판단을 위해 치환 기반 검사기와 정규화 검사기를 사용합니다. 소스 인증은 해당 경로에 파서와 스코프 정교화기(scoped elaborator)를 추가합니다. 다른 `CoreTerm` 규칙, 솔버 어댑터 및 부트스트랩 매니페스트는 별도의 신뢰 의무를 지닙니다. 네이티브 검사기를 인용한다고 해서 그러한 어댑터의 정확성이 확립되는 것은 아닙니다.
 
@@ -61,7 +63,6 @@ canonicalSha256: "2c99eefaea56449e"
 | `reflection_tower` | 선언된 풋프린트 및 유한 반사 진단; `StructuralOnly`, 증명 해소 없음([반사 타워](./reflection-tower.md)). |
 | `reflection` | 메타 수준 반사 기본 연산(괴델 부호화, 항 반사). |
 | `godel_coding` | 메타 수준 증명 조작을 위한 괴델 수 매기기(Gödel-numbering). |
-| `proof_checker_meta` | 유니버스 이동 래퍼; 이 모듈의 정확한 항 및 컨텍스트 변환은 자체적인 검사가 필요합니다. |
 
 이 모듈들은 의도된 메타 이론과 그 진단을 체계화합니다. 유한 표본, 선언된 기수 풋프린트 또는 문헌 항목은 명명된 수학적 정리의 증명이 아닙니다. 특히 이 레지스트리는 괴델의 불완전성 정리를 우회하는 수단을 제공하지 않습니다.
 
@@ -74,10 +75,12 @@ canonicalSha256: "2c99eefaea56449e"
 | `arch` | 여섯 가지 최상위 아키텍처 기본 요소 — `Capability` / `Boundary` / `Lifecycle` / `Foundation` / `Tier` / `Shape`(합성 관계는 `arch_composition`에, MSFS 계층 분류는 `MsfsStratum`에 위치함). |
 | `arch_parse` | `@arch_module(...)` 이름 지정 인자 → `Shape` 파서. |
 | `arch_phase` | 아키텍처 타입 검사 단계 — 컴파일러 파이프라인에 연결된 아키텍처 타입 검사 단계. |
-| `arch_anti_pattern` | 안정적인 RFC 오류 코드를 갖춘 40개 패턴의 안티패턴 카탈로그(AP-001..AP-040). |
+| `arch_anti_pattern` | 구조적 아키텍처, MTAC, 분절 위생 및 증명 정직성을 포괄하는 안정적인 오류 코드를 갖춘 46개 패턴의 안티패턴 카탈로그(`ATS-V-AP-001`..`ATS-V-AP-046`). |
 | `arch_composition` | 합성 대수 `Shape ⊗ Shape`. |
 | `arch_corpus` | 크로스 코그(cog) 코퍼스 불변성(순환 탐지, 추이적 생명주기 회귀). |
 | `arch_mtac` | 양상-시간 아키텍처 계산(Modal-Temporal Architectural Calculus) 기본 요소(Decision / Observer / ModalAssertion / TimePoint / ArchProposition). |
+| `arch_probe` | 실행 가능한 반례 프로브 — 안티패턴 로스터 코드당 하나의 반증 가능한 `Shape` + `DiagnosticContext` 프로브. |
+| `arch_rows` | 추론 우선 역량 행(capability-row) 대수(최상원 `⊤` 없는 격자, 출처 곱, `carry(T)` 합성 및 도메인 흐름 검사). |
 | `arch_counterfactual` | 반사실적 추론 엔진 + 메트릭 추출. |
 | `arch_adjunction` | 리팩토링을 위한 수반(Adjunction) 분석기(4개의 정규 수반). |
 | `arch_yoneda` | ATS-V 명세 §20.7에 따른 요네다 동치 검사기. |
@@ -94,29 +97,31 @@ canonicalSha256: "2c99eefaea56449e"
 |--------|------|
 | `verification_goal` | 통합 `VerificationGoal` 타입 — 함수 계약, 정리 명제 및 정제 타입 술어를 포괄하는 단일 검증 인터페이스. |
 | `separation_logic` | 힙 인식 분리 논리 기본 요소 — 상태 기반 프로그램을 위한 검증 인터페이스([분리 논리](./separation-logic.md)). |
-| `cert` | 증명 추적과 의무 해시를 운반하는 `SmtCertificate` 봉투(스키마 버전 관리됨); 자동화 솔버와 증명 탐색기를 **TCB에서 분리**하는 메커니즘 — 버그가 있는 엔진의 거짓 증명은 수락된 정리로 유입되지 않고 리플레이에 실패합니다. |
+| `cert` | 비신뢰 `SmtCertificate` 솔버 엔벨로프(스키마 버전 관리됨, 불투명한 추적 바이트와 의무 해시를 운반). `replay_smt_cert`는 불투명한 솔버 추적에 검사된 증명 재구성이 없으므로 엔벨로프 메타데이터를 검증한 뒤 인식된 모든 엔벨로프를 `KernelError::UnsupportedSmtCertificate`로 거부합니다. 자동화 솔버는 이 엔벨로프에 의해 TCB에서 제거되지 않습니다. |
 | `intrinsic_dispatch` | 내장 함수 진단 디스패치. 계산된 플래그와 인용은 구조적 증거를 생성하지만, 어노테이션이 지칭하는 정리를 증명하지는 않습니다. |
 | `inductive` | 귀납 타입 등록 + 엄격 양수성 검사기(`K-Pos`). |
 | `infer` | 확장 커널 인터페이스를 위한 타입 추론 장치. |
 
 ---
 
-## 6. 범주론적 인프라 {#6-categorical-infrastructure}
+## 6. 범주론적 및 입방체(큐비컬) 인프라 {#6-categorical-and-cubical-infrastructure}
 
-커널의 상당 부분은 증명 코퍼스에서 사용하는 ∞-범주론적 기본 연산을 제공합니다. 각 모듈은 명명된 수학적 구조에 대응합니다:
+커널의 상당 부분은 증명 코퍼스에서 사용하는 ∞-범주론적 및 입방체 기본 연산을 제공합니다. 각 모듈은 명명된 수학적 구조에 대응합니다:
 
 | 모듈 | 수학적 구조 |
 |--------|----------------------|
 | `adjoint_functor` | 수반 함자 정리(HTT 5.5.2.9 / 특수 AFT) — 해 집합(solution-set) 조건으로부터 수반 쌍 L ⊣ R을 구성하는 V0 알고리즘 커널 규칙. |
 | `cartesian_fibration` | 데카르트 / 여데카르트 파이버화(HTT 3.1) + 직선화 / 비직선화(HTT 3.2.0.1) — 알고리즘 커널 규칙. |
-| `cofibration` | 입방체 여파이버화(cofibration) 계산 — 구간 포섭 + 면 공식 대수(M-VVA-FU Sub-2.4-cubical). |
+| `cofibration` | 입방체 여파이버화(cofibration) 계산 — 구간 포섭 및 면 공식 대수. |
 | `factorisation` | (∞,1)-범주 상의 분해 체계(Factorisation systems) — V0 알고리즘 커널 규칙(HTT 5.2.8). |
 | `grothendieck` | ∞-그로텐디크 구성(HTT 5.1.4) — 알고리즘 커널 규칙. |
 | `infinity_category` | 네이티브 (∞,n)-범주론적 커널 인프라. |
 | `infinity_topos` | (∞,1)-토포스 인프라 — 알고리즘 커널 규칙(Lurie HTT 6.1). |
+| `interval` | 자유 드 모르간 구간 대수(`IntervalLiteral` / `IntervalExpr`) — 끝점 여파이버화 및 파이버런트 유니버스 항과 구별됨. |
 | `limits_colimits` | (∞,1)-범주에서의 극한과 여극한 — 알고리즘 커널 규칙(HTT 1.2.13 + HTT 5.5.3 + HTT 4.4). |
 | `pronk_fractions` | Pronk의 분수 이범주(bicategory of fractions)(Pronk 1996, *Compositio Mathematica* 102.3). |
 | `reflective_subcategory` | 반사적 부분범주(HTT 5.2.7) — 알고리즘 커널 규칙. |
+| `total_glue` (`total_glue.rs` + `total_glue/equivalence.rs`, `total_glue/partial.rs`, `total_glue/partial/substitution.rs`) | 특수화된 `Equiv<T, A>` 필드 투영 및 단일 좌표 구간 치환을 포함하여 전체 면 또는 유한 부분 덮개(`GlueCover`) 위에서 도출된 엄격한 `Glue` 규칙. |
 | `truncation` | (∞,1)-범주를 위한 n-절단(truncation) τ_{≤n} — V0 알고리즘 커널 규칙(HTT 5.5.6). |
 | `universe_ascent` | 범주론적 일관성 `K-Universe-Ascent` 커널 규칙 + `UniverseTier` — 메타 분류자 적용 `M_stack(α)`가 유니버스 계층을 건전하게 상승하는지 검증합니다. |
 | `whitehead` | (∞,n)-동치에 대한 화이트헤드 판정법 — V0 알고리즘 커널 규칙(일반화된 HTT 1.2.4.3). |
@@ -200,8 +205,6 @@ canonicalSha256: "2c99eefaea56449e"
 | `normalize_cache` | `NormalizeCache` — 안정적인 구조 해시를 키로 사용하는 `support::normalize` / `normalize_with_axioms` / `normalize_with_inductives`용 DashMap 메모이제이션; `definitional_eq` 고속 경로. |
 | `ordinal` | 커널용 네이티브 서수 산술 — 큰 기수(large-cardinal) 확장을 포함한 칸토어 정규형; 양상 깊이 장치(`depth::m_depth_omega`)와 반사 타워에서 소비됩니다. |
 
-(`support`는 이전에 여기에 나열되었으나, 이제 계층 A에 속합니다 — 통합 `normalize_core` 드라이버 덕분에 정규화기를 소비하는 모든 커널 규칙의 핵심 기반이 됩니다.)
-
 ---
 
 ## 12. 라이브러리 진입점 {#12-the-library-entry-point}
@@ -214,21 +217,21 @@ canonicalSha256: "2c99eefaea56449e"
 
 ## 13. 모듈 수 요약 {#13-module-count-summary}
 
-```
-계층 A — 환원 불가능한 핵심 코어       : 10개 모듈
-계층 B — 차분 / 레지스트리              :  3개 모듈
-계층 C — 메타 건전성                    :  4개 모듈 (proof_checker_meta 포함)
-ATS-V                                   : 12개 모듈 (arch_capability_inference + arch_transitive 포함)
-검증 목표 / 디스패처                    :  6개 모듈
-범주론적 인프라                         : 14개 모듈
-건전성 어댑터                           :  8개 모듈 + soundness/ 하위 모듈 (12개 파일)
-코드 생성 증명                          :  1개 모듈
-택틱 / 증명 트리                        :  5개 모듈
-왕복 변환 / 교차 형식                   :  2개 모듈
-성능 / 캐싱                             :  2개 모듈
-라이브러리 진입점                       :  1개 모듈 (lib.rs)
-                                        ─────
-                                          총 79개 파일
+```text
+계층 A — 환원 불가능한 핵심 코어 및 핵심 구문 : 12개 파일
+계층 B — 차분 / 레지스트리                 :  3개 파일 (kernel_registry.rs의 KernelV0Kernel 포함)
+계층 C — 메타 건전성                       :  4개 파일
+ATS-V                                      : 14개 파일 (arch_probe, arch_rows, arch_capability_inference, arch_transitive 포함)
+검증 목표 / 디스패처                       :  6개 파일
+범주론적 및 입방체 인프라                  : 19개 파일 (최상위 16개 + total_glue/ 하위 3개)
+건전성 어댑터                              : 20개 파일 (최상위 8개 + soundness/ 하위 12개)
+코드 생성 증명                             :  1개 파일
+택틱 / 증명 트리                           :  5개 파일
+왕복 변환 / 교차 형식                      :  2개 파일
+성능 / 캐싱                                :  2개 파일
+라이브러리 진입점                          :  1개 파일 (lib.rs)
+                                           ──────────
+                                             총 89개 .rs 파일
 ```
 
 계층 A의 환원 불가능한 핵심 코어(`proof_checker.rs` 및 정규화와 정의적 동치성을 위해 모든 커널 규칙이 소비하는 지원 `support.rs` 드라이버)는 감사자가 직접 읽을 수 있는 신뢰 기반입니다. 그 외 모든 요소는 계층 A를 인용하거나 그 출력을 소비합니다. `cargo test -p verum_kernel --lib`은 이 경계에 대해 광범위한 라이브러리 테스트 스위트와 통합 테스트를 고정합니다.

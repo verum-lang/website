@@ -5,7 +5,7 @@ description: "Subsistema de configuração agnóstico a formato — núcleo Conf
 status: regression-only
 locale: "pt-br"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/pt-br/docs/stdlib/configuration"
 ---
 
@@ -180,7 +180,7 @@ Quando `policy` é `Accept` ou `AcceptWithWarnings`, recursos ausentes em `Forma
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | String RFC 3339 (`coerced_to: "string"`). |
 | `ConfigDuration` | `has_duration` | Texto compacto de duração (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
 | `ConfigTagged(tag, payload)` | *(sempre com perda)* | Remove a tag e coage `payload` recursivamente (`coerced_to: "untagged-payload"`). |
-| `ConfigArray` heterogêneo | `has_heterogeneous_arrays` | Vetor de strings `type_name` dos elementos (`coerced_to: "string-array"`). |
+| `ConfigArray` heterogêneo | `has_heterogeneous_arrays` | Vetor de valores dos elementos convertidos em string via `stringify_config_value` (`""` para nulo, `"true"`/`"false"` para booleanos, texto decimal para inteiros/floats, texto bruto para strings, Base64 para bytes, RFC 3339 para temporais, texto compacto para durações, cargas sem tag para valores etiquetados, `[a, b]` para vetores aninhados e `{k=v}` para tabelas aninhadas; `coerced_to: "string-array"`). |
 
 ## Adaptadores de formato integrados {#built-in-format-adapters}
 

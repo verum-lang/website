@@ -5,7 +5,7 @@ slug: "/tr/docs/category/verification"
 description: "Verum dokümantasyonu: Doğrulama."
 locale: "tr"
 canonicalId: "verification/index"
-canonicalSha256: "47b7731735646eeb"
+canonicalSha256: "a9c7e34f83028011"
 ---
 
 # Verum'da Doğrulama {#verification-in-verum}
@@ -77,7 +77,7 @@ uyumsuzluklardır.
 Düzey seçimi bildirim başına, dosya başına veya proje başınadır.
 Derleyici, iyileştirmeler içeren kodlar için varsayılan olarak `Static`,
 diğer durumlarda `Runtime` seçer; geçersiz kılmalar `verum.toml`
-(proje), `@verify(level = …)` (bildirim) veya `--mode` (CLI) içinde
+(proje), `@verify(<strategy>)` (bildirim) veya `--mode` (CLI) içinde
 yer alır.
 
 ### Katman 2 — `VerifyStrategy` {#layer-2-verifystrategy}
@@ -96,7 +96,7 @@ numaralandırma:
 | `Proof`           | Çekirdek tarafından yeniden denetlenen açık `proof { … }` taktik bloğu (tümevarımı destekler).   |
 | `Thorough`        | `Formal` artı zorunlu `decreases`, `invariant` ve `frame` yan tümceleri.                         |
 | `Reliable`        | `Thorough` artı `unsat` üzerinde uzlaşma gerektiren çift-çözücülü çapraz doğrulama.              |
-| `Certified`       | `Reliable` artı sertifika somutlaştırma, çekirdek yeniden oynatma ve dışa aktarım.               |
+| `Certified`       | `Reliable` artı çapraz doğrulama ve çekirdek denetimleri (yerel kanıt terimleri `.vproof` / `verum-native/1` kullanır; `verum export` `typed-ir` ve `owl2-fs` biçimlerini destekler ve dış kanıt yardımcısı biçimlerini `106` çıkış koduyla reddeder). |
 | `CoherentStatic`  | Sembolik eylem-tutarlılığı savıyla eşleştirilmiş sertifikalı eklemleme denetimi.                 |
 | `CoherentRuntime` | Çalışma zamanı tutarlılık izleyicisiyle eşleştirilmiş sertifikalı eklemleme denetimi.            |
 | `Coherent`        | Derleme zamanında çift yönlü eklemleme ve eylem-tutarlılığı doğrulaması.                         |
@@ -187,8 +187,10 @@ formülüne dönüştürür. Temel sorumluluklar:
   `x is Cons(_, _)` gibi örüntülerin sağlam aksiyomlara dönüşmesi için
   tür başına bir varyant etiketi kayıt defteri tutar.
 - **Niceleyici tetikleyici seçimi.** `forall` / `exists` yan tümceleri,
-  eşleşen terim biçimlerine göre seçilen tetikleyiciler alır;
-  `@trigger(pattern)` aracılığıyla elle verilen tetikleyicilere uyulur.
+  `verum_smt::translate::PatternExtractor` tarafından terim biçimlerinden
+  otomatik olarak çıkarılan ve `W502` / `W503` / `W504` tanılarına göre
+  yapısal olarak doğrulanan tetikleyiciler alır (tetikleyiciler otomatik
+  olarak çıkarılır; elle tetikleyici özniteliği yoktur).
 - **Bekleyen-aksiyom kanalı.** Birleştirme (concat) için uzunluk
   toplanabilirliği, boş koleksiyonlar için birim eleman, dizi üzerinden
   okuma (`arr.update(i, v).at(i) == v`) ve benzeri genel cebirsel
@@ -228,33 +230,38 @@ Her strateji somut bir çözücü çağrısına dönüşür:
   paralel olarak başlatılır, `unsat` döndüren ilk işçi kazanır;
   uyuşmazlık durumunda sonuç `Split` olarak günlüğe kaydedilir ve üst
   kademeye yükseltilir.
-- `Certified`: portföy + kazanan arka uçtan kanıt-terimi çıkarımı +
-  çekirdek yeniden oynatma + sertifika yazımı.
+- `Certified`: çapraz doğrulanmış portföy doğrulaması artı desteklenen
+  kanıt yükümlülükleri üzerinde çekirdek oluşum denetimleri.
 - `Synthesize`: `ensures` yan tümcesinden SyGuS tarzı işlev sentezi;
   aday bir gövde + doğruluğuna dair bir sertifika döndürür.
 
 Her çağrı oturum istatistikleri önbelleğine telemetri (kuram
 taksonomisi, arka uç, sonuç, süre) yazar; bkz. `verum smt-stats`.
 
-### 3.5 Çekirdek yeniden oynatma {#3-5-kernel-replay}
+### 3.5 Çekirdek denetimi ve SMT sertifikaları {#3-5-kernel-checking-and-smt-certificates}
 
-İki farklı sertifika yolu vardır.
+İki ayrı doğrulama-yapıtı yolu vardır:
 
-- Kapalı bir `.vproof` dosyası, en küçük Π/Σ/özdeşlik-türü denetleyicisi
-  için bir terim ve iddia edilen tür taşır. `verum check-proof` bu
-  yargıyı yeniden denetler.
-- `SmtCertificate` bir çözücü zarfı, arka uç, kural etiketi ve
-  yükümlülük özeti taşır. `replay_smt_cert` bu alanları doğrular ve
-  çözücüye atfedilen bir aksiyom tanığı oluşturur.
-  `replay_smt_cert_with_obligation` varyantı ek olarak tüketen hedefin
-  beklenen özetini denetler.
+- Kapalı bir `.vproof` sertifikası (veya taşınabilir `verum-native/1`
+  yargısı), en küçük Π/Σ/özdeşlik-türü denetleyicisi için açık bir
+  kanıt terimi ve iddia edilen tür taşır. `verum check-proof` bu
+  yargıyı doğrudan `verum_kernel` içinde yeniden denetler.
+- `SmtCertificate` opak bir çözücü izi, arka uç adı, kural etiketi ve
+  yükümlülük özeti taşır. `replay_smt_cert` şema sürümünü, bilinen arka
+  ucu, boş olmayan izi, kural etiketini ve yükümlülük özetini doğrular
+  ve ardından `Err(KernelError.UnsupportedSmtCertificate)` döndürür —
+  SMT sertifikalarına çekirdek türetimleri olarak **güvenilmez** ve
+  bunlar yeniden oynatılmaz. `replay_smt_cert_with_obligation` sarmalayıcısı,
+  `replay_smt_cert` işlevine devretmeden önce sertifikanın yükümlülük
+  özetinin çağıranın beklenen özetiyle eşleştiğini ek olarak doğrular.
 
 Özet ilişkilendirmesi, yapıtların adlandırılmış yükümlülükler arasında
-değiştirilmesini önler. Bir çözücü izinin sağlam olduğunu kanıtlamaz. Bu
-SMT yolu, tek tek çözücü çıkarım adımları bağımsız olarak yeniden
-oluşturulup denetlenmediği için çözücüye ve çeviriye olan güveni korur.
-Ne `Certified` adlı bir strateji ne de başarılı bir denetim bu kanıtı
-en küçük kanıt-terimi türetimine dönüştürür.
+değiştirilmesini önler, ancak bir çözücü izinin sağlam olduğunu
+kanıtlamaz. Çözücü çıkarım adımları `verum_kernel` içinde bağımsız
+olarak yeniden oluşturulup denetlenmediği için SMT ile kapatılan
+yükümlülükler çözücüye ve çeviri katmanına olan güveni korur. Ne
+`Certified` adlı bir strateji ne de başarılı bir denetim opak bir SMT
+sonucunu en küçük kanıt-terimi türetimine dönüştürür.
 
 Uygulanan denetimler için [çekirdek güven sınırları](../architecture/trusted-kernel.md)
 ve ayrı en küçük hesap için [kanıt-terimi kuralları](./trusted-kernel.md)
@@ -275,11 +282,10 @@ flowchart TB
     Adapter1 --> Certificate["SmtCertificate"]
     Adapter2 --> Certificate
     Portfolio --> Certificate
-    Certificate --> Kernel["verum_kernel<br/>SMT zarfı yeniden oynatma"]
-    Kernel --> Axiom["CoreTerm::Axiom"]
-    Axiom --> Module["modül dışa aktarımı"]
+    Certificate --> Kernel["verum_kernel::replay_smt_cert<br/>zarfı doğrular, Err(UnsupportedSmtCertificate) döndürür"]
 
-    TacticDSL["taktik DSL'si<br/>verum_smt::proof_search"] --> Certificate
+    TacticDSL["taktik DSL'si<br/>verum_smt::proof_search"] --> NativeProof["Yerel kanıt terimi<br/>verum_kernel::verify_full"]
+    NativeProof --> Module["denetlenmiş yargı"]
     Logic["saf yüklemler<br/>iyileştirme yansıtması"] --> Translate
     Framework["çerçeve aksiyomları"] --> Registry["Daha geniş CoreTerm kayıt defteri"]
     Cubical["kübik/HoTT terimleri"] --> Registry
@@ -289,7 +295,7 @@ flowchart TB
   olarak kodlanır; çekirdeğe görünmez (çekirdek terimlerini değil,
   yorumlanmamış sembolleri kısıtlarlar).
 - **`theorem`/`lemma` bildirimleri** → ayrıntılandırma ve yükümlülük
-  üretimi. Desteklenen kanıt-terimi dışa aktarımları iddia edilen biçimsel
+  üretimi. Desteklenen yerel kanıt terimleri iddia edilen biçimsel
   türlerine göre denetlenir; desteklenmeyen dışa aktarımlar ve
   kaynaktan-hedefe karşılık gelme durumu açık kalır. En küçük AST
   dönüştürücüleri parametreli veya öncül taşıyan teoremleri, işlev
@@ -301,9 +307,11 @@ flowchart TB
 - **Kübik / HoTT** → daha geniş `CoreTerm` altyapısındaki kurucular ve
   denetim kuralları. En küçük `.vproof` hesabının dışındadırlar; kod
   üretimi koruma yükümlülüğü ayrı bir yükümlülüktür.
-- **SMT sertifikaları** → güven etiketlidir; kanıt yeniden oynatma,
-  çerçeve etiketi olarak arka uç+kural ile bir `CoreTerm::Axiom` yeniden
-  oluşturur.
+- **SMT sertifikaları** → `SmtCertificate` zarfları şema, arka uç, kural
+  etiketi ve yükümlülük özeti bütünlüğü açısından `replay_smt_cert`
+  tarafından doğrulanır ve ardından denetlenmemiş bir çözücü izini
+  çekirdeğe kabul etmek yerine `Err(KernelError.UnsupportedSmtCertificate)`
+  döndürülür.
 
 ---
 
@@ -376,10 +384,11 @@ küçük bir programdır. Dilbilgisi 22 yerleşik taktik biçimini tanır
 bağımlılıklarını listelemek için `verum audit --proof-honesty` ve
 `verum audit --framework-axioms` komutlarını kullanın.
 
-Taktik DSL'sinin kendisi de doğrulanabilir — `@tactic meta fn` ile
-yazılan taktikler, hedef yapısını alıntılayan ve `CoreTerm` değerleri
-üreten aşama-1 meta programlardır. Özel taktikler yazmak için bkz.
-[Taktik DSL'si](./tactic-dsl.md).
+Taktik DSL'si genişletilebilir — özel taktikler `tactic` anahtar
+sözcüğüyle (`tactic name(...) { ... }`) bildirilir, yerleşik ve
+kütüphane taktiklerini cebirsel birleştiriciler üzerinden bileştirir ve
+üretilen kanıt terimleri yeniden denetlendiği için güvenilir çekirdeğin
+dışında kalır. Özel taktikler yazmak için bkz. [Taktik DSL'si](./tactic-dsl.md).
 
 ---
 
@@ -392,9 +401,9 @@ Lurie'nin HTT eserine atıfta bulunabilir. Verum bu bağımlılığı **açık v
 sayılabilir** kılar:
 
 ```verum
-@framework("baez_dolan", "Higher-Dimensional Algebra: An Octonionic
-Hopf Algebra, §4.2")
-public axiom baez_dolan_3brane_mass_unit(...): ...;
+@framework(baez_dolan, "Higher-Dimensional Algebra: An Octonionic Hopf Algebra, §4.2")
+public axiom baez_dolan_3brane_mass_unit(m: Int)
+    ensures m >= 0;
 ```
 
 `verum audit --framework-axioms` komutunu çalıştırmak, bir modülün genel
@@ -403,12 +412,13 @@ listeler. `--format json` çıktısı CI denetimi için makine tarafından
 ayrıştırılabilir (ör. "yeni bir çerçeve bağımlılığı ekliyorsa PR
 yasaktır").
 
-Standart kütüphane ile on bir çerçeve ailesi gelir (toplam 71 aksiyom):
-`lurie_htt`, `schreiber_dcct`, `connes_reconstruction`,
-`petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis`,
+Standart kütüphane `core/math/frameworks/` altında `lurie_htt`,
+`schreiber_dcct`, `connes_reconstruction`, `petz_classification`,
+`arnold_catastrophe`, `baez_dolan`, `owl2_fs`, `diakrisis`,
 `diakrisis_acts`, `diakrisis_biadjunction`, `diakrisis_extensions`,
-`diakrisis_stack_model`. Tam envanter ve yenilerini yazmak için bkz.
-[Çerçeve aksiyomları](./framework-axioms.md).
+`diakrisis_stack_model`, `bounded_arithmetic` ve `msfs` dahil olmak
+üzere çerçeve aksiyomu modülleri sunar. Tam envanter ve yenilerini
+yazmak için bkz. [Çerçeve aksiyomları](./framework-axioms.md).
 
 ---
 
@@ -422,23 +432,24 @@ adım adım tırmanmanıza olanak tanır:
 2. **İyileştirmeler ekleyin** — önemli bir parametreye `Int { > 0 }`
    ekleyin. Varsayılan, `Formal` stratejisiyle `Static` düzeyine
    yükselir; başarısız kanıtlar derleme hatası olarak yüzeye çıkar.
-   `@verify(level = Runtime)` üzerinden örnekleme yapmak tekil
-   hataları ertelemenize olanak tanır.
+   Tekil bildirimleri `@verify(runtime)` ile işaretlemek, yineleme
+   yaparken hataları ertelemenize olanak tanır.
 3. **Sözleşmeler ekleyin** — işlev imzalarına `requires` / `ensures`
    ekleyin. Kanıt yükümlülükleri genişler; bir yardımcı yüklem saf ve
    tek ifadeli ise otomatik olarak yansıtılır. Yansıtma ucuzdur.
-4. **Teoremler yazın** — `theorem sort_is_stable { proof by … }`.
+4. **Teoremler yazın** — `theorem sort_is_stable(xs: List<Int>): is_sorted(sort(xs)) { proof by … }`.
    Artık yalnızca ek açıklamalar değil, kanıtlar yazıyorsunuz.
-5. **Sertifikalandırın** — en önemli teoremlere `@verify(strategy =
-   Certified)` ekleyin. Sertifikalar `target/proofs/` dizinine düşer ve
-   CI yapıt deposunda kalır.
+5. **Sertifikalandırın** — çapraz doğrulanmış denetim ve çekirdek
+   oluşum doğrulaması gerektiren teoremlere ve işlevlere `@verify(certified)`
+   ekleyin.
 6. **Yeniden oynatın ve denetleyin** — yerel sertifikaları güvenilir
    çekirdek üzerinden yeniden doğrulamak için `verum check-proof
    <file.vproof>`, dış kanıtlayıcılarda desteklenen şema denetimleri
    için `verum audit --external-prover-replay` komutlarını kullanın.
-   (Not: `verum export`, `typed-ir` ve `owl2-fs` hedeflerini destekler;
-   birebir ifade-koruyan çeviri mevcut olmadıkça yabancı kanıt dosyası
-   dışa aktarım hedefleri reddedilir.)
+   `verum export` komutunun `typed-ir` ve `owl2-fs` hedeflerini
+   desteklediğini ve herhangi bir dosya yazmadan önce dış kanıt
+   yardımcısı biçimlerini (`lean`, `coq`, `agda`, `dedukti`, `metamath`)
+   `106` çıkış koduyla reddettiğini unutmayın.
 
 Tam komut kümesi için bkz. [CLI iş akışı](./cli-workflow.md); büyük
 ölçekli derlemlerin Verum üzerinde nasıl yapılandırıldığını görmek için
@@ -452,15 +463,18 @@ Dürüstlük tasarımın bir parçasıdır. Derleyici şunları **yapmaz**:
 
 - **Her hatayı ortadan kaldırmaz.** Doğrulama, *yazdığınız özellikleri*
   kanıtlar. Belirtimin kendi doğruluğu sistemin dışındadır.
-- **Çözücüyü varsayılan olarak TCB'den çıkarmaz.** `Formal` ve
-  `Thorough` stratejileri SMT sonucuna güvenir. Yalnızca `Certified`
-  stratejisi çekirdek üzerinden yeniden oynatır. Seçiminizi buna göre
-  yapın.
+- **SMT yükümlülükleri için çözücüyü TCB'den çıkarmaz.** `Fast`, `Formal`,
+  `Thorough`, `Reliable` ve `Certified`, SMT ile kapatılan yükümlülükler
+  için SMT çözücüsüne ve çeviri katmanına dayanır; çünkü `replay_smt_cert`
+  opak çözücü izlerini çekirdek türetimleri olarak kabul etmek yerine
+  `Err(KernelError.UnsupportedSmtCertificate)` döndürür. Bağımsız çekirdek
+  denetimi kapalı yerel kanıt terimleri (`.vproof` / `verum-native/1`)
+  için geçerlidir.
 - **Sınırsız eşzamanlı belirsizliği ele almaz.** Eşzamansız akıl
   yürütme ardışıktır (öncelik ilişkisi + iyi-kurulu çizelgeleme);
   keyfi kesintiye uğratma birinci sınıf bir doğrulama hedefi değildir.
-  Belirli yapılar için kilitlenmesizliği kanıtlamak adına `@lock_ordering`
-  kullanın.
+  Kilitlenmesizlik adına kilit edinme sıralamasını denetlemek için
+  `@lock_level(level: N)` ve `@lock_order` kullanın.
 - **Test etmenin yerini almaz.** Kanıtlar soyut makineyi kapsar; testler
   somut makineyi (kayan nokta duyarlılığı, işletim sistemi tuhaflıkları,
   ABI uçları) kapsar. İkisini de çalıştırın.
@@ -572,10 +586,14 @@ yürütülebilir sözleşmesine ve kanıtına gereksinim duyar.
 
 ## 13. Tam denetim kapısı kataloğu {#13-the-full-audit-gate-catalog}
 
-Her doğrulama savı mekanik olarak incelenebilir. `verum audit`, dokuz
-bantta düzenlenmiş **54 kapı** sunar (altı çıktı ve seçim
-değiştiricisiyle birlikte: `--backend`, `--color`, `--details`,
-`--direct-only`, `--format` ve `--strict`).
+Her doğrulama savı mekanik olarak incelenebilir. `verum audit`, sekiz
+inceleme bandına dağılmış **51 tekil denetim kapısı** artı `--bundle`
+toplayıcısını (toplamda 52 kapı bayrağı) ve yedi komuta özgü çıktı ve
+seçim değiştiricisini sunar: `--backend`, `--details`, `--direct-only`,
+`--docker` (`--cross-format-roundtrip` için kapsayıcı arka ucu
+değiştiricisi), `--format`, `--no-coord` (yalın `verum audit` sırasında
+varsayılan olarak açık olan teorem başına koordinat denetimini atlar)
+ve `--strict`.
 
 **Çekirdek-sağlamlığı bandı** (12 kapı): `--kernel-rules` ·
 `--kernel-recheck` · `--kernel-soundness` ·
@@ -591,11 +609,11 @@ değiştiricisiyle birlikte: `--backend`, `--color`, `--details`,
 **Çerçeve + atıf bandı** (10 kapı): `--framework-axioms` ·
 `--framework-conflicts` · `--framework-soundness` ·
 `--foundation-profiles` · `--accessibility` · `--soundness-iou` ·
-`--dependent-theorems &lt;axiom&gt;` · `--apply-graph` ·
+`--dependent-theorems <axiom>` · `--apply-graph` ·
 `--bridge-discharge` · `--bridge-admits`.
 
-**Hijyen + tutarlılık bandı** (8 kapı): `--hygiene` ·
-`--hygiene-strict` · `--coord` · `--coord-consistency` · `--no-coord` ·
+**Hijyen + tutarlılık bandı** (7 kapı): `--hygiene` ·
+`--hygiene-strict` · `--coord` · `--coord-consistency` ·
 `--coherent` · `--epsilon` · `--proof-honesty`.
 
 **Çapraz-biçim + dışa aktarım bandı** (3 kapı): `--round-trip` ·
@@ -605,14 +623,13 @@ değiştiricisiyle birlikte: `--backend`, `--color`, `--details`,
 `--ar-roadmap` · `--manifest-coverage` · `--mls-coverage` ·
 `--verify-ladder` · `--ladder-monotonicity`.
 
-**Araçlar bandı** (3 kapı): `--proof-term-library` · `--signatures` ·
-`--docker`.
+**Araçlar bandı** (2 kapı): `--proof-term-library` · `--signatures`.
 
 **Önceden derlenmiş-stdlib + kayıt defteri bandı** (5 kapı):
 `--stdlib-layers` (gömülü arşiv üzerinde katman sınıflandırması) ·
 `--proof-archive` (arşivin `theorems` tablosunun kodunu çözer ve her
-birini yeniden çözümler) · `--cross-format-roundtrip` (her `@theorem` /
-`@lemma` / `@corollary` üzerinde teorem başına gidiş-dönüş) ·
+birini yeniden çözümler) · `--cross-format-roundtrip` (her `theorem` /
+`lemma` / `corollary` üzerinde teorem başına gidiş-dönüş) ·
 `--trust-extension-report` (kural başına kanıtlanmış/kabul edilmiş anlık
 görüntü) · `--attribute-registry` (derleyicinin bildiği her özniteliği
 hedefleri ve arity'siyle birlikte dışa aktarır).
@@ -665,9 +682,10 @@ Bu bölümdeki doğrulama bileşenlerinin özeti:
   terimleri; yetkisi daha geniş `CoreTerm` mekanizmalarından ayrıdır.
 - **NbE karşılaştırması** — paylaşılan sözdizimi ve evren-düzeyi
   yardımcılarıyla alternatif bir algoritma.
-- **SMT tasdiki** — bağımsız türetim yeniden yapılandırmasının
-  bulunmadığı yerlerde açık çözücü güveniyle zarf ve yükümlülük
-  denetimleri.
+- **SMT sertifika zarfları** — `replay_smt_cert`, `Err(KernelError.UnsupportedSmtCertificate)`
+  döndürmeden önce zarf şemasını, arka ucu, kural etiketini ve yükümlülük
+  özetini doğrular; çözücü izleri çekirdek kanıt türetimleri olarak
+  yeniden oynatılmaz veya bunlara güvenilmez.
 - **Temel ve yansıtma envanterleri** — tutarlılık kanıtlarından ayrı
   olan bildirilen gereksinimler ve politika denetimleri.
 - **Ayrım mantığı ve derleyici tasdiki** — bireysel kanıt durumlarıyla
@@ -677,12 +695,14 @@ Bu bölümdeki doğrulama bileşenlerinin özeti:
 
 **Çıktılar**
 
-- **Kanıt dışa aktarımı** — yer tutucular ve ifade-karşılık gelme
-  yükümlülükleri korunarak hedefe özgü bildirimler ve desteklenen
-  gövde çevirileri; bkz. [Kanıt dışa aktarımı](./proof-export.md).
+- **Dışa aktarma (`verum export`)** — `typed-ir` (tek dosyalı
+  sürümlendirilmiş türlenmiş AST) ve `owl2-fs` (OWL 2 ontolojisi)
+  hedeflerini destekler; herhangi bir çıktı yazmadan önce dış kanıt
+  yardımcısı biçimlerini (`lean`, `coq`, `agda`, `dedukti`, `metamath`)
+  `106` çıkış koduyla reddeder; bkz. [Kanıt dışa aktarımı](./proof-export.md).
 - **Program çıkarımı** — `@extract` / `@extract_witness` /
   `@extract_contract` ve yerel-bağlama sarmalayıcıları için
-  `realize="&lt;fn&gt;"` yönergesi aracılığıyla kurucu kanıtların
+  `realize="<fn>"` yönergesi aracılığıyla kurucu kanıtların
   çalıştırılabilir koda (Verum / OCaml / Lean / Coq) Curry-Howard
   yükseltmesi.
 
@@ -693,14 +713,15 @@ Bu bölümdeki doğrulama bileşenlerinin özeti:
 - **Çözücü tanı yan kanalları** — her çözücü bağdaştırıcısı üzerinden
   geçirilen `--dump-smt` / `--solver-protocol` / `--lsp-mode`.
 - **`core.verify` stdlib** — derleyicinin `VerificationLevel` /
-  `ProofAttempt` / `VerificationOutcome` / sertifika-zarfı türlerini
-  yansıtan kullanıcıya dönük yüzey.
+  `ProofAttempt` / `VerificationOutcome` / `CoherenceCert` /
+  sertifika-zarfı türlerini yansıtan kullanıcıya dönük yüzey.
 - **SmtCertificate zarfı (şema v1)** — `schema_version` kapısı,
-  `verum_version` + `created_at` + serbest biçimli `metadata`, kanıt
-  yeniden oynatmada makine tarafından denetlenmiş şema doğrulaması.
-- **54 kapılı denetim kataloğu** — yapılandırılmış JSON raporları ve
-  çalıştırma başına yürütme makbuzlarını kaydeden `--bundle` toplayıcısı
-  (`l4_load_bearing: false`) ile dokuz inceleme bandı.
+  `verum_version` + `created_at` + serbest biçimli `metadata`, yeniden
+  oynatmada `UnsupportedSmtCertificate` reddinden önce makine
+  tarafından denetlenmiş şema doğrulaması.
+- **Denetim kapısı kataloğu** — sekiz bantta 51 tekil inceleme kapısı
+  artı çalıştırma başına yürütme makbuzlarını (`l4_load_bearing: false`)
+  kaydeden `--bundle` toplayıcısı ve yedi komuta özgü değiştirici.
 
 ## Ayrıca bkz. {#see-also}
 

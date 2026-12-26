@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 진단, 자동 완성, 호버, 정제 반례, CBGR 힌트.
 locale: "ko"
 canonicalId: "tooling/lsp"
-canonicalSha256: "46f5e4da64985a4c"
+canonicalSha256: "cd6d86c966da07cc"
 slug: "/ko/docs/tooling/lsp"
 ---
 
@@ -209,16 +209,15 @@ space_around_arrow = true
 - **사용되지 않은** / 변경된(mutated) / 이동된(moved) 변수를 구분합니다.
 - **역량 보유 참조(capability-bearing references)**를 다른 색상으로 표시합니다.
 - **검증된(verified)** 코드 경로와 미검증 코드 경로를 구분해 표시합니다.
-- **순수(pure)** 함수와 부수효과가 있는 함수를 다른 음영으로 표시합니다.
+- **순수(pure)** 함수와 컨텍스트를 사용하거나 부수효과가 있는 함수를 다른 음영으로 표시합니다.
 
 ## 설정 {#configuration}
 
 서버는 클라이언트가 시작 시 `initializationOptions`를 통해 보내는 모든 설정
 항목과 실행 중 `workspace/didChangeConfiguration`을 통해 보내는 설정 항목을
-모두 반영합니다(재시작 불필요). VS Code 확장은 이러한 키를 `verum.lsp.*` /
-`verum.cbgr.*` / `verum.verification.*` / `verum.lint.*` / `verum.fmt.*`
-설정에 직접 연결하므로 `settings.json`을 편집하면 서버가 즉시 변경 사항을
-적용합니다.
+모두 반영합니다(재시작 불필요). `workspace/didChangeConfiguration`을 통해
+전달되는 중첩된 `{ "verum": { "lsp": {...}, "cbgr": {...}, "verification": {...}, "lint": {...}, "fmt": {...} } }`
+객체는 아래에 표시된 동일한 `LspConfig` 키로 평탄화됩니다.
 
 ### `initializationOptions` 키 {#initializationoptions-keys}
 
@@ -229,7 +228,7 @@ space_around_arrow = true
 | `showCounterexamples` | bool | `true` | 진단에 구체적인 반례를 포함합니다. |
 | `maxCounterexampleTraces` | int | `5` | 반례 내 실행 추적 단계의 상한입니다. |
 | `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | 커서 정제 검증을 위한 솔버 비의존 검증 전략입니다(`"disabled"`는 워커 질의를 비활성화하고 `unknown`을 반환합니다). |
-| `verificationTimeout` | int (ms) | `50` | 실시간 커서 검증을 위한 질의당 검증 제한 시간입니다. |
+| `verificationTimeout` | int (ms) | `50` | 실시간 커서 검증을 위한 질의당 검증 제한 시간입니다(별칭 `smtTimeout`도 허용됨). |
 | `cacheValidationResults` | bool | `true` | 변경되지 않은 정제가 재실행되지 않도록 검증 질의를 캐시합니다. |
 | `cacheTtlSeconds` | int | `300` | 캐시 항목 TTL입니다. |
 | `cacheMaxEntries` | int | `1000` | 캐시 용량입니다. 축소 시 가장 오래된 항목이 제거됩니다. |
@@ -237,11 +236,12 @@ space_around_arrow = true
 | `cbgrShowOptimizationHints` | bool | `false` | 선택적 CBGR 인레이 힌트(`0ns` / `~1.5ns` 배지)를 표시합니다. |
 | `verificationShowCostWarnings` | bool | `true` | 함수 검증이 느릴 때 진단을 게시합니다. |
 | `verificationSlowThresholdMs` | int | `5000` | 함수가 "느림"으로 간주되는 임계값입니다. |
-| `lint.enabled` | bool | `true` | 진단 게시 시 저장된 문서에 대해 `verum lint`를 실행합니다. |
-| `lint.profile` | string \| null | `null` | `verum lint`로 전달되는 선택적 `--profile NAME`입니다. |
-| `lint.binary` | string \| null | `null` | 린트용 `verum` 바이너리의 명시적 경로입니다(`null`이면 `PATH` 사용). |
-| `fmt.enabled` | bool | `true` | `textDocument/formatting`을 `verum fmt`로 라우팅합니다(`false`이면 LSP 내장 포매터로 폴백). |
-| `fmt.binary` | string \| null | `null` | 포매팅용 `verum` 바이너리의 명시적 경로입니다(`null`이면 `PATH` 사용). |
+| `lint.enabled` | bool | `true` | 진단 게시 시 저장된 문서에 대해 `verum lint`를 실행합니다(평면 별칭: `lintEnabled`). |
+| `lint.profile` | string \| null | `null` | `verum lint`로 전달되는 선택적 `--profile NAME`입니다(평면 별칭: `lintProfile`). |
+| `lint.binary` | string \| null | `null` | 린트용 `verum` 바이너리의 명시적 경로입니다(`null`이면 `PATH` 사용; 평면 별칭: `lintBinary`). |
+| `fmt.enabled` | bool | `true` | `textDocument/formatting`을 `verum fmt`로 라우팅합니다(`false`이면 LSP 내장 포매터로 폴백; 평면 별칭: `fmtEnabled`). |
+| `fmt.binary` | string \| null | `null` | 포매팅용 `verum` 바이너리의 명시적 경로입니다(`null`이면 `PATH` 사용; 평면 별칭: `fmtBinary`). |
+| `libraryRoots` | Record\<string, string\> | `{}` | 소스 라이브러리의 경우 cog 이름에서 절대 소스 루트 디렉터리로 매핑하는 선택적 시작 맵입니다. |
 
 서버는 `initialize` 시점에 이 키들을 한 번 적용하고,
 `workspace/didChangeConfiguration`을 수신할 때마다 다시 적용합니다. 캐시는
@@ -252,6 +252,9 @@ space_around_arrow = true
 
 ### 편집기 측 재정의(VS Code) {#editor-side-overrides-vs-code}
 
+VS Code 확장 프로그램은 `settings.json`에 이러한 `verum.*` 설정을 제공하며,
+시작 시 및 실시간 구성 변경 시 서버 측 키들을 전달합니다:
+
 ```json
 {
   "verum.lsp.serverPath": "verum",
@@ -259,22 +262,25 @@ space_around_arrow = true
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.verificationEngine": "auto",
-  "verum.lsp.verificationTimeout": 50,
+  "verum.lsp.smtTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000,
-  "verum.lint.enabled": true,
-  "verum.lint.profile": null,
-  "verum.lint.binary": null,
-  "verum.fmt.enabled": true,
-  "verum.fmt.binary": null
+  "verum.verification.slowThresholdMs": 5000
 }
 ```
+
+:::note{title="VS Code 스키마 대 전체 LSP 초기화 옵션"}
+`verum.lsp.smtTimeout`은 `smtTimeout`으로 전달됩니다(`verum lsp`는
+`verificationTimeout`과 함께 이 키도 허용합니다). 추가 서버 측 키인
+`verificationEngine`, `verificationTimeout`, `lint.*`, `fmt.*`,
+`libraryRoots`는 VS Code 확장 매니페스트의 설정으로 선언되는 대신
+(예: Neovim 또는 사용자 정의 LSP 클라이언트에서) LSP `initializationOptions`를
+통해 `verum lsp`에 직접 전달할 수 있습니다.
+:::
 
 ### 사용자 정의 `verum/*` JSON-RPC 메서드 — 아키텍처 {#custom-verum-json-rpc-methods-architecture}
 
@@ -323,18 +329,18 @@ VS Code 확장 프로그램 전용 기능:
 
 ```lua
 require('lspconfig').verum.setup{
-  cmd = {'verum', 'lsp'},
-  filetypes = {'verum'},
-  root_dir = require('lspconfig.util').root_pattern('verum.toml'),
-  settings = {
-    verum = {
-      verify = { strategy = "static" },
-      inlayHints = {
-        refinements = true,
-        cbgr = true,
-        contexts = true,
-      },
-    },
+  cmd = { 'verum', 'lsp' },
+  filetypes = { 'verum' },
+  root_dir = require('lspconfig.util').root_pattern('Verum.toml', 'verum.toml'),
+  init_options = {
+    enableRefinementValidation = true,
+    validationMode = 'quick',
+    verificationEngine = 'auto',
+    verificationTimeout = 50,
+    showCounterexamples = true,
+    cbgrShowOptimizationHints = false,
+    lint = { enabled = true },
+    fmt = { enabled = true },
   },
 }
 

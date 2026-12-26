@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id e spiffe.svid ficam no Anel 5 (domain); spiffe.workload_api fica no Anel 5.5 (integration-client). core-tests/security/spiffe/id permanece não verificado no inventário, e chamadas à Workload API exigem um socket ativo do agente SPIRE."
 locale: "pt-br"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "bee26690db8aaada"
+canonicalSha256: "79354c6170c9027d"
 slug: "/pt-br/docs/stdlib/security/spiffe"
 ---
 
@@ -81,8 +81,11 @@ Três arquivos em `core/security/spiffe/`:
 | `workload_api.vr` | Cliente da Workload API do SPIRE — obtém SVIDs, transmite atualizações de rotação |
 
 Além de um middleware Weft de nível mais alto
-([`net/weft/spiffe.vr`](/pt-br/docs/stdlib/net/weft/overview) — não está nesta
-subárvore) que encapsula esses tipos em uma camada de autenticação HTTP.
+([`core.net.weft.spiffe`](/pt-br/docs/stdlib/net/weft/spiffe) — não está nesta
+subárvore) que encapsula esses tipos em `SpiffeAuthLayer<P>` e fornece
+validadores criptográficos em Verum puro do Anel 5 tanto para JWT-SVIDs
+(`validate_jwt_svid` / `validate_jwt_svid_at`) quanto para X.509-SVIDs
+(`validate_x509_svid` / `validate_x509_svid_at`).
 
 ---
 
@@ -227,6 +230,40 @@ Caso de uso — **TLS mútuo com identidade SPIFFE no SAN do certificado**.
 O certificado do cliente do handshake TLS é um `X509Svid`; o servidor
 o verifica em relação ao seu `X509BundleSet`. Identidade do par = URI SPIFFE
 SAN no certificado verificado.
+
+#### Auxiliares de certificado X.509 para verificação SPIFFE (`core.security.x509`) {#x-509-certificate-helpers-for-spiffe-verification-core-security-x509}
+
+`X509Certificate` em `core.security.x509.certificate` (reexportado de `core.security.x509`) expõe dois acessores de alto nível usados durante a validação de X.509-SVID SPIFFE junto com `is_ca()` e a verificação de caminho da RFC 5280 §6.1:
+
+| Método | Assinatura | Semântica |
+| --- | --- | --- |
+| `allows_client_auth` | `public fn allows_client_auth(&self) -> Bool` | Retorna `true` quando a extensão `extendedKeyUsage` está ausente (permissivo) ou inclui `ExtKeyUsagePurpose.ClientAuth` / `ExtKeyUsagePurpose.AnyPurpose`. |
+| `uri_sans` | `public fn uri_sans(&self) -> List<Text>` | Retorna todos os Subject Alternative Names `uniformResourceIdentifier` (`GeneralName.Uri`) (RFC 5280 §4.2.1.6). Certificados folha de X.509-SVID SPIFFE devem carregar exatamente um URI SAN codificando um `SpiffeId` válido. |
+
+```verum
+mount core.security.x509.{parse_certificate};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn inspect_svid_leaf(leaf_der: &[Byte]) -> Result<SpiffeId, Text> {
+    let cert = match parse_certificate(leaf_der) {
+        Result.Ok(c)  => c,
+        Result.Err(e) => return Result.Err(f"bad certificate DER: {e}"),
+    };
+    if cert.is_ca() || !cert.allows_client_auth() {
+        return Result.Err("leaf certificate is not eligible for SPIFFE clientAuth");
+    }
+    let uris = cert.uri_sans();
+    if uris.len() != 1 {
+        return Result.Err("X.509-SVID leaf must contain exactly one URI SAN");
+    }
+    match SpiffeId.parse(&uris[0]) {
+        Result.Ok(id) => Result.Ok(id),
+        Result.Err(e) => Result.Err(f"invalid SPIFFE URI SAN: {e}"),
+    }
+}
+```
+
+Para verificação completa de pacote de confiança — combinando `allows_client_auth()`, `uri_sans()`, vinculação de domínio de confiança e `build_paths` / `validate_path` da RFC 5280 §6.1 — consulte [`core.net.weft.spiffe`](/pt-br/docs/stdlib/net/weft/spiffe).
 
 ### `JwtSvid` — baseado em token {#jwtsvid-token-based}
 
@@ -424,9 +461,10 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), Workload
 }
 ```
 
-Esse é o padrão por trás de `SpiffeAuthLayer` e `SpiffeClientTransport` em
-[`net/weft/spiffe.vr`](/pt-br/docs/stdlib/net/weft/overview) — eles gerenciam o
-stream de SVIDs em segundo plano e entregam credenciais novas à pilha TLS.
+Combine esse stream de rotação com uma implementação de `TrustBundleProvider`
+para o `SpiffeAuthLayer` de [`core.net.weft.spiffe`](/pt-br/docs/stdlib/net/weft/spiffe),
+de modo que as requisições recebidas sejam verificadas contra pacotes de confiança
+JWT e X.509 continuamente atualizados.
 
 ---
 
@@ -525,9 +563,13 @@ a iniciar com um relógio defasado em mais de 5 min.
 - Ele não gerencia a distribuição de pacotes de confiança. Os pacotes vêm do
   agente SPIRE (a mesma workload-API), com a federação de pacotes
   tratada no nível do servidor.
-- Ele não substitui a validação padrão de certificados TLS em
-  código de camada superior — use-o como fonte de material para
-  `TlsConfig`, não como um verificador separado.
+- `core.security.spiffe` fornece os tipos de identidade, SVID, pacote de
+  confiança e cliente da Workload API; a verificação criptográfica de SVIDs
+  para cargas de trabalho HTTP e mTLS reside em
+  [`core.net.weft.spiffe`](/pt-br/docs/stdlib/net/weft/spiffe)
+  (`validate_jwt_svid` / `validate_jwt_svid_at` e `validate_x509_svid` /
+  `validate_x509_svid_at`), construída sobre `core.security.jwt` e
+  `core.security.x509`.
 
 ---
 
@@ -542,8 +584,10 @@ a iniciar com um relógio defasado em mais de 5 min.
 
 ## Módulos relacionados {#related-modules}
 
-- [`net.weft.spiffe`](/pt-br/docs/stdlib/net/weft/spiffe) — middleware HTTP
-  que encapsula esses tipos para autenticação SPIFFE por requisição.
+- [`core.net.weft.spiffe`](/pt-br/docs/stdlib/net/weft/spiffe) — middleware HTTP
+  Weft (`SpiffeAuthLayer`) e validadores criptográficos em Verum puro do Anel 5
+  para JWT-SVID (`validate_jwt_svid` / `validate_jwt_svid_at`) e X.509-SVID
+  (`validate_x509_svid` / `validate_x509_svid_at`).
 - [`core.net.tls`](/pt-br/docs/stdlib/net/tls/) — consome `X509Svid` como
   certificado de identidade + `X509BundleSet` como raízes de confiança.
 - [`core.security.secrets`](/pt-br/docs/stdlib/security/secrets) — se você

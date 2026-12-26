@@ -4,7 +4,7 @@ title: Um serviço, todos os recursos
 description: Um registro de pacotes construído com os recursos que Verum possui e a maioria das linguagens não — cada um justificando seu lugar em uma regra real.
 locale: "pt-br"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "9de46e245b328168"
+canonicalSha256: "2a47cf1b54d0705f"
 slug: "/pt-br/docs/guides/one-service-every-feature"
 ---
 
@@ -17,7 +17,9 @@ o tempo é uma entrada em vez de um fato ambiente. Cada regra abaixo é
 expressa no sistema de tipos ou provada pelo compilador, e cada seção
 mostra quanto a alternativa teria custado.
 
-Nada aqui é aspiracional — o código é compilado e executado.
+Nada aqui é aspiracional — os trechos abaixo são excertos focados de um
+serviço de registro de pacotes compilado e executável, omitindo boilerplate
+de armazenamento e auxiliares onde não afetam o recurso mostrado.
 
 ## A invariante vive no tipo {#the-invariant-lives-in-the-type}
 
@@ -142,8 +144,8 @@ pure fn d(x: &mut Int) -> Int { *x = 1; 1 }  E503 … side effects: Mutates
 
 Note o que *não* é recusado: uma `pure fn` pode atribuir às suas próprias variáveis locais. Um
 laço acumulando em `let mut acc` é tão puro quanto o `fold` a partir do qual ele é
-escrito, porque nenhum chamador consegue observá-lo. A propriedade rastreia
-efeitos observáveis, não sintaxe.
+escrito, porque nenhum chamador consegue observá-lo. Propriedades computacionais rastreiam
+efeitos colaterais observáveis, não mutabilidade sintática.
 
 Em Haskell essa separação em camadas é feita manualmente com transformadores de mônadas. Aqui ela
 é inferida, e a anotação é conferida contra a inferência.
@@ -255,6 +257,8 @@ das linguagens responde a isso uma única vez, para o programa inteiro:
 Verum torna isso uma decisão por referência, com um padrão seguro:
 
 ```verum
+type Blob is { name: Text, size: Int };
+
 // nível 0 — nada escrito, e a referência tem checagem de geração
 pure fn describe(b: &Blob) -> Text { b.name }
 
@@ -273,7 +277,7 @@ que o compilador não consegue provar **não pode ser escrita dessa forma**.
 
 ```verum
 fn leak() -> &checked Blob {
-    let local = Blob { size: 1 };
+    let local = Blob { name: "pkg", size: 1 };
     &checked local        // error<E312>: `local` does not live long enough
 }
 ```

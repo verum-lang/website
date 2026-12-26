@@ -4,7 +4,7 @@ title: Giao thức
 description: Xây dựng một framework tuần tự hóa/giải tuần tự hóa nhỏ và học trực tiếp hệ thống giao diện của Verum.
 locale: "vi"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "5c46c5452d3eeac2"
+canonicalSha256: "abe8dec29a051d62"
 slug: "/vi/docs/tutorials/protocols"
 ---
 
@@ -27,7 +27,7 @@ và xem cách kiểu tổng quát + ràng buộc giao thức kết hợp với n
 // src/serialize.vr
 public type Serialize is protocol {
     fn write(&self, out: &mut SerializeBuf);
-}
+};
 
 public type SerializeBuf is { bytes: List<Byte> };
 
@@ -41,7 +41,7 @@ implement SerializeBuf {
     }
 
     public fn push_bytes(&mut self, b: &[Byte]) {
-        self.bytes.extend(b);
+        self.bytes.extend_from_slice(b);
     }
 
     public fn into_bytes(self) -> List<Byte> {
@@ -64,7 +64,7 @@ mount .self.serialize.*;
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
         let bytes = self.to_le_bytes();       // little-endian, 8 byte
-        out.push_bytes(&bytes);
+        out.push_bytes(&bytes[..]);
     }
 }
 
@@ -123,7 +123,7 @@ fn main() {
 
 ```bash
 $ verum run
-wrote 26 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
+wrote 30 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
 ```
 
 ## Bước 5 — Triển khai cho `List<T>` {#step-5-implement-for-list}
@@ -144,16 +144,23 @@ tuần tự hóa được — trình biên dịch tự dựng chuỗi triển kh
 
 ## Bước 6 — Dẫn xuất (`derive`) cho kiểu người dùng {#step-6-derive-for-user-types}
 
-Viết `Serialize` cho mọi bản ghi sẽ rất nhàm chán. Dùng `@derive(Serialize)`
-để trình biên dịch tự sinh ra nó:
+Đối với giao thức `Serialize` tùy chỉnh của chúng ta trong `src/serialize.vr`,
+việc triển khai nó cho một bản ghi kết hợp các triển khai trường theo đúng thứ tự khai báo:
 
 ```verum
-@derive(Serialize)
 type User is {
     id:    Int,
     name:  Text,
     admin: Bool,
 };
+
+implement Serialize for User {
+    fn write(&self, out: &mut SerializeBuf) {
+        self.id.write(out);
+        self.name.write(out);
+        self.admin.write(out);
+    }
+}
 
 fn main() {
     let u = User { id: 42, name: "Alice", admin: true };
@@ -163,9 +170,41 @@ fn main() {
 }
 ```
 
-`@derive(Serialize)` tổng hợp triển khai hiển nhiên: ghi từng trường
-theo đúng thứ tự khai báo. Với kiểu tổng có biến thể, derive cũng ghi
-một byte thẻ cho giá trị phân biệt (discriminant).
+Viết mã lặp đi lặp lại như vậy bằng tay cho mọi bản ghi sẽ rất nhàm chán.
+Đối với giao thức `core.base.serde.Serialize` của thư viện chuẩn, trình biên dịch
+cung cấp sẵn macro `@derive(Serialize)` tích hợp:
+
+```verum
+mount core.base.serde.{Serialize as StdSerialize, Serializer};
+
+@derive(Serialize)
+type ApiUser is {
+    id:    Int,
+    name:  Text,
+    admin: Bool,
+};
+```
+
+`@derive(Serialize)` tích hợp nhắm tới `core.base.serde.Serialize` — nó sinh ra:
+
+```verum
+// Được khai triển bởi @derive(Serialize) tích hợp:
+implement StdSerialize for ApiUser {
+    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
+        state.end()
+    }
+}
+```
+
+Đối với kiểu tổng, `@derive(Serialize)` tích hợp phát ra thẻ biến thể và tải trọng
+thông qua giao diện bộ tuần tự hóa. Vì nó nhắm tới `core.base.serde.Serialize`
+(chứ không phải một phương thức `write(&mut SerializeBuf)` tùy chỉnh), nên việc dẫn xuất
+một giao thức dây *tùy chỉnh* như ở các Bước 1–5 sẽ dùng một derive `@meta_macro`
+do người dùng định nghĩa.
 
 Xem [cookbook/write-a-derive](/vi/docs/cookbook/write-a-derive) để biết
 cách tự viết macro derive của riêng bạn — hoàn toàn dùng chung một cơ chế.
@@ -175,7 +214,7 @@ cách tự viết macro derive của riêng bạn — hoàn toàn dùng chung m�
 ```verum
 public type Deserialize is protocol {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError>;
-}
+};
 
 public type DeserializeBuf is {
     bytes: List<Byte>,
@@ -214,8 +253,8 @@ Và chiều giải tuần tự hóa khứ hồi:
 ```verum
 implement Deserialize for Int {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError> {
-        let bytes = input.read_bytes(8)?;
-        Result.Ok(Int.from_le_bytes(bytes.try_into().unwrap()))
+        let b = input.read_bytes(8)?;
+        Result.Ok(Int.from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]))
     }
 }
 ```
@@ -228,7 +267,7 @@ Kết hợp các giao thức bằng `extends`:
 public type Serde is protocol extends Serialize + Deserialize {
     // Bất kỳ kiểu nào triển khai cả Serialize và Deserialize
     // đều tự động triển khai Serde.
-}
+};
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -248,23 +287,25 @@ quy trình khứ hồi tại một ranh giới API.
 Đối với một giao thức tạo ra một kiểu cụ thể:
 
 ```verum
+public type IntParseError is InvalidInt(Text);
+
 public type Parser is protocol {
     type Output;
-    fn parse(&self, input: &Text) -> Result<Self.Output, ParseError>;
-}
+    fn parse(&self, input: &Text) -> Result<Self.Output, IntParseError>;
+};
 
 type IntParser is ();
 
 implement Parser for IntParser {
     type Output = Int;
-    fn parse(&self, input: &Text) -> Result<Int, ParseError> {
-        input.trim().parse_int().ok_or(ParseError.InvalidInt)
+    fn parse(&self, input: &Text) -> Result<Int, IntParseError> {
+        input.trim().parse_int().map_err(|e| IntParseError.InvalidInt(e.message))
     }
 }
 ```
 
 `Self.Output` trong chữ ký tham chiếu tới kiểu mà bên triển khai đã
-chọn. Khi dùng `IntParser.parse("42")`, bạn nhận được `Result<Int, ParseError>`
+chọn. Khi gọi `IntParser.parse(&"42")`, bạn nhận được `Result<Int, IntParseError>`
 — hệ thống kiểu lan truyền lựa chọn đó.
 
 ## Bước 10 — Kiểu liên kết tổng quát (GATs) {#step-10-generic-associated-types-gats}
@@ -311,9 +352,8 @@ chuyên biệt hóa cho `List<Byte>`.
 
 Một framework tuần tự hóa tối giản nhưng thực tế:
 
-- Các giao thức `Serialize` / `Deserialize`.
-- Triển khai cho kiểu nguyên thủy, bộ (tuple), `List<T>`.
-- `@derive(Serialize)` trên các kiểu người dùng.
+- Các giao thức `Serialize` / `Deserialize` cho một bộ đệm byte cụ thể.
+- Triển khai cho kiểu nguyên thủy, bộ (tuple), `List<T>`, và bản ghi người dùng, cùng cách `@derive(Serialize)` tích hợp nhắm tới `core.base.serde.Serialize`.
 - `Serde` như một giao thức đánh dấu mở rộng cả hai.
 - Kiểu liên kết (`Parser.Output`).
 - Chuyên biệt hóa cho `List<Byte>`.

@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 타입 안전 셸 스크립팅"
 description: "Verum의 타입 안전 셸 스크립팅 프레임워크 — sh#\"...\" ShellCommand 리터럴, 재시도/타임아웃/취소를 지원하는 Executor, Pipeline 및 Transducer 합성, GitCmd/DockerCmd/KubectlCmd DSL, CBGR 관리 FD 및 잠금, 순수 내장 유틸리티, 텍스트 유틸리티, 프롬프트, 진행률, 시그널 및 스크립트 도우미."
 status: regression-only
-status_detail: "인터프리터 적합성 테스트는 ShellResult/ShellError와 ShellFlavour 이스케이프를 다룹니다. 내장 유틸리티, 실행기, 작업, 스트리밍, 텍스트 유틸리티 및 DSL의 스위트는 아직 미검증(unverified) 상태이며, exec로의 ShellContext 의존성 주입 디스패치는 아직 연결되지 않았습니다."
+status_detail: "인터프리터 적합성 테스트는 ShellResult/ShellError와 ShellFlavour 이스케이프를 다룹니다. 내장 유틸리티, 실행기, 작업, 스트리밍, 텍스트 유틸리티 및 DSL의 스위트는 아직 미검증(unverified) 상태이며, 스코프 지정된 ShellContext DI 디스패치가 core.shell.exec, ShellCommand 및 Executor에 연결되어 있습니다."
 slug: "/ko/docs/stdlib/shell"
 locale: "ko"
 canonicalId: "stdlib/shell"
-canonicalSha256: "dbce575950f883dd"
+canonicalSha256: "8c640ee273bc4754"
 ---
 
 # `core.shell` — 타입 안전 셸 스크립팅 {#core-shell-typed-shell-scripting}
@@ -44,11 +44,11 @@ async fn main() -> Result<(), ShellError> {
 | 하위 모듈 | 주요 내보내기 |
 | --- | --- |
 | `core.shell.command` | `ShellCommand` (`sh#"..."` 리터럴의 값 타입) |
-| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel` |
+| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
 | `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
-| `core.shell.context` | `ShellContext`, `MockLayer`, `MockResponse`, `cd`, `set_env`, `cwd` |
+| `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
 | `core.shell.pipeline` | `Pipeline<A, B>`, `PipelineStage`, `pipeline` |
 | `core.shell.transducer` | `mapping`, `filtering`, `taking`, `dropping`, `taking_while`, `dropping_while`, `dedup_consecutive`, `flat_mapping`, `tap`, `compose`, `compose3`, `identity`, `list_appender`, `counter`, `drain`, `transduce_list`, `transduce_into`, `transduce_stateful` (`core.base.iterator`의 `Reducer`, `ReduceResult`, `Transducer`, `StatefulTransducer` 포함) |
@@ -72,19 +72,21 @@ async fn main() -> Result<(), ShellError> {
 
 ### 핵심 실행기 함수 {#core-executor-functions}
 
+표준 디스패처는 스코프 지정 컨텍스트 스택(`current_shell_context()`)에서 활성 `ShellContext`를 해석하며, `*_in` 대응 함수들은 주변 상태를 변경하지 않고 명시적 `&ShellContext`를 받습니다:
+
 | 함수 | 반환 타입 | 동작 |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | `<shell> -c`를 통해 명령 텍스트를 실행하고 stdout, stderr 및 종료 상태를 캡처합니다. 디스패치 오류는 종료 코드 `255`를 가진 합성된 결과를 산출합니다. |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | `<shell> -c`를 통해 명령 텍스트를 실행하며 디스패치 오류를 `Result.Err`로 표면화합니다. 완료된 자식 프로세스는 자신의 종료 상태를 유지합니다(0이 아닌 종료를 거부하려면 `.ok()?` 호출). |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | 셸 해석 없이 `args: List<Text>`를 전달하는 직접 exec 실행입니다. |
-| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | 취소 가능한 셸 실행입니다. `SIGTERM`을 전송하고 `grace` 이후(`0`이면 기본값 5초) `SIGKILL`을 전송합니다. |
-| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | 동일한 유예 시간(grace-window) 종료를 지원하는 취소 가능한 직접 exec 실행입니다. |
+| `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | `<shell> -c`를 통해 명령 텍스트를 실행하고 stdout, stderr 및 종료 상태를 캡처합니다. 디스패치 오류는 종료 코드 `255`를 가진 합성된 결과를 산출합니다. |
+| `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | `<shell> -c`를 통해 명령 텍스트를 실행하며 디스패치 오류를 `Result.Err`로 표면화합니다. 완료된 자식 프로세스는 자신의 종료 상태를 유지합니다(0이 아닌 종료를 거부하려면 `.ok()?` 호출). |
+| `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | 셸 해석 없이 `args: List<Text>`를 전달하는 직접 exec 실행입니다. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | 취소 가능한 셸 실행입니다. `SIGTERM`을 전송하고 `grace` 이후(`0`이면 기본값 5초) `SIGKILL`을 전송합니다. |
+| `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | 동일한 유예 시간(grace-window) 종료를 지원하는 취소 가능한 직접 exec 실행입니다. |
 
 ### `ShellResult` 및 `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
 `ShellResult`는 원시 stdout 및 stderr 바이트를 보존합니다(UTF-8 디코딩은 선택적): `.stdout()`, `.text()`(공백 제거), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()`(0이 아닌 종료를 `ShellError.NonZeroExit`로 변환), 그리고 stdout 줄에 대한 `IntoIterator`를 제공합니다.
 
-모든 `ShellError` 배리언트는 공개 `command: Text` 필드를 노출하며(`.command(&self) -> &Text`로도 읽기 가능) `Display`, `Debug`, `Clone`, `Send`를 구현합니다:
+모든 `ShellError` 배리언트는 공개 `command: Text` 필드를 노출하며(`.command(&self) -> &Text`로도 읽기 가능) `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`, `Send`를 구현합니다(`NonZeroExit`는 `command`, `status.code()`, `stderr`를 비교합니다):
 
 | `ShellError` 배리언트 | 추가 공개 필드 |
 | --- | --- |
@@ -110,8 +112,10 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 | --- | --- | --- |
 | `new` | `fn(text: Text) -> ShellCommand` | 이미 이스케이프된 명령 텍스트를 감쌉니다 |
 | `as_text` | `fn(&self) -> &Text` | 진단을 위해 캡처된 명령 텍스트를 대여합니다 |
-| `run` | `async fn(&self) -> ShellResult` | `sh`를 통해 실행합니다 |
-| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | `sh_check`를 통해 실행합니다 |
+| `run` | `async fn(&self) -> ShellResult` | 활성 `ShellContext` 아래에서 `sh`를 통해 실행합니다 |
+| `run_in` | `async fn(&self, ctx: &ShellContext) -> ShellResult` | 명시적 `ShellContext` 아래에서 `sh_in`을 통해 실행합니다 |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | 활성 `ShellContext` 아래에서 `sh_check`를 통해 실행합니다 |
+| `run_check_in` | `async fn(&self, ctx: &ShellContext) -> Result<ShellResult, ShellError>` | 명시적 `ShellContext` 아래에서 `sh_check_in`을 통해 실행합니다 |
 | `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | `sh_with_cancel`을 통해 실행합니다 |
 | `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | `after` 경과 후 5초 유예 시간과 함께 취소합니다 |
 | `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | stdout 줄을 산출하는 비동기 제너레이터입니다 |
@@ -122,7 +126,7 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 
 ### `Executor` 및 재시도 (`core.shell.executor`) {#executor-and-retries-core-shell-executor}
 
-`Executor`는 불변 빌더(`new`, `with_timeout`, `with_retry`, `with_cancel`, `with_grace`, `sh`, `run`, `run_idempotent`)입니다. 재시도 정책이 없으면 `Executor.sh`와 `Executor.run`은 0이 아닌 종료를 포함해 완료된 자식 프로세스의 상태를 반환합니다. `with_retry(policy)`를 사용하면 0이 아닌 종료가 `ShellError.NonZeroExit`로 변환되어 시도 횟수가 남아 있는 동안(`max_attempts`는 최초 시도 포함) `policy.retry_on`에 전달됩니다.
+`Executor`는 불변 빌더(`new`, `with_timeout`, `with_retry`, `with_cancel`, `with_context`, `with_grace`, `sh`, `run`, `run_idempotent`)입니다. `with_context(ctx: ShellContext)`를 호출하면 명시적 `ShellContext` 재정의가 바인딩되어 `Executor.sh`와 `Executor.run`이 주변 스택을 조회하거나 변경하지 않고 `sh_with_cancel_in` / `run_with_cancel_in`을 통해 디스패치되며, 생략하면 `Executor`는 활성 `ShellContext` 스택을 읽습니다. 재시도 정책이 없으면 `Executor.sh`와 `Executor.run`은 0이 아닌 종료를 포함해 완료된 자식 프로세스의 상태를 반환합니다. `with_retry(policy)`를 사용하면 0이 아닌 종료가 `ShellError.NonZeroExit`로 변환되어 시도 횟수가 남아 있는 동안(`max_attempts`는 최초 시도 포함) `policy.retry_on`에 전달됩니다.
 
 `ShellRetryPolicy` 생성자: `simple(max)`(1초–30초 지수 풀 지터(full-jitter), `PermissionDenied`를 제외한 모든 오류 재시도), `on_exit_codes(max, codes)`(500 ms–15초 지터), `custom(max, backoff, retry_on)`.
 
@@ -304,18 +308,53 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 
 ## 컨텍스트, 권한 및 `MockLayer` (`context`, `permissions`) {#context-permissions-and-mocklayer-context-permissions}
 
-### `ShellContext` 및 자유 도우미 (`core.shell.context`) {#shellcontext-and-free-helpers-core-shell-context}
+### `ShellContext`, 스코프 지정 DI 스택 및 자유 도우미 (`core.shell.context`) {#shellcontext-scoped-di-stack-and-free-helpers-core-shell-context}
 
 `ShellContext`는 작업 디렉터리, 추가 환경 변수 재정의, 셸 방언, 셸 바이너리, `PermissionSet`, 선택적 `MockLayer`, `verbose` 및 `dry_run`을 캡슐화합니다:
 
 - **생성자:** `ShellContext.default()`, `ShellContext.for_tests()`(엄격한 빈 모의 객체 + `PermissionSet.deny_all()`), `ShellContext.at(path)`, `ShellContext.mock(responses)`, `ShellContext.lenient_mock(responses)`.
 - **체이닝 빌더:** `with_cwd`, `with_env`, `with_flavour`, `with_shell`, `with_permissions`, `with_verbose`, `with_dry_run`.
 - **해석 도우미:** `effective_cwd() -> Maybe<Text>`, `configure_command(&mut Command)`, `resolve_shell() -> Text`, `shell_command_flag() -> Text`.
-- **자유 도우미:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext`.
+- **자유 도우미:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext` — 각각 `current_shell_context()`를 통해 활성 `ShellContext`를 읽고 프로세스 전역 상태를 변경하지 않은 채 업데이트된 복사본을 파생합니다.
 
-:::note{title="현재 ShellContext 실행 연결 상태"}
-`core.shell.exec`는 현재 내부적으로 `ShellContext.default()`를 호출하여 컨텍스트를 해석하며, `cd` / `set_env` / `cwd` 역시 `ShellContext.default()`로부터 생성합니다. 사용자 정의 `provide ShellContext = ctx;` 스코프 지정은 아직 `sh()`, `sh_check()` 또는 `run()`을 가로채지 못합니다.
-:::
+`core.shell.context`는 `sh`, `sh_check`, `run`, `sh_with_cancel`, `run_with_cancel`, `ShellCommand.{run, run_check}`, `Executor`(`.with_context(...)`가 설정되지 않은 경우) 및 `cwd` / `cd` / `set_env`가 참조하는 스레드 안전 `Mutex` 보호 스코프 지정 `ShellContext` 스택을 유지합니다:
+
+| 함수 / 타입 | 시그니처 | 동작 |
+| --- | --- | --- |
+| `current_shell_context` | `fn() -> ShellContext` | 최상위 `ShellContext`의 스냅샷 복제본을 반환하며, 스택이 비어 있으면 `ShellContext.default()`로 폴백합니다 |
+| `push_shell_context` | `fn(ctx: ShellContext)` | `ctx`를 활성 `ShellContext`로 푸시합니다 |
+| `pop_shell_context` | `fn() -> Maybe<ShellContext>` | 가장 최근에 푸시된 `ShellContext`를 팝하여 반환합니다(있는 경우) |
+| `set_shell_context` | `fn(ctx: ShellContext)` | 활성 스택 최상위 `ShellContext`를 교체합니다(스택이 비어 있으면 푸시) |
+| `reset_shell_context` | `fn()` | 설치된 모든 프레임을 지우고 `ShellContext.default()`를 복원합니다 |
+| `ShellContextGuard` | `affine`; `enter(ctx) -> ShellContextGuard`, `release(mut self)` | 진입 시 `ctx`를 푸시하고 `Drop` 시 자동으로 팝하는 RAII 가드입니다(또는 `release()`로 조기 해제) |
+| `with_shell_context<R>` | `fn(ctx: ShellContext, body: fn() -> R) -> R` | `ShellContextGuard.enter(ctx)` 내부에서 `body`를 실행하고, 반환 또는 언와인드 시 이전 컨텍스트를 복원합니다 |
+
+프로세스 전역의 주변 스택을 건드리지 않고 태스크별 격리가 필요한 동시 비동기 태스크의 경우, `sh_in`, `sh_check_in`, `run_in`, `sh_with_cancel_in`, `run_with_cancel_in`, `ShellCommand.{run_in, run_check_in}` 또는 `Executor.new().with_context(ctx)`를 사용해 `&ctx`를 명시적으로 전달하십시오.
+
+```verum
+mount core.shell.{
+    ShellContext, ShellContextGuard, with_shell_context,
+    cd, cwd, sh_check, sh_check_in, Executor, ShellError,
+};
+
+async fn run_in_subdir() -> Result<(), ShellError> {
+    // 활성 ShellContext 스택에 스코프 지정 RAII 설치:
+    {
+        let _guard = ShellContextGuard.enter(cd(&"/tmp").with_env("APP_ENV", "ci"));
+        let _dir = cwd();
+        let _out = sh_check(&"pwd").await?.ok()?;
+    } // 여기에서 이전 ShellContext가 복원됨
+
+    // 명시적 호출별 컨텍스트(태스크 격리, 주변 스택 변경 없음):
+    let ctx = ShellContext.at("/tmp").with_dry_run(true);
+    let _dry = sh_check_in(&ctx, &"rm -rf build").await?;
+    let _exec = Executor.new().with_context(ctx).sh(&"echo ok").await?;
+
+    // 동기 스코프 지정 도우미:
+    let _synced_cwd = with_shell_context(ShellContext.at("/tmp"), || cwd());
+    Result.Ok(())
+}
+```
 
 ### 셸 권한 (`core.shell.permissions`) {#shell-permissions-core-shell-permissions}
 
@@ -343,19 +382,30 @@ fn main() {
 `MockResponse.success(pattern, stdout)`와 `MockResponse.failure(pattern, stderr, code)`를 사용하여 `MockResponse` 값 목록으로부터 모의 컨텍스트를 구성합니다:
 
 ```verum
-mount core.shell.context.{ShellContext, MockResponse};
+mount core.shell.{
+    ShellContext, ShellContextGuard, MockResponse,
+    sh_check, sh_check_in, ShellError,
+};
 
-let ctx = ShellContext.mock([
-    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
-    MockResponse.success("docker ps", ""),
-]);
+async fn test_deploy_commands() -> Result<(), ShellError> {
+    let ctx = ShellContext.mock([
+        MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+        MockResponse.success("docker ps", ""),
+    ]);
+
+    // 명시적 컨텍스트 디스패치(서브프로세스를 스폰하지 않음):
+    let status = sh_check_in(&ctx, &"git status").await?.ok()?;
+    assert(status.stdout().contains("On branch main"));
+
+    // 또는 중첩된 도우미가 모의 객체를 상속하도록 스코프 지정 주변 스택에 설치:
+    let _guard = ShellContextGuard.enter(ctx);
+    let ps = sh_check(&"docker ps").await?.ok()?;
+    assert(ps.is_empty());
+    Result.Ok(())
+}
 ```
 
-`MockLayer.new(responses)`는 엄격 모드(`strict_no_match = true`, 일치하지 않는 명령 시 `ShellError.SpawnFailed` 발생)이며, `MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)`는 일치 항목이 없을 때 통과(fall through)합니다. 매칭은 정확한 명령을 먼저 확인한 다음 부분 문자열 포함, 그다음 `"*"` 와일드카드를 확인합니다. `recorded_calls()`는 디스패치된 명령들의 로그를 반환합니다.
-
-:::caution{title="컨텍스트 시스템에 아직 연결되지 않음"}
-`core.shell.exec`가 현재 내부적으로 `ShellContext.default()`를 해석하기 때문에, `provide ShellContext = ctx;`는 아직 `sh()` 또는 `sh_check()`를 가로채지 않습니다. 컨텍스트 디스패치 연결이 구현될 때까지는 테스트에서 `MockLayer.dispatch(&cmd)`를 명시적으로 구성 및 호출하고 `ShellResult` 접근자를 통해 결과를 검사하십시오.
-:::
+`MockLayer.new(responses)`는 엄격 모드(`strict_no_match = true`, 일치하지 않는 명령 시 `ShellError.SpawnFailed` 발생)이며, `MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)`는 일치 항목이 없을 때 통과(fall through)합니다. 매칭은 정확한 명령을 먼저 확인한 다음 부분 문자열 포함, 그다음 `"*"` 와일드카드를 확인합니다. 단위 테스트에서 `mock.dispatch(&cmd)`를 통해 `MockLayer`를 직접 구동할 때는 `mock.recorded_calls()`가 디스패치된 명령들의 로그를 반환합니다.
 
 ## 백그라운드 작업 및 스트리밍 (`jobs`, `stream`) {#background-jobs-and-streaming-jobs-stream}
 

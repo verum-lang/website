@@ -4,7 +4,7 @@ title: Reparo de provas
 description: "Documentação do Verum: Reparo de provas."
 locale: "pt-br"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/pt-br/docs/tooling/proof-repair"
 ---
 
@@ -44,7 +44,7 @@ ranqueadas. Cada sugestão traz:
 - `applicability` — `machine_applicable` / `maybe_incorrect` /
   `has_placeholders` / `speculative`.
 - `score` — probabilidade em `[0, 1]`.
-- `doc_link` — deep-link opcional.
+- `doc_link` — URI de referência simbólica opcional (`null` quando omitido).
 
 ## Subcomando {#subcommand}
 
@@ -91,6 +91,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -109,6 +112,14 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="URIs de doc_link provisórias"}
+As strings `doc_link` emitidas por `DefaultRepairEngine` (por exemplo,
+`https://docs.verum.lang/kernel/k-refine`) são URIs simbólicas de
+referência a regras, em vez de URLs web ativas neste site. Para documentação
+ativa das regras do núcleo do Verum, consulte
+[Verificação → Núcleo confiável](/pt-br/docs/verification/trusted-kernel).
+:::
 
 ## Contrato de validação — `verum proof-repair` {#validation-contract}
 
@@ -152,9 +163,10 @@ deriva `False` a partir de qualquer ocorrência negativa).
    `has_placeholders`) — mova o tipo recursivo para uma posição
    estritamente positiva (à direita de toda seta, nunca dentro de um
    argumento com tipo de função).
-2. **Converter para `@coinductive`** (pontuação 0.35, `speculative`) —
+2. **Declarar o tipo como coindutivo** (pontuação 0.35, `speculative`) —
    se você deseja uma autorreferência produtiva (em vez de bem-fundada),
-   declare o tipo como coindutivo.
+   use a palavra-chave `coinductive` (`type T is coinductive { ... };`)
+   em vez de uma declaração indutiva.
 
 ### `universe` {#universe}
 
@@ -170,8 +182,11 @@ K-FwAx admite apenas corpos de axiomas de framework tipados como `Prop`.
 Qualquer outra coisa permite aos usuários postular funções computáveis
 arbitrárias.
 
-1. **Reformular como predicado com valor em `Prop`** OU
-2. **Rebaixar para `@def`** se você desejar uma vinculação definicional.
+1. **Reformular como predicado com valor em `Prop`**, ou
+2. **Usar uma vinculação definicional comum** (`fn`, `const` ou `type`)
+   em vez de uma declaração `axiom` se você desejar uma definição computável.
+   (Observação: o trecho de comentário bruto emitido por `DefaultRepairEngine`
+   usa `@def` como prosa abreviada; o Verum não possui atributo `@def`.)
 
 ### `adjunction` {#adjunction}
 
@@ -193,8 +208,13 @@ O tipo inferido e o tipo esperado diferem.
 O identificador citado não resolve no escopo atual.
 
 1. **Adicionar um `mount`** (pontuação 0.8) — `mount <module>.{name};`.
-2. **Consultar o mecanismo de sugestão** para alternativas aproximadas
-   via `verum proof-draft --suggest`.
+2. **Consultar `verum proof-draft`** (pontuação 0.5, `speculative`) para
+   candidatos ranqueados de lema/tática usando
+   `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>`
+   (observação: o trecho de comentário bruto emitido por `DefaultRepairEngine`
+   imprime uma dica provisória `verum proof-draft --suggest`, que não é uma
+   flag válida da CLI; consulte
+   [Rascunho de provas](/pt-br/docs/tooling/proof-drafting)).
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -223,8 +243,9 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-O `doc_link` em cada sugestão abre no navegador quando o usuário
-seleciona "More info" na ação de código.
+Cada sugestão traz um campo `doc_link` (`null` ou uma URI simbólica de
+referência a regra) juntamente com `snippet`, `rationale`, `applicability` e
+`score` para renderização de ações de código na IDE.
 
 ## Compondo mecanismos de reparo personalizados {#composing-custom-repair-engines}
 

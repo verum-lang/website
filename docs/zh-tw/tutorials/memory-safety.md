@@ -4,7 +4,7 @@ title: 記憶體安全（CBGR）
 description: 以三種方式實作雙向鏈結串列，深入理解 Tier 0、Tier 1 與 Tier 2 參考。
 locale: "zh-tw"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "d8477e3efabb9b81"
+canonicalSha256: "b79f47103863ad0a"
 slug: "/zh-tw/docs/tutorials/memory-safety"
 ---
 
@@ -55,11 +55,11 @@ public type DllT0<T> is {       // Tier 0 —— 全程使用普通的 &T
 
 ## 步驟 2 —— Tier 0：受管雙向鏈結串列 {#step-2-tier-0-the-managed-dll}
 
-實作預設的 `DllT0`：
+在 `src/t0.vr` 中實作預設的 `DllT0`：
 
 ```verum
 // src/t0.vr
-mount super.lib.*;
+mount cog.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
@@ -106,10 +106,35 @@ implement<T> DllT0<T> {
 }
 ```
 
+在 `src/main.vr` 中將各模組串接起來，使專案能夠建置與執行：
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
+fn sum(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() {
+        total += *v;
+    }
+    total
+}
+
+fn main() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(10);
+    list.push_front(20);
+    list.push_front(30);
+    print(f"len = {list.len()}, sum = {sum(&list)}");
+}
+```
+
 執行：
 
 ```bash
 $ verum run
+len = 3, sum = 60
 ```
 
 `node_iter` 中的每一個 `&self` 與 `&Node<T>` 都是 **Tier 0 參考** —— 由 CBGR 世代與時期檢查（設計目標 < 15 ns）提供保護。在雙向鏈結串列走訪的情境下，這能防止釋放後使用（use-after-free）與參考失效，同時免去手動撰寫生命週期註記的負擔。
@@ -140,6 +165,9 @@ $ verum analyze --escape
 
 ```verum
 // src/t1.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
     for v in list.iter() {
@@ -157,8 +185,9 @@ public fn sum_t1(list: &checked DllT0<Int>) -> Int {
 
 ```verum
 // src/t2.vr
-mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
-mount core.mem.{Layout, cbgr_alloc};
+mount core.base.protocols.Drop;
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_read, ptr_write};
+mount core.mem.{Layout, cbgr_alloc, cbgr_dealloc};
 
 @repr(C)
 public type RawNode<T> is {
@@ -184,7 +213,7 @@ implement<T> RawDll<T> {
     }
 
     // SAFETY: 必須在擁有 `self` 獨占存取權時呼叫；沒有外部指標與
-    //         `self.head` 產生別名（alias）；配置的節點透過 `cbgr_dealloc` 回收。
+    //         `self.head` 產生別名（alias）；配置的節點於 `Drop` 中透過 `cbgr_dealloc` 回收。
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
         let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
@@ -202,6 +231,26 @@ implement<T> RawDll<T> {
         }
         self.head = new_node;
         self.len += 1;
+    }
+}
+
+implement<T> Drop for RawDll<T> {
+    fn drop(&mut self) {
+        let mut cur = self.head;
+        while !ptr_is_null(cur as *const RawNode<T>) {
+            // SAFETY: 串列中的每個節點皆由 `cbgr_alloc` 配置並透過 `ptr_write` 初始化；
+            //         `RawDll` 獨占擁有每個節點，因此讀出節點會先執行 `T` 的解構子，
+            //         再透過 `cbgr_dealloc` 釋放底層記憶體區塊。
+            unsafe {
+                let node = ptr_read(cur as *const RawNode<T>);
+                let next = node.next;
+                let _ = cbgr_dealloc(cur as &unsafe Byte);
+                cur = next;
+            }
+        }
+        self.head = null_ptr_mut<RawNode<T>>();
+        self.tail = null_ptr_mut<RawNode<T>>();
+        self.len = 0;
     }
 }
 ```

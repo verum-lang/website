@@ -4,7 +4,7 @@ title: Kiểu tinh chỉnh
 description: Xây dựng một bộ đệm vòng có giới hạn đã được kiểm chứng và xem bộ giải SMT giải quyết mọi bất biến.
 locale: "vi"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "6c4a549a0b258355"
+canonicalSha256: "fb1dbed2c8b3bb89"
 slug: "/vi/docs/tutorials/refinement-types"
 ---
 
@@ -108,7 +108,7 @@ chứng điều này lúc khởi tạo và ở mọi phép biến đổi.
 implement RingBuffer {
     public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
-            data:     List.with_capacity(capacity).fill(0, capacity),
+            data:     List.from_elem(0, capacity),
             capacity,
             head:     0,
             tail:     0,
@@ -121,13 +121,13 @@ implement RingBuffer {
 Bộ giải SMT phải chứng minh **cả năm** bất biến cho giá trị mà chúng ta
 trả về:
 
-1. `self.data.len() == self.capacity` → chúng ta vừa tạo đúng như vậy.
+1. `self.data.len() == self.capacity` → `List.from_elem(0, capacity)` cấp phát một danh sách có độ dài `capacity`.
 2. `0 <= 0 && 0 < self.capacity` → vì `self.capacity > 0`.
 3. Tương tự cho `tail`.
 4. `0 <= 0 && 0 <= self.capacity` → hiển nhiên.
 5. `(0 + 0) % self.capacity == 0` → hiển nhiên.
 
-Tất cả đều chứng minh được bằng `omega`. Trình biên dịch chấp nhận ngay.
+Cả năm mục tiêu đều thuộc số học số nguyên tuyến tính và được giải tỏa tự động.
 
 ## Bước 5 — `push` với `requires` / `ensures` {#step-5-push-with-requires-ensures}
 
@@ -135,8 +135,8 @@ Tất cả đều chứng minh được bằng `omega`. Trình biên dịch ch�
 implement RingBuffer {
     public fn push(&mut self, value: Int)
         requires self.len < self.capacity
-        ensures        self.len == old(self.len) + 1
-        ensures        self.capacity == old(self.capacity)
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
     {
         self.data[self.tail] = value;
         self.tail = (self.tail + 1) % self.capacity;
@@ -177,7 +177,7 @@ fn stuff(buf: &mut RingBuffer) {
 }
 ```
 
-Hoặc bằng cách tự duy trì một bất biến:
+Hoặc bằng cách trả về một giá trị boolean:
 
 ```verum
 fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
@@ -190,13 +190,13 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 }
 ```
 
-## Bước 7 — `pop` và luồng tinh chỉnh `let else` {#step-7-pop-and-let-else-refinement-flow}
+## Bước 7 — `pop` và hậu điều kiện có điều kiện {#step-7-pop-and-conditional-postconditions}
 
 ```verum
 implement RingBuffer {
     public fn pop(&mut self) -> Maybe<Int>
-        ensures       result.is_some() => self.len == old(self.len) - 1
-        ensures       result.is_none() => self.len == old(self.len)
+        ensures result.is_some() implies self.len == old(self.len) - 1
+        ensures result.is_none() implies self.len == old(self.len)
     {
         if self.len == 0 {
             return Maybe.None;
@@ -209,9 +209,8 @@ implement RingBuffer {
 }
 ```
 
-Các mệnh đề `ensures` mang tính *có điều kiện*: "nếu kết quả là `Some`,
-thì `len` giảm đi 1; nếu `None`, `len` không đổi." Bộ giải SMT kiểm tra
-từng nhánh.
+Các mệnh đề `ensures` sử dụng toán tử kéo theo đặc tả `implies`: "nếu kết quả là `Some`,
+thì `len` giảm đi 1; nếu `None`, `len` không đổi." Bộ giải SMT kiểm tra từng nhánh.
 
 ## Bước 8 — Thêm bất biến vòng lặp {#step-8-add-a-loop-invariant}
 
@@ -246,9 +245,10 @@ như đặc tả.
 
 ## Bước 9 — Thăng cấp lên `@verify(formal)` {#step-9-promote-to-verify-formal}
 
-Theo mặc định, các hàm không có chú thích chạy dưới `@verify(static)` —
-trình biên dịch kiểm tra những gì dễ và giáng cấp các mục tiêu khó xuống
-thành panic lúc chạy. Hãy ép mọi nghĩa vụ phải đi qua bộ giải SMT:
+Theo mặc định, `verum check` thực hiện kiểm tra kiểu và lùi về kiểm tra
+lúc chạy cho những nghĩa vụ không thể giải tỏa tĩnh. Để ép mọi nghĩa vụ
+đi qua bộ giải SMT, hãy chú thích phần triển khai bằng `@verify(formal)` và
+chạy `verum verify`:
 
 ```verum
 @verify(formal)
@@ -258,15 +258,19 @@ implement RingBuffer {
 ```
 
 ```bash
-$ verum check
-   compiling ring-buffer v0.1.0
-   verifying  30 obligations (formal)
-      ✓ 30 / 30 discharged  (median 42 ms per obligation)
-    finished in 1.8s
+$ verum verify
+
+Verification Report:
+============================================================
+  ✓ RingBuffer.new: Proved in 12.400ms
+  ✓ RingBuffer.push: Proved in 38.100ms
+  ✓ RingBuffer.pop: Proved in 24.700ms
+  ✓ RingBuffer.sum: Proved in 51.200ms
+
+Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
 ```
 
-30 chứng minh — tất cả đều được tầng SMT giải quyết với trung vị 42 ms
-mỗi mục tiêu.
+`verum verify` báo cáo từng mục đã kiểm chứng và tóm tắt lượt chạy.
 
 ## Bước 10 — Quan sát một trường hợp bị bác bỏ {#step-10-see-a-rejection}
 
@@ -275,55 +279,50 @@ Xóa `requires` khỏi `push`:
 ```verum
 public fn push(&mut self, value: Int)
     // đã xóa: requires self.len < self.capacity
-    ensures       self.len == old(self.len) + 1
+    ensures  self.len == old(self.len) + 1
 {
     ...
 }
 ```
 
-`verum check` không bao giờ chạy lượt kiểm tra nghĩa vụ SMT — đó là một
-điểm vào riêng, `verum verify` (`verum check` lùi về khẳng định lúc chạy
-cho bất kỳ thứ gì nó không xử lý tĩnh được). Đầu ra của nó là một báo
-cáo theo từng hàm, không phải chẩn đoán gắn theo dòng mã nguồn. Được ghi
-trực tiếp (không dựng lại) từ ví dụ tương đương tối giản nhất,
-`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`:
+Chạy `verum verify` sẽ in ra báo cáo theo từng hàm kèm theo một phản ví dụ
+cụ thể khi có nghĩa vụ thất bại. Đối với một hàm vi phạm tối giản như
+`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`, báo cáo có dạng:
 
 ```bash
 $ verum verify
-```
-```
+
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
 ```
 
-Với `push`, bạn sẽ đọc cùng một dạng báo cáo với `self.len`/`self.capacity`
-thay cho `result`/`x` — không có dòng mã nguồn, không có dấu mũ chỉ vị
-trí; phản ví dụ là một danh sách phẳng các gắn kết bên dưới `Counterexample:`,
-và đó là đầu vào vi phạm *yếu nhất* mà bộ giải tìm thấy, không nhất thiết
-phải là trường hợp "bộ đệm đầy" cụ thể. Điểm cốt lõi vẫn giữ nguyên bất
-kể hình dạng bản ghi đầu ra: bất biến toàn bản ghi của kiểu quy định
-`len <= capacity`, và khi thiếu tiền điều kiện, bạn có thể gọi `push`
-trên một bộ đệm đầy và phá vỡ nó.
+Đối với `push` khi thiếu tiền điều kiện, báo cáo in ra cấu trúc tương tự với
+các ràng buộc `self.len` và `self.capacity` cho thấy một bộ đệm đầy
+(`self.len == self.capacity`) vi phạm bất biến toàn bản ghi `self.len <= self.capacity`
+sau khi tăng `self.len`. Phản ví dụ liệt kê phép gán vi phạm yếu nhất mà
+bộ giải tìm thấy để bạn nhận ra ngay tiền điều kiện nào đang bị thiếu.
 
 ## Bước 11 — Hằng gắn thẻ cho đầu vào đã tinh chỉnh {#step-11-tagged-literals-for-refined-input}
 
-Các kiểu tinh chỉnh phối hợp rất tốt với hằng gắn thẻ:
+Xác thực văn bản chưa tin cậy ở ranh giới trước khi khởi tạo một giá trị đã tinh chỉnh:
 
 ```verum
 fn parse_positive(input: &Text) -> Maybe<PositiveInt> {
-    let n = input.parse_int()?;
+    // `Text.parse_int()` trả về `Result<Int, ParseError>`; `.ok()?`
+    // chuyển đổi nó thành `Maybe<Int>`.
+    let n = input.parse_int().ok()?;
     if n > 0 { Maybe.Some(n) } else { Maybe.None }
 }
 
-// Hoặc qua định dạng được kiểm chứng tại thời điểm biên dịch:
+// Hằng số thời điểm biên dịch được kiểm tra trực tiếp với tinh chỉnh:
 type Port is Int { 1 <= self && self <= 65535 };
 const HTTP_PORT: Port = 80;       // nằm trong khoảng một cách hiển nhiên
 ```
@@ -336,9 +335,9 @@ Một bộ đệm vòng có giới hạn với:
 - **Các chỉ số** luôn nằm trong biên (tinh chỉnh toàn bản ghi).
 - **Độ dài** bị chặn trên (tinh chỉnh toàn bản ghi).
 - **`push`** có một tiền điều kiện (`requires`) và hai hậu điều kiện.
-- **`pop`** có các hậu điều kiện có điều kiện.
+- **`pop`** có các hậu điều kiện có điều kiện sử dụng `implies`.
 - **`sum`** có bất biến vòng lặp và bằng chứng tính dừng.
-- Mọi nghĩa vụ đều được bộ giải SMT giải quyết tại thời điểm biên dịch.
+- Mọi nghĩa vụ đều được bộ giải SMT giải tỏa thông qua `verum verify`.
 - Tất cả hoàn toàn không tốn chi phí khi chạy — các vị từ được xóa bỏ
   trong bản dựng.
 

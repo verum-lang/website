@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (bayt ilkeli). Saf Verum Ed25519, NIST P-256, X25519, ECVRF ve BLS12-381 uygulamaları. core-tests/security/ecc/* altındaki uyumluluk paketleri envanterde henüz doğrulanmamıştır; X25519 yorumlayıcı altında RFC 7748 vektörlerini yeniden üretir ve BLS12-381 Katman 1 AOT'de yerel olarak yürütülür."
 locale: "tr"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "3671fdd4973d7c34"
+canonicalSha256: "1dfd361837922c22"
 slug: "/tr/docs/stdlib/security/ecc"
 ---
 
@@ -579,6 +579,22 @@ fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 // Toplu doğrulama (her imzalayanın kendi iletisi vardır).
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
 ```
+
+### `BlsError` {#blserror}
+
+```verum
+public type BlsError is
+    | InvalidPoint(Text)
+    | InvalidScalar
+    | InvalidPublicKey
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | AggregateMismatch(Text)
+    | ThresholdRebuildFailed(Text)
+    | BackendNotReady;
+```
+
+`BlsError`; `Display`, `Debug`, `PartialEq` ve `Eq` uygular ve sekiz hata varyantının tamamında doğrudan eşitlik doğrulamalarını (`==` / `!=`) ve biçimlendirilmiş tanılamaları etkinleştirir.
 
 ### Eşik (n üzerinden t Shamir) {#threshold-t-of-n-shamir}
 

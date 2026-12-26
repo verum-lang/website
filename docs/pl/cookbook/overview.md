@@ -5,7 +5,7 @@ description: "Przepisy zorientowane na zadania — rzeczywisty kod do typowych z
 slug: "/pl/docs/cookbook"
 locale: "pl"
 canonicalId: "cookbook/overview"
-canonicalSha256: "4039456d72d48ec8"
+canonicalSha256: "d12c166baf7975a2"
 ---
 
 # Przepisy {#cookbook}
@@ -19,13 +19,14 @@ Szukasz dłuższych projektów krok po kroku? Zobacz **[Samouczki](/pl/docs/tuto
 
 - **[Czytanie pliku linia po linii](/pl/docs/cookbook/file-io)** — `BufReader`,
   warianty asynchroniczne, bezpieczny zapis.
-- **[Parsowanie JSON do typowanych rekordów](/pl/docs/cookbook/json)** —
-  walidowane w czasie kompilacji literały JSON, `@derive(Deserialize)`,
-  interpolowane `json#"""..."""`, dynamiczny dostęp przez `Data`.
+- **[Parsowanie i walidacja JSON](/pl/docs/cookbook/json)** — ścisłe
+  parsowanie w czasie wykonania do `JsonValue`, jawne dekodowanie typowanych
+  rekordów, obsługa błędów i JSON Lines.
 - **[Walidacja na granicach systemu](/pl/docs/cookbook/validation)** — typy
   uściślające na brzegach systemu; typowane odpowiedzi o błędach.
-- **[Wyrażenia regularne](/pl/docs/cookbook/regex)** — walidowane w czasie
-  kompilacji literały `rx#"..."`, grupy przechwytujące, zakotwiczenie.
+- **[Wyrażenia regularne](/pl/docs/cookbook/regex)** — kompilacja wzorców
+  za pomocą `Regex.new`, wyodrębnianie dopasowań i grup przechwytujących,
+  zastępowanie i dzielenie.
 
 ## Komunikacja ze światem {#talking-to-the-world}
 
@@ -59,8 +60,9 @@ Szukasz dłuższych projektów krok po kroku? Zobacz **[Samouczki](/pl/docs/tuto
   równoległe pobieranie, ograniczona równoległość, semantyka anulowania.
 - **[Odporność](/pl/docs/cookbook/resilience)** — ponawianie prób, wyłączniki
   obwodu (circuit breakers), polityki nadzoru.
-- **[Harmonogram](/pl/docs/cookbook/scheduler)** — interwały, wyzwalacze
-  typu cron, kolejki priorytetowe.
+- **[Harmonogram](/pl/docs/cookbook/scheduler)** — pętle `TimerInterval` i
+  `Interval`, timery z rozrzutem losowym, harmonogramy `CronExpr` oraz
+  kopce terminów końcowych.
 
 ## Kolekcje i stan {#collections-state}
 
@@ -97,8 +99,8 @@ Szukasz dłuższych projektów krok po kroku? Zobacz **[Samouczki](/pl/docs/tuto
 
 - **[Referencje w praktyce](/pl/docs/cookbook/references)** — kiedy używać
   `&T`, `&checked T` lub `&unsafe T`.
-- **[Areny](/pl/docs/cookbook/arenas)** — `GenerationalArena<T>`, zwalnianie
-  zbiorcze, drzewa parsera.
+- **[Areny](/pl/docs/cookbook/arenas)** — `GenerationalArena`, migawki
+  i reset zbiorczy, `MemStackAllocator` oraz zakresowe konteksty alokacji.
 
 ## Metaprogramowanie {#metaprogramming}
 
@@ -107,8 +109,9 @@ Szukasz dłuższych projektów krok po kroku? Zobacz **[Samouczki](/pl/docs/tuto
 
 ## Systemy {#systems}
 
-- **[Narzędzie CLI](/pl/docs/cookbook/cli-tool)** — parsowanie argumentów,
-  podpolecenia, pliki konfiguracyjne, kolorowe błędy, kody wyjścia.
+- **[Narzędzie CLI](/pl/docs/cookbook/cli-tool)** — aplikacje i podpolecenia
+  `core.cli`, pliki konfiguracyjne TOML, łańcuchy błędów, kody wyjścia oraz
+  kręciołki (spinners).
 - **[TUI z pętlą Elm](/pl/docs/cookbook/tui)** — 7-warstwowy szkielet
   terminalowy, sceny, obsługa zdarzeń.
 - **[FFI](/pl/docs/cookbook/ffi)** — wywoływanie bibliotek C, kontrakty

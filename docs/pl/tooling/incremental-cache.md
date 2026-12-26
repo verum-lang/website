@@ -4,7 +4,7 @@ title: Przyrostowa pamięć podręczna weryfikacji
 description: "Dokumentacja Verum: Przyrostowa pamięć podręczna weryfikacji."
 locale: "pl"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "cf7c9756406682a0"
+canonicalSha256: "ce480252f48fc8d5"
 slug: "/pl/docs/tooling/incremental-cache"
 ---
 
@@ -35,7 +35,7 @@ Odcisk zmienia się, gdy:
 - Zmienia się sygnatura twierdzenia (zmiana nazwy, dodanie klauzuli `requires`,
   zmiana typu zwracanego).
 - Zmienia się ciało dowodu (dodanie taktyki, podmiana celu `apply`).
-- Zmienia się przechodni zbiór cytowań `@framework("…","…")` (przed
+- Zmienia się przechodni zbiór cytowań `@framework(name, "citation")` (przed
   haszowaniem stosuje się sortowanie i deduplikację — kolejność nie ma
   znaczenia).
 - **Zmienia się wersja jądra.** Dowolna modyfikacja reguł jądra zmienia
@@ -88,16 +88,13 @@ Theorem verification: 142/142 verified, 0 failed, 0 axioms
 Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 ```
 
-Pamięć podręczną można również skonfigurować w bloku `[verify]` pliku
-`verum.toml`:
-
-```toml
-[verify]
-closure_cache_enabled = true
-closure_cache_root = "/nfs/verum-cache/main"
-```
-
-Flagi CLI zawsze mają pierwszeństwo przed manifestem.
+Pamięć podręczna domknięć jest konfigurowana za pomocą flag CLI
+(`--closure-cache` i `--closure-cache-root` w `verum verify` oraz `--root` w
+`verum cache-closure`). Sekcja `[verify]` pliku `verum.toml` **nie** definiuje
+kluczy `closure_cache_*`; jej klucze `cache_dir`, `cache_max_size`,
+`cache_ttl`, `distributed_cache` i `distributed_cache_trust` konfigurują
+oddzielną ogólną pamięć podręczną weryfikacji (zob.
+[Dokumentacja → verum.toml](/pl/docs/reference/verum-toml)).
 
 ## Dokumentacja podpoleceń {#subcommand-reference}
 
@@ -238,7 +235,7 @@ Kształt pliku JSON:
     "body_hash":      "a04c8d…",
     "citations_hash": "21f4e3…"
   },
-  "verdict": { "Ok": { "elapsed_ms": 142 } },
+  "verdict": { "Ok": { "elapsed_ms": 142, "admitted": false } },
   "recorded_at": 1714478400
 }
 ```
@@ -263,9 +260,10 @@ verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 ```
 
 Wzorzec współdzielonego katalogu głównego działa dla każdego zaplecza
-przechowywania obsługującego blokady plików w stylu POSIX (NFS, ZFS, EFS).
-Adaptery oparte na S3 / GCS są planowanym rozszerzeniem i będą działać przez te
-same flagi bez żadnych zmian po stronie klienta.
+przechowywania udostępniającego katalog POSIX (dysk lokalny, NFS, ZFS, EFS).
+Do buforowania weryfikacji opartego na magazynie obiektowym lub Redis służy
+oddzielna warstwa pamięci podręcznej `verum verify --distributed-cache URL`
+(`[verify].distributed_cache`).
 
 ## Polityki unieważniania pamięci podręcznej {#cache-invalidation-policies}
 

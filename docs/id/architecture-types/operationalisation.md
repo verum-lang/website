@@ -5,7 +5,7 @@ description: "Bagaimana konsep metodologis ATS-V diekspos sebagai `public fn` di
 slug: "/id/docs/architecture-types/operationalisation"
 locale: "id"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "88cf78e2559ad943"
+canonicalSha256: "43859954f568006b"
 ---
 
 # Operasionalisasi — pembantu data-murni dan pin keabsahan {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -346,7 +346,7 @@ public fn hash_block(block: &Block) -> Bytes32;
 ```
 
 Diuraikan oleh `verum_kernel::arch_parse::parse_deterministic`
-(argumen ditolak dengan `ArchParseError::InvalidValue`).
+(argumen ditolak dengan `ArchParseError.InvalidValue`).
 Determinisme merupakan fondasi bagi verifikasi pemutaran ulang (replay verification) dan
 pengujian simulasi deterministik.
 
@@ -368,7 +368,7 @@ public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
 Keempat bidang bersifat wajib; kekurangan salah satunya memunculkan
-`ArchParseError::MissingRequired`. Pengurai atribut menerima
+`ArchParseError.MissingRequired`. Pengurai atribut menerima
 penulisan varian tanpa-parameter (`TimePoint.Now`, kelima varian
 kanonik `Observer`, `ArchProposition.FoundationStable` /
 `PublicApiUnchanged`, dan keenam modalitas MAL `Necessity`,

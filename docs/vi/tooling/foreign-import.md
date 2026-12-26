@@ -4,32 +4,35 @@ title: Nhập từ hệ thống ngoại lai
 description: "Tài liệu Verum: Nhập từ hệ thống ngoại lai."
 locale: "vi"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "3e308847fcb1c900"
+canonicalSha256: "76e6fba28f6bb8f5"
 slug: "/vi/docs/tooling/foreign-import"
 ---
 
-# `verum foreign-import` — Đọc các định lý Coq / Lean4 / Mizar / Isabelle {#verum-foreign-import-read-coq-lean4-mizar-isabelle-theorems}
+# `verum foreign-import` — Đọc các định lý Coq / Lean 4 / Mizar / Isabelle {#verum-foreign-import-read-coq-lean-4-mizar-isabelle-theorems}
 
-`verum foreign-import` là **chiều đảo ngược của xuất liên định dạng**.
-Nó đọc một tệp mã nguồn Coq / Lean4 / Mizar / Isabelle và xuất ra một
-bộ khung `.vr` của Verum với một khai báo có thân `@axiom` cho mỗi
-định lý được nhập, đồng thời quy chiếu ngược về nguồn gốc thông qua
-`@framework(<system>, "<source>:<line>")`.
+`verum foreign-import` đọc một tệp mã nguồn Coq, Lean 4, Mizar hoặc Isabelle
+và xuất ra một bộ khung khai báo `.vr` của Verum cho mỗi phát biểu được
+trích xuất, đồng thời quy chiếu ngược về tệp và dòng nguồn gốc thông qua
+`@framework(<tag>, "<source>:<line>")`.
 
-Người dùng hoặc chiến thuật LLM sau đó điền phần thân chứng minh bằng các
-chiến thuật của Verum, hoặc giữ lại `@axiom` và coi hệ thống ngoại lai là
-ranh giới tin cậy (trust boundary). Dù bằng cách nào, **chuỗi trích dẫn vẫn được bảo toàn**:
-`verum audit --framework-axioms` liệt kê mọi định lý có nguồn gốc ngoại lai
+Các bộ khung định lý (`theorem`), bổ đề (`lemma`) và hệ quả (`corollary`)
+được xuất ra kèm thân giữ chỗ `proof by axiom;`. Sau đó bạn dịch từng phát
+biểu ngoại lai (được bảo lưu dưới dạng chú thích) sang một mệnh đề Verum
+và thay thế `proof by axiom;` bằng một chứng minh Verum — hoặc giữ nguyên
+khai báo ở trạng thái được chấp nhận và coi hệ thống ngoại lai là ranh giới
+tin cậy. Dù bằng cách nào, **chuỗi trích dẫn vẫn được bảo toàn**:
+`verum audit --framework-axioms` liệt kê mọi khai báo có nguồn gốc ngoại lai
 trong kho ngữ liệu (corpus).
 
 ## Mô hình tư duy {#mental-model}
 
 Một kho ngữ liệu Verum và một kho ngữ liệu ngoại lai mô tả cùng các định lý từ
-những góc độ nền tảng khác nhau. Việc nhập giúp kho ngữ liệu ngoại lai
-**truy cập được từ mã nguồn Verum**: một tệp Lean4 `Mathlib.Algebra.Group.Basic`
-trở thành một tệp `.vr` với một bộ khung định lý Verum cho mỗi định lý Lean,
-sẵn sàng để (a) được chứng minh hoàn tất bằng một chiến thuật Verum, hoặc (b)
-được chấp nhận thông qua `@axiom` trong khi giữ Lean làm ranh giới tin cậy.
+những góc độ nền tảng khác nhau. Việc nhập giúp một danh mục định lý ngoại lai
+**truy cập được từ mã nguồn Verum**: một tệp Lean 4 `Mathlib.Algebra.Group.Basic`
+trở thành một tệp `.vr` với một bộ khung khai báo Verum cho mỗi định lý Lean
+được trích xuất, sẵn sàng để (a) được dịch và giải trừ bằng một chứng minh
+Verum, hoặc (b) được giữ lại như một thừa nhận quy chiếu ngoại lai với Lean
+làm ranh giới tin cậy tường minh.
 
 ## Lệnh con {#subcommand}
 
@@ -40,14 +43,17 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
 
 ### Thẻ hệ thống `--from` {#from-system-tag}
 
-Tên chuẩn + bí danh:
+Tên chuẩn, bí danh được chấp nhận và thẻ `@framework` được xuất ra:
 
-| Tên chuẩn | Bí danh | Phần mở rộng nguồn |
-|---|---|---|
-| `coq` | `rocq` | `.v` |
-| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` |
-| `mizar` | `mml` | `.miz` |
-| `isabelle` | `isabelle/hol`, `hol` | `.thy` |
+| Tên chuẩn | Bí danh | Phần mở rộng nguồn | Thẻ `@framework` được xuất ra |
+|---|---|---|---|
+| `coq` | `rocq` | `.v` | `coq` |
+| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` | `lean_mathlib4` |
+| `mizar` | `mml` | `.miz` | `mizar_mml` |
+| `isabelle` | `isabelle/hol`, `hol` | `.thy` | `isabelle_hol` |
+
+Chỉ bốn hệ thống này mới đi kèm trình nhập phát biểu (`verum foreign-import`
+không nhập các tệp nguồn Agda, Dedukti hay Metamath).
 
 ### `--format` {#format}
 
@@ -78,8 +84,8 @@ Axiom choice : forall {A : Type}, (exists x : A, True) -> A.
 
 $ verum foreign-import --from coq algebra.v
 // Auto-imported from coq source: algebra.v
-// 3 declaration(s) extracted.  Proof bodies admitted as
-// `@axiom`; replace with a Verum proof to discharge
+// 3 declaration(s) extracted. Translate each statement and
+// replace `proof by axiom;` with a Verum proof to discharge
 // each citation.
 
 // imported from coq: algebra.v:1
@@ -103,24 +109,35 @@ public lemma succ_pos()
 //   forall {A : Type}, (exists x : A, True) -> A
 @framework(coq, "algebra.v:7")
 public axiom choice()
-    ensures /* TODO: translate the foreign statement above */ true
-    proof by axiom;
+    ensures /* TODO: translate the foreign statement above */ true;
 ```
 
-Sau đó bạn dịch các phát biểu Coq gốc (được bảo lưu dưới dạng
-chú thích) sang các mệnh đề Verum và thay thế `proof by axiom`
-bằng một thân chiến thuật Verum.
+:::warning{title="Chỉnh sửa các khai báo axiom được nhập"}
+Trong văn phạm Verum (`axiom_decl`), một khai báo `axiom` kết thúc trực
+tiếp bằng dấu `;` và **không** nhận mệnh đề `proof by` (chỉ các khai báo
+`theorem`, `lemma` và `corollary` mới có phần thân chứng minh). Trình phát
+bộ khung hiện tại gắn `proof by axiom;` đồng loạt vào mọi khai báo được
+xuất ra — bao gồm cả các bộ khung `public axiom` — và nhắc tới `@axiom`
+trong phần chú thích đầu tệp được sinh ra (Verum không có thuộc tính
+`@axiom`; `axiom` là một từ khóa khai báo trần). Khi biên dịch một tệp đã
+nhập có chứa các mục `public axiom`, hãy xóa mệnh đề `proof by axiom;` ở
+cuối để mỗi `axiom` kết thúc bằng dấu `;`.
+:::
 
-### Nhập tệp Lean4 / Mathlib {#importing-a-lean4-mathlib-file}
+Sau đó bạn dịch các phát biểu Coq gốc (được bảo lưu dưới dạng
+chú thích) sang các mệnh đề Verum và thay thế `proof by axiom;`
+trên các định lý và bổ đề bằng một thân chiến thuật Verum.
+
+### Nhập tệp Lean 4 / Mathlib {#importing-a-lean-4-mathlib-file}
 
 ```bash
 $ verum foreign-import --from lean4 \
     Mathlib/Algebra/Group/Basic.lean \
     --out imports/algebra-group-basic.vr
 
-# imports/algebra-group-basic.vr hiện chứa một khai báo Verum có thân `@axiom`
-# cho mỗi định lý Mathlib, được quy chiếu ngược về
-# số dòng gốc.
+# imports/algebra-group-basic.vr hiện chứa một khai báo Verum dạng bộ khung
+# cho mỗi mục Mathlib được trích xuất, được quy chiếu qua
+# @framework(lean_mathlib4, "<source>:<line>").
 ```
 
 ### Đầu ra JSON cho công cụ {#json-output-for-tooling}
@@ -159,10 +176,13 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 
 ## Hợp đồng trích xuất theo từng hệ thống {#per-system-extraction-contract}
 
-Các bộ nhập trích xuất **phát biểu** (chữ ký + mệnh đề);
-phần thân chứng minh được chấp nhận dưới dạng `@axiom`. Việc trích xuất ở mức phát biểu
-điền vào kho ngữ liệu Verum danh mục định lý ngoại lai; việc dịch toàn bộ
-biểu thức chứng minh (proof-term) hiện chưa được triển khai.
+Các bộ nhập trích xuất **phát biểu** (loại khai báo, tên, đường dẫn phạm vi,
+dòng nguồn và văn bản phát biểu ngoại lai nguyên văn); phần thân chứng minh
+không được dịch mà được xuất ra dưới dạng phần giữ chỗ `proof by axiom;`
+(với các mục `Definition` / `def` được ánh xạ sang các bộ khung `axiom`
+mờ). Việc trích xuất ở mức phát biểu điền vào kho ngữ liệu Verum danh mục
+định lý ngoại lai; việc dịch toàn bộ biểu thức chứng minh (proof-term)
+hiện chưa được triển khai.
 
 ### Coq {#coq}
 
@@ -208,28 +228,30 @@ chính xác những định lý nào Verum đang ủy thác cho nền tảng ngo
 nào. Kết hợp với trình tạo bài báo tự động, các sản phẩm công bố của bạn
 trích dẫn nguồn từ hệ thống ngoại lai như một ranh giới tin cậy hạng nhất.
 
-## Khả năng tái lập hai chiều {#bidirectional-reproducibility}
+## Quan hệ với `verum export` {#relationship-to-verum-export}
 
-Cùng với `verum export`, lệnh này khép kín vòng lặp
-trung lập về nền tảng:
+`verum foreign-import` là một **quy trình nhập phát biểu một chiều** từ
+các tệp Coq, Lean 4, Mizar và Isabelle bên ngoài vào các bộ khung `.vr` của
+Verum:
 
 ```text
-   nguồn ngoại lai                kho ngữ liệu Verum              đích ngoại lai
-   (Coq / Lean4 /                                                (Coq / Lean4 /
-    Mizar / Isabelle)                                             Dedukti / Metamath)
+   nguồn ngoại lai                kho ngữ liệu Verum              kiểm tra gốc Verum
+   (Coq / Lean 4 /                (bộ khung .vr kèm               (verum verify /
+    Mizar / Isabelle)              quy chiếu @framework)           native proof replay)
        │                              │                                │
-       │  verum foreign-import        │  verum export                  │
-       └────────────────────────────► │ ─────────────────────────────► │
-                                      │
-                                      │  thân chứng minh phía Verum
-                                      │  (hoặc giữ dưới dạng @axiom)
+       │  verum foreign-import        │  dịch phát biểu &              │
+       └────────────────────────────► │  thay `proof by axiom;` ─────► │
 ```
 
-Một định lý được chứng minh trong Verum có thể xuất sang Lean; một định lý được chứng minh
-trong Lean có thể nhập vào Verum và được (tái) chứng minh bởi nhân chứng minh của Verum.
-Bất kỳ sự bất đồng nào ở bước nào đều là lỗi ở đâu đó trong chuỗi — **kiểm tra
-tính nhất quán liên hệ thống** sử dụng đồng nhất thức khứ hồi (round-trip identity) để
-phát hiện lỗi trong nhân của một trong hai hệ thống.
+Hiện tại lệnh này **không** tạo thành một vòng lặp khứ hồi hai chiều với
+`verum export`. `verum export` bật `typed-ir` và `owl2-fs`, đồng thời
+**từ chối** các đích chứng minh ngoại lai (`coq`, `lean`, `dedukti`,
+`agda`, và `metamath`) trước khi tạo tệp đầu ra vì việc dịch chứng minh
+bảo toàn phát biểu chính xác sang các đích đó chưa được triển khai. Xem
+**[Kiểm chứng → xuất chứng minh](/vi/docs/verification/proof-export)**
+để biết các ranh giới xuất hiện tại và
+**[Phát lại chứng minh gốc](/vi/docs/tooling/native-proof-replay)** để kiểm
+tra lại các chứng minh đã dịch một cách thuần túy trong Verum.
 
 ## Sử dụng trong CI {#ci-usage}
 
@@ -247,7 +269,9 @@ diff yesterday.json today.json
 ## Tham chiếu chéo {#cross-references}
 
 - **[Kiểm chứng → xuất chứng minh](/vi/docs/verification/proof-export)**
-  — chiều ngược lại (Verum → ngoại lai).
+  — các ranh giới xuất hiện tại (`verum export` bật `typed-ir` và
+  `owl2-fs`, đồng thời từ chối các đích chứng minh ngoại lai `coq`, `lean`,
+  `dedukti`, `agda`, và `metamath` trước khi ghi tệp).
 - **[Kiểm chứng → tiên đề khung](/vi/docs/verification/framework-axioms)**
   — ý nghĩa của quy chiếu `@framework(...)` và cách các bề mặt kiểm toán
   tiêu thụ nó.

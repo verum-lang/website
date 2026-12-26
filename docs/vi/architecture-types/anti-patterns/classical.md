@@ -5,7 +5,7 @@ description: "Mười phản mẫu ATS-V đầu tiên: kỷ luật quyền năng
 slug: "/vi/docs/architecture-types/anti-patterns/classical"
 locale: "vi"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "0317d19613f3f533"
+canonicalSha256: "3b834e9daff1f655"
 ---
 
 # Cốt lõi quyền năng / kết hợp (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -135,7 +135,7 @@ cách trích xuất mối quan tâm dùng chung sang một cog thứ ba.
 **Mức độ:** lỗi · **Pha:** arch-check · **Nhóm:** core
 
 **Vị từ.** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`.
-Tính tương thích tầng (theo `Tier::compatible_with` / `tier_compatible_with`):
+Tính tương thích tầng (theo `tier_compatible_with` và `verum_kernel::arch::Tier::compatible_with` trong nhân):
 
 - Các kết hợp cùng tầng luôn tương thích.
 - `MultiTier(allowed)` tương thích với mọi tầng có trong `allowed`.
@@ -250,7 +250,7 @@ qua `@quantity(1)`.
 Một tạo tác có bậc cao hơn không được trích dẫn một tạo tác có bậc thấp
 hơn hẳn (vi phạm xảy ra bất cứ khi nào
 `citing.lifecycle.rank() > cited.lifecycle.rank()`). Thứ bậc được cố
-định (theo `Lifecycle::rank` / `lifecycle_rank`):
+định (theo `lifecycle_rank` và `verum_kernel::arch::Lifecycle::rank` trong nhân):
 
 `Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3) > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)`.
 
@@ -292,13 +292,13 @@ Trong `arch_anti_pattern.rs`, `check_cve_incomplete` phát ra `Error` khi
 kiểm tra bao đóng AT-2 đi kèm `check_theorem_cve_required_v` phát ra
 `CveIncomplete` ở mức `Error` cho `Lifecycle.Theorem(…)` bất kể `strict`
 (xem [Vòng đời §4.1](../primitives/lifecycle.md) và
-[Đóng gói red-team](../red-team.md)). Vì `AntiPatternCode::CveIncomplete`
+[Đóng gói red-team](../red-team.md)). Vì `AntiPatternCode.CveIncomplete`
 được phân loại là một nghĩa vụ chưa hoàn thành (`is_unmet_obligation()`),
 quá trình biên dịch thông thường hiển thị nó dưới dạng cảnh báo với cùng
 mã ổn định, trong khi `verum arch check --strict` và `verum audit` coi nó
 là một lỗi gây thất bại. Lưu ý thêm rằng `@arch_module(strict: true)` yêu
 cầu đầy đủ cả ba trục CVE ngay tại thời điểm phân tích cú pháp
-(`ArchParseError::MissingRequired`).
+(`ArchParseError.MissingRequired`).
 
 **Tại sao điều này quan trọng.** Bao đóng CVE là hợp đồng kỹ thuật vận
 hành: mọi khẳng định đều phải có chứng nhân kiến thiết, cơ chế kiểm chứng

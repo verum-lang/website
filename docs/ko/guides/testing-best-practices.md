@@ -4,7 +4,7 @@ title: 테스트 모범 사례
 description: "Verum 문서: 테스트 모범 사례."
 locale: "ko"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/ko/docs/guides/testing-best-practices"
 ---
 
@@ -44,7 +44,7 @@ my_cog/
 └── verum.toml
 ```
 
-`verum test`는 `tests/*.vr`을 재귀적으로 탐색합니다. 각 파일은 독립적으로 파싱되고 컴파일됩니다. 파일의 기본 이름(basename)은 테스트 출력에서 모듈 레이블이 됩니다(`tests/arith.vr` → `arith.test_name`).
+`verum test`는 `tests/*.vr`을 재귀적으로 탐색합니다. 각 파일은 독립적으로 파싱되고 컴파일됩니다. 파일의 기본 이름(basename)은 테스트 출력에서 모듈 레이블이 됩니다(`tests/arith.vr` → `arith::test_name`).
 
 ### 테스트 명명 {#naming-tests}
 
@@ -109,12 +109,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 함수가 PBT 생성기에 매핑되는 타입 매개변수를 받는가
-(Bool, Int, Float, Text, 정제 Int)?
+(Bool, Int, 정제 Int, Float, Text, Maybe, Result, List, Ordering, 튜플)?
 ├── 예
 │   ├── 성질이 "도메인 X의 모든 입력에 대해 P가 성립한다"인가?  →  @property
 │   ├── 몇 가지 특정 사례만 다루는가?                           →  @test_case (매개변수화)
 │   └── 직접 고른 단일 사례인가?                               →  @test
-└── 아니오 (상태 변경, IO 위주, 비동기, PBT가 지원하지 않는 타입)
+└── 아니오 (상태 변경, IO 위주, 비동기, PBT가 지원하지 않는 커스텀 타입)
     └── @test
 ```
 
@@ -127,13 +127,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// 직접 고른 경계 사례 — @test_case (행마다 하나씩)
+// 직접 고른 경계 사례 — @test_case는 스칼라 리터럴(Int, Float, Bool, Text)을 받음
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // 오버플로우 래핑
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1이 Int.MIN으로 래핑됨
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // 상태 변경, 매개변수 없음 — 일반 @test
@@ -163,8 +163,13 @@ fn cache_grows_with_writes() {
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// 좋은 예 — 본문이 아니라 매개변수 타입에 제약을 인코딩하십시오.
-// Stage 2에서는 `List<Int>{ it.len() > 0 }`를 네이티브로 지원할 예정입니다.
+// 좋은 예 — 별도의 첫 번째 원소와 꼬리 리스트로 비어 있지 않은 리스트를 구성하면
+// 생성되는 모든 입력이 유효하며 `tail`이 `[]`까지 자유롭게 축소됩니다.
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 잘 모르겠다면 `verum test --filter your_prop`을 두 번 실행하고 회귀 DB의 시드를 확인하십시오. 반복된 실패가 항상 같은 최소값으로 축소된다면 속성이 올바르게 작성된 것입니다.
@@ -205,12 +210,12 @@ fn char_count(s: Text, expected: Int) {
 출력:
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← 조합 문자 행
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← 조합 문자 행
 ```
 
 **안티패턴: 하나의 테스트 내부에 `for` 루프 사용하기:**
@@ -292,8 +297,8 @@ AOT와 인터프리터의 결과가 서로 다르다면, 그 불일치 자체가
 
 ```toml
 [test]
-parallel     = true        # 기본값: false (결정론적 순서)
-timeout_secs = 30          # 0 = 테스트당 제한 시간 없음
+parallel     = true        # 기본값: true (직렬 실행을 원하면 false로 설정)
+timeout_secs = 60          # 기본값: 60; 0 = 테스트당 제한 시간 없음
 ```
 
 `parallel = true`일 때 CLI로 스레드 수를 재정의할 수 있습니다(기본적으로 `--aot`는 동시 LLVM 메모리 사용량을 제한하기 위해 워커 2개를 사용하며, `--interp`는 호스트 CPU 코어 수를 사용합니다):
@@ -303,7 +308,7 @@ verum test --test-threads 4    # 워커를 최대 4개로 제한
 verum test --test-threads 1    # [test].parallel 설정과 무관하게 직렬 실행
 ```
 
-병렬 테스트는 전역 상태를 공유해서는 안 됩니다. 전역 상태를 공유해야 한다면 `parallel = false`로 설정하고 *그 이유를* `verum.toml`에 문서화하십시오. 기본값이 직렬 실행인 이유는 "병렬 실행 때문에 깨졌는가?"라는 디버깅 가설 자체를 없애기 위해서입니다.
+병렬 실행이 기본으로 활성화되어 있으므로(`parallel = true`), 테스트는 가변 전역 상태를 공유해서는 안 됩니다. 스위트가 공유 외부 상태에 의존한다면 `verum.toml`에서 `parallel = false`로 설정(또는 `--test-threads 1` 전달)하고 그 이유를 문서화하여 문제 분류 시 동시성을 즉시 원인에서 배제할 수 있도록 하십시오.
 
 ### 비동기 테스트 {#async-tests}
 
@@ -383,7 +388,7 @@ verum test --aot --coverage
 
 ### 추적해야 할 항목 {#what-to-track}
 
-프로파일 내보내기 기능이 추가되면 단순 줄(line) 커버리지보다 **분기(branch) 커버리지**를 우선 추적하십시오. 단일 문장을 가진 `match` 분기는 하나의 입력만으로도 줄 커버리지상으로는 통과한 것처럼 보이지만 여전히 테스트되지 않은 분기를 숨길 수 있습니다. 검증을 활용하는 프로젝트라면 분기 테스트를 정제 계약 및 `@property` 생성기와 결합하십시오.
+테스트의 철저함을 평가할 때는 단순 줄(line) 커버리지보다 **분기(branch) 커버리지**를 우선 추적하십시오. 단일 문장을 가진 `match` 분기는 하나의 입력만으로도 줄 커버리지상으로는 통과한 것처럼 보이지만 여전히 테스트되지 않은 분기를 숨길 수 있습니다. 검증을 활용하는 프로젝트라면 분기 테스트를 정제 계약 및 `@property` 생성기와 결합하십시오.
 
 ## 벤치마킹 — 언제, 무엇을, 어떻게 {#benchmarking-when-what-how}
 
@@ -402,13 +407,15 @@ verum test --aot --coverage
 ### 관례 {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // 반복당 오버헤드를 상쇄
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -520,7 +527,7 @@ fn make_request(...) { /* 60줄의 설정 코드 */ }
 - **`--release` 전용 단언은** 테스트가 아니라 `@cfg(debug_assertions)`에 두십시오. 개발 중에는 테스트를 빠르게 유지하십시오.
 - **대용량 픽스처 데이터**는 `tests/fixtures/`에 두고 `fs.read_to_string`으로 불러오십시오. 테스트 파일에 10,000줄짜리 JSON 리터럴을 붙여 넣으면 재컴파일할 때마다 파서가 그 비용을 치릅니다.
 - **관련 테스트들을 한 파일에 모아** 임포트 수를 줄이십시오. 하나의 마운트된 모듈을 공유하는 20개의 테스트가 각자 복사본을 마운트하는 20개 파일보다 훨씬 빠르게 컴파일됩니다.
-- **`@property(runs = …)`는 프로젝트 전체가 아니라 테스트별로 지정하십시오.** 효과가 있는 테스트에만 실행 횟수를 높이십시오. 기본값인 100은 빠르며 대부분의 경우 충분합니다.
+- **`@property(runs = …)`는 프로젝트 전체가 아니라 테스트별로 지정하십시오.** 효과가 있는 테스트에만 실행 횟수를 높이십시오. 기본값인 256개 케이스(`[test].proptest_cases`)는 빠르며 대부분의 속성에 충분합니다.
 
 ## 참고 항목 {#see-also}
 

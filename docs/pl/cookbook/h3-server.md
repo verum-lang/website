@@ -1,17 +1,25 @@
 ---
-title: Serwer HTTP/3
-description: Powiązanie punktu końcowego UDP i obsługa żądań za pomocą wywołania zwrotnego lub asynchronicznego handlera HTTP/3.
+title: "Serwer HTTP/3"
+description: "Powiązanie punktu końcowego UDP, komponowanie routerów i middleware Weft, strumieniowe przesyłanie odpowiedzi, obsługa server push oraz eksport metryk przez HTTP/3."
 locale: "pl"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "898344ed1a062135"
+canonicalSha256: "05ed381a1c1fe64f"
 slug: "/pl/docs/cookbook/h3-server"
 ---
 
 # Serwer HTTP/3 {#http-3-server}
 
+Verum udostępnia warstwy serwera HTTP/3 na trzech poziomach abstrakcji:
+
+- **`core.net.h3.server.H3Server`** — bezpośredni nasłuch UDP + TLS 1.3 HTTP/3 przyjmujący synchroniczne wywołanie zwrotne (`run`) albo asynchroniczny handler `H3Handler` (`run_with`).
+- **`core.net.weft.h3.WeftH3Server`** (oraz **`core.net.weft.http3.Http3WeftServer`**) — integruje HTTP/3 ze stosem `Router`, `Handler` i middleware `ServiceBuilder` frameworka Weft.
+- **`core.net.http3.server.Http3Server`** — API uchwytów żądań (`Http3RequestHandle`) do przyrostowego strumieniowania nagłówków, ramek DATA oraz zwiastunów (trailers) przez `QuicListener`.
+
+Stałe ramek przewodowych i identyfikatory `SETTINGS` znajdują się w `core.net.h3.frame`, natomiast `core.net.http3.error.Http3ErrorCode` jest bezpośrednim reeksportem `core.net.h3.error.H3ErrorCode`.
+
 ## Powiązanie punktu końcowego UDP {#bind-a-udp-endpoint}
 
-Przekaż łańcuch certyfikatów i podpisujący obiekt (signer) na własność do `ServerOptions.from_cert`. Powiązanie otwiera gniazdo. Poniższa funkcja prosi system operacyjny o wolny port lokalny i zwalnia go przed powrotem.
+Przekaż łańcuch certyfikatów DER zaczynający się od liścia (`List<List<Byte>>`) oraz posiadany obiekt `Heap<dyn CertSigner>` do `ServerOptions.from_cert`. Opcjonalni budowniczowie obejmują `.with_alpn(alpn)`, `.with_settings(settings)` i `.with_idle_timeout(duration)`. Powiązanie otwiera gniazdo UDP; przekazanie portu `0` prosi system operacyjny o przydzielenie portu efemerycznego.
 
 ```verum
 mount core.net.h3.server.{H3Server, H3ServerError, ServerOptions};
@@ -25,9 +33,9 @@ async fn bound_port(options: ServerOptions) -> Result<Int, H3ServerError> {
 }
 ```
 
-## Obsługa żądania {#serve-a-request}
+## Bezpośrednia obsługa żądań przez `H3Server` {#serve-requests-directly-with-h3server}
 
-Przekaż wywołanie zwrotne do `run`, aby obsługiwać kompletne żądania. Każda odpowiedź wraca tym samym strumieniem co żądanie. Ten callback przenosi ciało żądania do odpowiedzi o statusie `200`.
+Przekaż synchroniczne wywołanie zwrotne `fn(H3Request) -> H3Response` do `server.run(...)`, gdy na żądania można odpowiedzieć bez oczekiwania na I/O. Każda odpowiedź wraca na swoim strumieniu żądania. `H3Response` udostępnia `H3Response.ok(body)`, `H3Response.status(code)`, `.with_header(name, value)` oraz `.to_field_list()`.
 
 ```verum
 mount core.net.h3.{H3Request, H3Response};
@@ -35,132 +43,272 @@ mount core.net.h3.{H3Request, H3Response};
 pure fn echo(request: H3Request) -> H3Response {
     let (_, _, _, _, _, body) = request.into_parts();
     H3Response.ok(body)
+        .with_header("content-type", "application/octet-stream")
 }
 ```
 
-Po powiązaniu wywołaj `server.run(echo).await` na mutowalnym serwerze. Dwa współbieżne żądania POST zawierające `left` i `right` otrzymają te same bajty na swoich odpowiednich strumieniach.
+Po powiązaniu wywołaj `server.run(echo).await?` na mutowalnym `H3Server`. Współbieżne żądania wykonują się na niezależnych strumieniach dwukierunkowych.
 
-Do zadań asynchronicznych zaimplementuj `H3Handler.serve(&self, request: H3Request)` i przekaż posiadany `Heap<dyn H3Handler>` do `run_with`. Serwer współdzieli handler między zadaniami żądań. Każde zadanie jest właścicielem swojego żądania, a żłobek (nursery) oczekuje na zakończenie zadań przed zakolejkowaniem ich odpowiedzi do wysłania.
-
-## Wzorzec routera {#router-pattern}
-
-Dla bardziej złożonego routingu buduj na bazie `core.net.weft.router`:
+Dla zadań asynchronicznych zaimplementuj `H3Handler` i przekaż opakowany `Heap<dyn H3Handler>` do `server.run_with(...)`. Serwer współdzieli handler między zadaniami żłobka (nursery) tworzonymi dla poszczególnych żądań i wysyła każdą zwróconą odpowiedź `H3Response` na jej strumieniu źródłowym:
 
 ```verum
-mount core.net.weft.router.{Router};
+mount core.net.h3.{H3Request, H3Response};
+mount core.net.h3.server.{H3Handler, H3Server, H3ServerError, ServerOptions};
 
-let router = Router.new()
-    .get(f"/health",    handle_health)
-    .get(f"/users/:id", handle_user_get)
-    .post(f"/users",    handle_user_post)
-    .fallback(handle_404);
+type HealthHandler is {};
 
-server.run(|req| router.dispatch(req)).await?;
+implement H3Handler for HealthHandler {
+    async fn serve(&self, request: H3Request) -> H3Response {
+        let (_, _, _, path, _, _) = request.into_parts();
+        if path == "/health" {
+            H3Response.ok("ok\n".into_bytes())
+                .with_header("content-type", "text/plain; charset=utf-8")
+        } else {
+            H3Response.status(404_u16)
+        }
+    }
+}
+
+async fn run_async_h3(options: ServerOptions) -> Result<(), H3ServerError> {
+    let addr: Text = "0.0.0.0:4433";
+    let mut server = H3Server.bind(&addr, options).await?;
+    let handler: Heap<dyn H3Handler> = Heap.new(HealthHandler {}) as Heap<dyn H3Handler>;
+    server.run_with(handler).await
+}
 ```
 
-:::caution{title="Brak warstwy middleware oraz brak modułów CORS i ograniczania przepustowości"}
+## Router i middleware z Weft {#router-and-middleware-with-weft}
 
-`Router` jest prawdziwy i rozbudowany — udostępnia `new` / `get` / `post` / `put` / `patch` / `delete` / `route` / `nest` / `fallback` / `dispatch` / `match_request` / `handle`. Nie ma natomiast `middleware`, a w `core/net/weft` nie ma modułów `weft.cors` ani `weft.rate_limit`, które mogłoby przyjmować. `permissive()` oraz `token_bucket(...)` nigdzie nie istnieją.
+`H3Server.run` oczekuje synchronicznego `fn(H3Request) -> H3Response`, natomiast `Router` frameworka Weft implementuje asynchroniczny protokół `Handler` (`async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError>`). Aby obsługiwać `Router` i stos middleware Weft przez HTTP/3, użyj `WeftH3Config` oraz `WeftH3Server` z `core.net.weft.h3`.
 
-Brakuje też `router.handler()` — punktem wejścia jest `dispatch`, a kompozycję wyraża się obecnie poprzez `nest` i `fallback`. Obuduj przekrojowe aspekty we własnym handlerze lub w zagnieżdżonym przez `nest` podrouterze.
+Komponuj middleware wokół `Router` za pomocą `ServiceBuilder` i `Layer` (`core.net.weft.service`). Biblioteka standardowa dostarcza produkcyjne warstwy obejmujące:
 
-`H3Response` ma `ok` / `status` / `with_header` / `to_field_list`; nie ma metody budującej ciało `.text(...)`, więc handler składa ciało odpowiedzi samodzielnie.
+- **Przeciwciśnienie (`core.net.weft.backpressure`)**: `RateLimitLayer`, `ConcurrencyLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer`
+- **Adaptacyjna współbieżność (`core.net.weft.adaptive`)**: `AdaptiveConcurrencyLayer`
+- **Limity czasu (`core.net.weft.timeout`)**: `TimeoutLayer`
+- **Obserwowalność (`core.net.weft.tracing`, `core.net.weft.metrics`)**: `TracingLayer`, `MetricsLayer`
+- **Bezpieczeństwo i bramy (`core.net.weft.spiffe`, `core.net.weft.wasm_filter`, `core.net.weft.zero_rtt_gate`)**: `SpiffeAuthLayer`, `WasmFilterLayer`, `ZeroRttGateLayer`
+- **Odporność proxy (`core.net.proxy.circuit_breaker`, `core.net.proxy.retry`)**: `CircuitBreakerLayer`, `RetryLayer`
 
-:::
+```verum
+mount core.collections.list.{List};
+mount core.time.duration.{Duration};
+mount core.net.http.{Response};
+mount core.net.tls13.handshake.server_sm.{CertSigner};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{ClosureHandler, Handler, WeftRequest};
+mount core.net.weft.router.{Router};
+mount core.net.weft.response_ext.{resp_not_found, resp_text};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.backpressure.{ConcurrencyLimitLayer, RateLimitLayer};
+mount core.net.weft.timeout.{TimeoutLayer};
+mount core.net.weft.tracing.{TracingLayer};
+mount core.net.weft.metrics.{MetricsLayer};
+mount core.net.weft.h3.{WeftH3Config, WeftH3Server};
+
+type UserGetHandler is {};
+
+implement Handler for UserGetHandler {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError> {
+        let id = req.path_param(&"id")
+            .ok_or(WeftError.BadRequest("missing id"))?;
+        Result.Ok(resp_text(f"user {id}\n"))
+    }
+}
+
+async fn serve_weft_h3(
+    cert_chain: List<List<Byte>>,
+    signer: Heap<dyn CertSigner>,
+) -> Result<(), Text> {
+    let (metrics_layer, _registry) = MetricsLayer.with_new_registry();
+
+    let router = Router.new()
+        .get("/health", ClosureHandler.new(|_req: WeftRequest| Result.Ok(resp_text("ok\n"))))
+        .get("/users/:id", UserGetHandler {})
+        .fallback(ClosureHandler.new(|_req: WeftRequest| Result.Ok(resp_not_found())));
+
+    let app = ServiceBuilder.new(router)
+        .layer(&TimeoutLayer.secs(10))
+        .layer(&ConcurrencyLimitLayer.new(512))
+        .layer(&RateLimitLayer.new(2_000, 200))
+        .layer(&TracingLayer.named("orders-h3"))
+        .layer(&metrics_layer)
+        .build();
+
+    let config = WeftH3Config.server(cert_chain, signer)
+        .with_max_concurrent_requests(4_096)
+        .with_idle_timeout(Duration.from_secs(30));
+
+    let addr: Text = "0.0.0.0:4433";
+    let server = WeftH3Server.bind(&addr, app, config).await?;
+    server.serve().await
+}
+```
+
+Jeśli posiadasz już sparsowane obiekty `Certificate` i `PrivateKey` (`core.security.x509.credential`) zamiast własnego `CertSigner`, możesz równoważnie powiązać `core.net.weft.http3.Http3WeftServer` za pomocą `WeftQuicConfig.server(cert, key)`. Jeśli sterujesz bezpośrednio przez `H3Server.run_with`, `WeftH3RequestHandler.new(app, max_concurrent, token)` adaptuje dowolny `Handler` Weft do `H3Handler`.
 
 ## Odpowiedzi strumieniowe {#streaming-responses}
 
-:::warning{title="Wszystkie poniższe metody budujące należą do czterech nieistniejących"}
+Buforowana odpowiedź `H3Response` przenosi cały swój ładunek jako `List<Byte>`. Dla Server-Sent Events, dużych pobrań lub koderów porcjowanych (chunked), gdzie pełne ciało nie jest materializowane z góry, Verum dostarcza dwa uzupełniające się API strumieniowania.
 
-Ten sam stan faktyczny, co w ostrzeżeniu w sekcji **Minimum viable server** powyżej, sprawdzony ponownie: `H3Response` udostępnia metody `ok(body)`, `status(code)`, `with_header(name, value)` oraz `to_field_list()`. Przykłady od tego miejsca do końca strony wywołują łańcuchowo `.streaming(…)`, `.html(…)`, `.bytes(…)`, `.text(…)` oraz `.header(…)` — żadna z nich nie jest zadeklarowana w `H3Response`.
+### Kontrolowany przepływowo `H3StreamWriter` i `H3StreamingResponse` {#flow-controlled-h3streamwriter-and-h3streamingresponse}
 
-Najbardziej podchwytliwa jest metoda `.header`: ona NAPRAWDĘ istnieje, ale na typach `Request` i `Response` w `core/net/http.vr`, a nie na tym typie. Fakt, że jakaś nazwa istnieje w innym miejscu, nie oznacza, że istnieje tutaj — dlatego ostrzeżenie powtarzamy w tym miejscu, zamiast zakładać, że czytelnik pamięta je z góry strony.
+Zaimplementuj `core.net.h3.streaming.H3StreamWriter` (`async fn write_to(&mut self, sink: &mut H3DataSink) -> Result<(), H3Error>`), opakuj pisarza w `H3StreamingResponse.ok(...)` lub `H3StreamingResponse.status(code, ...)` i przekaż go do `core.net.weft.http3.emit_streaming_response` wraz z `Http3RequestHandle`.
 
-Te sekcje opisują interfejs, którego biblioteka jeszcze nie posiada; traktuj je jako zamysł projektowy, a nie gotowe instrukcje.
-
-:::
-
-Dla ciał przesyłanych w porcjach — Server-Sent Events, duże pobierania — użyj asynchronicznej postaci pisarza (writer):
+`H3DataSink` respektuje kredyt sterowania przepływem strumienia i udostępnia `write(&[Byte])`, `write_chunk(List<Byte>)`, `write_text(&Text)` oraz `finish()`. Gdy druga strona wyśle `STOP_SENDING` lub zadziała token anulowania, `write` / `write_text` zwraca `Result.Err(H3Error.StreamCancelled)`. Wbudowane adaptery `BytesWriter.new(bytes)` i `CallbackWriter` pokrywają jednorazowe bufory oraz wywołania zwrotne w stylu generatora.
 
 ```verum
-// ZAMYSŁ PROJEKTOWY, nie instrukcje — `.header` i `.streaming` nie są
-// zadeklarowane na `H3Response`; zobacz ostrzeżenie powyżej. Dziś kompiluje się
-// `H3Response.ok(body)` / `.status(code)` / `.with_header(n, v)`.
-server.run(|req: H3Request| async move {
-    if req.path() == f"/stream" {
-        // NIEDOSTARCZONE. `H3Response` ma cztery metody — `ok`, `status`,
-        // `with_header`, `to_field_list` — i nie ma `.streaming(…)`. Ciało
-        // odpowiedzi jest przekazywane z góry jako `List<Byte>` do `ok`,
-        // więc nie ma pisarza, który można by przekazać domknięciu. Poniższy
-        // blok pokazuje kształt, jaki MIAŁOBY API strumieniowe; nie kompiluje się.
-        H3Response.ok(List.new())
-            .with_header(f"content-type", f"text/event-stream")
-            .streaming(|mut writer| async move {
-                let mut i: Int = 0;
-                while i < 100 {
-                    writer.write_all(f"data: tick {i}\n\n".as_bytes()).await?;
-                    Delay(Duration.from_secs(1)).await;
-                    i = i + 1;
-                }
-                writer.finish().await
-            })
-    } else {
-        H3Response.status(404_u16)
+mount core.async.cancellation.{CancellationToken};
+mount core.async.timer.{sleep_ms};
+mount core.net.h3.error.{H3Error};
+mount core.net.h3.streaming.{H3DataSink, H3StreamWriter, H3StreamingResponse};
+mount core.net.http3.error.{Http3Error};
+mount core.net.http3.server.{Http3RequestHandle};
+mount core.net.weft.http3.{emit_streaming_response};
+
+type SseTickWriter is {
+    ticks: Int,
+};
+
+implement H3StreamWriter for SseTickWriter {
+    async fn write_to(&mut self, sink: &mut H3DataSink) -> Result<(), H3Error> {
+        let mut i: Int = 0;
+        while i < self.ticks {
+            let event = f"data: tick {i}\n\n";
+            sink.write_text(&event).await?;
+            sleep_ms(1_000).await;
+            i = i + 1;
+        }
+        Result.Ok(())
     }
-}).await?;
+}
+
+async fn stream_sse(
+    handle: Http3RequestHandle,
+    cancel: CancellationToken,
+) -> Result<(), Http3Error> {
+    let writer: Heap<dyn H3StreamWriter> =
+        Heap.new(SseTickWriter { ticks: 100 }) as Heap<dyn H3StreamWriter>;
+    let response = H3StreamingResponse.ok(writer)
+        .with_header("content-type", "text/event-stream")
+        .with_header("cache-control", "no-cache");
+    emit_streaming_response(handle, response, cancel).await
+}
 ```
+
+### Bezpośrednie ramki przyrostowe przez `Http3Server` i `Http3RequestHandle` {#direct-incremental-frames-with-http3server-and-http3requesthandle}
+
+Gdy potrzebujesz bezpośredniej kontroli nad nagłówkami, porcjami `DATA` oraz końcowymi ramkami `HEADERS` (RFC 9114 §4.4), odbieraj żądania z `core.net.http3.server.Http3Server` i zapisuj do `Http3RequestHandle`:
+
+```verum
+mount core.collections.list.{List};
+mount core.net.addr.{SocketAddr};
+mount core.net.http.{StatusCode};
+mount core.net.http2.hpack.{HeaderField};
+mount core.net.http3.error.{Http3Error, Http3ErrorCode};
+mount core.net.http3.server.{Http3Request, Http3RequestHandle, Http3Server};
+mount core.net.quic.{QuicConfig};
+
+async fn serve_streaming_chunks(local: &SocketAddr, config: QuicConfig) -> Result<(), Http3Error> {
+    let server = Http3Server.bind(local, config).await?;
+    loop {
+        let (req, handle) = server.accept().await?;
+        if req.path == "/stream" {
+            let headers: List<HeaderField> = [
+                HeaderField.new("content-type", "text/plain; charset=utf-8"),
+            ];
+            handle.send_response_headers(StatusCode.ok(), &headers).await?;
+            handle.write_body("chunk 1\n".as_bytes()).await?;
+            handle.write_body("chunk 2\n".as_bytes()).await?;
+            let trailers: List<HeaderField> = [
+                HeaderField.new("x-checksum", "ok"),
+            ];
+            handle.write_trailers(&trailers).await?;
+            handle.finish().await?;
+        } else {
+            let empty: List<HeaderField> = [];
+            handle.send_response_headers(StatusCode.not_found(), &empty).await?;
+            handle.finish().await?;
+        }
+    }
+}
+```
+
+Wywołanie `handle.reset(Http3ErrorCode.H3_REQUEST_CANCELLED).await` przerywa oba kierunki strumienia żądania kodem błędu RFC 9114.
 
 ## Server push (RFC 9114 §4.6) {#server-push-rfc-9114-4-6}
 
-`push_emitter` zarządza budżetem `MAX_PUSH_ID` klienta oraz śledzi otwarte obietnice:
+Budżety server push są śledzone dla każdego połączenia przez `core.net.h3.push.PushEmitter`. Emiter egzekwuje kumulatywne przyznanie `MAX_PUSH_ID` od klienta, rejestruje ramki `CANCEL_PUSH` klienta oraz respektuje limity `GOAWAY` klienta:
+
+- `PushEmitter.new()` startuje **bez przyznanego limitu** (`limit_inclusive: Maybe.None`). Zgodnie z RFC 9114 §7.2.7 push jest wyłączony, gdy klient nie wysłał `MAX_PUSH_ID`; wywołanie `reserve(...)` zwraca `Result.Err(PushError.BudgetExhausted { requested: 0, limit: 0 })`.
+- Otrzymanie `MAX_PUSH_ID = 0` od klienta **zezwala na identyfikator push `0`** (limit jest włączny). Wywołuj `emitter.grant(limit)` za każdym razem, gdy na strumieniu sterującym pojawi się ramka `MAX_PUSH_ID`.
+- Zakoduj obiecane nagłówki żądania za pomocą `core.net.h3.qpack.encode_field_section`, a następnie wywołaj `emitter.reserve(encoded_headers)`, aby przydzielić kolejny `push_id` i skonstruować `H3Frame.PushPromiseFrame` (`reservation.id()` i `reservation.into_frame()`).
+- Rejestruj anulowania klienta za pomocą `emitter.mark_cancelled(push_id)` (odpytywane przez `emitter.is_cancelled(push_id)`) oraz granice `GOAWAY` klienta za pomocą `emitter.mark_client_goneaway(max_push_id)`.
 
 ```verum
-// ZAMYSŁ PROJEKTOWY, nie instrukcje — para `req.try_push` / `req.emit_pushed`
-// poniżej nie istnieje, podobnie jak `.header` / `.text` / `.html` / `.bytes`
-// na `H3Response`. Rzeczywiste API push wskazano w komentarzu poniżej.
-mount core.net.h3.push.{PushEmitter};
+mount core.collections.list.{List};
+mount core.net.h3.frame.{encode_frame, encode_stream_type, UniStreamType};
+mount core.net.h3.push.{PushEmitter, PushError, PushReservation};
+mount core.net.h3.qpack.{QpackHeaderField, encode_field_section};
 
-server.run(|mut req: H3Request| async move {
-    if req.path() == f"/" {
-        // Obiecaj powiązany zasób, który klient prawdopodobnie pobierze.
-        // `req.try_push` / `req.emit_pushed` nie istnieją. Server push
-        // przechodzi przez `core.net.h3.push.PushEmitter` — `reserve`,
-        // `grant`, `is_cancelled`, `mark_cancelled`,
-        // `mark_client_goneaway` — a `reserve(encoded_headers)` zwraca
-        // `Result<PushReservation, PushError>`. Nagłówki trafiają tam
-        // ZAKODOWANE, więc najpierw musisz zbudować listę pól.
-        if let Some(push_id) = req.try_push(&f"/style.css").await {
-            req.emit_pushed(push_id,
-                H3Response.ok(f"body {{ font-family: sans-serif; }}"
-                                  .as_bytes().to_list())
-                    .with_header(f"content-type", f"text/css")).await?;
-        }
-        H3Response.ok(load_index_html().as_bytes().to_list())
-    } else {
-        // Obsłuż bezpośrednio.
-        H3Response.ok(fs.read("/var/www" + req.path()).await?)
-    }
-}).await?;
+fn reserve_stylesheet_push(
+    emitter: &mut PushEmitter,
+    authority: Text,
+) -> Result<(UInt64, List<Byte>, List<Byte>), PushError> {
+    let promised_fields: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method",    value: "GET" },
+        QpackHeaderField { name: ":scheme",    value: "https" },
+        QpackHeaderField { name: ":authority", value: authority },
+        QpackHeaderField { name: ":path",      value: "/style.css" },
+    ];
+    let encoded_headers = encode_field_section(&promised_fields);
+    let reservation: PushReservation = emitter.reserve(encoded_headers)?;
+    let push_id = reservation.id();
+
+    // 1. Bajty przewodowe ramki PUSH_PROMISE na źródłowym strumieniu żądania.
+    let mut promise_wire: List<Byte> = [];
+    let frame = reservation.into_frame();
+    encode_frame(&frame, &mut promise_wire);
+
+    // 2. Prefiks typu strumienia (0x01 + varint push_id) dla jednokierunkowego strumienia push.
+    let mut push_stream_prefix: List<Byte> = [];
+    let stream_ty = UniStreamType.PushStream(push_id);
+    encode_stream_type(&stream_ty, &mut push_stream_prefix);
+
+    Result.Ok((push_id, promise_wire, push_stream_prefix))
+}
 ```
 
-Jeśli klient wysłał `MAX_PUSH_ID = 0` (push wyłączony), `try_push` zwraca `None`, a serwer kontynuuje bez wypychania zasobów.
+Sprawdź `!emitter.is_cancelled(push_id)` przed wysłaniem wypychanego ciała odpowiedzi na jednokierunkowym strumieniu push oraz wyślij ramki `PUSH_PROMISE` na źródłowym strumieniu żądania przed ramkami `DATA` odpowiedzi, które odwołują się do wypychanego zasobu.
 
 ## Zatrzymanie nasłuchiwania {#stop-the-listener}
 
-Zadanie może posiadać serwer na własność i oczekiwać na `run` lub `run_with`. Anulowanie nadrzędnego żłobka (nursery) niszczy zadanie wraz z jego gniazdem nasłuchującym, zwalniając port UDP do ponownego powiązania. Bezczynny serwer posiadany na własność można zamknąć jawnie przez `server.close().await`.
+- **Bezpośredni `H3Server`**: Zadanie może posiadać serwer na własność i oczekiwać na `run` lub `run_with`. Anulowanie obejmującego żłobka (nursery) porzuca zadanie wraz z jego nasłuchem, zwalniając port UDP do kolejnego powiązania. Bezczynny posiadany `H3Server` można zamknąć jawnie przez `server.close().await`.
+- **`WeftH3Server`**: Wywołaj `server.shutdown()` (lub anuluj token zwrócony przez `server.shutdown_token()`). Kolejne żądania otrzymują odpowiedź HTTP `503 Service Unavailable`, podczas gdy `serve()` czeka do 30 sekund na opróżnienie już przyjętych żądań.
 
 ## Obserwowalność {#observability}
 
+Metryki warstwy HTTP oraz transportu QUIC eksportuje się osobno:
+
+- **Liczniki żądań HTTP i histogramy opóźnień** pochodzą z `core.net.weft.metrics.{MetricsLayer, WeftMetricsRegistry}` — owiń swój `Router` warstwą `MetricsLayer` i udostępnij `registry.render_prometheus()` z trasy `/metrics`.
+- **Liczniki i wskaźniki transportu QUIC** znajdują się w `core.net.quic.stats.{EndpointStats, QuicStats}` i renderują się do formatu tekstowego Prometheus przez `core.net.quic.stats_prometheus.{render_endpoint, render_connection}`.
+
 ```verum
-let stats = server.stats();
-print(f"active_conns={stats.active_connections} requests_handled={stats.requests_total}");
+mount core.net.quic.stats.{EndpointStats};
+mount core.net.quic.stats_prometheus.{render_endpoint};
+mount core.net.weft.metrics.{WeftMetricsRegistry};
+
+fn render_all_metrics(http_reg: &WeftMetricsRegistry, quic: &EndpointStats) -> Text {
+    let http_prom = http_reg.render_prometheus();
+    let quic_prom = render_endpoint(quic);
+    f"{http_prom}\n{quic_prom}"
+}
 ```
 
-Pełna ekspozycja metryk Prometheus przez `core.net.h3.stats_prometheus.expose` — agreguje statystyki transportu QUIC, liczniki żądań H3 oraz współczynniki trafień/chybień tabeli QPACK.
+## Zobacz także {#see-also}
 
-## Zobacz też {#see-also}
-
-- [Ramki HTTP/3](/pl/docs/stdlib/net/http3/frames) — co emituje serwer.
-- [Server push](/pl/docs/stdlib/net/http3/server-push) — cykl życia `push_id`.
+- [Ramki HTTP/3](/pl/docs/stdlib/net/http3/frames) — ramkowanie przewodowe i stałe `SETTINGS`.
+- [Server push](/pl/docs/stdlib/net/http3/server-push) — cykl życia `push_id` i reguły RFC 9114.
+- [Klient HTTP/3](/pl/docs/cookbook/h3-client) — wysyłanie żądań HTTP/3 przez QUIC.
 - [Serwer QUIC](/pl/docs/cookbook/quic-server) — warstwa transportowa poniżej.
-- [`core.net.weft`](/pl/docs/stdlib/net/weft/overview) — stos middleware.
+- [`core.net.weft`](/pl/docs/stdlib/net/weft/overview) — router, handlery i stos middleware.

@@ -4,7 +4,7 @@ title: Receitas de testes
 description: "Documentação do Verum: Receitas de testes."
 locale: "pt-br"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "744bf0514ae493f2"
+canonicalSha256: "05542559ca4d96ee"
 slug: "/pt-br/docs/cookbook/testing-recipes"
 ---
 
@@ -65,13 +65,18 @@ o bug; a propriedade cobre todo o espaço de entradas.
 
 ```verum
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
-    List.with_capacity(len)        // `Bytes` é um alias para `List<Byte>`
+    let mut buf: List<Byte> = List.with_capacity(len);
+    for _ in 0..len {
+        buf.push(0 as Byte);
+    }
+    buf
 }
 
 @property
 fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
     let buf = buffer_for(len);
     assert_eq(buf.len(), len);
+    assert(buf.capacity() >= len);
 }
 ```
 
@@ -126,9 +131,17 @@ do manifesto é o limite externo de segurança.
 ## Contexto simulado (DI) {#mocked-context-di}
 
 ```verum
+mount core.base.result.Error;
+mount core.context.standard.{Database, Logger};
+
 fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
     Logger.info(f"processing {id}");
-    let row = Database.query(f"select … where id = {id}")?;
+    let result = Database.query(
+        "select id, customer from orders where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"order {id} not found"))?;
     Order.from_row(&row)
 }
 
@@ -171,24 +184,25 @@ fn withdrawing_more_than_the_balance_panics() {
 }
 ```
 
-`catch_unwind` é a primitiva a usar, e ela responde
-`Result<T, PanicInfo>` — nunca `Result<T, Text>`.
+`catch_unwind` retorna `Result<T, PanicInfo>` — nunca `Result<T, Text>` —
+para que você possa inspecionar o `PanicInfo` capturado e verificar tanto o
+caminho de panic quanto o caminho sem panic. Para asserções simples que
+retornam `Unit` e só precisam confirmar que ocorreu um panic,
+`core.base.panic.assert_panics(f)` delega diretamente a `catch_unwind(f)` e
+falha se `f` retornar normalmente.
 
-:::caution{title="Três armadilhas ao capturar panics"}
-**`assert_panics` nunca passa.** `core.base.panic.assert_panics` parece
-a escolha óbvia, mas o panic que deveria capturar escapa dela: um corpo que gera panic
-falha no teste, e um corpo que não gera falha na asserção. Não há corpo para o qual ela
-passe. Use `catch_unwind`.
-
+:::caution{title="Duas armadilhas ao capturar panics"}
 **Um trap em tempo de execução não é um panic.** `catch_unwind(|| { let _ = 10 / 0; })`
 NÃO retorna `Err` — divisão por zero aborta com
 `Division by zero` antes de qualquer unwind começar. Apenas um `panic(…)` explícito
-(e os auxiliares de asserção construídos sobre ele) é capturável.
+(e os auxiliares de asserção construídos sobre ele, incluindo `assert` e
+`unreachable`) é capturável.
 
-**Um corpo de closure que termina em uma instrução.** `|| { something_bad(); }`
-não vincula o tipo de retorno do genérico e a chamada é recusada com
-`expected '_', found 'Unit'`. Termine o bloco com um `()` explícito, ou
-escreva o corpo como uma expressão — `|| something_bad()`.
+**Um corpo de closure que termina em uma instrução.** Com o genérico
+`catch_unwind<T, F: fn() -> T>`, uma closure cujo corpo termina em ponto e
+vírgula (`|| { something_bad(); }`) pode falhar ao inferir `T = Unit`.
+Termine o bloco com um `()` explícito, ou escreva o corpo como uma expressão —
+`|| something_bad()`.
 :::
 
 ## Regressão parametrizada {#parametrised-regression}

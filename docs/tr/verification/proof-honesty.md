@@ -1,10 +1,10 @@
 ---
-title: "Kanıt dürüstlüğü denetimi (`verum audit --proof-honesty`)"
+title: "Kanıt dürüstlüğü denetimi"
 sidebar_position: 18
-description: "Verum belgeleri: Kanıt dürüstlüğü denetimi (`verum audit --proof-honesty`)."
+description: "verum audit --proof-honesty ile üst düzey aksiyomları, teoremleri, lemmaları ve sonuçları kanıt gövdesi biçimine göre sınıflandırın."
 locale: "tr"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "60232cd4fc73be8f"
+canonicalSha256: "4033c33567865721"
 slug: "/tr/docs/verification/proof-honesty"
 ---
 
@@ -145,7 +145,7 @@ bağlı bir değişkeni değiştiren ve ret gerektiren negatif kontroller
 ekleyin. Sözdizimsel envanter ve sertifika kapısı farklı amaçlara hizmet
 eder.
 
-## `@axiom` öğesini `@theorem` öğesine yükseltme {#promoting-axiom-to-theorem}
+## `axiom` öğesini `theorem` öğesine yükseltme {#promoting-axiom-to-theorem}
 
 1. Özgün matematiksel iddiayı tüm kapsamı ve varsayımlarıyla ifade edin.
 2. Bu sözcüklere biçimsel anlam kazandıran taşıyıcıları ve bağıntıları
@@ -170,7 +170,7 @@ ilgili matematiksel sonuçları sertifikalandırmaz. Örneğin, negatif
 olmayan bir kapanım-derinliği alanı, temsil ve kapanım kanıtları olmadan
 anlamsal bir kapanım sınıfına üyeliği kanıtlamaz.
 
-## Toplayıcı `@theorems` {#aggregator-theorems}
+## Toplayıcı `theorem` bildirimleri {#aggregator-theorem-declarations}
 
 Adlandırılmış sonuçları birleştirmek, uygulamalarının tam türlerini ve
 öncüllerini denetlemeyi gerektirir. Bir `apply` grafiğindeki her

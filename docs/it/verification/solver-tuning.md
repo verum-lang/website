@@ -4,7 +4,7 @@ title: "Ottimizzazione del solver"
 description: "Riferimento completo per la configurazione del motore di verifica formale di Verum — budget indipendenti dal solver, strategie, profili, override per modulo, parametri dei sottosistemi e ricette operative."
 locale: "it"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/it/docs/verification/solver-tuning"
 ---
 
@@ -89,7 +89,7 @@ Attributo @verify(strategy)      ← override per singola funzione
 Vince il livello **più specifico**. L'ordine di precedenza completo
 (dal più alto al più basso):
 
-1. Flag CLI (`verum verify --timeout 60s`)
+1. Flag CLI (`verum verify --timeout 60`, in secondi interi)
 2. Profilo del manifest attivo (`[verify.profiles.<name>]` quando si
    usa `--verify-profile <name>`)
 3. Override per modulo nel manifest (`[verify.modules."<path>"]`)
@@ -731,8 +731,9 @@ proof_based        = true
 
 ## Telemetria e ispezione {#telemetry-inspection}
 
-Dopo una build con `--smt-stats`, verifica ciò che ciascuna
-impostazione ha effettivamente prodotto:
+Dopo una build con `verum build --smt-stats` o un'esecuzione di
+`verum verify`, verifica ciò che ciascuna impostazione ha effettivamente
+prodotto:
 
 ```bash
 verum smt-stats              # leggibile dall'uomo

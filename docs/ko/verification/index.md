@@ -5,7 +5,7 @@ slug: "/ko/docs/category/verification"
 description: "Verum 문서: 검증."
 locale: "ko"
 canonicalId: "verification/index"
-canonicalSha256: "47b7731735646eeb"
+canonicalSha256: "a9c7e34f83028011"
 ---
 
 # Verum의 검증 {#verification-in-verum}
@@ -71,8 +71,7 @@ Verum은 이 작업을 위해 최소 증명 항 검사기, 솔버 통합, 프레
 
 수준 선택은 선언 단위, 파일 단위 또는 프로젝트 단위로 이루어집니다.
 컴파일러는 정제가 있는 코드에는 기본적으로 `Static`을, 그 외에는 `Runtime`을
-사용합니다. 재정의는 `verum.toml`(프로젝트), `@verify(level = …)`(선언),
-또는 `--mode`(CLI)에서 지정합니다.
+사용합니다. 재정의는 `verum.toml`(프로젝트), `@verify(<strategy>)`(선언), 또는 `--mode`(CLI)에서 지정합니다.
 
 ### 계층 2 — `VerifyStrategy` {#layer-2-verifystrategy}
 
@@ -89,7 +88,7 @@ Verum은 이 작업을 위해 최소 증명 항 검사기, 솔버 통합, 프레
 | `Proof`           | 커널이 재검사하는 명시적 `proof { … }` 전술 블록(귀납법 지원).                                   |
 | `Thorough`        | `Formal` + 필수 `decreases`, `invariant`, `frame` 절.                                            |
 | `Reliable`        | `Thorough` + `unsat` 합의를 요구하는 이중 솔버 교차 검증.                                        |
-| `Certified`       | `Reliable` + 인증서 구체화, 커널 리플레이 및 내보내기.                                           |
+| `Certified`       | `Reliable` + 교차 검증 및 커널 검사(네이티브 증명 항은 `.vproof` / `verum-native/1`을 사용하며, `verum export`는 `typed-ir`과 `owl2-fs`를 지원하고 외부 증명 보조기 형식은 종료 코드 `106`으로 거부합니다). |
 | `CoherentStatic`  | 기호적 행위-일관성(action-coherence) 주장과 결합된 인증된 분절(articulation) 검사.               |
 | `CoherentRuntime` | 런타임 일관성 모니터와 결합된 인증된 분절 검사.                                                  |
 | `Coherent`        | 컴파일 타임 양방향 분절 및 행위-일관성 검증.                                                     |
@@ -168,8 +167,11 @@ flowchart LR
 - **배리언트 인코딩.** ADT는 [ADT 인코딩](./adt-encoding.md)에 설명된
   서로소성/완전성 스킴을 사용합니다. 번역기는 타입별 배리언트 태그 레지스트리를
   유지하여 `x is Cons(_, _)` 같은 패턴이 건전한 공리가 되도록 합니다.
-- **한정자 트리거 선택.** `forall` / `exists` 절은 항 형태를 매칭하여 선택된
-  트리거를 얻습니다. `@trigger(pattern)`을 통한 수동 트리거도 존중됩니다.
+- **한정자 트리거 선택.** `forall` / `exists` 절은
+  `verum_smt::translate::PatternExtractor`가 항 형태에서 자동으로
+  추출하고 `W502` / `W503` / `W504` 진단에 대해 구조적으로 검증한
+  트리거를 얻습니다(트리거는 자동으로 추론되며 수동 트리거 어트리뷰트는
+  없습니다).
 - **대기 공리 채널(Pending-axiom channel).** 연결(concat)에 대한 길이 가법성,
   빈 컬렉션에 대한 항등원, 배열 통과 읽기(`arr.update(i, v).at(i) == v`) 및
   유사한 일반 대수 법칙들은 의무가 이를 참조할 때만 지연(lazy) 방출됩니다.
@@ -204,30 +206,37 @@ Nonlinear + quantifier  primary adapter (portfolio)      fallback adapter (rlimi
 - `Thorough`: **포트폴리오 경쟁** — 여러 솔버 워커를 병렬로 실행하여 가장
   먼저 `unsat`을 반환하는 쪽이 승리하며, 불일치 시 결과는 `Split`으로
   기록되고 에스컬레이션됩니다.
-- `Certified`: 포트폴리오 + 승리한 백엔드에서 증명 항 추출 + 커널 리플레이 +
-  인증서 기록.
+- `Certified`: 교차 검증된 포트폴리오 검증 + 지원되는 증명 의무에 대한
+  커널 형성(formation) 검사.
 - `Synthesize`: `ensures` 절로부터 SyGuS 스타일 함수 합성; 후보 본문과 그
   정확성 인증서를 반환합니다.
 
 모든 호출은 텔레메트리(이론 분류, 백엔드, 결과, 소요 시간)를 세션 통계
 캐시에 기록합니다. `verum smt-stats`를 참조하십시오.
 
-### 3.5 커널 리플레이 {#3-5-kernel-replay}
+### 3.5 커널 검사 및 SMT 인증서 {#3-5-kernel-checking-and-smt-certificates}
 
-서로 다른 두 가지 인증서 경로가 존재합니다.
+서로 다른 두 가지 검증 아티팩트 경로가 존재합니다.
 
-- 닫힌 `.vproof`는 최소 Π/Σ/항등 타입 검사기를 위한 항과 주장된 타입을
-  담고 있습니다. `verum check-proof`가 해당 판단을 재검사합니다.
-- `SmtCertificate`는 솔버 엔벨로프, 백엔드, 규칙 태그, 의무 해시를 담고
-  있습니다. `replay_smt_cert`는 이 필드들을 검증하고 솔버 귀속 공리 증인을
-  생성합니다. `replay_smt_cert_with_obligation` 변형은 소비하는 목표의
-  기대 해시까지 추가로 검사합니다.
+- 닫힌 `.vproof` 인증서(또는 이식 가능한 `verum-native/1` 판단)는
+  최소 Π/Σ/항등 타입 검사기를 위한 명시적 증명 항과 주장된 타입을
+  담고 있습니다. `verum check-proof`가 `verum_kernel` 내부에서 직접
+  해당 판단을 재검사합니다.
+- `SmtCertificate`는 불투명한 솔버 추적(trace), 백엔드 이름, 규칙 태그 및
+  의무 해시를 담고 있습니다. `replay_smt_cert`는 스키마 버전, 알려진 백엔드,
+  비어 있지 않은 추적, 규칙 태그 및 의무 해시를 검증한 다음
+  `Err(KernelError.UnsupportedSmtCertificate)`를 반환합니다 — SMT
+  인증서는 커널 유도로 **신뢰되거나 리플레이되지 않습니다**.
+  `replay_smt_cert_with_obligation` 래퍼는 `replay_smt_cert`에 위임하기
+  전에 인증서의 의무 해시가 호출자의 기대 해시와 일치하는지 추가로
+  검증합니다.
 
-해시 연결은 이름 붙은 의무들 사이에서 아티팩트가 뒤바뀌는 것을 방지합니다.
-그것이 솔버 트레이스의 건전성을 증명해 주지는 않습니다. 이 SMT 경로에서는
-개별 솔버 추론 단계가 독립적으로 재구성 및 검사되지 않으므로 솔버와 번역에
-대한 신뢰가 남아 있습니다. 전략 이름이 `Certified`이거나 감사가 성공했다고
-해서 해당 증거가 최소 증명 항 유도로 바뀌는 것은 아닙니다.
+해시 연결은 이름 붙은 의무들 사이에서 아티팩트가 뒤바뀌는 것을 방지하지만,
+솔버 트레이스의 건전성을 증명해 주지는 않습니다. SMT로 해소된 의무에서는
+솔버 추론 단계가 `verum_kernel`에서 독립적으로 재구성 및 검사되지 않으므로
+솔버와 번역 계층에 대한 신뢰가 남아 있습니다. 전략 이름이 `Certified`이거나
+감사가 성공했다고 해서 불투명한 SMT 결과가 최소 증명 항 유도로 바뀌는 것은
+아닙니다.
 
 구현된 검사는 [커널 신뢰 경계](../architecture/trusted-kernel.md)에서,
 별도의 최소 계산은 [증명 항 규칙](./trusted-kernel.md)에서 확인하십시오.
@@ -247,11 +256,10 @@ flowchart TB
     Adapter1 --> Certificate["SmtCertificate"]
     Adapter2 --> Certificate
     Portfolio --> Certificate
-    Certificate --> Kernel["verum_kernel<br/>SMT 엔벨로프 리플레이"]
-    Kernel --> Axiom["CoreTerm::Axiom"]
-    Axiom --> Module["모듈 내보내기"]
+    Certificate --> Kernel["verum_kernel::replay_smt_cert<br/>엔벨로프 검증 후 Err(UnsupportedSmtCertificate) 반환"]
 
-    TacticDSL["전술 DSL<br/>verum_smt::proof_search"] --> Certificate
+    TacticDSL["전술 DSL<br/>verum_smt::proof_search"] --> NativeProof["네이티브 증명 항<br/>verum_kernel::verify_full"]
+    NativeProof --> Module["검사된 판단"]
     Logic["순수 술어<br/>정제 반영"] --> Translate
     Framework["프레임워크 공리"] --> Registry["확장 CoreTerm 레지스트리"]
     Cubical["큐비컬/HoTT 항"] --> Registry
@@ -259,8 +267,8 @@ flowchart TB
 
 - **정제 타입 및 반영된 술어** → 번역기에서 공리로 인코딩됨; 커널에는 보이지
   않음(핵심 항이 아니라 미해석 기호를 제약함).
-- **`theorem`/`lemma` 선언** → 정교화 및 의무 생성. 지원되는 증명 항
-  내보내기는 형식적으로 주장된 타입에 대해 검사되며, 미지원 내보내기와
+- **`theorem`/`lemma` 선언** → 정교화 및 의무 생성. 지원되는 네이티브
+  증명 항은 형식적으로 주장된 타입에 대해 검사되며, 미지원 내보내기와
   소스-목표 대응 관계는 명시적으로 유지됩니다. 최소 AST 변환기는 매개변수화되었거나
   전제를 갖는 정리, 함수 계약, 정제 타입을 거부합니다. 명시적 형식 목표와
   컴파일러의 SMT 의무는 서로 다른 인터페이스로 유지됩니다.
@@ -269,8 +277,10 @@ flowchart TB
   경계의 모든 구성 요소를 나열하는 것은 아닙니다.
 - **큐비컬 / HoTT** → 확장 `CoreTerm` 인프라의 생성자와 검사 규칙. 이들은
   최소 `.vproof` 계산의 외부에 있으며, 코드 생성 보존은 별도의 의무입니다.
-- **SMT 인증서** → 신뢰 태그 부여; 리플레이는 백엔드+규칙을 프레임워크 태그로
-  하여 `CoreTerm::Axiom`을 재구성합니다.
+- **SMT 인증서** → `SmtCertificate` 엔벨로프는 `replay_smt_cert`에 의해
+  스키마, 백엔드, 규칙 태그 및 의무 해시 무결성이 검증된 뒤, 검사되지 않은
+  솔버 추적을 커널에 허용하지 않고
+  `Err(KernelError.UnsupportedSmtCertificate)`를 반환합니다.
 
 ---
 
@@ -338,9 +348,10 @@ flowchart TB
 `verum audit --proof-honesty` 및 `verum audit --framework-axioms`를
 사용하십시오.
 
-전술 DSL 자체도 검증 가능합니다 — `@tactic meta fn`으로 작성된 전술은
-목표 구조를 인용(quote)하여 `CoreTerm` 값을 방출하는 1단계(stage-1) 메타
-프로그램입니다. 사용자 정의 전술 작성법은 [전술 DSL](./tactic-dsl.md)을
+전술 DSL은 확장 가능합니다 — 커스텀 전술은 `tactic` 키워드(`tactic
+name(...) { ... }`)로 선언하고 대수적 콤비네이터를 통해 내장 전술 및
+라이브러리 전술을 합성하며, 생성된 증명 항이 재검사되므로 신뢰 커널 밖에
+위치합니다. 사용자 정의 전술 작성법은 [전술 DSL](./tactic-dsl.md)을
 참조하십시오.
 
 ---
@@ -353,9 +364,9 @@ HTT를 인용할 수 있습니다. Verum은 이러한 의존성을 **명시적�
 가능하게** 만듭니다.
 
 ```verum
-@framework("baez_dolan", "Higher-Dimensional Algebra: An Octonionic
-Hopf Algebra, §4.2")
-public axiom baez_dolan_3brane_mass_unit(...): ...;
+@framework(baez_dolan, "Higher-Dimensional Algebra: An Octonionic Hopf Algebra, §4.2")
+public axiom baez_dolan_3brane_mass_unit(m: Int)
+    ensures m >= 0;
 ```
 
 `verum audit --framework-axioms`를 실행하면 모듈의 공개 API에서 도달
@@ -363,11 +374,12 @@ public axiom baez_dolan_3brane_mass_unit(...): ...;
 CI 강제 적용(예: "새 프레임워크 의존성을 추가하는 PR 금지")을 위해 기계가
 파싱할 수 있습니다.
 
-표준 라이브러리에는 11개의 프레임워크 계열(총 71개 공리)이 기본 포함됩니다:
-`lurie_htt`, `schreiber_dcct`, `connes_reconstruction`,
-`petz_classification`, `arnold_catastrophe`, `baez_dolan`,
-`diakrisis`, `diakrisis_acts`, `diakrisis_biadjunction`,
-`diakrisis_extensions`, `diakrisis_stack_model`. 전체 목록과 새 공리 작성
+표준 라이브러리에는 `core/math/frameworks/` 아래에 `lurie_htt`,
+`schreiber_dcct`, `connes_reconstruction`, `petz_classification`,
+`arnold_catastrophe`, `baez_dolan`, `owl2_fs`, `diakrisis`,
+`diakrisis_acts`, `diakrisis_biadjunction`, `diakrisis_extensions`,
+`diakrisis_stack_model`, `bounded_arithmetic`, `msfs` 등을 포함한
+프레임워크 공리 모듈들이 기본 제공됩니다. 전체 목록과 새 공리 작성
 방법은 [프레임워크 공리](./framework-axioms.md)를 참조하십시오.
 
 ---
@@ -381,20 +393,21 @@ Verum의 기울기를 따라 단계적으로 올라갈 수 있습니다.
    `run`은 SMT 호출 없이 동작합니다.
 2. **정제 추가** — 핵심 매개변수에 `Int { > 0 }`을 추가합니다. 기본값이
    `Formal` 전략을 사용하는 `Static` 수준으로 승격되며, 실패하는 증명은
-   빌드 오류로 나타납니다. `@verify(level = Runtime)`으로 샘플링하면 개별
-   실패를 보류할 수 있습니다.
+   빌드 오류로 나타납니다. 개별 선언에 `@verify(runtime)`을 표시하면
+   반복 개발 중 실패를 보류할 수 있습니다.
 3. **계약 추가** — 함수 시그니처에 `requires` / `ensures`를 추가합니다.
    증명 의무가 확장되며, 순수 단일 표현식 보조 술어는 자동으로 반영됩니다.
    반영은 비용이 저렴합니다.
-4. **정리 작성** — `theorem sort_is_stable { proof by … }`. 이제 단순한
+4. **정리 작성** — `theorem sort_is_stable(xs: List<Int>): is_sorted(sort(xs)) { proof by … }`. 이제 단순한
    애노테이션이 아니라 증명을 작성하는 단계입니다.
-5. **인증** — 가장 중요한 정리에 `@verify(strategy = Certified)`를 붙입니다.
-   인증서는 `target/proofs/`에 저장되며 CI 아티팩트 저장소에 보관됩니다.
+5. **인증** — 교차 검증된 검사 및 커널 형성 검증이 필요한 정리와 함수에
+   `@verify(certified)`를 붙입니다.
 6. **리플레이 및 감사** — `verum check-proof <file.vproof>`로 신뢰 커널을
    통해 네이티브 인증서를 재검증하고, 외부 증명기에서 지원되는 스키마 검사를
-   위해 `verum audit --external-prover-replay`를 실행합니다. (참고:
-   `verum export`는 `typed-ir`과 `owl2-fs`를 지원하며, 정확한 명제 보존
-   번역이 제공되지 않는 한 외부 증명 파일 내보내기 대상은 거부됩니다.)
+   위해 `verum audit --external-prover-replay`를 실행합니다. 참고로
+   `verum export`는 `typed-ir`과 `owl2-fs`를 지원하며, 외부 증명 보조기
+   형식(`lean`, `coq`, `agda`, `dedukti`, `metamath`)은 파일을 작성하기 전에
+   종료 코드 `106`으로 거부합니다.
 
 전체 명령어 집합은 [CLI 워크플로](./cli-workflow.md)를, 대규모 코퍼스가
 Verum 위에서 어떻게 구조화되는지는 [증명 코퍼스](./proof-corpora.md)를
@@ -408,13 +421,16 @@ Verum 위에서 어떻게 구조화되는지는 [증명 코퍼스](./proof-corpo
 
 - **모든 버그 제거.** 검증은 *사용자가 작성한 속성*만 증명합니다. 명세
   자체의 정확성은 시스템 범위 밖입니다.
-- **기본적으로 TCB에서 솔버 제거.** `Formal` 및 `Thorough` 전략은 SMT
-  결과를 신뢰합니다. `Certified` 전략만 커널을 통해 리플레이합니다.
-  상황에 맞게 선택하십시오.
+- **SMT 의무에 대해 TCB에서 솔버 제거.** `Fast`, `Formal`, `Thorough`,
+  `Reliable` 및 `Certified`는 `replay_smt_cert`가 불투명한 솔버 추적을
+  커널 유도로 수락하지 않고 `Err(KernelError.UnsupportedSmtCertificate)`를
+  반환하므로 SMT로 해소된 의무에 대해 SMT 솔버와 번역 계층에 의존합니다.
+  독립적인 커널 검사는 닫힌 네이티브 증명 항(`.vproof` / `verum-native/1`)에
+  적용됩니다.
 - **비유계 동시적 비결정성 처리.** 비동기 추론은 순차적(happens-before +
   정초 스케줄링)입니다. 임의의 선점(preemption)은 일급 검증 대상이
-  아닙니다. 특정 구조의 교착 상태 부재를 증명하려면 `@lock_ordering`을
-  사용하십시오.
+  아닙니다. 교착 상태 부재를 위해 잠금 획득 순서를 검사하려면
+  `@lock_level(level: N)` 및 `@lock_order`를 사용하십시오.
 - **테스트 대체.** 증명은 추상 기계를 다루고, 테스트는 구체적 기계(부동소수점
   정밀도, OS 특이사항, ABI 경계)를 다룹니다. 둘 다 실행하십시오.
 - **검토 대체.** `@framework` 공리는 그 인용만큼만 신뢰할 수 있습니다.
@@ -510,9 +526,13 @@ NbE) 구현과 비교합니다. 두 구현은 동일한 인증서 언어를 소�
 
 ## 13. 전체 감사 게이트 카탈로그 {#13-the-full-audit-gate-catalog}
 
-모든 검증 주장은 기계적으로 조사 가능합니다. `verum audit`은 아홉 개 밴드로
-구성된 **54개 게이트**(및 여섯 개의 출력/선택 수정자 `--backend`, `--color`,
-`--details`, `--direct-only`, `--format`, `--strict`)를 노출합니다.
+모든 검증 주장은 기계적으로 조사 가능합니다. `verum audit`은 여덟 개
+검사 밴드와 `--bundle` 집계기에 걸친 **51개의 개별 감사 게이트**(총 52개
+게이트 플래그) 및 일곱 개의 명령별 출력/선택 수정자(`--backend`,
+`--details`, `--direct-only`, `--docker`(`--cross-format-roundtrip`용
+컨테이너 백엔드 수정자), `--format`, `--no-coord`(기본 `verum audit`
+실행 시 기본 활성화되는 정리별 좌표 감사를 건너뜀), `--strict`)를
+노출합니다.
 
 **커널 건전성 밴드**(12개 게이트): `--kernel-rules` · `--kernel-recheck` ·
 `--kernel-soundness` · `--external-prover-replay` ·
@@ -527,12 +547,12 @@ NbE) 구현과 비교합니다. 두 구현은 동일한 인증서 언어를 소�
 **프레임워크 + 인용 밴드**(10개 게이트): `--framework-axioms` ·
 `--framework-conflicts` · `--framework-soundness` ·
 `--foundation-profiles` · `--accessibility` · `--soundness-iou` ·
-`--dependent-theorems &lt;axiom&gt;` · `--apply-graph` ·
+`--dependent-theorems <axiom>` · `--apply-graph` ·
 `--bridge-discharge` · `--bridge-admits`.
 
-**위생 + 일관성 밴드**(8개 게이트): `--hygiene` · `--hygiene-strict` ·
-`--coord` · `--coord-consistency` · `--no-coord` · `--coherent` ·
-`--epsilon` · `--proof-honesty`.
+**위생 + 일관성 밴드**(7개 게이트): `--hygiene` · `--hygiene-strict` ·
+`--coord` · `--coord-consistency` · `--coherent` · `--epsilon` ·
+`--proof-honesty`.
 
 **교차 형식 + 내보내기 밴드**(3개 게이트): `--round-trip` ·
 `--cross-format` · `--owl2-classify`.
@@ -541,13 +561,12 @@ NbE) 구현과 비교합니다. 두 구현은 동일한 인증서 언어를 소�
 `--manifest-coverage` · `--mls-coverage` · `--verify-ladder` ·
 `--ladder-monotonicity`.
 
-**도구 밴드**(3개 게이트): `--proof-term-library` · `--signatures` ·
-`--docker`.
+**도구 밴드**(2개 게이트): `--proof-term-library` · `--signatures`.
 
 **사전 컴파일된 표준 라이브러리 + 레지스트리 밴드**(5개 게이트):
 `--stdlib-layers`(내장 아카이브에 대한 계층 분류) · `--proof-archive`
 (아카이브의 `theorems` 테이블을 디코딩하고 각각을 재해석) ·
-`--cross-format-roundtrip`(모든 `@theorem` / `@lemma` / `@corollary`에
+`--cross-format-roundtrip`(모든 `theorem` / `lemma` / `corollary`에
 대한 정리별 왕복 검증) · `--trust-extension-report`(규칙별 증명됨/허용됨
 스냅샷) · `--attribute-registry`(컴파일러가 아는 모든 애트리뷰트를 대상 및
 항수(arity)와 함께 내보냄).
@@ -591,8 +610,9 @@ false입니다. 번들은 이전의 게이트별 보고서를 증거로 불러�
 - **최소 인증서 검사기** — 닫힌 Π/Σ/항등 타입 항; 그 권한은 확장
   `CoreTerm` 메커니즘과 분리됨.
 - **NbE 비교** — 공유 구문 및 우주 수준 도우미를 사용하는 대안 알고리즘.
-- **SMT 증명(attestation)** — 독립적인 유도 재구성이 없는 경우 명시적 솔버
-  신뢰를 포함하는 엔벨로프 및 의무 검사.
+- **SMT 인증서 엔벨로프** — `replay_smt_cert`는 `Err(KernelError.UnsupportedSmtCertificate)`를
+  반환하기 전에 엔벨로프 스키마, 백엔드, 규칙 태그 및 의무 해시를 검증합니다.
+  솔버 추적은 커널 증명 유도로 리플레이되거나 신뢰되지 않습니다.
 - **기초 및 반영 목록** — 일관성 증명과는 구별되는 선언된 요구사항 및
   정책 검사.
 - **분리 논리 및 컴파일러 증명** — 개별 증거 상태를 갖춘 명시적 브리지 및
@@ -602,10 +622,12 @@ false입니다. 번들은 이전의 게이트별 보고서를 증거로 불러�
 
 **출력**
 
-- **증명 내보내기** — 자리표시자 및 명제 대응 의무를 유지한 채 수행되는
-  대상별 선언 및 지원 본문 번역. [증명 내보내기](./proof-export.md) 참조.
+- **내보내기 (`verum export`)** — `typed-ir`(단일 파일 버전 관리 타입 지정 AST)과
+  `owl2-fs`(OWL 2 온톨로지)를 지원하며, 외부 증명 보조기 형식(`lean`, `coq`,
+  `agda`, `dedukti`, `metamath`)은 어떠한 출력도 작성하기 전에 종료 코드
+  `106`으로 거부합니다. [증명 내보내기](./proof-export.md) 참조.
 - **프로그램 추출** — `@extract` / `@extract_witness` / `@extract_contract`
-  및 네이티브 바인딩 래퍼용 `realize="&lt;fn&gt;"` 지시자를 통한 구성적
+  및 네이티브 바인딩 래퍼용 `realize="<fn>"` 지시자를 통한 구성적
   증명의 실행 가능 코드(Verum / OCaml / Lean / Coq)로의 Curry-Howard 승격.
 
 **관측 가능성**
@@ -615,13 +637,14 @@ false입니다. 번들은 이전의 게이트별 보고서를 증거로 불러�
 - **솔버 진단 사이드 채널** — 모든 솔버 어댑터를 관통하는 `--dump-smt` /
   `--solver-protocol` / `--lsp-mode`.
 - **`core.verify` 표준 라이브러리** — 컴파일러의 `VerificationLevel` /
-  `ProofAttempt` / `VerificationOutcome` / 인증서 엔벨로프 타입을 반영하는
+  `ProofAttempt` / `VerificationOutcome` / `CoherenceCert` / 인증서 엔벨로프 타입을 반영하는
   사용자 대면 표면.
 - **SmtCertificate 엔벨로프(스키마 v1)** — `schema_version` 게이트,
   `verum_version` + `created_at` + 자유 형식 `metadata`, 리플레이 시
-  기계 검사된 스키마 검증.
-- **54-게이트 감사 카탈로그** — 구조화된 JSON 보고서와 실행별 영수증
-  (`l4_load_bearing: false`)을 기록하는 `--bundle` 집계기를 갖춘 9개 검사 밴드.
+  `UnsupportedSmtCertificate` 거부 이전에 수행되는 기계 검사 스키마 검증.
+- **감사 게이트 카탈로그** — 8개 검사 밴드에 걸친 51개 개별 게이트와
+  실행별 영수증(`l4_load_bearing: false`)을 기록하는 `--bundle` 집계기 및
+  7개의 명령별 수정자.
 
 ## 참고 항목 {#see-also}
 

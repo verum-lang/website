@@ -5,7 +5,7 @@ description: "Các công thức hướng tác vụ — mã nguồn thực tế c
 slug: "/vi/docs/cookbook"
 locale: "vi"
 canonicalId: "cookbook/overview"
-canonicalSha256: "4039456d72d48ec8"
+canonicalSha256: "d12c166baf7975a2"
 ---
 
 # Sổ tay công thức {#cookbook}
@@ -19,13 +19,13 @@ Bạn đang tìm các bài xây dựng có hướng dẫn dài hơn? Hãy xem **
 
 - **[Đọc tệp, từng dòng một](/vi/docs/cookbook/file-io)** — `BufReader`,
   các biến thể bất đồng bộ, ghi tệp an toàn.
-- **[Phân tích JSON thành các bản ghi định kiểu](/vi/docs/cookbook/json)** —
-  literal JSON được kiểm tra tại thời điểm biên dịch, `@derive(Deserialize)`,
-  nội suy `json#"""..."""`, truy cập `Data` động.
+- **[Phân tích và kiểm tra hợp lệ JSON](/vi/docs/cookbook/json)** — phân tích
+  chặt chẽ tại thời điểm chạy thành `JsonValue`, giải mã bản ghi định kiểu
+  tường minh, xử lý lỗi và JSON Lines.
 - **[Kiểm tra hợp lệ tại các biên hệ thống](/vi/docs/cookbook/validation)** — kiểu tinh chỉnh
   tại các biên hệ thống; phản hồi lỗi định kiểu.
-- **[Biểu thức chính quy](/vi/docs/cookbook/regex)** — các literal `rx#"..."`
-  được kiểm tra tại thời điểm biên dịch, nhóm bắt giữ (capture groups), neo vị trí.
+- **[Biểu thức chính quy](/vi/docs/cookbook/regex)** — biên dịch mẫu bằng
+  `Regex.new`, trích xuất khớp và nhóm bắt giữ, thay thế và tách chuỗi.
 
 ## Giao tiếp với thế giới bên ngoài {#talking-to-the-world}
 
@@ -58,8 +58,9 @@ Bạn đang tìm các bài xây dựng có hướng dẫn dài hơn? Hãy xem **
   tải song song, song song có giới hạn, ngữ nghĩa hủy bỏ.
 - **[Khả năng phục hồi (Resilience)](/vi/docs/cookbook/resilience)** — thử lại, ngắt mạch,
   chính sách giám sát.
-- **[Bộ lập lịch (Scheduler)](/vi/docs/cookbook/scheduler)** — chu kỳ lặp, kích hoạt dạng cron,
-  hàng đợi ưu tiên.
+- **[Bộ lập lịch (Scheduler)](/vi/docs/cookbook/scheduler)** — các vòng lặp
+  `TimerInterval` và `Interval`, bộ hẹn giờ có jitter, lịch `CronExpr`, và
+  heap hạn chót.
 
 ## Tập hợp & trạng thái {#collections-state}
 
@@ -95,8 +96,9 @@ Bạn đang tìm các bài xây dựng có hướng dẫn dài hơn? Hãy xem **
 
 - **[Tham chiếu trong thực tế](/vi/docs/cookbook/references)** — khi nào nên
   dùng `&T` so với `&checked T` so với `&unsafe T`.
-- **[Vùng nhớ Arena](/vi/docs/cookbook/arenas)** — `GenerationalArena<T>`, giải phóng
-  hàng loạt, cây phân tích cú pháp.
+- **[Vùng nhớ Arena](/vi/docs/cookbook/arenas)** — `GenerationalArena`, ảnh chụp
+  nhanh và đặt lại hàng loạt, `MemStackAllocator`, và ngữ cảnh cấp phát theo
+  phạm vi.
 
 ## Siêu lập trình {#metaprogramming}
 
@@ -105,8 +107,8 @@ Bạn đang tìm các bài xây dựng có hướng dẫn dài hơn? Hãy xem **
 
 ## Hệ thống {#systems}
 
-- **[Công cụ CLI](/vi/docs/cookbook/cli-tool)** — phân tích đối số,
-  lệnh con, tệp cấu hình, báo lỗi có màu, mã thoát.
+- **[Công cụ CLI](/vi/docs/cookbook/cli-tool)** — ứng dụng và lệnh con
+  `core.cli`, tệp cấu hình TOML, chuỗi lỗi, mã thoát và vòng quay chờ.
 - **[TUI với vòng lặp Elm](/vi/docs/cookbook/tui)** — khung giao diện dòng lệnh 7 tầng,
   khung cảnh (scenes), xử lý sự kiện.
 - **[FFI](/vi/docs/cookbook/ffi)** — gọi thư viện C, hợp đồng biên,

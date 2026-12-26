@@ -5,7 +5,7 @@ description: "Bản ghi Shape: cấu trúc tổng hợp mọi nguyên thủy ki�
 slug: "/vi/docs/architecture-types/primitives/shape"
 locale: "vi"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "7214823b90675ed7"
+canonicalSha256: "d813240279892854"
 ---
 
 # Shape — cấu trúc mang tổng hợp {#shape-aggregate-carrier}
@@ -95,7 +95,7 @@ ngặt. Mặc định: `false`.
   yêu cầu đầy đủ cả ba trường bao đóng CVE (`cve_closure_C`,
   `cve_closure_V_strategy`, `cve_closure_E`, hoặc một bản ghi
   `cve_closure: CveClosure { ... }` hoàn chỉnh); bỏ sót bất kỳ trường
-  nào sẽ gây lỗi `ArchParseError::MissingRequired`.
+  nào sẽ gây lỗi `ArchParseError.MissingRequired`.
 - **Trạng thái chuyển tiếp bị cấm**: `Lifecycle.Interpretation` bị từ
   chối thông qua
   [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035).
@@ -159,7 +159,7 @@ module payment.settlement;
 ```
 
 Ở chế độ mềm, mọi trường đều tùy chọn và quay về giá trị mặc định từ
-`shape_default_for_unannotated()` (`Shape::default_for_unannotated()`):
+`shape_default_for_unannotated()` (trong nhân `verum_kernel::arch::Shape::default_for_unannotated()`):
 
 | Trường | Mặc định |
 |--------|----------|
@@ -182,8 +182,8 @@ trường thuộc tính cơ sở (`exposes`, `requires`, `preserves`, `consumes`
 `cve_closure_V_strategy`, `cve_closure_E`, `composes_with`, `strict`), và
 `parse_arch_module` còn chấp nhận thêm hai trường bản ghi `cve_closure`
 và `declarations`. Lặp lại tên trường hoặc gắn hai thuộc tính
-`@arch_module` vào cùng một biên mô-đun sẽ thất bại với lỗi
-`ArchParseError::DuplicateDeclaration`.
+`@arch_module` vào cùng một biên mô-đun sẽ thất bại trong `parse_arch_module`
+với lỗi `ArchParseError.DuplicateDeclaration` (lỗi phân tích cú pháp phía nhân).
 
 Trình phân tích cú pháp lưu giữ thông tin xem mỗi trường năng lực có
 hiện diện hay không. Khai báo tường minh `requires: []` ràng buộc các

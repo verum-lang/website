@@ -4,7 +4,7 @@ title: Generator makalah otomatis
 description: "Dokumentasi Verum: Generator makalah otomatis."
 locale: "id"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "61ccad16b17c32cf"
+canonicalSha256: "f701dc7fbabbc1d5"
 slug: "/id/docs/tooling/auto-paper"
 ---
 
@@ -297,5 +297,8 @@ sebelum membuat ulang keluaran yang dirender.
   — konvensi tingkat korpus (tata letak berkas, atribusi kerangka kerja,
   kejujuran pembuktian).
 - **[Verifikasi → ekspor pembuktian](/id/docs/verification/proof-export)**
-  — alur ekspor ortogonal (sertifikat hanya-pernyataan untuk
-  Coq / Lean / Dedukti / Metamath).
+  — status ekspor dan batas artefak (`verum export` saat ini
+  mengaktifkan `typed-ir` dan `owl2-fs` serta menolak target bukti asing
+  seperti Coq, Lean, Dedukti, Agda, dan Metamath sebelum menulis; gunakan
+  [pemutaran ulang bukti natif](/id/docs/tooling/native-proof-replay)
+  untuk suku bukti natif yang diperiksa).

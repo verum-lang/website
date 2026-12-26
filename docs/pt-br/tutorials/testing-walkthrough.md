@@ -4,7 +4,7 @@ title: "Passo a passo de testes"
 description: "Documentação do Verum: Passo a passo de testes."
 locale: "pt-br"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "dd02b68203500900"
+canonicalSha256: "8dfe7dcf61791037"
 slug: "/pt-br/docs/tutorials/testing-walkthrough"
 ---
 
@@ -97,7 +97,7 @@ Execute-o:
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, threads=4)
+running 1 test (tier=aot, threads=2)
 test reverse::reverse_hello ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
@@ -372,11 +372,14 @@ o desenvolvimento e `--aot` para o build que a CI executa:
 verum test --interp                       # ciclo de desenvolvimento
 verum test --interp --filter title_case   # focar em uma área
 verum test --aot                          # verificação antes do merge
-verum test --aot --coverage               # gerar arquivos profraw
+verum test --aot --coverage               # instrumentar contadores de entrada por função
 ```
 
-Testes de propriedade **sempre** executam por meio do interpretador,
-independentemente de `--tier` — consulte **[Ferramentas → Testes baseados em propriedades](/pt-br/docs/tooling/property-testing#how-a-property-is-run)**.
+`--coverage` instrumenta binários de teste AOT com contadores de entrada
+por função e relata quantas funções foram instrumentadas (a exportação
+para formatos externos como `.profraw` / `llvm-cov` ainda não está
+implementada). Testes de propriedade **sempre** executam por meio do
+interpretador, independentemente de `--tier` — consulte **[Ferramentas → Testes baseados em propriedades](/pt-br/docs/tooling/property-testing#how-a-property-is-run)**.
 
 ## Passo 9 — integrando na CI {#step-9-wire-it-into-ci}
 

@@ -4,7 +4,7 @@ title: VS Code 확장
 description: "Verum for VS Code — 구문 강조, LSP, 인레이 힌트, 디버거, 프로파일 대시보드."
 locale: "ko"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "47b634f3baa6017c"
+canonicalSha256: "f1e374f23bbb6881"
 slug: "/ko/docs/tooling/vscode-extension"
 ---
 
@@ -55,8 +55,8 @@ code --install-extension MaximSereda.verum-vscode
 확장은 다음 중 하나에 해당할 때 활성화됩니다:
 
 - `.vr` 파일 열기(`onLanguage:verum`).
-- `verum.toml` 또는 임의의 `.vr` 파일이 포함된 작업 영역 열기.
-- `type: verum` 디버그 세션 시작.
+- `type: verum` 디버그 세션 시작 또는 해석(`onDebugResolve:verum`).
+- Verum 작업 실행 또는 해석(`onTaskType:verum`).
 
 활성화되면 확장은 다음 명령을 실행하고:
 
@@ -93,19 +93,27 @@ ${verum.lsp.serverPath} lsp --transport stdio
 
 | 명령 | 기본 단축키 | 동작 |
 |-----|-----------|-----|
-| `Verum: Run Current File` | `Cmd+Shift+R` | 편집기 터미널에서 `verum run <file>` 실행. |
-| `Verum: Run Test` | — | 커서 위치에서 `verum test <file> --filter <fn>` 실행. |
-| `Verum: Verify Function Contracts` | — | 함수 단위 계약 검증은 언어 서버에서 노출하지 않으므로 컴파일러 증명 워크플로를 사용하십시오. |
-| `Verum: Show Escape Analysis` | — | 커서 위치의 `&` 기호에 대한 CBGR 이스케이프 분석 보고서를 표시합니다. `editor.action.showHover`로 다시 디스패치하며, 호버 말풍선에 이미 구조화된 마크다운(티어, 가변성, 이스케이프 판정, 승격 가능 여부)이 포함되어 있습니다. LSP 코드 액션 "View escape analysis details"에서 호출됩니다. |
-| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` | 서버에 `&T` → `&checked T` 업그레이드와 증명 주석 추가를 요청합니다. |
-| `Verum: Add Runtime Check (Result<T, E>)` | — | 이스케이프 분석 실패 시 런타임 폴백으로 감쌉니다. |
-| `Verum: Infer Refinement Type` | `Cmd+Alt+R` | 커서 위치 심볼에 대한 정제 타입 제안을 서버에 요청합니다. |
-| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` | 커서 위치 정제에 대한 단발성 SMT 검증을 수행합니다. |
-| `Verum: Profile Current File` | — | 프로파일링을 실행하고 결과를 대시보드에 채웁니다. |
-| `Verum: Open Profile Dashboard` | — | 탐색기 창의 웹뷰에 포커스를 맞춥니다. |
-| `Verum: Restart Language Server` | — | `verum lsp`를 종료하고 다시 시작합니다. |
-| `Verum: Show Language Server Status` | — | 현재 상태와 충돌 횟수를 표시합니다. |
-| `Verum: Format Document` | `Cmd+Shift+F` | LSP 포매터에 위임합니다. |
+| `Verum: Run Current File` | `Cmd+Shift+R` / `Ctrl+Shift+R` | VS Code 작업으로 `verum run <file>` 실행(`verum.run.defaultArgs`가 비어 있지 않으면 뒤에 `-- <args>` 추가). |
+| `Verum: Run Test` | — | 커서가 `fn` 선언 위에 있으면 `verum test --filter <fn>`을 실행하고, 그렇지 않으면 프로젝트 전체에서 `verum test`를 실행합니다(`verum test`는 프로젝트 테스트를 자동 탐색하며 위치 인수 `<file>`을 받지 않음). |
+| `Verum: Show Architecture` | — | `verum/documentSnapshot`으로 뒷받침되는 `Verum Architecture` 탐색기 뷰에 포커스를 맞춥니다. |
+| `Verum: Show Escape Analysis` | — | `editor.action.showHover`를 디스패치해 커서 위치의 `&` 기호에 대한 CBGR 이스케이프 분석 보고서를 표시합니다(호버 말풍선이 티어, 가변성, 이스케이프 판정, 승격 가능 여부를 렌더링). LSP 코드 액션 "View escape analysis details"에서 호출됩니다. |
+| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` / `Ctrl+Alt+C` | `verum/promoteToChecked`를 요청해 `&T` → `&checked T`로 업그레이드하고 증명 주석을 추가합니다. |
+| `Verum: Show Quick Fixes` | — | 편집기 빠른 수정(quick-fix) 액션을 트리거합니다(이스케이프 분석 승격이 불가능할 때의 런타임 검사 폴백 포함). |
+| `Verum: Infer Refinement Type` | `Cmd+Alt+R` / `Ctrl+Alt+R` | 커서 위치 심볼에 대해 `verum/inferRefinement`를 요청합니다. |
+| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` / `Ctrl+Alt+V` | 커서 위치 정제의 명시적 단발성 검증을 위해 `verum/validateRefinement`를 요청합니다. |
+| `Verum: Profile Current File` | — | 활성 파일에 대해 `verum/getProfile`을 요청하고 프로파일 대시보드를 채웁니다. |
+| `Verum: Open Profile Dashboard` | — | `Verum Profile` 탐색기 웹뷰에 포커스를 맞춥니다. |
+| `Verum: Show CBGR Performance Profile` | — | 활성 파일 프로파일에서 CBGR 세부 분석을 표시합니다. |
+| `Verum: Show Verification Timing Availability` | — | 활성 파일에 대해 함수별 검증 타이밍 데이터 사용 가능 여부를 보고합니다. |
+| `Verum: Show Type Hierarchy` | — | 커서 위치 심볼의 LSP 타입 계층(type hierarchy) 뷰를 엽니다. |
+| `Verum: Find All References` | — | 커서 위치 심볼의 LSP 참조(references) 뷰를 엽니다. |
+| `Verum: Show Implementations` | — | 커서 위치 심볼의 LSP 구현(implementations) 뷰를 엽니다. |
+| `Verum: Restart Language Server` | — | `verum lsp`를 중지하고 다시 시작합니다. |
+| `Verum: Show Language Server Status` | — | 현재 서버 상태를 *Verum Language Server* 출력 채널에 기록합니다. |
+| `Verum: Format Document` | — | LSP 포매터를 통해 `editor.action.formatDocument`에 위임합니다. |
+
+함수 단위 계약 검증(`verum.verifyFunction`)은 언어 서버에서 노출하지 않으므로,
+함수 전체의 증명 의무에는 CLI의 `verum verify`를 사용하십시오.
 
 언어 검사를 뒷받침하는 지원 `verum/*` JSON-RPC 메서드는 Studio와 공유되며,
 서버는 이를 `LspService.build(...).custom_method(...)`를 통해 라우팅합니다.
@@ -123,54 +131,58 @@ SMT 계층은 전용 `verum-smt-worker` OS 스레드 뒤에 격리되어 핸들�
 
 | 설정 | 기본값 | 의미 |
 |-----|-------|-----|
-| `verum.lsp.enable` | `true` | 마스터 스위치. |
-| `verum.lsp.serverPath` | `"verum"` | `verum` 바이너리 경로. |
-| `verum.lsp.validationMode` | `"quick"` | `quick` (100 ms 제한 시간) / `thorough` (1 s) / `complete` (구성된 시간 제한). |
+| `verum.lsp.enable` | `true` | Verum 언어 서버의 마스터 스위치. |
+| `verum.lsp.serverPath` | `"verum"` | `verum` CLI 실행 파일 경로(`verum lsp --transport stdio`). |
+| `verum.lsp.validationMode` | `"quick"` | `quick` (100 ms 미만 제한 시간) / `thorough` (1 s 미만) / `complete` (구성된 시간 제한 사용). |
 | `verum.lsp.enableRefinementValidation` | `true` | 명시적 커서 정제 검증 활성화; 표준 컴파일러 진단은 독립적으로 유지됩니다. |
 | `verum.lsp.showCounterexamples` | `true` | 정제 오류에 구체적인 목격자(witness) 값을 첨부합니다. |
-| `verum.lsp.showInlayHints` | `true` | 추론된 타입과 CBGR(권한 기반 세대 참조) 티어를 인라인으로 표시합니다. |
-| `verum.lsp.diagnosticDelay` | `200` ms | 편집 후 아키텍처 뷰를 새로 고치기 위한 디바운스 시간. |
-| `verum.lsp.verificationEngine` | `"auto"` | 솔버 비의존 검증 모드(`auto` / `fast` / `balanced` / `thorough` / `disabled`). 내부 검증 엔진은 컴파일러 내부 구현입니다. |
-| `verum.lsp.verificationTimeout` | `50` ms | 실시간 커서 검증을 위한 의무(obligation)별 검증 시간 제한(빌드 타임 시간 제한은 별도이며 `verum.toml [verify] solver_timeout_ms` 참고). |
+| `verum.lsp.showInlayHints` | `true` | 추론된 타입과 표준 LSP 인레이 힌트를 인라인으로 표시합니다. |
+| `verum.lsp.diagnosticDelay` | `200` ms | 편집 후 아키텍처 뷰를 새로 고치기 전 디바운스(`0`–`2000` ms). |
+| `verum.lsp.smtTimeout` | `50` ms | 실시간 커서 검증을 위한 의무(obligation)별 검증 시간 제한(`10`–`1000` ms)으로 `verum lsp`에 전달됨(빌드 타임 시간 제한은 별도이며 `verum.toml [verify] solver_timeout_ms` 참고). |
 | `verum.lsp.cacheValidationResults` | `true` | 소스 내용, 위치, 모드 및 구성별로 커서 결과를 캐시합니다. |
-| `verum.lsp.cacheTtlSeconds` | `300` | 캐시 항목 TTL. 서버는 `workspace/didChangeConfiguration` 시 재시작 없이 용량/TTL을 핫스왑합니다. |
-| `verum.lsp.cacheMaxEntries` | `1000` | 캐시 용량. 축소 시 가장 오래된 항목이 제거됩니다. |
-| `verum.lsp.maxCounterexampleTraces` | `5` | 반례에 첨부되는 최대 실행 추적(execution-trace) 단계 수. |
-| `verum.lsp.trace.server` | `"off"` | `messages` / `verbose`는 LSP 트래픽을 출력 채널로 덤프합니다. |
+| `verum.lsp.cacheTtlSeconds` | `300` | 캐시 항목 TTL(`60`–`3600` s). 서버는 `workspace/didChangeConfiguration` 시 재시작 없이 용량/TTL을 핫스왑합니다. |
+| `verum.lsp.cacheMaxEntries` | `1000` | 캐시 용량(`100`–`10000`). 축소 시 가장 오래된 항목이 제거됩니다. |
+| `verum.lsp.maxCounterexampleTraces` | `5` | 반례에 첨부되는 최대 실행 추적(execution-trace) 단계 수(`1`–`20`). |
+| `verum.lsp.showBreakingFixes` | `true` | 기존 호출자를 깨뜨릴 수 있는 빠른 수정 포함. |
+| `verum.lsp.trace.server` | `"off"` | `off` / `messages` / `verbose` — LSP 트래픽을 출력 채널로 덤프합니다. |
+
+:::note{title="확장 설정 대 LSP 서버 초기화 옵션"}
+`verum lsp`는 LSP `initializationOptions`와 `workspace/didChangeConfiguration`에서
+`verificationEngine`(`"auto"` / `"fast"` / `"balanced"` / `"thorough"` / `"disabled"`),
+`verificationTimeout`(`smtTimeout`을 별칭으로 허용),
+`lint.{enabled, profile, binary}`, `fmt.{enabled, binary}` 등 추가 서버 측 키를
+수락합니다([LSP → 구성](/ko/docs/tooling/lsp#configuration) 참고).
+현재 VS Code 확장 스키마는 위 `verum.lsp.smtTimeout`을 선언하며
+`verum.lsp.verificationEngine`, `verum.lsp.verificationTimeout`,
+`verum.lint.*`, `verum.fmt.*` 설정은 선언하지 않습니다. 따라서 VS Code 내부에서
+해당 서버 측 노브는 `verum lsp` 기본값(`verificationEngine: "auto"`,
+`lint.enabled: true`, `fmt.enabled: true`)으로 동작합니다.
+:::
 
 ### CBGR {#cbgr}
 
 | 설정 | 기본값 | 의미 |
 |-----|-------|-----|
-| `verum.cbgr.enableProfiling` | `false` | CBGR 역참조별 프로파일링 활성화(목표: 검사당 `< 15 ns`). |
-| `verum.cbgr.showOptimizationHints` | `false` | 모든 `&` 참조에 대한 선택적(opt-in) 인레이 힌트 — 간결한 배지(승격 가능한 경우 `0ns`, CBGR Tier 0은 `~1.5ns`, `&checked` / `&unsafe`에는 표시 없음). 타입 위치(`fn f(p: &T)`)에서는 생략됩니다. 기본값은 꺼짐이며, 호버 말풍선에서 요청 시 이 정보를 이미 표시합니다. |
+| `verum.cbgr.enableProfiling` | `false` | 언어 서버에서 상세한 CBGR 추정치 활성화(목표: 검사당 `< 15 ns`). |
+| `verum.cbgr.showOptimizationHints` | `false` | `&checked T`로의 승격을 제안하는 모든 `&` 참조에 대한 선택적(opt-in) 인레이 힌트. 기본값은 꺼짐이며, 호버 말풍선에서 요청 시 이 정보를 이미 표시합니다. |
 
 ### 검증 {#verification}
 
 | 설정 | 기본값 | 의미 |
 |-----|-------|-----|
 | `verum.verification.showCostWarnings` | `true` | 단일 의무(obligation)가 느린 임계값을 초과할 때 경고합니다. |
-| `verum.verification.slowThresholdMs` | `5000` | 느린 검증 임계값. |
+| `verum.verification.slowThresholdMs` | `5000` | 느린 검증 임계값(`100`–`60000` ms). |
 
-### 린트 및 포매팅 통합 {#lint-and-formatting-integration}
-
-| 설정 | 기본값 | 의미 |
-|-----|-------|-----|
-| `verum.lint.enabled` | `true` | 저장된 버퍼에 대한 진단 게시 시 `verum lint` 실행. |
-| `verum.lint.profile` | `null` | `verum lint`로 전달되는 선택적 `--profile NAME`. |
-| `verum.lint.binary` | `null` | 린트에 사용되는 `verum` 바이너리 경로(`null`이면 `PATH`에서 찾음). |
-| `verum.fmt.enabled` | `true` | `textDocument/formatting`의 단일 진실 공급원으로 `verum fmt` 사용(`false`이면 LSP 내부 포매터로 폴백). |
-| `verum.fmt.binary` | `null` | 포매팅에 사용되는 `verum` 바이너리 경로(`null`이면 `PATH`에서 찾음). |
-
-### 코드 렌즈 / 포매팅 / 디버그 {#code-lens-formatting-debug}
+### 코드 렌즈, 실행, 포매팅 및 디버그 {#code-lens-run-formatting-and-debug}
 
 | 설정 | 기본값 | 의미 |
 |-----|-------|-----|
 | `verum.codeLens.enable` | `true` | 모든 코드 렌즈 켜기/끄기. |
 | `verum.codeLens.showRunButton` | `true` | `fn main` 위의 "▶ Run". |
 | `verum.codeLens.showTestButton` | `true` | `@test fn` 위의 "▶ Test". |
-| `verum.codeLens.showReferences` | `true` | 모든 최상위 심볼 위의 참조 횟수. |
-| `verum.formatting.enable` | `true` | 저장 시 자동 포매팅. |
+| `verum.codeLens.showReferences` | `true` | 최상위 심볼 위의 참조 횟수. |
+| `verum.run.defaultArgs` | `[]` | `Verum: Run Current File` 실행 시 `--` 뒤에 전달되는 기본 명령줄 인수. |
+| `verum.formatting.enable` | `true` | Verum 언어 서버를 통한 포매팅 활성화(저장 시 포매팅에는 `editor.formatOnSave` 사용). |
 | `verum.semanticHighlighting.enable` | `true` | TextMate 위에 LSP 시맨틱 토큰 사용. |
 | `verum.debug.defaultTier` | `"interpreter"` | `interpreter` (VBC, 전체 단계 실행/중단점 지원) 또는 `aot` (LLVM, 축소 지원). |
 | `verum.debug.dapServerPath` | `""` | DAP 서버 경로 재정의; 비어 있으면 `verum.lsp.serverPath`로 폴백. |
@@ -268,8 +280,11 @@ with Arguments*, *Debug (Stop on Entry)*.
 }
 ```
 
-`$verum` 문제 매처는 `error[V####]: …` / `--> file.vr:L:C` 출력을 파싱하여
-Problems 패널에 진단 정보로 표시합니다.
+`$verum` 문제 매처는 `(error|warning|info)[A-Z\d+]: …` 뒤에 `--> file.vr:L:C`가
+이어지는 대괄호 형식의 진단 헤더를 매칭합니다. 현재 Verum CLI는 진단 코드를
+꺾쇠괄호 형식(예: `error<E400>: …`)으로 포맷하므로, 작업 출력 매칭은
+대괄호로 묶인 줄만 포착합니다. CLI 오류로 바로 이동하려면 Problems 패널의
+실시간 LSP 진단 또는 확장의 클릭 가능한 터미널 링크(`file.vr:L:C`)를 사용하십시오.
 
 ## 문제 해결 {#troubleshooting}
 
@@ -283,13 +298,15 @@ Server* 출력 채널을 여십시오. 가장 흔한 원인은 다음과 같습�
   바이너리를 다시 다운로드하고 `/usr/local/bin/verum`을 교체하십시오.
 - 회사 VPN이 인증서를 재작성함 — 무관합니다. LSP는 stdio를 사용합니다.
 
-### `verum.lsp.verificationEngine`이 `fast` 또는 `disabled`로 설정되어 복잡한 정제를 건너뛰는 경우 {#verum-lsp-verificationengine-set-to-fast-or-disabled-skips-complex-refinements}
+### 커서 정제 검증이 `unknown`을 반환하거나 복잡한 정제를 건너뛰는 경우 {#cursor-refinement-validation-returns-unknown-or-skips-complex-refinements}
 
-예상된 동작입니다. `fast`는 대화형 지연 시간을 위해 축소된 검증 예산을
-사용하며, `disabled`는 커서 정제 질의를 끕니다(`unknown` 반환). 일상적인
-정제 검사에는 `auto` 또는 `balanced`를 사용하고, 더 어려운 의무를 적극적으로
-증명할 때는 `thorough`를 사용하십시오.
-[검증 / SMT 라우팅](/ko/docs/verification/smt-routing)을 참고하십시오.
+실시간 커서 검증이 복잡한 정제에 대해 `unknown`을 반환할 때는
+`verum.lsp.validationMode`를 `"quick"`(100 ms 미만)에서 `"thorough"`(1 s 미만) 또는
+`"complete"`로 올리고, `verum.lsp.smtTimeout`(기본 `50` ms, 최대 `1000` ms)을
+늘리십시오. `verificationEngine`을 직접 구성하는 커스텀 LSP 클라이언트에서는
+`"fast"`가 축소된 예산을 사용하고 `"disabled"`가 워커 질의를 끈다는 점(항상 `unknown`
+반환)에 유의하십시오. 전체 솔버 예산을 사용하려면 CLI에서 `verum verify`를
+실행하십시오. [검증 / SMT 라우팅](/ko/docs/verification/smt-routing)을 참고하십시오.
 
 ### 입력하는 동안 `@verify(formal)` 의무가 시간 초과되는 경우 {#verify-formal-obligations-time-out-while-typing}
 
@@ -302,9 +319,8 @@ Server* 출력 채널을 여십시오. 가장 흔한 원인은 다음과 같습�
 
 `Verum: Promote to &checked Reference`는 컴파일러에 CBGR(권한 기반 세대 참조)
 참조를 제로 비용 티어로 업그레이드하도록 요청합니다. 이스케이프 분석이 해당
-참조가 스택 로컬임을 증명할 수 없으면 승격이 거부됩니다. 대신 역참조를 실패
-가능한 결과(fallible result)로 감싸는 `Verum: Add Runtime Check (Result<T, E>)`를
-사용하십시오.
+참조가 스택 로컬임을 증명할 수 없으면 승격이 거부됩니다. 해당 참조에 런타임
+검사 폴백이 제공되는 경우 대신 `Verum: Show Quick Fixes`를 사용해 삽입하십시오.
 
 ## 같이 보기 {#see-also}
 

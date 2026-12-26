@@ -1,10 +1,10 @@
 ---
 sidebar_position: 7
 title: Aksjomaty ramowe
-description: "Postulowanie zewnętrznych wyników matematycznych jako zaufanych aksjomatów z jawną atrybucją oraz wyliczanie wynikowej granicy zaufania za pomocą `verum audit --framework-axioms`."
+description: "Postulowanie zewnętrznych wyników matematycznych jako zaufanych aksjomatów z jawną atrybucją oraz wyliczanie wynikowej granicy zaufania za pomocą verum audit --framework-axioms."
 locale: "pl"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "5e05a2dd06216496"
+canonicalSha256: "e27bb420c5bd6723"
 slug: "/pl/docs/verification/framework-axioms"
 ---
 
@@ -14,8 +14,7 @@ slug: "/pl/docs/verification/framework-axioms"
 > pozwala postulować je jako aksjomaty, zachowując jednocześnie
 > **absolutnie jawną** granicę zaufania — każdy wynik zewnętrzny, na
 > którym opiera się dowód, pojawia się z nazwy i cytatu w
-> `verum audit --framework-axioms`, a każdy wyeksportowany plik
-> `.verum-cert` zawiera tę samą listę zależności.
+> `verum audit --framework-axioms` oraz `verum audit --coord`.
 
 ## Dlaczego istnieją aksjomaty ramowe {#why-framework-axioms-exist}
 
@@ -84,8 +83,9 @@ Dwa argumenty, zawsze w tej kolejności:
    | `diakrisis_extensions`    | Rozszerzenia fundamentalne Diakrisis                      | `core/math/frameworks/diakrisis_extensions.vr`       | 4         |
    | `diakrisis_stack_model`   | Twierdzenia modelu stosowego Diakrisis                    | `core/math/frameworks/diakrisis_stack_model.vr`      | 6         |
 
-   Biblioteka standardowa udostępnia **71 aksjomatów ramowych w 11 ramach**
-   w katalogu `core/math/frameworks/`.
+   Biblioteka standardowa udostępnia **71 aksjomatów ramowych w 11 jednoplikowych ramach**
+   w katalogu `core/math/frameworks/`, obok wielomodułowych pakietów ramowych
+   (`owl2_fs/`, `msfs/` oraz `bounded_arithmetic/`).
    Dodanie nowej ramy sprowadza się do umieszczenia nowego pliku w
    `core/math/frameworks/` i powołania się na niego z poziomu dowodów.
    Narzędzie audytu CLI wykrywa je automatycznie;
@@ -175,19 +175,24 @@ Framework-axiom trusted boundary
   1
   ```
 
-## Eksport certyfikatów {#certificate-export}
+## Granice eksportu i certyfikatów {#export-and-certificate-boundaries}
 
-Podczas eksportowania dowodu do formatu `.verum-cert` w celu niezależnego
-sprawdzenia (`verum export --to {coq, lean, isabelle, dedukti, metamath}`)
-lista zależności od aksjomatów ramowych jest dołączana w kopercie
-certyfikatu. Narzędzie zewnętrzne przetwarzające certyfikat musi:
+`verum export` włącza obecnie jedynie dwa cele: `--to typed-ir` (wersjonowany
+typowany AST) oraz `--to owl2-fs` (OWL 2 Functional-Style Syntax). Obce cele
+dowodowe (`coq`, `lean`, `dedukti`, `agda` i `metamath`) są odrzucane w trybie
+fail-closed z kodem wyjścia `106` przed zapisem jakichkolwiek danych, a
+`isabelle` nie jest rozpoznawanym celem CLI. Zobacz
+[Eksport dowodów](./proof-export.md), aby poznać dokładną politykę odrzucania
+oraz kryteria dopuszczenia.
 
-- dostarczyć cytowane aksjomaty ramowe w systemie docelowym (importer dla
-  Coqa może wyemitować je ponownie jako `Axiom ...`), albo
-- odrzucić certyfikat z informacją, że „zależy od zbioru aksjomatów X,
-  którego lokalne środowisko nie dopuszcza”.
-
-W obu przypadkach zależność jest jawnie ujawniana, nigdy ukryta.
+Podczas eksportu ontologii OWL 2 za pomocą
+`verum export --to owl2-fs --with-provenance`, towarzyszący plik pomocniczy
+`<output>.provenance.json` zapisuje `framework_name` oraz `framework_citation`
+każdej deklaracji jako metadane atrybucji (a nie jako odtworzony certyfikat
+dowodu). W minimalnym natywnym rachunku certyfikatów (`.vproof` /
+`verum-native/1`) nie ma konstruktora aksjomatu ramowego — każda założona
+przesłanka musi zostać jawnie podana w domkniętym osądzie lub sprawdzona w
+osobnym profilu.
 
 ## Warstwowe znaczniki twierdzeń {#stratified-theorem-tags}
 
@@ -281,7 +286,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos()
 {
-    proof by {
+    proof {
         apply htt_6_2_2_7;
     }
 }

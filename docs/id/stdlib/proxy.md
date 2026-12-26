@@ -5,7 +5,7 @@ status: partial
 status_detail: "Rangkaian payung, load-balancer, rate-limiter, dan upstream-pool bersifat regression-only di bawah interpreter; rangkaian circuit-breaker, health-check, dan retry memiliki cakupan parsial sambil menunggu jam langsung dan fikstur transpor upstream."
 locale: "id"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "2c100717561bc111"
+canonicalSha256: "6acd09110ed2a450"
 slug: "/id/docs/stdlib/proxy"
 ---
 
@@ -34,7 +34,7 @@ middleware Weft melalui `core.net.weft.service.{Layer, ServiceBuilder}`.
 | Penyeimbang beban | `core.net.proxy.loadbalancer` | `LoadBalancer` (`RoundRobin`, `Random`, `WeightedLeastConn`), `UpstreamEntry`, `LbPool` |
 | Pemutus sirkuit | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`, `CircuitBreakerHandler` — pemutus kegagalan tiga-status |
 | Coba ulang | `core.net.proxy.retry` | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` |
-| Pembatasan laju | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` |
+| Pembatasan laju | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter`, `LimiterFactory`, `DEFAULT_MAX_KEYS` |
 
 ## Pool koneksi upstream (`upstream_pool`) {#upstream-connection-pool-upstreampool}
 
@@ -233,23 +233,60 @@ ember-token atomik bebas kunci.
 
 ### Pembatas berkunci (`KeyedRateLimiter`) {#keyed-limiters-keyedratelimiter}
 
+`KeyedRateLimiter<K: Hash + Eq, L>` secara malas membuat pembatas independen
+per kunci (seperti IP klien, *tenant*, atau token API) pada penerimaan pertama
+dan membatasi kardinalitas kunci dalam waktu O(1) melalui
+[`core.collections.lru.LruCache<K, L>`](/id/docs/stdlib/collections#caches):
+
 ```verum
+public const DEFAULT_MAX_KEYS: Int = 65_536;
+
 public type LimiterFactory<L> is protocol {
     fn build(&self) -> L;
 };
 
 public type KeyedRateLimiter<K: Hash + Eq, L> is {
-    limiters: Map<K, L>,
-    factory:  Heap<dyn LimiterFactory<L>>,
+    limiters: LruCache<K, L>,
+    factory:  KeyedFactory<L>,
 };
 ```
 
-`KeyedRateLimiter<K, L>` saat ini merupakan perancah `Map<K, L>` tak terbatas
-yang memaparkan `new(factory)`, `len(&self) -> Int`, dan `keys(&self) -> Int`.
-Tipe ini **belum** mengimplementasikan penggusuran LRU/kapasitas atau metode
-pengiriman `try_admit`. Jangan memaparkan peta per-IP atau per-token tak terbatas
-ke ruang kunci yang tidak tepercaya tanpa membungkusnya dalam lapisan pembatasan
-kunci atau penggusuran yang eksplisit.
+| Metode | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `new` | `fn(factory: Heap<dyn LimiterFactory<L>>) -> KeyedRateLimiter<K, L>` | Membangun pembatas berkunci dengan kapasitas `DEFAULT_MAX_KEYS` (`65_536`) |
+| `with_max_keys` | `fn(factory: Heap<dyn LimiterFactory<L>>, max_keys: Int) -> KeyedRateLimiter<K, L>` | Membangun pembatas berkunci dengan batas LRU eksplisit (`max_keys < 1` dijepit ke `1`) |
+| `from_fn` | `fn(builder: fn() -> L, max_keys: Int) -> KeyedRateLimiter<K, L>` | Membangun pembatas berkunci dari fungsi pembangun biasa tanpa membungkus `dyn LimiterFactory<L>` |
+| `try_admit` | `fn(&mut self, key: K, cost: UInt64, now: Instant) -> RateDecision` *(memerlukan `K: Hash + Eq + Clone`, `L: RateLimiter`)* | Memperbarui keterbaruan (*recency*) dan mendelegasikan ke pembatas yang ada melalui `LruCache.get_mut`; secara malas membangun pembatas baru untuk kunci yang belum terlihat, menggusur kunci yang paling lama tidak digunakan saat mencapai `max_keys` |
+| `len` / `keys` | `fn(&self) -> Int` | Mengembalikan jumlah kunci aktif yang saat ini dipertahankan |
+| `max_keys` | `fn(&self) -> Int` | Mengembalikan kapasitas kunci LRU yang dikonfigurasi |
+| `evictions` | `fn(&self) -> UInt64` | Mengembalikan jumlah kumulatif kunci yang digusur oleh tekanan kapasitas LRU |
+| `contains_key` | `fn(&self, key: &K) -> Bool` | Memeriksa keanggotaan tanpa mengubah keterbaruan |
+| `remove` | `fn(&mut self, key: &K) -> Bool` | Menghapus `key` seketika; mengembalikan `true` jika sebelumnya ada |
+| `clear` | `fn(&mut self)` | Membuang semua kunci terlacak dan mengatur ulang urutan LRU sambil mempertahankan `evictions()` |
+
+```verum
+mount core.net.proxy.rate_limit.{
+    KeyedRateLimiter, TokenBucket, RateDecision, CHEAP_COST,
+};
+mount core.time.instant.{Instant};
+
+fn make_bucket() -> TokenBucket {
+    TokenBucket.new(10_u64, 5_u64)
+}
+
+fn admit_client(client_ip: Text) -> Bool {
+    let mut limiter: KeyedRateLimiter<Text, TokenBucket> =
+        KeyedRateLimiter.from_fn(make_bucket, 4_096);
+    match limiter.try_admit(client_ip, CHEAP_COST, Instant.now()) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_) => false,
+    }
+}
+```
+
+Seperti pembatas mandiri, `KeyedRateLimiter` adalah tipe pemilik tunggal `&mut self`;
+bungkus dalam `Shared<Mutex<KeyedRateLimiter<K, L>>>` ketika dibagikan di
+antara tugas konkuren.
 
 ## Komposisi dalam alur pipa Weft {#composition-in-a-weft-pipeline}
 
@@ -292,6 +329,7 @@ Batas arsitektural utama saat menyusun lapisan:
 | Komponen | Model sinkronisasi | Biaya jalur panas |
 | --- | --- | --- |
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Pemilik tunggal `&mut self` (tanpa atomik) | Aritmetika bilangan bulat + `Instant` pasokan pemanggil |
+| `KeyedRateLimiter.try_admit` | Pemilik tunggal `&mut self` (bungkus dalam `Shared<Mutex<...>>` untuk berbagi) | Rata-rata O(1) sentuhan `LruCache.get_mut` + penggusuran LRU O(1) saat kapasitas penuh |
 | `RateLimitLayer` (`weft.backpressure`) | Perulangan CAS atomik bebas kunci (`AcqRel` / `Acquire`) | Isi ulang atomik sub-token + penarikan CAS |
 | `CircuitBreakerLayer` | Atomik bersama (`Acquire` / `Release` / `AcqRel`) | Satu pemuatan status atomik saat `Closed` |
 | `RetryBudget.try_consume` | `AtomicInt` bersama (`AcqRel` fetch-sub, pulihkan saat underflow) | Satu RMW atomik per percobaan coba ulang |
@@ -303,7 +341,6 @@ Batas arsitektural utama saat menyusun lapisan:
 
 | Fitur | Keadaan saat ini |
 | --- | --- |
-| Pengiriman & penggusuran `KeyedRateLimiter` | Hanya perancah peta tak terbatas (`new`, `len`, `keys`); belum ada `try_admit` atau penggusuran LRU |
 | Hashing konsisten / Maglev & power-of-two-choices | Belum diimplementasikan |
 | Multipleksing HTTP/2 per koneksi upstream | Belum diimplementasikan — `UpstreamPool` menyewakan satu aliran TCP pada satu waktu |
 | Peningkatan TLS di dalam `UpstreamPool` | Hanya TCP polos; bungkus aliran yang disewa dengan `core.net.tls.TlsStream` |

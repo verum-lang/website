@@ -5,7 +5,7 @@ slug: "/vi/docs/category/verification"
 description: "Tài liệu Verum: Kiểm chứng."
 locale: "vi"
 canonicalId: "verification/index"
-canonicalSha256: "47b7731735646eeb"
+canonicalSha256: "a9c7e34f83028011"
 ---
 
 # Kiểm chứng trong Verum {#verification-in-verum}
@@ -74,7 +74,7 @@ Kiểu liệt kê ba giá trị định nghĩa trong `verum_verification::level`
 Việc chọn cấp độ áp dụng theo từng khai báo, từng tệp, hoặc từng dự án.
 Trình biên dịch mặc định dùng `Static` cho mã có kiểu tinh chỉnh và
 `Runtime` cho mã còn lại; việc ghi đè nằm trong `verum.toml` (dự án),
-`@verify(level = …)` (khai báo), hoặc `--mode` (CLI).
+`@verify(<strategy>)` (khai báo), hoặc `--mode` (CLI).
 
 ### Tầng 2 — `VerifyStrategy` {#layer-2-verifystrategy}
 
@@ -91,7 +91,7 @@ Kiểu liệt kê mười ba chiến lược định nghĩa trong `verum_smt::ve
 | `Proof`           | Khối chiến thuật `proof { … }` tường minh được nhân kiểm tra lại (hỗ trợ quy nạp).               |
 | `Thorough`        | `Formal` cộng thêm các mệnh đề `decreases`, `invariant`, và `frame` bắt buộc.                    |
 | `Reliable`        | `Thorough` cộng thêm kiểm chứng chéo hai bộ giải yêu cầu đồng thuận trên `unsat`.                |
-| `Certified`       | `Reliable` cộng thêm hiện thực hóa chứng chỉ, phát lại qua nhân, và xuất bản.                    |
+| `Certified`       | `Reliable` cộng thêm kiểm chứng chéo và các kiểm tra của nhân (hạng tử chứng minh gốc dùng `.vproof` / `verum-native/1`; `verum export` hỗ trợ `typed-ir` và `owl2-fs` và từ chối các định dạng trợ lý chứng minh bên ngoài với mã thoát `106`). |
 | `CoherentStatic`  | Kiểm tra khớp nối được chứng nhận đi kèm khẳng định mạch lạc tác động ký hiệu.                   |
 | `CoherentRuntime` | Kiểm tra khớp nối được chứng nhận đi kèm bộ giám sát mạch lạc thời gian chạy.                   |
 | `Coherent`        | Kiểm chứng khớp nối hai chiều và mạch lạc tác động ở thời gian biên dịch.                        |
@@ -182,8 +182,10 @@ công thức SMT-LIB. Các trách nhiệm chính:
   duy trì một sổ đăng ký thẻ biến thể cho mỗi kiểu để các mẫu
   như `x is Cons(_, _)` trở thành các tiên đề đúng đắn.
 - **Chọn bộ kích hoạt lượng từ.** Các mệnh đề `forall` / `exists` được
-  chọn bộ kích hoạt dựa trên hình dạng hạng thức khớp nhau; các bộ kích hoạt thủ công
-  qua `@trigger(pattern)` được tôn trọng.
+  trích xuất bộ kích hoạt tự động từ hình dạng hạng thức bởi
+  `verum_smt::translate::PatternExtractor` và được xác thực về mặt cấu trúc
+  với các chẩn đoán `W502` / `W503` / `W504` (bộ kích hoạt được suy diễn
+  tự động; không có thuộc tính bộ kích hoạt thủ công).
 - **Kênh tiên đề chờ.** Tính cộng độ dài khi nối chuỗi, phần tử đơn vị
   cho tập hợp rỗng, đọc xuyên mảng (`arr.update(i, v).at(i)
   == v`), và các luật đại số tổng quát tương tự chỉ được phát sinh lười
@@ -220,8 +222,8 @@ Mỗi chiến lược chuyển thành một lời gọi bộ giải cụ thể:
 - `Thorough`: một **cuộc đua danh mục** — nhiều worker bộ giải được khởi chạy
   song song, bên nào trả về `unsat` đầu tiên sẽ thắng; khi có bất đồng,
   kết quả được ghi nhật ký là `Split` và nâng cấp xử lý.
-- `Certified`: danh mục + trích xuất hạng thức chứng minh từ backend
-  thắng cuộc + phát lại qua nhân + ghi chứng chỉ.
+- `Certified`: kiểm chứng danh mục được kiểm chứng chéo cộng với các kiểm tra
+  hình thành nhân trên các nghĩa vụ chứng minh được hỗ trợ.
 - `Synthesize`: tổng hợp hàm theo phong cách SyGuS từ mệnh đề `ensures`;
   trả về một thân hàm ứng viên + một chứng chỉ về tính đúng đắn
   của nó.
@@ -229,23 +231,29 @@ Mỗi chiến lược chuyển thành một lời gọi bộ giải cụ thể:
 Mỗi lời gọi đều ghi dữ liệu đo lường (phân loại lý thuyết, backend, kết quả,
 thời gian) vào bộ đệm thống kê phiên; xem `verum smt-stats`.
 
-### 3.5 Phát lại qua nhân {#3-5-kernel-replay}
+### 3.5 Kiểm tra qua nhân và chứng chỉ SMT {#3-5-kernel-checking-and-smt-certificates}
 
-Có hai tuyến chứng chỉ khác nhau.
+Có hai tuyến tạo tác kiểm chứng phân biệt:
 
-- Một tệp `.vproof` đóng mang một hạng thức và kiểu khẳng định cho trình kiểm tra
-  kiểu Π/Σ/đồng nhất tối thiểu. `verum check-proof` kiểm tra lại phán đoán đó.
-- `SmtCertificate` mang một phong bì bộ giải, backend, thẻ quy tắc và
-  hàm băm nghĩa vụ. `replay_smt_cert` xác thực các trường đó và tạo ra một
-  chứng nhân tiên đề gán cho bộ giải. Biến thể `replay_smt_cert_with_obligation`
-  kiểm tra thêm hàm băm kỳ vọng của mục tiêu tiêu thụ.
+- Một chứng chỉ `.vproof` đóng (hoặc phán đoán `verum-native/1` khả chuyển)
+  mang một hạng tử chứng minh tường minh và kiểu khẳng định cho trình kiểm tra
+  kiểu Π/Σ/đồng nhất tối thiểu. `verum check-proof` kiểm tra lại phán đoán đó
+  trực tiếp bên trong `verum_kernel`.
+- `SmtCertificate` mang một vết bộ giải mờ đục, tên backend, thẻ quy tắc
+  và hàm băm nghĩa vụ. `replay_smt_cert` xác thực phiên bản lược đồ,
+  backend đã biết, vết khác rỗng, thẻ quy tắc và hàm băm nghĩa vụ, rồi
+  trả về `Err(KernelError.UnsupportedSmtCertificate)` — chứng chỉ SMT
+  **không** được tin cậy hay phát lại như dẫn xuất của nhân. Lớp bọc
+  `replay_smt_cert_with_obligation` kiểm tra thêm rằng hàm băm nghĩa vụ của
+  chứng chỉ khớp với hàm băm kỳ vọng của bên gọi trước khi ủy quyền cho
+  `replay_smt_cert`.
 
-Việc liên kết hàm băm ngăn chặn việc đánh tráo tạo tác giữa các nghĩa vụ có tên.
-Nó không chứng minh một vết bộ giải là đúng đắn. Tuyến SMT này vẫn giữ niềm tin vào
-bộ giải và phép dịch vì từng bước suy diễn riêng lẻ của bộ giải không được
-tái cấu trúc và kiểm tra độc lập. Cả một chiến lược mang tên `Certified`
-lẫn một lượt kiểm toán thành công đều không biến bằng chứng đó thành một dẫn xuất
-hạng thức chứng minh tối thiểu.
+Việc liên kết hàm băm ngăn chặn việc đánh tráo tạo tác giữa các nghĩa vụ có tên,
+nhưng nó không chứng minh một vết bộ giải là đúng đắn. Các nghĩa vụ được giải tỏa
+bằng SMT vẫn giữ niềm tin vào bộ giải và tầng dịch mã vì các bước suy diễn của
+bộ giải không được tái cấu trúc và kiểm tra độc lập trong `verum_kernel`.
+Cả một chiến lược mang tên `Certified` lẫn một lượt kiểm toán thành công đều không
+biến một kết quả SMT mờ đục thành một dẫn xuất hạng thức chứng minh tối thiểu.
 
 Xem [ranh giới tin cậy của nhân](../architecture/trusted-kernel.md) để biết các
 kiểm tra đã hiện thực hóa và [quy tắc hạng thức chứng minh](./trusted-kernel.md) cho
@@ -267,11 +275,10 @@ flowchart TB
     Adapter1 --> Certificate["SmtCertificate"]
     Adapter2 --> Certificate
     Portfolio --> Certificate
-    Certificate --> Kernel["verum_kernel<br/>phát lại phong bì SMT"]
-    Kernel --> Axiom["CoreTerm::Axiom"]
-    Axiom --> Module["xuất mô-đun"]
+    Certificate --> Kernel["verum_kernel::replay_smt_cert<br/>xác thực phong bì, trả về Err(UnsupportedSmtCertificate)"]
 
-    TacticDSL["DSL chiến thuật<br/>verum_smt::proof_search"] --> Certificate
+    TacticDSL["DSL chiến thuật<br/>verum_smt::proof_search"] --> NativeProof["Hạng tử chứng minh gốc<br/>verum_kernel::verify_full"]
+    NativeProof --> Module["phán đoán đã kiểm tra"]
     Logic["vị từ thuần túy<br/>phản xạ tinh chỉnh"] --> Translate
     Framework["tiên đề khung"] --> Registry["Sổ đăng ký CoreTerm mở rộng"]
     Cubical["hạng thức lập phương/HoTT"] --> Registry
@@ -281,7 +288,7 @@ flowchart TB
   trình biên dịch sang SMT; vô hình đối với nhân (chúng ràng buộc
   các ký hiệu chưa diễn giải, không phải hạng thức lõi).
 - **Khai báo `theorem`/`lemma`** → suy diễn kiểu và sinh nghĩa vụ.
-  Các bản xuất hạng thức chứng minh được hỗ trợ sẽ được kiểm tra theo kiểu khẳng định
+  Các hạng tử chứng minh gốc được hỗ trợ sẽ được kiểm tra theo kiểu khẳng định
   hình thức của chúng; các bản xuất chưa hỗ trợ và sự tương ứng mã nguồn-tới-mục tiêu
   vẫn giữ tường minh. Các bộ chuyển đổi AST tối thiểu từ chối các định lý có tham số hóa
   hoặc mang tiền đề, hợp đồng hàm và kiểu tinh chỉnh; các mục tiêu hình thức tường minh
@@ -292,8 +299,10 @@ flowchart TB
 - **Lập phương / HoTT** → các hàm tạo và quy tắc kiểm tra trong hạ tầng
   `CoreTerm` mở rộng. Chúng nằm ngoài phép tính `.vproof` tối thiểu;
   việc bảo toàn khi sinh mã là một nghĩa vụ tách biệt.
-- **Chứng chỉ SMT** → gắn thẻ tin cậy; quá trình phát lại tái cấu trúc một
-  `CoreTerm::Axiom` với thẻ khung là backend+quy tắc.
+- **Chứng chỉ SMT** → Các phong bì `SmtCertificate` được `replay_smt_cert`
+  xác thực về lược đồ, backend, thẻ quy tắc và tính toàn vẹn của hàm băm nghĩa vụ,
+  rồi trả về `Err(KernelError.UnsupportedSmtCertificate)` thay vì tiếp nhận một
+  vết bộ giải chưa kiểm tra vào nhân.
 
 ---
 
@@ -365,10 +374,11 @@ theo từng bước. Văn phạm nhận diện 22 dạng chiến thuật dựng 
 `verum audit --framework-axioms` để liệt kê các nghĩa vụ được thừa nhận và
 các phụ thuộc khung được tin cậy.
 
-Bản thân DSL chiến thuật cũng có thể kiểm chứng được — các chiến thuật viết bằng `@tactic
-meta fn` là các siêu chương trình tầng-1 thực hiện trích dẫn cấu trúc mục tiêu và
-phát sinh các giá trị `CoreTerm`. Xem [DSL chiến thuật](./tactic-dsl.md) để
-tự viết các chiến thuật tùy chỉnh.
+DSL chiến thuật có khả năng mở rộng — các chiến thuật tùy chỉnh được khai báo bằng
+từ khóa `tactic` (`tactic name(...) { ... }`), kết hợp các chiến thuật tích hợp sẵn
+và thư viện thông qua các bộ tổ hợp đại số, và nằm ngoài nhân tin cậy vì các
+hạng tử chứng minh tạo ra đều được kiểm tra lại. Xem
+[DSL chiến thuật](./tactic-dsl.md) để tự viết các chiến thuật tùy chỉnh.
 
 ## 7. Phân tầng tiên đề khung {#7-framework-axiom-stratification}
 
@@ -379,9 +389,9 @@ trích dẫn HTT của Lurie. Verum làm cho sự phụ thuộc này **tường 
 liệt kê được**:
 
 ```verum
-@framework("baez_dolan", "Higher-Dimensional Algebra: An Octonionic
-Hopf Algebra, §4.2")
-public axiom baez_dolan_3brane_mass_unit(...): ...;
+@framework(baez_dolan, "Higher-Dimensional Algebra: An Octonionic Hopf Algebra, §4.2")
+public axiom baez_dolan_3brane_mass_unit(m: Int)
+    ensures m >= 0;
 ```
 
 Chạy `verum audit --framework-axioms` sẽ liệt kê mọi tiên đề khung
@@ -389,11 +399,12 @@ có thể chạm tới từ API công khai của một mô-đun, kèm theo tríc
 `--format json` có thể phân tích tự động để cưỡng chế trên CI
 (ví dụ: «PR bị cấm nếu thêm một phụ thuộc khung mới»).
 
-Mười một họ khung đi kèm với thư viện chuẩn (tổng cộng 71 tiên đề):
-`lurie_htt`, `schreiber_dcct`, `connes_reconstruction`,
-`petz_classification`, `arnold_catastrophe`, `baez_dolan`,
-`diakrisis`, `diakrisis_acts`, `diakrisis_biadjunction`,
-`diakrisis_extensions`, `diakrisis_stack_model`. Xem
+Thư viện chuẩn cung cấp các mô-đun tiên đề khung dưới
+`core/math/frameworks/`, bao gồm `lurie_htt`, `schreiber_dcct`,
+`connes_reconstruction`, `petz_classification`, `arnold_catastrophe`,
+`baez_dolan`, `owl2_fs`, `diakrisis`, `diakrisis_acts`,
+`diakrisis_biadjunction`, `diakrisis_extensions`,
+`diakrisis_stack_model`, `bounded_arithmetic`, và `msfs`. Xem
 [Tiên đề khung](./framework-axioms.md) để biết danh mục đầy đủ
 và cách biên soạn các khung mới.
 
@@ -406,23 +417,23 @@ của Verum cho phép bạn nâng cấp dần:
    `check` và `run` hoạt động với không lần gọi SMT nào.
 2. **Thêm tinh chỉnh** — `Int { > 0 }` trên một tham số then chốt.
    Mặc định nâng lên cấp `Static` với chiến lược `Formal`;
-   các chứng minh thất bại hiển thị dưới dạng lỗi biên dịch. Lấy mẫu qua
-   `@verify(level = Runtime)` cho phép bạn trì hoãn từng lỗi riêng lẻ.
+   các chứng minh thất bại hiển thị dưới dạng lỗi biên dịch. Việc đánh dấu từng
+   khai báo bằng `@verify(runtime)` cho phép bạn trì hoãn lỗi trong khi lặp phát triển.
 3. **Thêm hợp đồng** — `requires` / `ensures` trên chữ ký
    hàm. Các nghĩa vụ chứng minh mở rộng; một vị từ trợ giúp tự động phản xạ
    nếu nó thuần túy và chỉ gồm một biểu thức. Phản xạ có chi phí
    rất thấp.
-4. **Viết định lý** — `theorem sort_is_stable { proof by … }`.
+4. **Viết định lý** — `theorem sort_is_stable(xs: List<Int>): is_sorted(sort(xs)) { proof by … }`.
    Lúc này bạn đang viết chứng minh, không chỉ viết chú thích.
-5. **Chứng nhận** — `@verify(strategy = Certified)` trên các
-   định lý quan trọng nhất. Chứng chỉ được lưu tại
-   `target/proofs/` và tồn tại trong kho lưu trữ tạo tác CI.
+5. **Chứng nhận** — `@verify(certified)` trên các định lý và hàm đòi hỏi
+   kiểm tra được kiểm chứng chéo và xác minh hình thành nhân.
 6. **Phát lại & kiểm toán** — `verum check-proof <file.vproof>` để kiểm chứng lại
    các chứng chỉ gốc qua nhân tin cậy, và
    `verum audit --external-prover-replay` cho các kiểm tra lược đồ được hỗ trợ trên
-   các trình chứng minh bên ngoài. (Lưu ý: `verum export` hỗ trợ `typed-ir` và
-   `owl2-fs`; các đích xuất tệp chứng minh ngoại lai bị từ chối trừ khi có sẵn phép dịch
-   bảo toàn phát biểu chính xác.)
+   các trình chứng minh bên ngoài. Lưu ý rằng `verum export` hỗ trợ `typed-ir` và
+   `owl2-fs`, và từ chối các định dạng trợ lý chứng minh bên ngoài (`lean`, `coq`,
+   `agda`, `dedukti`, `metamath`) với mã thoát `106` trước khi ghi bất kỳ
+   tệp nào.
 
 Xem [Quy trình CLI](./cli-workflow.md) để biết tập lệnh đầy đủ;
 xem [Kho ngữ liệu chứng minh](./proof-corpora.md) để biết cách các
@@ -435,13 +446,18 @@ Tính trung thực là một phần của thiết kế. Trình biên dịch **kh
 - **Loại bỏ mọi lỗi.** Kiểm chứng chứng minh *các thuộc tính bạn
   viết ra.* Tính đúng đắn của chính đặc tả nằm ngoài
   hệ thống.
-- **Loại bỏ bộ giải khỏi TCB theo mặc định.** Chiến lược `Formal` và
-  `Thorough` tin cậy kết quả SMT. Chỉ chiến lược `Certified` mới
-  phát lại qua nhân. Hãy chọn chiến lược phù hợp.
+- **Loại bỏ bộ giải khỏi TCB cho các nghĩa vụ SMT.**
+  `Fast`, `Formal`, `Thorough`, `Reliable`, và `Certified` dựa vào
+  bộ giải SMT và tầng dịch mã cho các nghĩa vụ được giải tỏa bằng SMT, vì
+  `replay_smt_cert` trả về `Err(KernelError.UnsupportedSmtCertificate)`
+  thay vì chấp nhận các vết bộ giải mờ đục làm dẫn xuất của nhân.
+  Kiểm tra nhân độc lập áp dụng cho các hạng tử chứng minh gốc đóng
+  (`.vproof` / `verum-native/1`).
 - **Xử lý tính bất định đồng thời không giới hạn.** Suy luận bất đồng bộ
   mang tính tuần tự (happens-before + lập lịch lập cơ sở tốt);
   việc chiếm quyền tùy ý không phải là mục tiêu kiểm chứng bậc nhất.
-  Hãy dùng `@lock_ordering` để chứng minh tính không bế tắc cho các cấu trúc cụ thể.
+  Hãy dùng `@lock_level(level: N)` và `@lock_order` để kiểm tra thứ tự
+  giành khóa nhằm tránh bế tắc.
 - **Thay thế kiểm thử.** Chứng minh bao phủ máy trừu tượng; kiểm thử
   bao phủ máy cụ thể (độ chính xác dấu phẩy động, đặc thù hệ điều hành, biên
   ABI). Hãy chạy cả hai.
@@ -548,9 +564,12 @@ dựa vào nó.
 ## 13. Danh mục đầy đủ các cổng kiểm toán {#13-the-full-audit-gate-catalog}
 
 Mọi khẳng định kiểm chứng đều có thể thanh tra một cách cơ học. `verum audit`
-phơi bày **54 cổng** được tổ chức thành chín dải (cùng sáu bộ bổ trợ đầu ra và
-lựa chọn: `--backend`, `--color`, `--details`, `--direct-only`,
-`--format`, và `--strict`).
+phơi bày **51 cổng kiểm toán riêng lẻ** trên tám dải thanh tra cộng với
+bộ tổng hợp `--bundle` (tổng cộng 52 cờ cổng), cùng bảy bộ bổ trợ đầu ra
+và lựa chọn theo lệnh: `--backend`, `--details`, `--direct-only`, `--docker`
+(bộ bổ trợ backend container cho `--cross-format-roundtrip`), `--format`,
+`--no-coord` (bỏ qua lượt kiểm toán coord mặc định theo từng định lý khi chạy
+`verum audit` trần), và `--strict`.
 
 **Dải đúng đắn nhân** (12 cổng): `--kernel-rules` ·
 `--kernel-recheck` · `--kernel-soundness` ·
@@ -567,12 +586,12 @@ lựa chọn: `--backend`, `--color`, `--details`, `--direct-only`,
 **Dải khung + trích dẫn** (10 cổng): `--framework-axioms` ·
 `--framework-conflicts` · `--framework-soundness` ·
 `--foundation-profiles` · `--accessibility` · `--soundness-iou` ·
-`--dependent-theorems &lt;axiom&gt;` · `--apply-graph` ·
+`--dependent-theorems <axiom>` · `--apply-graph` ·
 `--bridge-discharge` · `--bridge-admits`.
 
-**Dải vệ sinh + mạch lạc** (8 cổng): `--hygiene` ·
+**Dải vệ sinh + mạch lạc** (7 cổng): `--hygiene` ·
 `--hygiene-strict` · `--coord` · `--coord-consistency` ·
-`--no-coord` · `--coherent` · `--epsilon` · `--proof-honesty`.
+`--coherent` · `--epsilon` · `--proof-honesty`.
 
 **Dải chéo định dạng + xuất** (3 cổng): `--round-trip` ·
 `--cross-format` · `--owl2-classify`.
@@ -581,14 +600,14 @@ lựa chọn: `--backend`, `--color`, `--details`, `--direct-only`,
 `--ar-roadmap` · `--manifest-coverage` · `--mls-coverage` ·
 `--verify-ladder` · `--ladder-monotonicity`.
 
-**Dải công cụ** (3 cổng): `--proof-term-library` ·
-`--signatures` · `--docker`.
+**Dải công cụ** (2 cổng): `--proof-term-library` ·
+`--signatures`.
 
 **Dải thư viện chuẩn tiền biên dịch + sổ đăng ký** (5 cổng):
 `--stdlib-layers` (phân loại tầng trên kho lưu trữ nhúng) ·
 `--proof-archive` (giải mã bảng `theorems` của kho lưu trữ và
 phân giải lại từng mục) · `--cross-format-roundtrip` (khứ hồi theo từng định lý
-trên mọi `@theorem` / `@lemma` / `@corollary`) ·
+trên mọi `theorem` / `lemma` / `corollary`) ·
 `--trust-extension-report` (ảnh chụp nhanh proved/admitted theo từng quy tắc) ·
 `--attribute-registry` (xuất mọi thuộc tính trình biên dịch biết,
 kèm đích áp dụng và số đối số).
@@ -638,8 +657,10 @@ Tóm tắt các thành phần kiểm chứng xuyên suốt mục này:
   thẩm quyền của nó tách biệt với các cơ chế `CoreTerm` mở rộng.
 - **Đối chiếu NbE** — một thuật toán thay thế dùng chung cú pháp và
   các hàm trợ giúp cấp độ vũ trụ.
-- **Chứng thực SMT** — kiểm tra phong bì và nghĩa vụ với sự tin cậy tường minh
-  vào bộ giải ở những nơi thiếu tái cấu trúc dẫn xuất độc lập.
+- **Phong bì chứng chỉ SMT** — `replay_smt_cert` xác thực lược đồ phong bì,
+  backend, thẻ quy tắc và hàm băm nghĩa vụ trước khi trả về
+  `Err(KernelError.UnsupportedSmtCertificate)`; vết bộ giải không được phát lại
+  hay tin cậy như dẫn xuất chứng minh của nhân.
 - **Danh mục nền tảng và phản xạ** — các yêu cầu được khai báo và
   kiểm tra chính sách, tách biệt với chứng minh tính nhất quán.
 - **Logic tách và chứng thực trình biên dịch** — các nghĩa vụ cầu nối và bảo toàn
@@ -649,13 +670,14 @@ Tóm tắt các thành phần kiểm chứng xuyên suốt mục này:
 
 **Đầu ra**
 
-- **Xuất chứng minh** — các khai báo đặc thù đích và các bản dịch thân chứng minh
-  được hỗ trợ, với các phần giữ chỗ và nghĩa vụ tương ứng phát biểu
-  được giữ lại; xem [Xuất chứng minh](./proof-export.md).
+- **Xuất (`verum export`)** — hỗ trợ `typed-ir` (AST đã định kiểu có phiên bản
+  cho một tệp) và `owl2-fs` (bản thể học OWL 2); từ chối các định dạng trợ lý
+  chứng minh bên ngoài (`lean`, `coq`, `agda`, `dedukti`, `metamath`) với mã
+  thoát `106` trước khi ghi bất kỳ đầu ra nào; xem [Xuất chứng minh](./proof-export.md).
 - **Trích xuất chương trình** — nâng Curry-Howard các chứng minh kiến thiết
   thành mã chạy được (Verum / OCaml / Lean / Coq) thông qua
   `@extract` / `@extract_witness` / `@extract_contract` cộng với chỉ thị
-  `realize="&lt;fn&gt;"` cho các lớp bọc liên kết gốc.
+  `realize="<fn>"` cho các lớp bọc liên kết gốc.
 
 **Khả năng quan sát**
 
@@ -665,13 +687,13 @@ Tóm tắt các thành phần kiểm chứng xuyên suốt mục này:
   `--solver-protocol` / `--lsp-mode` được truyền xuyên suốt mọi bộ chuyển đổi bộ giải.
 - **Thư viện chuẩn `core.verify`** — bề mặt hướng người dùng phản chiếu các kiểu
   `VerificationLevel` / `ProofAttempt` /
-  `VerificationOutcome` / phong bì chứng chỉ của trình biên dịch.
+  `VerificationOutcome` / `CoherenceCert` / phong bì chứng chỉ của trình biên dịch.
 - **Phong bì SmtCertificate (lược đồ v1)** — cổng `schema_version`,
   `verum_version` + `created_at` + `metadata` tự do,
-  xác thực lược đồ bằng máy khi phát lại.
-- **Danh mục kiểm toán 54 cổng** — chín dải thanh tra với báo cáo JSON
-  có cấu trúc và bộ tổng hợp `--bundle` ghi nhận biên nhận thực thi theo từng lần chạy
-  (`l4_load_bearing: false`).
+  xác thực lược đồ bằng máy trước khi từ chối `UnsupportedSmtCertificate` khi phát lại.
+- **Danh mục cổng kiểm toán** — 51 cổng thanh tra riêng lẻ trên tám dải cộng với
+  bộ tổng hợp `--bundle` ghi nhận biên nhận thực thi theo từng lần chạy
+  (`l4_load_bearing: false`) và bảy bộ bổ trợ theo lệnh.
 
 ## Xem thêm {#see-also}
 

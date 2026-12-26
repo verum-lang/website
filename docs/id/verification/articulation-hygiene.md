@@ -4,7 +4,7 @@ title: "Higienitas Artikulasi"
 description: "Dokumentasi Verum: Higienitas Artikulasi."
 locale: "id"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "6f04547fd5cadb31"
+canonicalSha256: "347edc3619cbb704"
 slug: "/id/docs/verification/articulation-hygiene"
 ---
 
@@ -78,13 +78,13 @@ biaya implementasinya dibatasi oleh ukuran tabel faktorisasi §13.2
 | Bentuk permukaan | Faktorisasi `(Φ, κ, t)` |
 |---|---|
 | `Self` (dalam badan protokol) | `(Id, 1, receiver_object)` |
-| `Self::Item` | `(AssocProj<Item>, 1, receiver_type)` |
+| `Self.Item` | `(AssocProj<Item>, 1, receiver_type)` |
 | `@recursive fn f(... -> Self) ...` | `(unfold_f, ω, fix_f)` |
 | `&mut self` mutabel | `(Id_via_write, 1, current)` |
 | Induktif `Rec(...)` dalam `type T is Base \| Rec(T)` | `(T_succ, ω, least_fp)` |
-| Koinduktif `Stream<A> = Cons(A, Stream<A>)` | `(T_prod_A, ω^op, greatest_fp)` |
+| Koinduktif `type Stream<A> is coinductive { ... }` | `(T_prod_A, ω^op, greatest_fp)` |
 | HIT `S1` dengan `Loop() = Base..Base` | `(loop_action, ω, base)` |
-| Kuotasi `` `expr `` (meta) | `(Meta_lift, 1, expr_ast)` |
+| Kuotasi `quote { expr }` (meta) | `(Meta_lift, 1, expr_ast)` |
 
 **Membaca tripel.** Setiap tripel harus dibaca sebagai: bentuk permukaan
 menandakan iterat ke-κ dari Φ yang diterapkan pada t.
@@ -121,13 +121,14 @@ rujukan-diri yang tak dapat difaktorisasi menjadi galat waktu kompilasi.
 ### 3.1 Pelapor audit {#3-1-the-audit-reporter}
 
 ```bash
-verum audit --hygiene src/
-verum audit --hygiene --format json src/   # ramah CI
+verum audit --hygiene
+verum audit --hygiene --format json   # ramah CI
 ```
 
-Pelapor menelusuri setiap deklarasi tipe dan fungsi dalam
-proyek dan mengklasifikasikan setiap bentuk permukaan rujukan-diri menurut
-tabel §13.2. Ia bersifat tidak mengikat — tujuannya adalah memunculkan
+Pelapor menelusuri setiap berkas `.vr` di bawah direktori manifes proyek saat
+ini (tidak ada argumen jalur posisional yang diterima), memeriksa deklarasi
+tipe dan fungsi serta mengklasifikasikan setiap bentuk permukaan rujukan-diri
+menurut tabel §13.2. Ia bersifat tidak mengikat — tujuannya adalah memunculkan
 profil higienitas korpus agar penulis dapat meninjaunya.
 
 Permukaan yang dikenali:
@@ -179,28 +180,30 @@ Articulation Hygiene factorisations
 Keluaran JSON mencerminkan data yang sama dengan `schema_version: 1` untuk
 konsumsi CI yang deterministik.
 
-### 3.2 Lintasan kernel {#3-2-the-kernel-pass}
+### 3.2 Gerbang higienitas ketat {#3-2-the-strict-hygiene-gate}
 
 ```bash
 verum audit --hygiene-strict
+verum audit --hygiene-strict --format json
 ```
 
-Lintasan kernel mempromosikan profil higienitas dari metadata penasihat
-menjadi invarian pengikat. Ia:
+Gerbang ketat mempromosikan pemeriksaan higienitas dari pelaporan penasihat
+menjadi kegagalan CI yang mengikat. Ia menelusuri setiap berkas `.vr` di bawah
+direktori manifes proyek dan memeriksa badan fungsi:
 
-1. Menelusuri kemunculan `self` *mentah* di dalam badan fungsi (pelapor
-   hanya melihat permukaan AST — lintasan kernel memerlukan
-   penelusur pohon ekspresi).
-2. Menyelesaikan entri §13.2 yang memerlukan resolusi nama bertipe:
-   `Self::Item` (proyeksi tipe terkait), `&mut self`
-   (faktorisasi peka-mode-referensi), dan `self` pada posisi *badan* protokol
-   di mana tipe penerima ditentukan oleh deklarasi protokol.
-3. Mengeluarkan `E_HYGIENE_UNFACTORED_SELF` untuk setiap rujukan-diri yang
-   faktorisasinya tidak dapat direkonstruksi dari tabel §13.2.
+1. Metode dengan parameter penerima `self` (di mana `self` dan proyeksi
+   terkait seperti `Self.Item` atau `&mut self` terikat secara sah oleh
+   deklarasi yang melingkupinya) diizinkan.
+2. Fungsi bebas diperiksa secara rekursif di seluruh pohon ekspresinya untuk
+   kemunculan `self` mentah yang tidak difaktorisasi.
+3. Setiap `self` mentah dalam badan fungsi bebas dilaporkan dengan kode
+   `E_HYGIENE_UNFACTORED_SELF`, yang menyebabkan `verum audit --hygiene-strict`
+   keluar dengan kode bukan-nol.
 
-Ketika lintasan kernel diaktifkan, higienitas ditegakkan secara mekanis;
-tanpanya, keluaran pelapor tetap menjadi sinyal tingkat-korpus yang berguna
-yang dapat ditindaklanjuti oleh penulis dan peninjau.
+Ketika higienitas ketat diaktifkan di CI, rujukan `self` yang tidak
+difaktorisasi menggagalkan build secara mekanis; `--hygiene` menyediakan profil
+penasihat pendamping di seluruh permukaan induktif, koinduktif, HIT, newtype,
+rekursif, dan korekursif.
 
 ---
 
@@ -294,11 +297,11 @@ menjadi sintaksis permukaan yang sah.
 
 | Permukaan | Sumber |
 |---------|--------|
-| Pelapor — `verum audit --hygiene` | modul `audit` |
+| Pelapor — `verum audit --hygiene` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_with_format`) |
+| Gerbang ketat — `verum audit --hygiene-strict` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_strict_with_format`), dibatasi melalui `crates/verum_cli/src/commands/audit_gate.rs` |
+| Diagnostik `E_HYGIENE_UNFACTORED_SELF` | `crates/verum_cli/src/commands/audit.rs` |
 | Rangkaian regresi bentuk permukaan | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
-| Lintasan kernel — `verum check --hygiene` | modul `kernel`, `verum_types::hygiene_check` |
-| Diagnostik `E_HYGIENE_UNFACTORED_SELF` | dikeluarkan oleh lintasan kernel saat tidak ada faktorisasi §13.2 yang cocok |
-| API perluasan tabel higienitas | Terbuka — untuk konstruksi rujukan-diri buatan pengguna |
+| Primitif sisi kernel | `crates/verum_kernel/src/{factorisation,depth,truncation}.rs` |
 
 ---
 

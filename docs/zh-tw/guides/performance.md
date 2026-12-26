@@ -4,7 +4,7 @@ title: 效能
 description: 量測、理解並提升 Verum 的執行效能。
 locale: "zh-tw"
 canonicalId: "guides/performance"
-canonicalSha256: "d41a32ef8b94e960"
+canonicalSha256: "741822b300f68ccc"
 slug: "/zh-tw/docs/guides/performance"
 ---
 
@@ -40,20 +40,28 @@ verum analyze --refinement               # 精化覆蓋率
 verum build --timings                    # 各階段編譯時間
 ```
 
-使用 `Bencher` 輔助工具撰寫基準測試：
+以零參數的 `@bench` 函式撰寫基準測試（`verum bench` 會在 `benches/`、`tests/` 與 `src/` 中探索它們）：
 
 ```verum
+const ITERS: Int = 200;
+
 @bench
-fn bench_sort_10k(b: &mut Bencher) {
-    let data = generate_test_vec(10_000);
-    b.iter(|| data.clone().sorted());
+fn bench_sort_10k() {
+    let data = generate_test_list(10_000);
+    let mut i = 0;
+    while i < ITERS {
+        let _ = data.sorted();
+        i += 1;
+    }
 }
 ```
+
+`verum bench` 會在暖機階段與量測階段呼叫每個零參數的 `@bench` 函式，並計算中位數與信賴區間。（針對 `verum bench` 之外的程式化程式碼內計時框架，`core.runtime.Bencher` 提供了 `Bencher.new()` 與 `.iter(...)`。）
 
 在完成效能剖析之前，切勿進行微最佳化。特別要注意：
 
 - **CBGR 的額外負荷通常為零**（已自動提升為 `&checked T`）。
-- **LLVM 在 `optimize = "aggressive"` 時會積極進行內聯**。
+- **LLVM 在 `[optimization] level = 3`（release 建置）時會積極進行內聯**。
 - **`Iterator.fold` 通常與手寫迴圈一樣快。**
 
 ## 前 5 大效能提升手段 {#the-top-5-wins}
@@ -70,8 +78,13 @@ verum build --release
 
 ```toml
 [profile.release]
-lto = "thin"           # 或使用 "full" 以高出許多的編譯成本換取額外幾個百分點
-codegen-units = 1      # 較少的轉譯單元 = 更佳的內聯效果
+opt_level = 3
+lto = true
+codegen_units = 1      # 較少的轉譯單元 = 更佳的內聯效果
+
+[lto]
+enabled = true
+mode = "thin"          # 或使用 "full" 以高出許多的編譯成本換取額外幾個百分點
 ```
 
 `thin` LTO 能以約 2× 的編譯時間（相較於關閉 LTO）換取絕大部分的效能收益。`full` LTO 則會以 5–10× 的編譯時間換取額外幾個百分點的提升。
@@ -79,10 +92,10 @@ codegen-units = 1      # 較少的轉譯單元 = 更佳的內聯效果
 ### 3. 指定目標 CPU 架構 {#3-target-specific-cpu}
 
 ```toml
-[build]
-target-cpu = "native"       # 針對你將實際部署的機器
+[llvm]
+target_cpu = "native"       # 針對你將實際部署的機器
 # 或針對特定的指令集架構基準：
-target-cpu = "x86_64-v3"
+target_cpu = "x86_64-v3"
 ```
 
 `native` 會解鎖 AVX2 / AVX-512 / BMI / FMA 等目標機器支援的所有指令集。若要將 release 執行檔發佈至異質硬體環境，請在熱點函式上使用 `@multiversion`（見下文）。
@@ -114,13 +127,13 @@ target-cpu = "x86_64-v3"
 ### 使用 `@multiversion` 進行執行期 CPU 分派 {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
 :::caution{title="單一版本編譯"}
 
-編譯器會接受此屬性並記錄其變體，但目前僅會產出單一編譯主體，而不會產生執行期 CPUID 分派。請將預設實作撰寫得本身即完整且正確，因為它將是唯一會被執行的版本。
+`@multiversion` 至少需要一個具名 `variant = "features"` 項目；前端會記錄其變體，但編譯器僅會產出單一編譯主體，而不會產生執行期 CPUID 分派。請將預設實作撰寫得本身即完整且正確，因為它將是唯一會被執行的版本。
 
 :::
 
@@ -128,7 +141,7 @@ fn hot_kernel(data: &[Float]) -> Float { ... }
 
 ```verum
 @inline(always)
-fn bounds_check(xs: &[T], i: Int) { assert(i < xs.len()); }
+fn bounds_check<T>(xs: &[T], i: Int) { assert(i < xs.len()); }
 
 @hot
 fn ray_intersect(...) { ... }
@@ -142,14 +155,14 @@ fn handle_unlikely_error(e: Error) { ... }
 ### 迴圈展開與向量化提示 {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(factor = 4)
+@unroll(4)                  // 位置計數 N，或 @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
     for x in xs { s += x; }
     s
 }
 
-@vectorize(lanes = 8)
+@vectorize(width = 8)       // 或位置形式 @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
@@ -173,7 +186,7 @@ verum build --profile release --lto thin
 每一次 `Heap.new`／`Shared.new` 都是一次記憶體配置。針對在熱路徑上建立大量短生命週期堆積值的場景，請考慮：
 
 1. **在迴圈疊代之間重複使用的區域緩衝區**。
-2. **競技場配置器（Arena）**（`GenerationalArena<T>`）——預先一次配置，並以 O(1) 批次釋放。
+2. **競技場配置器（Arena）**（`core.mem.arena.GenerationalArena`）—— 具備分塊固定成長（chunked pinning growth）與 O(1) 批次重置的非泛型位元組碰撞指標配置器（byte bump arena）。
 
 ### 參數中優先使用 `&[T]` 而非 `List<T>` {#prefer-t-over-list-in-parameters}
 
@@ -198,23 +211,23 @@ let out: List<_> = iter.map(transform).collect();   // 亦會透過 size_hint() 
 
 ### 切勿在持有 `Mutex` 鎖定守護期間執行 `await` {#don-t-await-inside-a-mutex-guard}
 
-這會將所有作業透過該鎖定序列化。應改為：收集所需的資料、釋放鎖定守護，然後再進行 `await`。
+`core.sync.mutex.Mutex.lock()` 為同步操作並會阻塞作業系統執行緒。在持有其 `MutexGuard` 期間跨越 `.await` 邊界會阻塞背景工作執行緒並序列化其他任務。應改為收集所需的資料、釋放鎖定守護，然後再進行 `await`：
 
 ```verum
 // 不建議
-let mut guard = mu.lock().await;
-let data = guard.fetch_or_load().await;     // 會阻塞其他呼叫端
+let mut guard = mu.lock().unwrap();
+let data = guard.fetch_or_load().await;     // 跨越 .await 時會阻塞工作執行緒
 guard.commit(data);
 
 // 建議
 let info;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     info = g.take_request_info();
 }
 let data = remote_fetch(info).await;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     g.commit(data);
 }
 ```
@@ -229,7 +242,7 @@ let result = spawn_blocking(|| heavy_compute(data)).await;
 
 ### 選擇合適的執行器 {#pick-the-right-executor}
 
-`full` 為預設選項。針對對延遲敏感的單執行緒工作負載（遊戲、GUI、嵌入式系統），請嘗試 `single_thread`——它能消除每次任務喚醒時的同步額外負荷。
+在 `verum.toml` 的 `[runtime].async_scheduler` 下組態非同步排程器。`work_stealing` 為預設值（亦支援 `multi_threaded`）。針對對延遲敏感的單執行緒工作負載（遊戲、GUI、嵌入式系統），請選擇 `single_threaded`——它能消除每次任務喚醒時的跨執行緒同步額外負荷。
 
 ## 驗證效能 {#verification-performance}
 
@@ -255,13 +268,17 @@ verum smt-stats
 
 ```toml
 [profile.dev]
-codegen-units = 256      # 更高的平行度
-lto = "off"
+codegen_units = 256      # 更高的平行度
+lto = false
 incremental = true
 
 [profile.release]
-codegen-units = 16
-lto = "thin"
+codegen_units = 16
+lto = true
+
+[lto]
+enabled = true
+mode = "thin"
 ```
 
 `verum build --timings` 會顯示時間耗費在何處。常見熱點包含：

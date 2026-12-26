@@ -4,7 +4,7 @@ title: Praktik terbaik
 description: Pola yang menjadi konvergensi stdlib dan kode Verum produksi.
 locale: "id"
 canonicalId: "guides/best-practices"
-canonicalSha256: "d214b10ea179bef4"
+canonicalSha256: "eeaa67f1dcfd6845"
 slug: "/id/docs/guides/best-practices"
 ---
 
@@ -18,13 +18,15 @@ berpengalaman. Singkat, berpendirian tegas, disertai alasan.
 Verum memberi Anda tipe penyempurnaan, tipe jumlah, rekaman, dan newtype.
 Gunakan semuanya dalam urutan tersebut saat membentuk domain baru.
 
-1. **Tipe penyempurnaan** menangkap invarian: `Port is Int { 1..=65535 }`,
-   `NonEmpty<T> is List<T> { self.len() > 0 }`.
+1. **Tipe penyempurnaan** menangkap invarian:
+   `type Port is Int { 1 <= self && self <= 65535 };`,
+   `type NonEmpty<T> is List<T> { self.len() > 0 };`.
 2. **Tipe jumlah** menangkap alternatif yang harus ditangani secara menyeluruh:
-   `type Outcome is Success(Data) | Failure(Reason)`.
-3. **Rekaman** membundel field bernama: `type User is { id, name, email }`.
+   `type Outcome is Success(Data) | Failure(Reason);`.
+3. **Rekaman** membundel field bernama:
+   `type User is { id: UserId, name: Text, email: Text };`.
 4. **Newtype** membedakan tipe primitif yang identik secara struktural:
-   `type UserId is (Int) { self > 0 }`.
+   `type UserId is (Int) { self > 0 };`.
 
 Jangan langsung menggunakan `Int` / `Text` polos jika newtype dapat digunakan.
 
@@ -81,8 +83,8 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 ## Utamakan `&T` dibanding `&checked T` dibanding `&unsafe T` {#prefer-t-to-checked-t-to-unsafe-t}
 
 - **Gunakan `&T` secara bawaan.** Analisis pelolosan (escape analysis) mempromosikan sebagian besar darinya.
-- **Minta `&checked T` secara eksplisit** ketika selisih 1,2–1,7 ns pun berarti dan
-  Anda ingin kompilator membuktikan bahwa pemeriksaan dapat dilewati.
+- **Minta `&checked T` secara eksplisit** ketika pemeriksaan CBGR `< 15 ns` pun
+  berarti dan Anda ingin kompilator membuktikan bahwa pemeriksaan dapat dilewati.
 - **Gunakan `&unsafe T` hanya** saat Anda memerlukan FFI atau primitif; pasangkan
   dengan komentar `// SAFETY: ...`.
 
@@ -92,7 +94,7 @@ Jangan melakukan panic pada galat yang dapat dipulihkan. Pustaka yang mengalami
 panic pada masukan tidak valid lebih sulit disusun daripada pustaka yang
 mengembalikan `Result`.
 
-## Gunakan enum galat bertipe untuk batas pustaka {#use-typed-error-enums-for-library-boundaries}
+## Gunakan tipe jumlah galat bertipe untuk batas pustaka {#use-typed-error-enums-for-library-boundaries}
 
 ```verum
 type ApiError is
@@ -135,20 +137,24 @@ for x in xs.iter() {
 Iterator dapat disusun, aman dari batas indeks, dan memungkinkan varian paralel /
 malas tanpa pemfaktoran ulang.
 
-## Tulis `@test` di dekat kode yang diuji {#write-test-near-the-code-under-test}
+## Tata rangkaian `@test` secara terorganisasi di bawah `tests/` {#write-test-near-the-code-under-test}
 
-Uji unit dengan `@test` berada di berkas yang sama dengan kode yang diuji (atau
-di berkas `_test.vr` yang berdampingan). Uji integrasi berada di `tests/`. Jangan
-menumpuk kode khusus pengujian di sumber utama tanpa gerbang `@cfg(test)`.
+`verum test` menemukan fungsi `@test`, `@test_case`, dan `@property` tingkat
+atas di dalam berkas `.vr` secara rekursif di bawah `tests/` (modul `@cfg(test)`
+sebaris di dalam `src/` tidak ditemukan oleh `verum test`). Cerminkan struktur
+modul `src/` Anda di dalam `tests/` — misalnya `src/date.vr` dipasangkan dengan
+`tests/date_test.vr` — agar uji unit tetap mudah ditemukan tanpa mencampur
+pembantu khusus pengujian ke dalam sumber produksi.
 
 ```verum
-public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+// tests/date_test.vr
+mount my_cog.date.{parse_date};
 
-@cfg(test)
-module tests {
-    @test fn parses_iso_8601() { ... }
-    @test fn rejects_invalid() { ... }
-}
+@test
+fn parses_iso_8601() { ... }
+
+@test
+fn rejects_invalid() { ... }
 ```
 
 ## Uji properti untuk segala hal yang bersifat aljabar {#property-tests-for-anything-algebraic}
@@ -161,20 +167,36 @@ fn sort_is_idempotent(xs: List<Int>) {
 
 @property
 fn reverse_reverse_is_identity(xs: List<Int>) {
-    assert_eq(xs.reversed().reversed(), xs);
+    let mut ys = xs.clone();
+    ys.reverse();
+    ys.reverse();
+    assert_eq(ys, xs);
 }
 ```
 
-VCS Verum memiliki kerangka pengujian properti bawaan. Gunakan untuk invarian
-struktur data, uji bolak-balik (round-trip) pengurai, dan hal lain yang
-spesifikasinya berupa identitas matematis.
+Runner pengujian Verum memiliki pengujian berbasis properti bawaan. Gunakan
+untuk invarian struktur data, uji bolak-balik (round-trip) pengurai, dan hal
+lain yang spesifikasinya berupa identitas matematis.
 
-## Tolok ukur berada di dekat kode yang diukurnya {#benchmarks-belong-next-to-the-code-they-measure}
+## Jaga agar harness `@bench` tetap terfokus {#keep-bench-harnesses-focused}
+
+`verum bench` menemukan fungsi `@bench` tanpa argumen di bawah `benches/`,
+`tests/`, dan `src/` (menyimpannya di `benches/` memisahkan penyiapan tolok
+ukur dari kode pustaka):
 
 ```verum
+// benches/fib_bench.vr
+mount my_cog.fib.{fibonacci_iterative};
+
+const ITERS: Int = 1_000;
+
 @bench
-fn bench_fibonacci_iter(b: &mut Bencher) {
-    b.iter(|| fibonacci_iterative(30));
+fn bench_fibonacci_iter() {
+    let mut i = 0;
+    while i < ITERS {
+        let _ = fibonacci_iterative(30);
+        i += 1;
+    }
 }
 ```
 

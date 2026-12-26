@@ -5,7 +5,7 @@ description: "Deskripsi aturan bootstrap sisi-Verum, manifesnya, dan batas antar
 slug: "/id/docs/verification/kernel-v0"
 locale: "id"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "db0f07c57e84b569"
+canonicalSha256: "e7fce2c2b8d8a1f3"
 ---
 
 # `kernel_v0` — meta-teori bootstrap Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -77,7 +77,7 @@ hingga akhir:
 
 | Komponen | Kontribusi kepercayaan |
 |---|---|
-| Modul `proof_checker` | pemeriksa CoC yang diperluas (Π/Σ/Id dengan polimorfisme semesta) — 13 aturan, `infer` + `check` dua arah |
+| Modul `proof_checker` | pemeriksa CoC yang diperluas (Π/Σ/Id, tipe induktif terindeks orde pertama, dan definisi lokal transparan dengan polimorfisme semesta) — 17 aturan, `infer` + `check` dua arah |
 | Sumber Verum `kernel_v0/` | cermin 10-aturan yang dapat diaudit manual; satu berkas per aturan beserta lema keabsahan |
 | Pemverifikasi manifes | pemeriksaan-tipe struktural + kebersihan-audit manifes + jejak meta-keabsahan + penyaluran intrinsik-ketat per aturan |
 
@@ -105,7 +105,7 @@ maupun hasil kebijakan.
 
 ## 5. Tata letak berkas {#5-the-file-layout}
 
-```
+```text
 core/verify/kernel_v0/
 ├── README.md                 ← ikhtisar arsitektur
 ├── mod.vr                    ← agregator modul
@@ -114,7 +114,6 @@ core/verify/kernel_v0/
 ├── judgment.vr               ← keputusan Γ ⊢ t : T (keterbentukan-tipe yang baik)
 ├── soundness.vr              ← lema keabsahan tingkat atas
 ├── rules/
-│   ├── mod.vr                ← agregator aturan
 │   ├── k_var.vr              ← K-Var
 │   ├── k_univ.vr             ← K-Univ
 │   ├── k_pi_form.vr          ← K-Pi-Form
@@ -126,6 +125,7 @@ core/verify/kernel_v0/
 │   ├── k_fwax.vr             ← K-FwAx
 │   └── k_pos.vr              ← K-Pos
 └── lemmas/
+    ├── README.md             ← ikhtisar lema
     ├── mod.vr                ← agregator lema
     ├── beta.vr               ← konfluensi-β (lema Newman)
     ├── eta.vr                ← konfluensi-η

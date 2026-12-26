@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — tür güvenli kabuk betikleme"
 description: "Verum'un tür güvenli kabuk betikleme çerçevesi — sh#\"...\" ShellCommand sabitleri, yeniden deneme/zaman aşımı/iptal destekli Executor, Pipeline ve Transducer bileşimi, GitCmd/DockerCmd/KubectlCmd DSL'leri, CBGR yönetimli dosya tanımlayıcıları ve kilitler, saf yerleşikler, metin araçları, istemler, ilerleme, sinyaller ve betik yardımcıları."
 status: regression-only
-status_detail: "Yorumlayıcı uyumluluk testleri ShellResult/ShellError ve ShellFlavour kaçışlamayı kapsar. Yerleşikler, yürütücü, işler, akış, metin araçları ve DSL'ler doğrulanmamış paketler taşır ve ShellContext bağımlılık enjeksiyonu dağıtımının exec içine bağlanması henüz yapılmamıştır."
+status_detail: "Yorumlayıcı uyumluluk testleri ShellResult/ShellError ve ShellFlavour kaçışlamayı kapsar. Yerleşikler, yürütücü, işler, akış, metin araçları ve DSL'ler doğrulanmamış paketler taşır; kapsamlı ShellContext bağımlılık enjeksiyonu dağıtımı core.shell.exec, ShellCommand ve Executor içine bağlanmıştır."
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "dbce575950f883dd"
+canonicalSha256: "8c640ee273bc4754"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}
@@ -44,11 +44,11 @@ async fn main() -> Result<(), ShellError> {
 | Alt modül | Birincil dışa aktarımlar |
 | --- | --- |
 | `core.shell.command` | `ShellCommand` (`sh#"..."` sabitlerinin değer türü) |
-| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel` |
+| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
 | `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
-| `core.shell.context` | `ShellContext`, `MockLayer`, `MockResponse`, `cd`, `set_env`, `cwd` |
+| `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
 | `core.shell.pipeline` | `Pipeline<A, B>`, `PipelineStage`, `pipeline` |
 | `core.shell.transducer` | `mapping`, `filtering`, `taking`, `dropping`, `taking_while`, `dropping_while`, `dedup_consecutive`, `flat_mapping`, `tap`, `compose`, `compose3`, `identity`, `list_appender`, `counter`, `drain`, `transduce_list`, `transduce_into`, `transduce_stateful` (ayrıca `core.base.iterator` içinden `Reducer`, `ReduceResult`, `Transducer`, `StatefulTransducer`) |
@@ -72,19 +72,21 @@ async fn main() -> Result<(), ShellError> {
 
 ### Çekirdek yürütücü işlevleri {#core-executor-functions}
 
+Standart dağıtıcılar etkin `ShellContext` değerini kapsamlı bağlam yığınından (`current_shell_context()`) çözümler; `*_in` karşılıkları ise ortam durumunu değiştirmeden açık bir `&ShellContext` kabul eder:
+
 | İşlev | Dönüş türü | Davranış |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | Komut metnini `<shell> -c` üzerinden çalıştırır; stdout, stderr ve çıkış durumunu yakalar. Gönderim hataları `255` çıkış kodlu sentezlenmiş bir sonuç verir. |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Komut metnini `<shell> -c` üzerinden çalıştırır; gönderim hatalarını `Result.Err` olarak yüzeye çıkarır. Tamamlanan bir alt süreç çıkış durumunu korur (sıfır olmayan çıkışları reddetmek için `.ok()?` çağırın). |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Kabuk yorumlaması olmadan `args: List<Text>` geçirerek doğrudan çalıştırır. |
-| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | İptal edilebilir kabuk yürütümü; `SIGTERM` gönderir ve `grace` (`0` ise 5 sn varsayılanı kullanılır) sonrasında `SIGKILL` gönderir. |
-| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Aynı ek süre sonlandırmasıyla iptal edilebilir doğrudan çalıştırma. |
+| `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | Komut metnini `<shell> -c` üzerinden çalıştırır; stdout, stderr ve çıkış durumunu yakalar. Gönderim hataları `255` çıkış kodlu sentezlenmiş bir sonuç verir. |
+| `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | Komut metnini `<shell> -c` üzerinden çalıştırır; gönderim hatalarını `Result.Err` olarak yüzeye çıkarır. Tamamlanan bir alt süreç çıkış durumunu korur (sıfır olmayan çıkışları reddetmek için `.ok()?` çağırın). |
+| `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | Kabuk yorumlaması olmadan `args: List<Text>` geçirerek doğrudan çalıştırır. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | İptal edilebilir kabuk yürütümü; `SIGTERM` gönderir ve `grace` (`0` ise 5 sn varsayılanı kullanılır) sonrasında `SIGKILL` gönderir. |
+| `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Aynı ek süre sonlandırmasıyla iptal edilebilir doğrudan çalıştırma. |
 
 ### `ShellResult` ve `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
 `ShellResult` ham stdout ve stderr baytlarını korur (UTF-8 çözümü isteğe bağlıdır): `.stdout()`, `.text()` (kırpılmış), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (sıfır olmayan çıkışı `ShellError.NonZeroExit` hatasına dönüştürür) ve stdout satırları üzerinde `IntoIterator`.
 
-Her `ShellError` varyantı genel bir `command: Text` alanı sunar (`.command(&self) -> &Text` ile de okunabilir) ve `Display`, `Debug`, `Clone` ile `Send` uygular:
+Her `ShellError` varyantı genel bir `command: Text` alanı sunar (`.command(&self) -> &Text` ile de okunabilir) ve `Display`, `Debug`, `Clone`, `PartialEq`, `Eq` ile `Send` uygular (`NonZeroExit`, `command`, `status.code()` ve `stderr` alanlarını karşılaştırır):
 
 | `ShellError` varyantı | Ek genel alanlar |
 | --- | --- |
@@ -110,8 +112,10 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 | --- | --- | --- |
 | `new` | `fn(text: Text) -> ShellCommand` | Önceden kaçışlanmış komut metnini sarmalar |
 | `as_text` | `fn(&self) -> &Text` | Tanılama için yakalanan komut metnini ödünç alır |
-| `run` | `async fn(&self) -> ShellResult` | `sh` aracılığıyla yürütür |
-| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | `sh_check` aracılığıyla yürütür |
+| `run` | `async fn(&self) -> ShellResult` | Etkin `ShellContext` altında `sh` aracılığıyla yürütür |
+| `run_in` | `async fn(&self, ctx: &ShellContext) -> ShellResult` | Açık bir `ShellContext` altında `sh_in` aracılığıyla yürütür |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | Etkin `ShellContext` altında `sh_check` aracılığıyla yürütür |
+| `run_check_in` | `async fn(&self, ctx: &ShellContext) -> Result<ShellResult, ShellError>` | Açık bir `ShellContext` altında `sh_check_in` aracılığıyla yürütür |
 | `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | `sh_with_cancel` aracılığıyla yürütür |
 | `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | `after` sonrasında 5 sn ek süreyle iptal eder |
 | `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | Stdout satırları üreten eşzamansız üreteç |
@@ -122,7 +126,7 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 
 ### `Executor` ve yeniden denemeler (`core.shell.executor`) {#executor-and-retries-core-shell-executor}
 
-`Executor` değişmez bir oluşturucudur (`new`, `with_timeout`, `with_retry`, `with_cancel`, `with_grace`, `sh`, `run`, `run_idempotent`). Yeniden deneme ilkesi olmadan `Executor.sh` ve `Executor.run` sıfır olmayan çıkışlar dahil tamamlanan alt sürecin durumunu döndürür. `with_retry(policy)` ile sıfır olmayan çıkışlar `ShellError.NonZeroExit` olarak dönüştürülür ve deneme hakkı kaldığı sürece `policy.retry_on` işlevine iletilir (`max_attempts` ilk denemeyi içerir).
+`Executor` değişmez bir oluşturucudur (`new`, `with_timeout`, `with_retry`, `with_cancel`, `with_context`, `with_grace`, `sh`, `run`, `run_idempotent`). `with_context(ctx: ShellContext)` çağrısı, `Executor.sh` ve `Executor.run` işlevlerinin ortam yığınına danışmadan veya onu değiştirmeden `sh_with_cancel_in` / `run_with_cancel_in` üzerinden dağıtılmasını sağlayan açık bir `ShellContext` geçersiz kılması bağlar; belirtilmediğinde `Executor` etkin `ShellContext` yığınını okur. Yeniden deneme ilkesi olmadan `Executor.sh` ve `Executor.run` sıfır olmayan çıkışlar dahil tamamlanan alt sürecin durumunu döndürür. `with_retry(policy)` ile sıfır olmayan çıkışlar `ShellError.NonZeroExit` olarak dönüştürülür ve deneme hakkı kaldığı sürece `policy.retry_on` işlevine iletilir (`max_attempts` ilk denemeyi içerir).
 
 `ShellRetryPolicy` kurucuları: `simple(max)` (üstel tam titreşimli 1 sn–30 sn, `PermissionDenied` dışındaki her şeyi yeniden dener), `on_exit_codes(max, codes)` (500 ms–15 sn titreşim) ve `custom(max, backoff, retry_on)`.
 
@@ -304,18 +308,53 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 
 ## Bağlam, izinler ve `MockLayer` (`context`, `permissions`) {#context-permissions-and-mocklayer-context-permissions}
 
-### `ShellContext` ve serbest yardımcılar (`core.shell.context`) {#shellcontext-and-free-helpers-core-shell-context}
+### `ShellContext`, kapsamlı DI yığını ve serbest yardımcılar (`core.shell.context`) {#shellcontext-scoped-di-stack-and-free-helpers-core-shell-context}
 
 `ShellContext`; çalışma dizinini, eklemeli ortam geçersiz kılmalarını, kabuk lehçesini, kabuk ikilisini, `PermissionSet`, isteğe bağlı `MockLayer`, `verbose` ve `dry_run` değerlerini kapsüller:
 
 - **Kurucular:** `ShellContext.default()`, `ShellContext.for_tests()` (katı boş taklit + `PermissionSet.deny_all()`), `ShellContext.at(path)`, `ShellContext.mock(responses)`, `ShellContext.lenient_mock(responses)`.
 - **Zincirlenebilir oluşturucular:** `with_cwd`, `with_env`, `with_flavour`, `with_shell`, `with_permissions`, `with_verbose`, `with_dry_run`.
 - **Çözümleme yardımcıları:** `effective_cwd() -> Maybe<Text>`, `configure_command(&mut Command)`, `resolve_shell() -> Text`, `shell_command_flag() -> Text`.
-- **Serbest yardımcılar:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext`.
+- **Serbest yardımcılar:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext` — her biri etkin `ShellContext` değerini `current_shell_context()` üzerinden okur ve süreç geneli durumu değiştirmeden güncellenmiş bir kopya türetir.
 
-:::note{title="Mevcut ShellContext yürütme bağlantısı"}
-`core.shell.exec` şu anda bağlamını dahili olarak `ShellContext.default()` çağırarak çözümler ve `cd` / `set_env` / `cwd` de aynı şekilde `ShellContext.default()` üzerinden oluşturulur. Özel `provide ShellContext = ctx;` kapsamı henüz `sh()`, `sh_check()` veya `run()` çağrılarını yakalamaz.
-:::
+`core.shell.context`; `sh`, `sh_check`, `run`, `sh_with_cancel`, `run_with_cancel`, `ShellCommand.{run, run_check}`, `Executor` (`.with_context(...)` ayarlanmadığında) ve `cwd` / `cd` / `set_env` tarafından başvurulan, iş parçacığı güvenli ve `Mutex` korumalı bir kapsamlı `ShellContext` yığını tutar:
+
+| İşlev / Tür | İmza | Davranış |
+| --- | --- | --- |
+| `current_shell_context` | `fn() -> ShellContext` | En üstteki `ShellContext` değerinin anlık kopyasını döndürür; yığın boşken `ShellContext.default()` değerine düşer |
+| `push_shell_context` | `fn(ctx: ShellContext)` | `ctx` değerini etkin `ShellContext` olarak yığına iter |
+| `pop_shell_context` | `fn() -> Maybe<ShellContext>` | Varsa en son itilen `ShellContext` değerini çıkarır ve döndürür |
+| `set_shell_context` | `fn(ctx: ShellContext)` | Yığının tepesindeki etkin `ShellContext` değerini değiştirir (veya yığın boşsa iter) |
+| `reset_shell_context` | `fn()` | Kurulmuş tüm çerçeveleri temizleyerek `ShellContext.default()` değerini geri yükler |
+| `ShellContextGuard` | `affine`; `enter(ctx) -> ShellContextGuard`, `release(mut self)` | Girişte `ctx` değerini iten ve `Drop` sırasında (ya da `release()` ile daha erken) otomatik olarak çıkaran RAII koruyucusu |
+| `with_shell_context<R>` | `fn(ctx: ShellContext, body: fn() -> R) -> R` | `body` işlevini `ShellContextGuard.enter(ctx)` içinde çalıştırır, dönüşte veya geri sarmada önceki bağlamı geri yükler |
+
+Süreç geneli ortam yığınına dokunmadan görev başına yalıtım gerektiren eşzamanlı `async` görevler için `sh_in`, `sh_check_in`, `run_in`, `sh_with_cancel_in`, `run_with_cancel_in`, `ShellCommand.{run_in, run_check_in}` veya `Executor.new().with_context(ctx)` kullanarak `&ctx` değerini açıkça geçirin.
+
+```verum
+mount core.shell.{
+    ShellContext, ShellContextGuard, with_shell_context,
+    cd, cwd, sh_check, sh_check_in, Executor, ShellError,
+};
+
+async fn run_in_subdir() -> Result<(), ShellError> {
+    // Etkin ShellContext yığınında kapsamlı RAII kurulumu:
+    {
+        let _guard = ShellContextGuard.enter(cd(&"/tmp").with_env("APP_ENV", "ci"));
+        let _dir = cwd();
+        let _out = sh_check(&"pwd").await?.ok()?;
+    } // önceki ShellContext burada geri yüklenir
+
+    // Çağrı başına açık bağlam (görev yalıtımlı, ortam yığını değişmez):
+    let ctx = ShellContext.at("/tmp").with_dry_run(true);
+    let _dry = sh_check_in(&ctx, &"rm -rf build").await?;
+    let _exec = Executor.new().with_context(ctx).sh(&"echo ok").await?;
+
+    // Eşzamanlı kapsamlı yardımcı:
+    let _synced_cwd = with_shell_context(ShellContext.at("/tmp"), || cwd());
+    Result.Ok(())
+}
+```
 
 ### Kabuk izinleri (`core.shell.permissions`) {#shell-permissions-core-shell-permissions}
 
@@ -343,19 +382,30 @@ fn main() {
 `MockResponse.success(pattern, stdout)` ve `MockResponse.failure(pattern, stderr, code)` kullanarak bir `MockResponse` listesinden taklit bağlam oluşturun:
 
 ```verum
-mount core.shell.context.{ShellContext, MockResponse};
+mount core.shell.{
+    ShellContext, ShellContextGuard, MockResponse,
+    sh_check, sh_check_in, ShellError,
+};
 
-let ctx = ShellContext.mock([
-    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
-    MockResponse.success("docker ps", ""),
-]);
+async fn test_deploy_commands() -> Result<(), ShellError> {
+    let ctx = ShellContext.mock([
+        MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+        MockResponse.success("docker ps", ""),
+    ]);
+
+    // Açık bağlam dağıtımı (alt süreç başlatılmaz):
+    let status = sh_check_in(&ctx, &"git status").await?.ok()?;
+    assert(status.stdout().contains("On branch main"));
+
+    // Veya iç içe yardımcıların taklidi devralması için kapsamlı ortam yığınına kurun:
+    let _guard = ShellContextGuard.enter(ctx);
+    let ps = sh_check(&"docker ps").await?.ok()?;
+    assert(ps.is_empty());
+    Result.Ok(())
+}
 ```
 
-`MockLayer.new(responses)` katıdır (`strict_no_match = true`, eşleşmeyen komutlarda `ShellError.SpawnFailed` yükseltir); `MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` eşleşme olmadığında gerçek yürütmeye düşer. Eşleştirme önce tam komutu, sonra alt dizgi içermeyi, sonra `"*"` joker karakterini denetler; `recorded_calls()` dağıtılan komutların günlüğünü döndürür.
-
-:::caution{title="Henüz bağlam sistemine bağlanmadı"}
-`core.shell.exec` şu anda dahili olarak `ShellContext.default()` çözümlediğinden, `provide ShellContext = ctx;` henüz `sh()` veya `sh_check()` çağrılarını yakalamaz. Bağlam dağıtım bağlantısı tamamlanana dek testlerde `MockLayer.dispatch(&cmd)` çağrısını açıkça kurup çalıştırın ve sonuçları `ShellResult` erişimcileri üzerinden inceleyin.
-:::
+`MockLayer.new(responses)` katıdır (`strict_no_match = true`, eşleşmeyen komutlarda `ShellError.SpawnFailed` yükseltir); `MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` eşleşme olmadığında gerçek yürütmeye düşer. Eşleştirme önce tam komutu, sonra alt dizgi içermeyi, sonra `"*"` joker karakterini denetler. Birim testlerinde bir `MockLayer` örneğini doğrudan `mock.dispatch(&cmd)` üzerinden sürerken `mock.recorded_calls()` dağıtılan komutların günlüğünü döndürür.
 
 ## Arka plan işleri ve akış (`jobs`, `stream`) {#background-jobs-and-streaming-jobs-stream}
 

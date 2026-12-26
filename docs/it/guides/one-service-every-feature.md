@@ -4,7 +4,7 @@ title: "Un servizio, ogni funzionalità"
 description: "Un registro di pacchetti costruito con le funzionalità che Verum offre e la maggior parte dei linguaggi no — ognuna guadagnandosi il proprio posto su una regola reale."
 locale: "it"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "9de46e245b328168"
+canonicalSha256: "2a47cf1b54d0705f"
 slug: "/it/docs/guides/one-service-every-feature"
 ---
 
@@ -17,7 +17,10 @@ essere registrata, il tempo è un input anziché un fatto ambientale. Ogni regol
 qui sotto è espressa nel sistema di tipi o dimostrata dal compilatore, e ogni
 sezione indica quanto sarebbe costata l'alternativa.
 
-Nulla qui è puramente teorico — il codice viene compilato ed eseguito.
+Nulla qui è puramente teorico — gli snippet seguenti sono estratti mirati da
+un servizio di registro pacchetti compilato ed eseguibile, omettendo il
+boilerplate di archiviazione ed helper laddove non incide sulla funzionalità
+mostrata.
 
 ## L'invariante vive nel tipo {#the-invariant-lives-in-the-type}
 
@@ -146,8 +149,9 @@ pure fn d(x: &mut Int) -> Int { *x = 1; 1 }  E503 … side effects: Mutates
 
 Nota cosa *non* viene rifiutato: una `pure fn` può assegnare alle proprie
 variabili locali. Un ciclo che accumula in `let mut acc` è puro tanto quanto la
-`fold` da cui deriva, perché nessun chiamante può osservarlo. La proprietà
-traccia gli effetti osservabili, non la sintassi.
+`fold` da cui deriva, perché nessun chiamante può osservarlo. Le proprietà
+computazionali tracciano gli effetti collaterali osservabili, non la mutabilità
+sintattica.
 
 In Haskell questa stratificazione si fa a mano con i monad transformer. Qui
 viene inferita, e l'annotazione viene verificata rispetto all'inferenza.
@@ -264,6 +268,8 @@ Verum ne fa una decisione per singolo riferimento, con un valore predefinito
 sicuro:
 
 ```verum
+type Blob is { name: Text, size: Int };
+
 // livello 0 — nulla di scritto, e il riferimento è verificato tramite generazione
 pure fn describe(b: &Blob) -> Text { b.name }
 
@@ -283,7 +289,7 @@ modo**.
 
 ```verum
 fn leak() -> &checked Blob {
-    let local = Blob { size: 1 };
+    let local = Blob { name: "pkg", size: 1 };
     &checked local        // error<E312>: `local` does not live long enough
 }
 ```

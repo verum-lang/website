@@ -5,7 +5,7 @@ description: "Podsystem konfiguracji niezależny od formatu — węzeł ConfigVa
 status: regression-only
 locale: "pl"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/pl/docs/stdlib/configuration"
 ---
 
@@ -185,7 +185,7 @@ Gdy `policy` wynosi `Accept` lub `AcceptWithWarnings`, cechy nieobecne w `Format
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | Ciąg RFC 3339 (`coerced_to: "string"`). |
 | `ConfigDuration` | `has_duration` | Zwarty tekst czasu trwania (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
 | `ConfigTagged(tag, payload)` | *(zawsze stratne)* | Usuwa znacznik i rekurencyjnie dokonuje koercji `payload` (`coerced_to: "untagged-payload"`). |
-| Niejednorodna `ConfigArray` | `has_heterogeneous_arrays` | Tablica ciągów `type_name` elementów (`coerced_to: "string-array"`). |
+| Niejednorodna `ConfigArray` | `has_heterogeneous_arrays` | Tablica wartości elementów zamienionych na napisy przez `stringify_config_value` (`""` dla null, `"true"`/`"false"` dla wartości logicznych, tekst dziesiętny dla liczb całkowitych/zmiennoprzecinkowych, surowy tekst dla napisów, Base64 dla bajtów, RFC 3339 dla typów czasowych, zwarty tekst dla czasów trwania, ładunki bez znacznika dla wartości otagowanych, `[a, b]` dla tablic zagnieżdżonych oraz `{k=v}` dla tabel zagnieżdżonych; `coerced_to: "string-array"`). |
 
 ## Wbudowane adaptery formatów {#built-in-format-adapters}
 

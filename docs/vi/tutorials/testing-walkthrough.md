@@ -4,7 +4,7 @@ title: "Hướng dẫn thực hành kiểm thử"
 description: "Tài liệu Verum: Hướng dẫn thực hành kiểm thử."
 locale: "vi"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "dd02b68203500900"
+canonicalSha256: "8dfe7dcf61791037"
 slug: "/vi/docs/tutorials/testing-walkthrough"
 ---
 
@@ -86,7 +86,7 @@ Chạy kiểm thử:
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, threads=4)
+running 1 test (tier=aot, threads=2)
 test reverse::reverse_hello ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
@@ -335,10 +335,14 @@ Tầng mặc định là AOT. Hãy dùng `--interp` để nhận phản hồi nh
 verum test --interp                       # chu kỳ phát triển
 verum test --interp --filter title_case   # tập trung vào một khu vực
 verum test --aot                          # kiểm tra nhanh trước khi merge
-verum test --aot --coverage               # tạo các tệp profraw
+verum test --aot --coverage               # gắn bộ đếm đi vào theo từng hàm
 ```
 
-Kiểm thử tính chất **luôn** chạy qua trình thông dịch bất kể cờ `--tier` — xem **[Công cụ → Kiểm thử tính chất](/vi/docs/tooling/property-testing#how-a-property-is-run)**.
+`--coverage` gắn cho các tệp nhị phân kiểm thử AOT các bộ đếm đi vào theo từng
+hàm và báo cáo số lượng hàm đã được gắn bộ đếm (tính năng xuất ra các định
+dạng bên ngoài như `.profraw` / `llvm-cov` chưa được triển khai). Kiểm thử
+tính chất **luôn** chạy qua trình thông dịch bất kể cờ `--tier` — xem
+**[Công cụ → Kiểm thử tính chất](/vi/docs/tooling/property-testing#how-a-property-is-run)**.
 
 ## Bước 9 — tích hợp vào CI {#step-9-wire-it-into-ci}
 

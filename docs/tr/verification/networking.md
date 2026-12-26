@@ -4,194 +4,225 @@ title: "İyileştirme türleriyle ağ programlama — V1–V10"
 description: "warp TLS 1.3 + QUIC + X.509 yığınının on doğrulama yükümlülüğünü SMT katmanı aracılığıyla nasıl çözdüğü."
 locale: "tr"
 canonicalId: "verification/networking"
-canonicalSha256: "e31a8992e63afe61"
+canonicalSha256: "252128d2a94586a6"
 slug: "/tr/docs/verification/networking"
 ---
 
 # İyileştirme türleriyle ağ programlama — V1–V10 {#refinement-typed-networking-v1-v10}
 
 Saf Verum ile yazılmış TLS 1.3 + QUIC + X.509 yığını (kod adı **warp**),
-tasarımının sağlanmasını zorunlu kıldığı **on** doğrulama yükümlülüğüyle birlikte
-gelir. Her biri çağrı noktasında iyileştirme türleriyle ifade edilmiştir;
-dolayısıyla SMT katmanı bunları derleme zamanında çözümler — bunlar çalışma
-zamanı doğrulamaları (assert) veya birim testleri değildir.
+tasarımının sağlanmasını zorunlu kıldığı **on** doğrulama yükümlülüğüyle
+birlikte gelir. Her yükümlülük, yalnızca dinamik iddialara dayanmak yerine
+çalışma zamanı testlerini tamamlayacak biçimde derleme zamanında SMT katmanı
+tarafından doğrulanan `theorem` bildirimleri olarak formüle edilmiştir.
 
 Bu on yükümlülük, yığının çevreleyen ağa karşı koruması gereken protokol
-doğruluğu sözleşmesinden kaynaklanır: TLS 1.3 el sıkışma durum makinesinin
-iyi biçimliliği, QUIC paket numarası monotonluğu, tıkanıklık kontrolünde
-bozulmayan pencere sınırları, yükseltme önleme (anti-amplification) muhasebesi,
-AEAD sıra numarası kesin monotonluğu, aktarım parametresi sınırları ve X.509
-zincir doğrulaması. Aşağıdaki matris her birini adlandırır ve kanıtına bağlantı
-verir.
-
-Bu sayfa her yükümlülüğü teorem dosyasıyla, sözleşmeyi taşıyan türle ve
-çözücünün kullandığı kanıt taktiğiyle eşleştirir.
+doğruluğu sözleşmesinden kaynaklanır: TLS 1.3 anahtar takvimi etiket
+ayrıklığı, KeyUpdate nesil monotonluğu, QUIC ACK-aralığı değişmezleri,
+paket numarası monotonluğu, tıkanıklık kontrolü pencere sınırları, bağlantı
+kimliği sınırları, yükseltme önleme (anti-amplification) muhasebesi, AEAD
+sıra numarası kesin monotonluğu, aktarım parametresi sınırları ve X.509
+zincir doğrulaması. Aşağıdaki matris her yükümlülüğü adlandırır ve
+`vcs/specs/L2-standard/` altındaki teorem dosyasına bağlantı verir.
 
 ## Çözümleme matrisi {#discharge-matrix}
 
-| Teorem | Konu | Dosya | Kanıt süresi |
-|:------:|------|-------|:------------:|
-| V1 | TLS 1.3 `derive_secret` etiket ayrıklığı | [`v1_derive_secret_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr) | ~2.4 s |
-| V2 | KeyUpdate nesil monotonluğu | [`v2_key_update_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr) | ~2.7 s |
-| V3 | `AckRanges.insert` değişmezinin korunması | [`v3_ackranges_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr) | ~3.1 s |
-| V4 | PN uzayı başına `next_pn > largest_acked` | [`v4_pn_monotonic_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr) | ~1.8 s |
-| V5 | NewReno `cwnd ≥ MIN_WINDOW` | [`v5_newreno_window_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr) | ~2.2 s |
-| V6 | Etkin CID sayısı ≤ sınır | [`v6_cid_cap_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v6_cid_cap_theorem.vr) | ~1.9 s |
-| V7 | Yol yükseltmesi ≤ 3× alınan bayt | [`v7_anti_amp_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr) | ~2.0 s |
-| V8 | AEAD `seq` kesin monoton | [`v8_aead_seq_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr) | ~1.6 s |
-| V9 | Aktarım parametreleri sınırları | [`v9_transport_params_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v9_transport_params_theorem.vr) | ~2.5 s |
-| V10 | X.509 zincir doğrulaması | [`v10_chain_validation_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr) | ~3.4 s |
+| Teorem | Konu | Modül | Dosya |
+|:------:|------|-------|-------|
+| V1 | TLS 1.3 `derive_secret` etiket ayrıklığı | `core.net.tls` | [`v1_derive_secret_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr) |
+| V2 | KeyUpdate nesil monotonluğu | `core.net.tls` | [`v2_key_update_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr) |
+| V3 | `AckRanges` değişmezinin korunması | `core.net.quic` | [`v3_ackranges_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr) |
+| V4 | PN uzayı başına `next_pn > largest_acked` | `core.net.quic` | [`v4_pn_monotonic_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr) |
+| V5 | NewReno `cwnd ≥ MIN_WINDOW` | `core.net.quic` | [`v5_newreno_window_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr) |
+| V6 | Etkin CID sayısı ≤ sınır | `core.net.quic` | [`v6_cid_cap_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v6_cid_cap_theorem.vr) |
+| V7 | Yol yükseltmesi ≤ 3× alınan bayt | `core.net.quic` | [`v7_anti_amp_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr) |
+| V8 | AEAD `seq` kesin monotonluğu | `core.net.tls` | [`v8_aead_seq_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr) |
+| V9 | RFC 9000 aktarım parametresi sınırları | `core.net.quic` | [`v9_transport_params_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v9_transport_params_theorem.vr) |
+| V10 | X.509 zincir doğrulama değişmezleri | `core.security.x509` | [`v10_chain_validation_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr) |
 
 ## Bir teorem nasıl çözümlenir {#how-a-theorem-is-discharged}
 
-Kanonik örnek olarak **V3** — ACK aralıkları değişmezini — ele alalım.
+Kanonik örüntü olarak **V3**'ü — QUIC ACK-aralıkları değişmezini — ele alalım.
 
-`AckRanges` türü değişmezini bir iyileştirme türü içinde taşır:
-
-```verum
-public type AckRange is { smallest: UInt64, largest: UInt64 }
-    where smallest <= largest;
-
-public type AckRanges is List<AckRange>
-    where forall i in 0..self.len()-1.
-        self[i].smallest > self[i+1].largest + 1;     // kesin azalan, boşluk >= 2
-```
-
-:::note{title="Nicelenmiş `forall` sözdizimi ve ikili çözümleme"}
-
-Evrensel niceleyiciler `requires`, `ensures`, tür `where` yan tümceleri ve
-`@verify(...)` blokları içinde ön eksiz `forall i in 0..n. p` sözdizimini
-kullanır (asla `@forall` değildir). Nicelenmiş biçim doğrudan ayrıştırılıp
-tür denetiminden geçse de,
-`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` dosyası ikili
-`(i, i + 1)` değişmez adımını somut komşu aralıklar üzerinde açıkça ifade
-eder; böylece biçimsel doğrulayıcı yükümlülüğü niceleyici örnekleme zaman
-aşımlarına takılmadan güvenilir biçimde çözümler.
-
-:::
-
-`AckRanges.insert(pn)` bir son koşul (postcondition) taşır:
+`core/net/quic/ack_ranges.vr` içinde `AckRanges`, `List<AckRange>` yapısını
+sarmalar ve değişmezi koruyan ekleme (`insert_pn`) yanında `is_valid(&self) -> Bool`
+yöntemini sunar:
 
 ```verum
+public type AckRanges is {
+    inner: List<AckRange>,
+};
+
 implement AckRanges {
-    public fn insert(&mut self, pn: UInt64) -> Result<(), AckError>
-        ensures forall i in 0..self.len()-1.
-            self[i].smallest > self[i+1].largest + 1;
-}
-```
+    public fn is_valid(&self) -> Bool {
+        let mut i = 0;
+        while i < self.inner.len() {
+            let range = &self.inner[i];
+            if range.first() > range.last() { return false; }
+            if i > 0 {
+                let above = self.inner[i - 1].first();
+                if above <= range.last() || above - range.last() <= 1_u64 {
+                    return false;
+                }
+            }
+            i = i + 1;
+        }
+        true
+    }
 
-`v3_ackranges_theorem.vr` yükümlülüğü bildirir:
-
-```verum
-@verify(formal)
-theorem v3_insert_preserves_invariant
-    (ranges: AckRanges, pn: UInt64) -> Bool
-{
-    let mut copy = ranges.clone();
-    match copy.insert(pn) {
-        Ok(_) => well_formed(&copy),
-        Err(_) => true,
+    public fn insert_pn(mut self, pn: UInt64) -> AckRanges {
+        self.record(pn);
+        self
     }
 }
 ```
 
-`well_formed`, türün taşıdığı `forall` yükleminin aynısıdır. Doğrulayıcı
-`insert` işlevinin AST'sini (`core/net/quic/ack_ranges.vr` içinde yaşar) alır,
-`verum_smt::backend` üzerinden kodlar ve `(ranges, pn)` üzerinde doğrulama
-koşulunu (VC) üretir. Derleyici
-[`verification/smt-routing`](/tr/docs/verification/smt-routing) içindeki
-`refinement_reflection` stratejisi üzerinden yönlendirir ve `unsat` (son koşulun
-değillemesinin sağlanamaz olması) döndürür; bu da geçerliliğin kanıtıdır.
+:::note{title="Nicelenmiş forall sözdizimi ve ikili çözümleme"}
+Evrensel niceleyiciler `requires`, `ensures`, tür `where` tümcecikleri ve
+`@verify(...)` blokları içinde ön eksiz `forall i in 0..n. p` sözdizimini
+kullanır (asla `@forall` değildir). Nicelenmiş biçim doğrudan ayrıştırılıp
+tür denetiminden geçse de, `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr`
+biçimsel doğrulayıcının niceleyici örnekleme zaman aşımları olmadan yükümlülüğü
+güvenilir biçimde çözümleyebilmesi için ikili `(i, i + 1)` değişmez adımını
+somut bitişik aralıklar üzerinde açıkça ifade eder.
+:::
 
-## Ayrıntılı olarak V7 — yükseltme önleme {#v7-in-detail-anti-amplification}
-
-`Path`, `bytes_sent` ve `bytes_received` değerlerini izler ve giden paket
-üretimini denetler:
+`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr`, `requires` /
+`ensures` ve `{ proof by auto }` ile ikili tümevarım adımını, tekil eklemeyi
+ve aralık birleştirme teoremlerini bildirir:
 
 ```verum
-public type Path is {
-    state:           PathState,
-    bytes_sent:      UInt64,
-    bytes_received:  UInt64,
-    // ...
-};
+theorem pairwise_desc_gap_preserved(
+    a_small: UInt64, a_large: UInt64,
+    b_small: UInt64, b_large: UInt64,
+)
+    requires a_small <= a_large
+    requires b_small <= b_large
+    requires a_small > b_large + 1_u64
+    ensures  a_small > b_large + 1_u64
+    ensures  a_small >= b_small
+{
+    proof by auto
+}
 
-implement Path {
-    public fn can_send(&self, requested: UInt64) -> Result<(), PathError>
-        ensures match state {
-            PathState.Validated => true,
-            _ => self.bytes_sent + requested <= 3 * self.bytes_received,
-        };
+theorem singleton_range_is_valid(pn: UInt64)
+    ensures pn <= pn
+{
+    proof by auto
+}
+
+theorem coalesce_adjacent_valid(a: UInt64, b: UInt64, c: UInt64, d: UInt64)
+    requires a <= b
+    requires c <= d
+    requires b + 1_u64 == c
+    ensures  a <= d
+{
+    proof by auto
 }
 ```
 
-V7 şunu ifade eder: yol henüz doğrulanmamışken, `bytes_sent` değerini 3×
-tavanının üzerine çıkaracak hiçbir `can_send` çağrısı `Ok(_)` döndüremez.
-Çözücü bunu şu gerektirmeyi kanıtlayarak çözümler: `requested ≤
-3*bytes_received - bytes_sent` (`Ok` döndüren tek dal).
+Doğrulayıcı her yükümlülüğü `verum_smt` aracılığıyla kodlar, olumsuzlanan
+hedefi denetler ve çözücü `unsat` döndürdüğünde (belirtilen ön koşullar
+altında son koşulu ihlal eden hiçbir atama olmadığında) teoremi kabul eder.
 
-Çalışma zamanı eşleniği: `path_anti_amp.vr` derinlemesine savunma amacıyla
-aynı özelliği onlarca ekleme dizisi üzerinden sınar.
+## Ayrıntılı olarak V7 — yükseltme önleme {#v7-in-detail-anti-amplification}
+
+`core/net/quic/path.vr` içinde `QuicPath`, yol doğrulama durumunu
+`PathState` aracılığıyla izler ve yol `Unvalidated` durumundayken
+`(received_bytes, sent_bytes)` değerlerini tutar:
+
+```verum
+public type PathState is
+      Unvalidated { received_bytes: UInt64, sent_bytes: UInt64 }
+    | Validating { challenge: [Byte; 8], sent_at: Instant, attempts: UInt32 }
+    | Validated
+    | Failed;
+
+public type PathError is
+      AmplificationLimitExceeded
+    | ChallengeTimeout
+    | UnexpectedResponse;
+```
+
+`vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr`, RFC 9000 §21.1.1.3
+yükseltme önleme adımını kanıtlar — bir yol `PathState.Validated` durumuna
+ulaşmadan önce `n` bayt göndermek, işaretsiz taşma olmadan `3 × received`
+tavanını korur:
+
+```verum
+theorem can_send_preserves_amp_budget(
+    received: UInt64,
+    sent_before: UInt64,
+    n: UInt64,
+)
+    requires sent_before <= 3_u64 * received
+    requires sent_before + n <= 3_u64 * received
+    requires n <= 18446744073709551615_u64 - sent_before
+    ensures  sent_before + n <= 3_u64 * received
+{
+    proof by auto
+}
+```
+
+Çalışma zamanı eşleniği `vcs/specs/L2-standard/net/quic/path_anti_amp.vr`,
+derinlemesine savunma için somut gönderme/alma dizileri boyunca aynı
+bütçeyi sınar.
 
 ## V10 — X.509 zinciri {#v10-x-509-chain}
 
-On yükümlülük arasında yapısal olarak en kapsamlı olanıdır. `VerifiedChain`
-şunu taşır:
+`core/security/x509/chain.vr`, saldırgan zincir derinliği üst sınırı
+(`MAX_CHAIN_LENGTH = 16`) ile RFC 5280 §6.1 yol doğrulamasını uygular.
+`vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr`
+yapısal ve aritmetik değişmezleri çözümler:
 
-```verum
-public type VerifiedChain is List<Certificate>
-    where self.len() > 0
-       && forall i in 0..self.len()-2.
-              self[i+1].public_key.verify(
-                  self[i].tbs_signed,
-                  self[i].signature,
-                  self[i].signature_alg)
-       && (self[self.len()-1] in trust_store);
-```
-
-Üç alt koşul: boş olmaması, her komşu kenarın imzasının geçerli olması ve
-kök çapanın güven deposunda bulunması. `chain.validate(chain, &trust)` dönüş
-türü iyileştirilmiş `VerifiedChain` olan yapıcı işlevdir — dolayısıyla onu
-çağırıp açmak kanıt yapıtının kendisidir.
+- **Boş olmayan sınırlı zincir** (`verified_chain_nonempty`,
+  `chain_bounded_depth`): `1 <= len <= 16`.
+- **İkili imza kenar sınırları** (`pairwise_signature_edge_bounded`):
+  `0 <= i <= len - 2` için her bitişik düzenleyici dizini `i + 1`,
+  `1..=len - 1` aralığında yer alır.
+- **Kendinden imzalı çapa dizini** (`self_signed_anchor_index`):
+  `len > 0` olduğunda `len - 1` geçerli bir kuyruk dizinidir.
+- **Geçerlilik pencereleri ve iç içe geçme** (`validity_window_contains_now`,
+  `issuer_validity_contains_subject`): `not_before <= now <= not_after` ve her
+  düzenleyici penceresi öznesinin penceresini kapsar.
 
 ## Bağımlılıklar {#dependencies}
 
-Her doğrulama çağrısı, dilin türlenmiş AST kodlaması modülo QF_AUFLIA
-üzerinden SMT katmanına yönlendirilir. Arka plan:
+Her doğrulama çağrısı, dilin türlenmiş AST kodlaması üzerinden SMT
+katmanına yönlendirilir. Arka plan:
 
-- [Doğrulama ardışık düzeni](/tr/docs/architecture/verification-pipeline)
-- [SMT yönlendirme](/tr/docs/verification/smt-routing) — SMT'nin, iyileştirme
-  yansımasının (refinement reflection) veya yedek soyut yorumlayıcının ne zaman
-  kullanılacağı.
+- [Doğrulama hattı](/tr/docs/architecture/verification-pipeline)
+- [SMT yönlendirmesi](/tr/docs/verification/smt-routing) — yükümlülüklerin
+  çözücü profilleri arasında nasıl sınıflandırıldığı ve yönlendirildiği.
 - [Karşı örnekler](/tr/docs/verification/counterexamples) — bir kod
-  değişikliğinden sonra bu teoremlerden biri çözümlenemediğinde bir `unsat`
-  başarısızlığının nasıl okunacağı.
+  değişikliğinden sonra bu teoremlerden biri çözümlenemediğinde bir `sat`
+  karşı örneğinin nasıl okunacağı.
 
 ## Yerel olarak yeniden üretme {#reproducing-locally}
 
+Tek bir ağ teorem dosyasını doğrudan `verum verify` ile doğrulayın:
+
 ```bash
-$ cd vcs
-$ make test-l2-net
-[…]
-v1_derive_secret_theorem.vr      verify-pass   (2412 ms)
-v2_key_update_theorem.vr         verify-pass   (2737 ms)
-v3_ackranges_theorem.vr          verify-pass   (3104 ms)
-v4_pn_monotonic_theorem.vr       verify-pass   (1851 ms)
-v5_newreno_window_theorem.vr     verify-pass   (2189 ms)
-v6_cid_cap_theorem.vr            verify-pass   (1923 ms)
-v7_anti_amp_theorem.vr           verify-pass   (2037 ms)
-v8_aead_seq_theorem.vr           verify-pass   (1647 ms)
-v9_transport_params_theorem.vr   verify-pass   (2519 ms)
-v10_chain_validation_theorem.vr  verify-pass   (3389 ms)
+verum verify vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr
+verum verify vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr
+verum verify vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr
+verum verify vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr
 ```
 
-Altta yatan modülde yapılan bir değişiklikten sonra bu on teoremden herhangi
-biri `verify-fail` durumuna düşerse değişiklik derleme zamanında reddedilir
-— bir tür hatasıyla aynı disipline sahiptir. CI kapısı her commit'te her
-yükümlülüğü `warp` ağ derlemine karşı çalıştırır.
+Ya da tam L2 standart uyumluluk paketini VCS üzerinden çalıştırın:
+
+```bash
+cd vcs
+make test-l2
+```
+
+Alttaki modülde yapılan bir değişiklikten sonra herhangi bir teorem
+doğrulanamazsa, `verum verify` `105` koduyla çıkar ve başarısız olan
+yükümlülüğü ve karşı örneği bildirir.
 
 ## Ayrıca bkz. {#see-also}
 
-- [QUIC başvurusu](/tr/docs/stdlib/net/quic/) — her teoremin uygulandığı
-  modül yapısı.
-- [TLS 1.3 başvurusu](/tr/docs/stdlib/net/tls/) — el sıkışma tarafı.
+- [QUIC başvurusu](/tr/docs/stdlib/net/quic/) — her QUIC teoreminin
+  uygulandığı modül yapısı.
+- [TLS 1.3 başvurusu](/tr/docs/stdlib/net/tls/) — el sıkışma ve anahtar
+  takvimi modülleri.

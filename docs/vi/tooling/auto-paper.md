@@ -4,7 +4,7 @@ title: Trình tạo bài báo tự động
 description: "Tài liệu Verum: Trình tạo bài báo tự động."
 locale: "vi"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "61ccad16b17c32cf"
+canonicalSha256: "f701dc7fbabbc1d5"
 slug: "/vi/docs/tooling/auto-paper"
 ---
 
@@ -294,5 +294,8 @@ trước khi tạo lại các đầu ra đã kết xuất.
   — các quy ước cấp kho ngữ liệu (bố cục tệp, ghi nhận khung lý thuyết,
   tính trung thực của chứng minh).
 - **[Kiểm chứng → xuất chứng minh](/vi/docs/verification/proof-export)**
-  — đường ống xuất trực giao (các chứng chỉ chỉ gồm phát biểu cho
-  Coq / Lean / Dedukti / Metamath).
+  — trạng thái xuất và ranh giới tạo phẩm (`verum export` hiện bật
+  `typed-ir` và `owl2-fs` và từ chối các đích chứng minh ngoại lai như
+  Coq, Lean, Dedukti, Agda và Metamath trước khi ghi; hãy dùng
+  [phát lại chứng minh bản địa](/vi/docs/tooling/native-proof-replay) cho
+  các hạng tử chứng minh bản địa đã được kiểm tra).

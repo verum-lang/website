@@ -3,7 +3,7 @@ title: "Mevcut bir işleve `@verify(formal)` ekleme"
 description: "Düz bir işlevi doğrulama basamaklarında yukarı taşıyın."
 locale: "tr"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "642fb694b3cd98a3"
+canonicalSha256: "48523f2f151a94aa"
 slug: "/tr/docs/cookbook/adding-verification"
 ---
 
@@ -97,17 +97,23 @@ fn sum_to(n: Int { self >= 0 }) -> Int
 - **`decreases`** her yinelemede kesin olarak azalır — sonlanmayı kanıtlar.
 - Değişmez + döngü çıkış koşulu `!(i < n)`, sonkoşulu ima eder.
 
-### Portföy doğrulamasına yükseltme {#graduating-to-portfolio}
+### Kapsamlı ve çapraz çözücü doğrulamasına yükseltme {#graduating-to-thorough-and-cross-solver-verification}
 
-Kodunuzun kritik %1'lik kısmı için:
+Kodunuzun kritik %1'lik kısmı için `@verify(formal)` ötesine geçin:
 
 ```verum
 @verify(thorough)
+fn invariant_heavy_function(...) -> ... { ... }
+
+@verify(reliable)
 fn critical_security_function(...) -> ... { ... }
 ```
 
-Birden fazla çözücü bağdaştırıcısını paralel olarak çalıştırır ve uyuşup uyuşmadıklarını doğrular. Bu tek işlev için ~2× derleme
-maliyeti vardır. Uyuşmazlık → ayrıntılı tanılama çıktısıyla CI hatası.
+- **`@verify(thorough)`**, tam SMT doğrulamasını daha derin döngü ve tür
+  değişmezi denetimiyle eşleştirir.
+- **`@verify(reliable)`**, yükümlülüğü birden fazla çözücü bağdaştırıcısı
+  üzerinden denetler ve uzlaşmalarını gerektirir; uyuşmazlık doğrulamayı
+  tanılama çıktısıyla başarısız kılar.
 
 ### SMT başarısız olduğunda {#when-smt-fails}
 
@@ -118,12 +124,12 @@ doğrusalsızlık veya çözücünün ayrıştıramadığı bir yüklem (predica
 
 - Bir ara doğrulama ekleyin: `assert(helper_lemma());` — kanıtı
   böler.
-- Karmaşık bir yüklemi, çözücünün yeniden kullanabileceği adlandırılmış ve yansıtılmış (reflected) bir işleve
-  taşıyın.
-- `@verify(thorough)` düzeyine yükseltin — mevcut çözücü bağdaştırıcılarını
-  ve taktik tabanlı kanıt aramasını paralel olarak yarıştırır; farklı bağdaştırıcılar
-  doğrusal olmayan aritmetiği ve dizeleri farklı güçlü yönlerle ele alır, bu nedenle
-  yarış genellikle zor hedeflerin önünü açar.
+- Karmaşık bir yüklemi, çözücünün yeniden kullanabileceği adlandırılmış
+  yansıtılmış (reflected) bir işleve taşıyın.
+- `@verify(thorough)` (biçimsel doğrulama + tam değişmez denetimi) veya
+  `@verify(reliable)` (çapraz çözücü mutabakatı) düzeyine yükseltin ya da
+  `@verify(proof)` aracılığıyla açık `lemma` ipuçları ve taktik kanıtları
+  sağlayın.
 - Niceleyicileri sınırlayın: `forall x: Int. P(x)` → `forall x in 0..n. P(x)`.
 
 **"Counter-example: …"**: çözücü sözleşmeyi ihlal eden bir girdi
@@ -144,11 +150,14 @@ buldu.
 Katı başlayın, gerekirse gevşetin:
 
 ```
-@verify(runtime)      →   prototip; yalnızca assert'ler
-@verify(static)       →   varsayılan; ücretsiz
-@verify(formal)       →   değişmezleri belirtin; SMT katmanı kanıtlar
-@verify(thorough)     →   güvenlik-kritik; birden fazla bağdaştırıcı
-@verify(certified)    →   çekirdek sınıfı; kanıt terimi gerekir
+@verify(runtime)      →   prototip; yalnızca çalışma zamanı assert'leri
+@verify(static)       →   varsayılan; tutucu veri akışı analizi
+@verify(fast)         →   sınırlı SMT
+@verify(formal)       →   tam SMT portföyü
+@verify(proof)        →   kullanıcı taktik kanıtı
+@verify(thorough)     →   biçimsel + tam değişmezler
+@verify(reliable)     →   çapraz çözücü mutabakatı
+@verify(certified)    →   çekirdek tarafından yeniden denetlenen kanıt sertifikası
 ```
 
 Ve kod olgunlaştıkça öğeleri listede aşağı doğru taşımaya devam edin.

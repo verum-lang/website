@@ -4,7 +4,7 @@ title: Kademeli Doğrulama
 description: "Verum dokümantasyonu: Kademeli Doğrulama."
 locale: "tr"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "4ef3fbfe54a0e5f2"
+canonicalSha256: "76f195c6927bff58"
 slug: "/tr/docs/verification/gradual-verification"
 ---
 
@@ -37,12 +37,14 @@ Bu, *boru hattı* kararlarını yönlendiren kaba üç yönlü
 
 ### Katman 2 — işlemsel strateji (`VerifyStrategy`) {#layer-2-operational-strategy-verifystrategy}
 
-Bu, *çözücü* kararlarını yönlendiren yükümlülük başına yedi yönlü
-`Runtime | Static | Formal | Fast | Thorough | Certified | Synthesize`
-stratejisidir: hangi arka ucun kullanılacağı, zaman aşımının ne kadar
+Bu, *çözücü ve doğrulama* kararlarını yönlendiren yükümlülük başına
+on üç stratejili
+`Runtime | Static | Fast | ComplexityTyped | Formal | Proof | Thorough | Reliable | Certified | CoherentStatic | CoherentRuntime | Coherent | Synthesize`
+numaralandırmasıdır: hangi arka ucun kullanılacağı, zaman aşımının ne kadar
 agresif olacağı, bir portföy yarışının yapılıp yapılmayacağı, çapraz
-doğrulama gerekip gerekmediği, hedefin sentez olarak ele alınıp
-alınmayacağı. `verum_smt::verify_strategy` içinde tanımlanmıştır; dağıtım
+doğrulama gerekip gerekmediği, işlemsel tutarlılığın zorlanıp
+zorlanmayacağı veya hedefin sentez olarak ele alınıp alınmayacağı.
+`verum_smt::verify_strategy` içinde tanımlanmıştır; dağıtım
 `BackendSwitcher::solve_with_strategy` içinde yer alır.
 
 Yazdığınız her `@verify(strategy)` özniteliği *her iki* katmana da
@@ -64,12 +66,12 @@ stratejisini `formal` içine veya `reliable` stratejisini `thorough` içine
 | `runtime`           | 0              | Runtime  | yalnızca çalışma zamanı doğrulama denetimi; SMT yok | prototipleme, geliştirme derlemeleri |
 | `static`            | 1              | Static   | statik tür düzeyinde doğrulama; hızlı yolda çözücü çağrısı yok | varsayılan hızlı yol |
 | `fast`              | 2              | Proof    | 0.3× zaman aşımlı yetenek yönlendiricisi; bilinmeyenler derlemeyi engellemez | yinelemeli geliştirme |
-| `complexity_typed`  | < ω (n)        | Proof    | sınırlı aritmetik doğrulaması (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0); polinom zamanlı; CI bütçesi ≤ 30 sn | kripto protokolleri, gerçek zamanlı, gömülü sistemler |
+| `complexity_typed`  | 3              | Proof    | sınırlı aritmetik doğrulaması (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0); polinom zamanlı; CI bütçesi ≤ 30 sn | kripto protokolleri, gerçek zamanlı, gömülü sistemler |
 | `formal`            | ω              | Proof    | tam SMT doğrulaması, arka ucu yetenek yönlendiricisi seçer | önerilen üretim varsayılanı |
 | `proof`             | ω + 1          | Proof    | kullanıcı tarafından sağlanan taktik bloğu; çekirdek yeniden denetler. SMT'ye baskındır ve tümevarımı kabul eder. | teoremler, temel lemmalar |
 | `thorough`          | ω · 2          | Proof    | 2× zaman aşımıyla portföy yarışı — ilk başarı kazanır; zorunlu `decreases` / `invariant` / `frame` | zor yükümlülükler |
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + iki çözücü bağdaştırıcısı da UNSAT döndürmelidir; herhangi bir uyuşmazlık → UNKNOWN | kritik kod, güvenlik denetimleri |
-| `certified`         | ω · 2 + 2      | Proof    | `reliable` + sertifika somutlaştırma, çekirdek yeniden denetimi, çok biçimli dışa aktarım | güvenlik açısından kritik kod, dış denetim, `.verum-cert` dışa aktarımı |
+| `certified`         | ω · 2 + 2      | Proof    | `reliable` + çapraz doğrulama ve çekirdek oluşum denetimleri (yerel sertifikalar `.vproof` / `verum-native/1` kullanır) | güvenlik açısından kritik kod, çapraz doğrulanmış denetimler |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α-sertifikası + sembolik ε-savı; `\|P\|·\|φ\|` cinsinden polinom; CI ≤ 60 sn | zayıf tutarlılık; üretim geri dönüşü |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-sertifikası + çalışma zamanı ε-izleyicisi; iz sınırlı; CI ≤ 5 dk | hibrit tutarlılık; çalışma zamanı izleme |
 | `coherent`          | ω · 2 + 5      | Proof    | 108.T-köprüsü üzerinden α/ε çift yönlü denetim; tek üstel; CI ≤ 30 dk | tam işlemsel tutarlılık gerektiren güvenlik açısından kritik kod |
@@ -79,7 +81,7 @@ stratejisini `formal` içine veya `reliable` stratejisini `thorough` içine
 kılmak için sabitlenmiştir:
 
 ```text
-ν-rank:   0 < 1 < 2 < n<ω < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
+ν-rank:   0 < 1 < 2 < 3 < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
 strategy: runtime < static < fast < complexity_typed < formal < proof < thorough <
           reliable < certified < coherent_static < coherent_runtime < coherent < synthesize
 ```
@@ -89,8 +91,9 @@ tutarlılık) gerçekleştirir: `φ` özelliğine sahip bir `P` programı için
 katı `coherent` stratejisi ikili `T_108(φ)` adına HEM statik α-sertifikasını
 HEM DE çalışma zamanı ε-izleyicisini doğrular ve iki taraftan biri
 başarısız olursa ya da uyuşmazlık çıkarsa kararı reddeder. Polinom /
-iz-sınırlı varyantlar pratik geri dönüşler sağlar. Tam anlambilim için
-bkz. VFE foundational-extensions.md §6.
+iz-sınırlı varyantlar pratik geri dönüşler sağlar. Standart kütüphane
+taşıyıcı türleri ve anlambilimi için
+[İşlemsel tutarlılık](./coherence.md) sayfasına bakın.
 
 **`complexity_typed` stratejisi.** Hedefi sınırlı aritmetik katmanından
 (`core.math.frameworks.bounded_arithmetic` uyarınca V_0 / V_1 / S^1_2 /
@@ -200,7 +203,7 @@ panikletir. Hızlı yineleme için kullanışlıdır.
 - **İyileştirme türlendirmesi**: yüklemler alt-türleme kuralları
   aracılığıyla denetlenir; hızlı yolda çözücü çağrısı yoktur.
 
-### `formal` / `proof` {#formal-proof}
+### `formal` {#formal}
 
 Bir iyileştirme veya sözleşme sözdizimsel olarak kapatılamadığında,
 derleyici bunu SMT-LIB biçimine çevirir ve **yetenek yönlendiricisi**
@@ -211,6 +214,12 @@ Sonuçlar SMT-LIB parmak izine göre anahtarlanarak önbelleğe alınır — iş
 veya bağımlılıkları değişene kadar bir kanıt geçerli kalır. Derleme
 süresi *yeni* yükümlülüklerin sayısıyla doğrusal olarak ölçeklenir.
 
+### `proof` {#proof}
+
+Salt otomatik SMT kapatmasının ötesinde tümevarımı ve yapılandırılmış
+adımları destekleyen, kanıt çekirdeği tarafından denetlenen açık bir
+kullanıcı `proof { … }` / `proof by …` taktik bloğu kullanır.
+
 ### `fast` {#fast}
 
 `formal` gibidir ancak çözücü zaman aşımı taban sürenin %30'una
@@ -218,19 +227,30 @@ düşürülür ve önemsiz olmayan stratejiler (portföy, kanıt çıkarımı)
 atlanır. Birkaç yüz milisaniyeden fazla süren hedefler derlemeyi
 engellemek yerine "unknown" olarak döndürülür.
 
-### `thorough` / `reliable` {#thorough-reliable}
+### `thorough` {#thorough}
 
 Mevcut stratejileri paralel olarak yarıştırır — doğrudan SMT, niceleyici
-ipuçlarıyla SMT, kanıt arama, eşdeğerlik kapanışı — ve ilk başarıyı
-kabul eder. Zaman aşımı taban sürenin 2 katıdır.
+ipuçlarıyla SMT, kanıt arama, eşdeğerlik kapanışı — ve zorunlu
+`decreases`, `invariant` ve `frame` belirtimlerini dayatırken ilk
+başarıyı kabul eder. Zaman aşımı taban sürenin 2 katıdır.
+
+### `reliable` {#reliable}
+
+`thorough` çalıştırır ve bağımsız çözücü bağdaştırıcılarının `unsat`
+üzerinde uzlaşmasını gerektirir. Arka uçlar arasındaki herhangi bir
+uyuşmazlık, bir tarafı sessizce kabul etmek yerine `unknown` olur.
 
 ### `certified` {#certified}
 
-`thorough` çalıştırır *ve* sonucu dik bir doğrulama tekniğiyle çapraz
-doğrular. İki boru hattı arasındaki uyuşmazlık sert bir derleme hatasıdır.
-Ortaya çıkan kanıt, Coq, Lean, Dedukti veya Metamath'e dışa aktarılabilen
-bir sertifika olarak VBC (Verum bayt kodu) arşivine gömülür. Dış denetime
-tabi kodlar için bunu kullanın.
+Dik bir doğrulama tekniği (`solve_cross_validate`) üzerinden çapraz
+doğrulama ve çekirdek oluşum denetimleriyle `reliable` çalıştırır. İki
+boru hattı arasındaki uyuşmazlık sert bir derleme hatasıdır. Kapalı
+yerel kanıt terimleri `verum check-proof` (`.vproof`) ve taşınabilir
+`verum-native/1` denetleyicisi aracılığıyla denetlenir. `verum export`
+komutunun `typed-ir` ve `owl2-fs` hedeflerini desteklediğini ve çıktı
+yazmadan önce dış kanıt yardımcısı biçimlerini (Lean, Coq, Agda,
+Dedukti, Metamath) `106` çıkış koduyla reddettiğini unutmayın — bkz.
+[Kanıt dışa aktarımı](./proof-export.md).
 
 ### `synthesize` {#synthesize}
 
@@ -364,26 +384,32 @@ kurtaramaz.
 |---------------------|------|
 | `infer`             | Bir `CoreTerm` ve bir aksiyom kayıt defteri verildiğinde terimin çıkarılan türünü veya türlendirilmiş bir `KernelError` döndürür. |
 | `verify_full`       | Bir `CoreTerm` ve *beklenen* bir tür verildiğinde `infer` sonucunun beklenen türle uyuştuğunu doğrular. |
-| `replay_smt_cert`   | Bir `SmtCertificate` üzerinden denetlenebilir bir kanıt terimi yeniden türetir; sertifika yeniden oynatılamazsa kapalı başarısızlık (fail-closed) verir. |
+| `replay_smt_cert`   | Bir `SmtCertificate` zarfını (şema sürümü, bilinen arka uç, boş olmayan iz, kural etiketi, yükümlülük özeti) doğrular ve opak çözücü izleri çekirdekte bağımsız olarak yeniden oluşturulmadığı veya güvenilmediği için `Err(KernelError.UnsupportedSmtCertificate)` döndürür. (`replay_smt_cert_with_obligation` ek olarak `replay_smt_cert` çağrısından önce beklenen yükümlülük özetini doğrular.) |
 
 Her biri türlendirme bağlamını ve aksiyom kayıt defterini salt okunur
 girdiler olarak alır.
 
-Bu sınırdan iki sonuç doğar:
+Bu sınırdan doğrudan iki sınır özelliği çıkar:
 
-1. **SMT, TCB dışındadır.** Her çözücü bağdaştırıcısı bir
-   `SmtCertificate` üretir; çekirdek `replay_smt_cert` aracılığıyla
-   sertifikadan denetlenebilir bir kanıt terimi yeniden türetir. Sahte
-   bir "kanıt" yayan bir çözücüdeki hata burada kanıt yeniden oynatma
-   aşamasında başarısız olur — kabul edilen bir teoreme sızamaz.
+1. **SMT sertifikalarına çekirdek tarafından güvenilmez.**
+   `replay_smt_cert`, zarf denetimlerinden sonra opak çözücü izlerini
+   koşulsuz olarak `Err(KernelError.UnsupportedSmtCertificate)` ile
+   reddettiğinden, bir SMT sonucu sessizce çekirdek tarafından denetlenen
+   bir kanıt terimine dönüştürülemez. Yalnızca SMT tarafından kapatılan
+   yükümlülükler (`fast`, `formal`, `thorough`, `reliable` ve SMT
+   destekli `certified` denetimleri), SMT çözücüsüne ve çeviri boru
+   hattına olan güveni korur; bağımsız çekirdek kabulü `infer` ve
+   `verify_full` ile denetlenen kapalı bir yerel kanıt terimi
+   (`.vproof` / `verum-native/1`) gerektirir.
 
-2. **Taktikler, TCB dışındadır.** 22 yerleşik taktiğin her biri dahil
-   olmak üzere her taktik bir `CoreTerm` üretir ve çekirdek bunu yeniden
-   denetler. Hatalı bir taktik terimi oluşturmayı reddedebilir veya
-   yanlış türlendirilmiş bir terim oluşturabilir, ancak çekirdeğe asla
-   yalan söyleyemez.
+2. **Taktikler, TCB dışındadır.** Bir `CoreTerm` kuran her taktik, o
+   terimi tür denetimi için çekirdeğe sunar. Hatalı bir taktik terimi
+   oluşturmayı reddedebilir veya yanlış türlendirilmiş bir terim
+   oluşturabilir, ancak `verum_kernel` bileşenini yanlış türlendirilmiş
+   bir türetimi kabul etmeye asla ikna edemez.
 
-Açık güvenilir hesaplama tabanı (TCB) bu nedenle tam olarak şunlardır:
+Yerel kanıt terimi doğrulaması için açık güvenilir hesaplama tabanı (TCB)
+bu nedenle şunlardır:
 
 - konak derleyici ve bağlantılı bağımlılıkları (kaçınılmaz),
 - `verum_kernel::{check, infer, verify_full}` döngüsü ve alt yordamları
@@ -391,11 +417,11 @@ Açık güvenilir hesaplama tabanı (TCB) bu nedenle tam olarak şunlardır:
 - `AxiomRegistry::register` aracılığıyla kaydedilen aksiyomlar (her biri
   kendi `FrameworkId` atfını taşır).
 
-Diğer her alt sistem — ayrıntılandırıcı, 22 taktik, SMT arka uçları,
-kübik NbE değerlendiricisi, dışa aktarıcılar — hatalar içerebilir, ancak
-bu hatalar "yanlış bir teorem kabul edildi" olarak değil, "ayrıntılandırıcı
-geçerli bir programı reddetti" veya "SMT sertifikası yeniden oynatma
-başarısız oldu" şeklinde ortaya çıkar.
+Yerel bir `CoreTerm` yerine SMT tarafından kapatılan yükümlülükler için
+SMT çözücü arka ucu ve `verum_smt::translate` çeviri geçişi bu
+yükümlülüklerin güven sınırının bir parçasıdır. Tam güven-sınırı
+muhasebesi için [Mimari → güvenilir çekirdek](/tr/docs/architecture/trusted-kernel)
+sayfasına bakın.
 
 ## Merdiveni tırmanma {#moving-up-the-ladder}
 
@@ -407,10 +433,12 @@ yükseltilir:
    düzeyinde neyi kanıtladığını raporlar.
 3. Önemsediğiniz değişmezler için `ensures` / iyileştirme türlerini
    doldurun ve `@verify(formal)` ekleyin.
-4. Kanıtlanması zor değişmezler için `@verify(thorough)` düzeyine
-   yükseltin.
-5. Kritik %0,01'lik kısım için `@verify(certified)` kullanın ve dışa
-   aktarılan kanıtı gözden geçirin.
+4. Kanıtlanması zor değişmezler için `@verify(thorough)` veya
+   `@verify(reliable)` düzeyine yükseltin.
+5. Kritik %0,01'lik kısım için çapraz doğrulanmış denetim adına
+   `@verify(certified)` kullanın, kapalı yerel kanıt terimlerini
+   `verum check-proof` ile yeniden denetleyin ve varsayımları
+   `verum audit` ile denetleyin.
 
 ## `core.verify` stdlib yüzeyi {#the-core-verify-stdlib-surface}
 
@@ -423,6 +451,12 @@ yansımasını kullanır:
 | `core.verify.level`         | [`VerificationLevel` stratejileri](../stdlib/verify.md#verification-levels) + `parse_level` / `to_annotation` / `requires_smt` / `allows_runtime_fallback` |
 | `core.verify.attempt`       | `ProofAttempt { Proven \| Failed(Text) \| Unattempted }` + `VerificationOutcome { ElideCheck \| EmitRuntimeCheck \| FallbackWithWarning(Text) \| HardFail(Text) }` + `evaluate_attempt` politika dağıtımı |
 | `core.verify.certificate`   | `CertificateSummary` (`verum_kernel::SmtCertificate` zarf alanlarının salt okunur görünümü) + `validate_schema` + `get_metadata` |
+| `core.verify.coherence`     | `CoherenceCert` protokolü, `CoherenceVerdict { Decidable \| SemiDecidable \| Undecidable }`, `RoundTripWitness`, `IdentityCoherenceCert` ve `verify_alpha_epsilon_correspondence` (bkz. [İşlemsel tutarlılık](./coherence.md)) |
+
+`core.verify` altındaki metakuramsal doğrulama modülleri
+(`kernel_soundness`, `kernel_v0`, `kernel_self_soundness`,
+`codegen_soundness`, `separation_soundness`), `core.verify.*` şemsiyesi
+altında yeniden dışa aktarılmak yerine nitelikli yolla bağlanır.
 
 Derleyicinin uyguladığı aynı "kanıtla veya geri dön" anlambilimini
 isteyen çağıranlar `evaluate_attempt(level, attempt) -> outcome`

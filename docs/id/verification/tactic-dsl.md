@@ -1,672 +1,574 @@
 ---
 sidebar_position: 6
-title: DSL Taktik
+title: "DSL Taktik"
 description: "Dokumentasi Verum: DSL Taktik."
 locale: "id"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "2625c56638b7ed1a"
+canonicalSha256: "aee81c500cf093cf"
 slug: "/id/docs/verification/tactic-dsl"
 ---
 
 # DSL Taktik {#tactic-dsl}
 
-> Taktik adalah program kecil yang menerima tujuan pembuktian dan
-> menghasilkan term kernel — atau nol maupun lebih tujuan yang lebih
-> kecil. DSL taktik Verum bersifat kelas-satu dan reflektif: taktik
-> ditulis di dalam Verum itu sendiri (sebagai `@tactic meta fn`), ia
-> melihat tujuan sebagai data yang dapat diintrospeksi, dan ia
-> memancarkan nilai `CoreTerm` yang divalidasi oleh kernel.
+> Taktik adalah strategi pembuktian terstruktur yang mengubah atau menutup
+> suatu tujuan pembuktian (*proof goal*). DSL taktik Verum dibangun langsung ke
+> dalam tata bahasa melalui kata kunci `tactic`, dikomposisikan melalui
+> lapisan kombinator aljabar, dan menyediakan pustaka standar berisi 56 taktik
+> di delapan modul bertopik khusus di bawah `core.proof.tactics`.
 
-Taktik bawaan yang dijelaskan dalam [Pembuktian](./proofs.md) hanyalah
-inti dari DSL; apa pun yang dapat ditulis oleh pengguna, dapat ditulis
-pula oleh stdlib. Halaman ini ditujukan bagi pembuat taktik kustom —
-pengembang pustaka, integrator kerangka kerja, dan siapa saja yang
-memerlukan pola pembuktian yang tidak ada dalam himpunan standar.
+Taktik bawaan yang dijelaskan dalam [Bukti](./proofs.md) membentuk
+primitif dari DSL ini; pustaka pengguna dan pustaka standar membangun
+strategi tingkat lanjut di atas permukaan yang persis sama. Halaman ini membahas
+deklarasi `tactic` kustom, tipe keadaan-bukti (*proof-state*), aljabar kombinator,
+primitif pemrograman meta, serta tata letak pustaka standar.
 
-:::note
-DSL taktik dapat dikomposisikan pada berbagai granularitas: ekspresi
-taktik permukaan (`auto; simp`), deklarasi `@tactic` untuk taktik
-bernama yang dapat digunakan ulang, serta `@tactic meta fn` untuk
-taktik meta-terprogram yang memeriksa dan memanipulasi bentuk tujuan.
-Perjalanan bolak-balik quote/unquote ditegakkan secara struktural
-untuk term proposisional dan orde-pertama; kuotasi yang lebih kaya
-untuk term dependen (Π/Σ/Path) adalah perluasan alaminya.
+:::note{title="Bentuk permukaan dan batas kepercayaan"}
+Taktik kustom dideklarasikan dengan kata kunci `tactic` (`tactic
+name(...) { ... }`), bukan sebagai atribut. Semua taktik — bawaan,
+pustaka standar, maupun buatan pengguna — berada di luar basis komputasi
+tepercaya (*trusted computing base*) Verum: setiap term bukti yang dibangun
+oleh taktik akan diperiksa ulang oleh `verum_kernel`, dan taktik yang didukung
+SMT tetap tunduk pada batas kepercayaan solver (`replay_smt_cert` mengembalikan
+`Err(KernelError.UnsupportedSmtCertificate)` alih-alih menerima jejak solver
+yang buram sebagai derivasi kernel).
 :::
 
 ---
 
 ## 1. Model eksekusi {#1-the-execution-model}
 
-Sebuah taktik berjalan pada **tahap 1** — tahap pemrograman meta. Ia
-dieksekusi selama fase pencarian bukti `verum verify`, setelah pemeriksa
-tipe mengelaborasi pernyataan teorema dan sebelum kernel memvalidasi
-term bukti.
+Sebuah taktik berjalan selama fase pencarian bukti dari `verum verify`,
+setelah pemeriksa tipe mengelaborasi pernyataan teorema dan sebelum
+validasi term bukti.
 
 ```mermaid
 flowchart LR
-    A[Pernyataan teorema<br/>AST terelaborasi] --> B[Orkestrator pencarian bukti]
-    B --> C[Runtime DSL taktik]
-    C --> D{Keluaran taktik}
-    D -->|satu subtujuan| B
-    D -->|banyak subtujuan| B
-    D -->|tertutup| E[Nilai CoreTerm]
-    E --> F[Validasi kernel]
-    F --> G[Teorema diterima]
+    A["Pernyataan teorema<br/>AST terelaborasi"] --> B["Pengurai taktik<br/>TacticExpr"]
+    B --> C["compile_tactic +<br/>tactic_laws::normalize"]
+    C --> D["Eksekutor<br/>TacticCombinator"]
+    D -->|subtujuan| D
+    D -->|term bukti| E["Validasi kernel"]
+    E --> F["Teorema diperiksa"]
 ```
 
-Runtime taktik membekali setiap taktik dengan:
+Ekspresi taktik permukaan (`grammar/verum.ebnf` `tactic_expr`) diurai
+menjadi `verum_smt::user_tactic::TacticExpr`, dikompilasi menjadi pohon
+`TacticCombinator` internal melalui `compile_tactic`, dan dinormalisasi melalui
+`verum_smt::tactic_laws::normalize()` sebelum dieksekusi.
 
-- **Goal (Tujuan).** Kewajiban pembuktian saat ini: sebuah
-  `Proposition` ditambah daftar asumsi `Hypothesis`.
-- **Context (Konteks).** Informasi cakupan — parameter tipe dalam
-  cakupan, predikat terefleksi yang tersedia, aksioma kerangka kerja
-  yang dapat dienumerasi.
-- **Cache.** Tabel memo untuk subtujuan yang telah dibuktikan
-  sebelumnya (bercakupan pada pencarian bukti ini).
+Pada tingkat pustaka standar Verum (`core.math.tactics`), eksekusi taktik
+dimodelkan melalui `ProofState` dan `TacticResult`:
 
-Taktik mengembalikan salah satu dari empat hasil:
-
-| Hasil         | Semantik                                                       |
-|---------------|----------------------------------------------------------------|
-| `Closed(ct)`  | Taktik menemukan bukti. `ct` adalah `CoreTerm` yang divalidasi kernel. |
-| `Subgoals(g)` | Taktik menguraikan tujuan menjadi nol atau lebih subtujuan.    |
-| `Unknown`     | Taktik tidak berlaku untuk tujuan ini. Coba yang berikutnya.   |
-| `Failed(r)`   | Taktik berlaku tetapi tidak dapat melanjutkan. `r` adalah diagnostik. |
+| Varian | Semantik |
+|---|---|
+| `TacticResult.Success { remaining_goals }` | Taktik berhasil; daftar `remaining_goals` yang kosong menutup pembuktian, sedangkan entri tak kosong merepresentasikan subtujuan yang masih terbuka. |
+| `TacticResult.Failure { reason }` | Taktik tidak dapat menutup atau memajukan tujuan; `reason` membawa teks diagnostik. |
 
 ---
 
 ## 2. Menulis taktik {#2-writing-a-tactic}
 
+### 2.1 Tata bahasa deklarasi {#2-1-declaration-grammar}
+
+Taktik kustom dideklarasikan dengan kata kunci `tactic` (`tactic_decl` di
+`grammar/verum.ebnf`):
+
 ```verum
-@tactic
-meta fn my_tactic(goal: &Goal) -> TacticResult {
-    // introspeksi; pancarkan Subgoals atau Closed
+tactic name<T: Bound>(param: Type = default) {
+    // ikatan let, if/else, match, fail(...), dan ekspresi taktik
 }
 ```
 
-`meta fn` menandai fungsi tersebut sebagai meta-program tahap-1.
-`@tactic` mendaftarkannya ke orkestrator pencarian bukti sehingga dapat
-dialamatkan dengan namanya di dalam `proof by my_tactic`.
-
-### 2.1 Introspeksi tujuan {#2-1-goal-introspection}
-
-Sebuah `Goal` memiliki tiga pengakses:
+Parameter menerima jenis DSL taktik (`Expr`, `Type`, `Tactic`,
+`Hypothesis`, `Int`, `Prop`) maupun tipe Verum konkret sembarang (seperti
+`Float`, `Text`, `List<Expr>`, `Maybe<TacticProp>`), dengan nilai bawaan
+opsional.
 
 ```verum
-// Sumber: `core/math/tactics.vr`.
-public type Goal is {
-    /// Proposisi yang akan dibuktikan.
-    proposition: TacticProp,
-    /// Hipotesis lokal dalam cakupan, dikunci berdasarkan nama.
-    hypotheses:  List<Hypothesis>,
-    /// Petunjuk tampilan opsional yang digunakan oleh mode interaktif.
-    label:       Maybe<Text>,
-};
+tactic trivial_close() {
+    first {
+        refl;
+        assumption;
+        simp
+    }
+}
 
-public type Hypothesis is { name: Text, hyp: TacticProp };
+tactic rewrite_then_smt(eq: Expr) {
+    rewrite(eq);
+    try { simp } else { skip };
+    smt
+}
+```
 
+Taktik polimorfik berparameter dapat membatasi parameter tipe dan
+mengomposisikan taktik bernama lainnya:
+
+```verum
+tactic category_law<C: Category>() {
+    repeat {
+        first {
+            rewrite(C.assoc);
+            rewrite(C.id_left);
+            rewrite(C.id_right);
+        }
+    };
+    simp
+}
+```
+
+Di dalam blok bukti teorema, panggil taktik kustom berdasarkan namanya (dengan
+argumen tipe dan tanda kurung opsional):
+
+```verum
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_law()
+}
+```
+
+### 2.2 Tipe keadaan bukti dan tujuan (`core.math.tactics`) {#2-2-proof-state-and-goal-types-core-math-tactics}
+
+Pustaka standar memaparkan model data keadaan bukti di
+`core/math/tactics.vr`:
+
+```verum
+// Sumber: `core/math/tactics.vr`
 public type TacticProp is (Int);
 
 public type TacticResult is
     | Success { remaining_goals: List<TacticProp> }
     | Failure { reason: Text };
+
+public type Hypothesis is {
+    name: Text,
+    hyp:  TacticProp,
+};
+
+public type Goal is {
+    proposition: TacticProp,
+    hypotheses:  List<Hypothesis>,
+    label:       Maybe<Text>,
+};
+
+public type ProofState is {
+    goals:       List<Goal>,
+    focus_depth: Int,
+    dirty:       Bool,
+};
+
+public type ProofContext is {
+    module_path: Text,
+    verbosity:   Int,
+    auto_smt:    Bool,
+};
 ```
 
-:::caution{title="Blok ini tidak cocok dengan pustaka, di setiap bidang"}
-Sebelumnya tertulis `prop: Proposition`, `hyps: List<Hypothesis>`, dan
-`scope: ScopeInfo`. Nama yang dideklarasikan adalah `proposition`,
-`hypotheses`, dan `label`; tipe yang dideklarasikan adalah `TacticProp`
-(sebuah newtype di atas `Int`, bukan tipe jumlah `Proposition` yang kaya
-seperti dijelaskan di bawah); dan **`ScopeInfo` tidak dideklarasikan di
-mana pun** — baik di `core/` maupun di halaman ini — sehingga pembaca
-yang menyalin blok tersebut memiliki bidang yang merujuk ke tipe yang
-tidak ada. `Hypothesis` juga memiliki dua bidang (`name`, `hyp`), bukan
-tiga, dan tidak ada `HypSource`.
+Fungsi pembantu di `core.math.tactics` memanipulasi `ProofState` secara
+langsung:
 
-Tipe jumlah `Proposition` yang ditampilkan di blok berikutnya adalah
-SKETSA DESAIN dari tampilan proposisi yang lebih kaya, bukan tipe yang
-saat ini dibawa oleh `Goal`. Bacalah sebagai bentuk yang menjadi arah
-tujuan DSL; `TacticProp` adalah apa yang diterima taktik saat ini.
-:::
+- `new_proof_state(goals: List<TacticProp>) -> ProofState` — membangun
+  keadaan bukti awal dari proposisi tingkat atas.
+- `apply_tactic(state: ProofState, tactic_fn: fn(ProofState) -> TacticResult) -> TacticResult`
+  — menerapkan fungsi taktik pengubah keadaan.
+- `all_solved(state: ProofState) -> Bool` — mengembalikan `true` ketika
+  `state.goals` kosong.
+- `push_hypothesis(state: ProofState, name: Text, hyp: TacticProp) -> ProofState`
+  — menambahkan hipotesis lokal di depan tujuan yang difokuskan.
+- `close_goal(state: ProofState) -> ProofState` — membuang tujuan yang
+  difokuskan setelah dituntaskan.
 
-`Proposition` adalah tampilan terdiskriminasi di atas `CoreTerm`:
+### 2.3 Alur kendali di dalam blok taktik {#2-3-control-flow-inside-tactic-blocks}
 
-```verum
-public type Proposition is
-    | Eq(Proposition, Proposition)         // kesamaan proposisional
-    | And(List<Proposition>)
-    | Or(List<Proposition>)
-    | Imp(Proposition, Proposition)
-    | ForAll(Text, Ty, Proposition)
-    | Exists(Text, Ty, Proposition)
-    | Atomic(CoreTerm);                    // jalur keluar
-```
-
-`@quote` mengangkat ekspresi Verum menjadi `CoreTerm`:
+Isi blok taktik (`tactic_stmt` di `grammar/verum.ebnf`) mendukung
+ikatan `let` lokal, rantai `if`/`else`, penyaluran `match`, dan pintu keluar
+eksplisit `fail(expr)`:
 
 ```verum
-@tactic
-meta fn refl_if_identical(goal: &Goal) -> TacticResult {
-    match goal.prop {
-        Eq(lhs, rhs) if prop_eq(lhs, rhs) => {
-            TacticResult.Closed(quote { refl(?{goal.ty}) })
-        }
-        _ => TacticResult.Unknown
+tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
+    let candidates = @llm_oracle(goal);
+    let best = sample_above(candidates, confidence);
+    match best {
+        Maybe.Some(proof_term) => {
+            apply(proof_term);
+            all_goals {
+                try { smt } else {
+                    fail("oracle candidate rejected by SMT backend")
+                }
+            }
+        },
+        Maybe.None => fail(f"oracle confidence below threshold ({confidence})"),
     }
 }
 ```
 
-`quote { expr }` membangun `CoreTerm` yang merepresentasikan `expr`
-dengan interpolasi `?{…}` yang disubstitusikan. `prop_eq` adalah pembantu
-stdlib untuk kesamaan struktural pada `Proposition`.
+### 2.4 Komposisi dan kombinator {#2-4-composition-and-combinators}
 
-### 2.2 Pemancaran subtujuan {#2-2-subgoal-emission}
-
-Taktik struktural menguraikan tujuan:
+Taktik dikomposisikan dengan kombinator blok dan daftar yang didefinisikan oleh
+`grammar/verum.ebnf` (`tactic_expr`):
 
 ```verum
-@tactic
-meta fn split_conjunction(goal: &Goal) -> TacticResult {
-    match goal.prop {
-        And(conjuncts) => {
-            let subgoals = conjuncts.iter().map(|p| Goal {
-                prop: p.clone(),
-                hyps: goal.hyps.clone(),
-                scope: goal.scope.clone(),
-            }).collect();
-            TacticResult.Subgoals(subgoals)
-        }
-        _ => TacticResult.Unknown
-    }
-}
+// Coba alternatif secara berurutan; keberhasilan pertama menang (bentuk blok menggunakan `;`).
+proof by first { refl; assumption; simp; smt }
+
+// Bentuk daftar menggunakan `,` di dalam tanda kurung siku.
+proof by first [refl, assumption, simp, smt]
+
+// Komposisi sekuensial: terapkan yang pertama, lalu terapkan yang kedua ke subtujuan.
+proof by split; auto
+
+// Coba dengan cadangan eksplisit.
+proof by try { ring } else { smt }
+
+// Ulangi hingga titik tetap, atau batasi hingga N iterasi.
+proof by repeat { simp }
+proof by repeat(5) { simp }
+
+// Terapkan ke setiap tujuan terbuka yang tersisa, atau fokuskan satu tujuan berindeks-0.
+proof by all_goals { auto }
+proof by focus(0) { assumption }
 ```
-
-Daftar subtujuan dikonsumsi oleh orkestrator; setiap subtujuan kemudian
-dibuktikan oleh skrip taktik yang tersisa.
-
-### 2.3 Komposisi {#2-3-composition}
-
-Taktik dikomposisikan melalui kombinator:
-
-```verum
-// Coba setiap taktik secara bergiliran; keberhasilan pertama menang.
-proof by first(refl_if_identical, split_conjunction, smt)
-
-// Terapkan yang pertama, lalu terapkan yang kedua ke setiap subtujuan yang dihasilkan.
-proof by split_conjunction; auto
-
-// Terapkan sampai tidak ada kemajuan lebih lanjut.
-proof by repeat(split_conjunction)
-
-// Terapkan paling banyak N kali.
-proof by repeat(n: 5, simp)
-```
-
-Kombinator itu sendiri merupakan taktik. Himpunan bawaan (lihat
-[Pembuktian](./proofs.md) §"Combinators") dapat diperluas.
-
-### 2.4 Penulisan ulang {#2-4-rewriting}
-
-Taktik penulisan ulang menerapkan lema sebagai penulisan ulang dari kiri
-ke kanan:
-
-```verum
-@tactic
-meta fn rewrite_with(goal: &Goal, lemma_name: &Text) -> TacticResult {
-    // Cari pernyataan lema.
-    let lemma_prop = goal.scope.lookup_lemma(lemma_name)?;
-    // Harapkan ia berupa kesamaan l == r.
-    let (lhs, rhs) = match lemma_prop {
-        ForAll(_, _, Eq(l, r)) => (l, r),
-        Eq(l, r) => (l, r),
-        _ => return TacticResult.Failed("lemma_name is not an equality"),
-    };
-    // Temukan kemunculan lhs di tujuan; ganti dengan rhs.
-    let rewritten = goal.prop.replace(lhs, rhs);
-    if rewritten == goal.prop {
-        TacticResult.Unknown   // tidak ada yang ditulis ulang
-    } else {
-        TacticResult.Subgoals([Goal { prop: rewritten, ..goal.clone() }])
-    }
-}
-```
-
-Bawaan `rewrite` Verum merupakan spesialisasi dari pola ini; varian
-yang didefinisikan pengguna (satu arah, kedalaman terbatas, bersyarat)
-mengikuti resep yang sama.
 
 ---
 
 ## 3. Kombinator taktik: aljabar {#3-tactic-combinators-the-algebra}
 
-Orkestrator memperlakukan taktik sebagai nilai bertipe `Tactic` dengan
-aljabar kecil:
+Secara internal, `compile_tactic` menurunkan ekspresi taktik permukaan menjadi
+pohon `TacticCombinator` (`Single`, `AndThen`, `OrElse`, `Repeat`,
+`TryFor`, `WithParams`, `IfThenElse`, `ParOr`).
 
-```text
-Tactic ::= atomic        -- sembarang @tactic meta fn
-        |  Tactic ; Tactic     -- sekuens
-        |  Tactic | Tactic     -- pilihan (keberhasilan pertama menang)
-        |  repeat(Tactic)
-        |  try(Tactic)         -- tidak pernah gagal; Unknown saat Failed
-        |  all(Tactic)         -- terapkan ke setiap subtujuan
-        |  first(ts: List<Tactic>)
-        |  then(Tactic, Tactic)
-        |  orelse(Tactic, Tactic)  -- Failed → coba yang kedua
-        |  fail(msg: Text)     -- tidak pernah berhasil
-```
+Dua belas hukum semantik mengatur kombinator-kombinator ini. Daftar lengkapnya
+ada di [katalog taktik](/id/docs/tooling/tactic-catalogue#the-12-algebraic-laws),
+yang didukung oleh `crates/verum_smt/src/tactic_laws.rs` — sumber kebenaran
+tunggal yang dibaca oleh penyederhana (*simplifier*), CLI `verum tactic laws`, dan
+`verum_verification::tactic_combinator`.
 
-Dua belas hukum semantik berlaku. Semuanya tercantum satu kali, di
-[katalog taktik](/id/docs/tooling/tactic-catalogue#the-12-algebraic-laws),
-yang dihasilkan dari `crates/verum_smt/src/tactic_laws.rs` — sumber
-kebenaran tunggal yang dibaca oleh penyederhana, CLI
-`verum tactic laws`, dan `verum_verification::tactic_combinator`.
+Dua identitas aljabar sangatlah penting:
 
-Dua poin yang penting saat membaca taktik di sini:
+- Elemen identitas untuk komposisi sekuensial (`;`) adalah **`skip`**
+  (pengulangan nol-iterasi dari `Simplify`: berhasil tanpa efek).
+- Elemen identitas untuk alternasi (`|`) adalah **`fail`**
+  (`Single(Custom("fail"))`: selalu gagal).
 
-- Elemen identitasnya adalah **`skip`**, bukan `ok`. `skip` adalah
-  pengulangan 0-iterasi dari penyederhanaan identitas.
-- Komposisi sekuensial dan `orelse` masing-masing membentuk monoid: `;`
-  dengan identitas `skip`, `||` dengan identitas `fail`. Itulah yang
-  memungkinkan orkestrator mengangkat prefiks umum dan meratakan rantai
-  alternasi.
-
-`tactic_laws::normalize()` adalah penulisan ulang titik tetap yang
-menerapkan setiap hukum di `SIMPLIFIER_APPLIES`, dan setiap taktik
-pengguna dinormalisasi melaluinya pada waktu kompilasi — sehingga yang
-berjalan adalah bentuk kanoniknya, bukan apa yang Anda tulis.
+Komposisi sekuensial `(; , skip)` dan alternasi `(| , fail)` masing-masing
+membentuk monoid, sehingga memungkinkan normalisasi kanonik tanpa mengubah
+semantik pembuktian.
 
 ---
 
-## 4. Taktik stdlib {#4-stdlib-tactics}
+## 4. Hukum aljabar dan normalisasi {#4-algebraic-laws-and-normalization}
 
-Stdlib menyertakan beberapa keluarga taktik. Semuanya berada di dalam
-`core.proof.tactics`:
+`verum_smt::tactic_laws::normalize()` adalah penyederhana titik-tetap yang
+dipanggil pada setiap keluaran `Ok` dari `compile_tactic`. Saat taktik yang
+dikompilasi mencapai eksekutor, asosiasi kanan dan eliminasi identitas telah
+selesai dijalankan.
 
-| Keluarga              | Berkas                       | Tujuan                                       |
-|-----------------------|------------------------------|----------------------------------------------|
-| `basic`               | `basic.vr`                   | refl, assumption, intro, split, left, right. |
-| `decision`            | `decision.vr`                | auto, smt, omega, ring, field, simp, blast.  |
-| `structural`          | `structural.vr`              | exists, witness, case, induction.            |
-| `cubical`             | `cubical.vr`                 | transport, path, glue, hcomp.                |
-| `combinators`         | `combinators.vr`             | first, repeat, try, all, fail, orelse.       |
-| `scaffolding`         | `scaffolding.vr`             | have, show, suffices, let, obtain, calc.     |
-| `unfolding`           | `unfolding.vr`               | rewrite, unfold, reduce.                     |
+### 4.1 Hukum penulisan ulang inti {#4-1-core-rewrite-laws}
 
-Setiap berkas dapat ditinjau secara independen. Taktik yang ditulis
-pengguna ditempatkan di cog pengguna; taktik yang layak menjadi "standar"
-melalui proses RFC stdlib.
+| Hukum | Pernyataan |
+|---|---|
+| L1 Identitas kiri AndThen | `skip ; t ≡ t` |
+| L2 Identitas kanan AndThen | `t ; skip ≡ t` |
+| L3 Asosiatifitas AndThen | `(a ; b) ; c ≡ a ; (b ; c)` (bentuk kanonik berasosiasi kanan) |
+| L4 Identitas kiri OrElse | `fail \| t ≡ t` |
+| L5 Identitas kanan OrElse | `t \| fail ≡ t` |
+| L6 Asosiatifitas OrElse | `(a \| b) \| c ≡ a \| (b \| c)` (bentuk kanonik berasosiasi kanan) |
+| L7 Penguraian-nol Repeat | `Repeat(t, 0) ≡ skip` |
+| L8 Penguraian-satu Repeat | `Repeat(t, 1) ≡ t` |
+| L9 Idempoten-OrElse (Single) | `Single(k) \| Single(k) ≡ Single(k)` |
+
+**Tidak** disederhanakan: `t ; t ≡ t`. Efek samping jejak solver dan
+penghitung statistik dapat berbeda antar pemanggilan berulang, sehingga
+idempotensi AndThen sengaja dihilangkan. L9 hanya berlaku pada taktik daun
+`Single` di mana hubungan singkat (*short-circuiting*) menjamin cabang kedua
+tidak pernah dieksekusi jika cabang pertama berhasil.
+
+### 4.2 Mengapa normalisasi penting {#4-2-why-normalization-matters}
+
+Simpul pemrograman meta seperti `Quote` dan `GoalIntro` dikompilasi menjadi
+langkah `skip` pada lapisan kombinator. Menjalankan `normalize()` di dalam
+`compile_tactic` menghilangkan pembungkus `AndThen(skip, body)` yang berlebih
+dan menghasilkan pohon kombinator kanonik yang deterministik sehingga taktik
+yang ekuivalen secara struktural terbandingkan sama di seluruh paket.
 
 ---
 
-## 5. Taktik sadar-aksioma-kerangka-kerja {#5-framework-axiom-aware-tactics}
+## 5. Primitif pemrograman meta {#5-meta-programming-primitives}
 
-Suatu taktik dapat mengutip aksioma `@framework` sebagai langkah
-penutupannya:
+Empat taktik meta pustaka standar berada di `core/proof/tactics/meta.vr`
+dan memetakan ke varian `Quote`, `Unquote`, dan `GoalIntro` pada
+`verum_smt::user_tactic::TacticExpr`:
+
+### 5.1 `quote { ... }` {#5-1-quote}
 
 ```verum
-@tactic
-@framework("baez_dolan", "HDA §4.2")
-meta fn g2_symmetry(goal: &Goal) -> TacticResult {
-    // Memancarkan teorema Baez-Dolan sebagai aksioma yang ditegaskan.
-    let axiom_term = quote { baez_dolan_aut_g2 };
-    TacticResult.Closed(axiom_term)
-}
-```
-
-Atribut `@framework` pada suatu taktik **diwarisi** oleh setiap teorema
-yang ditutup oleh taktik tersebut — yaitu, setiap teorema yang diakhiri
-dengan `proof by g2_symmetry` membawa dependensi kerangka kerja
-`baez_dolan` di dalam sertifikatnya. `verum audit --framework-axioms
---cone <mod>` mendeteksinya secara otomatis.
-
-Lihat [Aksioma kerangka kerja](./framework-axioms.md) untuk model
-kepercayaannya.
-
----
-
-## 6. Diagnostik {#6-diagnostics}
-
-### 6.1 Diagnostik kegagalan taktik {#6-1-tactic-failure-diagnostic}
-
-Ketika `Failed(reason)` merambat ke puncak, kesalahan build menyertakan
-taktik yang gagal dan tujuan residualnya:
-
-```text
-error<E501>: tactic failed
-  --> core/math/proofs/sort.vr:19:18
-   |
-17 |   ensures is_sorted(result)
-18 | {
-19 |     proof by split; all(induction_on_length)
-   |                         ^^^^^^^^^^^^^^^^^^^^^ this tactic failed on subgoal 2
-20 | }
-
-Tactic stack:
-    1. split               (produced 3 subgoals)
-    2. all                 (applied induction_on_length to each)
-    3. induction_on_length (failed at subgoal 2)
-
-Residual goal:
-    forall xs: List<Int>, x: Int.
-        is_sorted(xs) -> length(xs) == 3
-        -> is_sorted(insert_sorted(x, xs))
-
-Hypotheses in scope:
-    * xs: List<Int>         (from forall)
-    * x: Int                (from forall)
-    * h_sorted: is_sorted(xs)
-    * h_len: length(xs) == 3
-
-Suggested next tactics:
-    - proof by split; cases(xs); all(auto)   (base + step manually)
-    - proof by smt                           (brute force; may timeout)
-    - proof by rewrite(insert_sorted_length); auto
-```
-
-"Suggested next tactics" adalah heuristik dari `tactic_heuristics.rs`;
-heuristik tersebut tidak dijamin menutup tujuan — mereka hanyalah titik
-awal bagi manusia.
-
-### 6.2 Telemetri {#6-2-telemetry}
-
-`verum smt-stats --tactics` merinci penggunaan per taktik:
-
-```text
-Tactic telemetry — session 2026-04-24
-    auto           3,421  avg 12 ms
-    smt              897  avg 847 ms
-    induction        142  avg 312 ms
-    rewrite          421  avg  8 ms
-    simp             89   avg 4 ms
-    ...
-```
-
-Berguna untuk memutuskan taktik mana yang layak mendapat upaya optimasi
-atau untuk melihat kapan penggunaan taktik baru menunjukkan adopsi yang
-luas.
-
----
-
-## 7. Memperluas orkestrator {#7-extending-the-orchestrator}
-
-Untuk kasus langka ketika satu `@tactic meta fn` saja tidak cukup
-(mis. pencarian multi-langkah terkoordinasi yang membutuhkan
-backtracking), Anda dapat mendaftarkan **penyedia taktik** — fungsi meta
-tahap-1 yang mendaftarkan beberapa taktik pada waktu kompilasi:
-
-```verum
-@tactic_provider
-meta fn register_ring_axioms() {
-    for law in RING_LAWS {
-        register_tactic(
-            format("ring_{}", law.name),
-            rewrite_one_way(law.lhs, law.rhs),
-        );
-    }
-}
-```
-
-Penyedia berjalan selama fase inisialisasi pencarian bukti dan
-pendaftarannya terlihat oleh skrip taktik berikutnya. Lihat
-[Pemrograman meta → pentahapan](../language/meta/staging.md) untuk
-semantik tahapan.
-
----
-
-## 8. Menguji taktik {#8-testing-tactics}
-
-Taktik dapat diuji seperti kode Verum lainnya:
-
-```verum
-@test
-fn test_split_conjunction() {
-    let goal = Goal {
-        prop: And([Atomic(quote { true }), Atomic(quote { true })]),
-        hyps: List.new(),
-        scope: ScopeInfo.empty(),
-    };
-    match split_conjunction(&goal) {
-        TacticResult.Subgoals(sub) => assert_eq(sub.len(), 2),
-        _ => panic("expected Subgoals"),
-    }
-}
-```
-
-Pengujian taktik berjalan pada tahap 1 (eksekusi meta) melalui `verum
-test --meta`; pengujian ini tidak menghasilkan biner runtime.
-
----
-
-## 9. Anti-pola {#9-anti-patterns}
-
-Lima pola yang harus dihindari saat menulis taktik.
-
-:::caution{title="Tidak ada linter yang menandai ini hari ini"}
-Tidak ada bagian di `verum_smt` maupun `verum_verification` yang
-memeriksa pohon taktik untuk bentuk-bentuk ini, dan `W501` tidak ada
-dalam registri kode kesalahan mana pun. Setiap kemunculan string
-tersebut di kompilator adalah komentar dok di satu berkas, dan ia
-menamai peringatan fallback-gagal-lunak — diagnostik yang sama sekali
-berbeda:
-
-```
-grep -rn W501 crates/ --include='*.rs'
-# verum_verification/src/level.rs:181, :264, :305 — ketiganya adalah ///
-```
-Bacalah daftar ini sebagai panduan penulisan, bukan sebagai sesuatu
-yang akan ditangkap oleh kompilator untuk Anda.
-:::
-
-1. **`repeat` tak terbatas tanpa pemeriksaan kemajuan** — `repeat(smt)`
-   dapat berulang selamanya pada tujuan yang tidak diketahui. Selalu
-   batasi dengan `repeat(n: 10, smt)` atau gunakan `try(repeat(smt))`.
-2. **Taktik yang bergantung pada nama hipotesis absolut** — pengguna
-   mengganti nama hipotesis; taktik gagal secara diam-diam. Gunakan
-   `hyps.find(|h| h.ty == expected_ty)` sebagai gantinya.
-3. **Efek samping dari `@tactic meta fn`** — fungsi meta harus murni
-   menurut definisi; I/O atau mutasi apa pun merupakan pelanggaran
-   pentahapan. Pemeriksa tahap menolak tubuh taktik yang tidak murni.
-4. **Taktik tanpa diagnostik pada `Failed`** — selalu sertakan string
-   alasan; "failed" saja tidak membantu.
-5. **Atribut `@framework` tanpa sitasi** — sitasi kosong berarti batas
-   kepercayaan tidak dapat dienumerasi; `verum audit` menandai ini
-   sebagai regresi.
-
----
-
-## 10. Primitif pemrograman meta {#10-meta-programming-primitives}
-
-Tiga varian ekspresi-taktik pemrograman meta membentuk fondasi waktu
-kompilasi untuk pembuatan skrip bukti bergaya Ltac2:
-
-### 10.1 `Quote` / `` ` `` {#10-1-quote}
-
-```verum
-fn build() {
+tactic defer_auto() {
     let handle = quote { auto; simp };
+    unquote(handle)
 }
 ```
 
-Tidak ada singkatan backtick: `` `(auto; simp) `` bukanlah token yang
-dikenal lexer, dan `quote { … }` adalah bentuk yang didefinisikan oleh
-tata bahasa dan digunakan oleh `core/` di 105 berkas.
+`quote { ... }` menangkap ekspresi taktik sebagai nilai kelas satu
+tanpa mengeksekusinya. (Tidak ada singkatan backtick di lexer;
+`quote { ... }` adalah bentuk tata bahasanya.) Saat kompilasi, `Quote(t)`
+diturunkan menjadi `skip()` — efek taktik di dalamnya tidak dijalankan hingga
+`unquote` yang cocok mengeksekusinya.
 
-`Quote(t)` mengembalikan nilai kelas-satu yang merepresentasikan `t`
-*tanpa* mengeksekusinya. Handle tersebut dapat diteruskan sebagai
-argumen ke taktik yang didefinisikan pengguna, dikomposisikan dengan
-handle lain, atau dijalankan nanti melalui `Unquote`. Saat kompilasi,
-node Quote dikompilasi menjadi kombinator `skip_strategy()` — efek
-samping taktik bagian dalam tidak berjalan hingga Unquote yang cocok
-dieksekusi.
-
-Kontrak semantik: `Quote(t)` bersifat lembam terhadap `t`. Solver tidak
-mengamati efek `t` hingga Unquote.
-
-### 10.2 `Unquote` / `$(…)` {#10-2-unquote}
+### 5.2 `unquote(handle)` {#5-2-unquote-handle}
 
 ```verum
 tactic run_with_fallback(handle: Tactic) {
-    try { handle } else { smt }
+    try { unquote(handle) } else { smt }
 }
 ```
 
-`Unquote(handle)` menyambungkan taktik bagian dalam ke dalam konteks
-pembuktian saat ini dan mengeksekusinya. Invarian perjalanan bolak-balik
-`Unquote(Quote(t)) ≡ t` ditegakkan secara struktural — `compile_tactic`
-mencocokkan pola `Unquote(Quote(_))` dan mengupas pembungkus
-perantaranya, menghasilkan keluaran lapisan-kombinator yang identik
-dengan mengompilasi `t` secara langsung.
+`unquote(handle)` menyisipkan taktik yang dikutip ke dalam konteks bukti
+saat ini dan mengeksekusinya. Invarian perjalanan bolak-balik
+`Unquote(Quote(t)) ≡ t` ditegakkan secara struktural oleh `compile_tactic`,
+yang langsung mengupas pembungkus quote/unquote yang berlebihan.
 
-### 10.3 `GoalIntro` / `goal_intro()` {#10-3-goalintro-goalintro}
+### 5.3 `goal_intro` dan `hypotheses_intro` {#5-3-goalintro-and-hypothesesintro}
 
 ```verum
-tactic meta dispatch_by_shape() {
-    let g = goal_intro();
+tactic dispatch_by_shape() {
+    let g = goal_intro;
     if g is Forall(_) {
         intro
     } else if g is Exists(_) {
-        witness(...)
+        witness(0)
     } else {
         smt
     }
 }
 ```
 
-`goal_intro()` menangkap cuplikan ekspresi tujuan saat ini dan
-mengembalikan handle yang dapat didestrukturisasi, diperiksa, atau
-diteruskan oleh taktik meta ke taktik meta lain. Taktik berikutnya yang
-memodifikasi tujuan tidak memperbarui cuplikan secara retroaktif — ia
-adalah nilai, bukan tampilan.
+`goal_intro` mengambil cuplikan (*snapshot*) tujuan bukti saat ini ke dalam
+handle lokal yang dapat diperiksa atau diteruskan ke taktik pembantu;
+`hypotheses_intro` mengambil cuplikan daftar hipotesis lokal. Taktik berikutnya
+yang mengubah keadaan bukti tidak secara retroaktif memutasi cuplikan sebelumnya.
 
 ---
 
-## 11. Hukum aljabar dan normalisasi {#11-algebraic-laws-and-normalization}
+## 6. Taktik sadar-aksioma-kerangka-kerja {#6-framework-axiom-aware-tactics}
 
-`verum_smt::tactic_laws` menyediakan hukum aljabar yang dipatuhi setiap
-kombinator + penyederhana titik tetap `normalize()` yang disalurkan
-melalui `compile_tactic` pada jalur panas. Setiap taktik yang
-dikompilasi sudah berada dalam bentuk kanonik saat mencapai eksekutor.
+Sebuah taktik dapat mengutip aksioma `@framework` sebagai langkah penutup:
 
-### 11.1 Hukum-hukumnya {#11-1-the-laws}
+```verum
+@framework(baez_dolan, "HDA §4.2")
+tactic g2_symmetry() {
+    by_axiom("baez_dolan_aut_g2")
+}
+```
 
-| Hukum | Pernyataan |
-|-----|-----------|
-| L1 Identitas kiri AndThen  | `skip ; t ≡ t` |
-| L2 Identitas kanan AndThen | `t ; skip ≡ t` |
-| L3 Asosiatif AndThen       | `(a;b);c ≡ a;(b;c)` (bentuk kanonik: berasosiasi kanan) |
-| L4 Identitas kiri OrElse   | `fail \| t ≡ t` |
-| L5 Identitas kanan OrElse  | `t \| fail ≡ t` |
-| L7 Buka-nol Repeat         | `Repeat(t, 0) ≡ skip` |
-| L8 Buka-satu Repeat        | `Repeat(t, 1) ≡ t` |
-| L9 Idempoten OrElse (Single) | `Single(k) \| Single(k) ≡ Single(k)` |
+Pengidentifikasi kerangka kerja dalam `@framework(id, "citation")` adalah
+pengidentifikasi tanpa tanda kutip (bukan literal string). Untuk memeriksa setiap
+sitasi kerangka kerja di seluruh proyek dan melacak teorema mana yang bergantung
+pada aksioma tertentu, jalankan:
 
-**Tidak** diterapkan: `t ; t ≡ t`. Efek samping jejak solver dapat
-berbeda tiap pemanggilan, sehingga idempotensi AndThen tidak aman. L9
-hanya berlaku pada daun Single di mana pemanggilan kedua tidak pernah
-dapat berjalan dalam praktik (OrElse melakukan hubung-singkat saat
-berhasil).
+```bash
+verum audit --framework-axioms
+verum audit --dependent-theorems baez_dolan_aut_g2
+```
 
-### 11.2 Mengapa normalisasi penting {#11-2-why-normalization-matters}
-
-Taktik yang ditulis pengguna `Seq(GoalIntro, body)` sebelum perbaikan
-dikompilasi menjadi `AndThen(skip, body)` dan eksekutor mengirimkan
-langkah `skip` tanpa-operasi sebelum `body`. Dengan normalize yang
-terhubung, setiap keluaran kompilasi berasosiasi kanan dengan identitas
-skip/fail dihapus — bentuk yang dilihat eksekutor adalah bentuk yang
-ditulis pengguna.
-
-### 11.3 Elemen identitas {#11-3-identity-elements}
-
-  * `skip()` — Repeat nol-iterasi dari Simplify (berhasil, tanpa efek)
-  * `fail()` — `Single(Custom("fail"))` (selalu gagal)
-
-`skip` dan `fail` sengaja memiliki bentuk yang berbeda karena keduanya
-merupakan elemen penyerap untuk monoid yang *berbeda* (masing-masing
-AndThen vs OrElse).
+Lihat [Aksioma kerangka kerja](./framework-axioms.md) untuk model kepercayaan
+dan aturan sitasi.
 
 ---
 
-## 12. Tata letak pustaka taktik stdlib {#12-stdlib-tactic-library-layout}
+## 7. Diagnostik dan pemrofilan {#7-diagnostics-and-profiling}
 
-Pustaka taktik standar diorganisasikan ke dalam tujuh berkas khusus
-topik di bawah `core.proof.tactics`:
+### 7.1 Diagnostik kegagalan taktik {#7-1-tactic-failure-diagnostics}
+
+Ketika sebuah taktik gagal menutup tujuan, pemverifikasi melaporkan langkah
+taktik yang gagal beserta tujuan residual dan hipotesis dalam cakupan:
+
+```text
+error<E501>: tactic failed
+  --> core/math/proofs/sort.vr:19:18
+   |
+17 |     ensures is_sorted(result)
+18 | {
+19 |     proof by split; all_goals { induction_on(xs) }
+   |                                 ^^^^^^^^^^^^^^^^ this tactic failed on subgoal 2
+20 | }
+```
+
+### 7.2 Memrofilkan waktu verifikasi {#7-2-profiling-verification-time}
+
+Gunakan `--profile-obligation` untuk memeriksa waktu verifikasi per kewajiban
+(termasuk pembuktian teorema dan pemeriksaan kontrak) serta `verum smt-stats`
+untuk statistik agregat solver dan per teori:
+
+```bash
+verum verify src/sort.vr --profile-obligation --export report.json
+verum smt-stats
+verum smt-stats --json
+```
+
+---
+
+## 8. Pengemasan taktik modular {#8-modular-tactic-packaging}
+
+Untuk berbagi keluarga taktik khusus domain di seluruh modul atau cog,
+deklarasikan item `tactic` berparameter di dalam modul khusus dan ekspor
+ulang dengan `public mount`:
+
+```verum
+module my_cog.ring_tactics;
+
+public tactic apply_ring_law(law: Expr) {
+    rewrite(law);
+    simp
+}
+
+public tactic ring_normalize() {
+    repeat {
+        first {
+            rewrite(ring_add_comm);
+            rewrite(ring_mul_comm);
+            rewrite(ring_distributive_left);
+        }
+    };
+    simp
+}
+```
+
+Modul hilir melakukan mount atas seluruh keluarga tersebut dengan
+`mount my_cog.ring_tactics.*;`, persis seperti `core.proof.tactics`
+mengekspor ulang delapan submodulnya.
+
+---
+
+## 9. Menguji taktik {#9-testing-tactics}
+
+Uji fungsi pembantu keadaan bukti dengan fungsi `@test` standar dan uji
+deklarasi `tactic` kustom pada deklarasi `theorem` yang representatif:
+
+```verum
+mount core.math.tactics.{
+    TacticProp, TacticResult, ProofState,
+    new_proof_state, close_goal, all_solved,
+};
+
+@test
+fn test_close_single_goal() {
+    let st = new_proof_state([TacticProp(1)]);
+    assert(!all_solved(st));
+    let done = close_goal(st);
+    assert(all_solved(done));
+}
+
+theorem ring_smoke(a: Int, b: Int): a + b == b + a {
+    proof by ring_law()
+}
+```
+
+Jalankan uji unit dengan `verum test` (saring dengan `--filter`) dan
+verifikasi teorema yang dituntaskan taktik dengan `verum verify`:
+
+```bash
+verum test --filter test_close_single_goal
+verum verify src/tactics_test.vr
+```
+
+---
+
+## 10. Pedoman penulisan {#10-authoring-guidelines}
+
+Jaga agar taktik kustom tetap terprediksi dan mudah dipelihara dengan mengikuti
+lima aturan praktis:
+
+1. **Batasi perulangan `repeat`.** `repeat { smt }` tanpa batas dapat berputar
+   tanpa henti pada tujuan yang tak dapat diputuskan; utamakan `repeat(10) { simp }`
+   atau bungkus langkah yang dapat gagal dalam `try { ... } else { ... }`.
+2. **Hindari nama hipotesis yang rapuh.** Pengguna mengganti nama ikatan lokal;
+   utamakan taktik yang mencari berdasarkan bentuk proposisi (`assumption`,
+   `contradiction`, `rewrite`) alih-alih menulis nama variabel lokal secara tetap.
+3. **Jaga taktik tetap murni.** Taktik berjalan selama elaborasi dan pencarian
+   bukti; jangan bergantung pada I/O eksternal atau status mutabel tersembunyi.
+4. **Berikan alasan kegagalan yang jelas.** Saat memanggil `fail(...)`, sertakan
+   prasyarat yang hilang atau bentuk tujuan yang tidak didukung agar pemanggil
+   dapat menindaklanjuti diagnostiknya.
+5. **Selalu kutip aksioma kerangka kerja.** Setiap penanda
+   `@framework(id, "citation")` harus membawa string sitasi tak kosong; penanda
+   yang cacat akan menggagalkan `verum audit --framework-axioms`.
+
+---
+
+## 11. Tata letak pustaka taktik stdlib {#11-stdlib-tactic-library-layout}
+
+Pustaka taktik standar (`core/proof/tactics/`) disusun di **delapan** berkas
+bertopik khusus yang mendeklarasikan **56** taktik (semuanya diekspor ulang
+secara publik oleh `core/proof/tactics/mod.vr`):
 
 | Berkas | Taktik | Jumlah |
-|------|---------|-------|
-| `basic.vr`       | `refl`, `assumption`, `trivial`, `exact`, `by_axiom` | 5 |
-| `arithmetic.vr`  | `omega`, `linarith`, `nlinarith`, `ring`, `field`, `norm_num` | 6 |
-| `logical.vr`     | `intro`, `intro_as`, `split`, `left`, `right`, `witness`, `auto`, `smt`, `blast`, `by_contradiction` | 10 |
-| `structural.vr`  | `induction`, `destruct`, `destruct_as`, `case`, `cases`, `induction_on` | 6 |
-| `rewrite.vr`     | `simp`, `simp_with`, `rewrite`, `rewrite_reverse`, `unfold`, `fold`, `change`, `symm`, `trans`, `congr` | 10 |
-| `combinators.vr` | `skip`, `fail`, `seq`, `orelse`, `repeat_n`, `repeat_until_done`, `first_of`, `all_goals`, `focus`, `try_tactic` | 10 |
-| `meta.vr`        | `quote`, `unquote`, `goal_intro`, `hypotheses_intro` | 4 |
+|---|---|:---:|
+| `basic.vr` | `refl`, `assumption`, `trivial`, `exact`, `by_axiom` | 5 |
+| `arithmetic.vr` | `omega`, `linarith`, `nlinarith`, `ring`, `field`, `norm_num` | 6 |
+| `logical.vr` | `intro`, `intro_as`, `split`, `left`, `right`, `witness`, `auto`, `smt`, `blast`, `by_contradiction` | 10 |
+| `structural.vr` | `induction`, `destruct`, `destruct_as`, `case`, `cases`, `induction_on` | 6 |
+| `rewrite.vr` | `simp`, `simp_with`, `rewrite`, `rewrite_reverse`, `unfold`, `fold`, `change`, `symm`, `trans`, `congr` | 10 |
+| `combinators.vr` | `skip`, `fail`, `seq`, `orelse`, `repeat_n`, `repeat_until_done`, `first_of`, `all_goals`, `focus`, `try_tactic`, `solve`, `case_focus`, `per_goal_split` | 13 |
+| `forward.vr` | `have`, `apply_with` | 2 |
+| `meta.vr` | `quote`, `unquote`, `goal_intro`, `hypotheses_intro` | 4 |
 
-Total: 51 taktik yang dideklarasikan. `mount core.proof.tactics.*`
-menarik seluruh pustaka; `mount core.proof.tactics.arithmetic.*` yang
-khusus topik bersifat idiomatik ketika Anda hanya menginginkan suatu
-subhimpunan.
+Total: **56 taktik terdeklarasi** di **8 berkas**.
+`mount core.proof.tactics.*;` membawa seluruh pustaka ke dalam cakupan;
+impor bertopik khusus seperti `mount core.proof.tactics.arithmetic.*;` bersifat
+idiomatis ketika hanya satu keluarga yang diperlukan.
+
+Taktik aljabar, kategoris, dan HoTT khusus domain (`ring_law`,
+`field_law`, `group_law`, `lattice_law`, `category_law`,
+`category_simp`, `functor_law`, `cubical`, `descent_check`,
+`topos_simp`, `homotopy`, `oracle`, `norm_num`, `decide`, `assumption`,
+`contradiction`) juga tersedia di `core.math.tactics`.
 
 ---
 
-## 13. Registri paket taktik {#13-tactic-package-registry}
+## 12. Registri paket-taktik {#12-tactic-package-registry}
 
-Registri paket-taktik tingkat cog mengikat nama taktik pada lapisan
-dependensi alih-alih lapisan intrinsik. Empat kelas konsumen:
+`verum_smt::tactic_registry::TacticPackageRegistry` mengikat nama taktik
+pada lapisan ketergantungan cog alih-alih sebagai intrinsik kompiler yang
+terkode keras. Registri ini melayani empat cakupan konsumen:
 
-  1. **stdlib** (cakupan `Stdlib`) — `core.proof.tactics.*`
-  2. **proyek pengguna** (cakupan `Project`) — deklarasi `@tactic`
-     lokal
-  3. **cog terimpor** (cakupan `ImportedCog`) — paket taktik pihak
-     ketiga
-  4. **CLI verify** — pencarian nama untuk setiap referensi DSL
+1. **Stdlib (cakupan `Stdlib`)** — `core.proof.tactics.*`.
+2. **Proyek pengguna (cakupan `Project`)** — deklarasi `tactic` lokal di
+   berkas `.vr` proyek saat ini.
+3. **Cog yang diimpor (cakupan `ImportedCog`)** — paket taktik pihak ketiga
+   yang ditambahkan ke manifes proyek (misalnya melalui
+   `verum deps add <package>`).
+4. **CLI Pemverifikasi** — resolusi nama untuk referensi taktik dalam skrip
+   bukti.
 
-### 13.1 Pembayangan (shadowing) {#13-1-shadowing}
+### 12.1 Pembayangan (*Shadowing*) {#12-1-shadowing}
 
-Urutan pencarian:
+Pencarian menelusuri cakupan dalam urutan prioritas yang deterministik:
 
-```
+```text
 Project > ImportedCog (urutan pendaftaran) > Stdlib
 ```
 
-Kecocokan pertama menang. Taktik lokal proyek selalu membayangi stdlib
-atau cog terimpor dengan nama yang sama. Pembayangan bersifat eksplisit,
-bukan kebetulan — dua cog terimpor yang sama-sama mendefinisikan `auto`
-tidak saling bertabrakan; cog yang terdaftar lebih dulu menang secara
-deterministik.
+Kecocokan pertama menang. Taktik lokal proyek membayangi taktik cog yang
+diimpor atau taktik stdlib dengan nama yang sama, dan di antara cog yang
+diimpor, paket yang terdaftar lebih awal menang secara deterministik.
 
-### 13.2 Pendaftaran ganda {#13-2-duplicate-registration}
+### 12.2 Pendaftaran ganda dan konflik cakupan {#12-2-duplicate-registration-and-scope-conflicts}
 
-Mendaftarkan `(package, name)` yang sama dua kali gagal dengan
-`E701 duplicate_tactic_registration`. Mendaftarkan suatu paket di
-bawah dua cakupan yang berbeda (mis. sekali sebagai `Project`, sekali
-sebagai `Stdlib`) gagal dengan `E702 package_scope_conflict` — biasanya
-merupakan bug penggabungan manifes.
+Mendaftarkan pasangan `(package, name)` yang sama dua kali mengembalikan
+`E701 duplicate_tactic_registration`. Mendaftarkan sebuah paket di bawah dua
+cakupan berbeda (misalnya sekali sebagai `Project` dan sekali sebagai `Stdlib`)
+mengembalikan `E702 package_scope_conflict`.
 
 ---
 
-## 14. Titik perluasan {#14-extension-points}
+## 13. Lihat juga {#13-see-also}
 
-- **Paket taktik melalui manifes cog**: `cog add @math/ring-proofs`
-  secara otomatis mengabelkan paket taktik terimpor ke dalam cakupan
-  `ImportedCog`.
-- **Sintesis taktik berbasis SyGuS**: strategi `synthesize` meluas dari
-  sintesis tubuh fungsi hingga mengusulkan komposisi taktik secara utuh.
-- **Quote/unquote untuk tipe dependen**: kuotasi saat ini mendukung
-  proposisi dan term orde-pertama; kuotasi yang lebih kaya untuk term
-  Π / Σ / Path adalah perluasan alaminya.
-- **Pemrofilan taktik**: flamegraph per taktik dari eksekusi pembuktian,
-  mengidentifikasi taktik mana yang mendominasi waktu pencarian bukti.
-
----
-
-## 11. Lihat juga {#11-see-also}
-
-- [Pembuktian](./proofs.md) — referensi taktik bawaan.
-- [Kernel tepercaya](./trusted-kernel.md) — apa yang pada akhirnya
-  dihasilkan oleh setiap taktik.
-- [Aksioma kerangka kerja](./framework-axioms.md) — sistem tag
-  kepercayaan yang diwarisi taktik.
-- [Pemrograman meta](../language/meta/overview.md) — model eksekusi
-  tahap-1 yang menjalankan taktik.
-- [Referensi → taktik](../reference/tactics.md) — referensi sintaktik
-  untuk blok `proof by …`.
+- [Bukti](./proofs.md) — taktik bawaan dan sintaks bukti terstruktur.
+- [Perkakas → Katalog taktik](../tooling/tactic-catalogue.md) — 12 hukum
+  kombinator aljabar dan subperintah CLI `verum tactic`.
+- [Kernel tepercaya](./trusted-kernel.md) — aturan kernel yang memeriksa
+  term bukti asli.
+- [Aksioma kerangka kerja](./framework-axioms.md) — sitasi kepercayaan eksplisit
+  yang diaudit di seluruh korpus.
+- [Referensi → taktik](../reference/tactics.md) — referensi sintaktis untuk
+  blok `proof by …`.

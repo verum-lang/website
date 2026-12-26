@@ -4,7 +4,7 @@ title: Gerbang kesahihan dalam validasi bukti
 description: "Dokumentasi Verum: Gerbang kesahihan dalam validasi bukti."
 locale: "id"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "96312dd90a122c86"
+canonicalSha256: "bbbe3d02cd95c9a8"
 slug: "/id/docs/verification/soundness-gates"
 ---
 
@@ -23,17 +23,16 @@ baru.
 :::note{title="Dua lapisan gerbang yang berbeda"}
 Gerbang yang didokumentasikan di sini adalah **gerbang `proof_validator`** —
 pemeriksa pohon pembuktian tingkat tinggi yang mengelaborasi taktik
-yang ditulis pengguna + bukti terstruktur menjadi term yang dapat
-diperiksa oleh kernel.
+dan bukti terstruktur menjadi term yang dapat diperiksa oleh kernel.
 
 Terdapat lapisan gerbang kesahihan **kedua** di dalam kernel tepercaya
 itu sendiri (`verum_kernel::proof_checker` +
 `verum_kernel::proof_checker_nbe` +
-`verum_kernel::kernel_registry::KernelV0Kernel`): empat perbaikan
-DEFECT (kelengkapan-η, luapan alam semesta, `whnf` berbatas bahan bakar,
-tipe-yang-diklaim-adalah-suatu-tipe), gerbang `Neutral::NStuck`
-App-dari-bukan-fungsi, dan kontrak kesepakatan bulat yang ditegakkan
-oleh
+`verum_kernel::kernel_registry::KernelV0Kernel`): kelengkapan-η,
+pemeriksaan luapan alam semesta yang ketat, `whnf` berbatas bahan bakar,
+memverifikasi bahwa setiap tipe yang diklaim sendiri bertipe baik sebagai
+suatu alam semesta, pemeriksaan `Neutral::NStuck` yang menolak penerapan
+bukan-fungsi, dan kontrak kesepakatan bulat yang ditegakkan oleh
 [diferensial tiga kernel](../architecture/three-kernel-differential.md).
 Bug di salah satu lapisan akan tertangkap secara independen — kedua
 lapisan bersama-sama mengimplementasikan alur kesahihan secara penuh.
@@ -155,15 +154,11 @@ perluasan di masa mendatang.
 Jalur: `validate_quick_explain`.
 
 Semantik QuickExplain: konjungsi dari `unsat_core` tidak dapat
-terpenuhi, sehingga aturan menyimpulkan `False`. Kesimpulannya adalah
-literal `false` terlepas dari ukuran inti. Sebelum perbaikan, hanya
-cabang inti-kosong yang memeriksa `expected == False`; cabang
-tak-kosong lolos ke penerimaan tanpa syarat, sehingga pengguna dapat
-memberikan daftar inti tak-terpenuhi apa pun dan mengklaim proposisi
-arbitrer.
-
-Setelah perbaikan, gerbangnya seragam: `expr_eq(make_false(), expected)`
-baik untuk inti kosong maupun tak-kosong. Ketidakcocokan mengembalikan
+terpenuhi, sehingga aturan menyimpulkan `false`. Kesimpulannya harus
+berupa literal `false` terlepas dari ukuran inti. Gerbang ini memeriksa
+`expr_eq(make_false(), expected)` secara seragam baik untuk inti kosong
+maupun tak-kosong, menolak setiap upaya mengklaim proposisi arbitrer dari
+daftar `unsat_core` yang tak kosong. Ketidakcocokan mengembalikan
 diagnostik yang menyebutkan ukuran inti dan apa yang diklaim pengguna.
 
 Kesahihan inti tak-terpenuhi secara penuh — memeriksa ulang konjungsi
@@ -177,16 +172,15 @@ Jalur: `validate_apply_def`.
 Semantik aturan ini adalah "buka definisi `name` di dalam `original`
 untuk mendapatkan `expected`." Gerbang ini mensyaratkan
 `def_proof.conclusion()` berbentuk `Binary { op: Eq, .. }` — bentuk dari
-kesamaan definisional `name == body`. Tanpa gerbang ini, pengguna dapat
-memasangkan bukti apa pun dari `expected` dengan klaim
-`original`/`name` arbitrer; sebelum perbaikan, `def_proof` dapat
-menyimpulkan apa saja selama sama dengan `expected`.
+kesamaan definisional `name == body` — yang menolak bukti yang kesimpulannya
+bukan merupakan kesamaan definisional terlepas dari apakah cocok dengan
+`expected`.
 
 Kesahihan apply-def secara penuh — memverifikasi
 `expected = original[name := body]` — memerlukan mekanisme substitusi
 dan dilacak secara terpisah. Gerbang bentuk ini menangkap
-penyalahgunaan yang paling umum: `def_proof` yang sama sekali bukan
-kesamaan definisional.
+penyalahgunaan di mana `def_proof` sama sekali tidak menyimpulkan suatu
+kesamaan.
 
 ### `SkHack { formula, skolemized }` — bentuk premis Skolemisasi {#skhack-formula-skolemized-skolemization-premise-shape}
 
@@ -194,24 +188,22 @@ Jalur: `validate_sk_hack`.
 
 Skolemisasi adalah transformasi `∃x. P(x) → P(f(free_vars))`.
 Gerbang ini mensyaratkan `formula.kind` berbentuk `ExprKind::Exists { .. }` —
-jika tidak, SkHack sedang diterapkan pada formula non-eksistensial dan
-aturan tidak dapat dijalankan secara sahih. Sebelum perbaikan, parameter
-formula diikat ke `_` dan diabaikan sepenuhnya, sehingga pengguna dapat
-men-Skolemisasi term apa pun (literal `true`, ekspresi aritmetika, apa
-saja) selama `skolemized == expected` cocok secara sintaktik.
+yang menolak Skolemisasi formula non-eksistensial seperti literal `true` atau
+ekspresi aritmetika bahkan ketika `skolemized == expected` cocok secara
+sintaktik.
 
 Kesahihan Skolemisasi secara penuh — memverifikasi
 `skolemized = body[x := f(free_vars)]` untuk suatu `f` baru — memerlukan
 substitusi orde tinggi dan dilacak secara terpisah. Gerbang bentuk ini
-mencakup penyalahgunaan yang paling umum: menerapkan SkHack pada
-formula yang sama sekali bukan eksistensial.
+memastikan formula masukan benar-benar bersifat eksistensial.
 
 ### `PullQuantifier` / `PushQuantifier` / `ElimUnusedVars` — penulisan ulang kuantor {#pullquantifier-pushquantifier-elimunusedvars-quantifier-rewrites}
 
 Jalur: `validate_pull_quantifier`, `validate_push_quantifier`,
 `validate_elim_unused_vars`.
 
-Setiap aturan memiliki prasyarat struktural pada formula masukannya:
+Setiap aturan memvalidasi prasyarat struktural pada formula masukannya selain
+`result == expected`:
 
 - **Pull**: `(∀x.P) ∧ Q → ∀x.(P ∧ Q)` mensyaratkan masukan berupa
   `Binary { left, right, .. }` dengan setidaknya satu operan merupakan
@@ -223,13 +215,10 @@ Setiap aturan memiliki prasyarat struktural pada formula masukannya:
   masukan berupa kuantor. Formula non-kuantor tidak memiliki apa pun
   untuk dieliminasi.
 
-Sebelum perbaikan, ketiga validator mengikat parameter `_formula` ke
-`_` dan mengabaikannya sepenuhnya; hanya `result == expected` yang
-diperiksa. Pengguna dapat menerapkan "penulisan ulang" mana pun dari
-ketiganya ke literal `true` dan aturan tetap lolos. Setelah perbaikan,
-setiap aturan menolak masukan yang bentuknya tidak cocok dengan
-diagnostik yang menyebutkan formula yang gagal dalam pemeriksaan bentuk.
-Pemeriksaan penuh variabel bebas / kesegaran dilacak secara terpisah.
+Setiap aturan menolak masukan yang bentuknya tidak cocok (seperti literal `true`
+atau term non-kuantor) dengan diagnostik yang menyebutkan formula yang gagal
+dalam pemeriksaan bentuk. Pemeriksaan variabel bebas dan kesegaran secara penuh
+dilacak secara terpisah.
 
 ### `IffOEq { iff_proof, left, right }` — bikondisional ke kesamaan berarah {#iffoeq-iffproof-left-right-biconditional-to-oriented-equality}
 
@@ -239,10 +228,8 @@ Setelah memvalidasi `iff_proof` secara internal dan memeriksa bentuk
 klaim `(left = right) == expected`, gerbang memverifikasi bahwa
 `iff_proof.conclusion()` secara struktural berupa
 `Binary { op: Iff | Eq, left: l, right: r }` dengan `l == left` dan
-`r == right`. Tanpa gerbang ini, pengguna dapat memasangkan bukti iff
-dari `P <=> Q` dengan klaim `A = B` untuk `A`, `B` yang tidak terkait —
-sebelum perbaikan menerima ketidakcocokan tersebut karena bukti iff
-tervalidasi secara internal dan `(A = B) == expected` cocok.
+`r == right`. Hal ini menolak pemasangan bukti bikondisional valid dari
+`P <=> Q` dengan klaim kesamaan `A = B` yang tidak terkait.
 
 Simetri TIDAK disimpulkan secara diam-diam: `B <=> A` tidak memenuhi
 klaim `A = B` meskipun kesamaan bersifat komutatif, karena gerbang
@@ -298,27 +285,23 @@ perbaikan yang mengarah ke `register_axiom` / `add_hypothesis`.
 Jalur: `recheck_with_smt`.
 
 Setiap hipotesis dalam cakupan diterjemahkan ke ekspresi SMT melalui
-penerjemah bersama dan ditegaskan pada solver. Hipotesis yang tidak
-terterjemahkan dengan bersih dilewati (konservatif yang sahih — bekerja
-tanpa asumsi tersebut alih-alih menegaskan kebenaran hampa). Sebelum
-perbaikan, loop mengikat `Bool::new_const(name)` baru dan menegaskan
-**itu**, membuang proposisi hipotesis sepenuhnya. Solver melihat setiap
-hipotesis sebagai `h0 := true` terlepas dari isinya; pemeriksaan ulang
-yang seharusnya menemukan contoh penyangkal lolos secara diam-diam.
+penerjemah bersama dan ditegaskan pada solver, mempertahankan proposisi aktual
+yang dibawa oleh hipotesis tersebut alih-alih menegaskan Boolean placeholder
+yang opak. Hipotesis yang tidak dapat diterjemahkan dengan bersih dilewati
+secara konservatif (bekerja tanpa asumsi tersebut alih-alih menegaskan kebenaran
+hampa).
 
 ### `recheck_with_smt` — pelacakan sort untuk variabel bebas {#recheckwithsmt-sort-tracking-for-free-variables}
 
 Jalur: `interpolation::quantifier_eliminate`.
 
 Menelusuri AST formula melalui `collect_typed_variables_from_bool`
-untuk mengumpulkan sort aktual setiap variabel (Int, Bool, Real, Bool, …).
+untuk mengumpulkan sort aktual setiap variabel (`Int`, `Bool`, `Real`, …).
 Konstruksi variabel terikat menggunakan
 `Dynamic::fresh_const(name, &sort)` sehingga kuantor eksistensial
-mengikat konstanta SMT yang sama dengan yang muncul bebas di dalam
-tubuh. Sebelum perbaikan, semua variabel secara bawaan menjadi Bool,
-yang membuat taktik QE beroperasi pada kuantor hampa (SMT membedakan
-konstanta berdasarkan nama DAN sort, sehingga `Bool::new_const("x")`
-tidak mengikat `Int::new_const("x")` yang bebas).
+mengikat konstanta SMT persis (cocok baik nama maupun sort-nya) yang
+muncul bebas di dalam tubuh, sehingga mencegah kuantifikasi hampa lintas
+sort yang tidak cocok.
 
 ## Konteks hipotesis {#hypothesis-context}
 
@@ -416,10 +399,9 @@ Saat mengimplementasikan `validate_<new_rule>`:
 
 ## Korpus pengujian regresi {#regression-test-corpus}
 
-Setiap gerbang dikunci oleh pengujian regresi yang menyusun term bukti
-yang sebelum perbaikan akan lolos secara diam-diam dan memastikan bahwa
-setelah perbaikan term tersebut ditolak. Korpus ini berada di bawah
-rangkaian pengujian `verification`:
+Setiap gerbang dikunci oleh pengujian regresi negatif yang menyusun term bukti
+cacat atau tidak cocok dan memastikan bahwa validator menolaknya. Korpus ini
+berada di bawah `crates/verum_verification/tests/`:
 
 - `inference_rule_soundness.rs` — aturan tak dikenal + aritas + gerbang
   bentuk kuantor.

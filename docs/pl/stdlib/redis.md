@@ -5,7 +5,7 @@ description: "Wielozadaniowy klient Redis w Pierścieniu 5 — kodek RESP2/RESP3
 status: regression-only
 locale: "pl"
 canonicalId: "stdlib/redis"
-canonicalSha256: "f37a04cbb98100be"
+canonicalSha256: "5ba8be8de5d2cf77"
 slug: "/pl/docs/stdlib/redis"
 ---
 
@@ -113,7 +113,7 @@ zostaje zwolnione.
 
 ### `RedisError` {#rediserror}
 
-`RedisError` implementuje `Display` i `Debug`: `NotFound(Text)`,
+`RedisError` implementuje `Display`, `Debug`, `PartialEq` i `Eq`: `NotFound(Text)`,
 `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`,
 `TypeMismatch { public expected: Text, public found: Text }`,
 `RedirectLoop { public hops: Int }` oraz `Backend(Text)`.
@@ -342,7 +342,7 @@ odrębne od pustych `BulkString` / `Array`.
 
 - **Kodowanie:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Dekodowanie:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` oraz `Cursor.remaining_bytes(&self) -> List<Byte>`. Ogranicza głębokość zagnieżdżenia do 64, a napisy typu bulk do 512 MiB.
-- **`RespError` (8 wariantów, `Display` + `Debug`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 wariantów, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Status {#status}
 

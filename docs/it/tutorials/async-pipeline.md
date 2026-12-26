@@ -4,7 +4,7 @@ title: Una pipeline asincrona con contropressione
 description: Fan-out, fan-in, canali limitati, retry e arresto controllato.
 locale: "it"
 canonicalId: "tutorials/async-pipeline"
-canonicalSha256: "2e1b0bd095d32163"
+canonicalSha256: "cdb2621d445d1453"
 slug: "/it/docs/tutorials/async-pipeline"
 ---
 
@@ -27,15 +27,18 @@ flowchart LR
     Writer -. "contropressione" .-> Parser
 ```
 
-Ogni fase è un task. I canali li collegano tra loro. La velocità del
-consumatore regola quella del produttore; i fallimenti attivano un retry
-con backoff esponenziale; `Ctrl+C` svuota la pipeline in modo controllato.
+Ogni fase è un task. Canali limitati li collegano tra loro. La velocità
+del consumatore regola quella del produttore; i fallimenti transitori di
+scrittura attivano un retry con backoff esponenziale; `Ctrl+C` svuota
+la pipeline in modo controllato.
 
 ## 1. Il dominio {#1-the-domain}
 
 `src/types.vr`:
 
 ```verum
+mount core.time.Instant;
+
 public type RawRecord is {
     line_no: Int,
     text: Text,
@@ -53,104 +56,118 @@ public type Severity is Debug | Info | Warn | Error;
 public type ValidRecord is ParsedRecord { self.message.len() > 0 };
 ```
 
-Il tipo di raffinamento su `ValidRecord` rende vincolante il contratto del
-validatore — un `ValidRecord` che arriva al writer è garantito non vuoto.
+Il raffinamento su `ValidRecord` rende portante il contratto del
+validatore — un `ValidRecord` al writer è garantito non vuoto.
 
 ## 2. Fase 1: Reader {#2-stage-1-reader}
 
 `src/reader.vr`:
 
 ```verum
-mount core.async.*;
-mount core.io.*;
+mount core.async.channel.Sender;
+mount core.base.result.Error;
+mount core.context.standard.Logger;
+mount core.io.buffer.BufReader;
+mount core.io.stdio.stdin;
+mount core.sync.atomic.{AtomicBool, MemoryOrdering};
 mount .self.types.RawRecord;
 
-public async fn read_from_stdin(tx: Sender<RawRecord>)
-    using [Logger]
-    -> Result<Int, Error>
-{
-    let stdin = stdin();
-    let mut reader = BufReader.new(stdin.lock());
+public async fn read_from_stdin(
+    worker_txs: List<Sender<RawRecord>>,
+    stopping: Shared<AtomicBool>,
+) -> Result<Int, Error> using [Logger] {
+    let input = stdin();
+    let mut reader = BufReader.new(input.lock());
     let mut line_no = 0;
 
-    loop {
-        // `BufReader.next_line_async` restituisce `IoResult<Maybe<Text>>`;
-        // EOF è `Maybe.None`. Non esiste `read_line_async` e nemmeno
-        // il controllo EOF basato su 0 byte letti che esso implicava.
-        match reader.next_line_async().await? {
+    while !stopping.load(MemoryOrdering.Acquire) {
+        // `BufReader.next_line_async` restituisce `IoResult<Maybe<Text>>`
+        // (`Maybe.None` a EOF).
+        match reader.next_line_async().await.map_err(|e| Error.new(f"{e}"))? {
             Maybe.None => break,                          // EOF
             Maybe.Some(line) => {
+                let target = line_no % worker_txs.len();
                 line_no += 1;
                 let rec = RawRecord {
                     line_no,
-                    text: line.trim_end().to_string(),
+                    text: line.trim_end(),
                 };
-                // Se la coda è piena, sospendi — il produttore attende il consumatore.
-                if tx.send(rec).await.is_err() { break; } // pipeline chiusa
+                // `send_async` cede il controllo quando il canale è pieno — contropressione.
+                if worker_txs[target].send_async(rec).await.is_err() {
+                    break;                                // pipeline chiusa
+                }
             }
         }
     }
-    Logger.info(&f"reader finished: {line_no} lines");
+    // Il drop di `worker_txs` chiude ogni canale dei worker e propaga EOF.
+    Logger.info(f"reader finished: {line_no} lines");
     Result.Ok(line_no)
 }
 ```
 
-`tx.send` si sospende quando il canale è pieno — questa è la contropressione.
+`send_async` si sospende quando un canale limitato è pieno — questa è la
+contropressione. Il fan-out round-robin su un canale per ciascun worker
+parser preserva la proprietà a singolo consumatore di ogni
+`Receiver<RawRecord>`.
 
 ## 3. Fase 2: Parser (N worker) {#3-stage-2-parser-n-workers}
 
 `src/parser.vr`:
 
 ```verum
-mount core.async.*;
-mount core.text.*;
-mount .self.types.*;
+mount core.async.channel.{Receiver, Sender};
+mount core.base.result.Error;
+mount core.context.standard.Logger;
+mount core.text.Text;
+mount core.time.Instant;
+mount .self.types.{ParsedRecord, RawRecord, Severity};
 
 public async fn parse_loop(
-    mut rx: Receiver<RawRecord>,
+    rx: Receiver<RawRecord>,
     tx: Sender<ParsedRecord>,
 ) -> Result<Int, Error> using [Logger] {
     let mut processed = 0;
 
-    while let Maybe.Some(raw) = rx.recv().await {
+    while let Maybe.Some(raw) = rx.recv_fut().await {
         match parse_one(&raw) {
             Result.Ok(parsed) => {
-                if tx.send(parsed).await.is_err() { break; }
+                if tx.send_async(parsed).await.is_err() { break; }
                 processed += 1;
             }
             Result.Err(e) => {
-                Logger.warn(&f"parse error at line {raw.line_no}: {e}");
+                Logger.warn(f"parse error at line {raw.line_no}: {e}");
             }
         }
     }
-    Logger.info(&f"parser worker finished: {processed}");
+    Logger.info(f"parser worker finished: {processed}");
     Result.Ok(processed)
 }
 
 fn parse_one(raw: &RawRecord) -> Result<ParsedRecord, Error> {
     // Formato: "TIMESTAMP SEVERITY MESSAGE..."
-    let parts: List<&Text> = raw.text.splitn(3, &" ").collect();
+    // `Text.splitn` restituisce direttamente `List<Text>`.
+    let parts: List<Text> = raw.text.splitn(3, &" ");
     if parts.len() < 3 {
-        return Result.Err(Error.new(&"not enough fields"));
+        return Result.Err(Error.new("not enough fields"));
     }
-    let timestamp = parse_timestamp(parts[0])?;
+    let timestamp = parse_timestamp(&parts[0])?;
     let severity = match parts[1].as_str() {
         "DEBUG" => Severity.Debug,
         "INFO"  => Severity.Info,
         "WARN"  => Severity.Warn,
         "ERROR" => Severity.Error,
-        s       => return Result.Err(Error.new(&f"bad severity: {s}")),
+        s       => return Result.Err(Error.new(f"bad severity: {s}")),
     };
     Result.Ok(ParsedRecord {
         line_no: raw.line_no,
         timestamp,
         severity,
-        message: parts[2].to_string(),
+        message: parts[2].clone(),
     })
 }
 
-fn parse_timestamp(s: &Text) -> Result<Instant, Error> {
-    // Stub — un parser reale gestirebbe ISO 8601 ecc.
+fn parse_timestamp(_s: &Text) -> Result<Instant, Error> {
+    // Stub — un parser di produzione decodificherebbe timestamp ISO 8601.
     Result.Ok(Instant.now())
 }
 ```
@@ -160,28 +177,30 @@ fn parse_timestamp(s: &Text) -> Result<Instant, Error> {
 `src/validator.vr`:
 
 ```verum
-mount core.async.*;
-mount .self.types.*;
+mount core.async.channel.{Receiver, Sender};
+mount core.base.result.Error;
+mount core.context.standard.Logger;
+mount .self.types.{ParsedRecord, ValidRecord};
 
 public async fn validate_loop(
-    mut rx: Receiver<ParsedRecord>,
+    rx: Receiver<ParsedRecord>,
     tx: Sender<ValidRecord>,
 ) -> Result<Int, Error> using [Logger] {
     let mut valid = 0;
     let mut invalid = 0;
 
-    while let Maybe.Some(rec) = rx.recv().await {
+    while let Maybe.Some(rec) = rx.recv_fut().await {
         if rec.message.is_empty() {
             invalid += 1;
-            Logger.debug(&f"dropping empty message line {rec.line_no}");
+            Logger.debug(f"dropping empty message line {rec.line_no}");
             continue;
         }
         // Promuove ParsedRecord -> ValidRecord (raffinamento verificato).
         let vr: ValidRecord = rec;
-        if tx.send(vr).await.is_err() { break; }
+        if tx.send_async(vr).await.is_err() { break; }
         valid += 1;
     }
-    Logger.info(&f"validator finished: {valid} valid, {invalid} dropped");
+    Logger.info(f"validator finished: {valid} valid, {invalid} dropped");
     Result.Ok(valid)
 }
 ```
@@ -191,55 +210,51 @@ public async fn validate_loop(
 `src/writer.vr`:
 
 ```verum
-mount core.async.*;
-mount core.io.*;
-mount .self.types.ValidRecord;
+mount core.async.channel.Receiver;
+mount core.async.spawn_config.RetryConfig;
+mount core.async.spawn_with.execute_with_retry_config;
+mount core.base.result.Error;
+mount core.context.standard.Logger;
+mount core.io.buffer.BufWriter;
+mount core.io.file.OpenOptions;
+mount core.io.path.Path;
+mount core.io.protocols.Write;
+mount .self.types.{Severity, ValidRecord};
 
 public async fn write_loop(
-    mut rx: Receiver<ValidRecord>,
+    rx: Receiver<ValidRecord>,
     path: &Path,
 ) -> Result<Int, Error> using [Logger] {
-    // `open_async` non esiste; il punto di ingresso asincrono è
-    // `AsyncFile.open_with_options`. Inoltre i metodi builder di OpenOptions
-    // prendono `&mut self`, quindi vanno chiamati su una variabile LEGATA —
-    // concatenarli direttamente su `new()` provoca un dereferenziamento nullo.
+    // I builder di `OpenOptions` prendono `&mut self`, quindi vanno chiamati su una variabile associata.
     let mut opts = OpenOptions.new();
     opts.create(true);
     opts.append(true);
-    let file = AsyncFile.open_with_options(path, &opts).await?;
+    let file = opts.open(path.as_str()).map_err(|e| Error.new(f"{e}"))?;
     let mut writer = BufWriter.new(file);
     let mut written = 0;
 
-    while let Maybe.Some(rec) = rx.recv().await {
+    while let Maybe.Some(rec) = rx.recv_fut().await {
         let line = format_record(&rec);
 
-        // Retry con backoff esponenziale su fallimenti transitori di scrittura.
+        // Riprova con backoff esponenziale su fallimenti transitori di scrittura.
+        // `execute_with_retry_config` è sincrono e accetta
+        // `fn() -> Result<T, Text>` più una `RetryConfig`.
         let result = execute_with_retry_config(
-            // `write_all` proviene dal protocollo `Write` ed è
-            // SINCRONO — `BufWriter` non ha un writer asincrono.
-            || writer.write_all(line.as_bytes()),
-            // `RetryConfig` ha esattamente quattro campi, e
-            // `backoff_factor` è un moltiplicatore Int, non Float.
-            // Non esiste alcun campo `jitter`.
-            RetryConfig {
-                max_retries: 3,
-                initial_delay_ms: 50,
-                max_delay_ms: 500,
-                backoff_factor: 2,
-            }
-        ).await;
+            || writer.write_all(line.as_bytes()).map_err(|e| f"{e}"),
+            RetryConfig.new(3, 50, 500, 2),
+        );
 
         match result {
             Result.Ok(_)  => { written += 1; }
             Result.Err(e) => {
-                Logger.error(&f"write failed after retries: {e}");
+                Logger.error(f"write failed after retries: {e}");
                 break;          // propaga il fallimento alla nursery
             }
         }
     }
 
-    writer.flush_async().await?;
-    Logger.info(&f"writer finished: {written} records");
+    writer.flush().map_err(|e| Error.new(f"{e}"))?;
+    Logger.info(f"writer finished: {written} records");
     Result.Ok(written)
 }
 
@@ -254,40 +269,84 @@ fn format_record(rec: &ValidRecord) -> Text {
 }
 ```
 
+Quando si scrive direttamente su un `AsyncFile` (senza `BufWriter`),
+aprilo con `AsyncFile.open_with_options(path.as_str(), &opts).await?` e
+chiama `file.write_all(...).await?` e `file.flush().await?` (oppure la
+funzione libera `core.async.io_protocols.flush_async` per tipi
+`AsyncWrite` generici).
+
 ## 6. Orchestrazione — la nursery {#6-orchestration-the-nursery}
 
 `src/main.vr`:
 
 ```verum
-mount core.async.*;
-mount core.io.*;
+mount core.async.channel.{Receiver, Sender, bounded};
+mount core.async.executor.RuntimeBuilder;
 mount core.base.env;
-mount .self.reader.read_from_stdin;
+mount core.base.result.Error;
+mount core.context.standard.{ContextLogLevel, ContextLogRecord, Logger};
+mount core.io.path.Path;
+mount core.signal.ctrl_c;
+mount core.sync.atomic.{AtomicBool, MemoryOrdering};
 mount .self.parser.parse_loop;
+mount .self.reader.read_from_stdin;
+mount .self.types.{ParsedRecord, RawRecord, ValidRecord};
 mount .self.validator.validate_loop;
 mount .self.writer.write_loop;
-mount .self.types.*;
 
 const PARSER_WORKERS: Int = 4;
 const CHANNEL_CAPACITY: Int = 1024;
 
+public type StdoutLogger is {
+    min_level: ContextLogLevel,
+};
+
+implement StdoutLogger {
+    public fn new(min_level: ContextLogLevel) -> StdoutLogger {
+        StdoutLogger { min_level }
+    }
+
+    public fn log(&self, level: ContextLogLevel, message: Text) {
+        if self.is_enabled(level) {
+            print(f"[{level.name()}] {message}");
+        }
+    }
+    public fn log_record(&self, record: ContextLogRecord) { self.log(record.level, record.message); }
+    public fn is_enabled(&self, level: ContextLogLevel) -> Bool { level.is_enabled(self.min_level) }
+    public fn trace(&self, message: Text) { self.log(ContextLogLevel.Trace, message); }
+    public fn debug(&self, message: Text) { self.log(ContextLogLevel.Debug, message); }
+    public fn info(&self, message: Text)  { self.log(ContextLogLevel.Info, message); }
+    public fn warn(&self, message: Text)  { self.log(ContextLogLevel.Warn, message); }
+    public fn error(&self, message: Text) { self.log(ContextLogLevel.Error, message); }
+    public fn fatal(&self, message: Text) { self.log(ContextLogLevel.Fatal, message); }
+}
+
 async fn run_pipeline(output_path: &Path) -> Result<(), Error> using [Logger] {
     // Collega le fasi.
-    let (raw_tx,   raw_rx)   = bounded<RawRecord>(CHANNEL_CAPACITY);
+    let mut worker_txs: List<Sender<RawRecord>> = List.with_capacity(PARSER_WORKERS);
+    let mut worker_rxs: List<Receiver<RawRecord>> = List.with_capacity(PARSER_WORKERS);
+    for _ in 0..PARSER_WORKERS {
+        let (tx, rx) = bounded<RawRecord>(CHANNEL_CAPACITY);
+        worker_txs.push(tx);
+        worker_rxs.push(rx);
+    }
     let (parsed_tx, parsed_rx) = bounded<ParsedRecord>(CHANNEL_CAPACITY);
     let (valid_tx, valid_rx) = bounded<ValidRecord>(CHANNEL_CAPACITY);
 
+    let stopping = Shared.new(AtomicBool.new(false));
+    let reader_stop = stopping.clone();
+    let signal_stop = stopping.clone();
+
     nursery(on_error: cancel_all) {
         // Fase 1: reader (singolo)
-        spawn read_from_stdin(raw_tx);
+        spawn read_from_stdin(worker_txs, reader_stop);
 
         // Fase 2: worker parser (N)
-        for worker_id in 0..PARSER_WORKERS {
-            let rx = raw_rx.clone();
+        for rx in worker_rxs {
             let tx = parsed_tx.clone();
             spawn parse_loop(rx, tx);
         }
-        drop(parsed_tx);                    // ultimo clone rilasciato; EOF si propaga
+        drop(parsed_tx);                    // restano solo i cloni dei worker; EOF si propaga
 
         // Fase 3: validator (singolo)
         spawn validate_loop(parsed_rx, valid_tx);
@@ -295,18 +354,17 @@ async fn run_pipeline(output_path: &Path) -> Result<(), Error> using [Logger] {
         // Fase 4: writer (singolo)
         spawn write_loop(valid_rx, output_path);
 
-        // Gestore dei segnali: Ctrl+C avvia uno svuotamento controllato.
+        // Gestore dei segnali: Ctrl+C imposta il flag di arresto così il reader svuota in modo pulito.
         spawn async move {
-            wait_for_signal(Signal.Interrupt).await;
-            Logger.info(&"Ctrl+C received; draining pipeline…");
-            // Rilasciare tutti i mittenti propaga EOF attraverso ogni fase.
-            drop(raw_tx);
+            let _ = ctrl_c().await;
+            Logger.info("Ctrl+C received; draining pipeline…");
+            signal_stop.store(true, MemoryOrdering.Release);
         };
 
-        // La nursery attende tutti i task figli.
+        // La nursery attende ogni task figlio.
     } recover |e| {
-        Logger.error(&f"pipeline error: {e:?}");
-        return Result.Err(Error.new(&"pipeline failed"));
+        Logger.error(f"pipeline error: {e:?}");
+        return Result.Err(Error.new("pipeline failed"));
     }
 
     Result.Ok(())
@@ -314,9 +372,10 @@ async fn run_pipeline(output_path: &Path) -> Result<(), Error> using [Logger] {
 
 fn main() {
     let args = env.args();
-    let out_path = args.get(1)
-        .map(|s| Path.from(s.as_str()))
-        .unwrap_or(Path.from(&"ingest.log"));
+    let out_path = match args.get(1) {
+        Maybe.Some(s) => Path.from_str(s),
+        Maybe.None    => Path.from_str(&"ingest.log"),
+    };
 
     let rt = RuntimeBuilder.new()
         .enable_work_stealing()
@@ -325,8 +384,8 @@ fn main() {
         .build();
 
     rt.block_on(async {
-        provide Logger = ConsoleLogger.new(LogLevel.Info) in {
-            run_pipeline(&out_path).await.expect("pipeline")
+        provide Logger = StdoutLogger.new(ContextLogLevel.Info) in {
+            run_pipeline(&out_path).await.expect("pipeline");
         }
     });
 }
@@ -339,31 +398,23 @@ fn main() {
 Il reader invia a 10 K/sec; il parser riesce a gestire 4 K/sec; il writer 2 K/sec.
 
 - Il canale del writer (capacità 1024) si riempie.
-- Il validator si sospende su `tx.send` — contropressione.
+- Il validator si sospende su `tx.send_async` — contropressione.
 - Il canale di uscita del parser si riempie.
-- I parser si sospendono sul proprio `tx.send`.
-- Il canale raw si riempie.
-- Il reader si sospende su `tx.send`.
+- I parser si sospendono sul proprio `tx.send_async`.
+- I canali dei worker raw si riempiono.
+- Il reader si sospende su `worker_txs[target].send_async`.
 - Il ritmo di ingresso si autoregola su quello del writer.
 
 La memoria non esplode; nessun messaggio viene perso.
 
 ### Un worker parser va in panic {#a-parser-worker-panics}
 
-- Il future del task andato in panic restituisce `Err(JoinError.Panicked)`.
+- Il future del task andato in panic restituisce `Result.Err(JoinError.Panicked)`.
 - `on_error: cancel_all` della nursery cancella tutti i task fratelli.
 - Ogni fase rileva un canale chiuso ed esce in modo pulito.
 - Il blocco `recover` della nursery viene eseguito; restituiamo un errore da `run_pipeline`.
 
 ### Ctrl+C {#ctrl-c}
-
-- `wait_for_signal(Signal.Interrupt)` si risveglia.
-- Il task del segnale rilascia `raw_tx`. Poiché il reader detiene l'altro
-  clone del mittente, in realtà vengono rilasciati entrambi: il nostro `raw_tx` locale e,
-  dopo che il task del segnale rilascia il proprio clone, il mittente del reader resta ancora
-  attivo — ma il reader viene avvisato tramite un meccanismo di cancellazione separato...
-
-Correggiamo l'arresto:
 
 :::caution{title="Copertura di cancellazione e pulizia"}
 
@@ -372,48 +423,76 @@ L'arresto completo dipende ancora dalla propagazione della cancellazione e dalla
 risorse; la durata nativa delle guardie rimane incompleta. Verifica l'intero flusso
 nel backend selezionato. Vedi
 [Condivisione dello stato tra task](/it/docs/cookbook/shared-state).
+
 :::
 
-```verum
-// Arresto tramite flag condiviso
-let stopping = Shared.new(AtomicBool.new(false));
-let s_clone = stopping.clone();
-spawn async move {
-    wait_for_signal(Signal.Interrupt).await;
-    s_clone.store(true, MemoryOrdering.Release);
-};
+- `core.signal.ctrl_c().await` si risolve su `Signal.Int` (per insiemi di
+  segnali personalizzati come `SIGINT` e `SIGTERM`, chiama
+  `core.signal.wait_for(&[Signal.Int, Signal.Term]).await`).
+- Il task del segnale attiva `stopping.store(true, MemoryOrdering.Release)`.
+- Il reader rileva `stopping.load(MemoryOrdering.Acquire)`, esce dal
+  ciclo di lettura e rilascia `worker_txs`.
+- Il drop dei mittenti propaga EOF attraverso i parser, il validator e
+  il writer in ordine, cosicché ogni record nel buffer venga scritto su
+  disco prima che `run_pipeline` ritorni.
 
-// Nel reader:
-while !stopping.load(MemoryOrdering.Acquire) && /* ... */ {
-    // leggi la riga successiva
-}
-```
-
-O più semplicemente: usa un canale broadcast per le notifiche di arresto
-e `select!` in ogni fase.
+Per una cancellazione immediata su più fasi senza attendere la lettura
+corrente, combina un `CancellationToken` o un canale broadcast con
+`select { ... }` in ciascuna fase.
 
 ## 8. Test {#8-tests}
 
-```verum
-@cfg(test)
-module tests {
-    mount .super.*;
+`verum test` individua le funzioni di primo livello `@test` e `@property`
+nei file sotto `tests/`. Inserisci i test della pipeline in
+`tests/pipeline_test.vr`:
 
-    @test
-    async fn pipeline_preserves_count() {
-        // Inietta input fittizio tramite un Reader in memoria.
-        let input: List<Text> = (0..100).map(|i|
-            f"2026-04-15T00:00:{i:02} INFO Message {i}"
-        ).collect();
+```verum
+mount core.async.channel.bounded;
+mount core.async.timer.sleep;
+mount core.context.standard.{Clock, ContextLogLevel, ContextLogRecord, Logger};
+mount core.time.{Duration, Instant, SystemTime};
+mount cog.parser.parse_loop;
+mount cog.types.{ParsedRecord, RawRecord, ValidRecord};
+mount cog.validator.validate_loop;
+
+type SilentLogger is {};
+
+implement SilentLogger {
+    public fn log(&self, level: ContextLogLevel, message: Text) {}
+    public fn log_record(&self, record: ContextLogRecord) {}
+    public fn is_enabled(&self, level: ContextLogLevel) -> Bool { false }
+    public fn trace(&self, message: Text) {}
+    public fn debug(&self, message: Text) {}
+    public fn info(&self, message: Text) {}
+    public fn warn(&self, message: Text) {}
+    public fn error(&self, message: Text) {}
+    public fn fatal(&self, message: Text) {}
+}
+
+type TestWallClock is {};
+
+implement TestWallClock {
+    public fn now(&self) -> Instant { Instant.now() }
+    public fn system_time(&self) -> SystemTime { SystemTime.now() }
+    public fn sleep(&self, duration: Duration) { let _ = sleep(duration); }
+}
+
+@test
+async fn pipeline_preserves_count() {
+    provide Logger = SilentLogger {} {
+        let mut input: List<Text> = List.with_capacity(100);
+        for i in 0..100 {
+            input.push(f"2026-04-15T00:00:{i:02} INFO Message {i}");
+        }
 
         let (raw_tx, raw_rx) = bounded<RawRecord>(16);
         let (parsed_tx, parsed_rx) = bounded<ParsedRecord>(16);
-        let (valid_tx, mut valid_rx) = bounded<ValidRecord>(16);
+        let (valid_tx, valid_rx) = bounded<ValidRecord>(16);
 
         nursery {
             spawn async move {
                 for (i, line) in input.iter().enumerate() {
-                    raw_tx.send(RawRecord { line_no: i + 1, text: line.clone() })
+                    raw_tx.send_async(RawRecord { line_no: i + 1, text: line.clone() })
                         .await.unwrap();
                 }
             };
@@ -421,29 +500,31 @@ module tests {
             spawn validate_loop(parsed_rx, valid_tx);
 
             let mut count = 0;
-            while let Maybe.Some(_r) = valid_rx.recv().await { count += 1; }
+            while let Maybe.Some(_r) = valid_rx.recv_fut().await { count += 1; }
             assert_eq(count, 100);
         }
     }
+}
 
-    @test
-    async fn backpressure_throttles_sender() using [Clock] {
-        // Consumatore lento: attesa dopo ogni recv.
-        let (tx, mut rx) = bounded<Int>(4);
+@test
+async fn backpressure_throttles_sender() {
+    provide Clock = TestWallClock {} {
+        // Consumatore lento: attesa dopo ogni ricezione.
+        let (tx, rx) = bounded<Int>(4);
 
         let sender_start = Clock.now();
         spawn async move {
             for i in 0..10 {
-                tx.send(i).await.unwrap();
+                tx.send_async(i).await.unwrap();
             }
         };
 
         for _ in 0..10 {
-            let _ = rx.recv().await.unwrap();
-            sleep(50.millis()).await;
+            let _ = rx.recv_fut().await.unwrap();
+            sleep(Duration.millis(50)).await;
         }
 
-        let elapsed = Clock.now() - sender_start;
+        let elapsed = Clock.now().saturating_duration_since(sender_start);
         assert(elapsed.as_millis() >= 450);      // 9 attese × 50 ms
     }
 }
@@ -452,34 +533,40 @@ module tests {
 ## 9. Esecuzione {#9-run}
 
 ```bash
+$ verum test
+   test pipeline_test::pipeline_preserves_count      ... ok
+   test pipeline_test::backpressure_throttles_sender ... ok
+   all 2 tests passed
+
 $ verum build --release
 $ cat logs.txt | ./target/release/ingest output.log
-[info] parser worker finished: 2500
-[info] parser worker finished: 2503
-[info] parser worker finished: 2497
-[info] parser worker finished: 2500
-[info] reader finished: 10000 lines
-[info] validator finished: 9998 valid, 2 dropped
-[info] writer finished: 9998 records
+[INFO] parser worker finished: 2500
+[INFO] parser worker finished: 2503
+[INFO] parser worker finished: 2497
+[INFO] parser worker finished: 2500
+[INFO] reader finished: 10000 lines
+[INFO] validator finished: 9998 valid, 2 dropped
+[INFO] writer finished: 9998 records
 ```
 
 ## Cosa hai imparato {#what-you-learned}
 
 - **Canali come collante della pipeline.** Ogni fase è un task; i canali
-  limitati forniscono automaticamente la contropressione.
+  limitati forniscono automaticamente la contropressione tramite `send_async`
+  e `recv_fut`.
 - **Nursery per la gestione del ciclo di vita.** Ogni task generato termina
-  prima della pipeline o viene cancellato insieme ad essa.
-- **Retry + circuit breaker** si compongono in modo naturale attorno alle fasi
-  che effettuano I/O.
-- **Arresto controllato** tramite flag + task per i segnali — nessuna perdita
-  di dati indotta da `Ctrl+C`.
+  o viene cancellato insieme alla pipeline.
+- **Retry con backoff esponenziale** tramite `execute_with_retry_config`
+  e `RetryConfig` attorno alle fasi che effettuano I/O.
+- **Arresto controllato** tramite `core.signal.ctrl_c` e un flag di arresto
+  `AtomicBool` — svuotando gli elementi bufferizzati prima dell'uscita.
 - **Tipi di raffinamento ai confini tra fasi.** `ValidRecord` codifica nel tipo
   la garanzia che il validatore ha svolto il proprio compito.
 
 ## Prossimi passi {#next}
 
 - **Pipeline distribuita**: sostituisci i canali con protocolli di rete
-  (`net.tcp`) e serializza con `@derive(Serialize)`.
+  (`core.net.tcp`) e serializza i record in modo pulito.
 - **Elaborazione exactly-once**: aggiungi un journal su disco + writer
   idempotenti.
 - **Metriche**: aggiungi un contesto `Metrics`; ogni fase registra

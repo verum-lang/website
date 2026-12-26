@@ -5,7 +5,7 @@ description: Cliente Redis multiúso no Anel 5 — codec RESP2/RESP3, cliente TC
 status: regression-only
 locale: "pt-br"
 canonicalId: "stdlib/redis"
-canonicalSha256: "f37a04cbb98100be"
+canonicalSha256: "5ba8be8de5d2cf77"
 slug: "/pt-br/docs/stdlib/redis"
 ---
 
@@ -96,7 +96,7 @@ Cada chamada `exec`, `exec_bytes` ou `exec_pipeline` adquire uma permissão do s
 
 ### `RedisError` {#rediserror}
 
-`RedisError` implementa `Display` e `Debug`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` e `Backend(Text)`.
+`RedisError` implementa `Display`, `Debug`, `PartialEq` e `Eq`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` e `Backend(Text)`.
 
 ## Comandos tipados (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
@@ -299,7 +299,7 @@ Todos os cinco auxiliares são `async` e reexportados em `core.redis`:
 
 - **Codificação:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Decodificação:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` e `Cursor.remaining_bytes(&self) -> List<Byte>`. Limita a profundidade de aninhamento a 64 e strings bulk a 512 MiB.
-- **`RespError` (8 variantes, `Display` + `Debug`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 variantes, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Status {#status}
 

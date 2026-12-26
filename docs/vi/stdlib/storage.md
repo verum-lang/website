@@ -5,7 +5,7 @@ description: "Hệ thống con lưu trữ đối tượng độc lập với bac
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/storage"
-canonicalSha256: "58b1b6b06650ed2f"
+canonicalSha256: "173c51f0d153ac4d"
 slug: "/vi/docs/stdlib/storage"
 ---
 
@@ -148,7 +148,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Phân loại lỗi {#error-taxonomy}
 
-`StorageError` triển khai `Display` và `Debug` (nó không triển khai `PartialEq` hay `Eq`):
+`StorageError` triển khai `Display`, `Debug`, `PartialEq`, và `Eq` (bằng cấu trúc trên tất cả biến thể và tải trọng):
 
 | Biến thể | Tải trọng | Ý nghĩa |
 | --- | --- | --- |

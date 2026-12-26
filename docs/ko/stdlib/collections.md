@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — 모든 �
 status: partial
 locale: "ko"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f4d3cc655e034a4e"
+canonicalSha256: "133b1ef06cf1ead6"
 slug: "/ko/docs/stdlib/collections"
 ---
 
@@ -1356,9 +1356,16 @@ macOS에서는 네이티브 컴파일이 `binary_search_by_key`의 슬라이스 
 
 ### `LruCache<K, V>` {#lrucache}
 
-동등한 키를 삽입하면 그 값을 교체하고 이전 값을 반환합니다. `get`은 일치하는
-엔트리를 가장 최근에 사용된 위치로 이동시킵니다. `peek`는 위치를 변경하지
-않습니다. 두 메서드 모두 소유된 복사본을 반환하며 `V: Clone`을 요구합니다.
+동등한 키를 삽입하면 그 값을 교체하고 이전 값을 반환합니다.
+`get(&mut self, key: &K) -> Maybe<V>`는 일치하는 엔트리를 가장 최근에 사용된
+위치로 이동시키고 소유된 복사본을 반환합니다(`V: Clone` 필요).
+`get_mut(&mut self, @noescape key: &K) -> Maybe<&mut V>` 역시 존재하는 키를
+가장 최근에 사용된 항목으로 표시하고 `hits()` / `misses()`를 갱신하지만,
+`V: Clone` 없이 저장된 값을 제자리에서 가변 대여하므로 제자리(in-place)
+갱신이나 `Clone`이 아닌 상태 저장 값에 적합합니다(`@noescape` 키 바운드는
+반환된 `&mut V`가 오직 `&mut self`에만 연결되도록 유지하므로, `insert`,
+`remove`, `clear`로 캐시를 변경하기 전에 대여를 종료하십시오).
+`peek`는 엔트리의 위치를 변경하지 않고 소유된 복사본을 반환합니다(`V: Clone`).
 키는 `Hash + Eq`를 요구합니다. `remove`는 아핀 값을 포함하여 저장된 값을
 호출자에게 이전합니다.
 
@@ -1369,9 +1376,12 @@ fn main() -> Int {
     let mut cache: LruCache<Int, Int> = LruCache.new(2);
     cache.insert(10, 100);
     cache.insert(20, 200);
+    if let Maybe.Some(slot) = cache.get_mut(&10) {
+        *slot += 5;
+    }
     let value = cache.get(&10).unwrap_or(-1);
     cache.insert(30, 300);
-    if value == 100 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
+    if value == 105 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
         0
     } else { 1 }
 }

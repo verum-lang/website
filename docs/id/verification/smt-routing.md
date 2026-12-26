@@ -4,7 +4,7 @@ title: Perutean SMT
 description: "Dokumentasi Verum: Perutean SMT."
 locale: "id"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "287184286f30d7a5"
+canonicalSha256: "5fce98da43f8c77d"
 slug: "/id/docs/verification/smt-routing"
 ---
 
@@ -93,11 +93,13 @@ kritis-keselamatan (*safety-critical*).
 
 ### `@verify(certified)` — portofolio plus validasi silang ortogonal {#verify-certified-portfolio-plus-orthogonal-cross-validation}
 
-Menjalankan `thorough` dan selain itu memeriksa ulang bukti yang dihasilkan
-dengan teknik ortogonal. Ketidaksepakatan menjadi galat build
-keras. Term bukti yang dihasilkan disematkan ke dalam arsip VBC
-sebagai sertifikat yang dapat diekspor (Coq / Lean / Dedukti / Metamath).
-Pengali batas waktu: 3×.
+Menjalankan `thorough` dan selain itu memeriksa ulang kewajiban yang dihasilkan
+dengan teknik ortogonal (`solve_cross_validate`). Ketidaksepakatan menjadi
+galat build keras. Term bukti asli tertutup diperiksa melalui `verum check-proof`
+(`.vproof` / `verum-native/1`). Perhatikan bahwa `verum export` mendukung
+`typed-ir` dan `owl2-fs` serta menolak format asisten pembuktian eksternal
+(Lean, Coq, Agda, Dedukti, Metamath) dengan kode keluar `106` sebelum menulis
+keluaran apa pun — lihat [Ekspor bukti](./proof-export.md). Pengali batas waktu: 3×.
 
 ### `@verify(synthesize)` — sintesis {#verify-synthesize-synthesis}
 
@@ -105,12 +107,11 @@ Memperlakukan kewajiban sebagai *masalah sintesis* — diberikan sebuah
 spesifikasi, pemverifikasi harus menghasilkan sebuah term yang
 memenuhinya alih-alih memeriksa term yang disediakan. Perute
 mengirimkan ke backend yang profil kapabilitasnya mencakup
-permukaan sintesis. Kewajiban harus membawa setidaknya satu
-deklarasi `synth-fun` (melalui `@synth_fun` atau konstruksi
-`SyGuSProblem` eksplisit); permintaan sintesis tanpa tanda tangan
+permukaan sintesis. Kewajiban harus membawa spesifikasi target sintesis
+`SyGuSProblem` eksplisit; permintaan sintesis tanpa tanda tangan
 fungsi target ditolak dengan galat yang jelas alih-alih
 secara diam-diam dirutekan melalui pemenuhan (*satisfiability*). Digunakan untuk
-pembuatan invarian, pengisian lubang, dan penulisan taktik.
+pembuatan invarian, pengisian lubang, dan pencarian taktik.
 Pengali batas waktu: 5×.
 
 ## Klasifikasi {#classification}
@@ -131,14 +132,18 @@ AST-nya:
 4. Cari `(theory-set, preference) → backend profile` dalam
    tabel kapabilitas.
 
-Statistik mengenai keputusan perutean akhir dipancarkan saat
-`--report smt`:
+Periksa keputusan perutean agregat dan statistik per teori dengan
+`verum smt-stats` (atau `verum smt-stats --json`):
 
-```
-profile                obligations   avg-ms   p95-ms   cache-hit
-arith-core                   3,281      12       48     88.2%
-strings + nlra                  502     34      120     76.1%
-portfolio                        47     56      210     50.0%
+```text
+  Strategy dispatch
+    Single-engine routing:     3783  ( 98.8%)
+    Parallel (thorough):         47  (  1.2%)
+    Cross-validated:              0  (  0.0%)
+
+  Per-theory breakdown
+    LIA        3281 goals,  100.0% solved,    12.00 ms avg
+    String      502 goals,   98.4% solved,    34.00 ms avg
 ```
 
 ## Cadangan (Fallback) {#fallback}
@@ -146,8 +151,7 @@ portfolio                        47     56      210     50.0%
 Verum memperlakukan backend sekunder bukan sebagai "pilihan kedua" melainkan sebagai
 **portofolio prosedur keputusan komplementer**. Backend yang berbeda
 memiliki kekuatan yang saling lepas: ketika satu mengembalikan `unknown` pada
-sebuah kewajiban, backend lain memiliki peluang besar untuk memutuskannya
-(diukur di seluruh rangkaian verifikasi stdlib), demikian pula
+sebuah kewajiban, backend lain sering kali memutuskannya, demikian pula
 sebaliknya. Cadangan ini otomatis dan transparan — pengguna tidak pernah
 memilih backend secara manual.
 
@@ -166,16 +170,14 @@ backend primer terlebih dahulu. Pada `Unknown`, cadangan
 mengirim ulang *kewajiban yang sama* ke backend komplementer
 dengan prosedur keputusan yang berbeda. Hasil:
 
-- `Unsat` dari backend mana pun → sasaran valid; term bukti
-  mencatat backend mana yang memutuskannya.
+- `Unsat` dari backend mana pun → sasaran valid; catatan bukti
+  mencatat profil backend mana yang memutuskannya.
 - `Sat` → contoh penyangkal, ditolak.
 - Semua `Unknown` → `SmtTimeout`, berlanjut ke taktik berikutnya
   atau dilaporkan sebagai belum terbukti.
 
-Konsumen sertifikat (`verum audit --framework-axioms`,
-pemutaran ulang LCF, ekspor Coq/Lean) melihat tag backend pada setiap
-term `SmtProof` sehingga mereka mengetahui kesahihan prosedur keputusan mana
-yang mereka andalkan.
+Telemetri dan metadata amplop mempertahankan tag backend pemutus sehingga
+auditor mengetahui prosedur keputusan mana yang menyelesaikan suatu kewajiban.
 
 ### Pemicu cadangan {#fallback-triggers}
 
@@ -251,41 +253,43 @@ dikirimkan sebagai umpan balik.
 ## Perute, kernel, dan TCB {#the-router-the-kernel-and-the-tcb}
 
 Perute kapabilitas memilih backend *mana* yang akan dikirimi; ia
-tidak memutuskan *apakah* hasilnya dapat dipercaya. Setiap keberhasilan SMT
-menghasilkan `SmtCertificate` — jejak bukti netral-backend
-yang dinormalisasi oleh lapisan ekstraksi bukti. Fungsi kernel
-`replay_smt_cert` merekonstruksi saksi `CoreTerm` dari
-sertifikat tersebut, dan rekonstruksi itu berjalan di dalam kernel
-tepercaya.
+tidak memasukkan hasil pemecah ke dalam kernel bukti minimal. Amplop
+`SmtCertificate` membawa byte jejak pemecah opak, tag backend, tag aturan,
+dan hash kewajiban. Di dalam `verum_kernel`, `replay_smt_cert` memvalidasi
+bidang-bidang amplop tersebut (versi skema, backend yang dikenali, jejak
+tidak kosong, tag aturan, dan hash kewajiban) lalu tanpa syarat
+mengembalikan `Err(KernelError.UnsupportedSmtCertificate)` — jejak pemecah
+SMT **tidak** direkonstruksi secara independen maupun dipercaya oleh kernel
+bukti.
 
-Inilah sebabnya setiap backend yang menjadi tujuan pengiriman perute berada
-**di luar** basis komputasi tepercaya Verum. Bug pada backend yang
-dirutekan yang menghasilkan `unsat` palsu akan gagal pada pemutaran ulang
-kernel; ia tidak dapat menerima teorema palsu. Lihat
+Akibatnya, kewajiban yang diselesaikan oleh SMT tetap menyisakan kepercayaan
+pada backend pemecah yang dirutekan dan lapisan terjemahan
+`verum_smt::translate` (validasi silang di bawah `@verify(reliable)` /
+`@verify(certified)` memitigasi cacat pemecah tunggal dengan mewajibkan
+kesepakatan independen, alih-alih memutar ulang langkah pemecah di dalam
+kernel). Penerimaan kernel independen berlaku bagi term bukti asli tertutup
+(`.vproof` / `verum-native/1`) yang diperiksa oleh `verum check-proof` dan
+`verum_proof`. Lihat
 **[Arsitektur → kernel tepercaya](/id/docs/architecture/trusted-kernel)**
-untuk jaminan struktural selengkapnya.
+untuk perhitungan batas kepercayaan selengkapnya.
 
 ## Permukaan keputusan `SolverChoice` {#the-solverchoice-decision-surface}
 
-Putusan perute adalah nilai `SolverChoice` bertipe. Variannya
-mencakup setiap hasil pengiriman:
+Secara internal, `verum_smt::capability_router::SolverChoice` mengklasifikasikan
+setiap hasil pengiriman ke dalam empat kategori perutean:
 
-| Varian | Kapan perute memilihnya |
-|--------|-------------------------|
-| `Primary { confidence, reason }` | kewajiban cocok dengan profil yang ditangani secara efisien oleh satu backend primer (mis. LIA, vektor bit, larik, MaxSMT, interpolasi) |
-| `Complementary { confidence, reason }` | string, FMF, sintesis, penalaran abduktif, non-linear-dengan-kuantor — profil di mana backend komplementer lebih diutamakan |
-| `Portfolio { timeout_ms, tie_breaker }` | kedua backend diluncurkan secara paralel, `unsat` pertama menang; `tie_breaker` mengurutkan hasil yang kembali bersamaan |
-| `CrossValidate { strictness, ... }` | `@verify(reliable)` dan `@verify(certified)` — kedua backend harus sepakat secara independen, `strictness` mengontrol tingkat ketatnya |
+| Kategori | Kapan perute memilihnya |
+|---|---|
+| Backend primer tunggal (`confidence`, `reason`) | Kewajiban cocok dengan profil yang ditangani secara efisien oleh backend primer (LIA, vektor bit, larik, MaxSMT, interpolasi). |
+| Backend komplementer tunggal (`confidence`, `reason`) | String, sekuens, pencarian model hingga, sintesis, penalaran abduktif, atau non-linear-dengan-kuantor di mana backend komplementer lebih diutamakan. |
+| `Portfolio { timeout_ms, tie_breaker }` | Kedua backend berjalan paralel dan jawaban definitif pertama menang; `tie_breaker` (`TieBreaker`) mengurutkan hasil yang kembali bersamaan. |
+| `CrossValidate { strictness, timeout_ms }` | `@verify(reliable)` dan `@verify(certified)` — kedua backend harus sepakat secara independen sesuai `CrossValidationStrictness` (`ResultOnly`, `WithModel`, atau `WithProof`). |
 
-Bidang `confidence` adalah skalar `[0.0, 1.0]` yang ditampilkan di
-`verum smt-stats --explain` sehingga pengguna dapat melihat alasan perute
-mengambil keputusan tersebut. `reason` adalah penjelasan berbentuk bebas yang
-dapat dibaca manusia yang dikirimkan ke dalam kronik audit.
-
-`TieBreaker` dan `CrossValidationStrictness` disebutkan dalam
-keluaran `--explain`; gerbang audit
-`verum smt-stats --routing-protocol` menyebutkan jumlah pengiriman
-per varian `SolverChoice`.
+Bidang `confidence` (`[0.0, 1.0]`) dan `reason` dicatat pada struct internal
+`SolverChoice` untuk diagnostik perutean dan pencatatan log. Pada CLI,
+hitungan perutean agregat (mesin tunggal, portofolio paralel, tervalidasi
+silang) serta statistik per teori diperiksa dengan `verum smt-stats` dan
+`verum smt-stats --json` (serta dibersihkan dengan `verum smt-stats --reset`).
 
 ## Backend khusus di luar kumpulan serbaguna {#specialised-backends-beyond-the-general-purpose-pool}
 
@@ -350,5 +354,5 @@ bergantung keras pada solver eksternal tertentu.
 - **[Arsitektur → integrasi SMT](/id/docs/architecture/smt-integration)**
   — penanganan internal kewajiban oleh kompiler.
 - **[Arsitektur → kernel tepercaya](/id/docs/architecture/trusted-kernel)**
-  — cara pemutaran ulang `SmtCertificate` menjaga setiap backend SMT berada di luar
-  TCB.
+  — batas kepercayaan yang memisahkan pemeriksaan term bukti asli dari validasi
+  amplop SMT (`Err(KernelError.UnsupportedSmtCertificate)`).

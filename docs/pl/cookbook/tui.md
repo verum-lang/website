@@ -3,7 +3,7 @@ title: Prosty interfejs TUI z pętlą Elm
 description: "Model / update / view — interaktywny licznik z core.term."
 locale: "pl"
 canonicalId: "cookbook/tui"
-canonicalSha256: "a7f49f744395e277"
+canonicalSha256: "855502c851096642"
 slug: "/pl/docs/cookbook/tui"
 ---
 
@@ -123,8 +123,9 @@ Zdarzenia wejściowe terminala (klawiatura, mysz, zmiana rozmiaru, wklejanie,
 fokus) trafiają przez `handle_event(&self, event: Event) -> Maybe<Self.Msg>`.
 Źródła czasowe oraz strumieniowe wykorzystują
 `subscriptions(&self) -> Subscription<Self.Msg>` z
-`core.term.app.subscription.interval(1.secs(), on_tick)`, `every`, `once`,
-`sub_from_stream` oraz `sub_batch`.
+`core.term.app.subscription.{interval, every, once, from_stream, batch}`
+(reeksportowanych z `core.term.app` jako `interval`, `every`, `once`,
+`sub_from_stream` oraz `sub_batch`).
 
 ### Układanie widżetów warstwowo {#layering-widgets}
 

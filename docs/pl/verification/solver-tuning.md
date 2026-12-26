@@ -4,7 +4,7 @@ title: "Strojenie solvera"
 description: "Kompletna dokumentacja referencyjna strojenia niezależnego od solvera silnika weryfikacji formalnej Verum — budżety, strategie, profile, nadpisania dla poszczególnych modułów, parametry podsystemów oraz przepisy przepływów pracy."
 locale: "pl"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/pl/docs/verification/solver-tuning"
 ---
 
@@ -87,7 +87,7 @@ Atrybut @verify(strategy)        ← nadpisanie dla pojedynczej funkcji
 Wygrywa warstwa **najbardziej szczegółowa**. Pełna kolejność pierwszeństwa
 (od najwyższego → do najniższego):
 
-1. Flaga CLI (`verum verify --timeout 60s`)
+1. Flaga CLI (`verum verify --timeout 60`, w całkowitych sekundach)
 2. Aktywny profil manifestu (`[verify.profiles.<name>]` przy użyciu
    `--verify-profile <name>`)
 3. Nadpisanie dla modułu w manifeście (`[verify.modules."<path>"]`)
@@ -718,8 +718,8 @@ proof_based        = true
 
 ## Telemetria i inspekcja {#telemetry-inspection}
 
-Po kompilacji z flagą `--smt-stats` sprawdź, co faktycznie osiągnęło
-każde ustawienie:
+Po kompilacji z `verum build --smt-stats` lub uruchomieniu
+`verum verify` sprawdź, co faktycznie osiągnęło każde ustawienie:
 
 ```bash
 verum smt-stats              # czytelne dla człowieka

@@ -5,7 +5,7 @@ description: 작업 중심 레시피 — 일반적인 Verum 작업을 위한 실
 slug: "/ko/docs/cookbook"
 locale: "ko"
 canonicalId: "cookbook/overview"
-canonicalSha256: "4039456d72d48ec8"
+canonicalSha256: "d12c166baf7975a2"
 ---
 
 # 쿡북 {#cookbook}
@@ -17,9 +17,9 @@ canonicalSha256: "4039456d72d48ec8"
 ## 데이터 입력받기 {#getting-data-in}
 
 - **[파일을 한 줄씩 읽기](/ko/docs/cookbook/file-io)** — `BufReader`, 비동기 변형, 안전한 쓰기.
-- **[JSON을 타입이 지정된 레코드로 파싱하기](/ko/docs/cookbook/json)** — 컴파일 타임 검증 JSON 리터럴, `@derive(Deserialize)`, 보간된 `json#"""..."""`, 동적 `Data` 접근.
+- **[JSON 파싱 및 검증](/ko/docs/cookbook/json)** — `JsonValue`로의 엄격한 런타임 파싱, 명시적 타입 지정 레코드 디코딩, 오류 처리 및 JSON Lines.
 - **[경계에서 검증하기](/ko/docs/cookbook/validation)** — 시스템 경계에서의 정제 타입; 타입이 지정된 오류 응답.
-- **[정규 표현식](/ko/docs/cookbook/regex)** — 컴파일 타임 검증 `rx#"..."` 리터럴, 캡처 그룹, 앵커링.
+- **[정규 표현식](/ko/docs/cookbook/regex)** — `Regex.new`를 이용한 패턴 컴파일, 매치 및 캡처 추출, 치환 및 분할.
 
 ## 외부와 통신하기 {#talking-to-the-world}
 
@@ -39,7 +39,7 @@ canonicalSha256: "4039456d72d48ec8"
 - **[제너레이터](/ko/docs/cookbook/generators)** — 동기 `fn*` 및 비동기 `async fn*` 이터레이터.
 - **[`nursery`를 활용한 구조적 동시성](/ko/docs/cookbook/nursery)** — 병렬 가져오기, 제한된 병렬성, 취소 의미론.
 - **[복원력](/ko/docs/cookbook/resilience)** — 재시도, 서킷 브레이커, 슈퍼비전 정책.
-- **[스케줄러](/ko/docs/cookbook/scheduler)** — 인터벌, 크론 형태 트리거, 우선순위 큐.
+- **[스케줄러](/ko/docs/cookbook/scheduler)** — `TimerInterval` 및 `Interval` 루프, 지터 적용 타이머, `CronExpr` 스케줄 및 데드라인 힙.
 
 ## 컬렉션과 상태 {#collections-state}
 
@@ -61,7 +61,7 @@ canonicalSha256: "4039456d72d48ec8"
 ## 메모리 {#memory}
 
 - **[실전에서의 참조](/ko/docs/cookbook/references)** — `&T` vs `&checked T` vs `&unsafe T` 사용 시점.
-- **[아레나](/ko/docs/cookbook/arenas)** — `GenerationalArena<T>`, 일괄 해제, 파서 트리.
+- **[아레나](/ko/docs/cookbook/arenas)** — `GenerationalArena`, 스냅샷 및 일괄 초기화, `MemStackAllocator`, 스코프 지정 할당 컨텍스트.
 
 ## 메타프로그래밍 {#metaprogramming}
 
@@ -69,7 +69,7 @@ canonicalSha256: "4039456d72d48ec8"
 
 ## 시스템 {#systems}
 
-- **[CLI 도구](/ko/docs/cookbook/cli-tool)** — 인자 파싱, 하위 명령, 설정 파일, 색상 오류 출력, 종료 코드.
+- **[CLI 도구](/ko/docs/cookbook/cli-tool)** — `core.cli` 앱 및 하위 명령, TOML 설정 파일, 오류 체인, 종료 코드 및 스피너.
 - **[Elm 루프로 만드는 TUI](/ko/docs/cookbook/tui)** — 7계층 터미널 프레임워크, 씬(scene), 이벤트 처리.
 - **[FFI](/ko/docs/cookbook/ffi)** — C 라이브러리 호출, 경계 계약, 소유권 이전.
 - **[셸 스크립팅](/ko/docs/cookbook/shell-scripting)** — 타입 안전 이스케이핑, 구조적 동시성, 타입 지정 명령 DSL.

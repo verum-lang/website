@@ -5,7 +5,7 @@ description: "V-LLSI 核心啟動與系統介面 — 直接系統呼叫、I/O �
 status: partial
 locale: "zh-tw"
 canonicalId: "stdlib/sys"
-canonicalSha256: "cdb7fee0c030d339"
+canonicalSha256: "6c9bbe4880d46e3e"
 slug: "/zh-tw/docs/stdlib/sys"
 ---
 
@@ -1035,7 +1035,7 @@ fn main() {
 }
 ```
 
-遞迴呼叫或另一個嘗試更新同一個儲存格的呼叫端會立即收到 `Result.Err(InterruptCellError.Busy)`。若回呼函式發生堆疊展開（unwind），守衛會釋放該儲存格，且後續存取將回傳 `InterruptCellError.Poisoned`。擁有該儲存格獨占存取權的呼叫端可使用 `get_mut()` 取得 `Result<&mut T, InterruptCellError>`。
+遞迴呼叫或另一個嘗試更新同一個儲存格的呼叫端會立即收到 `Result.Err(InterruptCellError.Busy)`。若回呼函式發生堆疊展開（unwind），守衛會釋放該儲存格，且後續存取將回傳 `InterruptCellError.Poisoned`。擁有該儲存格獨占存取權的呼叫端可使用 `get_mut()` 取得 `Result<&mut T, InterruptCellError>`。`InterruptCellError` 實作 `Display`、`Debug`、`PartialEq` 與 `Eq`。
 
 `with_disabled` 會在 `CriticalSection` 內套用相同的更新。在實作硬體中斷遮罩的目標上，其守衛會儲存並還原區域中斷遮罩。在託管（hosted）程序中，由作業系統控制該遮罩，並由儲存格的鎖來序列化更新操作。
 
@@ -1116,6 +1116,8 @@ public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> //
 Windows 標準串流透過 `GetStdHandle` 解析 `FileDesc.STDIN`、`FileDesc.STDOUT` 與 `FileDesc.STDERR`。其他檔案描述子則攜帶其既有的 Win32 控制代碼。同步讀寫會將位元組緩衝區傳給 `ReadFile` 或 `WriteFile`，並回報 Windows 所提供的位元組計數。讀取時若遭遇檔案結尾（EOF）或管線中斷（broken pipe），則回傳零位元組。
 
 `core.sys.windows.kernel32` 以系統呼叫慣例從 `kernel32.dll` 匯入 `GetStdHandle`、`GetLastError`、`ReadFile` 與 `WriteFile`，並宣告 `CreateFileW`、`VirtualAlloc` 與 `VirtualFree` 等檔案與虛擬記憶體 API。`NtCreateFile` 等原生檔案 API 則宣告於 `core.sys.windows.ntdll`。Windows I/O 完成連接埠驅動程式可作為 `core.sys.windows.IocpDriver` 使用。
+
+Winsock2 網路支援（`core.sys.windows.winsock2`，底層由 `ws2_32.dll` 支撐）自 `core.sys.windows` 重新匯出。雖然連線、定址與資料報輔助函式採用與 POSIX 相容的別名（`socket`、`connect`、`bind`、`listen`、`accept`、`accept4`、`send`、`recv`、`sendto`、`recvfrom`、`shutdown`、`getsockname`、`getpeername`），但 socket I/O 與關閉僅以明確的 `winsock_read`、`winsock_write` 與 `winsock_close` 名稱公開 — `core.sys.windows` 特意省略了裸露的 `read`、`write` 與 `close` 別名，以免跨模組遮蔽檔案／控制代碼操作。
 
 ---
 

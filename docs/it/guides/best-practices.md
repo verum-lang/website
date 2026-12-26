@@ -4,7 +4,7 @@ title: "Buone pratiche"
 description: "Pattern su cui convergono la stdlib e il codice Verum in produzione."
 locale: "it"
 canonicalId: "guides/best-practices"
-canonicalSha256: "d214b10ea179bef4"
+canonicalSha256: "eeaa67f1dcfd6845"
 slug: "/it/docs/guides/best-practices"
 ---
 
@@ -18,13 +18,15 @@ Brevi, netti e motivati.
 Verum mette a disposizione tipi di raffinamento, tipi somma, record e
 newtype. Usali in quest'ordine quando dai forma a un nuovo dominio.
 
-1. **Tipi di raffinamento** catturano gli invarianti: `Port is Int { 1..=65535 }`,
-   `NonEmpty<T> is List<T> { self.len() > 0 }`.
+1. **Tipi di raffinamento** catturano gli invarianti:
+   `type Port is Int { 1 <= self && self <= 65535 };`,
+   `type NonEmpty<T> is List<T> { self.len() > 0 };`.
 2. **Tipi somma** catturano le alternative che devono essere gestite in modo
-   esaustivo: `type Outcome is Success(Data) | Failure(Reason)`.
-3. **Record** raggruppano campi con nome: `type User is { id, name, email }`.
+   esaustivo: `type Outcome is Success(Data) | Failure(Reason);`.
+3. **Record** raggruppano campi con nome:
+   `type User is { id: UserId, name: Text, email: Text };`.
 4. **Newtype** distinguono primitive strutturalmente identiche:
-   `type UserId is (Int) { self > 0 }`.
+   `type UserId is (Int) { self > 0 };`.
 
 Non ricorrere a un semplice `Int` / `Text` quando un newtype è più appropriato.
 
@@ -82,8 +84,8 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 
 - **Usa `&T` come predefinito.** L'analisi di escape promuove la maggior parte
   di questi riferimenti.
-- **Richiedi esplicitamente `&checked T`** quando anche 1,2–1,7 ns contano e
-  vuoi che il compilatore dimostri che il controllo può essere omesso.
+- **Richiedi esplicitamente `&checked T`** quando anche un controllo CBGR
+  `< 15 ns` conta e vuoi che il compilatore dimostri che può essere omesso.
 - **Ricorri a `&unsafe T` solo** quando hai bisogno di FFI o primitive di basso
   livello; accompagnalo sempre con un commento `// SAFETY: ...`.
 
@@ -138,21 +140,25 @@ for x in xs.iter() {
 Gli iteratori si compongono, garantiscono la sicurezza sui limiti e abilitano
 varianti parallele o lazy senza refactoring.
 
-## Scrivi `@test` vicino al codice sotto test {#write-test-near-the-code-under-test}
+## Mantieni le suite `@test` organizzate sotto `tests/` {#write-test-near-the-code-under-test}
 
-I test unitari con `@test` risiedono nello stesso file del codice testato
-(oppure in un file `_test.vr` affiancato). I test di integrazione vanno in
-`tests/`. Non accumulare codice riservato ai test nel sorgente principale senza
-un filtro `@cfg(test)`.
+`verum test` individua ricorsivamente le funzioni `@test`, `@test_case` e
+`@property` di primo livello nei file `.vr` sotto `tests/` (i moduli inline
+`@cfg(test)` all'interno di `src/` non vengono individuati da `verum test`).
+Rispecchia la struttura dei moduli di `src/` dentro `tests/` — ad esempio
+`src/date.vr` abbinato a `tests/date_test.vr` — affinché i test unitari
+restino facili da individuare senza mescolare helper riservati ai test nei
+sorgenti di produzione.
 
 ```verum
-public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+// tests/date_test.vr
+mount my_cog.date.{parse_date};
 
-@cfg(test)
-module tests {
-    @test fn parses_iso_8601() { ... }
-    @test fn rejects_invalid() { ... }
-}
+@test
+fn parses_iso_8601() { ... }
+
+@test
+fn rejects_invalid() { ... }
 ```
 
 ## Test basati su proprietà per tutto ciò che è algebrico {#property-tests-for-anything-algebraic}
@@ -165,20 +171,36 @@ fn sort_is_idempotent(xs: List<Int>) {
 
 @property
 fn reverse_reverse_is_identity(xs: List<Int>) {
-    assert_eq(xs.reversed().reversed(), xs);
+    let mut ys = xs.clone();
+    ys.reverse();
+    ys.reverse();
+    assert_eq(ys, xs);
 }
 ```
 
-La VCS di Verum include un framework integrato per i test basati su proprietà.
-Usalo per invarianti di strutture dati, round-trip di parser e tutto ciò la cui
-specifica sia un'identità matematica.
+Il test runner di Verum include un framework integrato per i test basati su
+proprietà. Usalo per invarianti di strutture dati, round-trip di parser e
+tutto ciò la cui specifica sia un'identità matematica.
 
-## I benchmark appartengono accanto al codice che misurano {#benchmarks-belong-next-to-the-code-they-measure}
+## Mantieni focalizzati gli harness `@bench` {#keep-bench-harnesses-focused}
+
+`verum bench` individua le funzioni `@bench` senza argomenti sotto
+`benches/`, `tests/` e `src/` (tenerle in `benches/` separa la configurazione
+dei benchmark dal codice della libreria):
 
 ```verum
+// benches/fib_bench.vr
+mount my_cog.fib.{fibonacci_iterative};
+
+const ITERS: Int = 1_000;
+
 @bench
-fn bench_fibonacci_iter(b: &mut Bencher) {
-    b.iter(|| fibonacci_iterative(30));
+fn bench_fibonacci_iter() {
+    let mut i = 0;
+    while i < ITERS {
+        let _ = fibonacci_iterative(30);
+        i += 1;
+    }
 }
 ```
 

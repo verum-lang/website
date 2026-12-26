@@ -4,7 +4,7 @@ title: Bộ nhớ đệm kiểm chứng gia tăng
 description: "Tài liệu Verum: Bộ nhớ đệm kiểm chứng gia tăng."
 locale: "vi"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "cf7c9756406682a0"
+canonicalSha256: "ce480252f48fc8d5"
 slug: "/vi/docs/tooling/incremental-cache"
 ---
 
@@ -35,7 +35,7 @@ Dấu vân tay thay đổi khi:
 - Chữ ký của định lý thay đổi (đổi tên, thêm mệnh đề `requires`,
   thay đổi kiểu trả về).
 - Thân chứng minh thay đổi (thêm chiến thuật, đổi mục tiêu `apply`).
-- Tập hợp trích dẫn `@framework("…","…")` bắc cầu thay đổi (sắp xếp
+- Tập hợp trích dẫn `@framework(name, "citation")` bắc cầu thay đổi (sắp xếp
   + loại trùng được áp dụng trước khi băm — thứ tự không quan trọng).
 - **Phiên bản nhân thay đổi.** Bất kỳ chỉnh sửa quy tắc nhân nào cũng làm thay đổi
   phiên bản nhân được ghim, từ đó vô hiệu hóa TẤT CẢ bộ nhớ đệm
@@ -84,16 +84,13 @@ Theorem verification: 142/142 verified, 0 failed, 0 axioms
 Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 ```
 
-Bạn cũng có thể cấu hình bộ nhớ đệm qua khối `[verify]` trong
-`verum.toml`:
-
-```toml
-[verify]
-closure_cache_enabled = true
-closure_cache_root = "/nfs/verum-cache/main"
-```
-
-Cờ CLI luôn ghi đè tệp manifest.
+Bộ nhớ đệm bao đóng được cấu hình qua các cờ CLI (`--closure-cache` và
+`--closure-cache-root` trên `verum verify`, và `--root` trên
+`verum cache-closure`). Mục `[verify]` trong `verum.toml` **không** định nghĩa
+các khóa `closure_cache_*`; các khóa `cache_dir`, `cache_max_size`,
+`cache_ttl`, `distributed_cache`, và `distributed_cache_trust` của nó cấu hình
+bộ nhớ đệm kiểm chứng tổng quát tách biệt (xem
+[Tham chiếu → verum.toml](/vi/docs/reference/verum-toml)).
 
 ## Tham chiếu lệnh con {#subcommand-reference}
 
@@ -232,7 +229,7 @@ Cấu trúc tệp JSON:
     "body_hash":      "a04c8d…",
     "citations_hash": "21f4e3…"
   },
-  "verdict": { "Ok": { "elapsed_ms": 142 } },
+  "verdict": { "Ok": { "elapsed_ms": 142, "admitted": false } },
   "recorded_at": 1714478400
 }
 ```
@@ -255,10 +252,10 @@ verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 ```
 
-Mô hình thư mục gốc dùng chung hoạt động với mọi phần phụ trợ lưu trữ hỗ trợ
-khóa tệp kiểu POSIX (NFS, ZFS, EFS). Các bộ điều hợp dùng S3 / GCS
-là phần bổ sung trong tương lai và sẽ hoạt động thông qua cùng các cờ mà không cần
-bất kỳ thay đổi nào ở phía máy khách.
+Mô hình thư mục gốc dùng chung hoạt động với mọi phần phụ trợ lưu trữ phơi bày
+một thư mục POSIX (đĩa cục bộ, NFS, ZFS, EFS). Đối với bộ nhớ đệm kiểm chứng
+dùng kho lưu trữ đối tượng hoặc Redis, hãy sử dụng lớp bộ nhớ đệm tách biệt
+`verum verify --distributed-cache URL` (`[verify].distributed_cache`).
 
 ## Chính sách vô hiệu hóa bộ nhớ đệm {#cache-invalidation-policies}
 

@@ -4,7 +4,7 @@ title: Tiện ích mở rộng VS Code
 description: "Verum cho VS Code — tô sáng cú pháp, LSP, gợi ý nội dòng, trình gỡ lỗi, bảng điều khiển hồ sơ hiệu năng."
 locale: "vi"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "47b634f3baa6017c"
+canonicalSha256: "f1e374f23bbb6881"
 slug: "/vi/docs/tooling/vscode-extension"
 ---
 
@@ -56,8 +56,8 @@ theo hướng dẫn tại [Cài đặt](/vi/docs/getting-started/installation).
 Tiện ích mở rộng được kích hoạt khi xảy ra bất kỳ sự kiện nào sau đây:
 
 - Mở một tệp `.vr` (`onLanguage:verum`).
-- Mở một workspace có chứa `verum.toml` hoặc bất kỳ tệp `.vr` nào.
-- Bắt đầu một phiên gỡ lỗi có `type: verum`.
+- Bắt đầu hoặc phân giải một phiên gỡ lỗi có `type: verum` (`onDebugResolve:verum`).
+- Chạy hoặc phân giải một tác vụ Verum (`onTaskType:verum`).
 
 Khi kích hoạt, tiện ích mở rộng khởi chạy:
 
@@ -99,19 +99,27 @@ Mọi lệnh đều nằm trong danh mục **`Verum`** (Ctrl/Cmd-Shift-P):
 
 | Lệnh | Phím tắt mặc định | Tác dụng |
 |------|-------------------|----------|
-| `Verum: Run Current File` | `Cmd+Shift+R` | `verum run <file>` trong terminal của trình soạn thảo. |
-| `Verum: Run Test` | — | `verum test <file> --filter <fn>` tại vị trí con trỏ. |
-| `Verum: Verify Function Contracts` | — | Kiểm chứng hợp đồng toàn hàm không được máy chủ ngôn ngữ phơi bày; hãy dùng quy trình chứng minh của trình biên dịch. |
-| `Verum: Show Escape Analysis` | — | Hiển thị báo cáo phân tích thoát (escape analysis) CBGR cho ký hiệu `&` tại con trỏ. Chuyển tiếp lại tới `editor.action.showHover`; bong bóng hover đã chứa sẵn markdown có cấu trúc (tầng, tính khả biến, phán quyết thoát, khả năng thăng hạng). Được phát ra bởi hành động mã LSP "View escape analysis details". |
-| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` | Yêu cầu máy chủ nâng cấp `&T` → `&checked T` kèm chú thích chứng minh. |
-| `Verum: Add Runtime Check (Result<T, E>)` | — | Bọc trong nhánh dự phòng lúc chạy khi phân tích thoát (escape analysis) thất bại. |
-| `Verum: Infer Refinement Type` | `Cmd+Alt+R` | Yêu cầu máy chủ đề xuất kiểu tinh chỉnh cho ký hiệu tại con trỏ. |
-| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` | Xác thực SMT một lần đối với tinh chỉnh tại con trỏ. |
-| `Verum: Profile Current File` | — | Chạy lập hồ sơ hiệu năng; kết quả đổ vào bảng điều khiển. |
-| `Verum: Open Profile Dashboard` | — | Đưa tiêu điểm vào webview ở khung explorer. |
+| `Verum: Run Current File` | `Cmd+Shift+R` / `Ctrl+Shift+R` | Chạy `verum run <file>` dưới dạng tác vụ VS Code (nối thêm `-- <args>` khi `verum.run.defaultArgs` không rỗng). |
+| `Verum: Run Test` | — | Chạy `verum test --filter <fn>` khi con trỏ nằm trên một khai báo `fn`, hoặc `verum test` trên toàn dự án (`verum test` tự tìm kiểm thử dự án và không nhận đối số vị trí `<file>`). |
+| `Verum: Show Architecture` | — | Đưa tiêu điểm vào khung nhìn explorer `Verum Architecture` được hậu thuẫn bởi `verum/documentSnapshot`. |
+| `Verum: Show Escape Analysis` | — | Hiển thị báo cáo phân tích thoát (escape analysis) CBGR cho ký hiệu `&` tại con trỏ bằng cách điều phối `editor.action.showHover` (bong bóng hover kết xuất tầng, tính khả biến, phán quyết thoát và khả năng thăng hạng). Được phát ra bởi hành động mã LSP "View escape analysis details". |
+| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` / `Ctrl+Alt+C` | Yêu cầu `verum/promoteToChecked` nâng cấp `&T` → `&checked T` kèm chú thích chứng minh. |
+| `Verum: Show Quick Fixes` | — | Kích hoạt các hành động sửa lỗi nhanh trong trình soạn thảo (bao gồm nhánh dự phòng kiểm tra lúc chạy khi không thể thăng hạng qua phân tích thoát). |
+| `Verum: Infer Refinement Type` | `Cmd+Alt+R` / `Ctrl+Alt+R` | Yêu cầu `verum/inferRefinement` cho ký hiệu tại con trỏ. |
+| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` / `Ctrl+Alt+V` | Yêu cầu `verum/validateRefinement` để xác thực tường minh một lần đối với tinh chỉnh tại con trỏ. |
+| `Verum: Profile Current File` | — | Yêu cầu `verum/getProfile` cho tệp đang mở và điền dữ liệu vào bảng điều khiển hồ sơ hiệu năng. |
+| `Verum: Open Profile Dashboard` | — | Đưa tiêu điểm vào webview explorer `Verum Profile`. |
+| `Verum: Show CBGR Performance Profile` | — | Hiển thị phân tích chi tiết CBGR từ hồ sơ của tệp đang mở. |
+| `Verum: Show Verification Timing Availability` | — | Báo cáo liệu dữ liệu thời gian kiểm chứng theo từng hàm có khả dụng cho tệp đang mở hay không. |
+| `Verum: Show Type Hierarchy` | — | Mở khung nhìn phân cấp kiểu LSP cho ký hiệu tại con trỏ. |
+| `Verum: Find All References` | — | Mở khung nhìn danh sách tham chiếu LSP cho ký hiệu tại con trỏ. |
+| `Verum: Show Implementations` | — | Mở khung nhìn các cài đặt (implementations) LSP cho ký hiệu tại con trỏ. |
 | `Verum: Restart Language Server` | — | Dừng và khởi chạy lại `verum lsp`. |
-| `Verum: Show Language Server Status` | — | Trạng thái hiện tại + số lần sập. |
-| `Verum: Format Document` | `Cmd+Shift+F` | Ủy quyền cho trình định dạng LSP. |
+| `Verum: Show Language Server Status` | — | Ghi trạng thái máy chủ hiện tại ra kênh đầu ra *Verum Language Server*. |
+| `Verum: Format Document` | `Cmd+Shift+F` | Ủy quyền cho `editor.action.formatDocument` thông qua trình định dạng LSP. |
+
+Kiểm chứng hợp đồng toàn hàm (`verum.verifyFunction`) không được máy chủ ngôn ngữ
+phơi bày; hãy dùng `verum verify` từ CLI cho các nghĩa vụ chứng minh toàn hàm.
 
 Các phương thức JSON-RPC `verum/*` được hỗ trợ làm nền cho việc kiểm tra ngôn
 ngữ được dùng chung với Studio; máy chủ định tuyến chúng qua
@@ -131,54 +139,59 @@ với khuyến nghị trong [CLI](/vi/docs/tooling/cli) và
 
 | Thiết lập | Mặc định | Ý nghĩa |
 |-----------|----------|---------|
-| `verum.lsp.enable` | `true` | Công tắc tổng. |
-| `verum.lsp.serverPath` | `"verum"` | Đường dẫn tới tệp nhị phân `verum`. |
-| `verum.lsp.validationMode` | `"quick"` | `quick` (hạn chót 100 ms) / `thorough` (1 s) / `complete` (thời gian chờ đã cấu hình). |
+| `verum.lsp.enable` | `true` | Công tắc tổng cho máy chủ ngôn ngữ Verum. |
+| `verum.lsp.serverPath` | `"verum"` | Đường dẫn tới tệp thực thi CLI `verum` (`verum lsp --transport stdio`). |
+| `verum.lsp.validationMode` | `"quick"` | `quick` (hạn chót < 100 ms) / `thorough` (< 1 s) / `complete` (dùng thời gian chờ đã cấu hình). |
 | `verum.lsp.enableRefinementValidation` | `true` | Bật xác thực tinh chỉnh tường minh tại con trỏ; chẩn đoán trình biên dịch chuẩn vẫn độc lập. |
 | `verum.lsp.showCounterexamples` | `true` | Đính kèm giá trị nhân chứng cụ thể vào lỗi tinh chỉnh. |
-| `verum.lsp.showInlayHints` | `true` | Hiển thị nội dòng các kiểu được suy diễn và các tầng CBGR. |
-| `verum.lsp.diagnosticDelay` | `200` ms | Khoảng trễ chống dội để làm mới khung nhìn kiến trúc sau khi chỉnh sửa. |
-| `verum.lsp.verificationEngine` | `"auto"` | Chế độ kiểm chứng không phụ thuộc bộ giải (`auto` / `fast` / `balanced` / `thorough` / `disabled`). Các bộ máy kiểm chứng bên dưới là chi tiết nội bộ của trình biên dịch. |
-| `verum.lsp.verificationTimeout` | `50` ms | Thời gian chờ kiểm chứng cho mỗi nghĩa vụ khi xác thực trực tiếp tại con trỏ (thời gian chờ lúc dựng là riêng; xem `verum.toml [verify] solver_timeout_ms`). |
+| `verum.lsp.showInlayHints` | `true` | Hiển thị nội dòng các kiểu được suy diễn và các gợi ý nội dòng LSP chuẩn. |
+| `verum.lsp.diagnosticDelay` | `200` ms | Khoảng trễ chống dội (`0`–`2000` ms) trước khi làm mới khung nhìn Architecture sau khi chỉnh sửa. |
+| `verum.lsp.smtTimeout` | `50` ms | Thời gian chờ kiểm chứng cho mỗi nghĩa vụ (`10`–`1000` ms) khi xác thực trực tiếp tại con trỏ, chuyển tiếp tới `verum lsp` (thời gian chờ lúc dựng là riêng; xem `verum.toml [verify] solver_timeout_ms`). |
 | `verum.lsp.cacheValidationResults` | `true` | Lưu đệm kết quả tại con trỏ theo nội dung nguồn, vị trí, chế độ và cấu hình. |
-| `verum.lsp.cacheTtlSeconds` | `300` | Thời gian sống (TTL) của mục đệm. Máy chủ hoán đổi nóng dung lượng/TTL khi nhận `workspace/didChangeConfiguration` — không cần khởi động lại. |
-| `verum.lsp.cacheMaxEntries` | `1000` | Sức chứa bộ đệm. Khi thu nhỏ, các mục cũ nhất sẽ bị loại bỏ. |
-| `verum.lsp.maxCounterexampleTraces` | `5` | Số bước dấu vết thực thi tối đa đính kèm với một phản ví dụ. |
-| `verum.lsp.trace.server` | `"off"` | `messages` / `verbose` xuất lưu lượng LSP ra kênh output. |
+| `verum.lsp.cacheTtlSeconds` | `300` | Thời gian sống (TTL) của mục đệm (`60`–`3600` s). Máy chủ hoán đổi nóng dung lượng/TTL khi nhận `workspace/didChangeConfiguration` — không cần khởi động lại. |
+| `verum.lsp.cacheMaxEntries` | `1000` | Sức chứa bộ đệm (`100`–`10000`). Khi thu nhỏ, các mục cũ nhất sẽ bị loại bỏ. |
+| `verum.lsp.maxCounterexampleTraces` | `5` | Số bước dấu vết thực thi tối đa (`1`–`20`) đính kèm với một phản ví dụ. |
+| `verum.lsp.showBreakingFixes` | `true` | Bao gồm các sửa lỗi nhanh có thể làm vỡ các nơi gọi hiện có. |
+| `verum.lsp.trace.server` | `"off"` | `off` / `messages` / `verbose` xuất lưu lượng LSP ra kênh output. |
+
+:::note{title="Thiết lập tiện ích mở rộng so với tùy chọn khởi tạo máy chủ LSP"}
+`verum lsp` chấp nhận các khóa bổ sung phía máy chủ trong `initializationOptions`
+của LSP và `workspace/didChangeConfiguration` — bao gồm `verificationEngine`
+(`"auto"` / `"fast"` / `"balanced"` / `"thorough"` / `"disabled"`),
+`verificationTimeout` (chấp nhận `smtTimeout` làm bí danh),
+`lint.{enabled, profile, binary}` và `fmt.{enabled, binary}` (xem
+[LSP → Cấu hình](/vi/docs/tooling/lsp#configuration)). Lược đồ tiện ích mở rộng
+VS Code hiện tại khai báo `verum.lsp.smtTimeout` ở trên và không khai báo các
+thiết lập `verum.lsp.verificationEngine`, `verum.lsp.verificationTimeout`,
+`verum.lint.*` hay `verum.fmt.*`; bên trong VS Code các tham số phía máy chủ đó
+giữ nguyên giá trị mặc định của `verum lsp` (`verificationEngine: "auto"`,
+`lint.enabled: true`, `fmt.enabled: true`).
+:::
 
 ### CBGR {#cbgr}
 
 | Thiết lập | Mặc định | Ý nghĩa |
 |-----------|----------|---------|
-| `verum.cbgr.enableProfiling` | `false` | Bật lập hồ sơ từng lần giải tham chiếu CBGR (mục tiêu `< 15 ns` mỗi lượt kiểm tra). |
-| `verum.cbgr.showOptimizationHints` | `false` | Gợi ý nội dòng tự nguyện trên mọi tham chiếu `&` — các huy hiệu gọn (`0ns` cho tham chiếu thăng hạng được, `~1.5ns` cho CBGR tầng 0, không hiển thị trên `&checked` / `&unsafe`). Bỏ qua ở các vị trí kiểu (`fn f(p: &T)`). Mặc định tắt; bong bóng hover đã hiển thị thông tin này theo yêu cầu. |
+| `verum.cbgr.enableProfiling` | `false` | Bật các ước tính CBGR chi tiết từ máy chủ ngôn ngữ (mục tiêu `< 15 ns` mỗi lượt kiểm tra). |
+| `verum.cbgr.showOptimizationHints` | `false` | Gợi ý nội dòng tự nguyện trên mọi tham chiếu `&` đề xuất thăng hạng lên `&checked T`. Mặc định tắt; bong bóng hover đã hiển thị thông tin này theo yêu cầu. |
 
 ### Kiểm chứng {#verification}
 
 | Thiết lập | Mặc định | Ý nghĩa |
 |-----------|----------|---------|
 | `verum.verification.showCostWarnings` | `true` | Cảnh báo khi một nghĩa vụ đơn lẻ vượt quá ngưỡng chậm. |
-| `verum.verification.slowThresholdMs` | `5000` | Ngưỡng kiểm chứng chậm. |
+| `verum.verification.slowThresholdMs` | `5000` | Ngưỡng kiểm chứng chậm (`100`–`60000` ms). |
 
-### Tích hợp lint và định dạng {#lint-and-formatting-integration}
-
-| Thiết lập | Mặc định | Ý nghĩa |
-|-----------|----------|---------|
-| `verum.lint.enabled` | `true` | Chạy `verum lint` khi công bố chẩn đoán cho các bộ đệm đã lưu. |
-| `verum.lint.profile` | `null` | Tham số tùy chọn `--profile NAME` chuyển tiếp tới `verum lint`. |
-| `verum.lint.binary` | `null` | Đường dẫn tới tệp nhị phân `verum` dùng để lint (`null` phân giải từ `PATH`). |
-| `verum.fmt.enabled` | `true` | Dùng `verum fmt` làm nguồn chân lý cho `textDocument/formatting` (`false` quay về trình định dạng tích hợp trong LSP). |
-| `verum.fmt.binary` | `null` | Đường dẫn tới tệp nhị phân `verum` dùng để định dạng (`null` phân giải từ `PATH`). |
-
-### Code lens / định dạng / gỡ lỗi {#code-lens-formatting-debug}
+### Code lens, chạy lệnh, định dạng và gỡ lỗi {#code-lens-run-formatting-and-debug}
 
 | Thiết lập | Mặc định | Ý nghĩa |
 |-----------|----------|---------|
 | `verum.codeLens.enable` | `true` | Bật/tắt toàn bộ code lens. |
 | `verum.codeLens.showRunButton` | `true` | "▶ Run" phía trên `fn main`. |
 | `verum.codeLens.showTestButton` | `true` | "▶ Test" phía trên `@test fn`. |
-| `verum.codeLens.showReferences` | `true` | Số lượng tham chiếu phía trên mỗi ký hiệu cấp cao nhất. |
-| `verum.formatting.enable` | `true` | Định dạng khi lưu tệp. |
+| `verum.codeLens.showReferences` | `true` | Số lượng tham chiếu phía trên các ký hiệu cấp cao nhất. |
+| `verum.run.defaultArgs` | `[]` | Các đối số dòng lệnh mặc định được truyền sau `--` bởi `Verum: Run Current File`. |
+| `verum.formatting.enable` | `true` | Bật định dạng thông qua máy chủ ngôn ngữ Verum (dùng `editor.formatOnSave` để định dạng khi lưu tệp). |
 | `verum.semanticHighlighting.enable` | `true` | Dùng token ngữ nghĩa của LSP chồng lên TextMate. |
 | `verum.debug.defaultTier` | `"interpreter"` | `interpreter` (VBC, hỗ trợ đầy đủ từng bước/điểm ngắt) hoặc `aot` (LLVM, rút gọn). |
 | `verum.debug.dapServerPath` | `""` | Ghi đè đường dẫn máy chủ DAP; để trống sẽ quay về `verum.lsp.serverPath`. |
@@ -277,8 +290,13 @@ Tiện ích mở rộng đăng ký loại tác vụ `verum`. Trong `.vscode/task
 }
 ```
 
-Trình khớp lỗi `$verum` phân tích các đầu ra `error[V####]: …` /
-`--> file.vr:L:C` và đưa chúng lên làm chẩn đoán trong bảng Problems.
+Trình khớp lỗi `$verum` khớp các tiêu đề chẩn đoán đặt trong ngoặc vuông có dạng
+`(error|warning|info)[A-Z\d+]: …` theo sau bởi `--> file.vr:L:C`. Vì
+CLI Verum hiện tại định dạng mã chẩn đoán trong ngoặc nhọn (ví dụ
+`error<E400>: …`), cơ chế khớp đầu ra tác vụ chỉ bắt được các dòng đặt trong
+ngoặc vuông; hãy dùng chẩn đoán LSP trực tiếp trong bảng Problems hoặc các
+liên kết terminal nhấp được của tiện ích mở rộng (`file.vr:L:C`) để nhảy thẳng
+tới các lỗi CLI.
 
 ## Khắc phục sự cố {#troubleshooting}
 
@@ -293,13 +311,16 @@ Server* để xem stderr thực tế. Các nguyên nhân khả dĩ nhất:
   và thay thế `/usr/local/bin/verum`.
 - VPN công ty viết lại chứng chỉ — không liên quan; LSP dùng stdio.
 
-### `verum.lsp.verificationEngine` đặt thành `fast` hoặc `disabled` sẽ bỏ qua các tinh chỉnh phức tạp {#verum-lsp-verificationengine-set-to-fast-or-disabled-skips-complex-refinements}
+### Xác thực tinh chỉnh tại con trỏ trả về `unknown` hoặc bỏ qua các tinh chỉnh phức tạp {#cursor-refinement-validation-returns-unknown-or-skips-complex-refinements}
 
-Đây là hành vi đúng như thiết kế — `fast` dùng ngân sách kiểm chứng thu hẹp để
-đảm bảo độ trễ tương tác, còn `disabled` tắt các truy vấn tinh chỉnh tại con
-trỏ (trả về `unknown`). Hãy dùng `auto` hoặc `balanced` cho việc kiểm tra tinh
-chỉnh hằng ngày, hoặc `thorough` khi đang tích cực chứng minh các nghĩa vụ
-khó hơn. Xem [Kiểm chứng / Định tuyến SMT](/vi/docs/verification/smt-routing).
+Khi xác thực trực tiếp tại con trỏ trả về `unknown` cho một tinh chỉnh phức tạp,
+hãy nâng `verum.lsp.validationMode` từ `"quick"` (< 100 ms) lên `"thorough"` (< 1 s)
+hoặc `"complete"`, và tăng `verum.lsp.smtTimeout` (mặc định `50` ms, tối đa
+`1000` ms). Trong các máy khách LSP tùy biến cấu hình trực tiếp `verificationEngine`,
+lưu ý rằng `"fast"` dùng ngân sách thu hẹp còn `"disabled"` tắt các truy vấn
+worker (luôn trả về `unknown`). Để có ngân sách bộ giải đầy đủ, hãy chạy
+`verum verify` từ CLI. Xem
+[Kiểm chứng / Định tuyến SMT](/vi/docs/verification/smt-routing).
 
 ### Các nghĩa vụ `@verify(formal)` hết thời gian chờ khi đang gõ {#verify-formal-obligations-time-out-while-typing}
 
@@ -314,9 +335,8 @@ ngay khi đang gõ.
 `Verum: Promote to &checked Reference` yêu cầu trình biên dịch nâng cấp một
 tham chiếu CBGR lên tầng chi phí bằng không. Nếu phân tích thoát (escape
 analysis) không thể chứng minh rằng tham chiếu chỉ tồn tại cục bộ trên ngăn
-xếp, việc thăng hạng sẽ bị từ chối. Thay vào đó, hãy dùng
-`Verum: Add Runtime Check (Result<T, E>)` để bọc thao tác giải tham chiếu
-trong một kết quả có thể thất bại.
+xếp, việc thăng hạng sẽ bị từ chối. Thay vào đó, hãy dùng `Verum: Show Quick Fixes` để chèn nhánh dự phòng kiểm tra
+lúc chạy khi tùy chọn đó được đề xuất cho tham chiếu ấy.
 
 ## Xem thêm {#see-also}
 

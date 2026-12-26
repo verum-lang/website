@@ -4,7 +4,7 @@ title: "Performans Ayarlama"
 description: "Verum belgeleri: Performans Ayarlama."
 locale: "tr"
 canonicalId: "verification/performance"
-canonicalSha256: "479b6a15f4c4b8d4"
+canonicalSha256: "041336a0e0c0574d"
 slug: "/tr/docs/verification/performance"
 ---
 
@@ -21,11 +21,11 @@ slug: "/tr/docs/verification/performance"
 henüz sizin için değildir. Dakikalar, saatler sürüyorsa veya
 tamamlanamıyorsa — buradan başlayın.
 
-:::note
+:::note{title="Bu sayfadaki CLI bayrakları"}
 Bu sayfada adı geçen her bayrak — `--profile`,
-`--profile-obligation`, `--show-costs`, `--dump-smt`,
-`--solver-protocol`, `--check-smt-formula`, `verum
-smt-stats` — dağıtılan CLI yüzeyinin bir parçasıdır.
+`--profile-obligation`, `--show-cost`, `--dump-smt`,
+`--solver-protocol`, `--check-smt-formula`, `verum smt-stats` —
+dağıtılan CLI yüzeyinin bir parçasıdır.
 :::
 
 ---
@@ -43,14 +43,21 @@ Her yükümlülük beş aşamadan geçer:
    çevrilmiş formülün teori karışımı üzerinde O(1).
 4. **Çözme (Solving)** — çoğu yükümlülük için baskın maliyet.
    Formül boyutunda doğrusal değildir; en kötü durumda üsteldir.
-5. **Çekirdek yeniden oynatma (Kernel replay)** — yalnızca `Certified`
-   stratejisi için. Ucuzdur; sertifika seriden çıkarma + güven
-   etiketi araması baskındır.
+5. **Çapraz doğrulama ve çekirdek denetimleri** — `Certified`
+   altında dikey doğrulama tekniklerini çalıştırmak çözücü duvar
+   saati süresini artırır; `verum_kernel` içinde kapalı yerel kanıt
+   terimlerini (`.vproof` / `verum-native/1`) denetlemek terim
+   boyutunda doğrusaldır (`replay_smt_cert` işlevinin zarf alanlarını
+   doğruladığına ve opak çözücü izlerini yeniden oynatmak yerine
+   `Err(KernelError.UnsupportedSmtCertificate)` döndürdüğüne dikkat
+   edin).
 
-`smt-stats --top 10` komutu çözmenin baskın olduğu yükümlülükleri
-yüzeye çıkarır. Oradan başlayın.
+En yavaş on yükümlülüğü görmek için `verum verify FILE --profile-obligation`
+komutunu, toplu yönlendirme ve teori bazlı istatistikler için ise
+`verum smt-stats` / `verum smt-stats --json` komutunu kullanın.
 
 ```bash
+verum verify src/main.vr --profile-obligation
 verum smt-stats --json
 ```
 
@@ -59,8 +66,8 @@ verum smt-stats --json
 ## 2. Teori taksonomisi maliyet profili {#2-theory-taxonomy-cost-profile}
 
 `--solver auto` altında yönlendirici her teori sınıfı için en ucuz
-arka ucu seçer. Standart çözücü-bağdaştırıcı çiftini çalıştıran
-masaüstü sınıfı bir makinede ölçülen tipik maliyetler:
+arka ucu seçer. Teori sınıfları genelinde yükümlülük başına tipik
+çözücü bütçeleri:
 
 | Teori                      | Yükümlülük başına tipik süre | Arka uç                  | Yükseltme maliyeti                            |
 |----------------------------|------------------------------|--------------------------|-----------------------------------------------|
@@ -70,7 +77,7 @@ masaüstü sınıfı bir makinede ölçülen tipik maliyetler:
 | Diziler + LIA              | 10–50 ms                     | birincil bağdaştırıcı    | Uzamsallık (extensionality) ~ 200 ms.         |
 | Dizgeler (temel)           | 20–200 ms                    | dizge yetenekli bağdaştırıcı | Nicelenmiş dizgeler saniyelere çıkabilir. |
 | Doğrusal olmayan aritmetik | 50–5.000 ms                  | NLA yetenekli bağdaştırıcı | Dereceye büyük ölçüde bağlıdır.            |
-| FMF niceleyicileri         | 100–10.000 ms                | FMF yetenekli bağdaştırıcı | Tetikleyici ekleyin; genellikle 10× düşürür. |
+| FMF niceleyicileri         | 100–10.000 ms                | FMF yetenekli bağdaştırıcı | Tanım kümelerini sınırlayın veya saf yardımcılar kullanın; genellikle 10× düşürür. |
 | Karma + niceleyiciler      | 500+ ms                      | Portföy                  | En büyük kazanımlar yansıma ipuçlarından gelir. |
 
 Yükümlülüğünüz ilk iki satırdaysa zaten hızlıdır. Son iki satırdaysa
@@ -123,77 +130,73 @@ Parça (fragment), türler (sorts) ve üretilen SMT-LIB için
 
 Evrensel niceleyiciler (`forall x. P(x)`) çözücünün kontrolden
 çıkmasının tek en büyük kaynağıdır. SMT çözücüleri bunları
-*örnekleme* (instantiation) yoluyla işler: çözücü tetikleyici
+*örnekleme* (instantiation) yoluyla işler: çözücü bir tetikleyici
 örüntüsüyle eşleşen bir terim bulduğunda niceleyiciyi o terimde
 örnekler.
 
-Elle verilen tetikleyiciler olmadan çözücü tetikleyicileri sezgisel
-olarak seçer — ve sıklıkla kötü seçimler yaparak aşırı örneklemeyle
-kanıt aramasını patlatır.
+Verum'un çevirmeni (`verum_smt::translate::PatternExtractor`),
+tetikleyicileri niceleyici gövdelerinden otomatik olarak çıkarır —
+yüzey sözdiziminde elle tetikleyici özniteliği yoktur. Bir niceleyici
+gövdesi yalnızca yorumlanmış operatörler veya iç içe sınırsız
+bağlayıcılar içerdiğinde, otomatik tetikleyici çıkarımı iyi bir örüntü
+bulamayabilir ya da aşırı örneklemeyle kanıt aramasını patlatabilir.
 
-**Tanılama**: `verum smt-stats --by-theory | grep quantifier`
-niceleyici başına süreyi gösterir.
+**Tanılama**: teori başına hedef sayılarını ve ortalama çözme
+sürelerini denetlemek için `verum smt-stats` çalıştırın (veya
+`verum smt-stats --json` çıktısında `per_theory` alanını inceleyin).
 
 **Düzeltme örüntüleri**:
 
 ```verum
-// Kötü: tetikleyici ipucu yok; çözücü `f` içeren herhangi bir terimi seçer.
-ensures forall x: Int. f(x) >= 0
+// Mümkün olduğunda sınırsız niceleyiciler yerine sınırlı tanım kümelerini tercih edin:
+ensures forall i in 0..xs.len(). xs[i] >= 0
 
-// İyi: açık tetikleyici çözücüye yalnızca `f(?)` biçiminde bir terim
-// gördüğünde örneklemesini söyler.
-@trigger(f(x))
-ensures forall x: Int. f(x) >= 0
+// Otomatik örüntü çıkarımının üzerinde örnekleme yapabileceği
+// yorumlanmamış bir işlev başına sahip olması için yorumlanmış
+// aritmetik ifadeleri saf yansıtılmış bir yardımcıya sarın:
+public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-// Ayrıca iyi: çoklu örüntü tetikleyicisi, x'in örneklemeden önce
-// HER İKİ konumda da eşleşmesi gerektiği anlamına gelir.
-@trigger(f(x), g(x))
-ensures forall x: Int. f(x) >= g(x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 
-// En kötüsü: tetikleyicisiz niceleyici içinde niceleyici.
-// Çözücü genellikle `unknown` ile vazgeçer.
-ensures forall x: Int. forall y: Int. P(x, y)
+// İç içe sınırsız niceleyicilerden (`forall x: Int. forall y: Int. ...`)
+// kaçının; bunun yerine yardımcı savlara veya açık tümevarıma bölün.
 ```
-
-`@trigger` özniteliği Verum doğrulamasındaki tek en etkili performans
-düğmesidir. Onu öğrenin.
 
 ### 4.1 Tetikleyici tanılamaları (W502 / W503 / W504) {#4-1-trigger-diagnostics-w502-w503-w504}
 
-Verum, niceleyici tetikleyicilerine yapısal doğrulama uygular.
-Hem otomatik çıkarılan tetikleyiciler hem de kullanıcı tarafından
-sağlanan `@trigger(…)` ifadeleri üç biçim düzeyindeki kusura karşı
-denetlenir — SMT-LIB / Simplify literatürünün "tetikleyici sessizce
-ateşlenmeyecektir" şeklinde işaretlediği katalogla aynıdır:
+Verum, çıkarılan her niceleyici tetikleyicisine yapısal doğrulama
+uygular (`verum_smt::translate::TriggerDiagnostic`). Tetikleyiciler üç
+biçim düzeyindeki kusura karşı denetlenir — SMT-LIB / Simplify
+literatürünün "tetikleyici sessizce ateşlenmeyecektir" şeklinde
+işaretlediği katalogla aynıdır:
 
 | Kod   | Kusur                                         | Düzeltme                                                 |
 |-------|-----------------------------------------------|----------------------------------------------------------|
-| W502  | Bağlı değişken başvurusu yok                  | Tetikleyici hiçbir niceleyici değişkeninden bahsetmiyor — asla ateşlenmez. Genellikle sözdizimi hatalıdır; eşleştirmek istediğiniz dış kapsam terimi tetikleyicinin hedefi değildir. |
-| W503  | Eksik bağlı değişkenler                       | Kısmi kapsama — listelenen değişkenlerden bahsedilmiyor. Çözücü bunları yalnızca bu tetikleyici üzerinden örnekleyemez. Bunları örüntüye ekleyin veya ikinci bir tetikleyici sağlayın. |
-| W504  | Yorumlanmış baş (Interpreted head)            | Tetikleyicinin en dış başı `+` / `<=` / `=` / Boole birleştiricileridir. SMT çözücüleri asla yorumlanmış başlar üzerinde örnekleme yapmaz — tetikleyici ölü koddur. İşleneni yorumlanmamış bir işleve sarın veya tetikleyiciyi tamamen kaldırın. |
+| W502  | Bağlı değişken başvurusu yok                  | Tetikleyici hiçbir niceleyici değişkeninden bahsetmiyor — asla ateşlenmez. Alt terimleri bağlı değişkenlere başvuracak şekilde niceleyici gövdesini yeniden yapılandırın. |
+| W503  | Eksik bağlı değişkenler                       | Kısmi kapsama — bazı bağlı değişkenler çıkarılan örüntü tarafından kapsanmamıştır. Tüm bağlı değişkenleri kapsayan bir yardımcı yüklem tanımlayın veya niceleyiciyi bölün. |
+| W504  | Yorumlanmış baş (Interpreted head)            | Tetikleyicinin en dış başı `+` / `<=` / `=` / Boole birleştiricileridir. SMT çözücüleri asla yorumlanmış başlar üzerinde örnekleme yapmaz — işleneni saf yansıtılmış bir yardımcı işleve sarın veya tanım kümesini sınırlayın. |
 
 Doğrulama, çıkarılan her tetikleyici üzerinde koşulsuz çalışır —
 binlerce tetikleyici üreten bir proje herhangi bir yapısal kusuru
 anında görür. W kodlu tanılamalar CLI / LSP işleyicisinin tüketimi
 için `tag()` + `summary()` taşır.
 
-W504 karşı-örüntüsü örneği:
+`W504` karşı-örüntüsü örneği:
 
 ```verum
-@trigger(x + y)   // YANLIŞ — `+` yorumlanmıştır; tetikleyici
-                  // asla ateşlenmez.
-ensures forall x, y: Int. x + y == y + x
+// Yorumlanmış baş `+`: `x + y` üzerinde otomatik örüntü çıkarımı,
+// `+` yorumlanmış bir operatör olduğu için W504 tetikler.
+ensures forall x: Int, y: Int. x + y == y + x
 ```
 
 Yeniden yazım:
 
 ```verum
-// Çözücünün üzerinde örnekleme yapabileceği bir şey olması için
-// yardımcı bir yansıtılmış işlev kullanın.
+// Çıkarılan örüntünün yorumlanmamış bir işlev başına (`sum(x, y)`)
+// sahip olması için yardımcı bir saf yansıtılmış işlev kullanın.
 public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-@trigger(sum(x, y))
-ensures forall x, y: Int. sum(x, y) == sum(y, x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 ```
 
 ---
@@ -210,15 +213,17 @@ verum verify --solver portfolio --timeout 300 <target>
 
 Hâlâ `unknown` ise şunlardan biri:
 
-1. Niceleyicilere `@trigger` öznitelikleri ekleyin.
+1. Niceleyici tanım kümelerini sınırlayın (`forall i in 0..n`) veya
+   otomatik tetikleyici çıkarımının temiz örüntüler üretebilmesi için
+   yorumlanmış başları saf yansıtılmış yardımcı işlevlere sarın.
 2. Özyinelemeli bir yükleme özyinelemeli olmayan bir formülasyon verin
    ya da onu yansıtılmamış bırakıp garantisini açık bir `requires` /
    `ensures` olarak belirtin.
 3. Yapılandırılmış bir kanıt bloğundaki `have` adımlarıyla
    yükümlülüğü alt hedeflere bölün.
-4. Kanıt gerçekse ancak tek çözücü sezgisel olarak başarısız oluyorsa
-   `--strategy thorough` düzeyine yükseltin (portföy yarışı + daha
-   uzun zaman aşımı).
+4. Kanıt gerçekse ancak tek bir çözücü sezgisel olarak başarısız
+   oluyorsa daha uzun zaman aşımlı bir portföy yarışı için
+   `--mode thorough` (veya `@verify(thorough)`) düzeyine yükseltin.
 
 ### 5.2 "Kanıtım CI'da yavaş" {#5-2-my-proof-is-slow-in-ci}
 
@@ -298,24 +303,29 @@ geçiş kılavuzunu kullanın.
 
 ## 6. Önbellekleme {#6-caching}
 
-Verum, SMT sonuçlarını iki düzeyde önbelleğe alır:
+Verum, doğrulama sonuçlarını birden fazla düzeyde önbelleğe alır:
 
 1. **Oturum içi**: Her `verum verify` çalıştırması, SMT-LIB karma
    değeri önceki bir sorguyla eşleşen yükümlülüklerin çözümlerini
-   hatırlar. Varsayılan olarak etkindir.
-2. **Oturumlar arası**: `target/smt_cache/` aynı eşlemeleri
-   çağrılar arasında saklar. Varsayılan olarak etkindir;
-   `[verify] cache = false` ile devre dışı bırakabilirsiniz.
+   hatırlar.
+2. **Oturumlar arası**: `verum verify` üzerinde `--cache` geçirin (veya
+   proje kipinde teorem başına kapanış-karma önbelleklemesi için
+   `--closure-cache` / `--closure-cache-root PATH`) ve `verum.toml`
+   içinde `[verify]` (`cache_dir`, `cache_max_size`, `cache_ttl`,
+   `distributed_cache`) ile `[verify.solver.cache]` (`max_size`,
+   `max_size_bytes`, `ttl`, `statistics_driven`) üzerinden önbellek
+   depolama ve tahliyesini yapılandırın. Tüm önbellek düğmeleri için
+   [Çözücü ayarlama](./solver-tuning.md) sayfasına bakın.
 
-Önbellek isabet oranı `smt-stats` tarafından raporlanır. Sağlıklı bir
-proje ısınma sonrasında >%40 isabet oranına sahip olur. Önbellek
-isabet oranınız düşükse:
+Önbellek yeniden kullanımı beklenenden düşükse:
 
 - `obligation_hash` değerlerinin kararlı olduğunu kontrol edin —
   bunlar SMT-LIB kanonikleştirmesine bağlıdır. Kararsız tanımlayıcılar
   (örneğin kullanıcı kodundaki taze `Skolem_<n>` sabitleri)
   önbelleklemeyi bozar.
-- `--no-cache` geçirmediğinizden emin olun.
+- Çağrı için `--cache` veya `--closure-cache` bayrağının etkin
+  olduğunu ve `[verify.solver.static] enable_caching` ayarının
+  `false` olarak ayarlanmadığını doğrulayın.
 
 ### 6.1 Önbellek geçersiz kılma {#6-1-cache-invalidation}
 
@@ -376,7 +386,7 @@ biçimde tüketebilir.
 `--dump-smt` çıktısı doğrudan yeniden oynatılabilir:
 
 ```bash
-verum verify --dump-smt /tmp/queries src/
+verum verify --dump-smt /tmp/queries src/main.vr
 # … sorgular /tmp/queries/query-*.smt2 konumuna döküldü …
 
 verum verify --check-smt-formula /tmp/queries/query-00042.smt2
@@ -404,58 +414,58 @@ Bazı yükümlülükler gerçekten pahalıdır. Örnekler:
 Kaçış vanası **strateji düşürmedir** (strategy demotion): bu
 yükümlülüğü CI'da `Formal` stratejisinde (hızlı derleme), yalnızca
 sürüm dallarında `Certified` stratejisinde çalıştırın. `verum.toml`
-içinde dosya bazında yapılandırın:
+içinde modül bazlı geçersiz kılmalarla yapılandırın:
 
 ```toml
-[[verify.override]]
-path = "src/foundations/*"
+[verify.modules."foundations"]
 strategy = "certified"
-timeout = 600
+solver_timeout_ms = 600_000
 ```
 
 ---
 
 ## 9. Uygulamalı örnek: yavaş bir kanıtı optimize etme {#9-worked-example-optimising-a-slow-proof}
 
-`verum verify` şunu raporladı diyelim:
+`verum verify src/sort.vr --profile-obligation` şunu raporladı diyelim:
 
-```
+```text
 Slowest obligation: sort_preserves_length (8,421 ms)
 ```
 
 **Adım 1** — yükümlülüğü dökün:
 
 ```bash
-verum verify --dump-smt target/dump --function sort_preserves_length
+verum verify src/sort.vr --dump-smt target/dump --function sort_preserves_length
 ```
 
-**Adım 2** — `target/dump/sort_preserves_length.smt2` dosyasını
+**Adım 2** — `target/dump/` altındaki dökülmüş `.smt2` dosyasını
 inceleyin. Şunları arayın:
 
 - Sınırsız niceleyici derinliği.
 - Yansıtılmış tanımlar — hedefin ulaştığı her yüklem için bir
   `(declare-fun …)` artı onun `(assert (forall …))` ifadesi.
-- `forall` yan tümcelerinde eksik tetikleyici ipuçları.
+- Eksik yapısal ayrıştırma veya yorumlanmış niceleyici başları
+  (`W504`).
 
-**Adım 3** — tetikleyicileri ekleyin:
+**Adım 3** — dış sınırsız niceleyiciyi `xs` üzerinde açık
+parametreli tümevarımla değiştirin:
 
 ```verum
-@trigger(length(sort(xs)), length(xs))
-theorem sort_preserves_length():
-    forall xs: List<Int>. length(sort(xs)) == length(xs)
+theorem sort_preserves_length(xs: List<Int>):
+    length(sort(xs)) == length(xs)
 {
-    proof by induction
+    proof by induction xs
 }
 ```
 
-**Adım 4** — yeniden doğrulayın:
+**Adım 4** — tek işlevi yeniden doğrulayın:
 
 ```bash
-verum verify sort_preserves_length
+verum verify src/sort.vr --function sort_preserves_length --profile-obligation
 ```
 
-Süre 142 ms'ye düşer. Gelecekteki okuyucuların neden orada olduklarını
-bilmesi için tetikleyicileri bir yorumla belgeleyin.
+Yükümlülüğün artık bütçe içinde çözüldüğünü doğrulamak için
+güncellenmiş zamanlama satırını inceleyin.
 
 ---
 

@@ -7,7 +7,7 @@ status_detail: "Bộ kiểm thử tuân thủ trên trình thông dịch bao ph�
 slug: "/vi/docs/stdlib/decimal"
 locale: "vi"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "73d43dae17b063d8"
+canonicalSha256: "3c9b874daf73f417"
 ---
 
 # `core.text.numeric` — Số học chính xác {#core-text-numeric-exact-numeric-arithmetic}
@@ -104,6 +104,10 @@ public type RoundingMode is
     | Truncate;   // cắt cụt vô điều kiện về phía số 0
 ```
 
+- `Decimal` triển khai `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, và `Ord` (`Display` ghi ra `to_text()`, `Debug` ghi ra `Decimal(<value>)`, còn phép bằng/thứ tự so sánh theo giá trị số thông qua `compare`).
+- `RoundingMode` triển khai `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, và `Eq`.
+- `DecimalError` triển khai `Clone`, `Display`, `Debug`, `PartialEq`, và `Eq`.
+
 ### Hàm tạo, thành phần và vị từ {#constructors-components-and-predicates}
 
 | Phương thức | Chữ ký | Ghi chú |
@@ -187,6 +191,9 @@ public type BigIntError is
     | DivByZero;
 ```
 
+- `BigInt` triển khai `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, và `Ord` (`Display` ghi ra `to_text()`, `Debug` ghi ra `BigInt(<value>)`, còn phép bằng/thứ tự ủy quyền cho `compare`).
+- `BigIntError` triển khai `Clone`, `Display`, `Debug`, `PartialEq`, và `Eq`.
+
 ### Tóm tắt API {#api-summary}
 
 | Danh mục | Chữ ký | Ghi chú |
@@ -241,6 +248,9 @@ public type BigDecimalError is
 
 Lưu ý rằng `BigDecimalError` không có biến thể `Overflow` vì hệ số `BigInt` là không giới hạn; `mul` và `div` chỉ trả về `ScaleOutOfRange` khi thang kết quả vượt quá `MAX_SCALE_BIG`.
 
+- `BigDecimal` triển khai `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, và `Ord` (`Display` ghi ra `to_text()`, `Debug` ghi ra `BigDecimal(<value>)`, còn phép bằng/thứ tự so sánh theo giá trị số xuyên suốt các thang thông qua `compare`).
+- `BigDecimalError` triển khai `Clone`, `Display`, `Debug`, `PartialEq`, và `Eq`.
+
 ### Tóm tắt API {#api-summary-1}
 
 | Danh mục | Chữ ký | Ghi chú |
@@ -274,6 +284,9 @@ public type RationalError is
     | ParseInvalidShape { public reason: Text }
     | ParseInvalidChar  { public byte_offset: Int, public byte: Int };
 ```
+
+- `Rational` triển khai `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, và `Ord` (`Display` ghi ra `to_text()`, `Debug` ghi ra `Rational(<value>)`, còn phép bằng/thứ tự ủy quyền cho `compare`).
+- `RationalError` triển khai `Clone`, `Display`, `Debug`, `PartialEq`, và `Eq`.
 
 ### Tóm tắt API {#api-summary-2}
 
@@ -310,6 +323,8 @@ public type ModularError is
     | NotQuadraticResidue { reason: Text }
     | NotPrime            { reason: Text };
 ```
+
+`ModularError` triển khai `Clone`, `Display`, `Debug`, `PartialEq`, và `Eq`.
 
 ### Hàm {#functions}
 
@@ -361,6 +376,25 @@ fn modular_example() {
     assert(is_probable_prime(&BigInt.from_int(1_000_000_007), &witnesses));
 }
 ```
+
+---
+
+## Các bản triển khai giao thức chuẩn {#standard-protocol-implementations}
+
+Mọi kiểu giá trị số và kiểu lỗi trong `core.text.numeric` đều triển khai các giao thức định dạng, nhân bản và so sánh bằng chuẩn (cùng `Ord` trên mọi giá trị số có thứ tự và `Copy` trên các kiểu cấp phát trên stack):
+
+| Kiểu | Giao thức được triển khai | Ghi chú |
+|---|---|---|
+| `Decimal` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `PartialEq`/`Eq`/`Ord` so sánh theo giá trị số xuyên suốt các thang qua `compare`; `Display` ghi ra `to_text()`, `Debug` ghi ra `Decimal(<value>)` |
+| `RoundingMode` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` | `Display` và `Debug` ghi ra tên biến thể (`HalfEven`, `HalfUp`, `HalfDown`, `Truncate`) |
+| `BigInt` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Được hậu thuẫn bởi `List<Int>` trên heap (không phải `Copy`); `Display` ghi ra `to_text()`, `Debug` ghi ra `BigInt(<value>)` |
+| `BigDecimal` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Được hậu thuẫn bởi `BigInt` (không phải `Copy`); `PartialEq`/`Eq`/`Ord` so sánh theo giá trị số xuyên suốt các thang qua `compare` |
+| `Rational` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Được hậu thuẫn bởi `BigInt` (không phải `Copy`); `Display` ghi ra `to_text()`, `Debug` ghi ra `Rational(<value>)` |
+| `DecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Bằng nhau theo cấu trúc qua các biến thể và trường |
+| `BigIntError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Bằng nhau theo cấu trúc qua các biến thể và trường |
+| `BigDecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Bằng nhau theo cấu trúc qua các biến thể và trường |
+| `RationalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Bằng nhau theo cấu trúc qua các biến thể và trường |
+| `ModularError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Bằng nhau theo cấu trúc qua các biến thể và trường |
 
 ---
 

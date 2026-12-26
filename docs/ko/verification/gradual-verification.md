@@ -4,7 +4,7 @@ title: 점진적 검증
 description: "Verum 문서: 점진적 검증."
 locale: "ko"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "4ef3fbfe54a0e5f2"
+canonicalSha256: "76f195c6927bff58"
 slug: "/ko/docs/verification/gradual-verification"
 ---
 
@@ -34,12 +34,12 @@ Verum에서 검증 의도는 **서로 다른 두 계층**을 통과합니다. �
 
 ### 계층 2 — 운영 전략 (`VerifyStrategy`) {#layer-2-operational-strategy-verifystrategy}
 
-*솔버* 결정을 주도하는 세부적인 전략
-`Runtime | Static | Formal | Fast | Thorough | Certified | Synthesize`입니다.
+*솔버 및 검증* 결정을 주도하는 13개 전략의 의무별 열거형
+`Runtime | Static | Fast | ComplexityTyped | Formal | Proof | Thorough | Reliable | Certified | CoherentStatic | CoherentRuntime | Coherent | Synthesize`입니다.
 어떤 백엔드를 사용할지, 타임아웃을 얼마나 공격적으로 설정할지, 포트폴리오
-경쟁을 수행할지, 교차 검증을 요구할지, 목표를 합성(synthesis) 문제로 다룰지를
-결정합니다. `verum_smt::verify_strategy`에 정의되어 있으며, 디스패치는
-`BackendSwitcher::solve_with_strategy`에 구현되어 있습니다.
+경쟁을 수행할지, 교차 검증을 요구할지, 운영 일관성을 강제할지, 또는 목표를
+합성(synthesis) 문제로 다룰지를 결정합니다. `verum_smt::verify_strategy`에
+정의되어 있으며, 디스패치는 `BackendSwitcher::solve_with_strategy`에 구현되어 있습니다.
 
 사용자가 작성하는 모든 `@verify(strategy)` 애트리뷰트는 *두 계층 모두*에
 투영됩니다 — 거친 기울기(gradient)는 파이프라인을 제어하고, 세부 전략은
@@ -58,12 +58,12 @@ Verum에서 검증 의도는 **서로 다른 두 계층**을 통과합니다. �
 | `runtime`           | 0              | Runtime  | 런타임 단언 검사만 수행; SMT 미사용 | 프로토타이핑, 개발 빌드 |
 | `static`            | 1              | Static   | 정적 타입 수준 검증; 빠른 경로에서 솔버 호출 없음 | 기본 빠른 경로 |
 | `fast`              | 2              | Proof    | 0.3× 타임아웃의 역량 라우터; unknown이 빌드를 차단하지 않음 | 반복적 개발 |
-| `complexity_typed`  | < ω (n)        | Proof    | 유계 산술 검증(V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0); 다항 시간; CI 예산 ≤ 30초 | 암호화 프로토콜, 실시간, 임베디드 |
+| `complexity_typed`  | 3              | Proof    | 유계 산술 검증(V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0); 다항 시간; CI 예산 ≤ 30초 | 암호화 프로토콜, 실시간, 임베디드 |
 | `formal`            | ω              | Proof    | 전체 SMT 검증, 역량 라우터가 백엔드 선택 | 권장 프로덕션 기본값 |
 | `proof`             | ω + 1          | Proof    | 사용자 제공 전술(tactic) 블록; 커널이 재검사. SMT보다 우선하며 귀납법 허용. | 정리, 기초 보조정리 |
 | `thorough`          | ω · 2          | Proof    | 2× 타임아웃의 포트폴리오 경쟁 — 최초 성공 채택; `decreases` / `invariant` / `frame` 필수 | 어려운 의무 |
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + 두 솔버 어댑터가 모두 UNSAT을 반환해야 함; 불일치 시 UNKNOWN | 핵심 코드, 보안 감사 |
-| `certified`         | ω · 2 + 2      | Proof    | `reliable` + 인증서 구체화, 커널 재검사, 다중 형식 내보내기 | 보안 핵심, 외부 감사, `.verum-cert` 내보내기 |
+| `certified`         | ω · 2 + 2      | Proof    | `reliable` + 교차 검증 및 커널 형성 검사(네이티브 인증서는 `.vproof` / `verum-native/1` 사용) | 보안 핵심 코드, 교차 검증 감사 |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α-인증서 + 기호적 ε-주장; `\|P\|·\|φ\|`에 대해 다항식; CI ≤ 60초 | 약한 일관성; 프로덕션 폴백 |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-인증서 + 런타임 ε-모니터; 트레이스 유계; CI ≤ 5분 | 하이브리드 일관성; 런타임 모니터링 |
 | `coherent`          | ω · 2 + 5      | Proof    | 108.T-브리지를 통한 α/ε 양방향 검사; 단일 지수 시간; CI ≤ 30분 | 완전한 운영 일관성이 필요한 안전 핵심 코드 |
@@ -72,7 +72,7 @@ Verum에서 검증 의도는 **서로 다른 두 계층**을 통과합니다. �
 **엄격한 단조성.** ν-서수는 사다리가 엄격하게 단조롭도록 고정되어 있습니다.
 
 ```text
-ν-rank:   0 < 1 < 2 < n<ω < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
+ν-rank:   0 < 1 < 2 < 3 < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
 strategy: runtime < static < fast < complexity_typed < formal < proof < thorough <
           reliable < certified < coherent_static < coherent_runtime < coherent < synthesize
 ```
@@ -81,8 +81,8 @@ strategy: runtime < static < fast < complexity_typed < formal < proof < thorough
 속성 `φ`를 가진 프로그램 `P`에 대해 엄격한 `coherent` 전략은 정적
 α-인증서와 쌍대 `T_108(φ)`에 대한 런타임 ε-모니터를 **모두** 검증하며,
 어느 한쪽이 실패하거나 서로 불일치할 때만 판정을 거부합니다. 다항식 /
-트레이스 유계 변형은 실용적인 폴백을 제공합니다. 전체 의미론은 VFE
-foundational-extensions.md §6를 참조하십시오.
+트레이스 유계 변형은 실용적인 폴백을 제공합니다. 표준 라이브러리 캐리어
+타입과 의미론은 [운영 일관성](./coherence.md)을 참조하십시오.
 
 **`complexity_typed` 전략.** 목표를 유계 산술 계층(`core.math.frameworks.bounded_arithmetic`에
 따른 V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0)으로 라우팅합니다. 검증은
@@ -182,7 +182,7 @@ solver_timeout_ms = 60000
 - **정제 타이핑**: 술어를 서브타이핑 규칙으로 검사하며, 빠른 경로에서는 솔버
   호출이 없습니다.
 
-### `formal` / `proof` {#formal-proof}
+### `formal` {#formal}
 
 정제나 계약을 구문적으로 해소할 수 없는 경우, 컴파일러는 이를 SMT-LIB으로
 번역하고 **역량 라우터(capability router)**를 통해 디스패치합니다
@@ -193,24 +193,40 @@ solver_timeout_ms = 60000
 때까지 증명이 유효하게 유지됩니다. 컴파일 시간은 *새로운* 의무 수에 선형으로
 비례합니다.
 
+### `proof` {#proof}
+
+증명 커널이 검사하는 명시적 사용자 제공 `proof { … }` / `proof by …`
+전술 블록을 사용하며, 순수 자동화 SMT 해소를 넘어 귀납법과 구조화된
+단계를 지원합니다.
+
 ### `fast` {#fast}
 
 `formal`과 유사하지만 솔버 타임아웃이 기본값의 30%로 줄어들며, 비자명한 전략
 (포트폴리오, 증명 추출)은 건너뜁니다. 수백 밀리초 이상 걸리는 목표는 빌드를
 차단하는 대신 "unknown"으로 반환됩니다.
 
-### `thorough` / `reliable` {#thorough-reliable}
+### `thorough` {#thorough}
 
 직접 SMT, 한정자(quantifier) 힌트가 포함된 SMT, 증명 탐색, 합동 폐포(congruence closure) 등
-사용 가능한 전략들을 병렬로 경쟁시켜 가장 먼저 성공한 결과를 채택합니다.
+사용 가능한 전략들을 병렬로 경쟁시켜 가장 먼저 성공한 결과를 채택하며,
+필수 `decreases`, `invariant`, `frame` 명세를 강제합니다.
 타임아웃은 기본값의 2×입니다.
+
+### `reliable` {#reliable}
+
+`thorough`를 실행하고 독립적인 솔버 어댑터들이 `unsat`에 합의할 것을
+요구합니다. 백엔드 간의 불일치는 한쪽을 조용히 수락하는 대신 `unknown`이
+됩니다.
 
 ### `certified` {#certified}
 
-`thorough`를 실행하고, 직교하는 검증 기법으로 결과를 교차 검증*까지* 수행합니다.
-두 파이프라인 간 불일치는 즉시 빌드 오류를 발생시킵니다. 결과 증명은 Coq, Lean,
-Dedukti 또는 Metamath로 내보낼 수 있는 인증서 형태로 VBC(Verum 바이트코드)
-아카이브에 내장됩니다. 외부 감사 대상 코드에 사용하십시오.
+직교 검증 기법(`solve_cross_validate`)을 통한 교차 검증 및 커널 형성
+검사와 함께 `reliable`을 실행합니다. 두 파이프라인 간 불일치는 즉시 빌드
+오류를 발생시킵니다. 닫힌 네이티브 증명 항은 `verum check-proof`(`.vproof`)와
+이식 가능한 `verum-native/1` 검사기를 통해 검사됩니다. 참고로 `verum export`는
+`typed-ir`과 `owl2-fs`를 지원하며, 외부 증명 보조기 형식(Lean, Coq, Agda,
+Dedukti, Metamath)은 출력을 작성하기 전에 종료 코드 `106`으로 거부합니다 —
+[증명 내보내기](./proof-export.md)를 참조하십시오.
 
 ### `synthesize` {#synthesize}
 
@@ -335,32 +351,36 @@ Framework-axiom trusted boundary
 |---------------------|------|
 | `infer`             | `CoreTerm`과 공리 레지스트리를 받아 항의 추론된 타입 또는 타입 지정 `KernelError`를 반환합니다. |
 | `verify_full`       | `CoreTerm`과 *기대(expected)* 타입을 받아 `infer`가 기대 타입과 일치하는지 확인합니다. |
-| `replay_smt_cert`   | `SmtCertificate`로부터 검사 가능한 증명 항을 재도출합니다. 인증서를 리플레이할 수 없으면 fail-closed로 실패합니다. |
+| `replay_smt_cert`   | `SmtCertificate` 엔벨로프(스키마 버전, 알려진 백엔드, 비어 있지 않은 추적, 규칙 태그, 의무 해시)를 검증한 다음, 불투명한 솔버 추적이 커널에서 독립적으로 재구성되거나 신뢰되지 않으므로 `Err(KernelError.UnsupportedSmtCertificate)`를 반환합니다. (`replay_smt_cert_with_obligation`은 `replay_smt_cert` 호출 전에 기대 의무 해시를 추가로 검증합니다.) |
 
 각 진입점은 타이핑 컨텍스트와 공리 레지스트리를 읽기 전용 입력으로 받습니다.
 
-이 경계에서 두 가지 귀결이 도출됩니다.
+이 경계에서 두 가지 특성이 직접 도출됩니다.
 
-1. **SMT는 TCB(신뢰 컴퓨팅 기반) 밖에 있습니다.** 모든 솔버 어댑터는
-   `SmtCertificate`를 생성하며, 커널은 `replay_smt_cert`를 통해 인증서로부터
-   검사 가능한 증명 항을 재도출합니다. 엉터리 "증명"을 내뱉는 솔버 버그는
-   여기서 리플레이에 실패하며, 승인된 정리로 유출될 수 없습니다.
+1. **SMT 인증서는 커널에 의해 신뢰되지 않습니다.** `replay_smt_cert`는
+   엔벨로프 검사 후 불투명한 솔버 추적을 `Err(KernelError.UnsupportedSmtCertificate)`로
+   무조건 거부하므로, SMT 결과가 커널 검사된 증명 항으로 조용히 전환될 수
+   없습니다. SMT만으로 해소된 의무(`fast`, `formal`, `thorough`, `reliable`,
+   및 SMT 기반 `certified` 검사)는 SMT 솔버와 번역 파이프라인에 대한 신뢰를
+   유지하며, 독립적인 커널 승인을 위해서는 `infer`와 `verify_full`을 통해
+   검사된 닫힌 네이티브 증명 항(`.vproof` / `verum-native/1`)이 필요합니다.
 
-2. **전술은 TCB 밖에 있습니다.** 22개의 내장 전술을 포함한 모든 전술은
-   `CoreTerm`을 생성하며, 커널이 이를 재검사합니다. 버그가 있는 전술은 빌드를
-   실패하거나 잘못된 타입의 항을 만들 수는 있어도, 커널을 속일 수는 없습니다.
+2. **전술은 TCB 밖에 있습니다.** `CoreTerm`을 구성하는 모든 전술은
+   타입 검사를 위해 해당 항을 커널에 제출합니다. 버그가 있는 전술은 빌드를
+   실패하거나 잘못된 타입의 항을 만들 수는 있어도, `verum_kernel`이
+   잘못된 타입의 유도를 수락하도록 속일 수는 없습니다.
 
-따라서 명시적 신뢰 컴퓨팅 기반은 정확히 다음으로 구성됩니다.
+따라서 네이티브 증명 항 검증을 위한 명시적 신뢰 컴퓨팅 기반은 다음과 같습니다.
 
 - 호스트 컴파일러와 그 링크된 의존성(불가피함),
 - `verum_kernel::{check, infer, verify_full}` 루프와 그 하위 루틴
   (`substitute`, `structural_eq`, 우주 규칙),
 - `AxiomRegistry::register`를 통해 등록된 공리(각각 `FrameworkId` 출처 포함).
 
-다른 모든 하위 시스템 — 정교화기(elaborator), 22개 전술, SMT 백엔드,
-큐비컬 NbE 평가기, 내보내기 도구 — 에는 버그가 있을 수 있지만, 그 버그는
-"정교화기가 유효한 프로그램을 거부했다" 또는 "SMT 인증서 리플레이에 실패했다"로
-드러날 뿐, "거짓 정리가 승인되었다"로는 절대 이어지지 않습니다.
+네이티브 `CoreTerm` 대신 SMT로 해소된 의무의 경우, SMT 솔버 백엔드와
+`verum_smt::translate` 번역 패스가 해당 의무에 대한 신뢰 경계의 일부가
+됩니다. 전체 신뢰 경계 내역은
+[아키텍처 → 신뢰 커널](/ko/docs/architecture/trusted-kernel)을 참조하십시오.
 
 ## 사다리 올라가기 {#moving-up-the-ladder}
 
@@ -371,9 +391,8 @@ Framework-axiom trusted boundary
    내용을 보고합니다.
 3. 중요한 불변식에 대해 `ensures` / 정제 타입을 채우고 `@verify(formal)`을
    추가합니다.
-4. 증명하기 어려운 불변식은 `@verify(thorough)`로 상향합니다.
-5. 가장 중요한 0.01% 코드에는 `@verify(certified)`를 사용하고 내보낸 증명을
-   검토합니다.
+4. 증명하기 어려운 불변식은 `@verify(thorough)` 또는 `@verify(reliable)`로 상향합니다.
+5. 가장 중요한 0.01% 코드에는 교차 검증된 검사를 위해 `@verify(certified)`를 사용하고, `verum check-proof`로 닫힌 네이티브 증명 항을 재검사하며, `verum audit`으로 가정을 감사하십시오.
 
 ## `core.verify` 표준 라이브러리 표면 {#the-core-verify-stdlib-surface}
 
@@ -385,6 +404,9 @@ Framework-axiom trusted boundary
 | `core.verify.level`         | [`VerificationLevel` 전략](../stdlib/verify.md#verification-levels) + `parse_level` / `to_annotation` / `requires_smt` / `allows_runtime_fallback` |
 | `core.verify.attempt`       | `ProofAttempt { Proven \| Failed(Text) \| Unattempted }` + `VerificationOutcome { ElideCheck \| EmitRuntimeCheck \| FallbackWithWarning(Text) \| HardFail(Text) }` + `evaluate_attempt` 정책 디스패치 |
 | `core.verify.certificate`   | `CertificateSummary`(`verum_kernel::SmtCertificate` 엔벨로프 필드의 읽기 전용 뷰) + `validate_schema` + `get_metadata` |
+| `core.verify.coherence`     | `CoherenceCert` 프로토콜, `CoherenceVerdict { Decidable \| SemiDecidable \| Undecidable }`, `RoundTripWitness`, `IdentityCoherenceCert`, 및 `verify_alpha_epsilon_correspondence`([운영 일관성](./coherence.md) 참조) |
+
+`core.verify` 아래의 메타이론적 검증 모듈들(`kernel_soundness`, `kernel_v0`, `kernel_self_soundness`, `codegen_soundness`, `separation_soundness`)은 `core.verify.*` 우산 모듈에서 재내보내기되지 않고 정규화된 경로로 마운트됩니다.
 
 컴파일러가 적용하는 것과 동일한 "증명 또는 폴백(prove or fall-back)"
 의미론을 원하는 호출자는 `evaluate_attempt(level, attempt) -> outcome`을

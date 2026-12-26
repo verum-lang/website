@@ -4,7 +4,7 @@ title: 精化型別
 description: 建構經過驗證的有界環形緩衝區，觀察 SMT 求解器如何消除每一項不變式。
 locale: "zh-tw"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "6c4a549a0b258355"
+canonicalSha256: "fb1dbed2c8b3bb89"
 slug: "/zh-tw/docs/tutorials/refinement-types"
 ---
 
@@ -96,7 +96,7 @@ where self.data.len() == self.capacity,
 implement RingBuffer {
     public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
-            data:     List.with_capacity(capacity).fill(0, capacity),
+            data:     List.from_elem(0, capacity),
             capacity,
             head:     0,
             tail:     0,
@@ -108,13 +108,13 @@ implement RingBuffer {
 
 SMT 求解器必須為我們回傳的值證明**全部五項**不變式：
 
-1. `self.data.len() == self.capacity` → 我們剛建立好此條件。
+1. `self.data.len() == self.capacity` → `List.from_elem(0, capacity)` 會配置一個長度為 `capacity` 的串列。
 2. `0 <= 0 && 0 < self.capacity` → 因為已知 `self.capacity > 0`。
 3. `tail` 同理。
 4. `0 <= 0 && 0 <= self.capacity` → 顯然成立。
 5. `(0 + 0) % self.capacity == 0` → 顯然成立。
 
-以上全部皆可由 `omega` 證明。編譯器順利接受此程式碼。
+這五個目標皆屬於線性整數算術，會自動獲得消解。
 
 ## 步驟 5 — 帶有 `requires` / `ensures` 的 `push` {#step-5-push-with-requires-ensures}
 
@@ -122,8 +122,8 @@ SMT 求解器必須為我們回傳的值證明**全部五項**不變式：
 implement RingBuffer {
     public fn push(&mut self, value: Int)
         requires self.len < self.capacity
-        ensures        self.len == old(self.len) + 1
-        ensures        self.capacity == old(self.capacity)
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
     {
         self.data[self.tail] = value;
         self.tail = (self.tail + 1) % self.capacity;
@@ -159,7 +159,7 @@ fn stuff(buf: &mut RingBuffer) {
 }
 ```
 
-或者由我們自己維持一項不變式：
+或者透過回傳布林值：
 
 ```verum
 fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
@@ -172,13 +172,13 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 }
 ```
 
-## 步驟 7 — `pop` 與 `let else` 精化流 {#step-7-pop-and-let-else-refinement-flow}
+## 步驟 7 — `pop` 與條件式後置條件 {#step-7-pop-and-conditional-postconditions}
 
 ```verum
 implement RingBuffer {
     public fn pop(&mut self) -> Maybe<Int>
-        ensures       result.is_some() => self.len == old(self.len) - 1
-        ensures       result.is_none() => self.len == old(self.len)
+        ensures result.is_some() implies self.len == old(self.len) - 1
+        ensures result.is_none() implies self.len == old(self.len)
     {
         if self.len == 0 {
             return Maybe.None;
@@ -191,7 +191,7 @@ implement RingBuffer {
 }
 ```
 
-這些 `ensures` 子句是*條件式*的：「若結果為 `Some`，則 `len` 減少 1；若為 `None`，則 `len` 保持不變。」SMT 求解器會分別檢查每一個分支。
+這些 `ensures` 子句使用了規格蘊含運算子 `implies`：「若結果為 `Some`，則 `len` 減少 1；若為 `None`，則 `len` 保持不變。」SMT 求解器會分別檢查每一個分支。
 
 ## 步驟 8 — 加入迴圈不變式 {#step-8-add-a-loop-invariant}
 
@@ -221,7 +221,7 @@ implement RingBuffer {
 
 ## 步驟 9 — 提升至 `@verify(formal)` {#step-9-promote-to-verify-formal}
 
-預設情況下，未標註的函式會以 `@verify(static)` 執行 — 編譯器只檢查容易證明的條件，並將困難的目標降級為執行期 panic。您可以強制所有驗證義務都交由 SMT 求解器處理：
+預設情況下，`verum check` 會執行型別檢查，並對無法靜態消解的驗證義務退回使用執行期檢查。若要強制所有驗證義務都交由 SMT 求解器處理，請以 `@verify(formal)` 標註該實作並執行 `verum verify`：
 
 ```verum
 @verify(formal)
@@ -231,14 +231,19 @@ implement RingBuffer {
 ```
 
 ```bash
-$ verum check
-   compiling ring-buffer v0.1.0
-   verifying  30 obligations (formal)
-      ✓ 30 / 30 discharged  (median 42 ms per obligation)
-    finished in 1.8s
+$ verum verify
+
+Verification Report:
+============================================================
+  ✓ RingBuffer.new: Proved in 12.400ms
+  ✓ RingBuffer.push: Proved in 38.100ms
+  ✓ RingBuffer.pop: Proved in 24.700ms
+  ✓ RingBuffer.sum: Proved in 51.200ms
+
+Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
 ```
 
-30 個證明 — 全部由 SMT 層消除，每個目標中位數耗時 42 ms。
+`verum verify` 會回報每個已驗證的項目並彙總本次執行結果。
 
 ## 步驟 10 — 觀察拒絕案例 {#step-10-see-a-rejection}
 
@@ -247,43 +252,44 @@ $ verum check
 ```verum
 public fn push(&mut self, value: Int)
     // 已移除：requires self.len < self.capacity
-    ensures       self.len == old(self.len) + 1
+    ensures  self.len == old(self.len) + 1
 {
     ...
 }
 ```
 
-`verum check` 不會執行 SMT 驗證義務階段 — 那是另一個獨立的進入點 `verum verify`（`verum check` 對任何無法靜態派發的條件都會退回使用執行期斷言）。它的輸出是逐函式報告，而非錨定於原始碼的診斷訊息。以下直接擷取（非重構）自最接近的極簡等價範例 `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`：
+當驗證義務失敗時，執行 `verum verify` 會印出帶有具體反例（counterexample）的逐函式報告。對於像是 `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }` 這樣的極簡違規函式，報告格式如下：
 
 ```bash
 $ verum verify
-```
-```
+
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
 ```
 
-若套用到 `push`，您會看到相同的輸出結構，只是將 `result`/`x` 換成 `self.len`/`self.capacity` — 沒有原始碼行號，也沒有插入符號；反例（counterexample）是列在 `Counterexample:` 底下的扁平繫結清單，而且它是求解器找到的*最弱*違規輸入，未必恰好對應「緩衝區已滿」。無論輸出格式為何，核心道理依然成立：型別的整體記錄不變式規定了 `len <= capacity`，若缺少該前置條件，您就能對已滿的緩衝區呼叫 `push` 並破壞該不變式。
+對於沒有前置條件的 `push`，報告會印出相同結構，並以 `self.len` 與 `self.capacity` 繫結顯示緩衝區已滿（`self.len == self.capacity`），在遞增 `self.len` 後違反了整體記錄不變式 `self.len <= self.capacity`。反例會列出求解器找到的最弱違規賦值，讓您立即看出缺少了哪一項前置條件。
 
 ## 步驟 11 — 結合標籤字面值處理精化輸入 {#step-11-tagged-literals-for-refined-input}
 
-精化型別能與標籤字面值良好搭配：
+在建構精化值之前，於邊界處驗證不受信任的文字：
 
 ```verum
 fn parse_positive(input: &Text) -> Maybe<PositiveInt> {
-    let n = input.parse_int()?;
+    // `Text.parse_int()` 回傳 `Result<Int, ParseError>`；`.ok()?`
+    // 會將其轉換為 `Maybe<Int>`。
+    let n = input.parse_int().ok()?;
     if n > 0 { Maybe.Some(n) } else { Maybe.None }
 }
 
-// 或透過編譯期驗證的格式：
+// 編譯期常數會直接針對精化條件進行檢查：
 type Port is Int { 1 <= self && self <= 65535 };
 const HTTP_PORT: Port = 80;       // 顯然在範圍內
 ```
@@ -296,9 +302,9 @@ const HTTP_PORT: Port = 80;       // 顯然在範圍內
 - **索引**維持在範圍內（整體記錄精化）。
 - **長度**具有上界（整體記錄精化）。
 - **`push`** 具備前置條件（`requires`）與兩項後置條件。
-- **`pop`** 具備條件式後置條件。
+- **`pop`** 具備使用 `implies` 的條件式後置條件。
 - **`sum`** 具備迴圈不變式與終止見證。
-- 每一項驗證義務皆於編譯期由 SMT 求解器消除。
+- 每一項驗證義務皆透過 `verum verify` 於編譯期由 SMT 求解器消除。
 - 全程零執行期成本 — 所有述詞在建置時皆會被抹除。
 
 ## 接下來去哪裡 {#where-to-go-next}

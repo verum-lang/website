@@ -4,7 +4,7 @@ title: "Koordinat MSFS (Framework, ν, τ)"
 description: "Dokumentasi Verum: Koordinat MSFS (Framework, ν, τ)."
 locale: "id"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "4b79b71dc914b354"
+canonicalSha256: "71ee8cbf4b770a9c"
 slug: "/id/docs/verification/msfs-coord"
 ---
 
@@ -47,9 +47,12 @@ Suatu teorema T memiliki *koordinat* `(Fw, ν, τ)` dalam `𝔐`:
 Koordinat dihitung dan dimunculkan melalui:
 
 ```bash
-verum audit --coord src/   # keluaran polos
-verum audit --coord --format json src/   # ramah-CI
+verum audit --coord               # keluaran polos
+verum audit --coord --format json # ramah-CI
 ```
+
+Perintah ini menelusuri setiap berkas `.vr` di bawah direktori manifes proyek saat ini
+(tidak menerima argumen jalur posisional).
 
 ---
 
@@ -97,19 +100,19 @@ setia secara ketat terhadap relasi `<` ordinal hingga ε₀:
 `ω·a₁ + b₁ < ω·a₂ + b₂  ⇔  a₁ < a₂ ∨ (a₁ = a₂ ∧ b₁ < b₂)`.
 `ord_max` mengembalikan lex-max; `ord_eq` adalah kesamaan struktural.
 
-Pengkodean yang sama berada di `<implementation>
-commands/audit.rs::CliOrdinal` sehingga stdlib `.vr` dan CLI
-sepakat byte-demi-byte pada perenderan-ν. Pengkodean bersama tersebut merupakan
-sumber kebenaran tunggal.
+Pengkodean yang sama berada di `crates/verum_cli/src/commands/audit.rs`
+(`CliOrdinal`) sehingga stdlib `.vr` dan CLI sepakat byte-demi-byte pada
+perenderan-ν. Pengkodean bersama tersebut merupakan sumber kebenaran tunggal.
 
 ---
 
 ## 3. Tabel-ν enam-paket standar {#3-the-standard-six-pack-ν-table}
 
-`core.theory_interop.coord::known_ordinal` mengirimkan pencarian
-`(framework, ν)` terkurasi untuk enam-paket standar VVA
-([permukaan verifikasi](framework-axioms.md)) beserta artikulasi Actic
-netral:
+`core.theory_interop.coord.coord_for_framework` (dikonsumsi oleh
+`core.theory_interop.coord.coord_of`) menyediakan pencarian `(framework, ν, τ)`
+terkurasi untuk paket fondasional standar
+([permukaan verifikasi](framework-axioms.md)) beserta `owl2_fs` dan
+artikulasi Actic netral:
 
 | Kerangka Kerja | ν | Justifikasi |
 |---|---|---|
@@ -281,33 +284,42 @@ ordinal_finite_offset)` memungkinkan dasbor mengurutkan
 
 ## 7. Tiga operasi interoperabilitas teori {#7-the-three-theory-interop-operations}
 
-`core.theory_interop.core` mengirimkan tiga operasi dari permukaan verifikasi:
+`core.theory_interop.core` menyediakan tiga operasi interoperabilitas teori inti:
 
 ```verum
-public fn load_theory(T: TheoryDescriptor) -> Articulation;        // §10.1
-public fn translate(source, target, partial)                       // §10.2
-    -> Result<ArticulationFunctor, ObstructionReport>;
-public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
-    -> Result<DescentWitness, CoherenceFailure>;
+public fn load_theory(
+    registry: &mut TheoryRegistry,
+    theory: Theory,
+) -> Maybe<LoadedTheory>;                                    // §10.1
+
+public fn translate(
+    source: &LoadedTheory,
+    target: &LoadedTheory,
+    partial_map: &List<(Int, Int)>,
+) -> Maybe<TranslationResult>;                               // §10.2
+
+public fn check_coherence(
+    registry: &TheoryRegistry,
+    translation_pairs: &List<(Text, Text)>,
+) -> CoherenceResult;                                        // §10.3
 ```
 
 ### 7.1 `load_theory` — penyematan Yoneda {#7-1-loadtheory-yoneda-embedding}
 
-Memuat teori eksternal `T` (aksioma + tanda tangan + kategori model
-opsional) dan mendaftarkannya sebagai Articulation melalui penyematan
-Yoneda `y: T → PSh(T)`. Penyematan ini setia sepenuhnya (fully faithful), sehingga
-Articulation yang terdaftar ekuivalen secara kategoris dengan
-teori masukan.
+Mendaftarkan `Theory` bernama (klaim dan graf kebergantungan) ke dalam
+`TheoryRegistry` dan mengembalikan `Maybe.Some(LoadedTheory)` dengan pegangan
+registri monotonik (mengembalikan `Maybe.None` jika namanya kosong atau
+sudah terdaftar).
 
 ### 7.2 `translate` — perluasan Kan {#7-2-translate-kan-extension}
 
-Menghitung funktor parsial `F₀: source.generators → target` lalu
-perluasan Kan kiri titik-demi-titik `Lan F₀`. Mengembalikan salah satu dari
-`ArticulationFunctor` (saksi) atau `ObstructionReport`
-dengan metrik `Obs(F) ∈ [0, 1]`.
+Menghitung batas klaim konservatif/optimistis serta tingkat keparahan obstruksi
+`Obs(F) ∈ [0, 1]` dari pemetaan indeks klaim parsial `partial_map` antara
+`source` dan `target`, lalu mengembalikan `Maybe.Some(TranslationResult)`
+(atau `Maybe.None` jika indeks tidak valid atau sumber terduplikasi).
 
-Penentuan ambang keputusan §10.2 (dikirimkan dalam
-`core.theory_interop.coord::TranslationVerdict`):
+Penentuan ambang keputusan §10.2 (dalam
+`core.theory_interop.coord.TranslationVerdict`):
 
 | Rentang | Keputusan | Menerima? |
 |---|---|---|
@@ -320,19 +332,19 @@ Penentuan ambang keputusan §10.2 (dikirimkan dalam
 ```verum
 let verdict: TranslationVerdict = verdict_of(0.10);
 match verdict {
-    Moderate => print("translation admitted with caveats"),
-    _        => panic("expected Moderate"),
+    TranslationVerdict.Moderate => print("translation admitted with caveats"),
+    _                           => panic("expected Moderate"),
 }
-assert(verdict_admits(Moderate));
-assert(!verdict_admits(Untranslatable));
+assert(verdict_admits(TranslationVerdict.Moderate));
+assert(!verdict_admits(TranslationVerdict.Untranslatable));
 ```
 
 ### 7.3 `check_coherence` — penurunan Čech {#7-3-checkcoherence-čech-descent}
 
-Membangun diagram kosimplisial dari irisan berpasangan dari suatu
-daftar terjemahan dan memverifikasi kondisi kosiklus pada tumpang tindih
-rangkap tiga. Mengembalikan `DescentWitness` (berhasil) atau
-`CoherenceFailure` (beserta kosiklus spesifik yang gagal).
+Memeriksa terjemahan berpasangan terdaftar yang tercantum dalam
+`translation_pairs` terhadap `registry` dan memverifikasi koherensi
+segitiga/komposisi lintas tumpang tindih, lalu mengembalikan `CoherenceResult`
+beserta pelanggaran tercatat dan tingkat keparahan obstruksinya.
 
 Ini adalah **operasi penurunan** yang memungkinkan suatu *jaringan* terjemahan
 teori membentuk gambaran yang konsisten secara global: terjemahan-terjemahan tersebut
@@ -344,17 +356,14 @@ sepakat pada tumpang tindih rangkap tiga, sehingga merekat menjadi satu bagian g
 
 | Permukaan | Sumber |
 |---------|--------|
-| §10.1 `load_theory` (Yoneda) | `core/theory_interop/core.vr` |
-| §10.2 `translate` (perluasan Kan) dan `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
-| §10.3 `check_coherence` (penurunan Čech) | `core/theory_interop/core.vr` |
-| §10.4 `coord_of(α)` proyeksi per-artikulasi | `core/theory_interop/coord.vr` |
+| §10.1 `load_theory` | `core/theory_interop/core.vr` |
+| §10.2 `translate` dan `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
+| §10.3 `check_coherence` | `core/theory_interop/core.vr` |
+| §10.4 `coord_of(α)` dan `msfs_coord(...)` | `core/theory_interop/coord.vr` |
 | §10.4 `theorem_coord` batas atas multi-kerangka-kerja | `core/theory_interop/coord.vr` |
-| `verum audit --coord` keluaran polos + JSON | modul `audit` |
+| `verum audit --coord` keluaran polos + JSON | `crates/verum_cli/src/commands/audit.rs` |
 | Tipe `Ordinal` terstruktur (bentuk normal Cantor) | `core/theory_interop/coord.vr` |
-| API `register_framework_coord` untuk kerangka kerja buatan pengguna | `core/theory_interop/coord.vr` |
-
-`verum self-verify --corpus-coord` secara fungsional dicakup oleh
-`verum audit --coord`; kedua nama memancarkan artefak yang sama.
+| Pembantu pelestarian `ε(α)` terinduksi otomatis | `core/theory_interop/coord.vr` (`auto_induced_epsilon_coord`, `auto_induced_epsilon_coord_preserves`) |
 
 ---
 
@@ -369,7 +378,6 @@ sepakat pada tumpang tindih rangkap tiga, sehingga merekat menjadi satu bagian g
   lapisan aksioma-kerangka-kerja.
 - [Kernel tepercaya](trusted-kernel.md) — aturan kernel
   (`K-FwAx`, `K-Refine`) yang mengonsumsi aksioma kerangka kerja.
-- 
 - Spesifikasi MSFS — mendefinisikan 2-stack moduli `𝔐` dan
   proyeksi `(Fw, ν, τ)` yang diikuti oleh API modul ini. Dokumen
   hulu (pracetak Sereda, MSFS) adalah referensi normatif

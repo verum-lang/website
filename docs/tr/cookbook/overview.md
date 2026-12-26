@@ -5,7 +5,7 @@ description: "Görev odaklı tarifler — yaygın Verum görevleri için gerçek
 slug: "/tr/docs/cookbook"
 locale: "tr"
 canonicalId: "cookbook/overview"
-canonicalSha256: "4039456d72d48ec8"
+canonicalSha256: "d12c166baf7975a2"
 ---
 
 # Tarif Kitabı {#cookbook}
@@ -19,13 +19,13 @@ Daha uzun rehberli projeler mi arıyorsunuz? Bkz. **[Öğreticiler](/tr/docs/tut
 
 - **[Bir dosyayı satır satır okuma](/tr/docs/cookbook/file-io)** — `BufReader`,
   asenkron varyantlar, güvenli yazma.
-- **[JSON'u türlü kayıtlara ayrıştırma](/tr/docs/cookbook/json)** —
-  derleme zamanında doğrulanan JSON hazır değerleri, `@derive(Deserialize)`,
-  enterpolasyonlu `json#"""..."""`, dinamik `Data` erişimi.
+- **[JSON ayrıştırma ve doğrulama](/tr/docs/cookbook/json)** — `JsonValue`
+  içine katı çalışma zamanı ayrıştırma, açık türlü kayıt çözümleme, hata
+  işleme ve JSON Lines.
 - **[Sınırlarda doğrulama](/tr/docs/cookbook/validation)** — sistem
   uçlarında iyileştirme türleri; türlü hata yanıtları.
-- **[Düzenli ifadeler](/tr/docs/cookbook/regex)** — derleme zamanında
-  doğrulanan `rx#"..."` hazır değerleri, yakalama grupları, çıpalama.
+- **[Düzenli ifadeler](/tr/docs/cookbook/regex)** — `Regex.new` ile örüntü
+  derleme, eşleşme ve yakalama çıkarma, değiştirme ve bölme.
 
 ## Dış dünyayla konuşma {#talking-to-the-world}
 
@@ -58,8 +58,9 @@ Daha uzun rehberli projeler mi arıyorsunuz? Bkz. **[Öğreticiler](/tr/docs/tut
   paralel getirme, sınırlı paralellik, iptal anlambilimi.
 - **[Dayanıklılık](/tr/docs/cookbook/resilience)** — yeniden denemeler, devre
   kesiciler, gözetim politikaları.
-- **[Zamanlayıcı](/tr/docs/cookbook/scheduler)** — aralıklar, cron benzeri
-  tetikleyiciler, öncelik kuyrukları.
+- **[Zamanlayıcı](/tr/docs/cookbook/scheduler)** — `TimerInterval` ve
+  `Interval` döngüleri, titreşimli (jittered) zamanlayıcılar, `CronExpr`
+  zamanlamaları ve son tarih yığınları.
 
 ## Koleksiyonlar ve durum {#collections-state}
 
@@ -96,8 +97,9 @@ Daha uzun rehberli projeler mi arıyorsunuz? Bkz. **[Öğreticiler](/tr/docs/tut
 
 - **[Uygulamada referanslar](/tr/docs/cookbook/references)** — `&T`,
   `&checked T` ve `&unsafe T` ne zaman kullanılır.
-- **[Arenalar](/tr/docs/cookbook/arenas)** — `GenerationalArena<T>`, toplu
-  serbest bırakma, ayrıştırıcı ağaçları.
+- **[Arenalar](/tr/docs/cookbook/arenas)** — `GenerationalArena`, anlık
+  görüntüler ve toplu sıfırlama, `MemStackAllocator` ve kapsamlı ayırma
+  bağlamları.
 
 ## Üstprogramlama {#metaprogramming}
 
@@ -106,8 +108,9 @@ Daha uzun rehberli projeler mi arıyorsunuz? Bkz. **[Öğreticiler](/tr/docs/tut
 
 ## Sistemler {#systems}
 
-- **[CLI aracı](/tr/docs/cookbook/cli-tool)** — argüman ayrıştırma, alt
-  komutlar, yapılandırma dosyaları, renkli hatalar, çıkış kodları.
+- **[CLI aracı](/tr/docs/cookbook/cli-tool)** — `core.cli` uygulamaları ve
+  alt komutları, TOML yapılandırma dosyaları, hata zincirleri, çıkış kodları
+  ve döndürücüler.
 - **[Elm döngüsüyle TUI](/tr/docs/cookbook/tui)** — 7 katmanlı terminal
   çatısı, sahneler, olay işleme.
 - **[FFI](/tr/docs/cookbook/ffi)** — C kütüphanelerini çağırma, sınır

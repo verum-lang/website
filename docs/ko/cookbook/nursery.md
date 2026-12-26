@@ -3,7 +3,7 @@ title: nursery를 활용한 구조적 동시성
 description: 자식 태스크를 그룹화하고, 블록 끝에서 조인하며, 타입이 지정된 실패를 복구합니다.
 locale: "ko"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "a0db337f54fd4326"
+canonicalSha256: "c0fdc5b6140660f5"
 slug: "/ko/docs/cookbook/nursery"
 ---
 
@@ -101,6 +101,11 @@ let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 `Supervisor`는 구현체가 트리에 없는 **프로토콜**이며, `SupervisorHandle`이 구체 타입입니다. 자식의 시작 함수는 스펙의 필드가 아니라 `supervise`의 인자입니다. `ChildSpec`은 `name`, `restart`, `shutdown_timeout_ms`, `max_restarts`, `restart_window_secs`, `priority` 같은 정책만 담습니다.
 
 ```verum
+mount core.context.standard.Logger;
+mount core.runtime.supervisor.{
+    ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
+};
+
 async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 

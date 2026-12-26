@@ -4,7 +4,7 @@ title: Hướng dẫn phong cách
 description: Đặt tên, định dạng, import, thành ngữ — các quy ước mà thư viện chuẩn tuân theo.
 locale: "vi"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/vi/docs/guides/style-guide"
 ---
 
@@ -146,6 +146,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// Các cog ngoài minh họa
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -231,8 +232,12 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Mệnh đề ngữ cảnh {#context-clauses}
 
-- Liệt kê theo thứ tự logic: tài nguyên trước, tác dụng phụ thứ hai,
-  đo lường thứ ba.
+- Liệt kê các phụ thuộc được tiêm theo thứ tự logic: tài nguyên dữ liệu trước,
+  ngữ cảnh ghi nhật ký hoặc thông báo thứ hai, công cụ đo đạc/số liệu thứ ba.
+  (Ngữ cảnh khai báo việc tiêm phụ thuộc lúc chạy qua `using [...]`;
+  các thuộc tính tính toán do trình biên dịch suy luận như `Pure`, `IO`,
+  `Async` hoặc `Mutates` được theo dõi riêng và không bao giờ xuất hiện trong
+  `using`.)
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

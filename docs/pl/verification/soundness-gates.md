@@ -4,7 +4,7 @@ title: "Bramki poprawności w walidacji dowodów"
 description: "Dokumentacja Verum: Bramki poprawności w walidacji dowodów."
 locale: "pl"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "96312dd90a122c86"
+canonicalSha256: "bbbe3d02cd95c9a8"
 slug: "/pl/docs/verification/soundness-gates"
 ---
 
@@ -28,11 +28,11 @@ sprawdzenia przez jądro.
 Istnieje również **druga** warstwa bramek poprawności wewnątrz samego
 zaufanego jądra (`verum_kernel::proof_checker` +
 `verum_kernel::proof_checker_nbe` +
-`verum_kernel::kernel_registry::KernelV0Kernel`): cztery poprawki defektów
-(kompletność η, przepełnienie uniwersum, ograniczone paliwem `whnf`,
-warunek „deklarowany typ jest typem”), bramka `Neutral::NStuck` dla
-aplikacji niefunkcji (`App`) oraz kontrakt jednomyślnej zgodności
-egzekwowany przez
+`verum_kernel::kernel_registry::KernelV0Kernel`): kompletność η,
+ścisłe sprawdzanie przepełnienia uniwersum, ograniczone paliwem `whnf`,
+weryfikacja że każdy deklarowany typ jest sam w sobie poprawnie otypowany
+jako uniwersum, sprawdzenie `Neutral::NStuck` odrzucające aplikację
+niefunkcji oraz kontrakt jednomyślnej zgodności egzekwowany przez
 [weryfikację różnicową trzech jąder](../architecture/three-kernel-differential.md).
 Błąd w którejkolwiek z warstw jest wychwytywany niezależnie — obie
 warstwy wspólnie realizują pełny potok poprawności.
@@ -153,16 +153,12 @@ planowanym rozszerzeniem.
 Ścieżka: `validate_quick_explain`.
 
 Semantyka `QuickExplain`: koniunkcja elementów `unsat_core` jest
-niespełnialna, więc reguła wyprowadza `False`. Konkluzją jest zawsze
-literał `false` niezależnie od rozmiaru rdzenia. Przed poprawką tylko
-gałąź pustego rdzenia sprawdzała `expected == False`; gałąź niepusta
-przechodziła do bezwarunkowej akceptacji, dzięki czemu użytkownik mógł
-podać dowolną listę rdzenia niespełnialności i wywieść dowolne zdanie.
-
-Po poprawce bramka jest jednolita: `expr_eq(make_false(), expected)`
-zarówno dla pustych, jak i niepustych rdzeni. Niezgodność zwraca
-komunikat diagnostyczny podający rozmiar rdzenia oraz to, co zadeklarował
-użytkownik.
+niespełnialna, więc reguła wyprowadza `false`. Konkluzją musi być
+literał `false` niezależnie od rozmiaru rdzenia. Bramka sprawdza
+`expr_eq(make_false(), expected)` jednolicie zarówno dla pustych, jak i
+niepustych rdzeni, odrzucając wszelkie próby wywiedzenia dowolnego zdania
+z niepustej listy `unsat_core`. Niezgodność zwraca komunikat diagnostyczny
+podający rozmiar rdzenia oraz to, co zadeklarował użytkownik.
 
 Pełna poprawność rdzenia niespełnialności — ponowne sprawdzenie
 koniunkcji przez SMT w celu potwierdzenia, że rzeczywiście jest
@@ -175,40 +171,36 @@ niespełnialna — jest śledzona osobno.
 Semantyka reguły polega na „rozwinięciu definicji `name` w `original`,
 aby uzyskać `expected`”. Bramka wymaga, aby `def_proof.conclusion()`
 miało postać `Binary { op: Eq, .. }` — kształt równości definicyjnej
-`name == body`. Bez tej bramki użytkownik mógł połączyć dowolny dowód
-`expected` z arbitralnymi twierdzeniami `original`/`name`; przed
-poprawką `def_proof` mógł dowodzić czegokolwiek, byleby równało się
-`expected`.
+`name == body` — odrzucając dowody, których konkluzja nie jest równością
+definicyjną niezależnie od tego, czy pasuje do `expected`.
 
 Pełna poprawność rozwijania definicji — weryfikacja
 `expected = original[name := body]` — wymaga mechanizmu podstawiania i
-jest śledzona osobno. Bramka kształtu wyłapuje najczęstsze nadużycie:
-`def_proof`, który w ogóle nie jest równością definicyjną.
+jest śledzona osobno. Bramka kształtu wyłapuje nadużycia, w których
+`def_proof` w ogóle nie kończy się równością.
 
 ### `SkHack { formula, skolemized }` — kształt przesłanki skolemizacji {#skhack-formula-skolemized-skolemization-premise-shape}
 
 Ścieżka: `validate_sk_hack`.
 
 Skolemizacja to przekształcenie `∃x. P(x) → P(f(free_vars))`. Bramka
-wymaga, aby `formula.kind` miało postać `ExprKind::Exists { .. }` — w
-przeciwnym razie `SkHack` jest stosowane do formuły nieegzystencjalnej i
-reguła nie może poprawnie zadziałać. Przed poprawką parametr `formula`
-był wiązany jako `_` i całkowicie ignorowany, przez co użytkownik mógł
-skolemizować dowolny term (literał `true`, wyrażenie arytmetyczne,
-cokolwiek), o ile `skolemized == expected` zgadzało się syntaktycznie.
+wymaga, aby `formula.kind` miało postać `ExprKind::Exists { .. }` —
+odrzucając skolemizację formuł nieegzystencjalnych, takich jak literał
+`true` czy wyrażenia arytmetyczne, nawet gdy `skolemized == expected`
+zgadza się syntaktycznie.
 
 Pełna poprawność skolemizacji — weryfikacja
 `skolemized = body[x := f(free_vars)]` dla pewnej świeżej funkcji `f` —
 wymaga podstawiania wyższego rzędu i jest śledzona osobno. Bramka
-kształtu pokrywa najczęstsze nadużycie: zastosowanie `SkHack` do formuły,
-która w ogóle nie jest egzystencjalna.
+kształtu gwarantuje, że formuła wejściowa jest rzeczywiście egzystencjalna.
 
 ### `PullQuantifier` / `PushQuantifier` / `ElimUnusedVars` — przekształcenia kwantyfikatorów {#pullquantifier-pushquantifier-elimunusedvars-quantifier-rewrites}
 
 Ścieżka: `validate_pull_quantifier`, `validate_push_quantifier`,
 `validate_elim_unused_vars`.
 
-Każda reguła ma warunek wstępny dotyczący struktury formuły wejściowej:
+Każda reguła waliduje warunek wstępny dotyczący struktury formuły
+wejściowej oprócz sprawdzenia `result == expected`:
 
 - **Pull**: `(∀x.P) ∧ Q → ∀x.(P ∧ Q)` wymaga, aby wejście było
   wyrażeniem `Binary { left, right, .. }`, gdzie co najmniej jeden
@@ -219,13 +211,10 @@ Każda reguła ma warunek wstępny dotyczący struktury formuły wejściowej:
 - **ElimUnusedVars**: `∀x.P → P` (gdy x ∉ FV(P)) wymaga, aby wejście było
   kwantyfikatorem. Formuły bez kwantyfikatorów nie mają czego eliminować.
 
-Przed poprawką wszystkie trzy walidatory wiązały parametr `_formula` jako
-`_` i całkowicie go ignorowały; sprawdzano wyłącznie `result == expected`.
-Użytkownik mógł zastosować dowolne z tych „przekształceń” do literału
-`true`, a reguła przechodziła. Po poprawce każda reguła odrzuca wejścia
-o niezgodnym kształcie komunikatem diagnostycznym wskazującym formułę,
-która nie przeszła sprawdzenia kształtu. Pełne sprawdzenia zmiennych
-wolnych i świeżości są śledzone osobno.
+Każda reguła odrzuca wejścia o niezgodnym kształcie (takie jak literał
+`true` lub termy niekwantyfikowane) komunikatem diagnostycznym wskazującym
+formułę, która nie przeszła sprawdzenia kształtu. Pełne sprawdzenia
+zmiennych wolnych i świeżości są śledzone osobno.
 
 ### `IffOEq { iff_proof, left, right }` — równoważność do ukierunkowanej równości {#iffoeq-iffproof-left-right-biconditional-to-oriented-equality}
 
@@ -235,11 +224,8 @@ Po wewnętrznej walidacji `iff_proof` i sprawdzeniu kształtu twierdzenia
 `(left = right) == expected`, bramka weryfikuje, czy
 `iff_proof.conclusion()` ma strukturalnie postać
 `Binary { op: Iff | Eq, left: l, right: r }`, gdzie `l == left` oraz
-`r == right`. Bez tej bramki użytkownik mógł połączyć dowód
-równoważności `P <=> Q` z twierdzeniem `A = B` dla niepowiązanych `A`,
-`B` — wersja sprzed poprawki akceptowała niezgodność, ponieważ
-`iff_proof` przeszedł walidację wewnętrzną, a `(A = B) == expected`
-pasowało.
+`r == right`. Odrzuca to łączenie poprawnego dowodu równoważności
+`P <=> Q` z niepowiązanym twierdzeniem równościowym `A = B`.
 
 Symetria NIE jest wnioskowana po cichu: `B <=> A` nie spełnia
 twierdzenia `A = B`, mimo że równość jest przemienna, ponieważ bramka
@@ -293,14 +279,11 @@ kierującą do `register_axiom` / `add_hypothesis`.
 Ścieżka: `recheck_with_smt`.
 
 Każda hipoteza w zasięgu jest tłumaczona na wyrażenie SMT przez
-współdzielony translator i asercjonowana w solverze. Hipotezy, które nie
-tłumaczą się czysto, są pomijane (poprawność konserwatywna — działanie
-bez tego założenia zamiast asercjonowania wakuacyjnej prawdy). Przed
-poprawką pętla wiązała świeżą stałą `Bool::new_const(name)` i
-asercjonowała **ją**, całkowicie odrzucając zdanie hipotezy. Solver
-widział każdą hipotezę jako `h0 := true` niezależnie od treści; ponowne
-sprawdzenia, które powinny były znaleźć kontrprzykłady, przechodziły po
-cichu.
+współdzielony translator i asercjonowana w solverze, zachowując rzeczywiste
+zdanie przenoszone przez hipotezę zamiast asercjonować nieprzezroczysty
+zastępnik boolowski. Hipotezy, których nie da się czysto przetłumaczyć, są
+pomijane konserwatywnie (działanie bez tego założenia zamiast asercjonowania
+wakuacyjnej prawdy).
 
 ### `recheck_with_smt` — śledzenie sortów dla zmiennych wolnych {#recheckwithsmt-sort-tracking-for-free-variables}
 
@@ -308,13 +291,11 @@ cichu.
 
 Przechodzi przez AST formuły za pomocą
 `collect_typed_variables_from_bool`, aby zebrać rzeczywisty sort każdej
-zmiennej (`Int`, `Bool`, `Real`, `Bool`, …). Konstrukcja zmiennych
+zmiennej (`Int`, `Bool`, `Real`, …). Konstrukcja zmiennych
 związanych używa `Dynamic::fresh_const(name, &sort)`, dzięki czemu
-kwantyfikator egzystencjalny wiąże te same stałe SMT, które występują
-jako wolne w ciele. Przed poprawką wszystkie zmienne domyślnie otrzymywały
-sort `Bool`, co sprawiało, że taktyka QE działała na wakuacyjnym
-kwantyfikatorze (SMT rozróżnia stałe po nazwie ORAZ sorcie, więc
-`Bool::new_const("x")` nie wiąże wolnego `Int::new_const("x")`).
+kwantyfikator egzystencjalny wiąże dokładnie te stałe SMT (pasujące zarówno
+pod względem nazwy, jak i sortu), które występują jako wolne w ciele,
+zapobiegając wakuacyjnej kwantyfikacji między niezgodnymi sortami.
 
 ## Kontekst hipotez {#hypothesis-context}
 
@@ -402,10 +383,10 @@ Podczas implementacji `validate_<new_rule>`:
 
 ## Korpus testów regresyjnych {#regression-test-corpus}
 
-Każda bramka jest zablokowana testem regresyjnym, który konstruuje term
-dowodowy przechodzący po cichu przed poprawką i sprawdza, czy wersja po
-poprawce go odrzuca. Korpus znajduje się w zestawie testów
-`verification`:
+Każda bramka jest zablokowana negatywnymi testami regresyjnymi, które
+konstruują niepoprawne lub niedopasowane termy dowodowe i sprawdzają,
+czy walidator je odrzuca. Korpus znajduje się w katalogu
+`crates/verum_verification/tests/`:
 
 - `inference_rule_soundness.rs` — nieznane reguły + arność + bramki
   kształtu kwantyfikatorów.

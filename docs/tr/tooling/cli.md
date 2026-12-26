@@ -4,7 +4,7 @@ title: CLI
 description: "Verum dokümantasyonu: CLI."
 locale: "tr"
 canonicalId: "tooling/cli"
-canonicalSha256: "a111c350ac39e8c3"
+canonicalSha256: "987ff1ed9a97ec59"
 slug: "/tr/docs/tooling/cli"
 ---
 
@@ -278,7 +278,9 @@ sayfasında belgelenen stratejilerle eşleşir.
 ### Denetim alt komutları — `verum audit` {#audit-subcommands}
 
 `verum audit`, proje genelindeki güven sınırı aracıdır. Dokuz bant hâlinde
-düzenlenmiş **54 kapı** ve `--bundle` toplayıcısını sunar. Her kapı hem insan
+düzenlenmiş **52 kapı** (51 bireysel kapı ve `--bundle` toplayıcısı) ile
+birlikte kapı değiştiricilerini (`--no-coord`, `--docker`, `--backend` ve
+`--strict`) sunar. Her kapı hem insan
 tarafından okunabilir hem de yapılandırılmış JSON çıktısı üretir
 (`target/audit-reports/*.json` altında); JSON arşivleme kullanımı için
 `schema_version` ile sabitlenmiştir. Yüklem düzeyinde biçimselleştirme için
@@ -308,7 +310,7 @@ sayfasına bakın.
 
 | Bayrak | Doğruladığı |
 |------|----------|
-| `--arch-discharges` | 40 örüntülük anti-örüntü kataloğu (AP-001..AP-040) |
+| `--arch-discharges` | 46 örüntülük anti-örüntü kataloğu (`ATS-V-AP-001`..`ATS-V-AP-046`) |
 | `--arch-coverage` | Ek açıklama yoğunluğu + eksik Shape raporu |
 | `--arch-corpus` | Ek açıklamalı cog'ların yaşam döngüsü başına envanteri |
 | `--counterfactual` | Shape'ler üzerinde yıkıcı olmayan senaryo bataryası |
@@ -327,18 +329,17 @@ sayfasına bakın.
 | `--soundness-iou` | Çözülmemiş kuralları kategoriye göre listeler; açık kabulleri, doğrulanmamış başvuruları, desteklenmeyen işlemleri ve model dışındaki yerel denetimleri ayırt eder. |
 | `--dependent-theorems <axiom>` | alt etki için apply-grafiği gezgini |
 | `--apply-graph` | Bağımlılık çözünürlüğü ve doğrulanmamış teorem envanteri; çözünürlük uygulamaları kanıtlamaz |
-| `--bridge-discharge` | Diakrisis-köprüsü `@effect(...)` işaretçisi kapatma |
+| `--bridge-discharge` | Kanıt gövdelerindeki `apply kernel_*_strict(args)` çağrılarını gezer ve değişmez argümanlı çağrıları `verum_kernel::dispatch_intrinsic` üzerinden yeniden oynatır |
 | `--bridge-admits` | köprü işaretçisi kabulleri + atıf borç senetleri (IOU) |
 
-#### Hijyen + tutarlılık bandı (8 kapı) {#hygiene-coherence-band-8-gates}
+#### Hijyen + tutarlılık bandı (7 kapı) {#hygiene-coherence-band-7-gates}
 
 | Bayrak | Doğruladığı |
 |------|----------|
 | `--hygiene` | kendine göndermeli yüzey biçimi sınıflandırması (çarpanlara ayırma raporu) |
 | `--hygiene-strict` | serbest işlevlerde ham `self` reddini uygular (CI kapısı) |
-| `--coord` | teorem başına `(Framework, ν, τ)` MSFS koordinatı |
+| `--coord` | teorem başına `(Framework, ν, τ)` MSFS koordinatı (bağımlılık denetimini atlayan yalnızca koordinat kipi) |
 | `--coord-consistency` | teorem başına atıf yapılan koordinatların supremumu kapısı |
-| `--no-coord` | MSFS-coord bildirimleri eksik olan cog'lar |
 | `--coherent` | teorem başına `@verify(coherent*)` α-cert ⟺ ε-cert durumu |
 | `--epsilon` | ε-temel öğesine göre gruplanmış her `@enact(epsilon = …)` işaretçisi |
 | `--proof-honesty` | teorem başına kanıt gövdesi biçimi sınıflandırması |
@@ -357,18 +358,29 @@ sayfasına bakın.
 |------|----------|
 | `--htt-roadmap` | Lurie HTT mekanizasyonu kapsama durumu |
 | `--ar-roadmap` | Adámek-Rosický mekanizasyonu kapsama durumu |
-| `--manifest-coverage` | çekirdek-bileşen bildirimi başına bildirim-dosya sistemi kapsaması |
-| `--mls-coverage` | MSFS külliyatı kapsama sınıflandırması |
+| `--manifest-coverage` | Her `verum.toml` bildirim alanını denetler ve derleyici bağlantı durumunu (`load-bearing` / `partial` / `forward-looking`) raporlar |
+| `--mls-coverage` | `.vr` kaynakları genelinde Çok Düzeyli Güvenlik kapsamını denetler (`@declassify` sınırları, sınıflandırılmış işlevler ve parametreler ile alıcı-bağlam tüketicileri) |
 | `--verify-ladder` | cog başına doğrulama-stratejisi merdiveni numaralandırması |
 | `--ladder-monotonicity` | doğrulama merdiveninde ν-sıralı monotonluk denetimi |
 
-#### Araçlar bandı (3 kapı) {#tooling-band-3-gates}
+#### Araçlar bandı (2 kapı) {#tooling-band-2-gates}
 
 | Bayrak | Doğruladığı |
 |------|----------|
 | `--proof-term-library` | kanonik kanıt terimi örneklerinin envanteri |
 | `--signatures` | çapraz biçim gidiş-dönüş imzaları denetimi |
-| `--docker` | kapsayıcı görüntüsü yeniden üretilebilirlik denetimi |
+
+#### Kapı değiştirici bayraklar {#gate-modifier-flags}
+
+Bu bayraklar tek başına bir denetim kapısı olarak hareket etmek yerine belirli
+bir denetim kipini değiştirir:
+
+| Bayrak | Değiştirdiği | Etki |
+|------|----------|--------|
+| `--no-coord` | Yalın `verum audit` | Yalın `verum audit` komutunun bağımlılık denetiminin yanında varsayılan olarak çalıştırdığı teorem başına koordinat geçişini atlar; herhangi bir belirli denetim kapısı bayrağı ayarlandığında yoksayılır. |
+| `--docker` | `--cross-format-roundtrip` | Dış kanıt araçlarını konak `PATH` ikili dosyaları yerine kapsayıcı görüntüleri içinde çalıştırır (`VERUM_FOREIGN_TOOL_BACKEND=docker` ile eşdeğerdir). |
+| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Hangi kanıtlayıcı arka uçlarının çağrılacağını seçer (yinelenebilir; varsayılan `all`). |
+| `--strict` | `--external-prover-replay` | Kapıyı sert hataların yanı sıra kullanılamayan kanıtlayıcılarda da başarısız kılar. |
 
 #### Ön derlemeli stdlib + kayıt defteri bandı (4 kapı) {#precompiled-stdlib-registry-band-4-gates}
 
@@ -507,11 +519,12 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
                      [--out <PATH>] [--format skeleton|json|summary]
 ```
 
-Bir Coq / Lean4 / Mizar / Isabelle kaynak dosyasını okur ve içe aktarılan
+Bir Coq / Lean 4 / Mizar / Isabelle kaynak dosyasını okur ve içe aktarılan
 her teorem için `@framework(<system>, "<source>:<line>")` aracılığıyla kaynağa
-atfedilen, `@axiom` gövdeli bir bildirim içeren bir Verum `.vr` iskeleti
-üretir. `verum export` komutunun tersidir. Tam kılavuz için
-**[Araçlar → Dış sistem içe aktarımı](/tr/docs/tooling/foreign-import)**
+atfedilen, `proof by axiom;` ile kabul edilmiş bir bildirim içeren bir Verum
+`.vr` iskeleti üretir. `verum export` komutunun şu anda dış kanıt hedeflerini
+(`coq`, `lean`, `dedukti`, `agda`, `metamath`) reddettiğine dikkat edin; tam
+iş akışı ve `axiom`-iskeleti uyarısı için **[Araçlar → Dış sistem içe aktarımı](/tr/docs/tooling/foreign-import)**
 sayfasına bakın.
 
 ## LLM taktik protokolü {#llm-tactic-protocol}
@@ -623,10 +636,11 @@ verum doc-render graph      [--format dot|json] [--public]
 verum doc-render check-refs [--format plain|json] [--public]
 ```
 
-Her genel `@theorem` / `@lemma` / `@corollary` / `@axiom` bildirimini dolaşır
-ve doğrudan külliyattan Markdown / LaTeX / HTML üretir. Çift kaynak sorununu
-(paper.tex + verum-corpus) ortadan kaldırır: külliyatın KENDİSİ makale taslağıdır.
-Tam kılavuz için **[Araçlar → Otomatik makale üreteci](/tr/docs/tooling/auto-paper)**
+Her `theorem`, `lemma`, `corollary` ve `axiom` bildirimini proje genelinde
+(veya `--public` geçildiğinde yalnızca `public` bildirimleri) dolaşır ve
+doğrudan külliyattan Markdown / LaTeX / HTML üretir. Çift kaynak sorununu
+(`paper.tex` + Verum külliyatı) ortadan kaldırır: külliyatın KENDİSİ makale
+taslağıdır. Tam kılavuz için **[Araçlar → Otomatik makale üreteci](/tr/docs/tooling/auto-paper)**
 sayfasına bakın.
 
 ## Profilleme — `verum profile` {#profiling}
@@ -768,6 +782,28 @@ verum package install <name> [--version X]
 verum tree [--duplicates] [--depth N]
 ```
 
+## Cog ön derleme ve yeniden üretilebilirlik (`verum cog`) {#cog-precompilation-reproducibility-verum-cog}
+
+```bash
+verum cog precompile [--cog-dir DIR] [-o|--out FILE] [--target TRIPLE] [--verbose]
+verum cog reproduce  [SPEC] [--source-dir DIR | --source-tar TARBALL] \
+                     [--reference-vbca FILE] [--registry URL] \
+                     [--keep-workdir] [--verbose]
+```
+
+`verum cog precompile`, yerel bir cog'un kaynak ağacını (`--cog-dir` veya
+geçerli dizindeki `Verum.toml` üzerinden), `--out` ile geçersiz kılınmadıkça
+`<cog>/target/cog-vbca/<name>-<version>-verum-<compiler>.vbca` konumunda
+bir `.vbca` arşivine derler.
+
+`verum cog reproduce`, bir referans `.vbca` arşivinin kaynağının yerel
+olarak ön derlenmesiyle bayt düzeyinde özdeş olduğunu doğrular. Üç kipte
+çalışır: yerel bir kaynak ağacı (`--source-dir` + `--reference-vbca`),
+yerel bir kaynak tar arşivi (`--source-tar` + `--reference-vbca`) veya uzak
+bir kayıt defteri belirtimi (`<name>@<version> [--registry URL]`).
+Karşılaştırma tamamlandıktan sonra geçici derleme dizinini korumak için
+`--keep-workdir` geçin.
+
 ## Çalışma alanı {#workspace}
 
 ```bash
@@ -794,7 +830,7 @@ tasarım):
 |---|---|
 | `query`   | "Bu yoldaki kod ne yapabilir?" — çıkarılan yetenek yüzeyi (satır çözümlü, geçişli), `@arch_module` sabitlemesi ve aralarındaki yargı. `--json` yalnızca eklemeli makine sözleşmesidir. |
 | `explain` | Bir cog için yapılandırılmış mimari tür bilgisi: `Shape` + anti-örüntü ihlalleri + öneriler. |
-| `catalog` | Kararlı `ATS-V-AP-NNN` kodlarına sahip anti-örüntü kataloğu. 40 girdi. Katalog tablosuna filtrelenmiş `verum audit --arch-discharges` ile eşdeğerdir. |
+| `catalog` | Kararlı `ATS-V-AP-NNN` kodlarına sahip anti-örüntü kataloğu. 46 girdi (`ATS-V-AP-001`..`ATS-V-AP-046`). Katalog tablosuna filtrelenmiş `verum audit --arch-discharges` ile eşdeğerdir. |
 | `check`   | Tek bir `.vr` dosyası üzerinde ATS-V değişmezleri: dosyayı ayrıştırır, her modül bildirimini dolaşır, `@arch_module(...)` ek açıklamasını okur, kataloğu çalıştırır ve ihlalleri raporlar. Ek açıklaması olmayan bir modül boş olarak (vacuously) geçer. |
 
 Çekirdek çıkarım kuralı envanteri için `verum audit --kernel-rules` kullanın.
@@ -805,8 +841,9 @@ sayfasına bakın.
 
 ```bash
 verum cubical primitives  [--output plain|json] [--category CAT]
+verum cubical explain <name> [--output plain|json]
 verum cubical rules       [--output plain|json]
-verum cubical face <formula> [--output ...]
+verum cubical face <formula> [--output plain|json]
 ```
 
 Türlü kübik / HoTT temel öğelerinin envanteri (Path / Refl / J / Transp /
@@ -845,21 +882,25 @@ Varsayılan çıktı dizini `extracted/` dizinidir. Bakınız:
 ## Kanıt terimi doğrulaması {#proof-term-verification}
 
 ```bash
-verum check-proof    <FILE.vproof>
-verum elaborate-proof <FILE> [--output-dir DIR]
+verum check-proof     <FILE.vproof> [--meta-mode | --meta-lift N]
+verum elaborate-proof <FILE> [--output-dir DIR] [--allow-empty]
 ```
 
 `check-proof`, bir `.vproof` JSON sertifikasını (`{ term, claimed_type, metadata }`)
-güvenilir taban çekirdeği aracılığıyla yeniden doğrular. Yalnızca ve yalnızca
-terim iddia edilen türe sahipse 0 ile çıkar. Çekirdeğin on üç kuralı (evren
-çokbiçimliliğiyle birlikte Π/Σ/Id) indirgenemez güvenilir tabanı oluşturur —
-diğer her kapatma yolu, bu komutun yeniden denetleyebileceği bir dizi kural
-uygulamasına indirgenir.
+taşınabilir yerel denetleyici (`proof_checker`) aracılığıyla yeniden doğrular.
+Yalnızca ve yalnızca terim iddia edilen türe sahipse 0 ile çıkar. Denetleyici
+17 türlendirme ve dönüştürme kuralını uygular (`T-Var`..`T-Conv`, ayrıca Π, Σ,
+Id, birinci derece tümevarımlı yapılar ve evren çokbiçimliliğiyle saydam yerel
+tanımları kapsayan `T-Data`, `T-Construct`, `T-Induct` ve `T-Let`). Sertifikayı
+her `Universe(n)` öğesi `Universe(n + N)` konumuna kaydırılmış olarak yeniden
+denetlemek için `--meta-mode` (`--meta-lift 1` ile eşdeğer) veya
+`--meta-lift N` geçin.
 
-`elaborate-proof`, `<FILE>` içindeki her theorem / lemma / corollary
+`elaborate-proof`, `<FILE>` içindeki her `theorem`, `lemma` ve `corollary`
 bildirimini dolaşır ve `<output-dir>` (varsayılan: `<source-dir>/elaborated/`)
-içine bildirim başına bir `<theorem-name>.vproof` dosyası üretir. Çıktı
-`check-proof` tarafından tüketilebilir.
+içine ayrıntılandırılmış bildirim başına bir `<theorem-name>.vproof` dosyası
+üretir. Çıktı `check-proof` tarafından tüketilebilir. `--allow-empty` olmadan
+sıfır sertifika üreten tamamı atlanmış bir çalıştırma sıfır dışı çıkış verir.
 
 ## Betik kipi önbelleği (`verum cache`) {#script-mode-cache-verum-cache}
 
@@ -965,7 +1006,7 @@ tamamlama yoluna (ör. `~/.zsh/completions/_verum`) bırakın.
 ## Hizmetler {#services}
 
 ```bash
-verum lsp --transport stdio|socket [--port N]
+verum lsp --transport stdio|socket|pipe [--port N]
 verum dap --transport stdio|socket [--port N]
 verum serve --agent
 ```

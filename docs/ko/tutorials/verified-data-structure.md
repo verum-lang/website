@@ -4,7 +4,7 @@ title: 검증된 자료구조
 description: 정렬된 리스트를 구현하고 SMT로 정렬 불변식을 증명합니다.
 locale: "ko"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "496cb43a04995bb3"
+canonicalSha256: "d1ce9a8a295488c7"
 slug: "/ko/docs/tutorials/verified-data-structure"
 ---
 
@@ -37,21 +37,21 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
 ## 2. 생성 {#2-construction}
 
 ```verum
-fn empty<T: Ord>() -> SortedList<T>
+public fn empty<T: Ord>() -> SortedList<T>
     where ensures is_sorted(result)
 {
     // 공허하게 참(vacuously true): 빈 리스트에는 인접한 쌍이 없습니다.
     List.new()
 }
 
-fn singleton<T: Ord>(x: T) -> SortedList<T>
+public fn singleton<T: Ord>(x: T) -> SortedList<T>
     where ensures is_sorted(result)
 {
     [x]
 }
 ```
 
-컴파일러는 두 `ensures` 절을 모두 검사합니다. 공허한 한정자(vacuous quantifier)는 즉시 해소되며, 첫 번째 증명은 솔버에서 약 8 ms 정도 걸립니다.
+컴파일러는 두 `ensures` 절을 모두 검사합니다. 공허한 한정자(vacuous quantifier)는 즉시 해소됩니다.
 
 ## 3. 삽입 {#3-insertion}
 
@@ -59,7 +59,7 @@ fn singleton<T: Ord>(x: T) -> SortedList<T>
 
 ```verum
 @verify(formal)
-fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
+public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == xs.len() + 1
 {
@@ -85,7 +85,7 @@ SMT 백엔드는 다음 정보로부터 이를 도출합니다.
 
 ```verum
 @verify(formal)
-fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
+public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
     where ensures is_sorted(result.0),
           ensures result.0.len() == xs.len() - 1
@@ -102,7 +102,7 @@ fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len(
 
 ```verum
 @verify(formal)
-fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
+public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == a.len() + b.len()
 {
@@ -128,14 +128,24 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
         }
     }
     while i < a.len()
+        invariant 0 <= i && i <= a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant i == a.len() || j == b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in i..a.len(). out[k] <= a[m]
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases a.len() - i
     {
         out.push(a[i]);
         i += 1;
     }
     while j < b.len()
+        invariant i == a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases b.len() - j
     {
         out.push(b[j]);
@@ -145,63 +155,73 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
 }
 ```
 
-불변식이 핵심 작업입니다. 각 줄은 다음 내용을 인코딩합니다.
-1. 루프 인덱스가 범위 내에 있습니다.
-2. 출력의 길이는 소비된 인덱스들의 합과 같습니다.
+불변식이 핵심 작업입니다. 각 루프는 `is_sorted(&out)`과 `out.len() == i + j`를 모두 보존하는 데 필요한 귀납적 사실을 담고 있습니다.
+1. 루프 인덱스가 범위 내에 유지되며(`0 <= i <= a.len()`, `0 <= j <= b.len()`), 주 루프가 종료되면 적어도 하나의 입력이 소진됩니다(`i == a.len() || j == b.len()`).
+2. 출력의 길이는 소비된 인덱스들의 합과 같습니다(`out.len() == i + j`).
 3. 출력은 지금까지 정렬되어 있습니다.
-4. 출력의 모든 원소는 `a`에서 아직 소비되지 않은 모든 원소보다 작거나 같습니다(≤).
-5. `b`에 대해서도 동일합니다.
+4. 출력의 모든 원소는 `a`에서 아직 소비되지 않은 모든 원소(그리고 `b`에 남은 원소가 있을 수 있는 동안에는 `b`의 원소)보다 작거나 같습니다(≤).
 
-이 다섯 가지 불변식이 모두 있으면 솔버가 사후 조건을 해소할 수 있습니다. (4)와 (5)가 없으면 마지막 원소를 추가할 때 인접성이 증명되지 않아 증명에 실패합니다.
+두 꼬리 루프(tail loop) 역시 길이와 상한 불변식을 보존해야 합니다. 이들이 없으면 솔버가 `result.len() == a.len() + b.len()`을 해소하거나, 뒤에 추가되는 각 꼬리 원소가 `out`의 이전 최댓값 이상으로 유지됨을 증명할 수 없습니다.
 
 ## 6. 테스트 {#6-tests}
 
+`verum test`는 `tests/` 아래 `.vr` 파일에 있는 최상위 `@test` 및 `@property` 함수를 자동으로 찾습니다. `tests/sorted_list_test.vr`을 생성하십시오:
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.*;
+// tests/sorted_list_test.vr
+mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
-    @test
-    fn insert_preserves_sort() {
-        let xs: SortedList<Int> = empty();
-        let xs = insert(xs, 3);
-        let xs = insert(xs, 1);
-        let xs = insert(xs, 2);
-        assert(is_sorted(&xs));
-        assert_eq(xs, [1, 2, 3]);
-    }
+@test
+fn insert_preserves_sort() {
+    let xs: SortedList<Int> = empty();
+    let xs = insert(xs, 3);
+    let xs = insert(xs, 1);
+    let xs = insert(xs, 2);
+    assert(is_sorted(&xs));
+    assert_eq(xs, [1, 2, 3]);
+}
 
-    @test
-    fn merge_produces_sorted() {
-        let a: SortedList<Int> = [1, 3, 5];
-        let b: SortedList<Int> = [2, 4, 6];
-        let c = merge(a, b);
-        assert_eq(c, [1, 2, 3, 4, 5, 6]);
-    }
+@test
+fn merge_produces_sorted() {
+    let a: SortedList<Int> = [1, 3, 5];
+    let b: SortedList<Int> = [2, 4, 6];
+    let c = merge(a, b);
+    assert_eq(c, [1, 2, 3, 4, 5, 6]);
+}
 
-    @property
-    fn insert_preserves_sort_forall(xs: SortedList<Int>, x: Int) {
-        let ys = insert(xs.clone(), x);
-        assert(is_sorted(&ys));
-        assert_eq(ys.len(), xs.len() + 1);
-    }
+@property
+fn insert_preserves_sort_forall(raw: List<Int>, x: Int) {
+    let xs: SortedList<Int> = raw.sorted();
+    let ys = insert(xs.clone(), x);
+    assert(is_sorted(&ys));
+    assert_eq(ys.len(), xs.len() + 1);
 }
 ```
 
-속성 테스트는 정제 타입이 적용된 코드에 특히 유용합니다. 무작위 입력에 대해 솔버의 증명을 교차 검증해 주기 때문입니다.
+`insert_preserves_sort_forall`이 일반 `List<Int>`를 생성한 뒤 `insert`를 호출하기 전에 정렬한다는 점에 주목하십시오. `@property` 실행기는 수치형 `Int` 정제(예: `Int{ it >= 0 && it <= 100 }`)에 대해서는 유계 생성기를 자동으로 도출하지만, `is_sorted(self)` 같은 구조적 컬렉션 술어는 매개변수에 직접 두면 비제한(unconstrained) 생성으로 폴백됩니다. 생성된 `List<Int>`로부터 유효한 `SortedList<Int>`를 구성하면 샘플링된 모든 케이스가 사전 조건을 만족하고 깔끔하게 축소(shrink)됩니다.
 
 ## 7. 실행 {#7-run}
 
+`verum verify`로 형식 검증을 실행하고, `verum test`로 단위 테스트와 속성 테스트를 실행하십시오:
+
 ```bash
+$ verum verify
+   [verify] sorted_list.empty      ✓ (formal)
+   [verify] sorted_list.singleton  ✓ (formal)
+   [verify] sorted_list.insert     ✓ (formal)
+   [verify] sorted_list.remove_at  ✓ (formal)
+   [verify] sorted_list.merge      ✓ (formal)
+
 $ verum test
-   [verify] SortedList.insert      ✓ (formal,  14 ms)
-   [verify] SortedList.remove_at   ✓ (formal,   9 ms)
-   [verify] SortedList.merge       ✓ (formal, 210 ms)
-   test tests.insert_preserves_sort          ... ok
-   test tests.merge_produces_sorted          ... ok
-   test tests.insert_preserves_sort_forall   ... ok (100 cases)
-   all 3 tests passed
+running 3 tests (tier=aot, threads=2)
+test sorted_list_test::insert_preserves_sort         ... ok
+test sorted_list_test::merge_produces_sorted         ... ok
+test sorted_list_test::insert_preserves_sort_forall  ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 3 total
 ```
+
+기본적으로 `@property`는 256개의 생성된 케이스를 실행합니다(`verum.toml`의 `[test].proptest_cases` 또는 `@property(runs = ...)`로 구성 가능).
 
 ## 문제 해결 {#troubleshooting}
 

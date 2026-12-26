@@ -5,7 +5,7 @@ description: Receitas orientadas a tarefas — código real para tarefas comuns 
 slug: "/pt-br/docs/cookbook"
 locale: "pt-br"
 canonicalId: "cookbook/overview"
-canonicalSha256: "4039456d72d48ec8"
+canonicalSha256: "d12c166baf7975a2"
 ---
 
 # Cookbook {#cookbook}
@@ -19,13 +19,14 @@ Procurando construções guiadas mais longas? Consulte **[Tutoriais](/pt-br/docs
 
 - **[Ler um arquivo, linha por linha](/pt-br/docs/cookbook/file-io)** — `BufReader`,
   variantes assíncronas, escrita segura.
-- **[Analisar JSON em registros tipados](/pt-br/docs/cookbook/json)** —
-  literais JSON validados em tempo de compilação, `@derive(Deserialize)`,
-  `json#"""..."""` interpolado, acesso dinâmico via `Data`.
+- **[Analisar e validar JSON](/pt-br/docs/cookbook/json)** — análise
+  estrita em tempo de execução para `JsonValue`, decodificação explícita
+  de registros tipados, tratamento de erros e JSON Lines.
 - **[Validar nas fronteiras](/pt-br/docs/cookbook/validation)** — tipos de
   refinamento nas bordas do sistema; respostas de erro tipadas.
-- **[Expressões regulares](/pt-br/docs/cookbook/regex)** — literais
-  `rx#"..."` validados em tempo de compilação, grupos de captura, ancoragem.
+- **[Expressões regulares](/pt-br/docs/cookbook/regex)** — compilação de
+  padrões com `Regex.new`, extração de correspondências e capturas,
+  substituição e divisão.
 
 ## Conversando com o mundo {#talking-to-the-world}
 
@@ -59,8 +60,9 @@ Procurando construções guiadas mais longas? Consulte **[Tutoriais](/pt-br/docs
   busca paralela, paralelismo limitado, semântica de cancelamento.
 - **[Resiliência](/pt-br/docs/cookbook/resilience)** — retentativas,
   circuit breakers, políticas de supervisão.
-- **[Escalonador](/pt-br/docs/cookbook/scheduler)** — intervalos, gatilhos
-  estilo cron, filas de prioridade.
+- **[Escalonador](/pt-br/docs/cookbook/scheduler)** — laços `TimerInterval`
+  e `Interval`, temporizadores com jitter, agendas `CronExpr` e heaps de
+  prazos.
 
 ## Coleções e estado {#collections-state}
 
@@ -97,8 +99,9 @@ Procurando construções guiadas mais longas? Consulte **[Tutoriais](/pt-br/docs
 
 - **[Referências na prática](/pt-br/docs/cookbook/references)** — quando usar
   `&T` vs `&checked T` vs `&unsafe T`.
-- **[Arenas](/pt-br/docs/cookbook/arenas)** — `GenerationalArena<T>`,
-  liberação em lote, árvores de parser.
+- **[Arenas](/pt-br/docs/cookbook/arenas)** — `GenerationalArena`,
+  instantâneos e reinicialização em lote, `MemStackAllocator` e contextos
+  de alocação com escopo.
 
 ## Metaprogramação {#metaprogramming}
 
@@ -107,9 +110,9 @@ Procurando construções guiadas mais longas? Consulte **[Tutoriais](/pt-br/docs
 
 ## Sistemas {#systems}
 
-- **[Ferramenta CLI](/pt-br/docs/cookbook/cli-tool)** — análise de
-  argumentos, subcomandos, arquivos de configuração, erros coloridos,
-  códigos de saída.
+- **[Ferramenta CLI](/pt-br/docs/cookbook/cli-tool)** — aplicações e
+  subcomandos `core.cli`, arquivos de configuração TOML, cadeias de
+  erros, códigos de saída e spinners.
 - **[TUI com o laço Elm](/pt-br/docs/cookbook/tui)** — framework de terminal
   em 7 camadas, cenas, tratamento de eventos.
 - **[FFI](/pt-br/docs/cookbook/ffi)** — chamando bibliotecas C, contratos de

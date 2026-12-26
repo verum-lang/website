@@ -4,7 +4,7 @@ title: İyileştirme Türleri
 description: Doğrulanmış sınırlı bir halka tampon oluşturun ve SMT çözücünün her değişmezi nasıl çözdüğünü görün.
 locale: "tr"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "6c4a549a0b258355"
+canonicalSha256: "fb1dbed2c8b3bb89"
 slug: "/tr/docs/tutorials/refinement-types"
 ---
 
@@ -109,7 +109,7 @@ sırasında ve her mutasyonda doğrular.
 implement RingBuffer {
     public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
-            data:     List.with_capacity(capacity).fill(0, capacity),
+            data:     List.from_elem(0, capacity),
             capacity,
             head:     0,
             tail:     0,
@@ -122,13 +122,13 @@ implement RingBuffer {
 SMT çözücü döndürdüğümüz değer için **beş değişmezin tamamını**
 kanıtlamalıdır:
 
-1. `self.data.len() == self.capacity` → tam olarak böyle oluşturduk.
+1. `self.data.len() == self.capacity` → `List.from_elem(0, capacity)` uzunluğu `capacity` olan bir liste ayırır.
 2. `0 <= 0 && 0 < self.capacity` → çünkü `self.capacity > 0`.
 3. `tail` için aynısı.
 4. `0 <= 0 && 0 <= self.capacity` → aşikar.
 5. `(0 + 0) % self.capacity == 0` → aşikar.
 
-Tümü `omega` tarafından kanıtlanabilir. Derleyici bunu kabul eder.
+Beş hedefin tamamı doğrusal tam sayı aritmetiğidir ve otomatik olarak çözülür.
 
 ## Adım 5 — `requires` / `ensures` ile `push` {#step-5-push-with-requires-ensures}
 
@@ -136,8 +136,8 @@ Tümü `omega` tarafından kanıtlanabilir. Derleyici bunu kabul eder.
 implement RingBuffer {
     public fn push(&mut self, value: Int)
         requires self.len < self.capacity
-        ensures        self.len == old(self.len) + 1
-        ensures        self.capacity == old(self.capacity)
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
     {
         self.data[self.tail] = value;
         self.tail = (self.tail + 1) % self.capacity;
@@ -179,7 +179,7 @@ fn stuff(buf: &mut RingBuffer) {
 }
 ```
 
-Ya da kendimiz bir değişmez sürdürerek:
+Ya da bir Boole değeri döndürerek:
 
 ```verum
 fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
@@ -192,13 +192,13 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 }
 ```
 
-## Adım 7 — `pop` ve `let else` iyileştirme akışı {#step-7-pop-and-let-else-refinement-flow}
+## Adım 7 — `pop` ve koşullu son koşullar {#step-7-pop-and-conditional-postconditions}
 
 ```verum
 implement RingBuffer {
     public fn pop(&mut self) -> Maybe<Int>
-        ensures       result.is_some() => self.len == old(self.len) - 1
-        ensures       result.is_none() => self.len == old(self.len)
+        ensures result.is_some() implies self.len == old(self.len) - 1
+        ensures result.is_none() implies self.len == old(self.len)
     {
         if self.len == 0 {
             return Maybe.None;
@@ -211,8 +211,9 @@ implement RingBuffer {
 }
 ```
 
-`ensures` yan tümceleri *koşulludur*: "sonuç `Some` ise, `len` 1 azalmıştır;
-`None` ise, `len` değişmemiştir." SMT çözücü her dalı denetler.
+`ensures` yan tümceleri belirtim gerektirme işleci olan `implies`
+kullanır: "sonuç `Some` ise, `len` 1 azalmıştır; `None` ise, `len`
+değişmemiştir." SMT çözücü her dalı denetler.
 
 ## Adım 8 — Bir döngü değişmezi ekleyin {#step-8-add-a-loop-invariant}
 
@@ -247,9 +248,10 @@ Değişmezler ve `decreases` birlikte toplam doğruluk (total correctness)
 
 ## Adım 9 — `@verify(formal)` düzeyine yükseltin {#step-9-promote-to-verify-formal}
 
-Varsayılan olarak ek açıklaması olmayan işlevler `@verify(static)` altında
-çalışır — derleyici kolay olanları denetler ve zor hedefleri çalışma zamanı
-paniklerine düşürür. Tüm yükümlülükleri SMT çözücüden geçmeye zorlayın:
+Varsayılan olarak `verum check` tür denetimi yapar ve durağan olarak
+çözemediği yükümlülükler için çalışma zamanı denetimlerine geri döner.
+Tüm yükümlülükleri SMT çözücüden geçmeye zorlamak için gerçeklemeyi
+`@verify(formal)` ile ek açıklayın ve `verum verify` çalıştırın:
 
 ```verum
 @verify(formal)
@@ -259,15 +261,19 @@ implement RingBuffer {
 ```
 
 ```bash
-$ verum check
-   compiling ring-buffer v0.1.0
-   verifying  30 obligations (formal)
-      ✓ 30 / 30 discharged  (median 42 ms per obligation)
-    finished in 1.8s
+$ verum verify
+
+Verification Report:
+============================================================
+  ✓ RingBuffer.new: Proved in 12.400ms
+  ✓ RingBuffer.push: Proved in 38.100ms
+  ✓ RingBuffer.pop: Proved in 24.700ms
+  ✓ RingBuffer.sum: Proved in 51.200ms
+
+Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
 ```
 
-30 kanıt — tümü SMT katmanı tarafından hedef başına 42 ms medyan süreyle
-çözüldü.
+`verum verify` doğrulanan her öğeyi raporlar ve çalıştırmayı özetler.
 
 ## Adım 10 — Bir reddetme görün {#step-10-see-a-rejection}
 
@@ -276,54 +282,53 @@ $ verum check
 ```verum
 public fn push(&mut self, value: Int)
     // kaldırıldı: requires self.len < self.capacity
-    ensures       self.len == old(self.len) + 1
+    ensures  self.len == old(self.len) + 1
 {
     ...
 }
 ```
 
-`verum check` hiçbir zaman SMT yükümlülük geçişini çalıştırmaz — bu, ayrı
-bir giriş noktası olan `verum verify` işidir (`verum check`, durağan
-olarak çözemediği her şey için çalışma zamanı doğrulamasına geri döner).
-Çıktısı kaynak koduna sabitlenmiş bir tanı değil, işlev başına bir
-rapordur. En yakın minimal eşdeğerinden (`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`)
-doğrudan (yeniden kurgulanmadan) yakalanmıştır:
+`verum verify` çalıştırıldığında, bir yükümlülük başarısız olduğunda
+somut bir karşı örnekle birlikte işlev başına rapor yazdırılır. İhlal
+eden en küçük örnek olan `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`
+için rapor şu biçimdedir:
 
 ```bash
 $ verum verify
-```
-```
+
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
 ```
 
-`push` için `result`/`x` yerine `self.len`/`self.capacity` ile aynı
-biçimi okurdunuz — kaynak satırı yok, düzeltme imleci yok; karşı örnek
-(counterexample), `Counterexample:` altında düz bir bağlamalar listesidir
-ve çözücünün bulduğu *en zayıf* ihlal edici girdidir; ille de özel olarak
-"tampon dolu" durumu değildir. Çıktı biçiminden bağımsız olarak asıl nokta
-geçerliliğini korur: türün tam kayıt değişmezi `len <= capacity` der ve
-ön koşul olmadan dolu bir tamponda `push` çağırıp onu bozabilirsiniz.
+Ön koşulu olmayan `push` için rapor, `self.len` artırıldıktan sonra
+tam kayıt değişmezi `self.len <= self.capacity` koşulunu ihlal eden
+dolu bir tamponu (`self.len == self.capacity`) gösteren `self.len` ve
+`self.capacity` bağlamalarıyla aynı yapıyı yazdırır. Karşı örnek,
+çözücünün bulduğu en zayıf ihlal edici atamayı listeler; böylece hangi
+ön koşulun eksik olduğunu hemen görebilirsiniz.
 
 ## Adım 11 — İyileştirilmiş girdi için etiketli değişmezler {#step-11-tagged-literals-for-refined-input}
 
-İyileştirmeler etiketli değişmezlerle uyum içinde çalışır:
+İyileştirilmiş bir değer oluşturmadan önce güvenilmeyen metni sınırda
+doğrulayın:
 
 ```verum
 fn parse_positive(input: &Text) -> Maybe<PositiveInt> {
-    let n = input.parse_int()?;
+    // `Text.parse_int()`, `Result<Int, ParseError>` döndürür; `.ok()?`
+    // bunu `Maybe<Int>` türüne dönüştürür.
+    let n = input.parse_int().ok()?;
     if n > 0 { Maybe.Some(n) } else { Maybe.None }
 }
 
-// Veya derleme zamanında doğrulanmış bir biçim aracılığıyla:
+// Derleme zamanı sabitleri doğrudan iyileştirmeye karşı denetlenir:
 type Port is Int { 1 <= self && self <= 65535 };
 const HTTP_PORT: Port = 80;       // aralık içinde olması aşikar
 ```
@@ -336,9 +341,9 @@ const HTTP_PORT: Port = 80;       // aralık içinde olması aşikar
 - **İndisler** aralık içinde kalır (tam kayıt iyileştirmesi).
 - **Uzunluk** sınırlıdır (tam kayıt iyileştirmesi).
 - **`push`** bir ön koşula (`requires`) ve iki son koşula sahiptir.
-- **`pop`** koşullu son koşullara sahiptir.
+- **`pop`** `implies` kullanan koşullu son koşullara sahiptir.
 - **`sum`** bir döngü değişmezine ve bir sonlandırma tanığına sahiptir.
-- Her yükümlülük derleme zamanında SMT çözücü tarafından çözülür.
+- Her yükümlülük `verum verify` aracılığıyla SMT çözücü tarafından çözülür.
 - Tümü sıfır çalışma zamanı maliyetiyle — yüklemler derlemede silinir.
 
 ## Sırada ne var {#where-to-go-next}

@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` adalah modul terlemah dalam pohon — negasi pada penerima bilangan bulat tidak terkirim (dispatch), dan kegagalan di hilirnya berasal dari hal tersebut. `bigint` sudah lengkap."
 locale: "id"
 canonicalId: "stdlib/text"
-canonicalSha256: "f5c60aceb6bb37c6"
+canonicalSha256: "4bb4f28371832dd5"
 slug: "/id/docs/stdlib/text"
 ---
 
@@ -933,15 +933,22 @@ yang merupakan kolasi yang diekspos oleh port SQLite native secara bawaan.
 
 ## Representasi teks numerik {#numeric-text-representations}
 
-Lima submodul di bawah `core.text.numeric`:
+Lima submodul di bawah `core.text.numeric` (lihat [`core.text.numeric`](./decimal.md) untuk referensi lengkap):
 
 | Modul | Tipe | Tujuan |
 |---|---|---|
 | `decimal` | `Decimal { coefficient: Int, scale: Int }` | Presisi tetap (skala 0..=18, koefisien `Int` bertanda 64-bit). Kodek PG `NUMERIC`. Beban kerja finansial. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Bilangan bulat bertanda presisi sembarang (potongan basis `10^9`, little-endian). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Saudara dari Decimal dengan koefisien BigInt. Skala hingga 1024. |
-| `rational` | `Rational { num: BigInt, den: BigInt }` | Aritmetika rasional eksak dalam bentuk tereduksi kanonis (GCD Euklides). |
+| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | Aritmetika rasional eksak dalam bentuk tereduksi kanonis (GCD Euklides). |
 | `modular` | (fungsi bebas) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
+
+Cakupan protokol standar di seluruh `core.text.numeric`:
+
+- `Decimal` mengimplementasikan `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, dan `Ord`.
+- `RoundingMode` mengimplementasikan `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, dan `Eq`.
+- `BigInt`, `BigDecimal`, dan `Rational` masing-masing mengimplementasikan `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, dan `Ord`.
+- Kelima tipe galat (`DecimalError`, `BigIntError`, `BigDecimalError`, `RationalError`, `ModularError`) mengimplementasikan `Clone`, `Display`, `Debug`, `PartialEq`, dan `Eq`.
 
 ### `Decimal` {#decimal}
 
@@ -1003,7 +1010,7 @@ Permukaan yang sama dengan `Decimal` tetapi dengan koefisien `BigInt`. `MAX_SCAL
 ### `Rational` {#rational}
 
 Aritmetika rasional eksak. Selalu kanonis (tereduksi GCD). API mencakup
-`add` / `sub` / `mul` / `div` / `inv` ditambah `parse_rational`.
+`add` / `sub` / `mul` / `div` / `reciprocal` ditambah `parse_rational`.
 
 ### `modular` {#modular}
 

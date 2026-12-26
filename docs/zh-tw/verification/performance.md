@@ -4,7 +4,7 @@ title: "效能調校"
 description: "Verum 文件：效能調校。"
 locale: "zh-tw"
 canonicalId: "verification/performance"
-canonicalSha256: "479b6a15f4c4b8d4"
+canonicalSha256: "041336a0e0c0574d"
 slug: "/zh-tw/docs/verification/performance"
 ---
 
@@ -14,8 +14,8 @@ slug: "/zh-tw/docs/verification/performance"
 
 如果你的 `verum verify` 執行能在幾秒內完成，暫時還不需要這份指南。如果它需要數分鐘、數小時，甚至無法完成——請從這裡開始。
 
-:::note
-本頁提到的每個旗標——`--profile`、`--profile-obligation`、`--show-costs`、`--dump-smt`、`--solver-protocol`、`--check-smt-formula`、`verum smt-stats`——皆屬於正式發布的 CLI 介面。
+:::note{title="本頁使用的 CLI 旗標"}
+本頁提到的每個旗標——`--profile`、`--profile-obligation`、`--show-cost`、`--dump-smt`、`--solver-protocol`、`--check-smt-formula`、`verum smt-stats`——皆屬於正式發布的 CLI 介面。
 :::
 
 ---
@@ -28,11 +28,12 @@ slug: "/zh-tw/docs/verification/performance"
 2. **轉譯（Translation）** — 透過 `verum_smt::translate` 將 IR 轉為 SMT-LIB。與命題大小呈線性關係，外加每個被命題觸及的反射函式對應一條定義公理。
 3. **路由（Routing）** — 能力分類。成本極低，對轉譯後公式的理論組合為 O(1)。
 4. **求解（Solving）** — 對多數義務而言是主要成本所在。隨公式大小呈非線性成長；最壞情況下為指數級。
-5. **核心重播（Kernel replay）** — 僅適用於 `Certified` 策略。成本低；主要花在憑證反序列化與信任標籤查表。
+5. **交叉驗證與核心檢查（Cross-validation and kernel checks）** — 在 `Certified` 策略下，執行正交驗證技術會增加求解器的實際執行時間；在 `verum_kernel` 中檢查封閉的原生證明項（`.vproof` / `verum-native/1`）則與項大小呈線性關係（請注意 `replay_smt_cert` 會驗證封套欄位並回傳 `Err(KernelError.UnsupportedSmtCertificate)`，而非重播不透明的求解器軌跡）。
 
-`smt-stats --top 10` 指令會列出以求解為主的義務。請從這裡著手調查。
+使用 `verum verify FILE --profile-obligation` 可列出最多十項最慢的義務，並可使用 `verum smt-stats` / `verum smt-stats --json` 查看彙總路由與逐理論統計。
 
 ```bash
+verum verify src/main.vr --profile-obligation
 verum smt-stats --json
 ```
 
@@ -40,7 +41,7 @@ verum smt-stats --json
 
 ## 2. 理論分類成本概況 {#2-theory-taxonomy-cost-profile}
 
-在 `--solver auto` 下，路由器會為每個理論類別挑選成本最低的後端。以下是在桌上型等級機器上執行標準求解器配接器組合所測得的典型成本：
+在 `--solver auto` 下，路由器會為每個理論類別挑選成本最低的後端。以下為跨理論類別的每項義務典型求解器預算：
 
 | 理論類別                   | 每項義務的典型耗時           | 後端                | 升級成本                             |
 |----------------------------|------------------------------|---------------------|--------------------------------------|
@@ -50,7 +51,7 @@ verum smt-stats --json
 | 陣列 + LIA                 | 10–50 ms                     | 主要配接器          | 外延性（Extensionality）約 200 ms。  |
 | 字串（基礎）               | 20–200 ms                    | 支援字串的配接器    | 帶量詞的字串可能達數秒。             |
 | 非線性算術                 | 50–5,000 ms                  | 支援 NLA 的配接器   | 高度取決於次方數。                   |
-| FMF 量詞                   | 100–10,000 ms                | 支援 FMF 的配接器   | 加入觸發器通常可縮短 10 倍。         |
+| FMF 量詞                   | 100–10,000 ms                | 支援 FMF 的配接器   | 限制領域範圍或改用純粹輔助函式；通常可縮短 10 倍。 |
 | 混合理論 + 量詞            | 500+ ms                      | Portfolio           | 來自反射提示的收益最大。             |
 
 如果你的義務落在前兩列，它本身就已經很快了。若落在最後兩列，則適用第 5 節的補救模式。
@@ -81,64 +82,55 @@ verum smt-stats --json
 
 ## 4. 量詞觸發器成本 {#4-quantifier-trigger-costs}
 
-全稱量詞（`forall x. P(x)`）是導致求解器失控的最大單一來源。SMT 求解器透過**實例化（instantiation）**來處理它們：每當求解器找到符合觸發器模式的項（term）時，就會在該項上實例化量詞。
+全稱量詞（`forall x. P(x)`）是導致求解器失控的最大單一來源。SMT 求解器透過**實例化（instantiation）**來處理它們：每當求解器找到符合某個觸發器模式的項（term）時，就會在該項上實例化量詞。
 
-若沒有手動指定觸發器，求解器會依啟發式規則自行挑選觸發器——而且經常選得很糟，過度實例化進而引發證明搜尋爆炸。
+Verum 的轉譯器（`verum_smt::translate::PatternExtractor`）會自動從量詞主體中擷取觸發器 —— 表面語法中並沒有手動的觸發器屬性。當量詞主體僅包含直譯運算子或巢狀無界繫結子時，自動觸發器擷取可能會無法找到良好的模式，或是過度實例化進而引發證明搜尋爆炸。
 
-**診斷方式**：`verum smt-stats --by-theory | grep quantifier` 會顯示各個量詞所消耗的時間。
+**診斷方式**：執行 `verum smt-stats`（或檢視 `verum smt-stats --json` 中的 `per_theory`）以檢查逐理論的目標計數與平均求解時間。
 
 **修正模式**：
 
 ```verum
-// Bad: no trigger hint; solver picks whatever term contains `f`.
-ensures forall x: Int. f(x) >= 0
+// 儘可能優先使用有界領域而非無界量詞：
+ensures forall i in 0..xs.len(). xs[i] >= 0
 
-// Good: explicit trigger tells the solver to instantiate only
-// when it sees a term of the form `f(?)`.
-@trigger(f(x))
-ensures forall x: Int. f(x) >= 0
+// 將直譯算術運算式包裹在純粹的反射輔助函式中，使自動模式擷取
+// 能取得一個未直譯函式標頭來進行實例化：
+public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-// Also good: multi-pattern trigger means x must match in BOTH
-// positions before instantiation.
-@trigger(f(x), g(x))
-ensures forall x: Int. f(x) >= g(x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 
-// Worst: quantifier over a quantifier with no trigger.
-// The solver will often give up with `unknown`.
-ensures forall x: Int. forall y: Int. P(x, y)
+// 避免巢狀無界量詞（`forall x: Int. forall y: Int. ...`）；
+// 請改為拆解成引理或顯式歸納法。
 ```
-
-`@trigger` 屬性是 Verum 驗證中最具影響力的單一效能旋鈕。請務必熟練運用。
 
 ### 4.1 觸發器診斷訊息（W502 / W503 / W504） {#4-1-trigger-diagnostics-w502-w503-w504}
 
-Verum 會對量詞觸發器進行結構驗證。無論是自動擷取的觸發器還是使用者提供的 `@trigger(…)` 運算式，都會針對三種形狀層級的缺陷進行檢查——這與 SMT-LIB / Simplify 文獻中標記為「觸發器將靜默失效」的項目清單一致：
+Verum 會對每一個擷取出的量詞觸發器（`verum_smt::translate::TriggerDiagnostic`）進行結構驗證。觸發器會針對三種形狀層級的缺陷進行檢查——這與 SMT-LIB / Simplify 文獻中標記為「觸發器將靜默失效」的項目清單一致：
 
 | 代碼  | 缺陷                                          | 修正方式                                                 |
 |-------|-----------------------------------------------|----------------------------------------------------------|
-| W502  | 未參考任何繫結變數                            | 觸發器未提及任何量詞變數——它永遠不會觸發。通常代表語法寫錯；你原本想匹配的外層作用域項並非此觸發器的目標。 |
-| W503  | 缺少繫結變數                                  | 涵蓋不完整——列出的變數未被提及。求解器無法單獨透過此觸發器將它們實例化。請將其加入模式中，或提供第二個觸發器。 |
-| W504  | 直譯運算子作為標頭（Interpreted head）        | 觸發器的最外層標頭為 `+` / `<=` / `=` / 布林組合子。SMT 求解器絕不會在直譯運算子標頭上進行實例化——此觸發器等同於無效程式碼。請將運算元包裹在未直譯函式中，或直接移除觸發器。 |
+| W502  | 未參考任何繫結變數                            | 觸發器未提及任何量詞變數——它永遠不會觸發。請重構量詞主體，使其子項參考到繫結變數。 |
+| W503  | 缺少繫結變數                                  | 涵蓋不完整——部分繫結變數未被擷取出的模式所涵蓋。請引入一個涵蓋所有繫結變數的輔助述詞，或拆分該量詞。 |
+| W504  | 直譯運算子作為標頭（Interpreted head）        | 觸發器的最外層標頭為 `+` / `<=` / `=` / 布林組合子。SMT 求解器絕不會在直譯運算子標頭上進行實例化——請將運算元包裹在純粹的反射輔助函式中，或為領域加上界限。 |
 
 此驗證會無條件地對每個擷取出的觸發器執行——發射數千個觸發器的專案都能立即看到任何結構性缺陷。帶有 W 代碼的診斷訊息具備 `tag()` + `summary()`，可供 CLI / LSP 轉譯器使用。
 
-W504 反模式範例：
+`W504` 反模式範例：
 
 ```verum
-@trigger(x + y)   // WRONG — `+` is interpreted; trigger
-                  // never fires.
-ensures forall x, y: Int. x + y == y + x
+// 直譯運算子標頭 `+`：對 `x + y` 進行自動模式擷取會觸發 W504，
+// 因為 `+` 屬於直譯運算子。
+ensures forall x: Int, y: Int. x + y == y + x
 ```
 
 改寫方式：
 
 ```verum
-// Use an auxiliary reflected function so the solver has
-// something to instantiate on.
+// 使用輔助的純粹反射函式，使擷取出的模式具備未直譯函式標頭（`sum(x, y)`）。
 public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-@trigger(sum(x, y))
-ensures forall x, y: Int. sum(x, y) == sum(y, x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 ```
 
 ---
@@ -155,10 +147,10 @@ verum verify --solver portfolio --timeout 300 <target>
 
 若結果仍為 unknown，請嘗試以下其中一項：
 
-1. 為量詞加上 `@trigger` 屬性。
+1. 限制量詞領域範圍（`forall i in 0..n`），或將直譯運算子標頭包裹在純粹的反射輔助函式中，使自動觸發器擷取能產生乾淨的模式。
 2. 為遞迴述詞提供非遞迴的等價形式，或保留其為未反射狀態並將其保證明確寫為 `requires` / `ensures`。
 3. 在結構化證明區塊中透過 `have` 步驟將義務拆分為子目標。
-4. 若該證明確實成立但單一求解器在啟發式搜尋上失敗，請升級使用 `--strategy thorough`（投資組合競速加上更長的逾時時間）。
+4. 若該證明確實成立但單一求解器在啟發式搜尋上失敗，請升級使用 `--mode thorough`（或 `@verify(thorough)`）進行附帶較長逾時時間的投資組合競速。
 
 ### 5.2 「我的證明在 CI 中執行很慢」 {#5-2-my-proof-is-slow-in-ci}
 
@@ -213,15 +205,15 @@ verum verify --diff HEAD~1
 
 ## 6. 快取機制 {#6-caching}
 
-Verum 會在兩個層級快取 SMT 結果：
+Verum 會在多個層級快取驗證結果：
 
-1. **工作階段內快取（Intra-session）**：每次 `verum verify` 執行都會記住 SMT-LIB 雜湊值符合先前查詢的義務解答。預設啟用。
-2. **跨工作階段快取（Cross-session）**：`target/smt_cache/` 會在多次呼叫之間保存相同的對應關係。預設啟用；可透過 `[verify] cache = false` 停用。
+1. **工作階段內快取（Intra-session）**：每次 `verum verify` 執行都會記住 SMT-LIB 雜湊值符合先前查詢的義務解答。
+2. **跨工作階段快取（Cross-session）**：在 `verum.toml` 中透過 `[verify]`（`cache_dir`、`cache_max_size`、`cache_ttl`、`distributed_cache`）與 `[verify.solver.cache]`（`max_size`、`max_size_bytes`、`ttl`、`statistics_driven`）組態快取儲存與驅逐原則，並在執行 `verum verify` 時傳入 `--cache`（或在專案模式下針對逐定理閉包雜湊快取傳入 `--closure-cache` / `--closure-cache-root PATH`）。所有快取旋鈕請參閱[求解器調校](./solver-tuning.md)。
 
-快取命中率會由 `smt-stats` 報告。健康的專案在暖機後命中率應大於 40%。若你的快取命中率偏低：
+若快取重用率低於預期：
 
 - 請檢查 `obligation_hash` 是否穩定——它們取決於 SMT-LIB 正規化。不穩定的識別字（例如使用者程式碼中每次重新產生的 `Skolem_<n>` 常數）會破壞快取。
-- 請確認沒有傳入 `--no-cache`。
+- 請確認該次呼叫已啟用 `--cache` 或 `--closure-cache`，且 `[verify.solver.static] enable_caching` 未設為 `false`。
 
 ### 6.1 快取失效條件 {#6-1-cache-invalidation}
 
@@ -265,7 +257,7 @@ verum verify src/main.vr --profile-obligation --export report.json
 `--dump-smt` 的輸出可直接重播：
 
 ```bash
-verum verify --dump-smt /tmp/queries src/
+verum verify --dump-smt /tmp/queries src/main.vr
 # … queries dumped to /tmp/queries/query-*.smt2 …
 
 verum verify --check-smt-formula /tmp/queries/query-00042.smt2
@@ -284,55 +276,53 @@ verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 - 並行資料結構中的**大狀態不變量**——其理論組合本身即非平凡問題。
 - **深度 5 層以上的精化鏈**——遞移展開後的述詞會變得相當龐大。
 
-對應的逃生閥是**策略降級（strategy demotion）**：在 CI 中以 `Formal` 策略執行該義務（快速建置），並僅在發布分支上以 `Certified` 策略執行。請在 `verum.toml` 中針對特定檔案進行設定：
+對應的逃生閥是**策略降級（strategy demotion）**：在 CI 中以 `Formal` 策略執行該義務（快速建置），並僅在發布分支上以 `Certified` 策略執行。請在 `verum.toml` 中組態逐模組覆寫：
 
 ```toml
-[[verify.override]]
-path = "src/foundations/*"
+[verify.modules."foundations"]
 strategy = "certified"
-timeout = 600
+solver_timeout_ms = 600_000
 ```
 
 ---
 
 ## 9. 實戰範例：最佳化緩慢的證明 {#9-worked-example-optimising-a-slow-proof}
 
-假設 `verum verify` 回報：
+假設 `verum verify src/sort.vr --profile-obligation` 回報：
 
-```
+```text
 Slowest obligation: sort_preserves_length (8,421 ms)
 ```
 
 **步驟 1** — 傾印該義務：
 
 ```bash
-verum verify --dump-smt target/dump --function sort_preserves_length
+verum verify src/sort.vr --dump-smt target/dump --function sort_preserves_length
 ```
 
-**步驟 2** — 檢視 `target/dump/sort_preserves_length.smt2`。請留意以下項目：
+**步驟 2** — 檢視 `target/dump/` 底下的傾印 `.smt2` 檔案。請留意以下項目：
 
 - 無界（unbounded）的量詞深度。
 - 反射後的定義——每個目標觸及的述詞都會對應一條 `(declare-fun …)` 外加其 `(assert (forall …))`。
-- `forall` 子句上缺少觸發器提示。
+- 缺少結構化拆解或存在直譯運算子量詞標頭（`W504`）。
 
-**步驟 3** — 加入觸發器：
+**步驟 3** — 將外層的無界量詞替換為針對 `xs` 的顯式參數化歸納法：
 
 ```verum
-@trigger(length(sort(xs)), length(xs))
-theorem sort_preserves_length():
-    forall xs: List<Int>. length(sort(xs)) == length(xs)
+theorem sort_preserves_length(xs: List<Int>):
+    length(sort(xs)) == length(xs)
 {
-    proof by induction
+    proof by induction xs
 }
 ```
 
-**步驟 4** — 重新驗證：
+**步驟 4** — 重新驗證單一函式：
 
 ```bash
-verum verify sort_preserves_length
+verum verify src/sort.vr --function sort_preserves_length --profile-obligation
 ```
 
-耗時下降至 142 ms。請將觸發器的用途寫成註解，讓未來的讀者明白為何如此撰寫。
+檢視更新後的計時列，確認該義務現在已在預算內解除。
 
 ---
 

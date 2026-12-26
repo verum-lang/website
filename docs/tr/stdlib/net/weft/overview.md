@@ -6,13 +6,13 @@ status: regression-only
 status_detail: "Şemsiye core-tests/net/weft yalnızca gerileme (regression-only) kapsamı taşır; tekil Weft alt modül paketleri henüz doğrulanmamıştır ve uçtan uca yerel dinleyici/kapatma sunumu ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "4f2027619f856b43"
+canonicalSha256: "3d6838dc77e6ae0c"
 slug: "/tr/docs/stdlib/net/weft/overview"
 ---
 
 # `core.net.weft` — Weft Sunucu Çatısı {#core-net-weft-weft-server-framework}
 
-Weft (`core/rings.toml` içinde **Ring 5 — domain**), Verum'un türlendirilmiş HTTP sunucu ve ara katman yazılımı çatısıdır. Birleştirilebilir `Service`/`Layer` ardışık düzenlerini ve radix-ağacı yönlendirmesini; yüklem-denetimli yol doğrulaması (`refined_routes`), ara katman yazılımları üzerinde derleyici tarafından çıkarılan hesaplama özellikleri, OTP tarzı gözetim (`core.runtime.supervisor`) ve yapısal olarak eşzamanlı bağlantı yuvalarıyla (nursery) bir araya getirir.
+Weft (`core/rings.toml` içinde **Ring 5 — domain**), Verum'un türlendirilmiş HTTP sunucu ve ara katman yazılımı çatısıdır. Birleştirilebilir `Service`/`Layer` ardışık düzenlerini ve radix-ağacı yönlendirmesini; yüklem-denetimli yol doğrulaması (`refined_routes`), saf Verum SPIFFE JWT-SVID ve X.509-SVID kimlik doğrulaması (`spiffe`), ara katman yazılımları üzerinde derleyici tarafından çıkarılan hesaplama özellikleri, OTP tarzı gözetim (`core.runtime.supervisor`) ve yapısal olarak eşzamanlı bağlantı yuvalarıyla (nursery) bir araya getirir.
 
 :::caution{title="Dinleyici ve kapatma kapsamı"}
 Odaklanmış yorumlayıcı ve yerel (native) kontroller, saklanan durumu `Shared<AtomicBool>` ve `Shared<AtomicInt>` aracılığıyla korur. Bu atomik denetimler eksiksiz bir dinleyici, iptal veya kapatma yaşam döngüsü sağlamaz.
@@ -62,7 +62,7 @@ Aşağıdaki tüm alt modüller `core.net.weft` şemsiyesinden yeniden dışa ak
 | `core.net.weft.listener` | [Dinleyici](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
 | `core.net.weft.backpressure` | [Geri basınç](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
 | `core.net.weft.adaptive` | [Geri basınç](./backpressure) | `AdaptiveConcurrencyLayer` (Vegas algoritması) |
-| `core.net.weft.spiffe` | [SPIFFE kimliği](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection` |
+| `core.net.weft.spiffe` | [SPIFFE kimliği](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection`, `validate_jwt_svid`, `validate_jwt_svid_at`, `validate_x509_svid`, `validate_x509_svid_at` |
 | `core.net.weft.dst` | [Simülasyon testi](./dst) | `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `SimConfig`, `WeftSimulator` |
 
 ### Uygulama, protokol, telemetri ve kaynak modülleri {#application-protocol-telemetry-resource-modules}
@@ -75,7 +75,7 @@ Aşağıdaki tüm alt modüller `core.net.weft` şemsiyesinden yeniden dışa ak
 | `core.net.weft.timeout` | İstek son süreleri | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
 | `core.net.weft.tls` | TLS 1.3 sunumu | `core.net.tls` üzerinde `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` |
 | `core.net.weft.http2` | HTTP/2 düz metin / çerçeveleme | `Http2Limits` (Rapid-Reset üst sınırları), `Http2cRunner`, `Server.serve_h2c()` |
-| `core.net.weft.http3` / `h3` | HTTP/3 ve QUIC sunumu | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WarpQuicConfig`, `WarpH3Server<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
+| `core.net.weft.http3` / `h3` | HTTP/3 ve QUIC sunumu | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
 | `core.net.weft.zero_rtt_gate` | 0-RTT yeniden oynatma savunması | İç işleyici hatalarını korurken varsayılan olarak erken veri isteklerini HTTP 425 ile reddeden `ZeroRttGateLayer` |
 | `core.net.weft.websocket` | WebSocket sunucusu | RFC 6455 el sıkışması, devam yeniden birleştirme, otomatik PONG, Close yankılama, `WsServer<H>`, `WsHandler`, `WsSession` |
 | `core.net.weft.rpc` | Connect / gRPC uyumlu RPC | HTTP eşlemeli 17 durum kodu, `rpc_unary()` |

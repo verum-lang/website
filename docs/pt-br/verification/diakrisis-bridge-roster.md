@@ -4,7 +4,7 @@ title: Registro de pontes Diakrisis
 description: "Superfície de fronteira confiável — admissões explícitas e nomeadas que trazem resultados da teoria de tipos bloqueados por pré-publicação para o núcleo do Verum."
 locale: "pt-br"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "cdbc499168dc16f0"
+canonicalSha256: "974777c061c63547"
 slug: "/pt-br/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -234,23 +234,30 @@ per-theorem footprint:
   ...
 ```
 
-## Implicações entre formatos {#cross-format-implications}
+## Fronteira de exportação de provas externas {#foreign-proof-export-boundary}
 
-O pipeline de exportação de provas em cinco formatos (`verum_codegen::proof_export`)
-emite termos **Lean 4 / Coq / Agda / Dedukti / Metamath** para todo
-teorema exportável. Admissões de ponte aparecem no termo exportado como:
+`verum export` atualmente **recusa** alvos de prova externos (`lean`, `coq`,
+`agda`, `dedukti` e `metamath`) antes de criar ou modificar arquivos de saída
+(código de saída `106`), pois a tradução exata de projetos preservando o
+enunciado ainda não está habilitada. Consulte [Exportação de provas](proof-export.md)
+para os requisitos de admissão e os alvos atualmente habilitados (`typed-ir` e
+`owl2-fs`).
 
-| Formato | Admissão de ponte rebaixada para |
-|---------|----------------------------------|
-| Lean 4 | `axiom diakrisis_16_10 : ...` (com atributo `@axiom`) |
-| Coq | `Axiom diakrisis_16_10 : ...` (`Admitted.` em nível de módulo) |
+Dentro dos componentes internos de renderização de `verum_codegen::proof_export`,
+admissões de ponte são representadas como suposições explícitas no nível de
+destino em vez de derivações ocultas:
+
+| Renderizador de destino | Representação de uma admissão de ponte |
+|---|---|
+| Lean 4 | `axiom diakrisis_16_10 : ...` |
+| Coq | `Axiom diakrisis_16_10 : ...` |
 | Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (sem corpo — símbolo do Dedukti) |
-| Metamath | `$a` (passo axiomático) no rótulo correspondente |
+| Dedukti | `diakrisis_16_10 : ...` (símbolo sem corpo) |
+| Metamath | enunciado axiomático `$a` no rótulo correspondente |
 
-Verificadores a jusante veem a mesma superfície de fronteira confiável que
-o auditor do Verum — toda verificação externa revalida a
-prova módulo as mesmas admissões de ponte.
+Até que a exportação de provas externas satisfaça a preservação integral do
+enunciado e a reprodução no verificador de destino, `verum audit --bridge-admits`
+é a trilha de auditoria autoritativa para suposições de ponte.
 
 ## Promovendo uma ponte para um algoritmo estrutural {#v3-promotion-roadmap}
 
@@ -262,18 +269,16 @@ algoritmo no núcleo é uma alteração localizada:
    anteriormente registrava uma admissão conclui sem invocar `audit.record`.
 3. O percorredor `verum audit --bridge-admits` relata `0` para a
    ponte descarregada.
-4. Arquivos de verificadores externos emitidos via `proof_export` não
-   referenciam mais o axioma correspondente — o `axiom` do Lean torna-se um
-   `theorem`, o `Admitted` do Coq torna-se `Qed`, o `postulate` do Agda
-   torna-se uma definição.
+4. Trilhas de auditoria a jusante e qualquer futuro exportador de provas externas
+   não carregam mais uma suposição de ponte para aquela regra.
 
 A fronteira confiável reduz-se monotonicamente.
 
 ## Relatórios de auditoria {#audit-reports}
 
-A auditoria de admissões de ponte produz JSON legível por máquina em
-`audit-reports/bridge-admits.json` (schema_v=1) quando invocada com
-`--format json`. Exemplo:
+A auditoria de admissões de ponte emite JSON legível por máquina (`schema_version: 1`)
+na saída padrão quando invocada com `--format json` (redirecionável para um
+arquivo como `audit-reports/bridge-admits.json`). Exemplo:
 
 ```json
 {
@@ -310,5 +315,5 @@ Consumo em CI:
 
 - [Núcleo confiável](trusted-kernel.md) — referência central das regras K
 - [Honestidade de provas](proof-honesty.md) — auditoria de corpos de teoremas em todo o corpus
-- [Exportação de provas](proof-export.md) — emissão para verificadores cruzados em cinco formatos
+- [Exportação de provas](proof-export.md) — alvos de exportação habilitados, recusa de alvos de prova externos e limites de certificados
 - [Axiomas de framework](framework-axioms.md) — atribuição `@framework(name, "citation")`

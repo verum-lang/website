@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory 및 ExtractRejection이 core.net.weft.error에 구현되어 있습니다. INVENTORY.md에 하위 모듈별 전용 적합성 행은 존재하지 않습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "90cce5424b5ee5eb"
+canonicalSha256: "257b77fb08ebd3d9"
 slug: "/ko/docs/stdlib/net/weft/error"
 ---
 
@@ -54,13 +54,15 @@ implement WeftErrorCategory {
 }
 ```
 
-| 배리언트 | 기본 상태 | 재시도 가능 | 발생 시점 |
-| --- | --- | :---: | --- |
-| `ErrTransient` | `503 Service Unavailable` | 예 | 용량 고갈, 타임아웃, 일시적 네트워크 장애 |
-| `ErrPermanent` | `500 Internal Server Error` | 아니오 | 내부 불변식 위반, 미처리 상태 |
-| `ErrSecurity` | `403 Forbidden` | 아니오 | 인증 또는 인가 실패 — 내부 세부 정보를 절대 반향하지 않음 |
-| `ErrClient` | `400 Bad Request` | 아니오 | 잘못된 클라이언트 입력 또는 검증 실패 |
-| `ErrUpstream` | `502 Bad Gateway` | 예 | 하위 서비스 오류 또는 업스트림 전송 실패 |
+| 배리언트 | `Display` | `Debug` | 기본 상태 | 재시도 가능 | 발생 시점 |
+| --- | --- | --- | --- | :---: | --- |
+| `ErrTransient` | `"transient"` | `"ErrTransient"` | `503 Service Unavailable` | 예 | 용량 고갈, 타임아웃, 일시적 네트워크 장애 |
+| `ErrPermanent` | `"permanent"` | `"ErrPermanent"` | `500 Internal Server Error` | 아니오 | 내부 불변식 위반, 미처리 상태 |
+| `ErrSecurity` | `"security"` | `"ErrSecurity"` | `403 Forbidden` | 아니오 | 인증 또는 인가 실패 — 내부 세부 정보를 절대 반향하지 않음 |
+| `ErrClient` | `"client"` | `"ErrClient"` | `400 Bad Request` | 아니오 | 잘못된 클라이언트 입력 또는 검증 실패 |
+| `ErrUpstream` | `"upstream"` | `"ErrUpstream"` | `502 Bad Gateway` | 예 | 하위 서비스 오류 또는 업스트림 전송 실패 |
+
+`WeftErrorCategory`는 `Display`, `Debug`, `PartialEq`, `Eq`, `Copy` 및 `Clone`을 구현하므로, 로그/메트릭에서 포맷하고 `==` / `!=`로 직접 비교할 수 있습니다.
 
 미들웨어 계층은 `category()`를 직접 검사합니다:
 
@@ -90,6 +92,7 @@ implement WeftError {
 - `Timeout`은 `ErrTransient` / HTTP `504`로 매핑됩니다.
 - `Overloaded`는 `ErrTransient` / HTTP `503`으로 매핑됩니다.
 - `Internal(detail)`은 `ErrPermanent` / HTTP `500`으로 매핑되며 내부 진단 정보가 클라이언트로 유출되지 않도록 `public_message()`에서 `detail`을 의도적으로 생략합니다.
+- `WeftError`는 `Display`, `Debug`, `PartialEq`, `Eq` 및 `IntoResponse`를 구현합니다.
 
 ## `ExtractRejection` — 타입 지정 추출기 실패 {#extractrejection-typed-extractor-failures}
 

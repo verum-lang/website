@@ -1,10 +1,10 @@
 ---
 sidebar_position: 7
 title: "Axiomas de Framework"
-description: "Postulação de resultados matemáticos externos como axiomas confiáveis com atribuição explícita e enumeração da fronteira confiável resultante via `verum audit --framework-axioms`."
+description: "Postulação de resultados matemáticos externos como axiomas confiáveis com atribuição explícita e enumeração da fronteira confiável resultante via verum audit --framework-axioms."
 locale: "pt-br"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "5e05a2dd06216496"
+canonicalSha256: "e27bb420c5bd6723"
 slug: "/pt-br/docs/verification/framework-axioms"
 ---
 
@@ -14,8 +14,7 @@ slug: "/pt-br/docs/verification/framework-axioms"
 > postulá-los como axiomas mantendo a fronteira confiável
 > **absolutamente explícita** — todo resultado externo do qual uma
 > prova depende aparece por nome e citação em
-> `verum audit --framework-axioms`, e todo `.verum-cert` exportado
-> carrega a mesma lista de dependências.
+> `verum audit --framework-axioms` e `verum audit --coord`.
 
 ## Por que os axiomas de framework existem {#why-framework-axioms-exist}
 
@@ -85,8 +84,9 @@ Dois argumentos, sempre nesta ordem:
    | `diakrisis_extensions`    | Extensões fundacionais de Diakrisis                       | `core/math/frameworks/diakrisis_extensions.vr`       | 4       |
    | `diakrisis_stack_model`   | Teoremas do modelo de pilha de Diakrisis                  | `core/math/frameworks/diakrisis_stack_model.vr`      | 6       |
 
-   A biblioteca padrão fornece **71 axiomas de framework em 11 frameworks**
-   sob `core/math/frameworks/`.
+   A biblioteca padrão fornece **71 axiomas de framework em 11 frameworks
+   de arquivo único** sob `core/math/frameworks/`, além de pacotes de framework
+   multimódulo (`owl2_fs/`, `msfs/` e `bounded_arithmetic/`).
    Adicionar um novo framework consiste em colocar um novo arquivo em
    `core/math/frameworks/` e citá-lo a partir das provas. A CLI de
    auditoria descobre-os automaticamente; `verum audit --framework-axioms`
@@ -174,20 +174,24 @@ Framework-axiom trusted boundary
   1
   ```
 
-## Exportação de certificados {#certificate-export}
+## Limites de exportação e certificados {#export-and-certificate-boundaries}
 
-Quando você exporta uma prova para `.verum-cert` para verificação
-independente (`verum export --to {coq, lean, isabelle, dedukti, metamath}`),
-a lista de dependências de axiomas de framework é transportada no
-envelope do certificado. Ferramentas externas que consomem o
-certificado devem:
+`verum export` atualmente habilita apenas dois alvos: `--to typed-ir` (AST
+tipada versionada) e `--to owl2-fs` (OWL 2 Functional-Style Syntax). Alvos
+de prova externos (`coq`, `lean`, `dedukti`, `agda` e `metamath`) são recusados
+com falha fechada (exit code `106`) antes da gravação de qualquer saída, e
+`isabelle` não é um alvo de CLI reconhecido. Consulte
+[Exportação de provas](./proof-export.md) para a política exata de recusa e
+os critérios de admissão.
 
-- fornecer os axiomas de framework citados no sistema de destino (um
-  importador Coq pode reemiti-los como `Axiom ...`), ou
-- rejeitar o certificado como «depende do conjunto de axiomas X que o
-  ambiente local não admite».
-
-De qualquer forma, a dependência fica visível, nunca silenciosa.
+Ao exportar uma ontologia OWL 2 com
+`verum export --to owl2-fs --with-provenance`, o arquivo auxiliar
+`<output>.provenance.json` registra o `framework_name` e a `framework_citation`
+de cada declaração como metadados de atribuição (e não como um certificado de
+prova reproduzido). No cálculo mínimo de certificados nativos
+(`.vproof` / `verum-native/1`), não há construtor de axioma de framework — qualquer
+premissa assumida deve ser declarada explicitamente no julgamento fechado ou
+verificada sob um perfil separado.
 
 ## Marcadores de teoremas estratificados {#stratified-theorem-tags}
 
@@ -279,7 +283,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos()
 {
-    proof by {
+    proof {
         apply htt_6_2_2_7;
     }
 }

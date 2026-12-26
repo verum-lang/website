@@ -5,7 +5,7 @@ description: "Opisy reguł rozruchowych po stronie Verum, ich manifest oraz gran
 slug: "/pl/docs/verification/kernel-v0"
 locale: "pl"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "db0f07c57e84b569"
+canonicalSha256: "e7fce2c2b8d8a1f3"
 ---
 
 # `kernel_v0` — metateoria rozruchowa Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -76,7 +76,7 @@ końca:
 
 | Składnik | Udział w zaufaniu |
 |---|---|
-| Moduł `proof_checker` | Weryfikator rozszerzonego CoC (Π/Σ/Id z polimorfizmem uniwersów) — 13 reguł, dwukierunkowe `infer` + `check` |
+| Moduł `proof_checker` | Weryfikator rozszerzonego CoC (Π/Σ/Id, indeksowanych typów indukcyjnych pierwszego rzędu oraz przezroczystych definicji lokalnych z polimorfizmem uniwersów) — 17 reguł, dwukierunkowe `infer` + `check` |
 | Kod źródłowy Verum `kernel_v0/` | Ręcznie audytowalne odbicie 10 reguł; jeden plik na regułę plus lematy poprawności |
 | Weryfikator manifestu | Strukturalne sprawdzenie typów + czystość audytowa manifestu + ślad metapoprawności + ścisła dyspozycja intrinseków per reguła |
 
@@ -103,7 +103,7 @@ jak i wyników polityki.
 
 ## 5. Układ plików {#5-the-file-layout}
 
-```
+```text
 core/verify/kernel_v0/
 ├── README.md                 ← przegląd architektoniczny
 ├── mod.vr                    ← agregator modułu
@@ -112,7 +112,6 @@ core/verify/kernel_v0/
 ├── judgment.vr               ← sąd Γ ⊢ t : T (poprawność typowania)
 ├── soundness.vr              ← lemat poprawności najwyższego poziomu
 ├── rules/
-│   ├── mod.vr                ← agregator reguł
 │   ├── k_var.vr              ← K-Var
 │   ├── k_univ.vr             ← K-Univ
 │   ├── k_pi_form.vr          ← K-Pi-Form
@@ -124,6 +123,7 @@ core/verify/kernel_v0/
 │   ├── k_fwax.vr             ← K-FwAx
 │   └── k_pos.vr              ← K-Pos
 └── lemmas/
+    ├── README.md             ← przegląd lematów
     ├── mod.vr                ← agregator lematów
     ├── beta.vr               ← konfluencja β (lemat Newmana)
     ├── eta.vr                ← konfluencja η

@@ -4,7 +4,7 @@ title: Dowody
 description: "Dokumentacja Verum: Dowody."
 locale: "pl"
 canonicalId: "verification/proofs"
-canonicalSha256: "f51d4da76e665320"
+canonicalSha256: "c7ec3f77159fe006"
 slug: "/pl/docs/verification/proofs"
 ---
 
@@ -68,7 +68,7 @@ Produkcja gramatyczna `tactic_name` zawiera następujące nazwy:
 | `contradiction` | wyprowadza fałsz ze zbioru hipotez |
 | `induction x`   | indukcja strukturalna po `x` |
 | `cases x`       | rozbicie na przypadki względem `x` |
-| `rewrite [= lemma]` | przepisuje z użyciem lematu |
+| `rewrite lemma` / `rewrite < lemma` | przepisuje z użyciem lematu (opcjonalne `<` odwraca kierunek; opcjonalne `at h` celuje w hipotezę; `rw` to skrót) |
 | `unfold name`   | rozwija definicję |
 | `apply lemma`   | stosuje nazwany lemat |
 | `exact term`    | zamyka za pomocą podanego termu |
@@ -99,11 +99,12 @@ focus(n) { T }               // zastosuj T wyłącznie do celu o numerze n
 have   h : T by ...          // wprowadź lokalne założenie wraz z dowodem
 show   goal                  // wskaż, co dokładnie dowodzimy
 suffices T by ...            // zredukuj do wykazania T
-obtain (a, b) by ex          // rozpakuj kwantyfikator egzystencjalny
+obtain (a, b) from ex        // rozpakuj kwantyfikator egzystencjalny
 qed                          // zamknij bieżący cel (terminalne)
 ```
 
-Taktyki użytkownika rozszerzają ten zbiór przez `@tactic meta fn` (zob. **Rozszerzalność taktyk** poniżej).
+Taktyki użytkownika rozszerzają ten zbiór przez słowo kluczowe
+deklaracji `tactic` (zob. **Rozszerzalność taktyk** poniżej).
 
 ## `calc` — rozumowanie równościowe {#calc-equational-reasoning}
 
@@ -140,8 +141,8 @@ Pełna taksonomia reguł wylicza 38 nazwanych reguł jądra (`KernelRule` w
 listą i dokładnymi granicami egzekwowania (nazwane reguły `HComp` i `Glue`
 zwracają obecnie `UnsupportedCubical`, a `replay_smt_cert` waliduje kopertę
 certyfikatu oraz skrót zobowiązania przed zwróceniem
-`KernelError::UnsupportedSmtCertificate`, dopóki nie będzie dostępna
-weryfikowana rekonstrukcja krok po kroku). Przenośne odtwarzanie domkniętych
+`Err(KernelError.UnsupportedSmtCertificate)` — certyfikaty SMT nie są
+zaufane ani odtwarzane w jądrze). Przenośne odtwarzanie domkniętych
 dowodów (`verum-native/1` oraz opcjonalne `verum-native-funext/1`) działa
 poprzez podwójne narzędzia sprawdzające oparte na podstawieniu i NbE w
 `verum_proof`, a ścisłe twierdzenia najwyższego poziomu (w tym hipotezy praw
@@ -155,12 +156,17 @@ twierdzenia przez bramkę.
 
 `@verify(certified)` uruchamia dodatkowo walidację krzyżową za pomocą
 ortogonalnej techniki weryfikacji (poprzez `solve_cross_validate` w
-`verum_smt::backend_switcher`), a w razie powodzenia emituje plik `.verum-cert`
-zawierający term dowodu wraz z listą zależności od aksjomatów frameworka. Zob.
+`verum_smt::backend_switcher`) oraz sprawdzenia formacji w jądrze.
+Zamknięte natywne certyfikaty dowodowe używają formatu
+`.vproof` / `verum-native/1` sprawdzanego ponownie przez
+`verum check-proof`. Zwróć uwagę, że `verum export` obsługuje `typed-ir`
+oraz `owl2-fs` i odrzuca zewnętrzne formaty asystentów dowodzenia (Lean,
+Coq, Agda, Dedukti, Metamath) z kodem wyjścia `106` przed zapisaniem
+jakichkolwiek plików — zob. [Eksport dowodów](./proof-export.md). Zob.
 **[Architektura → zaufane jądro](/pl/docs/architecture/trusted-kernel)**,
 aby poznać pełny zestaw reguł, oraz
 **[Aksjomaty frameworka](/pl/docs/verification/framework-axioms)**, aby dowiedzieć
-się, jak postulowane wyniki pojawiają się w kopercie certyfikatu.
+się, jak postulowane wyniki są audytowane w całym korpusie.
 
 ## Kod bajtowy przenoszący dowody {#proof-carrying-bytecode}
 
@@ -205,8 +211,8 @@ lemma map_length<A, B>(xs: List<A>, f: fn(A) -> B):
 ```verum
 lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
     proof by cases x {
-        case None    => qed
-        case Some(n) => qed
+        case Maybe.None    => qed
+        case Maybe.Some(n) => qed
     }
 }
 ```
@@ -225,17 +231,28 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## Rozszerzalność taktyk {#tactic-extensibility}
 
-Użytkownicy mogą definiować własne taktyki poprzez `meta fn` (zob.
-**[Metaprogramowanie](/pl/docs/language/meta/overview)**):
+Użytkownicy mogą definiować wielokrotnego użytku własne taktyki za pomocą
+słowa kluczowego deklaracji `tactic` (`tactic_decl` w `grammar/verum.ebnf`):
 
 ```verum
-@tactic
-meta fn my_tactic(goal: quote) -> quote { ... }
+tactic ring_then_smt() {
+    first {
+        ring;
+        simp;
+        smt
+    }
+}
 
-theorem foo() -> ... {
-    by my_tactic;
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_then_smt()
 }
 ```
+
+Zobacz **[DSL taktyk](./tactic-dsl.md)**, aby poznać sparametryzowane
+taktyki, algebrę kombinatorów, prymitywy metaprogramowania oraz
+standardową bibliotekę taktyk (`core.proof.tactics`).
 
 ## Zobacz także {#see-also}
 

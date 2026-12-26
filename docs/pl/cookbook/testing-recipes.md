@@ -4,7 +4,7 @@ title: Receptury testowania
 description: "Dokumentacja Verum: Receptury testowania."
 locale: "pl"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "744bf0514ae493f2"
+canonicalSha256: "05542559ca4d96ee"
 slug: "/pl/docs/cookbook/testing-recipes"
 ---
 
@@ -65,13 +65,18 @@ Rozbieżność oznacza błąd; własność pokrywa całą przestrzeń danych wej
 
 ```verum
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
-    List.with_capacity(len)        // `Bytes` to alias dla `List<Byte>`
+    let mut buf: List<Byte> = List.with_capacity(len);
+    for _ in 0..len {
+        buf.push(0 as Byte);
+    }
+    buf
 }
 
 @property
 fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
     let buf = buffer_for(len);
     assert_eq(buf.len(), len);
+    assert(buf.capacity() >= len);
 }
 ```
 
@@ -127,9 +132,17 @@ w manifeście stanowi zewnętrzne zabezpieczenie.
 ## Zamockowany kontekst (DI) {#mocked-context-di}
 
 ```verum
+mount core.base.result.Error;
+mount core.context.standard.{Database, Logger};
+
 fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
     Logger.info(f"processing {id}");
-    let row = Database.query(f"select … where id = {id}")?;
+    let result = Database.query(
+        "select id, customer from orders where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"order {id} not found"))?;
     Order.from_row(&row)
 }
 
@@ -172,26 +185,24 @@ fn withdrawing_more_than_the_balance_panics() {
 }
 ```
 
-`catch_unwind` to właściwy prymityw i zwraca `Result<T, PanicInfo>` — nigdy
-`Result<T, Text>`.
+`catch_unwind` zwraca `Result<T, PanicInfo>` — nigdy `Result<T, Text>` —
+dzięki czemu możesz zbadać przechwyconą wartość `PanicInfo` oraz zweryfikować
+zarówno ścieżkę wywołującą panikę, jak i ścieżkę bez niej. Dla prostych asercji
+zwracających `Unit`, które muszą jedynie potwierdzić wystąpienie paniki,
+`core.base.panic.assert_panics(f)` deleguje bezpośrednio do `catch_unwind(f)` i
+kończy się błędem, jeśli `f` powróci normalnie.
 
-:::caution{title="Trzy pułapki przy przechwytywaniu paniki"}
-**`assert_panics` nigdy nie przechodzi.** `core.base.panic.assert_panics`
-wygląda na oczywisty wybór, ale panika, którą ma przechwycić, ucieka z niego:
-ciało wywołujące panikę powoduje błąd testu, a ciało bez paniki powoduje błąd
-asercji. Nie istnieje żadne ciało, dla którego ten test przejdzie. Użyj
-`catch_unwind`.
-
+:::caution{title="Dwie pułapki przy przechwytywaniu paniki"}
 **Pułapka czasu wykonania nie jest paniką.** `catch_unwind(|| { let _ = 10 / 0; })`
 NIE zwraca `Err` — dzielenie przez zero przerywa program błędem
 `Division by zero`, zanim rozpocznie się jakiekolwiek odwijanie stosu.
 Przechwytywalne są wyłącznie jawne wywołania `panic(…)` (oraz zbudowane na
-nich funkcje asercji).
+nich funkcje asercji, w tym `assert` i `unreachable`).
 
-**Ciało domknięcia kończące się instrukcją.** `|| { something_bad(); }` nie
-wiąże typu zwracanego parametru generycznego i wywołanie zostaje odrzucone z
-błędem `expected '_', found 'Unit'`. Zakończ blok jawnym `()`, albo zapisz
-ciało jako wyrażenie — `|| something_bad()`.
+**Ciało domknięcia kończące się instrukcją.** W przypadku generycznego
+`catch_unwind<T, F: fn() -> T>` domknięcie, którego ciało kończy się średnikiem
+(`|| { something_bad(); }`), może nie wywnioskować `T = Unit`. Zakończ blok
+jawnym `()`, albo zapisz ciało jako wyrażenie — `|| something_bad()`.
 :::
 
 ## Parametryzowany test regresji {#parametrised-regression}

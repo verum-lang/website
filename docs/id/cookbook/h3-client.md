@@ -1,32 +1,138 @@
 ---
 title: Klien HTTP/3
-description: 'Konfigurasikan pengaturan, permintaan, dan respons klien HTTP/3 dengan `core.net.h3.client.H3Client` di atas tumpukan QUIC Verum murni.'
+description: "Kirim permintaan HTTP/3 melalui QUIC dengan core.net.http3.Http3Client serta konfigurasikan pengaturan, pembingkaian, dan permintaan HTTP/3 tingkat rendah dengan core.net.h3."
 locale: "id"
 canonicalId: "cookbook/h3-client"
-canonicalSha256: "18e7e772273ec313"
+canonicalSha256: "cde6222a74d44e29"
 slug: "/id/docs/cookbook/h3-client"
 ---
 
 # Klien HTTP/3 {#http-3-client}
 
-API pesan dan bingkai HTTP/3 beroperasi di atas byte aliran QUIC. `H3Client`
-meresolusi alamat rekan (*peer*) dan mengantrekan aliran kontrol HTTP/3 awal
-serta aliran searah QPACK di dalam `H3Connection` dalam-memori, sementara hook
-kirim/terima transport jaringan QUIC-nya belum dihubungkan untuk bertukar byte
-rekan. Contoh-contoh di bawah ini mencakup konfigurasi opsi dan pengaturan
-klien, penyusunan permintaan, serta pemeriksaan respons di memori.
+Verum menyediakan perkakas klien HTTP/3 pada dua lapisan:
 
-## Mengonfigurasi batas bagian field {#configure-a-field-section-limit}
+- **`core.net.http3.client.Http3Client`** — klien HTTP/3 Verum murni ujung-ke-ujung di atas `QuicConnection` (RFC 9114 + RFC 9204 QPACK), siap menghubungi server QUIC aktif serta bertukar permintaan dan respons HTTP/3.
+- **`core.net.h3`** — pembingkaian HTTP/3 tingkat kawat kanonis (`core.net.h3.frame`), `SETTINGS` (`H3Settings`), `H3Request` / `H3Response`, `H3Connection`, dan fasad dalam-memori `core.net.h3.client.H3Client`.
 
-Iklankan batas 32 KiB untuk bagian field tak terkompresi yang dikirim oleh rekan.
-`H3Settings.defaults()` tidak menyertakan pengaturan tersebut
+`core.net.http3.error.Http3ErrorCode` adalah ekspor ulang langsung dari
+`core.net.h3.error.H3ErrorCode`, sedangkan konstanta kawat bingkai /
+`SETTINGS` berada di `core.net.h3.frame`.
+
+## Permintaan HTTP/3 ujung-ke-ujung dengan `Http3Client` {#end-to-end-http-3-requests-with-http3client}
+
+`Http3Client.connect(&peer, config).await?` membangun koneksi QUIC
+(menambahkan ALPN `"h3"` secara otomatis jika `config.alpn` kosong), membuka
+ketiga aliran searah RFC 9114 §6.2 (kontrol dengan `SETTINGS`, enkoder
+QPACK, dan dekoder QPACK), lalu mengembalikan *handle* klien yang dapat
+digunakan kembali.
+
+Kirim permintaan dengan
+`client.request(method, &path, &headers, body_slice).await?` dan tutup secara
+rapi dengan `client.close().await?`:
+
+```verum
+mount core.collections.list.{List};
+mount core.net.addr.{SocketAddr};
+mount core.net.dns.{resolve_async};
+mount core.net.http.{Method};
+mount core.net.http2.hpack.{HeaderField};
+mount core.net.http3.client.{Http3Client, Http3Response};
+mount core.net.quic.{QuicConfig};
+mount core.time.duration.{Duration};
+
+async fn fetch_and_post(host: &Text, port: Int) -> Result<Text, Text> {
+    let addrs = resolve_async(host, port).await.map_err(|e| f"dns: {e}")?;
+    let peer: SocketAddr = addrs.first()
+        .ok_or("dns returned no addresses")?;
+
+    let alpn: [Text; 1] = ["h3"];
+    let config = QuicConfig.client(host)
+        .with_alpn(&alpn)
+        .with_max_idle_timeout(Duration.from_secs(30));
+
+    let client = Http3Client.connect(&peer, config)
+        .await
+        .map_err(|e| f"h3 connect: {e}")?;
+
+    // 1. Permintaan GET
+    let get_headers: List<HeaderField> = [
+        HeaderField.new("accept", "application/json"),
+    ];
+    let get_resp: Http3Response = client
+        .request(Method.Get, &"/v1/health", &get_headers, &[])
+        .await
+        .map_err(|e| f"h3 GET: {e}")?;
+    print(f"GET /v1/health -> {get_resp.status.code()} ({get_resp.body.len()} bytes)");
+
+    // 2. Permintaan POST dengan payload JSON
+    let payload: Text = "{\"name\":\"widget\"}";
+    let post_headers: List<HeaderField> = [
+        HeaderField.new("content-type", "application/json"),
+        HeaderField.new("accept", "application/json"),
+    ];
+    let post_resp: Http3Response = client
+        .request(Method.Post, &"/v1/items", &post_headers, payload.as_bytes())
+        .await
+        .map_err(|e| f"h3 POST: {e}")?;
+
+    let body_text = Text.from_utf8_lossy(post_resp.body.as_slice());
+
+    client.close().await.map_err(|e| f"h3 close: {e}")?;
+    Result.Ok(body_text)
+}
+```
+
+Periksa `Http3Response` secara langsung melalui field publiknya:
+
+| Field | Tipe | Deskripsi |
+| --- | --- | --- |
+| `status` | `StatusCode` | Status HTTP terdekode (`resp.status.code()`, `resp.status.is_success()`). |
+| `headers` | `List<HeaderField>` | Header respons dalam urutan kawat (`h.name()`, `h.value()`). |
+| `body` | `List<Byte>` | *Payload* respons lengkap yang dirakit ulang dari bingkai `DATA`. |
+| `trailers` | `List<HeaderField>` | Header penutup (*trailing*) yang dikirim setelah `DATA`, jika ada. |
+
+## Menangani `Http3Error` dan kode kesalahan kawat {#handling-http3error-and-wire-error-codes}
+
+Operasi `Http3Client` mengembalikan `Result<T, Http3Error>`
+(`core.net.http3.error`). Cocokkan varian `Http3Error` dan bandingkan
+`Http3ErrorCode` terhadap konstanta RFC 9114 §8.1 dan RFC 9204 §6:
+
+```verum
+mount core.net.http3.error.{Http3Error, Http3ErrorCode};
+
+fn is_retryable_h3(err: &Http3Error) -> Bool {
+    match err {
+        Http3Error.StreamError { code, .. } =>
+            code.value() == Http3ErrorCode.H3_REQUEST_REJECTED
+                || code.value() == Http3ErrorCode.H3_REQUEST_CANCELLED,
+        Http3Error.ConnectionError { code, .. } =>
+            code.value() == Http3ErrorCode.H3_EXCESSIVE_LOAD,
+        _ => false,
+    }
+}
+```
+
+Varian `Http3Error` meliputi `ConnectionError { code, reason }`,
+`StreamError { stream_id, code, reason }`, `FrameError(Text)`,
+`QpackError(Text)`, `ResponseWriter(H3Error)`, `NeedMore`, dan `Closed`.
+
+## Pengaturan, permintaan, dan pembingkaian `core.net.h3` tingkat rendah {#low-level-core-net-h3-settings-requests-and-framing}
+
+Gunakan `core.net.h3` secara langsung saat membangun mesin status HTTP/3
+kustom, menguji kodek kawat QPACK / bingkai, atau menggerakkan `H3Connection`
+di atas transport Anda sendiri.
+
+### Mengonfigurasi batas bagian field {#configure-a-field-section-limit}
+
+Iklankan batas 32 KiB untuk bagian field tak terkompresi yang dikirim oleh
+rekan. `H3Settings.defaults()` tidak menyertakan pengaturan tersebut
 (`field_section_limit()` mengembalikan `Maybe.None`). Meneruskan `0_u64`
 mengiklankan batas nol byte yang terbatas; nilai di atas `QUIC_VARINT_MAX`
 (`2⁶² − 1`) mengembalikan `H3Error.SettingOutOfRange`.
 
 ```verum
-mount core.net.h3.settings.H3Settings;
-mount core.net.h3.error.H3Error;
+mount core.net.h3.settings.{H3Settings};
+mount core.net.h3.error.{H3Error};
 
 fn limited_settings() -> Result<H3Settings, H3Error> {
     H3Settings.defaults().with_field_section_limit(32768_u64)
@@ -34,78 +140,62 @@ fn limited_settings() -> Result<H3Settings, H3Error> {
 ```
 
 Teruskan pengaturan yang dikembalikan ke
-`ClientOptions.default().with_settings(settings)` sebelum membuat klien.
-`ClientOptions.default()` dimulai dengan penyimpanan kepercayaan kosong
-(`TrustStore.empty()`), ALPN `[b"h3"]`, `idle_timeout` 30 detik,
-`connect_timeout` 10 detik, dan `verify_hostname: true`; panggil
-`ClientOptions.with_system_trust()` untuk memuat jangkar kepercayaan sistem
-jika tersedia.
+`ClientOptions.default().with_settings(settings)` saat mengonfigurasi
+struct opsi `core.net.h3.client`. `ClientOptions.default()` dimulai dengan
+penyimpanan kepercayaan kosong (`TrustStore.empty()`), ALPN `[b"h3"]`,
+`idle_timeout` 30 detik, `connect_timeout` 10 detik, dan
+`verify_hostname: true`; panggil `ClientOptions.with_system_trust()` untuk
+memuat jangkar kepercayaan sistem jika tersedia.
 
-## Menyusun permintaan {#build-a-request}
+### Menyusun `H3Request` dan memeriksa `H3Response` {#build-an-h3request-and-inspect-an-h3response}
 
 `H3Request.get(authority, path)` membangun permintaan HTTPS GET. Gunakan
-`H3Request.post(authority, path, body)` untuk badan `List<Byte>` yang dimiliki
-dan rangkai `with_header(name, value)` untuk menambahkan `content-type` atau
-field header lainnya. `to_field_list()` memancarkan keempat pseudo-header
-permintaan (`:method`, `:scheme`, `:authority`, `:path`) terlebih dahulu, diikuti
-oleh header reguler sesuai urutan penyisipan.
+`H3Request.post(authority, path, body)` untuk badan `List<Byte>` milik
+sendiri dan rangkai `with_header(name, value)` untuk menambahkan header
+reguler. `to_field_list()` memancarkan keempat pseudo-header permintaan
+(`:method`, `:scheme`, `:authority`, `:path`) terlebih dahulu, diikuti oleh
+header reguler sesuai urutan penyisipan.
 
 ```verum
-mount core.net.h3.request.H3Request;
+mount core.net.h3.request.{H3Request, H3Response};
 
 fn build_json_post(payload: List<Byte>) -> H3Request {
     H3Request.post("api.example.com", "/v1/items", payload)
         .with_header("content-type", "application/json")
 }
-```
-
-Pada `H3Client`, `send(&req).await` mengantrekan permintaan pada aliran dua arah
-klien berikutnya dan memompa hingga respons tiba atau `idle_timeout` berlalu.
-Metode praktis `get(path).await` dan `post(path, content_type, body).await`
-menggunakan kembali otoritas yang diurai dari URL koneksi.
-
-## Membaca respons {#read-a-response}
-
-Baca field publik `H3Response` secara langsung: `status` bertipe `UInt16`,
-`body` adalah `List<Byte>` yang dimiliki, dan `headers` serta `trailers` berupa
-daftar nilai `QpackHeaderField` (teks `name` dan `value`). Iterasi sesuai urutan
-daftar ketika nama field yang berulang berpengaruh. Daftar `trailers` yang
-kosong merepresentasikan respons tanpa bagian field penutup (*trailing*).
-
-```verum
-mount core.net.h3.request.H3Response;
 
 fn response_size(response: &H3Response) -> (UInt16, Int) {
     (response.status, response.body.len())
 }
 ```
 
-Saat menyusun respons, gunakan `H3Response.ok(body)` untuk status `200_u16`
-atau `H3Response.status(code)` untuk kode status eksplisit. Tambahkan header
-dengan `with_header(name, value)`. Anda dapat mengatur `body` dan `trailers`
-sebelum meneruskan respons ke `H3Connection.send_response`. Lihat
-[ikhtisar modul HTTP/3](/id/docs/stdlib/net/http3/).
+Pada `H3Response`, `status` bertipe `UInt16`, `body` adalah `List<Byte>`, dan
+`headers` / `trailers` berupa `List<QpackHeaderField>`. Bangun respons dengan
+`H3Response.ok(body)` atau `H3Response.status(code)` ditambah
+`.with_header(name, value)`.
 
-## Transport dan pelanjutan (resumption) {#transport-and-resumption}
+### Fasad dalam-memori `H3Client` dan pemeriksaan pelanjutan {#h3client-in-memory-facade-and-resumption-checks}
 
-`H3Client.connect(url_text, opts).await` mengurai URL `https` (mengembalikan
-`H3ClientError.UnsupportedScheme` untuk skema lainnya), meresolusi alamat rekan
-melalui `core.net.dns.resolve_async` (atau mengurai literal IPv6 berkurung siku
-secara langsung), dan membuat `H3Connection.new_client(opts.settings)`
-dalam-memori. Periksa status yang telah diresolusi dengan `authority()`,
-`peer_addr()`, dan `selected_alpn()`.
+:::note{title="Http3Client vs. core.net.h3.client.H3Client"}
 
+Gunakan `core.net.http3.client.Http3Client` (bagian pertama di atas) untuk
+permintaan jaringan langsung melalui QUIC. `core.net.h3.client.H3Client`
+meresolusi alamat rekan dan menyiapkan `H3Connection.new_client(opts.settings)`
+dalam-memori (mengekspos `authority()`, `peer_addr()`, dan `selected_alpn()`),
+sementara *hook* kirim/terima transport QUIC-nya belum dihubungkan untuk
+bertukar byte rekan — memanggil `send`, `get`, atau `post` akan menunggu
+hingga `opts.idle_timeout` dan mengembalikan `H3ClientError.Timeout`.
+
+:::
+
+`H3Client.connect(url_text, opts).await` memvalidasi URL `https`
+(mengembalikan `H3ClientError.UnsupportedScheme` untuk skema lainnya) dan
+meresolusi rekan melalui `core.net.dns.resolve_async` (atau mengurai literal
+IPv6 berkurung siku secara langsung).
 `H3Client.connect_resumed(url_text, opts, session, early_data).await`
-pertama-tama memeriksa `early_data.len()` terhadap `session.early_data_limit()`,
-mengembalikan `H3ClientError.EarlyDataTooLarge` jika melampaui batas sebelum
-mendelegasikan ke `H3Client.connect`. Mengirim permintaan, menerima respons
-rekan, dan mengonfirmasi penerimaan *early-data* memerlukan transport aliran
-QUIC yang terpasang; tanpanya, `send`, `get`, dan `post` menunggu hingga
-`opts.idle_timeout` dan mengembalikan `H3ClientError.Timeout`. Batas bagian
-field mengendalikan ukuran header HTTP/3 secara independen dari batas
-*early-data* tiket.
-
-## Kesalahan {#errors}
+pertama-tama memeriksa `early_data.len()` terhadap
+`session.early_data_limit()`, mengembalikan `H3ClientError.EarlyDataTooLarge`
+jika melampaui batas sebelum mendelegasikan ke `connect`.
 
 ```verum
 public type H3ClientError is
@@ -121,14 +211,10 @@ public type H3ClientError is
     | Closed;
 ```
 
-`H3Layer(_)` membungkus model kesalahan RFC 9114 §8.1 — lihat
-[katalog kesalahan HTTP/3](/id/docs/stdlib/net/http3/).
-
 ## Lihat juga {#see-also}
 
-- [Bingkai HTTP/3](/id/docs/stdlib/net/http3/frames) — lapisan kabel yang
-  dipancarkan `H3Client`.
-- [QPACK](/id/docs/stdlib/net/http3/qpack) — bagaimana header permintaan
-  dikompresi.
-- [`core.net.quic.api.QuicClient`](/id/docs/cookbook/quic-client) — transport
-  di balik layar.
+- [Ikhtisar modul HTTP/3](/id/docs/stdlib/net/http3/) — kode kesalahan dan mesin status koneksi.
+- [Bingkai HTTP/3](/id/docs/stdlib/net/http3/frames) — pengkodean bingkai kawat dan konstanta `SETTINGS`.
+- [QPACK](/id/docs/stdlib/net/http3/qpack) — bagaimana header permintaan dan respons dikompresi.
+- [Klien QUIC](/id/docs/cookbook/quic-client) — transport `QuicConnection` yang mendasarinya.
+- [Server HTTP/3](/id/docs/cookbook/h3-server) — pasangannya di sisi server.

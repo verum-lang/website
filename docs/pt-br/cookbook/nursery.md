@@ -3,7 +3,7 @@ title: Concorrência estruturada com nursery
 description: Agrupe tarefas filhas, sincronize-as ao final de um bloco e recupere uma falha tipada.
 locale: "pt-br"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "a0db337f54fd4326"
+canonicalSha256: "c0fdc5b6140660f5"
 slug: "/pt-br/docs/cookbook/nursery"
 ---
 
@@ -120,6 +120,11 @@ filha é um argumento para `supervise`, não um campo de sua especificação —
 `shutdown_timeout_ms`, `max_restarts`, `restart_window_secs`, `priority`.
 
 ```verum
+mount core.context.standard.Logger;
+mount core.runtime.supervisor.{
+    ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
+};
+
 async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 

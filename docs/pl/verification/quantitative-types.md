@@ -4,7 +4,7 @@ title: "Typy ilościowe (Atkey QTT)"
 description: "Dokumentacja Verum: Typy ilościowe (Atkey QTT)."
 locale: "pl"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "e06405c8e85d8982"
+canonicalSha256: "5d7386af3a4932ce"
 slug: "/pl/docs/verification/quantitative-types"
 ---
 
@@ -44,7 +44,7 @@ nie ponoszą żadnego kosztu ergonomicznego.
 Kanoniczną formą jest atrybut `@quantity(...)`, dołączany przed parametrem:
 
 ```verum
-public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
+public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes, IoError>;
 public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
@@ -77,7 +77,7 @@ Nieznane zapisy (`@quantity(2)`, `@quantity(affine)`,
 | `@quantity(affine)` | odrzucone — `affine` jest modyfikatorem *na poziomie typu* (zob. §6), a nie ilością bindera w Atkey QTT |
 | `@quantity` (brak argumentów) | odrzucone — brak wymaganego argumentu |
 | `@quantity(0, 1)` | odrzucone — wymagany jest dokładnie jeden argument |
-| `@inline(0)` | obojętne — `from_attribute` zwraca `None`, ponieważ nazwa atrybutu to nie `quantity` |
+| `@inline(0)` | obojętne — `from_attribute` zwraca `Maybe.None`, ponieważ nazwa atrybutu to nie `quantity` |
 
 Każda z powyższych ścieżek odrzucenia jest pokryta zestawami testów parsera w
 zestawie testów obsługi atrybutów kompilatora, więc dodanie nowego aliasu (lub
@@ -91,7 +91,6 @@ towarzyszącego testu.
 ### 3.1 Liniowość uchwytu pliku (q=1) {#3-1-file-handle-linearity-q-1}
 
 ```verum
-@quantity(1)
 public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     let bytes = read_all(f);   // f użyte dokładnie raz — POPRAWNE
     bytes
@@ -206,7 +205,7 @@ Ilościowość komponuje się z podtypami uściślającymi ortogonalnie — ilo�
 mogą dekorować ten sam binder:
 
 ```verum
-public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte> { self.len() <= 4096 }) -> Bytes;
 ```
 
 Sprawdzenie uściślenia (`K-Refine` w `verum_kernel`) oraz przejście użycia QTT
@@ -219,14 +218,14 @@ Uprawnienie `q=1` z uściśleniem zawęża miejsce użycia jeszcze bardziej:
 
 ```verum
 public fn debit_account(
-    @quantity(1) tx: Transaction{state == Open},
+    @quantity(1) tx: Transaction { self.state == TxState.Open },
     amount: Int,
-) -> Transaction{state == Closed};
+) -> Transaction { self.state == TxState.Closed };
 ```
 
 Dyscyplina liniowa gwarantuje, że transakcja zostanie skonsumowana *dokładnie
 raz* (brak podwójnego wydania); uściślenie gwarantuje, że stan na wejściu to
-`Open`, a na wyjściu `Closed`. Połączenie w Verum dostarcza w jednym miejscu to,
+`TxState.Open`, a na wyjściu `TxState.Closed`. Połączenie w Verum dostarcza w jednym miejscu to,
 co F\* i Liquid Haskell robią osobno.
 
 ### 5.3 Bezpieczeństwo pamięci CBGR {#5-3-cbgr-memory-safety}
@@ -240,7 +239,7 @@ Funkcja może przyjmować zarówno referencję CBGR, jak i wartość liniową:
 public fn write_through(
     @quantity(1) handle: FileHandle,
     buf: &checked [Byte],
-) -> Result<()>;
+) -> Result<(), IoError>;
 ```
 
 ### 5.4 System kontekstów {#5-4-context-system}
@@ -290,8 +289,9 @@ wartości tego typu nie są ograniczone).
 ## 7. Przepływ pracy CLI {#7-cli-workflow}
 
 ```bash
-verum check src/                     # parsuje @quantity(...) i uruchamia przejście użycia QTT po wnioskowaniu
-verum verify src/                    # uruchamia formalną weryfikację kontraktów i uściśleń
+verum check                          # parsuje @quantity(...) i uruchamia przejście użycia QTT po wnioskowaniu
+verum verify                         # uruchamia formalną weryfikację kontraktów i uściśleń w projekcie
+verum verify src/main.vr             # weryfikuje pojedynczy plik .vr
 verum audit --epsilon                # @enact (Actic) jest niezależne od ilościowości
 ```
 

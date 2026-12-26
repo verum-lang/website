@@ -7,7 +7,7 @@ status_detail: "Pengujian unit interpreter mencakup ExitCode, ParseErrorKind, da
 slug: "/id/docs/stdlib/cli"
 locale: "id"
 canonicalId: "stdlib/cli"
-canonicalSha256: "80040f8c1fb4b387"
+canonicalSha256: "690e208b498297eb"
 ---
 
 # `core.cli` — kerangka kerja CLI deklaratif {#core-cli-declarative-cli-framework}
@@ -455,7 +455,7 @@ mengekstrak blok metadata setelah shebang `#!` opsional, mendukung blok
 | Tipe | Bidang / Varian | Catatan |
 | --- | --- | --- |
 | `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` atau `verum`), `requires_cogs: List<Text>` (`requires-cogs` atau `dependencies`), `extras: Map<Text, Text>`; konstruktor `Frontmatter.empty()` | Subset kunci/nilai datar dan array string (bukan pengurai TOML umum) |
-| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; metode `to_text(&self) -> Text` | Dikembalikan pada penanda hilang, baris cacat, atau kunci duplikat |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; metode `to_text(&self) -> Text` | Mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`; dikembalikan pada penanda hilang, baris cacat, atau kunci duplikat |
 
 ## Host REPL interaktif (`core.cli.repl`) {#interactive-repl-host-core-cli-repl}
 

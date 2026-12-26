@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "O guarda-chuva core-tests/net/weft possui cobertura apenas de regressão; as suítes individuais dos submódulos Weft permanecem não verificadas, e o atendimento nativo de ponta a ponta de listener e desligamento exige validação separada."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "4f2027619f856b43"
+canonicalSha256: "3d6838dc77e6ae0c"
 slug: "/pt-br/docs/stdlib/net/weft/overview"
 ---
 
@@ -15,7 +15,8 @@ slug: "/pt-br/docs/stdlib/net/weft/overview"
 Weft (**Anel 5 — domain** em `core/rings.toml`) é o framework de servidor HTTP
 e middleware tipado do Verum. Ele combina pipelines componíveis de
 `Service`/`Layer` e roteamento em árvore radix com validação de caminhos
-verificada por predicados (`refined_routes`), propriedades computacionais
+verificada por predicados (`refined_routes`), autenticação SPIFFE JWT-SVID e
+X.509-SVID em Verum puro (`spiffe`), propriedades computacionais
 inferidas pelo compilador em middleware, supervisão no estilo OTP
 (`core.runtime.supervisor`) e viveiros (*nurseries*) de conexão estruturalmente
 concorrentes.
@@ -80,7 +81,7 @@ Todos os submódulos abaixo são reexportados a partir do guarda-chuva
 | `core.net.weft.listener` | [Listener](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
 | `core.net.weft.backpressure` | [Contrapressão](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
 | `core.net.weft.adaptive` | [Contrapressão](./backpressure) | `AdaptiveConcurrencyLayer` (algoritmo Vegas) |
-| `core.net.weft.spiffe` | [Identidade SPIFFE](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection` |
+| `core.net.weft.spiffe` | [Identidade SPIFFE](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection`, `validate_jwt_svid`, `validate_jwt_svid_at`, `validate_x509_svid`, `validate_x509_svid_at` |
 | `core.net.weft.dst` | [Testes por simulação](./dst) | `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `SimConfig`, `WeftSimulator` |
 
 ### Módulos de aplicação, protocolo, telemetria e recursos {#application-protocol-telemetry-resource-modules}
@@ -93,7 +94,7 @@ Todos os submódulos abaixo são reexportados a partir do guarda-chuva
 | `core.net.weft.timeout` | Prazos de requisição | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
 | `core.net.weft.tls` | Atendimento TLS 1.3 | `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` sobre `core.net.tls` |
 | `core.net.weft.http2` | HTTP/2 em texto claro / enquadramento | `Http2Limits` (limites contra Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()` |
-| `core.net.weft.http3` / `h3` | Atendimento HTTP/3 e QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WarpQuicConfig`, `WarpH3Server<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
+| `core.net.weft.http3` / `h3` | Atendimento HTTP/3 e QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
 | `core.net.weft.zero_rtt_gate` | Defesa contra replay 0-RTT | `ZeroRttGateLayer` rejeitando requisições early-data com HTTP 425 por padrão enquanto preserva erros do handler interno |
 | `core.net.weft.websocket` | Servidor WebSocket | Handshake RFC 6455, remontagem de continuação, auto-PONG, Close-echo, `WsServer<H>`, `WsHandler`, `WsSession` |
 | `core.net.weft.rpc` | RPC compatível com Connect / gRPC | 17 códigos de status com mapeamento HTTP, `rpc_unary()` |

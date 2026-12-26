@@ -4,7 +4,7 @@ title: "Diakrisis 브리지 목록"
 description: "신뢰 경계 표면 — 프리프린트 의존 타입 이론 결과를 Verum 커널에 노출하는 명시적이고 명명된 admit."
 locale: "ko"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "cdbc499168dc16f0"
+canonicalSha256: "974777c061c63547"
 slug: "/ko/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -213,22 +213,27 @@ per-theorem footprint:
   ...
 ```
 
-## 다중 형식 내보내기의 함의 {#cross-format-implications}
+## 외부 증명 내보내기 경계 {#foreign-proof-export-boundary}
 
-5가지 형식의 증명 내보내기 파이프라인(`verum_codegen::proof_export`)은
-내보낼 수 있는 모든 정리에 대해 **Lean 4 / Coq / Agda / Dedukti / Metamath**
-항을 방출합니다. 브리지 admit은 내보내진 항에서 다음과 같이 표면화됩니다.
+`verum export`는 현재 정확한 명세 보존 프로젝트 변환이 아직 활성화되지 않았으므로
+출력 파일을 생성하거나 수정하기 전에 외부 증명 대상(`lean`, `coq`, `agda`,
+`dedukti`, `metamath`)을 **거부**합니다(종료 코드 `106`). 승인 요구 사항과
+현재 활성화된 대상(`typed-ir` 및 `owl2-fs`)은 [증명 내보내기](proof-export.md)를
+참고하십시오.
 
-| 형식 | 브리지 admit 변환 결과 |
-|------|-------------------------|
-| Lean 4 | `axiom diakrisis_16_10 : ...` (`@axiom` 어트리뷰트 포함) |
-| Coq | `Axiom diakrisis_16_10 : ...` (모듈 수준 `Admitted.`) |
+내부 `verum_codegen::proof_export` 렌더링 구성 요소 안에서는 브리지 admit이
+숨겨진 도출이 아니라 명시적인 대상 수준 가정으로 표현됩니다.
+
+| 대상 렌더러 | 브리지 admit 표현 |
+|---|---|
+| Lean 4 | `axiom diakrisis_16_10 : ...` |
+| Coq | `Axiom diakrisis_16_10 : ...` |
 | Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (본문 없음 — Dedukti의 심볼) |
-| Metamath | 해당 레이블의 `$a` (axiom-step) |
+| Dedukti | `diakrisis_16_10 : ...` (본문 없는 심볼) |
+| Metamath | 해당 레이블의 `$a` 공리 문장 |
 
-하위 검증기는 Verum 감사자와 동일한 신뢰 경계 표면을 보게 됩니다 — 모든
-외부 검증은 동일한 브리지 admit을 전제로 증명을 재검증합니다.
+외부 증명 내보내기가 완전한 명세 보존과 대상 검사기 리플레이를 충족할 때까지는
+`verum audit --bridge-admits`가 브리지 가정에 대한 권위 있는 감사 추적입니다.
 
 ## 브리지를 구조적 알고리즘으로 승격하기 {#v3-promotion-roadmap}
 
@@ -240,17 +245,16 @@ Diakrisis 브리지가 기계화 가능해지면, 이를 커널 내 알고리즘
    호출 지점이 `audit.record`를 호출하지 않고 완료됩니다.
 3. `verum audit --bridge-admits` 순회기는 해소된 브리지에 대해 `0`을
    보고합니다.
-4. `proof_export`를 통해 방출된 외부 검증기 파일은 더 이상 해당 공리를
-   참조하지 않습니다 — Lean의 `axiom`은 `theorem`이 되고, Coq의 `Admitted`는
-   `Qed`가 되며, Agda의 `postulate`는 정의가 됩니다.
+4. 하위 감사 추적과 향후의 모든 외부 증명 내보내기 도구는 더 이상 해당 규칙에
+   대한 브리지 가정을 포함하지 않습니다.
 
 신뢰 경계는 단조롭게 축소됩니다.
 
 ## 감사 보고서 {#audit-reports}
 
-브리지 admit 감사는 `--format json`과 함께 호출될 때
-`audit-reports/bridge-admits.json`(schema_v=1)에 기계 파싱 가능한 JSON을
-생성합니다. 예시:
+브리지 admit 감사는 `--format json`과 함께 호출될 때 표준 출력으로
+기계 파싱 가능한 JSON(`schema_version: 1`)을 방출합니다(`audit-reports/bridge-admits.json`
+등의 파일로 리디렉션 가능). 예시:
 
 ```json
 {
@@ -287,5 +291,5 @@ CI에서 활용하기:
 
 - [신뢰 커널](trusted-kernel.md) — 핵심 K-규칙 레퍼런스
 - [증명 정직성](proof-honesty.md) — 코퍼스 전체 정리 본문 감사
-- [증명 내보내기](proof-export.md) — 5가지 형식 교차 검증기 출력
+- [증명 내보내기](proof-export.md) — 활성화된 내보내기 대상, 외부 증명 대상 거부 및 인증서 경계
 - [프레임워크 공리](framework-axioms.md) — `@framework(name, "citation")` 출처 표기

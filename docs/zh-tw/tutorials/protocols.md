@@ -4,7 +4,7 @@ title: 協定
 description: 建構小型 Serialize/Deserialize 框架，動手學習 Verum 的介面系統。
 locale: "zh-tw"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "5c46c5452d3eeac2"
+canonicalSha256: "abe8dec29a051d62"
 slug: "/zh-tw/docs/tutorials/protocols"
 ---
 
@@ -22,7 +22,7 @@ slug: "/zh-tw/docs/tutorials/protocols"
 // src/serialize.vr
 public type Serialize is protocol {
     fn write(&self, out: &mut SerializeBuf);
-}
+};
 
 public type SerializeBuf is { bytes: List<Byte> };
 
@@ -36,7 +36,7 @@ implement SerializeBuf {
     }
 
     public fn push_bytes(&mut self, b: &[Byte]) {
-        self.bytes.extend(b);
+        self.bytes.extend_from_slice(b);
     }
 
     public fn into_bytes(self) -> List<Byte> {
@@ -56,7 +56,7 @@ mount .self.serialize.*;
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
         let bytes = self.to_le_bytes();       // 小端序（little-endian），8 位元組
-        out.push_bytes(&bytes);
+        out.push_bytes(&bytes[..]);
     }
 }
 
@@ -113,7 +113,7 @@ fn main() {
 
 ```bash
 $ verum run
-wrote 26 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
+wrote 30 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
 ```
 
 ## 步驟 5 — 為 `List<T>` 實作 {#step-5-implement-for-list}
@@ -133,15 +133,22 @@ implement<T: Serialize> Serialize for List<T> {
 
 ## 步驟 6 — 為使用者型別自動衍生 {#step-6-derive-for-user-types}
 
-為每一個記錄型別手動撰寫 `Serialize` 會非常繁瑣。使用 `@derive(Serialize)` 讓編譯器為您自動生成：
+對於 `src/serialize.vr` 中自訂的 `Serialize` 協定，為記錄型別實作它時會依宣告順序組合各欄位的實作：
 
 ```verum
-@derive(Serialize)
 type User is {
     id:    Int,
     name:  Text,
     admin: Bool,
 };
+
+implement Serialize for User {
+    fn write(&self, out: &mut SerializeBuf) {
+        self.id.write(out);
+        self.name.write(out);
+        self.admin.write(out);
+    }
+}
 
 fn main() {
     let u = User { id: 42, name: "Alice", admin: true };
@@ -151,7 +158,35 @@ fn main() {
 }
 ```
 
-`@derive(Serialize)` 會合成最直覺的實作：依宣告順序寫入每個欄位。若是變體（和型別），衍生機制還會額外寫入一個判別標籤位元組。
+為每個記錄型別手動撰寫這類樣板程式碼會相當繁瑣。針對標準程式庫的 `core.base.serde.Serialize` 協定，編譯器內建了 `@derive(Serialize)` 巨集：
+
+```verum
+mount core.base.serde.{Serialize as StdSerialize, Serializer};
+
+@derive(Serialize)
+type ApiUser is {
+    id:    Int,
+    name:  Text,
+    admin: Bool,
+};
+```
+
+內建的 `@derive(Serialize)` 以 `core.base.serde.Serialize` 為目標——它會展開產生如下程式碼：
+
+```verum
+// 由內建 @derive(Serialize) 展開產生：
+implement StdSerialize for ApiUser {
+    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
+        state.end()
+    }
+}
+```
+
+對於和型別（sum types），內建 `@derive(Serialize)` 會透過序列化器介面輸出變體標籤與酬載。由於它的目標是 `core.base.serde.Serialize`（而非自訂的 `write(&mut SerializeBuf)` 方法），若要衍生像步驟 1–5 那樣的*自訂*線路協定，則需使用使用者自訂的 `@meta_macro` 衍生巨集。
 
 請參閱 [cookbook/write-a-derive](/zh-tw/docs/cookbook/write-a-derive) 了解如何撰寫您自己的衍生巨集 — 它們使用的是同一套機制。
 
@@ -160,7 +195,7 @@ fn main() {
 ```verum
 public type Deserialize is protocol {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError>;
-}
+};
 
 public type DeserializeBuf is {
     bytes: List<Byte>,
@@ -199,8 +234,8 @@ type DeserializeError is Eof | InvalidData(Text);
 ```verum
 implement Deserialize for Int {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError> {
-        let bytes = input.read_bytes(8)?;
-        Result.Ok(Int.from_le_bytes(bytes.try_into().unwrap()))
+        let b = input.read_bytes(8)?;
+        Result.Ok(Int.from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]))
     }
 }
 ```
@@ -213,7 +248,7 @@ implement Deserialize for Int {
 public type Serde is protocol extends Serialize + Deserialize {
     // 任何同時實作 Serialize 與 Deserialize 的型別，
     // 都會自動實作 Serde。
-}
+};
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -230,22 +265,24 @@ fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
 針對會產出特定型別的協定：
 
 ```verum
+public type IntParseError is InvalidInt(Text);
+
 public type Parser is protocol {
     type Output;
-    fn parse(&self, input: &Text) -> Result<Self.Output, ParseError>;
-}
+    fn parse(&self, input: &Text) -> Result<Self.Output, IntParseError>;
+};
 
 type IntParser is ();
 
 implement Parser for IntParser {
     type Output = Int;
-    fn parse(&self, input: &Text) -> Result<Int, ParseError> {
-        input.trim().parse_int().ok_or(ParseError.InvalidInt)
+    fn parse(&self, input: &Text) -> Result<Int, IntParseError> {
+        input.trim().parse_int().map_err(|e| IntParseError.InvalidInt(e.message))
     }
 }
 ```
 
-簽章中的 `Self.Output` 會參考實作端所選擇的型別。呼叫 `IntParser.parse("42")` 會得到 `Result<Int, ParseError>` — 型別系統會自動傳播這項型別選擇。
+簽章中的 `Self.Output` 會參考實作端所選擇的型別。呼叫 `IntParser.parse(&"42")` 會得到 `Result<Int, IntParseError>` — 型別系統會自動傳播這項型別選擇。
 
 ## 步驟 10 — 泛型關聯型別（GATs） {#step-10-generic-associated-types-gats}
 
@@ -282,9 +319,8 @@ implement Serialize for List<Byte> {
 
 一個精簡但貨真價實的序列化框架：
 
-- `Serialize` / `Deserialize` 協定。
-- 基本型別、元組與 `List<T>` 的實作。
-- 在使用者型別上使用 `@derive(Serialize)`。
+- 用於具體位元組緩衝區的 `Serialize` / `Deserialize` 協定。
+- 基本型別、元組、`List<T>` 與使用者記錄型別的實作，以及內建 `@derive(Serialize)` 如何以 `core.base.serde.Serialize` 為目標。
 - 作為延伸兩者的標記協定 `Serde`。
 - 關聯型別（`Parser.Output`）。
 - 針對 `List<Byte>` 的特化實作。

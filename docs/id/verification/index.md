@@ -5,7 +5,7 @@ slug: "/id/docs/category/verification"
 description: "Dokumentasi Verum: Verifikasi."
 locale: "id"
 canonicalId: "verification/index"
-canonicalSha256: "47b7731735646eeb"
+canonicalSha256: "a9c7e34f83028011"
 ---
 
 # Verifikasi di Verum {#verification-in-verum}
@@ -75,7 +75,7 @@ Enum tiga-nilai yang didefinisikan di `verum_verification::level`:
 Pemilihan tingkat dilakukan per deklarasi, per berkas, atau per proyek.
 Kompiler menggunakan bawaan `Static` untuk kode dengan penyempurnaan dan
 `Runtime` jika tidak ada; penimpaan berada di `verum.toml` (proyek),
-`@verify(level = …)` (deklarasi), atau `--mode` (CLI).
+`@verify(<strategy>)` (deklarasi), atau `--mode` (CLI).
 
 ### Lapisan 2 — `VerifyStrategy` {#layer-2-verifystrategy}
 
@@ -92,7 +92,7 @@ sepanjang tangga monoton (dengan `Synthesize` bersifat ortogonal):
 | `Proof`           | Blok taktik `proof { … }` eksplisit yang diperiksa ulang oleh kernel (mendukung induksi).        |
 | `Thorough`        | `Formal` ditambah klausa `decreases`, `invariant`, dan `frame` wajib.                            |
 | `Reliable`        | `Thorough` ditambah validasi silang solver-ganda yang mewajibkan kesepakatan pada `unsat`.      |
-| `Certified`       | `Reliable` ditambah materialisasi sertifikat, pemutaran ulang kernel, dan ekspor.                |
+| `Certified`       | `Reliable` ditambah validasi silang dan pemeriksaan kernel (term bukti asli menggunakan `.vproof` / `verum-native/1`; `verum export` mendukung `typed-ir` dan `owl2-fs` serta menolak format asisten pembuktian eksternal dengan kode keluar `106`). |
 | `CoherentStatic`  | Pemeriksaan artikulasi tersertifikasi yang dipasangkan dengan klaim koherensi-aksi simbolis.     |
 | `CoherentRuntime` | Pemeriksaan artikulasi tersertifikasi yang dipasangkan dengan pemantau koherensi runtime.        |
 | `Coherent`        | Verifikasi artikulasi dua arah waktu kompilasi dan koherensi-aksi.                               |
@@ -183,8 +183,10 @@ rumus SMT-LIB. Tanggung jawab utamanya:
   memelihara registri tag varian per tipe sehingga
   pola seperti `x is Cons(_, _)` menjadi aksioma yang sehat (*sound*).
 - **Pemilihan pemicu kuantor (*Quantifier trigger*).** Klausa `forall` / `exists` memperoleh
-  pemicu yang dipilih berdasarkan pencocokan bentuk istilah; pemicu manual melalui
-  `@trigger(pattern)` dihormati.
+  pemicu yang diekstrak secara otomatis dari bentuk istilah oleh
+  `verum_smt::translate::PatternExtractor` dan divalidasi secara struktural
+  terhadap diagnostik `W502` / `W503` / `W504` (pemicu disimpulkan secara
+  otomatis; tidak ada atribut pemicu manual).
 - **Kanal aksioma tertunda.** Aditivitas panjang untuk penyambungan (*concat*), identitas
   untuk koleksi kosong, baca-tembus larik (`arr.update(i, v).at(i)
   == v`), dan hukum aljabar generik serupa dipancarkan secara malas (*lazy*) hanya
@@ -221,31 +223,38 @@ Setiap strategi diterjemahkan menjadi pemanggilan solver konkret:
 - `Thorough`: **perlombaan portofolio** — beberapa pekerja solver diluncurkan secara
   paralel, yang pertama mengembalikan `unsat` menang; jika terjadi ketidaksepakatan, hasilnya
   dicatat sebagai `Split` dan dieskalasi.
-- `Certified`: portofolio + ekstraksi istilah-bukti dari backend
-  pemenang + pemutaran ulang kernel + penulisan sertifikat.
+- `Certified`: verifikasi portofolio tervalidasi silang ditambah pemeriksaan
+  pembentukan kernel pada kewajiban bukti yang didukung.
 - `Synthesize`: sintesis fungsi bergaya SyGuS dari klausa `ensures`;
   mengembalikan kandidat badan fungsi + sertifikat kebenarannya.
 
 Setiap pemanggilan menulis telemetri (taksonomi teori, backend, hasil,
 waktu) ke singgahan statistik sesi; lihat `verum smt-stats`.
 
-### 3.5 Pemutaran ulang kernel {#3-5-kernel-replay}
+### 3.5 Pemeriksaan kernel dan sertifikat SMT {#3-5-kernel-checking-and-smt-certificates}
 
-Ada dua rute sertifikat yang berbeda.
+Ada dua rute artefak verifikasi yang berbeda:
 
-- Sebuah `.vproof` tertutup membawa istilah dan tipe yang diklaim untuk pemeriksa
-  Π/Σ/tipe-identitas minimal. `verum check-proof` memeriksa ulang penilaian tersebut.
-- `SmtCertificate` membawa amplop solver, backend, tag aturan, dan
-  hash kewajiban. `replay_smt_cert` memvalidasi bidang-bidang tersebut dan membuat
-  saksi aksioma yang diatribusikan ke solver. Varian `replay_smt_cert_with_obligation`
-  juga memeriksa hash yang diharapkan oleh tujuan pengonsumsi.
+- Sertifikat `.vproof` tertutup (atau penilaian `verum-native/1` portabel)
+  membawa term bukti eksplisit dan tipe yang diklaim untuk pemeriksa
+  Π/Σ/tipe-identitas minimal. `verum check-proof` memeriksa ulang penilaian
+  tersebut secara langsung di dalam `verum_kernel`.
+- `SmtCertificate` membawa jejak solver yang buram, nama backend, tag aturan,
+  dan hash kewajiban. `replay_smt_cert` memvalidasi versi skema, backend yang
+  dikenal, jejak tak-kosong, tag aturan, dan hash kewajiban, lalu
+  mengembalikan `Err(KernelError.UnsupportedSmtCertificate)` — sertifikat SMT
+  **tidak** dipercaya atau diputar ulang sebagai derivasi kernel. Pembungkus
+  `replay_smt_cert_with_obligation` juga memverifikasi bahwa hash kewajiban
+  sertifikat cocok dengan hash yang diharapkan pemanggil sebelum mendelegasikan
+  ke `replay_smt_cert`.
 
-Asosiasi hash mencegah pertukaran artefak antar kewajiban bernama.
-Hal ini tidak membuktikan bahwa jejak solver tersebut sehat (*sound*). Rute SMT ini tetap mempertahankan kepercayaan pada
-solver dan translasi karena langkah-langkah inferensi solver individual tidak
-direkonstruksi dan diperiksa secara independen. Baik strategi bernama
-`Certified` maupun audit yang berhasil tidak mengubah bukti tersebut menjadi derivasi
-istilah-bukti minimal.
+Asosiasi hash mencegah pertukaran artefak antar kewajiban bernama,
+tetapi tidak membuktikan bahwa jejak solver tersebut sehat (*sound*). Kewajiban
+yang dituntaskan oleh SMT tetap mempertahankan kepercayaan pada solver dan
+lapisan translasi karena langkah-langkah inferensi solver tidak direkonstruksi
+dan diperiksa secara independen di dalam `verum_kernel`. Baik strategi bernama
+`Certified` maupun audit yang berhasil tidak mengubah hasil SMT yang buram
+menjadi derivasi term-bukti minimal.
 
 Lihat [batas kepercayaan kernel](../architecture/trusted-kernel.md) untuk
 pemeriksaan yang diimplementasikan dan [aturan istilah-bukti](./trusted-kernel.md) untuk
@@ -267,11 +276,10 @@ flowchart TB
     Adapter1 --> Certificate["SmtCertificate"]
     Adapter2 --> Certificate
     Portfolio --> Certificate
-    Certificate --> Kernel["verum_kernel<br/>pemutaran ulang amplop SMT"]
-    Kernel --> Axiom["CoreTerm::Axiom"]
-    Axiom --> Module["ekspor modul"]
+    Certificate --> Kernel["verum_kernel::replay_smt_cert<br/>memvalidasi amplop, mengembalikan Err(UnsupportedSmtCertificate)"]
 
-    TacticDSL["DSL taktik<br/>verum_smt::proof_search"] --> Certificate
+    TacticDSL["DSL taktik<br/>verum_smt::proof_search"] --> NativeProof["Term bukti asli<br/>verum_kernel::verify_full"]
+    NativeProof --> Module["penilaian terperiksa"]
     Logic["predikat murni<br/>refleksi penyempurnaan"] --> Translate
     Framework["aksioma kerangka kerja"] --> Registry["Registri CoreTerm lebih luas"]
     Cubical["istilah kubikal/HoTT"] --> Registry
@@ -281,7 +289,7 @@ flowchart TB
   penerjemah; tidak terlihat oleh kernel (mereka membatasi
   simbol tak terinterpretasi, bukan istilah inti).
 - **Deklarasi `theorem`/`lemma`** → elaborasi dan pembuatan kewajiban.
-  Ekspor istilah-bukti yang didukung diperiksa terhadap tipe klaim formalnya;
+  Term bukti asli yang didukung diperiksa terhadap tipe klaim formalnya;
   ekspor yang tidak didukung dan korespondensi sumber-ke-tujuan tetap eksplisit.
   Konverter AST minimal menolak teorema berparameter atau berpremis,
   kontrak fungsi, dan tipe penyempurnaan; tujuan formal eksplisit
@@ -292,8 +300,10 @@ flowchart TB
 - **Kubikal / HoTT** → konstruktor dan aturan pemeriksaan dalam infrastruktur
   `CoreTerm` yang lebih luas. Keduanya berada di luar kalkulus `.vproof` minimal;
   pelestarian pembuatan kode (*code-generation preservation*) merupakan kewajiban terpisah.
-- **Sertifikat SMT** → bertanda kepercayaan; pemutaran ulang merekonstruksi sebuah
-  `CoreTerm::Axiom` dengan backend+aturan sebagai tag kerangka kerja.
+- **Sertifikat SMT** → amplop `SmtCertificate` divalidasi integritas skema,
+  backend, tag aturan, dan hash kewajibannya oleh `replay_smt_cert`, yang
+  kemudian mengembalikan `Err(KernelError.UnsupportedSmtCertificate)` alih-alih
+  menerima jejak solver yang tidak diperiksa ke dalam kernel.
 
 ---
 
@@ -367,10 +377,11 @@ secara inkremental. Tata bahasanya mengenali 22 bentuk taktik bawaan
 `verum audit --framework-axioms` untuk mendaftar kewajiban yang diterima tanpa bukti (*admitted*) serta
 dependensi kerangka kerja tepercaya.
 
-DSL taktik itu sendiri dapat diverifikasi — taktik yang ditulis dengan `@tactic
-meta fn` adalah meta-program tahap-1 yang mengutip struktur tujuan (*goal*) dan
-memancarkan nilai `CoreTerm`. Lihat [DSL Taktik](./tactic-dsl.md) untuk
-penulisan taktik kustom.
+DSL taktik dapat diperluas — taktik kustom dideklarasikan dengan kata kunci
+`tactic` (`tactic name(...) { ... }`), mengomposisikan taktik bawaan dan
+pustaka melalui kombinator aljabar, serta tetap berada di luar kernel
+tepercaya karena term bukti yang dihasilkan diperiksa ulang. Lihat
+[DSL Taktik](./tactic-dsl.md) untuk penulisan taktik kustom.
 
 ---
 
@@ -383,21 +394,22 @@ mensitasi HTT karya Lurie. Verum menjadikan dependensi ini **eksplisit dan
 dapat didaftarkan**:
 
 ```verum
-@framework("baez_dolan", "Higher-Dimensional Algebra: An Octonionic
-Hopf Algebra, §4.2")
-public axiom baez_dolan_3brane_mass_unit(...): ...;
+@framework(baez_dolan, "Higher-Dimensional Algebra: An Octonionic Hopf Algebra, §4.2")
+public axiom baez_dolan_3brane_mass_unit(m: Int)
+    ensures m >= 0;
 ```
 
-Menjalankan `verum audit --framework-axioms` mencantumkan setiap aksioma kerangka
+Menjalankan `verum audit --framework-axioms` mencacah setiap aksioma kerangka
 kerja yang dapat dijangkau dari API publik suatu modul, beserta sitasinya. Keluaran
 `--format json` dapat diurai mesin untuk penegakan CI
 (misalnya, "PR dilarang jika menambahkan dependensi kerangka kerja baru").
 
-Sebelas keluarga kerangka kerja disertakan bersama stdlib (total 71 aksioma):
-`lurie_htt`, `schreiber_dcct`, `connes_reconstruction`,
-`petz_classification`, `arnold_catastrophe`, `baez_dolan`,
-`diakrisis`, `diakrisis_acts`, `diakrisis_biadjunction`,
-`diakrisis_extensions`, `diakrisis_stack_model`. Lihat
+Pustaka standar menyertakan modul aksioma kerangka kerja di bawah
+`core/math/frameworks/`, termasuk `lurie_htt`, `schreiber_dcct`,
+`connes_reconstruction`, `petz_classification`, `arnold_catastrophe`,
+`baez_dolan`, `owl2_fs`, `diakrisis`, `diakrisis_acts`,
+`diakrisis_biadjunction`, `diakrisis_extensions`,
+`diakrisis_stack_model`, `bounded_arithmetic`, dan `msfs`. Lihat
 [Aksioma kerangka kerja](./framework-axioms.md) untuk inventaris lengkap
 dan untuk menulis yang baru.
 
@@ -412,23 +424,25 @@ Verum memungkinkan Anda mendaki secara bertahap:
    `check` dan `run` bekerja tanpa pemanggilan SMT sama sekali.
 2. **Tambahkan penyempurnaan** — `Int { > 0 }` pada parameter kunci.
    Bawaan meningkat ke tingkat `Static` dengan strategi `Formal`;
-   bukti yang gagal muncul sebagai kesalahan build. Pengambilan sampel melalui
-   `@verify(level = Runtime)` memungkinkan Anda menunda kegagalan individual.
+   bukti yang gagal muncul sebagai kesalahan build. Menandai deklarasi
+   individual dengan `@verify(runtime)` memungkinkan Anda menunda kegagalan
+   selagi beriterasi.
 3. **Tambahkan kontrak** — `requires` / `ensures` pada tanda tangan
    fungsi. Kewajiban bukti meluas; predikat pembantu berefleksi
    secara otomatis jika murni dan ber-ekspresi tunggal. Refleksi berbiaya
    murah.
-4. **Tulis teorema** — `theorem sort_is_stable { proof by … }`.
+4. **Tulis teorema** — `theorem sort_is_stable(xs: List<Int>): is_sorted(sort(xs)) { proof by … }`.
    Kini Anda menulis bukti, bukan sekadar anotasi.
-5. **Sertifikasi** — `@verify(strategy = Certified)` pada
-   teorema-teorema yang paling penting. Sertifikat mendarat di
-   `target/proofs/` dan bertahan di penyimpanan artefak CI.
+5. **Sertifikasi** — `@verify(certified)` pada
+   teorema dan fungsi yang memerlukan pemeriksaan tervalidasi silang dan
+   verifikasi pembentukan kernel.
 6. **Putar ulang & audit** — `verum check-proof <file.vproof>` untuk memverifikasi ulang
    sertifikat asli melalui kernel tepercaya, dan
    `verum audit --external-prover-replay` untuk pemeriksaan skema yang didukung di
-   pembukti eksternal. (Catatan: `verum export` mendukung `typed-ir` dan
-   `owl2-fs`; target ekspor berkas-bukti asing ditolak kecuali translasi
-   yang tepat dan menjaga pernyataan tersedia.)
+   pembukti eksternal. Perhatikan bahwa `verum export` mendukung `typed-ir` dan
+   `owl2-fs`, serta menolak format asisten pembuktian eksternal (`lean`, `coq`,
+   `agda`, `dedukti`, `metamath`) dengan kode keluar `106` sebelum menulis
+   berkas apa pun.
 
 Lihat [Alur kerja CLI](./cli-workflow.md) untuk set perintah
 lengkap; lihat [Korpus bukti](./proof-corpora.md) untuk cara
@@ -443,14 +457,18 @@ Kejujuran adalah bagian dari desain. Kompiler **tidak**:
 - **Menghilangkan setiap bug.** Verifikasi membuktikan *properti yang
   Anda tuliskan.* Kebenaran spesifikasi itu sendiri berada di luar
   sistem.
-- **Menghilangkan solver dari TCB secara bawaan.** Strategi `Formal` dan
-  `Thorough` memercayai hasil SMT. Hanya strategi `Certified`
-  yang memutar ulang melalui kernel. Pilihlah dengan sesuai.
+- **Menghilangkan solver dari TCB untuk kewajiban SMT.**
+  `Fast`, `Formal`, `Thorough`, `Reliable`, dan `Certified` bergantung pada
+  solver SMT dan lapisan translasi untuk kewajiban yang dituntaskan SMT, karena
+  `replay_smt_cert` mengembalikan `Err(KernelError.UnsupportedSmtCertificate)`
+  alih-alih menerima jejak solver yang buram sebagai derivasi kernel.
+  Pemeriksaan kernel independen berlaku bagi term bukti asli tertutup
+  (`.vproof` / `verum-native/1`).
 - **Menangani non-determinisme konkuren tak terbatas.** Penalaran asinkron
   bersifat sekuensial (happens-before + penjadwalan yang
   *well-founded*); preempsi sembarang bukanlah target verifikasi
-  kelas satu. Gunakan `@lock_ordering` untuk membuktikan kebebasan dari kebuntuan (*deadlock*)
-  bagi struktur tertentu.
+  kelas satu. Gunakan `@lock_level(level: N)` dan `@lock_order`
+  untuk memeriksa pengurutan perolehan kunci demi kebebasan dari kebuntuan (*deadlock*).
 - **Menggantikan pengujian.** Bukti mencakup mesin abstrak; pengujian
   mencakup mesin konkret (presisi float, keanehan OS, tepian
   ABI). Jalankan keduanya.
@@ -558,9 +576,13 @@ dapat bergantung padanya.
 ## 13. Katalog gerbang audit lengkap {#13-the-full-audit-gate-catalog}
 
 Setiap klaim verifikasi dapat diinspeksi secara mekanis. `verum audit`
-memaparkan **54 gerbang** yang disusun ke dalam sembilan pita (*band*) (bersama enam pengubah
-keluaran dan pemilihan: `--backend`, `--color`, `--details`, `--direct-only`,
-`--format`, dan `--strict`).
+memaparkan **51 gerbang audit individual** di delapan pita (*band*) inspeksi
+ditambah agregator `--bundle` (total 52 flag gerbang), bersama tujuh pengubah
+keluaran dan pemilihan khusus perintah: `--backend`, `--details`,
+`--direct-only`, `--docker` (pengubah backend kontainer untuk
+`--cross-format-roundtrip`), `--format`, `--no-coord` (melewati audit coord
+per-teorema yang aktif secara bawaan selama `verum audit` polos), dan
+`--strict`.
 
 **Pita kesahihan-kernel** (12 gerbang): `--kernel-rules` ·
 `--kernel-recheck` · `--kernel-soundness` ·
@@ -577,12 +599,12 @@ keluaran dan pemilihan: `--backend`, `--color`, `--details`, `--direct-only`,
 **Pita kerangka kerja + sitasi** (10 gerbang): `--framework-axioms` ·
 `--framework-conflicts` · `--framework-soundness` ·
 `--foundation-profiles` · `--accessibility` · `--soundness-iou` ·
-`--dependent-theorems &lt;axiom&gt;` · `--apply-graph` ·
+`--dependent-theorems <axiom>` · `--apply-graph` ·
 `--bridge-discharge` · `--bridge-admits`.
 
-**Pita kebersihan + koherensi** (8 gerbang): `--hygiene` ·
+**Pita kebersihan + koherensi** (7 gerbang): `--hygiene` ·
 `--hygiene-strict` · `--coord` · `--coord-consistency` ·
-`--no-coord` · `--coherent` · `--epsilon` · `--proof-honesty`.
+`--coherent` · `--epsilon` · `--proof-honesty`.
 
 **Pita lintas-format + ekspor** (3 gerbang): `--round-trip` ·
 `--cross-format` · `--owl2-classify`.
@@ -591,14 +613,14 @@ keluaran dan pemilihan: `--backend`, `--color`, `--details`, `--direct-only`,
 `--ar-roadmap` · `--manifest-coverage` · `--mls-coverage` ·
 `--verify-ladder` · `--ladder-monotonicity`.
 
-**Pita perkakas** (3 gerbang): `--proof-term-library` ·
-`--signatures` · `--docker`.
+**Pita perkakas** (2 gerbang): `--proof-term-library` ·
+`--signatures`.
 
 **Pita pustaka-standar-prakompilasi + registri** (5 gerbang):
 `--stdlib-layers` (klasifikasi lapisan atas arsip tersemat) ·
 `--proof-archive` (mendekode tabel `theorems` arsip dan
 menyelesaikan ulang masing-masing) · `--cross-format-roundtrip` (perjalanan pulang-pergi per teorema
-atas setiap `@theorem` / `@lemma` / `@corollary`) ·
+atas setiap `theorem` / `lemma` / `corollary`) ·
 `--trust-extension-report` (cuplikan terbukti/diterima per aturan) ·
 `--attribute-registry` (mengekspor setiap atribut yang diketahui kompiler,
 beserta target dan aritasnya).
@@ -649,8 +671,10 @@ Ringkasan komponen verifikasi di seluruh bagian ini:
   otoritasnya terpisah dari mekanisme `CoreTerm` yang lebih luas.
 - **Perbandingan NbE** — algoritma alternatif dengan pembantu sintaks dan
   tingkat-semesta bersama.
-- **Atestasi SMT** — pemeriksaan amplop dan kewajiban dengan kepercayaan
-  solver eksplisit ketika rekonstruksi derivasi independen tidak ada.
+- **Amplop sertifikat SMT** — `replay_smt_cert` memvalidasi skema amplop,
+  backend, tag aturan, dan hash kewajiban sebelum mengembalikan
+  `Err(KernelError.UnsupportedSmtCertificate)`; jejak solver tidak diputar ulang
+  atau dipercaya sebagai derivasi bukti kernel.
 - **Inventaris fondasi dan refleksi** — persyaratan yang dideklarasikan dan
   pemeriksaan kebijakan, berbeda dari bukti konsistensi.
 - **Logika pemisahan dan atestasi kompiler** — kewajiban jembatan dan
@@ -660,13 +684,15 @@ Ringkasan komponen verifikasi di seluruh bagian ini:
 
 **Keluaran**
 
-- **Ekspor bukti** — deklarasi spesifik-target dan translasi badan
-  yang didukung, dengan placeholder dan kewajiban korespondensi-pernyataan
-  tetap dipertahankan; lihat [Ekspor bukti](./proof-export.md).
+- **Ekspor (`verum export`)** — mendukung `typed-ir` (AST bertipe berversi
+  berkas tunggal) dan `owl2-fs` (ontologi OWL 2); menolak format asisten
+  pembuktian eksternal (`lean`, `coq`, `agda`, `dedukti`, `metamath`) dengan
+  kode keluar `106` sebelum menulis keluaran apa pun; lihat
+  [Ekspor bukti](./proof-export.md).
 - **Ekstraksi program** — pengangkatan Curry-Howard atas bukti
   konstruktif ke dalam kode yang dapat dijalankan (Verum / OCaml / Lean / Coq) melalui
   `@extract` / `@extract_witness` / `@extract_contract` ditambah direktif
-  `realize="&lt;fn&gt;"` untuk pembungkus pengikatan asli (*native-binding*).
+  `realize="<fn>"` untuk pembungkus pengikatan asli (*native-binding*).
 
 **Observabilitas**
 
@@ -676,13 +702,14 @@ Ringkasan komponen verifikasi di seluruh bagian ini:
   `--solver-protocol` / `--lsp-mode` yang dirangkai melalui setiap adaptor solver.
 - **Stdlib `core.verify`** — permukaan yang menghadap pengguna yang mencerminkan
   tipe `VerificationLevel` / `ProofAttempt` /
-  `VerificationOutcome` / amplop sertifikat milik kompiler.
+  `VerificationOutcome` / `CoherenceCert` / amplop sertifikat milik kompiler.
 - **Amplop SmtCertificate (skema v1)** — gerbang `schema_version`,
   `verum_version` + `created_at` + `metadata` berbentuk bebas,
-  validasi skema terperiksa mesin saat pemutaran ulang.
-- **Katalog audit 54-gerbang** — sembilan pita inspeksi dengan laporan JSON
-  terstruktur dan agregator `--bundle` yang mencatat tanda terima eksekusi per eksekusi
-  (`l4_load_bearing: false`).
+  validasi skema terperiksa mesin sebelum penolakan
+  `UnsupportedSmtCertificate` saat pemutaran ulang.
+- **Katalog gerbang audit** — 51 gerbang inspeksi individual di delapan pita
+  ditambah agregator `--bundle` yang mencatat tanda terima eksekusi per
+  eksekusi (`l4_load_bearing: false`) serta tujuh pengubah khusus perintah.
 
 ## Lihat juga {#see-also}
 

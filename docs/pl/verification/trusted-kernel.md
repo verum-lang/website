@@ -4,7 +4,7 @@ title: Zaufane jądro
 description: "Dokumentacja Verum: Zaufane jądro."
 locale: "pl"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "e1ac95be2167f2d3"
+canonicalSha256: "c6c410d9e8b1c620"
 slug: "/pl/docs/verification/trusted-kernel"
 ---
 
@@ -167,7 +167,8 @@ Język `Term` zawiera następujące warianty:
 | `Snd(p)` | para | druga projekcja |
 | `Id { ty, lhs, rhs }` | nośnik + punkty końcowe | typ identycznościowy `Id(A, a, b)` |
 | `Refl(value)` | wartość | dowód zwrotności `refl a` |
-| `J { motive, base, scrutinee }` | predykat + przypadek bazowy + ścieżka | indukcja po ścieżkach |
+| `J { motive, base, scrutinee }` | predykat + przypadek bazowy + ścieżka | transport równości zależny od punktów końcowych |
+| `IdElim { motive, base, scrutinee }` | motyw zależny od ścieżki + przypadek bazowy + ścieżka | bazowa indukcja identycznościowa (`motive(b, scrutinee)`) |
 | `Data { name, level, indices, constructors }` | pełna deklaracja i teleskop indeksów | tożsamość typu danych indeksowanego |
 | `Construct { data, constructor, args }` | deklaracja + indeks konstruktora + pola | aplikacja własnego konstruktora |
 | `Induct { scrutinee, motive, cases }` | wartość + rodzina wynikowa + gałęzie | zwykła indukcja zależna |
@@ -246,14 +247,15 @@ Schemat polimorficzny `λ(A : Type@u). λ(x : A). x` przechodzi sprawdzanie typ�
 `Π(A : Type@u). Π(_ : A). A` dla każdej zmiennej poziomu `u` —
 jądro nigdy nie musi konkretyzować `u`.
 
-Maksymalnie nasycony `Concrete(MAX)` nie ma następnika, więc
-`Universe(Concrete(MAX))` jest odrzucane z błędem `UniverseOverflow`
-zamiast zawinięcia do `Universe(Concrete(0))` (niepoprawnego przypadku brzegowego, który zamknęło DEFECT-2).
+Maksymalnie nasycony `Concrete(MAX)` nie ma reprezentowalnego konkretnego
+następnika, więc `Universe(Concrete(MAX))` jest odrzucane z błędem
+`UniverseOverflow` zamiast zawinięcia do `Universe(Concrete(0))`, co
+zachowuje ścisłą stratyfikację uniwersów.
 
 Jądro udostępnia dwukierunkowe API: `infer` syntetyzuje
 typ dla termu w kontekście; `check` weryfikuje, czy term ma
 dany typ. Razem implementują pełną dyscyplinę sprawdzania typów
-trzynastu reguł.
+siedemnastu reguł.
 
 ### 3.1 Czego ta warstwa NIE robi {#3-1-what-this-layer-does-not-do}
 
@@ -509,7 +511,7 @@ kontraktem poświadczenia.
 - [Bramki poprawności](./soundness-gates.md) — formalizacja na poziomie
   predykatów dla każdej bramki audytu.
 - [Protokół audytu](../architecture-types/audit-protocol.md) —
-  pełny katalog ~45 bramek.
+  pełny katalog 54 bramek audytu.
 - [Architektura → zaufane jądro](../architecture/trusted-kernel.md)
   — odrębne granice rachunku, solvera i założeń.
 - [Architektura → integracja SMT](../architecture/smt-integration.md)

@@ -4,7 +4,7 @@ title: 증분 검증 캐시
 description: "Verum 문서: 증분 검증 캐시."
 locale: "ko"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "cf7c9756406682a0"
+canonicalSha256: "ce480252f48fc8d5"
 slug: "/ko/docs/tooling/incremental-cache"
 ---
 
@@ -34,7 +34,7 @@ ClosureFingerprint = blake3(
 
 - 정리의 시그니처가 변경된 경우(이름 변경, `requires` 절 추가, 반환 타입 변경).
 - 증명 본문이 변경된 경우(전술 추가, `apply` 대상 교체).
-- 전이적 `@framework("…","…")` 인용 집합이 변경된 경우(해시 전에 정렬 및
+- 전이적 `@framework(name, "citation")` 인용 집합이 변경된 경우(해시 전에 정렬 및
   중복 제거가 적용되므로 순서는 무관합니다).
 - **커널 버전이 변경된 경우.** 커널 규칙이 하나라도 수정되면 고정된 커널 버전이
   변경되며, 신뢰 경계가 이동했으므로 모든 캐시가 무조건 무효화됩니다.
@@ -82,15 +82,12 @@ Theorem verification: 142/142 verified, 0 failed, 0 axioms
 Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 ```
 
-`verum.toml`의 `[verify]` 블록을 통해 캐시를 구성할 수도 있습니다:
-
-```toml
-[verify]
-closure_cache_enabled = true
-closure_cache_root = "/nfs/verum-cache/main"
-```
-
-CLI 플래그는 항상 매니페스트 설정보다 우선합니다.
+클로저 캐시는 CLI 플래그(`verum verify`의 `--closure-cache` 및
+`--closure-cache-root`, `verum cache-closure`의 `--root`)를 통해 구성합니다.
+`verum.toml`의 `[verify]` 섹션은 `closure_cache_*` 키를 정의하지 **않으며**,
+그 안의 `cache_dir`, `cache_max_size`, `cache_ttl`, `distributed_cache`,
+`distributed_cache_trust` 키는 별도의 일반 검증 캐시를 구성합니다
+([레퍼런스 → verum.toml](/ko/docs/reference/verum-toml) 참조).
 
 ## 하위 명령 레퍼런스 {#subcommand-reference}
 
@@ -225,7 +222,7 @@ JSON 파일 형식:
     "body_hash":      "a04c8d…",
     "citations_hash": "21f4e3…"
   },
-  "verdict": { "Ok": { "elapsed_ms": 142 } },
+  "verdict": { "Ok": { "elapsed_ms": 142, "admitted": false } },
   "recorded_at": 1714478400
 }
 ```
@@ -247,9 +244,10 @@ verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 ```
 
-공유 루트 패턴은 POSIX 스타일 파일 잠금을 지원하는 모든 스토리지 백엔드(NFS,
-ZFS, EFS)에서 작동합니다. S3 / GCS 기반 어댑터는 향후 추가될 예정이며,
-클라이언트 측 변경 없이 동일한 플래그로 작동하게 됩니다.
+공유 루트 패턴은 POSIX 디렉터리를 노출하는 모든 스토리지 백엔드(로컬 디스크,
+NFS, ZFS, EFS)에서 작동합니다. 오브젝트 스토리지 또는 Redis 기반 검증 캐싱의
+경우 별도의 `verum verify --distributed-cache URL`(`[verify].distributed_cache`)
+캐시 계층을 사용하십시오.
 
 ## 캐시 무효화 정책 {#cache-invalidation-policies}
 

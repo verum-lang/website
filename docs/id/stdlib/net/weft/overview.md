@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Payung core-tests/net/weft menyimpan cakupan khusus-regresi; suite submodul Weft individual masih belum terverifikasi, dan penyajian listener/penghentian native ujung-ke-ujung memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "4f2027619f856b43"
+canonicalSha256: "3d6838dc77e6ae0c"
 slug: "/id/docs/stdlib/net/weft/overview"
 ---
 
@@ -15,7 +15,8 @@ slug: "/id/docs/stdlib/net/weft/overview"
 Weft (**Ring 5 — domain** di `core/rings.toml`) adalah kerangka kerja server
 HTTP dan middleware bertipe milik Verum. Kerangka kerja ini memadukan
 pipeline `Service`/`Layer` yang dapat dikomposisikan dan perutean pohon-radiks
-dengan validasi path berpemeriksa-predikat (`refined_routes`), properti
+dengan validasi path berpemeriksa-predikat (`refined_routes`), autentikasi
+SPIFFE JWT-SVID dan X.509-SVID murni-Verum (`spiffe`), properti
 komputasional yang disimpulkan kompilator pada middleware, supervisi bergaya
 OTP (`core.runtime.supervisor`), serta nurseri koneksi yang konkuren secara
 struktural.
@@ -71,7 +72,7 @@ Semua submodul di bawah diekspor ulang dari payung `core.net.weft` (bersama
 | `core.net.weft.listener` | [Listener](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
 | `core.net.weft.backpressure` | [Tekanan balik](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
 | `core.net.weft.adaptive` | [Tekanan balik](./backpressure) | `AdaptiveConcurrencyLayer` (algoritma Vegas) |
-| `core.net.weft.spiffe` | [Identitas SPIFFE](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection` |
+| `core.net.weft.spiffe` | [Identitas SPIFFE](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection`, `validate_jwt_svid`, `validate_jwt_svid_at`, `validate_x509_svid`, `validate_x509_svid_at` |
 | `core.net.weft.dst` | [Pengujian simulasi](./dst) | `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `SimConfig`, `WeftSimulator` |
 
 ### Modul aplikasi, protokol, telemetri & sumber daya {#application-protocol-telemetry-resource-modules}
@@ -84,7 +85,7 @@ Semua submodul di bawah diekspor ulang dari payung `core.net.weft` (bersama
 | `core.net.weft.timeout` | Tenggat waktu permintaan | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
 | `core.net.weft.tls` | Penyajian TLS 1.3 | `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` di atas `core.net.tls` |
 | `core.net.weft.http2` | HTTP/2 teks-biasa / pembingkaian | `Http2Limits` (batas Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()` |
-| `core.net.weft.http3` / `h3` | Penyajian HTTP/3 & QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WarpQuicConfig`, `WarpH3Server<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
+| `core.net.weft.http3` / `h3` | Penyajian HTTP/3 & QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
 | `core.net.weft.zero_rtt_gate` | Pertahanan replay 0-RTT | `ZeroRttGateLayer` yang menolak permintaan early-data dengan HTTP 425 secara bawaan sambil mempertahankan galat handler dalam |
 | `core.net.weft.websocket` | Server WebSocket | Jabat tangan RFC 6455, perakitan ulang lanjutan, PONG otomatis, Close-echo, `WsServer<H>`, `WsHandler`, `WsSession` |
 | `core.net.weft.rpc` | RPC kompatibel Connect / gRPC | 17 kode status dengan pemetaan HTTP, `rpc_unary()` |

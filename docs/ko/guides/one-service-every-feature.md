@@ -4,7 +4,7 @@ title: 하나의 서비스, 모든 기능
 description: 대부분의 언어에는 없지만 Verum에는 있는 기능들로 구축한 패키지 레지스트리입니다 — 각 기능은 실제 규칙 위에서 제 역할을 합니다.
 locale: "ko"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "9de46e245b328168"
+canonicalSha256: "2a47cf1b54d0705f"
 slug: "/ko/docs/guides/one-service-every-feature"
 ---
 
@@ -17,7 +17,9 @@ slug: "/ko/docs/guides/one-service-every-feature"
 입력값으로 다뤄집니다. 아래의 모든 규칙은 타입 시스템으로 표현되거나
 컴파일러가 증명하며, 각 절에서는 대안 방식을 썼을 때 치렀을 비용을 설명합니다.
 
-여기에 나온 내용은 모두 이상적인 구상이 아니라 실제로 컴파일되고 실행되는 코드입니다.
+여기에 나온 내용은 모두 이상적인 구상이 아니라 — 아래 스니펫은 컴파일되고
+실행 가능한 패키지 레지스트리 서비스에서 핵심 발췌한 것으로, 설명하는 기능과
+무관한 스토리지 및 헬퍼 상용구(boilerplate)는 생략했습니다.
 
 ## 불변식이 타입 안에 살아 있습니다 {#the-invariant-lives-in-the-type}
 
@@ -141,7 +143,7 @@ pure fn d(x: &mut Int) -> Int { *x = 1; 1 }  E503 … side effects: Mutates
 거부되지 *않는* 것에 주목하세요: `pure fn`은 자신의 지역 변수에 값을
 대입할 수 있습니다. `let mut acc`에 값을 누적하는 루프는 외부 호출자가
 그 상태를 관측할 수 없기 때문에 이를 풀어낸 fold와 똑같이 순수합니다.
-계산 속성은 구문이 아니라 관측 가능한 부수 효과를 추적합니다.
+계산 속성은 구문적 가변성이 아니라 관측 가능한 부수 효과를 추적합니다.
 
 Haskell에서는 이러한 계층화를 모나드 트랜스포머로 직접 구성합니다. 여기서는
 컴파일러가 추론하고, 애너테이션을 그 추론 결과와 대조해 검사합니다.
@@ -251,6 +253,8 @@ theorem minor_outranks_any_patch(major: Int, minor: Int, patch: Int)
 Verum은 안전한 기본값을 둔 채 참조마다 선택할 수 있게 합니다:
 
 ```verum
+type Blob is { name: Text, size: Int };
+
 // Tier 0 — 아무것도 쓰지 않아도 참조에 대해 세대 검사가 수행됨
 pure fn describe(b: &Blob) -> Text { b.name }
 
@@ -269,7 +273,7 @@ pure fn size_of(b: &checked Blob) -> Int { b.size }
 
 ```verum
 fn leak() -> &checked Blob {
-    let local = Blob { size: 1 };
+    let local = Blob { name: "pkg", size: 1 };
     &checked local        // error<E312>: `local` does not live long enough
 }
 ```

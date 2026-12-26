@@ -4,7 +4,7 @@ title: Guia de estilo
 description: Nomenclatura, formatação, importações, idiomas — as convenções que a stdlib segue.
 locale: "pt-br"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/pt-br/docs/guides/style-guide"
 ---
 
@@ -147,6 +147,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// Cogs externos ilustrativos
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -232,8 +233,12 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Cláusulas de contexto {#context-clauses}
 
-- Liste em ordem lógica: recursos primeiro, efeitos colaterais em segundo,
-  medição em terceiro.
+- Liste as dependências injetadas em ordem lógica: recursos de dados primeiro,
+  contextos de log ou notificação em segundo, instrumentação/métricas em terceiro.
+  (Contextos declaram injeção de dependência em tempo de execução via `using [...]`;
+  propriedades computacionais inferidas pelo compilador, como `Pure`, `IO`,
+  `Async` ou `Mutates`, são rastreadas separadamente e nunca aparecem em
+  `using`.)
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

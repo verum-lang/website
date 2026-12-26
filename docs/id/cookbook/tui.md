@@ -3,7 +3,7 @@ title: TUI sederhana dengan loop Elm
 description: "Model / update / view — penghitung interaktif dengan core.term."
 locale: "id"
 canonicalId: "cookbook/tui"
-canonicalSha256: "a7f49f744395e277"
+canonicalSha256: "855502c851096642"
 slug: "/id/docs/cookbook/tui"
 ---
 
@@ -121,8 +121,9 @@ menggunakan `core.term.layout`.
 Masukan terminal (papan ketik, tetikus, ubah ukuran, tempel, fokus) masuk melalui
 `handle_event(&self, event: Event) -> Maybe<Self.Msg>`. Sumber berbasis waktu dan
 berbasis aliran menggunakan `subscriptions(&self) -> Subscription<Self.Msg>` dengan
-`core.term.app.subscription.interval(1.secs(), on_tick)`, `every`, `once`,
-`sub_from_stream`, dan `sub_batch`.
+`core.term.app.subscription.{interval, every, once, from_stream, batch}`
+(diekspor ulang dari `core.term.app` sebagai `interval`, `every`, `once`,
+`sub_from_stream`, dan `sub_batch`).
 
 ### Menyusun lapisan widget {#layering-widgets}
 

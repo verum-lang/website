@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: "Bản đồ mô-đun nhân — danh mục hạ tầng tin cậy"
-description: "Mọi mô-đun trong crate `kernel`, chức năng của chúng, mức độ tin cậy đi kèm và cách các cổng kiểm toán sử dụng chúng."
+description: "Mọi mô-đun trong crate verum_kernel, chức năng của chúng, mức độ tin cậy đi kèm và cách các cổng kiểm toán sử dụng chúng."
 slug: "/vi/docs/verification/kernel-module-map"
 locale: "vi"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "2c99eefaea56449e"
+canonicalSha256: "6916bfc2844a01e8"
 ---
 
 # Bản đồ mô-đun nhân {#kernel-module-map}
@@ -32,16 +32,18 @@ Phần tối thiểu bắt buộc phải tin cậy để bảo đảm tính đú
 
 | Mô-đun | Vai trò |
 |--------|---------|
-| `proof_checker` | Trình kiểm tra Π/Σ/Id dựa trên phép thế: `infer` / `check` hai chiều, xử lý vũ trụ (universe), `whnf` giới hạn nhiên liệu và phép thế tránh bắt giữ biến. |
+| `proof_checker` | Trình kiểm tra Π/Σ/Id, quy nạp có chỉ số bậc nhất và `Let` trong suốt dựa trên phép thế (17 quy tắc): `infer` / `check` hai chiều, xử lý vũ trụ (universe), `whnf` giới hạn nhiên liệu và phép thế tránh bắt giữ biến. |
 | `proof_checker_nbe` | Trình kiểm tra chuẩn hóa bằng ước lượng (normalization-by-evaluation) dùng bao đóng và trích dẫn đánh chỉ số theo mức. Xem [kiểm thử đối sai](./two-kernel-architecture.md) về kiểm tra đồng thuận trên các phán đoán được cung cấp. |
-| `kernel_registry::KernelV0Kernel` | Trình xác minh khởi động theo bảng kê. Các kiểm tra cấu trúc, phạm vi dấu vết khai báo và chẩn đoán nội tại không thay thế việc phát lại chứng minh của một hạng tử chứng minh bản địa. |
 | `proof_checker_meta` | Các phép nâng vũ trụ, bao gồm `shift_universes` và `shift_universes_in_context`. Một phép biến đổi hạng tử không thiết lập nên định lý tự nhất quán. |
-| `support` | Họ bộ chuẩn hóa CoreTerm dùng chung (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` trên trình điều phối giới hạn bởi `NORMALIZE_STEP_LIMIT`), phép thế tránh bắt giữ biến `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, các dấu mặt/khoảng lập phương (`is_face_top` / `is_face_bot` / `is_interval_one`), và bề mặt phát lại chứng chỉ SMT (`replay_smt_cert` / `replay_smt_cert_with_obligation`). Không được tin cậy theo Tầng A theo nghĩa Π/Σ/Id — nhưng được tin cậy ở Tầng A cho **mọi** quy tắc nhân rộng hơn có sử dụng bộ chuẩn hóa. |
-| `term` | Kiểu dữ liệu `CoreTerm` — biểu diễn hạng tử chứng minh. 31 hàm tạo bao gồm Π/Σ + lập phương (PathTy/Refl/PathOver/HComp/Transport/Glue) + kiểu tinh chỉnh + thương (Quotient/QuotIntro/QuotElim) + quy nạp (Inductive/Elim) + chứng minh SMT + tiên đề khung (framework axiom) + Diakrisis (EpsilonOf/AlphaOf/ModalBox/ModalDiamond/ModalBigAnd/Shape/Flat/Sharp). |
+| `support` | Họ bộ chuẩn hóa `CoreTerm` dùng chung (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` trên trình điều phối giới hạn bởi `NORMALIZE_STEP_LIMIT`), phép thế tránh bắt giữ biến `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, các dấu mặt/khoảng lập phương (`is_face_top` / `is_face_bot` / `is_interval_one`), và các trình xác thực phong bì thất bại đóng `replay_smt_cert` / `replay_smt_cert_with_obligation` (xác thực lược đồ/mã băm phong bì và trả về `Err(KernelError::UnsupportedSmtCertificate)`). |
+| `term` | Kiểu dữ liệu `CoreTerm` — biểu diễn hạng tử chứng minh. 32 hàm tạo bao gồm `Var` / `Constructor` / `Universe` / Π / Σ + lập phương (`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + kiểu tinh chỉnh + thương (`Quotient` / `QuotIntro` / `QuotElim`) + quy nạp (`Inductive` / `Elim`) + phong bì SMT (`SmtProof`) + tiên đề khung + Diakrisis (`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`). |
 | `ctx` | Ngữ cảnh định kiểu (`Context`) + quy kết tiên đề khung (`FrameworkId`). Bề mặt: `extend` / `lookup` / `depth`; mỗi tiên đề đã đăng ký mang một `FrameworkId` để `verum audit --framework-axioms` có thể liệt kê toàn bộ tập tin cậy bên ngoài. |
 | `errors` | `CheckError` / `KernelError` — bề mặt lỗi của nhân. |
 | `verdict` | `VerificationVerdict` chuẩn tắc, bao gồm `StructuralOnly`. Phép tổng hợp bảo toàn các nghĩa vụ cấu trúc; chúng không thể trở thành chứng minh đã giải tỏa bằng cách kết hợp với các phán đoán được chấp nhận không liên quan. |
 | `canonical_battery` | Bộ kiểm chuẩn 24 chứng chỉ — nguồn chân lý duy nhất được chia sẻ bởi `verum audit --differential-kernel` (N-nhân trong tiến trình) và `--differential-lean-checker` (Rust ↔ Lean). Mỗi `CanonicalCert` mang `expected_outcome` riêng (không có bảng tra cứu song song). |
+| `equivalence` | Tương đương alpha của cú pháp `CoreTerm` có tên, so sánh tên ràng buộc theo vị trí binder bao gồm che khuất từ vựng trong khi bảo toàn danh tính tên tự do. |
+| `antichain` | Chuẩn hóa chính tắc dùng chung (`minimal`) cho các dạng chuẩn tắc dàn phân phối hữu hạn dùng bởi đại số khoảng và đồng phân thớ. |
+| `record_telescope` | Các phép toán bản ghi có tên được chi tiết hóa sang các quy tắc Σ thông thường của nhân thông qua phép thế có thứ tự và kế hoạch ghi từng phần. |
 
 Đường dẫn tiếp nhận bản địa khả chuyển trong `verum_proof` sử dụng các trình kiểm tra
 phép thế và chuẩn hóa cho một phán đoán chính xác. Chứng nhận mã nguồn bổ sung
@@ -72,7 +74,6 @@ Các mô-đun này làm nổi bật mức độ tin cậy *triển khai nhân* t
 | `reflection_tower` | Các dấu vết phạm vi được khai báo và chẩn đoán phản xạ hữu hạn; `StructuralOnly`, không giải tỏa chứng minh ([tháp phản xạ](./reflection-tower.md)). |
 | `reflection` | Các nguyên thủy phản xạ cấp siêu (mã hóa Gödel, phản xạ hạng tử). |
 | `godel_coding` | Đánh số Gödel cho thao tác chứng minh cấp siêu. |
-| `proof_checker_meta` | Lớp bọc dịch chuyển vũ trụ; các phép biến đổi hạng tử và ngữ cảnh chính xác của nó đòi hỏi các kiểm tra riêng. |
 
 Các mô-đun này tổ chức siêu lý thuyết dự kiến và các chẩn đoán của nó. Một mẫu hữu hạn,
 dấu vết bản số được khai báo hay mục tài liệu tham khảo không phải là chứng minh cho
@@ -88,10 +89,12 @@ các định lý bất toàn của Gödel.
 | `arch` | Sáu nguyên thủy kiến trúc cấp cao nhất — `Capability` / `Boundary` / `Lifecycle` / `Foundation` / `Tier` / `Shape` (quan hệ hợp thành nằm trong `arch_composition`, phân loại tầng MSFS nằm trong `MsfsStratum`). |
 | `arch_parse` | Trình phân tích đối số đặt tên `@arch_module(...)` → `Shape`. |
 | `arch_phase` | Pha kiểm tra kiểu kiến trúc — pha kiểm tra kiểu kiến trúc được đấu nối vào đường ống trình biên dịch. |
-| `arch_anti_pattern` | Danh mục 40 phản mẫu (AP-001..AP-040) với mã lỗi RFC ổn định. |
+| `arch_anti_pattern` | Danh mục 46 phản mẫu (`ATS-V-AP-001`..`ATS-V-AP-046`) với mã lỗi ổn định bao phủ kiến trúc cấu trúc, MTAC, vệ sinh diễn đạt và tính trung thực chứng minh. |
 | `arch_composition` | Đại số hợp thành `Shape ⊗ Shape`. |
 | `arch_corpus` | Các bất biến kho ngữ liệu xuyên cog (phát hiện chu trình, hồi quy vòng đời bắc cầu). |
 | `arch_mtac` | Các nguyên thủy Giải tích Kiến trúc Hình thái–Thời gian (Decision / Observer / ModalAssertion / TimePoint / ArchProposition). |
+| `arch_probe` | Các phép thăm dò phản ví dụ thực thi được — một phép thăm dò `Shape` + `DiagnosticContext` có thể bác bỏ cho mỗi mã danh mục phản mẫu. |
+| `arch_rows` | Đại số hàng năng lực ưu tiên suy diễn (dàn không có đỉnh `⊤`, tích nguồn gốc, phép hợp thành `carry(T)`, và kiểm tra luồng miền). |
 | `arch_counterfactual` | Bộ máy suy luận phản thực + trích xuất độ đo. |
 | `arch_adjunction` | Trình phân tích cặp liên hợp (adjunction) cho tái cấu trúc (4 cặp liên hợp chuẩn tắc). |
 | `arch_yoneda` | Trình kiểm tra tương đương Yoneda theo đặc tả ATS-V §20.7. |
@@ -109,16 +112,16 @@ các định lý bất toàn của Gödel.
 |--------|---------|
 | `verification_goal` | Kiểu `VerificationGoal` hợp nhất — bề mặt kiểm chứng duy nhất bao phủ hợp đồng hàm, mệnh đề định lý và vị từ kiểu tinh chỉnh. |
 | `separation_logic` | Các nguyên thủy logic phân tách nhận biết heap — bề mặt kiểm chứng cho các chương trình có trạng thái ([logic phân tách](./separation-logic.md)). |
-| `cert` | Phong bì `SmtCertificate` (có phiên bản lược đồ) mang theo dấu vết chứng minh cùng mã băm nghĩa vụ; cơ chế đưa các bộ giải tự động và bộ tìm kiếm chứng minh **ra khỏi TCB** — chứng minh giả tạo từ một bộ máy lỗi sẽ thất bại khi phát lại thay vì lọt vào các định lý được chấp nhận. |
+| `cert` | Phong bì bộ giải `SmtCertificate` không tin cậy (có phiên bản lược đồ, mang các byte vết mờ đục và mã băm nghĩa vụ). `replay_smt_cert` xác thực siêu dữ liệu phong bì và bác bỏ mọi phong bì được nhận diện với `KernelError::UnsupportedSmtCertificate` vì các vết bộ giải mờ đục thiếu bước tái dựng chứng minh có kiểm tra; các bộ giải tự động không được loại khỏi TCB bởi phong bì này. |
 | `intrinsic_dispatch` | Điều phối chẩn đoán nội tại. Các cờ được tính toán và trích dẫn tạo ra bằng chứng cấu trúc; chúng không chứng minh định lý được đặt tên bởi một chú thích. |
 | `inductive` | Đăng ký kiểu quy nạp + bộ duyệt tính dương nghiêm ngặt (`K-Pos`). |
 | `infer` | Bộ máy suy luận kiểu cho bề mặt nhân rộng hơn. |
 
 ---
 
-## 6. Hạ tầng phạm trù {#6-categorical-infrastructure}
+## 6. Hạ tầng phạm trù và lập phương {#6-categorical-and-cubical-infrastructure}
 
-Một phần đáng kể của nhân cung cấp các nguyên thủy ∞-phạm trù
+Một phần đáng kể của nhân cung cấp các nguyên thủy ∞-phạm trù và lập phương
 được sử dụng bởi các kho chứng minh. Mỗi mô-đun tương ứng với một
 cấu trúc toán học có tên:
 
@@ -126,14 +129,16 @@ cấu trúc toán học có tên:
 |--------|-------------------|
 | `adjoint_functor` | Định lý Hàm tử Liên hợp (HTT 5.5.2.9 / Special AFT) — quy tắc nhân thuật toán V0 dựng cặp liên hợp L ⊣ R từ các điều kiện tập nghiệm. |
 | `cartesian_fibration` | Phân thớ Descartes / đối-Descartes (HTT 3.1) + Làm thẳng / Tháo thẳng (HTT 3.2.0.1) — các quy tắc nhân thuật toán. |
-| `cofibration` | Giải tích đồng phân thớ lập phương — bao hàm khoảng + đại số công thức mặt (M-VVA-FU Sub-2.4-cubical). |
+| `cofibration` | Giải tích đồng phân thớ lập phương — bao hàm khoảng và đại số công thức mặt. |
 | `factorisation` | Hệ thống phân tích nhân tử trên (∞,1)-phạm trù — quy tắc nhân thuật toán V0 (HTT 5.2.8). |
 | `grothendieck` | Phép dựng ∞-Grothendieck (HTT 5.1.4) — quy tắc nhân thuật toán. |
 | `infinity_category` | Hạ tầng nhân (∞,n)-phạm trù bản địa. |
 | `infinity_topos` | Hạ tầng (∞,1)-topos — quy tắc nhân thuật toán (Lurie HTT 6.1). |
+| `interval` | Đại số khoảng De Morgan tự do (`IntervalLiteral` / `IntervalExpr`), tách biệt với các đồng phân thớ đầu mút và hạng tử vũ trụ kiểu thớ (fibrant). |
 | `limits_colimits` | Giới hạn và đối giới hạn trong (∞,1)-phạm trù — quy tắc nhân thuật toán (HTT 1.2.13 + HTT 5.5.3 + HTT 4.4). |
 | `pronk_fractions` | Song phạm trù phân số của Pronk (Pronk 1996, *Compositio Mathematica* 102.3). |
 | `reflective_subcategory` | Phạm trù con phản xạ (HTT 5.2.7) — quy tắc nhân thuật toán. |
+| `total_glue` (`total_glue.rs` + `total_glue/equivalence.rs`, `total_glue/partial.rs`, `total_glue/partial/substitution.rs`) | Các quy tắc `Glue` nghiêm ngặt dẫn xuất trên một mặt toàn phần hoặc phủ cục bộ hữu hạn (`GlueCover`), bao gồm phép chiếu trường `Equiv<T, A>` chuyên biệt và phép thế khoảng đơn tọa độ. |
 | `truncation` | Phép cắt cụt bậc n τ_{≤n} cho (∞,1)-phạm trù — quy tắc nhân thuật toán V0 (HTT 5.5.6). |
 | `universe_ascent` | Quy tắc nhân nhất quán phạm trù `K-Universe-Ascent` + `UniverseTier` — xác minh các áp dụng bộ siêu phân loại `M_stack(α)` đi lên hệ phân cấp vũ trụ một cách đúng đắn. |
 | `whitehead` | Tiêu chuẩn Whitehead cho tương đương (∞,n) — quy tắc nhân thuật toán V0 (HTT 1.2.4.3 tổng quát hóa). |
@@ -230,10 +235,6 @@ bị từ chối thay vì được phát ra như một chứng chỉ.
 | `normalize_cache` | `NormalizeCache` — ghi nhớ DashMap cho `support::normalize` / `normalize_with_axioms` / `normalize_with_inductives` khóa theo một mã băm cấu trúc ổn định; đường dẫn nhanh `definitional_eq`. |
 | `ordinal` | Số học thứ tự bản địa cho nhân — dạng chuẩn Cantor với các mở rộng bản số lớn; được tiêu thụ bởi bộ máy độ sâu hình thái (`depth::m_depth_omega`) và tháp phản xạ. |
 
-(`support` trước đây được liệt kê ở đây; hiện nó nằm ở Tầng A —
-trình điều phối `normalize_core` hợp nhất khiến nó chịu lực cho
-mọi quy tắc nhân tiêu thụ bộ chuẩn hóa.)
-
 ---
 
 ## 12. Điểm vào thư viện {#12-the-library-entry-point}
@@ -246,21 +247,21 @@ mọi quy tắc nhân tiêu thụ bộ chuẩn hóa.)
 
 ## 13. Tóm tắt số lượng mô-đun {#13-module-count-summary}
 
-```
-Tầng A — lõi bất khả giản               : 10 mô-đun
-Tầng B — đối sai / sổ đăng ký           :  3 mô-đun
-Tầng C — tính đúng đắn siêu cấp         :  4 mô-đun (bao gồm proof_checker_meta)
-ATS-V                                   : 12 mô-đun (gồm arch_capability_inference + arch_transitive)
-Mục tiêu kiểm chứng / bộ điều phối      :  6 mô-đun
-Hạ tầng phạm trù                        : 14 mô-đun
-Bộ điều hợp tính đúng đắn               :  8 mô-đun + mô-đun con soundness/ (12 tệp)
-Chứng thực sinh mã                      :  1 mô-đun
-Chiến thuật / cây chứng minh            :  5 mô-đun
-Khứ hồi / đa định dạng                  :  2 mô-đun
-Hiệu năng / bộ nhớ đệm                  :  2 mô-đun
-Điểm vào thư viện                       :  1 mô-đun (lib.rs)
-                                        ─────
-                                          Tổng cộng 79 tệp
+```text
+Tầng A — lõi bất khả giản & cú pháp lõi : 12 tệp
+Tầng B — đối sai / sổ đăng ký           :  3 tệp (gồm KernelV0Kernel trong kernel_registry.rs)
+Tầng C — tính đúng đắn siêu cấp         :  4 tệp
+ATS-V                                   : 14 tệp (gồm arch_probe, arch_rows, arch_capability_inference, arch_transitive)
+Mục tiêu kiểm chứng / bộ điều phối      :  6 tệp
+Hạ tầng phạm trù & lập phương           : 19 tệp (16 ở cấp cao nhất + 3 tệp dưới total_glue/)
+Bộ điều hợp tính đúng đắn               : 20 tệp (8 ở cấp cao nhất + 12 tệp dưới soundness/)
+Chứng thực sinh mã                      :  1 tệp
+Chiến thuật / cây chứng minh            :  5 tệp
+Khứ hồi / đa định dạng                  :  2 tệp
+Hiệu năng / bộ nhớ đệm                  :  2 tệp
+Điểm vào thư viện                       :  1 tệp (lib.rs)
+                                        ───────────
+                                          Tổng cộng 89 tệp .rs
 ```
 
 Lõi bất khả giản Tầng A (`proof_checker.rs` + trình điều phối hỗ trợ

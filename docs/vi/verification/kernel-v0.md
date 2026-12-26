@@ -5,7 +5,7 @@ description: "Mô tả các quy tắc khởi động phía Verum, bảng kê c�
 slug: "/vi/docs/verification/kernel-v0"
 locale: "vi"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "db0f07c57e84b569"
+canonicalSha256: "e7fce2c2b8d8a1f3"
 ---
 
 # `kernel_v0` — siêu lý thuyết khởi động của Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -77,7 +77,7 @@ Cơ sở tin cậy đủ nhỏ để một kiểm toán viên đọc từ đầu
 
 | Thành phần | Đóng góp tin cậy |
 |---|---|
-| Mô-đun `proof_checker` | trình kiểm tra CoC mở rộng (Π/Σ/Id với đa hình vũ trụ) — 13 quy tắc, `infer` + `check` hai chiều |
+| Mô-đun `proof_checker` | trình kiểm tra CoC mở rộng (Π/Σ/Id, kiểu quy nạp có chỉ số bậc một và các định nghĩa cục bộ trong suốt với đa hình vũ trụ) — 17 quy tắc, `infer` + `check` hai chiều |
 | Mã nguồn Verum `kernel_v0/` | bản phản chiếu 10 quy tắc có thể kiểm toán thủ công; một tệp cho mỗi quy tắc cộng các bổ đề tính đúng đắn |
 | Trình xác minh bảng kê | kiểm tra kiểu cấu trúc + độ sạch kiểm toán bảng kê + dấu vết tính đúng đắn siêu cấp + điều phối nội tại nghiêm ngặt theo từng quy tắc |
 
@@ -105,7 +105,7 @@ lẫn kết quả chính sách.
 
 ## 5. Bố cục tệp {#5-the-file-layout}
 
-```
+```text
 core/verify/kernel_v0/
 ├── README.md                 ← tổng quan kiến trúc
 ├── mod.vr                    ← bộ tổng hợp mô-đun
@@ -114,7 +114,6 @@ core/verify/kernel_v0/
 ├── judgment.vr               ← phán đoán Γ ⊢ t : T (tính hợp kiểu)
 ├── soundness.vr              ← bổ đề tính đúng đắn cấp cao nhất
 ├── rules/
-│   ├── mod.vr                ← bộ tổng hợp quy tắc
 │   ├── k_var.vr              ← K-Var
 │   ├── k_univ.vr             ← K-Univ
 │   ├── k_pi_form.vr          ← K-Pi-Form
@@ -126,6 +125,7 @@ core/verify/kernel_v0/
 │   ├── k_fwax.vr             ← K-FwAx
 │   └── k_pos.vr              ← K-Pos
 └── lemmas/
+    ├── README.md             ← tổng quan bổ đề
     ├── mod.vr                ← bộ tổng hợp bổ đề
     ├── beta.vr               ← hợp lưu β (bổ đề Newman)
     ├── eta.vr                ← hợp lưu η

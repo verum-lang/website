@@ -7,7 +7,7 @@ status_detail: "인터프리터 적합성 테스트가 5개 하위 모듈 전체
 slug: "/ko/docs/stdlib/decimal"
 locale: "ko"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "73d43dae17b063d8"
+canonicalSha256: "3c9b874daf73f417"
 ---
 
 # `core.text.numeric` — 정확 수치 연산 {#core-text-numeric-exact-numeric-arithmetic}
@@ -104,6 +104,10 @@ public type RoundingMode is
     | Truncate;   // 0을 향해 무조건 버림
 ```
 
+- `Decimal`은 `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord`를 구현합니다(`Display`는 `to_text()`를 출력하고, `Debug`는 `Decimal(<value>)`를 출력하며, 동등성/순서는 `compare`를 통해 수치적으로 비교합니다).
+- `RoundingMode`는 `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다.
+- `DecimalError`는 `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다.
+
 ### 생성자, 구성 요소 및 술어 {#constructors-components-and-predicates}
 
 | 메서드 | 시그니처 | 비고 |
@@ -187,6 +191,9 @@ public type BigIntError is
     | DivByZero;
 ```
 
+- `BigInt`는 `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord`를 구현합니다(`Display`는 `to_text()`를 출력하고, `Debug`는 `BigInt(<value>)`를 출력하며, 동등성/순서는 `compare`에 위임합니다).
+- `BigIntError`는 `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다.
+
 ### API 요약 {#api-summary}
 
 | 범주 | 시그니처 | 비고 |
@@ -241,6 +248,9 @@ public type BigDecimalError is
 
 `BigInt` 계수에 상한이 없으므로 `BigDecimalError`에는 `Overflow` 배리언트가 없습니다. `mul`과 `div`는 결과 스케일이 `MAX_SCALE_BIG`를 초과할 때만 `ScaleOutOfRange`를 반환합니다.
 
+- `BigDecimal`은 `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord`를 구현합니다(`Display`는 `to_text()`를 출력하고, `Debug`는 `BigDecimal(<value>)`를 출력하며, 동등성/순서는 `compare`를 통해 스케일 전반에서 수치적으로 비교합니다).
+- `BigDecimalError`는 `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다.
+
 ### API 요약 {#api-summary-1}
 
 | 범주 | 시그니처 | 비고 |
@@ -274,6 +284,9 @@ public type RationalError is
     | ParseInvalidShape { public reason: Text }
     | ParseInvalidChar  { public byte_offset: Int, public byte: Int };
 ```
+
+- `Rational`은 `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord`를 구현합니다(`Display`는 `to_text()`를 출력하고, `Debug`는 `Rational(<value>)`를 출력하며, 동등성/순서는 `compare`에 위임합니다).
+- `RationalError`는 `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다.
 
 ### API 요약 {#api-summary-2}
 
@@ -310,6 +323,8 @@ public type ModularError is
     | NotQuadraticResidue { reason: Text }
     | NotPrime            { reason: Text };
 ```
+
+`ModularError`는 `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다.
 
 ### 함수 {#functions}
 
@@ -361,6 +376,25 @@ fn modular_example() {
     assert(is_probable_prime(&BigInt.from_int(1_000_000_007), &witnesses));
 }
 ```
+
+---
+
+## 표준 프로토콜 구현 {#standard-protocol-implementations}
+
+`core.text.numeric`의 모든 수치 값 타입과 오류 타입은 표준 포매팅, 복제 및 동등성 프로토콜을 구현합니다(순서가 있는 모든 수치 값에는 `Ord`, 스택 할당 타입에는 `Copy` 구현):
+
+| 타입 | 구현된 프로토콜 | 비고 |
+|---|---|---|
+| `Decimal` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `PartialEq`/`Eq`/`Ord`는 `compare`를 통해 스케일 전반에서 수치적으로 비교; `Display`는 `to_text()`, `Debug`는 `Decimal(<value>)` 출력 |
+| `RoundingMode` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` | `Display`와 `Debug`는 배리언트 이름(`HalfEven`, `HalfUp`, `HalfDown`, `Truncate`) 출력 |
+| `BigInt` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | 힙 기반 `List<Int>`(`Copy` 아님); `Display`는 `to_text()`, `Debug`는 `BigInt(<value>)` 출력 |
+| `BigDecimal` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `BigInt` 기반(`Copy` 아님); `PartialEq`/`Eq`/`Ord`는 `compare`를 통해 스케일 전반에서 수치적으로 비교 |
+| `Rational` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `BigInt` 기반(`Copy` 아님); `Display`는 `to_text()`, `Debug`는 `Rational(<value>)` 출력 |
+| `DecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | 배리언트 및 필드 전반의 구조적 동등성 |
+| `BigIntError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | 배리언트 및 필드 전반의 구조적 동등성 |
+| `BigDecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | 배리언트 및 필드 전반의 구조적 동등성 |
+| `RationalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | 배리언트 및 필드 전반의 구조적 동등성 |
+| `ModularError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | 배리언트 및 필드 전반의 구조적 동등성 |
 
 ---
 

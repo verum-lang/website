@@ -4,7 +4,7 @@ title: "SMT 路由"
 description: "Verum 文件：SMT 路由。"
 locale: "zh-tw"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "287184286f30d7a5"
+canonicalSha256: "5fce98da43f8c77d"
 slug: "/zh-tw/docs/verification/smt-routing"
 ---
 
@@ -61,12 +61,11 @@ Verum 的**能力路由器**會依據每項驗證義務所使用的理論進行�
 
 ### `@verify(certified)` —— 組合投資加上正交交叉驗證 {#verify-certified-portfolio-plus-orthogonal-cross-validation}
 
-執行 `thorough`，並額外使用正交技術重新檢查所產生的證明。若出現不一致將直接造成編譯錯誤。所產生的證明項會作為可匯出的憑證（Coq / Lean / Dedukti / Metamath）嵌入 VBC（Verum 位元組碼）封存檔中。
-逾時倍率：3×。
+執行 `thorough`，並額外使用正交技術重新檢查所產生的義務（`solve_cross_validate`）。若出現不一致將直接造成編譯錯誤。封閉的原生證明項透過 `verum check-proof`（`.vproof` / `verum-native/1`）進行檢查。請注意，`verum export` 支援 `typed-ir` 與 `owl2-fs`，並會在寫入任何輸出前以結束碼 `106` 拒絕外部證明輔助工具格式（Lean、Coq、Agda、Dedukti、Metamath）——請參閱[證明匯出](./proof-export.md)。逾時倍率：3×。
 
 ### `@verify(synthesize)` —— 合成 {#verify-synthesize-synthesis}
 
-將驗證義務視為*合成問題*——給定規格後，驗證器應產生滿足該規格的項，而非檢查既有的項。路由器會分派至能力設定檔涵蓋合成表層的後端。該驗證義務必須至少帶有一個 `synth-fun` 宣告（透過 `@synth_fun` 或顯式建構 `SyGuSProblem`）；未指定目標函式簽章的合成請求會被明確的錯誤訊息拒絕，而不會靜默地改走可滿足性檢查。用於不變量生成、填補空缺（hole filling）與策略撰寫。
+將驗證義務視為*合成問題*——給定規格後，驗證器應產生滿足該規格的項，而非檢查既有的項。路由器會分派至能力設定檔涵蓋合成表層的後端。該驗證義務必須帶有明確的 `SyGuSProblem` 合成目標規格；未指定目標函式簽章的合成請求會被明確的錯誤訊息拒絕，而不會靜默地改走可滿足性檢查。用於不變量生成、填補空缺（hole filling）與策略搜尋。
 逾時倍率：5×。
 
 ## 分類 {#classification}
@@ -85,18 +84,22 @@ Verum 的**能力路由器**會依據每項驗證義務所使用的理論進行�
 3. 計算理論的聯集。
 4. 在能力表中查詢 `(theory-set, preference) → backend profile`。
 
-最終路由決策的統計資訊可透過 `--report smt` 輸出：
+使用 `verum smt-stats`（或 `verum smt-stats --json`）檢視彙總路由決策與逐理論統計資訊：
 
-```
-profile                obligations   avg-ms   p95-ms   cache-hit
-arith-core                   3,281      12       48     88.2%
-strings + nlra                  502     34      120     76.1%
-portfolio                        47     56      210     50.0%
+```text
+  Strategy dispatch
+    Single-engine routing:     3783  ( 98.8%)
+    Parallel (thorough):         47  (  1.2%)
+    Cross-validated:              0  (  0.0%)
+
+  Per-theory breakdown
+    LIA        3281 goals,  100.0% solved,    12.00 ms avg
+    String      502 goals,   98.4% solved,    34.00 ms avg
 ```
 
 ## 回退機制 {#fallback}
 
-Verum 並非將次要後端視為「退而求其次的選擇」，而是視為**互補決策程序組合（complementary decision-procedure portfolio）**。不同後端各有互補的強項：當某個後端對一項驗證義務回傳 `unknown` 時，另一個後端往往有相當高的機率能將其判定（此現象已在標準程式庫驗證套件中實測驗證），反之亦然。回退機制是自動且透明的——使用者絕無須手動選擇後端。
+Verum 並非將次要後端視為「退而求其次的選擇」，而是視為**互補決策程序組合（complementary decision-procedure portfolio）**。不同後端各有互補的強項：當某個後端對一項驗證義務回傳 `unknown` 時，另一個後端往往就能將其判定，反之亦然。回退機制是自動且透明的——使用者絕無須手動選擇後端。
 
 ### 兩層路由架構 {#two-levels-of-routing}
 
@@ -104,11 +107,11 @@ Verum 並非將次要後端視為「退而求其次的選擇」，而是視為**
 
 **第 2 層 —— 證明路徑解除回退。** 在定理證明管線（`proof by auto`、`proof by smt`、策略層級 SMT 分派）內部觸發。管線會先將目標提交給主要後端；當回傳 `Unknown` 時，回退機制會將*同一項驗證義務*重新提交給採用不同決策程序的互補後端。可能結果如下：
 
-- 任一後端回傳 `Unsat` → 目標成立；證明項會記錄是由哪個後端判定的。
+- 任一後端回傳 `Unsat` → 目標成立；證明紀錄會記錄是由哪個後端設定檔判定的。
 - `Sat` → 取得反例並拒絕。
 - 全部回傳 `Unknown` → `SmtTimeout`，繼續傳遞給下一個策略或回報為未得證。
 
-憑證使用端（`verum audit --framework-axioms`、LCF 重播、Coq/Lean 匯出）會在每一個 `SmtProof` 項上看到後端標籤，藉此得知其所依賴的是哪一種決策程序的健全性（soundness）。
+遙測與封套中繼資料會保留判定後端標籤，使稽核人員得知是由哪種決策程序解除了該項義務。
 
 ### 回退觸發條件 {#fallback-triggers}
 
@@ -168,24 +171,22 @@ $ verum smt-stats --reset      # 強制完整重新驗證
 
 ## 路由器、核心與可信計算基（TCB） {#the-router-the-kernel-and-the-tcb}
 
-能力路由器挑選要分派給*哪一個*後端；它並不決定*是否*信任該結果。每一次 SMT 成功都會產生一份 `SmtCertificate`——由證明萃取層正規化的後端中立證明追蹤（proof trace）。可信核心的 `replay_smt_cert` 會從該憑證重建一個 `CoreTerm` 見證，且該重建過程就在可信核心內部執行。
+能力路由器挑選要分派給*哪一個*後端；它並不將求解器結果納入最小證明核心之中。`SmtCertificate` 封套攜帶不透明的求解器追蹤位元組、後端標籤、規則標籤與義務雜湊。在 `verum_kernel` 內部，`replay_smt_cert` 會驗證這些封套欄位（結構描述版本、已知後端、非空追蹤、規則標籤與義務雜湊），接著無條件回傳 `Err(KernelError.UnsupportedSmtCertificate)` —— SMT 求解器追蹤並**不會**由證明核心獨立重建或信任。
 
-這正是為何路由器所分派的每一個後端都位於 Verum 可信計算基的**外部**。若某個被路由的後端因缺陷而產生了虛假的 `unsat`，它會在核心的重播階段失敗；絕不可能讓錯誤的定理獲得通過。完整的結構性保證請參閱**[架構 → 可信核心](/zh-tw/docs/architecture/trusted-kernel)**。
+因此，透過 SMT 解除的義務仍須信任被路由的求解器後端與 `verum_smt::translate` 轉譯層（`@verify(reliable)` / `@verify(certified)` 底下的交叉驗證是藉由要求獨立一致來降低單一求解器缺陷的風險，而非在核心內重播求解器步驟）。獨立核心准入適用於由 `verum check-proof` 與 `verum_proof` 檢查的封閉原生證明項（`.vproof` / `verum-native/1`）。完整的信任邊界核算請參閱**[架構 → 可信核心](/zh-tw/docs/architecture/trusted-kernel)**。
 
 ## `SolverChoice` 決策介面 {#the-solverchoice-decision-surface}
 
-路由器的判定結果是一個型別化的 `SolverChoice` 值，其變體涵蓋了每種分派結果：
+在內部，`verum_smt::capability_router::SolverChoice` 會將每一項分派結果分類為四種路由類別：
 
-| 變體 | 路由器挑選它的時機 |
-|---------|--------------------------|
-| `Primary { confidence, reason }` | 驗證義務符合單一主要後端即可高效處理的設定檔（例如 LIA、位元向量、陣列、MaxSMT、插值） |
-| `Complementary { confidence, reason }` | 字串、FMF、合成、溯因推理、含括量詞的非線性算術 —— 偏好使用互補後端的設定檔 |
-| `Portfolio { timeout_ms, tie_breaker }` | 同時並行啟動兩個後端，最先得出 `unsat` 者勝出；`tie_breaker` 用於排序同時回傳的結果 |
-| `CrossValidate { strictness, ... }` | `@verify(reliable)` 與 `@verify(certified)` —— 兩個後端必須獨立達成一致，`strictness` 控制嚴格程度 |
+| 類別 | 路由器挑選它的時機 |
+|---|---|
+| 單一主要後端（`confidence`、`reason`） | 驗證義務符合主要後端即可高效處理的設定檔（LIA、位元向量、陣列、MaxSMT、插值）。 |
+| 單一互補後端（`confidence`、`reason`） | 偏好使用互補後端的字串、序列、有限模型搜尋、合成、溯因推理，或含括量詞的非線性算術。 |
+| `Portfolio { timeout_ms, tie_breaker }` | 兩個後端並行執行並由最先得出確定答案者勝出；`tie_breaker`（`TieBreaker`）用於排序同時回傳的結果。 |
+| `CrossValidate { strictness, timeout_ms }` | `@verify(reliable)` 與 `@verify(certified)` —— 兩個後端必須依據 `CrossValidationStrictness`（`ResultOnly`、`WithModel` 或 `WithProof`）獨立達成一致。 |
 
-`confidence` 欄位是一個 `[0.0, 1.0]` 的純量數值，會顯示於 `verum smt-stats --explain` 中，讓使用者了解路由器做出該決策的原因。`reason` 則是自由格式的人類可讀說明，會寫入稽核編年史（audit chronicle）中。
-
-`TieBreaker` 與 `CrossValidationStrictness` 會在 `--explain` 輸出中列舉；稽核閘門 `verum smt-stats --routing-protocol` 則會列舉每個 `SolverChoice` 變體的分派次數。
+`confidence`（`[0.0, 1.0]`）與 `reason` 欄位記錄於內部 `SolverChoice` 結構中，用於路由診斷與日誌記錄。在 CLI 上，可使用 `verum smt-stats` 與 `verum smt-stats --json` 檢視彙總路由計數（單引擎、並行組合、交叉驗證）與逐理論統計資訊（並以 `verum smt-stats --reset` 清除）。
 
 ## 通用後端池之外的專用後端 {#specialised-backends-beyond-the-general-purpose-pool}
 
@@ -224,4 +225,4 @@ $ verum smt-stats --reset      # 強制完整重新驗證
 - **[精化反射](/zh-tw/docs/verification/refinement-reflection)** —— 已反射的述詞如何在不擴張 TCB 的前提下擴展驗證器詞彙。
 - **[框架公理](/zh-tw/docs/verification/framework-axioms)** —— 針對任何 SMT 後端都無法解除的結果，進行明確的公理假設（Lurie HTT、Connes、Petz……）。
 - **[架構 → SMT 整合](/zh-tw/docs/architecture/smt-integration)** —— 編譯器對驗證義務的內部處理方式。
-- **[架構 → 可信核心](/zh-tw/docs/architecture/trusted-kernel)** —— `SmtCertificate` 重播如何將每一個 SMT 後端都隔離在 TCB 之外。
+- **[架構 → 可信核心](/zh-tw/docs/architecture/trusted-kernel)** —— 將原生證明項檢查與 SMT 封套驗證（`Err(KernelError.UnsupportedSmtCertificate)`）區隔開來的信任邊界。

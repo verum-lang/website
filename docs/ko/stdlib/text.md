@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal`은 트리에서 가장 취약한 모듈입니다. 정수 수신자(receiver)에 대한 부정(negation) 연산이 디스패치되지 않으며, 그 하위 실패 사례들은 모두 이 문제에서 비롯됩니다. `bigint`는 완료되었습니다."
 locale: "ko"
 canonicalId: "stdlib/text"
-canonicalSha256: "f5c60aceb6bb37c6"
+canonicalSha256: "4bb4f28371832dd5"
 slug: "/ko/docs/stdlib/text"
 ---
 
@@ -932,15 +932,22 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 ## 수치 텍스트 표현 {#numeric-text-representations}
 
-`core.text.numeric` 아래에 다섯 개의 하위 모듈이 있습니다:
+`core.text.numeric` 아래에 다섯 개의 하위 모듈이 있습니다 (전체 레퍼런스는 [`core.text.numeric`](./decimal.md) 참고):
 
 | 모듈 | 타입 | 용도 |
 |---|---|---|
 | `decimal` | `Decimal { coefficient: Int, scale: Int }` | 고정 정밀도 (스케일 0..=18, 64비트 부호 있는 `Int` 계수). PG `NUMERIC` 코덱. 금융 워크로드. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | 임의 정밀도 부호 있는 정수 (`10^9` 진법 청크, 리틀 엔디안). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | `BigInt` 계수를 사용하는 `Decimal`의 형제 타입. 최대 스케일 1024. |
-| `rational` | `Rational { num: BigInt, den: BigInt }` | 정규 기약 형식의 정확한 유리수 산술 (유클리드 GCD). |
+| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | 정규 기약 형식의 정확한 유리수 산술 (유클리드 GCD). |
 | `modular` | (자유 함수들) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
+
+`core.text.numeric` 전반의 표준 프로토콜 지원 범위:
+
+- `Decimal`은 `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` 및 `Ord`를 구현합니다.
+- `RoundingMode`는 `Clone`, `Copy`, `Display`, `Debug`, `PartialEq` 및 `Eq`를 구현합니다.
+- `BigInt`, `BigDecimal`, `Rational`은 각각 `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` 및 `Ord`를 구현합니다.
+- 다섯 개의 오류 타입(`DecimalError`, `BigIntError`, `BigDecimalError`, `RationalError`, `ModularError`) 모두 `Clone`, `Display`, `Debug`, `PartialEq` 및 `Eq`를 구현합니다.
 
 ### `Decimal` {#decimal}
 
@@ -1002,7 +1009,7 @@ parse_bigint(text: &Text) -> Result<BigInt, BigIntError>
 ### `Rational` {#rational}
 
 정확한 유리수 산술입니다. 항상 정규화(GCD 약분)된 상태를 유지합니다. API에는
-`add` / `sub` / `mul` / `div` / `inv` 및 `parse_rational`이 포함됩니다.
+`add` / `sub` / `mul` / `div` / `reciprocal` 및 `parse_rational`이 포함됩니다.
 
 ### `modular` {#modular}
 

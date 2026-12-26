@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.net.h3.error và core.net.http3.qpack đã ổn định dưới trình thông dịch; các bộ kiểm thử bao quát net/h3 và net/http3 ở mức một phần với các kiểm tra AOT có mục tiêu, trong khi các bộ kiểm thử con chi tiết cho QPACK, priority, frame và push vẫn chưa được kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "a962daa3af252992"
+canonicalSha256: "9dc1c26a7c2e85b8"
 slug: "/vi/docs/stdlib/net/http3"
 ---
 
@@ -25,12 +25,12 @@ Ngăn xếp HTTP/3 thuần Verum (**Vòng 5 — domain** trong `core/rings.toml`
 
 ## `core.net.h3` so với `core.net.http3` {#core-net-h3-vs-core-net-http3}
 
-Ngăn xếp HTTP/3 được tách thành hai không gian tên phối hợp:
+Ngăn xếp HTTP/3 được tách thành hai không gian tên phối hợp dùng chung một nguồn chân lý duy nhất cho hằng số đường truyền và mã lỗi:
 
 - **`core.net.h3`** là **động cơ giao thức không phụ thuộc I/O**: các khung dây RFC 9114 (`H3Frame`), `H3Settings`, máy trạng thái `H3Connection`, `H3Request`/`H3Response`, đầy đủ các codec QPACK (`static_table`, `dynamic_table`, `integer`, `huffman`, `instructions`, `encoder`, `decoder`, `session`), độ ưu tiên RFC 9218 (`H3Priority`), server push (`PushEmitter`), truyền phát luồng có áp lực ngược (`H3DataSink`/`H3StreamingResponse`), nguyên thủy phiên WebTransport (`WtSession`), và mặt tiền giao thức định kiểu (`H3Client`/`H3Server`).
-- **`core.net.http3`** là **tầng runtime QUIC trực tiếp** được xây dựng ngay trên `core.net.h3` và `core.net.quic.{QuicConnection, QuicListener, QuicStream}`: mô-đun xuất `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"`, cùng các bộ điều hợp `QpackEncoder`/`QpackDecoder` nhận các giá trị `HeaderField` của HTTP/2.
+- **`core.net.http3`** là **tầng runtime QUIC trực tiếp** được xây dựng ngay trên `core.net.h3` và `core.net.quic.{QuicConnection, QuicListener, QuicStream}`: mô-đun xuất `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"`, cùng các bộ điều hợp `QpackEncoder`/`QpackDecoder` nhận các giá trị `HeaderField` của HTTP/2. Kiểu mã lỗi của nó được hợp nhất trực tiếp dưới dạng `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`, và `core.net.http3.frame` lấy trực tiếp các hằng số loại khung RFC 9114 (`FT_*`) và `SETTINGS` (`SETTING_*`) từ `core.net.h3.frame`.
 
-Hãy dùng `core.net.http3.{Http3Client, Http3Server}` khi mở các kết nối mạng QUIC thực tế. Hãy dùng trực tiếp `core.net.h3.*` khi điều khiển một giao vận tùy chỉnh, kiểm thử tất định, hoặc nhúng các codec HTTP/3 và QPACK vào proxy và khung như `core.net.weft.{h3, http3}`.
+Hãy dùng `core.net.http3.{Http3Client, Http3Server}` khi mở các kết nối mạng QUIC thực tế. Hãy dùng trực tiếp `core.net.h3.*` khi điều khiển một giao vận tùy chỉnh, kiểm thử tất định, hoặc nhúng các codec HTTP/3 và QPACK vào proxy và khung như `core.net.weft.h3` (`WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`) và `core.net.weft.http3` (`WeftQuicConfig`, `Http3WeftServer<H>`).
 
 ## Bản đồ mô-đun {#module-map}
 
@@ -52,7 +52,7 @@ Hãy dùng `core.net.http3.{Http3Client, Http3Server}` khi mở các kết nối
 | Lỗi | `core.net.h3.error` | `H3Error`, `H3ErrorCode` (`H3_NO_ERROR` .. `H3_VERSION_FALLBACK`, các mã QPACK `0x0200`–`0x0202`) |
 | Máy khách runtime QUIC trực tiếp | `core.net.http3.client` | `Http3Client`, `Http3Response` |
 | Máy chủ runtime QUIC trực tiếp | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
-| Bộ điều hợp runtime | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` |
+| Bộ điều hợp runtime | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `H3_SETTINGS_*` (lấy nguồn từ `core.net.h3.frame`), `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` (tái xuất `core.net.h3.error.H3ErrorCode`) |
 
 ## Dữ liệu yêu cầu và phản hồi {#request-and-response-data}
 
@@ -81,10 +81,17 @@ Khi bắc cầu sang Weft (`core.net.weft.h3_conversion`), đích yêu cầu đ�
 Các đường dẫn chuyển đổi phản hồi HTTP/3 và giải mã Huffman của QPACK chạy trên trình thông dịch; biên dịch AOT mã gốc macOS hiện từ chối mảng làm việc kích thước cố định của bộ giải mã Huffman và các thao tác đọc mảng đóng gói xuyên qua luồng điều khiển trong phép chuyển đổi Weft.
 :::
 
+## Mã lỗi và hằng số đường truyền hợp nhất {#unified-error-codes-and-wire-constants}
+
+`core.net.http3` tái sử dụng trực tiếp các định nghĩa giao thức trong `core.net.h3` thay vì nhân đôi các bảng hằng số đường truyền:
+
+- **`core.net.http3.error`**: hợp nhất các mã lỗi thông qua `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`, vì vậy `Http3ErrorCode` và `H3ErrorCode` là cùng một kiểu duy nhất mang mọi hằng số RFC 9114 §8.1 (`0x0100`–`0x0110`) và RFC 9204 §6 (`0x0200`–`0x0202`) cùng với `Display`, `Debug`, `PartialEq` và `Eq`.
+- **`core.net.http3.frame`**: gắn kết các hằng số loại khung RFC 9114 (`FT_DATA`, `FT_HEADERS`, `FT_CANCEL_PUSH`, `FT_SETTINGS`, `FT_PUSH_PROMISE`, `FT_GOAWAY`, `FT_MAX_PUSH_ID`) từ `core.net.h3.frame` cho `H3FrameType.to_u64` và đặt bí danh `H3_SETTINGS_QPACK_MAX_TABLE_CAPACITY`, `H3_SETTINGS_MAX_FIELD_SECTION_SIZE` cùng `H3_SETTINGS_QPACK_BLOCKED_STREAMS` trỏ trực tiếp tới `core.net.h3.frame.{SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE, SETTING_QPACK_BLOCKED_STREAMS}`.
+
 ## Thiết lập kết nối và mặt tiền giao vận {#connection-settings-and-transport-facades}
 
 - `H3Settings.defaults()` lược bỏ `MAX_FIELD_SECTION_SIZE` (`0x06`); gọi `with_field_section_limit(max)` để công bố giới hạn tường minh (kể cả `0`). Truyền thiết lập vào `ClientOptions.with_settings` hoặc `ServerOptions.with_settings`.
-- Trong `core.net.h3`, `H3Server.bind` mở một điểm cuối UDP thực sự (`port 0` cấp phát một cổng tạm, kiểm tra qua `local_addr()`, giải phóng qua `close().await`), điều phối từng yêu cầu hoàn chỉnh tới một bao đóng (`run`) hoặc `H3Handler.serve` (`run_with`). Ngược lại, `core.net.h3.client.H3Client` hiện nối một cặp đọc/ghi giao vận giả lập (stub) — hãy dùng **`core.net.http3.Http3Client`** cho I/O máy khách QUIC trực tiếp trên UDP.
+- Trong `core.net.h3`, `H3Server.bind` mở một điểm cuối UDP thực sự (`port 0` cấp phát một cổng tạm, kiểm tra qua `local_addr()`, giải phóng qua `close().await`), điều phối từng yêu cầu hoàn chỉnh tới một bao đóng (`run`) hoặc `H3Handler.serve` (`run_with`). Đối với các ứng dụng Weft, `core.net.weft.h3` bọc `H3Server` bằng `WeftH3Config` (`server`, `with_max_concurrent_requests`, `with_alpn`, `with_idle_timeout`), `WeftH3Server<H>` (`bind`, `shutdown_token`, `shutdown`, `serve`), và `WeftH3RequestHandler<H>` (triển khai `H3Handler`). Ngược lại, `core.net.h3.client.H3Client` hiện nối một cặp đọc/ghi giao vận giả lập (stub) — hãy dùng **`core.net.http3.Http3Client`** cho I/O máy khách QUIC trực tiếp trên UDP.
 - Cả hai hàm tạo máy khách đều xác thực URL HTTPS có tên máy chủ (mặc định cổng `443`, xử lý địa chỉ IPv6 trong ngoặc vuông, lược bỏ userinfo và path khỏi `:authority`) và từ chối dữ liệu sớm nối lại vượt quá hạn mức của vé phiên trước khi phân giải đầu bên kia.
 
 ## QPACK (`core.net.h3.qpack` & `core.net.http3.qpack`) {#qpack-core-net-h3-qpack-core-net-http3-qpack}

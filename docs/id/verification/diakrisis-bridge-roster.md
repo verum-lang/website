@@ -4,7 +4,7 @@ title: Daftar Jembatan Diakrisis
 description: "Permukaan batas tepercaya — admit eksplisit bernama yang menampilkan hasil teori tipe yang terblokir pracetak ke dalam kernel Verum."
 locale: "id"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "cdbc499168dc16f0"
+canonicalSha256: "974777c061c63547"
 slug: "/id/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -230,24 +230,30 @@ per-theorem footprint:
   ...
 ```
 
-## Implikasi Lintas-Format {#cross-format-implications}
+## Batas Ekspor Bukti Asing {#foreign-proof-export-boundary}
 
-Pipeline ekspor bukti lima format (`verum_codegen::proof_export`)
-memancarkan suku **Lean 4 / Coq / Agda / Dedukti / Metamath** untuk setiap
-teorema yang dapat diekspor. Admit jembatan tampil pada suku yang diekspor
-sebagai:
+`verum export` saat ini **menolak** target bukti asing (`lean`, `coq`,
+`agda`, `dedukti`, dan `metamath`) sebelum membuat atau memodifikasi
+berkas keluaran (kode keluar `106`), karena penerjemahan proyek yang
+mempertahankan pernyataan secara persis belum diaktifkan. Lihat
+[Ekspor Bukti](proof-export.md) untuk persyaratan penerimaan serta target
+yang saat ini diaktifkan (`typed-ir` dan `owl2-fs`).
 
-| Format | Admit jembatan diturunkan menjadi |
-|--------|-----------------------------------|
-| Lean 4 | `axiom diakrisis_16_10 : ...` (dengan atribut `@axiom`) |
-| Coq | `Axiom diakrisis_16_10 : ...` (`Admitted.` tingkat modul) |
+Di dalam komponen perender `verum_codegen::proof_export` internal, admit
+jembatan direpresentasikan sebagai asumsi eksplisit tingkat target
+alih-alih derivasi tersembunyi:
+
+| Perender target | Representasi admit jembatan |
+|---|---|
+| Lean 4 | `axiom diakrisis_16_10 : ...` |
+| Coq | `Axiom diakrisis_16_10 : ...` |
 | Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (tanpa badan — simbol Dedukti) |
-| Metamath | `$a` (langkah aksioma) pada label yang bersesuaian |
+| Dedukti | `diakrisis_16_10 : ...` (simbol tanpa badan) |
+| Metamath | pernyataan aksioma `$a` pada label yang bersesuaian |
 
-Pemverifikasi hilir melihat permukaan batas tepercaya yang sama seperti
-auditor Verum — setiap verifikasi eksternal memvalidasi ulang bukti
-tersebut modulo admit jembatan yang sama.
+Hingga ekspor bukti asing memenuhi pelestarian pernyataan penuh dan
+pemutaran ulang pemeriksa target, `verum audit --bridge-admits` adalah
+jejak audit otoritatif untuk asumsi jembatan.
 
 ## Mempromosikan Jembatan menjadi Algoritma Struktural {#v3-promotion-roadmap}
 
@@ -259,18 +265,16 @@ menjadi algoritma di dalam kernel merupakan perubahan yang terlokalisasi:
    sebelumnya mencatat admit selesai tanpa memanggil `audit.record`.
 3. Penelusur `verum audit --bridge-admits` melaporkan `0` untuk jembatan
    yang telah dituntaskan.
-4. Berkas pemverifikasi eksternal yang dipancarkan melalui `proof_export`
-   tidak lagi merujuk pada aksioma yang bersangkutan — `axiom` milik Lean
-   menjadi `theorem`, `Admitted` milik Coq menjadi `Qed`, `postulate` milik
-   Agda menjadi definisi.
+4. Jejak audit hilir maupun pengekspor bukti asing di masa mendatang tidak
+   lagi membawa asumsi jembatan untuk aturan tersebut.
 
 Batas tepercaya menyusut secara monoton.
 
 ## Laporan Audit {#audit-reports}
 
-Audit admit jembatan menghasilkan JSON yang dapat diurai mesin di
-`audit-reports/bridge-admits.json` (schema_v=1) saat dipanggil dengan
-`--format json`. Contoh:
+Audit admit jembatan memancarkan JSON yang dapat diurai mesin (`schema_version: 1`)
+pada keluaran standar saat dipanggil dengan `--format json` (dapat dialihkan ke
+berkas seperti `audit-reports/bridge-admits.json`). Contoh:
 
 ```json
 {
@@ -307,5 +311,5 @@ Konsumsi di CI:
 
 - [Kernel Tepercaya](trusted-kernel.md) — referensi aturan-K inti
 - [Kejujuran Bukti](proof-honesty.md) — audit badan teorema di seluruh korpus
-- [Ekspor Bukti](proof-export.md) — pemancaran lintas-pemverifikasi lima format
+- [Ekspor Bukti](proof-export.md) — target ekspor yang diaktifkan, penolakan target bukti asing, dan batas sertifikat
 - [Aksioma Kerangka Kerja](framework-axioms.md) — atribusi `@framework(name, "citation")`

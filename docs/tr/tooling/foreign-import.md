@@ -4,31 +4,34 @@ title: Dış sistem içe aktarımı
 description: "Verum dokümantasyonu: Dış sistem içe aktarımı."
 locale: "tr"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "3e308847fcb1c900"
+canonicalSha256: "76e6fba28f6bb8f5"
 slug: "/tr/docs/tooling/foreign-import"
 ---
 
-# `verum foreign-import` — Coq / Lean4 / Mizar / Isabelle teoremlerini okuma {#verum-foreign-import-read-coq-lean4-mizar-isabelle-theorems}
+# `verum foreign-import` — Coq / Lean 4 / Mizar / Isabelle teoremlerini okuma {#verum-foreign-import-read-coq-lean-4-mizar-isabelle-theorems}
 
-`verum foreign-import`, **çapraz biçim dışa aktarımının tersidir**. Bir Coq /
-Lean4 / Mizar / Isabelle kaynak dosyasını okur ve içe aktarılan her teorem
-için `@axiom` gövdeli bir bildirim içeren, `@framework(<system>, "<source>:<line>")`
-ile özgün kaynağa atıf yapan bir Verum `.vr` iskeleti üretir.
+`verum foreign-import`, bir Coq, Lean 4, Mizar veya Isabelle kaynak
+dosyasını okur ve çıkarılan her ifade için `@framework(<tag>, "<source>:<line>")`
+ile özgün kaynak dosyaya ve satıra atıf yapan bir Verum `.vr` bildirim
+iskeleti üretir.
 
-Ardından kullanıcı veya LLM taktiği, kanıt gövdesini Verum taktikleriyle
-doldurur ya da `@axiom` bildirimini koruyarak dış sistemi güven sınırı olarak
-kabul eder. Her iki durumda da **atıf zinciri korunur**:
-`verum audit --framework-axioms` derlemdeki her dış atıflı teoremi ortaya
-çıkarır.
+Teorem, lemma ve sonuç (corollary) iskeletleri yer tutucu bir
+`proof by axiom;` gövdesiyle üretilir. Ardından (yorum olarak korunan)
+her dış ifadeyi bir Verum önermesine çevirir ve `proof by axiom;` yerine
+bir Verum kanıtı koyarsınız — ya da bildirimi kabul edilmiş olarak bırakıp
+dış sistemi güven sınırı olarak ele alırsınız. Her iki durumda da
+**atıf zinciri korunur**: `verum audit --framework-axioms` derlemdeki
+her dış atıflı bildirimi ortaya çıkarır.
 
 ## Zihinsel model {#mental-model}
 
 Bir Verum derlemi ile bir dış derlem aynı teoremleri farklı temellendirme
-açılarından betimler. İçe aktarma, dış derlemi **Verum kaynağından
-erişilebilir** kılar: bir Lean4 `Mathlib.Algebra.Group.Basic` dosyası, her Lean
-teoremi için bir Verum teorem iskeleti içeren bir `.vr` dosyasına dönüşür; bu
-iskelet (a) bir Verum taktiğiyle kanıtlanmaya veya (b) Lean'i güven sınırı
-olarak tutarak `@axiom` yoluyla kabul edilmeye hazırdır.
+açılarından betimler. İçe aktarma, bir dış teorem envanterini **Verum
+kaynağından erişilebilir** kılar: bir Lean 4 `Mathlib.Algebra.Group.Basic`
+dosyası, çıkarılan her Lean teoremi için bir Verum bildirim iskeleti içeren
+bir `.vr` dosyasına dönüşür; bu iskelet (a) çevrilip bir Verum kanıtıyla
+çözümlenmeye veya (b) Lean'i açık güven sınırı olarak tutarak dış atıflı
+bir kabul şeklinde korunmaya hazırdır.
 
 ## Alt komut {#subcommand}
 
@@ -39,14 +42,17 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
 
 ### `--from` sistem etiketi {#from-system-tag}
 
-Kanonik adlar + takma adlar:
+Kanonik adlar, kabul edilen takma adlar ve üretilen `@framework` etiketleri:
 
-| Kanonik | Takma adlar | Kaynak uzantısı |
-|---|---|---|
-| `coq` | `rocq` | `.v` |
-| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` |
-| `mizar` | `mml` | `.miz` |
-| `isabelle` | `isabelle/hol`, `hol` | `.thy` |
+| Kanonik | Takma adlar | Kaynak uzantısı | Üretilen `@framework` etiketi |
+|---|---|---|---|
+| `coq` | `rocq` | `.v` | `coq` |
+| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` | `lean_mathlib4` |
+| `mizar` | `mml` | `.miz` | `mizar_mml` |
+| `isabelle` | `isabelle/hol`, `hol` | `.thy` | `isabelle_hol` |
+
+Yalnızca bu dört sistem bir ifade içe aktarıcısı sunar (`verum foreign-import`
+Agda, Dedukti veya Metamath kaynak dosyalarını içe aktarmaz).
 
 ### `--format` {#format}
 
@@ -77,8 +83,8 @@ Axiom choice : forall {A : Type}, (exists x : A, True) -> A.
 
 $ verum foreign-import --from coq algebra.v
 // Auto-imported from coq source: algebra.v
-// 3 declaration(s) extracted.  Proof bodies admitted as
-// `@axiom`; replace with a Verum proof to discharge
+// 3 declaration(s) extracted. Translate each statement and
+// replace `proof by axiom;` with a Verum proof to discharge
 // each citation.
 
 // imported from coq: algebra.v:1
@@ -102,22 +108,35 @@ public lemma succ_pos()
 //   forall {A : Type}, (exists x : A, True) -> A
 @framework(coq, "algebra.v:7")
 public axiom choice()
-    ensures /* TODO: translate the foreign statement above */ true
-    proof by axiom;
+    ensures /* TODO: translate the foreign statement above */ true;
 ```
 
-Ardından (yorum olarak korunan) özgün Coq ifadelerini Verum önermelerine
-çevirir ve `proof by axiom` kısmını bir Verum taktik gövdesiyle değiştirirsiniz.
+:::warning{title="İçe aktarılan axiom bildirimlerini düzenleme"}
+Verum dilbilgisinde (`axiom_decl`), bir `axiom` bildirimi doğrudan `;` ile
+sonlanır ve `proof by` tümceciği **almaz** (yalnızca `theorem`, `lemma` ve
+`corollary` bildirimleri kanıt gövdesi alır). Mevcut iskelet üreticisi
+üretilen tüm bildirimlere — `public axiom` iskeletleri dahil — tekdüze
+biçimde `proof by axiom;` ekler ve oluşturulan başlık yorumunda `@axiom`
+adına atıfta bulunur (Verum'da `@axiom` özniteliği yoktur; `axiom` yalın bir
+bildirim anahtar sözcüğüdür). `public axiom` girdileri içeren içe aktarılmış
+bir dosyayı derlerken, her `axiom` bildiriminin `;` ile bitmesi için sondaki
+`proof by axiom;` tümceciğini kaldırın.
+:::
 
-### Bir Lean4 / Mathlib dosyasını içe aktarma {#importing-a-lean4-mathlib-file}
+Ardından (yorum olarak korunan) özgün Coq ifadelerini Verum önermelerine
+çevirir ve teoremler ile lemmalar üzerindeki `proof by axiom;` kısmını bir
+Verum taktik gövdesiyle değiştirirsiniz.
+
+### Bir Lean 4 / Mathlib dosyasını içe aktarma {#importing-a-lean-4-mathlib-file}
 
 ```bash
 $ verum foreign-import --from lean4 \
     Mathlib/Algebra/Group/Basic.lean \
     --out imports/algebra-group-basic.vr
 
-# imports/algebra-group-basic.vr artık her Mathlib teoremi için özgün
-# satır numaralarına atıf yapan `@axiom` gövdeli bir Verum bildirimi içerir.
+# imports/algebra-group-basic.vr artık çıkarılan her Mathlib öğesi için
+# @framework(lean_mathlib4, "<source>:<line>") yoluyla atıf yapılan bir
+# iskelet Verum bildirimi içerir.
 ```
 
 ### Araçlar için JSON çıktısı {#json-output-for-tooling}
@@ -156,9 +175,12 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 
 ## Sistem bazlı çıkarım sözleşmesi {#per-system-extraction-contract}
 
-İçe aktarıcılar **ifadeleri** (imza + önerme) çıkarır; kanıt gövdeleri `@axiom`
-olarak kabul edilir. İfade düzeyindeki çıkarım, bir Verum derlemini dış teorem
-envanteriyle doldurur; tam kanıt terimi çevirisi henüz uygulanmamıştır.
+İçe aktarıcılar **ifadeleri** (bildirim türü, ad, kapsam yolu, kaynak satırı
+ve birebir dış ifade metni) çıkarır; kanıt gövdeleri çevrilmez ve
+`proof by axiom;` yer tutucuları olarak üretilir (`Definition` / `def`
+öğeleri opak `axiom` iskeletlerine eşlenir). İfade düzeyindeki çıkarım, bir
+Verum derlemini dış teorem envanteriyle doldurur; tam kanıt terimi çevirisi
+henüz uygulanmamıştır.
 
 ### Coq {#coq}
 
@@ -203,27 +225,29 @@ teoremleri hangi dış temele devrettiğini tam olarak görür. Otomatik makale
 üreticisiyle birleştirildiğinde, yayımlanan yapıtlarınız dış sistem kaynağını
 birinci sınıf bir güven sınırı olarak kaynak gösterir.
 
-## Çift yönlü yeniden üretilebilirlik {#bidirectional-reproducibility}
+## `verum export` ile ilişkisi {#relationship-to-verum-export}
 
-`verum export` ile birlikte bu komut, temel-bağımsız döngüyü kapatır:
+`verum foreign-import`, dış Coq, Lean 4, Mizar ve Isabelle dosyalarından
+Verum `.vr` iskeletlerine doğru **tek yönlü bir ifade içe aktarma iş akışıdır**:
 
 ```text
-   dış kaynak                     Verum derlemi                  dış hedef
-   (Coq / Lean4 /                                                (Coq / Lean4 /
-    Mizar / Isabelle)                                             Dedukti / Metamath)
+   dış kaynak                     Verum derlemi                   Verum yerel denetimi
+   (Coq / Lean 4 /                (@framework atıflı              (verum verify /
+    Mizar / Isabelle)              .vr iskeleti)                   native proof replay)
        │                              │                                │
-       │  verum foreign-import        │  verum export                  │
-       └────────────────────────────► │ ─────────────────────────────► │
-                                      │
-                                      │  Verum tarafı kanıt gövdesi
-                                      │  (veya @axiom olarak korunur)
+       │  verum foreign-import        │  ifadeyi çevir ve              │
+       └────────────────────────────► │  `proof by axiom;` yerine koy ─► │
 ```
 
-Verum'da kanıtlanan bir teorem Lean'e dışa aktarılabilir; Lean'de kanıtlanan
-bir teorem Verum'a içe aktarılıp Verum'un çekirdeği tarafından (yeniden)
-kanıtlanabilir. Herhangi bir adımdaki uyuşmazlık zincirin bir yerindeki bir
-hataya işaret eder — **çapraz sistem tutarlılık denetimi**, her iki sistemin
-çekirdeğindeki hataları ortaya çıkarmak için gidiş-dönüş özdeşliğini kullanır.
+Şu anda `verum export` ile çift yönlü bir gidiş-dönüş döngüsü oluşturmaz.
+`verum export`, `typed-ir` ve `owl2-fs` hedeflerini etkinleştirir ve çıktı
+dosyalarını oluşturmadan önce dış kanıt hedeflerini (`coq`, `lean`, `dedukti`,
+`agda` ve `metamath`) **reddeder**; çünkü bu hedeflere birebir ifade
+koruyan kanıt çevirisi henüz uygulanmamıştır. Dışa aktarım sınırları için
+**[Doğrulama → kanıt dışa aktarımı](/tr/docs/verification/proof-export)**
+sayfasına ve çevrilmiş kanıtları Verum'da yerel olarak yeniden denetlemek
+için **[Yerel kanıt yeniden oynatma](/tr/docs/tooling/native-proof-replay)**
+sayfasına bakın.
 
 ## CI kullanımı {#ci-usage}
 
@@ -241,7 +265,9 @@ diff yesterday.json today.json
 ## Çapraz başvurular {#cross-references}
 
 - **[Doğrulama → kanıt dışa aktarımı](/tr/docs/verification/proof-export)**
-  — ters yön (Verum → dış sistem).
+  — mevcut dışa aktarım sınırları (`verum export`, `typed-ir` ve `owl2-fs`
+  hedeflerini etkinleştirir ve yazmadan önce `coq`, `lean`, `dedukti`,
+  `agda` ve `metamath` dış kanıt hedeflerini reddeder).
 - **[Doğrulama → çerçeve aksiyomları](/tr/docs/verification/framework-axioms)**
   — `@framework(...)` atfının ne anlama geldiği ve denetim yüzeylerinin bunu
   nasıl tükettiği.

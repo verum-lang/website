@@ -4,7 +4,7 @@ title: "메모리 안전성(CBGR)"
 description: Tier 0, Tier 1, Tier 2 참조를 이해하기 위해 이중 연결 리스트를 세 가지 방식으로 구현합니다.
 locale: "ko"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "d8477e3efabb9b81"
+canonicalSha256: "b79f47103863ad0a"
 slug: "/ko/docs/tutorials/memory-safety"
 ---
 
@@ -63,11 +63,11 @@ public type DllT0<T> is {       // Tier 0 — 전반에 걸쳐 일반 &T 사용
 
 ## 2단계 — Tier 0: 관리되는 DLL {#step-2-tier-0-the-managed-dll}
 
-기본 `DllT0`을 구현합니다.
+`src/t0.vr`에 기본 `DllT0`을 구현합니다:
 
 ```verum
 // src/t0.vr
-mount super.lib.*;
+mount cog.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
@@ -114,10 +114,35 @@ implement<T> DllT0<T> {
 }
 ```
 
+프로젝트가 빌드되고 실행되도록 `src/main.vr`에서 모듈들을 연결합니다:
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
+fn sum(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() {
+        total += *v;
+    }
+    total
+}
+
+fn main() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(10);
+    list.push_front(20);
+    list.push_front(30);
+    print(f"len = {list.len()}, sum = {sum(&list)}");
+}
+```
+
 실행:
 
 ```bash
 $ verum run
+len = 3, sum = 60
 ```
 
 `node_iter`의 모든 `&self`와 `&Node<T>`는 **Tier 0 참조**이며, CBGR 세대 및
@@ -152,6 +177,9 @@ Tier 0에 남는 참조에 대해서는 승격하지 못한 이유(여기서는 
 
 ```verum
 // src/t1.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
     for v in list.iter() {
@@ -173,8 +201,9 @@ Tier 2 `&unsafe` 참조로 내려갑니다.
 
 ```verum
 // src/t2.vr
-mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
-mount core.mem.{Layout, cbgr_alloc};
+mount core.base.protocols.Drop;
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_read, ptr_write};
+mount core.mem.{Layout, cbgr_alloc, cbgr_dealloc};
 
 @repr(C)
 public type RawNode<T> is {
@@ -200,7 +229,7 @@ implement<T> RawDll<T> {
     }
 
     // SAFETY: `self`에 대한 배타적 접근 권한으로 호출되며, 외부 포인터가
-    //         `self.head`를 에일리어싱하지 않고, 할당된 노드는 `cbgr_dealloc`으로 회수됩니다.
+    //         `self.head`를 에일리어싱하지 않고, 할당된 노드는 `Drop`에서 `cbgr_dealloc`으로 회수됩니다.
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
         let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
@@ -218,6 +247,26 @@ implement<T> RawDll<T> {
         }
         self.head = new_node;
         self.len += 1;
+    }
+}
+
+implement<T> Drop for RawDll<T> {
+    fn drop(&mut self) {
+        let mut cur = self.head;
+        while !ptr_is_null(cur as *const RawNode<T>) {
+            // SAFETY: 리스트의 각 노드는 `cbgr_alloc`으로 할당되고 `ptr_write`로
+            //         초기화되었으며, `RawDll`이 모든 노드를 배타적으로 소유하므로
+            //         값을 읽어 `T`의 소멸자를 실행한 뒤 `cbgr_dealloc`으로 백킹 블록을 해제합니다.
+            unsafe {
+                let node = ptr_read(cur as *const RawNode<T>);
+                let next = node.next;
+                let _ = cbgr_dealloc(cur as &unsafe Byte);
+                cur = next;
+            }
+        }
+        self.head = null_ptr_mut<RawNode<T>>();
+        self.tail = null_ptr_mut<RawNode<T>>();
+        self.len = 0;
     }
 }
 ```

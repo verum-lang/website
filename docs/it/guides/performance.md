@@ -4,7 +4,7 @@ title: Prestazioni
 description: "Misurare, comprendere e migliorare le prestazioni in Verum."
 locale: "it"
 canonicalId: "guides/performance"
-canonicalSha256: "d41a32ef8b94e960"
+canonicalSha256: "741822b300f68ccc"
 slug: "/it/docs/guides/performance"
 ---
 
@@ -48,20 +48,32 @@ verum analyze --refinement               # copertura dei raffinamenti
 verum build --timings                    # tempi di compilazione per fase
 ```
 
-Scrivi i benchmark con l'helper `Bencher`:
+Scrivi i benchmark come funzioni `@bench` senza argomenti (individuate in
+`benches/`, `tests/` e `src/` da `verum bench`):
 
 ```verum
+const ITERS: Int = 200;
+
 @bench
-fn bench_sort_10k(b: &mut Bencher) {
-    let data = generate_test_vec(10_000);
-    b.iter(|| data.clone().sorted());
+fn bench_sort_10k() {
+    let data = generate_test_list(10_000);
+    let mut i = 0;
+    while i < ITERS {
+        let _ = data.sorted();
+        i += 1;
+    }
 }
 ```
+
+`verum bench` invoca ciascuna funzione `@bench` senza argomenti attraverso fasi
+di warm-up e misurazione e calcola mediana e intervalli di confidenza. (Per
+harness di temporizzazione programmatici nel codice al di fuori di
+`verum bench`, `core.runtime.Bencher` fornisce `Bencher.new()` e `.iter(...)`.)
 
 Non micro-ottimizzare mai prima di aver profilato. In particolare:
 
 - **L'overhead CBGR è spesso zero** (promosso a `&checked T`).
-- **LLVM esegue l'inlining in modo aggressivo** con `optimize = "aggressive"`.
+- **LLVM esegue l'inlining in modo aggressivo** con `[optimization] level = 3` (build release).
 - **`Iterator.fold` è generalmente veloce quanto un ciclo scritto a mano.**
 
 ## I 5 miglioramenti principali {#the-top-5-wins}
@@ -79,8 +91,13 @@ guadagno maggiore: misura sempre sulle build release.
 
 ```toml
 [profile.release]
-lto = "thin"           # oppure "full" per un punto percentuale in più a un costo di compilazione molto maggiore
-codegen-units = 1      # meno unità di traduzione = inlining migliore
+opt_level = 3
+lto = true
+codegen_units = 1      # meno unità di traduzione = inlining migliore
+
+[lto]
+enabled = true
+mode = "thin"          # oppure "full" per un punto percentuale in più a un costo di compilazione molto maggiore
 ```
 
 La LTO `thin` offre gran parte del beneficio a circa 2× il tempo di
@@ -90,10 +107,10 @@ percentuale extra a fronte di un tempo di compilazione 5–10× superiore.
 ### 3. CPU specifica del target {#3-target-specific-cpu}
 
 ```toml
-[build]
-target-cpu = "native"       # per le macchine su cui farai il deploy
+[llvm]
+target_cpu = "native"       # per le macchine su cui farai il deploy
 # oppure per una baseline ISA specifica:
-target-cpu = "x86_64-v3"
+target_cpu = "x86_64-v3"
 ```
 
 `native` sblocca AVX2 / AVX-512 / BMI / FMA o qualsiasi estensione presente sul
@@ -141,16 +158,17 @@ Vedi [`simd`](/it/docs/stdlib/simd).
 ### Dispatch CPU a runtime con `@multiversion` {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
 :::caution{title="Compilazione a versione singola"}
 
-L'attributo viene accettato e le sue varianti vengono registrate, ma il
-compilatore emette un unico corpo compilato senza dispatch CPUID a runtime.
-Scrivi l'implementazione predefinita in modo che sia completa e corretta da
-sola, poiché è l'unica versione eseguita.
+`@multiversion` richiede almeno una voce con nome `variant = "features"`;
+le sue varianti vengono registrate dal front end, ma il compilatore emette un
+unico corpo compilato senza dispatch CPUID a runtime. Scrivi l'implementazione
+predefinita in modo che sia completa e corretta da sola, poiché è l'unica
+versione eseguita.
 
 :::
 
@@ -158,7 +176,7 @@ sola, poiché è l'unica versione eseguita.
 
 ```verum
 @inline(always)
-fn bounds_check(xs: &[T], i: Int) { assert(i < xs.len()); }
+fn bounds_check<T>(xs: &[T], i: Int) { assert(i < xs.len()); }
 
 @hot
 fn ray_intersect(...) { ... }
@@ -173,14 +191,14 @@ Riservali ai casi in cui il profiling dimostra che fanno la differenza.
 ### Srotolamento dei cicli e suggerimenti di vettorizzazione {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(factor = 4)
+@unroll(4)                  // conteggio posizionale N, oppure @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
     for x in xs { s += x; }
     s
 }
 
-@vectorize(lanes = 8)
+@vectorize(width = 8)       // oppure posizionale @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
@@ -209,8 +227,8 @@ Ogni `Heap.new` / `Shared.new` è un'allocazione. Per un percorso caldo che
 crea molti valori su heap di breve durata, considera:
 
 1. **Un buffer locale** riutilizzato tra le iterazioni.
-2. **Un'arena** (`GenerationalArena<T>`) — un'unica allocazione iniziale,
-   liberazione in blocco O(1).
+2. **Un'arena** (`core.mem.arena.GenerationalArena`) — un'arena di bump
+   su byte non generica con crescita a blocchi pinned e reset in blocco O(1).
 
 ### Preferisci `&[T]` a `List<T>` nei parametri {#prefer-t-over-list-in-parameters}
 
@@ -238,24 +256,26 @@ La seconda forma può risultare equivalente se l'iteratore fornisce un
 
 ### Non fare `await` mentre detieni un guard `Mutex` {#don-t-await-inside-a-mutex-guard}
 
-Serializza tutto attraverso il lock. Piuttosto: raccogli ciò che ti serve,
-rilascia il guard e poi esegui `await`.
+`core.sync.mutex.Mutex.lock()` è sincrono e blocca il thread OS. Trattenere
+il suo `MutexGuard` oltre un punto `.await` blocca il thread worker e
+serializza gli altri task. Raccogli ciò che ti serve, rilascia il guard e poi
+esegui `await`:
 
 ```verum
 // Da evitare
-let mut guard = mu.lock().await;
-let data = guard.fetch_or_load().await;     // blocca gli altri chiamanti
+let mut guard = mu.lock().unwrap();
+let data = guard.fetch_or_load().await;     // blocca il thread worker oltre .await
 guard.commit(data);
 
 // Consigliato
 let info;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     info = g.take_request_info();
 }
 let data = remote_fetch(info).await;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     g.commit(data);
 }
 ```
@@ -271,9 +291,11 @@ a processare gli altri task.
 
 ### Scegli l'executor adatto {#pick-the-right-executor}
 
-`full` è il valore predefinito. Per carichi di lavoro single-thread sensibili
-alla latenza (giochi, GUI, embedded), prova `single_thread` — rimuove
-l'overhead di sincronizzazione a ogni risveglio di task.
+Configura lo scheduler asincrono sotto `[runtime].async_scheduler` in
+`verum.toml`. `work_stealing` è il valore predefinito (è disponibile anche
+`multi_threaded`). Per carichi di lavoro single-thread sensibili alla latenza
+(giochi, GUI, embedded), seleziona `single_threaded` — rimuove l'overhead di
+sincronizzazione tra thread a ogni risveglio di task.
 
 ## Prestazioni della verifica {#verification-performance}
 
@@ -304,13 +326,17 @@ Se `verum build` è lento sulle build pulite:
 
 ```toml
 [profile.dev]
-codegen-units = 256      # più parallelismo
-lto = "off"
+codegen_units = 256      # più parallelismo
+lto = false
 incremental = true
 
 [profile.release]
-codegen-units = 16
-lto = "thin"
+codegen_units = 16
+lto = true
+
+[lto]
+enabled = true
+mode = "thin"
 ```
 
 `verum build --timings` mostra dove viene speso il tempo. Punti critici tipici:

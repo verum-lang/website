@@ -5,7 +5,7 @@ description: "Arka uçtan bağımsız önbellek alt sistemi — CacheBackend pro
 status: regression-only
 locale: "tr"
 canonicalId: "stdlib/cache"
-canonicalSha256: "b4b1452954d3c45e"
+canonicalSha256: "95544922af5a7715"
 slug: "/tr/docs/stdlib/cache"
 ---
 
@@ -111,7 +111,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## Hata taksonomisi {#error-taxonomy}
 
-`CacheError`; `Display` ve `Debug` uygular (`PartialEq` veya `Eq` uygulamaz):
+`CacheError`; `Display`, `Debug`, `PartialEq` ve `Eq` uygular (varyantlar ve yükler genelinde yapısal eşitlik):
 
 | Varyant | Alanlar / Yük | Anlam |
 | --- | --- | --- |

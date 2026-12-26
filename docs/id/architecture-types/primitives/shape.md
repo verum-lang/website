@@ -5,7 +5,7 @@ description: "Rekaman Shape: agregat dari setiap primitif arsitektural yang dide
 slug: "/id/docs/architecture-types/primitives/shape"
 locale: "id"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "7214823b90675ed7"
+canonicalSha256: "d813240279892854"
 ---
 
 # Shape — pembawa agregat {#shape-aggregate-carrier}
@@ -93,7 +93,7 @@ Dalam mode `strict: true`:
 - **Penutupan CVE waktu urai (parse-time)**: `parse_arch_module` mewajibkan
   ketiga bidang penutupan CVE (`cve_closure_C`, `cve_closure_V_strategy`,
   `cve_closure_E`, atau `cve_closure: CveClosure { ... }` yang lengkap);
-  menghilangkan salah satunya memunculkan `ArchParseError::MissingRequired`.
+  menghilangkan salah satunya memunculkan `ArchParseError.MissingRequired`.
 - **Status transisional terlarang**: `Lifecycle.Interpretation`
   ditolak melalui
   [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035).
@@ -157,7 +157,7 @@ module payment.settlement;
 ```
 
 Dalam mode lunak, setiap bidang bersifat opsional dan jatuh kembali ke
-`shape_default_for_unannotated()` (`Shape::default_for_unannotated()`):
+`shape_default_for_unannotated()` (kernel `verum_kernel::arch::Shape::default_for_unannotated()`):
 
 | Bidang | Nilai bawaan |
 |--------|--------------|
@@ -180,8 +180,8 @@ bidang atribut dasar (`exposes`, `requires`, `preserves`, `consumes`,
 `cve_closure_V_strategy`, `cve_closure_E`, `composes_with`, `strict`),
 dan `parse_arch_module` juga menerima bidang rekaman `cve_closure` dan
 `declarations`. Mengulang nama bidang atau melampirkan dua atribut
-`@arch_module` pada satu batas modul gagal dengan
-`ArchParseError::DuplicateDeclaration`.
+`@arch_module` pada satu batas modul gagal dalam `parse_arch_module`
+dengan `ArchParseError.DuplicateDeclaration` (galat pengurai sisi kernel).
 
 Pengurai mempertahankan apakah masing-masing bidang kapabilitas hadir.
 `requires: []` yang eksplisit membatasi kapabilitas wajib pada himpunan

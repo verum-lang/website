@@ -3,7 +3,7 @@ title: Debugowanie błędów SMT
 description: "Gdy solver nie potrafi udowodnić zobowiązania — podręcznik diagnostyczny."
 locale: "pl"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e498a9611cf152aa"
+canonicalSha256: "37a6bc577dac9059"
 slug: "/pl/docs/cookbook/smt-debug"
 ---
 
@@ -24,10 +24,9 @@ strona to praktyczny podręcznik diagnostyczny.
 
 ### Odczytywanie kontrprzykładu {#read-the-counter-example}
 
-`verum verify` wypisuje raport dla każdej funkcji, a nie diagnostykę
-powiązaną z konkretnym wierszem źródłowym. Przechwycone bezpośrednio (bez
-rekonstrukcji) dla `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`,
-minimalne naruszenie warunku końcowego:
+`verum verify` wypisuje raport dla każdej funkcji zamiast diagnostyki
+zakotwiczonej w źródle. Na przykład weryfikacja
+`fn abs_maybe(x: Int) -> Int where ensures result > 0 { x }` daje:
 
 ```
 Verification Report:
@@ -136,9 +135,10 @@ adaptera, ale jeśli to wciąż za mało, eskaluj poziom weryfikacji:
 @verify(thorough) fn nonlinear_fn(...) -> ... { ... }
 ```
 
-Tryb `thorough` uruchamia równolegle dostępne adaptery solverów oraz
-przeszukiwanie dowodów oparte na taktykach i wybiera pierwszy sukces.
-W przeciwnym razie dostarcz lematy linearyzujące rozumowanie.
+`@verify(thorough)` dodaje głębszą syntezę niezmienników ponad formalne
+portfolio SMT, a `@verify(reliable)` porównuje krzyżowo werdykty solverów
+między wieloma adapterami. W przeciwnym razie dostarcz lematy linearyzujące
+rozumowanie.
 
 #### 6. Funkcja pomocnicza nie została poddana refleksji {#6-the-helper-never-reflected}
 
@@ -172,8 +172,9 @@ mniejsze cele są łatwiejsze.
 3. **Eskaluj strategię**:
 
    ```verum
-   @verify(thorough)    // równoległy wyścig warstwy SMT i przeszukiwania dowodów
-   @verify(certified)   // thorough + ortogonalna walidacja krzyżowa
+   @verify(thorough)    // formalne portfolio SMT + pełne sprawdzanie niezmienników
+   @verify(reliable)    // zgodność krzyżowa między wieloma adapterami solverów
+   @verify(certified)   // certyfikat dowodu ponownie sprawdzany przez jądro dowodowe
    ```
 
    Router możliwości automatycznie kieruje cele nieliniowe, napisowe oraz
@@ -192,11 +193,17 @@ mniejsze cele są łatwiejsze.
    { by induction a { ... } }
    ```
 
-5. **Używaj `assume` oszczędnie**, aby przycinać przestrzeń przeszukiwania:
+5. **Używaj `assume` wyłącznie jako przesłanki `unsafe` ostatniej szansy**
+   (kiedykolwiek to możliwe, preferuj udowodnione `lemma` lub sprawdzoną
+   asercję `assert(...)` — fałszywe `assume` to niezdefiniowane zachowanie w
+   czasie wykonania):
 
    ```verum
+   mount core.intrinsics.control.assume;
+
    if !likely_to_help { return result; }
-   assume(condition_that_holds);       // wskazówka dla solvera
+   // SAFETY: niezmiennik wywołującego gwarantuje tutaj `condition_that_holds`.
+   unsafe { assume(condition_that_holds); }
    // ... reszta funkcji ...
    ```
 
@@ -213,17 +220,16 @@ mniejsze cele są łatwiejsze.
 - **Pole widmowe (ghost field)**: pole, którego wartość jest
   nieograniczona. Dodaj niezmiennik łączący je z obserwowalnym stanem.
 
-### Podręcznik — „rozbieżność w portfolio” {#playbook-portfolio-disagreement}
+### Podręcznik — „rozbieżność solverów” {#playbook-solver-disagreement}
 
-W trybie `@verify(thorough)` kilka adapterów ściga się nad tym samym
-zobowiązaniem. Jeśli dwa z nich zwrócą sprzeczne werdykty, jest to
-potencjalny błąd solvera, a nie defekt w Twoim kodzie. Działanie:
+W trybie `@verify(reliable)` wiele adapterów solverów sprawdza to samo
+zobowiązanie i musi się zgadzać. Jeśli dwa z nich zwrócą sprzeczne werdykty,
+jest to potencjalny błąd solvera, a nie defekt w Twoim kodzie. Działanie:
 
-1. **Uruchom każdą strategię osobno**, aby sprawdzić, który adapter wydał
-   który werdykt.
-2. **Sprawdź limity czasu** — czasami `unknown` bywa raportowane przez
-   jedno narzędzie jako `sat`, a przez inne jako `unsat` z powodu limitów
-   zasobów.
+1. **Sprawdź surowe zapytania oraz ślad protokołu** poleceniami
+   `verum verify --dump-smt <DIR>` i `verum verify --solver-protocol`.
+2. **Sprawdź limity czasu** — czasami `unknown` przy limitach zasobów
+   ujawnia się różnie pomiędzy adapterami.
 3. **Zgłoś błąd** wraz z minimalną reprodukcją — zarówno do zespołu Verum,
    jak i do opiekunów nadrzędnego solvera.
 
@@ -236,8 +242,11 @@ potencjalny błąd solvera, a nie defekt w Twoim kodzie. Działanie:
 - **Świadomość pamięci podręcznej**: jeśli edytujesz wyłącznie ciało
   funkcji, a solver nagle zaczyna zgłaszać błędy, spróbuj
   `verum smt-stats --reset`.
-- **Wypisuj informacje debugowania**: `verum verify --trace obligation_id=push_postcond#1`
-  pokazuje interakcję z SMT krok po kroku.
+- **Wypisuj informacje debugowania**: uruchom `VERUM_TRACE_PROOFS=1 verum verify <file>`
+  dla śladów przeszukiwania taktyk, `verum verify --solver-protocol <file>`,
+  aby zapisać każde polecenie i odpowiedź solvera (`[→]` / `[←]`) na stderr,
+  albo `verum verify --profile-obligation --function <name> <file>`, aby
+  zmierzyć czas każdej klauzuli kontraktu jednej funkcji.
 
 ### Zobacz także {#see-also}
 

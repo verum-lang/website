@@ -4,7 +4,7 @@ title: "증명 검증의 건전성 게이트"
 description: "Verum 문서: 증명 검증의 건전성 게이트."
 locale: "ko"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "96312dd90a122c86"
+canonicalSha256: "bbbe3d02cd95c9a8"
 slug: "/ko/docs/verification/soundness-gates"
 ---
 
@@ -25,9 +25,10 @@ slug: "/ko/docs/verification/soundness-gates"
 신뢰 커널 자체(`verum_kernel::proof_checker` +
 `verum_kernel::proof_checker_nbe` +
 `verum_kernel::kernel_registry::KernelV0Kernel`) 내부에는
-**두 번째** 건전성 게이트 계층이 존재합니다: 네 가지 결함 수정(η-완전성,
-우주 오버플로, 연료 제한 `whnf`, 주장된 타입이 타입인지 검사), 비함수
-적용에 대한 `Neutral::NStuck` 게이트, 그리고
+**두 번째** 건전성 게이트 계층이 존재합니다: η-완전성, 엄격한 우주
+오버플로 검사, 연료 제한 `whnf`, 주장된 모든 타입 자체가 우주로 잘
+타입화되었는지 확인하는 검사, 비함수 적용을 거부하는 `Neutral::NStuck`
+검사, 그리고
 [삼중 커널 차등 검증](../architecture/three-kernel-differential.md)이
 강제하는 만장일치 합의 계약이 그것입니다. 어느 계층의 버그든 독립적으로
 포착되며, 두 계층이 함께 완전한 건전성 파이프라인을 구현합니다.
@@ -139,15 +140,11 @@ NullCoalesce, Try—를 포괄하므로 부분항 매칭이 산술/불리언 트
 경로: `validate_quick_explain`.
 
 QuickExplain의 의미론: `unsat_core`의 논리곱은 비충족이므로 이 규칙은
-`False`를 결론짓습니다. 결론은 코어 크기와 무관하게 리터럴
-`false`입니다. 수정 전에는 빈 코어 분기만 `expected == False`를
-검사했고 비어 있지 않은 코어 분기는 무조건 수락으로 빠졌기 때문에,
-사용자가 임의의 비충족 코어 목록을 제공하고 임의의 명제를 주장할 수
-있었습니다.
-
-수정 후에는 게이트가 균일해져 빈 코어와 비어 있지 않은 코어 모두에 대해
-`expr_eq(make_false(), expected)`를 검사합니다. 불일치 시 코어 크기와
-사용자가 주장한 내용을 명시하는 진단을 반환합니다.
+`false`를 결론짓습니다. 결론은 코어 크기와 무관하게 리터럴 `false`여야
+합니다. 게이트는 빈 코어와 비어 있지 않은 코어 모두에 대해
+`expr_eq(make_false(), expected)`를 균일하게 검사하여, 비어 있지 않은
+`unsat_core` 목록에서 임의의 명제를 주장하려는 시도를 모두 거부합니다.
+불일치 시 코어 크기와 사용자가 주장한 내용을 명시하는 진단을 반환합니다.
 
 완전한 비충족 코어 건전성—논리곱이 실제로 비충족인지 확인하기 위해
 SMT로 재검사하는 것—은 별도로 추적됩니다.
@@ -159,37 +156,34 @@ SMT로 재검사하는 것—은 별도로 추적됩니다.
 이 규칙의 의미론은 "`original`에서 정의 `name`을 전개하여 `expected`를
 얻는다"입니다. 게이트는 `def_proof.conclusion()`이
 `Binary { op: Eq, .. }`—즉, 정의 등식 `name == body`의 형태—일 것을
-요구합니다. 이 게이트가 없으면 사용자는 `expected`의 임의의 증명을
-임의의 `original`/`name` 주장과 짝지을 수 있었습니다. 수정 전에는
-`def_proof`가 `expected`와 같기만 하면 무엇을 결론짓든 허용되었습니다.
+요구하며, `expected`와 일치하는지 여부와 무관하게 결론이 정의 등식이 아닌
+증명을 거부합니다.
 
 완전한 apply-def 건전성(`expected = original[name := body]` 검증)은
-치환 장치가 필요하며 별도로 추적됩니다. 형태 게이트는 가장 흔한
-오용—전혀 정의 등식이 아닌 `def_proof`를 전달하는 경우—을 잡아냅니다.
+치환 장치가 필요하며 별도로 추적됩니다. 형태 게이트는 `def_proof`가
+등식을 전혀 결론짓지 않는 오용을 잡아냅니다.
 
 ### `SkHack { formula, skolemized }` — 스콜렘화 전제 형태 {#skhack-formula-skolemized-skolemization-premise-shape}
 
 경로: `validate_sk_hack`.
 
 스콜렘화는 변환 `∃x. P(x) → P(f(free_vars))`입니다. 게이트는
-`formula.kind`가 `ExprKind::Exists { .. }`일 것을 요구합니다 — 그렇지
-않으면 SkHack이 비존재 양화 논리식에 적용되는 것이므로 규칙이 건전하게
-작동할 수 없습니다. 수정 전에는 `formula` 매개변수가 `_`로 바인딩되어
-완전히 무시되었으므로, `skolemized == expected`가 구문적으로 일치하기만
-하면 사용자가 어떤 항(리터럴 `true`, 산술 표현식 등 무엇이든)도
-스콜렘화할 수 있었습니다.
+`formula.kind`가 `ExprKind::Exists { .. }`일 것을 요구하여,
+`skolemized == expected`가 구문적으로 일치하더라도 리터럴 `true`나 산술
+표현식 같은 비존재 양화 논리식에 대한 스콜렘화를 거부합니다.
 
 완전한 스콜렘화 건전성(어떤 새로운 `f`에 대해
 `skolemized = body[x := f(free_vars)]`인지 검증)은 고차 치환이
-필요하며 별도로 추적됩니다. 형태 게이트는 가장 흔한 오용인 존재
-양화사가 전혀 없는 논리식에 SkHack을 적용하는 경우를 포착합니다.
+필요하며 별도로 추적됩니다. 형태 게이트는 입력 논리식이 실제로 존재
+양화식임을 보장합니다.
 
 ### `PullQuantifier` / `PushQuantifier` / `ElimUnusedVars` — 양화사 재작성 {#pullquantifier-pushquantifier-elimunusedvars-quantifier-rewrites}
 
 경로: `validate_pull_quantifier`, `validate_push_quantifier`,
 `validate_elim_unused_vars`.
 
-각 규칙은 입력 논리식에 대한 구조적 전제 조건을 가집니다:
+각 규칙은 `result == expected` 외에 입력 논리식에 대한 구조적 전제
+조건을 검증합니다:
 
 - **Pull**: `(∀x.P) ∧ Q → ∀x.(P ∧ Q)`는 입력이 적어도 하나의
   피연산자가 양화사인 `Binary { left, right, .. }`일 것을 요구합니다.
@@ -200,12 +194,9 @@ SMT로 재검사하는 것—은 별도로 추적됩니다.
 - **ElimUnusedVars**: `∀x.P → P` (x ∉ FV(P)일 때)는 입력이 양화사일
   것을 요구합니다. 양화되지 않은 논리식에는 제거할 변수가 없습니다.
 
-수정 전에는 세 검증기 모두 `_formula` 매개변수를 `_`에 바인딩하여
-완전히 무시했고 `result == expected`만 검사했습니다. 사용자가 리터럴
-`true`에 이 "재작성" 중 아무것이나 적용해도 규칙이 통과했습니다. 수정
-후에는 각 규칙이 형태 검사를 통과하지 못한 논리식을 명시하는 진단과
-함께 형태 불일치 입력을 거부합니다. 완전한 자유 변수 /
-신선성(freshness) 검사는 별도로 추적됩니다.
+각 규칙은 형태 검사를 통과하지 못한 논리식을 명시하는 진단과 함께 형태
+불일치 입력(예: 리터럴 `true` 또는 양화되지 않은 항)을 거부합니다.
+완전한 자유 변수 및 신선성(freshness) 검사는 별도로 추적됩니다.
 
 ### `IffOEq { iff_proof, left, right }` — 쌍조건에서 방향성 등식으로 {#iffoeq-iffproof-left-right-biconditional-to-oriented-equality}
 
@@ -214,11 +205,9 @@ SMT로 재검사하는 것—은 별도로 추적됩니다.
 `iff_proof`를 내부적으로 검증하고 주장 형태
 `(left = right) == expected`를 확인한 뒤, 게이트는
 `iff_proof.conclusion()`이 구조적으로 `l == left`이고 `r == right`인
-`Binary { op: Iff | Eq, left: l, right: r }`인지 검증합니다. 이
-게이트가 없으면 사용자는 `P <=> Q`의 iff 증명을 무관한 `A`, `B`에 대한
-주장 `A = B`와 짝지을 수 있었습니다 — 수정 전에는 iff 증명이
-내부적으로 검증되고 `(A = B) == expected`가 일치하므로 불일치를
-수락했습니다.
+`Binary { op: Iff | Eq, left: l, right: r }`인지 검증합니다. 이를 통해
+`P <=> Q`의 유효한 쌍조건 증명을 무관한 등식 주장 `A = B`와 짝짓는 것을
+거부합니다.
 
 대칭성은 묵시적으로 추론되지 **않습니다**: 등호가 교환 가능하더라도
 `B <=> A`는 `A = B` 주장을 충족하지 않습니다. 게이트가 의미적 동치가
@@ -272,25 +261,19 @@ SMT로 재검사하는 것—은 별도로 추적됩니다.
 경로: `recheck_with_smt`.
 
 스코프 내의 각 가설은 공유 번역기를 통해 SMT 표현식으로 번역되어
-솔버에 단언(assert)됩니다. 깔끔하게 번역되지 않는 가설은
-건너뜁니다(건전하고 보수적인 처리 — 공허한 참을 단언하는 대신 해당
-가정 없이 동작함). 수정 전에는 루프가 새로운 `Bool::new_const(name)`을
-바인딩하고 **그것**을 단언하여 가설의 명제를 완전히 폐기했습니다.
-솔버는 내용과 무관하게 모든 가설을 `h0 := true`로 보았으므로, 반례를
-찾았어야 할 재검사들이 조용히 통과했습니다.
+솔버에 단언(assert)되며, 불투명한 자리표시자 불리언을 단언하는 대신
+가설이 지닌 실제 명제를 보존합니다. 깔끔하게 번역할 수 없는 가설은
+보수적으로 건너뜁니다(공허한 참을 단언하는 대신 해당 가정 없이 동작함).
 
 ### `recheck_with_smt` — 자유 변수의 정렬(Sort) 추적 {#recheckwithsmt-sort-tracking-for-free-variables}
 
 경로: `interpolation::quantifier_eliminate`.
 
 `collect_typed_variables_from_bool`을 통해 논리식의 AST를 순회하여 각
-변수의 실제 정렬(Int, Bool, Real, Bool, …)을 수집합니다. 바인딩된
+변수의 실제 정렬(`Int`, `Bool`, `Real`, …)을 수집합니다. 바인딩된
 변수 구성은 `Dynamic::fresh_const(name, &sort)`를 사용하므로 존재
-양화사가 본문에 자유롭게 나타나는 것과 동일한 SMT 상수를 바인딩합니다.
-수정 전에는 모든 변수의 기본값이 Bool로 설정되어 QE 전술이 공허한
-양화사에 대해 작동했습니다(SMT는 이름과 정렬 모두로 상수를 구별하므로
-`Bool::new_const("x")`는 자유 `Int::new_const("x")`를 바인딩하지
-못함).
+양화사가 본문에 자유롭게 나타나는 것과 정확한 SMT 상수(이름과 정렬 모두
+일치)를 바인딩하여, 정렬 불일치로 인한 공허한 양화를 방지합니다.
 
 ## 가설 컨텍스트 {#hypothesis-context}
 
@@ -383,9 +366,9 @@ SMT로 재검사하는 것—은 별도로 추적됩니다.
 
 ## 회귀 테스트 코퍼스 {#regression-test-corpus}
 
-각 게이트는 수정 전에는 조용히 통과했을 증명 항을 구성하고 수정
-후에는 이를 거부함을 단언하는 회귀 테스트로 고정되어 있습니다. 이
-코퍼스는 `verification` 테스트 스위트 아래에 있습니다:
+각 게이트는 잘못된 형식이거나 불일치하는 증명 항을 구성하고 검증기가 이를
+거부함을 단언하는 부정 회귀 테스트(negative regression test)로 고정되어
+있습니다. 이 코퍼스는 `crates/verum_verification/tests/` 아래에 있습니다:
 
 - `inference_rule_soundness.rs` — 알 수 없는 규칙 + 항수 + 양화사 형태
   게이트.

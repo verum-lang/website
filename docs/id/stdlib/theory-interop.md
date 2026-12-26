@@ -5,7 +5,7 @@ description: "Registri teori, translasi ekstensi-Kan, audit koherensi descent, p
 status: partial
 locale: "id"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "295414a86889a8e1"
+canonicalSha256: "13634c4c31a68fc3"
 slug: "/id/docs/stdlib/theory-interop"
 ---
 
@@ -267,7 +267,7 @@ sebagai entri `MoritaBridgePair` terpadu yang diaudit oleh
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `true` jhj `pair.forward_markers == pair.inverse_markers` |
 | `bridge_round_trip_property` | `@framework(diakrisis, ...)` `axiom` | Klaim keabsahan generik yang menegaskan pasangan seimbang dan round-trip yang dapat diterima |
 | `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, penanda `1` / `1` | Pasangan Morita AC/OC terdaftar |
-| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, penanda `31` / `31` (lihat catatan di bawah) | Pasangan Morita OWL 2 ↔ HTT terdaftar untuk fragmen yang dapat diputuskan DL |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, penanda `31` / `31` | Pasangan Morita OWL 2 ↔ HTT terdaftar untuk fragmen yang dapat diputuskan DL |
 | `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | Mengembalikan `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` |
 
 ### `bridges.owl2_to_htt` dan `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
@@ -276,24 +276,21 @@ Jembatan maju (`owl2_to_htt.vr`) memetakan operator OWL 2 Direct Semantics
 (`core.math.frameworks.owl2_fs`) ke citra kategoris Lurie HTT (presheaf,
 monomorfisme, pasangan adjoint, limit/kolimit, dan funktor diperkaya), dan
 jembatan balik (`htt_to_owl2.vr`) memetakan citra HTT tersebut kembali ke
-pra-citra OWL 2 untuk fragmen yang dapat diputuskan DL. Kedua berkas
-mendeklarasikan **30 aksioma publik** di enam tingkatan: 5 aksioma tingkat kelas,
-6 aksioma properti objek, 8 aksioma bendera karakteristik, 7 aksioma ekspresi
-kelas, 2 aksioma individu, dan 2 aksioma properti data.
+pra-citra OWL 2 untuk fragmen yang dapat diputuskan DL. Kedua jembatan
+mendeklarasikan **31 aksioma translasi publik berpasangan** yang cocok dengan
+`MORITA_PAIR_OWL2_HTT` (`forward_markers: 31`, `inverse_markers: 31`) di enam
+tingkatan: 5 aksioma tingkat kelas, 6 aksioma properti objek, 8 aksioma bendera
+karakteristik, 7 aksioma ekspresi kelas, 2 aksioma individu, dan 3 aksioma
+properti data (`DataProperty`, `DataSomeValuesFrom`, dan `DataAllValuesFrom`).
 
-:::note{title="Catatan jembatan OWL 2 ↔ HTT saat ini"}
-1. **Metadata jumlah penanda:** baik `owl2_to_htt.vr` maupun `htt_to_owl2.vr`
-   mendeklarasikan **30** aksioma translasi publik, sementara konstanta metadata
-   `MORITA_PAIR_OWL2_HTT` di `bridges/mod.vr` saat ini mencatat
-   `forward_markers: 31` dan `inverse_markers: 31`.
-2. **Asimetri parameterisasi saksi:** `owl2_to_htt.vr` mendeklarasikan aksioma
-   berparameter saksi yang dikuantifikasi atas `Interpretation` dan ekspresi
-   sumber OWL 2, sedangkan `htt_to_owl2.vr` masih mendeklarasikan aksioma
-   placeholder tanpa parameter `() -> Bool ensures true` yang menunggu penguatan
-   berparameter saksi.
-3. **Cakupan fragmen:** translasi bersifat setia untuk fragmen OWL 2 DL
-   Direct Semantics tanpa menyuntikkan asumsi dunia tertutup; objek HTT lebih
-   tinggi di luar fragmen yang dapat diputuskan DL hanya diaproksimasi.
+Setiap aksioma di `owl2_to_htt.vr` maupun `htt_to_owl2.vr` diparameterkan-saksi
+atas protokol `Interpretation` OWL 2 dan ekspresi sumber dengan klausa `ensures`
+tak-hampa yang digerbangi `Interpretation`.
+
+:::note{title="Cakupan fragmen OWL 2 ↔ HTT"}
+Ekuivalensi Morita bersifat setia untuk fragmen OWL 2 DL Direct Semantics
+tanpa menyuntikkan asumsi dunia tertutup; objek HTT lebih tinggi di luar
+fragmen yang dapat diputuskan DL hanya diaproksimasi.
 :::
 
 ### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
@@ -447,7 +444,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Enam metode JSON-RPC dan pengurai parameter bertipe — belum ada rangkaian `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Penutupan kongruensi tabel-tanda-tangan — belum ada rangkaian `core-tests/` |
 | `coord.vr` | **unverified** | Aljabar ordinal, koordinat MSFS, dan putusan — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) dan [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) mencakup `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, dan `registered_morita_pairs()`; `htt_to_owl2` hanya mencakup fragmen yang dapat diputuskan DL dan saat ini membawa aksioma placeholder |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) mencakup `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, dan `registered_morita_pairs()`; `htt_to_owl2` bersifat setia pada fragmen yang dapat diputuskan DL dengan 31 penanda invers berparameter saksi yang dipasangkan 1-ke-1 dengan `owl2_to_htt` |
 
 ## Lihat juga {#see-also}
 

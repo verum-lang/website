@@ -5,7 +5,7 @@ description: "Shape 記錄：承載 cog 所宣告之所有架構原語的聚合�
 slug: "/zh-tw/docs/architecture-types/primitives/shape"
 locale: "zh-tw"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "7214823b90675ed7"
+canonicalSha256: "d813240279892854"
 ---
 
 # Shape — 聚合載體 {#shape-aggregate-carrier}
@@ -62,7 +62,7 @@ public type CveClosure is {
 
 在 `strict: true` 模式下：
 
-- **剖析期 CVE 封閉檢查**：`parse_arch_module` 要求提供全部三個 CVE 封閉欄位（`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`，或完整的 `cve_closure: CveClosure { ... }`）；省略任何一項會引發 `ArchParseError::MissingRequired`。
+- **剖析期 CVE 封閉檢查**：`parse_arch_module` 要求提供全部三個 CVE 封閉欄位（`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`，或完整的 `cve_closure: CveClosure { ... }`）；省略任何一項會引發 `ArchParseError.MissingRequired`。
 - **禁止過渡狀態**：`Lifecycle.Interpretation` 會透過 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) 遭到拒絕。
 - **強制 CVE 宣告**：省略 `declarations.purpose` 會觸發 [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)；對 `Lifecycle.Theorem(...)` 而言，省略 `declarations.substrate` 會觸發 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)。
 - **嚴重性升級**：在寬鬆模式下僅發出 `Warning` 的四項檢查——`AP-001 CapabilityEscalation`、`AP-034 HypothesisWithoutMaturationPlan`、`AP-039 AnchoringOverextension` 與 `AP-040 SelfReferenceWithoutOperator`——會升級為 `Error`。
@@ -115,7 +115,7 @@ public type CveClosure is {
 module payment.settlement;
 ```
 
-在寬鬆模式下，每個欄位皆為選填，且會回退至 `shape_default_for_unannotated()`（`Shape::default_for_unannotated()`）：
+在寬鬆模式下，每個欄位皆為選填，且會回退至 `shape_default_for_unannotated()`（核心 `verum_kernel::arch::Shape::default_for_unannotated()`）：
 
 | 欄位 | 預設值 |
 |------|--------|
@@ -132,7 +132,7 @@ module payment.settlement;
 | `strict` | `false` |
 | `declarations` | `Maybe.None` |
 
-`core.architecture.parse.arch_module_canonical_fields()` 釘選了 13 個基礎屬性欄位名稱（`exposes`、`requires`、`preserves`、`consumes`、`at_tier`、`foundation`、`stratum`、`lifecycle`、`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`、`composes_with`、`strict`），而 `parse_arch_module` 另外接受記錄欄位 `cve_closure` 與 `declarations`。重複欄位名稱或於同一個模組邊界附掛兩個 `@arch_module` 屬性時，會以 `ArchParseError::DuplicateDeclaration` 失敗。
+`core.architecture.parse.arch_module_canonical_fields()` 釘選了 13 個基礎屬性欄位名稱（`exposes`、`requires`、`preserves`、`consumes`、`at_tier`、`foundation`、`stratum`、`lifecycle`、`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`、`composes_with`、`strict`），而 `parse_arch_module` 另外接受記錄欄位 `cve_closure` 與 `declarations`。重複欄位名稱或於同一個模組邊界附掛兩個 `@arch_module` 屬性時，會在 `parse_arch_module` 中以 `ArchParseError.DuplicateDeclaration`（核心端剖析器錯誤）失敗。
 
 剖析器會保留每個權能欄位是否實際出現。明確撰寫 `requires: []` 會將必要權能約束為空集合；省略該欄位則不做任何此類主張。`exposes` 亦擁有其獨立的存在旗標。Verum 的 `ModuleShape` 載體將這兩個旗標保留於 `capability_fields` 中；推斷得到的清單不會變成作者宣告的意圖。
 

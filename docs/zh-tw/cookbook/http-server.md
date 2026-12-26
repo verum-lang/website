@@ -1,94 +1,117 @@
 ---
 title: HTTP 伺服器
-description: 精簡的型別化 HTTP 伺服器——路由、上下文依賴注入、優雅關機、中介軟體與 TLS。
+description: 使用 Weft 路由、上下文依賴注入、JSON 提取、優雅關機、背壓、中介軟體與 TLS 建構型別化 HTTP 伺服器。
 locale: "zh-tw"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "012f72b190edea47"
+canonicalSha256: "add40e6bd8ba2114"
 slug: "/zh-tw/docs/cookbook/http-server"
 ---
 
 # HTTP 伺服器 {#http-server}
 
-一個精簡但實用的 HTTP 伺服器：型別化路由、透過上下文注入的依賴項、優雅關機、JSON 回應，以及整合中介軟體與 TLS 的掛鉤點。建構於 [`stdlib/net`](/zh-tw/docs/stdlib/net) 之上。
+使用 Weft（`core.net.weft`）建構型別化 HTTP 伺服器：基數樹（radix-tree）路由、上下文注入依賴項、JSON 請求提取與回應、優雅關機、背壓（backpressure）、可組合中介軟體層，以及 TLS 終端。請參閱 [`stdlib/net`](/zh-tw/docs/stdlib/net) 與 [`core.net.weft`](/zh-tw/docs/stdlib/net/weft/overview)。
 
 :::caution{title="後端涵蓋範圍"}
 
-共用的原子排空旗標（atomic drain flag）已經過直譯器與原生接收端檢查的測試涵蓋。然而，這並不代表已驗證整個伺服器的生命週期。請求處理、逾時、取消與資源清理仍需透過所選定的後端進行檢查；原生保護機制（native guard）的清理目前仍未完成。請參閱 [Listener](/zh-tw/docs/stdlib/net/weft/listener) 與[非同步後端涵蓋範圍](/zh-tw/docs/stdlib/async)。
+共用的原子排空旗標（atomic drain flag）已經過直譯器與原生接收端檢查的測試涵蓋。這並不代表已驗證整個伺服器的生命週期。請求處理、逾時、取消與資源清理仍需透過所選定的後端進行檢查；原生保護機制（native guard）的清理目前仍未完成。請參閱 [Listener](/zh-tw/docs/stdlib/net/weft/listener) 與[非同步後端涵蓋範圍](/zh-tw/docs/stdlib/async)。
 
 :::
 
-
 ## 最小可運作範例 {#minimum-working-example}
 
-```verum
-mount core.net.tcp.*;
-mount core.net.http.*;
-mount core.io.*;
-mount core.async.*;
+Weft 的 `Router` 與 `WeftApp` 負責管理 HTTP/1.1 連線迴圈、請求解析、標頭／主體期限（deadline）與並行上限。處理函式（handler）實作 `Handler`（或使用 `ClosureHandler.new` 包裝閉包），接收 `WeftRequest`，並回傳 `Result<Response, WeftError>`：
 
-async fn serve() using [Database, Logger, Network] {
-    let listener = TcpListener.bind("0.0.0.0:8080").await?;
+```verum
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{ClosureHandler, Handler, WeftRequest};
+mount core.net.weft.response_ext.{resp_not_found, resp_text};
+mount core.net.weft.router.{Router};
+
+type PingHandler is {};
+
+implement Handler for PingHandler {
+    async fn handle(&self, _req: WeftRequest) -> Result<Response, WeftError> {
+        Result.Ok(resp_text("pong\n"))
+    }
+}
+
+async fn serve() -> Result<(), Text> {
+    let router = Router.new()
+        .get("/health", ClosureHandler.new(|_req: WeftRequest| Result.Ok(resp_text("OK\n"))))
+        .get("/ping", PingHandler {})
+        .fallback(ClosureHandler.new(|_req: WeftRequest| Result.Ok(resp_not_found())));
+
+    let server = WeftApp.new(router)
+        .with_max_connections(1_000)
+        .bind("0.0.0.0:8080")?;
+
+    server.serve().await
+}
+```
+
+當你需要自訂原始 TCP 接受迴圈而非使用 `WeftApp` 時，請注意 `TcpListener.bind` 為**同步**函式（`public fn bind<A: ToSocketAddrs>(addr: A) -> Result<TcpListener, IoError>`），而 `listener.accept_async().await` 則為非同步函式：
+
+```verum
+mount core.context.standard.{Logger};
+mount core.io.{IoError};
+mount core.net.addr.{SocketAddr};
+mount core.net.tcp.{TcpListener, TcpStream};
+
+async fn raw_accept_loop() -> Result<(), IoError> using [Logger] {
+    let listener = TcpListener.bind("0.0.0.0:8080")?;
     Logger.info("listening on :8080");
 
     nursery(on_error: wait_all) {
         loop {
             let (stream, peer) = listener.accept_async().await?;
-            spawn handle(stream, peer);
+            spawn handle_raw_connection(stream, peer);
         }
     }
     Result.Ok(())
 }
-
-async fn handle(mut stream: TcpStream, peer: SocketAddr)
-    -> Result<(), Error>
-    using [Database, Logger]
-{
-    let req = read_request(&mut stream).await?;
-    Logger.info(f"{peer} {req.method} {req.path}");
-    let resp = route(req).await.unwrap_or_else(error_response);
-    write_response(&mut stream, &resp).await?;
-    Result.Ok(())
-}
-
-fn error_response(e: Error) -> Response {
-    // 500 狀態碼建構函式為 `internal_server_error`；主體建置器
-    // 為 `.body(..)`，而非 `.with_body(..)`。
-    Response.new(StatusCode.internal_server_error())
-        .body(f"error: {e}".into_bytes())
-}
 ```
 
-`nursery` 會包覆 accept 迴圈，確保每個產生的（spawned）處理常式都執行完畢後，`serve` 才會返回。請參閱 [cookbook/nursery](/zh-tw/docs/cookbook/nursery)。
+`nursery` 包圍接受迴圈，確保每個生成的連線任務都在 `raw_accept_loop` 返回前完成。請參閱 [cookbook/nursery](/zh-tw/docs/cookbook/nursery)。
 
 ## 路由 {#routing}
 
+使用 `core.net.weft.router.Router` 處理靜態路徑、具型別路徑參數（`:id`）、尾端萬用字元（`*rest`）、巢狀子路由器（`.nest`）與備援處理（`.fallback`）。`WeftRequest` 公開欄位（`method`、`path`、`raw_query`、`headers`、`body`、`path_params`、`peer_addr`）與存取子（`path_param`、`path_param_int`、`query_param`、`header`、`body_bytes`、`body_text`）：
+
 ```verum
-async fn route(req: Request) -> Result<Response, Error>
+mount core.context.standard.{Database};
+mount core.encoding.json;
+mount core.net.http.{Method, Response, StatusCode};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{WeftRequest};
+mount core.net.weft.response_ext.{resp_json, resp_text};
+
+async fn route(req: WeftRequest) -> Result<Response, WeftError>
     using [Database]
 {
-    match (req.method, req.path) {
-        // 靜態路由。回應建置器是位於 `core/net/weft/response_ext.vr` 中的
-        // 獨立函式，而非 `Response` 上的方法。
+    match (req.method, req.path.as_str()) {
         (Method.Get, "/health") =>
             Result.Ok(resp_text("OK\n")),
 
         (Method.Get, "/version") =>
             Result.Ok(resp_json(json.stringify(&version_value()))),
 
-        // 動態路由
-        (Method.Get, path) if path.starts_with("/users/") => {
-            let id: Int = path.strip_prefix("/users/").unwrap()
-                .parse_int()
-                .ok_or(Error.BadRequest)?;
+        (Method.Get, path) if path.starts_with(&"/users/") => {
+            let raw_id = path.strip_prefix(&"/users/")
+                .ok_or(WeftError.BadRequest("missing user id"))?;
+            let id: Int = raw_id.parse_int()
+                .map_err(|_| WeftError.BadRequest("user id must be an integer"))?;
             handle_get_user(id).await
         }
 
         (Method.Post, "/users") => handle_create_user(req).await,
 
-        (Method.Delete, path) if path.starts_with("/users/") => {
-            let id: Int = path.strip_prefix("/users/").unwrap()
-                .parse_int()
-                .ok_or(Error.BadRequest)?;
+        (Method.Delete, path) if path.starts_with(&"/users/") => {
+            let raw_id = path.strip_prefix(&"/users/")
+                .ok_or(WeftError.BadRequest("missing user id"))?;
+            let id: Int = raw_id.parse_int()
+                .map_err(|_| WeftError.BadRequest("user id must be an integer"))?;
             handle_delete_user(id).await
         }
 
@@ -97,25 +120,34 @@ async fn route(req: Request) -> Result<Response, Error>
 }
 ```
 
-若需要處理比基本路由更複雜的情境，請使用支援路徑參數、中介軟體與正規表示式路由的路由程式庫（例如 `http_router` cog）。
+當使用 `Router.get("/users/:id", handler)` 時，路由器會自動填入 `req.path_params`，因此處理函式可以直接透過 `req.path_param_int(&"id")` 或 `core.net.weft.handler.path_int(&mut req, &"id")` 讀取已解析的整數。
 
-## 使用標籤字面值的 JSON 回應 {#json-responses-with-tagged-literals}
+## 使用標記字面值的 JSON 回應 {#json-responses-with-tagged-literals}
 
-`find_user` 是您自行撰寫的輔助函式——`Database` 上下文刻意保持精簡（僅包含 `query`、`execute`、`begin`、`commit`、`rollback`、`is_connected`），領域查詢則建構於其上：
+標準 `Database` 上下文提供精簡的 SQL 介面（`query`、`execute`、`begin`、`commit`、`rollback`、`is_connected`）。`Database.query` 回傳 `Result<QueryResult, Text>`，其資料列位於 `result.rows`：
 
 ```verum
+mount core.context.standard.{Database, QueryResult, QueryRow};
+
 fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
-    let rows = Database.query("SELECT id, name, email FROM users WHERE id = $1",
-                              [f"{id}"])?;
-    Result.Ok(rows.first().map(User.from_row))
+    let result: QueryResult = Database.query(
+        "SELECT id, name, email FROM users WHERE id = $1",
+        [f"{id}"],
+    )?;
+    Result.Ok(result.rows.first().map(User.from_row))
 }
 ```
 
 ```verum
-async fn handle_get_user(id: Int) -> Result<Response, Error>
+mount core.context.standard.{Database};
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.error.{WeftError};
+
+async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
 {
-    match find_user(id)? {
+    let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
+    match maybe_user {
         Maybe.Some(u) => {
             let body = json#"""
                 {
@@ -133,98 +165,86 @@ async fn handle_get_user(id: Int) -> Result<Response, Error>
 }
 ```
 
-`json#"""..."""` 會透過防注入（injection-safe）的拼接方式插入 `${…}` —— JSON 驗證器能區分何處是值的位置、何處是鍵的位置。請參閱 [language/tagged-literals](/zh-tw/docs/language/tagged-literals#interpolation-expr-inside-tagged-literals)。
+`json#"""..."""` 會以防止注入（injection-safe）的方式接合插值 `${...}` —— JSON 驗證器會區分值位置與鍵位置。請參閱 [language/tagged-literals](/zh-tw/docs/language/tagged-literals#interpolation-expr-inside-tagged-literals)。
 
-## 請求剖析 {#request-parsing}
+## 請求解析 {#request-parsing}
 
 ### 查詢參數 {#query-parameters}
+
+`WeftRequest.query_param(&name)` 回傳已套用百分比解碼（percent-decoding）的 `Maybe<Text>`。由於 `Text.parse_int()` 回傳 `Result<Int, ParseError>`，請在 `.and_then(...)` 中使用 `.ok()` 將其轉換為 `Maybe<Int>`：
 
 ```verum
 let filter = req.query_param(&"filter").unwrap_or("all");
 let limit: Int = req.query_param(&"limit")
-    .and_then(|s| s.parse_int())
+    .and_then(|s| s.parse_int().ok())
     .unwrap_or(100);
 ```
 
 ### JSON 主體 {#json-body}
 
-```verum
-mount core.net.weft.handler.{WeftRequest};
-mount core.net.weft.response_ext.{resp_text, resp_json, resp_bad_request};
-mount core.encoding.json;
+`WeftRequest` 直接持有緩衝後的主體（`req.body_bytes()` / `req.body_text()`）。你可以在強制檢查大小上限後使用 `core.encoding.json.decode_bytes` 將原始位元組解析為 `JsonValue`，或者使用 Weft 的五關卡 `Json<T>` 提取器（`core.net.weft.json_extractor.extract_json`），其會依序檢查 `Content-Type`（`415`）、主體大小（`413`）、UTF-8 有效性（`400`）、JSON 語法（`400`），以及 `JsonDeserialize<T>`／精煉型別約束（`422`）：
 
-async fn handle_create_user(req: WeftRequest) -> Result<Response, Error>
+```verum
+mount core.context.standard.{Database};
+mount core.encoding.json;
+mount core.net.http.{Response};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{WeftRequest};
+mount core.net.weft.response_ext.{resp_bad_request, resp_json};
+
+async fn handle_create_user(req: WeftRequest) -> Result<Response, WeftError>
     using [Database]
 {
-    // 伺服器請求將主體存放於「欄位」中；並沒有 `read_body()` 與
-    // `read_body_limited(n)` —— 請自行檢查長度。
     let body = req.body_bytes();
-    if body.len() > 1024 * 64 {
+    if body.len() > 64 * 1024 {
         return Result.Ok(resp_bad_request());
     }
-    // `json.parse` 接受「文字」；位元組進入點為 `json.decode_bytes`。
-    // 兩者皆傳回 `JsonValue` —— 此路徑沒有單次呼叫的強型別解碼，
-    // 就像回應端沒有單次呼叫的強型別編碼一樣，因此請自行從該值中讀取所需的欄位。
-    let doc = json.decode_bytes(body)?;
-    let payload = CreateUserRequest.from_json(&doc)?;   // 您的輔助函式
-    let user = create_user(&payload)?;      // 您的輔助函式，透過 Database.execute 實作
+    let doc = json.decode_bytes(body)
+        .map_err(|e| WeftError.BadRequest(f"{e}"))?;
+    let payload = CreateUserRequest.from_json(&doc)
+        .map_err(|msg| WeftError.BadRequest(msg))?;
+    let user = create_user(&payload)
+        .map_err(|msg| WeftError.Internal(msg))?;
     Result.Ok(resp_json(json.stringify(&user_to_json(&user))))
 }
-@derive(Deserialize)
-type CreateUserRequest is {
-    name:  Text { !self.is_empty() && self.len() <= 128 },
-    email: EmailAddr,
-};
 ```
 
-:::note{title="本頁中有四個名稱並非真實存在，其中 JSON 相關的差異會影響您的程式碼"}
-已逐一核對 `core/` 並修正如下：
+使用 Weft 的具型別提取器時，請為你的酬載型別實作 `JsonDeserialize<T>`，並呼叫 `extract_json<CreateUserRequest>(&req, JsonExtractorConfig.default().with_max_body_bytes(64 * 1024))` —— 任何 `JsonExtractError` 皆可透過 `.into_response()` 直接轉換為 HTTP 回應。
 
-* **`Response.json(value)` 並不存在，且沒有任何機制會自動為您序列化記錄型別。** `resp_json(body: Text)` 接受的是已經建構完成的 JSON **文字**——它只會設定內容型別（content type），僅此而已。請先建構 `JsonValue` 再使用 `json.stringify`（`core/encoding/json.vr`）；回應路徑上並沒有 `@derive(Serialize)` 的往返轉換。這是最有可能改變您寫法的一項修正。
-* `Response.with_body(..)` 並非方法。建置器皆為獨立函式：`resp_status`、`resp_ok`、`resp_text`、`resp_json`、`resp_not_found`、`resp_bad_request`、`resp_internal_error`、`resp_with_header`、`resp_with_body_text`、`resp_with_body_bytes`。
-* `.into_ok()` 在任何地方皆不存在。請改寫為 `Result.Ok(..)`。
-* `req.read_body_limited(n)` 並不存在；請直接讀取主體並自行檢查長度。
+:::note{title="回應建構器與標頭輔助函式"}
 
-範例中使用了以下 API 拼寫：
+`core.net.http.Response` 將私有欄位封裝在存取子（`status_code()`、`http_version()`、`headers()`、`body_bytes()`、`body_text()`、`into_body()`）後方，並提供可串接的建構器：`Response.new(StatusCode.ok())`、`.status(code)`、`.header(name, value)`、`.with_headers(headers)` 與 `.body(bytes)`。
 
-* **`req.uri` 並不存在。** 伺服器處理常式接收的是 `WeftRequest`，其欄位包含 `method`、`path`、`raw_query`、`headers`、`body`、`path_params` 與 `peer_addr`。因此 `req.uri.path()` 應寫作 `req.path`，而 `req.uri.query_param(..)` 應寫作 `req.query_param(&..)`——它是請求物件本身的方法。
-* **`req.read_body()` 同樣不存在。** 主體即為一個欄位；請使用 `req.body_bytes()` 與 `req.body_text()` 來讀取。
-* **`StatusCode.internal_error()` 實際名稱為 `internal_server_error()`。** 已命名的建構函式包含 `ok`、`created`、`no_content`、`bad_request`、`unauthorized`、`forbidden`、`not_found` 與 `internal_server_error`。
-* **`Response` 建置器方法為 `.header(name, value)` 與 `.body(bytes)`** —— `with_` 前綴屬於獨立的 `resp_with_*` 函式，它們會將回應物件作為第一個引數傳入。
+具名的 `StatusCode` 建構函式包含 `ok()`、`created()`、`no_content()`、`bad_request()`、`unauthorized()`、`forbidden()`、`not_found()` 與 `internal_server_error()`；任意狀態碼則可使用 `StatusCode.new(code)`。
 
-`StatusCode.ok()`、`Method.Get`、`json.parse` 與 `@derive(Deserialize)` 皆確實存在且維持不變。
+針對簡潔的回應，`core.net.weft.response_ext` 匯出了自由函式：`resp_status`、`resp_ok`、`resp_text`、`resp_json`、`resp_not_found`、`resp_bad_request`、`resp_internal_error`、`resp_with_header`、`resp_with_body_text` 與 `resp_with_body_bytes`。`resp_json(body: Text)` 會為已序列化的 JSON 字串（例如來自 `json.stringify(&value)` 或 `json#"""..."""` 字面值）設定 `content-type: application/json` 與 `content-length`。
+
 :::
 
-:::danger{title="回應上的第二個標頭無法在 Tier 0 存活"}
-經檢查，其邊界情況相當明確——第一個標頭能正常運作：
+### 讀取標頭 {#header-reading}
+
+`Headers.get(&self, name: &Text)` 執行不分大小寫的查詢並接受 `&Text`。請使用 `req.header(&name)` 或 `req.headers.get(&name)`：
 
 ```verum
-Response.new(StatusCode.ok()).header("a", "1")              // 正常
-Response.new(StatusCode.ok()).header("a", "1").header("b", "2")
-// Null pointer dereference: op=opcode 0x63 at Headers.set (pc=24)
-```
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.handler.{WeftRequest};
 
-`Headers.set` 在推入新項目之前會使用 `self.entries.retain(…)` 移除任何既有項目，而對「非空」列表呼叫 `List.retain` 時會在該 opcode 發生當機——即使是一個僅有 12 行、帶有 `List` 欄位的使用者自訂記錄型別（完全不涉及任何標準程式庫型別）也能重現此問題。當列表為空時，迴圈主體不會執行，這正是第一個標頭能夠成功寫入的原因。
-
-這也會連帶影響所有獨立建置器：`resp_with_header`、`resp_with_body_text` 與 `resp_with_body_bytes` 全部都會呼叫 `set`，且設定主體的建置器本身還會寫入 `content-length`，等於自行觸發了第二次寫入。僅執行推入的 `Headers.append` 可正常運作，使用 `headers.get` / `get_all` 讀取亦然。
-
-`Response.header` 本身已經修復：它過去曾呼叫一個不存在的 `Headers.insert` 並伴隨候選 Map 列表而引發 panic。
-:::
-
-`name` 上的精化型別會在反序列化階段進行驗證——主體中若包含空名稱或過長名稱，會在抵達處理常式前就被拒絕。
-
-### 標頭讀取 {#header-reading}
-
-```verum
-let ua = req.headers.get("user-agent").unwrap_or("unknown");
-let auth = req.headers.get("authorization")
-    .and_then(|h| h.strip_prefix("Bearer "))
-    .ok_or(Error.Unauthorized)?;
+fn extract_bearer_token(req: &WeftRequest) -> Result<Text, Response> {
+    let _ua = req.headers.get(&"user-agent").unwrap_or(&"unknown");
+    let raw = match req.headers.get(&"authorization") {
+        Maybe.Some(h) => h,
+        Maybe.None => return Result.Err(Response.new(StatusCode.unauthorized())),
+    };
+    match raw.strip_prefix(&"Bearer ") {
+        Maybe.Some(token) => Result.Ok(token),
+        Maybe.None => Result.Err(Response.new(StatusCode.unauthorized())),
+    }
+}
 ```
 
 ## 優雅關機 {#graceful-shutdown}
 
-在 Linux 與 macOS 上，伺服器可以在 accept 迴圈執行的同時等待 SIGINT 或 SIGTERM 訊號。若 SIGHUP 仍應維持「重新載入設定」的語意，請明確僅選取這兩個訊號。
+在 Linux 與 macOS 上，伺服器可以在執行接受迴圈的同時等待 `SIGINT` 或 `SIGTERM`。如果希望 `SIGHUP` 仍保留「重新載入組態」的語意，請明確只選用這兩個訊號：
 
 ```verum
 mount core.signal.{wait_for, SignalStreamError};
@@ -236,102 +256,132 @@ async fn server_stop_signal() -> Result<Signal, SignalStreamError> {
 }
 ```
 
-將 `server_stop_signal()` 與 accept 迴圈並行執行。當收到 `Ok(signal)` 時，在伺服器的 `GracefulShutdown` 控制器上呼叫 `shutdown.initiate()` 並停止接受新連線。若遇到 `Err(error)`，請將其視為訊號監聽失敗加以處理。請讓每個連線的 `shutdown.track()` 保護器（guard）保持存活直到其處理常式結束，然後在返回前等待 `shutdown.wait_drained(timeout)`。請參閱[訊號訂閱參考](../stdlib/signal.md)。
+將 `server_stop_signal()` 與接受迴圈並行執行。針對 Weft 的 `Server<H>`，呼叫 `server.begin_drain()` 以停止接受新連線並在 keep-alive 連線加上 `Connection: close`，或呼叫 `server.shutdown()` 以進行排空並取消共用的 `CancellationToken`。針對自訂 TCP 迴圈，請將 `core.net.shutdown.GracefulShutdown`（`shutdown.initiate()`、每條連線的 `shutdown.track()` 守衛，以及 `shutdown.wait_drained(timeout).await`）與訊號 Future 配對使用。請參閱[訊號訂閱參考](../stdlib/signal.md)。
 
 ## 背壓 {#backpressure}
 
-使用 `Semaphore` 限制並行連線數量：
+在 Weft 中，`ListenerConfig` 會同時強制執行全域並行連線上限（`with_max_connections`，預設 `10_000`）與單一對端 IP 上限（`with_per_ip_max`，預設 `100`），而 `ConcurrencyLimitLayer`（`core.net.weft.backpressure`）則以快速失敗的 `503 Service Unavailable` 負載卸載機制來限制執行中的處理函式呼叫數。
+
+在自訂非同步接受迴圈中，請使用 `core.async.semaphore.AsyncSemaphore`（對應執行緒阻塞型 `core.sync.semaphore.Semaphore` 的非同步版本）。`AsyncSemaphore.acquire().await` 回傳 `Result<SemaphorePermit, SemaphoreError>`：
 
 ```verum
-let sem = Semaphore.new(1000);
+mount core.async.semaphore.{AsyncSemaphore};
+mount core.net.tcp.{TcpListener};
 
-nursery {
-    loop {
-        let (stream, peer) = listener.accept_async().await?;
-        let permit = sem.acquire().await;      // 額滿時會阻塞
-        spawn async move {
-            handle(stream, peer).await
-                .unwrap_or_else(log_error);
-            drop(permit);
-        };
+async fn bounded_accept(listener: &TcpListener) -> Result<(), Text> {
+    let sem = AsyncSemaphore.new(1_000);
+
+    nursery {
+        loop {
+            let (stream, peer) = listener.accept_async().await.map_err(|e| f"{e}")?;
+            let permit = sem.acquire().await.map_err(|e| f"{e}")?;
+            spawn {
+                let _permit = permit;
+                let _ = handle_raw_connection(stream, peer).await;
+            };
+        }
     }
+    Result.Ok(())
 }
 ```
 
-當設定為 1000 個插槽時，第 1001 個請求會在 TCP `SYN` 積壓佇列（backlog）中排隊等待，直到號誌釋放出許可權為止。
+當設有 1,000 個許可（permit）時，第 1,001 條連線會在 TCP 監聽積壓佇列（listen backlog）中等待，直到某個活躍任務結束並釋放其 `SemaphorePermit`。
 
 ## 中介軟體 {#middleware}
 
-一個簡單的中介軟體鏈結模式：
+Weft 將中介軟體表示為可組合的 `Layer<Inner>` 轉換器，並透過 `ServiceBuilder`（`core.net.weft.service`）串接。每個 `Layer` 會包裝一個內層 `Handler` 並回傳新的 `Handler`：
 
 ```verum
-type Middleware is fn(Request, Next) -> Future<Output = Result<Response, Error>>
-    using [Database, Logger];
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.backpressure.{ConcurrencyLimitLayer, RateLimitLayer};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.metrics.{MetricsLayer};
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{Layer, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+mount core.net.weft.tracing.{TracingLayer};
 
-type Next is fn(Request) -> Future<Output = Result<Response, Error>>
-    using [Database, Logger];
+type BearerAuthLayer is {};
 
-async fn with_logging(req: Request, next: Next) -> Result<Response, Error>
-    using [Logger]
-{
-    let start = Clock.now();
-    let resp = next(req.clone()).await;
-    let elapsed = Clock.now() - start;
+public type BearerAuthHandler<H> is {
+    inner: H,
+};
 
-    match &resp {
-        Result.Ok(r)  => Logger.info(f"{req.method} {req.path} {r.status} {elapsed}"),
-        Result.Err(e) => Logger.error(f"{req.method} {req.path} error: {e}"),
+implement<H: Handler<Error = WeftError>> Layer<H> for BearerAuthLayer {
+    type Wrapped = BearerAuthHandler<H>;
+
+    fn wrap(&self, inner: H) -> BearerAuthHandler<H> {
+        BearerAuthHandler { inner: inner }
     }
-    resp
 }
 
-async fn with_auth(req: Request, next: Next) -> Result<Response, Error> {
-    let auth = req.headers.get("authorization")
-        .ok_or(Error.Unauthorized)?;
-    if !validate_token(auth) {
-        return Result.Ok(Response.new(StatusCode.unauthorized()));
+implement<H: Handler<Error = WeftError>> Handler for BearerAuthHandler<H> {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError> {
+        match req.headers.get(&"authorization") {
+            Maybe.Some(h) if validate_token(h) => self.inner.handle(req).await,
+            _ => Result.Ok(Response.new(StatusCode.unauthorized())),
+        }
     }
-    next(req).await
+}
+
+async fn serve_with_middleware(router: Router) -> Result<(), Text> {
+    let (metrics_layer, _registry) = MetricsLayer.with_new_registry();
+
+    let app = ServiceBuilder.new(router)
+        .layer(&BearerAuthLayer {})
+        .layer(&TimeoutLayer.secs(30))
+        .layer(&ConcurrencyLimitLayer.new(1_000))
+        .layer(&RateLimitLayer.new(5_000, 500))
+        .layer(&TracingLayer.named("users-api"))
+        .layer(&metrics_layer)
+        .build();
+
+    WeftApp.new(app).bind("0.0.0.0:8080")?.serve().await
 }
 ```
 
-透過對中介軟體列表執行 fold，將其包覆在核心處理常式外層即可組合：
-
-```verum
-let middlewares = List.from([with_logging, with_auth]);
-let handler = middlewares.iter().rfold(
-    route as Next,
-    |inner, mw| Next.from(move |req| mw(req, inner.clone())),
-);
-```
-
-Verum 使用 `List<T>`（而非 Rust 的 `Vec<T>`），並透過 `List.from([...])` 或 `[a, b, c]` 字面值建構列表——絕不使用 `vec!` 巨集。
+針對接續風格（continuation-style）的中介軟體鏈，`core.net.weft.handler` 也定義了 `Middleware` 協定（`async fn call(&self, req: WeftRequest, next: Next) -> Response`）與仿射型別（affine）接續 `Next`（`Next.new(...)`、`Next.from_handler(handler)`、`next.call(req).await`）。在自訂中介軟體中記錄回應日誌時，請透過 `resp.status_code().code()` 讀取狀態碼。
 
 ## TLS {#tls}
 
-程式庫中並不存在 `TlsListener` 與 `TlsConfig.new()`。伺服器端是使用 `TlsConfig.server()` 建立組態，並以 `TlsAcceptor` 處理 Socket，且身分憑證是以剖析後的物件值傳入，而非檔案路徑：
+使用 `TlsConfig.server()`（`core.net.tls`）組態伺服器 TLS，透過 `core.io.file.read_to_string_async`（或同步版本 `core.io.file.read_to_string` / `core.io.fs.read_to_string`）載入 PEM 憑證資料，並使用 `Certificate.from_pem` 與 `PrivateKey.from_pem` 進行解析：
 
 ```verum
-mount core.net.tls.{TlsConfig, TlsAcceptor};
+mount core.io.file.{read_to_string_async};
+mount core.net.tls.{TlsAcceptor, TlsConfig, TlsVersion};
 mount core.security.x509.credential.{Certificate, PrivateKey};
 
-let cert = Certificate.from_pem(&fs.read_text("/etc/tls/cert.pem").await?)?;
-let key  = PrivateKey.from_pem(&fs.read_text("/etc/tls/key.pem").await?)?;
+async fn build_tls_acceptor() -> Result<(TlsConfig, TlsAcceptor), Text> {
+    let cert_pem = read_to_string_async(&"/etc/tls/cert.pem").await.map_err(|e| f"{e}")?;
+    let key_pem  = read_to_string_async(&"/etc/tls/key.pem").await.map_err(|e| f"{e}")?;
 
-let tls_config = TlsConfig.server()
-    .with_identity(cert, key)
-    .with_alpn(["h2", "http/1.1"]);
+    let cert = Certificate.from_pem(&cert_pem).map_err(|e| f"{e}")?;
+    let key  = PrivateKey.from_pem(&key_pem).map_err(|e| f"{e}")?;
 
-let acceptor = TlsAcceptor.from_config(tls_config);
+    let tls_config = TlsConfig.server()
+        .with_identity(cert, key)
+        .with_min_version(TlsVersion.Tls12)
+        .with_alpn(["h2", "http/1.1"]);
+
+    let acceptor = TlsAcceptor.from_config(tls_config.clone());
+    Result.Ok((tls_config, acceptor))
+}
 ```
 
-`with_cert_file` / `with_key_file` / `with_alpn_protocols` 皆不存在；真實的方法名稱為 `with_identity` 與 `with_alpn`，且組態物件上亦提供 `with_min_version` / `with_max_version` / `with_verify_mode`。
-
-迴圈的其餘部分完全相同——`acceptor.accept(stream)` 會傳回一個實作相同讀寫介面的 `TlsStream`。
+將 `tls_config` 直接傳入 Weft 的 `server.serve_tls(tls_config).await?` 即可在標準 Weft 監聽器上提供 HTTPS 服務；或者在自訂接受迴圈中呼叫 `acceptor.accept(stream).await?` 以取得 `TlsStream`。
 
 ## 測試 {#tests}
 
+在測試中直接建構 `WeftRequest` 值、透過 `provide` 注入模擬（mock）上下文，並透過公開存取子（`status_code().code()` 與 `body_bytes()`）檢查回應：
+
 ```verum
+mount core.collections.list.{List};
+mount core.context.standard.{Database, Logger};
+mount core.net.http.{Headers, Method};
+mount core.net.weft.handler.{WeftRequest};
+
 @test
 async fn test_health_endpoint() {
     let mock_db = MockDatabase.empty();
@@ -339,10 +389,10 @@ async fn test_health_endpoint() {
 
     provide Database = mock_db,
             Logger = mock_log {
-        let req = Request.new(Method.Get, "/health");
+        let req = WeftRequest.new(Method.Get, "/health", Maybe.None, Headers.new(), List.new());
         let resp = route(req).await.unwrap();
-        assert_eq(resp.status.code(), 200);
-        assert_eq(resp.body, b"OK\n");
+        assert_eq(resp.status_code().code(), 200);
+        assert_eq(resp.body_bytes(), "OK\n".as_bytes());
     }
 }
 
@@ -351,34 +401,35 @@ async fn test_user_not_found() {
     let mock_db = MockDatabase.empty();
     provide Database = mock_db,
             Logger = NullLogger.new() {
-        let req = Request.new(Method.Get, "/users/999");
+        let req = WeftRequest.new(Method.Get, "/users/999", Maybe.None, Headers.new(), List.new());
         let resp = route(req).await.unwrap();
-        assert_eq(resp.status.code(), 404);
+        assert_eq(resp.status_code().code(), 404);
     }
 }
 ```
 
 ## 正式環境檢查清單 {#production-checklist}
 
-| 項目 | 建議作法 |
-|---|---|
-| **背壓** | `Semaphore.new(max_connections)`。 |
-| **讀取上限** | 在處理常式中檢查 `req.body_bytes().len()`——目前沒有 `read_body_limited`。 |
-| **逾時** | 在 I/O 操作外圍包覆 `timeout(30.secs(), req.parse())`。 |
-| **優雅關機** | SIGINT → 停止接受新連線 → 排空 nursery。 |
-| **TLS** | `TlsAcceptor.from_config(TlsConfig.server()…)`。 |
-| **CORS** | 透過中介軟體設定 `Access-Control-*` 標頭。 |
-| **指標** | 包裝每個處理常式；發出 `Metrics.observe(...)`。 |
-| **日誌** | 結構化記錄——在 `Logger.info(f"...")` 中帶入請求 ID。 |
-| **驗證** | 透過中介軟體——在進入路由前完成驗證。 |
-| **速率限制** | 參閱 [cookbook/resilience](/zh-tw/docs/cookbook/resilience) 中的 `RateLimiter`。 |
+| 考量項目 | 應採取的做法 |
+| --- | --- |
+| **背壓** | `WeftApp.with_max_connections(...)` + `ListenerConfig.with_per_ip_max(...)` + `ConcurrencyLimitLayer`，或在自訂迴圈中使用 `AsyncSemaphore.new(max)`。 |
+| **讀取限制** | `ConnectionConfig.max_request_size`、`JsonExtractorConfig.with_max_body_bytes(...)`，或顯式檢查 `req.body_bytes().len()`。 |
+| **逾時** | `ConnectionConfig`（`header_deadline_ms`、`body_deadline_ms`、`idle_deadline_ms`）、`TimeoutLayer`，以及在上游 I/O 外圍加上 `core.async.timeout(...)`。 |
+| **優雅關機** | 攔截 `Signal.Int` / `Signal.Term` → `server.shutdown()`（或 `GracefulShutdown.shutdown(timeout)`）。 |
+| **TLS** | `server.serve_tls(TlsConfig.server()...)` 或 `TlsAcceptor.from_config(...)`。 |
+| **指標** | 使用 `MetricsLayer` 包裝路由器（`WeftMetricsRegistry.render_prometheus()`），或記錄自訂的 `Metrics.histogram(...)` / `Metrics.increment(...)`。 |
+| **追蹤與日誌** | 使用 `TracingLayer.named("...")` 傳遞 W3C `traceparent`，並使用 `Logger.info(f"...")` 輸出結構化日誌。 |
+| **驗證** | 在路由之前掛載自訂 `Layer<H>` 或 `SpiffeAuthLayer`。 |
+| **速率限制** | `RateLimitLayer`（`core.net.weft.backpressure`）或 [cookbook/resilience](/zh-tw/docs/cookbook/resilience) 中的 `KeyedRateLimiter`。 |
 
 ## 延伸閱讀 {#see-also}
 
 - **[`stdlib/net`](/zh-tw/docs/stdlib/net)** — `Request`、`Response`、`TcpStream`、`TlsAcceptor`、`TlsStream`。
+- **[`core.net.weft`](/zh-tw/docs/stdlib/net/weft/overview)** — `Router`、`WeftApp`、`ServiceBuilder` 與內建中介軟體層。
+- **[HTTP/3 伺服器](/zh-tw/docs/cookbook/h3-server)** — 透過 QUIC 與 HTTP/3 提供 Weft 應用程式服務。
 - **[Nursery](/zh-tw/docs/cookbook/nursery)** — 結構化關機。
-- **[彈性機制](/zh-tw/docs/cookbook/resilience)** — 重試、斷路器、速率限制器。
-- **[TCP](/zh-tw/docs/cookbook/tcp)** — 底層 Socket 層。
-- **[標籤字面值](/zh-tw/docs/language/tagged-literals)** — `json#`、`url#`、`d#`。
-- **[HTTP 用戶端](/zh-tw/docs/cookbook/http-client)** — 對應的用戶端實作。
-- **[tutorials/http-service](/zh-tw/docs/tutorials/http-service)** — 一步步建構真實服務的完整教學。
+- **[容錯與韌性](/zh-tw/docs/cookbook/resilience)** — 重試、斷路器（circuit breaker）、分鍵速率限制器（keyed rate limiter）。
+- **[TCP](/zh-tw/docs/cookbook/tcp)** — 底層 socket 層。
+- **[標記字面值](/zh-tw/docs/language/tagged-literals)** — `json#`、`url#`、`d#`。
+- **[HTTP 用戶端](/zh-tw/docs/cookbook/http-client)** — 用戶端對應指南。
+- **[tutorials/http-service](/zh-tw/docs/tutorials/http-service)** — 一步步建構真實服務的教學。

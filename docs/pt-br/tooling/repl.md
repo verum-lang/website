@@ -4,7 +4,7 @@ title: REPL
 description: Sessão de terminal interativa do Verum apoiada pelo verificador de tipos completo, biblioteca padrão, prelúdio de scripts e interpretador VBC.
 locale: "pt-br"
 canonicalId: "tooling/repl"
-canonicalSha256: "e7680187e7a8fb18"
+canonicalSha256: "ee0fbedc8fa10176"
 slug: "/pt-br/docs/tooling/repl"
 ---
 
@@ -110,13 +110,37 @@ Uma avaliação bem-sucedida no REPL é evidência de execução em tempo de
 execução, não uma prova formal. Use a [verificação via CLI](../verification/gradual-verification.md)
 para verificar contratos de função formalmente.
 
+## Opções da CLI e sobrescritas de recursos da linguagem {#cli-options-and-language-feature-overrides}
+
+```bash
+verum repl [--preload FILE] [--skip-verify] [LANGUAGE_FEATURE_FLAGS...]
+```
+
+| Flag | Efeito |
+| --- | --- |
+| `--preload FILE` | Faz o parsing, valida e carrega declarações de `FILE` antes de exibir o primeiro prompt. |
+| `--skip-verify` | Inicia a sessão no modo de verificação em tempo de execução em vez do modo de verificação automática, pulando a descarga de provas estáticas para iteração interativa mais rápida. |
+| `--tier interpret\|aot\|check` | Sobrescreve `[codegen].tier`. |
+| `--cbgr managed\|checked\|mixed\|unsafe` | Sobrescreve `[runtime].cbgr_mode`. |
+| `--scheduler single_threaded\|multi_threaded\|work_stealing` | Sobrescreve `[runtime].async_scheduler`. |
+| `--gpu` / `--no-gpu`, `--gpu-backend metal\|cuda\|rocm\|vulkan\|auto` | Alterna a geração de código de GPU e a seleção de backend. |
+| `--no-refinement`, `--no-cubical`, `--no-dependent`, `--universe-poly` | Alterna portões de recursos do sistema de tipos (`[types]`). |
+| `--no-unsafe`, `--capabilities`, `--mls public\|secret\|top_secret` | Sobrescreve restrições de segurança (`[safety]`). |
+| `--no-compile-time`, `--no-derive` | Desabilita avaliação em tempo de compilação ou expansão de `@derive(...)` (`[meta]`). |
+| `--dap` / `--no-dap`, `--dap-port PORT` | Configura flags de integração DAP (`[debug]`). |
+| `-Z KEY=VAL` / `--set KEY=VAL` | Sobrescrita repetível no estilo de manifesto aplicada sobre flags de alto nível (por exemplo, `-Z types.universe_polymorphism=true` ou `-Z runtime.cbgr_mode=checked`). |
+
+`verum repl` sintetiza um conjunto de recursos de linha de base do perfil
+Application e aplica quaisquer flags de alto nível seguidas por
+sobrescritas `-Z` (com `-Z` vencendo em caso de conflito).
+
 ## Pré-carregamento de arquivos {#preloading-files}
 
 Carregue declarações antes do primeiro prompt com `--preload`, ou
 dinamicamente dentro de uma sessão com `:load`:
 
 ```bash
-verum repl --preload helpers.vr
+verum repl --preload helpers.vr --skip-verify
 ```
 
 ```text

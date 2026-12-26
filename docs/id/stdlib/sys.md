@@ -5,7 +5,7 @@ description: Bootstrap kernel V-LLSI — syscall langsung, mesin I/O, abstraksi 
 status: partial
 locale: "id"
 canonicalId: "stdlib/sys"
-canonicalSha256: "cdb7fee0c030d339"
+canonicalSha256: "6c9bbe4880d46e3e"
 slug: "/id/docs/stdlib/sys"
 ---
 
@@ -1257,7 +1257,7 @@ fn main() {
 }
 ```
 
-Panggilan rekursif atau pemanggil lain yang mencoba memperbarui sel yang sama langsung menerima `Result.Err(InterruptCellError.Busy)`. Jika callback melakukan unwind, guard melepaskan sel dan akses berikutnya mengembalikan `InterruptCellError.Poisoned`. Pemanggil dengan akses eksklusif ke sel dapat menggunakan `get_mut()` untuk memperoleh `Result<&mut T, InterruptCellError>`.
+Panggilan rekursif atau pemanggil lain yang mencoba memperbarui sel yang sama langsung menerima `Result.Err(InterruptCellError.Busy)`. Jika callback melakukan unwind, guard melepaskan sel dan akses berikutnya mengembalikan `InterruptCellError.Poisoned`. Pemanggil dengan akses eksklusif ke sel dapat menggunakan `get_mut()` untuk memperoleh `Result<&mut T, InterruptCellError>`. `InterruptCellError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`.
 
 `with_disabled` menerapkan pembaruan yang sama di dalam `CriticalSection`. Guard-nya menyimpan dan memulihkan mask interupsi lokal pada target yang mengimplementasikan penyembunyian interupsi perangkat keras. Dalam proses ter-host, sistem operasi mengendalikan mask tersebut dan kunci sel menyinkronkan pembaruan secara berurutan.
 
@@ -1356,6 +1356,8 @@ public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> //
 Aliran standar Windows menyelesaikan `FileDesc.STDIN`, `FileDesc.STDOUT`, dan `FileDesc.STDERR` dengan `GetStdHandle`. Deskriptor berkas lainnya membawa handle Win32 yang sudah ada. Pembacaan dan penulisan sinkron meneruskan penyangga bita ke `ReadFile` atau `WriteFile` dan melaporkan jumlah bita yang disediakan oleh Windows. Pembacaan yang menemui akhir berkas atau pipa yang terputus mengembalikan nol bita.
 
 `core.sys.windows.kernel32` mengimpor `GetStdHandle`, `GetLastError`, `ReadFile`, dan `WriteFile` dari `kernel32.dll` dengan konvensi pemanggilan sistem. Modul ini juga mendeklarasikan API berkas dan memori virtual seperti `CreateFileW`, `VirtualAlloc`, dan `VirtualFree`. API berkas native seperti `NtCreateFile` dideklarasikan di `core.sys.windows.ntdll`. Driver port penyelesaian I/O Windows tersedia sebagai `core.sys.windows.IocpDriver`.
+
+Jaringan Winsock2 (`core.sys.windows.winsock2`, didukung oleh `ws2_32.dll`) diekspor ulang dari `core.sys.windows`. Meskipun pembantu koneksi, pengalamatan, dan datagram menggunakan alias yang kompatibel dengan POSIX (`socket`, `connect`, `bind`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`, `recvfrom`, `shutdown`, `getsockname`, `getpeername`), I/O dan penghentian soket diekspos secara eksklusif di bawah nama eksplisitnya `winsock_read`, `winsock_write`, dan `winsock_close` — `core.sys.windows` sengaja menghilangkan alias polos `read`, `write`, dan `close` untuk menghindari pembayangan operasi berkas/pegangan lintas modul.
 
 ---
 

@@ -4,7 +4,7 @@ title: REPL
 description: 由完整型別檢查器、標準程式庫、指令碼前導程式庫與 VBC（Verum 位元組碼）直譯器支援的互動式 Verum 終端機工作階段。
 locale: "zh-tw"
 canonicalId: "tooling/repl"
-canonicalSha256: "e7680187e7a8fb18"
+canonicalSha256: "ee0fbedc8fa10176"
 slug: "/zh-tw/docs/tooling/repl"
 ---
 
@@ -75,12 +75,34 @@ Goodbye!
 
 成功的 REPL 求值僅代表執行期執行證據，而非形式化證明。若要形式化驗證函式契約，請使用 [CLI 驗證](../verification/gradual-verification.md)。
 
+## CLI 選項與語言功能覆寫 {#cli-options-and-language-feature-overrides}
+
+```bash
+verum repl [--preload FILE] [--skip-verify] [LANGUAGE_FEATURE_FLAGS...]
+```
+
+| 旗標 | 效果 |
+| --- | --- |
+| `--preload FILE` | 在顯示第一個提示字元之前，先剖析、驗證並載入來自 `FILE` 的宣告。 |
+| `--skip-verify` | 以執行期驗證模式而非自動驗證模式啟動工作階段，略過靜態證明解除以加快互動式迭代速度。 |
+| `--tier interpret\|aot\|check` | 覆寫 `[codegen].tier`。 |
+| `--cbgr managed\|checked\|mixed\|unsafe` | 覆寫 `[runtime].cbgr_mode`。 |
+| `--scheduler single_threaded\|multi_threaded\|work_stealing` | 覆寫 `[runtime].async_scheduler`。 |
+| `--gpu` / `--no-gpu`, `--gpu-backend metal\|cuda\|rocm\|vulkan\|auto` | 切換 GPU 程式碼產生與後端選擇。 |
+| `--no-refinement`, `--no-cubical`, `--no-dependent`, `--universe-poly` | 切換型別系統功能閘門（`[types]`）。 |
+| `--no-unsafe`, `--capabilities`, `--mls public\|secret\|top_secret` | 覆寫安全性約束（`[safety]`）。 |
+| `--no-compile-time`, `--no-derive` | 停用編譯時期求值或 `@derive(...)` 展開（`[meta]`）。 |
+| `--dap` / `--no-dap`, `--dap-port PORT` | 組態 DAP 整合旗標（`[debug]`）。 |
+| `-Z KEY=VAL` / `--set KEY=VAL` | 可重複使用的資訊清單風格覆寫，套用於高階旗標之上（例如 `-Z types.universe_polymorphism=true` 或 `-Z runtime.cbgr_mode=checked`）。 |
+
+`verum repl` 會合成一組 Application 設定檔的基準功能集，並依序套用任何高階旗標與 `-Z` 覆寫（發生衝突時由 `-Z` 勝出）。
+
 ## 預先載入檔案 {#preloading-files}
 
 使用 `--preload` 可在第一個提示字元出現前預先載入宣告，或在工作階段內透過 `:load` 動態載入：
 
 ```bash
-verum repl --preload helpers.vr
+verum repl --preload helpers.vr --skip-verify
 ```
 
 ```text

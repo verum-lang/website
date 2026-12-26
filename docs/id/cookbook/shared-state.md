@@ -3,7 +3,7 @@ title: Berbagi status lintas tugas
 description: "Mutex, RwLock, aktor, kanal — pilih yang tepat."
 locale: "id"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "eb80ba32107fd026"
+canonicalSha256: "444b1df056ebd630"
 slug: "/id/docs/cookbook/shared-state"
 ---
 
@@ -198,7 +198,7 @@ atau men-deadlock eksekutor:
 ```verum
 // JANGAN LAKUKAN INI
 let mut guard = mu.lock().unwrap();
-let response = Http.get(url).await?;     // memblokir pemanggil melintasi await!
+let response = fetch_remote(&url).await?;     // memblokir pemanggil melintasi await!
 guard.commit(response);
 ```
 
@@ -209,7 +209,7 @@ let req = {
     let g = mu.lock().unwrap();
     g.build_request()
 };
-let response = Http.get(req.url).await?;
+let response = fetch_remote(&req.url).await?;
 {
     let mut g = mu.lock().unwrap();
     g.commit(response);

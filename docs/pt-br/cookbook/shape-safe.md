@@ -3,7 +3,7 @@ title: "Arrays com segurança de forma e tipos dependentes"
 description: "Vetores e matrizes de dimensão fixa com verificação de forma em tempo de compilação junto a `DynTensor<T>` com forma em tempo de execução."
 locale: "pt-br"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "3111813056ae5ae7"
+canonicalSha256: "6df7a12b8cb76bdf"
 slug: "/pt-br/docs/cookbook/shape-safe"
 ---
 
@@ -33,12 +33,12 @@ mount core.math.linalg.{StaticVector, StaticMatrix};
 // type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-Você também pode definir um alias const-genérico personalizado quando quiser um tipo
-de domínio compacto:
+Você também pode definir um alias metaparâmetros personalizado quando quiser
+um tipo de domínio compacto:
 
 ```verum
 /// Matriz M x N de T, forma conhecida em tempo de compilação.
-type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+type Matrix2D<M: meta USize{M > 0}, N: meta USize{N > 0}, T> is StaticMatrix<T, M, N>;
 ```
 
 ### Construção {#construction}
@@ -67,7 +67,11 @@ errado de linhas ou colunas é um erro de tipo antes que qualquer código execut
 mount core.math.linalg.{StaticMatrix};
 
 /// Multiplicação de matrizes: (M x K) x (K x N) -> (M x N)
-fn matmul_static<const M: Int, const K: Int, const N: Int>(
+fn matmul_static<
+    M: meta USize{M > 0},
+    K: meta USize{K > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M, K>,
     b: &StaticMatrix<Float, K, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -93,17 +97,16 @@ unitário é necessário para descartar dimensões internas incompatíveis.
 
 ### Refinamento em dimensões de forma {#refinement-on-shape-dimensions}
 
-Anexe um predicado de refinamento ao parâmetro de dimensão quando uma operação
-só fizer sentido para formas não vazias ou quadradas:
+Anexe um predicado de refinamento ao parâmetro de dimensão `meta USize`
+quando uma operação só fizer sentido para formas não vazias ou quadradas:
 
 ```verum
 mount core.math.linalg.{StaticMatrix};
 
 /// Matriz quadrada de tamanho estritamente positivo N.
-type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
-    where N > 0;
+type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 
-fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
         sum += m.data[i][i];
@@ -118,7 +121,7 @@ fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
 mount core.math.linalg.{StaticMatrix, StaticVector};
 
 /// Soma um vetor linha de comprimento N a cada linha de uma matriz M x N.
-fn add_row_bias<const M: Int, const N: Int>(
+fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     a: &StaticMatrix<Float, M, N>,
     bias: &StaticVector<Float, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -132,8 +135,9 @@ fn add_row_bias<const M: Int, const N: Int>(
 }
 ```
 
-Como ambos os parâmetros compartilham `const N: Int`, um vetor de bias cujo comprimento
-não corresponda à contagem de colunas da matriz é rejeitado em tempo de compilação.
+Como ambos os parâmetros compartilham `N: meta USize{N > 0}`, um vetor de
+bias cujo comprimento não corresponda à contagem de colunas da matriz é
+rejeitado em tempo de compilação.
 
 ### Concatenação com aritmética em nível de tipos {#concatenation-with-type-level-arithmetic}
 
@@ -141,7 +145,11 @@ não corresponda à contagem de colunas da matriz é rejeitado em tempo de compi
 mount core.math.linalg.{StaticMatrix};
 
 /// Empilha duas matrizes por linha: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
+fn vstack<
+    M1: meta USize{M1 > 0},
+    M2: meta USize{M2 > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M1, N>,
     b: &StaticMatrix<Float, M2, N>,
 ) -> StaticMatrix<Float, M1 + M2, N> {
@@ -163,7 +171,7 @@ combinada de linhas na monomorfização.
 
 ```verum
 /// Retorna um vetor nulo de comprimento N em tempo de compilação.
-fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+fn zeros_vec<N: meta USize>() -> [Float; N] {
     [0.0; N]
 }
 
@@ -179,6 +187,7 @@ como `matmul`, `add` (com broadcasting no estilo NumPy), `expand`,
 acontecem em tempo de execução:
 
 ```verum
+mount core.base.result.Error;
 mount core.math.tensor.{DynTensor, matmul, add, cat};
 
 /// Multiplicação de matrizes verificada sobre tensores 2D com forma em tempo de execução.
@@ -203,8 +212,10 @@ fn combine_dyn(
 }
 ```
 
-Construa um `DynTensor<Float>` a partir de dados planos com `DynTensor.from_slice(data, shape)`
-(exigindo `using [ComputeDevice]`) ou `DynTensor.zeros(shape)`.
+Construa um `DynTensor<Float>` a partir de dados planos com
+`DynTensor.from_slice(data, shape)` ou aloque um tensor preenchido com
+zeros com `DynTensor.zeros(shape)` — ambos os construtores exigem
+`using [ComputeDevice]`.
 
 ### Padrões comuns {#common-patterns}
 

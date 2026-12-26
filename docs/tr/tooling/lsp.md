@@ -4,7 +4,7 @@ title: LSP
 description: "Dil Sunucusu Protokolü 3.17 — tanılamalar, tamamlama, üzerine gelme (hover), iyileştirme karşı örnekleri, CBGR ipuçları."
 locale: "tr"
 canonicalId: "tooling/lsp"
-canonicalSha256: "46f5e4da64985a4c"
+canonicalSha256: "cd6d86c966da07cc"
 slug: "/tr/docs/tooling/lsp"
 ---
 
@@ -239,17 +239,16 @@ Statik analize dayalı ince taneli sözdizimi vurgulama:
   ayırt eder.
 - **Yetki taşıyan referansları** farklı renklendirir.
 - **Doğrulanmış** ve doğrulanmamış kod yollarını gösterir.
-- **Saf** (pure) işlevlere karşı etkili (effectful) işlevler için farklı
-  ton kullanır.
+- **Saf** (pure) işlevlere karşı bağlam kullanan veya yan etkili işlevler için farklı ton kullanır.
 
 ## Yapılandırma {#configuration}
 
 Sunucu, istemcinin `initializationOptions` aracılığıyla (başlangıçta) **ve**
 `workspace/didChangeConfiguration` aracılığıyla (canlı, yeniden başlatma
-olmadan) gönderdiği her yapılandırma düğmesine uyar. VS Code uzantısı bu
-anahtarları doğrudan `verum.lsp.*` / `verum.cbgr.*` / `verum.verification.*`
-/ `verum.lint.*` / `verum.fmt.*` ayarlarına bağlar — `settings.json`
-dosyasını düzenlediğinizde sunucu değişiklikleri anında alır.
+olmadan) gönderdiği her yapılandırma düğmesine uyar. `workspace/didChangeConfiguration`
+üzerinden gönderilen iç içe
+`{ "verum": { "lsp": {...}, "cbgr": {...}, "verification": {...}, "lint": {...}, "fmt": {...} } }`
+nesneleri, aşağıda gösterilen aynı `LspConfig` anahtarlarına düzleştirilir.
 
 ### `initializationOptions` anahtarları {#initializationoptions-keys}
 
@@ -260,7 +259,7 @@ dosyasını düzenlediğinizde sunucu değişiklikleri anında alır.
 | `showCounterexamples` | bool | `true` | Tanılamalara somut karşı örnekleri ekle. |
 | `maxCounterexampleTraces` | int | `5` | Bir karşı örnekteki yürütme izi adımlarının üst sınırı. |
 | `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | İmleç iyileştirme doğrulaması için çözücü-bağımsız doğrulama stratejisi (`"disabled"` işçi sorgularını devre dışı bırakır ve `unknown` döndürür). |
-| `verificationTimeout` | int (ms) | `50` | Canlı imleç doğrulaması için sorgu başına doğrulama zaman aşımı. |
+| `verificationTimeout` | int (ms) | `50` | Canlı imleç doğrulaması için sorgu başına doğrulama zaman aşımı (`smtTimeout` takma adını da kabul eder). |
 | `cacheValidationResults` | bool | `true` | Değişmemiş iyileştirmelerin yeniden çalışmaması için doğrulama sorgularını önbelleğe al. |
 | `cacheTtlSeconds` | int | `300` | Önbellek girdisi yaşam süresi (TTL). |
 | `cacheMaxEntries` | int | `1000` | Önbellek kapasitesi. Küçültmede en eski girdiler çıkarılır. |
@@ -268,11 +267,12 @@ dosyasını düzenlediğinizde sunucu değişiklikleri anında alır.
 | `cbgrShowOptimizationHints` | bool | `false` | İsteğe bağlı CBGR satır içi ipuçları (`0ns` / `~1.5ns` rozetleri). |
 | `verificationShowCostWarnings` | bool | `true` | Bir işlevin doğrulanması yavaş olduğunda tanılama yayımla. |
 | `verificationSlowThresholdMs` | int | `5000` | Üzerinde bir işlevin "yavaş" sayıldığı eşik. |
-| `lint.enabled` | bool | `true` | Tanılama yayımı sırasında kayıtlı belgelerde `verum lint` çalıştır. |
-| `lint.profile` | string \| null | `null` | `verum lint` komutuna iletilen isteğe bağlı `--profile NAME`. |
-| `lint.binary` | string \| null | `null` | Lint denetimi için `verum` ikili dosyasına açık yol (`null` değeri `PATH` kullanır). |
-| `fmt.enabled` | bool | `true` | `textDocument/formatting` isteklerini `verum fmt` üzerinden yönlendir (`false` LSP içi biçimlendiriciye geri döner). |
-| `fmt.binary` | string \| null | `null` | Biçimlendirme için `verum` ikili dosyasına açık yol (`null` değeri `PATH` kullanır). |
+| `lint.enabled` | bool | `true` | Tanılama yayımı sırasında kayıtlı belgelerde `verum lint` çalıştır (düz takma ad: `lintEnabled`). |
+| `lint.profile` | string \| null | `null` | `verum lint` komutuna iletilen isteğe bağlı `--profile NAME` (düz takma ad: `lintProfile`). |
+| `lint.binary` | string \| null | `null` | Lint denetimi için `verum` ikili dosyasına açık yol (`null` değeri `PATH` kullanır; düz takma ad: `lintBinary`). |
+| `fmt.enabled` | bool | `true` | `textDocument/formatting` isteklerini `verum fmt` üzerinden yönlendir (`false` LSP içi biçimlendiriciye geri döner; düz takma ad: `fmtEnabled`). |
+| `fmt.binary` | string \| null | `null` | Biçimlendirme için `verum` ikili dosyasına açık yol (`null` değeri `PATH` kullanır; düz takma ad: `fmtBinary`). |
+| `libraryRoots` | Record\<string, string\> | `{}` | Kaynak kütüphaneler için cog adından mutlak kaynak kök dizinine isteğe bağlı başlangıç eşlemi. |
 
 Sunucu bu anahtarları `initialize` zamanında bir kez uygular ve her
 `workspace/didChangeConfiguration` gördüğünde yeniden uygular. Önbellek
@@ -283,6 +283,10 @@ değil, LSP `initializationOptions` ve `workspace/didChangeConfiguration`
 
 ### Düzenleyici tarafı geçersiz kılmaları (VS Code) {#editor-side-overrides-vs-code}
 
+VS Code uzantısı `settings.json` içinde bu `verum.*` ayarlarına katkı
+sağlar ve sunucuya yönelik anahtarlarını başlangıçta ve canlı yapılandırma
+değişikliklerinde iletir:
+
 ```json
 {
   "verum.lsp.serverPath": "verum",
@@ -290,22 +294,26 @@ değil, LSP `initializationOptions` ve `workspace/didChangeConfiguration`
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.verificationEngine": "auto",
-  "verum.lsp.verificationTimeout": 50,
+  "verum.lsp.smtTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000,
-  "verum.lint.enabled": true,
-  "verum.lint.profile": null,
-  "verum.lint.binary": null,
-  "verum.fmt.enabled": true,
-  "verum.fmt.binary": null
+  "verum.verification.slowThresholdMs": 5000
 }
 ```
+
+:::note{title="VS Code şeması ve tam LSP başlatma seçenekleri"}
+`verum.lsp.smtTimeout` ayarı `smtTimeout` olarak iletilir (`verum lsp`
+bunu `verificationTimeout` ile birlikte kabul eder). Sunucu tarafındaki ek
+`verificationEngine`, `verificationTimeout`, `lint.*`, `fmt.*` ve
+`libraryRoots` anahtarları, VS Code uzantısı bildiriminde ayar olarak
+bildirilmek yerine doğrudan LSP `initializationOptions` üzerinden
+(örneğin Neovim veya özel LSP istemcilerinde) `verum lsp` tarafından kabul
+edilir.
+:::
 
 ### Özel `verum/*` JSON-RPC yöntemleri — mimari {#custom-verum-json-rpc-methods-architecture}
 
@@ -357,18 +365,18 @@ VS Code uzantısına özgü özellikler:
 
 ```lua
 require('lspconfig').verum.setup{
-  cmd = {'verum', 'lsp'},
-  filetypes = {'verum'},
-  root_dir = require('lspconfig.util').root_pattern('verum.toml'),
-  settings = {
-    verum = {
-      verify = { strategy = "static" },
-      inlayHints = {
-        refinements = true,
-        cbgr = true,
-        contexts = true,
-      },
-    },
+  cmd = { 'verum', 'lsp' },
+  filetypes = { 'verum' },
+  root_dir = require('lspconfig.util').root_pattern('Verum.toml', 'verum.toml'),
+  init_options = {
+    enableRefinementValidation = true,
+    validationMode = 'quick',
+    verificationEngine = 'auto',
+    verificationTimeout = 50,
+    showCounterexamples = true,
+    cbgrShowOptimizationHints = false,
+    lint = { enabled = true },
+    fmt = { enabled = true },
   },
 }
 

@@ -5,7 +5,7 @@ description: "Sepuluh anti-pola ATS-V pertama: disiplin kapabilitas, aljabar kom
 slug: "/id/docs/architecture-types/anti-patterns/classical"
 locale: "id"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "0317d19613f3f533"
+canonicalSha256: "3b834e9daff1f655"
 ---
 
 # Inti kapabilitas / komposisi (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -133,7 +133,7 @@ mengekstrak urusan bersama ke cog ketiga.
 **Tingkat keparahan:** galat · **Fase:** arch-check · **Pita:** core
 
 **Predikat.** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`.
-Kompatibilitas tingkat (sesuai `Tier::compatible_with` / `tier_compatible_with`):
+Kompatibilitas tingkat (sesuai `tier_compatible_with` dan kernel `verum_kernel::arch::Tier::compatible_with`):
 
 - Komposisi pada tingkat yang sama selalu kompatibel.
 - `MultiTier(allowed)` kompatibel dengan setiap tingkat dalam `allowed`.
@@ -248,7 +248,7 @@ eksplisit kepada pemanggil melalui `@quantity(1)`.
 Artefak berperingkat lebih tinggi tidak boleh mengutip artefak berperingkat
 lebih rendah secara ketat (pelanggaran terpicu kapan pun
 `citing.lifecycle.rank() > cited.lifecycle.rank()`). Pemeringkatan ini bersifat
-tetap (sesuai `Lifecycle::rank` / `lifecycle_rank`):
+tetap (sesuai `lifecycle_rank` dan kernel `verum_kernel::arch::Lifecycle::rank`):
 
 `Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3) > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)`.
 
@@ -289,13 +289,13 @@ Dalam `arch_anti_pattern.rs`, `check_cve_incomplete` mengeluarkan `Error` saat
 penutupan AT-2 pendamping `check_theorem_cve_required_v` mengeluarkan
 `CveIncomplete` pada tingkat keparahan `Error` untuk `Lifecycle.Theorem(…)`
 terlepas dari `strict` (lihat [Siklus hidup §4.1](../primitives/lifecycle.md)
-dan [Penutupan tim merah](../red-team.md)). Karena `AntiPatternCode::CveIncomplete`
+dan [Penutupan tim merah](../red-team.md)). Karena `AntiPatternCode.CveIncomplete`
 diklasifikasikan sebagai kewajiban belum terpenuhi (`is_unmet_obligation()`),
 kompilasi biasa menampilkannya sebagai peringatan dengan kode stabil yang
 sama, sementara `verum arch check --strict` dan `verum audit` memperlakukannya
 sebagai galat yang menggagalkan. Perhatikan pula bahwa `@arch_module(strict: true)`
 mensyaratkan ketiga sumbu CVE saat waktu penguraian
-(`ArchParseError::MissingRequired`).
+(`ArchParseError.MissingRequired`).
 
 **Mengapa hal ini penting.** Penutupan-CVE adalah kontrak rekayasa
 operasional: setiap klaim memiliki saksi konstruktif, mekanisme verifikasi,

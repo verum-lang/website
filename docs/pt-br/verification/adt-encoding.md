@@ -4,7 +4,7 @@ title: Tipos de Dados Algébricos
 description: "Documentação do Verum: Tipos de Dados Algébricos."
 locale: "pt-br"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "4649293076f791b0"
+canonicalSha256: "af1665157e7c3cd4"
 slug: "/pt-br/docs/verification/adt-encoding"
 ---
 
@@ -136,10 +136,10 @@ cada ramo.
 
 **Limitações atuais** (não tratadas pela codificação de construtores nulários):
 
-* Variantes com argumentos de carga útil — `Some(T)`, `Cons(T, List<T>)`.
-  A codificação atual consegue afirmar `None != Some` porque as
+* Variantes com argumentos de carga útil — `Maybe.Some(T)`, `Cons(T, List<T>)`.
+  A codificação atual consegue afirmar `Maybe.None != Maybe.Some` porque as
   referências de construtor são símbolos SMT distintos, mas não consegue
-  decompor um termo `Some(v)` e raciocinar sobre `v`.
+  decompor um termo `Maybe.Some(v)` e raciocinar sobre `v`.
 * Igualdade estrutural módulo argumentos de construtor — dois
   termos `Cons(1, [2,3])` sendo iguais porque seus componentes
   são.
@@ -183,12 +183,13 @@ A codificação é conservadora por construção:
 * Axiomas de exaustividade afirmam uma disjunção sobre os construtores
   declarados — sólido para qualquer tipo variante fechado. O Verum não
   possui variantes abertas/extensíveis nesta camada.
-* Afirmações falsas falham: `theorem c: Color => c == Red || c == Green`
-  (faltando Blue) relata corretamente um contraexemplo `c = Blue`.
+* Afirmações falsas falham:
+  `theorem missing_blue(c: Color): c == Color.Red || c == Color.Green { proof by auto }`
+  (omitindo `Color.Blue`) relata corretamente um contraexemplo `c = Color.Blue`.
 
-Cada commit que tocou esta codificação foi acompanhado por um
-teste de regressão de solidez de teorema falso confirmando o comportamento de
-rejeição.
+Testes de regressão de solidez de teorema falso verificam que omitir
+qualquer construtor declarado faz com que a obrigação seja rejeitada com a
+variante ausente como contraexemplo.
 
 ## Ponteiros de implementação {#implementation-pointers}
 

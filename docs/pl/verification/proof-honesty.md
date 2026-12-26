@@ -1,10 +1,10 @@
 ---
-title: "Audyt rzetelności dowodów (`verum audit --proof-honesty`)"
+title: "Audyt rzetelności dowodów"
 sidebar_position: 18
-description: "Dokumentacja Verum: Audyt rzetelności dowodów (`verum audit --proof-honesty`)."
+description: "Klasyfikacja aksjomatów, twierdzeń, lematów i wniosków najwyższego poziomu według kształtu ciała dowodu za pomocą verum audit --proof-honesty."
 locale: "pl"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "60232cd4fc73be8f"
+canonicalSha256: "4033c33567865721"
 slug: "/pl/docs/verification/proof-honesty"
 ---
 
@@ -138,7 +138,7 @@ założeń oraz pomyślnego odtworzenia certyfikatu. Dodaj kontrole negatywne, k
 zmieniają konkluzję, przesłankę lub zmienną związaną i wymagają odrzucenia.
 Inwentarz składniowy i bramka certyfikatów służą różnym celom.
 
-## Promowanie `@axiom` do `@theorem` {#promoting-axiom-to-theorem}
+## Promowanie `axiom` do `theorem` {#promoting-axiom-to-theorem}
 
 1. Sformułuj pierwotne twierdzenie matematyczne z jego pełnym zakresem i założeniami.
 2. Zdefiniuj nośniki i relacje, które nadają tym słowom formalne znaczenie.
@@ -161,7 +161,7 @@ akcesory boolowskie nie certyfikują odpowiadających im wyników matematycznych
 Na przykład nieujemne pole głębokości domknięcia nie ustanawia przynależności
 do semantycznej klasy domknięcia bez dowodów reprezentacji i domknięcia.
 
-## Agregujące `@theorems` {#aggregator-theorems}
+## Agregujące deklaracje `theorem` {#aggregator-theorem-declarations}
 
 Łączenie nazwanych wyników wymaga sprawdzenia dokładnych typów i przesłanek
 ich aplikacji. Rozwiązanie każdej zależności w grafie `apply` jest użyteczne,

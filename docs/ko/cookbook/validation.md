@@ -3,7 +3,7 @@ title: 정제 타입으로 입력 검증하기
 description: 흩어진 if/else 묶음 대신 검증을 타입의 일부로 만듭니다.
 locale: "ko"
 canonicalId: "cookbook/validation"
-canonicalSha256: "898b40aeda3d6d8e"
+canonicalSha256: "f297a39e96d4e0fd"
 slug: "/ko/docs/cookbook/validation"
 ---
 
@@ -106,15 +106,15 @@ fn parse_form(raw: &JsonValue) -> Result<Registration, List<ValidationError>> {
 
     let mut errors: List<ValidationError> = List.new();
 
-    let email = match fields.get(&"email").and_then(|v| v.as_string()) {
+    let email = match fields.get("email").and_then(|v| v.as_string()) {
         Maybe.Some(e) => parse_email(&e).map_err(|err| { errors.push(err); }),
         Maybe.None    => { errors.push(ValidationError.MissingField("email")); Result.Err(()) }
     };
-    let age = match fields.get(&"age").and_then(|v| v.as_string()) {
+    let age = match fields.get("age").and_then(|v| v.as_string()) {
         Maybe.Some(a) => parse_age(&a).map_err(|err| { errors.push(err); }),
         Maybe.None    => { errors.push(ValidationError.MissingField("age")); Result.Err(()) }
     };
-    let name = match fields.get(&"name").and_then(|v| v.as_string()) {
+    let name = match fields.get("name").and_then(|v| v.as_string()) {
         Maybe.Some(n) => parse_name(&n).map_err(|err| { errors.push(err); }),
         Maybe.None    => { errors.push(ValidationError.MissingField("name")); Result.Err(()) }
     };

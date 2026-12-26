@@ -4,7 +4,7 @@ title: 스타일 가이드
 description: 명명 규칙, 포매팅, 임포트, 관용구 — 표준 라이브러리가 따르는 컨벤션입니다.
 locale: "ko"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/ko/docs/guides/style-guide"
 ---
 
@@ -146,6 +146,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// 예시용 외부 cog
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -230,7 +231,11 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## 컨텍스트 절 {#context-clauses}
 
-- 논리적 순서대로 나열합니다: 자원 먼저, 부수 효과 다음, 측정 마지막.
+- 주입되는 의존성을 논리적 순서대로 나열합니다: 데이터 자원 먼저,
+  로깅이나 알림 컨텍스트 다음, 계측/메트릭 마지막.
+  (컨텍스트는 `using [...]`를 통해 런타임 의존성 주입을 선언하며,
+  `Pure`, `IO`, `Async`, `Mutates`와 같이 컴파일러가 추론하는 계산 속성은
+  별도로 추적되며 `using`에 절대 나타나지 않습니다.)
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

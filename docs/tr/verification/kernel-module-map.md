@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: "Çekirdek modül haritası — güvenilir altyapı envanteri"
-description: "`kernel` sandığındaki her modül, ne yaptığı, hangi güveni taşıdığı ve denetim kapılarının onu nasıl tükettiği."
+description: "verum_kernel sandığındaki her modül, ne yaptığı, hangi güveni taşıdığı ve denetim kapılarının onu nasıl tükettiği."
 slug: "/tr/docs/verification/kernel-module-map"
 locale: "tr"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "2c99eefaea56449e"
+canonicalSha256: "6916bfc2844a01e8"
 ---
 
 # Çekirdek modül haritası {#kernel-module-map}
@@ -32,16 +32,18 @@ Sağlamlık için güvenilmesi gereken en küçük çekirdek:
 
 | Modül | Rol |
 |--------|------|
-| `proof_checker` | İkame tabanlı Π/Σ/Id denetleyicisi: çift yönlü `infer` / `check`, evren yönetimi, yakıt sınırlı `whnf` ve yakalamadan kaçınan ikame. |
+| `proof_checker` | İkame tabanlı Π/Σ/Id, birinci dereceden indeksli-tümevarımsal ve saydam `Let` denetleyicisi (17 kural): çift yönlü `infer` / `check`, evren yönetimi, yakıt sınırlı `whnf` ve yakalamadan kaçınan ikame. |
 | `proof_checker_nbe` | Kapanışlar ve düzey indeksli alıntılama kullanan değerlendirmeyle normalleştirme (NbE) denetleyicisi. Sağlanan yargılar üzerindeki tutarlılık denetimleri için [diferansiyel test](./two-kernel-architecture.md) belgesine bakın. |
-| `kernel_registry::KernelV0Kernel` | Manifesto güdümlü önyükleme doğrulayıcısı. Yapısal denetimler, bildirilen ayak izleri ve içkin tanılar, yerel bir kanıt teriminin yeniden oynatılmasının yerini almaz. |
 | `proof_checker_meta` | `shift_universes` ve `shift_universes_in_context` dahil evren yükseltme işlemleri. Bir terim dönüşümü kendi kendine tutarlılık teoremi tesis etmez. |
-| `support` | Paylaşılan CoreTerm normalleştirici ailesi (`NORMALIZE_STEP_LIMIT`-sınırlı bir sürücü üzerinde `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`), yakalamadan kaçınan `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, kübik yüz/aralık işaretçileri (`is_face_top` / `is_face_bot` / `is_interval_one`) ve SMT sertifikası yeniden oynatma yüzeyi (`replay_smt_cert` / `replay_smt_cert_with_obligation`). Π/Σ/Id anlamında Katman-A güvenilir değildir — ancak bir normalleştirici tüketen **her** daha kapsamlı çekirdek kuralı için Katman-A güvenilirdir. |
-| `term` | `CoreTerm` veri türü — kanıt terimi temsili. Π/Σ + kübik (PathTy/Refl/PathOver/HComp/Transport/Glue) + iyileştirme + bölüm (Quotient/QuotIntro/QuotElim) + tümevarımsal (Inductive/Elim) + SMT kanıtı + çerçeve aksiyomu + Diakrisis (EpsilonOf/AlphaOf/ModalBox/ModalDiamond/ModalBigAnd/Shape/Flat/Sharp) kapsayan 31 kurucu. |
+| `support` | Paylaşılan `CoreTerm` normalleştirici ailesi (`NORMALIZE_STEP_LIMIT`-sınırlı bir sürücü üzerinde `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`), yakalamadan kaçınan `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, kübik yüz/aralık işaretçileri (`is_face_top` / `is_face_bot` / `is_interval_one`) ve kapalı-hata `replay_smt_cert` / `replay_smt_cert_with_obligation` zarf doğrulayıcıları (zarf şemasını/özetini doğrular ve `Err(KernelError::UnsupportedSmtCertificate)` döndürür). |
+| `term` | `CoreTerm` veri türü — kanıt terimi temsili. `Var` / `Constructor` / `Universe` / Π / Σ + kübik (`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + iyileştirme + bölüm (`Quotient` / `QuotIntro` / `QuotElim`) + tümevarımsal (`Inductive` / `Elim`) + SMT zarfı (`SmtProof`) + çerçeve aksiyomu + Diakrisis (`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`) kapsayan 32 kurucu. |
 | `ctx` | Türleme bağlamı (`Context`) + çerçeve aksiyomu ilişkilendirmesi (`FrameworkId`). Yüzey: `extend` / `lookup` / `depth`; kayıtlı her aksiyom bir `FrameworkId` taşır, böylece `verum audit --framework-axioms` tam dış güven kümesini listeleyebilir. |
 | `errors` | `CheckError` / `KernelError` — çekirdeğin hata yüzeyi. |
 | `verdict` | `StructuralOnly` dahil kanonik `VerificationVerdict`. Toplama işlemi yapısal yükümlülükleri korur; bunlar ilgisiz kabul edilmiş yargılarla birleştirilerek yerine getirilmiş kanıtlara dönüşemez. |
 | `canonical_battery` | 24 sertifikalı kanonik batarya — `verum audit --differential-kernel` (süreç içi N-çekirdek) ve `--differential-lean-checker` (Rust ↔ Lean) tarafından paylaşılan tek doğruluk kaynağı. Her `CanonicalCert` kendi `expected_outcome` değerini taşır (paralel arama tablosu yoktur). |
+| `equivalence` | Adlandırılmış `CoreTerm` sözdiziminin alfa-denkliği; serbest ad kimliğini korurken sözlüksel gölgeleme dahil bağlı adları bağlayıcı konumuna göre karşılaştırır. |
+| `antichain` | Aralık ve eş-lifleme cebirleri tarafından kullanılan sonlu dağıtımlı-kafes normal biçimleri için paylaşılan kanonikleştirme (`minimal`). |
+| `record_telescope` | Sıralı ikame ve kısmi yazma planları aracılığıyla çekirdeğin olağan Σ kurallarına ayrıntılandırılan adlandırılmış kayıt işlemleri. |
 
 `verum_proof` içindeki taşınabilir yerel kabul yolu, kesin bir yargı için
 ikame ve normalleştirme denetleyicilerini kullanır. Kaynak sertifikasyonu bu yola
@@ -73,7 +75,6 @@ Bu modüller denetim zamanında *çekirdek uygulaması* güvenini görünür kı
 | `reflection_tower` | Bildirilen ayak izleri ve sonlu yansıma tanıları; `StructuralOnly`, kanıt boşaltımı yoktur ([yansıma kulesi](./reflection-tower.md)). |
 | `reflection` | Üst-düzey yansıma ilkel öğeleri (Gödel kodlaması, terim yansıması). |
 | `godel_coding` | Üst-düzey kanıt işleme için Gödel numaralandırması. |
-| `proof_checker_meta` | Evren kaydırma sarmalayıcısı; kesin terim ve bağlam dönüşümleri kendi denetimlerini gerektirir. |
 
 Bu modüller hedeflenen üst-kuramı ve tanılarını düzenler. Sonlu bir örnek,
 bildirilen bir kardinal ayak izi veya kaynakça kaydı, adı geçen matematiksel
@@ -89,10 +90,12 @@ teoremlerini aşan bir yol tesis etmez.
 | `arch` | Altı üst-düzey mimari ilkel öğe — `Capability` / `Boundary` / `Lifecycle` / `Foundation` / `Tier` / `Shape` (bileşim ilişkileri `arch_composition` içinde, MSFS katman sınıflandırması `MsfsStratum` içindedir). |
 | `arch_parse` | `@arch_module(...)` adlandırılmış argümanlar → `Shape` ayrıştırıcısı. |
 | `arch_phase` | Mimari tür denetimi aşaması — derleyici boru hattına bağlanmış mimari tür denetimi aşaması. |
-| `arch_anti_pattern` | Kararlı RFC hata kodlarına sahip 40 örüntülü karşıt-örüntü kataloğu (AP-001..AP-040). |
+| `arch_anti_pattern` | Yapısal mimari, MTAC, eklemleme hijyeni ve kanıt dürüstlüğünü kapsayan kararlı hata kodlarına sahip 46 örüntülü karşıt-örüntü kataloğu (`ATS-V-AP-001`..`ATS-V-AP-046`). |
 | `arch_composition` | Bileşim cebiri `Shape ⊗ Shape`. |
 | `arch_corpus` | Sandıklar-arası (cross-cog) derlem değişmezleri (döngü tespiti, geçişli yaşam döngüsü gerilemesi). |
 | `arch_mtac` | Modal-Zamansal Mimari Kalkülüs ilkel öğeleri (Decision / Observer / ModalAssertion / TimePoint / ArchProposition). |
+| `arch_probe` | Yürütülebilir karşı-örnek yoklamaları — karşıt-örüntü listesi kodu başına bir yanlışlanabilir `Shape` + `DiagnosticContext` yoklaması. |
+| `arch_rows` | Çıkarım-öncelikli yetenek-satırı cebiri (tepe `⊤` olmayan kafes, köken çarpımı, `carry(T)` bileşimi ve alan-akışı denetimleri). |
 | `arch_counterfactual` | Karşı-olgusal akıl yürütme motoru + metrik çıkarımı. |
 | `arch_adjunction` | Yeniden düzenleme için bitişiklik (adjunction) çözümleyicisi (4 kanonik bitişiklik). |
 | `arch_yoneda` | ATS-V belirtimi §20.7 uyarınca Yoneda-eşdeğerlik denetleyicisi. |
@@ -110,31 +113,33 @@ Yüzey dokümantasyonu için
 |--------|------|
 | `verification_goal` | Birleşik `VerificationGoal` türü — işlev sözleşmelerini, teorem önermelerini ve iyileştirme türü yüklemlerini kapsayan tek doğrulama yüzeyi. |
 | `separation_logic` | Yığın-farkındalıklı ayırma mantığı ilkel öğeleri — durumlu programlar için doğrulama yüzeyi ([ayırma mantığı](./separation-logic.md)). |
-| `cert` | Bir kanıt izi ve yükümlülük özeti taşıyan `SmtCertificate` zarfı (şema sürümlü); otomatik çözücüleri ve kanıt arayıcılarını **TCB dışına** çıkaran mekanizma — hatalı bir motorun sahte kanıtı, kabul edilen teoremlere sızmak yerine yeniden oynatmada başarısız olur. |
+| `cert` | Güvenilmez `SmtCertificate` çözücü zarfı (şema sürümlü, opak iz baytları ve yükümlülük özeti taşır). Opak çözücü izleri denetlenmiş kanıt yeniden yapılandırmasından yoksun olduğu için `replay_smt_cert` zarf üstverisini doğrular ve tanınan tüm zarfları `KernelError::UnsupportedSmtCertificate` ile reddeder; otomatik çözücüler bu zarf tarafından TCB'den çıkarılmaz. |
 | `intrinsic_dispatch` | İçkin tanı dağıtımı. Hesaplanan bayraklar ve atıflar yapısal kanıt üretir; bir ek açıklamanın adlandırdığı teoremi kanıtlamaz. |
 | `inductive` | Tümevarımsal tür kaydı + kesin-pozitiflik gezgini (`K-Pos`). |
 | `infer` | Daha geniş çekirdek yüzeyi için tür çıkarımı mekanizması. |
 
 ---
 
-## 6. Kategorik altyapı {#6-categorical-infrastructure}
+## 6. Kategorik ve kübik altyapı {#6-categorical-and-cubical-infrastructure}
 
 Çekirdeğin önemli bir bölümü, kanıt derlemleri tarafından kullanılan
-∞-kategorik ilkel öğeleri içerir. Her modül adlandırılmış bir matematiksel
-yapıya karşılık gelir:
+∞-kategorik ve kübik ilkel öğeleri içerir. Her modül adlandırılmış bir
+matematiksel yapıya karşılık gelir:
 
 | Modül | Matematiksel yapı |
 |--------|----------------------|
 | `adjoint_functor` | Bitişik Fonktör Teoremi (HTT 5.5.2.9 / Özel AFT) — çözüm-kümesi koşullarından L ⊣ R bitişik çiftleri oluşturan V0 algoritmik çekirdek kuralı. |
 | `cartesian_fibration` | Kartezyen / eş-Kartezyen liflemeler (HTT 3.1) + Düzleştirme / Ters Düzleştirme (HTT 3.2.0.1) — algoritmik çekirdek kuralları. |
-| `cofibration` | Kübik eş-lifleme kalkülüsü — aralık kapsama + yüz-formülü cebiri (M-VVA-FU Sub-2.4-cubical). |
+| `cofibration` | Kübik eş-lifleme kalkülüsü — aralık kapsama ve yüz-formülü cebiri. |
 | `factorisation` | (∞,1)-kategoriler üzerinde çarpanlara ayırma sistemleri — V0 algoritmik çekirdek kuralı (HTT 5.2.8). |
 | `grothendieck` | ∞-Grothendieck inşası (HTT 5.1.4) — algoritmik çekirdek kuralı. |
 | `infinity_category` | Yerel (∞,n)-kategorik çekirdek altyapısı. |
 | `infinity_topos` | (∞,1)-topos altyapısı — algoritmik çekirdek kuralı (Lurie HTT 6.1). |
+| `interval` | Uç nokta eş-liflemelerinden ve lifli evren terimlerinden ayrı, serbest De Morgan aralık cebiri (`IntervalLiteral` / `IntervalExpr`). |
 | `limits_colimits` | (∞,1)-kategorilerde limitler ve eş-limitler — algoritmik çekirdek kuralı (HTT 1.2.13 + HTT 5.5.3 + HTT 4.4). |
 | `pronk_fractions` | Pronk kesirler bikategorisi (Pronk 1996, *Compositio Mathematica* 102.3). |
 | `reflective_subcategory` | Yansıtıcı alt kategoriler (HTT 5.2.7) — algoritmik çekirdek kuralı. |
+| `total_glue` (`total_glue.rs` + `total_glue/equivalence.rs`, `total_glue/partial.rs`, `total_glue/partial/substitution.rs`) | Özelleştirilmiş `Equiv<T, A>` alan izdüşümü ve tek-koordinatlı aralık ikamesi dahil olmak üzere, toplam bir yüz veya sonlu kısmi örtü (`GlueCover`) üzerinde türetilmiş katı `Glue` kuralları. |
 | `truncation` | (∞,1)-kategoriler için n-kesme τ_{≤n} — V0 algoritmik çekirdek kuralı (HTT 5.5.6). |
 | `universe_ascent` | Kategorik-tutarlılık `K-Universe-Ascent` çekirdek kuralı + `UniverseTier` — `M_stack(α)` üst-sınıflandırıcı uygulamalarının evren hiyerarşisinde sağlam biçimde yükseldiğini doğrular. |
 | `whitehead` | (∞,n)-eşdeğerlik için Whitehead ölçütü — V0 algoritmik çekirdek kuralı (HTT 1.2.4.3 genelleştirilmiş). |
@@ -231,10 +236,6 @@ yabancı teorem dışa aktarımı bir sertifika olarak yayımlanmak yerine redde
 | `normalize_cache` | `NormalizeCache` — kararlı bir yapısal özet üzerinde anahtarlanan `support::normalize` / `normalize_with_axioms` / `normalize_with_inductives` için DashMap bellek içi önbelleği; `definitional_eq` hızlı yolu. |
 | `ordinal` | Çekirdek için yerel ordinal aritmetiği — büyük-kardinal uzantılarıyla Cantor normal biçimi; kip-derinlik mekanizması (`depth::m_depth_omega`) ve yansıma kulesi tarafından tüketilir. |
 
-(`support` daha önce burada listelenmişti; artık Katman A'dadır —
-birleşik `normalize_core` sürücüsü onu bir normalleştirici tüketen her
-çekirdek kuralı için yük taşıyan hale getirir.)
-
 ---
 
 ## 12. Kütüphane giriş noktası {#12-the-library-entry-point}
@@ -247,21 +248,21 @@ birleşik `normalize_core` sürücüsü onu bir normalleştirici tüketen her
 
 ## 13. Modül sayısı özeti {#13-module-count-summary}
 
-```
-Katman A — indirgenemez çekirdek                : 10 modül
-Katman B — diferansiyel / kayıt defteri         :  3 modül
-Katman C — üst-sağlamlık                        :  4 modül (proof_checker_meta dahil)
-ATS-V                                           : 12 modül (arch_capability_inference + arch_transitive dahil)
-Doğrulama hedefleri / dağıtıcılar               :  6 modül
-Kategorik altyapı                               : 14 modül
-Sağlamlık bağdaştırıcıları                      :  8 modül + soundness/ alt modülü (12 dosya)
-Kod üretimi tasdiki                             :  1 modül
-Taktikler / kanıt ağacı                         :  5 modül
-Gidiş-dönüş / çapraz biçim                      :  2 modül
-Performans / önbellekleme                       :  2 modül
-Kütüphane giriş noktası                         :  1 modül (lib.rs)
-                                                ─────
-                                                  toplam 79 dosya
+```text
+Katman A — indirgenemez çekirdek ve çekirdek sözdizimi : 12 dosya
+Katman B — diferansiyel / kayıt defteri                 :  3 dosya (kernel_registry.rs içindeki KernelV0Kernel dahil)
+Katman C — üst-sağlamlık                                :  4 dosya
+ATS-V                                                   : 14 dosya (arch_probe, arch_rows, arch_capability_inference, arch_transitive dahil)
+Doğrulama hedefleri / dağıtıcılar                       :  6 dosya
+Kategorik ve kübik altyapı                              : 19 dosya (16 üst düzey + total_glue/ altında 3 dosya)
+Sağlamlık bağdaştırıcıları                              : 20 dosya (8 üst düzey + soundness/ altında 12 dosya)
+Kod üretimi tasdiki                                     :  1 dosya
+Taktikler / kanıt ağacı                                 :  5 dosya
+Gidiş-dönüş / çapraz biçim                              :  2 dosya
+Performans / önbellekleme                               :  2 dosya
+Kütüphane giriş noktası                                 :  1 dosya (lib.rs)
+                                                        ──────────
+                                                          toplam 89 .rs dosyası
 ```
 
 Katman A indirgenemez çekirdek (`proof_checker.rs` + her çekirdek kuralının

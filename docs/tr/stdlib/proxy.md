@@ -5,7 +5,7 @@ status: partial
 status_detail: "Şemsiye, yük dengeleyici, hız sınırlayıcı ve yukarı akış havuzu paketleri yorumlayıcı altında regression-only durumundadır; devre kesici, sağlık denetimi ve yeniden deneme paketleri canlı saat ve yukarı akış aktarım fikstürlerini bekleyen kısmi kapsama sahiptir."
 locale: "tr"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "2c100717561bc111"
+canonicalSha256: "6acd09110ed2a450"
 slug: "/tr/docs/stdlib/proxy"
 ---
 
@@ -35,7 +35,7 @@ aracılığıyla bir Weft ara yazılım yığını içinde doğrudan birleşir.
 | Yük dengeleyici | `core.net.proxy.loadbalancer` | `LoadBalancer` (`RoundRobin`, `Random`, `WeightedLeastConn`), `UpstreamEntry`, `LbPool` |
 | Devre kesici | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`, `CircuitBreakerHandler` — üç durumlu hata kesicisi |
 | Yeniden deneme | `core.net.proxy.retry` | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` |
-| Hız sınırlama | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` |
+| Hız sınırlama | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter`, `LimiterFactory`, `DEFAULT_MAX_KEYS` |
 
 ## Yukarı akış bağlantı havuzu (`upstream_pool`) {#upstream-connection-pool-upstreampool}
 
@@ -270,22 +270,55 @@ sarın veya kilitsiz atomik jeton kovası ara yazılım katmanı için
 
 ### Anahtarlı sınırlayıcılar (`KeyedRateLimiter`) {#keyed-limiters-keyedratelimiter}
 
+`KeyedRateLimiter<K: Hash + Eq, L>`, ilk kabulde anahtar başına (istemci IP'si, kiracı veya API belirteci gibi) bağımsız bir sınırlayıcıyı tembel biçimde oluşturur ve [`core.collections.lru.LruCache<K, L>`](/tr/docs/stdlib/collections#caches) aracılığıyla anahtar kardinalitesini O(1) zamanda sınırlar:
+
 ```verum
+public const DEFAULT_MAX_KEYS: Int = 65_536;
+
 public type LimiterFactory<L> is protocol {
     fn build(&self) -> L;
 };
 
 public type KeyedRateLimiter<K: Hash + Eq, L> is {
-    limiters: Map<K, L>,
-    factory:  Heap<dyn LimiterFactory<L>>,
+    limiters: LruCache<K, L>,
+    factory:  KeyedFactory<L>,
 };
 ```
 
-`KeyedRateLimiter<K, L>` şu anda `new(factory)`, `len(&self) -> Int` ve
-`keys(&self) -> Int` sunan sınırsız bir `Map<K, L>` iskelesidir. Henüz LRU/kapasite
-tahliyesi veya bir `try_admit` dağıtım yöntemi **gerçekleştirmez**. Açık bir
-anahtar sınırlama veya tahliye katmanıyla sarmalamadan güvenilmeyen anahtar
-uzaylarına sınırsız bir IP başına veya belirteç başına eşlem açmayın.
+| Yöntem | İmza | Davranış |
+| --- | --- | --- |
+| `new` | `fn(factory: Heap<dyn LimiterFactory<L>>) -> KeyedRateLimiter<K, L>` | `DEFAULT_MAX_KEYS` (`65_536`) kapasiteli anahtarlı sınırlayıcı oluşturur |
+| `with_max_keys` | `fn(factory: Heap<dyn LimiterFactory<L>>, max_keys: Int) -> KeyedRateLimiter<K, L>` | Açık bir LRU sınırı ile anahtarlı sınırlayıcı oluşturur (`max_keys < 1` değeri `1` olarak kelepçelenir) |
+| `from_fn` | `fn(builder: fn() -> L, max_keys: Int) -> KeyedRateLimiter<K, L>` | `dyn LimiterFactory<L>` kutulaması olmadan yalın bir kurucu işlevden anahtarlı sınırlayıcı oluşturur |
+| `try_admit` | `fn(&mut self, key: K, cost: UInt64, now: Instant) -> RateDecision` *(gereksinimler: `K: Hash + Eq + Clone`, `L: RateLimiter`)* | Yeniliği (recency) günceller ve `LruCache.get_mut` aracılığıyla mevcut sınırlayıcıya devreder; görülmemiş anahtarlar için tembel biçimde yeni sınırlayıcı üretir ve `max_keys` sınırında en az yakın zamanda kullanılan anahtarı çıkarır |
+| `len` / `keys` | `fn(&self) -> Int` | Şu anda tutulan canlı anahtar sayısını döndürür |
+| `max_keys` | `fn(&self) -> Int` | Yapılandırılan LRU anahtar kapasitesini döndürür |
+| `evictions` | `fn(&self) -> UInt64` | LRU kapasite baskısıyla çıkarılan anahtarların birikimli sayısını döndürür |
+| `contains_key` | `fn(&self, key: &K) -> Bool` | Yeniliği değiştirmeden üyeliği denetler |
+| `remove` | `fn(&mut self, key: &K) -> Bool` | `key` anahtarını hemen kaldırır; mevcut idiyse `true` döndürür |
+| `clear` | `fn(&mut self)` | İzlenen tüm anahtarları düşürür ve `evictions()` sayacını koruyarak LRU sırasını sıfırlar |
+
+```verum
+mount core.net.proxy.rate_limit.{
+    KeyedRateLimiter, TokenBucket, RateDecision, CHEAP_COST,
+};
+mount core.time.instant.{Instant};
+
+fn make_bucket() -> TokenBucket {
+    TokenBucket.new(10_u64, 5_u64)
+}
+
+fn admit_client(client_ip: Text) -> Bool {
+    let mut limiter: KeyedRateLimiter<Text, TokenBucket> =
+        KeyedRateLimiter.from_fn(make_bucket, 4_096);
+    match limiter.try_admit(client_ip, CHEAP_COST, Instant.now()) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_) => false,
+    }
+}
+```
+
+Tek başına sınırlayıcılar gibi `KeyedRateLimiter` da tek sahipli `&mut self` türüdür; eşzamanlı görevler arasında paylaşırken bunu `Shared<Mutex<KeyedRateLimiter<K, L>>>` içine sarın.
 
 ## Weft ardışık düzeninde birleştirme {#composition-in-a-weft-pipeline}
 
@@ -334,6 +367,7 @@ Katmanları birleştirirken temel mimari sınırlar:
 | Bileşen | Eşzamanlama modeli | Sıcak yol maliyeti |
 | --- | --- | --- |
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Tek sahipli `&mut self` (atomik yok) | Tamsayı aritmetiği + çağıran tarafından sağlanan `Instant` |
+| `KeyedRateLimiter.try_admit` | Tek sahipli `&mut self` (paylaşım için `Shared<Mutex<...>>` içine sarın) | Ortalama O(1) `LruCache.get_mut` dokunuşu + kapasite aşımında O(1) LRU tahliyesi |
 | `RateLimitLayer` (`weft.backpressure`) | Kilitsiz atomik CAS döngüsü (`AcqRel` / `Acquire`) | Alt jeton atomik dolumu + CAS çekimi |
 | `CircuitBreakerLayer` | Paylaşılan atomikler (`Acquire` / `Release` / `AcqRel`) | `Closed` durumunda tek atomik durum yüklemesi |
 | `RetryBudget.try_consume` | Paylaşılan `AtomicInt` (`AcqRel` fetch-sub, altı taşmada geri yükle) | Yeniden deneme girişimi başına tek atomik RMW |
@@ -345,7 +379,6 @@ Katmanları birleştirirken temel mimari sınırlar:
 
 | Özellik | Geçerli durum |
 | --- | --- |
-| `KeyedRateLimiter` dağıtımı ve tahliyesi | Yalnızca sınırsız eşlem iskelesi (`new`, `len`, `keys`); `try_admit` veya LRU tahliyesi yok |
 | Maglev / tutarlı özetleme ve iki seçenek gücü | Gerçekleştirilmemiştir |
 | Yukarı akış bağlantısı başına HTTP/2 çoklama | Gerçekleştirilmemiştir — `UpstreamPool` bir seferde tek TCP akışı kiralar |
 | `UpstreamPool` içinde TLS yükseltmesi | Yalnızca düz TCP; kiralanan akışları `core.net.tls.TlsStream` ile sarın |

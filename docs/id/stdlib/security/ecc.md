@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Implementasi pure-Verum untuk Ed25519, NIST P-256, X25519, ECVRF, dan BLS12-381. Suite kesesuaian di bawah core-tests/security/ecc/* belum terverifikasi dalam inventaris; X25519 mereproduksi vektor RFC 7748 di bawah interpreter dan BLS12-381 berjalan secara natif di AOT Tingkat 1."
 locale: "id"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "3671fdd4973d7c34"
+canonicalSha256: "1dfd361837922c22"
 slug: "/id/docs/stdlib/security/ecc"
 ---
 
@@ -701,6 +701,24 @@ fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 // Aggregate-verify (masing-masing penanda tangan memiliki pesan sendiri).
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
 ```
+
+### `BlsError` {#blserror}
+
+```verum
+public type BlsError is
+    | InvalidPoint(Text)
+    | InvalidScalar
+    | InvalidPublicKey
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | AggregateMismatch(Text)
+    | ThresholdRebuildFailed(Text)
+    | BackendNotReady;
+```
+
+`BlsError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`, yang
+memungkinkan asersi kesetaraan langsung (`==` / `!=`) dan diagnostik terformat
+di seluruh delapan varian galat tersebut.
 
 ### Ambang (Shamir t-dari-n) {#threshold-t-of-n-shamir}
 

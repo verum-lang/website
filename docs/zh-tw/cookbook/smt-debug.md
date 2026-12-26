@@ -3,7 +3,7 @@ title: 除錯 SMT 驗證失敗
 description: "當求解器無法證明你的驗證義務時 — 一份診斷作戰手冊。"
 locale: "zh-tw"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e498a9611cf152aa"
+canonicalSha256: "37a6bc577dac9059"
 slug: "/zh-tw/docs/cookbook/smt-debug"
 ---
 
@@ -22,7 +22,7 @@ slug: "/zh-tw/docs/cookbook/smt-debug"
 
 ### 閱讀反例 {#read-the-counter-example}
 
-`verum verify` 印出的是逐函式報告，而非錨定至原始碼行號的診斷訊息。以下直接擷取（非重構）自 `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }` 的最小後置條件違反輸出：
+`verum verify` 印出的是逐函式報告，而非錨定至原始碼行號的診斷訊息。例如，驗證 `fn abs_maybe(x: Int) -> Int where ensures result > 0 { x }` 會產生：
 
 ```
 Verification Report:
@@ -112,7 +112,7 @@ forall x: Int where 0 <= x && x <= max. P(x)
 @verify(thorough) fn nonlinear_fn(...) -> ... { ... }
 ```
 
-`thorough` 會平行競速所有可用的求解器配接器與基於策略的證明搜尋，並採用最先成功的結果。否則，請提供能將推理線性化的引理。
+`@verify(thorough)` 會在形式化 SMT 組合策略之上加入更深層的不變量合成，而 `@verify(reliable)` 則會跨多個配接器交叉驗證求解器判定結果。否則，請提供能將推理線性化的引理。
 
 #### 6. 輔助函式從未被反射 {#6-the-helper-never-reflected}
 
@@ -138,8 +138,9 @@ forall x: Int where 0 <= x && x <= max. P(x)
 3. **升級驗證策略**：
 
    ```verum
-   @verify(thorough)    // 讓 SMT 層與證明搜尋平行競速
-   @verify(certified)   // thorough + 正交交叉驗證
+   @verify(thorough)    // 形式化 SMT 組合策略 + 完整不變量檢查
+   @verify(reliable)    // 跨多個配接器的交叉求解器共識
+   @verify(certified)   // 由證明核心重新檢查證明憑證
    ```
 
    能力路由器已會將非線性 / 字串 / 有限模型尋找目標派送至最強的可用配接器，並將線性整數算術（LIA） / 位元向量 / 陣列目標派送至成本最低的配接器，因此你無須手動指定後端 — 升級驗證策略才是正確的調整手段。
@@ -154,11 +155,14 @@ forall x: Int where 0 <= x && x <= max. P(x)
    { by induction a { ... } }
    ```
 
-5. **謹慎使用 `assume`** 來修剪搜尋空間：
+5. **僅將 `assume` 作為最後手段的 `unsafe` 前提**（儘可能優先使用已證明的 `lemma` 或受檢的 `assert(...)` — 錯誤的 `assume` 在執行期屬於未定義行為）：
 
    ```verum
+   mount core.intrinsics.control.assume;
+
    if !likely_to_help { return result; }
-   assume(condition_that_holds);       // 給予求解器的提示
+   // SAFETY: 呼叫端不變量保證此處 `condition_that_holds` 成立。
+   unsafe { assume(condition_that_holds); }
    // ... 函式其餘部分 ...
    ```
 
@@ -171,12 +175,12 @@ forall x: Int where 0 <= x && x <= max. P(x)
 - **空集合**：大小為零會破壞許多不變量。請加上 `self.len() > 0` 精化約束或明確處理空集合情況。
 - **幽靈欄位（Ghost field）**：值未受約束的欄位。請加上將其與可觀察狀態連結起來的不變量。
 
-### 作戰手冊 —「組合策略意見分歧」 {#playbook-portfolio-disagreement}
+### 作戰手冊 —「求解器意見分歧」 {#playbook-solver-disagreement}
 
-使用 `@verify(thorough)` 時，多個配接器會針對同一個義務競速。如果其中兩個回傳相互衝突的判定結果，這可能是潛在的求解器錯誤，而非你的程式碼缺陷。處理步驟：
+使用 `@verify(reliable)` 時，多個求解器配接器會檢查同一個義務並必須達成共識。如果其中兩個回傳相互衝突的判定結果，這可能是潛在的求解器錯誤，而非你的程式碼缺陷。處理步驟：
 
-1. **單獨重新執行每一種策略**，觀察是哪個配接器產出了哪個判定結果。
-2. **檢查是否發生逾時** — 有時候由於資源限制，同一個 `unknown` 結果會被某個工具回報為 `sat`，卻被另一個工具回報為 `unsat`。
+1. **檢視原始查詢與協定追蹤紀錄**：使用 `verum verify --dump-smt <DIR>` 與 `verum verify --solver-protocol`。
+2. **檢查是否發生逾時** — 有時候資源限制下的 `unknown` 結果在不同配接器之間會以不同方式呈現。
 3. **提交錯誤報告**並附上最小重現範例 — 同時回報給 Verum 與上游求解器維護者。
 
 ### 一般技巧 {#general-tips}
@@ -184,7 +188,7 @@ forall x: Int where 0 <= x && x <= max. P(x)
 - **從小處著手**：在整個專案全面加上 `@verify(formal)` 之前，先完整驗證一個簡短的函式。
 - **增量證明**：將子主張證明為具名 `lemma`，讓主定理可以透過 `apply` 套用。
 - **留意快取**：如果你只修改了函式主體，而求解器卻突然報錯，請嘗試執行 `verum smt-stats --reset`。
-- **印出除錯資訊**：`verum verify --trace obligation_id=push_postcond#1` 會逐步顯示 SMT 互動過程。
+- **印出除錯資訊**：執行 `VERUM_TRACE_PROOFS=1 verum verify <file>` 可取得策略搜尋追蹤紀錄，執行 `verum verify --solver-protocol <file>` 可在 stderr 上記錄每道求解器指令與回應（`[→]` / `[←]`），或執行 `verum verify --profile-obligation --function <name> <file>` 來量測單一函式上每個合約子句的耗時。
 
 ### 延伸閱讀 {#see-also}
 

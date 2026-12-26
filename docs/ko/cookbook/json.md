@@ -3,7 +3,7 @@ title: JSON 파싱 및 검증
 description: 런타임 텍스트를 JsonValue로 파싱하고, 애플리케이션 필드를 검증하며, JSON 출력을 생성합니다.
 locale: "ko"
 canonicalId: "cookbook/json"
-canonicalSha256: "4007b10dbd384079"
+canonicalSha256: "d5988b52ec5fe3f0"
 slug: "/ko/docs/cookbook/json"
 ---
 
@@ -57,14 +57,14 @@ fn parse_config(source: &Text) -> Result<ServerConfig, ConfigError> {
         Maybe.Some(fields) => fields,
         Maybe.None => return Result.Err(ConfigError.Schema("expected an object")),
     };
-    let host = match fields.get(&"host") {
+    let host = match fields.get("host") {
         Maybe.Some(item) => match item.as_string() {
             Maybe.Some(text) => text,
             Maybe.None => return Result.Err(ConfigError.Schema("host must be a string")),
         },
         Maybe.None => return Result.Err(ConfigError.Schema("host is required")),
     };
-    let port = match fields.get(&"port") {
+    let port = match fields.get("port") {
         Maybe.Some(item) => match item.as_int() {
             Maybe.Some(number) => number,
             Maybe.None => return Result.Err(ConfigError.Schema("port must be an integer")),

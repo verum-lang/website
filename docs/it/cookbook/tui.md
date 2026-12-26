@@ -3,7 +3,7 @@ title: Una semplice TUI con il ciclo Elm
 description: "Model / update / view — un contatore interattivo con core.term."
 locale: "it"
 canonicalId: "cookbook/tui"
-canonicalSha256: "a7f49f744395e277"
+canonicalSha256: "855502c851096642"
 slug: "/it/docs/cookbook/tui"
 ---
 
@@ -122,8 +122,9 @@ L'input da terminale (tastiera, mouse, ridimensionamento, incolla, focus) arriva
 tramite `handle_event(&self, event: Event) -> Maybe<Self.Msg>`. Le sorgenti
 basate sul tempo e sugli stream usano
 `subscriptions(&self) -> Subscription<Self.Msg>` con
-`core.term.app.subscription.interval(1.secs(), on_tick)`, `every`, `once`,
-`sub_from_stream` e `sub_batch`.
+`core.term.app.subscription.{interval, every, once, from_stream, batch}`
+(riesportati da `core.term.app` come `interval`, `every`, `once`,
+`sub_from_stream` e `sub_batch`).
 
 ### Disporre i widget a livelli {#layering-widgets}
 

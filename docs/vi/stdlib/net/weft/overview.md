@@ -6,13 +6,13 @@ status: regression-only
 status_detail: "Nhánh gộp core-tests/net/weft chỉ giữ mức bao phủ regression-only; các bộ kiểm thử mô-đun con riêng lẻ của Weft vẫn chưa được xác minh, và việc phục vụ listener/tắt máy đầu-cuối ở mã gốc cần xác thực riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "4f2027619f856b43"
+canonicalSha256: "3d6838dc77e6ae0c"
 slug: "/vi/docs/stdlib/net/weft/overview"
 ---
 
 # `core.net.weft` — Khung máy chủ Weft {#core-net-weft-weft-server-framework}
 
-Weft (**Ring 5 — domain** trong `core/rings.toml`) là khung máy chủ HTTP và middleware định kiểu của Verum. Nó kết hợp các đường ống `Service`/`Layer` có thể lắp ghép và định tuyến cây cơ số (radix-tree) với xác thực đường dẫn kiểm tra vị từ (`refined_routes`), các thuộc tính tính toán được trình biên dịch suy diễn trên middleware, cơ chế giám sát theo phong cách OTP (`core.runtime.supervisor`) và các nursery kết nối đồng thời có cấu trúc.
+Weft (**Ring 5 — domain** trong `core/rings.toml`) là khung máy chủ HTTP và middleware định kiểu của Verum. Nó kết hợp các đường ống `Service`/`Layer` có thể lắp ghép và định tuyến cây cơ số (radix-tree) với xác thực đường dẫn kiểm tra vị từ (`refined_routes`), xác thực SPIFFE JWT-SVID và X.509-SVID thuần Verum (`spiffe`), các thuộc tính tính toán được trình biên dịch suy diễn trên middleware, cơ chế giám sát theo phong cách OTP (`core.runtime.supervisor`) và các nursery kết nối đồng thời có cấu trúc.
 
 :::caution{title="Phạm vi bao phủ của listener và tắt máy"}
 Các cơ chế kiểm soát chuyên biệt của trình thông dịch và mã gốc bảo toàn trạng thái đã lưu thông qua `Shared<AtomicBool>` và `Shared<AtomicInt>`. Các kiểm tra nguyên tử này không thiết lập được một vòng đời listener, hủy bỏ hay tắt máy hoàn chỉnh.
@@ -62,7 +62,7 @@ Tất cả các mô-đun con dưới đây đều được tái xuất từ mô-
 | `core.net.weft.listener` | [Listener](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
 | `core.net.weft.backpressure` | [Áp lực ngược](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
 | `core.net.weft.adaptive` | [Áp lực ngược](./backpressure) | `AdaptiveConcurrencyLayer` (thuật toán Vegas) |
-| `core.net.weft.spiffe` | [Định danh SPIFFE](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection` |
+| `core.net.weft.spiffe` | [Định danh SPIFFE](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection`, `validate_jwt_svid`, `validate_jwt_svid_at`, `validate_x509_svid`, `validate_x509_svid_at` |
 | `core.net.weft.dst` | [Kiểm thử mô phỏng](./dst) | `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `SimConfig`, `WeftSimulator` |
 
 ### Các mô-đun ứng dụng, giao thức, đo từ xa & tài nguyên {#application-protocol-telemetry-resource-modules}
@@ -75,7 +75,7 @@ Tất cả các mô-đun con dưới đây đều được tái xuất từ mô-
 | `core.net.weft.timeout` | Hạn chót yêu cầu | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
 | `core.net.weft.tls` | Phục vụ TLS 1.3 | `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` trên `core.net.tls` |
 | `core.net.weft.http2` | HTTP/2 văn bản rõ / đóng khung | `Http2Limits` (giới hạn Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()` |
-| `core.net.weft.http3` / `h3` | Phục vụ HTTP/3 & QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WarpQuicConfig`, `WarpH3Server<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
+| `core.net.weft.http3` / `h3` | Phục vụ HTTP/3 & QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
 | `core.net.weft.zero_rtt_gate` | Phòng chống phát lại 0-RTT | `ZeroRttGateLayer` từ chối các yêu cầu dữ liệu sớm mặc định bằng HTTP 425 trong khi bảo toàn lỗi của handler bên trong |
 | `core.net.weft.websocket` | Máy chủ WebSocket | Bắt tay RFC 6455, lắp ráp lại khung tiếp nối, tự động PONG, phản hồi Close, `WsServer<H>`, `WsHandler`, `WsSession` |
 | `core.net.weft.rpc` | RPC tương thích Connect / gRPC | 17 mã trạng thái kèm ánh xạ HTTP, `rpc_unary()` |

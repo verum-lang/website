@@ -4,7 +4,7 @@ title: Bukti
 description: "Dokumentasi Verum: Bukti."
 locale: "id"
 canonicalId: "verification/proofs"
-canonicalSha256: "f51d4da76e665320"
+canonicalSha256: "c7ec3f77159fe006"
 slug: "/id/docs/verification/proofs"
 ---
 
@@ -68,7 +68,7 @@ Produksi `tactic_name` pada tata bahasa mencantumkan nama-nama berikut:
 | `contradiction` | menurunkan kontradiksi (*false*) dari himpunan hipotesis |
 | `induction x`   | induksi struktural pada `x` |
 | `cases x`       | pemisahan kasus (*case-split*) pada `x` |
-| `rewrite [= lemma]` | menulis ulang menggunakan sebuah lema |
+| `rewrite lemma` / `rewrite < lemma` | menulis ulang menggunakan sebuah lema (`<` opsional membalik arah; `at h` opsional menargetkan hipotesis; `rw` adalah singkatan) |
 | `unfold name`   | membuka (*unfold*) sebuah definisi |
 | `apply lemma`   | menerapkan lema bernama |
 | `exact term`    | menutup dengan term yang diberikan |
@@ -99,12 +99,12 @@ focus(n) { T }               // terapkan T hanya ke sasaran nomor n
 have   h : T by ...          // memperkenalkan asumsi lokal beserta buktinya
 show   goal                  // menegaskan apa yang sedang kita buktikan
 suffices T by ...            // mereduksi hingga cukup menunjukkan T
-obtain (a, b) by ex          // mendekonstruksi sebuah eksistensial
+obtain (a, b) from ex        // mendekonstruksi sebuah eksistensial
 qed                          // menutup sasaran saat ini (terminal)
 ```
 
-Taktik pengguna memperluas himpunan ini melalui `@tactic meta fn` (lihat
-**Ekstensibilitas taktik** di bawah).
+Taktik pengguna memperluas himpunan ini melalui kata kunci deklarasi `tactic`
+(lihat **Ekstensibilitas taktik** di bawah).
 
 ## `calc` — penalaran ekuasional {#calc-equational-reasoning}
 
@@ -141,8 +141,8 @@ Taksonomi aturan lengkapnya menyebutkan 38 aturan kernel bernama
 lengkap dan batas penegakan pastinya (aturan `HComp` dan `Glue` bernama
 saat ini mengembalikan `UnsupportedCubical`, dan `replay_smt_cert` memvalidasi
 amplop sertifikat serta hash kewajiban sebelum mengembalikan
-`KernelError::UnsupportedSmtCertificate` hingga rekonstruksi terperiksa
-aturan-demi-aturan tersedia). Pemutaran ulang bukti tertutup portabel
+`Err(KernelError.UnsupportedSmtCertificate)` — sertifikat SMT tidak
+dipercaya atau diputar ulang di dalam kernel). Pemutaran ulang bukti tertutup portabel
 (`verum-native/1` dan `verum-native-funext/1` opsional) berjalan melalui
 pemeriksa substitusi + NbE ganda milik `verum_proof`, dan teorema tingkat atas
 eksak (termasuk hipotesis hukum dependen rank-2 khusus-meta
@@ -155,14 +155,17 @@ yang salah-tipe (*ill-typed*) yang ditolak oleh kernel; taktik tidak dapat
 menyelundupkan teorema palsu melewati gerbang tersebut.
 
 `@verify(certified)` selain itu menjalankan validasi silang melalui teknik
-verifikasi ortogonal (melalui `solve_cross_validate` di
-`verum_smt::backend_switcher`) dan, jika berhasil, memancarkan
-`.verum-cert` yang membawa term bukti beserta daftar dependensi
-aksioma kerangka kerjanya. Lihat
+verifikasi ortogonal (via `solve_cross_validate` di
+`verum_smt::backend_switcher`) dan pemeriksaan pembentukan kernel. Sertifikat
+bukti asli tertutup menggunakan format `.vproof` / `verum-native/1` yang
+diperiksa ulang melalui `verum check-proof`. Perhatikan bahwa `verum export`
+mendukung `typed-ir` dan `owl2-fs` serta menolak format asisten pembuktian
+eksternal (Lean, Coq, Agda, Dedukti, Metamath) dengan kode keluar `106` sebelum
+menulis berkas apa pun — lihat [Ekspor bukti](./proof-export.md). Lihat
 **[Arsitektur → kernel tepercaya](/id/docs/architecture/trusted-kernel)**
 untuk himpunan aturan lengkapnya dan
 **[Aksioma kerangka kerja](/id/docs/verification/framework-axioms)** untuk cara
-hasil yang dipostulatkan muncul dalam amplop sertifikat.
+hasil yang dipostulatkan diaudit di seluruh korpus.
 
 ## Bytecode pembawa bukti {#proof-carrying-bytecode}
 
@@ -208,8 +211,8 @@ lemma map_length<A, B>(xs: List<A>, f: fn(A) -> B):
 ```verum
 lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
     proof by cases x {
-        case None    => qed
-        case Some(n) => qed
+        case Maybe.None    => qed
+        case Maybe.Some(n) => qed
     }
 }
 ```
@@ -228,17 +231,28 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## Ekstensibilitas taktik {#tactic-extensibility}
 
-Pengguna dapat mendefinisikan taktik kustom melalui `meta fn` (lihat
-**[Metaprogramming](/id/docs/language/meta/overview)**):
+Pengguna dapat mendefinisikan taktik kustom yang dapat digunakan ulang dengan
+kata kunci deklarasi `tactic` (`grammar/verum.ebnf` `tactic_decl`):
 
 ```verum
-@tactic
-meta fn my_tactic(goal: quote) -> quote { ... }
+tactic ring_then_smt() {
+    first {
+        ring;
+        simp;
+        smt
+    }
+}
 
-theorem foo() -> ... {
-    by my_tactic;
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_then_smt()
 }
 ```
+
+Lihat **[DSL Taktik](./tactic-dsl.md)** untuk taktik berparameter, aljabar
+kombinator, primitif pemrograman meta, dan pustaka taktik standar
+(`core.proof.tactics`).
 
 ## Lihat juga {#see-also}
 

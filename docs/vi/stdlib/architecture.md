@@ -5,7 +5,7 @@ description: "Thư viện Hệ thống Kiểu Kiến trúc ATS-V — các nguyê
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "f9aa41ca948c65fd"
+canonicalSha256: "59f8bbf8112d29f9"
 slug: "/vi/docs/stdlib/architecture"
 ---
 
@@ -90,12 +90,13 @@ fn check_arch_invariants() {
 
 ### Phạm vi cưỡng chế {#enforcement-scope}
 
-- **Cổng kiểm tra bao phủ thư viện chuẩn:** bài kiểm thử đối chiếu hai phía
+- **Cổng kiểm tra bao phủ thư viện chuẩn:** mức độ bao phủ chứng thực
+  `@arch_module(...)` trên toàn `core/` đã hoàn chỉnh — mọi tệp `.vr` có phần
+  đầu tệp `module core;` hoặc `module core.<path>;` đều khai báo một ranh giới
+  mô-đun `@arch_module(...)` đơn lẻ hợp lệ sau khi phân tích cú pháp, được cưỡng
+  chế liên tục bởi bài kiểm thử đối chiếu hai phía
   `pin_universal_arch_module_coverage_in_core` trong
-  `crates/verum_kernel/tests/k_arch_v_alignment.rs` duyệt qua các tệp `.vr`
-  dưới `core/` và kiểm tra mọi tệp có phần đầu tệp `module core;` hoặc
-  `module core.<path>;`. Mỗi ranh giới mô-đun như vậy phải mang một
-  khai báo `@arch_module(...)` đơn lẻ hợp lệ sau khi phân tích cú pháp.
+  `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 - **Những gì bị loại trừ hoặc từ chối:** các tệp không có phần đầu `module core...;`
   không bị cổng kiểm tra thư viện chuẩn đó kiểm tra. Các chú thích nhắc tới
   `@arch_module`, thuộc tính đặt trên hàm và thuộc tính đặt trên mô-đun con nội
@@ -193,7 +194,8 @@ bên trong `@arch_module(...)`, được ghim bởi
 ### `ArchParseError` {#archparseerror}
 
 `core.architecture.parse` công khai kiểu liệt kê `ArchParseError` năm biến thể
-và `arch_parse_error_tag(e: ArchParseError) -> Text`:
+— triển khai `Display`, `Debug`, `PartialEq`, và `Eq` —
+cùng với `arch_parse_error_tag(e: ArchParseError) -> Text`:
 
 | Biến thể | `arch_parse_error_tag` | Khi nào phát sinh |
 | --- | --- | --- |

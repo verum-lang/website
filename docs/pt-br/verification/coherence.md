@@ -1,26 +1,28 @@
 ---
-title: Coerência operacional (prévia da stdlib para VVA-6)
+title: "Coerência operacional (superfície VVA-6 da stdlib)"
 sidebar_position: 20
-description: "Documentação do Verum: Coerência operacional (prévia da stdlib para VVA-6)."
+description: "Portadores da biblioteca padrão, vereditos de decidibilidade em três valores e níveis de verificação para coerência operacional alpha-cert / epsilon-cert."
 locale: "pt-br"
 canonicalId: "verification/coherence"
-canonicalSha256: "26eb6cd71c3339b1"
+canonicalSha256: "57d4b9c9585abee3"
 slug: "/pt-br/docs/verification/coherence"
 ---
 
-# Coerência operacional (prévia da stdlib para VVA-6, M4.E) {#operational-coherence-vva-6-stdlib-preview-m4-e}
+# Coerência operacional (superfície VVA-6 da stdlib) {#operational-coherence-vva-6-stdlib-surface}
 
-O capítulo **VVA-6** da Parte B de VVA exige uma regra de núcleo que decida
-a correspondência α-cert ⟺ ε-cert (a dualidade AC/OC de MSFS §10 +
-Diakrisis 18.T₁ / 18.T₂ / 18.T₃). A regra de núcleo completa está bloqueada por
-pré-impressão na camada do núcleo; **M4.E** entrega a superfície do lado da biblioteca padrão
-na qual a regra do núcleo se acoplará quando chegar.
+O capítulo **VVA-6** da Parte B de VVA especifica uma disciplina de coerência
+operacional que relaciona α-certificados e ε-certificados (a dualidade AC/OC de
+MSFS §10 e Diakrisis 18.T₁, 18.T₂ e 18.T₃). Embora a regra de decisão completa
+no nível do núcleo permaneça pendente, a biblioteca padrão fornece o protocolo
+portador tipado, a representação da testemunha de ida e volta, o veredito de
+decidibilidade em três valores e a superfície de nível de verificação consumidos
+tanto pelo código do usuário quanto pelo caminhante de auditoria.
 
-## Escada de verificação de três estratégias {#three-strategy-verify-ladder}
+## Estratégias coerentes na escada de verificação {#coherent-strategies-on-the-verification-ladder}
 
-As estratégias `@verify(...)` correspondentes já estão integradas no
-lado Rust (`verum_ast::attr::VerificationMode`) e agora espelhadas na
-biblioteca padrão do Verum (`core/verify/level.vr::VerificationLevel`):
+As três estratégias de coerência operacional são definidas de forma idêntica na
+AST do compilador (`verum_ast::attr::VerificationMode`) e na biblioteca padrão
+(`core.verify.level.VerificationLevel`):
 
 | Estratégia | ν | Comportamento |
 |---|:-:|---|
@@ -28,24 +30,30 @@ biblioteca padrão do Verum (`core/verify/level.vr::VerificationLevel`):
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + monitor ε em tempo de execução. Limitado por rastro; ≤ 5 min |
 | `@verify(coherent)` | ω·2+5 | Verificação bidirecional α/ε (estrita). Exponencial simples; ≤ 30 min |
 
-Antes de M4.E, o `VerificationLevel` da biblioteca padrão tinha apenas as 9 estratégias base;
-o trio Coherent vivia apenas no lado Rust, criando uma divergência
-entre biblioteca padrão e Rust. Após M4.E, ambos os lados concordam em 12 variantes
-(Runtime / Static / Fast / Formal / Proof / Thorough / Reliable /
-Certified / **CoherentStatic / CoherentRuntime / Coherent** /
-Synthesize).
+Ambos os lados expõem todas as 12 variantes de nível de verificação
+(`Runtime`, `Static`, `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`,
+`Certified`, `CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`).
 
-O novo predicado `requires_coherence_checker(level)` retorna `true`
-sse o nível for uma das três variantes Coherent — usado pela bifurcação de
-despacho SMT `verum_smt::coherence` para rotear ao verificador de coerência
-operacional em vez do portfólio padrão.
+O predicado `requires_coherence_checker(level)` retorna `true` sse `level` for
+uma das três variantes Coherent, permitindo que o despacho de verificação
+(`verum_smt::coherence`) roteie obrigações de coerência operacional
+separadamente do portfólio SMT padrão.
 
 ## `core/verify/coherence.vr` — superfície da biblioteca padrão {#core-verify-coherence-vr-stdlib-surface}
 
-O módulo entrega:
+O módulo `core.verify.coherence` exporta a testemunha de ida e volta, o
+classificador de veredito, o protocolo portador bidirecional, projeções
+auxiliares e a instância de referência de identidade:
 
 ```verum
 mount core.verify.coherence;
+
+// Testemunha construtiva para a identidade de ida e volta Diakrisis 108.T
+// α → ε(α) → α(ε(α)) ≃ α e dual ε → α(ε) → ε(α(ε)) ≃ ε.
+@derive(Clone)
+public type RoundTripWitness is
+    | Identity
+    | Explicit { alpha_tag: Text, epsilon_tag: Text };
 
 // Classificador de três valores para correspondência α-cert ⟺ ε-cert.
 public type CoherenceVerdict is
@@ -53,11 +61,17 @@ public type CoherenceVerdict is
     | SemiDecidable { public bound: Text }
     | Undecidable { public reason: Text };
 
+public pure fn coherence_verdict_is_decidable(v: CoherenceVerdict) -> Bool;
+public pure fn coherence_verdict_tag(v: CoherenceVerdict) -> Text;
+
 public type CoherenceCert is protocol {
     fn theorem_identifier(&self) -> Text;
     fn articulation_witness(&self) -> &Articulation;
     fn enactment_witness(&self) -> &Enactment;
-    pure fn is_round_trip_id(&self) -> Bool;
+    pure fn round_trip_witness(&self) -> Maybe<RoundTripWitness>;
+    pure fn is_round_trip_id(&self) -> Bool {
+        self.round_trip_witness() is Maybe.Some(_)
+    }
     pure fn verdict(&self) -> CoherenceVerdict;
 };
 
@@ -68,45 +82,64 @@ public pure fn verify_alpha_epsilon_correspondence<C: CoherenceCert>(
 public pure fn cert_is_production_ready<C: CoherenceCert>(cert: &C) -> Bool;
 ```
 
+`CoherenceVerdict` também implementa `PartialEq`, `Eq`, `Display` e `Debug`.
+
+### Variantes de `RoundTripWitness` {#roundtripwitness-variants}
+
+* **`RoundTripWitness.Identity`** — testemunha construtiva trivial de
+  identidade quando α-cert e ε-cert coincidem por construção (por exemplo,
+  efetuações `epsilon(α)` autoinduzidas).
+* **`RoundTripWitness.Explicit { alpha_tag, epsilon_tag }`** — testemunha
+  explícita carregando as tags pareadas de articulação e efetuação que
+  estabelecem a equivalência de ida e volta.
+
 ### Variantes de `CoherenceVerdict` {#coherenceverdict-variants}
 
-* **`Decidable`** — teorema finitamente axiomatizado; α/ε ambos terminam
-  em tempo exponencial simples conforme Diakrisis 18.T₂. Este é o
-  veredito que o `audit-reports/round-trip.json` do corpus espera para uma
-  linha «pronta para produção».
-* **`SemiDecidable { bound }`** — existe procedimento de semidecisão, mas
-  nenhum limite uniforme de terminação. Caso comum: a axiomatização do arcabouço
-  abrange um cardinal inacessível (Lurie HTT, Schreiber DCCT).
-  `bound` é um texto de citação que descreve o formato do procedimento de
-  semidecisão.
-* **`Undecidable { reason }`** — a correspondência α-cert / ε-cert é
-  indecidível em geral. Caso comum: teoremas MSFS cientes de pilha classificante
-  onde o verificador de equivalência de calibre é co-RE.
+* **`CoherenceVerdict.Decidable`** — teorema finitamente axiomatizado; α/ε
+  ambos terminam em tempo exponencial simples conforme Diakrisis 18.T₂. Este é
+  o veredito esperado para uma linha de coerência pronta para produção.
+* **`CoherenceVerdict.SemiDecidable { bound }`** — existe procedimento de
+  semidecisão sem um limite uniforme de terminação (por exemplo,
+  axiomatizações de arcabouço que abrangem um cardinal inacessível como Lurie
+  HTT ou Schreiber DCCT). `bound` carrega texto de citação descrevendo o
+  formato do procedimento de semidecisão.
+* **`CoherenceVerdict.Undecidable { reason }`** — a correspondência
+  α-cert / ε-cert é indecidível em geral (por exemplo, teoremas MSFS cientes
+  de pilha classificante onde a verificação de equivalência de calibre é
+  co-RE).
+
+`coherence_verdict_is_decidable` retorna `true` apenas para
+`CoherenceVerdict.Decidable`. `coherence_verdict_tag` renderiza `"Decidable"`,
+`"SemiDecidable"` ou `"Undecidable"` para saída de auditoria estruturada.
 
 ### Acessores de `CoherenceCert` {#coherencecert-accessors}
 
-Cada acessor toma emprestado o certificado. Referências à sua articulação e
-efetuação permanecem vinculadas a esse empréstimo. Um certificado concreto e um
-`dyn CoherenceCert` emprestado suportam ambos a classificação. As implementações
-devem manter `is_round_trip_id` e `verdict` puros. A primeira função de
-verificação retorna o veredito declarado do certificado. A verificação de prontidão
-exige tanto uma identidade de ida e volta quanto um veredito decidível.
+Cada acessor toma emprestado o certificado; referências à sua articulação e
+efetuação permanecem vinculadas a esse empréstimo. Tanto certificados concretos
+quanto valores `dyn CoherenceCert` emprestados suportam classificação. As
+implementações devem manter `round_trip_witness`, `is_round_trip_id` e
+`verdict` puros.
+
+`verify_alpha_epsilon_correspondence` retorna o veredito declarado do
+certificado, e `cert_is_production_ready` exige tanto uma testemunha de ida e
+volta presente (`is_round_trip_id()`) quanto um veredito
+`CoherenceVerdict.Decidable`.
 
 | Acessor | Retorna | O que certifica |
 |---|---|---|
 | `theorem_identifier()` | `Text` | Identificador estável para o teorema certificado (usado por caminhantes de auditoria para referência cruzada) |
 | `articulation_witness()` | `&Articulation` | Projeção α-cert do lado AC (arcabouço + citação) |
 | `enactment_witness()` | `&Enactment` | Projeção ε-cert do lado DC (α inferido + ε) |
-| `is_round_trip_id()` | `Bool` | `true` sse `α(ε(α)) ≃ α` E `ε(α(ε)) ≃ ε` (Diakrisis 16.T₁₀ + 108.T) |
+| `round_trip_witness()` | `Maybe<RoundTripWitness>` | Testemunha construtiva para `α(ε(α)) ≃ α` e `ε(α(ε)) ≃ ε`; `Maybe.None` quando nenhuma testemunha de ida e volta é estabelecida |
+| `is_round_trip_id()` | `Bool` | Consulta derivada: `true` sse `round_trip_witness()` for `Maybe.Some(_)` |
 | `verdict()` | `CoherenceVerdict` | Classificação de decidibilidade em três valores |
 
 ## Instância concreta de referência {#concrete-reference-instance}
 
 `IdentityCoherenceCert` é a instância pronta para uso para o caso de identidade
-trivialmente coerente — teoremas cujos α-cert e ε-cert são
-idênticos (por exemplo, teoremas cujo ε é o `epsilon(α)` autoinduzido
-conforme VVA §11.3, onde `α(epsilon(α)) = α` é a ida e volta autoinduzida de
-Diakrisis 108.T):
+trivialmente coerente — teoremas cujos α-cert e ε-cert coincidem (por
+exemplo, teoremas cujo ε é o `epsilon(α)` autoinduzido conforme VVA §11.3,
+onde `α(epsilon(α)) = α` é a ida e volta autoinduzida de Diakrisis 108.T):
 
 ```verum
 public fn identity_coherence_cert(
@@ -116,32 +149,32 @@ public fn identity_coherence_cert(
 ) -> IdentityCoherenceCert;
 ```
 
-A instância sempre relata `is_round_trip_id() == true` e
-`verdict() == Decidable` — efetuações autoinduzidas são finitamente
-axiomatizadas por Diakrisis 18.T₂.
+`IdentityCoherenceCert` retorna `Maybe.Some(RoundTripWitness.Identity)` de
+`round_trip_witness()`, `true` de `is_round_trip_id()` e
+`CoherenceVerdict.Decidable` de `verdict()`.
 
-## Nota arquitetural — acoplamento da regra do núcleo {#architectural-note-kernel-rule-docking}
+## Caminhante de auditoria e fronteira da regra do núcleo {#audit-walker-and-kernel-rule-boundary}
 
-Antes de M4.E, os marcadores `@verify(coherent)` correspondentes no corpus MSFS /
-Diakrisis despachavam por meio de `verum audit --coherent`, que
-relatava `Status::Pending` para cada linha — a superfície de auditoria chegou
-antes do portador da biblioteca padrão. Após M4.E:
+`verum audit --coherent` (e `--format json`) varre declarações do projeto em
+busca de anotações `@verify(coherent)`, `@verify(coherent_static)` e
+`@verify(coherent_runtime)`. Enquanto a regra de correspondência bidirecional no
+nível do núcleo permanece pendente, o caminhante de auditoria lista cada
+declaração correspondente com `"status": "Pending"`:
 
-1. O protocolo portador está implementado.
-2. Instâncias concretas podem ser construídas por código de usuário.
-3. O caminhante de auditoria pode classificar a decidibilidade corretamente quando a
-   regra do núcleo chegar.
+```bash
+verum audit --coherent
+verum audit --coherent --format json
+```
 
-Quando a regra completa do núcleo de VVA-6 chegar (dependência de pré-impressão), a
-função pura `verify_alpha_epsilon_correspondence` torna-se um julgamento
-reverificado pelo núcleo. Antes da regra, ela é a superfície no formato da biblioteca padrão
-contra a qual o caminhante de auditoria despacha; após a regra, permanece a mesma
-função, mas com reverificação do núcleo em cada ponto de chamada.
+Código de usuário pode construir instâncias concretas de `CoherenceCert` por
+meio de `core.verify.coherence` hoje, e `verify_alpha_epsilon_correspondence`
+fornece a assinatura estável de ponto de chamada na qual a verificação de
+correspondência reverificada pelo núcleo se acopla.
 
-## `core/verify/level.vr` — VerificationLevel estendido {#core-verify-level-vr-extended-verificationlevel}
+## `core/verify/level.vr` — `VerificationLevel` {#core-verify-level-vr-verificationlevel}
 
-A enumeração `VerificationLevel` da biblioteca padrão do Verum foi ampliada de 9 para 12
-variantes em M4.E:
+`core.verify.level.VerificationLevel` expõe todas as 12 estratégias de
+verificação em ordem monotônica de ordinais ν:
 
 ```verum
 public type VerificationLevel is
@@ -153,16 +186,17 @@ public type VerificationLevel is
     | Thorough         // ν = ω·2
     | Reliable         // ν = ω·2+1
     | Certified        // ν = ω·2+2
-    | CoherentStatic   // ν = ω·2+3  (NOVO em M4.E)
-    | CoherentRuntime  // ν = ω·2+4  (NOVO em M4.E)
-    | Coherent         // ν = ω·2+5  (NOVO em M4.E)
+    | CoherentStatic   // ν = ω·2+3
+    | CoherentRuntime  // ν = ω·2+4
+    | Coherent         // ν = ω·2+5
     | Synthesize;      // ν ≤ ω·3+1
 ```
 
-Todos os blocos `match` em `level.vr` foram exauridos novamente (`parse_level`,
-`to_annotation`, `nu_omega_coeff`, `nu_finite_offset`,
-`emits_certificate`). O novo predicado `requires_coherence_checker`
-retorna `true` para as três variantes Coherent:
+Todos os auxiliares de projeção em `core/verify/level.vr` (`parse_level`,
+`to_annotation`, `nu_omega_coeff`, `nu_finite_offset`, `nu_render`,
+`requires_smt`, `allows_runtime_fallback`, `emits_certificate`,
+`requires_coherence_checker` e `is_stricter_than`) tratam todas as 12
+variantes:
 
 ```verum
 public fn requires_coherence_checker(level: VerificationLevel) -> Bool {
@@ -175,18 +209,21 @@ public fn requires_coherence_checker(level: VerificationLevel) -> Bool {
 }
 ```
 
-`emits_certificate` também foi atualizado — `Coherent` agora relata `true`
-(ele emite um `CoherenceCert`); `CoherentStatic` / `CoherentRuntime`
-relatam `false` (apenas veredito SMT / limitado por rastro).
+Em `emits_certificate`:
+
+* `VerificationLevel.Coherent` retorna `true` (emite uma testemunha
+  bidirecional `CoherenceCert`).
+* `VerificationLevel.CoherentStatic` e `VerificationLevel.CoherentRuntime`
+  retornam `false` (apenas veredito SMT simbólico ou monitoramento em tempo de
+  execução limitado por rastro).
 
 ## Superfícies relacionadas {#related-surfaces}
 
-* **[Verificação gradual](./gradual-verification.md)** — referência completa
-  da escada de 9 estratégias (agora estendida para 12 com variantes
-  Coherent).
-* **[`verum audit --coherent`](./actic-dual)** — caminhante de auditoria de
-  coerência operacional (o consumidor de `CoherenceCert`).
-* **[Camada dual AC/OC](./actic-dual)** — portadores `Articulation`
-  / `Enactment` de `core.action.*` que sustentam a testemunha bidirecional.
-* **[Coordenada MSFS](./msfs-coord)** — projeção `(Framework, ν, τ)`
-  para teoremas que carregam níveis de verificação Coherent.
+* **[Verificação gradual](./gradual-verification.md)** — escada completa de
+  estratégias de verificação incluindo as variantes Coherent.
+* **[Protocolo de auditoria](../architecture-types/audit-protocol.md)** —
+  catálogo de portões de `verum audit` incluindo `verum audit --coherent`.
+* **[Camada dual AC/OC](./actic-dual.md)** — portadores `Articulation` /
+  `Enactment` de `core.action.*` que sustentam a testemunha bidirecional.
+* **[Coordenada MSFS](./msfs-coord.md)** — projeção `(Framework, ν, τ)` para
+  teoremas que carregam níveis de verificação Coherent.

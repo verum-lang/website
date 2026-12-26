@@ -3,7 +3,7 @@ title: Larik bertipe dependen yang aman-bentuk
 description: "Vektor dan matriks berdimensi tetap dengan pemeriksaan bentuk waktu kompilasi di samping `DynTensor<T>` berbentuk waktu jalan."
 locale: "id"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "3111813056ae5ae7"
+canonicalSha256: "6df7a12b8cb76bdf"
 slug: "/id/docs/cookbook/shape-safe"
 ---
 
@@ -34,12 +34,12 @@ mount core.math.linalg.{StaticVector, StaticMatrix};
 // type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-Anda juga dapat mendefinisikan alias const-generik khusus saat menginginkan
+Anda juga dapat mendefinisikan alias berparameter-meta khusus saat menginginkan
 tipe domain yang ringkas:
 
 ```verum
 /// Matriks M x N dari T, bentuk diketahui pada waktu kompilasi.
-type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+type Matrix2D<M: meta USize{M > 0}, N: meta USize{N > 0}, T> is StaticMatrix<T, M, N>;
 ```
 
 ### Konstruksi {#construction}
@@ -69,7 +69,11 @@ kode apa pun dijalankan.
 mount core.math.linalg.{StaticMatrix};
 
 /// Perkalian matriks: (M x K) x (K x N) -> (M x N)
-fn matmul_static<const M: Int, const K: Int, const N: Int>(
+fn matmul_static<
+    M: meta USize{M > 0},
+    K: meta USize{K > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M, K>,
     b: &StaticMatrix<Float, K, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -96,17 +100,16 @@ cocok.
 
 ### Penyempurnaan pada dimensi bentuk {#refinement-on-shape-dimensions}
 
-Lampirkan predikat penyempurnaan pada parameter dimensi ketika suatu operasi
-hanya masuk akal untuk bentuk tak-kosong atau persegi:
+Lampirkan predikat penyempurnaan pada parameter dimensi `meta USize` ketika
+suatu operasi hanya masuk akal untuk bentuk tak-kosong atau persegi:
 
 ```verum
 mount core.math.linalg.{StaticMatrix};
 
 /// Matriks persegi dengan ukuran N positif ketat.
-type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
-    where N > 0;
+type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 
-fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
         sum += m.data[i][i];
@@ -121,7 +124,7 @@ fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
 mount core.math.linalg.{StaticMatrix, StaticVector};
 
 /// Tambahkan vektor baris sepanjang N ke setiap baris matriks M x N.
-fn add_row_bias<const M: Int, const N: Int>(
+fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     a: &StaticMatrix<Float, M, N>,
     bias: &StaticVector<Float, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -135,8 +138,9 @@ fn add_row_bias<const M: Int, const N: Int>(
 }
 ```
 
-Karena kedua parameter berbagi `const N: Int`, vektor bias yang panjangnya tidak
-cocok dengan jumlah kolom matriks akan ditolak pada waktu kompilasi.
+Karena kedua parameter berbagi `N: meta USize{N > 0}`, vektor bias yang
+panjangnya tidak cocok dengan jumlah kolom matriks akan ditolak pada waktu
+kompilasi.
 
 ### Penggabungan dengan aritmetika tingkat tipe {#concatenation-with-type-level-arithmetic}
 
@@ -144,7 +148,11 @@ cocok dengan jumlah kolom matriks akan ditolak pada waktu kompilasi.
 mount core.math.linalg.{StaticMatrix};
 
 /// Tumpuk dua matriks per baris: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
+fn vstack<
+    M1: meta USize{M1 > 0},
+    M2: meta USize{M2 > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M1, N>,
     b: &StaticMatrix<Float, M2, N>,
 ) -> StaticMatrix<Float, M1 + M2, N> {
@@ -166,7 +174,7 @@ gabungan saat monomorfisasi.
 
 ```verum
 /// Kembalikan vektor nol dengan panjang waktu kompilasi N.
-fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+fn zeros_vec<N: meta USize>() -> [Float; N] {
     [0.0; N]
 }
 
@@ -182,6 +190,7 @@ bergaya NumPy), `expand`, `cat`, dan `det` merupakan fungsi bebas atas
 `&DynTensor<T>`, dan pemeriksaan bentuk terjadi pada waktu jalan:
 
 ```verum
+mount core.base.result.Error;
 mount core.math.tensor.{DynTensor, matmul, add, cat};
 
 /// Perkalian matriks terperiksa atas tensor 2D berbentuk waktu jalan.
@@ -207,8 +216,8 @@ fn combine_dyn(
 ```
 
 Bangun `DynTensor<Float>` dari data datar dengan
-`DynTensor.from_slice(data, shape)` (membutuhkan `using [ComputeDevice]`) atau
-`DynTensor.zeros(shape)`.
+`DynTensor.from_slice(data, shape)` atau alokasikan tensor berisi nol dengan
+`DynTensor.zeros(shape)` — kedua konstruktor memerlukan `using [ComputeDevice]`.
 
 ### Pola umum {#common-patterns}
 

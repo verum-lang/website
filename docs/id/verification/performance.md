@@ -4,7 +4,7 @@ title: "Penyetelan Kinerja"
 description: "Dokumentasi Verum: Penyetelan Kinerja."
 locale: "id"
 canonicalId: "verification/performance"
-canonicalSha256: "479b6a15f4c4b8d4"
+canonicalSha256: "041336a0e0c0574d"
 slug: "/id/docs/verification/performance"
 ---
 
@@ -20,11 +20,11 @@ Jika eksekusi `verum verify` Anda selesai dalam hitungan detik, halaman ini
 belum Anda perlukan. Jika memakan waktu ber menit-menit, berjam-jam, atau gagal selesai
 — mulailah dari sini.
 
-:::note
+:::note{title="Bendera CLI di halaman ini"}
 Setiap bendera yang dirujuk di halaman ini — `--profile`,
-`--profile-obligation`, `--show-costs`, `--dump-smt`,
-`--solver-protocol`, `--check-smt-formula`, `verum
-smt-stats` — merupakan bagian dari antarmuka CLI yang dikirimkan.
+`--profile-obligation`, `--show-cost`, `--dump-smt`,
+`--solver-protocol`, `--check-smt-formula`, `verum smt-stats` —
+merupakan bagian dari antarmuka CLI yang dikirimkan.
 :::
 
 ---
@@ -42,13 +42,20 @@ Setiap kewajiban melewati lima tahap:
    campuran teori formula hasil terjemahan.
 4. **Penyelesaian** — biaya dominan bagi sebagian besar kewajiban.
    Non-linear terhadap ukuran formula; eksponensial dalam kasus terburuk.
-5. **Pemutaran ulang kernel** — hanya untuk strategi `Certified`. Murah;
-   didominasi oleh deserialisasi sertifikat + pencarian penanda kepercayaan.
+5. **Validasi silang dan pemeriksaan kernel** — di bawah `Certified`,
+   menjalankan teknik verifikasi ortogonal menambah waktu jam dinding
+   penyelesai; memeriksa suku bukti natif tertutup (`.vproof` /
+   `verum-native/1`) di `verum_kernel` bersifat linier terhadap ukuran
+   suku (perhatikan bahwa `replay_smt_cert` memvalidasi bidang amplop
+   dan mengembalikan `Err(KernelError.UnsupportedSmtCertificate)` alih-alih
+   memutar ulang jejak penyelesai opak).
 
-Perintah `smt-stats --top 10` memunculkan kewajiban yang paling banyak
-didominasi oleh tahap penyelesaian. Mulailah dari sana.
+Gunakan `verum verify FILE --profile-obligation` untuk memunculkan hingga
+sepuluh kewajiban paling lambat, dan `verum smt-stats` / `verum smt-stats --json`
+untuk perutean agregat serta statistik per teori.
 
 ```bash
+verum verify src/main.vr --profile-obligation
 verum smt-stats --json
 ```
 
@@ -57,8 +64,8 @@ verum smt-stats --json
 ## 2. Profil biaya taksonomi teori {#2-theory-taxonomy-cost-profile}
 
 Di bawah `--solver auto`, perute memilih backend termurah untuk
-setiap kelas teori. Biaya tipikal yang diukur pada mesin kelas desktop
-yang menjalankan pasangan adaptor penyelesai standar:
+setiap kelas teori. Anggaran penyelesai per kewajiban yang tipikal di
+seluruh kelas teori:
 
 | Teori                      | Waktu tipikal per kewajiban  | Backend              | Biaya eskalasi                      |
 |----------------------------|------------------------------|----------------------|--------------------------------------|
@@ -68,7 +75,7 @@ yang menjalankan pasangan adaptor penyelesai standar:
 | Larik + LIA                | 10–50 ms                     | adaptor utama        | Ekstensionalitas ~ 200 ms.           |
 | String (dasar)             | 20–200 ms                    | adaptor berkemampuan string | String terkuantifikasi dapat mencapai hitungan detik. |
 | Aritmetika non-linear      | 50–5,000 ms                  | adaptor berkemampuan NLA | Sangat bergantung pada derajat.   |
-| Kuantor FMF                | 100–10,000 ms                | adaptor berkemampuan FMF | Tambahkan pemicu; sering memangkas 10×. |
+| Kuantor FMF                | 100–10,000 ms                | adaptor berkemampuan FMF | Batasi domain atau gunakan pembantu murni; sering memangkas 10×. |
 | Campuran + kuantor         | 500+ ms                      | Portofolio           | Keuntungan terbesar dari petunjuk refleksi. |
 
 Jika kewajiban Anda berada di dua baris teratas, kinerjanya sudah cepat.
@@ -121,52 +128,48 @@ sorta, dan SMT-LIB yang dipancarkan.
 Kuantor universal (`forall x. P(x)`) adalah sumber tunggal terbesar
 dari pelarian penyelesai. Penyelesai SMT menanganinya melalui
 *instansiasi*: setiap kali penyelesai menemukan term yang cocok dengan
-pola pemicu, ia menginstansiasi kuantor pada term tersebut.
+suatu pola pemicu, ia menginstansiasi kuantor pada term tersebut.
 
-Tanpa pemicu manual, penyelesai memilih pemicu secara heuristik
-— dan sering memilih dengan buruk, melakukan over-instansiasi hingga terjadi
-ledakan pencarian bukti.
+Penerjemah Verum (`verum_smt::translate::PatternExtractor`) mengekstraksi
+pemicu secara otomatis dari badan kuantor — tidak ada atribut pemicu
+manual dalam sintaks permukaan. Ketika badan kuantor hanya berisi operator
+terinterpretasi atau pengikat tak terbatas bersarang, ekstraksi pemicu
+otomatis dapat gagal menemukan pola yang baik atau melakukan over-instansiasi
+hingga terjadi ledakan pencarian bukti.
 
-**Diagnostik**: `verum smt-stats --by-theory | grep quantifier`
-memaparkan waktu per kuantor.
+**Diagnostik**: jalankan `verum smt-stats` (atau periksa `per_theory` di
+`verum smt-stats --json`) untuk memeriksa jumlah tujuan per teori dan waktu
+penyelesaian rata-rata.
 
 **Pola perbaikan**:
 
 ```verum
-// Buruk: tanpa petunjuk pemicu; penyelesai memilih term apa pun yang mengandung `f`.
-ensures forall x: Int. f(x) >= 0
+// Utamakan domain terbatas dibanding kuantor tak terbatas bila memungkinkan:
+ensures forall i in 0..xs.len(). xs[i] >= 0
 
-// Baik: pemicu eksplisit memberi tahu penyelesai untuk menginstansiasi hanya
-// ketika melihat term berbentuk `f(?)`.
-@trigger(f(x))
-ensures forall x: Int. f(x) >= 0
+// Bungkus ekspresi aritmetika terinterpretasi dalam pembantu murni terefleksi
+// agar ekstraksi pola otomatis memiliki kepala fungsi tak terinterpretasi
+// untuk diinstansiasi:
+public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-// Juga baik: pemicu multi-pola berarti x harus cocok di KEDUA
-// posisi sebelum instansiasi.
-@trigger(f(x), g(x))
-ensures forall x: Int. f(x) >= g(x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 
-// Terburuk: kuantor di atas kuantor tanpa pemicu.
-// Penyelesai sering kali menyerah dengan hasil `unknown`.
-ensures forall x: Int. forall y: Int. P(x, y)
+// Hindari kuantor tak terbatas bersarang (`forall x: Int. forall y: Int. ...`);
+// uraikan menjadi lema atau induksi eksplisit sebagai gantinya.
 ```
-
-Atribut `@trigger` adalah kenop kinerja yang paling berdampak
-dalam verifikasi Verum. Kuasai atribut ini.
 
 ### 4.1 Diagnostik pemicu (W502 / W503 / W504) {#4-1-trigger-diagnostics-w502-w503-w504}
 
-Verum menerapkan validasi struktural pada pemicu kuantor.
-Baik pemicu yang diekstraksi otomatis maupun ekspresi `@trigger(…)` yang diberikan pengguna
-diperiksa terhadap tiga cacat tingkat bentuk —
-katalog yang sama yang ditandai literatur SMT-LIB / Simplify
-sebagai "pemicu diam-diam gagal menyala":
+Verum menerapkan validasi struktural pada setiap pemicu kuantor yang
+diekstraksi (`verum_smt::translate::TriggerDiagnostic`). Pemicu diperiksa
+terhadap tiga cacat tingkat bentuk — katalog yang sama yang ditandai
+literatur SMT-LIB / Simplify sebagai "pemicu diam-diam gagal menyala":
 
 | Kode  | Cacat                                         | Perbaikan                                                |
 |-------|-----------------------------------------------|----------------------------------------------------------|
-| W502  | Tidak ada referensi variabel terikat          | Pemicu tidak menyebut variabel kuantor — tidak pernah menyala. Biasanya sintaksnya keliru; term lingkup luar yang ingin Anda cocokkan bukan target pemicu tersebut. |
-| W503  | Variabel terikat hilang                       | Cakupan parsial — variabel yang tercantum tidak disebutkan. Penyelesai tidak dapat menginstansiasinya melalui pemicu ini saja. Tambahkan ke pola atau sediakan pemicu kedua. |
-| W504  | Kepala terinterpretasi                        | Kepala terluar pemicu adalah `+` / `<=` / `=` / kombinator Boolean. Penyelesai SMT tidak pernah menginstansiasi pada kepala terinterpretasi — pemicu adalah kode mati. Bungkus operan ke dalam fungsi tak terinterpretasi atau hapus pemicunya sama sekali. |
+| W502  | Tidak ada referensi variabel terikat          | Pemicu tidak menyebut variabel kuantor — tidak pernah menyala. Susun ulang badan kuantor agar subterm-nya merujuk ke variabel terikat. |
+| W503  | Variabel terikat hilang                       | Cakupan parsial — sebagian variabel terikat tidak tercakup oleh pola yang diekstraksi. Perkenalkan predikat pembantu yang mencakup semua variabel terikat atau pecah kuantornya. |
+| W504  | Kepala terinterpretasi                        | Kepala terluar pemicu adalah `+` / `<=` / `=` / kombinator Boolean. Penyelesai SMT tidak pernah menginstansiasi pada kepala terinterpretasi — bungkus operan dalam fungsi pembantu murni terefleksi atau batasi domainnya. |
 
 Validasi berjalan tanpa syarat pada setiap pemicu yang diekstraksi
 — proyek yang memancarkan ribuan pemicu akan melihat
@@ -174,23 +177,22 @@ cacat struktural apa pun secara langsung. Diagnostik berkode W
 membawa `tag()` + `summary()` untuk dikonsumsi oleh perender CLI /
 LSP.
 
-Contoh anti-pola W504:
+Contoh anti-pola `W504`:
 
 ```verum
-@trigger(x + y)   // SALAH — `+` terinterpretasi; pemicu
-                  // tidak pernah menyala.
-ensures forall x, y: Int. x + y == y + x
+// Kepala terinterpretasi `+`: ekstraksi pola otomatis di atas `x + y`
+// memicu W504 karena `+` adalah operator terinterpretasi.
+ensures forall x: Int, y: Int. x + y == y + x
 ```
 
 Tulis ulang:
 
 ```verum
-// Gunakan fungsi bantu terefleksi agar penyelesai memiliki
-// sesuatu untuk diinstansiasi.
+// Gunakan fungsi murni bantu terefleksi agar pola yang diekstraksi
+// memiliki kepala fungsi tak terinterpretasi (`sum(x, y)`).
 public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-@trigger(sum(x, y))
-ensures forall x, y: Int. sum(x, y) == sum(y, x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 ```
 
 ---
@@ -208,15 +210,17 @@ verum verify --solver portfolio --timeout 300 <target>
 
 Jika masih `unknown`, lakukan salah satu dari:
 
-1. Tambahkan atribut `@trigger` pada kuantor.
+1. Batasi domain kuantor (`forall i in 0..n`) atau bungkus kepala
+   terinterpretasi ke dalam fungsi pembantu murni terefleksi agar
+   ekstraksi pemicu otomatis menghasilkan pola yang bersih.
 2. Berikan formulasi non-rekursif bagi predikat rekursif, atau
    biarkan tidak terefleksi dan nyatakan jaminannya sebagai
    `requires` / `ensures` eksplisit.
 3. Pecah kewajiban menjadi sub-tujuan melalui langkah `have` di dalam
    blok bukti terstruktur.
-4. Eskalasikan ke `--strategy thorough` (balapan portofolio + batas waktu habis
-   lebih lama) jika buktinya valid tetapi penyelesai tunggal gagal secara
-   heuristik.
+4. Eskalasikan ke `--mode thorough` (atau `@verify(thorough)`) untuk
+   balapan portofolio dengan batas waktu habis lebih lama jika buktinya
+   valid tetapi penyelesai tunggal gagal secara heuristik.
 
 ### 5.2 "Bukti saya lambat di CI" {#5-2-my-proof-is-slow-in-ci}
 
@@ -292,22 +296,28 @@ setiap rilis.
 
 ## 6. Penembolokan {#6-caching}
 
-Verum menembolokkan hasil SMT pada dua tingkat:
+Verum menembolokkan hasil verifikasi pada beberapa tingkat:
 
 1. **Intra-sesi**: setiap eksekusi `verum verify` mengingat
    solusi untuk kewajiban yang hash SMT-LIB-nya cocok dengan kueri
-   sebelumnya. Diaktifkan secara bawaan.
-2. **Lintas-sesi**: `target/smt_cache/` menyimpan pemetaan yang sama
-   di seluruh pemanggilan. Diaktifkan secara bawaan; nonaktifkan dengan
-   `[verify] cache = false`.
+   sebelumnya.
+2. **Lintas-sesi**: teruskan `--cache` pada `verum verify` (atau
+   `--closure-cache` / `--closure-cache-root PATH` untuk penembolokan
+   hash-ketertutupan per teorema pada mode proyek) dan konfigurasikan
+   penyimpanan serta pengusiran tembolok di `verum.toml` melalui
+   `[verify]` (`cache_dir`, `cache_max_size`, `cache_ttl`,
+   `distributed_cache`) dan `[verify.solver.cache]` (`max_size`,
+   `max_size_bytes`, `ttl`, `statistics_driven`). Lihat
+   [Penyetelan penyelesai](./solver-tuning.md) untuk semua kenop tembolok.
 
-Rasio tembolok kena (cache hit) dilaporkan oleh `smt-stats`. Proyek yang sehat memiliki
->40% kena setelah pemanasan. Jika rasio tembolok kena Anda rendah:
+Jika penggunaan ulang tembolok lebih rendah dari yang diharapkan:
 
 - Periksa bahwa `obligation_hash` stabil — hash ini bergantung pada
   kanonisasi SMT-LIB. Pengidentifikasi yang tidak stabil (mis. konstanta segar
   `Skolem_<n>` dalam kode pengguna) menggagalkan penembolokan.
-- Pastikan Anda tidak meneruskan `--no-cache`.
+- Pastikan bahwa `--cache` atau `--closure-cache` diaktifkan untuk
+  pemanggilan tersebut dan `[verify.solver.static] enable_caching` tidak
+  disetel ke `false`.
 
 ### 6.1 Invalidasi tembolok {#6-1-cache-invalidation}
 
@@ -357,7 +367,7 @@ mengonsumsi keluaran diagnostik secara seragam tanpa penanganan khusus.
 Keluaran `--dump-smt` dapat langsung diputar ulang:
 
 ```bash
-verum verify --dump-smt /tmp/queries src/
+verum verify --dump-smt /tmp/queries src/main.vr
 # … kueri dibuang ke /tmp/queries/query-*.smt2 …
 
 verum verify --check-smt-formula /tmp/queries/query-00042.smt2
@@ -385,59 +395,59 @@ Beberapa kewajiban memang mahal secara intrinsik. Contoh:
 
 Katup pelepasnya adalah **penurunan strategi**: jalankan kewajiban ini
 pada strategi `Formal` di CI (build cepat) dan pada strategi `Certified`
-hanya di cabang rilis. Konfigurasikan per berkas di dalam
+hanya di cabang rilis. Konfigurasikan penimpaan per modul di dalam
 `verum.toml`:
 
 ```toml
-[[verify.override]]
-path = "src/foundations/*"
+[verify.modules."foundations"]
 strategy = "certified"
-timeout = 600
+solver_timeout_ms = 600_000
 ```
 
 ---
 
 ## 9. Contoh kerja: mengoptimalkan bukti yang lambat {#9-worked-example-optimising-a-slow-proof}
 
-Misalkan `verum verify` melaporkan:
+Misalkan `verum verify src/sort.vr --profile-obligation` melaporkan:
 
-```
+```text
 Slowest obligation: sort_preserves_length (8,421 ms)
 ```
 
 **Langkah 1** — buang kewajibannya:
 
 ```bash
-verum verify --dump-smt target/dump --function sort_preserves_length
+verum verify src/sort.vr --dump-smt target/dump --function sort_preserves_length
 ```
 
-**Langkah 2** — periksa `target/dump/sort_preserves_length.smt2`.
+**Langkah 2** — periksa berkas `.smt2` yang dibuang di bawah `target/dump/`.
 Cari hal-hal berikut:
 
 - Kedalaman kuantor tanpa batas.
 - Definisi terefleksi — sebuah `(declare-fun …)` ditambah
   `(assert (forall …))` per predikat yang dijangkau tujuan.
-- Petunjuk pemicu yang hilang pada klausa `forall`.
+- Penguraian struktural yang hilang atau kepala kuantor terinterpretasi
+  (`W504`).
 
-**Langkah 3** — tambahkan pemicu:
+**Langkah 3** — ganti kuantor tak terbatas terluar dengan induksi
+berparameter eksplisit pada `xs`:
 
 ```verum
-@trigger(length(sort(xs)), length(xs))
-theorem sort_preserves_length():
-    forall xs: List<Int>. length(sort(xs)) == length(xs)
+theorem sort_preserves_length(xs: List<Int>):
+    length(sort(xs)) == length(xs)
 {
-    proof by induction
+    proof by induction xs
 }
 ```
 
-**Langkah 4** — verifikasi ulang:
+**Langkah 4** — verifikasi ulang satu fungsi tersebut:
 
 ```bash
-verum verify sort_preserves_length
+verum verify src/sort.vr --function sort_preserves_length --profile-obligation
 ```
 
-Waktu turun menjadi 142 ms. Dokumentasikan pemicu sebagai komentar agar
-pembaca di masa depan mengetahui alasan keberadaannya.
+Periksa baris pewaktuan yang diperbarui untuk memastikan kewajiban kini
+terselesaikan dalam batas anggaran.
 
 ---
 

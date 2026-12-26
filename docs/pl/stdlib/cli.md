@@ -7,7 +7,7 @@ status_detail: "Testy jednostkowe interpretera pokrywają ExitCode, ParseErrorKi
 slug: "/pl/docs/stdlib/cli"
 locale: "pl"
 canonicalId: "stdlib/cli"
-canonicalSha256: "80040f8c1fb4b387"
+canonicalSha256: "690e208b498297eb"
 ---
 
 # `core.cli` — deklaratywny framework CLI {#core-cli-declarative-cli-framework}
@@ -379,7 +379,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 | Typ | Pola / Warianty | Uwagi |
 | --- | --- | --- |
 | `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` lub `verum`), `requires_cogs: List<Text>` (`requires-cogs` lub `dependencies`), `extras: Map<Text, Text>`; konstruktor `Frontmatter.empty()` | Płaski podzbiór klucz/wartość oraz tablic tekstowych (nie jest ogólnym parserem TOML) |
-| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; metoda `to_text(&self) -> Text` | Zwracany przy braku znaczników, błędnych wierszach lub zduplikowanych kluczach |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; metoda `to_text(&self) -> Text` | Implementuje `Display`, `Debug`, `PartialEq` i `Eq`; zwracany przy braku znaczników, błędnych wierszach lub zduplikowanych kluczach |
 
 ## Interaktywny host REPL (`core.cli.repl`) {#interactive-repl-host-core-cli-repl}
 

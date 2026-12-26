@@ -1,9 +1,9 @@
 ---
-title: Mutabilitas interior
+title: "Mutabilitas interior"
 description: "Melakukan mutasi melalui referensi imutabel — Cell, RefCell, OnceCell, LazyCell, Atomics, Mutex, RwLock, OnceLock."
 locale: "id"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "ce4c5acc7319096a"
+canonicalSha256: "d351fc37a8d32e84"
 slug: "/id/docs/cookbook/interior-mutability"
 ---
 
@@ -23,19 +23,20 @@ serta biaya runtime.
 
 | Sel               | Sinkron? | Kapan digunakan                                               |
 |-------------------|----------|---------------------------------------------------------------|
-| `Cell<T>`         | Tidak    | `T: Copy`, satu utas, cukup menukar nilai.                    |
+| `Cell<T>`         | Tidak    | `T: Clone`, satu utas, penggantian nilai.                     |
 | `RefCell<T>`      | Tidak    | Satu utas, peminjaman diperiksa saat runtime.                 |
 | `OnceCell<T>`     | Tidak    | Satu utas, **tulis-sekali**.                                  |
 | `LazyCell<T>`     | Tidak    | Satu utas, inisialisasi pada akses pertama.                   |
-| `AtomicU64`, …    | Ya       | Banyak utas, bertipe primitif.                                |
-| `Mutex<T>`        | Ya       | Banyak utas, sembarang `T: Send`; satu penulis sekaligus.     |
+| `AtomicInt`, `AtomicU64`, … | Ya | Banyak utas, skalar bertipe primitif atau pointer mentah.   |
+| `Mutex<T>`        | Ya       | Banyak utas, sembarang `T: Send`; satu pemegang sekaligus.    |
 | `RwLock<T>`       | Ya       | Banyak utas, didominasi pembacaan.                           |
 | `OnceLock<T>`     | Ya       | Banyak utas, tulis-sekali.                                    |
-| `AtomicArc<T>`    | Ya       | Banyak utas, menukar seluruh nilai secara atomik.             |
 
-## `Cell<T>` — pertukaran salinan {#cell-copy-swap}
+## `Cell<T>` — penggantian nilai {#cell-value-replacement}
 
 ```verum
+mount core.base.cell.Cell;
+
 type Counter is { n: Cell<Int> };
 
 implement Counter {
@@ -47,21 +48,25 @@ implement Counter {
 ```
 
 Perhatikan `inc(&self)` — mengambil referensi bersama, bukan `&mut`. Metode
-`set` / `get` milik `Cell` bekerja melalui `&self` karena sel tersebut
-merupakan mekanisme opt-out.
+`get`, `set`, `replace`, `update`, dan `swap` milik `Cell` bekerja melalui
+`&self` karena sel tersebut merupakan mekanisme opt-out.
 
-**`T` harus mengimplementasikan `Copy`** untuk `.get()`. Untuk `Clone`,
-gunakan `.take()` (mengganti nilai sel dengan `Default.default()`) + pulihkan.
+**`T` harus mengimplementasikan `Clone`** untuk operasi `Cell<T>` (`.get()`
+mengembalikan nilai hasil klon). Ketika Anda ingin memindahkan nilai `Default`
+keluar dan memutasinya tanpa mengklon, gunakan `.take()` (mengganti nilai sel
+dengan `T.default()`) lalu pulihkan dengan `.set()`:
 
 ```verum
-let v: Text = cell.take();               // memindahkan keluar, menyisakan ""
-process(&v);
+let mut v: Text = cell.take();            // memindahkan keluar, menyisakan ""
+process(&mut v);
 cell.set(v);                              // memulihkan kembali
 ```
 
 ## `RefCell<T>` — pemeriksaan peminjaman runtime {#refcell-runtime-borrow-check}
 
 ```verum
+mount core.base.cell.RefCell;
+
 type Notes is { entries: RefCell<List<Text>> };
 
 implement Notes {
@@ -84,7 +89,7 @@ Pelanggaran akan menyebabkan panik. Jaga cakupan peminjaman tetap kecil;
 lepaskan secara eksplisit jika diperlukan:
 
 ```verum
-let r = cell.borrow_mut();
+let mut r = cell.borrow_mut();
 // ... perbarui r ...
 drop(r);
 // ... peminjaman berikutnya kini sah ...
@@ -102,169 +107,229 @@ match notes.entries.try_borrow_mut() {
 ## `OnceCell<T>` — inisialisasi sekali {#oncecell-initialise-once}
 
 ```verum
-static LOG_LEVEL: OnceCell<LogLevel> = OnceCell.new();
+mount core.base.cell.OnceCell;
+mount core.base.env;
 
-fn log_level() -> LogLevel {
-    *LOG_LEVEL.get_or_init(|| {
-        env.var("LOG_LEVEL")
-            .and_then(|s| LogLevel.parse(&s).ok())
-            .unwrap_or(LogLevel.Info)
-    })
+type LogSettings is {
+    level: OnceCell<LogLevel>,
+};
+
+implement LogSettings {
+    public fn new() -> LogSettings {
+        LogSettings { level: OnceCell.new() }
+    }
+
+    public fn level(&self) -> LogLevel {
+        self.level.get_or_init(|| {
+            env.var_opt(&"LOG_LEVEL")
+                .and_then(|s| LogLevel.parse(&s).ok())
+                .unwrap_or(LogLevel.Info)
+        })
+    }
 }
 ```
 
 `.get_or_init(|| ...)` bersifat idempoten — inisialiser dijalankan paling
-banyak sekali, hasilnya di-cache.
+banyak sekali, hasilnya di-cache, dan metodenya mengembalikan `T` berdasarkan
+nilai (memerlukan `T: Clone`). Gunakan `OnceLock<T>` (`core.sync.once`) untuk
+variabel global aman-utas atau inisialisasi yang dapat gagal.
 
-### `.set()` vs `.get_or_init()` {#set-vs-getorinit}
+### Operasi `OnceCell` {#oncecell-operations}
 
-- `.set(v)` — tetapkan jika belum diinisialisasi; mengembalikan `Err(v)` jika
-  sudah.
-- `.get_or_init(|| compute())` — inisialisasi jika perlu, mengembalikan `&T`.
-- `.get_or_try_init(|| compute_result())` — sama seperti di atas, namun dengan
-  `Result<T, E>`.
+- `.set(v)` — menetapkan jika belum diinisialisasi; mengembalikan `Result.Ok(())`,
+  atau `Result.Err(v)` jika sudah ditetapkan.
+- `.get()` — mengembalikan `Maybe<T>` (mengklon bila sudah diinisialisasi; `T: Clone`).
+- `.get_or_init(|| compute())` — menginisialisasi jika kosong dan mengembalikan
+  `T` berdasarkan nilai (`T: Clone`).
+- `.take()` — mengekstrak `Maybe<T>` dan mengatur ulang sel menjadi kosong (`T: Clone`).
+
+`OnceCell` tidak menyediakan `get_or_try_init`. Ketika inisialisasi dapat
+gagal dan Anda memerlukan `Result<&T, E>`, gunakan
+`core.sync.once.OnceLock.get_or_try_init`.
 
 ## `LazyCell<T>` — inisialisasi tunda + singgahan {#lazycell-lazy-cached}
 
 ```verum
+mount core.base.cell.LazyCell;
+
 type Config is { data: LazyCell<Data> };
 
 implement Config {
     public fn new() -> Config {
         Config { data: LazyCell.new(|| load_config_from_disk()) }
     }
-    public fn get(&self) -> &Data { self.data.force() }
+
+    // Klon berdasarkan nilai (memerlukan Data: Clone):
+    public fn get(&self) -> Data { self.data.force() }
+
+    // Peminjaman berdasarkan referensi melalui Deref (tidak memerlukan Clone):
+    public fn as_ref(&self) -> &Data { &*self.data }
 }
 ```
 
 Seperti `OnceCell.get_or_init`, namun inisialiser tertanam langsung di dalam
-sel. Cocok untuk komputasi mahal yang mungkin tidak pernah Anda perlukan.
+sel. `force()` mengembalikan `T` berdasarkan nilai (`T: Clone`); dereferensi
+(`*cell` / `&*cell`) memaksa evaluasi pada akses pertama dan meminjam `&T`
+di tempat tanpa memerlukan `Clone`.
 
 ## Padanan aman-utas (`core.sync`) {#thread-safe-equivalents-core-sync}
 
 ```verum
-// Cell<u64> satu utas       →   AtomicU64 banyak utas
+mount core.base.memory.Shared;
+mount core.sync.{AtomicU64, MemoryOrdering, Mutex, RwLock};
+mount core.sync.once.OnceLock;
+
+// Cell<UInt64> satu utas      →  AtomicU64 banyak utas
 static HITS: AtomicU64 = AtomicU64.new(0);
 HITS.fetch_add(1, MemoryOrdering.Relaxed);
 
-// RefCell<T> satu utas      →   Mutex<T> banyak utas
+// RefCell<T> satu utas        →  Mutex<T> banyak utas
 let state = Shared.new(Mutex.new(State.default()));
 
-// OnceCell<T> satu utas     →   OnceLock<T> banyak utas
+// OnceCell<T> satu utas       →  OnceLock<T> banyak utas
 static CONFIG: OnceLock<Config> = OnceLock.new();
-let cfg = CONFIG.get_or_init(|| load_config());
+let cfg: &Config = CONFIG.get_or_init(|| load_config());
 
-// Status bersama mayoritas baca →   RwLock<T>
-let cache = Shared.new(RwLock.new(Map.new()));
+// Status bersama mayoritas baca →  RwLock<T>
+let cache = Shared.new(RwLock.new(Map<Text, Value>.new()));
 ```
 
 Bentuk API-nya sengaja dibuat saling mencerminkan — kode berpindah dari satu
-utas ke banyak utas dengan mengganti tipe dan (sesekali) menambahkan `await`.
+utas ke banyak utas dengan mengganti tipe dari `core.base.cell` dengan
+padanannya di `core.sync`.
 
 ## Atomik {#atomics}
 
-Operasi atomik berukuran primitif dilakukan melalui tipe `AtomicT` di
+Operasi atomik berukuran primitif dilakukan melalui tipe-tipe di
 `core.sync.atomic`:
 
 ```verum
-type AtomicInt32  is core.sync.atomic.AtomicI32;
-type AtomicInt64  is core.sync.atomic.AtomicI64;
-type AtomicU64    is core.sync.atomic.AtomicU64;
-type AtomicBool   is core.sync.atomic.AtomicBool;
-type AtomicUsize  is core.sync.atomic.AtomicUsize;
+mount core.sync.atomic.{
+    AtomicInt,     // Int bertanda 64-bit
+    AtomicU8,      // Byte tak bertanda 8-bit
+    AtomicU16,     // UInt16 tak bertanda 16-bit
+    AtomicU32,     // UInt32 tak bertanda 32-bit
+    AtomicU64,     // UInt64 tak bertanda 64-bit
+    AtomicBool,    // Bool
+    AtomicPtr,     // pointer mentah (&unsafe T)
+    MemoryOrdering,
+};
 ```
 
 API:
 
 ```verum
 counter.fetch_add(1, MemoryOrdering.Relaxed);
-counter.compare_exchange(old, new, MemoryOrdering.AcqRel, MemoryOrdering.Acquire);
+let _ = counter.compare_exchange(
+    old,
+    new,
+    MemoryOrdering.AcqRel,
+    MemoryOrdering.Acquire,
+);
 flag.store(true, MemoryOrdering.Release);
 let v = flag.load(MemoryOrdering.Acquire);
 ```
 
-Pengurutan memori — `Relaxed`, `Acquire`, `Release`, `AcqRel`, `SeqCst` —
-mengikuti model C++. Gunakan `SeqCst` jika Anda tidak tahu pengurutan mana
-yang dibutuhkan; itu pilihan yang konservatif.
+Pengurutan memori — `Relaxed`, `Acquire`, `Release`, `AcqRel`,
+`SeqCst` — mengikuti model C++. Gunakan `SeqCst` jika Anda tidak tahu
+pengurutan mana yang dibutuhkan; itu pilihan yang konservatif.
 
-## `Mutex<T>` — satu penulis, banyak konsumen {#mutex-single-writer-multi-consumer}
+## `Mutex<T>` — pemegang tunggal, banyak konsumen {#mutex-single-holder-multi-consumer}
 
 ```verum
-let cache = Shared.new(Mutex.new(Map.new()));
+mount core.base.memory.Shared;
+mount core.sync.Mutex;
 
-async fn record(key: Text, value: Int, cache: &Shared<Mutex<Map<Text, Int>>>) {
-    let mut guard = cache.lock().await;
+let cache = Shared.new(Mutex.new(Map<Text, Int>.new()));
+
+fn record(key: Text, value: Int, cache: &Shared<Mutex<Map<Text, Int>>>) {
+    let mut guard = cache.get().lock().unwrap();
     guard.insert(key, value);
 }                                           // guard dilepas, kunci dibuka
 ```
 
-Di Verum, **mutex bersifat async secara default** — memperoleh kunci yang
-diperebutkan akan menangguhkan tugas saat ini alih-alih memblokir utas OS.
-Gunakan `.lock_blocking()` hanya di dalam kode non-async (dan pikirkan
-matang-matang).
+`core.sync.Mutex` adalah **kunci sinkron berbasis futex OS**. `lock()`
+memblokir utas pemanggil hingga kunci tersedia dan mengembalikan
+`LockResult<MutexGuard<T>>` (`Result<MutexGuard<T>, PoisonError<MutexGuard<T>>>`).
+Gunakan `try_lock()` untuk percobaan non-pemblokiran. Jaga bagian kritis tetap
+singkat dan jangan pernah menahan `MutexGuard` melintasi titik `.await`; untuk
+status yang harus tetap terkunci di seluruh pekerjaan asinkron, gunakan aktor
+melalui kanal (lihat [Berbagi status lintas tugas](/id/docs/cookbook/shared-state)).
 
 ### Keracunan (poisoning) {#poisoning}
 
-Jika suatu tugas panik saat memegang `Mutex`, mutex tersebut menjadi **beracun**
-(poisoned). Pemanggilan `lock()` berikutnya mengembalikan `Err(PoisonError)`
-yang membawa nilai dalam yang masih dapat diakses (namun mungkin rusak). Anda
-yang memutuskan apakah akan memulihkannya.
+`Mutex` membawa bendera racun (*poison flag*) yang bersifat memberi saran.
+Memanggil `mutex.poison()` menandai kunci sebagai beracun sehingga pemanggilan
+`lock()` dan `try_lock()` berikutnya mengembalikan `Result.Err(PoisonError)`
+(yang membawa guard melalui `.into_inner()`, `.get_ref()`, atau `.get_mut()`)
+hingga `mutex.clear_poison()` dipanggil. `MutexGuard.drop` tidak meracuni secara
+otomatis saat terjadi *panic unwind*; pemanggil yang mendeteksi status tak
+konsisten sebelum panik atau membatalkan operasi harus memanggil `mutex.poison()`
+secara eksplisit.
 
 ## `RwLock<T>` — banyak pembaca, satu penulis {#rwlock-many-readers-one-writer}
 
 ```verum
-context Settings {
-    fn read() -> Shared<RwLock<SettingsData>>;
-    fn write() -> Shared<RwLock<SettingsData>>;
-}
+mount core.base.memory.Shared;
+mount core.sync.RwLock;
 
-async fn read_setting(key: &Text) -> Maybe<Value>
-    using [Settings]
-{
-    Settings.read().await.get(key).cloned()
-}
+type SettingsStore is {
+    entries: Shared<RwLock<Map<Text, Text>>>,
+};
 
-async fn write_setting(key: Text, value: Value)
-    using [Settings]
-{
-    Settings.write().await.set(key, value);
+implement SettingsStore {
+    public fn new() -> SettingsStore {
+        SettingsStore { entries: Shared.new(RwLock.new(Map.new())) }
+    }
+
+    public fn get(&self, key: &Text) -> Maybe<Text> {
+        let guard = self.entries.get().read().unwrap();
+        guard.get(key.clone())
+    }
+
+    public fn set(&self, key: Text, value: Text) {
+        let mut guard = self.entries.get().write().unwrap();
+        guard.insert(key, value);
+    }
 }
 ```
 
-Nilai konkret dipasok di tempat konteks disediakan (`provide`), bukan di dalam
-klausa `using` — `provide Settings = Shared.new(RwLock.new(...));`. Klausa
-`using` menamai konteks (secara opsional diberi alias dengan `as`); ia tidak
-mengikat tipenya.
-
-`read()` mengembalikan guard baca-saja; banyak guard baca dapat hidup
-bersamaan. `write()` mengembalikan guard eksklusif. Kelaparan penulis
-(writer starvation) dicegah oleh kebijakan penjadwalan bawaan.
+Seperti `Mutex.lock()`, `RwLock.read()` dan `RwLock.write()` bersifat
+sinkron dan mengembalikan `LockResult<RwLockReadGuard<T>>` dan
+`LockResult<RwLockWriteGuard<T>>`. Banyak guard baca dapat hidup bersamaan,
+sedangkan guard tulis bersifat eksklusif. `core.sync.RwLock` menggunakan
+keadilan preferensi-penulis sehingga pembaca yang masuk mengalah saat penulis
+sedang mengantre.
 
 ## Menukar seluruh nilai — status yang sering dibaca {#swapping-whole-values-read-heavy-state}
 
 :::caution{title="`AtomicArc<T>` tidak tersedia"}
-`core/sync/atomic.vr` memiliki `AtomicBool`, `AtomicInt`, `AtomicU8` …
-`AtomicU64` dan `AtomicPtr<T>` — sel skalar dan sebuah pointer mentah. Tidak
-ada pointer bersama yang dapat ditukar secara atomik, sehingga tidak ada
-jalur pembaca bebas-tunggu (wait-free) untuk satu nilai utuh.
+`core.sync.atomic` menyediakan `AtomicBool`, `AtomicInt`, `AtomicU8`,
+`AtomicU16`, `AtomicU32`, `AtomicU64`, dan `AtomicPtr<T>` — sel skalar
+dan sebuah pointer mentah. Tidak ada pointer bersama yang dapat ditukar
+secara atomik, sehingga tidak ada jalur pembaca bebas-tunggu (wait-free)
+untuk satu nilai utuh.
 :::
 
 Yang disediakan pustaka adalah `RwLock<Shared<T>>`: para pembaca berbagi,
 penulis mengganti handle-nya, dan nilai lama tetap hidup selama masih ada
-pembaca yang memegang `Shared<_>`-nya.
+pembaca yang memegang `Shared<T>`-nya.
 
 ```verum
+mount core.base.memory.Shared;
+mount core.sync.RwLock;
+
 let config = RwLock.new(Shared.new(Config.default()));
 
 // Pembaca — bersama, dan murah, namun tidak bebas-tunggu:
 {
-    let snapshot = config.read().clone();     // klon handle-nya, bukan Config-nya
+    let snapshot = config.read().unwrap().clone(); // klon handle Shared, bukan Config
     process(&snapshot);
 }
 
 // Penulis — jarang terjadi, mengganti seluruh handle:
-let fresh = Config.new();          // konstruktor yang dideklarasikan halaman ini di atas
-*config.write() = Shared.new(fresh);
+let fresh = load_config();
+*config.write().unwrap() = Shared.new(fresh);
 ```
 
 Mengklon `Shared` di dalam guard baca lalu segera menjatuhkan guard tersebut
@@ -286,30 +351,39 @@ berikutnya. Atau restrukturisasi untuk menghindari mutasi bersarang sama sekali.
 ### Menahan guard `Mutex` melintasi `.await` {#holding-a-mutex-guard-across-await}
 
 ```verum
-let guard = cache.lock().await;
-let resp = Http.get(&url).await?;     // MENAHAN MUTEX melintasi IO
-guard.insert(key, resp);
+// JANGAN LAKUKAN — menahan kunci OS sinkron melintasi titik suspensi async
+let mut guard = cache.get().lock().unwrap();
+let value = fetch_value(&url).await?;
+guard.insert(key, value);
 ```
 
-Ini menahan semua pemanggil lain hingga HTTP selesai. Restrukturisasi agar
-komputasi dilakukan di luar kunci:
+Hal ini menunda setiap pemanggil lain hingga I/O selesai dan dapat membuat
+utas pekerja mengalami kebuntuan (*deadlock*). Restrukturisasi untuk melakukan
+komputasi di luar kunci:
 
 ```verum
-let resp = Http.get(&url).await?;
-cache.lock().await.insert(key, resp);
+let value = fetch_value(&url).await?;
+cache.get().lock().unwrap().insert(key, value);
 ```
 
-### `Cell` untuk tipe non-`Copy` non-`Clone` {#cell-for-non-copy-non-clone-types}
+### `Cell` untuk tipe besar atau non-`Clone` {#cell-for-large-or-non-clone-types}
 
-`Cell<Large>` di mana `Large: !Copy` memaksa pola `.take() + restore` —
-canggung. Utamakan `RefCell` untuk tipe semacam itu.
+`Cell<T>` memerlukan `T: Clone`, dan `.get()` mengklon nilai tersimpan pada
+setiap pembacaan. Untuk struktur besar atau tipe non-`Clone`, utamakan
+`RefCell<T>` agar pembaca dapat meminjam `&T` di tempat tanpa mengklon.
 
-### Inisialiser `OnceLock` mengalami panik {#oncelock-initialiser-panicking}
+### Inisialiser `OnceLock` mengalami panik vs mengembalikan `Err` {#oncelock-initialiser-panicking-vs-returning-err}
 
-Jika inisialiser yang diberikan ke `OnceLock.get_or_init` mengalami panik,
-sel **tetap belum terinisialisasi** — pemanggilan berikutnya akan mencoba
-ulang. Jika Anda menginginkan perilaku "gagal secara permanen", gunakan
-`OnceLock.get_or_try_init(|| ...)` dan tangani `Err`.
+Jika klosur yang diteruskan ke `OnceLock.get_or_init` mengalami panik, `Once`
+yang mendasarinya bertransisi ke `OnceState.Poisoned` dan pemanggilan
+`get_or_init` berikutnya akan panik dengan `"Once initializer panicked"`.
+Hanya akses eksklusif melalui `OnceLock.take(&mut self)` yang mengatur ulang
+sel menjadi belum terinisialisasi.
+
+Jika inisialisasi dapat gagal secara dapat-dipulihkan dan Anda ingin pemanggil
+berikutnya mencoba ulang, gunakan `OnceLock.get_or_try_init(|| ...)` dan
+kembalikan `Result.Err`: mengembalikan galat akan mengatur ulang sel menjadi
+belum terinisialisasi sehingga pemanggil berikutnya dapat mencoba lagi.
 
 ## Lihat juga {#see-also}
 
@@ -319,6 +393,6 @@ ulang. Jika Anda menginginkan perilaku "gagal secara permanen", gunakan
 - **[Status bersama](/id/docs/cookbook/shared-state)** — strategi berbagi
   antaratugas.
 - **[Kepemilikan bersama](/id/docs/cookbook/shared-ownership)** — `Shared`,
-  `Rc`, `Weak`.
+  `Weak`, `Heap`.
 - **[language/memory-model](/id/docs/language/memory-model)** — fondasi
   kepemilikan yang dikecualikan oleh mutabilitas interior.

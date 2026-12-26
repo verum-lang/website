@@ -4,7 +4,7 @@ title: "SSS"
 description: "Kurulumdan önce sorduğunuz soruların yanıtları."
 locale: "tr"
 canonicalId: "guides/faq"
-canonicalSha256: "447b7e531c7b521b"
+canonicalSha256: "3ce12e93edbaab4b"
 slug: "/tr/docs/guides/faq"
 ---
 
@@ -14,34 +14,39 @@ slug: "/tr/docs/guides/faq"
 
 ### Mevcut kararlılık durumu nedir? {#what-is-the-current-stability}
 
-Belgelenen özellik kümesi uygulanmış ve test edilmiştir: iyileştirme
-türleri, bağımlı türler, kübik HoTT, SMT doğrulaması, VBC (Verum bayt
-kodu) yorumlayıcısı, LLVM AOT — bunların tümü tek bir `verum` ikili
-dosyasında sunulur. 1 507 uyumluluk denetiminden 1 506’sı geçmektedir
-(%99,93). Daha yeni özellikler (kübik normalleştirme, MLIR GPU)
-çevresinde hâlâ pürüzler bulunmaktadır. Erken benimseyen pürüzleri
-bekleyin.
+Belgelenen çekirdek özellik kümesi uygulanmıştır ve uyumluluk paketi
+tarafından sınanmaktadır: iyileştirme türleri, bağımlı türler, kübik
+HoTT, SMT doğrulaması, VBC (Verum bayt kodu) yorumlayıcısı ve LLVM AOT
+tek bir `verum` ikili dosyasında sunulur. Daha yeni özellikler (kübik
+normalleştirme, MLIR GPU) çevresinde hâlâ pürüzler bulunmaktadır. Erken
+benimseyen pürüzleri bekleyin.
 
 ### Ne kadar hızlı? {#how-fast-is-it}
 
 LLVM-AOT derlemeleri **yerel C eşitlik çıtasını (1×)** korur — eşitliğin
 altında çalışan bir iş yükü kabul edilecek bir aralık olarak değil,
 kapatılması gereken bir hata olarak ele alınır.
-[CBGR referans modeli](/tr/docs/language/cbgr) (`production_targets`
-karşılaştırmasında ölçülen, ≤ 15 ns tasarım hedefinin oldukça altında)
-yükseltilmemiş referans çözmelere 1,2–1,7 ns ekler — çoğu kodda
-görünmezdir; sıkı döngülerde ölçülebilir (ki kaçış analizi genellikle
-bunu zaten ortadan kaldırır).
+[CBGR referans modeli](/tr/docs/language/cbgr), yükseltilmemiş Katman 0
+referans çözmeleri için **< 15 ns** tasarım hedefi taşır — çoğu kodda
+görünmezdir ve kaçış analizinin referansları `&checked T`’ye yükselttiği
+durumlarda tamamen ortadan kalkar (`0 ns`).
 
 ### Gömülü / çıplak donanım (bare-metal) işler için kullanabilir miyim? {#can-i-use-it-for-embedded-bare-metal-work}
 
-Evet. `verum.toml`, `runtime = "embedded"` (yığın ayırıcı, heap yok) ve
-`runtime = "no_runtime"` (çekirdek / önyükleyici) seçeneklerini destekler.
-Üretilen AOT programları Linux/FreeBSD’de doğrudan sistem çağrıları,
-macOS’ta libSystem, Windows’ta kernel32/ntdll ve gömülü hedefler için
-çıplak donanım olanakları gerektirir. Yerel uygulama boşlukları devam
-etmektedir; bağımsız (freestanding) dağıtım için bir çıktıya güvenmeden
-önce [AOT libc’siz durum](/tr/docs/architecture/no-libc-architecture)
+Evet. Standart kütüphane bağımsız (freestanding) ve en küçük hedefleri
+`@cfg(runtime = "embedded")` (yalnızca yığın, heap yok) ve
+`@cfg(runtime = "none")` (çalışma zamansız, `core/sys/no_runtime.vr`)
+ile ayırır; `verum.toml` içinde `[runtime]`, bir `runtime = "..."` dizgesi
+almak yerine çalışma zamanı davranışını (`cbgr_mode`, `async_scheduler`,
+`heap_policy` vb.) yapılandırır — kesin profil matrisi ve geçerli CLI
+seçici sınırlamaları için
+[Çalışma zamanı katmanları ve profilleri](/tr/docs/architecture/runtime-tiers#axis-3-runtime-profiles)
+sayfasına bakın. Üretilen AOT programları Linux/FreeBSD’de doğrudan
+sistem çağrıları, macOS’ta libSystem, Windows’ta kernel32/ntdll ve
+gömülü hedefler için çıplak donanım olanakları gerektirir. Yerel
+uygulama boşlukları devam etmektedir; bağımsız dağıtım için bir çıktıya
+güvenmeden önce
+[AOT libc’siz durum](/tr/docs/architecture/no-libc-architecture)
 sayfasına başvurun. Ana bilgisayar CLI’si ve yorumlayıcısı ayrı bir temiz
 işletim sistemi uyumluluk gereksinimine sahiptir ve libc kullanabilir.
 
@@ -50,14 +55,16 @@ işletim sistemi uyumluluk gereksinimine sahiptir ve libc kullanabilir.
 Hayır. Bellek modeli CBGR (yetki tabanlı nesil referansları) sistemidir:
 tekil sahiplik (`Heap<T>`), atomik başvuru sayımlı paylaşım (`Shared<T>`)
 ve referans çözmede denetlenen bir nesil sayacı taşıyan ödünç alınmış
-referanslar (`&T`, 1,2–1,7 ns). Çöp toplayıcı duraklaması yoktur.
+referanslar (`&T`, `< 15 ns` tasarım hedefi veya kaçış analizi tarafından
+yükseltildiğinde `0 ns`). Çöp toplayıcı duraklaması yoktur.
 
 ### Eşzamansızlık (async) durumu nedir? {#what-about-async}
 
 Birinci sınıf destektir: `async fn`, `.await`, iş çalan (work-stealing)
-yürütücü, eşzamansız kanallar / muteksler / okuma-yazma kilitleri,
-`nursery` üzerinden yapılandırılmış eşzamanlılık ve anahtar sözcük
-ifadesi olarak `select`. Bkz. [async](/tr/docs/stdlib/async).
+yürütücü, eşzamansız kanallar, yayın (broadcast) ve semaforlar, `nursery`
+üzerinden yapılandırılmış eşzamanlılık ve anahtar sözcük ifadesi olarak
+`select` (`core.sync` içindeki eşzamanlı `Mutex` ve `RwLock` ile birlikte).
+Bkz. [async](/tr/docs/stdlib/async).
 
 ### Windows / macOS / Linux üzerinde çalışıyor mu? {#does-it-work-on-windows-macos-linux}
 
@@ -94,9 +101,9 @@ Bkz. [SMT yönlendirmesi](/tr/docs/verification/smt-routing).
 
 ### Çözücü zaman aşımına uğradığında ne olur? {#what-happens-when-the-solver-times-out}
 
-Yükümlülük başına varsayılan süre 5 sn’dir. Zaman aşımında yedekleme
-mekanizması farklı bir çözücüyle yeniden dener. `verum.toml [verify]`
-içinde `solver_timeout_ms` ve modül bazlı
+Yükümlülük başına varsayılan süre 10 sn’dir (`solver_timeout_ms = 10000`).
+Zaman aşımında yedekleme mekanizması farklı bir çözücüyle yeniden dener.
+`verum.toml [verify]` içinde `solver_timeout_ms` ve modül bazlı
 `[verify.modules."my.module"]` geçersiz kılmalarıyla yapılandırılabilir.
 
 ### Harici bir kütüphanenin kanıtlarını yeniden doğrulamadan denetleyebilir miyim? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
@@ -120,12 +127,14 @@ zamanında yalnızca bir `Int`’tir (veya temel tür her neyse odur).
 Başlıca kullanım amacı budur:
 
 ```verum
-type Port     is Int  { 1 <= self && self <= 65535 };
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type NonEmpty is List { self.len() > 0 };
+type Port        is Int     { 1 <= self && self <= 65535 };
+type AsciiToken  is Text    { self.len() > 0 && self.is_ascii() };
+type NonEmpty<T> is List<T> { self.len() > 0 };
 ```
 
-Bkz. [iyileştirme örüntüleri](/tr/docs/cookbook/refinements).
+E-posta adresleri gibi tam düzenli ifade biçimleri için sınırda
+`core.text.regex.Regex.new` ile doğrulayın ve sonucu bir yeni tür
+(newtype) içine sarın. Bkz. [iyileştirme örüntüleri](/tr/docs/cookbook/refinements).
 
 ### `List<T>` ile `Vec<T>` arasındaki fark nedir? {#what-s-the-difference-between-list-and-vec}
 
@@ -221,19 +230,20 @@ zorunlu kıldığı açık bir duruma dönüştürür.
 
 ### Neden üç referans katmanı var? {#why-three-reference-tiers}
 
-Çünkü tek bir katman ya denetimi her zaman öder (1,2–1,7 ns — küçük,
-ama sıcak bir döngüde ücretsiz değil) ya da her zaman sıfır öder
-(varsayılan için fazla güvensiz). Kaçış analizi (escape analysis),
+Çünkü tek bir katman ya denetimi her zaman öder (`< 15 ns` tasarım
+hedefi — küçük, ama sıcak bir döngüde ücretsiz değil) ya da her zaman
+sıfır öder (varsayılan için fazla güvensiz). Kaçış analizi (escape analysis),
 güvenli olduğu kanıtlanabildiğinde `&T`’yi otomatik olarak
 `&checked T`’ye yükseltir; ergonomiyi siz korursunuz, işi derleyici
 yapar.
 
 ### Makrolar için neden `!` değil `@`? {#why-not-for-macros}
 
-Çünkü Rust’taki `!` işareti Verum’da mantıksal DEĞİL operatörüdür ve
-konumsal olarak aktarılacak makro argümanları yoktur; `@` ön eki diğer
-derleme zamanı yapılarıyla (`@derive`, `@cfg`, `@verify` ve kullanıcı
-tanımlı `@sql_query` makroları) tutarlıdır.
+`!` işareti mantıksal DEĞİL ve never türü için ayrıldığından Verum,
+derleme zamanı yapıları (`@derive`, `@cfg`, `@verify` ve `@sql_query`
+gibi kullanıcı tanımlı makrolar) için tekdüze biçimde `@` ön ekini
+kullanır; `print(...)` ve `assert(...)` gibi yerleşik işlemler ise
+olağan işlevlerdir ve `f"..."` bir biçim değişmezidir.
 
 ### Paket yöneticisine neden `cog` adı verildi? {#why-name-the-package-manager-cog}
 

@@ -4,7 +4,7 @@ title: Weryfikacja stopniowalna
 description: "Dokumentacja Verum: Weryfikacja stopniowalna."
 locale: "pl"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "4ef3fbfe54a0e5f2"
+canonicalSha256: "76f195c6927bff58"
 slug: "/pl/docs/verification/gradual-verification"
 ---
 
@@ -37,11 +37,13 @@ certyfikat dowodu. Zdefiniowany w `verum_verification::level`.
 
 ### Warstwa 2 — strategia operacyjna (`VerifyStrategy`) {#layer-2-operational-strategy-verifystrategy}
 
-Jest to siedmiokierunkowa strategia na poziomie pojedynczego
-zobowiązania `Runtime | Static | Formal | Fast | Thorough | Certified | Synthesize`,
-która steruje decyzjami *solvera*: który backend wybrać, jak agresywny
-ustawić limit czasu, czy uruchamiać wyścig portfolio, czy wymagać
-walidacji krzyżowej, czy traktować cel jako syntezę. Zdefiniowana w
+Jest to trzynastostrategiowe wyliczenie na poziomie pojedynczego
+zobowiązania
+`Runtime | Static | Fast | ComplexityTyped | Formal | Proof | Thorough | Reliable | Certified | CoherentStatic | CoherentRuntime | Coherent | Synthesize`,
+które steruje decyzjami *solvera i weryfikacji*: który backend wybrać,
+jak agresywny ustawić limit czasu, czy uruchamiać wyścig portfolio,
+czy wymagać walidacji krzyżowej, czy egzekwować koherencję operacyjną
+oraz czy traktować cel jako syntezę. Zdefiniowana w
 `verum_smt::verify_strategy`; dyspozycja znajduje się w
 `BackendSwitcher::solve_with_strategy`.
 
@@ -63,12 +65,12 @@ strategii podstawowych, trzy strategie *koherencji* oraz jedną strategię
 | `runtime`           | 0                   | Runtime  | wyłącznie sprawdzenie asercji w czasie wykonania; bez SMT | prototypowanie, kompilacje deweloperskie |
 | `static`            | 1                   | Static   | statyczna weryfikacja na poziomie typów; brak wywołań solvera na szybkiej ścieżce | domyślna szybka ścieżka |
 | `fast`              | 2                   | Proof    | router możliwości z limitem czasu 0.3×; wyniki nieznane nie blokują | rozwój iteracyjny |
-| `complexity_typed`  | < ω (n)             | Proof    | weryfikacja w arytmetyce ograniczonej (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0); czas wielomianowy; budżet CI ≤ 30 s | protokoły kryptograficzne, czas rzeczywisty, systemy wbudowane |
+| `complexity_typed`  | 3                   | Proof    | weryfikacja w arytmetyce ograniczonej (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0); czas wielomianowy; budżet CI ≤ 30 s | protokoły kryptograficzne, czas rzeczywisty, systemy wbudowane |
 | `formal`            | ω                   | Proof    | pełna weryfikacja SMT, router możliwości wybiera backend | zalecane ustawienie domyślne dla produkcji |
 | `proof`             | ω + 1               | Proof    | blok taktyk dostarczony przez użytkownika; jądro sprawdza ponownie. Dominuje nad SMT i dopuszcza indukcję. | twierdzenia, lematy fundamentalne |
 | `thorough`          | ω · 2               | Proof    | wyścig portfolio z limitem czasu 2× — wygrywa pierwszy sukces; obowiązkowe `decreases` / `invariant` / `frame` | trudne zobowiązania |
 | `reliable`          | ω · 2 + 1           | Proof    | `thorough` + oba adaptery solverów muszą zwrócić UNSAT; każda rozbieżność → UNKNOWN | kod krytyczny, audyty bezpieczeństwa |
-| `certified`         | ω · 2 + 2           | Proof    | `reliable` + materializacja certyfikatu, ponowne sprawdzenie przez jądro, eksport wieloformatowy | kod krytyczny dla bezpieczeństwa, audyt zewnętrzny, eksport `.verum-cert` |
+| `certified`         | ω · 2 + 2           | Proof    | `reliable` + walidacja krzyżowa i sprawdzenia formacji w jądrze (natywne certyfikaty używają `.vproof` / `verum-native/1`) | kod krytyczny dla bezpieczeństwa, audyty z walidacją krzyżową |
 | `coherent_static`   | ω · 2 + 3           | Proof    | α-certyfikat + symboliczne twierdzenie ε; wielomianowe względem `\|P\|·\|φ\|`; CI ≤ 60 s | słaba koherencja; zapasowy wariant produkcyjny |
 | `coherent_runtime`  | ω · 2 + 4           | Hybrid   | α-certyfikat + monitor ε w czasie wykonania; ograniczone śladem; CI ≤ 5 min | koherencja hybrydowa; monitorowanie w czasie wykonania |
 | `coherent`          | ω · 2 + 5           | Proof    | dwukierunkowe sprawdzenie α/ε przez most 108.T; pojedynczo wykładnicze; CI ≤ 30 min | kod o krytycznym bezpieczeństwie wymagający pełnej koherencji operacyjnej |
@@ -78,7 +80,7 @@ strategii podstawowych, trzy strategie *koherencji* oraz jedną strategię
 drabina była ściśle monotoniczna:
 
 ```text
-ν-rank:   0 < 1 < 2 < n<ω < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
+ν-rank:   0 < 1 < 2 < 3 < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
 strategy: runtime < static < fast < complexity_typed < formal < proof < thorough <
           reliable < certified < coherent_static < coherent_runtime < coherent < synthesize
 ```
@@ -89,7 +91,8 @@ strategia `coherent` weryfikuje ZARÓWNO statyczny α-certyfikat, JAK I
 monitor ε czasu wykonania dla dualnego `T_108(φ)` oraz odrzuca werdykt
 wtedy i tylko wtedy, gdy któraś ze stron zawiedzie lub strony są ze sobą
 niezgodne. Warianty wielomianowe i ograniczone śladem stanowią praktyczne
-opcje awaryjne. Pełną semantykę zobacz w VFE foundational-extensions.md §6.
+opcje awaryjne. Zobacz [Koherencja operacyjna](./coherence.md), aby
+poznać typy nośników biblioteki standardowej oraz semantykę.
 
 **Strategia `complexity_typed`.** Kieruje cel przez warstwę arytmetyki
 ograniczonej (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0 zgodnie z
@@ -201,7 +204,7 @@ panikę bieżącego zadania. Przydatne przy szybkiej iteracji.
 - **Typowanie uściślające**: predykaty sprawdzane regułami podtypowania;
   brak wywołań solvera na szybkiej ścieżce.
 
-### `formal` / `proof` {#formal-proof}
+### `formal` {#formal}
 
 Gdy typu uściślającego lub kontraktu nie można rozstrzygnąć
 syntaktycznie, kompilator tłumaczy go do SMT-LIB i przekazuje przez
@@ -214,6 +217,13 @@ dowód pozostaje ważny dopóty, dopóki funkcja lub jej zależności się nie
 zmienią. Czas kompilacji skaluje się liniowo względem liczby *nowych*
 zobowiązań.
 
+### `proof` {#proof}
+
+Wykorzystuje jawny blok taktyk `proof { … }` / `proof by …` dostarczony
+przez użytkownika i sprawdzany przez jądro dowodowe, obsługujący indukcję
+oraz ustrukturyzowane kroki wykraczające poza czysto zautomatyzowane
+rozstrzyganie SMT.
+
 ### `fast` {#fast}
 
 Podobnie jak `formal`, ale limit czasu solvera zostaje zmniejszony do
@@ -221,21 +231,31 @@ Podobnie jak `formal`, ale limit czasu solvera zostaje zmniejszony do
 dowodów) są pomijane. Cele wymagające więcej niż kilkuset milisekund
 zwracane są jako „unknown” zamiast blokować budowanie.
 
-### `thorough` / `reliable` {#thorough-reliable}
+### `thorough` {#thorough}
 
 Uruchamia dostępne strategie równolegle w wyścigu — bezpośredni SMT,
 SMT ze wskazówkami dla kwantyfikatorów, przeszukiwanie dowodów,
-domknięcie kongruencyjne — i akceptuje pierwszy sukces. Limit czasu
-wynosi 2× wartości bazowej.
+domknięcie kongruencyjne — i akceptuje pierwszy sukces, jednocześnie
+egzekwując obowiązkowe specyfikacje `decreases`, `invariant` i `frame`.
+Limit czasu wynosi 2× wartości bazowej.
+
+### `reliable` {#reliable}
+
+Uruchamia `thorough` i wymaga, aby niezależne adaptery solverów zgodziły
+się co do wyniku `unsat`. Każda rozbieżność między backendami zamienia
+się w `unknown`, zamiast po cichu akceptować jedną ze stron.
 
 ### `certified` {#certified}
 
-Uruchamia `thorough` *oraz* waliduje wynik krzyżowo przy użyciu
-ortogonalnej techniki weryfikacji. Rozbieżność między oboma potokami
-jest twardym błędem kompilacji. Uzyskany dowód zostaje osadzony w
-archiwum VBC jako certyfikat możliwy do wyeksportowania do Coqa, Leana,
-Dedukti lub Metamatha. Stosuj tę strategię dla kodu podlegającego
-audytowi zewnętrznemu.
+Uruchamia `reliable` wraz z walidacją krzyżową przy użyciu ortogonalnej
+techniki weryfikacji (`solve_cross_validate`) oraz sprawdzeniami formacji
+w jądrze. Rozbieżność między oboma potokami jest twardym błędem
+kompilacji. Zamknięte natywne termy dowodowe są sprawdzane przez
+`verum check-proof` (`.vproof`) oraz przenośny weryfikator
+`verum-native/1`. Zwróć uwagę, że `verum export` obsługuje `typed-ir`
+oraz `owl2-fs` i odrzuca zewnętrzne formaty asystentów dowodzenia (Lean,
+Coq, Agda, Dedukti, Metamath) z kodem wyjścia `106` przed zapisaniem
+wyjścia — zobacz [Eksport dowodów](./proof-export.md).
 
 ### `synthesize` {#synthesize}
 
@@ -370,25 +390,32 @@ Jądro udostępnia trzy punkty wejścia:
 |--------------------|------|
 | `infer`            | Mając `CoreTerm` i rejestr aksjomatów, zwraca wywnioskowany typ termu albo typowany błąd `KernelError`. |
 | `verify_full`      | Mając `CoreTerm` oraz *oczekiwany* typ, potwierdza, że `infer` zgadza się z typem oczekiwanym. |
-| `replay_smt_cert`  | Wyprowadza ponownie sprawdzalny term dowodowy z `SmtCertificate`; zawodzi bezpiecznie (fail-closed), jeśli certyfikatu nie da się odtworzyć. |
+| `replay_smt_cert`  | Waliduje kopertę `SmtCertificate` (wersję schematu, znany backend, niepusty ślad, znacznik reguły, skrót zobowiązania), a następnie zwraca `Err(KernelError.UnsupportedSmtCertificate)`, ponieważ nieprzejrzyste ślady solvera nie są niezależnie rekonstruowane ani uznawane za zaufane w jądrze. (`replay_smt_cert_with_obligation` dodatkowo weryfikuje oczekiwany skrót zobowiązania przed wywołaniem `replay_smt_cert`.) |
 
 Każdy z nich przyjmuje kontekst typowania oraz rejestr aksjomatów jako
 dane wejściowe tylko do odczytu.
 
-Z tej granicy wynikają dwie konsekwencje:
+Z tej granicy wynikają bezpośrednio dwie własności:
 
-1. **SMT znajduje się poza TCB.** Każdy adapter solvera wytwarza
-   `SmtCertificate`; jądro wyprowadza ponownie sprawdzalny term dowodowy
-   z certyfikatu poprzez `replay_smt_cert`. Błąd w solverze emitującym
-   fałszywy „dowód” nie przechodzi tutaj odtwarzania — nie może
-   przedostać się do zaakceptowanego twierdzenia.
+1. **Certyfikaty SMT nie są zaufane przez jądro.** Ponieważ
+   `replay_smt_cert` bezwarunkowo odrzuca nieprzejrzyste ślady solvera
+   błędem `Err(KernelError.UnsupportedSmtCertificate)` po sprawdzeniu
+   koperty, wynik SMT nie może zostać po cichu zamieniony w term dowodowy
+   sprawdzony przez jądro. Zobowiązania rozstrzygnięte wyłącznie przez
+   SMT (`fast`, `formal`, `thorough`, `reliable` oraz sprawdzenia
+   `certified` wspierane przez SMT) zachowują zaufanie do solvera SMT i
+   potoku tłumaczenia; niezależne dopuszczenie przez jądro wymaga
+   zamkniętego natywnego termu dowodowego (`.vproof` / `verum-native/1`)
+   sprawdzonego przez `infer` i `verify_full`.
 
-2. **Taktyki znajdują się poza TCB.** Każda taktyka — wliczając każdą z
-   22 wbudowanych — wytwarza `CoreTerm`, który jądro ponownie sprawdza.
+2. **Taktyki znajdują się poza TCB.** Każda taktyka konstruująca
+   `CoreTerm` przekazuje ten term do jądra w celu sprawdzenia typów.
    Błędna taktyka może odmówić zbudowania termu albo zbudować term źle
-   otypowany, ale nigdy nie skłamie jądru.
+   otypowany, ale nigdy nie przekona `verum_kernel` do zaakceptowania
+   źle otypionego wyprowadzenia.
 
-Jawna zaufana baza obliczeniowa (TCB) składa się zatem dokładnie z:
+Dla weryfikacji natywnych termów dowodowych jawna zaufana baza
+obliczeniowa (TCB) składa się zatem z:
 
 - kompilatora hosta i jego skonsolidowanych zależności (nieuniknione),
 - pętli `verum_kernel::{check, infer, verify_full}` oraz jej podprocedur
@@ -396,11 +423,11 @@ Jawna zaufana baza obliczeniowa (TCB) składa się zatem dokładnie z:
 - aksjomatów zarejestrowanych przez `AxiomRegistry::register` (każdy
   z nich niesie swoją atrybucję `FrameworkId`).
 
-Każdy inny podsystem — elaborator, 22 taktyki, backendy SMT, ewaluator
-kubicznego NbE, eksportery — może zawierać błędy, ale błędy te
-objawiają się jako „elaborator odrzucił poprawny program” albo
-„odtwarzanie certyfikatu SMT nie powiodło się”, nigdy zaś jako
-„zaakceptowano fałszywe twierdzenie”.
+Dla zobowiązań rozstrzyganych przez SMT zamiast przez natywny
+`CoreTerm`, backend solvera SMT oraz przebieg tłumaczenia
+`verum_smt::translate` są częścią granicy zaufania dla tych zobowiązań.
+Zobacz [Architektura → zaufane jądro](/pl/docs/architecture/trusted-kernel),
+aby zapoznać się z pełnym rozliczeniem granicy zaufania.
 
 ## Wspinanie się po drabinie {#moving-up-the-ladder}
 
@@ -412,9 +439,11 @@ Nie ma tu żadnego jednorazowego przejścia — funkcje awansują niezależnie:
 3. Uzupełnij `ensures` / typy uściślające dla niezmienników, na których
    Ci zależy, i dodaj `@verify(formal)`.
 4. Dla trudnych do udowodnienia niezmienników przejdź wyżej do
-   `@verify(thorough)`.
-5. Dla krytycznych 0,01% użyj `@verify(certified)` i przejrzyj
-   wyeksportowany dowód.
+   `@verify(thorough)` lub `@verify(reliable)`.
+5. Dla krytycznych 0,01% użyj `@verify(certified)` w celu krzyżowo
+   walidowanego sprawdzania, sprawdzaj ponownie zamknięte natywne
+   termy dowodowe przez `verum check-proof` i audytuj założenia za
+   pomocą `verum audit`.
 
 ## Powierzchnia stdlib `core.verify` {#the-core-verify-stdlib-surface}
 
@@ -427,6 +456,12 @@ typów polityki udostępnionego w `core.verify`:
 | `core.verify.level`         | [Strategie `VerificationLevel`](../stdlib/verify.md#verification-levels) + `parse_level` / `to_annotation` / `requires_smt` / `allows_runtime_fallback` |
 | `core.verify.attempt`       | `ProofAttempt { Proven \| Failed(Text) \| Unattempted }` + `VerificationOutcome { ElideCheck \| EmitRuntimeCheck \| FallbackWithWarning(Text) \| HardFail(Text) }` + dyspozycja polityki `evaluate_attempt` |
 | `core.verify.certificate`   | `CertificateSummary` (widok tylko do odczytu pól koperty `verum_kernel::SmtCertificate`) + `validate_schema` + `get_metadata` |
+| `core.verify.coherence`     | Protokół `CoherenceCert`, `CoherenceVerdict { Decidable \| SemiDecidable \| Undecidable }`, `RoundTripWitness`, `IdentityCoherenceCert` oraz `verify_alpha_epsilon_correspondence` (zobacz [Koherencja operacyjna](./coherence.md)) |
+
+Moduły weryfikacji metateoretycznej w `core.verify`
+(`kernel_soundness`, `kernel_v0`, `kernel_self_soundness`,
+`codegen_soundness`, `separation_soundness`) montuje się przez pełną
+kwalifikowaną ścieżkę, a nie poprzez zbiorczy reeksport `core.verify.*`.
 
 Wywołujący, którzy chcą tej samej semantyki „udowodnij albo przejdź do
 trybu awaryjnego” egzekwowanej przez kompilator, korzystają z

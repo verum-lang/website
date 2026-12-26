@@ -4,7 +4,7 @@ title: "經過驗證的資料結構"
 description: "實作已排序清單——並使用 SMT 證明排序不變量。"
 locale: "zh-tw"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "496cb43a04995bb3"
+canonicalSha256: "d1ce9a8a295488c7"
 slug: "/zh-tw/docs/tutorials/verified-data-structure"
 ---
 
@@ -35,21 +35,21 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
 ## 2. 建構 {#2-construction}
 
 ```verum
-fn empty<T: Ord>() -> SortedList<T>
+public fn empty<T: Ord>() -> SortedList<T>
     where ensures is_sorted(result)
 {
     // 空洞為真：空清單沒有任何相鄰元素對。
     List.new()
 }
 
-fn singleton<T: Ord>(x: T) -> SortedList<T>
+public fn singleton<T: Ord>(x: T) -> SortedList<T>
     where ensures is_sorted(result)
 {
     [x]
 }
 ```
 
-編譯器會檢查這兩個 `ensures` 子句。空洞量詞會立即完成驗證——第一個證明只需花費求解器約 8 ms。
+編譯器會檢查這兩個 `ensures` 子句。空洞量詞會立即完成驗證。
 
 ## 3. 插入 {#3-insertion}
 
@@ -57,7 +57,7 @@ fn singleton<T: Ord>(x: T) -> SortedList<T>
 
 ```verum
 @verify(formal)
-fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
+public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == xs.len() + 1
 {
@@ -83,7 +83,7 @@ SMT 後端能透過以下條件推導出結果：
 
 ```verum
 @verify(formal)
-fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
+public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
     where ensures is_sorted(result.0),
           ensures result.0.len() == xs.len() - 1
@@ -100,7 +100,7 @@ fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len(
 
 ```verum
 @verify(formal)
-fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
+public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == a.len() + b.len()
 {
@@ -126,14 +126,24 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
         }
     }
     while i < a.len()
+        invariant 0 <= i && i <= a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant i == a.len() || j == b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in i..a.len(). out[k] <= a[m]
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases a.len() - i
     {
         out.push(a[i]);
         i += 1;
     }
     while j < b.len()
+        invariant i == a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases b.len() - j
     {
         out.push(b[j]);
@@ -143,63 +153,73 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
 }
 ```
 
-迴圈不變量才是真正關鍵的功夫。每一行分別編碼了：
-1. 迴圈索引皆在有效邊界內。
-2. 輸出的長度等於已消耗索引的總和。
+迴圈不變量才是真正關鍵的功夫。每個迴圈皆攜帶維持 `is_sorted(&out)` 與 `out.len() == i + j` 所需的歸納事實：
+1. 迴圈索引維持在邊界內（`0 <= i <= a.len()`、`0 <= j <= b.len()`），且一旦離開主迴圈，至少有一個輸入已消耗完畢（`i == a.len() || j == b.len()`）。
+2. 輸出的長度等於已消耗索引的總和（`out.len() == i + j`）。
 3. 目前為止的輸出已排序。
-4. 輸出中的每個元素都 ≤ `a` 中尚未消耗的每個元素。
-5. 對 `b` 亦同。
+4. 輸出中的每個元素都 ≤ `a` 中尚未消耗的每個元素（且在 `b` 可能仍有剩餘元素時對 `b` 亦同）。
 
-具備這五個不變量，求解器就能完成後置條件的驗證。若缺少 (4) 與 (5)，則無法完成——最後推進來的元素會留下未經證明的相鄰關係。
+兩個尾端迴圈也必須同樣保持長度與上界不變量——否則，求解器無法消解 `result.len() == a.len() + b.len()`，也無法證明每個附加的尾端元素仍 ≥ 先前 `out` 的最大值。
 
 ## 6. 測試 {#6-tests}
 
+`verum test` 會探索 `tests/` 目錄下 `.vr` 檔案中的頂層 `@test` 與 `@property` 函式。請建立 `tests/sorted_list_test.vr`：
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.*;
+// tests/sorted_list_test.vr
+mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
-    @test
-    fn insert_preserves_sort() {
-        let xs: SortedList<Int> = empty();
-        let xs = insert(xs, 3);
-        let xs = insert(xs, 1);
-        let xs = insert(xs, 2);
-        assert(is_sorted(&xs));
-        assert_eq(xs, [1, 2, 3]);
-    }
+@test
+fn insert_preserves_sort() {
+    let xs: SortedList<Int> = empty();
+    let xs = insert(xs, 3);
+    let xs = insert(xs, 1);
+    let xs = insert(xs, 2);
+    assert(is_sorted(&xs));
+    assert_eq(xs, [1, 2, 3]);
+}
 
-    @test
-    fn merge_produces_sorted() {
-        let a: SortedList<Int> = [1, 3, 5];
-        let b: SortedList<Int> = [2, 4, 6];
-        let c = merge(a, b);
-        assert_eq(c, [1, 2, 3, 4, 5, 6]);
-    }
+@test
+fn merge_produces_sorted() {
+    let a: SortedList<Int> = [1, 3, 5];
+    let b: SortedList<Int> = [2, 4, 6];
+    let c = merge(a, b);
+    assert_eq(c, [1, 2, 3, 4, 5, 6]);
+}
 
-    @property
-    fn insert_preserves_sort_forall(xs: SortedList<Int>, x: Int) {
-        let ys = insert(xs.clone(), x);
-        assert(is_sorted(&ys));
-        assert_eq(ys.len(), xs.len() + 1);
-    }
+@property
+fn insert_preserves_sort_forall(raw: List<Int>, x: Int) {
+    let xs: SortedList<Int> = raw.sorted();
+    let ys = insert(xs.clone(), x);
+    assert(is_sorted(&ys));
+    assert_eq(ys.len(), xs.len() + 1);
 }
 ```
 
-性質測試對於精化型別的程式碼特別有價值——它能以隨機輸入交叉驗證求解器的證明。
+請注意 `insert_preserves_sort_forall` 會先產生一般的 `List<Int>`，再將其排序後傳入 `insert`。`@property` 執行器會針對數值型 `Int` 精化型別（例如 `Int{ it >= 0 && it <= 100 }`）自動推導有界產生器，但諸如 `is_sorted(self)` 之類的結構性集合述詞若直接置於參數上，則會退回無約束產生——從產生的 `List<Int>` 建構出合法的 `SortedList<Int>`，可確保每個取樣案例皆滿足前置條件並能乾淨地縮減（shrink）。
 
 ## 7. 執行 {#7-run}
 
+使用 `verum verify` 執行形式化驗證，並使用 `verum test` 執行單元測試與性質測試：
+
 ```bash
+$ verum verify
+   [verify] sorted_list.empty      ✓ (formal)
+   [verify] sorted_list.singleton  ✓ (formal)
+   [verify] sorted_list.insert     ✓ (formal)
+   [verify] sorted_list.remove_at  ✓ (formal)
+   [verify] sorted_list.merge      ✓ (formal)
+
 $ verum test
-   [verify] SortedList.insert      ✓ (formal,  14 ms)
-   [verify] SortedList.remove_at   ✓ (formal,   9 ms)
-   [verify] SortedList.merge       ✓ (formal, 210 ms)
-   test tests.insert_preserves_sort          ... ok
-   test tests.merge_produces_sorted          ... ok
-   test tests.insert_preserves_sort_forall   ... ok (100 cases)
-   all 3 tests passed
+running 3 tests (tier=aot, threads=2)
+test sorted_list_test::insert_preserves_sort         ... ok
+test sorted_list_test::merge_produces_sorted         ... ok
+test sorted_list_test::insert_preserves_sort_forall  ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 3 total
 ```
+
+預設情況下，`@property` 會執行 256 組產生的測試案例（可透過 `verum.toml` 中的 `[test].proptest_cases` 或 `@property(runs = ...)` 進行組態）。
 
 ## 疑難排解 {#troubleshooting}
 

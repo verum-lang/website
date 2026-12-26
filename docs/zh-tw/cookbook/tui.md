@@ -3,7 +3,7 @@ title: 使用 Elm 迴圈建立簡易 TUI
 description: "Model / update / view — 使用 core.term 打造互動式計數器。"
 locale: "zh-tw"
 canonicalId: "cookbook/tui"
-canonicalSha256: "a7f49f744395e277"
+canonicalSha256: "855502c851096642"
 slug: "/zh-tw/docs/cookbook/tui"
 ---
 
@@ -109,7 +109,7 @@ $ verum run --release
 
 **3. `view`**。純算繪函式：狀態 → 繪製出的 `Frame`。無狀態元件透過 `f.render_widget(&widget, area)` 進行算繪，而區域則以 `core.term.layout` 進行分割。
 
-終端機輸入（鍵盤、滑鼠、視窗調整大小、貼上、焦點）會透過 `handle_event(&self, event: Event) -> Maybe<Self.Msg>` 送達。基於時間與串流的來源則使用 `subscriptions(&self) -> Subscription<Self.Msg>`，搭配 `core.term.app.subscription.interval(1.secs(), on_tick)`、`every`、`once`、`sub_from_stream` 與 `sub_batch`。
+終端機輸入（鍵盤、滑鼠、視窗調整大小、貼上、焦點）會透過 `handle_event(&self, event: Event) -> Maybe<Self.Msg>` 送達。基於時間與串流的來源則使用 `subscriptions(&self) -> Subscription<Self.Msg>`，搭配 `core.term.app.subscription.{interval, every, once, from_stream, batch}`（在 `core.term.app` 中重新匯出為 `interval`、`every`、`once`、`sub_from_stream` 與 `sub_batch`）。
 
 ### 元件分層配置 {#layering-widgets}
 

@@ -4,13 +4,13 @@ title: "程式擷取"
 description: "透過 Curry-Howard 對應將構造性證明提升為可執行程式碼（Verum / OCaml / Lean / Coq），並支援以 realize= 包裝原生繫結。"
 locale: "zh-tw"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "1a1cc38e8f8c9352"
+canonicalSha256: "ff13958d58c250a6"
 slug: "/zh-tw/docs/verification/program-extraction"
 ---
 
 # 程式擷取 {#program-extraction}
 
-`verum extract` 會走訪專案中每一個 `@extract` / `@extract_witness` / `@extract_contract` 標記，並將每個標記宣告的**計算內容（computational content）**發出為可執行的目標語言程式碼。它在操作層面上與 `verum export` 互補（後者會發出供外部證明器重新檢查的*證明憑證*）；兩者共同涵蓋了從 Verum 輸出至外部環境的完整介面。
+`verum extract` 會走訪專案中每一個 `@extract` / `@extract_witness` / `@extract_contract` 標記，並將每個標記宣告的**計算內容（computational content）**發出為可執行的目標語言程式碼。它在操作層面上與 `verum export` 互補（後者會匯出 `typed-ir` 與 `owl2-fs`，並以結束代碼 `106` 拒絕外部證明輔助器憑證格式；請參閱[證明匯出](./proof-export.md)）。
 
 ## 1. 理論基礎 — Curry-Howard 對應 {#1-theoretical-underpinning-the-curry-howard-correspondence}
 
@@ -62,7 +62,9 @@ slug: "/zh-tw/docs/verification/program-extraction"
 
 ```verum
 @extract
-public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
+public fn factorial(n: Int { self >= 0 }) -> Int
+    ensures result >= 1
+{
     if n == 0 { 1 } else { n * factorial(n - 1) }
 }
 ```
@@ -75,15 +77,15 @@ public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
 
 ```verum
 @extract_witness(coq)
-public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n &&
-                            (result + 1) * (result + 1) > n })
+public theorem isqrt(n: Int { self >= 0 }) -> Int
+    ensures result * result <= n
+    ensures (result + 1) * (result + 1) > n
 {
-    proof by induction(n) ...
+    proof by induction n
 }
 ```
 
-Coq 輸出會是單一一個傳回整數平方根的 `Definition`；`where` 子句的義務則留在 Verum 證明語料庫中。
+Coq 輸出會是單一一個傳回整數平方根的 `Definition`；`ensures` 子句的義務則留在 Verum 證明語料庫中。
 
 ### 2.3 `@extract_contract` — 保留合約的擷取 {#2-3-extractcontract-contract-preserving-extraction}
 
@@ -93,7 +95,7 @@ Coq 輸出會是單一一個傳回整數平方根的 `Definition`；`where` 子�
 @extract_contract(ocaml)
 public fn safe_divide(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -294,29 +296,28 @@ Realize 繫結屬於可信邊界的一部分——驗證器證明的是*介面*�
 
 | 面向 | `verum extract` | `verum export` |
 |------|-----------------|----------------|
-| 輸出 | 可執行程式碼 | 證明憑證 |
+| 輸出 | 可執行程式碼／鷹架 | 版本化具型別 IR（`typed-ir`）或 OWL 2 函式語法本體（`owl2-fs`） |
 | 預設目標 | Verum（可重新檢查） | 無（必須傳入 `--to`） |
-| 目標 | verum / ocaml / lean / coq | dedukti / coq / lean / agda / metamath / owl2-fs |
-| 逐宣告驅動方式 | `@extract*` 型別化屬性 | 走訪所有 axiom / theorem / lemma / corollary |
-| 輸出目錄 | `extracted/` | `certificates/<format>/` |
-| 在目標中重新檢查 | 是（Verum），部分支援（其他目標） | 是——重新檢查正是其核心目的 |
+| 支援目標 | `verum` / `ocaml` / `lean` / `coq` | `typed-ir` / `owl2-fs`（外部證明輔助器格式 `dedukti`、`coq`、`lean`、`agda`、`metamath` 會在寫入前以結束代碼 `106` 拒絕） |
+| 逐宣告驅動方式 | `@extract*` 型別化屬性 | 單一受檢檔案（`typed-ir`）或專案 `@owl2_*` 屬性（`owl2-fs`） |
+| 預設輸出路徑 | `extracted/<decl>.<ext>` | `<source>.vtir`（`typed-ir`）或 `certificates/owl2-fs/export.ofn`（`owl2-fs`） |
 | `realize=` 支援 | 是 | 否 |
 
-當你需要**可執行程式碼**時使用 `extract`；當你需要**可重新檢查的證明產物**時使用 `export`。
+當你需要從已驗證宣告衍生出**可執行程式碼**時，請使用 `verum extract`。當需要具型別 AST 或 OWL 2 本體論產物時，請使用 `verum export --to typed-ir` 或 `--to owl2-fs`；若需經檢查的原生證明憑證（`verum-native/1` / `.vproof`），請參閱[證明匯出](./proof-export.md)與[原生證明重播](../tooling/native-proof-replay.md)。
 
 ## 8. 常見模式與實作配方 {#8-common-patterns-and-recipes}
 
-### 8.1 多證明器證明語料庫部署 {#8-1-multi-prover-proof-corpus-deployment}
+### 8.1 多目標擷取 {#8-1-multi-target-extraction}
 
-透過堆疊 `@extract` 標記，將同一份已驗證的定義發布至多證明器證明語料庫：
+透過堆疊 `@extract` 標記，將同一份已驗證的定義輸出至多個目標語言：
 
 ```verum
 @extract(verum)
 @extract(coq)
 @extract(lean)
-public theorem div_uniqueness(
+public fn safe_div(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -324,9 +325,9 @@ CI 管線：
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/div_uniqueness.v
-lake build build/extracted/div_uniqueness.lean
-verum check build/extracted/div_uniqueness.vr
+coqc build/extracted/safe_div.v
+lake build build/extracted/safe_div.lean
+verum check build/extracted/safe_div.vr
 ```
 
 ### 8.2 保留精化的 FFI 匯出 {#8-2-refinement-preserving-ffi-export}
@@ -337,7 +338,7 @@ verum check build/extracted/div_uniqueness.vr
 @extract_contract(ocaml)
 public fn rope_index(
     r: Rope,
-    i: Int { 0 <= i && i < r.len() }
+    i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
 

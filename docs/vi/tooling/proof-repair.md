@@ -4,7 +4,7 @@ title: Sửa chữa chứng minh
 description: "Tài liệu Verum: Sửa chữa chứng minh."
 locale: "vi"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/vi/docs/tooling/proof-repair"
 ---
 
@@ -36,7 +36,7 @@ Với mỗi loại, động cơ phát ra 1–4 **gợi ý sửa chữa** đượ
 - `rationale` — lý giải ngắn gọn trên một dòng.
 - `applicability` — `machine_applicable` / `maybe_incorrect` / `has_placeholders` / `speculative`.
 - `score` — độ khả dĩ trong `[0, 1]`.
-- `doc_link` — liên kết sâu tùy chọn.
+- `doc_link` — URI tham chiếu ký hiệu tùy chọn (`null` khi bỏ qua).
 
 ## Lệnh con {#subcommand}
 
@@ -82,6 +82,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -100,6 +103,14 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="Các URI doc_link giữ chỗ"}
+Các chuỗi `doc_link` do `DefaultRepairEngine` phát ra (ví dụ
+`https://docs.verum.lang/kernel/k-refine`) là các URI tham chiếu quy tắc mang
+tính ký hiệu hơn là URL web trực tiếp trên trang này. Để xem tài liệu trực
+tiếp về các quy tắc nhân của Verum, hãy xem
+[Kiểm chứng → Nhân tin cậy](/vi/docs/verification/trusted-kernel).
+:::
 
 ## Giao ước kiểm tra hợp lệ — `verum proof-repair` {#validation-contract}
 
@@ -131,7 +142,7 @@ K-Refine từ chối tinh chỉnh theo độ sâu chặt khi độ sâu mô thá
 K-Pos từ chối đệ quy không dương chặt (Berardi 1998 suy ra `False` từ bất kỳ xuất hiện âm nào).
 
 1. **Đặt lại vị trí tham chiếu đệ quy** (điểm 0.9, `has_placeholders`) — di chuyển kiểu đệ quy sang vị trí dương chặt (bên phải mọi mũi tên, không bao giờ nằm bên trong một tham số có kiểu hàm).
-2. **Chuyển sang `@coinductive`** (điểm 0.35, `speculative`) — nếu bạn muốn tự tham chiếu có tính sinh (productive) thay vì có cơ sở tốt (well-founded), hãy khai báo kiểu đó là đồng quy nạp (coinductive).
+2. **Khai báo kiểu đồng quy nạp (coinductive)** (điểm 0.35, `speculative`) — nếu bạn muốn tự tham chiếu có tính sinh (productive) thay vì có cơ sở tốt (well-founded), hãy dùng từ khóa `coinductive` (`type T is coinductive { ... };`) thay cho khai báo quy nạp.
 
 ### `universe` {#universe}
 
@@ -143,8 +154,8 @@ K-Univ yêu cầu vũ trụ của nguồn phải ≤ vũ trụ kỳ vọng.
 
 K-FwAx chỉ chấp nhận các thân tiên đề khung có kiểu `Prop`. Bất kỳ dạng nào khác sẽ cho phép người dùng đặt tiên đề cho các hàm tính toán tùy ý.
 
-1. **Viết lại thành vị từ có giá trị `Prop`** HOẶC
-2. **Hạ cấp xuống `@def`** nếu bạn muốn một ràng buộc mang tính định nghĩa.
+1. **Viết lại thành vị từ có giá trị `Prop`**, hoặc
+2. **Dùng một ràng buộc mang tính định nghĩa thông thường** (`fn`, `const` hoặc `type`) thay cho khai báo `axiom` nếu bạn muốn một định nghĩa tính toán được. (Lưu ý: đoạn chú thích thô do `DefaultRepairEngine` phát ra dùng `@def` như cách viết tắt trong văn xuôi; Verum không có thuộc tính `@def`.)
 
 ### `adjunction` {#adjunction}
 
@@ -163,7 +174,7 @@ Kiểu suy diễn được và kiểu kỳ vọng khác nhau.
 Định danh được trích dẫn không phân giải được trong phạm vi hiện tại.
 
 1. **Thêm một `mount`** (điểm 0.8) — `mount <module>.{name};`.
-2. **Truy vấn động cơ gợi ý** để tìm các lựa chọn thay thế gần đúng qua `verum proof-draft --suggest`.
+2. **Truy vấn `verum proof-draft`** (điểm 0.5, `speculative`) để tìm các ứng viên bổ đề/chiến thuật được xếp hạng bằng lệnh `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>` (lưu ý: đoạn chú thích thô do `DefaultRepairEngine` phát ra in ra gợi ý giữ chỗ `verum proof-draft --suggest`, vốn không phải là một cờ CLI hợp lệ; xem [Phác thảo chứng minh](/vi/docs/tooling/proof-drafting)).
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -188,7 +199,7 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-Liên kết tài liệu (`doc_link`) trong mỗi gợi ý sẽ mở trong trình duyệt khi người dùng chọn "More info" trên hành động mã.
+Mỗi gợi ý mang theo một trường `doc_link` (`null` hoặc một URI tham chiếu quy tắc mang tính ký hiệu) cùng với `snippet`, `rationale`, `applicability` và `score` phục vụ việc hiển thị hành động mã trên IDE.
 
 ## Kết hợp các động cơ sửa chữa tùy chỉnh {#composing-custom-repair-engines}
 

@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` 是目前樹狀結構中最薄弱的模組——對整數接收者取負號無法正確分派，其下游的失敗皆源自於此。`bigint` 則已完整。"
 locale: "zh-tw"
 canonicalId: "stdlib/text"
-canonicalSha256: "f5c60aceb6bb37c6"
+canonicalSha256: "4bb4f28371832dd5"
 slug: "/zh-tw/docs/stdlib/text"
 ---
 
@@ -841,15 +841,22 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 ## 數值文字表示法 {#numeric-text-representations}
 
-`core.text.numeric` 底下有五個子模組：
+`core.text.numeric` 底下有五個子模組（完整參考請參閱 [`core.text.numeric`](./decimal.md)）：
 
 | 模組 | 型別 | 用途 |
 |---|---|---|
 | `decimal` | `Decimal { coefficient: Int, scale: Int }` | 定點數（小數位數 0..=18，64 位元有號 `Int` 係數）。PG `NUMERIC` 編解碼器。金融運算負載。 |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | 任意精度帶符號整數（以 `10^9` 為基底的區塊，小端序）。 |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | 使用 BigInt 係數的 Decimal 姊妹型別。小數位數最高可達 1024。 |
-| `rational` | `Rational { num: BigInt, den: BigInt }` | 以標準約分形式（歐幾里得最大公因數）表示的精確有理數算術。 |
+| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | 以標準約分形式（歐幾里得最大公因數）表示的精確有理數算術。 |
 | `modular` | （自由函式） | gcd、lcm、ext_gcd、mod_pow、mod_inverse、mod_sqrt、is_probable_prime、crt、crt2 |
+
+`core.text.numeric` 整體的標準協定涵蓋範圍：
+
+- `Decimal` 實作 `Clone`、`Copy`、`Display`、`Debug`、`PartialEq`、`Eq` 與 `Ord`。
+- `RoundingMode` 實作 `Clone`、`Copy`、`Display`、`Debug`、`PartialEq` 與 `Eq`。
+- `BigInt`、`BigDecimal` 與 `Rational` 各自實作 `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` 與 `Ord`。
+- 全部五個錯誤型別（`DecimalError`、`BigIntError`、`BigDecimalError`、`RationalError`、`ModularError`）皆實作 `Clone`、`Display`、`Debug`、`PartialEq` 與 `Eq`。
 
 ### `Decimal` {#decimal}
 
@@ -910,7 +917,7 @@ parse_bigint(text: &Text) -> Result<BigInt, BigIntError>
 
 ### `Rational` {#rational}
 
-精確有理數算術。始終維持標準約分形式（經過 gcd 約分）。API 包含 `add` / `sub` / `mul` / `div` / `inv` 以及 `parse_rational`。
+精確有理數算術。始終維持標準約分形式（經過 gcd 約分）。API 包含 `add` / `sub` / `mul` / `div` / `reciprocal` 以及 `parse_rational`。
 
 ### `modular` {#modular}
 

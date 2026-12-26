@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id ve spiffe.svid Halka 5 (domain) içinde yer alır; spiffe.workload_api Halka 5.5 (integration-client) içindedir. core-tests/security/spiffe/id envanterde doğrulanmamış (unverified) durumdadır ve Workload API çağrıları çalışan bir SPIRE aracı soketi gerektirir."
 locale: "tr"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "bee26690db8aaada"
+canonicalSha256: "79354c6170c9027d"
 slug: "/tr/docs/stdlib/security/spiffe"
 ---
 
@@ -82,9 +82,12 @@ SPIFFE bunu şunlarla çözer:
 | `svid.vr` | `X509Svid`, `JwtSvid`, güven demetleri — türlendirilmiş kimlik bilgileri + doğrulayıcı durumu |
 | `workload_api.vr` | SPIRE Workload API istemcisi — SVID'leri getirir, döndürme güncellemelerini akış olarak alır |
 
-Ayrıca bunları bir HTTP kimlik doğrulama katmanına saran daha üst düzey
-bir Weft ara katmanı ([`net/weft/spiffe.vr`](/tr/docs/stdlib/net/weft/overview)
-— bu alt ağaçta değildir) vardır.
+Ayrıca bu türleri `SpiffeAuthLayer<P>` içinde sarmalayan ve hem
+JWT-SVID'ler (`validate_jwt_svid` / `validate_jwt_svid_at`) hem de
+X.509-SVID'ler (`validate_x509_svid` / `validate_x509_svid_at`) için
+Halka-5 saf Verum kriptografik doğrulayıcıları sağlayan daha üst düzey
+bir Weft ara katmanı ([`core.net.weft.spiffe`](/tr/docs/stdlib/net/weft/spiffe)
+— bu alt ağaçta değildir) bulunur.
 
 ---
 
@@ -229,6 +232,40 @@ Kullanım senaryosu — **sertifika SAN alanında SPIFFE kimliğiyle karşılık
 TLS el sıkışmasının istemci sertifikası bir `X509Svid` değeridir; sunucu
 bunu kendi `X509BundleSet` kümesine karşı doğrular. Eş kimliği = doğrulanan
 sertifikadaki SPIFFE URI SAN alanıdır.
+
+#### SPIFFE doğrulaması için X.509 sertifika yardımcıları (`core.security.x509`) {#x-509-certificate-helpers-for-spiffe-verification-core-security-x509}
+
+`core.security.x509.certificate` içindeki (`core.security.x509` üzerinden yeniden dışa aktarılan) `X509Certificate`, SPIFFE X.509-SVID doğrulaması sırasında `is_ca()` ve RFC 5280 §6.1 yol doğrulamasının yanında kullanılan iki üst düzey erişimci sunar:
+
+| Yöntem | İmza | Anlambilim |
+| --- | --- | --- |
+| `allows_client_auth` | `public fn allows_client_auth(&self) -> Bool` | `extendedKeyUsage` uzantısı yoksa (izin verici) veya `ExtKeyUsagePurpose.ClientAuth` / `ExtKeyUsagePurpose.AnyPurpose` içeriyorsa `true` döndürür. |
+| `uri_sans` | `public fn uri_sans(&self) -> List<Text>` | Tüm `uniformResourceIdentifier` (`GeneralName.Uri`) Özne Alternatif Adlarını (RFC 5280 §4.2.1.6) döndürür. SPIFFE X.509-SVID yaprak sertifikaları, geçerli bir `SpiffeId` kodlayan tam olarak bir URI SAN taşımalıdır. |
+
+```verum
+mount core.security.x509.{parse_certificate};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn inspect_svid_leaf(leaf_der: &[Byte]) -> Result<SpiffeId, Text> {
+    let cert = match parse_certificate(leaf_der) {
+        Result.Ok(c)  => c,
+        Result.Err(e) => return Result.Err(f"bad certificate DER: {e}"),
+    };
+    if cert.is_ca() || !cert.allows_client_auth() {
+        return Result.Err("leaf certificate is not eligible for SPIFFE clientAuth");
+    }
+    let uris = cert.uri_sans();
+    if uris.len() != 1 {
+        return Result.Err("X.509-SVID leaf must contain exactly one URI SAN");
+    }
+    match SpiffeId.parse(&uris[0]) {
+        Result.Ok(id) => Result.Ok(id),
+        Result.Err(e) => Result.Err(f"invalid SPIFFE URI SAN: {e}"),
+    }
+}
+```
+
+`allows_client_auth()`, `uri_sans()`, güven alanı bağlaması ve RFC 5280 §6.1 `build_paths` / `validate_path` adımlarını birleştiren tam güven demeti doğrulaması için [`core.net.weft.spiffe`](/tr/docs/stdlib/net/weft/spiffe) sayfasına bakın.
 
 ### `JwtSvid` — belirteç tabanlı {#jwtsvid-token-based}
 
@@ -427,10 +464,10 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), Workload
 }
 ```
 
-[`net/weft/spiffe.vr`](/tr/docs/stdlib/net/weft/overview) modülündeki
-`SpiffeAuthLayer` ve `SpiffeClientTransport` arkasındaki örüntü budur —
-arka planda SVID akışını yönetir ve TLS yığınına taze kimlik bilgileri
-iletirler.
+Gelen isteklerin sürekli olarak yenilenen JWT ve X.509 güven demetlerine
+karşı doğrulanması için bu döndürme akışını
+[`core.net.weft.spiffe`](/tr/docs/stdlib/net/weft/spiffe) modülündeki
+`SpiffeAuthLayer` için bir `TrustBundleProvider` uygulamasıyla eşleştirin.
 
 ---
 
@@ -531,9 +568,12 @@ başlatılmasını reddedin.
   ihtiyacınız vardır.
 - Güven demeti dağıtımını yönetmez. Demetler SPIRE aracısından (aynı
   iş yükü API'si) gelir ve demet federasyonu sunucu düzeyinde ele alınır.
-- Üst katman kodlarda standart TLS sertifika doğrulamasının yerine geçmez —
-  bunu ayrı bir doğrulayıcı olarak değil, `TlsConfig` için malzeme kaynağı
-  olarak kullanın.
+- `core.security.spiffe` kimlik, SVID, güven demeti ve Workload API istemci
+  türlerini sağlar; HTTP ve mTLS iş yükleri için kriptografik SVID doğrulaması
+  `core.security.jwt` ve `core.security.x509` üzerine inşa edilen
+  [`core.net.weft.spiffe`](/tr/docs/stdlib/net/weft/spiffe) (`validate_jwt_svid`
+  / `validate_jwt_svid_at` ve `validate_x509_svid` / `validate_x509_svid_at`)
+  içinde yer alır.
 
 ---
 
@@ -548,8 +588,10 @@ başlatılmasını reddedin.
 
 ## İlgili modüller {#related-modules}
 
-- [`net.weft.spiffe`](/tr/docs/stdlib/net/weft/spiffe) — istek başına
-  SPIFFE kimlik doğrulaması için bu türleri saran HTTP ara katmanı.
+- [`core.net.weft.spiffe`](/tr/docs/stdlib/net/weft/spiffe) — Weft HTTP
+  ara katmanı (`SpiffeAuthLayer`) ve Halka-5 saf Verum JWT-SVID
+  (`validate_jwt_svid` / `validate_jwt_svid_at`) ile X.509-SVID
+  (`validate_x509_svid` / `validate_x509_svid_at`) kriptografik doğrulayıcıları.
 - [`core.net.tls`](/tr/docs/stdlib/net/tls/) — `X509Svid` türünü kimlik
   sertifikası, `X509BundleSet` türünü ise güven kökü olarak tüketir.
 - [`core.security.secrets`](/tr/docs/stdlib/security/secrets) — bir

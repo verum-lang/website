@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Dokumentacja języka Verum: Audyty spójności współrzędnych i poprawności ram."
 locale: "pl"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "f77e6a2b6c646b53"
+canonicalSha256: "ca8fd70c6dd1c336"
 slug: "/pl/docs/verification/coord-consistency-audit"
 ---
 
@@ -16,56 +16,66 @@ ani nie zastępują sprawdzania dowodów.
 
 | Audyt | Dane wejściowe | Co ujawnia |
 |---|---|---|
-| `verum audit --framework-soundness` | Składnia propozycji publicznych aksjomatów | Literał `true` oraz koniunkcje złożone wyłącznie z `true` |
+| `verum audit --framework-soundness` | Składnia propozycji aksjomatów i uczciwość kontraktów | Symbole zastępcze literału `true`, echa `requires == ensures` lub sprzecznych warunków wstępnych oraz błędy parsowania |
 | `verum audit --coord-consistency` | Cytowania ram i adnotacje weryfikacyjne | Adnotacje weryfikacyjne bez zarejestrowanego rodowodu ramy oraz klasyfikacje współrzędnych |
 
 Oba polecenia obsługują wyjście tekstowe i JSON na standardowym wyjściu.
 Przekieruj wyjście JSON, gdy potrzebny jest plik raportu. Audyt
 współrzędnych kończy się błędem przy wierszach z brakującą ramą; audyt
-ram raportuje klasyfikacje bez przerywania na elementach zastępczych.
+ram kończy się błędem przy błędach parsowania (nieparsowalne pliki `.vr`
+nigdy nie są po cichu pomijane) i raportuje klasyfikacje aksjomatów bez
+przerywania na elementach zastępczych.
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 
-Przechodzi po każdym `public axiom` w projekcie i klasyfikuje jego
-**propozycję** (koniunkcję requires-AND-ensures utworzoną przez parser
-i przechowywaną w `AxiomDecl::proposition: Heap<Expr>`):
+Przechodzi po każdej deklaracji `axiom` w projekcie i klasyfikuje jej
+propozycję oraz klauzule kontraktu za pomocą `check_axiom_honesty` i
+`expr_is_trivially_true`:
 
-| Klasyfikacja | Definicja | Co oznacza |
-|---|---|---|
-| `sound` | propozycja nie jest literałem `true` ani koniunkcją złożoną wyłącznie z `true` | Klasyfikacja składniowa; prawdziwość i niesprzeczność nie są ustanowione |
-| `trivial-placeholder` | propozycja to jedynie `Literal::Bool(true)` (lub łańcuch AND samych literałów `true`) | Propozycja nie niesie żadnego twierdzenia poza `true`; przejrzyj jej zamierzone znaczenie |
+| Klasyfikacja | Klucz JSON `totals` | Definicja | Co oznacza |
+|---|---|---|---|
+| `sound` | `sound` | Nietrywialna propozycja bez echa założeń ani sprzecznych warunków wstępnych | Klasyfikacja składniowa; prawdziwość i niesprzeczność nie są ustanowione |
+| `trivial-placeholder` | `trivial_placeholder` | Propozycja to `true` (lub łańcuch `&&` samych literałów `true`) albo oznaczona jako trywialny kontrakt | Propozycja nie niesie żadnego twierdzenia poza `true`; przejrzyj jej zamierzone znaczenie |
+| `tautological-echo` | `tautological_echo` | `requires == ensures` (echo założeń) lub sprzeczne klauzule `requires` | Aksjomat jest pusto prawdziwy z uwagi na kształt kontraktu; wzmocnij go lub sformułuj inaczej |
 
-Implementacją jest `expr_is_trivially_true` w
-`crates/verum_cli/src/commands/audit.rs`. Nie wywołuje ona sprawdzeń
-`AxiomRegistry::register` w jądrze. Nawet literał `false` otrzymuje
-klasyfikację `sound`, ponieważ nie jest trywialnym wyrażeniem `true`;
-ta etykieta nie jest werdyktem dowodowym.
+Implementacja znajduje się w `crates/verum_cli/src/commands/audit.rs`
+(`audit_framework_soundness_with_format` oraz `expr_is_trivially_true`),
+wywołując `verum_verification::contract_honesty::check_axiom_honesty`.
+Nie wywołuje ona sprawdzeń `AxiomRegistry::register` w jądrze. Nawet
+literał `false` otrzymuje klasyfikację `sound`, ponieważ nie jest ani
+trywialnym wyrażeniem `true`, ani echem założeń; ta etykieta nie jest
+werdyktem dowodowym.
 
-### Przykładowe wyjście {#illustrative-output}
+### Przykładowe wyjście {#framework-soundness-output}
 
 ```text
 $ verum audit --framework-soundness
 --> Framework-soundness audit (corpus-side K-FwAx light gate)
-scanned 33 files, 85 axioms classified
+scanned 33 files (33 parsed, 0 parse errors), 85 axioms classified
   sound                   38
   trivial_placeholder     47
+  tautological_echo       0
 
-trivial-placeholder axioms (consider strengthening or promoting to @theorem):
+trivial-placeholder axioms (consider strengthening or promoting to theorem):
   msfs_definition_7_5_lawvere_scope                            [msfs] in theorems/msfs/07_five_axis/...
   msfs_theorem_5_1_proof_template                              [msfs] in theorems/msfs/05_afnt_alpha/...
   ... (etc.)
 ```
 
-### Schemat JSON (v1) {#json-schema-v1}
+### Schemat JSON (v2) {#json-schema-v2}
 
 ```jsonc
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "scanned_files": 33,
+  "parsed_files": 33,
+  "parse_errors": 0,
+  "parse_error_details": [],
   "total_axioms": 85,
   "totals": {
     "sound": 38,
-    "trivial_placeholder": 47
+    "trivial_placeholder": 47,
+    "tautological_echo": 0
   },
   "rows": [
     {
@@ -111,7 +121,7 @@ Nieadnotowane aksjomaty oraz wywołujący bez współrzędnej twierdzenia nie
 podlegają temu sprawdzeniu polityki współrzędnych; sama klasyfikacja
 audytowa nie ustanawia poprawności dowodu.
 
-### Przykładowe wyjście {#illustrative-output-1}
+### Przykładowe wyjście {#coord-consistency-output}
 
 ```text
 $ verum audit --coord-consistency
@@ -162,10 +172,10 @@ w korpusie zawierającym takie znaczniki).
 
 * **[Audyt uczciwości dowodów](./proof-honesty.md)** — przebieg `verum audit
   --proof-honesty` klasyfikujący kształt ciał dowodów.
-* **[`verum audit --coord`](./msfs-coord)** — współrzędna MSFS
+* **[`verum audit --coord`](./msfs-coord.md)** — współrzędna MSFS
   `(Framework, ν, τ)` na twierdzenie (podłoże walidowane przez ten
   audyt).
-* **[`verum audit --coherent`](./actic-dual)** — koherencja operacyjna
+* **[`verum audit --coherent`](./coherence.md)** — koherencja operacyjna
   (odpowiedniość α-cert ⟺ ε-cert).
-* **[Zaufane jądro](./trusted-kernel)** — rdzeń LCF oraz bramka
+* **[Zaufane jądro](./trusted-kernel.md)** — rdzeń LCF oraz bramka
   przyjmowania `K-FwAx` w module `axiom`.

@@ -1,523 +1,458 @@
 ---
 sidebar_position: 6
-title: 策略 DSL
+title: "策略 DSL"
 description: "Verum 文件：策略 DSL。"
 locale: "zh-tw"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "2625c56638b7ed1a"
+canonicalSha256: "aee81c500cf093cf"
 slug: "/zh-tw/docs/verification/tactic-dsl"
 ---
 
 # 策略 DSL {#tactic-dsl}
 
-> 策略（tactic）是一個小型程式，接收一個證明目標並產生一個核心項——或者零個或多個更小的子目標。Verum 的策略 DSL 屬於一級且具反射性（reflective）的語言成分：策略以 Verum 本身撰寫（形式為 `@tactic meta fn`），能將目標視為可內省的資料，並發出由核心驗證的 `CoreTerm` 值。
+> 策略（tactic）是一種結構化的證明策略，用來轉換或關閉證明目標。Verum 的策略 DSL 直接透過 `tactic` 關鍵字建置於文法之中，經由代數組合子層進行組合，並於 `core.proof.tactics` 下提供橫跨八個主題模組、共 56 個策略的標準程式庫。
 
-[證明](./proofs.md)中介紹的內建策略只是這個 DSL 的核心部分；凡是使用者能寫出的，標準程式庫也寫得出。本頁面向自訂策略的作者——程式庫開發者、框架整合者，以及任何需要標準集合之外證明模式的人。
+[證明](./proofs.md)中所述的內建策略構成了此 DSL 的原語；使用者程式庫與標準程式庫皆建立在完全相同的表層語法之上，進而建構更高階的策略。本頁涵蓋自訂 `tactic` 宣告、證明狀態型別、組合子代數、後設程式設計原語，以及標準程式庫的配置方式。
 
-:::note
-策略 DSL 可在多種粒度上組合：表層策略運算式（`auto; simp`）、用於可重用具名策略的 `@tactic` 宣告，以及用於檢視與操作目標形狀的元程式設計策略 `@tactic meta fn`。命題項與一階項的引述／反引述（quote/unquote）來回轉換在結構上獲得強制保證；對相依型別項（Π/Σ/Path）提供更豐富的引述則是自然的延伸方向。
+:::note{title="表層形式與信任邊界"}
+自訂策略是以 `tactic` 關鍵字（`tactic name(...) { ... }`）宣告，而非以屬性宣告。所有策略——無論是內建、標準程式庫或使用者自訂——皆位於 Verum 的可信計算基（trusted computing base）之外：策略所建構的任何證明項都會由 `verum_kernel` 重新檢查，而由 SMT 支援的策略仍受求解器信任邊界約束（`replay_smt_cert` 會回傳 `Err(KernelError.UnsupportedSmtCertificate)`，而不會將不透明的求解器軌跡採納為核心推導）。
 :::
 
 ---
 
 ## 1. 執行模型 {#1-the-execution-model}
 
-策略執行於**第 1 階段（stage 1）**——即元程式設計階段。它在 `verum verify` 的證明搜尋期間執行，時間點位於型別檢查器已詳盡化（elaborate）定理陳述之後、核心驗證證明項之前。
+策略在 `verum verify` 的證明搜尋階段執行，時間點位於型別檢查器推敲（elaborate）完畢定理陳述之後、證明項驗證之前。
 
 ```mermaid
 flowchart LR
-    A["定理陳述<br/>詳盡化 AST"] --> B["證明搜尋編排器"]
-    B --> C["策略 DSL 執行環境"]
-    C --> D{"策略輸出"}
-    D -->|"單一子目標"| B
-    D -->|"多個子目標"| B
-    D -->|"已封閉"| E["CoreTerm 值"]
-    E --> F["核心驗證"]
-    F --> G["定理獲准採納"]
+    A[定理陳述<br/>已推敲 AST] --> B[策略剖析器<br/>TacticExpr]
+    B --> C[compile_tactic +<br/>tactic_laws::normalize]
+    C --> D[TacticCombinator<br/>執行器]
+    D -->|子目標| D
+    D -->|證明項| E[核心驗證]
+    E --> F[定理已檢查]
 ```
 
-策略執行環境會提供每個策略下列資源：
+表層策略運算式（`grammar/verum.ebnf` 的 `tactic_expr`）會剖析為 `verum_smt::user_tactic::TacticExpr`，經由 `compile_tactic` 編譯為內部的 `TacticCombinator` 樹，並在執行前透過 `verum_smt::tactic_laws::normalize()` 進行正規化。
 
-- **目標（Goal）。** 目前的證明義務：一個 `Proposition` 加上一份 `Hypothesis` 假設清單。
-- **上下文（Context）。** 作用域資訊——作用域內的型別參數、可用的反射述詞、可列舉的框架公理。
-- **快取（Cache）。** 先前已證明子目標的記憶表（作用域限定於本次證明搜尋）。
+在 Verum 標準程式庫層級（`core.math.tactics`），策略執行透過 `ProofState` 與 `TacticResult` 建立模型：
 
-策略會回傳四種結果之一：
-
-| 結果       | 語意                                                      |
-|---------------|----------------------------------------------------------------|
-| `Closed(ct)`  | 策略找到了證明。`ct` 是一個交由核心驗證的 `CoreTerm`。 |
-| `Subgoals(g)` | 策略將目標分解為零個或多個子目標。     |
-| `Unknown`     | 策略不適用於此目標。嘗試下一個策略。       |
-| `Failed(r)`   | 策略適用但無法繼續推進。`r` 為診斷訊息。    |
+| 變體 | 語意 |
+|---|---|
+| `TacticResult.Success { remaining_goals }` | 策略成功執行；空的 `remaining_goals` 串列代表關閉證明，而非空項目則代表尚未解決的子目標。 |
+| `TacticResult.Failure { reason }` | 策略無法關閉或推進目標；`reason` 攜帶診斷訊息文字。 |
 
 ---
 
 ## 2. 撰寫策略 {#2-writing-a-tactic}
 
+### 2.1 宣告語法 {#2-1-declaration-grammar}
+
+自訂策略使用 `tactic` 關鍵字宣告（`grammar/verum.ebnf` 中的 `tactic_decl`）：
+
 ```verum
-@tactic
-meta fn my_tactic(goal: &Goal) -> TacticResult {
-    // introspect; emit Subgoals or Closed
+tactic name<T: Bound>(param: Type = default) {
+    // let 繫結、if/else、match、fail(...) 與策略運算式
 }
 ```
 
-`meta fn` 將該函式標記為第 1 階段的元程式。`@tactic` 將其註冊至證明搜尋編排器，使其可在 `proof by my_tactic` 中以名稱呼叫。
-
-### 2.1 目標內省 {#2-1-goal-introspection}
-
-一個 `Goal` 具有三個存取欄位：
+參數同時支援策略 DSL 種類（`Expr`、`Type`、`Tactic`、`Hypothesis`、`Int`、`Prop`）以及任意具體 Verum 型別（例如 `Float`、`Text`、`List<Expr>`、`Maybe<TacticProp>`），並可選用預設值。
 
 ```verum
-// Source: `core/math/tactics.vr`.
-public type Goal is {
-    /// The proposition to be proved.
-    proposition: TacticProp,
-    /// Local hypotheses in scope, keyed by name.
-    hypotheses:  List<Hypothesis>,
-    /// An optional display hint used by the interactive mode.
-    label:       Maybe<Text>,
-};
+tactic trivial_close() {
+    first {
+        refl;
+        assumption;
+        simp
+    }
+}
 
-public type Hypothesis is { name: Text, hyp: TacticProp };
+tactic rewrite_then_smt(eq: Expr) {
+    rewrite(eq);
+    try { simp } else { skip };
+    smt
+}
+```
 
+參數化多型策略可以對型別參數加上約束，並組合其他具名策略：
+
+```verum
+tactic category_law<C: Category>() {
+    repeat {
+        first {
+            rewrite(C.assoc);
+            rewrite(C.id_left);
+            rewrite(C.id_right);
+        }
+    };
+    simp
+}
+```
+
+在定理的證明區塊中，可依名稱呼叫自訂策略（可選帶型別引數與括號）：
+
+```verum
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_law()
+}
+```
+
+### 2.2 證明狀態與目標型別（`core.math.tactics`） {#2-2-proof-state-and-goal-types-core-math-tactics}
+
+標準程式庫在 `core/math/tactics.vr` 中公開了證明狀態資料模型：
+
+```verum
+// 來源：`core/math/tactics.vr`
 public type TacticProp is (Int);
 
 public type TacticResult is
     | Success { remaining_goals: List<TacticProp> }
     | Failure { reason: Text };
+
+public type Hypothesis is {
+    name: Text,
+    hyp:  TacticProp,
+};
+
+public type Goal is {
+    proposition: TacticProp,
+    hypotheses:  List<Hypothesis>,
+    label:       Maybe<Text>,
+};
+
+public type ProofState is {
+    goals:       List<Goal>,
+    focus_depth: Int,
+    dirty:       Bool,
+};
+
+public type ProofContext is {
+    module_path: Text,
+    verbosity:   Int,
+    auto_smt:    Bool,
+};
 ```
 
-:::caution{title="此程式碼區塊的每個欄位與目前程式庫並不完全一致"}
-該區塊原本寫作 `prop: Proposition`、`hyps: List<Hypothesis>` 與 `scope: ScopeInfo`。實際宣告的名稱為 `proposition`、`hypotheses` 與 `label`；宣告的型別為 `TacticProp`（包覆 `Int` 的新別型別，而非下方所述的豐富 `Proposition` 和型別）；且 **`ScopeInfo` 在任何地方皆未宣告**——無論是在 `core/` 中或在本頁皆然——因此複製該區塊的讀者會遇到參考了不存在型別的欄位。同樣地，`Hypothesis` 只有兩個欄位（`name`、`hyp`）而非三個，也沒有 `HypSource`。
+`core.math.tactics` 中的輔助函式可直接操作 `ProofState`：
 
-下一個程式碼區塊所示的 `Proposition` 和型別是更豐富命題視圖的**設計草圖**，並非 `Goal` 目前實際攜帶的型別。請將其理解為 DSL 未來的演進方向；策略目前實際接收到的則是 `TacticProp`。
-:::
+- `new_proof_state(goals: List<TacticProp>) -> ProofState` — 從頂層命題建立初始證明狀態。
+- `apply_tactic(state: ProofState, tactic_fn: fn(ProofState) -> TacticResult) -> TacticResult` — 套用一個狀態轉換策略函式。
+- `all_solved(state: ProofState) -> Bool` — 當 `state.goals` 為空時回傳 `true`。
+- `push_hypothesis(state: ProofState, name: Text, hyp: TacticProp) -> ProofState` — 將一個區域假設前插（prepend）至目前聚焦的目標。
+- `close_goal(state: ProofState) -> ProofState` — 在目標消解後移除目前聚焦的目標。
 
-`Proposition` 是覆蓋在 `CoreTerm` 之上的可辨別視圖（discriminated view）：
+### 2.3 策略區塊內的控制流程 {#2-3-control-flow-inside-tactic-blocks}
 
-```verum
-public type Proposition is
-    | Eq(Proposition, Proposition)         // propositional equality
-    | And(List<Proposition>)
-    | Or(List<Proposition>)
-    | Imp(Proposition, Proposition)
-    | ForAll(Text, Ty, Proposition)
-    | Exists(Text, Ty, Proposition)
-    | Atomic(CoreTerm);                    // escape hatch
-```
-
-`@quote` 將一個 Verum 運算式提升為 `CoreTerm`：
+策略區塊主體（`grammar/verum.ebnf` 中的 `tactic_stmt`）支援區域 `let` 繫結、`if`/`else` 鏈、`match` 分派與明確的 `fail(expr)` 退出：
 
 ```verum
-@tactic
-meta fn refl_if_identical(goal: &Goal) -> TacticResult {
-    match goal.prop {
-        Eq(lhs, rhs) if prop_eq(lhs, rhs) => {
-            TacticResult.Closed(quote { refl(?{goal.ty}) })
-        }
-        _ => TacticResult.Unknown
+tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
+    let candidates = @llm_oracle(goal);
+    let best = sample_above(candidates, confidence);
+    match best {
+        Maybe.Some(proof_term) => {
+            apply(proof_term);
+            all_goals {
+                try { smt } else {
+                    fail("oracle candidate rejected by SMT backend")
+                }
+            }
+        },
+        Maybe.None => fail(f"oracle confidence below threshold ({confidence})"),
     }
 }
 ```
 
-`quote { expr }` 會建構一個代表 `expr` 並已代換 `?{…}` 插值的 `CoreTerm`。`prop_eq` 則是標準程式庫提供的 `Proposition` 結構相等性輔助函式。
+### 2.4 組合與組合子 {#2-4-composition-and-combinators}
 
-### 2.2 子目標產生 {#2-2-subgoal-emission}
-
-結構性策略會分解目標：
+策略使用 `grammar/verum.ebnf`（`tactic_expr`）所定義的區塊與串列組合子進行組合：
 
 ```verum
-@tactic
-meta fn split_conjunction(goal: &Goal) -> TacticResult {
-    match goal.prop {
-        And(conjuncts) => {
-            let subgoals = conjuncts.iter().map(|p| Goal {
-                prop: p.clone(),
-                hyps: goal.hyps.clone(),
-                scope: goal.scope.clone(),
-            }).collect();
-            TacticResult.Subgoals(subgoals)
-        }
-        _ => TacticResult.Unknown
-    }
-}
+// 依序嘗試替代方案；首次成功即勝出（區塊形式使用 `;`）。
+proof by first { refl; assumption; simp; smt }
+
+// 串列形式在方括號內使用 `,`。
+proof by first [refl, assumption, simp, smt]
+
+// 循序組合：先套用第一個，再將第二個套用至產生的子目標。
+proof by split; auto
+
+// 帶有明確備援的嘗試。
+proof by try { ring } else { smt }
+
+// 重複直到不動點，或限制最多 N 次疊代。
+proof by repeat { simp }
+proof by repeat(5) { simp }
+
+// 套用至每個剩餘未解決的目標，或聚焦單一個從 0 開始索引的目標。
+proof by all_goals { auto }
+proof by focus(0) { assumption }
 ```
-
-子目標清單會由編排器消費；接著每個子目標會由剩餘的策略指令碼接續證明。
-
-### 2.3 組合 {#2-3-composition}
-
-策略透過組合子（combinator）進行組合：
-
-```verum
-// Try each tactic in turn; first success wins.
-proof by first(refl_if_identical, split_conjunction, smt)
-
-// Apply first, then apply second to each resulting subgoal.
-proof by split_conjunction; auto
-
-// Apply until no further progress.
-proof by repeat(split_conjunction)
-
-// Apply at most N times.
-proof by repeat(n: 5, simp)
-```
-
-組合子本身也是策略。內建集合（見[證明](./proofs.md) §「組合子」）可予以擴充。
-
-### 2.4 重寫 {#2-4-rewriting}
-
-重寫策略將一條引理套用為由左至右的重寫：
-
-```verum
-@tactic
-meta fn rewrite_with(goal: &Goal, lemma_name: &Text) -> TacticResult {
-    // Look up the lemma's statement.
-    let lemma_prop = goal.scope.lookup_lemma(lemma_name)?;
-    // Expect it to be an equality l == r.
-    let (lhs, rhs) = match lemma_prop {
-        ForAll(_, _, Eq(l, r)) => (l, r),
-        Eq(l, r) => (l, r),
-        _ => return TacticResult.Failed("lemma_name is not an equality"),
-    };
-    // Find occurrences of lhs in the goal; replace with rhs.
-    let rewritten = goal.prop.replace(lhs, rhs);
-    if rewritten == goal.prop {
-        TacticResult.Unknown   // nothing to rewrite
-    } else {
-        TacticResult.Subgoals([Goal { prop: rewritten, ..goal.clone() }])
-    }
-}
-```
-
-Verum 的內建 `rewrite` 即是此模式的特化版本；使用者自訂的變體（單向重寫、限制深度、條件式重寫）皆遵循相同的配方。
 
 ---
 
 ## 3. 策略組合子：代數結構 {#3-tactic-combinators-the-algebra}
 
-編排器將策略視為型別 `Tactic` 的值，並具備一組精簡的代數結構：
+在內部，`compile_tactic` 會將表層策略運算式降階為 `TacticCombinator` 樹（`Single`、`AndThen`、`OrElse`、`Repeat`、`TryFor`、`WithParams`、`IfThenElse`、`ParOr`）。
 
-```text
-Tactic ::= atomic        -- any @tactic meta fn
-        |  Tactic ; Tactic     -- sequence
-        |  Tactic | Tactic     -- choice (first success wins)
-        |  repeat(Tactic)
-        |  try(Tactic)         -- never fails; Unknown on Failed
-        |  all(Tactic)         -- apply to every subgoal
-        |  first(ts: List<Tactic>)
-        |  then(Tactic, Tactic)
-        |  orelse(Tactic, Tactic)  -- Failed → try second
-        |  fail(msg: Text)     -- never succeeds
-```
+共有十二條語意定律規範這些組合子。完整清單位於[策略目錄](/zh-tw/docs/tooling/tactic-catalogue#the-12-algebraic-laws)，並以 `crates/verum_smt/src/tactic_laws.rs` 為依據——這是化簡器、`verum tactic laws` CLI 與 `verum_verification::tactic_combinator` 共同讀取的單一真實來源。
 
-共有十二條語意定律成立。它們統一列於[策略目錄](/zh-tw/docs/tooling/tactic-catalogue#the-12-algebraic-laws)，該文件由 `crates/verum_smt/src/tactic_laws.rs` 自動產生——這是化簡器、`verum tactic laws` CLI 與 `verum_verification::tactic_combinator` 共同讀取的單一真實來源。
+其中兩條代數單位元特別重要：
 
-閱讀此處的策略時有兩點需要注意：
+- 循序組合（`;`）的單位元是 **`skip`**（`Simplify` 的零次重複：成功且無副作用）。
+- 交替選擇（`|`）的單位元是 **`fail`**（`Single(Custom("fail"))`：永遠失敗）。
 
-- 單位元素是 **`skip`**，而非 `ok`。`skip` 是恆等化簡的 0 次重複。
-- 循序組合與 `orelse` 各自形成一個么半群（monoid）：`;` 的單位元素為 `skip`，`||` 的單位元素為 `fail`。這正是編排器能夠提取共同前綴並攤平選擇鏈（alternation chain）的原因。
-
-`tactic_laws::normalize()` 是一個套用 `SIMPLIFIER_APPLIES` 中所有定律的不動點重寫器，每個使用者策略在編譯期都會經過它正規化——因此實際執行的是規範化後的形式，而非你當初手寫的原貌。
+循序組合 `(; , skip)` 與交替選擇 `(| , fail)` 各自構成一個么半群（monoid），使正規化轉換在不改變證明語意的前提下得以成立。
 
 ---
 
-## 4. 標準程式庫策略 {#4-stdlib-tactics}
+## 4. 代數定律與正規化 {#4-algebraic-laws-and-normalization}
 
-標準程式庫提供數個策略家族，皆位於 `core.proof.tactics`：
+`verum_smt::tactic_laws::normalize()` 是一個不動點化簡器，會在 `compile_tactic` 的每個 `Ok` 輸出上執行。當編譯後的策略送達執行器時，右結合化與單位元消除早已完成。
 
-| 家族                | 檔案                         | 用途                                      |
-|-----------------------|------------------------------|----------------------------------------------|
-| `basic`               | `basic.vr`                   | refl、assumption、intro、split、left、right。 |
-| `decision`            | `decision.vr`                | auto、smt、omega、ring、field、simp、blast。  |
-| `structural`          | `structural.vr`              | exists、witness、case、induction。            |
-| `cubical`             | `cubical.vr`                 | transport、path、glue、hcomp。                |
-| `combinators`         | `combinators.vr`             | first、repeat、try、all、fail、orelse。       |
-| `scaffolding`         | `scaffolding.vr`             | have、show、suffices、let、obtain、calc。     |
-| `unfolding`           | `unfolding.vr`               | rewrite、unfold、reduce。                     |
+### 4.1 核心改寫定律 {#4-1-core-rewrite-laws}
 
-每個檔案皆可獨立審查。使用者撰寫的策略置於使用者 cog 中；值得成為「標準」的策略則需經過標準程式庫 RFC 流程。
+| 定律 | 陳述 |
+|---|---|
+| L1 AndThen 左單位元 | `skip ; t ≡ t` |
+| L2 AndThen 右單位元 | `t ; skip ≡ t` |
+| L3 AndThen 結合律 | `(a ; b) ; c ≡ a ; (b ; c)`（右結合規範形式） |
+| L4 OrElse 左單位元 | `fail \| t ≡ t` |
+| L5 OrElse 右單位元 | `t \| fail ≡ t` |
+| L6 OrElse 結合律 | `(a \| b) \| c ≡ a \| (b \| c)`（右結合規範形式） |
+| L7 Repeat 零次展開 | `Repeat(t, 0) ≡ skip` |
+| L8 Repeat 一次展開 | `Repeat(t, 1) ≡ t` |
+| L9 OrElse 冪等律（Single） | `Single(k) \| Single(k) ≡ Single(k)` |
+
+**不予**簡化：`t ; t ≡ t`。求解器追蹤的副作用與統計計數器在多次呼叫間可能不同，因此刻意省略 `AndThen` 冪等律。L9 僅適用於葉節點 `Single` 策略，因為短路行為保證當第一個分支成功時，第二個分支絕不會執行。
+
+### 4.2 為何正規化至關重要 {#4-2-why-normalization-matters}
+
+諸如 `Quote` 與 `GoalIntro` 等後設程式設計節點在組合子層會編譯為 `skip` 步驟。在 `compile_tactic` 內部執行 `normalize()` 可消除多餘的 `AndThen(skip, body)` 包裝，並產出具決定性的規範組合子樹，使結構等價的策略在跨套件比較時判定為相等。
 
 ---
 
-## 5. 感知框架公理的策略 {#5-framework-axiom-aware-tactics}
+## 5. 後設程式設計原語 {#5-meta-programming-primitives}
 
-策略可引用 `@framework` 公理作為其封閉步驟：
+四個標準程式庫後設策略位於 `core/proof/tactics/meta.vr`，並對應至 `verum_smt::user_tactic::TacticExpr` 的 `Quote`、`Unquote` 與 `GoalIntro` 變體：
+
+### 5.1 `quote { ... }` {#5-1-quote}
 
 ```verum
-@tactic
-@framework("baez_dolan", "HDA §4.2")
-meta fn g2_symmetry(goal: &Goal) -> TacticResult {
-    // Emits the Baez-Dolan theorem as an asserted axiom.
-    let axiom_term = quote { baez_dolan_aut_g2 };
-    TacticResult.Closed(axiom_term)
-}
-```
-
-策略上的 `@framework` 屬性會被所有由該策略封閉的定理**繼承**——換言之，任何以 `proof by g2_symmetry` 結尾的定理，其憑證中都會攜帶 `baez_dolan` 框架相依性。`verum audit --framework-axioms --cone <mod>` 會自動偵測並納入它。
-
-關於信任模型，請參閱[框架公理](./framework-axioms.md)。
-
----
-
-## 6. 診斷訊息 {#6-diagnostics}
-
-### 6.1 策略失敗診斷 {#6-1-tactic-failure-diagnostic}
-
-當 `Failed(reason)` 傳播至頂層時，建置錯誤會包含失敗的策略及其殘餘目標：
-
-```text
-error<E501>: tactic failed
-  --> core/math/proofs/sort.vr:19:18
-   |
-17 |   ensures is_sorted(result)
-18 | {
-19 |     proof by split; all(induction_on_length)
-   |                         ^^^^^^^^^^^^^^^^^^^^^ this tactic failed on subgoal 2
-20 | }
-
-Tactic stack:
-    1. split               (produced 3 subgoals)
-    2. all                 (applied induction_on_length to each)
-    3. induction_on_length (failed at subgoal 2)
-
-Residual goal:
-    forall xs: List<Int>, x: Int.
-        is_sorted(xs) -> length(xs) == 3
-        -> is_sorted(insert_sorted(x, xs))
-
-Hypotheses in scope:
-    * xs: List<Int>         (from forall)
-    * x: Int                (from forall)
-    * h_sorted: is_sorted(xs)
-    * h_len: length(xs) == 3
-
-Suggested next tactics:
-    - proof by split; cases(xs); all(auto)   (base + step manually)
-    - proof by smt                           (brute force; may timeout)
-    - proof by rewrite(insert_sorted_length); auto
-```
-
-「Suggested next tactics（建議的後續策略）」是由 `tactic_heuristics.rs` 產生的啟發式建議；它們不保證一定能封閉目標——而是提供給人類開發者的起點。
-
-### 6.2 遙測 {#6-2-telemetry}
-
-`verum smt-stats --tactics` 會依個別策略細分使用情況：
-
-```text
-Tactic telemetry — session 2026-04-24
-    auto           3,421  avg 12 ms
-    smt              897  avg 847 ms
-    induction        142  avg 312 ms
-    rewrite          421  avg  8 ms
-    simp             89   avg 4 ms
-    ...
-```
-
-這有助於決定哪些策略值得投入最佳化心力，或察覺何時某個新策略的使用量顯示已被廣泛採用。
-
----
-
-## 7. 擴充編排器 {#7-extending-the-orchestrator}
-
-在極少數單一 `@tactic meta fn` 不敷使用的情況下（例如需要回溯的協調式多步驟搜尋），你可以註冊一個**策略提供者（tactic provider）**——一個在編譯期註冊多個策略的第 1 階段元函式：
-
-```verum
-@tactic_provider
-meta fn register_ring_axioms() {
-    for law in RING_LAWS {
-        register_tactic(
-            format("ring_{}", law.name),
-            rewrite_one_way(law.lhs, law.rhs),
-        );
-    }
-}
-```
-
-提供者會在證明搜尋初始化階段執行，其註冊的策略對後續的策略指令碼可見。階段語意請參閱[元程式設計 → 階段劃分](../language/meta/staging.md)。
-
----
-
-## 8. 測試策略 {#8-testing-tactics}
-
-策略如同其他 Verum 程式碼一樣可進行測試：
-
-```verum
-@test
-fn test_split_conjunction() {
-    let goal = Goal {
-        prop: And([Atomic(quote { true }), Atomic(quote { true })]),
-        hyps: List.new(),
-        scope: ScopeInfo.empty(),
-    };
-    match split_conjunction(&goal) {
-        TacticResult.Subgoals(sub) => assert_eq(sub.len(), 2),
-        _ => panic("expected Subgoals"),
-    }
-}
-```
-
-策略測試透過 `verum test --meta` 在第 1 階段（元執行）運行；它們不會產生執行期二進位檔。
-
----
-
-## 9. 反模式 {#9-anti-patterns}
-
-撰寫策略時應避免的五種模式。
-
-:::caution{title="目前沒有任何 linter 會標記這些問題"}
-`verum_smt` 或 `verum_verification` 中目前皆無任何程式碼會檢查策略樹是否出現這些形狀，且 `W501` 並不存在於任何錯誤代碼註冊表中。編譯器中每次出現該字串都只是單一檔案中的文件註解，而且它指的是軟失敗退回（soft-fail-fallback）警告——完全是另一回事的診斷訊息：
-
-```
-grep -rn W501 crates/ --include='*.rs'
-# verum_verification/src/level.rs:181, :264, :305 — all three are ///
-```
-請將這份清單視為撰寫指引，而非編譯器會替你攔截的項目。
-:::
-
-1. **沒有進度檢查的無界 `repeat`** — `repeat(smt)` 在未知目標上可能永遠迴圈。請務必以 `repeat(n: 10, smt)` 加上界限，或使用 `try(repeat(smt))`。
-2. **依賴絕對假設名稱的策略** — 使用者會重新命名假設，導致策略靜默失效。請改用 `hyps.find(|h| h.ty == expected_ty)`。
-3. **在 `@tactic meta fn` 中產生副作用** — 元函式依定義必須是純函式；任何 I/O 或狀態突變皆違反階段規則。階段檢查器會拒絕不純的策略主體。
-4. **在 `Failed` 時沒有診斷訊息的策略** — 請務必附上原因字串；只回傳「failed」毫無幫助。
-5. **沒有引文出處的 `@framework` 屬性** — 空白的引文出處代表信任邊界無法列舉；`verum audit` 會將此標記為退化（regression）。
-
----
-
-## 10. 元程式設計原語 {#10-meta-programming-primitives}
-
-三個元程式設計策略運算式變體構成了 Ltac2 風格證明指令碼產生的編譯期基礎：
-
-### 10.1 `Quote` / `` ` `` {#10-1-quote}
-
-```verum
-fn build() {
+tactic defer_auto() {
     let handle = quote { auto; simp };
+    unquote(handle)
 }
 ```
 
-這裡沒有反引號簡寫語法：`` `(auto; simp) `` 不是詞法分析器認識的語彙符號，而 `quote { … }` 才是文法所定義且 `core/` 在 105 個檔案中使用的形式。
+`quote { ... }` 會將策略運算式擷取為一級值而不加以執行。（詞法分析器中沒有反引號簡寫語法；`quote { ... }` 即為文法形式。）在編譯時，`Quote(t)` 會降階為 `skip()`——直到匹配的 `unquote` 執行它之前，內部策略的效果都不會觸發。
 
-`Quote(t)` 會回傳一個代表 `t` 但*不執行*它的一級值。此控制代碼可作為引數傳遞給使用者自訂策略、與其他控制代碼組合，或稍後透過 `Unquote` 呼叫。在編譯時，`Quote` 節點會編譯成一個 `skip_strategy()` 組合子——內部策略的副作用在對應的 `Unquote` 執行之前皆不會觸發。
-語意合約：`Quote(t)` 對 `t` 保持惰性（inert）。在 `Unquote` 執行之前，求解器不會觀察到 `t` 的效果。
-
-### 10.2 `Unquote` / `$(…)` {#10-2-unquote}
+### 5.2 `unquote(handle)` {#5-2-unquote-handle}
 
 ```verum
 tactic run_with_fallback(handle: Tactic) {
-    try { handle } else { smt }
+    try { unquote(handle) } else { smt }
 }
 ```
 
-`Unquote(handle)` 會將內部策略拼接（splice）至目前的證明上下文並執行它。來回轉換不變量 `Unquote(Quote(t)) ≡ t` 在結構上獲得強制保證——`compile_tactic` 會對 `Unquote(Quote(_))` 進行模式比對並剝除中間包裝，產生與直接編譯 `t` 完全相同的組合子層輸出。
+`unquote(handle)` 會將已引述的策略拼接（splice）至目前的證明上下文並執行。來回轉換不變量 `Unquote(Quote(t)) ≡ t` 由 `compile_tactic` 在結構上強制保證，它會直接剝除多餘的 quote/unquote 包裝。
 
-### 10.3 `GoalIntro` / `goal_intro()` {#10-3-goalintro-goalintro}
+### 5.3 `goal_intro` 與 `hypotheses_intro` {#5-3-goalintro-and-hypothesesintro}
 
 ```verum
-tactic meta dispatch_by_shape() {
-    let g = goal_intro();
+tactic dispatch_by_shape() {
+    let g = goal_intro;
     if g is Forall(_) {
         intro
     } else if g is Exists(_) {
-        witness(...)
+        witness(0)
     } else {
         smt
     }
 }
 ```
 
-`goal_intro()` 會擷取目前目標運算式的快照並回傳一個控制代碼，供元策略進行解構、檢視或傳遞給另一個元策略。後續修改目標的策略不會回溯更新該快照——它是一個值，而非視圖。
+`goal_intro` 會將目前的證明目標快照至區域控制代碼中，以便進行檢視或傳遞給輔助策略；`hypotheses_intro` 則快照區域假設串列。後續轉換證明狀態的策略不會回溯修改先前的快照。
 
 ---
 
-## 11. 代數定律與正規化 {#11-algebraic-laws-and-normalization}
+## 6. 感知框架公理的策略 {#6-framework-axiom-aware-tactics}
 
-`verum_smt::tactic_laws` 提供了每個組合子皆遵循的代數定律，外加一個在熱路徑上透過 `compile_tactic` 呼叫的 `normalize()` 不動點化簡器。每個編譯後的策略在抵達執行器之前都已經處於正規化形式。
+策略可引用 `@framework` 公理作為關閉步驟：
 
-### 11.1 定律列表 {#11-1-the-laws}
+```verum
+@framework(baez_dolan, "HDA §4.2")
+tactic g2_symmetry() {
+    by_axiom("baez_dolan_aut_g2")
+}
+```
 
-| 定律 | 陳述 |
-|-----|-----------|
-| L1 AndThen 左單位元  | `skip ; t ≡ t` |
-| L2 AndThen 右單位元 | `t ; skip ≡ t` |
-| L3 AndThen 結合律  | `(a;b);c ≡ a;(b;c)`（規範形式：右結合） |
-| L4 OrElse 左單位元   | `fail \| t ≡ t` |
-| L5 OrElse 右單位元  | `t \| fail ≡ t` |
-| L7 Repeat 零次展開     | `Repeat(t, 0) ≡ skip` |
-| L8 Repeat 一次展開      | `Repeat(t, 1) ≡ t` |
-| L9 OrElse 冪等律（Single） | `Single(k) \| Single(k) ≡ Single(k)` |
+`@framework(id, "citation")` 中的框架識別碼是未加引號的識別碼（而非字串常值）。若要檢視整個專案中的每一處框架引用，並追蹤哪些定理相依於特定公理，請執行：
 
-**不予**套用：`t ; t ≡ t`。求解器追蹤的副作用在每次呼叫時可能不同，因此 `AndThen` 冪等是不安全的。L9 僅適用於葉節點 `Single`，因為在實務上第二次呼叫永遠不會執行（`OrElse` 會在成功時短路）。
+```bash
+verum audit --framework-axioms
+verum audit --dependent-theorems baez_dolan_aut_g2
+```
 
-### 11.2 為何正規化至關重要 {#11-2-why-normalization-matters}
-
-使用者撰寫的策略 `Seq(GoalIntro, body)` 在修補前會編譯為 `AndThen(skip, body)`，導致執行器在執行 `body` 之前多派發一個無操作的 `skip` 步驟。接上 `normalize` 之後，每次編譯輸出都會右結合並移除 `skip`/`fail` 單位元——執行器看到的形狀就是使用者撰寫的形狀。
-
-### 11.3 單位元素 {#11-3-identity-elements}
-
-  * `skip()` — `Simplify` 的零次重複（一定成功、無副作用）
-  * `fail()` — `Single(Custom("fail"))`（一定失敗）
-
-`skip` 與 `fail` 刻意設計為不同的形狀，因為它們分別是*不同*么半群的吸收元／單位元（分別對應 `AndThen` 與 `OrElse`）。
+關於信任模型與引用規則，請參閱[框架公理](./framework-axioms.md)。
 
 ---
 
-## 12. 標準程式庫策略程式庫配置 {#12-stdlib-tactic-library-layout}
+## 7. 診斷訊息與效能剖析 {#7-diagnostics-and-profiling}
 
-標準策略程式庫在 `core.proof.tactics` 下依主題劃分為七個檔案：
+### 7.1 策略失敗診斷 {#7-1-tactic-failure-diagnostics}
+
+當策略無法關閉目標時，驗證器會回報失敗的策略步驟，連同殘餘目標與作用域內的假設：
+
+```text
+error<E501>: tactic failed
+  --> core/math/proofs/sort.vr:19:18
+   |
+17 |     ensures is_sorted(result)
+18 | {
+19 |     proof by split; all_goals { induction_on(xs) }
+   |                                 ^^^^^^^^^^^^^^^^ this tactic failed on subgoal 2
+20 | }
+```
+
+### 7.2 驗證時間效能剖析 {#7-2-profiling-verification-time}
+
+使用 `--profile-obligation` 可檢視逐項驗證義務的驗證時間（包含定理證明與合約檢查），使用 `verum smt-stats` 則可檢視彙總的求解器與逐理論統計資料：
+
+```bash
+verum verify src/sort.vr --profile-obligation --export report.json
+verum smt-stats
+verum smt-stats --json
+```
+
+---
+
+## 8. 模組化策略封裝 {#8-modular-tactic-packaging}
+
+若要在模組或 cog 之間共享一組領域專屬策略，請在專用模組中宣告參數化 `tactic` 項目，並以 `public mount` 重新匯出：
+
+```verum
+module my_cog.ring_tactics;
+
+public tactic apply_ring_law(law: Expr) {
+    rewrite(law);
+    simp
+}
+
+public tactic ring_normalize() {
+    repeat {
+        first {
+            rewrite(ring_add_comm);
+            rewrite(ring_mul_comm);
+            rewrite(ring_distributive_left);
+        }
+    };
+    simp
+}
+```
+
+下游模組可使用 `mount my_cog.ring_tactics.*;` 引入整個家族，就如同 `core.proof.tactics` 重新匯出其八個子模組一樣。
+
+---
+
+## 9. 測試策略 {#9-testing-tactics}
+
+使用標準 `@test` 函式測試證明狀態輔助函式，並在具代表性的 `theorem` 宣告上測試自訂 `tactic` 宣告：
+
+```verum
+mount core.math.tactics.{
+    TacticProp, TacticResult, ProofState,
+    new_proof_state, close_goal, all_solved,
+};
+
+@test
+fn test_close_single_goal() {
+    let st = new_proof_state([TacticProp(1)]);
+    assert(!all_solved(st));
+    let done = close_goal(st);
+    assert(all_solved(done));
+}
+
+theorem ring_smoke(a: Int, b: Int): a + b == b + a {
+    proof by ring_law()
+}
+```
+
+使用 `verum test` 執行單元測試（可用 `--filter` 篩選），並使用 `verum verify` 驗證以策略消解的定理：
+
+```bash
+verum test --filter test_close_single_goal
+verum verify src/tactics_test.vr
+```
+
+---
+
+## 10. 撰寫準則 {#10-authoring-guidelines}
+
+遵循以下五條實用規則，可讓自訂策略維持可預測且易於維護：
+
+1. **為 `repeat` 迴圈設定上界。** 無界的 `repeat { smt }` 在不可判定的目標上可能無限自旋；建議使用 `repeat(10) { simp }`，或將可能失敗的步驟包在 `try { ... } else { ... }` 中。
+2. **避免依賴脆弱的假設名稱。** 使用者會重新命名區域繫結；請優先使用依命題形狀搜尋的策略（`assumption`、`contradiction`、`rewrite`），而非寫死區域變數名稱。
+3. **保持策略純粹。** 策略於證明推敲與搜尋期間執行；切勿依賴外部 I/O 或隱藏的可變狀態。
+4. **提供清楚的失敗原因。** 呼叫 `fail(...)` 時，請附上缺少的前提條件或不支援的目標形狀，讓呼叫端能依據診斷訊息修正。
+5. **務必引用框架公理。** 每個 `@framework(id, "citation")` 標記皆須攜帶非空的引用字串；格式錯誤的標記會在 `verum audit --framework-axioms` 失敗。
+
+---
+
+## 11. 標準程式庫策略庫配置 {#11-stdlib-tactic-library-layout}
+
+標準策略程式庫（`core/proof/tactics/`）依主題劃分為**八個**檔案，共宣告 **56** 個策略（全數由 `core/proof/tactics/mod.vr` 公開重新匯出）：
 
 | 檔案 | 策略 | 數量 |
-|------|---------|-------|
-| `basic.vr`       | `refl`、`assumption`、`trivial`、`exact`、`by_axiom` | 5 |
-| `arithmetic.vr`  | `omega`、`linarith`、`nlinarith`、`ring`、`field`、`norm_num` | 6 |
-| `logical.vr`     | `intro`、`intro_as`、`split`、`left`、`right`、`witness`、`auto`、`smt`、`blast`、`by_contradiction` | 10 |
-| `structural.vr`  | `induction`、`destruct`、`destruct_as`、`case`、`cases`、`induction_on` | 6 |
-| `rewrite.vr`     | `simp`、`simp_with`、`rewrite`、`rewrite_reverse`、`unfold`、`fold`、`change`、`symm`、`trans`、`congr` | 10 |
-| `combinators.vr` | `skip`、`fail`、`seq`、`orelse`、`repeat_n`、`repeat_until_done`、`first_of`、`all_goals`、`focus`、`try_tactic` | 10 |
-| `meta.vr`        | `quote`、`unquote`、`goal_intro`、`hypotheses_intro` | 4 |
+|---|---|:---:|
+| `basic.vr` | `refl`、`assumption`、`trivial`、`exact`、`by_axiom` | 5 |
+| `arithmetic.vr` | `omega`、`linarith`、`nlinarith`、`ring`、`field`、`norm_num` | 6 |
+| `logical.vr` | `intro`、`intro_as`、`split`、`left`、`right`、`witness`、`auto`、`smt`、`blast`、`by_contradiction` | 10 |
+| `structural.vr` | `induction`、`destruct`、`destruct_as`、`case`、`cases`、`induction_on` | 6 |
+| `rewrite.vr` | `simp`、`simp_with`、`rewrite`、`rewrite_reverse`、`unfold`、`fold`、`change`、`symm`、`trans`、`congr` | 10 |
+| `combinators.vr` | `skip`、`fail`、`seq`、`orelse`、`repeat_n`、`repeat_until_done`、`first_of`、`all_goals`、`focus`、`try_tactic`、`solve`、`case_focus`、`per_goal_split` | 13 |
+| `forward.vr` | `have`、`apply_with` | 2 |
+| `meta.vr` | `quote`、`unquote`、`goal_intro`、`hypotheses_intro` | 4 |
 
-總計：51 個已宣告策略。`mount core.proof.tactics.*` 會引入整個程式庫；當你只需要部分功能時，慣例是使用特定主題的 `mount core.proof.tactics.arithmetic.*`。
+總計：**8 個檔案**中共有 **56 個已宣告策略**。
+`mount core.proof.tactics.*;` 會將整個程式庫引入作用域；當僅需單一策略家族時，慣例是使用特定主題的匯入，例如 `mount core.proof.tactics.arithmetic.*;`。
+
+領域專屬的代數、範疇論與 HoTT 策略（`ring_law`、`field_law`、`group_law`、`lattice_law`、`category_law`、`category_simp`、`functor_law`、`cubical`、`descent_check`、`topos_simp`、`homotopy`、`oracle`、`norm_num`、`decide`、`assumption`、`contradiction`）則另外位於 `core.math.tactics`。
 
 ---
 
-## 13. 策略套件註冊表 {#13-tactic-package-registry}
+## 12. 策略套件登錄表 {#12-tactic-package-registry}
 
-cog 層級的策略套件註冊表在相依層而非本質（intrinsic）層繫結策略名稱。包含四類消費者：
+`verum_smt::tactic_registry::TacticPackageRegistry` 在 cog 相依層繫結策略名稱，而非將其寫死為編譯器內建函式。它服務四個消費端作用域：
 
-  1. **標準程式庫**（`Stdlib` 作用域）— `core.proof.tactics.*`
-  2. **使用者專案**（`Project` 作用域）— 區域 `@tactic` 宣告
-  3. **匯入的 cog**（`ImportedCog` 作用域）— 第三方策略套件
-  4. **verify CLI** — 針對每個 DSL 參考進行名稱查詢
+1. **標準程式庫（`Stdlib` 作用域）** — `core.proof.tactics.*`。
+2. **使用者專案（`Project` 作用域）** — 目前專案 `.vr` 檔案中的區域 `tactic` 宣告。
+3. **匯入的 cog（`ImportedCog` 作用域）** — 加入至專案清單檔的第三方策略套件（例如透過 `verum deps add <package>`）。
+4. **驗證器 CLI** — 解析證明指令碼中策略參考的名稱。
 
-### 13.1 遮蔽 {#13-1-shadowing}
+### 12.1 遮蔽 {#12-1-shadowing}
 
-查詢順序：
+查詢會依決定性的優先順序搜尋作用域：
 
-```
+```text
 Project > ImportedCog (registration order) > Stdlib
 ```
 
-最先符合者勝出。專案區域的策略總是會遮蔽同名的標準程式庫或匯入 cog 中的策略。遮蔽是顯式而非意外的——兩個同時定義了 `auto` 的匯入 cog 不會衝突；較早註冊的 cog 會以決定性的方式勝出。
+最先符合者勝出。專案區域策略會遮蔽同名的匯入 cog 或標準程式庫策略；而在匯入 cog 之間，較早註冊的套件會以決定性的方式勝出。
 
-### 13.2 重複註冊 {#13-2-duplicate-registration}
+### 12.2 重複註冊與作用域衝突 {#12-2-duplicate-registration-and-scope-conflicts}
 
-將相同的 `(package, name)` 註冊兩次會失敗並報錯 `E701 duplicate_tactic_registration`。將同一個套件註冊在兩個不同的作用域下（例如一次作為 `Project`、一次作為 `Stdlib`）會失敗並報錯 `E702 package_scope_conflict`——這通常是清單檔合併錯誤所導致。
-
----
-
-## 14. 擴充點 {#14-extension-points}
-
-- **透過 cog 清單檔引入策略套件**：`cog add @math/ring-proofs` 會自動將匯入的策略套件接線至 `ImportedCog` 作用域。
-- **SyGuS 驅動的策略合成**：`synthesize` 策略從函式主體合成延伸至提議完整的策略組合。
-- **針對相依型別的 Quote/unquote**：目前的引述支援命題與一階項；針對 Π / Σ / Path 項提供更豐富的引述是自然的延伸方向。
-- **策略效能剖析（profiling）**：從證明執行中產生各策略的火焰圖（flamegraph），找出主導證明搜尋時間的策略。
+將相同的 `(package, name)` 配對註冊兩次會回傳 `E701 duplicate_tactic_registration`。將同一個套件註冊在兩個不同的作用域下（例如一次作為 `Project`、一次作為 `Stdlib`）會回傳 `E702 package_scope_conflict`。
 
 ---
 
-## 11. 延伸閱讀 {#11-see-also}
+## 13. 延伸閱讀 {#13-see-also}
 
-- [證明](./proofs.md) — 內建策略參考。
-- [可信核心](./trusted-kernel.md) — 每個策略最終產生的目標物。
-- [框架公理](./framework-axioms.md) — 策略所繼承的信任標籤系統。
-- [元程式設計](../language/meta/overview.md) — 執行策略的第 1 階段執行模型。
+- [證明](./proofs.md) — 內建策略與結構化證明語法。
+- [工具鏈 → 策略目錄](../tooling/tactic-catalogue.md) — 12 條代數組合子定律與 `verum tactic` CLI 子指令。
+- [可信核心](./trusted-kernel.md) — 檢查原生證明項的核心規則。
+- [框架公理](./framework-axioms.md) — 在語料庫間稽核的明確信任引用。
 - [參考 → 策略](../reference/tactics.md) — `proof by …` 區塊的語法參考。

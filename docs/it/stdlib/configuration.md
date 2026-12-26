@@ -5,7 +5,7 @@ description: "Sottosistema di configurazione indipendente dal formato — hub Co
 status: regression-only
 locale: "it"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/it/docs/stdlib/configuration"
 ---
 
@@ -180,7 +180,7 @@ Quando `policy` è `Accept` o `AcceptWithWarnings`, le funzionalità assenti dal
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | Stringa RFC 3339 (`coerced_to: "string"`). |
 | `ConfigDuration` | `has_duration` | Testo compatto di durata (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
 | `ConfigTagged(tag, payload)` | *(sempre con perdita)* | Rimuove il tag e applica ricorsivamente la coercizione a `payload` (`coerced_to: "untagged-payload"`). |
-| `ConfigArray` eterogeneo | `has_heterogeneous_arrays` | Array di stringhe `type_name` degli elementi (`coerced_to: "string-array"`). |
+| `ConfigArray` eterogeneo | `has_heterogeneous_arrays` | Array di valori degli elementi convertiti in stringa tramite `stringify_config_value` (`""` per null, `"true"`/`"false"` per i booleani, testo decimale per interi/float, testo grezzo per le stringhe, Base64 per i byte, RFC 3339 per i tipi temporali, testo compatto per le durate, payload senza tag per i valori con tag, `[a, b]` per gli array annidati e `{k=v}` per le tabelle annidate; `coerced_to: "string-array"`). |
 
 ## Adattatori di formato integrati {#built-in-format-adapters}
 

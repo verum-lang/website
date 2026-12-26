@@ -3,7 +3,7 @@ title: "기존 함수에 `@verify(formal)` 추가하기"
 description: "일반 함수를 검증 사다리 위로 단계적으로 끌어올립니다."
 locale: "ko"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "642fb694b3cd98a3"
+canonicalSha256: "48523f2f151a94aa"
 slug: "/ko/docs/cookbook/adding-verification"
 ---
 
@@ -95,16 +95,22 @@ fn sum_to(n: Int { self >= 0 }) -> Int
 - **`decreases`**: 각 반복마다 엄격하게 감소하며 종료성을 증명합니다.
 - 불변식과 루프 탈출 조건 `!(i < n)`의 조합이 사후 조건을 함의합니다.
 
-### 포트폴리오 검증으로 승격하기 {#graduating-to-portfolio}
+### 철저한 검증 및 교차 솔버 검증으로 승격하기 {#graduating-to-thorough-and-cross-solver-verification}
 
-코드에서 가장 중요한 1%를 위한 설정입니다:
+코드에서 가장 중요한 1%에 대해서는 `@verify(formal)`을 넘어 다음 단계로 올라서십시오:
 
 ```verum
 @verify(thorough)
+fn invariant_heavy_function(...) -> ... { ... }
+
+@verify(reliable)
 fn critical_security_function(...) -> ... { ... }
 ```
 
-여러 솔버 어댑터를 병렬로 실행하여 결과가 일치하는지 확인합니다. 해당 함수 하나에 대해 약 2배의 컴파일 비용이 듭니다. 결과가 불일치하면 상세한 진단 정보와 함께 CI 실패로 이어집니다.
+- **`@verify(thorough)`**는 완전한 SMT 검증과 더 깊은 루프 및 타입 불변식 검사를
+  결합합니다.
+- **`@verify(reliable)`**는 여러 솔버 어댑터에서 검증 의무를 확인하고 결과가
+  일치할 것을 요구합니다. 불일치가 발생하면 진단 정보와 함께 검증이 실패합니다.
 
 ### SMT가 실패할 때 {#when-smt-fails}
 
@@ -113,8 +119,9 @@ fn critical_security_function(...) -> ... { ... }
 **"Timed out after 5000 ms"**: 비유계(unbounded) 한정자, 복잡한 비선형성, 또는 솔버가 분해할 수 없는 술어가 원인입니다.
 
 - 중간 단언문을 추가합니다: `assert(helper_lemma());` — 증명을 분할합니다.
-- 복잡한 술어는 솔버가 재사용할 수 있도록 이름이 있는 reflected 함수로 분리합니다.
-- `@verify(thorough)`로 상향합니다 — 사용 가능한 솔버 어댑터와 전술 기반 증명 탐색을 병렬로 경합시킵니다. 어댑터마다 비선형 산술과 문자열 처리에 대한 강점이 다르므로, 병렬 경합이 까다로운 목표를 풀어주는 경우가 많습니다.
+- 복잡한 술어는 솔버가 재사용할 수 있도록 이름이 있는 리플렉션(reflected) 함수로 분리합니다.
+- `@verify(thorough)`(형식 검증 + 전체 불변식 검사) 또는 `@verify(reliable)`(교차 솔버 일치)로
+  상향하거나, `@verify(proof)`를 통해 명시적 `lemma` 힌트와 전술 증명을 제공하십시오.
 - 한정자의 범위를 제한합니다: `forall x: Int. P(x)` → `forall x in 0..n. P(x)`.
 
 **"Counter-example: …"**: 솔버가 계약을 위반하는 입력을 찾았습니다.
@@ -132,11 +139,14 @@ fn critical_security_function(...) -> ... { ... }
 엄격하게 시작해서 필요에 따라 완화하십시오:
 
 ```
-@verify(runtime)      →   프로토타입; 단언문(assert)만 검사
-@verify(static)       →   기본값; 비용 없음
-@verify(formal)       →   불변식 주석 작성; SMT 계층이 증명
-@verify(thorough)     →   안전 필수(safety-critical); 다중 어댑터 사용
-@verify(certified)    →   커널 등급; 증명 항(proof term) 필요
+@verify(runtime)      →   프로토타입; 런타임 단언문(assert)만 검사
+@verify(static)       →   기본값; 보수적 데이터플로우 분석
+@verify(fast)         →   유계 SMT
+@verify(formal)       →   전체 SMT 포트폴리오
+@verify(proof)        →   사용자 전술 증명
+@verify(thorough)     →   형식 검증 + 전체 불변식
+@verify(reliable)     →   교차 솔버 일치 검증
+@verify(certified)    →   커널에서 재검사하는 증명 인증서
 ```
 
 코드가 성숙해짐에 따라 항목을 목록 아래쪽으로 옮겨 가십시오.

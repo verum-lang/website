@@ -4,7 +4,7 @@ title: Ajuste do Solucionador
 description: "Referência completa para ajustar o motor de verificação formal do Verum — orçamentos agnósticos ao solucionador, estratégias, perfis, substituições por módulo, parâmetros de subsistemas e receitas de fluxo de trabalho."
 locale: "pt-br"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/pt-br/docs/verification/solver-tuning"
 ---
 
@@ -88,7 +88,7 @@ CLI flag (--solver, --timeout)   ← substituição por invocação
 A camada **mais específica** prevalece. A ordem completa de precedência
 (maior → menor):
 
-1. Flag de CLI (`verum verify --timeout 60s`)
+1. Flag de CLI (`verum verify --timeout 60`, em segundos inteiros)
 2. Perfil ativo do manifesto (`[verify.profiles.<name>]` quando
    `--verify-profile <name>`)
 3. Substituição por módulo no manifesto (`[verify.modules."<path>"]`)
@@ -720,8 +720,8 @@ proof_based        = true
 
 ## Telemetria e inspeção {#telemetry-inspection}
 
-Após uma compilação com `--smt-stats`, inspecione o que cada
-configuração realmente realizou:
+Após uma compilação com `verum build --smt-stats` ou uma execução de
+`verum verify`, inspecione o que cada configuração realmente realizou:
 
 ```bash
 verum smt-stats              # legível por humanos

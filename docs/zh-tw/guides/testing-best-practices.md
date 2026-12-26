@@ -4,7 +4,7 @@ title: "測試最佳實務"
 description: "Verum 文件：測試最佳實務。"
 locale: "zh-tw"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/zh-tw/docs/guides/testing-best-practices"
 ---
 
@@ -44,7 +44,7 @@ my_cog/
 └── verum.toml
 ```
 
-`verum test` 會遞迴走訪 `tests/*.vr`。每個檔案皆獨立進行剖析與編譯。檔案的基本名稱會成為測試輸出中的模組標籤：`tests/arith.vr` → `arith.test_name`。
+`verum test` 會遞迴走訪 `tests/*.vr`。每個檔案皆獨立進行剖析與編譯。檔案的基本名稱會成為測試輸出中的模組標籤：`tests/arith.vr` → `arith::test_name`。
 
 ### 測試命名 {#naming-tests}
 
@@ -109,12 +109,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 函式是否接受可對應至 PBT 產生器的型別化參數
-（Bool、Int、Float、Text、精化 Int）？
+（Bool、Int、精化 Int、Float、Text、Maybe、Result、List、Ordering、元組）？
 ├── 是
 │   ├── 屬性是否為「對定義域 X 內的『所有』輸入，P 皆成立」？  →  @property
 │   ├── 僅有少數特定案例？                                    →  @test_case（參數化）
 │   └── 單一手動挑選的案例？                                  →  @test
-└── 否（會改變狀態、I/O 密集、非同步、PBT 不支援的型別）
+└── 否（會改變狀態、I/O 密集、非同步、PBT 不支援的自訂型別）
     └── @test
 ```
 
@@ -127,13 +127,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// 手動挑選的邊界案例 — @test_case（每列一個）
+// 手動挑選的邊界案例 — @test_case 接受純量字面值（Int、Float、Bool、Text）
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // 溢位會回繞
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 會回繞為 Int.MIN
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // 會改變狀態、無參數 — 一般 @test
@@ -162,8 +162,13 @@ fn cache_grows_with_writes() {
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// 良好 — 將約束編碼於參數型別中，而非函式主體。
-// 第 2 階段將原生支援 `List<Int>{ it.len() > 0 }`。
+// 良好 — 由分開的頭元素與尾列表建構非空列表，
+// 讓每個產生的輸入皆合法，且 `tail` 能自由縮減至 []。
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 有疑問時，可將 `verum test --filter your_prop` 執行兩次，並查看迴歸資料庫中的種子（Seed）。若重複失敗皆縮減至相同的最小值，代表你的屬性設計良好。
@@ -204,12 +209,12 @@ fn char_count(s: Text, expected: Int) {
 輸出：
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← 組合字元列
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← 組合字元列
 ```
 
 **反模式：在單一測試中使用 `for` 迴圈：**
@@ -290,8 +295,8 @@ verum test --filter parser --skip slow_parse --skip wip_parser
 
 ```toml
 [test]
-parallel     = true        # 預設：false（決定性順序）
-timeout_secs = 30          # 0 = 單一測試無逾時限制
+parallel     = true        # 預設：true（設為 false 可序列執行）
+timeout_secs = 60          # 預設：60；0 = 單一測試無逾時限制
 ```
 
 當 `parallel = true` 時，可透過 CLI 覆寫執行緒數（預設情況下，`--aot` 使用 2 個工作執行緒以限制並行 LLVM 記憶體用量，而 `--interp` 則使用主機 CPU 核心數）：
@@ -301,7 +306,7 @@ verum test --test-threads 4    # 上限設為 4 個工作執行緒
 verum test --test-threads 1    # 即使設定了 [test].parallel 仍序列執行
 ```
 
-並行測試不應共享全域狀態。如果你的測試會共享全域狀態，請設定 `parallel = false` *並*在 `verum.toml` 中註明原因。預設採用序列執行，正是為了讓「是不是並行導致測試壞掉？」不再成為除錯時的假設之一。
+預設已啟用並行執行（`parallel = true`），因此測試不應共享可變的全域狀態。如果某組測試套件依賴共享的外部狀態，請在 `verum.toml` 中設定 `parallel = false`（或傳入 `--test-threads 1`）並註明原因，以便在問題分類時能立即排除並行因素。
 
 ### 非同步測試 {#async-tests}
 
@@ -381,7 +386,7 @@ verum test --aot --coverage
 
 ### 應追蹤的指標 {#what-to-track}
 
-一旦剖析匯出功能就緒，請優先關注**分支涵蓋率**而非單純的行涵蓋率：只包含單一陳述式的 `match` 分支可能被一筆輸入涵蓋，卻仍隱藏著未經測試的分支。對於重視驗證的專案，請將分支測試與精化合約及 `@property` 產生器結合使用。
+評估測試徹底度時，請優先關注**分支涵蓋率**而非單純的行涵蓋率：只包含單一陳述式的 `match` 分支可能被一筆輸入涵蓋，卻仍隱藏著未經測試的分支。對於重視驗證的專案，請將分支測試與精化合約及 `@property` 產生器結合使用。
 
 ## 基準測試 — 何時、測什麼、如何測 {#benchmarking-when-what-how}
 
@@ -400,13 +405,15 @@ verum test --aot --coverage
 ### 慣例 {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // 攤提每次迭代的額外開銷
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -517,7 +524,7 @@ fn make_request(...) { /* 60 行的前置設定 */ }
 - **僅限 `--release` 的斷言**應放在 `@cfg(debug_assertions)` 中，而非測試裡。讓開發期間的測試保持快速。
 - **大型測試夾具資料**應放在 `tests/fixtures/` 中，並以 `fs.read_to_string` 載入。切勿將長達一萬行的 JSON 常值直接貼進測試檔案——剖析器每次重新編譯都得為此付出代價。
 - **將相關測試分組**，讓檔案只保留少量的匯入項目。20 個測試共享同一個掛載模組，編譯速度會比 20 個各自掛載一份副本的檔案快上許多。
-- **逐測試設定 `@property(runs = …)`，而非全專案套用。** 僅為真正需要更多樣本的屬性提高執行次數；預設的 100 次既快速，對大多數情境也已足夠。
+- **逐測試設定 `@property(runs = …)`，而非全專案套用。** 僅為真正需要更多樣本的屬性提高執行次數；預設的 256 次案例（`[test].proptest_cases`）既快速，對大多數屬性也已足夠。
 
 ## 延伸閱讀 {#see-also}
 

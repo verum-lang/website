@@ -4,7 +4,7 @@ title: "Tipi di dati algebrici"
 description: "Documentazione di Verum: tipi di dati algebrici."
 locale: "it"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "4649293076f791b0"
+canonicalSha256: "af1665157e7c3cd4"
 slug: "/it/docs/verification/adt-encoding"
 ---
 
@@ -136,10 +136,10 @@ ciascun ramo.
 
 **Limitazioni attuali** (non gestite dalla codifica per costruttori nullari):
 
-* Varianti con argomenti payload — `Some(T)`, `Cons(T, List<T>)`.
-  La codifica attuale può affermare `None != Some` perché i
+* Varianti con argomenti payload — `Maybe.Some(T)`, `Cons(T, List<T>)`.
+  La codifica attuale può affermare `Maybe.None != Maybe.Some` perché i
   riferimenti ai costruttori sono simboli SMT distinti, ma non può
-  scomporre un termine `Some(v)` e ragionare su `v`.
+  scomporre un termine `Maybe.Some(v)` e ragionare su `v`.
 * Uguaglianza strutturale modulo gli argomenti del costruttore — due
   termini `Cons(1, [2,3])` uguali perché lo sono i loro
   componenti.
@@ -184,12 +184,13 @@ La codifica è conservativa per costruzione:
 * Gli assiomi di esaustività affermano una disgiunzione sui costruttori
   dichiarati — corretta per qualsiasi tipo variante chiuso. Verum non
   ha varianti aperte/estensibili a questo livello.
-* Le asserzioni false falliscono: `theorem c: Color => c == Red || c == Green`
-  (senza `Blue`) segnala correttamente il controesempio `c = Blue`.
+* Le asserzioni false falliscono:
+  `theorem missing_blue(c: Color): c == Color.Red || c == Color.Green { proof by auto }`
+  (omettendo `Color.Blue`) segnala correttamente il controesempio `c = Color.Blue`.
 
-Ogni commit che ha modificato questa codifica è stato accompagnato da un
-test di regressione sulla correttezza per teoremi falsi che conferma il
-comportamento di rifiuto.
+I test di regressione sulla correttezza per teoremi falsi verificano che
+l'omissione di qualsiasi costruttore dichiarato provochi il rifiuto
+dell'obbligo con la variante mancante come controesempio.
 
 ## Riferimenti implementativi {#implementation-pointers}
 

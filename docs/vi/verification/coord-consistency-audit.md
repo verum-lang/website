@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Tài liệu Verum: Kiểm toán nhất quán tọa độ + tính đúng đắn khuôn khổ."
 locale: "vi"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "f77e6a2b6c646b53"
+canonicalSha256: "ca8fd70c6dd1c336"
 slug: "/vi/docs/verification/coord-consistency-audit"
 ---
 
@@ -16,56 +16,65 @@ không thay thế việc kiểm tra chứng minh.
 
 | Kiểm toán | Đầu vào | Nội dung phát hiện |
 |---|---|---|
-| `verum audit --framework-soundness` | Cú pháp mệnh đề tiên đề công khai | Hằng `true` và các phép hội chỉ cấu thành hoàn toàn từ `true` |
+| `verum audit --framework-soundness` | Cú pháp mệnh đề tiên đề và tính trung thực hợp đồng | Các trình giữ chỗ hằng `true`, phản hồi lặp `requires == ensures` hoặc tiền điều kiện mâu thuẫn, và lỗi phân tích cú pháp |
 | `verum audit --coord-consistency` | Trích dẫn khuôn khổ và chú thích kiểm chứng | Các chú thích kiểm chứng không có phả hệ khuôn khổ được ghi nhận, cùng các phân loại tọa độ |
 
 Cả hai lệnh đều hỗ trợ đầu ra văn bản và JSON trên đầu ra chuẩn. Hãy
 chuyển hướng JSON khi cần lưu thành tệp báo cáo. Lệnh kiểm toán tọa độ
-sẽ thất bại khi có hàng thiếu khuôn khổ; lệnh kiểm toán khuôn khổ báo
-cáo các phân loại mà không thất bại trên các trình giữ chỗ.
+sẽ thất bại khi có hàng thiếu khuôn khổ; lệnh kiểm toán khuôn khổ sẽ
+thất bại khi có lỗi phân tích cú pháp (các tệp `.vr` không phân tích được
+không bao giờ bị bỏ qua âm thầm) và báo cáo các phân loại tiên đề mà không
+thất bại trên các trình giữ chỗ.
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 
-Duyệt qua mọi `public axiom` trong dự án và phân loại **mệnh đề** của
-nó (phép hội `requires`-AND-`ensures` của trình phân tích cú pháp được
-lưu trên `AxiomDecl::proposition: Heap<Expr>`):
+Duyệt qua mọi khai báo `axiom` trong dự án và phân loại mệnh đề cùng
+các mệnh đề hợp đồng của nó thông qua `check_axiom_honesty` và
+`expr_is_trivially_true`:
 
-| Phân loại | Định nghĩa | Ý nghĩa |
-|---|---|---|
-| `sound` | mệnh đề không phải là hằng `true` hay phép hội cấu thành hoàn toàn từ `true` | Là một phân loại cú pháp; tính đúng và tính nhất quán chưa được thiết lập |
-| `trivial-placeholder` | mệnh đề chỉ là `Literal::Bool(true)` (hoặc chuỗi AND của các hằng `true`) | Mệnh đề không mang khẳng định nào vượt quá `true`; hãy rà soát ý nghĩa dự kiến |
+| Phân loại | Khóa JSON `totals` | Định nghĩa | Ý nghĩa |
+|---|---|---|---|
+| `sound` | `sound` | Mệnh đề không tầm thường, không lặp lại giả thiết hay tiền điều kiện mâu thuẫn | Là một phân loại cú pháp; tính đúng và tính nhất quán chưa được thiết lập |
+| `trivial-placeholder` | `trivial_placeholder` | Mệnh đề là `true` (hoặc một chuỗi `&&` gồm các hằng `true`) hoặc bị gắn cờ là hợp đồng tầm thường | Mệnh đề không mang khẳng định nào vượt quá `true`; hãy rà soát ý nghĩa dự kiến |
+| `tautological-echo` | `tautological_echo` | `requires == ensures` (lặp lại giả thiết) hoặc các mệnh đề `requires` mâu thuẫn nhau | Tiên đề đúng một cách rỗng tuếch theo hình dạng hợp đồng; hãy tăng cường hoặc phát biểu lại nó |
 
-Bản triển khai là `expr_is_trivially_true` trong
-`crates/verum_cli/src/commands/audit.rs`. Nó không gọi các phép kiểm
-tra `AxiomRegistry::register` của nhân. Ngay cả hằng `false` cũng nhận
-phân loại `sound` vì nó không phải biểu thức `true` tầm thường; nhãn đó
-không phải là phán quyết chứng minh.
+Bản triển khai nằm trong `crates/verum_cli/src/commands/audit.rs`
+(`audit_framework_soundness_with_format` và `expr_is_trivially_true`), gọi tới
+`verum_verification::contract_honesty::check_axiom_honesty`. Nó không gọi các
+phép kiểm tra `AxiomRegistry::register` của nhân. Ngay cả hằng `false` cũng nhận
+phân loại `sound` vì nó không phải biểu thức `true` tầm thường hay phép lặp giả
+thiết; nhãn đó không phải là phán quyết chứng minh.
 
-### Đầu ra minh họa {#illustrative-output}
+### Đầu ra minh họa {#framework-soundness-output}
 
 ```text
 $ verum audit --framework-soundness
 --> Framework-soundness audit (corpus-side K-FwAx light gate)
-scanned 33 files, 85 axioms classified
+scanned 33 files (33 parsed, 0 parse errors), 85 axioms classified
   sound                   38
   trivial_placeholder     47
+  tautological_echo       0
 
-trivial-placeholder axioms (consider strengthening or promoting to @theorem):
+trivial-placeholder axioms (consider strengthening or promoting to theorem):
   msfs_definition_7_5_lawvere_scope                            [msfs] in theorems/msfs/07_five_axis/...
   msfs_theorem_5_1_proof_template                              [msfs] in theorems/msfs/05_afnt_alpha/...
   ... (etc.)
 ```
 
-### Lược đồ JSON (v1) {#json-schema-v1}
+### Lược đồ JSON (v2) {#json-schema-v2}
 
 ```jsonc
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "scanned_files": 33,
+  "parsed_files": 33,
+  "parse_errors": 0,
+  "parse_error_details": [],
   "total_axioms": 85,
   "totals": {
     "sound": 38,
-    "trivial_placeholder": 47
+    "trivial_placeholder": 47,
+    "tautological_echo": 0
   },
   "rows": [
     {
@@ -111,7 +120,7 @@ thích và các bên gọi không có tọa độ định lý không nhận phé
 chính sách tọa độ này; chỉ riêng phân loại kiểm toán không thiết lập
 tính hợp lệ của chứng minh.
 
-### Đầu ra minh họa {#illustrative-output-1}
+### Đầu ra minh họa {#coord-consistency-output}
 
 ```text
 $ verum audit --coord-consistency
@@ -163,10 +172,10 @@ chứa các dấu đánh dấu như vậy).
 
 * **[Kiểm toán trung thực chứng minh](./proof-honesty.md)** — trình duyệt
   `verum audit --proof-honesty` dùng để phân loại hình dạng thân chứng minh.
-* **[`verum audit --coord`](./msfs-coord)** — tọa độ MSFS
+* **[`verum audit --coord`](./msfs-coord.md)** — tọa độ MSFS
   `(Framework, ν, τ)` theo từng định lý (lớp nền mà phép kiểm toán này
   xác thực).
-* **[`verum audit --coherent`](./actic-dual)** — tính nhất quán vận hành
+* **[`verum audit --coherent`](./coherence.md)** — tính nhất quán vận hành
   (tương ứng α-cert ⟺ ε-cert).
-* **[Nhân tin cậy](./trusted-kernel)** — lõi LCF + cổng tiếp nhận
+* **[Nhân tin cậy](./trusted-kernel.md)** — lõi LCF + cổng tiếp nhận
   `K-FwAx` tại mô-đun `axiom`.

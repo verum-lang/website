@@ -4,7 +4,7 @@ title: Kontrakty
 description: "Dokumentacja języka Verum: Kontrakty."
 locale: "pl"
 canonicalId: "verification/contracts"
-canonicalSha256: "89babe4124cec2d7"
+canonicalSha256: "e1d2c0fed440c1df"
 slug: "/pl/docs/verification/contracts"
 ---
 
@@ -29,11 +29,11 @@ raportuje, jest to zachowanie oczekiwane — użyj `verum verify`.
 
 Verum akceptuje klauzule kontraktów w dwóch równoważnych postaciach.
 
-**Postać goła (bare form)** — każde słowo kluczowe klauzuli stoi
-samodzielnie w osobnej linii sygnatury. Każdy warunek wstępny ma własne
-`requires`; każdy warunek końcowy ma własne `ensures`. Jest to postać
-używana w całej bibliotece standardowej oraz w specyfikacjach zgodności
-VCS w `vcs/specs/L1-core/proof/contracts/`:
+**Postać goła (bare form)** — każde słowo kluczowe klauzuli wprowadza jeden
+lub więcej predykatów rozdzielonych przecinkami (`requires_clause` /
+`ensures_clause` w `grammar/verum.ebnf`). Powtarzanie słowa kluczowego
+w osobnej linii jest konwencją stosowaną w całej bibliotece standardowej
+oraz w specyfikacjach zgodności VCS w `vcs/specs/L1-core/proof/contracts/`:
 
 ```verum
 fn foo(...) -> T
@@ -46,8 +46,11 @@ fn foo(...) -> T
 }
 ```
 
-**Postać `where`** — akceptowana w sygnaturach jednowierszowych z jednym
-`ensures`:
+Listy rozdzielone przecinkami w pojedynczej klauzuli `requires` lub
+`ensures` (np. `requires pre1, pre2` albo `ensures post1, post2`) są
+parsowane tą samą regułą i łączone koniunkcyjnie w identyczny sposób.
+
+**Postać `where`** — akceptowana dla warunków końcowych (`where ensures expr`):
 
 ```verum
 fn abs(x: Int) -> Int where ensures result >= 0 {
@@ -55,14 +58,8 @@ fn abs(x: Int) -> Int where ensures result >= 0 {
 }
 ```
 
-Dwie pułapki wymuszane obecnie przez kompilator:
-
-1. `where requires` nie parsuje się — użyj gołego słowa kluczowego
-   `requires` w osobnej linii sygnatury.
-2. Każdy warunek wstępny / końcowy wymaga własnego słowa kluczowego;
-   łączenie przecinkami w jednej linii (np. `requires a, b, c` lub
-   `ensures x, y`) kończy się błędem parsowania. Powtarzaj słowo
-   kluczowe dla każdej klauzuli.
+Zauważ, że `where requires` nie parsuje się — warunki wstępne zawsze
+zapisuj gołym słowem kluczowym `requires` w sygnaturze.
 
 ## `requires` — warunki wstępne {#requires-preconditions}
 
@@ -74,8 +71,8 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Wiele warunków wstępnych: powtórz słowo kluczowe `requires` (bez
-łączenia przecinkami w jednej linii).
+Wiele warunków wstępnych może albo powtarzać słowo kluczowe `requires`, albo
+rozdzielać predykaty przecinkami w jednej klauzuli `requires`:
 
 ```verum
 fn middle(xs: &List<Int>, i: Int) -> Int
@@ -86,20 +83,18 @@ fn middle(xs: &List<Int>, i: Int) -> Int
 }
 ```
 
-Każdy wywołujący musi ustanowić koniunkcję wszystkich klauzul
-`requires` — takie jest twierdzenie stawiane w tej sekcji, i obecnie
-nie zachodzi ono w przetestowanym zakresie. Wywołanie `fn divide(a: Int,
-b: Int) -> Int requires b != 0 { a / b }` z literałem `0` jako
-argumentem zostało sprawdzone bezpośrednio za pomocą `verum verify`:
-zarówno `divide`, jak i funkcja wywołująca zgłosiły `Proved`, a nie
-błąd. **Znajdujący się tu wcześniej zapis wyjścia został usunięty zamiast
-poprawiany** — nigdy nie odpowiadał kształtem rzeczywistemu wyjściu
-`verum verify` (raport na funkcję z surowym kontrprzykładem, a nie blok
-`error[...]` zakotwiczony w kodzie źródłowym), a skoro samo twierdzenie
-nie daje się odtworzyć, pokazanie „poprawionego” zapisu przedstawiałoby
-przechodzący test jako kończący się błędem. To, czy ustanawianie warunku
-wstępnego po stronie wywołującego jest w ogóle wymuszane, jest pytaniem
-otwartym, a nie luką w dokumentacji.
+Semantycznie klauzule `requires` są przyjmowane jako hipotezy podczas
+weryfikacji ciała funkcji wywoływanej i określają warunek wstępny
+oczekiwany od wywołujących.
+
+:::note{title="Bieżąca granica egzekwowania po stronie wywołującego"}
+`verum verify` zakłada klauzule `requires` podczas sprawdzania ciała
+funkcji wywoływanej, ale rozstrzyganie klauzul `requires` po stronie
+wywołującego w dowolnych miejscach wywołania nie jest jeszcze jednolicie
+egzekwowane. Gdy wymagane jest natychmiastowe odrzucenie w miejscu
+wywołania, dołącz typ uściślający bezpośrednio do parametru (np.
+`b: Int { self != 0 }`) lub zabezpiecz wywołanie jawnie.
+:::
 
 Warunki wstępne naturalnie łączą się z typami uściślającymi. Powyższy
 zapis jest równoważny z:
@@ -130,9 +125,9 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Każde słowo kluczowe `ensures` przyjmuje jedno wyrażenie logiczne;
-wiele klauzul łączy się koniunkcyjnie przez powtórzenie słowa
-kluczowego. `result` odnosi się do wartości zwracanej.
+Każda klauzula `ensures` przyjmuje jedno lub więcej wyrażeń logicznych
+rozdzielonych przecinkami; powtarzanie `ensures` łączy koniunkcyjnie
+wszystkie warunki końcowe. `result` odnosi się do wartości zwracanej.
 
 ## Klauzule pętli `invariant` i `decreases` {#loop-invariant-and-decreases}
 
@@ -165,7 +160,7 @@ fn parse_u32(s: Text) throws(ParseError) -> Int
     ensures result >= 0
     ensures result <= U32_MAX
 {
-    let n: Int64 = s.parse_int()?;
+    let n: Int = s.parse_int()?;
     if n < 0 || n > U32_MAX {
         throw ParseError.OutOfRange;
     }
@@ -212,8 +207,8 @@ type Stack<T> is protocol {
 
     fn pop(&mut self) -> Maybe<T>
         ensures match result {
-            Some(_) => self.len() == old(self.len()) - 1,
-            None    => self.len() == 0 && old(self.len()) == 0,
+            Maybe.Some(_) => self.len() == old(self.len()) - 1,
+            Maybe.None    => self.len() == 0 && old(self.len()) == 0,
         };
 };
 ```

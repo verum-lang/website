@@ -4,7 +4,7 @@ title: Panduan gaya
 description: "Penamaan, pemformatan, impor, idiom — konvensi yang diikuti oleh stdlib."
 locale: "id"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/id/docs/guides/style-guide"
 ---
 
@@ -147,6 +147,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// Cog eksternal ilustratif
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -233,8 +234,12 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Klausa konteks {#context-clauses}
 
-- Cantumkan dalam urutan logis: sumber daya pertama, efek samping kedua,
-  pengukuran ketiga.
+- Cantumkan dependensi yang disuntikkan dalam urutan logis: sumber daya data
+  pertama, konteks pencatatan (logging) atau notifikasi kedua, instrumentasi/metrik
+  ketiga. (Konteks mendeklarasikan injeksi dependensi waktu jalan melalui
+  `using [...]`; properti komputasional yang disimpulkan kompilator seperti
+  `Pure`, `IO`, `Async`, atau `Mutates` dilacak secara terpisah dan tidak pernah
+  muncul dalam `using`.)
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

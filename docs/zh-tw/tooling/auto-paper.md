@@ -4,7 +4,7 @@ title: 自動論文產生器
 description: "Verum 文件：自動論文產生器。"
 locale: "zh-tw"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "61ccad16b17c32cf"
+canonicalSha256: "f701dc7fbabbc1d5"
 slug: "/zh-tw/docs/tooling/auto-paper"
 ---
 
@@ -273,4 +273,4 @@ verum doc-render graph  --format dot   --public | dot -Tsvg -opaper/figs/citatio
 - **[驗證 → 證明語料庫](/zh-tw/docs/verification/proof-corpora)**
   — 語料庫層級的慣例（檔案配置、框架歸屬、證明誠實性）。
 - **[驗證 → 證明匯出](/zh-tw/docs/verification/proof-export)**
-  — 正交的匯出管線（供 Coq / Lean / Dedukti / Metamath 使用的僅限陳述憑證）。
+  — 匯出狀態與產出邊界（`verum export` 目前僅啟用 `typed-ir` 與 `owl2-fs`，並在寫入前拒絕 Coq、Lean、Dedukti、Agda 與 Metamath 等外部證明目標；若需經檢查的原生證明項，請使用[原生證明重播](/zh-tw/docs/tooling/native-proof-replay)）。

@@ -4,7 +4,7 @@ title: "Trích xuất chương trình"
 description: "Ánh xạ Curry-Howard chuyển chứng minh kiến thiết thành mã thực thi được (Verum / OCaml / Lean / Coq), cùng các lớp bọc liên kết gốc qua realize=."
 locale: "vi"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "1a1cc38e8f8c9352"
+canonicalSha256: "ff13958d58c250a6"
 slug: "/vi/docs/verification/program-extraction"
 ---
 
@@ -13,9 +13,9 @@ slug: "/vi/docs/verification/program-extraction"
 `verum extract` duyệt qua mọi đánh dấu `@extract` / `@extract_witness` /
 `@extract_contract` trong dự án của bạn và phát sinh **nội dung tính toán**
 của từng khai báo được đánh dấu dưới dạng mã chạy được ở ngôn ngữ đích. Đây là
-phần bổ sung về mặt vận hành cho `verum export` (vốn phát sinh *chứng chỉ chứng
-minh* để bộ chứng minh ngoài kiểm tra lại); kết hợp cùng nhau, cả hai bao phủ
-toàn bộ bề mặt chuyển đổi từ Verum sang các hệ thống khác.
+phần bổ sung về mặt vận hành cho `verum export` (xuất ra `typed-ir` và
+`owl2-fs`, trong khi từ chối các định dạng chứng chỉ trợ lý chứng minh bên
+ngoài với mã thoát `106`; xem [Xuất chứng minh](./proof-export.md)).
 
 ## 1. Nền tảng lý thuyết — tương ứng Curry-Howard {#1-theoretical-underpinning-the-curry-howard-correspondence}
 
@@ -84,7 +84,9 @@ mã chạy được:
 
 ```verum
 @extract
-public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
+public fn factorial(n: Int { self >= 0 }) -> Int
+    ensures result >= 1
+{
     if n == 0 { 1 } else { n * factorial(n - 1) }
 }
 ```
@@ -101,16 +103,16 @@ của Verum, không phát sinh lại trong tệp đích.
 
 ```verum
 @extract_witness(coq)
-public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n &&
-                            (result + 1) * (result + 1) > n })
+public theorem isqrt(n: Int { self >= 0 }) -> Int
+    ensures result * result <= n
+    ensures (result + 1) * (result + 1) > n
 {
-    proof by induction(n) ...
+    proof by induction n
 }
 ```
 
 Đầu ra Coq là một `Definition` duy nhất trả về căn bậc hai nguyên; các nghĩa vụ
-mệnh đề `where` ở lại trong kho chứng minh Verum.
+mệnh đề `ensures` ở lại trong kho chứng minh Verum.
 
 ### 2.3 `@extract_contract` — trích xuất bảo toàn hợp đồng {#2-3-extractcontract-contract-preserving-extraction}
 
@@ -121,7 +123,7 @@ hoặc trong bối cảnh mà bên tiêu thụ không thể chạy bộ kiểm c
 @extract_contract(ocaml)
 public fn safe_divide(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -354,31 +356,33 @@ tường minh trong kiểm toán chuỗi cung ứng của bạn.
 
 | Trục so sánh | `verum extract` | `verum export` |
 |------|-----------------|----------------|
-| Đầu ra | mã chạy được | chứng chỉ chứng minh |
+| Đầu ra | mã chạy được / giàn giáo | IR định kiểu có phiên bản (`typed-ir`) hoặc ontology Cú pháp kiểu hàm OWL 2 (`owl2-fs`) |
 | Đích mặc định | Verum (kiểm tra lại được) | không có (bắt buộc truyền `--to`) |
-| Các đích | verum / ocaml / lean / coq | dedukti / coq / lean / agda / metamath / owl2-fs |
-| Bộ điều khiển theo khai báo | các thuộc tính định kiểu `@extract*` | duyệt mọi axiom / theorem / lemma / corollary |
-| Thư mục đầu ra | `extracted/` | `certificates/<format>/` |
-| Kiểm tra lại ở đích | có (Verum), một phần (các đích khác) | có — kiểm tra lại là mục đích chính |
+| Các đích được hỗ trợ | `verum` / `ocaml` / `lean` / `coq` | `typed-ir` / `owl2-fs` (các định dạng trợ lý chứng minh bên ngoài `dedukti`, `coq`, `lean`, `agda`, `metamath` bị từ chối với mã thoát `106` trước khi ghi tệp) |
+| Bộ điều khiển theo khai báo | các thuộc tính định kiểu `@extract*` | một tệp đã kiểm tra (`typed-ir`) hoặc các thuộc tính `@owl2_*` của dự án (`owl2-fs`) |
+| Đường dẫn đầu ra mặc định | `extracted/<decl>.<ext>` | `<source>.vtir` (`typed-ir`) hoặc `certificates/owl2-fs/export.ofn` (`owl2-fs`) |
 | Hỗ trợ `realize=` | có | không |
 
-Dùng `extract` khi bạn muốn **mã chạy được**, dùng `export` khi bạn muốn
-**một tạo tác chứng minh kiểm tra lại được**.
+Dùng `verum extract` khi bạn muốn **mã chạy được** rút ra từ các khai báo đã
+kiểm chứng. Dùng `verum export --to typed-ir` hoặc `--to owl2-fs` cho các tạo
+tác AST định kiểu hoặc ontology OWL 2; đối với chứng chỉ chứng minh gốc đã kiểm
+tra (`verum-native/1` / `.vproof`), xem [Xuất chứng minh](./proof-export.md) và
+[Phát lại chứng minh gốc](../tooling/native-proof-replay.md).
 
 ## 8. Các mẫu và công thức phổ biến {#8-common-patterns-and-recipes}
 
-### 8.1 Triển khai kho chứng minh đa bộ chứng minh {#8-1-multi-prover-proof-corpus-deployment}
+### 8.1 Trích xuất đa đích {#8-1-multi-target-extraction}
 
-Đưa cùng một định nghĩa đã kiểm chứng vào một kho chứng minh đa bộ chứng minh
-bằng cách xếp chồng các đánh dấu `@extract`:
+Phát sinh cùng một định nghĩa đã kiểm chứng sang nhiều ngôn ngữ đích bằng cách
+xếp chồng các đánh dấu `@extract`:
 
 ```verum
 @extract(verum)
 @extract(coq)
 @extract(lean)
-public theorem div_uniqueness(
+public fn safe_div(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -386,9 +390,9 @@ public theorem div_uniqueness(
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/div_uniqueness.v
-lake build build/extracted/div_uniqueness.lean
-verum check build/extracted/div_uniqueness.vr
+coqc build/extracted/safe_div.v
+lake build build/extracted/safe_div.lean
+verum check build/extracted/safe_div.vr
 ```
 
 ### 8.2 Xuất FFI bảo toàn tinh chỉnh {#8-2-refinement-preserving-ffi-export}
@@ -400,7 +404,7 @@ kiểu tinh chỉnh trở thành phép kiểm tra lúc chạy:
 @extract_contract(ocaml)
 public fn rope_index(
     r: Rope,
-    i: Int { 0 <= i && i < r.len() }
+    i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
 

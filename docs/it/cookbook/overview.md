@@ -5,7 +5,7 @@ description: Ricette orientate ai task — codice reale per attività comuni in 
 slug: "/it/docs/cookbook"
 locale: "it"
 canonicalId: "cookbook/overview"
-canonicalSha256: "4039456d72d48ec8"
+canonicalSha256: "d12c166baf7975a2"
 ---
 
 # Ricettario {#cookbook}
@@ -19,13 +19,13 @@ Cerchi percorsi guidati più lunghi? Vedi **[Tutorial](/it/docs/tutorials)**.
 
 - **[Leggere un file, riga per riga](/it/docs/cookbook/file-io)** — `BufReader`,
   varianti asincrone, scrittura sicura.
-- **[Analizzare JSON in record tipizzati](/it/docs/cookbook/json)** —
-  letterali JSON validati a compile-time, `@derive(Deserialize)`,
-  `json#"""..."""` interpolato, accesso dinamico `Data`.
+- **[Analizzare e validare JSON](/it/docs/cookbook/json)** — parsing rigoroso a
+  runtime in `JsonValue`, decodifica esplicita di record tipizzati, gestione
+  degli errori e JSON Lines.
 - **[Validare ai confini](/it/docs/cookbook/validation)** — tipi di
   raffinamento ai margini del sistema; risposte di errore tipizzate.
-- **[Espressioni regolari](/it/docs/cookbook/regex)** — letterali `rx#"..."`
-  validati a compile-time, gruppi di cattura, ancoraggio.
+- **[Espressioni regolari](/it/docs/cookbook/regex)** — compilazione di pattern
+  con `Regex.new`, estrazione di match e catture, sostituzione e suddivisione.
 
 ## Comunicare con l'esterno {#talking-to-the-world}
 
@@ -58,8 +58,8 @@ Cerchi percorsi guidati più lunghi? Vedi **[Tutorial](/it/docs/tutorials)**.
   fetch parallelo, parallelismo limitato, semantica di cancellazione.
 - **[Resilienza](/it/docs/cookbook/resilience)** — tentativi ripetuti, circuit
   breaker, politiche di supervisione.
-- **[Scheduler](/it/docs/cookbook/scheduler)** — intervalli, trigger in stile
-  cron, code con priorità.
+- **[Scheduler](/it/docs/cookbook/scheduler)** — cicli `TimerInterval` e
+  `Interval`, timer con jitter, pianificazioni `CronExpr` e heap di scadenze.
 
 ## Collezioni e stato {#collections-state}
 
@@ -96,8 +96,8 @@ Cerchi percorsi guidati più lunghi? Vedi **[Tutorial](/it/docs/tutorials)**.
 
 - **[Riferimenti in pratica](/it/docs/cookbook/references)** — quando usare
   `&T` vs `&checked T` vs `&unsafe T`.
-- **[Arene](/it/docs/cookbook/arenas)** — `GenerationalArena<T>`,
-  deallocazione in blocco, alberi sintattici di parser.
+- **[Arene](/it/docs/cookbook/arenas)** — `GenerationalArena`, snapshot e
+  reset in blocco, `MemStackAllocator` e contesti di allocazione con ambito.
 
 ## Metaprogrammazione {#metaprogramming}
 
@@ -106,8 +106,9 @@ Cerchi percorsi guidati più lunghi? Vedi **[Tutorial](/it/docs/tutorials)**.
 
 ## Sistemi {#systems}
 
-- **[Strumento CLI](/it/docs/cookbook/cli-tool)** — parsing degli argomenti,
-  sottocomandi, file di configurazione, errori colorati, codici di uscita.
+- **[Strumento CLI](/it/docs/cookbook/cli-tool)** — app `core.cli` e
+  sottocomandi, file di configurazione TOML, catene di errori, codici di
+  uscita e spinner.
 - **[TUI con il ciclo Elm](/it/docs/cookbook/tui)** — framework per terminale
   a 7 livelli, scene, gestione degli eventi.
 - **[FFI](/it/docs/cookbook/ffi)** — invocare librerie C, contratti ai

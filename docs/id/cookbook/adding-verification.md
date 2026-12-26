@@ -3,7 +3,7 @@ title: "Menambahkan `@verify(formal)` ke fungsi yang sudah ada"
 description: Naikkan sebuah fungsi biasa secara bertahap melalui tangga verifikasi.
 locale: "id"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "642fb694b3cd98a3"
+canonicalSha256: "48523f2f151a94aa"
 slug: "/id/docs/cookbook/adding-verification"
 ---
 
@@ -97,18 +97,23 @@ Tiga unsur utama:
 - **`decreases`** berkurang secara ketat di setiap iterasi — membuktikan terminasi.
 - Invarian + kondisi keluar perulangan `!(i < n)` mengimplikasikan pascakondisi.
 
-### Menaikkan level ke portofolio {#graduating-to-portfolio}
+### Menaikkan level ke verifikasi menyeluruh dan lintas-pemecah {#graduating-to-thorough-and-cross-solver-verification}
 
-Untuk 1% kode Anda yang paling kritis:
+Untuk 1% kode Anda yang paling kritis, naiklah melampaui `@verify(formal)`:
 
 ```verum
 @verify(thorough)
+fn invariant_heavy_function(...) -> ... { ... }
+
+@verify(reliable)
 fn critical_security_function(...) -> ... { ... }
 ```
 
-Menjalankan beberapa adaptor solver secara paralel dan memastikan semuanya sepakat. Sekitar 2× biaya kompilasi
-pada satu fungsi tersebut. Ketidaksepakatan → kegagalan CI dengan diagnostik
-terperinci.
+- **`@verify(thorough)`** memasangkan verifikasi SMT penuh dengan pemeriksaan
+  invarian perulangan dan tipe yang lebih mendalam.
+- **`@verify(reliable)`** memeriksa kewajiban di beberapa adaptor pemecah
+  dan mewajibkan semuanya sepakat; ketidaksepakatan menggagalkan verifikasi
+  disertai diagnostik.
 
 ### Saat SMT gagal {#when-smt-fails}
 
@@ -121,10 +126,9 @@ atau predikat yang tidak dapat diuraikan oleh solver.
   pembuktian.
 - Pindahkan predikat yang kompleks ke dalam fungsi terefleksi bernama yang
   dapat digunakan kembali oleh solver.
-- Tingkatkan ke `@verify(thorough)` — memperlombakan adaptor solver yang tersedia
-  dan pencarian bukti berbasis taktik secara paralel; adaptor yang berbeda menangani
-  aritmetika nonlinear dan string dengan kekuatan yang berbeda, sehingga perlombaan ini
-  sering kali membuka jalan bagi tujuan yang sulit.
+- Tingkatkan ke `@verify(thorough)` (verifikasi formal + pemeriksaan invarian
+  penuh) atau `@verify(reliable)` (kesepakatan lintas-pemecah), atau berikan
+  petunjuk `lemma` eksplisit serta pembuktian taktik melalui `@verify(proof)`.
 - Batasi kuantor: `forall x: Int. P(x)` → `forall x in 0..n. P(x)`.
 
 **"Counter-example: …"**: solver menemukan masukan yang melanggar
@@ -145,11 +149,14 @@ kontrak.
 Mulai dengan ketat, longgarkan jika perlu:
 
 ```
-@verify(runtime)      →   prototipe; hanya asersi
-@verify(static)       →   bawaan; gratis
-@verify(formal)       →   anotasi invarian; lapisan SMT membuktikan
-@verify(thorough)     →   kritis-keselamatan; beberapa adaptor
-@verify(certified)    →   kelas kernel; suku pembuktian diwajibkan
+@verify(runtime)      →   prototipe; asersi runtime saja
+@verify(static)       →   bawaan; analisis aliran data konservatif
+@verify(fast)         →   SMT terbatas
+@verify(formal)       →   portofolio SMT penuh
+@verify(proof)        →   pembuktian taktik pengguna
+@verify(thorough)     →   formal + invarian penuh
+@verify(reliable)     →   kesepakatan lintas-pemecah
+@verify(certified)    →   sertifikat pembuktian diperiksa ulang oleh kernel
 ```
 
 Dan terus pindahkan item ke bawah daftar seiring matangnya kode.

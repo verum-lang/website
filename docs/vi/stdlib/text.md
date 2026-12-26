@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` là mô-đun yếu nhất trong cây mã nguồn — phép phủ định dấu trên một receiver kiểu số nguyên không điều phối (dispatch) được, và các lỗi phía sau đều bắt nguồn từ đó. `bigint` đã hoàn chỉnh."
 locale: "vi"
 canonicalId: "stdlib/text"
-canonicalSha256: "f5c60aceb6bb37c6"
+canonicalSha256: "4bb4f28371832dd5"
 slug: "/vi/docs/stdlib/text"
 ---
 
@@ -933,15 +933,22 @@ là phép đối chiếu mà cổng SQLite gốc cung cấp sẵn ngay khi dùng
 
 ## Biểu diễn văn bản số học {#numeric-text-representations}
 
-Năm mô-đun con dưới `core.text.numeric`:
+Năm mô-đun con dưới `core.text.numeric` (xem [`core.text.numeric`](./decimal.md) để biết tài liệu tham chiếu đầy đủ):
 
 | Mô-đun | Kiểu | Mục đích |
 |---|---|---|
 | `decimal` | `Decimal { coefficient: Int, scale: Int }` | Độ chính xác cố định (scale 0..=18, hệ số `Int` 64-bit có dấu). Bộ giải mã PG `NUMERIC`. Khối lượng công việc tài chính. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Số nguyên có dấu độ chính xác tùy ý (các đoạn cơ số `10^9`, little-endian). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Người anh em của Decimal với hệ số BigInt. Scale lên tới 1024. |
-| `rational` | `Rational { num: BigInt, den: BigInt }` | Số học hữu tỷ chính xác ở dạng rút gọn chuẩn tắc (GCD Euclid). |
+| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | Số học hữu tỷ chính xác ở dạng rút gọn chuẩn tắc (GCD Euclid). |
 | `modular` | (các hàm tự do) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
+
+Mức độ bao phủ giao thức chuẩn trên `core.text.numeric`:
+
+- `Decimal` triển khai `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` và `Ord`.
+- `RoundingMode` triển khai `Clone`, `Copy`, `Display`, `Debug`, `PartialEq` và `Eq`.
+- `BigInt`, `BigDecimal` và `Rational` mỗi kiểu đều triển khai `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` và `Ord`.
+- Cả năm kiểu lỗi (`DecimalError`, `BigIntError`, `BigDecimalError`, `RationalError`, `ModularError`) đều triển khai `Clone`, `Display`, `Debug`, `PartialEq` và `Eq`.
 
 ### `Decimal` {#decimal}
 
@@ -1003,7 +1010,7 @@ Cùng bề mặt API như `Decimal` nhưng với hệ số `BigInt`. `MAX_SCALE_
 ### `Rational` {#rational}
 
 Số học hữu tỷ chính xác. Luôn ở dạng chuẩn tắc (rút gọn theo ước chung lớn nhất). API bao gồm
-`add` / `sub` / `mul` / `div` / `inv` cùng với `parse_rational`.
+`add` / `sub` / `mul` / `div` / `reciprocal` cùng với `parse_rational`.
 
 ### `modular` {#modular}
 

@@ -4,7 +4,7 @@ title: "증명"
 description: "Verum 문서: 증명."
 locale: "ko"
 canonicalId: "verification/proofs"
-canonicalSha256: "f51d4da76e665320"
+canonicalSha256: "c7ec3f77159fe006"
 slug: "/ko/docs/verification/proofs"
 ---
 
@@ -65,7 +65,7 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 | `contradiction` | 가설 집합으로부터 거짓(false)을 도출합니다 |
 | `induction x`   | `x`에 대한 구조적 귀납법을 적용합니다 |
 | `cases x`       | `x`에 대해 경우 분할(case-split)을 수행합니다 |
-| `rewrite [= lemma]` | 보조정리를 사용하여 재작성합니다 |
+| `rewrite lemma` / `rewrite < lemma` | 보조정리를 사용하여 재작성합니다(선택적 `<`는 방향을 반전하고, 선택적 `at h`는 가설을 지정하며, `rw`는 축약형입니다) |
 | `unfold name`   | 정의를 전개합니다 |
 | `apply lemma`   | 이름 있는 보조정리를 적용합니다 |
 | `exact term`    | 주어진 항으로 목표를 종결합니다 |
@@ -96,11 +96,11 @@ focus(n) { T }               // n번 목표에만 T를 적용합니다
 have   h : T by ...          // 증명과 함께 국소 가정을 도입합니다
 show   goal                  // 증명하려는 목표를 명시합니다
 suffices T by ...            // T를 보이는 문제로 환원합니다
-obtain (a, b) by ex          // 존재 양화 명제를 분해합니다
+obtain (a, b) from ex        // 존재 양화 명제를 분해합니다
 qed                          // 현재 목표를 종결합니다(종단 키워드)
 ```
 
-사용자 전술은 `@tactic meta fn`을 통해 이 집합을 확장할 수 있습니다(아래 **전술 확장성** 참조).
+사용자 전술은 `tactic` 선언 키워드를 통해 이 집합을 확장할 수 있습니다(아래 **전술 확장성** 참조).
 
 ## `calc` — 등식 추론 {#calc-equational-reasoning}
 
@@ -123,11 +123,11 @@ theorem sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n+1) / 2 {
 
 ## 기계적 검증 {#machine-checking}
 
-수기로 작성했든, 전술이 생성했든, SMT 인증서로부터 만들어졌든 모든 증명 항은 LCF 스타일의 신뢰 검사기인 **`verum_kernel`**에 도달합니다. 커널은 각 `CoreTerm` 생성자(Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom 및 Diakrisis ε/α + 양상(modal) + 응집(cohesive, ∫ ⊣ ♭ ⊣ ♯) 연산자)별 타이핑 규칙을 사용하여 선언된 타입에 대해 증명 항을 다시 검사합니다. 전체 규칙 분류 체계에는 이름 있는 커널 규칙 38개(`proof_tree.rs::full_list()`의 `KernelRule`)가 열거되어 있습니다. 전체 목록과 정확한 강제 경계는 [신뢰 커널](/ko/docs/architecture/trusted-kernel)을 참조하십시오(현재 이름 있는 `HComp`와 `Glue`는 `UnsupportedCubical`을 반환하며, `replay_smt_cert`는 규칙별 검사 기반 재구성이 제공되기 전까지 인증서 봉투와 의무 해시를 검증한 뒤 `KernelError::UnsupportedSmtCertificate`를 반환합니다). 이식 가능한 닫힌 증명 리플레이(`verum-native/1` 및 선택적 `verum-native-funext/1`)는 `verum_proof`의 이중 치환 + NbE 검사기를 통해 실행되며, 정확한 최상위 정리(예를 들어 `law(j)`를 통해 인스턴스화되는 메타 전용 rank-2 의존 법칙 가설 `fn<i: meta X>() -> E(...)` 포함)는 `verum_source_proof`를 통해 정교화(elaborate)됩니다.
+수기로 작성했든, 전술이 생성했든, SMT 인증서로부터 만들어졌든 모든 증명 항은 LCF 스타일의 신뢰 검사기인 **`verum_kernel`**에 도달합니다. 커널은 각 `CoreTerm` 생성자(Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom 및 Diakrisis ε/α + 양상(modal) + 응집(cohesive, ∫ ⊣ ♭ ⊣ ♯) 연산자)별 타이핑 규칙을 사용하여 선언된 타입에 대해 증명 항을 다시 검사합니다. 전체 규칙 분류 체계에는 이름 있는 커널 규칙 38개(`proof_tree.rs::full_list()`의 `KernelRule`)가 열거되어 있습니다. 전체 목록과 정확한 강제 경계는 [신뢰 커널](/ko/docs/architecture/trusted-kernel)을 참조하십시오(현재 이름 있는 `HComp`와 `Glue`는 `UnsupportedCubical`을 반환하며, `replay_smt_cert`는 규칙별 검사 기반 재구성이 제공되기 전까지 인증서 봉투와 의무 해시를 검증한 뒤 `Err(KernelError.UnsupportedSmtCertificate)`를 반환합니다 — SMT 인증서는 커널에서 신뢰되거나 리플레이되지 않습니다). 이식 가능한 닫힌 증명 리플레이(`verum-native/1` 및 선택적 `verum-native-funext/1`)는 `verum_proof`의 이중 치환 + NbE 검사기를 통해 실행되며, 정확한 최상위 정리(예를 들어 `law(j)`를 통해 인스턴스화되는 메타 전용 rank-2 의존 법칙 가설 `fn<i: meta X>() -> E(...)` 포함)는 `verum_source_proof`를 통해 정교화(elaborate)됩니다.
 
 이 때문에 전술은 Verum의 신뢰 컴퓨팅 기반(TCB) *바깥*에 놓입니다. 결함이 있는 전술은 증명 항을 생성하는 데 실패하거나 타입이 맞지 않는 항을 만들어 커널에 의해 거부될 뿐, 거짓 정리를 게이트 너머로 통과시킬 수는 없습니다.
 
-`@verify(certified)`는 추가로 직교 검증 기법(`verum_smt::backend_switcher`의 `solve_cross_validate`)을 통해 교차 검증을 실행하며, 성공 시 증명 항과 프레임워크 공리 의존성 목록을 담은 `.verum-cert`를 생성합니다. 전체 규칙 집합은 **[아키텍처 → 신뢰 커널](/ko/docs/architecture/trusted-kernel)**에서, 가정된 결과가 인증서 봉투에 어떻게 드러나는지는 **[프레임워크 공리](/ko/docs/verification/framework-axioms)**에서 확인하십시오.
+`@verify(certified)`는 추가로 직교 검증 기법(`verum_smt::backend_switcher`의 `solve_cross_validate`)을 통해 교차 검증과 커널 형성 검사를 실행합니다. 닫힌 네이티브 증명 인증서는 `verum check-proof`를 통해 재검사되는 `.vproof` / `verum-native/1` 형식을 사용합니다. 참고로 `verum export`는 `typed-ir`과 `owl2-fs`를 지원하며, 외부 증명 보조기 형식(Lean, Coq, Agda, Dedukti, Metamath)은 파일을 작성하기 전에 종료 코드 `106`으로 거부합니다 — [증명 내보내기](./proof-export.md)를 참조하십시오. 전체 규칙 집합은 **[아키텍처 → 신뢰 커널](/ko/docs/architecture/trusted-kernel)**에서, 가정된 결과가 코퍼스 전반에서 어떻게 감사되는지는 **[프레임워크 공리](/ko/docs/verification/framework-axioms)**에서 확인하십시오.
 
 ## 증명 수반 바이트코드 {#proof-carrying-bytecode}
 
@@ -169,8 +169,8 @@ lemma map_length<A, B>(xs: List<A>, f: fn(A) -> B):
 ```verum
 lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
     proof by cases x {
-        case None    => qed
-        case Some(n) => qed
+        case Maybe.None    => qed
+        case Maybe.Some(n) => qed
     }
 }
 ```
@@ -189,16 +189,25 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## 전술 확장성 {#tactic-extensibility}
 
-사용자는 `meta fn`을 통해 사용자 정의 전술을 정의할 수 있습니다(**[메타프로그래밍](/ko/docs/language/meta/overview)** 참조).
+사용자는 `tactic` 선언 키워드(`grammar/verum.ebnf`의 `tactic_decl`)로 재사용 가능한 커스텀 전술을 정의할 수 있습니다:
 
 ```verum
-@tactic
-meta fn my_tactic(goal: quote) -> quote { ... }
+tactic ring_then_smt() {
+    first {
+        ring;
+        simp;
+        smt
+    }
+}
 
-theorem foo() -> ... {
-    by my_tactic;
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_then_smt()
 }
 ```
+
+매개변수화된 전술, 콤비네이터 대수, 메타프로그래밍 기본 요소 및 표준 전술 라이브러리(`core.proof.tactics`)에 대해서는 **[전술 DSL](./tactic-dsl.md)**을 참조하십시오.
 
 ## 참고 항목 {#see-also}
 

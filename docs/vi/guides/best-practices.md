@@ -4,7 +4,7 @@ title: Thực hành tốt nhất
 description: Các mẫu thiết kế mà thư viện chuẩn và mã nguồn Verum thực tế cùng hướng tới.
 locale: "vi"
 canonicalId: "guides/best-practices"
-canonicalSha256: "d214b10ea179bef4"
+canonicalSha256: "eeaa67f1dcfd6845"
 slug: "/vi/docs/guides/best-practices"
 ---
 
@@ -18,13 +18,15 @@ Ngắn gọn, có chính kiến rõ ràng, kèm lý do cụ thể.
 Verum cung cấp cho bạn kiểu tinh chỉnh, kiểu tổng, kiểu bản ghi và newtype.
 Hãy sử dụng chúng theo đúng thứ tự đó khi định hình một miền nghiệp vụ mới.
 
-1. **Kiểu tinh chỉnh** nắm bắt các bất biến: `Port is Int { 1..=65535 }`,
-   `NonEmpty<T> is List<T> { self.len() > 0 }`.
+1. **Kiểu tinh chỉnh** nắm bắt các bất biến:
+   `type Port is Int { 1 <= self && self <= 65535 };`,
+   `type NonEmpty<T> is List<T> { self.len() > 0 };`.
 2. **Kiểu tổng** nắm bắt các phương án thay thế phải được xử lý vét cạn:
-   `type Outcome is Success(Data) | Failure(Reason)`.
-3. **Kiểu bản ghi** gộp các trường có tên: `type User is { id, name, email }`.
+   `type Outcome is Success(Data) | Failure(Reason);`.
+3. **Kiểu bản ghi** gộp các trường có tên:
+   `type User is { id: UserId, name: Text, email: Text };`.
 4. **Newtype** phân biệt các kiểu nguyên thủy giống nhau về cấu trúc:
-   `type UserId is (Int) { self > 0 }`.
+   `type UserId is (Int) { self > 0 };`.
 
 Đừng vội dùng `Int` / `Text` thuần túy khi một newtype có thể giải quyết rõ ràng hơn.
 
@@ -80,7 +82,7 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 ## Ưu tiên `&T` hơn `&checked T`, và `&checked T` hơn `&unsafe T` {#prefer-t-to-checked-t-to-unsafe-t}
 
 - **Mặc định dùng `&T`.** Phân tích thoát (escape analysis) sẽ nâng cấp phần lớn trong số đó.
-- **Chỉ định rõ `&checked T`** khi ngay cả 1.2–1.7 ns cũng quan trọng và
+- **Chỉ định rõ `&checked T`** khi ngay cả một phép kiểm tra CBGR `< 15 ns` cũng quan trọng và
   bạn muốn trình biên dịch chứng minh rằng có thể bỏ qua bước kiểm tra.
 - **Chỉ dùng `&unsafe T`** khi bạn cần FFI hoặc các thao tác nguyên thủy; luôn đi kèm
   với một chú thích `// SAFETY: ...`.
@@ -133,21 +135,24 @@ for x in xs.iter() {
 Iterator dễ kết hợp, an toàn về giới hạn mảng, và cho phép chuyển sang các biến thể
 song song / lười (lazy) mà không cần tái cấu trúc.
 
-## Viết `@test` gần với mã cần kiểm thử {#write-test-near-the-code-under-test}
+## Tổ chức các bộ `@test` dưới `tests/` {#write-test-near-the-code-under-test}
 
-Kiểm thử đơn vị với `@test` nằm trong cùng tệp với mã được kiểm thử (hoặc
-tệp `_test.vr` đặt ngay cạnh). Kiểm thử tích hợp đặt trong `tests/`. Đừng
-tích tụ mã chỉ dùng cho kiểm thử vào mã nguồn chính nếu không có cổng
-`@cfg(test)`.
+`verum test` tự động tìm các hàm `@test`, `@test_case` và `@property` cấp cao nhất
+trong các tệp `.vr` theo đệ quy dưới `tests/` (các mô-đun `@cfg(test)` nội tuyến
+bên trong `src/` không được `verum test` phát hiện). Hãy phản chiếu cấu trúc
+mô-đun `src/` của bạn vào bên trong `tests/` — ví dụ `src/date.vr` đi cặp với
+`tests/date_test.vr` — để các kiểm thử đơn vị vẫn dễ tìm mà không trộn lẫn mã
+trợ giúp chỉ dùng cho kiểm thử vào mã nguồn sản phẩm.
 
 ```verum
-public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+// tests/date_test.vr
+mount my_cog.date.{parse_date};
 
-@cfg(test)
-module tests {
-    @test fn parses_iso_8601() { ... }
-    @test fn rejects_invalid() { ... }
-}
+@test
+fn parses_iso_8601() { ... }
+
+@test
+fn rejects_invalid() { ... }
 ```
 
 ## Kiểm thử thuộc tính cho mọi thứ mang tính đại số {#property-tests-for-anything-algebraic}
@@ -160,20 +165,36 @@ fn sort_is_idempotent(xs: List<Int>) {
 
 @property
 fn reverse_reverse_is_identity(xs: List<Int>) {
-    assert_eq(xs.reversed().reversed(), xs);
+    let mut ys = xs.clone();
+    ys.reverse();
+    ys.reverse();
+    assert_eq(ys, xs);
 }
 ```
 
-VCS của Verum tích hợp sẵn framework kiểm thử thuộc tính. Hãy dùng nó cho
+Trình chạy kiểm thử của Verum tích hợp sẵn kiểm thử dựa trên thuộc tính. Hãy dùng nó cho
 các bất biến cấu trúc dữ liệu, kiểm tra khứ hồi (round-trip) của trình phân tích cú pháp, và bất kỳ thứ gì khác
 có đặc tả là một đồng nhất thức toán học.
 
-## Benchmark nên nằm cạnh mã mà chúng đo lường {#benchmarks-belong-next-to-the-code-they-measure}
+## Giữ bộ khung `@bench` tập trung {#keep-bench-harnesses-focused}
+
+`verum bench` tự động tìm các hàm `@bench` không tham số dưới `benches/`,
+`tests/` và `src/` (đặt chúng trong `benches/` giúp tách biệt phần thiết lập
+benchmark khỏi mã thư viện):
 
 ```verum
+// benches/fib_bench.vr
+mount my_cog.fib.{fibonacci_iterative};
+
+const ITERS: Int = 1_000;
+
 @bench
-fn bench_fibonacci_iter(b: &mut Bencher) {
-    b.iter(|| fibonacci_iterative(30));
+fn bench_fibonacci_iter() {
+    let mut i = 0;
+    while i < ITERS {
+        let _ = fibonacci_iterative(30);
+        i += 1;
+    }
 }
 ```
 

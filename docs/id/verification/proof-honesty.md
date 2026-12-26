@@ -1,10 +1,10 @@
 ---
-title: "Audit kejujuran bukti (`verum audit --proof-honesty`)"
+title: "Audit kejujuran bukti"
 sidebar_position: 18
-description: "Dokumentasi Verum: Audit kejujuran bukti (`verum audit --proof-honesty`)."
+description: "Klasifikasikan aksioma, teorema, lema, dan korolari tingkat atas berdasarkan bentuk badan bukti dengan verum audit --proof-honesty."
 locale: "id"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "60232cd4fc73be8f"
+canonicalSha256: "4033c33567865721"
 slug: "/id/docs/verification/proof-honesty"
 ---
 
@@ -138,7 +138,7 @@ dan pemutaran ulang sertifikat yang berhasil. Tambahkan kontrol negatif yang
 mengubah kesimpulan, premis, atau variabel terikat dan syaratkan penolakan.
 Inventaris sintaktis dan gerbang sertifikat melayani tujuan yang berbeda.
 
-## Mempromosikan `@axiom` ke `@theorem` {#promoting-axiom-to-theorem}
+## Mempromosikan `axiom` ke `theorem` {#promoting-axiom-to-theorem}
 
 1. Nyatakan klaim matematis asli dengan cakupan dan asumsi penuh.
 2. Definisikan pembawa dan relasi yang memberi kata-kata tersebut makna formal.
@@ -161,7 +161,7 @@ pengakses Boolean-nya tidak mensertifikasi hasil matematis yang sesuai.
 Sebagai contoh, bidang kedalaman penutupan nonnegatif tidak menetapkan keanggotaan
 dalam kelas penutupan semantik tanpa bukti representasi dan penutupan.
 
-## `@theorems` agregator {#aggregator-theorems}
+## Deklarasi `theorem` agregator {#aggregator-theorem-declarations}
 
 Menggabungkan hasil bernama mensyaratkan pemeriksaan tipe dan premis yang persis dari
 aplikasinya. Menyelesaikan setiap dependensi dalam grafik `apply` memang berguna,

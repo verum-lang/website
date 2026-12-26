@@ -1,26 +1,28 @@
 ---
-title: "Koherensi operasional (pratinjau pustaka standar VVA-6)"
+title: "Koherensi operasional (permukaan pustaka standar VVA-6)"
 sidebar_position: 20
-description: "Dokumentasi Verum: Koherensi operasional (pratinjau pustaka standar VVA-6)."
+description: "Pembawa pustaka standar, putusan desidabilitas bernilai tiga, dan tingkat verifikasi untuk koherensi operasional alpha-cert / epsilon-cert."
 locale: "id"
 canonicalId: "verification/coherence"
-canonicalSha256: "26eb6cd71c3339b1"
+canonicalSha256: "57d4b9c9585abee3"
 slug: "/id/docs/verification/coherence"
 ---
 
-# Koherensi operasional (pratinjau pustaka standar VVA-6, M4.E) {#operational-coherence-vva-6-stdlib-preview-m4-e}
+# Koherensi operasional (permukaan pustaka standar VVA-6) {#operational-coherence-vva-6-stdlib-surface}
 
-Bab **VVA-6** dari VVA Bagian B memerlukan aturan kernel yang memutuskan
-korespondensi α-cert ⟺ ε-cert (dualitas AC/OC dari MSFS §10 +
-Diakrisis 18.T₁ / 18.T₂ / 18.T₃). Aturan kernel lengkapnya terblokir
-pracetak pada lapisan kernel; **M4.E** menyediakan permukaan sisi pustaka standar
-yang akan ditautkan oleh aturan kernel tersebut saat hadir.
+Bab **VVA-6** dari VVA Bagian B menetapkan disiplin koherensi operasional
+yang mengaitkan sertifikat-α dan sertifikat-ε (dualitas AC/OC dari MSFS §10
+dan Diakrisis 18.T₁ / 18.T₂ / 18.T₃). Sementara aturan keputusan penuh pada
+tingkat kernel masih tertunda, pustaka standar menyediakan protokol pembawa
+bertipe, representasi saksi pulang-pergi (*round-trip*), putusan desidabilitas
+bernilai tiga, dan permukaan tingkat verifikasi yang dikonsumsi baik oleh kode
+pengguna maupun penelusur audit.
 
-## Tangga verifikasi tiga strategi {#three-strategy-verify-ladder}
+## Strategi koheren pada tangga verifikasi {#coherent-strategies-on-the-verification-ladder}
 
-Strategi `@verify(...)` yang sesuai sudah tersedia di sisi
-Rust (`verum_ast::attr::VerificationMode`) dan kini dicerminkan dalam
-pustaka standar Verum (`core/verify/level.vr::VerificationLevel`):
+Ketiga strategi koherensi operasional didefinisikan secara identik di dalam
+AST kompilator (`verum_ast::attr::VerificationMode`) dan pustaka standar
+(`core.verify.level.VerificationLevel`):
 
 | Strategi | ν | Perilaku |
 |---|:-:|---|
@@ -28,24 +30,30 @@ pustaka standar Verum (`core/verify/level.vr::VerificationLevel`):
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + pemantau-ε runtime. Terbatas jejak; ≤ 5 menit |
 | `@verify(coherent)` | ω·2+5 | pemeriksaan dua arah α/ε (ketat). Eksponensial tunggal; ≤ 30 menit |
 
-Pra-M4.E, `VerificationLevel` pustaka standar hanya memiliki 9 strategi dasar;
-tiga serangkai Coherent hanya ada di sisi Rust, menciptakan
-pergeseran antara pustaka standar dan Rust. Pasca-M4.E kedua sisi sepakat pada 12 varian
-(Runtime / Static / Fast / Formal / Proof / Thorough / Reliable /
-Certified / **CoherentStatic / CoherentRuntime / Coherent** /
-Synthesize).
+Kedua sisi memaparkan seluruh 12 varian tingkat verifikasi (`Runtime`, `Static`,
+`Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
+`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`).
 
-Predikat baru `requires_coherence_checker(level)` mengembalikan `true`
-jikka levelnya adalah salah satu dari tiga varian Coherent — digunakan oleh
-cabang pengiriman SMT `verum_smt::coherence` untuk merutekan ke pemeriksa
-koherensi operasional alih-alih portofolio standar.
+Predikat `requires_coherence_checker(level)` mengembalikan `true` jikka `level`
+merupakan salah satu dari tiga varian Coherent, sehingga pengiriman verifikasi
+(`verum_smt::coherence`) dapat merutekan kewajiban koherensi operasional secara
+terpisah dari portofolio SMT standar.
 
 ## `core/verify/coherence.vr` — permukaan pustaka standar {#core-verify-coherence-vr-stdlib-surface}
 
-Modul ini menyediakan:
+Modul `core.verify.coherence` mengekspor saksi pulang-pergi (*round-trip*),
+pengklasifikasi putusan, protokol pembawa dua arah, proyeksi pembantu, dan
+instans referensi identitas:
 
 ```verum
 mount core.verify.coherence;
+
+// Saksi konstruktif untuk identitas pulang-pergi Diakrisis 108.T
+// α → ε(α) → α(ε(α)) ≃ α dan dual ε → α(ε) → ε(α(ε)) ≃ ε.
+@derive(Clone)
+public type RoundTripWitness is
+    | Identity
+    | Explicit { alpha_tag: Text, epsilon_tag: Text };
 
 // Pengklasifikasi bernilai tiga untuk korespondensi α-cert ⟺ ε-cert.
 public type CoherenceVerdict is
@@ -53,11 +61,17 @@ public type CoherenceVerdict is
     | SemiDecidable { public bound: Text }
     | Undecidable { public reason: Text };
 
+public pure fn coherence_verdict_is_decidable(v: CoherenceVerdict) -> Bool;
+public pure fn coherence_verdict_tag(v: CoherenceVerdict) -> Text;
+
 public type CoherenceCert is protocol {
     fn theorem_identifier(&self) -> Text;
     fn articulation_witness(&self) -> &Articulation;
     fn enactment_witness(&self) -> &Enactment;
-    pure fn is_round_trip_id(&self) -> Bool;
+    pure fn round_trip_witness(&self) -> Maybe<RoundTripWitness>;
+    pure fn is_round_trip_id(&self) -> Bool {
+        self.round_trip_witness() is Maybe.Some(_)
+    }
     pure fn verdict(&self) -> CoherenceVerdict;
 };
 
@@ -68,45 +82,62 @@ public pure fn verify_alpha_epsilon_correspondence<C: CoherenceCert>(
 public pure fn cert_is_production_ready<C: CoherenceCert>(cert: &C) -> Bool;
 ```
 
+`CoherenceVerdict` juga mengimplementasikan `PartialEq`, `Eq`, `Display`, dan `Debug`.
+
+### Varian `RoundTripWitness` {#roundtripwitness-variants}
+
+* **`RoundTripWitness.Identity`** — saksi identitas konstruktif trivial ketika
+  α-cert dan ε-cert berimpit berdasarkan konstruksi (misalnya, *enactment*
+  `epsilon(α)` yang terinduksi otomatis).
+* **`RoundTripWitness.Explicit { alpha_tag, epsilon_tag }`** — saksi eksplisit
+  yang membawa pasangan tag artikulasi dan *enactment* yang menetapkan
+  ekuivalensi pulang-pergi.
+
 ### Varian `CoherenceVerdict` {#coherenceverdict-variants}
 
-* **`Decidable`** — teorema teraksiomatisasi berhingga; α/ε keduanya berhenti
-  dalam waktu eksponensial tunggal menurut Diakrisis 18.T₂. Ini adalah
-  putusan yang diharapkan korpus `audit-reports/round-trip.json` untuk baris
-  "siap produksi".
-* **`SemiDecidable { bound }`** — prosedur semi-keputusan ada tetapi
-  tidak ada batas terminasi seragam. Kasus umum: aksiomatisasi kerangka kerja
-  menjangkau kardinal tak terjangkau (Lurie HTT, Schreiber DCCT).
-  `bound` adalah teks sitasi yang menjelaskan bentuk prosedur
-  semi-keputusan.
-* **`Undecidable { reason }`** — korespondensi α-cert / ε-cert tidak dapat
-  diputuskan secara umum. Kasus umum: teorema MSFS peka-tumpukan-pengklasifikasi
-  di mana pemeriksa ekuivalensi-*gauge* bersifat co-RE.
+* **`CoherenceVerdict.Decidable`** — teorema teraksiomatisasi berhingga; α/ε
+  keduanya berhenti dalam waktu eksponensial tunggal menurut Diakrisis 18.T₂.
+  Ini adalah putusan yang diharapkan untuk baris koherensi yang siap produksi.
+* **`CoherenceVerdict.SemiDecidable { bound }`** — prosedur semi-keputusan
+  ada tanpa batas terminasi seragam (misalnya, aksiomatisasi kerangka kerja
+  yang menjangkau kardinal tak terjangkau seperti Lurie HTT atau Schreiber DCCT).
+  `bound` membawa teks sitasi yang menjelaskan bentuk prosedur semi-keputusan.
+* **`CoherenceVerdict.Undecidable { reason }`** — korespondensi α-cert / ε-cert
+  tidak dapat diputuskan secara umum (misalnya, teorema MSFS peka-tumpukan-pengklasifikasi
+  di mana pemeriksaan ekuivalensi-*gauge* bersifat co-RE).
+
+`coherence_verdict_is_decidable` mengembalikan `true` hanya untuk
+`CoherenceVerdict.Decidable`. `coherence_verdict_tag` merender `"Decidable"`,
+`"SemiDecidable"`, atau `"Undecidable"` untuk keluaran audit terstruktur.
 
 ### Pengakses `CoherenceCert` {#coherencecert-accessors}
 
-Setiap pengakses meminjam sertifikat. Referensi ke artikulasi dan
-*enactment*-nya tetap terikat pada pinjaman tersebut. Sertifikat konkret dan
-`dyn CoherenceCert` yang dipinjam keduanya mendukung klasifikasi. Implementasi
-harus menjaga `is_round_trip_id` dan `verdict` tetap murni (`pure`). Fungsi verifikasi
-pertama mengembalikan putusan yang dideklarasikan sertifikat. Pemeriksaan kesiapan
-memerlukan baik identitas pulang-pergi (*round-trip*) maupun putusan yang dapat diputuskan.
+Setiap pengakses meminjam sertifikat; referensi ke artikulasi dan
+*enactment*-nya tetap terikat pada pinjaman tersebut. Baik sertifikat konkret
+maupun nilai `dyn CoherenceCert` yang dipinjam mendukung klasifikasi.
+Implementasi harus menjaga `round_trip_witness`, `is_round_trip_id`, dan
+`verdict` tetap murni (`pure`).
+
+`verify_alpha_epsilon_correspondence` mengembalikan putusan yang dideklarasikan
+sertifikat, dan `cert_is_production_ready` mensyaratkan baik adanya saksi
+pulang-pergi (`is_round_trip_id()`) maupun putusan `CoherenceVerdict.Decidable`.
 
 | Pengakses | Mengembalikan | Apa yang disertifikasi |
 |---|---|---|
 | `theorem_identifier()` | `Text` | Pengidentifikasi stabil untuk teorema bersertifikat (digunakan penelusur audit untuk referensi silang) |
 | `articulation_witness()` | `&Articulation` | Proyeksi α-cert sisi-AC (kerangka kerja + sitasi) |
 | `enactment_witness()` | `&Enactment` | Proyeksi ε-cert sisi-DC (α terinferensi + ε) |
-| `is_round_trip_id()` | `Bool` | `true` jikka `α(ε(α)) ≃ α` DAN `ε(α(ε)) ≃ ε` (Diakrisis 16.T₁₀ + 108.T) |
+| `round_trip_witness()` | `Maybe<RoundTripWitness>` | Saksi konstruktif untuk `α(ε(α)) ≃ α` dan `ε(α(ε)) ≃ ε`; `Maybe.None` apabila belum ada saksi pulang-pergi yang ditetapkan |
+| `is_round_trip_id()` | `Bool` | Kueri turunan: `true` jikka `round_trip_witness()` bernilai `Maybe.Some(_)` |
 | `verdict()` | `CoherenceVerdict` | Klasifikasi desidabilitas bernilai tiga |
 
 ## Instans referensi konkret {#concrete-reference-instance}
 
 `IdentityCoherenceCert` adalah instans siap pakai untuk kasus identitas
-koheren-trivial — teorema yang α-cert dan ε-cert-nya
-identik (misalnya, teorema yang ε-nya adalah `epsilon(α)` terinduksi-otomatis
-menurut VVA §11.3, di mana `α(epsilon(α)) = α` adalah perjalanan pulang-pergi
-terinduksi-otomatis Diakrisis 108.T):
+koheren-trivial — teorema yang α-cert dan ε-cert-nya berimpit (misalnya,
+teorema yang ε-nya adalah `epsilon(α)` terinduksi-otomatis menurut VVA §11.3,
+di mana `α(epsilon(α)) = α` adalah perjalanan pulang-pergi terinduksi-otomatis
+Diakrisis 108.T):
 
 ```verum
 public fn identity_coherence_cert(
@@ -116,32 +147,32 @@ public fn identity_coherence_cert(
 ) -> IdentityCoherenceCert;
 ```
 
-Instans ini selalu melaporkan `is_round_trip_id() == true` dan
-`verdict() == Decidable` — *enactment* terinduksi-otomatis teraksiomatisasi
-secara berhingga oleh Diakrisis 18.T₂.
+`IdentityCoherenceCert` mengembalikan `Maybe.Some(RoundTripWitness.Identity)`
+dari `round_trip_witness()`, `true` dari `is_round_trip_id()`, dan
+`CoherenceVerdict.Decidable` dari `verdict()`.
 
-## Catatan arsitektur — penautan aturan kernel {#architectural-note-kernel-rule-docking}
+## Penelusur audit dan batas aturan kernel {#audit-walker-and-kernel-rule-boundary}
 
-Pra-M4.E, penanda `@verify(coherent)` yang sesuai dalam korpus MSFS /
-Diakrisis dikirimkan melalui `verum audit --coherent` yang
-melaporkan `Status::Pending` untuk setiap baris — permukaan audit hadir
-sebelum pembawa pustaka standar tersedia. Pasca-M4.E:
+`verum audit --coherent` (dan `--format json`) memindai deklarasi proyek
+untuk anotasi `@verify(coherent)`, `@verify(coherent_static)`, dan
+`@verify(coherent_runtime)`. Sementara aturan korespondensi dua arah tingkat
+kernel masih tertunda, penelusur audit mencantumkan setiap deklarasi yang cocok
+dengan `"status": "Pending"`:
 
-1. Protokol pembawa sudah tersedia.
-2. Instans konkret dapat dibangun oleh kode pengguna.
-3. Penelusur audit dapat mengklasifikasikan desidabilitas dengan tepat ketika
-   aturan kernel hadir.
+```bash
+verum audit --coherent
+verum audit --coherent --format json
+```
 
-Ketika aturan kernel lengkap VVA-6 hadir (ketergantungan pracetak),
-fungsi murni `verify_alpha_epsilon_correspondence` menjadi penilaian
-periksa-ulang-kernel. Pra-aturan ia adalah permukaan berbentuk pustaka standar yang
-menjadi sasaran pengiriman penelusur audit; pasca-aturan ia tetap fungsi yang
-sama tetapi dengan periksa-ulang-kernel pada setiap titik pemanggilan.
+Kode pengguna dapat membangun instans `CoherenceCert` konkret melalui
+`core.verify.coherence` hari ini, dan `verify_alpha_epsilon_correspondence`
+menyediakan tanda tangan titik pemanggilan yang stabil tempat pemeriksaan
+korespondensi periksa-ulang-kernel akan ditautkan.
 
-## `core/verify/level.vr` — VerificationLevel yang diperluas {#core-verify-level-vr-extended-verificationlevel}
+## `core/verify/level.vr` — `VerificationLevel` {#core-verify-level-vr-verificationlevel}
 
-Enum `VerificationLevel` pustaka standar Verum diperlebar dari 9 menjadi 12
-varian di M4.E:
+`core.verify.level.VerificationLevel` memaparkan seluruh 12 strategi verifikasi
+dalam urutan ordinal-ν yang monoton:
 
 ```verum
 public type VerificationLevel is
@@ -153,16 +184,16 @@ public type VerificationLevel is
     | Thorough         // ν = ω·2
     | Reliable         // ν = ω·2+1
     | Certified        // ν = ω·2+2
-    | CoherentStatic   // ν = ω·2+3  (BARU M4.E)
-    | CoherentRuntime  // ν = ω·2+4  (BARU M4.E)
-    | Coherent         // ν = ω·2+5  (BARU M4.E)
+    | CoherentStatic   // ν = ω·2+3
+    | CoherentRuntime  // ν = ω·2+4
+    | Coherent         // ν = ω·2+5
     | Synthesize;      // ν ≤ ω·3+1
 ```
 
-Semua blok `match` dalam `level.vr` telah diperbarui agar tuntas (`parse_level`,
-`to_annotation`, `nu_omega_coeff`, `nu_finite_offset`,
-`emits_certificate`). Predikat baru `requires_coherence_checker`
-mengembalikan `true` untuk ketiga varian Coherent:
+Seluruh pembantu proyeksi di `core/verify/level.vr` (`parse_level`,
+`to_annotation`, `nu_omega_coeff`, `nu_finite_offset`, `nu_render`,
+`requires_smt`, `allows_runtime_fallback`, `emits_certificate`,
+`requires_coherence_checker`, dan `is_stricter_than`) menangani semua 12 varian:
 
 ```verum
 public fn requires_coherence_checker(level: VerificationLevel) -> Bool {
@@ -175,18 +206,21 @@ public fn requires_coherence_checker(level: VerificationLevel) -> Bool {
 }
 ```
 
-`emits_certificate` juga diperbarui — `Coherent` kini melaporkan `true`
-(ia mengeluarkan `CoherenceCert`); `CoherentStatic` / `CoherentRuntime`
-melaporkan `false` (hanya putusan SMT / terbatas jejak).
+Dalam `emits_certificate`:
+
+* `VerificationLevel.Coherent` mengembalikan `true` (memancarkan saksi dua arah
+  `CoherenceCert`).
+* `VerificationLevel.CoherentStatic` dan `VerificationLevel.CoherentRuntime`
+  mengembalikan `false` (hanya putusan SMT simbolik atau pemantauan
+  terbatas-jejak runtime).
 
 ## Permukaan terkait {#related-surfaces}
 
-* **[Verifikasi bertahap](./gradual-verification.md)** — referensi tangga
-  9-strategi lengkap (kini diperluas menjadi 12 dengan varian
-  Coherent).
-* **[`verum audit --coherent`](./actic-dual)** — penelusur audit
-  koherensi operasional (konsumen dari `CoherenceCert`).
-* **[Lapisan ganda AC/OC](./actic-dual)** — pembawa `core.action.*` Articulation
-  / Enactment yang mendasari saksi dua arah.
-* **[Koordinat MSFS](./msfs-coord)** — proyeksi `(Framework, ν, τ)`
+* **[Verifikasi bertahap](./gradual-verification.md)** — tangga strategi
+  verifikasi lengkap termasuk varian Coherent.
+* **[Protokol audit](../architecture-types/audit-protocol.md)** — katalog
+  gerbang `verum audit` termasuk `verum audit --coherent`.
+* **[Lapisan ganda AC/OC](./actic-dual.md)** — pembawa `core.action.*`
+  Articulation / Enactment yang mendasari saksi dua arah.
+* **[Koordinat MSFS](./msfs-coord.md)** — proyeksi `(Framework, ν, τ)`
   untuk teorema yang membawa tingkat verifikasi Coherent.

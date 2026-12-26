@@ -6,7 +6,7 @@ status: regression-only
 slug: "/it/docs/stdlib/money"
 locale: "it"
 canonicalId: "stdlib/money"
-canonicalSha256: "649343ab540f088a"
+canonicalSha256: "7e957e88d24be264"
 ---
 
 # `core.money` — Valori monetari consapevoli della valuta {#core-money-currency-aware-monetary-values}
@@ -175,11 +175,12 @@ senza alcuna deriva da arrotondamento.
 | `Underlying` | `source: BigDecimalError` | Un'operazione `BigDecimal` sottostante fallisce (come `BigDecimalError.ScaleOutOfRange` per una valuta personalizzata fuori da `0..=1024`). |
 
 :::note{title="Uguaglianza su MoneyError.Underlying"}
-`BigDecimalError` non implementa `Eq`, quindi `PartialEq` per `MoneyError` tratta
-due valori qualsiasi `MoneyError.Underlying` come uguali indipendentemente dal
-rispettivo payload `source` incapsulato. Esegui il match direttamente su
-`MoneyError.Underlying { source }` quando devi distinguere le cause
-`BigDecimalError`.
+Sebbene `BigDecimalError` implementi `PartialEq` ed `Eq`, l'implementazione di
+`PartialEq` per `MoneyError` confronta attualmente due varianti qualsiasi
+`MoneyError.Underlying` come uguali senza ispezionare il rispettivo payload
+`source` incapsulato. Esegui il match direttamente su
+`MoneyError.Underlying { source }` (e confronta i valori `source` con `==`)
+quando devi distinguere le cause `BigDecimalError`.
 :::
 
 ## Sicurezza, precisione e semantica della memoria {#safety-precision-and-memory-semantics}

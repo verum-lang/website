@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.net.h3.error dan core.net.http3.qpack berstatus stable di bawah interpreter; rangkaian payung net/h3 dan net/http3 berstatus partial dengan pemeriksaan AOT terarah, sedangkan sub-rangkaian QPACK, prioritas, bingkai, dan push yang lebih rinci masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "a962daa3af252992"
+canonicalSha256: "9dc1c26a7c2e85b8"
 slug: "/id/docs/stdlib/net/http3"
 ---
 
@@ -25,12 +25,12 @@ Tumpukan HTTP/3 Verum murni milik Verum (**Cincin 5 — domain** di `core/rings.
 
 ## `core.net.h3` vs `core.net.http3` {#core-net-h3-vs-core-net-http3}
 
-Tumpukan HTTP/3 terbagi menjadi dua namespace yang bekerja sama:
+Tumpukan HTTP/3 terbagi menjadi dua namespace yang bekerja sama dan berbagi satu sumber kebenaran konstanta kawat serta kode galat:
 
 - **`core.net.h3`** adalah **mesin protokol sans-I/O**: bingkai kawat RFC 9114 (`H3Frame`), `H3Settings`, mesin status `H3Connection`, `H3Request`/`H3Response`, kodek QPACK lengkap (`static_table`, `dynamic_table`, `integer`, `huffman`, `instructions`, `encoder`, `decoder`, `session`), prioritas RFC 9218 (`H3Priority`), server push (`PushEmitter`), streaming bertekanan-balik (`H3DataSink`/`H3StreamingResponse`), primitif sesi WebTransport (`WtSession`), serta fasad protokol bertipe (`H3Client`/`H3Server`).
-- **`core.net.http3`** adalah **lapisan runtime QUIC langsung** yang dibangun persis di atas `core.net.h3` dan `core.net.quic.{QuicConnection, QuicListener, QuicStream}`: ia mengekspor `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"`, serta adaptor `QpackEncoder`/`QpackDecoder` yang menerima nilai `HeaderField` HTTP/2.
+- **`core.net.http3`** adalah **lapisan runtime QUIC langsung** yang dibangun persis di atas `core.net.h3` dan `core.net.quic.{QuicConnection, QuicListener, QuicStream}`: ia mengekspor `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"`, serta adaptor `QpackEncoder`/`QpackDecoder` yang menerima nilai `HeaderField` HTTP/2. Tipe kode galatnya disatukan langsung sebagai `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`, dan `core.net.http3.frame` mengambil konstanta tipe-bingkai RFC 9114 (`FT_*`) dan `SETTINGS` (`SETTING_*`) langsung dari `core.net.h3.frame`.
 
-Gunakan `core.net.http3.{Http3Client, Http3Server}` saat membuka koneksi jaringan QUIC nyata. Gunakan `core.net.h3.*` secara langsung saat menggerakkan transpor kustom, menguji secara deterministik, atau menyematkan kodek HTTP/3 dan QPACK di dalam proksi dan kerangka kerja seperti `core.net.weft.{h3, http3}`.
+Gunakan `core.net.http3.{Http3Client, Http3Server}` saat membuka koneksi jaringan QUIC nyata. Gunakan `core.net.h3.*` secara langsung saat menggerakkan transpor kustom, menguji secara deterministik, atau menyematkan kodek HTTP/3 dan QPACK di dalam proksi dan kerangka kerja seperti `core.net.weft.h3` (`WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`) dan `core.net.weft.http3` (`WeftQuicConfig`, `Http3WeftServer<H>`).
 
 ## Peta modul {#module-map}
 
@@ -52,7 +52,7 @@ Gunakan `core.net.http3.{Http3Client, Http3Server}` saat membuka koneksi jaringa
 | Galat | `core.net.h3.error` | `H3Error`, `H3ErrorCode` (`H3_NO_ERROR` .. `H3_VERSION_FALLBACK`, kode QPACK `0x0200`–`0x0202`) |
 | Klien runtime QUIC langsung | `core.net.http3.client` | `Http3Client`, `Http3Response` |
 | Server runtime QUIC langsung | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
-| Adaptor runtime | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` |
+| Adaptor runtime | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `H3_SETTINGS_*` (bersumber dari `core.net.h3.frame`), `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` (ekspor ulang `core.net.h3.error.H3ErrorCode`) |
 
 ## Data permintaan dan respons {#request-and-response-data}
 
@@ -81,10 +81,17 @@ Saat menjembatani ke Weft (`core.net.weft.h3_conversion`), target terbelah pada 
 Jalur konversi respons HTTP/3 dan dekode Huffman QPACK berjalan di interpreter; kompilasi AOT macOS natif saat ini menolak array kerja berukuran tetap milik pendekode Huffman dan pembacaan array terkemas melintasi alur kendali dalam konversi Weft.
 :::
 
+## Kode galat dan konstanta kawat terpadu {#unified-error-codes-and-wire-constants}
+
+`core.net.http3` menggunakan ulang definisi protokol di `core.net.h3` secara langsung alih-alih menduplikasi tabel kawat:
+
+- **`core.net.http3.error`**: menyatukan kode galat melalui `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`, sehingga `Http3ErrorCode` dan `H3ErrorCode` adalah tipe yang identik yang membawa semua konstanta RFC 9114 §8.1 (`0x0100`–`0x0110`) dan RFC 9204 §6 (`0x0200`–`0x0202`) bersama `Display`, `Debug`, `PartialEq`, dan `Eq`.
+- **`core.net.http3.frame`**: memasang konstanta tipe-bingkai RFC 9114 (`FT_DATA`, `FT_HEADERS`, `FT_CANCEL_PUSH`, `FT_SETTINGS`, `FT_PUSH_PROMISE`, `FT_GOAWAY`, `FT_MAX_PUSH_ID`) dari `core.net.h3.frame` untuk `H3FrameType.to_u64` serta mengaliaskan `H3_SETTINGS_QPACK_MAX_TABLE_CAPACITY`, `H3_SETTINGS_MAX_FIELD_SECTION_SIZE`, dan `H3_SETTINGS_QPACK_BLOCKED_STREAMS` langsung ke `core.net.h3.frame.{SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE, SETTING_QPACK_BLOCKED_STREAMS}`.
+
 ## Pengaturan koneksi dan fasad transpor {#connection-settings-and-transport-facades}
 
 - `H3Settings.defaults()` menghilangkan `MAX_FIELD_SECTION_SIZE` (`0x06`); panggil `with_field_section_limit(max)` untuk mengiklankan batas eksplisit (termasuk `0`). Teruskan pengaturan ke `ClientOptions.with_settings` atau `ServerOptions.with_settings`.
-- Di `core.net.h3`, `H3Server.bind` membuka titik akhir UDP nyata (`port 0` menetapkan port efemeral, diperiksa melalui `local_addr()`, dilepaskan melalui `close().await`), menyalurkan setiap permintaan selesai ke sebuah closure (`run`) atau `H3Handler.serve` (`run_with`). Sebaliknya, `core.net.h3.client.H3Client` saat ini menghubungkan pasangan baca/tulis transpor stub — gunakan **`core.net.http3.Http3Client`** untuk I/O klien QUIC langsung di atas UDP.
+- Di `core.net.h3`, `H3Server.bind` membuka titik akhir UDP nyata (`port 0` menetapkan port efemeral, diperiksa melalui `local_addr()`, dilepaskan melalui `close().await`), menyalurkan setiap permintaan selesai ke sebuah closure (`run`) atau `H3Handler.serve` (`run_with`). Untuk aplikasi Weft, `core.net.weft.h3` membungkus `H3Server` dengan `WeftH3Config` (`server`, `with_max_concurrent_requests`, `with_alpn`, `with_idle_timeout`), `WeftH3Server<H>` (`bind`, `shutdown_token`, `shutdown`, `serve`), dan `WeftH3RequestHandler<H>` (yang mengimplementasikan `H3Handler`). Sebaliknya, `core.net.h3.client.H3Client` saat ini menghubungkan pasangan baca/tulis transpor stub — gunakan **`core.net.http3.Http3Client`** untuk I/O klien QUIC langsung di atas UDP.
 - Kedua konstruktor klien memvalidasi URL HTTPS ber-host (bawaan ke port `443`, menangani literal IPv6 berkurung siku, mengupas userinfo dan jalur dari `:authority`) serta menolak data awal yang dilanjutkan jika melampaui jatah tiket sesi sebelum resolusi rekan.
 
 ## QPACK (`core.net.h3.qpack` & `core.net.http3.qpack`) {#qpack-core-net-h3-qpack-core-net-http3-qpack}

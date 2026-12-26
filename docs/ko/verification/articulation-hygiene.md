@@ -4,7 +4,7 @@ title: "표현 위생(Articulation Hygiene)"
 description: "Verum 문서: 표현 위생(Articulation Hygiene)."
 locale: "ko"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "6f04547fd5cadb31"
+canonicalSha256: "347edc3619cbb704"
 slug: "/ko/docs/verification/articulation-hygiene"
 ---
 
@@ -70,13 +70,13 @@ Verum의 입장은 다음과 같습니다. 하나의 단일 규칙(`K-Refine` + 
 | 표면 형식 | 인수분해 `(Φ, κ, t)` |
 |---|---|
 | `Self` (프로토콜 본문 내) | `(Id, 1, receiver_object)` |
-| `Self::Item` | `(AssocProj<Item>, 1, receiver_type)` |
+| `Self.Item` | `(AssocProj<Item>, 1, receiver_type)` |
 | `@recursive fn f(... -> Self) ...` | `(unfold_f, ω, fix_f)` |
 | 가변 `&mut self` | `(Id_via_write, 1, current)` |
 | `type T is Base \| Rec(T)`의 귀납적 `Rec(...)` | `(T_succ, ω, least_fp)` |
-| 공귀납적 `Stream<A> = Cons(A, Stream<A>)` | `(T_prod_A, ω^op, greatest_fp)` |
+| 공귀납적 `type Stream<A> is coinductive { ... }` | `(T_prod_A, ω^op, greatest_fp)` |
 | `Loop() = Base..Base`를 갖는 HIT `S1` | `(loop_action, ω, base)` |
-| 인용 `` `expr `` (메타) | `(Meta_lift, 1, expr_ast)` |
+| 인용 `quote { expr }` (메타) | `(Meta_lift, 1, expr_ast)` |
 
 **삼중쌍 읽기.** 각 삼중쌍은 다음과 같이 읽습니다: 해당 표면 형식은
 t에 Φ를 κ번 반복 적용한 결과를 나타냅니다.
@@ -108,13 +108,14 @@ t에 Φ를 κ번 반복 적용한 결과를 나타냅니다.
 ### 3.1 감사 리포터 {#3-1-the-audit-reporter}
 
 ```bash
-verum audit --hygiene src/
-verum audit --hygiene --format json src/   # CI 친화적
+verum audit --hygiene
+verum audit --hygiene --format json   # CI 친화적
 ```
 
-리포터는 프로젝트의 모든 타입 및 함수 선언을 순회하며 각 자기 참조적 표면
-형식을 §13.2 표에 따라 분류합니다. 이는 비구속적이며, 작성자가 검토할 수
-있도록 말뭉치의 위생 프로파일을 드러내는 것이 목적입니다.
+리포터는 현재 프로젝트 매니페스트 디렉터리 아래의 모든 `.vr` 파일을
+순회하며(위치 경로 인자는 받지 않음), 타입 및 함수 선언을 검사하고 각 자기
+참조적 표면 형식을 §13.2 표에 따라 분류합니다. 이는 비구속적이며, 작성자가
+검토할 수 있도록 말뭉치의 위생 프로파일을 드러내는 것이 목적입니다.
 
 인식되는 표면은 다음과 같습니다.
 
@@ -164,26 +165,28 @@ Articulation Hygiene factorisations
 JSON 출력은 결정론적 CI 소비를 위해 `schema_version: 1`과 함께 동일한
 데이터를 반영합니다.
 
-### 3.2 커널 패스 {#3-2-the-kernel-pass}
+### 3.2 엄격한 위생 게이트 {#3-2-the-strict-hygiene-gate}
 
 ```bash
 verum audit --hygiene-strict
+verum audit --hygiene-strict --format json
 ```
 
-커널 패스는 위생 프로파일을 권고용 메타데이터에서 구속력 있는 불변식으로
-격상시킵니다. 이 패스는 다음을 수행합니다.
+엄격한 게이트는 위생 검사를 권고용 보고에서 구속력 있는 CI 실패 조건으로
+격상시킵니다. 이 게이트는 프로젝트 매니페스트 디렉터리 아래의 모든 `.vr`
+파일을 순회하며 함수 본문을 검사합니다:
 
-1. 함수 본문 내부의 *원시(raw)* `self` 출현을 순회합니다(리포터는 AST
-   표면만 살펴보므로 커널 패스에는 표현식 트리 워커가 필요합니다).
-2. 타입 이름 해석이 필요한 §13.2 항목들을 해결합니다: `Self::Item`(연관
-   타입 투영), `&mut self`(참조 모드 인식 인수분해), 그리고 수신자 타입이
-   프로토콜 선언에 의해 결정되는 프로토콜 *본문* 위치의 `self`.
-3. §13.2 표에서 인수분해를 재구성할 수 없는 모든 자기 참조에 대해
-   `E_HYGIENE_UNFACTORED_SELF`를 발생시킵니다.
+1. `self` 수신자 매개변수를 가진 메서드(`self`와 `Self.Item` 또는 `&mut self`
+   같은 연관 투영이 둘러싼 선언에 의해 적법하게 바인딩되는 경우)는 허용됩니다.
+2. 자유 함수는 표현식 트리 전반에 걸쳐 인수분해되지 않은 원시 `self` 출현이
+   있는지 재귀적으로 검사합니다.
+3. 자유 함수 본문 내의 모든 원시 `self`는 `E_HYGIENE_UNFACTORED_SELF` 코드로
+   보고되며, 이로 인해 `verum audit --hygiene-strict`가 0이 아닌 종료 코드로
+   종료됩니다.
 
-커널 패스가 활성화되면 위생이 기계적으로 강제됩니다. 비활성화된 경우에도
-리포터 출력은 작성자와 리뷰어가 조치할 수 있는 유용한 말뭉치 전체의
-신호로 남습니다.
+CI에서 엄격한 위생 검사가 활성화되면 인수분해되지 않은 `self` 참조가 빌드를
+기계적으로 실패시키며, `--hygiene`는 귀납, 공귀납, HIT, 뉴타입, 재귀 및
+공재귀 표면 전반에 대한 동반 권고 프로파일을 제공합니다.
 
 ---
 
@@ -271,11 +274,11 @@ Verum이 택한 트레이드오프는 *넓이보다 일관성(uniformity over br
 
 | 표면 | 소스 |
 |---------|--------|
-| 리포터 — `verum audit --hygiene` | `audit` 모듈 |
+| 리포터 — `verum audit --hygiene` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_with_format`) |
+| 엄격한 게이트 — `verum audit --hygiene-strict` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_strict_with_format`), `crates/verum_cli/src/commands/audit_gate.rs`를 통해 관문 제어 |
+| `E_HYGIENE_UNFACTORED_SELF` 진단 | `crates/verum_cli/src/commands/audit.rs` |
 | 표면 형식 회귀 테스트 스위트 | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
-| 커널 패스 — `verum check --hygiene` | `kernel` 모듈, `verum_types::hygiene_check` |
-| `E_HYGIENE_UNFACTORED_SELF` 진단 | 일치하는 §13.2 인수분해가 없을 때 커널 패스가 발생 |
-| 위생 표 확장 API | 미정 — 사용자 정의 자기 참조 구문용 |
+| 커널 측 원시 요소 | `crates/verum_kernel/src/{factorisation,depth,truncation}.rs` |
 
 ---
 

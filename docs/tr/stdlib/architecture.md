@@ -5,7 +5,7 @@ description: "ATS-V Mimari Tür Sistemi kütüphanesi — kanonik ilkeller, akı
 status: regression-only
 locale: "tr"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "f9aa41ca948c65fd"
+canonicalSha256: "59f8bbf8112d29f9"
 slug: "/tr/docs/stdlib/architecture"
 ---
 
@@ -89,12 +89,13 @@ fn check_arch_invariants() {
 
 ### Zorunlu kılma kapsamı {#enforcement-scope}
 
-- **Standart kütüphane kapsam geçidi:** `crates/verum_kernel/tests/k_arch_v_alignment.rs`
-  içindeki taraflar arası hizalama testi `pin_universal_arch_module_coverage_in_core`,
-  `core/` altındaki `.vr` dosyalarını dolaşır ve `module core;` veya
-  `module core.<path>;` dosya başlığı taşıyan her dosyayı denetler. Bu tür
-  her modül sınırı tek bir geçerli ayrıştırılmış `@arch_module(...)`
-  bildirimi taşımalıdır.
+- **Standart kütüphane kapsam geçidi:** `core/` genelinde `@arch_module(...)`
+  tasdik kapsamı tamdır — `module core;` veya `module core.<path>;`
+  dosya başlığı taşıyan her `.vr` dosyası,
+  `crates/verum_kernel/tests/k_arch_v_alignment.rs` içindeki taraflar
+  arası hizalama testi `pin_universal_arch_module_coverage_in_core`
+  tarafından sürekli olarak zorlanan tek bir geçerli ayrıştırılmış
+  `@arch_module(...)` modül sınırı bildirir.
 - **Hariç tutulan veya reddedilen durumlar:** `module core...;` başlığı
   olmayan dosyalar bu standart kütüphane kapsam geçidi tarafından denetlenmez.
   `@arch_module` ifadesinden söz eden yorumlar, işlevlere yerleştirilen
@@ -195,8 +196,9 @@ adını döndürür.
 
 ### `ArchParseError` {#archparseerror}
 
-`core.architecture.parse`, beş varyantlı `ArchParseError` numaralandırmasını
-ve `arch_parse_error_tag(e: ArchParseError) -> Text` işlevini sunar:
+`core.architecture.parse`, `Display`, `Debug`, `PartialEq` ve `Eq`
+gerçekleyen beş varyantlı `ArchParseError` numaralandırmasını —
+`arch_parse_error_tag(e: ArchParseError) -> Text` ile birlikte — sunar:
 
 | Varyant | `arch_parse_error_tag` | Ne zaman yükseltilir |
 | --- | --- | --- |

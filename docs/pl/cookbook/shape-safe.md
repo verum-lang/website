@@ -3,7 +3,7 @@ title: Tablice z typami zależnymi bezpiecznymi pod względem kształtu
 description: "Wektory i macierze o stałych wymiarach ze sprawdzaniem kształtu w czasie kompilacji obok tensorów `DynTensor<T>` o kształcie określanym w czasie wykonania."
 locale: "pl"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "3111813056ae5ae7"
+canonicalSha256: "6df7a12b8cb76bdf"
 slug: "/pl/docs/cookbook/shape-safe"
 ---
 
@@ -34,12 +34,12 @@ mount core.math.linalg.{StaticVector, StaticMatrix};
 // type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-Możesz także zdefiniować własny alias z parametrami stałymi (const-generic),
-gdy potrzebujesz zwięzłego typu dziedziny:
+Możesz także zdefiniować własny alias z parametrem meta, gdy potrzebujesz
+zwięzłego typu dziedziny:
 
 ```verum
 /// Macierz M x N elementów T o kształcie znanym w czasie kompilacji.
-type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+type Matrix2D<M: meta USize{M > 0}, N: meta USize{N > 0}, T> is StaticMatrix<T, M, N>;
 ```
 
 ### Konstrukcja {#construction}
@@ -69,7 +69,11 @@ uruchomieniem jakiegokolwiek kodu.
 mount core.math.linalg.{StaticMatrix};
 
 /// Mnożenie macierzy: (M x K) x (K x N) -> (M x N)
-fn matmul_static<const M: Int, const K: Int, const N: Int>(
+fn matmul_static<
+    M: meta USize{M > 0},
+    K: meta USize{K > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M, K>,
     b: &StaticMatrix<Float, K, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -96,17 +100,16 @@ wymiary wewnętrzne.
 
 ### Uściślenia wymiarów kształtu {#refinement-on-shape-dimensions}
 
-Dołącz predykat uściślający do parametru wymiaru, gdy operacja ma sens
-wyłącznie dla kształtów niepustych lub kwadratowych:
+Dołącz predykat uściślający do parametru wymiaru `meta USize`, gdy
+operacja ma sens wyłącznie dla kształtów niepustych lub kwadratowych:
 
 ```verum
 mount core.math.linalg.{StaticMatrix};
 
 /// Macierz kwadratowa o ściśle dodatnim rozmiarze N.
-type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
-    where N > 0;
+type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 
-fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
         sum += m.data[i][i];
@@ -121,7 +124,7 @@ fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
 mount core.math.linalg.{StaticMatrix, StaticVector};
 
 /// Dodaj wektor wierszowy długości N do każdego wiersza macierzy M x N.
-fn add_row_bias<const M: Int, const N: Int>(
+fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     a: &StaticMatrix<Float, M, N>,
     bias: &StaticVector<Float, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -135,7 +138,7 @@ fn add_row_bias<const M: Int, const N: Int>(
 }
 ```
 
-Ponieważ oba parametry współdzielą `const N: Int`, wektor obciążenia (bias),
+Ponieważ oba parametry współdzielą `N: meta USize{N > 0}`, wektor obciążenia (bias),
 którego długość nie odpowiada liczbie kolumn macierzy, jest odrzucany w czasie
 kompilacji.
 
@@ -145,7 +148,11 @@ kompilacji.
 mount core.math.linalg.{StaticMatrix};
 
 /// Złóż dwie macierze wierszowo: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
+fn vstack<
+    M1: meta USize{M1 > 0},
+    M2: meta USize{M2 > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M1, N>,
     b: &StaticMatrix<Float, M2, N>,
 ) -> StaticMatrix<Float, M1 + M2, N> {
@@ -167,7 +174,7 @@ wierszy podczas monomorfizacji.
 
 ```verum
 /// Zwróć wektor zerowy o długości N znanej w czasie kompilacji.
-fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+fn zeros_vec<N: meta USize>() -> [Float; N] {
     [0.0; N]
 }
 
@@ -184,6 +191,7 @@ wolnymi funkcjami działającymi na `&DynTensor<T>`, a sprawdzanie kształtów
 odbywa się w czasie wykonania:
 
 ```verum
+mount core.base.result.Error;
 mount core.math.tensor.{DynTensor, matmul, add, cat};
 
 /// Sprawdzane mnożenie macierzy dla tensorów 2D o kształcie w czasie wykonania.
@@ -209,8 +217,9 @@ fn combine_dyn(
 ```
 
 Utwórz `DynTensor<Float>` z płaskich danych za pomocą
-`DynTensor.from_slice(data, shape)` (wymaga `using [ComputeDevice]`) lub
-`DynTensor.zeros(shape)`.
+`DynTensor.from_slice(data, shape)` albo zaalokuj tensor wypełniony zerami
+przez `DynTensor.zeros(shape)` — oba konstruktory wymagają
+`using [ComputeDevice]`.
 
 ### Typowe wzorce {#common-patterns}
 

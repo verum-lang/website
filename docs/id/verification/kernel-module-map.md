@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: "Peta modul kernel — inventaris infrastruktur tepercaya"
-description: "Setiap modul dalam crate `kernel`, apa fungsinya, kepercayaan apa yang ditanggungnya, dan bagaimana gerbang audit menggunakannya."
+description: "Setiap modul dalam crate verum_kernel, apa fungsinya, kepercayaan apa yang ditanggungnya, dan bagaimana gerbang audit menggunakannya."
 slug: "/id/docs/verification/kernel-module-map"
 locale: "id"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "2c99eefaea56449e"
+canonicalSha256: "6916bfc2844a01e8"
 ---
 
 # Peta modul kernel {#kernel-module-map}
@@ -32,16 +32,18 @@ Minimum yang harus dipercaya demi keabsahan (soundness):
 
 | Modul | Peran |
 |--------|------|
-| `proof_checker` | Pemeriksa Π/Σ/Id berbasis substitusi: `infer` / `check` dua arah, penanganan semesta (universe), `whnf` berbatas bahan bakar (fuel-bounded), dan substitusi penghindar-penangkapan (capture-avoiding). |
+| `proof_checker` | Pemeriksa Π/Σ/Id berbasis substitusi, induktif-terindeks orde-pertama, dan `Let` transparan (17 aturan): `infer` / `check` dua arah, penanganan semesta (universe), `whnf` berbatas bahan bakar (fuel-bounded), dan substitusi penghindar-penangkapan (capture-avoiding). |
 | `proof_checker_nbe` | Pemeriksa normalisasi-dengan-evaluasi (normalization-by-evaluation) menggunakan klosur dan kutipan berindeks tingkat. Lihat [pengujian diferensial](./two-kernel-architecture.md) untuk pemeriksaan kesepakatan pada keputusan (judgment) yang diberikan. |
-| `kernel_registry::KernelV0Kernel` | Pemverifikasi bootstrap berbasis manifes. Pemeriksaan struktural, jejak (footprint) yang dideklarasikan, dan diagnostik intrinsik tidak menggantikan pemutaran ulang suku pembuktian asli. |
 | `proof_checker_meta` | Operasi pengangkatan semesta (universe-lift), termasuk `shift_universes` dan `shift_universes_in_context`. Transformasi suku tidak membuktikan teorema konsistensi-diri. |
-| `support` | Keluarga penormal CoreTerm bersama (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` di atas penggerak berbatas `NORMALIZE_STEP_LIMIT`), `substitute` penghindar-penangkapan, `definitional_eq` / `definitional_eq_with_axioms`, penanda muka/interval kubikal (`is_face_top` / `is_face_bot` / `is_interval_one`), dan permukaan pemutaran ulang SMT-cert (`replay_smt_cert` / `replay_smt_cert_with_obligation`). Tidak dipercaya Lapisan-A dalam pengertian Π/Σ/Id — tetapi dipercaya Lapisan-A untuk **setiap** aturan kernel yang lebih luas yang mengonsumsi penormal. |
-| `term` | Tipe data `CoreTerm` — representasi suku pembuktian. 31 konstruktor mencakup Π/Σ + kubikal (PathTy/Refl/PathOver/HComp/Transport/Glue) + penyempurnaan (refinement) + kuosien (Quotient/QuotIntro/QuotElim) + induktif (Inductive/Elim) + bukti-SMT + aksioma kerangka kerja + Diakrisis (EpsilonOf/AlphaOf/ModalBox/ModalDiamond/ModalBigAnd/Shape/Flat/Sharp). |
+| `support` | Keluarga penormal `CoreTerm` bersama (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` di atas penggerak berbatas `NORMALIZE_STEP_LIMIT`), `substitute` penghindar-penangkapan, `definitional_eq` / `definitional_eq_with_axioms`, penanda muka/interval kubikal (`is_face_top` / `is_face_bot` / `is_interval_one`), serta validator amplop gagal-tertutup `replay_smt_cert` / `replay_smt_cert_with_obligation` (yang memvalidasi skema/hash amplop dan mengembalikan `Err(KernelError::UnsupportedSmtCertificate)`). |
+| `term` | Tipe data `CoreTerm` — representasi suku pembuktian. 32 konstruktor mencakup `Var` / `Constructor` / `Universe` / Π / Σ + kubikal (`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + penyempurnaan (refinement) + kuosien (`Quotient` / `QuotIntro` / `QuotElim`) + induktif (`Inductive` / `Elim`) + amplop SMT (`SmtProof`) + aksioma kerangka kerja + Diakrisis (`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`). |
 | `ctx` | Konteks pengetikan (`Context`) + atribusi aksioma kerangka kerja (`FrameworkId`). Permukaan: `extend` / `lookup` / `depth`; setiap aksioma terdaftar membawa `FrameworkId` sehingga `verum audit --framework-axioms` dapat mencacah seluruh himpunan kepercayaan eksternal. |
 | `errors` | `CheckError` / `KernelError` — permukaan galat kernel. |
 | `verdict` | `VerificationVerdict` kanonik, termasuk `StructuralOnly`. Agregasi mempertahankan kewajiban struktural; kewajiban tersebut tidak dapat menjadi bukti yang tuntas melalui penggabungan dengan keputusan lain yang diterima yang tidak terkait. |
 | `canonical_battery` | Rangkaian kanonik 24-sertifikat — sumber kebenaran tunggal yang dibagikan oleh `verum audit --differential-kernel` (N-kernel dalam proses) dan `--differential-lean-checker` (Rust ↔ Lean). Setiap `CanonicalCert` membawa `expected_outcome` miliknya sendiri (tanpa tabel pencarian paralel). |
+| `equivalence` | Ekuivalensi-alfa sintaks `CoreTerm` bernama, yang membandingkan nama terikat berdasarkan posisi pengikat termasuk pembayangan leksikal sembari mempertahankan identitas nama bebas. |
+| `antichain` | Kanonikalisasi bersama (`minimal`) untuk bentuk normal kisi distributif berhingga yang digunakan oleh aljabar interval dan kofibrasi. |
+| `record_telescope` | Operasi rekaman bernama yang dielaborasi ke aturan Σ biasa milik kernel melalui substitusi terurut dan rencana tulis-parsial. |
 
 Jalur penerimaan asli portabel di `verum_proof` menggunakan pemeriksa substitusi
 dan normalisasi untuk suatu keputusan eksak. Sertifikasi sumber menambahkan
@@ -72,7 +74,6 @@ Modul-modul ini memunculkan kepercayaan *implementasi-kernel* pada waktu audit
 | `reflection_tower` | Jejak yang dideklarasikan dan diagnostik refleksi berhingga; `StructuralOnly`, tanpa penuntasan bukti ([menara refleksi](./reflection-tower.md)). |
 | `reflection` | Primitif refleksi tingkat-meta (pengkodean Gödel, refleksi suku). |
 | `godel_coding` | Penomoran Gödel untuk manipulasi bukti tingkat-meta. |
-| `proof_checker_meta` | Pembungkus penggeseran semesta; transformasi suku dan konteks eksaknya memerlukan pemeriksaannya sendiri. |
 
 Modul-modul ini mengorganisasi meta-teori yang dimaksud dan diagnostiknya. Suatu
 sampel berhingga, jejak kardinal yang dideklarasikan, atau entri bibliografi bukanlah
@@ -88,10 +89,12 @@ membentuk jalan memutar terhadap teorema ketidaklengkapan Gödel.
 | `arch` | Enam primitif arsitektural tingkat atas — `Capability` / `Boundary` / `Lifecycle` / `Foundation` / `Tier` / `Shape` (relasi komposisi berada di `arch_composition`, klasifikasi stratum-MSFS di `MsfsStratum`). |
 | `arch_parse` | Pengurai argumen-bernama `@arch_module(...)` → `Shape`. |
 | `arch_phase` | Fase pemeriksaan-tipe arsitektural — fase pemeriksaan tipe arsitektural yang terhubung ke alur kompilator. |
-| `arch_anti_pattern` | Katalog anti-pola 40-pola (AP-001..AP-040) dengan kode galat RFC yang stabil. |
+| `arch_anti_pattern` | Katalog anti-pola 46-pola (`ATS-V-AP-001`..`ATS-V-AP-046`) dengan kode galat stabil yang mencakup arsitektur struktural, MTAC, higienitas artikulasi, dan kejujuran bukti. |
 | `arch_composition` | Aljabar komposisi `Shape ⊗ Shape`. |
 | `arch_corpus` | Invarian korpus lintas-cog (deteksi siklus, regresi siklus hidup transitif). |
 | `arch_mtac` | Primitif Kalkulus Arsitektural Modal-Temporal (Decision / Observer / ModalAssertion / TimePoint / ArchProposition). |
+| `arch_probe` | Kuar contoh penyangkal yang dapat dieksekusi — satu kuar `Shape` + `DiagnosticContext` yang dapat dipalsukan per kode daftar anti-pola. |
+| `arch_rows` | Aljabar baris-kapabilitas mengutamakan-inferensi (kisi tanpa puncak `⊤`, produk provenans, komposisi `carry(T)`, dan pemeriksaan aliran domain). |
 | `arch_counterfactual` | Mesin penalaran kontrafaktual + ekstraksi metrik. |
 | `arch_adjunction` | Penganalisis adjungsi untuk pemfaktoran ulang (4 adjungsi kanonik). |
 | `arch_yoneda` | Pemeriksa ekuivalensi Yoneda sesuai spesifikasi ATS-V §20.7. |
@@ -109,16 +112,16 @@ Untuk dokumentasi permukaan lihat
 |--------|------|
 | `verification_goal` | Tipe `VerificationGoal` terpadu — permukaan verifikasi tunggal yang mencakup kontrak fungsi, proposisi teorema, dan predikat tipe penyempurnaan. |
 | `separation_logic` | Primitif logika pemisahan sadar-heap — permukaan verifikasi untuk program berkeadaan ([logika pemisahan](./separation-logic.md)). |
-| `cert` | Amplop `SmtCertificate` (berversi skema) yang membawa jejak bukti beserta hash kewajiban; mekanisme yang mengeluarkan solver otomatis dan pencari bukti **dari TCB** — bukti palsu dari mesin yang cacat gagal pada pemutaran ulang alih-alih bocor ke dalam teorema yang diterima. |
+| `cert` | Amplop penyelesai `SmtCertificate` tak tepercaya (berversi skema, membawa bita jejak buram dan hash kewajiban). `replay_smt_cert` memvalidasi metadata amplop dan menolak semua amplop yang dikenali dengan `KernelError::UnsupportedSmtCertificate` karena jejak penyelesai yang buram tidak memiliki rekonstruksi bukti terperiksa; penyelesai otomatis tidak dikeluarkan dari TCB oleh amplop ini. |
 | `intrinsic_dispatch` | Penyaluran diagnostik intrinsik. Penanda yang dihitung dan sitasi menghasilkan bukti struktural; keduanya tidak membuktikan teorema yang dinamai oleh suatu anotasi. |
 | `inductive` | Pendaftaran tipe induktif + penjelajah positivitas-ketat (`K-Pos`). |
 | `infer` | Mesin inferensi tipe untuk permukaan kernel yang lebih luas. |
 
 ---
 
-## 6. Infrastruktur kategoris {#6-categorical-infrastructure}
+## 6. Infrastruktur kategoris dan kubikal {#6-categorical-and-cubical-infrastructure}
 
-Sebagian besar kernel mengirimkan primitif ∞-kategoris
+Sebagian besar kernel mengirimkan primitif ∞-kategoris dan kubikal
 yang digunakan oleh korpus pembuktian. Setiap modul berkorespondensi dengan struktur
 matematika bernama:
 
@@ -126,14 +129,16 @@ matematika bernama:
 |--------|----------------------|
 | `adjoint_functor` | Teorema Funktor Adjoin (HTT 5.5.2.9 / Special AFT) — aturan kernel algoritmik V0 yang membangun pasangan adjoin L ⊣ R dari kondisi himpunan-solusi. |
 | `cartesian_fibration` | Fibrasi Kartesian / koKartesian (HTT 3.1) + Pelurusan / Pelepasan-lurus (Straightening / Unstraightening, HTT 3.2.0.1) — aturan kernel algoritmik. |
-| `cofibration` | Kalkulus kofibrasi kubikal — subsumsi interval + aljabar rumus-muka (M-VVA-FU Sub-2.4-cubical). |
+| `cofibration` | Kalkulus kofibrasi kubikal — subsumsi interval dan aljabar rumus-muka. |
 | `factorisation` | Sistem faktorisasi pada (∞,1)-kategori — aturan kernel algoritmik V0 (HTT 5.2.8). |
 | `grothendieck` | Konstruksi ∞-Grothendieck (HTT 5.1.4) — aturan kernel algoritmik. |
 | `infinity_category` | Infrastruktur kernel (∞,n)-kategoris asli. |
 | `infinity_topos` | Infrastruktur (∞,1)-topos — aturan kernel algoritmik (Lurie HTT 6.1). |
+| `interval` | Aljabar interval De Morgan bebas (`IntervalLiteral` / `IntervalExpr`), terpisah dari kofibrasi titik-ujung dan suku semesta fibran. |
 | `limits_colimits` | Limit dan kolimit dalam (∞,1)-kategori — aturan kernel algoritmik (HTT 1.2.13 + HTT 5.5.3 + HTT 4.4). |
 | `pronk_fractions` | Bikategori pecahan Pronk (Pronk 1996, *Compositio Mathematica* 102.3). |
 | `reflective_subcategory` | Subkategori reflektif (HTT 5.2.7) — aturan kernel algoritmik. |
+| `total_glue` (`total_glue.rs` + `total_glue/equivalence.rs`, `total_glue/partial.rs`, `total_glue/partial/substitution.rs`) | Aturan `Glue` ketat turunan pada muka total atau tutupan parsial berhingga (`GlueCover`), termasuk proyeksi bidang `Equiv<T, A>` terspesialisasi dan substitusi interval koordinat tunggal. |
 | `truncation` | n-pemotongan τ_{≤n} untuk (∞,1)-kategori — aturan kernel algoritmik V0 (HTT 5.5.6). |
 | `universe_ascent` | Aturan kernel koherensi-kategoris `K-Universe-Ascent` + `UniverseTier` — memverifikasi penerapan meta-pengklasifikasi `M_stack(α)` menaikkan hierarki semesta secara sah. |
 | `whitehead` | Kriteria Whitehead untuk ekuivalensi (∞,n) — aturan kernel algoritmik V0 (HTT 1.2.4.3 yang digeneralisasi). |
@@ -230,10 +235,6 @@ asing yang merusak informasi (lossy) ditolak alih-alih dipancarkan sebagai serti
 | `normalize_cache` | `NormalizeCache` — memo DashMap untuk `support::normalize` / `normalize_with_axioms` / `normalize_with_inductives` yang dikunci pada hash struktural stabil; jalur cepat `definitional_eq`. |
 | `ordinal` | Aritmetika ordinal asli untuk kernel — bentuk normal Cantor dengan perluasan kardinal besar; dikonsumsi oleh mesin kedalaman modal (`depth::m_depth_omega`) dan menara refleksi. |
 
-(`support` sebelumnya tercantum di sini; kini berada di Lapisan A —
-penggerak `normalize_core` terpadu menjadikannya penopang beban bagi
-setiap aturan kernel yang mengonsumsi penormal.)
-
 ---
 
 ## 12. Titik masuk pustaka {#12-the-library-entry-point}
@@ -246,21 +247,21 @@ setiap aturan kernel yang mengonsumsi penormal.)
 
 ## 13. Ringkasan jumlah modul {#13-module-count-summary}
 
-```
-Lapisan A — inti tak tereduksi           : 10 modul
-Lapisan B — diferensial / registri       :  3 modul
-Lapisan C — meta-keabsahan               :  4 modul (termasuk proof_checker_meta)
-ATS-V                                    : 12 modul (termasuk arch_capability_inference + arch_transitive)
-Tujuan verifikasi / penyalur             :  6 modul
-Infrastruktur kategoris                  : 14 modul
-Adaptor keabsahan                        :  8 modul + submodul soundness/ (12 berkas)
-Atestasi codegen                         :  1 modul
-Taktik / pohon bukti                     :  5 modul
-Bolak-balik / lintas format              :  2 modul
-Performa / caching                       :  2 modul
-Titik masuk pustaka                      :  1 modul (lib.rs)
-                                         ─────
-                                           79 berkas total
+```text
+Lapisan A — inti tak tereduksi & sintaks inti : 12 berkas
+Lapisan B — diferensial / registri          :  3 berkas (termasuk KernelV0Kernel di kernel_registry.rs)
+Lapisan C — meta-keabsahan                  :  4 berkas
+ATS-V                                       : 14 berkas (termasuk arch_probe, arch_rows, arch_capability_inference, arch_transitive)
+Tujuan verifikasi / penyalur                :  6 berkas
+Infrastruktur kategoris & kubikal           : 19 berkas (16 tingkat-atas + 3 berkas di bawah total_glue/)
+Adaptor keabsahan                           : 20 berkas (8 tingkat-atas + 12 berkas di bawah soundness/)
+Atestasi codegen                            :  1 berkas
+Taktik / pohon bukti                        :  5 berkas
+Bolak-balik / lintas format                 :  2 berkas
+Performa / caching                          :  2 berkas
+Titik masuk pustaka                         :  1 berkas (lib.rs)
+                                            ──────────
+                                              89 berkas .rs total
 ```
 
 Inti tak tereduksi Lapisan A (`proof_checker.rs` + penggerak `support.rs`

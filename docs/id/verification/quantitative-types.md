@@ -4,7 +4,7 @@ title: "Tipe Kuantitatif (Atkey QTT)"
 description: "Dokumentasi Verum: Tipe Kuantitatif (Atkey QTT)."
 locale: "id"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "e06405c8e85d8982"
+canonicalSha256: "5d7386af3a4932ce"
 slug: "/id/docs/verification/quantitative-types"
 ---
 
@@ -45,7 +45,7 @@ Bentuk kanonisnya adalah atribut `@quantity(...)`, yang disematkan
 sebelum sebuah parameter:
 
 ```verum
-public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
+public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes, IoError>;
 public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
@@ -78,7 +78,7 @@ Ejaan yang tidak dikenal (`@quantity(2)`, `@quantity(affine)`,
 | `@quantity(affine)` | ditolak — `affine` adalah pengubah *tingkat-tipe* (lihat §6), bukan kuantitas pengikat di Atkey QTT |
 | `@quantity` (tanpa argumen) | ditolak — argumen wajib tidak ada |
 | `@quantity(0, 1)` | ditolak — diperlukan tepat satu argumen |
-| `@inline(0)` | inert — `from_attribute` mengembalikan `None` karena nama atribut bukan `quantity` |
+| `@inline(0)` | inert — `from_attribute` mengembalikan `Maybe.None` karena nama atribut bukan `quantity` |
 
 Setiap jalur penolakan di atas tercakup oleh fikstur uji parser dalam
 rangkaian pengujian penanganan atribut kompiler, sehingga penambahan alias baru
@@ -92,7 +92,6 @@ pengujian pendamping.
 ### 3.1 Linearitas handle berkas (q=1) {#3-1-file-handle-linearity-q-1}
 
 ```verum
-@quantity(1)
 public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     let bytes = read_all(f);   // f digunakan tepat satu kali — VALID
     bytes
@@ -204,7 +203,7 @@ kuantitas melacak *jumlah penggunaan* sementara penyempurnaan melacak *predikat
 nilai*. Keduanya dapat menghiasi pengikat yang sama:
 
 ```verum
-public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte> { self.len() <= 4096 }) -> Bytes;
 ```
 
 Pemeriksaan penyempurnaan (`K-Refine` di `verum_kernel`) dan penelusuran penggunaan QTT
@@ -217,14 +216,14 @@ lebih jauh lagi:
 
 ```verum
 public fn debit_account(
-    @quantity(1) tx: Transaction{state == Open},
+    @quantity(1) tx: Transaction { self.state == TxState.Open },
     amount: Int,
-) -> Transaction{state == Closed};
+) -> Transaction { self.state == TxState.Closed };
 ```
 
 Disiplin linear memastikan transaksi dikonsumsi *tepat satu kali*
-(tidak ada pembelanjaan ganda); penyempurnaan memastikan statusnya adalah `Open`
-saat masuk dan `Closed` saat keluar. Kombinasi Verum menghadirkan apa yang
+(tidak ada pembelanjaan ganda); penyempurnaan memastikan statusnya adalah `TxState.Open`
+saat masuk dan `TxState.Closed` saat keluar. Kombinasi Verum menghadirkan apa yang
 dilakukan F\* / Liquid Haskell secara terpisah.
 
 ### 5.3 Keamanan memori CBGR {#5-3-cbgr-memory-safety}
@@ -238,7 +237,7 @@ menerima referensi CBGR sekaligus nilai linear:
 public fn write_through(
     @quantity(1) handle: FileHandle,
     buf: &checked [Byte],
-) -> Result<()>;
+) -> Result<(), IoError>;
 ```
 
 ### 5.4 Sistem konteks {#5-4-context-system}
@@ -290,8 +289,9 @@ dibatasi).
 ## 7. Alur kerja CLI {#7-cli-workflow}
 
 ```bash
-verum check src/                     # mengurai @quantity(...) dan menjalankan penelusuran penggunaan QTT pasca-inferensi
-verum verify src/                    # menjalankan verifikasi formal pada kontrak dan penyempurnaan
+verum check                          # mengurai @quantity(...) dan menjalankan penelusuran penggunaan QTT pasca-inferensi
+verum verify                         # menjalankan verifikasi formal pada kontrak dan penyempurnaan dalam proyek
+verum verify src/main.vr             # memverifikasi satu berkas .vr
 verum audit --epsilon                # @enact (Actic) independen dari kuantitas
 ```
 

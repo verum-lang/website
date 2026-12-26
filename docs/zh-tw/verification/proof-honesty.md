@@ -1,10 +1,10 @@
 ---
-title: "證明誠實度稽核 (`verum audit --proof-honesty`)"
+title: "證明誠實度稽核"
 sidebar_position: 18
-description: "Verum 文件：證明誠實度稽核 (`verum audit --proof-honesty`)。"
+description: "透過 verum audit --proof-honesty 依證明主體形狀分類頂層公理、定理、引理與推論。"
 locale: "zh-tw"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "60232cd4fc73be8f"
+canonicalSha256: "4033c33567865721"
 slug: "/zh-tw/docs/verification/proof-honesty"
 ---
 
@@ -94,7 +94,7 @@ verum audit --proof-honesty --format json > honesty.json
 
 若要進行證明准入，請要求一致的形式化陳述、明確的假設，以及成功的憑證重播。請加入修改結論、前提或繫結變數的負面控制測試，並要求它們遭到拒絕。語法清單與憑證關卡各自服務於不同的目的。
 
-## 將 `@axiom` 晉升為 `@theorem` {#promoting-axiom-to-theorem}
+## 將 `axiom` 晉升為 `theorem` {#promoting-axiom-to-theorem}
 
 1. 以完整的作用域與假設陳述原始數學命題。
 2. 定義賦予這些詞彙形式化意義的載體與關係。
@@ -107,7 +107,7 @@ verum audit --proof-honesty --format json > honesty.json
 
 諸如 `core.math.s_definable.class_s_s`、`core.math.absolute_layer`、`core.math.strata` 與 `core.math.diakrisis_primitive` 等模組提供了載體介面。它們的名稱與布林存取器本身並不能認證對應的數學結果。舉例來說，一個非負的閉包深度欄位在沒有表示證明與閉包證明的情況下，並不能確立某個物件屬於特定的語意閉包類別。
 
-## 彙總型 `@theorems` {#aggregator-theorems}
+## 彙總型 `theorem` 宣告 {#aggregator-theorem-declarations}
 
 合併多個具名結果時，必須檢查它們套用時的確切型別與前提。解析 `apply` 圖中的每一個相依項目雖然有用，但並不能證明彙總後的結論。當部分相依項目已經擁有有效的原生憑證時，適用完全相同的規則：它們的判定必須與彙總證明所採用的陳述完全一致。
 

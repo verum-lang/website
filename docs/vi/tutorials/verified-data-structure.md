@@ -4,7 +4,7 @@ title: "Cấu trúc dữ liệu đã kiểm chứng"
 description: "Cài đặt một danh sách có thứ tự — và chứng minh bất biến sắp xếp bằng SMT."
 locale: "vi"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "496cb43a04995bb3"
+canonicalSha256: "d1ce9a8a295488c7"
 slug: "/vi/docs/tutorials/verified-data-structure"
 ---
 
@@ -37,21 +37,21 @@ Tại điểm này, `SortedList<T>` là một kiểu tinh chỉnh của `List<T>
 ## 2. Khởi tạo {#2-construction}
 
 ```verum
-fn empty<T: Ord>() -> SortedList<T>
+public fn empty<T: Ord>() -> SortedList<T>
     where ensures is_sorted(result)
 {
     // Đúng một cách hiển nhiên: danh sách rỗng không có cặp phần tử kề nhau nào.
     List.new()
 }
 
-fn singleton<T: Ord>(x: T) -> SortedList<T>
+public fn singleton<T: Ord>(x: T) -> SortedList<T>
     where ensures is_sorted(result)
 {
     [x]
 }
 ```
 
-Trình biên dịch kiểm tra cả hai mệnh đề `ensures`. Các lượng từ trên miền rỗng được giải phóng ngay lập tức — chứng minh đầu tiên chỉ tốn khoảng ~8 ms của bộ giải.
+Trình biên dịch kiểm tra cả hai mệnh đề `ensures`. Các lượng từ trên miền rỗng được giải phóng ngay lập tức.
 
 ## 3. Chèn phần tử {#3-insertion}
 
@@ -59,7 +59,7 @@ Trường hợp khó. Ta cần chứng minh rằng việc chèn vào đúng vị
 
 ```verum
 @verify(formal)
-fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
+public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == xs.len() + 1
 {
@@ -87,7 +87,7 @@ Backend SMT suy ra điều này từ:
 
 ```verum
 @verify(formal)
-fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
+public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
     where ensures is_sorted(result.0),
           ensures result.0.len() == xs.len() - 1
@@ -104,7 +104,7 @@ Tiền điều kiện `0 <= index < xs.len()` bảo đảm việc truy cập ch�
 
 ```verum
 @verify(formal)
-fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
+public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == a.len() + b.len()
 {
@@ -130,14 +130,24 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
         }
     }
     while i < a.len()
+        invariant 0 <= i && i <= a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant i == a.len() || j == b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in i..a.len(). out[k] <= a[m]
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases a.len() - i
     {
         out.push(a[i]);
         i += 1;
     }
     while j < b.len()
+        invariant i == a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases b.len() - j
     {
         out.push(b[j]);
@@ -147,64 +157,85 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
 }
 ```
 
-Các bất biến vòng lặp mới là phần công việc cốt lõi. Mỗi dòng mã hóa một tính chất:
-1. Các chỉ số vòng lặp nằm trong cận hợp lệ.
-2. Độ dài của đầu ra bằng tổng các chỉ số đã tiêu thụ.
+Các bất biến vòng lặp mới là phần công việc cốt lõi. Mỗi vòng lặp mang theo
+các dữ kiện quy nạp cần thiết để bảo toàn cả `is_sorted(&out)` lẫn `out.len() == i + j`:
+1. Các chỉ số vòng lặp nằm trong cận hợp lệ (`0 <= i <= a.len()`, `0 <= j <= b.len()`),
+   và một khi vòng lặp chính kết thúc thì ít nhất một đầu vào đã được duyệt hết (`i == a.len() || j == b.len()`).
+2. Độ dài của đầu ra bằng tổng các chỉ số đã tiêu thụ (`out.len() == i + j`).
 3. Đầu ra tính đến thời điểm hiện tại vẫn được sắp xếp.
 4. Mọi phần tử trong đầu ra đều ≤ mọi phần tử chưa được tiêu thụ
-   từ `a`.
-5. Tương tự đối với `b`.
+   từ `a` (và từ `b` trong khi `b` có thể vẫn còn phần tử chưa duyệt).
 
-Với đầy đủ năm bất biến này, bộ giải có thể chứng minh hậu điều kiện. Thiếu (4) và (5), bộ giải sẽ thất bại — thao tác đẩy phần tử cuối cùng sẽ để lại mối quan hệ kề nhau chưa được chứng minh.
+Cả hai vòng lặp xử lý phần đuôi cũng phải bảo toàn các bất biến về độ dài và
+cận trên — nếu thiếu chúng, bộ giải không thể giải trừ `result.len() == a.len() + b.len()`
+hay chứng minh rằng mỗi phần tử đuôi được thêm vào luôn ≥ giá trị lớn nhất trước đó của `out`.
 
 ## 6. Kiểm thử {#6-tests}
 
+`verum test` tự động phát hiện các hàm `@test` và `@property` cấp cao nhất
+trong các tệp `.vr` dưới `tests/`. Hãy tạo `tests/sorted_list_test.vr`:
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.*;
+// tests/sorted_list_test.vr
+mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
-    @test
-    fn insert_preserves_sort() {
-        let xs: SortedList<Int> = empty();
-        let xs = insert(xs, 3);
-        let xs = insert(xs, 1);
-        let xs = insert(xs, 2);
-        assert(is_sorted(&xs));
-        assert_eq(xs, [1, 2, 3]);
-    }
+@test
+fn insert_preserves_sort() {
+    let xs: SortedList<Int> = empty();
+    let xs = insert(xs, 3);
+    let xs = insert(xs, 1);
+    let xs = insert(xs, 2);
+    assert(is_sorted(&xs));
+    assert_eq(xs, [1, 2, 3]);
+}
 
-    @test
-    fn merge_produces_sorted() {
-        let a: SortedList<Int> = [1, 3, 5];
-        let b: SortedList<Int> = [2, 4, 6];
-        let c = merge(a, b);
-        assert_eq(c, [1, 2, 3, 4, 5, 6]);
-    }
+@test
+fn merge_produces_sorted() {
+    let a: SortedList<Int> = [1, 3, 5];
+    let b: SortedList<Int> = [2, 4, 6];
+    let c = merge(a, b);
+    assert_eq(c, [1, 2, 3, 4, 5, 6]);
+}
 
-    @property
-    fn insert_preserves_sort_forall(xs: SortedList<Int>, x: Int) {
-        let ys = insert(xs.clone(), x);
-        assert(is_sorted(&ys));
-        assert_eq(ys.len(), xs.len() + 1);
-    }
+@property
+fn insert_preserves_sort_forall(raw: List<Int>, x: Int) {
+    let xs: SortedList<Int> = raw.sorted();
+    let ys = insert(xs.clone(), x);
+    assert(is_sorted(&ys));
+    assert_eq(ys.len(), xs.len() + 1);
 }
 ```
 
-Kiểm thử tính chất đặc biệt hữu ích cho mã dùng kiểu tinh chỉnh — chúng đối chiếu các chứng minh của bộ giải trên các đầu vào ngẫu nhiên.
+Lưu ý rằng `insert_preserves_sort_forall` sinh một `List<Int>` thông thường
+rồi sắp xếp nó trước khi gọi `insert`. Trình chạy `@property` tự động dẫn xuất
+các bộ sinh có cận cho các tinh chỉnh số học trên `Int` (như
+`Int{ it >= 0 && it <= 100 }`), trong khi các vị từ cấu trúc trên tập hợp
+như `is_sorted(self)` sẽ lùi về sinh dữ liệu không ràng buộc nếu đặt trực tiếp
+trên tham số — việc khởi tạo một `SortedList<Int>` hợp lệ từ một `List<Int>`
+được sinh ra bảo đảm mọi trường hợp lấy mẫu đều thỏa mãn tiền điều kiện và thu gọn sạch sẽ.
 
 ## 7. Chạy kiểm thử {#7-run}
 
+Chạy kiểm chứng hình thức bằng `verum verify`, và thực thi các bài kiểm thử đơn vị cùng kiểm thử tính chất bằng `verum test`:
+
 ```bash
+$ verum verify
+   [verify] sorted_list.empty      ✓ (formal)
+   [verify] sorted_list.singleton  ✓ (formal)
+   [verify] sorted_list.insert     ✓ (formal)
+   [verify] sorted_list.remove_at  ✓ (formal)
+   [verify] sorted_list.merge      ✓ (formal)
+
 $ verum test
-   [verify] SortedList.insert      ✓ (formal,  14 ms)
-   [verify] SortedList.remove_at   ✓ (formal,   9 ms)
-   [verify] SortedList.merge       ✓ (formal, 210 ms)
-   test tests.insert_preserves_sort          ... ok
-   test tests.merge_produces_sorted          ... ok
-   test tests.insert_preserves_sort_forall   ... ok (100 cases)
-   all 3 tests passed
+running 3 tests (tier=aot, threads=2)
+test sorted_list_test::insert_preserves_sort         ... ok
+test sorted_list_test::merge_produces_sorted         ... ok
+test sorted_list_test::insert_preserves_sort_forall  ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 3 total
 ```
+
+Theo mặc định, `@property` chạy 256 trường hợp được sinh ra (có thể cấu hình qua `[test].proptest_cases` trong `verum.toml` hoặc `@property(runs = ...)`).
 
 ## Xử lý sự cố {#troubleshooting}
 

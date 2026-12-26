@@ -4,7 +4,7 @@ title: Kontrak
 description: "Dokumentasi Verum: Kontrak."
 locale: "id"
 canonicalId: "verification/contracts"
-canonicalSha256: "89babe4124cec2d7"
+canonicalSha256: "e1d2c0fed440c1df"
 slug: "/id/docs/verification/contracts"
 ---
 
@@ -29,11 +29,11 @@ pada kewajiban tersebut. Jika Anda mencoba melihat pelanggaran kontrak dan
 
 Verum menerima klausa kontrak dalam dua bentuk yang setara.
 
-**Bentuk polos** — setiap kata kunci klausa berdiri sendiri pada baris
-tanda tangannya masing-masing. Setiap prasyarat menggunakan `requires`
-tersendiri; setiap pascasyarat menggunakan `ensures` tersendiri. Bentuk ini
-digunakan di seluruh stdlib dan spesifikasi kesesuaian VCS di bawah
-`vcs/specs/L1-core/proof/contracts/`:
+**Bentuk polos** — setiap kata kunci klausa memperkenalkan satu atau lebih
+predikat yang dipisahkan koma (`requires_clause` / `ensures_clause` di
+`grammar/verum.ebnf`). Mengulang kata kunci pada barisnya sendiri adalah
+konvensi yang digunakan di seluruh stdlib dan spesifikasi kesesuaian VCS di
+bawah `vcs/specs/L1-core/proof/contracts/`:
 
 ```verum
 fn foo(...) -> T
@@ -46,8 +46,11 @@ fn foo(...) -> T
 }
 ```
 
-**Bentuk `where`** — diterima untuk tanda tangan satu baris dengan satu
-`ensures`:
+Daftar yang dipisahkan koma pada satu klausa `requires` atau `ensures` tunggal
+(misalnya `requires pre1, pre2` atau `ensures post1, post2`) diurai oleh aturan
+yang sama dan dikonjungsi secara identik.
+
+**Bentuk `where`** — diterima untuk pascasyarat (`where ensures expr`):
 
 ```verum
 fn abs(x: Int) -> Int where ensures result >= 0 {
@@ -55,13 +58,8 @@ fn abs(x: Int) -> Int where ensures result >= 0 {
 }
 ```
 
-Dua jebakan yang diberlakukan oleh kompilator saat ini:
-
-1. `where requires` tidak dapat diurai — gunakan kata kunci `requires`
-   polos pada baris tanda tangannya sendiri.
-2. Setiap prasyarat / pascasyarat memerlukan kata kuncinya masing-masing;
-   penggabungan dengan koma pada satu baris (misalnya `requires a, b, c` atau
-   `ensures x, y`) gagal diurai. Ulangi kata kunci untuk setiap klausa.
+Perhatikan bahwa `where requires` tidak dapat diurai — selalu tulis prasyarat
+dengan kata kunci `requires` polos pada tanda tangannya.
 
 ## `requires` — prasyarat {#requires-preconditions}
 
@@ -73,8 +71,8 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Beberapa prasyarat: ulangi kata kunci `requires` (tanpa penggabungan
-koma pada satu baris).
+Beberapa prasyarat dapat mengulang kata kunci `requires` atau memisahkan
+predikat dengan koma pada satu klausa `requires`:
 
 ```verum
 fn middle(xs: &List<Int>, i: Int) -> Int
@@ -85,19 +83,18 @@ fn middle(xs: &List<Int>, i: Int) -> Int
 }
 ```
 
-Setiap pemanggil harus memenuhi konjungsi semua klausa `requires` — itulah
-klaim yang dibuat bagian ini, dan klaim tersebut saat ini tidak berlaku
-sebagaimana diuji. `fn divide(a: Int, b: Int) -> Int requires b != 0 { a / b }`
-yang dipanggil dengan argumen literal `0` telah diperiksa secara langsung
-menggunakan `verum verify`: baik `divide` maupun pemanggilnya melaporkan
-`Proved`, bukan kegagalan. **Transkrip yang sebelumnya ada di sini telah
-dihapus alih-alih dikoreksi** — transkrip tersebut tidak pernah cocok dengan
-bentuk keluaran `verum verify` yang sebenarnya (laporan per fungsi dengan
-contoh penyangkal mentah, bukan blok `error[...]` yang tertambat pada sumber),
-dan mengingat klaim itu sendiri tidak dapat direproduksi, menampilkan transkrip
-yang "dikoreksi" akan menyajikan pemeriksaan yang lolos seolah-olah gagal.
-Apakah pemenuhan prasyarat di sisi pemanggil diberlakukan sama sekali masih
-menjadi pertanyaan terbuka, bukan sekadar kesenjangan dokumentasi.
+Secara semantik, klausa `requires` diasumsikan sebagai hipotesis saat
+memverifikasi badan fungsi yang dipanggil dan menyatakan prasyarat yang
+diharapkan dari pemanggil.
+
+:::note{title="Batas penegakan di sisi pemanggil saat ini"}
+`verum verify` mengasumsikan klausa `requires` saat memeriksa badan fungsi yang
+dipanggil, tetapi penuntasan klausa `requires` di sisi pemanggil di seluruh
+titik pemanggilan arbitrer belum diberlakukan secara seragam. Bila penolakan
+langsung di titik pemanggilan diperlukan, lampirkan tipe penyempurnaan langsung
+pada parameter (seperti `b: Int { self != 0 }`) atau jaga pemanggilan secara
+eksplisit.
+:::
 
 Prasyarat berpadu secara alami dengan tipe penyempurnaan. Contoh di atas
 setara dengan:
@@ -128,9 +125,9 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Setiap kata kunci `ensures` mengambil satu ekspresi boolean; beberapa klausa
-dikonjungsi dengan mengulang kata kuncinya. `result` merujuk pada nilai
-kembalian.
+Setiap klausa `ensures` menerima satu atau lebih ekspresi boolean yang dipisahkan
+koma; mengulang `ensures` mengonjungsi semua pascasyarat. `result` merujuk pada
+nilai kembalian.
 
 ## `invariant` dan `decreases` pada perulangan {#loop-invariant-and-decreases}
 
@@ -162,7 +159,7 @@ fn parse_u32(s: Text) throws(ParseError) -> Int
     ensures result >= 0
     ensures result <= U32_MAX
 {
-    let n: Int64 = s.parse_int()?;
+    let n: Int = s.parse_int()?;
     if n < 0 || n > U32_MAX {
         throw ParseError.OutOfRange;
     }
@@ -209,8 +206,8 @@ type Stack<T> is protocol {
 
     fn pop(&mut self) -> Maybe<T>
         ensures match result {
-            Some(_) => self.len() == old(self.len()) - 1,
-            None    => self.len() == 0 && old(self.len()) == 0,
+            Maybe.Some(_) => self.len() == old(self.len()) - 1,
+            Maybe.None    => self.len() == 0 && old(self.len()) == 0,
         };
 };
 ```

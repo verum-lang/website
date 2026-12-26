@@ -4,7 +4,7 @@ title: Cache de verificação incremental
 description: "Documentação do Verum: Cache de verificação incremental."
 locale: "pt-br"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "cf7c9756406682a0"
+canonicalSha256: "ce480252f48fc8d5"
 slug: "/pt-br/docs/tooling/incremental-cache"
 ---
 
@@ -38,7 +38,7 @@ A impressão digital muda quando:
   `requires`, alteração de um tipo de retorno).
 - O corpo da prova muda (adição de uma tática, troca de um alvo de
   `apply`).
-- O conjunto transitivo de citações `@framework("…","…")` muda
+- O conjunto transitivo de citações `@framework(name, "citation")` muda
   (ordenação + remoção de duplicatas ocorrem antes do hashing — a ordem
   é irrelevante).
 - **A versão do núcleo muda.** Qualquer edição em regra do núcleo altera
@@ -90,16 +90,13 @@ Theorem verification: 142/142 verified, 0 failed, 0 axioms
 Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 ```
 
-Você também pode configurar o cache por meio do bloco `[verify]` em
-`verum.toml`:
-
-```toml
-[verify]
-closure_cache_enabled = true
-closure_cache_root = "/nfs/verum-cache/main"
-```
-
-As flags da CLI sempre sobrescrevem o manifesto.
+O cache de fechamento é configurado por meio de flags da CLI
+(`--closure-cache` e `--closure-cache-root` em `verum verify`, e `--root`
+em `verum cache-closure`). A seção `[verify]` de `verum.toml` **não**
+define chaves `closure_cache_*`; suas chaves `cache_dir`, `cache_max_size`,
+`cache_ttl`, `distributed_cache` e `distributed_cache_trust` configuram o
+cache geral de verificação separado (veja
+[Referência → verum.toml](/pt-br/docs/reference/verum-toml)).
 
 ## Referência dos subcomandos {#subcommand-reference}
 
@@ -239,7 +236,7 @@ Formato do arquivo JSON:
     "body_hash":      "a04c8d…",
     "citations_hash": "21f4e3…"
   },
-  "verdict": { "Ok": { "elapsed_ms": 142 } },
+  "verdict": { "Ok": { "elapsed_ms": 142, "admitted": false } },
   "recorded_at": 1714478400
 }
 ```
@@ -264,9 +261,10 @@ verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 ```
 
 O padrão de raiz compartilhada funciona para qualquer backend de
-armazenamento que suporte travas de arquivo no estilo POSIX (NFS, ZFS,
-EFS). Adaptadores baseados em S3 / GCS são uma adição futura e
-funcionarão por meio das mesmas flags sem alterações do lado do cliente.
+armazenamento que exponha um diretório POSIX (disco local, NFS, ZFS,
+EFS). Para cache de verificação baseado em armazenamento de objetos ou
+Redis, use a camada de cache separada
+`verum verify --distributed-cache URL` (`[verify].distributed_cache`).
 
 ## Políticas de invalidação de cache {#cache-invalidation-policies}
 

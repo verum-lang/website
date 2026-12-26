@@ -4,7 +4,7 @@ title: "Tipe Data Aljabar"
 description: "Dokumentasi Verum: Tipe Data Aljabar."
 locale: "id"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "4649293076f791b0"
+canonicalSha256: "af1665157e7c3cd4"
 slug: "/id/docs/verification/adt-encoding"
 ---
 
@@ -135,10 +135,10 @@ setiap cabang.
 
 **Batasan saat ini** (tidak ditangani oleh pengodean konstruktor nol-argumen):
 
-* Varian dengan argumen muatan — `Some(T)`, `Cons(T, List<T>)`.
-  Pengodean saat ini dapat menyatakan `None != Some` karena
+* Varian dengan argumen muatan — `Maybe.Some(T)`, `Cons(T, List<T>)`.
+  Pengodean saat ini dapat menyatakan `Maybe.None != Maybe.Some` karena
   referensi konstruktor adalah simbol SMT yang berbeda, tetapi tidak dapat
-  mengurai suku `Some(v)` dan bernalar atas `v`.
+  mengurai suku `Maybe.Some(v)` dan bernalar atas `v`.
 * Kesamaan struktural modulo argumen konstruktor — dua
   suku `Cons(1, [2,3])` menjadi sama karena komponen-komponennya
   sama.
@@ -183,12 +183,13 @@ Pengodean ini bersifat konservatif berdasarkan konstruksi:
 * Aksioma kelengkapan menyatakan disjungsi atas konstruktor yang
   dideklarasikan — sahih untuk tipe varian tertutup apa pun. Verum tidak
   memiliki varian terbuka/dapat-diperluas pada lapisan ini.
-* Klaim yang salah akan gagal: `theorem c: Color => c == Red || c == Green`
-  (kehilangan Blue) melaporkan contoh penyangkal `c = Blue` dengan tepat.
+* Klaim yang salah akan gagal:
+  `theorem missing_blue(c: Color): c == Color.Red || c == Color.Green { proof by auto }`
+  (menghilangkan `Color.Blue`) melaporkan contoh penyangkal `c = Color.Blue` dengan tepat.
 
-Setiap komit yang menyentuh pengodean ini disertai dengan uji
-regresi kesahihan teorema-salah yang mengonfirmasi perilaku
-penolakan.
+Uji regresi kesahihan teorema-salah memverifikasi bahwa penghilangan
+konstruktor mana pun yang dideklarasikan menyebabkan kewajiban ditolak dengan
+varian yang hilang sebagai contoh penyangkal.
 
 ## Petunjuk implementasi {#implementation-pointers}
 

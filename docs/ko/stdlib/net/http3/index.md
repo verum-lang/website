@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.net.h3.error와 core.net.http3.qpack은 인터프리터에서 stable 상태입니다. 엄브렐러 net/h3 및 net/http3 스위트는 선별된 AOT 검사와 함께 partial 상태이며, 세부 QPACK, priority, frame 및 push 하위 스위트는 아직 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "a962daa3af252992"
+canonicalSha256: "9dc1c26a7c2e85b8"
 slug: "/ko/docs/stdlib/net/http3"
 ---
 
@@ -25,12 +25,12 @@ Verum의 순수 Verum HTTP/3 스택(`core/rings.toml`의 **Ring 5 — domain**)�
 
 ## `core.net.h3` vs `core.net.http3` {#core-net-h3-vs-core-net-http3}
 
-HTTP/3 스택은 협력하는 두 개의 네임스페이스로 나뉩니다:
+HTTP/3 스택은 단일 와이어 상수 및 오류 코드 진실 공급원을 공유하며 협력하는 두 개의 네임스페이스로 나뉩니다:
 
 - **`core.net.h3`** 는 **sans-I/O 프로토콜 엔진**입니다: RFC 9114 와이어 프레임(`H3Frame`), `H3Settings`, `H3Connection` 상태 머신, `H3Request`/`H3Response`, 전체 QPACK 코덱(`static_table`, `dynamic_table`, `integer`, `huffman`, `instructions`, `encoder`, `decoder`, `session`), RFC 9218 우선순위(`H3Priority`), 서버 푸시(`PushEmitter`), 역압 지원 스트리밍(`H3DataSink`/`H3StreamingResponse`), WebTransport 세션 프리미티브(`WtSession`), 그리고 타입 지정 프로토콜 파사드(`H3Client`/`H3Server`).
-- **`core.net.http3`** 는 `core.net.h3`와 `core.net.quic.{QuicConnection, QuicListener, QuicStream}` 바로 위에 구축된 **라이브 QUIC 런타임 계층**입니다: `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"`, 그리고 HTTP/2 `HeaderField` 값을 수락하는 `QpackEncoder`/`QpackDecoder` 어댑터를 내보냅니다.
+- **`core.net.http3`** 는 `core.net.h3`와 `core.net.quic.{QuicConnection, QuicListener, QuicStream}` 바로 위에 구축된 **라이브 QUIC 런타임 계층**입니다: `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"`, 그리고 HTTP/2 `HeaderField` 값을 수락하는 `QpackEncoder`/`QpackDecoder` 어댑터를 내보냅니다. 오류 코드 타입은 `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`로 직접 통합되며, `core.net.http3.frame`은 RFC 9114 프레임 타입(`FT_*`) 및 `SETTINGS`(`SETTING_*`) 상수를 `core.net.h3.frame`에서 직접 가져옵니다.
 
-실제 QUIC 네트워크 연결을 열 때는 `core.net.http3.{Http3Client, Http3Server}`를 사용하십시오. 사용자 정의 전송 계층을 구동하거나, 결정론적으로 테스트하거나, `core.net.weft.{h3, http3}` 같은 프록시 및 프레임워크 내부에 HTTP/3과 QPACK 코덱을 임베딩할 때는 `core.net.h3.*`를 직접 사용하십시오.
+실제 QUIC 네트워크 연결을 열 때는 `core.net.http3.{Http3Client, Http3Server}`를 사용하십시오. 사용자 정의 전송 계층을 구동하거나, 결정론적으로 테스트하거나, `core.net.weft.h3`(`WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`) 및 `core.net.weft.http3`(`WeftQuicConfig`, `Http3WeftServer<H>`) 같은 프록시 및 프레임워크 내부에 HTTP/3과 QPACK 코덱을 임베딩할 때는 `core.net.h3.*`를 직접 사용하십시오.
 
 ## 모듈 구성 {#module-map}
 
@@ -52,7 +52,7 @@ HTTP/3 스택은 협력하는 두 개의 네임스페이스로 나뉩니다:
 | 오류 | `core.net.h3.error` | `H3Error`, `H3ErrorCode` (`H3_NO_ERROR` .. `H3_VERSION_FALLBACK`, QPACK 코드 `0x0200`–`0x0202`) |
 | 라이브 QUIC 런타임 클라이언트 | `core.net.http3.client` | `Http3Client`, `Http3Response` |
 | 라이브 QUIC 런타임 서버 | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
-| 런타임 어댑터 | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` |
+| 런타임 어댑터 | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `H3_SETTINGS_*` (`core.net.h3.frame`에서 소싱), `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` (`core.net.h3.error.H3ErrorCode` 재내보내기) |
 
 ## 요청 및 응답 데이터 {#request-and-response-data}
 
@@ -81,10 +81,17 @@ Weft(`core.net.weft.h3_conversion`)로 브리징할 때, 대상은 첫 번째 `?
 HTTP/3 응답 변환 및 QPACK 허프만 디코딩 경로는 인터프리터에서 실행됩니다. 네이티브 macOS AOT 컴파일은 현재 Weft 변환의 제어 흐름 전반에 걸친 허프만 디코더의 고정 크기 작업 배열 및 패킹 배열 읽기를 거부합니다.
 :::
 
+## 통합 오류 코드 및 와이어 상수 {#unified-error-codes-and-wire-constants}
+
+`core.net.http3`는 와이어 테이블을 중복 정의하지 않고 `core.net.h3`의 프로토콜 정의를 직접 재사용합니다:
+
+- **`core.net.http3.error`**: `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`를 통해 오류 코드를 통합하므로, `Http3ErrorCode`와 `H3ErrorCode`는 모든 RFC 9114 §8.1 (`0x0100`–`0x0110`) 및 RFC 9204 §6 (`0x0200`–`0x0202`) 상수와 `Display`, `Debug`, `PartialEq`, `Eq`를 갖춘 동일한 타입입니다.
+- **`core.net.http3.frame`**: `H3FrameType.to_u64`를 위해 `core.net.h3.frame`에서 RFC 9114 프레임 타입 상수(`FT_DATA`, `FT_HEADERS`, `FT_CANCEL_PUSH`, `FT_SETTINGS`, `FT_PUSH_PROMISE`, `FT_GOAWAY`, `FT_MAX_PUSH_ID`)를 마운트하고, `H3_SETTINGS_QPACK_MAX_TABLE_CAPACITY`, `H3_SETTINGS_MAX_FIELD_SECTION_SIZE`, `H3_SETTINGS_QPACK_BLOCKED_STREAMS`를 `core.net.h3.frame.{SETTING_QPACK_MAX_TABLE_CAPACITY, SETTING_MAX_FIELD_SECTION_SIZE, SETTING_QPACK_BLOCKED_STREAMS}`의 별칭으로 직접 연결합니다.
+
 ## 연결 설정 및 전송 파사드 {#connection-settings-and-transport-facades}
 
 - `H3Settings.defaults()`는 `MAX_FIELD_SECTION_SIZE`(`0x06`)를 생략하므로, 명시적인 제한(`0` 포함)을 알리려면 `with_field_section_limit(max)`를 호출하십시오. 설정은 `ClientOptions.with_settings` 또는 `ServerOptions.with_settings`로 전달합니다.
-- `core.net.h3`에서 `H3Server.bind`는 실제 UDP 엔드포인트를 열어(`port 0`은 임시 포트를 할당하며 `local_addr()`로 확인하고 `close().await`로 해제함) 완료된 각 요청을 클로저(`run`) 또는 `H3Handler.serve`(`run_with`)로 디스패치합니다. 반면 `core.net.h3.client.H3Client`는 현재 스텁 전송 읽기/쓰기 쌍을 연결하므로, UDP 위에서의 라이브 QUIC 클라이언트 I/O에는 **`core.net.http3.Http3Client`**를 사용하십시오.
+- `core.net.h3`에서 `H3Server.bind`는 실제 UDP 엔드포인트를 열어(`port 0`은 임시 포트를 할당하며 `local_addr()`로 확인하고 `close().await`로 해제함) 완료된 각 요청을 클로저(`run`) 또는 `H3Handler.serve`(`run_with`)로 디스패치합니다. Weft 애플리케이션의 경우 `core.net.weft.h3`가 `WeftH3Config`(`server`, `with_max_concurrent_requests`, `with_alpn`, `with_idle_timeout`), `WeftH3Server<H>`(`bind`, `shutdown_token`, `shutdown`, `serve`), 그리고 `WeftH3RequestHandler<H>`(`H3Handler` 구현)로 `H3Server`를 감쌉니다. 반면 `core.net.h3.client.H3Client`는 현재 스텁 전송 읽기/쓰기 쌍을 연결하므로, UDP 위에서의 라이브 QUIC 클라이언트 I/O에는 **`core.net.http3.Http3Client`**를 사용하십시오.
 - 두 클라이언트 생성자 모두 호스트가 포함된 HTTPS URL을 검증하고(기본 포트 `443`, 대괄호 IPv6 리터럴 처리, `:authority`에서 사용자 정보 및 경로 제거) 피어 해석 전에 세션 티켓 허용량을 초과하는 재개(resumed) 초기 데이터를 거부합니다.
 
 ## QPACK (`core.net.h3.qpack` & `core.net.http3.qpack`) {#qpack-core-net-h3-qpack-core-net-http3-qpack}

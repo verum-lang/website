@@ -7,7 +7,7 @@ status_detail: "直譯器單元測試涵蓋了 core.cli.error 中的 ExitCode、
 slug: "/zh-tw/docs/stdlib/cli"
 locale: "zh-tw"
 canonicalId: "stdlib/cli"
-canonicalSha256: "80040f8c1fb4b387"
+canonicalSha256: "690e208b498297eb"
 ---
 
 # `core.cli` — 宣告式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -379,7 +379,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 | 型別 | 欄位／變體 | 備註 |
 | --- | --- | --- |
 | `Frontmatter` | `name: Maybe<Text>`、`version: Maybe<Text>`、`description: Maybe<Text>`、`requires_verum: Maybe<Text>`（`requires-verum` 或 `verum`）、`requires_cogs: List<Text>`（`requires-cogs` 或 `dependencies`）、`extras: Map<Text, Text>`；建構子 `Frontmatter.empty()` | 扁平鍵值與字串陣列子集（非通用 TOML 剖析器） |
-| `FrontmatterError` | `NoFrontmatter`、`MissingClosing`、`InvalidLine(Int, Text)`、`DuplicateKey(Text)`；方法 `to_text(&self) -> Text` | 於缺少標記、格式錯誤的行或重複鍵時回傳 |
+| `FrontmatterError` | `NoFrontmatter`、`MissingClosing`、`InvalidLine(Int, Text)`、`DuplicateKey(Text)`；方法 `to_text(&self) -> Text` | 實作 `Display`、`Debug`、`PartialEq` 與 `Eq`；於缺少標記、格式錯誤的行或重複鍵時回傳 |
 
 ## 互動式 REPL 主機（`core.cli.repl`） {#interactive-repl-host-core-cli-repl}
 

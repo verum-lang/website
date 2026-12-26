@@ -4,7 +4,7 @@ title: Diakrisis 橋接清冊
 description: "可信邊界介面——以具名、明確的 admit 將受預印本阻擋的型別論結果引介至 Verum 核心。"
 locale: "zh-tw"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "cdbc499168dc16f0"
+canonicalSha256: "974777c061c63547"
 slug: "/zh-tw/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -140,19 +140,21 @@ per-theorem footprint:
   ...
 ```
 
-## 跨格式影響 {#cross-format-implications}
+## 外部證明匯出邊界 {#foreign-proof-export-boundary}
 
-五格式證明匯出管線（`verum_codegen::proof_export`）會為每個可匯出定理輸出 **Lean 4 / Coq / Agda / Dedukti / Metamath** 項。橋接 admit 在匯出項中會呈現為：
+由於精確保留陳述的專案轉譯尚未啟用，`verum export` 目前會在建立或修改輸出檔案前**拒絕**外部證明目標（`lean`、`coq`、`agda`、`dedukti` 與 `metamath`，結束代碼 `106`）。請參閱[證明匯出](proof-export.md)以了解准入需求與目前已啟用的目標（`typed-ir` 與 `owl2-fs`）。
 
-| 格式 | 橋接 admit 降階結果 |
-|--------|-------------------------|
-| Lean 4 | `axiom diakrisis_16_10 : ...`（附帶 `@axiom` 屬性） |
-| Coq | `Axiom diakrisis_16_10 : ...`（模組層級 `Admitted.`） |
+在內部 `verum_codegen::proof_export` 算繪元件中，橋接 admit 會被表示為明確的目標層級假設，而非隱藏推導：
+
+| 目標算繪器 | 橋接 admit 的表示方式 |
+|---|---|
+| Lean 4 | `axiom diakrisis_16_10 : ...` |
+| Coq | `Axiom diakrisis_16_10 : ...` |
 | Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...`（無主體——Dedukti 的符號宣告） |
-| Metamath | 位於對應標籤的 `$a`（公理步驟） |
+| Dedukti | `diakrisis_16_10 : ...`（無主體的符號宣告） |
+| Metamath | 位於對應標籤的 `$a` 公理陳述 |
 
-下游驗證器所見的可信邊界介面與 Verum 稽核員完全一致——每一次外部驗證都會在相同的橋接 admit 條件下重新驗證該證明。
+在外部證明匯出滿足完整的陳述保留與目標檢查器重播之前，`verum audit --bridge-admits` 是橋接假設的權威稽核軌跡。
 
 ## 將橋接升級為結構演算法 {#v3-promotion-roadmap}
 
@@ -161,13 +163,13 @@ per-theorem footprint:
 1. 將 `admit_<bridge>` 的主體替換為結構演算法。
 2. `BridgeAudit` 機制維持不變——先前會記錄 admit 的每個呼叫點現在無須呼叫 `audit.record` 即可完成。
 3. `verum audit --bridge-admits` 走訪器針對該已消除的橋接會回報 `0`。
-4. 透過 `proof_export` 產生的外部驗證器檔案不再參考對應的公理——Lean 的 `axiom` 變為 `theorem`，Coq 的 `Admitted` 變為 `Qed`，Agda 的 `postulate` 變為定義。
+4. 下游稽核軌跡以及任何未來的外部證明匯出器，將不再為該規則攜帶橋接假設。
 
 可信邊界隨之單調縮減。
 
 ## 稽核報告 {#audit-reports}
 
-當以 `--format json` 呼叫時，橋接 admit 稽核會在 `audit-reports/bridge-admits.json`（`schema_v=1`）產出機器可剖析的 JSON。範例：
+當以 `--format json` 呼叫時，橋接 admit 稽核會在標準輸出產出機器可剖析的 JSON（`schema_version: 1`）（可重新導向至例如 `audit-reports/bridge-admits.json` 等檔案）。範例：
 
 ```json
 {
@@ -204,5 +206,5 @@ per-theorem footprint:
 
 - [可信核心](trusted-kernel.md) — 核心 K-規則參考
 - [證明誠實性](proof-honesty.md) — 跨語料庫的定理主體稽核
-- [證明匯出](proof-export.md) — 五格式跨驗證器輸出
+- [證明匯出](proof-export.md) — 已啟用的匯出目標、外部證明目標拒絕與憑證邊界
 - [框架公理](framework-axioms.md) — `@framework(name, "citation")` 歸屬標註

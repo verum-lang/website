@@ -3,7 +3,7 @@ title: "Thêm `@verify(formal)` vào một hàm hiện có"
 description: "Đưa một hàm thông thường lên các bậc kiểm chứng cao hơn."
 locale: "vi"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "642fb694b3cd98a3"
+canonicalSha256: "48523f2f151a94aa"
 slug: "/vi/docs/cookbook/adding-verification"
 ---
 
@@ -97,17 +97,23 @@ Ba thành phần chính:
 - **`decreases`** giảm nghiêm ngặt sau mỗi lần lặp — chứng minh tính dừng.
 - Bất biến + điều kiện thoát vòng lặp `!(i < n)` suy ra hậu điều kiện.
 
-### Nâng cấp lên chế độ danh mục bộ giải {#graduating-to-portfolio}
+### Nâng cấp lên kiểm chứng kỹ lưỡng và kiểm chứng chéo nhiều bộ giải {#graduating-to-thorough-and-cross-solver-verification}
 
-Đối với 1% mã nguồn trọng yếu nhất của bạn:
+Đối với 1% mã nguồn trọng yếu nhất của bạn, hãy nâng cấp vượt lên trên `@verify(formal)`:
 
 ```verum
 @verify(thorough)
+fn invariant_heavy_function(...) -> ... { ... }
+
+@verify(reliable)
 fn critical_security_function(...) -> ... { ... }
 ```
 
-Chạy song song nhiều bộ điều hợp bộ giải và xác nhận chúng đồng thuận với nhau. Chi phí
-biên dịch tăng ~2× cho riêng hàm đó. Nếu có bất đồng → CI thất bại kèm chẩn đoán chi tiết.
+- **`@verify(thorough)`** kết hợp kiểm chứng SMT đầy đủ với kiểm tra sâu hơn
+  các bất biến vòng lặp và kiểu dữ liệu.
+- **`@verify(reliable)`** kiểm tra nghĩa vụ trên nhiều bộ điều hợp bộ giải
+  và yêu cầu chúng đồng thuận với nhau; bất đồng sẽ khiến kiểm chứng thất bại
+  kèm chẩn đoán chi tiết.
 
 ### Khi SMT thất bại {#when-smt-fails}
 
@@ -120,10 +126,9 @@ hoặc một vị từ mà bộ giải không thể phân tách.
   chứng minh.
 - Đưa một vị từ phức tạp vào một hàm phản chiếu có tên để bộ giải
   có thể tái sử dụng.
-- Nâng lên `@verify(thorough)` — chạy đua song song các bộ điều hợp bộ giải
-  khả dụng và tìm kiếm chứng minh dựa trên chiến thuật; mỗi bộ điều hợp xử lý
-  số học phi tuyến và chuỗi với thế mạnh khác nhau, nên việc chạy đua thường
-  khai thông được các mục tiêu khó.
+- Nâng lên `@verify(thorough)` (kiểm chứng hình thức + kiểm tra đầy đủ bất biến)
+  hoặc `@verify(reliable)` (đồng thuận chéo giữa nhiều bộ giải), hoặc cung cấp
+  các gợi ý `lemma` và chứng minh chiến thuật tường minh qua `@verify(proof)`.
 - Chặn phạm vi lượng từ: `forall x: Int. P(x)` → `forall x in 0..n. P(x)`.
 
 **"Counter-example: …"**: bộ giải đã tìm thấy một đầu vào vi phạm
@@ -144,11 +149,14 @@ hợp đồng.
 Bắt đầu nghiêm ngặt, nới lỏng khi cần:
 
 ```
-@verify(runtime)      →   tạo mẫu thử; chỉ kiểm tra assert
-@verify(static)       →   mặc định; miễn phí
-@verify(formal)       →   chú thích bất biến; lớp SMT chứng minh
-@verify(thorough)     →   trọng yếu về an toàn; nhiều bộ điều hợp
-@verify(certified)    →   cấp nhân chứng minh; yêu cầu hạng tử chứng minh
+@verify(runtime)      →   tạo mẫu thử; chỉ kiểm tra assert lúc chạy
+@verify(static)       →   mặc định; phân tích luồng dữ liệu bảo thủ
+@verify(fast)         →   SMT có giới hạn
+@verify(formal)       →   danh mục SMT đầy đủ
+@verify(proof)        →   chứng minh bằng chiến thuật do người dùng viết
+@verify(thorough)     →   hình thức + đầy đủ bất biến
+@verify(reliable)     →   đồng thuận chéo giữa các bộ giải
+@verify(certified)    →   chứng chỉ chứng minh được nhân kiểm tra lại
 ```
 
 Và tiếp tục đẩy các thành phần xuống các bậc dưới trong danh sách khi mã nguồn trưởng thành hơn.

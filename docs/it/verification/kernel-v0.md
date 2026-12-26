@@ -5,7 +5,7 @@ description: "Descrizioni delle regole di bootstrap lato Verum, il relativo mani
 slug: "/it/docs/verification/kernel-v0"
 locale: "it"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "db0f07c57e84b569"
+canonicalSha256: "e7fce2c2b8d8a1f3"
 ---
 
 # `kernel_v0` — meta-teoria di bootstrap di Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -76,7 +76,7 @@ da un auditor:
 
 | Componente | Contributo alla fiducia |
 |---|---|
-| Modulo `proof_checker` | verificatore CoC esteso (Π/Σ/Id con polimorfismo degli universi) — 13 regole, `infer` + `check` bidirezionali |
+| Modulo `proof_checker` | verificatore CoC esteso (Π/Σ/Id, tipi induttivi indicizzati del primo ordine e definizioni locali trasparenti con polimorfismo degli universi) — 17 regole, `infer` + `check` bidirezionali |
 | Sorgente Verum `kernel_v0/` | specchio a 10 regole verificabile a mano; un file per regola più lemmi di correttezza |
 | Verificatore di manifesto | type-check strutturale + pulizia dell'audit del manifesto + footprint di meta-correttezza + dispatch intrinseco rigoroso per singola regola |
 
@@ -104,7 +104,7 @@ sia degli esiti della policy.
 
 ## 5. La struttura dei file {#5-the-file-layout}
 
-```
+```text
 core/verify/kernel_v0/
 ├── README.md                 ← panoramica dell'architettura
 ├── mod.vr                    ← aggregatore di modulo
@@ -113,7 +113,6 @@ core/verify/kernel_v0/
 ├── judgment.vr               ← giudizio Γ ⊢ t : T (buona tipizzazione)
 ├── soundness.vr              ← lemma di correttezza di primo livello
 ├── rules/
-│   ├── mod.vr                ← aggregatore delle regole
 │   ├── k_var.vr              ← K-Var
 │   ├── k_univ.vr             ← K-Univ
 │   ├── k_pi_form.vr          ← K-Pi-Form
@@ -125,6 +124,7 @@ core/verify/kernel_v0/
 │   ├── k_fwax.vr             ← K-FwAx
 │   └── k_pos.vr              ← K-Pos
 └── lemmas/
+    ├── README.md             ← panoramica dei lemmi
     ├── mod.vr                ← aggregatore dei lemmi
     ├── beta.vr               ← β-confluenza (lemma di Newman)
     ├── eta.vr                ← η-confluenza

@@ -1,10 +1,10 @@
 ---
-title: "증명 정직성 감사 (`verum audit --proof-honesty`)"
+title: "증명 정직성 감사"
 sidebar_position: 18
-description: "Verum 문서: 증명 정직성 감사 (`verum audit --proof-honesty`)."
+description: "verum audit --proof-honesty로 최상위 axiom, theorem, lemma, corollary 선언을 증명 본문 형태별로 분류합니다."
 locale: "ko"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "60232cd4fc73be8f"
+canonicalSha256: "4033c33567865721"
 slug: "/ko/docs/verification/proof-honesty"
 ---
 
@@ -122,7 +122,7 @@ JSON 목록에 행이 포함되어 있더라도 파일 검사에 실패하면 0�
 결론, 전제 또는 바운드 변수를 변경하고 거부를 요구하는 부정 대조군을 추가하십시오.
 구문적 목록과 인증서 게이트는 서로 다른 목적을 수행합니다.
 
-## `@axiom`을 `@theorem`으로 승격하기 {#promoting-axiom-to-theorem}
+## `axiom`을 `theorem`으로 승격하기 {#promoting-axiom-to-theorem}
 
 1. 원래의 수학적 주장을 전체 스코프 및 가정과 함께 서술하십시오.
 2. 그 표현들에 형식적 의미를 부여하는 캐리어와 관계를 정의하십시오.
@@ -143,7 +143,7 @@ JSON 목록에 행이 포함되어 있더라도 파일 검사에 실패하면 0�
 예를 들어, 음이 아닌 폐포 깊이(closure-depth) 필드는 표현 증명과 폐포 증명 없이
 의미적 폐포 클래스에 속함을 입증하지 않습니다.
 
-## 집계기 `@theorems` {#aggregator-theorems}
+## 집계기 `theorem` 선언 {#aggregator-theorem-declarations}
 
 명명된 결과들을 결합하려면 그 적용의 정확한 타입과 전제를 검사해야 합니다.
 `apply` 그래프에서 모든 의존성을 해석하는 것은 유용하지만, 집계된 결론을 증명하지는 않습니다.

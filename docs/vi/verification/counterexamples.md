@@ -4,7 +4,7 @@ title: Phản ví dụ
 description: "Tài liệu Verum: Phản ví dụ."
 locale: "vi"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "76b8e2785694fa44"
+canonicalSha256: "4495b3ac34eb2716"
 slug: "/vi/docs/verification/counterexamples"
 ---
 
@@ -25,17 +25,15 @@ bản kết xuất mô hình thô của bộ giải.
 
 ## 1. Khi nào phản ví dụ được phát sinh {#1-when-a-counterexample-is-emitted}
 
-Mọi chiến lược sau đây đều tạo ra phản ví dụ khi thất bại:
-
-| Chiến lược | Có phát sinh phản ví dụ khi thất bại không? |
+| Chiến lược | Có phát sinh phản ví dụ của bộ giải khi thất bại không? |
 |---|---|
-| `Runtime` | Không — xác nhận lúc chạy gây panic trực tiếp với giá trị vi phạm. |
-| `Static` | Có — lỗi biên dịch kèm phản ví dụ. |
-| `Formal` | Có — lỗi biên dịch kèm phản ví dụ. |
-| `Fast` | Có — nhưng bỏ qua bước tối tiểu hóa (giữ thời gian dựng thấp). |
-| `Thorough` | Có — kèm bước tối tiểu hóa và pha rút gọn giả thuyết. |
-| `Certified` | Có — kèm bước tối tiểu hóa và ghi chú cho biết các hậu phương nào đã đồng thuận. |
-| `Synthesize` | Bộ tổng hợp không trả về ứng viên nào; «phản ví dụ» là một lớp đầu vào mà không tồn tại thân dạng đóng nào cho nó. |
+| `runtime` | Không — xác nhận lúc chạy gây panic với giá trị vi phạm trong quá trình thực thi. |
+| `static` | Không có mô hình SMT — các chẩn đoán cú pháp/luồng dữ liệu được báo cáo mà không gọi bộ giải. |
+| `fast` / `complexity_typed` / `formal` | Có — khi bộ giải trả về `sat` trên mục tiêu phủ định, `verum verify` báo cáo phản ví dụ đã trích xuất. |
+| `proof` | Không có mô hình SMT trừ khi một chiến thuật ủy thác cho SMT; lỗi chiến thuật báo cáo chiến thuật thất bại và mục tiêu còn dư. |
+| `thorough` / `reliable` / `certified` | Có — khi gặp `sat`, báo cáo phản ví dụ đã trích xuất (và gắn cờ mọi bất đồng kiểm chứng chéo). |
+| `coherent_static` / `coherent_runtime` / `coherent` | Có trên các nghĩa vụ α được giải phóng bởi SMT; lỗi bộ giám sát ε / tính nhất quán báo cáo chẩn đoán nhất quán riêng. |
+| `synthesize` | Không có mô hình phản ví dụ; bộ tổng hợp báo cáo khi không có thân ứng viên nào thỏa mãn đặc tả. |
 
 Các nghĩa vụ trả về `unknown` (bộ giải hết thời gian hoặc chạm giới hạn
 tài nguyên) KHÔNG tạo ra phản ví dụ — bộ giải không thể quyết định, nên
@@ -46,116 +44,75 @@ cáo riêng kèm chẩn đoán phân biệt nó với `sat`.
 
 ## 2. Cấu trúc của một phản ví dụ {#2-anatomy-of-a-counterexample}
 
-Một phản ví dụ đầy đủ (tại `--counterexample=full`) bao gồm:
+Khi `verum verify` gặp một hợp đồng hoặc nghĩa vụ an toàn có thể bị sai hóa,
+nó kết xuất mô hình đã trích xuất thông qua `CounterExample::format_with_suggestions`:
 
 ```text
-error<E500>: contract violation — ensures clause failed
-  --> core/math/arith.vr:42:5
-   |
-40 | fn safe_div(a: Int, b: Int) -> Int
-41 |     requires b != 0
-42 |     ensures result == a / b
-   |     ^^^^^^^^^^^^^^^^^^^^^^^ this ensures clause is falsifiable
-43 | {
-44 |     a / b
-45 | }
-   |
-
 Counterexample:
-    a = -3
-    b = 2
-    result = -1   (expected: -2 for floor division, got -1 for truncation)
+  b = 0
 
-Contradiction:
-    a / b computes via truncation: -3 / 2 == -1
-    The ensures clause reads a / b symbolically as floor: -3 / 2 == -2
-    The two disagree at negative dividends.
+Violates: divisor is non-zero (division by zero)
 
-Source chain:
-    - `result == a / b`   at line 42:13 (ensures clause)
-    - body evaluates `a / b` via Int.div(a, b)  at line 44
-    - Int.div is truncating; floor_div available as separate intrinsic
-
-Suggested fixes:
-  1. Use `a.floor_div(b)` if you meant floor division.
-  2. Weaken the ensures to `a / b == result && (a < 0 && b > 0 ⇒ result * b >= a)`.
-  3. Extract a pure helper that models truncation correctly, so it
-     reflects.
-
-help: run `verum verify --counterexample=minimal core/math/arith.vr`
-      for the single-page version without source-chain detail.
+Suggestions:
+  • Add precondition: requires b != 0
 ```
 
-Bốn trường (phép gán biến tự do, mâu thuẫn, chuỗi nguồn, gợi ý sửa) được
-tạo ra theo đúng thứ tự bởi các giai đoạn đường ống riêng biệt; xem §4
-để biết đường dẫn triển khai.
+Mỗi phản ví dụ được kết xuất có tối đa ba khối:
+
+1. **Các phép gán biến** (`Counterexample:`) — các cặp `name = value` đã sắp xếp
+   được trích xuất từ mô hình của bộ giải (được bỏ qua khi nghĩa vụ bị vi phạm
+   chỉ chứa các hằng số).
+2. **Ràng buộc bị vi phạm** (`Violates:`) — văn bản nghĩa vụ mà mô hình làm sai hóa.
+3. **Gợi ý** (`Suggestions:`) — các cách sửa bằng ngôn ngữ tự nhiên tùy chọn được
+   suy ra từ ràng buộc bị vi phạm và các phép gán.
 
 ---
 
-## 3. Các chế độ {#3-modes}
+## 3. Báo cáo CLI và JSON {#3-cli-and-json-reporting}
 
-### 3.1 `none` {#3-1-none}
+`verum verify` in trực tiếp phản ví dụ trong báo cáo terminal khi thất bại
+(thoát với mã `105`). Để thu nhận cùng kết quả đó ở dạng JSON máy đọc được
+cho bảng điều khiển CI hoặc tích hợp trình soạn thảo, hãy truyền `--export <PATH>`
+khi kiểm chứng một tệp:
 
-Ẩn việc in phản ví dụ; vẫn phát sinh lỗi. Dùng cho các đường ống CI nơi
-tạo tác được thu thập riêng.
-
-### 3.2 `minimal` (mặc định trong `Fast`) {#3-2-minimal-default-in-fast}
-
-Chỉ gồm các phép gán biến tự do. Một hoặc hai dòng cho mỗi biến:
-
-```text
-Counterexample:
-    a = -3, b = 2, result = -1
+```bash
+verum verify src/arith.vr --function quotient --export report.json
 ```
 
-### 3.3 `standard` (mặc định trong `Static`, `Formal`) {#3-3-standard-default-in-static-formal}
-
-Các phép gán biến tự do + một dòng phát biểu mâu thuẫn. Không có chuỗi
-nguồn, không có gợi ý sửa.
-
-### 3.4 `full` (mặc định trong `Thorough`, `Certified`) {#3-4-full-default-in-thorough-certified}
-
-Cả bốn trường như minh họa ở §2.
-
-### 3.5 `json` {#3-5-json}
-
-Có thể đọc bằng máy. Hình dạng ổn định qua các phiên bản (có đánh phiên
-bản lược đồ). Hữu ích cho tích hợp IDE và bảng điều khiển CI.
+Mỗi mục thất bại trong `results[]` mang mô hình đã kết xuất trong trường
+văn bản `counterexample`:
 
 ```json
 {
-  "schema_version": 1,
-  "file": "core/math/arith.vr",
-  "span": { "start": { "line": 42, "col": 5 }, "end": { "line": 42, "col": 28 } },
-  "clause": "ensures",
-  "assignments": [
-    { "name": "a", "value": -3, "type": "Int" },
-    { "name": "b", "value": 2, "type": "Int" },
-    { "name": "result", "value": -1, "type": "Int" }
-  ],
-  "contradiction": "a / b computes via truncation; ensures reads a / b as floor division",
-  "source_chain": [
-    { "file": "core/math/arith.vr", "line": 42, "col": 13, "reason": "ensures clause body" },
-    { "file": "core/math/arith.vr", "line": 44, "col": 5,  "reason": "body evaluates via Int.div" }
-  ],
-  "suggested_fixes": [ "use .floor_div", "weaken ensures", "extract a pure helper" ]
+  "function": "quotient",
+  "status": "failed",
+  "counterexample": "Counterexample:\n  b = 0\n\nViolates: divisor is non-zero (division by zero)\n"
 }
 ```
+
+Một mục `inconclusive` hoặc `timeout` không mang theo phản ví dụ vì bộ giải
+không tạo ra mô hình làm sai hóa nào. Xem [Quy trình CLI](./cli-workflow.md)
+để biết lược đồ báo cáo `--export` đầy đủ.
+
+Ở lớp thư viện Rust (`verum_smt::counterexample`), bên gọi có thể kiểm tra
+trực tiếp các trường có cấu trúc trên `CounterExample`
+(`assignments: Map<Text, CounterExampleValue>`, `description: Text`,
+`violated_constraint: Text`) và phân loại các vi phạm an toàn lúc chạy thông
+qua `FailureCategory::meta()`.
 
 ---
 
 ## 4. Đường ống trích xuất {#4-extraction-pipeline}
 
-Một phản ví dụ được dựng qua ba bước. Mọi thứ trong mục này đều nằm
-trong `verum_smt::counterexample`.
+Một phản ví dụ được dựng qua năm giai đoạn bên trong `verum_smt::counterexample`.
 
-### 4.1 Bước 1 và 2 — Trích xuất mô hình và đặt tên {#4-1-steps-1-and-2-model-extraction-and-naming}
+### 4.1 Trích xuất mô hình và đặt tên {#4-1-model-extraction-and-naming}
 
 Khi tầng SMT trả về `sat`, `CounterExampleExtractor::new` nhận mô hình
 của bộ giải và `extract(var_names, constraint)` duyệt qua nó một lần,
 giữ lại các hằng số có tên khai báo khớp với một trong các biến được yêu
 cầu và chuyển đổi mỗi phép diễn giải thành một `CounterExampleValue`
-(`Int`, `Bool`, `Float`, `Text`, mảng).
+(`Int`, `Bool`, `Float`, `Text`, `Array`, `Record`, hoặc `Unknown`).
 
 Trích xuất và đặt tên là CÙNG MỘT lượt duyệt, không phải hai:
 `extract_value` tìm hằng số THEO TÊN VERUM CỦA NÓ trong các khai báo của
@@ -165,7 +122,7 @@ từ đó ra.
 Bản triển khai: `verum_smt::counterexample::CounterExampleExtractor` —
 `new(&model)` rồi `extract(&var_names, constraint)`.
 
-### 4.2 Bước 3 — Dòng mâu thuẫn {#4-2-step-3-the-contradiction-line}
+### 4.2 Định dạng mô tả {#4-2-description-formatting}
 
 `CounterExample::new` suy ra `description` của nó từ các phép gán và
 ràng buộc bị vi phạm: một ánh xạ phép gán rỗng cho ra
@@ -179,17 +136,17 @@ Bản triển khai: `CounterExample::new` (hàm riêng tư
 `generate_description` của nó); được kết xuất cho người dùng bởi
 `CounterExample::format_with_suggestions`.
 
-### 4.4 Giai đoạn 4 — Tối tiểu hóa {#4-4-stage-4-minimization}
+### 4.3 Tối tiểu hóa {#4-3-minimization}
 
 Verum áp dụng tối tiểu hóa qua hai pha — một pha thuần túy, một pha
 được bộ giải hỗ trợ:
 
-**Pha 4a: tối tiểu hóa cú pháp** (luôn được áp dụng). Lượt duyệt thuần
-túy không gọi lại (zero-callback) loại bỏ mọi phép gán có tên biến không
-xuất hiện trong chuỗi ràng buộc bị vi phạm. Các bộ giải SMT thường báo
-cáo những hằng vị từ trợ giúp mà người dùng không bao giờ viết; lượt
-duyệt cú pháp sẽ gỡ bỏ chúng để phản ví dụ chỉ đề cập đến các biến mà vi
-phạm thực sự phụ thuộc vào.
+**Pha 1: tối tiểu hóa cú pháp** (luôn được áp dụng). Lượt duyệt thuần
+túy không gọi lại (`CounterExample::minimize_syntactic`) loại bỏ mọi
+phép gán có tên biến không xuất hiện trong chuỗi ràng buộc bị vi phạm.
+Các bộ giải SMT thường báo cáo những hằng vị từ trợ giúp mà người dùng
+không bao giờ viết; lượt duyệt cú pháp sẽ gỡ bỏ chúng để phản ví dụ chỉ
+đề cập đến các biến mà vi phạm thực sự phụ thuộc vào.
 
 Khớp ranh giới từ: `x` chỉ được giữ lại khi ràng buộc chứa `x` như một
 token định danh hoàn chỉnh — khớp chuỗi con trong `xyz` KHÔNG được tính.
@@ -197,13 +154,13 @@ token định danh hoàn chỉnh — khớp chuỗi con trong `xyz` KHÔNG đư�
 tính giả thì rẻ — ta chỉ giữ thêm một biến không dùng; âm tính giả là
 lỗi — ta sẽ che giấu mất một biến có liên quan).
 
-**Pha 4b: tối tiểu hóa gỡ lỗi delta**
+**Pha 2: tối tiểu hóa gỡ lỗi delta**
 (`CounterExampleMinimizer::minimize`, truy cập qua
 `CounterExampleAnalyzer::minimize`). Nó nhận một vị từ `is_failing` do
 bên gọi cung cấp và bỏ dần từng phép gán một, chỉ giữ lại một biến khi
 việc gỡ bỏ nó khiến nghĩa vụ không còn thất bại nữa. Vị từ này là nơi
-diễn ra lượt giải lại, nên chi phí thuộc về bên gọi thay vì lượt duyệt
-này.
+diễn ra lượt giải lại, nên cả chi phí lẫn mọi thời gian chờ theo truy vấn
+đều thuộc về bên gọi thay vì chính `CounterExampleMinimizer`.
 
 Cấu thành đường ống: `extract → minimize_syntactic → minimize`. Lượt
 duyệt cú pháp thu hẹp miền đầu vào cho lượt gỡ lỗi delta; một bên gọi
@@ -213,9 +170,10 @@ giải lại).
 Các phép rút gọn được thực hiện theo TỪNG PHÉP GÁN (bỏ một biến và thử
 lại). Thu hẹp giá trị bên trong một biến — tìm kiếm nhị phân một số
 nguyên hướng về 0, thu gọn từng phần tử của `List<T>` — chưa được triển
-khai, và cũng không có thời gian chờ trên lượt duyệt này.
+khai, và cũng không có thời gian chờ tích hợp riêng trên lượt duyệt
+tối tiểu hóa này.
 
-### 4.5 Bước 4 — Gợi ý {#4-5-step-4-suggestions}
+### 4.4 Gợi ý {#4-4-suggestions}
 
 `verum_smt::counterexample::generate_suggestions(counterexample,
 constraint)` đọc VĂN BẢN RÀNG BUỘC và các phép gán rồi phát sinh lời
@@ -235,7 +193,7 @@ Cơ sở quy tắc là một chuỗi `if` cố định trên chuỗi ràng buộ
 bề mặt plugin và không dẫn hướng bởi AST; không có mô-đun quy tắc nào
 để mở rộng.
 
-### 4.6 Phân loại hạng mục lỗi {#4-6-failure-category-classification}
+### 4.5 Phân loại hạng mục lỗi {#4-5-failure-category-classification}
 
 Mỗi phản ví dụ mang một thẻ `FailureCategory` có cấu trúc dùng để phân
 loại chế độ lỗi an toàn lúc chạy. Hạng mục này điều phối cơ chế sửa
@@ -342,7 +300,7 @@ chứng minh thất bại, chẩn đoán sẽ liệt kê phụ thuộc khuôn kh
 ```text
 error<E500>: theorem proof failed
     bridge_to_n_7
-    proof required framework axiom: baez_dolan_hda::aut_o_is_g2
+    proof required framework axiom: baez_dolan.aut_o_is_g2
 
   note: the framework axiom itself was trusted;
         the failure is in the non-axiom portion of the proof.
@@ -364,7 +322,7 @@ Không phải phản ví dụ: bộ giải không thể quyết định. Các ng
 |---|---|
 | Hết thời gian | `--timeout 120` (hoặc chiến lược `Thorough`). |
 | Bùng nổ số học phi tuyến | Chuyển sang `--solver portfolio` hoặc `--mode thorough`; hoặc phân rã thủ công. |
-| Cụ thể hóa lượng từ không giới nội | Thêm `@trigger` để giúp bộ giải chọn mẫu. |
+| Cụ thể hóa lượng từ không giới nội | Giới hạn miền lượng từ (`forall i in 0..n`), bọc các biểu thức trong các hàm trợ giúp được phản chiếu thuần túy để việc trích xuất mẫu tự động thu được các phần đầu không diễn giải, hoặc phân rã thủ công bằng các bước `have`. |
 | Vị từ chưa bao giờ được phản chiếu | Kiểm tra các cảnh báo phản chiếu — mục bị bỏ qua nêu tên nút lá. |
 | Kết hợp lý thuyết tại ranh giới khó | Dùng chiến lược Certified để chạy đua cả hai hậu phương. |
 
@@ -409,16 +367,18 @@ Bản triển khai: `verum_cli::commands::verify::execute_interactive`.
 - **Không phải bài kiểm thử.** Chạy hàm trên giá trị phản ví dụ có thể
   gây sập hoặc không; phản ví dụ là một phản ví dụ logic đối với
   *đặc tả*, không nhất thiết là một lỗi sập lúc chạy.
-- **Không được đảm bảo là tối tiểu.** Quá trình tối tiểu hóa bị chặn
-  thời gian (mặc định 30s). Với các nghĩa vụ lớn, thể hiện được báo cáo
-  vẫn có thể rút gọn thêm được.
+- **Không được đảm bảo là tối tiểu.** Tối tiểu hóa cú pháp chỉ loại bỏ
+  các biến không được tham chiếu, và gỡ lỗi delta theo từng phép gán không
+  thu gọn từng giá trị vô hướng hay danh sách về 0 (với mọi lượt giải lại
+  tuân theo `--timeout` của bên gọi). Với các nghĩa vụ lớn, các giá trị
+  được báo cáo vẫn có thể rút gọn thêm được.
 - **Không phải chứng minh của `P(x)` cho mọi `x` khác.** Một phản ví dụ
   chứng minh `¬∀ P`, tức tồn tại một phần tử làm sai hóa. Nó KHÔNG nói
   rằng «hầu hết mọi đầu vào đều làm sai hóa».
 - **Không ổn định giữa các phiên bản bộ giải.** Các bộ điều hợp bộ giải
-  khác nhau có thể chọn các mô hình khác nhau cho cùng một truy vấn không
-  thỏa mãn; phản ví dụ được báo cáo là phản ví dụ về đích đầu tiên trong
-  cuộc đua danh mục (portfolio race).
+  khác nhau có thể chọn các mô hình khác nhau cho cùng một truy vấn có
+  thể sai hóa (`sat`); phản ví dụ được báo cáo là phản ví dụ về đích đầu
+  tiên trong cuộc đua danh mục (portfolio race).
 
 ---
 
@@ -429,8 +389,7 @@ Bản triển khai: `verum_cli::commands::verify::execute_interactive`.
 - **So sánh khác biệt phản ví dụ**: khi một chứng minh bắt đầu thất
   bại, so sánh phản ví dụ mới với phản ví dụ tốt cuối cùng đã biết.
 - **Phát lại phản ví dụ**: coi phản ví dụ như một hạt giống kiểm thử
-  tính chất; đưa nó vào `cargo run` / `verum run` để kiểm tra máy cụ
-  thể.
+  tính chất; đưa nó vào `verum run` để kiểm tra máy cụ thể.
 - **Phản ví dụ cho các mục tiêu nhiều lượng từ**: cải thiện báo cáo
   Skolem hóa để các lỗi «tồn tại x» nêu tên biến bị lượng từ hóa thay vì
   một hằng Skolem tổng hợp.

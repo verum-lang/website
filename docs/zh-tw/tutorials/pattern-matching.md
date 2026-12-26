@@ -4,7 +4,7 @@ title: 模式比對
 description: 建構一個小型表示式語言直譯器，實際體驗各種模式形式。
 locale: "zh-tw"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8e19dc3a242f136e"
+canonicalSha256: "8d90ca3aa9318a51"
 slug: "/zh-tw/docs/tutorials/pattern-matching"
 ---
 
@@ -30,6 +30,7 @@ Verum 的模式系統是其最具表達力的特性之一。本教學將帶您**
 ## 步驟 1 — 語彙基元型別（或模式、變體模式） {#step-1-the-token-type-or-patterns-variant-patterns}
 
 ```verum
+@derive(Clone, PartialEq, Eq)
 type Token is
     | LParen
     | RParen
@@ -112,6 +113,7 @@ fn lex(input: &Text) -> List<Token> {
 ## 步驟 3 — AST（遞迴變體） {#step-3-the-ast-recursive-variant}
 
 ```verum
+@derive(Clone)
 type Expr is
     | IntLit(Int)
     | StrLit(Text)
@@ -124,7 +126,33 @@ type Expr is
 
 ## 步驟 4 — 剖析器（切片模式、巢狀模式） {#step-4-the-parser-slice-patterns-nested-patterns}
 
+首先，為語彙基元列表建立一個游標（cursor）：
+
 ```verum
+type TokenCursor is {
+    tokens: List<Token>,
+    pos:    Int,
+};
+
+implement TokenCursor {
+    fn new(tokens: List<Token>) -> Self {
+        Self { tokens, pos: 0 }
+    }
+
+    fn peek(&self) -> Maybe<&Token> {
+        self.tokens.get(self.pos)
+    }
+
+    fn next(&mut self) -> Maybe<Token> {
+        if self.pos >= self.tokens.len() {
+            return Maybe.None;
+        }
+        let tok = self.tokens[self.pos].clone();
+        self.pos += 1;
+        Maybe.Some(tok)
+    }
+}
+
 fn parse(tokens: &mut TokenCursor) -> Maybe<Expr> {
     match tokens.next()? {
         Token.LParen    => parse_list(tokens),
@@ -149,11 +177,107 @@ fn parse_list(tokens: &mut TokenCursor) -> Maybe<Expr> {
 
 ## 步驟 5 — 求值器（記錄模式、`@` 繫結） {#step-5-the-evaluator-record-patterns-binding}
 
+定義執行期值表示法與詞法環境：
+
+```verum
+@derive(Clone)
+type Value is
+    | Int(Int)
+    | Str(Text)
+    | Nil
+    | Function {
+        params:       List<Text>,
+        body:         Heap<Expr>,
+        captured_env: Map<Text, Value>,
+    };
+
+implement Value {
+    fn as_int(&self) -> Int {
+        match self {
+            Value.Int(n) => *n,
+            _            => panic("expected Int value"),
+        }
+    }
+
+    fn is_truthy(&self) -> Bool {
+        match self {
+            Value.Nil    => false,
+            Value.Int(0) => false,
+            _            => true,
+        }
+    }
+}
+
+type Env is {
+    bindings: Map<Text, Value>,
+};
+
+implement Env {
+    fn new() -> Self {
+        Self { bindings: Map.new() }
+    }
+
+    fn from_map(bindings: Map<Text, Value>) -> Self {
+        Self { bindings }
+    }
+
+    fn lookup(&self, name: &Text) -> Maybe<Value> {
+        match self.bindings.get(name) {
+            Maybe.Some(v) => Maybe.Some(v.clone()),
+            Maybe.None    => Maybe.None,
+        }
+    }
+
+    fn define(&mut self, name: Text, value: Value) {
+        self.bindings.insert(name, value);
+    }
+
+    fn snapshot(&self) -> Map<Text, Value> {
+        self.bindings.clone()
+    }
+}
+```
+
+接著實作求值器及其特殊形式輔助函式：
+
 ```verum
 fn is_symbol(expr: &Heap<Expr>, expected: &Text) -> Bool {
     match &**expr {
         Expr.Symbol(name) => name == expected,
         _ => false,
+    }
+}
+
+fn eval_let(bindings: &Expr, body: &Expr, env: &mut Env) -> Value {
+    let mut local = Env.from_map(env.snapshot());
+    if let Expr.List(pairs) = bindings {
+        for pair in pairs.iter() {
+            if let Expr.List(kv) = &**pair {
+                if let [name_expr, val_expr] = kv.as_slice() {
+                    if let Expr.Symbol(name) = &**name_expr {
+                        let val = eval(&**val_expr, &mut local);
+                        local.define(name.clone(), val);
+                    }
+                }
+            }
+        }
+    }
+    eval(body, &mut local)
+}
+
+fn eval_call(func: &Expr, args: &[Heap<Expr>], env: &mut Env) -> Value {
+    match eval(func, env) {
+        Value.Function { params, body, captured_env } => {
+            let mut call_env = Env.from_map(captured_env);
+            let mut i = 0;
+            while i < params.len() && i < args.len() {
+                let arg_val = eval(&**args[i], env);
+                call_env.define(params[i].clone(), arg_val);
+                i += 1;
+            }
+            eval(&*body, &mut call_env)
+        }
+        _ => panic("attempted to call a non-function value"),
     }
 }
 
@@ -170,24 +294,50 @@ fn eval(expr: &Expr, env: &mut Env) -> Value {
             // 特殊形式：(+ a b c ...)
             [op, rest @ ..] if is_symbol(op, &"+") => {
                 rest.iter()
-                    .map(|e| eval(&*e, env).as_int())
+                    .map(|e| eval(&**e, env).as_int())
                     .sum()
                     |> Value.Int
             }
 
+            // 特殊形式：(* a b c ...)
+            [op, rest @ ..] if is_symbol(op, &"*") => {
+                let mut prod = 1;
+                for e in rest.iter() {
+                    prod = prod * eval(&**e, env).as_int();
+                }
+                Value.Int(prod)
+            }
+
             // 特殊形式：(if cond then else)
             [op, cond, t, f] if is_symbol(op, &"if") => {
-                if eval(cond, env).is_truthy() { eval(t, env) }
-                else                           { eval(f, env) }
+                if eval(&**cond, env).is_truthy() { eval(&**t, env) }
+                else                              { eval(&**f, env) }
             }
 
             // 特殊形式：(let ((x 1) (y 2)) body)
             [op, bindings, body] if is_symbol(op, &"let") => {
-                eval_let(bindings, body, env)
+                eval_let(&**bindings, &**body, env)
+            }
+
+            // 特殊形式：(lambda (x ...) body)
+            [op, param_list, body] if is_symbol(op, &"lambda") => {
+                let mut params = List.new();
+                if let Expr.List(ps) = &**param_list {
+                    for p in ps.iter() {
+                        if let Expr.Symbol(name) = &**p {
+                            params.push(name.clone());
+                        }
+                    }
+                }
+                Value.Function {
+                    params,
+                    body: body.clone(),
+                    captured_env: env.snapshot(),
+                }
             }
 
             // 函式呼叫：
-            [func, args @ ..] => eval_call(func, args, env),
+            [func, args @ ..] => eval_call(&**func, args, env),
         }
 
         // 記錄模式 — 比對 Lambda 的欄位：
@@ -197,6 +347,15 @@ fn eval(expr: &Expr, env: &mut Env) -> Value {
             captured_env: env.snapshot(),
         },
     }
+}
+
+fn main() {
+    let source = "(let ((x 5) (y 10)) (* x y))";
+    let mut cursor = TokenCursor.new(lex(&source));
+    let ast = parse(&mut cursor).unwrap();
+    let mut env = Env.new();
+    let result = eval(&ast, &mut env);
+    print(f"result = {result.as_int()}");    // result = 50
 }
 ```
 
@@ -218,10 +377,10 @@ fn is_special_form(e: &Expr) -> Bool {
 }
 ```
 
-以及型別測試模式：
+型別測試模式則依編譯期型別來限縮值：
 
 ```verum
-fn describe(v: &Value) -> Text {
+fn describe_typed<T>(v: &T) -> Text {
     match v {
         v is Int         => f"int {v}",       // v 已限縮為 &Int
         v is Text        => f"str {v:?}",
@@ -267,7 +426,7 @@ fn eval_if(items: &[Heap<Expr>], env: &mut Env) -> Value {
         panic("malformed if");
     };
     // 在此之後，我們確定剛好有 4 個元素，並已分別繫結為 cond/t/f。
-    if eval(cond, env).is_truthy() { eval(t, env) } else { eval(f, env) }
+    if eval(&**cond, env).is_truthy() { eval(&**t, env) } else { eval(&**f, env) }
 }
 ```
 

@@ -5,7 +5,7 @@ description: Client Redis multiuso nell'Anello 5 — codec RESP2/RESP3, client T
 status: regression-only
 locale: "it"
 canonicalId: "stdlib/redis"
-canonicalSha256: "f37a04cbb98100be"
+canonicalSha256: "5ba8be8de5d2cf77"
 slug: "/it/docs/stdlib/redis"
 ---
 
@@ -113,7 +113,7 @@ permesso viene rilasciato.
 
 ### `RedisError` {#rediserror}
 
-`RedisError` implementa `Display` e `Debug`: `NotFound(Text)`, `Network(Text)`,
+`RedisError` implementa `Display`, `Debug`, `PartialEq` ed `Eq`: `NotFound(Text)`, `Network(Text)`,
 `Auth(Text)`, `InvalidReply(Text)`,
 `TypeMismatch { public expected: Text, public found: Text }`,
 `RedirectLoop { public hops: Int }` e `Backend(Text)`.
@@ -341,7 +341,7 @@ restano distinti da `BulkString` / `Array` vuoti.
 
 - **Codifica:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Decodifica:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` e `Cursor.remaining_bytes(&self) -> List<Byte>`. Limita la profondità di annidamento a 64 e le stringhe bulk a 512 MiB.
-- **`RespError` (8 varianti, `Display` + `Debug`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 varianti, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Stato {#status}
 

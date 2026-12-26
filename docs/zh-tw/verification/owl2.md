@@ -4,13 +4,13 @@ title: "OWL 2 整合"
 description: "Verum 文件：OWL 2 整合。"
 locale: "zh-tw"
 canonicalId: "verification/owl2"
-canonicalSha256: "9a0411de993e8cbf"
+canonicalSha256: "11f7489b038e7370"
 slug: "/zh-tw/docs/verification/owl2"
 ---
 
 # OWL 2 — 直接語意 + 函數式語法 {#owl-2-direct-semantics-functional-style-syntax}
 
-> Verum 將 OWL 2 直接語意（Direct Semantics）作為一級框架公理套件提供。Protégé / HermiT / Pellet / FaCT++ / ELK / Konclude 所暴露的 OWL 2 DL 介面，在 Verum 中本身就是標準程式庫的一等公民——W3C OWL 2 函數式語法（Functional Style）建議書中的每一個運算子，都以具名的 `@framework(owl2_fs, "Shkotin 2019. ...")` 公理形式存在，並可透過 `verum audit --framework-axioms --by-lineage owl2_fs` 列舉出來。
+> Verum 將 OWL 2 直接語意（Direct Semantics）作為一級框架公理套件提供。Protégé / HermiT / Pellet / FaCT++ / ELK / Konclude 所暴露的 OWL 2 DL 介面，在 Verum 中本身就是標準程式庫的一等公民——W3C OWL 2 函數式語法（Functional Style）建議書中的每一個運算子，都以具名的 `@framework(owl2_fs, "Shkotin 2019. ...")` 公理形式存在，並可透過 `verum audit --framework-axioms` 在 `owl2_fs` 框架群組底下完整列舉。
 
 本頁涵蓋 OWL 2 堆疊的完整介面。它將[框架公理系統](framework-axioms.md)（提供可信邊界紀律）與 [MSFS 座標投影](msfs-coord.md)（將 OWL 2 定位於 Diakrisis 格中的 `ν=1, τ=intensional`）結合在一起。
 
@@ -23,7 +23,7 @@ OWL 2 是本體工程（ontology engineering）的 W3C 標準——它是 SNOMED
 在沒有 Verum 的情況下將 OWL 2 語料庫匯入有型別驗證器，會迫使使用者在*手寫轉譯*（會造成資訊遺失）與*與有型別核心缺乏形式化連結的黑箱 DL 推理器*（無法驗證）之間二選一。Verum 的堆疊同時彌補了這兩個缺口：
 
 - **忠實轉譯（Faithful translation）** — 藉由逐行直接編碼 [Shkotin 2019 (DS2HOL)](https://github.com/ashkotin/ds2hol) 表 1–10，每一個 W3C OWL 2 DS 推導都是一個 Verum 推導。
-- **可信邊界（Trusted boundary）** — 任何語料庫的 OWL 2 相依範圍，都能像其他 Verum 框架一樣，透過 `verum audit --framework-axioms --by-lineage owl2_fs` 完整列舉。
+- **可信邊界（Trusted boundary）** — 任何語料庫的 OWL 2 相依範圍，都能像其他 Verum 框架一樣，透過 `verum audit --framework-axioms` 在 `owl2_fs` 底下完整列舉。
 - **MSFS 座標（MSFS coordinate）** — OWL 2 定理會落在 Diakrisis 格中的 `(owl2_fs, ν=1, τ=intensional)`；跨框架組合（例如由醫療 SNOMED-CT 包含關係證明呼叫 Lurie HTT ∞-範疇基礎設施）只需一次 `core.theory_interop.translate` 呼叫即可完成。
 
 以下兩項互補的對應主張同時成立：
@@ -60,9 +60,9 @@ OWL 2 整合拆解為三個清晰的層級，每一層都對應到既有的 Veru
 
 | 層級 | 模組 | 角色 |
 |---|---|---|
-| **L1 — 語意框架** | `core.math.frameworks.owl2_fs` | 64 個涵蓋 Shkotin 表 1–10 的可信 `@framework(owl2_fs, ...)` 公理，加上 `count_o` 數量量詞原語 |
+| **L1 — 語意框架** | `core.math.frameworks.owl2_fs` | 65 個涵蓋 Shkotin 表 1–10 的可信 `@framework(owl2_fs, ...)` 公理（64 個 W3C OWL 2 FS 運算子加上 `count_o_spec`），以及 `count_o` 數量量詞原語 |
 | **L2 — 詞彙屬性** | 七個具型別的 `Owl2*Attr` 屬性 | 在原始碼層級保留 OWL 2 詞彙，以便與外部推理器進行位元組一致的往返轉換 |
-| **L3 — 驗證義務** | `@theorem` + `@verify(...)` 階梯 | 包含關係、分類、一致性會依標準路由表進行分派 |
+| **L3 — 驗證義務** | `theorem` 宣告 + `@verify(...)` 階梯 | 包含關係、分類、一致性會依標準路由表進行分派 |
 
 ### 3.1 第一層——語意框架套件 {#3-1-layer-1-semantic-framework-package}
 
@@ -70,11 +70,11 @@ OWL 2 整合拆解為三個清晰的層級，每一層都對應到既有的 Veru
 
 | 子模組 | Shkotin §X.Y / 表 | 運算子 |
 |---|---|---|
-| `types` | §Notation | Individual（種類 `o`）、Literal（種類 `d`）、`count_o` 公理（1） |
+| `types` | §Notation | Individual（種類 `o`）、Literal（種類 `d`）、`count_o_spec` 公理（1） |
 | `count` | §21.5 | `count_o` 函數 + `E_OWL2_UNBOUNDED_COUNT` 診斷 |
 | `object_property` | §2.2.1 表 1 | `ObjectInverseOf`（1） |
 | `data_range` | §2.2.2 表 3 | `DataIntersectionOf`、`DataUnionOf`、`DataComplementOf`、`DataOneOf`、`DatatypeRestriction`（5） |
-| `class_expr` | §2.2.3 表 4 | `ObjectIntersectionOf`、`ObjectUnionOf`、`ObjectComplementOf`、`ObjectOneOf`；8 個物件屬性限制；8 個資料屬性限制；4 個負值域約束（24） |
+| `class_expr` | §2.2.3 表 4 | `ObjectIntersectionOf`、`ObjectUnionOf`、`ObjectComplementOf`、`ObjectOneOf`；8 個物件屬性限制；9 個資料屬性限制；4 個負值域約束（25） |
 | `class_axiom` | §2.3.1 表 5 | `SubClassOf`、`EquivalentClasses`、`DisjointClasses`、`DisjointUnion`（4） |
 | `object_property_axiom` | §2.3.2 表 6 | 階層 + 鏈（3）+ 等價/互斥（2）+ 定義域/值域（2）+ 7 個特徵旗標 = 14 |
 | `data_property_axiom` | §2.3.3 表 7 | Sub / Equivalent / Disjoint / Domain / Range / Functional（6） |
@@ -89,7 +89,7 @@ OWL 2 整合拆解為三個清晰的層級，每一層都對應到既有的 Veru
 public axiom SubClassOf() -> Bool ensures true;
 ```
 
-公理主體屬於引用紀律：`verum audit --framework-axioms --by-lineage owl2_fs` 會依 Shkotin 表格出處分組，列舉任何語料庫的 OWL 2 足跡。稽核紀錄會精確記錄語料庫所相依的 OWL 2 運算子——不存在任何隱藏相依。
+公理主體屬於引用紀律：`verum audit --framework-axioms` 會連同每條公理的 Shkotin 表格引用，列舉任何語料庫的 `owl2_fs` 足跡（且 `--format json` 會輸出可供依框架名稱篩選的結構化 JSON 報告）。稽核紀錄會精確記錄語料庫所相依的 OWL 2 運算子——不存在任何隱藏相依。
 
 ### 3.2 第二層——具型別屬性家族（`Owl2*Attr`） {#3-2-layer-2-typed-attribute-family-owl2attr}
 
@@ -130,7 +130,7 @@ public fn ancestor_of(a: Person, b: Person) -> Bool { ... }
 | `@owl2_equivalent_class(C)` | 等價關係 | 引數數量錯誤 |
 | `@owl2_has_key(p, …)` | 鍵約束（NAMED） | 空清單 |
 
-每個屬性解析器都會**拒絕**拼字錯誤，而非靜默忽略——例如 `@owl2_property(domian = Person, ...)`（`domain` 拼錯）會使屬性解析器回傳 `Maybe::None`。展開（elaboration）階段會將此 `None` 回報為解析期診斷訊息。這項原則不容妥協：靜默接受拼字錯誤會讓有缺陷的本體通過編譯。
+每個屬性解析器都會**拒絕**拼字錯誤，而非靜默忽略——例如 `@owl2_property(domian = Person, ...)`（`domain` 拼錯）會使屬性解析器回傳 `Maybe.None`。展開（elaboration）階段會將此 `None` 回報為解析期診斷訊息。這項原則不容妥協：靜默接受拼字錯誤會讓有缺陷的本體通過編譯。
 
 ### 3.3 第三層——驗證義務 {#3-3-layer-3-verification-obligations}
 
@@ -203,8 +203,8 @@ let proven_count: Int = count_o(people, |p| has_passed_exam(p));
 
 ```verum
 match count_o_unbounded(maybe_domain, pred) {
-    Some(n) => print(f"count = {n}"),
-    None    => panic(E_OWL2_UNBOUNDED_COUNT),
+    Maybe.Some(n) => print(f"count = {n}"),
+    Maybe.None    => panic(E_OWL2_UNBOUNDED_COUNT),
 }
 ```
 
@@ -316,9 +316,11 @@ public type Person is { ... };
 
 // 包含關係檢查。
 @verify(formal)
-@theorem
-public fn person_is_animal(p: Person) -> (p is Animal);
-    proof by simp[SubClassOf, owl2_subclass_chain];
+public theorem person_is_animal(p: Person)
+    ensures p is Animal
+{
+    proof by simp
+}
 ```
 
 編譯器會執行以下步驟：
@@ -428,7 +430,16 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 
 ### 8.2 位元組決定性 {#8-2-byte-determinism}
 
-對主體有貢獻的每一個集合都會依字母順序排序。相同專案在不同執行次數、檔案系統與平台間都會產生完全相同的位元組——使匯出結果成為適合 CI 的產物。`verum export --to owl2-fs > old.ofn ; … edit … ; verum export --to owl2-fs > new.ofn ; diff old.ofn new.ofn` 會產生只突顯使用者變更內容的最小差異比對（diff）。
+對主體有貢獻的每一個集合都會依字母順序排序。相同專案在不同執行次數、檔案系統與平台間都會產生完全相同的位元組——使匯出結果成為適合 CI 的產物。預設情況下 `verum export --to owl2-fs` 會寫入 `certificates/owl2-fs/export.ofn`；傳入 `-o <PATH>` 可指定明確的檔案路徑：
+
+```bash
+verum export --to owl2-fs -o old.ofn
+# ... 編輯本體宣告 ...
+verum export --to owl2-fs -o new.ofn
+diff old.ofn new.ofn
+```
+
+這會產生只突顯使用者變更內容的最小差異比對（diff）。
 
 `DisjointClasses` 輸出中的去對稱化步驟值得特別說明：圖形以對稱化方式同時儲存 `(Pizza, IceCream)` 與 `(IceCream, Pizza)`；匯出器只保留字典序較小的排序（由於 `IceCream < Pizza`，故為 `(IceCream, Pizza)`），使每個已宣告的配對在輸出中只會出現一條 `DisjointClasses(...)` 公理，而非兩條。
 
@@ -448,14 +459,14 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 
 ### 8.4 與外部工具的往返轉換 {#8-4-round-trip-with-external-tools}
 
-`verum export --to owl2-fs` / `verum import --from owl2-fs` 這組配對可透過所有主流 OWL 2 推理器進行往返轉換。往返一致性的契約為：與 Pellet 相容的 `foaf.owl` 經由 `verum import` 讀入並透過 `verum export` 重新匯出後，會產生與輸入位元組完全一致的輸出。`verum audit --round-trip --by-lineage owl2_fs` 閘門會在稽核時強制檢查此性質。
+`verum export --to owl2-fs` / `verum import --from owl2-fs <file.ofn>` 這組配對可透過所有主流 OWL 2 推理器進行往返轉換。往返一致性的契約為：與 Pellet 相容的 `foaf.owl` 經由 `verum import` 讀入並透過 `verum export` 重新匯出後，會產生與輸入位元組完全一致的輸出。`verum audit --round-trip` 會一併稽核語料庫層級的往返標記與專案的 OWL 2 匯出／匯入檢查。
 
 ---
 
 ## 9. CLI 工作流程 {#9-cli-workflow}
 
 ```bash
-verum audit --framework-axioms                        # OWL 2 足跡
+verum audit --framework-axioms                        # OWL 2 足跡（於 owl2_fs 底下）
 verum audit --coord                                    # MSFS 座標投影
 verum audit --owl2-classify                            # 圖形感知分類（§7）
 verum audit --hygiene                                  # 表達衛生（articulation hygiene）
@@ -463,7 +474,7 @@ verum audit --epsilon                                  # Actic ε-分佈（含 �
 verum audit --hygiene-strict                           # 繫結衛生（CI）
 verum verify --mode proof                              # 包含關係 / 分類
 verum export --to owl2-fs                              # OWL 2 FS 匯出器（§8）
-verum import --from owl2-fs                            # OWL 2 FS 匯入器
+verum import --from owl2-fs ontology.ofn               # OWL 2 FS 匯入器
 ```
 
 `verum audit --epsilon` 將 `ε_classify` 識別為第八個 Actic 原語——裝飾有 `@enact(epsilon: "ε_classify")` 的函數會被歸類為本體分類作業，並顯示在 ε-分佈的專屬分桶中。完整原語表請參閱 [OC/DC 對偶標準程式庫](actic-dual.md#2-the-eight-ε-primitives)。
@@ -489,7 +500,7 @@ verum import --from owl2-fs                            # OWL 2 FS 匯入器
 
 ### Morita 配對——`MORITA_PAIR_OWL2_HTT` {#morita-pairing-moritapairowl2htt}
 
-正向橋接 `owl2_to_htt.vr` 與 `htt_to_owl2.vr` 配對（每個方向 31 個標記）。此配對在 `core.theory_interop.bridges/mod.vr` 中註冊為 `MORITA_PAIR_OWL2_HTT`，並由支援 Verum 所提供之所有 Morita 配對的**單一、統一** `bridge_round_trip_property` 公理所取用。不存在針對單一橋接的保真度分類器或單一橋接的往返模組——來自 `core.theory_interop.coord` 的標準 `TranslationVerdict` 列舉（`Morita | Strong | Moderate | Weak | Untranslatable`）會一致地分類每一組橋接配對。新增一組 Morita 配對只需在 `registered_morita_pairs()` 中新增一筆項目，並附上兩個方向的轉譯標記檔案即可——無需任何樣板程式碼。
+正向橋接 `owl2_to_htt.vr` 與 `htt_to_owl2.vr` 配對（每個方向 31 個標記）。此配對在 `core/theory_interop/bridges/mod.vr` 中註冊為 `MORITA_PAIR_OWL2_HTT`，並由支援 Verum 所提供之所有 Morita 配對的**單一、統一** `bridge_round_trip_property` 公理所取用。不存在針對單一橋接的保真度分類器或單一橋接的往返模組——來自 `core.theory_interop.coord` 的標準 `TranslationVerdict` 列舉（`Morita | Strong | Moderate | Weak | Untranslatable`）會一致地分類每一組橋接配對。新增一組 Morita 配對只需在 `registered_morita_pairs()` 中新增一筆項目，並附上兩個方向的轉譯標記檔案即可——無需任何樣板程式碼。
 
 ---
 
@@ -497,9 +508,9 @@ verum import --from owl2-fs                            # OWL 2 FS 匯入器
 
 OWL 2 堆疊提供以下可觀測契約：
 
-1. **往返一致性。** 與 Pellet 相容的 `foaf.owl` → `verum import` → `verum export` 會產生位元組完全一致的輸出。由 `verum audit --round-trip --by-lineage owl2_fs` 強制執行。
+1. **往返一致性。** 與 Pellet 相容的 `foaf.owl` → `verum import --from owl2-fs` → `verum export --to owl2-fs` 會產生位元組完全一致的輸出。
 2. **標準語料庫上的推理器一致性。** SNOMED-CT 醫療語料庫的分類結果會產生與 HermiT 相同的類別階層。
-3. **稽核紀錄完備性。** `verum audit --framework-axioms --by-lineage owl2_fs` 會連同 Shkotin 2019 的表/列引用，列舉每一個使用到的 OWL 2 運算子。
+3. **稽核紀錄完備性。** `verum audit --framework-axioms`（搭配 `--format json` 供機器依 `owl2_fs` 篩選）會連同 Shkotin 2019 的表／列引用，列舉每一個使用到的 OWL 2 運算子。
 4. **跨框架無干擾性。** 混用 `@framework(lurie_htt, …)` 定理與 `@framework(owl2_fs, …)` 本體的 Verum 語料庫能乾淨地通過編譯與驗證。
 5. **轉譯全體性（Translation totality）。** `core.theory_interop.translate(owl2_ontology, lurie_htt_target)` 針對 W3C OWL 2 測試案例（Part 2）均能產生良型別（well-typed）結果。
 

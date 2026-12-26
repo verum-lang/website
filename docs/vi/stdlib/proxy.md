@@ -5,7 +5,7 @@ status: partial
 status_detail: "Các bộ kiểm thử umbrella, load-balancer, rate-limiter và upstream-pool chỉ ở mức regression-only dưới trình thông dịch; các bộ kiểm thử circuit-breaker, health-check và retry có độ phủ bán phần trong khi chờ đồng hồ trực tiếp và hạ tầng vận chuyển thượng nguồn."
 locale: "vi"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "2c100717561bc111"
+canonicalSha256: "6acd09110ed2a450"
 slug: "/vi/docs/stdlib/proxy"
 ---
 
@@ -24,7 +24,7 @@ Mỗi nguyên thủy có thể được dùng riêng lẻ — ví dụ bọc m�
 | Cân bằng tải | `core.net.proxy.loadbalancer` | `LoadBalancer` (`RoundRobin`, `Random`, `WeightedLeastConn`), `UpstreamEntry`, `LbPool` |
 | Ngắt mạch | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`, `CircuitBreakerHandler` — bộ ngắt mạch ba trạng thái |
 | Thử lại | `core.net.proxy.retry` | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` |
-| Giới hạn tốc độ | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` |
+| Giới hạn tốc độ | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter`, `LimiterFactory`, `DEFAULT_MAX_KEYS` |
 
 ## Nhóm kết nối thượng nguồn (`upstream_pool`) {#upstream-connection-pool-upstreampool}
 
@@ -200,18 +200,55 @@ fn check_quota(bucket: &mut TokenBucket) -> Bool {
 
 ### Bộ giới hạn theo khóa (`KeyedRateLimiter`) {#keyed-limiters-keyedratelimiter}
 
+`KeyedRateLimiter<K: Hash + Eq, L>` tạo lười một bộ giới hạn độc lập cho mỗi khóa (chẳng hạn IP máy khách, tenant hoặc token API) ở lần tiếp nhận đầu tiên và giới hạn số lượng khóa theo thời gian O(1) thông qua [`core.collections.lru.LruCache<K, L>`](/vi/docs/stdlib/collections#caches):
+
 ```verum
+public const DEFAULT_MAX_KEYS: Int = 65_536;
+
 public type LimiterFactory<L> is protocol {
     fn build(&self) -> L;
 };
 
 public type KeyedRateLimiter<K: Hash + Eq, L> is {
-    limiters: Map<K, L>,
-    factory:  Heap<dyn LimiterFactory<L>>,
+    limiters: LruCache<K, L>,
+    factory:  KeyedFactory<L>,
 };
 ```
 
-`KeyedRateLimiter<K, L>` hiện là một khung `Map<K, L>` không giới hạn chỉ phơi bày `new(factory)`, `len(&self) -> Int` và `keys(&self) -> Int`. Nó **chưa** triển khai loại bỏ theo LRU/dung lượng hay phương thức điều phối `try_admit`. Đừng phơi bày một ánh xạ không giới hạn theo IP hoặc theo token cho các không gian khóa không đáng tin cậy mà không bọc nó trong một lớp giới hạn khóa hoặc loại bỏ tường minh.
+| Phương thức | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `new` | `fn(factory: Heap<dyn LimiterFactory<L>>) -> KeyedRateLimiter<K, L>` | Khởi tạo bộ giới hạn theo khóa với sức chứa `DEFAULT_MAX_KEYS` (`65_536`) |
+| `with_max_keys` | `fn(factory: Heap<dyn LimiterFactory<L>>, max_keys: Int) -> KeyedRateLimiter<K, L>` | Khởi tạo bộ giới hạn theo khóa với giới hạn LRU tường minh (`max_keys < 1` kẹp về `1`) |
+| `from_fn` | `fn(builder: fn() -> L, max_keys: Int) -> KeyedRateLimiter<K, L>` | Khởi tạo bộ giới hạn theo khóa từ một hàm dựng thông thường mà không cần bọc `dyn LimiterFactory<L>` |
+| `try_admit` | `fn(&mut self, key: K, cost: UInt64, now: Instant) -> RateDecision` *(yêu cầu `K: Hash + Eq + Clone`, `L: RateLimiter`)* | Cập nhật độ mới gần đây và ủy quyền cho bộ giới hạn hiện có qua `LruCache.get_mut`; tạo lười một bộ giới hạn mới cho các khóa chưa thấy, đẩy khóa ít được dùng nhất gần đây ra khi đạt `max_keys` |
+| `len` / `keys` | `fn(&self) -> Int` | Trả về số lượng khóa đang hoạt động hiện được giữ lại |
+| `max_keys` | `fn(&self) -> Int` | Trả về dung lượng khóa LRU đã cấu hình |
+| `evictions` | `fn(&self) -> UInt64` | Trả về tổng số lượng khóa tích lũy đã bị đẩy ra do áp lực dung lượng LRU |
+| `contains_key` | `fn(&self, key: &K) -> Bool` | Kiểm tra sự tồn tại mà không làm thay đổi độ mới gần đây |
+| `remove` | `fn(&mut self, key: &K) -> Bool` | Xóa `key` ngay lập tức; trả về `true` nếu khóa có tồn tại |
+| `clear` | `fn(&mut self)` | Xóa mọi khóa đang theo dõi và đặt lại thứ tự LRU trong khi vẫn giữ nguyên `evictions()` |
+
+```verum
+mount core.net.proxy.rate_limit.{
+    KeyedRateLimiter, TokenBucket, RateDecision, CHEAP_COST,
+};
+mount core.time.instant.{Instant};
+
+fn make_bucket() -> TokenBucket {
+    TokenBucket.new(10_u64, 5_u64)
+}
+
+fn admit_client(client_ip: Text) -> Bool {
+    let mut limiter: KeyedRateLimiter<Text, TokenBucket> =
+        KeyedRateLimiter.from_fn(make_bucket, 4_096);
+    match limiter.try_admit(client_ip, CHEAP_COST, Instant.now()) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_) => false,
+    }
+}
+```
+
+Giống như các bộ giới hạn độc lập, `KeyedRateLimiter` là kiểu đơn chủ sở hữu `&mut self`; hãy bọc nó trong `Shared<Mutex<KeyedRateLimiter<K, L>>>` khi chia sẻ qua các tác vụ đồng thời.
 
 ## Kết hợp trong đường ống Weft {#composition-in-a-weft-pipeline}
 
@@ -253,6 +290,7 @@ Các ranh giới kiến trúc chính khi kết hợp lớp:
 | Thành phần | Mô hình đồng bộ hóa | Chi phí trên đường dẫn nóng |
 | --- | --- | --- |
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Đơn chủ sở hữu `&mut self` (không dùng atomic) | Số học nguyên + `Instant` do bên gọi cung cấp |
+| `KeyedRateLimiter.try_admit` | Đơn chủ sở hữu `&mut self` (bọc trong `Shared<Mutex<...>>` để chia sẻ) | Truy cập `LruCache.get_mut` trung bình O(1) + đẩy ra theo LRU O(1) khi tràn dung lượng |
 | `RateLimitLayer` (`weft.backpressure`) | Vòng lặp CAS nguyên tử không khóa (`AcqRel` / `Acquire`) | Nạp lại nguyên tử sub-token + rút bằng CAS |
 | `CircuitBreakerLayer` | Biến nguyên tử dùng chung (`Acquire` / `Release` / `AcqRel`) | Một lần nạp trạng thái nguyên tử khi `Closed` |
 | `RetryBudget.try_consume` | `AtomicInt` dùng chung (`AcqRel` fetch-sub, khôi phục khi tràn dưới) | Một phép RMW nguyên tử cho mỗi lần thử lại |
@@ -264,7 +302,6 @@ Các ranh giới kiến trúc chính khi kết hợp lớp:
 
 | Tính năng | Trạng thái hiện tại |
 | --- | --- |
-| Điều phối & loại bỏ của `KeyedRateLimiter` | Chỉ mới là khung ánh xạ không giới hạn (`new`, `len`, `keys`); chưa có `try_admit` hoặc loại bỏ LRU |
 | Băm nhất quán / Maglev & lựa chọn lũy thừa hai | Chưa triển khai |
 | Ghép kênh HTTP/2 trên mỗi kết nối thượng nguồn | Chưa triển khai — `UpstreamPool` cho thuê mỗi lần một luồng TCP |
 | Nâng cấp TLS bên trong `UpstreamPool` | Chỉ hỗ trợ TCP thuần; tự bọc các luồng đã thuê bằng `core.net.tls.TlsStream` |

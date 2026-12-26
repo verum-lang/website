@@ -4,7 +4,7 @@ title: Kernel fidato
 description: "Documentazione di Verum: Kernel fidato."
 locale: "it"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "e1ac95be2167f2d3"
+canonicalSha256: "c6c410d9e8b1c620"
 slug: "/it/docs/verification/trusted-kernel"
 ---
 
@@ -175,7 +175,8 @@ Il linguaggio `Term` comprende queste varianti:
 | `Snd(p)` | la coppia | seconda proiezione |
 | `Id { ty, lhs, rhs }` | supporto + estremi | tipo identità `Id(A, a, b)` |
 | `Refl(value)` | il valore | prova di riflessività `refl a` |
-| `J { motive, base, scrutinee }` | predicato + caso base + cammino | induzione sui cammini |
+| `J { motive, base, scrutinee }` | predicato + caso base + cammino | trasporto dell'uguaglianza dipendente dagli estremi |
+| `IdElim { motive, base, scrutinee }` | motivo dipendente dal cammino + caso base + cammino | induzione basata sull'identità (`motive(b, scrutinee)`) |
 | `Data { name, level, indices, constructors }` | dichiarazione completa e telescopio degli indici | identità del tipo di dato indicizzato |
 | `Construct { data, constructor, args }` | dichiarazione + indice del costruttore + campi | applicazione di costruttore posseduto |
 | `Induct { scrutinee, motive, cases }` | valore + famiglia del risultato + rami | induzione dipendente ordinaria |
@@ -263,14 +264,15 @@ Uno schema polimorfo `λ(A : Type@u). λ(x : A). x` supera il type-checking
 al tipo `Π(A : Type@u). Π(_ : A). A` per ogni variabile di livello `u` — il
 kernel non ha mai bisogno di istanziare `u`.
 
-Un `Concrete(MAX)` saturato al massimo non ha successore, pertanto
-`Universe(Concrete(MAX))` viene rifiutato con `UniverseOverflow` anziché
-ricadere per avvolgimento a `Universe(Concrete(0))` (il caso limite non
-corretto chiuso da DEFECT-2).
+Un `Concrete(MAX)` saturato al massimo non ha successore concreto
+rappresentabile, pertanto `Universe(Concrete(MAX))` viene rifiutato con
+`UniverseOverflow` anziché ricadere per avvolgimento a
+`Universe(Concrete(0))`, preservando la stratificazione rigorosa degli
+universi.
 
 Il kernel espone un'API bidirezionale: `infer` sintetizza un tipo per un
 termine in un contesto; `check` verifica che un termine abbia un tipo dato.
-Insieme implementano l'intera disciplina di type-checking delle tredici
+Insieme implementano l'intera disciplina di type-checking delle diciassette
 regole.
 
 ### 3.1 Cosa questo strato NON fa {#3-1-what-this-layer-does-not-do}
@@ -543,7 +545,7 @@ per il contratto di ricevuta corrispondente.
 - [Gate di correttezza](./soundness-gates.md) — la formalizzazione a livello
   di predicato di ogni gate di audit.
 - [Protocollo di audit](../architecture-types/audit-protocol.md) — il
-  catalogo completo di ~45 gate.
+  catalogo completo di audit a 54 gate.
 - [Architettura → kernel fidato](../architecture/trusted-kernel.md) — i
   confini distinti tra calcolo, solver e assunzioni.
 - [Architettura → integrazione SMT](../architecture/smt-integration.md) — i

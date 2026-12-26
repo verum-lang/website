@@ -4,7 +4,7 @@ title: "양적 타입(Atkey QTT)"
 description: "Verum 문서: 양적 타입(Atkey QTT)."
 locale: "ko"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "e06405c8e85d8982"
+canonicalSha256: "5d7386af3a4932ce"
 slug: "/ko/docs/verification/quantitative-types"
 ---
 
@@ -36,7 +36,7 @@ Verum의 커널 기본값은 `Many`입니다. 명시적인 수량 애노테이�
 정규 형식은 매개변수 앞에 부착되는 `@quantity(...)` 어트리뷰트입니다.
 
 ```verum
-public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
+public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes, IoError>;
 public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
@@ -67,7 +67,7 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 | `@quantity(affine)` | 거부됨 — `affine`은 *타입 수준* 수정자(§6 참조)이며 Atkey QTT의 바인더 수량이 아님 |
 | `@quantity` (인수 없음) | 거부됨 — 필수 인수 누락 |
 | `@quantity(0, 1)` | 거부됨 — 정확히 하나의 인수가 필요함 |
-| `@inline(0)` | 무효(inert) — 어트리뷰트 이름이 `quantity`가 아니므로 `from_attribute`가 `None`을 반환함 |
+| `@inline(0)` | 무효(inert) — 어트리뷰트 이름이 `quantity`가 아니므로 `from_attribute`가 `Maybe.None`을 반환함 |
 
 위의 모든 거부 경로는 컴파일러의 어트리뷰트 처리 테스트 스위트에 있는 파서 테스트 픽스처로 검증되므로, 새 별칭을 추가하거나 새 형태를 허용하려면 코드 변경과 함께 대응하는 테스트도 추가해야 합니다.
 
@@ -78,7 +78,6 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 ### 3.1 파일 핸들 선형성(q=1) {#3-1-file-handle-linearity-q-1}
 
 ```verum
-@quantity(1)
 public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     let bytes = read_all(f);   // f를 정확히 한 번 사용 — 유효(VALID)
     bytes
@@ -164,7 +163,7 @@ public fn protocol_step(
 수량은 정제 서브타입과 직교적으로 합성됩니다. 수량은 *사용 횟수*를 추적하고 정제 타입은 *값 술어*를 추적합니다. 두 가지 모두 동일한 바인더에 부착할 수 있습니다.
 
 ```verum
-public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte> { self.len() <= 4096 }) -> Bytes;
 ```
 
 정제 검사(`verum_kernel`의 `K-Refine`)와 QTT 사용량 순회(`verum_types::qtt_usage`)는 상호 간섭 없이 동일한 AST 노드에서 동작합니다.
@@ -175,12 +174,12 @@ public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 
 ```verum
 public fn debit_account(
-    @quantity(1) tx: Transaction{state == Open},
+    @quantity(1) tx: Transaction { self.state == TxState.Open },
     amount: Int,
-) -> Transaction{state == Closed};
+) -> Transaction { self.state == TxState.Closed };
 ```
 
-선형 규율은 트랜잭션이 *정확히 한 번* 소비되도록 보장하고(이중 지불 방지), 정제는 진입 시 상태가 `Open`이고 종료 시 상태가 `Closed`임을 보장합니다. Verum의 조합은 F\*와 Liquid Haskell이 각각 따로 수행하던 기능을 한 번에 제공합니다.
+선형 규율은 트랜잭션이 *정확히 한 번* 소비되도록 보장하고(이중 지불 방지), 정제는 진입 시 상태가 `TxState.Open`이고 종료 시 상태가 `TxState.Closed`임을 보장합니다. Verum의 조합은 F\*와 Liquid Haskell이 각각 따로 수행하던 기능을 한 번에 제공합니다.
 
 ### 5.3 CBGR(권한 기반 세대 참조) 메모리 안전성 {#5-3-cbgr-memory-safety}
 
@@ -190,7 +189,7 @@ public fn debit_account(
 public fn write_through(
     @quantity(1) handle: FileHandle,
     buf: &checked [Byte],
-) -> Result<()>;
+) -> Result<(), IoError>;
 ```
 
 ### 5.4 컨텍스트 시스템 {#5-4-context-system}
@@ -230,8 +229,9 @@ Verum에는 혼동하기 쉬운 *두 가지* 선형성 관련 표면이 존재�
 ## 7. CLI 워크플로우 {#7-cli-workflow}
 
 ```bash
-verum check src/                     # @quantity(...)를 파싱하고 추론 후 QTT 사용량 순회를 실행합니다
-verum verify src/                    # 계약 및 정제 타입에 대한 정형 검증을 실행합니다
+verum check                          # @quantity(...)를 파싱하고 추론 후 QTT 사용량 순회를 실행합니다
+verum verify                         # 프로젝트의 계약 및 정제 타입에 대한 정형 검증을 실행합니다
+verum verify src/main.vr             # 단일 .vr 파일을 검증합니다
 verum audit --epsilon                # @enact(Actic)는 수량과 독립적입니다
 ```
 

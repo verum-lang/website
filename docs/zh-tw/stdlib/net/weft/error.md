@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse、WeftError、WeftErrorCategory 與 ExtractRejection 已實作於 core.net.weft.error；INVENTORY.md 中尚未設有個別子模組的一致性列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "90cce5424b5ee5eb"
+canonicalSha256: "257b77fb08ebd3d9"
 slug: "/zh-tw/docs/stdlib/net/weft/error"
 ---
 
@@ -54,13 +54,15 @@ implement WeftErrorCategory {
 }
 ```
 
-| 變體 | 預設狀態碼 | 可重試 | 適用情境 |
-| --- | --- | :---: | --- |
-| `ErrTransient` | `503 Service Unavailable` | 是 | 容量耗盡、逾時、暫時性網路閃斷 |
-| `ErrPermanent` | `500 Internal Server Error` | 否 | 內部不變量違反、未處理的狀態 |
-| `ErrSecurity` | `403 Forbidden` | 否 | 驗證或授權失敗——絕不回顯內部細節 |
-| `ErrClient` | `400 Bad Request` | 否 | 畸形的用戶端輸入或驗證失敗 |
-| `ErrUpstream` | `502 Bad Gateway` | 是 | 下游服務錯誤或上游傳輸失敗 |
+| 變體 | `Display` | `Debug` | 預設狀態碼 | 可重試 | 適用情境 |
+| --- | --- | --- | --- | :---: | --- |
+| `ErrTransient` | `"transient"` | `"ErrTransient"` | `503 Service Unavailable` | 是 | 容量耗盡、逾時、暫時性網路閃斷 |
+| `ErrPermanent` | `"permanent"` | `"ErrPermanent"` | `500 Internal Server Error` | 否 | 內部不變量違反、未處理的狀態 |
+| `ErrSecurity` | `"security"` | `"ErrSecurity"` | `403 Forbidden` | 否 | 驗證或授權失敗——絕不回顯內部細節 |
+| `ErrClient` | `"client"` | `"ErrClient"` | `400 Bad Request` | 否 | 畸形的用戶端輸入或驗證失敗 |
+| `ErrUpstream` | `"upstream"` | `"ErrUpstream"` | `502 Bad Gateway` | 是 | 下游服務錯誤或上游傳輸失敗 |
+
+`WeftErrorCategory` 實作 `Display`、`Debug`、`PartialEq`、`Eq`、`Copy` 與 `Clone`，因此各分類可直接格式化於日誌／指標中，並以 `==` / `!=` 進行比較。
 
 中介軟體層會直接檢視 `category()`：
 
@@ -90,6 +92,7 @@ implement WeftError {
 - `Timeout` 對應至 `ErrTransient` / HTTP `504`。
 - `Overloaded` 對應至 `ErrTransient` / HTTP `503`。
 - `Internal(detail)` 對應至 `ErrPermanent` / HTTP `500`，並刻意在 `public_message()` 中省略 `detail`，使內部診斷資訊不會洩漏給用戶端。
+- `WeftError` 實作 `Display`、`Debug`、`PartialEq`、`Eq` 與 `IntoResponse`。
 
 ## `ExtractRejection` — 具型別提取器失敗 {#extractrejection-typed-extractor-failures}
 

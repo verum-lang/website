@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "엄브렐러 core-tests/net/weft는 regression-only 범위만 보유하고 있습니다. 개별 Weft 하위 모듈 스위트는 아직 미검증(unverified) 상태이며, 종단 간 네이티브 리스너/종료(shutdown) 서빙은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "4f2027619f856b43"
+canonicalSha256: "3d6838dc77e6ae0c"
 slug: "/ko/docs/stdlib/net/weft/overview"
 ---
 
@@ -14,9 +14,10 @@ slug: "/ko/docs/stdlib/net/weft/overview"
 
 Weft(`core/rings.toml`의 **Ring 5 — domain**)는 Verum의 타입 안전 HTTP 서버 및
 미들웨어 프레임워크입니다. 조합 가능한 `Service`/`Layer` 파이프라인과 기수 트리(radix-tree)
-라우팅을 술어 검사 기반 경로 검증(`refined_routes`), 미들웨어에 대한 컴파일러 추론
-계산 속성, OTP 스타일 슈퍼비전(`core.runtime.supervisor`), 그리고 구조적 동시성
-연결 너서리(nursery)와 결합합니다.
+라우팅을 술어 검사 기반 경로 검증(`refined_routes`), 순수 Verum SPIFFE JWT-SVID 및
+X.509-SVID 인증(`spiffe`), 미들웨어에 대한 컴파일러 추론 계산 속성, OTP 스타일
+슈퍼비전(`core.runtime.supervisor`), 그리고 구조적 동시성 연결 너서리(nursery)와
+결합합니다.
 
 :::caution{title="리스너 및 종료(shutdown) 지원 범위"}
 집중 검증된 인터프리터 및 네이티브 대조 항목은 `Shared<AtomicBool>`과
@@ -75,7 +76,7 @@ Weft(`core/rings.toml`의 **Ring 5 — domain**)는 Verum의 타입 안전 HTTP 
 | `core.net.weft.listener` | [리스너](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
 | `core.net.weft.backpressure` | [역압력 제어](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
 | `core.net.weft.adaptive` | [역압력 제어](./backpressure) | `AdaptiveConcurrencyLayer` (Vegas 알고리즘) |
-| `core.net.weft.spiffe` | [SPIFFE 신원](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection` |
+| `core.net.weft.spiffe` | [SPIFFE 신원](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection`, `validate_jwt_svid`, `validate_jwt_svid_at`, `validate_x509_svid`, `validate_x509_svid_at` |
 | `core.net.weft.dst` | [시뮬레이션 테스팅](./dst) | `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `SimConfig`, `WeftSimulator` |
 
 ### 애플리케이션, 프로토콜, 원격 측정 및 리소스 모듈 {#application-protocol-telemetry-resource-modules}
@@ -88,7 +89,7 @@ Weft(`core/rings.toml`의 **Ring 5 — domain**)는 Verum의 타입 안전 HTTP 
 | `core.net.weft.timeout` | 요청 마감 시한 | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
 | `core.net.weft.tls` | TLS 1.3 서빙 | `core.net.tls` 기반 `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` |
 | `core.net.weft.http2` | HTTP/2 평문 / 프레이밍 | `Http2Limits` (Rapid-Reset 상한), `Http2cRunner`, `Server.serve_h2c()` |
-| `core.net.weft.http3` / `h3` | HTTP/3 및 QUIC 서빙 | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WarpQuicConfig`, `WarpH3Server<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
+| `core.net.weft.http3` / `h3` | HTTP/3 및 QUIC 서빙 | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
 | `core.net.weft.zero_rtt_gate` | 0-RTT 재전송 방어 | 내부 핸들러 오류를 보존하면서 기본적으로 조기 데이터(early-data) 요청을 HTTP 425로 거부하는 `ZeroRttGateLayer` |
 | `core.net.weft.websocket` | WebSocket 서버 | RFC 6455 핸드셰이크, 연속 프레임 재조립, 자동 PONG, Close 에코, `WsServer<H>`, `WsHandler`, `WsSession` |
 | `core.net.weft.rpc` | Connect / gRPC 호환 RPC | HTTP 매핑을 갖춘 17개 상태 코드, `rpc_unary()` |

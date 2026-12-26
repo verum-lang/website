@@ -3,7 +3,7 @@ title: 呼叫 C 程式庫
 description: 'extern "C" 區塊、邊界合約與型別封送處理。'
 locale: "zh-tw"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "f97168e9da3ed2e5"
+canonicalSha256: "4965692dc670c980"
 slug: "/zh-tw/docs/cookbook/ffi"
 ---
 
@@ -67,7 +67,7 @@ extern "C" {
 public fn foo_init_safe() -> Result<(), Error> {
     let rc = unsafe { foo_init() };
     if rc == 0 { Result.Ok(()) }
-    else { Result.Err(Error.new(&f"foo_init failed: {rc}")) }
+    else { Result.Err(Error.new(f"foo_init failed: {rc}")) }
 }
 
 public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
@@ -81,7 +81,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     };
     match rc {
         0 => Result.Ok(out),
-        n => Result.Err(Error.new(&f"foo_compute: {n}")),
+        n => Result.Err(Error.new(f"foo_compute: {n}")),
     }
 }
 ```
@@ -207,11 +207,11 @@ cflags = ["-DVERSION=3"]
 
 ### 不透明控制代碼 {#opaque-handles}
 
-針對會回傳不透明指標（opaque pointer）的 C API：
+針對會回傳不透明 `void *` 指標的 C API，請將 `*mut Byte` 包裝於 `@repr(transparent)` 新類型中：
 
 ```verum
 @repr(transparent)
-type FooHandle is (*mut Void);
+type FooHandle is (*mut Byte);
 
 @ffi("libfoo.so")
 extern "C" {

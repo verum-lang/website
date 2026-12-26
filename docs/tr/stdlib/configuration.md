@@ -5,7 +5,7 @@ description: "Biçimden bağımsız yapılandırma alt sistemi — ConfigValue m
 status: regression-only
 locale: "tr"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/tr/docs/stdlib/configuration"
 ---
 
@@ -180,7 +180,7 @@ Yorumlayıcı altında, başarılı bir kayıt defteri araması ve bağdaştır�
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC 3339 dizgesi (`coerced_to: "string"`). |
 | `ConfigDuration` | `has_duration` | Sıkışık süre metni (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
 | `ConfigTagged(tag, payload)` | *(her zaman kayıplı)* | Etiketi soyar ve `payload` yükünü özyinelemeli olarak zorlar (`coerced_to: "untagged-payload"`). |
-| Heterojen `ConfigArray` | `has_heterogeneous_arrays` | Öğe `type_name` dizgelerinden oluşan dizi (`coerced_to: "string-array"`). |
+| Heterojen `ConfigArray` | `has_heterogeneous_arrays` | `stringify_config_value` aracılığıyla dizgeleştirilmiş öğe değerlerinden oluşan dizi (null için `""`, mantıksallar için `"true"`/`"false"`, tamsayılar/kayan noktalılar için ondalık metin, dizgeler için ham metin, baytlar için Base64, zamansallar için RFC 3339, süreler için sıkışık metin, etiketli değerler için etiketsiz yükler, iç içe diziler için `[a, b]` ve iç içe tablolar için `{k=v}`; `coerced_to: "string-array"`). |
 
 ## Yerleşik biçim bağdaştırıcıları {#built-in-format-adapters}
 

@@ -4,7 +4,7 @@ title: "Tọa độ MSFS (Framework, ν, τ)"
 description: "Tài liệu Verum: Tọa độ MSFS (Framework, ν, τ)."
 locale: "vi"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "4b79b71dc914b354"
+canonicalSha256: "71ee8cbf4b770a9c"
 slug: "/vi/docs/verification/msfs-coord"
 ---
 
@@ -46,9 +46,12 @@ Một định lý T có một *tọa độ* `(Fw, ν, τ)` trong `𝔐`:
 Tọa độ được tính và hiển thị thông qua:
 
 ```bash
-verum audit --coord src/   # đầu ra văn bản thuần
-verum audit --coord --format json src/   # thân thiện với CI
+verum audit --coord               # đầu ra văn bản thuần
+verum audit --coord --format json # thân thiện với CI
 ```
+
+Lệnh duyệt mọi `.vr` bên dưới thư mục manifest của dự án hiện tại
+(không chấp nhận đối số đường dẫn theo vị trí).
 
 ---
 
@@ -96,19 +99,19 @@ trung thành tuyệt đối với quan hệ thứ tự `<` lên tới ε₀:
 `ω·a₁ + b₁ < ω·a₂ + b₂  ⇔  a₁ < a₂ ∨ (a₁ = a₂ ∧ b₁ < b₂)`.
 `ord_max` trả về cực đại từ điển; `ord_eq` là bằng nhau cấu trúc.
 
-Cùng bản mã hóa đó nằm trong `<implementation>
-commands/audit.rs::CliOrdinal` để thư viện chuẩn `.vr` và CLI
-khớp nhau từng byte về cách biểu diễn ν. Bản mã hóa dùng chung là
-nguồn chân lý duy nhất.
+Cùng bản mã hóa đó nằm trong `crates/verum_cli/src/commands/audit.rs`
+(`CliOrdinal`) để thư viện chuẩn `.vr` và CLI khớp nhau từng byte về
+cách biểu diễn ν. Bản mã hóa dùng chung là nguồn chân lý duy nhất.
 
 ---
 
 ## 3. Bảng ν bộ sáu chuẩn {#3-the-standard-six-pack-ν-table}
 
-`core.theory_interop.coord::known_ordinal` cung cấp bảng tra cứu
-được tuyển chọn `(framework, ν)` cho bộ sáu chuẩn VVA
-([bề mặt kiểm chứng](framework-axioms.md)) cộng thêm phân khớp Actic
-trung tính:
+`core.theory_interop.coord.coord_for_framework` (được tiêu thụ bởi
+`core.theory_interop.coord.coord_of`) cung cấp bảng tra cứu
+`(framework, ν, τ)` được tuyển chọn cho các gói nền tảng chuẩn
+([bề mặt kiểm chứng](framework-axioms.md)) cộng thêm `owl2_fs` và phân
+khớp Actic trung tính:
 
 | Khung | ν | Luận giải |
 |---|---|---|
@@ -279,32 +282,42 @@ phân tích các ký tự Unicode.
 
 ## 7. Ba phép toán tương tác lý thuyết {#7-the-three-theory-interop-operations}
 
-`core.theory_interop.core` cung cấp ba phép toán từ bề mặt kiểm chứng:
+`core.theory_interop.core` cung cấp ba phép toán tương tác lý thuyết cốt lõi:
 
 ```verum
-public fn load_theory(T: TheoryDescriptor) -> Articulation;        // §10.1
-public fn translate(source, target, partial)                       // §10.2
-    -> Result<ArticulationFunctor, ObstructionReport>;
-public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
-    -> Result<DescentWitness, CoherenceFailure>;
+public fn load_theory(
+    registry: &mut TheoryRegistry,
+    theory: Theory,
+) -> Maybe<LoadedTheory>;                                    // §10.1
+
+public fn translate(
+    source: &LoadedTheory,
+    target: &LoadedTheory,
+    partial_map: &List<(Int, Int)>,
+) -> Maybe<TranslationResult>;                               // §10.2
+
+public fn check_coherence(
+    registry: &TheoryRegistry,
+    translation_pairs: &List<(Text, Text)>,
+) -> CoherenceResult;                                        // §10.3
 ```
 
 ### 7.1 `load_theory` — Nhúng Yoneda {#7-1-loadtheory-yoneda-embedding}
 
-Tải một lý thuyết ngoài `T` (các tiên đề + chữ ký + phạm trù mô hình
-tùy chọn) và đăng ký nó thành một Articulation thông qua phép nhúng Yoneda
-`y: T → PSh(T)`. Phép nhúng là hoàn toàn trung thực, vì vậy
-Articulation đã đăng ký tương đương phạm trù với lý thuyết đầu vào.
+Đăng ký một `Theory` có tên (các khẳng định và đồ thị phụ thuộc) vào một
+`TheoryRegistry` và trả về `Maybe.Some(LoadedTheory)` với một handle sổ
+đăng ký đơn điệu (trả về `Maybe.None` nếu tên rỗng hoặc đã được đăng ký
+trước đó).
 
 ### 7.2 `translate` — Mở rộng Kan {#7-2-translate-kan-extension}
 
-Tính một hàm tử bộ phận `F₀: source.generators → target` rồi tính
-mở rộng Kan trái theo điểm `Lan F₀`. Trả về một
-`ArticulationFunctor` (nhân chứng) hoặc một `ObstructionReport`
-với độ đo `Obs(F) ∈ [0, 1]`.
+Tính các cận khẳng định bảo toàn/lạc quan và mức độ cản trở
+`Obs(F) ∈ [0, 1]` từ một ánh xạ chỉ số khẳng định bộ phận `partial_map`
+giữa `source` và `target`, trả về `Maybe.Some(TranslationResult)` (hoặc
+`Maybe.None` khi chỉ số không hợp lệ hoặc trùng nguồn).
 
-Ngưỡng phán quyết §10.2 (được cung cấp trong
-`core.theory_interop.coord::TranslationVerdict`):
+Ngưỡng phán quyết §10.2 (trong
+`core.theory_interop.coord.TranslationVerdict`):
 
 | Khoảng | Phán quyết | Tiếp nhận? |
 |---|---|---|
@@ -317,19 +330,19 @@ Ngưỡng phán quyết §10.2 (được cung cấp trong
 ```verum
 let verdict: TranslationVerdict = verdict_of(0.10);
 match verdict {
-    Moderate => print("translation admitted with caveats"),
-    _        => panic("expected Moderate"),
+    TranslationVerdict.Moderate => print("translation admitted with caveats"),
+    _                           => panic("expected Moderate"),
 }
-assert(verdict_admits(Moderate));
-assert(!verdict_admits(Untranslatable));
+assert(verdict_admits(TranslationVerdict.Moderate));
+assert(!verdict_admits(TranslationVerdict.Untranslatable));
 ```
 
 ### 7.3 `check_coherence` — Hạ thớ Čech {#7-3-checkcoherence-čech-descent}
 
-Xây dựng biểu đồ đối đơn hình của các giao điểm từng cặp từ một
-danh sách phép dịch và xác minh điều kiện đối chu trình trên các
-giao điểm bộ ba. Trả về một `DescentWitness` (thành công) hoặc một
-`CoherenceFailure` (kèm theo đối chu trình cụ thể bị lỗi).
+Kiểm tra các phép dịch từng cặp đã đăng ký liệt kê trong `translation_pairs`
+đối chiếu với `registry` và xác minh tính nhất quán tam giác/hợp thành
+trên các phần chồng lấn, trả về một `CoherenceResult` kèm theo các vi phạm
+được ghi nhận và mức độ cản trở.
 
 Đây là **phép toán hạ thớ** cho phép một *mạng lưới* các phép dịch lý thuyết
 hình thành một bức tranh nhất quán toàn cục: các phép dịch đồng nhất
@@ -341,17 +354,14 @@ trên các giao điểm bộ ba, do đó chúng dán lại thành một lát c�
 
 | Bề mặt | Mã nguồn |
 |--------|----------|
-| §10.1 `load_theory` (Yoneda) | `core/theory_interop/core.vr` |
-| §10.2 `translate` (Mở rộng Kan) và `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
-| §10.3 `check_coherence` (Hạ thớ Čech) | `core/theory_interop/core.vr` |
-| §10.4 `coord_of(α)` phép chiếu theo từng phân khớp | `core/theory_interop/coord.vr` |
+| §10.1 `load_theory` | `core/theory_interop/core.vr` |
+| §10.2 `translate` và `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
+| §10.3 `check_coherence` | `core/theory_interop/core.vr` |
+| §10.4 `coord_of(α)` và `msfs_coord(...)` | `core/theory_interop/coord.vr` |
 | §10.4 `theorem_coord` cận trên đa khung | `core/theory_interop/coord.vr` |
-| `verum audit --coord` đầu ra văn bản thuần + JSON | mô-đun `audit` |
+| `verum audit --coord` đầu ra văn bản thuần + JSON | `crates/verum_cli/src/commands/audit.rs` |
 | Kiểu `Ordinal` có cấu trúc (dạng chuẩn Cantor) | `core/theory_interop/coord.vr` |
-| API `register_framework_coord` cho khung do người dùng định nghĩa | `core/theory_interop/coord.vr` |
-
-`verum self-verify --corpus-coord` được bao phủ về mặt chức năng bởi
-`verum audit --coord`; cả hai tên đều phát ra cùng một tạo tác.
+| Trình trợ giúp bảo toàn ε(α) tự cảm sinh | `core/theory_interop/coord.vr` (`auto_induced_epsilon_coord`, `auto_induced_epsilon_coord_preserves`) |
 
 ---
 
@@ -365,7 +375,6 @@ trên các giao điểm bộ ba, do đó chúng dán lại thành một lát c�
   cho các cấu trúc tự tham chiếu tương tác với tầng tiên đề khung.
 - [Nhân tin cậy](trusted-kernel.md) — các quy tắc nhân
   (`K-FwAx`, `K-Refine`) tiêu thụ các tiên đề khung.
-- 
 - Đặc tả MSFS — định nghĩa 2-stack mô-đun `𝔐` và phép chiếu
   `(Fw, ν, τ)` mà API của mô-đun này tuân theo. Tài liệu thượng nguồn
   (bản tiền ấn Sereda, MSFS) là tài liệu tham chiếu chuẩn tắc cho bốn tầng

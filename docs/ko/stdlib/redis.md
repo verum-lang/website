@@ -5,7 +5,7 @@ description: "Ring 5의 다목적 Redis 클라이언트 — RESP2/RESP3 코덱, 
 status: regression-only
 locale: "ko"
 canonicalId: "stdlib/redis"
-canonicalSha256: "f37a04cbb98100be"
+canonicalSha256: "5ba8be8de5d2cf77"
 slug: "/ko/docs/stdlib/redis"
 ---
 
@@ -96,7 +96,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ### `RedisError` {#rediserror}
 
-`RedisError`는 `Display`와 `Debug`를 구현합니다: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }`, 및 `Backend(Text)`.
+`RedisError`는 `Display`, `Debug`, `PartialEq`, 및 `Eq`를 구현합니다: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }`, 및 `Backend(Text)`.
 
 ## 타입 지정 명령어 (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
@@ -299,7 +299,7 @@ pub async fn run_simple(
 
 - **인코딩:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **디코딩:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, 및 `Cursor.remaining_bytes(&self) -> List<Byte>`. 중첩 깊이는 64로, 벌크 문자열은 512 MiB로 제한됩니다.
-- **`RespError` (8개 배리언트, `Display` + `Debug`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8개 배리언트, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## 상태 {#status}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (nguyên thủy byte). Các bản cài đặt thuần Verum cho Ed25519, NIST P-256, X25519, ECVRF và BLS12-381. Các bộ kiểm thử tuân thủ dưới core-tests/security/ecc/* vẫn chưa được xác minh trong bảng kiểm kê; X25519 tái tạo lại các vector RFC 7748 dưới trình thông dịch và BLS12-381 thực thi nguyên bản trong AOT Tầng 1."
 locale: "vi"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "3671fdd4973d7c34"
+canonicalSha256: "1dfd361837922c22"
 slug: "/vi/docs/stdlib/security/ecc"
 ---
 
@@ -589,6 +589,22 @@ fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 // Aggregate-verify (mỗi người ký có thông điệp riêng).
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
 ```
+
+### `BlsError` {#blserror}
+
+```verum
+public type BlsError is
+    | InvalidPoint(Text)
+    | InvalidScalar
+    | InvalidPublicKey
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | AggregateMismatch(Text)
+    | ThresholdRebuildFailed(Text)
+    | BackendNotReady;
+```
+
+`BlsError` triển khai `Display`, `Debug`, `PartialEq`, và `Eq`, cho phép khẳng định bằng trực tiếp (`==` / `!=`) và chẩn đoán có định dạng trên toàn bộ tám biến thể lỗi.
 
 ### Ngưỡng (t-trên-n Shamir) {#threshold-t-of-n-shamir}
 

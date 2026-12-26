@@ -4,7 +4,7 @@ title: 신뢰 커널
 description: "Verum 문서: 신뢰 커널."
 locale: "ko"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "e1ac95be2167f2d3"
+canonicalSha256: "c6c410d9e8b1c620"
 slug: "/ko/docs/verification/trusted-kernel"
 ---
 
@@ -161,7 +161,8 @@ Constructions)를 구현합니다: 우주 다형적(universe-polymorphic) 레벨
 | `Snd(p)` | 쌍 | 두 번째 투영 |
 | `Id { ty, lhs, rhs }` | 캐리어 + 끝점 | 항등 타입 `Id(A, a, b)` |
 | `Refl(value)` | 값 | 반사성(reflexivity) 증명 `refl a` |
-| `J { motive, base, scrutinee }` | 술어 + 기저 사례 + 경로 | 경로 귀납 |
+| `J { motive, base, scrutinee }` | 술어 + 기저 사례 + 경로 | 끝점 의존 등식 수송(endpoint-dependent equality transport) |
+| `IdElim { motive, base, scrutinee }` | 경로 의존 모티브 + 기저 사례 + 경로 | 기저 항등 귀납(`motive(b, scrutinee)`) |
 | `Data { name, level, indices, constructors }` | 완전한 선언 및 인덱스 텔레스코프 | 인덱싱된 데이터 타입 식별 |
 | `Construct { data, constructor, args }` | 선언 + 생성자 인덱스 + 필드 | 소유된 생성자 적용 |
 | `Induct { scrutinee, motive, cases }` | 값 + 결과 패밀리 + 분기 | 일반 의존 귀납 |
@@ -233,12 +234,12 @@ Constructions)를 구현합니다: 우주 다형적(universe-polymorphic) 레벨
 `Π(A : Type@u). Π(_ : A). A`로 타입 검사되며, 커널은 `u`를 인스턴스화할 필요가
 전혀 없습니다.
 
-최대로 포화된 `Concrete(MAX)`에는 후자가 없으므로, `Universe(Concrete(MAX))`는
-`Universe(Concrete(0))`으로 래핑(wrapping)되는 대신 `UniverseOverflow`로
-거부됩니다(이는 `DEFECT-2`가 해결한 비건전성 코너 케이스입니다).
+최대로 포화된 `Concrete(MAX)`에는 표현 가능한 구체적 후자가 없으므로,
+`Universe(Concrete(MAX))`는 `Universe(Concrete(0))`으로 래핑(wrapping)되는 대신
+`UniverseOverflow`로 거부되어 엄격한 우주 계층화를 보존합니다.
 
 커널은 양방향 API를 노출합니다. `infer`는 컨텍스트에서 항의 타입을 합성하고,
-`check`는 항이 주어진 타입을 가지는지 검증합니다. 이 둘은 함께 13개 규칙의 전체
+`check`는 항이 주어진 타입을 가지는지 검증합니다. 이 둘은 함께 17개 규칙의 전체
 타입 검사 규율을 구현합니다.
 
 ### 3.1 이 레이어가 수행하지 않는 작업 {#3-1-what-this-layer-does-not-do}
@@ -474,8 +475,8 @@ CompCert나 Vellvm에 대한 참조는 Verum의 구현에 대해 그들의 결�
 - [프레임워크 공리](./framework-axioms.md) — 인용 목록.
 - [건전성 게이트](./soundness-gates.md) — 모든 감사 게이트의 술어 수준
   형식화.
-- [감사 프로토콜](../architecture-types/audit-protocol.md) — 전체 약 45개
-  게이트 카탈로그.
+- [감사 프로토콜](../architecture-types/audit-protocol.md) — 전체 54개
+  게이트 감사 카탈로그.
 - [아키텍처 → 신뢰 커널](../architecture/trusted-kernel.md) — 구별되는 계산
   체계, 솔버 및 가정 경계.
 - [아키텍처 → SMT 통합](../architecture/smt-integration.md) — 백엔드 교체를

@@ -4,7 +4,7 @@ title: 風格指南
 description: 命名、格式化、匯入、慣用法——標準程式庫所遵循的慣例。
 locale: "zh-tw"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/zh-tw/docs/guides/style-guide"
 ---
 
@@ -136,6 +136,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// 示意性的外部 cog
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -209,7 +210,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## 上下文子句 {#context-clauses}
 
-- 依邏輯順序排列：資源優先、副作用其次、量測最後。
+- 依邏輯順序排列注入的依賴項：資料資源優先、日誌或通知上下文其次、量測與指標最後。（上下文透過 `using [...]` 宣告執行期依賴注入；由編譯器推斷的計算屬性如 `Pure`、`IO`、`Async` 或 `Mutates` 則分開追蹤，絕不出現在 `using` 中。）
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

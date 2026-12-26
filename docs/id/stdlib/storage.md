@@ -5,7 +5,7 @@ description: "Subsistem penyimpanan objek agnostik-backend — protokol ObjectSt
 status: regression-only
 locale: "id"
 canonicalId: "stdlib/storage"
-canonicalSha256: "58b1b6b06650ed2f"
+canonicalSha256: "173c51f0d153ac4d"
 slug: "/id/docs/stdlib/storage"
 ---
 
@@ -158,8 +158,8 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Taksonomi galat {#error-taxonomy}
 
-`StorageError` mengimplementasikan `Display` dan `Debug` (tidak
-mengimplementasikan `PartialEq` atau `Eq`):
+`StorageError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`
+(kesetaraan struktural di seluruh varian dan muatan):
 
 | Varian | Muatan | Makna |
 | --- | --- | --- |

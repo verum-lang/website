@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anel 1.5 (primitiva de bytes). Implementações em Verum puro de Ed25519, NIST P-256, X25519, ECVRF e BLS12-381. As suítes de conformidade em core-tests/security/ecc/* permanecem não verificadas no inventário; X25519 reproduz vetores da RFC 7748 no interpretador e BLS12-381 executa nativamente no Nível 1 AOT."
 locale: "pt-br"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "3671fdd4973d7c34"
+canonicalSha256: "1dfd361837922c22"
 slug: "/pt-br/docs/stdlib/security/ecc"
 ---
 
@@ -725,6 +725,22 @@ fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 // Aggregate-verify (cada signatário tem sua própria mensagem).
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
 ```
+
+### `BlsError` {#blserror}
+
+```verum
+public type BlsError is
+    | InvalidPoint(Text)
+    | InvalidScalar
+    | InvalidPublicKey
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | AggregateMismatch(Text)
+    | ThresholdRebuildFailed(Text)
+    | BackendNotReady;
+```
+
+`BlsError` implementa `Display`, `Debug`, `PartialEq` e `Eq`, permitindo asserções diretas de igualdade (`==` / `!=`) e diagnósticos formatados em todas as oito variantes de erro.
 
 ### Limiar (Shamir t-de-n) {#threshold-t-of-n-shamir}
 

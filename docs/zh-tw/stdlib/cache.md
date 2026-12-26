@@ -5,7 +5,7 @@ description: "後端無關的快取子系統 — CacheBackend 協定、CacheValu
 status: regression-only
 locale: "zh-tw"
 canonicalId: "stdlib/cache"
-canonicalSha256: "b4b1452954d3c45e"
+canonicalSha256: "95544922af5a7715"
 slug: "/zh-tw/docs/stdlib/cache"
 ---
 
@@ -111,7 +111,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## 錯誤分類體系 {#error-taxonomy}
 
-`CacheError` 實作 `Display` 與 `Debug`（未實作 `PartialEq` 或 `Eq`）：
+`CacheError` 實作 `Display`、`Debug`、`PartialEq` 與 `Eq`（跨變體與酬載的結構相等）：
 
 | 變體 | 欄位／酬載 | 意義 |
 | --- | --- | --- |

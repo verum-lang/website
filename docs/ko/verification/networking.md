@@ -4,7 +4,7 @@ title: "정제 타입 기반 네트워킹 — V1–V10"
 description: "warp TLS 1.3 + QUIC + X.509 스택이 SMT 계층을 통해 10개의 검증 의무를 어떻게 해소하는지 설명합니다."
 locale: "ko"
 canonicalId: "verification/networking"
-canonicalSha256: "e31a8992e63afe61"
+canonicalSha256: "252128d2a94586a6"
 slug: "/ko/docs/verification/networking"
 ---
 
@@ -12,46 +12,64 @@ slug: "/ko/docs/verification/networking"
 
 순수 Verum으로 구현된 TLS 1.3 + QUIC + X.509 스택(코드명 **warp**)은
 설계상 반드시 성립해야 하는 **10가지** 검증 의무를 포함하고 있습니다.
-각 의무는 호출 지점에서 정제 타입으로 표현되므로, SMT 계층이 컴파일 타임에 이를 해소합니다.
-즉, 이는 런타임 단언문(assert)이나 단위 테스트가 아닙니다.
+각 의무는 동적 단언문(assertion)에만 의존하지 않고 런타임 테스트를 보완하기 위해
+SMT 계층이 컴파일 타임에 검증하는 `theorem` 선언으로 정식화됩니다.
 
 이 10가지 의무는 해당 스택이 주변 네트워크에 대해 지켜야 하는 프로토콜 정확성 계약에서 비롯됩니다.
-여기에는 TLS 1.3 핸드셰이크 상태 머신의 정형성(well-formedness), QUIC 패킷 번호의 단조 증가성,
-혼잡 제어 윈도우의 비퇴화(non-degenerate) 경계, 증폭 방지(anti-amplification) 회계,
+여기에는 TLS 1.3 키 스케줄 레이블 구별성, KeyUpdate 세대 단조 증가성, QUIC ACK 범위 불변식,
+패킷 번호 단조 증가성, 혼잡 제어 윈도우 경계, 연결 ID 한도, 증폭 방지(anti-amplification) 회계,
 AEAD 시퀀스의 엄격한 단조 증가성, 전송 파라미터 경계, 그리고 X.509 체인 검증이 포함됩니다.
-아래 매트릭스는 각 의무의 이름과 증명을 연결하여 보여줍니다.
-
-이 페이지에서는 각 의무를 해당 정리(theorem) 파일, 계약을 담고 있는 타입,
-그리고 솔버가 사용하는 증명 택틱(tactic)에 매핑합니다.
+아래 매트릭스는 각 의무의 이름을 나열하고 `vcs/specs/L2-standard/`에 있는 해당 정리 파일로 연결합니다.
 
 ## 해소 매트릭스 {#discharge-matrix}
 
-| 정리 | 주제 | 파일 | 증명 시간 |
-|:------:|---------|------|:----------:|
-| V1 | TLS 1.3 `derive_secret` 레이블 구별성 | [`v1_derive_secret_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr) | ~2.4 s |
-| V2 | KeyUpdate 세대 단조 증가성 | [`v2_key_update_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr) | ~2.7 s |
-| V3 | `AckRanges.insert` 불변식 보존 | [`v3_ackranges_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr) | ~3.1 s |
-| V4 | PN 공간별 `next_pn > largest_acked` | [`v4_pn_monotonic_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr) | ~1.8 s |
-| V5 | NewReno `cwnd ≥ MIN_WINDOW` | [`v5_newreno_window_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr) | ~2.2 s |
-| V6 | 활성 CID 개수 ≤ 한도 | [`v6_cid_cap_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v6_cid_cap_theorem.vr) | ~1.9 s |
-| V7 | 경로 증폭 ≤ 수신 바이트의 3× | [`v7_anti_amp_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr) | ~2.0 s |
-| V8 | AEAD `seq` 엄격한 단조 증가성 | [`v8_aead_seq_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr) | ~1.6 s |
-| V9 | 전송 파라미터 경계 | [`v9_transport_params_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v9_transport_params_theorem.vr) | ~2.5 s |
-| V10 | X.509 체인 검증 | [`v10_chain_validation_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr) | ~3.4 s |
+| 정리 | 주제 | 모듈 | 파일 |
+|:------:|---------|--------|------|
+| V1 | TLS 1.3 `derive_secret` 레이블 구별성 | `core.net.tls` | [`v1_derive_secret_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr) |
+| V2 | KeyUpdate 세대 단조 증가성 | `core.net.tls` | [`v2_key_update_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr) |
+| V3 | `AckRanges` 불변식 보존 | `core.net.quic` | [`v3_ackranges_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr) |
+| V4 | PN 공간별 `next_pn > largest_acked` | `core.net.quic` | [`v4_pn_monotonic_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr) |
+| V5 | NewReno `cwnd ≥ MIN_WINDOW` | `core.net.quic` | [`v5_newreno_window_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr) |
+| V6 | 활성 CID 개수 ≤ 한도 | `core.net.quic` | [`v6_cid_cap_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v6_cid_cap_theorem.vr) |
+| V7 | 경로 증폭 ≤ 수신 바이트의 3× | `core.net.quic` | [`v7_anti_amp_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr) |
+| V8 | AEAD `seq` 엄격한 단조 증가성 | `core.net.tls` | [`v8_aead_seq_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr) |
+| V9 | RFC 9000 전송 파라미터 경계 | `core.net.quic` | [`v9_transport_params_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v9_transport_params_theorem.vr) |
+| V10 | X.509 체인 검증 불변식 | `core.security.x509` | [`v10_chain_validation_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr) |
 
 ## 정리의 해소 방식 {#how-a-theorem-is-discharged}
 
-ACK 범위 불변식인 **V3**을 대표적인 패턴으로 살펴보겠습니다.
+QUIC ACK 범위 불변식인 **V3**을 대표적인 패턴으로 살펴보겠습니다.
 
-`AckRanges` 타입은 정제(refinement) 안에 자신의 불변식을 담고 있습니다:
+`core/net/quic/ack_ranges.vr`에서 `AckRanges`는 `List<AckRange>`를 감싸며,
+불변식을 보존하는 삽입(`insert_pn`)과 함께 `is_valid(&self) -> Bool`을 노출합니다:
 
 ```verum
-public type AckRange is { smallest: UInt64, largest: UInt64 }
-    where smallest <= largest;
+public type AckRanges is {
+    inner: List<AckRange>,
+};
 
-public type AckRanges is List<AckRange>
-    where forall i in 0..self.len()-1.
-        self[i].smallest > self[i+1].largest + 1;     // 엄격히 내림차순, 간격 ≥ 2
+implement AckRanges {
+    public fn is_valid(&self) -> Bool {
+        let mut i = 0;
+        while i < self.inner.len() {
+            let range = &self.inner[i];
+            if range.first() > range.last() { return false; }
+            if i > 0 {
+                let above = self.inner[i - 1].first();
+                if above <= range.last() || above - range.last() <= 1_u64 {
+                    return false;
+                }
+            }
+            i = i + 1;
+        }
+        true
+    }
+
+    public fn insert_pn(mut self, pn: UInt64) -> AckRanges {
+        self.record(pn);
+        self
+    }
+}
 ```
 
 :::note{title="전칭 `forall` 구문 대 쌍별 해소(pairwise discharging)"}
@@ -65,121 +83,131 @@ public type AckRanges is List<AckRange>
 
 :::
 
-`AckRanges.insert(pn)`는 사후 조건(postcondition)을 갖습니다:
+`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr`는 `requires` / `ensures`와
+`{ proof by auto }`를 사용하여 쌍별 귀납 단계, 단일 원소 삽입, 범위 병합 정리를 선언합니다:
 
 ```verum
-implement AckRanges {
-    public fn insert(&mut self, pn: UInt64) -> Result<(), AckError>
-        ensures forall i in 0..self.len()-1.
-            self[i].smallest > self[i+1].largest + 1;
-}
-```
-
-`v3_ackranges_theorem.vr`는 다음과 같이 의무를 선언합니다:
-
-```verum
-@verify(formal)
-theorem v3_insert_preserves_invariant
-    (ranges: AckRanges, pn: UInt64) -> Bool
+theorem pairwise_desc_gap_preserved(
+    a_small: UInt64, a_large: UInt64,
+    b_small: UInt64, b_large: UInt64,
+)
+    requires a_small <= a_large
+    requires b_small <= b_large
+    requires a_small > b_large + 1_u64
+    ensures  a_small > b_large + 1_u64
+    ensures  a_small >= b_small
 {
-    let mut copy = ranges.clone();
-    match copy.insert(pn) {
-        Ok(_) => well_formed(&copy),
-        Err(_) => true,
-    }
+    proof by auto
+}
+
+theorem singleton_range_is_valid(pn: UInt64)
+    ensures pn <= pn
+{
+    proof by auto
+}
+
+theorem coalesce_adjacent_valid(a: UInt64, b: UInt64, c: UInt64, d: UInt64)
+    requires a <= b
+    requires c <= d
+    requires b + 1_u64 == c
+    ensures  a <= d
+{
+    proof by auto
 }
 ```
 
-`well_formed`는 해당 타입이 지닌 것과 동일한 `forall` 술어입니다.
-검증기는 `core/net/quic/ack_ranges.vr`에 있는 `insert`의 AST를 받아
-`verum_smt::backend`를 통해 인코딩하고, `(ranges, pn)`에 대한 검증 조건(VC)을 방출합니다.
-컴파일러는 [`verification/smt-routing`](/ko/docs/verification/smt-routing)에 설명된
-`refinement_reflection` 전략을 통해 라우팅하고 `unsat`(사후 조건의 부정이 충족 불가능함)을 반환하며,
-이것이 곧 타당성(validity)의 증명이 됩니다.
+검증기는 `verum_smt`를 통해 각 의무를 인코딩하고 부정된 목표(negated goal)를 검사하며,
+솔버가 `unsat`(명시된 사전 조건 아래에서 사후 조건을 위반하는 할당이 없음)을 반환하면
+정리를 수락합니다.
 
 ## V7 상세 — 증폭 방지 {#v7-in-detail-anti-amplification}
 
-`Path`는 `bytes_sent`와 `bytes_received`를 추적하며 아웃바운드 전송을 제어합니다:
+`core/net/quic/path.vr`에서 `QuicPath`는 `PathState`를 통해 경로 검증 상태를 추적하며,
+경로가 `Unvalidated` 상태인 동안 `(received_bytes, sent_bytes)`를 유지합니다:
 
 ```verum
-public type Path is {
-    state:           PathState,
-    bytes_sent:      UInt64,
-    bytes_received:  UInt64,
-    // ...
-};
+public type PathState is
+      Unvalidated { received_bytes: UInt64, sent_bytes: UInt64 }
+    | Validating { challenge: [Byte; 8], sent_at: Instant, attempts: UInt32 }
+    | Validated
+    | Failed;
 
-implement Path {
-    public fn can_send(&self, requested: UInt64) -> Result<(), PathError>
-        ensures match state {
-            PathState.Validated => true,
-            _ => self.bytes_sent + requested <= 3 * self.bytes_received,
-        };
+public type PathError is
+      AmplificationLimitExceeded
+    | ChallengeTimeout
+    | UnexpectedResponse;
+```
+
+`vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr`는 RFC 9000 §21.1.1.3 증폭 방지 단계를 증명합니다 — 경로가 `PathState.Validated`에 도달하기 전에 `n`바이트를 방출하더라도 부호 없는 오버플로 없이 `3 × received` 상한이 유지됩니다:
+
+```verum
+theorem can_send_preserves_amp_budget(
+    received: UInt64,
+    sent_before: UInt64,
+    n: UInt64,
+)
+    requires sent_before <= 3_u64 * received
+    requires sent_before + n <= 3_u64 * received
+    requires n <= 18446744073709551615_u64 - sent_before
+    ensures  sent_before + n <= 3_u64 * received
+{
+    proof by auto
 }
 ```
 
-V7은 경로가 검증되지 않은(unvalidated) 상태일 때 `bytes_sent`를 3× 상한 위로 밀어 올리는
-어떠한 `can_send`도 `Ok(_)`를 반환할 수 없음을 의미합니다.
-솔버는 `requested ≤ 3*bytes_received - bytes_sent`(`Ok`를 반환하는 유일한 분기)라는
-함의를 증명함으로써 이 의무를 해소합니다.
-
-런타임 동반 테스트인 `path_anti_amp.vr`은 육안 교차 검토를 통한 심층 방어(defence-in-depth)를 위해
-수십 가지의 삽입 시퀀스로 동일한 속성을 실행 검증합니다.
+런타임 동반 테스트 `vcs/specs/L2-standard/net/quic/path_anti_amp.vr`은
+심층 방어(defence-in-depth)를 위해 구체적인 송수신 시퀀스 전반에 걸쳐 동일한 예산을 검증합니다.
 
 ## V10 — X.509 체인 {#v10-x-509-chain}
 
-10가지 의무 중 가장 구조적인 정리입니다. `VerifiedChain`은 다음을 담고 있습니다:
+`core/security/x509/chain.vr`은 적대적 체인 깊이 상한(`MAX_CHAIN_LENGTH = 16`)으로
+RFC 5280 §6.1 경로 검증을 강제합니다.
+`vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr`은
+구조적 및 산술적 불변식을 해소합니다:
 
-```verum
-public type VerifiedChain is List<Certificate>
-    where self.len() > 0
-       && forall i in 0..self.len()-2.
-              self[i+1].public_key.verify(
-                  self[i].tbs_signed,
-                  self[i].signature,
-                  self[i].signature_alg)
-       && (self[self.len()-1] in trust_store);
-```
-
-비어 있지 않음, 모든 인접 간선의 서명 유효성, 신뢰 저장소(trust store) 내의 앵커라는
-세 가지 하위 조건으로 구성됩니다. `chain.validate(chain, &trust)`는 반환 타입이
-정제된 `VerifiedChain`인 구성적 함수이므로, 이를 호출하고 언래핑하는 것 자체가
-증명 아티팩트(proof artifact)가 됩니다.
+- **비어 있지 않은 유계 체인** (`verified_chain_nonempty`,
+  `chain_bounded_depth`): `1 <= len <= 16`.
+- **쌍별 서명 간선 경계**
+  (`pairwise_signature_edge_bounded`): `0 <= i <= len - 2`에 대한 모든 인접 발급자 인덱스
+  `i + 1`은 `1..=len - 1` 범위 내에 놓입니다.
+- **자체 서명 앵커 인덱스** (`self_signed_anchor_index`): `len > 0`일 때마다 `len - 1`은
+  유효한 꼬리 인덱스입니다.
+- **유효 기간 창과 중첩** (`validity_window_contains_now`,
+  `issuer_validity_contains_subject`): `not_before <= now <= not_after`이며,
+  각 발급자의 유효 기간 창은 해당 주체의 유효 기간 창을 포함합니다.
 
 ## 의존성 {#dependencies}
 
-각 검증 호출은 언어의 타입 지정 AST 인코딩을 법(modulo)으로 하는 QF_AUFLIA 위의
-SMT 계층을 통해 라우팅됩니다. 배경 지식은 다음을 참고하십시오:
+각 검증 호출은 언어의 타입 지정 AST 인코딩 위에서 SMT 계층을 통해 라우팅됩니다. 배경 지식은 다음을 참고하십시오:
 
 - [검증 파이프라인](/ko/docs/architecture/verification-pipeline)
-- [SMT 라우팅](/ko/docs/verification/smt-routing) — SMT와 정제 리플렉션(refinement reflection),
-  그리고 폴백 추상 해석기 중 언제 무엇을 사용해야 하는지 설명합니다.
+- [SMT 라우팅](/ko/docs/verification/smt-routing) — 의무가 어떻게 분류되고
+  솔버 프로파일 간에 라우팅되는지 설명합니다.
 - [반례](/ko/docs/verification/counterexamples) — 코드 변경 후 이러한 정리 중 하나가
-  해소에 실패했을 때 `unsat` 실패를 읽는 방법을 설명합니다.
+  해소에 실패했을 때 `sat` 반례를 읽는 방법을 설명합니다.
 
 ## 로컬에서 재현하기 {#reproducing-locally}
 
+`verum verify`로 개별 네트워킹 정리 파일을 직접 검증하십시오:
+
 ```bash
-$ cd vcs
-$ make test-l2-net
-[…]
-v1_derive_secret_theorem.vr      verify-pass   (2412 ms)
-v2_key_update_theorem.vr         verify-pass   (2737 ms)
-v3_ackranges_theorem.vr          verify-pass   (3104 ms)
-v4_pn_monotonic_theorem.vr       verify-pass   (1851 ms)
-v5_newreno_window_theorem.vr     verify-pass   (2189 ms)
-v6_cid_cap_theorem.vr            verify-pass   (1923 ms)
-v7_anti_amp_theorem.vr           verify-pass   (2037 ms)
-v8_aead_seq_theorem.vr           verify-pass   (1647 ms)
-v9_transport_params_theorem.vr   verify-pass   (2519 ms)
-v10_chain_validation_theorem.vr  verify-pass   (3389 ms)
+verum verify vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr
+verum verify vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr
+verum verify vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr
+verum verify vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr
 ```
 
-기반 모듈을 수정한 뒤 이 10개 중 하나라도 `verify-fail`로 전환되면,
-해당 변경은 타입 오류와 동일한 규율로 컴파일 타임에 거부됩니다.
-CI 게이트는 매 커밋마다 `warp` 네트워킹 코퍼스에 대해 각 의무를 실행합니다.
+또는 VCS를 통해 전체 L2 표준 적합성 스위트를 실행하십시오:
 
-## 참고 항목 {#see-also}
+```bash
+cd vcs
+make test-l2
+```
 
-- [QUIC 레퍼런스](/ko/docs/stdlib/net/quic/) — 각 정리가 적용되는 모듈 구조입니다.
-- [TLS 1.3 레퍼런스](/ko/docs/stdlib/net/tls/) — 핸드셰이크 측 레퍼런스입니다.
+기반 모듈을 수정한 뒤 어떤 정리라도 검증에 실패하면,
+`verum verify`는 종료 코드 `105`로 종료하며 실패한 의무와 반례를 보고합니다.
+
+## 함께 보기 {#see-also}
+
+- [QUIC 레퍼런스](/ko/docs/stdlib/net/quic/) — 각 QUIC 정리가 적용되는 모듈 구조입니다.
+- [TLS 1.3 레퍼런스](/ko/docs/stdlib/net/tls/) — 핸드셰이크 및 키 스케줄 모듈입니다.

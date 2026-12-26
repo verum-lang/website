@@ -5,7 +5,7 @@ description: "Subsistema de armazenamento de objetos agnóstico ao backend — p
 status: regression-only
 locale: "pt-br"
 canonicalId: "stdlib/storage"
-canonicalSha256: "58b1b6b06650ed2f"
+canonicalSha256: "173c51f0d153ac4d"
 slug: "/pt-br/docs/stdlib/storage"
 ---
 
@@ -160,7 +160,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Taxonomia de erros {#error-taxonomy}
 
-`StorageError` implementa `Display` e `Debug` (não implementa `PartialEq` nem `Eq`):
+`StorageError` implementa `Display`, `Debug`, `PartialEq` e `Eq` (igualdade estrutural entre variantes e cargas úteis):
 
 | Variante | Carga útil | Significado |
 | --- | --- | --- |

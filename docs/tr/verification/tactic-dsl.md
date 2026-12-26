@@ -1,668 +1,589 @@
 ---
 sidebar_position: 6
-title: Taktik DSL
+title: "Taktik DSL"
 description: "Verum belgeleri: Taktik DSL."
 locale: "tr"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "2625c56638b7ed1a"
+canonicalSha256: "aee81c500cf093cf"
 slug: "/tr/docs/verification/tactic-dsl"
 ---
 
 # Taktik DSL {#tactic-dsl}
 
-> Bir taktik, bir kanıt hedefini alıp bir çekirdek terimi — ya da sıfır
-> veya daha fazla daha küçük hedef — üreten küçük bir programdır.
-> Verum'un taktik DSL'i birinci sınıf ve yansımalıdır: taktikler
-> doğrudan Verum içinde (`@tactic meta fn` olarak) yazılır, hedefleri
-> içebakış (introspectable) yapılabilir veri olarak görür ve çekirdeğin
-> doğruladığı `CoreTerm` değerleri yayar.
+> Bir taktik, bir kanıt hedefini dönüştüren veya kapatan yapılandırılmış
+> bir kanıt stratejisidir. Verum'un taktik DSL'i `tactic` anahtar
+> sözcüğü aracılığıyla doğrudan dilbilgisinin içine yerleştirilmiştir,
+> cebirsel bir birleştirici (combinator) katmanı üzerinden bileşir ve
+> `core.proof.tactics` altında sekiz konuya özgü modüle yayılmış 56
+> taktikten oluşan bir standart kütüphane sunar.
 
-[Kanıtlar](./proofs.md) belgesinde açıklanan yerleşik taktikler DSL'in
-yalnızca çekirdeğidir; kullanıcının yazabileceği her şeyi stdlib de
-yazabilir. Bu sayfa özel taktik yazarları — kütüphane geliştiricileri,
-çatı bütünleştiricileri ve standart kümede olmayan bir kanıt örüntüsüne
-gereksinim duyan herkes — içindir.
+[Kanıtlar](./proofs.md) bölümünde açıklanan yerleşik taktikler DSL'in
+ilkel yapılarını oluşturur; kullanıcı kütüphaneleri ve standart
+kütüphane, tamamen aynı yüzey üzerinde daha üst düzey stratejiler kurar.
+Bu sayfa özel `tactic` bildirimlerini, kanıt durumu türlerini,
+birleştirici cebirini, meta programlama ilkellerini ve standart kütüphane
+yerleşimini kapsar.
 
-:::note
-Taktik DSL birden çok taneciklik düzeyinde birleştirilebilir: yüzey
-taktik ifadeleri (`auto; simp`), yeniden kullanılabilir adlandırılmış
-taktikler için `@tactic` bildirimleri ve hedef biçimini inceleyip
-değiştiren meta-programlanmış taktikler için `@tactic meta fn`.
-Önermesel ve birinci dereceden terimler için quote/unquote gidiş-dönüşü
-yapısal olarak zorunlu kılınır; bağımlı (Π/Σ/Path) terimler için daha
-zengin alıntılama doğal uzantıdır.
+:::note{title="Yüzey biçimleri ve güven sınırı"}
+Özel taktikler öznitelik olarak değil, `tactic` anahtar sözcüğüyle
+(`tactic name(...) { ... }`) bildirilir. Tüm taktikler — yerleşik,
+standart kütüphane ve kullanıcı tarafından yazılanlar — Verum'un
+güvenilir hesaplama tabanının dışında yaşar: bir taktiğin kurduğu her
+kanıt terimi `verum_kernel` tarafından yeniden denetlenir ve SMT destekli
+taktikler çözücü güven sınırına tabi kalır (`replay_smt_cert`, opak
+çözücü izlerini çekirdek türetimleri olarak kabul etmek yerine
+`Err(KernelError.UnsupportedSmtCertificate)` döndürür).
 :::
 
 ---
 
 ## 1. Yürütme modeli {#1-the-execution-model}
 
-Bir taktik **aşama 1'de** — meta-programlama aşamasında — çalışır.
-Tür denetleyicisi teoremin bildirimini işledikten sonra ve çekirdek
-kanıt terimini doğrulamadan önce, `verum verify` komutunun kanıt
-arama evresi sırasında yürütülür.
+Bir taktik, tür denetleyicisi teoremin ifadesini ayrıntılandırdıktan
+sonra ve kanıt terimi doğrulamasından önce, `verum verify` komutunun
+kanıt arama evresi sırasında çalışır.
 
 ```mermaid
 flowchart LR
-    A["Teorem bildirimi<br/>detaylandırılmış AST"] --> B["Kanıt arama düzenleyicisi"]
-    B --> C["Taktik DSL çalışma zamanı"]
-    C --> D{"Taktik çıktısı"}
-    D -->|bir alt hedef| B
-    D -->|çoklu alt hedef| B
-    D -->|kapandı| E["CoreTerm değeri"]
-    E --> F["Çekirdek doğrulaması"]
-    F --> G["Teorem kabul edildi"]
+    A[Teorem ifadesi<br/>ayrıntılandırılmış AST] --> B[Taktik ayrıştırıcısı<br/>TacticExpr]
+    B --> C[compile_tactic +<br/>tactic_laws::normalize]
+    C --> D[TacticCombinator<br/>yürütücüsü]
+    D -->|alt hedefler| D
+    D -->|kanıt terimi| E[Çekirdek doğrulaması]
+    E --> F[Teorem denetlendi]
 ```
 
-Taktik çalışma zamanı her taktiğe şunları sağlar:
+Yüzey taktik ifadeleri (`grammar/verum.ebnf` içindeki `tactic_expr`),
+`verum_smt::user_tactic::TacticExpr` içine ayrıştırılır,
+`compile_tactic` aracılığıyla iç `TacticCombinator` ağaçlarına derlenir
+ve yürütmeden önce `verum_smt::tactic_laws::normalize()` üzerinden
+normalleştirilir.
 
-- **Hedef.** Mevcut kanıt yükümlülüğü: bir `Proposition` artı bir
-  `Hypothesis` varsayımları listesi.
-- **Bağlam.** Kapsam bilgisi — kapsamdaki tür parametreleri, kullanılabilir
-  yansıtılmış yüklemler, numaralandırılabilir çatı aksiyomları.
-- **Önbellek.** Daha önce kanıtlanmış alt hedefler için bir memo tablosu
-  (bu kanıt aramasına özgü kapsamda).
+Verum standart kütüphanesi düzeyinde (`core.math.tactics`), taktik
+yürütmesi `ProofState` ve `TacticResult` aracılığıyla modellenir:
 
-Taktik dört sonuçtan birini döndürür:
-
-| Sonuç         | Semantik                                                       |
-|---------------|----------------------------------------------------------------|
-| `Closed(ct)`  | Taktik bir kanıt buldu. `ct`, çekirdeğin doğruladığı bir `CoreTerm`'dir. |
-| `Subgoals(g)` | Taktik hedefi sıfır veya daha fazla alt hedefe ayrıştırdı.     |
-| `Unknown`     | Taktik bu hedefe uygulanmaz. Bir sonrakini deneyin.            |
-| `Failed(r)`   | Taktik uygulanır ancak ilerleyemez. `r` bir tanıdır.           |
+| Varyant | Anlambilim |
+|---|---|
+| `TacticResult.Success { remaining_goals }` | Taktik başarılı oldu; boş bir `remaining_goals` listesi kanıtı kapatırken, boş olmayan girdiler açık alt hedefleri temsil eder. |
+| `TacticResult.Failure { reason }` | Taktik hedefi kapatamadı veya ilerletemedi; `reason` tanı metnini taşır. |
 
 ---
 
 ## 2. Bir taktik yazma {#2-writing-a-tactic}
 
+### 2.1 Bildirim dilbilgisi {#2-1-declaration-grammar}
+
+Özel taktikler `tactic` anahtar sözcüğüyle bildirilir (`grammar/verum.ebnf`
+içindeki `tactic_decl`):
+
 ```verum
-@tactic
-meta fn my_tactic(goal: &Goal) -> TacticResult {
-    // introspect; emit Subgoals or Closed
+tactic name<T: Bound>(param: Type = default) {
+    // let bağlamaları, if/else, match, fail(...) ve taktik ifadeleri
 }
 ```
 
-`meta fn`, işlevi aşama-1 meta-programı olarak işaretler. `@tactic`, onu
-kanıt-arama düzenleyicisine kaydeder; böylece `proof by my_tactic`
-içinde adıyla erişilebilir hale gelir.
-
-### 2.1 Hedef içebakışı {#2-1-goal-introspection}
-
-Bir `Goal` üç erişimciye sahiptir:
+Parametreler hem taktik DSL türlerini (`Expr`, `Type`, `Tactic`,
+`Hypothesis`, `Int`, `Prop`) hem de isteğe bağlı varsayılan değerlerle
+birlikte keyfi somut Verum türlerini (`Float`, `Text`, `List<Expr>`,
+`Maybe<TacticProp>` gibi) kabul eder.
 
 ```verum
-// Source: `core/math/tactics.vr`.
-public type Goal is {
-    /// The proposition to be proved.
-    proposition: TacticProp,
-    /// Local hypotheses in scope, keyed by name.
-    hypotheses:  List<Hypothesis>,
-    /// An optional display hint used by the interactive mode.
-    label:       Maybe<Text>,
-};
+tactic trivial_close() {
+    first {
+        refl;
+        assumption;
+        simp
+    }
+}
 
-public type Hypothesis is { name: Text, hyp: TacticProp };
+tactic rewrite_then_smt(eq: Expr) {
+    rewrite(eq);
+    try { simp } else { skip };
+    smt
+}
+```
 
+Parametreli çok biçimli taktikler tür parametrelerini kısıtlayabilir ve
+başka adlandırılmış taktikleri bileştirebilir:
+
+```verum
+tactic category_law<C: Category>() {
+    repeat {
+        first {
+            rewrite(C.assoc);
+            rewrite(C.id_left);
+            rewrite(C.id_right);
+        }
+    };
+    simp
+}
+```
+
+Bir teoremin kanıt bloğu içinde özel taktikleri adıyla (isteğe bağlı
+tür argümanları ve parantezlerle) çağırın:
+
+```verum
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_law()
+}
+```
+
+### 2.2 Kanıt durumu ve hedef türleri (`core.math.tactics`) {#2-2-proof-state-and-goal-types-core-math-tactics}
+
+Standart kütüphane, kanıt durumu veri modelini `core/math/tactics.vr`
+içinde sunar:
+
+```verum
+// Kaynak: `core/math/tactics.vr`
 public type TacticProp is (Int);
 
 public type TacticResult is
     | Success { remaining_goals: List<TacticProp> }
     | Failure { reason: Text };
+
+public type Hypothesis is {
+    name: Text,
+    hyp:  TacticProp,
+};
+
+public type Goal is {
+    proposition: TacticProp,
+    hypotheses:  List<Hypothesis>,
+    label:       Maybe<Text>,
+};
+
+public type ProofState is {
+    goals:       List<Goal>,
+    focus_depth: Int,
+    dirty:       Bool,
+};
+
+public type ProofContext is {
+    module_path: Text,
+    verbosity:   Int,
+    auto_smt:    Bool,
+};
 ```
 
-:::caution{title="Bu blok kütüphaneyle hiçbir alanda eşleşmiyordu"}
-Eski halinde `prop: Proposition`, `hyps: List<Hypothesis>` ve `scope:
-ScopeInfo` yazıyordu. Bildirilen adlar `proposition`, `hypotheses` ve
-`label`'dır; bildirilen tür `TacticProp`'tur (aşağıda açıklanan zengin
-`Proposition` toplam türü değil, `Int` üzerinde bir newtype); ve
-**`ScopeInfo` hiçbir yerde bildirilmemiştir** — ne `core/` içinde ne de
-bu sayfada — bu yüzden bloğu kopyalayan bir okuyucu var olmayan bir türe
-atıfta bulunan bir alana sahip oluyordu. `Hypothesis` de benzer biçimde
-üç değil iki alana (`name`, `hyp`) sahiptir ve `HypSource` diye bir şey
-yoktur.
+`core.math.tactics` içindeki yardımcı işlevler doğrudan `ProofState`
+üzerinde işlem yapar:
 
-Bir sonraki blokta gösterilen `Proposition` toplam türü, `Goal`'ün şu
-anda taşıdığı tür değil, daha zengin bir önerme görünümünün TASARIM
-TASLAĞIDIR. Bunu DSL'in yöneldiği biçim olarak okuyun; bugün bir
-taktiğin aldığı şey `TacticProp`'tur.
-:::
+- `new_proof_state(goals: List<TacticProp>) -> ProofState` — en üst
+  düzey önermelerden başlangıç kanıt durumunu oluşturur.
+- `apply_tactic(state: ProofState, tactic_fn: fn(ProofState) -> TacticResult) -> TacticResult`
+  — durum dönüştüren bir taktik işlevini uygular.
+- `all_solved(state: ProofState) -> Bool` — `state.goals` boş
+  olduğunda `true` döndürür.
+- `push_hypothesis(state: ProofState, name: Text, hyp: TacticProp) -> ProofState`
+  — odaklanılan hedefin başına yerel bir hipotez ekler.
+- `close_goal(state: ProofState) -> ProofState` — odaklanılan hedefi
+  boşalttıktan sonra düşürür.
 
-`Proposition`, `CoreTerm` üzerinde ayrımlı bir görünümdür:
+### 2.3 Taktik blokları içinde denetim akışı {#2-3-control-flow-inside-tactic-blocks}
 
-```verum
-public type Proposition is
-    | Eq(Proposition, Proposition)         // propositional equality
-    | And(List<Proposition>)
-    | Or(List<Proposition>)
-    | Imp(Proposition, Proposition)
-    | ForAll(Text, Ty, Proposition)
-    | Exists(Text, Ty, Proposition)
-    | Atomic(CoreTerm);                    // escape hatch
-```
-
-`@quote`, bir Verum ifadesini bir `CoreTerm`'e yükseltir:
+Taktik blok gövdeleri (`grammar/verum.ebnf` içindeki `tactic_stmt`),
+yerel `let` bağlamalarını, `if`/`else` zincirlerini, `match`
+dağıtımını ve açık `fail(expr)` çıkışlarını destekler:
 
 ```verum
-@tactic
-meta fn refl_if_identical(goal: &Goal) -> TacticResult {
-    match goal.prop {
-        Eq(lhs, rhs) if prop_eq(lhs, rhs) => {
-            TacticResult.Closed(quote { refl(?{goal.ty}) })
-        }
-        _ => TacticResult.Unknown
+tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
+    let candidates = @llm_oracle(goal);
+    let best = sample_above(candidates, confidence);
+    match best {
+        Maybe.Some(proof_term) => {
+            apply(proof_term);
+            all_goals {
+                try { smt } else {
+                    fail("oracle candidate rejected by SMT backend")
+                }
+            }
+        },
+        Maybe.None => fail(f"oracle confidence below threshold ({confidence})"),
     }
 }
 ```
 
-`quote { expr }`, `?{…}` ara yerleştirmeleri yerine konmuş biçimde
-`expr` ifadesini temsil eden bir `CoreTerm` oluşturur. `prop_eq`,
-Önermeler üzerinde yapısal eşitlik için bir stdlib yardımcısıdır.
+### 2.4 Bileşim ve birleştiriciler {#2-4-composition-and-combinators}
 
-### 2.2 Alt hedef yayımı {#2-2-subgoal-emission}
-
-Yapısal taktikler hedefi ayrıştırır:
+Taktikler, `grammar/verum.ebnf` (`tactic_expr`) tarafından tanımlanan
+blok ve liste birleştiricileriyle bileşir:
 
 ```verum
-@tactic
-meta fn split_conjunction(goal: &Goal) -> TacticResult {
-    match goal.prop {
-        And(conjuncts) => {
-            let subgoals = conjuncts.iter().map(|p| Goal {
-                prop: p.clone(),
-                hyps: goal.hyps.clone(),
-                scope: goal.scope.clone(),
-            }).collect();
-            TacticResult.Subgoals(subgoals)
-        }
-        _ => TacticResult.Unknown
-    }
-}
+// Seçenekleri sırayla dene; ilk başarı kazanır (blok biçimi `;` kullanır).
+proof by first { refl; assumption; simp; smt }
+
+// Liste biçimi köşeli parantezler içinde `,` kullanır.
+proof by first [refl, assumption, simp, smt]
+
+// Sıralı bileşim: ilkini uygula, ardından ikinciyi alt hedeflere uygula.
+proof by split; auto
+
+// Açık geri dönüşlü deneme.
+proof by try { ring } else { smt }
+
+// Sabit noktaya kadar tekrarla veya N yinelemeyle sınırla.
+proof by repeat { simp }
+proof by repeat(5) { simp }
+
+// Kalan her açık hedefe uygula veya 0 tabanlı tek bir hedefe odaklan.
+proof by all_goals { auto }
+proof by focus(0) { assumption }
 ```
-
-Alt hedef listesi düzenleyici tarafından tüketilir; ardından her alt
-hedef kalan taktik betiği tarafından kanıtlanır.
-
-### 2.3 Bileşim {#2-3-composition}
-
-Taktikler birleştiriciler (combinators) aracılığıyla birleşir:
-
-```verum
-// Try each tactic in turn; first success wins.
-proof by first(refl_if_identical, split_conjunction, smt)
-
-// Apply first, then apply second to each resulting subgoal.
-proof by split_conjunction; auto
-
-// Apply until no further progress.
-proof by repeat(split_conjunction)
-
-// Apply at most N times.
-proof by repeat(n: 5, simp)
-```
-
-Birleştiricilerin kendileri de taktiktir. Yerleşik küme
-(bkz. [Kanıtlar](./proofs.md) §"Birleştiriciler") genişletilebilir.
-
-### 2.4 Yeniden yazma {#2-4-rewriting}
-
-Bir yeniden yazma taktiği, bir yardımcı savı soldan sağa yeniden yazma
-olarak uygular:
-
-```verum
-@tactic
-meta fn rewrite_with(goal: &Goal, lemma_name: &Text) -> TacticResult {
-    // Look up the lemma's statement.
-    let lemma_prop = goal.scope.lookup_lemma(lemma_name)?;
-    // Expect it to be an equality l == r.
-    let (lhs, rhs) = match lemma_prop {
-        ForAll(_, _, Eq(l, r)) => (l, r),
-        Eq(l, r) => (l, r),
-        _ => return TacticResult.Failed("lemma_name is not an equality"),
-    };
-    // Find occurrences of lhs in the goal; replace with rhs.
-    let rewritten = goal.prop.replace(lhs, rhs);
-    if rewritten == goal.prop {
-        TacticResult.Unknown   // nothing to rewrite
-    } else {
-        TacticResult.Subgoals([Goal { prop: rewritten, ..goal.clone() }])
-    }
-}
-```
-
-Verum'un yerleşik `rewrite` taktiği bu örüntünün bir özelleşmesidir;
-kullanıcı tanımlı varyantlar (tek yönlü, sınırlı derinlik, koşullu)
-aynı tarifi izler.
 
 ---
 
 ## 3. Taktik birleştiricileri: cebir {#3-tactic-combinators-the-algebra}
 
-Düzenleyici, taktiklere küçük bir cebire sahip `Tactic` türü değerleri
-olarak davranır:
+Dahili olarak `compile_tactic`, yüzey taktik ifadelerini `TacticCombinator`
+ağaçlarına (`Single`, `AndThen`, `OrElse`, `Repeat`, `TryFor`, `WithParams`,
+`IfThenElse`, `ParOr`) indirger.
 
-```text
-Tactic ::= atomic        -- any @tactic meta fn
-        |  Tactic ; Tactic     -- sequence
-        |  Tactic | Tactic     -- choice (first success wins)
-        |  repeat(Tactic)
-        |  try(Tactic)         -- never fails; Unknown on Failed
-        |  all(Tactic)         -- apply to every subgoal
-        |  first(ts: List<Tactic>)
-        |  then(Tactic, Tactic)
-        |  orelse(Tactic, Tactic)  -- Failed → try second
-        |  fail(msg: Text)     -- never succeeds
-```
-
-On iki semantik yasa geçerlidir. Bunlar yalnızca bir kez,
+Bu birleştiricileri on iki anlamsal yasa yönetir. Tam liste,
 sadeleştiricinin, `verum tactic laws` CLI komutunun ve
-`verum_verification::tactic_combinator` modülünün tamamının okuduğu
-tek doğruluk kaynağı olan `crates/verum_smt/src/tactic_laws.rs`
-dosyasından üretilen [taktik kataloğu](/tr/docs/tooling/tactic-catalogue#the-12-algebraic-laws)
-sayfasında listelenmiştir.
+`verum_verification::tactic_combinator` modülünün başvurduğu tek
+doğruluk kaynağı olan `crates/verum_smt/src/tactic_laws.rs` ile
+desteklenen [taktik kataloğu](/tr/docs/tooling/tactic-catalogue#the-12-algebraic-laws)
+sayfasında yer alır.
 
-Burada bir taktiği okurken önemli olan iki nokta:
+İki cebirsel özdeşlik özellikle önemlidir:
 
-- Özdeşlik elemanı `ok` değil **`skip`**'tir. `skip`, özdeşlik
-  sadeleştirmesinin 0 yinelemeli tekrarıdır.
-- Sıralı bileşim ve `orelse` birer monoid oluşturur: `;` özdeşlik
-  elemanı `skip` ile, `||` özdeşlik elemanı `fail` ile. Düzenleyicinin
-  ortak ön ekleri yukarı taşımasına ve almaşma zincirlerini
-  düzleştirmesine olanak tanıyan şey budur.
+- Sıralı bileşimin (`;`) birim elemanı **`skip`**'tir (`Simplify`'ın
+  sıfır yinelemeli tekrarı: hiçbir etki olmadan başarılı olur).
+- Seçimlemenin (`|`) birim elemanı **`fail`**'dir
+  (`Single(Custom("fail"))`: her zaman başarısız olur).
 
-`tactic_laws::normalize()`, `SIMPLIFIER_APPLIES` içindeki her yasayı
-uygulayan bir sabit nokta yeniden yazmasıdır ve her kullanıcı taktiği
-derleme zamanında bunun üzerinden normalleştirilir — böylece çalışan şey,
-yazdığınız biçim değil kanonik biçimdir.
+Sıralı bileşim `(; , skip)` ve seçimleme `(| , fail)` kendi başlarına
+birer monoid oluşturur; bu da kanıt anlambilimini değiştirmeden
+kanonik normalleştirmeyi mümkün kılar.
 
 ---
 
-## 4. Stdlib taktikleri {#4-stdlib-tactics}
+## 4. Cebirsel yasalar ve normalleştirme {#4-algebraic-laws-and-normalization}
 
-Stdlib birkaç taktik ailesiyle birlikte gelir. Hepsi `core.proof.tactics`
-içindedir:
+`verum_smt::tactic_laws::normalize()`, `compile_tactic`'in her `Ok`
+çıktısı üzerinde çağrılan bir sabit nokta sadeleştiricisidir. Derlenmiş
+bir taktik yürütücüye ulaştığında sağa birleştirme ve birim eleman
+elemesi zaten çalışmış olur.
 
-| Aile                  | Dosya                        | Amaç                                         |
-|-----------------------|------------------------------|----------------------------------------------|
-| `basic`               | `basic.vr`                   | refl, assumption, intro, split, left, right. |
-| `decision`            | `decision.vr`                | auto, smt, omega, ring, field, simp, blast.  |
-| `structural`          | `structural.vr`              | exists, witness, case, induction.            |
-| `cubical`             | `cubical.vr`                 | transport, path, glue, hcomp.                |
-| `combinators`         | `combinators.vr`             | first, repeat, try, all, fail, orelse.       |
-| `scaffolding`         | `scaffolding.vr`             | have, show, suffices, let, obtain, calc.     |
-| `unfolding`           | `unfolding.vr`               | rewrite, unfold, reduce.                     |
+### 4.1 Temel yeniden yazım yasaları {#4-1-core-rewrite-laws}
 
-Her dosya bağımsız olarak gözden geçirilebilir. Kullanıcı tarafından
-yazılan taktikler kullanıcı cog'larına gider; «standart» olmayı hak eden
-taktikler stdlib RFC sürecinden geçer.
+| Yasa | İfade |
+|---|---|
+| L1 AndThen sol birim | `skip ; t ≡ t` |
+| L2 AndThen sağ birim | `t ; skip ≡ t` |
+| L3 AndThen birleşme | `(a ; b) ; c ≡ a ; (b ; c)` (sağa birleşmeli kanonik biçim) |
+| L4 OrElse sol birim | `fail \| t ≡ t` |
+| L5 OrElse sağ birim | `t \| fail ≡ t` |
+| L6 OrElse birleşme | `(a \| b) \| c ≡ a \| (b \| c)` (sağa birleşmeli kanonik biçim) |
+| L7 Repeat sıfır açılım | `Repeat(t, 0) ≡ skip` |
+| L8 Repeat bir açılım | `Repeat(t, 1) ≡ t` |
+| L9 OrElse-eşgüçlü (Single) | `Single(k) \| Single(k) ≡ Single(k)` |
+
+**Sadeleştirilmeyen**: `t ; t ≡ t`. Çözücü izi yan etkileri ve istatistik
+sayaçları yinelenen çağrılar arasında farklılık gösterebilir; bu nedenle
+AndThen-eşgüçlülüğü bilerek dışarıda bırakılmıştır. L9 yalnızca kısa
+devre davranışının, ilki başarılı olursa ikinci dalın asla
+çalışmayacağını garanti ettiği yaprak `Single` taktiklerine uygulanır.
+
+### 4.2 Normalleştirme neden önemlidir {#4-2-why-normalization-matters}
+
+`Quote` ve `GoalIntro` gibi meta programlama düğümleri birleştirici
+katmanında `skip` adımlarına derlenir. `compile_tactic` içinde
+`normalize()` çalıştırmak gereksiz `AndThen(skip, body)` sarmalayıcılarını
+ortadan kaldırır ve yapısal olarak eşdeğer taktiklerin paketler arasında
+eşit karşılaştırılması için belirlenimci kanonik birleştirici ağaçları
+üretir.
 
 ---
 
-## 5. Çatı aksiyomlarına duyarlı taktikler {#5-framework-axiom-aware-tactics}
+## 5. Meta programlama ilkelleri {#5-meta-programming-primitives}
 
-Bir taktik, kapanış adımı olarak bir `@framework` aksiyomuna atıfta
-bulunabilir:
+Dört standart kütüphane meta taktiği `core/proof/tactics/meta.vr` içinde
+yer alır ve `verum_smt::user_tactic::TacticExpr` içindeki `Quote`,
+`Unquote` ve `GoalIntro` varyantlarına eşlenir:
+
+### 5.1 `quote { ... }` {#5-1-quote}
 
 ```verum
-@tactic
-@framework("baez_dolan", "HDA §4.2")
-meta fn g2_symmetry(goal: &Goal) -> TacticResult {
-    // Emits the Baez-Dolan theorem as an asserted axiom.
-    let axiom_term = quote { baez_dolan_aut_g2 };
-    TacticResult.Closed(axiom_term)
-}
-```
-
-Bir taktik üzerindeki `@framework` özniteliği, taktiğin kapattığı her
-teorem tarafından **devralınır** — yani `proof by g2_symmetry` ile
-sonlanan herhangi bir teorem, sertifikasında `baez_dolan` çatı
-bağımlılığını taşır. `verum audit --framework-axioms --cone <mod>`
-bunu otomatik olarak yakalar.
-
-Güven modeli için [Çatı aksiyomları](./framework-axioms.md) belgesine
-bakın.
-
----
-
-## 6. Tanılar {#6-diagnostics}
-
-### 6.1 Taktik başarısızlık tanısı {#6-1-tactic-failure-diagnostic}
-
-`Failed(reason)` en üste yayıldığında, derleme hatası başarısız olan
-taktiği ve kalan hedefini içerir:
-
-```text
-error<E501>: tactic failed
-  --> core/math/proofs/sort.vr:19:18
-   |
-17 |   ensures is_sorted(result)
-18 | {
-19 |     proof by split; all(induction_on_length)
-   |                         ^^^^^^^^^^^^^^^^^^^^^ this tactic failed on subgoal 2
-20 | }
-
-Tactic stack:
-    1. split               (produced 3 subgoals)
-    2. all                 (applied induction_on_length to each)
-    3. induction_on_length (failed at subgoal 2)
-
-Residual goal:
-    forall xs: List<Int>, x: Int.
-        is_sorted(xs) -> length(xs) == 3
-        -> is_sorted(insert_sorted(x, xs))
-
-Hypotheses in scope:
-    * xs: List<Int>         (from forall)
-    * x: Int                (from forall)
-    * h_sorted: is_sorted(xs)
-    * h_len: length(xs) == 3
-
-Suggested next tactics:
-    - proof by split; cases(xs); all(auto)   (base + step manually)
-    - proof by smt                           (brute force; may timeout)
-    - proof by rewrite(insert_sorted_length); auto
-```
-
-«Önerilen sonraki taktikler» (`Suggested next tactics`),
-`tactic_heuristics.rs` içinden gelen sezgisel önerilerdir; hedefi
-kapatacakları garanti edilmez — insan için başlangıç noktalarıdır.
-
-### 6.2 Telemetri {#6-2-telemetry}
-
-`verum smt-stats --tactics` taktik başına kullanımı dökümler:
-
-```text
-Tactic telemetry — session 2026-04-24
-    auto           3,421  avg 12 ms
-    smt              897  avg 847 ms
-    induction        142  avg 312 ms
-    rewrite          421  avg  8 ms
-    simp             89   avg 4 ms
-    ...
-```
-
-Hangi taktiklerin optimizasyon çabasını hak ettiğine karar vermek veya
-yeni bir taktiğin kullanımının yaygın benimsenmeyi gösterdiğini fark
-etmek için yararlıdır.
-
----
-
-## 7. Düzenleyiciyi genişletme {#7-extending-the-orchestrator}
-
-Tek bir `@tactic meta fn` işlevinin yeterli olmadığı nadir durumlarda
-(örn. geri izleme gerektiren eşgüdümlü çok adımlı arama), derleme
-zamanında birden çok taktik kaydeden bir aşama-1 meta işlevi olan bir
-**taktik sağlayıcı** (tactic provider) kaydedebilirsiniz:
-
-```verum
-@tactic_provider
-meta fn register_ring_axioms() {
-    for law in RING_LAWS {
-        register_tactic(
-            format("ring_{}", law.name),
-            rewrite_one_way(law.lhs, law.rhs),
-        );
-    }
-}
-```
-
-Sağlayıcı, kanıt-arama başlatma evresi sırasında çalışır ve kayıtları
-sonraki taktik betikleri tarafından görülebilir. Aşama semantiği için
-[Metaprogramlama → aşamalandırma](../language/meta/staging.md) belgesine
-bakın.
-
----
-
-## 8. Taktikleri test etme {#8-testing-tactics}
-
-Taktikler diğer her Verum kodu gibi test edilebilir:
-
-```verum
-@test
-fn test_split_conjunction() {
-    let goal = Goal {
-        prop: And([Atomic(quote { true }), Atomic(quote { true })]),
-        hyps: List.new(),
-        scope: ScopeInfo.empty(),
-    };
-    match split_conjunction(&goal) {
-        TacticResult.Subgoals(sub) => assert_eq(sub.len(), 2),
-        _ => panic("expected Subgoals"),
-    }
-}
-```
-
-Taktik testleri `verum test --meta` aracılığıyla aşama 1'de (meta
-yürütme) çalışır; çalışma zamanı ikilileri üretmezler.
-
----
-
-## 9. Karşı-örüntüler {#9-anti-patterns}
-
-Taktik yazarken kaçınılması gereken beş örüntü.
-
-:::caution{title="Bugün hiçbir linter bunları işaretlemez"}
-`verum_smt` veya `verum_verification` içinde bir taktik ağacını bu
-biçimler açısından inceleyen hiçbir şey yoktur ve `W501` hiçbir hata
-kodu kayıt defterinde yer almaz. Derleyicide bu dizenin her geçişi tek
-bir dosyadaki bir belge yorumudur ve tamamen farklı bir tanıyı —
-yumuşak-başarısızlık geri dönüş uyarısını — adlandırır:
-
-```
-grep -rn W501 crates/ --include='*.rs'
-# verum_verification/src/level.rs:181, :264, :305 — all three are ///
-```
-Listeyi derleyicinin sizin için yakalayacağı bir şey olarak değil,
-yazarlık rehberliği olarak okuyun.
-:::
-
-1. **İlerleme denetimi olmadan sınırsız `repeat`** — `repeat(smt)`
-   bilinmeyen hedeflerde sonsuza kadar dönebilir. Her zaman
-   `repeat(n: 10, smt)` ile sınırlayın veya `try(repeat(smt))`
-   kullanın.
-2. **Mutlak hipotez adlarına dayanan taktik** — kullanıcılar hipotezleri
-   yeniden adlandırır; taktik sessizce bozulur. Bunun yerine
-   `hyps.find(|h| h.ty == expected_ty)` kullanın.
-3. **`@tactic meta fn` içinden yan etkiler** — meta işlevler tanım
-   gereği saf olmalıdır; herhangi bir G/Ç veya mutasyon bir
-   aşamalandırma ihlalidir. Aşama denetleyicisi saf olmayan taktik
-   gövdelerini reddeder.
-4. **`Failed` üzerinde tanısı olmayan taktik** — her zaman bir neden
-   dizesi ekleyin; tek başına «failed» yardımcı değildir.
-5. **Atıfsız `@framework` özniteliği** — boş atıf, güven sınırının
-   numaralandırılamadığı anlamına gelir; `verum audit` bunu bir
-   gerileme olarak işaretler.
-
----
-
-## 10. Meta-programlama ilkelleri {#10-meta-programming-primitives}
-
-Üç meta-programlama taktik-ifadesi varyantı, Ltac2 tarzı kanıt betiği
-üretiminin derleme zamanı temelini oluşturur:
-
-### 10.1 `Quote` / `` ` `` {#10-1-quote}
-
-```verum
-fn build() {
+tactic defer_auto() {
     let handle = quote { auto; simp };
+    unquote(handle)
 }
 ```
 
-Ters tırnak kısayolu yoktur: `` `(auto; simp) `` sözcük çözümleyicinin
-bildiği bir belirteç değildir; dilbilgisinin tanımladığı ve `core/`'un
-105 dosyada kullandığı biçim `quote { … }`'tur.
+`quote { ... }`, bir taktik ifadesini yürütmeden birinci sınıf bir
+değer olarak yakalar. (Sözcük çözümleyicide ters tırnak kısayolu
+yoktur; dilbilgisi biçimi `quote { ... }` şeklindedir.) Derleme sırasında
+`Quote(t)`, `skip()`'e indirgenir — eşleşen bir `unquote` onu
+yürütene kadar iç taktiğin etkileri tetiklenmez.
 
-`Quote(t)`, `t`'yi yürütmeden *temsil eden* birinci sınıf bir değer
-döndürür. Tutamaç kullanıcı tanımlı bir taktiğe argüman olarak
-geçirilebilir, başka tutamaçlarla birleştirilebilir veya daha sonra
-`Unquote` aracılığıyla çağrılabilir. Derleme sırasında Quote düğümü
-bir `skip_strategy()` birleştiricisine derlenir — eşleşen bir Unquote
-çalışana kadar iç taktiğin yan etkileri ateşlenmez.
-
-Semantik sözleşme: `Quote(t)`, `t`-etkisizdir. Çözücü, Unquote'a kadar
-`t`'nin etkilerini gözlemlemez.
-
-### 10.2 `Unquote` / `$(…)` {#10-2-unquote}
+### 5.2 `unquote(handle)` {#5-2-unquote-handle}
 
 ```verum
 tactic run_with_fallback(handle: Tactic) {
-    try { handle } else { smt }
+    try { unquote(handle) } else { smt }
 }
 ```
 
-`Unquote(handle)`, iç taktiği mevcut kanıt bağlamına ekler ve yürütür.
-`Unquote(Quote(t)) ≡ t` gidiş-dönüş değişmezi yapısal olarak zorunlu
-kılınır — `compile_tactic`, `Unquote(Quote(_))` örüntüsünü eşleştirir
-ve ara sarmalamayı soyarak doğrudan `t`'yi derlemekle özdeş bir
-birleştirici katmanı çıktısı üretir.
+`unquote(handle)`, alıntılanmış bir taktiği geçerli kanıt bağlamına
+ekler ve yürütür. `Unquote(Quote(t)) ≡ t` gidiş-dönüş değişmezi,
+gereksiz quote/unquote sarmalayıcılarını doğrudan soyup atan
+`compile_tactic` tarafından yapısal olarak zorunlu kılınır.
 
-### 10.3 `GoalIntro` / `goal_intro()` {#10-3-goalintro-goalintro}
+### 5.3 `goal_intro` ve `hypotheses_intro` {#5-3-goalintro-and-hypothesesintro}
 
 ```verum
-tactic meta dispatch_by_shape() {
-    let g = goal_intro();
+tactic dispatch_by_shape() {
+    let g = goal_intro;
     if g is Forall(_) {
         intro
     } else if g is Exists(_) {
-        witness(...)
+        witness(0)
     } else {
         smt
     }
 }
 ```
 
-`goal_intro()` mevcut hedefin ifadesinin anlık bir görüntüsünü yakalar
-ve meta-taktiklerin yapıbozumuna uğratabileceği, inceleyebileceği veya
-başka bir meta-taktiğe geçirebileceği bir tutamaç döndürür. Hedefi
-değiştiren sonraki taktikler anlık görüntüyü geriye dönük olarak
-güncellemez — bu bir görünüm değil, bir değerdir.
+`goal_intro`, incelenebilen veya yardımcı taktiklere geçirilebilen
+yerel bir tutamaç içine geçerli kanıt hedefinin anlık görüntüsünü alır;
+`hypotheses_intro` ise yerel hipotez listesinin anlık görüntüsünü alır.
+Kanıt durumunu dönüştüren sonraki taktikler, daha önce alınmış bir
+anlık görüntüyü geriye dönük olarak değiştirmez.
 
 ---
 
-## 11. Cebirsel yasalar ve normalleştirme {#11-algebraic-laws-and-normalization}
+## 6. Çerçeve aksiyomu farkındalıklı taktikler {#6-framework-axiom-aware-tactics}
 
-`verum_smt::tactic_laws`, her birleştiricinin uyduğu cebirsel yasaları
-ve sıcak yolda `compile_tactic` üzerinden geçirilen bir `normalize()`
-sabit nokta sadeleştiricisini sağlar. Derlenen her taktik, yürütücüye
-ulaştığında kanonik biçimdedir.
+Bir taktik, kapanış adımı olarak bir `@framework` aksiyomuna atıfta
+bulunabilir:
 
-### 11.1 Yasalar {#11-1-the-laws}
+```verum
+@framework(baez_dolan, "HDA §4.2")
+tactic g2_symmetry() {
+    by_axiom("baez_dolan_aut_g2")
+}
+```
 
-| Yasa | İfade |
-|------|-------|
-| L1 AndThen sol özdeşlik  | `skip ; t ≡ t` |
-| L2 AndThen sağ özdeşlik  | `t ; skip ≡ t` |
-| L3 AndThen birleşme özelliği | `(a;b);c ≡ a;(b;c)` (kanonik biçim: sağa birleşmeli) |
-| L4 OrElse sol özdeşlik   | `fail \| t ≡ t` |
-| L5 OrElse sağ özdeşlik   | `t \| fail ≡ t` |
-| L7 Repeat sıfır açılım   | `Repeat(t, 0) ≡ skip` |
-| L8 Repeat bir açılım     | `Repeat(t, 1) ≡ t` |
-| L9 OrElse-eşgüçlü (Single) | `Single(k) \| Single(k) ≡ Single(k)` |
+`@framework(id, "citation")` içindeki çerçeve tanımlayıcısı tırnaksız
+bir tanımlayıcıdır (dizge değişmezi değildir). Proje genelindeki her
+çerçeve atfını incelemek ve hangi teoremlerin belirli bir aksiyoma
+bağımlı olduğunu izlemek için şu komutları çalıştırın:
 
-**Uygulanmayan**: `t ; t ≡ t`. Çözücü izleme yan etkileri çağrı
-başına farklılık gösterebilir, dolayısıyla AndThen-eşgüçlülüğü güvenli
-değildir. L9 yalnızca pratikte ikinci çağrının asla çalışamayacağı
-yaprak Single'lara uygulanır (OrElse başarıda kısa devre yapar).
+```bash
+verum audit --framework-axioms
+verum audit --dependent-theorems baez_dolan_aut_g2
+```
 
-### 11.2 Normalleştirme neden önemlidir {#11-2-why-normalization-matters}
-
-Kullanıcı tarafından yazılmış `Seq(GoalIntro, body)` taktiği yama öncesi
-`AndThen(skip, body)` olarak derlenir ve yürütücü `body`'den önce
-işlemsiz bir skip adımı dağıtır. Normalleştirme bağlandığında, her
-derleme çıktısı skip/fail özdeşlikleri kaldırılmış biçimde sağa
-birleşmelidir — yürütücünün gördüğü biçim, kullanıcının yazdığı
-biçimdir.
-
-### 11.3 Özdeşlik elemanları {#11-3-identity-elements}
-
-  * `skip()` — Simplify'ın sıfır yinelemeli Repeat'i (başarılı olur, etkisizdir)
-  * `fail()` — `Single(Custom("fail"))` (her zaman başarısız olur)
-
-`skip` ve `fail` bilerek farklı biçimlerdedir çünkü *farklı* monoidlerin
-yutan elemanlarıdır (sırasıyla AndThen ve OrElse).
+Güven modeli ve atıf kuralları için [Çerçeve aksiyomları](./framework-axioms.md)
+sayfasına bakın.
 
 ---
 
-## 12. Stdlib taktik kütüphanesi yerleşimi {#12-stdlib-tactic-library-layout}
+## 7. Tanılar ve profilleme {#7-diagnostics-and-profiling}
 
-Standart taktik kütüphanesi, `core.proof.tactics` altında konuya özgü
-yedi dosyada düzenlenmiştir:
+### 7.1 Taktik başarısızlığı tanıları {#7-1-tactic-failure-diagnostics}
+
+Bir taktik hedefi kapatamadığında doğrulayıcı, kalan hedef ve kapsam
+içindeki hipotezlerle birlikte başarısız olan taktik adımını bildirir:
+
+```text
+error<E501>: tactic failed
+  --> core/math/proofs/sort.vr:19:18
+   |
+17 |     ensures is_sorted(result)
+18 | {
+19 |     proof by split; all_goals { induction_on(xs) }
+   |                                 ^^^^^^^^^^^^^^^^ this tactic failed on subgoal 2
+20 | }
+```
+
+### 7.2 Doğrulama süresini profilleme {#7-2-profiling-verification-time}
+
+Yükümlülük başına doğrulama süresini (teorem kanıtları ve sözleşme
+denetimleri dahil) incelemek için `--profile-obligation` seçeneğini,
+toplu çözücü ve kuram başına istatistikler içinse `verum smt-stats`
+komutunu kullanın:
+
+```bash
+verum verify src/sort.vr --profile-obligation --export report.json
+verum smt-stats
+verum smt-stats --json
+```
+
+---
+
+## 8. Modüler taktik paketleme {#8-modular-tactic-packaging}
+
+Alana özgü bir taktik ailesini modüller veya cog'lar arasında paylaşmak
+için, özel bir modülde parametreli `tactic` öğeleri bildirin ve bunları
+`public mount` ile yeniden dışa aktarın:
+
+```verum
+module my_cog.ring_tactics;
+
+public tactic apply_ring_law(law: Expr) {
+    rewrite(law);
+    simp
+}
+
+public tactic ring_normalize() {
+    repeat {
+        first {
+            rewrite(ring_add_comm);
+            rewrite(ring_mul_comm);
+            rewrite(ring_distributive_left);
+        }
+    };
+    simp
+}
+```
+
+Aşağı akış modülleri, tıpkı `core.proof.tactics` modülünün sekiz alt
+modülünü yeniden dışa aktarması gibi, tüm aileyi
+`mount my_cog.ring_tactics.*;` ile bağlar.
+
+---
+
+## 9. Taktikleri test etme {#9-testing-tactics}
+
+Kanıt durumu yardımcı işlevlerini standart `@test` işlevleriyle test
+edin ve özel `tactic` bildirimlerini temsili `theorem` bildirimleri
+üzerinde deneyin:
+
+```verum
+mount core.math.tactics.{
+    TacticProp, TacticResult, ProofState,
+    new_proof_state, close_goal, all_solved,
+};
+
+@test
+fn test_close_single_goal() {
+    let st = new_proof_state([TacticProp(1)]);
+    assert(!all_solved(st));
+    let done = close_goal(st);
+    assert(all_solved(done));
+}
+
+theorem ring_smoke(a: Int, b: Int): a + b == b + a {
+    proof by ring_law()
+}
+```
+
+Birim testlerini `verum test` ile (`--filter` ile filtreleyerek)
+çalıştırın ve taktikle kapatılan teoremleri `verum verify` ile
+doğrulayın:
+
+```bash
+verum test --filter test_close_single_goal
+verum verify src/tactics_test.vr
+```
+
+---
+
+## 10. Yazım ilkeleri {#10-authoring-guidelines}
+
+Beş pratik kuralı izleyerek özel taktikleri öngörülebilir ve
+sürdürülebilir tutun:
+
+1. **`repeat` döngülerini sınırlayın.** Sınırsız `repeat { smt }`,
+   karar verilemez hedeflerde sonsuz döngüye girebilir; `repeat(10) { simp }`
+   kullanmayı veya hata verebilecek adımları `try { ... } else { ... }`
+   içine sarmayı tercih edin.
+2. **Kırılgan hipotez adlarından kaçının.** Kullanıcılar yerel bağlamaları
+   yeniden adlandırır; yerel değişken adlarını sabit kodlamak yerine
+   önerme biçimine göre arama yapan taktikleri (`assumption`,
+   `contradiction`, `rewrite`) tercih edin.
+3. **Taktikleri saf tutun.** Taktikler kanıt ayrıntılandırma ve arama
+   sırasında çalışır; dış G/Ç'ye veya gizli değişebilir duruma dayanmayın.
+4. **Net başarısızlık nedenleri sağlayın.** `fail(...)` çağırırken
+   çağıranların tanıya göre hareket edebilmesi için eksik ön koşulu veya
+   desteklenmeyen hedef biçimini belirtin.
+5. **Çerçeve aksiyomlarına her zaman atıf yapın.** Her
+   `@framework(id, "citation")` işaretçisi boş olmayan bir atıf dizgesi
+   taşımalıdır; hatalı biçimlendirilmiş işaretçiler
+   `verum audit --framework-axioms` denetiminde başarısız olur.
+
+---
+
+## 11. Stdlib taktik kütüphanesi yerleşimi {#11-stdlib-tactic-library-layout}
+
+Standart taktik kütüphanesi (`core/proof/tactics/`), **56** taktik
+bildiren **sekiz** konuya özgü dosya halinde düzenlenmiştir (tümü
+`core/proof/tactics/mod.vr` tarafından herkese açık olarak yeniden
+dışa aktarılır):
 
 | Dosya | Taktikler | Sayı |
-|-------|-----------|------|
-| `basic.vr`       | `refl`, `assumption`, `trivial`, `exact`, `by_axiom` | 5 |
-| `arithmetic.vr`  | `omega`, `linarith`, `nlinarith`, `ring`, `field`, `norm_num` | 6 |
-| `logical.vr`     | `intro`, `intro_as`, `split`, `left`, `right`, `witness`, `auto`, `smt`, `blast`, `by_contradiction` | 10 |
-| `structural.vr`  | `induction`, `destruct`, `destruct_as`, `case`, `cases`, `induction_on` | 6 |
-| `rewrite.vr`     | `simp`, `simp_with`, `rewrite`, `rewrite_reverse`, `unfold`, `fold`, `change`, `symm`, `trans`, `congr` | 10 |
-| `combinators.vr` | `skip`, `fail`, `seq`, `orelse`, `repeat_n`, `repeat_until_done`, `first_of`, `all_goals`, `focus`, `try_tactic` | 10 |
-| `meta.vr`        | `quote`, `unquote`, `goal_intro`, `hypotheses_intro` | 4 |
+|---|---|:---:|
+| `basic.vr` | `refl`, `assumption`, `trivial`, `exact`, `by_axiom` | 5 |
+| `arithmetic.vr` | `omega`, `linarith`, `nlinarith`, `ring`, `field`, `norm_num` | 6 |
+| `logical.vr` | `intro`, `intro_as`, `split`, `left`, `right`, `witness`, `auto`, `smt`, `blast`, `by_contradiction` | 10 |
+| `structural.vr` | `induction`, `destruct`, `destruct_as`, `case`, `cases`, `induction_on` | 6 |
+| `rewrite.vr` | `simp`, `simp_with`, `rewrite`, `rewrite_reverse`, `unfold`, `fold`, `change`, `symm`, `trans`, `congr` | 10 |
+| `combinators.vr` | `skip`, `fail`, `seq`, `orelse`, `repeat_n`, `repeat_until_done`, `first_of`, `all_goals`, `focus`, `try_tactic`, `solve`, `case_focus`, `per_goal_split` | 13 |
+| `forward.vr` | `have`, `apply_with` | 2 |
+| `meta.vr` | `quote`, `unquote`, `goal_intro`, `hypotheses_intro` | 4 |
 
-Toplam: 51 bildirilmiş taktik. `mount core.proof.tactics.*` tüm
-kütüphaneyi çeker; yalnızca bir alt kümesini istediğinizde konuya özgü
-`mount core.proof.tactics.arithmetic.*` kullanımı deyimseldir.
+Toplam: **8 dosyada 56 bildirilmiş taktik**.
+`mount core.proof.tactics.*;` tüm kütüphaneyi kapsama getirir; yalnızca
+tek bir aile gerektiğinde `mount core.proof.tactics.arithmetic.*;` gibi
+konuya özgü içe aktarmalar deyimseldir.
+
+Alana özgü cebirsel, kategorik ve HoTT taktikleri (`ring_law`,
+`field_law`, `group_law`, `lattice_law`, `category_law`,
+`category_simp`, `functor_law`, `cubical`, `descent_check`,
+`topos_simp`, `homotopy`, `oracle`, `norm_num`, `decide`, `assumption`,
+`contradiction`) ek olarak `core.math.tactics` içinde yer alır.
 
 ---
 
-## 13. Taktik paketi kayıt defteri {#13-tactic-package-registry}
+## 12. Taktik paketi kayıt defteri {#12-tactic-package-registry}
 
-Cog düzeyindeki taktik paketi kayıt defteri, taktik adlarını içsel
-katman yerine bağımlılık katmanında bağlar. Dört tüketici sınıfı:
+`verum_smt::tactic_registry::TacticPackageRegistry`, taktik adlarını
+sabit kodlanmış derleyici içkinleri yerine cog bağımlılık katmanında
+bağlar. Dört tüketici kapsamına hizmet eder:
 
-  1. **stdlib** (`Stdlib` kapsamı) — `core.proof.tactics.*`
-  2. **kullanıcı projesi** (`Project` kapsamı) — yerel `@tactic`
-     bildirimleri
-  3. **içe aktarılan cog'lar** (`ImportedCog` kapsamı) — üçüncü taraf
-     taktik paketleri
-  4. **verify CLI** — her DSL referansı için ad arama
+1. **Stdlib (`Stdlib` kapsamı)** — `core.proof.tactics.*`.
+2. **Kullanıcı projesi (`Project` kapsamı)** — geçerli projenin `.vr`
+   dosyalarındaki yerel `tactic` bildirimleri.
+3. **İçe aktarılan cog'lar (`ImportedCog` kapsamı)** — proje
+   manifestine eklenen üçüncü taraf taktik paketleri (ör.
+   `verum deps add <package>` yoluyla).
+4. **Verifier CLI** — kanıt betiklerindeki taktik başvuruları için ad
+   çözümlemesi.
 
-### 13.1 Gölgeleme {#13-1-shadowing}
+### 12.1 Gölgeleme {#12-1-shadowing}
 
-Arama sırası:
+Arama, kapsamları belirlenimci bir öncelik sırasıyla tarar:
 
-```
+```text
 Project > ImportedCog (kayıt sırası) > Stdlib
 ```
 
-İlk eşleşme kazanır. Proje-yerel bir taktik her zaman aynı ada sahip
-stdlib'i veya içe aktarılan bir cog'u gölgeler. Gölgeleme örtük değil
-açıktır — ikisi de `auto` tanımlayan iki içe aktarılan cog çatışmaz;
-daha önce kaydedilen cog belirlenimci olarak kazanır.
+İlk eşleşme kazanır. Proje-yerel bir taktik aynı ada sahip içe aktarılan
+bir cog veya stdlib taktiğini gölgeler; içe aktarılan cog'lar arasında ise
+daha önce kaydedilen paket belirlenimci olarak kazanır.
 
-### 13.2 Yinelenen kayıt {#13-2-duplicate-registration}
+### 12.2 Yinelenen kayıt ve kapsam çakışmaları {#12-2-duplicate-registration-and-scope-conflicts}
 
 Aynı `(package, name)` çiftini iki kez kaydetmek
-`E701 duplicate_tactic_registration` ile başarısız olur. Bir paketi
-iki farklı kapsam altında kaydetmek (örn. bir kez `Project`, bir kez
-`Stdlib` olarak) `E702 package_scope_conflict` ile başarısız olur —
-genellikle bir manifest birleştirme hatasıdır.
+`E701 duplicate_tactic_registration` döndürür. Bir paketi iki farklı
+kapsam altında kaydetmek (örneğin bir kez `Project`, bir kez `Stdlib`
+olarak) `E702 package_scope_conflict` döndürür.
 
 ---
 
-## 14. Genişletme noktaları {#14-extension-points}
+## 13. Ayrıca bkz. {#13-see-also}
 
-- **Cog manifestleri aracılığıyla taktik paketleri**: `cog add
-  @math/ring-proofs` içe aktarılan bir taktik paketini otomatik olarak
-  `ImportedCog` kapsamına bağlar.
-- **SyGuS güdümlü taktik sentezi**: `synthesize` stratejisi, işlev
-  gövdesi sentezinden tüm taktik bileşimlerini önermeye doğru uzanır.
-- **Bağımlı türler için quote/unquote**: mevcut alıntılama önermeleri
-  ve birinci dereceden terimleri destekler; Π / Σ / Path terimleri için
-  daha zengin alıntılama doğal uzantıdır.
-- **Taktik profilleme**: bir kanıt çalıştırmasından taktik başına
-  alev grafiği (flamegraph), hangi taktiklerin kanıt arama süresine
-  egemen olduğunu belirler.
-
----
-
-## 11. Ayrıca bkz. {#11-see-also}
-
-- [Kanıtlar](./proofs.md) — yerleşik taktik başvurusu.
-- [Güvenilir çekirdek](./trusted-kernel.md) — her taktiğin nihai olarak
-  ürettiği şey.
-- [Çatı aksiyomları](./framework-axioms.md) — taktiklerin devraldığı
-  güven etiketi sistemi.
-- [Metaprogramlama](../language/meta/overview.md) — taktikleri
-  çalıştıran aşama-1 yürütme modeli.
+- [Kanıtlar](./proofs.md) — yerleşik taktikler ve yapılandırılmış kanıt
+  sözdizimi.
+- [Araçlar → Taktik kataloğu](../tooling/tactic-catalogue.md) — 12
+  cebirsel birleştirici yasası ve `verum tactic` CLI alt komutları.
+- [Güvenilir çekirdek](./trusted-kernel.md) — yerel kanıt terimlerini
+  denetleyen çekirdek kuralları.
+- [Çerçeve aksiyomları](./framework-axioms.md) — bir derlem boyunca
+  denetlenen açık güven atıfları.
 - [Başvuru → taktikler](../reference/tactics.md) — `proof by …`
   blokları için sözdizimsel başvuru.

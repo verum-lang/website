@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı birim testleri core.cli.error içindeki ExitCode, 
 slug: "/tr/docs/stdlib/cli"
 locale: "tr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "80040f8c1fb4b387"
+canonicalSha256: "690e208b498297eb"
 ---
 
 # `core.cli` — bildirimsel CLI çerçevesi {#core-cli-declarative-cli-framework}
@@ -463,7 +463,7 @@ hem de `// /// script` ... `// ///` bloklarını destekleyerek üst veri bloklar
 | Tür | Alanlar / Varyantlar | Notlar |
 | --- | --- | --- |
 | `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` veya `verum`), `requires_cogs: List<Text>` (`requires-cogs` veya `dependencies`), `extras: Map<Text, Text>`; yapıcı `Frontmatter.empty()` | Düz anahtar/değer ve dizge-dizisi alt kümesi (genel bir TOML ayrıştırıcısı değildir) |
-| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; yöntem `to_text(&self) -> Text` | Eksik işaretçilerde, bozuk satırlarda veya yinelenen anahtarlarda döndürülür |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; yöntem `to_text(&self) -> Text` | `Display`, `Debug`, `PartialEq` ve `Eq` uygular; eksik işaretçilerde, bozuk satırlarda veya yinelenen anahtarlarda döndürülür |
 
 ## Etkileşimli REPL sunucusu (`core.cli.repl`) {#interactive-repl-host-core-cli-repl}
 

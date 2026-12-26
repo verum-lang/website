@@ -1,20 +1,25 @@
 ---
 title: "CLI aracı oluşturma"
-description: "Argümanlar, alt komutlar, yapılandırma, hata raporlama."
+description: "Argümanlar, core.cli ile alt komutlar, yapılandırma dosyaları, hata zincirleri, çıkış kodları ve dönen göstergeler."
 locale: "tr"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "e3b98b77082b299c"
+canonicalSha256: "2859b6c173d15e6a"
 slug: "/tr/docs/cookbook/cli-tool"
 ---
 
 # CLI aracı oluşturma {#building-a-cli-tool}
 
-### En basit hali {#minimal}
+Verum hem küçük betikler için düşük düzeyli süreç ilkelleri
+(`core.base.env`, `core.io.stdio`) hem de alt komutlar, kalıcı bayraklar,
+ortam değişkeni yedekleri, otomatik oluşturulan yardım metinleri ve
+`sysexits.h` uyumlu çıkış kodları sunan yapılandırılmış bir CLI çerçevesi
+(`core.cli`) sağlar.
 
-:::note{title="`env` için `mount` gerekir ve hata başka bir şeyi adlandırır"}
+### En basit hali (doğrudan `env.args`) {#minimal-direct-env-args}
 
-`core.base.env`, `args() -> List<Text>` işlevini bildirir ve bugün üç yazımın
-üçü de derlenir:
+:::note{title="`env` için açık bir `mount` gerekir"}
+`core.base.env`, `args() -> List<Text>` işlevini bildirir ve üç yazımın
+üçü de çalışır:
 
 | `mount` | çağrı yeri |
 |---|---|
@@ -22,13 +27,10 @@ slug: "/tr/docs/cookbook/cli-tool"
 | `mount core.base.env.{args};` | `args()` |
 | *(gerekmez)* | `core.base.env.args()` |
 
-`mount` ifadesini atlarsanız yalın `env` bilinmeyen bir ad olarak **başarısız
-olmaz**. Prelude tarafından görünür kılınan `core/meta/contexts.vr` içindeki
-`fn env(key: Text) -> Maybe<Text>` işlevine çözümlenir; bu nedenle hata
-`no method named 'args' found for type 'fn(Text) -> Maybe<Text>'` olur —
-tamamen başka bir `env` ile ilgili bir tür hatası. Bu notun daha önceki bir
-sürümü bunu modül için ad çözümlemesinin bozuk olduğu şeklinde yorumlamıştı.
-Öyle değildir; eksik olan `mount` ifadesiydi.
+`core.base.env` bağlanmadan yalın bir `env`, `core.meta.contexts` modülündeki
+prelude meta yardımcısı `fn env(key: Text) -> Maybe<Text>` işlevine
+çözümlenir ve bilinmeyen tanımlayıcı hatası yerine `fn(Text) -> Maybe<Text>`
+üzerinde metot bulunamadı tür hatası üretir.
 :::
 
 ```verum
@@ -57,10 +59,88 @@ fn print_help() {
 }
 ```
 
-### Alt komutlarla {#with-subcommands}
+### `core.cli` ile yapılandırılmış CLI {#structured-cli-with-core-cli}
+
+Alt komutlar, bayraklar, ortam değişkeni yedekleri, kullanım örnekleri ve
+`--help` / `--version` çıktısı gerektiren araçlar için `core.cli` kullanın:
+
+```verum
+mount core.cli.{
+    App, AppBuilder, ArgBuilder, CommandSpec, ExitCode,
+    FlagBuilder, HandlerContext, HandlerRef,
+};
+mount core.io.stdio;
+
+fn build_spec() -> CommandSpec {
+    let verbose = FlagBuilder.switch("verbose", "Enable verbose output")
+        .short('v')
+        .persistent()
+        .build();
+
+    let build_cmd = AppBuilder.new("build", "Build the project")
+        .arg(ArgBuilder.new("target", "Build target name").build())
+        .flag(FlagBuilder.switch("release", "Build with optimisations").build())
+        .handler(HandlerRef.NamedHandler("build_handler"))
+        .build();
+
+    let test_cmd = AppBuilder.new("test", "Run tests")
+        .flag(
+            FlagBuilder.value("filter", "Only run matching tests")
+                .env("MYTOOL_TEST_FILTER")
+                .build(),
+        )
+        .handler(HandlerRef.NamedHandler("test_handler"))
+        .build();
+
+    AppBuilder.new("mytool", "Project automation CLI")
+        .version("1.0.0")
+        .flag(verbose)
+        .subcommand(build_cmd)
+        .subcommand(test_cmd)
+        .require_subcommand()
+        .build()
+}
+
+fn build_handler(ctx: &HandlerContext) -> ExitCode {
+    let target = ctx.arg_value(&"target").unwrap_or("default");
+    let release = ctx.switch_set(&"release");
+    if ctx.switch_set(&"verbose") {
+        stdio.println(&f"[mytool] building {target} (release={release})");
+    }
+    stdio.println(&f"Built {target}");
+    ExitCode.ok()
+}
+
+fn test_handler(ctx: &HandlerContext) -> ExitCode {
+    let filter = ctx.flag_value(&"filter").unwrap_or("all");
+    stdio.println(&f"Running tests: {filter}");
+    ExitCode.ok()
+}
+
+fn main() {
+    App.from_spec(build_spec())
+        .register("build_handler", build_handler)
+        .register("test_handler", test_handler)
+        .run_or_exit();
+}
+```
+
+`App.run_or_exit()`, `env.args()` değerini ayrıştırır, `--help` ve
+`--version` seçeneklerini işler, ayrıştırma hatalarını "bunu mu demek
+istediniz" tanılarıyla birlikte işler, eşleşen işleyiciye dağıtır ve
+döndürülen `ExitCode` ile çıkar. Testlerde süreci sonlandırmadan
+`Result<ExitCode, ParseError>` sonucunu incelemek için `app.try_run(argv)`
+kullanın.
+
+### Elle yazılmış alt komut ayrıştırma {#hand-rolled-subcommand-parsing}
+
+Çerçeve yükü olmadan çalışmak istediğinizde `env.args()` değerini doğrudan
+bir toplam türüne (sum type) ayrıştırın:
 
 ```verum
 mount core.base.env;
+mount core.base.result.Error;
+mount core.io.stdio.{eprintln};
 
 type Command is
     | Build { release: Bool, target: Maybe<Text> }
@@ -68,118 +148,199 @@ type Command is
     | Version;
 
 fn parse_args(args: &List<Text>) -> Result<Command, Error> {
-    match args.get(1).map(|s| s.as_str()) {
-        Maybe.Some("build") => {
+    match args.get(1) {
+        Maybe.Some(cmd) if cmd == "build" => {
             let mut release = false;
-            let mut target = Maybe.None;
+            let mut target: Maybe<Text> = Maybe.None;
             for a in args.iter().skip(2) {
-                match a.as_str() {
-                    "--release"              => release = true,
-                    s if s.starts_with("--target=")
-                        => target = Maybe.Some(s[9..].to_string()),
-                    _ => return Result.Err(Error.new(&f"unknown flag {a}")),
+                if a == "--release" {
+                    release = true;
+                } else if let Maybe.Some(val) = a.strip_prefix(&"--target=") {
+                    target = Maybe.Some(val);
+                } else {
+                    return Result.Err(Error.new(f"unknown flag: {a}"));
                 }
             }
             Result.Ok(Command.Build { release, target })
         }
-        Maybe.Some("test") => {
-            let filter = args.get(2).cloned();
+        Maybe.Some(cmd) if cmd == "test" => {
+            let filter = args.get(2);
             Result.Ok(Command.Test { filter })
         }
-        Maybe.Some("version") => Result.Ok(Command.Version),
-        Maybe.Some(c) => Result.Err(Error.new(&f"unknown command: {c}")),
-        Maybe.None    => Result.Err(Error.new(&"no command given")),
+        Maybe.Some(cmd) if cmd == "version" => Result.Ok(Command.Version),
+        Maybe.Some(c) => Result.Err(Error.new(f"unknown command: {c}")),
+        Maybe.None    => Result.Err(Error.new("no command given")),
     }
 }
 
 fn main() {
     match parse_args(&env.args()).and_then(dispatch) {
         Result.Ok(()) => (),
-        Result.Err(e) => { eprintln(&f"error: {e}"); env.exit(1); }
+        Result.Err(e) => {
+            eprintln(&f"error: {e}");
+            env.exit(1);
+        }
     }
 }
 ```
 
+`List<T>.get(index)` işlevinin değer olarak `Maybe<T>` döndürdüğünü ve
+`Text.strip_prefix(&prefix)` işlevinin elle bayt dilimlemeye gerek kalmadan
+`Maybe<Text>` döndürdüğünü unutmayın (açık sınırlarınız olduğunda
+`Text.slice(start, end)` de kullanılabilir).
+
 ### Yapılandırma dosyalarını okuma {#reading-config-files}
 
+`core.configuration.toml` bir TOML ayrıştırıcısı (`parse` ve `parse_table`),
+`core.encoding.json` ise JSON yapılandırmaları için `parse_strict` sunar:
+
 ```verum
+mount core.base.env;
+mount core.base.result.Error;
+mount core.configuration.toml;
+mount core.io.fs;
+mount core.io.path.Path;
+mount core.io.protocols.IoErrorKind;
+
 fn load_config() -> Result<Config, Error> {
-    let home = env.home_dir().unwrap_or(Text.from("."));
-    let path = match env.var_opt(&Text.from("MYTOOL_CONFIG")) {
-        Some(p) => p,
-        None    => f"{home}/.mytool/config.toml",
-    };
+    let home = env.home_dir().unwrap_or(".");
+    let path = env.var_opt(&"MYTOOL_CONFIG")
+        .unwrap_or_else(|| f"{home}/.mytool/config.toml");
 
     match fs.read_to_string(&Path.from(&path)) {
-        Result.Ok(text) => toml_parse(&text).map_err(Error.from),
-        Result.Err(e) if e.kind == IoErrorKind.NotFound => Result.Ok(Config.default()),
-        Result.Err(e) => Result.Err(Error.from(e)),
+        Result.Ok(text) => {
+            let table = toml.parse_table(&text)
+                .map_err(|e| Error.new(f"invalid config at {path}: {e}"))?;
+            Config.from_toml(&table)
+        }
+        Result.Err(e) if e.kind() == IoErrorKind.NotFound => Result.Ok(Config.default()),
+        Result.Err(e) => Result.Err(Error.new(f"cannot read {path}: {e}")),
     }
 }
 ```
 
 Notlar:
 
-- Verum'da `format!` makrosu yoktur — dize enterpolasyonu `f"..."` sabitini
-  kullanır.
-- `Maybe<T>` (`Option` eşdeğeri), Rust tarzı `.unwrap_or_else(closure)` yerine
-  `match` aracılığıyla ayrıştırılır. Hemen hesaplanan (eager) bir varsayılan
-  değer için `.unwrap_or(default)` kullanın.
+- Verum, bir biçim makrosu yerine `f"..."` dize enterpolasyonunu kullanır.
+- `Maybe<T>`, hemen hesaplanan varsayılanlar için `.unwrap_or(default)` ve
+  tembel varsayılanlar için `.unwrap_or_else(|| ...)` ile birlikte `match`
+  yapısını da destekler.
+- `StreamError` (`IoError`), türünü `.kind()` yöntemiyle sunar.
+  `core.base.result.Error` döndürürken `IoError` ve `TomlError` türlerini
+  `.map_err(...)` ile açıkça dönüştürün.
 
-### Renkli hata çıktısı {#coloured-error-output}
+### Renkli hata çıktısı ve hata zincirleri {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` kendi kendini işlemez (render etmez)"}
-`Style`, terminal İŞLEYİCİSİ (RENDERER) için bir öznitelik kümesini tanımlar
-(`core.term.render.buffer.set_style` bunu bir hücre arabelleğine boyar).
-`paint` yok, `to_ansi` yok ve bir `Style` ile `Text`'i kaçış dizisiyle
-sarmalanmış bir dizeye dönüştüren hiçbir şeyi yoktur — 25 yöntemine karşı
-kontrol edilmiştir.
-
-Bir akışa doğrudan renk yazmak, kaçış dizisini kendiniz yaymak anlamına gelir;
-`core/cli/help.vr` dosyasının yaptığı da budur.
+:::caution{title="`Style` ANSI dizelerini doğrudan işlemez"}
+`core.term.style.Style`, terminal hücre arabelleği
+(`core.term.render.buffer.set_style`) için öznitelikleri tanımlar. Bir `Text`
+değerini ANSI kaçış kodlarıyla sarmalamak için bir yöntem sunmaz. Standart
+hata akışına (stderr) doğrudan renk yazmak, kaçış dizilerini kendiniz
+yaymak anlamına gelir.
 :::
 
+`ErrorSource` uygulayan herhangi bir hata üzerindeki nedensel zincirleri
+`core.base.error.ErrorChain` ile dolaşın (veya tüm zinciri tek çağrıda
+`format_error_chain(e)` ile biçimlendirin):
+
 ```verum
+mount core.base.error.ErrorChain;
+mount core.base.protocols.ErrorSource;
+mount core.io.stdio.{eprint, eprintln};
+
 const RED_BOLD: Text = "\x1b[1;31m";
 const RESET:    Text = "\x1b[0m";
 
-fn report_error(e: &Error) {
-    eprint(&f"{RED_BOLD}error: {RESET}");
-    eprintln(&e.to_string());
-    for src in e.chain().skip(1) {
-        eprintln(&f"  caused by: {src}");
+fn report_error(e: &dyn ErrorSource) {
+    let mut chain = ErrorChain.new(e);
+    if let Maybe.Some(top) = chain.next() {
+        eprint(&f"{RED_BOLD}error: {RESET}");
+        eprintln(&top);
+    }
+    for cause in chain {
+        eprintln(&f"  caused by: {cause}");
     }
 }
 ```
 
 ### Çıkış kodları {#exit-codes}
 
+Alan hata varyantlarını temiz biçimde `core.cli.error.ExitCode` değerine
+eşleyin (`sysexits.h` uyumlu değerler `.code()` ile `Int` türüne dönüştürülür):
+
 ```verum
+mount core.base.env;
+mount core.base.result.Error;
+mount core.cli.error.ExitCode;
+mount core.io.stdio.eprintln;
+
+type AppError is
+    | Usage(Text)
+    | Config(Text)
+    | Runtime(Error);
+
 fn main() {
     match run() {
-        Result.Ok(())                                  => env.exit_success(),
-        Result.Err(e) if e.is_user_error()             => { report_error(&e); env.exit(1); }
-        Result.Err(e) if e.is_config_error()           => { report_error(&e); env.exit(78); }  // sysexits EX_CONFIG
-        Result.Err(e)                                  => { report_error(&e); env.exit(1); }
+        Result.Ok(()) => env.exit_success(),
+        Result.Err(AppError.Usage(msg)) => {
+            eprintln(&f"usage error: {msg}");
+            env.exit(ExitCode.Usage.code());      // 2
+        }
+        Result.Err(AppError.Config(msg)) => {
+            eprintln(&f"config error: {msg}");
+            env.exit(ExitCode.ConfigErr.code());  // 78 (EX_CONFIG)
+        }
+        Result.Err(AppError.Runtime(e)) => {
+            report_error(&e);
+            env.exit(ExitCode.GenericError.code()); // 1
+        }
     }
 }
 ```
 
 ### İlerleme çubukları ve dönen göstergeler {#progress-bars-spinners}
 
-```verum
-mount term.widget.{Spinner, SpinnerFrames};
+CLI ilerleme çubukları ve dönen göstergeler `core.shell.progress`
+modülünde yer alır (`Progress`, `ProgressStyle`, `Spinner`, `SpinnerStop`).
+Her ikisi de stdout bir TTY olmadığında temiz biçimde uyum sağlar:
 
-async fn slow_task() {
-    let mut spin = Spinner.new(SpinnerFrames.dots());
-    spin.start(&"loading");
-    let result = heavy_compute().await;
-    spin.stop(&f"done in {result.elapsed:?}");
+```verum
+mount core.shell.progress.{Progress, ProgressStyle, Spinner};
+mount core.time.Instant;
+
+async fn run_with_spinner() {
+    let started = Instant.now();
+    let spin = Spinner.start("loading index");
+    let _result = heavy_compute().await;
+    spin.stop(f"done in {started.elapsed().as_millis()}ms").await;
+}
+
+fn run_with_progress(items: &List<Item>) {
+    let mut bar = Progress.new("uploading", items.len())
+        .with_style(ProgressStyle.Bar2);
+    for item in items {
+        upload(item);
+        bar.advance();
+    }
+    bar.done("upload complete");
 }
 ```
 
-### Ayrıca bakınız {#see-also}
+`Spinner.start(label)` geçerli eşzamansız çalışma zamanında bir animasyon
+görevi başlatır; `spin.stop(message)` görevi iptal eder ve animasyon
+sonlandığında satırı temizleyip son iletiyi yazdıran bir `SpinnerStop`
+future'ı döndürür. (Tam ekran TUI'ler için `core.term.widget.Spinner`, bir
+`Buffer` içine işlenen bir `StatefulWidget` bileşenidir.)
 
-- **[base → env](/tr/docs/stdlib/base)** — CLI argümanları, ortam değişkenleri, yollar.
+### Ayrıca bkz. {#see-also}
+
+- **[cli](/tr/docs/stdlib/cli)** — `AppBuilder`, `FlagBuilder`,
+  `ArgBuilder`, `ExitCode` ve yardım işleme.
+- **[configuration](/tr/docs/stdlib/configuration)** — `core.configuration.toml`
+  ve biçimden bağımsız yapılandırma yükleme.
+- **[shell](/tr/docs/stdlib/shell)** — `Progress`, `Spinner` ve kabuk
+  komutu yürütme.
+- **[base → env](/tr/docs/stdlib/base)** — CLI argümanları, ortam değişkenleri,
+  çıkış kodları.
 - **[io → process](/tr/docs/stdlib/io)** — harici komutları çalıştırma.
-- **[term](/tr/docs/stdlib/term)** — renkler, dönen göstergeler, tam TUI.
+- **[term](/tr/docs/stdlib/term)** — tam TUI pencere öğeleri ve stiller.

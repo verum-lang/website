@@ -1,10 +1,10 @@
 ---
-title: "Kiểm toán tính trung thực chứng minh (`verum audit --proof-honesty`)"
+title: "Kiểm toán tính trung thực chứng minh"
 sidebar_position: 18
-description: "Tài liệu Verum: Kiểm toán tính trung thực chứng minh (`verum audit --proof-honesty`)."
+description: "Phân loại các axiom, theorem, lemma và corollary cấp cao nhất theo hình dạng thân chứng minh với verum audit --proof-honesty."
 locale: "vi"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "60232cd4fc73be8f"
+canonicalSha256: "4033c33567865721"
 slug: "/vi/docs/verification/proof-honesty"
 ---
 
@@ -145,7 +145,7 @@ trung gian vô nghĩa.
 phải từ chối. Bản kiểm kê cú pháp và cổng chứng chỉ phục vụ các mục đích khác
 nhau.
 
-## Thăng cấp `@axiom` lên `@theorem` {#promoting-axiom-to-theorem}
+## Thăng cấp `axiom` lên `theorem` {#promoting-axiom-to-theorem}
 
 1. Phát biểu khẳng định toán học gốc với đầy đủ phạm vi và các giả định của nó.
 2. Định nghĩa các vật mang và quan hệ mang lại ý nghĩa hình thức cho các từ ngữ
@@ -171,7 +171,7 @@ quả toán học tương ứng. Chẳng hạn, một trường độ sâu bao �
 xác lập tư cách thành viên trong một lớp bao đóng ngữ nghĩa nếu thiếu các chứng
 minh biểu diễn và bao đóng.
 
-## Các `@theorem` tổng hợp {#aggregator-theorems}
+## Các khai báo `theorem` tổng hợp {#aggregator-theorem-declarations}
 
 Việc kết hợp các kết quả đã đặt tên đòi hỏi phải kiểm tra chính xác các kiểu và
 tiền đề của các phép áp dụng của chúng. Phân giải mọi phụ thuộc trong một đồ thị

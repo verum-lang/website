@@ -4,7 +4,7 @@ title: "Algebraiczne typy danych"
 description: "Dokumentacja Verum: Algebraiczne typy danych."
 locale: "pl"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "4649293076f791b0"
+canonicalSha256: "af1665157e7c3cd4"
 slug: "/pl/docs/verification/adt-encoding"
 ---
 
@@ -139,10 +139,10 @@ każdą gałąź.
 **Obecne ograniczenia** (nieobsługiwane przez kodowanie konstruktorów
 zeroargumentowych):
 
-* Warianty z argumentami ładunku — `Some(T)`, `Cons(T, List<T>)`.
-  Obecne kodowanie potrafi stwierdzić `None != Some`, ponieważ
+* Warianty z argumentami ładunku — `Maybe.Some(T)`, `Cons(T, List<T>)`.
+  Obecne kodowanie potrafi stwierdzić `Maybe.None != Maybe.Some`, ponieważ
   odniesienia do konstruktorów są odrębnymi symbolami SMT, lecz nie
-  potrafi zdekomponować termu `Some(v)` i wnioskować o `v`.
+  potrafi zdekomponować termu `Maybe.Some(v)` i wnioskować o `v`.
 * Równość strukturalna modulo argumenty konstruktorów — dwa termy
   `Cons(1, [2,3])` równe dlatego, że ich składowe są równe.
 * Zasady rekursji indukcyjnej — `∀c: T. P(c)` sprowadzone do
@@ -188,12 +188,13 @@ Kodowanie jest zachowawcze z konstrukcji:
   konstruktorami — poprawne dla każdego zamkniętego typu
   wariantowego. Verum nie posiada na tej warstwie wariantów otwartych
   ani rozszerzalnych.
-* Fałszywe twierdzenia zawodzą: `theorem c: Color => c == Red || c == Green`
-  (z pominięciem `Blue`) poprawnie zgłasza kontrprzykład `c = Blue`.
+* Fałszywe twierdzenia zawodzą:
+  `theorem missing_blue(c: Color): c == Color.Red || c == Color.Green { proof by auto }`
+  (z pominięciem `Color.Blue`) poprawnie zgłasza kontrprzykład `c = Color.Blue`.
 
-Każdemu zatwierdzeniu modyfikującemu to kodowanie towarzyszył test
-regresyjny poprawności na fałszywym twierdzeniu, potwierdzający
-odrzucanie błędnych formuł.
+Testy regresyjne poprawności na fałszywych twierdzeniach weryfikują, że
+pominięcie dowolnego zadeklarowanego konstruktora powoduje odrzucenie
+zobowiązania z brakującym wariantem jako kontrprzykładem.
 
 ## Wskazówki implementacyjne {#implementation-pointers}
 

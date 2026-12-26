@@ -4,7 +4,7 @@ title: "성능 튜닝"
 description: "Verum 문서: 성능 튜닝."
 locale: "ko"
 canonicalId: "verification/performance"
-canonicalSha256: "479b6a15f4c4b8d4"
+canonicalSha256: "041336a0e0c0574d"
 slug: "/ko/docs/verification/performance"
 ---
 
@@ -18,11 +18,11 @@ slug: "/ko/docs/verification/performance"
 `verum verify` 실행이 몇 초 안에 끝난다면 아직 이 페이지를 볼 필요가 없습니다.
 하지만 몇 분, 몇 시간이 걸리거나 완료되지 못한다면 여기에서 시작하십시오.
 
-:::note
+:::note{title="이 페이지의 CLI 플래그"}
 이 페이지에서 참조하는 모든 플래그(`--profile`,
-`--profile-obligation`, `--show-costs`, `--dump-smt`,
-`--solver-protocol`, `--check-smt-formula`, `verum
-smt-stats`)는 정식 출시된 CLI 인터페이스의 일부입니다.
+`--profile-obligation`, `--show-cost`, `--dump-smt`,
+`--solver-protocol`, `--check-smt-formula`, `verum smt-stats`)는
+정식 출시된 CLI 인터페이스의 일부입니다.
 :::
 
 ---
@@ -37,12 +37,19 @@ smt-stats`)는 정식 출시된 CLI 인터페이스의 일부입니다.
 3. **라우팅(Routing)** — 기능(capability) 분류. 변환된 수식의 이론 조합에 대해 O(1)로 저렴합니다.
 4. **해결(Solving)** — 대부분의 의무에서 지배적인 비용을 차지합니다.
    수식 크기에 대해 비선형적이며, 최악의 경우 지수 시간(exponential)이 소요됩니다.
-5. **커널 리플레이(Kernel replay)** — `Certified` 전략 전용. 저렴하며,
-   인증서 역직렬화 + 신뢰 태그 조회가 주를 이룹니다.
+5. **교차 검증 및 커널 검사(Cross-validation and kernel checks)** — `Certified`에서
+   직교하는 검증 기법을 실행하면 솔버 실제 경과 시간(wall-clock time)이 증가합니다.
+   `verum_kernel`에서 닫힌 네이티브 증명 항(`.vproof` / `verum-native/1`)을 검사하는
+   작업은 항 크기에 선형 비례합니다(`replay_smt_cert`는 불투명한 솔버 추적을
+   리플레이하는 대신 엔벨로프 필드를 검증하고 `Err(KernelError.UnsupportedSmtCertificate)`를
+   반환한다는 점에 유의하십시오).
 
-`smt-stats --top 10` 명령은 해결 단계가 지배적인 의무를 찾아냅니다. 여기부터 시작하십시오.
+가장 느린 상위 10개 의무를 확인하려면 `verum verify FILE --profile-obligation`을 사용하고,
+집계 라우팅 및 이론별 통계를 확인하려면 `verum smt-stats` / `verum smt-stats --json`을
+사용하십시오.
 
 ```bash
+verum verify src/main.vr --profile-obligation
 verum smt-stats --json
 ```
 
@@ -51,7 +58,7 @@ verum smt-stats --json
 ## 2. 이론 분류별 비용 프로필 {#2-theory-taxonomy-cost-profile}
 
 `--solver auto` 설정에서 라우터는 각 이론 클래스에 대해 가장 비용이 적은 백엔드를 선택합니다.
-표준 솔버-어댑터 쌍을 실행하는 데스크톱급 머신에서 측정된 전형적인 비용은 다음과 같습니다:
+이론 클래스별 의무당 전형적인 솔버 예산은 다음과 같습니다:
 
 | 이론                       | 의무당 전형적 시간 | 백엔드              | 에스컬레이션 비용                    |
 |----------------------------|--------------------|---------------------|--------------------------------------|
@@ -61,7 +68,7 @@ verum smt-stats --json
 | 배열 + LIA                 | 10–50 ms           | 기본 어댑터         | 외연성(Extensionality) ~ 200 ms.     |
 | 문자열 (기본)              | 20–200 ms          | 문자열 지원 어댑터  | 한정된 문자열은 수 초에 이를 수 있음.|
 | 비선형 산술                | 50–5,000 ms        | NLA 지원 어댑터     | 차수에 크게 의존함.                  |
-| FMF 한정자                 | 100–10,000 ms      | FMF 지원 어댑터     | 트리거 추가 시 종종 10× 단축됨.      |
+| FMF 한정자                 | 100–10,000 ms      | FMF 지원 어댑터     | 도메인 범위를 제한하거나 순수 헬퍼를 사용하면 종종 10× 단축됨. |
 | 혼합 + 한정자              | 500+ ms            | Portfolio           | 리플렉션 힌트에서 가장 큰 이득을 얻음.|
 
 의무가 위 표의 상위 두 행에 해당한다면 이미 빠른 편입니다.
@@ -106,67 +113,62 @@ verum smt-stats --json
 SMT 솔버는 이를 *인스턴스화(instantiation)*를 통해 처리합니다. 즉, 솔버가 트리거 패턴과
 일치하는 항(term)을 찾을 때마다 그 항에서 한정자를 인스턴스화합니다.
 
-수동 트리거가 없으면 솔버는 휴리스틱으로 트리거를 선택하며, 종종 잘못된 선택을 하여
-과도한 인스턴스화로 증명 탐색 폭발을 일으킵니다.
+Verum의 변환기(`verum_smt::translate::PatternExtractor`)는 한정자 본문에서
+트리거를 자동으로 추출하며, 표면 구문에는 수동 트리거 어트리뷰트가 없습니다.
+한정자 본문에 해석된 연산자나 중첩된 비유계 바인더만 포함되어 있으면, 자동 트리거
+추출이 적절한 패턴을 찾지 못하거나 과도한 인스턴스화로 증명 탐색 폭발을 일으킬 수
+있습니다.
 
-**진단**: `verum smt-stats --by-theory | grep quantifier`를 실행하면
-한정자별 소요 시간이 드러납니다.
+**진단**: `verum smt-stats`를 실행하거나(`verum smt-stats --json`에서 `per_theory`
+확인) 이론별 목표 개수와 평균 해결 시간을 확인하십시오.
 
 **해결 패턴**:
 
 ```verum
-// 나쁨: 트리거 힌트가 없어 솔버가 `f`를 포함하는 아무 항이나 선택합니다.
-ensures forall x: Int. f(x) >= 0
+// 가능하면 비유계 한정자보다 유계 도메인을 우선 사용하십시오:
+ensures forall i in 0..xs.len(). xs[i] >= 0
 
-// 좋음: 명시적 트리거로 `f(?)` 형태의 항을 볼 때만
-// 인스턴스화하도록 솔버에 지시합니다.
-@trigger(f(x))
-ensures forall x: Int. f(x) >= 0
+// 자동 패턴 추출이 인스턴스화 대상으로 삼을 수 있는 비해석 함수 헤드를 갖도록
+// 해석된 산술 표현식을 순수 리플렉션 헬퍼로 감쌉니다:
+public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-// 역시 좋음: 다중 패턴 트리거는 인스턴스화 전에 x가
-// 두 위치 모두에서 일치해야 함을 의미합니다.
-@trigger(f(x), g(x))
-ensures forall x: Int. f(x) >= g(x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 
-// 최악: 트리거 없이 한정자 안에 한정자가 중첩된 경우.
-// 솔버가 종종 `unknown`을 반환하며 포기합니다.
-ensures forall x: Int. forall y: Int. P(x, y)
+// 중첩된 비유계 한정자(`forall x: Int. forall y: Int. ...`)는 피하고,
+// 대신 보조정리나 명시적 귀납법으로 분해하십시오.
 ```
-
-`@trigger` 어트리뷰트는 Verum 검증에서 가장 영향력이 큰 단일 성능 조절 수단입니다. 반드시 익혀 두십시오.
 
 ### 4.1 트리거 진단 (W502 / W503 / W504) {#4-1-trigger-diagnostics-w502-w503-w504}
 
-Verum은 한정자 트리거에 대해 구조적 유효성 검사를 적용합니다.
-자동 추출된 트리거와 사용자가 제공한 `@trigger(…)` 표현식 모두
-SMT-LIB / Simplify 문헌에서 "트리거가 조용히 발화(fire)에 실패함"으로 경고하는
+Verum은 추출된 모든 한정자 트리거에 대해 구조적 유효성 검사(`verum_smt::translate::TriggerDiagnostic`)를 적용합니다.
+트리거는 SMT-LIB / Simplify 문헌에서 "트리거가 조용히 발화(fire)에 실패함"으로 경고하는
 세 가지 형태 수준 결함에 대해 검사됩니다:
 
 | 코드  | 결함                                          | 해결 방법                                                |
 |-------|-----------------------------------------------|----------------------------------------------------------|
-| W502  | 바운드 변수 참조 없음                         | 트리거가 한정자 변수를 전혀 언급하지 않아 절대 발화하지 않습니다. 보통 구문이 잘못되었거나, 일치시키려던 외부 스코프 항이 트리거 대상이 아닌 경우입니다. |
-| W503  | 바운드 변수 누락                              | 부분 적용 — 나열된 변수들이 언급되지 않았습니다. 솔버가 이 트리거만으로는 해당 변수들을 인스턴스화할 수 없습니다. 패턴에 추가하거나 두 번째 트리거를 제공하십시오. |
-| W504  | 해석된 헤드(Interpreted head)                 | 트리거의 가장 바깥쪽 헤드가 `+` / `<=` / `=` / 불리언 결합자입니다. SMT 솔버는 해석된 헤드에서 절대 인스턴스화하지 않으므로 해당 트리거는 죽은 코드입니다. 피연산자를 비해석(uninterpreted) 함수로 감싸거나 트리거를 아예 제거하십시오. |
+| W502  | 바운드 변수 참조 없음                         | 트리거가 한정자 변수를 전혀 언급하지 않아 절대 발화하지 않습니다. 하위 항이 바운드 변수를 참조하도록 한정자 본문을 재구성하십시오. |
+| W503  | 바운드 변수 누락                              | 부분 적용 — 일부 바운드 변수가 추출된 패턴에서 다뤄지지 않았습니다. 모든 바운드 변수를 포괄하는 헬퍼 술어를 도입하거나 한정자를 분할하십시오. |
+| W504  | 해석된 헤드(Interpreted head)                 | 트리거의 가장 바깥쪽 헤드가 `+` / `<=` / `=` / 불리언 결합자입니다. SMT 솔버는 해석된 헤드에서 절대 인스턴스화하지 않으므로 피연산자를 순수 리플렉션 헬퍼 함수로 감싸거나 도메인을 제한하십시오. |
 
 이 유효성 검사는 추출된 모든 트리거에 대해 무조건 실행되므로, 수천 개의 트리거를 방출하는
 프로젝트에서도 구조적 결함을 즉시 발견할 수 있습니다. W-코드 진단은 CLI / LSP 렌더러에서
 소비할 수 있도록 `tag()` + `summary()`를 포함합니다.
 
-W504 안티패턴의 예:
+`W504` 안티패턴의 예:
 
 ```verum
-@trigger(x + y)   // 잘못됨 — `+`는 해석된 연산자이므로 트리거가
-                  // 절대 발화하지 않습니다.
-ensures forall x, y: Int. x + y == y + x
+// 해석된 헤드 `+`: `+`가 해석된 연산자이므로 `x + y`에 대한 자동 패턴 추출은
+// W504를 유발합니다.
+ensures forall x: Int, y: Int. x + y == y + x
 ```
 
 재작성 예:
 
 ```verum
-// 솔버가 인스턴스화 대상으로 삼을 수 있도록 보조 리플렉션 함수를 사용합니다.
+// 추출된 패턴이 비해석 함수 헤드(`sum(x, y)`)를 갖도록 보조 순수
+// 리플렉션 함수를 사용합니다.
 public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-@trigger(sum(x, y))
 ensures forall x, y: Int. sum(x, y) == sum(y, x)
 ```
 
@@ -184,12 +186,14 @@ verum verify --solver portfolio --timeout 300 <target>
 
 여전히 unknown이라면 다음 중 하나를 수행하십시오:
 
-1. 한정자에 `@trigger` 어트리뷰트를 추가합니다.
+1. 자동 트리거 추출이 깔끔한 패턴을 생성할 수 있도록 한정자 도메인을 제한(`forall i in 0..n`)하거나
+   해석된 헤드를 순수 리플렉션 헬퍼 함수로 감쌉니다.
 2. 재귀 술어를 비재귀적 형태로 작성하거나, 리플렉션하지 않은 채로 두고
    해당 보장을 명시적인 `requires` / `ensures`로 서술합니다.
 3. 구조화된 증명 블록 내에서 `have` 단계를 사용하여 의무를 하위 목표로 분할합니다.
 4. 증명이 실제로 성립하지만 단일 솔버가 휴리스틱하게 실패하는 경우
-   `--strategy thorough`(포트폴리오 레이스 + 더 긴 타임아웃)로 상향합니다.
+   `--mode thorough`(또는 `@verify(thorough)`)로 상향해 더 긴 타임아웃으로
+   포트폴리오 경합을 실행합니다.
 
 ### 5.2 "CI에서 증명이 느림" {#5-2-my-proof-is-slow-in-ci}
 
@@ -256,19 +260,23 @@ stdlib 버전을 고정하고 각 릴리스의 마이그레이션 가이드를 �
 
 ## 6. 캐싱 {#6-caching}
 
-Verum은 두 가지 수준에서 SMT 결과를 캐싱합니다:
+Verum은 여러 수준에서 검증 결과를 캐싱합니다:
 
 1. **세션 내부(Intra-session)**: 각 `verum verify` 실행은 SMT-LIB 해시가 이전 질의와 일치하는
-   의무에 대한 해답을 기억합니다. 기본으로 활성화되어 있습니다.
-2. **세션 간(Cross-session)**: `target/smt_cache/`가 여러 호출에 걸쳐 동일한 매핑을 저장합니다.
-   기본으로 활성화되어 있으며, `[verify] cache = false`로 비활성화할 수 있습니다.
+   의무에 대한 해답을 기억합니다.
+2. **세션 간(Cross-session)**: `verum verify`에 `--cache`를 전달(또는 프로젝트 모드에서
+   정리별 클로저 해시 캐싱을 위해 `--closure-cache` / `--closure-cache-root PATH` 사용)하고,
+   `verum.toml`의 `[verify]`(`cache_dir`, `cache_max_size`, `cache_ttl`, `distributed_cache`)
+   및 `[verify.solver.cache]`(`max_size`, `max_size_bytes`, `ttl`, `statistics_driven`)를 통해
+   캐시 저장소와 축출 정책을 구성하십시오. 모든 캐시 설정 노브는 [솔버 튜닝](./solver-tuning.md)을
+   참고하십시오.
 
-캐시 적중률은 `smt-stats`가 보고합니다. 건강한 프로젝트는 워밍업 이후 >40%의 적중률을 보입니다.
-캐시 적중률이 낮다면:
+캐시 재사용률이 기대보다 낮다면:
 
 - `obligation_hash`가 안정적인지 확인하십시오. 이 해시는 SMT-LIB 정규화(canonicalization)에 의존합니다.
   불안정한 식별자(예: 사용자 코드 내의 새로운 `Skolem_<n>` 상수)는 캐싱을 무력화합니다.
-- `--no-cache`를 전달하고 있지 않은지 확인하십시오.
+- 해당 호출에 `--cache` 또는 `--closure-cache`가 활성화되어 있고
+  `[verify.solver.static] enable_caching`이 `false`로 설정되어 있지 않은지 확인하십시오.
 
 ### 6.1 캐시 무효화 {#6-1-cache-invalidation}
 
@@ -321,7 +329,7 @@ CI 기본값(환경 변수 미설정)에서는 관측 가능한 오버헤드가 
 `--dump-smt` 출력은 직접 리플레이할 수 있습니다:
 
 ```bash
-verum verify --dump-smt /tmp/queries src/
+verum verify --dump-smt /tmp/queries src/main.vr
 # … 질의들이 /tmp/queries/query-*.smt2에 덤프됨 …
 
 verum verify --check-smt-formula /tmp/queries/query-00042.smt2
@@ -343,57 +351,54 @@ verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 - 5단계 이상 깊이의 **정제 체인(Refinement chains)** — 이행적으로 전개된 술어가 매우 커집니다.
 
 탈출구는 **전략 강등(strategy demotion)**입니다. CI에서는 이 의무를 `Formal` 전략으로 실행(빠른 빌드)하고,
-릴리스 브랜치에서만 `Certified` 전략으로 실행하십시오. `verum.toml`에서 파일별로 설정할 수 있습니다:
+릴리스 브랜치에서만 `Certified` 전략으로 실행하십시오. `verum.toml`에서 모듈별 재정의를 설정할 수 있습니다:
 
 ```toml
-[[verify.override]]
-path = "src/foundations/*"
+[verify.modules."foundations"]
 strategy = "certified"
-timeout = 600
+solver_timeout_ms = 600_000
 ```
 
 ---
 
 ## 9. 실전 예제: 느린 증명 최적화 {#9-worked-example-optimising-a-slow-proof}
 
-`verum verify`가 다음과 같이 보고했다고 가정해 봅시다:
+`verum verify src/sort.vr --profile-obligation`이 다음과 같이 보고했다고 가정해 봅시다:
 
-```
+```text
 Slowest obligation: sort_preserves_length (8,421 ms)
 ```
 
 **1단계** — 의무를 덤프합니다:
 
 ```bash
-verum verify --dump-smt target/dump --function sort_preserves_length
+verum verify src/sort.vr --dump-smt target/dump --function sort_preserves_length
 ```
 
-**2단계** — `target/dump/sort_preserves_length.smt2`를 검사합니다.
+**2단계** — `target/dump/` 아래에 덤프된 `.smt2` 파일을 검사합니다.
 다음을 찾으십시오:
 
 - 제한 없는(unbounded) 한정자 깊이.
 - 리플렉션된 정의들 — 목표가 도달하는 술어마다 `(declare-fun …)` 및 그에 따른 `(assert (forall …))`가 있습니다.
-- `forall` 절에 누락된 트리거 힌트.
+- 누락된 구조적 분해 또는 해석된 한정자 헤드(`W504`).
 
-**3단계** — 트리거를 추가합니다:
+**3단계** — 바깥쪽 비유계 한정자를 `xs`에 대한 명시적 매개변수화 귀납법으로 대체합니다:
 
 ```verum
-@trigger(length(sort(xs)), length(xs))
-theorem sort_preserves_length():
-    forall xs: List<Int>. length(sort(xs)) == length(xs)
+theorem sort_preserves_length(xs: List<Int>):
+    length(sort(xs)) == length(xs)
 {
-    proof by induction
+    proof by induction xs
 }
 ```
 
-**4단계** — 재검증합니다:
+**4단계** — 해당 단일 함수만 재검증합니다:
 
 ```bash
-verum verify sort_preserves_length
+verum verify src/sort.vr --function sort_preserves_length --profile-obligation
 ```
 
-시간이 142 ms로 감소합니다. 향후 코드를 읽는 사람이 트리거가 왜 있는지 알 수 있도록
-주석으로 문서화하십시오.
+업데이트된 타이밍 행을 확인해 의무가 이제 예산 내에 해제되는지 점검하십시오.
 
 ---
 

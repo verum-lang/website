@@ -4,7 +4,7 @@ title: "Verifikasi Bertahap"
 description: "Dokumentasi Verum: Verifikasi Bertahap."
 locale: "id"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "4ef3fbfe54a0e5f2"
+canonicalSha256: "76f195c6927bff58"
 slug: "/id/docs/verification/gradual-verification"
 ---
 
@@ -37,11 +37,12 @@ bukti dihasilkan. Didefinisikan di `verum_verification::level`.
 
 ### Lapisan 2 — strategi operasional (`VerifyStrategy`) {#layer-2-operational-strategy-verifystrategy}
 
-Ini adalah strategi tujuh arah per kewajiban
-`Runtime | Static | Formal | Fast | Thorough | Certified | Synthesize`
-yang mengarahkan keputusan *solver*: backend mana yang dipakai, seberapa agresif
-batas waktunya (*timeout*), apakah menjalankan perlombaan portofolio, apakah mewajibkan
-validasi silang, dan apakah memperlakukan tujuan sebagai sintesis. Didefinisikan di
+Ini adalah enum tiga-belas-strategi per kewajiban
+`Runtime | Static | Fast | ComplexityTyped | Formal | Proof | Thorough | Reliable | Certified | CoherentStatic | CoherentRuntime | Coherent | Synthesize`
+yang mengarahkan keputusan *solver dan verifikasi*: backend mana yang dipakai,
+seberapa agresif batas waktunya (*timeout*), apakah menjalankan perlombaan
+portofolio, apakah mewajibkan validasi silang, apakah menegakkan koherensi
+operasional, atau apakah memperlakukan tujuan sebagai sintesis. Didefinisikan di
 `verum_smt::verify_strategy`; pengiriman (*dispatch*) berada di
 `BackendSwitcher::solve_with_strategy`.
 
@@ -63,12 +64,12 @@ perilaku operasional yang **berbeda** (tanpa penyusutan alias `proof` ke dalam
 | `runtime`           | 0              | Runtime  | pemeriksaan asersi runtime saja; tanpa SMT | pembuatan prototipe, build pengembangan |
 | `static`            | 1              | Static   | verifikasi tingkat-tipe statis; tanpa pemanggilan solver pada jalur cepat | jalur cepat bawaan |
 | `fast`              | 2              | Proof    | perute kapabilitas (*capability router*) dengan batas waktu 0.3×; *unknown* tidak memblokir | pengembangan iteratif |
-| `complexity_typed`  | < ω (n)        | Proof    | verifikasi aritmetika terbatas (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0); waktu polinomial; anggaran CI ≤ 30 dtk | protokol kripto, waktu nyata, tertanam (*embedded*) |
+| `complexity_typed`  | 3              | Proof    | verifikasi aritmetika terbatas (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0); waktu polinomial; anggaran CI ≤ 30 dtk | protokol kripto, waktu nyata, tertanam (*embedded*) |
 | `formal`            | ω              | Proof    | verifikasi SMT penuh, perute kapabilitas memilih backend | bawaan produksi yang direkomendasikan |
 | `proof`             | ω + 1          | Proof    | blok taktik yang disediakan pengguna; diperiksa ulang oleh kernel. Mengungguli SMT dan mendukung induksi. | teorema, lema fondasional |
 | `thorough`          | ω · 2          | Proof    | perlombaan portofolio dengan batas waktu 2× — keberhasilan pertama menang; wajib `decreases` / `invariant` / `frame` | kewajiban yang sulit |
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + dua adaptor solver harus sama-sama mengembalikan UNSAT; setiap ketidaksepakatan → UNKNOWN | kode kritis, audit keamanan |
-| `certified`         | ω · 2 + 2      | Proof    | `reliable` + materialisasi sertifikat, pemeriksaan ulang kernel, ekspor multi-format | kritis keamanan, audit eksternal, ekspor `.verum-cert` |
+| `certified`         | ω · 2 + 2      | Proof    | `reliable` + validasi silang dan pemeriksaan pembentukan kernel (sertifikat asli menggunakan `.vproof` / `verum-native/1`) | kode kritis keamanan, audit tervalidasi silang |
 | `coherent_static`   | ω · 2 + 3      | Proof    | sertifikat-α + klaim-ε simbolis; polinomial dalam `\|P\|·\|φ\|`; CI ≤ 60 dtk | koherensi lemah; cadangan produksi |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | sertifikat-α + pemantau-ε runtime; terikat-jejak (*trace-bounded*); CI ≤ 5 mnt | koherensi hibrida; pemantauan runtime |
 | `coherent`          | ω · 2 + 5      | Proof    | pemeriksaan dua arah α/ε melalui jembatan-108.T; eksponensial tunggal; CI ≤ 30 mnt | kode kritis-keselamatan yang membutuhkan koherensi operasional penuh |
@@ -78,7 +79,7 @@ perilaku operasional yang **berbeda** (tanpa penyusutan alias `proof` ke dalam
 bersifat monoton secara ketat:
 
 ```text
-ν-rank:   0 < 1 < 2 < n<ω < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
+ν-rank:   0 < 1 < 2 < 3 < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
 strategy: runtime < static < fast < complexity_typed < formal < proof < thorough <
           reliable < certified < coherent_static < coherent_runtime < coherent < synthesize
 ```
@@ -88,7 +89,9 @@ strategy: runtime < static < fast < complexity_typed < formal < proof < thorough
 strategi `coherent` yang ketat memverifikasi BAIK sertifikat-α statis
 MAUPUN pemantau-ε runtime untuk dual `T_108(φ)` dan menolak
 vonis jika dan hanya jika salah satu sisi gagal atau keduanya tidak sepakat. Varian polinomial /
-terikat-jejak memberikan cadangan praktis. Lihat VFE foundational-extensions.md §6 untuk semantik lengkapnya.
+terikat-jejak memberikan cadangan praktis. Lihat
+[Koherensi operasional](./coherence.md) untuk tipe pembawa stdlib dan
+semantiknya.
 
 **Strategi `complexity_typed`.** Mengarahkan tujuan melalui
 stratum aritmetika terbatas (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0
@@ -197,7 +200,7 @@ iterasi cepat.
 - **Pengetikan penyempurnaan (*Refinement typing*)**: predikat diperiksa melalui aturan subtyping; tidak
   ada pemanggilan solver pada jalur cepat.
 
-### `formal` / `proof` {#formal-proof}
+### `formal` {#formal}
 
 Ketika penyempurnaan atau kontrak tidak dapat diselesaikan secara sintaktis,
 kompiler menerjemahkannya ke SMT-LIB dan mengirimkannya melalui
@@ -208,6 +211,12 @@ Hasil disimpan dalam singgahan (*cache*) dengan kunci sidik jari SMT-LIB — seb
 berlaku sampai fungsi atau dependensinya berubah. Waktu kompilasi
 berskala secara linear terhadap jumlah kewajiban *baru*.
 
+### `proof` {#proof}
+
+Menggunakan blok taktik `proof { … }` / `proof by …` eksplisit yang diberikan
+pengguna dan diperiksa oleh kernel pembuktian, mendukung induksi serta
+langkah terstruktur di luar penuntasan SMT yang murni otomatis.
+
 ### `fast` {#fast}
 
 Seperti `formal`, tetapi batas waktu solver dikurangi menjadi 30 % dari nilai dasar,
@@ -215,19 +224,29 @@ dan strategi non-trivial (portofolio, ekstraksi bukti) dilewati.
 Tujuan yang memerlukan lebih dari beberapa ratus milidetik dikembalikan sebagai
 "unknown" alih-alih memblokir build.
 
-### `thorough` / `reliable` {#thorough-reliable}
+### `thorough` {#thorough}
 
 Memperlombakan strategi yang tersedia secara paralel — SMT langsung, SMT dengan
 petunjuk kuantor (*quantifier hints*), pencarian bukti, penutupan kongruensi (*congruence closure*) — dan menerima
-keberhasilan pertama. Batas waktunya adalah 2× nilai dasar.
+keberhasilan pertama, sembari menegakkan spesifikasi `decreases`, `invariant`,
+dan `frame` wajib. Batas waktunya adalah 2× nilai dasar.
+
+### `reliable` {#reliable}
+
+Menjalankan `thorough` dan mewajibkan adaptor solver independen untuk sepakat
+pada `unsat`. Setiap ketidaksepakatan antar backend menjadi `unknown`
+alih-alih menerima satu sisi secara diam-diam.
 
 ### `certified` {#certified}
 
-Menjalankan `thorough` *dan* memvalidasi silang hasilnya dengan teknik
-verifikasi ortogonal. Ketidaksepakatan antara kedua pipeline merupakan
-kesalahan build keras. Bukti yang dihasilkan disematkan ke dalam arsip VBC
-sebagai sertifikat yang dapat diekspor ke Coq, Lean, Dedukti, atau Metamath. Gunakan
-ini untuk kode yang menjalani audit eksternal.
+Menjalankan `reliable` dengan validasi silang melalui teknik verifikasi
+ortogonal (`solve_cross_validate`) dan pemeriksaan pembentukan kernel.
+Ketidaksepakatan antara kedua pipeline merupakan kesalahan build keras.
+Term bukti asli tertutup diperiksa melalui `verum check-proof` (`.vproof`)
+dan pemeriksa `verum-native/1` portabel. Perhatikan bahwa `verum export`
+mendukung `typed-ir` dan `owl2-fs` serta menolak format asisten pembuktian
+eksternal (Lean, Coq, Agda, Dedukti, Metamath) dengan kode keluar `106`
+sebelum menulis keluaran — lihat [Ekspor bukti](./proof-export.md).
 
 ### `synthesize` {#synthesize}
 
@@ -359,25 +378,31 @@ Kernel memaparkan tiga titik masuk:
 |---------------------|-------|
 | `infer`             | Diberikan sebuah `CoreTerm` dan registri aksioma, mengembalikan tipe tersimpulkan dari istilah tersebut atau `KernelError` bertipe. |
 | `verify_full`       | Diberikan sebuah `CoreTerm` dan tipe yang *diharapkan*, mengonfirmasi bahwa `infer` sesuai dengan tipe yang diharapkan tersebut. |
-| `replay_smt_cert`   | Menurunkan ulang istilah bukti yang dapat diperiksa dari sebuah `SmtCertificate`; gagal tertutup (*fail closed*) jika sertifikat tidak dapat diputar ulang. |
+| `replay_smt_cert`   | Memvalidasi amplop `SmtCertificate` (versi skema, backend yang dikenal, jejak tak-kosong, tag aturan, hash kewajiban) lalu mengembalikan `Err(KernelError.UnsupportedSmtCertificate)` karena jejak solver yang buram tidak direkonstruksi atau dipercaya secara independen di dalam kernel. (`replay_smt_cert_with_obligation` juga memverifikasi hash kewajiban yang diharapkan sebelum memanggil `replay_smt_cert`.) |
 
 Masing-masing menerima konteks pengetikan dan registri aksioma sebagai
 masukan baca-saja.
 
-Dua implikasi mengalir dari batas ini:
+Dua sifat batas langsung mengikuti:
 
-1. **SMT berada di luar TCB.** Setiap adaptor solver menghasilkan sebuah
-   `SmtCertificate`; kernel menurunkan ulang istilah bukti yang dapat diperiksa
-   dari sertifikat tersebut melalui `replay_smt_cert`. Bug pada solver
-   yang memancarkan "bukti" palsu akan gagal saat pemutaran ulang di sini — hal itu
-   tidak dapat bocor ke dalam teorema yang diterima.
+1. **Sertifikat SMT tidak dipercaya oleh kernel.** Karena `replay_smt_cert`
+   tanpa syarat menolak jejak solver yang buram dengan
+   `Err(KernelError.UnsupportedSmtCertificate)` setelah pemeriksaan amplop,
+   hasil SMT tidak dapat secara diam-diam diubah menjadi term bukti yang
+   diperiksa kernel. Kewajiban yang dituntaskan semata-mata oleh SMT
+   (`fast`, `formal`, `thorough`, `reliable`, dan pemeriksaan `certified` yang
+   didukung SMT) tetap mempertahankan kepercayaan pada solver SMT dan pipeline
+   translasinya; penerimaan kernel independen mensyaratkan term bukti asli
+   tertutup (`.vproof` / `verum-native/1`) yang diperiksa melalui `infer` dan
+   `verify_full`.
 
-2. **Taktik berada di luar TCB.** Setiap taktik — termasuk setiap
-   taktik dari 22 taktik bawaan — menghasilkan sebuah `CoreTerm`, yang diperiksa ulang
-   oleh kernel. Taktik yang bermasalah dapat menolak untuk membangun, atau membangun
-   istilah yang tidak bertipe baik, tetapi ia tidak akan pernah bisa membohongi kernel.
+2. **Taktik berada di luar TCB.** Setiap taktik yang membangun `CoreTerm`
+   mengajukan term tersebut ke kernel untuk pemeriksaan tipe. Taktik yang
+   bermasalah dapat menolak untuk membangun, atau membangun term yang tidak
+   bertipe baik, tetapi ia tidak akan pernah bisa membujuk `verum_kernel` untuk
+   menerima derivasi yang tidak bertipe baik.
 
-Oleh karena itu, basis komputasi tepercaya (*trusted computing base*) yang eksplisit persis terdiri atas:
+Untuk verifikasi term bukti asli, basis komputasi tepercaya (*trusted computing base*) yang eksplisit adalah:
 
 - kompiler host beserta dependensi tertautnya (tak terelakkan),
 - kalang `verum_kernel::{check, infer, verify_full}` dan
@@ -385,11 +410,11 @@ Oleh karena itu, basis komputasi tepercaya (*trusted computing base*) yang ekspl
 - aksioma yang didaftarkan melalui `AxiomRegistry::register` (masing-masing
   membawa atribusi `FrameworkId`-nya).
 
-Setiap subsistem lainnya — elaborator, ke-22 taktik,
-backend SMT, evaluator NbE kubikal, pengekspor — dapat memiliki
-bug, namun bug tersebut termanifestasi sebagai "elaborator menolak program yang
-sah" atau "pemutaran ulang sertifikat SMT gagal", bukan sebagai "teorema palsu
-diterima".
+Untuk kewajiban yang dituntaskan oleh SMT alih-alih `CoreTerm` asli, backend
+solver SMT dan lintasan translasi `verum_smt::translate` merupakan bagian dari
+batas kepercayaan untuk kewajiban tersebut. Lihat
+[Arsitektur → kernel tepercaya](/id/docs/architecture/trusted-kernel) untuk
+perhitungan batas kepercayaan selengkapnya.
 
 ## Menaiki tangga verifikasi {#moving-up-the-ladder}
 
@@ -400,9 +425,11 @@ Tidak ada hari peralihan serentak (*flag-day*) — fungsi ditingkatkan secara in
    `@verify(static)`.
 3. Isi `ensures` / tipe penyempurnaan untuk invarian yang Anda pedulikan,
    lalu tambahkan `@verify(formal)`.
-4. Untuk invarian yang sulit dibuktikan, eskalasikan ke `@verify(thorough)`.
-5. Untuk 0,01 % bagian yang kritis, gunakan `@verify(certified)` dan tinjau
-   bukti yang diekspor.
+4. Untuk invarian yang sulit dibuktikan, eskalasikan ke `@verify(thorough)` atau
+   `@verify(reliable)`.
+5. Untuk 0,01 % bagian yang kritis, gunakan `@verify(certified)` untuk
+   pemeriksaan tervalidasi silang, periksa ulang term bukti asli tertutup
+   dengan `verum check-proof`, dan audit asumsi dengan `verum audit`.
 
 ## Permukaan stdlib `core.verify` {#the-core-verify-stdlib-surface}
 
@@ -415,6 +442,12 @@ internal yang dipaparkan di bawah `core.verify`:
 | `core.verify.level`         | [Strategi `VerificationLevel`](../stdlib/verify.md#verification-levels) + `parse_level` / `to_annotation` / `requires_smt` / `allows_runtime_fallback` |
 | `core.verify.attempt`       | `ProofAttempt { Proven \| Failed(Text) \| Unattempted }` + `VerificationOutcome { ElideCheck \| EmitRuntimeCheck \| FallbackWithWarning(Text) \| HardFail(Text) }` + pengiriman kebijakan `evaluate_attempt` |
 | `core.verify.certificate`   | `CertificateSummary` (tampilan baca-saja dari bidang amplop `verum_kernel::SmtCertificate`) + `validate_schema` + `get_metadata` |
+| `core.verify.coherence`     | Protokol `CoherenceCert`, `CoherenceVerdict { Decidable \| SemiDecidable \| Undecidable }`, `RoundTripWitness`, `IdentityCoherenceCert`, dan `verify_alpha_epsilon_correspondence` (lihat [Koherensi operasional](./coherence.md)) |
+
+Modul verifikasi meta-teoretis di bawah `core.verify`
+(`kernel_soundness`, `kernel_v0`, `kernel_self_soundness`,
+`codegen_soundness`, `separation_soundness`) di-mount melalui jalur
+berkualifikasi alih-alih diekspor ulang pada payung `core.verify.*`.
 
 Pemanggil yang menginginkan semantik "buktikan atau mundur (*fall-back*)" yang sama dengan yang
 diterapkan kompiler melewati `evaluate_attempt(level, attempt)

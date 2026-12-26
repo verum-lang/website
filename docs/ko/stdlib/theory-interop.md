@@ -5,7 +5,7 @@ description: "이론 레지스트리, Kan 확장 번역, 하강 일관성 감사
 status: partial
 locale: "ko"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "295414a86889a8e1"
+canonicalSha256: "13634c4c31a68fc3"
 slug: "/ko/docs/stdlib/theory-interop"
 ---
 
@@ -209,17 +209,17 @@ public type AuditResult is {
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.forward_markers == pair.inverse_markers`일 때만 `true` |
 | `bridge_round_trip_property` | `@framework(diakrisis, ...)` `axiom` | 균형 잡힌 쌍과 허용 가능한 왕복을 단언하는 제네릭 건전성 명제 |
 | `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, `1` / `1` 마커 | 등록된 AC/OC Morita 쌍 |
-| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, `31` / `31` 마커 (아래 참고 참조) | DL-결정 가능 단편을 위한 등록된 OWL 2 ↔ HTT Morita 쌍 |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, `31` / `31` 마커 | DL-결정 가능 단편을 위한 등록된 OWL 2 ↔ HTT Morita 쌍 |
 | `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` 반환 |
 
 ### `bridges.owl2_to_htt` 및 `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
 
-정방향 브리지(`owl2_to_htt.vr`)는 OWL 2 직접 의미론 연산자(`core.math.frameworks.owl2_fs`)를 Lurie HTT 범주론적 상(프레시프, 단사 사상, 수반 쌍, 극한/여극한, 풍부화된 함자)으로 매핑하고, 역방향 브리지(`htt_to_owl2.vr`)는 DL-결정 가능 단편에 대해 해당 HTT 상을 OWL 2 원상으로 되돌려 매핑합니다. 두 파일 모두 6개 계층에 걸쳐 **30개의 공개 공리**를 선언합니다: 클래스 수준 공리 5개, 객체 프로퍼티 공리 6개, 특성 플래그 공리 8개, 클래스 표현식 공리 7개, 개체 공리 2개, 데이터 프로퍼티 공리 2개.
+정방향 브리지(`owl2_to_htt.vr`)는 OWL 2 직접 의미론 연산자(`core.math.frameworks.owl2_fs`)를 Lurie HTT 범주론적 상(프레시프, 단사 사상, 수반 쌍, 극한/여극한, 풍부화된 함자)으로 매핑하고, 역방향 브리지(`htt_to_owl2.vr`)는 DL-결정 가능 단편에 대해 해당 HTT 상을 OWL 2 원상으로 되돌려 매핑합니다. 두 브리지 모두 `MORITA_PAIR_OWL2_HTT`(`forward_markers: 31`, `inverse_markers: 31`)와 일치하는 **31쌍의 공개 번역 공리**를 6개 계층에 걸쳐 선언합니다: 클래스 수준 공리 5개, 객체 프로퍼티 공리 6개, 특성 플래그 공리 8개, 클래스 표현식 공리 7개, 개체 공리 2개, 데이터 프로퍼티 공리 3개(`DataProperty`, `DataSomeValuesFrom`, `DataAllValuesFrom`).
 
-:::note{title="현재 OWL 2 ↔ HTT 브리지 주의 사항"}
-1. **마커 개수 메타데이터:** `owl2_to_htt.vr`와 `htt_to_owl2.vr`는 모두 **30**개의 공개 번역 공리를 선언하고 있지만, `bridges/mod.vr`의 `MORITA_PAIR_OWL2_HTT` 메타데이터 상수는 현재 `forward_markers: 31`, `inverse_markers: 31`을 기록하고 있습니다.
-2. **증거 매개변수화 비대칭:** `owl2_to_htt.vr`는 `Interpretation`과 OWL 2 소스 표현식에 대해 양화된 증거 매개변수화 공리를 선언하는 반면, `htt_to_owl2.vr`는 여전히 증거 매개변수화 보강을 기다리는 매개변수 없는 `() -> Bool ensures true` 자리표시자 공리를 선언하고 있습니다.
-3. **단편 범위:** 번역은 폐쇄 세계 가정(closed-world assumption)을 주입하지 않고 OWL 2 DL 직접 의미론 단편에 대해 충실합니다. DL-결정 가능 단편 바깥의 고차 HTT 대상은 근사적으로만 다뤄집니다.
+`owl2_to_htt.vr`와 `htt_to_owl2.vr`의 모든 공리는 비공허한(non-vacuous) `Interpretation`-게이트 `ensures` 절을 갖추어 OWL 2 `Interpretation` 프로토콜과 소스 표현식에 대해 증거 매개변수화되어 있습니다.
+
+:::note{title="OWL 2 ↔ HTT 단편 범위"}
+이 Morita 동치는 폐쇄 세계 가정(closed-world assumption)을 주입하지 않고 OWL 2 DL 직접 의미론 단편에 대해 충실합니다. DL-결정 가능 단편 바깥의 고차 HTT 대상은 근사적으로만 다뤄집니다.
 :::
 
 ### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
@@ -348,7 +348,7 @@ fn main() {
 | `protocol.vr` | **unverified** | 6개 JSON-RPC 메서드 및 타입 지정 매개변수 파서 — `core-tests/` 스위트 없음 |
 | `congruence_closure.vr` | **unverified** | 시그니처 테이블 합동 폐포 — `core-tests/` 스위트 없음 |
 | `coord.vr` | **unverified** | 순서수 대수, MSFS 좌표 및 판정 — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) 및 [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges)가 `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` 및 `registered_morita_pairs()`를 커버; `htt_to_owl2`는 DL-결정 가능 단편만 다루며 현재 자리표시자 공리를 포함함 |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges)가 `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` 및 `registered_morita_pairs()`를 커버; `htt_to_owl2`는 `owl2_to_htt`와 1대1로 쌍을 이루는 31개의 증거 매개변수화 역방향 마커를 갖추고 DL-결정 가능 단편에서 충실하게 동작함 |
 
 ## 함께 보기 {#see-also}
 

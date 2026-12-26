@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory ed ExtractRejection sono implementati in core.net.weft.error; in INVENTORY.md non esiste una riga di conformità dedicata per sottomodulo."
 locale: "it"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "90cce5424b5ee5eb"
+canonicalSha256: "257b77fb08ebd3d9"
 slug: "/it/docs/stdlib/net/weft/error"
 ---
 
@@ -63,13 +63,15 @@ implement WeftErrorCategory {
 }
 ```
 
-| Variante | Stato predefinito | Ripetibile | Quando |
-| --- | --- | :---: | --- |
-| `ErrTransient` | `503 Service Unavailable` | Sì | Esaurimento capacità, timeout, anomalia transitoria di rete |
-| `ErrPermanent` | `500 Internal Server Error` | No | Violazione di invariante interno, stato non gestito |
-| `ErrSecurity` | `403 Forbidden` | No | Errore di autenticazione o autorizzazione — non riflettere mai dettagli interni |
-| `ErrClient` | `400 Bad Request` | No | Input del client malformato o convalida fallita |
-| `ErrUpstream` | `502 Bad Gateway` | Sì | Errore di un servizio downstream o guasto del trasporto upstream |
+| Variante | `Display` | `Debug` | Stato predefinito | Ripetibile | Quando |
+| --- | --- | --- | --- | :---: | --- |
+| `ErrTransient` | `"transient"` | `"ErrTransient"` | `503 Service Unavailable` | Sì | Esaurimento capacità, timeout, anomalia transitoria di rete |
+| `ErrPermanent` | `"permanent"` | `"ErrPermanent"` | `500 Internal Server Error` | No | Violazione di invariante interno, stato non gestito |
+| `ErrSecurity` | `"security"` | `"ErrSecurity"` | `403 Forbidden` | No | Errore di autenticazione o autorizzazione — non riflettere mai dettagli interni |
+| `ErrClient` | `"client"` | `"ErrClient"` | `400 Bad Request` | No | Input del client malformato o convalida fallita |
+| `ErrUpstream` | `"upstream"` | `"ErrUpstream"` | `502 Bad Gateway` | Sì | Errore di un servizio downstream o guasto del trasporto upstream |
+
+`WeftErrorCategory` implementa `Display`, `Debug`, `PartialEq`, `Eq`, `Copy` e `Clone`, consentendo di formattare le categorie in log/metriche e confrontarle direttamente con `==` / `!=`.
 
 I livelli middleware ispezionano direttamente `category()`:
 
@@ -105,6 +107,7 @@ implement WeftError {
 - `Internal(detail)` mappa su `ErrPermanent` / HTTP `500` e omette
   deliberatamente `detail` da `public_message()` affinché la diagnostica interna
   non trapeli verso i client.
+- `WeftError` implementa `Display`, `Debug`, `PartialEq`, `Eq` e `IntoResponse`.
 
 ## `ExtractRejection` — fallimenti tipizzati degli estrattori {#extractrejection-typed-extractor-failures}
 

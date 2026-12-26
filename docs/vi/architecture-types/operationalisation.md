@@ -5,7 +5,7 @@ description: "Cách các khái niệm phương pháp luận ATS-V được công
 slug: "/vi/docs/architecture-types/operationalisation"
 locale: "vi"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "88cf78e2559ad943"
+canonicalSha256: "43859954f568006b"
 ---
 
 # Hiện thực hóa — các hàm bổ trợ dữ liệu thuần túy và chốt tính đúng đắn {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -343,7 +343,7 @@ public fn hash_block(block: &Block) -> Bytes32;
 ```
 
 Được phân tích cú pháp bởi `verum_kernel::arch_parse::parse_deterministic`
-(đối số truyền vào bị từ chối với `ArchParseError::InvalidValue`).
+(đối số truyền vào bị từ chối với `ArchParseError.InvalidValue`).
 Tính tất định là nền tảng của kiểm chứng phát lại (replay verification)
 và kiểm thử mô phỏng tất định.
 
@@ -365,7 +365,7 @@ public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
 Cả bốn trường đều bắt buộc; thiếu bất kỳ trường nào sẽ gây lỗi
-`ArchParseError::MissingRequired`. Bộ phân tích thuộc tính chấp nhận
+`ArchParseError.MissingRequired`. Bộ phân tích thuộc tính chấp nhận
 các cách viết biến thể không tham số (`TimePoint.Now`, cả năm biến thể
 `Observer` chuẩn, `ArchProposition.FoundationStable` /
 `PublicApiUnchanged`, và cả sáu thức thái MAL là `Necessity`,

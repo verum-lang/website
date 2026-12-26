@@ -4,7 +4,7 @@ title: "代數資料型別"
 description: "Verum 說明文件：代數資料型別。"
 locale: "zh-tw"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "4649293076f791b0"
+canonicalSha256: "af1665157e7c3cd4"
 slug: "/zh-tw/docs/verification/adt-encoding"
 ---
 
@@ -125,9 +125,9 @@ fn color_to_int(c: Color) -> Int
 
 **目前限制**（無參數建構子編碼尚未處理）：
 
-* 帶有承載資料引數的變體——`Some(T)`、`Cons(T, List<T>)`。
-  目前的編碼可以陳述 `None != Some`，因為建構子參考是相異的 SMT 符號，
-  但無法拆解 `Some(v)` 項並對 `v` 進行推理。
+* 帶有承載資料引數的變體——`Maybe.Some(T)`、`Cons(T, List<T>)`。
+  目前的編碼可以陳述 `Maybe.None != Maybe.Some`，因為建構子參考是相異的 SMT 符號，
+  但無法拆解 `Maybe.Some(v)` 項並對 `v` 進行推理。
 * 建構子引數模除下的結構相等——兩個 `Cons(1, [2,3])` 項因成分相同而相等。
 * 歸納遞迴原則——將 `∀c: T. P(c)` 化約為逐情況推理。
 
@@ -159,10 +159,11 @@ fn color_to_int(c: Color) -> Int
   而這正是語言所宣告的語意。
 * 窮舉性公理陳述對已宣告建構子的析取——對於任何封閉變體型別皆為健全。Verum
   在此層級不具開放／可擴充變體。
-* 錯誤斷言會失敗：`theorem c: Color => c == Red || c == Green`（缺少 Blue）
-  會正確回報反例 `c = Blue`。
+* 錯誤斷言會失敗：
+  `theorem missing_blue(c: Color): c == Color.Red || c == Color.Green { proof by auto }`
+  （省略 `Color.Blue`）會正確回報反例 `c = Color.Blue`。
 
-每次觸及此編碼的提交皆附帶偽定理健全性迴歸測試，以確認拒絕行為。
+偽定理健全性迴歸測試驗證了省略任何已宣告建構子皆會導致該驗證義務遭到拒絕，並以缺失的變體作為反例。
 
 ## 實作指標 {#implementation-pointers}
 

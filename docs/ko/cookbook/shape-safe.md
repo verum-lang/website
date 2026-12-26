@@ -3,7 +3,7 @@ title: 형상 안전 의존 타입 배열
 description: "컴파일 시점 형상 검사를 갖춘 고정 차원 벡터 및 행렬과 런타임 형상 `DynTensor<T>`."
 locale: "ko"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "3111813056ae5ae7"
+canonicalSha256: "6df7a12b8cb76bdf"
 slug: "/ko/docs/cookbook/shape-safe"
 ---
 
@@ -25,11 +25,11 @@ mount core.math.linalg.{StaticVector, StaticMatrix};
 // type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-간결한 도메인 타입이 필요할 때는 사용자 정의 const-generic 별칭을 정의할 수도 있습니다:
+간결한 도메인 타입이 필요할 때는 사용자 정의 메타 매개변수화(meta-parameterised) 별칭을 정의할 수도 있습니다:
 
 ```verum
 /// 컴파일 시점에 형상이 알려진 T 타입의 M x N 행렬.
-type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+type Matrix2D<M: meta USize{M > 0}, N: meta USize{N > 0}, T> is StaticMatrix<T, M, N>;
 ```
 
 ### 생성 {#construction}
@@ -57,7 +57,11 @@ let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
 mount core.math.linalg.{StaticMatrix};
 
 /// 행렬 곱셈: (M x K) x (K x N) -> (M x N)
-fn matmul_static<const M: Int, const K: Int, const N: Int>(
+fn matmul_static<
+    M: meta USize{M > 0},
+    K: meta USize{K > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M, K>,
     b: &StaticMatrix<Float, K, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -81,16 +85,15 @@ let c = matmul_static(&a, &b);   // c: StaticMatrix<Float, 2, 2>
 
 ### 형상 차원에 대한 정제 {#refinement-on-shape-dimensions}
 
-연산이 비어 있지 않거나 정사각 형상에 대해서만 의미를 가질 때는 차원 매개변수에 정제 술어를 부착하십시오:
+연산이 비어 있지 않거나 정사각 형상에 대해서만 의미를 가질 때는 `meta USize` 차원 매개변수에 정제 술어를 부착하십시오:
 
 ```verum
 mount core.math.linalg.{StaticMatrix};
 
 /// 크기가 순양수 N인 정사각 행렬.
-type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
-    where N > 0;
+type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 
-fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
         sum += m.data[i][i];
@@ -105,7 +108,7 @@ fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
 mount core.math.linalg.{StaticMatrix, StaticVector};
 
 /// M x N 행렬의 모든 행에 길이 N인 행 벡터를 더합니다.
-fn add_row_bias<const M: Int, const N: Int>(
+fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     a: &StaticMatrix<Float, M, N>,
     bias: &StaticVector<Float, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -119,7 +122,7 @@ fn add_row_bias<const M: Int, const N: Int>(
 }
 ```
 
-두 매개변수가 동일한 `const N: Int`를 공유하므로, 길이가 행렬의 열 개수와 일치하지 않는 편향 벡터는 컴파일 시점에 거부됩니다.
+두 매개변수가 동일한 `N: meta USize{N > 0}`를 공유하므로, 길이가 행렬의 열 개수와 일치하지 않는 편향 벡터는 컴파일 시점에 거부됩니다.
 
 ### 타입 수준 산술을 통한 연결 {#concatenation-with-type-level-arithmetic}
 
@@ -127,7 +130,11 @@ fn add_row_bias<const M: Int, const N: Int>(
 mount core.math.linalg.{StaticMatrix};
 
 /// 두 행렬을 행 방향으로 쌓습니다: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
+fn vstack<
+    M1: meta USize{M1 > 0},
+    M2: meta USize{M2 > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M1, N>,
     b: &StaticMatrix<Float, M2, N>,
 ) -> StaticMatrix<Float, M1 + M2, N> {
@@ -148,7 +155,7 @@ fn vstack<const M1: Int, const M2: Int, const N: Int>(
 
 ```verum
 /// 컴파일 시점 길이 N인 영 벡터를 반환합니다.
-fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+fn zeros_vec<N: meta USize>() -> [Float; N] {
     [0.0; N]
 }
 
@@ -160,6 +167,7 @@ let z: [Float; 10] = zeros_vec<10>();
 형상이 파일, 사용자 입력 또는 임의의 rank-N 텐서 그래프에서 결정되는 경우에는 `core.math.tensor`의 `DynTensor<T>`(별칭 `Tensor<T>`)를 사용하십시오. `matmul`, `add`(NumPy 스타일 브로드캐스팅 지원), `expand`, `cat`, `det` 같은 텐서 연산은 `&DynTensor<T>`에 대한 자유 함수이며 형상 검사는 런타임에 이루어집니다:
 
 ```verum
+mount core.base.result.Error;
 mount core.math.tensor.{DynTensor, matmul, add, cat};
 
 /// 런타임 형상 2D 텐서에 대한 검사된 행렬 곱셈.
@@ -184,7 +192,7 @@ fn combine_dyn(
 }
 ```
 
-평탄한 데이터에서 `DynTensor<Float>`를 생성하려면 `DynTensor.from_slice(data, shape)`(`using [ComputeDevice]` 필요) 또는 `DynTensor.zeros(shape)`를 사용하십시오.
+평탄한 데이터에서 `DynTensor<Float>`를 생성하려면 `DynTensor.from_slice(data, shape)`를 사용하거나 0으로 채워진 텐서를 할당하려면 `DynTensor.zeros(shape)`를 사용하십시오 — 두 생성자 모두 `using [ComputeDevice]`가 필요합니다.
 
 ### 자주 쓰는 패턴 {#common-patterns}
 

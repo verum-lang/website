@@ -4,7 +4,7 @@ title: Najlepsze praktyki testowania
 description: "Dokumentacja Verum: Najlepsze praktyki testowania."
 locale: "pl"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/pl/docs/guides/testing-best-practices"
 ---
 
@@ -62,7 +62,7 @@ my_cog/
 
 Polecenie `verum test` przeszukuje rekurencyjnie katalog `tests/*.vr`. Każdy plik
 jest parsowany i kompilowany niezależnie. Nazwa bazowa pliku staje się etykietą
-modułu w wynikach testów: `tests/arith.vr` → `arith.test_name`.
+modułu w wynikach testów: `tests/arith.vr` → `arith::test_name`.
 
 ### Nazewnictwo testów {#naming-tests}
 
@@ -132,12 +132,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 Czy funkcja przyjmuje typowane parametry, które mapują się na generatory PBT
-(Bool, Int, Float, Text, uściślony Int)?
+(Bool, Int, uściślony Int, Float, Text, Maybe, Result, List, Ordering, krotki)?
 ├── Tak
 │   ├── Czy własność brzmi „dla WSZYSTKICH wejść z dziedziny X zachodzi P”?  →  @property
 │   ├── Tylko kilka konkretnych przypadków?                                →  @test_case (parametryzacja)
 │   └── Pojedynczy ręcznie dobrany przypadek?                              →  @test
-└── Nie (mutuje stan, zależy od I/O, async, typ nieobsługiwany przez PBT)
+└── Nie (mutuje stan, zależy od I/O, async, własny typ nieobsługiwany przez PBT)
     └── @test
 ```
 
@@ -150,13 +150,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// ręcznie dobrane przypadki brzegowe — @test_case (jeden na wiersz)
+// ręcznie dobrane przypadki brzegowe — @test_case przyjmuje literały skalarne (Int, Float, Bool, Text)
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // przepełnienie zawija się
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 zawija się do Int.MIN
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // mutacja stanu, brak parametrów — zwykły @test
@@ -188,8 +188,13 @@ były poprawne**:
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// Dobrze — zakoduj ograniczenie w typie parametru, a nie w ciele funkcji.
-// Etap 2 będzie natywnie obsługiwać `List<Int>{ it.len() > 0 }`.
+// Dobrze — zbuduj niepustą listę z osobnego pierwszego elementu i ogona,
+// aby każde wygenerowane wejście było poprawne, a `tail` swobodnie redukowało się do [].
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 W razie wątpliwości uruchom `verum test --filter your_prop` dwukrotnie i sprawdź
@@ -233,12 +238,12 @@ fn char_count(s: Text, expected: Int) {
 Wynik:
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← wiersz ze znakiem złożonym
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← wiersz ze znakiem złożonym
 ```
 
 **Antywzorzec: pętla `for` wewnątrz jednego testu:**
@@ -324,8 +329,8 @@ W pliku `verum.toml`:
 
 ```toml
 [test]
-parallel     = true        # domyślnie: false (kolejność deterministyczna)
-timeout_secs = 30          # 0 = brak limitu czasu na test
+parallel     = true        # domyślnie: true (ustaw false, aby wykonywać sekwencyjnie)
+timeout_secs = 60          # domyślnie: 60; 0 = brak limitu czasu na test
 ```
 
 Nadpisanie liczby wątków z poziomu CLI, gdy `parallel = true` (domyślnie `--aot`
@@ -337,10 +342,11 @@ verum test --test-threads 4    # limit do 4 workerów
 verum test --test-threads 1    # wykonanie sekwencyjne mimo [test].parallel
 ```
 
-Testy równoległe nie powinny współdzielić stanu globalnego. Jeśli Twoje to robią,
-ustaw `parallel = false` *i* udokumentuj powód w `verum.toml`. Domyślne wykonanie
-szeregowe istnieje właśnie po to, aby pytanie „czy to równoległość to zepsuła?”
-przestało być hipotezą podczas debugowania.
+Wykonanie równoległe jest włączone domyślnie (`parallel = true`), więc testy
+nie powinny współdzielić mutowalnego stanu globalnego. Jeśli zestaw testów
+polega na współdzielonym stanie zewnętrznym, ustaw `parallel = false` w
+`verum.toml` (lub przekaż `--test-threads 1`) i udokumentuj powód, aby podczas
+diagnostyki można było od razu wykluczyć współbieżność.
 
 ### Testy asynchroniczne {#async-tests}
 
@@ -429,7 +435,7 @@ nie jest jeszcze zaimplementowany; dokładny zakres opisano w
 
 ### Co warto śledzić {#what-to-track}
 
-Gdy eksport profili będzie dostępny, priorytetowo traktuj **pokrycie gałęzi
+Oceniając rzetelność testów, priorytetowo traktuj **pokrycie gałęzi
 (branch coverage)** zamiast surowego pokrycia linii: gałąź `match` z jedną
 instrukcją może zostać pokryta jednym wejściem, wciąż ukrywając nieprzetestowane
 odgałęzienie. W projektach świadomych weryfikacji łącz testowanie gałęzi
@@ -457,13 +463,15 @@ z kontraktami uściślającymi oraz generatorami `@property`.
 ### Konwencje {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // zamortyzuj narzut pojedynczej iteracji
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -609,8 +617,8 @@ powyższe testy testują funkcję pomocniczą, a nie Twój system.
   20 testów współdzielących jeden zamontowany moduł kompiluje się szybciej niż
   20 plików, z których każdy montuje własną kopię.
 - **`@property(runs = …)` ustawiaj per test, nie dla całego projektu.** Zwiększaj
-  liczbę przebiegów tylko tam, gdzie ma to sens; domyślne 100 jest szybkie
-  i w większości przypadków wystarczające.
+  liczbę przebiegów tylko tam, gdzie ma to sens; domyślne 256 przypadków
+  (`[test].proptest_cases`) jest szybkie i w większości przypadków wystarczające.
 
 ## Zobacz także {#see-also}
 

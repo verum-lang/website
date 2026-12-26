@@ -1,64 +1,91 @@
 ---
-title: "Menjadwalkan pekerjaan dengan `Interval`"
-description: "Penjadwalan berbasis ketukan, pengulangan bergaya cron, dan jitter."
+title: "Menjadwalkan pekerjaan dengan interval dan cron"
+description: "Pewaktu berkala (TimerInterval, Interval, AsyncInterval), jadwal cron, jitter, dan heap tenggat."
 locale: "id"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "29ff9edf99ca477d"
+canonicalSha256: "5f8517aacdabf1b1"
 slug: "/id/docs/cookbook/scheduler"
 ---
 
-# Menjadwalkan dengan `Interval` {#scheduling-with-interval}
+# Menjadwalkan pekerjaan dengan interval dan cron {#scheduling-work-with-intervals-and-cron}
 
-Pekerjaan berkala — detak jantung (heartbeat), polling, pengosongan metrik —
-dibangun di atas `Interval`.
+Pekerjaan berkala — detak jantung (heartbeat), polling, pengosongan metrik,
+dan jadwal bergaya kalender — dibangun di atas tiga primitif pewaktu di
+`core.async` ditambah ekspresi cron 5-bidang POSIX di `core.time.cron`:
 
-### Kalang ketukan dasar {#basic-tick-loop}
+| Primitif | Modul | API Ketukan | Gunakan saat |
+|---|---|---|---|
+| `TimerInterval` | `core.async.timer` | `async fn tick(&mut self) -> Instant` | Kalang asinkron dan cabang `select`. |
+| `Interval` | `core.async.interval` | `fn tick(&mut self) -> Int` (memblokir) | Utas khusus atau kalang pemblokir yang memeriksa periode terlewat. |
+| `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>` (`interval(period)`) | Pipeline aliran (kombinator `StreamExt`). |
+| `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | Jadwal berulang berbasis jam dinding. |
+
+### Kalang ketukan asinkron dasar {#basic-async-tick-loop}
+
+Gunakan `TimerInterval` (`core.async.timer`, juga diekspor ulang oleh
+`core.async`) untuk kalang berkala nir-pemblokiran:
 
 ```verum
-mount core.async.*;
-mount core.time.*;
+mount core.async.timer.TimerInterval;
+mount core.context.standard.Logger;
+mount core.time.Instant;
 
 async fn heartbeat() using [Logger] {
-    let mut ticker = Interval.new(1.secs());
+    let mut ticker = TimerInterval.new(1.secs());
     loop {
-        ticker.tick().await;
-        Logger.info(&"still alive");
+        let _fired_at: Instant = ticker.tick().await;
+        Logger.info("still alive");
     }
 }
 ```
 
-`ticker.tick().await` mengembalikan `Instant` — waktu saat ketukan berbunyi.
-Interval ini presisi: jika `tick().await` terlambat 50 ms, ketukan berikutnya
-tetap berbunyi sesuai jadwal (bukan 50 ms lebih lambat).
+`TimerInterval.tick().await` mengembalikan tenggat `Instant` saat ketukan
+berbunyi dan memajukan tenggat berikutnya sebesar `period`. Gunakan
+`TimerInterval.immediate(period)` jika ketukan pertama harus segera
+berbunyi, dan `ticker.reset()` untuk memulai ulang irama dari sekarang.
 
-### Perilaku "kejar ketukan yang terlewat" {#catch-up-on-missed-ticks-behaviour}
+### Menangani ketukan terlewat (`Interval` pemblokir) {#handling-missed-ticks-blocking-interval}
 
-`Interval` (`core.async.interval`) menyediakan `Interval.new(period)`,
-`Interval.immediate(period)`, `tick()`, `period()`, dan `reset()`. Tidak ada
-penyetel kebijakan ketukan terlewat yang dapat dikonfigurasi
-(`set_missed_tick_behavior` tidak ada). Sebagai gantinya, `tick()` melaporkan
-berapa banyak periode yang berlalu sejak ketukan sebelumnya — `1` saat tepat
-waktu, atau lebih dari `1` ketika pemanggil tertinggal — sehingga pemanggil
-memilih sendiri secara langsung apakah akan melewati tumpukan, memutar ulang
-setiap periode yang terlewat, atau menyetel ulang ritme dari sekarang:
+Saat menjalankan utas pemblokir khusus — atau saat Anda perlu mengetahui
+secara persis berapa periode yang berlalu selagi kalang sibuk — gunakan
+`Interval` pemblokir dari `core.async.interval`. `tick()` miliknya bersifat
+sinkron dan mengembalikan jumlah periode yang berlalu (`Int`): `1` bila
+tepat waktu, atau lebih besar dari `1` bila pemanggil tertinggal.
+
+Tidak ada penyetel `set_missed_tick_behavior`; pemanggil memutuskan secara
+langsung apakah akan melewati antrean tertunda, memutar ulang tiap periode
+terlewat, atau memulai ulang irama dengan `reset()`:
 
 ```verum
-let mut ticker = Interval.new(100.millis());
-let elapsed = ticker.tick();    // 1 saat tepat waktu, >1 saat tertinggal
-if elapsed > 1 {
-    // Lewati tumpukan (bawaan dengan menangani sekali), putar ulang `elapsed`
-    // ketukan dalam loop untuk event-sourcing, atau mulai ulang jadwal dari sekarang:
-    ticker.reset();
+mount core.async.interval.Interval;
+
+fn run_blocking_poller() {
+    let mut ticker = Interval.new(100.millis());
+    loop {
+        let elapsed = ticker.tick();    // 1 bila tepat waktu, >1 bila tertinggal
+        if elapsed > 1 {
+            // Lewati antrean (tangani sekali), putar ulang `elapsed` ketukan dalam
+            // kalang untuk event-sourcing, atau mulai ulang jadwal dari sekarang:
+            ticker.reset();
+        }
+        poll_once();
+    }
 }
 ```
+
+Untuk kombinator aliran, `core.async.interval.{interval, interval_ms}`
+mengembalikan `AsyncInterval` yang mengimplementasikan `Stream<Item = ()>`.
 
 ### Menjalankan beberapa jadwal secara konkuren {#running-several-schedules-concurrently}
 
 ```verum
+mount core.async.timer.TimerInterval;
+mount core.context.standard.Logger;
+
 async fn scheduler() using [Logger] {
-    let mut fast = Interval.new(500.millis());
-    let mut slow = Interval.new(10.secs());
-    let mut hourly = Interval.new(1.hours());
+    let mut fast = TimerInterval.new(500.millis());
+    let mut slow = TimerInterval.new(10.secs());
+    let mut hourly = TimerInterval.new(1.hours());
 
     loop {
         select {
@@ -70,15 +97,20 @@ async fn scheduler() using [Logger] {
 }
 ```
 
-### Dengan sinyal berhenti {#with-stop-signal}
+### Dengan sinyal berhenti {#with-a-stop-signal}
 
 ```verum
+mount core.async.timer.{TimerInterval, sleep};
+mount core.base.memory.Shared;
+mount core.context.standard.Logger;
+mount core.sync.{AtomicBool, MemoryOrdering};
+
 async fn run_until_stop(stop: Shared<AtomicBool>) using [Logger] {
-    let mut ticker = Interval.new(1.secs());
-    while !stop.load(MemoryOrdering.Acquire) {
+    let mut ticker = TimerInterval.new(1.secs());
+    while !stop.get().load(MemoryOrdering.Acquire) {
         select {
-            _ = ticker.tick().await => do_work().await,
-            _ = sleep(50.millis()).await => continue,     // pemeriksaan cepat penanda
+            _ = ticker.tick().await      => do_work().await,
+            _ = sleep(50.millis()).await => continue,   // pemeriksaan cepat terhadap flag
         }
     }
 }
@@ -86,75 +118,119 @@ async fn run_until_stop(stop: Shared<AtomicBool>) using [Logger] {
 
 ### Pewaktu ber-jitter {#jittered-timers}
 
-Kawanan yang menyerbu bersamaan (thundering herd — banyak klien memuat ulang
-pada saat yang sama) berdampak buruk bagi server hilir. Tambahkan jitter:
+Kawanan gemuruh (*thundering herds*, banyak klien memuat ulang pada saat
+yang sama) membebani server hilir secara berlebihan. Tambahkan jitter acak
+di sekitar interval dasar:
 
 ```verum
+mount core.async.timer.sleep;
+mount core.context.standard.{Logger, Random};
+
 async fn reload_with_jitter() using [Logger, Random] {
-    let base = 30.secs();
     loop {
-        // jitter ±5 detik
-        let jitter_ms = Random.int_range(-5000, 5000);
-        sleep(base + jitter_ms.millis()).await;   // `millis`, bukan `milliseconds`
+        // 30d ± 5d jitter
+        let delay_ms = 30_000 + Random.int_range(-5_000, 5_000);
+        sleep(delay_ms.millis()).await;
         reload_config().await;
     }
 }
 ```
 
-### Pengulangan bergaya cron {#cron-like-recurrence}
+### Jadwal cron {#cron-schedules}
 
-Pustaka standar tidak menyertakan pengurai cron penuh, tetapi untuk kasus
-sederhana:
+`core.time.cron` (juga diekspor ulang dari `core.time`) menyediakan
+pengurai dan evaluator cron 5-bidang POSIX (`CronExpr`, `CronError`).
+Bidangnya adalah `minute hour day-of-month month day-of-week`, mendukung
+`*`, literal, `a-b`, `a-b/s`, `*/s`, daftar dipisah koma, `JAN..DEC` dan
+`SUN..SAT` tak peka huruf besar-kecil, serta semantik ATAU (OR) standar
+vixie-cron ketika baik `day-of-month` maupun `day-of-week` dibatasi.
 
 ```verum
-/// Jalankan `task` setiap hari pada HH:MM (waktu lokal).
-async fn daily_at(hour: Int, minute: Int, task: fn() -> Future<()>)
+mount core.async.future.Future;
+mount core.async.timer.sleep;
+mount core.context.standard.Clock;
+mount core.time.{CronError, CronExpr, Duration};
+
+/// Jalankan `task` pada setiap pemicuan ekspresi cron UTC 5-bidang.
+async fn run_cron<F: Future<Output = ()>>(
+    spec: &Text,
+    task: fn() -> F,
+) -> Result<(), CronError>
     using [Clock]
 {
+    let cron = CronExpr.parse(spec)?;
     loop {
-        // `SystemTime` memiliki UNIX_EPOCH / checked_add / checked_sub /
-        // duration_since / duration_since_epoch / elapsed /
-        // from_timestamp / from_timestamp_millis / now / timestamp /
-        // timestamp_millis / timestamp_nanos. Tidak ada `next_at`,
-        // dan `core/time` tidak menyertakan tipe kalender apa pun — tidak ada `Date`,
-        // tidak ada `DateTime` — sehingga "HH:MM berikutnya" adalah aritmetika
-        // yang Anda hitung sendiri pada detik epoch, termasuk pertanyaan offset lokal
-        // dan DST yang tidak dijawab oleh pustaka standar untuk Anda.
-        let now  = Clock.system_time();
-        let secs = now.timestamp();
-        let today_midnight = secs - (secs % 86_400);          // UTC
-        let mut target = today_midnight + hour * 3600 + minute * 60;
-        if target <= secs { target = target + 86_400; }
-        let wait = Duration.secs(target - secs);
-        sleep(wait).await;
+        let now_unix = Clock.system_time().timestamp();
+        let next_unix = cron.next_after_unix(now_unix)?;
+        let wait_secs = next_unix - now_unix;
+        if wait_secs > 0 {
+            sleep(Duration.secs(wait_secs)).await;
+        }
         task().await;
+    }
+}
+
+// Contoh: setiap 5 menit selama jam kerja hari kerja (UTC)
+// run_cron(&"*/5 8-18 * * MON-FRI", || sync_metrics()).await?;
+```
+
+`next_after_unix` menguraikan detik Unix dalam UTC tanpa pencarian basis
+data zona waktu; geser `after_unix` sebesar offset UTC lokal Anda jika
+jadwal didefinisikan dalam waktu lokal. `core.time` juga menyediakan
+`Rfc3339Time` (`core.time.rfc3339`) untuk mengurai dan memformat stempel
+waktu ISO 8601 / RFC 3339, serta `core.time.julian` untuk aritmetika
+kalender hari-Julian.
+
+### Penjadwalan presisi tinggi {#high-precision-scheduling}
+
+Untuk tenggat sub-milidetik, resolusi pewaktu OS terlalu kasar. Gunakan
+kalang putar (spin loop) berbasis `Instant` dalam semburan singkat:
+
+```verum
+mount core.intrinsics.platform.spin_hint;
+mount core.time.Instant;
+
+fn spin_until(deadline: Instant) {
+    while Instant.now() < deadline {
+        spin_hint();
     }
 }
 ```
 
-### Penjadwalan presisi tinggi {#high-precision-scheduling}
+Jangan jalankan kalang putar pada pekerja eksekutor asinkron bersama —
+hal itu membuat tugas lain kelaparan waktu CPU. Alihkan ke utas khusus
+dengan `core.async.task.spawn_blocking`.
 
-Untuk penjadwalan sub-milidetik, `Interval` tidak ideal karena resolusi
-pewaktu OS. Gunakan spin-loop berbasis `Instant` dalam ledakan singkat:
+### Mengelola banyak tenggat independen {#managing-many-independent-deadlines}
+
+Saat satu penjadwal melacak ratusan atau ribuan tenggat independen
+(seperti batas waktu per koneksi atau antrean coba ulang), simpan
+pasangan `(deadline, id)` dalam min-heap menggunakan
+`core.collections.heap.{BinaryHeap, Reverse}` dan pasang satu
+`sleep_until` untuk entri paling awal:
 
 ```verum
-fn spin_until(deadline: Instant) {
-    while Instant.now() < deadline { spin_hint(); }
+mount core.async.timer.sleep_until;
+mount core.collections.heap.{BinaryHeap, Reverse};
+mount core.time.Instant;
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
+    while let Maybe.Some(Reverse((deadline, task_id))) = queue.pop() {
+        sleep_until(deadline).await;
+        fire_timeout(task_id).await;
+    }
 }
 ```
 
-Jangan lakukan ini pada eksekutor bersama — ini memblokir pekerja. Dedikasikan
-utas tersendiri (`spawn_blocking`).
-
-### Roda pewaktu {#timer-wheels}
-
-Jika Anda memerlukan ribuan tenggat waktu independen (misalnya pewaktu transmisi
-ulang TCP), lihat `time.TimerWheel` (tingkat pustaka): penyisipan dan
-kedaluwarsa O(1) alih-alih O(n) per pewaktu.
+Menyisipkan tenggat baru dan mengeluarkan tenggat berikutnya yang jatuh
+tempo keduanya berwaktu `O(log n)`, tanpa menjalankan satu tugas pewaktu
+per item tertunda.
 
 ### Lihat juga {#see-also}
 
-- **[time](/id/docs/stdlib/time)** — `Duration`, `Instant`, `Interval`.
+- **[time](/id/docs/stdlib/time)** — `Duration`, `Instant`, `SystemTime`,
+  `CronExpr`, `Rfc3339Time`.
 - **[async → timers](/id/docs/stdlib/async#timers)** — `sleep`,
-  `timeout`, dll.
-- **[Nursery](/id/docs/cookbook/nursery)** — jika jadwal Anda melahirkan tugas.
+  `sleep_until`, `timeout`, `TimerInterval`, `Debounce`, `Throttle`.
+- **[Nursery](/id/docs/cookbook/nursery)** — jika jadwal Anda menjalankan
+  tugas anak.

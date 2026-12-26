@@ -5,7 +5,7 @@ description: "ATS-V 아키텍처 타입 시스템 라이브러리 — 정규 프
 status: regression-only
 locale: "ko"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "f9aa41ca948c65fd"
+canonicalSha256: "59f8bbf8112d29f9"
 slug: "/ko/docs/stdlib/architecture"
 ---
 
@@ -74,7 +74,13 @@ fn check_arch_invariants() {
 
 ### 강제 범위 {#enforcement-scope}
 
-- **표준 라이브러리 커버리지 게이트:** `crates/verum_kernel/tests/k_arch_v_alignment.rs`의 교차 측 정합성 테스트 `pin_universal_arch_module_coverage_in_core`는 `core/` 아래의 `.vr` 파일을 순회하며 `module core;` 또는 `module core.<path>;` 파일 헤더가 있는 모든 파일을 검사합니다. 이러한 각 모듈 경계는 유효하게 파싱된 단일 `@arch_module(...)` 선언을 가져야 합니다.
+- **표준 라이브러리 커버리지 게이트:** `core/` 전반에 걸친
+  `@arch_module(...)` 증명 커버리지는 완전합니다 — `module core;` 또는
+  `module core.<path>;` 파일 헤더를 가진 모든 `.vr` 파일은 유효하게 파싱된
+  단일 `@arch_module(...)` 모듈 경계를 선언하며, 이는
+  `crates/verum_kernel/tests/k_arch_v_alignment.rs`의 교차 측 정합성
+  테스트 `pin_universal_arch_module_coverage_in_core`에 의해 지속적으로
+  강제됩니다.
 - **제외 또는 거부되는 대상:** `module core...;` 헤더가 없는 파일은 해당 stdlib 커버리지 게이트에서 검사하지 않습니다. `@arch_module`을 언급하는 주석, 함수에 붙은 속성, 인라인 하위 모듈에 붙은 속성은 파일 수준 선언으로 인정되지 않습니다. 동일한 모듈 경계에 중복된 `@arch_module(...)` 속성이 있거나 하나의 속성 내에 필드 이름이 중복되면 중복 선언으로 거부됩니다.
 - **주석 없는 사용자 모듈:** 컴파일 도중 `@arch_module(...)` 선언이 없는 모듈은 `shape_default_for_unannotated()`를 부여받으며 소프트 모드(`strict: false`)에서 검사를 공허하게(vacuously) 통과합니다.
 - **검사의 범위:** 커버리지 게이트는 속성 존재 여부와 인자 구문을 검증하며, 모듈의 아키텍처 분석에 대한 기능적 정확성이나 완전성을 보장하지는 않습니다.
@@ -147,7 +153,8 @@ module core.sys.windows.winerror;
 
 ### `ArchParseError` {#archparseerror}
 
-`core.architecture.parse`는 5-배리언트 `ArchParseError` 열거형과
+`core.architecture.parse`는 `Display`, `Debug`, `PartialEq`, `Eq`를 구현하는
+5-배리언트 `ArchParseError` 열거형과 함께
 `arch_parse_error_tag(e: ArchParseError) -> Text`를 노출합니다:
 
 | 배리언트 | `arch_parse_error_tag` | 발생 시점 |

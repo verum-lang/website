@@ -4,7 +4,7 @@ title: Thực hành tốt nhất khi kiểm thử
 description: "Tài liệu Verum: Thực hành tốt nhất khi kiểm thử."
 locale: "vi"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/vi/docs/guides/testing-best-practices"
 ---
 
@@ -62,7 +62,7 @@ my_cog/
 
 `verum test` duyệt đệ quy `tests/*.vr`. Mỗi tệp được phân tích cú pháp và
 biên dịch độc lập. Tên cơ sở của tệp trở thành nhãn mô-đun
-trong đầu ra kiểm thử: `tests/arith.vr` → `arith.test_name`.
+trong đầu ra kiểm thử: `tests/arith.vr` → `arith::test_name`.
 
 ### Đặt tên kiểm thử {#naming-tests}
 
@@ -132,12 +132,12 @@ assert_eq(a, b, f"sau khi nén dữ liệu chúng tôi kỳ vọng phép gộp l
 
 ```
 Hàm có nhận các tham số có kiểu ánh xạ được tới bộ sinh PBT
-(Bool, Int, Float, Text, Int tinh chỉnh) không?
+(Bool, Int, Int tinh chỉnh, Float, Text, Maybe, Result, List, Ordering, tuple) không?
 ├── Có
 │   ├── Thuộc tính có dạng "với MỌI đầu vào trong miền X, P luôn đúng"?  →  @property
 │   ├── Chỉ một vài trường hợp cụ thể?                                  →  @test_case (tham số hóa)
 │   └── Một trường hợp chọn thủ công duy nhất?                          →  @test
-└── Không (biến đổi trạng thái, phụ thuộc IO, bất đồng bộ, kiểu PBT chưa hỗ trợ)
+└── Không (biến đổi trạng thái, phụ thuộc IO, bất đồng bộ, kiểu tùy biến chưa được PBT hỗ trợ)
     └── @test
 ```
 
@@ -150,13 +150,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// các trường hợp biên chọn thủ công — @test_case (mỗi dòng một ca)
+// các trường hợp biên chọn thủ công — @test_case chỉ nhận hằng vô hướng (Int, Float, Bool, Text)
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // tràn số xoay vòng
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 quay vòng về Int.MIN
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // biến đổi trạng thái, không có tham số — @test thông thường
@@ -188,8 +188,13 @@ hợp lệ**:
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// Tốt — mã hóa ràng buộc ngay trong kiểu tham số, không đặt trong thân hàm.
-// Giai đoạn 2 sẽ hỗ trợ nguyên bản `List<Int>{ it.len() > 0 }`.
+// Tốt — dựng một danh sách khác rỗng từ một phần tử đầu và phần đuôi tách biệt
+// để mọi đầu vào được sinh ra đều hợp lệ và `tail` thu gọn tự do về [].
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 Khi còn phân vân, hãy chạy `verum test --filter your_prop` hai lần và quan sát
@@ -233,12 +238,12 @@ fn char_count(s: Text, expected: Int) {
 Đầu ra:
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← dòng ký tự tổ hợp
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← dòng ký tự tổ hợp
 ```
 
 **Phản mẫu: vòng lặp `for` bên trong một kiểm thử:**
@@ -324,8 +329,8 @@ Trong `verum.toml`:
 
 ```toml
 [test]
-parallel     = true        # mặc định: false (thứ tự tất định)
-timeout_secs = 30          # 0 = không giới hạn thời gian mỗi kiểm thử
+parallel     = true        # mặc định: true (đặt false để chạy tuần tự)
+timeout_secs = 60          # mặc định: 60; 0 = không giới hạn thời gian mỗi kiểm thử
 ```
 
 Ghi đè qua CLI cho số luồng khi `parallel = true` (mặc định, `--aot` dùng
@@ -337,10 +342,11 @@ verum test --test-threads 4    # giới hạn tối đa 4 worker
 verum test --test-threads 1    # chạy tuần tự bất chấp [test].parallel
 ```
 
-Các kiểm thử song song không nên dùng chung trạng thái toàn cục. Nếu kiểm thử của bạn có dùng chung, hãy đặt
-`parallel = false` *và* ghi chú rõ lý do trong `verum.toml`. Mặc định chạy
-tuần tự chính là để câu hỏi "phải chăng chạy song song làm hỏng?" không còn là
-giả thuyết khi gỡ lỗi.
+Thực thi song song được bật theo mặc định (`parallel = true`), nên các kiểm thử
+không nên dùng chung trạng thái toàn cục có thể thay đổi. Nếu một bộ kiểm thử
+phụ thuộc vào trạng thái ngoài dùng chung, hãy đặt `parallel = false` trong
+`verum.toml` (hoặc truyền `--test-threads 1`) và ghi chú rõ lý do để có thể
+loại trừ yếu tố đồng thời ngay lập tức khi phân loại lỗi.
 
 ### Kiểm thử bất đồng bộ {#async-tests}
 
@@ -428,7 +434,7 @@ cài đặt; xem **[Công cụ → Kiểm thử (Độ bao phủ)](/vi/docs/tool
 
 ### Cần theo dõi những gì {#what-to-track}
 
-Khi tính năng xuất hồ sơ sẵn sàng, hãy ưu tiên **độ bao phủ nhánh** hơn độ bao phủ
+Khi đánh giá mức độ kỹ lưỡng của kiểm thử, hãy ưu tiên **độ bao phủ nhánh** hơn độ bao phủ
 dòng thuần túy: một nhánh `match` chỉ có một câu lệnh vẫn có thể được phủ bởi một đầu vào
 trong khi che giấu một nhánh con chưa được kiểm thử. Đối với các dự án có sử dụng kiểm chứng,
 hãy kết hợp kiểm thử nhánh với hợp đồng tinh chỉnh và bộ sinh `@property`.
@@ -455,13 +461,15 @@ hãy kết hợp kiểm thử nhánh với hợp đồng tinh chỉnh và bộ s
 ### Quy ước {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // phân bổ chi phí mỗi vòng lặp
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -605,7 +613,8 @@ trên thực chất đang kiểm thử hàm trợ giúp, chứ không phải h�
   20 kiểm thử dùng chung một mô-đun được mount biên dịch nhanh hơn 20 tệp riêng lẻ
   mà mỗi tệp tự mount bản sao của riêng mình.
 - **Đặt `@property(runs = …)` theo từng kiểm thử, không đặt cho toàn dự án.** Chỉ tăng số lượt chạy cho
-  những kiểm thử thực sự hưởng lợi; mặc định 100 lượt chạy nhanh và đủ tốt cho đa số trường hợp.
+  những kiểm thử thực sự hưởng lợi; mặc định 256 trường hợp (`[test].proptest_cases`)
+  nhanh và đủ dùng cho đa số thuộc tính.
 
 ## Xem thêm {#see-also}
 

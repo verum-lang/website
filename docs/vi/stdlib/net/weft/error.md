@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory và ExtractRejection đã được triển khai trong core.net.weft.error; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "90cce5424b5ee5eb"
+canonicalSha256: "257b77fb08ebd3d9"
 slug: "/vi/docs/stdlib/net/weft/error"
 ---
 
@@ -54,13 +54,15 @@ implement WeftErrorCategory {
 }
 ```
 
-| Biến thể | Trạng thái mặc định | Có thể thử lại | Khi nào |
-| --- | --- | :---: | --- |
-| `ErrTransient` | `503 Service Unavailable` | Có | Cạn kiệt năng lực, hết thời gian chờ, sự cố mạng thoáng qua |
-| `ErrPermanent` | `500 Internal Server Error` | Không | Vi phạm bất biến nội bộ, trạng thái chưa được xử lý |
-| `ErrSecurity` | `403 Forbidden` | Không | Lỗi xác thực hoặc ủy quyền — không bao giờ phản hồi chi tiết nội bộ |
-| `ErrClient` | `400 Bad Request` | Không | Đầu vào máy khách sai định dạng hoặc kiểm tra hợp lệ thất bại |
-| `ErrUpstream` | `502 Bad Gateway` | Có | Lỗi dịch vụ hạ nguồn hoặc lỗi giao vận thượng nguồn |
+| Biến thể | `Display` | `Debug` | Trạng thái mặc định | Có thể thử lại | Khi nào |
+| --- | --- | --- | --- | :---: | --- |
+| `ErrTransient` | `"transient"` | `"ErrTransient"` | `503 Service Unavailable` | Có | Cạn kiệt năng lực, hết thời gian chờ, sự cố mạng thoáng qua |
+| `ErrPermanent` | `"permanent"` | `"ErrPermanent"` | `500 Internal Server Error` | Không | Vi phạm bất biến nội bộ, trạng thái chưa được xử lý |
+| `ErrSecurity` | `"security"` | `"ErrSecurity"` | `403 Forbidden` | Không | Lỗi xác thực hoặc ủy quyền — không bao giờ phản hồi chi tiết nội bộ |
+| `ErrClient` | `"client"` | `"ErrClient"` | `400 Bad Request` | Không | Đầu vào máy khách sai định dạng hoặc kiểm tra hợp lệ thất bại |
+| `ErrUpstream` | `"upstream"` | `"ErrUpstream"` | `502 Bad Gateway` | Có | Lỗi dịch vụ hạ nguồn hoặc lỗi giao vận thượng nguồn |
+
+`WeftErrorCategory` triển khai `Display`, `Debug`, `PartialEq`, `Eq`, `Copy` và `Clone`, nhờ đó các phân loại có thể được định dạng trong nhật ký/số liệu đo đạc và so sánh trực tiếp bằng `==` / `!=`.
 
 Các tầng middleware kiểm tra trực tiếp `category()`:
 
@@ -90,6 +92,7 @@ implement WeftError {
 - `Timeout` ánh xạ tới `ErrTransient` / HTTP `504`.
 - `Overloaded` ánh xạ tới `ErrTransient` / HTTP `503`.
 - `Internal(detail)` ánh xạ tới `ErrPermanent` / HTTP `500` và chủ đích lược bỏ `detail` khỏi `public_message()` để thông tin chẩn đoán nội bộ không rò rỉ ra máy khách.
+- `WeftError` triển khai `Display`, `Debug`, `PartialEq`, `Eq` và `IntoResponse`.
 
 ## `ExtractRejection` — lỗi trình trích xuất định kiểu {#extractrejection-typed-extractor-failures}
 

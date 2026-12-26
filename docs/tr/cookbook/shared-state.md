@@ -3,7 +3,7 @@ title: Görevler arasında durum paylaşımı
 description: "Mutex, RwLock, aktörler, kanallar — doğru olanı seçin."
 locale: "tr"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "eb80ba32107fd026"
+canonicalSha256: "444b1df056ebd630"
 slug: "/tr/docs/cookbook/shared-state"
 ---
 
@@ -198,7 +198,7 @@ durdurabilir veya kilitlenmeye (deadlock) yol açabilir:
 ```verum
 // YAPMAYIN
 let mut guard = mu.lock().unwrap();
-let response = Http.get(url).await?;     // await boyunca çağıranları engeller!
+let response = fetch_remote(&url).await?;     // await boyunca çağıranları engeller!
 guard.commit(response);
 ```
 
@@ -209,7 +209,7 @@ let req = {
     let g = mu.lock().unwrap();
     g.build_request()
 };
-let response = Http.get(req.url).await?;
+let response = fetch_remote(&req.url).await?;
 {
     let mut g = mu.lock().unwrap();
     g.commit(response);

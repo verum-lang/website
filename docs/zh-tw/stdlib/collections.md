@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet ——
 status: partial
 locale: "zh-tw"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f4d3cc655e034a4e"
+canonicalSha256: "133b1ef06cf1ead6"
 slug: "/zh-tw/docs/stdlib/collections"
 ---
 
@@ -1086,7 +1086,7 @@ fn main() -> Int {
 
 ### `LruCache<K, V>` {#lrucache}
 
-插入相等的鍵會取代其值並回傳先前的值。`get` 會將匹配的項目移至最近使用的位置。`peek` 則維持其位置不變。兩者皆回傳擁有權複本，且要求 `V: Clone`。鍵要求 `Hash + Eq`。`remove` 會將儲存的值轉移給呼叫端，包含仿射值。
+插入相等的鍵會取代其值並回傳先前的值。`get(&mut self, key: &K) -> Maybe<V>` 會將匹配的項目移至最近使用的位置並回傳擁有權複本（要求 `V: Clone`）。`get_mut(&mut self, @noescape key: &K) -> Maybe<&mut V>` 同樣會將存在的鍵標記為最近使用並更新 `hits()` / `misses()`，但會直接就地可變借用已儲存的值而無需 `V: Clone` —— 適合用於就地更新或非 `Clone` 的有狀態值（`@noescape` 鍵約束會讓回傳的 `&mut V` 僅繫結於 `&mut self`；在透過 `insert`、`remove` 或 `clear` 變更快取之前，請先結束該借用）。`peek` 則維持該項目的位置不變並回傳擁有權複本（`V: Clone`）。鍵要求 `Hash + Eq`。`remove` 會將儲存的值轉移給呼叫端，包含仿射值。
 
 ```verum
 mount core.collections.lru.LruCache;
@@ -1095,9 +1095,12 @@ fn main() -> Int {
     let mut cache: LruCache<Int, Int> = LruCache.new(2);
     cache.insert(10, 100);
     cache.insert(20, 200);
+    if let Maybe.Some(slot) = cache.get_mut(&10) {
+        *slot += 5;
+    }
     let value = cache.get(&10).unwrap_or(-1);
     cache.insert(30, 300);
-    if value == 100 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
+    if value == 105 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
         0
     } else { 1 }
 }

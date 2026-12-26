@@ -4,7 +4,7 @@ title: "MSFS 좌표 (Framework, ν, τ)"
 description: "Verum 문서: MSFS 좌표 (Framework, ν, τ)."
 locale: "ko"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "4b79b71dc914b354"
+canonicalSha256: "71ee8cbf4b770a9c"
 slug: "/ko/docs/verification/msfs-coord"
 ---
 
@@ -31,9 +31,12 @@ slug: "/ko/docs/verification/msfs-coord"
 좌표는 다음을 통해 계산되고 표시됩니다:
 
 ```bash
-verum audit --coord src/   # 일반 텍스트 출력
-verum audit --coord --format json src/   # CI 친화적 출력
+verum audit --coord               # 일반 텍스트 출력
+verum audit --coord --format json # CI 친화적 출력
 ```
+
+이 명령은 현재 프로젝트 매니페스트 디렉터리 아래의 모든 `.vr` 파일을
+순회합니다(위치 경로 인수는 받지 않습니다).
 
 ---
 
@@ -74,13 +77,13 @@ ord_omega_times_plus(n, k)   // ω·n + k
 
 비교 `ord_lt(a, b)`는 쌍에 대한 사전식 비교로서 ε₀까지의 서수 `<` 관계에 엄밀히 충실합니다: `ω·a₁ + b₁ < ω·a₂ + b₂  ⇔  a₁ < a₂ ∨ (a₁ = a₂ ∧ b₁ < b₂)`. `ord_max`는 사전식 최댓값을 반환하며, `ord_eq`는 구조적 동치입니다.
 
-`.vr` 표준 라이브러리와 CLI가 ν-렌더링에 대해 바이트 단위로 일치하도록 동일한 인코딩이 `<implementation> commands/audit.rs::CliOrdinal`에도 위치합니다. 이 공유 인코딩이 단일 진실 공급원입니다.
+`.vr` 표준 라이브러리와 CLI가 ν-렌더링에 대해 바이트 단위로 일치하도록 동일한 인코딩이 `crates/verum_cli/src/commands/audit.rs`(`CliOrdinal`)에도 위치합니다. 이 공유 인코딩이 단일 진실 공급원입니다.
 
 ---
 
 ## 3. 표준 6종 세트 ν-테이블 {#3-the-standard-six-pack-ν-table}
 
-`core.theory_interop.coord::known_ordinal`은 중립적 행위적(Actic) 분절과 함께 VVA 표준 6종 세트([검증 인터페이스](framework-axioms.md))에 대해 큐레이션된 `(framework, ν)` 조회 테이블을 제공합니다:
+`core.theory_interop.coord.coord_for_framework`(`core.theory_interop.coord.coord_of`에서 소비)는 표준 기초 패키지([검증 인터페이스](framework-axioms.md))와 `owl2_fs` 및 중립적 행위적(Actic) 분절에 대해 큐레이션된 `(framework, ν, τ)` 조회 테이블을 제공합니다:
 
 | 프레임워크 | ν | 근거 |
 |---|---|---|
@@ -221,25 +224,35 @@ JSON 출력(일부 생략):
 
 ## 7. 세 가지 이론 상호운용 연산 {#7-the-three-theory-interop-operations}
 
-`core.theory_interop.core`는 검증 인터페이스로부터 세 가지 연산을 제공합니다:
+`core.theory_interop.core`는 세 가지 핵심 이론 상호운용 연산을 제공합니다:
 
 ```verum
-public fn load_theory(T: TheoryDescriptor) -> Articulation;        // §10.1
-public fn translate(source, target, partial)                       // §10.2
-    -> Result<ArticulationFunctor, ObstructionReport>;
-public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
-    -> Result<DescentWitness, CoherenceFailure>;
+public fn load_theory(
+    registry: &mut TheoryRegistry,
+    theory: Theory,
+) -> Maybe<LoadedTheory>;                                    // §10.1
+
+public fn translate(
+    source: &LoadedTheory,
+    target: &LoadedTheory,
+    partial_map: &List<(Int, Int)>,
+) -> Maybe<TranslationResult>;                               // §10.2
+
+public fn check_coherence(
+    registry: &TheoryRegistry,
+    translation_pairs: &List<(Text, Text)>,
+) -> CoherenceResult;                                        // §10.3
 ```
 
 ### 7.1 `load_theory` — 요네다 매장 {#7-1-loadtheory-yoneda-embedding}
 
-외부 이론 `T`(공리 + 시그니처 + 선택적 모델 범주)를 로드하고 요네다 매장 `y: T → PSh(T)`를 통해 Articulation으로 등록합니다. 이 매장은 충만 충실(fully faithful)하므로 등록된 Articulation은 입력 이론과 범주론적으로 동치입니다.
+이름이 있는 `Theory`(주장 및 의존성 그래프)를 `TheoryRegistry`에 등록하고, 단조 레지스트리 핸들을 담은 `Maybe.Some(LoadedTheory)`를 반환합니다(이름이 비어 있거나 이미 등록된 경우 `Maybe.None`을 반환합니다).
 
 ### 7.2 `translate` — 칸 확장 {#7-2-translate-kan-extension}
 
-부분 함자 `F₀: source.generators → target`을 계산한 다음 점별 좌 칸 확장(pointwise left Kan extension) `Lan F₀`를 계산합니다. `ArticulationFunctor`(증거) 또는 메트릭 `Obs(F) ∈ [0, 1]`을 포함하는 `ObstructionReport`를 반환합니다.
+`source`와 `target` 사이의 부분 주장 인덱스 매핑 `partial_map`으로부터 보수적/낙관적 주장 경계와 장애 심각도 `Obs(F) ∈ [0, 1]`을 계산하여 `Maybe.Some(TranslationResult)`를 반환합니다(인덱스가 유효하지 않거나 중복된 소스가 있으면 `Maybe.None` 반환).
 
-§10.2 판정 임계값(`core.theory_interop.coord::TranslationVerdict`에서 제공):
+§10.2 판정 임계값(`core.theory_interop.coord.TranslationVerdict`):
 
 | 범위 | 판정 | 승인 여부 |
 |---|---|---|
@@ -252,16 +265,16 @@ public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
 ```verum
 let verdict: TranslationVerdict = verdict_of(0.10);
 match verdict {
-    Moderate => print("translation admitted with caveats"),
-    _        => panic("expected Moderate"),
+    TranslationVerdict.Moderate => print("translation admitted with caveats"),
+    _                           => panic("expected Moderate"),
 }
-assert(verdict_admits(Moderate));
-assert(!verdict_admits(Untranslatable));
+assert(verdict_admits(TranslationVerdict.Moderate));
+assert(!verdict_admits(TranslationVerdict.Untranslatable));
 ```
 
 ### 7.3 `check_coherence` — 체흐 강하 {#7-3-checkcoherence-čech-descent}
 
-번역 목록으로부터 쌍별 교차의 여단체(cosimplicial) 다이어그램을 구성하고 삼중 중첩에 대한 코사이클 조건을 검증합니다. `DescentWitness`(성공) 또는 `CoherenceFailure`(실패한 특정 코사이클 포함)를 반환합니다.
+`registry`를 기준으로 `translation_pairs`에 나열된 등록된 쌍별 번역을 검사하고 중첩 구간에 대한 삼각형/합성 일관성을 검증하여, 기록된 위반 사항과 장애 심각도를 담은 `CoherenceResult`를 반환합니다.
 
 이는 이론 번역의 *네트워크*가 전역적으로 일관된 그림을 형성할 수 있게 하는 **강하 연산(descent operation)**입니다: 번역들이 삼중 중첩에서 일치하므로 단일 전역 단면(global section)으로 접합됩니다.
 
@@ -271,16 +284,14 @@ assert(!verdict_admits(Untranslatable));
 
 | 인터페이스 | 소스 |
 |---------|--------|
-| §10.1 `load_theory` (요네다) | `core/theory_interop/core.vr` |
-| §10.2 `translate` (칸 확장) 및 `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
-| §10.3 `check_coherence` (체흐 강하) | `core/theory_interop/core.vr` |
-| §10.4 `coord_of(α)` 분절별 사영 | `core/theory_interop/coord.vr` |
+| §10.1 `load_theory` | `core/theory_interop/core.vr` |
+| §10.2 `translate` 및 `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
+| §10.3 `check_coherence` | `core/theory_interop/core.vr` |
+| §10.4 `coord_of(α)` 및 `msfs_coord(...)` | `core/theory_interop/coord.vr` |
 | §10.4 `theorem_coord` 다중 프레임워크 상한 | `core/theory_interop/coord.vr` |
-| `verum audit --coord` 일반 텍스트 + JSON 출력 | `audit` 모듈 |
+| `verum audit --coord` 일반 텍스트 + JSON 출력 | `crates/verum_cli/src/commands/audit.rs` |
 | 구조화된 `Ordinal` 타입 (칸토어 정규형) | `core/theory_interop/coord.vr` |
-| 사용자 정의 프레임워크용 `register_framework_coord` API | `core/theory_interop/coord.vr` |
-
-`verum self-verify --corpus-coord`는 기능적으로 `verum audit --coord`에 포함되며, 두 이름 모두 동일한 아티팩트를 방출합니다.
+| 자동 유도 ε(α) 보존 헬퍼 | `core/theory_interop/coord.vr` (`auto_induced_epsilon_coord`, `auto_induced_epsilon_coord_preserves`) |
 
 ---
 
@@ -290,5 +301,4 @@ assert(!verdict_admits(Untranslatable));
 - [OC / DC 이중 표준 라이브러리](actic-dual.md) — 이원성(duality)의 의존성 중심 측면; `Articulation`과 `Enactment`의 출처.
 - [분절 위생(Articulation Hygiene)](articulation-hygiene.md) — 프레임워크 공리 계층과 상호작용하는 자기 참조적 구성을 위한 표면 위생.
 - [신뢰 커널](trusted-kernel.md) — 프레임워크 공리를 소비하는 커널 규칙(`K-FwAx`, `K-Refine`).
-- 
 - MSFS 명세 — 이 모듈의 API가 따르는 모듈라이 2-스택 `𝔐`과 `(Fw, ν, τ)` 사영을 정의합니다. 상위 문서(Sereda 프리프린트, MSFS)는 네 개의 계층 `L_Fnd ⊋ L_Cls ⊋ L_Cls_top ⊋ L_Abs`와 `L_Abs == ∅`에 대한 AFN-T 증명의 규범적 참조입니다.

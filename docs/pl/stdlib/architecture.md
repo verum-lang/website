@@ -5,7 +5,7 @@ description: "Biblioteka systemu typów architektonicznych ATS-V — kanoniczne 
 status: regression-only
 locale: "pl"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "f9aa41ca948c65fd"
+canonicalSha256: "59f8bbf8112d29f9"
 slug: "/pl/docs/stdlib/architecture"
 ---
 
@@ -90,12 +90,13 @@ fn check_arch_invariants() {
 
 ### Zakres egzekwowania {#enforcement-scope}
 
-- **Bramka pokrycia biblioteki standardowej:** test międzystronnego wyrównania
-  `pin_universal_arch_module_coverage_in_core` w
-  `crates/verum_kernel/tests/k_arch_v_alignment.rs` przechodzi po plikach `.vr`
-  w `core/` i sprawdza każdy plik zawierający nagłówek `module core;` lub
-  `module core.<ścieżka>;`. Każda taka granica modułu musi zawierać pojedynczą
-  poprawnie sparsowaną deklarację `@arch_module(...)`.
+- **Bramka pokrycia biblioteki standardowej:** pokrycie atestacją
+  `@arch_module(...)` w całym `core/` jest kompletne — każdy plik `.vr`
+  zawierający nagłówek `module core;` lub `module core.<ścieżka>;`
+  deklaruje pojedynczą poprawnie sparsowaną granicę modułu
+  `@arch_module(...)`, egzekwowaną ciągle przez test międzystronnego
+  wyrównania `pin_universal_arch_module_coverage_in_core` w
+  `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 - **Co jest wykluczone lub odrzucane:** pliki bez nagłówka `module core...;`
   nie są sprawdzane przez tę bramkę pokrycia biblioteki standardowej.
   Komentarze wspominające `@arch_module`, atrybuty umieszczone na funkcjach
@@ -197,7 +198,8 @@ wewnątrz `@arch_module(...)`, przypiętych niezmiennikiem
 ### `ArchParseError` {#archparseerror}
 
 `core.architecture.parse` udostępnia pięciowariantowy typ wyliczeniowy
-`ArchParseError` oraz `arch_parse_error_tag(e: ArchParseError) -> Text`:
+`ArchParseError` — implementujący `Display`, `Debug`, `PartialEq` oraz
+`Eq` — wraz z `arch_parse_error_tag(e: ArchParseError) -> Text`:
 
 | Wariant | `arch_parse_error_tag` | Kiedy zgłaszany |
 | --- | --- | --- |

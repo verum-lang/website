@@ -5,7 +5,7 @@ description: "İlk on ATS-V anti-kalıbı: yetkinlik disiplini, bileşim cebiri,
 slug: "/tr/docs/architecture-types/anti-patterns/classical"
 locale: "tr"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "0317d19613f3f533"
+canonicalSha256: "3b834e9daff1f655"
 ---
 
 # Yetkinlik / bileşim çekirdeği (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -137,7 +137,7 @@ sorumluluğu üçüncü bir cog'a çıkararak döngüyü kırın.
 **Önem derecesi:** hata · **Evre:** arch-check · **Bant:** core
 
 **Yüklem.** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`.
-Katman uyumluluğu (`Tier::compatible_with` / `tier_compatible_with` uyarınca):
+Katman uyumluluğu (`tier_compatible_with` ve çekirdek `verum_kernel::arch::Tier::compatible_with` uyarınca):
 
 - Aynı katmanlı bileşimler her zaman uyumludur.
 - Bir `MultiTier(allowed)`, `allowed` içindeki her katmanla uyumludur.
@@ -255,7 +255,7 @@ bırakması için `defer resource.close()` kullanın veya sahipliği
 Daha yüksek dereceli bir eser kesinlikle daha düşük dereceli bir esere
 atıf yapmamalıdır (`citing.lifecycle.rank() > cited.lifecycle.rank()`
 olduğunda bir ihlal tetiklenir). Sıralama sabittir
-(`Lifecycle::rank` / `lifecycle_rank` uyarınca):
+(`lifecycle_rank` ve çekirdek `verum_kernel::arch::Lifecycle::rank` uyarınca):
 
 `Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3) > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)`.
 
@@ -298,12 +298,12 @@ olduğunda `Error` yayar (katı olmayan cog'lar için `None` döndürür) ve
 eşlik eden AT-2 kapanışı denetimi `check_theorem_cve_required_v`, `strict`
 değerinden bağımsız olarak `Lifecycle.Theorem(…)` için `Error` önem
 derecesinde `CveIncomplete` yayar (bkz. [Lifecycle §4.1](../primitives/lifecycle.md) ve
-[Kırmızı takım kapanışı](../red-team.md)). `AntiPatternCode::CveIncomplete`
+[Kırmızı takım kapanışı](../red-team.md)). `AntiPatternCode.CveIncomplete`
 karşılanmamış bir yükümlülük (`is_unmet_obligation()`) olarak sınıflandırıldığından,
 sıradan derleme bunu aynı kararlı kodla bir uyarı olarak yüzeye çıkarırken,
 `verum arch check --strict` ve `verum audit` bunu başarısız kılan bir hata
 olarak ele alır. Ayrıca `@arch_module(strict: true)` özniteliğinin ayrıştırma
-zamanında üç CVE ekseninin tamamını gerektirdiğini (`ArchParseError::MissingRequired`)
+zamanında üç CVE ekseninin tamamını gerektirdiğini (`ArchParseError.MissingRequired`)
 unutmayın.
 
 **Neden önemlidir.** CVE-kapanışı işlemsel mühendislik

@@ -4,7 +4,7 @@ title: 모범 사례
 description: 표준 라이브러리와 프로덕션 Verum 코드가 수렴하는 패턴입니다.
 locale: "ko"
 canonicalId: "guides/best-practices"
-canonicalSha256: "d214b10ea179bef4"
+canonicalSha256: "eeaa67f1dcfd6845"
 slug: "/ko/docs/guides/best-practices"
 ---
 
@@ -18,13 +18,15 @@ slug: "/ko/docs/guides/best-practices"
 Verum은 정제 타입, 합 타입, 레코드, 뉴타입(newtype)을 제공합니다.
 새 도메인을 설계할 때는 이 순서대로 사용합니다.
 
-1. **정제 타입**은 불변식을 포착합니다: `Port is Int { 1..=65535 }`,
-   `NonEmpty<T> is List<T> { self.len() > 0 }`.
+1. **정제 타입**은 불변식을 포착합니다:
+   `type Port is Int { 1 <= self && self <= 65535 };`,
+   `type NonEmpty<T> is List<T> { self.len() > 0 };`.
 2. **합 타입**은 빠짐없이 처리해야 하는 대안을 포착합니다:
-   `type Outcome is Success(Data) | Failure(Reason)`.
-3. **레코드**는 이름 있는 필드를 묶습니다: `type User is { id, name, email }`.
+   `type Outcome is Success(Data) | Failure(Reason);`.
+3. **레코드**는 이름 있는 필드를 묶습니다:
+   `type User is { id: UserId, name: Text, email: Text };`.
 4. **뉴타입**은 구조적으로 동일한 원시 타입을 구분합니다:
-   `type UserId is (Int) { self > 0 }`.
+   `type UserId is (Int) { self > 0 };`.
 
 뉴타입으로 해결할 수 있는 자리에 일반 `Int` / `Text`를 그대로 쓰지 않습니다.
 
@@ -79,7 +81,7 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 ## `&T`, `&checked T`, `&unsafe T` 순으로 선호합니다 {#prefer-t-to-checked-t-to-unsafe-t}
 
 - **기본값은 `&T`입니다.** 이스케이프 분석이 대부분의 참조를 자동으로 승격합니다.
-- 1.2–1.7 ns의 오버헤드조차 중요하고 검사를 생략할 수 있음을 컴파일러가
+- **`< 15 ns`의 CBGR 검사조차** 중요하고 검사를 생략할 수 있음을 컴파일러가
   증명해 주길 원할 때는 **명시적으로 `&checked T`를 요청합니다.**
 - FFI나 원시 연산이 필요할 때만 **`&unsafe T`를 사용하며**, 반드시
   `// SAFETY: ...` 주석을 함께 작성합니다.
@@ -89,7 +91,7 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 복구 가능한 오류에서 패닉을 일으키지 않습니다. 잘못된 입력에 패닉을
 발생시키는 라이브러리는 `Result`를 반환하는 라이브러리보다 조합하기 어렵습니다.
 
-## 라이브러리 경계에는 타입이 지정된 오류 열거형을 사용합니다 {#use-typed-error-enums-for-library-boundaries}
+## 라이브러리 경계에는 타입이 지정된 오류 합 타입을 사용합니다 {#use-typed-error-enums-for-library-boundaries}
 
 ```verum
 type ApiError is
@@ -132,20 +134,24 @@ for x in xs.iter() {
 이터레이터는 조합 가능하고 경계 안전성이 보장되며, 리팩터링 없이도
 병렬 및 지연 평가 변형으로 전환할 수 있습니다.
 
-## `@test`는 테스트 대상 코드 가까이에 작성합니다 {#write-test-near-the-code-under-test}
+## `@test` 스위트는 `tests/` 아래에 정리하여 작성합니다 {#write-test-near-the-code-under-test}
 
-`@test`가 붙은 단위 테스트는 테스트 대상 코드와 같은 파일(또는 같은 위치의
-`_test.vr`)에 둡니다. 통합 테스트는 `tests/`에 둡니다. `@cfg(test)` 게이트
-없이 주 소스 파일에 테스트 전용 코드를 쌓아두지 않습니다.
+`verum test`는 `tests/` 아래의 `.vr` 파일에서 최상위 `@test`, `@test_case`,
+`@property` 함수를 재귀적으로 탐색합니다(`src/` 내부의 인라인 `@cfg(test)`
+모듈은 `verum test`가 탐색하지 않습니다). `tests/` 내부에 `src/` 모듈 구조를
+그대로 반영하여(예: `src/date.vr`에 대응하는 `tests/date_test.vr`)
+프로덕션 소스에 테스트 전용 헬퍼를 섞지 않고도 단위 테스트를 쉽게 찾을 수
+있도록 유지합니다.
 
 ```verum
-public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+// tests/date_test.vr
+mount my_cog.date.{parse_date};
 
-@cfg(test)
-module tests {
-    @test fn parses_iso_8601() { ... }
-    @test fn rejects_invalid() { ... }
-}
+@test
+fn parses_iso_8601() { ... }
+
+@test
+fn rejects_invalid() { ... }
 ```
 
 ## 대수적 성질이 있는 모든 코드에는 속성 테스트를 작성합니다 {#property-tests-for-anything-algebraic}
@@ -158,19 +164,35 @@ fn sort_is_idempotent(xs: List<Int>) {
 
 @property
 fn reverse_reverse_is_identity(xs: List<Int>) {
-    assert_eq(xs.reversed().reversed(), xs);
+    let mut ys = xs.clone();
+    ys.reverse();
+    ys.reverse();
+    assert_eq(ys, xs);
 }
 ```
 
-Verum의 VCS에는 속성 테스트 프레임워크가 내장되어 있습니다. 자료구조 불변식,
+Verum의 테스트 러너에는 속성 기반 테스트가 내장되어 있습니다. 자료구조 불변식,
 파서 왕복(round-trip) 변환 등 수학적 항등식이 명세인 모든 곳에 활용합니다.
 
-## 벤치마크는 측정하려는 코드 옆에 둡니다 {#benchmarks-belong-next-to-the-code-they-measure}
+## `@bench` 하네스는 측정 대상에 집중하여 작성합니다 {#keep-bench-harnesses-focused}
+
+`verum bench`는 `benches/`, `tests/`, `src/` 아래에서 인수 없는 `@bench`
+함수를 탐색합니다(`benches/`에 두면 벤치마크 설정을 라이브러리 코드와
+분리할 수 있습니다):
 
 ```verum
+// benches/fib_bench.vr
+mount my_cog.fib.{fibonacci_iterative};
+
+const ITERS: Int = 1_000;
+
 @bench
-fn bench_fibonacci_iter(b: &mut Bencher) {
-    b.iter(|| fibonacci_iterative(30));
+fn bench_fibonacci_iter() {
+    let mut i = 0;
+    while i < ITERS {
+        let _ = fibonacci_iterative(30);
+        i += 1;
+    }
 }
 ```
 

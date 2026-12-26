@@ -4,7 +4,7 @@ title: "Provas"
 description: "Documentação do Verum: Provas."
 locale: "pt-br"
 canonicalId: "verification/proofs"
-canonicalSha256: "f51d4da76e665320"
+canonicalSha256: "c7ec3f77159fe006"
 slug: "/pt-br/docs/verification/proofs"
 ---
 
@@ -68,7 +68,7 @@ A produção `tactic_name` da gramática lista estes nomes:
 | `contradiction` | deriva falso a partir do conjunto de hipóteses |
 | `induction x`   | indução estrutural em `x` |
 | `cases x`       | análise de casos em `x` |
-| `rewrite [= lemma]` | reescreve usando um lema |
+| `rewrite lemma` / `rewrite < lemma` | reescreve usando um lema (`<` opcional inverte a direção; `at h` opcional tem uma hipótese como alvo; `rw` é uma abreviação) |
 | `unfold name`   | desdobra uma definição |
 | `apply lemma`   | aplica um lema nomeado |
 | `exact term`    | fecha com o termo fornecido |
@@ -99,12 +99,12 @@ focus(n) { T }               // aplica T apenas ao objetivo de número n
 have   h : T by ...          // introduz uma suposição local com prova
 show   goal                  // afirma o que estamos provando
 suffices T by ...            // reduz a mostrar T
-obtain (a, b) by ex          // desestrutura uma existencial
+obtain (a, b) from ex        // desestrutura uma existencial
 qed                          // fecha o objetivo atual (terminal)
 ```
 
-Táticas de usuário estendem esse conjunto via `@tactic meta fn` (veja
-**Extensibilidade de táticas** abaixo).
+Táticas de usuário estendem esse conjunto via a palavra-chave de
+declaração `tactic` (veja **Extensibilidade de táticas** abaixo).
 
 ## `calc` — raciocínio equacional {#calc-equational-reasoning}
 
@@ -140,8 +140,8 @@ regras enumera 38 regras de núcleo nomeadas (`KernelRule` em
 para a lista completa e os limites exatos de imposição (os nomes `HComp`
 e `Glue` atualmente retornam `UnsupportedCubical`, e `replay_smt_cert`
 valida o envelope do certificado e o hash da obrigação antes de retornar
-`KernelError::UnsupportedSmtCertificate` até que a reconstrução verificada
-regra a regra esteja disponível). A reprodução portátil de provas fechadas
+`Err(KernelError.UnsupportedSmtCertificate)` — certificados SMT não são
+confiados nem reproduzidos no núcleo). A reprodução portátil de provas fechadas
 (`verum-native/1` e o opcional `verum-native-funext/1`) executa pelos
 verificadores duais de substituição + NbE de `verum_proof`, e teoremas de
 nível superior exatos (incluindo hipóteses de leis dependentes de rank-2
@@ -155,13 +155,17 @@ infiltrar um teorema falso além dessa barreira.
 
 `@verify(certified)` adicionalmente executa validação cruzada por meio de
 uma técnica de verificação ortogonal (via `solve_cross_validate` em
-`verum_smt::backend_switcher`) e, em caso de sucesso, emite um `.verum-cert`
-contendo o termo de prova mais sua lista de dependências de axiomas de
-arcabouço. Veja
+`verum_smt::backend_switcher`) e verificações de formação do núcleo.
+Certificados nativos fechados de prova usam o formato `.vproof` /
+`verum-native/1` reverificado via `verum check-proof`. Observe que
+`verum export` suporta `typed-ir` e `owl2-fs` e recusa formatos de
+assistentes de prova externos (Lean, Coq, Agda, Dedukti, Metamath) com
+código de saída `106` antes de gravar quaisquer arquivos — veja
+[Exportação de provas](./proof-export.md). Veja
 **[Arquitetura → núcleo confiável](/pt-br/docs/architecture/trusted-kernel)**
 para o conjunto completo de regras e
 **[Axiomas de arcabouço](/pt-br/docs/verification/framework-axioms)** para
-saber como resultados postulados aparecem no envelope do certificado.
+saber como resultados postulados são auditados em um corpus.
 
 ## Bytecode portador de provas {#proof-carrying-bytecode}
 
@@ -207,8 +211,8 @@ lemma map_length<A, B>(xs: List<A>, f: fn(A) -> B):
 ```verum
 lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
     proof by cases x {
-        case None    => qed
-        case Some(n) => qed
+        case Maybe.None    => qed
+        case Maybe.Some(n) => qed
     }
 }
 ```
@@ -227,17 +231,29 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## Extensibilidade de táticas {#tactic-extensibility}
 
-Usuários podem definir táticas personalizadas via `meta fn` (veja
-**[Metaprogramação](/pt-br/docs/language/meta/overview)**):
+Usuários podem definir táticas personalizadas reutilizáveis com a
+palavra-chave de declaração `tactic` (`tactic_decl` em
+`grammar/verum.ebnf`):
 
 ```verum
-@tactic
-meta fn my_tactic(goal: quote) -> quote { ... }
+tactic ring_then_smt() {
+    first {
+        ring;
+        simp;
+        smt
+    }
+}
 
-theorem foo() -> ... {
-    by my_tactic;
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_then_smt()
 }
 ```
+
+Veja **[DSL de táticas](./tactic-dsl.md)** para táticas parametrizadas,
+álgebra de combinadores, primitivas de metaprogramação e a biblioteca
+padrão de táticas (`core.proof.tactics`).
 
 ## Veja também {#see-also}
 

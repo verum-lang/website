@@ -4,7 +4,7 @@ title: Struktur data terverifikasi
 description: "Mengimplementasikan daftar terurut — dan membuktikan invarian pengurutannya dengan SMT."
 locale: "id"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "496cb43a04995bb3"
+canonicalSha256: "d1ce9a8a295488c7"
 slug: "/id/docs/tutorials/verified-data-structure"
 ---
 
@@ -37,21 +37,21 @@ Pada titik ini `SortedList<T>` adalah penyempurnaan dari `List<T>` — kompilato
 ## 2. Konstruksi {#2-construction}
 
 ```verum
-fn empty<T: Ord>() -> SortedList<T>
+public fn empty<T: Ord>() -> SortedList<T>
     where ensures is_sorted(result)
 {
     // Benar secara kosong (vacuously true): daftar kosong tidak memiliki pasangan bersebelahan.
     List.new()
 }
 
-fn singleton<T: Ord>(x: T) -> SortedList<T>
+public fn singleton<T: Ord>(x: T) -> SortedList<T>
     where ensures is_sorted(result)
 {
     [x]
 }
 ```
 
-Kompilator memeriksa kedua klausa `ensures`. Kuantor kosong langsung terpenuhi — pembuktian pertama memakan waktu solver sekitar ~8 ms.
+Kompilator memeriksa kedua klausa `ensures`. Kuantor kosong langsung terpenuhi.
 
 ## 3. Penyisipan {#3-insertion}
 
@@ -59,7 +59,7 @@ Kasus yang sulit. Kita perlu membuktikan bahwa penyisipan pada posisi yang tepat
 
 ```verum
 @verify(formal)
-fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
+public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == xs.len() + 1
 {
@@ -87,7 +87,7 @@ Backend SMT memperoleh hal ini dari:
 
 ```verum
 @verify(formal)
-fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
+public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
     where ensures is_sorted(result.0),
           ensures result.0.len() == xs.len() - 1
@@ -104,7 +104,7 @@ Prakondisi `0 <= index < xs.len()` membuat pengindeksan aman; solver membuktikan
 
 ```verum
 @verify(formal)
-fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
+public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == a.len() + b.len()
 {
@@ -130,14 +130,24 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
         }
     }
     while i < a.len()
+        invariant 0 <= i && i <= a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant i == a.len() || j == b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in i..a.len(). out[k] <= a[m]
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases a.len() - i
     {
         out.push(a[i]);
         i += 1;
     }
     while j < b.len()
+        invariant i == a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases b.len() - j
     {
         out.push(b[j]);
@@ -147,63 +157,88 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
 }
 ```
 
-Invarian-invarian inilah bagian kerja utamanya. Setiap baris mengodekan:
-1. Indeks loop berada dalam batas.
-2. Panjang keluaran adalah jumlah indeks yang telah dikonsumsi.
+Invarian-invarian inilah bagian kerja utamanya. Setiap loop membawa fakta induktif
+yang diperlukan untuk menjaga baik `is_sorted(&out)` maupun `out.len() == i + j`:
+1. Indeks loop tetap berada dalam batas (`0 <= i <= a.len()`, `0 <= j <= b.len()`),
+   dan begitu loop utama berakhir, setidaknya satu masukan telah habis (`i == a.len() || j == b.len()`).
+2. Panjang keluaran sama dengan jumlah indeks yang telah dikonsumsi (`out.len() == i + j`).
 3. Keluaran sejauh ini sudah terurut.
-4. Setiap elemen di keluaran ≤ setiap elemen yang belum dikonsumsi dari `a`.
-5. Hal yang sama untuk `b`.
+4. Setiap elemen di keluaran ≤ setiap elemen yang belum dikonsumsi dari `a`
+   (dan dari `b` selama `b` mungkin masih memiliki elemen tersisa).
 
-Dengan kelima invarian tersebut, solver dapat menuntaskan pascakondisi. Tanpa (4) dan (5), solver tidak bisa — penambahan elemen terakhir akan meninggalkan ketetanggaan yang belum terbukti.
+Kedua loop ekor juga harus mempertahankan invarian panjang dan batas atasnya —
+tanpa invarian tersebut, solver tidak dapat menuntaskan `result.len() == a.len() + b.len()`
+atau membuktikan bahwa setiap elemen ekor yang ditambahkan tetap ≥ nilai maksimum `out` sebelumnya.
 
 ## 6. Pengujian {#6-tests}
 
+`verum test` menemukan fungsi tingkat atas `@test` dan `@property` dalam berkas `.vr`
+di bawah `tests/`. Buat `tests/sorted_list_test.vr`:
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.*;
+// tests/sorted_list_test.vr
+mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
-    @test
-    fn insert_preserves_sort() {
-        let xs: SortedList<Int> = empty();
-        let xs = insert(xs, 3);
-        let xs = insert(xs, 1);
-        let xs = insert(xs, 2);
-        assert(is_sorted(&xs));
-        assert_eq(xs, [1, 2, 3]);
-    }
+@test
+fn insert_preserves_sort() {
+    let xs: SortedList<Int> = empty();
+    let xs = insert(xs, 3);
+    let xs = insert(xs, 1);
+    let xs = insert(xs, 2);
+    assert(is_sorted(&xs));
+    assert_eq(xs, [1, 2, 3]);
+}
 
-    @test
-    fn merge_produces_sorted() {
-        let a: SortedList<Int> = [1, 3, 5];
-        let b: SortedList<Int> = [2, 4, 6];
-        let c = merge(a, b);
-        assert_eq(c, [1, 2, 3, 4, 5, 6]);
-    }
+@test
+fn merge_produces_sorted() {
+    let a: SortedList<Int> = [1, 3, 5];
+    let b: SortedList<Int> = [2, 4, 6];
+    let c = merge(a, b);
+    assert_eq(c, [1, 2, 3, 4, 5, 6]);
+}
 
-    @property
-    fn insert_preserves_sort_forall(xs: SortedList<Int>, x: Int) {
-        let ys = insert(xs.clone(), x);
-        assert(is_sorted(&ys));
-        assert_eq(ys.len(), xs.len() + 1);
-    }
+@property
+fn insert_preserves_sort_forall(raw: List<Int>, x: Int) {
+    let xs: SortedList<Int> = raw.sorted();
+    let ys = insert(xs.clone(), x);
+    assert(is_sorted(&ys));
+    assert_eq(ys.len(), xs.len() + 1);
 }
 ```
 
-Pengujian properti sangat berharga untuk kode bertipe penyempurnaan — pengujian ini memvalidasi bukti solver terhadap masukan acak.
+Perhatikan bahwa `insert_preserves_sort_forall` menghasilkan `List<Int>` biasa
+dan mengurutkannya sebelum memanggil `insert`. Pelari `@property` menurunkan
+generator terbatas secara otomatis untuk penyempurnaan `Int` numerik (seperti
+`Int{ it >= 0 && it <= 100 }`), sedangkan predikat koleksi struktural seperti
+`is_sorted(self)` jatuh kembali ke pembangkitan tak terkekang jika diletakkan
+langsung pada parameter — mengonstruksi `SortedList<Int>` yang valid dari
+`List<Int>` yang dihasilkan memastikan setiap kasus sampel memenuhi prakondisi
+dan menyusut (*shrink*) secara bersih.
 
 ## 7. Menjalankan {#7-run}
 
+Jalankan verifikasi formal dengan `verum verify`, dan eksekusi uji unit serta
+uji properti dengan `verum test`:
+
 ```bash
+$ verum verify
+   [verify] sorted_list.empty      ✓ (formal)
+   [verify] sorted_list.singleton  ✓ (formal)
+   [verify] sorted_list.insert     ✓ (formal)
+   [verify] sorted_list.remove_at  ✓ (formal)
+   [verify] sorted_list.merge      ✓ (formal)
+
 $ verum test
-   [verify] SortedList.insert      ✓ (formal,  14 ms)
-   [verify] SortedList.remove_at   ✓ (formal,   9 ms)
-   [verify] SortedList.merge       ✓ (formal, 210 ms)
-   test tests.insert_preserves_sort          ... ok
-   test tests.merge_produces_sorted          ... ok
-   test tests.insert_preserves_sort_forall   ... ok (100 cases)
-   all 3 tests passed
+running 3 tests (tier=aot, threads=2)
+test sorted_list_test::insert_preserves_sort         ... ok
+test sorted_list_test::merge_produces_sorted         ... ok
+test sorted_list_test::insert_preserves_sort_forall  ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 3 total
 ```
+
+Secara bawaan, `@property` menjalankan 256 kasus yang dihasilkan (dapat dikonfigurasi melalui
+`[test].proptest_cases` di `verum.toml` atau `@property(runs = ...)`).
 
 ## Pemecahan masalah {#troubleshooting}
 

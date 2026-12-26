@@ -4,7 +4,7 @@ title: 可信核心
 description: "Verum 文件：可信核心。"
 locale: "zh-tw"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "e1ac95be2167f2d3"
+canonicalSha256: "c6c410d9e8b1c620"
 slug: "/zh-tw/docs/verification/trusted-kernel"
 ---
 
@@ -158,7 +158,8 @@ Noesis 中的可重現准入與使用方式。
 | `Snd(p)` | 該對偶 | 第二投影 |
 | `Id { ty, lhs, rhs }` | 載體 + 端點 | 等式型別 `Id(A, a, b)` |
 | `Refl(value)` | 該值 | 自反性證明 `refl a` |
-| `J { motive, base, scrutinee }` | 述詞 + 基底案例 + 路徑 | 路徑歸納 |
+| `J { motive, base, scrutinee }` | 述詞 + 基底案例 + 路徑 | 依端點相依的等式傳輸 |
+| `IdElim { motive, base, scrutinee }` | 路徑相依動機 + 基底案例 + 路徑 | 基於基底的等式歸納（`motive(b, scrutinee)`） |
 | `Data { name, level, indices, constructors }` | 完整宣告與索引望遠鏡 | 受索引的資料型別身分 |
 | `Construct { data, constructor, args }` | 宣告 + 建構子索引 + 欄位 | 所屬建構子應用 |
 | `Induct { scrutinee, motive, cases }` | 值 + 結果族 + 分支 | 一般相依歸納 |
@@ -224,13 +225,12 @@ Lambda 推論依序檢查每個定義域，並對最終的相依簽章進行一�
 通過型別檢查成為 `Π(A : Type@u). Π(_ : A). A` ——
 核心永遠不需要具現化 `u`。
 
-已達最大飽和的 `Concrete(MAX)` 沒有後繼，因此
+已達最大飽和的 `Concrete(MAX)` 沒有可表示的具體後繼，因此
 `Universe(Concrete(MAX))` 會以 `UniverseOverflow` 遭到拒絕，
-而非繞回至 `Universe(Concrete(0))`（即 DEFECT-2 所關閉的
-不健全角落案例）。
+而非繞回至 `Universe(Concrete(0))`，藉此維持嚴格的宇宙分層。
 
 核心公開雙向 API：`infer` 在上下文中合成項的型別；`check`
-驗證項是否具有給定型別。兩者共同實作了十三條規則的完整型別檢查
+驗證項是否具有給定型別。兩者共同實作了十七條規則的完整型別檢查
 紀律。
 
 ### 3.1 此層級「不」負責的工作 {#3-1-what-this-layer-does-not-do}
@@ -460,7 +460,7 @@ MSFS 分類結果與框架參考書目並不會僅因出現在 crate 的其他�
 - [健全性閘道](./soundness-gates.md) —— 每個稽核閘道的
   述詞層級形式化。
 - [稽核協定](../architecture-types/audit-protocol.md) ——
-  完整的約 45 個閘道目錄。
+  完整的 54 道稽核閘道目錄。
 - [架構 → 可信核心](../architecture/trusted-kernel.md) ——
   區隔的演算、求解器與假設邊界。
 - [架構 → SMT 整合](../architecture/smt-integration.md) ——

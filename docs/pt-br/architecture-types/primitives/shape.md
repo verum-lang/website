@@ -5,7 +5,7 @@ description: "O registro Shape: o agregado de todas as primitivas arquiteturais 
 slug: "/pt-br/docs/architecture-types/primitives/shape"
 locale: "pt-br"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "7214823b90675ed7"
+canonicalSha256: "d813240279892854"
 ---
 
 # Shape — portador agregado {#shape-aggregate-carrier}
@@ -93,7 +93,7 @@ No modo `strict: true`:
 - **Fechamento CVE em tempo de análise sintática**: `parse_arch_module`
   exige todos os três campos de fechamento CVE (`cve_closure_C`,
   `cve_closure_V_strategy`, `cve_closure_E`, ou um `cve_closure: CveClosure { ... }`
-  completo); omitir qualquer um deles gera `ArchParseError::MissingRequired`.
+  completo); omitir qualquer um deles gera `ArchParseError.MissingRequired`.
 - **Estado transitório proibido**: `Lifecycle.Interpretation` é rejeitado
   via [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035).
 - **Declarações CVE obrigatórias**: omitir `declarations.purpose` dispara
@@ -156,7 +156,7 @@ module payment.settlement;
 ```
 
 No modo flexível, todo campo é opcional e assume por padrão
-`shape_default_for_unannotated()` (`Shape::default_for_unannotated()`):
+`shape_default_for_unannotated()` (núcleo `verum_kernel::arch::Shape::default_for_unannotated()`):
 
 | Campo | Padrão |
 |-------|--------|
@@ -180,7 +180,8 @@ nomes de campos base do atributo (`exposes`, `requires`, `preserves`,
 `composes_with`, `strict`), e `parse_arch_module` aceita adicionalmente
 os campos de registro `cve_closure` e `declarations`. Repetir o nome de
 um campo ou anexar dois atributos `@arch_module` a uma mesma fronteira de
-módulo falha com `ArchParseError::DuplicateDeclaration`.
+módulo falha em `parse_arch_module` com `ArchParseError.DuplicateDeclaration`
+(um erro do analisador no lado do núcleo).
 
 O analisador sintático preserva se cada campo de capacidade estava
 presente. Um `requires: []` explícito restringe as capacidades exigidas

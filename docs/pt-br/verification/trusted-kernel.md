@@ -4,7 +4,7 @@ title: Núcleo Confiável
 description: "Documentação da Verum: Núcleo Confiável."
 locale: "pt-br"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "e1ac95be2167f2d3"
+canonicalSha256: "c6c410d9e8b1c620"
 slug: "/pt-br/docs/verification/trusted-kernel"
 ---
 
@@ -170,7 +170,8 @@ A linguagem `Term` carrega estas variantes:
 | `Snd(p)` | o par | segunda projeção |
 | `Id { ty, lhs, rhs }` | portador + extremos | tipo de identidade `Id(A, a, b)` |
 | `Refl(value)` | o valor | prova de reflexividade `refl a` |
-| `J { motive, base, scrutinee }` | predicado + caso base + caminho | indução de caminho |
+| `J { motive, base, scrutinee }` | predicado + caso base + caminho | transporte de igualdade dependente de extremo |
+| `IdElim { motive, base, scrutinee }` | motivo dependente de caminho + caso base + caminho | indução baseada de identidade (`motive(b, scrutinee)`) |
 | `Data { name, level, indices, constructors }` | declaração completa e telescópio de índices | identidade de tipo de dado indexado |
 | `Construct { data, constructor, args }` | declaração + índice do construtor + campos | aplicação de construtor pertencente |
 | `Induct { scrutinee, motive, cases }` | valor + família de resultado + ramos | indução dependente ordinária |
@@ -255,14 +256,15 @@ Um esquema polimórfico `λ(A : Type@u). λ(x : A). x` passa na verificação de
 tipos com `Π(A : Type@u). Π(_ : A). A` para toda variável de nível `u` — o
 núcleo nunca precisa instanciar `u`.
 
-Um `Concrete(MAX)` maximamente saturado não tem sucessor, portanto
-`Universe(Concrete(MAX))` é rejeitado com `UniverseOverflow` em vez de dar a
-volta para `Universe(Concrete(0))` (o caso de borda não sólido que DEFECT-2
-fechou).
+Um `Concrete(MAX)` maximamente saturado não tem sucessor concreto
+representável, portanto `Universe(Concrete(MAX))` é rejeitado com
+`UniverseOverflow` em vez de dar a volta para `Universe(Concrete(0))`,
+preservando a estratificação estrita de universos.
 
 O núcleo expõe uma API bidirecional: `infer` sintetiza um tipo para um termo
 em um contexto; `check` verifica que um termo possui um dado tipo. Juntos,
-eles implementam toda a disciplina de verificação de tipos das treze regras.
+eles implementam toda a disciplina de verificação de tipos das dezessete
+regras.
 
 ### 3.1 O que esta camada NÃO faz {#3-1-what-this-layer-does-not-do}
 
@@ -529,7 +531,7 @@ recibo correspondente.
 - [Portas de solidez](./soundness-gates.md) — a formalização em nível de
   predicado de cada porta de auditoria.
 - [Protocolo de auditoria](../architecture-types/audit-protocol.md) — o
-  catálogo completo de ~45 portas.
+  catálogo completo de 54 portas de auditoria.
 - [Arquitetura → núcleo confiável](../architecture/trusted-kernel.md) — as
   fronteiras distintas de cálculo, resolvedor e suposições.
 - [Arquitetura → integração SMT](../architecture/smt-integration.md) —

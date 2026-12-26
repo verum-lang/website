@@ -4,29 +4,31 @@ title: 外部系統匯入
 description: "Verum 文件：外部系統匯入。"
 locale: "zh-tw"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "3e308847fcb1c900"
+canonicalSha256: "76e6fba28f6bb8f5"
 slug: "/zh-tw/docs/tooling/foreign-import"
 ---
 
-# `verum foreign-import` — 讀取 Coq / Lean4 / Mizar / Isabelle 定理 {#verum-foreign-import-read-coq-lean4-mizar-isabelle-theorems}
+# `verum foreign-import` — 讀取 Coq / Lean 4 / Mizar / Isabelle 定理 {#verum-foreign-import-read-coq-lean-4-mizar-isabelle-theorems}
 
-`verum foreign-import` 是**跨格式匯出的反向操作**。
-它會讀取 Coq / Lean4 / Mizar / Isabelle 原始碼檔案，並輸出一個
-Verum `.vr` 骨架，為每個匯入的定理產生一個以 `@axiom` 為主體的宣告，
-並透過 `@framework(<system>, "<source>:<line>")` 將出處歸因回原始檔案。
+`verum foreign-import` 會讀取 Coq、Lean 4、Mizar 或 Isabelle 原始碼檔案，
+並為每個擷取出的陳述輸出一個 Verum `.vr` 宣告骨架，透過
+`@framework(<tag>, "<source>:<line>")` 將出處歸因回原始檔案與行號。
 
-接著使用者／LLM 策略（LLM-tactic）可使用 Verum 策略填入證明主體，
-或是保留 `@axiom`，將外部系統視為信任邊界。無論哪種方式，
+定理（theorem）、引理（lemma）與推論（corollary）骨架會附帶預留位置
+`proof by axiom;` 主體。接著您可以將每個外部陳述（保留為註解）
+轉譯為 Verum 命題，並以 Verum 證明取代 `proof by axiom;` —
+或者保留該宣告為已採納狀態，將外部系統視為信任邊界。無論哪種方式，
 **引用鏈都會完整保留**：`verum audit --framework-axioms` 會列出
-語料庫中每一條歸因於外部系統的定理。
+語料庫中每一條歸因於外部系統的宣告。
 
 ## 心智模型 {#mental-model}
 
 Verum 語料庫與外部語料庫從不同的基礎角度描述相同的定理。
-匯入機制讓外部語料庫**可從 Verum 原始碼觸及**：一個 Lean4 的
+匯入機制讓外部定理清單**可從 Verum 原始碼觸及**：一個 Lean 4 的
 `Mathlib.Algebra.Group.Basic` 檔案會變成一個 `.vr` 檔案，為每個
-Lean 定理建立對應的 Verum 定理骨架，準備好 (a) 以 Verum 策略消解，
-或 (b) 透過 `@axiom` 採納並維持 Lean 作為信任邊界。
+擷取出的 Lean 定理建立對應的 Verum 宣告骨架，準備好 (a) 轉譯並以
+Verum 證明消解，或 (b) 保留為歸因於外部系統的採納宣告，明確將
+Lean 維持為信任邊界。
 
 ## 子命令 {#subcommand}
 
@@ -37,14 +39,16 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
 
 ### `--from` 系統標籤 {#from-system-tag}
 
-標準名稱與別名：
+標準名稱、接受的別名以及輸出的 `@framework` 標籤：
 
-| 標準名稱 | 別名 | 原始碼副檔名 |
-|---|---|---|
-| `coq` | `rocq` | `.v` |
-| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` |
-| `mizar` | `mml` | `.miz` |
-| `isabelle` | `isabelle/hol`, `hol` | `.thy` |
+| 標準名稱 | 別名 | 原始碼副檔名 | 輸出的 `@framework` 標籤 |
+|---|---|---|---|
+| `coq` | `rocq` | `.v` | `coq` |
+| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` | `lean_mathlib4` |
+| `mizar` | `mml` | `.miz` | `mizar_mml` |
+| `isabelle` | `isabelle/hol`, `hol` | `.thy` | `isabelle_hol` |
+
+僅上述四套系統提供陳述匯入器（`verum foreign-import` 並不匯入 Agda、Dedukti 或 Metamath 原始碼檔案）。
 
 ### `--format` {#format}
 
@@ -74,8 +78,8 @@ Axiom choice : forall {A : Type}, (exists x : A, True) -> A.
 
 $ verum foreign-import --from coq algebra.v
 // Auto-imported from coq source: algebra.v
-// 3 declaration(s) extracted.  Proof bodies admitted as
-// `@axiom`; replace with a Verum proof to discharge
+// 3 declaration(s) extracted. Translate each statement and
+// replace `proof by axiom;` with a Verum proof to discharge
 // each citation.
 
 // imported from coq: algebra.v:1
@@ -99,23 +103,26 @@ public lemma succ_pos()
 //   forall {A : Type}, (exists x : A, True) -> A
 @framework(coq, "algebra.v:7")
 public axiom choice()
-    ensures /* TODO: translate the foreign statement above */ true
-    proof by axiom;
+    ensures /* TODO: translate the foreign statement above */ true;
 ```
 
-接著您可以將保留在註解中的原始 Coq 陳述轉譯為 Verum 命題，
-並以 Verum 策略主體取代 `proof by axiom`。
+:::warning{title="編輯匯入的 axiom 宣告"}
+在 Verum 文法（`axiom_decl`）中，`axiom` 宣告會直接以 `;` 結尾，且**不**接受 `proof by` 子句（只有 `theorem`、`lemma` 與 `corollary` 宣告接受證明主體）。目前的骨架產生器會統一對所有輸出的宣告附加 `proof by axiom;` — 包含 `public axiom` 骨架 — 並在產生的檔頭註解中提及 `@axiom`（Verum 並沒有 `@axiom` 屬性；`axiom` 是裸露的宣告關鍵字）。在編譯包含 `public axiom` 項目的匯入檔案時，請移除尾端的 `proof by axiom;` 子句，使每條 `axiom` 皆以 `;` 結尾。
+:::
 
-### 匯入 Lean4 / Mathlib 檔案 {#importing-a-lean4-mathlib-file}
+接著您可以將保留在註解中的原始 Coq 陳述轉譯為 Verum 命題，
+並以 Verum 策略主體取代定理與引理上的 `proof by axiom;`。
+
+### 匯入 Lean 4 / Mathlib 檔案 {#importing-a-lean-4-mathlib-file}
 
 ```bash
 $ verum foreign-import --from lean4 \
     Mathlib/Algebra/Group/Basic.lean \
     --out imports/algebra-group-basic.vr
 
-# imports/algebra-group-basic.vr now contains one `@axiom`-bodied
-# Verum declaration per Mathlib theorem, attributed back to the
-# original line numbers.
+# imports/algebra-group-basic.vr now contains one skeleton
+# Verum declaration per extracted Mathlib item, attributed via
+# @framework(lean_mathlib4, "<source>:<line>").
 ```
 
 ### 供工具使用的 JSON 輸出 {#json-output-for-tooling}
@@ -154,9 +161,7 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 
 ## 各系統擷取契約 {#per-system-extraction-contract}
 
-匯入器僅擷取**陳述（statements）**（簽章 + 命題）；證明主體會以
-`@axiom` 採納。陳述層級的擷取能將外部定理清單填入 Verum 語料庫；
-完整的證明項（proof-term）轉譯目前尚未實作。
+匯入器僅擷取**陳述（statements）**（宣告種類、名稱、作用域路徑、原始碼行號以及逐字保留的外部陳述文字）；證明主體不會進行轉譯，而是輸出為 `proof by axiom;` 預留位置（其中 `Definition` / `def` 項目會映射為不透明的 `axiom` 骨架）。陳述層級的擷取能將外部定理清單填入 Verum 語料庫；完整的證明項（proof-term）轉譯目前尚未實作。
 
 ### Coq {#coq}
 
@@ -197,26 +202,20 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 結合自動論文產生器使用時，您發表的成品會將外部系統來源引用為一等（first-class）
 信任邊界。
 
-## 雙向可重現性 {#bidirectional-reproducibility}
+## 與 `verum export` 的關係 {#relationship-to-verum-export}
 
-與 `verum export` 搭配使用時，此命令可閉合基礎系統中立的迴圈：
+`verum foreign-import` 是將外部 Coq、Lean 4、Mizar 與 Isabelle 檔案匯入至 Verum `.vr` 骨架的**單向陳述匯入工作流程**：
 
 ```text
-   外部原始碼                    Verum 語料庫                    外部目標
-   (Coq / Lean4 /                                                (Coq / Lean4 /
-    Mizar / Isabelle)                                             Dedukti / Metamath)
+   外部原始碼                    Verum 語料庫                    Verum 原生檢查
+   (Coq / Lean 4 /                (附帶 @framework 歸因的          (verum verify /
+    Mizar / Isabelle)              .vr 骨架)                       原生證明重播)
        │                              │                                │
-       │  verum foreign-import        │  verum export                  │
-       └────────────────────────────► │ ─────────────────────────────► │
-                                      │
-                                      │  Verum 端證明主體
-                                      │  （或保留為 @axiom）
+       │  verum foreign-import        │  轉譯陳述並取代                │
+       └────────────────────────────► │  `proof by axiom;` ──────────► │
 ```
 
-在 Verum 中證明的定理可以匯出至 Lean；在 Lean 中證明的定理也可以
-匯入至 Verum 並由 Verum 的核心（重新）證明。任何步驟出現分歧，都代表
-鏈條某處存在臭蟲 — **跨系統一致性檢查（cross-system consistency check）**
-正是利用此來回恆等性找出任一系統核心中的臭蟲。
+目前它並**未**與 `verum export` 構成雙向來回迴圈。由於精確保留陳述語意的外部目標證明轉譯尚未實作，`verum export` 會啟用 `typed-ir` 與 `owl2-fs`，並在建立任何輸出檔案前**拒絕**外部證明目標（`coq`、`lean`、`dedukti`、`agda` 與 `metamath`）。匯出邊界請參閱 **[驗證 → 證明匯出](/zh-tw/docs/verification/proof-export)**，在 Verum 中原生重檢已轉譯證明的方法則請參閱 **[原生證明重播](/zh-tw/docs/tooling/native-proof-replay)**。
 
 ## CI 用法 {#ci-usage}
 
@@ -234,7 +233,7 @@ diff yesterday.json today.json
 ## 交叉參考 {#cross-references}
 
 - **[驗證 → 證明匯出](/zh-tw/docs/verification/proof-export)**
-  — 反向流程（Verum → 外部系統）。
+  — 目前的匯出邊界（`verum export` 會啟用 `typed-ir` 與 `owl2-fs`，並在寫入任何檔案前拒絕外部證明目標 `coq`、`lean`、`dedukti`、`agda` 與 `metamath`）。
 - **[驗證 → 框架公理](/zh-tw/docs/verification/framework-axioms)**
   — `@framework(...)` 歸因的意義，以及稽核介面如何使用它。
 - **[自動論文產生器](/zh-tw/docs/tooling/auto-paper)** — 每條匯入的定理

@@ -5,7 +5,7 @@ description: "V-LLSI 커널 부트스트랩 — 직접 시스템 호출(syscall)
 status: partial
 locale: "ko"
 canonicalId: "stdlib/sys"
-canonicalSha256: "cdb7fee0c030d339"
+canonicalSha256: "6c9bbe4880d46e3e"
 slug: "/ko/docs/stdlib/sys"
 ---
 
@@ -1242,7 +1242,7 @@ fn main() {
 스택 풀기(unwind)를 하면 가드가 셀을 해제하고 이후의 접근은
 `InterruptCellError.Poisoned`를 반환합니다. 셀에 대한 배타적 접근 권한이 있는
 호출자는 `get_mut()`를 사용하여 `Result<&mut T, InterruptCellError>`를
-얻을 수 있습니다.
+얻을 수 있습니다. `InterruptCellError`는 `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다.
 
 `with_disabled`는 `CriticalSection` 내부에서 동일한 갱신을 적용합니다.
 가드는 하드웨어 인터럽트 마스킹을 구현하는 타깃에서 로컬 인터럽트 마스크를
@@ -1349,6 +1349,8 @@ Windows 표준 스트림은 `GetStdHandle`로 `FileDesc.STDIN`, `FileDesc.STDOUT
 메모리 API도 선언합니다. `NtCreateFile`과 같은 네이티브 파일 API는
 `core.sys.windows.ntdll`에 선언되어 있습니다. Windows I/O 완료 포트
 드라이버는 `core.sys.windows.IocpDriver`로 제공됩니다.
+
+Winsock2 네트워킹(`ws2_32.dll`을 기반으로 하는 `core.sys.windows.winsock2`)은 `core.sys.windows`에서 재내보내기됩니다. 연결, 주소 지정 및 데이터그램 도우미는 POSIX 호환 별칭(`socket`, `connect`, `bind`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`, `recvfrom`, `shutdown`, `getsockname`, `getpeername`)을 사용하지만, 소켓 I/O와 해제는 오직 명시적인 `winsock_read`, `winsock_write`, `winsock_close` 이름으로만 노출됩니다 — `core.sys.windows`는 모듈 간에 파일/핸들 연산을 가리는(shadowing) 것을 피하기 위해 단독 `read`, `write`, `close` 별칭을 의도적으로 생략합니다.
 
 ---
 

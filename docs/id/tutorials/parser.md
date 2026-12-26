@@ -4,7 +4,7 @@ title: Menulis parser dari nol
 description: "Parsing bergaya kombinator dengan irisan `&Text` dan hasil bertipe penyempurnaan."
 locale: "id"
 canonicalId: "tutorials/parser"
-canonicalSha256: "bc868581eee67029"
+canonicalSha256: "31783fa1c2334d24"
 slug: "/id/docs/tutorials/parser"
 ---
 
@@ -24,18 +24,19 @@ number = integer | float
 
 Sepanjang jalan kita akan:
 
-- Merepresentasikan parser sebagai tipe fungsi `fn(&Text, Int) -> Maybe<(T, Int)>`.
+- Merepresentasikan parser sebagai tipe fungsi `fn(&Text, Int) -> Maybe<(T, Int)>`
+  dengan kursor berupa offset bita UTF-8.
 - Membangun kombinator (`map`, `alt`, `seq`, `many`, `opt`).
-- Menggunakan tipe penyempurnaan pada kursor agar "posisi di dalam masukan" selalu valid secara matematis.
-- Menambahkan pengujian komprehensif dan sebuah REPL kecil.
+- Mengekspor hierarki modul `parser` yang bersih.
+- Menambahkan uji unit dan uji properti di bawah `tests/` serta sebuah REPL kecil.
 
-## 1. Tipe-tipe {#1-the-types}
+## 1. Tipe-tipe dan akar modul {#1-the-types-and-module-root}
 
 `src/parser/types.vr`:
 
 ```verum
-/// Sebuah parser mengonsumsi irisan mulai dari `pos` dan mengembalikan
-/// `Some((value, new_pos))` atau `None` (tidak cocok pada posisi ini).
+/// Parser mengonsumsi masukan mulai pada offset bita UTF-8 `pos` dan
+/// mengembalikan `Maybe.Some((value, new_pos))` atau `Maybe.None` jika tidak cocok.
 public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// AST kita.
@@ -46,55 +47,72 @@ public type Expr is
     | Mul  { left: Heap<Expr>, right: Heap<Expr> }
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
-/// Kesalahan parse membawa posisi + pesan.
+/// Galat parse membawa posisi bita + deskripsi yang diharapkan.
 public type ParseError is { pos: Int, expected: Text };
+```
+
+`src/parser/mod.vr` mengekspor ulang permukaan publik modul `parser`:
+
+```verum
+public mount .types.*;
+public mount .atoms.*;
+public mount .combinators.*;
+public mount .grammar.parse;
+public mount .eval.eval;
 ```
 
 ## 2. Kombinator atomik {#2-atomic-combinators}
 
+`Text.len()` mengembalikan panjang dalam bita UTF-8, `Text.char_at(byte_pos)`
+mendekode skalar pada batas bita UTF-8 (mengembalikan `Maybe.None` di
+akhir masukan atau di tengah *codepoint*), `Char.len_utf8()` memberikan lebar
+bitanya, dan `Text.slice(start, end)` memotong berdasarkan rentang bita. Menjaga `pos`
+tetap konsisten dalam bita UTF-8 membuat setiap kombinator valid pada sembarang
+masukan Unicode.
+
 `src/parser/atoms.vr`:
 
 ```verum
-mount .super.types.*;
+mount .super.types.Parser;
 
-/// Mencocokkan satu karakter secara persis.
-fn char(c: Char) -> Parser<Char> {
-    |input, pos| {
-        if pos < input.len() && input.chars().nth(pos).unwrap() == c {
-            Maybe.Some((c, pos + 1))
-        } else {
-            Maybe.None
+/// Cocokkan tepat satu karakter.
+public fn char(c: Char) -> Parser<Char> {
+    move |input, pos| {
+        match input.char_at(pos) {
+            Maybe.Some(ch) if ch == c => Maybe.Some((ch, pos + ch.len_utf8())),
+            _ => Maybe.None,
         }
     }
 }
 
-/// Mencocokkan karakter apa pun yang memenuhi predikat.
-fn satisfy(pred: fn(Char) -> Bool) -> Parser<Char> {
-    |input, pos| {
-        if pos < input.len() {
-            let c = input.chars().nth(pos).unwrap();
-            if pred(c) { Maybe.Some((c, pos + 1)) } else { Maybe.None }
-        } else { Maybe.None }
+/// Cocokkan karakter apa pun yang memenuhi predikat.
+public fn satisfy(pred: fn(Char) -> Bool) -> Parser<Char> {
+    move |input, pos| {
+        match input.char_at(pos) {
+            Maybe.Some(ch) if pred(ch) => Maybe.Some((ch, pos + ch.len_utf8())),
+            _ => Maybe.None,
+        }
     }
 }
 
-/// Mencocokkan deretan spasi putih (boleh kosong).
-fn whitespace() -> Parser<()> {
+/// Cocokkan deretan spasi putih (boleh kosong).
+public fn whitespace() -> Parser<()> {
     |input, pos| {
         let mut p = pos;
-        while p < input.len() && input.chars().nth(p).unwrap().is_whitespace() {
-            p += 1;
+        while let Maybe.Some(ch) = input.char_at(p) {
+            if !ch.is_whitespace() { break; }
+            p += ch.len_utf8();
         }
         Maybe.Some(((), p))
     }
 }
 
-/// Mencocokkan kata kunci tertentu (pencocokan persis tak kosong).
-fn keyword(k: &Text) -> Parser<Text> {
-    let k = k.to_string();
+/// Cocokkan kata kunci tertentu (pencocokan persis tak-kosong).
+public fn keyword(k: &Text) -> Parser<Text> {
+    let k = k.clone();
     move |input, pos| {
         let end = pos + k.len();
-        if end <= input.len() && &input[pos..end] == &k {
+        if end <= input.len() && input.slice(pos, end) == k {
             Maybe.Some((k.clone(), end))
         } else {
             Maybe.None
@@ -105,34 +123,37 @@ fn keyword(k: &Text) -> Parser<Text> {
 
 ### Parser angka {#number-parser}
 
+Tambahkan `number` ke `src/parser/atoms.vr`:
+
 ```verum
-fn number() -> Parser<Float> {
+public fn number() -> Parser<Float> {
     |input, pos| {
         let start = pos;
         let mut p = pos;
 
         // Tanda opsional
-        if p < input.len() {
-            let c = input.chars().nth(p).unwrap();
-            if c == '-' || c == '+' { p += 1; }
+        if let Maybe.Some(c) = input.char_at(p) {
+            if c == '-' || c == '+' { p += c.len_utf8(); }
         }
 
         // Digit sebelum titik desimal
         let int_start = p;
-        while p < input.len() && input.chars().nth(p).unwrap().is_ascii_digit() {
-            p += 1;
+        while let Maybe.Some(c) = input.char_at(p) {
+            if !c.is_ascii_digit() { break; }
+            p += c.len_utf8();
         }
         if p == int_start { return Maybe.None; }
 
-        // Titik desimal opsional + digit lanjutan
-        if p < input.len() && input.chars().nth(p).unwrap() == '.' {
+        // Titik desimal opsional + digit tambahan
+        if input.char_at(p) == Maybe.Some('.') {
             p += 1;
-            while p < input.len() && input.chars().nth(p).unwrap().is_ascii_digit() {
-                p += 1;
+            while let Maybe.Some(c) = input.char_at(p) {
+                if !c.is_ascii_digit() { break; }
+                p += c.len_utf8();
             }
         }
 
-        let text = &input[start..p];
+        let text = input.slice(start, p);
         text.parse_float().ok().map(|f| (f, p))
     }
 }
@@ -143,23 +164,23 @@ fn number() -> Parser<Float> {
 `src/parser/combinators.vr`:
 
 ```verum
-mount .super.types.*;
+mount .super.types.Parser;
 
-/// Mengubah nilai hasil parse.
-fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
+/// Ubah nilai hasil parse.
+public fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
     move |input, pos| p(input, pos).map(|(v, p)| (f(v), p))
 }
 
-/// Mencoba `a`; jika gagal, coba `b` pada posisi yang sama.
-fn alt<T>(a: Parser<T>, b: Parser<T>) -> Parser<T> {
+/// Coba `a`; jika gagal, coba `b` di posisi yang sama.
+public fn alt<T>(a: Parser<T>, b: Parser<T>) -> Parser<T> {
     move |input, pos| match a(input, pos) {
         Maybe.Some(r) => Maybe.Some(r),
         Maybe.None    => b(input, pos),
     }
 }
 
-/// Urutan: jalankan `a`, lalu `b` di posisi akhirnya.
-fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
+/// Urutan: jalankan `a`, lalu `b` pada posisi akhirnya.
+public fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
     move |input, pos| {
         let (va, p1) = a(input, pos)?;
         let (vb, p2) = b(input, p1)?;
@@ -168,17 +189,17 @@ fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
 }
 
 /// Urutan, hanya menyimpan nilai kiri.
-fn left<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<A> {
+public fn left<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<A> {
     map(seq(a, b), |(av, _)| av)
 }
 
 /// Urutan, hanya menyimpan nilai kanan.
-fn right<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<B> {
+public fn right<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<B> {
     map(seq(a, b), |(_, bv)| bv)
 }
 
-/// Nol atau lebih.
-fn many<T>(p: Parser<T>) -> Parser<List<T>> {
+/// Nol-atau-lebih.
+public fn many<T>(p: Parser<T>) -> Parser<List<T>> {
     move |input, mut pos| {
         let mut out = [];
         loop {
@@ -194,8 +215,8 @@ fn many<T>(p: Parser<T>) -> Parser<List<T>> {
     }
 }
 
-/// Satu atau lebih.
-fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
+/// Satu-atau-lebih.
+public fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
     move |input, pos| {
         let (first, p1) = p(input, pos)?;
         let (rest, p2) = many(p)(input, p1)?;
@@ -206,20 +227,20 @@ fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
 }
 
 /// Opsional.
-fn opt<T>(p: Parser<T>) -> Parser<Maybe<T>> {
+public fn opt<T>(p: Parser<T>) -> Parser<Maybe<T>> {
     move |input, pos| match p(input, pos) {
         Maybe.Some((v, new_pos)) => Maybe.Some((Maybe.Some(v), new_pos)),
         Maybe.None               => Maybe.Some((Maybe.None,    pos)),
     }
 }
 
-/// Mengapit dengan token, membuang pengapitnya.
-fn between<A, B, T>(open: Parser<A>, p: Parser<T>, close: Parser<B>) -> Parser<T> {
+/// Apit dengan token, buang pengapitnya.
+public fn between<A, B, T>(open: Parser<A>, p: Parser<T>, close: Parser<B>) -> Parser<T> {
     right(open, left(p, close))
 }
 
-/// Mem-parse `p` yang dipisahkan oleh `sep`, minimal sekali.
-fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
+/// Parse `p` yang dipisahkan oleh `sep`, minimal sekali.
+public fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
     move |input, pos| {
         let (first, p1) = p(input, pos)?;
         let rest_parser = many(right(sep, p));
@@ -236,12 +257,12 @@ fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
 `src/parser/grammar.vr`:
 
 ```verum
-mount .super.types.*;
-mount .super.atoms.*;
-mount .super.combinators.*;
+mount .super.types.{Expr, ParseError, Parser};
+mount .super.atoms.{char, number, whitespace};
+mount .super.combinators.{alt, left, map, right};
 
 /// Ekspresi: term ((+|-) term)*
-fn expr() -> Parser<Expr> {
+public fn expr() -> Parser<Expr> {
     let add_op = map(right(whitespace(), char('+')), |_| "add");
     let sub_op = map(right(whitespace(), char('-')), |_| "sub");
     let op     = alt(add_op, sub_op);
@@ -270,7 +291,7 @@ fn expr() -> Parser<Expr> {
 }
 
 /// Suku: factor ((*|/) factor)*
-fn term() -> Parser<Expr> {
+public fn term() -> Parser<Expr> {
     move |input, pos| {
         let (first, mut p) = factor()(input, pos)?;
         let mut acc = first;
@@ -296,10 +317,10 @@ fn term() -> Parser<Expr> {
 }
 
 /// Faktor: number | '(' expr ')'
-fn factor() -> Parser<Expr> {
+public fn factor() -> Parser<Expr> {
     move |input, pos| {
         let (_, p1) = whitespace()(input, pos).unwrap();
-        if p1 < input.len() && input.chars().nth(p1).unwrap() == '(' {
+        if input.char_at(p1) == Maybe.Some('(') {
             let (e, p2) = right(char('('), left(expr(), right(whitespace(), char(')'))))(input, p1)?;
             Maybe.Some((e, p2))
         } else {
@@ -308,19 +329,19 @@ fn factor() -> Parser<Expr> {
     }
 }
 
-/// Tingkat atas: mem-parse seluruh masukan; kembalikan kesalahan beserta posisi jika gagal.
-fn parse(input: &Text) -> Result<Expr, ParseError> {
+/// Tingkat atas: parse masukan penuh; kembalikan galat dengan posisi bita jika gagal.
+public fn parse(input: &Text) -> Result<Expr, ParseError> {
     match expr()(input, 0) {
         Maybe.Some((e, p)) => {
-            // Konsumsi spasi putih di akhir
+            // Konsumsi spasi putih ekor
             let (_, end) = whitespace()(input, p).unwrap();
             if end == input.len() {
                 Result.Ok(e)
             } else {
-                Result.Err(ParseError { pos: end, expected: "end of input".to_string() })
+                Result.Err(ParseError { pos: end, expected: "end of input" })
             }
         }
-        Maybe.None => Result.Err(ParseError { pos: 0, expected: "expression".to_string() }),
+        Maybe.None => Result.Err(ParseError { pos: 0, expected: "expression" }),
     }
 }
 ```
@@ -332,7 +353,7 @@ fn parse(input: &Text) -> Result<Expr, ParseError> {
 ```verum
 mount .super.types.Expr;
 
-fn eval(e: &Expr) -> Float {
+public fn eval(e: &Expr) -> Float {
     match e {
         Expr.Num(n) => *n,
         Expr.Add { left, right } => eval(left) + eval(right),
@@ -346,70 +367,78 @@ fn eval(e: &Expr) -> Float {
 ## 6. REPL di `src/main.vr` {#6-repl-in-src-main-vr}
 
 ```verum
-mount .self.parser.*;
+mount core.io.stdio.{eprintln, print, println, stdin};
+mount .self.parser.{eval, parse};
 
 fn main() {
-    let stdin = stdin();
+    let mut input = stdin();
     loop {
         print(&"> ");
-        let line = stdin.read_line().unwrap_or("".to_string());
+        let mut line = Text.new();
+        match input.read_line(&mut line) {
+            Result.Ok(0) | Result.Err(_) => break,   // EOF atau galat I/O
+            Result.Ok(_) => {}
+        }
+
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed == "quit" { break; }
 
-        match parse(&trimmed.to_string()) {
-            Result.Ok(e)  => print(&f"{eval(&e)}"),
-            Result.Err(err) => eprint(&f"error at pos {err.pos}: expected {err.expected}"),
+        match parse(&trimmed) {
+            Result.Ok(e)    => println(&f"{eval(&e)}"),
+            Result.Err(err) => eprintln(&f"error at byte {err.pos}: expected {err.expected}"),
         }
     }
 }
 ```
 
+Untuk prompt satu baris cepat yang tidak perlu membedakan EOF dari baris kosong, `core.io.stdio.read_line()` juga menyediakan pembantu tanpa argumen yang mengembalikan `IoResult<Text>`.
+
 ## 7. Pengujian {#7-tests}
 
+`verum test` menemukan fungsi tingkat atas `@test` dan `@property` dalam berkas di bawah `tests/`. Letakkan pengujian parser di `tests/parser_test.vr`:
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.parser.*;
+mount cog.parser.{Expr, eval, parse};
 
-    fn p(s: &'static str) -> Float { eval(&parse(&s.to_string()).unwrap()) }
+fn p(s: &Text) -> Float { eval(&parse(s).unwrap()) }
 
-    @test fn numbers() {
-        assert_eq(p("42"), 42.0);
-        assert_eq(p("3.14"), 3.14);
-        assert_eq(p("-7"), -7.0);
-    }
+@test fn numbers() {
+    assert_eq(p(&"42"), 42.0);
+    assert_eq(p(&"3.14"), 3.14);
+    assert_eq(p(&"-7"), -7.0);
+}
 
-    @test fn precedence() {
-        assert_eq(p("2 + 3 * 4"), 14.0);
-        assert_eq(p("(2 + 3) * 4"), 20.0);
-        assert_eq(p("10 - 2 - 3"), 5.0);       // asosiatif kiri
-    }
+@test fn precedence() {
+    assert_eq(p(&"2 + 3 * 4"), 14.0);
+    assert_eq(p(&"(2 + 3) * 4"), 20.0);
+    assert_eq(p(&"10 - 2 - 3"), 5.0);       // asosiatif kiri
+}
 
-    @test fn whitespace_tolerance() {
-        assert_eq(p("  1  +  2  *  3  "), 7.0);
-    }
+@test fn whitespace_tolerance() {
+    assert_eq(p(&"  1  +  2  *  3  "), 7.0);
+}
 
-    @test fn parens() {
-        assert_eq(p("(((42)))"), 42.0);
-    }
+@test fn parens() {
+    assert_eq(p(&"(((42)))"), 42.0);
+}
 
-    @test fn rejects_unbalanced() {
-        assert(parse(&"(1 + 2".to_string()).is_err());
-        assert(parse(&"1 + 2)".to_string()).is_err());
-    }
+@test fn rejects_unbalanced() {
+    assert(parse(&"(1 + 2").is_err());
+    assert(parse(&"1 + 2)").is_err());
+}
 
-    @property
-    fn round_trip(n: Float) {
-        // Mem-parse float yang dirender; harapkan nilai semula kembali.
-        let s = n.to_text();
-        let parsed = parse(&s).unwrap();
-        match parsed {
-            Expr.Num(got) => {
-                // Sama dalam batas pembulatan float.
-                assert((got - n).abs() < 0.0001);
-            }
-            _ => unreachable(),
+@property
+fn round_trip(n: Float) {
+    if !n.is_finite() { return; }
+    // Parse float berhingga yang telah dirender; harapkan nilai yang sama kembali.
+    let s = n.to_text();
+    let parsed = parse(&s).unwrap();
+    match parsed {
+        Expr.Num(got) => {
+            // Sama hingga batas pembulatan float.
+            assert((got - n).abs() < 0.0001);
         }
+        _ => unreachable(),
     }
 }
 ```
@@ -418,12 +447,12 @@ module tests {
 
 ```bash
 $ verum test
-   test tests.numbers                 ... ok
-   test tests.precedence               ... ok
-   test tests.whitespace_tolerance     ... ok
-   test tests.parens                   ... ok
-   test tests.rejects_unbalanced       ... ok
-   test tests.round_trip               ... ok (100 cases)
+   test parser_test::numbers                 ... ok
+   test parser_test::precedence              ... ok
+   test parser_test::whitespace_tolerance    ... ok
+   test parser_test::parens                  ... ok
+   test parser_test::rejects_unbalanced      ... ok
+   test parser_test::round_trip              ... ok (256 cases)
    all 6 tests passed
 
 $ verum run
@@ -436,40 +465,39 @@ $ verum run
 
 ## Catatan desain {#design-notes}
 
-### Mengapa closure, bukan trait? {#why-closures-not-a-trait}
+### Mengapa closure, bukan protokol? {#why-closures-not-a-protocol}
 
-Kita mendefinisikan `Parser<T>` sebagai tipe fungsi (`fn(&Text, Int) -> Maybe<(T, Int)>`).
-Ini memberi kita:
-- Tanpa overhead — setiap kombinator hanyalah sebuah closure.
+Kita mendefinisikan `Parser<T>` sebagai tipe fungsi (`fn(&Text, Int) -> Maybe<(T, Int)>`). Ini memberi kita:
+- Tanpa beban tambahan (*zero overhead*) — setiap kombinator hanyalah sebuah *closure*.
 - Dapat dikomposisikan — tipe kembaliannya adalah fungsi biasa, tidak perlu membungkus apa pun dalam `Heap<dyn Parser>`.
 - Tanpa kerumitan tingkat tipe — kombinator dikomposisikan melalui fungsi generik biasa.
 
-### Mengapa tidak melacak `pos` dengan tipe penyempurnaan? {#why-not-track-pos-with-refinements}
+### Mengapa tidak melacak `pos` dengan penyempurnaan? {#why-not-track-pos-with-refinements}
 
-Anda dapat menyempurnakan `pos: Int { self <= input.len() }` — pemecah membuktikan bahwa indeks tetap berada dalam batas, dan `input[pos]` menjadi aman tanpa pemeriksaan saat runtime. Demi kejelasan pembelajaran, kita melewati bagian ini; untuk parser produksi hal ini sangat layak dilakukan.
+Anda dapat menyempurnakan `pos: Int { 0 <= self && self <= input.len() }` — solver membuktikan bahwa indeks tetap berada dalam batas, dan pemeriksaan batas `input.slice(...)` dapat dituntaskan secara statis. Demi alasan pedagogis kita melewatkannya; untuk parser produksi hal tersebut sangat layak dilakukan.
 
 ### Mengapa `Heap<Expr>` dalam varian rekursif? {#why-heap-in-recursive-variants}
 
-Tipe jumlah adalah union bertag; sebuah varian yang memuat `Expr` lain secara langsung akan berukuran tak hingga. `Heap<Expr>` adalah indireksi yang memutus rekursi — tepat satu alokasi heap per simpul AST.
+Tipe jumlah (*sum type*) adalah *tagged union*; varian yang langsung memuat `Expr` lain akan berukuran tak hingga. `Heap<Expr>` adalah indireksi yang memutus rekursi — tepat satu alokasi *heap* per simpul AST.
 
 ### Pesan kesalahan {#error-messages}
 
-Parser nyata mengakumulasi konteks kesalahan (himpunan yang diharapkan, posisi kesalahan terjauh, kode sumber yang dicetak rapi dengan tanda caret). Versi pemula ini sudah cukup untuk sebuah REPL; monad pelacak kesalahan bergaya `combine` adalah langkah berikutnya.
+Parser nyata mengakumulasi konteks galat (himpunan yang diharapkan, posisi galat terjauh, sumber yang dicetak rapi dengan penanda `^`). Versi pemula ini cukup untuk REPL; tipe hasil kombinator pengakumulasi galat adalah langkah berikutnya.
 
 ## Apa yang telah Anda pelajari {#what-you-learned}
 
-- **Kombinator parser**: fungsi kelas satu + generik + closure.
+- **Kombinator parser**: fungsi kelas satu + generik + *closure*.
+- **Pelacakan kursor yang valid secara UTF-8**: `Text.char_at`, `Char.len_utf8`, dan `Text.slice`.
 - **Bentuk AST rekursif**: tipe jumlah + indireksi `Heap<T>`.
 - **Interpreter berbasis pola**: `match` atas varian `Expr`.
-- **Pengujian properti**: invarian bolak-balik.
+- **Pengujian properti**: invarian bolak-balik di bawah `tests/`.
 
 ## Berikutnya {#next}
 
-- **[Tutorial struktur data terverifikasi](/id/docs/tutorials/verified-data-structure)** —
-  anotasi parser ini dengan invarian (misalnya `ukuran AST ≤ panjang masukan`).
-- Perluas tata bahasa dengan variabel, `let`, fungsi — Anda akan membutuhkan `ParserCtx` untuk meneruskan status. Itulah gerbang menuju kompiler nyata.
+- **[Tutorial struktur data terverifikasi](/id/docs/tutorials/verified-data-structure)** — anotasikan parser ini dengan invarian (misalnya `ukuran AST ≤ panjang masukan`).
+- Perluas tata bahasa dengan variabel, `let`, dan fungsi — Anda akan membutuhkan `ParserCtx` untuk meneruskan status. Itulah gerbang menuju kompilator nyata.
 
 ## Lihat juga {#see-also}
 
-- **[Pola](/id/docs/language/patterns)** — pencocokan yang digunakan dalam `eval` dan penanganan kesalahan.
+- **[Pola](/id/docs/language/patterns)** — pencocokan yang digunakan dalam `eval` dan penanganan galat.
 - **[base → Maybe](/id/docs/stdlib/base#maybe-optional-value)** — operator `?` bersinar dalam parsing kombinator.

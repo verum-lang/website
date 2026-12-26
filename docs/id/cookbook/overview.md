@@ -5,7 +5,7 @@ description: Resep berorientasi tugas — kode nyata untuk tugas-tugas umum Veru
 slug: "/id/docs/cookbook"
 locale: "id"
 canonicalId: "cookbook/overview"
-canonicalSha256: "4039456d72d48ec8"
+canonicalSha256: "d12c166baf7975a2"
 ---
 
 # Buku Resep {#cookbook}
@@ -20,13 +20,13 @@ Mencari panduan pembangunan yang lebih panjang? Lihat
 
 - **[Membaca berkas, baris demi baris](/id/docs/cookbook/file-io)** —
   `BufReader`, varian async, menulis dengan aman.
-- **[Mengurai JSON ke dalam rekaman bertipe](/id/docs/cookbook/json)** —
-  literal JSON tervalidasi saat kompilasi, `@derive(Deserialize)`,
-  `json#"""..."""` terinterpolasi, akses `Data` dinamis.
+- **[Mengurai dan memvalidasi JSON](/id/docs/cookbook/json)** —
+  penguraian runtime ketat menjadi `JsonValue`, pendekodean rekaman bertipe
+  eksplisit, penanganan galat, dan JSON Lines.
 - **[Memvalidasi di batas sistem](/id/docs/cookbook/validation)** — tipe
   penyempurnaan di tepi sistem; respons galat bertipe.
-- **[Ekspresi reguler](/id/docs/cookbook/regex)** — literal `rx#"..."`
-  tervalidasi saat kompilasi, grup tangkapan (capture group), penjangkaran.
+- **[Ekspresi reguler](/id/docs/cookbook/regex)** — mengompilasi pola dengan
+  `Regex.new`, ekstraksi kecocokan dan tangkapan, penggantian, serta pemecahan.
 
 ## Berkomunikasi dengan dunia luar {#talking-to-the-world}
 
@@ -60,8 +60,9 @@ Mencari panduan pembangunan yang lebih panjang? Lihat
   pengambilan paralel, paralelisme terbatas, semantik pembatalan.
 - **[Ketahanan (Resilience)](/id/docs/cookbook/resilience)** — percobaan ulang,
   pemutus sirkuit, kebijakan supervisi.
-- **[Penjadwal (Scheduler)](/id/docs/cookbook/scheduler)** — interval, pemicu
-  mirip cron, antrean prioritas.
+- **[Penjadwal (Scheduler)](/id/docs/cookbook/scheduler)** — loop
+  `TimerInterval` dan `Interval`, pewaktu ber-*jitter*, jadwal `CronExpr`,
+  serta heap tenggat waktu.
 
 ## Koleksi & status {#collections-state}
 
@@ -98,8 +99,8 @@ Mencari panduan pembangunan yang lebih panjang? Lihat
 
 - **[Referensi dalam praktik](/id/docs/cookbook/references)** — kapan
   menggunakan `&T` vs `&checked T` vs `&unsafe T`.
-- **[Arena](/id/docs/cookbook/arenas)** — `GenerationalArena<T>`, pembebasan
-  massal, pohon pengurai.
+- **[Arena](/id/docs/cookbook/arenas)** — `GenerationalArena`, cuplikan dan
+  reset massal, `MemStackAllocator`, serta konteks alokasi bercakupan.
 
 ## Metapemrograman {#metaprogramming}
 
@@ -108,8 +109,8 @@ Mencari panduan pembangunan yang lebih panjang? Lihat
 
 ## Sistem {#systems}
 
-- **[Alat CLI](/id/docs/cookbook/cli-tool)** — penguraian argumen,
-  subperintah, berkas konfigurasi, galat berwarna, kode keluar.
+- **[Alat CLI](/id/docs/cookbook/cli-tool)** — aplikasi dan subperintah
+  `core.cli`, berkas konfigurasi TOML, rantai galat, kode keluar, serta spinner.
 - **[TUI dengan loop Elm](/id/docs/cookbook/tui)** — kerangka kerja terminal
   7 lapis, adegan, penanganan kejadian.
 - **[FFI](/id/docs/cookbook/ffi)** — memanggil pustaka C, kontrak batas,

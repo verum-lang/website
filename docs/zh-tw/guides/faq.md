@@ -4,7 +4,7 @@ title: 常見問題
 description: 在您安裝之前可能想問的問題解答。
 locale: "zh-tw"
 canonicalId: "guides/faq"
-canonicalSha256: "447b7e531c7b521b"
+canonicalSha256: "3ce12e93edbaab4b"
 slug: "/zh-tw/docs/guides/faq"
 ---
 
@@ -14,23 +14,23 @@ slug: "/zh-tw/docs/guides/faq"
 
 ### 目前的穩定度如何？ {#what-is-the-current-stability}
 
-文件中記載的特性集皆已實作並經過測試：精化型別、相依型別、立方同倫型別理論（cubical HoTT）、SMT 驗證、VBC（Verum 位元組碼）直譯器、LLVM AOT——全數整合於單一 `verum` 執行檔中。1,507 項一致性檢查中有 1,506 項通過（99.93%）。較新的特性（立方正規化、MLIR GPU）周邊仍有一些待打磨之處。早期採用者請預期會有一定程度的磨合期。
+文件中記載的核心特性集皆已實作並經過一致性測試套件的驗證：精化型別、相依型別、立方同倫型別理論（cubical HoTT）、SMT 驗證、VBC（Verum 位元組碼）直譯器、LLVM AOT——全數整合於單一 `verum` 執行檔中。較新的特性（立方正規化、MLIR GPU）周邊仍有一些待打磨之處。早期採用者請預期會有一定程度的磨合期。
 
 ### 它的執行速度有多快？ {#how-fast-is-it}
 
-LLVM-AOT 建置維持著**與原生 C 齊平的基準線（1×）**——任何效能低於齊平水準的工作負載都會被視為必須修復的缺陷，而非可接受的誤差範圍。[CBGR（基於權能與世代的參考）模型](/zh-tw/docs/language/cbgr)對未獲提升的解參考僅增加 1.2–1.7 ns（於 `production_targets` 基準測試中實測，遠低於 ≤ 15 ns 的設計目標）——在多數程式碼中幾乎無感；在緊湊迴圈中則可量測（不過逃逸分析通常本來就會將其消除）。
+LLVM-AOT 建置維持著**與原生 C 齊平的基準線（1×）**——任何效能低於齊平水準的工作負載都會被視為必須修復的缺陷，而非可接受的誤差範圍。[CBGR（基於權能與世代的參考）模型](/zh-tw/docs/language/cbgr)對未獲提升的 Tier-0 解參考帶有 **< 15 ns** 的設計目標——在多數程式碼中幾乎無感，而當逃逸分析將參考提升至 `&checked T` 時則會完全消除（`0 ns`）。
 
 ### 可以用於嵌入式／裸機開發嗎？ {#can-i-use-it-for-embedded-bare-metal-work}
 
-可以。`verum.toml` 支援 `runtime = "embedded"`（堆疊配置器，無堆積）與 `runtime = "no_runtime"`（核心／開機載入程式）。產生的 AOT 程式在 Linux／FreeBSD 上需要直接系統呼叫、在 macOS 上需要 libSystem、在 Windows 上需要 kernel32／ntdll，而在嵌入式目標上則使用裸機設施。原生實作上仍有部分缺口；在依賴產出物進行獨立（freestanding）部署前，請先查閱 [AOT 無 libc 狀態](/zh-tw/docs/architecture/no-libc-architecture)。主機端 CLI 與直譯器則有獨立的乾淨作業系統相容性需求，並允許使用 libc。
+可以。標準程式庫使用 `@cfg(runtime = "embedded")`（僅使用堆疊，無堆積）與 `@cfg(runtime = "none")`（無執行期，`core/sys/no_runtime.vr`）來區分獨立（freestanding）與極簡目標；在 `verum.toml` 中，`[runtime]` 負責組態執行期行為（`cbgr_mode`、`async_scheduler`、`heap_policy` 等），而非接收字串鍵 `runtime = "..."`——完整的設定檔矩陣與目前的 CLI 選擇器限制，請參閱[執行期階層與設定檔](/zh-tw/docs/architecture/runtime-tiers#axis-3-runtime-profiles)。產生的 AOT 程式在 Linux／FreeBSD 上需要直接系統呼叫、在 macOS 上需要 libSystem、在 Windows 上需要 kernel32／ntdll，而在嵌入式目標上則使用裸機設施。原生實作上仍有部分缺口；在依賴產出物進行獨立部署前，請先查閱 [AOT 無 libc 狀態](/zh-tw/docs/architecture/no-libc-architecture)。主機端 CLI 與直譯器則有獨立的乾淨作業系統相容性需求，並允許使用 libc。
 
 ### 它有垃圾回收嗎？ {#does-it-have-garbage-collection}
 
-沒有。CBGR 是其記憶體模型：唯一所有權（`Heap<T>`）、原子參考計數共享（`Shared<T>`），以及在解參考時檢查世代計數器的借用參考（`&T`，1.2–1.7 ns）。完全沒有 GC 停頓。
+沒有。CBGR 是其記憶體模型：唯一所有權（`Heap<T>`）、原子參考計數共享（`Shared<T>`），以及在解參考時檢查世代計數器的借用參考（`&T`，`< 15 ns` 設計目標，經逃逸分析提升後則為 `0 ns`）。完全沒有 GC 停頓。
 
 ### 非同步支援如何？ {#what-about-async}
 
-一等公民級支援：`async fn`、`.await`、工作竊取（work-stealing）執行器、非同步通道／互斥鎖／讀寫鎖、透過 `nursery` 實現的結構化並行，以及作為關鍵字運算式的 `select`。請參閱[非同步](/zh-tw/docs/stdlib/async)。
+一等公民級支援：`async fn`、`.await`、工作竊取（work-stealing）執行器、非同步通道（channel）、廣播（broadcast）與號誌（semaphore）、透過 `nursery` 實現的結構化並行，以及作為關鍵字運算式的 `select`（此外 `core.sync` 中亦提供同步的 `Mutex` 與 `RwLock`）。請參閱[非同步](/zh-tw/docs/stdlib/async)。
 
 ### 支援 Windows／macOS／Linux 嗎？ {#does-it-work-on-windows-macos-linux}
 
@@ -54,7 +54,7 @@ LLVM-AOT 建置維持著**與原生 C 齊平的基準線（1×）**——任何�
 
 ### 求解器逾時時會發生什麼事？ {#what-happens-when-the-solver-times-out}
 
-每項驗證義務預設為 5 秒。逾時時，備援機制會改用另一個求解器重試。可在 `verum.toml [verify]` 中透過 `solver_timeout_ms` 設定，亦可透過 `[verify.modules."my.module"]` 針對單一模組覆寫。
+每項驗證義務預設為 10 秒（`solver_timeout_ms = 10000`）。逾時時，備援機制會改用另一個求解器重試。可在 `verum.toml [verify]` 中透過 `solver_timeout_ms` 設定，亦可透過 `[verify.modules."my.module"]` 針對單一模組覆寫。
 
 ### 我可以不重新驗證就檢查外部程式庫的證明嗎？ {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 
@@ -73,12 +73,12 @@ LLVM-AOT 建置維持著**與原生 C 齊平的基準線（1×）**——任何�
 這正是它們的主要用途：
 
 ```verum
-type Port     is Int  { 1 <= self && self <= 65535 };
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type NonEmpty is List { self.len() > 0 };
+type Port        is Int     { 1 <= self && self <= 65535 };
+type AsciiToken  is Text    { self.len() > 0 && self.is_ascii() };
+type NonEmpty<T> is List<T> { self.len() > 0 };
 ```
 
-請參閱[精化模式](/zh-tw/docs/cookbook/refinements)。
+對於電子郵件地址等完整的正規表示式格式，請在邊界處使用 `core.text.regex.Regex.new` 進行驗證，並將結果包裝在新類型中。請參閱[精化模式](/zh-tw/docs/cookbook/refinements)。
 
 ### `List<T>` 與 `Vec<T>` 有什麼差別？ {#what-s-the-difference-between-list-and-vec}
 
@@ -149,11 +149,11 @@ Verum 中沒有 `Vec`。基於[語意誠實](/zh-tw/docs/foundations/semantic-ho
 
 ### 為什麼有三層參考模型？ {#why-three-reference-tiers}
 
-因為單一階層要嘛永遠支付檢查成本（1.2–1.7 ns——雖小，但在熱迴圈中並非免費），要嘛永遠為零檢查（作為預設過於不安全）。逃逸分析會在可證明安全時自動將 `&T` 提升為 `&checked T`；你保留了人體工學般的開發體驗，而繁重的工作則交由編譯器完成。
+因為單一階層要嘛永遠支付檢查成本（`< 15 ns` 設計目標——雖小，但在熱迴圈中並非免費），要嘛永遠為零檢查（作為預設過於不安全）。逃逸分析會在可證明安全時自動將 `&T` 提升為 `&checked T`；你保留了人體工學般的開發體驗，而繁重的工作則交由編譯器完成。
 
 ### 為什麼巨集使用 `@` 而非 `!`？ {#why-not-for-macros}
 
-因為 `!` 在 Rust 中作為巨集符號，而在 Verum 中則保留為邏輯非運算子，且巨集參數也沒有依位置傳遞的需求；`@` 前綴與其他編譯期結構一致（`@derive`、`@cfg`、`@verify`，以及使用者自訂巨集 `@sql_query`）。
+因為 `!` 保留給邏輯非運算子與 never 型別使用，Verum 對所有編譯期建構統一採用 `@` 前綴（`@derive`、`@cfg`、`@verify`，以及使用者自訂巨集如 `@sql_query`），而像 `print(...)` 與 `assert(...)` 這類內建操作則是一般函式，`f"..."` 則是格式化字面值。
 
 ### 為什麼將套件管理器命名為 `cog`？ {#why-name-the-package-manager-cog}
 

@@ -5,7 +5,7 @@ description: "Hệ thống con bộ nhớ đệm độc lập backend — giao t
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/cache"
-canonicalSha256: "b4b1452954d3c45e"
+canonicalSha256: "95544922af5a7715"
 slug: "/vi/docs/stdlib/cache"
 ---
 
@@ -111,7 +111,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## Phân loại lỗi {#error-taxonomy}
 
-`CacheError` triển khai `Display` và `Debug` (không triển khai `PartialEq` hay `Eq`):
+`CacheError` triển khai `Display`, `Debug`, `PartialEq` và `Eq` (đẳng thức cấu trúc qua các biến thể và tải trọng):
 
 | Biến thể | Trường / Tải trọng | Ý nghĩa |
 | --- | --- | --- |

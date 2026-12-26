@@ -5,7 +5,7 @@ status: partial
 status_detail: "Zestawy modułu zbiorczego, modułu równoważenia obciążenia, ogranicznika przepustowości oraz puli upstream są na etapie regression-only w interpreterze; zestawy wyłącznika automatycznego, kontroli kondycji oraz ponowień mają pokrycie częściowe do czasu dostarczenia aktywnych mechanizmów zegara i transportu upstream."
 locale: "pl"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "2c100717561bc111"
+canonicalSha256: "6acd09110ed2a450"
 slug: "/pl/docs/stdlib/proxy"
 ---
 
@@ -35,7 +35,7 @@ middleware Weft przez `core.net.weft.service.{Layer, ServiceBuilder}`.
 | Równoważenie obciążenia | `core.net.proxy.loadbalancer` | `LoadBalancer` (`RoundRobin`, `Random`, `WeightedLeastConn`), `UpstreamEntry`, `LbPool` |
 | Wyłącznik automatyczny | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`, `CircuitBreakerHandler` — trójstanowy wyłącznik awarii |
 | Ponawianie | `core.net.proxy.retry` | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` |
-| Ograniczanie przepustowości | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` |
+| Ograniczanie przepustowości | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter`, `LimiterFactory`, `DEFAULT_MAX_KEYS` |
 
 ## Pula połączeń wychodzących (`upstream_pool`) {#upstream-connection-pool-upstreampool}
 
@@ -268,23 +268,60 @@ aby uzyskać bezblokadową atomową warstwę middleware typu token bucket.
 
 ### Ograniczniki kluczowane (`KeyedRateLimiter`) {#keyed-limiters-keyedratelimiter}
 
+`KeyedRateLimiter<K: Hash + Eq, L>` leniwie tworzy niezależny ogranicznik
+dla każdego klucza (takiego jak adres IP klienta, najemca lub token API) przy
+pierwszym dopuszczeniu i ogranicza liczność kluczy w czasie O(1) za pomocą
+[`core.collections.lru.LruCache<K, L>`](/pl/docs/stdlib/collections#caches):
+
 ```verum
+public const DEFAULT_MAX_KEYS: Int = 65_536;
+
 public type LimiterFactory<L> is protocol {
     fn build(&self) -> L;
 };
 
 public type KeyedRateLimiter<K: Hash + Eq, L> is {
-    limiters: Map<K, L>,
-    factory:  Heap<dyn LimiterFactory<L>>,
+    limiters: LruCache<K, L>,
+    factory:  KeyedFactory<L>,
 };
 ```
 
-`KeyedRateLimiter<K, L>` jest obecnie szkieletem nieograniczonej mapy
-`Map<K, L>` udostępniającym `new(factory)`, `len(&self) -> Int` oraz
-`keys(&self) -> Int`. Nie implementuje jeszcze wywłaszczania LRU/pojemnościowego
-ani metody dyspozycji `try_admit`. Nie wystawiaj nieograniczonej mapy na adres
-IP lub token dla niezaufanych przestrzeni kluczy bez opakowania jej w jawną
-warstwę ograniczania liczby kluczy lub wywłaszczania.
+| Metoda | Sygnatura | Zachowanie |
+| --- | --- | --- |
+| `new` | `fn(factory: Heap<dyn LimiterFactory<L>>) -> KeyedRateLimiter<K, L>` | Tworzy ogranicznik kluczowany o pojemności `DEFAULT_MAX_KEYS` (`65_536`) |
+| `with_max_keys` | `fn(factory: Heap<dyn LimiterFactory<L>>, max_keys: Int) -> KeyedRateLimiter<K, L>` | Tworzy ogranicznik kluczowany z jawnym limitem LRU (`max_keys < 1` jest ograniczane do `1`) |
+| `from_fn` | `fn(builder: fn() -> L, max_keys: Int) -> KeyedRateLimiter<K, L>` | Tworzy ogranicznik kluczowany ze zwykłej funkcji budującej bez opakowywania `dyn LimiterFactory<L>` |
+| `try_admit` | `fn(&mut self, key: K, cost: UInt64, now: Instant) -> RateDecision` *(wymaga `K: Hash + Eq + Clone`, `L: RateLimiter`)* | Aktualizuje świeżość i deleguje do istniejącego ogranicznika przez `LruCache.get_mut`; leniwie buduje świeży ogranicznik dla niewidzianych kluczy, wywłaszczając najdawniej używany klucz po osiągnięciu `max_keys` |
+| `len` / `keys` | `fn(&self) -> Int` | Zwraca liczbę aktualnie przechowywanych aktywnych kluczy |
+| `max_keys` | `fn(&self) -> Int` | Zwraca skonfigurowaną pojemność kluczy LRU |
+| `evictions` | `fn(&self) -> UInt64` | Zwraca skumulowaną liczbę kluczy wywłaszczonych przez presję pojemności LRU |
+| `contains_key` | `fn(&self, key: &K) -> Bool` | Sprawdza przynależność bez zmiany świeżości |
+| `remove` | `fn(&mut self, key: &K) -> Bool` | Natychmiast usuwa `key`; zwraca `true`, jeśli istniał |
+| `clear` | `fn(&mut self)` | Usuwa wszystkie śledzone klucze i resetuje kolejność LRU, zachowując `evictions()` |
+
+```verum
+mount core.net.proxy.rate_limit.{
+    KeyedRateLimiter, TokenBucket, RateDecision, CHEAP_COST,
+};
+mount core.time.instant.{Instant};
+
+fn make_bucket() -> TokenBucket {
+    TokenBucket.new(10_u64, 5_u64)
+}
+
+fn admit_client(client_ip: Text) -> Bool {
+    let mut limiter: KeyedRateLimiter<Text, TokenBucket> =
+        KeyedRateLimiter.from_fn(make_bucket, 4_096);
+    match limiter.try_admit(client_ip, CHEAP_COST, Instant.now()) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_) => false,
+    }
+}
+```
+
+Podobnie jak samodzielne ograniczniki, `KeyedRateLimiter` jest typem o jednym
+właścicielu `&mut self`; przy współdzieleniu między współbieżnymi zadaniami
+opakuj go w `Shared<Mutex<KeyedRateLimiter<K, L>>>`.
 
 ## Kompozycja w potoku Weft {#composition-in-a-weft-pipeline}
 
@@ -333,6 +370,7 @@ Kluczowe granice architektoniczne przy komponowaniu warstw:
 | Komponent | Model synchronizacji | Koszt gorącej ścieżki |
 | --- | --- | --- |
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Jeden właściciel `&mut self` (bez operacji atomowych) | Arytmetyka całkowita + `Instant` podany przez wywołującego |
+| `KeyedRateLimiter.try_admit` | Jeden właściciel `&mut self` (opakuj w `Shared<Mutex<...>>` do współdzielenia) | Średnio O(1) dotknięcie `LruCache.get_mut` + O(1) wywłaszczenie LRU przy przepełnieniu pojemności |
 | `RateLimitLayer` (`weft.backpressure`) | Bezblokadowa pętla atomowa CAS (`AcqRel` / `Acquire`) | Atomowe uzupełnianie sub-tokenów + pobranie CAS |
 | `CircuitBreakerLayer` | Współdzielone operacje atomowe (`Acquire` / `Release` / `AcqRel`) | Jeden atomowy odczyt stanu, gdy `Closed` |
 | `RetryBudget.try_consume` | Współdzielony `AtomicInt` (`AcqRel` fetch-sub, przywrócenie przy niedomiarze) | Jedno atomowe RMW na próbę ponowienia |
@@ -344,7 +382,6 @@ Kluczowe granice architektoniczne przy komponowaniu warstw:
 
 | Funkcja | Obecny stan |
 | --- | --- |
-| Dyspozycja i wywłaszczanie w `KeyedRateLimiter` | Wyłącznie szkielet nieograniczonej mapy (`new`, `len`, `keys`); brak `try_admit` i wywłaszczania LRU |
 | Maglev / spójne haszowanie oraz power-of-two-choices | Niezaimplementowane |
 | Multipleksowanie HTTP/2 na pojedynczym połączeniu upstream | Niezaimplementowane — `UpstreamPool` dzierżawi jeden strumień TCP naraz |
 | Uaktualnienie do TLS wewnątrz `UpstreamPool` | Wyłącznie czysty TCP; opakowuj dzierżawione strumienie w `core.net.tls.TlsStream` |

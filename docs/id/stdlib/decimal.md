@@ -7,7 +7,7 @@ status_detail: "Kesesuaian interpreter mencakup kelima submodul: bigint, rationa
 slug: "/id/docs/stdlib/decimal"
 locale: "id"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "73d43dae17b063d8"
+canonicalSha256: "3c9b874daf73f417"
 ---
 
 # `core.text.numeric` — Aritmetika numerik eksak {#core-text-numeric-exact-numeric-arithmetic}
@@ -121,6 +121,10 @@ public type RoundingMode is
     | Truncate;   // pemotongan tanpa syarat menuju nol
 ```
 
+- `Decimal` mengimplementasikan `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, dan `Ord` (`Display` menulis `to_text()`, `Debug` menulis `Decimal(<value>)`, dan kesetaraan/pengurutan membandingkan secara numerik melalui `compare`).
+- `RoundingMode` mengimplementasikan `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, dan `Eq`.
+- `DecimalError` mengimplementasikan `Clone`, `Display`, `Debug`, `PartialEq`, dan `Eq`.
+
 ### Konstruktor, komponen, dan predikat {#constructors-components-and-predicates}
 
 | Metode | Tanda tangan | Catatan |
@@ -226,6 +230,9 @@ public type BigIntError is
     | DivByZero;
 ```
 
+- `BigInt` mengimplementasikan `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, dan `Ord` (`Display` menulis `to_text()`, `Debug` menulis `BigInt(<value>)`, dan kesetaraan/pengurutan mendelegasikan ke `compare`).
+- `BigIntError` mengimplementasikan `Clone`, `Display`, `Debug`, `PartialEq`, dan `Eq`.
+
 ### Ringkasan API {#api-summary}
 
 | Kategori | Tanda tangan | Catatan |
@@ -285,6 +292,9 @@ Perhatikan bahwa `BigDecimalError` tidak memiliki varian `Overflow` karena
 koefisien `BigInt` tidak terbatas; `mul` dan `div` hanya mengembalikan
 `ScaleOutOfRange` ketika skala yang dihasilkan melampaui `MAX_SCALE_BIG`.
 
+- `BigDecimal` mengimplementasikan `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, dan `Ord` (`Display` menulis `to_text()`, `Debug` menulis `BigDecimal(<value>)`, dan kesetaraan/pengurutan membandingkan secara numerik lintas skala melalui `compare`).
+- `BigDecimalError` mengimplementasikan `Clone`, `Display`, `Debug`, `PartialEq`, dan `Eq`.
+
 ### Ringkasan API {#api-summary-1}
 
 | Kategori | Tanda tangan | Catatan |
@@ -319,6 +329,9 @@ public type RationalError is
     | ParseInvalidShape { public reason: Text }
     | ParseInvalidChar  { public byte_offset: Int, public byte: Int };
 ```
+
+- `Rational` mengimplementasikan `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, dan `Ord` (`Display` menulis `to_text()`, `Debug` menulis `Rational(<value>)`, dan kesetaraan/pengurutan mendelegasikan ke `compare`).
+- `RationalError` mengimplementasikan `Clone`, `Display`, `Debug`, `PartialEq`, dan `Eq`.
 
 ### Ringkasan API {#api-summary-2}
 
@@ -361,6 +374,8 @@ public type ModularError is
     | NotQuadraticResidue { reason: Text }
     | NotPrime            { reason: Text };
 ```
+
+`ModularError` mengimplementasikan `Clone`, `Display`, `Debug`, `PartialEq`, dan `Eq`.
 
 ### Fungsi {#functions}
 
@@ -412,6 +427,25 @@ fn modular_example() {
     assert(is_probable_prime(&BigInt.from_int(1_000_000_007), &witnesses));
 }
 ```
+
+---
+
+## Implementasi protokol standar {#standard-protocol-implementations}
+
+Setiap tipe nilai numerik dan tipe galat di `core.text.numeric` mengimplementasikan protokol pemformatan, kloning, dan kesetaraan standar (dengan `Ord` pada semua nilai numerik terurut dan `Copy` pada tipe yang dialokasikan di tumpukan):
+
+| Tipe | Protokol yang diimplementasikan | Catatan |
+|---|---|---|
+| `Decimal` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `PartialEq`/`Eq`/`Ord` membandingkan secara numerik lintas skala melalui `compare`; `Display` menulis `to_text()`, `Debug` menulis `Decimal(<value>)` |
+| `RoundingMode` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` | `Display` dan `Debug` menulis nama varian (`HalfEven`, `HalfUp`, `HalfDown`, `Truncate`) |
+| `BigInt` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Didukung `List<Int>` di heap (bukan `Copy`); `Display` menulis `to_text()`, `Debug` menulis `BigInt(<value>)` |
+| `BigDecimal` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Didukung oleh `BigInt` (bukan `Copy`); `PartialEq`/`Eq`/`Ord` membandingkan secara numerik lintas skala melalui `compare` |
+| `Rational` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Didukung oleh `BigInt` (bukan `Copy`); `Display` menulis `to_text()`, `Debug` menulis `Rational(<value>)` |
+| `DecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Kesetaraan struktural di seluruh varian dan bidang |
+| `BigIntError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Kesetaraan struktural di seluruh varian dan bidang |
+| `BigDecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Kesetaraan struktural di seluruh varian dan bidang |
+| `RationalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Kesetaraan struktural di seluruh varian dan bidang |
+| `ModularError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Kesetaraan struktural di seluruh varian dan bidang |
 
 ---
 

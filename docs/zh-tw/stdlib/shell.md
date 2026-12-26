@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 型別化 Shell 指令碼"
 description: "Verum 的型別化 Shell 指令碼框架 — sh#\"...\" ShellCommand 字面值、具備重試／逾時／取消的 Executor、Pipeline 與 Transducer 組合、GitCmd/DockerCmd/KubectlCmd DSL、受 CBGR 管理的檔案描述子與鎖定、純內建操作、文字工具、互動提示、進度顯示、訊號與指令碼輔助函式。"
 status: regression-only
-status_detail: "直譯器一致性測試涵蓋 ShellResult/ShellError 與 ShellFlavour 跳脫處理。內建操作、執行器、背景工作、串流、文字工具與 DSL 的測試套件皆為 unverified，且 ShellContext 依賴注入分派至 exec 的接線尚未完成。"
+status_detail: "直譯器一致性測試涵蓋 ShellResult/ShellError 與 ShellFlavour 跳脫處理。內建操作、執行器、背景工作、串流、文字工具與 DSL 的測試套件皆為 unverified；作用域 ShellContext DI 分派已接線至 core.shell.exec、ShellCommand 與 Executor。"
 slug: "/zh-tw/docs/stdlib/shell"
 locale: "zh-tw"
 canonicalId: "stdlib/shell"
-canonicalSha256: "dbce575950f883dd"
+canonicalSha256: "8c640ee273bc4754"
 ---
 
 # `core.shell` — 型別化 Shell 指令碼 {#core-shell-typed-shell-scripting}
@@ -44,11 +44,11 @@ async fn main() -> Result<(), ShellError> {
 | 子模組 | 主要匯出項目 |
 | --- | --- |
 | `core.shell.command` | `ShellCommand`（`sh#"..."` 字面值的型別） |
-| `core.shell.exec` | `sh`、`sh_check`、`sh_with_cancel`、`run`、`run_with_cancel` |
+| `core.shell.exec` | `sh`、`sh_check`、`sh_with_cancel`、`run`、`run_with_cancel`、`sh_in`、`sh_check_in`、`sh_with_cancel_in`、`run_in`、`run_with_cancel_in` |
 | `core.shell.executor` | `Executor`、`ShellRetryPolicy` |
 | `core.shell.result` | `ShellResult`、`ShellError`、`ExitStatus`、`ShellLinesIter` |
 | `core.shell.escape` | `ShellFlavour`、`ShellEscape`、`ShellRaw`、`Escaper`、`default_flavour`、`shell_join`、`shell_join_for`、`validate_sh` |
-| `core.shell.context` | `ShellContext`、`MockLayer`、`MockResponse`、`cd`、`set_env`、`cwd` |
+| `core.shell.context` | `ShellContext`、`ShellContextGuard`、`MockLayer`、`MockResponse`、`current_shell_context`、`push_shell_context`、`pop_shell_context`、`set_shell_context`、`reset_shell_context`、`with_shell_context`、`cd`、`set_env`、`cwd` |
 | `core.shell.permissions` | `PermissionSet`、`PermissionKind`、`parse_frontmatter` |
 | `core.shell.pipeline` | `Pipeline<A, B>`、`PipelineStage`、`pipeline` |
 | `core.shell.transducer` | `mapping`、`filtering`、`taking`、`dropping`、`taking_while`、`dropping_while`、`dedup_consecutive`、`flat_mapping`、`tap`、`compose`、`compose3`、`identity`、`list_appender`、`counter`、`drain`、`transduce_list`、`transduce_into`、`transduce_stateful`（以及來自 `core.base.iterator` 的 `Reducer`、`ReduceResult`、`Transducer`、`StatefulTransducer`） |
@@ -72,19 +72,21 @@ async fn main() -> Result<(), ShellError> {
 
 ### 核心執行器函式 {#core-executor-functions}
 
+標準派發器會從作用域上下文堆疊（`current_shell_context()`）解析作用中的 `ShellContext`；其對應的 `*_in` 函式則接收明確的 `&ShellContext`，而不更動環境狀態：
+
 | 函式 | 回傳型別 | 行為 |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | 透過 `<shell> -c` 執行指令文字；擷取 stdout、stderr 與結束狀態。分派錯誤會產生結束碼為 `255` 的合成結果。 |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | 透過 `<shell> -c` 執行指令文字；將分派錯誤呈現為 `Result.Err`。已完成的子程序會保留其結束狀態（呼叫 `.ok()?` 可拒絕非零結束碼）。 |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | 直接執行，傳入 `args: List<Text>` 而不經過 Shell 解譯。 |
-| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | 可取消的 Shell 執行；送出 `SIGTERM`，並於 `grace`（`0` 使用預設 5 秒）後送出 `SIGKILL`。 |
-| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | 具備相同寬限視窗終止行為的可取消直接執行。 |
+| `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | 透過 `<shell> -c` 執行指令文字；擷取 stdout、stderr 與結束狀態。分派錯誤會產生結束碼為 `255` 的合成結果。 |
+| `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | 透過 `<shell> -c` 執行指令文字；將分派錯誤呈現為 `Result.Err`。已完成的子程序會保留其結束狀態（呼叫 `.ok()?` 可拒絕非零結束碼）。 |
+| `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | 直接執行，傳入 `args: List<Text>` 而不經過 Shell 解譯。 |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | 可取消的 Shell 執行；送出 `SIGTERM`，並於 `grace`（`0` 使用預設 5 秒）後送出 `SIGKILL`。 |
+| `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | 具備相同寬限視窗終止行為的可取消直接執行。 |
 
 ### `ShellResult` 與 `ShellError`（`core.shell.result`） {#shellresult-and-shellerror-core-shell-result}
 
 `ShellResult` 會保留原始 stdout 與 stderr 位元組（UTF-8 解碼為選用）：`.stdout()`、`.text()`（去除前後空白）、`.lines()`、`.stderr()`、`.bytes()`、`.code()`、`.success()`、`.is_empty()`、`.elapsed()`、`.command_text()`、`.ok()`（將非零結束轉換為 `ShellError.NonZeroExit`），以及針對 stdout 行的 `IntoIterator`。
 
-每個 `ShellError` 變體皆公開 `command: Text` 欄位（亦可透過 `.command(&self) -> &Text` 讀取），並實作 `Display`、`Debug`、`Clone` 與 `Send`：
+每個 `ShellError` 變體皆公開 `command: Text` 欄位（亦可透過 `.command(&self) -> &Text` 讀取），並實作 `Display`、`Debug`、`Clone`、`PartialEq`、`Eq` 與 `Send`（`NonZeroExit` 會比較 `command`、`status.code()` 與 `stderr`）：
 
 | `ShellError` 變體 | 額外公開欄位 |
 | --- | --- |
@@ -110,8 +112,10 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 | --- | --- | --- |
 | `new` | `fn(text: Text) -> ShellCommand` | 包裝已跳脫的指令文字 |
 | `as_text` | `fn(&self) -> &Text` | 借用所擷取的指令文字以供診斷 |
-| `run` | `async fn(&self) -> ShellResult` | 透過 `sh` 執行 |
-| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | 透過 `sh_check` 執行 |
+| `run` | `async fn(&self) -> ShellResult` | 在作用中的 `ShellContext` 下透過 `sh` 執行 |
+| `run_in` | `async fn(&self, ctx: &ShellContext) -> ShellResult` | 在明確的 `ShellContext` 下透過 `sh_in` 執行 |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | 在作用中的 `ShellContext` 下透過 `sh_check` 執行 |
+| `run_check_in` | `async fn(&self, ctx: &ShellContext) -> Result<ShellResult, ShellError>` | 在明確的 `ShellContext` 下透過 `sh_check_in` 執行 |
 | `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | 透過 `sh_with_cancel` 執行 |
 | `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | 於 `after` 後以 5 秒寬限期取消 |
 | `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | 產出 stdout 行的非同步產生器 |
@@ -122,7 +126,7 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 
 ### `Executor` 與重試機制（`core.shell.executor`） {#executor-and-retries-core-shell-executor}
 
-`Executor` 是不可變建構器（`new`、`with_timeout`、`with_retry`、`with_cancel`、`with_grace`、`sh`、`run`、`run_idempotent`）。未設定重試原則時，`Executor.sh` 與 `Executor.run` 會回傳已完成子程序的狀態（包含非零結束碼）。設定 `with_retry(policy)` 時，非零結束碼會轉換為 `ShellError.NonZeroExit`，並在尚有剩餘嘗試次數時（`max_attempts` 包含首次嘗試）傳遞給 `policy.retry_on`。
+`Executor` 是不可變建構器（`new`、`with_timeout`、`with_retry`、`with_cancel`、`with_context`、`with_grace`、`sh`、`run`、`run_idempotent`）。呼叫 `with_context(ctx: ShellContext)` 會繫結明確的 `ShellContext` 覆寫，使 `Executor.sh` 與 `Executor.run` 透過 `sh_with_cancel_in` / `run_with_cancel_in` 進行派發，而不讀取或更動環境堆疊；未指定時，`Executor` 會讀取作用中的 `ShellContext` 堆疊。未設定重試原則時，`Executor.sh` 與 `Executor.run` 會回傳已完成子程序的狀態（包含非零結束碼）。設定 `with_retry(policy)` 時，非零結束碼會轉換為 `ShellError.NonZeroExit`，並在尚有剩餘嘗試次數時（`max_attempts` 包含首次嘗試）傳遞給 `policy.retry_on`。
 
 `ShellRetryPolicy` 建構子：`simple(max)`（指數全抖動 1 s–30 s，重試除 `PermissionDenied` 外的所有錯誤）、`on_exit_codes(max, codes)`（500 ms–15 s 抖動），以及 `custom(max, backoff, retry_on)`。
 
@@ -304,18 +308,53 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 
 ## 上下文、權限與 `MockLayer`（`context`、`permissions`） {#context-permissions-and-mocklayer-context-permissions}
 
-### `ShellContext` 與自由輔助函式（`core.shell.context`） {#shellcontext-and-free-helpers-core-shell-context}
+### `ShellContext`、作用域 DI 堆疊與自由輔助函式（`core.shell.context`） {#shellcontext-scoped-di-stack-and-free-helpers-core-shell-context}
 
 `ShellContext` 封裝了工作目錄、附加環境覆寫、Shell 方言、Shell 執行檔、`PermissionSet`、可選的 `MockLayer`、`verbose` 與 `dry_run`：
 
 - **建構子：** `ShellContext.default()`、`ShellContext.for_tests()`（嚴格空模擬 + `PermissionSet.deny_all()`）、`ShellContext.at(path)`、`ShellContext.mock(responses)`、`ShellContext.lenient_mock(responses)`。
 - **可鏈接建構器：** `with_cwd`、`with_env`、`with_flavour`、`with_shell`、`with_permissions`、`with_verbose`、`with_dry_run`。
 - **解析輔助函式：** `effective_cwd() -> Maybe<Text>`、`configure_command(&mut Command)`、`resolve_shell() -> Text`、`shell_command_flag() -> Text`。
-- **自由輔助函式：** `cwd() -> Maybe<Text>`、`cd(path: &Text) -> ShellContext`、`set_env(key: &Text, value: &Text) -> ShellContext`。
+- **自由輔助函式：** `cwd() -> Maybe<Text>`、`cd(path: &Text) -> ShellContext`、`set_env(key: &Text, value: &Text) -> ShellContext` — 各自透過 `current_shell_context()` 讀取作用中的 `ShellContext` 並衍生出更新後的複本，而不更動程序全域狀態。
 
-:::note{title="目前的 ShellContext 執行接線"}
-`core.shell.exec` 目前透過在內部呼叫 `ShellContext.default()` 來解析其上下文，而 `cd` / `set_env` / `cwd` 同樣從 `ShellContext.default()` 建構。自訂的 `provide ShellContext = ctx;` 作用域尚無法攔截 `sh()`、`sh_check()` 或 `run()`。
-:::
+`core.shell.context` 維護了一個執行緒安全、受 `Mutex` 保護的作用域 `ShellContext` 堆疊，供 `sh`、`sh_check`、`run`、`sh_with_cancel`、`run_with_cancel`、`ShellCommand.{run, run_check}`、`Executor`（未設定 `.with_context(...)` 時）以及 `cwd` / `cd` / `set_env` 查詢使用：
+
+| 函式 / 型別 | 簽章 | 行為 |
+| --- | --- | --- |
+| `current_shell_context` | `fn() -> ShellContext` | 回傳頂端 `ShellContext` 的快照複本，當堆疊為空時退回至 `ShellContext.default()` |
+| `push_shell_context` | `fn(ctx: ShellContext)` | 將 `ctx` 推入作為作用中的 `ShellContext` |
+| `pop_shell_context` | `fn() -> Maybe<ShellContext>` | 彈出並回傳最近推入的 `ShellContext`（若有） |
+| `set_shell_context` | `fn(ctx: ShellContext)` | 取代作用中堆疊頂端的 `ShellContext`（若堆疊為空則推入） |
+| `reset_shell_context` | `fn()` | 清除所有已安裝的框架，還原為 `ShellContext.default()` |
+| `ShellContextGuard` | `affine`；`enter(ctx) -> ShellContextGuard`、`release(mut self)` | RAII 守衛，於進入時推入 `ctx`，並於 `Drop` 時自動彈出（或透過 `release()` 提前釋放） |
+| `with_shell_context<R>` | `fn(ctx: ShellContext, body: fn() -> R) -> R` | 在 `ShellContextGuard.enter(ctx)` 內執行 `body`，於回傳或展開時還原先前的上下文 |
+
+對於需要逐任務隔離而不觸及整個程序環境堆疊的並行非同步任務，請使用 `sh_in`、`sh_check_in`、`run_in`、`sh_with_cancel_in`、`run_with_cancel_in`、`ShellCommand.{run_in, run_check_in}` 或 `Executor.new().with_context(ctx)` 明確傳遞 `&ctx`。
+
+```verum
+mount core.shell.{
+    ShellContext, ShellContextGuard, with_shell_context,
+    cd, cwd, sh_check, sh_check_in, Executor, ShellError,
+};
+
+async fn run_in_subdir() -> Result<(), ShellError> {
+    // 在作用中的 ShellContext 堆疊上進行作用域 RAII 安裝：
+    {
+        let _guard = ShellContextGuard.enter(cd(&"/tmp").with_env("APP_ENV", "ci"));
+        let _dir = cwd();
+        let _out = sh_check(&"pwd").await?.ok()?;
+    } // 此處還原先前的 ShellContext
+
+    // 明確的逐次呼叫上下文（任務隔離，不更動環境堆疊）：
+    let ctx = ShellContext.at("/tmp").with_dry_run(true);
+    let _dry = sh_check_in(&ctx, &"rm -rf build").await?;
+    let _exec = Executor.new().with_context(ctx).sh(&"echo ok").await?;
+
+    // 同步作用域輔助函式：
+    let _synced_cwd = with_shell_context(ShellContext.at("/tmp"), || cwd());
+    Result.Ok(())
+}
+```
 
 ### Shell 權限（`core.shell.permissions`） {#shell-permissions-core-shell-permissions}
 
@@ -343,19 +382,30 @@ fn main() {
 使用 `MockResponse.success(pattern, stdout)` 與 `MockResponse.failure(pattern, stderr, code)` 從 `MockResponse` 值列表建構模擬上下文：
 
 ```verum
-mount core.shell.context.{ShellContext, MockResponse};
+mount core.shell.{
+    ShellContext, ShellContextGuard, MockResponse,
+    sh_check, sh_check_in, ShellError,
+};
 
-let ctx = ShellContext.mock([
-    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
-    MockResponse.success("docker ps", ""),
-]);
+async fn test_deploy_commands() -> Result<(), ShellError> {
+    let ctx = ShellContext.mock([
+        MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+        MockResponse.success("docker ps", ""),
+    ]);
+
+    // 明確上下文派發（不產生子程序）：
+    let status = sh_check_in(&ctx, &"git status").await?.ok()?;
+    assert(status.stdout().contains("On branch main"));
+
+    // 或安裝於作用域環境堆疊上，讓巢狀輔助函式繼承模擬環境：
+    let _guard = ShellContextGuard.enter(ctx);
+    let ps = sh_check(&"docker ps").await?.ok()?;
+    assert(ps.is_empty());
+    Result.Ok(())
+}
 ```
 
-`MockLayer.new(responses)` 採用嚴格模式（`strict_no_match = true`，遇未比對指令時引發 `ShellError.SpawnFailed`）；`MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` 在未命中時會放行。比對會先檢查精確指令、再檢查子字串包含，最後檢查 `"*"` 萬用字元；`recorded_calls()` 回傳已分派指令的紀錄。
-
-:::caution{title="尚未接線至上下文系統"}
-由於 `core.shell.exec` 目前在內部解析 `ShellContext.default()`，因此 `provide ShellContext = ctx;` 尚無法攔截 `sh()` 或 `sh_check()`。在上下文分派接線到位之前，請在測試中明確建構並調用 `MockLayer.dispatch(&cmd)`，並透過 `ShellResult` 存取子檢視結果。
-:::
+`MockLayer.new(responses)` 採用嚴格模式（`strict_no_match = true`，遇未比對指令時引發 `ShellError.SpawnFailed`）；`MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` 在未命中時會放行。比對會先檢查精確指令、再檢查子字串包含，最後檢查 `"*"` 萬用字元。在單元測試中透過 `mock.dispatch(&cmd)` 直接驅動 `MockLayer` 時，`mock.recorded_calls()` 會回傳已分派指令的紀錄。
 
 ## 背景工作與串流（`jobs`、`stream`） {#background-jobs-and-streaming-jobs-stream}
 

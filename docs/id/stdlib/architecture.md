@@ -5,7 +5,7 @@ description: "Pustaka Sistem Tipe Arsitektural ATS-V — primitif kanonis, konst
 status: regression-only
 locale: "id"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "f9aa41ca948c65fd"
+canonicalSha256: "59f8bbf8112d29f9"
 slug: "/id/docs/stdlib/architecture"
 ---
 
@@ -90,12 +90,13 @@ fn check_arch_invariants() {
 
 ### Ruang lingkup penegakan {#enforcement-scope}
 
-- **Gerbang cakupan pustaka standar:** pengujian penyelarasan lintas-sisi
+- **Gerbang cakupan pustaka standar:** cakupan atestasi `@arch_module(...)`
+  di seluruh `core/` sudah lengkap — setiap berkas `.vr` yang membawa tajuk
+  berkas `module core;` atau `module core.<path>;` mendeklarasikan satu batas
+  modul `@arch_module(...)` yang valid dan terurai, yang ditegakkan secara
+  berkelanjutan oleh pengujian penyelarasan lintas-sisi
   `pin_universal_arch_module_coverage_in_core` di
-  `crates/verum_kernel/tests/k_arch_v_alignment.rs` menelusuri berkas `.vr`
-  di bawah `core/` dan memeriksa setiap berkas yang membawa tajuk berkas
-  `module core;` atau `module core.<path>;`. Setiap batas modul tersebut
-  harus membawa satu deklarasi `@arch_module(...)` yang valid dan terurai.
+  `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 - **Yang dikecualikan atau ditolak:** berkas tanpa tajuk `module core...;`
   tidak diperiksa oleh gerbang cakupan stdlib tersebut. Komentar yang menyebut
   `@arch_module`, atribut yang ditempatkan pada fungsi, dan atribut yang
@@ -194,7 +195,8 @@ diterima di dalam `@arch_module(...)`, disematkan oleh
 
 ### `ArchParseError` {#archparseerror}
 
-`core.architecture.parse` memaparkan enum lima varian `ArchParseError` dan
+`core.architecture.parse` memaparkan enum lima varian `ArchParseError` —
+yang mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq` — bersama
 `arch_parse_error_tag(e: ArchParseError) -> Text`:
 
 | Varian | `arch_parse_error_tag` | Kapan dimunculkan |

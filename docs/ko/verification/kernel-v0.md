@@ -5,7 +5,7 @@ description: "Verum 측 부트스트랩 규칙 기술, 매니페스트, 그리�
 slug: "/ko/docs/verification/kernel-v0"
 locale: "ko"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "db0f07c57e84b569"
+canonicalSha256: "e7fce2c2b8d8a1f3"
 ---
 
 # `kernel_v0` — Verum의 부트스트랩 메타 이론 {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -53,7 +53,7 @@ Verum 측 규칙 기술 → 부트스트랩 매니페스트 및 인용
 
 | 구성 요소 | 신뢰 기여 |
 |---|---|
-| `proof_checker` 모듈 | 확장 CoC 검사기(유니버스 다형성을 갖춘 Π/Σ/Id) — 13개 규칙, 양방향 `infer` + `check` |
+| `proof_checker` 모듈 | 확장 CoC 검사기(유니버스 다형성을 갖춘 Π/Σ/Id, 1차 인덱스 귀납 타입, 투명한 지역 정의) — 17개 규칙, 양방향 `infer` + `check` |
 | `kernel_v0/` Verum 소스 | 직접 감사 가능한 10-규칙 미러; 규칙당 1개 파일 및 건전성 보조정리 |
 | 매니페스트 검증기 | 구조적 타입 검사 + 매니페스트 감사 청결성 + 메타 건전성 풋프린트 + 규칙별 엄격한 내장 함수 디스패치 |
 
@@ -73,7 +73,7 @@ Verum 측 기술은 판단과 의무를 언어 내부에서 검사할 수 있게
 
 ## 5. 파일 구조 {#5-the-file-layout}
 
-```
+```text
 core/verify/kernel_v0/
 ├── README.md                 ← 아키텍처 개요
 ├── mod.vr                    ← 모듈 집계기
@@ -82,7 +82,6 @@ core/verify/kernel_v0/
 ├── judgment.vr               ← Γ ⊢ t : T 판단 (적형성)
 ├── soundness.vr              ← 최상위 건전성 보조정리
 ├── rules/
-│   ├── mod.vr                ← 규칙 집계기
 │   ├── k_var.vr              ← K-Var
 │   ├── k_univ.vr             ← K-Univ
 │   ├── k_pi_form.vr          ← K-Pi-Form
@@ -94,6 +93,7 @@ core/verify/kernel_v0/
 │   ├── k_fwax.vr             ← K-FwAx
 │   └── k_pos.vr              ← K-Pos
 └── lemmas/
+    ├── README.md             ← 보조정리 개요
     ├── mod.vr                ← 보조정리 집계기
     ├── beta.vr               ← β-합류성 (Newman의 보조정리)
     ├── eta.vr                ← η-합류성

@@ -4,7 +4,7 @@ title: "Cebirsel Veri Türleri"
 description: "Verum belgeleri: Cebirsel Veri Türleri."
 locale: "tr"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "4649293076f791b0"
+canonicalSha256: "af1665157e7c3cd4"
 slug: "/tr/docs/verification/adt-encoding"
 ---
 
@@ -134,10 +134,10 @@ ayrıklık aksiyomlarını kullanarak bir `ite` zincirine indirger.
 
 **Mevcut kısıtlamalar** (sıfır argümanlı yapıcı kodlaması tarafından işlenmez):
 
-* Yük argümanlı varyantlar — `Some(T)`, `Cons(T, List<T>)`.
+* Yük argümanlı varyantlar — `Maybe.Some(T)`, `Cons(T, List<T>)`.
   Mevcut kodlama, yapıcı başvuruları farklı SMT sembolleri olduğu
-  için `None != Some` ifadesini belirtebilir; ancak bir `Some(v)`
-  terimini ayrıştırıp `v` üzerinde akıl yürütemez.
+  için `Maybe.None != Maybe.Some` ifadesini belirtebilir; ancak bir
+  `Maybe.Some(v)` terimini ayrıştırıp `v` üzerinde akıl yürütemez.
 * Yapıcı argümanlarına göre yapısal eşitlik — iki `Cons(1, [2,3])`
   teriminin bileşenleri eşit olduğu için eşit olması.
 * Tümevarımsal özyineleme ilkeleri — durum bazlı akıl yürütmeye
@@ -180,11 +180,14 @@ Kodlama tasarım gereği tutucudur:
 * Kapsayıcılık aksiyomları bildirilen yapıcılar üzerinde bir tikel
   bildirir — herhangi bir kapalı varyant türü için sağlamdır. Verum'un
   bu katmanda açık/genişletilebilir varyantları yoktur.
-* Yanlış iddialar başarısız olur: `theorem c: Color => c == Red || c == Green`
-  (Blue eksik) doğru biçimde `c = Blue` karşı örneğini raporlar.
+* Yanlış iddialar başarısız olur:
+  `theorem missing_blue(c: Color): c == Color.Red || c == Color.Green { proof by auto }`
+  (`Color.Blue` atlandığında) doğru biçimde `c = Color.Blue` karşı örneğini
+  raporlar.
 
-Bu kodlamaya dokunan her commit, reddetme davranışını doğrulayan bir
-yanlış-teorem sağlamlık gerileme testiyle birlikte gelmiştir.
+Yanlış-teorem sağlamlık gerileme testleri, bildirilen herhangi bir yapıcının
+atlanmasının yükümlülüğün eksik varyantı karşı örnek olarak vererek
+reddedilmesine yol açtığını doğrular.
 
 ## Uygulama işaretçileri {#implementation-pointers}
 

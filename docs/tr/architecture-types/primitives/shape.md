@@ -5,7 +5,7 @@ description: "Shape kaydı: bir cog'un bildirdiği her mimari ilkelin toplamı. 
 slug: "/tr/docs/architecture-types/primitives/shape"
 locale: "tr"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "7214823b90675ed7"
+canonicalSha256: "d813240279892854"
 ---
 
 # Shape — toplu taşıyıcı {#shape-aggregate-carrier}
@@ -94,7 +94,7 @@ Varsayılan: `false`.
   CVE kapanış alanının tamamını (`cve_closure_C`,
   `cve_closure_V_strategy`, `cve_closure_E` veya eksiksiz bir
   `cve_closure: CveClosure { ... }`) zorunlu kılar; herhangi birinin
-  atlanması `ArchParseError::MissingRequired` yükseltir.
+  atlanması `ArchParseError.MissingRequired` yükseltir.
 - **Yasaklı geçiş durumu**: `Lifecycle.Interpretation`,
   [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)
   üzerinden reddedilir.
@@ -160,8 +160,8 @@ module payment.settlement;
 ```
 
 Esnek kipte her alan isteğe bağlıdır ve
-`shape_default_for_unannotated()` (`Shape::default_for_unannotated()`)
-varsayılanına döner:
+`shape_default_for_unannotated()` (çekirdek
+`verum_kernel::arch::Shape::default_for_unannotated()`) varsayılanına döner:
 
 | Alan | Varsayılan |
 |------|------------|
@@ -185,7 +185,8 @@ varsayılanına döner:
 sabitleşir ve `parse_arch_module` ayrıca `cve_closure` ile
 `declarations` kayıt alanlarını da kabul eder. Bir alan adını
 yinelemek veya tek bir modül sınırına iki `@arch_module` özniteliği
-bağlamak `ArchParseError::DuplicateDeclaration` ile başarısız olur.
+bağlamak `parse_arch_module` içinde `ArchParseError.DuplicateDeclaration`
+(çekirdek tarafında bir ayrıştırıcı hatası) ile başarısız olur.
 
 Ayrıştırıcı, her yetki alanının bulunup bulunmadığını korur. Açıkça
 `requires: []` yazmak zorunlu yetkileri boş kümeyle kısıtlar; alanı

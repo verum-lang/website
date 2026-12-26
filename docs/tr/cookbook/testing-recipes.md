@@ -4,7 +4,7 @@ title: Test tarifleri
 description: "Verum belgeleri: Test tarifleri."
 locale: "tr"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "744bf0514ae493f2"
+canonicalSha256: "05542559ca4d96ee"
 slug: "/tr/docs/cookbook/testing-recipes"
 ---
 
@@ -65,13 +65,18 @@ Ayrışma hatayı gösterir; özellik tüm girdi uzayını kapsar.
 
 ```verum
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
-    List.with_capacity(len)        // `Bytes`, `List<Byte>` için bir takma addır
+    let mut buf: List<Byte> = List.with_capacity(len);
+    for _ in 0..len {
+        buf.push(0 as Byte);
+    }
+    buf
 }
 
 @property
 fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
     let buf = buffer_for(len);
     assert_eq(buf.len(), len);
+    assert(buf.capacity() >= len);
 }
 ```
 
@@ -126,9 +131,17 @@ bildirim ayarı dış koruma sınırıdır.
 ## Taklit edilmiş (mock) bağlam (DI) {#mocked-context-di}
 
 ```verum
+mount core.base.result.Error;
+mount core.context.standard.{Database, Logger};
+
 fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
     Logger.info(f"processing {id}");
-    let row = Database.query(f"select … where id = {id}")?;
+    let result = Database.query(
+        "select id, customer from orders where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"order {id} not found"))?;
     Order.from_row(&row)
 }
 
@@ -171,26 +184,25 @@ fn withdrawing_more_than_the_balance_panics() {
 }
 ```
 
-Başvurulacak temel ilkel `catch_unwind`'dır ve `Result<T, PanicInfo>`
-döndürür — hiçbir zaman `Result<T, Text>` döndürmez.
+`catch_unwind`, `Result<T, PanicInfo>` döndürür — hiçbir zaman `Result<T, Text>`
+döndürmez — böylece yakalanan `PanicInfo` değerini inceleyebilir ve hem
+panikleyen hem de paniklemeyen yolları doğrulayabilirsiniz. Yalnızca bir
+paniğin gerçekleştiğini doğrulaması gereken basit `Unit` döndüren iddialar
+için `core.base.panic.assert_panics(f)` doğrudan `catch_unwind(f)` işlevine
+devreder ve `f` normal dönerse başarısız olur.
 
-:::caution{title="Panikleri yakalarken dikkat edilmesi gereken üç tuzak"}
-**`assert_panics` hiçbir zaman geçmez.** `core.base.panic.assert_panics`
-bariz bir seçim gibi okunur, ancak yakalaması gereken panik ondan kaçar:
-panikleyen bir gövde testi başarısız kılar ve paniklemeyen bir gövde
-doğrulamayı başarısız kılar. Geçebileceği hiçbir gövde yoktur. `catch_unwind`
-kullanın.
-
+:::caution{title="Panikleri yakalarken dikkat edilmesi gereken iki tuzak"}
 **Çalışma zamanı tuzağı (trap) bir panik değildir.**
 `catch_unwind(|| { let _ = 10 / 0; })` `Err` DÖNDÜRMEZ — sıfıra bölme
 herhangi bir geri sarma (unwind) başlamadan önce `Division by zero` ile
-sonlanır. Yalnızca açık bir `panic(…)` (ve onun üzerine kurulu doğrulama
-yardımcıları) yakalanabilir.
+sonlanır. Yalnızca açık bir `panic(…)` (ve `assert` ile `unreachable` dahil
+onun üzerine kurulu doğrulama yardımcıları) yakalanabilir.
 
-**Deyimle (statement) biten bir kapatma (closure) gövdesi.**
-`|| { something_bad(); }` soysal dönüş türünü bağlamaz ve çağrı
-`expected '_', found 'Unit'` hatasıyla reddedilir. Bloğu açık bir `()`
-ile bitirin veya gövdeyi ifade olarak yazın — `|| something_bad()`.
+**Deyimle (statement) biten bir kapatma (closure) gövdesi.** Soysal
+`catch_unwind<T, F: fn() -> T>` ile gövdesi noktalı virgülle biten bir kapatma
+(`|| { something_bad(); }`) `T = Unit` çıkarımında başarısız olabilir. Bloğu
+açık bir `()` ile bitirin veya gövdeyi ifade olarak yazın —
+`|| something_bad()`.
 :::
 
 ## Parametreli gerileme {#parametrised-regression}

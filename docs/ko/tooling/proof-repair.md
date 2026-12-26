@@ -4,7 +4,7 @@ title: "증명 복구"
 description: "Verum 문서: 증명 복구."
 locale: "ko"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/ko/docs/tooling/proof-repair"
 ---
 
@@ -43,7 +43,7 @@ slug: "/ko/docs/tooling/proof-repair"
 - `applicability` — `machine_applicable` / `maybe_incorrect` /
   `has_placeholders` / `speculative`.
 - `score` — `[0, 1]` 범위의 적합 가능성 점수.
-- `doc_link` — 선택적 심층 문서 링크.
+- `doc_link` — 선택적 기호 참조 URI(생략 시 `null`).
 
 ## 하위 명령 {#subcommand}
 
@@ -90,6 +90,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -108,6 +111,13 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="자리 표시자 doc_link URI"}
+`DefaultRepairEngine`이 방출하는 `doc_link` 문자열(예:
+`https://docs.verum.lang/kernel/k-refine`)은 이 사이트의 실제 웹 URL이 아니라
+기호 규칙 참조 URI입니다. Verum 커널 규칙에 대한 실제 문서는
+[검증 → 신뢰 커널](/ko/docs/verification/trusted-kernel)을 참고하십시오.
+:::
 
 ## 검증 계약 — `verum proof-repair` {#validation-contract}
 
@@ -149,9 +159,9 @@ K-Pos는 비엄격 양수(non-strictly-positive) 재귀를 거부합니다(Berar
 1. **재귀 참조 위치 옮기기** (점수 0.9, `has_placeholders`) — 재귀 타입을
    엄격한 양수 위치(모든 화살표의 오른쪽, 함수 타입 인자 내부가 아닌 곳)로
    이동합니다.
-2. **`@coinductive`로 변환하기** (점수 0.35, `speculative`) — 정초(well-founded)
-   자기 참조 대신 생산적(productive) 자기 참조가 필요하다면 해당 타입을
-   공귀납(coinductive) 타입으로 선언합니다.
+2. **공귀납(coinductive) 타입으로 선언하기** (점수 0.35, `speculative`) — 정초(well-founded)
+   자기 참조 대신 생산적(productive) 자기 참조가 필요하다면 귀납 선언 대신
+   `coinductive` 키워드(`type T is coinductive { ... };`)를 사용하십시오.
 
 ### `universe` {#universe}
 
@@ -165,8 +175,11 @@ K-Univ는 소스 우주가 기대 우주 이하(≤)여야 함을 요구합니�
 K-FwAx는 `Prop` 타입의 프레임워크 공리 본문만 허용합니다. 그 외의 것을
 허용하면 사용자가 임의의 계산 가능한 함수를 공리로 가정할 수 있게 됩니다.
 
-1. **`Prop` 값을 갖는 술어로 재구성** 또는
-2. **정의적 바인딩이 필요하다면 `@def`로 하향 조정**합니다.
+1. **`Prop` 값을 갖는 술어로 재구성**, 또는
+2. 계산 가능한 정의가 필요하다면 `axiom` 선언 대신 **일반 정의적 바인딩**(`fn`,
+   `const`, 또는 `type`)을 사용하십시오. (참고: `DefaultRepairEngine`이 방출하는
+   원시 주석 스니펫은 `@def`를 축약 표현으로 사용하지만, Verum에는 `@def`
+   어트리뷰트가 없습니다.)
 
 ### `adjunction` {#adjunction}
 
@@ -188,8 +201,12 @@ K-Adj-Unit / K-Adj-Counit은 α ⊣ ε 왕복 항등식(round-trip identity)을
 인용된 식별자가 현재 스코프에서 해석되지 않습니다.
 
 1. **`mount` 추가** (점수 0.8) — `mount <module>.{name};`.
-2. **`verum proof-draft --suggest`를 통해** 근접 대안을 제안 엔진에
-   질의합니다.
+2. **`verum proof-draft` 질의** (점수 0.5, `speculative`) —
+   `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>`를
+   사용해 순위가 매겨진 보조정리/전술 후보를 조회합니다(참고: `DefaultRepairEngine`이
+   방출하는 원시 주석 스니펫은 자리 표시자 `verum proof-draft --suggest` 힌트를
+   출력하지만, 이는 유효한 CLI 플래그가 아닙니다. [증명 초안 작성](/ko/docs/tooling/proof-drafting)을
+   참고하십시오).
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -217,8 +234,8 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-사용자가 코드 액션에서 "추가 정보(More info)"를 선택하면 각 제안의
-`doc_link`가 브라우저에서 열립니다.
+각 제안은 IDE 코드 액션 렌더링을 위해 `snippet`, `rationale`, `applicability`,
+`score`와 함께 `doc_link` 필드(`null` 또는 기호 규칙 참조 URI)를 전달합니다.
 
 ## 사용자 정의 복구 엔진 구성하기 {#composing-custom-repair-engines}
 

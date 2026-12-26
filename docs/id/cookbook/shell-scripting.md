@@ -3,7 +3,7 @@ title: Pembuatan skrip shell
 description: "Skrip shell bermutu produksi dengan escape aman-tipe, konkurensi terstruktur, DSL perintah bertipe, dan verifikasi."
 locale: "id"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "a3f074e93c2d0ec4"
+canonicalSha256: "9ded5bfbd692ab14"
 slug: "/id/docs/cookbook/shell-scripting"
 ---
 
@@ -112,7 +112,7 @@ async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
         cause:   f"{e}",
     })?;
     let count = match &value {
-        JsonValue.JsonObject(fields) => match fields.get(&"items".to_text()) {
+        JsonValue.JsonObject(fields) => match fields.get("items") {
             Maybe.Some(JsonValue.JsonArray(items)) => items.len(),
             _ => 0,
         },
@@ -169,9 +169,9 @@ stream.for_each(|line| {
 ```verum
 let token = CancellationToken.with_timeout(d#"30s");
 match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
-    Ok(r)  => print(r.text()),
-    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
-    Err(e) => die(&f"{e}", 1),
+    Result.Ok(r)  => print(r.text()),
+    Result.Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
+    Result.Err(e) => die(&f"{e}", 1),
 }
 ```
 
@@ -199,8 +199,8 @@ dan metode `render()`.
 ```verum
 let url = GitUrl.parse("https://github.com/user/repo.git".into())?;
 git(GitCmd.Clone {
-    url, dest: Some(PathBuf.from("/tmp/work")),
-    depth: Some(1), branch: Some(GitBranch.parse("main".into())?),
+    url, dest: Maybe.Some(PathBuf.from("/tmp/work")),
+    depth: Maybe.Some(1), branch: Maybe.Some(GitBranch.parse("main".into())?),
     recurse_submodules: false,
 }).await?;
 ```
@@ -220,25 +220,29 @@ docker(DockerCmd.Run {
     env: [("PORT".into(), "8080".into())],
     volumes: [VolumeMount.rw(PathBuf.from("/data"), PathBuf.from("/app/data"))],
     ports: [PortMapping.tcp(8080, 8080)],
-    rm: true, detach: true, name: Some("api".into()),
+    rm: true, detach: true, name: Maybe.Some("api".into()),
 }).await?;
 ```
 
 ### Kubectl {#kubectl}
 
-DSL kubectl diparameterisasi atas jenis sumber daya, sehingga panggilan yang
-tidak koheren secara semantik tidak akan lolos pemeriksaan tipe:
+DSL kubectl diparameterisasi atas tipe penanda `KubeResource` (`Pod`,
+`Deployment`, `K8sService`, `ConfigMap`, `Secret`, `Namespace`), yang memasok
+kata benda sumber daya serta bendera kapabilitas (`supports_logs()`, `supports_exec()`):
 
 ```verum
 let cmd: KubectlCmd<Pod> = KubectlCmd.Logs {
     pod: KubeName.parse("api-7d9f-xyz".into())?,
-    namespace: Some(KubeNamespace.parse("default".into())?),
-    container: None, follow: true, tail: Some(100), since: None,
+    namespace: Maybe.Some(KubeNamespace.parse("default".into())?),
+    container: Maybe.None, follow: true, tail: Maybe.Some(100), since: Maybe.None,
 };
 kubectl(cmd).await?;
-
-// KubectlCmd<ConfigMap> TIDAK mendukung .Logs — akan menjadi galat tipe.
 ```
+
+Saat merender `KubectlCmd.Logs` atau `KubectlCmd.Exec`, `render()` memeriksa
+`R.supports_logs()` dan `R.supports_exec()` pada waktu eksekusi serta mengalami
+panik jika dipanggil pada sumber daya yang tidak mendukung operasi tersebut
+(misalnya, `KubectlCmd<ConfigMap>.Logs`).
 
 ## Bawaan (tanpa spawning) {#built-ins-no-spawning}
 
@@ -356,25 +360,64 @@ fn load_shell_policy() -> Result<ShellContext, ShellError> {
 }
 ```
 
-## Keterujian — konteks tiruan {#testability-mock-context}
+## Konteks `ShellContext` bercakupan dan pengujian dengan mock {#scoped-shellcontext-and-testing-with-mocks}
+
+`core.shell.context` mengelola tumpukan nilai `ShellContext` yang aman-utas
+(direktori kerja, penimpaan lingkungan aditif, dialek shell, izin, dan
+`MockLayer`) yang dibaca secara otomatis oleh `sh`, `sh_check`, `run`,
+`sh_with_cancel`, `run_with_cancel`, dan literal `sh#"..."`:
+
+- **Cakupan sinkron**: `with_shell_context(ctx, || { ... })` mendorong `ctx`,
+  menjalankan *closure*, dan memulihkan konteks sebelumnya saat kembali atau *unwind*.
+- **Penjaga RAII (ideal untuk `async fn`)**: `let _guard = ShellContextGuard.enter(ctx);`
+  mendorong `ctx` dan mengeluarkannya secara otomatis saat `_guard` di-*drop*
+  (atau lebih awal melalui `guard.release()`). Baca cuplikan aktif kapan saja
+  dengan `current_shell_context()`.
+- **Pengirim per-panggilan eksplisit**: `run_in(&ctx, program, args)`,
+  `sh_in(&ctx, &cmd)`, `sh_check_in(&ctx, &cmd)`, `run_with_cancel_in`,
+  `sh_with_cancel_in`, dan `ShellCommand.{run_in, run_check_in}` dieksekusi di
+  bawah `&ShellContext` eksplisit tanpa menyentuh tumpukan ambien — ideal untuk
+  tugas konkuren dalam `nursery`.
+- **`Executor` terikat**: `Executor.new().with_context(ctx)` melampirkan
+  `ShellContext` langsung ke pipeline batas waktu, percobaan ulang, dan
+  pembatalan milik eksekutor.
 
 Bangun respons `ShellContext.mock([...])` yang telah disiapkan untuk menguji
-logika shell tanpa melahirkan proses nyata:
+logika shell secara hermetik tanpa melahirkan proses nyata:
 
 ```verum
 @test
-fn mock_context_records_responses() {
+async fn mock_context_intercepts_commands() {
     let ctx = ShellContext.mock([
-        MockResponse.success("kubectl apply".into(), "created".into()),
-        MockResponse.success("kubectl rollout".into(), "rolled out".into()),
+        MockResponse.success("kubectl apply -f deploy.yaml".into(), "created".into()),
+        MockResponse.success("kubectl rollout status".into(), "rolled out".into()),
     ]);
-    // Kirim `ctx` secara eksplisit ke pembantu yang diuji; `provide ShellContext = ctx`
-    // belum terhubung ke pengiriman `sh()` / `sh_check()` milik `core.shell.exec`.
+
+    // 1. Konteks ambien bercakupan melalui penjaga RAII (mencegat sh#"..." / sh_check):
+    {
+        let _guard = ShellContextGuard.enter(ctx.clone());
+        let out = sh#"kubectl apply -f deploy.yaml".run_check().await.unwrap();
+        assert_eq(out.text(), "created");
+    }
+
+    // 2. Pengiriman per-panggilan eksplisit (tanpa mutasi ambien):
+    let direct = sh_check_in(&ctx, &"kubectl rollout status").await.unwrap();
+    assert_eq(direct.text(), "rolled out");
+
+    // 3. Executor yang terikat pada konteks tiruan:
+    let exec = Executor.new().with_context(ctx);
+    let via_exec = exec.sh(&"kubectl apply -f deploy.yaml").await.unwrap();
+    assert_eq(via_exec.text(), "created");
 }
 ```
 
-Lihat [stdlib → shell (`MockLayer`)](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)
-untuk keterbatasan pengiriman `ShellContext` saat ini.
+Gunakan `ShellContext.for_tests()` untuk lapisan tiruan kosong yang ketat yang
+dipasangkan dengan `PermissionSet.deny_all()`, dan `cd(&path)` /
+`set_env(&key, &val)` untuk menurunkan konteks termodifikasi dari
+`current_shell_context()`. Lihat
+[stdlib → shell (`MockLayer`)](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)
+untuk urutan prioritas pencocokan (persis → substring → wildcard `"*"`) dan
+`recorded_calls()`.
 
 ## Lihat juga {#see-also}
 

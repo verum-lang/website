@@ -5,7 +5,7 @@ description: "Inicjalizacja jądra V-LLSI — bezpośrednie wywołania systemowe
 status: partial
 locale: "pl"
 canonicalId: "stdlib/sys"
-canonicalSha256: "cdb7fee0c030d339"
+canonicalSha256: "6c9bbe4880d46e3e"
 slug: "/pl/docs/stdlib/sys"
 ---
 
@@ -1040,7 +1040,7 @@ fn main() {
 }
 ```
 
-Wywołanie rekurencyjne lub inny wywołujący próbujący zaktualizować tę samą komórkę otrzymuje natychmiast `Result.Err(InterruptCellError.Busy)`. Jeśli funkcja zwrotna odwija stos (unwind), strażnik zwalnia komórkę, a kolejne próby dostępu zwracają `InterruptCellError.Poisoned`. Wywołujący posiadający wyłączny dostęp do komórki może użyć `get_mut()`, aby uzyskać `Result<&mut T, InterruptCellError>`.
+Wywołanie rekurencyjne lub inny wywołujący próbujący zaktualizować tę samą komórkę otrzymuje natychmiast `Result.Err(InterruptCellError.Busy)`. Jeśli funkcja zwrotna odwija stos (unwind), strażnik zwalnia komórkę, a kolejne próby dostępu zwracają `InterruptCellError.Poisoned`. Wywołujący posiadający wyłączny dostęp do komórki może użyć `get_mut()`, aby uzyskać `Result<&mut T, InterruptCellError>`. `InterruptCellError` implementuje `Display`, `Debug`, `PartialEq` oraz `Eq`.
 
 `with_disabled` stosuje tę samą aktualizację wewnątrz `CriticalSection`. Jej strażnik zapisuje i przywraca lokalną maskę przerwań na celach implementujących sprzętowe maskowanie przerwań. W procesie hostowanym to system operacyjny kontroluje tę maskę, a blokada komórki serializuje aktualizacje.
 
@@ -1125,6 +1125,8 @@ public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> //
 Standardowe strumienie systemu Windows rozwiązują `FileDesc.STDIN`, `FileDesc.STDOUT` oraz `FileDesc.STDERR` za pomocą `GetStdHandle`. Pozostałe deskryptory plików przenoszą swoje istniejące uchwyty Win32. Synchroniczne odczyty i zapisy przekazują bufor bajtów do `ReadFile` lub `WriteFile` i raportują liczbę bajtów dostarczoną przez system Windows. Odczyt, który napotka koniec pliku lub przerwany potok, zwraca zero bajtów.
 
 `core.sys.windows.kernel32` importuje `GetStdHandle`, `GetLastError`, `ReadFile` oraz `WriteFile` z `kernel32.dll` przy użyciu systemowej konwencji wywołań. Deklaruje również interfejsy plików i pamięci wirtualnej, takie jak `CreateFileW`, `VirtualAlloc` i `VirtualFree`. Natywne interfejsy plików, takie jak `NtCreateFile`, są zadeklarowane w `core.sys.windows.ntdll`. Sterownik portów ukończeń I/O systemu Windows jest dostępny jako `core.sys.windows.IocpDriver`.
+
+Obsługa sieci Winsock2 (`core.sys.windows.winsock2`, oparta na `ws2_32.dll`) jest reeksportowana z `core.sys.windows`. Podczas gdy funkcje pomocnicze połączeń, adresowania i datagramów używają aliasów zgodnych z POSIX (`socket`, `connect`, `bind`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`, `recvfrom`, `shutdown`, `getsockname`, `getpeername`), operacje I/O na gniazdach i ich zamykanie są udostępniane wyłącznie pod jawnymi nazwami `winsock_read`, `winsock_write` i `winsock_close` — `core.sys.windows` celowo pomija gołe aliasy `read`, `write` i `close`, aby uniknąć przesłaniania operacji na plikach i uchwytach pomiędzy modułami.
 
 ---
 

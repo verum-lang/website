@@ -1,17 +1,25 @@
 ---
 title: HTTP/3 伺服器
-description: 繫結 UDP 端點並透過回呼或非同步 HTTP/3 處理常式提供請求服務。
+description: 繫結 UDP 端點、組合 Weft 路由器與中介軟體、串流回應、管理伺服器推送，以及透過 HTTP/3 匯出指標。
 locale: "zh-tw"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "898344ed1a062135"
+canonicalSha256: "05ed381a1c1fe64f"
 slug: "/zh-tw/docs/cookbook/h3-server"
 ---
 
 # HTTP/3 伺服器 {#http-3-server}
 
+Verum 在三個抽象層級公開 HTTP/3 伺服器介面：
+
+- **`core.net.h3.server.H3Server`** — 直接的 UDP + TLS 1.3 HTTP/3 接聽器，可接受同步回呼（`run`）或非同步 `H3Handler`（`run_with`）。
+- **`core.net.weft.h3.WeftH3Server`**（以及 **`core.net.weft.http3.Http3WeftServer`**）— 將 HTTP/3 與 Weft 的 `Router`、`Handler` 及 `ServiceBuilder` 中介軟體堆疊整合。
+- **`core.net.http3.server.Http3Server`** — 請求控制代碼 API（`Http3RequestHandle`），用於在 `QuicListener` 之上增量串流傳送標頭、DATA 訊框與尾部標頭（trailers）。
+
+線路訊框常數與 `SETTINGS` 識別碼位於 `core.net.h3.frame`，而 `core.net.http3.error.Http3ErrorCode` 則是 `core.net.h3.error.H3ErrorCode` 的直接重新匯出。
+
 ## 繫結 UDP 端點 {#bind-a-udp-endpoint}
 
-請將憑證鏈與擁有所有權的簽章器（signer）提供給 `ServerOptions.from_cert`。繫結操作會開啟 Socket。下列函式會向作業系統請求一個可用的本機連接埠，並在返回前將其釋放。
+請將葉節點優先的 DER 憑證鏈（`List<List<Byte>>`）與擁有所有權的 `Heap<dyn CertSigner>` 提供給 `ServerOptions.from_cert`。選用的建構器方法包括 `.with_alpn(alpn)`、`.with_settings(settings)` 與 `.with_idle_timeout(duration)`。繫結操作會開啟 UDP socket；傳入連接埠 `0` 會向作業系統請求一個臨時連接埠。
 
 ```verum
 mount core.net.h3.server.{H3Server, H3ServerError, ServerOptions};
@@ -25,9 +33,9 @@ async fn bound_port(options: ServerOptions) -> Result<Int, H3ServerError> {
 }
 ```
 
-## 提供請求服務 {#serve-a-request}
+## 直接使用 `H3Server` 提供請求服務 {#serve-requests-directly-with-h3server}
 
-將回呼函式傳入 `run` 以處理完整請求。每個回應都會透過其對應的請求串流傳回。此回呼函式會將請求主體直接轉移為狀態碼 `200` 的回應。
+當請求無需等待 I/O 即可回應時，請將同步回呼 `fn(H3Request) -> H3Response` 傳入 `server.run(...)`。每個回應都會透過其對應的請求串流傳回。`H3Response` 提供 `H3Response.ok(body)`、`H3Response.status(code)`、`.with_header(name, value)` 與 `.to_field_list()`。
 
 ```verum
 mount core.net.h3.{H3Request, H3Response};
@@ -35,132 +43,272 @@ mount core.net.h3.{H3Request, H3Response};
 pure fn echo(request: H3Request) -> H3Response {
     let (_, _, _, _, _, body) = request.into_parts();
     H3Response.ok(body)
+        .with_header("content-type", "application/octet-stream")
 }
 ```
 
-完成繫結後，請在可變的伺服器實例上呼叫 `server.run(echo).await`。兩個分別包含 `left` 與 `right` 的並行 POST 請求，將會在各自的串流上收到相同的位元組內容。
+繫結完成後，在可變的 `H3Server` 上呼叫 `server.run(echo).await?`。並行請求會在獨立的雙向串流上執行。
 
-若需執行非同步作業，請實作 `H3Handler.serve(&self, request: H3Request)`，並將擁有所有權的 `Heap<dyn H3Handler>` 傳入 `run_with`。伺服器會在各個請求任務之間共用該處理常式。每個任務皆擁有各自的請求，而 nursery 會在將回應排入傳輸佇列之前等待所有任務完成（join）。
-
-## 路由器模式 {#router-pattern}
-
-對於較複雜的路由需求，可建構於 `core.net.weft.router` 之上：
+若需執行非同步作業，請實作 `H3Handler` 並將裝箱後的 `Heap<dyn H3Handler>` 傳入 `server.run_with(...)`。伺服器會在逐個請求的 nursery 任務之間共享該處理常式，並將每個回傳的 `H3Response` 傳送至其原始串流：
 
 ```verum
-mount core.net.weft.router.{Router};
+mount core.net.h3.{H3Request, H3Response};
+mount core.net.h3.server.{H3Handler, H3Server, H3ServerError, ServerOptions};
 
-let router = Router.new()
-    .get(f"/health",    handle_health)
-    .get(f"/users/:id", handle_user_get)
-    .post(f"/users",    handle_user_post)
-    .fallback(handle_404);
+type HealthHandler is {};
 
-server.run(|req| router.dispatch(req)).await?;
+implement H3Handler for HealthHandler {
+    async fn serve(&self, request: H3Request) -> H3Response {
+        let (_, _, _, path, _, _) = request.into_parts();
+        if path == "/health" {
+            H3Response.ok("ok\n".into_bytes())
+                .with_header("content-type", "text/plain; charset=utf-8")
+        } else {
+            H3Response.status(404_u16)
+        }
+    }
+}
+
+async fn run_async_h3(options: ServerOptions) -> Result<(), H3ServerError> {
+    let addr: Text = "0.0.0.0:4433";
+    let mut server = H3Server.bind(&addr, options).await?;
+    let handler: Heap<dyn H3Handler> = Heap.new(HealthHandler {}) as Heap<dyn H3Handler>;
+    server.run_with(handler).await
+}
 ```
 
-:::caution{title="沒有中介軟體層，也沒有 CORS 或速率限制模組"}
+## 搭配 Weft 使用路由器與中介軟體 {#router-and-middleware-with-weft}
 
-`Router` 本身真實存在且功能豐富——提供 `new` / `get` / `post` / `put` / `patch` / `delete` / `route` / `nest` / `fallback` / `dispatch` / `match_request` / `handle`。但它目前並不具備 `middleware`，且 `core/net/weft` 中也沒有 `weft.cors` 或 `weft.rate_limit` 模組可供使用。`permissive()` 與 `token_bucket(...)` 在任何地方皆不存在。
+`H3Server.run` 預期同步的 `fn(H3Request) -> H3Response`，而 Weft 的 `Router` 實作了非同步的 `Handler` 協定（`async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError>`）。若要透過 HTTP/3 提供 Weft `Router` 與中介軟體堆疊服務，請使用來自 `core.net.weft.h3` 的 `WeftH3Config` 與 `WeftH3Server`。
 
-`router.handler()` 亦不存在——`dispatch` 即為進入點，而目前是透過 `nest` 搭配 `fallback` 來表達組合結構。請在您自己的處理常式或巢狀的（`nest`）子路由器中包裝跨切面關注點（cross-cutting concerns）。
+使用 `ServiceBuilder` 與 `Layer`（`core.net.weft.service`）圍繞 `Router` 組合中介軟體。標準程式庫內建多種正式環境層（layers），包括：
 
-`H3Response` 僅提供 `ok` / `status` / `with_header` / `to_field_list`；目前沒有 `.text(...)` 主體建置器，因此處理常式需自行組裝回應主體。
+- **背壓控制（`core.net.weft.backpressure`）**：`RateLimitLayer`、`ConcurrencyLimitLayer`、`LoadShedLayer`、`CoDelLayer`、`WfqLayer`
+- **自適應並行度（`core.net.weft.adaptive`）**：`AdaptiveConcurrencyLayer`
+- **逾時（`core.net.weft.timeout`）**：`TimeoutLayer`
+- **可觀測性（`core.net.weft.tracing`、`core.net.weft.metrics`）**：`TracingLayer`、`MetricsLayer`
+- **安全性與閘道（`core.net.weft.spiffe`、`core.net.weft.wasm_filter`、`core.net.weft.zero_rtt_gate`）**：`SpiffeAuthLayer`、`WasmFilterLayer`、`ZeroRttGateLayer`
+- **代理韌性（`core.net.proxy.circuit_breaker`、`core.net.proxy.retry`）**：`CircuitBreakerLayer`、`RetryLayer`
 
-:::
+```verum
+mount core.collections.list.{List};
+mount core.time.duration.{Duration};
+mount core.net.http.{Response};
+mount core.net.tls13.handshake.server_sm.{CertSigner};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{ClosureHandler, Handler, WeftRequest};
+mount core.net.weft.router.{Router};
+mount core.net.weft.response_ext.{resp_not_found, resp_text};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.backpressure.{ConcurrencyLimitLayer, RateLimitLayer};
+mount core.net.weft.timeout.{TimeoutLayer};
+mount core.net.weft.tracing.{TracingLayer};
+mount core.net.weft.metrics.{MetricsLayer};
+mount core.net.weft.h3.{WeftH3Config, WeftH3Server};
+
+type UserGetHandler is {};
+
+implement Handler for UserGetHandler {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError> {
+        let id = req.path_param(&"id")
+            .ok_or(WeftError.BadRequest("missing id"))?;
+        Result.Ok(resp_text(f"user {id}\n"))
+    }
+}
+
+async fn serve_weft_h3(
+    cert_chain: List<List<Byte>>,
+    signer: Heap<dyn CertSigner>,
+) -> Result<(), Text> {
+    let (metrics_layer, _registry) = MetricsLayer.with_new_registry();
+
+    let router = Router.new()
+        .get("/health", ClosureHandler.new(|_req: WeftRequest| Result.Ok(resp_text("ok\n"))))
+        .get("/users/:id", UserGetHandler {})
+        .fallback(ClosureHandler.new(|_req: WeftRequest| Result.Ok(resp_not_found())));
+
+    let app = ServiceBuilder.new(router)
+        .layer(&TimeoutLayer.secs(10))
+        .layer(&ConcurrencyLimitLayer.new(512))
+        .layer(&RateLimitLayer.new(2_000, 200))
+        .layer(&TracingLayer.named("orders-h3"))
+        .layer(&metrics_layer)
+        .build();
+
+    let config = WeftH3Config.server(cert_chain, signer)
+        .with_max_concurrent_requests(4_096)
+        .with_idle_timeout(Duration.from_secs(30));
+
+    let addr: Text = "0.0.0.0:4433";
+    let server = WeftH3Server.bind(&addr, app, config).await?;
+    server.serve().await
+}
+```
+
+如果您已經持有已解析的 `Certificate` 與 `PrivateKey`（`core.security.x509.credential`），而非自訂 `CertSigner`，也可以改以 `WeftQuicConfig.server(cert, key)` 繫結 `core.net.weft.http3.Http3WeftServer`。如果您直接驅動 `H3Server.run_with`，`WeftH3RequestHandler.new(app, max_concurrent, token)` 可將任何 Weft `Handler` 轉接為 `H3Handler`。
 
 ## 串流回應 {#streaming-responses}
 
-:::warning{title="以下每個建置器皆屬於四個不存在的方法之一"}
+經緩衝的 `H3Response` 會以 `List<Byte>` 攜帶完整酬載。對於 Server-Sent Events、大型檔案下載或未預先具現化完整主體的分塊編碼器，Verum 提供兩套互補的串流 API。
 
-經再次檢查，結論與上方「最小可行伺服器」警告相同：
-`H3Response` 僅具備 `ok(body)`、`status(code)`、`with_header(name, value)` 與 `to_field_list()`。從此處到頁面結尾的範例所鏈式呼叫的 `.streaming(…)`、`.html(…)`、`.bytes(…)`、`.text(…)` 與 `.header(…)`——皆未宣告於 `H3Response` 上。
+### 具流量控制的 `H3StreamWriter` 與 `H3StreamingResponse` {#flow-controlled-h3streamwriter-and-h3streamingresponse}
 
-`.header` 是其中最容易混淆的例子：它確實真實存在，但只存在於 `core/net/http.vr` 的 `Request` 與 `Response` 上，並不存在於此型別。某個名稱在別處存在不代表在此處也存在，因此我們在頁面下方重複此警告，而非假設上方說明已涵蓋到此處。
+實作 `core.net.h3.streaming.H3StreamWriter`（`async fn write_to(&mut self, sink: &mut H3DataSink) -> Result<(), H3Error>`），將寫入器包裝於 `H3StreamingResponse.ok(...)` 或 `H3StreamingResponse.status(code, ...)` 之中，並連同 `Http3RequestHandle` 一起交給 `core.net.weft.http3.emit_streaming_response`。
 
-以下各節所描述的介面尚未實作於程式庫中；請將其視為設計意圖，而非可直接執行的操作指令。
-
-:::
-
-針對分塊主體（chunked bodies）——例如伺服器推播事件（server-sent events）或大型檔案下載——請使用非同步寫入器形式：
+`H3DataSink` 會遵守串流流量控制額度，並公開 `write(&[Byte])`、`write_chunk(List<Byte>)`、`write_text(&Text)` 與 `finish()`。當對等端傳送 `STOP_SENDING` 或取消權杖觸發時，`write` / `write_text` 會回傳 `Result.Err(H3Error.StreamCancelled)`。內建配接器 `BytesWriter.new(bytes)` 與 `CallbackWriter` 涵蓋單次緩衝區與產生器風格的回呼。
 
 ```verum
-// 設計意圖，並非可執行指令——`.header` 與 `.streaming` 並未宣告於
-// `H3Response` 上；請參閱上方警告。目前可編譯的寫法僅為
-// `H3Response.ok(body)` / `.status(code)` / `.with_header(n, v)`。
-server.run(|req: H3Request| async move {
-    if req.path() == f"/stream" {
-        // 尚未隨附。`H3Response` 僅有四個方法——`ok`、`status`、
-        // `with_header`、`to_field_list`——並沒有 `.streaming(…)`。
-        // 回應主體是在一開始就傳給 `ok` 的 `List<Byte>`，因此並沒有可交給
-        // 閉包的寫入器。以下區塊僅展示串流介面「未來會呈現的」形狀，無法編譯。
-        H3Response.ok(List.new())
-            .with_header(f"content-type", f"text/event-stream")
-            .streaming(|mut writer| async move {
-                let mut i: Int = 0;
-                while i < 100 {
-                    writer.write_all(f"data: tick {i}\n\n".as_bytes()).await?;
-                    Delay(Duration.from_secs(1)).await;
-                    i = i + 1;
-                }
-                writer.finish().await
-            })
-    } else {
-        H3Response.status(404_u16)
+mount core.async.cancellation.{CancellationToken};
+mount core.async.timer.{sleep_ms};
+mount core.net.h3.error.{H3Error};
+mount core.net.h3.streaming.{H3DataSink, H3StreamWriter, H3StreamingResponse};
+mount core.net.http3.error.{Http3Error};
+mount core.net.http3.server.{Http3RequestHandle};
+mount core.net.weft.http3.{emit_streaming_response};
+
+type SseTickWriter is {
+    ticks: Int,
+};
+
+implement H3StreamWriter for SseTickWriter {
+    async fn write_to(&mut self, sink: &mut H3DataSink) -> Result<(), H3Error> {
+        let mut i: Int = 0;
+        while i < self.ticks {
+            let event = f"data: tick {i}\n\n";
+            sink.write_text(&event).await?;
+            sleep_ms(1_000).await;
+            i = i + 1;
+        }
+        Result.Ok(())
     }
-}).await?;
+}
+
+async fn stream_sse(
+    handle: Http3RequestHandle,
+    cancel: CancellationToken,
+) -> Result<(), Http3Error> {
+    let writer: Heap<dyn H3StreamWriter> =
+        Heap.new(SseTickWriter { ticks: 100 }) as Heap<dyn H3StreamWriter>;
+    let response = H3StreamingResponse.ok(writer)
+        .with_header("content-type", "text/event-stream")
+        .with_header("cache-control", "no-cache");
+    emit_streaming_response(handle, response, cancel).await
+}
 ```
+
+### 使用 `Http3Server` 與 `Http3RequestHandle` 直接傳送增量訊框 {#direct-incremental-frames-with-http3server-and-http3requesthandle}
+
+當您需要直接控制標頭、`DATA` 分塊與尾部 `HEADERS` 訊框（RFC 9114 §4.4）時，請從 `core.net.http3.server.Http3Server` 接受請求並寫入至 `Http3RequestHandle`：
+
+```verum
+mount core.collections.list.{List};
+mount core.net.addr.{SocketAddr};
+mount core.net.http.{StatusCode};
+mount core.net.http2.hpack.{HeaderField};
+mount core.net.http3.error.{Http3Error, Http3ErrorCode};
+mount core.net.http3.server.{Http3Request, Http3RequestHandle, Http3Server};
+mount core.net.quic.{QuicConfig};
+
+async fn serve_streaming_chunks(local: &SocketAddr, config: QuicConfig) -> Result<(), Http3Error> {
+    let server = Http3Server.bind(local, config).await?;
+    loop {
+        let (req, handle) = server.accept().await?;
+        if req.path == "/stream" {
+            let headers: List<HeaderField> = [
+                HeaderField.new("content-type", "text/plain; charset=utf-8"),
+            ];
+            handle.send_response_headers(StatusCode.ok(), &headers).await?;
+            handle.write_body("chunk 1\n".as_bytes()).await?;
+            handle.write_body("chunk 2\n".as_bytes()).await?;
+            let trailers: List<HeaderField> = [
+                HeaderField.new("x-checksum", "ok"),
+            ];
+            handle.write_trailers(&trailers).await?;
+            handle.finish().await?;
+        } else {
+            let empty: List<HeaderField> = [];
+            handle.send_response_headers(StatusCode.not_found(), &empty).await?;
+            handle.finish().await?;
+        }
+    }
+}
+```
+
+呼叫 `handle.reset(Http3ErrorCode.H3_REQUEST_CANCELLED).await` 會以 RFC 9114 錯誤碼中止請求串流的雙向傳輸。
 
 ## 伺服器推送（RFC 9114 §4.6） {#server-push-rfc-9114-4-6}
 
-`push_emitter` 會管理用戶端的 `MAX_PUSH_ID` 預算並追蹤尚未完成的承諾（promises）：
+伺服器推送預算是由 `core.net.h3.push.PushEmitter` 按連線追蹤。發送器會強制執行用戶端的累積 `MAX_PUSH_ID` 授權、記錄用戶端的 `CANCEL_PUSH` 訊框，並遵守用戶端的 `GOAWAY` 上限：
+
+- `PushEmitter.new()` 初始時**沒有授權**（`limit_inclusive: Maybe.None`）。依據 RFC 9114 §7.2.7，當用戶端尚未傳送 `MAX_PUSH_ID` 時推送功能處於停用狀態；呼叫 `reserve(...)` 會回傳 `Result.Err(PushError.BudgetExhausted { requested: 0, limit: 0 })`。
+- 從用戶端收到 `MAX_PUSH_ID = 0` 時，**允許推送 ID `0`**（此上限為包含端點）。每當控制串流上抵達 `MAX_PUSH_ID` 訊框時，請呼叫 `emitter.grant(limit)`。
+- 使用 `core.net.h3.qpack.encode_field_section` 編碼承諾的請求標頭，接著呼叫 `emitter.reserve(encoded_headers)` 來配置下一個 `push_id` 並建構 `H3Frame.PushPromiseFrame`（`reservation.id()` 與 `reservation.into_frame()`）。
+- 使用 `emitter.mark_cancelled(push_id)` 記錄用戶端取消（可透過 `emitter.is_cancelled(push_id)` 查詢），並使用 `emitter.mark_client_goneaway(max_push_id)` 記錄用戶端的 `GOAWAY` 邊界。
 
 ```verum
-// 設計意圖，並非可執行指令——下方的 `req.try_push` / `req.emit_pushed`
-// 配對並不存在，`H3Response` 上也沒有 `.header` / `.text` /
-// `.html` / `.bytes`。真實的推送介面名稱寫在下方註解中。
-mount core.net.h3.push.{PushEmitter};
+mount core.collections.list.{List};
+mount core.net.h3.frame.{encode_frame, encode_stream_type, UniStreamType};
+mount core.net.h3.push.{PushEmitter, PushError, PushReservation};
+mount core.net.h3.qpack.{QpackHeaderField, encode_field_section};
 
-server.run(|mut req: H3Request| async move {
-    if req.path() == f"/" {
-        // 承諾一項用戶端接下來很可能會擷取的相關資源。
-        // `req.try_push` / `req.emit_pushed` 並不存在。伺服器推送是透過
-        // `core.net.h3.push.PushEmitter` 運作——包含 `reserve`、
-        // `grant`、`is_cancelled`、`mark_cancelled`、
-        // `mark_client_goneaway`——且 `reserve(encoded_headers)`
-        // 會傳回 `Result<PushReservation, PushError>`。標頭必須以「已編碼」形式傳入，
-        // 因此您必須先建構欄位列表。
-        if let Some(push_id) = req.try_push(&f"/style.css").await {
-            req.emit_pushed(push_id,
-                H3Response.ok(f"body {{ font-family: sans-serif; }}"
-                                  .as_bytes().to_list())
-                    .with_header(f"content-type", f"text/css")).await?;
-        }
-        H3Response.ok(load_index_html().as_bytes().to_list())
-    } else {
-        // 直接提供服務。
-        H3Response.ok(fs.read("/var/www" + req.path()).await?)
-    }
-}).await?;
+fn reserve_stylesheet_push(
+    emitter: &mut PushEmitter,
+    authority: Text,
+) -> Result<(UInt64, List<Byte>, List<Byte>), PushError> {
+    let promised_fields: List<QpackHeaderField> = [
+        QpackHeaderField { name: ":method",    value: "GET" },
+        QpackHeaderField { name: ":scheme",    value: "https" },
+        QpackHeaderField { name: ":authority", value: authority },
+        QpackHeaderField { name: ":path",      value: "/style.css" },
+    ];
+    let encoded_headers = encode_field_section(&promised_fields);
+    let reservation: PushReservation = emitter.reserve(encoded_headers)?;
+    let push_id = reservation.id();
+
+    // 1. 原始請求串流上 PUSH_PROMISE 訊框的線路位元組。
+    let mut promise_wire: List<Byte> = [];
+    let frame = reservation.into_frame();
+    encode_frame(&frame, &mut promise_wire);
+
+    // 2. 單向推送串流的串流型別前綴（0x01 + push_id varint）。
+    let mut push_stream_prefix: List<Byte> = [];
+    let stream_ty = UniStreamType.PushStream(push_id);
+    encode_stream_type(&stream_ty, &mut push_stream_prefix);
+
+    Result.Ok((push_id, promise_wire, push_stream_prefix))
+}
 ```
 
-若用戶端傳送了 `MAX_PUSH_ID = 0`（停用推送），`try_push` 會傳回 `None`，伺服器便會直接繼續處理而不進行推送。
+在單向推送串流上傳送已推送的回應主體之前，請先檢查 `!emitter.is_cancelled(push_id)`，並在原始請求串流上將 `PUSH_PROMISE` 訊框傳送於參考該推送資源的回應 `DATA` 訊框之前。
 
 ## 停止接聽器 {#stop-the-listener}
 
-可由一個任務擁有伺服器並等待 `run` 或 `run_with`。取消外層的 nursery 將會丟棄該任務及其接聽器，進而釋放 UDP 連接埠以供下次繫結。處於閒置且擁有所有權的伺服器，可透過 `server.close().await` 明確關閉。
+- **直接使用 `H3Server`**：可由一個任務擁有伺服器並等待 `run` 或 `run_with`。取消外層 nursery 會卸除該任務及其接聽器，釋放 UDP 連接埠以供下次繫結。處於閒置且擁有所有權的 `H3Server` 可透過 `server.close().await` 明確關閉。
+- **`WeftH3Server`**：呼叫 `server.shutdown()`（或取消由 `server.shutdown_token()` 回傳的權杖）。後續請求會收到 HTTP `503 Service Unavailable`，而 `serve()` 會等待最多 30 秒讓已准入的請求排空完成。
 
 ## 可觀測性 {#observability}
 
-```verum
-let stats = server.stats();
-print(f"active_conns={stats.active_connections} requests_handled={stats.requests_total}");
-```
+HTTP 層與 QUIC 傳輸層的指標是分開匯出的：
 
-完整的 Prometheus 匯出可透過 `core.net.h3.stats_prometheus.expose` 取得——它彙總了 QUIC 傳輸統計、H3 請求計數器與 QPACK 表格命中率／未命中率。
+- **HTTP 請求計數器與延遲直方圖**來自 `core.net.weft.metrics.{MetricsLayer, WeftMetricsRegistry}` — 以 `MetricsLayer` 包裝您的 `Router`，並從 `/metrics` 路由提供 `registry.render_prometheus()`。
+- **QUIC 傳輸計數器與量表（gauges）**位於 `core.net.quic.stats.{EndpointStats, QuicStats}`，並透過 `core.net.quic.stats_prometheus.{render_endpoint, render_connection}` 呈現為 Prometheus 文字格式輸出。
+
+```verum
+mount core.net.quic.stats.{EndpointStats};
+mount core.net.quic.stats_prometheus.{render_endpoint};
+mount core.net.weft.metrics.{WeftMetricsRegistry};
+
+fn render_all_metrics(http_reg: &WeftMetricsRegistry, quic: &EndpointStats) -> Text {
+    let http_prom = http_reg.render_prometheus();
+    let quic_prom = render_endpoint(quic);
+    f"{http_prom}\n{quic_prom}"
+}
+```
 
 ## 延伸閱讀 {#see-also}
 
-- [HTTP/3 訊框](/zh-tw/docs/stdlib/net/http3/frames) — 伺服器所發出的訊框內容。
-- [伺服器推送](/zh-tw/docs/stdlib/net/http3/server-push) — `push_id` 的生命週期。
+- [HTTP/3 訊框](/zh-tw/docs/stdlib/net/http3/frames) — 線路訊框封裝與 `SETTINGS` 常數。
+- [伺服器推送](/zh-tw/docs/stdlib/net/http3/server-push) — `push_id` 生命週期與 RFC 9114 規則。
+- [HTTP/3 用戶端](/zh-tw/docs/cookbook/h3-client) — 透過 QUIC 發出 HTTP/3 請求。
 - [QUIC 伺服器](/zh-tw/docs/cookbook/quic-server) — 底層的傳輸層。
-- [`core.net.weft`](/zh-tw/docs/stdlib/net/weft/overview) — 中介軟體堆疊。
+- [`core.net.weft`](/zh-tw/docs/stdlib/net/weft/overview) — 路由器、處理常式與中介軟體堆疊。

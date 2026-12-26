@@ -4,7 +4,7 @@ title: "솔버 튜닝"
 description: "Verum 정형 검증 엔진 튜닝의 완전한 레퍼런스 — 솔버 비의존 예산, 전략, 프로파일, 모듈별 재정의, 하위 시스템 매개변수 및 워크플로 레시피를 다룹니다."
 locale: "ko"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/ko/docs/verification/solver-tuning"
 ---
 
@@ -54,7 +54,7 @@ CLI flag (--solver, --timeout)   ← 호출별 재정의
 
 **가장 구체적인** 계층이 우선합니다. 전체 우선순위는 다음과 같습니다(높음 → 낮음):
 
-1. CLI 플래그 (`verum verify --timeout 60s`)
+1. CLI 플래그 (`verum verify --timeout 60`, 정수 초 단위)
 2. 활성 매니페스트 프로파일 (`--verify-profile <name>` 사용 시 `[verify.profiles.<name>]`)
 3. 모듈별 매니페스트 재정의 (`[verify.modules."<path>"]`)
 4. 최상위 `[verify]` / `[verify.solver]`
@@ -503,7 +503,7 @@ proof_based        = true
 
 ## 텔레메트리 및 검사 {#telemetry-inspection}
 
-`--smt-stats`로 빌드한 후 각 설정이 실제로 어떤 효과를 냈는지 검사하십시오:
+`verum build --smt-stats`로 빌드하거나 `verum verify`를 실행한 후 각 설정이 실제로 어떤 효과를 냈는지 검사하십시오:
 
 ```bash
 verum smt-stats              # human-readable

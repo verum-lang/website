@@ -4,7 +4,7 @@ title: Portões de solidez na validação de provas
 description: "Documentação do Verum: Portões de solidez na validação de provas."
 locale: "pt-br"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "96312dd90a122c86"
+canonicalSha256: "bbbe3d02cd95c9a8"
 slug: "/pt-br/docs/verification/soundness-gates"
 ---
 
@@ -21,16 +21,17 @@ como estender o conjunto de portões ao adicionar uma nova regra.
 :::note{title="Duas camadas distintas de portões"}
 Os portões documentados aqui são os **portões de `proof_validator`** —
 o verificador de árvores de prova de alto nível que elabora táticas
-escritas pelo usuário + provas estruturadas em termos verificáveis pelo
+escritas pelo usuário e provas estruturadas em termos verificáveis pelo
 núcleo.
 
 Existe uma **segunda** camada de portões de solidez dentro do próprio
 núcleo confiável (`verum_kernel::proof_checker` +
 `verum_kernel::proof_checker_nbe` +
-`verum_kernel::kernel_registry::KernelV0Kernel`): as quatro correções de
-DEFECT (η-completude, estouro de universo, `whnf` limitado por
-combustível, tipo-reivindicado-é-um-tipo), o portão `Neutral::NStuck` de
-aplicação de não função e o contrato de acordo unânime imposto pelo
+`verum_kernel::kernel_registry::KernelV0Kernel`): η-completude,
+verificação estrita de estouro de universo, `whnf` limitado por
+combustível, verificação de que todo tipo reivindicado é ele próprio bem
+tipado como um universo, a verificação `Neutral::NStuck` rejeitando
+aplicação de não funções e o contrato de acordo unânime imposto pelo
 [diferencial de três núcleos](../architecture/three-kernel-differential.md).
 Um erro em qualquer uma das camadas é capturado de forma independente —
 as duas camadas juntas implementam todo o pipeline de solidez.
@@ -148,16 +149,13 @@ uma extensão futura.
 Caminho: `validate_quick_explain`.
 
 A semântica de QuickExplain: a conjunção de `unsat_core` é
-insatisfatível, portanto a regra conclui `False`. A conclusão é o literal
-`false` independentemente do tamanho do núcleo. Antes da correção,
-apenas o ramo de núcleo vazio verificava `expected == False`; o ramo não
-vazio caía em aceitação incondicional, de modo que um usuário podia
-fornecer qualquer lista `unsat_core` e afirmar proposições arbitrárias.
-
-Após a correção, o portão é uniforme: `expr_eq(make_false(), expected)`
-tanto para núcleos vazios quanto para não vazios. A incompatibilidade
-retorna um diagnóstico nomeando o tamanho do núcleo e o que o usuário
-afirmou.
+insatisfatível, portanto a regra conclui `false`. A conclusão deve ser o
+literal `false` independentemente do tamanho do núcleo. O portão
+verifica `expr_eq(make_false(), expected)` uniformemente tanto para
+núcleos vazios quanto para não vazios, rejeitando qualquer tentativa de
+afirmar uma proposição arbitrária a partir de uma lista `unsat_core` não
+vazia. A incompatibilidade retorna um diagnóstico nomeando o tamanho do
+núcleo e o que o usuário afirmou.
 
 A solidez completa de núcleo insatisfatível — reverificar a conjunção
 com SMT para confirmar que ela realmente é insatisfatível — é tratada
@@ -170,42 +168,36 @@ Caminho: `validate_apply_def`.
 A semântica da regra é «desdobrar a definição `name` em `original` para
 obter `expected`». O portão exige que `def_proof.conclusion()` seja um
 `Binary { op: Eq, .. }` — a forma de uma igualdade definicional
-`name == body`. Sem esse portão, um usuário podia parear qualquer prova de
-`expected` com alegações arbitrárias de `original`/`name`; antes da
-correção, `def_proof` podia concluir qualquer coisa desde que fosse igual
-a `expected`.
+`name == body` — rejeitando provas cuja conclusão não seja uma igualdade
+definicional, independentemente de corresponder a `expected`.
 
 A solidez completa de `apply-def` — verificar
 `expected = original[name := body]` — exige maquinário de substituição e
-é tratada separadamente. O portão de forma captura o uso indevido mais
-comum: uma `def_proof` que nem sequer é uma igualdade definicional.
+é tratada separadamente. O portão de forma captura usos indevidos em que
+`def_proof` não conclui uma igualdade de forma alguma.
 
 ### `SkHack { formula, skolemized }` — forma da premissa de Skolemização {#skhack-formula-skolemized-skolemization-premise-shape}
 
 Caminho: `validate_sk_hack`.
 
 Skolemização é a transformação `∃x. P(x) → P(f(free_vars))`. O portão
-exige que `formula.kind` seja `ExprKind::Exists { .. }` — caso contrário,
-SkHack está sendo aplicado a uma fórmula não existencial e a regra não
-pode disparar de modo sólido. Antes da correção, o parâmetro `formula`
-era vinculado a `_` e completamente ignorado, de modo que um usuário podia
-Skolemizar qualquer termo (literal `true`, uma expressão aritmética,
-qualquer coisa) contanto que `skolemized == expected` correspondesse
+exige que `formula.kind` seja `ExprKind::Exists { .. }` — rejeitando a
+Skolemização de fórmulas não existenciais, como o literal `true` ou
+expressões aritméticas, mesmo quando `skolemized == expected` corresponde
 sintaticamente.
 
 A solidez completa de Skolemização — verificar
 `skolemized = body[x := f(free_vars)]` para algum `f` fresco — exige
 substituição de ordem superior e é tratada separadamente. O portão de
-forma cobre o uso indevido mais comum: aplicar SkHack a uma fórmula que
-não é existencial de forma alguma.
+forma garante que a fórmula de entrada seja genuinamente existencial.
 
 ### `PullQuantifier` / `PushQuantifier` / `ElimUnusedVars` — reescritas de quantificadores {#pullquantifier-pushquantifier-elimunusedvars-quantifier-rewrites}
 
 Caminho: `validate_pull_quantifier`, `validate_push_quantifier`,
 `validate_elim_unused_vars`.
 
-Cada regra possui um pré-requisito estrutural sobre sua fórmula de
-entrada:
+Cada regra valida um pré-requisito estrutural sobre sua fórmula de
+entrada além de `result == expected`:
 
 - **Pull**: `(∀x.P) ∧ Q → ∀x.(P ∧ Q)` exige que a entrada seja um
   `Binary { left, right, .. }` em que pelo menos um operando é um
@@ -217,14 +209,10 @@ entrada:
   seja um quantificador. Fórmulas não quantificadas não têm nada a
   eliminar.
 
-Antes da correção, todos os três validadores tinham seu parâmetro
-`_formula` vinculado a `_` e o ignoravam por completo; apenas
-`result == expected` era verificado. Um usuário podia aplicar qualquer
-uma dessas «reescritas» a um literal `true` e a regra passava. Após a
-correção, cada regra rejeita entradas com incompatibilidade de forma com
-um diagnóstico nomeando a fórmula que falhou na verificação de forma.
-Verificações completas de variáveis livres / frescor são tratadas
-separadamente.
+Cada regra rejeita entradas com incompatibilidade de forma (como o
+literal `true` ou termos não quantificados) com um diagnóstico nomeando
+a fórmula que falhou na verificação de forma. Verificações completas de
+variáveis livres e frescor são tratadas separadamente.
 
 ### `IffOEq { iff_proof, left, right }` — bicondicional para igualdade orientada {#iffoeq-iffproof-left-right-biconditional-to-oriented-equality}
 
@@ -234,10 +222,8 @@ Após validar `iff_proof` internamente e verificar a forma da afirmação
 `(left = right) == expected`, o portão verifica se
 `iff_proof.conclusion()` é estruturalmente
 `Binary { op: Iff | Eq, left: l, right: r }` onde `l == left` e
-`r == right`. Sem esse portão, um usuário podia parear uma prova iff de
-`P <=> Q` com uma afirmação `A = B` para `A`, `B` não relacionados —
-antes da correção, a incompatibilidade era aceita pois `iff_proof`
-validava internamente e `(A = B) == expected` correspondia.
+`r == right`. Isso rejeita parear uma prova bicondicional válida de
+`P <=> Q` com uma afirmação de igualdade não relacionada `A = B`.
 
 A simetria NÃO é inferida silenciosamente: `B <=> A` não satisfaz uma
 afirmação de `A = B` mesmo que a igualdade seja comutativa, porque o
@@ -292,14 +278,11 @@ apontando para `register_axiom` / `add_hypothesis`.
 Caminho: `recheck_with_smt`.
 
 Cada hipótese em escopo é traduzida para uma expressão SMT por meio do
-tradutor compartilhado e asserida no solucionador. Hipóteses que não se
-traduzem de forma limpa são ignoradas (conservador sólido — opera sem
-aquela suposição em vez de asserir verdade vacua). Antes da correção, o
-laço vinculava uma nova `Bool::new_const(name)` e asseria **isso**,
-descartando completamente a proposição da hipótese. O solucionador via
-toda hipótese como `h0 := true` independentemente do conteúdo;
-reverificações que deveriam ter encontrado contraexemplos passavam
-silenciosamente.
+tradutor compartilhado e asserida no solucionador, preservando a
+proposição real carregada pela hipótese em vez de asserir um booleano
+marcador opaco. Hipóteses que não podem ser traduzidas de forma limpa
+são ignoradas conservadoramente (operando sem aquela suposição em vez de
+asserir verdade vacua).
 
 ### `recheck_with_smt` — rastreamento de sorts para variáveis livres {#recheckwithsmt-sort-tracking-for-free-variables}
 
@@ -307,13 +290,11 @@ Caminho: `interpolation::quantifier_eliminate`.
 
 Percorre a AST da fórmula por meio de
 `collect_typed_variables_from_bool` para coletar o sort real de cada
-variável (Int, Bool, Real, Bool, …). A construção de variáveis vinculadas
+variável (`Int`, `Bool`, `Real`, …). A construção de variáveis vinculadas
 usa `Dynamic::fresh_const(name, &sort)` para que o quantificador
-existencial vincule as mesmas constantes SMT que aparecem livres no
-corpo. Antes da correção, todas as variáveis recebiam `Bool` por padrão,
-o que deixava a tática de QE operando sobre um quantificador vacuo (o
-SMT distingue constantes por nome E sort, portanto `Bool::new_const("x")`
-não vincula um `Int::new_const("x")` livre).
+existencial vincule as constantes SMT exatas (correspondendo tanto em
+nome quanto em sort) que aparecem livres no corpo, evitando quantificação
+vacua entre sorts incompatíveis.
 
 ## Contexto de hipóteses {#hypothesis-context}
 
@@ -400,10 +381,9 @@ Ao implementar `validate_<new_rule>`:
 
 ## Corpus de testes de regressão {#regression-test-corpus}
 
-Cada portão é travado por um teste de regressão que constrói um termo de
-prova que antes da correção teria passado silenciosamente e afirma que o
-comportamento pós-correção o rejeita. O corpus reside na suíte de testes
-`verification`:
+Cada portão é travado por testes de regressão negativos que constroem
+termos de prova malformados ou incompatíveis e afirmam que o validador
+os rejeita. O corpus reside em `crates/verum_verification/tests/`:
 
 - `inference_rule_soundness.rs` — regras desconhecidas + aridade +
   portões de forma de quantificadores.

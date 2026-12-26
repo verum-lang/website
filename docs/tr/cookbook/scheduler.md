@@ -1,65 +1,92 @@
 ---
-title: "`Interval` ile iş zamanlama"
-description: "Tik tabanlı zamanlama, cron benzeri yinelenme ve jitter."
+title: "Aralıklar ve cron ile iş zamanlama"
+description: "Periyodik zamanlayıcılar (TimerInterval, Interval, AsyncInterval), cron zamanlamaları, jitter ve son tarih yığınları."
 locale: "tr"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "29ff9edf99ca477d"
+canonicalSha256: "5f8517aacdabf1b1"
 slug: "/tr/docs/cookbook/scheduler"
 ---
 
-# `Interval` ile zamanlama {#scheduling-with-interval}
+# Aralıklar ve cron ile iş zamanlama {#scheduling-work-with-intervals-and-cron}
 
 Periyodik işler — nabız yoklamaları (heartbeats), yoklama (polling),
-metrik boşaltmaları — `Interval` üzerine kurulur.
+metrik boşaltmaları ve takvim benzeri zamanlamalar — `core.async` içindeki
+üç zamanlayıcı ilkelinin ve `core.time.cron` içindeki POSIX 5 alanlı cron
+ifadelerinin üzerine kurulur:
 
-### Temel tik döngüsü {#basic-tick-loop}
+| İlkel | Modül | Tik API'si | Ne zaman kullanılır |
+|---|---|---|---|
+| `TimerInterval` | `core.async.timer` | `async fn tick(&mut self) -> Instant` | Asenkron döngüler ve `select` dalları. |
+| `Interval` | `core.async.interval` | `fn tick(&mut self) -> Int` (engelleyici) | Kaçırılan periyotları inceleyen adanmış iş parçacıkları veya engelleyici döngüler. |
+| `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>` (`interval(period)`) | Akış boru hatları (`StreamExt` birleştiricileri). |
+| `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | Duvar saati yinelenen zamanlamaları. |
+
+### Temel eşzamansız tik döngüsü {#basic-async-tick-loop}
+
+Engelleyici olmayan periyodik döngüler için `TimerInterval` (`core.async.timer`,
+ayrıca `core.async` tarafından yeniden dışa aktarılır) kullanın:
 
 ```verum
-mount core.async.*;
-mount core.time.*;
+mount core.async.timer.TimerInterval;
+mount core.context.standard.Logger;
+mount core.time.Instant;
 
 async fn heartbeat() using [Logger] {
-    let mut ticker = Interval.new(1.secs());
+    let mut ticker = TimerInterval.new(1.secs());
     loop {
-        ticker.tick().await;
-        Logger.info(&"still alive");
+        let _fired_at: Instant = ticker.tick().await;
+        Logger.info("still alive");
     }
 }
 ```
 
-`ticker.tick().await`, tikin ateşlendiği zamanı belirten bir `Instant`
-döndürür. Aralık hassastır: `tick().await` 50 ms geç kalırsa bir sonraki
-tik yine zamanında ateşlenir (50 ms daha geç değil).
+`TimerInterval.tick().await`, tikin ateşlendiği `Instant` son tarihini
+döndürür ve bir sonraki son tarihi `period` kadar ilerletir. İlk tikin
+hemen ateşlenmesi gerekiyorsa `TimerInterval.immediate(period)` ve düzeni
+şimdiden yeniden başlatmak için `ticker.reset()` kullanın.
 
-### "Kaçırılan tikleri telafi et" davranışı {#catch-up-on-missed-ticks-behaviour}
+### Kaçırılan tikleri yönetme (engelleyici `Interval`) {#handling-missed-ticks-blocking-interval}
 
-`Interval` (`core.async.interval`) yalnızca `Interval.new(period)`,
-`Interval.immediate(period)`, `tick()`, `period()` ve `reset()` sunar.
-Yapılandırılabilir bir kaçırılan tik politikası ayarlayıcısı yoktur
-(`set_missed_tick_behavior` mevcut değildir). Bunun yerine `tick()`, önceki
-tikten bu yana kaç periyot geçtiğini bildirir — zamanındaysa `1`, çağıran
-geride kaldıysa `1`’den büyük — böylece çağıran birikimi atlamayı,
-kaçırılan her periyodu yeniden oynatmayı veya ritmi şimdiden başlatmayı
-doğrudan seçer:
+Adanmış bir engelleyici iş parçacığı çalıştırırken — ya da döngü meşgulken
+tam olarak kaç periyodun geçtiğini bilmeniz gerektiğinde —
+`core.async.interval` içindeki engelleyici `Interval` yapısını kullanın.
+`tick()` yöntemi eşzamanlıdır ve geçen periyot sayısını (`Int`) döndürür:
+zamanında olduğunda `1`, çağırıcı geride kaldığında `1`'den büyük bir değer.
+
+`set_missed_tick_behavior` ayarlayıcısı yoktur; çağırıcı doğrudan bir
+yığını atlamaya (tek seferde işlemeye), kaçırılan her periyodu yeniden
+oynatmaya veya `reset()` ile düzeni yeniden başlatmaya karar verir:
 
 ```verum
-let mut ticker = Interval.new(100.millis());
-let elapsed = ticker.tick();    // zamanındaysa 1, gerideyse >1
-if elapsed > 1 {
-    // Birikimi atlayın (bir kez işleyerek varsayılan), olay kaynaklama için
-    // bir döngüde `elapsed` adet tiki yeniden oynatın veya zamanlamayı şimdiden
-    // yeniden başlatın:
-    ticker.reset();
+mount core.async.interval.Interval;
+
+fn run_blocking_poller() {
+    let mut ticker = Interval.new(100.millis());
+    loop {
+        let elapsed = ticker.tick();    // zamanında iken 1, geride iken >1
+        if elapsed > 1 {
+            // Birikimi atlayın (tek kez işleyin), olay kaynağı için bir döngüde
+            // `elapsed` kadar tiki yeniden oynatın veya zamanlamayı şimdiden başlatın:
+            ticker.reset();
+        }
+        poll_once();
+    }
 }
 ```
+
+Akış birleştiricileri için `core.async.interval.{interval, interval_ms}`,
+`Stream<Item = ()>` uygulayan bir `AsyncInterval` döndürür.
 
 ### Birden çok zamanlamayı eşzamanlı çalıştırma {#running-several-schedules-concurrently}
 
 ```verum
+mount core.async.timer.TimerInterval;
+mount core.context.standard.Logger;
+
 async fn scheduler() using [Logger] {
-    let mut fast = Interval.new(500.millis());
-    let mut slow = Interval.new(10.secs());
-    let mut hourly = Interval.new(1.hours());
+    let mut fast = TimerInterval.new(500.millis());
+    let mut slow = TimerInterval.new(10.secs());
+    let mut hourly = TimerInterval.new(1.hours());
 
     loop {
         select {
@@ -71,15 +98,20 @@ async fn scheduler() using [Logger] {
 }
 ```
 
-### Durdurma sinyali ile {#with-stop-signal}
+### Durdurma sinyaliyle {#with-a-stop-signal}
 
 ```verum
+mount core.async.timer.{TimerInterval, sleep};
+mount core.base.memory.Shared;
+mount core.context.standard.Logger;
+mount core.sync.{AtomicBool, MemoryOrdering};
+
 async fn run_until_stop(stop: Shared<AtomicBool>) using [Logger] {
-    let mut ticker = Interval.new(1.secs());
-    while !stop.load(MemoryOrdering.Acquire) {
+    let mut ticker = TimerInterval.new(1.secs());
+    while !stop.get().load(MemoryOrdering.Acquire) {
         select {
-            _ = ticker.tick().await => do_work().await,
-            _ = sleep(50.millis()).await => continue,     // bayrağın hızlı denetimi
+            _ = ticker.tick().await      => do_work().await,
+            _ = sleep(50.millis()).await => continue,   // bayrağın hızlı kontrolü
         }
     }
 }
@@ -87,78 +119,121 @@ async fn run_until_stop(stop: Shared<AtomicBool>) using [Logger] {
 
 ### Jitter eklenmiş zamanlayıcılar {#jittered-timers}
 
-Sürü etkileri (birçok istemcinin aynı anda yeniden yükleme yapması) aşağı
-akış sunucuları için kötüdür. Jitter ekleyin:
+Sürü hücumları (thundering herds — birçok istemcinin aynı anda yeniden
+yükleme yapması) aşağı akış sunucularını aşırı yükler. Temel aralık
+çevresine rastgele jitter ekleyin:
 
 ```verum
+mount core.async.timer.sleep;
+mount core.context.standard.{Logger, Random};
+
 async fn reload_with_jitter() using [Logger, Random] {
-    let base = 30.secs();
     loop {
-        // ±5 saniye jitter
-        let jitter_ms = Random.int_range(-5000, 5000);
-        sleep(base + jitter_ms.millis()).await;   // `milliseconds` değil `millis`
+        // 30 sn ± 5 sn jitter
+        let delay_ms = 30_000 + Random.int_range(-5_000, 5_000);
+        sleep(delay_ms.millis()).await;
         reload_config().await;
     }
 }
 ```
 
-### Cron benzeri yinelenme {#cron-like-recurrence}
+### Cron zamanlamaları {#cron-schedules}
 
-Standart kütüphane tam bir cron ayrıştırıcısı içermez, ancak basit durumlar
-için:
+`core.time.cron` (ayrıca `core.time` üzerinden yeniden dışa aktarılır),
+5 alanlı bir POSIX cron ayrıştırıcısı ve değerlendiricisi (`CronExpr`,
+`CronError`) sağlar. Alanlar `dakika saat ayın-günü ay haftanın-günü`
+biçimindedir; `*`, değişmezler, `a-b`, `a-b/s`, `*/s`, virgüllü listeler,
+büyük/küçük harfe duyarsız `JAN..DEC` ve `SUN..SAT` değerlerini ve hem
+ayın-günü hem haftanın-günü kısıtlandığında standart vixie-cron OR
+anlambilimini destekler.
 
 ```verum
-/// `task` görevini her gün SS:DD (yerel saat) zamanında çalıştır.
-async fn daily_at(hour: Int, minute: Int, task: fn() -> Future<()>)
+mount core.async.future.Future;
+mount core.async.timer.sleep;
+mount core.context.standard.Clock;
+mount core.time.{CronError, CronExpr, Duration};
+
+/// 5 alanlı bir UTC cron ifadesinin her tetiklenmesinde `task` çalıştırır.
+async fn run_cron<F: Future<Output = ()>>(
+    spec: &Text,
+    task: fn() -> F,
+) -> Result<(), CronError>
     using [Clock]
 {
+    let cron = CronExpr.parse(spec)?;
     loop {
-        // `SystemTime`; UNIX_EPOCH / checked_add / checked_sub /
-        // duration_since / duration_since_epoch / elapsed /
-        // from_timestamp / from_timestamp_millis / now / timestamp /
-        // timestamp_millis / timestamp_nanos sunar. `next_at` yoktur
-        // ve `core/time` hiç takvim türü içermez — `Date` veya
-        // `DateTime` yoktur — dolayısıyla "bir sonraki SS:DD", standart
-        // kütüphanenin sizin yerinize yanıtlamadığı yerel saat dilimi
-        // farkı ve yaz saati uygulaması (DST) soruları da dahil olmak
-        // üzere epoch saniyesi üzerinde kendiniz yapacağınız aritmetiktir.
-        let now  = Clock.system_time();
-        let secs = now.timestamp();
-        let today_midnight = secs - (secs % 86_400);          // UTC
-        let mut target = today_midnight + hour * 3600 + minute * 60;
-        if target <= secs { target = target + 86_400; }
-        let wait = Duration.secs(target - secs);
-        sleep(wait).await;
+        let now_unix = Clock.system_time().timestamp();
+        let next_unix = cron.next_after_unix(now_unix)?;
+        let wait_secs = next_unix - now_unix;
+        if wait_secs > 0 {
+            sleep(Duration.secs(wait_secs)).await;
+        }
         task().await;
+    }
+}
+
+// Örnek: hafta içi mesai saatlerinde (UTC) her 5 dakikada bir
+// run_cron(&"*/5 8-18 * * MON-FRI", || sync_metrics()).await?;
+```
+
+`next_after_unix`, saat dilimi veritabanı aramaları yapmadan Unix
+saniyelerini UTC olarak ayrıştırır; zamanlamanız yerel saatte tanımlıysa
+`after_unix` değerini yerel UTC farkınız kadar kaydırın. `core.time` ayrıca
+ISO 8601 / RFC 3339 zaman damgalarını ayrıştırmak ve biçimlendirmek için
+`Rfc3339Time` (`core.time.rfc3339`) ve Jülyen günü takvim aritmetiği için
+`core.time.julian` modüllerini içerir.
+
+### Yüksek duyarlıklı zamanlama {#high-precision-scheduling}
+
+Milisaniye altı son tarihler için işletim sistemi zamanlayıcı çözünürlüğü
+fazla kabadır. Kısa patlamalar halinde `Instant` tabanlı bir döndürme
+(spin) döngüsü kullanın:
+
+```verum
+mount core.intrinsics.platform.spin_hint;
+mount core.time.Instant;
+
+fn spin_until(deadline: Instant) {
+    while Instant.now() < deadline {
+        spin_hint();
     }
 }
 ```
 
-### Yüksek hassasiyetli zamanlama {#high-precision-scheduling}
+Paylaşılan bir asenkron yürütücü çalışanı üzerinde döndürme döngüsü
+çalıştırmayın — diğer görevleri aç bırakır. Bunu
+`core.async.task.spawn_blocking` ile adanmış bir iş parçacığına aktarın.
 
-Milisaniye altı zamanlama için `Interval` ideal değildir — işletim sistemi
-zamanlayıcı çözünürlüğü sınırlıdır. Kısa patlamalar için `Instant` tabanlı
-döngü (spin-loop) kullanın:
+### Çok sayıda bağımsız son tarihi yönetme {#managing-many-independent-deadlines}
+
+Tek bir zamanlayıcı yüzlerce veya binlerce bağımsız son tarihi (örneğin
+bağlantı başına zaman aşımları veya yeniden deneme kuyrukları) izlerken,
+`(deadline, id)` çiftlerini `core.collections.heap.{BinaryHeap, Reverse}`
+kullanarak bir min-yığında saklayın ve en erken girdi için tek bir
+`sleep_until` kurun:
 
 ```verum
-fn spin_until(deadline: Instant) {
-    while Instant.now() < deadline { spin_hint(); }
+mount core.async.timer.sleep_until;
+mount core.collections.heap.{BinaryHeap, Reverse};
+mount core.time.Instant;
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
+    while let Maybe.Some(Reverse((deadline, task_id))) = queue.pop() {
+        sleep_until(deadline).await;
+        fire_timeout(task_id).await;
+    }
 }
 ```
 
-Bunu paylaşılan bir yürütücüde yapmayın — çalışanı (worker) engeller.
-Ayrı bir iş parçacığı atayın (`spawn_blocking`).
-
-### Zamanlayıcı tekerlekleri {#timer-wheels}
-
-Binlerce bağımsız son tarihe (ör. TCP yeniden iletim zamanlayıcıları)
-gereksiniminiz varsa `time.TimerWheel` (kütüphane düzeyi) yapısına bakın:
-zamanlayıcı başına O(n) yerine O(1) ekleme ve süre dolumu sağlar.
+Bekleyen her öğe için ayrı bir zamanlayıcı görevi başlatmadan, yeni bir son
+tarih eklemek ve sıradaki son tarihi çıkarmak her ikisi de `O(log n)`
+karmaşıklığındadır.
 
 ### Ayrıca bakınız {#see-also}
 
-- **[time](/tr/docs/stdlib/time)** — `Duration`, `Instant`, `Interval`.
-- **[async → zamanlayıcılar](/tr/docs/stdlib/async#timers)** — `sleep`,
-  `timeout` vb.
-- **[Nursery](/tr/docs/cookbook/nursery)** — zamanlamanız görevler
+- **[time](/tr/docs/stdlib/time)** — `Duration`, `Instant`, `SystemTime`,
+  `CronExpr`, `Rfc3339Time`.
+- **[async → timers](/tr/docs/stdlib/async#timers)** — `sleep`,
+  `sleep_until`, `timeout`, `TimerInterval`, `Debounce`, `Throttle`.
+- **[Nursery](/tr/docs/cookbook/nursery)** — zamanlamanız alt görevler
   başlatıyorsa.

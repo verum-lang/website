@@ -4,7 +4,7 @@ title: "정제 타입"
 description: "검증된 바운드 링 버퍼를 구현하며 SMT 솔버가 모든 불변식을 검증하는 과정을 살펴봅니다."
 locale: "ko"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "6c4a549a0b258355"
+canonicalSha256: "fb1dbed2c8b3bb89"
 slug: "/ko/docs/tutorials/refinement-types"
 ---
 
@@ -106,7 +106,7 @@ where self.data.len() == self.capacity,
 implement RingBuffer {
     public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
-            data:     List.with_capacity(capacity).fill(0, capacity),
+            data:     List.from_elem(0, capacity),
             capacity,
             head:     0,
             tail:     0,
@@ -118,13 +118,13 @@ implement RingBuffer {
 
 SMT 솔버는 반환하는 값에 대해 **다섯 가지 불변식 모두**를 증명해야 합니다:
 
-1. `self.data.len() == self.capacity` → 방금 그 크기로 생성했습니다.
+1. `self.data.len() == self.capacity` → `List.from_elem(0, capacity)`가 길이 `capacity`의 리스트를 할당합니다.
 2. `0 <= 0 && 0 < self.capacity` → `self.capacity > 0`이므로 참입니다.
 3. `tail`도 동일합니다.
 4. `0 <= 0 && 0 <= self.capacity` → 자명합니다.
 5. `(0 + 0) % self.capacity == 0` → 자명합니다.
 
-모두 `omega`로 증명 가능하며, 컴파일러가 이를 수락합니다.
+다섯 가지 목표 모두 선형 정수 산술이며 자동으로 해소됩니다.
 
 ## 5단계 — `requires` / `ensures`가 포함된 `push` {#step-5-push-with-requires-ensures}
 
@@ -132,8 +132,8 @@ SMT 솔버는 반환하는 값에 대해 **다섯 가지 불변식 모두**를 �
 implement RingBuffer {
     public fn push(&mut self, value: Int)
         requires self.len < self.capacity
-        ensures        self.len == old(self.len) + 1
-        ensures        self.capacity == old(self.capacity)
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
     {
         self.data[self.tail] = value;
         self.tail = (self.tail + 1) % self.capacity;
@@ -174,7 +174,7 @@ fn stuff(buf: &mut RingBuffer) {
 }
 ```
 
-또는 직접 불변식을 유지하는 방식으로도 가능합니다:
+또는 불리언을 반환하는 방식으로도 가능합니다:
 
 ```verum
 fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
@@ -187,13 +187,13 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 }
 ```
 
-## 7단계 — `pop`과 `let else` 정제 흐름 {#step-7-pop-and-let-else-refinement-flow}
+## 7단계 — `pop`과 조건부 후행 조건 {#step-7-pop-and-conditional-postconditions}
 
 ```verum
 implement RingBuffer {
     public fn pop(&mut self) -> Maybe<Int>
-        ensures       result.is_some() => self.len == old(self.len) - 1
-        ensures       result.is_none() => self.len == old(self.len)
+        ensures result.is_some() implies self.len == old(self.len) - 1
+        ensures result.is_none() implies self.len == old(self.len)
     {
         if self.len == 0 {
             return Maybe.None;
@@ -206,8 +206,7 @@ implement RingBuffer {
 }
 ```
 
-이 `ensures` 절들은 *조건부*입니다. "결과가 `Some`이면 `len`이 1 줄어들고,
-`None`이면 `len`이 변하지 않는다"는 뜻이며, SMT 솔버가 각 분기를 검사합니다.
+이 `ensures` 절들은 명세 함의 연산자 `implies`를 사용합니다. "결과가 `Some`이면 `len`이 1 줄어들고, `None`이면 `len`이 변하지 않는다"는 뜻이며, SMT 솔버가 각 분기를 검사합니다.
 
 ## 8단계 — 루프 불변식 추가하기 {#step-8-add-a-loop-invariant}
 
@@ -241,9 +240,7 @@ implement RingBuffer {
 
 ## 9단계 — `@verify(formal)`로 승격하기 {#step-9-promote-to-verify-formal}
 
-기본적으로 어노테이션이 없는 함수는 `@verify(static)` 하에서 실행됩니다.
-컴파일러는 쉬운 조건만 검사하고 어려운 목표는 런타임 패닉으로 낮춥니다.
-모든 검증 의무를 SMT 솔버가 처리하도록 강제하려면 다음과 같이 지정합니다:
+기본적으로 `verum check`는 타입 검사를 수행하고 정적으로 해소할 수 없는 의무는 런타임 검사로 폴백합니다. 모든 의무를 SMT 솔버로 처리하도록 강제하려면 구현에 `@verify(formal)` 어노테이션을 달고 `verum verify`를 실행하십시오:
 
 ```verum
 @verify(formal)
@@ -253,14 +250,19 @@ implement RingBuffer {
 ```
 
 ```bash
-$ verum check
-   compiling ring-buffer v0.1.0
-   verifying  30 obligations (formal)
-      ✓ 30 / 30 discharged  (median 42 ms per obligation)
-    finished in 1.8s
+$ verum verify
+
+Verification Report:
+============================================================
+  ✓ RingBuffer.new: Proved in 12.400ms
+  ✓ RingBuffer.push: Proved in 38.100ms
+  ✓ RingBuffer.pop: Proved in 24.700ms
+  ✓ RingBuffer.sum: Proved in 51.200ms
+
+Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
 ```
 
-30개의 증명 의무가 모두 SMT 계층에서 해소되었으며, 목표당 중앙값은 42ms입니다.
+`verum verify`는 검증된 각 항목을 보고하고 실행 결과를 요약합니다.
 
 ## 10단계 — 거부(rejection) 확인하기 {#step-10-see-a-rejection}
 
@@ -269,55 +271,44 @@ $ verum check
 ```verum
 public fn push(&mut self, value: Int)
     // 제거됨: requires self.len < self.capacity
-    ensures       self.len == old(self.len) + 1
+    ensures  self.len == old(self.len) + 1
 {
     ...
 }
 ```
 
-`verum check`는 SMT 의무 패스를 실행하지 않습니다. 그 패스는 별도의
-진입점인 `verum verify`가 담당합니다(`verum check`는 정적으로 처리할 수
-없는 항목에 대해 런타임 어설션으로 폴백합니다). 출력은 소스 위치에
-고정된 진단이 아니라 함수별 보고서 형태입니다. 가장 가까운 최소
-동등 예제인 `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`에서
-재구성 없이 직접 캡처한 출력은 다음과 같습니다:
+의무 검증이 실패하면 `verum verify`를 실행할 때 구체적인 반례(counterexample)가 포함된 함수별 보고서가 출력됩니다. `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`와 같은 최소 위반 함수의 경우 보고서 형식은 다음과 같습니다:
 
 ```bash
 $ verum verify
-```
-```
+
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
 ```
 
-`push`의 경우에는 `result`/`x` 자리에 `self.len`/`self.capacity`가
-들어간 동일한 형식의 출력을 보게 됩니다. 소스 줄 번호나 캐럿(`^`)은
-없으며, 반례(counterexample)는 `Counterexample:` 아래에 바인딩의
-평면 목록으로 제시됩니다. 또한 이는 솔버가 찾은 *가장 약한* 위반
-입력일 뿐, 반드시 "버퍼가 가득 찬" 특정 상황을 골라 주는 것은 아닙니다.
-출력 형식과 무관하게 핵심 요지는 동일합니다. 타입의 레코드 전체 불변식이
-`len <= capacity`를 요구하므로, 선행 조건이 없으면 가득 찬 버퍼에
-`push`를 호출해 불변식을 깨뜨릴 수 있습니다.
+선행 조건이 없는 `push`의 경우, 보고서는 `self.len`을 증가시킨 후 레코드 전체 불변식 `self.len <= self.capacity`를 위반하는 가득 찬 버퍼(`self.len == self.capacity`)를 나타내는 `self.len` 및 `self.capacity` 바인딩과 함께 동일한 구조를 출력합니다. 반례는 솔버가 찾은 가장 약한 위반 할당을 나열하므로 어떤 선행 조건이 누락되었는지 즉시 파악할 수 있습니다.
 
 ## 11단계 — 정제된 입력을 위한 태그 리터럴 {#step-11-tagged-literals-for-refined-input}
 
-정제 타입은 태그 리터럴과도 잘 어우러집니다:
+정제된 값을 생성하기 전에 경계에서 신뢰할 수 없는 텍스트를 검증하십시오:
 
 ```verum
 fn parse_positive(input: &Text) -> Maybe<PositiveInt> {
-    let n = input.parse_int()?;
+    // `Text.parse_int()`는 `Result<Int, ParseError>`를 반환하며, `.ok()?`로
+    // 이를 `Maybe<Int>`로 변환합니다.
+    let n = input.parse_int().ok()?;
     if n > 0 { Maybe.Some(n) } else { Maybe.None }
 }
 
-// 또는 컴파일 시점 검증 형식을 통해:
+// 컴파일 시점 상수는 정제 조건에 대해 직접 검사됩니다:
 type Port is Int { 1 <= self && self <= 65535 };
 const HTTP_PORT: Port = 80;       // 범위 안에 있음이 자명함
 ```
@@ -330,9 +321,9 @@ const HTTP_PORT: Port = 80;       // 범위 안에 있음이 자명함
 - **인덱스(Indices)**가 항상 범위 내에 머뭅니다(레코드 전체 정제).
 - **길이(Length)**가 용량 이하로 제한됩니다(레코드 전체 정제).
 - **`push`**에 선행 조건(`requires`)과 두 개의 후행 조건이 있습니다.
-- **`pop`**에 조건부 후행 조건이 있습니다.
+- **`pop`**에 `implies`를 사용한 조건부 후행 조건이 있습니다.
 - **`sum`**에 루프 불변식과 종료성 증거가 있습니다.
-- 모든 검증 의무가 컴파일 시점에 SMT 솔버로 해소됩니다.
+- 모든 검증 의무가 `verum verify`를 통해 SMT 솔버로 해소됩니다.
 - 런타임 비용은 전혀 없습니다 — 술어들은 빌드 시 소거됩니다.
 
 ## 다음으로 읽을거리 {#where-to-go-next}

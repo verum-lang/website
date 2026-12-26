@@ -4,7 +4,7 @@ title: "Strojenie wydajności"
 description: "Dokumentacja Verum: Strojenie wydajności."
 locale: "pl"
 canonicalId: "verification/performance"
-canonicalSha256: "479b6a15f4c4b8d4"
+canonicalSha256: "041336a0e0c0574d"
 slug: "/pl/docs/verification/performance"
 ---
 
@@ -21,11 +21,11 @@ Jeśli uruchomienie `verum verify` kończy się w kilka sekund, ta
 strona nie jest jeszcze dla Ciebie. Jeśli zajmuje minuty, godziny
 lub nie kończy się wcale — zacznij tutaj.
 
-:::note
+:::note{title="Flagi CLI na tej stronie"}
 Każda flaga przywołana na tej stronie — `--profile`,
-`--profile-obligation`, `--show-costs`, `--dump-smt`,
-`--solver-protocol`, `--check-smt-formula`, `verum
-smt-stats` — należy do oficjalnego interfejsu CLI.
+`--profile-obligation`, `--show-cost`, `--dump-smt`,
+`--solver-protocol`, `--check-smt-formula`, `verum smt-stats` — należy
+do oficjalnego interfejsu CLI.
 :::
 
 ---
@@ -43,13 +43,20 @@ Każde zobowiązanie przechodzi przez pięć etapów:
    mieszanki teorii w przetłumaczonej formule.
 4. **Rozwiązywanie** — dominujący koszt dla większości zobowiązań.
    Nieliniowy względem rozmiaru formuły; w najgorszym przypadku wykładniczy.
-5. **Odtwarzanie w jądrze** — wyłącznie dla strategii `Certified`. Tanie;
-   zdominowane przez deserializację certyfikatu i sprawdzanie znaczników zaufania.
+5. **Walidacja krzyżowa i sprawdzenia w jądrze** — w trybie `Certified`
+   uruchamianie ortogonalnych technik weryfikacji wydłuża zegarowy czas
+   pracy solwera; sprawdzanie domkniętych natywnych termów dowodowych
+   (`.vproof` / `verum-native/1`) w `verum_kernel` jest liniowe względem
+   rozmiaru termu (warto zauważyć, że `replay_smt_cert` waliduje pola
+   koperty i zwraca `Err(KernelError.UnsupportedSmtCertificate)`, zamiast
+   odtwarzać nieprzezroczyste ślady solwera).
 
-Polecenie `smt-stats --top 10` wskazuje zobowiązania, w których
-dominowało rozwiązywanie. Zacznij od niego.
+Użyj `verum verify FILE --profile-obligation`, aby wyświetlić do dziesięciu
+najwolniejszych zobowiązań, oraz `verum smt-stats` / `verum smt-stats --json`,
+aby uzyskać zagregowane statystyki routingu i podział według teorii.
 
 ```bash
+verum verify src/main.vr --profile-obligation
 verum smt-stats --json
 ```
 
@@ -58,8 +65,8 @@ verum smt-stats --json
 ## 2. Profil kosztów według taksonomii teorii {#2-theory-taxonomy-cost-profile}
 
 Przy `--solver auto` router wybiera najtańszy backend dla każdej
-klasy teorii. Typowe koszty zmierzone na maszynie klasy desktopowej
-uruchamiającej standardową parę adapterów solwera:
+klasy teorii. Typowe budżety solwera na pojedyncze zobowiązanie w
+poszczególnych klasach teorii:
 
 | Teoria                     | Typowy czas na zobowiązanie  | Backend               | Koszt eskalacji                                    |
 |----------------------------|------------------------------|-----------------------|----------------------------------------------------|
@@ -69,7 +76,7 @@ uruchamiającej standardową parę adapterów solwera:
 | Tablice + LIA              | 10–50 ms                     | adapter podstawowy    | Ekstensjonalność ~ 200 ms.                         |
 | Napisy (podstawowe)        | 20–200 ms                    | adapter obsługujący napisy | Napisy z kwantyfikatorami mogą sięgać sekund. |
 | Arytmetyka nieliniowa      | 50–5000 ms                   | adapter obsługujący NLA | Silnie zależny od stopnia.                       |
-| Kwantyfikatory FMF         | 100–10 000 ms                | adapter obsługujący FMF | Dodaj wyzwalacze; często skraca czas 10×.        |
+| Kwantyfikatory FMF         | 100–10 000 ms                | adapter obsługujący FMF | Ogranicz dziedziny lub użyj czystych funkcji pomocniczych; często skraca czas 10×. |
 | Mieszane + kwantyfikatory  | 500+ ms                      | Portfolio             | Największe zyski ze wskazówek refleksji.           |
 
 Jeśli Twoje zobowiązanie mieści się w dwóch górnych wierszach, jest już szybkie.
@@ -126,50 +133,46 @@ Kwantyfikatory ogólne (`forall x. P(x)`) są pojedynczym największym
 *instancjację*: za każdym razem, gdy solwer znajdzie term pasujący do
 wzorca wyzwalacza, instancjuje kwantyfikator dla tego termu.
 
-Bez ręcznych wyzwalaczy solwer dobiera wyzwalacze heurystycznie
-— i często robi to źle, nadmiernie instancjując aż do eksplozji
-przeszukiwania dowodu.
+Translator Verum (`verum_smt::translate::PatternExtractor`) wyodrębnia
+wyzwalacze automatycznie z ciał kwantyfikatorów — w składni powierzchniowej
+nie ma atrybutu ręcznych wyzwalaczy. Gdy ciało kwantyfikatora zawiera wyłącznie
+operatory interpretowane lub zagnieżdżone nieograniczone wiązania, automatyczna
+ekstrakcja wyzwalaczy może albo nie znaleźć dobrego wzorca, albo nadmiernie
+instancjować, prowadząc do eksplozji przeszukiwania dowodu.
 
-**Diagnostyka**: `verum smt-stats --by-theory | grep quantifier`
-ujawnia czas przypadający na kwantyfikatory.
+**Diagnostyka**: uruchom `verum smt-stats` (lub sprawdź `per_theory` w
+`verum smt-stats --json`), aby skontrolować liczbę celów przypadających na
+daną teorię oraz średnie czasy rozwiązywania.
 
 **Wzorce naprawcze**:
 
 ```verum
-// Źle: brak wskazówki wyzwalacza; solwer wybiera dowolny term zawierający `f`.
-ensures forall x: Int. f(x) >= 0
+// Ograniczaj dziedziny zamiast używać nieograniczonych kwantyfikatorów, gdy tylko to możliwe:
+ensures forall i in 0..xs.len(). xs[i] >= 0
 
-// Dobrze: jawny wyzwalacz mówi solwerowi, aby instancjował tylko
-// wtedy, gdy zobaczy term postaci `f(?)`.
-@trigger(f(x))
-ensures forall x: Int. f(x) >= 0
+// Opakuj interpretowane wyrażenia arytmetyczne w czystą funkcję pomocniczą
+// poddaną refleksji, aby automatyczna ekstrakcja wzorców miała nieinterpretowaną
+// głowę funkcji, na której może instancjować:
+public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-// Również dobrze: wyzwalacz wielowzorcowy oznacza, że x musi pasować w OBU
-// pozycjach przed instancjacją.
-@trigger(f(x), g(x))
-ensures forall x: Int. f(x) >= g(x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 
-// Najgorzej: kwantyfikator nad kwantyfikatorem bez wyzwalacza.
-// Solwer często podda się, zwracając `unknown`.
-ensures forall x: Int. forall y: Int. P(x, y)
+// Unikaj zagnieżdżonych nieograniczonych kwantyfikatorów (`forall x: Int. forall y: Int. ...`);
+// rozłóż je na lematy lub zastosuj jawną indukcję.
 ```
-
-Atrybut `@trigger` jest najbardziej wpływową pojedynczą dźwignią
-wydajności w weryfikacji Verum. Warto go dobrze poznać.
 
 ### 4.1 Diagnostyka wyzwalaczy (W502 / W503 / W504) {#4-1-trigger-diagnostics-w502-w503-w504}
 
-Verum stosuje walidację strukturalną wyzwalaczy kwantyfikatorów.
-Zarówno wyzwalacze wyodrębnione automatycznie, jak i wyrażenia
-`@trigger(…)` podane przez użytkownika są sprawdzane pod kątem trzech
-defektów strukturalnych — tego samego katalogu, który literatura SMT-LIB / Simplify
-oznacza jako „wyzwalacz po cichu nigdy nie zadziała”:
+Verum stosuje walidację strukturalną dla każdego wyodrębnionego wyzwalacza
+kwantyfikatora (`verum_smt::translate::TriggerDiagnostic`). Wyzwalacze są
+sprawdzane pod kątem trzech defektów strukturalnych — tego samego katalogu,
+który literatura SMT-LIB / Simplify oznacza jako „wyzwalacz po cichu nigdy nie zadziała”:
 
 | Kod   | Defekt                                        | Naprawa                                                  |
 |-------|-----------------------------------------------|----------------------------------------------------------|
-| W502  | Brak odwołań do zmiennych związanych          | Wyzwalacz nie wymienia żadnej zmiennej kwantyfikatora — nigdy nie zadziała. Zwykle oznacza błąd składni; term z zewnętrznego zakresu, który miał być dopasowany, nie jest celem wyzwalacza. |
-| W503  | Brakujące zmienne związane                    | Częściowe pokrycie — wymienione zmienne nie pojawiają się we wzorcu. Solwer nie może ich zinstancjować przez sam ten wyzwalacz. Dodaj je do wzorca lub podaj drugi wyzwalacz. |
-| W504  | Głowa interpretowana                          | Najbardziej zewnętrzną głową wyzwalacza jest `+` / `<=` / `=` / spójnik logiczny. Solwery SMT nigdy nie instancjują na głowach interpretowanych — wyzwalacz jest martwym kodem. Opakuj operand w funkcję nieinterpretowaną lub całkowicie usuń wyzwalacz. |
+| W502  | Brak odwołań do zmiennych związanych          | Wyzwalacz nie wymienia żadnej zmiennej kwantyfikatora — nigdy nie zadziała. Przebuduj ciało kwantyfikatora tak, aby jego podtermy odwoływały się do zmiennych związanych. |
+| W503  | Brakujące zmienne związane                    | Częściowe pokrycie — niektóre zmienne związane nie są objęte wyodrębnionym wzorcem. Wprowadź predykat pomocniczy obejmujący wszystkie zmienne związane lub podziel kwantyfikator. |
+| W504  | Głowa interpretowana                          | Najbardziej zewnętrzną głową wyzwalacza jest `+` / `<=` / `=` / spójnik logiczny. Solwery SMT nigdy nie instancjują na głowach interpretowanych — opakuj operand w czystą funkcję pomocniczą poddaną refleksji lub ogranicz dziedzinę. |
 
 Walidacja działa bezwarunkowo dla każdego wyodrębnionego
 wyzwalacza — projekt emitujący tysiące wyzwalaczy natychmiast
@@ -177,23 +180,22 @@ zobaczy każdy defekt strukturalny. Diagnostyki oznaczone kodem W
 przenoszą `tag()` + `summary()` na potrzeby CLI oraz rendererów
 LSP.
 
-Przykład antywzorca W504:
+Przykład antywzorca `W504`:
 
 ```verum
-@trigger(x + y)   // ŹLE — `+` jest interpretowane; wyzwalacz
-                  // nigdy nie zadziała.
-ensures forall x, y: Int. x + y == y + x
+// Głowa interpretowana `+`: automatyczna ekstrakcja wzorców nad `x + y`
+// wyzwala W504, ponieważ `+` jest operatorem interpretowanym.
+ensures forall x: Int, y: Int. x + y == y + x
 ```
 
 Przepisanie:
 
 ```verum
-// Użyj pomocniczej funkcji poddanej refleksji, aby solwer miał
-// na czym wykonać instancjację.
+// Użyj pomocniczej czystej funkcji poddanej refleksji, aby wyodrębniony
+// wzorzec miał nieinterpretowaną głowę funkcji (`sum(x, y)`).
 public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-@trigger(sum(x, y))
-ensures forall x, y: Int. sum(x, y) == sum(y, x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 ```
 
 ---
@@ -210,15 +212,17 @@ verum verify --solver portfolio --timeout 300 <target>
 
 Jeśli nadal zwraca `unknown`, zastosuj jedno z poniższych:
 
-1. Dodaj atrybuty `@trigger` do kwantyfikatorów.
+1. Ogranicz dziedziny kwantyfikatorów (`forall i in 0..n`) lub opakuj
+   głowy interpretowane w czyste funkcje pomocnicze poddane refleksji,
+   aby automatyczna ekstrakcja wyzwalaczy dawała czyste wzorce.
 2. Nadaj rekurencyjnemu predykatowi sformułowanie nierekurencyjne albo
    pozostaw go bez refleksji i określ jego gwarancję jako jawne
    `requires` / `ensures`.
 3. Podziel zobowiązanie na podcele za pomocą kroków `have` w
    ustrukturyzowanym bloku dowodowym.
-4. Przejdź do `--strategy thorough` (wyścig portfolio + dłuższy
-   limit czasu), jeśli dowód jest prawdziwy, ale pojedynczy solwer
-   zawodzi heurystycznie.
+4. Przejdź do `--mode thorough` (lub `@verify(thorough)`), aby uruchomić
+   wyścig portfelowy z dłuższym limitem czasu, jeśli dowód jest prawdziwy,
+   ale pojedynczy solwer zawodzi heurystycznie.
 
 ### 5.2 „Mój dowód działa wolno w CI” {#5-2-my-proof-is-slow-in-ci}
 
@@ -295,22 +299,27 @@ dla każdego wydania.
 
 ## 6. Buforowanie (caching) {#6-caching}
 
-Verum buforuje wyniki SMT na dwóch poziomach:
+Verum buforuje wyniki weryfikacji na wielu poziomach:
 
 1. **Wewnątrz sesji**: każde uruchomienie `verum verify` zapamiętuje
    rozwiązania zobowiązań, których skrót SMT-LIB pasuje do wcześniejszego
-   zapytania. Domyślnie włączone.
-2. **Między sesjami**: `target/smt_cache/` przechowuje te same
-   odwzorowania pomiędzy wywołaniami. Domyślnie włączone; wyłącz przez
-   `[verify] cache = false`.
+   zapytania.
+2. **Między sesjami**: przekaż flagę `--cache` do `verum verify` (albo
+   `--closure-cache` / `--closure-cache-root PATH` dla buforowania według
+   skrótu domknięcia na poziomie twierdzenia w trybie projektu) i skonfiguruj
+   przechowywanie oraz usuwanie wpisów w `verum.toml` w sekcjach `[verify]`
+   (`cache_dir`, `cache_max_size`, `cache_ttl`, `distributed_cache`) oraz
+   `[verify.solver.cache]` (`max_size`, `max_size_bytes`, `ttl`,
+   `statistics_driven`). Zobacz [Strojenie solwera](./solver-tuning.md), aby
+   poznać wszystkie opcje pamięci podręcznej.
 
-Współczynnik trafień w pamięci podręcznej podaje `smt-stats`. Zdrowy projekt osiąga
->40% trafień po rozgrzaniu. Jeśli współczynnik trafień jest niski:
+Jeśli ponowne użycie pamięci podręcznej jest niższe niż oczekiwano:
 
 - Sprawdź, czy wartości `obligation_hash` są stabilne — zależą one od
   kanonizacji SMT-LIB. Niestabilne identyfikatory (np. świeże
   stałe `Skolem_<n>` w kodzie użytkownika) niweczą buforowanie.
-- Sprawdź, czy nie przekazujesz flagi `--no-cache`.
+- Upewnij się, że dla wywołania włączono `--cache` lub `--closure-cache`
+  oraz że `[verify.solver.static] enable_caching` nie ma wartości `false`.
 
 ### 6.1 Unieważnianie pamięci podręcznej {#6-1-cache-invalidation}
 
@@ -360,7 +369,7 @@ jednorodnie przetwarzać dane diagnostyczne bez obsługi przypadków szczególny
 Wyjście z `--dump-smt` można bezpośrednio odtworzyć:
 
 ```bash
-verum verify --dump-smt /tmp/queries src/
+verum verify --dump-smt /tmp/queries src/main.vr
 # … zapytania zrzucone do /tmp/queries/query-*.smt2 …
 
 verum verify --check-smt-formula /tmp/queries/query-00042.smt2
@@ -388,59 +397,59 @@ Niektóre zobowiązania są z natury kosztowne. Przykłady:
 
 Zaworem bezpieczeństwa jest **degradacja strategii**: uruchamiaj takie zobowiązanie
 w strategii `Formal` w CI (szybkie budowanie), a w strategii `Certified`
-tylko na gałęziach wydań. Konfiguruj osobno dla plików w
+tylko na gałęziach wydań. Konfiguruj nadpisania dla poszczególnych modułów w
 `verum.toml`:
 
 ```toml
-[[verify.override]]
-path = "src/foundations/*"
+[verify.modules."foundations"]
 strategy = "certified"
-timeout = 600
+solver_timeout_ms = 600_000
 ```
 
 ---
 
 ## 9. Praktyczny przykład: optymalizacja wolnego dowodu {#9-worked-example-optimising-a-slow-proof}
 
-Załóżmy, że `verum verify` raportuje:
+Załóżmy, że `verum verify src/sort.vr --profile-obligation` raportuje:
 
-```
+```text
 Slowest obligation: sort_preserves_length (8,421 ms)
 ```
 
 **Krok 1** — zrzuć zobowiązanie:
 
 ```bash
-verum verify --dump-smt target/dump --function sort_preserves_length
+verum verify src/sort.vr --dump-smt target/dump --function sort_preserves_length
 ```
 
-**Krok 2** — zbadaj `target/dump/sort_preserves_length.smt2`.
+**Krok 2** — zbadaj zrzucony plik `.smt2` w katalogu `target/dump/`.
 Szukaj:
 
 - Nieograniczonej głębokości kwantyfikatorów.
 - Definicji poddanych refleksji — `(declare-fun …)` wraz z
   `(assert (forall …))` na każdy predykat, do którego dociera cel.
-- Brakujących wskazówek wyzwalaczy w klauzulach `forall`.
+- Brakującej dekompozycji strukturalnej lub interpretowanych głów
+  kwantyfikatorów (`W504`).
 
-**Krok 3** — dodaj wyzwalacze:
+**Krok 3** — zastąp zewnętrzny nieograniczony kwantyfikator jawną
+sparametryzowaną indukcją po `xs`:
 
 ```verum
-@trigger(length(sort(xs)), length(xs))
-theorem sort_preserves_length():
-    forall xs: List<Int>. length(sort(xs)) == length(xs)
+theorem sort_preserves_length(xs: List<Int>):
+    length(sort(xs)) == length(xs)
 {
-    proof by induction
+    proof by induction xs
 }
 ```
 
-**Krok 4** — zweryfikuj ponownie:
+**Krok 4** — zweryfikuj ponownie tę jedną funkcję:
 
 ```bash
-verum verify sort_preserves_length
+verum verify src/sort.vr --function sort_preserves_length --profile-obligation
 ```
 
-Czas spada do 142 ms. Udokumentuj wyzwalacze w komentarzu, aby
-przyszli czytelnicy wiedzieli, dlaczego się tam znajdują.
+Sprawdź zaktualizowany wiersz czasu, aby potwierdzić, że zobowiązanie domyka
+się teraz w ramach założonego budżetu.
 
 ---
 

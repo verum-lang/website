@@ -4,32 +4,34 @@ title: Impor sistem eksternal
 description: "Dokumentasi Verum: Impor sistem eksternal."
 locale: "id"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "3e308847fcb1c900"
+canonicalSha256: "76e6fba28f6bb8f5"
 slug: "/id/docs/tooling/foreign-import"
 ---
 
-# `verum foreign-import` — Membaca teorema Coq / Lean4 / Mizar / Isabelle {#verum-foreign-import-read-coq-lean4-mizar-isabelle-theorems}
+# `verum foreign-import` — Membaca teorema Coq / Lean 4 / Mizar / Isabelle {#verum-foreign-import-read-coq-lean-4-mizar-isabelle-theorems}
 
-`verum foreign-import` adalah **kebalikan dari ekspor lintas-format**.
-Perintah ini membaca berkas sumber Coq / Lean4 / Mizar / Isabelle dan memancarkan
-kerangka `.vr` Verum dengan satu deklarasi berbadan `@axiom` per
-teorema yang diimpor, yang diatribusikan kembali ke sumber aslinya melalui
-`@framework(<system>, "<source>:<line>")`.
+`verum foreign-import` membaca berkas sumber Coq, Lean 4, Mizar, atau Isabelle
+dan memancarkan kerangka deklarasi `.vr` Verum untuk setiap pernyataan yang
+diekstrak, yang diatribusikan kembali ke berkas dan baris sumber aslinya melalui
+`@framework(<tag>, "<source>:<line>")`.
 
-Pengguna / taktik LLM kemudian mengisi badan bukti dengan taktik
-Verum, atau mempertahankan `@axiom` dan memperlakukan sistem eksternal sebagai
-batas kepercayaan. Bagaimanapun juga, **rantai sitasi tetap terjaga**:
-`verum audit --framework-axioms` memunculkan setiap teorema yang diatribusikan
-ke sistem eksternal di dalam korpus.
+Kerangka teorema, lema, dan korolari dipancarkan dengan badan placeholder
+`proof by axiom;`. Anda kemudian menerjemahkan setiap pernyataan eksternal
+(yang dipertahankan sebagai komentar) ke dalam proposisi Verum dan mengganti
+`proof by axiom;` dengan bukti Verum — atau membiarkan deklarasi tersebut diakui
+dan memperlakukan sistem eksternal sebagai batas kepercayaan. Bagaimanapun juga,
+**rantai sitasi tetap terjaga**: `verum audit --framework-axioms` memunculkan
+setiap deklarasi yang diatribusikan ke sistem eksternal di dalam korpus.
 
 ## Model mental {#mental-model}
 
 Korpus Verum dan korpus eksternal mendeskripsikan teorema yang sama dari
-sudut pandang fondasional yang berbeda. Mengimpor membuat korpus eksternal
-**dapat dijangkau dari sumber Verum**: berkas `Mathlib.Algebra.Group.Basic` Lean4
-menjadi berkas `.vr` dengan satu kerangka teorema Verum per teorema Lean,
-siap untuk (a) diselesaikan dengan taktik Verum, atau (b)
-diakui melalui `@axiom` sambil mempertahankan Lean sebagai batas kepercayaan.
+sudut pandang fondasional yang berbeda. Mengimpor membuat inventaris teorema
+eksternal **dapat dijangkau dari sumber Verum**: berkas `Mathlib.Algebra.Group.Basic`
+Lean 4 menjadi berkas `.vr` dengan satu kerangka deklarasi Verum per teorema
+Lean yang diekstrak, siap untuk (a) diterjemahkan dan dituntaskan dengan bukti
+Verum, atau (b) dipertahankan sebagai pengakuan beratribusi eksternal dengan
+Lean sebagai batas kepercayaan eksplisit.
 
 ## Subperintah {#subcommand}
 
@@ -40,14 +42,17 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
 
 ### Tag sistem `--from` {#from-system-tag}
 
-Nama kanonik + alias:
+Nama kanonik, alias yang diterima, dan tag `@framework` yang dipancarkan:
 
-| Kanonik | Alias | Ekstensi sumber |
-|---|---|---|
-| `coq` | `rocq` | `.v` |
-| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` |
-| `mizar` | `mml` | `.miz` |
-| `isabelle` | `isabelle/hol`, `hol` | `.thy` |
+| Kanonik | Alias | Ekstensi sumber | Tag `@framework` yang dipancarkan |
+|---|---|---|---|
+| `coq` | `rocq` | `.v` | `coq` |
+| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` | `lean_mathlib4` |
+| `mizar` | `mml` | `.miz` | `mizar_mml` |
+| `isabelle` | `isabelle/hol`, `hol` | `.thy` | `isabelle_hol` |
+
+Hanya keempat sistem ini yang menyediakan pengimpor pernyataan (`verum foreign-import`
+tidak mengimpor berkas sumber Agda, Dedukti, atau Metamath).
 
 ### `--format` {#format}
 
@@ -78,8 +83,8 @@ Axiom choice : forall {A : Type}, (exists x : A, True) -> A.
 
 $ verum foreign-import --from coq algebra.v
 // Auto-imported from coq source: algebra.v
-// 3 declaration(s) extracted.  Proof bodies admitted as
-// `@axiom`; replace with a Verum proof to discharge
+// 3 declaration(s) extracted. Translate each statement and
+// replace `proof by axiom;` with a Verum proof to discharge
 // each citation.
 
 // imported from coq: algebra.v:1
@@ -103,24 +108,35 @@ public lemma succ_pos()
 //   forall {A : Type}, (exists x : A, True) -> A
 @framework(coq, "algebra.v:7")
 public axiom choice()
-    ensures /* TODO: translate the foreign statement above */ true
-    proof by axiom;
+    ensures /* TODO: translate the foreign statement above */ true;
 ```
 
-Anda kemudian menerjemahkan pernyataan Coq asli (yang dipertahankan sebagai
-komentar) ke dalam proposisi Verum dan mengganti `proof by axiom`
-dengan badan taktik Verum.
+:::warning{title="Mengedit deklarasi aksioma yang diimpor"}
+Dalam tata bahasa Verum (`axiom_decl`), deklarasi `axiom` diakhiri langsung
+dengan `;` dan **tidak** menerima klausa `proof by` (hanya deklarasi `theorem`,
+`lemma`, dan `corollary` yang menerima badan bukti). Pemancar kerangka saat ini
+menambahkan `proof by axiom;` secara seragam ke semua deklarasi yang dipancarkan
+— termasuk kerangka `public axiom` — dan merujuk `@axiom` pada komentar header
+yang dihasilkannya (Verum tidak memiliki atribut `@axiom`; `axiom` adalah kata
+kunci deklarasi polos). Saat mengompilasi berkas hasil impor yang memuat entri
+`public axiom`, hapus klausa `proof by axiom;` di bagian belakang sehingga setiap
+`axiom` diakhiri dengan `;`.
+:::
 
-### Mengimpor berkas Lean4 / Mathlib {#importing-a-lean4-mathlib-file}
+Anda kemudian menerjemahkan pernyataan Coq asli (yang dipertahankan sebagai
+komentar) ke dalam proposisi Verum dan mengganti `proof by axiom;` pada
+teorema dan lema dengan badan taktik Verum.
+
+### Mengimpor berkas Lean 4 / Mathlib {#importing-a-lean-4-mathlib-file}
 
 ```bash
 $ verum foreign-import --from lean4 \
     Mathlib/Algebra/Group/Basic.lean \
     --out imports/algebra-group-basic.vr
 
-# imports/algebra-group-basic.vr kini berisi satu deklarasi Verum
-# berbadan `@axiom` per teorema Mathlib, yang diatribusikan kembali ke
-# nomor baris aslinya.
+# imports/algebra-group-basic.vr kini berisi satu kerangka
+# deklarasi Verum per item Mathlib yang diekstrak, diatribusikan melalui
+# @framework(lean_mathlib4, "<source>:<line>").
 ```
 
 ### Keluaran JSON untuk perkakas {#json-output-for-tooling}
@@ -159,10 +175,12 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 
 ## Kontrak ekstraksi per sistem {#per-system-extraction-contract}
 
-Pengimpor mengekstrak **pernyataan** (tanda tangan + proposisi);
-badan bukti diakui sebagai `@axiom`. Ekstraksi tingkat pernyataan
-mengisi korpus Verum dengan inventaris teorema eksternal; penerjemahan
-term bukti penuh belum diimplementasikan.
+Pengimpor mengekstrak **pernyataan** (jenis deklarasi, nama, jalur cakupan,
+baris sumber, dan teks pernyataan eksternal verbatim); badan bukti tidak
+diterjemahkan dan dipancarkan sebagai placeholder `proof by axiom;` (dengan
+item `Definition` / `def` dipetakan ke kerangka `axiom` yang buram). Ekstraksi
+tingkat pernyataan mengisi korpus Verum dengan inventaris teorema eksternal;
+penerjemahan term bukti penuh belum diimplementasikan.
 
 ### Coq {#coq}
 
@@ -208,28 +226,30 @@ teorema mana saja yang didelegasikan Verum ke fondasi eksternal
 yang mana. Dikombinasikan dengan generator makalah otomatis, artefak terbitan
 Anda mengutip sumber sistem eksternal sebagai batas kepercayaan kelas satu.
 
-## Reproduksibilitas dua arah {#bidirectional-reproducibility}
+## Hubungan dengan `verum export` {#relationship-to-verum-export}
 
-Bersama `verum export`, perintah ini menutup
-lingkaran netral-fondasi:
+`verum foreign-import` adalah **alur kerja impor pernyataan satu arah** dari
+berkas eksternal Coq, Lean 4, Mizar, dan Isabelle menjadi kerangka `.vr` Verum:
 
 ```text
-   sumber eksternal               korpus Verum                  target eksternal
-   (Coq / Lean4 /                                                (Coq / Lean4 /
-    Mizar / Isabelle)                                             Dedukti / Metamath)
+   sumber eksternal               korpus Verum                    pemeriksaan natif Verum
+   (Coq / Lean 4 /                (kerangka .vr dengan            (verum verify /
+    Mizar / Isabelle)              atribusi @framework)            pemutaran ulang bukti natif)
        │                              │                                │
-       │  verum foreign-import        │  verum export                  │
-       └────────────────────────────► │ ─────────────────────────────► │
-                                      │
-                                      │  badan bukti sisi Verum
-                                      │  (atau dipertahankan sebagai @axiom)
+       │  verum foreign-import        │  terjemahkan pernyataan &      │
+       └────────────────────────────► │  ganti `proof by axiom;` ────► │
 ```
 
-Teorema yang dibuktikan di Verum dapat diekspor ke Lean; teorema yang dibuktikan
-di Lean dapat diimpor ke Verum dan dibuktikan (ulang) oleh kernel Verum.
-Ketidaksepakatan pada langkah mana pun adalah bug di suatu tempat dalam rantai —
-**pemeriksaan konsistensi lintas-sistem** menggunakan identitas bolak-balik untuk
-menemukan bug di kernel salah satu sistem.
+Saat ini perintah ini **tidak** membentuk lingkaran bolak-balik dua arah dengan
+`verum export`. `verum export` mengaktifkan `typed-ir` dan `owl2-fs` serta
+**menolak** target bukti eksternal (`coq`, `lean`, `dedukti`, `agda`, dan
+`metamath`) sebelum membuat berkas keluaran karena penerjemahan bukti yang
+mempertahankan pernyataan secara persis ke target tersebut belum
+diimplementasikan. Lihat
+**[Verifikasi → ekspor bukti](/id/docs/verification/proof-export)** untuk
+batasan ekspor dan
+**[Pemutaran ulang bukti natif](/id/docs/tooling/native-proof-replay)** untuk
+memeriksa ulang bukti yang diterjemahkan secara natif di Verum.
 
 ## Penggunaan CI {#ci-usage}
 
@@ -247,7 +267,9 @@ diff yesterday.json today.json
 ## Referensi silang {#cross-references}
 
 - **[Verifikasi → ekspor bukti](/id/docs/verification/proof-export)**
-  — arah sebaliknya (Verum → eksternal).
+  — batasan ekspor saat ini (`verum export` mengaktifkan `typed-ir` dan
+  `owl2-fs` serta menolak target bukti eksternal `coq`, `lean`, `dedukti`,
+  `agda`, dan `metamath` sebelum menulis).
 - **[Verifikasi → aksioma kerangka kerja](/id/docs/verification/framework-axioms)**
   — arti atribusi `@framework(...)` dan bagaimana permukaan audit
   menggunakannya.

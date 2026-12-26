@@ -4,7 +4,7 @@ title: "Kiểu dữ liệu đại số"
 description: "Tài liệu Verum: Kiểu dữ liệu đại số."
 locale: "vi"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "4649293076f791b0"
+canonicalSha256: "af1665157e7c3cd4"
 slug: "/vi/docs/verification/adt-encoding"
 ---
 
@@ -137,10 +137,10 @@ Bộ dịch `match` hạ bậc biểu thức xuống một chuỗi `ite` sử d�
 
 **Giới hạn hiện tại** (chưa được xử lý bởi phép mã hóa hàm tạo không mang tải):
 
-* Biến thể có đối số tải trọng — `Some(T)`, `Cons(T, List<T>)`.
-  Phép mã hóa hiện tại có thể khẳng định `None != Some` vì các tham chiếu
+* Biến thể có đối số tải trọng — `Maybe.Some(T)`, `Cons(T, List<T>)`.
+  Phép mã hóa hiện tại có thể khẳng định `Maybe.None != Maybe.Some` vì các tham chiếu
   hàm tạo là những ký hiệu SMT phân biệt, nhưng không thể phân tách một
-  hạng tử `Some(v)` và suy luận trên `v`.
+  hạng tử `Maybe.Some(v)` và suy luận trên `v`.
 * Tính bằng cấu trúc theo mô-đun đối số hàm tạo — hai hạng tử
   `Cons(1, [2,3])` bằng nhau vì các thành phần của chúng bằng nhau.
 * Nguyên lý đệ quy quy nạp — `∀c: T. P(c)` được quy về lập luận theo
@@ -183,11 +183,13 @@ Phép mã hóa bảo toàn tính đúng đắn theo cấu trúc:
 * Các tiên đề đầy đủ phát biểu một phép tuyển trên các hàm tạo đã khai
   báo — đúng đắn đối với mọi kiểu biến thể đóng. Verum không có các biến
   thể mở / có thể mở rộng tại lớp này.
-* Các mệnh đề sai đều thất bại: `theorem c: Color => c == Red || c == Green`
-  (thiếu Blue) báo cáo chính xác một phản ví dụ `c = Blue`.
+* Các mệnh đề sai đều thất bại:
+  `theorem missing_blue(c: Color): c == Color.Red || c == Color.Green { proof by auto }`
+  (bỏ sót `Color.Blue`) báo cáo chính xác một phản ví dụ `c = Color.Blue`.
 
-Mỗi lần sửa đổi chạm vào phép mã hóa này đều đi kèm với một kiểm thử hồi
-quy tính đúng đắn bằng định lý sai nhằm xác nhận hành vi từ chối.
+Các kiểm thử hồi quy tính đúng đắn bằng định lý sai xác minh rằng việc bỏ sót
+bất kỳ hàm tạo nào đã khai báo sẽ khiến nghĩa vụ bị từ chối kèm theo biến thể
+bị thiếu làm phản ví dụ.
 
 ## Chỉ dẫn hiện thực hóa {#implementation-pointers}
 

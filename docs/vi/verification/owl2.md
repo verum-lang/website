@@ -4,7 +4,7 @@ title: "Tích hợp OWL 2"
 description: "Tài liệu Verum: Tích hợp OWL 2."
 locale: "vi"
 canonicalId: "verification/owl2"
-canonicalSha256: "9a0411de993e8cbf"
+canonicalSha256: "11f7489b038e7370"
 slug: "/vi/docs/verification/owl2"
 ---
 
@@ -15,8 +15,8 @@ slug: "/vi/docs/verification/owl2"
 > Pellet / FaCT++ / ELK / Konclude phơi bày là một thành phần công dân
 > trong thư viện chuẩn của Verum — mọi toán tử từ khuyến nghị W3C
 > OWL 2 Functional Style đều tồn tại dưới dạng tiên đề định danh
-> `@framework(owl2_fs, "Shkotin 2019. ...")` được liệt kê bởi lệnh
-> `verum audit --framework-axioms --by-lineage owl2_fs`.
+> `@framework(owl2_fs, "Shkotin 2019. ...")` được `verum audit --framework-axioms`
+> liệt kê dưới nhóm khung `owl2_fs`.
 
 Trang này trình bày toàn diện về ngăn xếp OWL 2. Tài liệu kết hợp
 [hệ thống tiên đề framework](framework-axioms.md) (cung cấp kỷ luật
@@ -43,7 +43,7 @@ và *một bộ suy luận DL hộp đen không có liên kết hình thức v�
   Verum, nhờ mã hóa trực tiếp từng dòng từ
   [Shkotin 2019 (DS2HOL)](https://github.com/ashkotin/ds2hol), Bảng 1–10.
 - **Ranh giới tin cậy** — dấu chân phụ thuộc OWL 2 của bất kỳ kho ngữ liệu
-  nào đều được liệt kê bằng `verum audit --framework-axioms --by-lineage owl2_fs`,
+  nào đều được liệt kê dưới `owl2_fs` bằng `verum audit --framework-axioms`,
   tương tự như mọi framework khác của Verum.
 - **Tọa độ MSFS** — các định lý OWL 2 nằm tại `(owl2_fs, ν=1, τ=intensional)`
   trong dàn Diakrisis; việc kết hợp liên framework (ví dụ: các chứng minh
@@ -106,9 +106,9 @@ thay vì đưa thêm hạ tầng mới.
 
 | Tầng | Mô-đun | Vai trò |
 |---|---|---|
-| **L1 — Framework ngữ nghĩa** | `core.math.frameworks.owl2_fs` | 64 tiên đề tin cậy `@framework(owl2_fs, ...)` bao phủ Bảng 1–10 của Shkotin, cộng thêm phép toán nguyên thủy lượng từ số lượng `count_o` |
+| **L1 — Framework ngữ nghĩa** | `core.math.frameworks.owl2_fs` | 65 tiên đề tin cậy `@framework(owl2_fs, ...)` (64 toán tử W3C OWL 2 FS bao phủ Bảng 1–10 của Shkotin cộng thêm `count_o_spec`) và phép toán nguyên thủy lượng từ số lượng `count_o` |
 | **L2 — Thuộc tính từ vựng** | bảy thuộc tính định kiểu `Owl2*Attr` | bảo toàn từ vựng OWL 2 ở mã nguồn để khứ hồi (round-trip) giống hệt từng byte với các bộ suy luận bên ngoài |
-| **L3 — Nghĩa vụ kiểm chứng** | thang `@theorem` + `@verify(...)` | kiểm tra bao hàm, phân loại, nhất quán được điều phối theo bảng định tuyến chuẩn |
+| **L3 — Nghĩa vụ kiểm chứng** | các khai báo `theorem` + thang `@verify(...)` | kiểm tra bao hàm, phân loại, nhất quán được điều phối theo bảng định tuyến chuẩn |
 
 ### 3.1 Tầng 1 — gói framework ngữ nghĩa {#3-1-layer-1-semantic-framework-package}
 
@@ -117,11 +117,11 @@ OWL 2 FS dưới dạng tiên đề định danh:
 
 | Mô-đun con | Shkotin §X.Y / Bảng | Toán tử |
 |---|---|---|
-| `types` | §Notation | Individual (loại `o`), Literal (loại `d`), tiên đề `count_o` (1) |
+| `types` | §Notation | Individual (loại `o`), Literal (loại `d`), tiên đề `count_o_spec` (1) |
 | `count` | §21.5 | hàm `count_o` + chẩn đoán `E_OWL2_UNBOUNDED_COUNT` |
 | `object_property` | §2.2.1 Bảng 1 | `ObjectInverseOf` (1) |
 | `data_range` | §2.2.2 Bảng 3 | `DataIntersectionOf`, `DataUnionOf`, `DataComplementOf`, `DataOneOf`, `DatatypeRestriction` (5) |
-| `class_expr` | §2.2.3 Bảng 4 | `ObjectIntersectionOf`, `ObjectUnionOf`, `ObjectComplementOf`, `ObjectOneOf`; 8 ràng buộc thuộc tính đối tượng; 8 ràng buộc thuộc tính dữ liệu; 4 ràng buộc miền giá trị phủ định (24) |
+| `class_expr` | §2.2.3 Bảng 4 | `ObjectIntersectionOf`, `ObjectUnionOf`, `ObjectComplementOf`, `ObjectOneOf`; 8 ràng buộc thuộc tính đối tượng; 9 ràng buộc thuộc tính dữ liệu; 4 ràng buộc miền giá trị phủ định (25) |
 | `class_axiom` | §2.3.1 Bảng 5 | `SubClassOf`, `EquivalentClasses`, `DisjointClasses`, `DisjointUnion` (4) |
 | `object_property_axiom` | §2.3.2 Bảng 6 | phân cấp + chuỗi (3) + tương đương/rời nhau (2) + miền xác định/miền giá trị (2) + 7 cờ đặc trưng = 14 |
 | `data_property_axiom` | §2.3.3 Bảng 7 | Sub / Equivalent / Disjoint / Domain / Range / Functional (6) |
@@ -136,11 +136,11 @@ Mỗi tiên đề là một **điểm đánh dấu ranh giới tin cậy**:
 public axiom SubClassOf() -> Bool ensures true;
 ```
 
-Thân tiên đề tuân theo kỷ luật trích dẫn: `verum audit --framework-axioms
---by-lineage owl2_fs` liệt kê dấu chân OWL 2 của bất kỳ kho ngữ liệu nào,
-được nhóm theo xuất xứ từ bảng của Shkotin. Nhật ký kiểm toán ghi lại
-chính xác những toán tử OWL 2 nào mà kho ngữ liệu phụ thuộc vào — không có
-bất kỳ phụ thuộc ẩn nào.
+Thân tiên đề tuân theo kỷ luật trích dẫn: `verum audit --framework-axioms`
+liệt kê dấu chân `owl2_fs` của bất kỳ kho ngữ liệu nào kèm theo trích dẫn bảng
+Shkotin của từng tiên đề (và `--format json` xuất ra báo cáo JSON có cấu trúc
+để lọc theo tên khung). Nhật ký kiểm toán ghi lại chính xác những toán tử
+OWL 2 nào mà kho ngữ liệu phụ thuộc vào — không có bất kỳ phụ thuộc ẩn nào.
 
 ### 3.2 Tầng 2 — họ thuộc tính định kiểu (`Owl2*Attr`) {#3-2-layer-2-typed-attribute-family-owl2attr}
 
@@ -185,7 +185,7 @@ public fn ancestor_of(a: Person, b: Person) -> Bool { ... }
 
 Mọi bộ phân tích cú pháp thuộc tính đều **từ chối** lỗi gõ nhầm thay vì âm
 thầm bỏ qua — `@owl2_property(domian = Person, ...)` (gõ nhầm từ `domain`)
-trả về `Maybe::None` từ bộ phân tích thuộc tính. Lượt xử lý chi tiết hóa
+trả về `Maybe.None` từ bộ phân tích thuộc tính. Lượt xử lý chi tiết hóa
 (elaboration) sẽ đưa `None` đó lên thành một chẩn đoán ngay tại thời điểm
 phân tích cú pháp. Đây là nguyên tắc bất di bất dịch: chấp nhận âm thầm
 một lỗi gõ nhầm sẽ khiến một ontology sai sót biên dịch lọt qua.
@@ -294,8 +294,8 @@ hàm đi kèm `count_o_unbounded` trả về `Maybe<Int>`:
 
 ```verum
 match count_o_unbounded(maybe_domain, pred) {
-    Some(n) => print(f"count = {n}"),
-    None    => panic(E_OWL2_UNBOUNDED_COUNT),
+    Maybe.Some(n) => print(f"count = {n}"),
+    Maybe.None    => panic(E_OWL2_UNBOUNDED_COUNT),
 }
 ```
 
@@ -440,9 +440,11 @@ public type Person is { ... };
 
 // Một kiểm tra bao hàm.
 @verify(formal)
-@theorem
-public fn person_is_animal(p: Person) -> (p is Animal);
-    proof by simp[SubClassOf, owl2_subclass_chain];
+public theorem person_is_animal(p: Person)
+    ensures p is Animal
+{
+    proof by simp
+}
 ```
 
 Trình biên dịch thực hiện:
@@ -612,10 +614,18 @@ cần lặp lại IRI ở từng tiên đề.
 Mọi tập hợp đóng góp vào phần thân đều được sắp xếp theo thứ tự chữ cái.
 Cùng một dự án sẽ tạo ra các byte giống hệt nhau qua các lần chạy, các hệ
 thống tệp và các nền tảng khác nhau — biến kết quả xuất thành một tạo phẩm
-thân thiện với CI.
-`verum export --to owl2-fs > old.ofn ; … edit … ;
-verum export --to owl2-fs > new.ofn ; diff old.ofn new.ofn`
-tạo ra một bản diff tối thiểu làm nổi bật chính xác thay đổi của người
+thân thiện với CI. Mặc định `verum export --to owl2-fs` ghi vào
+`certificates/owl2-fs/export.ofn`; truyền `-o <PATH>` để chỉ định đường dẫn
+tệp tường minh:
+
+```bash
+verum export --to owl2-fs -o old.ofn
+# ... chỉnh sửa các khai báo ontology ...
+verum export --to owl2-fs -o new.ofn
+diff old.ofn new.ofn
+```
+
+Điều này tạo ra một bản diff tối thiểu làm nổi bật chính xác thay đổi của người
 dùng.
 
 Bước khử đối xứng trong quá trình phát `DisjointClasses` đáng chú ý: đồ
@@ -643,19 +653,19 @@ Các cờ đặc trưng ánh xạ trực tiếp tới tên tiên đề W3C chu�
 
 ### 8.4 Khứ hồi với các công cụ bên ngoài {#8-4-round-trip-with-external-tools}
 
-Cặp lệnh `verum export --to owl2-fs` / `verum import --from owl2-fs` thực
+Cặp lệnh `verum export --to owl2-fs` / `verum import --from owl2-fs <file.ofn>` thực
 hiện khứ hồi qua mọi bộ suy luận OWL 2 phổ biến. Hợp đồng cho tính đồng
 nhất khứ hồi: một tệp `foaf.owl` tương thích Pellet được nạp qua
 `verum import` và xuất lại qua `verum export` tạo ra đầu ra giống hệt từng
-byte với đầu vào. Cổng kiểm tra `verum audit --round-trip --by-lineage owl2_fs`
-cưỡng chế tính chất này tại thời điểm kiểm toán.
+byte với đầu vào. `verum audit --round-trip` kiểm toán các điểm đánh dấu
+khứ hồi ở cấp kho ngữ liệu cùng với các phép kiểm tra xuất/nhập OWL 2 của dự án.
 
 ---
 
 ## 9. Quy trình CLI {#9-cli-workflow}
 
 ```bash
-verum audit --framework-axioms                        # dấu chân OWL 2
+verum audit --framework-axioms                        # dấu chân OWL 2 (dưới owl2_fs)
 verum audit --coord                                    # phép chiếu tọa độ MSFS
 verum audit --owl2-classify                            # phân loại nhận thức đồ thị (§7)
 verum audit --hygiene                                  # vệ sinh khớp nối (articulation hygiene)
@@ -663,7 +673,7 @@ verum audit --epsilon                                  # phân bố ε Actic (g�
 verum audit --hygiene-strict                           # vệ sinh ràng buộc (CI)
 verum verify --mode proof                              # bao hàm / phân loại
 verum export --to owl2-fs                              # trình phát OWL 2 FS (§8)
-verum import --from owl2-fs                            # trình nhập OWL 2 FS
+verum import --from owl2-fs ontology.ofn               # trình nhập OWL 2 FS
 ```
 
 `verum audit --epsilon` nhận diện `ε_classify` là phép toán nguyên thủy
@@ -702,7 +712,7 @@ Cùng mẫu cầu nối này mở rộng ra phần còn lại của bộ sáu n�
 
 Cầu nối thuận `owl2_to_htt.vr` được ghép cặp với `htt_to_owl2.vr` (31 điểm
 đánh dấu theo mỗi chiều). Cặp này được đăng ký dưới tên
-`MORITA_PAIR_OWL2_HTT` trong `core.theory_interop.bridges/mod.vr` và được
+`MORITA_PAIR_OWL2_HTT` trong `core/theory_interop/bridges/mod.vr` và được
 tiêu thụ bởi tiên đề **duy nhất, thống nhất** `bridge_round_trip_property`
 làm nền tảng cho mọi cặp Morita mà Verum phát hành. Không có bộ phân loại
 độ trung thực riêng cho từng cầu nối hay mô-đun khứ hồi riêng cho từng cầu
@@ -719,14 +729,15 @@ không có mã mẫu dư thừa.
 Ngăn xếp OWL 2 cung cấp các hợp đồng quan sát được sau đây:
 
 1. **Tính đồng nhất khứ hồi.** `foaf.owl` tương thích Pellet →
-   `verum import` → `verum export` tạo ra đầu ra giống hệt từng byte. Được
-   cưỡng chế bởi `verum audit --round-trip --by-lineage owl2_fs`.
+   `verum import --from owl2-fs` → `verum export --to owl2-fs` tạo ra đầu ra
+   giống hệt từng byte.
 2. **Sự đồng thuận của bộ suy luận trên các kho ngữ liệu chuẩn.** Quá trình
    phân loại kho ngữ liệu y khoa SNOMED-CT tạo ra cùng một hệ phân cấp lớp
    như HermiT.
 3. **Tính đầy đủ của nhật ký kiểm toán.**
-   `verum audit --framework-axioms --by-lineage owl2_fs` liệt kê mọi toán
-   tử OWL 2 được sử dụng kèm trích dẫn bảng/hàng từ Shkotin 2019.
+   `verum audit --framework-axioms` (với `--format json` để lọc tự động theo
+   `owl2_fs`) liệt kê mọi toán tử OWL 2 được sử dụng kèm trích dẫn bảng/hàng
+   từ Shkotin 2019.
 4. **Tính không can nhiễu liên framework.** Một kho ngữ liệu Verum kết hợp
    các định lý `@framework(lurie_htt, …)` với các ontology
    `@framework(owl2_fs, …)` biên dịch và kiểm chứng trơn tru.

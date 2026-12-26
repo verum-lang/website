@@ -1,26 +1,27 @@
 ---
-title: "Tính nhất quán vận hành (bản xem trước thư viện chuẩn VVA-6)"
+title: "Tính nhất quán vận hành (bề mặt thư viện chuẩn VVA-6)"
 sidebar_position: 20
-description: "Tài liệu Verum: Tính nhất quán vận hành (bản xem trước thư viện chuẩn VVA-6)."
+description: "Vật mang thư viện chuẩn, phán quyết khả quyết ba giá trị và các mức kiểm chứng cho tính nhất quán vận hành alpha-cert / epsilon-cert."
 locale: "vi"
 canonicalId: "verification/coherence"
-canonicalSha256: "26eb6cd71c3339b1"
+canonicalSha256: "57d4b9c9585abee3"
 slug: "/vi/docs/verification/coherence"
 ---
 
-# Tính nhất quán vận hành (bản xem trước thư viện chuẩn VVA-6, M4.E) {#operational-coherence-vva-6-stdlib-preview-m4-e}
+# Tính nhất quán vận hành (bề mặt thư viện chuẩn VVA-6) {#operational-coherence-vva-6-stdlib-surface}
 
-Chương **VVA-6** thuộc Phần B của VVA đòi hỏi một quy tắc nhân quyết
-định tương ứng α-cert ⟺ ε-cert (tính đối ngẫu AC/OC từ MSFS §10 +
-Diakrisis 18.T₁ / 18.T₂ / 18.T₃). Quy tắc nhân đầy đủ đang bị chặn bởi
-bản tiền ấn ở lớp nhân; **M4.E** cung cấp bề mặt phía thư viện chuẩn để
-quy tắc nhân sẽ gắn khớp vào khi nó hoàn tất.
+Chương **VVA-6** thuộc Phần B của VVA quy định một kỷ luật nhất quán vận
+hành liên hệ giữa α-chứng chỉ và ε-chứng chỉ (tính đối ngẫu AC/OC từ MSFS §10
+và Diakrisis 18.T₁ / 18.T₂ / 18.T₃). Trong khi quy tắc quyết định đầy đủ ở
+mức nhân vẫn đang chờ hoàn thiện, thư viện chuẩn cung cấp giao thức vật mang
+định kiểu, biểu diễn chứng kiến khứ hồi, phán quyết khả quyết ba giá trị và
+bề mặt mức kiểm chứng mà cả mã người dùng lẫn bộ duyệt kiểm toán cùng tiêu thụ.
 
-## Thang kiểm chứng ba chiến lược {#three-strategy-verify-ladder}
+## Các chiến lược nhất quán trên thang kiểm chứng {#coherent-strategies-on-the-verification-ladder}
 
-Các chiến lược `@verify(...)` tương ứng đã có mặt ở phía Rust
-(`verum_ast::attr::VerificationMode`) và nay được phản chiếu trong thư
-viện chuẩn Verum (`core/verify/level.vr::VerificationLevel`):
+Ba chiến lược nhất quán vận hành được định nghĩa giống hệt nhau trong AST của
+trình biên dịch (`verum_ast::attr::VerificationMode`) và trong thư viện chuẩn
+(`core.verify.level.VerificationLevel`):
 
 | Chiến lược | ν | Hành vi |
 |---|:-:|---|
@@ -28,24 +29,30 @@ viện chuẩn Verum (`core/verify/level.vr::VerificationLevel`):
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + bộ giám sát ε lúc chạy. Giới hạn theo vết; ≤ 5 phút |
 | `@verify(coherent)` | ω·2+5 | Kiểm tra hai chiều α/ε (nghiêm ngặt). Thời gian mũ đơn; ≤ 30 phút |
 
-Trước M4.E, `VerificationLevel` của thư viện chuẩn chỉ có 9 chiến lược
-cơ bản; bộ ba Coherent chỉ tồn tại ở phía Rust, tạo ra sự lệch pha giữa
-thư viện chuẩn và Rust. Sau M4.E, cả hai phía cùng thống nhất trên 12
-biến thể (Runtime / Static / Fast / Formal / Proof / Thorough / Reliable /
-Certified / **CoherentStatic / CoherentRuntime / Coherent** /
-Synthesize).
+Cả hai phía đều cung cấp đầy đủ 12 biến thể mức kiểm chứng (`Runtime`, `Static`,
+`Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
+`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`).
 
-Vị từ mới `requires_coherence_checker(level)` trả về `true` khi và chỉ
-khi mức độ là một trong ba biến thể Coherent — được nhánh điều phối SMT
-`verum_smt::coherence` dùng để định tuyến sang bộ kiểm tra tính nhất
-quán vận hành thay cho danh mục (portfolio) chuẩn.
+Vị từ `requires_coherence_checker(level)` trả về `true` khi và chỉ khi `level`
+là một trong ba biến thể Coherent, cho phép bộ điều phối kiểm chứng
+(`verum_smt::coherence`) định tuyến riêng các nghĩa vụ nhất quán vận hành
+khỏi danh mục (portfolio) SMT chuẩn.
 
 ## `core/verify/coherence.vr` — bề mặt thư viện chuẩn {#core-verify-coherence-vr-stdlib-surface}
 
-Mô-đun cung cấp:
+Mô-đun `core.verify.coherence` xuất khẩu chứng kiến khứ hồi, bộ phân loại
+phán quyết, giao thức vật mang hai chiều, các phép chiếu trợ giúp và thể hiện
+tham chiếu đồng nhất:
 
 ```verum
 mount core.verify.coherence;
+
+// Chứng kiến kiến thiết cho đồng nhất thức khứ hồi Diakrisis 108.T
+// α → ε(α) → α(ε(α)) ≃ α và đối ngẫu ε → α(ε) → ε(α(ε)) ≃ ε.
+@derive(Clone)
+public type RoundTripWitness is
+    | Identity
+    | Explicit { alpha_tag: Text, epsilon_tag: Text };
 
 // Bộ phân loại ba giá trị cho tương ứng α-cert ⟺ ε-cert.
 public type CoherenceVerdict is
@@ -53,11 +60,17 @@ public type CoherenceVerdict is
     | SemiDecidable { public bound: Text }
     | Undecidable { public reason: Text };
 
+public pure fn coherence_verdict_is_decidable(v: CoherenceVerdict) -> Bool;
+public pure fn coherence_verdict_tag(v: CoherenceVerdict) -> Text;
+
 public type CoherenceCert is protocol {
     fn theorem_identifier(&self) -> Text;
     fn articulation_witness(&self) -> &Articulation;
     fn enactment_witness(&self) -> &Enactment;
-    pure fn is_round_trip_id(&self) -> Bool;
+    pure fn round_trip_witness(&self) -> Maybe<RoundTripWitness>;
+    pure fn is_round_trip_id(&self) -> Bool {
+        self.round_trip_witness() is Maybe.Some(_)
+    }
     pure fn verdict(&self) -> CoherenceVerdict;
 };
 
@@ -68,47 +81,59 @@ public pure fn verify_alpha_epsilon_correspondence<C: CoherenceCert>(
 public pure fn cert_is_production_ready<C: CoherenceCert>(cert: &C) -> Bool;
 ```
 
+`CoherenceVerdict` cũng triển khai `PartialEq`, `Eq`, `Display`, và `Debug`.
+
+### Các biến thể của `RoundTripWitness` {#roundtripwitness-variants}
+
+* **`RoundTripWitness.Identity`** — chứng kiến đồng nhất kiến thiết tầm
+  thường khi α-cert và ε-cert trùng nhau theo cấu tạo (ví dụ, các thực thi
+  `epsilon(α)` tự động cảm sinh).
+* **`RoundTripWitness.Explicit { alpha_tag, epsilon_tag }`** — chứng kiến tường
+  minh mang cặp thẻ biểu đạt và thực thi xác lập sự tương đương khứ hồi.
+
 ### Các biến thể của `CoherenceVerdict` {#coherenceverdict-variants}
 
-* **`Decidable`** — định lý tiên đề hóa hữu hạn; cả α và ε đều dừng
-  trong thời gian mũ đơn theo Diakrisis 18.T₂. Đây là phán quyết mà
-  `audit-reports/round-trip.json` của kho ngữ liệu kỳ vọng cho một hàng
-  "sẵn sàng đưa vào sản xuất".
-* **`SemiDecidable { bound }`** — tồn tại thủ tục bán quyết định nhưng
-  không có cận dừng đồng nhất. Trường hợp phổ biến: phép tiên đề hóa
-  khung lý thuyết trải qua một bản số bất khả đạt (inaccessible cardinal —
-  Lurie HTT, Schreiber DCCT). `bound` là một văn bản trích dẫn mô tả hình
-  dạng của thủ tục bán quyết định.
-* **`Undecidable { reason }`** — tương ứng α-cert / ε-cert là bất khả
-  quyết trong trường hợp tổng quát. Trường hợp phổ biến: các định lý MSFS
-  nhận thức chồng phân loại (classifying-stack-aware) nơi bộ kiểm tra
-  tương đương chuẩn là đồng đệ quy đếm được (co-RE).
+* **`CoherenceVerdict.Decidable`** — định lý tiên đề hóa hữu hạn; cả α và ε đều
+  dừng trong thời gian mũ đơn theo Diakrisis 18.T₂. Đây là phán quyết kỳ vọng
+  cho một hàng nhất quán sẵn sàng đưa vào sản xuất.
+* **`CoherenceVerdict.SemiDecidable { bound }`** — tồn tại thủ tục bán quyết
+  định nhưng không có cận dừng đồng nhất (ví dụ, phép tiên đề hóa khung lý
+  thuyết trải qua một bản số bất khả đạt như Lurie HTT hoặc Schreiber DCCT).
+  `bound` mang văn bản trích dẫn mô tả hình dạng thủ tục bán quyết định.
+* **`CoherenceVerdict.Undecidable { reason }`** — tương ứng α-cert / ε-cert là
+  bất khả quyết trong trường hợp tổng quát (ví dụ, các định lý MSFS nhận thức
+  chồng phân loại nơi bộ kiểm tra tương đương chuẩn là co-RE).
+
+`coherence_verdict_is_decidable` chỉ trả về `true` cho
+`CoherenceVerdict.Decidable`. `coherence_verdict_tag` kết xuất `"Decidable"`,
+`"SemiDecidable"`, hoặc `"Undecidable"` cho đầu ra kiểm toán có cấu trúc.
 
 ### Các hàm truy cập của `CoherenceCert` {#coherencecert-accessors}
 
-Mỗi hàm truy cập mượn chứng chỉ. Các tham chiếu tới biểu đạt và thực
-thi của nó vẫn gắn liền với lần mượn đó. Cả một chứng chỉ cụ thể lẫn
-một `dyn CoherenceCert` được mượn đều hỗ trợ phân loại. Các hiện thực
-hóa phải giữ cho `is_round_trip_id` và `verdict` thuần túy (pure). Hàm
-kiểm chứng thứ nhất trả về phán quyết đã khai báo của chứng chỉ. Kiểm
-tra tính sẵn sàng sản xuất đòi hỏi cả đồng nhất thức vòng khép kín lẫn
-phán quyết khả quyết.
+Mỗi hàm truy cập mượn chứng chỉ; các tham chiếu tới biểu đạt và thực thi của
+nó vẫn gắn liền với lần mượn đó. Cả chứng chỉ cụ thể lẫn giá trị
+`dyn CoherenceCert` được mượn đều hỗ trợ phân loại. Các triển khai phải giữ
+cho `round_trip_witness`, `is_round_trip_id`, và `verdict` thuần túy (pure).
+
+`verify_alpha_epsilon_correspondence` trả về phán quyết đã khai báo của chứng
+chỉ, và `cert_is_production_ready` đòi hỏi cả một chứng kiến khứ hồi hiện diện
+(`is_round_trip_id()`) lẫn một phán quyết `CoherenceVerdict.Decidable`.
 
 | Hàm truy cập | Trả về | Chứng thực điều gì |
 |---|---|---|
 | `theorem_identifier()` | `Text` | Định danh ổn định cho định lý được chứng thực (được bộ duyệt kiểm toán dùng để đối chiếu chéo) |
 | `articulation_witness()` | `&Articulation` | Phép chiếu α-cert phía AC (khung + trích dẫn) |
 | `enactment_witness()` | `&Enactment` | Phép chiếu ε-cert phía DC (α được suy luận + ε) |
-| `is_round_trip_id()` | `Bool` | `true` khi và chỉ khi `α(ε(α)) ≃ α` VÀ `ε(α(ε)) ≃ ε` (Diakrisis 16.T₁₀ + 108.T) |
+| `round_trip_witness()` | `Maybe<RoundTripWitness>` | Chứng kiến kiến thiết cho `α(ε(α)) ≃ α` và `ε(α(ε)) ≃ ε`; `Maybe.None` khi chưa xác lập chứng kiến khứ hồi |
+| `is_round_trip_id()` | `Bool` | Truy vấn suy dẫn: `true` khi và chỉ khi `round_trip_witness()` là `Maybe.Some(_)` |
 | `verdict()` | `CoherenceVerdict` | Phân loại tính khả quyết ba giá trị |
 
 ## Thể hiện tham chiếu cụ thể {#concrete-reference-instance}
 
 `IdentityCoherenceCert` là thể hiện lắp vào dùng ngay cho trường hợp
-đồng nhất nhất quán tầm thường — các định lý có α-cert và ε-cert giống
-hệt nhau (ví dụ các định lý có ε là `epsilon(α)` tự động cảm sinh theo
-VVA §11.3, nơi `α(epsilon(α)) = α` là vòng khép kín tự động cảm sinh
-Diakrisis 108.T):
+đồng nhất nhất quán tầm thường — các định lý có α-cert và ε-cert trùng nhau
+(ví dụ các định lý có ε là `epsilon(α)` tự động cảm sinh theo VVA §11.3, nơi
+`α(epsilon(α)) = α` là vòng khép kín tự động cảm sinh Diakrisis 108.T):
 
 ```verum
 public fn identity_coherence_cert(
@@ -118,33 +143,32 @@ public fn identity_coherence_cert(
 ) -> IdentityCoherenceCert;
 ```
 
-Thể hiện này luôn báo cáo `is_round_trip_id() == true` và
-`verdict() == Decidable` — các thực thi tự động cảm sinh được tiên đề
-hóa hữu hạn theo Diakrisis 18.T₂.
+`IdentityCoherenceCert` trả về `Maybe.Some(RoundTripWitness.Identity)` từ
+`round_trip_witness()`, `true` từ `is_round_trip_id()`, và
+`CoherenceVerdict.Decidable` từ `verdict()`.
 
-## Ghi chú kiến trúc — gắn khớp quy tắc nhân {#architectural-note-kernel-rule-docking}
+## Bộ duyệt kiểm toán và ranh giới quy tắc nhân {#audit-walker-and-kernel-rule-boundary}
 
-Trước M4.E, các đánh dấu `@verify(coherent)` tương ứng trong kho ngữ
-liệu MSFS / Diakrisis được điều phối qua `verum audit --coherent` và báo
-`Status::Pending` cho mọi hàng — bề mặt kiểm toán đã có mặt trước khi
-vật mang ở thư viện chuẩn ra đời. Sau M4.E:
+`verum audit --coherent` (và `--format json`) quét các khai báo dự án để tìm
+chú thích `@verify(coherent)`, `@verify(coherent_static)`, và
+`@verify(coherent_runtime)`. Trong khi quy tắc tương ứng hai chiều ở mức nhân
+vẫn đang chờ hoàn thiện, bộ duyệt kiểm toán liệt kê từng khai báo khớp với
+`"status": "Pending"`:
 
-1. Giao thức mang đã nằm đúng vị trí.
-2. Mã người dùng có thể khởi tạo các thể hiện cụ thể.
-3. Bộ duyệt kiểm toán có thể phân loại tính khả quyết một cách chính xác
-   khi quy tắc nhân hoàn tất.
+```bash
+verum audit --coherent
+verum audit --coherent --format json
+```
 
-Khi quy tắc nhân đầy đủ của VVA-6 hoàn tất (phụ thuộc bản tiền ấn), hàm
-thuần túy `verify_alpha_epsilon_correspondence` sẽ trở thành một phán
-đoán được nhân kiểm tra lại. Trước khi có quy tắc đó, nó là bề mặt dạng
-thư viện chuẩn mà bộ duyệt kiểm toán điều phối vào; sau khi có quy tắc,
-nó vẫn giữ nguyên là chính hàm đó nhưng được nhân kiểm tra lại tại mọi
-điểm gọi.
+Mã người dùng có thể khởi tạo các thể hiện `CoherenceCert` cụ thể thông qua
+`core.verify.coherence` ngay hôm nay, và `verify_alpha_epsilon_correspondence`
+cung cấp chữ ký điểm gọi ổn định để bước kiểm tra tương ứng do nhân kiểm tra
+lại gắn khớp vào.
 
-## `core/verify/level.vr` — mở rộng VerificationLevel {#core-verify-level-vr-extended-verificationlevel}
+## `core/verify/level.vr` — `VerificationLevel` {#core-verify-level-vr-verificationlevel}
 
-Enum `VerificationLevel` của thư viện chuẩn Verum đã được mở rộng từ 9
-lên 12 biến thể trong M4.E:
+`core.verify.level.VerificationLevel` cung cấp đầy đủ 12 chiến lược kiểm chứng
+theo thứ tự số thứ tự ν đơn điệu:
 
 ```verum
 public type VerificationLevel is
@@ -156,16 +180,17 @@ public type VerificationLevel is
     | Thorough         // ν = ω·2
     | Reliable         // ν = ω·2+1
     | Certified        // ν = ω·2+2
-    | CoherentStatic   // ν = ω·2+3  (MỚI M4.E)
-    | CoherentRuntime  // ν = ω·2+4  (MỚI M4.E)
-    | Coherent         // ν = ω·2+5  (MỚI M4.E)
+    | CoherentStatic   // ν = ω·2+3
+    | CoherentRuntime  // ν = ω·2+4
+    | Coherent         // ν = ω·2+5
     | Synthesize;      // ν ≤ ω·3+1
 ```
 
-Mọi khối `match` trong `level.vr` đã được rà soát lại cho đầy đủ
-(`parse_level`, `to_annotation`, `nu_omega_coeff`, `nu_finite_offset`,
-`emits_certificate`). Vị từ mới `requires_coherence_checker` trả về `true`
-cho ba biến thể Coherent:
+Mọi hàm trợ giúp phép chiếu trong `core/verify/level.vr` (`parse_level`,
+`to_annotation`, `nu_omega_coeff`, `nu_finite_offset`, `nu_render`,
+`requires_smt`, `allows_runtime_fallback`, `emits_certificate`,
+`requires_coherence_checker`, và `is_stricter_than`) đều xử lý đầy đủ 12 biến
+thể:
 
 ```verum
 public fn requires_coherence_checker(level: VerificationLevel) -> Bool {
@@ -178,18 +203,21 @@ public fn requires_coherence_checker(level: VerificationLevel) -> Bool {
 }
 ```
 
-`emits_certificate` cũng được cập nhật — `Coherent` giờ trả về `true`
-(nó phát ra một `CoherenceCert`); `CoherentStatic` / `CoherentRuntime`
-trả về `false` (chỉ có phán quyết SMT / giới hạn theo vết).
+Trong `emits_certificate`:
+
+* `VerificationLevel.Coherent` trả về `true` (phát ra một chứng kiến hai chiều
+  `CoherenceCert`).
+* `VerificationLevel.CoherentStatic` và `VerificationLevel.CoherentRuntime` trả
+  về `false` (chỉ có phán quyết SMT ký hiệu hoặc giám sát giới hạn theo vết lúc
+  chạy).
 
 ## Các bề mặt liên quan {#related-surfaces}
 
-* **[Kiểm chứng tiệm tiến](./gradual-verification.md)** — tài liệu tham
-  chiếu đầy đủ về thang 9 chiến lược (nay đã mở rộng lên 12 với các biến
-  thể Coherent).
-* **[`verum audit --coherent`](./actic-dual)** — bộ duyệt kiểm toán
-  tính nhất quán vận hành (bên tiêu thụ `CoherenceCert`).
-* **[Lớp đối ngẫu AC/OC](./actic-dual)** — các vật mang `Articulation` /
+* **[Kiểm chứng tiệm tiến](./gradual-verification.md)** — tài liệu tham chiếu
+  thang chiến lược kiểm chứng đầy đủ bao gồm các biến thể Coherent.
+* **[Giao thức kiểm toán](../architecture-types/audit-protocol.md)** — danh mục
+  các cổng `verum audit` bao gồm `verum audit --coherent`.
+* **[Lớp đối ngẫu AC/OC](./actic-dual.md)** — các vật mang `Articulation` /
   `Enactment` trong `core.action.*` làm nền tảng cho chứng kiến hai chiều.
-* **[Tọa độ MSFS](./msfs-coord)** — phép chiếu `(Framework, ν, τ)` cho
-  các định lý mang các mức kiểm chứng Coherent.
+* **[Tọa độ MSFS](./msfs-coord.md)** — phép chiếu `(Framework, ν, τ)` cho các
+  định lý mang các mức kiểm chứng Coherent.

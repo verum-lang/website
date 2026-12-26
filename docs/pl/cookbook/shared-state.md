@@ -3,7 +3,7 @@ title: Współdzielenie stanu między zadaniami
 description: Mutex, RwLock, aktorzy, kanały — wybór właściwego prymitywu.
 locale: "pl"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "eb80ba32107fd026"
+canonicalSha256: "444b1df056ebd630"
 slug: "/pl/docs/cookbook/shared-state"
 ---
 
@@ -198,7 +198,7 @@ zablokować albo zakleszczyć egzekutor:
 ```verum
 // NIE RÓB TEGO
 let mut guard = mu.lock().unwrap();
-let response = Http.get(url).await?;     // blokuje wywołujących przez await!
+let response = fetch_remote(&url).await?;     // blokuje wywołujących przez await!
 guard.commit(response);
 ```
 
@@ -210,7 +210,7 @@ let req = {
     let g = mu.lock().unwrap();
     g.build_request()
 };
-let response = Http.get(req.url).await?;
+let response = fetch_remote(&req.url).await?;
 {
     let mut g = mu.lock().unwrap();
     g.commit(response);

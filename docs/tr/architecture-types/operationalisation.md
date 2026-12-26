@@ -5,7 +5,7 @@ description: "ATS-V metodolojik kavramlarının Verum tarafında `public fn` ola
 slug: "/tr/docs/architecture-types/operationalisation"
 locale: "tr"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "88cf78e2559ad943"
+canonicalSha256: "43859954f568006b"
 ---
 
 # İşlemselleştirme — saf veri yardımcıları ve sağlamlık sabitleyicileri {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -341,7 +341,7 @@ public fn hash_block(block: &Block) -> Bytes32;
 ```
 
 `verum_kernel::arch_parse::parse_deterministic` tarafından ayrıştırılır
-(argümanlar `ArchParseError::InvalidValue` ile reddedilir).
+(argümanlar `ArchParseError.InvalidValue` ile reddedilir).
 Belirlenimcilik, yeniden oynatma doğrulamasının ve belirlenimci
 simülasyon testinin temelidir.
 
@@ -363,7 +363,7 @@ public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
 Dört alanın tümü zorunludur; herhangi birinin eksikliği
-`ArchParseError::MissingRequired` hatasına yol açar. Öznitelik
+`ArchParseError.MissingRequired` hatasına yol açar. Öznitelik
 ayrıştırıcısı parametresiz varyant yazılımlarını (`TimePoint.Now`, beş
 kanonik `Observer` varyantının tümünü, `ArchProposition.FoundationStable` /
 `PublicApiUnchanged` ve altı MAL modalitesinin tümünü: `Necessity`,

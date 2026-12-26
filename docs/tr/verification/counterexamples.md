@@ -4,7 +4,7 @@ title: Karşı Örnekler
 description: "Verum belgeleri: Karşı Örnekler."
 locale: "tr"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "76b8e2785694fa44"
+canonicalSha256: "4495b3ac34eb2716"
 slug: "/tr/docs/verification/counterexamples"
 ---
 
@@ -26,17 +26,15 @@ kısarak bakmakla geçirmeniz arasındaki farkı yaratır.
 
 ## 1. Karşı örnek ne zaman üretilir {#1-when-a-counterexample-is-emitted}
 
-Bu stratejilerden herhangi biri başarısızlık durumunda karşı örnek üretir:
-
-| Strateji     | Başarısızlık durumunda karşı örnek üretir mi?                                         |
-|--------------|---------------------------------------------------------------------------------------|
-| `Runtime`    | Hayır — çalışma zamanı iddiası doğrudan ihlal eden değerle panikler.                  |
-| `Static`     | Evet — karşı örnek içeren derleme hatası.                                             |
-| `Formal`     | Evet — karşı örnek içeren derleme hatası.                                             |
-| `Fast`       | Evet — ancak derleme sürelerini düşük tutmak için küçültme atlanır.                   |
-| `Thorough`   | Evet — küçültme ve hipotez azaltma geçişiyle birlikte.                                |
-| `Certified`  | Evet — küçültme ve hangi arka uçların uzlaştığını gösteren bir notla birlikte.        |
-| `Synthesize` | Sentezleyici aday döndürmez; "karşı örnek", kapalı biçimli gövdesi bulunmayan bir girdi sınıfıdır. |
+| Strateji | Başarısızlık durumunda çözücü karşı örneği üretir mi? |
+|---|---|
+| `runtime` | Hayır — çalışma zamanı iddiaları yürütme sırasında ihlal eden değerle panikler. |
+| `static` | SMT modeli yok — çözücü çağrılmadan sözdizimsel/veri akışı tanılamaları bildirilir. |
+| `fast` / `complexity_typed` / `formal` | Evet — çözücü olumsuzlanmış hedefte `sat` döndürdüğünde `verum verify` çıkarılan karşı örneği bildirir. |
+| `proof` | Bir taktik SMT'ye devretmedikçe SMT modeli yok; taktik hataları başarısız olan taktiği ve kalan hedefi bildirir. |
+| `thorough` / `reliable` / `certified` | Evet — `sat` durumunda çıkarılan karşı örneği bildirir (ve herhangi bir çapraz doğrulama uyuşmazlığını işaretler). |
+| `coherent_static` / `coherent_runtime` / `coherent` | SMT tarafından düşürülen α-yükümlülüklerinde evet; ε-izleyici / tutarlılık hataları kendi tutarlılık tanılamasını bildirir. |
+| `synthesize` | Karşı örnek modeli yok; sentez hiçbir aday gövdenin belirtimi sağlamadığını bildirir. |
 
 `unknown` döndüren yükümlülükler (çözücü zaman aşımına uğradı veya
 kaynak sınırına çarptı) karşı örnek ÜRETMEZ — çözücü karar veremedi,
@@ -47,117 +45,79 @@ onu `sat` sonucundan ayırt eden bir tanılama ile ayrıca bildirilir.
 
 ## 2. Bir karşı örneğin anatomisi {#2-anatomy-of-a-counterexample}
 
-Tam bir karşı örnek (`--counterexample=full` düzeyinde) şunları içerir:
+`verum verify` yanlışlanabilir bir sözleşme veya güvenlik
+yükümlülüğüyle karşılaştığında, çıkarılan modeli
+`CounterExample::format_with_suggestions` aracılığıyla işler:
 
 ```text
-error<E500>: contract violation — ensures clause failed
-  --> core/math/arith.vr:42:5
-   |
-40 | fn safe_div(a: Int, b: Int) -> Int
-41 |     requires b != 0
-42 |     ensures result == a / b
-   |     ^^^^^^^^^^^^^^^^^^^^^^^ this ensures clause is falsifiable
-43 | {
-44 |     a / b
-45 | }
-   |
-
 Counterexample:
-    a = -3
-    b = 2
-    result = -1   (expected: -2 for floor division, got -1 for truncation)
+  b = 0
 
-Contradiction:
-    a / b computes via truncation: -3 / 2 == -1
-    The ensures clause reads a / b symbolically as floor: -3 / 2 == -2
-    The two disagree at negative dividends.
+Violates: divisor is non-zero (division by zero)
 
-Source chain:
-    - `result == a / b`   at line 42:13 (ensures clause)
-    - body evaluates `a / b` via Int.div(a, b)  at line 44
-    - Int.div is truncating; floor_div available as separate intrinsic
-
-Suggested fixes:
-  1. Use `a.floor_div(b)` if you meant floor division.
-  2. Weaken the ensures to `a / b == result && (a < 0 && b > 0 ⇒ result * b >= a)`.
-  3. Extract a pure helper that models truncation correctly, so it
-     reflects.
-
-help: run `verum verify --counterexample=minimal core/math/arith.vr`
-      for the single-page version without source-chain detail.
+Suggestions:
+  • Add precondition: requires b != 0
 ```
 
-Dört alan (serbest değişken atamaları, çelişki, kaynak zinciri,
-önerilen düzeltmeler) farklı boru hattı aşamaları tarafından sırayla
-üretilir; gerçekleme yolu için §4'e bakın.
+İşlenen her karşı örnek en fazla üç blok içerir:
+
+1. **Değişken atamaları** (`Counterexample:`) — çözücü modelinden
+   çıkarılan sıralı `name = value` çiftleri (ihlal edilen yükümlülük
+   yalnızca sabitler içerdiğinde atlanır).
+2. **İhlal edilen kısıt** (`Violates:`) — modelin yanlışladığı
+   yükümlülük metni.
+3. **Öneriler** (`Suggestions:`) — ihlal edilen kısıttan ve atamalardan
+   türetilen isteğe bağlı yalın dil düzeltmeleri.
 
 ---
 
-## 3. Kipler {#3-modes}
+## 3. CLI ve JSON raporlaması {#3-cli-and-json-reporting}
 
-### 3.1 `none` {#3-1-none}
+`verum verify` başarısızlık durumunda karşı örnekleri doğrudan uçbirim
+raporuna yazdırır (`105` çıkış koduyla sonlanır). Aynı sonuçları CI
+panoları veya düzenleyici tümleştirmeleri için makine tarafından
+okunabilir JSON biçiminde yakalamak üzere bir dosyayı doğrularken
+`--export <PATH>` geçirin:
 
-Karşı örnek yazdırmayı bastırır; hatayı yine de üretir. Yapıtların
-ayrıca toplandığı CI boru hatları için kullanın.
-
-### 3.2 `minimal` (`Fast` içinde varsayılan) {#3-2-minimal-default-in-fast}
-
-Yalnızca serbest değişken atamaları. Değişken başına bir veya iki satır:
-
-```text
-Counterexample:
-    a = -3, b = 2, result = -1
+```bash
+verum verify src/arith.vr --function quotient --export report.json
 ```
 
-### 3.3 `standard` (`Static`, `Formal` içinde varsayılan) {#3-3-standard-default-in-static-formal}
-
-Serbest değişken atamaları + tek satırlık çelişki ifadesi. Kaynak
-zinciri yok, düzeltme önerisi yok.
-
-### 3.4 `full` (`Thorough`, `Certified` içinde varsayılan) {#3-4-full-default-in-thorough-certified}
-
-§2'de gösterildiği gibi dört alanın tümü.
-
-### 3.5 `json` {#3-5-json}
-
-Makine tarafından okunabilir. Biçim sürümler arasında kararlıdır
-(şema sürümlendirilmiştir). IDE tümleştirmeleri ve CI panoları için
-kullanışlıdır.
+`results[]` içindeki başarısız her girdi, işlenen modeli `counterexample`
+metin alanında taşır:
 
 ```json
 {
-  "schema_version": 1,
-  "file": "core/math/arith.vr",
-  "span": { "start": { "line": 42, "col": 5 }, "end": { "line": 42, "col": 28 } },
-  "clause": "ensures",
-  "assignments": [
-    { "name": "a", "value": -3, "type": "Int" },
-    { "name": "b", "value": 2, "type": "Int" },
-    { "name": "result", "value": -1, "type": "Int" }
-  ],
-  "contradiction": "a / b computes via truncation; ensures reads a / b as floor division",
-  "source_chain": [
-    { "file": "core/math/arith.vr", "line": 42, "col": 13, "reason": "ensures clause body" },
-    { "file": "core/math/arith.vr", "line": 44, "col": 5,  "reason": "body evaluates via Int.div" }
-  ],
-  "suggested_fixes": [ "use .floor_div", "weaken ensures", "extract a pure helper" ]
+  "function": "quotient",
+  "status": "failed",
+  "counterexample": "Counterexample:\n  b = 0\n\nViolates: divisor is non-zero (division by zero)\n"
 }
 ```
+
+Bir `inconclusive` veya `timeout` girdisi karşı örnek taşımaz çünkü
+çözücü yanlışlayan bir model üretmemiştir. Tam `--export` rapor şeması
+için [CLI iş akışı](./cli-workflow.md) sayfasına bakın.
+
+Rust kütüphanesi katmanında (`verum_smt::counterexample`), çağıranlar
+yapılandırılmış alanları doğrudan `CounterExample` üzerinde
+(`assignments: Map<Text, CounterExampleValue>`, `description: Text`,
+`violated_constraint: Text`) inceleyebilir ve çalışma zamanı güvenliği
+ihlallerini `FailureCategory::meta()` ile sınıflandırabilir.
 
 ---
 
 ## 4. Çıkarma boru hattı {#4-extraction-pipeline}
 
-Bir karşı örnek üç adımda oluşturulur. Bu bölümdeki her şey
-`verum_smt::counterexample` içinde yer alır.
+Bir karşı örnek `verum_smt::counterexample` içinde beş aşamada
+oluşturulur.
 
-### 4.1 Adım 1 ve 2 — Model çıkarma ve adlandırma {#4-1-steps-1-and-2-model-extraction-and-naming}
+### 4.1 Model çıkarma ve adlandırma {#4-1-model-extraction-and-naming}
 
 SMT katmanı `sat` döndürdüğünde, `CounterExampleExtractor::new`
 çözücünün modelini alır ve `extract(var_names, constraint)` modeli bir
 kez dolaşarak bildirim adı istenen değişkenlerden biriyle eşleşen
 sabitleri tutar ve her yorumu bir `CounterExampleValue` (`Int`, `Bool`,
-`Float`, `Text`, diziler) değerine dönüştürür.
+`Float`, `Text`, `Array`, `Record` veya `Unknown`) değerine dönüştürür.
 
 Çıkarma ve adlandırma iki ayrı geçiş değil AYNI geçiştir:
 `extract_value` bir sabiti modelin bildirimlerinde VERUM ADIYLA bulur,
@@ -166,7 +126,7 @@ dolayısıyla geri çevrilecek ayrı bir ham aşama yoktur.
 Gerçekleme: `verum_smt::counterexample::CounterExampleExtractor`
 — önce `new(&model)`, ardından `extract(&var_names, constraint)`.
 
-### 4.2 Adım 3 — Çelişki satırı {#4-2-step-3-the-contradiction-line}
+### 4.2 Açıklama biçimlendirme {#4-2-description-formatting}
 
 `CounterExample::new`, `description` alanını atamalardan ve ihlal
 edilen kısıttan türetir: boş bir atama eşlemi
@@ -180,16 +140,16 @@ Gerçekleme: `CounterExample::new` (özel `generate_description`
 yöntemi); kullanıcı için `CounterExample::format_with_suggestions`
 tarafından işlenir.
 
-### 4.4 Aşama 4 — Küçültme {#4-4-stage-4-minimization}
+### 4.3 Küçültme {#4-3-minimization}
 
 Verum küçültmeyi iki aşamada uygular — biri saf, biri çözücü destekli:
 
-**Aşama 4a: sözdizimsel küçültme** (her zaman uygulanır). Değişken adı
+**Aşama 1: sözdizimsel küçültme** (her zaman uygulanır). Değişken adı
 ihlal edilen kısıt dizgisinde geçmeyen her atamayı düşüren saf,
-geri çağırmasız geçiş. SMT çözücüleri sıklıkla kullanıcının hiç
-yazmadığı yardımcı yüklem sabitleri bildirir; sözdizimsel geçiş
-bunları temizleyerek karşı örneğin yalnızca ihlalin gerçekten bağlı
-olduğu değişkenlerden söz etmesini sağlar.
+geri çağırmasız geçiş (`CounterExample::minimize_syntactic`). SMT
+çözücüleri sıklıkla kullanıcının hiç yazmadığı yardımcı yüklem sabitleri
+bildirir; sözdizimsel geçiş bunları temizleyerek karşı örneğin yalnızca
+ihlalin gerçekten bağlı olduğu değişkenlerden söz etmesini sağlar.
 
 Sözcük sınırı eşleşmesi: `x` yalnızca kısıt içinde `x` tam bir
 tanıtıcı belirteci olarak geçtiğinde tutulur — `xyz` içindeki alt
@@ -198,13 +158,14 @@ tutucu kılar (yanlış pozitifler ucuzdur — kullanılmayan bir değişkeni
 tutarız; yanlış negatifler hatadır — ilgili bir değişkeni gizlemiş
 oluruz).
 
-**Aşama 4b: delta-hata ayıklama küçültmesi**
+**Aşama 2: delta-hata ayıklama küçültmesi**
 (`CounterExampleAnalyzer::minimize` üzerinden erişilen
 `CounterExampleMinimizer::minimize`). Çağıran tarafından sağlanan bir
 `is_failing` yüklemini alır ve atamaları tek tek düşürerek, bir
 değişkeni yalnızca çıkarılması yükümlülüğün başarısız olmasını
 durdurduğunda tutar. Yeniden çözmenin gerçekleştiği yer bu yüklemdir,
-dolayısıyla maliyet bu geçişe değil çağırana aittir.
+dolayısıyla hem maliyet hem de sorgu başına zaman aşımı
+`CounterExampleMinimizer`'ın kendisine değil çağırana aittir.
 
 Boru hattı bileşimi: `extract → minimize_syntactic → minimize`.
 Sözdizimsel geçiş, delta-hata ayıklama geçişi için girdi alanını
@@ -214,9 +175,10 @@ daraltır; yüklem sağlamayan bir çağıran yalnızca sözdizimsel geçişi
 Azaltmalar ATAMA başınadır (bir değişkeni düşür ve yeniden test et).
 Bir değişken içinde değer daraltma — bir tam sayıyı sıfıra doğru ikili
 aramayla küçültme, bir `List<T>` yapısını öğe öğe daraltma —
-gerçeklenmemiştir ve geçiş üzerinde bir zaman aşımı da yoktur.
+gerçeklenmemiştir ve küçültücü geçişi üzerinde ayrı bir yerleşik
+zaman aşımı da yoktur.
 
-### 4.5 Adım 4 — Öneriler {#4-5-step-4-suggestions}
+### 4.4 Öneriler {#4-4-suggestions}
 
 `verum_smt::counterexample::generate_suggestions(counterexample,
 constraint)` KISIT METNİNİ ve atamaları okur ve yalın dilde tavsiye
@@ -236,7 +198,7 @@ Kural tabanı bir eklenti yüzeyi değil ve AST güdümlü de değildir;
 kısıt dizgisi üzerinde sabit bir `if`-zinciridir, genişletilecek bir
 kural modülü yoktur.
 
-### 4.6 Başarısızlık kategorisi sınıflandırması {#4-6-failure-category-classification}
+### 4.5 Başarısızlık kategorisi sınıflandırması {#4-5-failure-category-classification}
 
 Her karşı örnek, çalışma zamanı güvenliği başarısızlık kipini
 sınıflandıran yapılandırılmış bir `FailureCategory` etiketi taşır.
@@ -346,7 +308,7 @@ başarısız olursa, tanılama çerçeve bağımlılığını listeler:
 ```text
 error<E500>: theorem proof failed
     bridge_to_n_7
-    proof required framework axiom: baez_dolan_hda::aut_o_is_g2
+    proof required framework axiom: baez_dolan.aut_o_is_g2
 
   note: the framework axiom itself was trusted;
         the failure is in the non-axiom portion of the proof.
@@ -368,7 +330,7 @@ tanılamalar:
 |------------------------------------|-------------------------------------------------------------------|
 | Zaman aşımı                        | `--timeout 120` (veya `Thorough` stratejisi).                     |
 | Doğrusal olmayan aritmetik patlaması | `--solver portfolio` veya `--mode thorough` kipine geçin; ya da elle ayrıştırın. |
-| Sınırsız niceleyici örneklemesi    | Çözücünün kalıp seçmesine yardımcı olmak için `@trigger` ekleyin. |
+| Sınırsız niceleyici örneklemesi    | Niceleyici alanını sınırlayın (`forall i in 0..n`), otomatik kalıp çıkarımının yorumlanmamış başlıklar üretmesi için ifadeleri saf yansıtılan yardımcı işlevlere sarın veya `have` adımlarıyla elle ayrıştırın. |
 | Yüklem hiç yansıtılmadı            | Yansıtma uyarılarını denetleyin — atlanan bir girdi yaprağı adlandırır. |
 | Zor bir sınırda kuram birleşimi    | Her iki arka ucu yarıştırmak için `Certified` stratejisini kullanın. |
 
@@ -414,16 +376,19 @@ Gerçekleme: `verum_cli::commands::verify::execute_interactive`.
 - **Test değildir.** İşlevi karşı örnek değeri üzerinde çalıştırmak
   çökebilir veya çökmeyebilir; karşı örnek, ille de bir çalışma zamanı
   çökmesi değil, *belirtimin* mantıksal bir karşı örneğidir.
-- **Minimal olduğu garanti edilmez.** Küçültme sınırlıdır (varsayılan
-  30s). Büyük yükümlülükler için bildirilen örnek hâlâ indirgenebilir
-  durumda olabilir.
+- **Minimal olduğu garanti edilmez.** Sözdizimsel küçültme yalnızca
+  başvurulmayan değişkenleri düşürür ve atama başına delta-hata
+  ayıklama tekil skaler veya liste değerlerini sıfıra doğru küçültmez
+  (yeniden çözme çağıranın `--timeout` ayarına tabidir). Büyük
+  yükümlülükler için bildirilen değerler hâlâ indirgenebilir durumda
+  olabilir.
 - **Diğer tüm `x`'ler için `P(x)`'in kanıtı değildir.** Bir karşı örnek
   `¬∀ P`'yi, yani tek bir yanlışlayıcının var olduğunu kanıtlar.
   "Neredeyse tüm girdiler yanlışlar" DEMEZ.
 - **Çözücü sürümleri arasında kararlı değildir.** Farklı çözücü
-  bağdaştırıcıları aynı sağlanamazlık sorgusu için farklı modeller
-  seçebilir; bildirilen karşı örnek, portföy yarışında ilk gelen
-  örnektir.
+  bağdaştırıcıları aynı yanlışlanabilir (`sat`) sorgu için farklı
+  modeller seçebilir; bildirilen karşı örnek, portföy yarışında ilk
+  gelen örnektir.
 
 ---
 
@@ -434,8 +399,8 @@ Gerçekleme: `verum_cli::commands::verify::execute_interactive`.
 - **Karşı örnek farkı alma**: bir kanıt başarısız olmaya başladığında,
   yeni karşı örneği bilinen son iyi karşı örnekle karşılaştırma.
 - **Karşı örnek yeniden oynatma**: karşı örneği bir özellik-testi
-  tohumu olarak ele alma; somut makineyi çalıştırmak için `cargo run` /
-  `verum run` içine besleme.
+  tohumu olarak ele alma; somut makineyi çalıştırmak için `verum run`
+  içine besleme.
 - **Niceleyici ağırlıklı hedefler için karşı örnekler**: "exists x"
   hatalarının yapay bir Skolem sabiti yerine niceleyici sınırını
   adlandırması için geliştirilmiş Skolemleştirme raporlaması.

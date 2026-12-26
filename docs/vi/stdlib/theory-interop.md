@@ -5,7 +5,7 @@ description: "Sổ đăng ký lý thuyết, dịch mở rộng Kan, kiểm toán
 status: partial
 locale: "vi"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "295414a86889a8e1"
+canonicalSha256: "13634c4c31a68fc3"
 slug: "/vi/docs/stdlib/theory-interop"
 ---
 
@@ -209,17 +209,17 @@ Ví dụ payload tham số cho `theory/load`:
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `true` khi và chỉ khi `pair.forward_markers == pair.inverse_markers` |
 | `bridge_round_trip_property` | `axiom` gắn `@framework(diakrisis, ...)` | Khẳng định tính đúng đắn tổng quát khẳng định ghép cặp cân bằng và khứ hồi chấp nhận được |
 | `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, `1` / `1` dấu hiệu | Cặp Morita AC/OC đã đăng ký |
-| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, `31` / `31` dấu hiệu (xem ghi chú bên dưới) | Cặp Morita OWL 2 ↔ HTT đã đăng ký cho phân mảnh DL khả quyết |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, `31` / `31` dấu hiệu | Cặp Morita OWL 2 ↔ HTT đã đăng ký cho phân mảnh DL khả quyết |
 | `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | Trả về `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` |
 
 ### `bridges.owl2_to_htt` và `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
 
-Cầu nối xuôi (`owl2_to_htt.vr`) ánh xạ các toán tử Ngữ nghĩa Trực tiếp OWL 2 (`core.math.frameworks.owl2_fs`) sang ảnh phạm trù HTT của Lurie (presheaf, đơn xạ, cặp liên hợp, giới hạn/đối giới hạn và hàm tử làm giàu), và cầu nối ngược (`htt_to_owl2.vr`) ánh xạ các ảnh HTT đó ngược về tiền ảnh OWL 2 cho phân mảnh DL khả quyết. Cả hai tệp đều khai báo **30 tiên đề công khai** trên sáu tầng: 5 tiên đề cấp lớp, 6 tiên đề thuộc tính đối tượng, 8 tiên đề cờ đặc trưng, 7 tiên đề biểu thức lớp, 2 tiên đề cá thể và 2 tiên đề thuộc tính dữ liệu.
+Cầu nối xuôi (`owl2_to_htt.vr`) ánh xạ các toán tử Ngữ nghĩa Trực tiếp OWL 2 (`core.math.frameworks.owl2_fs`) sang ảnh phạm trù HTT của Lurie (presheaf, đơn xạ, cặp liên hợp, giới hạn/đối giới hạn và hàm tử làm giàu), và cầu nối ngược (`htt_to_owl2.vr`) ánh xạ các ảnh HTT đó ngược về tiền ảnh OWL 2 cho phân mảnh DL khả quyết. Cả hai cầu nối đều khai báo **31 tiên đề chuyển dịch công khai theo cặp** khớp với `MORITA_PAIR_OWL2_HTT` (`forward_markers: 31`, `inverse_markers: 31`) trên sáu tầng: 5 tiên đề cấp lớp, 6 tiên đề thuộc tính đối tượng, 8 tiên đề cờ đặc trưng, 7 tiên đề biểu thức lớp, 2 tiên đề cá thể và 3 tiên đề thuộc tính dữ liệu (`DataProperty`, `DataSomeValuesFrom`, và `DataAllValuesFrom`).
 
-:::note{title="Các lưu ý hiện tại về cầu nối OWL 2 ↔ HTT"}
-1. **Siêu dữ liệu số lượng dấu hiệu:** cả `owl2_to_htt.vr` và `htt_to_owl2.vr` đều khai báo **30** tiên đề chuyển dịch công khai, trong khi hằng số siêu dữ liệu `MORITA_PAIR_OWL2_HTT` trong `bridges/mod.vr` hiện ghi nhận `forward_markers: 31` và `inverse_markers: 31`.
-2. **Bất đối xứng tham số hóa bằng nhân chứng:** `owl2_to_htt.vr` khai báo các tiên đề được tham số hóa bằng nhân chứng lượng hóa trên `Interpretation` và biểu thức nguồn OWL 2, trong khi `htt_to_owl2.vr` vẫn khai báo các tiên đề giữ chỗ `() -> Bool ensures true` không tham số đang chờ gia cường theo nhân chứng.
-3. **Phạm vi phân mảnh:** phép chuyển dịch là trung thực đối với phân mảnh Ngữ nghĩa Trực tiếp OWL 2 DL mà không tiêm giả định thế giới đóng; các đối tượng HTT bậc cao hơn bên ngoài phân mảnh DL khả quyết chỉ được xấp xỉ.
+Mọi tiên đề trong cả `owl2_to_htt.vr` lẫn `htt_to_owl2.vr` đều được tham số hóa bằng nhân chứng trên giao thức `Interpretation` của OWL 2 và các biểu thức nguồn với mệnh đề `ensures` có cổng kiểm soát `Interpretation` không tầm thường.
+
+:::note{title="Phạm vi phân mảnh OWL 2 ↔ HTT"}
+Tương đương Morita là trung thực đối với phân mảnh Ngữ nghĩa Trực tiếp OWL 2 DL mà không tiêm giả định thế giới đóng; các đối tượng HTT bậc cao hơn bên ngoài phân mảnh DL khả quyết chỉ được xấp xỉ.
 :::
 
 ### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
@@ -348,7 +348,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Sáu phương thức JSON-RPC và bộ phân tích tham số định kiểu — chưa có bộ kiểm thử `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Bao đóng tương đẳng bảng chữ ký — chưa có bộ kiểm thử `core-tests/` |
 | `coord.vr` | **unverified** | Đại số thứ tự, tọa độ MSFS và phán quyết — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) và [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) bao phủ `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, và `registered_morita_pairs()`; `htt_to_owl2` chỉ bao phủ phân mảnh DL khả quyết và hiện mang các tiên đề giữ chỗ |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) bao phủ `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, và `registered_morita_pairs()`; `htt_to_owl2` trung thực trên phân mảnh DL khả quyết với 31 dấu hiệu nghịch đảo tham số hóa theo nhân chứng ghép cặp 1-1 với `owl2_to_htt` |
 
 ## Xem thêm {#see-also}
 

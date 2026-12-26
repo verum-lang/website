@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id와 spiffe.svid는 Ring 5(domain)에, spiffe.workload_api는 Ring 5.5(integration-client)에 위치합니다. core-tests/security/spiffe/id는 적합성 인벤토리에서 아직 미검증 상태이며, Workload API 호출에는 실행 중인 SPIRE 에이전트 소켓이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "bee26690db8aaada"
+canonicalSha256: "79354c6170c9027d"
 slug: "/ko/docs/stdlib/security/spiffe"
 ---
 
@@ -57,7 +57,7 @@ SPIFFE는 다음 요소들로 이 문제를 해결합니다:
 | `svid.vr` | `X509Svid`, `JwtSvid`, 신뢰 번들 — 타입 지정 자격 증명 + 검증기 상태 |
 | `workload_api.vr` | SPIRE Workload API 클라이언트 — SVID 조회, 교체 업데이트 스트리밍 |
 
-또한 이러한 타입들을 HTTP 인증 계층으로 감싸는 상위 수준 Weft 미들웨어([`net/weft/spiffe.vr`](/ko/docs/stdlib/net/weft/overview) — 이 하위 트리에 포함되지 않음)가 있습니다.
+또한 이러한 타입들을 `SpiffeAuthLayer<P>`로 감싸고 JWT-SVID(`validate_jwt_svid` / `validate_jwt_svid_at`) 및 X.509-SVID(`validate_x509_svid` / `validate_x509_svid_at`) 모두에 대해 Ring-5 순수 Verum 암호화 검증기를 제공하는 상위 수준 Weft 미들웨어([`core.net.weft.spiffe`](/ko/docs/stdlib/net/weft/spiffe) — 이 하위 트리에 포함되지 않음)가 있습니다.
 
 ---
 
@@ -199,6 +199,40 @@ public type X509BundleSet is {
 
 사용 사례 — **인증서 SAN에 SPIFFE 신원을 포함한 상호 TLS(mTLS)**.
 TLS 핸드셰이크의 클라이언트 인증서는 `X509Svid`이며, 서버는 자신의 `X509BundleSet`으로 이를 검증합니다. 피어 신원은 검증된 인증서의 SPIFFE URI SAN입니다.
+
+#### SPIFFE 검증용 X.509 인증서 헬퍼 (`core.security.x509`) {#x-509-certificate-helpers-for-spiffe-verification-core-security-x509}
+
+`core.security.x509.certificate`의 `X509Certificate`(`core.security.x509`에서 재내보냄)는 `is_ca()` 및 RFC 5280 §6.1 경로 검증과 함께 SPIFFE X.509-SVID 검증 중에 사용되는 두 가지 고수준 접근자를 제공합니다:
+
+| 메서드 | 시그니처 | 의미론 |
+| --- | --- | --- |
+| `allows_client_auth` | `public fn allows_client_auth(&self) -> Bool` | `extendedKeyUsage` 확장이 없거나(허용적) `ExtKeyUsagePurpose.ClientAuth` / `ExtKeyUsagePurpose.AnyPurpose`를 포함하는 경우 `true`를 반환합니다. |
+| `uri_sans` | `public fn uri_sans(&self) -> List<Text>` | 모든 `uniformResourceIdentifier` (`GeneralName.Uri`) 주체 대체 이름(Subject Alternative Names, RFC 5280 §4.2.1.6)을 반환합니다. SPIFFE X.509-SVID 리프 인증서는 유효한 `SpiffeId`를 인코딩하는 URI SAN을 정확히 하나만 포함해야 합니다. |
+
+```verum
+mount core.security.x509.{parse_certificate};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn inspect_svid_leaf(leaf_der: &[Byte]) -> Result<SpiffeId, Text> {
+    let cert = match parse_certificate(leaf_der) {
+        Result.Ok(c)  => c,
+        Result.Err(e) => return Result.Err(f"bad certificate DER: {e}"),
+    };
+    if cert.is_ca() || !cert.allows_client_auth() {
+        return Result.Err("leaf certificate is not eligible for SPIFFE clientAuth");
+    }
+    let uris = cert.uri_sans();
+    if uris.len() != 1 {
+        return Result.Err("X.509-SVID leaf must contain exactly one URI SAN");
+    }
+    match SpiffeId.parse(&uris[0]) {
+        Result.Ok(id) => Result.Ok(id),
+        Result.Err(e) => Result.Err(f"invalid SPIFFE URI SAN: {e}"),
+    }
+}
+```
+
+`allows_client_auth()`, `uri_sans()`, 신뢰 도메인 바인딩, 그리고 RFC 5280 §6.1 `build_paths` / `validate_path`를 결합한 전체 신뢰 번들 검증에 대해서는 [`core.net.weft.spiffe`](/ko/docs/stdlib/net/weft/spiffe)를 참조하십시오.
 
 ### `JwtSvid` — 토큰 기반 {#jwtsvid-token-based}
 
@@ -386,7 +420,7 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), Workload
 }
 ```
 
-이 패턴은 [`net/weft/spiffe.vr`](/ko/docs/stdlib/net/weft/overview)의 `SpiffeAuthLayer`와 `SpiffeClientTransport` 이면에 있는 구조와 동일합니다 — 백그라운드에서 SVID 스트림을 관리하고 새로운 자격 증명을 TLS 스택에 전달합니다.
+이 교체 스트림을 [`core.net.weft.spiffe`](/ko/docs/stdlib/net/weft/spiffe)의 `SpiffeAuthLayer`용 `TrustBundleProvider` 구현과 짝지어 사용하면, 수신 요청이 지속적으로 갱신되는 JWT 및 X.509 신뢰 번들에 대해 검증됩니다.
 
 ---
 
@@ -468,7 +502,7 @@ SVID 만료 시각은 절대 시간입니다. 시계가 심하게 어긋난 워�
 
 - SPIRE 자체를 실행하지 않습니다. 별도의 SPIRE 배포 — 서버(SVID 발급), 에이전트(이 모듈이 통신하는 로컬 소켓), 어테스터(에이전트가 연결하는 프로세스를 검증하는 메커니즘) — 가 필요합니다.
 - 신뢰 번들 배포를 관리하지 않습니다. 번들은 SPIRE 에이전트(동일한 워크로드 API)로부터 수신하며, 번들 연합은 서버 수준에서 처리됩니다.
-- 상위 계층 코드의 표준 TLS 인증서 검증을 대체하지 않습니다 — 별도의 검증기로 쓰지 말고 `TlsConfig`의 자격 증명 소스로 사용하십시오.
+- `core.security.spiffe`는 신원, SVID, 신뢰 번들 및 Workload API 클라이언트 타입을 제공하며, HTTP 및 mTLS 워크로드를 위한 암호화 SVID 검증은 `core.security.jwt` 및 `core.security.x509` 위에 구축된 [`core.net.weft.spiffe`](/ko/docs/stdlib/net/weft/spiffe)(`validate_jwt_svid` / `validate_jwt_svid_at` 및 `validate_x509_svid` / `validate_x509_svid_at`)에 위치합니다.
 
 ---
 
@@ -483,7 +517,7 @@ SVID 만료 시각은 절대 시간입니다. 시계가 심하게 어긋난 워�
 
 ## 관련 모듈 {#related-modules}
 
-- [`net.weft.spiffe`](/ko/docs/stdlib/net/weft/spiffe) — 요청별 SPIFFE 인증을 위해 이러한 타입을 감싸는 HTTP 미들웨어.
+- [`core.net.weft.spiffe`](/ko/docs/stdlib/net/weft/spiffe) — Weft HTTP 미들웨어(`SpiffeAuthLayer`) 및 Ring-5 순수 Verum JWT-SVID(`validate_jwt_svid` / `validate_jwt_svid_at`), X.509-SVID(`validate_x509_svid` / `validate_x509_svid_at`) 암호화 검증기.
 - [`core.net.tls`](/ko/docs/stdlib/net/tls/) — `X509Svid`를 신원 인증서로, `X509BundleSet`을 신뢰 루트로 소비합니다.
 - [`core.security.secrets`](/ko/docs/stdlib/security/secrets) — 신원 외에 비밀 값(예: DB 비밀번호)이 추가로 필요한 경우 비밀 저장소에서 가져옵니다.
 

@@ -1,94 +1,138 @@
 ---
-title: Máy chủ HTTP
-description: Máy chủ HTTP định kiểu tối giản — định tuyến, tiêm phụ thuộc qua ngữ cảnh, tắt máy êm ái, middleware, TLS.
+title: "Máy chủ HTTP"
+description: "Xây dựng máy chủ HTTP định kiểu với định tuyến Weft, tiêm phụ thuộc qua ngữ cảnh, trích xuất JSON, tắt máy êm ái, áp lực ngược, middleware và TLS."
 locale: "vi"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "012f72b190edea47"
+canonicalSha256: "add40e6bd8ba2114"
 slug: "/vi/docs/cookbook/http-server"
 ---
 
 # Máy chủ HTTP {#http-server}
 
-Một máy chủ HTTP gọn nhẹ nhưng hoàn chỉnh: tuyến đường định kiểu, các phụ thuộc được tiêm qua ngữ cảnh, tắt máy êm ái, phản hồi JSON và các điểm móc cho middleware cùng TLS. Xây dựng trên nền [`stdlib/net`](/vi/docs/stdlib/net).
+Xây dựng máy chủ HTTP định kiểu với Weft (`core.net.weft`): định tuyến cây cơ số
+(radix-tree), tiêm phụ thuộc qua ngữ cảnh, trích xuất và phản hồi JSON, tắt máy
+êm ái, áp lực ngược (backpressure), các tầng middleware có thể kết hợp và kết
+thúc TLS. Xem [`stdlib/net`](/vi/docs/stdlib/net) và
+[`core.net.weft`](/vi/docs/stdlib/net/weft/overview).
 
 :::caution{title="Mức độ bao phủ backend"}
 
-Cờ rút cạn nguyên tử dùng chung (shared atomic drain flag) đã được kiểm tra ở phía trình thông dịch và phía nhận native. Điều này chưa chứng minh cho toàn bộ vòng đời máy chủ. Việc xử lý yêu cầu, thời gian chờ, hủy bỏ và dọn dẹp tài nguyên vẫn cần được kiểm tra qua backend đã chọn; phần dọn dẹp guard phía native hiện chưa hoàn chỉnh. Xem [Listener](/vi/docs/stdlib/net/weft/listener) và [mức độ bao phủ backend bất đồng bộ](/vi/docs/stdlib/async).
+Cờ rút cạn nguyên tử dùng chung (shared atomic drain flag) đã được kiểm tra ở
+phía trình thông dịch và phía nhận native. Điều này chưa chứng minh cho toàn bộ
+vòng đời máy chủ. Việc xử lý yêu cầu, thời gian chờ, hủy bỏ và dọn dẹp tài
+nguyên vẫn cần được kiểm tra qua backend đã chọn; phần dọn dẹp guard phía
+native hiện chưa hoàn chỉnh. Xem [Listener](/vi/docs/stdlib/net/weft/listener)
+và [mức độ bao phủ backend bất đồng bộ](/vi/docs/stdlib/async).
 
 :::
 
-
 ## Ví dụ tối thiểu chạy được {#minimum-working-example}
 
-```verum
-mount core.net.tcp.*;
-mount core.net.http.*;
-mount core.io.*;
-mount core.async.*;
+`Router` và `WeftApp` của Weft làm chủ vòng lặp kết nối HTTP/1.1, phân tích
+yêu cầu, hạn chót header/body và giới hạn đồng thời. Các bộ xử lý triển khai
+`Handler` (hoặc bọc một bao đóng bằng `ClosureHandler.new`), nhận một
+`WeftRequest` và trả về `Result<Response, WeftError>`:
 
-async fn serve() using [Database, Logger, Network] {
-    let listener = TcpListener.bind("0.0.0.0:8080").await?;
+```verum
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{ClosureHandler, Handler, WeftRequest};
+mount core.net.weft.response_ext.{resp_not_found, resp_text};
+mount core.net.weft.router.{Router};
+
+type PingHandler is {};
+
+implement Handler for PingHandler {
+    async fn handle(&self, _req: WeftRequest) -> Result<Response, WeftError> {
+        Result.Ok(resp_text("pong\n"))
+    }
+}
+
+async fn serve() -> Result<(), Text> {
+    let router = Router.new()
+        .get("/health", ClosureHandler.new(|_req: WeftRequest| Result.Ok(resp_text("OK\n"))))
+        .get("/ping", PingHandler {})
+        .fallback(ClosureHandler.new(|_req: WeftRequest| Result.Ok(resp_not_found())));
+
+    let server = WeftApp.new(router)
+        .with_max_connections(1_000)
+        .bind("0.0.0.0:8080")?;
+
+    server.serve().await
+}
+```
+
+Khi bạn cần một vòng lặp chấp nhận TCP thô tùy chỉnh thay vì `WeftApp`, lưu ý
+rằng `TcpListener.bind` là **đồng bộ** (`public fn bind<A: ToSocketAddrs>(addr: A) -> Result<TcpListener, IoError>`),
+trong khi `listener.accept_async().await` là bất đồng bộ:
+
+```verum
+mount core.context.standard.{Logger};
+mount core.io.{IoError};
+mount core.net.addr.{SocketAddr};
+mount core.net.tcp.{TcpListener, TcpStream};
+
+async fn raw_accept_loop() -> Result<(), IoError> using [Logger] {
+    let listener = TcpListener.bind("0.0.0.0:8080")?;
     Logger.info("listening on :8080");
 
     nursery(on_error: wait_all) {
         loop {
             let (stream, peer) = listener.accept_async().await?;
-            spawn handle(stream, peer);
+            spawn handle_raw_connection(stream, peer);
         }
     }
     Result.Ok(())
 }
-
-async fn handle(mut stream: TcpStream, peer: SocketAddr)
-    -> Result<(), Error>
-    using [Database, Logger]
-{
-    let req = read_request(&mut stream).await?;
-    Logger.info(f"{peer} {req.method} {req.path}");
-    let resp = route(req).await.unwrap_or_else(error_response);
-    write_response(&mut stream, &resp).await?;
-    Result.Ok(())
-}
-
-fn error_response(e: Error) -> Response {
-    // Hàm khởi tạo mã 500 là `internal_server_error`; hàm dựng phần thân
-    // là `.body(..)`, không phải `.with_body(..)`.
-    Response.new(StatusCode.internal_server_error())
-        .body(f"error: {e}".into_bytes())
-}
 ```
 
-Khối `nursery` bọc vòng lặp chấp nhận kết nối để mọi trình xử lý được sinh ra đều hoàn tất trước khi `serve` trả về. Xem [cookbook/nursery](/vi/docs/cookbook/nursery).
+Khối `nursery` bao bọc vòng lặp chấp nhận để mọi tác vụ kết nối được sinh ra
+đều hoàn tất trước khi `raw_accept_loop` trả về. Xem
+[cookbook/nursery](/vi/docs/cookbook/nursery).
 
 ## Định tuyến {#routing}
 
+Sử dụng `core.net.weft.router.Router` cho các đường dẫn tĩnh, tham số đường dẫn
+định kiểu (`:id`), ký tự đại diện ở cuối (`*rest`), bộ định tuyến con lồng nhau
+(`.nest`) và đường dẫn dự phòng (`.fallback`). `WeftRequest` phơi bày các trường
+công khai (`method`, `path`, `raw_query`, `headers`, `body`, `path_params`,
+`peer_addr`) và các bộ truy cập (`path_param`, `path_param_int`, `query_param`,
+`header`, `body_bytes`, `body_text`):
+
 ```verum
-async fn route(req: Request) -> Result<Response, Error>
+mount core.context.standard.{Database};
+mount core.encoding.json;
+mount core.net.http.{Method, Response, StatusCode};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{WeftRequest};
+mount core.net.weft.response_ext.{resp_json, resp_text};
+
+async fn route(req: WeftRequest) -> Result<Response, WeftError>
     using [Database]
 {
-    match (req.method, req.path) {
-        // Các tuyến tĩnh. Các hàm dựng phản hồi là HÀM TỰ DO trong
-        // `core/net/weft/response_ext.vr`, không phải phương thức trên `Response`.
+    match (req.method, req.path.as_str()) {
         (Method.Get, "/health") =>
             Result.Ok(resp_text("OK\n")),
 
         (Method.Get, "/version") =>
             Result.Ok(resp_json(json.stringify(&version_value()))),
 
-        // Các tuyến động
-        (Method.Get, path) if path.starts_with("/users/") => {
-            let id: Int = path.strip_prefix("/users/").unwrap()
-                .parse_int()
-                .ok_or(Error.BadRequest)?;
+        (Method.Get, path) if path.starts_with(&"/users/") => {
+            let raw_id = path.strip_prefix(&"/users/")
+                .ok_or(WeftError.BadRequest("missing user id"))?;
+            let id: Int = raw_id.parse_int()
+                .map_err(|_| WeftError.BadRequest("user id must be an integer"))?;
             handle_get_user(id).await
         }
 
         (Method.Post, "/users") => handle_create_user(req).await,
 
-        (Method.Delete, path) if path.starts_with("/users/") => {
-            let id: Int = path.strip_prefix("/users/").unwrap()
-                .parse_int()
-                .ok_or(Error.BadRequest)?;
+        (Method.Delete, path) if path.starts_with(&"/users/") => {
+            let raw_id = path.strip_prefix(&"/users/")
+                .ok_or(WeftError.BadRequest("missing user id"))?;
+            let id: Int = raw_id.parse_int()
+                .map_err(|_| WeftError.BadRequest("user id must be an integer"))?;
             handle_delete_user(id).await
         }
 
@@ -97,25 +141,39 @@ async fn route(req: Request) -> Result<Response, Error>
 }
 ```
 
-Đối với bất kỳ nhu cầu định tuyến nào vượt ngoài mức đơn giản, hãy sử dụng một thư viện định tuyến (ví dụ cog `http_router`) hỗ trợ tham số đường dẫn, middleware và tuyến regex.
+Khi dùng `Router.get("/users/:id", handler)`, bộ định tuyến tự động điền vào
+`req.path_params`, nhờ đó các bộ xử lý có thể đọc trực tiếp số nguyên đã phân
+tích qua `req.path_param_int(&"id")` hoặc `core.net.weft.handler.path_int(&mut req, &"id")`.
 
-## Phản hồi JSON bằng literal có thẻ {#json-responses-with-tagged-literals}
+## Phản hồi JSON với literal có thẻ {#json-responses-with-tagged-literals}
 
-`find_user` là hàm trợ giúp của riêng bạn — ngữ cảnh `Database` được thiết kế hẹp một cách có chủ đích (`query`, `execute`, `begin`, `commit`, `rollback`, `is_connected`), và các truy vấn miền nghiệp vụ nằm ở tầng trên nó:
+Ngữ cảnh `Database` chuẩn cung cấp một bề mặt SQL tối giản (`query`,
+`execute`, `begin`, `commit`, `rollback`, `is_connected`). `Database.query`
+trả về `Result<QueryResult, Text>`, trong đó các hàng dữ liệu nằm ở
+`result.rows`:
 
 ```verum
+mount core.context.standard.{Database, QueryResult, QueryRow};
+
 fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
-    let rows = Database.query("SELECT id, name, email FROM users WHERE id = $1",
-                              [f"{id}"])?;
-    Result.Ok(rows.first().map(User.from_row))
+    let result: QueryResult = Database.query(
+        "SELECT id, name, email FROM users WHERE id = $1",
+        [f"{id}"],
+    )?;
+    Result.Ok(result.rows.first().map(User.from_row))
 }
 ```
 
 ```verum
-async fn handle_get_user(id: Int) -> Result<Response, Error>
+mount core.context.standard.{Database};
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.error.{WeftError};
+
+async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
 {
-    match find_user(id)? {
+    let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
+    match maybe_user {
         Maybe.Some(u) => {
             let body = json#"""
                 {
@@ -133,100 +191,114 @@ async fn handle_get_user(id: Int) -> Result<Response, Error>
 }
 ```
 
-`json#"""..."""` nội suy `${…}` với cơ chế ghép an toàn chống tiêm mã (injection-safe) — trình xác thực JSON phân biệt được đâu là vị trí giá trị và đâu là vị trí khóa. Xem [language/tagged-literals](/vi/docs/language/tagged-literals#interpolation-expr-inside-tagged-literals).
+`json#"""..."""` nội suy `${...}` với cơ chế ghép nối chống chèn mã độc
+(injection-safe splicing) — trình xác thực JSON phân biệt vị trí giá trị với
+vị trí khóa. Xem [language/tagged-literals](/vi/docs/language/tagged-literals#interpolation-expr-inside-tagged-literals).
 
-## Phân tích cú pháp yêu cầu {#request-parsing}
+## Phân tích yêu cầu {#request-parsing}
 
 ### Tham số truy vấn {#query-parameters}
+
+`WeftRequest.query_param(&name)` trả về `Maybe<Text>` đã được giải mã phần
+trăm (percent-decoding). Vì `Text.parse_int()` trả về `Result<Int, ParseError>`,
+hãy chuyển nó sang `Maybe<Int>` bằng `.ok()` bên trong `.and_then(...)`:
 
 ```verum
 let filter = req.query_param(&"filter").unwrap_or("all");
 let limit: Int = req.query_param(&"limit")
-    .and_then(|s| s.parse_int())
+    .and_then(|s| s.parse_int().ok())
     .unwrap_or(100);
 ```
 
-### Thân JSON {#json-body}
+### Phần thân JSON {#json-body}
+
+Một `WeftRequest` giữ trực tiếp phần thân đã đệm (`req.body_bytes()` /
+`req.body_text()`). Bạn có thể phân tích các byte thô thành `JsonValue` bằng
+`core.encoding.json.decode_bytes` sau khi kiểm tra giới hạn kích thước, hoặc
+dùng trình trích xuất năm cổng `Json<T>` của Weft
+(`core.net.weft.json_extractor.extract_json`) kiểm tra `Content-Type` (`415`),
+kích thước thân (`413`), tính hợp lệ UTF-8 (`400`), cú pháp JSON (`400`), và
+`JsonDeserialize<T>` / tinh chỉnh (`422`):
 
 ```verum
-mount core.net.weft.handler.{WeftRequest};
-mount core.net.weft.response_ext.{resp_text, resp_json, resp_bad_request};
+mount core.context.standard.{Database};
 mount core.encoding.json;
+mount core.net.http.{Response};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{WeftRequest};
+mount core.net.weft.response_ext.{resp_bad_request, resp_json};
 
-async fn handle_create_user(req: WeftRequest) -> Result<Response, Error>
+async fn handle_create_user(req: WeftRequest) -> Result<Response, WeftError>
     using [Database]
 {
-    // Yêu cầu phía máy chủ mang phần thân dưới dạng một TRƯỜNG; không có
-    // `read_body()` và cũng không có `read_body_limited(n)` — tự kiểm tra
-    // độ dài của nó.
     let body = req.body_bytes();
-    if body.len() > 1024 * 64 {
+    if body.len() > 64 * 1024 {
         return Result.Ok(resp_bad_request());
     }
-    // `json.parse` nhận TEXT; điểm vào dạng byte là `json.decode_bytes`.
-    // Cả hai đều trả về `JsonValue` — không có phép giải mã định kiểu một-lời-gọi
-    // trên đường dẫn này, tương tự như không có phép mã hóa định kiểu một-lời-gọi
-    // ở phía phản hồi, nên hãy tự đọc các trường bạn cần từ giá trị đó.
-    let doc = json.decode_bytes(body)?;
-    let payload = CreateUserRequest.from_json(&doc)?;   // hàm trợ giúp của bạn
-    let user = create_user(&payload)?;      // hàm trợ giúp của bạn, qua Database.execute
+    let doc = json.decode_bytes(body)
+        .map_err(|e| WeftError.BadRequest(f"{e}"))?;
+    let payload = CreateUserRequest.from_json(&doc)
+        .map_err(|msg| WeftError.BadRequest(msg))?;
+    let user = create_user(&payload)
+        .map_err(|msg| WeftError.Internal(msg))?;
     Result.Ok(resp_json(json.stringify(&user_to_json(&user))))
 }
-@derive(Deserialize)
-type CreateUserRequest is {
-    name:  Text { !self.is_empty() && self.len() <= 128 },
-    email: EmailAddr,
-};
 ```
 
-:::note{title="Bốn tên trên trang này không có thật, và tên liên quan đến JSON sẽ thay đổi mã nguồn của bạn"}
-Đã được hiệu đính, từng mục đều được đối chiếu với `core/`:
+Khi dùng trình trích xuất định kiểu của Weft, hãy triển khai `JsonDeserialize<T>`
+cho kiểu payload của bạn và gọi
+`extract_json<CreateUserRequest>(&req, JsonExtractorConfig.default().with_max_body_bytes(64 * 1024))`
+— mọi `JsonExtractError` đều chuyển đổi trực tiếp thành phản hồi HTTP qua
+`.into_response()`.
 
-* **`Response.json(value)` không tồn tại, và không có cơ chế nào tự tuần tự hóa bản ghi giúp bạn.** `resp_json(body: Text)` nhận **văn bản** JSON đã được dựng sẵn — chỉ thiết lập kiểu nội dung, không làm gì thêm. Hãy dựng một `JsonValue` và gọi `json.stringify` cho nó (`core/encoding/json.vr`); không có quy trình khứ hồi `@derive(Serialize)` trên đường dẫn phản hồi. Đây là điểm hiệu đính nhiều khả năng làm thay đổi cách viết mã của bạn nhất.
-* `Response.with_body(..)` không phải là phương thức. Các hàm dựng là các hàm tự do: `resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`, `resp_bad_request`, `resp_internal_error`, `resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes`.
-* `.into_ok()` không tồn tại ở bất kỳ đâu. Hãy viết `Result.Ok(..)`.
-* `req.read_body_limited(n)` không tồn tại; hãy đọc phần thân và tự kiểm tra độ dài của nó.
+:::note{title="Bộ dựng phản hồi và hàm trợ giúp header"}
 
-Các ví dụ sử dụng đúng chính tả API sau:
+`core.net.http.Response` ẩn các trường riêng tư sau các bộ truy cập
+(`status_code()`, `http_version()`, `headers()`, `body_bytes()`, `body_text()`,
+`into_body()`) và cung cấp các bộ dựng chuỗi: `Response.new(StatusCode.ok())`,
+`.status(code)`, `.header(name, value)`, `.with_headers(headers)`, và
+`.body(bytes)`.
 
-* **`req.uri` không tồn tại.** Một trình xử lý phía máy chủ nhận vào `WeftRequest`, với các trường là `method`, `path`, `raw_query`, `headers`, `body`, `path_params`, `peer_addr`. Vì vậy `req.uri.path()` chính là `req.path`, và `req.uri.query_param(..)` chính là `req.query_param(&..)` — một phương thức ngay trên chính đối tượng yêu cầu.
-* **`req.read_body()` cũng không tồn tại.** Phần thân là một trường dữ liệu; `req.body_bytes()` và `req.body_text()` đọc nó.
-* **`StatusCode.internal_error()` là `internal_server_error()`.** Các hàm khởi tạo có tên là `ok`, `created`, `no_content`, `bad_request`, `unauthorized`, `forbidden`, `not_found`, `internal_server_error`.
-* **Các hàm dựng của `Response` là `.header(name, value)` và `.body(bytes)`** — tiền tố `with_` thuộc về các hàm tự do `resp_with_*`, vốn nhận phản hồi làm tham số đầu tiên.
+Các hàm tạo `StatusCode` có tên gồm `ok()`, `created()`, `no_content()`,
+`bad_request()`, `unauthorized()`, `forbidden()`, `not_found()`, và
+`internal_server_error()`; các mã tùy ý sử dụng `StatusCode.new(code)`.
 
-`StatusCode.ok()`, `Method.Get`, `json.parse` và `@derive(Deserialize)` CÓ tồn tại và không thay đổi.
+Để viết phản hồi gọn nhẹ, `core.net.weft.response_ext` xuất các hàm tự do:
+`resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`,
+`resp_bad_request`, `resp_internal_error`, `resp_with_header`,
+`resp_with_body_text`, và `resp_with_body_bytes`. `resp_json(body: Text)` đặt
+`content-type: application/json` và `content-length` cho một chuỗi JSON đã tuần
+tự hóa sẵn (ví dụ từ `json.stringify(&value)` hoặc một literal `json#"""..."""`).
+
 :::
 
-:::danger{title="Tiêu đề THỨ HAI trên một phản hồi không tồn tại được qua Tầng 0"}
-Đã kiểm tra, và ranh giới hoàn toàn chính xác — tiêu đề đầu tiên hoạt động bình thường:
+### Đọc header {#header-reading}
+
+`Headers.get(&self, name: &Text)` thực hiện tra cứu không phân biệt hoa thường
+và nhận `&Text`. Dùng `req.header(&name)` hoặc `req.headers.get(&name)`:
 
 ```verum
-Response.new(StatusCode.ok()).header("a", "1")              // ổn
-Response.new(StatusCode.ok()).header("a", "1").header("b", "2")
-// Null pointer dereference: op=opcode 0x63 at Headers.set (pc=24)
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.handler.{WeftRequest};
+
+fn extract_bearer_token(req: &WeftRequest) -> Result<Text, Response> {
+    let _ua = req.headers.get(&"user-agent").unwrap_or(&"unknown");
+    let raw = match req.headers.get(&"authorization") {
+        Maybe.Some(h) => h,
+        Maybe.None => return Result.Err(Response.new(StatusCode.unauthorized())),
+    };
+    match raw.strip_prefix(&"Bearer ") {
+        Maybe.Some(token) => Result.Ok(token),
+        Maybe.None => Result.Err(Response.new(StatusCode.unauthorized())),
+    }
+}
 ```
 
-`Headers.set` xóa mọi mục đã có bằng `self.entries.retain(…)` trước khi đẩy vào, và `List.retain` trên một danh sách KHÔNG RỖNG bị lỗi ngay tại mã lệnh (opcode) đó — một kiểu bản ghi người dùng dài mười hai dòng có một trường `List` đủ để tái hiện lỗi này mà không cần tới kiểu nào trong thư viện chuẩn. Trên một danh sách rỗng, thân vòng lặp không bao giờ chạy, đó là lý do tiêu đề đầu tiên đi qua trót lọt.
+## Tắt máy êm ái {#graceful-shutdown}
 
-Điều này kéo theo các hàm dựng tự do: `resp_with_header`, `resp_with_body_text` và `resp_with_body_bytes` đều đi qua `set`, và các hàm về thân phản hồi còn ghi thêm `content-length`, nên bản thân chúng đã là một lần ghi thứ hai. `Headers.append` (chỉ đẩy thêm vào) hoạt động bình thường, và việc đọc bằng `headers.get` / `get_all` cũng vậy.
-
-Bản thân `Response.header` đã được sửa: trước đây nó từng gọi một hàm `Headers.insert` không tồn tại và hoảng loạn với danh sách ứng viên dạng map.
-:::
-
-Kiểu tinh chỉnh (refinement) trên `name` xác thực ngay tại thời điểm giải tuần tự hóa — các thân yêu cầu có tên rỗng hoặc quá dài sẽ bị từ chối trước khi đến được trình xử lý.
-
-### Đọc tiêu đề {#header-reading}
-
-```verum
-let ua = req.headers.get("user-agent").unwrap_or("unknown");
-let auth = req.headers.get("authorization")
-    .and_then(|h| h.strip_prefix("Bearer "))
-    .ok_or(Error.Unauthorized)?;
-```
-
-## Tắt máy êm ái (Graceful shutdown) {#graceful-shutdown}
-
-Trên Linux và macOS, một máy chủ có thể chờ SIGINT hoặc SIGTERM trong khi vòng lặp chấp nhận kết nối đang chạy. Hãy chọn tường minh hai tín hiệu này nếu SIGHUP cần tiếp tục mang ý nghĩa “nạp lại cấu hình”.
+Trên Linux và macOS, một máy chủ có thể chờ `SIGINT` hoặc `SIGTERM` trong khi
+vòng lặp chấp nhận kết nối đang chạy. Hãy chọn tường minh hai tín hiệu này nếu
+`SIGHUP` vẫn mang ý nghĩa "nạp lại cấu hình":
 
 ```verum
 mount core.signal.{wait_for, SignalStreamError};
@@ -238,102 +310,160 @@ async fn server_stop_signal() -> Result<Signal, SignalStreamError> {
 }
 ```
 
-Chạy `server_stop_signal()` song song với vòng lặp chấp nhận kết nối. Khi nhận `Ok(signal)`, hãy gọi `shutdown.initiate()` trên bộ điều khiển `GracefulShutdown` của máy chủ và ngừng chấp nhận kết nối mới. Xử lý `Err(error)` như một lỗi theo dõi tín hiệu. Giữ guard `shutdown.track()` của mỗi kết nối tồn tại cho đến khi trình xử lý của nó thoát ra, rồi chờ `shutdown.wait_drained(timeout)` trước khi trả về. Xem [tài liệu tham chiếu đăng ký tín hiệu](../stdlib/signal.md).
+Chạy `server_stop_signal()` song song với vòng lặp chấp nhận kết nối. Với
+`Server<H>` của Weft, gọi `server.begin_drain()` để ngừng chấp nhận và gắn
+`Connection: close` vào các kết nối keep-alive, hoặc `server.shutdown()` để
+rút cạn và hủy `CancellationToken` dùng chung. Với vòng lặp TCP tùy chỉnh, hãy
+ghép `core.net.shutdown.GracefulShutdown` (`shutdown.initiate()`, các guard
+`shutdown.track()` theo từng kết nối, và `shutdown.wait_drained(timeout).await`)
+với future tín hiệu. Xem [tài liệu tham chiếu đăng ký tín hiệu](../stdlib/signal.md).
 
-## Điều tiết ngược (Backpressure) {#backpressure}
+## Áp lực ngược {#backpressure}
 
-Giới hạn số lượng kết nối đồng thời bằng `Semaphore`:
+Trong Weft, `ListenerConfig` cưỡng chế cả giới hạn đồng thời toàn cục
+(`with_max_connections`, mặc định `10_000`) và mức trần theo từng IP ngang hàng
+(`with_per_ip_max`, mặc định `100`), trong khi `ConcurrencyLimitLayer`
+(`core.net.weft.backpressure`) giới hạn các lời gọi bộ xử lý đang thực thi với
+cơ chế xả tải nhanh `503 Service Unavailable`.
+
+Trong vòng lặp chấp nhận bất đồng bộ tùy chỉnh, dùng
+`core.async.semaphore.AsyncSemaphore` (bản bất đồng bộ tương ứng với
+`core.sync.semaphore.Semaphore` chặn luồng). `AsyncSemaphore.acquire().await`
+trả về `Result<SemaphorePermit, SemaphoreError>`:
 
 ```verum
-let sem = Semaphore.new(1000);
+mount core.async.semaphore.{AsyncSemaphore};
+mount core.net.tcp.{TcpListener};
 
-nursery {
-    loop {
-        let (stream, peer) = listener.accept_async().await?;
-        let permit = sem.acquire().await;      // chặn khi đã đầy
-        spawn async move {
-            handle(stream, peer).await
-                .unwrap_or_else(log_error);
-            drop(permit);
-        };
+async fn bounded_accept(listener: &TcpListener) -> Result<(), Text> {
+    let sem = AsyncSemaphore.new(1_000);
+
+    nursery {
+        loop {
+            let (stream, peer) = listener.accept_async().await.map_err(|e| f"{e}")?;
+            let permit = sem.acquire().await.map_err(|e| f"{e}")?;
+            spawn {
+                let _permit = permit;
+                let _ = handle_raw_connection(stream, peer).await;
+            };
+        }
     }
+    Result.Ok(())
 }
 ```
 
-Với 1000 khe, yêu cầu thứ 1001 sẽ xếp hàng trong hàng đợi TCP `SYN` cho tới khi semaphore giải phóng một giấy phép (permit).
+Với 1.000 giấy phép, kết nối thứ 1.001 sẽ đợi trong hàng đợi lắng nghe TCP cho
+đến khi một tác vụ đang chạy kết thúc và thả `SemaphorePermit` của nó.
 
 ## Middleware {#middleware}
 
-Một mẫu chuỗi middleware đơn giản:
+Weft biểu diễn middleware dưới dạng các bộ biến đổi `Layer<Inner>` có thể ghép
+nối với `ServiceBuilder` (`core.net.weft.service`). Mỗi `Layer` bọc một
+`Handler` bên trong và trả về một `Handler` mới:
 
 ```verum
-type Middleware is fn(Request, Next) -> Future<Output = Result<Response, Error>>
-    using [Database, Logger];
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.backpressure.{ConcurrencyLimitLayer, RateLimitLayer};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.metrics.{MetricsLayer};
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{Layer, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+mount core.net.weft.tracing.{TracingLayer};
 
-type Next is fn(Request) -> Future<Output = Result<Response, Error>>
-    using [Database, Logger];
+type BearerAuthLayer is {};
 
-async fn with_logging(req: Request, next: Next) -> Result<Response, Error>
-    using [Logger]
-{
-    let start = Clock.now();
-    let resp = next(req.clone()).await;
-    let elapsed = Clock.now() - start;
+public type BearerAuthHandler<H> is {
+    inner: H,
+};
 
-    match &resp {
-        Result.Ok(r)  => Logger.info(f"{req.method} {req.path} {r.status} {elapsed}"),
-        Result.Err(e) => Logger.error(f"{req.method} {req.path} error: {e}"),
+implement<H: Handler<Error = WeftError>> Layer<H> for BearerAuthLayer {
+    type Wrapped = BearerAuthHandler<H>;
+
+    fn wrap(&self, inner: H) -> BearerAuthHandler<H> {
+        BearerAuthHandler { inner: inner }
     }
-    resp
 }
 
-async fn with_auth(req: Request, next: Next) -> Result<Response, Error> {
-    let auth = req.headers.get("authorization")
-        .ok_or(Error.Unauthorized)?;
-    if !validate_token(auth) {
-        return Result.Ok(Response.new(StatusCode.unauthorized()));
+implement<H: Handler<Error = WeftError>> Handler for BearerAuthHandler<H> {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError> {
+        match req.headers.get(&"authorization") {
+            Maybe.Some(h) if validate_token(h) => self.inner.handle(req).await,
+            _ => Result.Ok(Response.new(StatusCode.unauthorized())),
+        }
     }
-    next(req).await
+}
+
+async fn serve_with_middleware(router: Router) -> Result<(), Text> {
+    let (metrics_layer, _registry) = MetricsLayer.with_new_registry();
+
+    let app = ServiceBuilder.new(router)
+        .layer(&BearerAuthLayer {})
+        .layer(&TimeoutLayer.secs(30))
+        .layer(&ConcurrencyLimitLayer.new(1_000))
+        .layer(&RateLimitLayer.new(5_000, 500))
+        .layer(&TracingLayer.named("users-api"))
+        .layer(&metrics_layer)
+        .build();
+
+    WeftApp.new(app).bind("0.0.0.0:8080")?.serve().await
 }
 ```
 
-Kết hợp bằng cách gấp danh sách các middleware bao quanh một trình xử lý lõi:
-
-```verum
-let middlewares = List.from([with_logging, with_auth]);
-let handler = middlewares.iter().rfold(
-    route as Next,
-    |inner, mw| Next.from(move |req| mw(req, inner.clone())),
-);
-```
-
-Verum dùng `List<T>` (không phải `Vec<T>` của Rust) và khởi tạo danh sách thông qua `List.from([...])` hoặc các literal `[a, b, c]` — không bao giờ dùng macro `vec!`.
+Đối với chuỗi middleware kiểu continuation, `core.net.weft.handler` còn định
+nghĩa giao thức `Middleware` (`async fn call(&self, req: WeftRequest, next: Next) -> Response`)
+và continuation tuyến tính (affine) `Next` (`Next.new(...)`,
+`Next.from_handler(handler)`, `next.call(req).await`). Khi ghi nhật ký phản hồi
+bên trong middleware tùy chỉnh, hãy đọc mã trạng thái qua `resp.status_code().code()`.
 
 ## TLS {#tls}
 
-Không có `TlsListener` và không có `TlsConfig.new()`. Phía máy chủ dùng `TlsConfig.server()` cho cấu hình và `TlsAcceptor` cho socket, còn danh tính được đưa vào dưới dạng các giá trị đã phân tích thay vì đường dẫn:
+Cấu hình TLS cho máy chủ với `TlsConfig.server()` (`core.net.tls`), nạp thông
+tin xác thực PEM bằng `core.io.file.read_to_string_async` (hoặc đồng bộ
+`core.io.file.read_to_string` / `core.io.fs.read_to_string`) và phân tích chúng
+với `Certificate.from_pem` và `PrivateKey.from_pem`:
 
 ```verum
-mount core.net.tls.{TlsConfig, TlsAcceptor};
+mount core.io.file.{read_to_string_async};
+mount core.net.tls.{TlsAcceptor, TlsConfig, TlsVersion};
 mount core.security.x509.credential.{Certificate, PrivateKey};
 
-let cert = Certificate.from_pem(&fs.read_text("/etc/tls/cert.pem").await?)?;
-let key  = PrivateKey.from_pem(&fs.read_text("/etc/tls/key.pem").await?)?;
+async fn build_tls_acceptor() -> Result<(TlsConfig, TlsAcceptor), Text> {
+    let cert_pem = read_to_string_async(&"/etc/tls/cert.pem").await.map_err(|e| f"{e}")?;
+    let key_pem  = read_to_string_async(&"/etc/tls/key.pem").await.map_err(|e| f"{e}")?;
 
-let tls_config = TlsConfig.server()
-    .with_identity(cert, key)
-    .with_alpn(["h2", "http/1.1"]);
+    let cert = Certificate.from_pem(&cert_pem).map_err(|e| f"{e}")?;
+    let key  = PrivateKey.from_pem(&key_pem).map_err(|e| f"{e}")?;
 
-let acceptor = TlsAcceptor.from_config(tls_config);
+    let tls_config = TlsConfig.server()
+        .with_identity(cert, key)
+        .with_min_version(TlsVersion.Tls12)
+        .with_alpn(["h2", "http/1.1"]);
+
+    let acceptor = TlsAcceptor.from_config(tls_config.clone());
+    Result.Ok((tls_config, acceptor))
+}
 ```
 
-`with_cert_file` / `with_key_file` / `with_alpn_protocols` không tồn tại; tên thật là `with_identity` và `with_alpn`, và cấu hình còn cung cấp `with_min_version` / `with_max_version` / `with_verify_mode`.
-
-Phần còn lại của vòng lặp hoàn toàn giống nhau — `acceptor.accept(stream)` trả về một `TlsStream` triển khai cùng giao diện đọc/ghi.
+Truyền `tls_config` trực tiếp vào `server.serve_tls(tls_config).await?` của
+Weft để phục vụ HTTPS trên bộ lắng nghe chuẩn của Weft, hoặc gọi
+`acceptor.accept(stream).await?` trong vòng lặp chấp nhận tùy chỉnh để thu được
+một `TlsStream`.
 
 ## Kiểm thử {#tests}
 
+Khởi tạo trực tiếp các giá trị `WeftRequest` trong bài kiểm thử, tiêm các ngữ
+cảnh giả lập bằng `provide` và kiểm tra phản hồi qua các bộ truy cập công khai
+(`status_code().code()` và `body_bytes()`):
+
 ```verum
+mount core.collections.list.{List};
+mount core.context.standard.{Database, Logger};
+mount core.net.http.{Headers, Method};
+mount core.net.weft.handler.{WeftRequest};
+
 @test
 async fn test_health_endpoint() {
     let mock_db = MockDatabase.empty();
@@ -341,10 +471,10 @@ async fn test_health_endpoint() {
 
     provide Database = mock_db,
             Logger = mock_log {
-        let req = Request.new(Method.Get, "/health");
+        let req = WeftRequest.new(Method.Get, "/health", Maybe.None, Headers.new(), List.new());
         let resp = route(req).await.unwrap();
-        assert_eq(resp.status.code(), 200);
-        assert_eq(resp.body, b"OK\n");
+        assert_eq(resp.status_code().code(), 200);
+        assert_eq(resp.body_bytes(), "OK\n".as_bytes());
     }
 }
 
@@ -353,34 +483,35 @@ async fn test_user_not_found() {
     let mock_db = MockDatabase.empty();
     provide Database = mock_db,
             Logger = NullLogger.new() {
-        let req = Request.new(Method.Get, "/users/999");
+        let req = WeftRequest.new(Method.Get, "/users/999", Maybe.None, Headers.new(), List.new());
         let resp = route(req).await.unwrap();
-        assert_eq(resp.status.code(), 404);
+        assert_eq(resp.status_code().code(), 404);
     }
 }
 ```
 
-## Danh sách kiểm tra cho môi trường sản xuất {#production-checklist}
+## Danh sách kiểm tra môi trường sản xuất {#production-checklist}
 
-| Mối quan tâm | Cách thực hiện |
-|---|---|
-| **Điều tiết ngược (Backpressure)** | `Semaphore.new(max_connections)`. |
-| **Giới hạn đọc** | Kiểm tra `req.body_bytes().len()` trong trình xử lý — không có `read_body_limited`. |
-| **Thời gian chờ** | Bọc `timeout(30.secs(), req.parse())` quanh I/O. |
-| **Tắt máy êm ái** | SIGINT → ngừng chấp nhận → rút cạn nursery. |
-| **TLS** | `TlsAcceptor.from_config(TlsConfig.server()…)`. |
-| **CORS** | Middleware thiết lập các tiêu đề `Access-Control-*`. |
-| **Số liệu đo đạc** | Bọc mọi trình xử lý; phát `Metrics.observe(...)`. |
-| **Ghi nhật ký** | Có cấu trúc — `Logger.info(f"...")` kèm mã yêu cầu. |
-| **Xác thực** | Middleware — kiểm tra trước khi định tuyến. |
-| **Giới hạn tần suất** | `RateLimiter` trong [cookbook/resilience](/vi/docs/cookbook/resilience). |
+| Mối quan tâm | Việc cần làm |
+| --- | --- |
+| **Áp lực ngược** | `WeftApp.with_max_connections(...)` + `ListenerConfig.with_per_ip_max(...)` + `ConcurrencyLimitLayer`, hoặc `AsyncSemaphore.new(max)` trên các vòng lặp tùy chỉnh. |
+| **Giới hạn đọc** | `ConnectionConfig.max_request_size`, `JsonExtractorConfig.with_max_body_bytes(...)`, hoặc kiểm tra tường minh `req.body_bytes().len()`. |
+| **Thời gian chờ** | `ConnectionConfig` (`header_deadline_ms`, `body_deadline_ms`, `idle_deadline_ms`), `TimeoutLayer`, và `core.async.timeout(...)` bọc quanh I/O thượng nguồn. |
+| **Tắt máy êm ái** | Bắt `Signal.Int` / `Signal.Term` → `server.shutdown()` (hoặc `GracefulShutdown.shutdown(timeout)`). |
+| **TLS** | `server.serve_tls(TlsConfig.server()...)` hoặc `TlsAcceptor.from_config(...)`. |
+| **Số liệu đo đạc** | Bọc bộ định tuyến bằng `MetricsLayer` (`WeftMetricsRegistry.render_prometheus()`) hoặc ghi nhận tùy chỉnh `Metrics.histogram(...)` / `Metrics.increment(...)`. |
+| **Truy vết & nhật ký** | `TracingLayer.named("...")` để lan truyền W3C `traceparent` và `Logger.info(f"...")` cho nhật ký có cấu trúc. |
+| **Xác thực** | `Layer<H>` tùy chỉnh hoặc `SpiffeAuthLayer` trước khi định tuyến. |
+| **Giới hạn tốc độ** | `RateLimitLayer` (`core.net.weft.backpressure`) hoặc `KeyedRateLimiter` trong [cookbook/resilience](/vi/docs/cookbook/resilience). |
 
 ## Xem thêm {#see-also}
 
 - **[`stdlib/net`](/vi/docs/stdlib/net)** — `Request`, `Response`, `TcpStream`, `TlsAcceptor`, `TlsStream`.
+- **[`core.net.weft`](/vi/docs/stdlib/net/weft/overview)** — `Router`, `WeftApp`, `ServiceBuilder` và các tầng dựng sẵn.
+- **[Máy chủ HTTP/3](/vi/docs/cookbook/h3-server)** — phục vụ ứng dụng Weft qua QUIC và HTTP/3.
 - **[Nursery](/vi/docs/cookbook/nursery)** — tắt máy có cấu trúc.
-- **[Khả năng phục hồi](/vi/docs/cookbook/resilience)** — thử lại, ngắt mạch, giới hạn tần suất.
+- **[Khả năng phục hồi (Resilience)](/vi/docs/cookbook/resilience)** — thử lại, cầu dao ngắt mạch, giới hạn tốc độ theo khóa.
 - **[TCP](/vi/docs/cookbook/tcp)** — tầng socket bên dưới.
-- **[Literal có thẻ](/vi/docs/language/tagged-literals)** — `json#`, `url#`, `d#`.
+- **[Literal có thẻ (Tagged Literals)](/vi/docs/language/tagged-literals)** — `json#`, `url#`, `d#`.
 - **[Máy khách HTTP](/vi/docs/cookbook/http-client)** — phía máy khách tương ứng.
 - **[tutorials/http-service](/vi/docs/tutorials/http-service)** — hướng dẫn từng bước xây dựng một dịch vụ thực tế.

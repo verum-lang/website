@@ -5,7 +5,7 @@ description: "Verum 端的啟動規則描述、規則清單，以及稽核政策
 slug: "/zh-tw/docs/verification/kernel-v0"
 locale: "zh-tw"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "db0f07c57e84b569"
+canonicalSha256: "e7fce2c2b8d8a1f3"
 ---
 
 # `kernel_v0`——Verum 的啟動後設理論 {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -53,7 +53,7 @@ Verum 端規則描述 → 啟動清單與引用
 
 | 元件 | 信任貢獻 |
 |---|---|
-| `proof_checker` 模組 | 擴展 CoC 檢查器（具宇宙多型的 Π/Σ/Id）——13 條規則，雙向 `infer` + `check` |
+| `proof_checker` 模組 | 擴展 CoC 檢查器（具宇宙多型的 Π/Σ/Id、一階索引歸納型別以及透明區域定義）——17 條規則，雙向 `infer` + `check` |
 | `kernel_v0/` Verum 原始碼 | 可人工稽核的 10 條規則鏡像；每條規則對應一個檔案，加上健全性引理 |
 | 清單驗證器 | 結構型別檢查 + 清單稽核潔淨度 + 後設健全性足跡 + 逐規則嚴格內建函式分派 |
 
@@ -73,7 +73,7 @@ Verum 端的描述讓判斷與義務得以在語言內部被檢視。要達成�
 
 ## 5. 檔案配置 {#5-the-file-layout}
 
-```
+```text
 core/verify/kernel_v0/
 ├── README.md                 ← 架構概觀
 ├── mod.vr                    ← 模組彙整器
@@ -82,7 +82,6 @@ core/verify/kernel_v0/
 ├── judgment.vr               ← Γ ⊢ t : T 判斷（良型別性）
 ├── soundness.vr              ← 頂層健全性引理
 ├── rules/
-│   ├── mod.vr                ← 規則彙整器
 │   ├── k_var.vr              ← K-Var
 │   ├── k_univ.vr             ← K-Univ
 │   ├── k_pi_form.vr          ← K-Pi-Form
@@ -94,6 +93,7 @@ core/verify/kernel_v0/
 │   ├── k_fwax.vr             ← K-FwAx
 │   └── k_pos.vr              ← K-Pos
 └── lemmas/
+    ├── README.md             ← 引理概觀
     ├── mod.vr                ← 引理彙整器
     ├── beta.vr               ← β-匯流性（Newman 引理）
     ├── eta.vr                ← η-匯流性

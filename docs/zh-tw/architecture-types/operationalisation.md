@@ -5,7 +5,7 @@ description: "ATS-V 方法論概念如何在 Verum 端以 `public fn` 公開：�
 slug: "/zh-tw/docs/architecture-types/operationalisation"
 locale: "zh-tw"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "88cf78e2559ad943"
+canonicalSha256: "43859954f568006b"
 ---
 
 # 操作化 — 純資料輔助函式與健全性釘選 {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -320,7 +320,7 @@ public fn hash_block(block: &Block) -> Bytes32;
 ```
 
 由 `verum_kernel::arch_parse::parse_deterministic` 剖析
-（傳入引數會以 `ArchParseError::InvalidValue` 拒絕）。
+（傳入引數會以 `ArchParseError.InvalidValue` 拒絕）。
 決定性是重播驗證與決定性模擬測試的基礎。
 
 ### 6.3 `@mtac_decision(point, by_observer, proposition, modality)` {#6-3-mtacdecision-point-byobserver-proposition-modality}
@@ -339,7 +339,7 @@ public fn hash_block(block: &Block) -> Bytes32;
 public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
-四個欄位皆為必填；缺少任一欄位會引發 `ArchParseError::MissingRequired`。
+四個欄位皆為必填；缺少任一欄位會引發 `ArchParseError.MissingRequired`。
 此屬性剖析器接受無參數的變體拼寫（`TimePoint.Now`、全部五種標準
 `Observer` 變體、`ArchProposition.FoundationStable` / `PublicApiUnchanged`，
 以及全部六種 MAL 模態 `Necessity`、`Possibility`、`Eventually`、`Always`、

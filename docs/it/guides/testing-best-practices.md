@@ -4,7 +4,7 @@ title: Best practice per i test
 description: "Documentazione di Verum: Best practice per i test."
 locale: "it"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/it/docs/guides/testing-best-practices"
 ---
 
@@ -62,7 +62,7 @@ my_cog/
 
 `verum test` esplora ricorsivamente `tests/*.vr`. Ogni file viene analizzato e
 compilato in modo indipendente. Il nome base del file diventa l'etichetta del
-modulo nell'output dei test: `tests/arith.vr` → `arith.test_name`.
+modulo nell'output dei test: `tests/arith.vr` → `arith::test_name`.
 
 ### Denominazione dei test {#naming-tests}
 
@@ -132,12 +132,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 La funzione accetta parametri tipizzati mappabili ai generatori PBT
-(Bool, Int, Float, Text, Int raffinati)?
+(Bool, Int, Int raffinati, Float, Text, Maybe, Result, List, Ordering, tuple)?
 ├── Sì
 │   ├── La proprietà è "per TUTTI gli input nel dominio X, vale P"? →  @property
 │   ├── Solo pochi casi specifici?                                 →  @test_case (parametrizza)
 │   └── Un singolo caso scelto manualmente?                        →  @test
-└── No (mutazione di stato, I/O-bound, async, tipo non supportato da PBT)
+└── No (mutazione di stato, I/O-bound, async, tipo personalizzato non supportato da PBT)
     └── @test
 ```
 
@@ -150,13 +150,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// casi limite scelti manualmente — @test_case (uno per riga)
+// casi limite scelti manualmente — @test_case accetta letterali scalari (Int, Float, Bool, Text)
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // l'overflow esegue il wrap
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 esegue il wrap a Int.MIN
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // mutazione di stato, senza parametri — @test semplice
@@ -188,8 +188,13 @@ comunque validi**:
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// Bene — codifica il vincolo nel tipo del parametro, non nel corpo.
-// La Fase 2 supporterà nativamente `List<Int>{ it.len() > 0 }`.
+// Bene — costruisci una lista non vuota da un elemento di testa separato e da una coda
+// così ogni input generato è valido e `tail` si riduce liberamente a [].
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 In caso di dubbio, esegui due volte `verum test --filter your_prop` e controlla
@@ -233,12 +238,12 @@ fn char_count(s: Text, expected: Int) {
 Output:
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← riga del carattere composto
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← riga del carattere composto
 ```
 
 **Anti-pattern: un ciclo `for` dentro un unico test:**
@@ -324,8 +329,8 @@ In `verum.toml`:
 
 ```toml
 [test]
-parallel     = true        # predefinito: false (ordine deterministico)
-timeout_secs = 30          # 0 = nessun timeout per test
+parallel     = true        # predefinito: true (imposta false per l'esecuzione seriale)
+timeout_secs = 60          # predefinito: 60; 0 = nessun timeout per test
 ```
 
 Override da CLI per il numero di thread quando `parallel = true` (per impostazione
@@ -337,10 +342,11 @@ verum test --test-threads 4    # limita a 4 worker
 verum test --test-threads 1    # serializza nonostante [test].parallel
 ```
 
-I test paralleli non devono condividere stato globale. Se i tuoi lo fanno,
-imposta `parallel = false` *e* documentane il motivo in `verum.toml`. Il valore
-predefinito è seriale proprio affinché «il parallelismo ha rotto questo test?»
-smetta di essere un'ipotesi di debug.
+L'esecuzione parallela è abilitata per impostazione predefinita (`parallel = true`),
+quindi i test non devono condividere stato globale mutabile. Se una suite dipende
+da stato esterno condiviso, imposta `parallel = false` in `verum.toml` (oppure
+passa `--test-threads 1`) e documentane il motivo così che la concorrenza possa
+essere esclusa immediatamente durante il triage.
 
 ### Test asincroni {#async-tests}
 
@@ -429,11 +435,11 @@ Test (Copertura)](/it/docs/tooling/testing#coverage)** per l'ambito esatto.
 
 ### Cosa monitorare {#what-to-track}
 
-Quando sarà disponibile l'esportazione dei profili, dai priorità alla
-**copertura dei rami** rispetto alla copertura grezza delle righe: un ramo `match`
-con una singola istruzione può risultare coperto da un solo input pur nascondendo
-un ramo non testato. Per i progetti orientati alla verifica, combina il test dei
-rami con i contratti di raffinamento e i generatori `@property`.
+Nel valutare l'accuratezza dei test, dai priorità alla **copertura dei rami**
+rispetto alla copertura grezza delle righe: un ramo `match` con una singola
+istruzione può risultare coperto da un solo input pur nascondendo un ramo non
+testato. Per i progetti orientati alla verifica, combina il test dei rami con
+i contratti di raffinamento e i generatori `@property`.
 
 ## Benchmarking — quando, cosa, come {#benchmarking-when-what-how}
 
@@ -458,13 +464,15 @@ rami con i contratti di raffinamento e i generatori `@property`.
 ### Convenzioni {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // ammortizza il sovraccarico per iterazione
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -610,8 +618,8 @@ stanno testando l'helper, non il tuo sistema.
   20 test che condividono un modulo importato compilano più velocemente di 20 file
   che importano ciascuno la propria copia.
 - **`@property(runs = …)` per singolo test, non a livello di progetto.** Aumenta
-  solo quelli che ne traggono beneficio; il valore predefinito 100 è veloce e
-  sufficiente nella maggior parte dei casi.
+  solo quelli che ne traggono beneficio; il valore predefinito di 256 casi
+  (`[test].proptest_cases`) è veloce e sufficiente nella maggior parte dei casi.
 
 ## Vedi anche {#see-also}
 

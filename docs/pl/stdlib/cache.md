@@ -5,7 +5,7 @@ description: "Niezależny od backendu podsystem pamięci podręcznej — protok�
 status: regression-only
 locale: "pl"
 canonicalId: "stdlib/cache"
-canonicalSha256: "b4b1452954d3c45e"
+canonicalSha256: "95544922af5a7715"
 slug: "/pl/docs/stdlib/cache"
 ---
 
@@ -117,7 +117,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## Taksonomia błędów {#error-taxonomy}
 
-`CacheError` implementuje `Display` i `Debug` (nie implementuje `PartialEq` ani `Eq`):
+`CacheError` implementuje `Display`, `Debug`, `PartialEq` i `Eq` (równość strukturalna dla wariantów i ładunków):
 
 | Wariant | Pola / Ładunek | Znaczenie |
 | --- | --- | --- |

@@ -4,7 +4,7 @@ title: REPL
 description: "Tam tür denetleyicisi, standart kütüphane, betik önyüklemesi ve VBC (Verum bayt kodu) yorumlayıcısı ile desteklenen etkileşimli Verum terminal oturumu."
 locale: "tr"
 canonicalId: "tooling/repl"
-canonicalSha256: "e7680187e7a8fb18"
+canonicalSha256: "ee0fbedc8fa10176"
 slug: "/tr/docs/tooling/repl"
 ---
 
@@ -114,13 +114,37 @@ zamanı yürütme kanıtıdır. İşlev sözleşmelerini biçimsel olarak
 doğrulamak için [CLI doğrulamasını](../verification/gradual-verification.md)
 kullanın.
 
+## CLI seçenekleri ve dil özelliği geçersiz kılmaları {#cli-options-and-language-feature-overrides}
+
+```bash
+verum repl [--preload FILE] [--skip-verify] [LANGUAGE_FEATURE_FLAGS...]
+```
+
+| Bayrak | Etki |
+| --- | --- |
+| `--preload FILE` | İlk komut istemini göstermeden önce `FILE` dosyasındaki bildirimleri ayrıştırır, doğrular ve yükler. |
+| `--skip-verify` | Daha hızlı etkileşimli yineleme için statik kanıt düşürmeyi atlayarak oturumu otomatik doğrulama kipi yerine çalışma zamanı doğrulama kipinde başlatır. |
+| `--tier interpret\|aot\|check` | `[codegen].tier` ayarını geçersiz kılar. |
+| `--cbgr managed\|checked\|mixed\|unsafe` | `[runtime].cbgr_mode` ayarını geçersiz kılar. |
+| `--scheduler single_threaded\|multi_threaded\|work_stealing` | `[runtime].async_scheduler` ayarını geçersiz kılar. |
+| `--gpu` / `--no-gpu`, `--gpu-backend metal\|cuda\|rocm\|vulkan\|auto` | GPU kod üretimini ve arka uç seçimini değiştirir. |
+| `--no-refinement`, `--no-cubical`, `--no-dependent`, `--universe-poly` | Tür sistemi özellik kapılarını (`[types]`) değiştirir. |
+| `--no-unsafe`, `--capabilities`, `--mls public\|secret\|top_secret` | Güvenlik kısıtlarını (`[safety]`) geçersiz kılar. |
+| `--no-compile-time`, `--no-derive` | Derleme zamanı değerlendirmesini veya `@derive(...)` açılımını (`[meta]`) devre dışı bırakır. |
+| `--dap` / `--no-dap`, `--dap-port PORT` | DAP tümleştirme bayraklarını (`[debug]`) yapılandırır. |
+| `-Z KEY=VAL` / `--set KEY=VAL` | Üst düzey bayrakların üzerine uygulanan tekrarlanabilir bildirim tarzı geçersiz kılma (örneğin `-Z types.universe_polymorphism=true` veya `-Z runtime.cbgr_mode=checked`). |
+
+`verum repl`, Application profili temel özellik kümesini sentezler ve tüm
+üst düzey bayrakları, ardından `-Z` geçersiz kılmalarını uygular (çakışmada
+`-Z` kazanır).
+
 ## Dosyaları önceden yükleme {#preloading-files}
 
 İlk komut isteminden önce `--preload` ile veya bir oturumun içinde
 dinamik olarak `:load` ile bildirimleri yükleyin:
 
 ```bash
-verum repl --preload helpers.vr
+verum repl --preload helpers.vr --skip-verify
 ```
 
 ```text

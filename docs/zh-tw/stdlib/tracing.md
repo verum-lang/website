@@ -5,7 +5,7 @@ status: partial
 status_detail: "識別碼、屬性、上下文、資源、span、取樣器、匯出器、處理器與端對端傳遞管線的直譯器一致性測試套件均已通過。自訂協定物件階段、批次背景工作執行期路徑與完整原生 AOT 對等性仍為部分涵蓋。"
 locale: "zh-tw"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "0dcd60378cd4ee6d"
+canonicalSha256: "b12b722c065be23c"
 slug: "/zh-tw/docs/stdlib/tracing"
 ---
 
@@ -251,7 +251,20 @@ span.end();
 
 ### 結構化管線錯誤 {#structured-pipeline-errors}
 
-`TraceExportResult` 為 `Success | Failure(ExportError)`，具備 `is_success()`、`is_failure()` 與首次失敗優先的 `combine(other)`。`ExportError` 攜帶 `kind: ExportErrorKind`（`Timeout`、`Transport`、`Serialization`、`QueueFull`、`ShutDown`、`Internal`）、`message: Text` 與 `retryable: Bool`（`timeout`、`transport` 與 `queue_full` 建構子設為 `retryable = true`；`serialization`、`shut_down` 與 `internal` 設為 `retryable = false`）。
+`TraceExportResult` 為 `Success | Failure(ExportError)`，具備 `is_success()`、`is_failure()`、`clone()` 與首次失敗優先的 `combine(other)`。
+
+`ExportErrorKind` 分類匯出失敗並實作 `Display`、`Debug`、`PartialEq` 與 `Eq`：
+
+| 變體 | `Display` | `Debug` | 預設 `retryable` 建構子 |
+| --- | --- | --- | :---: |
+| `Timeout` | `"timeout"` | `"Timeout"` | `ExportError.timeout(msg)`（`true`） |
+| `Transport` | `"transport"` | `"Transport"` | `ExportError.transport(msg)`（`true`） |
+| `Serialization` | `"serialization"` | `"Serialization"` | `ExportError.serialization(msg)`（`false`） |
+| `QueueFull` | `"queue-full"` | `"QueueFull"` | `ExportError.queue_full()`（`true`） |
+| `ShutDown` | `"shut-down"` | `"ShutDown"` | `ExportError.shut_down()`（`false`） |
+| `Internal` | `"internal"` | `"Internal"` | `ExportError.internal(msg)`（`false`） |
+
+`ExportError` 攜帶 `kind: ExportErrorKind`、`message: Text` 與 `retryable: Bool`（可透過 `kind()`、`message()`、`is_retryable()`、`clone()` 以及 `ExportError.new(kind, message, retryable)` 存取與建構）。`ExportError` 實作 `Display`、`Debug`、`PartialEq` 與 `Eq`：`Display` 與 `Debug` 皆格式化為 `export error [<kind>, <retryable|permanent>]: <message>`，而相等性則在結構上比較 `(kind, message, retryable)`。
 
 ## W3C Trace Context 傳播（`core.tracing.propagation`） {#w3c-trace-context-propagation-core-tracing-propagation}
 

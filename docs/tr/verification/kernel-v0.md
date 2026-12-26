@@ -5,7 +5,7 @@ description: "Verum tarafındaki önyükleme kuralı açıklamaları, manifestos
 slug: "/tr/docs/verification/kernel-v0"
 locale: "tr"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "db0f07c57e84b569"
+canonicalSha256: "e7fce2c2b8d8a1f3"
 ---
 
 # `kernel_v0` — Verum'un önyükleme üst-kuramı {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -76,7 +76,7 @@ Güvenilir taban bir denetçinin baştan sona okuyabileceği kadar küçüktür:
 
 | Bileşen | Güven katkısı |
 |---|---|
-| `proof_checker` modülü | genişletilmiş-CoC denetleyicisi (evren çok biçimliliğiyle Π/Σ/Id) — 13 kural, çift yönlü `infer` + `check` |
+| `proof_checker` modülü | genişletilmiş-CoC denetleyicisi (Π/Σ/Id, birinci basamak indisli tümevarımlılar ve evren çok biçimliliğiyle saydam yerel tanımlar) — 17 kural, çift yönlü `infer` + `check` |
 | `kernel_v0/` Verum kaynağı | elle denetlenebilir 10 kurallı yansıma; kural başına bir dosya ve sağlamlık lemmaları |
 | Manifesto doğrulayıcısı | yapısal tür denetimi + manifesto denetim temizliği + üst-sağlamlık ayak izi + kural başına kesin içkin dağıtım |
 
@@ -103,7 +103,7 @@ gerektirir.
 
 ## 5. Dosya düzeni {#5-the-file-layout}
 
-```
+```text
 core/verify/kernel_v0/
 ├── README.md                 ← mimari genel bakış
 ├── mod.vr                    ← modül toplayıcısı
@@ -112,7 +112,6 @@ core/verify/kernel_v0/
 ├── judgment.vr               ← Γ ⊢ t : T yargısı (iyi türlenmişlik)
 ├── soundness.vr              ← üst düzey sağlamlık lemması
 ├── rules/
-│   ├── mod.vr                ← kural toplayıcısı
 │   ├── k_var.vr              ← K-Var
 │   ├── k_univ.vr             ← K-Univ
 │   ├── k_pi_form.vr          ← K-Pi-Form
@@ -124,6 +123,7 @@ core/verify/kernel_v0/
 │   ├── k_fwax.vr             ← K-FwAx
 │   └── k_pos.vr              ← K-Pos
 └── lemmas/
+    ├── README.md             ← lemma genel bakışı
     ├── mod.vr                ← lemma toplayıcısı
     ├── beta.vr               ← β-birleşim (Newman lemması)
     ├── eta.vr                ← η-birleşim

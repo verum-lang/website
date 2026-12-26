@@ -3,7 +3,7 @@ title: Kabuk betikleme
 description: Tür güvenli kaçış, yapılandırılmış eşzamanlılık, tipli komut DSL’leri ve doğrulama ile üretim kalitesinde kabuk betikleri.
 locale: "tr"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "a3f074e93c2d0ec4"
+canonicalSha256: "9ded5bfbd692ab14"
 slug: "/tr/docs/cookbook/shell-scripting"
 ---
 
@@ -115,7 +115,7 @@ async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
         cause:   f"{e}",
     })?;
     let count = match &value {
-        JsonValue.JsonObject(fields) => match fields.get(&"items".to_text()) {
+        JsonValue.JsonObject(fields) => match fields.get("items") {
             Maybe.Some(JsonValue.JsonArray(items)) => items.len(),
             _ => 0,
         },
@@ -173,9 +173,9 @@ stream.for_each(|line| {
 ```verum
 let token = CancellationToken.with_timeout(d#"30s");
 match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
-    Ok(r)  => print(r.text()),
-    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
-    Err(e) => die(&f"{e}", 1),
+    Result.Ok(r)  => print(r.text()),
+    Result.Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
+    Result.Err(e) => die(&f"{e}", 1),
 }
 ```
 
@@ -203,8 +203,8 @@ bir `render()` yöntemi sunar.
 ```verum
 let url = GitUrl.parse("https://github.com/user/repo.git".into())?;
 git(GitCmd.Clone {
-    url, dest: Some(PathBuf.from("/tmp/work")),
-    depth: Some(1), branch: Some(GitBranch.parse("main".into())?),
+    url, dest: Maybe.Some(PathBuf.from("/tmp/work")),
+    depth: Maybe.Some(1), branch: Maybe.Some(GitBranch.parse("main".into())?),
     recurse_submodules: false,
 }).await?;
 ```
@@ -224,25 +224,30 @@ docker(DockerCmd.Run {
     env: [("PORT".into(), "8080".into())],
     volumes: [VolumeMount.rw(PathBuf.from("/data"), PathBuf.from("/app/data"))],
     ports: [PortMapping.tcp(8080, 8080)],
-    rm: true, detach: true, name: Some("api".into()),
+    rm: true, detach: true, name: Maybe.Some("api".into()),
 }).await?;
 ```
 
 ### Kubectl {#kubectl}
 
-Kubectl DSL’si kaynak türü üzerine parametrelidir; dolayısıyla anlamsal
-olarak tutarsız çağrılar tür denetiminden geçmez:
+Kubectl DSL’si, kaynak adını ve yetenek bayraklarını (`supports_logs()`,
+`supports_exec()`) sağlayan bir `KubeResource` işaretçi türü (`Pod`,
+`Deployment`, `K8sService`, `ConfigMap`, `Secret`, `Namespace`) üzerine
+parametrelidir:
 
 ```verum
 let cmd: KubectlCmd<Pod> = KubectlCmd.Logs {
     pod: KubeName.parse("api-7d9f-xyz".into())?,
-    namespace: Some(KubeNamespace.parse("default".into())?),
-    container: None, follow: true, tail: Some(100), since: None,
+    namespace: Maybe.Some(KubeNamespace.parse("default".into())?),
+    container: Maybe.None, follow: true, tail: Maybe.Some(100), since: Maybe.None,
 };
 kubectl(cmd).await?;
-
-// KubectlCmd<ConfigMap>, .Logs'u DESTEKLEMEZ — tür hatası olur.
 ```
+
+`KubectlCmd.Logs` veya `KubectlCmd.Exec` işlenirken `render()` çalışma
+zamanında `R.supports_logs()` ve `R.supports_exec()` değerlerini denetler ve
+bu işlemi desteklemeyen bir kaynak (örneğin `KubectlCmd<ConfigMap>.Logs`)
+üzerinde çağrılırsa panikler.
 
 ## Yerleşikler (süreç başlatma yok) {#built-ins-no-spawning}
 
@@ -361,24 +366,63 @@ fn load_shell_policy() -> Result<ShellContext, ShellError> {
 }
 ```
 
-## Test edilebilirlik — sahte (mock) bağlam {#testability-mock-context}
+## Kapsamlı `ShellContext` ve taklitlerle (mock) test etme {#scoped-shellcontext-and-testing-with-mocks}
 
-Gerçek süreçler başlatmadan kabuk mantığını test etmek için hazır
-`ShellContext.mock([...])` yanıtları oluşturun:
+`core.shell.context`; `sh`, `sh_check`, `run`, `sh_with_cancel`,
+`run_with_cancel` ve `sh#"..."` sabitleri tarafından otomatik olarak okunan,
+iş parçacığı güvenli bir `ShellContext` değerleri yığını (çalışma dizini,
+eklemeli ortam geçersiz kılmaları, kabuk lehçesi, izinler ve `MockLayer`)
+yönetir:
+
+- **Eşzamanlı kapsam**: `with_shell_context(ctx, || { ... })` çağrısı `ctx`
+  değerini yığına iter, kapamayı çalıştırır ve dönüşte veya geri sarmada
+  önceki bağlamı geri yükler.
+- **RAII koruyucusu (`async fn` için ideal)**: `let _guard = ShellContextGuard.enter(ctx);`
+  `ctx` değerini yığına iter ve `_guard` bırakıldığında (ya da `guard.release()`
+  ile daha erken) otomatik olarak çıkarır. Etkin anlık görüntüyü istediğiniz
+  zaman `current_shell_context()` ile okuyun.
+- **Açık çağrı başına dağıtıcılar**: `run_in(&ctx, program, args)`,
+  `sh_in(&ctx, &cmd)`, `sh_check_in(&ctx, &cmd)`, `run_with_cancel_in`,
+  `sh_with_cancel_in` ve `ShellCommand.{run_in, run_check_in}` ortam yığınına
+  dokunmadan açık bir `&ShellContext` altında çalışır — bir `nursery` içindeki
+  eşzamanlı görevler için idealdir.
+- **Bağlı `Executor`**: `Executor.new().with_context(ctx)` doğrudan bir
+  yürütücünün zaman aşımı, yeniden deneme ve iptal ardışık düzenine bir
+  `ShellContext` bağlar.
+
+Gerçek süreçler başlatmadan kabuk mantığını yalıtılmış olarak test etmek için
+hazır `ShellContext.mock([...])` yanıtları oluşturun:
 
 ```verum
 @test
-fn mock_context_records_responses() {
+async fn mock_context_intercepts_commands() {
     let ctx = ShellContext.mock([
-        MockResponse.success("kubectl apply".into(), "created".into()),
-        MockResponse.success("kubectl rollout".into(), "rolled out".into()),
+        MockResponse.success("kubectl apply -f deploy.yaml".into(), "created".into()),
+        MockResponse.success("kubectl rollout status".into(), "rolled out".into()),
     ]);
-    // Test edilen yardımcılara `ctx` değerini açıkça geçirin; `provide ShellContext = ctx`
-    // henüz `core.shell.exec` içindeki `sh()` / `sh_check()` yönlendirmesine bağlanmamıştır.
+
+    // 1. RAII koruyucusu ile kapsamlı ortam bağlamı (sh#"..." / sh_check çağrılarını yakalar):
+    {
+        let _guard = ShellContextGuard.enter(ctx.clone());
+        let out = sh#"kubectl apply -f deploy.yaml".run_check().await.unwrap();
+        assert_eq(out.text(), "created");
+    }
+
+    // 2. Açık çağrı başına dağıtım (ortam yığını sıfır değişim):
+    let direct = sh_check_in(&ctx, &"kubectl rollout status").await.unwrap();
+    assert_eq(direct.text(), "rolled out");
+
+    // 3. Bir taklit bağlama bağlı Executor:
+    let exec = Executor.new().with_context(ctx);
+    let via_exec = exec.sh(&"kubectl apply -f deploy.yaml").await.unwrap();
+    assert_eq(via_exec.text(), "created");
 }
 ```
 
-Geçerli `ShellContext` yönlendirme sınırlamaları için
+`PermissionSet.deny_all()` ile eşleştirilmiş katı boş bir taklit katmanı için
+`ShellContext.for_tests()` ve `current_shell_context()` üzerinden değiştirilmiş
+bağlamlar türetmek için `cd(&path)` / `set_env(&key, &val)` kullanın. Eşleştirme
+önceliği (tam eşleşme → alt dizgi → `"*"` joker) ve `recorded_calls()` için
 [stdlib → shell (`MockLayer`)](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)
 sayfasına bakın.
 

@@ -3,7 +3,7 @@ title: 태스크 간 상태 공유
 description: Mutex, RwLock, 액터, 채널 — 상황에 맞는 도구 선택하기.
 locale: "ko"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "eb80ba32107fd026"
+canonicalSha256: "444b1df056ebd630"
 slug: "/ko/docs/cookbook/shared-state"
 ---
 
@@ -181,7 +181,7 @@ implement ActorHandle {
 ```verum
 // 이렇게 하지 마십시오
 let mut guard = mu.lock().unwrap();
-let response = Http.get(url).await?;     // await 동안 호출자들을 블로킹함!
+let response = fetch_remote(&url).await?;     // await 동안 호출자들을 블로킹함!
 guard.commit(response);
 ```
 
@@ -192,7 +192,7 @@ let req = {
     let g = mu.lock().unwrap();
     g.build_request()
 };
-let response = Http.get(req.url).await?;
+let response = fetch_remote(&req.url).await?;
 {
     let mut g = mu.lock().unwrap();
     g.commit(response);

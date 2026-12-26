@@ -4,7 +4,7 @@ title: REPL
 description: "Phiên terminal Verum tương tác được hỗ trợ bởi trình kiểm tra kiểu đầy đủ, thư viện chuẩn, prelude kịch bản và trình thông dịch VBC."
 locale: "vi"
 canonicalId: "tooling/repl"
-canonicalSha256: "e7680187e7a8fb18"
+canonicalSha256: "ee0fbedc8fa10176"
 slug: "/vi/docs/tooling/repl"
 ---
 
@@ -75,12 +75,35 @@ Dấu nhắc chuyển sang `...` trong khi dấu ngoặc đơn `()`, ngoặc vu�
 
 Một lần ước lượng thành công trên REPL là bằng chứng thực thi thời gian chạy, không phải là chứng minh hình thức. Hãy dùng [kiểm chứng qua CLI](../verification/gradual-verification.md) để kiểm chứng hình thức các hợp đồng hàm.
 
+## Tùy chọn CLI và ghi đè tính năng ngôn ngữ {#cli-options-and-language-feature-overrides}
+
+```bash
+verum repl [--preload FILE] [--skip-verify] [LANGUAGE_FEATURE_FLAGS...]
+```
+
+| Cờ | Tác dụng |
+| --- | --- |
+| `--preload FILE` | Phân tích cú pháp, xác thực và nạp các khai báo từ `FILE` trước khi hiển thị dấu nhắc đầu tiên. |
+| `--skip-verify` | Khởi động phiên ở chế độ kiểm chứng lúc chạy thay vì chế độ kiểm chứng tự động, bỏ qua bước giải phóng chứng minh tĩnh để lặp tương tác nhanh hơn. |
+| `--tier interpret\|aot\|check` | Ghi đè `[codegen].tier`. |
+| `--cbgr managed\|checked\|mixed\|unsafe` | Ghi đè `[runtime].cbgr_mode`. |
+| `--scheduler single_threaded\|multi_threaded\|work_stealing` | Ghi đè `[runtime].async_scheduler`. |
+| `--gpu` / `--no-gpu`, `--gpu-backend metal\|cuda\|rocm\|vulkan\|auto` | Bật/tắt sinh mã GPU và chọn phần phụ trợ. |
+| `--no-refinement`, `--no-cubical`, `--no-dependent`, `--universe-poly` | Bật/tắt các cổng tính năng hệ thống kiểu (`[types]`). |
+| `--no-unsafe`, `--capabilities`, `--mls public\|secret\|top_secret` | Ghi đè các ràng buộc an toàn (`[safety]`). |
+| `--no-compile-time`, `--no-derive` | Tắt đánh giá tại thời điểm biên dịch hoặc khai triển `@derive(...)` (`[meta]`). |
+| `--dap` / `--no-dap`, `--dap-port PORT` | Cấu hình các cờ tích hợp DAP (`[debug]`). |
+| `-Z KEY=VAL` / `--set KEY=VAL` | Ghi đè kiểu tệp kê khai có thể lặp lại được áp dụng đè lên các cờ cấp cao (ví dụ `-Z types.universe_polymorphism=true` hoặc `-Z runtime.cbgr_mode=checked`). |
+
+`verum repl` tổng hợp một tập tính năng cơ sở thuộc hồ sơ Application và áp dụng
+bất kỳ cờ cấp cao nào rồi đến các ghi đè `-Z` (với `-Z` thắng khi xung đột).
+
 ## Nạp sẵn tệp {#preloading-files}
 
 Nạp các khai báo trước dấu nhắc đầu tiên bằng `--preload`, hoặc nạp động bên trong phiên bằng `:load`:
 
 ```bash
-verum repl --preload helpers.vr
+verum repl --preload helpers.vr --skip-verify
 ```
 
 ```text

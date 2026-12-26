@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
-title: Pisanie parsera od podstaw
-description: "Parsowanie w stylu kombinatorów z wycinkami `&Text` i wynikami z typami uściślającymi."
+title: "Pisanie parsera od podstaw"
+description: "Parsowanie w stylu kombinatorów z wycinkami &Text i wynikami z typami uściślającymi."
 locale: "pl"
 canonicalId: "tutorials/parser"
-canonicalSha256: "bc868581eee67029"
+canonicalSha256: "31783fa1c2334d24"
 slug: "/pl/docs/tutorials/parser"
 ---
 
@@ -24,19 +24,19 @@ number = integer | float
 
 Po drodze:
 
-- Przedstawimy parser jako typ funkcyjny `fn(&Text, Int) -> Maybe<(T, Int)>`.
+- Przedstawimy parser jako typ funkcyjny `fn(&Text, Int) -> Maybe<(T, Int)>`,
+  w którym kursor jest przesunięciem bajtowym UTF-8.
 - Zbudujemy kombinatory (`map`, `alt`, `seq`, `many`, `opt`).
-- Użyjemy typów uściślających na kursorze, aby warunek „pozycja wewnątrz
-  wejścia” był zawsze poprawny.
-- Dodamy kompletne testy oraz mały REPL.
+- Wyeksportujemy czytelną hierarchię modułu `parser`.
+- Dodamy testy jednostkowe i własnościowe w `tests/` oraz mały REPL.
 
-## 1. Typy {#1-the-types}
+## 1. Typy i korzeń modułu {#1-the-types-and-module-root}
 
 `src/parser/types.vr`:
 
 ```verum
-/// Parser konsumuje wycinek począwszy od `pos` i zwraca albo
-/// `Some((value, new_pos))`, albo `None` (brak dopasowania na tej pozycji).
+/// Parser pobiera wejście od przesunięcia bajtowego UTF-8 `pos` i zwraca
+/// `Maybe.Some((value, new_pos))` albo `Maybe.None` w razie niedopasowania.
 public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// Nasze AST.
@@ -47,55 +47,72 @@ public type Expr is
     | Mul  { left: Heap<Expr>, right: Heap<Expr> }
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
-/// Błędy parsowania niosą pozycję + komunikat.
+/// Błędy parsowania niosą pozycję bajtową oraz opis oczekiwanego elementu.
 public type ParseError is { pos: Int, expected: Text };
+```
+
+`src/parser/mod.vr` reeksportuje publiczną powierzchnię modułu `parser`:
+
+```verum
+public mount .types.*;
+public mount .atoms.*;
+public mount .combinators.*;
+public mount .grammar.parse;
+public mount .eval.eval;
 ```
 
 ## 2. Kombinatory atomowe {#2-atomic-combinators}
 
+`Text.len()` zwraca długość w bajtach UTF-8, `Text.char_at(byte_pos)`
+dekoduje wartość skalarną na granicy bajtu UTF-8 (zwracając `Maybe.None` na
+końcu wejścia lub w środku punktu kodowego), `Char.len_utf8()` podaje jej
+szerokość w bajtach, a `Text.slice(start, end)` wycina zakres bajtowy.
+Utrzymywanie `pos` konsekwentnie w bajtach UTF-8 sprawia, że każdy kombinator
+jest poprawny na dowolnym wejściu Unicode.
+
 `src/parser/atoms.vr`:
 
 ```verum
-mount .super.types.*;
+mount .super.types.Parser;
 
 /// Dopasuj dokładnie jeden znak.
-fn char(c: Char) -> Parser<Char> {
-    |input, pos| {
-        if pos < input.len() && input.chars().nth(pos).unwrap() == c {
-            Maybe.Some((c, pos + 1))
-        } else {
-            Maybe.None
+public fn char(c: Char) -> Parser<Char> {
+    move |input, pos| {
+        match input.char_at(pos) {
+            Maybe.Some(ch) if ch == c => Maybe.Some((ch, pos + ch.len_utf8())),
+            _ => Maybe.None,
         }
     }
 }
 
 /// Dopasuj dowolny znak spełniający predykat.
-fn satisfy(pred: fn(Char) -> Bool) -> Parser<Char> {
-    |input, pos| {
-        if pos < input.len() {
-            let c = input.chars().nth(pos).unwrap();
-            if pred(c) { Maybe.Some((c, pos + 1)) } else { Maybe.None }
-        } else { Maybe.None }
+public fn satisfy(pred: fn(Char) -> Bool) -> Parser<Char> {
+    move |input, pos| {
+        match input.char_at(pos) {
+            Maybe.Some(ch) if pred(ch) => Maybe.Some((ch, pos + ch.len_utf8())),
+            _ => Maybe.None,
+        }
     }
 }
 
 /// Dopasuj ciąg białych znaków (może być pusty).
-fn whitespace() -> Parser<()> {
+public fn whitespace() -> Parser<()> {
     |input, pos| {
         let mut p = pos;
-        while p < input.len() && input.chars().nth(p).unwrap().is_whitespace() {
-            p += 1;
+        while let Maybe.Some(ch) = input.char_at(p) {
+            if !ch.is_whitespace() { break; }
+            p += ch.len_utf8();
         }
         Maybe.Some(((), p))
     }
 }
 
 /// Dopasuj konkretne słowo kluczowe (niepuste dokładne dopasowanie).
-fn keyword(k: &Text) -> Parser<Text> {
-    let k = k.to_string();
+public fn keyword(k: &Text) -> Parser<Text> {
+    let k = k.clone();
     move |input, pos| {
         let end = pos + k.len();
-        if end <= input.len() && &input[pos..end] == &k {
+        if end <= input.len() && input.slice(pos, end) == k {
             Maybe.Some((k.clone(), end))
         } else {
             Maybe.None
@@ -106,34 +123,37 @@ fn keyword(k: &Text) -> Parser<Text> {
 
 ### Parser liczb {#number-parser}
 
+Dodaj `number` do `src/parser/atoms.vr`:
+
 ```verum
-fn number() -> Parser<Float> {
+public fn number() -> Parser<Float> {
     |input, pos| {
         let start = pos;
         let mut p = pos;
 
         // Opcjonalny znak
-        if p < input.len() {
-            let c = input.chars().nth(p).unwrap();
-            if c == '-' || c == '+' { p += 1; }
+        if let Maybe.Some(c) = input.char_at(p) {
+            if c == '-' || c == '+' { p += c.len_utf8(); }
         }
 
         // Cyfry przed kropką dziesiętną
         let int_start = p;
-        while p < input.len() && input.chars().nth(p).unwrap().is_ascii_digit() {
-            p += 1;
+        while let Maybe.Some(c) = input.char_at(p) {
+            if !c.is_ascii_digit() { break; }
+            p += c.len_utf8();
         }
         if p == int_start { return Maybe.None; }
 
-        // Opcjonalna kropka dziesiętna + kolejne cyfry
-        if p < input.len() && input.chars().nth(p).unwrap() == '.' {
+        // Opcjonalna kropka dziesiętna + dalsze cyfry
+        if input.char_at(p) == Maybe.Some('.') {
             p += 1;
-            while p < input.len() && input.chars().nth(p).unwrap().is_ascii_digit() {
-                p += 1;
+            while let Maybe.Some(c) = input.char_at(p) {
+                if !c.is_ascii_digit() { break; }
+                p += c.len_utf8();
             }
         }
 
-        let text = &input[start..p];
+        let text = input.slice(start, p);
         text.parse_float().ok().map(|f| (f, p))
     }
 }
@@ -144,23 +164,23 @@ fn number() -> Parser<Float> {
 `src/parser/combinators.vr`:
 
 ```verum
-mount .super.types.*;
+mount .super.types.Parser;
 
 /// Przekształć sparsowaną wartość.
-fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
+public fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
     move |input, pos| p(input, pos).map(|(v, p)| (f(v), p))
 }
 
-/// Wypróbuj `a`; jeśli zawiedzie, wypróbuj `b` na tej samej pozycji.
-fn alt<T>(a: Parser<T>, b: Parser<T>) -> Parser<T> {
+/// Spróbuj `a`; jeśli zawiedzie, spróbuj `b` na tej samej pozycji.
+public fn alt<T>(a: Parser<T>, b: Parser<T>) -> Parser<T> {
     move |input, pos| match a(input, pos) {
         Maybe.Some(r) => Maybe.Some(r),
         Maybe.None    => b(input, pos),
     }
 }
 
-/// Sekwencja: uruchom `a`, a potem `b` od jego końca.
-fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
+/// Sekwencja: uruchom `a`, a potem `b` od miejsca zakończenia `a`.
+public fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
     move |input, pos| {
         let (va, p1) = a(input, pos)?;
         let (vb, p2) = b(input, p1)?;
@@ -168,18 +188,18 @@ fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
     }
 }
 
-/// Sekwencja zachowująca tylko lewą wartość.
-fn left<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<A> {
+/// Sekwencja zachowująca wyłącznie lewą wartość.
+public fn left<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<A> {
     map(seq(a, b), |(av, _)| av)
 }
 
-/// Sekwencja zachowująca tylko prawą wartość.
-fn right<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<B> {
+/// Sekwencja zachowująca wyłącznie prawą wartość.
+public fn right<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<B> {
     map(seq(a, b), |(_, bv)| bv)
 }
 
-/// Zero lub więcej razy.
-fn many<T>(p: Parser<T>) -> Parser<List<T>> {
+/// Zero lub więcej wystąpień.
+public fn many<T>(p: Parser<T>) -> Parser<List<T>> {
     move |input, mut pos| {
         let mut out = [];
         loop {
@@ -195,8 +215,8 @@ fn many<T>(p: Parser<T>) -> Parser<List<T>> {
     }
 }
 
-/// Jeden lub więcej razy.
-fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
+/// Jedno lub więcej wystąpień.
+public fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
     move |input, pos| {
         let (first, p1) = p(input, pos)?;
         let (rest, p2) = many(p)(input, p1)?;
@@ -207,7 +227,7 @@ fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
 }
 
 /// Opcjonalnie.
-fn opt<T>(p: Parser<T>) -> Parser<Maybe<T>> {
+public fn opt<T>(p: Parser<T>) -> Parser<Maybe<T>> {
     move |input, pos| match p(input, pos) {
         Maybe.Some((v, new_pos)) => Maybe.Some((Maybe.Some(v), new_pos)),
         Maybe.None               => Maybe.Some((Maybe.None,    pos)),
@@ -215,12 +235,12 @@ fn opt<T>(p: Parser<T>) -> Parser<Maybe<T>> {
 }
 
 /// Otocz tokenami, odrzuć otoczenie.
-fn between<A, B, T>(open: Parser<A>, p: Parser<T>, close: Parser<B>) -> Parser<T> {
+public fn between<A, B, T>(open: Parser<A>, p: Parser<T>, close: Parser<B>) -> Parser<T> {
     right(open, left(p, close))
 }
 
-/// Parsuj `p` rozdzielone przez `sep`, co najmniej raz.
-fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
+/// Parsuj `p` oddzielone przez `sep`, co najmniej raz.
+public fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
     move |input, pos| {
         let (first, p1) = p(input, pos)?;
         let rest_parser = many(right(sep, p));
@@ -237,12 +257,12 @@ fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
 `src/parser/grammar.vr`:
 
 ```verum
-mount .super.types.*;
-mount .super.atoms.*;
-mount .super.combinators.*;
+mount .super.types.{Expr, ParseError, Parser};
+mount .super.atoms.{char, number, whitespace};
+mount .super.combinators.{alt, left, map, right};
 
 /// Wyrażenie: term ((+|-) term)*
-fn expr() -> Parser<Expr> {
+public fn expr() -> Parser<Expr> {
     let add_op = map(right(whitespace(), char('+')), |_| "add");
     let sub_op = map(right(whitespace(), char('-')), |_| "sub");
     let op     = alt(add_op, sub_op);
@@ -271,7 +291,7 @@ fn expr() -> Parser<Expr> {
 }
 
 /// Składnik: factor ((*|/) factor)*
-fn term() -> Parser<Expr> {
+public fn term() -> Parser<Expr> {
     move |input, pos| {
         let (first, mut p) = factor()(input, pos)?;
         let mut acc = first;
@@ -297,10 +317,10 @@ fn term() -> Parser<Expr> {
 }
 
 /// Czynnik: number | '(' expr ')'
-fn factor() -> Parser<Expr> {
+public fn factor() -> Parser<Expr> {
     move |input, pos| {
         let (_, p1) = whitespace()(input, pos).unwrap();
-        if p1 < input.len() && input.chars().nth(p1).unwrap() == '(' {
+        if input.char_at(p1) == Maybe.Some('(') {
             let (e, p2) = right(char('('), left(expr(), right(whitespace(), char(')'))))(input, p1)?;
             Maybe.Some((e, p2))
         } else {
@@ -309,8 +329,8 @@ fn factor() -> Parser<Expr> {
     }
 }
 
-/// Najwyższy poziom: parsuj całe wejście; w razie błędu zwróć błąd z pozycją.
-fn parse(input: &Text) -> Result<Expr, ParseError> {
+/// Najwyższy poziom: parsuj całe wejście; w razie błędu zwróć błąd z pozycją bajtową.
+public fn parse(input: &Text) -> Result<Expr, ParseError> {
     match expr()(input, 0) {
         Maybe.Some((e, p)) => {
             // Pochłoń końcowe białe znaki
@@ -318,10 +338,10 @@ fn parse(input: &Text) -> Result<Expr, ParseError> {
             if end == input.len() {
                 Result.Ok(e)
             } else {
-                Result.Err(ParseError { pos: end, expected: "end of input".to_string() })
+                Result.Err(ParseError { pos: end, expected: "end of input" })
             }
         }
-        Maybe.None => Result.Err(ParseError { pos: 0, expected: "expression".to_string() }),
+        Maybe.None => Result.Err(ParseError { pos: 0, expected: "expression" }),
     }
 }
 ```
@@ -333,7 +353,7 @@ fn parse(input: &Text) -> Result<Expr, ParseError> {
 ```verum
 mount .super.types.Expr;
 
-fn eval(e: &Expr) -> Float {
+public fn eval(e: &Expr) -> Float {
     match e {
         Expr.Num(n) => *n,
         Expr.Add { left, right } => eval(left) + eval(right),
@@ -347,70 +367,81 @@ fn eval(e: &Expr) -> Float {
 ## 6. REPL w `src/main.vr` {#6-repl-in-src-main-vr}
 
 ```verum
-mount .self.parser.*;
+mount core.io.stdio.{eprintln, print, println, stdin};
+mount .self.parser.{eval, parse};
 
 fn main() {
-    let stdin = stdin();
+    let mut input = stdin();
     loop {
         print(&"> ");
-        let line = stdin.read_line().unwrap_or("".to_string());
+        let mut line = Text.new();
+        match input.read_line(&mut line) {
+            Result.Ok(0) | Result.Err(_) => break,   // EOF lub błąd I/O
+            Result.Ok(_) => {}
+        }
+
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed == "quit" { break; }
 
-        match parse(&trimmed.to_string()) {
-            Result.Ok(e)  => print(&f"{eval(&e)}"),
-            Result.Err(err) => eprint(&f"error at pos {err.pos}: expected {err.expected}"),
+        match parse(&trimmed) {
+            Result.Ok(e)    => println(&f"{eval(&e)}"),
+            Result.Err(err) => eprintln(&f"error at byte {err.pos}: expected {err.expected}"),
         }
     }
 }
 ```
 
+Dla prostych jednolinijkowych zapytań, w których nie trzeba odróżniać EOF
+od pustego wiersza, `core.io.stdio.read_line()` udostępnia także bezargumentową
+funkcję pomocniczą zwracającą `IoResult<Text>`.
+
 ## 7. Testy {#7-tests}
 
+Polecenie `verum test` wyszukuje funkcje najwyższego poziomu `@test` oraz
+`@property` w plikach pod `tests/`. Umieść testy parsera w `tests/parser_test.vr`:
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.parser.*;
+mount cog.parser.{Expr, eval, parse};
 
-    fn p(s: &'static str) -> Float { eval(&parse(&s.to_string()).unwrap()) }
+fn p(s: &Text) -> Float { eval(&parse(s).unwrap()) }
 
-    @test fn numbers() {
-        assert_eq(p("42"), 42.0);
-        assert_eq(p("3.14"), 3.14);
-        assert_eq(p("-7"), -7.0);
-    }
+@test fn numbers() {
+    assert_eq(p(&"42"), 42.0);
+    assert_eq(p(&"3.14"), 3.14);
+    assert_eq(p(&"-7"), -7.0);
+}
 
-    @test fn precedence() {
-        assert_eq(p("2 + 3 * 4"), 14.0);
-        assert_eq(p("(2 + 3) * 4"), 20.0);
-        assert_eq(p("10 - 2 - 3"), 5.0);       // łączność lewostronna
-    }
+@test fn precedence() {
+    assert_eq(p(&"2 + 3 * 4"), 14.0);
+    assert_eq(p(&"(2 + 3) * 4"), 20.0);
+    assert_eq(p(&"10 - 2 - 3"), 5.0);       // łączność lewostronna
+}
 
-    @test fn whitespace_tolerance() {
-        assert_eq(p("  1  +  2  *  3  "), 7.0);
-    }
+@test fn whitespace_tolerance() {
+    assert_eq(p(&"  1  +  2  *  3  "), 7.0);
+}
 
-    @test fn parens() {
-        assert_eq(p("(((42)))"), 42.0);
-    }
+@test fn parens() {
+    assert_eq(p(&"(((42)))"), 42.0);
+}
 
-    @test fn rejects_unbalanced() {
-        assert(parse(&"(1 + 2".to_string()).is_err());
-        assert(parse(&"1 + 2)".to_string()).is_err());
-    }
+@test fn rejects_unbalanced() {
+    assert(parse(&"(1 + 2").is_err());
+    assert(parse(&"1 + 2)").is_err());
+}
 
-    @property
-    fn round_trip(n: Float) {
-        // Parsuj sformatowany float; oczekuj tej samej wartości z powrotem.
-        let s = n.to_text();
-        let parsed = parse(&s).unwrap();
-        match parsed {
-            Expr.Num(got) => {
-                // Równe w granicach zaokrąglenia zmiennoprzecinkowego.
-                assert((got - n).abs() < 0.0001);
-            }
-            _ => unreachable(),
+@property
+fn round_trip(n: Float) {
+    if !n.is_finite() { return; }
+    // Parsuj sformatowaną skończoną liczbę zmiennoprzecinkową; oczekuj tej samej wartości.
+    let s = n.to_text();
+    let parsed = parse(&s).unwrap();
+    match parsed {
+        Expr.Num(got) => {
+            // Równe w granicach zaokrąglenia zmiennoprzecinkowego.
+            assert((got - n).abs() < 0.0001);
         }
+        _ => unreachable(),
     }
 }
 ```
@@ -419,12 +450,12 @@ module tests {
 
 ```bash
 $ verum test
-   test tests.numbers                 ... ok
-   test tests.precedence               ... ok
-   test tests.whitespace_tolerance     ... ok
-   test tests.parens                   ... ok
-   test tests.rejects_unbalanced       ... ok
-   test tests.round_trip               ... ok (100 cases)
+   test parser_test::numbers                 ... ok
+   test parser_test::precedence              ... ok
+   test parser_test::whitespace_tolerance    ... ok
+   test parser_test::parens                  ... ok
+   test parser_test::rejects_unbalanced      ... ok
+   test parser_test::round_trip              ... ok (256 cases)
    all 6 tests passed
 
 $ verum run
@@ -437,7 +468,7 @@ $ verum run
 
 ## Uwagi projektowe {#design-notes}
 
-### Dlaczego domknięcia, a nie cecha/protokół? {#why-closures-not-a-trait}
+### Dlaczego domknięcia, a nie protokół? {#why-closures-not-a-protocol}
 
 Zdefiniowaliśmy `Parser<T>` jako typ funkcyjny (`fn(&Text, Int) -> Maybe<(T, Int)>`).
 Daje nam to:
@@ -449,10 +480,10 @@ Daje nam to:
 
 ### Dlaczego nie śledzić `pos` za pomocą uściśleń? {#why-not-track-pos-with-refinements}
 
-Można uściślić `pos: Int { self <= input.len() }` — solwer udowadnia,
-że indeksy pozostają w granicach, a `input[pos]` staje się bezpieczne
-bez sprawdzeń w czasie wykonania. Ze względów dydaktycznych to
-pominęliśmy; w parserach produkcyjnych warto z tego skorzystać.
+Można uściślić `pos: Int { 0 <= self && self <= input.len() }` — solver
+udowadnia, że indeksy pozostają w granicach, a sprawdzenia granic w
+`input.slice(...)` można rozstrzygnąć statycznie. Ze względów dydaktycznych
+to pominęliśmy; w parserach produkcyjnych warto z tego skorzystać.
 
 ### Dlaczego `Heap<Expr>` w wariantach rekurencyjnych? {#why-heap-in-recursive-variants}
 
@@ -464,22 +495,24 @@ stercie na węzeł AST.
 ### Komunikaty o błędach {#error-messages}
 
 Prawdziwe parsery gromadzą kontekst błędu (zbiory oczekiwanych symboli,
-najdalszą pozycję błędu, ładnie sformatowany kod źródłowy ze wskaźnikiem
-`^`). Ta wersja startowa wystarcza do REPL-a; kolejnym krokiem jest
-monada śledząca błędy w stylu `combine`.
+najdalszą pozycję błędu, ładnie sformatowany kod źródłowy ze wskaźnikiem).
+Ta wersja startowa wystarcza do REPL-a; kolejnym krokiem jest typ wyniku
+kombinatora gromadzący błędy.
 
 ## Czego się nauczyłeś {#what-you-learned}
 
 - **Kombinatory parserów**: funkcje pierwszej kategorii + typy generyczne + domknięcia.
+- **Poprawne śledzenie kursora UTF-8**: `Text.char_at`, `Char.len_utf8`
+  oraz `Text.slice`.
 - **Kształt rekurencyjnego AST**: typy sumaryczne + pośrednictwo `Heap<T>`.
 - **Interpreter oparty na wzorcach**: `match` po wariantach `Expr`.
-- **Testowanie właściwościowe**: niezmienniki cyklu tam i z powrotem (round-trip).
+- **Testowanie właściwościowe**: niezmienniki cyklu tam i z powrotem (round-trip) w `tests/`.
 
 ## Co dalej {#next}
 
 - **[Samouczek zweryfikowanej struktury danych](/pl/docs/tutorials/verified-data-structure)** —
   opatrz ten parser adnotacjami niezmienników (np. `rozmiar AST ≤ długość wejścia`).
-- Rozszerz gramatykę o zmienne, `let`, funkcje — przyda się `ParserCtx`
+- Rozszerz gramatykę o zmienne, `let` i funkcje — przyda się `ParserCtx`
   do przekazywania stanu. To brama do prawdziwego kompilatora.
 
 ## Zobacz także {#see-also}

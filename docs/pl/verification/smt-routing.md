@@ -4,7 +4,7 @@ title: Trasowanie SMT
 description: "Dokumentacja Verum: Trasowanie SMT."
 locale: "pl"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "287184286f30d7a5"
+canonicalSha256: "5fce98da43f8c77d"
 slug: "/pl/docs/verification/smt-routing"
 ---
 
@@ -84,22 +84,25 @@ bezpieczeństwa.
 
 ### `@verify(certified)` — portfel oraz ortogonalna walidacja krzyżowa {#verify-certified-portfolio-plus-orthogonal-cross-validation}
 
-Uruchamia `thorough`, a dodatkowo ponownie sprawdza wynikowy dowód za pomocą
-techniki ortogonalnej. Niezgodność jest twardym błędem budowania. Wynikowy
-term dowodu jest osadzany w archiwum VBC jako eksportowalny certyfikat
-(Coq / Lean / Dedukti / Metamath). Mnożnik limitu czasu: 3×.
+Uruchamia `thorough`, a dodatkowo ponownie sprawdza wynikowe zobowiązanie za
+pomocą techniki ortogonalnej (`solve_cross_validate`). Niezgodność jest twardym
+błędem budowania. Zamknięte natywne termy dowodowe są sprawdzane przez
+`verum check-proof` (`.vproof` / `verum-native/1`). Warto odnotować, że
+`verum export` obsługuje formaty `typed-ir` i `owl2-fs` oraz odmawia eksportu
+do formatów zewnętrznych asystentów dowodzenia (Lean, Coq, Agda, Dedukti,
+Metamath) z kodem wyjścia `106` jeszcze przed zapisaniem jakiegokolwiek wyjścia
+— zob. [Eksport dowodów](./proof-export.md). Mnożnik limitu czasu: 3×.
 
 ### `@verify(synthesize)` — synteza {#verify-synthesize-synthesis}
 
 Traktuje zobowiązanie jako *problem syntezy* — mając daną specyfikację,
 weryfikator powinien wygenerować term, który ją spełnia, zamiast sprawdzać
 dostarczony. Router przekazuje zobowiązanie do backendu, którego profil
-możliwości pokrywa powierzchnię syntezy. Zobowiązanie musi zawierać co
-najmniej jedną deklarację `synth-fun` (poprzez `@synth_fun` lub jawną
-konstrukcję `SyGuSProblem`); żądania syntezy bez docelowej sygnatury funkcji
-są odrzucane z czytelnym błędem zamiast cichego przekierowania przez
-spełnialność. Używane do generowania niezmienników, wypełniania luk i pisania
-taktyk. Mnożnik limitu czasu: 5×.
+możliwości pokrywa powierzchnię syntezy. Zobowiązanie musi zawierać jawną
+specyfikację celu syntezy `SyGuSProblem`; żądania syntezy bez docelowej
+sygnatury funkcji są odrzucane z czytelnym błędem zamiast cichego
+przekierowania przez spełnialność. Używane do generowania niezmienników,
+wypełniania luk i przeszukiwania taktyk. Mnożnik limitu czasu: 5×.
 
 ## Klasyfikacja {#classification}
 
@@ -118,22 +121,26 @@ AST:
 3. Wylicz sumę teorii.
 4. Odszukaj `(zbiór-teorii, preferencja) → profil backendu` w tabeli możliwości.
 
-Statystyki ostatecznych decyzji trasowania są emitowane przy `--report smt`:
+Zagregowane decyzje trasowania oraz statystyki dla poszczególnych teorii
+można sprawdzić za pomocą `verum smt-stats` (lub `verum smt-stats --json`):
 
-```
-profile                obligations   avg-ms   p95-ms   cache-hit
-arith-core                   3,281      12       48     88.2%
-strings + nlra                  502     34      120     76.1%
-portfolio                        47     56      210     50.0%
+```text
+  Strategy dispatch
+    Single-engine routing:     3783  ( 98.8%)
+    Parallel (thorough):         47  (  1.2%)
+    Cross-validated:              0  (  0.0%)
+
+  Per-theory breakdown
+    LIA        3281 goals,  100.0% solved,    12.00 ms avg
+    String      502 goals,   98.4% solved,    34.00 ms avg
 ```
 
 ## Mechanizm zapasowy {#fallback}
 
 Verum traktuje drugorzędne backendy nie jako „drugi wybór”, lecz jako
 **komplementarny portfel procedur decyzyjnych**. Różne backendy mają rozłączne
-mocne strony: gdy jeden zwraca `unknown` dla zobowiązania, inny ma znaczną
-szansę na jego rozstrzygnięcie (zmierzone na zestawie weryfikacji biblioteki
-standardowej) i odwrotnie. Przełączenie zapasowe jest automatyczne i
+mocne strony: gdy jeden zwraca `unknown` dla zobowiązania, inny często je
+rozstrzyga i odwrotnie. Przełączenie zapasowe jest automatyczne i
 przezroczyste — użytkownicy nigdy nie wybierają backendów ręcznie.
 
 ### Dwa poziomy trasowania {#two-levels-of-routing}
@@ -150,15 +157,14 @@ backendu. W przypadku `Unknown` mechanizm zapasowy ponownie wysyła *to samo
 zobowiązanie* do backendu komplementarnego o innej procedurze decyzyjnej.
 Wyniki:
 
-- `Unsat` z dowolnego backendu → cel jest prawdziwy; term dowodu rejestruje,
-  który backend go rozstrzygnął.
+- `Unsat` z dowolnego backendu → cel jest prawdziwy; rekord dowodu odnotowuje,
+  który profil backendu go rozstrzygął.
 - `Sat` → kontrprzykład, odrzucenie.
 - Wszystkie `Unknown` → `SmtTimeout`, spada do następnej taktyki lub zgłasza
   jako nieudowodnione.
 
-Odbiorcy certyfikatów (`verum audit --framework-axioms`, odtwarzanie LCF,
-eksport do Coq/Lean) widzą znacznik backendu na każdym termie `SmtProof`, dzięki
-czemu wiedzą, na poprawności której procedury decyzyjnej polegają.
+Telemetria oraz metadane koperty zachowują znacznik rozstrzygającego backendu,
+dzięki czemu audytorzy wiedzą, która procedura decyzyjna zamknęła zobowiązanie.
 
 ### Wyzwalacze mechanizmu zapasowego {#fallback-triggers}
 
@@ -231,38 +237,43 @@ jako informacja zwrotna.
 ## Router, jądro i TCB {#the-router-the-kernel-and-the-tcb}
 
 Router możliwości wybiera, *do którego* backendu przekazać zobowiązanie; nie
-decyduje, *czy* zaufać wynikowi. Każdy sukces SMT tworzy `SmtCertificate` —
-neutralny względem backendu ślad dowodu znormalizowany przez warstwę
-ekstrakcji dowodów. Funkcja jądra `replay_smt_cert` rekonstruuje z certyfikatu
-świadek `CoreTerm`, a ta rekonstrukcja przebiega wewnątrz zaufanego jądra.
+dopuszcza jednak wyniku solvera do minimalnego jądra dowodzenia. Koperta
+`SmtCertificate` przenosi nieprzezroczyste bajty śladu solvera, znacznik
+backendu, znacznik reguły oraz skrót zobowiązania. Wewnątrz `verum_kernel`
+funkcja `replay_smt_cert` waliduje te pola koperty (wersję schematu, znany
+backend, niepusty ślad, znacznik reguły oraz skrót zobowiązania), a następnie
+bezwarunkowo zwraca `Err(KernelError.UnsupportedSmtCertificate)` — ślady
+solverów SMT **nie** są niezależnie rekonstruowane ani obdarzane zaufaniem
+przez jądro dowodzenia.
 
-Dlatego każdy backend, do którego trasuje router, znajduje się **poza**
-zaufaną bazą obliczeniową Verum. Błąd w trasowanym backendzie, który wytworzył
-fałszywe `unsat`, nie przejdzie odtwarzania w jądrze; nie może zaakceptować
-fałszywego twierdzenia. Zob.
-**[Architektura → zaufane jądro](/pl/docs/architecture/trusted-kernel)**, aby
-poznać pełną gwarancję strukturalną.
+W rezultacie zobowiązania zamknięte przez SMT zachowują zaufanie wobec
+trasowanego backendu solvera oraz warstwy translacji `verum_smt::translate`
+(walidacja krzyżowa w ramach `@verify(reliable)` / `@verify(certified)` ogranicza
+defekty pojedynczego solvera poprzez wymóg niezależnej zgodności zamiast
+odtwarzania kroków solvera w jądrze). Niezależne dopuszczanie przez jądro
+dotyczy zamkniętych natywnych termów dowodowych (`.vproof` / `verum-native/1`)
+sprawdzanych przez `verum check-proof` oraz `verum_proof`. Pełne rozliczenie
+granic zaufania przedstawia
+**[Architektura → zaufane jądro](/pl/docs/architecture/trusted-kernel)**.
 
 ## Powierzchnia decyzyjna `SolverChoice` {#the-solverchoice-decision-surface}
 
-Werdykt routera jest typowaną wartością `SolverChoice`. Warianty obejmują
-każdy wynik dyspozycji:
+Wewnętrznie typ `verum_smt::capability_router::SolverChoice` klasyfikuje
+każdy wynik dyspozycji do czterech kategorii trasowania:
 
-| Wariant | Kiedy router go wybiera |
-|---------|-------------------------|
-| `Primary { confidence, reason }` | zobowiązanie pasuje do profilu, który pojedynczy główny backend obsługuje wydajnie (np. LIA, wektory bitowe, tablice, MaxSMT, interpolacja) |
-| `Complementary { confidence, reason }` | napisy, FMF, synteza, rozumowanie abdukcyjne, nieliniowość z kwantyfikatorami — profile, gdzie preferowany jest backend komplementarny |
-| `Portfolio { timeout_ms, tie_breaker }` | oba backendy uruchamiane równolegle, wygrywa pierwsze `unsat`; `tie_breaker` porządkuje jednoczesne powroty |
-| `CrossValidate { strictness, ... }` | `@verify(reliable)` i `@verify(certified)` — oba backendy muszą niezależnie się zgodzić, `strictness` steruje rygorystycznością |
+| Kategoria | Kiedy router ją wybiera |
+|---|---|
+| Pojedynczy główny backend (`confidence`, `reason`) | Zobowiązanie pasuje do profilu, który główny backend obsługuje wydajnie (LIA, wektory bitowe, tablice, MaxSMT, interpolacja). |
+| Pojedynczy komplementarny backend (`confidence`, `reason`) | Napisy, sekwencje, poszukiwanie modeli skończonych, synteza, rozumowanie abdukcyjne lub nieliniowość z kwantyfikatorami, gdzie preferowany jest backend komplementarny. |
+| `Portfolio { timeout_ms, tie_breaker }` | Oba backendy działają równolegle i wygrywa pierwsza definitywna odpowiedź; `tie_breaker` (`TieBreaker`) porządkuje jednoczesne powroty. |
+| `CrossValidate { strictness, timeout_ms }` | `@verify(reliable)` i `@verify(certified)` — oba backendy muszą niezależnie się zgodzić zgodnie z `CrossValidationStrictness` (`ResultOnly`, `WithModel` lub `WithProof`). |
 
-Pole `confidence` jest skalarem z przedziału `[0.0, 1.0]` widocznym w
-`verum smt-stats --explain`, dzięki czemu użytkownicy widzą, dlaczego router
-podjął taką decyzję. `reason` jest dowolnym czytelnym dla człowieka
-uzasadnieniem trafiającym do kroniki audytu.
-
-`TieBreaker` i `CrossValidationStrictness` są wyszczególnione na wyjściu
-`--explain`; bramka audytowa `verum smt-stats --routing-protocol` wylicza
-liczby dyspozycji dla każdego wariantu `SolverChoice`.
+Pola `confidence` (`[0.0, 1.0]`) i `reason` są zapisywane w wewnętrznej
+strukturze `SolverChoice` na potrzeby diagnostyki trasowania i logowania.
+W CLI zagregowane liczniki trasowania (pojedynczy silnik, równoległe portfolio,
+walidacja krzyżowa) oraz statystyki dla poszczególnych teorii sprawdza się za
+pomocą `verum smt-stats` i `verum smt-stats --json` (a czyści za pomocą
+`verum smt-stats --reset`).
 
 ## Wyspecjalizowane backendy poza pulą ogólnego przeznaczenia {#specialised-backends-beyond-the-general-purpose-pool}
 
@@ -326,4 +337,5 @@ zewnętrznego solwera.
 - **[Architektura → integracja SMT](/pl/docs/architecture/smt-integration)**
   — wewnętrzna obsługa zobowiązań przez kompilator.
 - **[Architektura → zaufane jądro](/pl/docs/architecture/trusted-kernel)**
-  — jak odtwarzanie `SmtCertificate` utrzymuje każdy backend SMT poza TCB.
+  — granice zaufania oddzielające sprawdzanie natywnych termów dowodowych od
+  walidacji kopert SMT (`Err(KernelError.UnsupportedSmtCertificate)`).

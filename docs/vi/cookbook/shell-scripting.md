@@ -3,7 +3,7 @@ title: "Viết kịch bản shell"
 description: "Kịch bản shell chuẩn sản xuất với cơ chế thoát chuỗi an toàn kiểu, đồng thời có cấu trúc, DSL lệnh định kiểu và kiểm chứng."
 locale: "vi"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "a3f074e93c2d0ec4"
+canonicalSha256: "9ded5bfbd692ab14"
 slug: "/vi/docs/cookbook/shell-scripting"
 ---
 
@@ -113,7 +113,7 @@ async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
         cause:   f"{e}",
     })?;
     let count = match &value {
-        JsonValue.JsonObject(fields) => match fields.get(&"items".to_text()) {
+        JsonValue.JsonObject(fields) => match fields.get("items") {
             Maybe.Some(JsonValue.JsonArray(items)) => items.len(),
             _ => 0,
         },
@@ -170,9 +170,9 @@ stream.for_each(|line| {
 ```verum
 let token = CancellationToken.with_timeout(d#"30s");
 match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
-    Ok(r)  => print(r.text()),
-    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
-    Err(e) => die(&f"{e}", 1),
+    Result.Ok(r)  => print(r.text()),
+    Result.Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
+    Result.Err(e) => die(&f"{e}", 1),
 }
 ```
 
@@ -200,8 +200,8 @@ và một phương thức `render()`.
 ```verum
 let url = GitUrl.parse("https://github.com/user/repo.git".into())?;
 git(GitCmd.Clone {
-    url, dest: Some(PathBuf.from("/tmp/work")),
-    depth: Some(1), branch: Some(GitBranch.parse("main".into())?),
+    url, dest: Maybe.Some(PathBuf.from("/tmp/work")),
+    depth: Maybe.Some(1), branch: Maybe.Some(GitBranch.parse("main".into())?),
     recurse_submodules: false,
 }).await?;
 ```
@@ -221,25 +221,29 @@ docker(DockerCmd.Run {
     env: [("PORT".into(), "8080".into())],
     volumes: [VolumeMount.rw(PathBuf.from("/data"), PathBuf.from("/app/data"))],
     ports: [PortMapping.tcp(8080, 8080)],
-    rm: true, detach: true, name: Some("api".into()),
+    rm: true, detach: true, name: Maybe.Some("api".into()),
 }).await?;
 ```
 
 ### Kubectl {#kubectl}
 
-DSL kubectl được tham số hóa theo loại tài nguyên, vì vậy các lời gọi bất
-hợp lý về mặt ngữ nghĩa sẽ không qua được bước kiểm tra kiểu:
+DSL kubectl được tham số hóa theo một kiểu đánh dấu `KubeResource` (`Pod`,
+`Deployment`, `K8sService`, `ConfigMap`, `Secret`, `Namespace`), cung cấp
+danh từ tài nguyên và các cờ năng lực (`supports_logs()`, `supports_exec()`):
 
 ```verum
 let cmd: KubectlCmd<Pod> = KubectlCmd.Logs {
     pod: KubeName.parse("api-7d9f-xyz".into())?,
-    namespace: Some(KubeNamespace.parse("default".into())?),
-    container: None, follow: true, tail: Some(100), since: None,
+    namespace: Maybe.Some(KubeNamespace.parse("default".into())?),
+    container: Maybe.None, follow: true, tail: Maybe.Some(100), since: Maybe.None,
 };
 kubectl(cmd).await?;
-
-// KubectlCmd<ConfigMap> KHÔNG hỗ trợ .Logs — sẽ gây lỗi kiểu.
 ```
+
+Khi kết xuất `KubectlCmd.Logs` hoặc `KubectlCmd.Exec`, `render()` kiểm tra
+`R.supports_logs()` và `R.supports_exec()` tại thời điểm chạy và panic nếu được
+gọi trên một tài nguyên không hỗ trợ thao tác đó (ví dụ,
+`KubectlCmd<ConfigMap>.Logs`).
 
 ## Lệnh tích hợp sẵn (không tạo tiến trình con) {#built-ins-no-spawning}
 
@@ -356,25 +360,62 @@ fn load_shell_policy() -> Result<ShellContext, ShellError> {
 }
 ```
 
-## Khả năng kiểm thử — ngữ cảnh giả lập {#testability-mock-context}
+## `ShellContext` theo phạm vi và kiểm thử với đối tượng giả lập {#scoped-shellcontext-and-testing-with-mocks}
 
-Khởi tạo các phản hồi dựng sẵn `ShellContext.mock([...])` để kiểm thử
-logic shell mà không cần tạo tiến trình thật:
+`core.shell.context` quản lý một ngăn xếp an toàn luồng các giá trị `ShellContext`
+(thư mục làm việc, ghi đè môi trường cộng thêm, phương ngữ shell, quyền hạn,
+và `MockLayer`) được đọc tự động bởi `sh`, `sh_check`, `run`,
+`sh_with_cancel`, `run_with_cancel`, và các literal `sh#"..."`:
+
+- **Phạm vi đồng bộ**: `with_shell_context(ctx, || { ... })` đẩy `ctx`,
+  chạy closure, và khôi phục ngữ cảnh trước đó khi trả về hoặc khi unwind.
+- **Lớp bảo vệ RAII (lý tưởng cho `async fn`)**: `let _guard = ShellContextGuard.enter(ctx);`
+  đẩy `ctx` và tự động lấy ra khi `_guard` bị hủy (hoặc sớm hơn qua
+  `guard.release()`). Đọc ảnh chụp nhanh đang hoạt động bất cứ lúc nào bằng
+  `current_shell_context()`.
+- **Trình điều phối tường minh theo từng lời gọi**: `run_in(&ctx, program, args)`,
+  `sh_in(&ctx, &cmd)`, `sh_check_in(&ctx, &cmd)`, `run_with_cancel_in`,
+  `sh_with_cancel_in`, và `ShellCommand.{run_in, run_check_in}` thực thi dưới
+  một `&ShellContext` tường minh mà không chạm tới ngăn xếp xung quanh — lý
+  tưởng cho các tác vụ đồng thời trong một `nursery`.
+- **`Executor` gắn kết**: `Executor.new().with_context(ctx)` gắn trực tiếp một
+  `ShellContext` vào đường ống thời gian chờ, thử lại và hủy bỏ của bộ thực thi.
+
+Khởi tạo các phản hồi dựng sẵn `ShellContext.mock([...])` để kiểm thử logic
+shell một cách cô lập mà không cần tạo tiến trình thật:
 
 ```verum
 @test
-fn mock_context_records_responses() {
+async fn mock_context_intercepts_commands() {
     let ctx = ShellContext.mock([
-        MockResponse.success("kubectl apply".into(), "created".into()),
-        MockResponse.success("kubectl rollout".into(), "rolled out".into()),
+        MockResponse.success("kubectl apply -f deploy.yaml".into(), "created".into()),
+        MockResponse.success("kubectl rollout status".into(), "rolled out".into()),
     ]);
-    // Truyền tường minh `ctx` vào các hàm trợ giúp đang kiểm thử; `provide ShellContext = ctx`
-    // hiện chưa được nối vào cơ chế điều phối `sh()` / `sh_check()` của `core.shell.exec`.
+
+    // 1. Ngữ cảnh xung quanh theo phạm vi qua lớp bảo vệ RAII (chặn sh#"..." / sh_check):
+    {
+        let _guard = ShellContextGuard.enter(ctx.clone());
+        let out = sh#"kubectl apply -f deploy.yaml".run_check().await.unwrap();
+        assert_eq(out.text(), "created");
+    }
+
+    // 2. Điều phối tường minh theo từng lời gọi (không làm thay đổi môi trường xung quanh):
+    let direct = sh_check_in(&ctx, &"kubectl rollout status").await.unwrap();
+    assert_eq(direct.text(), "rolled out");
+
+    // 3. Executor gắn kết với ngữ cảnh giả lập:
+    let exec = Executor.new().with_context(ctx);
+    let via_exec = exec.sh(&"kubectl apply -f deploy.yaml").await.unwrap();
+    assert_eq(via_exec.text(), "created");
 }
 ```
 
-Xem [stdlib → shell (`MockLayer`)](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)
-để biết các hạn chế điều phối `ShellContext` hiện tại.
+Hãy dùng `ShellContext.for_tests()` cho một tầng mock rỗng nghiêm ngặt kết hợp
+với `PermissionSet.deny_all()`, và `cd(&path)` / `set_env(&key, &val)` để dẫn
+xuất các ngữ cảnh đã sửa đổi từ `current_shell_context()`. Xem
+[stdlib → shell (`MockLayer`)](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)
+để biết thứ tự ưu tiên đối khớp (chính xác → chuỗi con → ký tự đại diện `"*"`)
+và `recorded_calls()`.
 
 ## Xem thêm {#see-also}
 

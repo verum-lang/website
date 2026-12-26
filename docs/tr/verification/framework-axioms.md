@@ -1,10 +1,10 @@
 ---
 sidebar_position: 7
 title: Çerçeve Aksiyomları
-description: "Dış matematiksel sonuçların açık atıfla güvenilir aksiyomlar olarak varsayılması ve ortaya çıkan güven sınırının `verum audit --framework-axioms` ile listelenmesi."
+description: "Dış matematiksel sonuçların açık atıfla güvenilir aksiyomlar olarak varsayılması ve ortaya çıkan güven sınırının verum audit --framework-axioms ile listelenmesi."
 locale: "tr"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "5e05a2dd06216496"
+canonicalSha256: "e27bb420c5bd6723"
 slug: "/tr/docs/verification/framework-axioms"
 ---
 
@@ -13,9 +13,8 @@ slug: "/tr/docs/verification/framework-axioms"
 > Bazı teoremler matematiğin geri kalanından gelir. Verum bunları
 > aksiyom olarak varsaymanıza olanak tanırken güven sınırını
 > **kesinlikle açık** tutar — bir kanıtın dayandığı her dış sonuç
-> `verum audit --framework-axioms` çıktısında adıyla ve atfıyla
-> yer alır ve dışa aktarılan her `.verum-cert` dosyası aynı bağımlılık
-> listesini taşır.
+> `verum audit --framework-axioms` ve `verum audit --coord` çıktılarında
+> adıyla ve atfıyla yer alır.
 
 ## Çerçeve aksiyomları neden vardır {#why-framework-axioms-exist}
 
@@ -82,8 +81,9 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
    | `diakrisis_extensions`    | Diakrisis temel genişlemeleri                             | `core/math/frameworks/diakrisis_extensions.vr`       | 4          |
    | `diakrisis_stack_model`   | Diakrisis yığın-modeli teoremleri                         | `core/math/frameworks/diakrisis_stack_model.vr`      | 6          |
 
-   Standart kütüphane `core/math/frameworks/` altında **11 çerçeve genelinde
-   71 çerçeve aksiyomu** sağlar.
+   Standart kütüphane, çok modüllü çerçeve paketlerinin (`owl2_fs/`, `msfs/`
+   ve `bounded_arithmetic/`) yanında `core/math/frameworks/` altında **11 tek
+   dosyalı çerçeve genelinde 71 çerçeve aksiyomu** sağlar.
    Yeni bir çerçeve eklemek, `core/math/frameworks/` içine yeni bir dosya
    bırakmaktan ve kanıtlardan ona atıfta bulunmaktan ibarettir. Denetim CLI'ı
    bunları otomatik olarak keşfeder; `verum audit --framework-axioms` tam
@@ -170,19 +170,23 @@ Framework-axiom trusted boundary
   1
   ```
 
-## Sertifika dışa aktarımı {#certificate-export}
+## Dışa aktarım ve sertifika sınırları {#export-and-certificate-boundaries}
 
-Bağımsız denetim için bir kanıtı `.verum-cert` biçimine dışa aktardığınızda
-(`verum export --to {coq, lean, isabelle, dedukti, metamath}`), çerçeve
-aksiyomu bağımlılık listesi sertifika zarfı içinde taşınır. Sertifikayı
-tüketen dış araçlar şunlardan birini yapmalıdır:
+`verum export` şu anda yalnızca iki hedefi etkinleştirir: `--to typed-ir`
+(sürümlü türlendirilmiş AST) ve `--to owl2-fs` (OWL 2 İşlevsel Biçim
+Sözdizimi). Dış kanıt hedefleri (`coq`, `lean`, `dedukti`, `agda` ve
+`metamath`) herhangi bir çıktı yazılmadan önce çıkış kodu `106` ile
+hata durumunda güvenli kapanarak (fail-closed) reddedilir ve `isabelle`
+tanınan bir CLI hedefi değildir. Kesin ret politikası ve kabul ölçütleri
+için [Kanıt dışa aktarımı](./proof-export.md) sayfasına bakın.
 
-- atıf yapılan çerçeve aksiyomlarını hedef sistemde sağlamak (bir Coq
-  içe aktarıcısı bunları `Axiom ...` olarak yeniden üretebilir), veya
-- sertifikayı "yerel ortamın kabul etmediği X aksiyom kümesine dayanıyor"
-  diyerek reddetmek.
-
-Her iki durumda da bağımlılık gizli kalmaz, açıkça ortaya konur.
+`verum export --to owl2-fs --with-provenance` ile bir OWL 2 ontolojisi
+dışa aktarıldığında, eşlik eden `<output>.provenance.json` yan dosyası her
+bildirimin `framework_name` ve `framework_citation` bilgilerini atıf meta
+verisi olarak kaydeder (yeniden oynatılan bir kanıt sertifikası olarak
+değil). En küçük yerel sertifika kalkülüsünde (`.vproof` / `verum-native/1`)
+bir çerçeve aksiyomu kurucusu yoktur — varsayılan her öncül kapalı yargıda
+açıkça belirtilmeli veya ayrı bir profil altında denetlenmelidir.
 
 ## Katmanlı teorem etiketleri {#stratified-theorem-tags}
 
@@ -272,7 +276,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos()
 {
-    proof by {
+    proof {
         apply htt_6_2_2_7;
     }
 }

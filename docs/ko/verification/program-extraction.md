@@ -4,7 +4,7 @@ title: "프로그램 추출"
 description: "realize=를 통한 네이티브 바인딩 래퍼와 함께 구성적 증명을 실행 가능한 코드(Verum / OCaml / Lean / Coq)로 커리-하워드 리프팅합니다."
 locale: "ko"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "1a1cc38e8f8c9352"
+canonicalSha256: "ff13958d58c250a6"
 slug: "/ko/docs/verification/program-extraction"
 ---
 
@@ -12,9 +12,9 @@ slug: "/ko/docs/verification/program-extraction"
 
 `verum extract`는 프로젝트 내의 모든 `@extract` / `@extract_witness` /
 `@extract_contract` 마커를 순회하여 표시된 각 선언의 **계산적 내용(computational content)**을
-실행 가능한 대상 언어 코드로 방출합니다. 이는 `verum export`(외부 증명기에서 재검사할 수 있도록
-*증명 인증서*를 방출)의 운영상 보완 기능이며, 두 기능이 함께 Verum에서 외부 환경으로 이어지는
-전체 인터페이스를 구성합니다.
+실행 가능한 대상 언어 코드로 방출합니다. 이는 `verum export`(`typed-ir`과 `owl2-fs`를
+내보내며, 외부 증명 보조기 인증서 형식은 종료 코드 `106`으로 거부함;
+[증명 내보내기](./proof-export.md) 참조)의 운영상 보완 기능입니다.
 
 ## 1. 이론적 토대 — 커리-하워드 대응 {#1-theoretical-underpinning-the-curry-howard-correspondence}
 
@@ -75,7 +75,9 @@ slug: "/ko/docs/verification/program-extraction"
 
 ```verum
 @extract
-public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
+public fn factorial(n: Int { self >= 0 }) -> Int
+    ensures result >= 1
+{
     if n == 0 { 1 } else { n * factorial(n - 1) }
 }
 ```
@@ -90,16 +92,16 @@ public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
 
 ```verum
 @extract_witness(coq)
-public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n &&
-                            (result + 1) * (result + 1) > n })
+public theorem isqrt(n: Int { self >= 0 }) -> Int
+    ensures result * result <= n
+    ensures (result + 1) * (result + 1) > n
 {
-    proof by induction(n) ...
+    proof by induction n
 }
 ```
 
 Coq 출력은 정수 제곱근을 반환하는 단일 `Definition`이며,
-`where` 절 의무는 Verum 증명 코퍼스에 남습니다.
+`ensures` 절 의무는 Verum 증명 코퍼스에 남습니다.
 
 ### 2.3 `@extract_contract` — 계약 보존 추출 {#2-3-extractcontract-contract-preserving-extraction}
 
@@ -110,7 +112,7 @@ Coq 출력은 정수 제곱근을 반환하는 단일 `Definition`이며,
 @extract_contract(ocaml)
 public fn safe_divide(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -320,30 +322,32 @@ Realize 바인딩은 신뢰 경계의 일부입니다. 검증기는 네이티브
 
 | 기준 | `verum extract` | `verum export` |
 |------|-----------------|----------------|
-| 출력 | 실행 가능한 코드 | 증명 인증서 |
+| 출력 | 실행 가능한 코드 / 스캐폴드 | 버전이 지정된 타입화 IR (`typed-ir`) 또는 OWL 2 함수형 구문 온톨로지 (`owl2-fs`) |
 | 기본 대상 | Verum (재검사 가능) | 없음 (`--to` 필수 전달) |
-| 대상 목록 | verum / ocaml / lean / coq | dedukti / coq / lean / agda / metamath / owl2-fs |
-| 선언별 드라이버 | `@extract*` 타입 어트리뷰트 | 모든 axiom / theorem / lemma / corollary 순회 |
-| 출력 디렉터리 | `extracted/` | `certificates/<format>/` |
-| 대상에서 재검사 | 예 (Verum), 부분적 (기타) | 예 — 재검사가 목적임 |
+| 지원 대상 | `verum` / `ocaml` / `lean` / `coq` | `typed-ir` / `owl2-fs` (외부 증명 보조기 형식 `dedukti`, `coq`, `lean`, `agda`, `metamath`는 기록 전에 종료 코드 `106`으로 거부됨) |
+| 선언별 드라이버 | `@extract*` 타입 어트리뷰트 | 단일 검사된 파일 (`typed-ir`) 또는 프로젝트 `@owl2_*` 어트리뷰트 (`owl2-fs`) |
+| 기본 출력 경로 | `extracted/<decl>.<ext>` | `<source>.vtir` (`typed-ir`) 또는 `certificates/owl2-fs/export.ofn` (`owl2-fs`) |
 | `realize=` 지원 | 예 | 아니오 |
 
-**실행 가능한 코드**가 필요하면 `extract`를 사용하고,
-**재검사 가능한 증명 아티팩트**가 필요하면 `export`를 사용하십시오.
+검증된 선언으로부터 파생된 **실행 가능한 코드**가 필요할 때는 `verum extract`를
+사용하십시오. 타입화 AST나 OWL 2 온톨로지 아티팩트에는 `verum export --to typed-ir`
+또는 `--to owl2-fs`를 사용하고, 검증된 네이티브 증명 인증서(`verum-native/1` / `.vproof`)에
+대해서는 [증명 내보내기](./proof-export.md)와
+[네이티브 증명 리플레이](../tooling/native-proof-replay.md)를 참조하십시오.
 
 ## 8. 일반적인 패턴과 레시피 {#8-common-patterns-and-recipes}
 
-### 8.1 다중 증명기 증명 코퍼스 배포 {#8-1-multi-prover-proof-corpus-deployment}
+### 8.1 다중 대상 추출 {#8-1-multi-target-extraction}
 
-`@extract` 마커를 중첩하여 동일한 검증된 정의를 다중 증명기 증명 코퍼스에 배포합니다:
+`@extract` 마커를 중첩하여 동일한 검증된 정의를 여러 대상 언어로 방출합니다:
 
 ```verum
 @extract(verum)
 @extract(coq)
 @extract(lean)
-public theorem div_uniqueness(
+public fn safe_div(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -351,9 +355,9 @@ CI 파이프라인:
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/div_uniqueness.v
-lake build build/extracted/div_uniqueness.lean
-verum check build/extracted/div_uniqueness.vr
+coqc build/extracted/safe_div.v
+lake build build/extracted/safe_div.lean
+verum check build/extracted/safe_div.vr
 ```
 
 ### 8.2 정제 보존 FFI 내보내기 {#8-2-refinement-preserving-ffi-export}
@@ -364,7 +368,7 @@ verum check build/extracted/div_uniqueness.vr
 @extract_contract(ocaml)
 public fn rope_index(
     r: Rope,
-    i: Int { 0 <= i && i < r.len() }
+    i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
 

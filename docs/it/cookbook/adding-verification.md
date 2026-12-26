@@ -3,7 +3,7 @@ title: "Aggiungere `@verify(formal)` a una funzione esistente"
 description: "Portare una funzione ordinaria lungo la scala di verifica."
 locale: "it"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "642fb694b3cd98a3"
+canonicalSha256: "48523f2f151a94aa"
 slug: "/it/docs/cookbook/adding-verification"
 ---
 
@@ -99,18 +99,23 @@ Tre ingredienti:
 - **`decreases`** decresce strettamente a ogni iterazione — dimostra la terminazione.
 - L'invariante + la condizione di uscita del ciclo `!(i < n)` implica la postcondizione.
 
-### Promuovere a portfolio {#graduating-to-portfolio}
+### Promuovere a verifica thorough e tra più solver {#graduating-to-thorough-and-cross-solver-verification}
 
-Per l'1% critico del tuo codice:
+Per l'1% critico del tuo codice, sali di livello oltre `@verify(formal)`:
 
 ```verum
 @verify(thorough)
+fn invariant_heavy_function(...) -> ... { ... }
+
+@verify(reliable)
 fn critical_security_function(...) -> ... { ... }
 ```
 
-Esegue in parallelo più adapter di solver e conferma che concordino. Costo di
-compilazione ~2× su quella singola funzione. Disaccordo → fallimento in CI
-con diagnostica dettagliata.
+- **`@verify(thorough)`** abbina la verifica SMT completa a un controllo
+  più approfondito degli invarianti di ciclo e di tipo.
+- **`@verify(reliable)`** verifica l'obbligo su più adapter di solver e
+  richiede che concordino; in caso di disaccordo la verifica fallisce con
+  diagnostica.
 
 ### Quando SMT fallisce {#when-smt-fails}
 
@@ -121,12 +126,12 @@ linearità o un predicato che il solver non riesce a scomporre.
 
 - Aggiungi un'asserzione intermedia: `assert(helper_lemma());` — suddivide
   la dimostrazione.
-- Sposta un predicato complesso in una funzione reflected con nome che il
+- Sposta un predicato complesso in una funzione riflessa con nome che il
   solver possa riutilizzare.
-- Passa a `@verify(thorough)` — mette in competizione in parallelo gli
-  adapter di solver disponibili e la ricerca di prove basata su tattiche;
-  adapter diversi gestiscono aritmetica non lineare e stringhe con punti di
-  forza differenti, quindi la gara spesso sblocca goal difficili.
+- Passa a `@verify(thorough)` (verifica formale + controllo completo degli
+  invarianti) o a `@verify(reliable)` (accordo tra più solver), oppure
+  fornisci espliciti hint `lemma` e dimostrazioni con tattiche tramite
+  `@verify(proof)`.
 - Limita i quantificatori: `forall x: Int. P(x)` → `forall x in 0..n. P(x)`.
 
 **"Counter-example: …"**: il solver ha trovato un input che viola il
@@ -147,11 +152,14 @@ contratto.
 Inizia in modo rigoroso e allenta solo se serve:
 
 ```
-@verify(runtime)      →   prototipo; solo assert
-@verify(static)       →   predefinito; gratuito
-@verify(formal)       →   annota gli invarianti; dimostra il livello SMT
-@verify(thorough)     →   critico per la sicurezza; più adapter
-@verify(certified)    →   livello kernel; richiesto termine di prova
+@verify(runtime)      →   prototipo; solo asserzioni a runtime
+@verify(static)       →   predefinito; analisi conservativa del flusso di dati
+@verify(fast)         →   SMT limitato
+@verify(formal)       →   portfolio SMT completo
+@verify(proof)        →   dimostrazione con tattiche dell'utente
+@verify(thorough)     →   formale + invarianti completi
+@verify(reliable)     →   accordo tra più solver
+@verify(certified)    →   certificato di prova riverificato dal kernel
 ```
 
 E continua a spostare gli elementi verso il basso nella lista man mano che

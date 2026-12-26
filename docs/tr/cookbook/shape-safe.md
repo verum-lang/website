@@ -3,7 +3,7 @@ title: Şekil güvenli bağımlı tipli diziler
 description: "Çalışma zamanı şekilli `DynTensor<T>` ile birlikte derleme zamanı şekil denetimlerine sahip sabit boyutlu vektörler ve matrisler."
 locale: "tr"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "3111813056ae5ae7"
+canonicalSha256: "6df7a12b8cb76bdf"
 slug: "/tr/docs/cookbook/shape-safe"
 ---
 
@@ -35,12 +35,12 @@ mount core.math.linalg.{StaticVector, StaticMatrix};
 // type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-Özlü bir alan türü istediğinizde özel bir const-generic takma ad da
+Özlü bir alan türü istediğinizde özel bir meta-parametreli takma ad da
 tanımlayabilirsiniz:
 
 ```verum
 /// M x N boyutlu T matrisi, şekli derleme zamanında bilinir.
-type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+type Matrix2D<M: meta USize{M > 0}, N: meta USize{N > 0}, T> is StaticMatrix<T, M, N>;
 ```
 
 ### Oluşturma {#construction}
@@ -70,7 +70,11 @@ hatasına neden olur.
 mount core.math.linalg.{StaticMatrix};
 
 /// Matris çarpımı: (M x K) x (K x N) -> (M x N)
-fn matmul_static<const M: Int, const K: Int, const N: Int>(
+fn matmul_static<
+    M: meta USize{M > 0},
+    K: meta USize{K > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M, K>,
     b: &StaticMatrix<Float, K, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -98,16 +102,15 @@ gerek yoktur.
 ### Şekil boyutları üzerinde iyileştirme {#refinement-on-shape-dimensions}
 
 Bir işlem yalnızca boş olmayan veya kare şekiller için anlamlı olduğunda
-boyut parametresine bir iyileştirme yüklemi ekleyin:
+`meta USize` boyut parametresine bir iyileştirme yüklemi ekleyin:
 
 ```verum
 mount core.math.linalg.{StaticMatrix};
 
 /// Kesinlikle pozitif N boyutunda kare matris.
-type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
-    where N > 0;
+type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 
-fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
         sum += m.data[i][i];
@@ -122,7 +125,7 @@ fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
 mount core.math.linalg.{StaticMatrix, StaticVector};
 
 /// M x N boyutlu bir matrisin her satırına N uzunluklu bir satır vektörü ekle.
-fn add_row_bias<const M: Int, const N: Int>(
+fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     a: &StaticMatrix<Float, M, N>,
     bias: &StaticVector<Float, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -136,7 +139,7 @@ fn add_row_bias<const M: Int, const N: Int>(
 }
 ```
 
-Her iki parametre de `const N: Int` değerini paylaştığından, uzunluğu
+Her iki parametre de `N: meta USize{N > 0}` değerini paylaştığından, uzunluğu
 matris sütun sayısıyla eşleşmeyen bir sapma (bias) vektörü derleme
 zamanında reddedilir.
 
@@ -146,7 +149,11 @@ zamanında reddedilir.
 mount core.math.linalg.{StaticMatrix};
 
 /// İki matrisi satır bazında istifle: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
+fn vstack<
+    M1: meta USize{M1 > 0},
+    M2: meta USize{M2 > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M1, N>,
     b: &StaticMatrix<Float, M2, N>,
 ) -> StaticMatrix<Float, M1 + M2, N> {
@@ -168,7 +175,7 @@ sayısını tekbiçimlileştirme (monomorphisation) sırasında çözümler.
 
 ```verum
 /// Derleme zamanı uzunluğu N olan bir sıfır vektörü döndür.
-fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+fn zeros_vec<N: meta USize>() -> [Float; N] {
     [0.0; N]
 }
 
@@ -185,6 +192,7 @@ ile), `expand`, `cat` ve `det` gibi tensör işlemleri `&DynTensor<T>`
 zamanında gerçekleşir:
 
 ```verum
+mount core.base.result.Error;
 mount core.math.tensor.{DynTensor, matmul, add, cat};
 
 /// Çalışma zamanı şekilli 2B tensörler üzerinde denetimli matris çarpımı.
@@ -210,8 +218,9 @@ fn combine_dyn(
 ```
 
 Düz veriden bir `DynTensor<Float>` oluşturmak için
-`DynTensor.from_slice(data, shape)` (`using [ComputeDevice]` gerektirir)
-veya `DynTensor.zeros(shape)` kullanın.
+`DynTensor.from_slice(data, shape)` veya sıfırlarla doldurulmuş bir
+tensör ayırmak için `DynTensor.zeros(shape)` kullanın — her iki
+kurucu da `using [ComputeDevice]` gerektirir.
 
 ### Yaygın örüntüler {#common-patterns}
 

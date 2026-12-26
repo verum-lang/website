@@ -5,7 +5,7 @@ description: "Teori kayıt defteri, Kan uzantısı çevirisi, iniş tutarlılı�
 status: partial
 locale: "tr"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "295414a86889a8e1"
+canonicalSha256: "13634c4c31a68fc3"
 slug: "/tr/docs/stdlib/theory-interop"
 ---
 
@@ -265,7 +265,7 @@ yeniden dışa aktarılır) bir isteği dağıtır ve yanıtını döndürür.
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.forward_markers == pair.inverse_markers` ise `true` |
 | `bridge_round_trip_property` | `@framework(diakrisis, ...)` `axiom` | Dengeli eşleşmeyi ve kabul edilebilir gidiş-dönüşü ileri süren genel sağlamlık iddiası |
 | `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, `1` / `1` işaretçi | Kayıtlı AC/OC Morita çifti |
-| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, `31` / `31` işaretçi (aşağıdaki nota bakın) | DL-karar verilebilir parça için kayıtlı OWL 2 ↔ HTT Morita çifti |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, `31` / `31` işaretçi | DL-karar verilebilir parça için kayıtlı OWL 2 ↔ HTT Morita çifti |
 | `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` döndürür |
 
 ### `bridges.owl2_to_htt` ve `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
@@ -275,22 +275,22 @@ yeniden dışa aktarılır) bir isteği dağıtır ve yanıtını döndürür.
 monomorfizmalar, ekli çiftler, limitler/kolimitler ve zenginleştirilmiş
 işleçler/functorlar) eşler; ters köprü (`htt_to_owl2.vr`) ise DL-karar
 verilebilir parça için bu HTT imgelerini OWL 2 ön-imgelerine geri eşler.
-Her iki dosya da altı katman boyunca **30 genel aksiyom** bildirir: 5 sınıf
-düzeyi aksiyomu, 6 nesne-özelliği aksiyomu, 8 karakteristik-bayrak aksiyomu,
-7 sınıf-ifadesi aksiyomu, 2 birey aksiyomu ve 2 veri-özelliği aksiyomu.
+Her iki köprü de altı katman boyunca `MORITA_PAIR_OWL2_HTT`
+(`forward_markers: 31`, `inverse_markers: 31`) ile eşleşen **31 eşli
+genel çeviri aksiyomu** bildirir: 5 sınıf düzeyi aksiyomu, 6 nesne-özelliği
+aksiyomu, 8 karakteristik-bayrak aksiyomu, 7 sınıf-ifadesi aksiyomu,
+2 birey aksiyomu ve 3 veri-özelliği aksiyomu (`DataProperty`,
+`DataSomeValuesFrom` ve `DataAllValuesFrom`).
 
-:::note{title="Güncel OWL 2 ↔ HTT köprü uyarıları"}
-1. **İşaretçi sayısı üst verisi:** hem `owl2_to_htt.vr` hem de
-   `htt_to_owl2.vr` **30** genel çeviri aksiyomu bildirirken,
-   `bridges/mod.vr` içindeki `MORITA_PAIR_OWL2_HTT` üst veri sabiti şu anda
-   `forward_markers: 31` ve `inverse_markers: 31` kaydetmektedir.
-2. **Tanık-parametreleme asimetrisi:** `owl2_to_htt.vr`, `Interpretation` ve
-   OWL 2 kaynak ifadeleri üzerinde nicelemeli tanık-parametreli aksiyomlar
-   bildirirken `htt_to_owl2.vr` hâlâ tanık-parametreli güçlendirmeyi bekleyen
-   parametresiz `() -> Bool ensures true` yer tutucu aksiyomları bildirmektedir.
-3. **Parça kapsamı:** çeviri, kapalı dünya varsayımı enjekte etmeksizin OWL 2 DL
-   Doğrudan Anlambilim parçası için sadıktır; DL-karar verilebilir parça
-   dışındaki daha yüksek HTT nesneleri yalnızca yaklaşıklanır.
+Hem `owl2_to_htt.vr` hem de `htt_to_owl2.vr` içindeki her aksiyom,
+OWL 2 `Interpretation` protokolü ve kaynak ifadeler üzerinde
+tanık-parametrelidir ve boşsal olmayan `Interpretation`-kapılı `ensures`
+yan tümcelerine sahiptir.
+
+:::note{title="OWL 2 ↔ HTT parça kapsamı"}
+Morita denkliği, kapalı dünya varsayımı enjekte etmeksizin OWL 2 DL
+Doğrudan Anlambilim parçası için sadıktır; DL-karar verilebilir parça
+dışındaki daha yüksek HTT nesneleri yalnızca yaklaşıklanır.
 :::
 
 ### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
@@ -444,7 +444,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Altı JSON-RPC yöntemi ve türlendirilmiş parametre ayrıştırıcıları — `core-tests/` paketi yok |
 | `congruence_closure.vr` | **unverified** | İmza tablosu denklik kapanışı — `core-tests/` paketi yok |
 | `coord.vr` | **unverified** | Sıra sayısı cebiri, MSFS koordinatları ve hükümler — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) ve [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges), `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` ve `registered_morita_pairs()` öğelerini kapsar; `htt_to_owl2` yalnızca DL-karar verilebilir parçayı kapsar ve şu anda yer tutucu aksiyomlar taşır |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges), `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` ve `registered_morita_pairs()` öğelerini kapsar; `htt_to_owl2`, `owl2_to_htt` ile 1'e 1 eşlenmiş 31 tanık-parametreli ters işaretçiyle DL-karar verilebilir parça üzerinde sadıktır |
 
 ## Ayrıca bkz. {#see-also}
 

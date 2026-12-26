@@ -4,7 +4,7 @@ title: "Igiene dell'articolazione"
 description: "Documentazione di Verum: igiene dell'articolazione."
 locale: "it"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "6f04547fd5cadb31"
+canonicalSha256: "347edc3619cbb704"
 slug: "/it/docs/verification/articulation-hygiene"
 ---
 
@@ -78,13 +78,13 @@ fattorizzazione §13.2 — otto righe.
 | Forma superficiale | Fattorizzazione `(Φ, κ, t)` |
 |---|---|
 | `Self` (nel corpo di un protocollo) | `(Id, 1, receiver_object)` |
-| `Self::Item` | `(AssocProj<Item>, 1, receiver_type)` |
+| `Self.Item` | `(AssocProj<Item>, 1, receiver_type)` |
 | `@recursive fn f(... -> Self) ...` | `(unfold_f, ω, fix_f)` |
 | `&mut self` mutabile | `(Id_via_write, 1, current)` |
 | Induttivo `Rec(...)` in `type T is Base \| Rec(T)` | `(T_succ, ω, least_fp)` |
-| Coinduttivo `Stream<A> = Cons(A, Stream<A>)` | `(T_prod_A, ω^op, greatest_fp)` |
+| Coinduttivo `type Stream<A> is coinductive { ... }` | `(T_prod_A, ω^op, greatest_fp)` |
 | HIT `S1` con `Loop() = Base..Base` | `(loop_action, ω, base)` |
-| Quote `` `expr `` (meta) | `(Meta_lift, 1, expr_ast)` |
+| Quote `quote { expr }` (meta) | `(Meta_lift, 1, expr_ast)` |
 
 **Lettura delle triple.** Ogni tripla va letta così: la forma superficiale
 denota la κ-esima iterata di Φ applicata a t.
@@ -120,14 +120,16 @@ gli auto-riferimenti non fattorizzabili in errori a tempo di compilazione.
 ### 3.1 Il reporter di audit {#3-1-the-audit-reporter}
 
 ```bash
-verum audit --hygiene src/
-verum audit --hygiene --format json src/   # adatto alla CI
+verum audit --hygiene
+verum audit --hygiene --format json   # adatto alla CI
 ```
 
-Il reporter percorre ogni dichiarazione di tipo e funzione nel
-progetto e classifica ciascuna forma superficiale auto-referenziale secondo la
-tabella §13.2. Non è vincolante — il suo scopo è esporre il
-profilo di igiene del corpus affinché gli autori possano esaminarlo.
+Il reporter percorre ogni file `.vr` sotto la directory del manifest del
+progetto corrente (non è accettato alcun argomento posizionale di percorso),
+esaminando le dichiarazioni di tipo e funzione e classificando ciascuna forma
+superficiale auto-referenziale secondo la tabella §13.2. Non è vincolante —
+il suo scopo è esporre il profilo di igiene del corpus affinché gli autori
+possano esaminarlo.
 
 Superfici riconosciute:
 
@@ -179,29 +181,31 @@ Articulation Hygiene factorisations
 L'output JSON rispecchia gli stessi dati con `schema_version: 1` per un
 consumo deterministico in CI.
 
-### 3.2 Il passo del kernel {#3-2-the-kernel-pass}
+### 3.2 Il gate di igiene rigorosa {#3-2-the-strict-hygiene-gate}
 
 ```bash
 verum audit --hygiene-strict
+verum audit --hygiene-strict --format json
 ```
 
-Il passo del kernel promuove il profilo di igiene da metadato consultivo
-a invariante vincolante. Esso:
+Il gate rigoroso promuove la verifica di igiene da segnalazione consultiva a
+fallimento vincolante in CI. Percorre ogni file `.vr` sotto la directory del
+manifest del progetto ed esamina i corpi delle funzioni:
 
-1. Percorre le occorrenze *grezze* di `self` dentro i corpi delle funzioni (il
-   reporter osserva soltanto la superficie dell'AST — il passo del kernel richiede
-   un attraversatore dell'albero delle espressioni).
-2. Risolve le voci di §13.2 che richiedono risoluzione tipizzata dei nomi:
-   `Self::Item` (proiezione di tipo associato), `&mut self`
-   (fattorizzazione sensibile alla modalità di riferimento) e `self` nelle posizioni
-   del *corpo* di un protocollo dove il tipo del ricevitore è determinato dalla
-   dichiarazione del protocollo.
-3. Emette `E_HYGIENE_UNFACTORED_SELF` per qualsiasi auto-riferimento la cui
-   fattorizzazione non possa essere ricostruita dalla tabella §13.2.
+1. I metodi con un parametro ricevitore `self` (dove `self` e le proiezioni
+   associate come `Self.Item` o `&mut self` sono legittimamente vincolati
+   dalla dichiarazione che li racchiude) sono consentiti.
+2. Le funzioni libere vengono ispezionate ricorsivamente lungo i rispettivi
+   alberi delle espressioni per individuare occorrenze grezze e non
+   fattorizzate di `self`.
+3. Qualsiasi `self` grezzo nel corpo di una funzione libera viene segnalato
+   con il codice `E_HYGIENE_UNFACTORED_SELF`, facendo terminare
+   `verum audit --hygiene-strict` con codice di uscita diverso da zero.
 
-Quando il passo del kernel è abilitato, l'igiene è imposta meccanicamente;
-senza di esso, l'output del reporter rimane un utile segnale esteso all'intero corpus
-su cui autori e revisori possono intervenire.
+Quando l'igiene rigorosa è abilitata in CI, i riferimenti a `self` non
+fattorizzati fanno fallire meccanicamente la build; `--hygiene` fornisce il
+profilo consultivo complementare su superfici induttive, coinduttive, HIT,
+newtype, ricorsive e corecursive.
 
 ---
 
@@ -295,11 +299,11 @@ validi nella sintassi superficiale.
 
 | Superficie | Sorgente |
 |---------|--------|
-| Reporter — `verum audit --hygiene` | modulo `audit` |
+| Reporter — `verum audit --hygiene` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_with_format`) |
+| Gate rigoroso — `verum audit --hygiene-strict` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_strict_with_format`), regolato tramite `crates/verum_cli/src/commands/audit_gate.rs` |
+| Diagnostica `E_HYGIENE_UNFACTORED_SELF` | `crates/verum_cli/src/commands/audit.rs` |
 | Suite di regressione delle forme superficiali | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
-| Passo del kernel — `verum check --hygiene` | modulo `kernel`, `verum_types::hygiene_check` |
-| Diagnostica `E_HYGIENE_UNFACTORED_SELF` | emessa dal passo del kernel quando nessuna fattorizzazione §13.2 corrisponde |
-| API di estensione della tabella di igiene | Aperta — per costrutti auto-referenziali definiti dall'utente |
+| Primitive lato kernel | `crates/verum_kernel/src/{factorisation,depth,truncation}.rs` |
 
 ---
 

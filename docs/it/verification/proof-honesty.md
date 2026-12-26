@@ -1,10 +1,10 @@
 ---
-title: "Audit di onestà delle prove (`verum audit --proof-honesty`)"
+title: "Audit di onestà delle prove"
 sidebar_position: 18
-description: "Documentazione di Verum: Audit di onestà delle prove (`verum audit --proof-honesty`)."
+description: "Classifica assiomi, teoremi, lemmi e corollari di primo livello in base alla forma del corpo di prova con verum audit --proof-honesty."
 locale: "it"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "60232cd4fc73be8f"
+canonicalSha256: "4033c33567865721"
 slug: "/it/docs/verification/proof-honesty"
 ---
 
@@ -149,7 +149,7 @@ controlli negativi che modifichino la conclusione, una premessa o una
 variabile legata e richiedine il rifiuto. L'inventario sintattico e il
 gate dei certificati servono scopi diversi.
 
-## Promozione da `@axiom` a `@theorem` {#promoting-axiom-to-theorem}
+## Promozione da `axiom` a `theorem` {#promoting-axiom-to-theorem}
 
 1. Enuncia l'affermazione matematica originale con tutto il suo ambito e le
    sue assunzioni.
@@ -177,7 +177,7 @@ non negativo per la profondità di chiusura non stabilisce l'appartenenza a
 una classe di chiusura semantica senza le prove di rappresentazione e di
 chiusura.
 
-## `@theorems` aggregatori {#aggregator-theorems}
+## Dichiarazioni `theorem` aggregatrici {#aggregator-theorem-declarations}
 
 Combinare risultati nominati richiede il controllo dei tipi e delle
 premesse esatte delle loro applicazioni. Risolvere ogni dipendenza in un

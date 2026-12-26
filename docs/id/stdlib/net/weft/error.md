@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory, dan ExtractRejection diimplementasikan di core.net.weft.error; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "90cce5424b5ee5eb"
+canonicalSha256: "257b77fb08ebd3d9"
 slug: "/id/docs/stdlib/net/weft/error"
 ---
 
@@ -54,13 +54,15 @@ implement WeftErrorCategory {
 }
 ```
 
-| Varian | Status bawaan | Dapat dicoba ulang | Kapan |
-| --- | --- | :---: | --- |
-| `ErrTransient` | `503 Service Unavailable` | Ya | Kehabisan kapasitas, habis waktu, gangguan jaringan sementara |
-| `ErrPermanent` | `500 Internal Server Error` | Tidak | Pelanggaran invarian internal, status tak tertangani |
-| `ErrSecurity` | `403 Forbidden` | Tidak | Kegagalan autentikasi atau otorisasi — jangan pernah gaungkan detail internal |
-| `ErrClient` | `400 Bad Request` | Tidak | Masukan klien cacat atau kegagalan validasi |
-| `ErrUpstream` | `502 Bad Gateway` | Ya | Galat layanan hilir atau kegagalan transpor hulu |
+| Varian | `Display` | `Debug` | Status bawaan | Dapat dicoba ulang | Kapan |
+| --- | --- | --- | --- | :---: | --- |
+| `ErrTransient` | `"transient"` | `"ErrTransient"` | `503 Service Unavailable` | Ya | Kehabisan kapasitas, habis waktu, gangguan jaringan sementara |
+| `ErrPermanent` | `"permanent"` | `"ErrPermanent"` | `500 Internal Server Error` | Tidak | Pelanggaran invarian internal, status tak tertangani |
+| `ErrSecurity` | `"security"` | `"ErrSecurity"` | `403 Forbidden` | Tidak | Kegagalan autentikasi atau otorisasi — jangan pernah gaungkan detail internal |
+| `ErrClient` | `"client"` | `"ErrClient"` | `400 Bad Request` | Tidak | Masukan klien cacat atau kegagalan validasi |
+| `ErrUpstream` | `"upstream"` | `"ErrUpstream"` | `502 Bad Gateway` | Ya | Galat layanan hilir atau kegagalan transpor hulu |
+
+`WeftErrorCategory` mengimplementasikan `Display`, `Debug`, `PartialEq`, `Eq`, `Copy`, dan `Clone`, sehingga kategori dapat diformat dalam log/metrik dan dibandingkan langsung dengan `==` / `!=`.
 
 Lapisan middleware memeriksa `category()` secara langsung:
 
@@ -90,6 +92,7 @@ implement WeftError {
 - `Timeout` memetakan ke `ErrTransient` / HTTP `504`.
 - `Overloaded` memetakan ke `ErrTransient` / HTTP `503`.
 - `Internal(detail)` memetakan ke `ErrPermanent` / HTTP `500` dan sengaja menghilangkan `detail` dari `public_message()` agar diagnostik internal tidak bocor ke klien.
+- `WeftError` mengimplementasikan `Display`, `Debug`, `PartialEq`, `Eq`, dan `IntoResponse`.
 
 ## `ExtractRejection` — kegagalan ekstraktor bertipe {#extractrejection-typed-extractor-failures}
 

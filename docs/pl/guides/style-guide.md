@@ -4,7 +4,7 @@ title: Przewodnik stylu
 description: Nazewnictwo, formatowanie, importy, idiomy — konwencje stosowane w bibliotece standardowej.
 locale: "pl"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/pl/docs/guides/style-guide"
 ---
 
@@ -146,6 +146,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// Przykładowe zewnętrzne cogi
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -233,8 +234,12 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Klauzule kontekstów {#context-clauses}
 
-- Wymieniaj w porządku logicznym: najpierw zasoby, potem efekty uboczne, na końcu
-  pomiary.
+- Wymieniaj wstrzykiwane zależności w porządku logicznym: najpierw zasoby danych,
+  następnie konteksty logowania lub powiadomień, na końcu instrumentację/metryki.
+  (Konteksty deklarują wstrzykiwanie zależności w czasie wykonania za pomocą
+  `using [...]`; wnioskowane przez kompilator właściwości obliczeniowe, takie jak
+  `Pure`, `IO`, `Async` czy `Mutates`, są śledzone osobno i nigdy nie pojawiają
+  się w `using`.)
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

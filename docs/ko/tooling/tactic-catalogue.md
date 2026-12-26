@@ -4,7 +4,7 @@ title: "전술 카탈로그"
 description: "Verum 문서: 전술 카탈로그."
 locale: "ko"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "87263d2c8927afd1"
+canonicalSha256: "ca204bf93fca29e7"
 slug: "/ko/docs/tooling/tactic-catalogue"
 ---
 
@@ -123,7 +123,10 @@ Verum은 **LCF 원칙**을 따릅니다. 즉, 오직 작은 코어(커널)만이
 - 잘못 구성된 자동화(`auto`가 틀린 항을 반환하는 경우)는 증명이 커밋된
   뒤가 아니라 경계에서 즉시 포착됩니다.
 
-커널은 작습니다(Verum V0 인터페이스 기준 18개의 고정 추론 규칙 집합).
+커널은 작습니다(이식 가능한 네이티브 `proof_checker`의 17개 타이핑 및 변환 규칙,
+`verum audit --kernel-rules`가 보고하는 25개의 감사 규칙, 그리고
+`verum_kernel::proof_tree::KernelRule`의 38개 타입 배리언트 —
+**[신뢰 커널](/ko/docs/verification/trusted-kernel)** 참고).
 이 페이지에서 읽는 모든 요소 — 전술, 조합기, 단순화기, 증명 탐색 — 는
 커널 **외부**에 존재합니다. 커널은 어떤 전술이 항을 생성했는지는 신경
 쓰지 않고, 오직 그 항이 올바르게 형성되었는지만 검사합니다. 이러한 분리가
@@ -255,8 +258,8 @@ if has_hypothesis(h) { intro } else { skip }
 사용자가 반드시 성공하는 분기를 제공하도록 강제합니다.
 
 ```verum
-first { specialised_tactic | fail }
-//      ^^^^^^^^^^^^^^^^^^   ^^^^
+first { specialised_tactic; fail }
+//      ^^^^^^^^^^^^^^^^^^  ^^^^
 //      반드시 목표를 닫아야 함; 폴백 없음.
 ```
 
@@ -293,8 +296,10 @@ ring || nlinarith
 3개 이상일 때 가독성이 더 좋습니다. 단일 원소 형태는
 `first_of([t]) ≡ t`로 축소됩니다.
 
-```text
-first { refl | assumption | auto | smt }
+```verum
+first { refl; assumption; auto; smt }
+// 쉼표를 사용하는 리스트 형식도 허용됩니다:
+first [ refl, assumption, auto, smt ]
 ```
 
 ### 제어(Control) {#control}
@@ -578,22 +583,25 @@ unknown tactic 'X' — run `verum tactic list` for the full catalogue
 
 ## 표준 라이브러리 mount 트리 {#standard-library-mount-tree}
 
-Verum 표준 라이브러리는 `core.proof.tactics` 아래에 주제별 모듈들을
+Verum 표준 라이브러리는 `core.proof.tactics` 아래에 8개의 주제별 모듈을
 제공합니다. 각 모듈은 표준 조합기를 도메인 특화 이름으로 감싼 `tactic`
 선언을 내보냅니다.
 
 ```verum
 mount core.proof.tactics.basic;        // refl, assumption, trivial, exact, by_axiom
-mount core.proof.tactics.arithmetic;   // ring, omega, linarith, nlinarith, field, norm_num
-mount core.proof.tactics.logical;      // intro, split, left, right, witness, auto, smt, blast
-mount core.proof.tactics.structural;   // induction, destruct, case_analysis, cases
-mount core.proof.tactics.rewrite;      // rewrite, simp, unfold, fold, change
+mount core.proof.tactics.arithmetic;   // omega, linarith, nlinarith, ring, field, norm_num
+mount core.proof.tactics.logical;      // intro, intro_as, split, left, right, witness,
+                                       // auto, smt, blast, by_contradiction
+mount core.proof.tactics.structural;   // induction, destruct, destruct_as, case, cases,
+                                       // induction_on
+mount core.proof.tactics.rewrite;      // simp, simp_with, rewrite, rewrite_reverse,
+                                       // unfold, fold, change, symm, trans, congr
 mount core.proof.tactics.combinators;  // skip, fail, seq, orelse, repeat_n,
                                        // repeat_until_done, first_of, all_goals,
                                        // focus, try_tactic, solve, case_focus,
                                        // per_goal_split
 mount core.proof.tactics.forward;      // have, apply_with
-mount core.proof.tactics.meta;         // quote, unquote, goal_intro
+mount core.proof.tactics.meta;         // quote, unquote, goal_intro, hypotheses_intro
 ```
 
 와일드카드(`*`)를 사용한 `mount`로 전체 라이브러리를 스코프에 가져올 수
@@ -617,7 +625,7 @@ mount core.proof.tactics.*;
 ```verum
 // 도메인 특화 단축 전술: ring, linarith, auto 순으로 시도
 tactic algebra_try() {
-    first { ring | linarith | auto }
+    first { ring; linarith; auto }
 }
 
 // 성공하지 않으면 실패하는 auto 변형

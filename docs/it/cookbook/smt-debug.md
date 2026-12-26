@@ -3,7 +3,7 @@ title: Debug di un fallimento SMT
 description: "Quando il risolutore non riesce a dimostrare l'obbligo di prova — una guida diagnostica."
 locale: "it"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e498a9611cf152aa"
+canonicalSha256: "37a6bc577dac9059"
 slug: "/it/docs/cookbook/smt-debug"
 ---
 
@@ -24,10 +24,9 @@ pagina è la tua guida operativa.
 
 ### Leggere il controesempio {#read-the-counter-example}
 
-`verum verify` stampa un report per funzione, non una diagnostica ancorata
-al sorgente. Acquisito direttamente (non ricostruito) da
-`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`, ecco una violazione
-minimale della postcondizione:
+`verum verify` stampa un report per funzione anziché una diagnostica
+ancorata al sorgente. Ad esempio, la verifica di
+`fn abs_maybe(x: Int) -> Int where ensures result > 0 { x }` produce:
 
 ```
 Verification Report:
@@ -134,9 +133,10 @@ l'adattatore più capace disponibile, ma se non basta, intensifica la strategia:
 @verify(thorough) fn nonlinear_fn(...) -> ... { ... }
 ```
 
-`thorough` mette in gara in parallelo gli adattatori di risolutore disponibili e
-la ricerca di prove basata su tattiche e accetta il primo successo. Altrimenti,
-fornisci lemmi che linearizzino il ragionamento.
+`@verify(thorough)` aggiunge una sintesi più profonda degli invarianti al
+portfolio SMT formale, e `@verify(reliable)` verifica in modo incrociato i
+verdetti tra più adattatori. Altrimenti, fornisci lemmi che linearizzino il
+ragionamento.
 
 #### 6. L'helper non è stato riflesso {#6-the-helper-never-reflected}
 
@@ -169,8 +169,9 @@ piccoli sono più facili da dimostrare.
 3. **Intensifica la strategia**:
 
    ```verum
-   @verify(thorough)    // mette in gara in parallelo il livello SMT + ricerca di prove
-   @verify(certified)   // thorough + validazione incrociata ortogonale
+   @verify(thorough)    // portfolio SMT formale + verifica completa degli invarianti
+   @verify(reliable)    // accordo tra risolutori su più adattatori
+   @verify(certified)   // certificato di prova riverificato dal proof kernel
    ```
 
    Il router delle capability instrada già i goal non lineari / su stringhe /
@@ -189,11 +190,16 @@ piccoli sono più facili da dimostrare.
    { by induction a { ... } }
    ```
 
-5. **Usa `assume` con parsimonia** per potare lo spazio di ricerca:
+5. **Usa `assume` solo come premessa `unsafe` di ultima istanza** (preferisci
+   sempre un `lemma` dimostrato o un `assert(...)` verificato quando è
+   possibile — un `assume` falso è comportamento indefinito a runtime):
 
    ```verum
+   mount core.intrinsics.control.assume;
+
    if !likely_to_help { return result; }
-   assume(condition_that_holds);       // suggerimento per il risolutore
+   // SAFETY: l'invariante del chiamante garantisce `condition_that_holds` qui.
+   unsafe { assume(condition_that_holds); }
    // ... resto della funzione ...
    ```
 
@@ -210,17 +216,17 @@ piccoli sono più facili da dimostrare.
 - **Campo ghost**: un campo il cui valore non è vincolato. Aggiungi un
   invariante che lo colleghi allo stato osservabile.
 
-### Guida operativa — «disaccordo nel portfolio» {#playbook-portfolio-disagreement}
+### Guida operativa — «disaccordo tra risolutori» {#playbook-solver-disagreement}
 
-Con `@verify(thorough)` più adattatori gareggiano sullo stesso obbligo. Se due
-restituiscono verdetti contrastanti, si tratta di un potenziale bug del
-risolutore anziché di un difetto nel tuo codice. Azione:
+Con `@verify(reliable)` più adattatori di risolutore verificano lo stesso
+obbligo e devono concordare. Se due restituiscono verdetti contrastanti, si
+tratta di un potenziale bug del risolutore anziché di un difetto nel tuo
+codice. Azione:
 
-1. **Riesegui ciascuna strategia singolarmente** per vedere quale adattatore ha
-   prodotto quale verdetto.
-2. **Controlla eventuali timeout** — a volte `unknown` viene segnalato come
-   `sat` da uno strumento e come `unsat` da un altro a causa dei limiti di
-   risorse.
+1. **Ispeziona le query grezze e la traccia del protocollo** con
+   `verum verify --dump-smt <DIR>` e `verum verify --solver-protocol`.
+2. **Controlla eventuali timeout** — a volte `unknown` sotto limiti di risorse
+   emerge in modo diverso tra i vari adattatori.
 3. **Segnala il bug** con la riproduzione minimale — sia a Verum sia al
    manutentore a monte del risolutore.
 
@@ -232,8 +238,11 @@ risolutore anziché di un difetto nel tuo codice. Azione:
   nome che il teorema principale possa invocare con `apply`.
 - **Consapevolezza della cache**: se modifichi solo il corpo e il risolutore
   improvvisamente segnala errori, prova `verum smt-stats --reset`.
-- **Stampa informazioni di debug**: `verum verify --trace obligation_id=push_postcond#1`
-  mostra passo dopo passo l'interazione SMT.
+- **Stampa informazioni di debug**: esegui `VERUM_TRACE_PROOFS=1 verum verify <file>`
+  per tracce della ricerca di tattiche, `verum verify --solver-protocol <file>`
+  per registrare ogni comando e risposta del risolutore (`[→]` / `[←]`) su
+  stderr, oppure `verum verify --profile-obligation --function <name> <file>`
+  per cronometrare ogni clausola di contratto su una singola funzione.
 
 ### Vedi anche {#see-also}
 

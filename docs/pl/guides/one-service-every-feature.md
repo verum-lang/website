@@ -4,7 +4,7 @@ title: Jedna usługa, każda funkcja
 description: Rejestr pakietów zbudowany z wykorzystaniem funkcji, które Verum posiada, a których brakuje większości języków — gdzie każda z nich uzasadnia swoje miejsce konkretną regułą.
 locale: "pl"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "9de46e245b328168"
+canonicalSha256: "2a47cf1b54d0705f"
 slug: "/pl/docs/guides/one-service-every-feature"
 ---
 
@@ -18,7 +18,10 @@ faktem z otoczenia. Każda z poniższych reguł jest wyrażona w systemie typów
 albo udowodniona przez kompilator, a każda sekcja pokazuje, ile kosztowałoby
 obejście tego w inny sposób.
 
-Nie ma tu nic życzeniowego — cały kod jest kompilowany i uruchamiany.
+Nie ma tu nic życzeniowego — poniższe fragmenty są skupionymi wycinkami ze
+skompilowanej, uruchamialnej usługi rejestru pakietów, z pominięciem
+szablonowego kodu pamięci masowej i funkcji pomocniczych tam, gdzie nie
+dotyczą prezentowanej funkcjonalności.
 
 ## Niezmiennik mieszka w typie {#the-invariant-lives-in-the-type}
 
@@ -145,8 +148,8 @@ pure fn d(x: &mut Int) -> Int { *x = 1; 1 }  E503 … side effects: Mutates
 Zwróć uwagę na to, co *nie jest* odrzucane: funkcja `pure fn` może przypisywać
 wartości do własnych zmiennych lokalnych. Pętla gromadząca wynik w `let mut acc`
 jest równie czysta jak operacja `fold`, z której mogłaby powstać, ponieważ
-żaden wywołujący nie jest w stanie tego zaobserwować. Własność śledzi
-obserwowalne skutki, a nie składnię.
+żaden wywołujący nie jest w stanie tego zaobserwować. Własności obliczeniowe
+śledzą obserwowalne skutki uboczne, a nie mutowalność składniową.
 
 W języku Haskell takie warstwowanie buduje się ręcznie za pomocą transformatorów
 monad. Tutaj jest ono wywnioskowane, a adnotacja jest sprawdzana względem
@@ -260,6 +263,8 @@ Verum czyni z tego decyzję na poziomie pojedynczej referencji, z bezpieczną
 wartością domyślną:
 
 ```verum
+type Blob is { name: Text, size: Int };
+
 // poziom 0 — nic nie trzeba dopisywać, a referencja jest sprawdzana generacyjnie
 pure fn describe(b: &Blob) -> Text { b.name }
 
@@ -278,7 +283,7 @@ której kompilator nie potrafi udowodnić, **nie da się w ten sposób zapisać*
 
 ```verum
 fn leak() -> &checked Blob {
-    let local = Blob { size: 1 };
+    let local = Blob { name: "pkg", size: 1 };
     &checked local        // error<E312>: `local` does not live long enough
 }
 ```

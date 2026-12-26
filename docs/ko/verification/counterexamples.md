@@ -4,7 +4,7 @@ title: "반례"
 description: "Verum 문서: 반례."
 locale: "ko"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "76b8e2785694fa44"
+canonicalSha256: "4495b3ac34eb2716"
 slug: "/ko/docs/verification/counterexamples"
 ---
 
@@ -26,15 +26,15 @@ slug: "/ko/docs/verification/counterexamples"
 
 다음 전략들은 실패 시 반례를 생성합니다.
 
-| 전략         | 실패 시 반례 출력 여부                                                 |
-|--------------|------------------------------------------------------------------------|
-| `Runtime`    | 아니오 — 런타임 단언이 위반된 값과 함께 직접 패닉을 일으킵니다.        |
-| `Static`     | 예 — 반례를 포함한 빌드 오류.                                          |
-| `Formal`     | 예 — 반례를 포함한 빌드 오류.                                          |
-| `Fast`       | 예 — 단 최소화는 건너뜁니다(빌드 시간을 낮게 유지하기 위해).           |
-| `Thorough`   | 예 — 최소화 및 가설 축소(hypothesis-reduction) 패스 포함.              |
-| `Certified`  | 예 — 최소화 및 어떤 백엔드들이 합의했는지 나타내는 참고 사항 포함.     |
-| `Synthesize` | 합성기가 후보를 반환하지 않습니다. "반례"는 닫힌 형식의 본문이 존재하지 않는 입력의 부류입니다. |
+| 전략 | 실패 시 솔버 반례 출력 여부 |
+|---|---|
+| `runtime` | 아니오 — 런타임 단언이 실행 중 위반된 값과 함께 패닉을 일으킵니다. |
+| `static` | SMT 모델 없음 — 솔버를 호출하지 않고 구문/데이터플로우 진단만 보고합니다. |
+| `fast` / `complexity_typed` / `formal` | 예 — 솔버가 부정된 목표에 대해 `sat`을 반환하면 `verum verify`가 추출된 반례를 보고합니다. |
+| `proof` | 전술이 SMT에 위임하지 않는 한 SMT 모델 없음. 전술 실패는 실패한 전술과 잔여 목표를 보고합니다. |
+| `thorough` / `reliable` / `certified` | 예 — `sat`일 때 추출된 반례를 보고합니다(교차 검증 불일치도 함께 표시). |
+| `coherent_static` / `coherent_runtime` / `coherent` | SMT로 해소되는 α-의무에 대해서는 예. ε-모니터 / 정합성 실패는 자체 정합성 진단을 보고합니다. |
+| `synthesize` | 반례 모델 없음. 합성은 명세를 만족하는 후보 본문이 없을 때 이를 보고합니다. |
 
 `unknown`을 반환한 의무(솔버 시간 초과 또는 리소스 제한 도달)는 반례를
 생성하지 **않습니다** — 솔버가 결정하지 못했으므로 위반 사례가 구성되지
@@ -45,114 +45,72 @@ slug: "/ko/docs/verification/counterexamples"
 
 ## 2. 반례의 구조 {#2-anatomy-of-a-counterexample}
 
-(`--counterexample=full`에서의) 전체 반례에는 다음이 포함됩니다.
+`verum verify`가 반증 가능한 계약이나 안전성 의무를 만나면, 추출된 모델을
+`CounterExample::format_with_suggestions`를 통해 다음과 같이 렌더링합니다:
 
 ```text
-error<E500>: contract violation — ensures clause failed
-  --> core/math/arith.vr:42:5
-   |
-40 | fn safe_div(a: Int, b: Int) -> Int
-41 |     requires b != 0
-42 |     ensures result == a / b
-   |     ^^^^^^^^^^^^^^^^^^^^^^^ this ensures clause is falsifiable
-43 | {
-44 |     a / b
-45 | }
-   |
-
 Counterexample:
-    a = -3
-    b = 2
-    result = -1   (expected: -2 for floor division, got -1 for truncation)
+  b = 0
 
-Contradiction:
-    a / b computes via truncation: -3 / 2 == -1
-    The ensures clause reads a / b symbolically as floor: -3 / 2 == -2
-    The two disagree at negative dividends.
+Violates: divisor is non-zero (division by zero)
 
-Source chain:
-    - `result == a / b`   at line 42:13 (ensures clause)
-    - body evaluates `a / b` via Int.div(a, b)  at line 44
-    - Int.div is truncating; floor_div available as separate intrinsic
-
-Suggested fixes:
-  1. Use `a.floor_div(b)` if you meant floor division.
-  2. Weaken the ensures to `a / b == result && (a < 0 && b > 0 ⇒ result * b >= a)`.
-  3. Extract a pure helper that models truncation correctly, so it
-     reflects.
-
-help: run `verum verify --counterexample=minimal core/math/arith.vr`
-      for the single-page version without source-chain detail.
+Suggestions:
+  • Add precondition: requires b != 0
 ```
 
-네 가지 필드(자유 변수 할당, 모순, 소스 체인, 수정 제안)는 서로 다른
-파이프라인 단계에 의해 순서대로 생성됩니다. 구현 경로는 §4를 참고하십시오.
+렌더링된 각 반례는 최대 세 개의 블록을 가집니다:
+
+1. **변수 할당** (`Counterexample:`) — 솔버 모델에서 추출된 정렬된
+   `name = value` 쌍(위반된 의무가 상수만 포함하는 경우 생략됨).
+2. **위반된 제약 조건** (`Violates:`) — 모델이 반증하는 의무 텍스트.
+3. **제안 사항** (`Suggestions:`) — 위반된 제약 조건과 할당에서 도출된
+   선택적 평문 수정 제안.
 
 ---
 
-## 3. 모드 {#3-modes}
+## 3. CLI 및 JSON 보고 {#3-cli-and-json-reporting}
 
-### 3.1 `none` {#3-1-none}
+`verum verify`는 실패 시 터미널 보고서에 반례를 직접 출력합니다(종료 코드
+`105`). CI 대시보드나 편집기 통합을 위해 동일한 결과를 기계 판독 가능한
+JSON으로 캡처하려면 파일 검증 시 `--export <PATH>`를 전달하십시오:
 
-반례 출력을 억제하지만 오류는 여전히 발생시킵니다. 아티팩트를 별도로
-수집하는 CI 파이프라인에서 사용하십시오.
-
-### 3.2 `minimal` (`Fast`의 기본값) {#3-2-minimal-default-in-fast}
-
-자유 변수 할당만 표시합니다. 변수당 한두 줄로 구성됩니다.
-
-```text
-Counterexample:
-    a = -3, b = 2, result = -1
+```bash
+verum verify src/arith.vr --function quotient --export report.json
 ```
 
-### 3.3 `standard` (`Static`, `Formal`의 기본값) {#3-3-standard-default-in-static-formal}
-
-자유 변수 할당 + 한 줄짜리 모순 진술을 표시합니다. 소스 체인과 수정
-제안은 포함되지 않습니다.
-
-### 3.4 `full` (`Thorough`, `Certified`의 기본값) {#3-4-full-default-in-thorough-certified}
-
-§2에 표시된 네 가지 필드를 모두 포함합니다.
-
-### 3.5 `json` {#3-5-json}
-
-기계 판독 가능 형식입니다. 구조는 버전 간에 안정적입니다(스키마 버전 관리).
-IDE 통합 및 CI 대시보드에 유용합니다.
+`results[]`의 각 실패 항목은 렌더링된 모델을 `counterexample` 텍스트 필드에
+담아 전달합니다:
 
 ```json
 {
-  "schema_version": 1,
-  "file": "core/math/arith.vr",
-  "span": { "start": { "line": 42, "col": 5 }, "end": { "line": 42, "col": 28 } },
-  "clause": "ensures",
-  "assignments": [
-    { "name": "a", "value": -3, "type": "Int" },
-    { "name": "b", "value": 2, "type": "Int" },
-    { "name": "result", "value": -1, "type": "Int" }
-  ],
-  "contradiction": "a / b computes via truncation; ensures reads a / b as floor division",
-  "source_chain": [
-    { "file": "core/math/arith.vr", "line": 42, "col": 13, "reason": "ensures clause body" },
-    { "file": "core/math/arith.vr", "line": 44, "col": 5,  "reason": "body evaluates via Int.div" }
-  ],
-  "suggested_fixes": [ "use .floor_div", "weaken ensures", "extract a pure helper" ]
+  "function": "quotient",
+  "status": "failed",
+  "counterexample": "Counterexample:\n  b = 0\n\nViolates: divisor is non-zero (division by zero)\n"
 }
 ```
+
+`inconclusive` 또는 `timeout` 항목은 솔버가 반증 모델을 생성하지 않았으므로
+반례를 포함하지 않습니다. 전체 `--export` 보고서 스키마는
+[CLI 워크플로](./cli-workflow.md)를 참고하십시오.
+
+Rust 라이브러리 계층(`verum_smt::counterexample`)에서 호출자는
+`CounterExample`의 구조화된 필드(`assignments: Map<Text, CounterExampleValue>`,
+`description: Text`, `violated_constraint: Text`)를 직접 검사하고
+`FailureCategory::meta()`를 통해 런타임 안전성 위반을 분류할 수 있습니다.
 
 ---
 
 ## 4. 추출 파이프라인 {#4-extraction-pipeline}
 
-반례는 세 단계로 구축됩니다. 이 절의 모든 내용은 `verum_smt::counterexample`에
-있습니다.
+반례는 `verum_smt::counterexample` 내부에서 다섯 단계로 구축됩니다.
 
-### 4.1 1~2단계 — 모델 추출 및 이름 매핑 {#4-1-steps-1-and-2-model-extraction-and-naming}
+### 4.1 모델 추출 및 이름 매핑 {#4-1-model-extraction-and-naming}
 
 SMT 계층이 `sat`을 반환하면 `CounterExampleExtractor::new`가 솔버의 모델을
 받아 `extract(var_names, constraint)`를 통해 모델을 한 번 순회하면서 요청된
 변수 중 하나와 선언 이름이 일치하는 상수를 유지하고, 각 해석을
-`CounterExampleValue`(`Int`, `Bool`, `Float`, `Text`, 배열)로 변환합니다.
+`CounterExampleValue`(`Int`, `Bool`, `Float`, `Text`, `Array`, `Record`, 또는
+`Unknown`)로 변환합니다.
 
 추출과 이름 매핑은 두 단계가 아니라 **동일한 패스**입니다. `extract_value`는
 모델의 선언에서 **Verum 이름으로** 상수를 찾으므로, 원시 단계에서 다시
@@ -161,7 +119,7 @@ SMT 계층이 `sat`을 반환하면 `CounterExampleExtractor::new`가 솔버의 
 구현: `verum_smt::counterexample::CounterExampleExtractor` — `new(&model)` 후
 `extract(&var_names, constraint)`.
 
-### 4.2 3단계 — 모순 설명 줄 {#4-2-step-3-the-contradiction-line}
+### 4.2 설명 포매팅 {#4-2-description-formatting}
 
 `CounterExample::new`는 할당과 위반된 제약 조건으로부터 `description`을
 도출합니다. 빈 할당 맵은 `Constraint '<c>' is always false`를 생성하고,
@@ -172,13 +130,13 @@ SMT 계층이 `sat`을 반환하면 `CounterExampleExtractor::new`가 솔버의 
 구현: `CounterExample::new`(비공개 `generate_description`); 사용자에게
 표시할 때는 `CounterExample::format_with_suggestions`가 렌더링합니다.
 
-### 4.4 4단계 — 최소화 {#4-4-stage-4-minimization}
+### 4.3 최소화 {#4-3-minimization}
 
 Verum은 두 단계로 최소화를 적용합니다 — 하나는 순수 패스이고, 다른 하나는
 솔버 기반 패스입니다.
 
-**4a단계: 구문적 최소화** (항상 적용됨). 콜백 없는 순수 패스로, 위반된
-제약 조건 문자열에 변수 이름이 나타나지 않는 모든 할당을 제거합니다.
+**1단계: 구문적 최소화** (항상 적용됨). 콜백 없는 순수 패스(`CounterExample::minimize_syntactic`)로,
+위반된 제약 조건 문자열에 변수 이름이 나타나지 않는 모든 할당을 제거합니다.
 SMT 솔버는 사용자가 작성하지 않은 보조 술어 상수를 보고하는 경우가 잦으며,
 구문적 패스는 이를 제거하여 반례가 위반이 실제로 의존하는 변수만 언급하도록
 합니다.
@@ -189,11 +147,12 @@ SMT 솔버는 사용자가 작성하지 않은 보조 술어 상수를 보고하
 미사용 변수를 남기는 데 그치지만, 위음성은 버그로서 관련 변수를 숨기게
 됩니다).
 
-**4b단계: 델타-디버깅 최소화** (`CounterExampleAnalyzer::minimize`를 통해
+**2단계: 델타-디버깅 최소화** (`CounterExampleAnalyzer::minimize`를 통해
 도달하는 `CounterExampleMinimizer::minimize`). 호출자가 제공한 `is_failing`
 술어를 받아 한 번에 하나씩 할당을 제거하며, 제거했을 때 의무 실패가 멈추는
 변수만 유지합니다. 재해소(re-solve)가 일어나는 곳이 바로 이 술어이므로,
-비용은 이 패스가 아니라 호출자에게 귀속됩니다.
+비용과 질의별 타임아웃은 `CounterExampleMinimizer` 자체가 아니라 호출자에게
+귀속됩니다.
 
 파이프라인 구성: `extract → minimize_syntactic → minimize`. 구문적 패스는
 델타-디버깅 패스의 입력 도메인을 축소하며, 술어를 제공하지 않는 호출자는
@@ -201,9 +160,9 @@ SMT 솔버는 사용자가 작성하지 않은 보조 술어 상수를 보고하
 
 축소는 **할당 단위**(변수를 제거하고 재테스트)로 이루어집니다. 변수 내부의
 값 좁히기 — 정수를 0 쪽으로 이진 탐색하거나 `List<T>`를 원소별로 축소하는 것 —
-는 구현되어 있지 않으며, 패스에 대한 타임아웃도 구현되어 있지 않습니다.
+는 구현되어 있지 않으며, 최소화 패스 자체에 내장된 별도의 타임아웃도 없습니다.
 
-### 4.5 4단계 — 제안 사항 {#4-5-step-4-suggestions}
+### 4.4 제안 사항 {#4-4-suggestions}
 
 `verum_smt::counterexample::generate_suggestions(counterexample, constraint)`는
 **제약 조건 텍스트**와 할당을 읽고 평이한 언어의 조언을 생성합니다. 현재
@@ -220,7 +179,7 @@ SMT 솔버는 사용자가 작성하지 않은 보조 술어 상수를 보고하
 규칙 기반은 플러그인 표면이나 AST 기반이 아니라 제약 조건 문자열에 대한
 고정된 `if`-연쇄이므로 확장할 규칙 모듈은 없습니다.
 
-### 4.6 실패 범주 분류 {#4-6-failure-category-classification}
+### 4.5 실패 범주 분류 {#4-5-failure-category-classification}
 
 모든 반례에는 런타임 안전성 실패 모드를 분류하는 구조화된 `FailureCategory`
 태그가 포함됩니다. 이 범주는 IDE 빠른 수정(quick-fix) 디스패치, 텔레메트리
@@ -318,7 +277,7 @@ Source chain:
 ```text
 error<E500>: theorem proof failed
     bridge_to_n_7
-    proof required framework axiom: baez_dolan_hda::aut_o_is_g2
+    proof required framework axiom: baez_dolan.aut_o_is_g2
 
   note: the framework axiom itself was trusted;
         the failure is in the non-axiom portion of the proof.
@@ -340,7 +299,7 @@ error<E500>: theorem proof failed
 |--------------------------------------|-------------------------------------------------------------------|
 | 시간 초과                            | `--timeout 120`(또는 `Thorough` 전략).                            |
 | 비선형 산술 폭발                     | `--solver portfolio` 또는 `--mode thorough`로 전환하거나 수동으로 분해. |
-| 비유계 양화사 인스턴스화             | 솔버가 패턴을 선택할 수 있도록 `@trigger` 추가.                   |
+| 비유계 양화사 인스턴스화             | 양화사 도메인을 제한(`forall i in 0..n`)하거나, 자동 패턴 추출이 비해석(non-interpreted) 헤드를 생성하도록 순수 리플렉션 헬퍼 함수로 식을 감싸거나, `have` 단계로 수동 분해. |
 | 술어가 반영되지 않음                 | 반영 경고를 확인 — 건너뛴 항목이 리프를 명시합니다.               |
 | 어려운 경계에서의 이론 결합          | `Certified` 전략을 사용하여 양쪽 백엔드를 경합 실행.              |
 
@@ -384,14 +343,16 @@ error<E500>: theorem proof failed
 - **테스트가 아닙니다.** 반례 값으로 함수를 실행하면 충돌할 수도 있고
   하지 않을 수도 있습니다. 반례는 반드시 런타임 충돌이 아니라 *명세*에
   대한 논리적 반례입니다.
-- **최소성이 보장되지 않습니다.** 최소화는 시간 제한이 있습니다(기본 30초).
-  규모가 큰 의무의 경우 보고된 인스턴스를 더 축소할 수 있을 수도 있습니다.
+- **최소성이 보장되지 않습니다.** 구문적 최소화는 참조되지 않는 변수만
+  제거하며, 할당 단위 델타-디버깅은 개별 스칼라나 리스트 값을 0 쪽으로
+  축소하지 않습니다(재해소는 모두 호출자의 `--timeout`에 따름). 규모가
+  큰 의무의 경우 보고된 값을 더 축소할 수 있을 수도 있습니다.
 - **다른 모든 `x`에 대한 `P(x)`의 증명이 아닙니다.** 반례는 `¬∀ P`, 즉
   하나의 반증 사례가 존재함을 증명합니다. "거의 모든 입력이 반증한다"는
   의미가 **아닙니다**.
 - **솔버 버전에 걸쳐 안정적이지 않습니다.** 서로 다른 솔버 어댑터는 동일한
-  불충족 쿼리에 대해 서로 다른 모델을 선택할 수 있습니다. 보고되는 반례는
-  포트폴리오 경합에서 가장 먼저 도착한 모델입니다.
+  반증 가능한(`sat`) 쿼리에 대해 서로 다른 모델을 선택할 수 있습니다.
+  보고되는 반례는 포트폴리오 경합에서 가장 먼저 도착한 모델입니다.
 
 ---
 
@@ -401,8 +362,8 @@ error<E500>: theorem proof failed
   모순을 격리합니다.
 - **반례 비교(diffing)**: 증명이 실패하기 시작할 때 새 반례를 마지막으로
   알려진 정상 상태와 비교합니다.
-- **반례 리플레이**: 반례를 속성 테스트 시드로 취급하여 `cargo run` /
-  `verum run`에 연결해 실제 머신에서 실행해 봅니다.
+- **반례 리플레이**: 반례를 속성 테스트 시드로 취급하여 `verum run`에
+  연결해 실제 머신에서 실행해 봅니다.
 - **양화사가 많은 목표에 대한 반례**: Skolemization 보고를 개선하여
   "exists x" 실패 시 합성 Skolem 상수 대신 양화사 바운드 이름을 표시합니다.
 - **IDE 통합**: VS Code의 인라인 호버 툴팁으로 반례 제공

@@ -4,7 +4,7 @@ title: Hợp đồng
 description: "Tài liệu Verum: Hợp đồng."
 locale: "vi"
 canonicalId: "verification/contracts"
-canonicalSha256: "89babe4124cec2d7"
+canonicalSha256: "e1d2c0fed440c1df"
 slug: "/vi/docs/verification/contracts"
 ---
 
@@ -29,11 +29,11 @@ các nghĩa vụ đó. Nếu bạn đang cố gắng xem một vi phạm hợp �
 
 Verum chấp nhận các mệnh đề hợp đồng ở hai dạng tương đương.
 
-**Dạng trần (bare form)** — mỗi từ khóa mệnh đề đứng độc lập trên
-dòng chữ ký riêng của nó. Mỗi tiền điều kiện dùng `requires` riêng;
-mỗi hậu điều kiện dùng `ensures` riêng. Đây là dạng được sử dụng xuyên
-suốt thư viện chuẩn và các đặc tả tuân thủ VCS trong
-`vcs/specs/L1-core/proof/contracts/`:
+**Dạng trần (bare form)** — mỗi từ khóa mệnh đề mở đầu cho một hoặc
+nhiều vị từ phân tách bằng dấu phẩy (`requires_clause` / `ensures_clause`
+trong `grammar/verum.ebnf`). Việc lặp lại từ khóa trên dòng riêng của nó
+là quy ước được sử dụng xuyên suốt thư viện chuẩn và các đặc tả tuân thủ
+VCS trong `vcs/specs/L1-core/proof/contracts/`:
 
 ```verum
 fn foo(...) -> T
@@ -46,8 +46,12 @@ fn foo(...) -> T
 }
 ```
 
-**Dạng `where`** — được chấp nhận cho chữ ký một dòng với một
-mệnh đề `ensures`:
+Các danh sách phân tách bằng dấu phẩy trên một mệnh đề `requires` hoặc
+`ensures` duy nhất (ví dụ `requires pre1, pre2` hoặc `ensures post1, post2`)
+được phân tích cú pháp bởi cùng quy tắc đó và được kết hợp theo phép hội
+y hệt nhau.
+
+**Dạng `where`** — được chấp nhận cho các hậu điều kiện (`where ensures expr`):
 
 ```verum
 fn abs(x: Int) -> Int where ensures result >= 0 {
@@ -55,14 +59,8 @@ fn abs(x: Int) -> Int where ensures result >= 0 {
 }
 ```
 
-Hai điểm cần lưu ý mà trình biên dịch áp đặt hiện nay:
-
-1. `where requires` không phân tích cú pháp được — hãy dùng từ khóa
-   `requires` trần trên dòng chữ ký riêng của nó.
-2. Mỗi tiền điều kiện / hậu điều kiện dùng từ khóa riêng; việc nối
-   bằng dấu phẩy trên một dòng (ví dụ `requires a, b, c` hoặc
-   `ensures x, y`) sẽ thất bại khi phân tích cú pháp. Hãy lặp lại từ
-   khóa cho mỗi mệnh đề.
+Lưu ý rằng `where requires` không phân tích cú pháp được — hãy luôn viết
+các tiền điều kiện bằng từ khóa `requires` trần trên phần chữ ký.
 
 ## `requires` — tiền điều kiện {#requires-preconditions}
 
@@ -74,8 +72,8 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Nhiều tiền điều kiện: lặp lại từ khóa `requires` (không nối bằng dấu
-phẩy trên một dòng).
+Nhiều tiền điều kiện có thể lặp lại từ khóa `requires` hoặc phân tách
+các vị từ bằng dấu phẩy trên một mệnh đề `requires` duy nhất:
 
 ```verum
 fn middle(xs: &List<Int>, i: Int) -> Int
@@ -86,19 +84,17 @@ fn middle(xs: &List<Int>, i: Int) -> Int
 }
 ```
 
-Mọi bên gọi phải thiết lập hội của tất cả các mệnh đề `requires` — đó
-là khẳng định mà mục này đưa ra, và hiện tại nó không đúng như khi kiểm
-thử. Hàm `fn divide(a: Int, b: Int) -> Int requires b != 0 { a / b }`
-được gọi với đối số hằng `0` đã được kiểm tra trực tiếp bằng
-`verum verify`: cả `divide` và bên gọi của nó đều báo cáo `Proved`, chứ
-không phải thất bại. **Bản ghi đầu ra từng đặt ở đây đã bị gỡ bỏ thay
-vì chỉnh sửa** — nó chưa từng khớp với đầu ra thực tế của
-`verum verify` về mặt hình thức (báo cáo theo từng hàm với phản ví dụ
-thô, không phải khối `error[...]` neo vào mã nguồn), và vì bản thân
-khẳng định đó không tái hiện được, việc hiển thị một bản ghi «đã sửa»
-sẽ trình bày sai một phép kiểm tra đạt thành một phép kiểm tra lỗi.
-Việc thiết lập tiền điều kiện ở phía bên gọi có được thực thi hay không
-vẫn là một câu hỏi mở, chứ không phải thiếu sót về tài liệu.
+Về mặt ngữ nghĩa, các mệnh đề `requires` được giả định làm giả thiết khi
+kiểm chứng phần thân hàm được gọi và phát biểu tiền điều kiện kỳ vọng ở
+các bên gọi.
+
+:::note{title="Ranh giới thực thi phía bên gọi hiện tại"}
+`verum verify` giả định các mệnh đề `requires` khi kiểm tra thân hàm được
+gọi, nhưng việc giải trừ các mệnh đề `requires` ở phía bên gọi trên mọi
+điểm gọi tùy ý hiện chưa được thực thi đồng nhất. Khi cần từ chối ngay tại
+điểm gọi, hãy gắn trực tiếp kiểu tinh chỉnh vào tham số (chẳng hạn
+`b: Int { self != 0 }`) hoặc đặt câu lệnh canh bảo vệ lời gọi một cách tường minh.
+:::
 
 Tiền điều kiện kết hợp tự nhiên với kiểu tinh chỉnh. Ví dụ trên tương
 đương với:
@@ -129,9 +125,9 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Mỗi từ khóa `ensures` nhận một biểu thức boolean; nhiều mệnh đề được
-kết hợp theo phép hội bằng cách lặp lại từ khóa. `result` tham chiếu
-đến giá trị trả về.
+Mỗi mệnh đề `ensures` chấp nhận một hoặc nhiều biểu thức boolean phân tách
+bằng dấu phẩy; việc lặp lại `ensures` kết hợp tất cả các hậu điều kiện
+theo phép hội. `result` tham chiếu đến giá trị trả về.
 
 ## `invariant` và `decreases` trong vòng lặp {#loop-invariant-and-decreases}
 
@@ -164,7 +160,7 @@ fn parse_u32(s: Text) throws(ParseError) -> Int
     ensures result >= 0
     ensures result <= U32_MAX
 {
-    let n: Int64 = s.parse_int()?;
+    let n: Int = s.parse_int()?;
     if n < 0 || n > U32_MAX {
         throw ParseError.OutOfRange;
     }
@@ -213,8 +209,8 @@ type Stack<T> is protocol {
 
     fn pop(&mut self) -> Maybe<T>
         ensures match result {
-            Some(_) => self.len() == old(self.len()) - 1,
-            None    => self.len() == 0 && old(self.len()) == 0,
+            Maybe.Some(_) => self.len() == old(self.len()) - 1,
+            Maybe.None    => self.len() == 0 && old(self.len()) == 0,
         };
 };
 ```

@@ -4,7 +4,7 @@ title: 대수적 데이터 타입
 description: "Verum 문서: 대수적 데이터 타입."
 locale: "ko"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "4649293076f791b0"
+canonicalSha256: "af1665157e7c3cd4"
 slug: "/ko/docs/verification/adt-encoding"
 ---
 
@@ -132,9 +132,9 @@ fn color_to_int(c: Color) -> Int
 
 **현재 한계** (인자 없는 생성자 인코딩으로 처리되지 않는 항목):
 
-* 페이로드 인자를 갖는 배리언트 — `Some(T)`, `Cons(T, List<T>)`.
-  현재 인코딩은 생성자 참조가 서로 다른 SMT 심볼이므로 `None != Some`임을
-  진술할 수는 있지만, `Some(v)` 항을 분해하여 `v`에 대해 추론할 수는
+* 페이로드 인자를 갖는 배리언트 — `Maybe.Some(T)`, `Cons(T, List<T>)`.
+  현재 인코딩은 생성자 참조가 서로 다른 SMT 심볼이므로 `Maybe.None != Maybe.Some`임을
+  진술할 수는 있지만, `Maybe.Some(v)` 항을 분해하여 `v`에 대해 추론할 수는
   없습니다.
 * 생성자 인자에 대한 구조적 동등성 — 두 `Cons(1, [2,3])` 항의 구성 요소가
   같으므로 두 항이 같다는 사실.
@@ -172,11 +172,12 @@ Verum은 또한 타입 변환기를 통해 `Type::Variant`에 대해 실제 SMT 
 * 완전성 공리는 선언된 생성자들에 대한 논리합을 진술하며, 모든 닫힌 배리언트
   타입에 대해 건전합니다. Verum은 이 계층에서 열린/확장 가능한 배리언트를
   갖지 않습니다.
-* 거짓 명제는 실패합니다: `theorem c: Color => c == Red || c == Green`
-  (Blue 누락)은 반례 `c = Blue`를 정확히 보고합니다.
+* 거짓 명제는 실패합니다:
+  `theorem missing_blue(c: Color): c == Color.Red || c == Color.Green { proof by auto }`
+  (`Color.Blue` 누락)는 반례 `c = Color.Blue`를 정확히 보고합니다.
 
-이 인코딩을 수정한 모든 커밋에는 거부 동작을 확인하는 거짓 정리 건전성
-회귀 테스트가 함께 포함되었습니다.
+거짓 정리 건전성 회귀 테스트는 선언된 생성자 중 하나라도 생략하면 누락된
+배리언트를 반례로 제시하며 검증 의무가 거부됨을 확인합니다.
 
 ## 구현 포인터 {#implementation-pointers}
 

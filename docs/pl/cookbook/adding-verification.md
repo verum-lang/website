@@ -3,7 +3,7 @@ title: "Dodawanie `@verify(formal)` do istniejącej funkcji"
 description: "Przeprowadź zwykłą funkcję przez kolejne szczeble drabiny weryfikacji."
 locale: "pl"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "642fb694b3cd98a3"
+canonicalSha256: "48523f2f151a94aa"
 slug: "/pl/docs/cookbook/adding-verification"
 ---
 
@@ -95,16 +95,23 @@ Trzy składniki:
 - **`decreases`** ściśle maleje w każdej iteracji — dowodzi terminacji.
 - Niezmiennik + warunek wyjścia z pętli `!(i < n)` implikuje warunek końcowy.
 
-### Przejście do trybu portfelowego {#graduating-to-portfolio}
+### Przejście do weryfikacji `thorough` i krzyżowej pomiędzy solwerami {#graduating-to-thorough-and-cross-solver-verification}
 
-Dla krytycznego 1% kodu:
+Dla krytycznego 1% kodu wejdź na poziom wyższy niż `@verify(formal)`:
 
 ```verum
 @verify(thorough)
+fn invariant_heavy_function(...) -> ... { ... }
+
+@verify(reliable)
 fn critical_security_function(...) -> ... { ... }
 ```
 
-Uruchamia równolegle wiele adapterów solverów i potwierdza, że są zgodne. Około 2× wyższy koszt kompilacji dla tej jednej funkcji. Rozbieżność → błąd CI ze szczegółową diagnostyką.
+- **`@verify(thorough)`** łączy pełną weryfikację SMT z głębszym sprawdzaniem
+  niezmienników pętli i typów.
+- **`@verify(reliable)`** sprawdza zobowiązanie w wielu adapterach solwerów
+  i wymaga ich zgodności; rozbieżność powoduje błąd weryfikacji wraz z
+  szczegółową diagnostyką.
 
 ### Gdy SMT zawodzi {#when-smt-fails}
 
@@ -114,7 +121,9 @@ Typowe tryby niepowodzeń i rozwiązania:
 
 - Dodaj pośrednią asercję: `assert(helper_lemma());` — dzieli dowód.
 - Przenieś złożony predykat do nazwanej funkcji odzwierciedlonej, którą solver może ponownie wykorzystać.
-- Podnieś poziom do `@verify(thorough)` — uruchamia w wyścigu dostępne adaptery solverów oraz wyszukiwanie dowodów oparte na taktykach równolegle; różne adaptery mają różne mocne strony w arytmetyce nieliniowej i obsłudze napisów, więc taki wyścig często odblokowuje trudne cele.
+- Podnieś poziom do `@verify(thorough)` (weryfikacja formalna + pełne sprawdzanie
+  niezmienników) albo `@verify(reliable)` (zgodność między solwerami), bądź
+  dostarcz jawne wskazówki `lemma` i dowody taktykowe przez `@verify(proof)`.
 - Ogranicz kwantyfikatory: `forall x: Int. P(x)` → `forall x in 0..n. P(x)`.
 
 **"Counter-example: …"**: solver znalazł dane wejściowe naruszające kontrakt.
@@ -132,11 +141,14 @@ Typowe tryby niepowodzeń i rozwiązania:
 Zacznij rygorystycznie, poluzuj w razie potrzeby:
 
 ```
-@verify(runtime)      →   prototyp; tylko asercje
-@verify(static)       →   domyślny; bez narzutu
-@verify(formal)       →   oznacz niezmienniki; dowodzi warstwa SMT
-@verify(thorough)     →   krytyczne dla bezpieczeństwa; wiele adapterów
-@verify(certified)    →   klasa jądra; wymagany term dowodowy
+@verify(runtime)      →   prototyp; tylko asercje czasu wykonania
+@verify(static)       →   domyślny; zachowawcza analiza przepływu danych
+@verify(fast)         →   ograniczone SMT
+@verify(formal)       →   pełny portfel SMT
+@verify(proof)        →   dowód taktykowy użytkownika
+@verify(thorough)     →   formal + pełne niezmienniki
+@verify(reliable)     →   zgodność między solwerami
+@verify(certified)    →   certyfikat dowodu ponownie sprawdzany przez jądro
 ```
 
 I przesuwaj elementy w dół tej listy w miarę dojrzewania kodu.

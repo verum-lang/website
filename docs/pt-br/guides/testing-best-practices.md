@@ -4,7 +4,7 @@ title: Boas práticas de teste
 description: "Documentação do Verum: Boas práticas de teste."
 locale: "pt-br"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/pt-br/docs/guides/testing-best-practices"
 ---
 
@@ -64,7 +64,7 @@ my_cog/
 
 `verum test` percorre `tests/*.vr` recursivamente. Cada arquivo é analisado
 e compilado de forma independente. O nome base do arquivo torna-se o rótulo
-do módulo na saída dos testes: `tests/arith.vr` → `arith.test_name`.
+do módulo na saída dos testes: `tests/arith.vr` → `arith::test_name`.
 
 ### Nomenclatura de testes {#naming-tests}
 
@@ -136,12 +136,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 A função recebe parâmetros tipados que correspondem a geradores de PBT
-(Bool, Int, Float, Text, Int refinado)?
+(Bool, Int, Int refinado, Float, Text, Maybe, Result, List, Ordering, tuplas)?
 ├── Sim
 │   ├── A propriedade é "para TODAS as entradas no domínio X, P vale"? → @property
 │   ├── Apenas alguns casos específicos?                                  → @test_case (parametrizar)
 │   └── Um único caso escolhido manualmente?                            → @test
-└── Não (mutação de estado, limitado por I/O, assíncrono, tipo sem suporte de PBT)
+└── Não (mutação de estado, limitado por I/O, assíncrono, tipo personalizado sem suporte de PBT)
     └── @test
 ```
 
@@ -154,13 +154,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// casos extremos escolhidos manualmente — @test_case (um por linha)
+// casos extremos escolhidos manualmente — @test_case aceita literais escalares (Int, Float, Bool, Text)
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // overflow dá a volta (wrap)
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 dá a volta para Int.MIN
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // mutação de estado, sem parâmetros — @test simples
@@ -192,8 +192,13 @@ sendo válidas**:
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// Bom — codifique a restrição no tipo do parâmetro, não no corpo.
-// O Estágio 2 terá suporte nativo a `List<Int>{ it.len() > 0 }`.
+// Bom — construa uma lista não vazia a partir de um elemento inicial separado e uma cauda
+// para que toda entrada gerada seja válida e `tail` reduza livremente para [].
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 Em caso de dúvida, execute `verum test --filter your_prop` duas vezes e
@@ -237,12 +242,12 @@ fn char_count(s: Text, expected: Int) {
 Saída:
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← linha do caractere composto
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← linha do caractere composto
 ```
 
 **Antipadrão: um laço `for` dentro de um único teste:**
@@ -330,8 +335,8 @@ Em `verum.toml`:
 
 ```toml
 [test]
-parallel     = true        # padrão: false (ordem determinística)
-timeout_secs = 30          # 0 = sem tempo limite por teste
+parallel     = true        # padrão: true (defina false para execução serial)
+timeout_secs = 60          # padrão: 60; 0 = sem tempo limite por teste
 ```
 
 Substituição via CLI para o número de threads quando `parallel = true` (por
@@ -343,10 +348,11 @@ verum test --test-threads 4    # limita a 4 workers
 verum test --test-threads 1    # serializa apesar de [test].parallel
 ```
 
-Testes paralelos não devem compartilhar estado global. Se os seus
-compartilharem, defina `parallel = false` *e* documente o motivo em
-`verum.toml`. O padrão é serial justamente para que "será que o paralelismo
-quebrou isto?" deixe de ser uma hipótese de depuração.
+A execução paralela é habilitada por padrão (`parallel = true`), portanto os
+testes não devem compartilhar estado global mutável. Se uma suíte depender de
+estado externo compartilhado, defina `parallel = false` em `verum.toml` (ou
+passe `--test-threads 1`) e documente o motivo para que a concorrência possa
+ser descartada imediatamente durante a triagem.
 
 ### Testes assíncronos {#async-tests}
 
@@ -436,7 +442,7 @@ para o escopo exato.
 
 ### O que acompanhar {#what-to-track}
 
-Quando a exportação de perfis estiver disponível, priorize a **cobertura de
+Ao avaliar o rigor dos testes, priorize a **cobertura de
 ramificações** (*branch coverage*) em vez da cobertura bruta de linhas: um
 ramo de `match` com uma única instrução pode ser coberto por uma entrada e
 ainda assim esconder uma ramificação não testada. Para projetos com suporte
@@ -468,13 +474,15 @@ geradores `@property`.
 ### Convenções {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // amortiza a sobrecarga por iteração
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -624,8 +632,8 @@ os testes acima testam o auxiliar, e não o seu sistema.
   importações. 20 testes compartilhando um único módulo montado compilam mais
   rápido do que 20 arquivos montando cada um a sua própria cópia.
 - **`@property(runs = …)` por teste, não para o projeto inteiro.** Aumente
-  apenas naqueles que se beneficiam; o padrão de 100 é rápido e suficiente
-  para a maioria.
+  apenas naqueles que se beneficiam; o padrão de 256 casos
+  (`[test].proptest_cases`) é rápido e suficiente para a maioria das propriedades.
 
 ## Veja também {#see-also}
 

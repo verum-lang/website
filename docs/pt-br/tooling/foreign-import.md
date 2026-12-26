@@ -4,33 +4,36 @@ title: Importação de sistemas externos
 description: "Documentação do Verum: Importação de sistemas externos."
 locale: "pt-br"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "3e308847fcb1c900"
+canonicalSha256: "76e6fba28f6bb8f5"
 slug: "/pt-br/docs/tooling/foreign-import"
 ---
 
-# `verum foreign-import` — Ler teoremas do Coq / Lean4 / Mizar / Isabelle {#verum-foreign-import-read-coq-lean4-mizar-isabelle-theorems}
+# `verum foreign-import` — Ler teoremas do Coq / Lean 4 / Mizar / Isabelle {#verum-foreign-import-read-coq-lean-4-mizar-isabelle-theorems}
 
-`verum foreign-import` é o **inverso da exportação entre formatos**.
-Ele lê um arquivo-fonte em Coq / Lean4 / Mizar / Isabelle e emite um
-esqueleto `.vr` em Verum com uma declaração de corpo `@axiom` por
-teorema importado, atribuída de volta à fonte original por meio de
-`@framework(<system>, "<source>:<line>")`.
+`verum foreign-import` lê um arquivo-fonte em Coq, Lean 4, Mizar ou
+Isabelle e emite um esqueleto de declaração `.vr` em Verum para cada
+enunciado extraído, atribuído de volta ao arquivo-fonte e à linha
+originais por meio de `@framework(<tag>, "<source>:<line>")`.
 
-O usuário ou a tática de LLM preenche então o corpo da prova com
-táticas do Verum, ou mantém o `@axiom` e trata o sistema externo como a
-fronteira de confiança. De qualquer forma, a **cadeia de citação é
-preservada**: `verum audit --framework-axioms` expõe todo teorema
-atribuído a fontes externas no corpus.
+Esqueletos de teorema, lema e corolário são emitidos com um corpo de
+espaço reservado `proof by axiom;`. Em seguida, você traduz cada
+enunciado externo (preservado como comentário) para uma proposição Verum
+e substitui `proof by axiom;` por uma prova Verum — ou deixa a
+declaração admitida e trata o sistema externo como a fronteira de
+confiança. De qualquer forma, a **cadeia de citação é preservada**:
+`verum audit --framework-axioms` expõe toda declaração atribuída a
+fontes externas no corpus.
 
 ## Modelo mental {#mental-model}
 
 Um corpus Verum e um corpus externo descrevem os mesmos teoremas a
-partir de ângulos fundacionais diferentes. A importação torna o corpus
-externo **acessível a partir do código-fonte Verum**: um arquivo
-`Mathlib.Algebra.Group.Basic` do Lean4 se torna um arquivo `.vr` com um
-esqueleto de teorema Verum por teorema do Lean, pronto para ser (a)
-descarregado com uma tática Verum, ou (b) admitido via `@axiom` mantendo
-o Lean como fronteira de confiança.
+partir de ângulos fundacionais diferentes. A importação torna um
+inventário de teoremas externos **acessível a partir do código-fonte
+Verum**: um arquivo `Mathlib.Algebra.Group.Basic` do Lean 4 se torna um
+arquivo `.vr` com um esqueleto de declaração Verum por teorema extraído
+do Lean, pronto para ser (a) traduzido e descarregado com uma prova
+Verum, ou (b) mantido como uma admissão atribuída a fonte externa com o
+Lean como fronteira de confiança explícita.
 
 ## Subcomando {#subcommand}
 
@@ -41,14 +44,18 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
 
 ### Tag de sistema `--from` {#from-system-tag}
 
-Nomes canônicos + apelidos:
+Nomes canônicos, apelidos aceitos e tags `@framework` emitidas:
 
-| Canônico | Apelidos | Extensão da fonte |
-|---|---|---|
-| `coq` | `rocq` | `.v` |
-| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` |
-| `mizar` | `mml` | `.miz` |
-| `isabelle` | `isabelle/hol`, `hol` | `.thy` |
+| Canônico | Apelidos | Extensão da fonte | Tag `@framework` emitida |
+|---|---|---|---|
+| `coq` | `rocq` | `.v` | `coq` |
+| `lean4` | `lean`, `mathlib`, `mathlib4` | `.lean` | `lean_mathlib4` |
+| `mizar` | `mml` | `.miz` | `mizar_mml` |
+| `isabelle` | `isabelle/hol`, `hol` | `.thy` | `isabelle_hol` |
+
+Apenas estes quatro sistemas contam com um importador de enunciados
+(`verum foreign-import` não importa arquivos-fonte Agda, Dedukti ou
+Metamath).
 
 ### `--format` {#format}
 
@@ -79,8 +86,8 @@ Axiom choice : forall {A : Type}, (exists x : A, True) -> A.
 
 $ verum foreign-import --from coq algebra.v
 // Auto-imported from coq source: algebra.v
-// 3 declaration(s) extracted.  Proof bodies admitted as
-// `@axiom`; replace with a Verum proof to discharge
+// 3 declaration(s) extracted. Translate each statement and
+// replace `proof by axiom;` with a Verum proof to discharge
 // each citation.
 
 // imported from coq: algebra.v:1
@@ -104,24 +111,36 @@ public lemma succ_pos()
 //   forall {A : Type}, (exists x : A, True) -> A
 @framework(coq, "algebra.v:7")
 public axiom choice()
-    ensures /* TODO: translate the foreign statement above */ true
-    proof by axiom;
+    ensures /* TODO: translate the foreign statement above */ true;
 ```
 
-Em seguida, você traduz os enunciados originais do Coq (preservados
-como comentários) para proposições Verum e substitui `proof by axiom`
-por um corpo de tática Verum.
+:::warning{title="Editando declarações axiom importadas"}
+Na gramática do Verum (`axiom_decl`), uma declaração `axiom` termina
+diretamente com `;` e **não** aceita uma cláusula `proof by` (apenas
+declarações `theorem`, `lemma` e `corollary` aceitam corpos de prova).
+O emissor atual de esqueletos anexa `proof by axiom;` uniformemente a
+todas as declarações emitidas — incluindo esqueletos `public axiom` — e
+menciona `@axiom` em seu comentário de cabeçalho gerado (o Verum não
+possui o atributo `@axiom`; `axiom` é uma palavra-chave de declaração
+pura). Ao compilar um arquivo importado que contenha entradas
+`public axiom`, remova a cláusula `proof by axiom;` final para que cada
+`axiom` termine com `;`.
+:::
 
-### Importando um arquivo Lean4 / Mathlib {#importing-a-lean4-mathlib-file}
+Em seguida, você traduz os enunciados originais do Coq (preservados
+como comentários) para proposições Verum e substitui `proof by axiom;`
+em teoremas e lemas por um corpo de tática Verum.
+
+### Importando um arquivo Lean 4 / Mathlib {#importing-a-lean-4-mathlib-file}
 
 ```bash
 $ verum foreign-import --from lean4 \
     Mathlib/Algebra/Group/Basic.lean \
     --out imports/algebra-group-basic.vr
 
-# imports/algebra-group-basic.vr agora contém uma declaração Verum com
-# corpo `@axiom` por teorema da Mathlib, atribuída de volta aos números
-# de linha originais.
+# imports/algebra-group-basic.vr agora contém uma declaração esqueleto
+# Verum por item extraído da Mathlib, atribuída via
+# @framework(lean_mathlib4, "<source>:<line>").
 ```
 
 ### Saída JSON para ferramentas {#json-output-for-tooling}
@@ -160,8 +179,11 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 
 ## Contrato de extração por sistema {#per-system-extraction-contract}
 
-Os importadores extraem **enunciados** (assinatura + proposição); os
-corpos de prova são admitidos como `@axiom`. A extração em nível de
+Os importadores extraem **enunciados** (tipo de declaração, nome,
+caminho de escopo, linha de origem e texto literal do enunciado
+externo); os corpos de prova não são traduzidos e são emitidos como
+espaços reservados `proof by axiom;` (com itens `Definition` / `def`
+mapeados para esqueletos `axiom` opacos). A extração em nível de
 enunciado popula um corpus Verum com o inventário de teoremas externos;
 a tradução completa de termos de prova ainda não está implementada.
 
@@ -210,29 +232,31 @@ fundação externa. Combinado com o gerador automático de artigos
 (auto-paper), seus artefatos publicados citam a fonte do sistema externo
 como uma fronteira de confiança de primeira classe.
 
-## Reprodutibilidade bidirecional {#bidirectional-reproducibility}
+## Relação com `verum export` {#relationship-to-verum-export}
 
-Junto com `verum export`, este comando fecha o ciclo neutro em relação à
-fundação:
+`verum foreign-import` é um **fluxo de trabalho unidirecional de
+importação de enunciados** de arquivos externos Coq, Lean 4, Mizar e
+Isabelle para esqueletos `.vr` em Verum:
 
 ```text
-   fonte externa                  corpus Verum                   alvo externo
-   (Coq / Lean4 /                                                (Coq / Lean4 /
-    Mizar / Isabelle)                                             Dedukti / Metamath)
+   fonte externa                  corpus Verum                    verificação nativa Verum
+   (Coq / Lean 4 /                (esqueleto .vr com              (verum verify /
+    Mizar / Isabelle)              atribuição @framework)          reprodução nativa de provas)
        │                              │                                │
-       │  verum foreign-import        │  verum export                  │
-       └────────────────────────────► │ ─────────────────────────────► │
-                                      │
-                                      │  corpo de prova no lado Verum
-                                      │  (ou mantido como @axiom)
+       │  verum foreign-import        │  traduzir enunciado e          │
+       └────────────────────────────► │  substituir `proof by axiom;` ►│
 ```
 
-Um teorema provado em Verum pode ser exportado para Lean; um teorema
-provado em Lean pode ser importado para Verum e (re)provado pelo núcleo
-do Verum. Divergência em qualquer etapa indica um bug em algum ponto da
-cadeia — a **verificação de consistência entre sistemas** usa a
-identidade de ida e volta para revelar bugs no núcleo de qualquer um dos
-sistemas.
+Ele **não** forma atualmente um ciclo bidirecional de ida e volta com
+`verum export`. `verum export` habilita `typed-ir` e `owl2-fs` e
+**recusa** alvos externos de prova (`coq`, `lean`, `dedukti`, `agda` e
+`metamath`) antes de criar arquivos de saída porque a tradução exata de
+provas com preservação de enunciados para esses alvos ainda não está
+implementada. Consulte
+**[Verificação → exportação de provas](/pt-br/docs/verification/proof-export)**
+para conhecer os limites de exportação e
+**[Reprodução nativa de provas](/pt-br/docs/tooling/native-proof-replay)**
+para revalidar provas traduzidas nativamente no Verum.
 
 ## Uso em CI {#ci-usage}
 
@@ -250,7 +274,9 @@ diff yesterday.json today.json
 ## Referências cruzadas {#cross-references}
 
 - **[Verificação → exportação de provas](/pt-br/docs/verification/proof-export)**
-  — a direção inversa (Verum → externo).
+  — limites atuais de exportação (`verum export` habilita `typed-ir` e
+  `owl2-fs` e recusa alvos externos de prova `coq`, `lean`, `dedukti`,
+  `agda` e `metamath` antes de gravar).
 - **[Verificação → axiomas de framework](/pt-br/docs/verification/framework-axioms)**
   — o que significa a atribuição `@framework(...)` e como as superfícies
   de auditoria a consomem.

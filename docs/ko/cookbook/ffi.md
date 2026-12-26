@@ -3,7 +3,7 @@ title: C 라이브러리 호출하기
 description: 'extern "C" 블록, 경계 계약, 타입 마샬링.'
 locale: "ko"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "f97168e9da3ed2e5"
+canonicalSha256: "4965692dc670c980"
 slug: "/ko/docs/cookbook/ffi"
 ---
 
@@ -67,7 +67,7 @@ extern "C" {
 public fn foo_init_safe() -> Result<(), Error> {
     let rc = unsafe { foo_init() };
     if rc == 0 { Result.Ok(()) }
-    else { Result.Err(Error.new(&f"foo_init failed: {rc}")) }
+    else { Result.Err(Error.new(f"foo_init failed: {rc}")) }
 }
 
 public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
@@ -81,7 +81,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     };
     match rc {
         0 => Result.Ok(out),
-        n => Result.Err(Error.new(&f"foo_compute: {n}")),
+        n => Result.Err(Error.new(f"foo_compute: {n}")),
     }
 }
 ```
@@ -207,11 +207,12 @@ cflags = ["-DVERSION=3"]
 
 ### 불투명 핸들 {#opaque-handles}
 
-불투명(opaque) 포인터를 반환하는 C API는 다음과 같이 래핑합니다:
+불투명한 `void *` 포인터를 반환하는 C API는 `@repr(transparent)` 뉴타입으로
+`*mut Byte`를 감쌉니다:
 
 ```verum
 @repr(transparent)
-type FooHandle is (*mut Void);
+type FooHandle is (*mut Byte);
 
 @ffi("libfoo.so")
 extern "C" {

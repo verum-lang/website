@@ -4,7 +4,7 @@ title: Cache verifikasi inkremental
 description: "Dokumentasi Verum: Cache verifikasi inkremental."
 locale: "id"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "cf7c9756406682a0"
+canonicalSha256: "ce480252f48fc8d5"
 slug: "/id/docs/tooling/incremental-cache"
 ---
 
@@ -35,7 +35,7 @@ Sidik jari berubah ketika:
 - Tanda tangan teorema berubah (ganti nama, tambah klausa `requires`,
   ubah tipe kembalian).
 - Badan bukti berubah (tambah taktik, tukar target `apply`).
-- Himpunan sitasi `@framework("…","…")` transitif berubah (pengurutan
+- Himpunan sitasi `@framework(name, "citation")` transitif berubah (pengurutan
   + dedup berlaku sebelum hashing — urutan tidak berpengaruh).
 - **Versi kernel berubah.** Setiap suntingan aturan kernel mengubah
   versi kernel yang disematkan, yang membatalkan SEMUA cache
@@ -84,16 +84,13 @@ Theorem verification: 142/142 verified, 0 failed, 0 axioms
 Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 ```
 
-Anda juga dapat mengonfigurasi cache melalui blok `[verify]` di
-`verum.toml`:
-
-```toml
-[verify]
-closure_cache_enabled = true
-closure_cache_root = "/nfs/verum-cache/main"
-```
-
-Bendera CLI selalu menimpa manifes.
+Cache closure dikonfigurasi melalui bendera CLI (`--closure-cache` dan
+`--closure-cache-root` pada `verum verify`, serta `--root` pada
+`verum cache-closure`). Bagian `[verify]` pada `verum.toml` **tidak**
+mendefinisikan kunci `closure_cache_*`; kunci `cache_dir`, `cache_max_size`,
+`cache_ttl`, `distributed_cache`, dan `distributed_cache_trust` miliknya
+mengonfigurasi cache verifikasi umum yang terpisah (lihat
+[Referensi → verum.toml](/id/docs/reference/verum-toml)).
 
 ## Referensi subperintah {#subcommand-reference}
 
@@ -232,7 +229,7 @@ Bentuk berkas JSON:
     "body_hash":      "a04c8d…",
     "citations_hash": "21f4e3…"
   },
-  "verdict": { "Ok": { "elapsed_ms": 142 } },
+  "verdict": { "Ok": { "elapsed_ms": 142, "admitted": false } },
   "recorded_at": 1714478400
 }
 ```
@@ -255,10 +252,10 @@ verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 ```
 
-Pola shared-root berfungsi untuk backend penyimpanan apa pun yang mendukung
-kunci berkas bergaya POSIX (NFS, ZFS, EFS). Adapter yang didukung S3 / GCS
-adalah tambahan di masa mendatang dan akan bekerja melalui bendera yang sama tanpa
-perubahan di sisi klien.
+Pola shared-root berfungsi untuk backend penyimpanan apa pun yang mengekspos
+direktori POSIX (disk lokal, NFS, ZFS, EFS). Untuk penembolokan verifikasi
+berbasis penyimpanan objek atau Redis, gunakan lapisan cache terpisah
+`verum verify --distributed-cache URL` (`[verify].distributed_cache`).
 
 ## Kebijakan invalidasi cache {#cache-invalidation-policies}
 

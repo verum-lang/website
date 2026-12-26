@@ -5,7 +5,7 @@ status: partial
 status_detail: "Rangkaian kesesuaian interpreter lulus untuk pengenal, atribut, konteks, sumber daya, span, sampler, pengekspor, pemroses, dan jalur pipa pengiriman ujung-ke-ujung. Tahap objek-protokol kustom, jalur runtime pekerja-batch, dan paritas AOT natif penuh masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "0dcd60378cd4ee6d"
+canonicalSha256: "b12b722c065be23c"
 slug: "/id/docs/stdlib/tracing"
 ---
 
@@ -251,7 +251,20 @@ Format baris terender yang dihasilkan oleh `StdoutExporter`, `InMemoryExporter`,
 
 ### Galat jalur pipa terstruktur {#structured-pipeline-errors}
 
-`TraceExportResult` adalah `Success | Failure(ExportError)` dengan `is_success()`, `is_failure()`, dan `combine(other)` kegagalan-pertama. `ExportError` membawa `kind: ExportErrorKind` (`Timeout`, `Transport`, `Serialization`, `QueueFull`, `ShutDown`, `Internal`), `message: Text`, dan `retryable: Bool` (konstruktor `timeout`, `transport`, dan `queue_full` menyetel `retryable = true`; `serialization`, `shut_down`, dan `internal` menyetel `retryable = false`).
+`TraceExportResult` adalah `Success | Failure(ExportError)` dengan `is_success()`, `is_failure()`, `clone()`, dan `combine(other)` kegagalan-pertama.
+
+`ExportErrorKind` mengklasifikasikan kegagalan ekspor dan mengimplementasikan `Display`, `Debug`, `PartialEq`, serta `Eq`:
+
+| Varian | `Display` | `Debug` | Konstruktor `retryable` bawaan |
+| --- | --- | --- | :---: |
+| `Timeout` | `"timeout"` | `"Timeout"` | `ExportError.timeout(msg)` (`true`) |
+| `Transport` | `"transport"` | `"Transport"` | `ExportError.transport(msg)` (`true`) |
+| `Serialization` | `"serialization"` | `"Serialization"` | `ExportError.serialization(msg)` (`false`) |
+| `QueueFull` | `"queue-full"` | `"QueueFull"` | `ExportError.queue_full()` (`true`) |
+| `ShutDown` | `"shut-down"` | `"ShutDown"` | `ExportError.shut_down()` (`false`) |
+| `Internal` | `"internal"` | `"Internal"` | `ExportError.internal(msg)` (`false`) |
+
+`ExportError` membawa `kind: ExportErrorKind`, `message: Text`, dan `retryable: Bool` (dapat diakses melalui `kind()`, `message()`, `is_retryable()`, `clone()`, ditambah `ExportError.new(kind, message, retryable)`). `ExportError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`: baik `Display` maupun `Debug` memformat sebagai `export error [<kind>, <retryable|permanent>]: <message>`, dan kesetaraan membandingkan `(kind, message, retryable)` secara struktural.
 
 ## Propagasi W3C Trace Context (`core.tracing.propagation`) {#w3c-trace-context-propagation-core-tracing-propagation}
 

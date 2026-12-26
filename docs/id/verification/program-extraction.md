@@ -4,7 +4,7 @@ title: "Ekstraksi program"
 description: "Pengangkatan Curry-Howard bukti konstruktif menjadi kode yang dapat dijalankan (Verum / OCaml / Lean / Coq), dengan pembungkus pengikatan asli melalui realize=."
 locale: "id"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "1a1cc38e8f8c9352"
+canonicalSha256: "ff13958d58c250a6"
 slug: "/id/docs/verification/program-extraction"
 ---
 
@@ -14,8 +14,9 @@ slug: "/id/docs/verification/program-extraction"
 `@extract_contract` di proyek Anda dan memancarkan
 **konten komputasional** dari setiap deklarasi yang ditandai sebagai kode
 bahasa target yang dapat dijalankan. Perintah ini merupakan pelengkap operasional dari `verum
-export` (yang memancarkan *sertifikat bukti* untuk diperiksa ulang oleh
-pembukti eksternal); bersama-sama keduanya mencakup seluruh permukaan Verum-ke-sistem-lain.
+export` (yang mengekspor `typed-ir` dan `owl2-fs`, sekaligus menolak format
+sertifikat asisten-pembuktian eksternal dengan kode keluar `106`; lihat
+[Ekspor bukti](./proof-export.md)).
 
 ## 1. Landasan teoretis — korespondensi Curry-Howard {#1-theoretical-underpinning-the-curry-howard-correspondence}
 
@@ -83,7 +84,9 @@ komputasional yang bermakna yang Anda inginkan sebagai kode yang dapat dijalanka
 
 ```verum
 @extract
-public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
+public fn factorial(n: Int { self >= 0 }) -> Int
+    ensures result >= 1
+{
     if n == 0 { 1 } else { n * factorial(n - 1) }
 }
 ```
@@ -101,16 +104,16 @@ berkas target.
 
 ```verum
 @extract_witness(coq)
-public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n &&
-                            (result + 1) * (result + 1) > n })
+public theorem isqrt(n: Int { self >= 0 }) -> Int
+    ensures result * result <= n
+    ensures (result + 1) * (result + 1) > n
 {
-    proof by induction(n) ...
+    proof by induction n
 }
 ```
 
 Keluaran Coq berupa satu `Definition` yang mengembalikan akar kuadrat
-bilangan bulat; kewajiban klausa `where` tetap berada di dalam korpus
+bilangan bulat; kewajiban klausa `ensures` tetap berada di dalam korpus
 bukti Verum.
 
 ### 2.3 `@extract_contract` — ekstraksi pelestari kontrak {#2-3-extractcontract-contract-preserving-extraction}
@@ -123,7 +126,7 @@ pemverifikasi:
 @extract_contract(ocaml)
 public fn safe_divide(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -360,31 +363,34 @@ secara eksplisit dalam audit rantai pasok Anda.
 
 | Sumbu | `verum extract` | `verum export` |
 |------|-----------------|----------------|
-| Keluaran | kode yang dapat dijalankan | sertifikat bukti |
+| Keluaran | kode yang dapat dijalankan / kerangka | IR bertipe berversi (`typed-ir`) atau ontologi Sintaksis Fungsional OWL 2 (`owl2-fs`) |
 | Target bawaan | Verum (dapat diperiksa ulang) | tidak ada (harus meneruskan `--to`) |
-| Target | verum / ocaml / lean / coq | dedukti / coq / lean / agda / metamath / owl2-fs |
-| Penggerak per deklarasi | atribut bertipe `@extract*` | menelusuri semua axiom / theorem / lemma / corollary |
-| Direktori keluaran | `extracted/` | `certificates/<format>/` |
-| Pemeriksaan ulang di target | ya (Verum), sebagian (lainnya) | ya — pemeriksaan ulang adalah intinya |
+| Target didukung | `verum` / `ocaml` / `lean` / `coq` | `typed-ir` / `owl2-fs` (format asisten-pembuktian eksternal `dedukti`, `coq`, `lean`, `agda`, `metamath` ditolak dengan kode keluar `106` sebelum menulis) |
+| Penggerak per deklarasi | atribut bertipe `@extract*` | satu berkas terperiksa (`typed-ir`) atau atribut `@owl2_*` proyek (`owl2-fs`) |
+| Jalur keluaran bawaan | `extracted/<decl>.<ext>` | `<source>.vtir` (`typed-ir`) atau `certificates/owl2-fs/export.ofn` (`owl2-fs`) |
 | Dukungan `realize=` | ya | tidak |
 
-Gunakan `extract` ketika Anda menginginkan **kode yang dapat dijalankan**, gunakan `export` ketika
-Anda menginginkan **artefak bukti yang dapat diperiksa ulang**.
+Gunakan `verum extract` ketika Anda menginginkan **kode yang dapat dijalankan** yang diturunkan
+dari deklarasi terverifikasi. Gunakan `verum export --to typed-ir` atau
+`--to owl2-fs` untuk artefak AST bertipe atau ontologi OWL 2; untuk sertifikat
+bukti native terperiksa (`verum-native/1` / `.vproof`), lihat
+[Ekspor bukti](./proof-export.md) dan
+[Pemutaran ulang bukti native](../tooling/native-proof-replay.md).
 
 ## 8. Pola dan resep umum {#8-common-patterns-and-recipes}
 
-### 8.1 Penerapan korpus bukti multi-pembukti {#8-1-multi-prover-proof-corpus-deployment}
+### 8.1 Ekstraksi multi-target {#8-1-multi-target-extraction}
 
-Kirim definisi terverifikasi yang sama ke korpus bukti
-multi-pembukti dengan menumpuk penanda `@extract`:
+Pancarkan definisi terverifikasi yang sama ke beberapa bahasa target
+dengan menumpuk penanda `@extract`:
 
 ```verum
 @extract(verum)
 @extract(coq)
 @extract(lean)
-public theorem div_uniqueness(
+public fn safe_div(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -392,9 +398,9 @@ Alur CI:
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/div_uniqueness.v
-lake build build/extracted/div_uniqueness.lean
-verum check build/extracted/div_uniqueness.vr
+coqc build/extracted/safe_div.v
+lake build build/extracted/safe_div.lean
+verum check build/extracted/safe_div.vr
 ```
 
 ### 8.2 Ekspor FFI pelestari penyempurnaan {#8-2-refinement-preserving-ffi-export}
@@ -406,7 +412,7 @@ Ketika konsumen tidak dapat menjalankan pemverifikasi, gunakan
 @extract_contract(ocaml)
 public fn rope_index(
     r: Rope,
-    i: Int { 0 <= i && i < r.len() }
+    i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
 

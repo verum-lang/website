@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id dan spiffe.svid berada di Cincin 5 (domain); spiffe.workload_api berada di Cincin 5.5 (integration-client). core-tests/security/spiffe/id masih belum terverifikasi dalam inventaris, dan pemanggilan Workload API memerlukan soket agen SPIRE yang aktif."
 locale: "id"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "bee26690db8aaada"
+canonicalSha256: "79354c6170c9027d"
 slug: "/id/docs/stdlib/security/spiffe"
 ---
 
@@ -81,8 +81,11 @@ Tiga berkas di `core/security/spiffe/`:
 | `workload_api.vr` | Klien SPIRE Workload API — mengambil SVID, mengalirkan pembaruan rotasi |
 
 Ditambah middleware Weft tingkat lebih tinggi
-([`net/weft/spiffe.vr`](/id/docs/stdlib/net/weft/overview) — tidak berada di
-sub-pohon ini) yang membungkus ketiganya menjadi lapisan autentikasi HTTP.
+([`core.net.weft.spiffe`](/id/docs/stdlib/net/weft/spiffe) — tidak berada di
+sub-pohon ini) yang membungkus tipe-tipe tersebut dalam `SpiffeAuthLayer<P>`
+dan menyediakan validator kriptografis Cincin-5 Verum murni baik untuk
+JWT-SVID (`validate_jwt_svid` / `validate_jwt_svid_at`) maupun X.509-SVID
+(`validate_x509_svid` / `validate_x509_svid_at`).
 
 ---
 
@@ -227,6 +230,40 @@ Kasus penggunaan — **mutual TLS dengan identitas SPIFFE di SAN sertifikat**.
 Sertifikat klien pada jabat tangan TLS adalah sebuah `X509Svid`; server
 memverifikasinya terhadap `X509BundleSet` miliknya. Identitas mitra = URI SPIFFE
 SAN di dalam sertifikat terverifikasi.
+
+#### Pembantu sertifikat X.509 untuk verifikasi SPIFFE (`core.security.x509`) {#x-509-certificate-helpers-for-spiffe-verification-core-security-x509}
+
+`X509Certificate` dalam `core.security.x509.certificate` (diekspor ulang dari `core.security.x509`) mengekspos dua pengakses tingkat tinggi yang digunakan selama validasi X.509-SVID SPIFFE bersama `is_ca()` dan verifikasi jalur RFC 5280 §6.1:
+
+| Metode | Tanda tangan | Semantik |
+| --- | --- | --- |
+| `allows_client_auth` | `public fn allows_client_auth(&self) -> Bool` | Mengembalikan `true` ketika ekstensi `extendedKeyUsage` tidak ada (permisif) atau menyertakan `ExtKeyUsagePurpose.ClientAuth` / `ExtKeyUsagePurpose.AnyPurpose`. |
+| `uri_sans` | `public fn uri_sans(&self) -> List<Text>` | Mengembalikan seluruh Subject Alternative Name `uniformResourceIdentifier` (`GeneralName.Uri`) (RFC 5280 §4.2.1.6). Sertifikat daun X.509-SVID SPIFFE harus membawa tepat satu URI SAN yang mengodekan `SpiffeId` yang valid. |
+
+```verum
+mount core.security.x509.{parse_certificate};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn inspect_svid_leaf(leaf_der: &[Byte]) -> Result<SpiffeId, Text> {
+    let cert = match parse_certificate(leaf_der) {
+        Result.Ok(c)  => c,
+        Result.Err(e) => return Result.Err(f"bad certificate DER: {e}"),
+    };
+    if cert.is_ca() || !cert.allows_client_auth() {
+        return Result.Err("leaf certificate is not eligible for SPIFFE clientAuth");
+    }
+    let uris = cert.uri_sans();
+    if uris.len() != 1 {
+        return Result.Err("X.509-SVID leaf must contain exactly one URI SAN");
+    }
+    match SpiffeId.parse(&uris[0]) {
+        Result.Ok(id) => Result.Ok(id),
+        Result.Err(e) => Result.Err(f"invalid SPIFFE URI SAN: {e}"),
+    }
+}
+```
+
+Untuk verifikasi trust-bundle penuh — memadukan `allows_client_auth()`, `uri_sans()`, pengikatan trust-domain, dan `build_paths` / `validate_path` RFC 5280 §6.1 — lihat [`core.net.weft.spiffe`](/id/docs/stdlib/net/weft/spiffe).
 
 ### `JwtSvid` — berbasis token {#jwtsvid-token-based}
 
@@ -424,9 +461,10 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), Workload
 }
 ```
 
-Ini adalah pola di balik `SpiffeAuthLayer` dan `SpiffeClientTransport` milik
-[`net/weft/spiffe.vr`](/id/docs/stdlib/net/weft/overview) — keduanya mengelola
-aliran SVID di latar belakang dan menyerahkan kredensial baru ke tumpukan TLS.
+Pasangkan aliran rotasi ini dengan implementasi `TrustBundleProvider` untuk
+`SpiffeAuthLayer` milik [`core.net.weft.spiffe`](/id/docs/stdlib/net/weft/spiffe)
+sehingga permintaan masuk diverifikasi terhadap trust bundle JWT dan X.509
+yang terus diperbarui.
 
 ---
 
@@ -525,9 +563,12 @@ untuk memulai dengan selisih jam > 5 menit.
 - Modul ini tidak mengelola distribusi trust-bundle. Bundle berasal dari
   agen SPIRE (workload-API yang sama), dengan federasi bundle
   ditangani di tingkat server.
-- Modul ini bukan pengganti validasi sertifikat TLS standar di
-  kode lapisan lebih tinggi — gunakan sebagai sumber material untuk
-  `TlsConfig`, bukan verifikator terpisah.
+- `core.security.spiffe` menyediakan tipe identitas, SVID, trust-bundle, dan
+  klien Workload API; verifikasi SVID kriptografis untuk beban kerja HTTP dan
+  mTLS berada di
+  [`core.net.weft.spiffe`](/id/docs/stdlib/net/weft/spiffe) (`validate_jwt_svid`
+  / `validate_jwt_svid_at` dan `validate_x509_svid` / `validate_x509_svid_at`)
+  yang dibangun di atas `core.security.jwt` dan `core.security.x509`.
 
 ---
 
@@ -542,8 +583,10 @@ untuk memulai dengan selisih jam > 5 menit.
 
 ## Modul terkait {#related-modules}
 
-- [`net.weft.spiffe`](/id/docs/stdlib/net/weft/spiffe) — middleware HTTP
-  yang membungkus tipe-tipe ini untuk autentikasi SPIFFE per permintaan.
+- [`core.net.weft.spiffe`](/id/docs/stdlib/net/weft/spiffe) — middleware HTTP
+  Weft (`SpiffeAuthLayer`) serta validator kriptografis Cincin-5 Verum murni
+  untuk JWT-SVID (`validate_jwt_svid` / `validate_jwt_svid_at`) dan X.509-SVID
+  (`validate_x509_svid` / `validate_x509_svid_at`).
 - [`core.net.tls`](/id/docs/stdlib/net/tls/) — mengonsumsi `X509Svid` sebagai
   sertifikat identitas + `X509BundleSet` sebagai akar kepercayaan.
 - [`core.security.secrets`](/id/docs/stdlib/security/secrets) — jika Anda

@@ -3,7 +3,7 @@ title: "使用 nursery 進行結構化並行"
 description: "將子任務分組、於區塊結束時會合，並復原具型別的失敗。"
 locale: "zh-tw"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "a0db337f54fd4326"
+canonicalSha256: "c0fdc5b6140660f5"
 slug: "/zh-tw/docs/cookbook/nursery"
 ---
 
@@ -101,6 +101,11 @@ let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 `Supervisor` 是一個在程式樹中沒有直接實作者的**協定**；`SupervisorHandle` 才是具體的實作型別。子任務的啟動函式是傳給 `supervise` 的參數，而非規格（spec）上的欄位 — `ChildSpec` 僅攜帶策略設定：`name`、`restart`、`shutdown_timeout_ms`、`max_restarts`、`restart_window_secs`、`priority`。
 
 ```verum
+mount core.context.standard.Logger;
+mount core.runtime.supervisor.{
+    ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
+};
+
 async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 

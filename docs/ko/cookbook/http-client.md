@@ -3,7 +3,7 @@ title: HTTP 클라이언트
 description: Http1Client, TLS, 헤더 및 재시도를 사용하여 타입 안전한 GET/POST 요청을 수행합니다.
 locale: "ko"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "6dd0d6bcf90ef462"
+canonicalSha256: "358a77e28c90cf83"
 slug: "/ko/docs/cookbook/http-client"
 ---
 
@@ -211,7 +211,7 @@ type MockHttp is {
 implement HttpClient for MockHttp {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let (_method, url, _ver, _headers, _body) = request.into_parts();
-        match self.responses.get(&url) {
+        match self.responses.get(url.clone()) {
             Maybe.Some(resp) => Result.Ok(resp.clone()),
             Maybe.None => Result.Err(HttpError.InvalidResponse(f"unmocked URL: {url}")),
         }

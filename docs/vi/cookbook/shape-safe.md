@@ -3,7 +3,7 @@ title: "Mảng kiểu phụ thuộc an toàn hình dạng"
 description: "Vectơ và ma trận kích thước cố định với kiểm tra hình dạng tại thời điểm biên dịch cùng với `DynTensor<T>` định hình lúc chạy."
 locale: "vi"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "3111813056ae5ae7"
+canonicalSha256: "6df7a12b8cb76bdf"
 slug: "/vi/docs/cookbook/shape-safe"
 ---
 
@@ -35,12 +35,12 @@ mount core.math.linalg.{StaticVector, StaticMatrix};
 // type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-Bạn cũng có thể định nghĩa một bí danh const-generic tùy chỉnh khi muốn
+Bạn cũng có thể định nghĩa một bí danh tham số hóa meta tùy chỉnh khi muốn
 có một kiểu miền gọn nhẹ:
 
 ```verum
 /// Ma trận M x N chứa T, hình dạng biết trước tại thời điểm biên dịch.
-type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+type Matrix2D<M: meta USize{M > 0}, N: meta USize{N > 0}, T> is StaticMatrix<T, M, N>;
 ```
 
 ### Khởi tạo {#construction}
@@ -69,7 +69,11 @@ hàng hoặc số cột là lỗi kiểu ngay trước khi bất kỳ dòng mã 
 mount core.math.linalg.{StaticMatrix};
 
 /// Nhân ma trận: (M x K) x (K x N) -> (M x N)
-fn matmul_static<const M: Int, const K: Int, const N: Int>(
+fn matmul_static<
+    M: meta USize{M > 0},
+    K: meta USize{K > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M, K>,
     b: &StaticMatrix<Float, K, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -95,17 +99,16 @@ lúc chạy hay kiểm thử đơn vị để loại trừ trường hợp lệc
 
 ### Tinh chỉnh trên kích thước hình dạng {#refinement-on-shape-dimensions}
 
-Gắn một vị từ tinh chỉnh vào tham số chiều khi phép toán chỉ có ý nghĩa
-với các hình dạng không rỗng hoặc hình vuông:
+Gắn một vị từ tinh chỉnh vào tham số chiều `meta USize` khi phép toán
+chỉ có ý nghĩa với các hình dạng không rỗng hoặc hình vuông:
 
 ```verum
 mount core.math.linalg.{StaticMatrix};
 
 /// Ma trận vuông kích thước dương nghiêm ngặt N.
-type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
-    where N > 0;
+type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 
-fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
         sum += m.data[i][i];
@@ -120,7 +123,7 @@ fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
 mount core.math.linalg.{StaticMatrix, StaticVector};
 
 /// Cộng vectơ hàng độ dài N vào từng hàng của ma trận M x N.
-fn add_row_bias<const M: Int, const N: Int>(
+fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     a: &StaticMatrix<Float, M, N>,
     bias: &StaticVector<Float, N>,
 ) -> StaticMatrix<Float, M, N> {
@@ -134,7 +137,7 @@ fn add_row_bias<const M: Int, const N: Int>(
 }
 ```
 
-Vì cả hai tham số dùng chung `const N: Int`, một vectơ độ lệch (bias) có
+Vì cả hai tham số dùng chung `N: meta USize{N > 0}`, một vectơ độ lệch (bias) có
 độ dài không khớp số cột của ma trận sẽ bị từ chối tại thời điểm biên dịch.
 
 ### Nối mảng với số học cấp kiểu {#concatenation-with-type-level-arithmetic}
@@ -143,7 +146,11 @@ Vì cả hai tham số dùng chung `const N: Int`, một vectơ độ lệch (bi
 mount core.math.linalg.{StaticMatrix};
 
 /// Xếp chồng hai ma trận theo hàng: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
+fn vstack<
+    M1: meta USize{M1 > 0},
+    M2: meta USize{M2 > 0},
+    N: meta USize{N > 0},
+>(
     a: &StaticMatrix<Float, M1, N>,
     b: &StaticMatrix<Float, M2, N>,
 ) -> StaticMatrix<Float, M1 + M2, N> {
@@ -165,7 +172,7 @@ trong quá trình đơn hình hóa (monomorphisation).
 
 ```verum
 /// Trả về vectơ không có độ dài N biết trước tại thời điểm biên dịch.
-fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+fn zeros_vec<N: meta USize>() -> [Float; N] {
     [0.0; N]
 }
 
@@ -181,6 +188,7 @@ Các phép toán tensor như `matmul`, `add` (với phát tán kiểu NumPy),
 kiểm tra hình dạng diễn ra lúc chạy:
 
 ```verum
+mount core.base.result.Error;
 mount core.math.tensor.{DynTensor, matmul, add, cat};
 
 /// Nhân ma trận có kiểm tra trên các tensor 2D định hình lúc chạy.
@@ -205,8 +213,9 @@ fn combine_dyn(
 }
 ```
 
-Khởi tạo `DynTensor<Float>` từ dữ liệu phẳng bằng `DynTensor.from_slice(data, shape)`
-(yêu cầu `using [ComputeDevice]`) hoặc `DynTensor.zeros(shape)`.
+Khởi tạo `DynTensor<Float>` từ dữ liệu phẳng bằng
+`DynTensor.from_slice(data, shape)` hoặc cấp phát một tensor điền toàn số 0
+bằng `DynTensor.zeros(shape)` — cả hai hàm tạo đều yêu cầu `using [ComputeDevice]`.
 
 ### Các mẫu thường gặp {#common-patterns}
 

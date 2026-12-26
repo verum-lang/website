@@ -5,7 +5,7 @@ description: "Máy khách Redis đa năng ở Vành 5 — bộ mã hóa/giải m
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/redis"
-canonicalSha256: "f37a04cbb98100be"
+canonicalSha256: "5ba8be8de5d2cf77"
 slug: "/vi/docs/stdlib/redis"
 ---
 
@@ -112,7 +112,7 @@ nối bị loại bỏ thay vì trả về pool và giấy phép của nó đư�
 
 ### `RedisError` {#rediserror}
 
-`RedisError` triển khai `Display` và `Debug`: `NotFound(Text)`,
+`RedisError` triển khai `Display`, `Debug`, `PartialEq` và `Eq`: `NotFound(Text)`,
 `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`,
 `TypeMismatch { public expected: Text, public found: Text }`,
 `RedirectLoop { public hops: Int }` và `Backend(Text)`.
@@ -345,7 +345,7 @@ với `BulkString` / `Array` rỗng.
   `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` và
   `Cursor.remaining_bytes(&self) -> List<Byte>`. Giới hạn độ sâu lồng nhau tối đa
   là 64 và chuỗi bulk tối đa là 512 MiB.
-- **`RespError` (8 biến thể, `Display` + `Debug`):** `UnexpectedEof`,
+- **`RespError` (8 biến thể, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`,
   `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`,
   `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`,
   `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.

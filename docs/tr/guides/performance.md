@@ -4,7 +4,7 @@ title: "Performans"
 description: "Verum performansını ölçme, anlama ve iyileştirme."
 locale: "tr"
 canonicalId: "guides/performance"
-canonicalSha256: "d41a32ef8b94e960"
+canonicalSha256: "741822b300f68ccc"
 slug: "/tr/docs/guides/performance"
 ---
 
@@ -47,20 +47,33 @@ verum analyze --refinement               # iyileştirme kapsamı
 verum build --timings                    # aşama bazlı derleme süresi
 ```
 
-`Bencher` yardımcısıyla karşılaştırmalar yazın:
+Karşılaştırmaları `verum bench` tarafından `benches/`, `tests/` ve `src/`
+genelinde keşfedilen sıfır argümanlı `@bench` işlevleri olarak yazın:
 
 ```verum
+const ITERS: Int = 200;
+
 @bench
-fn bench_sort_10k(b: &mut Bencher) {
-    let data = generate_test_vec(10_000);
-    b.iter(|| data.clone().sorted());
+fn bench_sort_10k() {
+    let data = generate_test_list(10_000);
+    let mut i = 0;
+    while i < ITERS {
+        let _ = data.sorted();
+        i += 1;
+    }
 }
 ```
+
+`verum bench`, sıfır argümanlı her `@bench` işlevini ısınma ve ölçüm
+aşamaları boyunca çağırır ve medyan ile güven aralıklarını hesaplar.
+(`verum bench` dışındaki programatik kod içi zamanlama donanımları için
+`core.runtime.Bencher`, `Bencher.new()` ve `.iter(...)` yöntemlerini
+sağlar.)
 
 Profil çıkarmadan önce asla mikro optimizasyon yapmayın. Özellikle:
 
 - **CBGR ek yükü genellikle sıfırdır** (`&checked T`’ye yükseltilir).
-- **LLVM**, `optimize = "aggressive"` altında **agresif satır içi yerleştirme yapar**.
+- **LLVM**, `[optimization] level = 3` (sürüm derlemeleri) altında **agresif satır içi yerleştirme yapar**.
 - **`Iterator.fold` genellikle elle yazılmış bir döngü kadar hızlıdır.**
 
 ## İlk 5 kazanım {#the-top-5-wins}
@@ -78,8 +91,13 @@ tekil kazanımdır; her zaman sürüm derlemelerinde ölçüm yapın.
 
 ```toml
 [profile.release]
-lto = "thin"           # veya çok daha yüksek derleme maliyetiyle yüzde bir daha fazlası için "full"
-codegen-units = 1      # daha az çeviri birimi = daha iyi satır içi yerleştirme
+opt_level = 3
+lto = true
+codegen_units = 1      # daha az çeviri birimi = daha iyi satır içi yerleştirme
+
+[lto]
+enabled = true
+mode = "thin"          # veya çok daha yüksek derleme maliyetiyle yüzde bir daha fazlası için "full"
 ```
 
 `thin` LTO, LTO olmayan derlemeye göre ~2× derleme süresinde faydanın
@@ -89,10 +107,10 @@ ekler.
 ### 3. Hedefe özgü CPU {#3-target-specific-cpu}
 
 ```toml
-[build]
-target-cpu = "native"       # dağıtım yapacağınız makineler için
+[llvm]
+target_cpu = "native"       # dağıtım yapacağınız makineler için
 # veya belirli bir ISA tabanı için:
-target-cpu = "x86_64-v3"
+target_cpu = "x86_64-v3"
 ```
 
 `native`, hedefte bulunan AVX2 / AVX-512 / BMI / FMA veya diğer
@@ -139,13 +157,14 @@ Bkz. [`simd`](/tr/docs/stdlib/simd).
 ### `@multiversion` ile çalışma zamanı CPU dağıtımı {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
 :::caution{title="Tek sürümlü derleme"}
 
-Öznitelik kabul edilir ve varyantları kaydedilir, ancak derleyici çalışma
+`@multiversion` en az bir adlandırılmış `variant = "features"` girdisi
+gerektirir; varyantları ön uç tarafından kaydedilir, ancak derleyici çalışma
 zamanı CPUID dağıtımı olmadan tek bir derlenmiş gövde üretir.
 Yürütülen tek sürüm bu olduğundan, varsayılan uygulamayı tek başına
 eksiksiz ve doğru olacak şekilde yazın.
@@ -156,7 +175,7 @@ eksiksiz ve doğru olacak şekilde yazın.
 
 ```verum
 @inline(always)
-fn bounds_check(xs: &[T], i: Int) { assert(i < xs.len()); }
+fn bounds_check<T>(xs: &[T], i: Int) { assert(i < xs.len()); }
 
 @hot
 fn ray_intersect(...) { ... }
@@ -171,14 +190,14 @@ yalnızca profillemenin önemli olduğunu gösterdiği durumlar için ayırın.
 ### Döngü açma ve vektörleştirme ipuçları {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(factor = 4)
+@unroll(4)                  // konumsal sayı N veya @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
     for x in xs { s += x; }
     s
 }
 
-@vectorize(lanes = 8)
+@vectorize(width = 8)       // veya konumsal @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
@@ -208,8 +227,9 @@ Her `Heap.new` / `Shared.new` bir bellek ayırmadır. Çok sayıda kısa
 ömürlü heap değeri oluşturan sıcak bir yol için şunları değerlendirin:
 
 1. Yinelemeler arasında yeniden kullanılan **yerel bir arabellek**.
-2. **Bir arena** (`GenerationalArena<T>`) — başta tek bir ayırma,
-   O(1) toplu serbest bırakma.
+2. **Bir arena** (`core.mem.arena.GenerationalArena`) — parçalı sabitlemeli
+   büyümeye ve O(1) toplu sıfırlamaya sahip, jenerik olmayan bir bayt
+   yığın (bump) arenası.
 
 ### Parametrelerde `List<T>` yerine `&[T]` tercih edin {#prefer-t-over-list-in-parameters}
 
@@ -237,24 +257,27 @@ olabilir. İkisini de profilleyin.
 
 ### Bir `Mutex` koruması içinde `await` yapmayın {#don-t-await-inside-a-mutex-guard}
 
-Kilit üzerinden her şeyi sıraya sokar. Bunun yerine: ihtiyacınız olan
-veriyi toplayın, korumayı bırakın, ardından `await` yapın.
+`core.sync.mutex.Mutex.lock()` eşzamanlıdır (senkron) ve işletim sistemi
+iş parçacığını engeller. `MutexGuard` korumasını bir `.await` noktası
+boyunca tutmak işçi iş parçacığını engeller ve diğer görevleri sıraya
+sokar. İhtiyacınız olan veriyi toplayın, korumayı bırakın, ardından
+`await` yapın:
 
 ```verum
 // Yapmayın
-let mut guard = mu.lock().await;
-let data = guard.fetch_or_load().await;     // diğer çağıranları engeller
+let mut guard = mu.lock().unwrap();
+let data = guard.fetch_or_load().await;     // .await boyunca işçi iş parçacığını engeller
 guard.commit(data);
 
 // Yapın
 let info;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     info = g.take_request_info();
 }
 let data = remote_fetch(info).await;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     g.commit(data);
 }
 ```
@@ -270,9 +293,11 @@ iş parçacığı havuzu iş parçacığı ayırır.
 
 ### Doğru yürütücüyü seçin {#pick-the-right-executor}
 
-`full` varsayılandır. Gecikmeye duyarlı tek iş parçacıklı iş yükleri
-(oyunlar, GUI’ler, gömülü sistemler) için `single_thread` deneyin — her
-görev uyanışındaki eşitleme ek yükünü kaldırır.
+Eşzamansız zamanlayıcıyı `verum.toml` içinde `[runtime].async_scheduler`
+altında yapılandırın. `work_stealing` varsayılandır (`multi_threaded` de
+mevcuttur). Gecikmeye duyarlı tek iş parçacıklı iş yükleri (oyunlar,
+GUI’ler, gömülü sistemler) için `single_threaded` seçin — her görev
+uyanışındaki iş parçacıkları arası eşitleme ek yükünü kaldırır.
 
 ## Doğrulama performansı {#verification-performance}
 
@@ -303,13 +328,17 @@ Temiz derlemelerde `verum build` yavaşsa:
 
 ```toml
 [profile.dev]
-codegen-units = 256      # daha fazla paralellik
-lto = "off"
+codegen_units = 256      # daha fazla paralellik
+lto = false
 incremental = true
 
 [profile.release]
-codegen-units = 16
-lto = "thin"
+codegen_units = 16
+lto = true
+
+[lto]
+enabled = true
+mode = "thin"
 ```
 
 `verum build --timings` zamanın nereye gittiğini gösterir. Tipik sıcak

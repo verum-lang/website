@@ -3,7 +3,7 @@ title: "`nursery` ile yapılandırılmış eşzamanlılık"
 description: "Alt görevleri gruplayın, bir bloğun sonunda birleştirin ve türlü bir hatayı kurtarın."
 locale: "tr"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "a0db337f54fd4326"
+canonicalSha256: "c0fdc5b6140660f5"
 slug: "/tr/docs/cookbook/nursery"
 ---
 
@@ -118,6 +118,11 @@ politika taşır: `name`, `restart`, `shutdown_timeout_ms`, `max_restarts`,
 `restart_window_secs`, `priority`.
 
 ```verum
+mount core.context.standard.Logger;
+mount core.runtime.supervisor.{
+    ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
+};
+
 async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 

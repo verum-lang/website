@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Doğrulanmış bir HTTP/3 servisi geliştirme
-description: Uçtan uca kılavuz — saf Verum warp yığını üzerinde TLS 1.3 sertifika kurulumu, QUIC sunucu bağlama, istek işleme ve gözlemlenebilirlik.
+description: Uçtan uca kılavuz — saf Verum Weft ve HTTP/3 yığını üzerinde TLS 1.3 sertifika kurulumu, QUIC sunucu bağlama, istek işleme, akış ve gözlemlenebilirlik.
 locale: "tr"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d5a4f74c06e0e10c"
+canonicalSha256: "1494d9a4d0b80ab1"
 slug: "/tr/docs/tutorials/h3-service"
 ---
 
@@ -14,23 +14,27 @@ slug: "/tr/docs/tutorials/h3-service"
 Sunucu, UDP soketi üzerinde şifrelenmiş QUIC akışlarını kabul eder. Sertifikaya güvenen bir istemci `h3` müzakeresi yapabilir, birden fazla istek gönderebilir ve her istek akışı üzerinden yanıt alabilir.
 :::
 
-
 **Süre: 75 dakika. Önkoşullar: [Merhaba, Dünya](/tr/docs/getting-started/hello-world),
 [HTTP/3 sunucu tarifi](/tr/docs/cookbook/h3-server), [İyileştirme desenleri](/tr/docs/cookbook/refinements).**
 
-`POST /subscribe` üzerinden istemci aboneliğini kabul eden, ardından tek bir
-QUIC akışı üzerinden `Server-Sent Events` gönderen küçük bir olay akışı servisi
-olan `tickr` uygulamasını geliştireceğiz. Bu süreçte şunları yapacağız:
+Sağlık ve Prometheus metrik uç noktalarının yanı sıra doğrulanan bir abonelik
+uç noktasına sahip kompakt bir HTTP/3 servisi olan `tickr` uygulamasını
+geliştireceğiz. Bu süreçte şunları yapacağız:
 
-- Kendinden imzalı bir TLS 1.3 sertifikası üretmek ve sunucu güven
-  zincirini yapılandırmak.
-- `H3Server` bağlamak ve QUIC dinleyicisini çalıştırmak.
-- Abonelik konusu için (dizgiler yerine) iyileştirme türlerini kullanmak.
-- Yanıtları `nursery` ile sınırlandırılmış bir dağıtım (fanout) üzerinden akıtmak.
-- QUIC + H3 istatistiklerinin Prometheus uç noktasını incelemek.
+- Kendinden imzalı bir Ed25519 TLS 1.3 sertifikası üretmek ve `ServerOptions`
+  yapılandırmak.
+- `H3Server` bağlamak ve `H3Request` ile `H3Response` üzerinde `H3Handler`
+  uygulamak.
+- Abonelik konularını (ham dizgiler yerine) iyileştirme türleri olarak
+  modellemek.
+- `H3StreamingResponse`, `H3StreamWriter` ve `H3DataSink` ile akışlı yanıt
+  gövdeleri uygulamak.
+- `WeftMetricsRegistry` ve `MetricsLayer` ile Prometheus metriklerini dışa
+  açmak ve `WeftH3Server` aracılığıyla Weft uygulamalarını HTTP/3'e
+  köprülemek.
 
-Tüm yığın saf Verum'dur — ne rustls ne de quiche vardır. Her tel baytı,
-tümü V1–V10 doğrulama teoremleriyle desteklenen `core.net.tls13.handshake`,
+Tüm yığın saf Verum'dur — harici TLS veya QUIC kütüphanesi yoktur. Her tel
+baytı, V1–V10 doğrulama teoremleriyle desteklenen `core.net.tls13.handshake`,
 `core.net.quic.frame` ve `core.net.h3.qpack` modüllerinden geçer.
 
 ## 1. İskelet oluşturma {#1-scaffold}
@@ -46,18 +50,19 @@ $ cd tickr
 [cog]
 name    = "tickr"
 version = "0.1.0"
-edition = "2026"
-profile = "application"
 
-[dependencies]
-core = { path = "../verum/core" }
+[language]
+profile = "application"
 ```
+
+`core` standart kütüphanesi araç zincirinin içine gömülüdür ve
+`[dependencies]` bölümünde yer almaz.
 
 ## 2. Kendinden imzalı sertifika {#2-self-signed-certificate}
 
-Warp'ın `signature_algorithms` listesinin ilk sırada sunduğu modern
-varsayılan olan Ed25519 ile imzalanmış bir TLS 1.3 sertifika + anahtar çifti
-üretin:
+Verum'un TLS 1.3 el sıkışmasının (`core.net.tls13`) tercih ettiği varsayılan
+imza algoritması olan Ed25519 ile imzalanmış bir TLS 1.3 sertifikası ve özel
+anahtarı üretin:
 
 ```bash
 $ mkdir -p tls
@@ -67,51 +72,57 @@ $ openssl req -x509 -newkey ed25519 -noenc \
     -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
 ```
 
-Bu komut `tls/cert.pem` (tek sertifikalı zincir) ve `tls/key.pem` (Ed25519
-özel anahtarı) dosyalarını oluşturur. `openssl x509 -in tls/cert.pem -noout -text`
-ile doğrulayın — imza algoritması `ED25519` olarak görünür ve her iki SAN da
-listelenir. Gerçek dağıtımlarda `core.security.x509.acme` üzerinden Let's Encrypt
-ACME akışına geçin; bu eğitim için kendinden imzalı çift yeterlidir.
-
-:::note{title="Neden bir verum alt komutu değil de openssl"}
-Bu adımda eskiden `verum cert gen --algorithm ed25519 …` yazıyordu. Araç
-zincirinde sertifika üretme komutu yoktur — `verum --help` çıktısı
-`check-proof`, `elaborate-proof` ve `cert-replay` komutlarını listeler;
-bunların tamamı X.509 sertifikalarıyla değil, SMT ve çekirdek kanıt
-sertifikalarıyla ilgilidir. Yukarıdaki `openssl` çağrısı, eğitimin geri
-kalanının beklediği iki dosyayı üretir.
-:::
+Bu komut `tls/cert.pem` (tek sertifikalı bir zincir) ve `tls/key.pem` (bir
+Ed25519 özel anahtarı) dosyalarını oluşturur.
+`openssl x509 -in tls/cert.pem -noout -text` ile doğrulayın — imza
+algoritması `ED25519` olarak görünür ve her iki SAN da listelenir. Üretim
+dağıtımlarında CA imzalı sertifikalar sağlayın (örneğin harici bir ACME
+istemcisi aracılığıyla) ve PEM zincirini
+`core.security.x509.credential.Certificate.from_pem_chain` ile yükleyin.
 
 ## 3. Alan türleri {#3-domain-types}
 
-Abonelikler bir konu adıyla adreslenir. Konular en fazla 64 karakterlik küçük
-harfli ASCII kısa adları (slug) OLMALIDIR — geçersiz dizgilerin kelimenin tam
-anlamıyla derlenmemesi için bunu bir iyileştirme türü olarak modelleyin:
+Abonelikler bir konu adıyla adreslenir. Konular 1 ila 64 baytlık küçük
+harfli ASCII kısa adları (slug) olmalıdır — geçersiz dizgilerin sınırda
+reddedilmesi için bunu bir iyileştirme türü olarak modelleyin:
 
 ```verum
-mount core.*;
+mount core.text.Text;
 
 public type TopicName is Text where
-    Text.len(self) >= 1
-    && Text.len(self) <= 64
+    self.len() >= 1
+    && self.len() <= 64
     && self.chars().all(|c|
         (c >= 'a' && c <= 'z')
         || (c >= '0' && c <= '9')
         || c == '-'
         || c == '_');
+
+public fn parse_topic(raw: Text) -> Result<TopicName, Text> {
+    if raw.len() >= 1
+        && raw.len() <= 64
+        && raw.chars().all(|c|
+            (c >= 'a' && c <= 'z')
+            || (c >= '0' && c <= '9')
+            || c == '-'
+            || c == '_')
+    {
+        Result.Ok(raw)
+    } else {
+        Result.Err("topic must be 1..=64 chars of [a-z0-9_-]")
+    }
+}
 ```
 
-SMT arka ucu, yüklemin başarısız olduğu herhangi bir oluşturmayı reddeder;
-birim testlerinin türün değişmezini doğrulamasına gerek yoktur — bunu tür
-sistemi yapmıştır.
+Bir `TopicName` oluşturulduktan sonra, aşağı yönlü işleyicilerin bunu yeniden
+doğrulaması gerekmez — iyileştirme türle birlikte taşınır.
 
 ## 4. Sunucu iskeleti {#4-server-scaffold}
 
-Uç yaprak önce (leaf-first) DER sertifika zinciri ve bir `Heap<dyn CertSigner>`
-ile `ServerOptions` oluşturun. İmzalayıcı, imza şemasını sağlar ve el sıkışma
-dökümünü (handshake transcript) imzalar. Bu seçeneklerle, aşağıdaki örnek
-geridöngü (loopback) arayüzünü bağlar ve uç noktayı kapattıktan sonra portu
-döndürür.
+Uç yaprak önce (leaf-first) DER sertifika zinciri (`Certificate.from_pem_chain`
+ile yüklenip `.der_bytes()` ile dönüştürülmüş) ve TLS 1.3 el sıkışma
+dökümünü (handshake transcript) imzalayan bir `Heap<dyn CertSigner>` ile
+`ServerOptions` oluşturun. Bu seçeneklerle `H3Server.bind` UDP soketini açar:
 
 ```verum
 mount core.net.h3.server.{H3Server, H3ServerError, ServerOptions};
@@ -127,189 +138,195 @@ async fn bound_port(options: ServerOptions) -> Result<Int, H3ServerError> {
 
 ## 5. İstek işleme {#5-request-handling}
 
-`server.run` işlevine eşzamanlı bir geri çağırma iletilir. Aşağıdaki eşzamansız
-işleyici için `H3Handler.serve` yöntemini uygulayın ve `server.run_with`
-işlevine `Heap<dyn H3Handler>` olarak verin. Sunucu, döndürülen gövdeyi
-isteği yapan akış üzerinden gönderir.
+`server.run` işlevine eşzamanlı bir geri çağırma `fn(H3Request) -> H3Response`
+iletilebilir. Eşzamansız işleyiciler için `H3Handler.serve` yöntemini
+uygulayın ve `server.run_with` işlevine bir `Heap<dyn H3Handler>` geçirin.
+
+`H3Request` alanlarını gizli tutar ve sahipliği `req.into_parts()` üzerinden
+aktarır (veya `req.body_bytes()` üzerinden yükü ödünç alır). `H3Response`
+ise `H3Response.ok(body: List<Byte>)`, `H3Response.status(code: UInt16)` ve
+zincirlenebilir `.with_header(name: Text, value: Text)` yöntemlerini sunar:
 
 ```verum
-async fn handle(req: H3Request) -> H3Response {
-    match (req.method(), req.path().as_str()) {
-        (H3Method.Get, "/healthz") =>
-            H3Response.ok(f"ok".as_bytes().to_list()),
+mount core.net.h3.request.{H3Method, H3Request, H3Response};
+mount core.net.h3.server.H3Handler;
+mount core.net.weft.metrics.WeftMetricsRegistry;
+mount .self.domain.parse_topic;
 
-        (H3Method.Get, "/metrics") =>
-            H3Response.ok(prometheus_expose())
-                .with_header(f"content-type", f"text/plain; version=0.0.4"),
+public type TickrHandler is {
+    metrics: Shared<WeftMetricsRegistry>,
+};
 
-        (H3Method.Post, "/subscribe") =>
-            handle_subscribe(req).await,
+implement H3Handler for TickrHandler {
+    async fn serve(&self, req: H3Request) -> H3Response {
+        let (method, _scheme, _authority, path, _headers, body) = req.into_parts();
+        self.metrics.counter(&Text.from("tickr_requests_total")).incr();
 
-        _ =>
-            H3Response.status(404_u16),
+        match (method, path.as_str()) {
+            (H3Method.Get, "/healthz") =>
+                H3Response.ok("ok".into_bytes())
+                    .with_header("content-type", "text/plain; charset=utf-8"),
+
+            (H3Method.Get, "/metrics") => {
+                let text = self.metrics.render_prometheus();
+                H3Response.ok(text.into_bytes())
+                    .with_header("content-type", "text/plain; version=0.0.4")
+            }
+
+            (H3Method.Post, "/subscribe") =>
+                handle_subscribe(body).await,
+
+            _ =>
+                H3Response.status(404_u16),
+        }
     }
+}
+
+async fn handle_subscribe(body: List<Byte>) -> H3Response {
+    let raw = match Text.from_utf8(body.as_slice()) {
+        Result.Ok(t)  => t.trim(),
+        Result.Err(_) => return H3Response.status(400_u16),
+    };
+    let topic = match parse_topic(raw) {
+        Result.Ok(t)  => t,
+        Result.Err(_) => return H3Response.status(400_u16),
+    };
+
+    let ack = f"data: {{\"subscribed\":\"{topic}\"}}\n\n";
+    H3Response.ok(ack.into_bytes())
+        .with_header("content-type", "text/event-stream")
+        .with_header("cache-control", "no-cache")
 }
 ```
 
-:::warning{title="`H3Response.ok()` gövdeyi doğrudan alır; `.text` / `.bytes` / `.html` mevcut değildir"}
-`core/net/h3/request.vr:138` ile karşılaştırılarak doğrulandı. Tüm arayüz
-dört yöntemden oluşur:
+## 6. Akışlı yanıtlar {#6-streaming-responses}
 
-```verum
-H3Response.ok(body: List<Byte>) -> H3Response
-H3Response.status(code: UInt16) -> H3Response
-H3Response.with_header(name: Text, value: Text) -> H3Response   // zincirlenebilir
-H3Response.to_field_list(&self) -> List<QpackHeaderField>
-```
-
-Bu nedenle argümansız `H3Response.ok()` derlenmez ve bu örneklerin üzerine
-zincirlediği `.text(…)` / `.bytes(…)` / `.html(…)` oluşturucuları tanımlı
-değildir — `` no method named `text` found for type `H3Response` `` hatası
-verir. Bugün derlenen yazım biçimi şöyledir:
-
-```verum
-let body: List<Byte> = "ok".as_bytes().to_list();
-```
-
-| | |
-|---|---|
-| `H3Response.ok(body)` |  |
-| `H3Response.status(404 as UInt16).with_header("x-k", "v")` |  |
-
-Aşağıdaki örnekler yeniden yazılmak yerine özgün biçimleriyle bırakılmıştır:
-gösterdikleri şekil — gövde taşıyan bir `ok` ve bir oluşturucu zinciri —
-amaçlanan API'dir ve mekanik bir değiştirme onları derlenebilir kılsa da
-henüz kesinleşmemiş bir tasarımı öğretmiş olurdu.
+:::caution{title="Tamponlanmış `H3Handler.serve` ve akışlı `H3StreamingResponse`"}
+`H3Handler.serve`, tam gövdesini `List<Byte>` olarak sahiplenen tamponlanmış
+bir `H3Response` döndürür. Server-Sent Events veya büyük indirmeler gibi
+uzun ömürlü ya da parçalı gövdeler `core.net.h3.streaming` modülündeki
+`H3StreamingResponse`, `H3StreamWriter` ve `H3DataSink` bileşenlerini
+kullanır. Modül ayrıca `BytesWriter` (sahipli bir `List<Byte>` sarmalar) ve
+`CallbackWriter` (`fn() -> Maybe<List<Byte>> + Send` geri çağırmasından
+parçalar çeker) türlerini de içerir.
 :::
 
-## 6. Akışlı abonelik {#6-streaming-subscribe}
-
-:::caution{title="Üst düzey işleyici tamponlanmış bir yanıt döndürür"}
-`H3Handler.serve`, sahip olunan bir bayt listesi kabul eden `H3Response`
-döndürür. Aşağıdaki taslaktaki `.streaming(...)` oluşturucusu kullanılamaz.
-Ayrı `core.net.h3.streaming` modülü `H3StreamingResponse` türünü sağlar.
-Bunun yazıcısı `H3StreamWriter` protokolünü uygular. Yerleşik `BytesWriter`
-bir bayt listesi kabul eder ve `CallbackWriter` ardışık parçaları bir geri
-çağırmadan çeker.
-:::
-
-Başarılı bir `/subscribe` isteği, akışı uzun ömürlü bir olay kaynağına
-yükseltir. Sunucu, istemci kendi yarısını kapatana kadar `data: {...}\n\n`
-parçaları yayar:
+Akış denetimi geri basıncıyla bir `H3DataSink` içine SSE olayları yaymak için
+`H3StreamWriter` uygulayın:
 
 ```verum
-async fn handle_subscribe(mut req: H3Request) -> H3Response {
-    let body = &req.body;          // yöntem değil, bir `List<Byte>` alanıdır
-    let topic_text = match Text.from_utf8(body.as_slice()) {
-        Ok(t) => t,
-        Err(_) => return H3Response.status(400_u16),
-    };
-    let topic: TopicName = match TopicName.from_text(topic_text) {
-        Ok(t) => t,
-        Err(_) => return H3Response.status(400_u16),
-    };
+mount core.net.h3.error.H3Error;
+mount core.net.h3.streaming.{H3DataSink, H3StreamWriter, H3StreamingResponse};
+mount .self.domain.TopicName;
 
-    // DAĞITIMDA DEĞİL — yukarıdaki uyarıya bakın. `H3Response` üzerinde
-    // `.streaming(…)` yoktur: gövde baştan `ok` çağrısına verilen bir
-    // `List<Byte>` değeridir. Bu blok böyle bir arayüzün alacağı şekli gösterir.
-    H3Response.ok(List.new())
-        .with_header(f"content-type", f"text/event-stream")
-        .with_header(f"cache-control", f"no-cache")
-        .streaming(|mut writer| async move {
-            let bus = subscribe(&topic).await;
-            while let Some(event) = bus.next().await {
-                let payload = f"data: {event.to_json()}\n\n";
-                writer.write_all(payload.as_bytes()).await?;
-            }
-            writer.finish().await
-        })
+public type TopicEventWriter is {
+    topic:  TopicName,
+    events: List<Text>,
+};
+
+implement H3StreamWriter for TopicEventWriter {
+    async fn write_to(&mut self, sink: &mut H3DataSink) -> Result<(), H3Error> {
+        for payload in &self.events {
+            let frame = f"data: {{\"topic\":\"{self.topic}\",\"event\":{payload}}}\n\n";
+            sink.write_text(&frame).await?;
+        }
+        Result.Ok(())
+    }
+}
+
+public fn sse_response(topic: TopicName, events: List<Text>) -> H3StreamingResponse {
+    let writer = Heap.new(TopicEventWriter { topic, events }) as Heap<dyn H3StreamWriter>;
+    H3StreamingResponse.ok(writer)
+        .with_header("content-type", "text/event-stream")
+        .with_header("cache-control", "no-cache")
 }
 ```
 
 ## 7. Geri basınç {#7-backpressure}
 
-`H3DataSink.with_drain(initial_credit, token)` çağrısı, tek bir bayt
-penceresini paylaşan bir yazıcı ve bir aktarım tutamacı döndürür. Yazıcı,
-`write` ile ödünç alınmış bir dilimi veya `write_chunk` ile sahip olunan bir
-bayt listesini kabul eder. Girdi pencereyi aştığında yazıcı bir ön eki
-kuyruğa alır ve daha fazla kredi bekler.
+`H3DataSink.with_drain(initial_credit, token)`, tek bir bayt penceresini
+paylaşan bir yazıcı (`H3DataSink`) ve bir aktarım tutamacı (`H3DataDrain`)
+döndürür. Yazıcı, `write` ile ödünç alınmış bir dilimi, `write_text` ile
+UTF-8 metni veya `write_chunk` ile sahip olunan bir bayt listesini kabul
+eder. Bir girdi kullanılabilir krediyi aştığında yazıcı bir ön eki kuyruğa
+alır ve ek kredi bekler.
 
 Aktarım katmanı, kuyruğa alınmış baytları sırayla almak için `take_pending()`
-çağırır. Başarılı bir aktarım yazmasının ardından kabul edilen bayt sayısını
-`acknowledge(count)` ile bildirir. Drenajın veya belirtecinin (token) iptal
-edilmesi, bekleyen bir yazıcının `H3Error.StreamCancelled` döndürmesine
-neden olur.
+çağırır. Bunları QUIC akışına yazdıktan sonra `acknowledge(count)` ile
+krediyi geri iade eder. Drenajın veya `CancellationToken` belirtecinin iptal
+edilmesi, bekleyen bir yazıcının `Result.Err(H3Error.StreamCancelled)`
+döndürmesine neden olur.
 
-Weft bağdaştırıcısı, akışlı bir yanıt yayarken bu pencereyi kullanır.
-Yazıcı başarılı olduktan sonra altbilgileri (trailers) gönderir ve akışı
-kapatır. Yukarıdaki `core.net.h3.server` işleyicileri ise tamponlanmış
-gövdeleri `H3Response` olarak döndürür.
+Weft HTTP/3 bağdaştırıcısı akışlı yanıtları yayarken bu pencereyi kullanır,
+ardından yazıcı `Result.Ok(())` döndürdüğünde altbilgileri (trailers) yayar
+ve akışı kapatır.
 
-## 8. Gözlemlenebilirlik {#8-observability}
+## 8. Gözlemlenebilirlik ve Weft tümleştirmesi {#8-observability-and-weft-integration}
 
-:::caution{title="Sunucuda bağlantı başına istatistik yoktur"}
-`H3Server` üzerinde `stats()` yoktur ve `core/net/h3` altında hiçbir yerde
-istatistik kaydı bulunmaz:
+Metrikler `core.net.weft.metrics` üzerinden toplanır: `WeftMetricsRegistry`
+adlandırılmış sayaçları (`counter`) ve milisaniye gecikme histogramlarını
+(`histogram`) izler, `render_prometheus()` aracılığıyla Prometheus metin
+sergilemesi üretir ve `counter_snapshot()` ile `histogram_snapshot()`
+aracılığıyla belirlenimci anlık görüntüler sunar.
 
-```
-grep -rl Stats core/net/h3/ --include='*.vr' | wc -l    # 0
-```
- `active_connections`, `requests_total` ve
-`qpack_static_hit_ratio` onunla birlikte uydurulmuştur. `H3Server` yalnızca
-`ServerOptions` (`from_cert`, `with_alpn`, `with_idle_timeout`) ve sunma
-döngüsünü taşır; sayım işlemi aşağıda görülen weft kayıt defterine aittir.
-:::
-
-Prometheus tarama uç noktası:
-
-`core.net.h3.stats_prometheus` modülü yoktur — HTTP/3 kendi başına bir
-metrik modülü sunmaz. Prometheus arayüzü weft'in kayıt defteridir ve onu
-besleyen yapı bir `MetricsLayer` katmanıdır:
+HTTP/3 üzerinden bir Weft `Handler` veya `Router` sunarken onu `MetricsLayer`
+ile sarmalayın ve `WeftH3Server` (`core.net.weft.h3`) üzerine bağlayın:
 
 ```verum
-mount core.net.weft.metrics.{WeftMetricsRegistry, MetricsLayer};
+mount core.net.weft.h3.{WeftH3Config, WeftH3Server};
+mount core.net.weft.metrics.{MetricsLayer, WeftMetricsRegistry};
+mount core.net.weft.service.Layer;
+mount core.net.weft.router.Router;
+mount core.net.tls13.handshake.server_sm.CertSigner;
 
-fn prometheus_expose(registry: &WeftMetricsRegistry) -> Text {
-    registry.render_prometheus()
+async fn serve_weft_h3(
+    router: Router,
+    cert_chain: List<List<Byte>>,
+    signer: Heap<dyn CertSigner>,
+) -> Result<(), Text> {
+    let (metrics_layer, _registry) = MetricsLayer.with_new_registry();
+    let app = metrics_layer.wrap(router);
+
+    let cfg = WeftH3Config.server(cert_chain, signer)
+        .with_max_concurrent_requests(10_000);
+    let server = WeftH3Server.bind(&"0.0.0.0:8443", app, cfg).await?;
+    server.serve().await
 }
 ```
 
-`WeftMetricsRegistry`, katmanın sizin yerinize kaydetmediği her şey için
-doğrudan `counter(name)`, `histogram(name)` ve bunların `_snapshot`
-okuyucularını da sunar.
-
-Tel düzeyindeki izler (traces) `core.tracing` üzerinden dağıtılır — işlenen
-her QUIC paketi, her TLS el sıkışma uçuşu ve her QPACK dinamik tablo eklemesi,
-işleyici kodunuza ek izleme kodu koymadan Jaeger / OTEL'e gönderebileceğiniz
-bir aralıktır (span).
+Tel düzeyindeki izler (traces) `core.tracing` üzerinden dağıtılır — QUIC paket
+işleme, TLS el sıkışma uçuşları ve QPACK tablo güncellemeleri, işleyici kodu
+içinde ek izleme kodu gerektirmeden aralıklar (spans) yayar.
 
 ## 9. Test etme {#9-test-it}
 
 ```bash
 $ verum run src/main.vr &
-tickr listening on [::]:8443
+tickr listening on 0.0.0.0:8443
 
 # Başka bir terminalde — HTTP/3 ile curl kullanarak.
 $ curl --http3-only -k https://localhost:8443/healthz
 ok
 
 $ curl --http3-only -k -X POST -d "weather" https://localhost:8443/subscribe
-data: {"topic":"weather","value":12.5,"ts":1714000000}
-data: {"topic":"weather","value":12.7,"ts":1714000005}
-…
+data: {"subscribed":"weather"}
+
+$ curl --http3-only -k https://localhost:8443/metrics
+# TYPE tickr_requests_total counter
+tickr_requests_total 3
 ```
 
-`--http3-only` bayrağı QUIC + H3 yolunu zorlar. Saf Verum yığınımızla,
-her tel baytı RFC 9001 Ek A'ya karşı bayt düzeyinde KAT doğrulamasından
-geçmiş koddan geçer — OpenSSL'in `s_client`, quiche, msquic ve ngtcp2
-araçlarıyla birlikte çalışabilirlik korunur.
+`--http3-only` bayrağı QUIC + HTTP/3 yolunu zorlar. Her tel baytı, standart
+HTTP/3 istemcileriyle birlikte çalışabilirlik için RFC 9001 Ek A test
+vektörlerine uyan Verum'un saf Verum TLS 1.3, QUIC ve QPACK modüllerinden
+geçer.
 
 ## 10. Neler doğrulandı, neler doğrulanmadı {#10-what-s-verified-what-isn-t}
 
-Birinci sınıf teorem kapsamına sahip parçalar:
+Teorem kapsamıyla desteklenen protokol değişmezleri:
 
 | Teorem | Neyi kanıtlar |
-|--------|---------------|
+|---|---|
 | V1 | Farklı etiketler için `derive_secret(s, L1, c) ≠ derive_secret(s, L2, c)` |
 | V2 | KeyUpdate nesil sayacı monotondur, eş farkı ≤ 1 |
 | V3 | `AckRanges.insert(pn)` örtüşmezliği + azalan sırayı korur |
@@ -323,9 +340,10 @@ Birinci sınıf teorem kapsamına sahip parçalar:
 
 Uygulama yazarı olarak hâlâ sizin sorumluluğunuzda olanlar:
 
-- Konu + yük şeması doğrulaması (iyileştirme türleri yardımcı olur — ama
-  bunları siz tanımlarsınız).
-- Yetkilendirme (işleyici imzası üzerinde `@cap`).
+- Konu ve yük şeması doğrulaması (iyileştirme türleri yardımcı olur ve
+  yüklemleri siz tanımlarsınız).
+- Yetkilendirme (`core.context.standard` içinden `using [Auth]` enjekte edin
+  veya işleyicinizde/ara katmanınızda erişim denetimleri uygulayın).
 - Abonelik durumunu kalıcı hale getiriyorsanız depolama anlambilimi.
 
 ## Ayrıca bkz. {#see-also}

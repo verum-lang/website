@@ -5,7 +5,7 @@ description: "Hệ thống con cấu hình độc lập định dạng — trung
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/vi/docs/stdlib/configuration"
 ---
 
@@ -180,7 +180,7 @@ Khi `policy` là `Accept` hoặc `AcceptWithWarnings`, các tính năng vắng m
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | Chuỗi RFC 3339 (`coerced_to: "string"`). |
 | `ConfigDuration` | `has_duration` | Văn bản khoảng thời gian thu gọn (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
 | `ConfigTagged(tag, payload)` | *(luôn gây mất mát)* | Tước bỏ thẻ và ép kiểu đệ quy `payload` (`coerced_to: "untagged-payload"`). |
-| `ConfigArray` không đồng nhất | `has_heterogeneous_arrays` | Mảng các chuỗi `type_name` của phần tử (`coerced_to: "string-array"`). |
+| `ConfigArray` không đồng nhất | `has_heterogeneous_arrays` | Mảng các giá trị phần tử đã chuỗi hóa qua `stringify_config_value` (`""` cho null, `"true"`/`"false"` cho boolean, văn bản thập phân cho số nguyên/số thực, văn bản thô cho chuỗi, Base64 cho byte, RFC 3339 cho thời gian, văn bản thu gọn cho khoảng thời gian, phần tải bỏ thẻ cho giá trị gắn thẻ, `[a, b]` cho mảng lồng nhau và `{k=v}` cho bảng lồng nhau; `coerced_to: "string-array"`). |
 
 ## Các bộ điều hợp định dạng tích hợp sẵn {#built-in-format-adapters}
 

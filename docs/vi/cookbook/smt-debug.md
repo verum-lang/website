@@ -3,7 +3,7 @@ title: Gỡ lỗi khi SMT thất bại
 description: "Khi bộ giải không chứng minh được nghĩa vụ của bạn — cẩm nang chẩn đoán."
 locale: "vi"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e498a9611cf152aa"
+canonicalSha256: "37a6bc577dac9059"
 slug: "/vi/docs/cookbook/smt-debug"
 ---
 
@@ -22,7 +22,7 @@ Bạn đã thêm `@verify(formal)` vào một hàm, trình biên dịch báo r�
 
 ### Đọc phản ví dụ {#read-the-counter-example}
 
-`verum verify` in ra báo cáo theo từng hàm, chứ không phải chẩn đoán gắn vào dòng mã nguồn. Trích trực tiếp (không dựng lại) từ `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`, một vi phạm hậu điều kiện tối thiểu:
+`verum verify` in ra báo cáo theo từng hàm thay vì chẩn đoán gắn vào dòng mã nguồn. Chẳng hạn, kiểm chứng `fn abs_maybe(x: Int) -> Int where ensures result > 0 { x }` cho ra:
 
 ```
 Verification Report:
@@ -112,7 +112,7 @@ Các bộ điều hợp bộ giải (solver adapter) khác nhau có sức mạnh
 @verify(thorough) fn nonlinear_fn(...) -> ... { ... }
 ```
 
-`thorough` chạy đua song song các bộ điều hợp bộ giải hiện có và tìm kiếm chứng minh dựa trên chiến thuật, rồi lấy kết quả thành công đầu tiên. Nếu không được nữa, hãy cung cấp các bổ đề để tuyến tính hóa lập luận.
+`@verify(thorough)` bổ sung khả năng tổng hợp bất biến sâu hơn lên trên danh mục SMT hình thức, còn `@verify(reliable)` kiểm tra chéo các phán quyết của bộ giải trên nhiều bộ điều hợp. Nếu không được nữa, hãy cung cấp các bổ đề để tuyến tính hóa lập luận.
 
 #### 6. Hàm trợ giúp chưa bao giờ được phản chiếu {#6-the-helper-never-reflected}
 
@@ -138,8 +138,9 @@ Hãy tách hàm ra. Mỗi nghĩa vụ được giải độc lập; các mục t
 3. **Nâng cấp chiến lược**:
 
    ```verum
-   @verify(thorough)    // chạy đua song song tầng SMT + tìm kiếm chứng minh
-   @verify(certified)   // thorough + kiểm chứng chéo trực giao
+   @verify(thorough)    // danh mục SMT hình thức + kiểm tra bất biến đầy đủ
+   @verify(reliable)    // đồng thuận liên bộ giải trên nhiều bộ điều hợp
+   @verify(certified)   // chứng chỉ chứng minh được kiểm tra lại bởi nhân chứng minh
    ```
 
    Bộ định tuyến năng lực đã tự động chuyển các mục tiêu phi tuyến / chuỗi / tìm mô hình hữu hạn tới bộ điều hợp mạnh nhất hiện có, và chuyển các mục tiêu LIA / bitvector / mảng tới bộ điều hợp rẻ nhất, vì vậy bạn không cần ghim backend — nâng cấp chiến lược mới là đòn bẩy đúng đắn.
@@ -154,11 +155,14 @@ Hãy tách hàm ra. Mỗi nghĩa vụ được giải độc lập; các mục t
    { by induction a { ... } }
    ```
 
-5. **Dùng `assume` một cách dè dặt** để tỉa nhánh tìm kiếm:
+5. **Chỉ dùng `assume` như một tiền đề `unsafe` bất đắc dĩ** (hãy ưu tiên một `lemma` đã chứng minh hoặc một `assert(...)` có kiểm tra bất cứ khi nào có thể — một `assume` sai sẽ gây ra hành vi không xác định lúc chạy):
 
    ```verum
+   mount core.intrinsics.control.assume;
+
    if !likely_to_help { return result; }
-   assume(condition_that_holds);       // gợi ý cho bộ giải
+   // SAFETY: bất biến của bên gọi bảo đảm `condition_that_holds` đúng tại đây.
+   unsafe { assume(condition_that_holds); }
    // ... phần còn lại của hàm ...
    ```
 
@@ -171,12 +175,12 @@ Hãy tách hàm ra. Mỗi nghĩa vụ được giải độc lập; các mục t
 - **Tập hợp rỗng**: kích thước bằng không làm gãy nhiều bất biến. Hãy thêm tinh chỉnh `self.len() > 0` hoặc xử lý trường hợp rỗng.
 - **Trường ma (ghost field)**: một trường có giá trị không bị ràng buộc. Hãy thêm bất biến liên kết nó với trạng thái quan sát được.
 
-### Cẩm nang — "bất đồng giữa các bộ giải trong portfolio" {#playbook-portfolio-disagreement}
+### Cẩm nang — "bất đồng giữa các bộ giải" {#playbook-solver-disagreement}
 
-Với `@verify(thorough)`, nhiều bộ điều hợp cùng chạy đua trên một nghĩa vụ. Nếu hai bộ trả về phán quyết trái ngược nhau, đó có thể là lỗi của bộ giải chứ không phải khiếm khuyết trong mã của bạn. Cách xử lý:
+Với `@verify(reliable)`, nhiều bộ điều hợp bộ giải cùng kiểm tra một nghĩa vụ và phải đồng thuận. Nếu hai bộ trả về phán quyết trái ngược nhau, đó có thể là lỗi của bộ giải chứ không phải khiếm khuyết trong mã của bạn. Cách xử lý:
 
-1. **Chạy lại riêng từng chiến lược** để xem bộ điều hợp nào đã đưa ra phán quyết nào.
-2. **Kiểm tra hết thời gian (timeout)** — đôi khi `unknown` được một công cụ báo là `sat` và công cụ khác báo là `unsat` do giới hạn tài nguyên.
+1. **Kiểm tra các truy vấn thô và dấu vết giao thức** bằng `verum verify --dump-smt <DIR>` và `verum verify --solver-protocol`.
+2. **Kiểm tra hết thời gian (timeout)** — đôi khi `unknown` dưới giới hạn tài nguyên biểu hiện khác nhau giữa các bộ điều hợp.
 3. **Báo lỗi** kèm theo ví dụ tái hiện tối thiểu — gửi cho cả Verum lẫn người bảo trì bộ giải thượng nguồn.
 
 ### Mẹo chung {#general-tips}
@@ -184,7 +188,7 @@ Với `@verify(thorough)`, nhiều bộ điều hợp cùng chạy đua trên m�
 - **Bắt đầu nhỏ**: kiểm chứng hoàn chỉnh một hàm ngắn trước khi thêm `@verify(formal)` trên toàn dự án.
 - **Chứng minh tăng dần**: chứng minh các mệnh đề con dưới dạng các `lemma` có tên để định lý chính có thể `apply`.
 - **Lưu ý bộ nhớ đệm (cache)**: nếu bạn chỉ sửa phần thân hàm mà bộ giải đột ngột báo lỗi, hãy thử `verum smt-stats --reset`.
-- **In thông tin gỡ lỗi**: `verum verify --trace obligation_id=push_postcond#1` hiển thị từng bước tương tác SMT.
+- **In thông tin gỡ lỗi**: chạy `VERUM_TRACE_PROOFS=1 verum verify <file>` để xem dấu vết tìm kiếm chiến thuật, `verum verify --solver-protocol <file>` để ghi nhật ký mọi lệnh và phản hồi của bộ giải (`[→]` / `[←]`) ra stderr, hoặc `verum verify --profile-obligation --function <name> <file>` để đo thời gian từng mệnh đề hợp đồng trên một hàm.
 
 ### Xem thêm {#see-also}
 

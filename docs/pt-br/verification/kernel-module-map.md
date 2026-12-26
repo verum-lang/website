@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: "Mapa de módulos do núcleo — inventário da infraestrutura confiável"
-description: "Cada módulo no crate `kernel`, o que ele faz, qual confiança ele carrega e como as portas de auditoria o consomem."
+description: "Cada módulo no crate verum_kernel, o que ele faz, qual confiança ele carrega e como as portas de auditoria o consomem."
 slug: "/pt-br/docs/verification/kernel-module-map"
 locale: "pt-br"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "2c99eefaea56449e"
+canonicalSha256: "6916bfc2844a01e8"
 ---
 
 # Mapa de módulos do núcleo {#kernel-module-map}
@@ -33,16 +33,18 @@ O mínimo que deve ser confiado para garantir solidez:
 
 | Módulo | Papel |
 |--------|-------|
-| `proof_checker` | Verificador Π/Σ/Id baseado em substituição: `infer` / `check` bidirecional, tratamento de universos, `whnf` limitado por combustível e substituição que evita captura. |
+| `proof_checker` | Verificador Π/Σ/Id, de tipos indutivos indexados de primeira ordem e de `Let` transparente baseado em substituição (17 regras): `infer` / `check` bidirecional, tratamento de universos, `whnf` limitado por combustível e substituição que evita captura. |
 | `proof_checker_nbe` | Verificador por normalização por avaliação (NbE) usando clausuras e citação indexada por nível. Consulte [testes diferenciais](./two-kernel-architecture.md) para verificações de concordância em julgamentos fornecidos. |
-| `kernel_registry::KernelV0Kernel` | Verificador de bootstrap orientado por manifesto. Verificações estruturais, pegadas declaradas e diagnósticos intrínsecos não substituem a reprodução de um termo de prova nativo. |
 | `proof_checker_meta` | Operações de elevação de universo, incluindo `shift_universes` e `shift_universes_in_context`. Uma transformação de termo não estabelece um teorema de autoconsistência. |
-| `support` | A família compartilhada de normalizadores de `CoreTerm` (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` sobre um driver limitado por `NORMALIZE_STEP_LIMIT`), `substitute` que evita captura, `definitional_eq` / `definitional_eq_with_axioms`, os marcadores cúbicos de face/intervalo (`is_face_top` / `is_face_bot` / `is_interval_one`) e a superfície de reprodução de certificados SMT (`replay_smt_cert` / `replay_smt_cert_with_obligation`). Não é confiável em Camada A no sentido Π/Σ/Id — mas é confiável em Camada A para **toda** regra mais ampla do núcleo que consome um normalizador. |
-| `term` | O tipo de dados `CoreTerm` — representação de termo de prova. 31 construtores cobrindo Π/Σ + cúbico (PathTy/Refl/PathOver/HComp/Transport/Glue) + refinamento + quociente (Quotient/QuotIntro/QuotElim) + indutivo (Inductive/Elim) + prova SMT + axioma de arcabouço + Diakrisis (EpsilonOf/AlphaOf/ModalBox/ModalDiamond/ModalBigAnd/Shape/Flat/Sharp). |
+| `support` | Família compartilhada de normalizadores de `CoreTerm` (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` sobre um driver limitado por `NORMALIZE_STEP_LIMIT`), `substitute` que evita captura, `definitional_eq` / `definitional_eq_with_axioms`, marcadores cúbicos de face/intervalo (`is_face_top` / `is_face_bot` / `is_interval_one`) e os validadores de envelope fail-closed `replay_smt_cert` / `replay_smt_cert_with_obligation` (que validam o esquema/hash do envelope e retornam `Err(KernelError::UnsupportedSmtCertificate)`). |
+| `term` | O tipo de dados `CoreTerm` — representação de termo de prova. 32 construtores cobrindo `Var` / `Constructor` / `Universe` / Π / Σ + cúbico (`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + refinamento + quociente (`Quotient` / `QuotIntro` / `QuotElim`) + indutivo (`Inductive` / `Elim`) + envelope SMT (`SmtProof`) + axioma de arcabouço + Diakrisis (`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`). |
 | `ctx` | Contexto de tipagem (`Context`) + atribuição de axioma de arcabouço (`FrameworkId`). Superfície: `extend` / `lookup` / `depth`; cada axioma registrado carrega um `FrameworkId` para que `verum audit --framework-axioms` possa enumerar o conjunto completo de confiança externa. |
 | `errors` | `CheckError` / `KernelError` — a superfície de erros do núcleo. |
 | `verdict` | `VerificationVerdict` canônico, incluindo `StructuralOnly`. A agregação preserva obrigações estruturais; elas não podem se tornar provas descarregadas pela combinação com julgamentos aceitos não relacionados. |
 | `canonical_battery` | A bateria canônica de 24 certificados — fonte única da verdade compartilhada por `verum audit --differential-kernel` (núcleo N em processo) e `--differential-lean-checker` (Rust ↔ Lean). Cada `CanonicalCert` carrega seu próprio `expected_outcome` (sem tabela de consulta paralela). |
+| `equivalence` | Alfa-equivalência da sintaxe `CoreTerm` nomeada, comparando nomes vinculados por posição de vinculador incluindo sombreamento léxico enquanto preserva a identidade de nomes livres. |
+| `antichain` | Canonicalização compartilhada (`minimal`) para formas normais de reticulados distributivos finitos usadas pelas álgebras de intervalo e cofibração. |
+| `record_telescope` | Operações de registro nomeado elaboradas para as regras Σ ordinárias do núcleo via substituição ordenada e planos de escrita parcial. |
 
 O caminho de admissão nativo portátil em `verum_proof` usa os verificadores de
 substituição e normalização para um julgamento exato. A certificação de código-fonte
@@ -74,7 +76,6 @@ auditoria (`verum audit --differential-kernel{,-fuzz}`).
 | `reflection_tower` | Pegadas declaradas e diagnósticos de reflexão finita; `StructuralOnly`, sem descarregamento de prova ([torre de reflexão](./reflection-tower.md)). |
 | `reflection` | Primitivas de reflexão em metanível (codificação de Gödel, reflexão de termos). |
 | `godel_coding` | Numeração de Gödel para manipulação de provas em metanível. |
-| `proof_checker_meta` | Invólucro de deslocamento de universos; suas transformações exatas de termos e contextos exigem suas próprias verificações. |
 
 Esses módulos organizam a metateoria pretendida e seus diagnósticos. Uma amostra
 finita, uma pegada cardinal declarada ou uma entrada bibliográfica não é uma prova
@@ -90,10 +91,12 @@ forma de contornar os teoremas da incompletude de Gödel.
 | `arch` | Seis primitivas arquiteturais de nível superior — `Capability` / `Boundary` / `Lifecycle` / `Foundation` / `Tier` / `Shape` (as relações de composição residem em `arch_composition`, e a classificação de estratos MSFS em `MsfsStratum`). |
 | `arch_parse` | Analisador de argumentos nomeados de `@arch_module(...)` → `Shape`. |
 | `arch_phase` | A fase de verificação de tipos arquiteturais — conectada ao pipeline do compilador. |
-| `arch_anti_pattern` | O catálogo de 40 antipadrões (AP-001..AP-040) com códigos de erro RFC estáveis. |
+| `arch_anti_pattern` | O catálogo de 46 antipadrões (`ATS-V-AP-001`..`ATS-V-AP-046`) com códigos de erro estáveis cobrindo arquitetura estrutural, MTAC, higiene de articulação e honestidade de provas. |
 | `arch_composition` | Álgebra de composição `Shape ⊗ Shape`. |
 | `arch_corpus` | Invariantes de corpus entre cogs (detecção de ciclos, regressão transitiva de ciclo de vida). |
 | `arch_mtac` | Primitivas do Cálculo Arquitetural Modal-Temporal (Decision / Observer / ModalAssertion / TimePoint / ArchProposition). |
+| `arch_probe` | Sondas executáveis de contraexemplo — uma sonda falsificável `Shape` + `DiagnosticContext` por código do elenco de antipadrões. |
+| `arch_rows` | Álgebra de linhas de capacidades orientada à inferência (reticulado sem topo `⊤`, produto de proveniência, composição `carry(T)` e verificações de fluxo de domínio). |
 | `arch_counterfactual` | Motor de raciocínio contrafactual + extração de métricas. |
 | `arch_adjunction` | Analisador de adjunções para refatoração (4 adjunções canônicas). |
 | `arch_yoneda` | Verificador de equivalência de Yoneda conforme a especificação ATS-V §20.7. |
@@ -111,16 +114,16 @@ Para a documentação da superfície, consulte
 |--------|-------|
 | `verification_goal` | Tipo unificado `VerificationGoal` — a superfície única de verificação que cobre contratos de função, proposições de teoremas e predicados de tipos de refinamento. |
 | `separation_logic` | Primitivas de lógica de separação sensíveis ao heap — a superfície de verificação para programas com estado ([lógica de separação](./separation-logic.md)). |
-| `cert` | Envelope `SmtCertificate` (com versionamento de esquema) que carrega um rastro de prova mais o hash da obrigação; o mecanismo que retira solucionadores automatizados e buscadores de provas **da TCB** — uma prova espúria de um motor defeituoso falha na reprodução em vez de vazar para os teoremas aceitos. |
+| `cert` | Envelope não confiável de solucionador `SmtCertificate` (versionado por esquema, carregando bytes de rastro opacos e um hash de obrigação). `replay_smt_cert` valida metadados do envelope e rejeita todos os envelopes reconhecidos com `KernelError::UnsupportedSmtCertificate` porque rastros opacos de solucionadores carecem de reconstrução de prova verificada; solucionadores automatizados não são removidos da TCB por este envelope. |
 | `intrinsic_dispatch` | Despacho de diagnósticos intrínsecos. Sinalizadores computados e citações produzem evidência estrutural; eles não provam o teorema nomeado por uma anotação. |
 | `inductive` | Registro de tipos indutivos + analisador de positividade estrita (`K-Pos`). |
 | `infer` | Maquinário de inferência de tipos para a superfície mais ampla do núcleo. |
 
 ---
 
-## 6. Infraestrutura categórica {#6-categorical-infrastructure}
+## 6. Infraestrutura categórica e cúbica {#6-categorical-and-cubical-infrastructure}
 
-Uma parte substancial do núcleo fornece primitivas ∞-categóricas
+Uma parte substancial do núcleo fornece primitivas ∞-categóricas e cúbicas
 usadas pelos corpora de provas. Cada módulo corresponde a uma estrutura
 matemática nomeada:
 
@@ -128,14 +131,16 @@ matemática nomeada:
 |--------|----------------------|
 | `adjoint_functor` | Teorema do Funtor Adjunto (HTT 5.5.2.9 / Special AFT) — regra algorítmica de núcleo V0 construindo pares adjuntos L ⊣ R a partir de condições de conjunto-solução. |
 | `cartesian_fibration` | Fibrações cartesianas / cocartesianas (HTT 3.1) + Straightening / Unstraightening (HTT 3.2.0.1) — regras algorítmicas de núcleo. |
-| `cofibration` | Cálculo cúbico de cofibrações — subsunção de intervalo + álgebra de fórmulas de face (M-VVA-FU Sub-2.4-cubical). |
+| `cofibration` | Cálculo cúbico de cofibrações — subsunção de intervalo e álgebra de fórmulas de face. |
 | `factorisation` | Sistemas de fatoração em (∞,1)-categorias — regra algorítmica de núcleo V0 (HTT 5.2.8). |
 | `grothendieck` | Construção de ∞-Grothendieck (HTT 5.1.4) — regra algorítmica de núcleo. |
 | `infinity_category` | Infraestrutura nativa de núcleo (∞,n)-categórica. |
 | `infinity_topos` | Infraestrutura de (∞,1)-topos — regra algorítmica de núcleo (Lurie HTT 6.1). |
+| `interval` | Álgebra livre de intervalo de De Morgan (`IntervalLiteral` / `IntervalExpr`), distinta de cofibrações de extremidade e termos de universo fibrante. |
 | `limits_colimits` | Limites e colimites em (∞,1)-categorias — regra algorítmica de núcleo (HTT 1.2.13 + HTT 5.5.3 + HTT 4.4). |
 | `pronk_fractions` | Bicategoria de frações de Pronk (Pronk 1996, *Compositio Mathematica* 102.3). |
 | `reflective_subcategory` | Subcategorias reflexivas (HTT 5.2.7) — regra algorítmica de núcleo. |
+| `total_glue` (`total_glue.rs` + `total_glue/equivalence.rs`, `total_glue/partial.rs`, `total_glue/partial/substitution.rs`) | Regras derivadas estritas de `Glue` sobre uma face total ou cobertura parcial finita (`GlueCover`), incluindo projeção especializada de campo `Equiv<T, A>` e substituição de intervalo em coordenada única. |
 | `truncation` | n-truncamento τ_{≤n} para (∞,1)-categorias — regra algorítmica de núcleo V0 (HTT 5.5.6). |
 | `universe_ascent` | Regra de núcleo de coerência categórica `K-Universe-Ascent` + `UniverseTier` — verifica se aplicações de metaclassificadores `M_stack(α)` ascendem a hierarquia de universos de forma sólida. |
 | `whitehead` | Critério de Whitehead para (∞,n)-equivalência — regra algorítmica de núcleo V0 (HTT 1.2.4.3 generalizado). |
@@ -232,10 +237,6 @@ exportação externa com perdas é rejeitada em vez de ser emitida como um certi
 | `normalize_cache` | `NormalizeCache` — memorização em DashMap para `support::normalize` / `normalize_with_axioms` / `normalize_with_inductives` indexada por um hash estrutural estável; o caminho rápido de `definitional_eq`. |
 | `ordinal` | Aritmética ordinal nativa para o núcleo — forma normal de Cantor com extensões para grandes cardinais; consumida pelo maquinário de profundidade modal (`depth::m_depth_omega`) e pela torre de reflexão. |
 
-(`support` era listado aqui anteriormente; agora está na Camada A —
-o driver unificado `normalize_core` o torna estruturalmente essencial para
-toda regra do núcleo que consome um normalizador.)
-
 ---
 
 ## 12. O ponto de entrada da biblioteca {#12-the-library-entry-point}
@@ -248,21 +249,21 @@ toda regra do núcleo que consome um normalizador.)
 
 ## 13. Resumo da contagem de módulos {#13-module-count-summary}
 
-```
-Camada A — núcleo irredutível            : 10 módulos
-Camada B — diferencial / registro        :  3 módulos
-Camada C — metassolidez                  :  4 módulos (inclui proof_checker_meta)
-ATS-V                                    : 12 módulos (incl. arch_capability_inference + arch_transitive)
-Metas de verificação / despachantes      :  6 módulos
-Infraestrutura categórica                : 14 módulos
-Adaptadores de solidez                   :  8 módulos + submódulo soundness/ (12 arquivos)
-Atestação de geração de código           :  1 módulo
-Táticas / árvore de prova                :  5 módulos
-Ida e volta / formato cruzado            :  2 módulos
-Desempenho / cache                       :  2 módulos
-Ponto de entrada da biblioteca           :  1 módulo (lib.rs)
-                                        ─────
-                                          79 arquivos no total
+```text
+Camada A — núcleo irredutível e sintaxe central : 12 arquivos
+Camada B — diferencial / registro               :  3 arquivos (incl. KernelV0Kernel em kernel_registry.rs)
+Camada C — metassolidez                         :  4 arquivos
+ATS-V                                           : 14 arquivos (incl. arch_probe, arch_rows, arch_capability_inference, arch_transitive)
+Metas de verificação / despachantes             :  6 arquivos
+Infraestrutura categórica e cúbica              : 19 arquivos (16 de nível superior + 3 arquivos sob total_glue/)
+Adaptadores de solidez                          : 20 arquivos (8 de nível superior + 12 arquivos sob soundness/)
+Atestação de geração de código                  :  1 arquivo
+Táticas / árvore de prova                       :  5 arquivos
+Ida e volta / formato cruzado                   :  2 arquivos
+Desempenho / cache                              :  2 arquivos
+Ponto de entrada da biblioteca                  :  1 arquivo (lib.rs)
+                                                  ───────────
+                                                    89 arquivos .rs no total
 ```
 
 O núcleo irredutível da Camada A (`proof_checker.rs` + o driver auxiliar

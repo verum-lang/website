@@ -4,7 +4,7 @@ title: "Vệ sinh biểu đạt"
 description: "Tài liệu Verum: Vệ sinh biểu đạt."
 locale: "vi"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "6f04547fd5cadb31"
+canonicalSha256: "347edc3619cbb704"
 slug: "/vi/docs/verification/articulation-hygiene"
 ---
 
@@ -80,13 +80,13 @@ hàng.
 | Dạng bề mặt | Phân rã `(Φ, κ, t)` |
 |---|---|
 | `Self` (trong thân giao thức) | `(Id, 1, receiver_object)` |
-| `Self::Item` | `(AssocProj<Item>, 1, receiver_type)` |
+| `Self.Item` | `(AssocProj<Item>, 1, receiver_type)` |
 | `@recursive fn f(... -> Self) ...` | `(unfold_f, ω, fix_f)` |
 | Khả biến `&mut self` | `(Id_via_write, 1, current)` |
 | Quy nạp `Rec(...)` trong `type T is Base \| Rec(T)` | `(T_succ, ω, least_fp)` |
-| Đồng quy nạp `Stream<A> = Cons(A, Stream<A>)` | `(T_prod_A, ω^op, greatest_fp)` |
+| Đồng quy nạp `type Stream<A> is coinductive { ... }` | `(T_prod_A, ω^op, greatest_fp)` |
 | HIT `S1` với `Loop() = Base..Base` | `(loop_action, ω, base)` |
-| Trích dẫn `` `expr `` (meta) | `(Meta_lift, 1, expr_ast)` |
+| Trích dẫn `quote { expr }` (meta) | `(Meta_lift, 1, expr_ast)` |
 
 **Cách đọc các bộ ba.** Mỗi bộ ba được đọc là: dạng bề mặt biểu thị phép
 lặp bậc κ của Φ áp dụng lên t.
@@ -121,14 +121,15 @@ tính ràng buộc biến các tự tham chiếu không thể phân rã thành l
 ### 3.1 Bộ báo cáo kiểm toán {#3-1-the-audit-reporter}
 
 ```bash
-verum audit --hygiene src/
-verum audit --hygiene --format json src/   # Thân thiện với CI
+verum audit --hygiene
+verum audit --hygiene --format json   # Thân thiện với CI
 ```
 
-Bộ báo cáo duyệt qua mọi khai báo kiểu và hàm trong dự án rồi phân loại
-từng dạng bề mặt tự tham chiếu theo bảng §13.2. Nó không mang tính ràng
-buộc — mục tiêu của nó là phơi bày hồ sơ vệ sinh của kho ngữ liệu để tác
-giả xem xét.
+Bộ báo cáo duyệt qua mọi tệp `.vr` nằm dưới thư mục manifest của dự án
+hiện tại (không chấp nhận đối số đường dẫn theo vị trí), kiểm tra các khai báo
+kiểu và hàm rồi phân loại từng dạng bề mặt tự tham chiếu theo bảng §13.2. Nó
+không mang tính ràng buộc — mục tiêu của nó là phơi bày hồ sơ vệ sinh của kho
+ngữ liệu để tác giả xem xét.
 
 Các bề mặt được nhận diện:
 
@@ -179,27 +180,30 @@ Articulation Hygiene factorisations
 Đầu ra JSON phản chiếu chính dữ liệu đó với `schema_version: 1` để CI
 tiêu thụ một cách tất định.
 
-### 3.2 Lượt nhân {#3-2-the-kernel-pass}
+### 3.2 Cổng vệ sinh nghiêm ngặt {#3-2-the-strict-hygiene-gate}
 
 ```bash
 verum audit --hygiene-strict
+verum audit --hygiene-strict --format json
 ```
 
-Lượt nhân nâng hồ sơ vệ sinh từ siêu dữ liệu tư vấn thành một bất biến
-ràng buộc. Nó:
+Cổng nghiêm ngặt nâng kiểm tra vệ sinh từ báo cáo tư vấn thành một lỗi CI
+mang tính ràng buộc. Nó duyệt qua mọi tệp `.vr` nằm dưới thư mục manifest
+của dự án và kiểm tra phần thân các hàm:
 
-1. Duyệt các lần xuất hiện `self` *thô* bên trong thân hàm (bộ báo cáo
-   chỉ nhìn vào bề mặt AST — lượt nhân cần một bộ duyệt cây biểu thức).
-2. Phân giải các mục §13.2 đòi hỏi phân giải tên có kiểu: `Self::Item`
-   (phép chiếu kiểu liên kết), `&mut self` (phân rã có nhận thức chế độ
-   tham chiếu) và `self` ở các vị trí *thân* giao thức nơi kiểu bên nhận
-   được xác định bởi khai báo giao thức.
-3. Phát ra `E_HYGIENE_UNFACTORED_SELF` cho bất kỳ tự tham chiếu nào không
-   thể tái tạo phép phân rã từ bảng §13.2.
+1. Các phương thức có tham số tiếp nhận `self` (nơi `self` và các phép chiếu
+   liên kết như `Self.Item` hoặc `&mut self` được ràng buộc hợp lệ bởi khai báo
+   bao quanh) được cho phép.
+2. Các hàm tự do được kiểm tra đệ quy xuyên suốt cây biểu thức của chúng để tìm
+   các lần xuất hiện `self` thô, chưa được phân rã.
+3. Mọi `self` thô trong thân hàm tự do đều được báo cáo với mã
+   `E_HYGIENE_UNFACTORED_SELF`, khiến `verum audit --hygiene-strict` thoát với
+   mã khác 0.
 
-Khi lượt nhân được bật, vệ sinh được cưỡng chế một cách máy móc; khi tắt,
-đầu ra của bộ báo cáo vẫn là một tín hiệu hữu ích trên toàn kho ngữ liệu
-để tác giả và người thẩm định có thể hành động.
+Khi chế độ vệ sinh nghiêm ngặt được bật trong CI, các tham chiếu `self` chưa
+được phân rã sẽ làm thất bại bản dựng một cách máy móc; `--hygiene` cung cấp
+hồ sơ tư vấn đi kèm trên các bề mặt quy nạp, đồng quy nạp, HIT, newtype,
+đệ quy và đồng đệ quy.
 
 ---
 
@@ -291,11 +295,11 @@ bề mặt.
 
 | Bề mặt | Nguồn |
 |---------|--------|
-| Bộ báo cáo — `verum audit --hygiene` | mô-đun `audit` |
+| Bộ báo cáo — `verum audit --hygiene` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_with_format`) |
+| Cổng nghiêm ngặt — `verum audit --hygiene-strict` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_strict_with_format`), được kiểm soát qua `crates/verum_cli/src/commands/audit_gate.rs` |
+| Chẩn đoán `E_HYGIENE_UNFACTORED_SELF` | `crates/verum_cli/src/commands/audit.rs` |
 | Bộ kiểm thử hồi quy dạng bề mặt | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
-| Lượt nhân — `verum check --hygiene` | mô-đun `kernel`, `verum_types::hygiene_check` |
-| Chẩn đoán `E_HYGIENE_UNFACTORED_SELF` | phát ra bởi lượt nhân khi không có phép phân rã §13.2 nào khớp |
-| API mở rộng bảng vệ sinh | Mở — dành cho các cấu kiện tự tham chiếu do người dùng định nghĩa |
+| Các nguyên thủy phía nhân | `crates/verum_kernel/src/{factorisation,depth,truncation}.rs` |
 
 ---
 

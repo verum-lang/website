@@ -3,7 +3,7 @@ title: Men-debug kegagalan SMT
 description: "Saat solver tidak dapat membuktikan kewajiban Anda — panduan diagnostik."
 locale: "id"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e498a9611cf152aa"
+canonicalSha256: "37a6bc577dac9059"
 slug: "/id/docs/cookbook/smt-debug"
 ---
 
@@ -24,10 +24,9 @@ ini adalah panduan penanganannya.
 
 ### Membaca contoh penyangkal {#read-the-counter-example}
 
-`verum verify` mencetak laporan per fungsi, bukan diagnostik yang
-tertambat pada baris sumber. Diambil langsung (bukan direkonstruksi) dari
-`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`, sebuah pelanggaran
-pascakondisi minimal:
+`verum verify` mencetak laporan per fungsi alih-alih diagnostik yang
+tertambat pada baris sumber. Misalnya, memverifikasi
+`fn abs_maybe(x: Int) -> Int where ensures result > 0 { x }` menghasilkan:
 
 ```
 Verification Report:
@@ -134,9 +133,10 @@ terkuat yang tersedia, namun jika itu masih belum cukup, tingkatkan strateginya:
 @verify(thorough) fn nonlinear_fn(...) -> ... { ... }
 ```
 
-`thorough` memperlombakan adaptor solver yang tersedia dan pencarian bukti
-berbasis taktik secara paralel lalu mengambil keberhasilan pertama. Jika tidak,
-berikan lema yang melinierkan penalarannya.
+`@verify(thorough)` menambahkan sintesis invarian yang lebih dalam di atas
+portofolio SMT formal, dan `@verify(reliable)` melakukan pemeriksaan silang
+putusan solver di berbagai adaptor. Jika tidak, berikan lema yang melinierkan
+penalarannya.
 
 #### 6. Fungsi pembantu tidak pernah terefleksi {#6-the-helper-never-reflected}
 
@@ -170,8 +170,9 @@ yang lebih kecil lebih mudah diselesaikan.
 3. **Tingkatkan strateginya**:
 
    ```verum
-   @verify(thorough)    // memperlombakan lapisan SMT + pencarian bukti secara paralel
-   @verify(certified)   // thorough + validasi silang ortogonal
+   @verify(thorough)    // portofolio SMT formal + pemeriksaan invarian penuh
+   @verify(reliable)    // kesepakatan lintas-solver di berbagai adaptor
+   @verify(certified)   // sertifikat bukti diperiksa ulang oleh kernel bukti
    ```
 
    Perute kapabilitas sudah merutekan target nonlinier / string /
@@ -189,11 +190,16 @@ yang lebih kecil lebih mudah diselesaikan.
    { by induction a { ... } }
    ```
 
-5. **Gunakan `assume` secara hemat** untuk memangkas ruang pencarian:
+5. **Gunakan `assume` hanya sebagai premis `unsafe` upaya terakhir** (utamakan
+   `lemma` terbuktikan atau `assert(...)` terperiksa sebisa mungkin — `assume`
+   yang salah merupakan perilaku tak terdefinisi pada waktu eksekusi):
 
    ```verum
+   mount core.intrinsics.control.assume;
+
    if !likely_to_help { return result; }
-   assume(condition_that_holds);       // petunjuk ke solver
+   // SAFETY: invarian pemanggil menjamin `condition_that_holds` di sini.
+   unsafe { assume(condition_that_holds); }
    // ... sisa fungsi ...
    ```
 
@@ -210,16 +216,17 @@ yang lebih kecil lebih mudah diselesaikan.
 - **Bidang hantu (ghost field)**: bidang yang nilainya tidak terkekang. Tambahkan
   invarian yang menautkannya ke keadaan yang dapat diamati.
 
-### Panduan — "ketidaksepakatan portofolio" {#playbook-portfolio-disagreement}
+### Panduan — "ketidaksepakatan solver" {#playbook-solver-disagreement}
 
-Dengan `@verify(thorough)`, beberapa adaptor memperlombakan kewajiban yang sama. Jika
-dua adaptor mengembalikan putusan yang bertentangan, itu berpotensi merupakan bug solver
-dan bukan cacat pada kode Anda. Tindakan:
+Dengan `@verify(reliable)`, beberapa adaptor solver memeriksa kewajiban yang
+sama dan harus sepakat. Jika dua adaptor mengembalikan putusan yang
+bertentangan, itu berpotensi merupakan bug solver dan bukan cacat pada kode Anda.
+Tindakan:
 
-1. **Jalankan ulang setiap strategi secara terpisah** untuk melihat adaptor mana yang menghasilkan
-   putusan yang mana.
-2. **Periksa timeout** — terkadang `unknown` dilaporkan sebagai `sat`
-   oleh satu alat dan `unsat` oleh alat lain akibat batas sumber daya.
+1. **Periksa kueri mentah dan jejak protokol** dengan
+   `verum verify --dump-smt <DIR>` dan `verum verify --solver-protocol`.
+2. **Periksa timeout** — terkadang `unknown` di bawah batas sumber daya
+   muncul secara berbeda di seluruh adaptor.
 3. **Laporkan bug** beserta reproducer minimal — baik ke Verum maupun
    ke pengelola solver hulu.
 
@@ -231,8 +238,11 @@ dan bukan cacat pada kode Anda. Tindakan:
   dapat dipanggil dengan `apply` oleh teorema utama.
 - **Kesadaran cache**: jika Anda hanya mengedit badan fungsi dan solver
   tiba-tiba mengeluh, coba `verum smt-stats --reset`.
-- **Cetak info debug**: `verum verify --trace obligation_id=push_postcond#1`
-  menampilkan interaksi SMT langkah demi langkah.
+- **Cetak info debug**: jalankan `VERUM_TRACE_PROOFS=1 verum verify <file>`
+  untuk jejak pencarian taktik, `verum verify --solver-protocol <file>` untuk
+  mencatat setiap perintah dan respons solver (`[→]` / `[←]`) di stderr, atau
+  `verum verify --profile-obligation --function <name> <file>` untuk mengukur
+  waktu tiap klausa kontrak pada satu fungsi.
 
 ### Lihat juga {#see-also}
 

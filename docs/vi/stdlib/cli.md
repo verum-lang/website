@@ -7,7 +7,7 @@ status_detail: "Các kiểm thử đơn vị dưới trình thông dịch bao ph
 slug: "/vi/docs/stdlib/cli"
 locale: "vi"
 canonicalId: "stdlib/cli"
-canonicalSha256: "80040f8c1fb4b387"
+canonicalSha256: "690e208b498297eb"
 ---
 
 # `core.cli` — framework CLI khai báo {#core-cli-declarative-cli-framework}
@@ -379,7 +379,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 | Kiểu | Trường / Biến thể | Ghi chú |
 | --- | --- | --- |
 | `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` hoặc `verum`), `requires_cogs: List<Text>` (`requires-cogs` hoặc `dependencies`), `extras: Map<Text, Text>`; hàm tạo `Frontmatter.empty()` | Tập con khóa/giá trị phẳng và mảng chuỗi (không phải bộ phân tích TOML tổng quát) |
-| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; phương thức `to_text(&self) -> Text` | Trả về khi thiếu dấu hiệu, dòng sai định dạng hoặc trùng khóa |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; phương thức `to_text(&self) -> Text` | Triển khai `Display`, `Debug`, `PartialEq`, và `Eq`; trả về khi thiếu dấu hiệu, dòng sai định dạng hoặc trùng khóa |
 
 ## Máy chủ REPL tương tác (`core.cli.repl`) {#interactive-repl-host-core-cli-repl}
 

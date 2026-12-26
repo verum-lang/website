@@ -4,7 +4,7 @@ title: 자동 논문 생성기
 description: "Verum 문서: 자동 논문 생성기."
 locale: "ko"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "61ccad16b17c32cf"
+canonicalSha256: "f701dc7fbabbc1d5"
 slug: "/ko/docs/tooling/auto-paper"
 ---
 
@@ -286,4 +286,7 @@ verum doc-render graph  --format dot   --public | dot -Tsvg -opaper/figs/citatio
 - **[검증 → 증명 코퍼스](/ko/docs/verification/proof-corpora)**
   — 코퍼스 수준 규칙(파일 레이아웃, 프레임워크 귀속, 증명 정직성)입니다.
 - **[검증 → 증명 내보내기](/ko/docs/verification/proof-export)**
-  — 직교하는 내보내기 파이프라인(Coq / Lean / Dedukti / Metamath용 명제 전용 인증서)입니다.
+  — 내보내기 상태 및 아티팩트 경계(`verum export`는 현재 `typed-ir`과
+  `owl2-fs`를 활성화하고 Coq, Lean, Dedukti, Agda, Metamath 같은 외부
+  증명 타깃은 쓰기 전에 거부함; 검사된 네이티브 증명 항에는
+  [네이티브 증명 리플레이](/ko/docs/tooling/native-proof-replay)를 사용).

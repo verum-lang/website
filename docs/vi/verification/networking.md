@@ -4,7 +4,7 @@ title: "Mạng định kiểu tinh chỉnh — V1–V10"
 description: "Cách ngăn xếp warp TLS 1.3 + QUIC + X.509 giải trừ mười nghĩa vụ kiểm chứng thông qua tầng SMT."
 locale: "vi"
 canonicalId: "verification/networking"
-canonicalSha256: "e31a8992e63afe61"
+canonicalSha256: "252128d2a94586a6"
 slug: "/vi/docs/verification/networking"
 ---
 
@@ -12,181 +12,215 @@ slug: "/vi/docs/verification/networking"
 
 Ngăn xếp thuần Verum cho TLS 1.3 + QUIC + X.509 (tên mã **warp**) đi kèm với
 **mười** nghĩa vụ kiểm chứng mà thiết kế của nó đòi hỏi phải luôn đúng.
-Mỗi nghĩa vụ đều được gắn kiểu tinh chỉnh tại điểm gọi, nhờ đó tầng SMT giải trừ
-chúng ngay tại thời điểm biên dịch — chúng không phải là khẳng định lúc chạy
-(runtime assert), cũng không phải là kiểm thử đơn vị.
+Mỗi nghĩa vụ được phát biểu dưới dạng các khai báo `theorem` được tầng SMT
+kiểm chứng tại thời điểm biên dịch — bổ trợ cho các bài kiểm thử lúc chạy
+thay vì chỉ dựa vào các khẳng định động.
 
 Mười nghĩa vụ này bắt nguồn từ hợp đồng tính đúng đắn giao thức mà ngăn xếp
-phải duy trì đối với mạng xung quanh: tính hợp lệ cấu trúc của máy trạng thái
-bắt tay TLS 1.3, tính đơn điệu số thứ tự gói tin QUIC, cận cửa sổ không suy biến
-của cơ chế kiểm soát tắc nghẽn, sổ kế toán chống khuếch đại, tính đơn điệu ngặt
-của chuỗi AEAD, các cận tham số truyền tải và xác thực chuỗi X.509. Bảng ma
-trận dưới đây nêu tên từng nghĩa vụ và liên kết tới chứng minh tương ứng.
-
-Trang này ánh xạ mỗi nghĩa vụ tới tệp định lý, kiểu mang hợp đồng, và chiến
-thuật chứng minh mà bộ giải sử dụng.
+phải duy trì đối với mạng xung quanh: tính phân biệt nhãn trong lược đồ khóa
+TLS 1.3, tính đơn điệu thế hệ KeyUpdate, các bất biến khoảng ACK của QUIC,
+tính đơn điệu số thứ tự gói tin, các cận cửa sổ kiểm soát tắc nghẽn, giới hạn
+ID kết nối, sổ kế toán chống khuếch đại, tính đơn điệu ngặt của chuỗi AEAD,
+các cận tham số truyền tải và xác thực chuỗi X.509. Bảng ma trận dưới đây
+nêu tên từng nghĩa vụ và liên kết tới tệp định lý của nó trong
+`vcs/specs/L2-standard/`.
 
 ## Ma trận giải trừ {#discharge-matrix}
 
-| Định lý | Chủ đề | Tệp | Thời gian chứng minh |
-|:------:|---------|------|:----------:|
-| V1 | Tính phân biệt nhãn `derive_secret` trong TLS 1.3 | [`v1_derive_secret_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr) | ~2.4 s |
-| V2 | Tính đơn điệu thế hệ KeyUpdate | [`v2_key_update_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr) | ~2.7 s |
-| V3 | Bảo toàn bất biến của `AckRanges.insert` | [`v3_ackranges_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr) | ~3.1 s |
-| V4 | `next_pn > largest_acked` theo từng không gian PN | [`v4_pn_monotonic_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr) | ~1.8 s |
-| V5 | `cwnd ≥ MIN_WINDOW` của NewReno | [`v5_newreno_window_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr) | ~2.2 s |
-| V6 | Số lượng CID hoạt động ≤ giới hạn | [`v6_cid_cap_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v6_cid_cap_theorem.vr) | ~1.9 s |
-| V7 | Khuếch đại đường dẫn ≤ 3× số byte đã nhận | [`v7_anti_amp_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr) | ~2.0 s |
-| V8 | `seq` của AEAD đơn điệu ngặt | [`v8_aead_seq_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr) | ~1.6 s |
-| V9 | Cận các tham số truyền tải | [`v9_transport_params_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v9_transport_params_theorem.vr) | ~2.5 s |
-| V10 | Xác thực chuỗi X.509 | [`v10_chain_validation_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr) | ~3.4 s |
+| Định lý | Chủ đề | Mô-đun | Tệp |
+|:------:|---------|--------|------|
+| V1 | Tính phân biệt nhãn `derive_secret` trong TLS 1.3 | `core.net.tls` | [`v1_derive_secret_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr) |
+| V2 | Tính đơn điệu thế hệ KeyUpdate | `core.net.tls` | [`v2_key_update_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr) |
+| V3 | Bảo toàn bất biến của `AckRanges` | `core.net.quic` | [`v3_ackranges_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr) |
+| V4 | `next_pn > largest_acked` theo từng không gian PN | `core.net.quic` | [`v4_pn_monotonic_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr) |
+| V5 | `cwnd ≥ MIN_WINDOW` của NewReno | `core.net.quic` | [`v5_newreno_window_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr) |
+| V6 | Số lượng CID hoạt động ≤ giới hạn | `core.net.quic` | [`v6_cid_cap_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v6_cid_cap_theorem.vr) |
+| V7 | Khuếch đại đường dẫn ≤ 3× số byte đã nhận | `core.net.quic` | [`v7_anti_amp_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr) |
+| V8 | `seq` của AEAD đơn điệu ngặt | `core.net.tls` | [`v8_aead_seq_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr) |
+| V9 | Cận tham số truyền tải RFC 9000 | `core.net.quic` | [`v9_transport_params_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v9_transport_params_theorem.vr) |
+| V10 | Bất biến xác thực chuỗi X.509 | `core.security.x509` | [`v10_chain_validation_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr) |
 
 ## Cách một định lý được giải trừ {#how-a-theorem-is-discharged}
 
-Hãy lấy **V3** — bất biến khoảng ACK — làm mẫu chuẩn mực.
+Hãy lấy **V3** — bất biến khoảng ACK của QUIC — làm mẫu chuẩn mực.
 
-Kiểu `AckRanges` mang bất biến của nó trong một biểu thức tinh chỉnh:
-
-```verum
-public type AckRange is { smallest: UInt64, largest: UInt64 }
-    where smallest <= largest;
-
-public type AckRanges is List<AckRange>
-    where forall i in 0..self.len()-1.
-        self[i].smallest > self[i+1].largest + 1;     // giảm ngặt, khoảng trống ≥ 2
-```
-
-:::note{title="Cú pháp lượng từ `forall` so với giải trừ theo từng cặp"}
-
-Lượng từ phổ quát sử dụng cú pháp không tiền tố `forall i in 0..n. p` bên trong
-`requires`, `ensures`, các mệnh đề `where` của kiểu, và các khối `@verify(...)`
-(không bao giờ dùng `@forall`). Mặc dù dạng lượng từ phân tích cú pháp và kiểm
-tra kiểu trực tiếp, `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr`
-phát biểu bước bất biến theo từng cặp `(i, i + 1)` một cách tường minh trên
-các khoảng kề nhau cụ thể để bộ kiểm chứng hình thức giải trừ nghĩa vụ một cách
-ổn định mà không bị quá thời gian khởi tạo lượng từ.
-
-:::
-
-`AckRanges.insert(pn)` mang một hậu điều kiện:
+Trong `core/net/quic/ack_ranges.vr`, `AckRanges` bọc `List<AckRange>` và
+công khai `is_valid(&self) -> Bool` cùng với phép chèn bảo toàn bất biến
+(`insert_pn`):
 
 ```verum
+public type AckRanges is {
+    inner: List<AckRange>,
+};
+
 implement AckRanges {
-    public fn insert(&mut self, pn: UInt64) -> Result<(), AckError>
-        ensures forall i in 0..self.len()-1.
-            self[i].smallest > self[i+1].largest + 1;
-}
-```
+    public fn is_valid(&self) -> Bool {
+        let mut i = 0;
+        while i < self.inner.len() {
+            let range = &self.inner[i];
+            if range.first() > range.last() { return false; }
+            if i > 0 {
+                let above = self.inner[i - 1].first();
+                if above <= range.last() || above - range.last() <= 1_u64 {
+                    return false;
+                }
+            }
+            i = i + 1;
+        }
+        true
+    }
 
-`v3_ackranges_theorem.vr` khai báo nghĩa vụ:
-
-```verum
-@verify(formal)
-theorem v3_insert_preserves_invariant
-    (ranges: AckRanges, pn: UInt64) -> Bool
-{
-    let mut copy = ranges.clone();
-    match copy.insert(pn) {
-        Ok(_) => well_formed(&copy),
-        Err(_) => true,
+    public fn insert_pn(mut self, pn: UInt64) -> AckRanges {
+        self.record(pn);
+        self
     }
 }
 ```
 
-`well_formed` chính là vị từ `forall` mà kiểu mang theo. Bộ kiểm chứng lấy AST
-của `insert` (nằm trong `core/net/quic/ack_ranges.vr`), mã hóa nó thông qua
-`verum_smt::backend`, và phát sinh điều kiện kiểm chứng trên `(ranges, pn)`.
-Trình biên dịch định tuyến qua chiến lược `refinement_reflection` từ
-[`verification/smt-routing`](/vi/docs/verification/smt-routing) và trả về
-`unsat` (phủ định của hậu điều kiện là không thỏa được), đó chính là chứng
-minh cho tính hợp lệ.
+:::note{title="Cú pháp lượng từ `forall` so với giải trừ theo từng cặp"}
+Lượng từ phổ quát sử dụng cú pháp không tiền tố `forall i in 0..n. p` bên trong
+`requires`, `ensures`, các mệnh đề `where` của kiểu, và các khối `@verify(...)`
+(không bao giờ dùng `@forall`). Mặc dù dạng lượng từ phân tích cú pháp và kiểm
+tra kiểu trực tiếp, `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr`
+phát biểu bước bất biến quy nạp theo từng cặp `(i, i + 1)` một cách tường minh
+trên các khoảng kề nhau cụ thể để bộ kiểm chứng hình thức giải trừ nghĩa vụ một
+cách ổn định mà không bị quá thời gian khởi tạo lượng từ.
+:::
 
-## Chi tiết V7 — chống khuếch đại {#v7-in-detail-anti-amplification}
-
-`Path` theo dõi `bytes_sent` và `bytes_received` đồng thời kiểm soát việc phát
-gói ra ngoài:
+`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` khai báo các định lý
+cho bước quy nạp theo từng cặp, phép chèn đơn phần tử, và gộp khoảng liền kề
+với `requires` / `ensures` và `{ proof by auto }`:
 
 ```verum
-public type Path is {
-    state:           PathState,
-    bytes_sent:      UInt64,
-    bytes_received:  UInt64,
-    // ...
-};
+theorem pairwise_desc_gap_preserved(
+    a_small: UInt64, a_large: UInt64,
+    b_small: UInt64, b_large: UInt64,
+)
+    requires a_small <= a_large
+    requires b_small <= b_large
+    requires a_small > b_large + 1_u64
+    ensures  a_small > b_large + 1_u64
+    ensures  a_small >= b_small
+{
+    proof by auto
+}
 
-implement Path {
-    public fn can_send(&self, requested: UInt64) -> Result<(), PathError>
-        ensures match state {
-            PathState.Validated => true,
-            _ => self.bytes_sent + requested <= 3 * self.bytes_received,
-        };
+theorem singleton_range_is_valid(pn: UInt64)
+    ensures pn <= pn
+{
+    proof by auto
+}
+
+theorem coalesce_adjacent_valid(a: UInt64, b: UInt64, c: UInt64, d: UInt64)
+    requires a <= b
+    requires c <= d
+    requires b + 1_u64 == c
+    ensures  a <= d
+{
+    proof by auto
 }
 ```
 
-V7 phát biểu rằng: khi đường dẫn chưa được xác thực, không lời gọi `can_send`
-nào có thể trả về `Ok(_)` nếu nó đẩy `bytes_sent` vượt quá trần 3×. Bộ giải
-giải trừ điều này bằng cách chứng minh phép kéo theo:
-`requested ≤ 3*bytes_received - bytes_sent` (nhánh duy nhất trả về Ok).
+Bộ kiểm chứng mã hóa từng nghĩa vụ thông qua `verum_smt`, kiểm tra mục tiêu
+bị phủ định, và chấp nhận định lý khi bộ giải trả về `unsat` (không có phép
+gán nào vi phạm hậu điều kiện dưới các tiền điều kiện đã nêu).
 
-Tệp đồng hành lúc chạy: `path_anti_amp.vr` thực thi cùng tính chất này qua hàng
-chục chuỗi chèn nhằm phòng vệ theo chiều sâu để kiểm tra chéo bằng mắt thường.
+## Chi tiết V7 — chống khuếch đại {#v7-in-detail-anti-amplification}
+
+Trong `core/net/quic/path.vr`, `QuicPath` theo dõi trạng thái xác thực đường dẫn
+thông qua `PathState`, lưu giữ `(received_bytes, sent_bytes)` trong khi đường dẫn
+đang ở trạng thái `Unvalidated`:
+
+```verum
+public type PathState is
+      Unvalidated { received_bytes: UInt64, sent_bytes: UInt64 }
+    | Validating { challenge: [Byte; 8], sent_at: Instant, attempts: UInt32 }
+    | Validated
+    | Failed;
+
+public type PathError is
+      AmplificationLimitExceeded
+    | ChallengeTimeout
+    | UnexpectedResponse;
+```
+
+`vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr` chứng minh bước chống
+khuếch đại theo RFC 9000 §21.1.1.3 — trước khi đường dẫn đạt trạng thái
+`PathState.Validated`, việc phát ra `n` byte vẫn bảo toàn trần `3 × received`
+mà không gây tràn số không dấu:
+
+```verum
+theorem can_send_preserves_amp_budget(
+    received: UInt64,
+    sent_before: UInt64,
+    n: UInt64,
+)
+    requires sent_before <= 3_u64 * received
+    requires sent_before + n <= 3_u64 * received
+    requires n <= 18446744073709551615_u64 - sent_before
+    ensures  sent_before + n <= 3_u64 * received
+{
+    proof by auto
+}
+```
+
+Tệp đồng hành lúc chạy `vcs/specs/L2-standard/net/quic/path_anti_amp.vr` thực
+thi cùng ngân sách này qua các chuỗi gửi/nhận cụ thể nhằm phòng vệ theo chiều sâu.
 
 ## V10 — chuỗi X.509 {#v10-x-509-chain}
 
-Đây là định lý mang tính cấu trúc nhất trong mười định lý. `VerifiedChain` mang:
+`core/security/x509/chain.vr` cưỡng chế xác thực đường dẫn theo RFC 5280 §6.1
+với giới hạn độ sâu cho chuỗi độc hại (`MAX_CHAIN_LENGTH = 16`).
+`vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr` giải trừ
+các bất biến cấu trúc và số học:
 
-```verum
-public type VerifiedChain is List<Certificate>
-    where self.len() > 0
-       && forall i in 0..self.len()-2.
-              self[i+1].public_key.verify(
-                  self[i].tbs_signed,
-                  self[i].signature,
-                  self[i].signature_alg)
-       && (self[self.len()-1] in trust_store);
-```
-
-Ba điều kiện con: không rỗng, mọi cạnh kề nhau có chữ ký hợp lệ, và neo nằm
-trong kho tin cậy. `chain.validate(chain, &trust)` là hàm kiến thiết có kiểu
-trả về là kiểu tinh chỉnh `VerifiedChain` — do đó việc gọi nó và mở gói kết quả
-chính là tạo tác chứng minh.
+- **Chuỗi có cận khác rỗng** (`verified_chain_nonempty`,
+  `chain_bounded_depth`): `1 <= len <= 16`.
+- **Cận cạnh chữ ký theo từng cặp** (`pairwise_signature_edge_bounded`): mọi
+  chỉ số nhà phát hành liền kề `i + 1` với `0 <= i <= len - 2` đều nằm trong
+  `1..=len - 1`.
+- **Chỉ số neo tự ký** (`self_signed_anchor_index`): `len - 1` là một chỉ số
+  đuôi hợp lệ bất cứ khi nào `len > 0`.
+- **Cửa sổ hiệu lực và tính lồng nhau** (`validity_window_contains_now`,
+  `issuer_validity_contains_subject`): `not_before <= now <= not_after`, và mỗi
+  cửa sổ hiệu lực của nhà phát hành đều bao trùm cửa sổ của chủ thể.
 
 ## Các phụ thuộc {#dependencies}
 
-Mỗi lời gọi kiểm chứng được định tuyến qua tầng SMT trên QF_AUFLIA modulo mã hóa
-AST đã định kiểu của ngôn ngữ. Kiến thức nền tảng:
+Mỗi lời gọi kiểm chứng được định tuyến qua tầng SMT trên mã hóa AST đã định
+kiểu của ngôn ngữ. Kiến thức nền tảng:
 
 - [Đường ống kiểm chứng](/vi/docs/architecture/verification-pipeline)
-- [Định tuyến SMT](/vi/docs/verification/smt-routing) — khi nào nên dùng SMT so
-  với phản xạ tinh chỉnh hay trình thông dịch trừu tượng dự phòng.
-- [Phản ví dụ](/vi/docs/verification/counterexamples) — cách đọc một lỗi `unsat`
-  khi một trong các định lý này không giải trừ được sau khi thay đổi mã.
+- [Định tuyến SMT](/vi/docs/verification/smt-routing) — cách các nghĩa vụ được
+  phân loại và định tuyến qua các hồ sơ bộ giải.
+- [Phản ví dụ](/vi/docs/verification/counterexamples) — cách đọc một phản ví dụ
+  `sat` khi một trong các định lý này không giải trừ được sau khi thay đổi mã.
 
 ## Tái lập tại máy cục bộ {#reproducing-locally}
 
+Kiểm chứng trực tiếp từng tệp định lý mạng riêng lẻ bằng `verum verify`:
+
 ```bash
-$ cd vcs
-$ make test-l2-net
-[…]
-v1_derive_secret_theorem.vr      verify-pass   (2412 ms)
-v2_key_update_theorem.vr         verify-pass   (2737 ms)
-v3_ackranges_theorem.vr          verify-pass   (3104 ms)
-v4_pn_monotonic_theorem.vr       verify-pass   (1851 ms)
-v5_newreno_window_theorem.vr     verify-pass   (2189 ms)
-v6_cid_cap_theorem.vr            verify-pass   (1923 ms)
-v7_anti_amp_theorem.vr           verify-pass   (2037 ms)
-v8_aead_seq_theorem.vr           verify-pass   (1647 ms)
-v9_transport_params_theorem.vr   verify-pass   (2519 ms)
-v10_chain_validation_theorem.vr  verify-pass   (3389 ms)
+verum verify vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr
+verum verify vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr
+verum verify vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr
+verum verify vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr
 ```
 
-Nếu bất kỳ định lý nào trong mười định lý chuyển sang `verify-fail` sau một
-thay đổi ở mô-đun nền, thay đổi đó sẽ bị từ chối tại thời điểm biên dịch —
-cùng kỷ luật như một lỗi kiểu. Cổng CI chạy từng nghĩa vụ đối chiếu với kho
-mạng `warp` trên mỗi commit.
+Hoặc chạy toàn bộ bộ kiểm thử tuân thủ chuẩn L2 thông qua VCS:
+
+```bash
+cd vcs
+make test-l2
+```
+
+Nếu bất kỳ định lý nào kiểm chứng thất bại sau khi thay đổi mô-đun nền tảng
+của nó, `verum verify` thoát với mã `105` và báo cáo nghĩa vụ thất bại cùng
+phản ví dụ.
 
 ## Xem thêm {#see-also}
 
 - [Tham chiếu QUIC](/vi/docs/stdlib/net/quic/) — cấu trúc mô-đun mà từng định lý
-  áp dụng.
-- [Tham chiếu TLS 1.3](/vi/docs/stdlib/net/tls/) — phía bắt tay (handshake).
+  QUIC áp dụng.
+- [Tham chiếu TLS 1.3](/vi/docs/stdlib/net/tls/) — các mô-đun bắt tay và lược
+  đồ khóa.

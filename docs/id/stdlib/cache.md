@@ -5,7 +5,7 @@ description: "Subsistem caching agnostik-backend — protokol CacheBackend, mode
 status: regression-only
 locale: "id"
 canonicalId: "stdlib/cache"
-canonicalSha256: "b4b1452954d3c45e"
+canonicalSha256: "95544922af5a7715"
 slug: "/id/docs/stdlib/cache"
 ---
 
@@ -115,7 +115,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## Taksonomi galat {#error-taxonomy}
 
-`CacheError` mengimplementasikan `Display` dan `Debug` (tidak mengimplementasikan `PartialEq` atau `Eq`):
+`CacheError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq` (kesetaraan struktural di seluruh varian dan muatannya):
 
 | Varian | Bidang / Muatan | Arti |
 | --- | --- | --- |

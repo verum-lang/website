@@ -5,7 +5,7 @@ slug: "/it/docs/category/verification"
 description: "Documentazione di Verum: Verifica."
 locale: "it"
 canonicalId: "verification/index"
-canonicalSha256: "47b7731735646eeb"
+canonicalSha256: "a9c7e34f83028011"
 ---
 
 # La verifica in Verum {#verification-in-verum}
@@ -77,7 +77,7 @@ Enum a tre valori definito in `verum_verification::level`:
 La selezione del livello avviene per dichiarazione, per file o per progetto. Il
 compilatore usa per impostazione predefinita `Static` per il codice con
 raffinamenti e `Runtime` altrimenti; le sovrascritture risiedono in
-`verum.toml` (progetto), `@verify(level = …)` (dichiarazione) o `--mode` (CLI).
+`verum.toml` (progetto), `@verify(<strategy>)` (dichiarazione) o `--mode` (CLI).
 
 ### Livello 2 — `VerifyStrategy` {#layer-2-verifystrategy}
 
@@ -94,7 +94,7 @@ lungo una scala monotona (con `Synthesize` ortogonale):
 | `Proof`           | Blocco esplicito di tattiche `proof { … }` riverificato dal kernel (supporta l'induzione).       |
 | `Thorough`        | `Formal` più clausole obbligatorie `decreases`, `invariant` e `frame`.                           |
 | `Reliable`        | `Thorough` più controvalidazione con doppio risolutore che richiede accordo su `unsat`.          |
-| `Certified`       | `Reliable` più materializzazione del certificato, replay nel kernel ed esportazione.             |
+| `Certified`       | `Reliable` più controvalidazione e controlli del kernel (i termini di prova nativi usano `.vproof` / `verum-native/1`; `verum export` supporta `typed-ir` e `owl2-fs` e rifiuta i formati di assistenti alla dimostrazione esterni con codice d'uscita `106`). |
 | `CoherentStatic`  | Verifica certificata di articolazione abbinata a una pretesa simbolica di coerenza delle azioni. |
 | `CoherentRuntime` | Verifica certificata di articolazione abbinata a un monitor di coerenza a runtime.               |
 | `Coherent`        | Verifica bidirezionale a tempo di compilazione di articolazione e coerenza delle azioni.         |
@@ -183,8 +183,10 @@ SMT-LIB. Responsabilità principali:
   Il traduttore mantiene un registro dei tag di variante per tipo affinché
   pattern come `x is Cons(_, _)` diventino assiomi solidi.
 - **Selezione dei trigger per i quantificatori.** Le clausole `forall` /
-  `exists` ricevono trigger scelti confrontando le forme dei termini; i trigger
-  manuali tramite `@trigger(pattern)` vengono rispettati.
+  `exists` ricevono trigger estratti automaticamente dalle forme dei termini da
+  `verum_smt::translate::PatternExtractor` e validati strutturalmente
+  rispetto alle diagnostiche `W502` / `W503` / `W504` (i trigger sono inferiti
+  automaticamente; non esiste alcun attributo manuale per i trigger).
 - **Canale degli assiomi pendenti.** Additività della lunghezza per la
   concatenazione, identità per le collezioni vuote, lettura attraverso
   aggiornamento di array (`arr.update(i, v).at(i) == v`) e simili leggi
@@ -222,33 +224,39 @@ Ogni strategia si traduce in un'invocazione concreta del risolutore:
 - `Thorough`: una **corsa di portafoglio** — più worker di risoluzione lanciati
   in parallelo, vince il primo che restituisce `unsat`; in caso di disaccordo il
   risultato viene registrato come `Split` ed escalato.
-- `Certified`: portafoglio + estrazione del termine di prova dal backend
-  vincitore + replay nel kernel + scrittura del certificato.
+- `Certified`: verifica di portafoglio controvalidata più controlli di
+  formazione nel kernel sugli obblighi di prova supportati.
 - `Synthesize`: sintesi di funzioni in stile SyGuS dalla clausola `ensures`;
   restituisce un corpo candidato + un certificato della sua correttezza.
 
 Ogni chiamata scrive dati di telemetria (tassonomia delle teorie, backend,
 esito, tempo) nella cache delle statistiche di sessione; vedi `verum smt-stats`.
 
-### 3.5 Replay nel kernel {#3-5-kernel-replay}
+### 3.5 Controlli del kernel e certificati SMT {#3-5-kernel-checking-and-smt-certificates}
 
-Esistono due diversi percorsi per i certificati.
+Esistono due percorsi distinti per gli artefatti di verifica:
 
-- Un `.vproof` chiuso trasporta un termine e il tipo dichiarato per il
-  verificatore minimale di tipi Π/Σ/identità. `verum check-proof` riverifica tale
-  giudizio.
-- `SmtCertificate` trasporta un involucro del risolutore, il backend, il tag
-  della regola e l'hash dell'obbligo. `replay_smt_cert` valida tali campi e
-  crea un testimone assiomatico attribuito al risolutore. La variante
-  `replay_smt_cert_with_obligation` verifica inoltre l'hash atteso dell'obiettivo
-  consumatore.
+- Un certificato chiuso `.vproof` (o giudizio portabile `verum-native/1`)
+  trasporta un termine di prova esplicito e il tipo dichiarato per il
+  verificatore minimale di tipi Π/Σ/identità. `verum check-proof` riverifica
+  direttamente tale giudizio all'interno di `verum_kernel`.
+- `SmtCertificate` trasporta una traccia opaca del risolutore, il nome del
+  backend, il tag della regola e l'hash dell'obbligo. `replay_smt_cert` valida
+  la versione dello schema, il backend noto, la traccia non vuota, il tag
+  della regola e l'hash dell'obbligo, quindi restituisce
+  `Err(KernelError.UnsupportedSmtCertificate)` — i certificati SMT **non**
+  sono fidati né rieseguiti come derivazioni del kernel. Il wrapper
+  `replay_smt_cert_with_obligation` verifica inoltre che l'hash dell'obbligo
+  del certificato corrisponda all'hash atteso dal chiamante prima di delegare
+  a `replay_smt_cert`.
 
 L'associazione dell'hash impedisce di scambiare artefatti tra obblighi dotati di
-nome. Non dimostra che una traccia del risolutore sia sana. Questo percorso SMT
-mantiene la fiducia nel risolutore e nella traduzione perché i singoli passi di
-inferenza del risolutore non vengono ricostruiti e verificati in modo
-indipendente. Né una strategia chiamata `Certified` né un audit riuscito
-trasformano quell'evidenza in una derivazione minimale di termini di prova.
+nome, ma non dimostra che una traccia del risolutore sia sana. Gli obblighi
+scaricati tramite SMT mantengono la fiducia nel risolutore e nello strato di
+traduzione perché i passi di inferenza del risolutore non vengono ricostruiti e
+verificati in modo indipendente in `verum_kernel`. Né una strategia chiamata
+`Certified` né un audit riuscito trasformano un risultato SMT opaco in una
+derivazione minimale di termini di prova.
 
 Vedi [confini di fiducia del kernel](../architecture/trusted-kernel.md) per i
 controlli implementati e [regole dei termini di prova](./trusted-kernel.md) per
@@ -270,11 +278,10 @@ flowchart TB
     Adapter1 --> Certificate["SmtCertificate"]
     Adapter2 --> Certificate
     Portfolio --> Certificate
-    Certificate --> Kernel["verum_kernel<br/>replay involucro SMT"]
-    Kernel --> Axiom["CoreTerm::Axiom"]
-    Axiom --> Module["esportazione modulo"]
+    Certificate --> Kernel["verum_kernel::replay_smt_cert<br/>valida l'involucro, restituisce Err(UnsupportedSmtCertificate)"]
 
-    TacticDSL["DSL delle tattiche<br/>verum_smt::proof_search"] --> Certificate
+    TacticDSL["DSL delle tattiche<br/>verum_smt::proof_search"] --> NativeProof["Termine di prova nativo<br/>verum_kernel::verify_full"]
+    NativeProof --> Module["giudizio verificato"]
     Logic["predicati puri<br/>riflessione dei raffinamenti"] --> Translate
     Framework["assiomi di framework"] --> Registry["Registro CoreTerm esteso"]
     Cubical["termini cubici/HoTT"] --> Registry
@@ -284,8 +291,8 @@ flowchart TB
   traduttore; invisibili al kernel (vincolano simboli non interpretati, non
   termini del nucleo).
 - **Dichiarazioni `theorem`/`lemma`** → elaborazione e generazione degli obblighi.
-  Le esportazioni supportate di termini di prova vengono verificate rispetto al
-  loro tipo formale dichiarato; le esportazioni non supportate e la corrispondenza
+  I termini di prova nativi supportati vengono verificati rispetto al loro tipo
+  formale dichiarato; le esportazioni non supportate e la corrispondenza
   sorgente-obiettivo restano esplicite. I convertitori AST minimali rifiutano
   teoremi parametrici o con premesse, contratti di funzione e tipi di
   raffinamento; gli obiettivi formali espliciti e gli obblighi SMT del
@@ -296,8 +303,11 @@ flowchart TB
 - **Cubico / HoTT** → costruttori e regole di verifica nell'infrastruttura
   `CoreTerm` più ampia. Sono esterni al calcolo minimale `.vproof`; la
   preservazione nella generazione di codice è un obbligo separato.
-- **Certificati SMT** → etichettati con la fiducia; il replay ricostruisce un
-  `CoreTerm::Axiom` con backend+regola come tag di framework.
+- **Certificati SMT** → gli involucri `SmtCertificate` vengono validati per
+  schema, backend, tag della regola e integrità dell'hash dell'obbligo da
+  `replay_smt_cert`, che restituisce poi
+  `Err(KernelError.UnsupportedSmtCertificate)` anziché ammettere nel kernel
+  una traccia non verificata del risolutore.
 
 ---
 
@@ -369,9 +379,10 @@ termine del kernel. La grammatica riconosce 22 forme di tattica integrate
 `verum audit --framework-axioms` per enumerare gli obblighi ammessi e le
 dipendenze da framework fidati.
 
-Il DSL delle tattiche è a sua volta verificabile: le tattiche scritte con
-`@tactic meta fn` sono metaprogrammi di fase 1 che quotano la struttura
-dell'obiettivo ed emettono valori `CoreTerm`. Vedi
+Il DSL delle tattiche è estensibile — le tattiche personalizzate si dichiarano
+con la parola chiave `tactic` (`tactic name(...) { ... }`), compongono tattiche
+integrate e di libreria tramite combinatori algebrici e restano al di fuori del
+kernel fidato perché i termini di prova prodotti vengono riverificati. Vedi
 [DSL delle tattiche](./tactic-dsl.md) per scrivere tattiche personalizzate.
 
 ---
@@ -385,9 +396,9 @@ categorie può citare HTT di Lurie. Verum rende questa dipendenza **esplicita ed
 enumerabile**:
 
 ```verum
-@framework("baez_dolan", "Higher-Dimensional Algebra: An Octonionic
-Hopf Algebra, §4.2")
-public axiom baez_dolan_3brane_mass_unit(...): ...;
+@framework(baez_dolan, "Higher-Dimensional Algebra: An Octonionic Hopf Algebra, §4.2")
+public axiom baez_dolan_3brane_mass_unit(m: Int)
+    ensures m >= 0;
 ```
 
 Eseguire `verum audit --framework-axioms` elenca ogni assioma di framework
@@ -395,11 +406,12 @@ raggiungibile dall'API pubblica di un modulo, completo di citazioni. L'output
 `--format json` è analizzabile dalle macchine per l'applicazione in CI (ad es.
 «la PR è vietata se aggiunge una nuova dipendenza da framework»).
 
-Undici famiglie di framework sono incluse nella stdlib (71 assiomi in totale):
-`lurie_htt`, `schreiber_dcct`, `connes_reconstruction`,
-`petz_classification`, `arnold_catastrophe`, `baez_dolan`,
-`diakrisis`, `diakrisis_acts`, `diakrisis_biadjunction`,
-`diakrisis_extensions`, `diakrisis_stack_model`. Vedi
+La libreria standard distribuisce moduli di assiomi di framework sotto
+`core/math/frameworks/`, tra cui `lurie_htt`, `schreiber_dcct`,
+`connes_reconstruction`, `petz_classification`, `arnold_catastrophe`,
+`baez_dolan`, `owl2_fs`, `diakrisis`, `diakrisis_acts`,
+`diakrisis_biadjunction`, `diakrisis_extensions`,
+`diakrisis_stack_model`, `bounded_arithmetic` e `msfs`. Vedi
 [Assiomi di framework](./framework-axioms.md) per l'inventario completo e per
 scriverne di nuovi.
 
@@ -414,23 +426,24 @@ ti permette di salire progressivamente:
    `run` funzionano con zero chiamate SMT.
 2. **Aggiungi raffinamenti** — `Int { > 0 }` su un parametro chiave. Il
    comportamento predefinito sale al livello `Static` con strategia `Formal`; le
-   prove fallite emergono come errori di build. Il campionamento tramite
-   `@verify(level = Runtime)` ti permette di differire singoli fallimenti.
+   prove fallite emergono come errori di build. Contrassegnare singole
+   dichiarazioni con `@verify(runtime)` ti permette di differire i fallimenti
+   mentre iteri.
 3. **Aggiungi contratti** — `requires` / `ensures` sulle firme delle funzioni.
    Gli obblighi di prova si espandono; un predicato ausiliario riflette
    automaticamente se è puro e a singola espressione. La riflessione ha costo
    basso.
-4. **Scrivi teoremi** — `theorem sort_is_stable { proof by … }`. Ora stai
-   scrivendo prove, non solo annotazioni.
-5. **Certifica** — `@verify(strategy = Certified)` sui teoremi che contano di
-   più. I certificati finiscono in `target/proofs/` e sopravvivono nello storage
-   degli artefatti di CI.
+4. **Scrivi teoremi** — `theorem sort_is_stable(xs: List<Int>): is_sorted(sort(xs)) { proof by … }`.
+   Ora stai scrivendo prove, non solo annotazioni.
+5. **Certifica** — `@verify(certified)` sui teoremi e sulle funzioni che
+   richiedono verifica controvalidata e controlli di formazione nel kernel.
 6. **Replay e audit** — `verum check-proof <file.vproof>` per riverificare i
    certificati nativi attraverso il kernel fidato, e
    `verum audit --external-prover-replay` per i controlli di schema supportati nei
-   dimostratori esterni. (Nota: `verum export` supporta `typed-ir` e `owl2-fs`;
-   i target di esportazione in file di prova esterni vengono rifiutati a meno che
-   non sia disponibile una traduzione esatta che preservi l'enunciato.)
+   dimostratori esterni. Nota che `verum export` supporta `typed-ir` e
+   `owl2-fs`, e rifiuta i formati di assistenti alla dimostrazione esterni
+   (`lean`, `coq`, `agda`, `dedukti`, `metamath`) con codice d'uscita `106`
+   prima di scrivere qualsiasi file.
 
 Vedi [Flusso di lavoro CLI](./cli-workflow.md) per l'insieme completo dei comandi;
 vedi [Corpus di prove](./proof-corpora.md) per il modo in cui i corpus su larga
@@ -444,13 +457,18 @@ L'onestà fa parte del progetto. Il compilatore **non**:
 
 - **Elimina ogni bug.** La verifica dimostra le *proprietà che scrivi*. La
   correttezza della specifica stessa è esterna al sistema.
-- **Elimina per impostazione predefinita il risolutore dalla TCB.** Le strategie
-  `Formal` e `Thorough` si fidano del risultato SMT. Solo la strategia
-  `Certified` esegue il replay tramite il kernel. Scegli di conseguenza.
+- **Elimina il risolutore dalla TCB per gli obblighi SMT.** `Fast`, `Formal`,
+  `Thorough`, `Reliable` e `Certified` fanno affidamento sul risolutore SMT e
+  sullo strato di traduzione per gli obblighi scaricati tramite SMT, poiché
+  `replay_smt_cert` restituisce `Err(KernelError.UnsupportedSmtCertificate)`
+  anziché accettare tracce opache del risolutore come derivazioni del kernel.
+  La verifica indipendente nel kernel si applica ai termini di prova nativi
+  chiusi (`.vproof` / `verum-native/1`).
 - **Gestisce il non-determinismo concorrente illimitato.** Il ragionamento
   asincrono è sequenziale (happens-before + scheduling ben fondato); la
   preemption arbitraria non è un obiettivo di verifica di prima classe. Usa
-  `@lock_ordering` per dimostrare l'assenza di deadlock per strutture specifiche.
+  `@lock_level(level: N)` e `@lock_order` per verificare l'ordine di
+  acquisizione dei lock per l'assenza di deadlock.
 - **Sostituisce i test.** Le prove coprono la macchina astratta; i test coprono
   quella concreta (precisione dei float, peculiarità del sistema operativo, casi
   limite dell'ABI). Eseguili entrambi.
@@ -562,9 +580,13 @@ che i risultati a valle possano farvi affidamento.
 ## 13. Il catalogo completo dei gate di audit {#13-the-full-audit-gate-catalog}
 
 Ogni affermazione di verifica è ispezionabile meccanicamente. `verum audit`
-espone **54 gate** organizzati in nove fasce (insieme a sei modificatori di
-output e selezione: `--backend`, `--color`, `--details`, `--direct-only`,
-`--format` e `--strict`).
+espone **51 gate di audit individuali** su otto fasce di ispezione più
+l'aggregatore `--bundle` (52 flag di gate in totale), insieme a sette
+modificatori di output e selezione specifici del comando: `--backend`,
+`--details`, `--direct-only`, `--docker` (modificatore del backend container
+per `--cross-format-roundtrip`), `--format`, `--no-coord` (salta l'audit coord
+per singolo teorema attivo per impostazione predefinita durante un `verum audit`
+semplice) e `--strict`.
 
 **Fascia solidità del kernel** (12 gate): `--kernel-rules` ·
 `--kernel-recheck` · `--kernel-soundness` ·
@@ -581,12 +603,12 @@ output e selezione: `--backend`, `--color`, `--details`, `--direct-only`,
 **Fascia framework + citazioni** (10 gate): `--framework-axioms` ·
 `--framework-conflicts` · `--framework-soundness` ·
 `--foundation-profiles` · `--accessibility` · `--soundness-iou` ·
-`--dependent-theorems &lt;axiom&gt;` · `--apply-graph` ·
+`--dependent-theorems <axiom>` · `--apply-graph` ·
 `--bridge-discharge` · `--bridge-admits`.
 
-**Fascia igiene + coerenza** (8 gate): `--hygiene` ·
+**Fascia igiene + coerenza** (7 gate): `--hygiene` ·
 `--hygiene-strict` · `--coord` · `--coord-consistency` ·
-`--no-coord` · `--coherent` · `--epsilon` · `--proof-honesty`.
+`--coherent` · `--epsilon` · `--proof-honesty`.
 
 **Fascia cross-format + esportazione** (3 gate): `--round-trip` ·
 `--cross-format` · `--owl2-classify`.
@@ -595,14 +617,14 @@ output e selezione: `--backend`, `--color`, `--details`, `--direct-only`,
 `--ar-roadmap` · `--manifest-coverage` · `--mls-coverage` ·
 `--verify-ladder` · `--ladder-monotonicity`.
 
-**Fascia strumenti** (3 gate): `--proof-term-library` ·
-`--signatures` · `--docker`.
+**Fascia strumenti** (2 gate): `--proof-term-library` ·
+`--signatures`.
 
 **Fascia stdlib precompilata + registro** (5 gate):
 `--stdlib-layers` (classificazione a strati sull'archivio incorporato) ·
 `--proof-archive` (decodifica la tabella `theorems` dell'archivio e ne
 risolve nuovamente ciascuna voce) · `--cross-format-roundtrip` (roundtrip per
-teorema su ogni `@theorem` / `@lemma` / `@corollary`) ·
+teorema su ogni `theorem` / `lemma` / `corollary`) ·
 `--trust-extension-report` (istantanea per regola di proved/admitted) ·
 `--attribute-registry` (esporta ogni attributo noto al compilatore, con
 destinazioni e arità).
@@ -654,9 +676,11 @@ Riepilogo dei componenti di verifica in questa sezione:
   Π/Σ/identità; la sua autorità è separata dai meccanismi `CoreTerm` più ampi.
 - **Confronto NbE** — un algoritmo alternativo con sintassi condivisa e helper
   per i livelli di universo.
-- **Attestazione SMT** — controlli su involucro e obbligo con fiducia
-  esplicita nel risolutore laddove manchi una ricostruzione indipendente della
-  derivazione.
+- **Involucri dei certificati SMT** — `replay_smt_cert` valida lo schema
+  dell'involucro, il backend, il tag della regola e l'hash dell'obbligo prima
+  di restituire `Err(KernelError.UnsupportedSmtCertificate)`; le tracce del
+  risolutore non vengono rieseguite né ritenute fidate come derivazioni di
+  prova del kernel.
 - **Inventari di fondazione e riflessione** — requisiti dichiarati e controlli
   di policy, distinti dalle prove di coerenza.
 - **Logica di separazione e attestazione del compilatore** — obblighi espliciti
@@ -666,13 +690,15 @@ Riepilogo dei componenti di verifica in questa sezione:
 
 **Output**
 
-- **Esportazione delle prove** — dichiarazioni specifiche per target e
-  traduzioni supportate del corpo, mantenendo segnaposti e obblighi di
-  corrispondenza dell'enunciato; vedi [Esportazione delle prove](./proof-export.md).
+- **Esportazione (`verum export`)** — supporta `typed-ir` (AST tipizzato
+  con versione per singolo file) e `owl2-fs` (ontologia OWL 2); rifiuta i
+  formati di assistenti alla dimostrazione esterni (`lean`, `coq`, `agda`,
+  `dedukti`, `metamath`) con codice d'uscita `106` prima di scrivere qualsiasi
+  output; vedi [Esportazione delle prove](./proof-export.md).
 - **Estrazione di programmi** — sollevamento di Curry-Howard di prove
   costruttive in codice eseguibile (Verum / OCaml / Lean / Coq) tramite
   `@extract` / `@extract_witness` / `@extract_contract` oltre alla direttiva
-  `realize="&lt;fn&gt;"` per i wrapper di binding nativi.
+  `realize="<fn>"` per i wrapper di binding nativi.
 
 **Osservabilità**
 
@@ -682,14 +708,16 @@ Riepilogo dei componenti di verifica in questa sezione:
   `--solver-protocol` / `--lsp-mode` collegati attraverso ogni adattatore di
   risolutore.
 - **Stdlib `core.verify`** — superficie rivolta all'utente che rispecchia i
-  tipi `VerificationLevel` / `ProofAttempt` / `VerificationOutcome` / involucro
-  del certificato del compilatore.
+  tipi `VerificationLevel` / `ProofAttempt` / `VerificationOutcome` /
+  `CoherenceCert` / involucro del certificato del compilatore.
 - **Involucro `SmtCertificate` (schema v1)** — gate `schema_version`,
   `verum_version` + `created_at` + `metadata` in formato libero, validazione
-  meccanica dello schema al replay.
-- **Catalogo di audit a 54 gate** — nove fasce di ispezione con report JSON
-  strutturati e un aggregatore `--bundle` che registra ricevute di esecuzione
-  per singola corsa (`l4_load_bearing: false`).
+  meccanica dello schema prima del rifiuto con `UnsupportedSmtCertificate` al
+  replay.
+- **Catalogo dei gate di audit** — 51 gate di ispezione individuali su otto
+  fasce più l'aggregatore `--bundle` che registra ricevute di esecuzione per
+  singola corsa (`l4_load_bearing: false`) e sette modificatori specifici del
+  comando.
 
 ## Vedi anche {#see-also}
 

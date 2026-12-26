@@ -4,7 +4,7 @@ title: "定量型別（Atkey QTT）"
 description: "Verum 文件：定量型別（Atkey QTT）。"
 locale: "zh-tw"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "e06405c8e85d8982"
+canonicalSha256: "5d7386af3a4932ce"
 slug: "/zh-tw/docs/verification/quantitative-types"
 ---
 
@@ -36,7 +36,7 @@ Verum 核心的預設值為 `Many`——若沒有明確的數量標註，綁定�
 標準形式為 `@quantity(...)` 屬性，附加於參數之前：
 
 ```verum
-public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
+public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes, IoError>;
 public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
@@ -67,7 +67,7 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 | `@quantity(affine)` | 拒絕 —— `affine` 是*型別層級*修飾詞（見 §6），而非 Atkey QTT 中的綁定器數量 |
 | `@quantity`（無引數） | 拒絕 —— 缺少必要引數 |
 | `@quantity(0, 1)` | 拒絕 —— 恰好需要一個引數 |
-| `@inline(0)` | 不生效 —— 由於屬性名稱不是 `quantity`，`from_attribute` 回傳 `None` |
+| `@inline(0)` | 不生效 —— 由於屬性名稱不是 `quantity`，`from_attribute` 回傳 `Maybe.None` |
 
 上述每條拒絕路徑都涵蓋在編譯器屬性處理測試套件的剖析器測試固件（fixture）中，因此新增別名（或接受新語法形式）都需要同時修改程式碼並補上配套測試。
 
@@ -78,7 +78,6 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 ### 3.1 檔案控制代碼線性性（q=1） {#3-1-file-handle-linearity-q-1}
 
 ```verum
-@quantity(1)
 public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     let bytes = read_all(f);   // f 恰好使用一次 —— 合法
     bytes
@@ -163,7 +162,7 @@ public fn protocol_step(
 數量與精化子型別以正交方式組合——數量追蹤*使用次數*，而精化追蹤*值的述詞*。兩者可以同時裝飾同一個綁定器：
 
 ```verum
-public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte> { self.len() <= 4096 }) -> Bytes;
 ```
 
 精化檢查（`verum_kernel` 中的 `K-Refine`）與 QTT 使用走訪（`verum_types::qtt_usage`）各自在同一個 AST 節點上運作，彼此互不干擾。
@@ -174,12 +173,12 @@ public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 
 ```verum
 public fn debit_account(
-    @quantity(1) tx: Transaction{state == Open},
+    @quantity(1) tx: Transaction { self.state == TxState.Open },
     amount: Int,
-) -> Transaction{state == Closed};
+) -> Transaction { self.state == TxState.Closed };
 ```
 
-線性紀律確保交易*恰好被消耗一次*（不會雙重花費）；精化則確保進入時狀態為 `Open`、離開時為 `Closed`。Verum 的組合同時提供了 F\* 與 Liquid Haskell 各自擅長的能力。
+線性紀律確保交易*恰好被消耗一次*（不會雙重花費）；精化則確保進入時狀態為 `TxState.Open`、離開時為 `TxState.Closed`。Verum 的組合同時提供了 F\* 與 Liquid Haskell 各自擅長的能力。
 
 ### 5.3 CBGR 記憶體安全 {#5-3-cbgr-memory-safety}
 
@@ -189,7 +188,7 @@ public fn debit_account(
 public fn write_through(
     @quantity(1) handle: FileHandle,
     buf: &checked [Byte],
-) -> Result<()>;
+) -> Result<(), IoError>;
 ```
 
 ### 5.4 上下文系統 {#5-4-context-system}
@@ -229,8 +228,9 @@ Verum 擁有*兩套*與線性性相關的表層語法，很容易混淆：
 ## 7. CLI 工作流程 {#7-cli-workflow}
 
 ```bash
-verum check src/                     # 剖析 @quantity(...) 並執行推論後的 QTT 使用走訪
-verum verify src/                    # 對契約與精化執行形式驗證
+verum check                          # 剖析 @quantity(...) 並執行推論後的 QTT 使用走訪
+verum verify                         # 對專案中的契約與精化執行形式驗證
+verum verify src/main.vr             # 驗證單一 .vr 檔案
 verum audit --epsilon                # @enact (Actic) 獨立於數量之外
 ```
 

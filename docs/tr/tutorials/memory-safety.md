@@ -4,7 +4,7 @@ title: Bellek Güvenliği (CBGR)
 description: Katman 0, Katman 1 ve Katman 2 referanslarını anlamak için üç farklı yoldan çift yönlü bağlı liste oluşturun.
 locale: "tr"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "d8477e3efabb9b81"
+canonicalSha256: "b79f47103863ad0a"
 slug: "/tr/docs/tutorials/memory-safety"
 ---
 
@@ -67,11 +67,11 @@ dolaşma işlemi yalın Katman 0 `&Node<T>` ve `&T` referansları üretir.
 
 ## Adım 2 — Katman 0: yönetilen DLL {#step-2-tier-0-the-managed-dll}
 
-Varsayılan `DllT0` türünü uygulayın:
+Varsayılan `DllT0` türünü `src/t0.vr` içinde uygulayın:
 
 ```verum
 // src/t0.vr
-mount super.lib.*;
+mount cog.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
@@ -118,10 +118,36 @@ implement<T> DllT0<T> {
 }
 ```
 
+Projenin derlenip çalışması için modülleri `src/main.vr` içinde birbirine
+bağlayın:
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
+fn sum(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() {
+        total += *v;
+    }
+    total
+}
+
+fn main() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(10);
+    list.push_front(20);
+    list.push_front(30);
+    print(f"len = {list.len()}, sum = {sum(&list)}");
+}
+```
+
 Çalıştırın:
 
 ```bash
 $ verum run
+len = 3, sum = 60
 ```
 
 `node_iter` içindeki her `&self` ve her `&Node<T>` bir **Katman 0
@@ -160,6 +186,9 @@ açıkça bildirmek istersiniz:
 
 ```verum
 // src/t1.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
     for v in list.iter() {
@@ -181,8 +210,9 @@ C-ABI uyumlu bir yapıya derlenen bir DLL yerleşimi için ham işaretçilere
 
 ```verum
 // src/t2.vr
-mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
-mount core.mem.{Layout, cbgr_alloc};
+mount core.base.protocols.Drop;
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_read, ptr_write};
+mount core.mem.{Layout, cbgr_alloc, cbgr_dealloc};
 
 @repr(C)
 public type RawNode<T> is {
@@ -209,7 +239,7 @@ implement<T> RawDll<T> {
 
     // SAFETY: `self` üzerinde münhasır erişimle çağrılır; hiçbir harici
     //         işaretçi `self.head` ile takma ad (alias) oluşturmaz; ayrılan
-    //         düğümler `cbgr_dealloc` ile geri kazanılır.
+    //         düğümler `Drop` içinde `cbgr_dealloc` ile geri kazanılır.
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
         let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
@@ -227,6 +257,28 @@ implement<T> RawDll<T> {
         }
         self.head = new_node;
         self.len += 1;
+    }
+}
+
+implement<T> Drop for RawDll<T> {
+    fn drop(&mut self) {
+        let mut cur = self.head;
+        while !ptr_is_null(cur as *const RawNode<T>) {
+            // SAFETY: Listedeki her düğüm `cbgr_alloc` ile ayrılmış ve
+            //         `ptr_write` ile başlatılmıştır; `RawDll` her düğüme
+            //         münhasıran sahiptir, dolayısıyla düğümü okuyup çıkarmak
+            //         destek bloğunu `cbgr_dealloc` ile serbest bırakmadan
+            //         önce `T` yıkıcısını çalıştırır.
+            unsafe {
+                let node = ptr_read(cur as *const RawNode<T>);
+                let next = node.next;
+                let _ = cbgr_dealloc(cur as &unsafe Byte);
+                cur = next;
+            }
+        }
+        self.head = null_ptr_mut<RawNode<T>>();
+        self.tail = null_ptr_mut<RawNode<T>>();
+        self.len = 0;
     }
 }
 ```

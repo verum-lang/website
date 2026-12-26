@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — skrip shell bertipe"
 description: "Kerangka kerja skrip shell bertipe milik Verum — literal ShellCommand sh#\"...\", Executor dengan percobaan ulang/batas waktu/batal, komposisi Pipeline dan Transducer, DSL GitCmd/DockerCmd/KubectlCmd, FD dan kunci yang dikelola CBGR, bawaan murni, utilitas teks, prompt, progres, sinyal, dan pembantu skrip."
 status: regression-only
-status_detail: "Uji kesesuaian interpreter mencakup ShellResult/ShellError dan pengamanan ShellFlavour. Bawaan, eksekutor, pekerjaan, pengaliran, utilitas teks, dan DSL memiliki suite yang belum terverifikasi, dan pengiriman injeksi dependensi ShellContext ke exec belum tersambung."
+status_detail: "Uji kesesuaian interpreter mencakup ShellResult/ShellError dan pengamanan ShellFlavour. Bawaan, eksekutor, pekerjaan, pengaliran, utilitas teks, dan DSL memiliki suite yang belum terverifikasi; pengiriman injeksi dependensi ShellContext bercakupan sudah tersambung ke core.shell.exec, ShellCommand, dan Executor."
 slug: /id/docs/stdlib/shell
 locale: "id"
 canonicalId: "stdlib/shell"
-canonicalSha256: "dbce575950f883dd"
+canonicalSha256: "8c640ee273bc4754"
 ---
 
 # `core.shell` — skrip shell bertipe {#core-shell-typed-shell-scripting}
@@ -56,11 +56,11 @@ submodul:
 | Submodul | Ekspor utama |
 | --- | --- |
 | `core.shell.command` | `ShellCommand` (tipe nilai dari literal `sh#"..."`) |
-| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel` |
+| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
 | `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
-| `core.shell.context` | `ShellContext`, `MockLayer`, `MockResponse`, `cd`, `set_env`, `cwd` |
+| `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
 | `core.shell.pipeline` | `Pipeline<A, B>`, `PipelineStage`, `pipeline` |
 | `core.shell.transducer` | `mapping`, `filtering`, `taking`, `dropping`, `taking_while`, `dropping_while`, `dedup_consecutive`, `flat_mapping`, `tap`, `compose`, `compose3`, `identity`, `list_appender`, `counter`, `drain`, `transduce_list`, `transduce_into`, `transduce_stateful` (ditambah `Reducer`, `ReduceResult`, `Transducer`, `StatefulTransducer` dari `core.base.iterator`) |
@@ -84,13 +84,15 @@ submodul:
 
 ### Fungsi eksekutor inti {#core-executor-functions}
 
+Pengirim standar meresolusi `ShellContext` aktif dari tumpukan konteks bercakupan (`current_shell_context()`); padanan `*_in`-nya menerima `&ShellContext` eksplisit tanpa memodifikasi keadaan ambien:
+
 | Fungsi | Tipe kembalian | Perilaku |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | Menjalankan teks perintah melalui `<shell> -c`; menangkap stdout, stderr, dan status keluar. Galat pengiriman menghasilkan hasil sintetis dengan kode keluar `255`. |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Menjalankan teks perintah melalui `<shell> -c`; memunculkan galat pengiriman sebagai `Result.Err`. Proses anak yang selesai mempertahankan status keluarnya (panggil `.ok()?` untuk menolak keluar tak-nol). |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Eksekusi langsung yang meneruskan `args: List<Text>` tanpa interpretasi shell. |
-| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | Eksekusi shell yang dapat dibatalkan; mengirim `SIGTERM` dan setelah `grace` (`0` memakai bawaan 5 dtk) mengirim `SIGKILL`. |
-| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Eksekusi langsung yang dapat dibatalkan dengan jendela tenggang penghentian yang identik. |
+| `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | Menjalankan teks perintah melalui `<shell> -c`; menangkap stdout, stderr, dan status keluar. Galat pengiriman menghasilkan hasil sintetis dengan kode keluar `255`. |
+| `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | Menjalankan teks perintah melalui `<shell> -c`; memunculkan galat pengiriman sebagai `Result.Err`. Proses anak yang selesai mempertahankan status keluarnya (panggil `.ok()?` untuk menolak keluar tak-nol). |
+| `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | Eksekusi langsung yang meneruskan `args: List<Text>` tanpa interpretasi shell. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Eksekusi shell yang dapat dibatalkan; mengirim `SIGTERM` dan setelah `grace` (`0` memakai bawaan 5 dtk) mengirim `SIGKILL`. |
+| `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Eksekusi langsung yang dapat dibatalkan dengan jendela tenggang penghentian yang identik. |
 
 ### `ShellResult` dan `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
@@ -102,7 +104,8 @@ bersifat opsional): `.stdout()`, `.text()` (terpangkas), `.lines()`,
 
 Setiap varian `ShellError` mengekspos bidang publik `command: Text` (juga
 dapat dibaca melalui `.command(&self) -> &Text`) dan mengimplementasikan
-`Display`, `Debug`, `Clone`, dan `Send`:
+`Display`, `Debug`, `Clone`, `PartialEq`, `Eq`, dan `Send` (`NonZeroExit`
+membandingkan `command`, `status.code()`, dan `stderr`):
 
 | Varian `ShellError` | Bidang publik tambahan |
 | --- | --- |
@@ -132,8 +135,10 @@ di dalam blok `unsafe`.
 | --- | --- | --- |
 | `new` | `fn(text: Text) -> ShellCommand` | Membungkus teks perintah yang sudah diamankan |
 | `as_text` | `fn(&self) -> &Text` | Meminjam teks perintah tertangkap untuk diagnostik |
-| `run` | `async fn(&self) -> ShellResult` | Mengeksekusi melalui `sh` |
-| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | Mengeksekusi melalui `sh_check` |
+| `run` | `async fn(&self) -> ShellResult` | Mengeksekusi melalui `sh` di bawah `ShellContext` aktif |
+| `run_in` | `async fn(&self, ctx: &ShellContext) -> ShellResult` | Mengeksekusi melalui `sh_in` di bawah `ShellContext` eksplisit |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | Mengeksekusi melalui `sh_check` di bawah `ShellContext` aktif |
+| `run_check_in` | `async fn(&self, ctx: &ShellContext) -> Result<ShellResult, ShellError>` | Mengeksekusi melalui `sh_check_in` di bawah `ShellContext` eksplisit |
 | `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | Mengeksekusi melalui `sh_with_cancel` |
 | `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | Membatalkan setelah `after` dengan tenggang 5 dtk |
 | `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | Generator asinkron yang menghasilkan baris stdout |
@@ -145,10 +150,14 @@ di dalam blok `unsafe`.
 ### `Executor` dan percobaan ulang (`core.shell.executor`) {#executor-and-retries-core-shell-executor}
 
 `Executor` adalah pembangun tak-berubah (`new`, `with_timeout`, `with_retry`,
-`with_cancel`, `with_grace`, `sh`, `run`, `run_idempotent`). Tanpa kebijakan
-percobaan ulang, `Executor.sh` dan `Executor.run` mengembalikan status proses
-anak yang selesai termasuk keluar tak-nol. Dengan `with_retry(policy)`, keluar
-tak-nol dikonversi menjadi `ShellError.NonZeroExit` dan diteruskan ke
+`with_cancel`, `with_context`, `with_grace`, `sh`, `run`, `run_idempotent`).
+Memanggil `with_context(ctx: ShellContext)` mengikat penimpaan `ShellContext`
+eksplisit sehingga `Executor.sh` dan `Executor.run` mengirim melalui
+`sh_with_cancel_in` / `run_with_cancel_in` tanpa melihat atau memutasi
+tumpukan ambien; bila diabaikan, `Executor` membaca tumpukan `ShellContext` aktif.
+Tanpa kebijakan percobaan ulang, `Executor.sh` dan `Executor.run` mengembalikan
+status proses anak yang selesai termasuk keluar tak-nol. Dengan `with_retry(policy)`,
+keluar tak-nol dikonversi menjadi `ShellError.NonZeroExit` dan diteruskan ke
 `policy.retry_on` selama percobaan masih tersisa (`max_attempts` mencakup
 percobaan awal).
 
@@ -373,7 +382,7 @@ bersama berhitung-referensi lintas tugas asinkron.
 
 ## Konteks, izin, dan `MockLayer` (`context`, `permissions`) {#context-permissions-and-mocklayer-context-permissions}
 
-### `ShellContext` dan pembantu bebas (`core.shell.context`) {#shellcontext-and-free-helpers-core-shell-context}
+### `ShellContext`, tumpukan DI bercakupan, dan pembantu bebas (`core.shell.context`) {#shellcontext-scoped-di-stack-and-free-helpers-core-shell-context}
 
 `ShellContext` membungkus direktori kerja, penimpaan lingkungan aditif,
 dialek shell, biner shell, `PermissionSet`, `MockLayer` opsional, `verbose`,
@@ -382,11 +391,46 @@ dan `dry_run`:
 - **Konstruktor:** `ShellContext.default()`, `ShellContext.for_tests()` (tiruan kosong ketat + `PermissionSet.deny_all()`), `ShellContext.at(path)`, `ShellContext.mock(responses)`, `ShellContext.lenient_mock(responses)`.
 - **Pembangun berantai:** `with_cwd`, `with_env`, `with_flavour`, `with_shell`, `with_permissions`, `with_verbose`, `with_dry_run`.
 - **Pembantu resolusi:** `effective_cwd() -> Maybe<Text>`, `configure_command(&mut Command)`, `resolve_shell() -> Text`, `shell_command_flag() -> Text`.
-- **Pembantu bebas:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext`.
+- **Pembantu bebas:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext` — masing-masing membaca `ShellContext` aktif melalui `current_shell_context()` dan menurunkan salinan yang diperbarui tanpa memutasi keadaan global proses.
 
-:::note{title="Penyambungan eksekusi ShellContext saat ini"}
-`core.shell.exec` saat ini meresolusi konteksnya dengan memanggil `ShellContext.default()` secara internal, dan `cd` / `set_env` / `cwd` juga dibangun dari `ShellContext.default()`. Cakupan `provide ShellContext = ctx;` kustom belum mencegat `sh()`, `sh_check()`, atau `run()`.
-:::
+`core.shell.context` memelihara tumpukan `ShellContext` bercakupan yang aman-utas dan dilindungi `Mutex`, yang dirujuk oleh `sh`, `sh_check`, `run`, `sh_with_cancel`, `run_with_cancel`, `ShellCommand.{run, run_check}`, `Executor` (saat `.with_context(...)` tidak disetel), dan `cwd` / `cd` / `set_env`:
+
+| Fungsi / Tipe | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `current_shell_context` | `fn() -> ShellContext` | Mengembalikan klon cuplikan dari `ShellContext` teratas, jatuh kembali ke `ShellContext.default()` saat tumpukan kosong |
+| `push_shell_context` | `fn(ctx: ShellContext)` | Mendorong `ctx` sebagai `ShellContext` aktif |
+| `pop_shell_context` | `fn() -> Maybe<ShellContext>` | Mengeluarkan dan mengembalikan `ShellContext` yang paling baru didorong, jika ada |
+| `set_shell_context` | `fn(ctx: ShellContext)` | Mengganti `ShellContext` aktif di puncak tumpukan (atau mendorongnya saat tumpukan kosong) |
+| `reset_shell_context` | `fn()` | Membersihkan seluruh bingkai yang terpasang, memulihkan `ShellContext.default()` |
+| `ShellContextGuard` | `affine`; `enter(ctx) -> ShellContextGuard`, `release(mut self)` | Penjaga RAII yang mendorong `ctx` saat masuk dan mengeluarkannya secara otomatis saat `Drop` (atau lebih awal melalui `release()`) |
+| `with_shell_context<R>` | `fn(ctx: ShellContext, body: fn() -> R) -> R` | Menjalankan `body` di dalam `ShellContextGuard.enter(ctx)`, memulihkan konteks sebelumnya saat kembali atau *unwind* |
+
+Untuk tugas asinkron konkuren yang memerlukan isolasi per-tugas tanpa menyentuh tumpukan ambien seluruh proses, teruskan `&ctx` secara eksplisit menggunakan `sh_in`, `sh_check_in`, `run_in`, `sh_with_cancel_in`, `run_with_cancel_in`, `ShellCommand.{run_in, run_check_in}`, atau `Executor.new().with_context(ctx)`.
+
+```verum
+mount core.shell.{
+    ShellContext, ShellContextGuard, with_shell_context,
+    cd, cwd, sh_check, sh_check_in, Executor, ShellError,
+};
+
+async fn run_in_subdir() -> Result<(), ShellError> {
+    // Pemasangan RAII bercakupan pada tumpukan ShellContext aktif:
+    {
+        let _guard = ShellContextGuard.enter(cd(&"/tmp").with_env("APP_ENV", "ci"));
+        let _dir = cwd();
+        let _out = sh_check(&"pwd").await?.ok()?;
+    } // ShellContext sebelumnya dipulihkan di sini
+
+    // Konteks per-panggilan eksplisit (terisolasi per tugas, tanpa mutasi tumpukan ambien):
+    let ctx = ShellContext.at("/tmp").with_dry_run(true);
+    let _dry = sh_check_in(&ctx, &"rm -rf build").await?;
+    let _exec = Executor.new().with_context(ctx).sh(&"echo ok").await?;
+
+    // Pembantu bercakupan sinkron:
+    let _synced_cwd = with_shell_context(ShellContext.at("/tmp"), || cwd());
+    Result.Ok(())
+}
+```
 
 ### Izin shell (`core.shell.permissions`) {#shell-permissions-core-shell-permissions}
 
@@ -421,24 +465,36 @@ Bangun konteks tiruan dari daftar nilai `MockResponse` menggunakan
 `MockResponse.failure(pattern, stderr, code)`:
 
 ```verum
-mount core.shell.context.{ShellContext, MockResponse};
+mount core.shell.{
+    ShellContext, ShellContextGuard, MockResponse,
+    sh_check, sh_check_in, ShellError,
+};
 
-let ctx = ShellContext.mock([
-    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
-    MockResponse.success("docker ps", ""),
-]);
+async fn test_deploy_commands() -> Result<(), ShellError> {
+    let ctx = ShellContext.mock([
+        MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+        MockResponse.success("docker ps", ""),
+    ]);
+
+    // Pengiriman konteks eksplisit (tanpa subproses yang dilahirkan):
+    let status = sh_check_in(&ctx, &"git status").await?.ok()?;
+    assert(status.stdout().contains("On branch main"));
+
+    // Atau pasang pada tumpukan ambien bercakupan agar pembantu bersarang mewarisi mock:
+    let _guard = ShellContextGuard.enter(ctx);
+    let ps = sh_check(&"docker ps").await?.ok()?;
+    assert(ps.is_empty());
+    Result.Ok(())
+}
 ```
 
 `MockLayer.new(responses)` bersifat ketat (`strict_no_match = true`, memunculkan
 `ShellError.SpawnFailed` pada perintah yang tidak cocok);
 `MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` meneruskan
 saat meleset. Pencocokan memeriksa perintah persis terlebih dahulu, lalu
-keterkandungan substring, lalu wildcard `"*"`; `recorded_calls()`
-mengembalikan log perintah yang dikirim.
-
-:::caution{title="Belum tersambung ke sistem konteks"}
-Karena `core.shell.exec` saat ini meresolusi `ShellContext.default()` secara internal, `provide ShellContext = ctx;` belum mencegat `sh()` atau `sh_check()`. Hingga penyambungan pengiriman konteks mendarat, bangun dan panggil `MockLayer.dispatch(&cmd)` secara eksplisit dalam pengujian, serta periksa hasilnya melalui pengakses `ShellResult`.
-:::
+keterkandungan substring, lalu wildcard `"*"`. Saat menggerakkan `MockLayer`
+secara langsung dalam uji unit melalui `mock.dispatch(&cmd)`,
+`mock.recorded_calls()` mengembalikan log perintah yang dikirim.
 
 ## Pekerjaan latar belakang dan pengaliran (`jobs`, `stream`) {#background-jobs-and-streaming-jobs-stream}
 

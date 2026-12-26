@@ -4,7 +4,7 @@ title: "Chứng minh"
 description: "Tài liệu Verum: Chứng minh."
 locale: "vi"
 canonicalId: "verification/proofs"
-canonicalSha256: "f51d4da76e665320"
+canonicalSha256: "c7ec3f77159fe006"
 slug: "/vi/docs/verification/proofs"
 ---
 
@@ -69,7 +69,7 @@ Quy tắc `tactic_name` trong văn phạm liệt kê các tên sau:
 | `contradiction` | suy ra sai (false) từ tập giả thiết |
 | `induction x`   | quy nạp cấu trúc trên `x` |
 | `cases x`       | phân tích trường hợp trên `x` |
-| `rewrite [= lemma]` | viết lại bằng một bổ đề |
+| `rewrite lemma` / `rewrite < lemma` | viết lại bằng một bổ đề (tùy chọn `<` đảo chiều; tùy chọn `at h` nhắm tới một giả thiết; `rw` là dạng viết tắt) |
 | `unfold name`   | mở rộng một định nghĩa |
 | `apply lemma`   | áp dụng một bổ đề có tên |
 | `exact term`    | đóng mục tiêu bằng hạng tử đã cho |
@@ -100,12 +100,12 @@ focus(n) { T }               // chỉ áp dụng T cho mục tiêu số n
 have   h : T by ...          // đưa vào giả thiết cục bộ kèm chứng minh
 show   goal                  // khẳng định điều đang chứng minh
 suffices T by ...            // quy về việc chứng minh T
-obtain (a, b) by ex          // phân rã một lượng từ tồn tại
+obtain (a, b) from ex        // phân rã một lượng từ tồn tại
 qed                          // đóng mục tiêu hiện tại (kết thúc)
 ```
 
-Người dùng có thể mở rộng tập này bằng chiến thuật tùy chỉnh thông qua
-`@tactic meta fn` (xem **Khả năng mở rộng chiến thuật** bên dưới).
+Người dùng có thể mở rộng tập này thông qua từ khóa khai báo `tactic`
+(xem **Khả năng mở rộng chiến thuật** bên dưới).
 
 ## `calc` — suy luận đẳng thức {#calc-equational-reasoning}
 
@@ -141,8 +141,8 @@ Hệ thống phân loại quy tắc đầy đủ liệt kê 38 quy tắc nhân c
 [nhân tin cậy](/vi/docs/architecture/trusted-kernel) để biết danh sách đầy đủ
 và ranh giới thực thi chính xác (hiện tại `HComp` và `Glue` có tên trả về
 `UnsupportedCubical`, và `replay_smt_cert` xác thực phong bì chứng chỉ cùng
-mã băm nghĩa vụ trước khi trả về `KernelError::UnsupportedSmtCertificate`
-cho đến khi cơ chế tái dựng từng quy tắc có kiểm tra sẵn sàng). Cơ chế
+mã băm nghĩa vụ trước khi trả về `Err(KernelError.UnsupportedSmtCertificate)` — chứng chỉ SMT không được tin cậy
+hay phát lại trong nhân). Cơ chế
 phát lại chứng minh đóng khả chuyển (`verum-native/1` và tùy chọn
 `verum-native-funext/1`) chạy qua bộ kiểm tra kép phép thế + NbE của
 `verum_proof`, còn các định lý cấp cao nhất chính xác (bao gồm giả thiết
@@ -156,13 +156,16 @@ hoặc tạo ra một hạng tử sai kiểu và bị nhân chứng minh từ ch
 
 `@verify(certified)` còn chạy thêm bước kiểm chứng chéo thông qua một
 kỹ thuật kiểm chứng trực giao (qua `solve_cross_validate` trong
-`verum_smt::backend_switcher`) và khi thành công sẽ phát ra tệp
-`.verum-cert` mang theo hạng tử chứng minh cùng danh sách phụ thuộc
-tiên đề khung (framework-axiom). Xem
+`verum_smt::backend_switcher`) và các kiểm tra hình thành nhân. Chứng chỉ
+chứng minh gốc đóng sử dụng định dạng `.vproof` / `verum-native/1` được
+kiểm tra lại qua `verum check-proof`. Lưu ý rằng `verum export` hỗ trợ
+`typed-ir` và `owl2-fs` và từ chối các định dạng trợ lý chứng minh bên ngoài
+(Lean, Coq, Agda, Dedukti, Metamath) với mã thoát `106` trước khi ghi bất kỳ
+tệp nào — xem [Xuất chứng minh](./proof-export.md). Xem
 **[Kiến trúc → nhân tin cậy](/vi/docs/architecture/trusted-kernel)**
 để biết bộ quy tắc đầy đủ và
-**[Tiên đề khung](/vi/docs/verification/framework-axioms)** để biết các
-kết quả được tiên đề hóa xuất hiện như thế nào trong phong bì chứng chỉ.
+**[Tiên đề khung](/vi/docs/verification/framework-axioms)** để biết cách các
+kết quả được tiên đề hóa được kiểm toán xuyên suốt một kho ngữ liệu.
 
 ## Mã byte mang theo chứng minh {#proof-carrying-bytecode}
 
@@ -208,8 +211,8 @@ lemma map_length<A, B>(xs: List<A>, f: fn(A) -> B):
 ```verum
 lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
     proof by cases x {
-        case None    => qed
-        case Some(n) => qed
+        case Maybe.None    => qed
+        case Maybe.Some(n) => qed
     }
 }
 ```
@@ -228,17 +231,28 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## Khả năng mở rộng chiến thuật {#tactic-extensibility}
 
-Người dùng có thể định nghĩa các chiến thuật tùy chỉnh thông qua `meta fn` (xem
-**[Siêu lập trình](/vi/docs/language/meta/overview)**):
+Người dùng có thể định nghĩa các chiến thuật tùy chỉnh có thể tái sử dụng bằng từ khóa
+khai báo `tactic` (`grammar/verum.ebnf` `tactic_decl`):
 
 ```verum
-@tactic
-meta fn my_tactic(goal: quote) -> quote { ... }
+tactic ring_then_smt() {
+    first {
+        ring;
+        simp;
+        smt
+    }
+}
 
-theorem foo() -> ... {
-    by my_tactic;
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_then_smt()
 }
 ```
+
+Xem **[DSL chiến thuật](./tactic-dsl.md)** để biết chiến thuật có tham số hóa,
+đại số bộ tổ hợp, các phần tử nguyên thủy siêu lập trình và thư viện chiến thuật
+chuẩn (`core.proof.tactics`).
 
 ## Xem thêm {#see-also}
 

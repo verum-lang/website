@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Tworzenie zweryfikowanej usługi HTTP/3
-description: Przewodnik krok po kroku — konfiguracja certyfikatu TLS 1.3, powiązanie serwera QUIC, obsługa żądań, obserwowalność — na stosie warp w czystym Verum.
+description: Przewodnik krok po kroku — konfiguracja certyfikatu TLS 1.3, powiązanie serwera QUIC, obsługa żądań, strumieniowanie i obserwowalność — na stosie Weft i HTTP/3 w czystym Verum.
 locale: "pl"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d5a4f74c06e0e10c"
+canonicalSha256: "1494d9a4d0b80ab1"
 slug: "/pl/docs/tutorials/h3-service"
 ---
 
@@ -14,24 +14,26 @@ slug: "/pl/docs/tutorials/h3-service"
 Serwer akceptuje szyfrowane strumienie QUIC na swoim gnieździe UDP. Klient ufający certyfikatowi może wynegocjować `h3`, wysłać wiele żądań i odebrać odpowiedź w każdym strumieniu żądania.
 :::
 
-
 **Czas: 75 minut. Wymagania wstępne: [Hello, World](/pl/docs/getting-started/hello-world),
 [Serwer HTTP/3 — receptura](/pl/docs/cookbook/h3-server), [Wzorce uściślania](/pl/docs/cookbook/refinements).**
 
-Zbudujemy `tickr` — niewielką usługę strumienia zdarzeń, która akceptuje
-subskrypcję klienta pod adresem `POST /subscribe`, a następnie przesyła zdarzenia
-`Server-Sent Events` przez pojedynczy strumień QUIC. Po drodze:
+Zbudujemy `tickr` — zwięzłą usługę HTTP/3 z punktami końcowymi zdrowia i
+metryk Prometheusa oraz walidowanym punktem końcowym subskrypcji. Po drodze:
 
-- Wygenerujemy samopodpisany certyfikat TLS 1.3 i skonfigurujemy
-  łańcuch zaufania serwera.
-- Powiążemy `H3Server` i uruchomimy jego nasłuchiwanie QUIC.
-- Użyjemy typów uściślających dla tematu subskrypcji (zamiast zwykłych napisów).
-- Prześlemy strumieniowo odpowiedzi przez rozgałęzienie ograniczone za pomocą `nursery`.
-- Sprawdzimy punkt końcowy Prometheus ze statystykami QUIC + H3.
+- Wygenerujemy samopodpisany certyfikat TLS 1.3 z kluczem Ed25519 i
+  skonfigurujemy `ServerOptions`.
+- Powiążemy `H3Server` i zaimplementujemy `H3Handler` nad `H3Request` oraz
+  `H3Response`.
+- Zamodelujemy tematy subskrypcji jako typy uściślające (zamiast zwykłych napisów).
+- Zaimplementujemy strumieniowane ciała odpowiedzi za pomocą `H3StreamingResponse`,
+  `H3StreamWriter` oraz `H3DataSink`.
+- Udostępnimy metryki Prometheusa za pomocą `WeftMetricsRegistry` i `MetricsLayer`
+  oraz połączymy aplikacje Weft z HTTP/3 poprzez `WeftH3Server`.
 
-Cały stos napisany jest w czystym Verum — bez rustls i bez quiche. Każdy bajt na łączu
-przechodzi przez `core.net.tls13.handshake`, `core.net.quic.frame` oraz
-`core.net.h3.qpack`, wspierane twierdzeniami weryfikacyjnymi V1–V10.
+Cały stos napisany jest w czystym Verum — bez żadnej zewnętrznej biblioteki TLS ani QUIC.
+Każdy bajt na łączu przechodzi przez `core.net.tls13.handshake`,
+`core.net.quic.frame` oraz `core.net.h3.qpack`, wspierane twierdzeniami
+weryfikacyjnymi V1–V10.
 
 ## 1. Szablon projektu {#1-scaffold}
 
@@ -46,17 +48,19 @@ $ cd tickr
 [cog]
 name    = "tickr"
 version = "0.1.0"
-edition = "2026"
-profile = "application"
 
-[dependencies]
-core = { path = "../verum/core" }
+[language]
+profile = "application"
 ```
+
+Biblioteka standardowa `core` jest wbudowana w zestaw narzędzi i nie
+umieszcza się jej w sekcji `[dependencies]`.
 
 ## 2. Certyfikat samopodpisany {#2-self-signed-certificate}
 
-Wygeneruj parę certyfikat + klucz TLS 1.3 podpisaną algorytmem Ed25519 — to nowoczesny
-domyślny wybór, który lista `signature_algorithms` stosu warp oferuje jako pierwszy:
+Wygeneruj certyfikat TLS 1.3 i klucz prywatny podpisany algorytmem Ed25519 —
+domyślnym algorytmem podpisu preferowanym przez uzgadnianie TLS 1.3 w Verum
+(`core.net.tls13`):
 
 ```bash
 $ mkdir -p tls
@@ -66,50 +70,58 @@ $ openssl req -x509 -newkey ed25519 -noenc \
     -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
 ```
 
-Polecenie tworzy `tls/cert.pem` (łańcuch z pojedynczym certyfikatem) oraz `tls/key.pem`
-(klucz prywatny Ed25519). Zweryfikuj za pomocą
+Polecenie tworzy `tls/cert.pem` (łańcuch z jednym certyfikatem) oraz
+`tls/key.pem` (klucz prywatny Ed25519). Zweryfikuj za pomocą
 `openssl x509 -in tls/cert.pem -noout -text` — algorytm podpisu
-wskazuje `ED25519`, a oba wpisy SAN są wymienione. W wdrożeniach produkcyjnych przełącz się
-na proces ACME Let's Encrypt przez `core.security.x509.acme`; w tym
-samouczku para samopodpisana wystarczy.
-
-:::note{title="Dlaczego openssl, a nie podpolecenie verum"}
-Ten krok brzmiał wcześniej `verum cert gen --algorithm ed25519 …`. Zestaw narzędzi
-nie ma polecenia generującego certyfikaty — `verum --help` wymienia
-`check-proof`, `elaborate-proof` oraz `cert-replay`, które dotyczą
-certyfikatów dowodowych warstwy SMT i jądra, a nie X.509. Wywołanie `openssl`
-powyżej tworzy dwa pliki, których oczekuje dalsza część samouczka.
-:::
+wskaże `ED25519`, a oba wpisy SAN będą widoczne. Na potrzeby wdrożeń
+produkcyjnych pozyskuj certyfikaty podpisane przez urząd CA (na przykład
+przez zewnętrznego klienta ACME) i wczytuj łańcuch PEM za pomocą
+`core.security.x509.credential.Certificate.from_pem_chain`.
 
 ## 3. Typy domenowe {#3-domain-types}
 
-Subskrypcje są adresowane nazwą tematu. Tematy MUSZĄ być
-identyfikatorami z małych liter ASCII (slugami) o długości ≤ 64 znaków — zamodelujmy to jako typ uściślający,
-aby niepoprawne napisy dosłownie nie przeszły kompilacji:
+Subskrypcje są adresowane nazwą tematu. Tematy muszą być małoliterowymi
+identyfikatorami ASCII o długości od 1 do 64 bajtów — zamodeluj to jako
+typ uściślający, aby niepoprawne napisy były odrzucane na granicy:
 
 ```verum
-mount core.*;
+mount core.text.Text;
 
 public type TopicName is Text where
-    Text.len(self) >= 1
-    && Text.len(self) <= 64
+    self.len() >= 1
+    && self.len() <= 64
     && self.chars().all(|c|
         (c >= 'a' && c <= 'z')
         || (c >= '0' && c <= '9')
         || c == '-'
         || c == '_');
+
+public fn parse_topic(raw: Text) -> Result<TopicName, Text> {
+    if raw.len() >= 1
+        && raw.len() <= 64
+        && raw.chars().all(|c|
+            (c >= 'a' && c <= 'z')
+            || (c >= '0' && c <= '9')
+            || c == '-'
+            || c == '_')
+    {
+        Result.Ok(raw)
+    } else {
+        Result.Err("topic must be 1..=64 chars of [a-z0-9_-]")
+    }
+}
 ```
 
-Backend SMT odrzuca każdą konstrukcję, w której predykat zawodzi;
-testy jednostkowe nie muszą walidować niezmiennika typu — zrobił to
-system typów.
+Po skonstruowaniu wartości `TopicName` dalsze procedury obsługi nie muszą
+jej ponownie walidować — uściślenie podróżuje razem z typem.
 
 ## 4. Szkielet serwera {#4-server-scaffold}
 
-Zbuduj `ServerOptions` z łańcuchem certyfikatów DER (od liścia) oraz
-`Heap<dyn CertSigner>`. Podpisujący dostarcza swój schemat podpisu i podpisuje
-transkrypt uzgadniania (handshake transcript). Z tymi opcjami poniższy przykład wiąże
-interfejs pętli zwrotnej (loopback) i zwraca numer portu po zamknięciu punktu końcowego.
+Zbuduj `ServerOptions` z łańcuchem certyfikatów DER zaczynającym się od
+liścia (wczytanym przez `Certificate.from_pem_chain` i skonwertowanym za
+pomocą `.der_bytes()`) oraz `Heap<dyn CertSigner>`, który podpisuje
+transkrypt uzgadniania TLS 1.3. Z tymi opcjami `H3Server.bind` otwiera
+gniazdo UDP:
 
 ```verum
 mount core.net.h3.server.{H3Server, H3ServerError, ServerOptions};
@@ -125,205 +137,222 @@ async fn bound_port(options: ServerOptions) -> Result<Int, H3ServerError> {
 
 ## 5. Obsługa żądań {#5-request-handling}
 
-Do `server.run` przekazywane jest synchroniczne wywołanie zwrotne. Dla poniższej asynchronicznej obsługi żądań zaimplementuj `H3Handler.serve` i przekaż ją do `server.run_with` jako `Heap<dyn H3Handler>`. Serwer wysyła zwróconą treść odpowiedzi w strumieniu żądania.
+Do `server.run` można przekazać synchroniczne wywołanie zwrotne
+`fn(H3Request) -> H3Response`. Dla asynchronicznych procedur obsługi
+zaimplementuj `H3Handler.serve` i przekaż `Heap<dyn H3Handler>` do
+`server.run_with`.
+
+`H3Request` utrzymuje swoje pola jako prywatne i przenosi własność przez
+`req.into_parts()` (lub pożycza ładunek przez `req.body_bytes()`).
+`H3Response` udostępnia `H3Response.ok(body: List<Byte>)`,
+`H3Response.status(code: UInt16)` oraz łańcuchowe
+`.with_header(name: Text, value: Text)`:
 
 ```verum
-async fn handle(req: H3Request) -> H3Response {
-    match (req.method(), req.path().as_str()) {
-        (H3Method.Get, "/healthz") =>
-            H3Response.ok(f"ok".as_bytes().to_list()),
+mount core.net.h3.request.{H3Method, H3Request, H3Response};
+mount core.net.h3.server.H3Handler;
+mount core.net.weft.metrics.WeftMetricsRegistry;
+mount .self.domain.parse_topic;
 
-        (H3Method.Get, "/metrics") =>
-            H3Response.ok(prometheus_expose())
-                .with_header(f"content-type", f"text/plain; version=0.0.4"),
+public type TickrHandler is {
+    metrics: Shared<WeftMetricsRegistry>,
+};
 
-        (H3Method.Post, "/subscribe") =>
-            handle_subscribe(req).await,
+implement H3Handler for TickrHandler {
+    async fn serve(&self, req: H3Request) -> H3Response {
+        let (method, _scheme, _authority, path, _headers, body) = req.into_parts();
+        self.metrics.counter(&Text.from("tickr_requests_total")).incr();
 
-        _ =>
-            H3Response.status(404_u16),
+        match (method, path.as_str()) {
+            (H3Method.Get, "/healthz") =>
+                H3Response.ok("ok".into_bytes())
+                    .with_header("content-type", "text/plain; charset=utf-8"),
+
+            (H3Method.Get, "/metrics") => {
+                let text = self.metrics.render_prometheus();
+                H3Response.ok(text.into_bytes())
+                    .with_header("content-type", "text/plain; version=0.0.4")
+            }
+
+            (H3Method.Post, "/subscribe") =>
+                handle_subscribe(body).await,
+
+            _ =>
+                H3Response.status(404_u16),
+        }
     }
+}
+
+async fn handle_subscribe(body: List<Byte>) -> H3Response {
+    let raw = match Text.from_utf8(body.as_slice()) {
+        Result.Ok(t)  => t.trim(),
+        Result.Err(_) => return H3Response.status(400_u16),
+    };
+    let topic = match parse_topic(raw) {
+        Result.Ok(t)  => t,
+        Result.Err(_) => return H3Response.status(400_u16),
+    };
+
+    let ack = f"data: {{\"subscribed\":\"{topic}\"}}\n\n";
+    H3Response.ok(ack.into_bytes())
+        .with_header("content-type", "text/event-stream")
+        .with_header("cache-control", "no-cache")
 }
 ```
 
-:::warning{title="`H3Response.ok()` przyjmuje treść odpowiedzi; metody `.text` / `.bytes` / `.html` nie istnieją"}
-Sprawdzone w `core/net/h3/request.vr:138`. Cały interfejs składa się z czterech metod:
+## 6. Odpowiedzi strumieniowe {#6-streaming-responses}
 
-```verum
-H3Response.ok(body: List<Byte>) -> H3Response
-H3Response.status(code: UInt16) -> H3Response
-H3Response.with_header(name: Text, value: Text) -> H3Response   // możliwość łączenia w łańcuch
-H3Response.to_field_list(&self) -> List<QpackHeaderField>
-```
-
-Zatem `H3Response.ok()` bez argumentu nie kompiluje się, a metody budujące
-`.text(…)` / `.bytes(…)` / `.html(…)`, które te przykłady łączą łańcuchowo,
-nie są zdefiniowane — `` no method named `text` found for type `H3Response` ``. Zapis,
-który kompiluje się dzisiaj:
-
-```verum
-let body: List<Byte> = "ok".as_bytes().to_list();
-```
-
-| | |
-|---|---|
-| `H3Response.ok(body)` |  |
-| `H3Response.status(404 as UInt16).with_header("x-k", "v")` |  |
-
-Poniższe przykłady pozostawiono w pierwotnej formie zamiast
-ich przepisywać: kształt, który pokazują — przyjmująca treść metoda `ok` oraz łańcuch
-metod budujących — jest docelowym API, a mechaniczne podstawienie sprawiłoby,
-że by się kompilowały, ucząc jednak projektu, który nie został jeszcze ustalony.
+:::caution{title="Buforowane H3Handler.serve a strumieniowe H3StreamingResponse"}
+`H3Handler.serve` zwraca buforowane `H3Response`, które przechowuje całe
+swoje ciało jako `List<Byte>`. Długowieczne lub porcjowane ciała odpowiedzi —
+takie jak Server-Sent Events czy duże pobierania — korzystają z
+`H3StreamingResponse`, `H3StreamWriter` oraz `H3DataSink` z modułu
+`core.net.h3.streaming`. Moduł dostarcza również `BytesWriter` (opakowujący
+posiadane na własność `List<Byte>`) oraz `CallbackWriter` (pobierający
+porcje z wywołania zwrotnego `fn() -> Maybe<List<Byte>> + Send`).
 :::
 
-## 6. Strumieniowa subskrypcja {#6-streaming-subscribe}
-
-:::caution{title="Wysokopoziomowy handler zwraca buforowaną odpowiedź"}
-`H3Handler.serve` zwraca `H3Response`, który przyjmuje posiadaną listę bajtów (`List<Byte>`).
-Metoda budująca `.streaming(...)` w poniższym szkicu jest niedostępna. Osobny moduł
-`core.net.h3.streaming` udostępnia typ `H3StreamingResponse`. Jego obiekt zapisujący
-implementuje `H3StreamWriter`. Wbudowany `BytesWriter` przyjmuje listę bajtów,
-a `CallbackWriter` pobiera kolejne fragmenty z wywołania zwrotnego.
-:::
-
-Udane wywołanie `/subscribe` przekształca strumień w długotrwałe
-źródło zdarzeń. Serwer wysyła porcje `data: {...}\n\n`, dopóki
-klient nie zamknie swojej połowy połączenia:
+Zaimplementuj `H3StreamWriter`, aby emitować zdarzenia SSE do `H3DataSink`
+z kontrolą przepływu (backpressure):
 
 ```verum
-async fn handle_subscribe(mut req: H3Request) -> H3Response {
-    let body = &req.body;          // pole `List<Byte>`, a nie metoda
-    let topic_text = match Text.from_utf8(body.as_slice()) {
-        Ok(t) => t,
-        Err(_) => return H3Response.status(400_u16),
-    };
-    let topic: TopicName = match TopicName.from_text(topic_text) {
-        Ok(t) => t,
-        Err(_) => return H3Response.status(400_u16),
-    };
+mount core.net.h3.error.H3Error;
+mount core.net.h3.streaming.{H3DataSink, H3StreamWriter, H3StreamingResponse};
+mount .self.domain.TopicName;
 
-    // JESZCZE NIEDOSTARCZONE — zobacz ostrzeżenie powyżej. `H3Response` nie ma
-    // `.streaming(…)`: treść jest listą `List<Byte>` przekazywaną do `ok` od razu.
-    // Ten blok pokazuje zamierzony kształt takiego interfejsu.
-    H3Response.ok(List.new())
-        .with_header(f"content-type", f"text/event-stream")
-        .with_header(f"cache-control", f"no-cache")
-        .streaming(|mut writer| async move {
-            let bus = subscribe(&topic).await;
-            while let Some(event) = bus.next().await {
-                let payload = f"data: {event.to_json()}\n\n";
-                writer.write_all(payload.as_bytes()).await?;
-            }
-            writer.finish().await
-        })
+public type TopicEventWriter is {
+    topic:  TopicName,
+    events: List<Text>,
+};
+
+implement H3StreamWriter for TopicEventWriter {
+    async fn write_to(&mut self, sink: &mut H3DataSink) -> Result<(), H3Error> {
+        for payload in &self.events {
+            let frame = f"data: {{\"topic\":\"{self.topic}\",\"event\":{payload}}}\n\n";
+            sink.write_text(&frame).await?;
+        }
+        Result.Ok(())
+    }
+}
+
+public fn sse_response(topic: TopicName, events: List<Text>) -> H3StreamingResponse {
+    let writer = Heap.new(TopicEventWriter { topic, events }) as Heap<dyn H3StreamWriter>;
+    H3StreamingResponse.ok(writer)
+        .with_header("content-type", "text/event-stream")
+        .with_header("cache-control", "no-cache")
 }
 ```
 
 ## 7. Ciśnienie zwrotne (backpressure) {#7-backpressure}
 
-`H3DataSink.with_drain(initial_credit, token)` zwraca obiekt zapisujący oraz uchwyt
-transportowy współdzielące jedno okno bajtowe. Obiekt zapisujący przyjmuje zapożyczony wycinek
-przez `write` lub posiadaną listę bajtów przez `write_chunk`. Gdy dane wejściowe przekraczają
-okno, obiekt zapisujący kolejkuje prefiks i czeka na kolejny kredyt.
+`H3DataSink.with_drain(initial_credit, token)` zwraca pisarza (`H3DataSink`)
+oraz uchwyt transportowy (`H3DataDrain`) współdzielące jedno okno bajtowe.
+Pisarz przyjmuje pożyczony wycinek przez `write`, tekst UTF-8 przez
+`write_text` lub posiadaną na własność listę bajtów przez `write_chunk`. Gdy
+dane wejściowe przekraczają dostępny kredyt, pisarz kolejkuje prefiks i
+oczekuje na dodatkowy kredyt.
 
-Transport wywołuje `take_pending()`, aby pobrać zakolejkowane bajty w kolejności.
-Po udanym zapisie transportowym zwraca liczbę zaakceptowanych bajtów przez
-`acknowledge(count)`. Anulowanie odpływu (drain) lub jego tokena powoduje, że oczekujący
-obiekt zapisujący zwraca `H3Error.StreamCancelled`.
+Transport wywołuje `take_pending()`, aby pobrać zakolejkowane bajty w
+kolejności. Po zapisaniu ich do strumienia QUIC zwraca kredyt wywołaniem
+`acknowledge(count)`. Anulowanie uchwytu drain lub jego `CancellationToken`
+powoduje, że oczekujący pisarz zwraca `Result.Err(H3Error.StreamCancelled)`.
 
-Adapter Weft korzysta z tego okna podczas emitowania odpowiedzi strumieniowej.
-Wysyła nagłówki końcowe (trailers) i zamyka strumień po powodzeniu zapisującego.
-Powyższe handlery `core.net.h3.server` zwracają buforowane treści jako `H3Response`.
+Adapter Weft HTTP/3 korzysta z tego okna podczas emitowania odpowiedzi
+strumieniowych, a następnie emituje nagłówki końcowe (trailers) i zamyka
+strumień po zwróceniu `Result.Ok(())` przez pisarza.
 
-## 8. Obserwowalność {#8-observability}
+## 8. Obserwowalność i integracja z Weft {#8-observability-and-weft-integration}
 
-:::caution{title="Brak statystyk dla pojedynczych połączeń na serwerze"}
-`H3Server` nie ma metody `stats()` i nigdzie pod `core/net/h3` nie ma
-rekordu statystyk:
+Metryki są zbierane poprzez `core.net.weft.metrics`:
+`WeftMetricsRegistry` śledzi nazwane liczniki (`counter`) oraz milisekundowe
+histogramy opóźnień (`histogram`), renderuje tekstowy format ekspozycji
+Prometheusa przez `render_prometheus()` oraz udostępnia deterministyczne
+migawki przez `counter_snapshot()` i `histogram_snapshot()`.
 
-```
-grep -rl Stats core/net/h3/ --include='*.vr' | wc -l    # 0
-```
- `active_connections`, `requests_total` oraz
-`qpack_static_hit_ratio` zostały wymyślone wraz z nią. To, co posiada `H3Server`,
-to `ServerOptions` (`from_cert`, `with_alpn`, `with_idle_timeout`) oraz
-pętla obsługi; zliczanie realizuje rejestr weft opisany poniżej.
-:::
-
-Punkt końcowy odczytu dla Prometheusa:
-
-Nie ma `core.net.h3.stats_prometheus` — HTTP/3 nie dostarcza własnego
-modułu metryk. Interfejs Prometheusa zapewnia rejestr weft, a zasila go
-`MetricsLayer`:
+Podczas udostępniania `Handler` lub `Router` z Weft przez HTTP/3 opakuj go
+w `MetricsLayer` i zamontuj na `WeftH3Server` (`core.net.weft.h3`):
 
 ```verum
-mount core.net.weft.metrics.{WeftMetricsRegistry, MetricsLayer};
+mount core.net.weft.h3.{WeftH3Config, WeftH3Server};
+mount core.net.weft.metrics.{MetricsLayer, WeftMetricsRegistry};
+mount core.net.weft.service.Layer;
+mount core.net.weft.router.Router;
+mount core.net.tls13.handshake.server_sm.CertSigner;
 
-fn prometheus_expose(registry: &WeftMetricsRegistry) -> Text {
-    registry.render_prometheus()
+async fn serve_weft_h3(
+    router: Router,
+    cert_chain: List<List<Byte>>,
+    signer: Heap<dyn CertSigner>,
+) -> Result<(), Text> {
+    let (metrics_layer, _registry) = MetricsLayer.with_new_registry();
+    let app = metrics_layer.wrap(router);
+
+    let cfg = WeftH3Config.server(cert_chain, signer)
+        .with_max_concurrent_requests(10_000);
+    let server = WeftH3Server.bind(&"0.0.0.0:8443", app, cfg).await?;
+    server.serve().await
 }
 ```
 
-`WeftMetricsRegistry` udostępnia też bezpośrednio `counter(name)`, `histogram(name)`
-oraz ich czytniki `_snapshot` dla wszystkiego, czego warstwa sama nie rejestruje.
-
-Ślady na poziomie łącza rozchodzą się przez `core.tracing` — każdy przetworzony
-pakiet QUIC, każdy przebieg uzgadniania TLS, każdy wpis w dynamicznej tablicy QPACK
-jest spanem, który możesz wysłać do Jaegera / OTEL bez instrumentowania
-kodu handlerów.
+Ślady na poziomie łącza rozchodzą się przez `core.tracing` — przetwarzanie
+pakietów QUIC, przebiegi uzgadniania TLS oraz aktualizacje tablicy QPACK
+emitują spany bez dodatkowej instrumentacji w kodzie procedur obsługi.
 
 ## 9. Testowanie {#9-test-it}
 
 ```bash
 $ verum run src/main.vr &
-tickr listening on [::]:8443
+tickr listening on 0.0.0.0:8443
 
 # W drugim terminalu — za pomocą curl z HTTP/3.
 $ curl --http3-only -k https://localhost:8443/healthz
 ok
 
 $ curl --http3-only -k -X POST -d "weather" https://localhost:8443/subscribe
-data: {"topic":"weather","value":12.5,"ts":1714000000}
-data: {"topic":"weather","value":12.7,"ts":1714000005}
-…
+data: {"subscribed":"weather"}
+
+$ curl --http3-only -k https://localhost:8443/metrics
+# TYPE tickr_requests_total counter
+tickr_requests_total 3
 ```
 
-Flaga `--http3-only` wymusza ścieżkę QUIC + H3. Dzięki naszemu stosowi
-w czystym Verum każdy bajt na łączu przechodzi przez kod zweryfikowany co do bajta
-wektorami KAT względem załącznika A RFC 9001 — zachowana jest interoperacyjność z
-`s_client` OpenSSL, quiche, msquic oraz ngtcp2.
+Flaga `--http3-only` wymusza ścieżkę QUIC + HTTP/3. Każdy bajt na łączu
+przechodzi przez moduły TLS 1.3, QUIC i QPACK napisane w czystym Verum,
+które są zgodne z wektorami testowymi z Załącznika A do RFC 9001 pod kątem
+współpracy ze standardowymi klientami HTTP/3.
 
 ## 10. Co jest zweryfikowane, a co nie {#10-what-s-verified-what-isn-t}
 
-Elementy objęte pełnoprawnymi twierdzeniami weryfikacyjnymi:
+Niezmienniki protokołu poparte pokryciem twierdzeń:
 
-| Twierdzenie | Co dowodzi |
-|-------------|------------|
+| Twierdzenie | Czego dowodzi |
+|---|---|
 | V1 | `derive_secret(s, L1, c) ≠ derive_secret(s, L2, c)` dla różnych etykiet |
-| V2 | Licznik generacji KeyUpdate jest monotoniczny, różnica względem partnera ≤ 1 |
-| V3 | `AckRanges.insert(pn)` zachowuje rozłączność i porządek malejący |
+| V2 | Licznik generacji KeyUpdate jest monotoniczny, luka drugiej strony ≤ 1 |
+| V3 | `AckRanges.insert(pn)` zachowuje rozłączność + porządek malejący |
 | V4 | W przestrzeni PN zawsze zachodzi `next_pn > largest_acked` |
 | V5 | Niezmiennik NewReno `cwnd ≥ 2 × MAX_DATAGRAM_SIZE` |
 | V6 | Liczba aktywnych CID ≤ `active_connection_id_limit` |
 | V7 | Budżet antyamplifikacji ≤ 3× odebranych bajtów |
 | V8 | Numer sekwencyjny rekordu AEAD `seq` ściśle monotoniczny w każdym kierunku |
 | V9 | Ograniczenia parametrów transportowych (RFC 9000 §18.2) |
-| V10 | Walidacja łańcucha X.509: niepusty i z kompletnymi krawędziami podpisów |
+| V10 | Walidacja łańcucha X.509: niepusty + pełna krawędź podpisów |
 
-Za co wciąż odpowiadasz jako autor aplikacji:
+Za co nadal odpowiadasz jako autor aplikacji:
 
-- Walidacja schematu tematu i ładunku (pomagają typy uściślające — ale to ty
-  je definiujesz).
-- Autoryzacja (`@cap` w sygnaturze handlera).
-- Semantyka składowania, jeśli utrwalasz stan subskrypcji.
+- Walidacja schematu tematów i ładunku (pomagają typy uściślające, ale to
+  Ty definiujesz predykaty).
+- Autoryzacja (wstrzyknij `using [Auth]` z `core.context.standard` albo
+  egzekwuj kontrolę dostępu w swojej procedurze obsługi / warstwie pośredniej).
+- Semantyka składowania danych, jeśli utrwalasz stan subskrypcji.
 
-## Zobacz też {#see-also}
+## Zobacz także {#see-also}
 
-- [Serwer HTTP/3 — receptury](/pl/docs/cookbook/h3-server) — bardziej zwięzła wersja
-  tego przykładu.
-- [Pakiety QUIC](/pl/docs/stdlib/net/quic/packets) — format na łączu,
-  z którym zgodny jest każdy emitowany bajt.
-- [Uzgadnianie TLS 1.3](/pl/docs/stdlib/net/tls/handshake) — co dzieje się przy
-  pierwszym locie pakietów.
+- [Serwer HTTP/3 — książka kucharska](/pl/docs/cookbook/h3-server) — bardziej
+  zwięzła wersja tego przykładu.
+- [Pakiety QUIC](/pl/docs/stdlib/net/quic/packets) — format przewodowy, z którym
+  zgodny jest każdy emitowany bajt.
+- [Uzgadnianie TLS 1.3](/pl/docs/stdlib/net/tls/handshake) — co dzieje się w
+  pierwszym przebiegu.
 - [Weryfikacja → refleksja uściśleń](/pl/docs/verification/refinement-reflection)
-  — jak sprawdzane są powyższe twierdzenia.
+  — w jaki sposób sprawdzane są powyższe twierdzenia.

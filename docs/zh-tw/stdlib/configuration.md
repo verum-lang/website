@@ -5,7 +5,7 @@ description: "格式無關的組態子系統 — ConfigValue 樞紐、FormatRegi
 status: regression-only
 locale: "zh-tw"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/zh-tw/docs/stdlib/configuration"
 ---
 
@@ -180,7 +180,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC 3339 字串（`coerced_to: "string"`）。 |
 | `ConfigDuration` | `has_duration` | 精簡持續時間文字（`"0s"`、`"Xns"`、`"Xms"`、`"Xs"`、`"Xm"`、`"Xh"`）。 |
 | `ConfigTagged(tag, payload)` | *（一律為有損）* | 剝除標籤並遞迴強制轉型 `payload`（`coerced_to: "untagged-payload"`）。 |
-| 異質 `ConfigArray` | `has_heterogeneous_arrays` | 由元素 `type_name` 字串組成的陣列（`coerced_to: "string-array"`）。 |
+| 異質 `ConfigArray` | `has_heterogeneous_arrays` | 透過 `stringify_config_value` 轉換的字串化元素值陣列（null 為 `""`、布林值為 `"true"`/`"false"`、整數與浮點數為十進位文字、字串為原始文字、位元組為 Base64、時間值為 RFC 3339、持續時間為精簡文字、標籤值為無標籤酬載、巢狀陣列為 `[a, b]`，而巢狀表格為 `{k=v}`；`coerced_to: "string-array"`）。 |
 
 ## 內建格式配接器 {#built-in-format-adapters}
 

@@ -4,7 +4,7 @@ title: Danh mục chiến thuật
 description: "Tài liệu Verum: Danh mục chiến thuật."
 locale: "vi"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "87263d2c8927afd1"
+canonicalSha256: "ca204bf93fca29e7"
 slug: "/vi/docs/tooling/tactic-catalogue"
 ---
 
@@ -82,7 +82,7 @@ Verum tuân theo **nguyên lý LCF**: chỉ một phần lõi nhỏ (nhân chứ
 - Một bước chứng minh do LLM sinh ra (xem **[Giao thức chiến thuật LLM](/vi/docs/tooling/llm-tactic)**) được nhân kiểm tra lại; ảo giác của LLM không thể làm ô nhiễm kho chứng minh.
 - Một trình tự động hóa cấu hình sai (`auto` trả về biểu thức sai) bị bắt ngay tại ranh giới, không phải sau khi chứng minh đã được ghi nhận.
 
-Nhân có kích thước nhỏ (một tập cố định gồm các quy tắc suy diễn — 18 quy tắc trong bề mặt V0 của Verum). Mọi thứ bạn đọc trong trang này đều nằm **bên ngoài** nhân: chiến thuật, bộ tổ hợp, trình đơn giản hóa, bộ tìm kiếm chứng minh. Nhân không quan tâm chiến thuật nào đã tạo ra một biểu thức; nó chỉ kiểm tra xem biểu thức đó có đúng dạng hợp lệ hay không. Sự tách biệt này chính là yếu tố giữ cho ranh giới tin cậy của Verum chặt chẽ.
+Nhân có kích thước nhỏ (một tập cố định gồm các quy tắc suy diễn — 17 quy tắc định kiểu và chuyển đổi trong trình kiểm tra gốc khả chuyển `proof_checker`, 25 quy tắc được kiểm toán hiển thị qua `verum audit --kernel-rules`, và 38 biến thể định kiểu trong `verum_kernel::proof_tree::KernelRule`; xem **[Nhân tin cậy](/vi/docs/verification/trusted-kernel)**). Mọi thứ bạn đọc trong trang này đều nằm **bên ngoài** nhân: chiến thuật, bộ tổ hợp, trình đơn giản hóa, bộ tìm kiếm chứng minh. Nhân không quan tâm chiến thuật nào đã tạo ra một biểu thức; nó chỉ kiểm tra xem biểu thức đó có đúng dạng hợp lệ hay không. Sự tách biệt này chính là yếu tố giữ cho ranh giới tin cậy của Verum chặt chẽ.
 
 ---
 
@@ -188,8 +188,8 @@ Nếu `h` nằm trong phạm vi, `intro` chạy; ngược lại câu lệnh đi�
 Chiến thuật luôn thất bại. Phần tử đơn vị cho `orelse`: `fail || t ≡ t`. Buộc người dùng phải cung cấp một nhánh thành công trong các chuỗi nơi việc trôi qua thành "không làm gì" sẽ là một lỗi:
 
 ```verum
-first { specialised_tactic | fail }
-//      ^^^^^^^^^^^^^^^^^^   ^^^^
+first { specialised_tactic; fail }
+//      ^^^^^^^^^^^^^^^^^^  ^^^^
 //      PHẢI đóng mục tiêu; không có dự phòng.
 ```
 
@@ -219,8 +219,10 @@ ring || nlinarith
 
 Lựa chọn thành công đầu tiên trên một danh sách. Tương đương với `orelse` lồng nhau nhưng dễ đọc hơn khi có từ ba phương án trở lên. Dạng một phần tử thu gọn thành: `first_of([t]) ≡ t`.
 
-```text
-first { refl | assumption | auto | smt }
+```verum
+first { refl; assumption; auto; smt }
+// Cũng chấp nhận dạng danh sách ngăn cách bằng dấu phẩy:
+first [ refl, assumption, auto, smt ]
 ```
 
 ### Nhóm điều khiển (`control`) {#control}
@@ -452,20 +454,23 @@ unknown tactic 'X' — run `verum tactic list` for the full catalogue
 
 ## Cây `mount` của thư viện chuẩn {#standard-library-mount-tree}
 
-Thư viện chuẩn Verum cung cấp bảy mô-đun theo chủ đề nằm dưới `core.proof.tactics`. Mỗi mô-đun xuất các khai báo `tactic` bọc các bộ tổ hợp chuẩn dưới những tên gọi chuyên biệt theo miền:
+Thư viện chuẩn Verum cung cấp tám mô-đun theo chủ đề nằm dưới `core.proof.tactics`. Mỗi mô-đun xuất các khai báo `tactic` bọc các bộ tổ hợp chuẩn dưới những tên gọi chuyên biệt theo miền:
 
 ```verum
 mount core.proof.tactics.basic;        // refl, assumption, trivial, exact, by_axiom
-mount core.proof.tactics.arithmetic;   // ring, omega, linarith, nlinarith, field, norm_num
-mount core.proof.tactics.logical;      // intro, split, left, right, witness, auto, smt, blast
-mount core.proof.tactics.structural;   // induction, destruct, case_analysis, cases
-mount core.proof.tactics.rewrite;      // rewrite, simp, unfold, fold, change
+mount core.proof.tactics.arithmetic;   // omega, linarith, nlinarith, ring, field, norm_num
+mount core.proof.tactics.logical;      // intro, intro_as, split, left, right, witness,
+                                       // auto, smt, blast, by_contradiction
+mount core.proof.tactics.structural;   // induction, destruct, destruct_as, case, cases,
+                                       // induction_on
+mount core.proof.tactics.rewrite;      // simp, simp_with, rewrite, rewrite_reverse,
+                                       // unfold, fold, change, symm, trans, congr
 mount core.proof.tactics.combinators;  // skip, fail, seq, orelse, repeat_n,
                                        // repeat_until_done, first_of, all_goals,
                                        // focus, try_tactic, solve, case_focus,
                                        // per_goal_split
 mount core.proof.tactics.forward;      // have, apply_with
-mount core.proof.tactics.meta;         // quote, unquote, goal_intro
+mount core.proof.tactics.meta;         // quote, unquote, goal_intro, hypotheses_intro
 ```
 
 Một câu lệnh `mount` dạng glob sẽ đưa toàn bộ thư viện vào phạm vi:
@@ -485,7 +490,7 @@ Các chiến thuật do người dùng định nghĩa bằng `tactic` là công 
 ```verum
 // Lối tắt chuyên biệt miền: thử ring, rồi linarith, rồi auto.
 tactic algebra_try() {
-    first { ring | linarith | auto }
+    first { ring; linarith; auto }
 }
 
 // Biến thể giải-hoặc-thất-bại của auto.

@@ -4,7 +4,7 @@ title: Test yazma en iyi uygulamaları
 description: "Verum belgeleri: Test yazma en iyi uygulamaları."
 locale: "tr"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/tr/docs/guides/testing-best-practices"
 ---
 
@@ -69,7 +69,7 @@ my_cog/
 
 `verum test`, `tests/*.vr` dosyalarını özyinelemeli olarak tarar. Her
 dosya bağımsız olarak ayrıştırılır ve derlenir. Dosyanın temel adı test
-çıktısında modül etiketi olur: `tests/arith.vr` → `arith.test_name`.
+çıktısında modül etiketi olur: `tests/arith.vr` → `arith::test_name`.
 
 ### Testleri adlandırma {#naming-tests}
 
@@ -141,12 +141,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 İşlev, PBT üreteçleriyle eşleşen türlendirilmiş parametreler alıyor mu
-(Bool, Int, Float, Text, iyileştirilmiş Int)?
+(Bool, Int, iyileştirilmiş Int, Float, Text, Maybe, Result, List, Ordering, demetler)?
 ├── Evet
 │   ├── Özellik "X tanım kümesindeki TÜM girdiler için P sağlanır" mı?  →  @property
 │   ├── Yalnızca birkaç belirli durum mu?                                →  @test_case (parametreleştir)
 │   └── Elle seçilmiş tek bir durum mu?                                →  @test
-└── Hayır (durum değiştiren, G/Ç bağımlı, async, PBT tarafından desteklenmeyen tür)
+└── Hayır (durum değiştiren, G/Ç bağımlı, async, PBT tarafından desteklenmeyen özel tür)
     └── @test
 ```
 
@@ -159,13 +159,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// elle seçilmiş köşe durumlar — @test_case (satır başına bir tane)
+// elle seçilmiş köşe durumlar — @test_case skaler sabitler alır (Int, Float, Bool, Text)
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // taşma sarar (wrap)
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 değeri Int.MIN değerine sarar
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // durum değiştiren, parametresiz — düz @test
@@ -197,8 +197,14 @@ başarısız girdilerin de geçerli kalacağı** şekilde yazın:
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// İyi — kısıtı gövdede değil, parametre türünde kodlayın.
-// Aşama 2 `List<Int>{ it.len() > 0 }` ifadesini yerel olarak destekleyecektir.
+// İyi — üretilen her girdinin geçerli olması ve `tail` listesinin
+// serbestçe [] değerine küçülebilmesi için ayrı bir baş eleman ve
+// kuyruktan boş olmayan bir liste oluşturun.
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 Şüpheye düştüğünüzde `verum test --filter your_prop` komutunu iki kez
@@ -244,12 +250,12 @@ fn char_count(s: Text, expected: Int) {
 Çıktı:
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← birleşik karakter satırı
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← birleşik karakter satırı
 ```
 
 **Anti-kalıp: tek bir test içinde `for` döngüsü:**
@@ -335,8 +341,8 @@ Hata raporu oluşturun.
 
 ```toml
 [test]
-parallel     = true        # varsayılan: false (belirlenimci sıra)
-timeout_secs = 30          # 0 = test başına zaman aşımı yok
+parallel     = true        # varsayılan: true (seri yürütme için false ayarlayın)
+timeout_secs = 60          # varsayılan: 60; 0 = test başına zaman aşımı yok
 ```
 
 `parallel = true` iken iş parçacığı sayısı için CLI geçersiz kılması
@@ -348,10 +354,11 @@ verum test --test-threads 4    # en fazla 4 işçi ile sınırla
 verum test --test-threads 1    # [test].parallel ayarına rağmen seri çalıştır
 ```
 
-Paralel testler küresel durumu paylaşmamalıdır. Sizinkiler paylaşıyorsa
-`parallel = false` ayarlayın *ve* nedenini `verum.toml` içinde
-belgeleyin. Varsayılanın seri olmasının nedeni, "bunu paralellik mi
-bozdu?" sorusunun bir hata ayıklama hipotezi olmaktan çıkmasıdır.
+Paralel yürütme varsayılan olarak etkindir (`parallel = true`), bu nedenle
+testler değiştirilebilir küresel durumu paylaşmamalıdır. Bir paket
+paylaşılan dış duruma bağımlıysa `verum.toml` içinde `parallel = false`
+ayarlayın (veya `--test-threads 1` geçirin) ve triyaj sırasında
+eşzamanlılığın hemen elenebilmesi için nedenini belgeleyin.
 
 ### Eşzamansız (async) testler {#async-tests}
 
@@ -442,7 +449,7 @@ bölümüne bakın.
 
 ### Neyi takip etmeli {#what-to-track}
 
-Profil dışa aktarma geldiğinde, ham satır kapsamı yerine **dal kapsamına
+Test kapsamlılığını değerlendirirken ham satır kapsamı yerine **dal kapsamına
 (branch coverage)** öncelik verin: tek bir deyim içeren bir `match` kolu
 tek bir girdiyle kapsanabilirken test edilmemiş bir dalı hâlâ
 gizleyebilir. Doğrulama bilincine sahip projelerde dal testini
@@ -472,13 +479,15 @@ iyileştirme sözleşmeleri ve `@property` üreteçleriyle birleştirin.
 ### Kurallar ve uzlaşımlar {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // yineleme başına ek yükü amorti et
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -629,8 +638,8 @@ yukarıdaki testler sisteminizi değil, yardımcıyı test ediyor demektir.
   olsun. Tek bir içe aktarılmış modülü paylaşan 20 test, her biri kendi
   kopyasını içe aktaran 20 dosyadan daha hızlı derlenir.
 - **`@property(runs = …)` proje geneli yerine test bazında kullanın.**
-  Yalnızca fayda sağlayanları artırın; varsayılan 100 hızlıdır ve çoğu
-  durum için yeterlidir.
+  Yalnızca fayda sağlayanları artırın; varsayılan 256 durum
+  (`[test].proptest_cases`) hızlıdır ve çoğu özellik için yeterlidir.
 
 ## Ayrıca bakınız {#see-also}
 

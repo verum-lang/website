@@ -4,7 +4,7 @@ title: Diakrisis Köprü Listesi
 description: "Güvenilir sınır yüzeyi — ön baskıya bağlı tür kuramsal sonuçları Verum çekirdeğine görünür kılan açık, adlandırılmış kabuller."
 locale: "tr"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "cdbc499168dc16f0"
+canonicalSha256: "974777c061c63547"
 slug: "/tr/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -231,24 +231,30 @@ per-theorem footprint:
   ...
 ```
 
-## Biçimler Arası Etkiler {#cross-format-implications}
+## Dış Kanıt Dışa Aktarım Sınırı {#foreign-proof-export-boundary}
 
-Beş biçimli kanıt dışa aktarma boru hattı (`verum_codegen::proof_export`),
-dışa aktarılabilir her teorem için **Lean 4 / Coq / Agda / Dedukti /
-Metamath** terimleri yayar. Köprü kabulleri dışa aktarılan terimde şu
-şekilde görünür:
+`verum export` şu anda tam ifade koruyucu proje çevirisi henüz etkinleştirilmediği
+için herhangi bir çıktı dosyası oluşturmadan veya değiştirmeden önce dış kanıt
+hedeflerini (`lean`, `coq`, `agda`, `dedukti` ve `metamath`) **reddeder**
+(çıkış kodu `106`). Kabul gereksinimleri ve şu anda etkin olan hedefler
+(`typed-ir` ve `owl2-fs`) için [Kanıt Dışa Aktarımı](proof-export.md)
+sayfasına bakın.
 
-| Biçim    | Köprü kabulünün alçaltıldığı yapı |
-|----------|-----------------------------------|
-| Lean 4   | `axiom diakrisis_16_10 : ...` (`@axiom` özniteliği ile) |
-| Coq      | `Axiom diakrisis_16_10 : ...` (Modül düzeyinde `Admitted.`) |
-| Agda     | `postulate diakrisis-16-10 : ...` |
-| Dedukti  | `diakrisis_16_10 : ...` (gövdesiz — Dedukti sembolü) |
-| Metamath | İlgili etikette `$a` (aksiyom adımı) |
+Dahili `verum_codegen::proof_export` işleme bileşenlerinin içinde köprü
+kabulleri gizli türetimler yerine açık hedef düzeyi varsayımlar olarak
+temsil edilir:
 
-Alt akım doğrulayıcıları, Verum denetçisiyle aynı güvenilir sınır
-yüzeyini görür — her dış doğrulama, kanıtı aynı köprü kabulleri
-modülosunda yeniden doğrular.
+| Hedef işleyici | Bir köprü kabulünün temsili |
+|---|---|
+| Lean 4 | `axiom diakrisis_16_10 : ...` |
+| Coq | `Axiom diakrisis_16_10 : ...` |
+| Agda | `postulate diakrisis-16-10 : ...` |
+| Dedukti | `diakrisis_16_10 : ...` (gövdesiz sembol) |
+| Metamath | İlgili etikette `$a` aksiyom deyimi |
+
+Dış kanıt dışa aktarımı tam ifade korumayı ve hedef denetleyici yeniden
+oynatımını sağlayana kadar köprü varsayımları için yetkili denetim izi
+`verum audit --bridge-admits` komutudur.
 
 ## Bir Köprüyü Yapısal Algoritmaya Yükseltme {#v3-promotion-roadmap}
 
@@ -259,18 +265,16 @@ içi bir algoritmaya yükseltmek yerelleştirilmiş bir değişikliktir:
 2. `BridgeAudit` mekanizması değişmez — daha önce kabul kaydeden her
    çağrı noktası `audit.record` çağırmadan tamamlanır.
 3. `verum audit --bridge-admits` gezgini, çözülen köprü için `0` bildirir.
-4. `proof_export` aracılığıyla yayılan dış doğrulayıcı dosyaları artık
-   karşılık gelen aksiyoma başvurmaz — Lean'in `axiom` bildirimi
-   `theorem` olur, Coq'un `Admitted` ifadesi `Qed` olur, Agda'nın
-   `postulate` bildirimi bir tanım olur.
+4. Aşağı akım denetim izleri ve gelecekteki herhangi bir dış kanıt dışa
+   aktarıcısı artık o kural için bir köprü varsayımı taşımaz.
 
 Güvenilir sınır monoton biçimde daralır.
 
 ## Denetim Raporları {#audit-reports}
 
-`--format json` ile çağrıldığında köprü kabulleri denetimi
-`audit-reports/bridge-admits.json` konumunda (schema_v=1) makine
-tarafından ayrıştırılabilir JSON üretir. Örnek:
+`--format json` ile çağrıldığında köprü kabulleri denetimi standart çıktıya
+makine tarafından ayrıştırılabilir JSON (`schema_version: 1`) yayar
+(`audit-reports/bridge-admits.json` gibi bir dosyaya yönlendirilebilir). Örnek:
 
 ```json
 {
@@ -307,5 +311,5 @@ CI içinde tüketim:
 
 - [Güvenilir Çekirdek](trusted-kernel.md) — çekirdek K-kuralı başvurusu
 - [Kanıt Dürüstlüğü](proof-honesty.md) — derlem genelinde teorem gövdesi denetimi
-- [Kanıt Dışa Aktarımı](proof-export.md) — beş biçimli çapraz doğrulayıcı çıktısı
+- [Kanıt Dışa Aktarımı](proof-export.md) — etkin dışa aktarım hedefleri, dış kanıt hedefi reddi ve sertifika sınırları
 - [Çerçeve Aksiyomları](framework-axioms.md) — `@framework(name, "citation")` atfı

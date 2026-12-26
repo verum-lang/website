@@ -5,7 +5,7 @@ description: "Shape 레코드: cog가 선언하는 모든 아키텍처 기본 �
 slug: "/ko/docs/architecture-types/primitives/shape"
 locale: "ko"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "7214823b90675ed7"
+canonicalSha256: "d813240279892854"
 ---
 
 # Shape — 집계 캐리어 {#shape-aggregate-carrier}
@@ -86,7 +86,7 @@ public type CveClosure is {
 - **파싱 시점 CVE 폐쇄**: `parse_arch_module`은 세 개의 CVE 폐쇄 필드
   (`cve_closure_C`, `cve_closure_V_strategy`, `cve_closure_E`, 또는 완전한
   `cve_closure: CveClosure { ... }`)를 모두 요구합니다. 하나라도 생략하면
-  `ArchParseError::MissingRequired`가 발생합니다.
+  `ArchParseError.MissingRequired`가 발생합니다.
 - **과도기적 상태 금지**: `Lifecycle.Interpretation`은
   [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)를
   통해 거부됩니다.
@@ -149,7 +149,7 @@ module payment.settlement;
 ```
 
 소프트 모드에서는 모든 필드가 선택 사항이며
-`shape_default_for_unannotated()`(`Shape::default_for_unannotated()`)로 대체됩니다:
+`shape_default_for_unannotated()`(커널 `verum_kernel::arch::Shape::default_for_unannotated()`)로 대체됩니다:
 
 | 필드 | 기본값 |
 |-------|---------|
@@ -172,8 +172,8 @@ module payment.settlement;
 `cve_closure_V_strategy`, `cve_closure_E`, `composes_with`, `strict`)을
 고정하며, `parse_arch_module`은 추가로 레코드 필드 `cve_closure`와
 `declarations`를 허용합니다. 필드 이름을 중복하거나 하나의 모듈 경계에
-`@arch_module` 애트리뷰트를 두 번 부착하면 `ArchParseError::DuplicateDeclaration`으로
-실패합니다.
+`@arch_module` 애트리뷰트를 두 번 부착하면 `parse_arch_module`에서
+`ArchParseError.DuplicateDeclaration`(커널 측 파서 오류)으로 실패합니다.
 
 파서는 각 capability 필드의 존재 여부를 유지합니다. 명시적인 `requires: []`는
 필수 capability를 공집합으로 제약하는 반면, 필드를 생략하면 그러한 주장을 하지

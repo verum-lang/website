@@ -4,7 +4,7 @@ title: Registro dei bridge Diakrisis
 description: "Superficie del confine fidato — admit espliciti e denominati che espongono nel kernel Verum risultati di teoria dei tipi dipendenti da preprint."
 locale: "it"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "cdbc499168dc16f0"
+canonicalSha256: "974777c061c63547"
 slug: "/it/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -243,24 +243,31 @@ per-theorem footprint:
   ...
 ```
 
-## Implicazioni multi-formato {#cross-format-implications}
+## Confine dell'esportazione di prove verso sistemi esterni {#foreign-proof-export-boundary}
 
-La pipeline di esportazione delle prove in cinque formati
-(`verum_codegen::proof_export`) emette termini **Lean 4 / Coq / Agda /
-Dedukti / Metamath** per ogni teorema esportabile. Gli admit di bridge
-emergono nel termine esportato come:
+`verum export` attualmente **rifiuta** i target di prova esterni (`lean`,
+`coq`, `agda`, `dedukti` e `metamath`) prima di creare o modificare file di
+output (codice di uscita `106`), poiché la traduzione esatta di progetti che
+preservi gli enunciati non è ancora abilitata. Consulta [Esportazione delle
+prove](proof-export.md) per i requisiti di ammissione e i target attualmente
+abilitati (`typed-ir` e `owl2-fs`).
 
-| Formato | Admit di bridge abbassato a |
-|---------|-----------------------------|
-| Lean 4 | `axiom diakrisis_16_10 : ...` (con attributo `@axiom`) |
-| Coq | `Axiom diakrisis_16_10 : ...` (livello modulo `Admitted.`) |
+All'interno dei componenti interni di rendering `verum_codegen::proof_export`,
+gli admit di bridge sono rappresentati come assunzioni esplicite a livello di
+target anziché derivazioni nascoste:
+
+| Renderer di destinazione | Rappresentazione di un admit di bridge |
+|---|---|
+| Lean 4 | `axiom diakrisis_16_10 : ...` |
+| Coq | `Axiom diakrisis_16_10 : ...` |
 | Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (senza corpo — simbolo di Dedukti) |
-| Metamath | `$a` (passo-assioma) all'etichetta corrispondente |
+| Dedukti | `diakrisis_16_10 : ...` (simbolo privo di corpo) |
+| Metamath | istruzione di assioma `$a` all'etichetta corrispondente |
 
-I verificatori a valle vedono la stessa superficie di confine fidato del
-revisore Verum — ogni verifica esterna rivalida la prova modulo gli
-stessi admit di bridge.
+Finché l'esportazione di prove verso sistemi esterni non soddisferà la piena
+preservazione degli enunciati e il replay del verificatore target,
+`verum audit --bridge-admits` costituisce la traccia di audit autorevole per le
+assunzioni di bridge.
 
 ## Promozione di un bridge ad algoritmo strutturale {#v3-promotion-roadmap}
 
@@ -273,18 +280,18 @@ algoritmo interno al kernel è una modifica localizzata:
    `audit.record`.
 3. Il walker `verum audit --bridge-admits` segnala `0` per il bridge
    scaricato.
-4. I file per verificatori esterni emessi tramite `proof_export` non
-   fanno più riferimento all'assioma corrispondente — l'`axiom` di Lean
-   diventa un `theorem`, l'`Admitted` di Coq diventa `Qed`, il
-   `postulate` di Agda diventa una definizione.
+4. Le tracce di audit a valle e qualsiasi futuro esportatore di prove verso
+   sistemi esterni non trasportano più un'assunzione di bridge per quella
+   regola.
 
 Il confine fidato si restringe monotonicamente.
 
 ## Report di audit {#audit-reports}
 
-L'audit sugli admit di bridge produce JSON analizzabile automaticamente
-in `audit-reports/bridge-admits.json` (schema_v=1) quando invocato con
-`--format json`. Esempio:
+L'audit sugli admit di bridge emette JSON analizzabile automaticamente
+(`schema_version: 1`) sullo standard output quando invocato con
+`--format json` (reindirizzabile su file come
+`audit-reports/bridge-admits.json`). Esempio:
 
 ```json
 {
@@ -322,7 +329,7 @@ Utilizzo in CI:
 - [Kernel fidato](trusted-kernel.md) — riferimento alle regole K centrali
 - [Onestà delle prove](proof-honesty.md) — audit dell'intero corpus sui
   corpi dei teoremi
-- [Esportazione delle prove](proof-export.md) — emissione cross-verificatore
-  in cinque formati
+- [Esportazione delle prove](proof-export.md) — target di esportazione abilitati,
+  rifiuto dei target di prova esterni e confini dei certificati
 - [Assiomi del framework](framework-axioms.md) — attribuzione
   `@framework(name, "citation")`

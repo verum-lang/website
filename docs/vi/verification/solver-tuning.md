@@ -4,7 +4,7 @@ title: "Tinh chỉnh bộ giải"
 description: "Tài liệu tham chiếu đầy đủ về tinh chỉnh công cụ kiểm chứng hình thức của Verum — ngân sách độc lập bộ giải, chiến lược, hồ sơ cấu hình, ghi đè theo mô-đun, tham số hệ thống con và các công thức quy trình làm việc."
 locale: "vi"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/vi/docs/verification/solver-tuning"
 ---
 
@@ -79,7 +79,7 @@ CLI flag (--solver, --timeout)   ← ghi đè cho từng lần gọi
 Tầng **cụ thể nhất** sẽ thắng. Thứ tự ưu tiên đầy đủ
 (cao nhất → thấp nhất):
 
-1. Cờ CLI (`verum verify --timeout 60s`)
+1. Cờ CLI (`verum verify --timeout 60`, tính bằng giây nguyên)
 2. Hồ sơ tệp kê khai đang kích hoạt (`[verify.profiles.<name>]` khi
    dùng `--verify-profile <name>`)
 3. Ghi đè tệp kê khai theo mô-đun (`[verify.modules."<path>"]`)
@@ -677,8 +677,8 @@ proof_based        = true
 
 ## Đo lường từ xa & kiểm tra {#telemetry-inspection}
 
-Sau một bản dựng với `--smt-stats`, hãy kiểm tra xem từng thiết lập
-thực sự đã đạt được gì:
+Sau một bản dựng với `verum build --smt-stats` hoặc một lượt chạy `verum verify`,
+hãy kiểm tra xem từng thiết lập thực sự đã đạt được gì:
 
 ```bash
 verum smt-stats              # human-readable

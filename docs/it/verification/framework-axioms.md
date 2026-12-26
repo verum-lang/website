@@ -1,10 +1,10 @@
 ---
 sidebar_position: 7
 title: Assiomi di framework
-description: "Postulare risultati matematici esterni come assiomi fidati con attribuzione esplicita ed enumerare il confine di fiducia risultante tramite `verum audit --framework-axioms`."
+description: "Postulare risultati matematici esterni come assiomi fidati con attribuzione esplicita ed enumerare il confine di fiducia risultante tramite verum audit --framework-axioms."
 locale: "it"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "5e05a2dd06216496"
+canonicalSha256: "e27bb420c5bd6723"
 slug: "/it/docs/verification/framework-axioms"
 ---
 
@@ -13,8 +13,8 @@ slug: "/it/docs/verification/framework-axioms"
 > Alcuni teoremi provengono dal resto della matematica. Verum consente di
 > postularli come assiomi mantenendo il confine di fiducia
 > **assolutamente esplicito**: ogni risultato esterno su cui si basa una prova
-> compare per nome e citazione in `verum audit --framework-axioms`,
-> e ogni `.verum-cert` esportato porta con sé lo stesso elenco di dipendenze.
+> compare per nome e citazione in `verum audit --framework-axioms` e
+> `verum audit --coord`.
 
 ## Perché esistono gli assiomi di framework {#why-framework-axioms-exist}
 
@@ -82,8 +82,9 @@ Due argomenti, sempre in quest'ordine:
    | `diakrisis_extensions`    | Estensioni fondazionali Diakrisis                         | `core/math/frameworks/diakrisis_extensions.vr`       | 4       |
    | `diakrisis_stack_model`   | Teoremi del modello a stack Diakrisis                     | `core/math/frameworks/diakrisis_stack_model.vr`      | 6       |
 
-   La libreria standard fornisce **71 assiomi di framework in 11 framework**
-   sotto `core/math/frameworks/`.
+   La libreria standard fornisce **71 assiomi di framework in 11 framework a file singolo**
+   sotto `core/math/frameworks/`, insieme a pacchetti di framework multi-modulo
+   (`owl2_fs/`, `msfs/` e `bounded_arithmetic/`).
    Aggiungere un nuovo framework significa semplicemente inserire un nuovo file in
    `core/math/frameworks/` e citarlo dalle prove. La CLI di audit li rileva
    automaticamente; `verum audit --framework-axioms` enumera l'intero inventario.
@@ -167,19 +168,24 @@ Framework-axiom trusted boundary
   1
   ```
 
-## Esportazione dei certificati {#certificate-export}
+## Confini di esportazione e certificati {#export-and-certificate-boundaries}
 
-Quando esporti una prova in `.verum-cert` per la verifica indipendente
-(`verum export --to {coq, lean, isabelle, dedukti, metamath}`), l'elenco delle
-dipendenze da assiomi di framework viene incluso nell'involucro del certificato.
-Gli strumenti esterni che consumano il certificato devono alternativamente:
+`verum export` abilita attualmente soltanto due target: `--to typed-ir` (AST
+tipizzato versionato) e `--to owl2-fs` (OWL 2 Functional-Style Syntax). I
+target di prova esterni (`coq`, `lean`, `dedukti`, `agda` e `metamath`) sono
+rifiutati in modo fail-closed con codice di uscita `106` prima di scrivere
+qualsiasi output, e `isabelle` non è un target CLI riconosciuto. Vedi
+[Esportazione delle prove](./proof-export.md) per l'esatta politica di rifiuto
+e i criteri di ammissione.
 
-- fornire gli assiomi di framework citati nel sistema di destinazione (un
-  importatore Coq può riemetterli come `Axiom ...`), oppure
-- rifiutare il certificato in quanto «dipende dall'insieme di assiomi X che
-  l'ambiente locale non ammette».
-
-In entrambi i casi la dipendenza viene portata in superficie, mai nascosta.
+Quando si esporta un'ontologia OWL 2 con
+`verum export --to owl2-fs --with-provenance`, il file sidecar associato
+`<output>.provenance.json` registra `framework_name` e `framework_citation`
+di ciascuna dichiarazione come metadati di attribuzione (non come certificato
+di prova rieseguito). Nel calcolo nativo minimale dei certificati (`.vproof` /
+`verum-native/1`), non esiste alcun costruttore per gli assiomi di framework —
+ogni premessa assunta deve essere dichiarata esplicitamente nel giudizio chiuso
+oppure verificata sotto un profilo separato.
 
 ## Tag dei teoremi stratificati {#stratified-theorem-tags}
 
@@ -266,7 +272,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos()
 {
-    proof by {
+    proof {
         apply htt_6_2_2_7;
     }
 }

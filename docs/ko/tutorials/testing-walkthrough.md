@@ -4,7 +4,7 @@ title: 테스팅 워크스루
 description: "Verum 문서: 테스팅 워크스루."
 locale: "ko"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "dd02b68203500900"
+canonicalSha256: "8dfe7dcf61791037"
 slug: "/ko/docs/tutorials/testing-walkthrough"
 ---
 
@@ -86,7 +86,7 @@ fn reverse_hello() {
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, threads=4)
+running 1 test (tier=aot, threads=2)
 test reverse::reverse_hello ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
@@ -335,10 +335,14 @@ fn title_case_idempotent_regression(s: Text) {
 verum test --interp                       # 개발 주기
 verum test --interp --filter title_case   # 특정 영역에 집중
 verum test --aot                          # 병합 전 건전성 검사
-verum test --aot --coverage               # profraw 파일 생성
+verum test --aot --coverage               # 함수별 진입 카운터 계측
 ```
 
-속성 테스트는 `--tier` 옵션과 무관하게 **항상** 인터프리터를 통해 실행됩니다. 자세한 내용은 **[도구 → 속성 테스팅](/ko/docs/tooling/property-testing#how-a-property-is-run)**을 참조하십시오.
+`--coverage`는 AOT 테스트 바이너리에 함수별 진입 카운터를 계측하고 계측된
+함수 수를 보고합니다(`.profraw` / `llvm-cov`와 같은 외부 형식으로의 내보내기는
+아직 구현되어 있지 않습니다). 속성 테스트는 `--tier` 옵션과 무관하게
+**항상** 인터프리터를 통해 실행됩니다. 자세한 내용은
+**[도구 → 속성 테스팅](/ko/docs/tooling/property-testing#how-a-property-is-run)**을 참조하십시오.
 
 ## 9단계 — CI에 연결하기 {#step-9-wire-it-into-ci}
 

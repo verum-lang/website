@@ -4,7 +4,7 @@ title: An toàn bộ nhớ (CBGR)
 description: Xây dựng danh sách liên kết đôi theo ba cách để hiểu rõ tham chiếu tầng 0, tầng 1 và tầng 2.
 locale: "vi"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "d8477e3efabb9b81"
+canonicalSha256: "b79f47103863ad0a"
 slug: "/vi/docs/tutorials/memory-safety"
 ---
 
@@ -55,11 +55,11 @@ Một danh sách liên kết đôi có *hai* liên kết trên mỗi nút (xuôi
 
 ## Bước 2 — Tầng 0: danh sách liên kết đôi được quản lý {#step-2-tier-0-the-managed-dll}
 
-Triển khai `DllT0` mặc định:
+Triển khai `DllT0` mặc định trong `src/t0.vr`:
 
 ```verum
 // src/t0.vr
-mount super.lib.*;
+mount cog.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
@@ -106,10 +106,35 @@ implement<T> DllT0<T> {
 }
 ```
 
+Nối các mô-đun lại với nhau trong `src/main.vr` để dự án biên dịch và chạy được:
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
+fn sum(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() {
+        total += *v;
+    }
+    total
+}
+
+fn main() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(10);
+    list.push_front(20);
+    list.push_front(30);
+    print(f"len = {list.len()}, sum = {sum(&list)}");
+}
+```
+
 Chạy:
 
 ```bash
 $ verum run
+len = 3, sum = 60
 ```
 
 Mỗi `&self` và mỗi `&Node<T>` trong `node_iter` đều là một **tham chiếu Tầng 0** — được bảo vệ bởi phép kiểm tra thế hệ và epoch của CBGR (với mục tiêu thiết kế < 15 ns). Đối với thao tác duyệt DLL, điều này bảo vệ bạn khỏi lỗi use-after-free và mất hiệu lực tham chiếu mà không cần chú thích vòng đời thủ công.
@@ -140,6 +165,9 @@ Mọi tham chiếu mà phép phân tích chứng minh được là cục bộ đ
 
 ```verum
 // src/t1.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
     for v in list.iter() {
@@ -157,8 +185,9 @@ public fn sum_t1(list: &checked DllT0<Int>) -> Int {
 
 ```verum
 // src/t2.vr
-mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
-mount core.mem.{Layout, cbgr_alloc};
+mount core.base.protocols.Drop;
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_read, ptr_write};
+mount core.mem.{Layout, cbgr_alloc, cbgr_dealloc};
 
 @repr(C)
 public type RawNode<T> is {
@@ -185,7 +214,7 @@ implement<T> RawDll<T> {
 
     // SAFETY: được gọi với quyền truy cập độc quyền vào `self`; không có con trỏ
     //         bên ngoài nào trỏ trùng vào `self.head`; các nút được cấp phát sẽ được
-    //         thu hồi qua `cbgr_dealloc`.
+    //         thu hồi trong `Drop` qua `cbgr_dealloc`.
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
         let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
@@ -203,6 +232,27 @@ implement<T> RawDll<T> {
         }
         self.head = new_node;
         self.len += 1;
+    }
+}
+
+implement<T> Drop for RawDll<T> {
+    fn drop(&mut self) {
+        let mut cur = self.head;
+        while !ptr_is_null(cur as *const RawNode<T>) {
+            // SAFETY: mỗi nút trong danh sách được cấp phát bởi `cbgr_alloc` và
+            //         khởi tạo bằng `ptr_write`; `RawDll` sở hữu độc quyền từng nút,
+            //         nên đọc nó ra sẽ chạy hàm hủy của `T` trước khi giải phóng
+            //         khối bộ nhớ nền bằng `cbgr_dealloc`.
+            unsafe {
+                let node = ptr_read(cur as *const RawNode<T>);
+                let next = node.next;
+                let _ = cbgr_dealloc(cur as &unsafe Byte);
+                cur = next;
+            }
+        }
+        self.head = null_ptr_mut<RawNode<T>>();
+        self.tail = null_ptr_mut<RawNode<T>>();
+        self.len = 0;
     }
 }
 ```

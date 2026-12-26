@@ -5,7 +5,7 @@ description: "Subsistema de cache agnóstico a backend — protocolo CacheBacken
 status: regression-only
 locale: "pt-br"
 canonicalId: "stdlib/cache"
-canonicalSha256: "b4b1452954d3c45e"
+canonicalSha256: "95544922af5a7715"
 slug: "/pt-br/docs/stdlib/cache"
 ---
 
@@ -111,7 +111,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## Taxonomia de erros {#error-taxonomy}
 
-`CacheError` implementa `Display` e `Debug` (não implementa `PartialEq` nem `Eq`):
+`CacheError` implementa `Display`, `Debug`, `PartialEq` e `Eq` (igualdade estrutural entre variantes e payloads):
 
 | Variante | Campos / Payload | Significado |
 | --- | --- | --- |

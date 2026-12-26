@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — diagnostik, pelengkapan, hover, contoh penyangkal penyempurnaan, petunjuk CBGR.
 locale: "id"
 canonicalId: "tooling/lsp"
-canonicalSha256: "46f5e4da64985a4c"
+canonicalSha256: "cd6d86c966da07cc"
 slug: "/id/docs/tooling/lsp"
 ---
 
@@ -220,16 +220,17 @@ Penyorotan sintaks berbutir halus berdasarkan analisis statis:
 - Membedakan variabel **tidak terpakai** / bermutasi / dipindahkan.
 - Mewarnai **referensi berkapabilitas** secara berbeda.
 - Menunjukkan jalur kode **terverifikasi** vs tidak terverifikasi.
-- Nuansa berbeda untuk fungsi **murni** versus yang berefek.
+- Nuansa berbeda untuk fungsi **murni** versus fungsi yang menggunakan konteks
+  atau memiliki efek samping.
 
 ## Konfigurasi {#configuration}
 
 Server menghormati setiap opsi konfigurasi yang dikirim klien melalui
 `initializationOptions` (saat startup) **dan** melalui
-`workspace/didChangeConfiguration` (langsung, tanpa mulai ulang). Ekstensi VS Code
-menghubungkan kunci-kunci ini langsung ke setelan `verum.lsp.*` / `verum.cbgr.*` /
-`verum.verification.*` / `verum.lint.*` / `verum.fmt.*` — sunting
-`settings.json` dan server mengambil perubahan secara langsung.
+`workspace/didChangeConfiguration` (langsung, tanpa mulai ulang). Objek
+bersarang `{ "verum": { "lsp": {...}, "cbgr": {...}, "verification": {...}, "lint": {...}, "fmt": {...} } }`
+yang dikirim melalui `workspace/didChangeConfiguration` diratakan ke kunci
+`LspConfig` yang sama seperti yang ditunjukkan di bawah ini.
 
 ### Kunci `initializationOptions` {#initializationoptions-keys}
 
@@ -240,7 +241,7 @@ menghubungkan kunci-kunci ini langsung ke setelan `verum.lsp.*` / `verum.cbgr.*`
 | `showCounterexamples` | bool | `true` | Sertakan contoh penyangkal konkret dalam diagnostik. |
 | `maxCounterexampleTraces` | int | `5` | Batas langkah jejak eksekusi dalam contoh penyangkal. |
 | `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | Strategi verifikasi agnostik-solver untuk validasi penyempurnaan kursor (`"disabled"` menonaktifkan kueri worker dan mengembalikan `unknown`). |
-| `verificationTimeout` | int (ms) | `50` | Batas waktu verifikasi per kueri untuk validasi kursor langsung. |
+| `verificationTimeout` | int (ms) | `50` | Batas waktu verifikasi per kueri untuk validasi kursor langsung (juga menerima alias `smtTimeout`). |
 | `cacheValidationResults` | bool | `true` | Simpan cache kueri verifikasi agar penyempurnaan yang tidak berubah tidak dijalankan ulang. |
 | `cacheTtlSeconds` | int | `300` | TTL entri cache. |
 | `cacheMaxEntries` | int | `1000` | Kapasitas cache. Saat diperkecil, entri tertua dikeluarkan. |
@@ -248,11 +249,12 @@ menghubungkan kunci-kunci ini langsung ke setelan `verum.lsp.*` / `verum.cbgr.*`
 | `cbgrShowOptimizationHints` | bool | `false` | Petunjuk sebaris CBGR opt-in (lencana `0ns` / `~1.5ns`). |
 | `verificationShowCostWarnings` | bool | `true` | Terbitkan diagnostik ketika fungsi lambat diverifikasi. |
 | `verificationSlowThresholdMs` | int | `5000` | Ambang batas di atasnya fungsi dianggap "lambat". |
-| `lint.enabled` | bool | `true` | Jalankan `verum lint` pada dokumen tersimpan selama publikasi diagnostik. |
-| `lint.profile` | string \| null | `null` | `--profile NAME` opsional yang diteruskan ke `verum lint`. |
-| `lint.binary` | string \| null | `null` | Jalur eksplisit ke biner `verum` untuk linting (`null` menggunakan `PATH`). |
-| `fmt.enabled` | bool | `true` | Arahkan `textDocument/formatting` melalui `verum fmt` (`false` kembali ke pemformat dalam-LSP). |
-| `fmt.binary` | string \| null | `null` | Jalur eksplisit ke biner `verum` untuk pemformatan (`null` menggunakan `PATH`). |
+| `lint.enabled` | bool | `true` | Jalankan `verum lint` pada dokumen tersimpan selama publikasi diagnostik (alias datar: `lintEnabled`). |
+| `lint.profile` | string \| null | `null` | `--profile NAME` opsional yang diteruskan ke `verum lint` (alias datar: `lintProfile`). |
+| `lint.binary` | string \| null | `null` | Jalur eksplisit ke biner `verum` untuk linting (`null` menggunakan `PATH`; alias datar: `lintBinary`). |
+| `fmt.enabled` | bool | `true` | Arahkan `textDocument/formatting` melalui `verum fmt` (`false` kembali ke pemformat dalam-LSP; alias datar: `fmtEnabled`). |
+| `fmt.binary` | string \| null | `null` | Jalur eksplisit ke biner `verum` untuk pemformatan (`null` menggunakan `PATH`; alias datar: `fmtBinary`). |
+| `libraryRoots` | Record\<string, string\> | `{}` | Peta startup opsional dari nama cog ke direktori root sumber absolut untuk pustaka sumber. |
 
 Server menerapkan kunci-kunci ini sekali pada waktu `initialize` dan menerapkannya kembali
 setiap kali melihat `workspace/didChangeConfiguration`. Cache
@@ -263,6 +265,10 @@ LSP dan `workspace/didChangeConfiguration`, bukan dari bagian
 
 ### Penimpaan sisi editor (VS Code) {#editor-side-overrides-vs-code}
 
+Ekstensi VS Code menyumbangkan setelan `verum.*` berikut di `settings.json`
+serta meneruskan kunci-kunci sisi servernya saat startup dan pada perubahan
+konfigurasi langsung:
+
 ```json
 {
   "verum.lsp.serverPath": "verum",
@@ -270,22 +276,25 @@ LSP dan `workspace/didChangeConfiguration`, bukan dari bagian
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.verificationEngine": "auto",
-  "verum.lsp.verificationTimeout": 50,
+  "verum.lsp.smtTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000,
-  "verum.lint.enabled": true,
-  "verum.lint.profile": null,
-  "verum.lint.binary": null,
-  "verum.fmt.enabled": true,
-  "verum.fmt.binary": null
+  "verum.verification.slowThresholdMs": 5000
 }
 ```
+
+:::note{title="Skema VS Code vs. opsi inisialisasi LSP lengkap"}
+`verum.lsp.smtTimeout` diteruskan sebagai `smtTimeout` (yang diterima oleh
+`verum lsp` bersama `verificationTimeout`). Kunci sisi server tambahan
+`verificationEngine`, `verificationTimeout`, `lint.*`, `fmt.*`, dan
+`libraryRoots` diterima langsung oleh `verum lsp` melalui `initializationOptions`
+LSP (misalnya di Neovim atau klien LSP kustom) alih-alih dideklarasikan sebagai
+setelan di manifes ekstensi VS Code.
+:::
 
 ### Metode JSON-RPC `verum/*` kustom — arsitektur {#custom-verum-json-rpc-methods-architecture}
 
@@ -334,18 +343,18 @@ Fitur khusus ekstensi VS Code:
 
 ```lua
 require('lspconfig').verum.setup{
-  cmd = {'verum', 'lsp'},
-  filetypes = {'verum'},
-  root_dir = require('lspconfig.util').root_pattern('verum.toml'),
-  settings = {
-    verum = {
-      verify = { strategy = "static" },
-      inlayHints = {
-        refinements = true,
-        cbgr = true,
-        contexts = true,
-      },
-    },
+  cmd = { 'verum', 'lsp' },
+  filetypes = { 'verum' },
+  root_dir = require('lspconfig.util').root_pattern('Verum.toml', 'verum.toml'),
+  init_options = {
+    enableRefinementValidation = true,
+    validationMode = 'quick',
+    verificationEngine = 'auto',
+    verificationTimeout = 50,
+    showCounterexamples = true,
+    cbgrShowOptimizationHints = false,
+    lint = { enabled = true },
+    fmt = { enabled = true },
   },
 }
 

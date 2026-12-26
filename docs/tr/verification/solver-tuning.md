@@ -4,7 +4,7 @@ title: Çözücü Ayarlaması
 description: "Verum'un biçimsel doğrulama motorunu ayarlamak için eksiksiz başvuru kılavuzu — çözücüden bağımsız bütçeler, stratejiler, profiller, modül bazlı geçersiz kılmalar, alt sistem parametreleri ve iş akışı tarifleri."
 locale: "tr"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/tr/docs/verification/solver-tuning"
 ---
 
@@ -85,7 +85,7 @@ CLI bayrağı (--solver, --timeout) ← çağrı bazlı geçersiz kılma
 **En özgül** katman kazanır. Tam öncelik sırası
 (en yüksek → en düşük):
 
-1. CLI bayrağı (`verum verify --timeout 60s`)
+1. CLI bayrağı (`verum verify --timeout 60`, tam sayı saniye cinsinden)
 2. Etkin manifest profili (`--verify-profile <name>` verildiğinde
    `[verify.profiles.<name>]`)
 3. Modül bazlı manifest geçersiz kılması (`[verify.modules."<path>"]`)
@@ -710,7 +710,8 @@ proof_based        = true
 
 ## Telemetri ve inceleme {#telemetry-inspection}
 
-`--smt-stats` ile yapılan bir derlemeden sonra her ayarın gerçekte ne
+`verum build --smt-stats` ile yapılan bir derlemeden veya bir
+`verum verify` çalıştırmasından sonra her ayarın gerçekte ne
 başardığını inceleyin:
 
 ```bash

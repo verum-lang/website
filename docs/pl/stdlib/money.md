@@ -5,7 +5,7 @@ description: "Deskryptory walut ISO 4217 Currency oraz wartości Money oparte na
 status: regression-only
 locale: "pl"
 canonicalId: "stdlib/money"
-canonicalSha256: "649343ab540f088a"
+canonicalSha256: "7e957e88d24be264"
 slug: "/pl/docs/stdlib/money"
 ---
 
@@ -174,10 +174,12 @@ jednostki, bez dryfu zaokrągleń.
 | `Underlying` | `source: BigDecimalError` | Bazowa operacja `BigDecimal` zawodzi (na przykład `BigDecimalError.ScaleOutOfRange` dla własnej waluty spoza `0..=1024`). |
 
 :::note{title="Równość na MoneyError.Underlying"}
-`BigDecimalError` nie implementuje `Eq`, więc `PartialEq` dla `MoneyError`
-traktuje dowolne dwie wartości `MoneyError.Underlying` jako równe niezależnie od
-opakowanego ładunku `source`. Dopasowuj bezpośrednio do `MoneyError.Underlying { source }`,
-gdy musisz rozróżniać przyczyny `BigDecimalError`.
+Choć `BigDecimalError` implementuje `PartialEq` i `Eq`, implementacja
+`PartialEq` dla `MoneyError` traktuje obecnie dowolne dwa warianty
+`MoneyError.Underlying` jako równe, bez badania ich opakowanego ładunku
+`source`. Dopasowuj bezpośrednio do `MoneyError.Underlying { source }` (oraz
+porównuj wartości `source` za pomocą `==`), gdy musisz rozróżniać przyczyny
+`BigDecimalError`.
 :::
 
 ## Bezpieczeństwo, precyzja i semantyka pamięci {#safety-precision-and-memory-semantics}

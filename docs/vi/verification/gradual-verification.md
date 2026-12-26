@@ -4,7 +4,7 @@ title: Kiểm chứng tiệm tiến
 description: "Tài liệu Verum: Kiểm chứng tiệm tiến."
 locale: "vi"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "4ef3fbfe54a0e5f2"
+canonicalSha256: "76f195c6927bff58"
 slug: "/vi/docs/verification/gradual-verification"
 ---
 
@@ -37,11 +37,11 @@ chứng minh hay không. Được định nghĩa trong `verum_verification::leve
 
 ### Tầng 2 — chiến lược vận hành (`VerifyStrategy`) {#layer-2-operational-strategy-verifystrategy}
 
-Đây là chiến lược theo từng nghĩa vụ gồm bảy nhánh
-`Runtime | Static | Formal | Fast | Thorough | Certified | Synthesize`
-dùng để điều hướng các quyết định của *bộ giải*: backend nào, giới hạn thời gian
+Đây là kiểu liệt kê theo từng nghĩa vụ gồm mười ba chiến lược
+`Runtime | Static | Fast | ComplexityTyped | Formal | Proof | Thorough | Reliable | Certified | CoherentStatic | CoherentRuntime | Coherent | Synthesize`
+dùng để điều hướng các quyết định của *bộ giải và kiểm chứng*: backend nào, giới hạn thời gian
 mạnh đến đâu, có chạy đua danh mục bộ giải (portfolio) hay không, có yêu cầu kiểm chứng
-chéo hay không, có coi mục tiêu là bài toán tổng hợp hay không. Được định nghĩa trong
+chéo hay không, có cưỡng chế tính mạch lạc vận hành hay không, hoặc có coi mục tiêu là bài toán tổng hợp hay không. Được định nghĩa trong
 `verum_smt::verify_strategy`; việc điều phối nằm trong
 `BackendSwitcher::solve_with_strategy`.
 
@@ -63,12 +63,12 @@ hành vi vận hành **riêng biệt** (không gộp bí danh `proof` vào
 | `runtime`           | 0              | Runtime  | chỉ kiểm tra khẳng định thời gian chạy; không dùng SMT | dựng nguyên mẫu, bản dựng phát triển |
 | `static`            | 1              | Static   | kiểm chứng tĩnh ở mức kiểu; không gọi bộ giải trên đường dẫn nhanh | đường dẫn nhanh mặc định |
 | `fast`              | 2              | Proof    | bộ định tuyến năng lực với giới hạn thời gian 0.3×; kết quả unknown không chặn biên dịch | phát triển lặp nhanh |
-| `complexity_typed`  | < ω (n)        | Proof    | kiểm chứng số học giới hạn (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0); thời gian đa thức; ngân sách CI ≤ 30 s | giao thức mật mã, thời gian thực, nhúng |
+| `complexity_typed`  | 3              | Proof    | kiểm chứng số học giới hạn (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0); thời gian đa thức; ngân sách CI ≤ 30 s | giao thức mật mã, thời gian thực, nhúng |
 | `formal`            | ω              | Proof    | kiểm chứng SMT đầy đủ, bộ định tuyến năng lực chọn backend | mặc định khuyến nghị cho môi trường sản xuất |
 | `proof`             | ω + 1          | Proof    | khối chiến thuật do người dùng cung cấp; nhân kiểm tra lại. Áp đảo SMT và cho phép quy nạp. | định lý, bổ đề nền tảng |
 | `thorough`          | ω · 2          | Proof    | chạy đua danh mục với giới hạn thời gian 2× — thành công đầu tiên thắng; bắt buộc `decreases` / `invariant` / `frame` | các nghĩa vụ khó |
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + hai bộ chuyển đổi bộ giải phải cùng trả về UNSAT; mọi bất đồng → UNKNOWN | mã trọng yếu, kiểm toán bảo mật |
-| `certified`         | ω · 2 + 2      | Proof    | `reliable` + hiện thực hóa chứng chỉ, nhân kiểm tra lại, xuất đa định dạng | trọng yếu an ninh, kiểm toán ngoài, xuất `.verum-cert` |
+| `certified`         | ω · 2 + 2      | Proof    | `reliable` + kiểm chứng chéo và các kiểm tra hình thành nhân (chứng chỉ gốc dùng `.vproof` / `verum-native/1`) | mã an toàn trọng yếu, kiểm toán có kiểm chứng chéo |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α-cert + khẳng định ε ký hiệu; đa thức theo `\|P\|·\|φ\|`; CI ≤ 60 s | mạch lạc yếu; phương án dự phòng sản xuất |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-cert + bộ giám sát ε thời gian chạy; giới hạn vết thực thi; CI ≤ 5 min | mạch lạc lai; giám sát thời gian chạy |
 | `coherent`          | ω · 2 + 5      | Proof    | kiểm tra α/ε hai chiều qua cầu nối 108.T; hàm mũ đơn; CI ≤ 30 min | mã an toàn trọng yếu đòi hỏi mạch lạc vận hành toàn phần |
@@ -78,7 +78,7 @@ hành vi vận hành **riêng biệt** (không gộp bí danh `proof` vào
 đơn điệu nghiêm ngặt:
 
 ```text
-ν-rank:   0 < 1 < 2 < n<ω < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
+ν-rank:   0 < 1 < 2 < 3 < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
 strategy: runtime < static < fast < complexity_typed < formal < proof < thorough <
           reliable < certified < coherent_static < coherent_runtime < coherent < synthesize
 ```
@@ -88,8 +88,9 @@ strategy: runtime < static < fast < complexity_typed < formal < proof < thorough
 chiến lược `coherent` nghiêm ngặt kiểm chứng CẢ α-chứng chỉ tĩnh
 LẪN bộ giám sát ε thời gian chạy cho đối ngẫu `T_108(φ)` và bác bỏ
 phán quyết nếu và chỉ nếu một trong hai phía thất bại hoặc chúng bất đồng. Các biến thể
-đa thức / giới hạn vết cung cấp các phương án dự phòng thực tế. Xem VFE foundational-
-extensions.md §6 để biết ngữ nghĩa đầy đủ.
+đa thức / giới hạn vết cung cấp các phương án dự phòng thực tế. Xem
+[Tính mạch lạc vận hành](./coherence.md) để biết các kiểu mang của thư viện
+chuẩn và ngữ nghĩa của chúng.
 
 **Chiến lược `complexity_typed`.** Định tuyến mục tiêu qua
 tầng số học giới hạn (V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0
@@ -198,7 +199,7 @@ việc lặp nhanh.
 - **Định kiểu tinh chỉnh**: các vị từ được kiểm tra qua quy tắc kiểu con; không
   gọi bộ giải trên đường dẫn nhanh.
 
-### `formal` / `proof` {#formal-proof}
+### `formal` {#formal}
 
 Khi một tinh chỉnh hoặc hợp đồng không thể được giải tỏa về mặt cú pháp,
 trình biên dịch dịch nó sang SMT-LIB và điều phối qua
@@ -209,6 +210,12 @@ Kết quả được lưu đệm theo khóa dấu vân tay SMT-LIB — một ch�
 còn hiệu lực cho đến khi hàm hoặc các phụ thuộc của nó thay đổi. Thời gian biên dịch
 tăng tuyến tính theo số lượng nghĩa vụ *mới*.
 
+### `proof` {#proof}
+
+Sử dụng một khối chiến thuật `proof { … }` / `proof by …` tường minh do
+người dùng cung cấp và được nhân chứng minh kiểm tra, hỗ trợ quy nạp và các
+bước có cấu trúc vượt ra ngoài phạm vi giải tỏa hoàn toàn tự động bằng SMT.
+
 ### `fast` {#fast}
 
 Giống như `formal` nhưng giới hạn thời gian của bộ giải giảm xuống còn 30 % mức cơ sở,
@@ -216,19 +223,29 @@ và các chiến lược không tầm thường (danh mục, trích xuất chứ
 Các mục tiêu cần nhiều hơn vài trăm mili-giây sẽ trả về là
 "unknown" thay vì làm nghẽn quá trình biên dịch.
 
-### `thorough` / `reliable` {#thorough-reliable}
+### `thorough` {#thorough}
 
 Cho chạy đua song song các chiến lược hiện có — SMT trực tiếp, SMT với
 gợi ý lượng từ, tìm kiếm chứng minh, bao đóng đồng dư — và chấp nhận
-kết quả thành công đầu tiên. Giới hạn thời gian bằng 2× mức cơ sở.
+kết quả thành công đầu tiên, đồng thời cưỡng chế bắt buộc các đặc tả
+`decreases`, `invariant`, và `frame`. Giới hạn thời gian bằng 2× mức cơ sở.
+
+### `reliable` {#reliable}
+
+Chạy `thorough` và yêu cầu các bộ chuyển đổi bộ giải độc lập phải đồng thuận
+về `unsat`. Mọi bất đồng giữa các backend sẽ trở thành `unknown` thay vì
+âm thầm chấp nhận một phía.
 
 ### `certified` {#certified}
 
-Chạy `thorough` *và* kiểm chứng chéo kết quả bằng một kỹ thuật
-kiểm chứng trực giao. Sự bất đồng giữa hai đường ống là một
-lỗi biên dịch cứng. Chứng minh thu được được nhúng vào kho lưu trữ VBC
-dưới dạng chứng chỉ có thể xuất sang Coq, Lean, Dedukti, hoặc Metamath. Hãy dùng
-chiến lược này cho mã phải chịu kiểm toán bên ngoài.
+Chạy `reliable` kèm kiểm chứng chéo thông qua một kỹ thuật kiểm chứng trực giao
+(`solve_cross_validate`) và các kiểm tra hình thành nhân. Sự bất đồng giữa
+hai đường ống là một lỗi biên dịch cứng. Các hạng tử chứng minh gốc đóng được
+kiểm tra qua `verum check-proof` (`.vproof`) và trình kiểm tra khả chuyển
+`verum-native/1`. Lưu ý rằng `verum export` hỗ trợ `typed-ir` và `owl2-fs` và
+từ chối các định dạng trợ lý chứng minh bên ngoài (Lean, Coq, Agda, Dedukti,
+Metamath) với mã thoát `106` trước khi ghi đầu ra — xem
+[Xuất chứng minh](./proof-export.md).
 
 ### `synthesize` {#synthesize}
 
@@ -359,25 +376,30 @@ Nhân phơi bày ba điểm vào:
 |---------------------|---------|
 | `infer`             | Cho trước một `CoreTerm` và một sổ đăng ký tiên đề, trả về kiểu suy diễn của hạng thức hoặc một `KernelError` có kiểu. |
 | `verify_full`       | Cho trước một `CoreTerm` và một kiểu *kỳ vọng*, xác nhận rằng `infer` đồng thuận với kiểu kỳ vọng đó. |
-| `replay_smt_cert`   | Dẫn xuất lại một hạng thức chứng minh kiểm tra được từ một `SmtCertificate`; thất bại đóng (fail-closed) nếu không thể phát lại chứng chỉ. |
+| `replay_smt_cert`   | Xác thực một phong bì `SmtCertificate` (phiên bản lược đồ, backend đã biết, vết khác rỗng, thẻ quy tắc, hàm băm nghĩa vụ) rồi trả về `Err(KernelError.UnsupportedSmtCertificate)` vì các vết bộ giải mờ đục không được tái cấu trúc độc lập hay tin cậy trong nhân. (`replay_smt_cert_with_obligation` còn xác minh thêm hàm băm nghĩa vụ kỳ vọng trước khi gọi `replay_smt_cert`.) |
 
 Mỗi điểm vào nhận ngữ cảnh định kiểu và sổ đăng ký tiên đề dưới dạng
 đầu vào chỉ đọc.
 
-Hai hệ quả trực tiếp rút ra từ ranh giới này:
+Hai tính chất ranh giới rút ra trực tiếp:
 
-1. **SMT nằm ngoài TCB.** Mỗi bộ chuyển đổi bộ giải tạo ra một
-   `SmtCertificate`; nhân dẫn xuất lại một hạng thức chứng minh kiểm tra được
-   từ chứng chỉ đó thông qua `replay_smt_cert`. Một lỗi trong bộ giải
-   phát ra «chứng minh» giả mạo sẽ thất bại khi phát lại tại đây — nó
-   không thể rò rỉ vào một định lý được chấp nhận.
+1. **Chứng chỉ SMT không được nhân tin cậy.** Vì `replay_smt_cert` bác bỏ
+   vô điều kiện các vết bộ giải mờ đục bằng `Err(KernelError.UnsupportedSmtCertificate)`
+   sau khi kiểm tra phong bì, một kết quả SMT không thể bị biến thành một
+   hạng tử chứng minh được nhân kiểm tra một cách âm thầm. Các nghĩa vụ chỉ
+   được giải tỏa bởi SMT (`fast`, `formal`, `thorough`, `reliable`, và các
+   kiểm tra `certified` dựa trên SMT) giữ niềm tin vào bộ giải SMT và đường
+   ống dịch mã; việc tiếp nhận độc lập vào nhân đòi hỏi một hạng tử chứng minh
+   gốc đóng (`.vproof` / `verum-native/1`) được kiểm tra qua `infer` và
+   `verify_full`.
 
-2. **Chiến thuật nằm ngoài TCB.** Mọi chiến thuật — bao gồm mọi
-   chiến thuật trong số 22 chiến thuật dựng sẵn — đều tạo ra một `CoreTerm`, thứ mà nhân
-   sẽ kiểm tra lại. Một chiến thuật có lỗi có thể từ chối xây dựng, hoặc xây dựng một
-   hạng thức sai kiểu, nhưng nó không bao giờ có thể nói dối nhân.
+2. **Chiến thuật nằm ngoài TCB.** Mọi chiến thuật dựng nên một `CoreTerm`
+   đều gửi hạng tử đó tới nhân để kiểm tra kiểu. Một chiến thuật có lỗi có
+   thể từ chối xây dựng, hoặc xây dựng một hạng tử sai kiểu, nhưng nó không
+   bao giờ thuyết phục được `verum_kernel` chấp nhận một dẫn xuất sai kiểu.
 
-Do đó, cơ sở tính toán tin cậy tường minh chính xác là:
+Đối với việc kiểm chứng hạng tử chứng minh gốc, cơ sở tính toán tin cậy tường minh
+do đó là:
 
 - trình biên dịch máy chủ và các phụ thuộc liên kết của nó (bất khả kháng),
 - vòng lặp `verum_kernel::{check, infer, verify_full}` cùng các
@@ -385,11 +407,11 @@ Do đó, cơ sở tính toán tin cậy tường minh chính xác là:
 - các tiên đề được đăng ký qua `AxiomRegistry::register` (mỗi tiên đề
   mang theo ghi nhận `FrameworkId` của nó).
 
-Mọi phân hệ khác — trình suy diễn kiểu, 22 chiến thuật, các
-backend SMT, trình đánh giá NbE lập phương, các trình xuất — đều có thể có
-lỗi, nhưng các lỗi đó biểu hiện thành «trình suy diễn kiểu đã từ chối một chương trình
-hợp lệ» hoặc «phát lại chứng chỉ SMT thất bại», không bao giờ thành «một định lý sai
-đã được chấp nhận».
+Đối với các nghĩa vụ được giải tỏa bởi SMT thay vì một `CoreTerm` gốc,
+backend bộ giải SMT và lượt dịch `verum_smt::translate` nằm trong ranh giới
+tin cậy của các nghĩa vụ đó. Xem
+[Kiến trúc → nhân tin cậy](/vi/docs/architecture/trusted-kernel) để biết
+bảng hạch toán ranh giới tin cậy đầy đủ.
 
 ## Leo lên bậc thang kiểm chứng {#moving-up-the-ladder}
 
@@ -400,9 +422,11 @@ Không có ngày chuyển đổi đồng loạt — các hàm được nâng c�
    `@verify(static)`.
 3. Bổ sung `ensures` / kiểu tinh chỉnh cho các bất biến bạn quan tâm,
    và thêm `@verify(formal)`.
-4. Đối với các bất biến khó chứng minh, nâng lên `@verify(thorough)`.
-5. Đối với 0.01 % mã trọng yếu nhất, sử dụng `@verify(certified)` và rà soát
-   chứng minh được xuất ra.
+4. Đối với các bất biến khó chứng minh, nâng lên `@verify(thorough)` hoặc
+   `@verify(reliable)`.
+5. Đối với 0.01 % mã trọng yếu nhất, sử dụng `@verify(certified)` để kiểm tra
+   có kiểm chứng chéo, kiểm tra lại các hạng tử chứng minh gốc đóng bằng
+   `verum check-proof`, và kiểm toán các giả định bằng `verum audit`.
 
 ## Bề mặt thư viện chuẩn `core.verify` {#the-core-verify-stdlib-surface}
 
@@ -415,6 +439,12 @@ sử dụng bản phản chiếu hướng người dùng của các kiểu chín
 | `core.verify.level`         | [Các chiến lược `VerificationLevel`](../stdlib/verify.md#verification-levels) + `parse_level` / `to_annotation` / `requires_smt` / `allows_runtime_fallback` |
 | `core.verify.attempt`       | `ProofAttempt { Proven \| Failed(Text) \| Unattempted }` + `VerificationOutcome { ElideCheck \| EmitRuntimeCheck \| FallbackWithWarning(Text) \| HardFail(Text) }` + điều phối chính sách `evaluate_attempt` |
 | `core.verify.certificate`   | `CertificateSummary` (góc nhìn chỉ đọc các trường phong bì `verum_kernel::SmtCertificate`) + `validate_schema` + `get_metadata` |
+| `core.verify.coherence`     | Giao thức `CoherenceCert`, `CoherenceVerdict { Decidable \| SemiDecidable \| Undecidable }`, `RoundTripWitness`, `IdentityCoherenceCert`, và `verify_alpha_epsilon_correspondence` (xem [Tính mạch lạc vận hành](./coherence.md)) |
+
+Các mô-đun kiểm chứng siêu lý thuyết dưới `core.verify`
+(`kernel_soundness`, `kernel_v0`, `kernel_self_soundness`,
+`codegen_soundness`, `separation_soundness`) được gắn kết theo đường dẫn
+định danh đầy đủ thay vì tái xuất tại bao quát `core.verify.*`.
 
 Các bên gọi muốn có cùng ngữ nghĩa «chứng minh hoặc dự phòng» mà
 trình biên dịch thực thi đều đi qua `evaluate_attempt(level, attempt)

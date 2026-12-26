@@ -4,7 +4,7 @@ title: "Kanıtlar"
 description: "Verum dokümantasyonu: Kanıtlar."
 locale: "tr"
 canonicalId: "verification/proofs"
-canonicalSha256: "f51d4da76e665320"
+canonicalSha256: "c7ec3f77159fe006"
 slug: "/tr/docs/verification/proofs"
 ---
 
@@ -68,7 +68,7 @@ Dilbilgisinin `tactic_name` üretimi şu adları listeler:
 | `contradiction` | hipotez kümesinden yanlışlık (false) türetir |
 | `induction x`   | `x` üzerinde yapısal tümevarım |
 | `cases x`       | `x` üzerinde durum ayrımı |
-| `rewrite [= lemma]` | bir lemma kullanarak yeniden yazar |
+| `rewrite lemma` / `rewrite < lemma` | bir lemma kullanarak yeniden yazar (isteğe bağlı `<` yönü tersine çevirir; isteğe bağlı `at h` bir hipotezi hedefler; `rw` kısaltmadır) |
 | `unfold name`   | bir tanımı açar |
 | `apply lemma`   | adlandırılmış bir lemmayı uygular |
 | `exact term`    | verilen terimle kapatır |
@@ -99,11 +99,12 @@ focus(n) { T }               // T'yi yalnızca n numaralı hedefe uygular
 have   h : T by ...          // kanıtıyla birlikte yerel bir varsayım ekler
 show   goal                  // neyi kanıtladığımızı belirtir
 suffices T by ...            // T'yi göstermeye indirger
-obtain (a, b) by ex          // varlıksal bir ifadeyi yapıbozuma uğratır
+obtain (a, b) from ex        // varlıksal bir ifadeyi yapıbozuma uğratır
 qed                          // geçerli hedefi kapatır (sonlandırıcı)
 ```
 
-Kullanıcı taktikleri bu kümeyi `@tactic meta fn` aracılığıyla genişletir (bkz. aşağıdaki **Taktik genişletilebilirliği**).
+Kullanıcı taktikleri bu kümeyi `tactic` bildirim anahtar sözcüğü
+aracılığıyla genişletir (bkz. aşağıdaki **Taktik genişletilebilirliği**).
 
 ## `calc` — eşitliksel akıl yürütme {#calc-equational-reasoning}
 
@@ -138,9 +139,10 @@ işleçleri. Tam kural taksonomisi 38 adlandırılmış çekirdek kuralını
 (`proof_tree.rs::full_list()` içindeki `KernelRule`) sıralar; tam liste ve
 kesin uygulama sınırları için [güvenilir çekirdek](/tr/docs/architecture/trusted-kernel)
 sayfasına bakın (adlandırılmış `HComp` ve `Glue` şu anda `UnsupportedCubical`
-döndürür ve `replay_smt_cert`, kural kural denetlenen yeniden oluşturma
-kullanılabilir olana kadar `KernelError::UnsupportedSmtCertificate` döndürmeden
-önce sertifika zarfını ve yükümlülük özetini doğrular). Taşınabilir kapalı kanıt
+döndürür ve `replay_smt_cert`, `Err(KernelError.UnsupportedSmtCertificate)`
+döndürmeden önce sertifika zarfını ve yükümlülük özetini doğrular — SMT
+sertifikalarına çekirdekte güvenilmez veya bunlar yeniden oynatılmaz).
+Taşınabilir kapalı kanıt
 yeniden oynatma (`verum-native/1` ve isteğe bağlı `verum-native-funext/1`),
 `verum_proof`’un ikili yerine koyma + NbE denetleyicileri üzerinden çalışır
 ve kesin üst düzey teoremler (`law(j)` ile örneklenen meta-yalnız rank-2
@@ -154,11 +156,17 @@ yanlış bir teoremi gizlice geçiremez.
 
 `@verify(certified)` ek olarak dikey bir doğrulama tekniği üzerinden çapraz
 doğrulama (`verum_smt::backend_switcher` içinde `solve_cross_validate`
-aracılığıyla) çalıştırır ve başarılı olduğunda kanıt terimini artı çerçeve
-aksiyomu bağımlılık listesini taşıyan bir `.verum-cert` üretir. Tam kural
-kümesi için **[Mimari → güvenilir çekirdek](/tr/docs/architecture/trusted-kernel)**
-sayfasına ve varsayılan sonuçların sertifika zarfında nasıl göründüğünü
-öğrenmek için **[Çerçeve aksiyomları](/tr/docs/verification/framework-axioms)**
+aracılığıyla) ve çekirdek oluşum denetimleri çalıştırır. Kapalı yerel
+kanıt sertifikaları `verum check-proof` ile yeniden denetlenen `.vproof` /
+`verum-native/1` biçimini kullanır. `verum export` komutunun `typed-ir`
+ve `owl2-fs` hedeflerini desteklediğini ve herhangi bir dosya yazmadan
+önce dış kanıt yardımcısı biçimlerini (Lean, Coq, Agda, Dedukti,
+Metamath) `106` çıkış koduyla reddettiğini unutmayın — bkz.
+[Kanıt dışa aktarımı](./proof-export.md). Tam kural kümesi için
+**[Mimari → güvenilir çekirdek](/tr/docs/architecture/trusted-kernel)**
+sayfasına ve varsayılan sonuçların bir derlem boyunca nasıl
+denetlendiğini öğrenmek için
+**[Çerçeve aksiyomları](/tr/docs/verification/framework-axioms)**
 sayfasına bakın.
 
 ## Kanıt taşıyan bayt kodu {#proof-carrying-bytecode}
@@ -205,8 +213,8 @@ lemma map_length<A, B>(xs: List<A>, f: fn(A) -> B):
 ```verum
 lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
     proof by cases x {
-        case None    => qed
-        case Some(n) => qed
+        case Maybe.None    => qed
+        case Maybe.Some(n) => qed
     }
 }
 ```
@@ -225,17 +233,29 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## Taktik genişletilebilirliği {#tactic-extensibility}
 
-Kullanıcılar `meta fn` aracılığıyla özel taktikler tanımlayabilir (bkz.
-**[Metaprogramlama](/tr/docs/language/meta/overview)**):
+Kullanıcılar `tactic` bildirim anahtar sözcüğüyle (`grammar/verum.ebnf`
+içindeki `tactic_decl`) yeniden kullanılabilir özel taktikler
+tanımlayabilir:
 
 ```verum
-@tactic
-meta fn my_tactic(goal: quote) -> quote { ... }
+tactic ring_then_smt() {
+    first {
+        ring;
+        simp;
+        smt
+    }
+}
 
-theorem foo() -> ... {
-    by my_tactic;
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_then_smt()
 }
 ```
+
+Parametreli taktikler, birleştirici cebiri, meta programlama ilkelleri
+ve standart taktik kütüphanesi (`core.proof.tactics`) için
+**[Taktik DSL](./tactic-dsl.md)** sayfasına bakın.
 
 ## Ayrıca bakınız {#see-also}
 

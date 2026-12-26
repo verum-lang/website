@@ -1,10 +1,10 @@
 ---
 sidebar_position: 7
 title: "Aksioma Kerangka Kerja"
-description: "Mempostulatkan hasil matematika eksternal sebagai aksioma tepercaya dengan atribusi eksplisit, dan mendaftar batas kepercayaan yang dihasilkan melalui `verum audit --framework-axioms`."
+description: "Mempostulatkan hasil matematika eksternal sebagai aksioma tepercaya dengan atribusi eksplisit, dan mendaftar batas kepercayaan yang dihasilkan melalui verum audit --framework-axioms."
 locale: "id"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "5e05a2dd06216496"
+canonicalSha256: "e27bb420c5bd6723"
 slug: "/id/docs/verification/framework-axioms"
 ---
 
@@ -13,8 +13,8 @@ slug: "/id/docs/verification/framework-axioms"
 > Beberapa teorema berasal dari cabang matematika lainnya. Verum memungkinkan Anda
 > mempostulatkannya sebagai aksioma sembari menjaga batas kepercayaan
 > **sepenuhnya eksplisit** — setiap hasil eksternal yang menjadi sandaran sebuah bukti
-> muncul berdasarkan nama dan sitasinya dalam `verum audit --framework-axioms`,
-> dan setiap `.verum-cert` yang diekspor membawa daftar dependensi yang sama.
+> muncul berdasarkan nama dan sitasinya dalam `verum audit --framework-axioms` dan
+> `verum audit --coord`.
 
 ## Mengapa aksioma kerangka kerja ada {#why-framework-axioms-exist}
 
@@ -81,8 +81,9 @@ Dua argumen, selalu dalam urutan berikut:
    | `diakrisis_extensions`    | Ekstensi fondasional Diakrisis                            | `core/math/frameworks/diakrisis_extensions.vr`       | 4       |
    | `diakrisis_stack_model`   | Teorema model-tumpukan (*stack-model*) Diakrisis          | `core/math/frameworks/diakrisis_stack_model.vr`      | 6       |
 
-   Pustaka standar menyediakan **71 aksioma kerangka kerja di 11 kerangka kerja**
-   di bawah `core/math/frameworks/`.
+   Pustaka standar menyediakan **71 aksioma kerangka kerja di 11 kerangka kerja berkas tunggal**
+   di bawah `core/math/frameworks/`, bersama paket kerangka kerja multimodul
+   (`owl2_fs/`, `msfs/`, dan `bounded_arithmetic/`).
    Menambahkan kerangka kerja baru cukup dengan meletakkan berkas baru ke dalam
    `core/math/frameworks/` dan merujuknya dari bukti. CLI audit
    menemukannya secara otomatis; `verum audit --framework-axioms`
@@ -167,19 +168,25 @@ Framework-axiom trusted boundary
   1
   ```
 
-## Ekspor sertifikat {#certificate-export}
+## Batas ekspor dan sertifikat {#export-and-certificate-boundaries}
 
-Saat Anda mengekspor sebuah bukti ke `.verum-cert` untuk pemeriksaan independen
-(`verum export --to {coq, lean, isabelle, dedukti, metamath}`), daftar
-dependensi aksioma kerangka kerja dibawa serta di dalam amplop
-sertifikat. Perkakas eksternal yang mengonsumsi sertifikat tersebut harus:
+`verum export` saat ini hanya mengaktifkan dua target: `--to typed-ir` (AST
+bertipe berversi) dan `--to owl2-fs` (Sintaksis Gaya-Fungsional OWL 2).
+Target bukti asing (`coq`, `lean`, `dedukti`, `agda`, dan `metamath`) ditolak
+secara gagal-tertutup dengan kode keluar `106` sebelum menulis keluaran apa
+pun, dan `isabelle` bukan merupakan target CLI yang dikenali. Lihat
+[Ekspor bukti](./proof-export.md) untuk kebijakan penolakan dan kriteria
+penerimaan yang persis.
 
-- menyediakan aksioma kerangka kerja yang disitasi di sistem target (pengimpor Coq
-  dapat memancarkannya kembali sebagai `Axiom ...`), atau
-- menolak sertifikat sebagai "bergantung pada himpunan aksioma X yang tidak
-  diizinkan oleh lingkungan lokal".
-
-Dengan cara apa pun, dependensi tersebut dimunculkan secara terang-terangan, bukan diam-diam.
+Saat mengekspor ontologi OWL 2 dengan
+`verum export --to owl2-fs --with-provenance`, berkas penyerta
+`<output>.provenance.json` mencatat `framework_name` dan
+`framework_citation` masing-masing deklarasi sebagai metadata atribusi
+(bukan sebagai sertifikat bukti yang diputar ulang). Dalam kalkulus
+sertifikat native minimal (`.vproof` / `verum-native/1`), tidak ada
+konstruktor aksioma kerangka kerja — premis asumsi apa pun harus dinyatakan
+secara eksplisit dalam penilaian tertutup atau diperiksa di bawah profil
+terpisah.
 
 ## Penandaan teorema terstratifikasi {#stratified-theorem-tags}
 
@@ -267,7 +274,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos()
 {
-    proof by {
+    proof {
         apply htt_6_2_2_7;
     }
 }

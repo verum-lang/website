@@ -4,7 +4,7 @@ title: FAQ
 description: Odpowiedzi na pytania, które pojawiają się jeszcze przed instalacją.
 locale: "pl"
 canonicalId: "guides/faq"
-canonicalSha256: "447b7e531c7b521b"
+canonicalSha256: "3ce12e93edbaab4b"
 slug: "/pl/docs/guides/faq"
 ---
 
@@ -14,13 +14,13 @@ slug: "/pl/docs/guides/faq"
 
 ### Jaka jest obecna stabilność języka? {#what-is-the-current-stability}
 
-Udokumentowany zestaw funkcji jest zaimplementowany i przetestowany: typy
-uściślające, typy zależne, kubiczna teoria typów homotopijnych (cubical HoTT),
-weryfikacja SMT, interpreter VBC (kodu bajtowego Verum) oraz kompilacja AOT
-przez LLVM — wszystko to dostarczane jest w jednym pliku binarnym `verum`.
-1 506 z 1 507 testów zgodności kończy się pomyślnie (99,93 %). Nowsze
-obszary (normalizacja kubiczna, MLIR GPU) wciąż mogą wymagać dopracowania.
-Należy liczyć się z drobnymi niedogodnościami wczesnej fazy adopcji.
+Udokumentowany podstawowy zestaw funkcji jest zaimplementowany i sprawdzany
+przez zestaw zgodności: typy uściślające, typy zależne, kubiczna teoria typów
+homotopijnych (cubical HoTT), weryfikacja SMT, interpreter VBC (kodu
+bajtowego Verum) oraz kompilacja AOT przez LLVM — wszystko to dostarczane jest
+w jednym pliku binarnym `verum`. Nowsze obszary (normalizacja kubiczna, MLIR
+GPU) wciąż mogą wymagać dopracowania. Należy liczyć się z drobnymi
+niedogodnościami wczesnej fazy adopcji.
 
 ### Jak szybki jest Verum? {#how-fast-is-it}
 
@@ -28,15 +28,20 @@ Kompilacje LLVM AOT utrzymują **poziom parytetu z natywnym językiem C (1×)** 
 każde obciążenie działające wolniej niż odpowiednik w C traktowane jest jako
 defekt do usunięcia, a nie akceptowalny kompromis.
 [Model referencji CBGR](/pl/docs/language/cbgr) (referencje generacyjne oparte
-na uprawnieniach) dodaje 1,2–1,7 ns (zmierzone w benchmarku `production_targets`,
-znacznie poniżej projektowego celu ≤ 15 ns) do nieawansowanych dereferencji —
-jest to niezauważalne w większości kodu, a mierzalne w ciasnych pętlach (gdzie
-analiza ucieczki i tak zazwyczaj ten narzut eliminuje).
+na uprawnieniach) ma **cel projektowy `< 15 ns`** dla nieawansowanych
+dereferencji Poziomu 0 — jest to niezauważalne w większości kodu i całkowicie
+eliminowane (`0 ns`), gdy analiza ucieczki awansuje referencje do `&checked T`.
 
 ### Czy mogę używać go w systemach wbudowanych / bare-metal? {#can-i-use-it-for-embedded-bare-metal-work}
 
-Tak. Plik `verum.toml` obsługuje `runtime = "embedded"` (alokator stosowy,
-bez sterty) oraz `runtime = "no_runtime"` (jądro systemu / bootloader).
+Tak. Biblioteka standardowa oddziela cele wolnostojące i minimalne za pomocą
+`@cfg(runtime = "embedded")` (wyłącznie stos, bez sterty) oraz
+`@cfg(runtime = "none")` (bez środowiska wykonawczego, `core/sys/no_runtime.vr`);
+w pliku `verum.toml` sekcja `[runtime]` konfiguruje zachowanie środowiska
+wykonawczego (`cbgr_mode`, `async_scheduler`, `heap_policy` itd.), zamiast
+przyjmować klucz napisowy `runtime = "..."` — zobacz
+[Poziomy i profile wykonania](/pl/docs/architecture/runtime-tiers#axis-3-runtime-profiles),
+aby poznać dokładną macierz profili oraz bieżące ograniczenia selektorów CLI.
 Wygenerowane programy AOT wymagają bezpośrednich wywołań systemowych w Linux/FreeBSD,
 `libSystem` w macOS, `kernel32`/`ntdll` w Windows oraz warstwy bare-metal dla celów
 wbudowanych. Nadal istnieją luki w natywnej implementacji; przed użyciem
@@ -49,14 +54,15 @@ instalacją systemu operacyjnego i mogą korzystać z libc.
 
 Nie. Modelem pamięci jest CBGR: wyłączna własność (`Heap<T>`), współdzielenie
 z atomowym zliczaniem referencji (`Shared<T>`) oraz pożyczane referencje (`&T`),
-które niosą licznik generacji sprawdzany przy dereferencji (1,2–1,7 ns).
-Brak przerw związanych z GC.
+które niosą licznik generacji sprawdzany przy dereferencji (cel projektowy
+`< 15 ns` lub `0 ns` po awansie przez analizę ucieczki). Brak przerw związanych z GC.
 
 ### Co z programowaniem asynchronicznym? {#what-about-async}
 
 Jest wspierane natywnie: `async fn`, `.await`, egzekutor typu work-stealing,
-asynchroniczne kanały / muteksy / blokady rwlock, współbieżność strukturalna
-poprzez `nursery` oraz `select` jako wyrażenie ze słowem kluczowym. Zobacz
+asynchroniczne kanały, rozgłaszanie (broadcast) i semafory, współbieżność
+strukturalna poprzez `nursery` oraz `select` jako wyrażenie ze słowem
+kluczowym (obok synchronicznych `Mutex` i `RwLock` w `core.sync`). Zobacz
 [async](/pl/docs/stdlib/async).
 
 ### Czy działa w systemach Windows / macOS / Linux? {#does-it-work-on-windows-macos-linux}
@@ -94,10 +100,11 @@ Zobacz [trasowanie SMT](/pl/docs/verification/smt-routing).
 
 ### Co się dzieje, gdy solver przekroczy limit czasu? {#what-happens-when-the-solver-times-out}
 
-Domyślny limit to 5 s na zobowiązanie. Po przekroczeniu limitu czasu mechanizm
-awaryjny ponawia próbę z użyciem innego solvera. Limit można skonfigurować w
-sekcji `[verify]` pliku `verum.toml` przez `solver_timeout_ms` oraz nadpisać dla
-poszczególnych modułów w `[verify.modules."my.module"]`.
+Domyślny limit to 10 s na zobowiązanie (`solver_timeout_ms = 10000`). Po
+przekroczeniu limitu czasu mechanizm awaryjny ponawia próbę z użyciem innego
+solvera. Limit można skonfigurować w sekcji `[verify]` pliku `verum.toml`
+przez `solver_timeout_ms` oraz nadpisać dla poszczególnych modułów w
+`[verify.modules."my.module"]`.
 
 ### Czy mogę sprawdzić dowody zewnętrznej biblioteki bez ponownej weryfikacji? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 
@@ -120,12 +127,14 @@ wykonania wartość jest po prostu typem `Int` (lub innym typem bazowym).
 To ich główne zastosowanie:
 
 ```verum
-type Port     is Int  { 1 <= self && self <= 65535 };
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type NonEmpty is List { self.len() > 0 };
+type Port        is Int     { 1 <= self && self <= 65535 };
+type AsciiToken  is Text    { self.len() > 0 && self.is_ascii() };
+type NonEmpty<T> is List<T> { self.len() > 0 };
 ```
 
-Zobacz [wzorce typów uściślających](/pl/docs/cookbook/refinements).
+W przypadku pełnych formatów wyrażeń regularnych, takich jak adresy e-mail,
+waliduj na granicy systemu za pomocą `core.text.regex.Regex.new`, a wynik
+opakuj w nowy typ (newtype). Zobacz [wzorce typów uściślających](/pl/docs/cookbook/refinements).
 
 ### Jaka jest różnica między `List<T>` a `Vec<T>`? {#what-s-the-difference-between-list-and-vec}
 
@@ -221,18 +230,19 @@ obsługę wymusza kompilator.
 
 ### Dlaczego trzy poziomy referencji? {#why-three-reference-tiers}
 
-Ponieważ jeden poziom oznaczałby albo stały koszt sprawdzenia (1,2–1,7 ns —
-mało, ale nie za darmo w gorącej pętli), albo brak sprawdzeń (zbyt niebezpieczne
-jako wartość domyślna). Analiza ucieczki automatycznie awansuje `&T` do
-`&checked T`, gdy bezpieczeństwo da się udowodnić; zachowujesz wygodę zapisu,
-a pracę wykonuje kompilator.
+Ponieważ jeden poziom oznaczałby albo stały koszt sprawdzenia (cel projektowy
+`< 15 ns` — mało, ale nie za darmo w gorącej pętli), albo brak sprawdzeń
+(zbyt niebezpieczne jako wartość domyślna). Analiza ucieczki automatycznie
+awansuje `&T` do `&checked T`, gdy bezpieczeństwo da się udowodnić; zachowujesz
+wygodę zapisu, a pracę wykonuje kompilator.
 
 ### Dlaczego `@`, a nie `!` dla makr? {#why-not-for-macros}
 
-Ponieważ `!` (jak w języku Rust) jest w Verum operatorem logicznej negacji NOT,
-a argumentów makr nie przekazuje się pozycyjnie; prefiks `@` jest spójny z
-pozostałymi konstrukcjami czasu kompilacji (`@derive`, `@cfg`, `@verify` oraz
-makrami użytkownika `@sql_query`).
+Ponieważ `!` jest zarezerwowane dla logicznej negacji NOT oraz typu never,
+Verum używa jednolicie prefiksu `@` dla konstrukcji czasu kompilacji
+(`@derive`, `@cfg`, `@verify` oraz makr użytkownika takich jak `@sql_query`),
+podczas gdy wbudowane operacje takie jak `print(...)` i `assert(...)` są
+zwykłymi funkcjami, a `f"..."` jest literałem formatującym.
 
 ### Dlaczego menedżer pakietów nazywa się `cog`? {#why-name-the-package-manager-cog}
 

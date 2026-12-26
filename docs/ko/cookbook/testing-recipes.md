@@ -4,7 +4,7 @@ title: 테스팅 레시피
 description: "Verum 문서: 테스팅 레시피."
 locale: "ko"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "744bf0514ae493f2"
+canonicalSha256: "05542559ca4d96ee"
 slug: "/ko/docs/cookbook/testing-recipes"
 ---
 
@@ -65,13 +65,18 @@ fn matches_stdlib_sort(xs: List<Int>) {
 
 ```verum
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
-    List.with_capacity(len)        // `Bytes`는 `List<Byte>`의 별칭입니다
+    let mut buf: List<Byte> = List.with_capacity(len);
+    for _ in 0..len {
+        buf.push(0 as Byte);
+    }
+    buf
 }
 
 @property
 fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
     let buf = buffer_for(len);
     assert_eq(buf.len(), len);
+    assert(buf.capacity() >= len);
 }
 ```
 
@@ -127,9 +132,17 @@ async fn fetch_completes_quickly() {
 ## 모의 컨텍스트 (DI) {#mocked-context-di}
 
 ```verum
+mount core.base.result.Error;
+mount core.context.standard.{Database, Logger};
+
 fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
     Logger.info(f"processing {id}");
-    let row = Database.query(f"select … where id = {id}")?;
+    let result = Database.query(
+        "select id, customer from orders where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"order {id} not found"))?;
     Order.from_row(&row)
 }
 
@@ -171,25 +184,22 @@ fn withdrawing_more_than_the_balance_panics() {
 }
 ```
 
-`catch_unwind`가 바로 사용해야 할 프리미티브이며, 반환 타입은 절대
-`Result<T, Text>`가 아니라 `Result<T, PanicInfo>`입니다.
+`catch_unwind`는 `Result<T, Text>`가 아니라 `Result<T, PanicInfo>`를
+반환하므로, 잡힌 `PanicInfo`를 검사하고 패닉 경로와 비패닉 경로를 모두
+검증할 수 있습니다. 패닉이 발생했는지만 확인하면 되는 단순한 `Unit` 반환
+단언의 경우, `core.base.panic.assert_panics(f)`가 `catch_unwind(f)`로 직접
+위임하며 `f`가 정상 반환하면 실패합니다.
 
-:::caution{title="패닉을 잡을 때 주의할 세 가지 함정"}
-**`assert_panics`는 절대 통과하지 않습니다.** `core.base.panic.assert_panics`는
-겉보기에 당연한 선택처럼 보이지만, 잡아야 할 패닉이 그대로 빠져나갑니다.
-패닉을 일으키는 본문은 테스트를 실패시키고, 패닉을 일으키지 않는 본문은
-단언문(assertion)을 실패시킵니다. 통과하는 본문은 존재하지 않습니다.
-`catch_unwind`를 사용하십시오.
-
+:::caution{title="패닉을 잡을 때 주의할 두 가지 함정"}
 **런타임 트랩(trap)은 패닉이 아닙니다.** `catch_unwind(|| { let _ = 10 / 0; })`는
 `Err`를 반환하지 않습니다 — 0으로 나누기는 언와인드(unwind)가 시작되기도 전에
 `Division by zero`로 중단됩니다. 명시적인 `panic(…)`(및 이를 기반으로 구축된
-단언 헬퍼)만 잡을 수 있습니다.
+`assert`와 `unreachable`을 포함한 단언 헬퍼)만 잡을 수 있습니다.
 
-**문장(statement)으로 끝나는 클로저 본문.** `|| { something_bad(); }`는
-제네릭의 반환 타입을 바인딩하지 못해 `expected '_', found 'Unit'` 오류로
-호출이 거부됩니다. 블록 끝을 명시적인 `()`로 마무리하거나, 본문을
-표현식(`|| something_bad()`)으로 작성하십시오.
+**문장(statement)으로 끝나는 클로저 본문.** 제네릭 `catch_unwind<T, F: fn() -> T>`를
+사용할 때 본문이 세미콜론으로 끝나는 클로저(`|| { something_bad(); }`)는
+`T = Unit` 추론에 실패할 수 있습니다. 블록 끝을 명시적인 `()`로 마무리하거나,
+본문을 표현식(`|| something_bad()`)으로 작성하십시오.
 :::
 
 ## 매개변수화된 회귀 테스트 {#parametrised-regression}

@@ -4,7 +4,7 @@ title: 성능
 description: Verum 성능을 측정하고 이해하며 개선하는 방법입니다.
 locale: "ko"
 canonicalId: "guides/performance"
-canonicalSha256: "d41a32ef8b94e960"
+canonicalSha256: "741822b300f68ccc"
 slug: "/ko/docs/guides/performance"
 ---
 
@@ -46,20 +46,31 @@ verum analyze --refinement               # 정제 커버리지
 verum build --timings                    # 단계별 빌드 시간
 ```
 
-`Bencher` 헬퍼로 벤치마크를 작성합니다:
+인수 없는 `@bench` 함수(`verum bench`가 `benches/`, `tests/`, `src/` 전반에서 탐색)로 벤치마크를 작성합니다:
 
 ```verum
+const ITERS: Int = 200;
+
 @bench
-fn bench_sort_10k(b: &mut Bencher) {
-    let data = generate_test_vec(10_000);
-    b.iter(|| data.clone().sorted());
+fn bench_sort_10k() {
+    let data = generate_test_list(10_000);
+    let mut i = 0;
+    while i < ITERS {
+        let _ = data.sorted();
+        i += 1;
+    }
 }
 ```
+
+`verum bench`는 워밍업과 측정 단계에 걸쳐 인수 없는 각 `@bench` 함수를
+호출하고 중앙값과 신뢰 구간을 계산합니다. (`verum bench` 외부에서 코드 내
+프로그래밍 방식의 타이밍 하네스가 필요한 경우 `core.runtime.Bencher`가
+`Bencher.new()`와 `.iter(...)`를 제공합니다.)
 
 프로파일링하기 전에 절대 미세 최적화를 하지 마세요. 특히 다음을 유념하세요:
 
 - **CBGR 오버헤드는 종종 0입니다** (`&checked T`로 승격됨).
-- **LLVM은 `optimize = "aggressive"`에서 공격적으로 인라이닝합니다.**
+- **LLVM은 `[optimization] level = 3`(릴리스 빌드)에서 공격적으로 인라이닝합니다.**
 - **`Iterator.fold`는 일반적으로 직접 작성한 루프만큼 빠릅니다.**
 
 ## 가장 효과적인 5가지 개선 방법 {#the-top-5-wins}
@@ -77,8 +88,13 @@ verum build --release
 
 ```toml
 [profile.release]
-lto = "thin"           # 또는 컴파일 비용을 크게 높여 1% 정도 더 얻으려면 "full"
-codegen-units = 1      # 번역 단위 수를 줄여 인라이닝 효율 향상
+opt_level = 3
+lto = true
+codegen_units = 1      # 번역 단위 수를 줄여 인라이닝 효율 향상
+
+[lto]
+enabled = true
+mode = "thin"          # 또는 컴파일 비용을 크게 높여 1% 정도 더 얻으려면 "full"
 ```
 
 `thin` LTO는 LTO를 껐을 때보다 약 2× 정도의 컴파일 시간으로 대부분의 이점을
@@ -87,10 +103,10 @@ codegen-units = 1      # 번역 단위 수를 줄여 인라이닝 효율 향상
 ### 3. 타깃별 CPU 지정 {#3-target-specific-cpu}
 
 ```toml
-[build]
-target-cpu = "native"       # 직접 배포할 머신용
+[llvm]
+target_cpu = "native"       # 직접 배포할 머신용
 # 또는 특정 ISA 기준선 지정:
-target-cpu = "x86_64-v3"
+target_cpu = "x86_64-v3"
 ```
 
 `native`는 AVX2 / AVX-512 / BMI / FMA 등 해당 타깃이 지원하는 명령어를
@@ -135,15 +151,16 @@ AVX2를 지원하는지 판별할 수 없습니다. 배포 타깃이 해당 명�
 ### `@multiversion`을 이용한 런타임 CPU 디스패치 {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
 :::caution{title="단일 버전 컴파일"}
 
-이 애너테이션은 문법적으로 허용되고 변형들이 기록되지만, 컴파일러는 런타임
-CPUID 디스패치 없이 단일 컴파일 본문만 생성합니다. 기본 구현만이 실행되는
-유일한 버전이므로, 그 자체로 완전하고 올바르게 동작하도록 작성하세요.
+`@multiversion`은 하나 이상의 이름 있는 `variant = "features"` 항목을 필요로
+합니다. 프론트엔드가 변형들을 기록하지만, 컴파일러는 런타임 CPUID 디스패치 없이
+단일 컴파일 본문만 생성합니다. 기본 구현만이 실행되는 유일한 버전이므로, 그
+자체로 완전하고 올바르게 동작하도록 작성하세요.
 
 :::
 
@@ -151,7 +168,7 @@ CPUID 디스패치 없이 단일 컴파일 본문만 생성합니다. 기본 구
 
 ```verum
 @inline(always)
-fn bounds_check(xs: &[T], i: Int) { assert(i < xs.len()); }
+fn bounds_check<T>(xs: &[T], i: Int) { assert(i < xs.len()); }
 
 @hot
 fn ray_intersect(...) { ... }
@@ -166,14 +183,14 @@ fn handle_unlikely_error(e: Error) { ... }
 ### 루프 언롤링 및 벡터화 힌트 {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(factor = 4)
+@unroll(4)                  // 위치 지정 횟수 N, 또는 @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
     for x in xs { s += x; }
     s
 }
 
-@vectorize(lanes = 8)
+@vectorize(width = 8)       // 또는 위치 지정 @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
@@ -201,8 +218,8 @@ verum build --profile release --lto thin
 많이 생성하는 핫 경로에서는 다음을 고려하세요:
 
 1. 반복문 사이에서 재사용되는 **지역 버퍼**.
-2. **아레나(Arena)** (`GenerationalArena<T>`) — 초기에 한 번 할당하고,
-   O(1)으로 일괄 해제합니다.
+2. **아레나(Arena)** (`core.mem.arena.GenerationalArena`) — 청크 단위 피닝(pinning)
+   성장과 O(1) 일괄 재설정을 지원하는 비제네릭 바이트 범프(bump) 아레나입니다.
 
 ### 매개변수에서는 `List<T>`보다 `&[T]`를 선호합니다 {#prefer-t-over-list-in-parameters}
 
@@ -230,24 +247,26 @@ let out: List<_> = iter.map(transform).collect();   // size_hint()를 통해 크
 
 ### `Mutex` 가드 안에서 `await`하지 마세요 {#don-t-await-inside-a-mutex-guard}
 
-모든 작업이 락을 통해 직렬화됩니다. 대신 필요한 정보를 먼저 모은 뒤
-가드를 해제하고 `await`하세요.
+`core.sync.mutex.Mutex.lock()`은 동기식이며 OS 스레드를 차단합니다.
+`MutexGuard`를 `.await` 지점을 가로질러 보유하면 워커 스레드가 차단되고
+다른 태스크들이 직렬화됩니다. 필요한 작업을 모은 뒤 가드를 해제하고
+`await`하세요:
 
 ```verum
 // 피해야 할 방식
-let mut guard = mu.lock().await;
-let data = guard.fetch_or_load().await;     // 다른 호출자를 차단함
+let mut guard = mu.lock().unwrap();
+let data = guard.fetch_or_load().await;     // .await 동안 워커 스레드를 차단함
 guard.commit(data);
 
 // 권장하는 방식
 let info;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     info = g.take_request_info();
 }
 let data = remote_fetch(info).await;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     g.commit(data);
 }
 ```
@@ -263,9 +282,11 @@ let result = spawn_blocking(|| heavy_compute(data)).await;
 
 ### 알맞은 실행기를 선택합니다 {#pick-the-right-executor}
 
-`full`이 기본값입니다. 지연 시간에 민감한 단일 스레드 워크로드(게임,
-GUI, 임베디드)에는 `single_thread`를 사용해 보세요 — 태스크가 깨어날 때마다
-발생하는 동기화 오버헤드를 제거합니다.
+`verum.toml`의 `[runtime].async_scheduler` 아래에서 비동기 스케줄러를
+구성합니다. `work_stealing`이 기본값입니다(`multi_threaded`도 사용 가능).
+지연 시간에 민감한 단일 스레드 워크로드(게임, GUI, 임베디드)에는
+`single_threaded`를 선택하세요 — 태스크가 깨어날 때마다 발생하는 스레드 간
+동기화 오버헤드를 제거합니다.
 
 ## 검증 성능 {#verification-performance}
 
@@ -295,13 +316,17 @@ verum smt-stats
 
 ```toml
 [profile.dev]
-codegen-units = 256      # 병렬성 증가
-lto = "off"
+codegen_units = 256      # 병렬성 증가
+lto = false
 incremental = true
 
 [profile.release]
-codegen-units = 16
-lto = "thin"
+codegen_units = 16
+lto = true
+
+[lto]
+enabled = true
+mode = "thin"
 ```
 
 `verum build --timings`는 시간이 어디에 쓰이는지 보여줍니다. 전형적인

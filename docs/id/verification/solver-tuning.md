@@ -4,7 +4,7 @@ title: Penyetelan Solver
 description: "Referensi lengkap untuk menyetel mesin verifikasi formal Verum — anggaran agnostik-solver, strategi, profil, penimpaan per modul, parameter subsistem, dan resep alur kerja."
 locale: "id"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/id/docs/verification/solver-tuning"
 ---
 
@@ -85,7 +85,7 @@ Atribut @verify(strategy)        ← penimpaan per fungsi
 Lapisan yang **paling spesifik** menang. Urutan prioritas lengkap
 (tertinggi → terendah):
 
-1. Flag CLI (`verum verify --timeout 60s`)
+1. Flag CLI (`verum verify --timeout 60`, dalam bilangan bulat detik)
 2. Profil manifes aktif (`[verify.profiles.<name>]` saat
    `--verify-profile <name>`)
 3. Penimpaan manifes per modul (`[verify.modules."<path>"]`)
@@ -714,8 +714,8 @@ proof_based        = true
 
 ## Telemetri & inspeksi {#telemetry-inspection}
 
-Setelah build dengan `--smt-stats`, periksa apa yang sebenarnya dicapai
-oleh setiap pengaturan:
+Setelah build dengan `verum build --smt-stats` atau eksekusi `verum verify`,
+periksa apa yang sebenarnya dicapai oleh setiap pengaturan:
 
 ```bash
 verum smt-stats              # mudah dibaca manusia

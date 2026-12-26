@@ -4,7 +4,7 @@ title: Một dịch vụ, mọi tính năng
 description: Một registry gói được xây dựng bằng những tính năng mà Verum có còn hầu hết ngôn ngữ khác thì không — mỗi tính năng đều chứng tỏ giá trị trên một quy tắc thực tế.
 locale: "vi"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "9de46e245b328168"
+canonicalSha256: "2a47cf1b54d0705f"
 slug: "/vi/docs/guides/one-service-every-feature"
 ---
 
@@ -17,7 +17,10 @@ thời gian là một đầu vào thay vì một sự thật ngầm định xung
 biểu diễn trong hệ thống kiểu hoặc được chứng minh bởi trình biên dịch, và mỗi phần
 đều chỉ ra phương án thay thế sẽ phải trả giá những gì.
 
-Không có gì ở đây là lý thuyết suông — toàn bộ mã đều được biên dịch và chạy thực tế.
+Không có gì ở đây là lý thuyết suông — các đoạn mã dưới đây là những trích đoạn
+trọng tâm từ một dịch vụ registry gói có thể biên dịch và chạy được, lược bỏ
+phần mã nền về lưu trữ và hàm trợ giúp khi không liên quan đến tính năng đang
+trình bày.
 
 ## Bất biến nằm ngay trong kiểu dữ liệu {#the-invariant-lives-in-the-type}
 
@@ -143,8 +146,8 @@ pure fn d(x: &mut Int) -> Int { *x = 1; 1 }  E503 … side effects: Mutates
 
 Lưu ý điều gì *không* bị từ chối: một `pure fn` có thể gán cho các biến cục bộ của chính nó. Một
 vòng lặp tích lũy vào `let mut acc` cũng thuần túy hệt như phép fold mà nó được viết
-bung ra, vì không bên gọi nào quan sát được nó. Thuộc tính này theo dõi
-các tác dụng có thể quan sát được, chứ không phải cú pháp.
+bung ra, vì không bên gọi nào quan sát được nó. Các thuộc tính tính toán theo dõi
+các tác dụng phụ có thể quan sát được, chứ không phải tính khả biến về mặt cú pháp.
 
 Trong Haskell, sự phân tầng này được làm thủ công bằng monad transformer. Ở đây nó
 được suy diễn tự động, và chú thích được đối chiếu với kết quả suy diễn.
@@ -256,6 +259,8 @@ các ngôn ngữ trả lời bài toán đó một lần cho toàn bộ chương
 Verum biến nó thành quyết định trên từng tham chiếu, với mặc định an toàn:
 
 ```verum
+type Blob is { name: Text, size: Int };
+
 // tầng 0 — không cần viết gì thêm, và tham chiếu được kiểm tra thế hệ
 pure fn describe(b: &Blob) -> Text { b.name }
 
@@ -274,7 +279,7 @@ mà trình biên dịch không thể chứng minh thì **không thể viết the
 
 ```verum
 fn leak() -> &checked Blob {
-    let local = Blob { size: 1 };
+    let local = Blob { name: "pkg", size: 1 };
     &checked local        // error<E312>: `local` does not live long enough
 }
 ```

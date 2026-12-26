@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Implementazioni in puro Verum di Ed25519, NIST P-256, X25519, ECVRF e BLS12-381. Le suite di conformità sotto core-tests/security/ecc/* restano non verificate nell'inventario; X25519 riproduce i vettori RFC 7748 sotto l'interprete e BLS12-381 viene eseguito nativamente in AOT di Livello 1."
 locale: "it"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "3671fdd4973d7c34"
+canonicalSha256: "1dfd361837922c22"
 slug: "/it/docs/stdlib/security/ecc"
 ---
 
@@ -717,6 +717,22 @@ fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 // Verifica aggregata (ciascun firmatario ha il proprio messaggio).
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
 ```
+
+### `BlsError` {#blserror}
+
+```verum
+public type BlsError is
+    | InvalidPoint(Text)
+    | InvalidScalar
+    | InvalidPublicKey
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | AggregateMismatch(Text)
+    | ThresholdRebuildFailed(Text)
+    | BackendNotReady;
+```
+
+`BlsError` implementa `Display`, `Debug`, `PartialEq` ed `Eq`, consentendo asserzioni di uguaglianza dirette (`==` / `!=`) e diagnostiche formattate su tutte e otto le varianti di errore.
 
 ### Soglia (Shamir t-su-n) {#threshold-t-of-n-shamir}
 

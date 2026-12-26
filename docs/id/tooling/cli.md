@@ -4,7 +4,7 @@ title: CLI
 description: "Dokumentasi Verum: CLI."
 locale: "id"
 canonicalId: "tooling/cli"
-canonicalSha256: "a111c350ac39e8c3"
+canonicalSha256: "987ff1ed9a97ec59"
 slug: "/id/docs/tooling/cli"
 ---
 
@@ -267,7 +267,9 @@ verifikasi bertahap](/id/docs/verification/gradual-verification)**.
 ### Subperintah audit — `verum audit` {#audit-subcommands}
 
 `verum audit` adalah perkakas batas-kepercayaan di seluruh proyek. Perintah ini menyediakan
-**54 gerbang** yang disusun dalam sembilan pita ditambah agregator `--bundle`.
+**52 gerbang** (51 gerbang individual yang disusun dalam sembilan pita ditambah
+agregator `--bundle`), bersama pengubah gerbang (`--no-coord`, `--docker`,
+`--backend`, dan `--strict`).
 Setiap gerbang memancarkan keluaran terbaca manusia maupun JSON terstruktur
 (di bawah `target/audit-reports/*.json`); JSON tersebut disematkan `schema_version`
 untuk keperluan pengarsipan. Untuk formalisasi tingkat predikat lihat
@@ -297,7 +299,7 @@ untuk alur kerja lihat
 
 | Flag | Memverifikasi |
 |------|---------------|
-| `--arch-discharges` | Katalog anti-pola 40-pola (AP-001..AP-040) |
+| `--arch-discharges` | Katalog anti-pola 46-pola (`ATS-V-AP-001`..`ATS-V-AP-046`) |
 | `--arch-coverage` | Kepadatan anotasi + laporan Shape yang hilang |
 | `--arch-corpus` | Inventaris per Siklus Hidup dari cog beranotasi |
 | `--counterfactual` | Baterai skenario non-destruktif atas Shape |
@@ -316,18 +318,17 @@ untuk alur kerja lihat
 | `--soundness-iou` | Mencantumkan aturan yang belum terselesaikan menurut kategori, membedakan pengakuan eksplisit, referensi belum terverifikasi, operasi tak didukung, dan pemeriksaan native di luar model. |
 | `--dependent-theorems <axiom>` | penelusur graf aplikasi untuk dampak hilir |
 | `--apply-graph` | Resolusi kebergantungan dan inventaris teorema belum terverifikasi; resolusi tidak membuktikan aplikasi |
-| `--bridge-discharge` | Pelunasan penanda `@effect(...)` jembatan Diakrisis |
+| `--bridge-discharge` | Menelusuri panggilan `apply kernel_*_strict(args)` dalam badan bukti dan memutar ulang panggilan berargumen literal melalui `verum_kernel::dispatch_intrinsic` |
 | `--bridge-admits` | pengakuan penanda jembatan + IOU sitasinya |
 
-#### Pita higienitas + koherensi (8 gerbang) {#hygiene-coherence-band-8-gates}
+#### Pita higienitas + koherensi (7 gerbang) {#hygiene-coherence-band-7-gates}
 
 | Flag | Memverifikasi |
 |------|---------------|
 | `--hygiene` | klasifikasi bentuk permukaan swarujuk (laporan faktorisasi) |
 | `--hygiene-strict` | tolak `self` mentah dalam fungsi bebas (gerbang CI) |
-| `--coord` | koordinat MSFS `(Framework, ν, τ)` per teorema |
+| `--coord` | koordinat MSFS `(Framework, ν, τ)` per teorema (mode coord-only, melewati audit kebergantungan) |
 | `--coord-consistency` | gerbang supremum-dari-koordinat-tersitasi per teorema |
-| `--no-coord` | cog yang tidak memiliki deklarasi koordinat MSFS |
 | `--coherent` | status `@verify(coherent*)` α-cert ⟺ ε-cert per teorema |
 | `--epsilon` | setiap penanda `@enact(epsilon = …)` dikelompokkan menurut primitif-ε |
 | `--proof-honesty` | klasifikasi bentuk isi bukti per teorema |
@@ -346,18 +347,28 @@ untuk alur kerja lihat
 |------|---------------|
 | `--htt-roadmap` | status cakupan mekanisasi Lurie HTT |
 | `--ar-roadmap` | status cakupan mekanisasi Adámek-Rosický |
-| `--manifest-coverage` | cakupan manifes-vs-sistem-berkas per manifes komponen kernel |
-| `--mls-coverage` | klasifikasi cakupan korpus MSFS |
+| `--manifest-coverage` | Mengaudit setiap bidang manifes `verum.toml` dan melaporkan status penyambungan kompilatornya (`load-bearing` / `partial` / `forward-looking`) |
+| `--mls-coverage` | Mengaudit cakupan Multi-Level Security di seluruh sumber `.vr` (batas `@declassify`, fungsi dan parameter terklasifikasi, serta konsumen konteks-sink) |
 | `--verify-ladder` | enumerasi tangga strategi verifikasi per cog |
 | `--ladder-monotonicity` | pemeriksaan monotonisitas ordinal-ν pada tangga verifikasi |
 
-#### Pita perkakas (3 gerbang) {#tooling-band-3-gates}
+#### Pita perkakas (2 gerbang) {#tooling-band-2-gates}
 
 | Flag | Memverifikasi |
 |------|---------------|
 | `--proof-term-library` | inventaris contoh suku bukti kanonik |
 | `--signatures` | audit tanda tangan bolak-balik lintas format |
-| `--docker` | pemeriksaan keterulangan citra kontainer |
+
+#### Bendera pengubah gerbang {#gate-modifier-flags}
+
+Bendera-bendera ini memodifikasi mode audit tertentu alih-alih bertindak sebagai gerbang audit mandiri:
+
+| Bendera | Memodifikasi | Efek |
+|---------|--------------|------|
+| `--no-coord` | `verum audit` polos | Melewati lintasan coord per teorema yang aktif secara bawaan yang dijalankan `verum audit` polos bersama pengauditan kebergantungan; diabaikan saat bendera gerbang audit spesifik mana pun disetel. |
+| `--docker` | `--cross-format-roundtrip` | Menjalankan perkakas bukti asing di dalam citra kontainer alih-alih biner `PATH` host (setara dengan `VERUM_FOREIGN_TOOL_BACKEND=docker`). |
+| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Memilih backend pembukti mana yang dipanggil (dapat diulang; bawaan `all`). |
+| `--strict` | `--external-prover-replay` | Menggagalkan gerbang pada pembukti yang tidak tersedia maupun galat keras. |
 
 #### Pita pustaka standar prakompilasi + registri (4 gerbang) {#precompiled-stdlib-registry-band-4-gates}
 
@@ -489,12 +500,14 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
                      [--out <PATH>] [--format skeleton|json|summary]
 ```
 
-Membaca berkas sumber Coq / Lean4 / Mizar / Isabelle dan memancarkan
-kerangka `.vr` Verum dengan satu deklarasi berbadan `@axiom` per
-teorema yang diimpor, diatribusikan kembali ke sumbernya melalui
-`@framework(<system>, "<source>:<line>")`. Kebalikan dari
-`verum export`. Panduan lengkap di **[Perkakas → Impor sistem
-asing](/id/docs/tooling/foreign-import)**.
+Membaca berkas sumber Coq / Lean 4 / Mizar / Isabelle dan memancarkan
+kerangka `.vr` Verum dengan satu deklarasi yang diizinkan `proof by axiom;`
+per teorema yang diimpor, diatribusikan kembali ke sumbernya melalui
+`@framework(<system>, "<source>:<line>")`. Perhatikan bahwa `verum export`
+saat ini menolak target bukti asing (`coq`, `lean`, `dedukti`, `agda`,
+`metamath`); lihat **[Perkakas → Impor sistem
+asing](/id/docs/tooling/foreign-import)** untuk alur kerja lengkap dan
+catatan tentang kerangka `axiom`.
 
 ## Protokol taktik LLM {#llm-tactic-protocol}
 
@@ -602,10 +615,11 @@ verum doc-render graph      [--format dot|json] [--public]
 verum doc-render check-refs [--format plain|json] [--public]
 ```
 
-Menelusuri setiap deklarasi publik `@theorem` / `@lemma` / `@corollary` / `@axiom`
-dan merender Markdown / LaTeX / HTML langsung dari
-korpus. Menghilangkan masalah sumber ganda (paper.tex +
-verum-corpus): korpus ADALAH draf makalah itu sendiri. Panduan lengkap di
+Menelusuri setiap deklarasi `theorem`, `lemma`, `corollary`, dan `axiom`
+dalam proyek (atau hanya deklarasi `public` ketika `--public` diteruskan)
+serta merender Markdown / LaTeX / HTML langsung dari korpus. Menghilangkan
+masalah sumber ganda (`paper.tex` + korpus Verum): korpus ADALAH draf
+makalah itu sendiri. Panduan lengkap di
 **[Perkakas → Generator auto-paper](/id/docs/tooling/auto-paper)**.
 
 ## Pemrofilan — `verum profile` {#profiling}
@@ -741,6 +755,28 @@ verum package install <name> [--version X]
 verum tree [--duplicates] [--depth N]
 ```
 
+## Prakompilasi & keterulangan cog (`verum cog`) {#cog-precompilation-reproducibility-verum-cog}
+
+```bash
+verum cog precompile [--cog-dir DIR] [-o|--out FILE] [--target TRIPLE] [--verbose]
+verum cog reproduce  [SPEC] [--source-dir DIR | --source-tar TARBALL] \
+                     [--reference-vbca FILE] [--registry URL] \
+                     [--keep-workdir] [--verbose]
+```
+
+`verum cog precompile` mengompilasi pohon sumber cog lokal (dari
+`--cog-dir` atau `Verum.toml` direktori saat ini) menjadi arsip `.vbca` di
+`<cog>/target/cog-vbca/<name>-<version>-verum-<compiler>.vbca` kecuali
+ditimpa dengan `--out`.
+
+`verum cog reproduce` memverifikasi bahwa arsip `.vbca` rujukan identik
+secara bita dengan hasil prakompilasi sumbernya secara lokal. Perintah ini
+beroperasi dalam tiga mode: pohon sumber lokal (`--source-dir` +
+`--reference-vbca`), tarball sumber lokal (`--source-tar` +
+`--reference-vbca`), atau spesifikasi registri jarak jauh
+(`<name>@<version> [--registry URL]`). Teruskan `--keep-workdir` untuk
+mempertahankan direktori build sementara setelah perbandingan selesai.
+
 ## Ruang kerja {#workspace}
 
 ```bash
@@ -767,7 +803,7 @@ audiens ganda):
 |---|---|
 | `query`   | "Apa yang boleh dilakukan kode pada jalur ini?" — permukaan kapabilitas terinferensi (terselesaikan secara baris, transitif), pin `@arch_module`, serta penilaian di antara keduanya. `--json` adalah kontrak mesin hanya-tambah. |
 | `explain` | Informasi tipe arsitektural terstruktur untuk sebuah cog: `Shape` + pelanggaran anti-pola + saran. |
-| `catalog` | Katalog anti-pola dengan kode stabil `ATS-V-AP-NNN`. 40 entri. Setara dengan `verum audit --arch-discharges` yang disaring ke tabel katalog. |
+| `catalog` | Katalog anti-pola dengan kode stabil `ATS-V-AP-NNN`. 46 entri (`ATS-V-AP-001`..`ATS-V-AP-046`). Setara dengan `verum audit --arch-discharges` yang disaring ke tabel katalog. |
 | `check`   | Invarian ATS-V pada satu berkas `.vr`: mengurainya, menelusuri setiap deklarasi modul, membaca `@arch_module(...)`, menjalankan katalog, dan melaporkan pelanggaran. Modul tanpa anotasi lolos secara vakum. |
 
 Untuk inventaris aturan inferensi kernel, gunakan `verum audit --kernel-rules`.
@@ -778,8 +814,9 @@ Untuk katalognya sendiri lihat
 
 ```bash
 verum cubical primitives  [--output plain|json] [--category CAT]
+verum cubical explain <name> [--output plain|json]
 verum cubical rules       [--output plain|json]
-verum cubical face <formula> [--output ...]
+verum cubical face <formula> [--output plain|json]
 ```
 
 Inventaris primitif cubical / HoTT bertipe (Path / Refl /
@@ -819,21 +856,26 @@ Direktori keluaran bawaan adalah `extracted/`. Lihat
 ## Verifikasi suku bukti {#proof-term-verification}
 
 ```bash
-verum check-proof    <FILE.vproof>
-verum elaborate-proof <FILE> [--output-dir DIR]
+verum check-proof     <FILE.vproof> [--meta-mode | --meta-lift N]
+verum elaborate-proof <FILE> [--output-dir DIR] [--allow-empty]
 ```
 
 `check-proof` memverifikasi ulang sertifikat JSON `.vproof`
-(`{ term, claimed_type, metadata }`) melalui kernel basis
-tepercaya. Keluar 0 jika dan hanya jika suku memiliki tipe yang diklaim.
-Ketiga belas aturan kernel (Π/Σ/Id dengan polimorfisme semesta) membentuk
-basis tepercaya tak tereduksi — setiap rute pelunasan lain tereduksi
-ke rangkaian aplikasi aturan yang dapat diperiksa ulang oleh perintah ini.
+(`{ term, claimed_type, metadata }`) melalui pemeriksa native portabel
+(`proof_checker`). Keluar 0 jika dan hanya jika suku memiliki tipe yang
+diklaim. Pemeriksa mengimplementasikan 17 aturan pengetikan dan konversi
+(`T-Var`..`T-Conv`, ditambah `T-Data`, `T-Construct`, `T-Induct`, dan
+`T-Let`, yang mencakup Π, Σ, Id, induktif orde-pertama, dan definisi
+lokal transparan dengan polimorfisme semesta). Teruskan `--meta-mode`
+(setara dengan `--meta-lift 1`) atau `--meta-lift N` untuk memeriksa ulang
+sertifikat dengan setiap `Universe(n)` digeser ke `Universe(n + N)`.
 
-`elaborate-proof` menelusuri setiap theorem / lemma / corollary dalam
-`<FILE>` dan memancarkan berkas `<theorem-name>.vproof` per deklarasi
-ke `<output-dir>` (bawaan: `<source-dir>/elaborated/`). Keluaran
-ini dapat dikonsumsi oleh `check-proof`.
+`elaborate-proof` menelusuri setiap `theorem`, `lemma`, dan `corollary`
+dalam `<FILE>` dan memancarkan berkas `<theorem-name>.vproof` per deklarasi
+yang dielaborasi ke `<output-dir>` (bawaan: `<source-dir>/elaborated/`).
+Keluaran ini dapat dikonsumsi oleh `check-proof`. Tanpa `--allow-empty`,
+eksekusi yang melewati semuanya dan menghasilkan nol sertifikat keluar
+dengan kode bukan nol.
 
 ## Tembolok mode skrip (`verum cache`) {#script-mode-cache-verum-cache}
 
@@ -938,7 +980,7 @@ untuk mengaktifkan pelengkapan tab bagi setiap subperintah dan flag `verum`.
 ## Layanan {#services}
 
 ```bash
-verum lsp --transport stdio|socket [--port N]
+verum lsp --transport stdio|socket|pipe [--port N]
 verum dap --transport stdio|socket [--port N]
 verum serve --agent
 ```

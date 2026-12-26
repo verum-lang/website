@@ -5,7 +5,7 @@ description: "Khởi động hạt nhân V-LLSI — lời gọi hệ thống tr�
 status: partial
 locale: "vi"
 canonicalId: "stdlib/sys"
-canonicalSha256: "cdb7fee0c030d339"
+canonicalSha256: "6c9bbe4880d46e3e"
 slug: "/vi/docs/stdlib/sys"
 ---
 
@@ -1251,7 +1251,7 @@ Một lời gọi đệ quy hoặc một bên gọi khác cố gắng cập nh�
 `Result.Err(InterruptCellError.Busy)` ngay lập tức. Nếu callback giải phóng ngăn xếp
 khi lỗi (unwind), lớp bảo vệ (guard) nhả ô nhớ và các truy cập sau đó trả về
 `InterruptCellError.Poisoned`. Một bên gọi có quyền truy cập độc quyền vào ô nhớ
-có thể dùng `get_mut()` để thu được `Result<&mut T, InterruptCellError>`.
+có thể dùng `get_mut()` để thu được `Result<&mut T, InterruptCellError>`. `InterruptCellError` triển khai `Display`, `Debug`, `PartialEq` và `Eq`.
 
 `with_disabled` áp dụng cùng phép cập nhật đó bên trong một `CriticalSection`.
 Lớp bảo vệ của nó lưu và khôi phục mặt nạ ngắt cục bộ trên các đích có triển khai
@@ -1360,6 +1360,15 @@ hoặc ống dẫn bị đứt (broken pipe) trả về 0 byte.
 tệp và bộ nhớ ảo như `CreateFileW`, `VirtualAlloc` và `VirtualFree`. Các API tệp
 gốc như `NtCreateFile` được khai báo trong `core.sys.windows.ntdll`. Trình điều khiển
 cổng hoàn tất I/O của Windows khả dụng dưới dạng `core.sys.windows.IocpDriver`.
+
+Mạng Winsock2 (`core.sys.windows.winsock2`, được hậu thuẫn bởi `ws2_32.dll`) được
+tái xuất từ `core.sys.windows`. Trong khi các hàm trợ giúp kết nối, định địa chỉ
+và datagram dùng các bí danh tương thích POSIX (`socket`, `connect`, `bind`,
+`listen`, `accept`, `accept4`, `send`, `recv`, `sendto`, `recvfrom`, `shutdown`,
+`getsockname`, `getpeername`), các thao tác I/O và đóng socket chỉ được công khai
+dưới các tên tường minh `winsock_read`, `winsock_write` và `winsock_close` —
+`core.sys.windows` chủ ý bỏ qua các bí danh trần `read`, `write` và `close` để
+tránh che khuất các thao tác tệp/handle giữa các mô-đun.
 
 ---
 

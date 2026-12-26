@@ -4,7 +4,7 @@ title: "Các cổng an toàn trong xác thực chứng minh"
 description: "Tài liệu Verum: Các cổng an toàn trong xác thực chứng minh."
 locale: "vi"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "96312dd90a122c86"
+canonicalSha256: "bbbe3d02cd95c9a8"
 slug: "/vi/docs/verification/soundness-gates"
 ---
 
@@ -22,15 +22,16 @@ một quy tắc mới.
 :::note{title="Hai tầng cổng tách biệt"}
 Các cổng được ghi nhận ở đây là **các cổng của `proof_validator`** —
 trình kiểm tra cây chứng minh cấp cao chịu trách nhiệm cụ thể hóa các chiến thuật
-do người dùng viết cùng chứng minh có cấu trúc thành các hạng tử có thể kiểm tra bởi nhân.
+do người dùng viết và chứng minh có cấu trúc thành các hạng tử có thể kiểm tra bởi nhân.
 
 Còn có một tầng cổng an toàn **thứ hai** bên trong chính nhân tin cậy
 (`verum_kernel::proof_checker` +
 `verum_kernel::proof_checker_nbe` +
-`verum_kernel::kernel_registry::KernelV0Kernel`): bốn bản sửa lỗi DEFECT
-(tính đầy đủ η, tràn vũ trụ, `whnf` giới hạn nhiên liệu, kiểu được khẳng định là một kiểu),
-cổng `Neutral::NStuck` App của biểu thức không phải hàm, và hợp đồng đồng thuận tuyệt đối
-được thực thi bởi
+`verum_kernel::kernel_registry::KernelV0Kernel`): tính đầy đủ η, kiểm tra
+tràn vũ trụ nghiêm ngặt, `whnf` giới hạn nhiên liệu, xác minh rằng mọi kiểu
+được khẳng định tự nó được định kiểu tốt như một vũ trụ, phép kiểm tra
+`Neutral::NStuck` từ chối việc áp dụng các biểu thức không phải hàm, và hợp đồng
+đồng thuận tuyệt đối được thực thi bởi
 [kiểm tra vi sai ba nhân](../architecture/three-kernel-differential.md).
 Một lỗi ở bất kỳ tầng nào đều bị phát hiện độc lập — hai tầng cùng nhau
 triển khai toàn bộ đường ống an toàn.
@@ -141,15 +142,12 @@ Việc đăng ký các hàm giao hoán cụ thể là một phần mở rộng t
 
 Đường dẫn: `validate_quick_explain`.
 
-Ngữ nghĩa của QuickExplain: phép hội của `unsat_core` không thỏa được,
-nên quy tắc kết luận `False`. Kết luận là hằng `false` bất kể kích thước lõi.
-Trước khi sửa lỗi, chỉ nhánh lõi rỗng mới kiểm tra `expected == False`; nhánh không rỗng
-lọt qua để được chấp nhận vô điều kiện, nên người dùng có thể cung cấp một danh sách
-lõi không thỏa được bất kỳ và khẳng định các mệnh đề tùy ý.
-
-Sau khi sửa lỗi, cổng thống nhất: `expr_eq(make_false(), expected)` cho cả
-lõi rỗng lẫn lõi không rỗng. Sự không khớp trả về một thông báo chẩn đoán nêu kích thước
-lõi và điều người dùng đã khẳng định.
+Ngữ nghĩa của QuickExplain: phép hội của `unsat_core` không thỏa được, nên quy
+tắc kết luận `false`. Kết luận phải là hằng `false` bất kể kích thước lõi.
+Cổng kiểm tra `expr_eq(make_false(), expected)` đồng nhất cho cả lõi rỗng lẫn
+lõi không rỗng, từ chối mọi nỗ lực khẳng định một mệnh đề tùy ý từ một danh
+sách `unsat_core` không rỗng. Sự không khớp trả về một thông báo chẩn đoán nêu
+kích thước lõi và điều người dùng đã khẳng định.
 
 Tính an toàn đầy đủ của lõi không thỏa được — kiểm tra lại phép hội bằng SMT
 để xác nhận nó thực sự không thỏa được — được theo dõi riêng.
@@ -158,17 +156,15 @@ Tính an toàn đầy đủ của lõi không thỏa được — kiểm tra l�
 
 Đường dẫn: `validate_apply_def`.
 
-Ngữ nghĩa của quy tắc là "bung định nghĩa `name` trong `original`
-để thu được `expected`." Cổng yêu cầu `def_proof.conclusion()` phải là
-`Binary { op: Eq, .. }` — hình dạng của một đẳng thức định nghĩa `name == body`.
-Nếu không có cổng này, người dùng có thể ghép bất kỳ chứng minh nào của `expected` với
-các khẳng định `original`/`name` tùy ý; trước khi sửa lỗi, `def_proof` có thể
-kết luận bất cứ điều gì miễn là nó bằng `expected`.
+Ngữ nghĩa của quy tắc là "bung định nghĩa `name` trong `original` để thu được
+`expected`." Cổng yêu cầu `def_proof.conclusion()` phải là `Binary { op: Eq, .. }`
+— hình dạng của một đẳng thức định nghĩa `name == body` — từ chối các chứng
+minh có kết luận không phải là đẳng thức định nghĩa bất kể nó có khớp với
+`expected` hay không.
 
-Tính an toàn đầy đủ của `apply_def` — xác minh
-`expected = original[name := body]` — đòi hỏi bộ máy phép thế
-và được theo dõi riêng. Cổng hình dạng bắt được lỗi lạm dụng phổ biến nhất:
-một `def_proof` thậm chí không phải là đẳng thức định nghĩa.
+Tính an toàn đầy đủ của `apply_def` — xác minh `expected = original[name := body]`
+— đòi hỏi bộ máy phép thế và được theo dõi riêng. Cổng hình dạng bắt được các
+lỗi lạm dụng khi `def_proof` hoàn toàn không kết luận một đẳng thức nào.
 
 ### `SkHack { formula, skolemized }` — hình dạng tiền đề Skolem hóa {#skhack-formula-skolemized-skolemization-premise-shape}
 
@@ -176,17 +172,13 @@ một `def_proof` thậm chí không phải là đẳng thức định nghĩa.
 
 Skolem hóa là phép biến đổi `∃x. P(x) → P(f(free_vars))`.
 Cổng yêu cầu `formula.kind` phải là `ExprKind::Exists { .. }` —
-nếu không, SkHack đang được áp dụng cho một công thức không phải tồn tại
-và quy tắc không thể kích hoạt một cách an toàn. Trước khi sửa lỗi, tham số
-`formula` bị ràng buộc vào `_` và bị bỏ qua hoàn toàn, nên người dùng có thể Skolem hóa
-bất kỳ hạng tử nào (hằng `true`, biểu thức số học, bất cứ thứ gì) miễn là
-`skolemized == expected` khớp về mặt cú pháp.
+từ chối việc Skolem hóa các công thức không phải tồn tại như hằng `true` hoặc
+biểu thức số học ngay cả khi `skolemized == expected` khớp về mặt cú pháp.
 
 Tính an toàn đầy đủ của Skolem hóa — xác minh
 `skolemized = body[x := f(free_vars)]` với một `f` mới nào đó —
-đòi hỏi phép thế bậc cao và được theo dõi riêng. Cổng hình dạng bao phủ
-lỗi lạm dụng phổ biến nhất: áp dụng SkHack cho một công thức hoàn toàn không có
-lượng từ tồn tại.
+đòi hỏi phép thế bậc cao và được theo dõi riêng. Cổng hình dạng bảo đảm
+công thức đầu vào thực sự là công thức tồn tại.
 
 
 ### `PullQuantifier` / `PushQuantifier` / `ElimUnusedVars` — viết lại lượng từ {#pullquantifier-pushquantifier-elimunusedvars-quantifier-rewrites}
@@ -194,7 +186,8 @@ lượng từ tồn tại.
 Đường dẫn: `validate_pull_quantifier`, `validate_push_quantifier`,
 `validate_elim_unused_vars`.
 
-Mỗi quy tắc có một điều kiện tiên quyết về cấu trúc trên công thức đầu vào của nó:
+Mỗi quy tắc xác thực một điều kiện tiên quyết về cấu trúc trên công thức đầu
+vào của nó bên cạnh `result == expected`:
 
 - **Pull**: `(∀x.P) ∧ Q → ∀x.(P ∧ Q)` yêu cầu đầu vào phải là một
   `Binary { left, right, .. }` trong đó ít nhất một toán hạng là một
@@ -205,12 +198,10 @@ Mỗi quy tắc có một điều kiện tiên quyết về cấu trúc trên c�
 - **ElimUnusedVars**: `∀x.P → P` (khi x ∉ FV(P)) yêu cầu đầu vào phải là
   một lượng từ. Các công thức không có lượng từ không có gì để loại bỏ.
 
-Trước khi sửa lỗi, cả ba trình xác thực đều ràng buộc tham số `_formula` vào `_`
-và bỏ qua hoàn toàn; chỉ có `result == expected` được kiểm tra. Người dùng có thể
-áp dụng bất kỳ phép "viết lại" nào trong số này cho một hằng `true` và quy tắc vẫn thông qua.
-Sau khi sửa lỗi, mỗi quy tắc từ chối các đầu vào sai hình dạng kèm thông báo chẩn đoán
-nêu rõ công thức đã trượt kiểm tra hình dạng. Các kiểm tra biến tự do / tính tươi mới đầy đủ
-được theo dõi riêng.
+Mỗi quy tắc từ chối các đầu vào sai hình dạng (chẳng hạn hằng `true` hoặc các
+hạng tử không có lượng từ) kèm thông báo chẩn đoán nêu rõ công thức đã trượt
+kiểm tra hình dạng. Các kiểm tra biến tự do và tính tươi mới đầy đủ được theo
+dõi riêng.
 
 ### `IffOEq { iff_proof, left, right }` — tương đương hai chiều sang đẳng thức có hướng {#iffoeq-iffproof-left-right-biconditional-to-oriented-equality}
 
@@ -219,10 +210,9 @@ nêu rõ công thức đã trượt kiểm tra hình dạng. Các kiểm tra bi�
 Sau khi xác thực `iff_proof` bên trong và kiểm tra hình dạng khẳng định
 `(left = right) == expected`, cổng xác minh rằng
 `iff_proof.conclusion()` về mặt cấu trúc là `Binary { op: Iff | Eq,
-left: l, right: r }` với `l == left` và `r == right`. Nếu không có cổng này,
-người dùng có thể ghép một chứng minh iff của `P <=> Q` với một khẳng định
-`A = B` cho các `A`, `B` không liên quan — trước khi sửa lỗi, sự không khớp vẫn được
-chấp nhận vì iff-proof tự nó hợp lệ bên trong và `(A = B) == expected` khớp nhau.
+left: l, right: r }` với `l == left` và `r == right`. Điều này từ chối việc
+ghép một chứng minh tương đương hai chiều hợp lệ của `P <=> Q` với một khẳng
+định đẳng thức `A = B` không liên quan.
 
 Tính đối xứng KHÔNG được suy diễn âm thầm: `B <=> A` không thỏa mãn một
 khẳng định `A = B` dù phép bằng có tính giao hoán, vì cổng kiểm tra hình dạng
@@ -276,24 +266,20 @@ khớp cấu trúc này, phép viết lại bị từ chối kèm gợi ý khắ
 Đường dẫn: `recheck_with_smt`.
 
 Mỗi giả thiết trong phạm vi được dịch sang một biểu thức SMT thông qua bộ dịch
-dùng chung và được khẳng định trên bộ giải. Các giả thiết không dịch được trọn vẹn
-sẽ bị bỏ qua (an toàn bảo thủ — vận hành mà không có giả thiết đó thay vì khẳng định
-chân lý rỗng tuếch). Trước khi sửa lỗi, vòng lặp ràng buộc một `Bool::new_const(name)` mới
-và khẳng định **chính biến đó**, vứt bỏ hoàn toàn mệnh đề của giả thiết.
-Bộ giải nhìn thấy mọi giả thiết như `h0 := true` bất kể nội dung; các lần kiểm tra lại
-đáng lẽ phải tìm ra phản ví dụ lại âm thầm thông qua.
+dùng chung và được khẳng định trên bộ giải, bảo toàn đúng mệnh đề mà giả thiết
+mang theo thay vì khẳng định một giá trị Boolean giữ chỗ mờ đục. Các giả thiết
+không dịch được trọn vẹn sẽ bị bỏ qua một cách bảo thủ (vận hành mà không có
+giả thiết đó thay vì khẳng định chân lý rỗng tuếch).
 
 ### `recheck_with_smt` — theo dõi sort cho các biến tự do {#recheckwithsmt-sort-tracking-for-free-variables}
 
 Đường dẫn: `interpolation::quantifier_eliminate`.
 
-Duyệt AST của công thức thông qua
-`collect_typed_variables_from_bool` để thu thập sort thực tế của từng biến
-(Int, Bool, Real, Bool, …). Việc khởi tạo biến ràng buộc dùng
-`Dynamic::fresh_const(name, &sort)` để lượng từ tồn tại ràng buộc đúng các hằng SMT
-xuất hiện tự do trong thân. Trước khi sửa lỗi, mọi biến đều mặc định là Bool,
-khiến chiến thuật QE vận hành trên một lượng từ rỗng (SMT phân biệt các hằng theo
-cả tên VÀ sort, nên `Bool::new_const("x")` không ràng buộc được một `Int::new_const("x")` tự do).
+Duyệt AST của công thức thông qua `collect_typed_variables_from_bool` để thu
+thập sort thực tế của từng biến (`Int`, `Bool`, `Real`, …). Việc khởi tạo biến
+ràng buộc dùng `Dynamic::fresh_const(name, &sort)` để lượng từ tồn tại ràng
+buộc chính xác các hằng SMT (khớp cả tên lẫn sort) xuất hiện tự do trong thân,
+ngăn ngừa lượng từ hóa rỗng qua các sort không khớp.
 
 ## Ngữ cảnh giả thiết {#hypothesis-context}
 
@@ -379,9 +365,9 @@ Khi cài đặt `validate_<new_rule>`:
 
 ## Kho bài kiểm thử hồi quy {#regression-test-corpus}
 
-Mỗi cổng được khóa chặt bằng một bài kiểm thử hồi quy dựng lên một hạng tử chứng minh
-mà trước khi sửa lỗi từng âm thầm vượt qua và khẳng định rằng bản sau khi sửa lỗi
-sẽ từ chối nó. Kho bài kiểm thử nằm trong bộ kiểm thử `verification`:
+Mỗi cổng được khóa chặt bằng các bài kiểm thử hồi quy phủ định tạo dựng các
+hạng tử chứng minh sai định dạng hoặc không khớp và khẳng định rằng trình xác
+thực từ chối chúng. Kho bài kiểm thử nằm trong `crates/verum_verification/tests/`:
 
 - `inference_rule_soundness.rs` — quy tắc không xác định + số lượng đối số + các cổng
   hình dạng lượng từ.

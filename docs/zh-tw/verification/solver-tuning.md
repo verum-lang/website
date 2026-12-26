@@ -4,7 +4,7 @@ title: 求解器調校
 description: "Verum 形式化驗證引擎調校完整參考手冊——與求解器無關的預算、策略、設定檔、各模組覆寫、子系統參數與工作流程配方。"
 locale: "zh-tw"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "7c2f3b5e219ac022"
+canonicalSha256: "4b2ad61265205ba1"
 slug: "/zh-tw/docs/verification/solver-tuning"
 ---
 
@@ -54,7 +54,7 @@ CLI flag (--solver, --timeout)   ← 單次呼叫覆寫
 
 **最具體**的層級優先勝出。完整的優先順序（最高 → 最低）：
 
-1. CLI 旗標（`verum verify --timeout 60s`）
+1. CLI 旗標（`verum verify --timeout 60`，以整數秒為單位）
 2. 啟用中的清單檔設定檔（搭配 `--verify-profile <name>` 時的 `[verify.profiles.<name>]`）
 3. 各模組清單檔覆寫（`[verify.modules."<path>"]`）
 4. 頂層 `[verify]` / `[verify.solver]`
@@ -503,7 +503,7 @@ proof_based        = true
 
 ## 遙測與檢視 {#telemetry-inspection}
 
-使用 `--smt-stats` 進行建置後，可檢視每項設定實際達成的效果：
+使用 `verum build --smt-stats` 進行建置或執行 `verum verify` 後，可檢視每項設定實際達成的效果：
 
 ```bash
 verum smt-stats              # human-readable

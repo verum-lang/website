@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Verum 문서: 좌표 일관성 및 프레임워크 건전성 감사."
 locale: "ko"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "f77e6a2b6c646b53"
+canonicalSha256: "ca8fd70c6dd1c336"
 slug: "/ko/docs/verification/coord-consistency-audit"
 ---
 
@@ -15,55 +15,58 @@ slug: "/ko/docs/verification/coord-consistency-audit"
 
 | 감사 | 입력 | 표면화하는 항목 |
 |---|---|---|
-| `verum audit --framework-soundness` | 공개 공리 명제 구문 | 리터럴 `true` 및 전부가 `true`로 구성된 논리곱 |
+| `verum audit --framework-soundness` | 공리 명제 구문 및 계약 정직성 | 리터럴 `true` 자리 표시자, `requires == ensures` 또는 모순되는 선행 조건 반향(echo), 파싱 오류 |
 | `verum audit --coord-consistency` | 프레임워크 인용 및 검증 어노테이션 | 기록된 프레임워크 계보가 없는 검증 어노테이션과 좌표 분류 |
 
 두 명령 모두 표준 출력으로 텍스트 및 JSON 출력을 지원합니다. 보고서 파일이
-필요한 경우 JSON 출력을 리다이렉션하십시오. 좌표 감사는 프레임워크 누락 행이
-있으면 실패하며, 프레임워크 감사는 자리 표시자(placeholder)에 대해 실패하지
-않고 분류 결과를 보고합니다.
+필요한 경우 JSON 출력을 리다이렉션하십시오. 좌표 감사는 프레임워크 누락 행이 있으면 실패하며, 프레임워크 감사는
+파싱 오류가 있으면 실패하고(파싱 불가능한 `.vr` 파일은 절대 조용히
+건너뛰지 않음) 자리 표시자에 대해서는 실패하지 않고 공리 분류 결과를
+보고합니다.
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 
-프로젝트의 모든 `public axiom`을 순회하며 해당 **명제**(파서가
-`AxiomDecl::proposition: Heap<Expr>`에 저장한 `requires`와 `ensures`의
-논리곱)를 분류합니다.
+프로젝트의 모든 `axiom` 선언을 순회하며 `check_axiom_honesty` 및
+`expr_is_trivially_true`를 통해 해당 명제와 계약 절을 분류합니다:
 
-| 분류 | 정의 | 의미 |
-|---|---|---|
-| `sound` | 명제가 리터럴 `true`이거나 전부가 `true`로 구성된 논리곱이 아님 | 구문상 분류이며, 참 거짓 여부와 일관성은 확립되지 않음 |
-| `trivial-placeholder` | 명제가 단순 `Literal::Bool(true)`(또는 `true` 리터럴의 AND 연쇄)임 | 명제가 `true` 이상의 주장을 담지 않음; 의도된 의미 검토 필요 |
+| 분류 | JSON `totals` 키 | 정의 | 의미 |
+|---|---|---|---|
+| `sound` | `sound` | 가정 반향이나 모순되는 선행 조건이 없는 비자명 명제 | 구문상 분류이며, 참 거짓 여부와 일관성은 확립되지 않음 |
+| `trivial-placeholder` | `trivial_placeholder` | 명제가 `true`(또는 `true` 리터럴의 `&&` 연쇄)이거나 자명한 계약으로 표시됨 | 명제가 `true` 이상의 주장을 담지 않음; 의도된 의미 검토 필요 |
+| `tautological-echo` | `tautological_echo` | `requires == ensures`(가정 반향) 또는 서로 모순되는 `requires` 절 | 계약 형태에 의해 공리가 공허하게 참(vacuously true)임; 강화하거나 재진술 필요 |
 
-구현은 `crates/verum_cli/src/commands/audit.rs`의 `expr_is_trivially_true`에
-있습니다. 이 구현은 커널의 `AxiomRegistry::register` 검사를 호출하지 않습니다.
-리터럴 `false`조차도 자명한 `true` 표현식이 아니므로 `sound` 분류를 받습니다.
-이 레이블은 증명 판정이 아닙니다.
+구현은 `crates/verum_cli/src/commands/audit.rs`(`audit_framework_soundness_with_format` 및 `expr_is_trivially_true`)에 있으며 `verum_verification::contract_honesty::check_axiom_honesty`를 호출합니다. 이 구현은 커널의 `AxiomRegistry::register` 검사를 호출하지 않습니다. 리터럴 `false`조차도 자명한 `true` 표현식이나 가정 반향이 아니므로 `sound` 분류를 받습니다. 이 레이블은 증명 판정이 아닙니다.
 
-### 출력 예시 {#illustrative-output}
+### 출력 예시 {#framework-soundness-output}
 
 ```text
 $ verum audit --framework-soundness
 --> Framework-soundness audit (corpus-side K-FwAx light gate)
-scanned 33 files, 85 axioms classified
+scanned 33 files (33 parsed, 0 parse errors), 85 axioms classified
   sound                   38
   trivial_placeholder     47
+  tautological_echo       0
 
-trivial-placeholder axioms (consider strengthening or promoting to @theorem):
+trivial-placeholder axioms (consider strengthening or promoting to theorem):
   msfs_definition_7_5_lawvere_scope                            [msfs] in theorems/msfs/07_five_axis/...
   msfs_theorem_5_1_proof_template                              [msfs] in theorems/msfs/05_afnt_alpha/...
   ... (etc.)
 ```
 
-### JSON 스키마(v1) {#json-schema-v1}
+### JSON 스키마(v2) {#json-schema-v2}
 
 ```jsonc
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "scanned_files": 33,
+  "parsed_files": 33,
+  "parse_errors": 0,
+  "parse_error_details": [],
   "total_axioms": 85,
   "totals": {
     "sound": 38,
-    "trivial_placeholder": 47
+    "trivial_placeholder": 47,
+    "tautological_echo": 0
   },
   "rows": [
     {
@@ -104,7 +107,7 @@ trivial-placeholder axioms (consider strengthening or promoting to @theorem):
 어노테이션이 없는 공리와 정리 좌표가 없는 호출자는 이 좌표 정책 검사를 받지
 않으며, 감사 분류만으로는 증명 유효성이 확립되지 않습니다.
 
-### 출력 예시 {#illustrative-output-1}
+### 출력 예시 {#coord-consistency-output}
 
 ```text
 $ verum audit --coord-consistency
@@ -153,9 +156,9 @@ audit-coord-consistency:
 
 * **[증명 정직성 감사](./proof-honesty.md)** — 증명 본문 형태 분류를 위한
   `verum audit --proof-honesty` 순회기.
-* **[`verum audit --coord`](./msfs-coord)** — 정리별 `(Framework, ν, τ)`
+* **[`verum audit --coord`](./msfs-coord.md)** — 정리별 `(Framework, ν, τ)`
   MSFS 좌표(이 감사가 검증하는 기반).
-* **[`verum audit --coherent`](./actic-dual)** — 운영 일관성
+* **[`verum audit --coherent`](./coherence.md)** — 운영 일관성
   (α-cert ⟺ ε-cert 대응).
-* **[신뢰 커널](./trusted-kernel)** — LCF 코어 + `axiom` 모듈의
+* **[신뢰 커널](./trusted-kernel.md)** — LCF 코어 + `axiom` 모듈의
   `K-FwAx` 승인 게이트.

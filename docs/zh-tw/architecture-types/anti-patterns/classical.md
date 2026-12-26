@@ -5,7 +5,7 @@ description: "前十項 ATS-V 反模式：權能紀律、組合代數、生命�
 slug: "/zh-tw/docs/architecture-types/anti-patterns/classical"
 locale: "zh-tw"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "0317d19613f3f533"
+canonicalSha256: "3b834e9daff1f655"
 ---
 
 # 權能 / 組合核心 (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -98,7 +98,7 @@ ATS-V-AP-003 [error] in cog `my_app.alpha`:
 
 **嚴重性：** error · **階段：** arch-check · **區段：** core
 
-**述詞。** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`。層級相容性（依 `Tier::compatible_with` / `tier_compatible_with`）：
+**述詞。** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`。層級相容性（依 `tier_compatible_with` 與核心 `verum_kernel::arch::Tier::compatible_with`）：
 
 - 同層級組合永遠相容。
 - `MultiTier(allowed)` 與 `allowed` 中的每個層級相容。
@@ -167,7 +167,7 @@ ATS-V-AP-003 [error] in cog `my_app.alpha`:
 **嚴重性：** error · **階段：** post-arch · **區段：** core
 
 **述詞。** `forall (citing, cited) ∈ citations. citing.lifecycle.rank() ≤ cited.lifecycle.rank()`。
-較高階級的產物不得引用階級嚴格更低的產物（只要 `citing.lifecycle.rank() > cited.lifecycle.rank()` 即觸發違規）。階級排序為固定值（依 `Lifecycle::rank` / `lifecycle_rank`）：
+較高階級的產物不得引用階級嚴格更低的產物（只要 `citing.lifecycle.rank() > cited.lifecycle.rank()` 即觸發違規）。階級排序為固定值（依 `lifecycle_rank` 與核心 `verum_kernel::arch::Lifecycle::rank`）：
 
 `Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3) > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)`。
 
@@ -195,7 +195,7 @@ ATS-V-AP-009 [error] in cog `my_app.checkout`:
 - **V** — 驗證策略（九個 `@verify(...)` 階梯層級之一）。
 - **E** — 可執行產物（進入點或稽核指令）。
 
-在 `arch_anti_pattern.rs` 中，當 `strict: true` 時 `check_cve_incomplete` 會發出 `Error`（對非嚴格 cog 則回傳 `None`），而伴隨的 AT-2 閉包檢查 `check_theorem_cve_required_v` 無論是否為 `strict`，都會對 `Lifecycle.Theorem(…)` 以 `Error` 嚴重性發出 `CveIncomplete`（參閱[生命週期 §4.1](../primitives/lifecycle.md)與[紅隊閉包](../red-team.md)）。由於 `AntiPatternCode::CveIncomplete` 被歸類為未滿足之義務（`is_unmet_obligation()`），一般編譯會以相同的穩定代碼將其顯示為警告，而 `verum arch check --strict` 與 `verum audit` 則將其視為失敗錯誤。另請注意，`@arch_module(strict: true)` 在解析階段即要求具備全部三個 CVE 軸線（`ArchParseError::MissingRequired`）。
+在 `arch_anti_pattern.rs` 中，當 `strict: true` 時 `check_cve_incomplete` 會發出 `Error`（對非嚴格 cog 則回傳 `None`），而伴隨的 AT-2 閉包檢查 `check_theorem_cve_required_v` 無論是否為 `strict`，都會對 `Lifecycle.Theorem(…)` 以 `Error` 嚴重性發出 `CveIncomplete`（參閱[生命週期 §4.1](../primitives/lifecycle.md)與[紅隊閉包](../red-team.md)）。由於 `AntiPatternCode.CveIncomplete` 被歸類為未滿足之義務（`is_unmet_obligation()`），一般編譯會以相同的穩定代碼將其顯示為警告，而 `verum arch check --strict` 與 `verum audit` 則將其視為失敗錯誤。另請注意，`@arch_module(strict: true)` 在解析階段即要求具備全部三個 CVE 軸線（`ArchParseError.MissingRequired`）。
 
 **重要性。** CVE 閉包是操作層面的工程契約：每個宣告都必須具備建構性見證、驗證機制與可執行產物。缺少任何一個軸線，該宣告便無法在 CVE 紀律下進行組合。
 

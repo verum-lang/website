@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5（位元組原語）。純 Verum 的 Ed25519、NIST P-256、X25519、ECVRF 與 BLS12-381 實作。core-tests/security/ecc/* 底下的一致性測試套件在清冊中仍為 unverified；X25519 在直譯器下可重現 RFC 7748 向量，而 BLS12-381 可在 Tier 1 AOT 原生執行。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "3671fdd4973d7c34"
+canonicalSha256: "1dfd361837922c22"
 slug: "/zh-tw/docs/stdlib/security/ecc"
 ---
 
@@ -579,6 +579,22 @@ fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 // 聚合驗證（每位簽署者各有其訊息）。
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
 ```
+
+### `BlsError` {#blserror}
+
+```verum
+public type BlsError is
+    | InvalidPoint(Text)
+    | InvalidScalar
+    | InvalidPublicKey
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | AggregateMismatch(Text)
+    | ThresholdRebuildFailed(Text)
+    | BackendNotReady;
+```
+
+`BlsError` 實作了 `Display`、`Debug`、`PartialEq` 與 `Eq`，可在全部八個錯誤變體之間進行直接的相等性斷言（`==` / `!=`）與格式化診斷訊息。
 
 ### 門檻簽章（t-of-n Shamir） {#threshold-t-of-n-shamir}
 

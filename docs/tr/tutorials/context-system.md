@@ -4,7 +4,7 @@ title: Bağlam Sistemi (DI)
 description: Kirli global değişken karmaşasına dayanan bir işlevi temiz, test edilebilir ve bağlam güdümlü koda dönüştürün.
 locale: "tr"
 canonicalId: "tutorials/context-system"
-canonicalSha256: "0562196155480661"
+canonicalSha256: "14a76e5bba3724dd"
 slug: "/tr/docs/tutorials/context-system"
 ---
 
@@ -40,7 +40,7 @@ fn order_total(order_id: Int) -> Float {
     let order = db.find_order(order_id).unwrap();
     let mut total = 0.0;
     for item in &order.items {
-        total = total + item.price * item.quantity.to_f64();
+        total = total + item.price * item.quantity.to_float();
     }
     logger.info(f"order {order_id} total = {total}");
     total
@@ -57,9 +57,32 @@ Sorunlar:
 
 Haydi bunu düzeltelim.
 
-## Adım 1 — Bağımlılıkları belirleme {#step-1-identify-the-dependencies}
+## Adım 1 — Alan türlerini ve bağımlılıkları tanımlama {#step-1-define-the-domain-types-and-dependencies}
 
-Uygulamanın her biri için somut bir uygulama sağlayabilmesi adına `Logger` ve
+Uygulama genelinde paylaşılan alan kayıtları ve hatalarla başlayın:
+
+```verum
+// src/lib.vr
+@derive(Clone, Debug)
+public type Item is {
+    price:    Float,
+    quantity: Int,
+};
+
+@derive(Clone, Debug)
+public type Order is {
+    id:    Int,
+    items: List<Item>,
+};
+
+@derive(Debug)
+public type DbError is ConnectionLost | WriteFailed(Text);
+
+@derive(Debug)
+public type Error is OrderNotFound(Int) | Database(DbError);
+```
+
+Şimdi uygulamanın her biri için somut bir uygulama sağlayabilmesi adına `Logger` ve
 `Database` yapılarını bağlam protokolleri olarak bildirin (eşdeğer biçim olan
 `context type Logger is protocol { ... };` aynı anlambilime sahiptir).
 `core.context.standard` modülünün genel amaçlı `Logger` ve `Database`
@@ -67,13 +90,13 @@ bağlamlarını sunduğunu unutmayın; burada `Order` kayıtlarına uyarlanmış
 özgü bağlam protokolleri tanımlıyoruz.
 
 ```verum
-context protocol Logger {
+public context protocol Logger {
     fn info(&self, msg: Text);
     fn warn(&self, msg: Text);
     fn error(&self, msg: Text);
 }
 
-context protocol Database {
+public context protocol Database {
     fn find_order(&self, id: Int) -> Maybe<Order>;
     fn save(&self, order: &Order) -> Result<(), DbError>;
 }
@@ -86,7 +109,7 @@ değerin seçilen protokolü uyguladığını denetler.
 ## Adım 2 — Bağımlılıkları imzada bildirme {#step-2-declare-the-dependencies-in-the-signature}
 
 ```verum
-fn order_total(order_id: Int) -> Result<Float, Error>
+public fn order_total(order_id: Int) -> Result<Float, Error>
     using [Database, Logger]
 {
     Logger.info(f"computing total for order {order_id}");
@@ -94,7 +117,7 @@ fn order_total(order_id: Int) -> Result<Float, Error>
         .ok_or(Error.OrderNotFound(order_id))?;
     let mut total = 0.0;
     for item in &order.items {
-        total = total + item.price * item.quantity.to_f64();
+        total = total + item.price * item.quantity.to_float();
     }
     Logger.info(f"order {order_id} total = {total}");
     Result.Ok(total)
@@ -114,7 +137,7 @@ değerine `Shared.get()` üzerinden erişin.
 mount core.base.memory.Shared;
 mount core.sync.mutex.Mutex;
 
-type ConsoleLogger is { prefix: Text };
+public type ConsoleLogger is { prefix: Text };
 
 implement Logger for ConsoleLogger {
     fn info(&self, msg: Text) {
@@ -128,12 +151,12 @@ implement Logger for ConsoleLogger {
     }
 }
 
-type MemoryDatabase is {
+public type MemoryDatabase is {
     orders: Shared<Mutex<Map<Int, Order>>>,
 };
 
 implement MemoryDatabase {
-    fn seeded_with(orders: List<Order>) -> MemoryDatabase {
+    public fn seeded_with(orders: List<Order>) -> MemoryDatabase {
         let mut map: Map<Int, Order> = Map.new();
         for order in orders {
             map.insert(order.id, order);
@@ -179,7 +202,7 @@ fn main() {
             Database = db {
         match order_total(42) {
             Result.Ok(total) => print(f"total: {total}"),
-            Result.Err(e)    => print(f"error: {e}"),
+            Result.Err(e)    => print(f"error: {e:?}"),
         }
     }
 }
@@ -278,17 +301,32 @@ bağlam olduğunu unutmayın — derleyici tarafından çıkarılan hesaplama ö
 Derleme zamanı bayrakları aracılığıyla isteğe bağlı özellikler:
 
 ```verum
+type Data  is { key: Text };
+type Value is { body: Text };
+
+context protocol QueryStore {
+    fn query(&self, x: &Data) -> Value;
+}
+
+context protocol Cache {
+    fn get(&self, key: &Text) -> Maybe<Value>;
+}
+
+context protocol Metrics {
+    fn increment(&self, name: &Text);
+}
+
 fn fast_path(x: &Data) -> Value
-    using [Database,
+    using [QueryStore,
            Cache if cfg.cache,
            Metrics if cfg.metrics]
 {
     if cfg.cache {
-        if let Maybe.Some(v) = Cache.get(x.key) { return v; }
+        if let Maybe.Some(v) = Cache.get(&x.key) { return v; }
     }
-    let result = Database.query(x);
+    let result = QueryStore.query(x);
     if cfg.metrics {
-        Metrics.increment("db_hits");
+        Metrics.increment(&"db_hits");
     }
     result
 }

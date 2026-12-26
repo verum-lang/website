@@ -5,7 +5,7 @@ description: "Rejestr teorii, tłumaczenie przez rozszerzenia Kana, audyt spójn
 status: partial
 locale: "pl"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "295414a86889a8e1"
+canonicalSha256: "13634c4c31a68fc3"
 slug: "/pl/docs/stdlib/theory-interop"
 ---
 
@@ -268,7 +268,7 @@ tłumaczenia jako zunifikowane wpisy `MoritaBridgePair` audytowane przez
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `true` wtedy i tylko wtedy, gdy `pair.forward_markers == pair.inverse_markers` |
 | `bridge_round_trip_property` | `axiom` `@framework(diakrisis, ...)` | Ogólne twierdzenie o poprawności stwierdzające zrównoważone parowanie i dopuszczalny cykl w obie strony |
 | `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, znaczniki `1` / `1` | Zarejestrowana para Mority AC/OC |
-| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, znaczniki `31` / `31` (zob. uwaga poniżej) | Zarejestrowana para Mority OWL 2 ↔ HTT dla rozstrzygalnego fragmentu DL |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, znaczniki `31` / `31` | Zarejestrowana para Mority OWL 2 ↔ HTT dla rozstrzygalnego fragmentu DL |
 | `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | Zwraca `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` |
 
 ### `bridges.owl2_to_htt` i `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
@@ -277,24 +277,23 @@ Most w przód (`owl2_to_htt.vr`) odwzorowuje operatory OWL 2 Direct Semantics
 (`core.math.frameworks.owl2_fs`) na kategorialne obrazy Lurie HTT (presnopy,
 monomorfizmy, pary sprzężone, granice/kogranice oraz funktory wzbogacone), a
 most odwrotny (`htt_to_owl2.vr`) odwzorowuje te obrazy HTT z powrotem na
-przeciwobrazy OWL 2 dla rozstrzygalnego fragmentu DL. Oba pliki deklarują **30
-publicznych aksjomatów** na sześciu poziomach: 5 aksjomatów klas, 6 aksjomatów
-właściwości obiektowych, 8 aksjomatów flag charakterystycznych, 7 aksjomatów
-wyrażeń klasowych, 2 aksjomaty indywiduów oraz 2 aksjomaty właściwości danych.
+przeciwobrazy OWL 2 dla rozstrzygalnego fragmentu DL. Oba mosty deklarują
+**31 sparowanych publicznych aksjomatów tłumaczenia** zgodnych z
+`MORITA_PAIR_OWL2_HTT` (`forward_markers: 31`, `inverse_markers: 31`) na
+sześciu poziomach: 5 aksjomatów klas, 6 aksjomatów właściwości
+obiektowych, 8 aksjomatów flag charakterystycznych, 7 aksjomatów wyrażeń
+klasowych, 2 aksjomaty indywiduów oraz 3 aksjomaty właściwości danych
+(`DataProperty`, `DataSomeValuesFrom` i `DataAllValuesFrom`).
 
-:::note{title="Bieżące zastrzeżenia dla mostu OWL 2 ↔ HTT"}
-1. **Metadane liczby znaczników:** zarówno `owl2_to_htt.vr`, jak i
-   `htt_to_owl2.vr` deklarują **30** publicznych aksjomatów tłumaczenia, podczas
-   gdy stała metadanych `MORITA_PAIR_OWL2_HTT` w `bridges/mod.vr` zapisuje
-   obecnie `forward_markers: 31` oraz `inverse_markers: 31`.
-2. **Asymetria parametryzacji świadkiem:** `owl2_to_htt.vr` deklaruje aksjomaty
-   sparametryzowane świadkiem skwantyfikowane po `Interpretation` i wyrażeniach
-   źródłowych OWL 2, natomiast `htt_to_owl2.vr` nadal deklaruje bezparametrowe
-   aksjomaty zastępcze `() -> Bool ensures true` oczekujące na wzmocnienie
-   sparametryzowane świadkiem.
-3. **Zakres fragmentu:** tłumaczenie jest wierne dla fragmentu OWL 2 DL Direct
-   Semantics bez wstrzykiwania założenia zamkniętego świata; wyższe obiekty HTT
-   spoza rozstrzygalnego fragmentu DL są jedynie aproksymowane.
+Każdy aksjomat zarówno w `owl2_to_htt.vr`, jak i w `htt_to_owl2.vr`
+jest sparametryzowany świadkiem nad protokołem OWL 2 `Interpretation`
+oraz wyrażeniami źródłowymi z niewakuacyjnymi klauzulami `ensures`
+bramkowanymi przez `Interpretation`.
+
+:::note{title="Zakres fragmentu OWL 2 ↔ HTT"}
+Równoważność Mority jest wierna dla fragmentu OWL 2 DL Direct Semantics
+bez wstrzykiwania założenia zamkniętego świata; wyższe obiekty HTT
+spoza rozstrzygalnego fragmentu DL są jedynie aproksymowane.
 :::
 
 ### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
@@ -449,7 +448,7 @@ fn main() {
 | `protocol.vr` | **unverified** | Sześć metod JSON-RPC i typowane parsery parametrów — brak zestawu `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Domknięcie kongruencyjne z tablicą sygnatur — brak zestawu `core-tests/` |
 | `coord.vr` | **unverified** | Algebra liczb porządkowych, współrzędne MSFS i werdykty — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) i [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
-| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) obejmuje `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` oraz `registered_morita_pairs()`; `htt_to_owl2` pokrywa wyłącznie rozstrzygalny fragment DL i obecnie zawiera aksjomaty zastępcze |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) obejmuje `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` oraz `registered_morita_pairs()`; `htt_to_owl2` jest wierny dla rozstrzygalnego fragmentu DL z 31 sparametryzowanymi świadkiem znacznikami odwrotnymi sparowanymi 1-do-1 z `owl2_to_htt` |
 
 ## Zobacz także {#see-also}
 

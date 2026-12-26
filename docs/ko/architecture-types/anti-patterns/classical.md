@@ -5,7 +5,7 @@ description: "처음 10가지 ATS-V 안티패턴: 권한 규율, 합성 대수, 
 slug: "/ko/docs/architecture-types/anti-patterns/classical"
 locale: "ko"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "0317d19613f3f533"
+canonicalSha256: "3b834e9daff1f655"
 ---
 
 # 권한 / 합성 코어 (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -99,7 +99,7 @@ ATS-V-AP-003 [error] in cog `my_app.alpha`:
 
 **심각도:** 오류 · **단계:** arch-check · **밴드:** core
 
-**술어.** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`. 티어 호환성(`Tier::compatible_with` / `tier_compatible_with` 기준):
+**술어.** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`. 티어 호환성(`tier_compatible_with` 및 커널 `verum_kernel::arch::Tier::compatible_with` 기준):
 
 - 동일 티어 간 합성은 항상 호환됩니다.
 - `MultiTier(allowed)`는 `allowed`에 포함된 모든 티어와 호환됩니다.
@@ -164,7 +164,7 @@ ATS-V-AP-003 [error] in cog `my_app.alpha`:
 
 **심각도:** 오류 · **단계:** post-arch · **밴드:** core
 
-**술어.** `forall (citing, cited) ∈ citations. citing.lifecycle.rank() ≤ cited.lifecycle.rank()`. 상위 등급 아티팩트는 엄격히 하위 등급인 아티팩트를 인용해서는 안 됩니다(`citing.lifecycle.rank() > cited.lifecycle.rank()`일 때마다 위반이 발생합니다). 등급 순서는 고정되어 있습니다(`Lifecycle::rank` / `lifecycle_rank` 기준):
+**술어.** `forall (citing, cited) ∈ citations. citing.lifecycle.rank() ≤ cited.lifecycle.rank()`. 상위 등급 아티팩트는 엄격히 하위 등급인 아티팩트를 인용해서는 안 됩니다(`citing.lifecycle.rank() > cited.lifecycle.rank()`일 때마다 위반이 발생합니다). 등급 순서는 고정되어 있습니다(`lifecycle_rank` 및 커널 `verum_kernel::arch::Lifecycle::rank` 기준):
 
 `Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3) > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)`.
 
@@ -192,7 +192,7 @@ ATS-V-AP-009 [error] in cog `my_app.checkout`:
 - **V** — 검증 전략(Verification strategy: 9가지 `@verify(...)` 사다리 단계 중 하나).
 - **E** — 실행 가능한 아티팩트(Executable artefact: 진입점 또는 감사 명령).
 
-`arch_anti_pattern.rs`에서 `check_cve_incomplete`는 `strict: true`일 때 `Error`를 발생시키며(비엄격 cog에서는 `None` 반환), 짝을 이루는 AT-2 폐포 검사 `check_theorem_cve_required_v`는 `strict` 여부와 무관하게 `Lifecycle.Theorem(…)`에 대해 `Error` 심각도로 `CveIncomplete`를 발생시킵니다([Lifecycle §4.1](../primitives/lifecycle.md) 및 [레드팀 폐포](../red-team.md) 참고). `AntiPatternCode::CveIncomplete`는 미충족 의무(`is_unmet_obligation()`)로 분류되므로 일반 컴파일에서는 동일한 안정 코드의 경고로 표시되지만, `verum arch check --strict`와 `verum audit`에서는 실패 오류로 처리됩니다. 또한 `@arch_module(strict: true)`는 파싱 시점에 세 가지 CVE 축을 모두 요구합니다(`ArchParseError::MissingRequired`).
+`arch_anti_pattern.rs`에서 `check_cve_incomplete`는 `strict: true`일 때 `Error`를 발생시키며(비엄격 cog에서는 `None` 반환), 짝을 이루는 AT-2 폐포 검사 `check_theorem_cve_required_v`는 `strict` 여부와 무관하게 `Lifecycle.Theorem(…)`에 대해 `Error` 심각도로 `CveIncomplete`를 발생시킵니다([Lifecycle §4.1](../primitives/lifecycle.md) 및 [레드팀 폐포](../red-team.md) 참고). `AntiPatternCode.CveIncomplete`는 미충족 의무(`is_unmet_obligation()`)로 분류되므로 일반 컴파일에서는 동일한 안정 코드의 경고로 표시되지만, `verum arch check --strict`와 `verum audit`에서는 실패 오류로 처리됩니다. 또한 `@arch_module(strict: true)`는 파싱 시점에 세 가지 CVE 축을 모두 요구합니다(`ArchParseError.MissingRequired`).
 
 **중요한 이유.** CVE-폐포는 운영 엔지니어링 계약입니다. 모든 주장은 구성적 증거, 검증 메커니즘, 실행 가능한 아티팩트를 갖추어야 합니다. 축이 하나라도 빠지면 해당 주장은 CVE 규율 아래에서 합성되지 않습니다.
 

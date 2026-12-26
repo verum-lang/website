@@ -4,7 +4,7 @@ title: Viết trình phân tích cú pháp từ đầu
 description: "Phân tích cú pháp theo kiểu bộ tổ hợp với lát cắt `&Text` và kết quả mang kiểu tinh chỉnh."
 locale: "vi"
 canonicalId: "tutorials/parser"
-canonicalSha256: "bc868581eee67029"
+canonicalSha256: "31783fa1c2334d24"
 slug: "/vi/docs/tutorials/parser"
 ---
 
@@ -24,19 +24,19 @@ number = integer | float
 
 Trên đường đi chúng ta sẽ:
 
-- Biểu diễn trình phân tích cú pháp dưới dạng một kiểu hàm `fn(&Text, Int) -> Maybe<(T, Int)>`.
+- Biểu diễn trình phân tích cú pháp dưới dạng một kiểu hàm `fn(&Text, Int) -> Maybe<(T, Int)>`
+  trong đó con trỏ vị trí là một độ lệch byte UTF-8.
 - Xây dựng các bộ tổ hợp (`map`, `alt`, `seq`, `many`, `opt`).
-- Dùng kiểu tinh chỉnh trên con trỏ để "vị trí bên trong đầu vào" luôn
-  đảm bảo hợp lệ.
-- Thêm bộ kiểm thử đầy đủ và một REPL nhỏ.
+- Xuất ra một cấu trúc phân cấp mô-đun `parser` gọn gàng.
+- Thêm các bài kiểm thử đơn vị và kiểm thử tính chất dưới `tests/` cùng một REPL nhỏ.
 
-## 1. Các kiểu dữ liệu {#1-the-types}
+## 1. Các kiểu dữ liệu và gốc mô-đun {#1-the-types-and-module-root}
 
 `src/parser/types.vr`:
 
 ```verum
-/// Một trình phân tích cú pháp tiêu thụ một lát cắt bắt đầu tại `pos` và trả về
-/// `Some((value, new_pos))` hoặc `None` (không khớp tại vị trí này).
+/// Một trình phân tích cú pháp tiêu thụ đầu vào bắt đầu tại độ lệch byte UTF-8 `pos`
+/// và trả về `Maybe.Some((value, new_pos))` hoặc `Maybe.None` nếu không khớp.
 public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// AST của chúng ta.
@@ -47,55 +47,72 @@ public type Expr is
     | Mul  { left: Heap<Expr>, right: Heap<Expr> }
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
-/// Lỗi phân tích cú pháp mang theo vị trí + thông báo.
+/// Lỗi phân tích cú pháp mang theo vị trí byte + mô tả kỳ vọng.
 public type ParseError is { pos: Int, expected: Text };
+```
+
+`src/parser/mod.vr` tái xuất bề mặt công khai của mô-đun `parser`:
+
+```verum
+public mount .types.*;
+public mount .atoms.*;
+public mount .combinators.*;
+public mount .grammar.parse;
+public mount .eval.eval;
 ```
 
 ## 2. Các bộ tổ hợp nguyên tử {#2-atomic-combinators}
 
+`Text.len()` trả về độ dài tính bằng byte UTF-8, `Text.char_at(byte_pos)`
+giải mã giá trị vô hướng Unicode tại ranh giới byte UTF-8 (trả về `Maybe.None`
+ở cuối đầu vào hoặc giữa một điểm mã), `Char.len_utf8()` cho biết bề rộng byte
+của ký tự đó, và `Text.slice(start, end)` cắt theo khoảng byte. Việc giữ `pos`
+nhất quán theo byte UTF-8 bảo đảm mọi bộ tổ hợp đều đúng đắn trên đầu vào
+Unicode tùy ý.
+
 `src/parser/atoms.vr`:
 
 ```verum
-mount .super.types.*;
+mount .super.types.Parser;
 
 /// Khớp chính xác một ký tự đơn.
-fn char(c: Char) -> Parser<Char> {
-    |input, pos| {
-        if pos < input.len() && input.chars().nth(pos).unwrap() == c {
-            Maybe.Some((c, pos + 1))
-        } else {
-            Maybe.None
+public fn char(c: Char) -> Parser<Char> {
+    move |input, pos| {
+        match input.char_at(pos) {
+            Maybe.Some(ch) if ch == c => Maybe.Some((ch, pos + ch.len_utf8())),
+            _ => Maybe.None,
         }
     }
 }
 
 /// Khớp bất kỳ ký tự nào thỏa mãn vị từ.
-fn satisfy(pred: fn(Char) -> Bool) -> Parser<Char> {
-    |input, pos| {
-        if pos < input.len() {
-            let c = input.chars().nth(pos).unwrap();
-            if pred(c) { Maybe.Some((c, pos + 1)) } else { Maybe.None }
-        } else { Maybe.None }
+public fn satisfy(pred: fn(Char) -> Bool) -> Parser<Char> {
+    move |input, pos| {
+        match input.char_at(pos) {
+            Maybe.Some(ch) if pred(ch) => Maybe.Some((ch, pos + ch.len_utf8())),
+            _ => Maybe.None,
+        }
     }
 }
 
 /// Khớp một dãy khoảng trắng (có thể rỗng).
-fn whitespace() -> Parser<()> {
+public fn whitespace() -> Parser<()> {
     |input, pos| {
         let mut p = pos;
-        while p < input.len() && input.chars().nth(p).unwrap().is_whitespace() {
-            p += 1;
+        while let Maybe.Some(ch) = input.char_at(p) {
+            if !ch.is_whitespace() { break; }
+            p += ch.len_utf8();
         }
         Maybe.Some(((), p))
     }
 }
 
 /// Khớp một từ khóa cụ thể (khớp chính xác, không rỗng).
-fn keyword(k: &Text) -> Parser<Text> {
-    let k = k.to_string();
+public fn keyword(k: &Text) -> Parser<Text> {
+    let k = k.clone();
     move |input, pos| {
         let end = pos + k.len();
-        if end <= input.len() && &input[pos..end] == &k {
+        if end <= input.len() && input.slice(pos, end) == k {
             Maybe.Some((k.clone(), end))
         } else {
             Maybe.None
@@ -104,63 +121,66 @@ fn keyword(k: &Text) -> Parser<Text> {
 }
 ```
 
-### Trình phân tích số {#number-parser}
+### Bộ phân tích số {#number-parser}
+
+Thêm `number` vào `src/parser/atoms.vr`:
 
 ```verum
-fn number() -> Parser<Float> {
+public fn number() -> Parser<Float> {
     |input, pos| {
         let start = pos;
         let mut p = pos;
 
         // Dấu tùy chọn
-        if p < input.len() {
-            let c = input.chars().nth(p).unwrap();
-            if c == '-' || c == '+' { p += 1; }
+        if let Maybe.Some(c) = input.char_at(p) {
+            if c == '-' || c == '+' { p += c.len_utf8(); }
         }
 
-        // Các chữ số trước dấu thập phân
+        // Các chữ số trước dấu chấm thập phân
         let int_start = p;
-        while p < input.len() && input.chars().nth(p).unwrap().is_ascii_digit() {
-            p += 1;
+        while let Maybe.Some(c) = input.char_at(p) {
+            if !c.is_ascii_digit() { break; }
+            p += c.len_utf8();
         }
         if p == int_start { return Maybe.None; }
 
-        // Dấu thập phân tùy chọn + thêm các chữ số
-        if p < input.len() && input.chars().nth(p).unwrap() == '.' {
+        // Dấu chấm thập phân tùy chọn + các chữ số tiếp theo
+        if input.char_at(p) == Maybe.Some('.') {
             p += 1;
-            while p < input.len() && input.chars().nth(p).unwrap().is_ascii_digit() {
-                p += 1;
+            while let Maybe.Some(c) = input.char_at(p) {
+                if !c.is_ascii_digit() { break; }
+                p += c.len_utf8();
             }
         }
 
-        let text = &input[start..p];
+        let text = input.slice(start, p);
         text.parse_float().ok().map(|f| (f, p))
     }
 }
 ```
 
-## 3. Các bộ tổ hợp (Combinator) {#3-combinator-combinators}
+## 3. Các bộ tổ hợp ghép nối {#3-combinator-combinators}
 
 `src/parser/combinators.vr`:
 
 ```verum
-mount .super.types.*;
+mount .super.types.Parser;
 
 /// Biến đổi giá trị đã phân tích.
-fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
+public fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
     move |input, pos| p(input, pos).map(|(v, p)| (f(v), p))
 }
 
 /// Thử `a`; nếu thất bại, thử `b` tại cùng vị trí.
-fn alt<T>(a: Parser<T>, b: Parser<T>) -> Parser<T> {
+public fn alt<T>(a: Parser<T>, b: Parser<T>) -> Parser<T> {
     move |input, pos| match a(input, pos) {
         Maybe.Some(r) => Maybe.Some(r),
         Maybe.None    => b(input, pos),
     }
 }
 
-/// Tuần tự: chạy `a`, rồi `b` tại điểm kết thúc của `a`.
-fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
+/// Tuần tự: chạy `a`, sau đó chạy `b` tại điểm kết thúc của `a`.
+public fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
     move |input, pos| {
         let (va, p1) = a(input, pos)?;
         let (vb, p2) = b(input, p1)?;
@@ -169,17 +189,17 @@ fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
 }
 
 /// Tuần tự, chỉ giữ lại giá trị bên trái.
-fn left<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<A> {
+public fn left<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<A> {
     map(seq(a, b), |(av, _)| av)
 }
 
 /// Tuần tự, chỉ giữ lại giá trị bên phải.
-fn right<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<B> {
+public fn right<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<B> {
     map(seq(a, b), |(_, bv)| bv)
 }
 
 /// Không hoặc nhiều lần.
-fn many<T>(p: Parser<T>) -> Parser<List<T>> {
+public fn many<T>(p: Parser<T>) -> Parser<List<T>> {
     move |input, mut pos| {
         let mut out = [];
         loop {
@@ -196,7 +216,7 @@ fn many<T>(p: Parser<T>) -> Parser<List<T>> {
 }
 
 /// Một hoặc nhiều lần.
-fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
+public fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
     move |input, pos| {
         let (first, p1) = p(input, pos)?;
         let (rest, p2) = many(p)(input, p1)?;
@@ -207,20 +227,20 @@ fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
 }
 
 /// Tùy chọn.
-fn opt<T>(p: Parser<T>) -> Parser<Maybe<T>> {
+public fn opt<T>(p: Parser<T>) -> Parser<Maybe<T>> {
     move |input, pos| match p(input, pos) {
         Maybe.Some((v, new_pos)) => Maybe.Some((Maybe.Some(v), new_pos)),
         Maybe.None               => Maybe.Some((Maybe.None,    pos)),
     }
 }
 
-/// Bao quanh bởi token, bỏ qua phần bao quanh.
-fn between<A, B, T>(open: Parser<A>, p: Parser<T>, close: Parser<B>) -> Parser<T> {
+/// Bao quanh bằng cặp token, bỏ qua phần bao quanh.
+public fn between<A, B, T>(open: Parser<A>, p: Parser<T>, close: Parser<B>) -> Parser<T> {
     right(open, left(p, close))
 }
 
 /// Phân tích `p` phân tách bởi `sep`, ít nhất một lần.
-fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
+public fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
     move |input, pos| {
         let (first, p1) = p(input, pos)?;
         let rest_parser = many(right(sep, p));
@@ -237,12 +257,12 @@ fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
 `src/parser/grammar.vr`:
 
 ```verum
-mount .super.types.*;
-mount .super.atoms.*;
-mount .super.combinators.*;
+mount .super.types.{Expr, ParseError, Parser};
+mount .super.atoms.{char, number, whitespace};
+mount .super.combinators.{alt, left, map, right};
 
 /// Biểu thức: term ((+|-) term)*
-fn expr() -> Parser<Expr> {
+public fn expr() -> Parser<Expr> {
     let add_op = map(right(whitespace(), char('+')), |_| "add");
     let sub_op = map(right(whitespace(), char('-')), |_| "sub");
     let op     = alt(add_op, sub_op);
@@ -270,8 +290,8 @@ fn expr() -> Parser<Expr> {
     }
 }
 
-/// Số hạng: factor ((*|/) factor)*
-fn term() -> Parser<Expr> {
+/// Hạng tử: factor ((*|/) factor)*
+public fn term() -> Parser<Expr> {
     move |input, pos| {
         let (first, mut p) = factor()(input, pos)?;
         let mut acc = first;
@@ -297,10 +317,10 @@ fn term() -> Parser<Expr> {
 }
 
 /// Nhân tử: number | '(' expr ')'
-fn factor() -> Parser<Expr> {
+public fn factor() -> Parser<Expr> {
     move |input, pos| {
         let (_, p1) = whitespace()(input, pos).unwrap();
-        if p1 < input.len() && input.chars().nth(p1).unwrap() == '(' {
+        if input.char_at(p1) == Maybe.Some('(') {
             let (e, p2) = right(char('('), left(expr(), right(whitespace(), char(')'))))(input, p1)?;
             Maybe.Some((e, p2))
         } else {
@@ -309,8 +329,8 @@ fn factor() -> Parser<Expr> {
     }
 }
 
-/// Cấp cao nhất: phân tích toàn bộ đầu vào; trả về lỗi kèm vị trí khi thất bại.
-fn parse(input: &Text) -> Result<Expr, ParseError> {
+/// Cấp cao nhất: phân tích toàn bộ đầu vào; trả về lỗi kèm vị trí byte khi thất bại.
+public fn parse(input: &Text) -> Result<Expr, ParseError> {
     match expr()(input, 0) {
         Maybe.Some((e, p)) => {
             // Tiêu thụ khoảng trắng ở cuối
@@ -318,10 +338,10 @@ fn parse(input: &Text) -> Result<Expr, ParseError> {
             if end == input.len() {
                 Result.Ok(e)
             } else {
-                Result.Err(ParseError { pos: end, expected: "end of input".to_string() })
+                Result.Err(ParseError { pos: end, expected: "end of input" })
             }
         }
-        Maybe.None => Result.Err(ParseError { pos: 0, expected: "expression".to_string() }),
+        Maybe.None => Result.Err(ParseError { pos: 0, expected: "expression" }),
     }
 }
 ```
@@ -333,7 +353,7 @@ fn parse(input: &Text) -> Result<Expr, ParseError> {
 ```verum
 mount .super.types.Expr;
 
-fn eval(e: &Expr) -> Float {
+public fn eval(e: &Expr) -> Float {
     match e {
         Expr.Num(n) => *n,
         Expr.Add { left, right } => eval(left) + eval(right),
@@ -347,70 +367,78 @@ fn eval(e: &Expr) -> Float {
 ## 6. REPL trong `src/main.vr` {#6-repl-in-src-main-vr}
 
 ```verum
-mount .self.parser.*;
+mount core.io.stdio.{eprintln, print, println, stdin};
+mount .self.parser.{eval, parse};
 
 fn main() {
-    let stdin = stdin();
+    let mut input = stdin();
     loop {
         print(&"> ");
-        let line = stdin.read_line().unwrap_or("".to_string());
+        let mut line = Text.new();
+        match input.read_line(&mut line) {
+            Result.Ok(0) | Result.Err(_) => break,   // EOF hoặc lỗi I/O
+            Result.Ok(_) => {}
+        }
+
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed == "quit" { break; }
 
-        match parse(&trimmed.to_string()) {
-            Result.Ok(e)  => print(&f"{eval(&e)}"),
-            Result.Err(err) => eprint(&f"error at pos {err.pos}: expected {err.expected}"),
+        match parse(&trimmed) {
+            Result.Ok(e)    => println(&f"{eval(&e)}"),
+            Result.Err(err) => eprintln(&f"error at byte {err.pos}: expected {err.expected}"),
         }
     }
 }
 ```
 
+Đối với các lời nhắc một dòng nhanh mà bạn không cần phân biệt EOF với một dòng trống, `core.io.stdio.read_line()` cũng cung cấp một hàm trợ giúp không đối số trả về `IoResult<Text>`.
+
 ## 7. Kiểm thử {#7-tests}
 
+`verum test` tự động phát hiện các hàm `@test` và `@property` cấp cao nhất trong các tệp dưới `tests/`. Hãy đặt các bài kiểm thử trình phân tích cú pháp vào `tests/parser_test.vr`:
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.parser.*;
+mount cog.parser.{Expr, eval, parse};
 
-    fn p(s: &'static str) -> Float { eval(&parse(&s.to_string()).unwrap()) }
+fn p(s: &Text) -> Float { eval(&parse(s).unwrap()) }
 
-    @test fn numbers() {
-        assert_eq(p("42"), 42.0);
-        assert_eq(p("3.14"), 3.14);
-        assert_eq(p("-7"), -7.0);
-    }
+@test fn numbers() {
+    assert_eq(p(&"42"), 42.0);
+    assert_eq(p(&"3.14"), 3.14);
+    assert_eq(p(&"-7"), -7.0);
+}
 
-    @test fn precedence() {
-        assert_eq(p("2 + 3 * 4"), 14.0);
-        assert_eq(p("(2 + 3) * 4"), 20.0);
-        assert_eq(p("10 - 2 - 3"), 5.0);       // kết hợp trái
-    }
+@test fn precedence() {
+    assert_eq(p(&"2 + 3 * 4"), 14.0);
+    assert_eq(p(&"(2 + 3) * 4"), 20.0);
+    assert_eq(p(&"10 - 2 - 3"), 5.0);       // kết hợp trái
+}
 
-    @test fn whitespace_tolerance() {
-        assert_eq(p("  1  +  2  *  3  "), 7.0);
-    }
+@test fn whitespace_tolerance() {
+    assert_eq(p(&"  1  +  2  *  3  "), 7.0);
+}
 
-    @test fn parens() {
-        assert_eq(p("(((42)))"), 42.0);
-    }
+@test fn parens() {
+    assert_eq(p(&"(((42)))"), 42.0);
+}
 
-    @test fn rejects_unbalanced() {
-        assert(parse(&"(1 + 2".to_string()).is_err());
-        assert(parse(&"1 + 2)".to_string()).is_err());
-    }
+@test fn rejects_unbalanced() {
+    assert(parse(&"(1 + 2").is_err());
+    assert(parse(&"1 + 2)").is_err());
+}
 
-    @property
-    fn round_trip(n: Float) {
-        // Phân tích một số thực đã kết xuất; kỳ vọng nhận lại chính nó.
-        let s = n.to_text();
-        let parsed = parse(&s).unwrap();
-        match parsed {
-            Expr.Num(got) => {
-                // Bằng nhau trong sai số làm tròn số thực.
-                assert((got - n).abs() < 0.0001);
-            }
-            _ => unreachable(),
+@property
+fn round_trip(n: Float) {
+    if !n.is_finite() { return; }
+    // Phân tích một số thực hữu hạn đã kết xuất; kỳ vọng thu lại được giá trị đó.
+    let s = n.to_text();
+    let parsed = parse(&s).unwrap();
+    match parsed {
+        Expr.Num(got) => {
+            // Bằng nhau trong phạm vi sai số làm tròn của số thực dấu phẩy động.
+            assert((got - n).abs() < 0.0001);
         }
+        _ => unreachable(),
     }
 }
 ```
@@ -419,12 +447,12 @@ module tests {
 
 ```bash
 $ verum test
-   test tests.numbers                 ... ok
-   test tests.precedence               ... ok
-   test tests.whitespace_tolerance     ... ok
-   test tests.parens                   ... ok
-   test tests.rejects_unbalanced       ... ok
-   test tests.round_trip               ... ok (100 cases)
+   test parser_test::numbers                 ... ok
+   test parser_test::precedence              ... ok
+   test parser_test::whitespace_tolerance    ... ok
+   test parser_test::parens                  ... ok
+   test parser_test::rejects_unbalanced      ... ok
+   test parser_test::round_trip              ... ok (256 cases)
    all 6 tests passed
 
 $ verum run
@@ -437,54 +465,40 @@ $ verum run
 
 ## Ghi chú thiết kế {#design-notes}
 
-### Tại sao dùng closure chứ không phải giao thức? {#why-closures-not-a-trait}
+### Tại sao dùng closure, không dùng protocol? {#why-closures-not-a-protocol}
 
-Chúng ta định nghĩa `Parser<T>` là một kiểu hàm (`fn(&Text, Int) -> Maybe<(T, Int)>`).
-Cách này mang lại:
-- Không phụ phí — mỗi bộ tổ hợp chỉ là một closure.
-- Dễ tổ hợp — kiểu trả về là các hàm thuần túy, không cần bọc
-  trong `Heap<dyn Parser>`.
-- Không phải uốn éo ở mức kiểu — các bộ tổ hợp ghép nối qua các
-  hàm tổng quát thông thường.
+Chúng ta đã định nghĩa `Parser<T>` như một kiểu hàm (`fn(&Text, Int) -> Maybe<(T, Int)>`).
+Điều này mang lại:
+- Chi phí phụ trội bằng không — mỗi bộ tổ hợp chỉ là một closure.
+- Dễ kết hợp — kiểu trả về là các hàm thuần túy, không cần phải bọc trong `Heap<dyn Parser>`.
+- Không cần kỹ thuật phức tạp ở mức kiểu — các bộ tổ hợp kết hợp thông qua các hàm generic thông thường.
 
 ### Tại sao không theo dõi `pos` bằng kiểu tinh chỉnh? {#why-not-track-pos-with-refinements}
 
-Bạn hoàn toàn có thể tinh chỉnh `pos: Int { self <= input.len() }` — bộ
-giải sẽ chứng minh các chỉ số luôn nằm trong biên, và `input[pos]` trở
-nên an toàn mà không cần kiểm tra khi chạy. Để phục vụ mục đích sư phạm
-chúng ta đã bỏ qua phần này; với các trình phân tích cú pháp sản xuất,
-điều đó rất đáng làm.
+Bạn có thể tinh chỉnh `pos: Int { 0 <= self && self <= input.len() }` — bộ giải chứng minh rằng chỉ số luôn nằm trong cận hợp lệ, và các kiểm tra biên của `input.slice(...)` có thể được giải tỏa tĩnh. Để dễ tiếp cận về mặt sư phạm, chúng ta đã bỏ qua phần này; đối với các trình phân tích cú pháp sản xuất, điều đó rất đáng giá.
 
 ### Tại sao dùng `Heap<Expr>` trong các biến thể đệ quy? {#why-heap-in-recursive-variants}
 
-Kiểu tổng là hợp có gắn thẻ; một biến thể chứa trực tiếp một `Expr` khác
-sẽ có kích thước vô hạn. `Heap<Expr>` là tầng gián tiếp giúp ngắt vòng đệ
-quy — chính xác một lần cấp phát heap cho mỗi nút AST.
+Kiểu tổng (sum type) là hợp gắn thẻ (tagged union); một biến thể chứa trực tiếp một `Expr` khác sẽ có kích thước vô hạn. `Heap<Expr>` là lớp gián tiếp giúp ngắt vòng đệ quy — chính xác một lần cấp phát heap cho mỗi nút AST.
 
 ### Thông báo lỗi {#error-messages}
 
-Các trình phân tích cú pháp thực tế tích lũy ngữ cảnh lỗi (tập hợp kỳ
-vọng, vị trí lỗi xa nhất, mã nguồn in đẹp kèm dấu mũ chỉ vị trí). Phiên
-bản khởi đầu này đủ dùng cho một REPL; một monad theo dõi lỗi kiểu
-`combine` là bước tiếp theo.
+Các trình phân tích cú pháp thực tế tích lũy ngữ cảnh lỗi (tập hợp kỳ vọng, vị trí lỗi xa nhất, mã nguồn in đẹp kèm dấu mũ chỉ vị trí). Phiên bản khởi đầu này đủ dùng cho một REPL; một kiểu kết quả bộ tổ hợp có tích lũy lỗi là bước tiếp theo.
 
-## Bạn đã học được gì {#what-you-learned}
+## Những gì bạn đã học {#what-you-learned}
 
-- **Bộ tổ hợp phân tích cú pháp**: hàm bậc nhất + kiểu tổng quát + closure.
-- **Hình dạng AST đệ quy**: kiểu tổng + tầng gián tiếp `Heap<T>`.
-- **Trình thông dịch dựa trên mẫu**: `match` trên các biến thể `Expr`.
-- **Kiểm thử thuộc tính**: bất biến khứ hồi (round-trip).
+- **Các bộ tổ hợp phân tích cú pháp**: hàm bậc nhất + generic + closure.
+- **Theo dõi con trỏ an toàn UTF-8**: `Text.char_at`, `Char.len_utf8`, và `Text.slice`.
+- **Hình dạng AST đệ quy**: kiểu tổng + lớp gián tiếp `Heap<T>`.
+- **Trình thông dịch dựa trên mẫu**: `match` trên các biến thể của `Expr`.
+- **Kiểm thử tính chất**: các bất biến khứ hồi dưới `tests/`.
 
-## Bước tiếp theo {#next}
+## Tiếp theo {#next}
 
-- **[Hướng dẫn cấu trúc dữ liệu đã kiểm chứng](/vi/docs/tutorials/verified-data-structure)** —
-  chú thích trình phân tích cú pháp này với các bất biến (ví dụ `kích thước AST ≤ độ dài đầu vào`).
-- Mở rộng văn phạm với biến, `let`, hàm — bạn sẽ cần một `ParserCtx`
-  để luồn trạng thái. Đó là cánh cửa dẫn tới một trình biên dịch thực thụ.
+- **[Hướng dẫn cấu trúc dữ liệu đã kiểm chứng](/vi/docs/tutorials/verified-data-structure)** — chú thích trình phân tích cú pháp này bằng các bất biến (ví dụ `kích thước AST ≤ độ dài đầu vào`).
+- Mở rộng văn phạm với biến, `let`, và hàm — bạn sẽ cần một `ParserCtx` để truyền trạng thái xuyên suốt. Đó chính là cánh cửa dẫn tới một trình biên dịch thực thụ.
 
 ## Xem thêm {#see-also}
 
-- **[Mẫu](/vi/docs/language/patterns)** — cách khớp được dùng trong
-  `eval` và xử lý lỗi.
-- **[base → Maybe](/vi/docs/stdlib/base#maybe-optional-value)** —
-  toán tử `?` tỏa sáng trong phân tích cú pháp kiểu bộ tổ hợp.
+- **[Mẫu](/vi/docs/language/patterns)** — khớp mẫu được dùng trong `eval` và xử lý lỗi.
+- **[base → Maybe](/vi/docs/stdlib/base#maybe-optional-value)** — toán tử `?` phát huy thế mạnh trong phân tích cú pháp kiểu bộ tổ hợp.

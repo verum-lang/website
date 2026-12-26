@@ -4,7 +4,7 @@ title: "MSFS 座標（Framework, ν, τ）"
 description: "Verum 文件：MSFS 座標（Framework, ν, τ）。"
 locale: "zh-tw"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "4b79b71dc914b354"
+canonicalSha256: "71ee8cbf4b770a9c"
 slug: "/zh-tw/docs/verification/msfs-coord"
 ---
 
@@ -31,9 +31,11 @@ slug: "/zh-tw/docs/verification/msfs-coord"
 座標會透過以下指令計算與呈現：
 
 ```bash
-verum audit --coord src/   # plain output
-verum audit --coord --format json src/   # CI-friendly
+verum audit --coord               # 純文字輸出
+verum audit --coord --format json # CI 友善格式
 ```
+
+該指令會走訪目前專案資訊清單目錄底下的每一個 `.vr` 檔案（不接受位置路徑引數）。
 
 ---
 
@@ -76,13 +78,13 @@ ord_omega_times_plus(n, k)   // ω·n + k
 `ω·a₁ + b₁ < ω·a₂ + b₂  ⇔  a₁ < a₂ ∨ (a₁ = a₂ ∧ b₁ < b₂)`。
 `ord_max` 傳回字典序最大值；`ord_eq` 為結構相等。
 
-相同的編碼亦存在於 `<implementation> commands/audit.rs::CliOrdinal`，使 `.vr` 標準程式庫與 CLI 在 ν 的呈現上達成逐位元組一致。此共用編碼是單一事實來源。
+相同的編碼亦存在於 `crates/verum_cli/src/commands/audit.rs`（`CliOrdinal`），使 `.vr` 標準程式庫與 CLI 在 ν 的呈現上達成逐位元組一致。此共用編碼是單一事實來源。
 
 ---
 
 ## 3. 標準六件組 ν 對照表 {#3-the-standard-six-pack-ν-table}
 
-`core.theory_interop.coord::known_ordinal` 提供針對 VVA 標準六件組（[驗證介面](framework-axioms.md)）與中性 Actic 闡釋（articulation）所精選的 `(framework, ν)` 查詢表：
+`core.theory_interop.coord.coord_for_framework`（由 `core.theory_interop.coord.coord_of` 取用）提供針對標準基礎套件（[驗證介面](framework-axioms.md)）加上 `owl2_fs` 與中性 Actic 闡釋（articulation）所精選的 `(framework, ν, τ)` 查詢表：
 
 | 框架 | ν | 依據 |
 |---|---|---|
@@ -223,25 +225,35 @@ JSON 輸出（節錄）：
 
 ## 7. 三種理論互通操作 {#7-the-three-theory-interop-operations}
 
-`core.theory_interop.core` 提供來自驗證介面的三項操作：
+`core.theory_interop.core` 提供三項核心理論互通操作：
 
 ```verum
-public fn load_theory(T: TheoryDescriptor) -> Articulation;        // §10.1
-public fn translate(source, target, partial)                       // §10.2
-    -> Result<ArticulationFunctor, ObstructionReport>;
-public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
-    -> Result<DescentWitness, CoherenceFailure>;
+public fn load_theory(
+    registry: &mut TheoryRegistry,
+    theory: Theory,
+) -> Maybe<LoadedTheory>;                                    // §10.1
+
+public fn translate(
+    source: &LoadedTheory,
+    target: &LoadedTheory,
+    partial_map: &List<(Int, Int)>,
+) -> Maybe<TranslationResult>;                               // §10.2
+
+public fn check_coherence(
+    registry: &TheoryRegistry,
+    translation_pairs: &List<(Text, Text)>,
+) -> CoherenceResult;                                        // §10.3
 ```
 
 ### 7.1 `load_theory`——米田嵌入 {#7-1-loadtheory-yoneda-embedding}
 
-載入外部理論 `T`（公理 + 簽章 + 選用的模型範疇），並透過米田嵌入 `y: T → PSh(T)` 將其註冊為一個 Articulation。此嵌入為完全忠實（fully faithful），因此已註冊的 Articulation 在範疇論意義上等價於輸入理論。
+將具名 `Theory`（聲明與相依圖）註冊至 `TheoryRegistry` 中，並回傳帶有單調遞增註冊表控制代碼的 `Maybe.Some(LoadedTheory)`（若名稱為空或已註冊則回傳 `Maybe.None`）。
 
 ### 7.2 `translate`——Kan 擴張 {#7-2-translate-kan-extension}
 
-計算偏函子（partial functor）`F₀: source.generators → target`，接著計算逐點左 Kan 擴張 `Lan F₀`。傳回 `ArticulationFunctor`（見證）或帶有指標 `Obs(F) ∈ [0, 1]` 的 `ObstructionReport`。
+依據 `source` 與 `target` 之間的部分聲明索引映射 `partial_map`，計算保守／樂觀聲明界限以及阻礙嚴重度 `Obs(F) ∈ [0, 1]`，並回傳 `Maybe.Some(TranslationResult)`（若索引無效或來源重複則回傳 `Maybe.None`）。
 
-§10.2 裁決閾值設定（提供於 `core.theory_interop.coord::TranslationVerdict`）：
+§10.2 裁決閾值設定（位於 `core.theory_interop.coord.TranslationVerdict`）：
 
 | 範圍 | 裁決 | 是否准入？ |
 |---|---|---|
@@ -254,16 +266,16 @@ public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
 ```verum
 let verdict: TranslationVerdict = verdict_of(0.10);
 match verdict {
-    Moderate => print("translation admitted with caveats"),
-    _        => panic("expected Moderate"),
+    TranslationVerdict.Moderate => print("translation admitted with caveats"),
+    _                           => panic("expected Moderate"),
 }
-assert(verdict_admits(Moderate));
-assert(!verdict_admits(Untranslatable));
+assert(verdict_admits(TranslationVerdict.Moderate));
+assert(!verdict_admits(TranslationVerdict.Untranslatable));
 ```
 
 ### 7.3 `check_coherence`——Čech 下降 {#7-3-checkcoherence-čech-descent}
 
-從轉譯列表建構兩兩交集的餘單純圖（cosimplicial diagram），並驗證三重重疊（triple overlaps）上的餘循環（cocycle）條件。傳回 `DescentWitness`（成功）或 `CoherenceFailure`（附帶失敗的具體餘循環）。
+針對 `registry` 檢查 `translation_pairs` 中列出的已註冊兩兩轉譯，並驗證跨重疊處的三角形／複合一致性，回傳帶有已記錄違規項目與阻礙嚴重度的 `CoherenceResult`。
 
 這正是讓理論轉譯*網絡*形成全域一致圖景的**下降操作**：轉譯在三重重疊上一致，因此可黏合為單一的全域截面（global section）。
 
@@ -273,16 +285,14 @@ assert(!verdict_admits(Untranslatable));
 
 | 介面 | 原始碼 |
 |---------|--------|
-| §10.1 `load_theory`（米田） | `core/theory_interop/core.vr` |
-| §10.2 `translate`（Kan 擴張）與 `TranslationVerdict` | `core/theory_interop/core.vr`、`core/theory_interop/coord.vr` |
-| §10.3 `check_coherence`（Čech 下降） | `core/theory_interop/core.vr` |
-| §10.4 `coord_of(α)` 逐闡釋項投影 | `core/theory_interop/coord.vr` |
+| §10.1 `load_theory` | `core/theory_interop/core.vr` |
+| §10.2 `translate` 與 `TranslationVerdict` | `core/theory_interop/core.vr`、`core/theory_interop/coord.vr` |
+| §10.3 `check_coherence` | `core/theory_interop/core.vr` |
+| §10.4 `coord_of(α)` 與 `msfs_coord(...)` | `core/theory_interop/coord.vr` |
 | §10.4 `theorem_coord` 多框架上界 | `core/theory_interop/coord.vr` |
-| `verum audit --coord` 純文字 + JSON 輸出 | `audit` 模組 |
+| `verum audit --coord` 純文字 + JSON 輸出 | `crates/verum_cli/src/commands/audit.rs` |
 | 結構化 `Ordinal` 型別（Cantor 正規式） | `core/theory_interop/coord.vr` |
-| 供使用者自訂框架使用的 `register_framework_coord` API | `core/theory_interop/coord.vr` |
-
-`verum self-verify --corpus-coord` 在功能上已由 `verum audit --coord` 涵蓋；兩者會發射相同的產出物。
+| 自動誘導 ε(α) 保留輔助函式 | `core/theory_interop/coord.vr`（`auto_induced_epsilon_coord`、`auto_induced_epsilon_coord_preserves`） |
 
 ---
 
@@ -292,5 +302,4 @@ assert(!verdict_admits(Untranslatable));
 - [OC / DC 對偶標準程式庫](actic-dual.md)——對偶關係中以相依性為中心的一側；`Articulation` 與 `Enactment` 的來源。
 - [闡釋項潔淨度](articulation-hygiene.md)——針對與框架公理層互動之自指建構的介面潔淨度規範。
 - [可信核心](trusted-kernel.md)——取用框架公理的核心規則（`K-FwAx`、`K-Refine`）。
-- 
 - MSFS 規範——定義了此模組 API 所遵循的模 2-堆疊 `𝔐` 與 `(Fw, ν, τ)` 投影。上游文件（Sereda 預印本，MSFS）是四個階層 `L_Fnd ⊋ L_Cls ⊋ L_Cls_top ⊋ L_Abs` 與 `L_Abs == ∅` 之 AFN-T 證明的規範性參考資料。

@@ -7,7 +7,7 @@ status_detail: "直譯器一致性測試涵蓋全部五個子模組：bigint、r
 slug: "/zh-tw/docs/stdlib/decimal"
 locale: "zh-tw"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "73d43dae17b063d8"
+canonicalSha256: "3c9b874daf73f417"
 ---
 
 # `core.text.numeric` — 精確數值算術 {#core-text-numeric-exact-numeric-arithmetic}
@@ -104,6 +104,10 @@ public type RoundingMode is
     | Truncate;   // 無條件朝向零截斷
 ```
 
+- `Decimal` 實作 `Clone`、`Copy`、`Display`、`Debug`、`PartialEq`、`Eq` 與 `Ord`（`Display` 輸出 `to_text()`、`Debug` 輸出 `Decimal(<value>)`，而相等性／排序則透過 `compare` 依數值比較）。
+- `RoundingMode` 實作 `Clone`、`Copy`、`Display`、`Debug`、`PartialEq` 與 `Eq`。
+- `DecimalError` 實作 `Clone`、`Display`、`Debug`、`PartialEq` 與 `Eq`。
+
 ### 建構子、組成元件與述詞 {#constructors-components-and-predicates}
 
 | 方法 | 簽章 | 備註 |
@@ -187,6 +191,9 @@ public type BigIntError is
     | DivByZero;
 ```
 
+- `BigInt` 實作 `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` 與 `Ord`（`Display` 輸出 `to_text()`、`Debug` 輸出 `BigInt(<value>)`，而相等性／排序則委派給 `compare`）。
+- `BigIntError` 實作 `Clone`、`Display`、`Debug`、`PartialEq` 與 `Eq`。
+
 ### API 摘要 {#api-summary}
 
 | 類別 | 簽章 | 備註 |
@@ -241,6 +248,9 @@ public type BigDecimalError is
 
 請注意 `BigDecimalError` 沒有 `Overflow` 變體，因為 `BigInt` 係數並無上限；只有在結果小數位數超過 `MAX_SCALE_BIG` 時，`mul` 與 `div` 才會回傳 `ScaleOutOfRange`。
 
+- `BigDecimal` 實作 `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` 與 `Ord`（`Display` 輸出 `to_text()`、`Debug` 輸出 `BigDecimal(<value>)`，而相等性／排序則透過 `compare` 跨小數位數依數值比較）。
+- `BigDecimalError` 實作 `Clone`、`Display`、`Debug`、`PartialEq` 與 `Eq`。
+
 ### API 摘要 {#api-summary-1}
 
 | 類別 | 簽章 | 備註 |
@@ -274,6 +284,9 @@ public type RationalError is
     | ParseInvalidShape { public reason: Text }
     | ParseInvalidChar  { public byte_offset: Int, public byte: Int };
 ```
+
+- `Rational` 實作 `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` 與 `Ord`（`Display` 輸出 `to_text()`、`Debug` 輸出 `Rational(<value>)`，而相等性／排序則委派給 `compare`）。
+- `RationalError` 實作 `Clone`、`Display`、`Debug`、`PartialEq` 與 `Eq`。
 
 ### API 摘要 {#api-summary-2}
 
@@ -310,6 +323,8 @@ public type ModularError is
     | NotQuadraticResidue { reason: Text }
     | NotPrime            { reason: Text };
 ```
+
+`ModularError` 實作 `Clone`、`Display`、`Debug`、`PartialEq` 與 `Eq`。
 
 ### 函式 {#functions}
 
@@ -361,6 +376,25 @@ fn modular_example() {
     assert(is_probable_prime(&BigInt.from_int(1_000_000_007), &witnesses));
 }
 ```
+
+---
+
+## 標準協定實作 {#standard-protocol-implementations}
+
+`core.text.numeric` 中的每個數值型別與錯誤型別皆實作了標準的格式化、複製與相等性協定（其中所有有序數值皆實作 `Ord`，且堆疊配置的型別皆實作 `Copy`）：
+
+| 型別 | 實作的協定 | 備註 |
+|---|---|---|
+| `Decimal` | `Clone`、`Copy`、`Display`、`Debug`、`PartialEq`、`Eq`、`Ord` | `PartialEq`/`Eq`/`Ord` 透過 `compare` 跨小數位數依數值比較；`Display` 輸出 `to_text()`、`Debug` 輸出 `Decimal(<value>)` |
+| `RoundingMode` | `Clone`、`Copy`、`Display`、`Debug`、`PartialEq`、`Eq` | `Display` 與 `Debug` 輸出變體名稱（`HalfEven`、`HalfUp`、`HalfDown`、`Truncate`） |
+| `BigInt` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq`、`Ord` | 由堆積上的 `List<Int>` 支撐（非 `Copy`）；`Display` 輸出 `to_text()`、`Debug` 輸出 `BigInt(<value>)` |
+| `BigDecimal` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq`、`Ord` | 由 `BigInt` 支撐（非 `Copy`）；`PartialEq`/`Eq`/`Ord` 透過 `compare` 跨小數位數依數值比較 |
+| `Rational` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq`、`Ord` | 由 `BigInt` 支撐（非 `Copy`）；`Display` 輸出 `to_text()`、`Debug` 輸出 `Rational(<value>)` |
+| `DecimalError` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` | 跨變體與欄位的結構性相等 |
+| `BigIntError` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` | 跨變體與欄位的結構性相等 |
+| `BigDecimalError` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` | 跨變體與欄位的結構性相等 |
+| `RationalError` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` | 跨變體與欄位的結構性相等 |
+| `ModularError` | `Clone`、`Display`、`Debug`、`PartialEq`、`Eq` | 跨變體與欄位的結構性相等 |
 
 ---
 

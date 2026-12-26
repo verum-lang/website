@@ -3,7 +3,7 @@ title: "解析與驗證 JSON"
 description: "將執行期文字解析為 JsonValue、驗證應用程式欄位，以及建置 JSON 輸出。"
 locale: "zh-tw"
 canonicalId: "cookbook/json"
-canonicalSha256: "4007b10dbd384079"
+canonicalSha256: "d5988b52ec5fe3f0"
 slug: "/zh-tw/docs/cookbook/json"
 ---
 
@@ -57,14 +57,14 @@ fn parse_config(source: &Text) -> Result<ServerConfig, ConfigError> {
         Maybe.Some(fields) => fields,
         Maybe.None => return Result.Err(ConfigError.Schema("expected an object")),
     };
-    let host = match fields.get(&"host") {
+    let host = match fields.get("host") {
         Maybe.Some(item) => match item.as_string() {
             Maybe.Some(text) => text,
             Maybe.None => return Result.Err(ConfigError.Schema("host must be a string")),
         },
         Maybe.None => return Result.Err(ConfigError.Schema("host is required")),
     };
-    let port = match fields.get(&"port") {
+    let port = match fields.get("port") {
         Maybe.Some(item) => match item.as_int() {
             Maybe.Some(number) => number,
             Maybe.None => return Result.Err(ConfigError.Schema("port must be an integer")),

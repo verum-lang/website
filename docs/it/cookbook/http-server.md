@@ -1,17 +1,19 @@
 ---
 title: Server HTTP
-description: Un server HTTP tipizzato minimale — routing, dependency injection tramite context, arresto controllato, middleware e TLS.
+description: Costruisci un server HTTP tipizzato con routing Weft, dependency injection tramite context, estrazione JSON, arresto controllato, backpressure, middleware e TLS.
 locale: "it"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "012f72b190edea47"
+canonicalSha256: "add40e6bd8ba2114"
 slug: "/it/docs/cookbook/http-server"
 ---
 
 # Server HTTP {#http-server}
 
-Un server HTTP compatto ma reale: rotte tipizzate, dipendenze iniettate tramite
-`context`, arresto controllato (graceful shutdown), risposte JSON e hook per
-middleware e TLS. Costruito sopra [`stdlib/net`](/it/docs/stdlib/net).
+Costruisci un server HTTP tipizzato con Weft (`core.net.weft`): routing a radix
+tree, dipendenze iniettate tramite `context`, estrazione e risposte JSON,
+arresto controllato (graceful shutdown), backpressure, layer middleware
+componibili e terminazione TLS. Vedi [`stdlib/net`](/it/docs/stdlib/net) e
+[`core.net.weft`](/it/docs/stdlib/net/weft/overview).
 
 :::caution{title="Copertura dei backend"}
 
@@ -24,80 +26,115 @@ rimane incompleta. Vedi [Listener](/it/docs/stdlib/net/weft/listener) e
 
 :::
 
-
 ## Esempio minimo funzionante {#minimum-working-example}
 
-```verum
-mount core.net.tcp.*;
-mount core.net.http.*;
-mount core.io.*;
-mount core.async.*;
+`Router` e `WeftApp` di Weft gestiscono il ciclo di connessione HTTP/1.1, il
+parsing delle richieste, le scadenze per header/body e i limiti di concorrenza.
+Gli handler implementano `Handler` (oppure avvolgono una closure con
+`ClosureHandler.new`), ricevono un `WeftRequest` e restituiscono
+`Result<Response, WeftError>`:
 
-async fn serve() using [Database, Logger, Network] {
-    let listener = TcpListener.bind("0.0.0.0:8080").await?;
+```verum
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{ClosureHandler, Handler, WeftRequest};
+mount core.net.weft.response_ext.{resp_not_found, resp_text};
+mount core.net.weft.router.{Router};
+
+type PingHandler is {};
+
+implement Handler for PingHandler {
+    async fn handle(&self, _req: WeftRequest) -> Result<Response, WeftError> {
+        Result.Ok(resp_text("pong\n"))
+    }
+}
+
+async fn serve() -> Result<(), Text> {
+    let router = Router.new()
+        .get("/health", ClosureHandler.new(|_req: WeftRequest| Result.Ok(resp_text("OK\n"))))
+        .get("/ping", PingHandler {})
+        .fallback(ClosureHandler.new(|_req: WeftRequest| Result.Ok(resp_not_found())));
+
+    let server = WeftApp.new(router)
+        .with_max_connections(1_000)
+        .bind("0.0.0.0:8080")?;
+
+    server.serve().await
+}
+```
+
+Quando ti serve un ciclo di `accept` TCP grezzo personalizzato invece di
+`WeftApp`, tieni presente che `TcpListener.bind` è **sincrono**
+(`public fn bind<A: ToSocketAddrs>(addr: A) -> Result<TcpListener, IoError>`),
+mentre `listener.accept_async().await` è asincrono:
+
+```verum
+mount core.context.standard.{Logger};
+mount core.io.{IoError};
+mount core.net.addr.{SocketAddr};
+mount core.net.tcp.{TcpListener, TcpStream};
+
+async fn raw_accept_loop() -> Result<(), IoError> using [Logger] {
+    let listener = TcpListener.bind("0.0.0.0:8080")?;
     Logger.info("listening on :8080");
 
     nursery(on_error: wait_all) {
         loop {
             let (stream, peer) = listener.accept_async().await?;
-            spawn handle(stream, peer);
+            spawn handle_raw_connection(stream, peer);
         }
     }
     Result.Ok(())
 }
-
-async fn handle(mut stream: TcpStream, peer: SocketAddr)
-    -> Result<(), Error>
-    using [Database, Logger]
-{
-    let req = read_request(&mut stream).await?;
-    Logger.info(f"{peer} {req.method} {req.path}");
-    let resp = route(req).await.unwrap_or_else(error_response);
-    write_response(&mut stream, &resp).await?;
-    Result.Ok(())
-}
-
-fn error_response(e: Error) -> Response {
-    // Il costruttore per 500 è `internal_server_error`; il builder del corpo
-    // è `.body(..)`, non `.with_body(..)`.
-    Response.new(StatusCode.internal_server_error())
-        .body(f"error: {e}".into_bytes())
-}
 ```
 
-La `nursery` avvolge il ciclo di `accept` in modo che ogni handler generato
-completi prima che `serve` termini. Vedi
+La `nursery` avvolge il ciclo di accettazione così che ogni task di connessione
+avviato si completi prima che `raw_accept_loop` ritorni. Vedi
 [cookbook/nursery](/it/docs/cookbook/nursery).
 
 ## Routing {#routing}
 
+Usa `core.net.weft.router.Router` per percorsi statici, parametri di percorso
+tipizzati (`:id`), wildcard finali (`*rest`), sub-router annidati (`.nest`) e
+fallback (`.fallback`). `WeftRequest` espone campi pubblici (`method`, `path`,
+`raw_query`, `headers`, `body`, `path_params`, `peer_addr`) e metodi di
+accesso (`path_param`, `path_param_int`, `query_param`, `header`,
+`body_bytes`, `body_text`):
+
 ```verum
-async fn route(req: Request) -> Result<Response, Error>
+mount core.context.standard.{Database};
+mount core.encoding.json;
+mount core.net.http.{Method, Response, StatusCode};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{WeftRequest};
+mount core.net.weft.response_ext.{resp_json, resp_text};
+
+async fn route(req: WeftRequest) -> Result<Response, WeftError>
     using [Database]
 {
-    match (req.method, req.path) {
-        // Rotte statiche. I builder delle risposte sono FUNZIONI LIBERE in
-        // `core/net/weft/response_ext.vr`, non metodi su `Response`.
+    match (req.method, req.path.as_str()) {
         (Method.Get, "/health") =>
             Result.Ok(resp_text("OK\n")),
 
         (Method.Get, "/version") =>
             Result.Ok(resp_json(json.stringify(&version_value()))),
 
-        // Rotte dinamiche
-        (Method.Get, path) if path.starts_with("/users/") => {
-            let id: Int = path.strip_prefix("/users/").unwrap()
-                .parse_int()
-                .ok_or(Error.BadRequest)?;
+        (Method.Get, path) if path.starts_with(&"/users/") => {
+            let raw_id = path.strip_prefix(&"/users/")
+                .ok_or(WeftError.BadRequest("missing user id"))?;
+            let id: Int = raw_id.parse_int()
+                .map_err(|_| WeftError.BadRequest("user id must be an integer"))?;
             handle_get_user(id).await
         }
 
         (Method.Post, "/users") => handle_create_user(req).await,
 
-        (Method.Delete, path) if path.starts_with("/users/") => {
-            let id: Int = path.strip_prefix("/users/").unwrap()
-                .parse_int()
-                .ok_or(Error.BadRequest)?;
+        (Method.Delete, path) if path.starts_with(&"/users/") => {
+            let raw_id = path.strip_prefix(&"/users/")
+                .ok_or(WeftError.BadRequest("missing user id"))?;
+            let id: Int = raw_id.parse_int()
+                .map_err(|_| WeftError.BadRequest("user id must be an integer"))?;
             handle_delete_user(id).await
         }
 
@@ -106,28 +143,40 @@ async fn route(req: Request) -> Result<Response, Error>
 }
 ```
 
-Per qualsiasi caso oltre il routing banale, usa una libreria di routing (es. il
-cog `http_router`) che supporti parametri di percorso, middleware e rotte regex.
+Quando usi `Router.get("/users/:id", handler)`, il router popola
+automaticamente `req.path_params`, così gli handler possono leggere
+direttamente l'intero analizzato tramite `req.path_param_int(&"id")` oppure
+`core.net.weft.handler.path_int(&mut req, &"id")`.
 
-## Risposte JSON con letterali taggati {#json-responses-with-tagged-literals}
+## Risposte JSON con letterali etichettati {#json-responses-with-tagged-literals}
 
-`find_user` è un tuo helper — il contesto `Database` è volutamente
-ristretto (`query`, `execute`, `begin`, `commit`, `rollback`, `is_connected`),
-e le query di dominio vivono al di sopra di esso:
+Il contesto standard `Database` espone una superficie SQL minimale (`query`,
+`execute`, `begin`, `commit`, `rollback`, `is_connected`). `Database.query`
+restituisce `Result<QueryResult, Text>`, le cui righe risiedono in
+`result.rows`:
 
 ```verum
+mount core.context.standard.{Database, QueryResult, QueryRow};
+
 fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
-    let rows = Database.query("SELECT id, name, email FROM users WHERE id = $1",
-                              [f"{id}"])?;
-    Result.Ok(rows.first().map(User.from_row))
+    let result: QueryResult = Database.query(
+        "SELECT id, name, email FROM users WHERE id = $1",
+        [f"{id}"],
+    )?;
+    Result.Ok(result.rows.first().map(User.from_row))
 }
 ```
 
 ```verum
-async fn handle_get_user(id: Int) -> Result<Response, Error>
+mount core.context.standard.{Database};
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.error.{WeftError};
+
+async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
 {
-    match find_user(id)? {
+    let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
+    match maybe_user {
         Maybe.Some(u) => {
             let body = json#"""
                 {
@@ -145,135 +194,117 @@ async fn handle_get_user(id: Int) -> Result<Response, Error>
 }
 ```
 
-`json#"""..."""` interpola `${…}` con splicing sicuro contro l'iniezione —
-il validatore JSON distingue una posizione di valore da una posizione di
-chiave. Vedi
-[language/tagged-literals](/it/docs/language/tagged-literals#interpolation-expr-inside-tagged-literals).
+`json#"""..."""` interpola `${...}` con splicing sicuro contro le injection —
+il validatore JSON distingue le posizioni dei valori dalle posizioni delle
+chiavi. Vedi [language/tagged-literals](/it/docs/language/tagged-literals#interpolation-expr-inside-tagged-literals).
 
 ## Parsing delle richieste {#request-parsing}
 
 ### Parametri di query {#query-parameters}
 
+`WeftRequest.query_param(&name)` restituisce `Maybe<Text>` con decodifica
+percentuale già applicata. Poiché `Text.parse_int()` restituisce
+`Result<Int, ParseError>`, convertilo in `Maybe<Int>` con `.ok()` dentro
+`.and_then(...)`:
+
 ```verum
 let filter = req.query_param(&"filter").unwrap_or("all");
 let limit: Int = req.query_param(&"limit")
-    .and_then(|s| s.parse_int())
+    .and_then(|s| s.parse_int().ok())
     .unwrap_or(100);
 ```
 
 ### Corpo JSON {#json-body}
 
-```verum
-mount core.net.weft.handler.{WeftRequest};
-mount core.net.weft.response_ext.{resp_text, resp_json, resp_bad_request};
-mount core.encoding.json;
+Un `WeftRequest` contiene direttamente il proprio corpo bufferizzato
+(`req.body_bytes()` / `req.body_text()`). Puoi analizzare i byte grezzi in un
+`JsonValue` con `core.encoding.json.decode_bytes` dopo aver imposto un limite
+di dimensione, oppure usare l'estrattore `Json<T>` a cinque verifiche di Weft
+(`core.net.weft.json_extractor.extract_json`) che controlla `Content-Type`
+(`415`), dimensione del corpo (`413`), validità UTF-8 (`400`), sintassi JSON
+(`400`) e `JsonDeserialize<T>` / raffinamenti (`422`):
 
-async fn handle_create_user(req: WeftRequest) -> Result<Response, Error>
+```verum
+mount core.context.standard.{Database};
+mount core.encoding.json;
+mount core.net.http.{Response};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{WeftRequest};
+mount core.net.weft.response_ext.{resp_bad_request, resp_json};
+
+async fn handle_create_user(req: WeftRequest) -> Result<Response, WeftError>
     using [Database]
 {
-    // Una richiesta server trasporta il corpo come CAMPO; non esistono
-    // `read_body()` né `read_body_limited(n)` — controlla tu stesso la
-    // lunghezza.
     let body = req.body_bytes();
-    if body.len() > 1024 * 64 {
+    if body.len() > 64 * 1024 {
         return Result.Ok(resp_bad_request());
     }
-    // `json.parse` accetta TEXT; l'ingresso per i byte è `json.decode_bytes`.
-    // Entrambi restituiscono un `JsonValue` — non esiste alcuna decodifica
-    // tipizzata in una chiamata su questo percorso, così come non esiste alcuna
-    // codifica tipizzata in una chiamata sul lato risposta, quindi leggi i
-    // campi che ti servono dal valore.
-    let doc = json.decode_bytes(body)?;
-    let payload = CreateUserRequest.from_json(&doc)?;   // il tuo helper
-    let user = create_user(&payload)?;      // il tuo helper, su Database.execute
+    let doc = json.decode_bytes(body)
+        .map_err(|e| WeftError.BadRequest(f"{e}"))?;
+    let payload = CreateUserRequest.from_json(&doc)
+        .map_err(|msg| WeftError.BadRequest(msg))?;
+    let user = create_user(&payload)
+        .map_err(|msg| WeftError.Internal(msg))?;
     Result.Ok(resp_json(json.stringify(&user_to_json(&user))))
 }
-@derive(Deserialize)
-type CreateUserRequest is {
-    name:  Text { !self.is_empty() && self.len() <= 128 },
-    email: EmailAddr,
-};
 ```
 
-:::note{title="Quattro nomi in questa pagina non erano reali, e quello JSON cambia il tuo codice"}
-Corretti, ciascuno verificato rispetto a `core/`:
+Quando usi l'estrattore tipizzato di Weft, implementa `JsonDeserialize<T>` per
+il tipo di payload e chiama
+`extract_json<CreateUserRequest>(&req, JsonExtractorConfig.default().with_max_body_bytes(64 * 1024))` —
+qualsiasi `JsonExtractError` si converte direttamente in una risposta HTTP
+tramite `.into_response()`.
 
-* **`Response.json(value)` non esiste, e nulla serializza un record al tuo
-  posto.** `resp_json(body: Text)` accetta **testo** JSON già costruito —
-  imposta il content type, niente di più. Costruisci un `JsonValue` ed esegui
-  `json.stringify` (`core/encoding/json.vr`); non c'è alcun round-trip
-  `@derive(Serialize)` sul percorso di risposta. Questa è la correzione con la
-  maggiore probabilità di cambiare ciò che scrivi.
-* `Response.with_body(..)` non è un metodo. I builder sono funzioni libere:
-  `resp_status`, `resp_ok`, `resp_text`, `resp_json`,
-  `resp_not_found`, `resp_bad_request`, `resp_internal_error`,
-  `resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes`.
-* `.into_ok()` non esiste da nessuna parte. Scrivi `Result.Ok(..)`.
-* `req.read_body_limited(n)` non esiste; leggi il corpo e controllane
-  autonomamente la lunghezza.
+:::note{title="Builder delle risposte e helper per gli header"}
 
-Gli esempi usano queste forme API:
+`core.net.http.Response` espone campi privati dietro metodi di accesso
+(`status_code()`, `http_version()`, `headers()`, `body_bytes()`, `body_text()`,
+`into_body()`) e builder concatenabili: `Response.new(StatusCode.ok())`,
+`.status(code)`, `.header(name, value)`, `.with_headers(headers)` e
+`.body(bytes)`.
 
-* **`req.uri` non esiste.** Un handler server riceve un `WeftRequest`, i cui
-  campi sono `method`, `path`, `raw_query`, `headers`, `body`, `path_params`,
-  `peer_addr`. Quindi `req.uri.path()` diventa `req.path`, e
-  `req.uri.query_param(..)` diventa `req.query_param(&..)` — un metodo sulla
-  richiesta stessa.
-* **`req.read_body()` non esiste neppure.** Il corpo è un campo;
-  `req.body_bytes()` e `req.body_text()` lo leggono.
-* **`StatusCode.internal_error()` è `internal_server_error()`.** I costruttori
-  nominati sono `ok`, `created`, `no_content`, `bad_request`, `unauthorized`,
-  `forbidden`, `not_found`, `internal_server_error`.
-* **I builder di `Response` sono `.header(name, value)` e `.body(bytes)`**
-  — il prefisso `with_` appartiene alle funzioni libere `resp_with_*`, che
-  accettano la risposta come primo argomento.
+I costruttori dotati di nome su `StatusCode` sono `ok()`, `created()`,
+`no_content()`, `bad_request()`, `unauthorized()`, `forbidden()`, `not_found()`
+e `internal_server_error()`; codici arbitrari usano `StatusCode.new(code)`.
 
-`StatusCode.ok()`, `Method.Get`, `json.parse` e `@derive(Deserialize)`
-esistono e sono invariati.
+Per risposte concise, `core.net.weft.response_ext` esporta funzioni libere:
+`resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`,
+`resp_bad_request`, `resp_internal_error`, `resp_with_header`,
+`resp_with_body_text` e `resp_with_body_bytes`. `resp_json(body: Text)` imposta
+`content-type: application/json` e `content-length` per una stringa JSON già
+serializzata (ad esempio da `json.stringify(&value)` o da un letterale
+`json#"""..."""`).
+
 :::
-
-:::danger{title="Il SECONDO header su una risposta non sopravvive al Livello 0"}
-Verificato, e il confine è esatto — il primo funziona:
-
-```verum
-Response.new(StatusCode.ok()).header("a", "1")              // va bene
-Response.new(StatusCode.ok()).header("a", "1").header("b", "2")
-// Null pointer dereference: op=opcode 0x63 at Headers.set (pc=24)
-```
-
-`Headers.set` rimuove qualsiasi voce esistente con `self.entries.retain(…)`
-prima di inserire, e `List.retain` su una lista NON VUOTA termina in errore a
-quell'opcode — un record utente di dodici righe con un campo `List` lo
-riproduce senza alcun tipo della stdlib coinvolto. Su una lista vuota il corpo
-del ciclo non viene mai eseguito, motivo per cui il primo header riesce.
-
-Questo coinvolge anche i builder liberi: `resp_with_header`,
-`resp_with_body_text` e `resp_with_body_bytes` passano tutti da `set`, e quelli
-per il corpo scrivono anche `content-length`, quindi rappresentano già di per sé
-una seconda scrittura. `Headers.append` (che effettua solo push) funziona, e
-così pure la lettura con `headers.get` / `get_all`.
-
-`Response.header` in sé è stato corretto: in precedenza chiamava un
-`Headers.insert` inesistente e andava in panic con una lista di mappe candidate.
-:::
-
-Il raffinamento su `name` valida al momento della deserializzazione — corpi con
-un nome vuoto o troppo lungo vengono rifiutati prima di raggiungere l'handler.
 
 ### Lettura degli header {#header-reading}
 
+`Headers.get(&self, name: &Text)` esegue una ricerca insensibile alle
+maiuscole/minuscole e accetta `&Text`. Usa `req.header(&name)` oppure
+`req.headers.get(&name)`:
+
 ```verum
-let ua = req.headers.get("user-agent").unwrap_or("unknown");
-let auth = req.headers.get("authorization")
-    .and_then(|h| h.strip_prefix("Bearer "))
-    .ok_or(Error.Unauthorized)?;
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.handler.{WeftRequest};
+
+fn extract_bearer_token(req: &WeftRequest) -> Result<Text, Response> {
+    let _ua = req.headers.get(&"user-agent").unwrap_or(&"unknown");
+    let raw = match req.headers.get(&"authorization") {
+        Maybe.Some(h) => h,
+        Maybe.None => return Result.Err(Response.new(StatusCode.unauthorized())),
+    };
+    match raw.strip_prefix(&"Bearer ") {
+        Maybe.Some(token) => Result.Ok(token),
+        Maybe.None => Result.Err(Response.new(StatusCode.unauthorized())),
+    }
+}
 ```
 
 ## Arresto controllato {#graceful-shutdown}
 
-Su Linux e macOS, un server può attendere SIGINT o SIGTERM mentre il proprio
-ciclo di `accept` è in esecuzione. Scegli questi due segnali esplicitamente se
-SIGHUP deve continuare a significare «ricarica la configurazione».
+Su Linux e macOS un server può attendere `SIGINT` o `SIGTERM` mentre il suo
+ciclo di accettazione è in esecuzione. Scegli esplicitamente questi due segnali
+se `SIGHUP` deve continuare a significare «ricarica la configurazione»:
 
 ```verum
 mount core.signal.{wait_for, SignalStreamError};
@@ -285,115 +316,164 @@ async fn server_stop_signal() -> Result<Signal, SignalStreamError> {
 }
 ```
 
-Esegui `server_stop_signal()` parallelamente al ciclo di `accept`. Su
-`Ok(signal)`, chiama `shutdown.initiate()` sul controller `GracefulShutdown`
-del server e smetti di accettare nuove connessioni. Gestisci `Err(error)` come
-fallimento nel monitoraggio dei segnali. Mantieni vivo il guard
-`shutdown.track()` di ciascuna connessione finché il relativo handler non
-termina, quindi attendi `shutdown.wait_drained(timeout)` con `await` prima di
-ritornare. Vedi il [riferimento alla sottoscrizione ai segnali](../stdlib/signal.md).
+Esegui `server_stop_signal()` in parallelo al ciclo di accettazione. Per
+`Server<H>` di Weft, chiama `server.begin_drain()` per interrompere
+l'accettazione e impostare `Connection: close` sulle connessioni keep-alive,
+oppure `server.shutdown()` per drenare e annullare il `CancellationToken`
+condiviso. Per cicli TCP personalizzati, abbina `core.net.shutdown.GracefulShutdown`
+(`shutdown.initiate()`, guard `shutdown.track()` per singola connessione e
+`shutdown.wait_drained(timeout).await`) al future del segnale. Vedi il
+[riferimento alla sottoscrizione ai segnali](../stdlib/signal.md).
 
-## Contropressione {#backpressure}
+## Backpressure {#backpressure}
 
-Limita le connessioni concorrenti con un `Semaphore`:
+In Weft, `ListenerConfig` impone sia un limite globale di concorrenza
+(`with_max_connections`, predefinito `10_000`) sia un limite per singolo IP peer
+(`with_per_ip_max`, predefinito `100`), mentre `ConcurrencyLimitLayer`
+(`core.net.weft.backpressure`) limita le chiamate in corso agli handler con
+load shedding fail-fast `503 Service Unavailable`.
+
+In un ciclo di accettazione asincrono personalizzato, usa
+`core.async.semaphore.AsyncSemaphore` (la controparte asincrona di
+`core.sync.semaphore.Semaphore` bloccante su thread).
+`AsyncSemaphore.acquire().await` restituisce
+`Result<SemaphorePermit, SemaphoreError>`:
 
 ```verum
-let sem = Semaphore.new(1000);
+mount core.async.semaphore.{AsyncSemaphore};
+mount core.net.tcp.{TcpListener};
 
-nursery {
-    loop {
-        let (stream, peer) = listener.accept_async().await?;
-        let permit = sem.acquire().await;      // blocca quando è pieno
-        spawn async move {
-            handle(stream, peer).await
-                .unwrap_or_else(log_error);
-            drop(permit);
-        };
+async fn bounded_accept(listener: &TcpListener) -> Result<(), Text> {
+    let sem = AsyncSemaphore.new(1_000);
+
+    nursery {
+        loop {
+            let (stream, peer) = listener.accept_async().await.map_err(|e| f"{e}")?;
+            let permit = sem.acquire().await.map_err(|e| f"{e}")?;
+            spawn {
+                let _permit = permit;
+                let _ = handle_raw_connection(stream, peer).await;
+            };
+        }
     }
+    Result.Ok(())
 }
 ```
 
-Con 1000 slot, la richiesta 1001 si accoda nel backlog `SYN` TCP finché il
-semaforo non libera un permesso.
+Con 1.000 permessi, la connessione 1.001 attende nella coda di ascolto TCP
+finché un task attivo non termina e rilascia il proprio `SemaphorePermit`.
 
 ## Middleware {#middleware}
 
-Un semplice pattern a catena di middleware:
+Weft esprime i middleware come trasformatori `Layer<Inner>` componibili
+concatenati con `ServiceBuilder` (`core.net.weft.service`). Ciascun `Layer`
+avvolge un `Handler` interno e restituisce un nuovo `Handler`:
 
 ```verum
-type Middleware is fn(Request, Next) -> Future<Output = Result<Response, Error>>
-    using [Database, Logger];
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.backpressure.{ConcurrencyLimitLayer, RateLimitLayer};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.metrics.{MetricsLayer};
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{Layer, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+mount core.net.weft.tracing.{TracingLayer};
 
-type Next is fn(Request) -> Future<Output = Result<Response, Error>>
-    using [Database, Logger];
+type BearerAuthLayer is {};
 
-async fn with_logging(req: Request, next: Next) -> Result<Response, Error>
-    using [Logger]
-{
-    let start = Clock.now();
-    let resp = next(req.clone()).await;
-    let elapsed = Clock.now() - start;
+public type BearerAuthHandler<H> is {
+    inner: H,
+};
 
-    match &resp {
-        Result.Ok(r)  => Logger.info(f"{req.method} {req.path} {r.status} {elapsed}"),
-        Result.Err(e) => Logger.error(f"{req.method} {req.path} error: {e}"),
+implement<H: Handler<Error = WeftError>> Layer<H> for BearerAuthLayer {
+    type Wrapped = BearerAuthHandler<H>;
+
+    fn wrap(&self, inner: H) -> BearerAuthHandler<H> {
+        BearerAuthHandler { inner: inner }
     }
-    resp
 }
 
-async fn with_auth(req: Request, next: Next) -> Result<Response, Error> {
-    let auth = req.headers.get("authorization")
-        .ok_or(Error.Unauthorized)?;
-    if !validate_token(auth) {
-        return Result.Ok(Response.new(StatusCode.unauthorized()));
+implement<H: Handler<Error = WeftError>> Handler for BearerAuthHandler<H> {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError> {
+        match req.headers.get(&"authorization") {
+            Maybe.Some(h) if validate_token(h) => self.inner.handle(req).await,
+            _ => Result.Ok(Response.new(StatusCode.unauthorized())),
+        }
     }
-    next(req).await
+}
+
+async fn serve_with_middleware(router: Router) -> Result<(), Text> {
+    let (metrics_layer, _registry) = MetricsLayer.with_new_registry();
+
+    let app = ServiceBuilder.new(router)
+        .layer(&BearerAuthLayer {})
+        .layer(&TimeoutLayer.secs(30))
+        .layer(&ConcurrencyLimitLayer.new(1_000))
+        .layer(&RateLimitLayer.new(5_000, 500))
+        .layer(&TracingLayer.named("users-api"))
+        .layer(&metrics_layer)
+        .build();
+
+    WeftApp.new(app).bind("0.0.0.0:8080")?.serve().await
 }
 ```
 
-Componi applicando `rfold` sulla lista dei middleware attorno a un handler centrale:
-
-```verum
-let middlewares = List.from([with_logging, with_auth]);
-let handler = middlewares.iter().rfold(
-    route as Next,
-    |inner, mw| Next.from(move |req| mw(req, inner.clone())),
-);
-```
-
-Verum usa `List<T>` (non il `Vec<T>` di Rust) e costruisce liste tramite
-`List.from([...])` o letterali `[a, b, c]` — mai la macro `vec!`.
+Per catene middleware in stile continuazione, `core.net.weft.handler` definisce
+anche il protocollo `Middleware`
+(`async fn call(&self, req: WeftRequest, next: Next) -> Response`) e la
+continuazione affine `Next` (`Next.new(...)`, `Next.from_handler(handler)`,
+`next.call(req).await`). Quando registri le risposte nei log dentro un
+middleware personalizzato, leggi il codice di stato tramite
+`resp.status_code().code()`.
 
 ## TLS {#tls}
 
-Non esistono `TlsListener` né `TlsConfig.new()`. Il lato server utilizza
-`TlsConfig.server()` per la configurazione e `TlsAcceptor` per il socket, e
-l'identità viene passata come valori analizzati anziché come percorsi:
+Configura TLS lato server con `TlsConfig.server()` (`core.net.tls`), caricando
+le credenziali PEM con `core.io.file.read_to_string_async` (oppure le sincrone
+`core.io.file.read_to_string` / `core.io.fs.read_to_string`) e analizzandole
+con `Certificate.from_pem` e `PrivateKey.from_pem`:
 
 ```verum
-mount core.net.tls.{TlsConfig, TlsAcceptor};
+mount core.io.file.{read_to_string_async};
+mount core.net.tls.{TlsAcceptor, TlsConfig, TlsVersion};
 mount core.security.x509.credential.{Certificate, PrivateKey};
 
-let cert = Certificate.from_pem(&fs.read_text("/etc/tls/cert.pem").await?)?;
-let key  = PrivateKey.from_pem(&fs.read_text("/etc/tls/key.pem").await?)?;
+async fn build_tls_acceptor() -> Result<(TlsConfig, TlsAcceptor), Text> {
+    let cert_pem = read_to_string_async(&"/etc/tls/cert.pem").await.map_err(|e| f"{e}")?;
+    let key_pem  = read_to_string_async(&"/etc/tls/key.pem").await.map_err(|e| f"{e}")?;
 
-let tls_config = TlsConfig.server()
-    .with_identity(cert, key)
-    .with_alpn(["h2", "http/1.1"]);
+    let cert = Certificate.from_pem(&cert_pem).map_err(|e| f"{e}")?;
+    let key  = PrivateKey.from_pem(&key_pem).map_err(|e| f"{e}")?;
 
-let acceptor = TlsAcceptor.from_config(tls_config);
+    let tls_config = TlsConfig.server()
+        .with_identity(cert, key)
+        .with_min_version(TlsVersion.Tls12)
+        .with_alpn(["h2", "http/1.1"]);
+
+    let acceptor = TlsAcceptor.from_config(tls_config.clone());
+    Result.Ok((tls_config, acceptor))
+}
 ```
 
-`with_cert_file` / `with_key_file` / `with_alpn_protocols` non esistono; i nomi
-reali sono `with_identity` e `with_alpn`, e la configurazione supporta inoltre
-`with_min_version` / `with_max_version` / `with_verify_mode`.
-
-Il resto del ciclo è identico — `acceptor.accept(stream)` restituisce un
-`TlsStream` che implementa la stessa interfaccia di lettura/scrittura.
+Passa `tls_config` direttamente a `server.serve_tls(tls_config).await?` di Weft
+per servire HTTPS tramite il listener standard di Weft, oppure chiama
+`acceptor.accept(stream).await?` in un ciclo di accettazione personalizzato per
+ottenere un `TlsStream`.
 
 ## Test {#tests}
 
+Costruisci valori `WeftRequest` direttamente nei test, inietta contesti mock
+con `provide` e ispeziona le risposte tramite i rispettivi metodi di accesso
+pubblici (`status_code().code()` e `body_bytes()`):
+
 ```verum
+mount core.collections.list.{List};
+mount core.context.standard.{Database, Logger};
+mount core.net.http.{Headers, Method};
+mount core.net.weft.handler.{WeftRequest};
+
 @test
 async fn test_health_endpoint() {
     let mock_db = MockDatabase.empty();
@@ -401,10 +481,10 @@ async fn test_health_endpoint() {
 
     provide Database = mock_db,
             Logger = mock_log {
-        let req = Request.new(Method.Get, "/health");
+        let req = WeftRequest.new(Method.Get, "/health", Maybe.None, Headers.new(), List.new());
         let resp = route(req).await.unwrap();
-        assert_eq(resp.status.code(), 200);
-        assert_eq(resp.body, b"OK\n");
+        assert_eq(resp.status_code().code(), 200);
+        assert_eq(resp.body_bytes(), "OK\n".as_bytes());
     }
 }
 
@@ -413,38 +493,35 @@ async fn test_user_not_found() {
     let mock_db = MockDatabase.empty();
     provide Database = mock_db,
             Logger = NullLogger.new() {
-        let req = Request.new(Method.Get, "/users/999");
+        let req = WeftRequest.new(Method.Get, "/users/999", Maybe.None, Headers.new(), List.new());
         let resp = route(req).await.unwrap();
-        assert_eq(resp.status.code(), 404);
+        assert_eq(resp.status_code().code(), 404);
     }
 }
 ```
 
 ## Checklist per la produzione {#production-checklist}
 
-| Aspetto                   | Cosa fare                                        |
-|---------------------------|--------------------------------------------------|
-| **Contropressione**       | `Semaphore.new(max_connections)`.                |
-| **Limiti di lettura**     | Controllare `req.body_bytes().len()` nell'handler — non esiste `read_body_limited`. |
-| **Timeout**               | `timeout(30.secs(), req.parse())` attorno all'I/O. |
-| **Arresto controllato**   | SIGINT → smettere di accettare → drenare la nursery. |
-| **TLS**                   | `TlsAcceptor.from_config(TlsConfig.server()…)`.  |
-| **CORS**                  | Middleware che imposta gli header `Access-Control-*`. |
-| **Metriche**              | Avvolgere ogni handler; emettere `Metrics.observe(...)`. |
-| **Logging**               | Strutturato — `Logger.info(f"...")` con ID della richiesta. |
-| **Autenticazione**        | Middleware — verificare prima del routing.       |
-| **Limitazione di frequenza** | `RateLimiter` in [cookbook/resilience](/it/docs/cookbook/resilience). |
+| Aspetto | Cosa fare |
+| --- | --- |
+| **Backpressure** | `WeftApp.with_max_connections(...)` + `ListenerConfig.with_per_ip_max(...)` + `ConcurrencyLimitLayer`, oppure `AsyncSemaphore.new(max)` su cicli personalizzati. |
+| **Limiti di lettura** | `ConnectionConfig.max_request_size`, `JsonExtractorConfig.with_max_body_bytes(...)` oppure controlli espliciti su `req.body_bytes().len()`. |
+| **Timeout** | `ConnectionConfig` (`header_deadline_ms`, `body_deadline_ms`, `idle_deadline_ms`), `TimeoutLayer` e `core.async.timeout(...)` attorno all'I/O upstream. |
+| **Arresto controllato** | Intercetta `Signal.Int` / `Signal.Term` → `server.shutdown()` (oppure `GracefulShutdown.shutdown(timeout)`). |
+| **TLS** | `server.serve_tls(TlsConfig.server()...)` oppure `TlsAcceptor.from_config(...)`. |
+| **Metriche** | Avvolgi il router con `MetricsLayer` (`WeftMetricsRegistry.render_prometheus()`) oppure registra `Metrics.histogram(...)` / `Metrics.increment(...)` personalizzati. |
+| **Tracing e logging** | `TracingLayer.named("...")` per la propagazione W3C `traceparent` e `Logger.info(f"...")` per i log strutturati. |
+| **Autenticazione** | `Layer<H>` personalizzato o `SpiffeAuthLayer` prima del routing. |
+| **Rate limiting** | `RateLimitLayer` (`core.net.weft.backpressure`) oppure `KeyedRateLimiter` in [cookbook/resilience](/it/docs/cookbook/resilience). |
 
 ## Vedi anche {#see-also}
 
-- **[`stdlib/net`](/it/docs/stdlib/net)** — `Request`, `Response`,
-  `TcpStream`, `TlsAcceptor`, `TlsStream`.
+- **[`stdlib/net`](/it/docs/stdlib/net)** — `Request`, `Response`, `TcpStream`, `TlsAcceptor`, `TlsStream`.
+- **[`core.net.weft`](/it/docs/stdlib/net/weft/overview)** — `Router`, `WeftApp`, `ServiceBuilder` e layer integrati.
+- **[Server HTTP/3](/it/docs/cookbook/h3-server)** — servire applicazioni Weft su QUIC e HTTP/3.
 - **[Nursery](/it/docs/cookbook/nursery)** — arresto strutturato.
-- **[Resilienza](/it/docs/cookbook/resilience)** — tentativi ripetuti, circuit
-  breaker, rate limiter.
+- **[Resilienza](/it/docs/cookbook/resilience)** — tentativi ripetuti, circuit breaker, rate limiter con chiave.
 - **[TCP](/it/docs/cookbook/tcp)** — il livello socket sottostante.
-- **[Letterali taggati](/it/docs/language/tagged-literals)** — `json#`,
-  `url#`, `d#`.
-- **[Client HTTP](/it/docs/cookbook/http-client)** — il corrispettivo lato client.
-- **[tutorials/http-service](/it/docs/tutorials/http-service)** —
-  una realizzazione passo-passo di un servizio reale.
+- **[Letterali etichettati](/it/docs/language/tagged-literals)** — `json#`, `url#`, `d#`.
+- **[Client HTTP](/it/docs/cookbook/http-client)** — la controparte.
+- **[tutorials/http-service](/it/docs/tutorials/http-service)** — costruzione passo passo di un servizio reale.

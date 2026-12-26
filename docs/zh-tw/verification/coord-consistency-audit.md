@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Verum 文件：座標一致性與框架健全性稽核。"
 locale: "zh-tw"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "f77e6a2b6c646b53"
+canonicalSha256: "ca8fd70c6dd1c336"
 slug: "/zh-tw/docs/verification/coord-consistency-audit"
 ---
 
@@ -14,47 +14,53 @@ slug: "/zh-tw/docs/verification/coord-consistency-audit"
 
 | 稽核命令 | 輸入 | 揭露內容 |
 |---|---|---|
-| `verum audit --framework-soundness` | 公開公理命題語法 | 字面值 `true` 與完全由 `true` 組成的合取 |
+| `verum audit --framework-soundness` | 公理命題語法與合約誠實性 | 字面值 `true` 佔位項、`requires == ensures` 或矛盾前置條件回音（echo），以及剖析錯誤 |
 | `verum audit --coord-consistency` | 框架引用與驗證註記 | 缺少已記錄框架譜系的驗證註記，以及座標分類 |
 
-兩個命令皆支援在標準輸出上以純文字與 JSON 格式輸出。若需要報告檔案，請將 JSON 重新導向。座標稽核在出現缺少框架的資料列時會失敗；框架稽核則回報分類結果，不會因佔位項而失敗。
+兩個命令皆支援在標準輸出上以純文字與 JSON 格式輸出。若需要報告檔案，請將 JSON 重新導向。座標稽核在出現缺少框架的資料列時會失敗；框架稽核在出現剖析錯誤時會失敗（無法剖析的 `.vr` 檔案絕不會被靜默略過），並回報公理分類結果，不會因佔位項而失敗。
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 
-走訪專案中的每一個 `public axiom`，並分類其**命題**（即剖析器儲存在 `AxiomDecl::proposition: Heap<Expr>` 上的 requires-AND-ensures 合取）：
+走訪專案中的每一個 `axiom` 宣告，並透過 `check_axiom_honesty` 與 `expr_is_trivially_true` 分類其命題與合約子句：
 
-| 分類 | 定義 | 意義 |
-|---|---|---|
-| `sound` | 命題不是字面值 `true`，也不是完全由 `true` 組成的合取 | 屬於語法分類；並未確立真值與一致性 |
-| `trivial-placeholder` | 命題僅為 `Literal::Bool(true)`（或由 `true` 字面值組成的 AND 鏈） | 該命題未攜帶超出 `true` 以外的主張；請檢視其預期涵義 |
+| 分類 | JSON `totals` 鍵 | 定義 | 意義 |
+|---|---|---|---|
+| `sound` | `sound` | 非顯然命題，且不含假設回音或矛盾前置條件 | 屬於語法分類；並未確立真值與一致性 |
+| `trivial-placeholder` | `trivial_placeholder` | 命題為 `true`（或由 `true` 字面值組成的 `&&` 鏈），或被標記為顯然合約 | 該命題未攜帶超出 `true` 以外的主張；請檢視其預期涵義 |
+| `tautological-echo` | `tautological_echo` | `requires == ensures`（假設回音）或矛盾的 `requires` 子句 | 該公理因合約形狀而空真成立；請強化或重述之 |
 
-實作位於 `crates/verum_cli/src/commands/audit.rs` 中的 `expr_is_trivially_true`。它不會呼叫核心的 `AxiomRegistry::register` 檢查。即使是字面值 `false` 也會獲得 `sound` 分類，因為它不是顯然的 `true` 運算式；該標籤並非證明裁決。
+實作位於 `crates/verum_cli/src/commands/audit.rs`（`audit_framework_soundness_with_format` 與 `expr_is_trivially_true`），並呼叫 `verum_verification::contract_honesty::check_axiom_honesty`。它不會呼叫核心的 `AxiomRegistry::register` 檢查。即使是字面值 `false` 也會獲得 `sound` 分類，因為它既不是顯然的 `true` 運算式，也不是假設回音；該標籤並非證明裁決。
 
-### 輸出範例 {#illustrative-output}
+### 輸出範例 {#framework-soundness-output}
 
 ```text
 $ verum audit --framework-soundness
 --> Framework-soundness audit (corpus-side K-FwAx light gate)
-scanned 33 files, 85 axioms classified
+scanned 33 files (33 parsed, 0 parse errors), 85 axioms classified
   sound                   38
   trivial_placeholder     47
+  tautological_echo       0
 
-trivial-placeholder axioms (consider strengthening or promoting to @theorem):
+trivial-placeholder axioms (consider strengthening or promoting to theorem):
   msfs_definition_7_5_lawvere_scope                            [msfs] in theorems/msfs/07_five_axis/...
   msfs_theorem_5_1_proof_template                              [msfs] in theorems/msfs/05_afnt_alpha/...
   ... (etc.)
 ```
 
-### JSON 結構描述 (v1) {#json-schema-v1}
+### JSON 結構描述 (v2) {#json-schema-v2}
 
 ```jsonc
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "scanned_files": 33,
+  "parsed_files": 33,
+  "parse_errors": 0,
+  "parse_error_details": [],
   "total_axioms": 85,
   "totals": {
     "sound": 38,
-    "trivial_placeholder": 47
+    "trivial_placeholder": 47,
+    "tautological_echo": 0
   },
   "rows": [
     {
@@ -84,7 +90,7 @@ trivial-placeholder axioms (consider strengthening or promoting to @theorem):
 
 中繼資料稽核仍與證明檢查分離。`crates/verum_kernel/src/infer.rs` 中的 `infer_with_full_context` 會透過遞迴型別檢驗義務傳遞定理座標，並在兩者座標皆可用時檢查每個公理參考。透明定義會保留其型別與主體中最強的引用需求，因此別名無法將其抹除。未註記的公理與沒有定理座標的呼叫端不會接受此座標政策檢查；單憑稽核分類無法確立證明有效性。
 
-### 輸出範例 {#illustrative-output-1}
+### 輸出範例 {#coord-consistency-output}
 
 ```text
 $ verum audit --coord-consistency
@@ -124,6 +130,6 @@ audit-coord-consistency:
 ## 相關介面 {#related-surfaces}
 
 * **[證明誠實性稽核](./proof-honesty.md)** — 用於證明主體形狀分類的 `verum audit --proof-honesty` 走訪器。
-* **[`verum audit --coord`](./msfs-coord)** — 每個定理的 `(Framework, ν, τ)` MSFS 座標（本稽核所驗證的基底資料）。
-* **[`verum audit --coherent`](./actic-dual)** — 操作一致性（α-cert ⟺ ε-cert 對應關係）。
-* **[可信核心](./trusted-kernel)** — LCF 核心與位於 `axiom` 模組的 `K-FwAx` 准入閘道。
+* **[`verum audit --coord`](./msfs-coord.md)** — 每個定理的 `(Framework, ν, τ)` MSFS 座標（本稽核所驗證的基底資料）。
+* **[`verum audit --coherent`](./coherence.md)** — 操作一致性（α-cert ⟺ ε-cert 對應關係）。
+* **[可信核心](./trusted-kernel.md)** — LCF 核心與位於 `axiom` 模組的 `K-FwAx` 准入閘道。

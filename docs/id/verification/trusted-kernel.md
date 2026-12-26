@@ -4,7 +4,7 @@ title: Kernel Tepercaya
 description: "Dokumentasi Verum: Kernel Tepercaya."
 locale: "id"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "e1ac95be2167f2d3"
+canonicalSha256: "c6c410d9e8b1c620"
 slug: "/id/docs/verification/trusted-kernel"
 ---
 
@@ -171,7 +171,8 @@ Bahasa `Term` memuat varian berikut:
 | `Snd(p)` | pasangan | proyeksi kedua |
 | `Id { ty, lhs, rhs }` | pembawa + titik ujung | tipe identitas `Id(A, a, b)` |
 | `Refl(value)` | nilai | bukti refleksivitas `refl a` |
-| `J { motive, base, scrutinee }` | predikat + kasus dasar + lintasan | induksi lintasan |
+| `J { motive, base, scrutinee }` | predikat + kasus dasar + lintasan | transpor kesamaan yang bergantung pada titik ujung |
+| `IdElim { motive, base, scrutinee }` | motif yang bergantung pada lintasan + kasus dasar + lintasan | induksi identitas berbasis (`motive(b, scrutinee)`) |
 | `Data { name, level, indices, constructors }` | deklarasi lengkap dan teleskop indeks | identitas tipe data berindeks |
 | `Construct { data, constructor, args }` | deklarasi + indeks konstruktor + medan | aplikasi konstruktor yang dimiliki |
 | `Induct { scrutinee, motive, cases }` | nilai + keluarga hasil + cabang | induksi dependen biasa |
@@ -257,15 +258,15 @@ Skema polimorfik `λ(A : Type@u). λ(x : A). x` lolos pemeriksaan tipe pada
 `Π(A : Type@u). Π(_ : A). A` untuk setiap variabel level `u` — kernel tidak
 perlu menginstansiasi `u`.
 
-`Concrete(MAX)` yang jenuh secara maksimal tidak memiliki penerus, sehingga
-`Universe(Concrete(MAX))` ditolak dengan `UniverseOverflow` alih-alih
-berputar ke `Universe(Concrete(0))` (sudut tidak sahih yang ditutup oleh
-DEFECT-2).
+`Concrete(MAX)` yang jenuh secara maksimal tidak memiliki penerus konkret
+yang dapat direpresentasikan, sehingga `Universe(Concrete(MAX))` ditolak
+dengan `UniverseOverflow` alih-alih berputar ke `Universe(Concrete(0))`,
+mempertahankan stratifikasi semesta yang ketat.
 
 Kernel memaparkan API dua arah: `infer` menyintesis tipe untuk suatu term
 dalam sebuah konteks; `check` memverifikasi bahwa suatu term memiliki tipe
 tertentu. Bersama-sama keduanya mengimplementasikan disiplin pemeriksaan
-tipe penuh dari ketiga belas aturan tersebut.
+tipe penuh dari ketujuh belas aturan tersebut.
 
 ### 3.1 Hal yang TIDAK dilakukan lapisan ini {#3-1-what-this-layer-does-not-do}
 
@@ -539,7 +540,7 @@ terima yang sesuai.
 - [Gerbang kesahihan](./soundness-gates.md) — formalisasi tingkat-predikat
   untuk setiap gerbang audit.
 - [Protokol audit](../architecture-types/audit-protocol.md) — katalog
-  lengkap ~45-gerbang.
+  lengkap 54-gerbang audit.
 - [Arsitektur → kernel tepercaya](../architecture/trusted-kernel.md) —
   batas kalkulus, solver, dan asumsi yang terpisah.
 - [Arsitektur → integrasi SMT](../architecture/smt-integration.md) — titik

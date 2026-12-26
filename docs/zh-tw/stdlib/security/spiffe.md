@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id 與 spiffe.svid 位於 Ring 5（領域層）；spiffe.workload_api 位於 Ring 5.5（整合用戶端）。core-tests/security/spiffe/id 在清單中仍未驗證，且 Workload API 呼叫需要運作中的 SPIRE 代理程式通訊端。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "bee26690db8aaada"
+canonicalSha256: "79354c6170c9027d"
 slug: "/zh-tw/docs/stdlib/security/spiffe"
 ---
 
@@ -70,8 +70,8 @@ SPIFFE 透過以下四個核心機制解決這個問題：
 | `workload_api.vr` | SPIRE Workload API 用戶端 — 取得 SVID、串流接收輪替更新 |
 
 此外還有更高層級的 Weft 中介軟體
-（[`net/weft/spiffe.vr`](/zh-tw/docs/stdlib/net/weft/overview)——不在此子目錄樹中），
-將上述型別封裝為 HTTP 身分驗證層。
+（[`core.net.weft.spiffe`](/zh-tw/docs/stdlib/net/weft/spiffe)——不在此子目錄樹中），
+將上述型別包裝至 `SpiffeAuthLayer<P>`，並為 JWT-SVID（`validate_jwt_svid` / `validate_jwt_svid_at`）與 X.509-SVID（`validate_x509_svid` / `validate_x509_svid_at`）提供 Ring-5 純 Verum 密碼學驗證器。
 
 ---
 
@@ -215,6 +215,40 @@ public type X509BundleSet is {
 使用情境 — **將 SPIFFE 身分嵌入憑證 SAN 的雙向 TLS（mTLS）**。
 TLS 交握中的用戶端憑證即為一個 `X509Svid`；伺服器會依據其 `X509BundleSet` 進行驗證。
 對等端身分即為已驗證憑證中的 SPIFFE URI SAN。
+
+#### 用於 SPIFFE 驗證的 X.509 憑證輔助函式（`core.security.x509`） {#x-509-certificate-helpers-for-spiffe-verification-core-security-x509}
+
+`core.security.x509.certificate`（由 `core.security.x509` 重新匯出）中的 `X509Certificate` 公開了兩個高階存取子，在 SPIFFE X.509-SVID 驗證期間與 `is_ca()` 及 RFC 5280 §6.1 路徑驗證搭配使用：
+
+| 方法 | 簽章 | 語意 |
+| --- | --- | --- |
+| `allows_client_auth` | `public fn allows_client_auth(&self) -> Bool` | 當缺乏 `extendedKeyUsage` 擴充欄位（寬鬆模式）或包含 `ExtKeyUsagePurpose.ClientAuth` / `ExtKeyUsagePurpose.AnyPurpose` 時回傳 `true`。 |
+| `uri_sans` | `public fn uri_sans(&self) -> List<Text>` | 回傳所有 `uniformResourceIdentifier`（`GeneralName.Uri`）主體別名（Subject Alternative Names，RFC 5280 §4.2.1.6）。SPIFFE X.509-SVID 葉節點憑證必須剛好攜帶一個編碼有效 `SpiffeId` 的 URI SAN。 |
+
+```verum
+mount core.security.x509.{parse_certificate};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn inspect_svid_leaf(leaf_der: &[Byte]) -> Result<SpiffeId, Text> {
+    let cert = match parse_certificate(leaf_der) {
+        Result.Ok(c)  => c,
+        Result.Err(e) => return Result.Err(f"bad certificate DER: {e}"),
+    };
+    if cert.is_ca() || !cert.allows_client_auth() {
+        return Result.Err("leaf certificate is not eligible for SPIFFE clientAuth");
+    }
+    let uris = cert.uri_sans();
+    if uris.len() != 1 {
+        return Result.Err("X.509-SVID leaf must contain exactly one URI SAN");
+    }
+    match SpiffeId.parse(&uris[0]) {
+        Result.Ok(id) => Result.Ok(id),
+        Result.Err(e) => Result.Err(f"invalid SPIFFE URI SAN: {e}"),
+    }
+}
+```
+
+關於結合 `allows_client_auth()`、`uri_sans()`、信任網域繫結與 RFC 5280 §6.1 `build_paths` / `validate_path` 的完整信任套件驗證，請參閱 [`core.net.weft.spiffe`](/zh-tw/docs/stdlib/net/weft/spiffe)。
 
 ### `JwtSvid` — 基於權杖 {#jwtsvid-token-based}
 
@@ -406,9 +440,7 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), Workload
 }
 ```
 
-這正是 [`net/weft/spiffe.vr`](/zh-tw/docs/stdlib/net/weft/overview) 中
-`SpiffeAuthLayer` 與 `SpiffeClientTransport` 背後的模式——它們在背景管理 SVID 串流，
-並將最新的憑據交付給 TLS 堆疊。
+請將此輪替串流與 [`core.net.weft.spiffe`](/zh-tw/docs/stdlib/net/weft/spiffe) 之 `SpiffeAuthLayer` 的 `TrustBundleProvider` 實作配對使用，以便依據持續重新整理的 JWT 與 X.509 信任套件驗證傳入的請求。
 
 ---
 
@@ -499,8 +531,7 @@ SVID 的到期時間採用絕對時間。若工作負載的時鐘嚴重偏移，
   代理程式（此模組通訊的本機通訊端），以及證明器（attestor，代理程式據以驗證連線程序的機制）。
 - 它不負責管理信任套件的派送。套件直接來自 SPIRE 代理程式（同一個 Workload API），
   而套件聯邦則在伺服器層級處理。
-- 它不能替代高層級程式碼中的標準 TLS 憑證驗證——請將其作為 `TlsConfig` 的憑證素材來源，
-  而非獨立的驗證器。
+- `core.security.spiffe` 提供身分、SVID、信任套件與 Workload API 用戶端型別；針對 HTTP 與 mTLS 工作負載的密碼學 SVID 驗證則位於建構於 `core.security.jwt` 與 `core.security.x509` 之上的 [`core.net.weft.spiffe`](/zh-tw/docs/stdlib/net/weft/spiffe)（`validate_jwt_svid` / `validate_jwt_svid_at` 與 `validate_x509_svid` / `validate_x509_svid_at`）。
 
 ---
 
@@ -515,7 +546,7 @@ SVID 的到期時間採用絕對時間。若工作負載的時鐘嚴重偏移，
 
 ## 相關模組 {#related-modules}
 
-- [`net.weft.spiffe`](/zh-tw/docs/stdlib/net/weft/spiffe) — 封裝上述型別以提供逐請求 SPIFFE 驗證的 HTTP 中介軟體。
+- [`core.net.weft.spiffe`](/zh-tw/docs/stdlib/net/weft/spiffe) — Weft HTTP 中介軟體（`SpiffeAuthLayer`）以及 Ring-5 純 Verum JWT-SVID（`validate_jwt_svid` / `validate_jwt_svid_at`）與 X.509-SVID（`validate_x509_svid` / `validate_x509_svid_at`）密碼學驗證器。
 - [`core.net.tls`](/zh-tw/docs/stdlib/net/tls/) — 消耗 `X509Svid` 作為身分憑證，並以 `X509BundleSet` 作為信任根憑證。
 - [`core.security.secrets`](/zh-tw/docs/stdlib/security/secrets) — 若除了身分之外還需要秘密資料（例如資料庫密碼），請從秘密儲存庫取得。
 

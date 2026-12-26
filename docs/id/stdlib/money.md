@@ -6,7 +6,7 @@ status: regression-only
 slug: "/id/docs/stdlib/money"
 locale: "id"
 canonicalId: "stdlib/money"
-canonicalSha256: "649343ab540f088a"
+canonicalSha256: "7e957e88d24be264"
 ---
 
 # `core.money` — Nilai moneter sadar mata uang {#core-money-currency-aware-monetary-values}
@@ -147,7 +147,7 @@ Jumlah total bagian yang dikembalikan selalu sama persis dengan nilai `Money` as
 | `Underlying` | `source: BigDecimalError` | Operasi `BigDecimal` yang mendasarinya gagal (seperti `BigDecimalError.ScaleOutOfRange` untuk mata uang kustom di luar `0..=1024`). |
 
 :::note{title="Kesetaraan pada MoneyError.Underlying"}
-`BigDecimalError` tidak mengimplementasikan `Eq`, sehingga `PartialEq` untuk `MoneyError` memperlakukan dua nilai `MoneyError.Underlying` mana pun sebagai sama terlepas dari muatan `source` yang dibungkusnya. Cocokkan pada `MoneyError.Underlying { source }` secara langsung saat Anda perlu membedakan penyebab `BigDecimalError`.
+Meskipun `BigDecimalError` mengimplementasikan `PartialEq` dan `Eq`, implementasi `PartialEq` milik `MoneyError` saat ini membandingkan dua varian `MoneyError.Underlying` mana pun sebagai sama tanpa memeriksa muatan `source` yang dibungkusnya. Cocokkan pada `MoneyError.Underlying { source }` secara langsung (dan bandingkan nilai `source` dengan `==`) saat Anda perlu membedakan penyebab `BigDecimalError`.
 :::
 
 ## Keamanan, presisi, dan semantik memori {#safety-precision-and-memory-semantics}

@@ -4,7 +4,7 @@ title: "Gate di solidità nella validazione delle prove"
 description: "Documentazione di Verum: Gate di solidità nella validazione delle prove."
 locale: "it"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "96312dd90a122c86"
+canonicalSha256: "bbbe3d02cd95c9a8"
 slug: "/it/docs/verification/soundness-gates"
 ---
 
@@ -28,10 +28,11 @@ kernel.
 Esiste un **secondo** livello di gate di solidità all'interno del
 kernel fidato stesso (`verum_kernel::proof_checker` +
 `verum_kernel::proof_checker_nbe` +
-`verum_kernel::kernel_registry::KernelV0Kernel`): le quattro correzioni
-DEFECT (η-completezza, overflow degli universi, `whnf` limitato da
-fuel, il-tipo-dichiarato-è-un-tipo), il gate `Neutral::NStuck` per
-App di una non-funzione e il contratto di accordo unanime imposto dal
+`verum_kernel::kernel_registry::KernelV0Kernel`): η-completezza,
+controllo rigoroso dell'overflow degli universi, `whnf` limitato da
+fuel, verifica che ogni tipo dichiarato sia esso stesso ben tipizzato come
+universo, il controllo `Neutral::NStuck` che rifiuta l'applicazione di
+non-funzioni e il contratto di accordo unanime imposto dal
 [differenziale a tre kernel](../architecture/three-kernel-differential.md).
 Un bug in uno qualsiasi dei due livelli viene intercettato in modo
 indipendente — i due livelli insieme realizzano l'intera pipeline di
@@ -155,17 +156,14 @@ funzioni commutative è un'estensione futura.
 Percorso: `validate_quick_explain`.
 
 Semantica di QuickExplain: la congiunzione di `unsat_core` è
-insoddisfacibile, quindi la regola conclude `False`. La conclusione è
-il letterale `false` indipendentemente dalla dimensione del core.
-Prima della correzione soltanto il ramo con core vuoto verificava
-`expected == False`; il ramo non vuoto passava a un'accettazione
-incondizionata, permettendo all'utente di fornire qualsiasi elenco
-unsat-core e dichiarare proposizioni arbitrarie.
-
-Dopo la correzione il gate è uniforme: `expr_eq(make_false(), expected)`
-sia per i core vuoti sia per quelli non vuoti. La mancata
-corrispondenza restituisce una diagnostica che indica la dimensione
-del core e ciò che l'utente ha dichiarato.
+insoddisfacibile, quindi la regola conclude `false`. La conclusione deve
+essere il letterale `false` indipendentemente dalla dimensione del core.
+Il gate verifica `expr_eq(make_false(), expected)` in modo uniforme sia
+per i core vuoti sia per quelli non vuoti, rifiutando qualsiasi
+tentativo di dichiarare una proposizione arbitraria a partire da un
+elenco `unsat_core` non vuoto. La mancata corrispondenza restituisce una
+diagnostica che indica la dimensione del core e ciò che l'utente ha
+dichiarato.
 
 La solidità completa dell'unsat core — verificare nuovamente la
 congiunzione con SMT per confermare che sia davvero insoddisfacibile —
@@ -178,16 +176,14 @@ Percorso: `validate_apply_def`.
 La semantica della regola è «svolgi la definizione `name` in
 `original` per ottenere `expected`». Il gate richiede che
 `def_proof.conclusion()` sia `Binary { op: Eq, .. }` — la forma di
-un'uguaglianza definizionale `name == body`. Senza questo gate, un
-utente poteva abbinare qualsiasi prova di `expected` a dichiarazioni
-arbitrarie di `original`/`name`; prima della correzione `def_proof`
-poteva concludere qualsiasi cosa purché fosse uguale a `expected`.
+un'uguaglianza definizionale `name == body` — rifiutando prove la cui
+conclusione non sia un'uguaglianza definizionale indipendentemente dal
+fatto che coincida con `expected`.
 
 La solidità completa di apply-def — verificare
 `expected = original[name := body]` — richiede il meccanismo di
 sostituzione ed è tracciata separatamente. Il gate di forma intercetta
-l'uso improprio più comune: una def_proof che non è affatto
-un'uguaglianza definizionale.
+gli usi impropri in cui `def_proof` non conclude affatto un'uguaglianza.
 
 ### `SkHack { formula, skolemized }` — forma della premessa di skolemizzazione {#skhack-formula-skolemized-skolemization-premise-shape}
 
@@ -195,25 +191,23 @@ Percorso: `validate_sk_hack`.
 
 La skolemizzazione è la trasformazione `∃x. P(x) → P(f(free_vars))`.
 Il gate richiede che `formula.kind` sia `ExprKind::Exists { .. }` —
-altrimenti SkHack viene applicato a una formula non esistenziale e la
-regola non può scattare in modo sano. Prima della correzione il
-parametro formula era legato a `_` e completamente ignorato, quindi
-un utente poteva skolemizzare qualsiasi termine (il letterale `true`,
-un'espressione aritmetica, qualunque cosa) purché
-`skolemized == expected` coincidesse sintatticamente.
+rifiutando la skolemizzazione di formule non esistenziali come il
+letterale `true` o espressioni aritmetiche anche quando
+`skolemized == expected` coincide sintatticamente.
 
 La solidità completa della skolemizzazione — verificare
 `skolemized = body[x := f(free_vars)]` per qualche `f` fresco —
 richiede la sostituzione di ordine superiore ed è tracciata
-separatamente. Il gate di forma copre l'uso improprio più comune:
-applicare SkHack a una formula che non è affatto esistenziale.
+separatamente. Il gate di forma assicura che la formula in ingresso sia
+genuinamente esistenziale.
 
 ### `PullQuantifier` / `PushQuantifier` / `ElimUnusedVars` — riscritture di quantificatori {#pullquantifier-pushquantifier-elimunusedvars-quantifier-rewrites}
 
 Percorso: `validate_pull_quantifier`, `validate_push_quantifier`,
 `validate_elim_unused_vars`.
 
-Ogni regola ha un prerequisito strutturale sulla formula in ingresso:
+Ogni regola valida un prerequisito strutturale sulla formula in ingresso
+in aggiunta a `result == expected`:
 
 - **Pull**: `(∀x.P) ∧ Q → ∀x.(P ∧ Q)` richiede che l'ingresso sia un
   `Binary { left, right, .. }` in cui almeno un operando è un
@@ -225,14 +219,10 @@ Ogni regola ha un prerequisito strutturale sulla formula in ingresso:
   l'ingresso sia un quantificatore. Le formule non quantificate non
   hanno nulla da eliminare.
 
-Prima della correzione tutti e tre i validatori avevano il parametro
-`_formula` legato a `_` e lo ignoravano completamente; veniva
-verificato solo `result == expected`. Un utente poteva applicare
-una qualsiasi di queste «riscritture» a un letterale `true` e la
-regola passava. Dopo la correzione ogni regola rifiuta gli ingressi
-con forma incompatibile mediante una diagnostica che nomina la formula
-che ha fallito il controllo di forma. I controlli completi su variabili
-libere e freschezza sono tracciati separatamente.
+Ogni regola rifiuta gli ingressi con forma incompatibile (come il
+letterale `true` o termini non quantificati) mediante una diagnostica
+che nomina la formula che ha fallito il controllo di forma. I controlli
+completi su variabili libere e freschezza sono tracciati separatamente.
 
 ### `IffOEq { iff_proof, left, right }` — bicondizionale in uguaglianza orientata {#iffoeq-iffproof-left-right-biconditional-to-oriented-equality}
 
@@ -241,11 +231,9 @@ Percorso: `validate_iff_oeq`.
 Dopo aver validato internamente `iff_proof` e aver verificato la forma
 dell'asserzione `(left = right) == expected`, il gate verifica che
 `iff_proof.conclusion()` sia strutturalmente `Binary { op: Iff | Eq,
-left: l, right: r }` dove `l == left` e `r == right`. Senza questo
-gate, un utente poteva abbinare una prova iff di `P <=> Q` a
-un'asserzione `A = B` per `A`, `B` non correlati — prima della
-correzione la mancata corrispondenza veniva accettata poiché la prova
-iff si validava internamente e `(A = B) == expected` coincideva.
+left: l, right: r }` dove `l == left` e `r == right`. Ciò rifiuta
+l'abbinamento di una prova bicondizionale valida di `P <=> Q` con
+un'asserzione di uguaglianza non correlata `A = B`.
 
 La simmetria NON viene inferita silenziosamente: `B <=> A` non
 soddisfa un'asserzione di `A = B` anche se l'uguaglianza è commutativa,
@@ -303,14 +291,11 @@ un suggerimento correttivo che rimanda a `register_axiom` /
 Percorso: `recheck_with_smt`.
 
 Ciascuna ipotesi nello scope viene tradotta in un'espressione SMT
-tramite il traduttore condiviso e asserita sul solver. Le ipotesi che
-non si traducono in modo pulito vengono saltate (scelta sana e
-conservativa — opera senza quell'assunzione anziché asserire una
-verità vacua). Prima della correzione il ciclo legava un nuovo
-`Bool::new_const(name)` e asseriva **quello**, scartando completamente
-la proposizione dell'ipotesi. Il solver vedeva ogni ipotesi come
-`h0 := true` indipendentemente dal contenuto; le ri-verifiche che
-avrebbero dovuto trovare controesempi passavano silenziosamente.
+tramite il traduttore condiviso e asserita sul solver, preservando
+l'effettiva proposizione portata dall'ipotesi anziché asserire un
+booleano segnaposto opaco. Le ipotesi che non possono essere tradotte
+in modo pulito vengono saltate in modo conservativo (operando senza
+quell'assunzione anziché asserire una verità vacua).
 
 ### `recheck_with_smt` — tracciamento dei sort per variabili libere {#recheckwithsmt-sort-tracking-for-free-variables}
 
@@ -318,14 +303,11 @@ Percorso: `interpolation::quantifier_eliminate`.
 
 Attraversa l'AST della formula tramite
 `collect_typed_variables_from_bool` per raccogliere il sort effettivo
-di ciascuna variabile (Int, Bool, Real, Bool, …). La costruzione della
+di ciascuna variabile (`Int`, `Bool`, `Real`, …). La costruzione della
 variabile legata usa `Dynamic::fresh_const(name, &sort)` affinché il
-quantificatore esistenziale leghi le stesse costanti SMT che appaiono
-libere nel corpo. Prima della correzione tutte le variabili erano
-impostate per default a Bool, lasciando che la tattica QE operasse su
-un quantificatore vacuo (SMT distingue le costanti per nome E sort,
-quindi `Bool::new_const("x")` non lega una `Int::new_const("x")`
-libera).
+quantificatore esistenziale leghi le esatte costanti SMT (corrispondenti
+sia per nome sia per sort) che appaiono libere nel corpo, evitando la
+quantificazione vacua tra sort incompatibili.
 
 ## Contesto delle ipotesi {#hypothesis-context}
 
@@ -421,10 +403,9 @@ Quando si implementa `validate_<new_rule>`:
 
 ## Corpus dei test di regressione {#regression-test-corpus}
 
-Ciascun gate è blindato da un test di regressione che costruisce un
-termine di prova che prima della correzione sarebbe passato
-silenziosamente e asserisce che dopo la correzione venga rifiutato. Il
-corpus risiede nella suite di test `verification`:
+Ciascun gate è blindato da test di regressione negativi che costruiscono
+termini di prova malformati o incompatibili e asseriscono che il
+validatore li rifiuti. Il corpus risiede sotto `crates/verum_verification/tests/`:
 
 - `inference_rule_soundness.rs` — regole sconosciute + arità + gate di
   forma dei quantificatori.

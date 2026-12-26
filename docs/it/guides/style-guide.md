@@ -4,7 +4,7 @@ title: "Guida di stile"
 description: "Convenzioni su nomi, formattazione, importazioni e idiomi seguite dalla stdlib."
 locale: "it"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/it/docs/guides/style-guide"
 ---
 
@@ -146,6 +146,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// Cog esterni illustrativi
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -234,8 +235,12 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Clausole di contesto {#context-clauses}
 
-- Elenca in ordine logico: prima le risorse, poi gli effetti collaterali,
-  infine le misurazioni.
+- Elenca le dipendenze iniettate in ordine logico: prima le risorse dati, poi
+  i contesti di logging o notifica, infine strumentazione/metriche. (I contesti
+  dichiarano la dependency injection a runtime tramite `using [...]`; le
+  proprietà computazionali inferite dal compilatore come `Pure`, `IO`,
+  `Async` o `Mutates` sono tracciate separatamente e non compaiono mai in
+  `using`.)
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

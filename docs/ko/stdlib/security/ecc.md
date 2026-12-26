@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (바이트 프리미티브). 순수 Verum Ed25519, NIST P-256, X25519, ECVRF 및 BLS12-381 구현을 제공합니다. core-tests/security/ecc/*의 적합성 스위트는 인벤토리에서 아직 미검증(unverified) 상태이며, X25519는 인터프리터에서 RFC 7748 벡터를 재현하고 BLS12-381은 Tier 1 AOT에서 네이티브로 실행됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "3671fdd4973d7c34"
+canonicalSha256: "1dfd361837922c22"
 slug: "/ko/docs/stdlib/security/ecc"
 ---
 
@@ -679,6 +679,22 @@ fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 // 집계 검증(각 서명자가 각자의 메시지를 가짐).
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
 ```
+
+### `BlsError` {#blserror}
+
+```verum
+public type BlsError is
+    | InvalidPoint(Text)
+    | InvalidScalar
+    | InvalidPublicKey
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | AggregateMismatch(Text)
+    | ThresholdRebuildFailed(Text)
+    | BackendNotReady;
+```
+
+`BlsError`는 `Display`, `Debug`, `PartialEq`, `Eq`를 구현하므로 여덟 가지 오류 배리언트 모두에 대해 직접 동치 단언(`==` / `!=`)과 포맷팅된 진단을 사용할 수 있습니다.
 
 ### 임계값 (t-of-n Shamir) {#threshold-t-of-n-shamir}
 

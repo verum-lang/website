@@ -6,7 +6,7 @@ status: regression-only
 slug: "/tr/docs/stdlib/money"
 locale: "tr"
 canonicalId: "stdlib/money"
-canonicalSha256: "649343ab540f088a"
+canonicalSha256: "7e957e88d24be264"
 ---
 
 # `core.money` — Para birimi farkındalıklı parasal değerler {#core-money-currency-aware-monetary-values}
@@ -173,10 +173,12 @@ Döndürülen payların toplamı her zaman yuvarlama sapması olmaksızın özg�
 | `Underlying` | `source: BigDecimalError` | Alttaki bir `BigDecimal` işlemi başarısız olduğunda (`0..=1024` dışındaki özel bir para birimi için `BigDecimalError.ScaleOutOfRange` gibi). |
 
 :::note{title="MoneyError.Underlying üzerinde eşitlik"}
-`BigDecimalError`, `Eq` uygulamadığı için `MoneyError` üzerindeki `PartialEq`,
-sarmalanmış `source` yükünden bağımsız olarak herhangi iki `MoneyError.Underlying`
-değerini eşit kabul eder. `BigDecimalError` nedenlerini ayırt etmeniz
-gerektiğinde doğrudan `MoneyError.Underlying { source }` üzerinde eşleme yapın.
+`BigDecimalError`, `PartialEq` ve `Eq` uygulasa da `MoneyError` üzerindeki
+`PartialEq` uygulaması şu anda herhangi iki `MoneyError.Underlying`
+varyantını sarmalanmış `source` yükünü incelemeden eşit olarak
+karşılaştırmaktadır. `BigDecimalError` nedenlerini ayırt etmeniz
+gerektiğinde doğrudan `MoneyError.Underlying { source }` üzerinde eşleme
+yapın (ve `source` değerlerini `==` ile karşılaştırın).
 :::
 
 ## Güvenlik, duyarlılık ve bellek anlambilimi {#safety-precision-and-memory-semantics}

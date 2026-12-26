@@ -5,7 +5,7 @@ description: "Biblioteca do Sistema de Tipos Arquitetônicos ATS-V — primitiva
 status: regression-only
 locale: "pt-br"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "f9aa41ca948c65fd"
+canonicalSha256: "59f8bbf8112d29f9"
 slug: "/pt-br/docs/stdlib/architecture"
 ---
 
@@ -90,12 +90,13 @@ fn check_arch_invariants() {
 
 ### Escopo de imposição {#enforcement-scope}
 
-- **Porta de cobertura da biblioteca padrão:** o teste de alinhamento entre
-  lados `pin_universal_arch_module_coverage_in_core` em
-  `crates/verum_kernel/tests/k_arch_v_alignment.rs` percorre os arquivos `.vr`
-  sob `core/` e verifica cada arquivo que contenha um cabeçalho
-  `module core;` ou `module core.<path>;`. Cada fronteira de módulo desse tipo
-  deve carregar uma única declaração `@arch_module(...)` válida e analisada.
+- **Porta de cobertura da biblioteca padrão:** a cobertura de atestação
+  `@arch_module(...)` em `core/` é completa — todo arquivo `.vr` que
+  contenha um cabeçalho `module core;` ou `module core.<path>;` declara
+  uma única fronteira de módulo `@arch_module(...)` válida e analisada,
+  imposta continuamente pelo teste de alinhamento entre lados
+  `pin_universal_arch_module_coverage_in_core` em
+  `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 - **O que é excluído ou rejeitado:** arquivos sem cabeçalho `module core...;`
   não são verificados por essa porta de cobertura da stdlib. Comentários que
   mencionam `@arch_module`, atributos colocados em funções e atributos
@@ -197,7 +198,8 @@ aceitos dentro de `@arch_module(...)`, fixados por
 ### `ArchParseError` {#archparseerror}
 
 `core.architecture.parse` expõe o enum de cinco variantes `ArchParseError`
-e `arch_parse_error_tag(e: ArchParseError) -> Text`:
+— implementando `Display`, `Debug`, `PartialEq` e `Eq` — junto com
+`arch_parse_error_tag(e: ArchParseError) -> Text`:
 
 | Variante | `arch_parse_error_tag` | Quando é levantado |
 | --- | --- | --- |

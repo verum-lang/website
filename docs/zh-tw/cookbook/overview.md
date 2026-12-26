@@ -5,7 +5,7 @@ description: "任務導向實戰範例 — 常見 Verum 任務的真實程式碼
 slug: "/zh-tw/docs/cookbook"
 locale: "zh-tw"
 canonicalId: "cookbook/overview"
-canonicalSha256: "4039456d72d48ec8"
+canonicalSha256: "d12c166baf7975a2"
 ---
 
 # 實戰範例 {#cookbook}
@@ -17,9 +17,9 @@ canonicalSha256: "4039456d72d48ec8"
 ## 讀取資料 {#getting-data-in}
 
 - **[逐行讀取檔案](/zh-tw/docs/cookbook/file-io)** — `BufReader`、非同步變體與安全寫入。
-- **[將 JSON 解析為具型別記錄](/zh-tw/docs/cookbook/json)** — 編譯期驗證的 JSON 字面值、`@derive(Deserialize)`、插值 `json#"""..."""`、動態 `Data` 存取。
+- **[解析與驗證 JSON](/zh-tw/docs/cookbook/json)** — 嚴格的執行期解析至 `JsonValue`、明確的具型別記錄解碼、錯誤處理與 JSON Lines。
 - **[在邊界進行驗證](/zh-tw/docs/cookbook/validation)** — 在系統邊界使用精化型別；具型別的錯誤回應。
-- **[正規表示式](/zh-tw/docs/cookbook/regex)** — 編譯期驗證的 `rx#"..."` 字面值、擷取群組與錨定。
+- **[正規表示式](/zh-tw/docs/cookbook/regex)** — 使用 `Regex.new` 編譯模式、比對與擷取提取、取代與分割。
 
 ## 與外部系統通訊 {#talking-to-the-world}
 
@@ -39,7 +39,7 @@ canonicalSha256: "4039456d72d48ec8"
 - **[生成器](/zh-tw/docs/cookbook/generators)** — 同步 `fn*` 與非同步 `async fn*` 迭代器。
 - **[使用 `nursery` 進行結構化並行](/zh-tw/docs/cookbook/nursery)** — 平行擷取、受限平行度、取消語意。
 - **[韌性設計](/zh-tw/docs/cookbook/resilience)** — 重試、斷路器（circuit breakers）、監管策略。
-- **[排程器](/zh-tw/docs/cookbook/scheduler)** — 週期計時器、類 cron 觸發器、優先權佇列。
+- **[排程器](/zh-tw/docs/cookbook/scheduler)** — `TimerInterval` 與 `Interval` 迴圈、帶抖動的計時器、`CronExpr` 排程與期限堆積（deadline heaps）。
 
 ## 集合與狀態 {#collections-state}
 
@@ -61,7 +61,7 @@ canonicalSha256: "4039456d72d48ec8"
 ## 記憶體 {#memory}
 
 - **[參考實務](/zh-tw/docs/cookbook/references)** — 何時使用 `&T`、`&checked T` 或 `&unsafe T`。
-- **[Arena 配置器](/zh-tw/docs/cookbook/arenas)** — `GenerationalArena<T>`、批次釋放、語法樹。
+- **[Arena 配置器](/zh-tw/docs/cookbook/arenas)** — `GenerationalArena`、快照與批次重設、`MemStackAllocator` 以及作用域配置上下文。
 
 ## 超程式設計 {#metaprogramming}
 
@@ -69,7 +69,7 @@ canonicalSha256: "4039456d72d48ec8"
 
 ## 系統程式設計 {#systems}
 
-- **[CLI 工具](/zh-tw/docs/cookbook/cli-tool)** — 引數解析、子命令、設定檔、彩色錯誤輸出、結束代碼。
+- **[CLI 工具](/zh-tw/docs/cookbook/cli-tool)** — `core.cli` 應用程式與子命令、TOML 設定檔、錯誤鏈、結束代碼與旋轉指示器。
 - **[使用 Elm 迴圈開發 TUI](/zh-tw/docs/cookbook/tui)** — 7 層終端機框架、場景（scenes）、事件處理。
 - **[FFI](/zh-tw/docs/cookbook/ffi)** — 呼叫 C 程式庫、邊界契約、所有權轉移。
 - **[Shell 指令碼](/zh-tw/docs/cookbook/shell-scripting)** — 型別安全跳脫、結構化並行、具型別命令 DSL。

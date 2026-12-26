@@ -5,7 +5,7 @@ description: "Pierwsze dziesięć antywzorców ATS-V: dyscyplina uprawnień, alg
 slug: "/pl/docs/architecture-types/anti-patterns/classical"
 locale: "pl"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "0317d19613f3f533"
+canonicalSha256: "3b834e9daff1f655"
 ---
 
 # Rdzeń uprawnień i kompozycji (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -136,7 +136,7 @@ wydzielając współdzielony obszar odpowiedzialności do trzeciego komponentu `
 **Ważność:** błąd · **Faza:** arch-check · **Pasmo:** core
 
 **Predykat.** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`.
-Zgodność poziomów wykonania (zgodnie z `Tier::compatible_with` / `tier_compatible_with`):
+Zgodność poziomów wykonania (zgodnie z `tier_compatible_with` oraz jądrowym `verum_kernel::arch::Tier::compatible_with`):
 
 - Kompozycje w ramach tego samego poziomu są zawsze zgodne.
 - `MultiTier(allowed)` jest zgodny z każdym poziomem z listy `allowed`.
@@ -252,7 +252,7 @@ wywołującemu przez `@quantity(1)`.
 **Predykat.** `forall (citing, cited) ∈ citations. citing.lifecycle.rank() ≤ cited.lifecycle.rank()`.
 Artefakt wyższej rangi nie może cytować artefaktu o randze ściśle niższej
 (naruszenie zachodzi zawsze, gdy `citing.lifecycle.rank() > cited.lifecycle.rank()`).
-Hierarchia rang jest stała (zgodnie z `Lifecycle::rank` / `lifecycle_rank`):
+Hierarchia rang jest stała (zgodnie z `lifecycle_rank` oraz jądrowym `verum_kernel::arch::Lifecycle::rank`):
 
 `Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3) > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)`.
 
@@ -293,13 +293,13 @@ W `arch_anti_pattern.rs` funkcja `check_cve_incomplete` emituje `Error`, gdy
 sprawdzenie domknięcia AT-2 `check_theorem_cve_required_v` emituje
 `CveIncomplete` o ważności `Error` dla `Lifecycle.Theorem(…)` niezależnie od
 `strict` (zob. [Cykl życia §4.1](../primitives/lifecycle.md) oraz
-[Domknięcie red-team](../red-team.md)). Ponieważ `AntiPatternCode::CveIncomplete`
+[Domknięcie red-team](../red-team.md)). Ponieważ `AntiPatternCode.CveIncomplete`
 jest klasyfikowane jako niespełnione zobowiązanie (`is_unmet_obligation()`),
 zwykła kompilacja sygnalizuje je jako ostrzeżenie z tym samym stabilnym
 kodem, podczas gdy `verum arch check --strict` oraz `verum audit` traktują
 je jako błąd przerywający. Warto również zauważyć, że
 `@arch_module(strict: true)` wymaga wszystkich trzech osi CVE już na etapie
-parsowania (`ArchParseError::MissingRequired`).
+parsowania (`ArchParseError.MissingRequired`).
 
 **Dlaczego to ma znaczenie.** Domknięcie CVE stanowi operacyjny kontrakt
 inżynierski: każde twierdzenie posiada świadka konstruktywnego, mechanizm

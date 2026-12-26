@@ -4,7 +4,7 @@ title: Tipe Penyempurnaan
 description: Bangun ring buffer terbatas yang terverifikasi dan lihat pemecah SMT menuntaskan setiap invarian.
 locale: "id"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "6c4a549a0b258355"
+canonicalSha256: "fb1dbed2c8b3bb89"
 slug: "/id/docs/tutorials/refinement-types"
 ---
 
@@ -96,7 +96,7 @@ Setiap nilai `RingBuffer` memenuhi setiap predikat. Pemecah SMT akan memverifika
 implement RingBuffer {
     public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
-            data:     List.with_capacity(capacity).fill(0, capacity),
+            data:     List.from_elem(0, capacity),
             capacity,
             head:     0,
             tail:     0,
@@ -108,13 +108,13 @@ implement RingBuffer {
 
 Pemecah SMT harus membuktikan **kelima** invarian untuk nilai yang kita kembalikan:
 
-1. `self.data.len() == self.capacity` → baru saja kita buat demikian.
+1. `self.data.len() == self.capacity` → `List.from_elem(0, capacity)` mengalokasikan daftar dengan panjang `capacity`.
 2. `0 <= 0 && 0 < self.capacity` → karena `self.capacity > 0`.
 3. Sama untuk `tail`.
 4. `0 <= 0 && 0 <= self.capacity` → trivial.
 5. `(0 + 0) % self.capacity == 0` → trivial.
 
-Semuanya dapat dibuktikan oleh `omega`. Kompiler menerimanya.
+Kelima tujuan tersebut merupakan aritmetika bilangan bulat linear dan dituntaskan secara otomatis.
 
 ## Langkah 5 — `push` dengan `requires` / `ensures` {#step-5-push-with-requires-ensures}
 
@@ -122,8 +122,8 @@ Semuanya dapat dibuktikan oleh `omega`. Kompiler menerimanya.
 implement RingBuffer {
     public fn push(&mut self, value: Int)
         requires self.len < self.capacity
-        ensures        self.len == old(self.len) + 1
-        ensures        self.capacity == old(self.capacity)
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
     {
         self.data[self.tail] = value;
         self.tail = (self.tail + 1) % self.capacity;
@@ -159,7 +159,7 @@ fn stuff(buf: &mut RingBuffer) {
 }
 ```
 
-Atau dengan menjaga invarian sendiri:
+Atau dengan mengembalikan boolean:
 
 ```verum
 fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
@@ -172,13 +172,13 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 }
 ```
 
-## Langkah 7 — `pop` dan alur penyempurnaan `let else` {#step-7-pop-and-let-else-refinement-flow}
+## Langkah 7 — `pop` dan pascakondisi bersyarat {#step-7-pop-and-conditional-postconditions}
 
 ```verum
 implement RingBuffer {
     public fn pop(&mut self) -> Maybe<Int>
-        ensures       result.is_some() => self.len == old(self.len) - 1
-        ensures       result.is_none() => self.len == old(self.len)
+        ensures result.is_some() implies self.len == old(self.len) - 1
+        ensures result.is_none() implies self.len == old(self.len)
     {
         if self.len == 0 {
             return Maybe.None;
@@ -191,7 +191,7 @@ implement RingBuffer {
 }
 ```
 
-Klausa `ensures` bersifat *bersyarat*: "jika hasilnya `Some`, maka `len` berkurang 1; jika `None`, `len` tidak berubah." Pemecah SMT memeriksa setiap cabang.
+Klausa `ensures` menggunakan operator implikasi spesifikasi `implies`: "jika hasilnya `Some`, maka `len` berkurang 1; jika `None`, `len` tidak berubah." Pemecah SMT memeriksa setiap cabang.
 
 ## Langkah 8 — Tambahkan invarian perulangan {#step-8-add-a-loop-invariant}
 
@@ -221,7 +221,7 @@ Invarian dan `decreases` bersama-sama menutup celah menuju kebenaran total — f
 
 ## Langkah 9 — Promosikan ke `@verify(formal)` {#step-9-promote-to-verify-formal}
 
-Secara bawaan, fungsi tanpa anotasi berjalan di bawah `@verify(static)` — kompiler memeriksa hal-hal yang mudah dan menurunkan tujuan yang sulit menjadi panic saat runtime. Paksa semua kewajiban melewati pemecah SMT:
+Secara bawaan, `verum check` melakukan pemeriksaan tipe dan mundur ke pemeriksaan runtime untuk kewajiban yang tidak dapat dituntaskan secara statis. Untuk memaksa semua kewajiban melewati pemecah SMT, anotasikan implementasi dengan `@verify(formal)` dan jalankan `verum verify`:
 
 ```verum
 @verify(formal)
@@ -231,14 +231,19 @@ implement RingBuffer {
 ```
 
 ```bash
-$ verum check
-   compiling ring-buffer v0.1.0
-   verifying  30 obligations (formal)
-      ✓ 30 / 30 discharged  (median 42 ms per obligation)
-    finished in 1.8s
+$ verum verify
+
+Verification Report:
+============================================================
+  ✓ RingBuffer.new: Proved in 12.400ms
+  ✓ RingBuffer.push: Proved in 38.100ms
+  ✓ RingBuffer.pop: Proved in 24.700ms
+  ✓ RingBuffer.sum: Proved in 51.200ms
+
+Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
 ```
 
-30 pembuktian — semuanya dituntaskan oleh lapisan SMT dengan median 42 ms per tujuan.
+`verum verify` melaporkan setiap item yang terverifikasi dan merangkum hasil eksekusinya.
 
 ## Langkah 10 — Lihat penolakan {#step-10-see-a-rejection}
 
@@ -247,43 +252,44 @@ Hapus `requires` dari `push`:
 ```verum
 public fn push(&mut self, value: Int)
     // dihapus: requires self.len < self.capacity
-    ensures       self.len == old(self.len) + 1
+    ensures  self.len == old(self.len) + 1
 {
     ...
 }
 ```
 
-`verum check` tidak pernah menjalankan tahap kewajiban SMT — itu adalah titik masuk terpisah, `verum verify` (`verum check` jatuh kembali ke asersi runtime untuk apa pun yang tidak dapat diselesaikan secara statis). Keluarannya berupa laporan per fungsi, bukan diagnostik yang tertambat ke baris sumber. Diambil langsung (bukan direkonstruksi) dari padanan minimal terdekatnya, `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`:
+Menjalankan `verum verify` mencetak laporan per fungsi dengan contoh penyangkal konkret ketika suatu kewajiban gagal. Untuk fungsi pelanggar minimal seperti `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`, laporannya berbentuk seperti berikut:
 
 ```bash
 $ verum verify
-```
-```
+
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
 ```
 
-Untuk `push` Anda akan membaca bentuk yang sama dengan `self.len`/`self.capacity` menggantikan `result`/`x` — tanpa baris sumber, tanpa tanda caret; contoh penyangkalnya berupa daftar datar pengikatan di bawah `Counterexample:`, dan itu adalah masukan pelanggar *terlemah* yang ditemukan pemecah, bukan selalu kondisi "buffer penuh" secara spesifik. Poin intinya tetap berlaku terlepas dari bentuk transkripnya: invarian seluruh rekaman tipe tersebut menyatakan `len <= capacity`, dan tanpa prakondisi, Anda dapat memanggil `push` pada buffer penuh dan merusaknya.
+Untuk `push` tanpa prakondisinya, laporan tersebut mencetak struktur yang sama dengan ikatan `self.len` dan `self.capacity` yang menunjukkan buffer penuh (`self.len == self.capacity`) sehingga melanggar invarian seluruh rekaman `self.len <= self.capacity` setelah menaikkan `self.len`. Contoh penyangkal mencantumkan penugasan pelanggar terlemah yang ditemukan pemecah agar Anda langsung melihat prakondisi mana yang hilang.
 
 ## Langkah 11 — Literal bertag untuk masukan yang disempurnakan {#step-11-tagged-literals-for-refined-input}
 
-Tipe penyempurnaan bekerja selaras dengan literal bertag:
+Validasikan teks tak tepercaya di batas antarmuka sebelum mengonstruksi nilai yang disempurnakan:
 
 ```verum
 fn parse_positive(input: &Text) -> Maybe<PositiveInt> {
-    let n = input.parse_int()?;
+    // `Text.parse_int()` mengembalikan `Result<Int, ParseError>`; `.ok()?`
+    // mengonversinya menjadi `Maybe<Int>`.
+    let n = input.parse_int().ok()?;
     if n > 0 { Maybe.Some(n) } else { Maybe.None }
 }
 
-// Atau melalui format yang divalidasi pada waktu kompilasi:
+// Konstanta waktu kompilasi diperiksa langsung terhadap penyempurnaan:
 type Port is Int { 1 <= self && self <= 65535 };
 const HTTP_PORT: Port = 80;       // secara trivial berada dalam rentang
 ```
@@ -296,9 +302,9 @@ Ring buffer terbatas yang:
 - **Indeksnya** tetap berada dalam rentang (penyempurnaan seluruh rekaman).
 - **Panjangnya** terbatas (penyempurnaan seluruh rekaman).
 - **`push`** memiliki satu prakondisi (`requires`) dan dua pascakondisi.
-- **`pop`** memiliki pascakondisi bersyarat.
+- **`pop`** memiliki pascakondisi bersyarat menggunakan `implies`.
 - **`sum`** memiliki invarian perulangan dan saksi terminasi.
-- Setiap kewajiban dituntaskan oleh pemecah SMT pada waktu kompilasi.
+- Setiap kewajiban dituntaskan oleh pemecah SMT melalui `verum verify`.
 - Semuanya tanpa biaya saat runtime — predikat dihapus dalam hasil kompilasi.
 
 ## Ke mana selanjutnya {#where-to-go-next}

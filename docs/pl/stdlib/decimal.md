@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze obejmują wszystkie pięć podmodułów: bigint, rational i modular są stabilne; decimal i bigdecimal są częściowe (z pokryciem regresyjnym w interpreterze i natywnym dla bigdecimal)."
 locale: "pl"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "73d43dae17b063d8"
+canonicalSha256: "3c9b874daf73f417"
 slug: "/pl/docs/stdlib/decimal"
 ---
 
@@ -122,6 +122,10 @@ public type RoundingMode is
     | Truncate;   // bezwarunkowe obcięcie w stronę zera
 ```
 
+- `Decimal` implementuje `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` oraz `Ord` (`Display` wypisuje `to_text()`, `Debug` wypisuje `Decimal(<value>)`, a równość i porządek porównują wartości liczbowo przez `compare`).
+- `RoundingMode` implementuje `Clone`, `Copy`, `Display`, `Debug`, `PartialEq` oraz `Eq`.
+- `DecimalError` implementuje `Clone`, `Display`, `Debug`, `PartialEq` oraz `Eq`.
+
 ### Konstruktory, składowe i predykaty {#constructors-components-and-predicates}
 
 | Metoda | Sygnatura | Uwagi |
@@ -227,6 +231,9 @@ public type BigIntError is
     | DivByZero;
 ```
 
+- `BigInt` implementuje `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` oraz `Ord` (`Display` wypisuje `to_text()`, `Debug` wypisuje `BigInt(<value>)`, a równość i porządek delegują do `compare`).
+- `BigIntError` implementuje `Clone`, `Display`, `Debug`, `PartialEq` oraz `Eq`.
+
 ### Podsumowanie API {#api-summary}
 
 | Kategoria | Sygnatury | Uwagi |
@@ -286,6 +293,9 @@ Zauważ, że `BigDecimalError` nie posiada wariantu `Overflow`, ponieważ
 współczynnik `BigInt` jest nieograniczony; `mul` i `div` zwracają wyłącznie
 `ScaleOutOfRange`, gdy wynikowa skala przekroczy `MAX_SCALE_BIG`.
 
+- `BigDecimal` implementuje `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` oraz `Ord` (`Display` wypisuje `to_text()`, `Debug` wypisuje `BigDecimal(<value>)`, a równość i porządek porównują wartości liczbowo w różnych skalach przez `compare`).
+- `BigDecimalError` implementuje `Clone`, `Display`, `Debug`, `PartialEq` oraz `Eq`.
+
 ### Podsumowanie API {#api-summary-1}
 
 | Kategoria | Sygnatury | Uwagi |
@@ -320,6 +330,9 @@ public type RationalError is
     | ParseInvalidShape { public reason: Text }
     | ParseInvalidChar  { public byte_offset: Int, public byte: Int };
 ```
+
+- `Rational` implementuje `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` oraz `Ord` (`Display` wypisuje `to_text()`, `Debug` wypisuje `Rational(<value>)`, a równość i porządek delegują do `compare`).
+- `RationalError` implementuje `Clone`, `Display`, `Debug`, `PartialEq` oraz `Eq`.
 
 ### Podsumowanie API {#api-summary-2}
 
@@ -363,6 +376,8 @@ public type ModularError is
     | NotQuadraticResidue { reason: Text }
     | NotPrime            { reason: Text };
 ```
+
+`ModularError` implementuje `Clone`, `Display`, `Debug`, `PartialEq` oraz `Eq`.
 
 ### Funkcje {#functions}
 
@@ -414,6 +429,25 @@ fn modular_example() {
     assert(is_probable_prime(&BigInt.from_int(1_000_000_007), &witnesses));
 }
 ```
+
+---
+
+## Standardowe implementacje protokołów {#standard-protocol-implementations}
+
+Każdy typ wartości liczbowej oraz każdy typ błędu w `core.text.numeric` implementuje standardowe protokoły formatowania, klonowania i równości (z `Ord` dla wszystkich uporządkowanych wartości liczbowych oraz `Copy` dla typów alokowanych na stosie):
+
+| Typ | Implementowane protokoły | Uwagi |
+|---|---|---|
+| `Decimal` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `PartialEq`/`Eq`/`Ord` porównują liczbowo w różnych skalach przez `compare`; `Display` wypisuje `to_text()`, `Debug` wypisuje `Decimal(<value>)` |
+| `RoundingMode` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` | `Display` i `Debug` wypisują nazwę wariantu (`HalfEven`, `HalfUp`, `HalfDown`, `Truncate`) |
+| `BigInt` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Oparty na `List<Int>` na stercie (nie `Copy`); `Display` wypisuje `to_text()`, `Debug` wypisuje `BigInt(<value>)` |
+| `BigDecimal` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Oparty na `BigInt` (nie `Copy`); `PartialEq`/`Eq`/`Ord` porównują liczbowo w różnych skalach przez `compare` |
+| `Rational` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Oparty na `BigInt` (nie `Copy`); `Display` wypisuje `to_text()`, `Debug` wypisuje `Rational(<value>)` |
+| `DecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Równość strukturalna dla wariantów i pól |
+| `BigIntError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Równość strukturalna dla wariantów i pól |
+| `BigDecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Równość strukturalna dla wariantów i pól |
+| `RationalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Równość strukturalna dla wariantów i pól |
+| `ModularError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Równość strukturalna dla wariantów i pól |
 
 ---
 

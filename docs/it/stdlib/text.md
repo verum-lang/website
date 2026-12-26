@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` è il modulo più debole dell'albero — la negazione su un ricevitore intero non effettua il dispatch e i fallimenti a valle derivano da questo. `bigint` è completo."
 locale: "it"
 canonicalId: "stdlib/text"
-canonicalSha256: "f5c60aceb6bb37c6"
+canonicalSha256: "4bb4f28371832dd5"
 slug: "/it/docs/stdlib/text"
 ---
 
@@ -932,15 +932,22 @@ che è la collation esposta nativamente dal port SQLite.
 
 ## Rappresentazioni testuali numeriche {#numeric-text-representations}
 
-Cinque sottomoduli sotto `core.text.numeric`:
+Cinque sottomoduli sotto `core.text.numeric` (vedi [`core.text.numeric`](./decimal.md) per il riferimento completo):
 
 | Modulo | Tipo | Scopo |
 |---|---|---|
 | `decimal` | `Decimal { coefficient: Int, scale: Int }` | Precisione fissa (scala 0..=18, coefficiente `Int` con segno a 64 bit). Codec PG `NUMERIC`. Carichi di lavoro finanziari. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Intero con segno a precisione arbitraria (blocchi in base `10^9`, little-endian). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Fratello di `Decimal` con coefficiente `BigInt`. Scala fino a 1024. |
-| `rational` | `Rational { num: BigInt, den: BigInt }` | Aritmetica razionale esatta in forma canonica ridotta (MCD euclideo). |
+| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | Aritmetica razionale esatta in forma canonica ridotta (MCD euclideo). |
 | `modular` | (funzioni libere) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
+
+Copertura dei protocolli standard in `core.text.numeric`:
+
+- `Decimal` implementa `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` e `Ord`.
+- `RoundingMode` implementa `Clone`, `Copy`, `Display`, `Debug`, `PartialEq` ed `Eq`.
+- `BigInt`, `BigDecimal` e `Rational` implementano ciascuno `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` e `Ord`.
+- Tutti e cinque i tipi di errore (`DecimalError`, `BigIntError`, `BigDecimalError`, `RationalError`, `ModularError`) implementano `Clone`, `Display`, `Debug`, `PartialEq` ed `Eq`.
 
 ### `Decimal` {#decimal}
 
@@ -1002,7 +1009,7 @@ Stessa superficie di `Decimal` ma con coefficiente `BigInt`. `MAX_SCALE_BIG = 10
 ### `Rational` {#rational}
 
 Aritmetica razionale esatta. Sempre canonica (ridotta tramite MCD). L'API include
-`add` / `sub` / `mul` / `div` / `inv` oltre a `parse_rational`.
+`add` / `sub` / `mul` / `div` / `reciprocal` oltre a `parse_rational`.
 
 ### `modular` {#modular}
 

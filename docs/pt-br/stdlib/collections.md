@@ -5,7 +5,7 @@ description: List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — todas as 
 status: partial
 locale: "pt-br"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f4d3cc655e034a4e"
+canonicalSha256: "133b1ef06cf1ead6"
 slug: "/pt-br/docs/stdlib/collections"
 ---
 
@@ -1337,10 +1337,18 @@ No macOS, a compilação nativa também pode rejeitar o alvo de método de fatia
 ### `LruCache<K, V>` {#lrucache}
 
 Inserir uma chave igual substitui seu valor e retorna o valor anterior.
-`get` move a entrada correspondente para a posição usada mais recentemente.
-`peek` deixa sua posição inalterada. Ambos retornam uma cópia própria e
-exigem `V: Clone`. As chaves exigem `Hash + Eq`. `remove` transfere o
-valor armazenado para o chamador, incluindo valores afins.
+`get(&mut self, key: &K) -> Maybe<V>` move a entrada correspondente para a
+posição usada mais recentemente e retorna uma cópia própria (exigindo `V: Clone`).
+`get_mut(&mut self, @noescape key: &K) -> Maybe<&mut V>` da mesma forma marca
+uma chave presente como usada mais recentemente e atualiza `hits()` / `misses()`,
+mas toma emprestado o valor armazenado de forma mutável no local sem exigir
+`V: Clone` — adequado para atualizações no local ou valores com estado que não
+implementam `Clone` (o limite `@noescape` na chave mantém o `&mut V` retornado
+vinculado exclusivamente a `&mut self`; encerre o empréstimo antes de mutar o
+cache via `insert`, `remove` ou `clear`).
+`peek` deixa a posição da entrada inalterada e retorna uma cópia própria
+(`V: Clone`). As chaves exigem `Hash + Eq`. `remove` transfere o valor armazenado
+para o chamador, incluindo valores afins.
 
 ```verum
 mount core.collections.lru.LruCache;
@@ -1349,9 +1357,12 @@ fn main() -> Int {
     let mut cache: LruCache<Int, Int> = LruCache.new(2);
     cache.insert(10, 100);
     cache.insert(20, 200);
+    if let Maybe.Some(slot) = cache.get_mut(&10) {
+        *slot += 5;
+    }
     let value = cache.get(&10).unwrap_or(-1);
     cache.insert(30, 300);
-    if value == 100 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
+    if value == 105 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
         0
     } else { 1 }
 }

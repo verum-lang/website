@@ -5,7 +5,7 @@ status: partial
 status_detail: "Bộ kiểm thử tuân thủ trên trình thông dịch đạt yêu cầu đối với định danh, thuộc tính, ngữ cảnh, tài nguyên, span, bộ lấy mẫu, bộ xuất, bộ xử lý và đường ống phân phối đầu-cuối. Các giai đoạn đối tượng giao thức tùy chỉnh, đường dẫn runtime của batch-worker và tương đương AOT mã gốc đầy đủ vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "0dcd60378cd4ee6d"
+canonicalSha256: "b12b722c065be23c"
 slug: "/vi/docs/stdlib/tracing"
 ---
 
@@ -251,7 +251,20 @@ Các đảm bảo vòng đời chính:
 
 ### Lỗi đường ống có cấu trúc {#structured-pipeline-errors}
 
-`TraceExportResult` là `Success | Failure(ExportError)` với `is_success()`, `is_failure()` và `combine(other)` giữ lỗi đầu tiên. `ExportError` mang `kind: ExportErrorKind` (`Timeout`, `Transport`, `Serialization`, `QueueFull`, `ShutDown`, `Internal`), `message: Text` và `retryable: Bool` (các hàm tạo `timeout`, `transport` và `queue_full` đặt `retryable = true`; `serialization`, `shut_down` và `internal` đặt `retryable = false`).
+`TraceExportResult` là `Success | Failure(ExportError)` với `is_success()`, `is_failure()`, `clone()`, và `combine(other)` giữ lỗi đầu tiên.
+
+`ExportErrorKind` phân loại các lỗi xuất và triển khai `Display`, `Debug`, `PartialEq`, và `Eq`:
+
+| Biến thể | `Display` | `Debug` | Hàm tạo `retryable` mặc định |
+| --- | --- | --- | :---: |
+| `Timeout` | `"timeout"` | `"Timeout"` | `ExportError.timeout(msg)` (`true`) |
+| `Transport` | `"transport"` | `"Transport"` | `ExportError.transport(msg)` (`true`) |
+| `Serialization` | `"serialization"` | `"Serialization"` | `ExportError.serialization(msg)` (`false`) |
+| `QueueFull` | `"queue-full"` | `"QueueFull"` | `ExportError.queue_full()` (`true`) |
+| `ShutDown` | `"shut-down"` | `"ShutDown"` | `ExportError.shut_down()` (`false`) |
+| `Internal` | `"internal"` | `"Internal"` | `ExportError.internal(msg)` (`false`) |
+
+`ExportError` mang `kind: ExportErrorKind`, `message: Text`, và `retryable: Bool` (truy cập qua `kind()`, `message()`, `is_retryable()`, `clone()`, cùng `ExportError.new(kind, message, retryable)`). `ExportError` triển khai `Display`, `Debug`, `PartialEq`, và `Eq`: cả `Display` lẫn `Debug` đều định dạng thành `export error [<kind>, <retryable|permanent>]: <message>`, và phép bằng nhau so sánh `(kind, message, retryable)` theo cấu trúc.
 
 ## Truyền lan W3C Trace Context (`core.tracing.propagation`) {#w3c-trace-context-propagation-core-tracing-propagation}
 

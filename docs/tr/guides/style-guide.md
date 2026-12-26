@@ -4,7 +4,7 @@ title: "Stil kılavuzu"
 description: "Adlandırma, biçimlendirme, içe aktarmalar, deyimler — standart kütüphanenin izlediği kurallar."
 locale: "tr"
 canonicalId: "guides/style-guide"
-canonicalSha256: "fa3c1b439a740141"
+canonicalSha256: "63d809d8d859de5d"
 slug: "/tr/docs/guides/style-guide"
 ---
 
@@ -151,6 +151,7 @@ mount core.collections.{List, Map};
 mount core.io.*;
 mount core.time.Duration;
 
+// Örnek harici cog'lar
 mount http.{Request, Response};
 mount serde.Deserialize;
 
@@ -240,8 +241,12 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Bağlam yan tümceleri {#context-clauses}
 
-- Mantıksal sırayla listeleyin: önce kaynaklar, ikinci olarak yan
-  etkiler, üçüncü olarak ölçüm.
+- Enjekte edilen bağımlılıkları mantıksal sırayla listeleyin: önce veri
+  kaynakları, ikinci olarak günlükleme veya bildirim bağlamları, üçüncü
+  olarak enstrümantasyon/metrikler. (Bağlamlar `using [...]` aracılığıyla
+  çalışma zamanı bağımlılık enjeksiyonunu bildirir; `Pure`, `IO`, `Async`
+  veya `Mutates` gibi derleyici tarafından çıkarılan hesaplama özellikleri
+  ayrı izlenir ve hiçbir zaman `using` içinde yer almaz.)
 
   ```verum
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }

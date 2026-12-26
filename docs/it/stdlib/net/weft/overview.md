@@ -6,13 +6,13 @@ status: regression-only
 status_detail: "La suite ombrello core-tests/net/weft mantiene una copertura solo di regressione; le singole suite dei sottomoduli Weft restano non verificate e il servizio end-to-end nativo di listener/arresto richiede una validazione separata."
 locale: "it"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "4f2027619f856b43"
+canonicalSha256: "3d6838dc77e6ae0c"
 slug: "/it/docs/stdlib/net/weft/overview"
 ---
 
 # `core.net.weft` — Framework server Weft {#core-net-weft-weft-server-framework}
 
-Weft (**Ring 5 — domain** in `core/rings.toml`) è il framework server HTTP e middleware tipizzato di Verum. Combina pipeline componibili `Service`/`Layer` e instradamento ad albero radix con validazione dei percorsi controllata da predicati (`refined_routes`), proprietà computazionali inferite dal compilatore sui middleware, supervisione in stile OTP (`core.runtime.supervisor`) e nursery di connessione strutturalmente concorrenti.
+Weft (**Ring 5 — domain** in `core/rings.toml`) è il framework server HTTP e middleware tipizzato di Verum. Combina pipeline componibili `Service`/`Layer` e instradamento ad albero radix con validazione dei percorsi controllata da predicati (`refined_routes`), autenticazione SPIFFE JWT-SVID e X.509-SVID in puro Verum (`spiffe`), proprietà computazionali inferite dal compilatore sui middleware, supervisione in stile OTP (`core.runtime.supervisor`) e nursery di connessione strutturalmente concorrenti.
 
 :::caution{title="Copertura di listener e arresto"}
 Controlli mirati sull'interprete e sul backend nativo preservano lo stato memorizzato tramite `Shared<AtomicBool>` e `Shared<AtomicInt>`. Questi controlli atomici non stabiliscono un ciclo di vita completo per listener, cancellazione o arresto.
@@ -62,7 +62,7 @@ Tutti i sottomoduli seguenti sono riesportati dal modulo ombrello `core.net.weft
 | `core.net.weft.listener` | [Listener](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
 | `core.net.weft.backpressure` | [Contropressione](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
 | `core.net.weft.adaptive` | [Contropressione](./backpressure) | `AdaptiveConcurrencyLayer` (algoritmo Vegas) |
-| `core.net.weft.spiffe` | [Identità SPIFFE](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection` |
+| `core.net.weft.spiffe` | [Identità SPIFFE](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection`, `validate_jwt_svid`, `validate_jwt_svid_at`, `validate_x509_svid`, `validate_x509_svid_at` |
 | `core.net.weft.dst` | [Test di simulazione](./dst) | `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `SimConfig`, `WeftSimulator` |
 
 ### Moduli applicativi, di protocollo, telemetria e risorse {#application-protocol-telemetry-resource-modules}
@@ -75,7 +75,7 @@ Tutti i sottomoduli seguenti sono riesportati dal modulo ombrello `core.net.weft
 | `core.net.weft.timeout` | Scadenze delle richieste | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
 | `core.net.weft.tls` | Servizio TLS 1.3 | `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` su `core.net.tls` |
 | `core.net.weft.http2` | HTTP/2 in chiaro / framing | `Http2Limits` (limiti Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()` |
-| `core.net.weft.http3` / `h3` | Servizio HTTP/3 e QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WarpQuicConfig`, `WarpH3Server<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
+| `core.net.weft.http3` / `h3` | Servizio HTTP/3 e QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
 | `core.net.weft.zero_rtt_gate` | Difesa dal replay 0-RTT | `ZeroRttGateLayer` che rifiuta le richieste early-data con HTTP 425 per impostazione predefinita preservando gli errori dell'handler interno |
 | `core.net.weft.websocket` | Server WebSocket | Handshake RFC 6455, riassemblaggio di continuazione, auto-PONG, Close-echo, `WsServer<H>`, `WsHandler`, `WsSession` |
 | `core.net.weft.rpc` | RPC compatibile Connect / gRPC | 17 codici di stato con mappatura HTTP, `rpc_unary()` |

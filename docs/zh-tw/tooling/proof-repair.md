@@ -4,7 +4,7 @@ title: 證明修復
 description: "Verum 文件：證明修復。"
 locale: "zh-tw"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/zh-tw/docs/tooling/proof-repair"
 ---
 
@@ -36,7 +36,7 @@ slug: "/zh-tw/docs/tooling/proof-repair"
 - `rationale` — 一行簡明理由說明。
 - `applicability` — 適用性：`machine_applicable` / `maybe_incorrect` / `has_placeholders` / `speculative`。
 - `score` — 位於 `[0, 1]` 區間的可能性評分。
-- `doc_link` — 選用的深層文件連結。
+- `doc_link` — 選用的符號參考 URI（省略時為 `null`）。
 
 ## 子命令 {#subcommand}
 
@@ -82,6 +82,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -100,6 +103,10 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="佔位 doc_link URI"}
+`DefaultRepairEngine` 所輸出的 `doc_link` 字串（例如 `https://docs.verum.lang/kernel/k-refine`）屬於符號性的規則參考 URI，而非本網站上的實際網頁 URL。關於 Verum 核心規則的線上文件，請參閱[驗證 → 可信核心](/zh-tw/docs/verification/trusted-kernel)。
+:::
 
 ## 驗證契約 — `verum proof-repair` {#validation-contract}
 
@@ -131,7 +138,7 @@ $ verum proof-repair --kind refine-depth \
 K-Pos 會拒絕非嚴格正性（non-strictly-positive）遞迴（Berardi 1998 證明任何負出現皆可推導出 `False`）。
 
 1. **重新調整遞迴參考的位置**（評分 0.9，`has_placeholders`）— 將遞迴型別移動到嚴格正的位置（位於每個箭頭右側，絕不置於函式型別引數內部）。
-2. **轉換為 `@coinductive`**（評分 0.35，`speculative`）— 若您需要的是具生產性（productive）而非良基（well-founded）的自我參考，請改將該型別宣告為共歸納（coinductive）。
+2. **將型別宣告為共歸納（coinductive）**（評分 0.35，`speculative`）— 若您需要的是具生產性（productive）而非良基（well-founded）的自我參考，請改用 `coinductive` 關鍵字（`type T is coinductive { ... };`），而非歸納宣告。
 
 ### `universe` {#universe}
 
@@ -144,7 +151,7 @@ K-Univ 要求來源的宇宙層級必須 ≤ 預期層級。
 K-FwAx 僅接受 `Prop` 型別的框架公理主體。允許任何其他型別將會讓使用者得以假設任意可計算函式。
 
 1. **重新表述為 `Prop` 值的述詞**，或者
-2. **降級為 `@def`**（若您需要的是定義性繫結）。
+2. **使用一般定義性繫結**（`fn`、`const` 或 `type`）取代 `axiom` 宣告（若您需要的是可計算定義）。（註：`DefaultRepairEngine` 輸出的原始註解片段會使用 `@def` 作為簡稱文字；Verum 並無 `@def` 屬性。）
 
 ### `adjunction` {#adjunction}
 
@@ -163,7 +170,7 @@ K-Adj-Unit / K-Adj-Counit 強制執行 α ⊣ ε 往返恆等式。
 所引用的識別字無法在目前作用域中解析。
 
 1. **加入 `mount`**（評分 0.8）— `mount <module>.{name};`。
-2. **查詢建議引擎**以透過 `verum proof-draft --suggest` 取得近似的替代選項。
+2. **查詢 `verum proof-draft`**（評分 0.5，`speculative`），使用 `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>` 取得經排序的引理／策略候選（註：`DefaultRepairEngine` 輸出的原始註解片段會印出佔位提示 `verum proof-draft --suggest`，這並非有效的 CLI 旗標；請參閱[證明草擬](/zh-tw/docs/tooling/proof-drafting)）。
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -187,7 +194,7 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-當使用者在程式碼動作上選擇「更多資訊」時，每筆建議中的文件連結便會在瀏覽器中開啟。
+每筆建議皆帶有 `doc_link` 欄位（`null` 或符號性規則參考 URI），以及 `snippet`、`rationale`、`applicability` 與 `score`，以供 IDE 程式碼動作呈現使用。
 
 ## 組合自訂修復引擎 {#composing-custom-repair-engines}
 

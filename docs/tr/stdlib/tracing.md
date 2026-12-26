@@ -5,7 +5,7 @@ status: partial
 status_detail: "Tanımlayıcılar, öznitelikler, bağlam, kaynak, span, örnekleyici, dışa aktarıcı, işlemci ve uçtan uca teslimat iş hattı için yorumlayıcı uyumluluk paketleri geçmektedir. Özel protokol nesnesi aşamaları, toplu iş çalışanı çalışma zamanı yolları ve tam yerel AOT eşdeğerliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "0dcd60378cd4ee6d"
+canonicalSha256: "b12b722c065be23c"
 slug: "/tr/docs/stdlib/tracing"
 ---
 
@@ -251,7 +251,20 @@ Temel yaşam döngüsü garantileri:
 
 ### Yapılandırılmış iş hattı hataları {#structured-pipeline-errors}
 
-`TraceExportResult`, `is_success()`, `is_failure()` ve ilk-hata `combine(other)` yöntemleriyle `Success | Failure(ExportError)` toplam türüdür. `ExportError`, `kind: ExportErrorKind` (`Timeout`, `Transport`, `Serialization`, `QueueFull`, `ShutDown`, `Internal`), `message: Text` ve `retryable: Bool` alanlarını taşır (`timeout`, `transport` ve `queue_full` kurucuları `retryable = true`; `serialization`, `shut_down` ve `internal` kurucuları `retryable = false` ayarlar).
+`TraceExportResult`, `is_success()`, `is_failure()`, `clone()` ve ilk-hata `combine(other)` yöntemleriyle `Success | Failure(ExportError)` toplam türüdür.
+
+`ExportErrorKind` dışa aktarma hatalarını sınıflandırır ve `Display`, `Debug`, `PartialEq` ve `Eq` uygular:
+
+| Varyant | `Display` | `Debug` | Varsayılan `retryable` kurucusu |
+| --- | --- | --- | :---: |
+| `Timeout` | `"timeout"` | `"Timeout"` | `ExportError.timeout(msg)` (`true`) |
+| `Transport` | `"transport"` | `"Transport"` | `ExportError.transport(msg)` (`true`) |
+| `Serialization` | `"serialization"` | `"Serialization"` | `ExportError.serialization(msg)` (`false`) |
+| `QueueFull` | `"queue-full"` | `"QueueFull"` | `ExportError.queue_full()` (`true`) |
+| `ShutDown` | `"shut-down"` | `"ShutDown"` | `ExportError.shut_down()` (`false`) |
+| `Internal` | `"internal"` | `"Internal"` | `ExportError.internal(msg)` (`false`) |
+
+`ExportError`, `kind: ExportErrorKind`, `message: Text` ve `retryable: Bool` alanlarını taşır (`kind()`, `message()`, `is_retryable()`, `clone()` ve `ExportError.new(kind, message, retryable)` aracılığıyla erişilebilir). `ExportError`, `Display`, `Debug`, `PartialEq` ve `Eq` uygular: hem `Display` hem `Debug`, `export error [<kind>, <retryable|permanent>]: <message>` biçiminde biçimlenir ve eşitlik `(kind, message, retryable)` üçlüsünü yapısal olarak karşılaştırır.
 
 ## W3C Trace Context yayılımı (`core.tracing.propagation`) {#w3c-trace-context-propagation-core-tracing-propagation}
 

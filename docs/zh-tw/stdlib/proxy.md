@@ -5,7 +5,7 @@ status: partial
 status_detail: "傘狀模組、負載平衡器、限流器與上游連線池套件在直譯器下屬於 regression-only；斷路器、健康檢查與重試套件則具部分覆蓋測試，尚待即時時鐘與上游傳輸測試夾具。"
 locale: "zh-tw"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "2c100717561bc111"
+canonicalSha256: "6acd09110ed2a450"
 slug: "/zh-tw/docs/stdlib/proxy"
 ---
 
@@ -24,7 +24,7 @@ slug: "/zh-tw/docs/stdlib/proxy"
 | 負載平衡器 | `core.net.proxy.loadbalancer` | `LoadBalancer`（`RoundRobin`、`Random`、`WeightedLeastConn`）、`UpstreamEntry`、`LbPool` |
 | 斷路器 | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`、`CircuitBreakerHandler` — 三態故障斷路器 |
 | 重試 | `core.net.proxy.retry` | `RetryLayer`、`RetryHandler`、`RetryBudget`、`NonIdempotentPolicy` |
-| 限流 | `core.net.proxy.rate_limit` | `RateLimiter`、`RateDecision`、`TokenBucket`、`LeakyBucket`、`SlidingWindow`、`KeyedRateLimiter` |
+| 限流 | `core.net.proxy.rate_limit` | `RateLimiter`、`RateDecision`、`TokenBucket`、`LeakyBucket`、`SlidingWindow`、`KeyedRateLimiter`、`LimiterFactory`、`DEFAULT_MAX_KEYS` |
 
 ## 上游連線池（`upstream_pool`） {#upstream-connection-pool-upstreampool}
 
@@ -200,18 +200,55 @@ fn check_quota(bucket: &mut TokenBucket) -> Bool {
 
 ### 鍵值化限流器（`KeyedRateLimiter`） {#keyed-limiters-keyedratelimiter}
 
+`KeyedRateLimiter<K: Hash + Eq, L>` 會在首次准許時依鍵值（例如用戶端 IP、租戶或 API 權杖）惰性建立獨立的限流器，並透過 [`core.collections.lru.LruCache<K, L>`](/zh-tw/docs/stdlib/collections#caches) 在 O(1) 時間內限制鍵值基數：
+
 ```verum
+public const DEFAULT_MAX_KEYS: Int = 65_536;
+
 public type LimiterFactory<L> is protocol {
     fn build(&self) -> L;
 };
 
 public type KeyedRateLimiter<K: Hash + Eq, L> is {
-    limiters: Map<K, L>,
-    factory:  Heap<dyn LimiterFactory<L>>,
+    limiters: LruCache<K, L>,
+    factory:  KeyedFactory<L>,
 };
 ```
 
-`KeyedRateLimiter<K, L>` 目前僅為無界 `Map<K, L>` 骨架，公開 `new(factory)`、`len(&self) -> Int` 與 `keys(&self) -> Int`。它**尚未**實作 LRU／容量逐出或 `try_admit` 分派方法。切勿在未包裝明確的鍵值上限或逐出層的情況下，將無界的每 IP 或每權杖映射暴露給不受信任的鍵值空間。
+| 方法 | 簽章 | 行為 |
+| --- | --- | --- |
+| `new` | `fn(factory: Heap<dyn LimiterFactory<L>>) -> KeyedRateLimiter<K, L>` | 以 `DEFAULT_MAX_KEYS`（`65_536`）容量建構鍵值化限流器 |
+| `with_max_keys` | `fn(factory: Heap<dyn LimiterFactory<L>>, max_keys: Int) -> KeyedRateLimiter<K, L>` | 以明確的 LRU 上限建構鍵值化限流器（`max_keys < 1` 會夾緊至 `1`） |
+| `from_fn` | `fn(builder: fn() -> L, max_keys: Int) -> KeyedRateLimiter<K, L>` | 從純建構函式建立鍵值化限流器，無須裝箱 `dyn LimiterFactory<L>` |
+| `try_admit` | `fn(&mut self, key: K, cost: UInt64, now: Instant) -> RateDecision` *(需要 `K: Hash + Eq + Clone`、`L: RateLimiter`)* | 更新最近使用順序並透過 `LruCache.get_mut` 委派至既有限流器；為未見過的鍵值惰性建立新限流器，並在達到 `max_keys` 時逐出最久未使用的鍵值 |
+| `len` / `keys` | `fn(&self) -> Int` | 回傳目前保留中的活躍鍵值數量 |
+| `max_keys` | `fn(&self) -> Int` | 回傳設定的 LRU 鍵值容量 |
+| `evictions` | `fn(&self) -> UInt64` | 回傳因 LRU 容量壓力而被逐出的鍵值累計次數 |
+| `contains_key` | `fn(&self, key: &K) -> Bool` | 檢查成員資格而不更動最近使用順序 |
+| `remove` | `fn(&mut self, key: &K) -> Bool` | 立即移除 `key`；若原本存在則回傳 `true` |
+| `clear` | `fn(&mut self)` | 捨棄所有追蹤的鍵值並重設 LRU 順序，同時保留 `evictions()` |
+
+```verum
+mount core.net.proxy.rate_limit.{
+    KeyedRateLimiter, TokenBucket, RateDecision, CHEAP_COST,
+};
+mount core.time.instant.{Instant};
+
+fn make_bucket() -> TokenBucket {
+    TokenBucket.new(10_u64, 5_u64)
+}
+
+fn admit_client(client_ip: Text) -> Bool {
+    let mut limiter: KeyedRateLimiter<Text, TokenBucket> =
+        KeyedRateLimiter.from_fn(make_bucket, 4_096);
+    match limiter.try_admit(client_ip, CHEAP_COST, Instant.now()) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_) => false,
+    }
+}
+```
+
+與獨立限流器相同，`KeyedRateLimiter` 屬於單一擁有者 `&mut self` 型別；在並行工作之間共用時，請以 `Shared<Mutex<KeyedRateLimiter<K, L>>>` 包裝。
 
 ## 在 Weft 管線中組合 {#composition-in-a-weft-pipeline}
 
@@ -253,6 +290,7 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 | 元件 | 同步模型 | 熱路徑成本 |
 | --- | --- | --- |
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | 單一擁有者 `&mut self`（無不可分割操作） | 整數算術 + 呼叫端提供的 `Instant` |
+| `KeyedRateLimiter.try_admit` | 單一擁有者 `&mut self`（共用時請以 `Shared<Mutex<...>>` 包裝） | O(1) 平均 `LruCache.get_mut` 觸碰 + 容量溢位時 O(1) LRU 逐出 |
 | `RateLimitLayer`（`weft.backpressure`） | 無鎖不可分割 CAS 迴圈（`AcqRel` / `Acquire`） | 次權杖不可分割補充 + CAS 提取 |
 | `CircuitBreakerLayer` | 共用不可分割變數（`Acquire` / `Release` / `AcqRel`） | `Closed` 狀態下一次不可分割狀態載入 |
 | `RetryBudget.try_consume` | 共用 `AtomicInt`（`AcqRel` fetch-sub，下溢時還原） | 每次重試嘗試一次不可分割 RMW |
@@ -264,7 +302,6 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 
 | 功能 | 目前狀態 |
 | --- | --- |
-| `KeyedRateLimiter` 分派與逐出 | 僅有無限映射骨架（`new`、`len`、`keys`）；尚無 `try_admit` 或 LRU 逐出 |
 | Maglev／一致性雜湊與二選一（power-of-two-choices） | 尚未實作 |
 | 單一上游連線上之 HTTP/2 多工 | 尚未實作 — `UpstreamPool` 每次僅租借一條 TCP 串流 |
 | `UpstreamPool` 內部 TLS 升級 | 僅限明文 TCP；請以 `core.net.tls.TlsStream` 包裝租借的串流 |

@@ -1,30 +1,24 @@
 ---
 sidebar_position: 11
 title: SPIFFE iş yükü kimliği
-description: "Weft'in TrustBundleProvider ve SpiffeAuthLayer bileşenlerini yapılandırın, HTTP kimlik bilgisi retlerini yorumlayın ve Principal eşleme semantiğini inceleyin."
+description: "Weft'in TrustBundleProvider, SpiffeAuthLayer, saf Verum JWT-SVID ve X.509-SVID doğrulayıcılarını yapılandırın, HTTP kimlik bilgisi retlerini yorumlayın ve Principal eşleme semantiğini inceleyin."
 status: unverified
-status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal ve AuthRejection core.net.weft.spiffe içinde uygulanmıştır; SVID kriptografik doğrulaması doğrulayıcı tümleşimi beklenirken şu anda kapalı (fail-closed) başarısız olur ve INVENTORY.md üzerinde ayrı bir uyumluluk satırı bulunmamaktadır."
+status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection ve saf Verum JWT-SVID ile X.509-SVID kriptografik doğrulayıcıları (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) core.net.weft.spiffe içinde uygulanmıştır; INVENTORY.md üzerinde ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "4b8f98e2ecf6ac7a"
+canonicalSha256: "fbc0a1db1fd50be6"
 slug: "/tr/docs/stdlib/net/weft/spiffe"
 ---
 
 # `core.net.weft.spiffe` {#core-net-weft-spiffe}
 
-`core.net.weft.spiffe`, SPIFFE iş yükü kimliğini `SpiffeAuthLayer<P>` ve
-`TrustBundleProvider` aracılığıyla bir Weft ara katman hattına tümleştirir.
-Tüm genel öğeler `core.net.weft` şemsiyesinden yeniden dışa aktarılır.
-
-:::warning{title="Geçerli kapalı başarısız (fail-closed) SVID doğrulama sınırlaması"}
-Her iki çalışma zamanı doğrulama giriş noktası (`core/net/weft/spiffe.vr`
-içindeki `runtime_validate_jwt_svid` ve `runtime_validate_x509_svid`) eşleşen
-bir güven paketi bulunduğunda şu anda **kapalı başarısız (fail closed)** olur
-ve `AuthRejection.InvalidCredential` döndürür. Sonuç olarak, kriptografik
-SVID doğrulaması bağlanana kadar `SpiffeAuthLayer` şu anda her isteği
-HTTP 401 (veya hiçbir güven paketi yüklenmediğinde 403) ile reddeder ve iç
-işleyiciye hiçbir doğrulanmış `Principal` ulaşmaz.
-:::
+`core.net.weft.spiffe`, hem JWT-SVID (`validate_jwt_svid` /
+`validate_jwt_svid_at`) hem de X.509-SVID (`validate_x509_svid` /
+`validate_x509_svid_at`) kimlik bilgileri için Halka 5 saf Verum
+kriptografik doğrulayıcılarıyla desteklenen `SpiffeAuthLayer<P>` ve
+`TrustBundleProvider` aracılığıyla SPIFFE iş yükü kimliğini bir Weft ara
+katman hattına tümleştirir. Tüm genel öğeler `core.net.weft` şemsiyesinden
+yeniden dışa aktarılır.
 
 ## Temel türler {#core-types}
 
@@ -49,20 +43,107 @@ public type TrustBundleProvider is protocol {
 - `SpiffeAuthLayer.jwt(provider)` ve `SpiffeAuthLayer.mtls(provider)`, `Shared<P>` içinde tek bir `TrustBundleProvider` sahipliğini alır. İşleyicileri `ServiceBuilder.layer(&auth)` aracılığıyla sarmalamak aynı sağlayıcı tutamacını paylaşır; böylece güven paketleri yerinde yenilenebilir.
 - `JwtBundle` ve `X509Bundle`, `core.security.spiffe.svid` içinden gelir.
 
+## Kriptografik SVID doğrulayıcıları {#cryptographic-svid-validators}
+
+Her iki ara katman kipi de uygulama kodunda veya belirlenimci birim
+testlerinde doğrudan çağrılabilen saf Verum Halka 5 doğrulayıcılarına
+devreder:
+
+```verum
+public fn validate_jwt_svid(token: &Text, bundle: &JwtBundle)
+    -> Result<Principal, AuthRejection>;
+
+public fn validate_jwt_svid_at(token: &Text, bundle: &JwtBundle, now_unix: Int)
+    -> Result<Principal, AuthRejection>;
+
+public fn validate_x509_svid(cert_pem: &Text, bundle: &X509Bundle)
+    -> Result<Principal, AuthRejection>;
+
+public fn validate_x509_svid_at(cert_pem: &Text, bundle: &X509Bundle, now_unix: Int)
+    -> Result<Principal, AuthRejection>;
+```
+
+`validate_jwt_svid` ve `validate_x509_svid`, son kullanma süresini geçerli
+duvar saati epoch zamanına (`core.time.system_time.epoch_seconds()`) göre
+değerlendirir. Bunların `*_at` karşılıkları, saate bağımlı olmadan
+belirlenimci doğrulama için açık bir Unix zaman damgası (`now_unix: Int`)
+kabul eder.
+
+### JWT-SVID doğrulaması (`validate_jwt_svid` / `validate_jwt_svid_at`) {#jwt-svid-validation-validatejwtsvid-validatejwtsvidat}
+
+1. **Başlık ve algoritma zorunluluğu**: JWS korumalı başlığını
+   `core.security.jwt.decode_header_only` ile çözer, `alg=none`
+   (`JwtError.AlgNone`), simetrik HMAC ve EdDSA dışındaki tüm algoritmaları
+   reddederek yalnızca `JwtAlgorithm.EdDSA` kabul eder.
+2. **RFC 7517 Ed25519 JWKS ayrıştırma**: `bundle.jwks()` içeriğini katı JSON
+   kod çözme (`core.encoding.json.decode_bytes_strict`, 1 MiB ile sınırlı)
+   ile ayrıştırır ve genel `"kty": "OKP"` / `"crv": "Ed25519"` anahtarlarını
+   çıkarır (isteğe bağlı `"alg": "EdDSA"` ve `"use": "sig"` alanlarına uyar,
+   kurallı 43 karakterlik dolgusuz base64url 32 baytlık `"x"` genel anahtar
+   malzemesini doğrular ve yinelenen `"kid"` girdilerini veya özel anahtar
+   alanı `"d"` içeren herhangi bir JWK'yi reddeder). Anahtar seçimi başlığın
+   `kid` değerini eşleştirir veya tek anahtarlı bir pakette tek anahtara geri
+   döner; bozuk paketler, bilinmeyen `kid` veya belirsiz çok anahtarlı
+   aramalar `AuthRejection.UntrustedSource` döndürür.
+3. **EdDSA imzası ve zaman doğrulaması**: kompakt JWS'yi
+   `VerifyOptions.new([JwtAlgorithm.EdDSA], now_unix, 60)` (`exp` ve `nbf`
+   üzerinde 60 saniyelik saat kayması payı) ile `core.security.jwt.verify_compact`
+   üzerinden kriptografik olarak doğrular.
+4. **Zorunlu SPIFFE hak talepleri ve güven alanı bağlaması**: sayısal bir
+   `exp` hak talebi (süresi dolmuş belirteçleri `AuthRejection.Expired` ile
+   reddeder) ve `SpiffeId.parse` ile ayrıştırılabilir bir dizge `sub` hak
+   talebi gerektirir. `spiffe_id.is_member_of(bundle.trust_domain())`
+   koşulunu doğrular; güven alanı uyuşmazlığında `AuthRejection.UntrustedSource`
+   döndürür.
+5. **Principal oluşturma**: dizge, tamsayı ve Boole üst düzey JWT hak
+   taleplerini `Principal.claims` (`Map<Text, Text>`, ilk görülen anahtar
+   kazanır) içine kopyalar ve `exp` süresine kalan ömürden `Principal.expires_at`
+   alanını ayarlar.
+
+### X.509-SVID doğrulaması (`validate_x509_svid` / `validate_x509_svid_at`) {#x-509-svid-validation-validatex509svid-validatex509svidat}
+
+1. **PEM zinciri ve DER kod çözme**: yaprak ve isteğe bağlı ara sertifikaları
+   `Certificate.from_pem_chain(cert_pem)` ile PEM'den çözer ve her sertifikayı
+   `core.security.x509.certificate.parse_certificate` ile ayrıştırır.
+2. **SPIFFE yaprak denetimleri**: `BasicConstraints cA=TRUE` (`leaf.is_ca()`)
+   taşıyan herhangi bir yaprak sertifikasını reddeder, `leaf.allows_client_auth()`
+   gerektirir (EKU yok veya `clientAuth` / `anyExtendedKeyUsage` izin veriyor)
+   ve `leaf.uri_sans()` içinde `bundle.trust_domain()` alanına ait bir `SpiffeId`
+   olarak ayrıştırılabilir **tam olarak bir** URI SAN bulunmasını gerektirir
+   (uyuşmayan bir güven alanı için `AuthRejection.UntrustedSource` döndürür).
+3. **RFC 5280 §6.1 yol oluşturma ve doğrulama**: `bundle.cas()` öğelerini
+   `core.security.x509.trust_store.TrustStore` içine yükler,
+   `core.security.x509.path_building.build_paths(&leaf, &intermediates, &trust)`
+   ile aday zincirleri oluşturur ve imzaları, geçerlilik aralıklarını,
+   veren/konu DN zincirlemesini, CA/keyCertSign/pathLen sınırlarını, ad
+   kısıtlarını ve kritik uzantıları doğrulamak için
+   `core.security.x509.path_validation.validate_path`
+   (`input_default(chain, now_unix)`) çalıştırır. Hiçbir aday yol
+   doğrulanmazsa, herhangi bir `PathError.Expired` hatası
+   `AuthRejection.Expired` değerine ve diğer doğrulama hataları
+   `AuthRejection.InvalidCredential` değerine eşlenir.
+4. **Principal oluşturma**: `leaf.validity_unix_bounds()` (`notAfter`)
+   üzerinden `expires_at` alanını türetir ve `Principal.claims` alanını
+   `"spiffe.trust_domain"` ve `"spiffe.path"` ile doldurur.
+
 ## İstek işleme ve HTTP ret eşlemesi {#request-handling-and-http-rejection-mapping}
 
-- **`AuthMode.Jwt`**: `authorization` başlığını okur ve `Bearer ` ön ekini gerektirir.
-- **`AuthMode.Mtls`**: `x-weft-client-cert` içinden eş sertifika metnini okur (yalnızca güvenilen bir TLS sonlandırıcı tarafından temizlenip doldurulmadıkça bu başlığı doğrulanmamış girdi olarak ele alın).
+- **`AuthMode.Jwt`**: `authorization` başlığını okur, `Bearer ` ön ekini
+  gerektirir ve `provider.jwt_bundle()` karşısında `validate_jwt_svid` çağırır.
+- **`AuthMode.Mtls`**: `x-weft-client-cert` içinden PEM sertifika zincirini
+  okur ve `provider.x509_bundle()` karşısında `validate_x509_svid` çağırır
+  (yalnızca güvenilen bir TLS sonlandırıcı tarafından temizlenip doldurulmadıkça
+  bu başlığı doğrulanmamış girdi olarak ele alın).
 - Başarılı doğrulamada `SpiffeAuthHandler`, iç işleyiciyi çağırmadan önce `x-weft-spiffe-id` başlığını `principal.spiffe_id().to_uri()` ile damgalar.
 - Reddetmede `SpiffeAuthHandler<P, H>` tamamlanmış bir HTTP `Response` döndürür (`Handler.Error = H.Error` korunur):
 
 | İstek koşulu | `AuthRejection` varyantı | HTTP durumu | Yanıt gövdesi |
 | --- | --- | :---: | --- |
 | Gerekli başlık eksik | `MissingCredential` | `401` | `missing credential` |
-| JWT başlığında `Bearer ` ön eki eksik | `InvalidCredential` | `401` | `invalid credential` |
-| Kimlik bilgisi mevcut, eşleşen güven paketi yok | `UntrustedSource` | `403` | `untrusted issuer` |
-| Kimlik bilgisi ve eşleşen güven paketi mevcut (geçerli kapalı başarısız yolu) | `InvalidCredential` | `401` | `invalid credential` |
-| Süresi dolmuş SVID | `Expired` | `401` | `credential expired` |
+| JWT başlığında `Bearer ` ön eki eksik, `alg=none` veya desteklenmeyen algoritma kullanıyor, EdDSA doğrulamasından geçemiyor ya da `exp`/`sub` eksik/bozuk | `InvalidCredential` | `401` | `invalid credential` |
+| X.509 PEM/DER bozuk, yaprak `cA=TRUE` içeriyor, EKU `clientAuth` izni vermiyor, URI SAN sayısı 1 değil veya geçersiz SPIFFE kimliği ya da RFC 5280 §6.1 yol doğrulaması başarısız | `InvalidCredential` | `401` | `invalid credential` |
+| Süresi dolmuş JWT-SVID (`exp` 60 sn payını aşmış) veya süresi dolmuş X.509-SVID sertifika zinciri | `Expired` | `401` | `credential expired` |
+| Güven paketi yok/bozuk, JWK `kid` bilinmiyor/belirsiz, paket CA'sına X.509 yolu yok veya SPIFFE kimliği `bundle.trust_domain()` dışında | `UntrustedSource` | `403` | `untrusted issuer` |
 
 `AuthRejection`, `http_status(&self) -> Int`, `public_message(&self) -> Text`
 yöntemlerini sunar ve `IntoResponse` uygular.
@@ -132,6 +213,7 @@ async fn run_spiffe_server(bundles: StaticBundles) -> Result<(), Text> {
 
 ## Ayrıca bkz. {#see-also}
 
+- [`core.security.spiffe`](/tr/docs/stdlib/security/spiffe) — `SpiffeId`, `X509Svid`, `JwtSvid`, güven paketleri ve `X509Certificate.{allows_client_auth, uri_sans}` yardımcıları.
 - [İşleyici ve FromRequest çıkarıcıları](./handler)
 - [Service / Layer / ServiceBuilder](./service)
 - [Hata modeli](./error)

@@ -5,7 +5,7 @@ description: "Descrições de regras de bootstrap no lado do Verum, seu manifest
 slug: "/pt-br/docs/verification/kernel-v0"
 locale: "pt-br"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "db0f07c57e84b569"
+canonicalSha256: "e7fce2c2b8d8a1f3"
 ---
 
 # `kernel_v0` — a metateoria de bootstrap do Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -76,7 +76,7 @@ ponta:
 
 | Componente | Contribuição de confiança |
 |---|---|
-| Módulo `proof_checker` | Verificador de CoC estendido (Π/Σ/Id com polimorfismo de universos) — 13 regras, `infer` + `check` bidirecionais |
+| Módulo `proof_checker` | Verificador de CoC estendido (Π/Σ/Id, indutivos indexados de primeira ordem e definições locais transparentes com polimorfismo de universos) — 17 regras, `infer` + `check` bidirecionais |
 | Código-fonte Verum `kernel_v0/` | Espelho de 10 regras auditável manualmente; um arquivo por regra mais lemas de solidez |
 | Verificador de manifesto | Verificação estrutural de tipos + limpeza de auditoria do manifesto + pegada de metassolidez + despacho estrito por regra de intrínsecos |
 
@@ -103,7 +103,7 @@ de política.
 
 ## 5. O layout de arquivos {#5-the-file-layout}
 
-```
+```text
 core/verify/kernel_v0/
 ├── README.md                 ← visão geral arquitetural
 ├── mod.vr                    ← agregador do módulo
@@ -112,7 +112,6 @@ core/verify/kernel_v0/
 ├── judgment.vr               ← julgamento Γ ⊢ t : T (boa tipagem)
 ├── soundness.vr              ← lema de solidez de nível superior
 ├── rules/
-│   ├── mod.vr                ← agregador de regras
 │   ├── k_var.vr              ← K-Var
 │   ├── k_univ.vr             ← K-Univ
 │   ├── k_pi_form.vr          ← K-Pi-Form
@@ -124,6 +123,7 @@ core/verify/kernel_v0/
 │   ├── k_fwax.vr             ← K-FwAx
 │   └── k_pos.vr              ← K-Pos
 └── lemmas/
+    ├── README.md             ← visão geral dos lemas
     ├── mod.vr                ← agregador de lemas
     ├── beta.vr               ← confluência β (lema de Newman)
     ├── eta.vr                ← confluência η

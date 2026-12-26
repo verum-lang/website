@@ -4,7 +4,7 @@ title: Panduan praktis pengujian
 description: "Dokumentasi Verum: Panduan praktis pengujian."
 locale: "id"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "dd02b68203500900"
+canonicalSha256: "8dfe7dcf61791037"
 slug: "/id/docs/tutorials/testing-walkthrough"
 ---
 
@@ -86,7 +86,7 @@ Jalankan:
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, threads=4)
+running 1 test (tier=aot, threads=2)
 test reverse::reverse_hello ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
@@ -335,10 +335,14 @@ Tingkat bawaan adalah AOT. Gunakan `--interp` untuk umpan balik cepat selama pen
 verum test --interp                       # siklus pengembangan
 verum test --interp --filter title_case   # fokus pada satu area
 verum test --aot                          # pemeriksaan prapenggabungan
-verum test --aot --coverage               # hasilkan berkas profraw
+verum test --aot --coverage               # instrumentasikan penghitung entri per fungsi
 ```
 
-Pengujian properti **selalu** berjalan melalui interpreter terlepas dari `--tier` — lihat **[Perkakas → Pengujian properti](/id/docs/tooling/property-testing#how-a-property-is-run)**.
+`--coverage` menginstrumentasikan biner pengujian AOT dengan penghitung entri
+per fungsi dan melaporkan berapa banyak fungsi yang diinstrumentasikan (ekspor
+ke format eksternal seperti `.profraw` / `llvm-cov` belum diimplementasikan).
+Pengujian properti **selalu** berjalan melalui interpreter terlepas dari `--tier`
+— lihat **[Perkakas → Pengujian properti](/id/docs/tooling/property-testing#how-a-property-is-run)**.
 
 ## Langkah 9 — mengintegrasikannya ke CI {#step-9-wire-it-into-ci}
 

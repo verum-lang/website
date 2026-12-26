@@ -5,7 +5,7 @@ description: "Klien Redis serbaguna pada Cincin 5 — kodek RESP2/RESP3, pool kl
 status: regression-only
 locale: "id"
 canonicalId: "stdlib/redis"
-canonicalSha256: "f37a04cbb98100be"
+canonicalSha256: "5ba8be8de5d2cf77"
 slug: "/id/docs/stdlib/redis"
 ---
 
@@ -96,7 +96,7 @@ Setiap pemanggilan `exec`, `exec_bytes`, atau `exec_pipeline` memperoleh satu iz
 
 ### `RedisError` {#rediserror}
 
-`RedisError` mengimplementasikan `Display` dan `Debug`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }`, dan `Backend(Text)`.
+`RedisError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }`, dan `Backend(Text)`.
 
 ## Perintah bertipe (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
@@ -299,7 +299,7 @@ Kelima pembantu bersifat `async` dan diekspor ulang di `core.redis`:
 
 - **Pengodean:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Pendekodean:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, dan `Cursor.remaining_bytes(&self) -> List<Byte>`. Membatasi kedalaman persarangan pada 64 dan string massal pada 512 MiB.
-- **`RespError` (8 varian, `Display` + `Debug`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 varian, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Status {#status}
 

@@ -3,7 +3,7 @@ title: Elm döngüsüyle basit bir TUI
 description: "Model / update / view — core.term ile etkileşimli bir sayaç."
 locale: "tr"
 canonicalId: "cookbook/tui"
-canonicalSha256: "a7f49f744395e277"
+canonicalSha256: "855502c851096642"
 slug: "/tr/docs/cookbook/tui"
 ---
 
@@ -121,8 +121,10 @@ alanlar `core.term.layout` ile bölünür.
 
 Uçbirim girdisi (klavye, fare, yeniden boyutlandırma, yapıştırma, odak)
 `handle_event(&self, event: Event) -> Maybe<Self.Msg>` üzerinden gelir.
-Zaman tabanlı ve akış tabanlı kaynaklar ise `core.term.app.subscription.interval(1.secs(), on_tick)`,
-`every`, `once`, `sub_from_stream` ve `sub_batch` ile
+Zaman tabanlı ve akış tabanlı kaynaklar ise
+`core.term.app.subscription.{interval, every, once, from_stream, batch}`
+(`core.term.app` üzerinden `interval`, `every`, `once`, `sub_from_stream`
+ve `sub_batch` olarak yeniden dışa aktarılır) ile
 `subscriptions(&self) -> Subscription<Self.Msg>` kullanır.
 
 ### Araçları katmanlama {#layering-widgets}

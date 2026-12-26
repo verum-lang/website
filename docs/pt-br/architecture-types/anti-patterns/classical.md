@@ -5,7 +5,7 @@ description: "Os dez primeiros antipadrões do ATS-V: disciplina de capacidades,
 slug: "/pt-br/docs/architecture-types/anti-patterns/classical"
 locale: "pt-br"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "0317d19613f3f533"
+canonicalSha256: "3b834e9daff1f655"
 ---
 
 # Núcleo de capacidades e composição (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -134,7 +134,7 @@ responsabilidade compartilhada para um terceiro cog.
 **Severidade:** erro · **Fase:** arch-check · **Faixa:** núcleo
 
 **Predicado.** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`.
-Compatibilidade de níveis (conforme `Tier::compatible_with` / `tier_compatible_with`):
+Compatibilidade de níveis (conforme `tier_compatible_with` e `verum_kernel::arch::Tier::compatible_with` no núcleo):
 
 - Composições no mesmo nível são sempre compatíveis.
 - Um `MultiTier(allowed)` é compatível com todo nível em `allowed`.
@@ -250,7 +250,7 @@ explicitamente ao chamador via `@quantity(1)`.
 Um artefato de posto mais alto não pode citar um de posto estritamente
 inferior (uma violação dispara sempre que
 `citing.lifecycle.rank() > cited.lifecycle.rank()`). A classificação é fixa
-(conforme `Lifecycle::rank` / `lifecycle_rank`):
+(conforme `lifecycle_rank` e `verum_kernel::arch::Lifecycle::rank` no núcleo):
 
 `Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3) > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)`.
 
@@ -293,12 +293,12 @@ companheira AT-2 de fechamento `check_theorem_cve_required_v` emite
 independentemente de `strict` (consulte
 [Ciclo de vida §4.1](../primitives/lifecycle.md) e
 [Fechamento de red-team](../red-team.md)). Como
-`AntiPatternCode::CveIncomplete` é classificado como uma obrigação não
+`AntiPatternCode.CveIncomplete` é classificado como uma obrigação não
 cumprida (`is_unmet_obligation()`), a compilação comum o exibe como um
 aviso com o mesmo código estável, enquanto `verum arch check --strict` e
 `verum audit` o tratam como um erro de falha. Observe também que
 `@arch_module(strict: true)` exige todos os três eixos CVE no momento da
-análise sintática (`ArchParseError::MissingRequired`).
+análise sintática (`ArchParseError.MissingRequired`).
 
 **Por que importa.** O fechamento CVE é o contrato operacional de
 engenharia: toda afirmação tem uma testemunha construtiva, um mecanismo de

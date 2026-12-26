@@ -4,7 +4,7 @@ title: 一個服務，展現所有特性
 description: 使用 Verum 具備而多數語言沒有的特性所建構的套件登錄庫——每一項特性皆因真實規則而存在。
 locale: "zh-tw"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "9de46e245b328168"
+canonicalSha256: "2a47cf1b54d0705f"
 slug: "/zh-tw/docs/guides/one-service-every-feature"
 ---
 
@@ -12,7 +12,7 @@ slug: "/zh-tw/docs/guides/one-service-every-feature"
 
 套件登錄庫是觀察 Verum 用武之地的絕佳場景。它具有至關重要且易於陳述的規則：已發佈的版本絕不倒退、上傳權杖只能花用一次、簽章必須被記錄、時間是輸入而非環境中隱含的事實。以下每一條規則皆透過型別系統表達或由編譯器證明，且每個章節都會說明採用替代方案原本會付出的代價。
 
-這裡沒有任何紙上談兵的願景——所有程式碼皆已編譯並實際執行。
+這裡沒有任何紙上談兵的願景——以下程式碼片段節錄自一個已編譯且可執行的套件登錄庫服務，僅在與所展示特性無關處省略了儲存層與輔助樣板程式碼。
 
 ## 不變量存在於型別之中 {#the-invariant-lives-in-the-type}
 
@@ -115,7 +115,7 @@ pure fn c() -> Int { spawn { 1 }; 2 }        E503 … side effects: Spawns
 pure fn d(x: &mut Int) -> Int { *x = 1; 1 }  E503 … side effects: Mutates
 ```
 
-請注意*不會*被拒絕的情況：`pure fn` 可以對自身的區域變數賦值。將結果累積進 `let mut acc` 的迴圈，與將其展開前對應的摺疊（fold）運算同樣純粹，因為沒有任何呼叫端能觀察到該區域變異。計算屬性追蹤的是可觀察的副作用，而非語法形式。
+請注意*不會*被拒絕的情況：`pure fn` 可以對自身的區域變數賦值。將結果累積進 `let mut acc` 的迴圈，與將其展開前對應的摺疊（fold）運算同樣純粹，因為沒有任何呼叫端能觀察到該區域變異。計算屬性追蹤的是可觀察的副作用，而非語法層面的可變性。
 
 在 Haskell 中，這種分層必須透過單子轉換器（monad transformer）手動建構。而在這裡，它是由編譯器自動推斷的，並會對照該推斷結果來檢查標註。
 
@@ -203,6 +203,8 @@ theorem minor_outranks_any_patch(major: Int, minor: Int, patch: Int)
 Verum 將其改為針對每個參考所做的決定，並提供安全的預設值：
 
 ```verum
+type Blob is { name: Text, size: Int };
+
 // Tier 0 —— 無須多寫任何標註，參考預設具備世代檢查
 pure fn describe(b: &Blob) -> Text { b.name }
 
@@ -220,7 +222,7 @@ pure fn size_of(b: &checked Blob) -> Int { b.size }
 
 ```verum
 fn leak() -> &checked Blob {
-    let local = Blob { size: 1 };
+    let local = Blob { name: "pkg", size: 1 };
     &checked local        // error<E312>: `local` 生命週期不足
 }
 ```

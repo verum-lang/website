@@ -5,7 +5,7 @@ description: "ATS-V 架構型別系統程式庫 — 正準原語、智慧建構�
 status: regression-only
 locale: "zh-tw"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "f9aa41ca948c65fd"
+canonicalSha256: "59f8bbf8112d29f9"
 slug: "/zh-tw/docs/stdlib/architecture"
 ---
 
@@ -70,7 +70,7 @@ fn check_arch_invariants() {
 
 ### 強制檢查範圍 {#enforcement-scope}
 
-- **標準程式庫涵蓋率閘道：** `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的跨側對齊測試 `pin_universal_arch_module_coverage_in_core` 會走訪 `core/` 底下的 `.vr` 檔案，並檢查每個帶有 `module core;` 或 `module core.<path>;` 檔案標頭的檔案。每個此類模組邊界皆必須帶有單一且通過剖析的有效 `@arch_module(...)` 宣告。
+- **標準程式庫涵蓋率閘道：** 整個 `core/` 的 `@arch_module(...)` 證明涵蓋率已臻完整——每個帶有 `module core;` 或 `module core.<path>;` 檔案標頭的 `.vr` 檔案皆宣告了單一且通過剖析的有效 `@arch_module(...)` 模組邊界，並由 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的跨側對齊測試 `pin_universal_arch_module_coverage_in_core` 持續強制檢查。
 - **排除或拒絕的項目：** 沒有 `module core...;` 標頭的檔案不會受該標準程式庫涵蓋率閘道檢查。提及 `@arch_module` 的註解、置於函式上的屬性，以及置於內聯子模組上的屬性，皆不算作檔案層級的宣告。同一模組邊界上重複的 `@arch_module(...)` 屬性，或單一屬性內重複的欄位名稱，皆會被視為重複宣告而遭拒絕。
 - **未加註解的使用者模組：** 在編譯期間，沒有 `@arch_module(...)` 宣告的模組會取得 `shape_default_for_unannotated()`，並在寬鬆模式（`strict: false`）下無條件通過檢查。
 - **檢查範圍：** 涵蓋率閘道僅驗證屬性是否存在及其引數語法；它並不建立模組架構分析的功能正確性或完備性。
@@ -142,7 +142,7 @@ module core.sys.windows.winerror;
 
 ### `ArchParseError` {#archparseerror}
 
-`core.architecture.parse` 公開了五變體列舉型別 `ArchParseError` 以及 `arch_parse_error_tag(e: ArchParseError) -> Text`：
+`core.architecture.parse` 公開了實作 `Display`、`Debug`、`PartialEq` 與 `Eq` 的五變體列舉型別 `ArchParseError`，以及 `arch_parse_error_tag(e: ArchParseError) -> Text`：
 
 | 變體 | `arch_parse_error_tag` | 觸發時機 |
 | --- | --- | --- |

@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Documentação do Verum: Auditorias de consistência de coordenadas e solidez de frameworks."
 locale: "pt-br"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "f77e6a2b6c646b53"
+canonicalSha256: "ca8fd70c6dd1c336"
 slug: "/pt-br/docs/verification/coord-consistency-audit"
 ---
 
@@ -15,55 +15,63 @@ provam proposições, não estabelecem consistência e não substituem a verific
 
 | Auditoria | Entradas | O que ela expõe |
 |---|---|---|
-| `verum audit --framework-soundness` | Sintaxe de proposições de axiomas públicos | Literal `true` e conjunções compostas inteiramente por `true` |
+| `verum audit --framework-soundness` | Sintaxe de proposições de axiomas e honestidade de contratos | Marcadores literais `true`, ecos `requires == ensures` ou de pré-condição contraditória e erros de análise sintática |
 | `verum audit --coord-consistency` | Citações de framework e anotações de verificação | Anotações de verificação sem linhagem de framework registrada, além de classificações de coordenadas |
 
 Ambos os comandos suportam saída em texto e JSON na saída padrão. Redirecione o JSON
 quando um arquivo de relatório for necessário. A auditoria de coordenadas falha em linhas com framework
-ausente; a auditoria de frameworks relata classificações sem falhar em marcadores reservados.
+ausente; a auditoria de frameworks falha em erros de análise sintática (arquivos `.vr`
+inanalisáveis nunca são ignorados silenciosamente) e relata classificações de axiomas
+sem falhar em marcadores reservados.
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 
-Percorre cada `public axiom` no projeto e classifica sua
-**proposição** (a conjunção requires-AND-ensures do analisador sintático armazenada
-em `AxiomDecl::proposition: Heap<Expr>`):
+Percorre cada declaração `axiom` no projeto e classifica sua proposição e
+cláusulas de contrato via `check_axiom_honesty` e `expr_is_trivially_true`:
 
-| Classificação | Definição | O que significa |
-|---|---|---|
-| `sound` | a proposição não é um literal `true` nem uma conjunção composta inteiramente por `true` | Uma classificação sintática; veracidade e consistência não são estabelecidas |
-| `trivial-placeholder` | a proposição é apenas `Literal::Bool(true)` (ou uma cadeia AND de literais `true`) | A proposição não carrega nenhuma afirmação além de `true`; revise o significado pretendido |
+| Classificação | Chave JSON `totals` | Definição | O que significa |
+|---|---|---|---|
+| `sound` | `sound` | Proposição não trivial sem eco de suposição nem pré-condições contraditórias | Uma classificação sintática; veracidade e consistência não são estabelecidas |
+| `trivial-placeholder` | `trivial_placeholder` | A proposição é `true` (ou uma cadeia `&&` de literais `true`) ou sinalizada como contrato trivial | A proposição não carrega nenhuma afirmação além de `true`; revise o significado pretendido |
+| `tautological-echo` | `tautological_echo` | `requires == ensures` (eco de suposição) ou cláusulas `requires` contraditórias | O axioma é vacuosamente verdadeiro pela forma do contrato; fortaleça-o ou reformule-o |
 
-A implementação é `expr_is_trivially_true` em
-`crates/verum_cli/src/commands/audit.rs`. Ela não invoca as verificações de
-`AxiomRegistry::register` do núcleo. Até mesmo o literal `false` recebe a classificação `sound`
-porque não é uma expressão `true` trivial; esse rótulo não é
-um veredito de prova.
+A implementação reside em `crates/verum_cli/src/commands/audit.rs`
+(`audit_framework_soundness_with_format` e `expr_is_trivially_true`), chamando
+`verum_verification::contract_honesty::check_axiom_honesty`. Ela não invoca as
+verificações de `AxiomRegistry::register` do núcleo. Até mesmo o literal `false`
+recebe a classificação `sound` porque não é uma expressão `true` trivial nem um
+eco de suposição; esse rótulo não é um veredito de prova.
 
-### Saída ilustrativa {#illustrative-output}
+### Saída ilustrativa {#framework-soundness-output}
 
 ```text
 $ verum audit --framework-soundness
 --> Framework-soundness audit (corpus-side K-FwAx light gate)
-scanned 33 files, 85 axioms classified
+scanned 33 files (33 parsed, 0 parse errors), 85 axioms classified
   sound                   38
   trivial_placeholder     47
+  tautological_echo       0
 
-trivial-placeholder axioms (consider strengthening or promoting to @theorem):
+trivial-placeholder axioms (consider strengthening or promoting to theorem):
   msfs_definition_7_5_lawvere_scope                            [msfs] in theorems/msfs/07_five_axis/...
   msfs_theorem_5_1_proof_template                              [msfs] in theorems/msfs/05_afnt_alpha/...
   ... (etc.)
 ```
 
-### Esquema JSON (v1) {#json-schema-v1}
+### Esquema JSON (v2) {#json-schema-v2}
 
 ```jsonc
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "scanned_files": 33,
+  "parsed_files": 33,
+  "parse_errors": 0,
+  "parse_error_details": [],
   "total_axioms": 85,
   "totals": {
     "sound": 38,
-    "trivial_placeholder": 47
+    "trivial_placeholder": 47,
+    "tautological_echo": 0
   },
   "rows": [
     {
@@ -105,7 +113,7 @@ mais forte de seu tipo e corpo, de modo que um apelido não possa apagá-lo.
 Axiomas sem anotação e chamadores sem uma coordenada de teorema não recebem essa
 verificação de política de coordenadas; uma classificação de auditoria por si só não estabelece a validade da prova.
 
-### Saída ilustrativa {#illustrative-output-1}
+### Saída ilustrativa {#coord-consistency-output}
 
 ```text
 $ verum audit --coord-consistency
@@ -153,10 +161,10 @@ não nulo em um corpus que contenha tais marcadores).
 
 * **[Auditoria de honestidade de provas](./proof-honesty.md)** — percorredor `verum audit
   --proof-honesty` para classificação de forma de corpos de prova.
-* **[`verum audit --coord`](./msfs-coord)** — coordenada MSFS
+* **[`verum audit --coord`](./msfs-coord.md)** — coordenada MSFS
   `(Framework, ν, τ)` por teorema (o substrato que esta auditoria
   valida).
-* **[`verum audit --coherent`](./actic-dual)** — coerência operacional
+* **[`verum audit --coherent`](./coherence.md)** — coerência operacional
   (correspondência α-cert ⟺ ε-cert).
-* **[Núcleo confiável](./trusted-kernel)** — o núcleo LCF +
+* **[Núcleo confiável](./trusted-kernel.md)** — o núcleo LCF +
   portão de admissão `K-FwAx` no módulo `axiom`.

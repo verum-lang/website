@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Verum belgeleri: Koordinat tutarlılığı + çerçeve sağlamlığı denetimleri."
 locale: "tr"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "f77e6a2b6c646b53"
+canonicalSha256: "ca8fd70c6dd1c336"
 slug: "/tr/docs/verification/coord-consistency-audit"
 ---
 
@@ -15,54 +15,64 @@ kanıtlamaz, tutarlılık kurmaz veya kanıt denetiminin yerini almaz.
 
 | Denetim | Girdiler | Ortaya çıkardıkları |
 |---|---|---|
-| `verum audit --framework-soundness` | Genel aksiyom önerme sözdizimi | Sabit `true` ve bütünüyle `true` değerlerinden oluşan birleşimler |
+| `verum audit --framework-soundness` | Aksiyom önerme sözdizimi ve sözleşme dürüstlüğü | Sabit `true` yer tutucuları, `requires == ensures` veya çelişkili ön koşul yankıları ve ayrıştırma hataları |
 | `verum audit --coord-consistency` | Çerçeve atıfları ve doğrulama ek açıklamaları | Kayıtlı çerçeve soyu olmayan doğrulama ek açıklamaları ve koordinat sınıflandırmaları |
 
 Her iki komut da standart çıktıda metin ve JSON çıktısını destekler. Rapor dosyası
 gerektiğinde JSON çıktısını yönlendirin. Koordinat denetimi eksik-çerçeve satırlarında
-hata verir; çerçeve denetimi ise yer tutucularda hata vermeden sınıflandırmaları bildirir.
+hata verir; çerçeve denetimi ise ayrıştırma hatalarında hata verir (ayrıştırılamayan `.vr`
+dosyaları hiçbir zaman sessizce atlanmaz) ve yer tutucularda hata vermeden aksiyom
+sınıflandırmalarını bildirir.
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 
-Projedeki her `public axiom` bildirimini dolaşır ve **önermesini** (ayrıştırıcının
-`AxiomDecl::proposition: Heap<Expr>` üzerinde sakladığı requires-VE-ensures birleşimi)
+Projedeki her `axiom` bildirimini dolaşır ve `check_axiom_honesty` ile
+`expr_is_trivially_true` aracılığıyla önermesini ve sözleşme yan tümcelerini
 sınıflandırır:
 
-| Sınıflandırma | Tanım | Anlamı |
-|---|---|---|
-| `sound` | önerme sabit `true` veya bütünüyle `true` değerlerinden oluşan bir birleşim değildir | Sözdizimsel bir sınıflandırmadır; doğruluk ve tutarlılık kurulmuş değildir |
-| `trivial-placeholder` | önerme yalnızca `Literal::Bool(true)` (veya `true` sabitlerinden oluşan bir VE-zinciri) biçimindedir | Önerme `true` dışında bir iddia taşımaz; amaçlanan anlamını gözden geçirin |
+| Sınıflandırma | JSON `totals` anahtarı | Tanım | Anlamı |
+|---|---|---|---|
+| `sound` | `sound` | Varsayım yankısı veya çelişkili ön koşullar içermeyen önemsiz olmayan önerme | Sözdizimsel bir sınıflandırmadır; doğruluk ve tutarlılık kurulmuş değildir |
+| `trivial-placeholder` | `trivial_placeholder` | Önerme `true` (veya `true` sabitlerinden oluşan bir `&&` zinciri) biçimindedir ya da önemsiz bir sözleşme olarak işaretlenmiştir | Önerme `true` dışında bir iddia taşımaz; amaçlanan anlamını gözden geçirin |
+| `tautological-echo` | `tautological_echo` | `requires == ensures` (varsayım yankısı) veya çelişkili `requires` yan tümceleri | Aksiyom sözleşme biçimi gereği boşsal olarak doğrudur; güçlendirin veya yeniden ifade edin |
 
-Gerçekleme `crates/verum_cli/src/commands/audit.rs` içindeki `expr_is_trivially_true`
-işlevidir. Çekirdeğin `AxiomRegistry::register` denetimlerini çağırmaz. Sabit `false` bile
-önemsiz bir `true` ifadesi olmadığı için `sound` sınıflandırmasını alır; bu etiket
-bir kanıt hükmü değildir.
+Gerçekleme `crates/verum_cli/src/commands/audit.rs` içinde yer alır
+(`audit_framework_soundness_with_format` ve `expr_is_trivially_true`) ve
+`verum_verification::contract_honesty::check_axiom_honesty` işlevini çağırır.
+Çekirdeğin `AxiomRegistry::register` denetimlerini çağırmaz. Sabit `false` bile
+ne önemsiz bir `true` ifadesi ne de bir varsayım yankısı olmadığı için `sound`
+sınıflandırmasını alır; bu etiket bir kanıt hükmü değildir.
 
-### Örnek çıktı {#illustrative-output}
+### Örnek çıktı {#framework-soundness-output}
 
 ```text
 $ verum audit --framework-soundness
 --> Framework-soundness audit (corpus-side K-FwAx light gate)
-scanned 33 files, 85 axioms classified
+scanned 33 files (33 parsed, 0 parse errors), 85 axioms classified
   sound                   38
   trivial_placeholder     47
+  tautological_echo       0
 
-trivial-placeholder axioms (consider strengthening or promoting to @theorem):
+trivial-placeholder axioms (consider strengthening or promoting to theorem):
   msfs_definition_7_5_lawvere_scope                            [msfs] in theorems/msfs/07_five_axis/...
   msfs_theorem_5_1_proof_template                              [msfs] in theorems/msfs/05_afnt_alpha/...
   ... (etc.)
 ```
 
-### JSON şeması (v1) {#json-schema-v1}
+### JSON şeması (v2) {#json-schema-v2}
 
 ```jsonc
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "scanned_files": 33,
+  "parsed_files": 33,
+  "parse_errors": 0,
+  "parse_error_details": [],
   "total_axioms": 85,
   "totals": {
     "sound": 38,
-    "trivial_placeholder": 47
+    "trivial_placeholder": 47,
+    "tautological_echo": 0
   },
   "rows": [
     {
@@ -103,7 +113,7 @@ gereksinimini korur, dolayısıyla bir takma ad bunu silemez. Ek açıklamasız 
 ve teorem koordinatı olmayan çağıranlar bu koordinat ilkesi denetimine tabi tutulmaz;
 tek başına bir denetim sınıflandırması kanıt geçerliliğini kurmaz.
 
-### Örnek çıktı {#illustrative-output-1}
+### Örnek çıktı {#coord-consistency-output}
 
 ```text
 $ verum audit --coord-consistency
@@ -151,9 +161,9 @@ içeren bir derlemde sıfırdan farklı olması beklenir).
 
 * **[Kanıt dürüstlüğü denetimi](./proof-honesty.md)** — kanıt gövdesi biçimi
   sınıflandırması için `verum audit --proof-honesty` gezgini.
-* **[`verum audit --coord`](./msfs-coord)** — teorem başına `(Framework, ν, τ)`
+* **[`verum audit --coord`](./msfs-coord.md)** — teorem başına `(Framework, ν, τ)`
   MSFS koordinatı (bu denetimin doğruladığı alt katman).
-* **[`verum audit --coherent`](./actic-dual)** — işlemsel tutarlılık
+* **[`verum audit --coherent`](./coherence.md)** — işlemsel tutarlılık
   (α-cert ⟺ ε-cert karşılığı).
-* **[Güvenilir çekirdek](./trusted-kernel)** — LCF çekirdeği ve `axiom`
+* **[Güvenilir çekirdek](./trusted-kernel.md)** — LCF çekirdeği ve `axiom`
   modülündeki `K-FwAx` kabul geçidi.

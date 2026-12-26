@@ -4,7 +4,7 @@ title: "Adım adım test rehberi"
 description: "Verum belgeleri: Adım adım test rehberi."
 locale: "tr"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "dd02b68203500900"
+canonicalSha256: "8dfe7dcf61791037"
 slug: "/tr/docs/tutorials/testing-walkthrough"
 ---
 
@@ -95,7 +95,7 @@ fn reverse_hello() {
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, threads=4)
+running 1 test (tier=aot, threads=2)
 test reverse::reverse_hello ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
@@ -367,9 +367,12 @@ CI’ın çalıştırdığı derleme için `--aot` kullanın:
 verum test --interp                       # geliştirme döngüsü
 verum test --interp --filter title_case   # tek bir alana odaklanma
 verum test --aot                          # birleştirme öncesi doğruluk kontrolü
-verum test --aot --coverage               # profraw dosyaları üretme
+verum test --aot --coverage               # işlev başına giriş sayaçlarıyla enstrümante etme
 ```
 
+`--coverage`, AOT test ikili dosyalarını işlev başına giriş sayaçlarıyla
+enstrümante eder ve kaç işlevin enstrümante edildiğini bildirir (`.profraw`
+/ `llvm-cov` gibi harici biçimlere dışa aktarım henüz gerçekleştirilmemiştir).
 Özellik testleri `--tier` değerinden bağımsız olarak **her zaman** yorumlayıcı
 üzerinden çalışır — bkz. **[Araçlar → Özellik testleri](/tr/docs/tooling/property-testing#how-a-property-is-run)**.
 

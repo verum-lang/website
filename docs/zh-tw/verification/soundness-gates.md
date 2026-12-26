@@ -4,7 +4,7 @@ title: 證明驗證中的健全性閘門
 description: "Verum 文件：證明驗證中的健全性閘門。"
 locale: "zh-tw"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "96312dd90a122c86"
+canonicalSha256: "bbbe3d02cd95c9a8"
 slug: "/zh-tw/docs/verification/soundness-gates"
 ---
 
@@ -16,9 +16,7 @@ slug: "/zh-tw/docs/verification/soundness-gates"
 本頁記錄的閘門屬於 **`proof_validator` 閘門**——即高階證明樹檢查器，負責將使用者撰寫的策略與結構化證明詳盡化（elaborate）為可由核心檢查的項。
 
 在可信核心本身內部（`verum_kernel::proof_checker` +
-`verum_kernel::proof_checker_nbe` + `verum_kernel::kernel_registry::KernelV0Kernel`）還存在**第二層**健全性閘門：四項
-DEFECT 修正（η-完備性、宇宙溢位、燃料有界的 `whnf`、所宣稱型別本身必須為型別）、`Neutral::NStuck`
-的非函式應用（App-of-non-function）閘門，以及由[三核心差異檢查](../architecture/three-kernel-differential.md)所強制執行的一致同意合約。任一層中的錯誤都會被獨立攔截——兩層共同實作了完整的健全性管線。
+`verum_kernel::proof_checker_nbe` + `verum_kernel::kernel_registry::KernelV0Kernel`）還存在**第二層**健全性閘門：η-完備性、嚴格宇宙溢位檢查、燃料有界的 `whnf`、驗證每個所宣稱的型別本身作為宇宙皆為良型別、拒絕非函式應用的 `Neutral::NStuck` 檢查，以及由[三核心差異檢查](../architecture/three-kernel-differential.md)所強制執行的一致同意合約。任一層中的錯誤都會被獨立攔截——兩層共同實作了完整的健全性管線。
 :::
 
 貫穿每一個閘門的架構規則皆相同：**除非證明項在結構上對應其宣稱要消解的目標，否則驗證器絕不會因該證明項而推進狀態**。語法相似並非數學性質的證明；錯誤運算子下的相同形狀亦非相等。
@@ -100,10 +98,8 @@ false。若沒有此閘門，`5 - 3 = 3 - 5` 的「交換律」證明也會被�
 路徑：`validate_quick_explain`。
 
 `QuickExplain` 的語意：`unsat_core` 的合取（conjunction）為不可滿足，因此該規則推導出
-`False`。無論核心大小為何，結論皆為字面值 `false`。修正前僅空核心分支會檢查
-`expected == False`；非空核心分支會直接落入無條件接受，導致使用者能提供任意不可滿足核心清單並宣稱任意命題。
-
-修正後的閘門保持一致：無論核心為空或非空，皆檢查 `expr_eq(make_false(), expected)`。不符時會回傳指出核心大小與使用者宣稱內容的診斷訊息。
+`false`。無論核心大小為何，結論皆必須為字面值 `false`。該閘門對空核心與非空核心皆一致檢查
+`expr_eq(make_false(), expected)`，拒絕任何試圖從非空 `unsat_core` 清單宣稱任意命題的行為。不符時會回傳指出核心大小與使用者宣稱內容的診斷訊息。
 
 完整的不可滿足核心健全性——即透過 SMT 重新檢查該合取以確認其確實不可滿足——則另外追蹤。
 
@@ -113,32 +109,26 @@ false。若沒有此閘門，`5 - 3 = 3 - 5` 的「交換律」證明也會被�
 
 該規則的語意為「在 `original` 中展開定義 `name` 以取得 `expected`」。閘門要求
 `def_proof.conclusion()` 必須是 `Binary { op: Eq, .. }`——即定義等式
-`name == body` 的形狀。若沒有此閘門，使用者可將任何 `expected`
-的證明與任意 `original`/`name` 宣稱配對；在修正前，只要 `def_proof`
-的結論等於 `expected` 即可通過。
+`name == body` 的形狀——拒絕結論並非定義等式的證明，無論它是否與
+`expected` 相符。
 
-完整的 `ApplyDef` 健全性——驗證 `expected = original[name := body]`——需要代換機制並另外追蹤。形狀閘門攔截了最常見的誤用：所提供的
-`def_proof` 根本不是一個定義等式。
+完整的 `ApplyDef` 健全性——驗證 `expected = original[name := body]`——需要代換機制並另外追蹤。形狀閘門攔截了 `def_proof` 根本不推導等式的誤用。
 
 ### `SkHack { formula, skolemized }` — Skolem 化前提形狀 {#skhack-formula-skolemized-skolemization-premise-shape}
 
 路徑：`validate_sk_hack`。
 
 Skolem 化是 `∃x. P(x) → P(f(free_vars))` 的轉換。閘門要求
-`formula.kind` 必須為 `ExprKind::Exists { .. }`——否則表示
-`SkHack` 被套用至非存在量詞公式，該規則無法健全觸發。修正前 `formula`
-參數被繫結為 `_` 而完全遭忽略，因此只要語法上 `skolemized == expected`
-相符，使用者便能對任何項（字面值 `true`、算術運算式或任何內容）進行 Skolem
-化。
+`formula.kind` 必須為 `ExprKind::Exists { .. }`——即使語法上
+`skolemized == expected` 相符，也會拒絕將字面值 `true` 或算術運算式等非存在量詞公式進行 Skolem 化。
 
-完整的 Skolem 化健全性——驗證對某個全新函式 `f` 而言 `skolemized = body[x := f(free_vars)]`——需要高階代換並另外追蹤。形狀閘門涵蓋了最常見的誤用：將
-`SkHack` 套用到根本不含存在量詞的公式。
+完整的 Skolem 化健全性——驗證對某個全新函式 `f` 而言 `skolemized = body[x := f(free_vars)]`——需要高階代換並另外追蹤。形狀閘門確保輸入公式確實帶有存在量詞。
 
 ### `PullQuantifier` / `PushQuantifier` / `ElimUnusedVars` — 量詞重寫 {#pullquantifier-pushquantifier-elimunusedvars-quantifier-rewrites}
 
 路徑：`validate_pull_quantifier`、`validate_push_quantifier`、`validate_elim_unused_vars`。
 
-每條規則對其輸入公式皆有結構上的先決條件：
+除了 `result == expected` 之外，每條規則對其輸入公式皆會驗證一項結構上的先決條件：
 
 - **Pull**：`(∀x.P) ∧ Q → ∀x.(P ∧ Q)` 要求輸入必須是
   `Binary { left, right, .. }`，且至少有一個運算元為量詞。否則沒有可往外拉的量詞。
@@ -146,9 +136,7 @@ Skolem 化是 `∃x. P(x) → P(f(free_vars))` 的轉換。閘門要求
   要求輸入必須是一個主體為 `Binary { .. }` 的量詞。否則沒有可將量詞推入的內部結構。
 - **ElimUnusedVars**：`∀x.P → P`（當 x ∉ FV(P)）要求輸入必須為量詞。非量詞公式沒有可消去的變數。
 
-修正前這三個驗證器的 `_formula` 參數全被繫結為 `_` 而完全忽略；僅檢查
-`result == expected`。使用者即使將任何一項「重寫」套用至字面值
-`true` 也能通過規則。修正後每條規則都會拒絕形狀不符的輸入，並回傳指出未通過形狀檢查的公式之診斷訊息。完整的自由變數與全新性（freshness）檢查則另外追蹤。
+每條規則都會拒絕形狀不符的輸入（例如字面值 `true` 或非量詞項），並回傳指出未通過形狀檢查的公式之診斷訊息。完整的自由變數與全新性（freshness）檢查則另外追蹤。
 
 ### `IffOEq { iff_proof, left, right }` — 雙條件句轉為定向等式 {#iffoeq-iffproof-left-right-biconditional-to-oriented-equality}
 
@@ -157,10 +145,8 @@ Skolem 化是 `∃x. P(x) → P(f(free_vars))` 的轉換。閘門要求
 在內部驗證完 `iff_proof` 並檢查宣稱形狀 `(left = right) == expected`
 之後，閘門會驗證 `iff_proof.conclusion()` 在結構上是否為
 `Binary { op: Iff | Eq, left: l, right: r }`
-且滿足 `l == left` 與 `r == right`。若沒有此閘門，使用者可以將
-`P <=> Q` 的雙條件證明與毫無關聯的 `A`, `B` 所組成的宣稱 `A = B`
-配對——修正前由於該雙條件證明本身有效且 `(A = B) == expected`
-相符，便會直接通過。
+且滿足 `l == left` 與 `r == right`。這會拒絕將 `P <=> Q`
+的有效雙條件證明與毫無關聯的等式宣稱 `A = B` 配對。
 
 對稱性**不會**被隱式推斷：即使等式具有交換律，`B <=> A` 亦無法滿足
 `A = B` 的宣稱，因為此閘門檢查的是結構形狀而非語意等價——明確的對稱轉換必須來自獨立的證明步驟。
@@ -204,20 +190,16 @@ Skolem 化是 `∃x. P(x) → P(f(free_vars))` 的轉換。閘門要求
 
 路徑：`recheck_with_smt`。
 
-作用域中的每個假設都會透過共用的轉譯器轉換為 SMT 運算式並斷言於求解器上。無法乾淨轉譯的假設會被跳過（健全的保守做法——在不使用該假設的情況下運作，而非斷言空泛為真）。修正前該迴圈會繫結一個全新的
-`Bool::new_const(name)` 並斷言**該常數**，完全丟棄了假設本身的命題。不論其內容為何，求解器都將每個假設視為
-`h0 := true`；本應找到反例的重檢也因此靜默通過。
+作用域中的每個假設都會透過共用的轉譯器轉換為 SMT 運算式並斷言於求解器上，保留該假設所攜帶的實際命題，而非斷言一個不透明的佔位布林值。無法乾淨轉譯的假設會以保守方式跳過（在不使用該假設的情況下運作，而非斷言空泛為真）。
 
 ### `recheck_with_smt` — 自由變數的分類追蹤 {#recheckwithsmt-sort-tracking-for-free-variables}
 
 路徑：`interpolation::quantifier_eliminate`。
 
 透過 `collect_typed_variables_from_bool` 走訪公式的
-AST，收集每個變數的實際分類（sort，如 Int、Bool、Real、Bool
-等）。繫結變數的建構使用 `Dynamic::fresh_const(name, &sort)`，使存在量詞繫結與主體中自由出現的相同
-SMT 常數。修正前所有變數預設皆為 Bool，導致 QE 策略作用在一個空泛量詞上（SMT
-以名稱**與**分類區分常數，因此 `Bool::new_const("x")`
-並不會繫結自由出現的 `Int::new_const("x")`）。
+AST，收集每個變數的實際分類（sort，如 `Int`、`Bool`、`Real`
+等）。繫結變數的建構使用 `Dynamic::fresh_const(name, &sort)`，使存在量詞繫結與主體中自由出現的完全相同之
+SMT 常數（同時符合名稱與分類），防止跨不符分類的空泛量化。
 
 ## 假設上下文 {#hypothesis-context}
 
@@ -281,8 +263,7 @@ failed」——若使用者的策略有誤，他們會確切知道是哪個閘�
 
 ## 迴歸測試語料庫 {#regression-test-corpus}
 
-每個閘門皆由一個迴歸測試鎖定：該測試會建構一個在修正前會靜默通過的證明項，並斷言修正後將其拒絕。該語料庫位於
-`verification` 測試套件之下：
+每個閘門皆由負面迴歸測試鎖定：這些測試會建構格式錯誤或不符的證明項，並斷言驗證器將其拒絕。該語料庫位於 `crates/verum_verification/tests/` 之下：
 
 - `inference_rule_soundness.rs` — 未知規則 + 引數個數 + 量詞形狀閘門。
 - `hypothesis_content_check.rs` — 假設內容閘門。

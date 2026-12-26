@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
-title: Sıfırdan ayrıştırıcı yazın
+title: "Sıfırdan ayrıştırıcı yazın"
 description: "`&Text` dilimleri ve iyileştirme tipli sonuçlarla birleştirici (combinator) tarzı ayrıştırma."
 locale: "tr"
 canonicalId: "tutorials/parser"
-canonicalSha256: "bc868581eee67029"
+canonicalSha256: "31783fa1c2334d24"
 slug: "/tr/docs/tutorials/parser"
 ---
 
@@ -24,20 +24,19 @@ number = integer | float
 
 Bu süreçte şunları yapacağız:
 
-- Ayrıştırıcıyı `fn(&Text, Int) -> Maybe<(T, Int)>` işlev türü olarak
-  temsil edeceğiz.
+- İmlecin UTF-8 bayt ofseti olduğu `fn(&Text, Int) -> Maybe<(T, Int)>`
+  işlev türü olarak ayrıştırıcıyı temsil edeceğiz.
 - Birleştiriciler (`map`, `alt`, `seq`, `many`, `opt`) oluşturacağız.
-- "Girdi içindeki konum" bilgisinin her zaman sağlam olması için imleç
-  üzerinde iyileştirme türleri kullanacağız.
-- Kapsamlı testler ve küçük bir REPL ekleyeceğiz.
+- Temiz bir `parser` modül hiyerarşisi dışa aktaracağız.
+- `tests/` altında birim ve özellik testleri ile küçük bir REPL ekleyeceğiz.
 
-## 1. Türler {#1-the-types}
+## 1. Türler ve modül kökü {#1-the-types-and-module-root}
 
 `src/parser/types.vr`:
 
 ```verum
-/// Bir ayrıştırıcı `pos` konumundan başlayarak bir dilimi tüketir ve ya
-/// `Some((değer, yeni_pos))` ya da `None` (bu konumda eşleşme yok) döndürür.
+/// Bir ayrıştırıcı UTF-8 bayt ofseti `pos` konumundan başlayarak girdiyi
+/// tüketir ve `Maybe.Some((value, new_pos))` ya da eşleşme yoksa `Maybe.None` döndürür.
 public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// AST yapımız.
@@ -48,55 +47,73 @@ public type Expr is
     | Mul  { left: Heap<Expr>, right: Heap<Expr> }
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
-/// Ayrıştırma hataları konum + mesaj taşır.
+/// Ayrıştırma hataları bayt konumunu + beklenen açıklamayı taşır.
 public type ParseError is { pos: Int, expected: Text };
+```
+
+`src/parser/mod.vr`, `parser` modülünün genel yüzeyini yeniden dışa
+aktarır:
+
+```verum
+public mount .types.*;
+public mount .atoms.*;
+public mount .combinators.*;
+public mount .grammar.parse;
+public mount .eval.eval;
 ```
 
 ## 2. Atomik birleştiriciler {#2-atomic-combinators}
 
+`Text.len()` uzunluğu UTF-8 baytları cinsinden döndürür, `Text.char_at(byte_pos)`
+bir UTF-8 bayt sınırındaki skaler değeri çözer (girdi sonunda veya kod
+noktası ortasında `Maybe.None` döndürür), `Char.len_utf8()` karakterin bayt
+genişliğini verir ve `Text.slice(start, end)` bayt aralığına göre dilimler.
+`pos` değerini tutarlı biçimde UTF-8 baytları cinsinden tutmak, her
+birleştiricinin keyfi Unicode girdisinde sağlam çalışmasını sağlar.
+
 `src/parser/atoms.vr`:
 
 ```verum
-mount .super.types.*;
+mount .super.types.Parser;
 
-/// Tek bir karakteri birebir eşleştir.
-fn char(c: Char) -> Parser<Char> {
-    |input, pos| {
-        if pos < input.len() && input.chars().nth(pos).unwrap() == c {
-            Maybe.Some((c, pos + 1))
-        } else {
-            Maybe.None
+/// Tek bir karakteri tam olarak eşleştir.
+public fn char(c: Char) -> Parser<Char> {
+    move |input, pos| {
+        match input.char_at(pos) {
+            Maybe.Some(ch) if ch == c => Maybe.Some((ch, pos + ch.len_utf8())),
+            _ => Maybe.None,
         }
     }
 }
 
 /// Yüklemi sağlayan herhangi bir karakteri eşleştir.
-fn satisfy(pred: fn(Char) -> Bool) -> Parser<Char> {
-    |input, pos| {
-        if pos < input.len() {
-            let c = input.chars().nth(pos).unwrap();
-            if pred(c) { Maybe.Some((c, pos + 1)) } else { Maybe.None }
-        } else { Maybe.None }
+public fn satisfy(pred: fn(Char) -> Bool) -> Parser<Char> {
+    move |input, pos| {
+        match input.char_at(pos) {
+            Maybe.Some(ch) if pred(ch) => Maybe.Some((ch, pos + ch.len_utf8())),
+            _ => Maybe.None,
+        }
     }
 }
 
 /// Boşluk dizisini eşleştir (boş olabilir).
-fn whitespace() -> Parser<()> {
+public fn whitespace() -> Parser<()> {
     |input, pos| {
         let mut p = pos;
-        while p < input.len() && input.chars().nth(p).unwrap().is_whitespace() {
-            p += 1;
+        while let Maybe.Some(ch) = input.char_at(p) {
+            if !ch.is_whitespace() { break; }
+            p += ch.len_utf8();
         }
         Maybe.Some(((), p))
     }
 }
 
-/// Belirli bir anahtar sözcüğü eşleştir (boş olmayan birebir eşleşme).
-fn keyword(k: &Text) -> Parser<Text> {
-    let k = k.to_string();
+/// Belirli bir anahtar sözcüğü eşleştir (boş olmayan tam eşleşme).
+public fn keyword(k: &Text) -> Parser<Text> {
+    let k = k.clone();
     move |input, pos| {
         let end = pos + k.len();
-        if end <= input.len() && &input[pos..end] == &k {
+        if end <= input.len() && input.slice(pos, end) == k {
             Maybe.Some((k.clone(), end))
         } else {
             Maybe.None
@@ -107,34 +124,37 @@ fn keyword(k: &Text) -> Parser<Text> {
 
 ### Sayı ayrıştırıcısı {#number-parser}
 
+`src/parser/atoms.vr` dosyasına `number` ekleyin:
+
 ```verum
-fn number() -> Parser<Float> {
+public fn number() -> Parser<Float> {
     |input, pos| {
         let start = pos;
         let mut p = pos;
 
         // İsteğe bağlı işaret
-        if p < input.len() {
-            let c = input.chars().nth(p).unwrap();
-            if c == '-' || c == '+' { p += 1; }
+        if let Maybe.Some(c) = input.char_at(p) {
+            if c == '-' || c == '+' { p += c.len_utf8(); }
         }
 
         // Ondalık noktadan önceki rakamlar
         let int_start = p;
-        while p < input.len() && input.chars().nth(p).unwrap().is_ascii_digit() {
-            p += 1;
+        while let Maybe.Some(c) = input.char_at(p) {
+            if !c.is_ascii_digit() { break; }
+            p += c.len_utf8();
         }
         if p == int_start { return Maybe.None; }
 
         // İsteğe bağlı ondalık nokta + daha fazla rakam
-        if p < input.len() && input.chars().nth(p).unwrap() == '.' {
+        if input.char_at(p) == Maybe.Some('.') {
             p += 1;
-            while p < input.len() && input.chars().nth(p).unwrap().is_ascii_digit() {
-                p += 1;
+            while let Maybe.Some(c) = input.char_at(p) {
+                if !c.is_ascii_digit() { break; }
+                p += c.len_utf8();
             }
         }
 
-        let text = &input[start..p];
+        let text = input.slice(start, p);
         text.parse_float().ok().map(|f| (f, p))
     }
 }
@@ -145,23 +165,23 @@ fn number() -> Parser<Float> {
 `src/parser/combinators.vr`:
 
 ```verum
-mount .super.types.*;
+mount .super.types.Parser;
 
 /// Ayrıştırılan değeri dönüştür.
-fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
+public fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
     move |input, pos| p(input, pos).map(|(v, p)| (f(v), p))
 }
 
 /// `a`'yı dene; başarısız olursa aynı konumda `b`'yi dene.
-fn alt<T>(a: Parser<T>, b: Parser<T>) -> Parser<T> {
+public fn alt<T>(a: Parser<T>, b: Parser<T>) -> Parser<T> {
     move |input, pos| match a(input, pos) {
         Maybe.Some(r) => Maybe.Some(r),
         Maybe.None    => b(input, pos),
     }
 }
 
-/// Ardışık düzen: `a`'yı çalıştır, ardından bittiği yerden `b`'yi çalıştır.
-fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
+/// Sıralama: `a`'yı çalıştır, ardından bitiminde `b`'yi çalıştır.
+public fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
     move |input, pos| {
         let (va, p1) = a(input, pos)?;
         let (vb, p2) = b(input, p1)?;
@@ -169,18 +189,18 @@ fn seq<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<(A, B)> {
     }
 }
 
-/// Ardışık düzen, yalnızca sol değeri koru.
-fn left<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<A> {
+/// Sıralama, yalnızca sol değeri tut.
+public fn left<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<A> {
     map(seq(a, b), |(av, _)| av)
 }
 
-/// Ardışık düzen, yalnızca sağ değeri koru.
-fn right<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<B> {
+/// Sıralama, yalnızca sağ değeri tut.
+public fn right<A, B>(a: Parser<A>, b: Parser<B>) -> Parser<B> {
     map(seq(a, b), |(_, bv)| bv)
 }
 
 /// Sıfır veya daha fazla.
-fn many<T>(p: Parser<T>) -> Parser<List<T>> {
+public fn many<T>(p: Parser<T>) -> Parser<List<T>> {
     move |input, mut pos| {
         let mut out = [];
         loop {
@@ -197,7 +217,7 @@ fn many<T>(p: Parser<T>) -> Parser<List<T>> {
 }
 
 /// Bir veya daha fazla.
-fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
+public fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
     move |input, pos| {
         let (first, p1) = p(input, pos)?;
         let (rest, p2) = many(p)(input, p1)?;
@@ -208,20 +228,20 @@ fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
 }
 
 /// İsteğe bağlı.
-fn opt<T>(p: Parser<T>) -> Parser<Maybe<T>> {
+public fn opt<T>(p: Parser<T>) -> Parser<Maybe<T>> {
     move |input, pos| match p(input, pos) {
         Maybe.Some((v, new_pos)) => Maybe.Some((Maybe.Some(v), new_pos)),
         Maybe.None               => Maybe.Some((Maybe.None,    pos)),
     }
 }
 
-/// Belirteçle çevreleyip çevreleyenleri at.
-fn between<A, B, T>(open: Parser<A>, p: Parser<T>, close: Parser<B>) -> Parser<T> {
+/// Belirteçle çevreleyin, çevreleyenleri atın.
+public fn between<A, B, T>(open: Parser<A>, p: Parser<T>, close: Parser<B>) -> Parser<T> {
     right(open, left(p, close))
 }
 
 /// `sep` ile ayrılmış `p`'yi en az bir kez ayrıştır.
-fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
+public fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
     move |input, pos| {
         let (first, p1) = p(input, pos)?;
         let rest_parser = many(right(sep, p));
@@ -238,12 +258,12 @@ fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
 `src/parser/grammar.vr`:
 
 ```verum
-mount .super.types.*;
-mount .super.atoms.*;
-mount .super.combinators.*;
+mount .super.types.{Expr, ParseError, Parser};
+mount .super.atoms.{char, number, whitespace};
+mount .super.combinators.{alt, left, map, right};
 
 /// İfade: term ((+|-) term)*
-fn expr() -> Parser<Expr> {
+public fn expr() -> Parser<Expr> {
     let add_op = map(right(whitespace(), char('+')), |_| "add");
     let sub_op = map(right(whitespace(), char('-')), |_| "sub");
     let op     = alt(add_op, sub_op);
@@ -272,7 +292,7 @@ fn expr() -> Parser<Expr> {
 }
 
 /// Terim: factor ((*|/) factor)*
-fn term() -> Parser<Expr> {
+public fn term() -> Parser<Expr> {
     move |input, pos| {
         let (first, mut p) = factor()(input, pos)?;
         let mut acc = first;
@@ -298,10 +318,10 @@ fn term() -> Parser<Expr> {
 }
 
 /// Çarpan: number | '(' expr ')'
-fn factor() -> Parser<Expr> {
+public fn factor() -> Parser<Expr> {
     move |input, pos| {
         let (_, p1) = whitespace()(input, pos).unwrap();
-        if p1 < input.len() && input.chars().nth(p1).unwrap() == '(' {
+        if input.char_at(p1) == Maybe.Some('(') {
             let (e, p2) = right(char('('), left(expr(), right(whitespace(), char(')'))))(input, p1)?;
             Maybe.Some((e, p2))
         } else {
@@ -310,8 +330,8 @@ fn factor() -> Parser<Expr> {
     }
 }
 
-/// En üst düzey: girdinin tamamını ayrıştır; başarısızlıkta konumlu hata döndür.
-fn parse(input: &Text) -> Result<Expr, ParseError> {
+/// Üst düzey: tam bir girdiyi ayrıştır; hatada bayt konumuyla hata döndür.
+public fn parse(input: &Text) -> Result<Expr, ParseError> {
     match expr()(input, 0) {
         Maybe.Some((e, p)) => {
             // Sondaki boşlukları tüket
@@ -319,10 +339,10 @@ fn parse(input: &Text) -> Result<Expr, ParseError> {
             if end == input.len() {
                 Result.Ok(e)
             } else {
-                Result.Err(ParseError { pos: end, expected: "end of input".to_string() })
+                Result.Err(ParseError { pos: end, expected: "end of input" })
             }
         }
-        Maybe.None => Result.Err(ParseError { pos: 0, expected: "expression".to_string() }),
+        Maybe.None => Result.Err(ParseError { pos: 0, expected: "expression" }),
     }
 }
 ```
@@ -334,7 +354,7 @@ fn parse(input: &Text) -> Result<Expr, ParseError> {
 ```verum
 mount .super.types.Expr;
 
-fn eval(e: &Expr) -> Float {
+public fn eval(e: &Expr) -> Float {
     match e {
         Expr.Num(n) => *n,
         Expr.Add { left, right } => eval(left) + eval(right),
@@ -348,70 +368,82 @@ fn eval(e: &Expr) -> Float {
 ## 6. `src/main.vr` içinde REPL {#6-repl-in-src-main-vr}
 
 ```verum
-mount .self.parser.*;
+mount core.io.stdio.{eprintln, print, println, stdin};
+mount .self.parser.{eval, parse};
 
 fn main() {
-    let stdin = stdin();
+    let mut input = stdin();
     loop {
         print(&"> ");
-        let line = stdin.read_line().unwrap_or("".to_string());
+        let mut line = Text.new();
+        match input.read_line(&mut line) {
+            Result.Ok(0) | Result.Err(_) => break,   // EOF veya G/Ç hatası
+            Result.Ok(_) => {}
+        }
+
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed == "quit" { break; }
 
-        match parse(&trimmed.to_string()) {
-            Result.Ok(e)  => print(&f"{eval(&e)}"),
-            Result.Err(err) => eprint(&f"error at pos {err.pos}: expected {err.expected}"),
+        match parse(&trimmed) {
+            Result.Ok(e)    => println(&f"{eval(&e)}"),
+            Result.Err(err) => eprintln(&f"error at byte {err.pos}: expected {err.expected}"),
         }
     }
 }
 ```
 
+EOF ile boş bir satırı ayırt etmeniz gerekmeyen hızlı tek satırlık istemler
+için `core.io.stdio.read_line()` ayrıca `IoResult<Text>` döndüren sıfır
+argümanlı bir yardımcı da sağlar.
+
 ## 7. Testler {#7-tests}
 
+`verum test`, `tests/` altındaki dosyalarda üst düzey `@test` ve `@property`
+işlevlerini keşfeder. Ayrıştırıcı testlerini `tests/parser_test.vr` içine
+koyun:
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.parser.*;
+mount cog.parser.{Expr, eval, parse};
 
-    fn p(s: &'static str) -> Float { eval(&parse(&s.to_string()).unwrap()) }
+fn p(s: &Text) -> Float { eval(&parse(s).unwrap()) }
 
-    @test fn numbers() {
-        assert_eq(p("42"), 42.0);
-        assert_eq(p("3.14"), 3.14);
-        assert_eq(p("-7"), -7.0);
-    }
+@test fn numbers() {
+    assert_eq(p(&"42"), 42.0);
+    assert_eq(p(&"3.14"), 3.14);
+    assert_eq(p(&"-7"), -7.0);
+}
 
-    @test fn precedence() {
-        assert_eq(p("2 + 3 * 4"), 14.0);
-        assert_eq(p("(2 + 3) * 4"), 20.0);
-        assert_eq(p("10 - 2 - 3"), 5.0);       // sola birleşmeli
-    }
+@test fn precedence() {
+    assert_eq(p(&"2 + 3 * 4"), 14.0);
+    assert_eq(p(&"(2 + 3) * 4"), 20.0);
+    assert_eq(p(&"10 - 2 - 3"), 5.0);       // sol-birleşimli
+}
 
-    @test fn whitespace_tolerance() {
-        assert_eq(p("  1  +  2  *  3  "), 7.0);
-    }
+@test fn whitespace_tolerance() {
+    assert_eq(p(&"  1  +  2  *  3  "), 7.0);
+}
 
-    @test fn parens() {
-        assert_eq(p("(((42)))"), 42.0);
-    }
+@test fn parens() {
+    assert_eq(p(&"(((42)))"), 42.0);
+}
 
-    @test fn rejects_unbalanced() {
-        assert(parse(&"(1 + 2".to_string()).is_err());
-        assert(parse(&"1 + 2)".to_string()).is_err());
-    }
+@test fn rejects_unbalanced() {
+    assert(parse(&"(1 + 2").is_err());
+    assert(parse(&"1 + 2)").is_err());
+}
 
-    @property
-    fn round_trip(n: Float) {
-        // Metne dönüştürülmüş bir ondalıklı sayıyı ayrıştır; aynısını geri bekle.
-        let s = n.to_text();
-        let parsed = parse(&s).unwrap();
-        match parsed {
-            Expr.Num(got) => {
-                // Kayan nokta yuvarlama payı dahilinde eşit.
-                assert((got - n).abs() < 0.0001);
-            }
-            _ => unreachable(),
+@property
+fn round_trip(n: Float) {
+    if !n.is_finite() { return; }
+    // İşlenmiş bir sonlu kayan noktalı sayıyı ayrıştır; geri gelmesini bekle.
+    let s = n.to_text();
+    let parsed = parse(&s).unwrap();
+    match parsed {
+        Expr.Num(got) => {
+            // Kayan nokta yuvarlama payı içinde eşit.
+            assert((got - n).abs() < 0.0001);
         }
+        _ => unreachable(),
     }
 }
 ```
@@ -420,12 +452,12 @@ module tests {
 
 ```bash
 $ verum test
-   test tests.numbers                 ... ok
-   test tests.precedence               ... ok
-   test tests.whitespace_tolerance     ... ok
-   test tests.parens                   ... ok
-   test tests.rejects_unbalanced       ... ok
-   test tests.round_trip               ... ok (100 cases)
+   test parser_test::numbers                 ... ok
+   test parser_test::precedence              ... ok
+   test parser_test::whitespace_tolerance    ... ok
+   test parser_test::parens                  ... ok
+   test parser_test::rejects_unbalanced      ... ok
+   test parser_test::round_trip              ... ok (256 cases)
    all 6 tests passed
 
 $ verum run
@@ -438,56 +470,56 @@ $ verum run
 
 ## Tasarım notları {#design-notes}
 
-### Neden bir protokol (trait) değil de kapamalar (closure)? {#why-closures-not-a-trait}
+### Neden bir protokol değil de kapamalar (closure)? {#why-closures-not-a-protocol}
 
-`Parser<T>` türünü bir işlev türü (`fn(&Text, Int) -> Maybe<(T, Int)>`) olarak
-tanımladık. Bu bize şunları sağlar:
-- Sıfır ek yük — her birleştirici yalnızca bir kapamadır (closure).
+`Parser<T>` türünü bir işlev türü (`fn(&Text, Int) -> Maybe<(T, Int)>`)
+olarak tanımladık. Bu bize şunları sağlar:
+- Sıfır ek yük — her birleştirici yalnızca bir kapamadır.
 - Birleştirilebilir — dönüş türleri düz işlevlerdir; `Heap<dyn Parser>`
-  içine sarmalanacak hiçbir şey yoktur.
-- Tür düzeyi akrobasi yok — birleştiriciler sıradan soysal (generic)
-  işlevlerle bir araya gelir.
+  içine sarılacak bir şey yoktur.
+- Tür düzeyinde cambazlık yok — birleştiriciler olağan soysal işlevler
+  üzerinden birleşir.
 
 ### Neden `pos` değerini iyileştirmelerle izlemedik? {#why-not-track-pos-with-refinements}
 
-`pos: Int { self <= input.len() }` şeklinde iyileştirme yapabilirdiniz —
-çözücü indislerin sınırlar içinde kaldığını kanıtlar ve `input[pos]`
-çalışma zamanı denetimleri olmadan güvenli hale gelirdi. Öğretici
-amaçla bunu atladık; üretim ayrıştırıcıları için buna değer.
+`pos: Int { 0 <= self && self <= input.len() }` iyileştirmesi yazabilirsiniz —
+çözücü indekslerin sınırlar içinde kaldığını kanıtlar ve `input.slice(...)`
+sınır denetimleri statik olarak boşaltılabilir. Öğreticilik açısından bunu
+atladık; üretim ayrıştırıcıları için buna değer.
 
 ### Özyinelemeli varyantlarda neden `Heap<Expr>` var? {#why-heap-in-recursive-variants}
 
-Toplam türleri etiketli birleşimlerdir (tagged unions); doğrudan başka
-bir `Expr` içeren bir varyant sonsuz boyutlu olurdu. `Heap<Expr>`,
-özyinelemeyi kıran dolaylamadır — AST düğümü başına tam olarak bir yığın
-ayırması.
+Toplam türler etiketli birleşimlerdir; doğrudan başka bir `Expr` içeren
+bir varyant sonsuz boyutlu olurdu. `Heap<Expr>`, özyinelemeyi kıran dolaylamadır
+— AST düğümü başına tam olarak bir yığın (heap) ayırması.
 
 ### Hata mesajları {#error-messages}
 
-Gerçek ayrıştırıcılar hata bağlamını biriktirir (beklenen kümeler, en
-uzak hata konumu, düzeltme imleciyle güzel yazdırılmış kaynak kodu). Bu
-başlangıç sürümü bir REPL için yeterlidir; `combine` tarzı hata izleyen
-bir monad bir sonraki adımdır.
+Gerçek ayrıştırıcılar hata bağlamını biriktirir (beklenen kümeler, en uzak
+hata konumu, şapka işaretli güzel yazdırılmış kaynak). Bu başlangıç sürümü
+bir REPL için yeterlidir; hata biriktiren bir birleştirici sonuç türü
+sonraki adımdır.
 
 ## Neler öğrendiniz {#what-you-learned}
 
-- **Ayrıştırıcı birleştiricileri**: birinci sınıf işlevler + soysal
-  türler + kapamalar.
-- **Özyinelemeli AST yapısı**: toplam türleri + `Heap<T>` dolaylaması.
+- **Ayrıştırıcı birleştiriciler**: birinci sınıf işlevler + soysallar + kapamalar.
+- **UTF-8 sağlam imleç takibi**: `Text.char_at`, `Char.len_utf8` ve
+  `Text.slice`.
+- **Özyinelemeli AST biçimi**: toplam türler + `Heap<T>` dolaylaması.
 - **Desen tabanlı yorumlayıcı**: `Expr` varyantları üzerinde `match`.
-- **Özellik testi**: gidiş-dönüş (round-trip) değişmezleri.
+- **Özellik testi**: `tests/` altında gidiş-dönüş değişmezleri.
 
 ## Sonraki adım {#next}
 
-- **[Doğrulanmış veri yapısı eğitimi](/tr/docs/tutorials/verified-data-structure)** —
-  bu ayrıştırıcıyı değişmezlerle (ör. `AST size ≤ input length`) ek açıklamalarla donatın.
-- Dilbilgisini değişkenler, `let` ve işlevlerle genişletin — durumu
-  aktarmak için bir `ParserCtx` isteyeceksiniz. Gerçek bir derleyiciye
-  giden kapı budur.
+- **[Doğrulanmış veri yapısı öğreticisi](/tr/docs/tutorials/verified-data-structure)** —
+  bu ayrıştırıcıya değişmezler (ör. `AST size ≤ input length`) ekleyin.
+- Dilbilgisini değişkenler, `let` ve işlevlerle genişletin — durumu taşımak
+  için bir `ParserCtx` isteyeceksiniz. Bu, gerçek bir derleyiciye açılan
+  kapıdır.
 
 ## Ayrıca bkz. {#see-also}
 
 - **[Desenler](/tr/docs/language/patterns)** — `eval` ve hata işlemede
-  kullanılan eşleme.
-- **[base → Maybe](/tr/docs/stdlib/base#maybe-optional-value)** —
-  `?` işleci birleştirici ayrıştırmada parlar.
+  kullanılan eşleştirme.
+- **[base → Maybe](/tr/docs/stdlib/base#maybe-optional-value)** — `?`
+  işleci birleştirici ayrıştırmada parlar.

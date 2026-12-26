@@ -5,7 +5,7 @@ description: "백엔드에 비종속적인 객체 스토리지 서브시스템 �
 status: regression-only
 locale: "ko"
 canonicalId: "stdlib/storage"
-canonicalSha256: "58b1b6b06650ed2f"
+canonicalSha256: "173c51f0d153ac4d"
 slug: "/ko/docs/stdlib/storage"
 ---
 
@@ -148,7 +148,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## 오류 분류 체계 {#error-taxonomy}
 
-`StorageError`는 `Display`와 `Debug`를 구현합니다(`PartialEq` 또는 `Eq`는 구현하지 않음):
+`StorageError`는 `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다(배리언트와 페이로드 전반의 구조적 동치):
 
 | 배리언트 | 페이로드 | 의미 |
 | --- | --- | --- |

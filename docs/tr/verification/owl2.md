@@ -4,7 +4,7 @@ title: OWL 2 Entegrasyonu
 description: "Verum belgeleri: OWL 2 Entegrasyonu."
 locale: "tr"
 canonicalId: "verification/owl2"
-canonicalSha256: "9a0411de993e8cbf"
+canonicalSha256: "11f7489b038e7370"
 slug: "/tr/docs/verification/owl2"
 ---
 
@@ -15,9 +15,9 @@ slug: "/tr/docs/verification/owl2"
 > ELK / Konclude araçlarının sunduğu OWL 2 DL yüzeyi, bir Verum
 > stdlib vatandaşıdır — W3C OWL 2 İşlevsel Biçim (Functional Style)
 > önerisindeki her işleç,
-> `verum audit --framework-axioms --by-lineage owl2_fs` komutunun
-> listelediği adlandırılmış bir
-> `@framework(owl2_fs, "Shkotin 2019. ...")` aksiyomu olarak yaşar.
+> `@framework(owl2_fs, "Shkotin 2019. ...")` aksiyomu olarak yaşar ve
+> `verum audit --framework-axioms` tarafından `owl2_fs` çerçeve grubu
+> altında listelenir.
 
 Bu sayfa, OWL 2 yığınının kapsamlı başvuru yüzeyidir.
 (Güvenilir sınır disiplinini sağlayan) [çerçeve-aksiyom sistemi](framework-axioms.md)
@@ -47,8 +47,7 @@ iki boşluğu da kapatır:
   türetimidir.
 - **Güvenilir sınır** — herhangi bir derlemin OWL 2 bağımlılık ayak
   izi, diğer tüm Verum çerçevelerinde olduğu gibi
-  `verum audit --framework-axioms --by-lineage owl2_fs` komutuyla
-  listelenir.
+  `verum audit --framework-axioms` komutuyla `owl2_fs` altında listelenir.
 - **MSFS koordinatı** — OWL 2 teoremleri Diakrisis kafesinde
   `(owl2_fs, ν=1, τ=intensional)` konumuna yerleşir; çerçeveler arası
   bileşim (örneğin, Lurie HTT ∞-kategorisel altyapısını çağıran tıbbi
@@ -114,9 +113,9 @@ yerine **mevcut yüzeylere yükseltilir**.
 
 | Katman | Modül | Rol |
 |---|---|---|
-| **L1 — Anlambilimsel çerçeve** | `core.math.frameworks.owl2_fs` | Shkotin Tablo 1–10’u kapsayan 64 güvenilir `@framework(owl2_fs, ...)` aksiyomu ve `count_o` nicelik niceleyicisi ilkeli |
+| **L1 — Anlambilimsel çerçeve** | `core.math.frameworks.owl2_fs` | Shkotin Tablo 1–10'u kapsayan 65 güvenilir `@framework(owl2_fs, ...)` aksiyomu (Shkotin Tablo 1–10'u kapsayan 64 W3C OWL 2 FS işleci ve `count_o_spec`) ile `count_o` nicelik niceleyicisi ilkeli |
 | **L2 — Sözcük dağarcığı öznitelikleri** | yedi türlendirilmiş `Owl2*Attr` özniteliği | harici çıkarsayıcılarla bayt düzeyinde özdeş gidiş-dönüş (round-trip) için kaynakta OWL 2 sözcük dağarcığını korur |
-| **L3 — Doğrulama yükümlülükleri** | `@theorem` + `@verify(...)` merdiveni | alt kümeleme, sınıflandırma, tutarlılık görevlerini kurallı yönlendirme tablosuna göre dağıtır |
+| **L3 — Doğrulama yükümlülükleri** | `theorem` bildirimleri + `@verify(...)` merdiveni | alt kümeleme, sınıflandırma, tutarlılık görevlerini kurallı yönlendirme tablosuna göre dağıtır |
 
 ### 3.1 Katman 1 — anlambilimsel çerçeve paketi {#3-1-layer-1-semantic-framework-package}
 
@@ -125,11 +124,11 @@ adlandırılmış bir aksiyom olarak sunar:
 
 | Alt modül | Shkotin §X.Y / Tablo | İşleçler |
 |---|---|---|
-| `types` | §Notation | Individual (tür `o`), Literal (tür `d`), `count_o` aksiyomu (1) |
+| `types` | §Notation | Individual (tür `o`), Literal (tür `d`), `count_o_spec` aksiyomu (1) |
 | `count` | §21.5 | `count_o` işlevi + `E_OWL2_UNBOUNDED_COUNT` tanılaması |
 | `object_property` | §2.2.1 Tablo 1 | `ObjectInverseOf` (1) |
 | `data_range` | §2.2.2 Tablo 3 | `DataIntersectionOf`, `DataUnionOf`, `DataComplementOf`, `DataOneOf`, `DatatypeRestriction` (5) |
-| `class_expr` | §2.2.3 Tablo 4 | `ObjectIntersectionOf`, `ObjectUnionOf`, `ObjectComplementOf`, `ObjectOneOf`; 8 nesne-özelliği kısıtı; 8 veri-özelliği kısıtı; 4 negatif aralık kısıtı (24) |
+| `class_expr` | §2.2.3 Tablo 4 | `ObjectIntersectionOf`, `ObjectUnionOf`, `ObjectComplementOf`, `ObjectOneOf`; 8 nesne-özelliği kısıtı; 9 veri-özelliği kısıtı; 4 negatif aralık kısıtı (25) |
 | `class_axiom` | §2.3.1 Tablo 5 | `SubClassOf`, `EquivalentClasses`, `DisjointClasses`, `DisjointUnion` (4) |
 | `object_property_axiom` | §2.3.2 Tablo 6 | hiyerarşi + zincir (3) + denklik/ayrıklık (2) + tanım/değer kümesi (2) + 7 karakteristik bayrağı = 14 |
 | `data_property_axiom` | §2.3.3 Tablo 7 | Sub / Equivalent / Disjoint / Domain / Range / Functional (6) |
@@ -144,12 +143,12 @@ Her aksiyom bir **güvenilir sınır işaretçisidir**:
 public axiom SubClassOf() -> Bool ensures true;
 ```
 
-Aksiyom gövdesi bir atıf disiplinidir: `verum audit
---framework-axioms --by-lineage owl2_fs` komutu, herhangi bir
-derlemin OWL 2 ayak izini Shkotin tablo kökenine göre gruplayarak
-listeler. Denetim günlüğü (audit chronicle), bir derlemin tam olarak
-hangi OWL 2 işleçlerine dayandığını kaydeder — gizli bir bağımlılık
-yoktur.
+Aksiyom gövdesi bir atıf disiplinidir: `verum audit --framework-axioms`
+komutu, herhangi bir derlemin `owl2_fs` ayak izini her aksiyomun Shkotin
+tablo atfının yanında listeler (ve `--format json` çerçeve adına göre
+filtreleme için yapılandırılmış JSON raporu yayar). Denetim günlüğü
+(audit chronicle), bir derlemin tam olarak hangi OWL 2 işleçlerine
+dayandığını kaydeder — gizli bir bağımlılık yoktur.
 
 ### 3.2 Katman 2 — türlendirilmiş öznitelik ailesi (`Owl2*Attr`) {#3-2-layer-2-typed-attribute-family-owl2attr}
 
@@ -194,7 +193,7 @@ public fn ancestor_of(a: Person, b: Person) -> Bool { ... }
 
 Her öznitelik ayrıştırıcısı, yazım hatalarını sessizce göz ardı etmek
 yerine **reddeder** — `@owl2_property(domian = Person, ...)` (`domain`
-yazım hatası) öznitelik ayrıştırıcısından `Maybe::None` döndürür.
+yazım hatası) öznitelik ayrıştırıcısından `Maybe.None` döndürür.
 Ayrıntılandırma (elaboration) geçişi bu `None` değerini ayrıştırma
 zamanı tanılaması olarak yüzeye çıkarır. Bu kuraldan ödün verilmez:
 bir yazım hatasının sessizce kabul edilmesi, hatalı bir ontolojinin
@@ -307,8 +306,8 @@ Sınırsız sorgular (açık tanım kümesi tanığı olmayanlar) için eşlikç
 
 ```verum
 match count_o_unbounded(maybe_domain, pred) {
-    Some(n) => print(f"count = {n}"),
-    None    => panic(E_OWL2_UNBOUNDED_COUNT),
+    Maybe.Some(n) => print(f"count = {n}"),
+    Maybe.None    => panic(E_OWL2_UNBOUNDED_COUNT),
 }
 ```
 
@@ -460,9 +459,11 @@ public type Person is { ... };
 
 // Bir alt kümeleme denetimi.
 @verify(formal)
-@theorem
-public fn person_is_animal(p: Person) -> (p is Animal);
-    proof by simp[SubClassOf, owl2_subclass_chain];
+public theorem person_is_animal(p: Person)
+    ensures p is Animal
+{
+    proof by simp
+}
 ```
 
 Derleyici:
@@ -639,11 +640,19 @@ başına IRI tekrarı olmadan doğru biçimde çözümlenir.
 Gövdeye katkıda bulunan her koleksiyon alfabetik olarak sıralanır.
 Aynı proje; çalıştırmalar, dosya sistemleri ve platformlar arasında
 aynı baytları üretir — bu da dışa aktarımı CI dostu bir yapay ürüne
-dönüştürür.
-`verum export --to owl2-fs > old.ofn ; … edit … ;
-verum export --to owl2-fs > new.ofn ; diff old.ofn new.ofn`
-komut dizisi, tam olarak kullanıcının yaptığı değişikliği vurgulayan
-en küçük farkı (diff) üretir.
+dönüştürür. Varsayılan olarak `verum export --to owl2-fs` komutu
+`certificates/owl2-fs/export.ofn` konumuna yazar; açık bir dosya yolu
+seçmek için `-o <PATH>` geçin:
+
+```bash
+verum export --to owl2-fs -o old.ofn
+# ... ontoloji bildirimlerini düzenleyin ...
+verum export --to owl2-fs -o new.ofn
+diff old.ofn new.ofn
+```
+
+Bu, tam olarak kullanıcının yaptığı değişikliği vurgulayan en küçük
+farkı (diff) üretir.
 
 `DisjointClasses` üretimindeki simetri giderme adımı bir notu hak
 eder: çizge hem `(Pizza, IceCream)` hem de `(IceCream, Pizza)`
@@ -672,20 +681,20 @@ vb. (Shkotin Tablo 6 uyarınca toplam yedi adet).
 
 ### 8.4 Harici araçlarla gidiş-dönüş (round-trip) {#8-4-round-trip-with-external-tools}
 
-`verum export --to owl2-fs` / `verum import --from owl2-fs` çifti,
+`verum export --to owl2-fs` / `verum import --from owl2-fs <file.ofn>` çifti,
 tüm ana akım OWL 2 çıkarsayıcıları üzerinden gidiş-dönüş yapar.
 Gidiş-dönüş özdeşliği sözleşmesi şudur: `verum import` ile alınan
 Pellet uyumlu bir `foaf.owl` dosyası `verum export` ile yeniden dışa
 aktarıldığında girdiyle bayt düzeyinde özdeş çıktı üretir.
-`verum audit --round-trip --by-lineage owl2_fs` kapısı bu özelliği
-denetim zamanında zorunlu kılar.
+`verum audit --round-trip`, projenin OWL 2 dışa aktarım/içe aktarım
+denetimlerinin yanında derlem düzeyinde gidiş-dönüş işaretçilerini denetler.
 
 ---
 
 ## 9. CLI iş akışı {#9-cli-workflow}
 
 ```bash
-verum audit --framework-axioms                        # OWL 2 ayak izi
+verum audit --framework-axioms                        # OWL 2 ayak izi (owl2_fs altında)
 verum audit --coord                                    # MSFS koordinat izdüşümü
 verum audit --owl2-classify                            # çizge farkındalıklı sınıflandırma (§7)
 verum audit --hygiene                                  # eklemleme hijyeni
@@ -693,7 +702,7 @@ verum audit --epsilon                                  # Actic ε-dağılımı (
 verum audit --hygiene-strict                           # bağlama hijyeni (CI)
 verum verify --mode proof                              # alt kümeleme / sınıflandırma
 verum export --to owl2-fs                              # OWL 2 FS üreticisi (§8)
-verum import --from owl2-fs                            # OWL 2 FS içe aktarıcısı
+verum import --from owl2-fs ontology.ofn               # OWL 2 FS içe aktarıcısı
 ```
 
 `verum audit --epsilon`, `ε_classify` ilkelini sekizinci Actic ilkel
@@ -734,7 +743,7 @@ hedef çerçevede yorumlanabilir hale gelir.
 ### Morita eşleştirmesi — `MORITA_PAIR_OWL2_HTT` {#morita-pairing-moritapairowl2htt}
 
 İleri köprü `owl2_to_htt.vr`, `htt_to_owl2.vr` ile eşleştirilmiştir
-(her iki yönde 31 işaretçi). Çift, `core.theory_interop.bridges/mod.vr`
+(her iki yönde 31 işaretçi). Çift, `core/theory_interop/bridges/mod.vr`
 içinde `MORITA_PAIR_OWL2_HTT` olarak kayıtlıdır ve Verum’un sunduğu
 her Morita çiftini destekleyen **tek, birleşik**
 `bridge_round_trip_property` aksiyomu tarafından tüketilir. Köprü
@@ -754,16 +763,15 @@ yoktur.
 OWL 2 yığını aşağıdaki gözlemlenebilir sözleşmeleri sunar:
 
 1. **Gidiş-dönüş özdeşliği.** Pellet uyumlu `foaf.owl` →
-   `verum import` → `verum export` süreci bayt düzeyinde özdeş çıktı
-   üretir. `verum audit --round-trip --by-lineage owl2_fs` ile
-   zorunlu kılınır.
+   `verum import --from owl2-fs` → `verum export --to owl2-fs` süreci
+   bayt düzeyinde özdeş çıktı üretir.
 2. **Standart derlemler üzerinde çıkarsayıcı mutabakatı.** SNOMED-CT
    tıbbi derlemi sınıflandırması, HermiT ile aynı sınıf
    hiyerarşisini üretir.
 3. **Denetim günlüğü tamlığı.**
-   `verum audit --framework-axioms --by-lineage owl2_fs`, kullanılan
-   her OWL 2 işlecini Shkotin 2019 tablo/satır atfıyla birlikte
-   listeler.
+   `verum audit --framework-axioms` (`owl2_fs` için makine filtrelemesi
+   adına `--format json` ile), kullanılan her OWL 2 işlecini Shkotin 2019
+   tablo/satır atfıyla birlikte listeler.
 4. **Çerçeveler arası girişimsizlik.** `@framework(lurie_htt, …)`
    teoremlerini `@framework(owl2_fs, …)` ontolojileriyle birleştiren
    bir Verum derlemi temiz biçimde derlenir ve doğrulanır.

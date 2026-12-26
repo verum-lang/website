@@ -5,7 +5,7 @@ description: "Rekord Shape: agregat wszystkich prymitywów architektonicznych de
 slug: "/pl/docs/architecture-types/primitives/shape"
 locale: "pl"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "7214823b90675ed7"
+canonicalSha256: "d813240279892854"
 ---
 
 # Shape — nośnik zagregowany {#shape-aggregate-carrier}
@@ -93,7 +93,7 @@ W trybie `strict: true`:
   wszystkich trzech pól domknięcia CVE (`cve_closure_C`,
   `cve_closure_V_strategy`, `cve_closure_E` lub kompletnego
   `cve_closure: CveClosure { ... }`); pominięcie któregokolwiek zgłasza
-  `ArchParseError::MissingRequired`.
+  `ArchParseError.MissingRequired`.
 - **Zabroniony status przejściowy**: `Lifecycle.Interpretation` jest
   odrzucane przez
   [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035).
@@ -156,7 +156,7 @@ module payment.settlement;
 ```
 
 W trybie łagodnym każde pole jest opcjonalne i przyjmuje wartość z
-`shape_default_for_unannotated()` (`Shape::default_for_unannotated()`):
+`shape_default_for_unannotated()` (po stronie jądra `verum_kernel::arch::Shape::default_for_unannotated()`):
 
 | Pole | Wartość domyślna |
 |------|------------------|
@@ -179,8 +179,8 @@ nazw pól atrybutu (`exposes`, `requires`, `preserves`, `consumes`,
 `cve_closure_V_strategy`, `cve_closure_E`, `composes_with`, `strict`), a
 `parse_arch_module` dodatkowo akceptuje pola rekordowe `cve_closure` oraz
 `declarations`. Powtórzenie nazwy pola lub dołączenie dwóch atrybutów
-`@arch_module` do jednej granicy modułu kończy się błędem
-`ArchParseError::DuplicateDeclaration`.
+`@arch_module` do jednej granicy modułu kończy się w `parse_arch_module`
+błędem `ArchParseError.DuplicateDeclaration` (błąd parsera po stronie jądra).
 
 Parser zapamiętuje, czy każde z pól uprawnień było obecne. Jawne
 `requires: []` ogranicza wymagane uprawnienia do zbioru pustego; pominięcie

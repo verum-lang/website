@@ -3,7 +3,7 @@ title: Bir SMT hatasını ayıklama
 description: "Çözücü yükümlülüğünüzü kanıtlayamadığında — tanı kılavuzu."
 locale: "tr"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e498a9611cf152aa"
+canonicalSha256: "37a6bc577dac9059"
 slug: "/tr/docs/cookbook/smt-debug"
 ---
 
@@ -25,8 +25,9 @@ bilmiyorsunuz. Bu sayfa bunun için bir başvuru kılavuzudur.
 ### Karşı-örneği okuma {#read-the-counter-example}
 
 `verum verify` kaynak satırına bağlı bir tanı yerine fonksiyon bazında
-bir rapor yazdırır. Doğrudan `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`
-örneğinden yakalanmış (yeniden oluşturulmamış) en küçük bir son-koşul ihlali:
+bir rapor yazdırır. Örneğin,
+`fn abs_maybe(x: Int) -> Int where ensures result > 0 { x }` işlevini
+doğrulamak şu çıktıyı üretir:
 
 ```
 Verification Report:
@@ -135,9 +136,10 @@ değilse düzeyi yükseltin:
 @verify(thorough) fn nonlinear_fn(...) -> ... { ... }
 ```
 
-`thorough`, mevcut çözücü bağdaştırıcılarını ve taktik tabanlı kanıt
-aramayı paralel olarak yarıştırır ve ilk başarıyı alır. Aksi durumda
-akıl yürütmeyi doğrusallaştıran lemmalar sağlayın.
+`@verify(thorough)`, biçimsel SMT portföyünün üzerine daha derin değişmez
+sentezi ekler ve `@verify(reliable)` çözücü kararlarını birden fazla
+bağdaştırıcı arasında çapraz denetler. Aksi durumda akıl yürütmeyi
+doğrusallaştıran lemmalar sağlayın.
 
 #### 6. Yardımcı fonksiyon hiçbir zaman yansıtılmamış {#6-the-helper-never-reflected}
 
@@ -170,8 +172,9 @@ hedefler daha kolaydır.
 3. **Stratejiyi yükseltin**:
 
    ```verum
-   @verify(thorough)    // SMT katmanı + kanıt aramayı paralel yarıştırır
-   @verify(certified)   // thorough + dikey çapraz doğrulama
+   @verify(thorough)    // biçimsel SMT portföyü + tam değişmez denetimi
+   @verify(reliable)    // birden fazla bağdaştırıcı arasında çapraz çözücü uzlaşması
+   @verify(certified)   // kanıt çekirdeği tarafından yeniden denetlenen kanıt sertifikası
    ```
 
    Yetenek yönlendiricisi doğrusal olmayan / metin / sonlu-model-bulma
@@ -189,11 +192,17 @@ hedefler daha kolaydır.
    { by induction a { ... } }
    ```
 
-5. **Aramayı budamak için `assume`'u ölçülü kullanın**:
+5. **Aramayı budamak için `assume` ifadesini yalnızca son çare bir `unsafe`
+   ön kabulü olarak kullanın** (mümkün olduğunda her zaman kanıtlanmış bir
+   `lemma` veya denetlenen `assert(...)` tercih edin — yanlış bir `assume`
+   çalışma zamanında tanımsız davranıştır):
 
    ```verum
+   mount core.intrinsics.control.assume;
+
    if !likely_to_help { return result; }
-   assume(condition_that_holds);       // çözücüye ipucu
+   // SAFETY: çağıran değişmezi burada `condition_that_holds` koşulunu güvence altına alır.
+   unsafe { assume(condition_that_holds); }
    // ... fonksiyonun geri kalanı ...
    ```
 
@@ -210,17 +219,16 @@ hedefler daha kolaydır.
 - **Hayalet (ghost) alan**: değeri kısıtlanmamış bir alan. Onu
   gözlemlenebilir duruma bağlayan bir değişmez ekleyin.
 
-### Kılavuz — "portföy anlaşmazlığı" {#playbook-portfolio-disagreement}
+### Kılavuz — "çözücü anlaşmazlığı" {#playbook-solver-disagreement}
 
-`@verify(thorough)` ile birden fazla bağdaştırıcı aynı yükümlülük için
-yarışır. İkisi çelişen kararlar döndürürse, bu kodunuzdaki bir kusurdan
-ziyade olası bir çözücü hatasıdır. Eylem:
+`@verify(reliable)` ile birden fazla çözücü bağdaştırıcısı aynı yükümlülüğü
+denetler ve uzlaşmalıdır. İkisi çelişen kararlar döndürürse, bu kodunuzdaki
+bir kusurdan ziyade olası bir çözücü hatasıdır. Eylem:
 
-1. **Hangi bağdaştırıcının hangi kararı ürettiğini görmek için her
-   stratejiyi tek başına yeniden çalıştırın.**
-2. **Zaman aşımlarını kontrol edin** — bazen kaynak sınırları nedeniyle
-   `unknown` bir araç tarafından `sat`, başka bir araç tarafından `unsat`
-   olarak raporlanır.
+1. **Ham sorguları ve protokol izini inceleyin**: `verum verify --dump-smt <DIR>`
+   ve `verum verify --solver-protocol` kullanın.
+2. **Zaman aşımlarını kontrol edin** — bazen kaynak sınırları altında
+   `unknown`, bağdaştırıcılar arasında farklı biçimde yüzeye çıkar.
 3. **En küçük yineleyici örnekle bir hata bildirin** — hem Verum'a hem de
    yukarı akış çözücü bakımcısına.
 
@@ -232,8 +240,12 @@ ziyade olası bir çözücü hatasıdır. Eylem:
   adlandırılmış `lemma`lar olarak kanıtlayın.
 - **Önbellek farkındalığı**: yalnızca gövdeyi düzenlerseniz ve çözücü
   aniden şikayet ederse `verum smt-stats --reset` komutunu deneyin.
-- **Hata ayıklama bilgisini yazdırın**: `verum verify --trace obligation_id=push_postcond#1`
-  komutu SMT etkileşimini adım adım gösterir.
+- **Hata ayıklama bilgisini yazdırın**: taktik arama izleri için
+  `VERUM_TRACE_PROOFS=1 verum verify <file>`, her çözücü komutunu ve
+  yanıtını (`[→]` / `[←]`) stderr üzerinde günlüğe kaydetmek için
+  `verum verify --solver-protocol <file>` ya da tek bir işlevdeki her
+  sözleşme tümceciğinin süresini ölçmek için
+  `verum verify --profile-obligation --function <name> <file>` çalıştırın.
 
 ### Ayrıca bkz. {#see-also}
 

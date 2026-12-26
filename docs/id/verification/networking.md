@@ -4,7 +4,7 @@ title: "Jaringan bertipe penyempurnaan — V1–V10"
 description: "Bagaimana tumpukan warp TLS 1.3 + QUIC + X.509 menuntaskan sepuluh kewajiban verifikasi melalui lapisan SMT."
 locale: "id"
 canonicalId: "verification/networking"
-canonicalSha256: "e31a8992e63afe61"
+canonicalSha256: "252128d2a94586a6"
 slug: "/id/docs/verification/networking"
 ---
 
@@ -12,185 +12,217 @@ slug: "/id/docs/verification/networking"
 
 Tumpukan TLS 1.3 + QUIC + X.509 Verum murni (nama kode **warp**) hadir
 dengan **sepuluh** kewajiban verifikasi yang disyaratkan oleh rancangannya agar berlaku.
-Masing-masing bertipe penyempurnaan di situs pemanggilan, sehingga lapisan SMT menuntaskannya
-pada waktu kompilasi — semuanya bukan asersi waktu jalan, bukan pula pengujian unit.
+Masing-masing dirumuskan sebagai deklarasi `theorem` yang diverifikasi oleh
+lapisan SMT pada waktu kompilasi — melengkapi pengujian waktu eksekusi alih-alih
+hanya mengandalkan asersi dinamis.
 
 Kesepuluh kewajiban tersebut berasal dari kontrak kebenaran protokol yang harus
-dijaga tumpukan terhadap jaringan di sekitarnya: keterbentukan baik mesin status jabat tangan
-TLS 1.3, monotonisitas nomor paket QUIC,
-batas jendela kendali kemacetan yang tidak merosot, pencatatan anti-amplifikasi,
-monotonisitas ketat urutan AEAD, batas parameter transpor,
-dan validasi rantai X.509. Matriks di bawah menamai masing-masing kewajiban
-dan menautkan buktinya.
-
-Halaman ini memetakan setiap kewajiban ke berkas teoremanya, tipe yang
-membawa kontrak, dan taktik bukti yang digunakan penyelesai.
+dijaga tumpukan terhadap jaringan di sekitarnya: keberbedaan label jadwal kunci
+TLS 1.3, monotonisitas generasi KeyUpdate, invarian rentang ACK QUIC,
+monotonisitas nomor paket, batas jendela kendali kemacetan, batas ID koneksi,
+pencatatan anti-amplifikasi, monotonisitas ketat urutan AEAD, batas parameter
+transpor, dan validasi rantai X.509. Matriks di bawah menamai masing-masing
+kewajiban dan menautkan berkas teoremanya di `vcs/specs/L2-standard/`.
 
 ## Matriks penuntasan {#discharge-matrix}
 
-| Teorema | Subjek | Berkas | Waktu bukti |
-|:------:|---------|------|:----------:|
-| V1 | Keterbedaan label `derive_secret` TLS 1.3 | [`v1_derive_secret_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr) | ~2.4 s |
-| V2 | Monotonisitas generasi KeyUpdate | [`v2_key_update_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr) | ~2.7 s |
-| V3 | Pelestarian invarian `AckRanges.insert` | [`v3_ackranges_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr) | ~3.1 s |
-| V4 | `next_pn > largest_acked` per ruang PN | [`v4_pn_monotonic_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr) | ~1.8 s |
-| V5 | NewReno `cwnd ≥ MIN_WINDOW` | [`v5_newreno_window_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr) | ~2.2 s |
-| V6 | Jumlah CID aktif ≤ batas | [`v6_cid_cap_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v6_cid_cap_theorem.vr) | ~1.9 s |
-| V7 | Amplifikasi jalur ≤ 3× byte yang diterima | [`v7_anti_amp_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr) | ~2.0 s |
-| V8 | Monotonik ketat `seq` AEAD | [`v8_aead_seq_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr) | ~1.6 s |
-| V9 | Batas parameter transpor | [`v9_transport_params_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/net/quic/v9_transport_params_theorem.vr) | ~2.5 s |
-| V10 | Validasi rantai X.509 | [`v10_chain_validation_theorem.vr`](https://github.com/oldman/verum/blob/main/vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr) | ~3.4 s |
+| Teorema | Subjek | Modul | Berkas |
+|:------:|---------|--------|------|
+| V1 | Keberbedaan label `derive_secret` TLS 1.3 | `core.net.tls` | [`v1_derive_secret_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr) |
+| V2 | Monotonisitas generasi KeyUpdate | `core.net.tls` | [`v2_key_update_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr) |
+| V3 | Pemeliharaan invarian `AckRanges` | `core.net.quic` | [`v3_ackranges_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr) |
+| V4 | Per-ruang-PN `next_pn > largest_acked` | `core.net.quic` | [`v4_pn_monotonic_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr) |
+| V5 | NewReno `cwnd ≥ MIN_WINDOW` | `core.net.quic` | [`v5_newreno_window_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr) |
+| V6 | Hitungan CID aktif ≤ batas | `core.net.quic` | [`v6_cid_cap_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v6_cid_cap_theorem.vr) |
+| V7 | Amplifikasi jalur ≤ 3× bita diterima | `core.net.quic` | [`v7_anti_amp_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr) |
+| V8 | Monotonisitas ketat `seq` AEAD | `core.net.tls` | [`v8_aead_seq_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr) |
+| V9 | Batas parameter transpor RFC 9000 | `core.net.quic` | [`v9_transport_params_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/net/quic/v9_transport_params_theorem.vr) |
+| V10 | Invarian validasi rantai X.509 | `core.security.x509` | [`v10_chain_validation_theorem.vr`](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr) |
 
 ## Cara sebuah teorema dituntaskan {#how-a-theorem-is-discharged}
 
-Ambil **V3** — invarian rentang ACK — sebagai pola kanonik.
+Ambil **V3** — invarian rentang ACK QUIC — sebagai pola kanoniknya.
 
-Tipe `AckRanges` membawa invariannya dalam sebuah penyempurnaan:
-
-```verum
-public type AckRange is { smallest: UInt64, largest: UInt64 }
-    where smallest <= largest;
-
-public type AckRanges is List<AckRange>
-    where forall i in 0..self.len()-1.
-        self[i].smallest > self[i+1].largest + 1;     // menurun ketat, celah ≥ 2
-```
-
-:::note{title="Sintaks `forall` terkuantifikasi vs penuntasan berpasangan"}
-
-Kuantor universal menggunakan sintaks `forall i in 0..n. p` tanpa awalan di dalam
-`requires`, `ensures`, klausa `where` tipe, dan blok `@verify(...)` (tidak pernah
-`@forall`). Meskipun bentuk terkuantifikasi diurai dan diperiksa tipenya secara langsung,
-`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` menyatakan langkah invarian
-berpasangan `(i, i + 1)` secara eksplisit atas rentang berdekatan yang konkret sehingga
-pemverifikasi formal menuntaskan kewajiban secara andal tanpa batas waktu habis
-instansiasi kuantor.
-
-:::
-
-`AckRanges.insert(pn)` membawa prakondisi pasca:
+Dalam `core/net/quic/ack_ranges.vr`, `AckRanges` membungkus `List<AckRange>` dan
+memaparkan `is_valid(&self) -> Bool` bersama penyisipan pemelihara invarian
+(`insert_pn`):
 
 ```verum
+public type AckRanges is {
+    inner: List<AckRange>,
+};
+
 implement AckRanges {
-    public fn insert(&mut self, pn: UInt64) -> Result<(), AckError>
-        ensures forall i in 0..self.len()-1.
-            self[i].smallest > self[i+1].largest + 1;
-}
-```
+    public fn is_valid(&self) -> Bool {
+        let mut i = 0;
+        while i < self.inner.len() {
+            let range = &self.inner[i];
+            if range.first() > range.last() { return false; }
+            if i > 0 {
+                let above = self.inner[i - 1].first();
+                if above <= range.last() || above - range.last() <= 1_u64 {
+                    return false;
+                }
+            }
+            i = i + 1;
+        }
+        true
+    }
 
-`v3_ackranges_theorem.vr` mendeklarasikan kewajiban tersebut:
-
-```verum
-@verify(formal)
-theorem v3_insert_preserves_invariant
-    (ranges: AckRanges, pn: UInt64) -> Bool
-{
-    let mut copy = ranges.clone();
-    match copy.insert(pn) {
-        Ok(_) => well_formed(&copy),
-        Err(_) => true,
+    public fn insert_pn(mut self, pn: UInt64) -> AckRanges {
+        self.record(pn);
+        self
     }
 }
 ```
 
-`well_formed` adalah predikat `forall` yang sama dengan yang dibawa oleh tipe tersebut.
-Pemverifikasi mengambil AST dari `insert` (yang berada di
-`core/net/quic/ack_ranges.vr`), menyandikannya melalui `verum_smt::backend`,
-dan memancarkan kondisi verifikasi
-atas `(ranges, pn)`. Kompilator merutekan melalui strategi
-`refinement_reflection` dari
-[`verification/smt-routing`](/id/docs/verification/smt-routing) dan
-mengembalikan `unsat` (negasi dari prakondisi pasca tidak dapat dipenuhi),
-yang merupakan bukti keabsahannya.
+:::note{title="Sintaks kuantifier `forall` vs penuntasan berpasangan"}
+Kuantor universal menggunakan sintaks tanpa awalan `forall i in 0..n. p` di dalam
+`requires`, `ensures`, klausa tipe `where`, dan blok `@verify(...)` (tidak
+pernah `@forall`). Meskipun bentuk berkuantor langsung diurai dan diperiksa
+tipenya, `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` menyatakan
+langkah invarian berpasangan `(i, i + 1)` secara eksplisit atas rentang
+bersebelahan konkret sehingga pemverifikasi formal menuntaskan kewajiban secara
+andal tanpa batas waktu instansiasi kuantor.
+:::
 
-## V7 secara rinci — anti-amplifikasi {#v7-in-detail-anti-amplification}
-
-`Path` melacak `bytes_sent` dan `bytes_received` serta membatasi pengiriman
-keluar:
+`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` mendeklarasikan teorema
+langkah induktif berpasangan, penyisipan tunggal, dan penggabungan rentang
+dengan `requires` / `ensures` dan `{ proof by auto }`:
 
 ```verum
-public type Path is {
-    state:           PathState,
-    bytes_sent:      UInt64,
-    bytes_received:  UInt64,
-    // ...
-};
+theorem pairwise_desc_gap_preserved(
+    a_small: UInt64, a_large: UInt64,
+    b_small: UInt64, b_large: UInt64,
+)
+    requires a_small <= a_large
+    requires b_small <= b_large
+    requires a_small > b_large + 1_u64
+    ensures  a_small > b_large + 1_u64
+    ensures  a_small >= b_small
+{
+    proof by auto
+}
 
-implement Path {
-    public fn can_send(&self, requested: UInt64) -> Result<(), PathError>
-        ensures match state {
-            PathState.Validated => true,
-            _ => self.bytes_sent + requested <= 3 * self.bytes_received,
-        };
+theorem singleton_range_is_valid(pn: UInt64)
+    ensures pn <= pn
+{
+    proof by auto
+}
+
+theorem coalesce_adjacent_valid(a: UInt64, b: UInt64, c: UInt64, d: UInt64)
+    requires a <= b
+    requires c <= d
+    requires b + 1_u64 == c
+    ensures  a <= d
+{
+    proof by auto
 }
 ```
 
-V7 menyatakan: selama jalur belum tervalidasi, tidak ada `can_send` yang dapat mengembalikan
-`Ok(_)` jika itu akan mendorong `bytes_sent` melampaui batas atas 3×.
-Penyelesai menuntaskan ini dengan membuktikan implikasi: `requested ≤
-3*bytes_received - bytes_sent` (satu-satunya cabang yang mengembalikan Ok).
+Pemverifikasi mengodekan setiap kewajiban melalui `verum_smt`, memeriksa tujuan
+yang dinegasikan, dan menerima teorema ketika solver mengembalikan `unsat` (tidak
+ada penugasan yang melanggar pascakondisi di bawah prakondisi yang dinyatakan).
 
-Pendamping waktu jalan: `path_anti_amp.vr` menguji properti yang sama
-melalui puluhan urutan penyisipan sebagai pertahanan berlapis yang dapat dibaca langsung
-oleh manusia.
+## V7 secara rinci — anti-amplifikasi {#v7-in-detail-anti-amplification}
+
+Dalam `core/net/quic/path.vr`, `QuicPath` melacak status validasi jalur
+melalui `PathState`, yang menampung `(received_bytes, sent_bytes)` saat jalur
+berada dalam status `Unvalidated`:
+
+```verum
+public type PathState is
+      Unvalidated { received_bytes: UInt64, sent_bytes: UInt64 }
+    | Validating { challenge: [Byte; 8], sent_at: Instant, attempts: UInt32 }
+    | Validated
+    | Failed;
+
+public type PathError is
+      AmplificationLimitExceeded
+    | ChallengeTimeout
+    | UnexpectedResponse;
+```
+
+`vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr` membuktikan langkah
+anti-amplifikasi RFC 9000 §21.1.1.3 — sebelum sebuah jalur mencapai
+`PathState.Validated`, memancarkan `n` bita tetap mempertahankan batas atas
+`3 × received` tanpa luapan tak bertanda:
+
+```verum
+theorem can_send_preserves_amp_budget(
+    received: UInt64,
+    sent_before: UInt64,
+    n: UInt64,
+)
+    requires sent_before <= 3_u64 * received
+    requires sent_before + n <= 3_u64 * received
+    requires n <= 18446744073709551615_u64 - sent_before
+    ensures  sent_before + n <= 3_u64 * received
+{
+    proof by auto
+}
+```
+
+Pendamping waktu eksekusi `vcs/specs/L2-standard/net/quic/path_anti_amp.vr`
+menguji anggaran yang sama pada urutan kirim/terima konkret sebagai pertahanan
+berlapis.
 
 ## V10 — Rantai X.509 {#v10-x-509-chain}
 
-Yang paling struktural di antara kesepuluhnya. `VerifiedChain` membawa:
+`core/security/x509/chain.vr` memberlakukan validasi jalur RFC 5280 §6.1 dengan
+batas kedalaman rantai berbahaya (`MAX_CHAIN_LENGTH = 16`).
+`vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr`
+menuntaskan invarian struktural dan aritmetikanya:
 
-```verum
-public type VerifiedChain is List<Certificate>
-    where self.len() > 0
-       && forall i in 0..self.len()-2.
-              self[i+1].public_key.verify(
-                  self[i].tbs_signed,
-                  self[i].signature,
-                  self[i].signature_alg)
-       && (self[self.len()-1] in trust_store);
-```
-
-Tiga sub-kondisi: tidak kosong, setiap sisi berdekatan memiliki tanda tangan yang sah,
-jangkar berada dalam penyimpanan tepercaya. `chain.validate(chain, &trust)` adalah
-fungsi konstruktif yang tipe kembaliannya adalah `VerifiedChain` yang disempurnakan
-— sehingga memanggilnya dan membukanya adalah artefak bukti itu sendiri.
+- **Rantai terbatas tak-kosong** (`verified_chain_nonempty`,
+  `chain_bounded_depth`): `1 <= len <= 16`.
+- **Batas tepi tanda tangan berpasangan**
+  (`pairwise_signature_edge_bounded`): setiap indeks penerbit bersebelahan
+  `i + 1` untuk `0 <= i <= len - 2` terletak di dalam `1..=len - 1`.
+- **Indeks jangkar bertanda-tangan sendiri** (`self_signed_anchor_index`):
+  `len - 1` adalah indeks ekor yang sah kapan pun `len > 0`.
+- **Jendela masa berlaku dan penyarangan** (`validity_window_contains_now`,
+  `issuer_validity_contains_subject`): `not_before <= now <= not_after`, dan
+  setiap jendela penerbit melingkupi jendela subjeknya.
 
 ## Dependensi {#dependencies}
 
-Setiap pemanggilan verifikasi dirutekan melalui lapisan SMT atas QF_AUFLIA modulo
-penyandian AST-bertipe dari bahasa ini. Latar belakang:
+Setiap pemanggilan verifikasi dirutekan melalui lapisan SMT di atas pengodean
+AST-bertipe bahasa. Latar belakang:
 
-- [Alur verifikasi](/id/docs/architecture/verification-pipeline)
-- [Perutean SMT](/id/docs/verification/smt-routing) — kapan menggunakan SMT vs
-  refleksi penyempurnaan vs interpreter abstrak cadangan.
-- [Contoh penyangkal](/id/docs/verification/counterexamples) — cara
-  membaca kegagalan `unsat` ketika salah satu teorema ini gagal
-  dituntaskan setelah perubahan kode.
+- [Pipeline verifikasi](/id/docs/architecture/verification-pipeline)
+- [Perutean SMT](/id/docs/verification/smt-routing) — bagaimana kewajiban
+  diklasifikasikan dan dirutekan di seluruh profil solver.
+- [Contoh penyangkal](/id/docs/verification/counterexamples) — cara membaca
+  contoh penyangkal `sat` ketika salah satu teorema ini gagal dituntaskan
+  setelah perubahan kode.
 
 ## Mereproduksi secara lokal {#reproducing-locally}
 
+Verifikasi berkas teorema jaringan individual secara langsung dengan
+`verum verify`:
+
 ```bash
-$ cd vcs
-$ make test-l2-net
-[…]
-v1_derive_secret_theorem.vr      verify-pass   (2412 ms)
-v2_key_update_theorem.vr         verify-pass   (2737 ms)
-v3_ackranges_theorem.vr          verify-pass   (3104 ms)
-v4_pn_monotonic_theorem.vr       verify-pass   (1851 ms)
-v5_newreno_window_theorem.vr     verify-pass   (2189 ms)
-v6_cid_cap_theorem.vr            verify-pass   (1923 ms)
-v7_anti_amp_theorem.vr           verify-pass   (2037 ms)
-v8_aead_seq_theorem.vr           verify-pass   (1647 ms)
-v9_transport_params_theorem.vr   verify-pass   (2519 ms)
-v10_chain_validation_theorem.vr  verify-pass   (3389 ms)
+verum verify vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr
+verum verify vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr
+verum verify vcs/specs/L2-standard/net/quic/v7_anti_amp_theorem.vr
+verum verify vcs/specs/L2-standard/security/x509/v10_chain_validation_theorem.vr
 ```
 
-Jika salah satu dari kesepuluhnya berubah menjadi `verify-fail` setelah perubahan pada
-modul dasarnya, perubahan tersebut ditolak pada waktu kompilasi — disiplin yang sama
-seperti galat tipe. Gerbang CI menjalankan setiap kewajiban terhadap
-korpus jaringan `warp` pada setiap komit.
+Atau jalankan rangkaian kesesuaian standar L2 lengkap melalui VCS:
+
+```bash
+cd vcs
+make test-l2
+```
+
+Jika ada teorema yang gagal diverifikasi setelah perubahan pada modul dasarnya,
+`verum verify` keluar dengan kode `105` serta melaporkan kewajiban yang gagal
+dan contoh penyangkalnya.
 
 ## Lihat juga {#see-also}
 
-- [Referensi QUIC](/id/docs/stdlib/net/quic/) — struktur modul yang diterapkan
-  setiap teorema.
-- [Referensi TLS 1.3](/id/docs/stdlib/net/tls/) — sisi jabat tangan.
+- [Referensi QUIC](/id/docs/stdlib/net/quic/) — struktur modul yang menjadi
+  tempat berlakunya setiap teorema QUIC.
+- [Referensi TLS 1.3](/id/docs/stdlib/net/tls/) — modul jabat tangan dan
+  jadwal kunci.

@@ -4,7 +4,7 @@ title: Rejestr mostów Diakrisis
 description: "Powierzchnia granicy zaufania — jawne, nazwane dopuszczenia (admits) wprowadzające do jądra Verum wyniki teorii typów zablokowane na poziomie preprintu."
 locale: "pl"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "cdbc499168dc16f0"
+canonicalSha256: "974777c061c63547"
 slug: "/pl/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -242,24 +242,30 @@ per-theorem footprint:
   ...
 ```
 
-## Konsekwencje międzyformatowe {#cross-format-implications}
+## Granica eksportu obcych dowodów {#foreign-proof-export-boundary}
 
-Pięcioformatowy potok eksportu dowodów (`verum_codegen::proof_export`)
-emituje termy **Lean 4 / Coq / Agda / Dedukti / Metamath** dla każdego
-eksportowalnego twierdzenia. Dopuszczenia mostowe pojawiają się
-w eksportowanym termie jako:
+`verum export` obecnie **odrzuca** obce cele dowodowe (`lean`, `coq`,
+`agda`, `dedukti` i `metamath`) przed utworzeniem lub modyfikacją plików
+wyjściowych (kod wyjścia `106`), ponieważ dokładne tłumaczenie projektów z
+zachowaniem zdań nie jest jeszcze włączone. Zobacz
+[Eksport dowodów](proof-export.md), aby poznać wymagania dopuszczenia oraz
+obecnie włączone cele (`typed-ir` i `owl2-fs`).
 
-| Format   | Dopuszczenie mostowe obniżane do |
-|----------|----------------------------------|
-| Lean 4   | `axiom diakrisis_16_10 : ...` (z atrybutem `@axiom`) |
-| Coq      | `Axiom diakrisis_16_10 : ...` (`Admitted.` na poziomie modułu) |
+Wewnątrz komponentów renderujących `verum_codegen::proof_export` dopuszczenia
+mostowe są reprezentowane jako jawne założenia na poziomie celu zamiast ukrytych
+wyprowadzeń:
+
+| Renderer docelowy | Reprezentacja dopuszczenia mostowego |
+|---|---|
+| Lean 4   | `axiom diakrisis_16_10 : ...` |
+| Coq      | `Axiom diakrisis_16_10 : ...` |
 | Agda     | `postulate diakrisis-16-10 : ...` |
-| Dedukti  | `diakrisis_16_10 : ...` (bez ciała — symbol Dedukti) |
-| Metamath | `$a` (krok aksjomatyczny) przy odpowiedniej etykiecie |
+| Dedukti  | `diakrisis_16_10 : ...` (symbol bez ciała) |
+| Metamath | `$a` zdanie aksjomatyczne przy odpowiedniej etykiecie |
 
-Dalsze weryfikatory widzą dokładnie tę samą powierzchnię granicy
-zaufania co audytor Verum — każda weryfikacja zewnętrzna ponownie
-waliduje dowód modulo te same dopuszczenia mostowe.
+Dopóki eksport obcych dowodów nie spełni wymogu pełnego zachowania zdań i
+odtworzenia w docelowym sprawdzaczu, `verum audit --bridge-admits` pozostaje
+autorytatywnym śladem audytowym dla założeń mostowych.
 
 ## Awansowanie mostu do algorytmu strukturalnego {#v3-promotion-roadmap}
 
@@ -272,18 +278,17 @@ algorytmu w jądrze jest zmianą lokalną:
    wywołania `audit.record`.
 3. Przebieg `verum audit --bridge-admits` raportuje `0` dla
    rozstrzygniętego mostu.
-4. Pliki dla zewnętrznych weryfikatorów wyemitowane przez `proof_export`
-   nie odwołują się już do odpowiedniego aksjomatu — `axiom` w Leanie
-   staje się `theorem`, `Admitted` w Coqu staje się `Qed`, a `postulate`
-   w Agdzie staje się definicją.
+4. Dalsze ślady audytowe oraz ewentualny przyszły eksporter obcych dowodów
+   nie niosą już założenia mostowego dla tej reguły.
 
 Granica zaufania zawęża się monotonicznie.
 
 ## Raporty audytowe {#audit-reports}
 
-Audyt dopuszczeń mostowych tworzy plik JSON nadający się do parsowania
-maszynowego w `audit-reports/bridge-admits.json` (schema_v=1), gdy
-zostanie wywołany z `--format json`. Przykład:
+Audyt dopuszczeń mostowych emituje na standardowe wyjście JSON nadający się do
+parsowania maszynowego (`schema_version: 1`), gdy zostanie wywołany z
+`--format json` (z możliwością przekierowania do pliku takiego jak
+`audit-reports/bridge-admits.json`). Przykład:
 
 ```json
 {
@@ -320,5 +325,5 @@ Użycie w CI:
 
 - [Zaufane jądro](trusted-kernel.md) — dokumentacja referencyjna reguł K rdzenia
 - [Uczciwość dowodów](proof-honesty.md) — audyt ciał twierdzeń w całym korpusie
-- [Eksport dowodów](proof-export.md) — pięcioformatowa emisja dla zewnętrznych weryfikatorów
+- [Eksport dowodów](proof-export.md) — włączone cele eksportu, odrzucanie obcych celów dowodowych oraz granice certyfikatów
 - [Aksjomaty ramowe](framework-axioms.md) — atrybucja `@framework(name, "citation")`

@@ -4,7 +4,7 @@ title: Dobre praktyki
 description: Wzorce, do których zmierzają biblioteka standardowa oraz produkcyjny kod w języku Verum.
 locale: "pl"
 canonicalId: "guides/best-practices"
-canonicalSha256: "d214b10ea179bef4"
+canonicalSha256: "eeaa67f1dcfd6845"
 slug: "/pl/docs/guides/best-practices"
 ---
 
@@ -18,13 +18,15 @@ Krótko, konkretnie i z uzasadnieniem.
 Verum udostępnia typy uściślające, typy sumaryczne, typy rekordowe oraz nowe typy (newtype).
 Podczas kształtowania nowej domeny używaj ich w podanej kolejności.
 
-1. **Typy uściślające** wyrażają niezmienniki: `Port is Int { 1..=65535 }`,
-   `NonEmpty<T> is List<T> { self.len() > 0 }`.
+1. **Typy uściślające** wyrażają niezmienniki:
+   `type Port is Int { 1 <= self && self <= 65535 };`,
+   `type NonEmpty<T> is List<T> { self.len() > 0 };`.
 2. **Typy sumaryczne** opisują alternatywy wymagające wyczerpującej obsługi:
-   `type Outcome is Success(Data) | Failure(Reason)`.
-3. **Typy rekordowe** grupują nazwane pola: `type User is { id, name, email }`.
+   `type Outcome is Success(Data) | Failure(Reason);`.
+3. **Typy rekordowe** grupują nazwane pola:
+   `type User is { id: UserId, name: Text, email: Text };`.
 4. **Nowe typy (newtype)** rozróżniają identyczne strukturalnie typy prymitywne:
-   `type UserId is (Int) { self > 0 }`.
+   `type UserId is (Int) { self > 0 };`.
 
 Nie sięgaj po zwykłe `Int` / `Text`, gdy sprawdzi się osobny nowy typ.
 
@@ -82,8 +84,8 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 ## Wybieraj `&T` przed `&checked T`, a `&checked T` przed `&unsafe T` {#prefer-t-to-checked-t-to-unsafe-t}
 
 - **Domyślnie używaj `&T`.** Analiza ucieczki (escape analysis) awansuje większość z nich automatycznie.
-- **Żądaj `&checked T` jawnie** wtedy, gdy liczy się nawet 1,2–1,7 ns i chcesz,
-  aby kompilator udowodnił, że sprawdzenie można pominąć.
+- **Żądaj `&checked T` jawnie** wtedy, gdy liczy się nawet sprawdzenie CBGR
+  poniżej `15 ns` i chcesz, aby kompilator udowodnił, że sprawdzenie można pominąć.
 - **Po `&unsafe T` sięgaj wyłącznie** przy FFI lub prymitywach niskopoziomowych;
   zawsze dodawaj komentarz `// SAFETY: ...`.
 
@@ -138,21 +140,25 @@ for x in xs.iter() {
 Iteratory dobrze się komponują, gwarantują bezpieczeństwo zakresów i pozwalają
 przejść na warianty równoległe lub leniwe bez refaktoryzacji.
 
-## Pisz testy `@test` blisko testowanego kodu {#write-test-near-the-code-under-test}
+## Utrzymuj zestawy testów `@test` zorganizowane w katalogu `tests/` {#write-test-near-the-code-under-test}
 
-Testy jednostkowe z atrybutem `@test` umieszcza się w tym samym pliku co
-testowany kod (lub w sąsiednim pliku `_test.vr`). Testy integracyjne trafiają
-do katalogu `tests/`. Nie gromadź kodu wyłącznie testowego w głównym kodzie
-źródłowym bez bramki `@cfg(test)`.
+`verum test` odkrywa rekurencyjnie funkcje najwyższego poziomu `@test`,
+`@test_case` oraz `@property` w plikach `.vr` w katalogu `tests/` (wbudowane
+moduły `@cfg(test)` wewnątrz `src/` nie są wykrywane przez `verum test`).
+Odzwierciedlaj strukturę modułów `src/` w katalogu `tests/` — na przykład
+`src/date.vr` w parze z `tests/date_test.vr` — aby testy jednostkowe były
+łatwe do zlokalizowania bez mieszania pomocników wyłącznie testowych z kodem
+produkcyjnym.
 
 ```verum
-public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+// tests/date_test.vr
+mount my_cog.date.{parse_date};
 
-@cfg(test)
-module tests {
-    @test fn parses_iso_8601() { ... }
-    @test fn rejects_invalid() { ... }
-}
+@test
+fn parses_iso_8601() { ... }
+
+@test
+fn rejects_invalid() { ... }
 ```
 
 ## Testy własnościowe dla wszystkiego, co algebraiczne {#property-tests-for-anything-algebraic}
@@ -165,20 +171,37 @@ fn sort_is_idempotent(xs: List<Int>) {
 
 @property
 fn reverse_reverse_is_identity(xs: List<Int>) {
-    assert_eq(xs.reversed().reversed(), xs);
+    let mut ys = xs.clone();
+    ys.reverse();
+    ys.reverse();
+    assert_eq(ys, xs);
 }
 ```
 
-Zestaw zgodności Verum (VCS) ma wbudowany framework do testów własnościowych.
-Stosuj go do niezmienników struktur danych, testów cyklu parsowania i serializacji
-oraz wszystkiego, czego specyfikacja ma postać tożsamości matematycznej.
+Program uruchomieniowy testów w Verum ma wbudowane testowanie własnościowe.
+Stosuj je do niezmienników struktur danych, testów cyklu parsowania i
+serializacji oraz wszystkiego, czego specyfikacja ma postać tożsamości
+matematycznej.
 
-## Benchmarki należą obok kodu, który mierzą {#benchmarks-belong-next-to-the-code-they-measure}
+## Utrzymuj skupione benchmarki `@bench` {#keep-bench-harnesses-focused}
+
+`verum bench` odkrywa bezargumentowe funkcje `@bench` w katalogach `benches/`,
+`tests/` oraz `src/` (umieszczanie ich w `benches/` oddziela konfigurację
+benchmarków od kodu biblioteki):
 
 ```verum
+// benches/fib_bench.vr
+mount my_cog.fib.{fibonacci_iterative};
+
+const ITERS: Int = 1_000;
+
 @bench
-fn bench_fibonacci_iter(b: &mut Bencher) {
-    b.iter(|| fibonacci_iterative(30));
+fn bench_fibonacci_iter() {
+    let mut i = 0;
+    while i < ITERS {
+        let _ = fibonacci_iterative(30);
+        i += 1;
+    }
 }
 ```
 

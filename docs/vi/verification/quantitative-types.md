@@ -4,7 +4,7 @@ title: "Kiểu định lượng (Atkey QTT)"
 description: "Tài liệu Verum: Kiểu định lượng (Atkey QTT)."
 locale: "vi"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "e06405c8e85d8982"
+canonicalSha256: "5d7386af3a4932ce"
 slug: "/vi/docs/verification/quantitative-types"
 ---
 
@@ -45,7 +45,7 @@ không phải chịu bất kỳ gánh nặng cú pháp nào.
 Dạng chuẩn tắc là thuộc tính `@quantity(...)`, gắn trước một tham số:
 
 ```verum
-public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
+public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes, IoError>;
 public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
@@ -78,7 +78,7 @@ Các cách viết không xác định (`@quantity(2)`, `@quantity(affine)`,
 | `@quantity(affine)` | bị từ chối — `affine` là một bộ bổ nghĩa *cấp kiểu* (xem §6) chứ không phải số lượng biến ràng buộc trong Atkey QTT |
 | `@quantity` (không có đối số) | bị từ chối — thiếu đối số bắt buộc |
 | `@quantity(0, 1)` | bị từ chối — yêu cầu đúng một đối số |
-| `@inline(0)` | không tác động — `from_attribute` trả về `None` vì tên thuộc tính không phải là `quantity` |
+| `@inline(0)` | không tác động — `from_attribute` trả về `Maybe.None` vì tên thuộc tính không phải là `quantity` |
 
 Mọi nhánh từ chối ở trên đều được bao phủ bởi các mẫu kiểm thử phân tích cú pháp
 trong bộ kiểm thử xử lý thuộc tính của trình biên dịch, vì vậy việc thêm một
@@ -92,7 +92,6 @@ bài kiểm thử đi kèm.
 ### 3.1 Tính tuyến tính của file-handle (q=1) {#3-1-file-handle-linearity-q-1}
 
 ```verum
-@quantity(1)
 public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     let bytes = read_all(f);   // f được dùng đúng một lần — HỢP LỆ
     bytes
@@ -204,7 +203,7 @@ theo dõi *số lần sử dụng* trong khi kiểu tinh chỉnh theo dõi *vị
 Cả hai đều có thể trang trí cho cùng một biến ràng buộc:
 
 ```verum
-public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte> { self.len() <= 4096 }) -> Bytes;
 ```
 
 Bước kiểm tra tinh chỉnh (`K-Refine` trong `verum_kernel`) và bước duyệt mức
@@ -218,15 +217,15 @@ chặt chẽ hơn nữa:
 
 ```verum
 public fn debit_account(
-    @quantity(1) tx: Transaction{state == Open},
+    @quantity(1) tx: Transaction { self.state == TxState.Open },
     amount: Int,
-) -> Transaction{state == Closed};
+) -> Transaction { self.state == TxState.Closed };
 ```
 
 Kỷ luật tuyến tính đảm bảo giao dịch được tiêu thụ *đúng một lần* (không chi
-tiêu lặp); kiểu tinh chỉnh đảm bảo trạng thái là `Open` khi đi vào và `Closed`
-khi đi ra. Sự kết hợp của Verum mang lại điều mà F\* hay Liquid Haskell mỗi
-ngôn ngữ chỉ làm riêng lẻ.
+tiêu lặp); kiểu tinh chỉnh đảm bảo trạng thái là `TxState.Open` khi đi vào và
+`TxState.Closed` khi đi ra. Sự kết hợp của Verum mang lại điều mà F\* hay Liquid
+Haskell mỗi ngôn ngữ chỉ làm riêng lẻ.
 
 ### 5.3 An toàn bộ nhớ CBGR {#5-3-cbgr-memory-safety}
 
@@ -239,7 +238,7 @@ cả tham chiếu CBGR lẫn một giá trị tuyến tính:
 public fn write_through(
     @quantity(1) handle: FileHandle,
     buf: &checked [Byte],
-) -> Result<()>;
+) -> Result<(), IoError>;
 ```
 
 ### 5.4 Hệ thống ngữ cảnh {#5-4-context-system}
@@ -289,8 +288,9 @@ thuộc kiểu đó không bị ràng buộc).
 ## 7. Quy trình dòng lệnh {#7-cli-workflow}
 
 ```bash
-verum check src/                     # phân tích @quantity(...) và chạy duyệt mức sử dụng QTT sau suy luận
-verum verify src/                    # chạy kiểm chứng hình thức trên hợp đồng và kiểu tinh chỉnh
+verum check                          # phân tích @quantity(...) và chạy duyệt mức sử dụng QTT sau suy luận
+verum verify                         # chạy kiểm chứng hình thức trên hợp đồng và kiểu tinh chỉnh trong dự án
+verum verify src/main.vr             # kiểm chứng một tệp .vr đơn lẻ
 verum audit --epsilon                # @enact (Actic) độc lập với số lượng
 ```
 

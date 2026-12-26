@@ -4,7 +4,7 @@ title: "測試實戰導覽"
 description: "Verum 文件：測試實戰導覽。"
 locale: "zh-tw"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "dd02b68203500900"
+canonicalSha256: "8dfe7dcf61791037"
 slug: "/zh-tw/docs/tutorials/testing-walkthrough"
 ---
 
@@ -86,7 +86,7 @@ fn reverse_hello() {
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, threads=4)
+running 1 test (tier=aot, threads=2)
 test reverse::reverse_hello ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
@@ -335,10 +335,10 @@ fn title_case_idempotent_regression(s: Text) {
 verum test --interp                       # 開發迴圈
 verum test --interp --filter title_case   # 聚焦於單一區域
 verum test --aot                          # 合併前基本檢查
-verum test --aot --coverage               # 產生 profraw 檔案
+verum test --aot --coverage               # 檢測每個函式的進入計數器
 ```
 
-無論 `--tier` 為何，性質測試**永遠**透過直譯器執行——請參閱 **[工具 → 性質測試](/zh-tw/docs/tooling/property-testing#how-a-property-is-run)**。
+`--coverage` 會為 AOT 測試二進位檔加上每個函式的進入計數器檢測，並回報已檢測的函式數量（匯出至 `.profraw` / `llvm-cov` 等外部格式的功能尚未實作）。無論 `--tier` 為何，性質測試**永遠**透過直譯器執行——請參閱 **[工具 → 性質測試](/zh-tw/docs/tooling/property-testing#how-a-property-is-run)**。
 
 ## 步驟 9 —— 串接至 CI {#step-9-wire-it-into-ci}
 

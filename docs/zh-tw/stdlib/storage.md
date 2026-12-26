@@ -5,7 +5,7 @@ description: "與後端無關的物件儲存子系統 — ObjectStore 協定、�
 status: regression-only
 locale: "zh-tw"
 canonicalId: "stdlib/storage"
-canonicalSha256: "58b1b6b06650ed2f"
+canonicalSha256: "173c51f0d153ac4d"
 slug: "/zh-tw/docs/stdlib/storage"
 ---
 
@@ -148,7 +148,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## 錯誤分類體系 {#error-taxonomy}
 
-`StorageError` 實作了 `Display` 與 `Debug`（未實作 `PartialEq` 或 `Eq`）：
+`StorageError` 實作了 `Display`、`Debug`、`PartialEq` 與 `Eq`（跨變體與酬載的結構相等性）：
 
 | 變體 | 酬載 | 意義 |
 | --- | --- | --- |

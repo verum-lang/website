@@ -4,7 +4,7 @@ title: "Định tuyến SMT"
 description: "Tài liệu Verum: Định tuyến SMT."
 locale: "vi"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "287184286f30d7a5"
+canonicalSha256: "5fce98da43f8c77d"
 slug: "/vi/docs/verification/smt-routing"
 ---
 
@@ -88,21 +88,23 @@ về an toàn.
 
 ### `@verify(certified)` — danh mục song song kèm kiểm chứng chéo trực giao {#verify-certified-portfolio-plus-orthogonal-cross-validation}
 
-Chạy `thorough` và kiểm tra lại chứng minh thu được bằng một kỹ thuật trực giao.
-Sự bất đồng là lỗi biên dịch cứng. Hạng tử chứng minh kết quả được nhúng vào
-kho lưu trữ VBC dưới dạng chứng chỉ có thể xuất ra (Coq / Lean / Dedukti / Metamath).
-Hệ số nhân thời gian chờ: 3×.
+Chạy `thorough` và kiểm tra lại nghĩa vụ thu được bằng một kỹ thuật
+trực giao (`solve_cross_validate`). Sự bất đồng là lỗi biên dịch cứng.
+Các hạng tử chứng minh gốc đóng được kiểm tra thông qua `verum check-proof`
+(`.vproof` / `verum-native/1`). Lưu ý rằng `verum export` hỗ trợ `typed-ir`
+và `owl2-fs`, và từ chối các định dạng trợ lý chứng minh bên ngoài (Lean,
+Coq, Agda, Dedukti, Metamath) với mã thoát `106` trước khi ghi bất kỳ đầu
+ra nào — xem [Xuất chứng minh](./proof-export.md). Hệ số nhân thời gian chờ: 3×.
 
 ### `@verify(synthesize)` — tổng hợp {#verify-synthesize-synthesis}
 
 Xử lý nghĩa vụ như một *bài toán tổng hợp* — cho trước một đặc tả, bộ kiểm
 chứng phải sinh ra một hạng tử thỏa mãn nó thay vì kiểm tra một hạng tử cho
 sẵn. Bộ định tuyến điều phối tới một tầng cuối có hồ sơ năng lực bao phủ bề mặt
-tổng hợp. Nghĩa vụ phải mang theo ít nhất một khai báo `synth-fun` (qua
-`@synth_fun` hoặc dựng `SyGuSProblem` tường minh); các yêu cầu tổng hợp không
-có chữ ký hàm đích sẽ bị từ chối với lỗi rõ ràng thay vì âm thầm định tuyến
-qua kiểm tra tính thỏa mãn được. Dùng cho sinh bất biến, điền lỗ trống và
-viết chiến thuật. Hệ số nhân thời gian chờ: 5×.
+tổng hợp. Nghĩa vụ phải mang theo một đặc tả mục tiêu tổng hợp `SyGuSProblem`
+tường minh; các yêu cầu tổng hợp không có chữ ký hàm đích sẽ bị từ chối với
+lỗi rõ ràng thay vì âm thầm định tuyến qua kiểm tra tính thỏa mãn được. Dùng
+cho sinh bất biến, điền lỗ trống và tìm kiếm chiến thuật. Hệ số nhân thời gian chờ: 5×.
 
 ## Phân loại {#classification}
 
@@ -120,13 +122,18 @@ Bộ định tuyến năng lực phân loại từng nghĩa vụ bằng cách du
 3. Tính hợp của tập lý thuyết.
 4. Tra cứu `(theory-set, preference) → backend profile` trong bảng năng lực.
 
-Thống kê về các quyết định định tuyến cuối cùng được xuất ra khi dùng `--report smt`:
+Kiểm tra các quyết định định tuyến tổng hợp và thống kê theo từng lý thuyết
+với `verum smt-stats` (hoặc `verum smt-stats --json`):
 
-```
-profile                obligations   avg-ms   p95-ms   cache-hit
-arith-core                   3,281      12       48     88.2%
-strings + nlra                  502     34      120     76.1%
-portfolio                        47     56      210     50.0%
+```text
+  Strategy dispatch
+    Single-engine routing:     3783  ( 98.8%)
+    Parallel (thorough):         47  (  1.2%)
+    Cross-validated:              0  (  0.0%)
+
+  Per-theory breakdown
+    LIA        3281 goals,  100.0% solved,    12.00 ms avg
+    String      502 goals,   98.4% solved,    34.00 ms avg
 ```
 
 ## Dự phòng (Fallback) {#fallback}
@@ -134,9 +141,9 @@ portfolio                        47     56      210     50.0%
 Verum không coi các tầng cuối thứ cấp là "lựa chọn hạng hai" mà là một
 **danh mục thủ tục quyết định bổ trợ lẫn nhau**. Các tầng cuối khác nhau có
 thế mạnh rời nhau: khi một tầng cuối trả về `unknown` trên một nghĩa vụ, một
-tầng cuối khác có xác suất đáng kể giải quyết được nghĩa vụ đó (được đo trên
-toàn bộ bộ kiểm chứng thư viện chuẩn), và ngược lại. Cơ chế dự phòng diễn ra
-tự động và minh bạch — người dùng không bao giờ phải chọn tầng cuối thủ công.
+tầng cuối khác thường xuyên giải quyết được nghĩa vụ đó, và ngược lại. Cơ chế
+dự phòng diễn ra tự động và minh bạch — người dùng không bao giờ phải chọn
+tầng cuối thủ công.
 
 ### Hai cấp độ định tuyến {#two-levels-of-routing}
 
@@ -151,15 +158,14 @@ bởi bước phân loại lý thuyết (xem bảng ở trên).
 `Unknown`, cơ chế dự phòng gửi lại *chính nghĩa vụ đó* tới một tầng cuối bổ
 trợ có thủ tục quyết định khác. Kết quả:
 
-- `Unsat` từ bất kỳ tầng cuối nào → mục tiêu hợp lệ; hạng tử chứng minh ghi
-  lại tầng cuối nào đã quyết định nó.
+- `Unsat` từ bất kỳ tầng cuối nào → mục tiêu hợp lệ; bản ghi chứng minh
+  ghi chú hồ sơ tầng cuối nào đã quyết định nó.
 - `Sat` → phản ví dụ, từ chối.
 - Tất cả đều `Unknown` → `SmtTimeout`, chuyển sang chiến thuật kế tiếp hoặc
   báo cáo là chưa chứng minh được.
 
-Các bên tiêu thụ chứng chỉ (`verum audit --framework-axioms`, phát lại LCF,
-xuất Coq/Lean) đều thấy thẻ tầng cuối trên mọi hạng tử `SmtProof` để biết họ
-đang dựa vào tính đúng đắn của thủ tục quyết định nào.
+Dữ liệu đo từ xa và siêu dữ liệu phong bì lưu giữ thẻ tầng cuối đã quyết định
+để kiểm toán viên biết thủ tục quyết định nào đã giải phóng một nghĩa vụ.
 
 ### Điều kiện kích hoạt dự phòng {#fallback-triggers}
 
@@ -232,39 +238,42 @@ gửi làm phản hồi.
 
 ## Bộ định tuyến, nhân tin cậy và TCB {#the-router-the-kernel-and-the-tcb}
 
-Bộ định tuyến năng lực chọn *tầng cuối nào* để điều phối tới; nó không quyết
-định *có tin* kết quả hay không. Mọi thành công từ SMT đều tạo ra một `SmtCertificate`
-— một dấu vết chứng minh trung lập với tầng cuối được chuẩn hóa bởi tầng trích
-xuất chứng minh. Hàm `replay_smt_cert` của nhân tin cậy tái dựng một nhân chứng
-`CoreTerm` từ chứng chỉ đó, và quá trình tái dựng ấy chạy bên trong nhân tin cậy.
+Bộ định tuyến năng lực chọn *tầng cuối nào* để điều phối tới; nó không nạp
+một kết quả bộ giải vào nhân chứng minh tối tiểu. Một phong bì `SmtCertificate`
+mang các byte dấu vết bộ giải mờ đục, một thẻ tầng cuối, một thẻ quy tắc và một
+mã băm nghĩa vụ. Bên trong `verum_kernel`, `replay_smt_cert` xác thực các trường
+phong bì đó (phiên bản lược đồ, tầng cuối đã biết, dấu vết khác rỗng, thẻ quy
+tắc và mã băm nghĩa vụ) rồi vô điều kiện trả về
+`Err(KernelError.UnsupportedSmtCertificate)` — các dấu vết bộ giải SMT **không**
+được nhân chứng minh tái dựng độc lập hay tin cậy.
 
-Đây là lý do mọi tầng cuối mà bộ định tuyến điều phối tới đều nằm **bên ngoài**
-cơ sở tính toán tin cậy (TCB) của Verum. Một lỗi trong tầng cuối được định tuyến
-gây ra một kết quả `unsat` giả sẽ thất bại ở bước phát lại của nhân; nó không thể
-chấp nhận một định lý sai. Xem
+Do đó, các nghĩa vụ được giải phóng bởi SMT vẫn giữ sự tin cậy vào tầng cuối
+bộ giải được định tuyến và tầng dịch `verum_smt::translate` (kiểm chứng chéo
+dưới `@verify(reliable)` / `@verify(certified)` giảm thiểu lỗi của từng bộ giải
+đơn lẻ bằng cách đòi hỏi sự đồng thuận độc lập, thay vì phát lại các bước bộ
+giải trong nhân). Việc chấp nhận độc lập bởi nhân áp dụng cho các hạng tử chứng
+minh gốc đóng (`.vproof` / `verum-native/1`) được kiểm tra bởi
+`verum check-proof` và `verum_proof`. Xem
 **[Kiến trúc → nhân tin cậy](/vi/docs/architecture/trusted-kernel)**
-để biết bảo đảm cấu trúc đầy đủ.
+để biết bảng hạch toán ranh giới tin cậy đầy đủ.
 
 ## Bề mặt quyết định `SolverChoice` {#the-solverchoice-decision-surface}
 
-Phán quyết của bộ định tuyến là một giá trị `SolverChoice` có kiểu. Các biến thể
-bao phủ mọi kết quả điều phối:
+Ở tầng nội bộ, `verum_smt::capability_router::SolverChoice` phân loại mọi
+kết quả điều phối thành bốn hạng mục định tuyến:
 
-| Biến thể | Khi nào bộ định tuyến chọn nó |
-|---------|--------------------------|
-| `Primary { confidence, reason }` | nghĩa vụ khớp với một hồ sơ mà một tầng cuối chính đơn lẻ xử lý hiệu quả (ví dụ: LIA, vector bit, mảng, MaxSMT, nội suy) |
-| `Complementary { confidence, reason }` | chuỗi, FMF, tổng hợp, suy luận giả định, phi tuyến có lượng từ — các hồ sơ ưu tiên tầng cuối bổ trợ |
-| `Portfolio { timeout_ms, tie_breaker }` | khởi chạy song song cả hai tầng cuối, `unsat` đầu tiên thắng; `tie_breaker` sắp xếp thứ tự các kết quả trả về đồng thời |
-| `CrossValidate { strictness, ... }` | `@verify(reliable)` và `@verify(certified)` — cả hai tầng cuối phải đồng ý độc lập, `strictness` kiểm soát mức độ nghiêm ngặt |
+| Hạng mục | Khi nào bộ định tuyến chọn nó |
+|---|---|
+| Một tầng cuối chính đơn lẻ (`confidence`, `reason`) | Nghĩa vụ khớp với một hồ sơ mà tầng cuối chính xử lý hiệu quả (LIA, vector bit, mảng, MaxSMT, nội suy). |
+| Một tầng cuối bổ trợ đơn lẻ (`confidence`, `reason`) | Chuỗi, dãy, tìm mô hình hữu hạn, tổng hợp, suy luận giả định, hoặc phi tuyến có lượng từ nơi tầng cuối bổ trợ được ưu tiên. |
+| `Portfolio { timeout_ms, tie_breaker }` | Cả hai tầng cuối chạy song song và câu trả lời xác định đầu tiên thắng; `tie_breaker` (`TieBreaker`) sắp xếp thứ tự các kết quả trả về đồng thời. |
+| `CrossValidate { strictness, timeout_ms }` | `@verify(reliable)` và `@verify(certified)` — cả hai tầng cuối phải đồng ý độc lập theo `CrossValidationStrictness` (`ResultOnly`, `WithModel`, hoặc `WithProof`). |
 
-Trường `confidence` là một vô hướng trong `[0.0, 1.0]` được hiển thị trong
-`verum smt-stats --explain` để người dùng thấy lý do bộ định tuyến đưa ra quyết
-định. `reason` là lời giải thích tự do dễ đọc cho người dùng được ghi vào biên
-niên sử kiểm toán.
-
-`TieBreaker` và `CrossValidationStrictness` được liệt kê trong đầu ra của
-`--explain`; cổng kiểm toán `verum smt-stats --routing-protocol` liệt kê số lần
-điều phối theo từng biến thể `SolverChoice`.
+Các trường `confidence` (`[0.0, 1.0]`) và `reason` được ghi lại trên struct nội
+bộ `SolverChoice` cho mục đích chẩn đoán định tuyến và ghi nhật ký. Trên CLI,
+số lượng định tuyến tổng hợp (một công cụ, danh mục song song, kiểm chứng chéo)
+và thống kê theo từng lý thuyết được kiểm tra bằng `verum smt-stats` và
+`verum smt-stats --json` (và được xóa bằng `verum smt-stats --reset`).
 
 ## Các tầng cuối chuyên biệt ngoài nhóm đa dụng {#specialised-backends-beyond-the-general-purpose-pool}
 
@@ -327,4 +336,5 @@ bộ giải bên ngoài cụ thể.
 - **[Kiến trúc → Tích hợp SMT](/vi/docs/architecture/smt-integration)**
   — cách trình biên dịch xử lý nội bộ các nghĩa vụ.
 - **[Kiến trúc → nhân tin cậy](/vi/docs/architecture/trusted-kernel)**
-  — cách bước phát lại `SmtCertificate` giữ mọi tầng cuối SMT nằm ngoài TCB.
+  — các ranh giới tin cậy phân tách kiểm tra hạng tử chứng minh gốc với
+  xác thực phong bì SMT (`Err(KernelError.UnsupportedSmtCertificate)`).

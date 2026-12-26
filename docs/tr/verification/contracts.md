@@ -4,7 +4,7 @@ title: Sözleşmeler
 description: "Verum belgeleri: Sözleşmeler."
 locale: "tr"
 canonicalId: "verification/contracts"
-canonicalSha256: "89babe4124cec2d7"
+canonicalSha256: "e1d2c0fed440c1df"
 slug: "/tr/docs/verification/contracts"
 ---
 
@@ -20,7 +20,11 @@ Sözleşmeler, işlevlere ve döngülere ön koşullar, son koşullar ve değiş
 
 Verum, sözleşme tümceciklerini eşdeğer iki biçimde kabul eder.
 
-**Yalın biçim** — her tümcecik anahtar sözcüğü kendi imza satırında tek başına yer alır. Her ön koşul kendi `requires` anahtar sözcüğünü alır; her son koşul kendi `ensures` anahtar sözcüğünü alır. Standart kitaplık boyunca ve `vcs/specs/L1-core/proof/contracts/` altındaki VCS uyumluluk belirtimlerinde kullanılan biçim budur:
+**Yalın biçim** — her tümcecik anahtar sözcüğü virgülle ayrılmış bir veya daha
+fazla yüklem (`grammar/verum.ebnf` içinde `requires_clause` / `ensures_clause`)
+başlatır. Anahtar sözcüğü kendi satırında yinelemek, standart kitaplık boyunca
+ve `vcs/specs/L1-core/proof/contracts/` altındaki VCS uyumluluk belirtimlerinde
+kullanılan gelenektir:
 
 ```verum
 fn foo(...) -> T
@@ -33,7 +37,11 @@ fn foo(...) -> T
 }
 ```
 
-**`where` biçimi** — tek bir `ensures` içeren tek satırlı imzalar için kabul edilir:
+Tek bir `requires` veya `ensures` tümceciği üzerinde virgülle ayrılmış listeler
+(ör. `requires pre1, pre2` veya `ensures post1, post2`) aynı kural tarafından
+ayrıştırılır ve aynı biçimde mantıksal birleştirilir (conjoined).
+
+**`where` biçimi** — son koşullar (`where ensures expr`) için kabul edilir:
 
 ```verum
 fn abs(x: Int) -> Int where ensures result >= 0 {
@@ -41,10 +49,8 @@ fn abs(x: Int) -> Int where ensures result >= 0 {
 }
 ```
 
-Derleyicinin bugün zorunlu kıldığı iki dikkat edilmesi gereken nokta:
-
-1. `where requires` ayrıştırılmaz — kendi imza satırında yalın `requires` anahtar sözcüğünü kullanın.
-2. Her ön koşul / son koşul kendi anahtar sözcüğünü alır; tek satırda virgülle birleştirme (ör. `requires a, b, c` veya `ensures x, y`) ayrıştırmada başarısız olur. Anahtar sözcüğü her tümcecik için yineleyin.
+`where requires` ifadesinin ayrıştırılmadığını unutmayın — ön koşulları her
+zaman imzada yalın `requires` anahtar sözcüğüyle yazın.
 
 ## `requires` — ön koşullar {#requires-preconditions}
 
@@ -56,7 +62,8 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Birden fazla ön koşul: `requires` anahtar sözcüğünü yineleyin (tek satırda virgülle birleştirme yapmayın).
+Birden fazla ön koşul için `requires` anahtar sözcüğü yinelenebilir ya da tek bir
+`requires` tümceciği üzerinde yüklemler virgülle ayrılabilir:
 
 ```verum
 fn middle(xs: &List<Int>, i: Int) -> Int
@@ -67,7 +74,16 @@ fn middle(xs: &List<Int>, i: Int) -> Int
 }
 ```
 
-Her çağıran, tüm `requires` tümceciklerinin mantıksal birleşimini (conjunction) sağlamak zorundadır — bu bölümün ortaya koyduğu iddia budur ve test edildiği biçimiyle şu anda geçerli değildir. Sabit bir `0` argümanıyla çağrılan `fn divide(a: Int, b: Int) -> Int requires b != 0 { a / b }` doğrudan `verum verify` ile denetlenmiştir: hem `divide` hem de çağıranı bir hata yerine `Proved` bildirmiştir. **Burada yer alan çıktı dökümü düzeltilmek yerine kaldırılmıştır** — biçim açısından hiçbir zaman gerçek `verum verify` çıktısıyla (kaynağa sabitlenmiş bir `error[...]` bloğu değil, ham bir karşı örnek içeren işlev başına rapor) eşleşmiyordu ve iddianın kendisi de yeniden üretilemediğinden, "düzeltilmiş" bir döküm göstermek geçen bir denetimi başarısız oluyormuş gibi yanlış tanıtırdı. Çağıran tarafında ön koşul sağlanmasının hiç zorunlu kılınıp kılınmadığı bir belgeleme boşluğu değil, açık bir sorudur.
+Anlambilimsel olarak `requires` tümcecikleri çağrılan gövdesi doğrulanırken
+hipotez olarak varsayılır ve çağıranlardan beklenen ön koşulu ifade eder.
+
+:::note{title="Mevcut çağıran tarafı yaptırım sınırı"}
+`verum verify` çağrılan gövdesini denetlerken `requires` tümceciklerini varsayar;
+ancak keyfi çağrı noktalarında `requires` tümceciklerinin çağıran tarafında
+çözümlenmesi henüz tekdüze biçimde zorlanmamaktadır. Anında çağrı noktası reddi
+gerektiğinde, doğrudan parametreye bir iyileştirme türü ekleyin (örneğin
+`b: Int { self != 0 }`) veya çağrıyı açıkça koruyun.
+:::
 
 Ön koşullar, iyileştirme türleri ile doğal biçimde birleşir. Yukarıdaki örnek şununla eşdeğerdir:
 
@@ -95,7 +111,9 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Her `ensures` anahtar sözcüğü tek bir mantıksal (boolean) ifade alır; birden fazla tümcecik, anahtar sözcük yinelenerek birleştirilir. `result`, dönüş değerine başvurur.
+Her `ensures` tümceciği virgülle ayrılmış bir veya daha fazla mantıksal
+(boolean) ifade kabul eder; `ensures` anahtar sözcüğünü yinelemek tüm son
+koşulları mantıksal olarak birleştirir. `result`, dönüş değerine başvurur.
 
 ## Döngü `invariant` ve `decreases` {#loop-invariant-and-decreases}
 
@@ -124,7 +142,7 @@ fn parse_u32(s: Text) throws(ParseError) -> Int
     ensures result >= 0
     ensures result <= U32_MAX
 {
-    let n: Int64 = s.parse_int()?;
+    let n: Int = s.parse_int()?;
     if n < 0 || n > U32_MAX {
         throw ParseError.OutOfRange;
     }
@@ -168,8 +186,8 @@ type Stack<T> is protocol {
 
     fn pop(&mut self) -> Maybe<T>
         ensures match result {
-            Some(_) => self.len() == old(self.len()) - 1,
-            None    => self.len() == 0 && old(self.len()) == 0,
+            Maybe.Some(_) => self.len() == old(self.len()) - 1,
+            Maybe.None    => self.len() == 0 && old(self.len()) == 0,
         };
 };
 ```

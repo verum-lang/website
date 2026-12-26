@@ -4,7 +4,7 @@ title: Praktik terbaik pengujian
 description: "Dokumentasi Verum: Praktik terbaik pengujian."
 locale: "id"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "ba62042d7cc738d8"
+canonicalSha256: "0d6c97055ceffb73"
 slug: "/id/docs/guides/testing-best-practices"
 ---
 
@@ -67,7 +67,7 @@ my_cog/
 
 `verum test` menelusuri `tests/*.vr` secara rekursif. Setiap berkas diurai
 dan dikompilasi secara independen. Nama dasar berkas menjadi label modul dalam
-keluaran pengujian: `tests/arith.vr` → `arith.test_name`.
+keluaran pengujian: `tests/arith.vr` → `arith::test_name`.
 
 ### Menamai pengujian {#naming-tests}
 
@@ -140,12 +140,12 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 
 ```
 Apakah fungsi menerima parameter bertipe yang dipetakan ke generator PBT
-(Bool, Int, Float, Text, Int dengan penyempurnaan)?
+(Bool, Int, Int dengan penyempurnaan, Float, Text, Maybe, Result, List, Ordering, tupel)?
 ├── Ya
 │   ├── Apakah propertinya "untuk SEMUA input dalam domain X, P berlaku"?  →  @property
 │   ├── Hanya beberapa kasus spesifik?                                     →  @test_case (parameterisasi)
 │   └── Satu kasus tunggal yang dipilih manual?                            →  @test
-└── Tidak (mengubah state, terikat I/O, asinkron, tipe tidak didukung PBT)
+└── Tidak (mengubah state, terikat I/O, asinkron, tipe kustom tidak didukung PBT)
     └── @test
 ```
 
@@ -158,13 +158,13 @@ fn add_commutes(a: Int, b: Int) {
     assert_eq(a + b, b + a);
 }
 
-// kasus sudut yang dipilih manual — @test_case (satu per baris)
+// kasus sudut yang dipilih manual — @test_case menerima literal skalar (Int, Float, Bool, Text)
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
-@test_case(i64.MAX, 1, i64.MIN)   // overflow membungkus (wrap)
-fn add(a: Int, b: Int, expected: Int) {
-    assert_eq(a + b, expected);
+@test_case(9223372036854775807, 1, -9223372036854775808)   // Int.MAX + 1 membungkus ke Int.MIN
+fn wrapping_add_cases(a: Int, b: Int, expected: Int) {
+    assert_eq(a.wrapping_add(b), expected);
 }
 
 // mengubah state, tanpa parameter — @test biasa
@@ -196,8 +196,13 @@ mendapatkan penyusutan yang berguna, tulis properti sedemikian rupa sehingga
     assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
 }
 
-// Baik — enkodekan batasan di dalam tipe parameter, bukan di badan fungsi.
-// Tahap 2 akan mendukung `List<Int>{ it.len() > 0 }` secara native.
+// Baik — bangun list tak kosong dari elemen kepala dan ekor terpisah
+// sehingga setiap input yang dihasilkan valid dan `tail` menyusut bebas menjadi [].
+@property fn first_unique(head: Int, tail: List<Int>) {
+    let mut xs = [head];
+    for x in tail.iter() { xs.push(*x); }
+    assert_eq(xs[0], head);
+}
 ```
 
 Jika ragu, jalankan `verum test --filter your_prop` dua kali dan periksa seed
@@ -242,12 +247,12 @@ fn char_count(s: Text, expected: Int) {
 Keluaran:
 
 ```text
-test text.char_count[0] ... ok
-test text.char_count[1] ... ok
-test text.char_count[2] ... ok
-test text.char_count[3] ... ok
-test text.char_count[4] ... ok
-test text.char_count[5] ... FAILED  ← baris karakter tersusun
+test text::char_count[0] ... ok
+test text::char_count[1] ... ok
+test text::char_count[2] ... ok
+test text::char_count[3] ... ok
+test text::char_count[4] ... ok
+test text::char_count[5] ... FAILED  ← baris karakter tersusun
 ```
 
 **Anti-pola: perulangan `for` di dalam satu pengujian:**
@@ -335,8 +340,8 @@ Di `verum.toml`:
 
 ```toml
 [test]
-parallel     = true        # bawaan: false (urutan deterministik)
-timeout_secs = 30          # 0 = tanpa batas waktu per pengujian
+parallel     = true        # bawaan: true (atur false untuk eksekusi serial)
+timeout_secs = 60          # bawaan: 60; 0 = tanpa batas waktu per pengujian
 ```
 
 Pengesampingan CLI untuk jumlah thread saat `parallel = true` (secara bawaan,
@@ -348,10 +353,11 @@ verum test --test-threads 4    # batasi hingga 4 worker
 verum test --test-threads 1    # jalankan serial meskipun [test].parallel aktif
 ```
 
-Pengujian paralel tidak boleh berbagi state global. Jika pengujian Anda
-melakukannya, atur `parallel = false` *dan* dokumentasikan alasannya di
-`verum.toml`. Bawaannya bersifat serial justru agar pertanyaan "apakah paralel
-yang merusaknya?" tidak menjadi hipotesis debugging.
+Eksekusi paralel diaktifkan secara bawaan (`parallel = true`), sehingga
+pengujian tidak boleh berbagi state global yang dapat diubah (*mutable*). Jika
+sebuah rangkaian pengujian bergantung pada state eksternal bersama, atur
+`parallel = false` di `verum.toml` (atau teruskan `--test-threads 1`) dan
+dokumentasikan alasannya agar konkurensi dapat langsung disingkirkan saat triase.
 
 ### Pengujian asinkron {#async-tests}
 
@@ -440,8 +446,7 @@ Pengeksporan penghitung tersebut ke format profil eksternal (seperti
 
 ### Apa yang harus dilacak {#what-to-track}
 
-Setelah ekspor profil tersedia, prioritaskan **cakupan cabang (branch
-coverage)** di atas cakupan baris mentah: satu lengan `match` dengan satu
+Saat mengevaluasi ketuntasan pengujian, prioritaskan **cakupan cabang (branch coverage)** di atas cakupan baris mentah: satu lengan `match` dengan satu
 pernyataan dapat tercakup oleh satu input sementara masih menyembunyikan
 cabang yang belum teruji. Untuk proyek yang sadar verifikasi, gabungkan
 pengujian cabang dengan kontrak penyempurnaan dan generator `@property`.
@@ -471,13 +476,15 @@ pengujian cabang dengan kontrak penyempurnaan dan generator `@property`.
 ### Konvensi {#conventions}
 
 ```verum
+mount core.encoding.json;
+
 const ITERS: Int = 10_000;       // amortisasi overhead per iterasi
 
 @bench
 fn parse_tiny_json() {
     let mut n: Int = 0;
     while n < ITERS {
-        let _ = json.decode<Int>(&"42").unwrap();
+        let _ = json.decode(&"42").unwrap();
         n = n + 1;
     }
 }
@@ -627,8 +634,9 @@ bukan sistem Anda.
   20 pengujian yang berbagi satu modul terpasang dikompilasi lebih cepat
   daripada 20 berkas yang masing-masing memasang salinannya sendiri.
 - **`@property(runs = …)` per pengujian, bukan di seluruh proyek.** Tingkatkan
-  hanya pada pengujian yang membutuhkannya; bawaan 100 sudah cepat dan cukup
-  baik untuk sebagian besar kasus.
+  hanya pada pengujian yang membutuhkannya; bawaan 256 kasus
+  (`[test].proptest_cases`) sudah cepat dan memadai untuk sebagian besar
+  properti.
 
 ## Lihat juga {#see-also}
 

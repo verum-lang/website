@@ -3,7 +3,7 @@ title: "為現有函式加上 `@verify(formal)`"
 description: "逐步將一般函式提升至更高的驗證層級。"
 locale: "zh-tw"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "642fb694b3cd98a3"
+canonicalSha256: "48523f2f151a94aa"
 slug: "/zh-tw/docs/cookbook/adding-verification"
 ---
 
@@ -95,16 +95,20 @@ fn sum_to(n: Int { self >= 0 }) -> Int
 - **`decreases`** 在每次疊代都嚴格遞減 —— 用於證明終止性。
 - 不變式加上迴圈結束條件 `!(i < n)` 共同推導出後置條件。
 
-### 提升至組合式驗證（portfolio） {#graduating-to-portfolio}
+### 進階至徹底與跨求解器驗證 {#graduating-to-thorough-and-cross-solver-verification}
 
-針對程式碼中最關鍵的 1% 部分：
+針對程式碼中最關鍵的 1% 部分，從 `@verify(formal)` 再往上推進一層：
 
 ```verum
 @verify(thorough)
+fn invariant_heavy_function(...) -> ... { ... }
+
+@verify(reliable)
 fn critical_security_function(...) -> ... { ... }
 ```
 
-這會並行執行多個求解器配接器（solver adapter），並確認它們的結果一致。該函式的編譯成本約為原本的 2 倍；若出現不一致 → 觸發 CI 失敗並提供詳細診斷資訊。
+- **`@verify(thorough)`** 將完整 SMT 驗證與更深入的迴圈及型別不變式檢查配對。
+- **`@verify(reliable)`** 會跨多個求解器配接器檢查該驗證義務並要求其結果一致；若出現不一致則驗證失敗並提供診斷資訊。
 
 ### 當 SMT 驗證失敗時 {#when-smt-fails}
 
@@ -114,7 +118,7 @@ fn critical_security_function(...) -> ... { ... }
 
 - 加入中間斷言：`assert(helper_lemma());` —— 將證明拆分為較小步驟。
 - 將複雜的述詞移至具名的反映函式（reflected function），讓求解器能夠重複使用。
-- 升級至 `@verify(thorough)` —— 並行競跑可用的求解器配接器與基於策略（tactic-based）的證明搜尋；不同配接器在處理非線性算術與字串時各有強項，因此並行競跑往往能突破棘手的目標。
+- 升級至 `@verify(thorough)`（形式驗證＋完整不變式檢查）或 `@verify(reliable)`（跨求解器一致性），或透過 `@verify(proof)` 提供明確的 `lemma` 提示與策略證明。
 - 為量詞加上邊界：`forall x: Int. P(x)` → `forall x in 0..n. P(x)`。
 
 **「Counter-example: …」（反例）**：求解器找到了違反合約的輸入。
@@ -132,11 +136,14 @@ fn critical_security_function(...) -> ... { ... }
 從嚴格開始，必要時再適度放寬：
 
 ```
-@verify(runtime)      →   原型開發；僅執行斷言檢查
-@verify(static)       →   預設層級；零額外驗證開銷
-@verify(formal)       →   標註不變式；由 SMT 層進行證明
-@verify(thorough)     →   安全關鍵程式碼；多重配接器交叉驗證
-@verify(certified)    →   核心等級（kernel-class）；必須產生證明項（proof term）
+@verify(runtime)      →   原型開發；僅執行期斷言檢查
+@verify(static)       →   預設層級；保守的資料流分析
+@verify(fast)         →   有界 SMT
+@verify(formal)       →   完整 SMT 投資組合
+@verify(proof)        →   使用者策略證明
+@verify(thorough)     →   形式驗證＋完整不變式
+@verify(reliable)     →   跨求解器一致性
+@verify(certified)    →   由核心重新檢查的證明憑證
 ```
 
 隨著程式碼逐漸成熟，持續將重要項目往下清單推進。

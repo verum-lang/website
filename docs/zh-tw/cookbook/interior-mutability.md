@@ -3,7 +3,7 @@ title: "內部可變性"
 description: "透過不可變參考進行修改 — Cell、RefCell、OnceCell、LazyCell、原子型別、Mutex、RwLock、OnceLock。"
 locale: "zh-tw"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "ce4c5acc7319096a"
+canonicalSha256: "d351fc37a8d32e84"
 slug: "/zh-tw/docs/cookbook/interior-mutability"
 ---
 
@@ -17,19 +17,20 @@ slug: "/zh-tw/docs/cookbook/interior-mutability"
 
 | Cell              | 是否支援同步（Sync）？ | 適用時機                                                     |
 |-------------------|------------------------|--------------------------------------------------------------|
-| `Cell<T>`         | 否                     | `T: Copy`、單執行緒，僅需交換值。                            |
+| `Cell<T>`         | 否                     | `T: Clone`、單執行緒，僅需替換值。                           |
 | `RefCell<T>`      | 否                     | 單執行緒，需於執行期檢查借用。                               |
 | `OnceCell<T>`     | 否                     | 單執行緒，**單次寫入**。                                     |
 | `LazyCell<T>`     | 否                     | 單執行緒，於首次存取時初始化。                               |
-| `AtomicU64` 等    | 是                     | 多執行緒、基本型別。                                         |
-| `Mutex<T>`        | 是                     | 多執行緒，任意 `T: Send`；同一時間僅允許一個寫入者。         |
+| `AtomicInt`、`AtomicU64` … | 是            | 多執行緒、基本型別純量或原始指標。                           |
+| `Mutex<T>`        | 是                     | 多執行緒，任意 `T: Send`；同一時間僅允許一個持有者。         |
 | `RwLock<T>`       | 是                     | 多執行緒，以讀取為主的場景。                                 |
 | `OnceLock<T>`     | 是                     | 多執行緒，單次寫入。                                         |
-| `AtomicArc<T>`    | 是                     | 多執行緒，以原子方式交換整個值。                             |
 
-## `Cell<T>` — 複製交換 {#cell-copy-swap}
+## `Cell<T>` — 值替換 {#cell-value-replacement}
 
 ```verum
+mount core.base.cell.Cell;
+
 type Counter is { n: Cell<Int> };
 
 implement Counter {
@@ -40,19 +41,21 @@ implement Counter {
 }
 ```
 
-請注意 `inc(&self)` — 它接收的是共享參考，而非 `&mut`。`Cell` 的 `set` / `get` 之所以能透過 `&self` 運作，正是因為這個 cell 本身即為規則的例外出口。
+請注意 `inc(&self)` — 它接收的是共享參考，而非 `&mut`。`Cell` 的 `get`、`set`、`replace`、`update` 與 `swap` 之所以能透過 `&self` 運作，正是因為這個 cell 本身即為規則的例外出口。
 
-**`T` 必須實作 `Copy`** 才能呼叫 `.get()`。若為 `Clone` 型別，請改用 `.take()`（會將 cell 內的值替換為 `Default.default()`）並隨後復原。
+**`T` 必須實作 `Clone`** 才能進行 `Cell<T>` 操作（`.get()` 會回傳複製後的值）。當你想在不複製的情況下將 `Default` 值移出並進行修改時，請使用 `.take()`（會將 cell 內的值替換為 `T.default()`），並在之後使用 `.set()` 復原：
 
 ```verum
-let v: Text = cell.take();               // 移出值，原位置留下 ""
-process(&v);
-cell.set(v);                             // 復原
+let mut v: Text = cell.take();            // 移出值，原位置留下 ""
+process(&mut v);
+cell.set(v);                              // 復原
 ```
 
 ## `RefCell<T>` — 執行期借用檢查 {#refcell-runtime-borrow-check}
 
 ```verum
+mount core.base.cell.RefCell;
+
 type Notes is { entries: RefCell<List<Text>> };
 
 implement Notes {
@@ -73,7 +76,7 @@ implement Notes {
 `RefCell` 在執行期強制執行**單一 `borrow_mut` 或多個 `borrow`** 的規則，違規時會觸發 panic。請將借用作用域保持精簡；必要時明確釋放（drop）：
 
 ```verum
-let r = cell.borrow_mut();
+let mut r = cell.borrow_mut();
 // ... 更新 r ...
 drop(r);
 // ... 此時下一次借用即為合法 ...
@@ -91,145 +94,190 @@ match notes.entries.try_borrow_mut() {
 ## `OnceCell<T>` — 單次初始化 {#oncecell-initialise-once}
 
 ```verum
-static LOG_LEVEL: OnceCell<LogLevel> = OnceCell.new();
+mount core.base.cell.OnceCell;
+mount core.base.env;
 
-fn log_level() -> LogLevel {
-    *LOG_LEVEL.get_or_init(|| {
-        env.var("LOG_LEVEL")
-            .and_then(|s| LogLevel.parse(&s).ok())
-            .unwrap_or(LogLevel.Info)
-    })
+type LogSettings is {
+    level: OnceCell<LogLevel>,
+};
+
+implement LogSettings {
+    public fn new() -> LogSettings {
+        LogSettings { level: OnceCell.new() }
+    }
+
+    public fn level(&self) -> LogLevel {
+        self.level.get_or_init(|| {
+            env.var_opt(&"LOG_LEVEL")
+                .and_then(|s| LogLevel.parse(&s).ok())
+                .unwrap_or(LogLevel.Info)
+        })
+    }
 }
 ```
 
-`.get_or_init(|| ...)` 具備冪等性 — 初始化函式最多只會執行一次，並將結果快取起來。
+`.get_or_init(|| ...)` 具備冪等性 — 初始化函式最多只會執行一次，結果會被快取，且該方法會以傳值方式回傳 `T`（要求 `T: Clone`）。若需執行緒安全的全域變數或可能失敗的初始化，請使用 `OnceLock<T>`（`core.sync.once`）。
 
-### `.set()` 與 `.get_or_init()` {#set-vs-getorinit}
+### `OnceCell` 操作 {#oncecell-operations}
 
-- `.set(v)` — 若尚未初始化則設定其值；否則回傳 `Err(v)`。
-- `.get_or_init(|| compute())` — 若有需要則初始化，並回傳 `&T`。
-- `.get_or_try_init(|| compute_result())` — 同上，但回傳 `Result<T, E>`。
+- `.set(v)` — 若尚未初始化則設定其值；回傳 `Result.Ok(())`，若已設定則回傳 `Result.Err(v)`。
+- `.get()` — 回傳 `Maybe<T>`（當已初始化時進行複製；需 `T: Clone`）。
+- `.get_or_init(|| compute())` — 若為空則初始化，並以傳值方式回傳 `T`（`T: Clone`）。
+- `.take()` — 擷取 `Maybe<T>` 並將 cell 重設為空（`T: Clone`）。
+
+`OnceCell` 未提供 `get_or_try_init`。當初始化可能失敗且你需要 `Result<&T, E>` 時，請使用 `core.sync.once.OnceLock.get_or_try_init`。
 
 ## `LazyCell<T>` — 延遲與快取 {#lazycell-lazy-cached}
 
 ```verum
+mount core.base.cell.LazyCell;
+
 type Config is { data: LazyCell<Data> };
 
 implement Config {
     public fn new() -> Config {
         Config { data: LazyCell.new(|| load_config_from_disk()) }
     }
-    public fn get(&self) -> &Data { self.data.force() }
+
+    // 傳值複製（要求 Data: Clone）：
+    public fn get(&self) -> Data { self.data.force() }
+
+    // 透過 Deref 就地借用參考（不要求 Clone）：
+    public fn as_ref(&self) -> &Data { &*self.data }
 }
 ```
 
-與 `OnceCell.get_or_init` 類似，但初始化函式已直接內建於 cell 之中，非常適合用來處理可能永遠不會用到的高成本計算。
+與 `OnceCell.get_or_init` 類似，但初始化函式已直接內建於 cell 之中。`force()` 以傳值方式回傳 `T`（`T: Clone`）；解除參考（`*cell` / `&*cell`）則會在首次存取時強制求值，並在不要求 `Clone` 的情況下就地借用 `&T`。
 
 ## 執行緒安全對應型別（`core.sync`） {#thread-safe-equivalents-core-sync}
 
 ```verum
-// 單執行緒 Cell<u64>     →   多執行緒 AtomicU64
+mount core.base.memory.Shared;
+mount core.sync.{AtomicU64, MemoryOrdering, Mutex, RwLock};
+mount core.sync.once.OnceLock;
+
+// 單執行緒 Cell<UInt64>  →  多執行緒 AtomicU64
 static HITS: AtomicU64 = AtomicU64.new(0);
 HITS.fetch_add(1, MemoryOrdering.Relaxed);
 
-// 單執行緒 RefCell<T>    →   多執行緒 Mutex<T>
+// 單執行緒 RefCell<T>    →  多執行緒 Mutex<T>
 let state = Shared.new(Mutex.new(State.default()));
 
-// 單執行緒 OnceCell<T>   →   多執行緒 OnceLock<T>
+// 單執行緒 OnceCell<T>   →  多執行緒 OnceLock<T>
 static CONFIG: OnceLock<Config> = OnceLock.new();
-let cfg = CONFIG.get_or_init(|| load_config());
+let cfg: &Config = CONFIG.get_or_init(|| load_config());
 
-// 讀取為主的共享狀態     →   RwLock<T>
-let cache = Shared.new(RwLock.new(Map.new()));
+// 讀取為主的共享狀態      →  RwLock<T>
+let cache = Shared.new(RwLock.new(Map<Text, Value>.new()));
 ```
 
-這些 API 的形式是刻意設計成彼此對應的 — 程式碼只需替換型別（並視情況加上 await），即可從單執行緒遷移至多執行緒。
+這些 API 的形式是刻意設計成彼此對應的 — 程式碼只需將 `core.base.cell` 中的型別替換為 `core.sync` 中的對應型別，即可從單執行緒遷移至多執行緒。
 
 ## 原子型別 {#atomics}
 
-基本型別大小的原子操作透過 `core.sync.atomic` 中的 `AtomicT` 系列型別進行：
+基本型別大小的原子操作透過 `core.sync.atomic` 中的型別進行：
 
 ```verum
-type AtomicInt32  is core.sync.atomic.AtomicI32;
-type AtomicInt64  is core.sync.atomic.AtomicI64;
-type AtomicU64    is core.sync.atomic.AtomicU64;
-type AtomicBool   is core.sync.atomic.AtomicBool;
-type AtomicUsize  is core.sync.atomic.AtomicUsize;
+mount core.sync.atomic.{
+    AtomicInt,     // 64 位元有號 Int
+    AtomicU8,      // 8 位元無號 Byte
+    AtomicU16,     // 16 位元無號 UInt16
+    AtomicU32,     // 32 位元無號 UInt32
+    AtomicU64,     // 64 位元無號 UInt64
+    AtomicBool,    // Bool
+    AtomicPtr,     // 原始指標（&unsafe T）
+    MemoryOrdering,
+};
 ```
 
 API 用法：
 
 ```verum
 counter.fetch_add(1, MemoryOrdering.Relaxed);
-counter.compare_exchange(old, new, MemoryOrdering.AcqRel, MemoryOrdering.Acquire);
+let _ = counter.compare_exchange(
+    old,
+    new,
+    MemoryOrdering.AcqRel,
+    MemoryOrdering.Acquire,
+);
 flag.store(true, MemoryOrdering.Release);
 let v = flag.load(MemoryOrdering.Acquire);
 ```
 
 記憶體序（Memory ordering）— `Relaxed`、`Acquire`、`Release`、`AcqRel`、`SeqCst` — 遵循 C++ 記憶體模型。如果你不確定該選用哪一種記憶體序，請使用 `SeqCst`；這是最保守且安全的選擇。
 
-## `Mutex<T>` — 單一寫入者、多消費者 {#mutex-single-writer-multi-consumer}
+## `Mutex<T>` — 單一持有者、多消費者 {#mutex-single-holder-multi-consumer}
 
 ```verum
-let cache = Shared.new(Mutex.new(Map.new()));
+mount core.base.memory.Shared;
+mount core.sync.Mutex;
 
-async fn record(key: Text, value: Int, cache: &Shared<Mutex<Map<Text, Int>>>) {
-    let mut guard = cache.lock().await;
+let cache = Shared.new(Mutex.new(Map<Text, Int>.new()));
+
+fn record(key: Text, value: Int, cache: &Shared<Mutex<Map<Text, Int>>>) {
+    let mut guard = cache.get().lock().unwrap();
     guard.insert(key, value);
 }                                           // 守衛釋放，鎖隨之解除
 ```
 
-在 Verum 中，**互斥鎖預設為非同步（async）** — 嘗試取得受爭用的鎖會暫停當前任務，而非阻塞 OS 執行緒。僅在非 async 程式碼中才應考慮使用 `.lock_blocking()`（且使用前務必三思）。
+`core.sync.Mutex` 是一種**同步、由作業系統 futex 支援的鎖**。`lock()` 會阻塞呼叫執行緒直到鎖可用為止，並回傳 `LockResult<MutexGuard<T>>`（`Result<MutexGuard<T>, PoisonError<MutexGuard<T>>>`）。若需非阻塞嘗試，請使用 `try_lock()`。請將臨界區保持精簡，絕不可橫跨 `.await` 點持有 `MutexGuard`；對於必須在非同步作業期間維持鎖定的狀態，請改用透過通道（channel）運作的 Actor（參閱[跨任務共享狀態](/zh-tw/docs/cookbook/shared-state)）。
 
 ### 中毒（Poisoning） {#poisoning}
 
-若某個任務在持有 `Mutex` 期間發生 panic，該互斥鎖就會進入**中毒（poisoned）**狀態。後續的 `lock()` 呼叫將回傳 `Err(PoisonError)`，其中仍帶有可存取（但狀態可能已損毀）的內部值，由你決定是否要從中復原。
+`Mutex` 帶有一個建議性的中毒旗標。呼叫 `mutex.poison()` 會將鎖標記為已中毒，使後續的 `lock()` 與 `try_lock()` 呼叫回傳 `Result.Err(PoisonError)`（可透過 `.into_inner()`、`.get_ref()` 或 `.get_mut()` 取得守衛），直到呼叫 `mutex.clear_poison()` 為止。`MutexGuard.drop` 在 panic 展開（unwind）時不會自動標記中毒；若呼叫端在觸發 panic 或中止操作前偵測到不一致的狀態，應明確呼叫 `mutex.poison()`。
 
 ## `RwLock<T>` — 多讀取者、單一寫入者 {#rwlock-many-readers-one-writer}
 
 ```verum
-context Settings {
-    fn read() -> Shared<RwLock<SettingsData>>;
-    fn write() -> Shared<RwLock<SettingsData>>;
-}
+mount core.base.memory.Shared;
+mount core.sync.RwLock;
 
-async fn read_setting(key: &Text) -> Maybe<Value>
-    using [Settings]
-{
-    Settings.read().await.get(key).cloned()
-}
+type SettingsStore is {
+    entries: Shared<RwLock<Map<Text, Text>>>,
+};
 
-async fn write_setting(key: Text, value: Value)
-    using [Settings]
-{
-    Settings.write().await.set(key, value);
+implement SettingsStore {
+    public fn new() -> SettingsStore {
+        SettingsStore { entries: Shared.new(RwLock.new(Map.new())) }
+    }
+
+    public fn get(&self, key: &Text) -> Maybe<Text> {
+        let guard = self.entries.get().read().unwrap();
+        guard.get(key.clone())
+    }
+
+    public fn set(&self, key: Text, value: Text) {
+        let mut guard = self.entries.get().write().unwrap();
+        guard.insert(key, value);
+    }
 }
 ```
 
-具體值是在提供上下文的位置傳入，而非在 `using` 子句中 — 例如 `provide Settings = Shared.new(RwLock.new(...));`。`using` 子句僅指名所需的上下文（可選擇使用 `as` 取別名），並不會綁定其型別。
-
-`read()` 會回傳唯讀守衛，可同時存在多個；`write()` 則回傳獨佔守衛。預設的排程策略會防止寫入者飢餓（writer starvation）。
+與 `Mutex.lock()` 相同，`RwLock.read()` 與 `RwLock.write()` 皆為同步操作，分別回傳 `LockResult<RwLockReadGuard<T>>` 與 `LockResult<RwLockWriteGuard<T>>`。多個讀取守衛可以共存，而寫入守衛則是獨佔的。`core.sync.RwLock` 採用寫入者優先的公平性策略，因此當有寫入者排隊等候時，新進入的讀取者會禮讓。
 
 ## 交換整體值 — 讀取密集狀態 {#swapping-whole-values-read-heavy-state}
 
 :::caution{title="`AtomicArc<T>` 並不存在"}
-`core/sync/atomic.vr` 提供 `AtomicBool`、`AtomicInt`、`AtomicU8` … `AtomicU64` 與 `AtomicPtr<T>` — 也就是純量 cell 與原始指標。目前並不存在可原子交換的共享指標，因此對整體值而言沒有無等待（wait-free）的讀取路徑。
+`core.sync.atomic` 提供 `AtomicBool`、`AtomicInt`、`AtomicU8`、`AtomicU16`、`AtomicU32`、`AtomicU64` 與 `AtomicPtr<T>` — 也就是純量 cell 與原始指標。目前並不存在可原子交換的共享指標，因此對整體值而言沒有無等待（wait-free）的讀取路徑。
 :::
 
-程式庫提供給你的是 `RwLock<Shared<T>>`：讀取者彼此共享，寫入者則替換控制代碼（handle），而只要仍有任何讀取者持有舊的 `Shared<_>`，舊值就會保持存活。
+程式庫提供給你的是 `RwLock<Shared<T>>`：讀取者彼此共享，寫入者則替換控制代碼（handle），而只要仍有任何讀取者持有舊的 `Shared<T>`，舊值就會保持存活。
 
 ```verum
+mount core.base.memory.Shared;
+mount core.sync.RwLock;
+
 let config = RwLock.new(Shared.new(Config.default()));
 
 // 讀取者 — 共享且低開銷，但非無等待（wait-free）：
 {
-    let snapshot = config.read().clone();     // 複製控制代碼，而非複製 Config
+    let snapshot = config.read().unwrap().clone(); // 複製 Shared 控制代碼，而非 Config
     process(&snapshot);
 }
 
 // 寫入者 — 極少發生，替換整個控制代碼：
-let fresh = Config.new();          // 本頁上方所宣告的建構函式
-*config.write() = Shared.new(fresh);
+let fresh = load_config();
+*config.write().unwrap() = Shared.new(fresh);
 ```
 
 在讀取守衛內複製 `Shared` 後立即釋放守衛正是關鍵所在：`process` 的工作會於鎖外執行，因此緩慢的讀取者不會阻塞寫入者。
@@ -248,30 +296,33 @@ let q = cell.borrow_mut();       // PANIC — 第二次可變借用
 ### 在 `.await` 期間持有 `Mutex` 守衛 {#holding-a-mutex-guard-across-await}
 
 ```verum
-let guard = cache.lock().await;
-let resp = Http.get(&url).await?;     // 在 I/O 期間持續持有 MUTEX
-guard.insert(key, resp);
+// 切勿這樣寫 — 橫跨非同步暫停點持有同步作業系統鎖
+let mut guard = cache.get().lock().unwrap();
+let value = fetch_value(&url).await?;
+guard.insert(key, value);
 ```
 
-這會使所有其他呼叫者在 HTTP 請求完成前全面停滯。請重構程式碼，將計算與 I/O 移至鎖外執行：
+這會使所有其他呼叫者在 I/O 完成前全面停滯，並可能導致工作執行緒發生死結。請重構程式碼，在鎖外進行計算：
 
 ```verum
-let resp = Http.get(&url).await?;
-cache.lock().await.insert(key, resp);
+let value = fetch_value(&url).await?;
+cache.get().lock().unwrap().insert(key, value);
 ```
 
-### 用於非 `Copy` 且非 `Clone` 型別的 Cell {#cell-for-non-copy-non-clone-types}
+### 用於大型或非 `Clone` 型別的 `Cell` {#cell-for-large-or-non-clone-types}
 
-當 `Large: !Copy` 時，使用 `Cell<Large>` 會迫使你採用 `.take() + restore` 的寫法 — 相當繁瑣。這類數值型別建議優先使用 `RefCell`。
+`Cell<T>` 要求 `T: Clone`，且 `.get()` 會在每次讀取時複製儲存的值。對於大型結構或非 `Clone` 型別，建議優先使用 `RefCell<T>`，讓讀取者能就地借用 `&T` 而無需複製。
 
-### `OnceLock` 初始化函式發生 panic {#oncelock-initialiser-panicking}
+### `OnceLock` 初始化函式發生 panic 與回傳 `Err` 的差異 {#oncelock-initialiser-panicking-vs-returning-err}
 
-如果傳給 `OnceLock.get_or_init` 的初始化函式發生 panic，該 cell 會**維持未初始化狀態** — 下一次呼叫將重新嘗試初始化。如果你希望表達「永久失敗」的語意，請改用 `OnceLock.get_or_try_init(|| ...)` 並明確處理 `Err`。
+如果傳給 `OnceLock.get_or_init` 的閉包發生 panic，底層的 `Once` 會轉換為 `OnceState.Poisoned`，而後續的 `get_or_init` 呼叫皆會以 `"Once initializer panicked"` 觸發 panic。唯有透過 `OnceLock.take(&mut self)` 取得獨佔存取權，才能將 cell 重設為未初始化狀態。
+
+如果初始化可能發生可復原的失敗且你希望後續呼叫者能重試，請改用 `OnceLock.get_or_try_init(|| ...)` 並回傳 `Result.Err`：回傳錯誤會將 cell 重設為未初始化狀態，使後續呼叫者得以再次嘗試。
 
 ## 延伸閱讀 {#see-also}
 
 - **[`stdlib/base`](/zh-tw/docs/stdlib/base)** — `Cell`、`RefCell`、`OnceCell`、`LazyCell`。
 - **[`stdlib/sync`](/zh-tw/docs/stdlib/sync)** — 執行緒安全原語。
 - **[共享狀態](/zh-tw/docs/cookbook/shared-state)** — 多任務共享策略。
-- **[共享所有權](/zh-tw/docs/cookbook/shared-ownership)** — `Shared`、`Rc`、`Weak`。
+- **[共享所有權](/zh-tw/docs/cookbook/shared-ownership)** — `Shared`、`Weak`、`Heap`。
 - **[language/memory-model](/zh-tw/docs/language/memory-model)** — 內部可變性所跳脫的所有權基礎模型。

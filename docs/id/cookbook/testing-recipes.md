@@ -4,7 +4,7 @@ title: Resep pengujian
 description: "Dokumentasi Verum: Resep pengujian."
 locale: "id"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "744bf0514ae493f2"
+canonicalSha256: "05542559ca4d96ee"
 slug: "/id/docs/cookbook/testing-recipes"
 ---
 
@@ -65,13 +65,18 @@ bug; properti ini mencakup seluruh ruang masukan.
 
 ```verum
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
-    List.with_capacity(len)        // `Bytes` adalah alias untuk `List<Byte>`
+    let mut buf: List<Byte> = List.with_capacity(len);
+    for _ in 0..len {
+        buf.push(0 as Byte);
+    }
+    buf
 }
 
 @property
 fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
     let buf = buffer_for(len);
     assert_eq(buf.len(), len);
+    assert(buf.capacity() >= len);
 }
 ```
 
@@ -126,9 +131,17 @@ Pelari uji menangani `async fn` secara otomatis; pengaturan manifes
 ## Konteks tiruan (DI) {#mocked-context-di}
 
 ```verum
+mount core.base.result.Error;
+mount core.context.standard.{Database, Logger};
+
 fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
     Logger.info(f"processing {id}");
-    let row = Database.query(f"select … where id = {id}")?;
+    let result = Database.query(
+        "select id, customer from orders where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"order {id} not found"))?;
     Order.from_row(&row)
 }
 
@@ -171,24 +184,25 @@ fn withdrawing_more_than_the_balance_panics() {
 }
 ```
 
-`catch_unwind` adalah primitif yang tepat untuk digunakan, dan hasilnya berupa
-`Result<T, PanicInfo>` — bukan `Result<T, Text>`.
+`catch_unwind` mengembalikan `Result<T, PanicInfo>` — tidak pernah
+`Result<T, Text>` — sehingga Anda dapat memeriksa `PanicInfo` yang tertangkap
+dan memverifikasi jalur yang panik maupun tidak panik. Untuk asersi sederhana
+yang mengembalikan `Unit` dan hanya perlu memastikan terjadinya panic,
+`core.base.panic.assert_panics(f)` mendelegasikan langsung ke `catch_unwind(f)`
+dan gagal jika `f` kembali secara normal.
 
-:::caution{title="Tiga jebakan saat menangkap panic"}
-**`assert_panics` tidak pernah lolos.** `core.base.panic.assert_panics` tampak
-sebagai pilihan yang jelas, tetapi panic yang seharusnya ditangkapnya justru lolos darinya: badan yang
-mengalami panic menggagalkan pengujian, dan badan yang tidak mengalaminya menggagalkan asersi. Tidak ada
-badan yang bisa membuatnya lolos. Gunakan `catch_unwind`.
-
+:::caution{title="Dua jebakan saat menangkap panic"}
 **Trap runtime bukanlah panic.** `catch_unwind(|| { let _ = 10 / 0; })`
 TIDAK mengembalikan `Err` — pembagian dengan nol langsung membatalkan eksekusi dengan
 `Division by zero` sebelum unwind dimulai. Hanya `panic(…)` eksplisit
-(dan fungsi pembantu asersi yang dibangun di atasnya) yang dapat ditangkap.
+(dan fungsi pembantu asersi yang dibangun di atasnya, termasuk `assert` dan
+`unreachable`) yang dapat ditangkap.
 
-**Badan closure yang berakhir dengan pernyataan.** `|| { something_bad(); }`
-tidak mengikat tipe kembalian generiknya dan pemanggilan ditolak dengan
-`expected '_', found 'Unit'`. Akhiri blok dengan `()` eksplisit, atau
-tulis badannya sebagai ekspresi — `|| something_bad()`.
+**Badan closure yang berakhir dengan pernyataan.** Dengan generik
+`catch_unwind<T, F: fn() -> T>`, closure yang badannya diakhiri titik koma
+(`|| { something_bad(); }`) dapat gagal menyimpulkan `T = Unit`. Akhiri blok
+dengan `()` eksplisit, atau tulis badannya sebagai ekspresi —
+`|| something_bad()`.
 :::
 
 ## Regresi terparameter {#parametrised-regression}

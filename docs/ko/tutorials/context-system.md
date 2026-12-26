@@ -4,7 +4,7 @@ title: "컨텍스트 시스템(DI)"
 description: 전역 변수가 뒤섞인 지저분한 함수를 깔끔하고 테스트 가능한 컨텍스트 기반 코드로 리팩토링합니다.
 locale: "ko"
 canonicalId: "tutorials/context-system"
-canonicalSha256: "0562196155480661"
+canonicalSha256: "14a76e5bba3724dd"
 slug: "/ko/docs/tutorials/context-system"
 ---
 
@@ -39,7 +39,7 @@ fn order_total(order_id: Int) -> Float {
     let order = db.find_order(order_id).unwrap();
     let mut total = 0.0;
     for item in &order.items {
-        total = total + item.price * item.quantity.to_f64();
+        total = total + item.price * item.quantity.to_float();
     }
     logger.info(f"order {order_id} total = {total}");
     total
@@ -55,21 +55,44 @@ fn order_total(order_id: Int) -> Float {
 
 이를 개선해 봅시다.
 
-## 1단계 — 의존성 식별하기 {#step-1-identify-the-dependencies}
+## 1단계 — 도메인 타입과 의존성 정의하기 {#step-1-define-the-domain-types-and-dependencies}
 
-애플리케이션이 각 항목의 구체 구현을 제공할 수 있도록 `Logger`와 `Database`를
+애플리케이션 전반에서 공유할 도메인 레코드와 오류 타입부터 시작합니다:
+
+```verum
+// src/lib.vr
+@derive(Clone, Debug)
+public type Item is {
+    price:    Float,
+    quantity: Int,
+};
+
+@derive(Clone, Debug)
+public type Order is {
+    id:    Int,
+    items: List<Item>,
+};
+
+@derive(Debug)
+public type DbError is ConnectionLost | WriteFailed(Text);
+
+@derive(Debug)
+public type Error is OrderNotFound(Int) | Database(DbError);
+```
+
+이제 애플리케이션이 각 항목의 구체 구현을 제공할 수 있도록 `Logger`와 `Database`를
 컨텍스트 프로토콜로 선언합니다(동등한 형태인 `context type Logger is protocol { ... };`도
 동일한 의미를 갖습니다). `core.context.standard`에는 범용 `Logger`와 `Database`
 컨텍스트가 포함되어 있지만, 여기서는 `Order` 레코드에 맞춘 도메인 전용 컨텍스트 프로토콜을 정의합니다.
 
 ```verum
-context protocol Logger {
+public context protocol Logger {
     fn info(&self, msg: Text);
     fn warn(&self, msg: Text);
     fn error(&self, msg: Text);
 }
 
-context protocol Database {
+public context protocol Database {
     fn find_order(&self, id: Int) -> Maybe<Order>;
     fn save(&self, order: &Order) -> Result<(), DbError>;
 }
@@ -82,7 +105,7 @@ context protocol Database {
 ## 2단계 — 시그니처에 의존성 선언하기 {#step-2-declare-the-dependencies-in-the-signature}
 
 ```verum
-fn order_total(order_id: Int) -> Result<Float, Error>
+public fn order_total(order_id: Int) -> Result<Float, Error>
     using [Database, Logger]
 {
     Logger.info(f"computing total for order {order_id}");
@@ -90,7 +113,7 @@ fn order_total(order_id: Int) -> Result<Float, Error>
         .ok_or(Error.OrderNotFound(order_id))?;
     let mut total = 0.0;
     for item in &order.items {
-        total = total + item.price * item.quantity.to_f64();
+        total = total + item.price * item.quantity.to_float();
     }
     Logger.info(f"order {order_id} total = {total}");
     Result.Ok(total)
@@ -110,7 +133,7 @@ fn order_total(order_id: Int) -> Result<Float, Error>
 mount core.base.memory.Shared;
 mount core.sync.mutex.Mutex;
 
-type ConsoleLogger is { prefix: Text };
+public type ConsoleLogger is { prefix: Text };
 
 implement Logger for ConsoleLogger {
     fn info(&self, msg: Text) {
@@ -124,12 +147,12 @@ implement Logger for ConsoleLogger {
     }
 }
 
-type MemoryDatabase is {
+public type MemoryDatabase is {
     orders: Shared<Mutex<Map<Int, Order>>>,
 };
 
 implement MemoryDatabase {
-    fn seeded_with(orders: List<Order>) -> MemoryDatabase {
+    public fn seeded_with(orders: List<Order>) -> MemoryDatabase {
         let mut map: Map<Int, Order> = Map.new();
         for order in orders {
             map.insert(order.id, order);
@@ -174,7 +197,7 @@ fn main() {
             Database = db {
         match order_total(42) {
             Result.Ok(total) => print(f"total: {total}"),
-            Result.Err(e)    => print(f"error: {e}"),
+            Result.Err(e)    => print(f"error: {e:?}"),
         }
     }
 }
@@ -270,17 +293,32 @@ fn sum(xs: &List<Int>) -> Int using [!IO] {
 컴파일 타임 플래그를 통한 선택적 기능(opt-in) 활성화:
 
 ```verum
+type Data  is { key: Text };
+type Value is { body: Text };
+
+context protocol QueryStore {
+    fn query(&self, x: &Data) -> Value;
+}
+
+context protocol Cache {
+    fn get(&self, key: &Text) -> Maybe<Value>;
+}
+
+context protocol Metrics {
+    fn increment(&self, name: &Text);
+}
+
 fn fast_path(x: &Data) -> Value
-    using [Database,
+    using [QueryStore,
            Cache if cfg.cache,
            Metrics if cfg.metrics]
 {
     if cfg.cache {
-        if let Maybe.Some(v) = Cache.get(x.key) { return v; }
+        if let Maybe.Some(v) = Cache.get(&x.key) { return v; }
     }
-    let result = Database.query(x);
+    let result = QueryStore.query(x);
     if cfg.metrics {
-        Metrics.increment("db_hits");
+        Metrics.increment(&"db_hits");
     }
     result
 }

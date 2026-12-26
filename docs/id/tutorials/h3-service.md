@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Membangun layanan HTTP/3 terverifikasi
-description: "Panduan menyeluruh — penyiapan sertifikat TLS 1.3, pengikatan server QUIC, penanganan permintaan, dan observabilitas — di atas tumpukan warp Verum murni."
+description: "Panduan menyeluruh — penyiapan sertifikat TLS 1.3, pengikatan server QUIC, penanganan permintaan, streaming, dan observabilitas — di atas tumpukan Weft dan HTTP/3 Verum murni."
 locale: "id"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d5a4f74c06e0e10c"
+canonicalSha256: "1494d9a4d0b80ab1"
 slug: "/id/docs/tutorials/h3-service"
 ---
 
@@ -14,25 +14,27 @@ slug: "/id/docs/tutorials/h3-service"
 Server menerima aliran QUIC terenkripsi pada soket UDP-nya. Klien yang memercayai sertifikat dapat menegosiasikan `h3`, mengirim beberapa permintaan, dan menerima respons pada setiap aliran permintaan.
 :::
 
-
 **Waktu: 75 menit. Prasyarat: [Hello, World](/id/docs/getting-started/hello-world),
 [Resep server HTTP/3](/id/docs/cookbook/h3-server), [Pola penyempurnaan](/id/docs/cookbook/refinements).**
 
-Kita akan membangun `tickr` — layanan aliran peristiwa kecil yang menerima
-langganan klien pada `POST /subscribe`, lalu mengalirkan `Server-Sent Events`
-melalui satu aliran QUIC. Dalam prosesnya kita akan:
+Kita akan membangun `tickr` — layanan HTTP/3 ringkas dengan *endpoint*
+kesehatan dan metrik Prometheus ditambah *endpoint* langganan yang tervalidasi.
+Dalam prosesnya kita akan:
 
-- Membuat sertifikat TLS 1.3 yang ditandatangani sendiri dan mengonfigurasi
-  rantai kepercayaan server.
-- Mengikat `H3Server` dan menjalankan pendengar QUIC-nya.
-- Menggunakan tipe penyempurnaan untuk topik langganan (bukan string biasa).
-- Mengalirkan respons melalui *fanout* yang dibatasi `nursery`.
-- Memeriksa *endpoint* Prometheus untuk statistik QUIC + H3.
+- Membuat sertifikat TLS 1.3 Ed25519 yang ditandatangani sendiri dan
+  mengonfigurasi `ServerOptions`.
+- Mengikat `H3Server` dan mengimplementasikan `H3Handler` di atas `H3Request`
+  dan `H3Response`.
+- Memodelkan topik langganan sebagai tipe penyempurnaan (bukan string biasa).
+- Mengimplementasikan badan respons *streaming* dengan `H3StreamingResponse`,
+  `H3StreamWriter`, dan `H3DataSink`.
+- Mengekspos metrik Prometheus dengan `WeftMetricsRegistry` dan `MetricsLayer`
+  serta menjembatani aplikasi Weft ke HTTP/3 melalui `WeftH3Server`.
 
-Seluruh tumpukan adalah Verum murni — tanpa rustls, tanpa quiche. Setiap
-byte di jaringan melewati `core.net.tls13.handshake`, `core.net.quic.frame`,
-dan `core.net.h3.qpack`, yang semuanya didukung oleh teorema verifikasi
-V1–V10.
+Seluruh tumpukan adalah Verum murni — tanpa pustaka TLS atau QUIC eksternal.
+Setiap byte di jaringan mengalir melalui `core.net.tls13.handshake`,
+`core.net.quic.frame`, dan `core.net.h3.qpack`, yang didukung oleh teorema
+verifikasi V1–V10.
 
 ## 1. Kerangka proyek {#1-scaffold}
 
@@ -47,18 +49,19 @@ $ cd tickr
 [cog]
 name    = "tickr"
 version = "0.1.0"
-edition = "2026"
-profile = "application"
 
-[dependencies]
-core = { path = "../verum/core" }
+[language]
+profile = "application"
 ```
+
+Pustaka standar `core` sudah terpasang dalam *toolchain* dan tidak perlu
+dimasukkan ke `[dependencies]`.
 
 ## 2. Sertifikat yang ditandatangani sendiri {#2-self-signed-certificate}
 
-Hasilkan pasangan sertifikat + kunci TLS 1.3 yang ditandatangani dengan
-Ed25519 — bawaan modern yang ditawarkan pertama kali oleh daftar
-`signature_algorithms` milik warp:
+Hasilkan sertifikat TLS 1.3 dan kunci privat yang ditandatangani dengan
+Ed25519 — algoritma tanda tangan bawaan yang dipilih oleh jabat tangan
+(*handshake*) TLS 1.3 Verum (`core.net.tls13`):
 
 ```bash
 $ mkdir -p tls
@@ -71,50 +74,55 @@ $ openssl req -x509 -newkey ed25519 -noenc \
 Perintah ini menghasilkan `tls/cert.pem` (rantai sertifikat tunggal) dan
 `tls/key.pem` (kunci privat Ed25519). Verifikasi dengan
 `openssl x509 -in tls/cert.pem -noout -text` — algoritma tanda tangan
-terbaca `ED25519` dan kedua SAN tercantum. Untuk penerapan nyata, beralihlah
-ke alur ACME Let's Encrypt melalui `core.security.x509.acme`; untuk
-tutorial ini, pasangan yang ditandatangani sendiri sudah mencukupi.
-
-:::note{title="Mengapa openssl dan bukan subperintah verum"}
-Langkah ini sebelumnya menyebut `verum cert gen --algorithm ed25519 …`.
-Rantai alat (*toolchain*) tidak memiliki perintah pembuatan sertifikat —
-`verum --help` mencantumkan `check-proof`, `elaborate-proof`, dan
-`cert-replay`, yang semuanya berkaitan dengan sertifikat pembuktian SMT dan
-kernel pembuktian, bukan X.509. Pemanggilan `openssl` di atas menghasilkan
-dua berkas yang diharapkan oleh sisa tutorial ini.
-:::
+terbaca `ED25519` dan kedua SAN tercantum. Untuk penerapan produksi,
+sediakan sertifikat yang ditandatangani CA (misalnya melalui klien ACME
+eksternal) dan muat rantai PEM dengan
+`core.security.x509.credential.Certificate.from_pem_chain`.
 
 ## 3. Tipe domain {#3-domain-types}
 
-Langganan dialamatkan berdasarkan nama topik. Topik HARUS berupa *slug*
-ASCII huruf kecil dengan panjang ≤ 64 karakter — modelkan hal itu sebagai
-tipe penyempurnaan sehingga string yang mustahil secara harfiah tidak dapat
-dikompilasi:
+Langganan dialamatkan berdasarkan nama topik. Topik harus berupa *slug*
+ASCII huruf kecil sepanjang 1 hingga 64 byte — modelkan hal itu sebagai tipe
+penyempurnaan sehingga string yang tidak valid ditolak pada batas masuknya:
 
 ```verum
-mount core.*;
+mount core.text.Text;
 
 public type TopicName is Text where
-    Text.len(self) >= 1
-    && Text.len(self) <= 64
+    self.len() >= 1
+    && self.len() <= 64
     && self.chars().all(|c|
         (c >= 'a' && c <= 'z')
         || (c >= '0' && c <= '9')
         || c == '-'
         || c == '_');
+
+public fn parse_topic(raw: Text) -> Result<TopicName, Text> {
+    if raw.len() >= 1
+        && raw.len() <= 64
+        && raw.chars().all(|c|
+            (c >= 'a' && c <= 'z')
+            || (c >= '0' && c <= '9')
+            || c == '-'
+            || c == '_')
+    {
+        Result.Ok(raw)
+    } else {
+        Result.Err("topic must be 1..=64 chars of [a-z0-9_-]")
+    }
+}
 ```
 
-*Backend* SMT menolak setiap konstruksi yang predikatnya gagal; pengujian
-unit tidak perlu memvalidasi invarian tipe tersebut — sistem tipe telah
-melakukannya.
+Setelah `TopicName` dikonstruksi, penangan hilir tidak perlu memvalidasinya
+ulang — penyempurnaan ikut melekat pada tipe tersebut.
 
 ## 4. Kerangka server {#4-server-scaffold}
 
 Bangun `ServerOptions` dengan rantai sertifikat DER berurutan mulai dari
-*leaf* dan sebuah `Heap<dyn CertSigner>`. Penanda tangan menyediakan skema
-tanda tangannya dan menandatangani transkrip jabat tangan (*handshake*).
-Dengan opsi tersebut, contoh ini mengikat antarmuka *loopback* dan
-mengembalikan nomor port setelah menutup *endpoint*.
+*leaf* (dimuat melalui `Certificate.from_pem_chain` dan dikonversi dengan
+`.der_bytes()`) dan sebuah `Heap<dyn CertSigner>` yang menandatangani
+transkrip jabat tangan TLS 1.3. Dengan opsi tersebut, `H3Server.bind` membuka
+soket UDP:
 
 ```verum
 mount core.net.h3.server.{H3Server, H3ServerError, ServerOptions};
@@ -130,186 +138,193 @@ async fn bound_port(options: ServerOptions) -> Result<Int, H3ServerError> {
 
 ## 5. Penanganan permintaan {#5-request-handling}
 
-Sebuah *callback* sinkron diteruskan ke `server.run`. Untuk penangan
-asinkron di bawah ini, implementasikan `H3Handler.serve` dan berikan ke
-`server.run_with` sebagai `Heap<dyn H3Handler>`. Server mengirimkan badan
-respons yang dikembalikan pada aliran yang meminta.
+*Callback* sinkron `fn(H3Request) -> H3Response` dapat diteruskan ke
+`server.run`. Untuk penangan asinkron, implementasikan `H3Handler.serve` dan
+teruskan `Heap<dyn H3Handler>` ke `server.run_with`.
+
+`H3Request` menjaga field-nya tetap privat dan memindahkan kepemilikan
+melalui `req.into_parts()` (atau meminjam *payload* melalui
+`req.body_bytes()`). `H3Response` menyediakan `H3Response.ok(body: List<Byte>)`,
+`H3Response.status(code: UInt16)`, dan `.with_header(name: Text, value: Text)`
+yang dapat dirangkai:
 
 ```verum
-async fn handle(req: H3Request) -> H3Response {
-    match (req.method(), req.path().as_str()) {
-        (H3Method.Get, "/healthz") =>
-            H3Response.ok(f"ok".as_bytes().to_list()),
+mount core.net.h3.request.{H3Method, H3Request, H3Response};
+mount core.net.h3.server.H3Handler;
+mount core.net.weft.metrics.WeftMetricsRegistry;
+mount .self.domain.parse_topic;
 
-        (H3Method.Get, "/metrics") =>
-            H3Response.ok(prometheus_expose())
-                .with_header(f"content-type", f"text/plain; version=0.0.4"),
+public type TickrHandler is {
+    metrics: Shared<WeftMetricsRegistry>,
+};
 
-        (H3Method.Post, "/subscribe") =>
-            handle_subscribe(req).await,
+implement H3Handler for TickrHandler {
+    async fn serve(&self, req: H3Request) -> H3Response {
+        let (method, _scheme, _authority, path, _headers, body) = req.into_parts();
+        self.metrics.counter(&Text.from("tickr_requests_total")).incr();
 
-        _ =>
-            H3Response.status(404_u16),
+        match (method, path.as_str()) {
+            (H3Method.Get, "/healthz") =>
+                H3Response.ok("ok".into_bytes())
+                    .with_header("content-type", "text/plain; charset=utf-8"),
+
+            (H3Method.Get, "/metrics") => {
+                let text = self.metrics.render_prometheus();
+                H3Response.ok(text.into_bytes())
+                    .with_header("content-type", "text/plain; version=0.0.4")
+            }
+
+            (H3Method.Post, "/subscribe") =>
+                handle_subscribe(body).await,
+
+            _ =>
+                H3Response.status(404_u16),
+        }
     }
+}
+
+async fn handle_subscribe(body: List<Byte>) -> H3Response {
+    let raw = match Text.from_utf8(body.as_slice()) {
+        Result.Ok(t)  => t.trim(),
+        Result.Err(_) => return H3Response.status(400_u16),
+    };
+    let topic = match parse_topic(raw) {
+        Result.Ok(t)  => t,
+        Result.Err(_) => return H3Response.status(400_u16),
+    };
+
+    let ack = f"data: {{\"subscribed\":\"{topic}\"}}\n\n";
+    H3Response.ok(ack.into_bytes())
+        .with_header("content-type", "text/event-stream")
+        .with_header("cache-control", "no-cache")
 }
 ```
 
-:::warning{title="`H3Response.ok()` menerima body; `.text` / `.bytes` / `.html` tidak ada"}
-Diperiksa terhadap `core/net/h3/request.vr:138`. Seluruh permukaannya
-hanya terdiri dari empat metode:
+## 6. Respons streaming {#6-streaming-responses}
 
-```verum
-H3Response.ok(body: List<Byte>) -> H3Response
-H3Response.status(code: UInt16) -> H3Response
-H3Response.with_header(name: Text, value: Text) -> H3Response   // chainable
-H3Response.to_field_list(&self) -> List<QpackHeaderField>
-```
-
-Jadi `H3Response.ok()` tanpa argumen tidak dapat dikompilasi, dan pembangun
-`.text(…)` / `.bytes(…)` / `.html(…)` yang dirangkai oleh contoh-contoh ini
-tidak didefinisikan — `` no method named `text` found for type `H3Response` ``.
-Penulisan yang dapat dikompilasi saat ini:
-
-```verum
-let body: List<Byte> = "ok".as_bytes().to_list();
-```
-
-| | |
-|---|---|
-| `H3Response.ok(body)` |  |
-| `H3Response.status(404 as UInt16).with_header("x-k", "v")` |  |
-
-Contoh di bawah ini dibiarkan dalam bentuk aslinya alih-alih ditulis ulang:
-bentuk yang diperlihatkannya — `ok` yang membawa *body* dan rantai
-pembangun (*builder*) — merupakan API yang dituju, dan penggantian mekanis
-akan membuatnya dapat dikompilasi sambil mengajarkan desain yang belum final.
+:::caution{title="`H3Handler.serve` berpenyangga vs `H3StreamingResponse` streaming"}
+`H3Handler.serve` mengembalikan `H3Response` berpenyangga yang memiliki
+seluruh badannya sebagai `List<Byte>`. Badan yang berumur panjang atau
+terpecah dalam potongan (*chunked*) — seperti *Server-Sent Events* atau
+unduhan besar — menggunakan `H3StreamingResponse`, `H3StreamWriter`, dan
+`H3DataSink` dari `core.net.h3.streaming`. Modul tersebut juga menyertakan
+`BytesWriter` (membungkus `List<Byte>` milik sendiri) dan `CallbackWriter`
+(menarik potongan dari *callback* `fn() -> Maybe<List<Byte>> + Send`).
 :::
 
-## 6. Subscribe streaming {#6-streaming-subscribe}
-
-:::caution{title="Handler tingkat tinggi mengembalikan respons berpenyangga"}
-`H3Handler.serve` mengembalikan `H3Response`, yang menerima daftar byte milik
-sendiri (*owned*). Pembangun `.streaming(...)` pada sketsa di bawah ini tidak
-tersedia. Modul terpisah `core.net.h3.streaming` menyediakan
-`H3StreamingResponse`. Penulisnya mengimplementasikan `H3StreamWriter`.
-`BytesWriter` bawaan menerima daftar byte dan `CallbackWriter` menarik
-potongan (*chunk*) berturut-turut dari sebuah *callback*.
-:::
-
-`/subscribe` yang berhasil meningkatkan aliran menjadi sumber peristiwa
-berumur panjang. Server memancarkan potongan `data: {...}\n\n` hingga
-klien menutup separuh alirannya:
+Implementasikan `H3StreamWriter` untuk memancarkan peristiwa SSE ke dalam
+`H3DataSink` dengan kendali aliran *backpressure*:
 
 ```verum
-async fn handle_subscribe(mut req: H3Request) -> H3Response {
-    let body = &req.body;          // field `List<Byte>`, bukan metode
-    let topic_text = match Text.from_utf8(body.as_slice()) {
-        Ok(t) => t,
-        Err(_) => return H3Response.status(400_u16),
-    };
-    let topic: TopicName = match TopicName.from_text(topic_text) {
-        Ok(t) => t,
-        Err(_) => return H3Response.status(400_u16),
-    };
+mount core.net.h3.error.H3Error;
+mount core.net.h3.streaming.{H3DataSink, H3StreamWriter, H3StreamingResponse};
+mount .self.domain.TopicName;
 
-    // BELUM TERSEDIA — lihat peringatan di atas. `H3Response` tidak memiliki
-    // `.streaming(…)`: body berupa `List<Byte>` yang diteruskan ke `ok` di awal.
-    // Blok ini menunjukkan bentuk permukaan yang dimaksud.
-    H3Response.ok(List.new())
-        .with_header(f"content-type", f"text/event-stream")
-        .with_header(f"cache-control", f"no-cache")
-        .streaming(|mut writer| async move {
-            let bus = subscribe(&topic).await;
-            while let Some(event) = bus.next().await {
-                let payload = f"data: {event.to_json()}\n\n";
-                writer.write_all(payload.as_bytes()).await?;
-            }
-            writer.finish().await
-        })
+public type TopicEventWriter is {
+    topic:  TopicName,
+    events: List<Text>,
+};
+
+implement H3StreamWriter for TopicEventWriter {
+    async fn write_to(&mut self, sink: &mut H3DataSink) -> Result<(), H3Error> {
+        for payload in &self.events {
+            let frame = f"data: {{\"topic\":\"{self.topic}\",\"event\":{payload}}}\n\n";
+            sink.write_text(&frame).await?;
+        }
+        Result.Ok(())
+    }
+}
+
+public fn sse_response(topic: TopicName, events: List<Text>) -> H3StreamingResponse {
+    let writer = Heap.new(TopicEventWriter { topic, events }) as Heap<dyn H3StreamWriter>;
+    H3StreamingResponse.ok(writer)
+        .with_header("content-type", "text/event-stream")
+        .with_header("cache-control", "no-cache")
 }
 ```
 
 ## 7. Backpressure {#7-backpressure}
 
-`H3DataSink.with_drain(initial_credit, token)` mengembalikan penulis dan
-*handle* transport yang berbagi satu jendela byte. Penulis menerima irisan
-pinjaman (*borrowed slice*) dengan `write` atau daftar byte milik sendiri
-dengan `write_chunk`. Ketika masukan melebihi jendela, penulis mengantrekan
-prefiks dan menunggu kredit tambahan.
+`H3DataSink.with_drain(initial_credit, token)` mengembalikan penulis
+(`H3DataSink`) dan *handle* transport (`H3DataDrain`) yang berbagi satu
+jendela byte. Penulis menerima irisan pinjaman dengan `write`, teks UTF-8
+dengan `write_text`, atau daftar byte milik sendiri dengan `write_chunk`.
+Ketika masukan melebihi kredit yang tersedia, penulis mengantrekan prefiks
+dan menunggu kredit tambahan.
 
-Transport memanggil `take_pending()` untuk mengambil byte yang mengantre secara
-berurutan. Setelah penulisan transport berhasil, ia mengembalikan jumlah
-byte yang diterima dengan `acknowledge(count)`. Membatalkan *drain* atau
-tokennya menyebabkan penulis yang sedang menunggu mengembalikan
-`H3Error.StreamCancelled`.
+Transport memanggil `take_pending()` untuk menguras byte yang mengantre secara
+berurutan. Setelah menuliskannya ke aliran QUIC, transport mengembalikan
+kredit dengan `acknowledge(count)`. Membatalkan *drain* atau
+`CancellationToken`-nya menyebabkan penulis yang menunggu mengembalikan
+`Result.Err(H3Error.StreamCancelled)`.
 
-Adaptor Weft menggunakan jendela ini saat memancarkan respons *streaming*.
-Adaptor mengirim *trailer* dan menutup aliran setelah penulis berhasil.
-Penangan `core.net.h3.server` di atas mengembalikan *body* berpenyangga sebagai
-`H3Response`.
+Adaptor HTTP/3 Weft menggunakan jendela ini saat memancarkan respons
+*streaming*, lalu memancarkan *trailer* dan menutup aliran setelah penulis
+mengembalikan `Result.Ok(())`.
 
-## 8. Observabilitas {#8-observability}
+## 8. Observabilitas dan integrasi Weft {#8-observability-and-weft-integration}
 
-:::caution{title="Tidak ada statistik per-koneksi pada server"}
-`H3Server` tidak memiliki `stats()`, dan tidak ada rekaman statistik di mana
-pun di bawah `core/net/h3`:
+Metrik dikumpulkan melalui `core.net.weft.metrics`: `WeftMetricsRegistry`
+melacak penghitung bernamai (*counter*) dan histogram latensi milidetik
+(*histogram*), merender eksposisi teks Prometheus melalui
+`render_prometheus()`, serta menyediakan cuplikan deterministik melalui
+`counter_snapshot()` dan `histogram_snapshot()`.
 
-```
-grep -rl Stats core/net/h3/ --include='*.vr' | wc -l    # 0
-```
-`active_connections`, `requests_total`, dan `qpack_static_hit_ratio`
-dibuat bersamaan dengannya. Yang dimiliki `H3Server` hanyalah `ServerOptions`
-(`from_cert`, `with_alpn`, `with_idle_timeout`) dan loop penyajian;
-penghitungan dilakukan oleh registri weft, di bawah ini.
-:::
-
-*Endpoint scrape* Prometheus:
-
-Tidak ada `core.net.h3.stats_prometheus` — HTTP/3 tidak menyertakan modul
-metriknya sendiri. Permukaan Prometheus adalah registri milik weft, dan
-`MetricsLayer` adalah bagian yang mengisinya:
+Saat melayani `Handler` atau `Router` Weft melalui HTTP/3, bungkus dalam
+`MetricsLayer` dan pasang pada `WeftH3Server` (`core.net.weft.h3`):
 
 ```verum
-mount core.net.weft.metrics.{WeftMetricsRegistry, MetricsLayer};
+mount core.net.weft.h3.{WeftH3Config, WeftH3Server};
+mount core.net.weft.metrics.{MetricsLayer, WeftMetricsRegistry};
+mount core.net.weft.service.Layer;
+mount core.net.weft.router.Router;
+mount core.net.tls13.handshake.server_sm.CertSigner;
 
-fn prometheus_expose(registry: &WeftMetricsRegistry) -> Text {
-    registry.render_prometheus()
+async fn serve_weft_h3(
+    router: Router,
+    cert_chain: List<List<Byte>>,
+    signer: Heap<dyn CertSigner>,
+) -> Result<(), Text> {
+    let (metrics_layer, _registry) = MetricsLayer.with_new_registry();
+    let app = metrics_layer.wrap(router);
+
+    let cfg = WeftH3Config.server(cert_chain, signer)
+        .with_max_concurrent_requests(10_000);
+    let server = WeftH3Server.bind(&"0.0.0.0:8443", app, cfg).await?;
+    server.serve().await
 }
 ```
 
-`WeftMetricsRegistry` juga memberi Anda `counter(name)`, `histogram(name)`,
-serta pembaca `_snapshot`-nya secara langsung, untuk apa pun yang tidak
-dicatat oleh lapisan tersebut untuk Anda.
-
 Jejak (*trace*) tingkat kawat menyebar keluar melalui `core.tracing` —
-setiap paket QUIC yang diproses, setiap penerbangan jabat tangan TLS, dan
-setiap penyisipan tabel dinamis QPACK merupakan *span* yang dapat Anda kirim
-ke Jaeger / OTEL tanpa menginstrumentasi kode penangan Anda.
+pemrosesan paket QUIC, penerbangan jabat tangan TLS, dan pembaruan tabel
+QPACK memancarkan *span* tanpa instrumentasi tambahan di dalam kode penangan.
 
 ## 9. Mengujinya {#9-test-it}
 
 ```bash
 $ verum run src/main.vr &
-tickr listening on [::]:8443
+tickr listening on 0.0.0.0:8443
 
 # Di terminal lain — menggunakan curl dengan HTTP/3.
 $ curl --http3-only -k https://localhost:8443/healthz
 ok
 
 $ curl --http3-only -k -X POST -d "weather" https://localhost:8443/subscribe
-data: {"topic":"weather","value":12.5,"ts":1714000000}
-data: {"topic":"weather","value":12.7,"ts":1714000005}
-…
+data: {"subscribed":"weather"}
+
+$ curl --http3-only -k https://localhost:8443/metrics
+# TYPE tickr_requests_total counter
+tickr_requests_total 3
 ```
 
-Flag `--http3-only` memaksa jalur QUIC + H3. Dengan tumpukan Verum murni
-kami, setiap byte di jaringan melewati kode yang telah diuji KAT tepat-byte
-terhadap RFC 9001 Lampiran A — interoperabilitas dengan `s_client` OpenSSL,
-quiche, msquic, dan ngtcp2 tetap terjaga.
+Flag `--http3-only` memaksa jalur QUIC + HTTP/3. Setiap byte di jaringan
+mengalir melalui modul TLS 1.3, QUIC, dan QPACK Verum murni, yang mematuhi
+vektor uji RFC 9001 Lampiran A untuk interoperabilitas dengan klien HTTP/3
+standar.
 
 ## 10. Apa yang terverifikasi, dan apa yang tidak {#10-what-s-verified-what-isn-t}
 
-Bagian-bagian dengan cakupan teorema kelas satu:
+Invarian protokol yang didukung oleh cakupan teorema:
 
 | Teorema | Apa yang dibuktikan |
 |---------|---------------------|
@@ -326,9 +341,10 @@ Bagian-bagian dengan cakupan teorema kelas satu:
 
 Apa yang tetap menjadi tanggung jawab Anda sebagai penulis aplikasi:
 
-- Validasi skema topik + *payload* (tipe penyempurnaan membantu — tetapi Anda
-  yang mendefinisikannya).
-- Otorisasi (`@cap` pada tanda tangan penangan).
+- Validasi skema topik dan *payload* (tipe penyempurnaan membantu, dan Anda
+  yang mendefinisikan predikatnya).
+- Otorisasi (injeksi `using [Auth]` dari `core.context.standard` atau
+  tegakkan pemeriksaan akses di dalam penangan/*middleware* Anda).
 - Semantik penyimpanan jika Anda menyimpan *state* langganan secara persisten.
 
 ## Lihat juga {#see-also}

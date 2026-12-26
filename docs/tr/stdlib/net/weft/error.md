@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory ve ExtractRejection core.net.weft.error içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "90cce5424b5ee5eb"
+canonicalSha256: "257b77fb08ebd3d9"
 slug: "/tr/docs/stdlib/net/weft/error"
 ---
 
@@ -63,13 +63,17 @@ implement WeftErrorCategory {
 }
 ```
 
-| Varyant | Varsayılan durum | Yeniden denenebilir | Ne zaman |
-| --- | --- | :---: | --- |
-| `ErrTransient` | `503 Service Unavailable` | Evet | Kapasite tükenmesi, zaman aşımı, geçici ağ kesintisi |
-| `ErrPermanent` | `500 Internal Server Error` | Hayır | İç değişmez ihlali, işlenmemiş durum |
-| `ErrSecurity` | `403 Forbidden` | Hayır | Kimlik doğrulama veya yetkilendirme hatası — iç ayrıntıları asla yansıtmayın |
-| `ErrClient` | `400 Bad Request` | Hayır | Bozuk istemci girdisi veya doğrulama hatası |
-| `ErrUpstream` | `502 Bad Gateway` | Evet | Aşağı akış servis hatası veya yukarı akış aktarım hatası |
+| Varyant | `Display` | `Debug` | Varsayılan durum | Yeniden denenebilir | Ne zaman |
+| --- | --- | --- | --- | :---: | --- |
+| `ErrTransient` | `"transient"` | `"ErrTransient"` | `503 Service Unavailable` | Evet | Kapasite tükenmesi, zaman aşımı, geçici ağ kesintisi |
+| `ErrPermanent` | `"permanent"` | `"ErrPermanent"` | `500 Internal Server Error` | Hayır | İç değişmez ihlali, işlenmemiş durum |
+| `ErrSecurity` | `"security"` | `"ErrSecurity"` | `403 Forbidden` | Hayır | Kimlik doğrulama veya yetkilendirme hatası — iç ayrıntıları asla yansıtmayın |
+| `ErrClient` | `"client"` | `"ErrClient"` | `400 Bad Request` | Hayır | Bozuk istemci girdisi veya doğrulama hatası |
+| `ErrUpstream` | `"upstream"` | `"ErrUpstream"` | `502 Bad Gateway` | Evet | Aşağı akış servis hatası veya yukarı akış aktarım hatası |
+
+`WeftErrorCategory`; `Display`, `Debug`, `PartialEq`, `Eq`, `Copy` ve `Clone`
+uygular; böylece kategoriler günlüklerde/metriklerde biçimlendirilebilir ve
+doğrudan `==` / `!=` ile karşılaştırılabilir.
 
 Ara yazılım katmanları `category()` sonucunu doğrudan inceler:
 
@@ -99,6 +103,7 @@ implement WeftError {
 - `Timeout`, `ErrTransient` / HTTP `504` ile eşlenir.
 - `Overloaded`, `ErrTransient` / HTTP `503` ile eşlenir.
 - `Internal(detail)`, `ErrPermanent` / HTTP `500` ile eşlenir ve iç tanılamaların istemcilere sızmaması için `detail` metnini `public_message()` içinden bilerek dışarıda bırakır.
+- `WeftError`; `Display`, `Debug`, `PartialEq`, `Eq` ve `IntoResponse` uygular.
 
 ## `ExtractRejection` — türlendirilmiş çıkarıcı hataları {#extractrejection-typed-extractor-failures}
 

@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — mọi b�
 status: partial
 locale: "vi"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f4d3cc655e034a4e"
+canonicalSha256: "133b1ef06cf1ead6"
 slug: "/vi/docs/stdlib/collections"
 ---
 
@@ -1335,10 +1335,18 @@ Trên macOS, quá trình biên dịch gốc cũng có thể từ chối đích p
 ### `LruCache<K, V>` {#lrucache}
 
 Chèn một khóa bằng nhau sẽ thay thế giá trị của nó và trả về giá trị trước đó.
-`get` đưa mục khớp lên vị trí vừa sử dụng gần nhất.
-`peek` giữ nguyên vị trí của mục. Cả hai đều trả về một bản sao có sở hữu và
-yêu cầu `V: Clone`. Khóa yêu cầu `Hash + Eq`. `remove` chuyển giao
-giá trị đang lưu cho bên gọi, bao gồm cả các giá trị affine.
+`get(&mut self, key: &K) -> Maybe<V>` đưa mục khớp lên vị trí vừa sử dụng gần
+nhất và trả về một bản sao có sở hữu (yêu cầu `V: Clone`).
+`get_mut(&mut self, @noescape key: &K) -> Maybe<&mut V>` tương tự đánh dấu một
+khóa có mặt là vừa sử dụng gần nhất và cập nhật `hits()` / `misses()`, nhưng
+mượn khả biến trực tiếp giá trị đang lưu tại chỗ mà không cần `V: Clone` —
+phù hợp cho việc cập nhật tại chỗ hoặc các giá trị có trạng thái không phải `Clone`
+(ràng buộc `@noescape` trên khóa giữ cho `&mut V` trả về chỉ gắn với `&mut self`;
+hãy kết thúc phép mượn trước khi đột biến bộ nhớ đệm qua `insert`, `remove`
+hoặc `clear`).
+`peek` giữ nguyên vị trí của mục và trả về một bản sao có sở hữu (`V: Clone`).
+Khóa yêu cầu `Hash + Eq`. `remove` chuyển giao giá trị đang lưu cho bên gọi,
+bao gồm cả các giá trị affine.
 
 ```verum
 mount core.collections.lru.LruCache;
@@ -1347,9 +1355,12 @@ fn main() -> Int {
     let mut cache: LruCache<Int, Int> = LruCache.new(2);
     cache.insert(10, 100);
     cache.insert(20, 200);
+    if let Maybe.Some(slot) = cache.get_mut(&10) {
+        *slot += 5;
+    }
     let value = cache.get(&10).unwrap_or(-1);
     cache.insert(30, 300);
-    if value == 100 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
+    if value == 105 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
         0
     } else { 1 }
 }

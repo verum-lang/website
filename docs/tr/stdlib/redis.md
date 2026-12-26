@@ -5,7 +5,7 @@ description: "Halka 5'te çok amaçlı Redis istemcisi — RESP2/RESP3 kodeği, 
 status: regression-only
 locale: "tr"
 canonicalId: "stdlib/redis"
-canonicalSha256: "f37a04cbb98100be"
+canonicalSha256: "5ba8be8de5d2cf77"
 slug: "/tr/docs/stdlib/redis"
 ---
 
@@ -114,7 +114,7 @@ bırakılır.
 
 ### `RedisError` {#rediserror}
 
-`RedisError`, `Display` ve `Debug` uygular: `NotFound(Text)`, `Network(Text)`,
+`RedisError`, `Display`, `Debug`, `PartialEq` ve `Eq` uygular: `NotFound(Text)`, `Network(Text)`,
 `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`,
 `RedirectLoop { public hops: Int }` ve `Backend(Text)`.
 
@@ -345,7 +345,7 @@ ve `Nil_` (`_\r\n`), boş `BulkString` / `Array` değerlerinden ayrı kalır.
 
 - **Kodlama:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Kod çözme:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` ve `Cursor.remaining_bytes(&self) -> List<Byte>`. İç içe geçme derinliğini 64, toplu dizgeleri 512 MiB ile sınırlar.
-- **`RespError` (8 varyant, `Display` + `Debug`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 varyant, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Durum {#status}
 

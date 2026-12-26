@@ -5,7 +5,7 @@ description: "형식 비의존적 구성 하위 시스템 — ConfigValue 허브
 status: regression-only
 locale: "ko"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/ko/docs/stdlib/configuration"
 ---
 
@@ -197,7 +197,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC 3339 문자열 (`coerced_to: "string"`). |
 | `ConfigDuration` | `has_duration` | 간결한 기간 텍스트 (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
 | `ConfigTagged(tag, payload)` | *(항상 손실 발생)* | 태그를 제거하고 `payload`를 재귀적으로 강제 변환 (`coerced_to: "untagged-payload"`). |
-| 이종 타입 `ConfigArray` | `has_heterogeneous_arrays` | 원소 `type_name` 문자열들의 배열 (`coerced_to: "string-array"`). |
+| 이종 타입 `ConfigArray` | `has_heterogeneous_arrays` | `stringify_config_value`를 통한 문자열화된 원소 값들의 배열(null은 `""`, 불리언은 `"true"`/`"false"`, 정수/부동소수는 십진 텍스트, 문자열은 원시 텍스트, 바이트는 Base64, 시간 값은 RFC 3339, 기간은 간결한 텍스트, 태그 값은 태그 없는 페이로드, 중첩 배열은 `[a, b]`, 중첩 테이블은 `{k=v}`; `coerced_to: "string-array"`). |
 
 ## 내장 형식 어댑터 {#built-in-format-adapters}
 

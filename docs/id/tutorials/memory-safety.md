@@ -4,7 +4,7 @@ title: Keamanan Memori (CBGR)
 description: Membangun senarai berantai ganda dengan tiga cara untuk memahami referensi Tingkat 0, Tingkat 1, dan Tingkat 2.
 locale: "id"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "d8477e3efabb9b81"
+canonicalSha256: "b79f47103863ad0a"
 slug: "/id/docs/tutorials/memory-safety"
 ---
 
@@ -68,11 +68,11 @@ menghasilkan referensi `&Node<T>` dan `&T` Tingkat 0 biasa.
 
 ## Langkah 2 — Tingkat 0: DLL terkelola {#step-2-tier-0-the-managed-dll}
 
-Implementasikan `DllT0` bawaan:
+Implementasikan `DllT0` bawaan di `src/t0.vr`:
 
 ```verum
 // src/t0.vr
-mount super.lib.*;
+mount cog.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
@@ -119,10 +119,36 @@ implement<T> DllT0<T> {
 }
 ```
 
+Hubungkan modul-modul tersebut di `src/main.vr` agar proyek dapat dibangun
+dan dijalankan:
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
+fn sum(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() {
+        total += *v;
+    }
+    total
+}
+
+fn main() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(10);
+    list.push_front(20);
+    list.push_front(30);
+    print(f"len = {list.len()}, sum = {sum(&list)}");
+}
+```
+
 Jalankan:
 
 ```bash
 $ verum run
+len = 3, sum = 60
 ```
 
 Setiap `&self` dan setiap `&Node<T>` di `node_iter` adalah **referensi
@@ -162,6 +188,9 @@ pelolosan (*escape analysis*) terlihat jelas:
 
 ```verum
 // src/t1.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
     for v in list.iter() {
@@ -184,8 +213,9 @@ C-ABI, turun ke pointer mentah (`*mut T`) dan referensi `&unsafe` Tingkat 2:
 
 ```verum
 // src/t2.vr
-mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
-mount core.mem.{Layout, cbgr_alloc};
+mount core.base.protocols.Drop;
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_read, ptr_write};
+mount core.mem.{Layout, cbgr_alloc, cbgr_dealloc};
 
 @repr(C)
 public type RawNode<T> is {
@@ -212,7 +242,7 @@ implement<T> RawDll<T> {
 
     // SAFETY: dipanggil dengan akses eksklusif ke `self`; tidak ada pointer
     //         eksternal yang meng-alias `self.head`; simpul yang dialokasikan
-    //         diklaim ulang melalui `cbgr_dealloc`.
+    //         diklaim ulang di dalam `Drop` melalui `cbgr_dealloc`.
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
         let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
@@ -230,6 +260,27 @@ implement<T> RawDll<T> {
         }
         self.head = new_node;
         self.len += 1;
+    }
+}
+
+implement<T> Drop for RawDll<T> {
+    fn drop(&mut self) {
+        let mut cur = self.head;
+        while !ptr_is_null(cur as *const RawNode<T>) {
+            // SAFETY: setiap simpul di dalam senarai dialokasikan oleh `cbgr_alloc` dan
+            //         diinisialisasi dengan `ptr_write`; `RawDll` memiliki setiap simpul
+            //         secara eksklusif, sehingga membacanya menjalankan destruktor `T`
+            //         sebelum membebaskan blok pendukungnya dengan `cbgr_dealloc`.
+            unsafe {
+                let node = ptr_read(cur as *const RawNode<T>);
+                let next = node.next;
+                let _ = cbgr_dealloc(cur as &unsafe Byte);
+                cur = next;
+            }
+        }
+        self.head = null_ptr_mut<RawNode<T>>();
+        self.tail = null_ptr_mut<RawNode<T>>();
+        self.len = 0;
     }
 }
 ```

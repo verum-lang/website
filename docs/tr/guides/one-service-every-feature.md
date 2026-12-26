@@ -4,7 +4,7 @@ title: "Tek hizmet, her özellik"
 description: "Çoğu dilin sahip olmadığı Verum özellikleriyle kurulmuş bir paket kayıt defteri — her biri gerçek bir kuralda yerini hak ediyor."
 locale: "tr"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "9de46e245b328168"
+canonicalSha256: "2a47cf1b54d0705f"
 slug: "/tr/docs/guides/one-service-every-feature"
 ---
 
@@ -18,7 +18,10 @@ girdidir. Aşağıdaki her kural tür sisteminde ifade edilir veya derleyici
 tarafından kanıtlanır ve her bölüm alternatifinin neye mal olacağını
 açıklar.
 
-Buradaki hiçbir şey temenni değildir — kod derlenir ve çalıştırılır.
+Buradaki hiçbir şey temenni değildir — aşağıdaki parçacıklar, gösterilen
+özellikle ilgisi olmayan depolama ve yardımcı şablon kodları hariç tutularak,
+derlenmiş ve çalıştırılabilir bir paket kayıt defteri servisinden alınmış
+odaklı kesitlerdir.
 
 ## Değişmez, türün içinde yaşar {#the-invariant-lives-in-the-type}
 
@@ -147,8 +150,8 @@ pure fn d(x: &mut Int) -> Int { *x = 1; 1 }  E503 … side effects: Mutates
 Neyin *reddedilmediğine* dikkat edin: bir `pure fn` kendi yerel
 değişkenlerine atama yapabilir. `let mut acc` içine biriktiren bir
 döngü, içinden yazıldığı katlama (fold) kadar saftır; çünkü hiçbir
-çağıran bunu gözlemleyemez. Bu özellik sözdizimini değil,
-gözlemlenebilir yan etkileri izler.
+çağıran bunu gözlemleyemez. Hesaplama özellikleri sözdizimsel değişebilirliği
+değil, gözlemlenebilir yan etkileri izler.
 
 Haskell’de bu katmanlama monad dönüştürücüleriyle elle yapılır. Burada
 çıkarılır ve ek açıklama çıkarıma karşı denetlenir.
@@ -262,6 +265,8 @@ Verum bunu güvenli bir varsayılanla birlikte referans başına bir karar
 haline getirir:
 
 ```verum
+type Blob is { name: Text, size: Int };
+
 // katman 0 — hiçbir şey yazılmaz ve referans nesil denetimlidir
 pure fn describe(b: &Blob) -> Text { b.name }
 
@@ -280,7 +285,7 @@ derleyicinin kanıtlayamadığı bir referans **bu şekilde yazılamaz**.
 
 ```verum
 fn leak() -> &checked Blob {
-    let local = Blob { size: 1 };
+    let local = Blob { name: "pkg", size: 1 };
     &checked local        // error<E312>: `local` does not live long enough
 }
 ```

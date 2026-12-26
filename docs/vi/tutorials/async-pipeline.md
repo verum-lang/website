@@ -4,7 +4,7 @@ title: Pipeline bất đồng bộ với áp lực ngược
 description: Fan-out, fan-in, kênh có giới hạn, thử lại và tắt hệ thống an toàn.
 locale: "vi"
 canonicalId: "tutorials/async-pipeline"
-canonicalSha256: "2e1b0bd095d32163"
+canonicalSha256: "cdb2621d445d1453"
 slug: "/vi/docs/tutorials/async-pipeline"
 ---
 
@@ -27,13 +27,15 @@ flowchart LR
     Writer -. "áp lực ngược" .-> Parser
 ```
 
-Mỗi giai đoạn là một tác vụ (task). Các kênh (channel) kết nối chúng lại với nhau. Tốc độ của bên tiêu thụ sẽ tự động điều tiết bên sản xuất; các lỗi kích hoạt cơ chế thử lại với độ trễ tăng theo hàm mũ; `Ctrl+C` rút cạn (drain) pipeline một cách an toàn.
+Mỗi giai đoạn là một tác vụ (task). Các kênh có giới hạn (bounded channel) kết nối chúng lại với nhau. Tốc độ của bên tiêu thụ sẽ tự động điều tiết bên sản xuất; các lỗi ghi nhất thời kích hoạt cơ chế thử lại với độ trễ tăng theo hàm mũ; `Ctrl+C` rút cạn (drain) pipeline một cách an toàn.
 
 ## 1. Miền bài toán {#1-the-domain}
 
 `src/types.vr`:
 
 ```verum
+mount core.time.Instant;
+
 public type RawRecord is {
     line_no: Int,
     text: Text,
@@ -58,96 +60,107 @@ Kiểu tinh chỉnh trên `ValidRecord` biến hợp đồng của trình xác t
 `src/reader.vr`:
 
 ```verum
-mount core.async.*;
-mount core.io.*;
+mount core.async.channel.Sender;
+mount core.base.result.Error;
+mount core.context.standard.Logger;
+mount core.io.buffer.BufReader;
+mount core.io.stdio.stdin;
+mount core.sync.atomic.{AtomicBool, MemoryOrdering};
 mount .self.types.RawRecord;
 
-public async fn read_from_stdin(tx: Sender<RawRecord>)
-    using [Logger]
-    -> Result<Int, Error>
-{
-    let stdin = stdin();
-    let mut reader = BufReader.new(stdin.lock());
+public async fn read_from_stdin(
+    worker_txs: List<Sender<RawRecord>>,
+    stopping: Shared<AtomicBool>,
+) -> Result<Int, Error> using [Logger] {
+    let input = stdin();
+    let mut reader = BufReader.new(input.lock());
     let mut line_no = 0;
 
-    loop {
-        // `BufReader.next_line_async` trả về `IoResult<Maybe<Text>>`;
-        // EOF là `Maybe.None`. Không có `read_line_async`, và phép kiểm tra
-        // EOF bằng số byte bằng 0 mà nó ngụ ý cũng không tồn tại.
-        match reader.next_line_async().await? {
+    while !stopping.load(MemoryOrdering.Acquire) {
+        // `BufReader.next_line_async` trả về `IoResult<Maybe<Text>>`
+        // (`Maybe.None` khi gặp EOF).
+        match reader.next_line_async().await.map_err(|e| Error.new(f"{e}"))? {
             Maybe.None => break,                          // EOF
             Maybe.Some(line) => {
+                let target = line_no % worker_txs.len();
                 line_no += 1;
                 let rec = RawRecord {
                     line_no,
-                    text: line.trim_end().to_string(),
+                    text: line.trim_end(),
                 };
-                // Nếu hàng đợi đầy, tạm dừng — bên sản xuất chờ bên tiêu thụ.
-                if tx.send(rec).await.is_err() { break; } // pipeline đã đóng
+                // `send_async` tạm dừng khi kênh đầy — áp lực ngược.
+                if worker_txs[target].send_async(rec).await.is_err() {
+                    break;                                // pipeline đã đóng
+                }
             }
         }
     }
-    Logger.info(&f"reader finished: {line_no} lines");
+    // Hủy `worker_txs` sẽ đóng mọi kênh worker và lan truyền EOF.
+    Logger.info(f"reader finished: {line_no} lines");
     Result.Ok(line_no)
 }
 ```
 
-`tx.send` tạm dừng khi kênh đã đầy — đó chính là áp lực ngược (backpressure).
+`send_async` tạm dừng khi một kênh có giới hạn bị đầy — đó chính là áp lực ngược (backpressure). Cơ chế fan-out xoay vòng (round-robin) qua từng kênh riêng cho mỗi worker phân tích giúp bảo toàn quyền sở hữu đơn tiêu thụ của mỗi `Receiver<RawRecord>`.
 
 ## 3. Giai đoạn 2: Trình phân tích (N worker) {#3-stage-2-parser-n-workers}
 
 `src/parser.vr`:
 
 ```verum
-mount core.async.*;
-mount core.text.*;
-mount .self.types.*;
+mount core.async.channel.{Receiver, Sender};
+mount core.base.result.Error;
+mount core.context.standard.Logger;
+mount core.text.Text;
+mount core.time.Instant;
+mount .self.types.{ParsedRecord, RawRecord, Severity};
 
 public async fn parse_loop(
-    mut rx: Receiver<RawRecord>,
+    rx: Receiver<RawRecord>,
     tx: Sender<ParsedRecord>,
 ) -> Result<Int, Error> using [Logger] {
     let mut processed = 0;
 
-    while let Maybe.Some(raw) = rx.recv().await {
+    while let Maybe.Some(raw) = rx.recv_fut().await {
         match parse_one(&raw) {
             Result.Ok(parsed) => {
-                if tx.send(parsed).await.is_err() { break; }
+                if tx.send_async(parsed).await.is_err() { break; }
                 processed += 1;
             }
             Result.Err(e) => {
-                Logger.warn(&f"parse error at line {raw.line_no}: {e}");
+                Logger.warn(f"parse error at line {raw.line_no}: {e}");
             }
         }
     }
-    Logger.info(&f"parser worker finished: {processed}");
+    Logger.info(f"parser worker finished: {processed}");
     Result.Ok(processed)
 }
 
 fn parse_one(raw: &RawRecord) -> Result<ParsedRecord, Error> {
     // Định dạng: "TIMESTAMP SEVERITY MESSAGE..."
-    let parts: List<&Text> = raw.text.splitn(3, &" ").collect();
+    // `Text.splitn` trả về trực tiếp `List<Text>`.
+    let parts: List<Text> = raw.text.splitn(3, &" ");
     if parts.len() < 3 {
-        return Result.Err(Error.new(&"not enough fields"));
+        return Result.Err(Error.new("not enough fields"));
     }
-    let timestamp = parse_timestamp(parts[0])?;
+    let timestamp = parse_timestamp(&parts[0])?;
     let severity = match parts[1].as_str() {
         "DEBUG" => Severity.Debug,
         "INFO"  => Severity.Info,
         "WARN"  => Severity.Warn,
         "ERROR" => Severity.Error,
-        s       => return Result.Err(Error.new(&f"bad severity: {s}")),
+        s       => return Result.Err(Error.new(f"bad severity: {s}")),
     };
     Result.Ok(ParsedRecord {
         line_no: raw.line_no,
         timestamp,
         severity,
-        message: parts[2].to_string(),
+        message: parts[2].clone(),
     })
 }
 
-fn parse_timestamp(s: &Text) -> Result<Instant, Error> {
-    // Bản mẫu — trình phân tích thực tế sẽ xử lý ISO 8601, v.v.
+fn parse_timestamp(_s: &Text) -> Result<Instant, Error> {
+    // Bản mẫu — trình phân tích thực tế sẽ giải mã dấu thời gian ISO 8601.
     Result.Ok(Instant.now())
 }
 ```
@@ -157,28 +170,30 @@ fn parse_timestamp(s: &Text) -> Result<Instant, Error> {
 `src/validator.vr`:
 
 ```verum
-mount core.async.*;
-mount .self.types.*;
+mount core.async.channel.{Receiver, Sender};
+mount core.base.result.Error;
+mount core.context.standard.Logger;
+mount .self.types.{ParsedRecord, ValidRecord};
 
 public async fn validate_loop(
-    mut rx: Receiver<ParsedRecord>,
+    rx: Receiver<ParsedRecord>,
     tx: Sender<ValidRecord>,
 ) -> Result<Int, Error> using [Logger] {
     let mut valid = 0;
     let mut invalid = 0;
 
-    while let Maybe.Some(rec) = rx.recv().await {
+    while let Maybe.Some(rec) = rx.recv_fut().await {
         if rec.message.is_empty() {
             invalid += 1;
-            Logger.debug(&f"dropping empty message line {rec.line_no}");
+            Logger.debug(f"dropping empty message line {rec.line_no}");
             continue;
         }
         // Nâng cấp ParsedRecord -> ValidRecord (đã kiểm tra tinh chỉnh).
         let vr: ValidRecord = rec;
-        if tx.send(vr).await.is_err() { break; }
+        if tx.send_async(vr).await.is_err() { break; }
         valid += 1;
     }
-    Logger.info(&f"validator finished: {valid} valid, {invalid} dropped");
+    Logger.info(f"validator finished: {valid} valid, {invalid} dropped");
     Result.Ok(valid)
 }
 ```
@@ -188,55 +203,51 @@ public async fn validate_loop(
 `src/writer.vr`:
 
 ```verum
-mount core.async.*;
-mount core.io.*;
-mount .self.types.ValidRecord;
+mount core.async.channel.Receiver;
+mount core.async.spawn_config.RetryConfig;
+mount core.async.spawn_with.execute_with_retry_config;
+mount core.base.result.Error;
+mount core.context.standard.Logger;
+mount core.io.buffer.BufWriter;
+mount core.io.file.OpenOptions;
+mount core.io.path.Path;
+mount core.io.protocols.Write;
+mount .self.types.{Severity, ValidRecord};
 
 public async fn write_loop(
-    mut rx: Receiver<ValidRecord>,
+    rx: Receiver<ValidRecord>,
     path: &Path,
 ) -> Result<Int, Error> using [Logger] {
-    // `open_async` không tồn tại; điểm vào bất đồng bộ là
-    // `AsyncFile.open_with_options`. Và các bộ dựng OpenOptions nhận
-    // `&mut self`, nên chúng được gọi trên một biến ĐÃ GÁN RÀNG BUỘC — gọi chuỗi
-    // trực tiếp từ `new()` sẽ gây giải tham chiếu con trỏ null.
+    // Các bộ dựng `OpenOptions` nhận `&mut self`, nên hãy gọi trên một biến đã gán.
     let mut opts = OpenOptions.new();
     opts.create(true);
     opts.append(true);
-    let file = AsyncFile.open_with_options(path, &opts).await?;
+    let file = opts.open(path.as_str()).map_err(|e| Error.new(f"{e}"))?;
     let mut writer = BufWriter.new(file);
     let mut written = 0;
 
-    while let Maybe.Some(rec) = rx.recv().await {
+    while let Maybe.Some(rec) = rx.recv_fut().await {
         let line = format_record(&rec);
 
-        // Thử lại với độ trễ tăng theo hàm mũ khi gặp lỗi ghi tạm thời.
+        // Thử lại với độ trễ tăng theo hàm mũ khi gặp lỗi ghi nhất thời.
+        // `execute_with_retry_config` hoạt động đồng bộ và nhận
+        // `fn() -> Result<T, Text>` cùng một `RetryConfig`.
         let result = execute_with_retry_config(
-            // `write_all` đến từ giao thức `Write` và là ĐỒNG BỘ —
-            // `BufWriter` không có bộ ghi bất đồng bộ.
-            || writer.write_all(line.as_bytes()),
-            // `RetryConfig` có đúng bốn trường, và
-            // `backoff_factor` là hệ số nhân Int, không phải Float.
-            // Không có trường `jitter`.
-            RetryConfig {
-                max_retries: 3,
-                initial_delay_ms: 50,
-                max_delay_ms: 500,
-                backoff_factor: 2,
-            }
-        ).await;
+            || writer.write_all(line.as_bytes()).map_err(|e| f"{e}"),
+            RetryConfig.new(3, 50, 500, 2),
+        );
 
         match result {
             Result.Ok(_)  => { written += 1; }
             Result.Err(e) => {
-                Logger.error(&f"write failed after retries: {e}");
+                Logger.error(f"write failed after retries: {e}");
                 break;          // lan truyền lỗi lên nursery
             }
         }
     }
 
-    writer.flush_async().await?;
-    Logger.info(&f"writer finished: {written} records");
+    writer.flush().map_err(|e| Error.new(f"{e}"))?;
+    Logger.info(f"writer finished: {written} records");
     Result.Ok(written)
 }
 
@@ -251,40 +262,80 @@ fn format_record(rec: &ValidRecord) -> Text {
 }
 ```
 
+Khi ghi trực tiếp vào một `AsyncFile` (không dùng `BufWriter`), hãy mở tệp bằng `AsyncFile.open_with_options(path.as_str(), &opts).await?` và gọi `file.write_all(...).await?` cùng `file.flush().await?` (hoặc hàm tự do `core.async.io_protocols.flush_async` cho các kiểu `AsyncWrite` tổng quát).
+
 ## 6. Điều phối — nursery {#6-orchestration-the-nursery}
 
 `src/main.vr`:
 
 ```verum
-mount core.async.*;
-mount core.io.*;
+mount core.async.channel.{Receiver, Sender, bounded};
+mount core.async.executor.RuntimeBuilder;
 mount core.base.env;
-mount .self.reader.read_from_stdin;
+mount core.base.result.Error;
+mount core.context.standard.{ContextLogLevel, ContextLogRecord, Logger};
+mount core.io.path.Path;
+mount core.signal.ctrl_c;
+mount core.sync.atomic.{AtomicBool, MemoryOrdering};
 mount .self.parser.parse_loop;
+mount .self.reader.read_from_stdin;
+mount .self.types.{ParsedRecord, RawRecord, ValidRecord};
 mount .self.validator.validate_loop;
 mount .self.writer.write_loop;
-mount .self.types.*;
 
 const PARSER_WORKERS: Int = 4;
 const CHANNEL_CAPACITY: Int = 1024;
 
+public type StdoutLogger is {
+    min_level: ContextLogLevel,
+};
+
+implement StdoutLogger {
+    public fn new(min_level: ContextLogLevel) -> StdoutLogger {
+        StdoutLogger { min_level }
+    }
+
+    public fn log(&self, level: ContextLogLevel, message: Text) {
+        if self.is_enabled(level) {
+            print(f"[{level.name()}] {message}");
+        }
+    }
+    public fn log_record(&self, record: ContextLogRecord) { self.log(record.level, record.message); }
+    public fn is_enabled(&self, level: ContextLogLevel) -> Bool { level.is_enabled(self.min_level) }
+    public fn trace(&self, message: Text) { self.log(ContextLogLevel.Trace, message); }
+    public fn debug(&self, message: Text) { self.log(ContextLogLevel.Debug, message); }
+    public fn info(&self, message: Text)  { self.log(ContextLogLevel.Info, message); }
+    public fn warn(&self, message: Text)  { self.log(ContextLogLevel.Warn, message); }
+    public fn error(&self, message: Text) { self.log(ContextLogLevel.Error, message); }
+    public fn fatal(&self, message: Text) { self.log(ContextLogLevel.Fatal, message); }
+}
+
 async fn run_pipeline(output_path: &Path) -> Result<(), Error> using [Logger] {
     // Đấu nối các giai đoạn.
-    let (raw_tx,   raw_rx)   = bounded<RawRecord>(CHANNEL_CAPACITY);
+    let mut worker_txs: List<Sender<RawRecord>> = List.with_capacity(PARSER_WORKERS);
+    let mut worker_rxs: List<Receiver<RawRecord>> = List.with_capacity(PARSER_WORKERS);
+    for _ in 0..PARSER_WORKERS {
+        let (tx, rx) = bounded<RawRecord>(CHANNEL_CAPACITY);
+        worker_txs.push(tx);
+        worker_rxs.push(rx);
+    }
     let (parsed_tx, parsed_rx) = bounded<ParsedRecord>(CHANNEL_CAPACITY);
     let (valid_tx, valid_rx) = bounded<ValidRecord>(CHANNEL_CAPACITY);
 
+    let stopping = Shared.new(AtomicBool.new(false));
+    let reader_stop = stopping.clone();
+    let signal_stop = stopping.clone();
+
     nursery(on_error: cancel_all) {
         // Giai đoạn 1: trình đọc (đơn)
-        spawn read_from_stdin(raw_tx);
+        spawn read_from_stdin(worker_txs, reader_stop);
 
         // Giai đoạn 2: các worker phân tích (N)
-        for worker_id in 0..PARSER_WORKERS {
-            let rx = raw_rx.clone();
+        for rx in worker_rxs {
             let tx = parsed_tx.clone();
             spawn parse_loop(rx, tx);
         }
-        drop(parsed_tx);                    // bản sao cuối được giải phóng; EOF lan truyền
+        drop(parsed_tx);                    // chỉ còn lại bản sao của worker; EOF lan truyền
 
         // Giai đoạn 3: trình xác thực (đơn)
         spawn validate_loop(parsed_rx, valid_tx);
@@ -292,18 +343,17 @@ async fn run_pipeline(output_path: &Path) -> Result<(), Error> using [Logger] {
         // Giai đoạn 4: trình ghi (đơn)
         spawn write_loop(valid_rx, output_path);
 
-        // Trình xử lý tín hiệu: Ctrl+C kích hoạt rút cạn an toàn.
+        // Trình xử lý tín hiệu: Ctrl+C bật cờ tắt để trình đọc rút cạn an toàn.
         spawn async move {
-            wait_for_signal(Signal.Interrupt).await;
-            Logger.info(&"Ctrl+C received; draining pipeline…");
-            // Hủy toàn bộ sender sẽ kích hoạt EOF an toàn qua từng giai đoạn.
-            drop(raw_tx);
+            let _ = ctrl_c().await;
+            Logger.info("Ctrl+C received; draining pipeline…");
+            signal_stop.store(true, MemoryOrdering.Release);
         };
 
         // Nursery chờ mọi tác vụ con hoàn tất.
     } recover |e| {
-        Logger.error(&f"pipeline error: {e:?}");
-        return Result.Err(Error.new(&"pipeline failed"));
+        Logger.error(f"pipeline error: {e:?}");
+        return Result.Err(Error.new("pipeline failed"));
     }
 
     Result.Ok(())
@@ -311,9 +361,10 @@ async fn run_pipeline(output_path: &Path) -> Result<(), Error> using [Logger] {
 
 fn main() {
     let args = env.args();
-    let out_path = args.get(1)
-        .map(|s| Path.from(s.as_str()))
-        .unwrap_or(Path.from(&"ingest.log"));
+    let out_path = match args.get(1) {
+        Maybe.Some(s) => Path.from_str(s),
+        Maybe.None    => Path.from_str(&"ingest.log"),
+    };
 
     let rt = RuntimeBuilder.new()
         .enable_work_stealing()
@@ -322,8 +373,8 @@ fn main() {
         .build();
 
     rt.block_on(async {
-        provide Logger = ConsoleLogger.new(LogLevel.Info) in {
-            run_pipeline(&out_path).await.expect("pipeline")
+        provide Logger = StdoutLogger.new(ContextLogLevel.Info) in {
+            run_pipeline(&out_path).await.expect("pipeline");
         }
     });
 }
@@ -333,31 +384,26 @@ fn main() {
 
 ### Bên sản xuất nhanh hơn bên tiêu thụ {#producer-faster-than-consumer}
 
-Trình đọc gửi với tốc độ 10K bản ghi/giây; trình phân tích xử lý được 4K/giây; trình ghi xử lý được 2K/giây.
+Trình đọc gửi với tốc độ 10 K/giây; trình phân tích xử lý được 4 K/giây; trình ghi xử lý được 2 K/giây.
 
 - Kênh của trình ghi (sức chứa 1024) bị đầy.
-- Trình xác thực tạm dừng tại `tx.send` — áp lực ngược.
+- Trình xác thực tạm dừng tại `tx.send_async` — áp lực ngược.
 - Kênh đầu ra của trình phân tích bị đầy.
-- Các trình phân tích tạm dừng tại `tx.send` của chúng.
-- Kênh dữ liệu thô bị đầy.
-- Trình đọc tạm dừng tại `tx.send`.
+- Các trình phân tích tạm dừng tại `tx.send_async` của chúng.
+- Các kênh worker dữ liệu thô bị đầy.
+- Trình đọc tạm dừng tại `worker_txs[target].send_async`.
 - Tốc độ đầu vào tự điều tiết theo tốc độ của trình ghi.
 
 Bộ nhớ không bị phình to; không có thông điệp nào bị rơi rớt.
 
 ### Một worker phân tích gặp panic {#a-parser-worker-panics}
 
-- Future của tác vụ bị panic trả về `Err(JoinError.Panicked)`.
+- Future của tác vụ bị panic trả về `Result.Err(JoinError.Panicked)`.
 - Chính sách `on_error: cancel_all` của nursery hủy toàn bộ các tác vụ đồng cấp.
 - Mỗi giai đoạn ghi nhận kênh đã đóng và thoát một cách gọn gàng.
 - Khối `recover` của nursery chạy; chúng ta trả về một lỗi từ `run_pipeline`.
 
 ### Ctrl+C {#ctrl-c}
-
-- `wait_for_signal(Signal.Interrupt)` thức dậy.
-- Tác vụ xử lý tín hiệu hủy `raw_tx`. Vì trình đọc đang giữ bản sao sender còn lại, thực chất chúng ta cần hủy cả hai: `raw_tx` cục bộ của mình và sau khi tác vụ tín hiệu hủy bản sao của nó, sender riêng của trình đọc vẫn còn sống — nhưng trình đọc sẽ được thông báo thông qua một cơ chế hủy riêng...
-
-Hãy chỉnh lại quy trình tắt hệ thống:
 
 :::caution{title="Phạm vi hỗ trợ hủy tác vụ và dọn dẹp"}
 
@@ -366,48 +412,67 @@ Quá trình tắt hoàn chỉnh vẫn phụ thuộc vào việc lan truyền tí
 tài nguyên; vòng đời guard phía native vẫn chưa hoàn thiện. Hãy kiểm tra toàn bộ
 luồng trên backend đã chọn. Xem
 [Chia sẻ trạng thái giữa các tác vụ](/vi/docs/cookbook/shared-state).
+
 :::
 
-```verum
-// Tắt hệ thống thông qua cờ dùng chung
-let stopping = Shared.new(AtomicBool.new(false));
-let s_clone = stopping.clone();
-spawn async move {
-    wait_for_signal(Signal.Interrupt).await;
-    s_clone.store(true, MemoryOrdering.Release);
-};
+- `core.signal.ctrl_c().await` hoàn tất khi nhận `Signal.Int` (với các tập tín hiệu tùy chỉnh như `SIGINT` và `SIGTERM`, hãy gọi `core.signal.wait_for(&[Signal.Int, Signal.Term]).await`).
+- Tác vụ tín hiệu bật `stopping.store(true, MemoryOrdering.Release)`.
+- Trình đọc quan sát thấy `stopping.load(MemoryOrdering.Acquire)`, thoát khỏi vòng lặp đọc, và hủy `worker_txs`.
+- Việc hủy các sender sẽ lan truyền EOF theo thứ tự qua các trình phân tích, trình xác thực và trình ghi, để mọi bản ghi đang đệm đều được xả xuống đĩa trước khi `run_pipeline` trả về.
 
-// Trong trình đọc:
-while !stopping.load(MemoryOrdering.Acquire) && /* ... */ {
-    // đọc dòng tiếp theo
-}
-```
-
-Hoặc đơn giản hơn: dùng một kênh broadcast cho thông báo tắt và
-`select!` ở mỗi giai đoạn.
+Để hủy ngay lập tức qua nhiều giai đoạn mà không phải chờ lượt đọc hiện tại, hãy kết hợp `CancellationToken` hoặc kênh broadcast với `select { ... }` ở từng giai đoạn.
 
 ## 8. Kiểm thử {#8-tests}
 
-```verum
-@cfg(test)
-module tests {
-    mount .super.*;
+`verum test` tự động tìm các hàm `@test` và `@property` ở cấp cao nhất trong các tệp dưới `tests/`. Hãy đặt các bài kiểm thử pipeline trong `tests/pipeline_test.vr`:
 
-    @test
-    async fn pipeline_preserves_count() {
-        // Đưa đầu vào giả lập qua một Reader trong bộ nhớ.
-        let input: List<Text> = (0..100).map(|i|
-            f"2026-04-15T00:00:{i:02} INFO Message {i}"
-        ).collect();
+```verum
+mount core.async.channel.bounded;
+mount core.async.timer.sleep;
+mount core.context.standard.{Clock, ContextLogLevel, ContextLogRecord, Logger};
+mount core.time.{Duration, Instant, SystemTime};
+mount cog.parser.parse_loop;
+mount cog.types.{ParsedRecord, RawRecord, ValidRecord};
+mount cog.validator.validate_loop;
+
+type SilentLogger is {};
+
+implement SilentLogger {
+    public fn log(&self, level: ContextLogLevel, message: Text) {}
+    public fn log_record(&self, record: ContextLogRecord) {}
+    public fn is_enabled(&self, level: ContextLogLevel) -> Bool { false }
+    public fn trace(&self, message: Text) {}
+    public fn debug(&self, message: Text) {}
+    public fn info(&self, message: Text) {}
+    public fn warn(&self, message: Text) {}
+    public fn error(&self, message: Text) {}
+    public fn fatal(&self, message: Text) {}
+}
+
+type TestWallClock is {};
+
+implement TestWallClock {
+    public fn now(&self) -> Instant { Instant.now() }
+    public fn system_time(&self) -> SystemTime { SystemTime.now() }
+    public fn sleep(&self, duration: Duration) { let _ = sleep(duration); }
+}
+
+@test
+async fn pipeline_preserves_count() {
+    provide Logger = SilentLogger {} {
+        let mut input: List<Text> = List.with_capacity(100);
+        for i in 0..100 {
+            input.push(f"2026-04-15T00:00:{i:02} INFO Message {i}");
+        }
 
         let (raw_tx, raw_rx) = bounded<RawRecord>(16);
         let (parsed_tx, parsed_rx) = bounded<ParsedRecord>(16);
-        let (valid_tx, mut valid_rx) = bounded<ValidRecord>(16);
+        let (valid_tx, valid_rx) = bounded<ValidRecord>(16);
 
         nursery {
             spawn async move {
                 for (i, line) in input.iter().enumerate() {
-                    raw_tx.send(RawRecord { line_no: i + 1, text: line.clone() })
+                    raw_tx.send_async(RawRecord { line_no: i + 1, text: line.clone() })
                         .await.unwrap();
                 }
             };
@@ -415,29 +480,31 @@ module tests {
             spawn validate_loop(parsed_rx, valid_tx);
 
             let mut count = 0;
-            while let Maybe.Some(_r) = valid_rx.recv().await { count += 1; }
+            while let Maybe.Some(_r) = valid_rx.recv_fut().await { count += 1; }
             assert_eq(count, 100);
         }
     }
+}
 
-    @test
-    async fn backpressure_throttles_sender() using [Clock] {
-        // Bên tiêu thụ chậm: ngủ sau mỗi lần recv.
-        let (tx, mut rx) = bounded<Int>(4);
+@test
+async fn backpressure_throttles_sender() {
+    provide Clock = TestWallClock {} {
+        // Bên tiêu thụ chậm: ngủ sau mỗi lần nhận.
+        let (tx, rx) = bounded<Int>(4);
 
         let sender_start = Clock.now();
         spawn async move {
             for i in 0..10 {
-                tx.send(i).await.unwrap();
+                tx.send_async(i).await.unwrap();
             }
         };
 
         for _ in 0..10 {
-            let _ = rx.recv().await.unwrap();
-            sleep(50.millis()).await;
+            let _ = rx.recv_fut().await.unwrap();
+            sleep(Duration.millis(50)).await;
         }
 
-        let elapsed = Clock.now() - sender_start;
+        let elapsed = Clock.now().saturating_duration_since(sender_start);
         assert(elapsed.as_millis() >= 450);      // 9 lần ngủ × 50 ms
     }
 }
@@ -446,28 +513,33 @@ module tests {
 ## 9. Chạy chương trình {#9-run}
 
 ```bash
+$ verum test
+   test pipeline_test::pipeline_preserves_count      ... ok
+   test pipeline_test::backpressure_throttles_sender ... ok
+   all 2 tests passed
+
 $ verum build --release
 $ cat logs.txt | ./target/release/ingest output.log
-[info] parser worker finished: 2500
-[info] parser worker finished: 2503
-[info] parser worker finished: 2497
-[info] parser worker finished: 2500
-[info] reader finished: 10000 lines
-[info] validator finished: 9998 valid, 2 dropped
-[info] writer finished: 9998 records
+[INFO] parser worker finished: 2500
+[INFO] parser worker finished: 2503
+[INFO] parser worker finished: 2497
+[INFO] parser worker finished: 2500
+[INFO] reader finished: 10000 lines
+[INFO] validator finished: 9998 valid, 2 dropped
+[INFO] writer finished: 9998 records
 ```
 
 ## Những gì bạn đã học {#what-you-learned}
 
-- **Kênh truyền làm chất kết dính pipeline.** Mỗi giai đoạn là một tác vụ; các kênh có giới hạn tự động tạo ra áp lực ngược.
-- **Nursery để quản lý vòng đời.** Mọi tác vụ được khởi tạo đều tồn tại cùng hoặc bị hủy cùng pipeline.
-- **Thử lại + cầu dao ngắt mạch (circuit breaker)** kết hợp tự nhiên quanh các giai đoạn chạm tới I/O.
-- **Tắt an toàn** thông qua cờ hiệu + tác vụ tín hiệu — không mất dữ liệu do `Ctrl+C`.
+- **Kênh truyền làm chất kết dính pipeline.** Mỗi giai đoạn là một tác vụ; các kênh có giới hạn tự động tạo ra áp lực ngược thông qua `send_async` và `recv_fut`.
+- **Nursery để quản lý vòng đời.** Mọi tác vụ được khởi tạo đều hoàn tất hoặc bị hủy cùng pipeline.
+- **Thử lại với độ trễ tăng theo hàm mũ** thông qua `execute_with_retry_config` và `RetryConfig` bao quanh các giai đoạn chạm tới I/O.
+- **Tắt an toàn** thông qua `core.signal.ctrl_c` và cờ dừng `AtomicBool` — rút cạn các mục đang đệm trước khi thoát.
 - **Kiểu tinh chỉnh tại ranh giới giai đoạn.** `ValidRecord` mã hóa điều kiện «trình xác thực đã hoàn thành nhiệm vụ» ngay trong kiểu dữ liệu.
 
 ## Tiếp theo {#next}
 
-- **Pipeline phân tán**: thay thế các kênh bằng giao thức mạng (`net.tcp`) và tuần tự hóa bằng `@derive(Serialize)`.
+- **Pipeline phân tán**: thay thế các kênh bằng giao thức mạng (`core.net.tcp`) và tuần tự hóa bản ghi một cách gọn gàng.
 - **Xử lý chính xác một lần (exactly-once)**: bổ sung nhật ký trên đĩa + các trình ghi lũy đẳng (idempotent).
 - **Số liệu đo lường (metrics)**: thêm một ngữ cảnh `Metrics`; mỗi giai đoạn ghi nhận thông lượng, độ trễ và số lượng lỗi.
 

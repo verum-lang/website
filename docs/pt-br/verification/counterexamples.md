@@ -4,7 +4,7 @@ title: Contraexemplos
 description: "Documentação do Verum: Contraexemplos."
 locale: "pt-br"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "76b8e2785694fa44"
+canonicalSha256: "4495b3ac34eb2716"
 slug: "/pt-br/docs/verification/counterexamples"
 ---
 
@@ -26,15 +26,15 @@ uma correção rápida e uma manhã inteira tentando decifrar despejos brutos de
 
 Qualquer uma dessas estratégias produz contraexemplos em caso de falha:
 
-| Estratégia   | Emite contraexemplo em caso de falha?                                       |
-|--------------|-----------------------------------------------------------------------------|
-| `Runtime`    | Não — a asserção em tempo de execução entra em pânico diretamente com o valor violador. |
-| `Static`     | Sim — erro de compilação com contraexemplo.                                 |
-| `Formal`     | Sim — erro de compilação com contraexemplo.                                 |
-| `Fast`       | Sim — mas a minimização é ignorada (mantém tempos de compilação baixos).    |
-| `Thorough`   | Sim — com minimização e passagem de redução de hipóteses.                   |
-| `Certified`  | Sim — com minimização e uma nota indicando quais backends concordaram.      |
-| `Synthesize` | O sintetizador não retorna candidato; o «contraexemplo» é uma classe de entradas para a qual não existe corpo em forma fechada. |
+| Estratégia | Emite contraexemplo de solucionador em caso de falha? |
+|---|---|
+| `runtime` | Não — asserções em tempo de execução entram em pânico diretamente com o valor violador durante a execução. |
+| `static` | Sem modelo SMT — diagnósticos sintáticos/de fluxo de dados são relatados sem invocar o solucionador. |
+| `fast` / `complexity_typed` / `formal` | Sim — quando o solucionador retorna `sat` no objetivo negado, `verum verify` relata o contraexemplo extraído. |
+| `proof` | Sem modelo SMT a menos que uma tática delegue ao SMT; falhas de tática relatam a tática que falhou e o objetivo residual. |
+| `thorough` / `reliable` / `certified` | Sim — em `sat`, relata o contraexemplo extraído (e sinaliza qualquer discordância de validação cruzada). |
+| `coherent_static` / `coherent_runtime` / `coherent` | Sim em α-obrigações descarregadas via SMT; falhas do monitor ε / de coerência relatam seu próprio diagnóstico de coerência. |
+| `synthesize` | Sem modelo de contraexemplo; a síntese relata quando nenhum corpo candidato satisfaz a especificação. |
 
 Obrigações que retornam `unknown` (o solucionador excedeu o tempo limite ou atingiu seu
 limite de recursos) NÃO produzem contraexemplos — o solucionador não
@@ -46,117 +46,80 @@ que o distingue de `sat`.
 
 ## 2. Anatomia de um contraexemplo {#2-anatomy-of-a-counterexample}
 
-Um contraexemplo completo (em `--counterexample=full`) contém:
+Quando `verum verify` encontra um contrato ou obrigação de segurança
+falsificável, ele renderiza o modelo extraído por meio de
+`CounterExample::format_with_suggestions`:
 
 ```text
-error<E500>: contract violation — ensures clause failed
-  --> core/math/arith.vr:42:5
-   |
-40 | fn safe_div(a: Int, b: Int) -> Int
-41 |     requires b != 0
-42 |     ensures result == a / b
-   |     ^^^^^^^^^^^^^^^^^^^^^^^ this ensures clause is falsifiable
-43 | {
-44 |     a / b
-45 | }
-   |
-
 Counterexample:
-    a = -3
-    b = 2
-    result = -1   (expected: -2 for floor division, got -1 for truncation)
+  b = 0
 
-Contradiction:
-    a / b computes via truncation: -3 / 2 == -1
-    The ensures clause reads a / b symbolically as floor: -3 / 2 == -2
-    The two disagree at negative dividends.
+Violates: divisor is non-zero (division by zero)
 
-Source chain:
-    - `result == a / b`   at line 42:13 (ensures clause)
-    - body evaluates `a / b` via Int.div(a, b)  at line 44
-    - Int.div is truncating; floor_div available as separate intrinsic
-
-Suggested fixes:
-  1. Use `a.floor_div(b)` if you meant floor division.
-  2. Weaken the ensures to `a / b == result && (a < 0 && b > 0 ⇒ result * b >= a)`.
-  3. Extract a pure helper that models truncation correctly, so it
-     reflects.
-
-help: run `verum verify --counterexample=minimal core/math/arith.vr`
-      for the single-page version without source-chain detail.
+Suggestions:
+  • Add precondition: requires b != 0
 ```
 
-Os quatro campos (atribuições de variáveis livres, contradição,
-cadeia de origem, correções sugeridas) são produzidos em ordem por estágios
-distintos do pipeline; veja §4 para o caminho de implementação.
+Cada contraexemplo renderizado possui até três blocos:
+
+1. **Atribuições de variáveis** (`Counterexample:`) — pares ordenados
+   `name = value` extraídos do modelo do solucionador (omitidos quando a
+   obrigação violada contém apenas constantes).
+2. **Restrição violada** (`Violates:`) — o texto da obrigação que o
+   modelo falsifica.
+3. **Sugestões** (`Suggestions:`) — correções opcionais em linguagem
+   simples derivadas da restrição violada e das atribuições.
 
 ---
 
-## 3. Modos {#3-modes}
+## 3. Relatório na CLI e em JSON {#3-cli-and-json-reporting}
 
-### 3.1 `none` {#3-1-none}
+`verum verify` imprime contraexemplos diretamente no relatório do terminal
+em caso de falha (saindo com código `105`). Para capturar os mesmos
+resultados em JSON legível por máquina para painéis de CI ou integrações
+com editores, passe `--export <PATH>` ao verificar um arquivo:
 
-Suprime a impressão de contraexemplos; ainda emite o erro. Use
-em pipelines de CI onde os artefatos são coletados separadamente.
-
-### 3.2 `minimal` (padrão em `Fast`) {#3-2-minimal-default-in-fast}
-
-Apenas as atribuições de variáveis livres. Uma ou duas linhas por variável:
-
-```text
-Counterexample:
-    a = -3, b = 2, result = -1
+```bash
+verum verify src/arith.vr --function quotient --export report.json
 ```
 
-### 3.3 `standard` (padrão em `Static`, `Formal`) {#3-3-standard-default-in-static-formal}
-
-Atribuições de variáveis livres + uma declaração de contradição em uma linha.
-Sem cadeia de origem, sem sugestões de correção.
-
-### 3.4 `full` (padrão em `Thorough`, `Certified`) {#3-4-full-default-in-thorough-certified}
-
-Todos os quatro campos conforme mostrado em §2.
-
-### 3.5 `json` {#3-5-json}
-
-Legível por máquina. O formato é estável entre versões (com controle
-de versão de esquema). Útil para integrações com IDE e painéis de CI.
+Cada entrada com falha em `results[]` carrega o modelo renderizado em
+seu campo de texto `counterexample`:
 
 ```json
 {
-  "schema_version": 1,
-  "file": "core/math/arith.vr",
-  "span": { "start": { "line": 42, "col": 5 }, "end": { "line": 42, "col": 28 } },
-  "clause": "ensures",
-  "assignments": [
-    { "name": "a", "value": -3, "type": "Int" },
-    { "name": "b", "value": 2, "type": "Int" },
-    { "name": "result", "value": -1, "type": "Int" }
-  ],
-  "contradiction": "a / b computes via truncation; ensures reads a / b as floor division",
-  "source_chain": [
-    { "file": "core/math/arith.vr", "line": 42, "col": 13, "reason": "ensures clause body" },
-    { "file": "core/math/arith.vr", "line": 44, "col": 5,  "reason": "body evaluates via Int.div" }
-  ],
-  "suggested_fixes": [ "use .floor_div", "weaken ensures", "extract a pure helper" ]
+  "function": "quotient",
+  "status": "failed",
+  "counterexample": "Counterexample:\n  b = 0\n\nViolates: divisor is non-zero (division by zero)\n"
 }
 ```
+
+Uma entrada `inconclusive` ou `timeout` não carrega um contraexemplo
+porque o solucionador não produziu nenhum modelo falsificador. Consulte
+[Fluxo de trabalho da CLI](./cli-workflow.md) para o esquema completo do
+relatório `--export`.
+
+Na camada da biblioteca Rust (`verum_smt::counterexample`), os
+chamadores podem inspecionar os campos estruturados diretamente em
+`CounterExample` (`assignments: Map<Text, CounterExampleValue>`,
+`description: Text`, `violated_constraint: Text`) e classificar violações
+de segurança em tempo de execução por meio de `FailureCategory::meta()`.
 
 ---
 
 ## 4. Pipeline de extração {#4-extraction-pipeline}
 
-Um contraexemplo é construído em três etapas. Tudo nesta
-seção reside em `verum_smt::counterexample`.
+Um contraexemplo é construído em cinco estágios dentro de
+`verum_smt::counterexample`.
 
-### 4.1 Etapas 1 e 2 — Extração de modelo e nomeação {#4-1-steps-1-and-2-model-extraction-and-naming}
+### 4.1 Extração de modelo e nomeação {#4-1-model-extraction-and-naming}
 
 Quando a camada SMT retorna `sat`, `CounterExampleExtractor::new`
 recebe o modelo do solucionador e `extract(var_names, constraint)`
 percorre-o uma vez, mantendo as constantes cujo nome de declaração
 corresponde a uma das variáveis solicitadas e convertendo cada
 interpretação em um `CounterExampleValue` (`Int`, `Bool`,
-`Float`, `Text`, arrays).
+`Float`, `Text`, `Array`, `Record` ou `Unknown`).
 
 Extração e nomeação são a MESMA passagem, não duas: `extract_value`
 encontra uma constante PELO SEU NOME VERUM nas declarações do modelo,
@@ -165,7 +128,7 @@ portanto não há um estágio bruto separado do qual traduzir de volta.
 Implementação: `verum_smt::counterexample::CounterExampleExtractor`
 — `new(&model)` e em seguida `extract(&var_names, constraint)`.
 
-### 4.2 Etapa 3 — A linha de contradição {#4-2-step-3-the-contradiction-line}
+### 4.2 Formatação da descrição {#4-2-description-formatting}
 
 `CounterExample::new` deriva sua `description` a partir das
 atribuições e da restrição violada: um mapa de atribuições vazio
@@ -180,13 +143,13 @@ Implementação: `CounterExample::new` (sua função privada
 `generate_description`); renderizada para o usuário por
 `CounterExample::format_with_suggestions`.
 
-### 4.4 Estágio 4 — Minimização {#4-4-stage-4-minimization}
+### 4.3 Minimização {#4-3-minimization}
 
 O Verum aplica minimização em duas fases — uma pura e uma
 apoiada pelo solucionador:
 
-**Fase 4a: minimização sintática** (sempre aplicada). Passagem pura
-sem callbacks que descarta toda
+**Fase 1: minimização sintática** (sempre aplicada). Passagem pura
+sem callbacks (`CounterExample::minimize_syntactic`) que descarta toda
 atribuição cujo nome de variável não aparece na string da restrição
 violada. Solucionadores SMT frequentemente relatam constantes de predicados auxiliares
 que o usuário nunca escreveu; a passagem sintática remove
@@ -200,13 +163,14 @@ falsos negativos (falsos positivos são baratos — mantemos uma
 variável não utilizada; falsos negativos são defeitos — ocultaríamos uma
 variável relevante).
 
-**Fase 4b: minimização por delta-debugging**
+**Fase 2: minimização por delta-debugging**
 (`CounterExampleMinimizer::minimize`, alcançada por meio de
 `CounterExampleAnalyzer::minimize`). Ela recebe um predicado `is_failing`
 fornecido pelo chamador e descarta atribuições uma por vez,
 mantendo uma variável apenas quando removê-la faz a obrigação deixar
-de falhar. O predicado é onde ocorre uma nova resolução, portanto o custo
-pertence ao chamador e não a esta passagem.
+de falhar. O predicado é onde ocorre uma nova resolução, portanto tanto
+o custo quanto qualquer tempo limite por consulta pertencem ao chamador
+e não ao próprio `CounterExampleMinimizer`.
 
 Composição do pipeline: `extract → minimize_syntactic →
 minimize`. A passagem sintática reduz o domínio de entrada para a
@@ -216,9 +180,10 @@ apenas a passagem sintática (sem custo de nova resolução).
 As reduções são por ATRIBUIÇÃO (descartar uma variável e retestar).
 Estreitamento de valores dentro de uma variável — busca binária de um inteiro
 em direção a zero, encolhimento de uma `List<T>` elemento por elemento — não é
-implementado, nem há um tempo limite nessa passagem.
+implementado, nem há um tempo limite integrado separado na passagem do
+minimizador.
 
-### 4.5 Etapa 4 — Sugestões {#4-5-step-4-suggestions}
+### 4.4 Sugestões {#4-4-suggestions}
 
 `verum_smt::counterexample::generate_suggestions(counterexample,
 constraint)` lê o TEXTO DA RESTRIÇÃO e as atribuições e
@@ -239,7 +204,7 @@ A base de regras é uma cadeia fixa de `if` sobre a string da restrição, não
 uma superfície de plugins e não orientada por AST; não há módulo de regras para
 estender.
 
-### 4.6 Classificação de categorias de falha {#4-6-failure-category-classification}
+### 4.5 Classificação de categorias de falha {#4-5-failure-category-classification}
 
 Todo contraexemplo carrega uma marcação estruturada `FailureCategory`
 que classifica o modo de falha de segurança de memória/execução. A categoria
@@ -348,7 +313,7 @@ prova falha, o diagnóstico lista a dependência do framework:
 ```text
 error<E500>: theorem proof failed
     bridge_to_n_7
-    proof required framework axiom: baez_dolan_hda::aut_o_is_g2
+    proof required framework axiom: baez_dolan.aut_o_is_g2
 
   note: the framework axiom itself was trusted;
         the failure is in the non-axiom portion of the proof.
@@ -370,7 +335,7 @@ e diagnósticos:
 |-------------------------------------------|---------------------------------------------------------------------------|
 | Tempo limite excedido                     | `--timeout 120` (ou estratégia `Thorough`).                               |
 | Explosão de aritmética não linear         | Mude para `--solver portfolio` ou `--mode thorough`; ou decomponha manualmente. |
-| Instanciação ilimitada de quantificadores | Adicione `@trigger` para ajudar o solucionador a escolher padrões.         |
+| Instanciação ilimitada de quantificadores | Limite o domínio do quantificador (`forall i in 0..n`), envolva expressões em funções auxiliares puras refletidas para que a extração automática de padrões produza cabeças não interpretadas ou decomponha manualmente com passos `have`. |
 | Predicado nunca refletido                 | Verifique os avisos de reflexão — uma entrada ignorada nomeia a folha.    |
 | Combinação de teorias em fronteira difícil| Use a estratégia `Certified` para colocar ambos os backends em corrida.   |
 
@@ -417,15 +382,18 @@ Implementação: `verum_cli::commands::verify::execute_interactive`.
   pode ou não travar; o contraexemplo é um contraexemplo lógico
   para a *especificação*, não necessariamente uma
   falha em tempo de execução.
-- **Não são garantidamente mínimos.** A minimização é limitada (30s
-  por padrão). Para obrigações grandes, a instância relatada pode
-  ainda ser reduzível.
+- **Não são garantidamente mínimos.** A minimização sintática descarta apenas
+  variáveis não referenciadas, e o delta-debugging por atribuição não
+  encolhe valores escalares ou de lista individuais em direção a zero (com
+  qualquer nova resolução regida pelo `--timeout` do chamador). Para
+  obrigações grandes, os valores relatados podem ainda ser reduzíveis.
 - **Não são uma prova de `P(x)` para todos os outros `x`.** Um contraexemplo
   prova `¬∀ P`, isto é, existe um falsificador. Ele NÃO
   diz «quase todas as entradas falsificam».
 - **Não são estáveis entre versões do solucionador.** Diferentes adaptadores
-  de solucionador podem escolher modelos diferentes para a mesma consulta insatisfatível; o contraexemplo
-  relatado é o que chegou primeiro na corrida de portfólio.
+  de solucionador podem escolher modelos diferentes para a mesma consulta
+  falsificável (`sat`); o contraexemplo relatado é o que chegou primeiro na
+  corrida de portfólio.
 
 ---
 
@@ -436,7 +404,7 @@ Implementação: `verum_cli::commands::verify::execute_interactive`.
 - **Comparação de contraexemplos**: quando uma prova começa a falhar, comparar
   o novo contraexemplo com o último conhecido como válido.
 - **Reprodução de contraexemplos**: tratar o contraexemplo como uma
-  semente de teste de propriedade; inseri-lo em `cargo run` / `verum run` para
+  semente de teste de propriedade; inseri-lo em `verum run` para
   exercitar a máquina concreta.
 - **Contraexemplos para objetivos com muitos quantificadores**: relatório aprimorado
   de escolemização para que falhas de «exists x» nomeiem o

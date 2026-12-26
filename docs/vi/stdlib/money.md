@@ -6,7 +6,7 @@ status: regression-only
 slug: "/vi/docs/stdlib/money"
 locale: "vi"
 canonicalId: "stdlib/money"
-canonicalSha256: "649343ab540f088a"
+canonicalSha256: "7e957e88d24be264"
 ---
 
 # `core.money` — Giá trị tiền tệ nhận biết đơn vị tiền tệ {#core-money-currency-aware-monetary-values}
@@ -147,7 +147,7 @@ Tổng của các phần trả về luôn bằng đúng giá trị `Money` ban �
 | `Underlying` | `source: BigDecimalError` | Một phép toán `BigDecimal` bên dưới thất bại (chẳng hạn `BigDecimalError.ScaleOutOfRange` cho tiền tệ tùy chỉnh ngoài `0..=1024`). |
 
 :::note{title="Phép bằng nhau trên MoneyError.Underlying"}
-`BigDecimalError` không triển khai `Eq`, nên `PartialEq` của `MoneyError` coi mọi cặp giá trị `MoneyError.Underlying` là bằng nhau bất kể payload `source` bên trong. Hãy khớp mẫu trực tiếp trên `MoneyError.Underlying { source }` khi bạn cần phân biệt các nguyên nhân `BigDecimalError`.
+Mặc dù `BigDecimalError` triển khai `PartialEq` và `Eq`, bản triển khai `PartialEq` của `MoneyError` hiện so sánh bất kỳ hai biến thể `MoneyError.Underlying` nào là bằng nhau mà không kiểm tra payload `source` được bọc bên trong. Hãy khớp mẫu trực tiếp trên `MoneyError.Underlying { source }` (và so sánh các giá trị `source` bằng `==`) khi bạn cần phân biệt các nguyên nhân `BigDecimalError`.
 :::
 
 ## Ngữ nghĩa an toàn, độ chính xác và bộ nhớ {#safety-precision-and-memory-semantics}

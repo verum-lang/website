@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — viết script shell định kiểu"
 description: "Khung viết script shell định kiểu của Verum — chuỗi thẻ ShellCommand sh#\"...\", Executor với thử lại/hết hạn/hủy bỏ, kết hợp Pipeline và Transducer, các DSL GitCmd/DockerCmd/KubectlCmd, FD và khóa được quản lý bởi CBGR, hàm dựng sẵn thuần túy, tiện ích văn bản, lời nhắc, tiến trình, tín hiệu và hàm trợ giúp script."
 status: regression-only
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch bao phủ ShellResult/ShellError và thoát chuỗi ShellFlavour. Các hàm dựng sẵn, executor, tác vụ nền, truyền luồng, tiện ích văn bản và DSL có các bộ kiểm thử chưa được xác minh, và việc điều phối tiêm phụ thuộc ShellContext vào exec chưa được nối mạch."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch bao phủ ShellResult/ShellError và thoát chuỗi ShellFlavour. Các hàm dựng sẵn, executor, tác vụ nền, truyền luồng, tiện ích văn bản và DSL có các bộ kiểm thử chưa được xác minh; việc điều phối tiêm phụ thuộc ShellContext theo phạm vi đã được nối mạch vào core.shell.exec, ShellCommand và Executor."
 slug: "/vi/docs/stdlib/shell"
 locale: "vi"
 canonicalId: "stdlib/shell"
-canonicalSha256: "dbce575950f883dd"
+canonicalSha256: "8c640ee273bc4754"
 ---
 
 # `core.shell` — viết script shell định kiểu {#core-shell-typed-shell-scripting}
@@ -44,11 +44,11 @@ async fn main() -> Result<(), ShellError> {
 | Mô-đun con | Các thành phần xuất khẩu chính |
 | --- | --- |
 | `core.shell.command` | `ShellCommand` (kiểu giá trị của các chuỗi literal `sh#"..."`) |
-| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel` |
+| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
 | `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
-| `core.shell.context` | `ShellContext`, `MockLayer`, `MockResponse`, `cd`, `set_env`, `cwd` |
+| `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
 | `core.shell.pipeline` | `Pipeline<A, B>`, `PipelineStage`, `pipeline` |
 | `core.shell.transducer` | `mapping`, `filtering`, `taking`, `dropping`, `taking_while`, `dropping_while`, `dedup_consecutive`, `flat_mapping`, `tap`, `compose`, `compose3`, `identity`, `list_appender`, `counter`, `drain`, `transduce_list`, `transduce_into`, `transduce_stateful` (cùng `Reducer`, `ReduceResult`, `Transducer`, `StatefulTransducer` từ `core.base.iterator`) |
@@ -72,19 +72,21 @@ async fn main() -> Result<(), ShellError> {
 
 ### Các hàm thực thi cốt lõi {#core-executor-functions}
 
+Các trình điều phối chuẩn phân giải `ShellContext` đang hoạt động từ ngăn xếp ngữ cảnh theo phạm vi (`current_shell_context()`); các hàm đối ứng `*_in` của chúng nhận một `&ShellContext` tường minh mà không làm thay đổi trạng thái môi trường xung quanh:
+
 | Hàm | Kiểu trả về | Hành vi |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | Chạy văn bản lệnh qua `<shell> -c`; thu giữ stdout, stderr và trạng thái thoát. Lỗi điều phối tạo ra kết quả tổng hợp với mã thoát `255`. |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Chạy văn bản lệnh qua `<shell> -c`; đưa lỗi điều phối lên dạng `Result.Err`. Tiến trình con hoàn tất giữ nguyên trạng thái thoát (gọi `.ok()?` để từ chối mã thoát khác 0). |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Thực thi trực tiếp truyền `args: List<Text>` mà không qua diễn giải của shell. |
-| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | Thực thi shell có thể hủy; gửi `SIGTERM` và sau thời gian ân hạn `grace` (`0` dùng mặc định 5 giây) gửi `SIGKILL`. |
-| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Thực thi trực tiếp có thể hủy với cơ chế kết thúc theo cửa sổ ân hạn tương tự. |
+| `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | Chạy văn bản lệnh qua `<shell> -c`; thu giữ stdout, stderr và trạng thái thoát. Lỗi điều phối tạo ra kết quả tổng hợp với mã thoát `255`. |
+| `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | Chạy văn bản lệnh qua `<shell> -c`; đưa lỗi điều phối lên dạng `Result.Err`. Tiến trình con hoàn tất giữ nguyên trạng thái thoát (gọi `.ok()?` để từ chối mã thoát khác 0). |
+| `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | Thực thi trực tiếp truyền `args: List<Text>` mà không qua diễn giải của shell. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Thực thi shell có thể hủy; gửi `SIGTERM` và sau thời gian ân hạn `grace` (`0` dùng mặc định 5 giây) gửi `SIGKILL`. |
+| `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Thực thi trực tiếp có thể hủy với cơ chế kết thúc theo cửa sổ ân hạn tương tự. |
 
 ### `ShellResult` và `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
 `ShellResult` bảo toàn các byte stdout và stderr thô (việc giải mã UTF-8 là tùy chọn): `.stdout()`, `.text()` (đã cắt khoảng trắng), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (chuyển mã thoát khác 0 thành `ShellError.NonZeroExit`), và `IntoIterator` trên các dòng stdout.
 
-Mọi biến thể của `ShellError` đều phơi bày một trường công khai `command: Text` (cũng có thể đọc qua `.command(&self) -> &Text`) và triển khai `Display`, `Debug`, `Clone`, và `Send`:
+Mọi biến thể của `ShellError` đều phơi bày một trường công khai `command: Text` (cũng có thể đọc qua `.command(&self) -> &Text`) và triển khai `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`, và `Send` (`NonZeroExit` so sánh `command`, `status.code()`, và `stderr`):
 
 | Biến thể `ShellError` | Các trường công khai bổ sung |
 | --- | --- |
@@ -110,8 +112,10 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 | --- | --- | --- |
 | `new` | `fn(text: Text) -> ShellCommand` | Bọc văn bản lệnh đã được thoát ký tự sẵn |
 | `as_text` | `fn(&self) -> &Text` | Mượn văn bản lệnh đã thu giữ cho mục đích chẩn đoán |
-| `run` | `async fn(&self) -> ShellResult` | Thực thi qua `sh` |
-| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | Thực thi qua `sh_check` |
+| `run` | `async fn(&self) -> ShellResult` | Thực thi qua `sh` dưới `ShellContext` đang hoạt động |
+| `run_in` | `async fn(&self, ctx: &ShellContext) -> ShellResult` | Thực thi qua `sh_in` dưới một `ShellContext` tường minh |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | Thực thi qua `sh_check` dưới `ShellContext` đang hoạt động |
+| `run_check_in` | `async fn(&self, ctx: &ShellContext) -> Result<ShellResult, ShellError>` | Thực thi qua `sh_check_in` dưới một `ShellContext` tường minh |
 | `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | Thực thi qua `sh_with_cancel` |
 | `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | Hủy sau `after` với thời gian ân hạn 5 giây |
 | `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | Bộ sinh bất đồng bộ phát ra từng dòng stdout |
@@ -122,7 +126,7 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 
 ### `Executor` và cơ chế thử lại (`core.shell.executor`) {#executor-and-retries-core-shell-executor}
 
-`Executor` là một bộ dựng bất biến (`new`, `with_timeout`, `with_retry`, `with_cancel`, `with_grace`, `sh`, `run`, `run_idempotent`). Khi không có chính sách thử lại, `Executor.sh` và `Executor.run` trả về trạng thái của tiến trình con đã hoàn tất bao gồm cả các mã thoát khác 0. Với `with_retry(policy)`, các mã thoát khác 0 được chuyển thành `ShellError.NonZeroExit` và truyền tới `policy.retry_on` khi vẫn còn lượt thử (`max_attempts` bao gồm cả lần thử đầu tiên).
+`Executor` là một bộ dựng bất biến (`new`, `with_timeout`, `with_retry`, `with_cancel`, `with_context`, `with_grace`, `sh`, `run`, `run_idempotent`). Gọi `with_context(ctx: ShellContext)` sẽ gắn một ghi đè `ShellContext` tường minh để `Executor.sh` và `Executor.run` điều phối qua `sh_with_cancel_in` / `run_with_cancel_in` mà không tham chiếu hoặc làm biến đổi ngăn xếp xung quanh; khi bỏ qua, `Executor` đọc ngăn xếp `ShellContext` đang hoạt động. Khi không có chính sách thử lại, `Executor.sh` và `Executor.run` trả về trạng thái của tiến trình con đã hoàn tất bao gồm cả các mã thoát khác 0. Với `with_retry(policy)`, các mã thoát khác 0 được chuyển thành `ShellError.NonZeroExit` và truyền tới `policy.retry_on` khi vẫn còn lượt thử (`max_attempts` bao gồm cả lần thử đầu tiên).
 
 Các hàm tạo của `ShellRetryPolicy`: `simple(max)` (jitter toàn phần theo hàm mũ 1 giây–30 giây, thử lại mọi lỗi trừ `PermissionDenied`), `on_exit_codes(max, codes)` (jitter 500 ms–15 giây), và `custom(max, backoff, retry_on)`.
 
@@ -304,18 +308,53 @@ Các lựa chọn thay thế thuần túy chạy nội tiến trình cho việc 
 
 ## Ngữ cảnh, quyền và `MockLayer` (`context`, `permissions`) {#context-permissions-and-mocklayer-context-permissions}
 
-### `ShellContext` và các hàm trợ giúp tự do (`core.shell.context`) {#shellcontext-and-free-helpers-core-shell-context}
+### `ShellContext`, ngăn xếp DI theo phạm vi và các hàm trợ giúp tự do (`core.shell.context`) {#shellcontext-scoped-di-stack-and-free-helpers-core-shell-context}
 
 `ShellContext` đóng gói thư mục làm việc, các ghi đè môi trường cộng thêm, phương ngữ shell, nhị phân shell, `PermissionSet`, `MockLayer` tùy chọn, `verbose`, và `dry_run`:
 
 - **Hàm tạo:** `ShellContext.default()`, `ShellContext.for_tests()` (mock rỗng nghiêm ngặt + `PermissionSet.deny_all()`), `ShellContext.at(path)`, `ShellContext.mock(responses)`, `ShellContext.lenient_mock(responses)`.
 - **Các bộ dựng nối chuỗi:** `with_cwd`, `with_env`, `with_flavour`, `with_shell`, `with_permissions`, `with_verbose`, `with_dry_run`.
 - **Các hàm trợ giúp phân giải:** `effective_cwd() -> Maybe<Text>`, `configure_command(&mut Command)`, `resolve_shell() -> Text`, `shell_command_flag() -> Text`.
-- **Các hàm trợ giúp tự do:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext`.
+- **Các hàm trợ giúp tự do:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext` — mỗi hàm đều đọc `ShellContext` đang hoạt động qua `current_shell_context()` và dẫn xuất một bản sao đã cập nhật mà không làm thay đổi trạng thái toàn tiến trình.
 
-:::note{title="Nối mạch thực thi ShellContext hiện tại"}
-`core.shell.exec` hiện phân giải ngữ cảnh của nó bằng cách gọi nội bộ `ShellContext.default()`, và `cd` / `set_env` / `cwd` cũng khởi tạo từ `ShellContext.default()`. Phạm vi `provide ShellContext = ctx;` tùy chỉnh hiện chưa chặn được `sh()`, `sh_check()`, hoặc `run()`.
-:::
+`core.shell.context` duy trì một ngăn xếp `ShellContext` theo phạm vi an toàn luồng được bảo vệ bởi `Mutex`, được tham chiếu bởi `sh`, `sh_check`, `run`, `sh_with_cancel`, `run_with_cancel`, `ShellCommand.{run, run_check}`, `Executor` (khi không thiết lập `.with_context(...)`), và `cwd` / `cd` / `set_env`:
+
+| Hàm / Kiểu | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `current_shell_context` | `fn() -> ShellContext` | Trả về bản sao chụp nhanh của `ShellContext` ở đỉnh ngăn xếp, lùi về `ShellContext.default()` khi ngăn xếp rỗng |
+| `push_shell_context` | `fn(ctx: ShellContext)` | Đẩy `ctx` lên làm `ShellContext` đang hoạt động |
+| `pop_shell_context` | `fn() -> Maybe<ShellContext>` | Lấy ra và trả về `ShellContext` được đẩy vào gần nhất, nếu có |
+| `set_shell_context` | `fn(ctx: ShellContext)` | Thay thế `ShellContext` đang hoạt động ở đỉnh ngăn xếp (hoặc đẩy nó vào khi ngăn xếp rỗng) |
+| `reset_shell_context` | `fn()` | Xóa toàn bộ các khung đã cài đặt, khôi phục về `ShellContext.default()` |
+| `ShellContextGuard` | `affine`; `enter(ctx) -> ShellContextGuard`, `release(mut self)` | Lớp bảo vệ RAII đẩy `ctx` khi đi vào và tự động lấy ra khi `Drop` (hoặc sớm hơn qua `release()`) |
+| `with_shell_context<R>` | `fn(ctx: ShellContext, body: fn() -> R) -> R` | Chạy `body` bên trong `ShellContextGuard.enter(ctx)`, khôi phục ngữ cảnh trước đó khi trả về hoặc khi unwind |
+
+Đối với các tác vụ bất đồng bộ đồng thời đòi hỏi cô lập theo từng tác vụ mà không chạm tới ngăn xếp xung quanh toàn tiến trình, hãy truyền `&ctx` tường minh bằng `sh_in`, `sh_check_in`, `run_in`, `sh_with_cancel_in`, `run_with_cancel_in`, `ShellCommand.{run_in, run_check_in}`, hoặc `Executor.new().with_context(ctx)`.
+
+```verum
+mount core.shell.{
+    ShellContext, ShellContextGuard, with_shell_context,
+    cd, cwd, sh_check, sh_check_in, Executor, ShellError,
+};
+
+async fn run_in_subdir() -> Result<(), ShellError> {
+    // Cài đặt RAII theo phạm vi trên ngăn xếp ShellContext đang hoạt động:
+    {
+        let _guard = ShellContextGuard.enter(cd(&"/tmp").with_env("APP_ENV", "ci"));
+        let _dir = cwd();
+        let _out = sh_check(&"pwd").await?.ok()?;
+    } // ShellContext trước đó được khôi phục tại đây
+
+    // Ngữ cảnh tường minh theo từng lời gọi (cô lập theo tác vụ, không làm thay đổi ngăn xếp xung quanh):
+    let ctx = ShellContext.at("/tmp").with_dry_run(true);
+    let _dry = sh_check_in(&ctx, &"rm -rf build").await?;
+    let _exec = Executor.new().with_context(ctx).sh(&"echo ok").await?;
+
+    // Hàm trợ giúp theo phạm vi đồng bộ:
+    let _synced_cwd = with_shell_context(ShellContext.at("/tmp"), || cwd());
+    Result.Ok(())
+}
+```
 
 ### Quyền shell (`core.shell.permissions`) {#shell-permissions-core-shell-permissions}
 
@@ -343,19 +382,30 @@ fn main() {
 Xây dựng một ngữ cảnh giả lập (mock) từ danh sách các giá trị `MockResponse` bằng `MockResponse.success(pattern, stdout)` và `MockResponse.failure(pattern, stderr, code)`:
 
 ```verum
-mount core.shell.context.{ShellContext, MockResponse};
+mount core.shell.{
+    ShellContext, ShellContextGuard, MockResponse,
+    sh_check, sh_check_in, ShellError,
+};
 
-let ctx = ShellContext.mock([
-    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
-    MockResponse.success("docker ps", ""),
-]);
+async fn test_deploy_commands() -> Result<(), ShellError> {
+    let ctx = ShellContext.mock([
+        MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+        MockResponse.success("docker ps", ""),
+    ]);
+
+    // Điều phối ngữ cảnh tường minh (không sinh tiến trình con):
+    let status = sh_check_in(&ctx, &"git status").await?.ok()?;
+    assert(status.stdout().contains("On branch main"));
+
+    // Hoặc cài đặt trên ngăn xếp xung quanh theo phạm vi để các hàm trợ giúp lồng nhau kế thừa mock:
+    let _guard = ShellContextGuard.enter(ctx);
+    let ps = sh_check(&"docker ps").await?.ok()?;
+    assert(ps.is_empty());
+    Result.Ok(())
+}
 ```
 
-`MockLayer.new(responses)` là nghiêm ngặt (`strict_no_match = true`, phát sinh `ShellError.SpawnFailed` khi gặp lệnh không khớp); `MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` cho phép đi qua khi không khớp. Quá trình đối khớp kiểm tra lệnh chính xác trước, sau đó đến chuỗi con, rồi đến ký tự đại diện `"*"`; `recorded_calls()` trả về nhật ký các lệnh đã điều phối.
-
-:::caution{title="Chưa được nối vào hệ thống ngữ cảnh"}
-Vì `core.shell.exec` hiện phân giải `ShellContext.default()` ở bên trong, `provide ShellContext = ctx;` hiện chưa chặn được `sh()` hoặc `sh_check()`. Cho đến khi việc nối mạch điều phối ngữ cảnh hoàn tất, hãy khởi tạo và gọi `MockLayer.dispatch(&cmd)` một cách tường minh trong các bài kiểm thử, đồng thời kiểm tra kết quả qua các hàm truy cập của `ShellResult`.
-:::
+`MockLayer.new(responses)` là nghiêm ngặt (`strict_no_match = true`, phát sinh `ShellError.SpawnFailed` khi gặp lệnh không khớp); `MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` cho phép đi qua khi không khớp. Quá trình đối khớp kiểm tra lệnh chính xác trước, sau đó đến chuỗi con, rồi đến ký tự đại diện `"*"`. Khi điều khiển trực tiếp một `MockLayer` trong các bài kiểm thử đơn vị qua `mock.dispatch(&cmd)`, `mock.recorded_calls()` trả về nhật ký các lệnh đã điều phối.
 
 ## Tác vụ nền và truyền luồng (`jobs`, `stream`) {#background-jobs-and-streaming-jobs-stream}
 

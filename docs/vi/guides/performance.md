@@ -4,7 +4,7 @@ title: Hiệu năng
 description: Đo lường, hiểu rõ và cải thiện hiệu năng Verum.
 locale: "vi"
 canonicalId: "guides/performance"
-canonicalSha256: "d41a32ef8b94e960"
+canonicalSha256: "741822b300f68ccc"
 slug: "/vi/docs/guides/performance"
 ---
 
@@ -47,20 +47,32 @@ verum analyze --refinement               # độ bao phủ tinh chỉnh
 verum build --timings                    # thời gian biên dịch theo từng pha
 ```
 
-Viết các bài benchmark bằng trình trợ giúp `Bencher`:
+Viết các bài benchmark dưới dạng hàm `@bench` không tham số (được `verum bench`
+tự động tìm trong `benches/`, `tests/` và `src/`):
 
 ```verum
+const ITERS: Int = 200;
+
 @bench
-fn bench_sort_10k(b: &mut Bencher) {
-    let data = generate_test_vec(10_000);
-    b.iter(|| data.clone().sorted());
+fn bench_sort_10k() {
+    let data = generate_test_list(10_000);
+    let mut i = 0;
+    while i < ITERS {
+        let _ = data.sorted();
+        i += 1;
+    }
 }
 ```
+
+`verum bench` gọi từng hàm `@bench` không tham số qua các pha làm nóng và đo đạc,
+sau đó tính trung vị và khoảng tin cậy. (Đối với khung đo thời gian theo lập trình
+trong mã nguồn bên ngoài `verum bench`, `core.runtime.Bencher` cung cấp
+`Bencher.new()` và `.iter(...)`.)
 
 Đừng bao giờ vi tối ưu trước khi đo đạc. Cụ thể:
 
 - **Chi phí phụ trội của CBGR thường bằng 0** (được nâng cấp lên `&checked T`).
-- **LLVM nội tuyến (inline) rất mạnh** ở mức `optimize = "aggressive"`.
+- **LLVM nội tuyến (inline) rất mạnh** ở mức `[optimization] level = 3` (bản build release).
 - **`Iterator.fold` nhìn chung nhanh ngang một vòng lặp viết tay.**
 
 ## 5 cải thiện hàng đầu {#the-top-5-wins}
@@ -78,8 +90,13 @@ luôn đo lường trên bản build release.
 
 ```toml
 [profile.release]
-lto = "thin"           # hoặc "full" để thêm khoảng một phần trăm với chi phí biên dịch cao hơn nhiều
-codegen-units = 1      # ít đơn vị dịch hơn = nội tuyến tốt hơn
+opt_level = 3
+lto = true
+codegen_units = 1      # ít đơn vị dịch hơn = nội tuyến tốt hơn
+
+[lto]
+enabled = true
+mode = "thin"          # hoặc "full" để thêm khoảng một phần trăm với chi phí biên dịch cao hơn nhiều
 ```
 
 `thin` LTO mang lại phần lớn lợi ích với thời gian biên dịch gấp ~2× so với không dùng
@@ -88,10 +105,10 @@ LTO. `full` LTO cộng thêm vài phần trăm nhưng tốn thời gian biên d�
 ### 3. CPU đặc thù cho mục tiêu {#3-target-specific-cpu}
 
 ```toml
-[build]
-target-cpu = "native"       # cho các máy mà bạn sẽ trực tiếp triển khai lên đó
+[llvm]
+target_cpu = "native"       # cho các máy mà bạn sẽ trực tiếp triển khai lên đó
 # hoặc cho một tập lệnh nền cụ thể:
-target-cpu = "x86_64-v3"
+target_cpu = "x86_64-v3"
 ```
 
 `native` mở khóa AVX2 / AVX-512 / BMI / FMA / bất cứ thứ gì mà máy đích
@@ -138,16 +155,17 @@ Xem [`simd`](/vi/docs/stdlib/simd).
 ### Điều phối CPU lúc chạy với `@multiversion` {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
 :::caution{title="Biên dịch một phiên bản duy nhất"}
 
-Thuộc tính này được chấp nhận và các biến thể của nó được ghi nhận, nhưng trình biên dịch
-phát sinh một thân hàm đã biên dịch duy nhất mà không có điều phối CPUID lúc chạy. Hãy viết
-triển khai mặc định sao cho nó tự đầy đủ và đúng đắn, vì đó là
-phiên bản duy nhất được thực thi.
+`@multiversion` yêu cầu ít nhất một mục `variant = "features"` có tên; các biến
+thể của nó được ghi nhận bởi front end, nhưng trình biên dịch phát sinh một thân
+hàm đã biên dịch duy nhất mà không có điều phối CPUID lúc chạy. Hãy viết triển
+khai mặc định sao cho nó tự đầy đủ và đúng đắn, vì đó là phiên bản duy nhất được
+thực thi.
 
 :::
 
@@ -155,7 +173,7 @@ phiên bản duy nhất được thực thi.
 
 ```verum
 @inline(always)
-fn bounds_check(xs: &[T], i: Int) { assert(i < xs.len()); }
+fn bounds_check<T>(xs: &[T], i: Int) { assert(i < xs.len()); }
 
 @hot
 fn ray_intersect(...) { ... }
@@ -170,14 +188,14 @@ cho những trường hợp mà việc đo đạc chỉ ra là thực sự quan 
 ### Gợi ý mở vòng lặp và vector hóa {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(factor = 4)
+@unroll(4)                  // số đếm theo vị trí N, hoặc @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
     for x in xs { s += x; }
     s
 }
 
-@vectorize(lanes = 8)
+@vectorize(width = 8)       // hoặc theo vị trí @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
@@ -202,8 +220,9 @@ Mỗi lệnh `Heap.new` / `Shared.new` là một lần cấp phát. Với một 
 tạo ra nhiều giá trị heap sống ngắn, hãy cân nhắc:
 
 1. **Một bộ đệm cục bộ** được tái sử dụng qua các vòng lặp.
-2. **Một arena** (`GenerationalArena<T>`) — cấp phát một lần từ đầu,
-   giải phóng hàng loạt với chi phí O(1).
+2. **Một arena** (`core.mem.arena.GenerationalArena`) — một arena tăng dần byte
+   không generic với cơ chế tăng trưởng ghim theo khối (chunked pinning growth)
+   và đặt lại hàng loạt với chi phí O(1).
 
 ### Ưu tiên `&[T]` hơn `List<T>` trong tham số {#prefer-t-over-list-in-parameters}
 
@@ -231,24 +250,25 @@ chính xác. Hãy đo đạc cả hai.
 
 ### Đừng `await` bên trong một bộ giữ khóa `Mutex` {#don-t-await-inside-a-mutex-guard}
 
-Làm tuần tự hóa mọi thứ đi qua khóa. Thay vào đó: thu thập công việc bạn
-cần, thả bộ giữ khóa, rồi mới `await`.
+`core.sync.mutex.Mutex.lock()` là đồng bộ và chặn luồng hệ điều hành. Việc giữ
+`MutexGuard` của nó qua một điểm `.await` sẽ chặn luồng worker và tuần tự hóa
+các tác vụ khác. Hãy thu thập công việc bạn cần, thả bộ giữ khóa, rồi mới `await`:
 
 ```verum
 // Không nên
-let mut guard = mu.lock().await;
-let data = guard.fetch_or_load().await;     // chặn các bên gọi khác
+let mut guard = mu.lock().unwrap();
+let data = guard.fetch_or_load().await;     // chặn luồng worker qua .await
 guard.commit(data);
 
 // Nên
 let info;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     info = g.take_request_info();
 }
 let data = remote_fetch(info).await;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     g.commit(data);
 }
 ```
@@ -264,9 +284,11 @@ các tác vụ khác.
 
 ### Chọn đúng bộ thực thi {#pick-the-right-executor}
 
-`full` là mặc định. Với các tác vụ đơn luồng nhạy cảm về độ trễ
-(trò chơi, GUI, hệ thống nhúng), hãy thử `single_thread` — loại bỏ
-chi phí đồng bộ hóa mỗi lần đánh thức tác vụ.
+Cấu hình bộ lập lịch bất đồng bộ dưới `[runtime].async_scheduler` trong
+`verum.toml`. `work_stealing` là mặc định (`multi_threaded` cũng khả dụng).
+Với các tác vụ đơn luồng nhạy cảm về độ trễ (trò chơi, GUI, hệ thống nhúng),
+hãy chọn `single_threaded` — nó loại bỏ chi phí đồng bộ hóa liên luồng mỗi lần
+đánh thức tác vụ.
 
 ## Hiệu năng kiểm chứng {#verification-performance}
 
@@ -296,13 +318,17 @@ Nếu `verum build` chậm ở các lần build sạch:
 
 ```toml
 [profile.dev]
-codegen-units = 256      # tăng tính song song
-lto = "off"
+codegen_units = 256      # tăng tính song song
+lto = false
 incremental = true
 
 [profile.release]
-codegen-units = 16
-lto = "thin"
+codegen_units = 16
+lto = true
+
+[lto]
+enabled = true
+mode = "thin"
 ```
 
 `verum build --timings` cho thấy thời gian đang tiêu tốn ở đâu. Các điểm nóng điển hình:

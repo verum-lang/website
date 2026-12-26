@@ -4,7 +4,7 @@ title: "Ajuste de desempenho"
 description: "Documentação do Verum: Ajuste de desempenho."
 locale: "pt-br"
 canonicalId: "verification/performance"
-canonicalSha256: "479b6a15f4c4b8d4"
+canonicalSha256: "041336a0e0c0574d"
 slug: "/pt-br/docs/verification/performance"
 ---
 
@@ -20,11 +20,11 @@ Se a execução do seu `verum verify` termina em segundos, esta página ainda
 não é para você. Se leva minutos, horas ou falha ao concluir
 — comece aqui.
 
-:::note
+:::note{title="Flags da CLI nesta página"}
 Todas as flags referenciadas nesta página — `--profile`,
-`--profile-obligation`, `--show-costs`, `--dump-smt`,
-`--solver-protocol`, `--check-smt-formula`, `verum
-smt-stats` — fazem parte da superfície de CLI entregue.
+`--profile-obligation`, `--show-cost`, `--dump-smt`,
+`--solver-protocol`, `--check-smt-formula`, `verum smt-stats` — fazem
+parte da superfície de CLI entregue.
 :::
 
 ---
@@ -42,13 +42,20 @@ Cada obrigação passa por cinco estágios:
    combinação de teorias da fórmula traduzida.
 4. **Resolução** — o custo dominante para a maioria das obrigações.
    Não linear no tamanho da fórmula; exponencial no pior caso.
-5. **Reprodução no núcleo** — apenas para a estratégia `Certified`. Barata;
-   dominada pela desserialização do certificado + consulta de tags de confiança.
+5. **Validação cruzada e verificações no núcleo** — sob `Certified`, executar
+   técnicas de verificação ortogonais adiciona tempo de relógio de parede ao
+   resolvedor; verificar termos de prova nativos fechados (`.vproof` /
+   `verum-native/1`) em `verum_kernel` é linear no tamanho do termo (observe
+   que `replay_smt_cert` valida os campos do envelope e retorna
+   `Err(KernelError.UnsupportedSmtCertificate)` em vez de reproduzir rastros
+   opacos de resolvedor).
 
-O comando `smt-stats --top 10` destaca as obrigações em que a
-resolução dominou. Comece por aí.
+Use `verum verify FILE --profile-obligation` para destacar até as dez
+obrigações mais lentas, e `verum smt-stats` / `verum smt-stats --json`
+para estatísticas agregadas de roteamento e por teoria.
 
 ```bash
+verum verify src/main.vr --profile-obligation
 verum smt-stats --json
 ```
 
@@ -57,8 +64,8 @@ verum smt-stats --json
 ## 2. Perfil de custo da taxonomia de teorias {#2-theory-taxonomy-cost-profile}
 
 Sob `--solver auto`, o roteador escolhe o backend mais barato para
-cada classe de teoria. Custos típicos medidos em uma máquina de classe
-desktop executando o par padrão de adaptadores de resolvedor:
+cada classe de teoria. Orçamentos típicos por obrigação do resolvedor
+entre classes de teoria:
 
 | Teoria                     | Tempo típico por obrigação   | Backend                    | Custo de escalonamento               |
 |----------------------------|------------------------------|----------------------------|--------------------------------------|
@@ -68,7 +75,7 @@ desktop executando o par padrão de adaptadores de resolvedor:
 | Arrays + LIA               | 10–50 ms                     | adaptador primário         | Extensionalidade ~ 200 ms.           |
 | Strings (básico)           | 20–200 ms                    | adaptador com suporte a strings | Strings quantificadas podem atingir segundos. |
 | Aritmética não linear      | 50–5.000 ms                  | adaptador com suporte a NLA | Altamente dependente do grau.       |
-| Quantificadores FMF        | 100–10.000 ms                | adaptador com suporte a FMF | Adicione gatilhos; muitas vezes reduz 10×. |
+| Quantificadores FMF        | 100–10.000 ms                | adaptador com suporte a FMF | Limite domínios ou use auxiliares puros; muitas vezes reduz 10×. |
 | Misto + quantificadores    | 500+ ms                      | Portfólio                  | Maiores ganhos vêm de dicas de reflexão. |
 
 Se sua obrigação está nas duas primeiras linhas, ela já é rápida.
@@ -119,53 +126,51 @@ fragmento, os sorts e o SMT-LIB emitido.
 
 Quantificadores universais (`forall x. P(x)`) são a maior fonte isolada
 de descontrole do resolvedor. Resolvedores SMT os tratam por meio de
-*instanciação*: toda vez que o resolvedor encontra um termo que casa com o
+*instanciação*: toda vez que o resolvedor encontra um termo que casa com um
 padrão de gatilho, ele instancia o quantificador naquele termo.
 
-Sem gatilhos manuais, o resolvedor escolhe gatilhos heuristicamente
-— e muitas vezes escolhe mal, superinstanciando até gerar uma explosão
-na busca de provas.
+O tradutor do Verum (`verum_smt::translate::PatternExtractor`) extrai
+gatilhos automaticamente dos corpos dos quantificadores — não existe
+atributo manual de gatilho na sintaxe de superfície. Quando o corpo de um
+quantificador contém apenas operadores interpretados ou vinculadores
+ilimitados aninhados, a extração automática de gatilhos pode falhar ao
+encontrar um bom padrão ou superinstanciar até gerar uma explosão na busca
+de provas.
 
-**Diagnóstico**: `verum smt-stats --by-theory | grep quantifier`
-expõe o tempo por quantificador.
+**Diagnóstico**: execute `verum smt-stats` (ou inspecione `per_theory` em
+`verum smt-stats --json`) para verificar contagens de metas por teoria e
+tempos médios de resolução.
 
 **Padrões de correção**:
 
 ```verum
-// Ruim: sem dica de gatilho; o resolvedor escolhe qualquer termo que contenha `f`.
-ensures forall x: Int. f(x) >= 0
+// Prefira domínios limitados a quantificadores ilimitados sempre que possível:
+ensures forall i in 0..xs.len(). xs[i] >= 0
 
-// Bom: gatilho explícito instrui o resolvedor a instanciar apenas
-// quando vir um termo da forma `f(?)`.
-@trigger(f(x))
-ensures forall x: Int. f(x) >= 0
+// Envolva expressões aritméticas interpretadas em um auxiliar puro refletido
+// para que a extração automática de padrões tenha uma cabeça de função não
+// interpretada sobre a qual instanciar:
+public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-// Também bom: gatilho multipadrão significa que x deve casar em AMBAS
-// as posições antes da instanciação.
-@trigger(f(x), g(x))
-ensures forall x: Int. f(x) >= g(x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 
-// Pior: quantificador sobre quantificador sem gatilho.
-// O resolvedor frequentemente desistirá retornando `unknown`.
-ensures forall x: Int. forall y: Int. P(x, y)
+// Evite quantificadores ilimitados aninhados (`forall x: Int. forall y: Int. ...`);
+// em vez disso, decomponha em lemas ou indução explícita.
 ```
-
-O atributo `@trigger` é o controle de desempenho mais impactante
-na verificação em Verum. Domine-o.
 
 ### 4.1 Diagnósticos de gatilhos (W502 / W503 / W504) {#4-1-trigger-diagnostics-w502-w503-w504}
 
-Verum aplica validação estrutural aos gatilhos de quantificadores.
-Tanto gatilhos extraídos automaticamente quanto expressões `@trigger(…)`
-fornecidas pelo usuário são verificados contra três defeitos em nível de forma —
-o mesmo catálogo que a literatura de SMT-LIB / Simplify aponta
-como "o gatilho falhará silenciosamente ao disparar":
+O Verum aplica validação estrutural a todo gatilho de quantificador extraído
+(`verum_smt::translate::TriggerDiagnostic`). Os gatilhos são verificados
+contra três defeitos em nível de forma — o mesmo catálogo que a literatura
+de SMT-LIB / Simplify aponta como "o gatilho falhará silenciosamente ao
+disparar":
 
 | Código | Defeito                                      | Correção                                                 |
 |--------|----------------------------------------------|----------------------------------------------------------|
-| W502   | Sem referências a variáveis ligadas          | O gatilho não menciona nenhuma variável do quantificador — nunca dispara. Geralmente significa que a sintaxe está errada; o termo de escopo externo que você pretendia casar não é o alvo do gatilho. |
-| W503   | Variáveis ligadas ausentes                   | Cobertura parcial — as variáveis listadas não são mencionadas. O resolvedor não consegue instanciá-las apenas por este gatilho. Adicione-as ao padrão ou forneça um segundo gatilho. |
-| W504   | Cabeça interpretada                          | A cabeça mais externa do gatilho é `+` / `<=` / `=` / combinadores booleanos. Resolvedores SMT nunca instanciam sobre cabeças interpretadas — o gatilho é código morto. Envolva o operando em uma função não interpretada ou remova o gatilho. |
+| W502   | Sem referências a variáveis ligadas          | O gatilho não menciona nenhuma variável do quantificador — nunca dispara. Reestruture o corpo do quantificador para que seus subtermos referenciem as variáveis ligadas. |
+| W503   | Variáveis ligadas ausentes                   | Cobertura parcial — algumas variáveis ligadas não são cobertas pelo padrão extraído. Introduza um predicado auxiliar cobrindo todas as variáveis ligadas ou divida o quantificador. |
+| W504   | Cabeça interpretada                          | A cabeça mais externa do gatilho é `+` / `<=` / `=` / combinadores booleanos. Resolvedores SMT nunca instanciam sobre cabeças interpretadas — envolva o operando em uma função auxiliar pura refletida ou limite o domínio. |
 
 A validação é executada incondicionalmente sobre todo gatilho
 extraído — um projeto que emite milhares de gatilhos vê
@@ -173,23 +178,22 @@ qualquer defeito estrutural imediatamente. Os diagnósticos com código W
 carregam `tag()` + `summary()` para consumo pelo renderizador de CLI /
 LSP.
 
-Exemplo do antipadrão W504:
+Exemplo do antipadrão `W504`:
 
 ```verum
-@trigger(x + y)   // ERRADO — `+` é interpretado; o gatilho
-                  // nunca dispara.
-ensures forall x, y: Int. x + y == y + x
+// Cabeça interpretada `+`: a extração automática de padrões sobre `x + y`
+// dispara W504 porque `+` é um operador interpretado.
+ensures forall x: Int, y: Int. x + y == y + x
 ```
 
 Reescrita:
 
 ```verum
-// Use uma função auxiliar refletida para que o resolvedor tenha
-// algo sobre o qual instanciar.
+// Use uma função auxiliar pura refletida para que o padrão extraído
+// tenha uma cabeça de função não interpretada (`sum(x, y)`).
 public pure fn sum(x: Int, y: Int) -> Int { x + y }
 
-@trigger(sum(x, y))
-ensures forall x, y: Int. sum(x, y) == sum(y, x)
+ensures forall x: Int, y: Int. sum(x, y) == sum(y, x)
 ```
 
 ---
@@ -206,15 +210,17 @@ verum verify --solver portfolio --timeout 300 <target>
 
 Se continuar `unknown`, tente uma destas ações:
 
-1. Adicione atributos `@trigger` aos quantificadores.
+1. Limite domínios de quantificadores (`forall i in 0..n`) ou envolva
+   cabeças interpretadas em funções auxiliares puras refletidas para que
+   a extração automática de gatilhos produza padrões limpos.
 2. Dê a um predicado recursivo uma formulação não recursiva, ou
    deixe-o não refletido e declare sua garantia como um
    `requires` / `ensures` explícito.
 3. Divida a obrigação em submetas via passos `have` em um
    bloco de prova estruturado.
-4. Escale para `--strategy thorough` (corrida de portfólio + tempo limite
-   maior) se a prova for válida, mas o resolvedor único estiver
-   falhando heuristicamente.
+4. Escale para `--mode thorough` (ou `@verify(thorough)`) para uma
+   corrida de portfólio com tempo limite maior se a prova for válida,
+   mas um único resolvedor estiver falhando heuristicamente.
 
 ### 5.2 "Minha prova está lenta na CI" {#5-2-my-proof-is-slow-in-ci}
 
@@ -290,22 +296,28 @@ cada lançamento.
 
 ## 6. Cache {#6-caching}
 
-Verum armazena resultados SMT em cache em dois níveis:
+Verum armazena resultados de verificação em cache em múltiplos níveis:
 
 1. **Intrassessão**: cada execução de `verum verify` lembra
    soluções de obrigações cujo hash SMT-LIB coincide com uma consulta
-   anterior. Habilitado por padrão.
-2. **Entressessões**: `target/smt_cache/` armazena os mesmos
-   mapeamentos entre invocações. Habilitado por padrão; desabilite com
-   `[verify] cache = false`.
+   anterior.
+2. **Entressessões**: passe `--cache` para `verum verify` (ou
+   `--closure-cache` / `--closure-cache-root PATH` para cache por teorema
+   baseado em hash de fechamento no modo de projeto) e configure o
+   armazenamento e a remoção de cache em `verum.toml` via `[verify]`
+   (`cache_dir`, `cache_max_size`, `cache_ttl`, `distributed_cache`) e
+   `[verify.solver.cache]` (`max_size`, `max_size_bytes`, `ttl`,
+   `statistics_driven`). Consulte [Ajuste do resolvedor](./solver-tuning.md)
+   para todas as opções de cache.
 
-A taxa de acertos de cache é relatada por `smt-stats`. Um projeto saudável tem
->40% de acertos após o aquecimento. Se a sua taxa de acertos de cache estiver baixa:
+Se o reaproveitamento de cache estiver menor do que o esperado:
 
 - Verifique se os `obligation_hash`es são estáveis — eles dependem da
   canonicalização SMT-LIB. Identificadores instáveis (por exemplo, constantes
   frescas `Skolem_<n>` no código do usuário) invalidam o cache.
-- Verifique se você não está passando `--no-cache`.
+- Confirme que `--cache` ou `--closure-cache` está habilitado para a
+  invocação e que `[verify.solver.static] enable_caching` não está
+  definido como `false`.
 
 ### 6.1 Invalidação de cache {#6-1-cache-invalidation}
 
@@ -355,11 +367,10 @@ consumir a saída de diagnóstico uniformemente sem casos especiais.
 A saída de `--dump-smt` pode ser reproduzida diretamente:
 
 ```bash
-verum verify --dump-smt /tmp/queries src/
+verum verify --dump-smt /tmp/queries src/main.vr
 # … consultas despejadas em /tmp/queries/query-*.smt2 …
 
 verum verify --check-smt-formula /tmp/queries/query-00042.smt2
-# sat
 ```
 
 Use esse ciclo quando uma obrigação específica estiver lenta e você
@@ -383,59 +394,59 @@ Algumas obrigações são genuinamente caras. Exemplos:
 
 A válvula de escape é o **rebaixamento de estratégia**: execute esta obrigação
 na estratégia `Formal` na CI (build rápido) e na estratégia `Certified`
-apenas em branches de lançamento. Configure por arquivo em
+apenas em branches de lançamento. Configure sobrescritas por módulo em
 `verum.toml`:
 
 ```toml
-[[verify.override]]
-path = "src/foundations/*"
+[verify.modules."foundations"]
 strategy = "certified"
-timeout = 600
+solver_timeout_ms = 600_000
 ```
 
 ---
 
 ## 9. Exemplo prático: otimizando uma prova lenta {#9-worked-example-optimising-a-slow-proof}
 
-Suponha que `verum verify` relate:
+Suponha que `verum verify src/sort.vr --profile-obligation` relate:
 
-```
+```text
 Slowest obligation: sort_preserves_length (8,421 ms)
 ```
 
 **Passo 1** — despeje a obrigação:
 
 ```bash
-verum verify --dump-smt target/dump --function sort_preserves_length
+verum verify src/sort.vr --dump-smt target/dump --function sort_preserves_length
 ```
 
-**Passo 2** — inspecione `target/dump/sort_preserves_length.smt2`.
+**Passo 2** — inspecione o arquivo `.smt2` despejado em `target/dump/`.
 Procure por:
 
 - Profundidade de quantificador sem limite.
 - Definições refletidas — um `(declare-fun …)` mais seu
   `(assert (forall …))` por predicado que a meta alcança.
-- Dicas de gatilho ausentes em cláusulas `forall`.
+- Decomposição estrutural ausente ou cabeças de quantificadores
+  interpretadas (`W504`).
 
-**Passo 3** — adicione gatilhos:
+**Passo 3** — substitua o quantificador externo ilimitado por indução
+parametrizada explícita em `xs`:
 
 ```verum
-@trigger(length(sort(xs)), length(xs))
-theorem sort_preserves_length():
-    forall xs: List<Int>. length(sort(xs)) == length(xs)
+theorem sort_preserves_length(xs: List<Int>):
+    length(sort(xs)) == length(xs)
 {
-    proof by induction
+    proof by induction xs
 }
 ```
 
-**Passo 4** — verifique novamente:
+**Passo 4** — verifique novamente a função isolada:
 
 ```bash
-verum verify sort_preserves_length
+verum verify src/sort.vr --function sort_preserves_length --profile-obligation
 ```
 
-O tempo cai para 142 ms. Documente os gatilhos como um comentário para que
-futuros leitores saibam por que estão ali.
+Inspecione a linha de tempo atualizada para confirmar que a obrigação agora
+descarrega dentro do orçamento.
 
 ---
 

@@ -5,7 +5,7 @@ description: "V-LLSI çekirdek önyüklemesi — doğrudan sistem çağrıları,
 status: partial
 locale: "tr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "cdb7fee0c030d339"
+canonicalSha256: "6c9bbe4880d46e3e"
 slug: "/tr/docs/stdlib/sys"
 ---
 
@@ -1289,7 +1289,8 @@ Aynı hücreyi güncellemeye çalışan özyinelemeli bir çağrı veya başka b
 sararsa (unwinds), koruyucu hücreyi serbest bırakır ve sonraki erişim
 `InterruptCellError.Poisoned` döndürür. Hücreye münhasır erişimi olan bir
 çağıran, `Result<&mut T, InterruptCellError>` elde etmek için `get_mut()`
-kullanabilir.
+kullanabilir. `InterruptCellError`, `Display`, `Debug`, `PartialEq` ve `Eq`
+uygular.
 
 `with_disabled` aynı güncellemeyi bir `CriticalSection` içinde uygular.
 Koruyucusu, donanım kesme maskelemeyi uygulayan hedeflerde yerel kesme
@@ -1402,6 +1403,16 @@ işlevlerini içe aktarır. Ayrıca `CreateFileW`, `VirtualAlloc` ve
 gibi yerel dosya API’leri `core.sys.windows.ntdll` içinde bildirilir.
 Windows G/Ç tamamlama portu sürücüsü `core.sys.windows.IocpDriver` olarak
 kullanılabilir.
+
+Winsock2 ağ iletişimi (`core.sys.windows.winsock2`, `ws2_32.dll` tarafından
+desteklenir) `core.sys.windows` içinden yeniden dışa aktarılır. Bağlantı,
+adresleme ve datagram yardımcıları POSIX uyumlu takma adlar (`socket`,
+`connect`, `bind`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`,
+`recvfrom`, `shutdown`, `getsockname`, `getpeername`) kullansa da, soket G/Ç
+ve sonlandırma işlemleri yalnızca açık `winsock_read`, `winsock_write` ve
+`winsock_close` adlarıyla sunulur — `core.sys.windows`, modüller arasında
+dosya/tanıtıcı işlemlerini gölgelememek için yalın `read`, `write` ve `close`
+takma adlarını kasıtlı olarak dışarıda bırakır.
 
 ---
 

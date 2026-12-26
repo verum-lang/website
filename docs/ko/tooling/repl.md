@@ -4,7 +4,7 @@ title: REPL
 description: "전체 타입 검사기, 표준 라이브러리, 스크립트 프렐류드 및 VBC(Verum 바이트코드) 인터프리터로 구동되는 대화형 Verum 터미널 세션."
 locale: "ko"
 canonicalId: "tooling/repl"
-canonicalSha256: "e7680187e7a8fb18"
+canonicalSha256: "ee0fbedc8fa10176"
 slug: "/ko/docs/tooling/repl"
 ---
 
@@ -101,13 +101,36 @@ REPL 평가 성공은 런타임 실행 근거이지 형식 증명이 아닙니�
 형식적으로 검증하려면 [CLI 검증](../verification/gradual-verification.md)을
 사용하세요.
 
+## CLI 옵션 및 언어 기능 재정의 {#cli-options-and-language-feature-overrides}
+
+```bash
+verum repl [--preload FILE] [--skip-verify] [LANGUAGE_FEATURE_FLAGS...]
+```
+
+| 플래그 | 효과 |
+| --- | --- |
+| `--preload FILE` | 첫 프롬프트를 표시하기 전에 `FILE`의 선언을 파싱, 검증하여 불러옵니다. |
+| `--skip-verify` | 더 빠른 대화형 반복을 위해 정적 증명 해소를 건너뛰고 자동 검증 모드 대신 런타임 검증 모드로 세션을 시작합니다. |
+| `--tier interpret\|aot\|check` | `[codegen].tier`를 재정의합니다. |
+| `--cbgr managed\|checked\|mixed\|unsafe` | `[runtime].cbgr_mode`를 재정의합니다. |
+| `--scheduler single_threaded\|multi_threaded\|work_stealing` | `[runtime].async_scheduler`를 재정의합니다. |
+| `--gpu` / `--no-gpu`, `--gpu-backend metal\|cuda\|rocm\|vulkan\|auto` | GPU 코드 생성 및 백엔드 선택을 전환합니다. |
+| `--no-refinement`, `--no-cubical`, `--no-dependent`, `--universe-poly` | 타입 시스템 기능 게이트(`[types]`)를 전환합니다. |
+| `--no-unsafe`, `--capabilities`, `--mls public\|secret\|top_secret` | 안전성 제약 조건(`[safety]`)을 재정의합니다. |
+| `--no-compile-time`, `--no-derive` | 컴파일 타임 평가 또는 `@derive(...)` 확장(`[meta]`)을 비활성화합니다. |
+| `--dap` / `--no-dap`, `--dap-port PORT` | DAP 통합 플래그(`[debug]`)를 구성합니다. |
+| `-Z KEY=VAL` / `--set KEY=VAL` | 상위 수준 플래그 위에 적용되는 반복 가능한 매니페스트 스타일 재정의입니다(예: `-Z types.universe_polymorphism=true` 또는 `-Z runtime.cbgr_mode=checked`). |
+
+`verum repl`은 Application 프로필 기준 기능 집합을 합성한 뒤 상위 수준 플래그와
+`-Z` 재정의를 순서대로 적용합니다(충돌 시 `-Z`가 우선합니다).
+
 ## 파일 미리 불러오기 {#preloading-files}
 
 첫 프롬프트 전에 `--preload`로 선언을 불러오거나, 세션 내부에서
 `:load`로 동적으로 불러올 수 있습니다.
 
 ```bash
-verum repl --preload helpers.vr
+verum repl --preload helpers.vr --skip-verify
 ```
 
 ```text

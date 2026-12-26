@@ -5,7 +5,7 @@ description: "백엔드에 비종속적인 캐싱 하위 시스템 — CacheBack
 status: regression-only
 locale: "ko"
 canonicalId: "stdlib/cache"
-canonicalSha256: "b4b1452954d3c45e"
+canonicalSha256: "95544922af5a7715"
 slug: "/ko/docs/stdlib/cache"
 ---
 
@@ -116,7 +116,8 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## 오류 분류 체계 {#error-taxonomy}
 
-`CacheError`는 `Display`와 `Debug`를 구현합니다(`PartialEq`와 `Eq`는 구현하지 않습니다):
+`CacheError`는 `Display`, `Debug`, `PartialEq`, 및 `Eq`(배리언트와 페이로드
+전반의 구조적 동등성)를 구현합니다:
 
 | 배리언트 | 필드 / 페이로드 | 의미 |
 | --- | --- | --- |

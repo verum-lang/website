@@ -4,7 +4,7 @@ title: Contoh Penyangkal
 description: "Dokumentasi Verum: Contoh Penyangkal."
 locale: "id"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "76b8e2785694fa44"
+canonicalSha256: "4495b3ac34eb2716"
 slug: "/id/docs/verification/counterexamples"
 ---
 
@@ -25,17 +25,15 @@ cepat dan menghabiskan pagi hari menatap dump model solver mentah.
 
 ## 1. Kapan contoh penyangkal dipancarkan {#1-when-a-counterexample-is-emitted}
 
-Salah satu dari strategi berikut menghasilkan contoh penyangkal saat gagal:
-
-| Strategi     | Saat gagal memancarkan contoh penyangkal?                                |
-|--------------|--------------------------------------------------------------------------|
-| `Runtime`    | Tidak — asersi waktu jalan langsung panik dengan nilai yang melanggar.  |
-| `Static`     | Ya — galat build disertai contoh penyangkal.                             |
-| `Formal`     | Ya — galat build disertai contoh penyangkal.                             |
-| `Fast`       | Ya — tetapi minimisasi dilewati (menjaga waktu build tetap singkat).     |
-| `Thorough`   | Ya — disertai minimisasi dan fase reduksi hipotesis.                     |
-| `Certified`  | Ya — disertai minimisasi dan catatan yang menunjukkan backend mana yang sepakat. |
-| `Synthesize` | Penyintesis tidak mengembalikan kandidat; "contoh penyangkal" adalah kelas masukan yang tidak memiliki badan bentuk tertutup. |
+| Strategi | Saat gagal memancarkan contoh penyangkal pemecah? |
+|---|---|
+| `runtime` | Tidak — asersi waktu jalan mengalami *panic* dengan nilai yang melanggar selama eksekusi. |
+| `static` | Tanpa model SMT — diagnostik sintaksis/aliran data dilaporkan tanpa memanggil pemecah. |
+| `fast` / `complexity_typed` / `formal` | Ya — ketika pemecah mengembalikan `sat` pada tujuan yang dinegasikan, `verum verify` melaporkan contoh penyangkal yang diekstrak. |
+| `proof` | Tanpa model SMT kecuali suatu taktik mendelegasikan ke SMT; kegagalan taktik melaporkan taktik yang gagal dan tujuan sisanya. |
+| `thorough` / `reliable` / `certified` | Ya — pada `sat`, melaporkan contoh penyangkal yang diekstrak (dan menandai setiap ketidaksepakatan validasi silang). |
+| `coherent_static` / `coherent_runtime` / `coherent` | Ya pada kewajiban-α yang diselesaikan oleh SMT; kegagalan pemantau-ε / koherensi melaporkan diagnostik koherensinya sendiri. |
+| `synthesize` | Tanpa model contoh penyangkal; sintesis melaporkan ketika tidak ada badan kandidat yang memenuhi spesifikasi. |
 
 Kewajiban yang mengembalikan `unknown` (solver kehabisan waktu atau mencapai
 batas sumber dayanya) TIDAK menghasilkan contoh penyangkal — solver tidak
@@ -47,116 +45,78 @@ membedakannya dari `sat`.
 
 ## 2. Anatomi contoh penyangkal {#2-anatomy-of-a-counterexample}
 
-Contoh penyangkal lengkap (pada `--counterexample=full`) berisi:
+Ketika `verum verify` menemui kewajiban kontrak atau keamanan yang dapat
+difalsifikasi, ia merender model yang diekstrak melalui
+`CounterExample::format_with_suggestions`:
 
 ```text
-error<E500>: contract violation — ensures clause failed
-  --> core/math/arith.vr:42:5
-   |
-40 | fn safe_div(a: Int, b: Int) -> Int
-41 |     requires b != 0
-42 |     ensures result == a / b
-   |     ^^^^^^^^^^^^^^^^^^^^^^^ this ensures clause is falsifiable
-43 | {
-44 |     a / b
-45 | }
-   |
-
 Counterexample:
-    a = -3
-    b = 2
-    result = -1   (expected: -2 for floor division, got -1 for truncation)
+  b = 0
 
-Contradiction:
-    a / b computes via truncation: -3 / 2 == -1
-    The ensures clause reads a / b symbolically as floor: -3 / 2 == -2
-    The two disagree at negative dividends.
+Violates: divisor is non-zero (division by zero)
 
-Source chain:
-    - `result == a / b`   at line 42:13 (ensures clause)
-    - body evaluates `a / b` via Int.div(a, b)  at line 44
-    - Int.div is truncating; floor_div available as separate intrinsic
-
-Suggested fixes:
-  1. Use `a.floor_div(b)` if you meant floor division.
-  2. Weaken the ensures to `a / b == result && (a < 0 && b > 0 ⇒ result * b >= a)`.
-  3. Extract a pure helper that models truncation correctly, so it
-     reflects.
-
-help: run `verum verify --counterexample=minimal core/math/arith.vr`
-      for the single-page version without source-chain detail.
+Suggestions:
+  • Add precondition: requires b != 0
 ```
 
-Keempat bidang (penetapan variabel bebas, kontradiksi, rantai sumber,
-saran perbaikan) diproduksi secara berurutan oleh tahap pipeline yang berbeda;
-lihat §4 untuk jalur implementasinya.
+Setiap contoh penyangkal yang dirender memiliki hingga tiga blok:
+
+1. **Penetapan variabel** (`Counterexample:`) — pasangan `name = value`
+   terurut yang diekstrak dari model pemecah (dihilangkan bila kewajiban yang
+   dilanggar hanya berisi konstanta).
+2. **Kendala yang dilanggar** (`Violates:`) — teks kewajiban yang difalsifikasi
+   oleh model tersebut.
+3. **Saran** (`Suggestions:`) — perbaikan opsional dalam bahasa lugas yang
+   diturunkan dari kendala yang dilanggar dan penetapan nilai.
 
 ---
 
-## 3. Mode {#3-modes}
+## 3. Pelaporan CLI dan JSON {#3-cli-and-json-reporting}
 
-### 3.1 `none` {#3-1-none}
+`verum verify` mencetak contoh penyangkal langsung pada laporan terminalnya saat
+terjadi kegagalan (keluar dengan kode `105`). Untuk menangkap hasil yang sama
+dalam JSON yang dapat dibaca mesin bagi dasbor CI atau integrasi editor,
+berikan `--export <PATH>` saat memverifikasi berkas:
 
-Menekan pencetakan contoh penyangkal; tetap memancarkan galat. Gunakan
-untuk pipeline CI di mana artefak dikumpulkan secara terpisah.
-
-### 3.2 `minimal` (bawaan di `Fast`) {#3-2-minimal-default-in-fast}
-
-Hanya penetapan variabel bebas. Satu atau dua baris per variabel:
-
-```text
-Counterexample:
-    a = -3, b = 2, result = -1
+```bash
+verum verify src/arith.vr --function quotient --export report.json
 ```
 
-### 3.3 `standard` (bawaan di `Static`, `Formal`) {#3-3-standard-default-in-static-formal}
-
-Penetapan variabel bebas + pernyataan kontradiksi satu baris.
-Tanpa rantai sumber, tanpa saran perbaikan.
-
-### 3.4 `full` (bawaan di `Thorough`, `Certified`) {#3-4-full-default-in-thorough-certified}
-
-Keempat bidang sebagaimana ditampilkan pada §2.
-
-### 3.5 `json` {#3-5-json}
-
-Dapat dibaca mesin. Bentuknya stabil lintas versi (skema berversi).
-Berguna untuk integrasi IDE dan dasbor CI.
+Setiap entri yang gagal di dalam `results[]` membawa model yang dirender pada
+bidang teks `counterexample`-nya:
 
 ```json
 {
-  "schema_version": 1,
-  "file": "core/math/arith.vr",
-  "span": { "start": { "line": 42, "col": 5 }, "end": { "line": 42, "col": 28 } },
-  "clause": "ensures",
-  "assignments": [
-    { "name": "a", "value": -3, "type": "Int" },
-    { "name": "b", "value": 2, "type": "Int" },
-    { "name": "result", "value": -1, "type": "Int" }
-  ],
-  "contradiction": "a / b computes via truncation; ensures reads a / b as floor division",
-  "source_chain": [
-    { "file": "core/math/arith.vr", "line": 42, "col": 13, "reason": "ensures clause body" },
-    { "file": "core/math/arith.vr", "line": 44, "col": 5,  "reason": "body evaluates via Int.div" }
-  ],
-  "suggested_fixes": [ "use .floor_div", "weaken ensures", "extract a pure helper" ]
+  "function": "quotient",
+  "status": "failed",
+  "counterexample": "Counterexample:\n  b = 0\n\nViolates: divisor is non-zero (division by zero)\n"
 }
 ```
+
+Entri `inconclusive` atau `timeout` tidak membawa contoh penyangkal karena
+pemecah tidak menghasilkan model pemfalsifikasi. Lihat
+[Alur kerja CLI](./cli-workflow.md) untuk skema laporan `--export` lengkap.
+
+Pada lapisan pustaka Rust (`verum_smt::counterexample`), pemanggil dapat
+memeriksa bidang terstruktur secara langsung pada `CounterExample`
+(`assignments: Map<Text, CounterExampleValue>`, `description: Text`,
+`violated_constraint: Text`) dan mengklasifikasikan pelanggaran keamanan
+waktu jalan melalui `FailureCategory::meta()`.
 
 ---
 
 ## 4. Pipeline ekstraksi {#4-extraction-pipeline}
 
-Contoh penyangkal dibangun dalam tiga langkah. Segala sesuatu pada bagian
-ini berada di `verum_smt::counterexample`.
+Contoh penyangkal dibangun dalam lima tahap di dalam
+`verum_smt::counterexample`.
 
-### 4.1 Langkah 1 dan 2 — Ekstraksi model dan penamaan {#4-1-steps-1-and-2-model-extraction-and-naming}
+### 4.1 Ekstraksi model dan penamaan {#4-1-model-extraction-and-naming}
 
 Ketika lapisan SMT mengembalikan `sat`, `CounterExampleExtractor::new`
-mengambil model solver dan `extract(var_names, constraint)` menelusurinya
+mengambil model pemecah dan `extract(var_names, constraint)` menelusurinya
 sekali, mempertahankan konstanta yang nama deklarasinya cocok dengan salah
 satu variabel yang diminta dan mengonversi setiap interpretasi menjadi
-`CounterExampleValue` (`Int`, `Bool`, `Float`, `Text`, larik).
+`CounterExampleValue` (`Int`, `Bool`, `Float`, `Text`, `Array`, `Record`, atau `Unknown`).
 
 Ekstraksi dan penamaan adalah FASE YANG SAMA, bukan dua: `extract_value`
 menemukan konstanta BERDASARKAN NAMA VERUM-NYA dalam deklarasi model,
@@ -165,7 +125,7 @@ sehingga tidak ada tahap mentah terpisah untuk diterjemahkan kembali.
 Implementasi: `verum_smt::counterexample::CounterExampleExtractor`
 — `new(&model)` lalu `extract(&var_names, constraint)`.
 
-### 4.2 Langkah 3 — Baris kontradiksi {#4-2-step-3-the-contradiction-line}
+### 4.2 Pemformatan deskripsi {#4-2-description-formatting}
 
 `CounterExample::new` menurunkan `description`-nya dari penetapan nilai
 dan kendala yang dilanggar: peta penetapan yang kosong menghasilkan
@@ -179,17 +139,18 @@ atas tujuan.
 Implementasi: `CounterExample::new` (metode privat `generate_description`);
 dirender untuk pengguna oleh `CounterExample::format_with_suggestions`.
 
-### 4.4 Tahap 4 — Minimisasi {#4-4-stage-4-minimization}
+### 4.3 Minimisasi {#4-3-minimization}
 
 Verum menerapkan minimisasi dalam dua fase — satu fase murni, satu fase
-didukung solver:
+didukung pemecah:
 
-**Fase 4a: minimisasi sintaksis** (selalu diterapkan). Fase murni tanpa
-panggilan balik yang membuang setiap penetapan yang nama variabelnya tidak
-muncul dalam string kendala yang dilanggar. Solver SMT sering melaporkan
-konstanta predikat pembantu yang tidak pernah ditulis pengguna; fase
-sintaksis menghapusnya sehingga contoh penyangkal hanya menyebutkan variabel
-yang benar-benar menjadi tumpuan pelanggaran.
+**Fase 1: minimisasi sintaksis** (selalu diterapkan). Fase murni tanpa
+panggilan balik (`CounterExample::minimize_syntactic`) yang membuang setiap
+penetapan yang nama variabelnya tidak muncul dalam string kendala yang
+dilanggar. Pemecah SMT sering melaporkan konstanta predikat pembantu yang
+tidak pernah ditulis pengguna; fase sintaksis menghapusnya sehingga contoh
+penyangkal hanya menyebutkan variabel yang benar-benar menjadi tumpuan
+pelanggaran.
 
 Pencocokan batas kata: `x` dipertahankan hanya ketika kendala memuat `x`
 sebagai token pengenal utuh — pencocokan substring di dalam `xyz` TIDAK
@@ -198,13 +159,14 @@ palsu (positif palsu berbiaya murah — kita mempertahankan variabel tak
 terpakai; negatif palsu adalah bug — kita akan menyembunyikan variabel
 yang relevan).
 
-**Fase 4b: minimisasi delta-debugging**
+**Fase 2: minimisasi delta-debugging**
 (`CounterExampleMinimizer::minimize`, dijangkau melalui
 `CounterExampleAnalyzer::minimize`). Fase ini menerima predikat `is_failing`
 yang disediakan pemanggil dan membuang penetapan satu per satu, mempertahankan
 suatu variabel hanya ketika penghapusannya menghentikan kegagalan kewajiban.
 Predikat tersebut adalah tempat terjadinya pemecahan ulang (re-solve),
-sehingga biayanya menjadi tanggungan pemanggil, bukan fase ini.
+sehingga baik biaya maupun batas waktu per kueri menjadi tanggungan pemanggil,
+bukan `CounterExampleMinimizer` itu sendiri.
 
 Komposisi pipeline: `extract → minimize_syntactic → minimize`. Fase
 sintaksis memperkecil ranah masukan untuk fase delta-debugging; pemanggil
@@ -214,9 +176,9 @@ biaya pemecahan ulang).
 Reduksi dilakukan per PENETAPAN (buang satu variabel dan uji ulang).
 Penyempitan nilai di dalam sebuah variabel — pencarian biner bilangan bulat
 menuju nol, penyusutan `List<T>` elemen demi elemen — tidak diimplementasikan,
-dan demikian pula batas waktu (timeout) pada fase ini.
+dan demikian pula batas waktu bawaan terpisah pada fase minimizer ini.
 
-### 4.5 Langkah 4 — Saran {#4-5-step-4-suggestions}
+### 4.4 Saran {#4-4-suggestions}
 
 `verum_smt::counterexample::generate_suggestions(counterexample,
 constraint)` membaca TEKS KENDALA dan penetapan nilai lalu memancarkan
@@ -237,7 +199,7 @@ Basis aturan tersebut adalah rantai `if` tetap atas string kendala, bukan
 permukaan plugin dan bukan digerakkan oleh AST; tidak ada modul aturan yang
 dapat diperluas.
 
-### 4.6 Klasifikasi kategori kegagalan {#4-6-failure-category-classification}
+### 4.5 Klasifikasi kategori kegagalan {#4-5-failure-category-classification}
 
 Setiap contoh penyangkal membawa tag terstruktur `FailureCategory` yang
 mengklasifikasikan mode kegagalan keamanan waktu jalan. Kategori ini
@@ -346,7 +308,7 @@ kerjanya:
 ```text
 error<E500>: theorem proof failed
     bridge_to_n_7
-    proof required framework axiom: baez_dolan_hda::aut_o_is_g2
+    proof required framework axiom: baez_dolan.aut_o_is_g2
 
   note: the framework axiom itself was trusted;
         the failure is in the non-axiom portion of the proof.
@@ -368,7 +330,7 @@ diagnostik umum:
 |------------------------------------|-----------------------------------------------------------------------|
 | Batas waktu habis (timeout)        | `--timeout 120` (atau strategi `Thorough`).                           |
 | Ledakan aritmetika nonlinier       | Beralih ke `--solver portfolio` atau `--mode thorough`; atau dekomposisi secara manual. |
-| Instansiasi kuantor tak terbatas   | Tambahkan `@trigger` untuk membantu solver memilih pola.              |
+| Instansiasi kuantor tak terbatas   | Batasi ranah kuantor (`forall i in 0..n`), bungkus ekspresi dalam fungsi pembantu murni yang direfleksikan agar ekstraksi pola otomatis menghasilkan kepala tak terinterpretasi, atau dekomposisi secara manual dengan langkah `have`. |
 | Predikat tidak pernah direfleksikan | Periksa peringatan refleksi — entri yang dilewati menyebut daunnya. |
 | Kombinasi teori di batas sulit     | Gunakan strategi `Certified` untuk memperlombakan kedua backend.      |
 
@@ -414,16 +376,18 @@ Implementasi: `verum_cli::commands::verify::execute_interactive`.
 - **Bukan pengujian.** Menjalankan fungsi pada nilai contoh penyangkal
   bisa saja macet atau tidak macet; contoh penyangkal adalah penyangkal
   logis terhadap *spesifikasi*, bukan berarti kerusakan waktu jalan.
-- **Tidak dijamin minimal.** Minimisasi dibatasi waktu (bawaan 30 detik).
-  Untuk kewajiban besar, instans yang dilaporkan mungkin masih dapat
-  direduksi lagi.
+- **Tidak dijamin minimal.** Minimisasi sintaksis hanya membuang
+  variabel yang tidak dirujuk, dan delta-debugging per penetapan tidak
+  menyusutkan nilai skalar atau daftar individual menuju nol (dengan setiap
+  pemecahan ulang diatur oleh `--timeout` pemanggil). Untuk kewajiban besar,
+  nilai yang dilaporkan mungkin masih dapat direduksi lagi.
 - **Bukan bukti `P(x)` untuk semua `x` lainnya.** Contoh penyangkal
   membuktikan `¬∀ P`, yakni terdapat satu pemfalsifikasi. Ia TIDAK
   mengatakan "hampir semua masukan memfalsifikasi."
 - **Tidak stabil lintas versi solver.** Adaptor solver yang berbeda dapat
-  memilih model berbeda untuk kueri unsat yang sama; contoh penyangkal
-  yang dilaporkan adalah mana saja yang tiba lebih dulu dalam perlombaan
-  portofolio.
+  memilih model berbeda untuk kueri yang dapat difalsifikasi (`sat`) yang
+  sama; contoh penyangkal yang dilaporkan adalah mana saja yang tiba lebih
+  dulu dalam perlombaan portofolio.
 
 ---
 
@@ -435,7 +399,7 @@ Implementasi: `verum_cli::commands::verify::execute_interactive`.
   bandingkan contoh penyangkal baru dengan contoh baik terakhir yang
   diketahui.
 - **Pemutaran ulang contoh penyangkal**: perlakukan contoh penyangkal
-  sebagai benih uji-properti; masukkan ke `cargo run` / `verum run` untuk
+  sebagai benih uji-properti; masukkan ke `verum run` untuk
   menguji mesin konkretnya.
 - **Contoh penyangkal untuk tujuan sarat kuantor**: pelaporan Skolemisasi
   yang disempurnakan agar kegagalan "exists x" menyebut batas kuantornya

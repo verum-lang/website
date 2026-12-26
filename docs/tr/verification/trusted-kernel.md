@@ -4,7 +4,7 @@ title: "Güvenilir Çekirdek"
 description: "Verum belgeleri: Güvenilir Çekirdek."
 locale: "tr"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "e1ac95be2167f2d3"
+canonicalSha256: "c6c410d9e8b1c620"
 slug: "/tr/docs/verification/trusted-kernel"
 ---
 
@@ -170,7 +170,8 @@ bileşenleri özdeşleştirmez.
 | `Snd(p)` | çift | ikinci izdüşüm |
 | `Id { ty, lhs, rhs }` | taşıyıcı + uç noktalar | özdeşlik türü `Id(A, a, b)` |
 | `Refl(value)` | değer | yansıma kanıtı `refl a` |
-| `J { motive, base, scrutinee }` | yüklem + temel durum + yol | yol tümevarımı |
+| `J { motive, base, scrutinee }` | yüklem + temel durum + yol | uç noktaya bağlı eşitlik taşıması |
+| `IdElim { motive, base, scrutinee }` | yola bağlı gerekçe + temel durum + yol | tabanlı özdeşlik tümevarımı (`motive(b, scrutinee)`) |
 | `Data { name, level, indices, constructors }` | tam bildirim ve dizin teleskopu | dizinlenmiş veri türü kimliği |
 | `Construct { data, constructor, args }` | bildirim + kurucu dizini + alanlar | sahip olunan kurucu uygulaması |
 | `Induct { scrutinee, motive, cases }` | değer + sonuç ailesi + dallar | olağan bağımlı tümevarım |
@@ -255,14 +256,14 @@ sertifika biçimi kimlikleri doğrulama profilinde yer alır.
 değişkeni için `Π(A : Type@u). Π(_ : A). A` türünde tür denetiminden
 geçer — çekirdeğin hiçbir zaman `u` değişkenini örneklendirmesi gerekmez.
 
-Azami doygunluğa ulaşmış bir `Concrete(MAX)` ardılına sahip değildir; bu
-nedenle `Universe(Concrete(MAX))`, `Universe(Concrete(0))` değerine sarılmak
-yerine (DEFECT-2’nin kapattığı sağlam olmayan köşe) `UniverseOverflow` ile
-reddedilir.
+Azami doygunluğa ulaşmış bir `Concrete(MAX)` temsil edilebilen bir somut
+ardılına sahip değildir; bu nedenle `Universe(Concrete(MAX))`, katı evren
+katmanlamasını koruyarak `Universe(Concrete(0))` değerine sarılmak yerine
+`UniverseOverflow` ile reddedilir.
 
 Çekirdek çift yönlü bir API sunar: `infer` bir bağlamda bir terim için tür
 sentezler; `check` bir terimin belirli bir türe sahip olduğunu doğrular.
-Birlikte on üç kuralın tam tür denetleme disiplinini uygularlar.
+Birlikte on yedi kuralın tam tür denetleme disiplinini uygularlar.
 
 ### 3.1 Bu katmanın YAPMADIKLARI {#3-1-what-this-layer-does-not-do}
 
@@ -525,8 +526,8 @@ bakın.
 - [Çerçeve aksiyomları](./framework-axioms.md) — atıf envanteri.
 - [Sağlamlık kapıları](./soundness-gates.md) — her denetim kapısının
   yüklem düzeyinde biçimselleştirilmesi.
-- [Denetim protokolü](../architecture-types/audit-protocol.md) — ~45
-  kapılık tam katalog.
+- [Denetim protokolü](../architecture-types/audit-protocol.md) — 54
+  kapılık tam denetim kataloğu.
 - [Mimari → güvenilir çekirdek](../architecture/trusted-kernel.md) — ayrı
   kalkülüs, çözücü ve varsayım sınırları.
 - [Mimari → SMT bütünleşmesi](../architecture/smt-integration.md) — arka

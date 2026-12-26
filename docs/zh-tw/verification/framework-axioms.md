@@ -1,16 +1,16 @@
 ---
 sidebar_position: 7
 title: "框架公理"
-description: "將外部數學成果假設為具明確歸屬的可信公理，並透過 `verum audit --framework-axioms` 列舉所得的可信邊界。"
+description: "將外部數學成果假設為具明確歸屬的可信公理，並透過 verum audit --framework-axioms 列舉所得的可信邊界。"
 locale: "zh-tw"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "5e05a2dd06216496"
+canonicalSha256: "e27bb420c5bd6723"
 slug: "/zh-tw/docs/verification/framework-axioms"
 ---
 
 # 框架公理 {#framework-axioms}
 
-> 有些定理來自數學界的其他領域。Verum 允許您將它們假設為公理，同時讓可信邊界維持**絕對明確**——證明所依賴的每一項外部成果，都會依名稱與引用出處出現在 `verum audit --framework-axioms` 中，且每一份匯出的 `.verum-cert` 也會攜帶相同的相依性清單。
+> 有些定理來自數學界的其他領域。Verum 允許您將它們假設為公理，同時讓可信邊界維持**絕對明確**——證明所依賴的每一項外部成果，都會依名稱與引用出處出現在 `verum audit --framework-axioms` 與 `verum audit --coord` 中。
 
 ## 為何需要框架公理 {#why-framework-axioms-exist}
 
@@ -62,7 +62,7 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
    | `diakrisis_extensions`    | Diakrisis 基礎擴展                                        | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
    | `diakrisis_stack_model`   | Diakrisis 疊模型（stack-model）定理                       | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
 
-   標準程式庫在 `core/math/frameworks/` 下提供**橫跨 11 個框架的 71 條框架公理**。
+   標準程式庫在 `core/math/frameworks/` 下提供**橫跨 11 個單檔案框架的 71 條框架公理**，以及多模組框架套件（`owl2_fs/`、`msfs/` 與 `bounded_arithmetic/`）。
    新增框架只需將新檔案放入 `core/math/frameworks/` 並從證明中引用即可。稽核 CLI 會自動探索這些檔案；`verum audit --framework-axioms` 會列舉完整清冊。
 
    每個標準程式庫檔案都遵循共通的結構：
@@ -122,14 +122,11 @@ Framework-axiom trusted boundary
   1
   ```
 
-## 證書匯出 {#certificate-export}
+## 匯出與憑證邊界 {#export-and-certificate-boundaries}
 
-當您將證明匯出為 `.verum-cert` 以進行獨立檢查（`verum export --to {coq, lean, isabelle, dedukti, metamath}`）時，框架公理相依性清單會一併攜帶於證書封套（certificate envelope）中。取用該證書的外部工具必須擇一處理：
+`verum export` 目前僅啟用兩個目標：`--to typed-ir`（版本化具型別 AST）與 `--to owl2-fs`（OWL 2 函式風格語法）。外部證明目標（`coq`、`lean`、`dedukti`、`agda` 與 `metamath`）會在寫入任何輸出前以結束代碼 `106` 失效關閉地（fail-closed）拒絕，而 `isabelle` 並非可辨識的 CLI 目標。確切的拒絕原則與准入準則請參閱[證明匯出](./proof-export.md)。
 
-- 在目標系統中提供所引用的框架公理（例如 Coq 匯入器可將其重新輸出為 `Axiom ...`），或
-- 以「依賴本地環境不允許的公理集 X」為由拒絕該證書。
-
-無論哪種方式，相依性都會被明確揭露，而不會被掩蓋。
+當使用 `verum export --to owl2-fs --with-provenance` 匯出 OWL 2 本體論時，隨附的 `<output>.provenance.json` 附屬檔案會將每項宣告的 `framework_name` 與 `framework_citation` 記錄為歸屬中繼資料（而非經重播的證明憑證）。在最小原生憑證演算（`.vproof` / `verum-native/1`）中並不存在框架公理建構子——任何假設的前提皆須明確陳述於封閉判斷中，或於獨立的設定檔下進行檢查。
 
 ## 分層定理標籤 {#stratified-theorem-tags}
 
@@ -192,7 +189,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos()
 {
-    proof by {
+    proof {
         apply htt_6_2_2_7;
     }
 }

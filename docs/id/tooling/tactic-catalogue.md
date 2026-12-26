@@ -4,7 +4,7 @@ title: Katalog taktik
 description: "Dokumentasi Verum: Katalog taktik."
 locale: "id"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "87263d2c8927afd1"
+canonicalSha256: "ca204bf93fca29e7"
 slug: "/id/docs/tooling/tactic-catalogue"
 ---
 
@@ -136,12 +136,16 @@ Artinya:
 - Otomatisasi yang salah konfigurasi (`auto` mengembalikan suku yang
   keliru) tertangkap di batas kernel, bukan setelah bukti disimpan.
 
-Kernelnya kecil (kumpulan aturan inferensi tetap — 18 aturan pada
-permukaan V0 Verum). Segala sesuatu yang Anda baca di halaman ini
-berada **di luar** kernel: taktik, kombinator, penyederhana, pencarian
-bukti. Kernel tidak peduli taktik mana yang menghasilkan sebuah suku;
-kernel hanya memeriksa bahwa suku tersebut terbentuk dengan baik.
-Pemisahan inilah yang membuat batas kepercayaan Verum tetap ketat.
+Kernelnya kecil (kumpulan aturan inferensi tetap — 17 aturan pengetikan
+dan konversi dalam `proof_checker` native portabel, 25 aturan teraudit
+yang dimunculkan oleh `verum audit --kernel-rules`, serta 38 varian
+bertipe dalam `verum_kernel::proof_tree::KernelRule`; lihat
+**[Kernel tepercaya](/id/docs/verification/trusted-kernel)**). Segala sesuatu
+yang Anda baca di halaman ini berada **di luar** kernel: taktik,
+kombinator, penyederhana, pencarian bukti. Kernel tidak peduli taktik mana
+yang menghasilkan sebuah suku; kernel hanya memeriksa bahwa suku tersebut
+terbentuk dengan baik. Pemisahan inilah yang membuat batas kepercayaan Verum
+tetap ketat.
 
 ---
 
@@ -278,8 +282,8 @@ Taktik yang selalu gagal. Elemen identitas untuk `orelse`:
 rantai di mana jatuh ke "tidak melakukan apa-apa" akan menjadi bug:
 
 ```verum
-first { specialised_tactic | fail }
-//      ^^^^^^^^^^^^^^^^^^   ^^^^
+first { specialised_tactic; fail }
+//      ^^^^^^^^^^^^^^^^^^  ^^^^
 //      HARUS menutup tujuan; tanpa cadangan.
 ```
 
@@ -318,8 +322,10 @@ Pilihan keberhasilan pertama atas sebuah daftar. Setara dengan `orelse`
 bersarang tetapi lebih mudah dibaca pada tiga alternatif atau lebih.
 Bentuk tunggal menyusut: `first_of([t]) ≡ t`.
 
-```text
-first { refl | assumption | auto | smt }
+```verum
+first { refl; assumption; auto; smt }
+// Juga menerima bentuk daftar dengan koma:
+first [ refl, assumption, auto, smt ]
 ```
 
 ### Kendali {#control}
@@ -614,22 +620,25 @@ maupun penyederhana bukti.
 
 ## Pohon mount pustaka standar {#standard-library-mount-tree}
 
-Pustaka standar Verum menyediakan tujuh modul khusus topik di bawah
+Pustaka standar Verum menyediakan delapan modul khusus topik di bawah
 `core.proof.tactics`. Setiap modul mengekspor deklarasi `tactic` yang
 membungkus kombinator kanonis dalam nama-nama khusus domain:
 
 ```verum
 mount core.proof.tactics.basic;        // refl, assumption, trivial, exact, by_axiom
-mount core.proof.tactics.arithmetic;   // ring, omega, linarith, nlinarith, field, norm_num
-mount core.proof.tactics.logical;      // intro, split, left, right, witness, auto, smt, blast
-mount core.proof.tactics.structural;   // induction, destruct, case_analysis, cases
-mount core.proof.tactics.rewrite;      // rewrite, simp, unfold, fold, change
+mount core.proof.tactics.arithmetic;   // omega, linarith, nlinarith, ring, field, norm_num
+mount core.proof.tactics.logical;      // intro, intro_as, split, left, right, witness,
+                                       // auto, smt, blast, by_contradiction
+mount core.proof.tactics.structural;   // induction, destruct, destruct_as, case, cases,
+                                       // induction_on
+mount core.proof.tactics.rewrite;      // simp, simp_with, rewrite, rewrite_reverse,
+                                       // unfold, fold, change, symm, trans, congr
 mount core.proof.tactics.combinators;  // skip, fail, seq, orelse, repeat_n,
                                        // repeat_until_done, first_of, all_goals,
                                        // focus, try_tactic, solve, case_focus,
                                        // per_goal_split
 mount core.proof.tactics.forward;      // have, apply_with
-mount core.proof.tactics.meta;         // quote, unquote, goal_intro
+mount core.proof.tactics.meta;         // quote, unquote, goal_intro, hypotheses_intro
 ```
 
 `mount` glob membawa seluruh pustaka ke dalam cakupan:
@@ -653,7 +662,7 @@ memanggil kombinator mana pun dari katalog:
 ```verum
 // Pintasan khusus domain: coba ring, lalu linarith, lalu auto.
 tactic algebra_try() {
-    first { ring | linarith | auto }
+    first { ring; linarith; auto }
 }
 
 // Varian solve-or-fail dari auto.

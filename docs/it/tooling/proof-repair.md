@@ -4,7 +4,7 @@ title: Riparazione delle prove
 description: "Documentazione di Verum: Riparazione delle prove."
 locale: "it"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/it/docs/tooling/proof-repair"
 ---
 
@@ -45,7 +45,7 @@ classificati. Ogni suggerimento contiene:
 - `applicability` — `machine_applicable` / `maybe_incorrect` /
   `has_placeholders` / `speculative`.
 - `score` — verosimiglianza in `[0, 1]`.
-- `doc_link` — deep-link opzionale.
+- `doc_link` — URI di riferimento simbolico opzionale (`null` se omesso).
 
 ## Sottocomando {#subcommand}
 
@@ -92,6 +92,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -110,6 +113,14 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="URI doc_link segnaposto"}
+Le stringhe `doc_link` emesse da `DefaultRepairEngine` (ad esempio
+`https://docs.verum.lang/kernel/k-refine`) sono URI simbolici di riferimento
+alle regole anziché URL web attivi su questo sito. Per la documentazione
+effettiva delle regole del kernel di Verum, vedi
+[Verifica → Kernel fidato](/it/docs/verification/trusted-kernel).
+:::
 
 ## Contratto di validazione — `verum proof-repair` {#validation-contract}
 
@@ -154,9 +165,10 @@ deriva `False` da qualsiasi occorrenza negativa).
    `has_placeholders`) — spostare il tipo ricorsivo in una posizione
    strettamente positiva (a destra di ogni freccia, mai all'interno di
    un argomento di tipo funzione).
-2. **Convertire in `@coinductive`** (punteggio 0.35, `speculative`) —
+2. **Dichiara il tipo coinduttivo** (punteggio 0.35, `speculative`) —
    se si desidera un'autoriferimento produttivo (anziché ben fondato),
-   dichiarare invece il tipo come coinduttivo.
+   usa la parola chiave `coinductive` (`type T is coinductive { ... };`)
+   anziché una dichiarazione induttiva.
 
 ### `universe` {#universe}
 
@@ -172,8 +184,12 @@ K-FwAx ammette solo corpi di assiomi di framework tipizzati `Prop`.
 Qualsiasi altra cosa consentirebbe agli utenti di postulare funzioni
 computabili arbitrarie.
 
-1. **Riformulare come predicato a valori `Prop`** OPPURE
-2. **Declassare a `@def`** se si desidera un binding definizionale.
+1. **Riformula come predicato a valori `Prop`**, oppure
+2. **Usa un normale binding definizionale** (`fn`, `const` o `type`)
+   anziché una dichiarazione `axiom` se desideri una definizione
+   computabile. (Nota: il frammento di commento grezzo emesso da
+   `DefaultRepairEngine` usa `@def` come abbreviazione discorsiva; Verum
+   non ha alcun attributo `@def`.)
 
 ### `adjunction` {#adjunction}
 
@@ -195,8 +211,13 @@ Il tipo inferito e il tipo atteso differiscono.
 L'identificatore citato non si risolve nello scope corrente.
 
 1. **Aggiungere un `mount`** (punteggio 0.8) — `mount <module>.{name};`.
-2. **Interrogare il motore di suggerimento** per alternative simili
-   tramite `verum proof-draft --suggest`.
+2. **Interroga `verum proof-draft`** (punteggio 0.5, `speculative`) per
+   candidati classificati di lemmi/tattiche usando
+   `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>`
+   (nota: il frammento di commento grezzo emesso da `DefaultRepairEngine`
+   stampa un suggerimento segnaposto `verum proof-draft --suggest`, che non
+   è un flag CLI valido; vedi
+   [Stesura delle prove](/it/docs/tooling/proof-drafting)).
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -225,9 +246,9 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-Il link alla documentazione (`doc_link`) presente in ogni suggerimento
-si apre nel browser quando l'utente seleziona «More info» sull'azione
-sul codice.
+Ogni suggerimento contiene un campo `doc_link` (`null` oppure un URI
+simbolico di riferimento alla regola) insieme a `snippet`, `rationale`,
+`applicability` e `score` per il rendering delle azioni sul codice nell'IDE.
 
 ## Comporre motori di riparazione personalizzati {#composing-custom-repair-engines}
 

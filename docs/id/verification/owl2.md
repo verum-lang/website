@@ -4,7 +4,7 @@ title: Integrasi OWL 2
 description: "Dokumentasi Verum: Integrasi OWL 2."
 locale: "id"
 canonicalId: "verification/owl2"
-canonicalSha256: "9a0411de993e8cbf"
+canonicalSha256: "11f7489b038e7370"
 slug: "/id/docs/verification/owl2"
 ---
 
@@ -16,7 +16,8 @@ slug: "/id/docs/verification/owl2"
 > pustaka standar Verum — setiap operator dari rekomendasi W3C OWL 2
 > Functional Style hadir sebagai aksioma bernama
 > `@framework(owl2_fs, "Shkotin 2019. ...")` yang didaftar oleh
-> `verum audit --framework-axioms --by-lineage owl2_fs`.
+> `verum audit --framework-axioms` di bawah grup kerangka kerja
+> `owl2_fs`.
 
 Halaman ini menyajikan permukaan komprehensif bagi tumpukan OWL 2.
 Halaman ini memadukan [sistem aksioma kerangka kerja](framework-axioms.md)
@@ -46,9 +47,9 @@ celah tersebut:
   [Shkotin 2019 (DS2HOL)](https://github.com/ashkotin/ds2hol)
   Tabel 1–10.
 - **Batas tepercaya** — jejak ketergantungan OWL 2 dari korpus mana
-  pun didaftar oleh
-  `verum audit --framework-axioms --by-lineage owl2_fs`, sama
-  seperti kerangka kerja Verum lainnya.
+  pun didaftar di bawah `owl2_fs` oleh
+  `verum audit --framework-axioms`, sama seperti kerangka kerja Verum
+  lainnya.
 - **Koordinat MSFS** — teorema OWL 2 mendarat di
   `(owl2_fs, ν=1, τ=intensional)` dalam kisi Diakrisis; komposisi
   lintas kerangka kerja (misalnya pembuktian subsumsi SNOMED-CT medis
@@ -114,9 +115,9 @@ permukaan yang sudah ada** alih-alih memperkenalkan infrastruktur baru.
 
 | Lapisan | Modul | Peran |
 |---|---|---|
-| **L1 — Kerangka kerja semantik** | `core.math.frameworks.owl2_fs` | 64 aksioma `@framework(owl2_fs, ...)` tepercaya yang mencakup Tabel 1–10 Shkotin, ditambah primitif pengukur kuantitas `count_o` |
+| **L1 — Kerangka kerja semantik** | `core.math.frameworks.owl2_fs` | 65 aksioma `@framework(owl2_fs, ...)` tepercaya (64 operator W3C OWL 2 FS yang mencakup Tabel 1–10 Shkotin ditambah `count_o_spec`) dan primitif pengukur kuantitas `count_o` |
 | **L2 — Atribut kosakata** | tujuh atribut `Owl2*Attr` bertipe | mempertahankan kosakata OWL 2 pada sumber untuk perjalanan bolak-balik identik-bita dengan penalar eksternal |
-| **L3 — Kewajiban verifikasi** | tangga `@theorem` + `@verify(...)` | subsumsi, klasifikasi, konsistensi dikirim sesuai tabel perutean kanonis |
+| **L3 — Kewajiban verifikasi** | deklarasi `theorem` + tangga `@verify(...)` | subsumsi, klasifikasi, konsistensi dikirim sesuai tabel perutean kanonis |
 
 ### 3.1 Lapisan 1 — paket kerangka kerja semantik {#3-1-layer-1-semantic-framework-package}
 
@@ -125,11 +126,11 @@ rekomendasi W3C OWL 2 FS sebagai aksioma bernama:
 
 | Submodul | Shkotin §X.Y / Tabel | Operator |
 |---|---|---|
-| `types` | §Notation | Individual (sort `o`), Literal (sort `d`), aksioma `count_o` (1) |
+| `types` | §Notation | Individual (sort `o`), Literal (sort `d`), aksioma `count_o_spec` (1) |
 | `count` | §21.5 | fungsi `count_o` + diagnostik `E_OWL2_UNBOUNDED_COUNT` |
 | `object_property` | §2.2.1 Tabel 1 | `ObjectInverseOf` (1) |
 | `data_range` | §2.2.2 Tabel 3 | `DataIntersectionOf`, `DataUnionOf`, `DataComplementOf`, `DataOneOf`, `DatatypeRestriction` (5) |
-| `class_expr` | §2.2.3 Tabel 4 | `ObjectIntersectionOf`, `ObjectUnionOf`, `ObjectComplementOf`, `ObjectOneOf`; 8 pembatasan properti-objek; 8 pembatasan properti-data; 4 kendala rentang negatif (24) |
+| `class_expr` | §2.2.3 Tabel 4 | `ObjectIntersectionOf`, `ObjectUnionOf`, `ObjectComplementOf`, `ObjectOneOf`; 8 pembatasan properti-objek; 9 pembatasan properti-data; 4 kendala rentang negatif (25) |
 | `class_axiom` | §2.3.1 Tabel 5 | `SubClassOf`, `EquivalentClasses`, `DisjointClasses`, `DisjointUnion` (4) |
 | `object_property_axiom` | §2.3.2 Tabel 6 | hierarki + rantai (3) + ekuivalensi/saling-lepas (2) + domain/rentang (2) + 7 bendera karakteristik = 14 |
 | `data_property_axiom` | §2.3.3 Tabel 7 | Sub / Equivalent / Disjoint / Domain / Range / Functional (6) |
@@ -144,10 +145,11 @@ Setiap aksioma adalah **penanda batas tepercaya**:
 public axiom SubClassOf() -> Bool ensures true;
 ```
 
-Isi aksioma merupakan disiplin sitasi: `verum audit
---framework-axioms --by-lineage owl2_fs` mendaftar jejak OWL 2 dari
-korpus mana pun, dikelompokkan berdasarkan asal tabel Shkotin. Kronik
-audit mencatat secara persis operator OWL 2 mana saja yang menjadi
+Isi aksioma merupakan disiplin sitasi: `verum audit --framework-axioms`
+mendaftar jejak `owl2_fs` dari korpus mana pun bersama sitasi tabel
+Shkotin untuk setiap aksioma (dan `--format json` memancarkan laporan
+JSON terstruktur untuk penyaringan berdasarkan nama kerangka kerja).
+Kronik audit mencatat secara persis operator OWL 2 mana saja yang menjadi
 ketergantungan sebuah korpus — tidak ada ketergantungan tersembunyi.
 
 ### 3.2 Lapisan 2 — keluarga atribut bertipe (`Owl2*Attr`) {#3-2-layer-2-typed-attribute-family-owl2attr}
@@ -193,7 +195,7 @@ public fn ancestor_of(a: Person, b: Person) -> Bool { ... }
 
 Setiap pengurai atribut **menolak** salah ketik alih-alih membuangnya
 secara diam-diam — `@owl2_property(domian = Person, ...)` (salah ketik
-pada `domain`) mengembalikan `Maybe::None` dari pengurai atribut.
+pada `domain`) mengembalikan `Maybe.None` dari pengurai atribut.
 Lintasan elaborasi memunculkan `None` tersebut sebagai diagnostik
 waktu-penguraian. Hal ini tidak dapat ditawar: penerimaan diam-diam
 atas salah ketik akan membiarkan ontologi yang cacat terkompilasi.
@@ -307,8 +309,8 @@ Untuk kueri tak terbatas (tanpa saksi domain eksplisit), pendampingnya
 
 ```verum
 match count_o_unbounded(maybe_domain, pred) {
-    Some(n) => print(f"count = {n}"),
-    None    => panic(E_OWL2_UNBOUNDED_COUNT),
+    Maybe.Some(n) => print(f"count = {n}"),
+    Maybe.None    => panic(E_OWL2_UNBOUNDED_COUNT),
 }
 ```
 
@@ -458,9 +460,11 @@ public type Person is { ... };
 
 // Pemeriksaan subsumsi.
 @verify(formal)
-@theorem
-public fn person_is_animal(p: Person) -> (p is Animal);
-    proof by simp[SubClassOf, owl2_subclass_chain];
+public theorem person_is_animal(p: Person)
+    ensures p is Animal
+{
+    proof by simp
+}
 ```
 
 Kompilator:
@@ -633,10 +637,18 @@ benar tanpa pengulangan IRI per aksioma.
 Setiap koleksi yang berkontribusi pada badan diurutkan secara alfabetis.
 Proyek yang sama menghasilkan bita yang sama di lintas eksekusi,
 sistem berkas, dan platform — menjadikan hasil ekspor sebagai artefak
-yang ramah CI.
-`verum export --to owl2-fs > old.ofn ; … edit … ;
-verum export --to owl2-fs > new.ofn ; diff old.ofn new.ofn`
-menghasilkan diff minimal yang menyoroti perubahan pengguna secara persis.
+yang ramah CI. Secara bawaan `verum export --to owl2-fs` menulis ke
+`certificates/owl2-fs/export.ofn`; teruskan `-o <PATH>` untuk memilih
+jalur berkas secara eksplisit:
+
+```bash
+verum export --to owl2-fs -o old.ofn
+# ... sunting deklarasi ontologi ...
+verum export --to owl2-fs -o new.ofn
+diff old.ofn new.ofn
+```
+
+Hal ini menghasilkan diff minimal yang menyoroti perubahan pengguna secara persis.
 
 Langkah de-simetrisasi pada pemancaran `DisjointClasses` patut dicatat:
 graf menyimpan baik `(Pizza, IceCream)` maupun `(IceCream, Pizza)`
@@ -665,20 +677,21 @@ kanonisnya: `Symmetric` → `SymmetricObjectProperty`,
 ### 8.4 Perjalanan bolak-balik dengan alat eksternal {#8-4-round-trip-with-external-tools}
 
 Pasangan `verum export --to owl2-fs` /
-`verum import --from owl2-fs` melakukan perjalanan bolak-balik melalui
-setiap penalar OWL 2 arus utama. Kontrak identitas perjalanan
+`verum import --from owl2-fs <file.ofn>` melakukan perjalanan bolak-balik
+melalui setiap penalar OWL 2 arus utama. Kontrak identitas perjalanan
 bolak-balik: berkas `foaf.owl` yang kompatibel dengan Pellet yang
 dikonsumsi melalui `verum import` dan diekspor ulang melalui
 `verum export` menghasilkan keluaran yang identik secara bita dengan
-masukannya. Gerbang `verum audit --round-trip --by-lineage owl2_fs`
-menegakkan properti ini pada waktu audit.
+masukannya. `verum audit --round-trip` mengaudit penanda perjalanan
+bolak-balik tingkat korpus bersama pemeriksaan ekspor/impor OWL 2 milik
+proyek.
 
 ---
 
 ## 9. Alur kerja CLI {#9-cli-workflow}
 
 ```bash
-verum audit --framework-axioms                        # jejak OWL 2
+verum audit --framework-axioms                        # jejak OWL 2 (di bawah owl2_fs)
 verum audit --coord                                    # proyeksi koordinat MSFS
 verum audit --owl2-classify                            # klasifikasi sadar-graf (§7)
 verum audit --hygiene                                  # higienitas artikulasi
@@ -686,7 +699,7 @@ verum audit --epsilon                                  # distribusi-ε Actic (te
 verum audit --hygiene-strict                           # higienitas pengikatan (CI)
 verum verify --mode proof                              # subsumsi / klasifikasi
 verum export --to owl2-fs                              # pemancar OWL 2 FS (§8)
-verum import --from owl2-fs                            # pengimpor OWL 2 FS
+verum import --from owl2-fs ontology.ofn               # pengimpor OWL 2 FS
 ```
 
 `verum audit --epsilon` mengenali `ε_classify` sebagai primitif Actic
@@ -727,7 +740,7 @@ diinterpretasikan dalam kerangka kerja target.
 
 Jembatan maju `owl2_to_htt.vr` dipasangkan dengan `htt_to_owl2.vr` (31
 penanda di masing-masing arah). Pasangan ini didaftarkan sebagai
-`MORITA_PAIR_OWL2_HTT` di `core.theory_interop.bridges/mod.vr` dan
+`MORITA_PAIR_OWL2_HTT` di `core/theory_interop/bridges/mod.vr` dan
 dikonsumsi oleh **satu-satunya** aksioma `bridge_round_trip_property`
 terpadu yang menopang setiap pasangan Morita yang disediakan Verum.
 Tidak ada pengklasifikasi fidelitas per jembatan atau modul perjalanan
@@ -745,15 +758,14 @@ berarah — tanpa kode berulang.
 Tumpukan OWL 2 menghadirkan kontrak yang dapat diamati berikut:
 
 1. **Identitas perjalanan bolak-balik.** `foaf.owl` yang kompatibel
-   dengan Pellet → `verum import` → `verum export` menghasilkan
-   keluaran identik secara bita. Ditegakkan oleh
-   `verum audit --round-trip --by-lineage owl2_fs`.
+   dengan Pellet → `verum import --from owl2-fs` →
+   `verum export --to owl2-fs` menghasilkan keluaran identik secara bita.
 2. **Kesepakatan penalar pada korpus standar.** Klasifikasi korpus
    medis SNOMED-CT menghasilkan hierarki kelas yang sama dengan HermiT.
 3. **Kelengkapan kronik audit.**
-   `verum audit --framework-axioms --by-lineage owl2_fs` mendaftar
-   setiap operator OWL 2 yang digunakan beserta sitasi tabel/baris
-   Shkotin 2019.
+   `verum audit --framework-axioms` (dengan `--format json` untuk
+   penyaringan mesin berdasarkan `owl2_fs`) mendaftar setiap operator
+   OWL 2 yang digunakan beserta sitasi tabel/baris Shkotin 2019.
 4. **Non-interferensi lintas kerangka kerja.** Korpus Verum yang
    mencampurkan teorema `@framework(lurie_htt, …)` dengan ontologi
    `@framework(owl2_fs, …)` dikompilasi dan diverifikasi dengan bersih.

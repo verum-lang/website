@@ -4,7 +4,7 @@ title: "En iyi uygulamalar"
 description: "Standart kütüphanenin ve üretim düzeyindeki Verum kodlarının üzerinde birleştiği örüntüler."
 locale: "tr"
 canonicalId: "guides/best-practices"
-canonicalSha256: "d214b10ea179bef4"
+canonicalSha256: "eeaa67f1dcfd6845"
 slug: "/tr/docs/guides/best-practices"
 ---
 
@@ -19,13 +19,15 @@ Verum size iyileştirme türleri, toplam türleri, kayıtlar ve yeni türler
 (newtypes) sunar. Yeni bir alanı şekillendirirken bunları bu sırayla
 kullanın.
 
-1. **İyileştirme türleri** değişmezleri yakalar: `Port is Int { 1..=65535 }`,
-   `NonEmpty<T> is List<T> { self.len() > 0 }`.
+1. **İyileştirme türleri** değişmezleri yakalar:
+   `type Port is Int { 1 <= self && self <= 65535 };`,
+   `type NonEmpty<T> is List<T> { self.len() > 0 };`.
 2. **Toplam türleri** kapsamlı biçimde ele alınması gereken seçenekleri
-   yakalar: `type Outcome is Success(Data) | Failure(Reason)`.
-3. **Kayıtlar** adlandırılmış alanları bir araya getirir: `type User is { id, name, email }`.
+   yakalar: `type Outcome is Success(Data) | Failure(Reason);`.
+3. **Kayıtlar** adlandırılmış alanları bir araya getirir:
+   `type User is { id: UserId, name: Text, email: Text };`.
 4. **Yeni türler (newtypes)** yapısal olarak özdeş ilkel türleri ayırt eder:
-   `type UserId is (Int) { self > 0 }`.
+   `type UserId is (Int) { self > 0 };`.
 
 Bir yeni tür iş görüyorken düz `Int` / `Text` kullanmayın.
 
@@ -85,8 +87,8 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 
 - **Varsayılan olarak `&T` kullanın.** Kaçış analizi (escape analysis)
   çoğunu otomatik olarak yükseltir.
-- **1,2–1,7 ns’nin bile önemli olduğu** ve derleyicinin denetimi
-  atlayabileceğinizi kanıtlamasını istediğiniz durumlarda açıkça
+- **`< 15 ns`’lik bir CBGR denetiminin bile önemli olduğu** ve derleyicinin
+  denetimi atlayabileceğinizi kanıtlamasını istediğiniz durumlarda açıkça
   `&checked T` isteyin.
 - **Yalnızca FFI veya ilkel yapılar gerektiğinde `&unsafe T`’ye
   başvurun**; yanına mutlaka bir `// SAFETY: ...` yorumu ekleyin.
@@ -97,7 +99,7 @@ Kurtarılabilir hatalarda panik yapmayın. Geçersiz girdide panikleyen
 bir kütüphane, `Result` döndüren bir kütüphaneye göre daha zor
 birleştirilir.
 
-## Kütüphane sınırları için türlendirilmiş hata numaralandırmaları kullanın {#use-typed-error-enums-for-library-boundaries}
+## Kütüphane sınırları için türlendirilmiş hata toplam türleri kullanın {#use-typed-error-enums-for-library-boundaries}
 
 ```verum
 type ApiError is
@@ -142,21 +144,25 @@ for x in xs.iter() {
 Yineleyiciler birleştirilebilir, sınır güvenlidir ve yeniden düzenleme
 gerektirmeden paralel / tembel varyantları mümkün kılar.
 
-## `@test`’i test edilen kodun yakınına yazın {#write-test-near-the-code-under-test}
+## `@test` paketlerini `tests/` altında düzenleyin {#write-test-near-the-code-under-test}
 
-`@test` ile yazılan birim testleri test edilen kodla aynı dosyada (veya
-yanındaki bir `_test.vr` dosyasında) yer alır. Entegrasyon testleri
-`tests/` dizinine gider. Ana kaynak dosyada `@cfg(test)` koruması
-olmadan yalnızca teste özgü kod biriktirmeyin.
+`verum test`, `tests/` altındaki `.vr` dosyalarında üst düzey `@test`,
+`@test_case` ve `@property` işlevlerini özyinelemeli olarak keşfeder
+(`src/` içindeki satır içi `@cfg(test)` modülleri `verum test` tarafından
+keşfedilmez). Üretim kaynaklarına yalnızca teste özgü yardımcılar
+karıştırmadan birim testlerinin yerini kolayca bulabilmek için `src/`
+modül yapınızı `tests/` içinde yansıtın — örneğin `src/date.vr` ile
+eşleşen `tests/date_test.vr`:
 
 ```verum
-public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+// tests/date_test.vr
+mount my_cog.date.{parse_date};
 
-@cfg(test)
-module tests {
-    @test fn parses_iso_8601() { ... }
-    @test fn rejects_invalid() { ... }
-}
+@test
+fn parses_iso_8601() { ... }
+
+@test
+fn rejects_invalid() { ... }
 ```
 
 ## Cebirsel olan her şey için özellik testleri {#property-tests-for-anything-algebraic}
@@ -169,20 +175,36 @@ fn sort_is_idempotent(xs: List<Int>) {
 
 @property
 fn reverse_reverse_is_identity(xs: List<Int>) {
-    assert_eq(xs.reversed().reversed(), xs);
+    let mut ys = xs.clone();
+    ys.reverse();
+    ys.reverse();
+    assert_eq(ys, xs);
 }
 ```
 
-Verum’un VCS’si yerleşik bir özellik tabanlı test çatısı içerir. Bunu
-veri yapısı değişmezleri, ayrıştırıcı gidiş-dönüşleri ve belirtimi
+Verum’un test çalıştırıcısı yerleşik özellik tabanlı test desteği sunar.
+Bunu veri yapısı değişmezleri, ayrıştırıcı gidiş-dönüşleri ve belirtimi
 matematiksel bir özdeşlik olan her şey için kullanın.
 
-## Karşılaştırmalar ölçtükleri kodun yanında yer alır {#benchmarks-belong-next-to-the-code-they-measure}
+## `@bench` donanımlarını odaklı tutun {#keep-bench-harnesses-focused}
+
+`verum bench`, `benches/`, `tests/` ve `src/` altındaki sıfır argümanlı
+`@bench` işlevlerini keşfeder (bunları `benches/` içinde tutmak
+karşılaştırma kurulumunu kütüphane kodundan ayırır):
 
 ```verum
+// benches/fib_bench.vr
+mount my_cog.fib.{fibonacci_iterative};
+
+const ITERS: Int = 1_000;
+
 @bench
-fn bench_fibonacci_iter(b: &mut Bencher) {
-    b.iter(|| fibonacci_iterative(30));
+fn bench_fibonacci_iter() {
+    let mut i = 0;
+    while i < ITERS {
+        let _ = fibonacci_iterative(30);
+        i += 1;
+    }
 }
 ```
 

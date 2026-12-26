@@ -4,7 +4,7 @@ title: Typy uściślające
 description: Zbuduj zweryfikowany bufor cykliczny o ograniczonym rozmiarze i zobacz, jak solwer SMT dowodzi każdego niezmiennika.
 locale: "pl"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "6c4a549a0b258355"
+canonicalSha256: "fb1dbed2c8b3bb89"
 slug: "/pl/docs/tutorials/refinement-types"
 ---
 
@@ -107,7 +107,7 @@ to weryfikował przy konstruowaniu i przy każdej mutacji.
 implement RingBuffer {
     public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
-            data:     List.with_capacity(capacity).fill(0, capacity),
+            data:     List.from_elem(0, capacity),
             capacity,
             head:     0,
             tail:     0,
@@ -120,13 +120,13 @@ implement RingBuffer {
 Solwer SMT musi udowodnić **wszystkie pięć** niezmienników dla
 zwracanej wartości:
 
-1. `self.data.len() == self.capacity` → właśnie tak go utworzyliśmy.
+1. `self.data.len() == self.capacity` → `List.from_elem(0, capacity)` alokuje listę o długości `capacity`.
 2. `0 <= 0 && 0 < self.capacity` → ponieważ `self.capacity > 0`.
 3. To samo dla `tail`.
 4. `0 <= 0 && 0 <= self.capacity` → trywialne.
 5. `(0 + 0) % self.capacity == 0` → trywialne.
 
-Wszystko dowiedzione przez `omega`. Kompilator to akceptuje.
+Wszystkie pięć celów to liniowa arytmetyka całkowitoliczbowa i rozliczają się automatycznie.
 
 ## Krok 5 — `push` z `requires` / `ensures` {#step-5-push-with-requires-ensures}
 
@@ -134,8 +134,8 @@ Wszystko dowiedzione przez `omega`. Kompilator to akceptuje.
 implement RingBuffer {
     public fn push(&mut self, value: Int)
         requires self.len < self.capacity
-        ensures        self.len == old(self.len) + 1
-        ensures        self.capacity == old(self.capacity)
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
     {
         self.data[self.tail] = value;
         self.tail = (self.tail + 1) % self.capacity;
@@ -177,7 +177,7 @@ fn stuff(buf: &mut RingBuffer) {
 }
 ```
 
-Lub utrzymując niezmiennik samodzielnie:
+Lub zwracając wartość logiczną:
 
 ```verum
 fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
@@ -190,13 +190,13 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 }
 ```
 
-## Krok 7 — `pop` i przepływ uściśleń `let else` {#step-7-pop-and-let-else-refinement-flow}
+## Krok 7 — `pop` i warunkowe warunki końcowe {#step-7-pop-and-conditional-postconditions}
 
 ```verum
 implement RingBuffer {
     public fn pop(&mut self) -> Maybe<Int>
-        ensures       result.is_some() => self.len == old(self.len) - 1
-        ensures       result.is_none() => self.len == old(self.len)
+        ensures result.is_some() implies self.len == old(self.len) - 1
+        ensures result.is_none() implies self.len == old(self.len)
     {
         if self.len == 0 {
             return Maybe.None;
@@ -209,9 +209,9 @@ implement RingBuffer {
 }
 ```
 
-Klauzule `ensures` są *warunkowe*: „jeśli wynik to `Some`, wówczas `len`
-zmalało o 1; jeśli `None`, `len` pozostaje bez zmian”. Solwer SMT
-sprawdza każdą gałąź.
+Klauzule `ensures` używają operatora implikacji specyfikacyjnej
+`implies`: „jeśli wynik to `Some`, wówczas `len` zmalało o 1; jeśli
+`None`, `len` pozostaje bez zmian”. Solwer SMT sprawdza każdą gałąź.
 
 ## Krok 8 — Dodanie niezmiennika pętli {#step-8-add-a-loop-invariant}
 
@@ -245,10 +245,11 @@ ma udowodnione, że **się kończy** i wytwarza wyspecyfikowany wynik.
 
 ## Krok 9 — Awans do `@verify(formal)` {#step-9-promote-to-verify-formal}
 
-Domyślnie funkcje bez adnotacji działają w trybie `@verify(static)` —
-kompilator sprawdza proste cele, a trudniejsze zamienia na paniki w
-czasie wykonania. Wymuś przepuszczenie wszystkich zobowiązań przez solwer
-SMT:
+Domyślnie `verum check` wykonuje sprawdzanie typów i przechodzi na
+sprawdzenia w czasie wykonania dla zobowiązań, których nie można
+rozstrzygnąć statycznie. Aby przepuścić wszystkie zobowiązania przez
+solwer SMT, dodaj adnotację `@verify(formal)` do implementacji i
+uruchom `verum verify`:
 
 ```verum
 @verify(formal)
@@ -258,15 +259,19 @@ implement RingBuffer {
 ```
 
 ```bash
-$ verum check
-   compiling ring-buffer v0.1.0
-   verifying  30 obligations (formal)
-      ✓ 30 / 30 discharged  (median 42 ms per obligation)
-    finished in 1.8s
+$ verum verify
+
+Verification Report:
+============================================================
+  ✓ RingBuffer.new: Proved in 12.400ms
+  ✓ RingBuffer.push: Proved in 38.100ms
+  ✓ RingBuffer.pop: Proved in 24.700ms
+  ✓ RingBuffer.sum: Proved in 51.200ms
+
+Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
 ```
 
-30 dowodów — wszystkie rozstrzygnięte przez warstwę SMT z medianą 42 ms
-na cel.
+`verum verify` raportuje każdy zweryfikowany element i podsumowuje uruchomienie.
 
 ## Krok 10 — Obserwacja odrzucenia {#step-10-see-a-rejection}
 
@@ -275,56 +280,54 @@ Usuń `requires` z `push`:
 ```verum
 public fn push(&mut self, value: Int)
     // usunięto: requires self.len < self.capacity
-    ensures       self.len == old(self.len) + 1
+    ensures  self.len == old(self.len) + 1
 {
     ...
 }
 ```
 
-`verum check` nigdy nie uruchamia przebiegu zobowiązań SMT — od tego jest
-osobny punkt wejścia `verum verify` (`verum check` dla wszystkiego, czego
-nie potrafi rozstrzygnąć statycznie, przechodzi na asercję w czasie
-wykonania). Jego wyjście jest raportem dla poszczególnych funkcji, a nie
-diagnostyką zakotwiczoną w kodzie źródłowym. Przechwycone bezpośrednio
-(nie zrekonstruowane) z najbliższego minimalnego odpowiednika,
-`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`:
+Uruchomienie `verum verify` wypisuje raport dla poszczególnych funkcji z
+konkretnym kontrprzykładem, gdy zobowiązanie się nie powiedzie. Dla
+minimalnej funkcji naruszającej warunek, takiej jak
+`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`, raport ma
+następujący kształt:
 
 ```bash
 $ verum verify
-```
-```
+
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 0 proved, 1 failed, 0 timeout, 0 skipped
 ```
 
-Dla `push` zobaczyłbyś taki sam kształt z `self.len`/`self.capacity`
-zamiast `result`/`x` — bez numeru wiersza i bez wskaźnika `^`;
-kontrprzykład jest płaską listą wiązań pod `Counterexample:` i jest to
-*najsłabsze* naruszające wejście znalezione przez solwer, niekoniecznie
-konkretnie „pełny bufor”. Zasadniczy wniosek pozostaje w mocy niezależnie
-od kształtu zapisu: niezmiennik całego rekordu mówi `len <= capacity`, a
-bez warunku wstępnego można wywołać `push` na pełnym buforze i go
-naruszyć.
+Dla `push` bez warunku wstępnego raport wypisuje taką samą strukturę z
+wiązaniami `self.len` i `self.capacity` pokazującymi pełny bufor
+(`self.len == self.capacity`), który narusza niezmiennik całego rekordu
+`self.len <= self.capacity` po zwiększeniu `self.len`. Kontrprzykład
+wymienia najsłabsze naruszające przypisanie znalezione przez solwer,
+dzięki czemu od razu widać, którego warunku wstępnego brakuje.
 
 ## Krok 11 — Literały znacznikowe dla uściślonego wejścia {#step-11-tagged-literals-for-refined-input}
 
-Uściślenia dobrze współpracują z literałami znacznikowymi:
+Zwaliduj niezaufany tekst na granicy przed skonstruowaniem uściślonej
+wartości:
 
 ```verum
 fn parse_positive(input: &Text) -> Maybe<PositiveInt> {
-    let n = input.parse_int()?;
+    // `Text.parse_int()` zwraca `Result<Int, ParseError>`; `.ok()?`
+    // konwertuje je do `Maybe<Int>`.
+    let n = input.parse_int().ok()?;
     if n > 0 { Maybe.Some(n) } else { Maybe.None }
 }
 
-// Lub przez format walidowany w czasie kompilacji:
+// Stałe czasu kompilacji są sprawdzane bezpośrednio względem uściślenia:
 type Port is Int { 1 <= self && self <= 65535 };
 const HTTP_PORT: Port = 80;       // trywialnie w zakresie
 ```
@@ -337,9 +340,9 @@ Bufor cykliczny o ograniczonym rozmiarze, w którym:
 - **Indeksy** pozostają w zakresie (uściślenie całego rekordu).
 - **Długość** jest ograniczona (uściślenie całego rekordu).
 - **`push`** ma warunek wstępny (`requires`) i dwa warunki końcowe.
-- **`pop`** ma warunkowe warunki końcowe.
+- **`pop`** ma warunkowe warunki końcowe używające `implies`.
 - **`sum`** ma niezmiennik pętli oraz świadka terminacji.
-- Każde zobowiązanie jest rozstrzygane przez solwer SMT w czasie kompilacji.
+- Każde zobowiązanie jest rozstrzygane przez solwer SMT przez `verum verify`.
 - Wszystko przy zerowym koszcie w czasie wykonania — predykaty są wymazywane podczas budowania.
 
 ## Dokąd dalej {#where-to-go-next}

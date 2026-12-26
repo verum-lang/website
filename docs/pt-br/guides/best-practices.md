@@ -4,7 +4,7 @@ title: Boas práticas
 description: Padrões nos quais a biblioteca padrão e o código Verum em produção convergem.
 locale: "pt-br"
 canonicalId: "guides/best-practices"
-canonicalSha256: "d214b10ea179bef4"
+canonicalSha256: "eeaa67f1dcfd6845"
 slug: "/pt-br/docs/guides/best-practices"
 ---
 
@@ -18,13 +18,15 @@ Curtos, opinativos e com justificativas.
 Verum oferece tipos de refinamento, tipos soma, registros e newtypes.
 Use-os nessa ordem ao modelar um novo domínio.
 
-1. **Tipos de refinamento** capturam invariantes: `Port is Int { 1..=65535 }`,
-   `NonEmpty<T> is List<T> { self.len() > 0 }`.
+1. **Tipos de refinamento** capturam invariantes:
+   `type Port is Int { 1 <= self && self <= 65535 };`,
+   `type NonEmpty<T> is List<T> { self.len() > 0 };`.
 2. **Tipos soma** capturam alternativas que devem ser tratadas de forma exaustiva:
-   `type Outcome is Success(Data) | Failure(Reason)`.
-3. **Registros** agrupam campos nomeados: `type User is { id, name, email }`.
+   `type Outcome is Success(Data) | Failure(Reason);`.
+3. **Registros** agrupam campos nomeados:
+   `type User is { id: UserId, name: Text, email: Text };`.
 4. **Newtypes** distinguem primitivas estruturalmente idênticas:
-   `type UserId is (Int) { self > 0 }`.
+   `type UserId is (Int) { self > 0 };`.
 
 Não recorra a um simples `Int` / `Text` quando um newtype resolveria.
 
@@ -81,8 +83,8 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 ## Prefira `&T` a `&checked T`, e `&checked T` a `&unsafe T` {#prefer-t-to-checked-t-to-unsafe-t}
 
 - **Use `&T` por padrão.** A análise de escape promove a maioria delas.
-- **Solicite `&checked T` explicitamente** quando até mesmo 1,2–1,7 ns importarem e
-  você quiser que o compilador prove que a verificação pode ser omitida.
+- **Solicite `&checked T` explicitamente** quando até mesmo uma verificação CBGR
+  de `< 15 ns` importar e você quiser que o compilador prove que a verificação pode ser omitida.
 - **Recorra a `&unsafe T` apenas** quando precisar de FFI ou primitivas; acompanhe-a
   com um comentário `// SAFETY: ...`.
 
@@ -91,7 +93,7 @@ fn handle(req: Request) -> Response using [WebRequest] { ... }
 Não entre em pânico em erros recuperáveis. Uma biblioteca que entra em pânico
 com entrada inválida é mais difícil de compor do que uma que retorna `Result`.
 
-## Use enums de erro tipados nas fronteiras de bibliotecas {#use-typed-error-enums-for-library-boundaries}
+## Use tipos soma de erro tipados nas fronteiras de bibliotecas {#use-typed-error-enums-for-library-boundaries}
 
 ```verum
 type ApiError is
@@ -134,20 +136,25 @@ for x in xs.iter() {
 Iteradores compõem bem, são seguros contra estouro de limites e habilitam
 variantes paralelas ou preguiçosas (*lazy*) sem refatoração.
 
-## Escreva `@test` próximo ao código sob teste {#write-test-near-the-code-under-test}
+## Mantenha suítes `@test` organizadas sob `tests/` {#write-test-near-the-code-under-test}
 
-Testes unitários com `@test` ficam no mesmo arquivo do código testado (ou em
-um arquivo `_test.vr` colocalizado). Testes de integração vão em `tests/`. Não
-acumule código exclusivo de teste na fonte principal sem uma diretiva `@cfg(test)`.
+`verum test` descobre funções de nível superior `@test`, `@test_case` e
+`@property` em arquivos `.vr` recursivamente sob `tests/` (módulos
+`@cfg(test)` embutidos dentro de `src/` não são descobertos por `verum test`).
+Espelhe a estrutura de módulos de `src/` dentro de `tests/` — por exemplo,
+`src/date.vr` pareado com `tests/date_test.vr` — para que testes unitários
+permaneçam fáceis de localizar sem misturar auxiliares exclusivos de teste
+nos arquivos-fonte de produção.
 
 ```verum
-public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+// tests/date_test.vr
+mount my_cog.date.{parse_date};
 
-@cfg(test)
-module tests {
-    @test fn parses_iso_8601() { ... }
-    @test fn rejects_invalid() { ... }
-}
+@test
+fn parses_iso_8601() { ... }
+
+@test
+fn rejects_invalid() { ... }
 ```
 
 ## Testes de propriedade para tudo que for algébrico {#property-tests-for-anything-algebraic}
@@ -160,20 +167,36 @@ fn sort_is_idempotent(xs: List<Int>) {
 
 @property
 fn reverse_reverse_is_identity(xs: List<Int>) {
-    assert_eq(xs.reversed().reversed(), xs);
+    let mut ys = xs.clone();
+    ys.reverse();
+    ys.reverse();
+    assert_eq(ys, xs);
 }
 ```
 
-A VCS do Verum possui um framework de testes baseados em propriedades integrado. Use-o
+O executor de testes do Verum possui testes baseados em propriedades integrados. Use-o
 para invariantes de estruturas de dados, ida e volta (*round-trips*) de parsers e
 qualquer outra coisa cuja especificação seja uma identidade matemática.
 
-## Benchmarks pertencem ao lado do código que medem {#benchmarks-belong-next-to-the-code-they-measure}
+## Mantenha estruturas de `@bench` focadas {#keep-bench-harnesses-focused}
+
+`verum bench` descobre funções `@bench` sem argumentos sob `benches/`,
+`tests/` e `src/` (mantê-las em `benches/` separa a configuração de benchmark
+do código de biblioteca):
 
 ```verum
+// benches/fib_bench.vr
+mount my_cog.fib.{fibonacci_iterative};
+
+const ITERS: Int = 1_000;
+
 @bench
-fn bench_fibonacci_iter(b: &mut Bencher) {
-    b.iter(|| fibonacci_iterative(30));
+fn bench_fibonacci_iter() {
+    let mut i = 0;
+    while i < ITERS {
+        let _ = fibonacci_iterative(30);
+        i += 1;
+    }
 }
 ```
 

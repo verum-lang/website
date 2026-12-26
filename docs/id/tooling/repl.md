@@ -4,7 +4,7 @@ title: REPL
 description: Sesi terminal Verum interaktif yang didukung oleh pemeriksa tipe penuh, pustaka standar, pendahuluan skrip, dan penerjemah VBC.
 locale: "id"
 canonicalId: "tooling/repl"
-canonicalSha256: "e7680187e7a8fb18"
+canonicalSha256: "ee0fbedc8fa10176"
 slug: "/id/docs/tooling/repl"
 ---
 
@@ -108,13 +108,37 @@ Evaluasi REPL yang berhasil merupakan bukti eksekusi runtime, bukan
 pembuktian formal. Gunakan [verifikasi CLI](../verification/gradual-verification.md)
 untuk memverifikasi kontrak fungsi secara formal.
 
+## Opsi CLI dan penimpaan fitur bahasa {#cli-options-and-language-feature-overrides}
+
+```bash
+verum repl [--preload FILE] [--skip-verify] [LANGUAGE_FEATURE_FLAGS...]
+```
+
+| Bendera | Efek |
+| --- | --- |
+| `--preload FILE` | Uraikan, validasi, dan muat deklarasi dari `FILE` sebelum menampilkan prompt pertama. |
+| `--skip-verify` | Mulai sesi dalam mode verifikasi runtime alih-alih mode verifikasi otomatis, melewati penyelesaian bukti statis untuk iterasi interaktif yang lebih cepat. |
+| `--tier interpret\|aot\|check` | Timpa `[codegen].tier`. |
+| `--cbgr managed\|checked\|mixed\|unsafe` | Timpa `[runtime].cbgr_mode`. |
+| `--scheduler single_threaded\|multi_threaded\|work_stealing` | Timpa `[runtime].async_scheduler`. |
+| `--gpu` / `--no-gpu`, `--gpu-backend metal\|cuda\|rocm\|vulkan\|auto` | Alihkan pembuatan kode GPU dan pemilihan backend. |
+| `--no-refinement`, `--no-cubical`, `--no-dependent`, `--universe-poly` | Alihkan gerbang fitur sistem tipe (`[types]`). |
+| `--no-unsafe`, `--capabilities`, `--mls public\|secret\|top_secret` | Timpa batasan keamanan (`[safety]`). |
+| `--no-compile-time`, `--no-derive` | Nonaktifkan evaluasi waktu kompilasi atau ekspansi `@derive(...)` (`[meta]`). |
+| `--dap` / `--no-dap`, `--dap-port PORT` | Konfigurasi bendera integrasi DAP (`[debug]`). |
+| `-Z KEY=VAL` / `--set KEY=VAL` | Penimpaan bergaya manifes yang dapat diulang yang diterapkan di atas bendera tingkat tinggi (misalnya `-Z types.universe_polymorphism=true` atau `-Z runtime.cbgr_mode=checked`). |
+
+`verum repl` menyintesis himpunan fitur garis dasar profil Application dan
+menerapkan bendera tingkat tinggi apa pun diikuti oleh penimpaan `-Z` (dengan
+`-Z` menang saat terjadi konflik).
+
 ## Memuat berkas sebelumnya {#preloading-files}
 
 Muat deklarasi sebelum prompt pertama dengan `--preload`, atau secara
 dinamis di dalam sesi dengan `:load`:
 
 ```bash
-verum repl --preload helpers.vr
+verum repl --preload helpers.vr --skip-verify
 ```
 
 ```text

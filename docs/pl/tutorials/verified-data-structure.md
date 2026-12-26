@@ -4,7 +4,7 @@ title: Zweryfikowana struktura danych
 description: Zaimplementuj posortowaną listę — i udowodnij niezmiennik sortowania za pomocą SMT.
 locale: "pl"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "496cb43a04995bb3"
+canonicalSha256: "d1ce9a8a295488c7"
 slug: "/pl/docs/tutorials/verified-data-structure"
 ---
 
@@ -37,21 +37,21 @@ W tym miejscu `SortedList<T>` jest uściśleniem typu `List<T>` — kompilator w
 ## 2. Konstrukcja {#2-construction}
 
 ```verum
-fn empty<T: Ord>() -> SortedList<T>
+public fn empty<T: Ord>() -> SortedList<T>
     where ensures is_sorted(result)
 {
     // Pusto spełnione (vacuously true): pusta lista nie ma sąsiednich par.
     List.new()
 }
 
-fn singleton<T: Ord>(x: T) -> SortedList<T>
+public fn singleton<T: Ord>(x: T) -> SortedList<T>
     where ensures is_sorted(result)
 {
     [x]
 }
 ```
 
-Kompilator sprawdza obie klauzule `ensures`. Pusto spełnione kwantyfikatory rozstrzygają się natychmiast — pierwszy dowód zajmuje solverowi ~8 ms.
+Kompilator sprawdza obie klauzule `ensures`. Pusto spełnione kwantyfikatory rozstrzygają się natychmiast.
 
 ## 3. Wstawianie {#3-insertion}
 
@@ -59,7 +59,7 @@ Trudniejszy przypadek. Musimy udowodnić, że wstawienie elementu na właściwą
 
 ```verum
 @verify(formal)
-fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
+public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == xs.len() + 1
 {
@@ -86,7 +86,7 @@ Backend SMT uzyskuje to z następujących faktów:
 
 ```verum
 @verify(formal)
-fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
+public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
     where ensures is_sorted(result.0),
           ensures result.0.len() == xs.len() - 1
@@ -103,7 +103,7 @@ Warunek wstępny `0 <= index < xs.len()` gwarantuje bezpieczeństwo indeksowania
 
 ```verum
 @verify(formal)
-fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
+public fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
     where ensures is_sorted(result),
           ensures result.len() == a.len() + b.len()
 {
@@ -129,14 +129,24 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
         }
     }
     while i < a.len()
+        invariant 0 <= i && i <= a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant i == a.len() || j == b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in i..a.len(). out[k] <= a[m]
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases a.len() - i
     {
         out.push(a[i]);
         i += 1;
     }
     while j < b.len()
+        invariant i == a.len()
+        invariant 0 <= j && j <= b.len()
+        invariant out.len() == i + j
         invariant is_sorted(&out)
+        invariant forall k in 0..out.len(). forall m in j..b.len(). out[k] <= b[m]
         decreases b.len() - j
     {
         out.push(b[j]);
@@ -146,63 +156,73 @@ fn merge<T: Ord>(a: SortedList<T>, b: SortedList<T>) -> SortedList<T>
 }
 ```
 
-To właśnie niezmienniki pętli wykonują zasadniczą pracę. Kolejne wiersze kodują:
-1. Indeksy pętli mieszczą się w granicach.
-2. Długość listy wynikowej jest sumą przetworzonych indeksów.
+To właśnie niezmienniki pętli wykonują zasadniczą pracę. Każda pętla przenosi fakty indukcyjne potrzebne do zachowania zarówno `is_sorted(&out)`, jak i `out.len() == i + j`:
+1. Indeksy pętli mieszczą się w granicach (`0 <= i <= a.len()`, `0 <= j <= b.len()`), a po zakończeniu głównej pętli co najmniej jedno wejście zostało wyczerpane (`i == a.len() || j == b.len()`).
+2. Długość listy wynikowej równa się sumie przetworzonych indeksów (`out.len() == i + j`).
 3. Lista wynikowa jest dotychczas posortowana.
-4. Każdy element na liście wynikowej jest ≤ od każdego jeszcze nieprzetworzonego elementu z `a`.
-5. To samo dla `b`.
+4. Każdy element na liście wynikowej jest ≤ od każdego jeszcze nieprzetworzonego elementu z `a` (oraz z `b`, dopóki `b` może mieć jeszcze pozostałe elementy).
 
-Mając wszystkie pięć niezmienników, solver potrafi rozstrzygnąć warunek końcowy. Bez (4) i (5) nie jest w stanie — dopisanie ostatniego elementu pozostawiłoby nieudowodnioną relację sąsiedztwa.
+Obie pętle końcowe również muszą zachowywać niezmienniki długości i ograniczenia górnego — bez nich solver nie potrafi rozstrzygnąć `result.len() == a.len() + b.len()` ani udowodnić, że każdy dopisywany element ogona pozostaje ≥ od poprzedniego maksimum w `out`.
 
 ## 6. Testy {#6-tests}
 
+`verum test` wyszukuje funkcje najwyższego poziomu `@test` oraz `@property` w plikach `.vr` pod `tests/`. Utwórz `tests/sorted_list_test.vr`:
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.*;
+// tests/sorted_list_test.vr
+mount my_cog.sorted_list.{SortedList, is_sorted, empty, insert, merge};
 
-    @test
-    fn insert_preserves_sort() {
-        let xs: SortedList<Int> = empty();
-        let xs = insert(xs, 3);
-        let xs = insert(xs, 1);
-        let xs = insert(xs, 2);
-        assert(is_sorted(&xs));
-        assert_eq(xs, [1, 2, 3]);
-    }
+@test
+fn insert_preserves_sort() {
+    let xs: SortedList<Int> = empty();
+    let xs = insert(xs, 3);
+    let xs = insert(xs, 1);
+    let xs = insert(xs, 2);
+    assert(is_sorted(&xs));
+    assert_eq(xs, [1, 2, 3]);
+}
 
-    @test
-    fn merge_produces_sorted() {
-        let a: SortedList<Int> = [1, 3, 5];
-        let b: SortedList<Int> = [2, 4, 6];
-        let c = merge(a, b);
-        assert_eq(c, [1, 2, 3, 4, 5, 6]);
-    }
+@test
+fn merge_produces_sorted() {
+    let a: SortedList<Int> = [1, 3, 5];
+    let b: SortedList<Int> = [2, 4, 6];
+    let c = merge(a, b);
+    assert_eq(c, [1, 2, 3, 4, 5, 6]);
+}
 
-    @property
-    fn insert_preserves_sort_forall(xs: SortedList<Int>, x: Int) {
-        let ys = insert(xs.clone(), x);
-        assert(is_sorted(&ys));
-        assert_eq(ys.len(), xs.len() + 1);
-    }
+@property
+fn insert_preserves_sort_forall(raw: List<Int>, x: Int) {
+    let xs: SortedList<Int> = raw.sorted();
+    let ys = insert(xs.clone(), x);
+    assert(is_sorted(&ys));
+    assert_eq(ys.len(), xs.len() + 1);
 }
 ```
 
-Testy własności są szczególnie wartościowe dla kodu wykorzystującego typy uściślające — weryfikują dowody solvera na losowych danych wejściowych.
+Zauważ, że `insert_preserves_sort_forall` generuje zwykłą listę `List<Int>` i sortuje ją przed wywołaniem `insert`. Runner `@property` automatycznie wyprowadza ograniczone generatory dla liczbowych uściśleń `Int` (takich jak `Int{ it >= 0 && it <= 100 }`), natomiast strukturalne predykaty kolekcji, takie jak `is_sorted(self)`, przechodzą na generację bez ograniczeń, jeśli zostaną umieszczone bezpośrednio na parametrze — skonstruowanie poprawnej `SortedList<Int>` z wygenerowanej `List<Int>` gwarantuje, że każdy próbkowany przypadek spełnia warunek wstępny i redukuje się czysto.
 
 ## 7. Uruchomienie {#7-run}
 
+Uruchom weryfikację formalną poleceniem `verum verify`, a testy jednostkowe i własnościowe poleceniem `verum test`:
+
 ```bash
+$ verum verify
+   [verify] sorted_list.empty      ✓ (formal)
+   [verify] sorted_list.singleton  ✓ (formal)
+   [verify] sorted_list.insert     ✓ (formal)
+   [verify] sorted_list.remove_at  ✓ (formal)
+   [verify] sorted_list.merge      ✓ (formal)
+
 $ verum test
-   [verify] SortedList.insert      ✓ (formal,  14 ms)
-   [verify] SortedList.remove_at   ✓ (formal,   9 ms)
-   [verify] SortedList.merge       ✓ (formal, 210 ms)
-   test tests.insert_preserves_sort          ... ok
-   test tests.merge_produces_sorted          ... ok
-   test tests.insert_preserves_sort_forall   ... ok (100 cases)
-   all 3 tests passed
+running 3 tests (tier=aot, threads=2)
+test sorted_list_test::insert_preserves_sort         ... ok
+test sorted_list_test::merge_produces_sorted         ... ok
+test sorted_list_test::insert_preserves_sort_forall  ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 3 total
 ```
+
+Domyślnie `@property` uruchamia 256 wygenerowanych przypadków (konfigurowalne przez `[test].proptest_cases` w `verum.toml` lub `@property(runs = ...)`).
 
 ## Rozwiązywanie problemów {#troubleshooting}
 

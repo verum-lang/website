@@ -4,7 +4,7 @@ title: Kanıt onarımı
 description: "Verum belgeleri: Kanıt onarımı."
 locale: "tr"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/tr/docs/tooling/proof-repair"
 ---
 
@@ -46,7 +46,7 @@ Motor her tür için 1–4 adet sıralı **onarım önerisi** yayar. Her
 - `applicability` — `machine_applicable` / `maybe_incorrect` /
   `has_placeholders` / `speculative`.
 - `score` — `[0, 1]` aralığında olasılık puanı.
-- `doc_link` — isteğe bağlı derin bağlantı.
+- `doc_link` — isteğe bağlı sembolik başvuru URI'si (atlanırsa `null`).
 
 ## Alt komut {#subcommand}
 
@@ -93,6 +93,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -111,6 +114,15 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="Yer tutucu doc_link URI'leri"}
+`DefaultRepairEngine` tarafından yayılan `doc_link` dizgeleri (örneğin
+`https://docs.verum.lang/kernel/k-refine`), bu sitedeki canlı web URL'leri
+değil, sembolik kural başvuru URI'leridir. Verum çekirdek kurallarının canlı
+belgelendirmesi için
+[Doğrulama → Güvenilir çekirdek](/tr/docs/verification/trusted-kernel)
+sayfasına bakın.
+:::
 
 ## Doğrulama sözleşmesi — `verum proof-repair` {#validation-contract}
 
@@ -155,10 +167,10 @@ herhangi bir negatif oluşumdan `False` türetir).
    `has_placeholders`) — özyinelemeli türü kesin pozitif bir
    konuma taşıyın (her okun sağına, asla işlev türünde bir
    argümanın içine değil).
-2. **`@coinductive` olarak dönüştür** (puan 0.35, `speculative`) —
+2. **Türü eş-endüktif (coinductive) olarak bildirin** (puan 0.35, `speculative`) —
    iyi temelli (well-founded) yerine üretken bir öz-başvuru
-   istiyorsanız, bunun yerine türü eş-endüktif (coinductive) olarak
-   bildirin.
+   istiyorsanız, endüktif bir bildirim yerine `coinductive` anahtar
+   sözcüğünü (`type T is coinductive { ... };`) kullanın.
 
 ### `universe` {#universe}
 
@@ -174,8 +186,12 @@ K-FwAx yalnızca `Prop` türündeki çerçeve aksiyomu gövdelerini
 kabul eder. Başka herhangi bir şey kullanıcıların keyfi
 hesaplanabilir işlevler koyutlamasına izin verir.
 
-1. **`Prop` değerli yüklem olarak yeniden düzenle** VEYA
-2. Tanımsal bir bağlama istiyorsanız **`@def` düzeyine indirge**.
+1. **`Prop` değerli yüklem olarak yeniden düzenleyin** veya
+2. Hesaplanabilir bir tanım istiyorsanız `axiom` bildirimi yerine
+   **olağan bir tanımsal bağlama (`fn`, `const` veya `type`) kullanın**.
+   (Not: `DefaultRepairEngine` tarafından yayılan ham yorum parçacığı
+   kısa yol düzyazısı olarak `@def` kullanır; Verum'da `@def` özniteliği
+   yoktur.)
 
 ### `adjunction` {#adjunction}
 
@@ -197,8 +213,13 @@ K-Adj-Unit / K-Adj-Counit, α ⊣ ε gidiş-dönüş özdeşliğini zorunlu kıl
 Anılan tanımlayıcı geçerli kapsamda çözümlenmiyor.
 
 1. **Bir `mount` ekle** (puan 0.8) — `mount <module>.{name};`.
-2. `verum proof-draft --suggest` aracılığıyla yakın eşleşme
-   alternatifleri için **öneri motorunu sorgula**.
+2. Derecelendirilmiş yardımcı sav/taktik adayları için
+   `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>`
+   komutunu kullanarak **`verum proof-draft` aracını sorgulayın** (puan 0.5,
+   `speculative`) (not: `DefaultRepairEngine` tarafından yayılan ham yorum
+   parçacığı geçerli bir CLI bayrağı olmayan yer tutucu bir
+   `verum proof-draft --suggest` ipucu yazdırır; bkz.
+   [Kanıt taslağı oluşturma](/tr/docs/tooling/proof-drafting)).
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -227,8 +248,9 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-Kullanıcı kod eylemi üzerinde "More info" seçeneğini seçtiğinde
-her önerideki belge bağlantısı tarayıcıda açılır.
+Her öneri, IDE kod eylemi işlemesi için `snippet`, `rationale`,
+`applicability` ve `score` alanlarının yanında bir `doc_link` alanı
+(`null` veya sembolik bir kural başvuru URI'si) taşır.
 
 ## Özel onarım motorları oluşturma {#composing-custom-repair-engines}
 

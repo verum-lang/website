@@ -5,7 +5,7 @@ description: "Subsistem konfigurasi agnostik-format — pusat ConfigValue, Forma
 status: regression-only
 locale: "id"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "21dbb9d503dc7154"
+canonicalSha256: "db2c7ef5278a5ef8"
 slug: "/id/docs/stdlib/configuration"
 ---
 
@@ -180,7 +180,7 @@ Ketika `policy` bernilai `Accept` atau `AcceptWithWarnings`, fitur yang tidak ad
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | String RFC 3339 (`coerced_to: "string"`). |
 | `ConfigDuration` | `has_duration` | Teks durasi ringkas (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
 | `ConfigTagged(tag, payload)` | *(selalu lossy)* | Melepas tag dan secara rekursif mengkoersi `payload` (`coerced_to: "untagged-payload"`). |
-| `ConfigArray` heterogen | `has_heterogeneous_arrays` | Larik string `type_name` elemen (`coerced_to: "string-array"`). |
+| `ConfigArray` heterogen | `has_heterogeneous_arrays` | Larik nilai elemen yang dijadikan string melalui `stringify_config_value` (`""` untuk null, `"true"`/`"false"` untuk boolean, teks desimal untuk int/float, teks mentah untuk string, Base64 untuk bita, RFC 3339 untuk temporal, teks ringkas untuk durasi, muatan tak bertag untuk nilai bertag, `[a, b]` untuk larik bersarang, dan `{k=v}` untuk tabel bersarang; `coerced_to: "string-array"`). |
 
 ## Adaptor format bawaan {#built-in-format-adapters}
 

@@ -4,7 +4,7 @@ title: "Program çıkarımı"
 description: "Yapıcı kanıtların Curry-Howard yükseltmesiyle çalıştırılabilir koda (Verum / OCaml / Lean / Coq) dönüştürülmesi ve realize= üzerinden yerel bağlama sarmalayıcıları."
 locale: "tr"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "1a1cc38e8f8c9352"
+canonicalSha256: "ff13958d58c250a6"
 slug: "/tr/docs/verification/program-extraction"
 ---
 
@@ -13,9 +13,9 @@ slug: "/tr/docs/verification/program-extraction"
 `verum extract`, projenizdeki her `@extract` / `@extract_witness` /
 `@extract_contract` işaretçisini tarar ve işaretlenen her bildirimin
 **hesaplama içeriğini** çalıştırılabilir hedef dil kodu olarak yayar.
-Harici bir kanıtlayıcı tarafından yeniden denetlenmek üzere *kanıt
-sertifikaları* yayan `verum export` komutunun işlemsel tamamlayıcısıdır;
-ikisi birlikte Verum'dan dış ortama aktarım yüzeyinin tamamını kapsar.
+`typed-ir` ve `owl2-fs` dışa aktarırken dış kanıt yardımcısı sertifika
+biçimlerini çıkış kodu `106` ile reddeden `verum export` komutunun
+işlemsel tamamlayıcısıdır (bkz. [Kanıt dışa aktarımı](./proof-export.md)).
 
 ## 1. Kuramsal temel — Curry-Howard karşılığı {#1-theoretical-underpinning-the-curry-howard-correspondence}
 
@@ -83,7 +83,9 @@ hesaplama içeriğine sahip olduğu durumlarda kullanın:
 
 ```verum
 @extract
-public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
+public fn factorial(n: Int { self >= 0 }) -> Int
+    ensures result >= 1
+{
     if n == 0 { 1 } else { n * factorial(n - 1) }
 }
 ```
@@ -102,16 +104,16 @@ hedef dosyada yeniden yayılmaz, Verum doğrulama merdiveninde
 
 ```verum
 @extract_witness(coq)
-public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n &&
-                            (result + 1) * (result + 1) > n })
+public theorem isqrt(n: Int { self >= 0 }) -> Int
+    ensures result * result <= n
+    ensures (result + 1) * (result + 1) > n
 {
-    proof by induction(n) ...
+    proof by induction n
 }
 ```
 
 Coq çıktısı tamsayı karekökü döndüren tek bir `Definition`
-bildirimidir; `where` yan tümcesi yükümlülükleri Verum kanıt
+bildirimidir; `ensures` yan tümcesi yükümlülükleri Verum kanıt
 derleminde kalır.
 
 ### 2.3 `@extract_contract` — sözleşme koruyucu çıkarım {#2-3-extractcontract-contract-preserving-extraction}
@@ -124,7 +126,7 @@ ortamda — kullanın:
 @extract_contract(ocaml)
 public fn safe_divide(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -362,31 +364,35 @@ denetiminizde açıkça takip edin.
 
 | Eksen | `verum extract` | `verum export` |
 |-------|-----------------|----------------|
-| Çıktı | çalıştırılabilir kod | kanıt sertifikaları |
+| Çıktı | çalıştırılabilir kod / iskeleler | sürümlü türlendirilmiş IR (`typed-ir`) veya OWL 2 İşlevsel Sözdizim ontolojisi (`owl2-fs`) |
 | Varsayılan hedef | Verum (yeniden denetlenebilir) | yok (`--to` geçilmelidir) |
-| Hedefler | verum / ocaml / lean / coq | dedukti / coq / lean / agda / metamath / owl2-fs |
-| Bildirim başına sürücü | `@extract*` türlenmiş öznitelikler | tüm axiom / theorem / lemma / corollary öğelerini tarar |
-| Çıktı dizini | `extracted/` | `certificates/<format>/` |
-| Hedefte yeniden denetim | evet (Verum), kısmen (diğerleri) | evet — asıl amaç yeniden denetimdir |
+| Desteklenen hedefler | `verum` / `ocaml` / `lean` / `coq` | `typed-ir` / `owl2-fs` (dış kanıt yardımcısı biçimleri `dedukti`, `coq`, `lean`, `agda`, `metamath` yazmadan önce çıkış kodu `106` ile reddedilir) |
+| Bildirim başına sürücü | `@extract*` türlenmiş öznitelikler | tek denetlenmiş dosya (`typed-ir`) veya proje `@owl2_*` öznitelikleri (`owl2-fs`) |
+| Varsayılan çıktı yolu | `extracted/<decl>.<ext>` | `<source>.vtir` (`typed-ir`) veya `certificates/owl2-fs/export.ofn` (`owl2-fs`) |
 | `realize=` desteği | evet | hayır |
 
-**Çalıştırılabilir kod** istediğinizde `extract`, **yeniden denetlenebilir
-bir kanıt yapıtı** istediğinizde `export` kullanın.
+Doğrulanmış bildirimlerden türetilen **çalıştırılabilir kod** istediğinizde
+`verum extract` kullanın. Türlendirilmiş AST veya OWL 2 ontoloji yapıtları
+için `verum export --to typed-ir` veya `--to owl2-fs` kullanın; denetlenmiş
+yerel kanıt sertifikaları (`verum-native/1` / `.vproof`) için
+[Kanıt dışa aktarımı](./proof-export.md) ve
+[Yerel kanıt yeniden oynatma](../tooling/native-proof-replay.md)
+sayfalarına bakın.
 
 ## 8. Yaygın örüntüler ve reçeteler {#8-common-patterns-and-recipes}
 
-### 8.1 Çoklu kanıtlayıcı kanıt derlemi dağıtımı {#8-1-multi-prover-proof-corpus-deployment}
+### 8.1 Çok hedefli çıkarım {#8-1-multi-target-extraction}
 
 `@extract` işaretçilerini üst üste koyarak aynı doğrulanmış tanımı
-çoklu kanıtlayıcı içeren bir kanıt derlemine aktarın:
+birden çok hedef dile aktarın:
 
 ```verum
 @extract(verum)
 @extract(coq)
 @extract(lean)
-public theorem div_uniqueness(
+public fn safe_div(
     a: Int,
-    b: Int { b != 0 }
+    b: Int { self != 0 }
 ) -> Int { a / b }
 ```
 
@@ -394,9 +400,9 @@ CI ardışık düzeni:
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/div_uniqueness.v
-lake build build/extracted/div_uniqueness.lean
-verum check build/extracted/div_uniqueness.vr
+coqc build/extracted/safe_div.v
+lake build build/extracted/safe_div.lean
+verum check build/extracted/safe_div.vr
 ```
 
 ### 8.2 İyileştirme koruyucu FFI dışa aktarımı {#8-2-refinement-preserving-ffi-export}
@@ -408,7 +414,7 @@ denetimine dönüşmesi için `@extract_contract` kullanın:
 @extract_contract(ocaml)
 public fn rope_index(
     r: Rope,
-    i: Int { 0 <= i && i < r.len() }
+    i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
 

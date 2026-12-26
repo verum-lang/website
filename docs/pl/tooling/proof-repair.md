@@ -4,7 +4,7 @@ title: Naprawa dowodów
 description: "Dokumentacja Verum: Naprawa dowodów."
 locale: "pl"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/pl/docs/tooling/proof-repair"
 ---
 
@@ -44,7 +44,7 @@ naprawy**. Każda sugestia zawiera:
 - `applicability` — `machine_applicable` / `maybe_incorrect` /
   `has_placeholders` / `speculative`.
 - `score` — prawdopodobieństwo z przedziału `[0, 1]`.
-- `doc_link` — opcjonalny link bezpośredni.
+- `doc_link` — opcjonalny symboliczny URI odniesienia (`null`, gdy pominięty).
 
 ## Podpolecenie {#subcommand}
 
@@ -92,6 +92,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -110,6 +113,14 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="Zastępcze identyfikatory URI w doc_link"}
+Napisy `doc_link` emitowane przez `DefaultRepairEngine` (na przykład
+`https://docs.verum.lang/kernel/k-refine`) są symbolicznymi identyfikatorami
+URI odwołującymi się do reguł, a nie aktywnymi adresami URL tej witryny.
+Aktualną dokumentację reguł jądra Verum znajdziesz w rozdziale
+[Weryfikacja → Zaufane jądro](/pl/docs/verification/trusted-kernel).
+:::
 
 ## Kontrakt walidacji — `verum proof-repair` {#validation-contract}
 
@@ -153,9 +164,10 @@ wyprowadza `False` z dowolnego wystąpienia negatywnego).
    `has_placeholders`) — przenieś typ rekurencyjny na pozycję ściśle
    pozytywną (na prawo od każdej strzałki, nigdy wewnątrz argumentu o
    typie funkcyjnym).
-2. **Konwersja na `@coinductive`** (ocena 0.35, `speculative`) — jeśli
+2. **Zadeklaruj typ jako koindukcyjny** (ocena 0.35, `speculative`) — jeśli
    chcesz produktywnego (zamiast dobrze ufundowanego) odwołania do
-   samego siebie, zadeklaruj ten typ jako koindukcyjny.
+   samego siebie, użyj słowa kluczowego `coinductive`
+   (`type T is coinductive { ... };`) zamiast deklaracji indukcyjnej.
 
 ### `universe` {#universe}
 
@@ -170,8 +182,11 @@ Reguła K-FwAx dopuszcza jedynie ciała aksjomatów szkieletu typu `Prop`.
 Cokolwiek innego pozwoliłoby użytkownikom postulować dowolne funkcje
 obliczalne.
 
-1. **Przeformułowanie na predykat o wartościach w `Prop`** LUB
-2. **Obniżenie do `@def`**, jeśli chcesz wiązania definicyjnego.
+1. **Przeformułowanie na predykat o wartościach w `Prop`** lub
+2. **Użycie zwykłego wiązania definicyjnego** (`fn`, `const` lub `type`)
+   zamiast deklaracji `axiom`, jeśli chcesz definicji obliczalnej.
+   (Uwaga: surowy fragment komentarza emitowany przez `DefaultRepairEngine`
+   używa `@def` jako skrótu opisowego; Verum nie posiada atrybutu `@def`.)
 
 ### `adjunction` {#adjunction}
 
@@ -194,8 +209,12 @@ Typ wywnioskowany i typ oczekiwany różnią się.
 Wskazany identyfikator nie rozwiązuje się w bieżącym zasięgu.
 
 1. **Dodanie instrukcji `mount`** (ocena 0.8) — `mount <module>.{name};`.
-2. **Odpytanie silnika sugestii** o bliskie alternatywy poprzez
-   `verum proof-draft --suggest`.
+2. **Odpytanie `verum proof-draft`** (ocena 0.5, `speculative`) o
+   uszeregowane propozycje lematów/taktyk za pomocą
+   `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>`
+   (uwaga: surowy fragment komentarza emitowany przez `DefaultRepairEngine`
+   wypisuje zastępczą wskazówkę `verum proof-draft --suggest`, która nie
+   jest poprawną flagą CLI; zobacz [Szkicowanie dowodów](/pl/docs/tooling/proof-drafting)).
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -224,8 +243,9 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-Link `doc_link` w każdej sugestii otwiera się w przeglądarce, gdy
-użytkownik wybierze „Więcej informacji” w akcji kodu.
+Każda sugestia zawiera pole `doc_link` (`null` lub symboliczny URI odniesienia
+do reguły) obok pól `snippet`, `rationale`, `applicability` oraz `score`
+na potrzeby renderowania akcji kodu w IDE.
 
 ## Komponowanie własnych silników naprawczych {#composing-custom-repair-engines}
 

@@ -4,7 +4,7 @@ title: Danh sách cầu nối Diakrisis
 description: "Bề mặt ranh giới tin cậy — các thừa nhận tường minh có tên đưa các kết quả lý thuyết kiểu bị chặn bởi bản tiền ấn vào nhân Verum."
 locale: "vi"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "cdbc499168dc16f0"
+canonicalSha256: "974777c061c63547"
 slug: "/vi/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -238,24 +238,29 @@ per-theorem footprint:
   ...
 ```
 
-## Hệ quả đa định dạng {#cross-format-implications}
+## Ranh giới xuất chứng minh ngoài {#foreign-proof-export-boundary}
 
-Đường ống xuất chứng minh năm định dạng (`verum_codegen::proof_export`)
-phát sinh các biểu thức **Lean 4 / Coq / Agda / Dedukti / Metamath** cho
-mọi định lý có thể xuất được. Các thừa nhận cầu nối xuất hiện trong biểu
-thức được xuất ra dưới dạng:
+`verum export` hiện **từ chối** các đích chứng minh ngoài (`lean`, `coq`,
+`agda`, `dedukti` và `metamath`) trước khi tạo hoặc chỉnh sửa tệp đầu ra
+(mã thoát `106`), vì phép dịch dự án bảo toàn chính xác phát biểu hiện chưa
+được bật. Xem [Xuất chứng minh](proof-export.md) để biết các yêu cầu tiếp
+nhận và những đích hiện đang bật (`typed-ir` và `owl2-fs`).
 
-| Định dạng | Thừa nhận cầu nối được hạ tầng thành |
+Bên trong các thành phần kết xuất nội bộ `verum_codegen::proof_export`,
+các thừa nhận cầu nối được biểu diễn dưới dạng giả định tường minh ở cấp đích
+thay vì dẫn xuất ẩn:
+
+| Trình kết xuất đích | Biểu diễn của một thừa nhận cầu nối |
 |---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` (với thuộc tính `@axiom`) |
-| Coq | `Axiom diakrisis_16_10 : ...` (`Admitted.` ở cấp mô-đun) |
+| Lean 4 | `axiom diakrisis_16_10 : ...` |
+| Coq | `Axiom diakrisis_16_10 : ...` |
 | Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (không có thân — ký hiệu của Dedukti) |
-| Metamath | `$a` (bước tiên đề) tại nhãn tương ứng |
+| Dedukti | `diakrisis_16_10 : ...` (ký hiệu không thân) |
+| Metamath | Phát biểu tiên đề `$a` tại nhãn tương ứng |
 
-Các trình xác minh tuyến dưới nhìn thấy cùng một bề mặt ranh giới tin
-cậy như kiểm toán viên Verum — mọi phép xác minh bên ngoài đều xác thực
-lại chứng minh theo đúng các thừa nhận cầu nối đó.
+Cho đến khi việc xuất chứng minh ngoài đáp ứng đầy đủ tính bảo toàn phát
+biểu và phát lại bằng trình kiểm tra đích, `verum audit --bridge-admits` là
+dấu vết kiểm toán có thẩm quyền cho các giả định cầu nối.
 
 ## Nâng cấp cầu nối thành thuật toán cấu trúc {#v3-promotion-roadmap}
 
@@ -267,18 +272,16 @@ thành một thuật toán bên trong nhân là một thay đổi cục bộ:
    đều hoàn tất mà không cần gọi `audit.record`.
 3. Trình duyệt `verum audit --bridge-admits` báo cáo `0` cho cầu nối đã
    được giải quyết.
-4. Các tệp trình xác minh bên ngoài được phát sinh qua `proof_export`
-   không còn tham chiếu đến tiên đề tương ứng — `axiom` của Lean trở
-   thành `theorem`, `Admitted` của Coq trở thành `Qed`, `postulate` của
-   Agda trở thành một định nghĩa.
+4. Các dấu vết kiểm toán tuyến dưới và bất kỳ trình xuất chứng minh ngoài
+   nào trong tương lai không còn mang giả định cầu nối cho quy tắc đó.
 
 Ranh giới tin cậy thu hẹp đơn điệu.
 
 ## Báo cáo kiểm toán {#audit-reports}
 
-Phép kiểm toán `bridge-admits` tạo ra JSON có thể phân tích tự động tại
-`audit-reports/bridge-admits.json` (schema_v=1) khi được gọi với
-`--format json`. Mẫu:
+Phép kiểm toán `bridge-admits` phát ra JSON có thể phân tích tự động
+(`schema_version: 1`) ra đầu ra chuẩn khi được gọi với `--format json`
+(có thể chuyển hướng tới một tệp như `audit-reports/bridge-admits.json`). Mẫu:
 
 ```json
 {
@@ -315,5 +318,5 @@ Tiêu thụ trong CI:
 
 - [Nhân tin cậy](trusted-kernel.md) — tài liệu tham chiếu quy tắc K lõi
 - [Trung thực chứng minh](proof-honesty.md) — kiểm toán thân định lý trên toàn kho ngữ liệu
-- [Xuất chứng minh](proof-export.md) — phát sinh xác minh chéo năm định dạng
+- [Xuất chứng minh](proof-export.md) — các đích xuất đang bật, từ chối đích chứng minh ngoài và ranh giới chứng chỉ
 - [Tiên đề khuôn khổ](framework-axioms.md) — quy kết `@framework(name, "citation")`

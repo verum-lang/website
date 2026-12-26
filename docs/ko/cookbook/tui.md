@@ -3,7 +3,7 @@ title: Elm 루프를 이용한 간단한 TUI
 description: Model / update / view — core.term으로 만드는 대화형 카운터입니다.
 locale: "ko"
 canonicalId: "cookbook/tui"
-canonicalSha256: "a7f49f744395e277"
+canonicalSha256: "855502c851096642"
 slug: "/ko/docs/cookbook/tui"
 ---
 
@@ -121,8 +121,9 @@ $ verum run --release
 터미널 입력(키보드, 마우스, 크기 변경, 붙여넣기, 포커스)은
 `handle_event(&self, event: Event) -> Maybe<Self.Msg>`를 통해 전달됩니다.
 시간 기반 및 스트림 기반 소스는 `subscriptions(&self) -> Subscription<Self.Msg>`와
-함께 `core.term.app.subscription.interval(1.secs(), on_tick)`, `every`,
-`once`, `sub_from_stream`, `sub_batch`를 사용합니다.
+함께 `core.term.app.subscription.{interval, every, once, from_stream, batch}`
+(`core.term.app`에서 `interval`, `every`, `once`, `sub_from_stream`,
+`sub_batch`로 재내보냄)를 사용합니다.
 
 ### 위젯 배치 {#layering-widgets}
 

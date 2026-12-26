@@ -4,7 +4,7 @@ title: "證明"
 description: "Verum 文件：證明。"
 locale: "zh-tw"
 canonicalId: "verification/proofs"
-canonicalSha256: "f51d4da76e665320"
+canonicalSha256: "c7ec3f77159fe006"
 slug: "/zh-tw/docs/verification/proofs"
 ---
 
@@ -65,7 +65,7 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 | `contradiction` | 從假設集合推導出矛盾（false） |
 | `induction x`   | 對 `x` 進行結構歸納 |
 | `cases x`       | 對 `x` 進行分情況討論 |
-| `rewrite [= lemma]` | 使用引理進行改寫 |
+| `rewrite lemma` / `rewrite < lemma` | 使用引理進行改寫（可選的 `<` 可反轉方向；可選的 `at h` 可鎖定特定假設；`rw` 為簡寫） |
 | `unfold name`   | 展開定義 |
 | `apply lemma`   | 套用具名引理 |
 | `exact term`    | 使用給定項關閉目標 |
@@ -96,11 +96,11 @@ focus(n) { T }               // 僅對第 n 個目標套用 T
 have   h : T by ...          // 引入帶有證明的區域假設
 show   goal                  // 斷言正在證明的目標
 suffices T by ...            // 歸約為證明 T
-obtain (a, b) by ex          // 解構存在量詞
+obtain (a, b) from ex        // 解構存在量詞
 qed                          // 關閉目前目標（終結）
 ```
 
-使用者可透過 `@tactic meta fn` 擴充此集合（見下文**策略擴充性**）。
+使用者可透過 `tactic` 宣告關鍵字擴充此集合（見下文**策略擴充性**）。
 
 ## `calc` —— 等式推導 {#calc-equational-reasoning}
 
@@ -123,11 +123,11 @@ theorem sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n+1) / 2 {
 
 ## 機器檢查 {#machine-checking}
 
-每一個證明項——無論是手動撰寫、由策略產生，或是從 SMT 憑證生成——都會送達 **`verum_kernel`**，也就是 LCF 風格的可信檢查器。可信核心會針對每個 `CoreTerm` 建構子使用對應的型別規則重新檢查該證明項是否符合其宣告型別——包含 Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom，再加上 Diakrisis ε/α 與模態及凝聚（cohesive，∫ ⊣ ♭ ⊣ ♯）算子。完整的規則分類列舉了 38 條具名核心規則（`proof_tree.rs::full_list()` 中的 `KernelRule`）；完整清單與確切的強制執行邊界請參閱[可信核心](/zh-tw/docs/architecture/trusted-kernel)（具名的 `HComp` 與 `Glue` 目前會回傳 `UnsupportedCubical`，而 `replay_smt_cert` 在逐規則檢查重建尚未就緒前，會先驗證憑證封套與驗證義務雜湊，再回傳 `KernelError::UnsupportedSmtCertificate`）。可攜式閉合證明重播（`verum-native/1` 以及可選啟用的 `verum-native-funext/1`）會透過 `verum_proof` 的雙重替換＋正規化求值（NbE）檢查器執行，而精確的頂層定理（包含透過 `law(j)` 實例化的僅限 meta 之二階相依律假設 `fn<i: meta X>() -> E(...)`）則透過 `verum_source_proof` 進行繁飾。
+每一個證明項——無論是手動撰寫、由策略產生，或是從 SMT 憑證生成——都會送達 **`verum_kernel`**，也就是 LCF 風格的可信檢查器。可信核心會針對每個 `CoreTerm` 建構子使用對應的型別規則重新檢查該證明項是否符合其宣告型別——包含 Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom，再加上 Diakrisis ε/α 與模態及凝聚（cohesive，∫ ⊣ ♭ ⊣ ♯）算子。完整的規則分類列舉了 38 條具名核心規則（`proof_tree.rs::full_list()` 中的 `KernelRule`）；完整清單與確切的強制執行邊界請參閱[可信核心](/zh-tw/docs/architecture/trusted-kernel)（具名的 `HComp` 與 `Glue` 目前會回傳 `UnsupportedCubical`，而 `replay_smt_cert` 在逐規則檢查重建尚未就緒前，會先驗證憑證封套與驗證義務雜湊，再回傳 `Err(KernelError.UnsupportedSmtCertificate)`——SMT 憑證在核心內不會獲得信任或重播）。可攜式閉合證明重播（`verum-native/1` 以及可選啟用的 `verum-native-funext/1`）會透過 `verum_proof` 的雙重替換＋正規化求值（NbE）檢查器執行，而精確的頂層定理（包含透過 `law(j)` 實例化的僅限 meta 之二階相依律假設 `fn<i: meta X>() -> E(...)`）則透過 `verum_source_proof` 進行繁飾。
 
 正因如此，策略位於 Verum 可信計算基（TCB）的*外部*——有缺陷的策略要麼無法建構證明項，要麼會建構出型別錯誤的證明項而被核心拒絕；它絕不可能讓錯誤的定理蒙混過關。
 
-`@verify(certified)` 還會透過正交驗證技術執行交叉驗證（透過 `verum_smt::backend_switcher` 中的 `solve_cross_validate`），並在成功時輸出一個 `.verum-cert` 檔案，其中攜帶證明項以及其框架公理相依清單。完整規則集合請參閱**[架構 → 可信核心](/zh-tw/docs/architecture/trusted-kernel)**，而假設結果如何在憑證封套中呈現則請參閱**[框架公理](/zh-tw/docs/verification/framework-axioms)**。
+`@verify(certified)` 還會透過正交驗證技術執行交叉驗證（透過 `verum_smt::backend_switcher` 中的 `solve_cross_validate`）以及核心形成檢查。封閉的原生證明憑證使用透過 `verum check-proof` 重新檢查的 `.vproof` / `verum-native/1` 格式。請注意 `verum export` 支援 `typed-ir` 與 `owl2-fs`，並會在寫入任何檔案之前以結束代碼 `106` 拒絕外部證明輔助器格式（Lean、Coq、Agda、Dedukti、Metamath）——請參閱[證明匯出](./proof-export.md)。完整規則集合請參閱**[架構 → 可信核心](/zh-tw/docs/architecture/trusted-kernel)**，而假設結果如何在語料庫間進行稽核則請參閱**[框架公理](/zh-tw/docs/verification/framework-axioms)**。
 
 ## 攜帶證明位元組碼 {#proof-carrying-bytecode}
 
@@ -169,8 +169,8 @@ lemma map_length<A, B>(xs: List<A>, f: fn(A) -> B):
 ```verum
 lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
     proof by cases x {
-        case None    => qed
-        case Some(n) => qed
+        case Maybe.None    => qed
+        case Maybe.Some(n) => qed
     }
 }
 ```
@@ -189,16 +189,25 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## 策略擴充性 {#tactic-extensibility}
 
-使用者可以透過 `meta fn` 定義自訂策略（見**[超程式設計](/zh-tw/docs/language/meta/overview)**）：
+使用者可以使用 `tactic` 宣告關鍵字（`grammar/verum.ebnf` 的 `tactic_decl`）定義可重用的自訂策略：
 
 ```verum
-@tactic
-meta fn my_tactic(goal: quote) -> quote { ... }
+tactic ring_then_smt() {
+    first {
+        ring;
+        simp;
+        smt
+    }
+}
 
-theorem foo() -> ... {
-    by my_tactic;
+theorem add_mul_comm(a: Int, b: Int, c: Int):
+    a * (b + c) == a * b + a * c
+{
+    proof by ring_then_smt()
 }
 ```
+
+關於參數化策略、組合子代數、後設程式設計原語與標準策略程式庫（`core.proof.tactics`），請參閱**[策略 DSL](./tactic-dsl.md)**。
 
 ## 延伸閱讀 {#see-also}
 

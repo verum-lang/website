@@ -4,7 +4,7 @@ title: "SMT Yönlendirmesi"
 description: "Verum dokümantasyonu: SMT Yönlendirmesi."
 locale: "tr"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "287184286f30d7a5"
+canonicalSha256: "5fce98da43f8c77d"
 slug: "/tr/docs/verification/smt-routing"
 ---
 
@@ -85,10 +85,14 @@ Zaman aşımı çarpanı: temelin 2 katı. Güvenlik açısından kritik kodlar 
 
 ### `@verify(certified)` — portföy artı dikey çapraz doğrulama {#verify-certified-portfolio-plus-orthogonal-cross-validation}
 
-`thorough` çalıştırır ve ek olarak ortaya çıkan kanıtı dikey (ortogonal) bir
-teknikle yeniden denetler. Uyuşmazlık kesin bir derleme hatasıdır. Ortaya
-çıkan kanıt terimi VBC arşivine dışa aktarılabilir bir sertifika (Coq /
-Lean / Dedukti / Metamath) olarak gömülür.
+`thorough` çalıştırır ve ek olarak ortaya çıkan yükümlülüğü dikey
+(ortogonal) bir teknikle (`solve_cross_validate`) yeniden denetler.
+Uyuşmazlık kesin bir derleme hatasıdır. Kapalı yerel kanıt terimleri
+`verum check-proof` (`.vproof` / `verum-native/1`) aracılığıyla
+denetlenir. `verum export` komutunun `typed-ir` ve `owl2-fs` biçimlerini
+desteklediğini ve harici kanıt asistanı biçimlerini (Lean, Coq, Agda,
+Dedukti, Metamath) herhangi bir çıktı yazmadan `106` çıkış koduyla
+reddettiğini unutmayın — bkz. [Kanıt dışa aktarımı](./proof-export.md).
 Zaman aşımı çarpanı: 3×.
 
 ### `@verify(synthesize)` — sentez {#verify-synthesize-synthesis}
@@ -96,11 +100,11 @@ Zaman aşımı çarpanı: 3×.
 Yükümlülüğü bir *sentez problemi* olarak ele alır — bir belirtim verildiğinde
 doğrulayıcı, sağlanan bir terimi denetlemek yerine onu sağlayan bir terim
 üretmelidir. Yönlendirici, profili sentez yüzeyini kapsayan bir arka uca
-dağıtır. Yükümlülük en az bir `synth-fun` bildirimi (`@synth_fun` veya açık
-`SyGuSProblem` kurulumu aracılığıyla) taşımalıdır; hedef işlev imzası
-olmayan sentez istekleri sessizce sağlanabilirlik üzerinden yönlendirilmek
-yerine açık bir hatayla reddedilir. Değişmez üretimi, boşluk doldurma ve
-taktik yazımı için kullanılır.
+dağıtır. Yükümlülük açık bir `SyGuSProblem` sentez hedefi belirtimi
+taşımalıdır; hedef işlev imzası olmayan sentez istekleri sessizce
+sağlanabilirlik üzerinden yönlendirilmek yerine açık bir hatayla
+reddedilir. Değişmez üretimi, boşluk doldurma ve taktik araması için
+kullanılır.
 Zaman aşımı çarpanı: 5×.
 
 ## Sınıflandırma {#classification}
@@ -120,14 +124,18 @@ Yetkinlik yönlendiricisi her yükümlülüğü AST’sini dolaşarak sınıflan
 4. Yetkinlik tablosunda `(kuram-kümesi, tercih) → arka uç profili` eşlemesine
    bak.
 
-Son yönlendirme kararlarına ilişkin istatistikler `--report smt` ile
-yayılır:
+Toplu yönlendirme kararlarını ve kuram bazlı istatistikleri
+`verum smt-stats` (veya `verum smt-stats --json`) ile inceleyin:
 
-```
-profile                obligations   avg-ms   p95-ms   cache-hit
-arith-core                   3,281      12       48     88.2%
-strings + nlra                  502     34      120     76.1%
-portfolio                        47     56      210     50.0%
+```text
+  Strategy dispatch
+    Single-engine routing:     3783  ( 98.8%)
+    Parallel (thorough):         47  (  1.2%)
+    Cross-validated:              0  (  0.0%)
+
+  Per-theory breakdown
+    LIA        3281 goals,  100.0% solved,    12.00 ms avg
+    String      502 goals,   98.4% solved,    34.00 ms avg
 ```
 
 ## Yedekleme (Fallback) {#fallback}
@@ -135,9 +143,8 @@ portfolio                        47     56      210     50.0%
 Verum, ikincil arka uçları bir "ikinci seçenek" olarak değil, **tamamlayıcı
 bir karar yordamı portföyü** olarak ele alır. Farklı arka uçlar ayrık
 güçlere sahiptir: biri bir yükümlülükte `unknown` döndürdüğünde, diğerinin
-onu karara bağlama şansı önemli ölçüde yüksektir (stdlib doğrulama
-paketinde ölçülmüştür) ve bunun tersi de geçerlidir. Yedekleme otomatik ve
-saydamdır — kullanıcılar asla arka uçları elle seçmez.
+onu sıklıkla karara bağladığı görülür ve bunun tersi de geçerlidir.
+Yedekleme otomatik ve saydamdır — kullanıcılar asla arka uçları elle seçmez.
 
 ### İki yönlendirme düzeyi {#two-levels-of-routing}
 
@@ -152,15 +159,14 @@ tetiklenir. Ardışık düzen hedefi önce birincil arka uca gönderir. `Unknown
 durumunda yedekleme, *aynı yükümlülüğü* farklı bir karar yordamına sahip
 tamamlayıcı bir arka uca yeniden gönderir. Sonuçlar:
 
-- Herhangi bir arka uçtan `Unsat` → hedef geçerlidir; kanıt terimi hangi
-  arka ucun karar verdiğini kaydeder.
+- Herhangi bir arka uçtan `Unsat` → hedef geçerlidir; kanıt kaydı hangi
+  arka uç profilinin karar verdiğini not eder.
 - `Sat` → karşı örnek, reddet.
 - Tümü `Unknown` → `SmtTimeout`, sonraki taktiğe düşer veya kanıtlanmamış
   olarak bildirir.
 
-Sertifika tüketicileri (`verum audit --framework-axioms`, LCF yeniden
-oynatma, Coq/Lean dışa aktarma) her `SmtProof` terimindeki arka uç etiketini
-görür; böylece hangi karar yordamının sağlamlığına güvendiklerini bilirler.
+Telemetri ve zarf üstverisi karar veren arka uç etiketini korur; böylece
+denetçiler bir yükümlülüğü hangi karar yordamının düşürdüğünü bilir.
 
 ### Yedekleme tetikleyicileri {#fallback-triggers}
 
@@ -234,39 +240,42 @@ bildirim olarak gönderildiğinde anonimleştirilir.
 ## Yönlendirici, çekirdek ve TCB {#the-router-the-kernel-and-the-tcb}
 
 Yetkinlik yönlendiricisi *hangi* arka uca dağıtım yapılacağını seçer;
-sonuca *güvenilip güvenilmeyeceğine* karar vermez. Her SMT başarısı bir
-`SmtCertificate` üretir — kanıt çıkarma katmanı tarafından normalleştirilen
-arka uçtan bağımsız bir kanıt izi. Çekirdeğin `replay_smt_cert` işlevi
-sertifikadan bir `CoreTerm` tanığı yeniden oluşturur ve bu yeniden oluşturma
-güvenilir çekirdeğin içinde çalışır.
+bir çözücü sonucunu en küçük kanıt çekirdeğine kabul etmez. Bir
+`SmtCertificate` zarfı opak çözücü iz baytlarını, bir arka uç etiketini,
+bir kural etiketini ve bir yükümlülük özetini taşır. `verum_kernel` içinde
+`replay_smt_cert` bu zarf alanlarını (şema sürümü, bilinen arka uç, boş
+olmayan iz, kural etiketi ve yükümlülük özeti) doğrular ve ardından
+koşulsuz olarak `Err(KernelError.UnsupportedSmtCertificate)` döndürür —
+SMT çözücü izleri kanıt çekirdeği tarafından bağımsız olarak yeniden
+oluşturulmaz **veya** güvenilir sayılmaz.
 
-Yönlendiricinin dağıttığı her arka ucun Verum’un güvenilir hesaplama
-tabanının (TCB) **dışında** yaşamasının nedeni budur. Yönlendirilen bir
-arka uçta sahte bir `unsat` üreten bir hata, çekirdeğin yeniden
-oynatmasında başarısız olur; yanlış bir teoremi kabul edemez. Tam yapısal
-garanti için **[Mimari → güvenilir çekirdek](/tr/docs/architecture/trusted-kernel)**
+Sonuç olarak, SMT tarafından düşürülen yükümlülükler yönlendirilen çözücü
+arka ucuna ve `verum_smt::translate` çeviri katmanına duyulan güveni korur
+(`@verify(reliable)` / `@verify(certified)` altındaki çapraz doğrulama,
+çekirdekte çözücü adımlarını yeniden oynatmak yerine bağımsız uzlaşma
+gerektirerek tekil çözücü hatalarının etkisini azaltır). Bağımsız çekirdek
+kabulü, `verum check-proof` ve `verum_proof` tarafından denetlenen kapalı
+yerel kanıt terimlerine (`.vproof` / `verum-native/1`) uygulanır. Tam
+güven sınırı muhasebesi için **[Mimari → güvenilir çekirdek](/tr/docs/architecture/trusted-kernel)**
 sayfasına bakın.
 
 ## `SolverChoice` karar yüzeyi {#the-solverchoice-decision-surface}
 
-Yönlendiricinin hükmü türlenmiş bir `SolverChoice` değeridir. Varyantlar her
-dağıtım sonucunu kapsar:
+Dahili olarak `verum_smt::capability_router::SolverChoice`, her dağıtım
+sonucunu dört yönlendirme kategorisine sınıflandırır:
 
-| Varyant | Yönlendiricinin seçtiği durum |
-|---------|-------------------------------|
-| `Primary { confidence, reason }` | yükümlülük, tek bir birincil arka ucun verimli biçimde işlediği bir profille eşleşir (ör. LIA, bit vektörleri, diziler, MaxSMT, interpolasyon) |
-| `Complementary { confidence, reason }` | dizgeler, FMF, sentez, abduktif akıl yürütme, niceleyicili doğrusal olmayan aritmetik — tamamlayıcı bir arka ucun tercih edildiği profiller |
-| `Portfolio { timeout_ms, tie_breaker }` | her iki arka uç paralel başlatılır, ilk `unsat` kazanır; `tie_breaker` eşzamanlı dönüşleri sıralar |
-| `CrossValidate { strictness, ... }` | `@verify(reliable)` ve `@verify(certified)` — her iki arka uç bağımsız olarak uzlaşmalıdır, `strictness` ne kadar katı olduğunu denetler |
+| Kategori | Yönlendiricinin seçtiği durum |
+|---|---|
+| Tek birincil arka uç (`confidence`, `reason`) | Yükümlülük, birincil arka ucun verimli biçimde işlediği bir profille eşleşir (LIA, bit vektörleri, diziler, MaxSMT, interpolasyon). |
+| Tek tamamlayıcı arka uç (`confidence`, `reason`) | Tamamlayıcı arka ucun tercih edildiği dizgeler, sıralar (sequences), sonlu model bulma, sentez, abduktif akıl yürütme veya niceleyicili doğrusal olmayan aritmetik. |
+| `Portfolio { timeout_ms, tie_breaker }` | Her iki arka uç paralel çalışır ve ilk kesin yanıt kazanır; `tie_breaker` (`TieBreaker`) eşzamanlı dönüşleri sıralar. |
+| `CrossValidate { strictness, timeout_ms }` | `@verify(reliable)` ve `@verify(certified)` — her iki arka uç `CrossValidationStrictness` (`ResultOnly`, `WithModel` veya `WithProof`) uyarınca bağımsız olarak uzlaşmalıdır. |
 
-`confidence` alanı `verum smt-stats --explain` içinde gösterilen `[0.0, 1.0]`
-aralığında bir skalerdir; böylece kullanıcılar yönlendiricinin kararı neden
-verdiğini görebilir. `reason`, denetim günlüğüne gönderilen serbest biçimli,
-insan tarafından okunabilir bir açıklamadır.
-
-`TieBreaker` ve `CrossValidationStrictness`, `--explain` çıktısında sıralanır;
-`verum smt-stats --routing-protocol` denetim geçidi, `SolverChoice` varyantı
-başına dağıtım sayılarını sıralar.
+`confidence` (`[0.0, 1.0]`) ve `reason` alanları yönlendirme tanılamaları
+ve günlükleme için dahili `SolverChoice` yapısına kaydedilir. CLI üzerinde
+toplu yönlendirme sayıları (tek motor, paralel portföy, çapraz doğrulanmış)
+ve kuram bazlı istatistikler `verum smt-stats` ve `verum smt-stats --json`
+ile incelenir (ve `verum smt-stats --reset` ile temizlenir).
 
 ## Genel amaçlı havuzun ötesindeki özelleşmiş arka uçlar {#specialised-backends-beyond-the-general-purpose-pool}
 
@@ -329,5 +338,5 @@ döndürür ve çağıranın V1 `Maybe.None` yedeklemesi çalışır — belirli
 - **[Mimari → SMT tümleşimi](/tr/docs/architecture/smt-integration)**
   — derleyicinin yükümlülükleri dahili olarak nasıl ele aldığı.
 - **[Mimari → güvenilir çekirdek](/tr/docs/architecture/trusted-kernel)**
-  — `SmtCertificate` yeniden oynatmanın her SMT arka ucunu nasıl TCB’nin
-  dışında tuttuğu.
+  — yerel kanıt terimi denetimini SMT zarf doğrulamasından
+  (`Err(KernelError.UnsupportedSmtCertificate)`) ayıran güven sınırları.

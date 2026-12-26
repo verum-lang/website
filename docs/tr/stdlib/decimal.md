@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı uyumluluğu beş alt modülün tamamını kapsar: 
 slug: "/tr/docs/stdlib/decimal"
 locale: "tr"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "73d43dae17b063d8"
+canonicalSha256: "3c9b874daf73f417"
 ---
 
 # `core.text.numeric` — Kesin sayısal aritmetik {#core-text-numeric-exact-numeric-arithmetic}
@@ -121,6 +121,10 @@ public type RoundingMode is
     | Truncate;   // sıfıra doğru koşulsuz kırpma
 ```
 
+- `Decimal`, `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` ve `Ord` uygular (`Display` `to_text()` yazar, `Debug` `Decimal(<value>)` yazar ve eşitlik/sıralama `compare` aracılığıyla sayısal olarak karşılaştırır).
+- `RoundingMode`, `Clone`, `Copy`, `Display`, `Debug`, `PartialEq` ve `Eq` uygular.
+- `DecimalError`, `Clone`, `Display`, `Debug`, `PartialEq` ve `Eq` uygular.
+
 ### Kurucular, bileşenler ve yüklemler {#constructors-components-and-predicates}
 
 | Yöntem | İmza | Notlar |
@@ -224,6 +228,9 @@ public type BigIntError is
     | DivByZero;
 ```
 
+- `BigInt`, `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` ve `Ord` uygular (`Display` `to_text()` yazar, `Debug` `BigInt(<value>)` yazar ve eşitlik/sıralama `compare` işlevine devreder).
+- `BigIntError`, `Clone`, `Display`, `Debug`, `PartialEq` ve `Eq` uygular.
+
 ### API özeti {#api-summary}
 
 | Kategori | İmzalar | Notlar |
@@ -279,9 +286,15 @@ public type BigDecimalError is
     | DivByZero;
 ```
 
+- `BigInt`, `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` ve `Ord` uygular (`Display` `to_text()` yazar, `Debug` `BigInt(<value>)` yazar ve eşitlik/sıralama `compare` işlevine devreder).
+- `BigIntError`, `Clone`, `Display`, `Debug`, `PartialEq` ve `Eq` uygular.
+
 `BigInt` katsayısı sınırsız olduğu için `BigDecimalError` türünün `Overflow`
 varyantı olmadığına dikkat edin; `mul` ve `div` yalnızca ortaya çıkan ölçek
 `MAX_SCALE_BIG` sınırını aştığında `ScaleOutOfRange` döndürür.
+
+- `BigDecimal`, `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` ve `Ord` uygular (`Display` `to_text()` yazar, `Debug` `BigDecimal(<value>)` yazar ve eşitlik/sıralama ölçekler arası sayısal karşılaştırmayı `compare` aracılığıyla yapar).
+- `BigDecimalError`, `Clone`, `Display`, `Debug`, `PartialEq` ve `Eq` uygular.
 
 ### API özeti {#api-summary-1}
 
@@ -317,6 +330,9 @@ public type RationalError is
     | ParseInvalidShape { public reason: Text }
     | ParseInvalidChar  { public byte_offset: Int, public byte: Int };
 ```
+
+- `Rational`, `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` ve `Ord` uygular (`Display` `to_text()` yazar, `Debug` `Rational(<value>)` yazar ve eşitlik/sıralama `compare` işlevine devreder).
+- `RationalError`, `Clone`, `Display`, `Debug`, `PartialEq` ve `Eq` uygular.
 
 ### API özeti {#api-summary-2}
 
@@ -360,6 +376,8 @@ public type ModularError is
     | NotQuadraticResidue { reason: Text }
     | NotPrime            { reason: Text };
 ```
+
+`ModularError`, `Clone`, `Display`, `Debug`, `PartialEq` ve `Eq` uygular.
 
 ### İşlevler {#functions}
 
@@ -411,6 +429,25 @@ fn modular_example() {
     assert(is_probable_prime(&BigInt.from_int(1_000_000_007), &witnesses));
 }
 ```
+
+---
+
+## Standart protokol uygulamaları {#standard-protocol-implementations}
+
+`core.text.numeric` içindeki her sayısal değer türü ve hata türü standart biçimlendirme, klonlama ve eşitlik protokollerini uygular (tüm sıralı sayısal değerlerde `Ord` ve yığın üzerinde değil stack üzerinde ayrılan türlerde `Copy` ile):
+
+| Tür | Uygulanan protokoller | Notlar |
+|---|---|---|
+| `Decimal` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `PartialEq`/`Eq`/`Ord` ölçekler arasında `compare` ile sayısal karşılaştırma yapar; `Display` `to_text()`, `Debug` `Decimal(<value>)` yazar |
+| `RoundingMode` | `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` | `Display` ve `Debug` varyant adını (`HalfEven`, `HalfUp`, `HalfDown`, `Truncate`) yazar |
+| `BigInt` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | Yığın (heap) destekli `List<Int>` (`Copy` değildir); `Display` `to_text()`, `Debug` `BigInt(<value>)` yazar |
+| `BigDecimal` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `BigInt` desteklidir (`Copy` değildir); `PartialEq`/`Eq`/`Ord` ölçekler arasında `compare` ile sayısal karşılaştırma yapar |
+| `Rational` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq`, `Ord` | `BigInt` desteklidir (`Copy` değildir); `Display` `to_text()`, `Debug` `Rational(<value>)` yazar |
+| `DecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Varyantlar ve alanlar arasında yapısal eşitlik |
+| `BigIntError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Varyantlar ve alanlar arasında yapısal eşitlik |
+| `BigDecimalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Varyantlar ve alanlar arasında yapısal eşitlik |
+| `RationalError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Varyantlar ve alanlar arasında yapısal eşitlik |
+| `ModularError` | `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` | Varyantlar ve alanlar arasında yapısal eşitlik |
 
 ---
 

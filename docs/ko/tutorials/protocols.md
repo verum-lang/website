@@ -4,7 +4,7 @@ title: "프로토콜"
 description: "작은 Serialize/Deserialize 프레임워크를 직접 구현하며 Verum의 인터페이스 시스템을 익힙니다."
 locale: "ko"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "5c46c5452d3eeac2"
+canonicalSha256: "abe8dec29a051d62"
 slug: "/ko/docs/tutorials/protocols"
 ---
 
@@ -26,7 +26,7 @@ Haskell의 타입 클래스(type class)에 해당합니다. 이 튜토리얼에�
 // src/serialize.vr
 public type Serialize is protocol {
     fn write(&self, out: &mut SerializeBuf);
-}
+};
 
 public type SerializeBuf is { bytes: List<Byte> };
 
@@ -40,7 +40,7 @@ implement SerializeBuf {
     }
 
     public fn push_bytes(&mut self, b: &[Byte]) {
-        self.bytes.extend(b);
+        self.bytes.extend_from_slice(b);
     }
 
     public fn into_bytes(self) -> List<Byte> {
@@ -63,7 +63,7 @@ mount .self.serialize.*;
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
         let bytes = self.to_le_bytes();       // 리틀 엔디안, 8바이트
-        out.push_bytes(&bytes);
+        out.push_bytes(&bytes[..]);
     }
 }
 
@@ -122,7 +122,7 @@ fn main() {
 
 ```bash
 $ verum run
-wrote 26 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
+wrote 30 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
 ```
 
 ## 5단계 — `List<T>`에 대해 구현하기 {#step-5-implement-for-list}
@@ -143,16 +143,22 @@ implement<T: Serialize> Serialize for List<T> {
 
 ## 6단계 — 사용자 타입에 대해 파생(derive)하기 {#step-6-derive-for-user-types}
 
-모든 레코드 타입마다 `Serialize`를 직접 작성하는 것은 번거롭습니다.
-`@derive(Serialize)`를 사용하면 컴파일러가 구현을 자동 생성합니다:
+`src/serialize.vr`의 커스텀 `Serialize` 프로토콜을 레코드에 구현할 때는 선언 순서대로 필드 구현을 합성합니다:
 
 ```verum
-@derive(Serialize)
 type User is {
     id:    Int,
     name:  Text,
     admin: Bool,
 };
+
+implement Serialize for User {
+    fn write(&self, out: &mut SerializeBuf) {
+        self.id.write(out);
+        self.name.write(out);
+        self.admin.write(out);
+    }
+}
 
 fn main() {
     let u = User { id: 42, name: "Alice", admin: true };
@@ -162,9 +168,35 @@ fn main() {
 }
 ```
 
-`@derive(Serialize)`는 직관적인 구현을 합성합니다. 즉, 선언 순서대로
-각 필드를 기록합니다. 배리언트가 있는 타입의 경우 derive는 판별자(discriminant)를
-위한 태그 바이트도 함께 기록합니다.
+모든 레코드마다 이러한 보일러플레이트를 손으로 작성하는 것은 번거롭습니다. 표준 라이브러리의 `core.base.serde.Serialize` 프로토콜을 위해서는 컴파일러가 내장 `@derive(Serialize)` 매크로를 제공합니다:
+
+```verum
+mount core.base.serde.{Serialize as StdSerialize, Serializer};
+
+@derive(Serialize)
+type ApiUser is {
+    id:    Int,
+    name:  Text,
+    admin: Bool,
+};
+```
+
+내장 `@derive(Serialize)`는 `core.base.serde.Serialize`를 대상으로 하며 다음 코드를 생성합니다:
+
+```verum
+// 내장 @derive(Serialize)에 의해 확장됨:
+implement StdSerialize for ApiUser {
+    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
+        state.end()
+    }
+}
+```
+
+합 타입의 경우 내장 `@derive(Serialize)`는 직렬화기 인터페이스를 통해 배리언트 태그와 페이로드를 방출합니다. 이는 커스텀 `write(&mut SerializeBuf)` 메서드가 아니라 `core.base.serde.Serialize`를 대상으로 하므로, 1~5단계에서 작성한 것과 같은 *커스텀* 와이어 프로토콜을 파생하려면 사용자 정의 `@meta_macro` derive를 사용합니다.
 
 직접 derive 매크로를 작성하는 방법은 [cookbook/write-a-derive](/ko/docs/cookbook/write-a-derive)를
 참고하십시오. 내부적으로 동일한 메커니즘을 사용합니다.
@@ -174,7 +206,7 @@ fn main() {
 ```verum
 public type Deserialize is protocol {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError>;
-}
+};
 
 public type DeserializeBuf is {
     bytes: List<Byte>,
@@ -213,8 +245,8 @@ type DeserializeError is Eof | InvalidData(Text);
 ```verum
 implement Deserialize for Int {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError> {
-        let bytes = input.read_bytes(8)?;
-        Result.Ok(Int.from_le_bytes(bytes.try_into().unwrap()))
+        let b = input.read_bytes(8)?;
+        Result.Ok(Int.from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]))
     }
 }
 ```
@@ -227,7 +259,7 @@ implement Deserialize for Int {
 public type Serde is protocol extends Serialize + Deserialize {
     // Serialize와 Deserialize를 모두 구현하는 모든 타입은
     // 자동으로 Serde를 구현합니다.
-}
+};
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -247,23 +279,25 @@ fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
 특정 타입을 결과로 산출하는 프로토콜의 경우입니다:
 
 ```verum
+public type IntParseError is InvalidInt(Text);
+
 public type Parser is protocol {
     type Output;
-    fn parse(&self, input: &Text) -> Result<Self.Output, ParseError>;
-}
+    fn parse(&self, input: &Text) -> Result<Self.Output, IntParseError>;
+};
 
 type IntParser is ();
 
 implement Parser for IntParser {
     type Output = Int;
-    fn parse(&self, input: &Text) -> Result<Int, ParseError> {
-        input.trim().parse_int().ok_or(ParseError.InvalidInt)
+    fn parse(&self, input: &Text) -> Result<Int, IntParseError> {
+        input.trim().parse_int().map_err(|e| IntParseError.InvalidInt(e.message))
     }
 }
 ```
 
 시그니처의 `Self.Output`은 구현체가 선택한 타입을 가리킵니다.
-`IntParser.parse("42")`를 호출하면 `Result<Int, ParseError>`를 얻게 되며,
+`IntParser.parse(&"42")`를 호출하면 `Result<Int, IntParseError>`를 얻게 되며,
 타입 시스템이 이 선택을 그대로 전파합니다.
 
 ## 10단계 — 제네릭 연관 타입 (GAT) {#step-10-generic-associated-types-gats}
@@ -310,9 +344,8 @@ implement Serialize for List<Byte> {
 
 작지만 실제 동작하는 직렬화 프레임워크를 완성했습니다:
 
-- `Serialize` / `Deserialize` 프로토콜.
-- 기본 타입, 튜플, `List<T>`에 대한 구현.
-- 사용자 타입에 대한 `@derive(Serialize)`.
+- 구체적인 바이트 버퍼를 위한 `Serialize` / `Deserialize` 프로토콜.
+- 기본 타입, 튜플, `List<T>` 및 사용자 레코드에 대한 구현, 그리고 내장 `@derive(Serialize)`가 `core.base.serde.Serialize`를 대상으로 동작하는 방식.
 - 두 프로토콜을 확장하는 마커 프로토콜 `Serde`.
 - 연관 타입(`Parser.Output`).
 - `List<Byte>`에 대한 특수화.

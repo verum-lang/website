@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 診斷、自動完成、懸停資訊、精化型別反例、CBGR 提示。
 locale: "zh-tw"
 canonicalId: "tooling/lsp"
-canonicalSha256: "46f5e4da64985a4c"
+canonicalSha256: "cd6d86c966da07cc"
 slug: "/zh-tw/docs/tooling/lsp"
 ---
 
@@ -168,15 +168,15 @@ space_around_arrow = true
 - 區分**未使用**／已變更／已移動的變數。
 - 以不同顏色標示**攜帶權能的參考**。
 - 指出**已驗證**與未驗證的程式碼路徑。
-- 為**純函式**與具副作用的函式呈現不同色調。
+- 為**純函式**與使用上下文或具副作用的函式呈現不同色調。
 
 ## 組態設定 {#configuration}
 
 伺服器會遵守用戶端透過 `initializationOptions`（於啟動時）**以及**透過
 `workspace/didChangeConfiguration`（即時套用，無須重新啟動）傳送的每一項組態調整項。
-VS Code 擴充套件會將這些鍵直接對應至 `verum.lsp.*` / `verum.cbgr.*` /
-`verum.verification.*` / `verum.lint.*` / `verum.fmt.*` 設定 — 編輯
-`settings.json` 後伺服器便會即時套用變更。
+透過 `workspace/didChangeConfiguration` 推送的巢狀
+`{ "verum": { "lsp": {...}, "cbgr": {...}, "verification": {...}, "lint": {...}, "fmt": {...} } }`
+物件會被扁平化至下方所示的相同 `LspConfig` 鍵。
 
 ### `initializationOptions` 鍵 {#initializationoptions-keys}
 
@@ -187,7 +187,7 @@ VS Code 擴充套件會將這些鍵直接對應至 `verum.lsp.*` / `verum.cbgr.*
 | `showCounterexamples` | bool | `true` | 在診斷中包含具體反例。 |
 | `maxCounterexampleTraces` | int | `5` | 反例中執行追蹤步驟的上限。 |
 | `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | 游標精化型別驗證所採用的求解器無關驗證策略（`"disabled"` 會停用背景工作執行緒查詢並傳回 `unknown`）。 |
-| `verificationTimeout` | int (ms) | `50` | 即時游標驗證的單次查詢驗證逾時。 |
+| `verificationTimeout` | int (ms) | `50` | 即時游標驗證的單次查詢驗證逾時（亦接受別名 `smtTimeout`）。 |
 | `cacheValidationResults` | bool | `true` | 快取驗證查詢，使未變更的精化型別無須重複執行。 |
 | `cacheTtlSeconds` | int | `300` | 快取項目存留時間（TTL）。 |
 | `cacheMaxEntries` | int | `1000` | 快取容量。調降容量時會驅逐最舊的項目。 |
@@ -195,11 +195,12 @@ VS Code 擴充套件會將這些鍵直接對應至 `verum.lsp.*` / `verum.cbgr.*
 | `cbgrShowOptimizationHints` | bool | `false` | 選擇性開啟的 CBGR 內嵌提示（`0ns` / `~1.5ns` 徽章）。 |
 | `verificationShowCostWarnings` | bool | `true` | 當函式驗證速度過慢時發布診斷。 |
 | `verificationSlowThresholdMs` | int | `5000` | 判定函式為「慢速」的閾值。 |
-| `lint.enabled` | bool | `true` | 在發布診斷期間對已儲存文件執行 `verum lint`。 |
-| `lint.profile` | string \| null | `null` | 轉發給 `verum lint` 的選擇性 `--profile NAME`。 |
-| `lint.binary` | string \| null | `null` | 用於 lint 的 `verum` 二進位檔明確路徑（`null` 則使用 `PATH`）。 |
-| `fmt.enabled` | bool | `true` | 將 `textDocument/formatting` 路由至 `verum fmt`（`false` 則退回至 LSP 內建格式化器）。 |
-| `fmt.binary` | string \| null | `null` | 用於格式化的 `verum` 二進位檔明確路徑（`null` 則使用 `PATH`）。 |
+| `lint.enabled` | bool | `true` | 在發布診斷期間對已儲存文件執行 `verum lint`（扁平別名：`lintEnabled`）。 |
+| `lint.profile` | string \| null | `null` | 轉發給 `verum lint` 的選擇性 `--profile NAME`（扁平別名：`lintProfile`）。 |
+| `lint.binary` | string \| null | `null` | 用於 lint 的 `verum` 二進位檔明確路徑（`null` 則使用 `PATH`；扁平別名：`lintBinary`）。 |
+| `fmt.enabled` | bool | `true` | 將 `textDocument/formatting` 路由至 `verum fmt`（`false` 則退回至 LSP 內建格式化器；扁平別名：`fmtEnabled`）。 |
+| `fmt.binary` | string \| null | `null` | 用於格式化的 `verum` 二進位檔明確路徑（`null` 則使用 `PATH`；扁平別名：`fmtBinary`）。 |
+| `libraryRoots` | Record\<string, string\> | `{}` | 選填的啟動時期對應，將 cog 名稱對應至原始碼程式庫的絕對原始碼根目錄。 |
 
 伺服器會在 `initialize` 時套用這些鍵一次，並在每次收到
 `workspace/didChangeConfiguration` 時重新套用。快取會就地進行 `resize` —
@@ -209,6 +210,8 @@ VS Code 擴充套件會將這些鍵直接對應至 `verum.lsp.*` / `verum.cbgr.*
 
 ### 編輯器端覆寫（VS Code） {#editor-side-overrides-vs-code}
 
+VS Code 擴充套件會在 `settings.json` 中提供這些 `verum.*` 設定，並於啟動與即時組態變更時轉發其伺服器端鍵：
+
 ```json
 {
   "verum.lsp.serverPath": "verum",
@@ -216,22 +219,22 @@ VS Code 擴充套件會將這些鍵直接對應至 `verum.lsp.*` / `verum.cbgr.*
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.verificationEngine": "auto",
-  "verum.lsp.verificationTimeout": 50,
+  "verum.lsp.smtTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000,
-  "verum.lint.enabled": true,
-  "verum.lint.profile": null,
-  "verum.lint.binary": null,
-  "verum.fmt.enabled": true,
-  "verum.fmt.binary": null
+  "verum.verification.slowThresholdMs": 5000
 }
 ```
+
+:::note{title="VS Code 結構描述與完整 LSP 初始化選項"}
+
+`verum.lsp.smtTimeout` 會作為 `smtTimeout` 轉發（`verum lsp` 同時接受該鍵與 `verificationTimeout`）。其餘伺服器端鍵 `verificationEngine`、`verificationTimeout`、`lint.*`、`fmt.*` 與 `libraryRoots` 則是透過 LSP 的 `initializationOptions` 直接由 `verum lsp` 接受（例如在 Neovim 或自訂 LSP 用戶端中），而非宣告於 VS Code 擴充套件資訊清單的設定之中。
+
+:::
 
 ### 自訂 `verum/*` JSON-RPC 方法 — 架構 {#custom-verum-json-rpc-methods-architecture}
 
@@ -273,18 +276,18 @@ VS Code 擴充套件專屬功能：
 
 ```lua
 require('lspconfig').verum.setup{
-  cmd = {'verum', 'lsp'},
-  filetypes = {'verum'},
-  root_dir = require('lspconfig.util').root_pattern('verum.toml'),
-  settings = {
-    verum = {
-      verify = { strategy = "static" },
-      inlayHints = {
-        refinements = true,
-        cbgr = true,
-        contexts = true,
-      },
-    },
+  cmd = { 'verum', 'lsp' },
+  filetypes = { 'verum' },
+  root_dir = require('lspconfig.util').root_pattern('Verum.toml', 'verum.toml'),
+  init_options = {
+    enableRefinementValidation = true,
+    validationMode = 'quick',
+    verificationEngine = 'auto',
+    verificationTimeout = 50,
+    showCounterexamples = true,
+    cbgrShowOptimizationHints = false,
+    lint = { enabled = true },
+    fmt = { enabled = true },
   },
 }
 

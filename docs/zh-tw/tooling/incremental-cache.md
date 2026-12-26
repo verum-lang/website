@@ -4,7 +4,7 @@ title: 增量驗證快取
 description: "Verum 文件：增量驗證快取。"
 locale: "zh-tw"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "cf7c9756406682a0"
+canonicalSha256: "ce480252f48fc8d5"
 slug: "/zh-tw/docs/tooling/incremental-cache"
 ---
 
@@ -33,7 +33,7 @@ ClosureFingerprint = blake3(
 
 - 定理的簽章變更（重新命名、新增 `requires` 子句、變更傳回型別）。
 - 證明主體變更（新增策略、替換 `apply` 目標）。
-- 傳遞的 `@framework("…","…")` 引用集合變更（雜湊前會先排序並去重 — 順序無關）。
+- 傳遞的 `@framework(name, "citation")` 引用集合變更（雜湊前會先排序並去重 — 順序無關）。
 - **核心版本變更。**任何核心規則的修改都會變更鎖定的核心版本，
   進而無條件使**所有**快取失效 — 信任邊界已經移動。
 
@@ -77,15 +77,7 @@ Theorem verification: 142/142 verified, 0 failed, 0 axioms
 Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 ```
 
-您也可以透過 `verum.toml` 中的 `[verify]` 區塊設定快取：
-
-```toml
-[verify]
-closure_cache_enabled = true
-closure_cache_root = "/nfs/verum-cache/main"
-```
-
-CLI 旗標永遠覆寫資訊清單設定。
+閉包快取透過 CLI 旗標進行組態（`verum verify` 上的 `--closure-cache` 與 `--closure-cache-root`，以及 `verum cache-closure` 上的 `--root`）。`verum.toml` 的 `[verify]` 區段**並未**定義 `closure_cache_*` 鍵；其 `cache_dir`、`cache_max_size`、`cache_ttl`、`distributed_cache` 與 `distributed_cache_trust` 鍵是用來組態獨立的一般驗證快取（參閱[參考 → verum.toml](/zh-tw/docs/reference/verum-toml)）。
 
 ## 子命令參考 {#subcommand-reference}
 
@@ -215,7 +207,7 @@ JSON 檔案結構：
     "body_hash":      "a04c8d…",
     "citations_hash": "21f4e3…"
   },
-  "verdict": { "Ok": { "elapsed_ms": 142 } },
+  "verdict": { "Ok": { "elapsed_ms": 142, "admitted": false } },
   "recorded_at": 1714478400
 }
 ```
@@ -237,8 +229,7 @@ verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 ```
 
-此共用根目錄模式適用於任何支援 POSIX 風格檔案鎖定的儲存後端（NFS、ZFS、EFS）。
-支援 S3 / GCS 的配接器屬於未來規劃，屆時無須修改任何用戶端設定，透過相同旗標即可運作。
+此共用根目錄模式適用於任何暴露 POSIX 目錄的儲存後端（本機磁碟、NFS、ZFS、EFS）。若需使用物件儲存體或 Redis 支援的驗證快取，請使用獨立的 `verum verify --distributed-cache URL`（`[verify].distributed_cache`）快取層。
 
 ## 快取失效原則 {#cache-invalidation-policies}
 

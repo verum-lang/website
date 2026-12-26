@@ -4,7 +4,7 @@ title: CLI
 description: "Tài liệu Verum: CLI."
 locale: "vi"
 canonicalId: "tooling/cli"
-canonicalSha256: "a111c350ac39e8c3"
+canonicalSha256: "987ff1ed9a97ec59"
 slug: "/vi/docs/tooling/cli"
 ---
 
@@ -172,7 +172,7 @@ Các chế độ kiểm chứng ánh xạ tới các chiến lược được t�
 
 ### Các lệnh con kiểm toán — `verum audit` {#audit-subcommands}
 
-`verum audit` là công cụ kiểm soát ranh giới tin cậy trên toàn dự án. Nó cung cấp **54 cổng (gate)** được tổ chức thành chín nhóm cùng bộ tổng hợp `--bundle`. Mỗi cổng xuất ra cả đầu ra dễ đọc cho người và JSON có cấu trúc (dưới `target/audit-reports/*.json`); định dạng JSON được ghim theo `schema_version` phục vụ lưu trữ lâu dài. Để xem hình thức hóa ở cấp vị từ, xem [Kiểm chứng → cổng tính đúng đắn](../verification/soundness-gates.md); để xem quy trình làm việc, xem [ATS-V → giao thức kiểm toán](../architecture-types/audit-protocol.md).
+`verum audit` là công cụ kiểm soát ranh giới tin cậy trên toàn dự án. Nó cung cấp **52 cổng (gate)** (51 cổng đơn lẻ được tổ chức thành chín nhóm cùng bộ tổng hợp `--bundle`), đi kèm các cờ điều chỉnh cổng (`--no-coord`, `--docker`, `--backend` và `--strict`). Mỗi cổng xuất ra cả đầu ra dễ đọc cho người và JSON có cấu trúc (dưới `target/audit-reports/*.json`); định dạng JSON được ghim theo `schema_version` phục vụ lưu trữ lâu dài. Để xem hình thức hóa ở cấp vị từ, xem [Kiểm chứng → cổng tính đúng đắn](../verification/soundness-gates.md); để xem quy trình làm việc, xem [ATS-V → giao thức kiểm toán](../architecture-types/audit-protocol.md).
 
 #### Nhóm tính đúng đắn của nhân (13 cổng) {#kernel-soundness-band-13-gates}
 
@@ -196,7 +196,7 @@ Các chế độ kiểm chứng ánh xạ tới các chiến lược được t�
 
 | Cờ | Nội dung kiểm chứng |
 |----|---------------------|
-| `--arch-discharges` | Danh mục 40 mẫu phản thiết kế (AP-001..AP-040) |
+| `--arch-discharges` | Danh mục 46 mẫu phản thiết kế (`ATS-V-AP-001`..`ATS-V-AP-046`) |
 | `--arch-coverage` | Mật độ chú thích + báo cáo thiếu `Shape` |
 | `--arch-corpus` | Danh mục các cog đã chú thích phân theo vòng đời |
 | `--counterfactual` | Bộ kịch bản phản thực không phá hủy trên các `Shape` |
@@ -215,18 +215,17 @@ Các chế độ kiểm chứng ánh xạ tới các chiến lược được t�
 | `--soundness-iou` | Liệt kê các quy tắc chưa giải quyết theo phân loại, phân biệt giữa thừa nhận tường minh, tham chiếu chưa kiểm chứng, thao tác chưa hỗ trợ và kiểm tra gốc ngoài mô hình. |
 | `--dependent-theorems <axiom>` | trình duyệt đồ thị áp dụng (apply-graph) đánh giá tác động xuôi dòng |
 | `--apply-graph` | Phân giải phụ thuộc và danh mục định lý chưa kiểm chứng; việc phân giải không chứng minh cho các phép áp dụng |
-| `--bridge-discharge` | giải trừ điểm đánh dấu `@effect(...)` của cầu nối Diakrisis |
+| `--bridge-discharge` | Duyệt các lời gọi `apply kernel_*_strict(args)` trong thân chứng minh và phát lại các lời gọi có đối số hằng qua `verum_kernel::dispatch_intrinsic` |
 | `--bridge-admits` | các thừa nhận điểm đánh dấu cầu nối + các ghi nợ trích dẫn (citation IOU) của chúng |
 
-#### Nhóm vệ sinh mã + tính nhất quán (8 cổng) {#hygiene-coherence-band-8-gates}
+#### Nhóm vệ sinh mã + tính nhất quán (7 cổng) {#hygiene-coherence-band-7-gates}
 
 | Cờ | Nội dung kiểm chứng |
 |----|---------------------|
 | `--hygiene` | phân loại dạng bề mặt tự quy chiếu (báo cáo phân tích nhân tử) |
 | `--hygiene-strict` | từ chối `self` trần trong các hàm tự do (cổng CI) |
-| `--coord` | tọa độ MSFS `(Framework, ν, τ)` cho từng định lý |
+| `--coord` | tọa độ MSFS `(Framework, ν, τ)` cho từng định lý (chế độ chỉ-tọa-độ, bỏ qua kiểm toán phụ thuộc) |
 | `--coord-consistency` | cổng kiểm tra cận trên đúng của các tọa độ được trích dẫn cho từng định lý |
-| `--no-coord` | các cog còn thiếu khai báo tọa độ MSFS |
 | `--coherent` | trạng thái α-cert ⟺ ε-cert cho từng định lý `@verify(coherent*)` |
 | `--epsilon` | mọi điểm đánh dấu `@enact(epsilon = …)` được nhóm theo phần tử gốc ε |
 | `--proof-honesty` | phân loại hình dạng phần thân chứng minh cho từng định lý |
@@ -245,18 +244,28 @@ Các chế độ kiểm chứng ánh xạ tới các chiến lược được t�
 |----|---------------------|
 | `--htt-roadmap` | trạng thái độ phủ cơ giới hóa Lurie HTT |
 | `--ar-roadmap` | trạng thái độ phủ cơ giới hóa Adámek-Rosický |
-| `--manifest-coverage` | độ phủ giữa tệp kê khai và hệ thống tệp cho từng tệp kê khai thành phần nhân |
-| `--mls-coverage` | phân loại độ phủ kho ngữ liệu MSFS |
+| `--manifest-coverage` | Kiểm toán mọi trường kê khai trong `verum.toml` và báo cáo trạng thái kết nối trong trình biên dịch (`load-bearing` / `partial` / `forward-looking`) |
+| `--mls-coverage` | Kiểm toán độ phủ Bảo mật Đa tầng (Multi-Level Security) trên các tệp nguồn `.vr` (ranh giới `@declassify`, các hàm và tham số được phân loại, và các thành phần tiêu thụ ngữ cảnh đích) |
 | `--verify-ladder` | liệt kê bậc thang chiến lược kiểm chứng theo từng cog |
 | `--ladder-monotonicity` | kiểm tra tính đơn điệu của thứ tự ν trên bậc thang kiểm chứng |
 
-#### Nhóm công cụ (3 cổng) {#tooling-band-3-gates}
+#### Nhóm công cụ (2 cổng) {#tooling-band-2-gates}
 
 | Cờ | Nội dung kiểm chứng |
 |----|---------------------|
 | `--proof-term-library` | danh mục các ví dụ hạng tử chứng minh chuẩn mực |
 | `--signatures` | kiểm toán chữ ký khứ hồi liên định dạng |
-| `--docker` | kiểm tra khả năng tái lập ảnh container |
+
+#### Các cờ điều chỉnh cổng {#gate-modifier-flags}
+
+Các cờ này điều chỉnh một chế độ kiểm toán cụ thể thay vì hoạt động như các cổng kiểm toán độc lập:
+
+| Cờ | Điều chỉnh | Tác dụng |
+|----|------------|----------|
+| `--no-coord` | `verum audit` trần | Bỏ qua lượt kiểm tra tọa độ theo từng định lý mặc định mà `verum audit` trần chạy song song với kiểm toán phụ thuộc; bị bỏ qua khi có bất kỳ cờ cổng kiểm toán cụ thể nào được đặt. |
+| `--docker` | `--cross-format-roundtrip` | Chạy các công cụ chứng minh ngoài bên trong ảnh container thay vì tệp thực thi trên `PATH` của máy chủ (tương đương với `VERUM_FOREIGN_TOOL_BACKEND=docker`). |
+| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Chọn các backend bộ chứng minh cần gọi (có thể lặp lại; mặc định `all`). |
+| `--strict` | `--external-prover-replay` | Làm cổng kiểm tra thất bại khi bộ chứng minh không khả dụng cũng như khi gặp lỗi nghiêm trọng. |
 
 #### Nhóm thư viện chuẩn biên dịch trước + sổ đăng ký (4 cổng) {#precompiled-stdlib-registry-band-4-gates}
 
@@ -363,7 +372,7 @@ verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
                      [--out <PATH>] [--format skeleton|json|summary]
 ```
 
-Đọc một tệp nguồn Coq / Lean4 / Mizar / Isabelle và xuất ra một bộ khung `.vr` của Verum với mỗi định lý được nhập tương ứng một khai báo có phần thân `@axiom`, được ghi nhận nguồn gốc qua `@framework(<system>, "<source>:<line>")`. Đây là phép nghịch đảo của `verum export`. Hướng dẫn đầy đủ tại **[Công cụ → Nhập từ hệ thống ngoài](/vi/docs/tooling/foreign-import)**.
+Đọc một tệp nguồn Coq / Lean 4 / Mizar / Isabelle và xuất ra một bộ khung `.vr` của Verum với mỗi định lý được nhập tương ứng một khai báo thừa nhận `proof by axiom;`, được ghi nhận nguồn gốc qua `@framework(<system>, "<source>:<line>")`. Lưu ý rằng `verum export` hiện từ chối các đích chứng minh ngoài (`coq`, `lean`, `dedukti`, `agda`, `metamath`); xem **[Công cụ → Nhập từ hệ thống ngoài](/vi/docs/tooling/foreign-import)** để biết quy trình đầy đủ và lưu ý về bộ khung `axiom`.
 
 ## Giao thức chiến thuật LLM {#llm-tactic-protocol}
 
@@ -442,7 +451,7 @@ verum doc-render graph      [--format dot|json] [--public]
 verum doc-render check-refs [--format plain|json] [--public]
 ```
 
-Duyệt qua mọi khai báo công khai `@theorem` / `@lemma` / `@corollary` / `@axiom` và kết xuất Markdown / LaTeX / HTML trực tiếp từ kho ngữ liệu. Loại bỏ bài toán trùng lặp nguồn (paper.tex + verum-corpus): bản thân kho ngữ liệu CHÍNH LÀ bản thảo bài báo. Hướng dẫn đầy đủ tại **[Công cụ → Trình tạo bài báo tự động](/vi/docs/tooling/auto-paper)**.
+Duyệt qua mọi khai báo `theorem`, `lemma`, `corollary` và `axiom` trong dự án (hoặc chỉ các khai báo `public` khi truyền `--public`) và kết xuất Markdown / LaTeX / HTML trực tiếp từ kho ngữ liệu. Loại bỏ bài toán trùng lặp nguồn (`paper.tex` + kho ngữ liệu Verum): bản thân kho ngữ liệu CHÍNH LÀ bản thảo bài báo. Hướng dẫn đầy đủ tại **[Công cụ → Trình tạo bài báo tự động](/vi/docs/tooling/auto-paper)**.
 
 ## Đo hiệu năng — `verum profile` {#profiling}
 
@@ -527,6 +536,19 @@ verum package install <name> [--version X]
 verum tree [--duplicates] [--depth N]
 ```
 
+## Biên dịch trước & khả năng tái lập cog (`verum cog`) {#cog-precompilation-reproducibility-verum-cog}
+
+```bash
+verum cog precompile [--cog-dir DIR] [-o|--out FILE] [--target TRIPLE] [--verbose]
+verum cog reproduce  [SPEC] [--source-dir DIR | --source-tar TARBALL] \
+                     [--reference-vbca FILE] [--registry URL] \
+                     [--keep-workdir] [--verbose]
+```
+
+`verum cog precompile` biên dịch cây mã nguồn của một cog cục bộ (từ `--cog-dir` hoặc `Verum.toml` ở thư mục hiện tại) thành một kho lưu trữ `.vbca` tại `<cog>/target/cog-vbca/<name>-<version>-verum-<compiler>.vbca` trừ khi được ghi đè bằng `--out`.
+
+`verum cog reproduce` xác minh rằng một kho lưu trữ `.vbca` tham chiếu giống hệt từng byte với kết quả biên dịch trước cục bộ từ mã nguồn của nó. Lệnh hoạt động ở ba chế độ: cây mã nguồn cục bộ (`--source-dir` + `--reference-vbca`), tệp nén tarball mã nguồn cục bộ (`--source-tar` + `--reference-vbca`), hoặc đặc tả registry từ xa (`<name>@<version> [--registry URL]`). Truyền `--keep-workdir` để giữ lại thư mục dựng tạm thời sau khi so sánh hoàn tất.
+
 ## Không gian làm việc {#workspace}
 
 ```bash
@@ -551,7 +573,7 @@ Các lệnh này cung cấp bề mặt có cấu trúc đọc được bằng m�
 |---|---|
 | `query`   | "Mã nguồn tại đường dẫn này được phép làm gì?" — bề mặt năng lực được suy luận (được giải theo biến hàng, mang tính bắc cầu), ghim `@arch_module`, và phán quyết giữa chúng. `--json` là hợp đồng máy móc chỉ-nối-thêm. |
 | `explain` | Thông tin kiểu kiến trúc có cấu trúc cho một cog: `Shape` + các vi phạm phản mẫu + gợi ý. |
-| `catalog` | Danh mục phản mẫu với các mã ổn định `ATS-V-AP-NNN`. 40 mục. Tương đương với `verum audit --arch-discharges` được lọc về bảng danh mục. |
+| `catalog` | Danh mục phản mẫu với các mã ổn định `ATS-V-AP-NNN`. 46 mục (`ATS-V-AP-001`..`ATS-V-AP-046`). Tương đương với `verum audit --arch-discharges` được lọc về bảng danh mục. |
 | `check`   | Các bất biến ATS-V trên một tệp `.vr`: phân tích cú pháp tệp, duyệt mọi khai báo mô-đun, đọc `@arch_module(...)`, chạy danh mục và báo cáo các vi phạm. Một mô-đun không có chú thích sẽ vượt qua một cách hiển nhiên (vacuously). |
 
 Để xem danh mục quy tắc suy luận của nhân, hãy dùng `verum audit --kernel-rules`. Để xem bản thân danh mục đó, xem **[Kiến trúc-như-Kiểu → tổng quan phản mẫu](/vi/docs/architecture-types/anti-patterns)**.
@@ -560,8 +582,9 @@ Các lệnh này cung cấp bề mặt có cấu trúc đọc được bằng m�
 
 ```bash
 verum cubical primitives  [--output plain|json] [--category CAT]
+verum cubical explain <name> [--output plain|json]
 verum cubical rules       [--output plain|json]
-verum cubical face <formula> [--output ...]
+verum cubical face <formula> [--output plain|json]
 ```
 
 Danh mục các phần tử gốc cubical / HoTT định kiểu (Path / Refl / J / Transp / Coe / Hcomp / Comp / Glue / Equiv / Univalence + 7 phần tử khác), sổ đăng ký quy tắc tính toán và trình xác thực công thức mặt (face-formula validator). Đây là nền tảng kiến trúc cho lý thuyết kiểu cubical trung lập nền tảng trong Verum. Xem **[Công cụ → Cubical](/vi/docs/tooling/cubical)**.
@@ -587,13 +610,13 @@ Duyệt dự án tìm các khai báo được đánh dấu bằng `@extract` / `
 ## Kiểm chứng hạng tử chứng minh {#proof-term-verification}
 
 ```bash
-verum check-proof    <FILE.vproof>
-verum elaborate-proof <FILE> [--output-dir DIR]
+verum check-proof     <FILE.vproof> [--meta-mode | --meta-lift N]
+verum elaborate-proof <FILE> [--output-dir DIR] [--allow-empty]
 ```
 
-`check-proof` kiểm tra lại một chứng chỉ JSON `.vproof` (`{ term, claimed_type, metadata }`) thông qua nhân cơ sở tin cậy. Thoát với mã 0 khi và chỉ khi hạng tử có đúng kiểu được tuyên bố. Mười ba quy tắc của nhân (Π/Σ/Id với đa hình vũ trụ) tạo nên cơ sở tin cậy tối giản — mọi lộ trình giải trừ khác đều quy giản về một chuỗi áp dụng quy tắc mà lệnh này có thể kiểm tra lại.
+`check-proof` kiểm tra lại một chứng chỉ JSON `.vproof` (`{ term, claimed_type, metadata }`) thông qua trình kiểm tra gốc khả chuyển (`proof_checker`). Thoát với mã 0 khi và chỉ khi hạng tử có đúng kiểu được tuyên bố. Trình kiểm tra triển khai 17 quy tắc định kiểu và chuyển đổi (`T-Var`..`T-Conv`, cộng thêm `T-Data`, `T-Construct`, `T-Induct` và `T-Let`, bao phủ Π, Σ, Id, các kiểu quy nạp bậc nhất và định nghĩa cục bộ trong suốt kèm đa hình vũ trụ). Truyền `--meta-mode` (tương đương với `--meta-lift 1`) hoặc `--meta-lift N` để kiểm tra lại chứng chỉ với mọi `Universe(n)` được dịch thành `Universe(n + N)`.
 
-`elaborate-proof` duyệt qua mọi `theorem` / `lemma` / `corollary` trong `<FILE>` và xuất một tệp `<theorem-name>.vproof` cho mỗi khai báo vào `<output-dir>` (mặc định: `<source-dir>/elaborated/`). Đầu ra này có thể được tiêu thụ bởi `check-proof`.
+`elaborate-proof` duyệt qua mọi `theorem`, `lemma` và `corollary` trong `<FILE>` và xuất một tệp `<theorem-name>.vproof` cho mỗi khai báo đã chi tiết hóa vào `<output-dir>` (mặc định: `<source-dir>/elaborated/`). Đầu ra này có thể được tiêu thụ bởi `check-proof`. Nếu không có `--allow-empty`, một lượt chạy bỏ qua tất cả và không tạo ra chứng chỉ nào sẽ thoát với mã khác không.
 
 ## Bộ nhớ đệm chế độ kịch bản (`verum cache`) {#script-mode-cache-verum-cache}
 
@@ -659,7 +682,7 @@ Xuất ra một kịch bản tự động hoàn thiện shell cho shell được
 ## Dịch vụ {#services}
 
 ```bash
-verum lsp --transport stdio|socket [--port N]
+verum lsp --transport stdio|socket|pipe [--port N]
 verum dap --transport stdio|socket [--port N]
 verum serve --agent
 ```

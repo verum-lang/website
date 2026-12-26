@@ -4,7 +4,7 @@ title: Generator publikacji (auto-paper)
 description: "Dokumentacja Verum: Generator publikacji (auto-paper)."
 locale: "pl"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "61ccad16b17c32cf"
+canonicalSha256: "f701dc7fbabbc1d5"
 slug: "/pl/docs/tooling/auto-paper"
 ---
 
@@ -296,5 +296,8 @@ przed ponownym wygenerowaniem wyrenderowanych wyników.
   — konwencje na poziomie korpusu (układ plików, atrybucja ram teoretycznych,
   uczciwość dowodów).
 - **[Weryfikacja → eksport dowodów](/pl/docs/verification/proof-export)**
-  — ortogonalny potok eksportu (certyfikaty samych twierdzeń dla
-  Coq / Lean / Dedukti / Metamath).
+  — status eksportu i granice artefaktów (`verum export` włącza obecnie
+  `typed-ir` oraz `owl2-fs` i przed zapisem odrzuca obce cele dowodowe,
+  takie jak Coq, Lean, Dedukti, Agda i Metamath; do sprawdzonych
+  natywnych termów dowodowych użyj
+  [natywnego odtwarzania dowodów](/pl/docs/tooling/native-proof-replay)).

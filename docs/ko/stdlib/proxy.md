@@ -5,7 +5,7 @@ status: partial
 status_detail: "우산 모듈, 로드 밸런서, 속도 제한기 및 업스트림 풀 스위트는 인터프리터에서 회귀 전용(regression-only)으로 실행되며, 서킷 브레이커, 헬스 체크 및 재시도 스위트는 실시간 시계 및 업스트림 전송 픽스처 대기 중으로 부분(partial) 커버리지를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "2c100717561bc111"
+canonicalSha256: "6acd09110ed2a450"
 slug: "/ko/docs/stdlib/proxy"
 ---
 
@@ -24,7 +24,7 @@ slug: "/ko/docs/stdlib/proxy"
 | 로드 밸런서 | `core.net.proxy.loadbalancer` | `LoadBalancer` (`RoundRobin`, `Random`, `WeightedLeastConn`), `UpstreamEntry`, `LbPool` |
 | 서킷 브레이커 | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`, `CircuitBreakerHandler` — 3상태 장애 차단기 |
 | 재시도 | `core.net.proxy.retry` | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` |
-| 속도 제한 | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` |
+| 속도 제한 | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter`, `LimiterFactory`, `DEFAULT_MAX_KEYS` |
 
 ## 업스트림 연결 풀 (`upstream_pool`) {#upstream-connection-pool-upstreampool}
 
@@ -200,18 +200,55 @@ fn check_quota(bucket: &mut TokenBucket) -> Bool {
 
 ### 키 기반 제한기 (`KeyedRateLimiter`) {#keyed-limiters-keyedratelimiter}
 
+`KeyedRateLimiter<K: Hash + Eq, L>`는 첫 번째 허용 시도 시 키(예: 클라이언트 IP, 테넌트 또는 API 토큰)별로 독립적인 제한기를 지연 생성하며 [`core.collections.lru.LruCache<K, L>`](/ko/docs/stdlib/collections#caches)를 통해 O(1) 시간 복잡도로 키 기수(cardinality)를 제한합니다:
+
 ```verum
+public const DEFAULT_MAX_KEYS: Int = 65_536;
+
 public type LimiterFactory<L> is protocol {
     fn build(&self) -> L;
 };
 
 public type KeyedRateLimiter<K: Hash + Eq, L> is {
-    limiters: Map<K, L>,
-    factory:  Heap<dyn LimiterFactory<L>>,
+    limiters: LruCache<K, L>,
+    factory:  KeyedFactory<L>,
 };
 ```
 
-`KeyedRateLimiter<K, L>`는 현재 `new(factory)`, `len(&self) -> Int` 및 `keys(&self) -> Int`를 노출하는 무제한 `Map<K, L>` 스캐폴드입니다. 아직 LRU/용량 축출이나 `try_admit` 디스패치 메서드를 구현하지 **않습니다**. 명시적인 키 제한 또는 축출 계층으로 감싸지 않은 채 무제한 IP별 또는 토큰별 맵을 신뢰할 수 없는 키 공간에 노출하지 마십시오.
+| 메서드 | 시그니처 | 동작 |
+| --- | --- | --- |
+| `new` | `fn(factory: Heap<dyn LimiterFactory<L>>) -> KeyedRateLimiter<K, L>` | `DEFAULT_MAX_KEYS` (`65_536`) 용량을 가진 키 기반 제한기를 생성합니다 |
+| `with_max_keys` | `fn(factory: Heap<dyn LimiterFactory<L>>, max_keys: Int) -> KeyedRateLimiter<K, L>` | 명시적인 LRU 상한을 가진 키 기반 제한기를 생성합니다(`max_keys < 1`이면 `1`로 클램핑됨) |
+| `from_fn` | `fn(builder: fn() -> L, max_keys: Int) -> KeyedRateLimiter<K, L>` | `dyn LimiterFactory<L>` 박싱 없이 일반 빌더 함수로 키 기반 제한기를 생성합니다 |
+| `try_admit` | `fn(&mut self, key: K, cost: UInt64, now: Instant) -> RateDecision` *(`K: Hash + Eq + Clone`, `L: RateLimiter` 필요)* | `LruCache.get_mut`를 통해 최근 사용 순서를 갱신하고 기존 제한기에 위임합니다. 처음 보는 키에는 새 제한기를 지연 생성하며, `max_keys`에 도달하면 가장 오래 전에 사용된 키를 축출합니다 |
+| `len` / `keys` | `fn(&self) -> Int` | 현재 유지 중인 활성 키의 개수를 반환합니다 |
+| `max_keys` | `fn(&self) -> Int` | 구성된 LRU 키 용량을 반환합니다 |
+| `evictions` | `fn(&self) -> UInt64` | LRU 용량 초과로 축출된 키의 누적 횟수를 반환합니다 |
+| `contains_key` | `fn(&self, key: &K) -> Bool` | 최근 사용 순서를 변경하지 않고 멤버십을 확인합니다 |
+| `remove` | `fn(&mut self, key: &K) -> Bool` | `key`를 즉시 제거합니다. 존재했다면 `true`를 반환합니다 |
+| `clear` | `fn(&mut self)` | `evictions()`는 보존한 채 추적 중인 모든 키를 비우고 LRU 순서를 초기화합니다 |
+
+```verum
+mount core.net.proxy.rate_limit.{
+    KeyedRateLimiter, TokenBucket, RateDecision, CHEAP_COST,
+};
+mount core.time.instant.{Instant};
+
+fn make_bucket() -> TokenBucket {
+    TokenBucket.new(10_u64, 5_u64)
+}
+
+fn admit_client(client_ip: Text) -> Bool {
+    let mut limiter: KeyedRateLimiter<Text, TokenBucket> =
+        KeyedRateLimiter.from_fn(make_bucket, 4_096);
+    match limiter.try_admit(client_ip, CHEAP_COST, Instant.now()) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_) => false,
+    }
+}
+```
+
+독립형 제한기와 마찬가지로 `KeyedRateLimiter`는 단일 소유자 `&mut self` 타입이므로, 동시 태스크 간에 공유할 때는 `Shared<Mutex<KeyedRateLimiter<K, L>>>`로 감싸십시오.
 
 ## Weft 파이프라인에서의 합성 {#composition-in-a-weft-pipeline}
 
@@ -253,6 +290,7 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 | 구성 요소 | 동기화 모델 | 핫 패스 비용 |
 | --- | --- | --- |
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | 단일 소유자 `&mut self` (원자적 연산 없음) | 정수 산술 + 호출자가 제공한 `Instant` |
+| `KeyedRateLimiter.try_admit` | 단일 소유자 `&mut self` (공유 시 `Shared<Mutex<...>>`로 감쌈) | 평균 O(1) `LruCache.get_mut` 갱신 + 용량 초과 시 O(1) LRU 축출 |
 | `RateLimitLayer` (`weft.backpressure`) | 잠금 없는 원자적 CAS 루프 (`AcqRel` / `Acquire`) | 서브 토큰 원자적 리필 + CAS 인출 |
 | `CircuitBreakerLayer` | 공유 원자적 변수 (`Acquire` / `Release` / `AcqRel`) | `Closed`일 때 원자적 상태 로드 1회 |
 | `RetryBudget.try_consume` | 공유 `AtomicInt` (`AcqRel` fetch-sub, 언더플로 시 복원) | 재시도 시도당 원자적 RMW 1회 |
@@ -264,7 +302,6 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 
 | 기능 | 현재 상태 |
 | --- | --- |
-| `KeyedRateLimiter` 디스패치 및 축출 | 무제한 맵 스캐폴드만 존재(`new`, `len`, `keys`); `try_admit` 또는 LRU 축출 없음 |
 | Maglev / 일관된 해싱 및 Power-of-Two-Choices | 미구현 |
 | 업스트림 연결당 HTTP/2 멀티플렉싱 | 미구현 — `UpstreamPool`은 한 번에 하나의 TCP 스트림만 임대함 |
 | `UpstreamPool` 내부의 TLS 업그레이드 | 평문 TCP 전용; 임대된 스트림을 `core.net.tls.TlsStream`으로 감싸십시오 |

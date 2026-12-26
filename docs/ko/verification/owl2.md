@@ -4,7 +4,7 @@ title: OWL 2 통합
 description: "Verum 문서: OWL 2 통합."
 locale: "ko"
 canonicalId: "verification/owl2"
-canonicalSha256: "9a0411de993e8cbf"
+canonicalSha256: "11f7489b038e7370"
 slug: "/ko/docs/verification/owl2"
 ---
 
@@ -14,7 +14,8 @@ slug: "/ko/docs/verification/owl2"
 > Protégé / HermiT / Pellet / FaCT++ / ELK / Konclude가 노출하는 OWL 2 DL 표면은 Verum 표준 라이브러리의 정식 구성원입니다.
 > W3C OWL 2 함수형 스타일(Functional Style) 권고안의 모든 연산자는 명명된
 > `@framework(owl2_fs, "Shkotin 2019. ...")` 공리로 존재하며,
-> `verum audit --framework-axioms --by-lineage owl2_fs`로 열거할 수 있습니다.
+> `verum audit --framework-axioms`가 `owl2_fs` 프레임워크 그룹 아래에
+> 열거합니다.
 
 이 문서는 OWL 2 스택의 전체 표면을 다룹니다.
 이는 신뢰 경계 규율을 제공하는 [프레임워크 공리 시스템](framework-axioms.md)과
@@ -39,7 +40,7 @@ Verum 없이 OWL 2 코퍼스를 타입이 지정된 검증기로 가져오려면
   Verum 도출이 됩니다.
 - **신뢰 경계(Trusted boundary)** — 다른 모든 Verum 프레임워크와 마찬가지로,
   임의의 코퍼스가 갖는 OWL 2 의존성 범위는
-  `verum audit --framework-axioms --by-lineage owl2_fs`로 열거됩니다.
+  `verum audit --framework-axioms`에 의해 `owl2_fs` 아래에 열거됩니다.
 - **MSFS 좌표(MSFS coordinate)** — OWL 2 정리는 Diakrisis 격자의
   `(owl2_fs, ν=1, τ=intensional)`에 위치합니다.
   교차 프레임워크 합성(예: Lurie HTT ∞-범주론 인프라를 호출하는 의학 SNOMED-CT
@@ -95,9 +96,9 @@ OWL 2 통합은 각각 기존 Verum 아키텍처 슬롯에 매핑되는 세 개�
 
 | 계층 | 모듈 | 역할 |
 |---|---|---|
-| **L1 — 의미 프레임워크** | `core.math.frameworks.owl2_fs` | Shkotin 표 1–10을 포괄하는 64개의 신뢰할 수 있는 `@framework(owl2_fs, ...)` 공리와 `count_o` 수량 한정사 프리미티브 |
+| **L1 — 의미 프레임워크** | `core.math.frameworks.owl2_fs` | 65개의 신뢰할 수 있는 `@framework(owl2_fs, ...)` 공리(Shkotin 표 1–10을 포괄하는 64개의 W3C OWL 2 FS 연산자 + `count_o_spec`)와 `count_o` 수량 한정사 프리미티브 |
 | **L2 — 어휘 어트리뷰트** | 7개의 타입 지정 `Owl2*Attr` 어트리뷰트 | 외부 추론기와의 바이트 단위 동일 왕복 변환을 위해 소스에서 OWL 2 어휘 보존 |
-| **L3 — 검증 의무** | `@theorem` + `@verify(...)` 사다리 | 정규 라우팅 테이블에 따라 포섭, 분류, 일관성 디스패치 |
+| **L3 — 검증 의무** | `theorem` 선언 + `@verify(...)` 사다리 | 정규 라우팅 테이블에 따라 포섭, 분류, 일관성 디스패치 |
 
 ### 3.1 계층 1 — 의미 프레임워크 패키지 {#3-1-layer-1-semantic-framework-package}
 
@@ -106,11 +107,11 @@ OWL 2 통합은 각각 기존 Verum 아키텍처 슬롯에 매핑되는 세 개�
 
 | 하위 모듈 | Shkotin §X.Y / 표 | 연산자 |
 |---|---|---|
-| `types` | §Notation | Individual(종류 `o`), Literal(종류 `d`), `count_o` 공리 (1) |
+| `types` | §Notation | Individual(종류 `o`), Literal(종류 `d`), `count_o_spec` 공리 (1) |
 | `count` | §21.5 | `count_o` 함수 + `E_OWL2_UNBOUNDED_COUNT` 진단 |
 | `object_property` | §2.2.1 표 1 | `ObjectInverseOf` (1) |
 | `data_range` | §2.2.2 표 3 | `DataIntersectionOf`, `DataUnionOf`, `DataComplementOf`, `DataOneOf`, `DatatypeRestriction` (5) |
-| `class_expr` | §2.2.3 표 4 | `ObjectIntersectionOf`, `ObjectUnionOf`, `ObjectComplementOf`, `ObjectOneOf`; 8개의 객체 프로퍼티 제약; 8개의 데이터 프로퍼티 제약; 4개의 부정 범위 제약 (24) |
+| `class_expr` | §2.2.3 표 4 | `ObjectIntersectionOf`, `ObjectUnionOf`, `ObjectComplementOf`, `ObjectOneOf`; 8개의 객체 프로퍼티 제약; 9개의 데이터 프로퍼티 제약; 4개의 부정 범위 제약 (25) |
 | `class_axiom` | §2.3.1 표 5 | `SubClassOf`, `EquivalentClasses`, `DisjointClasses`, `DisjointUnion` (4) |
 | `object_property_axiom` | §2.3.2 표 6 | 계층 + 연쇄(3) + 동치/서로소(2) + 도메인/치역(2) + 7개 특성 플래그 = 14 |
 | `data_property_axiom` | §2.3.3 표 7 | Sub / Equivalent / Disjoint / Domain / Range / Functional (6) |
@@ -125,10 +126,11 @@ OWL 2 통합은 각각 기존 Verum 아키텍처 슬롯에 매핑되는 세 개�
 public axiom SubClassOf() -> Bool ensures true;
 ```
 
-공리 본문은 인용 규율입니다. `verum audit --framework-axioms --by-lineage owl2_fs`는
-임의의 코퍼스가 가진 OWL 2 의존 범위를 Shkotin 표 출처별로 그룹화하여 열거합니다.
-감사 연대기(audit chronicle)는 코퍼스가 정확히 어떤 OWL 2 연산자에 의존하는지
-기록하므로 숨겨진 의존성이 존재하지 않습니다.
+공리 본문은 인용 규율입니다. `verum audit --framework-axioms`는
+임의의 코퍼스가 가진 `owl2_fs` 의존 범위를 각 공리의 Shkotin 표 인용과 함께
+열거합니다(`--format json`을 사용하면 프레임워크 이름으로 필터링할 수 있는
+구조화된 JSON 보고서를 출력합니다). 감사 연대기(audit chronicle)는 코퍼스가
+정확히 어떤 OWL 2 연산자에 의존하는지 기록하므로 숨겨진 의존성이 존재하지 않습니다.
 
 ### 3.2 계층 2 — 타입 지정 어트리뷰트 패밀리(`Owl2*Attr`) {#3-2-layer-2-typed-attribute-family-owl2attr}
 
@@ -172,7 +174,7 @@ public fn ancestor_of(a: Person, b: Person) -> Bool { ... }
 
 모든 어트리뷰트 파서는 오타를 조용히 무시하지 않고 **거부**합니다.
 `@owl2_property(domian = Person, ...)`(`domain`의 오타)은 어트리뷰트 파서에서
-`Maybe::None`을 반환합니다. 정교화(elaboration) 패스는 이 `None`을 파싱 시점 진단으로
+`Maybe.None`을 반환합니다. 정교화(elaboration) 패스는 이 `None`을 파싱 시점 진단으로
 표면화합니다. 이는 협상의 여지가 없는 원칙입니다. 오타를 조용히 허용하면 잘못된 온톨로지가
 컴파일될 수 있기 때문입니다.
 
@@ -270,8 +272,8 @@ let proven_count: Int = count_o(people, |p| has_passed_exam(p));
 
 ```verum
 match count_o_unbounded(maybe_domain, pred) {
-    Some(n) => print(f"count = {n}"),
-    None    => panic(E_OWL2_UNBOUNDED_COUNT),
+    Maybe.Some(n) => print(f"count = {n}"),
+    Maybe.None    => panic(E_OWL2_UNBOUNDED_COUNT),
 }
 ```
 
@@ -403,9 +405,11 @@ public type Person is { ... };
 
 // 포섭 검사.
 @verify(formal)
-@theorem
-public fn person_is_animal(p: Person) -> (p is Animal);
-    proof by simp[SubClassOf, owl2_subclass_chain];
+public theorem person_is_animal(p: Person)
+    ensures p is Animal
+{
+    proof by simp
+}
 ```
 
 컴파일러는 다음을 수행합니다:
@@ -552,10 +556,18 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 
 본문에 기여하는 모든 컬렉션은 알파벳순으로 정렬됩니다. 동일한 프로젝트는 실행 환경,
 파일 시스템, 플랫폼에 관계없이 동일한 바이트를 생성하므로 내보내기 결과를 CI 친화적인
-아티팩트로 활용할 수 있습니다.
-`verum export --to owl2-fs > old.ofn ; … edit … ;
-verum export --to owl2-fs > new.ofn ; diff old.ofn new.ofn`을 실행하면
-사용자의 변경 사항만을 정확히 강조하는 최소 diff가 생성됩니다.
+아티팩트로 활용할 수 있습니다. 기본적으로 `verum export --to owl2-fs`는
+`certificates/owl2-fs/export.ofn`에 기록하며, 명시적인 파일 경로를 지정하려면
+`-o <PATH>`를 전달하십시오:
+
+```bash
+verum export --to owl2-fs -o old.ofn
+# ... 온톨로지 선언 편집 ...
+verum export --to owl2-fs -o new.ofn
+diff old.ofn new.ofn
+```
+
+이렇게 하면 사용자의 변경 사항만을 정확히 강조하는 최소 diff가 생성됩니다.
 
 `DisjointClasses` 방출 시의 비대칭화(de-symmetrisation) 단계는 주목할 만합니다.
 그래프에는 `(Pizza, IceCream)`과 `(IceCream, Pizza)`가 모두 대칭화되어 저장되지만,
@@ -580,18 +592,18 @@ verum export --to owl2-fs > new.ofn ; diff old.ofn new.ofn`을 실행하면
 
 ### 8.4 외부 도구와의 왕복 변환 {#8-4-round-trip-with-external-tools}
 
-`verum export --to owl2-fs` / `verum import --from owl2-fs` 쌍은 모든 주류 OWL 2
+`verum export --to owl2-fs` / `verum import --from owl2-fs <file.ofn>` 쌍은 모든 주류 OWL 2
 추론기를 거쳐 왕복 변환됩니다. 왕복 동일성 계약은 다음과 같습니다: `verum import`로
 소비한 Pellet 호환 `foaf.owl`을 `verum export`로 다시 내보내면 입력과 바이트 단위로
-동일한 출력이 생성됩니다. `verum audit --round-trip --by-lineage owl2_fs` 게이트가
-감사 시점에 이 속성을 강제합니다.
+동일한 출력이 생성됩니다. `verum audit --round-trip`은 프로젝트의 OWL 2 내보내기/가져오기
+검사와 함께 코퍼스 수준의 왕복 마커를 감사하며 검증합니다.
 
 ---
 
 ## 9. CLI 워크플로 {#9-cli-workflow}
 
 ```bash
-verum audit --framework-axioms                        # OWL 2 의존 범위
+verum audit --framework-axioms                        # OWL 2 의존 범위 (owl2_fs 아래)
 verum audit --coord                                    # MSFS 좌표 투영
 verum audit --owl2-classify                            # 그래프 인식 분류 (§7)
 verum audit --hygiene                                  # 표현 위생
@@ -599,7 +611,7 @@ verum audit --epsilon                                  # Actic ε-분포 (ε_cla
 verum audit --hygiene-strict                           # 바인딩 위생 (CI)
 verum verify --mode proof                              # 포섭 / 분류
 verum export --to owl2-fs                              # OWL 2 FS 방출기 (§8)
-verum import --from owl2-fs                            # OWL 2 FS 가져오기 도구
+verum import --from owl2-fs ontology.ofn               # OWL 2 FS 가져오기 도구
 ```
 
 `verum audit --epsilon`은 여덟 번째 Actic 프리미티브로 `ε_classify`를 인식합니다 —
@@ -635,7 +647,7 @@ OWL 2 사실을 ∞-토포스 / 범주론 세계로 전달합니다:
 ### 모리타 쌍 구성 — `MORITA_PAIR_OWL2_HTT` {#morita-pairing-moritapairowl2htt}
 
 정방향 브리지 `owl2_to_htt.vr`은 `htt_to_owl2.vr`과 쌍을 이룹니다(각 방향 31개 마커).
-이 쌍은 `core.theory_interop.bridges/mod.vr`에 `MORITA_PAIR_OWL2_HTT`로 등록되며,
+이 쌍은 `core/theory_interop/bridges/mod.vr`에 `MORITA_PAIR_OWL2_HTT`로 등록되며,
 Verum이 제공하는 모든 모리타 쌍을 뒷받침하는 **단일 통합** `bridge_round_trip_property`
 공리에 의해 소비됩니다. 브리지별 충실도 분류기나 브리지별 왕복 모듈은 따로 없으며,
 `core.theory_interop.coord`의 정규 `TranslationVerdict` 열거형(`Morita | Strong | Moderate |
@@ -649,13 +661,13 @@ Weak | Untranslatable`)이 모든 브리지 쌍을 일관되게 분류합니다.
 
 OWL 2 스택은 다음과 같은 관찰 가능한 계약을 제공합니다:
 
-1. **왕복 동일성.** Pellet 호환 `foaf.owl` → `verum import` → `verum export`는
-   바이트 단위로 동일한 출력을 생성합니다. 이는 `verum audit --round-trip
-   --by-lineage owl2_fs`로 강제됩니다.
+1. **왕복 동일성.** Pellet 호환 `foaf.owl` → `verum import --from owl2-fs` →
+   `verum export --to owl2-fs`는 바이트 단위로 동일한 출력을 생성합니다.
 2. **표준 코퍼스에 대한 추론기 합의.** SNOMED-CT 의학 코퍼스 분류는 HermiT과
    동일한 클래스 계층을 생성합니다.
-3. **감사 연대기 완전성.** `verum audit --framework-axioms --by-lineage owl2_fs`는
-   사용된 모든 OWL 2 연산자를 Shkotin 2019 표/행 인용과 함께 열거합니다.
+3. **감사 연대기 완전성.** `verum audit --framework-axioms`(`owl2_fs` 기준 기계
+   필터링을 위해 `--format json` 함께 사용)는 사용된 모든 OWL 2 연산자를
+   Shkotin 2019 표/행 인용과 함께 열거합니다.
 4. **교차 프레임워크 비간섭성.** `@framework(lurie_htt, …)` 정리와
    `@framework(owl2_fs, …)` 온톨로지를 혼합한 Verum 코퍼스는 깔끔하게 컴파일되고
    검증됩니다.

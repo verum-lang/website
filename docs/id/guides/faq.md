@@ -4,7 +4,7 @@ title: FAQ
 description: Jawaban atas pertanyaan yang Anda ajukan sebelum memasang.
 locale: "id"
 canonicalId: "guides/faq"
-canonicalSha256: "447b7e531c7b521b"
+canonicalSha256: "3ce12e93edbaab4b"
 slug: "/id/docs/guides/faq"
 ---
 
@@ -14,47 +14,55 @@ slug: "/id/docs/guides/faq"
 
 ### Bagaimana stabilitas saat ini? {#what-is-the-current-stability}
 
-Set fitur yang terdokumentasi sudah diimplementasikan dan diuji: tipe
-penyempurnaan, tipe dependen, HoTT kubikal, verifikasi SMT, penerjemah VBC
-(bytecode Verum), LLVM AOT — semuanya hadir dalam satu biner `verum` tunggal.
-1 506 dari 1 507 pemeriksaan kesesuaian lulus (99,93 %). Bagian kasar masih
-ada di sekitar fitur yang lebih baru (normalisasi kubikal, MLIR GPU).
-Harapkan gesekan pengguna awal.
+Set fitur inti yang terdokumentasi sudah diimplementasikan dan diuji oleh
+rangkaian kesesuaian: tipe penyempurnaan, tipe dependen, HoTT kubikal,
+verifikasi SMT, penerjemah VBC (bytecode Verum), dan LLVM AOT — semuanya
+hadir dalam satu biner `verum` tunggal. Bagian kasar masih ada di sekitar
+fitur yang lebih baru (normalisasi kubikal, MLIR GPU). Harapkan gesekan
+pengguna awal.
 
 ### Seberapa cepat bahasanya? {#how-fast-is-it}
 
 Build LLVM-AOT memegang **tolok ukur paritas C asli (1×)** — beban kerja
 yang berjalan di bawah paritas diperlakukan sebagai cacat yang harus ditutup,
 bukan rentang yang diterima begitu saja.
-[Model referensi CBGR](/id/docs/language/cbgr) menambahkan 1,2–1,7 ns
-(diukur pada tolok ukur `production_targets`, jauh di bawah target desain
-≤ 15 ns) pada dereferensi yang tidak dipromosikan — tak terlihat di sebagian
-besar kode; terukur di perulangan ketat (di mana analisis pelolosan biasanya
-tetap menghilangkannya).
+[Model referensi CBGR](/id/docs/language/cbgr) membawa target desain
+**< 15 ns** untuk dereferensi Tingkat 0 yang tidak dipromosikan — tak
+terlihat di sebagian besar kode dan dihilangkan sepenuhnya (`0 ns`) ketika
+analisis pelolosan mempromosikan referensi ke `&checked T`.
 
 ### Bisakah saya menggunakannya untuk pekerjaan embedded / bare-metal? {#can-i-use-it-for-embedded-bare-metal-work}
 
-Ya. `verum.toml` mendukung `runtime = "embedded"` (alokator tumpukan,
-tanpa heap) dan `runtime = "no_runtime"` (kernel / bootloader). Program AOT
-yang dihasilkan memerlukan syscall langsung di Linux/FreeBSD, libSystem di macOS,
-kernel32/ntdll di Windows, dan fasilitas bare-metal untuk target embedded.
-Celah implementasi asli masih ada; lihat [status AOT tanpa-libc](/id/docs/architecture/no-libc-architecture)
-sebelum mengandalkan artefak untuk penerapan mandiri (freestanding). CLI host
-dan penerjemah memiliki persyaratan kompatibilitas OS bersih yang terpisah dan
-dapat menggunakan libc.
+Ya. Pustaka standar memisahkan target mandiri (*freestanding*) dan minimal
+dengan `@cfg(runtime = "embedded")` (hanya tumpukan, tanpa heap) dan
+`@cfg(runtime = "none")` (tanpa runtime, `core/sys/no_runtime.vr`); di dalam
+`verum.toml`, `[runtime]` mengonfigurasi perilaku runtime (`cbgr_mode`,
+`async_scheduler`, `heap_policy`, dll.) alih-alih menerima kunci string
+`runtime = "..."` — lihat
+[Tingkat dan profil runtime](/id/docs/architecture/runtime-tiers#axis-3-runtime-profiles)
+untuk matriks profil yang tepat dan keterbatasan pemilih CLI saat ini.
+Program AOT yang dihasilkan memerlukan syscall langsung di Linux/FreeBSD,
+libSystem di macOS, kernel32/ntdll di Windows, dan fasilitas bare-metal
+untuk target embedded. Celah implementasi asli masih ada; lihat
+[status AOT tanpa-libc](/id/docs/architecture/no-libc-architecture)
+sebelum mengandalkan artefak untuk penerapan mandiri (*freestanding*). CLI
+host dan penerjemah memiliki persyaratan kompatibilitas OS bersih yang
+terpisah dan dapat menggunakan libc.
 
 ### Apakah memiliki garbage collection? {#does-it-have-garbage-collection}
 
 Tidak. CBGR (referensi generasional berbasis kapabilitas) adalah model memorinya:
 kepemilikan unik (`Heap<T>`), berbagi dengan penghitungan referensi atomik
 (`Shared<T>`), dan referensi pinjaman (`&T`) yang membawa penghitung generasi
-yang diperiksa saat dereferensi (1,2–1,7 ns). Tidak ada jeda GC.
+yang diperiksa saat dereferensi (target desain `< 15 ns`, atau `0 ns` bila
+dipromosikan oleh analisis pelolosan). Tidak ada jeda GC.
 
 ### Bagaimana dengan async? {#what-about-async}
 
-Kelas satu: `async fn`, `.await`, eksekutor pencuri-kerja (work-stealing),
-kanal / mutex / rwlock asinkron, konkurensi terstruktur melalui `nursery`,
-`select` sebagai ekspresi kata kunci. Lihat
+Kelas satu: `async fn`, `.await`, eksekutor pencuri-kerja (*work-stealing*),
+kanal, *broadcast*, dan semafor asinkron, konkurensi terstruktur melalui
+`nursery`, serta `select` sebagai ekspresi kata kunci (di samping `Mutex`
+dan `RwLock` sinkron di `core.sync`). Lihat
 [async](/id/docs/stdlib/async).
 
 ### Apakah berjalan di Windows / macOS / Linux? {#does-it-work-on-windows-macos-linux}
@@ -92,7 +100,7 @@ Lihat [perutean SMT](/id/docs/verification/smt-routing).
 
 ### Apa yang terjadi ketika pemecah melampaui batas waktu? {#what-happens-when-the-solver-times-out}
 
-Bawaannya 5 dtk per kewajiban. Saat batas waktu terlampaui, cadangan mencoba ulang
+Bawaannya 10 dtk per kewajiban (`solver_timeout_ms = 10000`). Saat batas waktu terlampaui, cadangan mencoba ulang
 dengan pemecah yang berbeda. Dapat dikonfigurasi di `verum.toml [verify]` melalui
 `solver_timeout_ms` dan penimpaan per modul `[verify.modules."my.module"]`.
 
@@ -117,12 +125,14 @@ sebuah `Int` (atau apa pun tipe dasarnya) saat runtime.
 Itulah kegunaan utamanya:
 
 ```verum
-type Port     is Int  { 1 <= self && self <= 65535 };
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type NonEmpty is List { self.len() > 0 };
+type Port        is Int     { 1 <= self && self <= 65535 };
+type AsciiToken  is Text    { self.len() > 0 && self.is_ascii() };
+type NonEmpty<T> is List<T> { self.len() > 0 };
 ```
 
-Lihat [pola penyempurnaan](/id/docs/cookbook/refinements).
+Untuk format ekspresi reguler penuh seperti alamat email, validasi pada batas
+masuk dengan `core.text.regex.Regex.new` dan bungkus hasilnya dalam sebuah
+newtype. Lihat [pola penyempurnaan](/id/docs/cookbook/refinements).
 
 ### Apa perbedaan antara `List<T>` dan `Vec<T>`? {#what-s-the-difference-between-list-and-vec}
 
@@ -216,17 +226,18 @@ kompilator untuk Anda tangani.
 
 ### Mengapa tiga tingkat referensi? {#why-three-reference-tiers}
 
-Karena satu tingkat saja akan membayar biaya pemeriksaan selalu (1,2–1,7 ns — kecil,
-tetapi tidak gratis di perulangan panas) atau nol selalu (terlalu tidak aman sebagai bawaan).
+Karena satu tingkat saja akan membayar biaya pemeriksaan selalu (target desain `< 15 ns` —
+kecil, tetapi tidak gratis di perulangan panas) atau nol selalu (terlalu tidak aman sebagai bawaan).
 Analisis pelolosan (escape analysis) secara otomatis mempromosikan `&T` ke `&checked T`
 bila terbukti aman; Anda mempertahankan ergonomi, kompilator melakukan pekerjaannya.
 
 ### Mengapa `@` bukan `!` untuk makro? {#why-not-for-macros}
 
-Karena `!` di Rust adalah NOT logika di Verum, dan tidak ada argumen makro
-yang dilewatkan secara posisional; awalan `@` konsisten dengan konstruksi
-waktu-kompilasi lainnya (`@derive`, `@cfg`, `@verify`, dan makro yang didefinisikan
-pengguna `@sql_query`).
+Karena `!` dicadangkan untuk NOT logika dan tipe never, Verum menggunakan
+awalan `@` secara seragam untuk konstruksi waktu-kompilasi (`@derive`, `@cfg`,
+`@verify`, serta makro yang didefinisikan pengguna seperti `@sql_query`),
+sementara operasi bawaan seperti `print(...)` dan `assert(...)` adalah fungsi
+biasa dan `f"..."` adalah literal format.
 
 ### Mengapa menamai manajer paket `cog`? {#why-name-the-package-manager-cog}
 

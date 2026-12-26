@@ -4,7 +4,7 @@ title: Công thức kiểm thử
 description: "Tài liệu Verum: Công thức kiểm thử."
 locale: "vi"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "744bf0514ae493f2"
+canonicalSha256: "05542559ca4d96ee"
 slug: "/vi/docs/cookbook/testing-recipes"
 ---
 
@@ -59,13 +59,18 @@ Kiểm thử mã của bạn đối chiếu với một bản tham chiếu chậ
 
 ```verum
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
-    List.with_capacity(len)        // `Bytes` là bí danh của `List<Byte>`
+    let mut buf: List<Byte> = List.with_capacity(len);
+    for _ in 0..len {
+        buf.push(0 as Byte);
+    }
+    buf
 }
 
 @property
 fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
     let buf = buffer_for(len);
     assert_eq(buf.len(), len);
+    assert(buf.capacity() >= len);
 }
 ```
 
@@ -116,9 +121,17 @@ Trình chạy kiểm thử xử lý `async fn` tự động; thiết lập `[tes
 ## Giả lập ngữ cảnh (DI) {#mocked-context-di}
 
 ```verum
+mount core.base.result.Error;
+mount core.context.standard.{Database, Logger};
+
 fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
     Logger.info(f"processing {id}");
-    let row = Database.query(f"select … where id = {id}")?;
+    let result = Database.query(
+        "select id, customer from orders where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"order {id} not found"))?;
     Order.from_row(&row)
 }
 
@@ -159,14 +172,12 @@ fn withdrawing_more_than_the_balance_panics() {
 }
 ```
 
-`catch_unwind` là hàm nguyên thủy cần dùng, và nó trả về `Result<T, PanicInfo>` — không bao giờ là `Result<T, Text>`.
+`catch_unwind` trả về `Result<T, PanicInfo>` — không bao giờ là `Result<T, Text>` — nhờ đó bạn có thể kiểm tra giá trị `PanicInfo` bắt được và xác minh cả nhánh gây panic lẫn nhánh không gây panic. Đối với các khẳng định đơn giản trả về `Unit` chỉ cần xác nhận một panic đã xảy ra, `core.base.panic.assert_panics(f)` ủy quyền trực tiếp cho `catch_unwind(f)` và thất bại nếu `f` trả về bình thường.
 
-:::caution{title="Ba cạm bẫy khi bắt panic"}
-**`assert_panics` không bao giờ vượt qua.** `core.base.panic.assert_panics` nghe có vẻ là lựa chọn hiển nhiên, nhưng panic mà nó dự định bắt lại thoát khỏi nó: thân hàm gây panic sẽ làm bài kiểm thử thất bại, còn thân hàm không gây panic lại làm khẳng định (assertion) thất bại. Không có thân hàm nào giúp nó vượt qua cả. Hãy dùng `catch_unwind`.
+:::caution{title="Hai cạm bẫy khi bắt panic"}
+**Bẫy thời gian chạy (runtime trap) không phải là panic.** `catch_unwind(|| { let _ = 10 / 0; })` KHÔNG trả về `Err` — phép chia cho 0 hủy bỏ chương trình với `Division by zero` trước khi bất kỳ quá trình unwind nào bắt đầu. Chỉ những lời gọi `panic(…)` tường minh (và các hàm khẳng định xây dựng trên nó, bao gồm `assert` và `unreachable`) mới bắt được.
 
-**Bẫy thời gian chạy (runtime trap) không phải là panic.** `catch_unwind(|| { let _ = 10 / 0; })` KHÔNG trả về `Err` — phép chia cho 0 hủy bỏ chương trình với `Division by zero` trước khi bất kỳ quá trình unwind nào bắt đầu. Chỉ những lời gọi `panic(…)` tường minh (và các hàm khẳng định xây dựng trên nó) mới bắt được.
-
-**Thân closure kết thúc bằng một câu lệnh.** `|| { something_bad(); }` không ràng buộc được kiểu trả về của generic và lời gọi bị từ chối với lỗi `expected '_', found 'Unit'`. Hãy kết thúc khối bằng `()` tường minh, hoặc viết thân hàm dưới dạng một biểu thức — `|| something_bad()`.
+**Thân closure kết thúc bằng một câu lệnh.** Với hàm generic `catch_unwind<T, F: fn() -> T>`, một closure có phần thân kết thúc bằng dấu chấm phẩy (`|| { something_bad(); }`) có thể không suy diễn được `T = Unit`. Hãy kết thúc khối bằng `()` tường minh, hoặc viết thân hàm dưới dạng một biểu thức — `|| something_bad()`.
 :::
 
 ## Kiểm thử hồi quy tham số hóa {#parametrised-regression}

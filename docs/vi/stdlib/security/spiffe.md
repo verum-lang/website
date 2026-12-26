@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id và spiffe.svid nằm ở Vành 5 (domain); spiffe.workload_api nằm ở Vành 5.5 (integration-client). core-tests/security/spiffe/id vẫn ở trạng thái chưa xác minh trong danh mục tuân thủ, và các lời gọi Workload API đòi hỏi một socket tác nhân SPIRE đang hoạt động."
 locale: "vi"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "bee26690db8aaada"
+canonicalSha256: "79354c6170c9027d"
 slug: "/vi/docs/stdlib/security/spiffe"
 ---
 
@@ -80,8 +80,11 @@ Ba tệp trong `core/security/spiffe/`:
 | `workload_api.vr` | Máy khách SPIRE Workload API — lấy SVID, truyền luồng các bản cập nhật xoay vòng |
 
 Cộng thêm một middleware Weft cấp cao hơn
-([`net/weft/spiffe.vr`](/vi/docs/stdlib/net/weft/overview) — không nằm trong cây
-con này) bọc các thành phần trên thành một lớp xác thực HTTP.
+([`core.net.weft.spiffe`](/vi/docs/stdlib/net/weft/spiffe) — không nằm trong cây
+con này) bọc các kiểu trên vào `SpiffeAuthLayer<P>` và cung cấp các trình xác
+thực mật mã thuần Verum thuộc Vành 5 cho cả JWT-SVID
+(`validate_jwt_svid` / `validate_jwt_svid_at`) lẫn X.509-SVID
+(`validate_x509_svid` / `validate_x509_svid_at`).
 
 ---
 
@@ -226,6 +229,45 @@ Trường hợp sử dụng — **mutual TLS với danh tính SPIFFE trong SAN c
 Chứng chỉ máy khách của quá trình bắt tay TLS là một `X509Svid`; máy chủ xác
 minh nó dựa trên `X509BundleSet` của mình. Danh tính bên ngang hàng = SPIFFE
 URI SAN trong chứng chỉ đã được xác minh.
+
+#### Trình trợ giúp chứng chỉ X.509 cho xác minh SPIFFE (`core.security.x509`) {#x-509-certificate-helpers-for-spiffe-verification-core-security-x509}
+
+`X509Certificate` trong `core.security.x509.certificate` (được tái xuất từ
+`core.security.x509`) cung cấp hai bộ truy cập cấp cao được dùng trong quá
+trình xác thực X.509-SVID SPIFFE bên cạnh `is_ca()` và xác minh đường dẫn
+RFC 5280 §6.1:
+
+| Phương thức | Chữ ký | Ngữ nghĩa |
+| --- | --- | --- |
+| `allows_client_auth` | `public fn allows_client_auth(&self) -> Bool` | Trả về `true` khi phần mở rộng `extendedKeyUsage` vắng mặt (cho phép) hoặc chứa `ExtKeyUsagePurpose.ClientAuth` / `ExtKeyUsagePurpose.AnyPurpose`. |
+| `uri_sans` | `public fn uri_sans(&self) -> List<Text>` | Trả về mọi Subject Alternative Name dạng `uniformResourceIdentifier` (`GeneralName.Uri`) (RFC 5280 §4.2.1.6). Chứng chỉ lá X.509-SVID SPIFFE phải mang đúng một URI SAN mã hóa một `SpiffeId` hợp lệ. |
+
+```verum
+mount core.security.x509.{parse_certificate};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn inspect_svid_leaf(leaf_der: &[Byte]) -> Result<SpiffeId, Text> {
+    let cert = match parse_certificate(leaf_der) {
+        Result.Ok(c)  => c,
+        Result.Err(e) => return Result.Err(f"bad certificate DER: {e}"),
+    };
+    if cert.is_ca() || !cert.allows_client_auth() {
+        return Result.Err("leaf certificate is not eligible for SPIFFE clientAuth");
+    }
+    let uris = cert.uri_sans();
+    if uris.len() != 1 {
+        return Result.Err("X.509-SVID leaf must contain exactly one URI SAN");
+    }
+    match SpiffeId.parse(&uris[0]) {
+        Result.Ok(id) => Result.Ok(id),
+        Result.Err(e) => Result.Err(f"invalid SPIFFE URI SAN: {e}"),
+    }
+}
+```
+
+Để xác minh bó tin cậy đầy đủ — kết hợp `allows_client_auth()`, `uri_sans()`,
+ràng buộc miền tin cậy và `build_paths` / `validate_path` theo RFC 5280 §6.1 —
+xem [`core.net.weft.spiffe`](/vi/docs/stdlib/net/weft/spiffe).
 
 ### `JwtSvid` — dựa trên token {#jwtsvid-token-based}
 
@@ -422,9 +464,10 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), Workload
 }
 ```
 
-Đây là mẫu thiết kế đằng sau `SpiffeAuthLayer` và `SpiffeClientTransport` của
-[`net/weft/spiffe.vr`](/vi/docs/stdlib/net/weft/overview) — chúng quản lý
-luồng SVID ở chế độ nền và cung cấp thông tin xác thực mới cho ngăn xếp TLS.
+Ghép cặp luồng xoay vòng này với một bản triển khai `TrustBundleProvider` cho
+`SpiffeAuthLayer` của [`core.net.weft.spiffe`](/vi/docs/stdlib/net/weft/spiffe)
+để các yêu cầu đến được xác minh dựa trên các bó tin cậy JWT và X.509 được làm
+mới liên tục.
 
 ---
 
@@ -523,9 +566,12 @@ NTP. Từ chối khởi động nếu đồng hồ lệch quá 5 phút.
 - Nó không quản lý việc phân phối bó tin cậy. Các bó tin cậy đến từ tác nhân
   SPIRE (cùng workload-API), còn việc liên kết bó tin cậy được xử lý ở tầng
   máy chủ.
-- Nó không phải sự thay thế cho việc xác thực chứng chỉ TLS chuẩn trong mã ở
-  tầng cao hơn — hãy dùng nó làm nguồn vật liệu cho `TlsConfig`, không phải một
-  bộ xác minh tách biệt.
+- `core.security.spiffe` cung cấp các kiểu danh tính, SVID, bó tin cậy và máy
+  khách Workload API; phần xác minh SVID mật mã cho tác vụ HTTP và mTLS nằm
+  trong [`core.net.weft.spiffe`](/vi/docs/stdlib/net/weft/spiffe)
+  (`validate_jwt_svid` / `validate_jwt_svid_at` và `validate_x509_svid` /
+  `validate_x509_svid_at`) xây dựng trên `core.security.jwt` và
+  `core.security.x509`.
 
 ---
 
@@ -540,8 +586,10 @@ NTP. Từ chối khởi động nếu đồng hồ lệch quá 5 phút.
 
 ## Các mô-đun liên quan {#related-modules}
 
-- [`net.weft.spiffe`](/vi/docs/stdlib/net/weft/spiffe) — middleware HTTP bọc
-  các kiểu này cho xác thực SPIFFE theo từng yêu cầu.
+- [`core.net.weft.spiffe`](/vi/docs/stdlib/net/weft/spiffe) — middleware HTTP của
+  Weft (`SpiffeAuthLayer`) cùng các trình xác thực mật mã thuần Verum thuộc
+  Vành 5 cho JWT-SVID (`validate_jwt_svid` / `validate_jwt_svid_at`) và
+  X.509-SVID (`validate_x509_svid` / `validate_x509_svid_at`).
 - [`core.net.tls`](/vi/docs/stdlib/net/tls/) — tiêu thụ `X509Svid` làm chứng
   chỉ danh tính + `X509BundleSet` làm gốc tin cậy.
 - [`core.security.secrets`](/vi/docs/stdlib/security/secrets) — nếu bạn cần

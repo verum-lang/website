@@ -1,10 +1,10 @@
 ---
 sidebar_position: 7
 title: Tiên đề khung
-description: "Giả định các kết quả toán học bên ngoài làm tiên đề tin cậy với trích dẫn rõ ràng, và liệt kê ranh giới tin cậy thu được qua `verum audit --framework-axioms`."
+description: "Giả định các kết quả toán học bên ngoài làm tiên đề tin cậy với trích dẫn rõ ràng, và liệt kê ranh giới tin cậy thu được qua verum audit --framework-axioms."
 locale: "vi"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "5e05a2dd06216496"
+canonicalSha256: "e27bb420c5bd6723"
 slug: "/vi/docs/verification/framework-axioms"
 ---
 
@@ -13,8 +13,8 @@ slug: "/vi/docs/verification/framework-axioms"
 > Một số định lý đến từ các nhánh khác của toán học. Verum cho phép bạn
 > giả định chúng làm tiên đề trong khi vẫn giữ ranh giới tin cậy
 > **hoàn toàn minh bạch** — mọi kết quả bên ngoài mà một chứng minh phụ thuộc vào
-> đều xuất hiện kèm tên và trích dẫn trong `verum audit --framework-axioms`,
-> và mọi tệp `.verum-cert` được xuất ra đều mang theo chính danh sách phụ thuộc đó.
+> đều xuất hiện kèm tên và trích dẫn trong `verum audit --framework-axioms` và
+> `verum audit --coord`.
 
 ## Vì sao tồn tại tiên đề khung {#why-framework-axioms-exist}
 
@@ -81,8 +81,9 @@ Hai đối số, luôn theo thứ tự này:
    | `diakrisis_extensions`    | Các phần mở rộng nền tảng Diakrisis                       | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
    | `diakrisis_stack_model`   | Các định lý mô hình ngăn xếp Diakrisis                    | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
 
-   Thư viện chuẩn cung cấp **71 tiên đề khung thuộc 11 khung**
-   tại `core/math/frameworks/`.
+   Thư viện chuẩn cung cấp **71 tiên đề khung thuộc 11 khung đơn tệp**
+   tại `core/math/frameworks/`, bên cạnh các gói khung đa mô-đun
+   (`owl2_fs/`, `msfs/` và `bounded_arithmetic/`).
    Việc thêm một khung mới đơn giản chỉ là đặt một tệp mới vào
    `core/math/frameworks/` và trích dẫn nó từ các chứng minh. Giao diện dòng lệnh kiểm toán
    tự động phát hiện chúng; `verum audit --framework-axioms`
@@ -167,19 +168,23 @@ Framework-axiom trusted boundary
   1
   ```
 
-## Xuất chứng chỉ {#certificate-export}
+## Ranh giới xuất và chứng chỉ {#export-and-certificate-boundaries}
 
-Khi bạn xuất một chứng minh sang `.verum-cert` để kiểm tra độc lập
-(`verum export --to {coq, lean, isabelle, dedukti, metamath}`), danh sách
-phụ thuộc tiên đề khung được mang theo trong phong bì chứng chỉ.
-Công cụ bên ngoài tiêu thụ chứng chỉ phải thực hiện một trong hai cách:
+`verum export` hiện chỉ bật hai đích: `--to typed-ir` (AST định kiểu có phiên bản)
+và `--to owl2-fs` (Cú pháp Kiểu Hàm OWL 2). Các đích chứng minh ngoài (`coq`,
+`lean`, `dedukti`, `agda` và `metamath`) bị từ chối fail-closed với mã thoát
+`106` trước khi ghi bất kỳ đầu ra nào, và `isabelle` không phải là một đích
+CLI được nhận diện. Xem [Xuất chứng minh](./proof-export.md) để biết chính
+sách từ chối chính xác và các tiêu chí tiếp nhận.
 
-- cung cấp các tiên đề khung được trích dẫn trong hệ thống đích (một trình nhập Coq
-  có thể phát lại chúng dưới dạng `Axiom ...`), hoặc
-- từ chối chứng chỉ với lý do «phụ thuộc vào tập tiên đề X mà môi trường
-  cục bộ không chấp nhận».
-
-Dù theo cách nào, sự phụ thuộc vẫn được phơi bày rõ ràng, không bị che giấu.
+Khi xuất một bản thể học OWL 2 bằng
+`verum export --to owl2-fs --with-provenance`, tệp phụ trợ
+`<output>.provenance.json` đi kèm ghi lại `framework_name` và
+`framework_citation` của từng khai báo dưới dạng siêu dữ liệu ghi công (không
+phải chứng chỉ chứng minh được phát lại). Trong phép tính chứng chỉ gốc tối
+giản (`.vproof` / `verum-native/1`), không có hàm tạo tiên đề khung — mọi
+tiền đề được giả định phải được phát biểu tường minh trong phán đoán đóng hoặc
+được kiểm tra dưới một hồ sơ tách biệt.
 
 ## Thẻ định lý phân tầng {#stratified-theorem-tags}
 
@@ -266,7 +271,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos()
 {
-    proof by {
+    proof {
         apply htt_6_2_2_7;
     }
 }

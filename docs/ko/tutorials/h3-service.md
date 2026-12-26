@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: 검증된 HTTP/3 서비스 만들기
-description: 순수 Verum warp 스택에서 TLS 1.3 인증서 설정, QUIC 서버 바인딩, 요청 처리, 관측 가능성까지 전 과정을 다룹니다.
+description: 순수 Verum Weft 및 HTTP/3 스택에서 TLS 1.3 인증서 설정, QUIC 서버 바인딩, 요청 처리, 스트리밍 및 관측 가능성까지 전 과정을 다룹니다.
 locale: "ko"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d5a4f74c06e0e10c"
+canonicalSha256: "1494d9a4d0b80ab1"
 slug: "/ko/docs/tutorials/h3-service"
 ---
 
@@ -14,23 +14,24 @@ slug: "/ko/docs/tutorials/h3-service"
 서버는 UDP 소켓에서 암호화된 QUIC 스트림을 수락합니다. 인증서를 신뢰하는 클라이언트는 `h3`를 협상하고 여러 요청을 전송하며 각 요청 스트림에서 응답을 수신할 수 있습니다.
 :::
 
-
 **소요 시간: 75분. 선수 지식: [Hello, World](/ko/docs/getting-started/hello-world),
 [HTTP/3 서버 레시피](/ko/docs/cookbook/h3-server), [정제 패턴](/ko/docs/cookbook/refinements).**
 
-`POST /subscribe`로 클라이언트 구독을 수락한 뒤, 단일 QUIC 스트림을 통해
-`Server-Sent Events`를 스트리밍하는 소형 이벤트 스트림 서비스 `tickr`를 구축해 보겠습니다.
-구축 과정에서 다음을 수행합니다.
+상태 확인 및 Prometheus 메트릭 엔드포인트와 검증된 구독 엔드포인트를 갖춘
+소형 HTTP/3 서비스 `tickr`를 구축해 보겠습니다. 구축 과정에서 다음을 수행합니다.
 
-- 자체 서명 TLS 1.3 인증서를 생성하고 서버 신뢰 체인을 구성합니다.
-- `H3Server`를 바인딩하고 QUIC 리스너를 실행합니다.
-- 구독 토픽에 문자열 대신 정제 타입을 사용합니다.
-- `nursery`로 경계가 지정된 팬아웃을 통해 응답을 스트리밍합니다.
-- QUIC + H3 통계 프로메테우스(Prometheus) 엔드포인트를 확인합니다.
+- 자체 서명 Ed25519 TLS 1.3 인증서를 생성하고 `ServerOptions`를 구성합니다.
+- `H3Server`를 바인딩하고 `H3Request` 및 `H3Response` 위에서 `H3Handler`를
+  구현합니다.
+- 구독 토픽을 원시 문자열이 아닌 정제 타입으로 모델링합니다.
+- `H3StreamingResponse`, `H3StreamWriter`, `H3DataSink`로 스트리밍 응답 본문을
+  구현합니다.
+- `WeftMetricsRegistry`와 `MetricsLayer`로 Prometheus 메트릭을 노출하고,
+  `WeftH3Server`를 통해 Weft 애플리케이션을 HTTP/3에 연결합니다.
 
-전체 스택은 rustls나 quiche 없이 순수 Verum으로 구현되어 있습니다. 모든 유선 바이트는
-V1–V10 검증 정리의 뒷받침을 받는 `core.net.tls13.handshake`, `core.net.quic.frame`,
-`core.net.h3.qpack`을 거칩니다.
+전체 스택은 순수 Verum으로 작성되어 외부 TLS 또는 QUIC 라이브러리를 사용하지
+않습니다. 와이어 위의 모든 바이트는 V1–V10 검증 정리가 뒷받침하는
+`core.net.tls13.handshake`, `core.net.quic.frame`, `core.net.h3.qpack`을 통과합니다.
 
 ## 1. 스캐폴딩 {#1-scaffold}
 
@@ -45,17 +46,18 @@ $ cd tickr
 [cog]
 name    = "tickr"
 version = "0.1.0"
-edition = "2026"
-profile = "application"
 
-[dependencies]
-core = { path = "../verum/core" }
+[language]
+profile = "application"
 ```
+
+`core` 표준 라이브러리는 도구 체인에 내장되어 있으므로 `[dependencies]`에
+포함하지 않습니다.
 
 ## 2. 자체 서명 인증서 {#2-self-signed-certificate}
 
-warp의 `signature_algorithms` 목록에서 최우선으로 제시되는 최신 기본값인
-Ed25519로 서명된 TLS 1.3 인증서 + 키 쌍을 생성합니다.
+Verum의 TLS 1.3 핸드셰이크(`core.net.tls13`)가 기본으로 선호하는 서명 알고리즘인
+Ed25519로 서명된 TLS 1.3 인증서와 개인 키를 생성합니다.
 
 ```bash
 $ mkdir -p tls
@@ -66,46 +68,54 @@ $ openssl req -x509 -newkey ed25519 -noenc \
 ```
 
 이 명령은 `tls/cert.pem`(단일 인증서 체인)과 `tls/key.pem`(Ed25519 개인 키)을
-생성합니다. `openssl x509 -in tls/cert.pem -noout -text`로 확인해 보면
-서명 알고리즘이 `ED25519`로 표시되고 두 SAN이 모두 나열되어 있습니다. 실제 운영 배포에서는
-`core.security.x509.acme`를 통한 Let's Encrypt ACME 흐름으로 전환하면 되며,
-이 튜토리얼에서는 자체 서명 쌍으로 충분합니다.
-
-:::note{title="verum 서브커맨드 대신 openssl을 사용하는 이유"}
-이 단계에서는 본래 `verum cert gen --algorithm ed25519 …` 형태가 안내되었습니다.
-툴체인에는 인증서 생성 커맨드가 없으며, `verum --help`에 나열되는
-`check-proof`, `elaborate-proof`, `cert-replay`는 X.509가 아니라 SMT 및
-커널 증명 인증서(proof certificate)를 다루는 커맨드입니다. 위의 `openssl` 호출은
-튜토리얼의 나머지 부분에서 필요한 두 파일을 생성합니다.
-:::
+생성합니다. `openssl x509 -in tls/cert.pem -noout -text`로 확인하면 서명
+알고리즘이 `ED25519`로 표시되고 두 SAN이 모두 나열됩니다. 프로덕션 배포에서는
+(예: 외부 ACME 클라이언트를 통해) CA 서명 인증서를 발급받고
+`core.security.x509.credential.Certificate.from_pem_chain`으로 PEM 체인을
+로드하십시오.
 
 ## 3. 도메인 타입 {#3-domain-types}
 
-구독은 토픽 이름으로 구분됩니다. 토픽은 반드시 64자 이하의 소문자 ASCII 슬러그여야 하며,
-이를 정제 타입으로 모델링해 불가능한 문자열이 애초에 컴파일조차 되지 않도록 합니다.
+구독은 토픽 이름으로 구분됩니다. 토픽은 1~64바이트의 소문자 ASCII 슬러그여야
+합니다. 이를 정제 타입으로 모델링하여 잘못된 문자열이 경계에서 거부되도록 합니다.
 
 ```verum
-mount core.*;
+mount core.text.Text;
 
 public type TopicName is Text where
-    Text.len(self) >= 1
-    && Text.len(self) <= 64
+    self.len() >= 1
+    && self.len() <= 64
     && self.chars().all(|c|
         (c >= 'a' && c <= 'z')
         || (c >= '0' && c <= '9')
         || c == '-'
         || c == '_');
+
+public fn parse_topic(raw: Text) -> Result<TopicName, Text> {
+    if raw.len() >= 1
+        && raw.len() <= 64
+        && raw.chars().all(|c|
+            (c >= 'a' && c <= 'z')
+            || (c >= '0' && c <= '9')
+            || c == '-'
+            || c == '_')
+    {
+        Result.Ok(raw)
+    } else {
+        Result.Err("topic must be 1..=64 chars of [a-z0-9_-]")
+    }
+}
 ```
 
-술어(predicate)가 실패하는 생성 시도는 SMT 백엔드가 거부합니다. 타입 시스템이
-이미 검증을 마쳤으므로 단위 테스트에서 타입의 불변식을 다시 검증할 필요가 없습니다.
+일단 `TopicName`이 생성되면 하위 핸들러는 이를 다시 검증할 필요가 없습니다 —
+정제 조건이 타입과 함께 전달되기 때문입니다.
 
 ## 4. 서버 스캐폴딩 {#4-server-scaffold}
 
-리프 우선(leaf-first) DER 인증서 체인과 `Heap<dyn CertSigner>`를 사용해
-`ServerOptions`를 구성합니다. 서명자(signer)는 자신의 서명 스킴을 제공하고
-핸드셰이크 트랜스크립트에 서명합니다. 이 옵션을 사용해 아래 예제는 루프백
-인터페이스에 바인딩한 뒤 엔드포인트를 닫고 포트를 반환합니다.
+리프 우선(leaf-first) DER 인증서 체인(`Certificate.from_pem_chain`으로 로드한 뒤
+`.der_bytes()`로 변환)과 TLS 1.3 핸드셰이크 트랜스크립트에 서명하는
+`Heap<dyn CertSigner>`로 `ServerOptions`를 구성합니다. 이 옵션을 전달하면
+`H3Server.bind`가 UDP 소켓을 엽니다.
 
 ```verum
 mount core.net.h3.server.{H3Server, H3ServerError, ServerOptions};
@@ -121,195 +131,215 @@ async fn bound_port(options: ServerOptions) -> Result<Int, H3ServerError> {
 
 ## 5. 요청 처리 {#5-request-handling}
 
-`server.run`에는 동기 콜백이 전달됩니다. 아래의 비동기 핸들러를 사용하려면
-`H3Handler.serve`를 구현한 뒤 `Heap<dyn H3Handler>`로 감싸 `server.run_with`에
-전달하십시오. 서버는 반환된 본문을 해당 요청 스트림으로 전송합니다.
+동기식 콜백 `fn(H3Request) -> H3Response`는 `server.run`에 전달할 수 있습니다.
+비동기 핸들러의 경우 `H3Handler.serve`를 구현하고 `Heap<dyn H3Handler>`를
+`server.run_with`에 전달하십시오.
+
+`H3Request`는 필드를 비공개로 유지하며 `req.into_parts()`를 통해 소유권을
+이전하거나 `req.body_bytes()`를 통해 페이로드를 빌려옵니다. `H3Response`는
+`H3Response.ok(body: List<Byte>)`, `H3Response.status(code: UInt16)`, 그리고
+체이닝 가능한 `.with_header(name: Text, value: Text)`를 제공합니다.
 
 ```verum
-async fn handle(req: H3Request) -> H3Response {
-    match (req.method(), req.path().as_str()) {
-        (H3Method.Get, "/healthz") =>
-            H3Response.ok(f"ok".as_bytes().to_list()),
+mount core.net.h3.request.{H3Method, H3Request, H3Response};
+mount core.net.h3.server.H3Handler;
+mount core.net.weft.metrics.WeftMetricsRegistry;
+mount .self.domain.parse_topic;
 
-        (H3Method.Get, "/metrics") =>
-            H3Response.ok(prometheus_expose())
-                .with_header(f"content-type", f"text/plain; version=0.0.4"),
+public type TickrHandler is {
+    metrics: Shared<WeftMetricsRegistry>,
+};
 
-        (H3Method.Post, "/subscribe") =>
-            handle_subscribe(req).await,
+implement H3Handler for TickrHandler {
+    async fn serve(&self, req: H3Request) -> H3Response {
+        let (method, _scheme, _authority, path, _headers, body) = req.into_parts();
+        self.metrics.counter(&Text.from("tickr_requests_total")).incr();
 
-        _ =>
-            H3Response.status(404_u16),
+        match (method, path.as_str()) {
+            (H3Method.Get, "/healthz") =>
+                H3Response.ok("ok".into_bytes())
+                    .with_header("content-type", "text/plain; charset=utf-8"),
+
+            (H3Method.Get, "/metrics") => {
+                let text = self.metrics.render_prometheus();
+                H3Response.ok(text.into_bytes())
+                    .with_header("content-type", "text/plain; version=0.0.4")
+            }
+
+            (H3Method.Post, "/subscribe") =>
+                handle_subscribe(body).await,
+
+            _ =>
+                H3Response.status(404_u16),
+        }
     }
 }
-```
 
-:::warning{title="`H3Response.ok()`는 본문을 인자로 받으며 `.text` / `.bytes` / `.html`은 존재하지 않습니다"}
-`core/net/h3/request.vr:138` 기준 전체 API 표면은 다음 네 가지 메서드입니다.
-
-```verum
-H3Response.ok(body: List<Byte>) -> H3Response
-H3Response.status(code: UInt16) -> H3Response
-H3Response.with_header(name: Text, value: Text) -> H3Response   // 체이닝 가능
-H3Response.to_field_list(&self) -> List<QpackHeaderField>
-```
-
-따라서 인자 없는 `H3Response.ok()`는 컴파일되지 않으며, 예제에서 체이닝하던
-`.text(…)` / `.bytes(…)` / `.html(…)` 빌더 역시 정의되어 있지 않아
-`` no method named `text` found for type `H3Response` `` 오류가 발생합니다. 현재 컴파일되는 표기는 다음과 같습니다.
-
-```verum
-let body: List<Byte> = "ok".as_bytes().to_list();
-```
-
-| | |
-|---|---|
-| `H3Response.ok(body)` |  |
-| `H3Response.status(404 as UInt16).with_header("x-k", "v")` |  |
-
-아래 예제는 고쳐 쓰지 않고 원래 형태 그대로 두었습니다. 이 코드가 보여 주는
-형태(본문을 전달하는 `ok`와 빌더 체인)가 의도된 API이며, 기계적으로 치환하면
-컴파일은 되겠지만 아직 확정되지 않은 설계를 잘못 가르칠 수 있기 때문입니다.
-:::
-
-## 6. 스트리밍 구독 {#6-streaming-subscribe}
-
-:::caution{title="고수준 핸들러는 버퍼링된 응답을 반환합니다"}
-`H3Handler.serve`는 소유한 바이트 리스트를 받는 `H3Response`를 반환합니다.
-아래 스케치에 나온 `.streaming(...)` 빌더는 사용할 수 없습니다. 별도의
-`core.net.h3.streaming` 모듈이 `H3StreamingResponse`를 제공하며, 그 라이터는
-`H3StreamWriter`를 구현합니다. 내장 `BytesWriter`는 바이트 리스트를 받고,
-`CallbackWriter`는 콜백으로부터 연속된 청크를 끌어옵니다.
-:::
-
-성공한 `/subscribe` 요청은 스트림을 장기 유지 이벤트 소스로 업그레이드합니다.
-서버는 클라이언트가 자신의 절반(half)을 닫을 때까지 `data: {...}\n\n` 청크를 방출합니다.
-
-```verum
-async fn handle_subscribe(mut req: H3Request) -> H3Response {
-    let body = &req.body;          // 메서드가 아니라 `List<Byte>` 필드입니다
-    let topic_text = match Text.from_utf8(body.as_slice()) {
-        Ok(t) => t,
-        Err(_) => return H3Response.status(400_u16),
+async fn handle_subscribe(body: List<Byte>) -> H3Response {
+    let raw = match Text.from_utf8(body.as_slice()) {
+        Result.Ok(t)  => t.trim(),
+        Result.Err(_) => return H3Response.status(400_u16),
     };
-    let topic: TopicName = match TopicName.from_text(topic_text) {
-        Ok(t) => t,
-        Err(_) => return H3Response.status(400_u16),
+    let topic = match parse_topic(raw) {
+        Result.Ok(t)  => t,
+        Result.Err(_) => return H3Response.status(400_u16),
     };
 
-    // 미제공 API — 위 주의사항을 참고하십시오. `H3Response`에는
-    // `.streaming(…)`이 없으며, 본문은 처음부터 `ok`에 `List<Byte>`로 전달합니다.
-    // 이 블록은 그러한 API 표면이 취할 형태를 보여 줍니다.
-    H3Response.ok(List.new())
-        .with_header(f"content-type", f"text/event-stream")
-        .with_header(f"cache-control", f"no-cache")
-        .streaming(|mut writer| async move {
-            let bus = subscribe(&topic).await;
-            while let Some(event) = bus.next().await {
-                let payload = f"data: {event.to_json()}\n\n";
-                writer.write_all(payload.as_bytes()).await?;
-            }
-            writer.finish().await
-        })
+    let ack = f"data: {{\"subscribed\":\"{topic}\"}}\n\n";
+    H3Response.ok(ack.into_bytes())
+        .with_header("content-type", "text/event-stream")
+        .with_header("cache-control", "no-cache")
 }
 ```
 
-## 7. 배압 {#7-backpressure}
+## 6. 스트리밍 응답 {#6-streaming-responses}
+
+:::caution{title="버퍼링된 `H3Handler.serve` 대 스트리밍 `H3StreamingResponse`"}
+`H3Handler.serve`는 전체 본문을 `List<Byte>`로 소유하는 버퍼링된 `H3Response`를
+반환합니다. Server-Sent Events나 대용량 다운로드처럼 수명이 길거나 청크 단위로
+전송되는 본문에는 `core.net.h3.streaming`의 `H3StreamingResponse`,
+`H3StreamWriter`, `H3DataSink`를 사용하십시오. 이 모듈은 또한 `BytesWriter`(소유된
+`List<Byte>` 래핑)와 `CallbackWriter`(`fn() -> Maybe<List<Byte>> + Send` 콜백에서
+청크를 가져옴)를 제공합니다.
+:::
+
+흐름 제어 배압(backpressure)과 함께 `H3DataSink`로 SSE 이벤트를 방출하도록
+`H3StreamWriter`를 구현하십시오.
+
+```verum
+mount core.net.h3.error.H3Error;
+mount core.net.h3.streaming.{H3DataSink, H3StreamWriter, H3StreamingResponse};
+mount .self.domain.TopicName;
+
+public type TopicEventWriter is {
+    topic:  TopicName,
+    events: List<Text>,
+};
+
+implement H3StreamWriter for TopicEventWriter {
+    async fn write_to(&mut self, sink: &mut H3DataSink) -> Result<(), H3Error> {
+        for payload in &self.events {
+            let frame = f"data: {{\"topic\":\"{self.topic}\",\"event\":{payload}}}\n\n";
+            sink.write_text(&frame).await?;
+        }
+        Result.Ok(())
+    }
+}
+
+public fn sse_response(topic: TopicName, events: List<Text>) -> H3StreamingResponse {
+    let writer = Heap.new(TopicEventWriter { topic, events }) as Heap<dyn H3StreamWriter>;
+    H3StreamingResponse.ok(writer)
+        .with_header("content-type", "text/event-stream")
+        .with_header("cache-control", "no-cache")
+}
+```
+
+## 7. 배압 제어 {#7-backpressure}
 
 `H3DataSink.with_drain(initial_credit, token)`은 하나의 바이트 윈도우를 공유하는
-라이터와 전송 핸들을 반환합니다. 라이터는 `write`로 빌린 슬라이스를 받거나
-`write_chunk`로 소유한 바이트 리스트를 받습니다. 입력이 윈도우를 초과하면
-라이터는 접두 부분을 큐에 넣고 추가 크레딧을 기다립니다.
+라이터(`H3DataSink`)와 전송 핸들(`H3DataDrain`)을 반환합니다. 라이터는 `write`로
+차용 슬라이스를, `write_text`로 UTF-8 텍스트를, `write_chunk`로 소유된 바이트
+리스트를 받습니다. 입력이 사용 가능한 크레딧을 초과하면 라이터는 접두사(prefix)를
+큐에 넣고 추가 크레딧을 대기(await)합니다.
 
-전송 계층은 `take_pending()`을 호출해 큐에 쌓인 바이트를 순서대로 가져갑니다.
-전송 쓰기가 성공하면 `acknowledge(count)`로 수락된 바이트 수를 반환합니다.
-드레인 또는 해당 토큰을 취소하면 대기 중이던 라이터가 `H3Error.StreamCancelled`를 반환합니다.
+전송 계층은 `take_pending()`을 호출하여 큐에 쌓인 바이트를 순서대로 배출(drain)합니다.
+QUIC 스트림에 바이트를 기록한 뒤 `acknowledge(count)`로 크레딧을 반환합니다.
+드레인이나 그 `CancellationToken`을 취소하면 대기 중인 라이터가
+`Result.Err(H3Error.StreamCancelled)`를 반환합니다.
 
-Weft 어댑터는 스트리밍 응답을 방출하는 동안 이 윈도우를 사용합니다.
-라이터가 성공적으로 완료된 후 트레일러를 전송하고 스트림을 닫습니다. 위에서 다룬
-`core.net.h3.server` 핸들러는 버퍼링된 본문을 `H3Response`로 반환합니다.
+Weft HTTP/3 어댑터는 스트리밍 응답을 방출하는 동안 이 윈도우를 사용하고,
+라이터가 `Result.Ok(())`를 반환하면 트레일러를 방출한 뒤 스트림을 닫습니다.
 
-## 8. 관측 가능성 {#8-observability}
+## 8. 관측 가능성 및 Weft 통합 {#8-observability-and-weft-integration}
 
-:::caution{title="서버에는 연결별 통계가 없습니다"}
-`H3Server`에는 `stats()`가 없으며, `core/net/h3` 아래 어디에도 통계 레코드가 없습니다.
+메트릭은 `core.net.weft.metrics`를 통해 수집됩니다. `WeftMetricsRegistry`는
+이름이 지정된 카운터(`counter`)와 밀리초 단위 지연 시간 히스토그램(`histogram`)을
+추적하고, `render_prometheus()`로 Prometheus 텍스트 형식 노출을 렌더링하며,
+`counter_snapshot()` 및 `histogram_snapshot()`으로 결정론적 스냅샷을 제공합니다.
 
-```
-grep -rl Stats core/net/h3/ --include='*.vr' | wc -l    # 0
-```
-`active_connections`, `requests_total`, `qpack_static_hit_ratio`는 함께 지어낸
-가상의 필드입니다. `H3Server`가 실제로 지닌 것은 `ServerOptions`(`from_cert`,
-`with_alpn`, `with_idle_timeout`)와 서빙 루프이며, 카운팅은 아래의 weft 레지스트리가 담당합니다.
-:::
-
-프로메테우스 스크랩 엔드포인트:
-
-`core.net.h3.stats_prometheus`는 존재하지 않으며, HTTP/3는 자체 메트릭 모듈을
-제공하지 않습니다. 프로메테우스 인터페이스는 weft의 레지스트리이며,
-`MetricsLayer`가 이를 채워 줍니다.
+HTTP/3를 통해 Weft `Handler` 또는 `Router`를 제공할 때는 `MetricsLayer`로
+감싼 뒤 `WeftH3Server`(`core.net.weft.h3`)에 마운트하십시오.
 
 ```verum
-mount core.net.weft.metrics.{WeftMetricsRegistry, MetricsLayer};
+mount core.net.weft.h3.{WeftH3Config, WeftH3Server};
+mount core.net.weft.metrics.{MetricsLayer, WeftMetricsRegistry};
+mount core.net.weft.service.Layer;
+mount core.net.weft.router.Router;
+mount core.net.tls13.handshake.server_sm.CertSigner;
 
-fn prometheus_expose(registry: &WeftMetricsRegistry) -> Text {
-    registry.render_prometheus()
+async fn serve_weft_h3(
+    router: Router,
+    cert_chain: List<List<Byte>>,
+    signer: Heap<dyn CertSigner>,
+) -> Result<(), Text> {
+    let (metrics_layer, _registry) = MetricsLayer.with_new_registry();
+    let app = metrics_layer.wrap(router);
+
+    let cfg = WeftH3Config.server(cert_chain, signer)
+        .with_max_concurrent_requests(10_000);
+    let server = WeftH3Server.bind(&"0.0.0.0:8443", app, cfg).await?;
+    server.serve().await
 }
 ```
 
-레이어가 기록해 주지 않는 항목에 대해서는 `WeftMetricsRegistry`의 `counter(name)`,
-`histogram(name)` 및 해당 `_snapshot` 리더를 직접 사용할 수도 있습니다.
-
-유선 수준 트레이스는 `core.tracing`을 통해 팬아웃됩니다. 처리되는 모든 QUIC 패킷,
-모든 TLS 핸드셰이크 플라이트(flight), 모든 QPACK 동적 테이블 삽입이 하나의 스팬(span)이
-되어, 핸들러 코드를 계측하지 않고도 Jaeger / OTEL로 전송할 수 있습니다.
+와이어 수준 추적은 `core.tracing`을 통해 팬아웃(fan out)됩니다 — QUIC 패킷
+처리, TLS 핸드셰이크 플라이트(flight), QPACK 테이블 갱신이 핸들러 코드 내부의
+별도 계측 없이도 스팬(span)을 방출합니다.
 
 ## 9. 테스트하기 {#9-test-it}
 
 ```bash
 $ verum run src/main.vr &
-tickr listening on [::]:8443
+tickr listening on 0.0.0.0:8443
 
-# 다른 터미널에서 HTTP/3를 지원하는 curl을 사용합니다.
+# 다른 터미널에서 — HTTP/3 지원 curl 사용.
 $ curl --http3-only -k https://localhost:8443/healthz
 ok
 
 $ curl --http3-only -k -X POST -d "weather" https://localhost:8443/subscribe
-data: {"topic":"weather","value":12.5,"ts":1714000000}
-data: {"topic":"weather","value":12.7,"ts":1714000005}
-…
+data: {"subscribed":"weather"}
+
+$ curl --http3-only -k https://localhost:8443/metrics
+# TYPE tickr_requests_total counter
+tickr_requests_total 3
 ```
 
-`--http3-only` 플래그는 QUIC + H3 경로를 강제합니다. 순수 Verum 스택을 사용하므로,
-모든 유선 바이트는 RFC 9001 부록 A를 기준으로 바이트 단위 KAT 검증을 거친 코드를 통과하며,
-OpenSSL의 `s_client`, quiche, msquic, ngtcp2와의 상호운용성이 유지됩니다.
+`--http3-only` 플래그는 QUIC + HTTP/3 경로를 강제합니다. 와이어 상의 모든
+바이트는 표준 HTTP/3 클라이언트와의 상호운용성을 위해 RFC 9001 Appendix A 테스트
+벡터를 준수하는 Verum의 순수 Verum TLS 1.3, QUIC 및 QPACK 모듈을 통과합니다.
 
-## 10. 검증된 부분과 검증되지 않은 부분 {#10-what-s-verified-what-isn-t}
+## 10. 검증되는 항목과 그렇지 않은 항목 {#10-what-s-verified-what-isn-t}
 
-일급 정리(theorem)로 검증이 보장되는 구성 요소는 다음과 같습니다.
+정리(theorem) 커버리지로 뒷받침되는 프로토콜 불변식:
 
-| 정리 | 증명 내용 |
-|---------|----------------|
+| 정리 | 증명하는 내용 |
+|---|---|
 | V1 | 서로 다른 레이블에 대해 `derive_secret(s, L1, c) ≠ derive_secret(s, L2, c)` |
-| V2 | KeyUpdate 세대 카운터의 단조 증가, 피어 간 격차 ≤ 1 |
-| V3 | `AckRanges.insert(pn)`의 비중복성 + 내림차순 보존 |
-| V4 | PN 공간에서 `next_pn > largest_acked` 항상 성립 |
+| V2 | KeyUpdate 세대 카운터가 단조 증가하며 피어 간격 ≤ 1 |
+| V3 | `AckRanges.insert(pn)`이 비중첩 + 내림차순을 보존 |
+| V4 | PN 공간 `next_pn > largest_acked`가 항상 성립 |
 | V5 | NewReno `cwnd ≥ 2 × MAX_DATAGRAM_SIZE` 불변식 |
-| V6 | 활성 CID 개수 ≤ `active_connection_id_limit` |
-| V7 | 증폭 방지(Anti-amplification) 예산 ≤ 수신 바이트의 3배 |
-| V8 | 방향별 AEAD 레코드 `seq`의 엄격한 단조 증가 |
+| V6 | 활성 CID 수 ≤ `active_connection_id_limit` |
+| V7 | 증폭 방지(Anti-amplification) 예산 ≤ 수신 바이트의 3× |
+| V8 | 방향별 AEAD 레코드 `seq`의 엄격 단조 증가 |
 | V9 | 전송 매개변수 범위 (RFC 9000 §18.2) |
-| V10 | X.509 체인 검증: 비어 있지 않음 + 서명 간선 완전성 |
+| V10 | X.509 체인 검증: 비어 있지 않음 + 서명 에지(signature-edge) 완전성 |
 
-애플리케이션 작성자가 여전히 직접 책임져야 할 부분은 다음과 같습니다.
+애플리케이션 작성자가 여전히 책임지는 부분:
 
-- 토픽 및 페이로드 스키마 검증(정제 타입이 도움을 주지만, 직접 정의해야 합니다).
-- 인가(핸들러 시그니처의 `@cap`).
-- 구독 상태를 영속화할 경우의 저장소 의미론.
+- 토픽 및 페이로드 스키마 유효성 검사(정제 타입이 도움을 주며, 술어는 직접
+  정의합니다).
+- 권한 부여(`core.context.standard`에서 `using [Auth]`를 주입하거나
+  핸들러/미들웨어에서 접근 검사를 적용합니다).
+- 구독 상태를 영구 저장하는 경우의 저장소 의미론.
 
-## 참고 자료 {#see-also}
+## 함께 보기 {#see-also}
 
-- [HTTP/3 서버 쿡북](/ko/docs/cookbook/h3-server) — 이 예제의 간략 버전.
-- [QUIC 패킷](/ko/docs/stdlib/net/quic/packets) — 방출되는 모든 바이트가 준수하는 유선 형식.
-- [TLS 1.3 핸드셰이크](/ko/docs/stdlib/net/tls/handshake) — 첫 번째 플라이트에서 실행되는 동작.
-- [검증 → 정제 반영](/ko/docs/verification/refinement-reflection)
-  — 위 정리들이 검증되는 방식.
+- [HTTP/3 서버 쿡북](/ko/docs/cookbook/h3-server) — 이 예제의 더 간결한
+  버전입니다.
+- [QUIC 패킷](/ko/docs/stdlib/net/quic/packets) — 방출되는 모든 바이트가
+  준수하는 와이어 포맷입니다.
+- [TLS 1.3 핸드셰이크](/ko/docs/stdlib/net/tls/handshake) — 첫 번째
+  플라이트에서 실행되는 내용입니다.
+- [검증 → 정제 리플렉션](/ko/docs/verification/refinement-reflection)
+  — 위의 정리들이 검사되는 방식입니다.

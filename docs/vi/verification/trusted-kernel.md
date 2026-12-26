@@ -4,7 +4,7 @@ title: Nhân tin cậy
 description: "Tài liệu Verum: Nhân tin cậy."
 locale: "vi"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "e1ac95be2167f2d3"
+canonicalSha256: "c6c410d9e8b1c620"
 slug: "/vi/docs/verification/trusted-kernel"
 ---
 
@@ -170,7 +170,8 @@ Ngôn ngữ `Term` mang các biến thể sau:
 | `Snd(p)` | cặp | phép chiếu thứ hai |
 | `Id { ty, lhs, rhs }` | kiểu mang + hai đầu mút | kiểu đồng nhất `Id(A, a, b)` |
 | `Refl(value)` | giá trị | chứng minh phản xạ `refl a` |
-| `J { motive, base, scrutinee }` | vị từ + trường hợp cơ sở + đường đi | quy nạp đường đi |
+| `J { motive, base, scrutinee }` | vị từ + trường hợp cơ sở + đường đi | vận chuyển đẳng thức phụ thuộc đầu mút |
+| `IdElim { motive, base, scrutinee }` | động cơ phụ thuộc đường đi + trường hợp cơ sở + đường đi | quy nạp đồng nhất dựa trên điểm gốc (`motive(b, scrutinee)`) |
 | `Data { name, level, indices, constructors }` | khai báo đầy đủ và telescope chỉ số | danh tính kiểu dữ liệu được đánh chỉ số |
 | `Construct { data, constructor, args }` | khai báo + chỉ số hàm tạo + các trường | áp dụng hàm tạo thuộc sở hữu |
 | `Induct { scrutinee, motive, cases }` | giá trị + họ kết quả + các nhánh | quy nạp phụ thuộc thông thường |
@@ -254,13 +255,14 @@ Một lược đồ đa hình `λ(A : Type@u). λ(x : A). x` kiểm tra kiểu t
 tại `Π(A : Type@u). Π(_ : A). A` cho mọi biến cấp độ `u` — nhân không bao
 giờ cần khởi tạo `u`.
 
-Một `Concrete(MAX)` bão hòa tối đa không có số kế tiếp, vì vậy
-`Universe(Concrete(MAX))` bị từ chối với `UniverseOverflow` thay vì quay vòng
-về `Universe(Concrete(0))` (góc không đúng đắn mà DEFECT-2 đã đóng lại).
+Một `Concrete(MAX)` bão hòa tối đa không có số kế tiếp cụ thể nào có thể
+biểu diễn được, vì vậy `Universe(Concrete(MAX))` bị từ chối với
+`UniverseOverflow` thay vì quay vòng về `Universe(Concrete(0))`, giúp bảo
+toàn tính phân tầng vũ trụ nghiêm ngặt.
 
 Nhân cung cấp một API hai chiều: `infer` tổng hợp kiểu cho một hạng tử trong
 một ngữ cảnh; `check` xác minh rằng một hạng tử có kiểu cho trước. Cùng
-nhau chúng cài đặt toàn bộ kỷ luật kiểm tra kiểu của mười ba quy tắc.
+nhau chúng cài đặt toàn bộ kỷ luật kiểm tra kiểu của mười bảy quy tắc.
 
 ### 3.1 Những gì tầng này KHÔNG làm {#3-1-what-this-layer-does-not-do}
 
@@ -520,7 +522,7 @@ biên nhận tương ứng.
 - [Cổng tính đúng đắn](./soundness-gates.md) — hình thức hóa ở mức vị từ
   cho mọi cổng kiểm toán.
 - [Giao thức kiểm toán](../architecture-types/audit-protocol.md) — danh mục
-  đầy đủ ~45 cổng.
+  đầy đủ 54 cổng kiểm toán.
 - [Kiến trúc → nhân tin cậy](../architecture/trusted-kernel.md) — các ranh
   giới phép tính, bộ giải và giả định riêng biệt.
 - [Kiến trúc → tích hợp SMT](../architecture/smt-integration.md) — các điểm

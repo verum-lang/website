@@ -3,7 +3,7 @@ title: 跨任務共享狀態
 description: Mutex、RwLock、Actor、通道 — 選擇合適的工具。
 locale: "zh-tw"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "eb80ba32107fd026"
+canonicalSha256: "444b1df056ebd630"
 slug: "/zh-tw/docs/cookbook/shared-state"
 ---
 
@@ -180,7 +180,7 @@ implement ActorHandle {
 ```verum
 // 切勿這樣寫
 let mut guard = mu.lock().unwrap();
-let response = Http.get(url).await?;     // 在 await 期間阻塞所有呼叫端！
+let response = fetch_remote(&url).await?;     // 在 await 期間阻塞所有呼叫端！
 guard.commit(response);
 ```
 
@@ -191,7 +191,7 @@ let req = {
     let g = mu.lock().unwrap();
     g.build_request()
 };
-let response = Http.get(req.url).await?;
+let response = fetch_remote(&req.url).await?;
 {
     let mut g = mu.lock().unwrap();
     g.commit(response);

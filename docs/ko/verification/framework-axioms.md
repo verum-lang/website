@@ -1,10 +1,10 @@
 ---
 sidebar_position: 7
 title: 프레임워크 공리
-description: '외부 수학 결과를 신뢰 공리로 가정하고 명시적 출처를 부여하며, `verum audit --framework-axioms`를 통해 생성되는 신뢰 경계를 나열하는 방법을 설명합니다.'
+description: "외부 수학 결과를 신뢰 공리로 가정하고 명시적 출처를 부여하며, verum audit --framework-axioms를 통해 생성되는 신뢰 경계를 나열하는 방법을 설명합니다."
 locale: "ko"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "5e05a2dd06216496"
+canonicalSha256: "e27bb420c5bd6723"
 slug: "/ko/docs/verification/framework-axioms"
 ---
 
@@ -12,9 +12,8 @@ slug: "/ko/docs/verification/framework-axioms"
 
 > 일부 정리는 나머지 수학 영역에서 유래합니다. Verum에서는 신뢰 경계를
 > **완전히 명시적으로** 유지하면서 이러한 결과를 공리로 가정할 수 있습니다.
-> 증명이 의존하는 모든 외부 결과는 `verum audit --framework-axioms`에
-> 이름과 인용과 함께 표시되며, 내보낸 모든 `.verum-cert`에도 동일한
-> 의존성 목록이 포함됩니다.
+> 증명이 의존하는 모든 외부 결과는 `verum audit --framework-axioms`와
+> `verum audit --coord`에 이름과 인용과 함께 표시됩니다.
 
 ## 프레임워크 공리가 존재하는 이유 {#why-framework-axioms-exist}
 
@@ -79,8 +78,9 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
    | `diakrisis_extensions`    | Diakrisis 기초 확장                                       | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
    | `diakrisis_stack_model`   | Diakrisis 스택 모델 정리                                  | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
 
-   표준 라이브러리는 `core/math/frameworks/` 아래 **11개 프레임워크에 걸쳐
-   총 71개의 프레임워크 공리**를 제공합니다.
+   표준 라이브러리는 `core/math/frameworks/` 아래 **11개의 단일 파일 프레임워크에 걸쳐
+   총 71개의 프레임워크 공리**를 제공하며, 이와 함께 다중 모듈 프레임워크 패키지
+   (`owl2_fs/`, `msfs/`, `bounded_arithmetic/`)도 제공합니다.
    새 프레임워크를 추가하려면 `core/math/frameworks/`에 새 파일을 넣고
    증명에서 이를 인용하기만 하면 됩니다. 감사 CLI는 이 파일들을 자동으로
    탐색하며, `verum audit --framework-axioms`는 전체 목록을 나열합니다.
@@ -159,17 +159,21 @@ Framework-axiom trusted boundary
   1
   ```
 
-## 인증서 내보내기 {#certificate-export}
+## 내보내기 및 인증서 경계 {#export-and-certificate-boundaries}
 
-독립적인 검사를 위해 증명을 `.verum-cert`로 내보낼 때(`verum export --to {coq, lean, isabelle, dedukti, metamath}`),
-프레임워크 공리 의존성 목록도 인증서 엔벨로프에 함께 실립니다. 인증서를 소비하는
-외부 도구는 다음 두 가지 중 하나를 수행해야 합니다.
+`verum export`는 현재 두 가지 대상만 활성화되어 있습니다: `--to typed-ir`(버전이
+지정된 타입화 AST)과 `--to owl2-fs`(OWL 2 함수형 스타일 구문). 외부 증명 대상
+(`coq`, `lean`, `dedukti`, `agda`, `metamath`)은 출력을 기록하기 전에 종료 코드
+`106`으로 실패-닫힘(fail-closed) 거부되며, `isabelle`은 인식되는 CLI 대상이
+아닙니다. 정확한 거부 정책 및 승인 기준은 [증명 내보내기](./proof-export.md)를
+참고하십시오.
 
-- 대상 시스템에서 인용된 프레임워크 공리를 제공하거나(예: Coq 임포터가 이를
-  `Axiom ...`으로 다시 방출할 수 있음),
-- 인증서를 "로컬 환경이 허용하지 않는 공리 집합 X에 의존함"으로 거부해야 합니다.
-
-어느 쪽이든 의존성은 은폐되지 않고 표면으로 드러납니다.
+`verum export --to owl2-fs --with-provenance`로 OWL 2 온톨로지를 내보내면,
+함께 생성되는 `<output>.provenance.json` 사이드카가 각 선언의
+`framework_name`과 `framework_citation`을(리플레이된 증명 인증서가 아닌)
+출처 메타데이터로 기록합니다. 최소 네이티브 인증서 미적분(`.vproof` /
+`verum-native/1`)에는 프레임워크 공리 생성자가 없으므로, 가정된 모든 전제는
+닫힌 판단 안에 명시적으로 서술되거나 별도의 프로파일 아래에서 검사되어야 합니다.
 
 ## 계층화된 정리 태그 {#stratified-theorem-tags}
 
@@ -252,7 +256,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos()
 {
-    proof by {
+    proof {
         apply htt_6_2_2_7;
     }
 }

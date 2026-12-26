@@ -5,7 +5,7 @@ slug: "/zh-tw/docs/category/verification"
 description: "Verum 文件：驗證。"
 locale: "zh-tw"
 canonicalId: "verification/index"
-canonicalSha256: "47b7731735646eeb"
+canonicalSha256: "a9c7e34f83028011"
 ---
 
 # Verum 中的驗證 {#verification-in-verum}
@@ -44,7 +44,7 @@ Verum 為此工作公開了具體機制：最小化證明項檢查器、求解�
 | `Static`   | 於編譯期證明；若證明失敗則建置失敗。                   | 呼叫 SMT；透過診斷管線回報失敗。                                               |
 | `Proof`    | 於編譯期證明**並且**產出證書。                         | 呼叫 SMT，透過可信核心重播，並將證書寫入磁碟。                                 |
 
-層級選擇可套用於單一宣告、單一檔案或整個專案。對於帶有精化型別的程式碼，編譯器預設使用 `Static`，其餘則預設為 `Runtime`；覆寫設定可置於 `verum.toml`（專案層級）、`@verify(level = …)`（宣告層級）或 `--mode`（CLI）。
+層級選擇可套用於單一宣告、單一檔案或整個專案。對於帶有精化型別的程式碼，編譯器預設使用 `Static`，其餘則預設為 `Runtime`；覆寫設定可置於 `verum.toml`（專案層級）、`@verify(<strategy>)`（宣告層級）或 `--mode`（CLI）。
 
 ### 第二層——`VerifyStrategy` {#layer-2-verifystrategy}
 
@@ -60,7 +60,7 @@ Verum 為此工作公開了具體機制：最小化證明項檢查器、求解�
 | `Proof`           | 明確的 `proof { … }` 策略區塊，並由核心重新檢查（支援歸納法）。                                  |
 | `Thorough`        | `Formal` 加上強制要求 `decreases`、`invariant` 與 `frame` 子句。                                 |
 | `Reliable`        | `Thorough` 加上雙求解器交叉驗證，要求兩者皆同意為 `unsat`。                                      |
-| `Certified`       | `Reliable` 加上證書實體化、核心重播與匯出。                                                      |
+| `Certified`       | `Reliable` 加上交叉驗證與核心檢查（原生證明項使用 `.vproof` / `verum-native/1`；`verum export` 支援 `typed-ir` 與 `owl2-fs`，並以結束代碼 `106` 拒絕外部證明輔助器格式）。 |
 | `CoherentStatic`  | 經認證的清晰表達（articulation）檢查搭配符號化動作連貫性主張。                                   |
 | `CoherentRuntime` | 經認證的清晰表達檢查搭配執行期連貫性監控器。                                                     |
 | `Coherent`        | 編譯期雙向清晰表達與動作連貫性驗證。                                                             |
@@ -110,7 +110,7 @@ flowchart LR
 - **未解釋符號。** 不符合反射條件的使用者自訂函式會成為未解釋函式符號（uninterpreted function symbol）；其引數形狀會被保留，但函式本體對求解器隱藏。
 - **精化反射。** 若純粹、單一運算式且參數化的函式其本體位於可翻譯片段內，便會取得一條定義公理來約束其符號，讓求解器能對其行為進行推理。詳見[精化反射](./refinement-reflection.md)。
 - **變體編碼。** ADT 採用 [ADT 編碼](./adt-encoding.md) 所述的互斥性／窮盡性配置。翻譯器會為每個型別維護一份變體標籤註冊表，使諸如 `x is Cons(_, _)` 的模式成為健全公理。
-- **量詞觸發選擇。** `forall` / `exists` 子句會依據匹配項的形狀挑選觸發條件（trigger）；透過 `@trigger(pattern)` 指定的手動觸發亦會被尊重。
+- **量詞觸發選擇。** `forall` / `exists` 子句會由 `verum_smt::translate::PatternExtractor` 從項形狀自動擷取觸發條件，並針對 `W502` / `W503` / `W504` 診斷訊息進行結構驗證（觸發條件為自動推斷；沒有手動觸發屬性）。
 - **待處理公理通道（Pending-axiom channel）。** 串接的長度可加性、空集合的單位元、陣列透讀（`arr.update(i, v).at(i) == v`）以及類似的通用代數定律，僅在義務實際參考它們時才會延遲發出。
 
 ### 3.3 策略分派 {#3-3-strategy-dispatch}
@@ -137,19 +137,19 @@ Nonlinear + quantifier  primary adapter (portfolio)      fallback adapter (rlimi
 
 - `Static` / `Formal`：帶有逾時限制的單次 `(check-sat)` 呼叫。
 - `Thorough`：**組合競速（portfolio race）**——並行啟動多個求解器工作單元，最先回傳 `unsat` 者勝出；若結果分歧，則記錄為 `Split` 並向上呈報。
-- `Certified`：組合競速 + 從勝出後端擷取證明項 + 核心重播 + 寫入證書。
+- `Certified`：交叉驗證的組合驗證，加上對受支援證明義務的核心形成檢查。
 - `Synthesize`：從 `ensures` 子句進行 SyGuS 風格的函式合成；回傳候選本體與其正確性證書。
 
 每次呼叫都會將遙測資料（理論分類、後端、結果、耗時）寫入工作階段統計快取；參見 `verum smt-stats`。
 
-### 3.5 核心重播 {#3-5-kernel-replay}
+### 3.5 核心檢查與 SMT 證書 {#3-5-kernel-checking-and-smt-certificates}
 
-目前存在兩種不同的證書路徑。
+目前存在兩種不同的驗證產物路徑：
 
-- 封閉的 `.vproof` 攜帶一個項與其宣稱型別，供最小化 Π/Σ/單位元型別（identity-type）檢查器使用。`verum check-proof` 會重新檢查該判斷。
-- `SmtCertificate` 攜帶求解器封套、後端、規則標籤與義務雜湊。`replay_smt_cert` 會驗證這些欄位並建立由求解器歸屬的公理見證。`replay_smt_cert_with_obligation` 變體還會額外檢查消費端目標的預期雜湊。
+- 封閉的 `.vproof` 證書（或可攜式 `verum-native/1` 判斷）攜帶明確的證明項與其宣稱型別，供最小化 Π/Σ/單位元型別（identity-type）檢查器使用。`verum check-proof` 會直接在 `verum_kernel` 內重新檢查該判斷。
+- `SmtCertificate` 攜帶不透明的求解器軌跡、後端名稱、規則標籤與義務雜湊。`replay_smt_cert` 會驗證結構描述版本、已知後端、非空軌跡、規則標籤與義務雜湊，接著回傳 `Err(KernelError.UnsupportedSmtCertificate)`——SMT 證書**不會**在核心內獲得信任或作為推導重播。`replay_smt_cert_with_obligation` 包裝函式在委派給 `replay_smt_cert` 之前，還會額外驗證證書的義務雜湊是否與呼叫端預期的雜湊相符。
 
-雜湊關聯可防止產物在不同具名義務之間被錯置，但這並不能證明求解器軌跡本身是健全的。此 SMT 路徑仍需信任求解器與翻譯器，因為求解器的個別推論步驟並不會被獨立重建與檢查。無論策略命名為 `Certified` 或稽核結果為成功，都不會將該證據轉化為最小化證明項推導。
+雜湊關聯可防止產物在不同具名義務之間被錯置，但這並不能證明求解器軌跡本身是健全的。由 SMT 消解的義務仍需信任求解器與翻譯層，因為求解器的推論步驟並不會在 `verum_kernel` 中被獨立重建與檢查。無論策略命名為 `Certified` 或稽核結果為成功，都不會將不透明的 SMT 結果轉化為最小化證明項推導。
 
 關於已實作的檢查，請參見[核心可信邊界](../architecture/trusted-kernel.md)；關於獨立的最小化演算，請參見[證明項規則](./trusted-kernel.md)。
 
@@ -168,21 +168,20 @@ flowchart TB
     Adapter1 --> Certificate[SmtCertificate]
     Adapter2 --> Certificate
     Portfolio --> Certificate
-    Certificate --> Kernel[verum_kernel<br/>SMT 封套重播]
-    Kernel --> Axiom["CoreTerm::Axiom"]
-    Axiom --> Module[模組匯出]
+    Certificate --> Kernel["verum_kernel::replay_smt_cert<br/>驗證封套，回傳 Err(UnsupportedSmtCertificate)"]
 
-    TacticDSL["策略 DSL<br/>verum_smt::proof_search"] --> Certificate
+    TacticDSL["策略 DSL<br/>verum_smt::proof_search"] --> NativeProof["原生證明項<br/>verum_kernel::verify_full"]
+    NativeProof --> Module[已檢查的判斷]
     Logic[純述詞<br/>精化反射] --> Translate
     Framework[框架公理] --> Registry[更廣義的 CoreTerm 註冊表]
     Cubical[立方/HoTT 項] --> Registry
 ```
 
 - **精化型別與反射述詞** → 在翻譯器中編碼為公理；對核心不可見（它們約束的是未解釋符號，而非核心項）。
-- **`theorem`／`lemma` 宣告** → 詳述與義務產生。受支援的證明項匯出會依其宣稱的形式化型別進行檢查；不支援的匯出與原始碼至目標的對應關係仍維持明確標示。最小化 AST 轉換器會拒絕帶參數或帶前提的定理、函式合約與精化型別；明確的形式化目標與編譯器的 SMT 義務仍為各自獨立的介面。
+- **`theorem`／`lemma` 宣告** → 詳述與義務產生。受支援的原生證明項會依其宣稱的形式化型別進行檢查；不支援的匯出與原始碼至目標的對應關係仍維持明確標示。最小化 AST 轉換器會拒絕帶參數或帶前提的定理、函式合約與精化型別；明確的形式化目標與編譯器的 SMT 義務仍為各自獨立的介面。
 - **`@framework(id, "citation")`** → 更廣義註冊表中的框架歸屬。框架稽核會清點這些宣告，而非執行或翻譯可信邊界的每一個元件。
 - **立方 / HoTT** → 更廣義 `CoreTerm` 基礎設施中的建構子與檢查規則。它們位於最小化 `.vproof` 演算之外；程式碼產生階段的保留性（preservation）屬於另一項獨立義務。
-- **SMT 證書** → 帶有信任標籤；重播會重建一個以「後端+規則」作為框架標籤的 `CoreTerm::Axiom`。
+- **SMT 證書** → `SmtCertificate` 封套會由 `replay_smt_cert` 驗證其結構描述、後端、規則標籤與義務雜湊完整性，接著回傳 `Err(KernelError.UnsupportedSmtCertificate)`，而非將未經檢查的求解器軌跡採納進入核心。
 
 ---
 
@@ -231,7 +230,7 @@ flowchart TB
 
 **逃生門**：`admit`（假設目標成立，並於證書中標記）、`sorry`（假設目標成立）。請使用 `verum audit --proof-honesty` 與 `verum audit --framework-axioms` 來列舉被承認的義務與受信任的框架相依性。
 
-策略 DSL 本身也是可驗證的——以 `@tactic meta fn` 撰寫的策略屬於第 1 階段後設程式（stage-1 meta-program），可引用目標結構並發出 `CoreTerm` 值。關於撰寫自訂策略，請參見[策略 DSL](./tactic-dsl.md)。
+策略 DSL 具備可擴充性——自訂策略使用 `tactic` 關鍵字宣告（`tactic name(...) { ... }`），透過代數組合子組合內建與程式庫策略，並因為產出的證明項會受重新檢查而維持在可信核心之外。關於撰寫自訂策略，請參見[策略 DSL](./tactic-dsl.md)。
 
 ---
 
@@ -240,14 +239,14 @@ flowchart TB
 真實世界的定理往往依賴外部數學框架：量子場論證明奠基於測度論；統計學證明奠基於 Kolmogorov 公理；範疇論成果可能引用 Lurie 的 HTT。Verum 讓這類相依性變得**明確且可列舉**：
 
 ```verum
-@framework("baez_dolan", "Higher-Dimensional Algebra: An Octonionic
-Hopf Algebra, §4.2")
-public axiom baez_dolan_3brane_mass_unit(...): ...;
+@framework(baez_dolan, "Higher-Dimensional Algebra: An Octonionic Hopf Algebra, §4.2")
+public axiom baez_dolan_3brane_mass_unit(m: Int)
+    ensures m >= 0;
 ```
 
 執行 `verum audit --framework-axioms` 會列出從模組公開 API 可觸及的每一條框架公理及其引用出處。`--format json` 輸出可由機器剖析，以利 CI 強制執行規範（例如：「若 PR 新增了新的框架相依性，則予以禁止」）。
 
-標準程式庫隨附十一個框架家族（共 71 條公理）：`lurie_htt`、`schreiber_dcct`、`connes_reconstruction`、`petz_classification`、`arnold_catastrophe`、`baez_dolan`、`diakrisis`、`diakrisis_acts`、`diakrisis_biadjunction`、`diakrisis_extensions`、`diakrisis_stack_model`。完整清冊與新增方式請參見[框架公理](./framework-axioms.md)。
+標準程式庫於 `core/math/frameworks/` 下隨附框架公理模組，包括 `lurie_htt`、`schreiber_dcct`、`connes_reconstruction`、`petz_classification`、`arnold_catastrophe`、`baez_dolan`、`owl2_fs`、`diakrisis`、`diakrisis_acts`、`diakrisis_biadjunction`、`diakrisis_extensions`、`diakrisis_stack_model`、`bounded_arithmetic` 與 `msfs`。完整清冊與新增方式請參見[框架公理](./framework-axioms.md)。
 
 ---
 
@@ -256,11 +255,11 @@ public axiom baez_dolan_3brane_mass_unit(...): ...;
 實際專案不會一開始就完全形式化驗證。Verum 的梯度設計讓您可以逐步攀升：
 
 1. **原型階段**——不加任何註記。一切皆為 `Runtime` 層級；`check` 與 `run` 不呼叫任何 SMT。
-2. **加入精化型別**——在關鍵參數上加上 `Int { > 0 }`。預設自動提升為 `Static` 層級搭配 `Formal` 策略；失敗的證明會成為建置錯誤。透過 `@verify(level = Runtime)` 取樣標記可暫緩個別失敗項目。
+2. **加入精化型別**——在關鍵參數上加上 `Int { > 0 }`。預設自動提升為 `Static` 層級搭配 `Formal` 策略；失敗的證明會成為建置錯誤。透過 `@verify(runtime)` 標記個別宣告，可在疊代開發期間暫緩失敗。
 3. **加入合約**——在函式簽章上加上 `requires` / `ensures`。證明義務隨之擴展；若輔助述詞為純函式且為單一運算式，便會自動反射。反射的成本極低。
-4. **撰寫定理**——`theorem sort_is_stable { proof by … }`。此時您已開始撰寫證明，而不只是註記。
-5. **進行認證**——在最關鍵的定理上標註 `@verify(strategy = Certified)`。證書會落地儲存於 `target/proofs/`，並保留在 CI 產物儲存空間中。
-6. **重播與稽核**——執行 `verum check-proof <file.vproof>` 透過可信核心重新驗證原生證書，並執行 `verum audit --external-prover-replay` 在外部證明器中進行受支援的基模檢查。（註：`verum export` 支援 `typed-ir` 與 `owl2-fs`；除非具備精確且保留敘述的翻譯，否則外部證明檔案匯出目標會遭到拒絕。）
+4. **撰寫定理**——`theorem sort_is_stable(xs: List<Int>): is_sorted(sort(xs)) { proof by … }`。此時您已開始撰寫證明，而不只是註記。
+5. **進行認證**——在需要交叉驗證檢查與核心形成驗證的定理及函式上標註 `@verify(certified)`。
+6. **重播與稽核**——執行 `verum check-proof <file.vproof>` 透過可信核心重新驗證原生證書，並執行 `verum audit --external-prover-replay` 在外部證明器中進行受支援的基模檢查。請注意 `verum export` 支援 `typed-ir` 與 `owl2-fs`，並會在寫入任何檔案之前以結束代碼 `106` 拒絕外部證明輔助器格式（`lean`、`coq`、`agda`、`dedukti`、`metamath`）。
 
 完整指令集請參見 [CLI 工作流程](./cli-workflow.md)；大型語料庫在 Verum 上的結構組織方式請參見[證明語料庫](./proof-corpora.md)。
 
@@ -271,8 +270,8 @@ public axiom baez_dolan_3brane_mass_unit(...): ...;
 誠實是設計的一部分。編譯器**不會**：
 
 - **消除所有臭蟲。** 驗證所證明的是*您寫下的性質*。規格本身的正確性不在系統涵蓋範圍內。
-- **預設將求解器移出 TCB（可信計算基）。** `Formal` 與 `Thorough` 策略信任 SMT 的結果。唯有 `Certified` 策略會透過核心重播。請依需求謹慎選擇。
-- **處理無界並行非決定性。** 非同步推理屬於循序性質（happens-before 與良基排程）；任意搶佔（preemption）並非第一級的驗證目標。請使用 `@lock_ordering` 來證明特定結構的死鎖自由性（deadlock freedom）。
+- **將 SMT 義務的求解器移出 TCB。** `Fast`、`Formal`、`Thorough`、`Reliable` 與 `Certified` 對於由 SMT 消解的義務仍仰賴 SMT 求解器與翻譯層，因為 `replay_smt_cert` 會回傳 `Err(KernelError.UnsupportedSmtCertificate)`，而非將不透明的求解器軌跡採納為核心推導。獨立的核心檢查適用於封閉的原生證明項（`.vproof` / `verum-native/1`）。
+- **處理無界並行非決定性。** 非同步推理屬於循序性質（happens-before 與良基排程）；任意搶佔（preemption）並非第一級的驗證目標。請使用 `@lock_level(level: N)` 與 `@lock_order` 來檢查鎖定取得順序以確保死鎖自由性（deadlock freedom）。
 - **取代測試。** 證明涵蓋抽象機器；測試則涵蓋具體機器（浮點數精度、作業系統特性、ABI 邊緣情況）。兩者皆須執行。
 - **取代審查。** `@framework` 公理的可信度完全取決於其引用出處。若引用有誤，證明即成為空洞證明（vacuous）。框架公理必須由維護者審查。
 
@@ -330,26 +329,26 @@ Verum 將直接證明項檢查與基於正規化求值（Normalisation-by-Evalua
 
 ## 13. 完整稽核閘門目錄 {#13-the-full-audit-gate-catalog}
 
-每項驗證主張皆可機械式檢視。`verum audit` 公開了組織為九個區段的 **54 個閘門**（連同六個輸出與選取修飾符：`--backend`、`--color`、`--details`、`--direct-only`、`--format` 與 `--strict`）。
+每項驗證主張皆可機械式檢視。`verum audit` 公開了橫跨八個檢視區段的 **51 個個別稽核閘門**，加上 `--bundle` 彙總器（共 52 個閘門旗標），連同七個命令專屬的輸出與選取修飾符：`--backend`、`--details`、`--direct-only`、`--docker`（`--cross-format-roundtrip` 的容器後端修飾符）、`--format`、`--no-coord`（在單獨執行 `verum audit` 時略過預設啟用的逐定理座標稽核）與 `--strict`。
 
 **核心健全性區段**（12 個閘門）：`--kernel-rules` · `--kernel-recheck` · `--kernel-soundness` · `--external-prover-replay` · `--differential-lean-checker` · `--kernel-v0-roster` · `--kernel-intrinsics` · `--kernel-discharged-axioms` · `--differential-kernel` · `--differential-kernel-fuzz` · `--reflection-tower` · `--codegen-attestation`。
 
 **ATS-V 區段**（6 個閘門）：`--arch-discharges` · `--arch-coverage` · `--arch-corpus` · `--counterfactual` · `--adjunctions` · `--yoneda`。
 
-**框架 + 引用出處區段**（10 個閘門）：`--framework-axioms` · `--framework-conflicts` · `--framework-soundness` · `--foundation-profiles` · `--accessibility` · `--soundness-iou` · `--dependent-theorems &lt;axiom&gt;` · `--apply-graph` · `--bridge-discharge` · `--bridge-admits`。
+**框架 + 引用出處區段**（10 個閘門）：`--framework-axioms` · `--framework-conflicts` · `--framework-soundness` · `--foundation-profiles` · `--accessibility` · `--soundness-iou` · `--dependent-theorems <axiom>` · `--apply-graph` · `--bridge-discharge` · `--bridge-admits`。
 
-**衛生 + 連貫性區段**（8 個閘門）：`--hygiene` · `--hygiene-strict` · `--coord` · `--coord-consistency` · `--no-coord` · `--coherent` · `--epsilon` · `--proof-honesty`。
+**衛生 + 連貫性區段**（7 個閘門）：`--hygiene` · `--hygiene-strict` · `--coord` · `--coord-consistency` · `--coherent` · `--epsilon` · `--proof-honesty`。
 
 **跨格式 + 匯出區段**（3 個閘門）：`--round-trip` · `--cross-format` · `--owl2-classify`。
 
 **機械化 + 涵蓋率區段**（6 個閘門）：`--htt-roadmap` · `--ar-roadmap` · `--manifest-coverage` · `--mls-coverage` · `--verify-ladder` · `--ladder-monotonicity`。
 
-**工具鏈區段**（3 個閘門）：`--proof-term-library` · `--signatures` · `--docker`。
+**工具鏈區段**（2 個閘門）：`--proof-term-library` · `--signatures`。
 
 **預編譯標準程式庫 + 註冊表區段**（5 個閘門）：
 `--stdlib-layers`（對嵌入封存檔進行層級分類）·
 `--proof-archive`（解碼封存檔的 `theorems` 資料表並逐一重新解析）·
-`--cross-format-roundtrip`（針對每一個 `@theorem` / `@lemma` / `@corollary` 執行逐定理往返測試）·
+`--cross-format-roundtrip`（針對每一個 `theorem` / `lemma` / `corollary` 執行逐定理往返測試）·
 `--trust-extension-report`（逐規則的已證明／已承認快照）·
 `--attribute-registry`（匯出編譯器所知的每一個屬性，包含目標與元數）。
 
@@ -377,23 +376,23 @@ Verum 將直接證明項檢查與基於正規化求值（Normalisation-by-Evalua
 
 - **最小化證書檢查器**——封閉的 Π/Σ/單位元型別項；其權威性與更廣義的 `CoreTerm` 機制相互獨立。
 - **NbE 比對**——採用共用語法與宇宙層級輔助常式的替代演算法。
-- **SMT 證明紀錄**——封套與義務檢查；在缺乏獨立推導重建的情況下，明確保留對求解器的信任。
+- **SMT 證書封套**——`replay_smt_cert` 會在回傳 `Err(KernelError.UnsupportedSmtCertificate)` 之前驗證封套結構描述、後端、規則標籤與義務雜湊；求解器軌跡不會作為核心證明推導重播或採信。
 - **基礎與反射清冊**——已宣告的需求與策略檢查，與一致性證明有所區隔。
 - **分離邏輯與編譯器證明紀錄**——明確的橋接與保留性義務，各自附帶獨立的證據狀態。
 - **`kernel_v0` 啟動語料庫**——Verum 側的規則描述，以及圍繞直接檢查器的資訊清單驅動包裝器。
 
 **輸出**
 
-- **證明匯出**——特定目標的宣告與受支援的本體翻譯，同時保留預留位置與敘述對應義務；參見[證明匯出](./proof-export.md)。
-- **程式擷取**——透過 `@extract` / `@extract_witness` / `@extract_contract` 搭配用於原生繫結包裝器的 `realize="&lt;fn&gt;"` 指令，將構造性證明的 Curry-Howard 提升轉換為可執行程式碼（Verum / OCaml / Lean / Coq）。
+- **匯出（`verum export`）**——支援 `typed-ir`（單檔案版本化有型別 AST）與 `owl2-fs`（OWL 2 本體）；在寫入任何輸出之前以結束代碼 `106` 拒絕外部證明輔助器格式（`lean`、`coq`、`agda`、`dedukti`、`metamath`）；參見[證明匯出](./proof-export.md)。
+- **程式擷取**——透過 `@extract` / `@extract_witness` / `@extract_contract` 搭配用於原生繫結包裝器的 `realize="<fn>"` 指令，將構造性證明的 Curry-Howard 提升轉換為可執行程式碼（Verum / OCaml / Lean / Coq）。
 
 **可觀測性**
 
 - **義務層級效能剖析**——`--profile-obligation` 提供逐義務的耗時明細。
 - **求解器診斷側通道**——`--dump-smt` / `--solver-protocol` / `--lsp-mode` 貫穿每一個求解器配接器。
-- **`core.verify` 標準程式庫**——面向使用者的介面，鏡像編譯器的 `VerificationLevel` / `ProofAttempt` / `VerificationOutcome` / 證書封套型別。
-- **SmtCertificate 封套（schema v1）**——`schema_version` 閘門、`verum_version` + `created_at` + 自由格式的 `metadata`，於重播時進行機器檢查的結構描述驗證。
-- **54 閘門稽核目錄**——九個檢視區段搭配結構化 JSON 報告，以及記錄每次執行收據的 `--bundle` 彙總器（`l4_load_bearing: false`）。
+- **`core.verify` 標準程式庫**——面向使用者的介面，鏡像編譯器的 `VerificationLevel` / `ProofAttempt` / `VerificationOutcome` / `CoherenceCert` / 證書封套型別。
+- **SmtCertificate 封套（schema v1）**——`schema_version` 閘門、`verum_version` + `created_at` + 自由格式的 `metadata`，於重播時先進行機器檢查的結構描述驗證，再以 `UnsupportedSmtCertificate` 拒絕。
+- **稽核閘門目錄**——八個區段共 51 個個別檢視閘門，加上記錄每次執行收據的 `--bundle` 彙總器（`l4_load_bearing: false`）與七個命令專屬修飾符。
 
 ## 延伸閱讀 {#see-also}
 

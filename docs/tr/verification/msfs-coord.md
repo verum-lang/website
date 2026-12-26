@@ -4,7 +4,7 @@ title: "MSFS Koordinatı (Framework, ν, τ)"
 description: "Verum dokümantasyonu: MSFS Koordinatı (Framework, ν, τ)."
 locale: "tr"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "4b79b71dc914b354"
+canonicalSha256: "71ee8cbf4b770a9c"
 slug: "/tr/docs/verification/msfs-coord"
 ---
 
@@ -46,9 +46,12 @@ Bir T teoremi `𝔐` içinde bir `(Fw, ν, τ)` *koordinatına* sahiptir:
 Koordinat şu komutlarla hesaplanır ve yüzeye çıkarılır:
 
 ```bash
-verum audit --coord src/   # plain output
-verum audit --coord --format json src/   # CI-friendly
+verum audit --coord               # düz çıktı
+verum audit --coord --format json # CI dostu
 ```
+
+Komut, geçerli proje bildirim dizini altındaki tüm `.vr` dosyalarını tarar
+(konumsal yol argümanı kabul edilmez).
 
 ---
 
@@ -96,18 +99,19 @@ ord_omega_times_plus(n, k)   // ω·n + k
 `ω·a₁ + b₁ < ω·a₂ + b₂  ⇔  a₁ < a₂ ∨ (a₁ = a₂ ∧ b₁ < b₂)`.
 `ord_max` sözlükbilimsel maksimumu döndürür; `ord_eq` yapısal eşitliktir.
 
-Aynı kodlama `<implementation>
-commands/audit.rs::CliOrdinal` içinde de bulunur, böylece `.vr` standart
-kütüphanesi ve CLI, ν-gösterimi üzerinde bayt-bayt uyuşur. Paylaşılan
-kodlama tek doğruluk kaynağıdır.
+Aynı kodlama `crates/verum_cli/src/commands/audit.rs` (`CliOrdinal`) içinde
+de bulunur; böylece `.vr` standart kütüphanesi ve CLI, ν-gösterimi üzerinde
+bayt-bayt uyuşur. Paylaşılan kodlama tek doğruluk kaynağıdır.
 
 ---
 
 ## 3. Standart altılı paket ν-tablosu {#3-the-standard-six-pack-ν-table}
 
-`core.theory_interop.coord::known_ordinal`, VVA standart altılı paketi
-([doğrulama yüzeyi](framework-axioms.md)) ve nötr Actic eklemlemesi için
-derlenmiş `(framework, ν)` arama tablosunu sunar:
+`core.theory_interop.coord.coord_for_framework`
+(`core.theory_interop.coord.coord_of` tarafından tüketilir), standart temel
+paketler ([doğrulama yüzeyi](framework-axioms.md)) ile `owl2_fs` ve nötr
+Actic eklemlemesi için derlenmiş `(framework, ν, τ)` arama tablosunu
+sağlar:
 
 | Çerçeve | ν | Gerekçe |
 |---|---|---|
@@ -276,32 +280,43 @@ kümesini doğru biçimde sıralamasını sağlar.
 
 ## 7. Üç kuramlar-arası işlem {#7-the-three-theory-interop-operations}
 
-`core.theory_interop.core` doğrulama yüzeyinden üç işlem sunar:
+`core.theory_interop.core` üç temel kuramlar-arası birlikte çalışabilirlik
+işlemini sağlar:
 
 ```verum
-public fn load_theory(T: TheoryDescriptor) -> Articulation;        // §10.1
-public fn translate(source, target, partial)                       // §10.2
-    -> Result<ArticulationFunctor, ObstructionReport>;
-public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
-    -> Result<DescentWitness, CoherenceFailure>;
+public fn load_theory(
+    registry: &mut TheoryRegistry,
+    theory: Theory,
+) -> Maybe<LoadedTheory>;                                    // §10.1
+
+public fn translate(
+    source: &LoadedTheory,
+    target: &LoadedTheory,
+    partial_map: &List<(Int, Int)>,
+) -> Maybe<TranslationResult>;                               // §10.2
+
+public fn check_coherence(
+    registry: &TheoryRegistry,
+    translation_pairs: &List<(Text, Text)>,
+) -> CoherenceResult;                                        // §10.3
 ```
 
 ### 7.1 `load_theory` — Yoneda gömmesi {#7-1-loadtheory-yoneda-embedding}
 
-Bir `T` dış kuramını (aksiyomlar + imza + isteğe bağlı model
-kategorisi) yükler ve Yoneda gömmesi `y: T → PSh(T)` aracılığıyla
-bir Articulation olarak kaydeder. Gömme tam sadıktır, dolayısıyla
-kaydedilen Articulation girdi kuramına kategorik olarak eşdeğerdir.
+Adlandırılmış bir `Theory` (iddialar ve bağımlılık çizgesi) yapısını bir
+`TheoryRegistry` içine kaydeder ve monotonik bir kayıt defteri tutamacıyla
+`Maybe.Some(LoadedTheory)` döndürür (ad boşsa veya zaten kayıtlıysa
+`Maybe.None` döndürür).
 
 ### 7.2 `translate` — Kan genişlemesi {#7-2-translate-kan-extension}
 
-Kısmi bir `F₀: source.generators → target` fonktörünü, ardından
-noktasal sol Kan genişlemesi `Lan F₀` işlemini hesaplar. Ya bir
-`ArticulationFunctor` (tanık) ya da `Obs(F) ∈ [0, 1]` metriğine
-sahip bir `ObstructionReport` döndürür.
+`source` ve `target` arasındaki kısmi bir iddia indisi eşlemesi olan
+`partial_map` üzerinden tutucu/iyimser iddia sınırlarını ve
+`Obs(F) ∈ [0, 1]` engel şiddetini hesaplayarak `Maybe.Some(TranslationResult)`
+(geçersiz indislerde veya yinelenen kaynaklarda `Maybe.None`) döndürür.
 
-§10.2 karar eşiklemesi (`core.theory_interop.coord::TranslationVerdict`
-içinde sunulur):
+`core.theory_interop.coord.TranslationVerdict` içindeki §10.2 karar
+eşiklemesi:
 
 | Aralık | Karar | Kabul eder mi? |
 |---|---|---|
@@ -314,19 +329,19 @@ içinde sunulur):
 ```verum
 let verdict: TranslationVerdict = verdict_of(0.10);
 match verdict {
-    Moderate => print("translation admitted with caveats"),
-    _        => panic("expected Moderate"),
+    TranslationVerdict.Moderate => print("translation admitted with caveats"),
+    _                           => panic("expected Moderate"),
 }
-assert(verdict_admits(Moderate));
-assert(!verdict_admits(Untranslatable));
+assert(verdict_admits(TranslationVerdict.Moderate));
+assert(!verdict_admits(TranslationVerdict.Untranslatable));
 ```
 
 ### 7.3 `check_coherence` — Čech inişi {#7-3-checkcoherence-čech-descent}
 
-Bir çeviriler listesinden ikili kesişimlerin eş-simpleksel diyagramını
-kurar ve üçlü örtüşmeler üzerindeki eş-döngü (cocycle) koşulunu
-doğrular. Ya bir `DescentWitness` (başarı) ya da bir `CoherenceFailure`
-(başarısız olan belirli eş-döngü ile birlikte) döndürür.
+`registry` üzerinde `translation_pairs` içinde listelenen kayıtlı ikili
+çevirileri inceler ve örtüşmeler boyunca üçgen/bileşim tutarlılığını
+doğrulayarak kaydedilen ihlaller ve engel şiddetiyle bir `CoherenceResult`
+döndürür.
 
 Bu, bir kuram çevirileri *ağının* küresel olarak tutarlı bir tablo
 oluşturmasını sağlayan **iniş işlemidir**: çeviriler üçlü örtüşmelerde
@@ -338,17 +353,14 @@ uzlaşır, dolayısıyla tek bir küresel kesite yapışırlar.
 
 | Yüzey | Kaynak |
 |---------|--------|
-| §10.1 `load_theory` (Yoneda) | `core/theory_interop/core.vr` |
-| §10.2 `translate` (Kan genişlemesi) ve `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
-| §10.3 `check_coherence` (Čech inişi) | `core/theory_interop/core.vr` |
-| §10.4 `coord_of(α)` eklemleme başına izdüşüm | `core/theory_interop/coord.vr` |
+| §10.1 `load_theory` | `core/theory_interop/core.vr` |
+| §10.2 `translate` ve `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
+| §10.3 `check_coherence` | `core/theory_interop/core.vr` |
+| §10.4 `coord_of(α)` ve `msfs_coord(...)` | `core/theory_interop/coord.vr` |
 | §10.4 `theorem_coord` çoklu çerçeve üst sınırı | `core/theory_interop/coord.vr` |
-| `verum audit --coord` düz + JSON çıktısı | `audit` modülü |
+| `verum audit --coord` düz + JSON çıktısı | `crates/verum_cli/src/commands/audit.rs` |
 | Yapılandırılmış `Ordinal` türü (Cantor normal biçimi) | `core/theory_interop/coord.vr` |
-| Kullanıcı tanımlı çerçeveler için `register_framework_coord` API'si | `core/theory_interop/coord.vr` |
-
-`verum self-verify --corpus-coord` işlevsel olarak `verum audit --coord`
-tarafından kapsanır; her iki ad da aynı yapay olguyu yayar.
+| Otomatik türetilen ε(α) koruma yardımcıları | `core/theory_interop/coord.vr` (`auto_induced_epsilon_coord`, `auto_induced_epsilon_coord_preserves`) |
 
 ---
 
@@ -362,7 +374,6 @@ tarafından kapsanır; her iki ad da aynı yapay olguyu yayar.
   katmanıyla etkileşime giren öz-referanslı yapılar için yüzey hijyeni.
 - [Güvenilir çekirdek](trusted-kernel.md) — çerçeve aksiyomlarını
   tüketen çekirdek kuralları (`K-FwAx`, `K-Refine`).
-- 
 - MSFS belirtimi — bu modülün API'sinin izlediği modül 2-yığını `𝔐` ve
   `(Fw, ν, τ)` izdüşümünü tanımlar. Yukarı akış belgesi (Sereda ön baskısı,
   MSFS), dört katman `L_Fnd ⊋ L_Cls ⊋ L_Cls_top ⊋ L_Abs` ve `L_Abs == ∅`

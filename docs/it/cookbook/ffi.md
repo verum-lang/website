@@ -3,7 +3,7 @@ title: Chiamare una libreria C
 description: 'Blocchi extern "C", contratti di confine, marshalling dei tipi.'
 locale: "it"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "f97168e9da3ed2e5"
+canonicalSha256: "4965692dc670c980"
 slug: "/it/docs/cookbook/ffi"
 ---
 
@@ -77,7 +77,7 @@ extern "C" {
 public fn foo_init_safe() -> Result<(), Error> {
     let rc = unsafe { foo_init() };
     if rc == 0 { Result.Ok(()) }
-    else { Result.Err(Error.new(&f"foo_init failed: {rc}")) }
+    else { Result.Err(Error.new(f"foo_init failed: {rc}")) }
 }
 
 public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
@@ -91,7 +91,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     };
     match rc {
         0 => Result.Ok(out),
-        n => Result.Err(Error.new(&f"foo_compute: {n}")),
+        n => Result.Err(Error.new(f"foo_compute: {n}")),
     }
 }
 ```
@@ -225,11 +225,12 @@ Oppure `[ffi.foo] kind = "system"` per le librerie installate a livello di siste
 
 ### Handle opachi {#opaque-handles}
 
-API C che restituiscono puntatori opachi:
+API C che restituiscono puntatori `void *` opachi avvolgono `*mut Byte` in
+un newtype `@repr(transparent)`:
 
 ```verum
 @repr(transparent)
-type FooHandle is (*mut Void);
+type FooHandle is (*mut Byte);
 
 @ffi("libfoo.so")
 extern "C" {

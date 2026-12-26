@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` ağaçtaki en zayıf modüldür — bir tam sayı alıcısı üzerindeki negasyon dağıtılmaz ve bunun ardından gelen hatalar bundan kaynaklanır. `bigint` tamdır."
 locale: "tr"
 canonicalId: "stdlib/text"
-canonicalSha256: "f5c60aceb6bb37c6"
+canonicalSha256: "4bb4f28371832dd5"
 slug: "/tr/docs/stdlib/text"
 ---
 
@@ -939,15 +939,22 @@ Yerel SQLite uyarlamasının hazır olarak sunduğu harmanlama olan
 
 ## Sayısal metin gösterimleri {#numeric-text-representations}
 
-`core.text.numeric` altında beş alt modül bulunur:
+`core.text.numeric` altında beş alt modül bulunur (tam başvuru için bkz. [`core.text.numeric`](./decimal.md)):
 
 | Modül | Tür | Amaç |
 |---|---|---|
 | `decimal` | `Decimal { coefficient: Int, scale: Int }` | Sabit duyarlıklı (ölçek 0..=18, 64 bit işaretli `Int` katsayı). PG `NUMERIC` kodeki. Finansal iş yükleri. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Keyfi duyarlıklı işaretli tam sayı (`10^9` tabanlı parçalar, little-endian). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | `BigInt` katsayılı `Decimal` kardeşi. 1024'e kadar ölçek. |
-| `rational` | `Rational { num: BigInt, den: BigInt }` | Kurallı indirgenmiş biçimde tam rasyonel aritmetik (Öklid EBOB). |
+| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | Kurallı indirgenmiş biçimde tam rasyonel aritmetik (Öklid EBOB). |
 | `modular` | (serbest işlevler) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
+
+`core.text.numeric` genelinde standart protokol kapsamı:
+
+- `Decimal`; `Clone`, `Copy`, `Display`, `Debug`, `PartialEq`, `Eq` ve `Ord` uygular.
+- `RoundingMode`; `Clone`, `Copy`, `Display`, `Debug`, `PartialEq` ve `Eq` uygular.
+- `BigInt`, `BigDecimal` ve `Rational` her biri `Clone`, `Display`, `Debug`, `PartialEq`, `Eq` ve `Ord` uygular.
+- Beş hata türünün tamamı (`DecimalError`, `BigIntError`, `BigDecimalError`, `RationalError`, `ModularError`) `Clone`, `Display`, `Debug`, `PartialEq` ve `Eq` uygular.
 
 ### `Decimal` {#decimal}
 
@@ -1009,7 +1016,7 @@ Sabitler: `BIGINT_BASE = 10^9`, `BIGINT_DIGITS_PER_CHUNK = 9`.
 ### `Rational` {#rational}
 
 Tam rasyonel aritmetik. Her zaman kurallıdır (EBOB ile indirgenmiş). API,
-`add` / `sub` / `mul` / `div` / `inv` ve `parse_rational` içerir.
+`add` / `sub` / `mul` / `div` / `reciprocal` ve `parse_rational` içerir.
 
 ### `modular` {#modular}
 

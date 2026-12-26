@@ -4,7 +4,7 @@ title: Câu hỏi thường gặp
 description: Giải đáp những câu hỏi bạn đặt ra trước khi cài đặt.
 locale: "vi"
 canonicalId: "guides/faq"
-canonicalSha256: "447b7e531c7b521b"
+canonicalSha256: "3ce12e93edbaab4b"
 slug: "/vi/docs/guides/faq"
 ---
 
@@ -14,10 +14,10 @@ slug: "/vi/docs/guides/faq"
 
 ### Mức độ ổn định hiện tại ra sao? {#what-is-the-current-stability}
 
-Bộ tính năng đã được tài liệu hóa đều đã được triển khai và kiểm thử: kiểu tinh chỉnh,
-kiểu phụ thuộc, HoTT lập phương (cubical HoTT), kiểm chứng SMT, trình thông dịch VBC (mã byte Verum),
-biên dịch trước LLVM AOT — tất cả được đóng gói trong một tệp thực thi `verum` duy nhất.
-1 506 trên 1 507 bài kiểm tra tuân thủ đạt (99,93 %). Vẫn còn một số điểm gợn
+Bộ tính năng cốt lõi đã được tài liệu hóa đều đã được triển khai và kiểm thử qua
+bộ kiểm thử tuân thủ: kiểu tinh chỉnh, kiểu phụ thuộc, HoTT lập phương (cubical HoTT),
+kiểm chứng SMT, trình thông dịch VBC (mã byte Verum) và biên dịch trước LLVM AOT
+tất cả được đóng gói trong một tệp thực thi `verum` duy nhất. Vẫn còn một số điểm gợn
 xung quanh các tính năng mới hơn (chuẩn hóa lập phương, MLIR GPU).
 Hãy chuẩn bị cho một số va vấp của người dùng tiên phong.
 
@@ -26,20 +26,26 @@ Hãy chuẩn bị cho một số va vấp của người dùng tiên phong.
 Các bản build LLVM-AOT giữ **ngưỡng ngang bằng với C gốc (1×)** — một tác vụ
 chạy dưới mức ngang bằng được coi là một khiếm khuyết cần khắc phục, chứ không phải một dải sai số
 có thể chấp nhận.
-[Mô hình tham chiếu CBGR](/vi/docs/language/cbgr) chỉ cộng thêm 1.2–1.7 ns
-(đo được trên benchmark `production_targets`, thấp hơn nhiều so với mục tiêu thiết kế
-≤ 15 ns) vào các phép giải tham chiếu chưa được nâng cấp — không thể nhận thấy
-trong phần lớn mã nguồn; chỉ đo được trong các vòng lặp chặt (nơi phân tích thoát
-thường tự loại bỏ nó hoàn toàn).
+[Mô hình tham chiếu CBGR](/vi/docs/language/cbgr) mang mục tiêu thiết kế **< 15 ns**
+cho các phép giải tham chiếu Tầng 0 chưa được nâng cấp — không thể nhận thấy
+trong phần lớn mã nguồn và bị loại bỏ hoàn toàn (`0 ns`) khi phân tích thoát nâng
+cấp tham chiếu lên `&checked T`.
 
 ### Tôi có thể dùng nó cho lập trình nhúng / bare-metal không? {#can-i-use-it-for-embedded-bare-metal-work}
 
-Có. `verum.toml` hỗ trợ `runtime = "embedded"` (bộ cấp phát ngăn xếp,
-không heap) và `runtime = "no_runtime"` (nhân hệ điều hành / bootloader). Các chương trình AOT được sinh ra
-yêu cầu lời gọi hệ thống trực tiếp trên Linux/FreeBSD, libSystem trên macOS,
-kernel32/ntdll trên Windows, và các hạ tầng bare-metal cho mục tiêu nhúng.
-Vẫn còn các khoảng trống trong triển khai gốc; hãy tham khảo [trạng thái AOT không phụ thuộc libc](/vi/docs/architecture/no-libc-architecture)
-trước khi dựa vào một tạo phẩm cho việc triển khai độc lập (freestanding). CLI máy chủ
+Có. Thư viện chuẩn tách biệt các mục tiêu độc lập (freestanding) và tối giản bằng
+`@cfg(runtime = "embedded")` (chỉ dùng ngăn xếp, không heap) và
+`@cfg(runtime = "none")` (không runtime, `core/sys/no_runtime.vr`); trong
+`verum.toml`, `[runtime]` cấu hình hành vi runtime (`cbgr_mode`,
+`async_scheduler`, `heap_policy`, v.v.) thay vì nhận khóa chuỗi
+`runtime = "..."` — xem
+[Các tầng và cấu hình runtime](/vi/docs/architecture/runtime-tiers#axis-3-runtime-profiles)
+để biết ma trận cấu hình chính xác và các giới hạn bộ chọn CLI hiện tại.
+Các chương trình AOT được sinh ra yêu cầu lời gọi hệ thống trực tiếp trên Linux/FreeBSD,
+libSystem trên macOS, kernel32/ntdll trên Windows và các hạ tầng bare-metal cho
+mục tiêu nhúng. Vẫn còn các khoảng trống trong triển khai gốc; hãy tham khảo
+[trạng thái AOT không phụ thuộc libc](/vi/docs/architecture/no-libc-architecture)
+trước khi dựa vào một tạo phẩm cho việc triển khai độc lập. CLI máy chủ
 và trình thông dịch có yêu cầu tương thích trên hệ điều hành sạch riêng biệt và
 có thể sử dụng libc.
 
@@ -48,13 +54,15 @@ có thể sử dụng libc.
 Không. CBGR là mô hình bộ nhớ: quyền sở hữu duy nhất (`Heap<T>`),
 chia sẻ đếm tham chiếu nguyên tử (`Shared<T>`), và tham chiếu mượn
 (`&T`) mang theo bộ đếm thế hệ được kiểm tra khi giải tham chiếu
-(1.2–1.7 ns). Không có khoảng dừng GC.
+(mục tiêu thiết kế `< 15 ns`, hoặc `0 ns` khi được nâng cấp bởi phân tích thoát).
+Không có khoảng dừng GC.
 
 ### Còn lập trình bất đồng bộ (async) thì sao? {#what-about-async}
 
 Được hỗ trợ như công dân hạng nhất: `async fn`, `.await`, bộ thực thi chia sẻ công việc (work-stealing),
-channel / mutex / rwlock bất đồng bộ, đồng thời có cấu trúc thông qua `nursery`,
-`select` như một biểu thức từ khóa. Xem
+channel, broadcast và semaphore bất đồng bộ, đồng thời có cấu trúc thông qua `nursery`,
+và `select` như một biểu thức từ khóa (song song với `Mutex` và `RwLock` đồng bộ
+trong `core.sync`). Xem
 [async](/vi/docs/stdlib/async).
 
 ### Nó có chạy trên Windows / macOS / Linux không? {#does-it-work-on-windows-macos-linux}
@@ -92,7 +100,7 @@ Xem [định tuyến SMT](/vi/docs/verification/smt-routing).
 
 ### Điều gì xảy ra khi bộ giải bị quá thời gian? {#what-happens-when-the-solver-times-out}
 
-Mặc định 5 giây cho mỗi nghĩa vụ chứng minh. Khi quá thời gian, cơ chế dự phòng sẽ thử lại bằng một
+Mặc định 10 giây cho mỗi nghĩa vụ chứng minh (`solver_timeout_ms = 10000`). Khi quá thời gian, cơ chế dự phòng sẽ thử lại bằng một
 bộ giải khác. Có thể cấu hình trong `verum.toml [verify]` thông qua
 `solver_timeout_ms` và ghi đè theo từng mô-đun bằng `[verify.modules."my.module"]`.
 
@@ -117,11 +125,13 @@ một `Int` (hoặc bất kỳ kiểu cơ sở nào của nó).
 Đó chính là công dụng chính:
 
 ```verum
-type Port     is Int  { 1 <= self && self <= 65535 };
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type NonEmpty is List { self.len() > 0 };
+type Port        is Int     { 1 <= self && self <= 65535 };
+type AsciiToken  is Text    { self.len() > 0 && self.is_ascii() };
+type NonEmpty<T> is List<T> { self.len() > 0 };
 ```
 
+Đối với các định dạng biểu thức chính quy đầy đủ như địa chỉ email, hãy xác thực
+tại ranh giới bằng `core.text.regex.Regex.new` và bọc kết quả trong một newtype.
 Xem [các mẫu tinh chỉnh](/vi/docs/cookbook/refinements).
 
 ### Sự khác biệt giữa `List<T>` và `Vec<T>` là gì? {#what-s-the-difference-between-list-and-vec}
@@ -216,7 +226,7 @@ bạn phải xử lý.
 
 ### Tại sao có ba tầng tham chiếu? {#why-three-reference-tiers}
 
-Bởi vì nếu chỉ có một tầng thì hoặc lúc nào cũng phải trả chi phí kiểm tra (1.2–1.7 ns — nhỏ,
+Bởi vì nếu chỉ có một tầng thì hoặc lúc nào cũng phải trả chi phí kiểm tra (`< 15 ns` theo mục tiêu thiết kế — nhỏ,
 nhưng không miễn phí trong vòng lặp nóng), hoặc lúc nào cũng bằng 0 (quá mất an toàn để làm mặc định).
 Phân tích thoát (escape analysis)
 tự động nâng cấp `&T` lên `&checked T` khi chứng minh được là an toàn; bạn
@@ -224,10 +234,11 @@ giữ được sự tiện dụng, còn trình biên dịch làm phần việc n
 
 ### Tại sao dùng `@` mà không dùng `!` cho macro? {#why-not-for-macros}
 
-Bởi vì `!` trong Rust là toán tử phủ định logic NOT trong Verum, và không có đối số macro nào
-được truyền theo vị trí theo kiểu đó; tiền tố `@` nhất quán với
-các cấu trúc thời điểm biên dịch khác (`@derive`, `@cfg`, `@verify`, và
-macro do người dùng định nghĩa `@sql_query`).
+Bởi vì `!` được dành riêng cho phép phủ định logic NOT và kiểu never, Verum sử dụng
+tiền tố `@` thống nhất cho các cấu trúc thời điểm biên dịch (`@derive`, `@cfg`,
+`@verify`, và các macro do người dùng định nghĩa như `@sql_query`), trong khi các phép
+toán tích hợp sẵn như `print(...)` và `assert(...)` là các hàm thông thường và
+`f"..."` là một hằng định dạng.
 
 ### Tại sao đặt tên trình quản lý gói là `cog`? {#why-name-the-package-manager-cog}
 

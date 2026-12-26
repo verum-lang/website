@@ -5,7 +5,7 @@ description: "ATS-V 방법론적 개념이 Verum 측에서 `public fn`으로 어
 slug: "/ko/docs/architecture-types/operationalisation"
 locale: "ko"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "88cf78e2559ad943"
+canonicalSha256: "43859954f568006b"
 ---
 
 # 운용화(Operationalisation) — 순수 데이터 헬퍼와 건전성 핀 {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -279,7 +279,7 @@ public fn dump_for_debug(tx: Tx) -> ();
 public fn hash_block(block: &Block) -> Bytes32;
 ```
 
-`verum_kernel::arch_parse::parse_deterministic`에 의해 파싱됩니다(인자는 `ArchParseError::InvalidValue`로 거부됨). 결정성은 리플레이 검증과 결정적 시뮬레이션 테스트의 기초입니다.
+`verum_kernel::arch_parse::parse_deterministic`에 의해 파싱됩니다(인자는 `ArchParseError.InvalidValue`로 거부됨). 결정성은 리플레이 검증과 결정적 시뮬레이션 테스트의 기초입니다.
 
 ### 6.3 `@mtac_decision(point, by_observer, proposition, modality)` {#6-3-mtacdecision-point-byobserver-proposition-modality}
 
@@ -295,7 +295,7 @@ public fn hash_block(block: &Block) -> Bytes32;
 public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
-네 개의 필드 모두 필수이며, 하나라도 누락되면 `ArchParseError::MissingRequired`가 발생합니다. 속성 파서는 매개변수 없는 배리언트 철자(`TimePoint.Now`, 5개의 표준 `Observer` 배리언트 모두, `ArchProposition.FoundationStable` / `PublicApiUnchanged`, 그리고 6개의 MAL 양상 `Necessity`, `Possibility`, `Eventually`, `Always`, `Until`, `Counterfactual` / `CounterfactualImpl` 모두)를 허용합니다.
+네 개의 필드 모두 필수이며, 하나라도 누락되면 `ArchParseError.MissingRequired`가 발생합니다. 속성 파서는 매개변수 없는 배리언트 철자(`TimePoint.Now`, 5개의 표준 `Observer` 배리언트 모두, `ArchProposition.FoundationStable` / `PublicApiUnchanged`, 그리고 6개의 MAL 양상 `Necessity`, `Possibility`, `Eventually`, `Always`, `Until`, `Counterfactual` / `CounterfactualImpl` 모두)를 허용합니다.
 
 ### 6.4 `@arch_corpus(invariants, foundation_bridges)` {#6-4-archcorpus-invariants-foundationbridges}
 

@@ -4,7 +4,7 @@ title: Membangun layanan HTTP terverifikasi
 description: Penyingkat URL sederhana dengan tipe penyempurnaan, konkurensi nursery, dan penyimpanan yang diinjeksi.
 locale: "id"
 canonicalId: "tutorials/http-service"
-canonicalSha256: "4b53ed5c09d2ff89"
+canonicalSha256: "9cd1572755fec0fc"
 slug: "/id/docs/tutorials/http-service"
 ---
 
@@ -25,7 +25,6 @@ pembersihan *guard* natif masih belum lengkap. Lihat
 
 :::
 
-
 Kita akan membangun `shortl` — sebuah penyingkat URL. Layanan ini menerima
 URL melalui POST, menyimpannya di bawah kode pendek, dan mengarahkan
 pengunjung `/s/<code>` ke URL aslinya. Dalam prosesnya kita akan:
@@ -33,11 +32,11 @@ pengunjung `/s/<code>` ke URL aslinya. Dalam prosesnya kita akan:
 - Memodelkan domain dengan tipe penyempurnaan (bukan string biasa).
 - Menyuntikkan penyimpanan melalui sistem konteks agar pengujian dapat
   menukarnya dengan *mock*.
-- Melayani permintaan secara konkuren dengan kumpulan *worker* yang dibatasi
-  `nursery`.
-- Menambahkan `@verify(formal)` pada generator kode untuk membuktikan tidak
-  pernah terjadi tabrakan.
-- Menulis pengujian integrasi yang menggunakan lapisan HTTP nyata.
+- Melayani permintaan secara konkuren dengan konkurensi koneksi terbatas
+  dan *graceful shutdown* yang dikelola `nursery`.
+- Menambahkan `@verify(formal)` pada generator kode untuk membuktikan
+  setiap kode yang dihasilkan memenuhi invarian-invariannya.
+- Menulis pengujian di bawah `tests/` yang melatih penyimpanan dan penangan HTTP.
 
 ## 1. Kerangka proyek {#1-scaffold}
 
@@ -52,11 +51,12 @@ $ cd shortl
 [cog]
 name    = "shortl"
 version = "0.1.0"
-edition = "2026"
+
+[language]
 profile = "application"
 
 [dependencies]
-http = "0.8"
+# Semua modul yang digunakan di sini sudah tersedia di `core`.
 
 [verify]
 default_strategy  = "formal"
@@ -69,40 +69,65 @@ solver_timeout_ms = 5000
 
 ```verum
 mount core.text.Text;
+mount core.text.regex.Regex;
+mount core.time.Instant;
 
-/// Kode pendek: 6–10 karakter [a-z0-9], tanpa ambiguitas (tanpa 0/o/1/l).
+/// Kode pendek: 6–10 karakter [a-z0-9], mengecualikan 0/o/1/l yang ambigu.
 public type Code is Text {
     6 <= self.len() && self.len() <= 10 &&
-    self.matches(rx#"^[a-hj-km-np-z2-9]+$")
+    rx#"^[a-hj-km-np-z2-9]+$".is_match(self.clone())
 };
 
-/// URL yang bersedia kita singkat: http(s), di bawah 2048 karakter.
+/// URL yang bersedia kita singkat: http(s), di bawah 2048 byte.
 public type TargetUrl is Text {
     self.len() <= 2048 &&
-    (self.starts_with("http://") || self.starts_with("https://")) &&
-    self.matches(rx#"^https?://[^\s<>\"]+$")
+    (self.starts_with(&"http://") || self.starts_with(&"https://")) &&
+    rx#"^https?://[^\s<>\"]+$".is_match(self.clone())
 };
 
 /// Pemetaan yang disimpan.
+@derive(Clone)
 public type Link is {
-    code:   Code,
-    target: TargetUrl,
+    code:    Code,
+    target:  TargetUrl,
     created: Instant,
-    hits:   Int { self >= 0 },
+    hits:    Int { self >= 0 },
 };
+
+public fn parse_code(raw: Text) -> Result<Code, Text> {
+    let re = Regex.new("^[a-hj-km-np-z2-9]+$").unwrap();
+    if 6 <= raw.len() && raw.len() <= 10 && re.is_match(raw.clone()) {
+        Result.Ok(raw)
+    } else {
+        Result.Err("invalid short code")
+    }
+}
+
+public fn parse_target_url(raw: Text) -> Result<TargetUrl, Text> {
+    let re = Regex.new("^https?://[^\\s<>\"]+$").unwrap();
+    if raw.len() <= 2048
+        && (raw.starts_with(&"http://") || raw.starts_with(&"https://"))
+        && re.is_match(raw.clone())
+    {
+        Result.Ok(raw)
+    } else {
+        Result.Err("invalid target URL")
+    }
+}
 ```
 
-Dengan ini, nilai `Code` dan `TargetUrl` membawa invarian mereka sendiri.
-Fungsi yang menerima `&Code` tidak dapat menerima masukan yang "buruk" —
-kompilator memaksakan konversi pada batas masuknya.
+Dengan penyempurnaan ini, nilai `Code` dan `TargetUrl` membawa invarian
+mereka sendiri. `Text.matches` adalah iterator *substring* biasa, sehingga
+pemeriksaan *regex* menggunakan `Regex.is_match` (baik melalui `rx#"..."`
+atau `Regex.new`). Fungsi yang menerima `&Code` tidak dapat menerima masukan
+yang belum diperiksa — validasi terjadi satu kali pada batas masuknya.
 
 ## 3. Penyimpanan — protokol, bukan tipe konkret {#3-the-store-a-protocol-not-a-concrete}
 
 `src/store.vr`:
 
 ```verum
-mount core.context.*;
-mount .self.domain.*;
+mount .self.domain.{Code, Link};
 
 /// Penyimpanan untuk penyingkat URL — abstrak agar kita dapat menukar
 /// implementasinya (dalam memori / Postgres / Redis) tanpa menyentuh
@@ -120,12 +145,13 @@ public type StoreError is
     | Internal(Text);
 ```
 
-## 4. Generator kode — membuktikan tidak ada tabrakan {#4-the-code-generator-prove-no-collisions}
+## 4. Generator kode — membuktikan validitas {#4-the-code-generator-prove-validity}
 
 `src/codegen.vr`:
 
 ```verum
-mount core.text.*;
+mount core.text.Text;
+mount core.text.regex.Regex;
 mount .self.domain.Code;
 
 const ALPHABET: &Text =
@@ -134,10 +160,10 @@ const ALPHABET: &Text =
 /// Pembuatan kode deterministik dari seed.
 /// @verify(formal) membuktikan hasilnya selalu berupa Code yang valid.
 @verify(formal)
-fn generate(seed: UInt64, length: Int { 6 <= self && self <= 10 })
+public fn generate(seed: UInt64, length: Int { 6 <= self && self <= 10 })
     -> Code
     where ensures result.len() == length,
-          ensures result.matches(rx#"^[a-hj-km-np-z2-9]+$")
+          ensures rx#"^[a-hj-km-np-z2-9]+$".is_match(result.clone())
 {
     let mut out = Text.with_capacity(length);
     let mut s = seed;
@@ -147,12 +173,12 @@ fn generate(seed: UInt64, length: Int { 6 <= self && self <= 10 })
     while i < length
         invariant 0 <= i && i <= length
         invariant out.len() == i
-        invariant out.matches(rx#"^[a-hj-km-np-z2-9]*$")
+        invariant rx#"^[a-hj-km-np-z2-9]*$".is_match(out.clone())
         decreases length - i
     {
         let idx = (s % n) as Int;
-        let ch = ALPHABET.chars().nth(idx).unwrap();
-        out.push_char(ch);
+        let ch = ALPHABET.char_at(idx).unwrap();
+        out.push(ch);
         s = s.wrapping_div(n);
         if s == 0 { s = seed.wrapping_add(i as UInt64 + 1); }
         i += 1;
@@ -171,16 +197,17 @@ serta predikat *regex*-nya.
 `src/store_memory.vr`:
 
 ```verum
-mount core.sync.*;
-mount .self.domain.*;
-mount .self.store.*;
+mount core.collections.map.{Map, MapEntry};
+mount core.sync.rwlock.RwLock;
+mount .self.domain.{Code, Link};
+mount .self.store.{Store, StoreError};
 
 public type MemoryStore is {
     inner: Shared<RwLock<Map<Code, Link>>>,
 };
 
 implement MemoryStore {
-    fn new() -> MemoryStore {
+    public fn new() -> MemoryStore {
         MemoryStore {
             inner: Shared.new(RwLock.new(Map.new())),
         }
@@ -189,7 +216,9 @@ implement MemoryStore {
 
 implement Store for MemoryStore {
     async fn insert(&self, link: Link) -> Result<(), StoreError> {
-        let mut w = self.inner.write().await;
+        // `core.sync.rwlock.RwLock` bersifat sinkron; pertahankan cakupan kunci
+        // tetap singkat dan jangan pernah menahan guard melintasi `.await`.
+        let mut w = self.inner.get().write().expect("store rwlock poisoned");
         match w.entry(link.code.clone()) {
             MapEntry.Occupied(e) => Result.Err(StoreError.Conflict { code: e.key().clone() }),
             MapEntry.Vacant(e)   => { e.insert(link); Result.Ok(()) }
@@ -197,21 +226,21 @@ implement Store for MemoryStore {
     }
 
     async fn lookup(&self, code: &Code) -> Result<Maybe<Link>, StoreError> {
-        let r = self.inner.read().await;
-        Result.Ok(r.get(code).cloned())
+        let r = self.inner.get().read().expect("store rwlock poisoned");
+        Result.Ok(r.get(code.clone()))
     }
 
     async fn increment_hits(&self, code: &Code) -> Result<(), StoreError> {
-        let mut w = self.inner.write().await;
+        let mut w = self.inner.get().write().expect("store rwlock poisoned");
         match w.get_mut(code) {
             Maybe.Some(link) => { link.hits += 1; Result.Ok(()) }
             Maybe.None       => Result.Err(StoreError.Internal(
-                f"link {code} disappeared".to_string())),
+                f"link {code} disappeared")),
         }
     }
 
     async fn total_count(&self) -> Result<Int, StoreError> {
-        let r = self.inner.read().await;
+        let r = self.inner.get().read().expect("store rwlock poisoned");
         Result.Ok(r.len())
     }
 }
@@ -222,25 +251,45 @@ implement Store for MemoryStore {
 `src/http.vr`:
 
 ```verum
-mount core.net.http.*;
-mount core.text.*;
+mount core.base.result.Error;
+mount core.context.standard.{Clock, Logger};
+mount core.encoding.json.{JsonMap, JsonValue, decode_bytes, stringify};
+mount core.net.http.{Method, Response, StatusCode};
+mount core.net.weft.error.WeftError;
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.text.Text;
 mount core.time.Instant;
-mount .self.domain.*;
-mount .self.store.*;
 mount .self.codegen;
+mount .self.domain.{Link, parse_code, parse_target_url};
+mount .self.store.Store;
+
+fn extract_target(body: &[Byte]) -> Result<Text, Error> {
+    let doc = decode_bytes(body)
+        .map_err(|e| Error.new(f"invalid JSON: {e.message}"))?;
+    match doc {
+        JsonValue.JsonObject(fields) => match fields.get("target") {
+            Maybe.Some(JsonValue.JsonString(raw)) => Result.Ok(raw),
+            _ => Result.Err(Error.new("missing string field 'target'")),
+        },
+        _ => Result.Err(Error.new("request body must be a JSON object")),
+    }
+}
+
+fn json_object_field(key: Text, value: JsonValue) -> List<Byte> {
+    let mut fields: JsonMap = Map.new();
+    fields.insert(key, value);
+    stringify(&JsonValue.JsonObject(fields)).into_bytes()
+}
 
 /// Singkat sebuah URL — menerima body JSON `{"target": "..."}`.
 public async fn handle_shorten(body: &[Byte]) -> Result<Response, Error>
     using [Store, Clock]
 {
-    let obj = parse_json(&Text.from_utf8(body)?)?;
-    let raw = obj.get(&"target").and_then(Data.as_text)
-        .ok_or(Error.new(&"missing 'target'"))?;
+    let raw = extract_target(body)?;
+    let target = parse_target_url(raw)
+        .map_err(|msg| Error.new(msg))?;
 
-    let target: TargetUrl = TargetUrl.try_from(raw.clone())
-        .map_err(|_| Error.new(&"invalid URL"))?;
-
-    let seed = Clock.now().as_nanos();
+    let seed = Clock.now().as_nanos() as UInt64;
     let code = codegen.generate(seed, 7);
 
     let link = Link {
@@ -249,26 +298,29 @@ public async fn handle_shorten(body: &[Byte]) -> Result<Response, Error>
         created: Instant.now(),
         hits:    0,
     };
-    Store.insert(link).await.map_err(|e| Error.new(&f"store: {e:?}"))?;
+    Store.insert(link).await
+        .map_err(|e| Error.new(f"store: {e:?}"))?;
 
-    let body = json#"""{"code": "${code}"}""".into_bytes();
+    // Bangun JSON dinamis dengan `JsonValue` + `stringify` (literal bertag `json#`
+    // memancarkan templat verbatim dan tidak melakukan interpolasi `${...}`).
+    let resp_body = json_object_field("code", JsonValue.JsonString(code));
     Result.Ok(Response.new(StatusCode.created())
-        .header("Content-Type", "application/json")
-        .body(body))
+        .header("content-type", "application/json")
+        .body(resp_body))
 }
 
 /// Penangan pengalihan untuk /s/:code
 public async fn handle_redirect(code_str: &Text) -> Result<Response, Error>
     using [Store]
 {
-    let code: Code = Code.try_from(code_str.to_string())
-        .map_err(|_| Error.new(&"bad code"))?;
+    let code = parse_code(code_str.clone())
+        .map_err(|msg| Error.new(msg))?;
 
-    match Store.lookup(&code).await? {
+    match Store.lookup(&code).await.map_err(|e| Error.new(f"store: {e:?}"))? {
         Maybe.Some(link) => {
-            Store.increment_hits(&code).await.ok();   // upaya terbaik
+            let _ = Store.increment_hits(&code).await;   // upaya terbaik
             Result.Ok(Response.new(StatusCode.new(302))
-                .header("Location", link.target)
+                .header("location", link.target)
                 .body(List.new()))
         }
         Maybe.None => Result.Ok(Response.new(StatusCode.not_found())),
@@ -277,30 +329,48 @@ public async fn handle_redirect(code_str: &Text) -> Result<Response, Error>
 
 public async fn handle_health() -> Response using [Store] {
     let count = Store.total_count().await.unwrap_or(0);
+    let body = json_object_field("count", JsonValue.JsonInt(count));
     Response.new(StatusCode.ok())
-        .body(f"""{{"count": {count}}}""".into_bytes())
+        .header("content-type", "application/json")
+        .body(body)
 }
 
-/// Arahkan permintaan ke penangan yang tepat.
-public async fn route(req: Request) -> Response
+/// Arahkan permintaan Weft ke penangan yang sesuai.
+public async fn route(req: WeftRequest) -> Response
     using [Store, Clock, Logger]
 {
-    match (req.method, req.url) {
-        (Method.Post, "/shorten") => match handle_shorten(&req.body).await {
+    match (req.method, req.path.as_str()) {
+        (Method.Post, "/shorten") => match handle_shorten(req.body_bytes()).await {
             Result.Ok(r) => r,
             Result.Err(e) => {
-                Logger.warn(&f"shorten failed: {e}");
+                Logger.warn(f"shorten failed: {e}");
+                let body = json_object_field("error", JsonValue.JsonString(f"{e}"));
                 Response.new(StatusCode.bad_request())
-                    .body(f"""{{"error": "{e}"}}""".into_bytes())
+                    .header("content-type", "application/json")
+                    .body(body)
             }
         },
-        (Method.Get, path) if path.starts_with("/s/") => {
-            let code = &path[3..];
-            handle_redirect(&code.to_string()).await
+        (Method.Get, path) if path.starts_with(&"/s/") => {
+            let code = path.slice(3, path.len());
+            handle_redirect(&code).await
                 .unwrap_or_else(|_| Response.new(StatusCode.not_found()))
         }
         (Method.Get, "/health") => handle_health().await,
         _ => Response.new(StatusCode.not_found()),
+    }
+}
+
+/// Adaptor `Handler` Weft yang mendelegasikan ke `route`.
+public type ShortlHandler is {};
+
+implement Handler for ShortlHandler {
+    type Error = WeftError;
+
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError>
+        using [Store, Clock, Logger]
+    {
+        Logger.info(f"{req.method} {req.path}");
+        Result.Ok(route(req).await)
     }
 }
 ```
@@ -310,46 +380,76 @@ public async fn route(req: Request) -> Response
 `src/main.vr`:
 
 ```verum
-mount core.net.*;
-mount core.async.*;
-mount core.sync.Semaphore;
+mount core.async.executor.RuntimeBuilder;
+mount core.async.timer.sleep;
+mount core.base.result.Error;
+mount core.context.standard.{Clock, ContextLogLevel, ContextLogRecord, Logger};
+mount core.net.weft.app.WeftApp;
+mount core.signal.ctrl_c;
+mount core.time.{Duration, Instant, SystemTime};
+mount .self.http.ShortlHandler;
+mount .self.store.Store;
 mount .self.store_memory.MemoryStore;
-mount .self.http.route;
 
-const MAX_INFLIGHT: Int = 1024;     // batas atas tugas konkuren
+const MAX_INFLIGHT: Int = 1024;     // batas atas koneksi konkuren
 
-async fn serve() using [Store, Clock, Logger] {
-    let listener = TcpListener.bind(&"0.0.0.0:8080").await?;
-    Logger.info(&"listening on :8080");
+/// Penyedia `Clock` produksi yang didukung oleh `Instant` dan `SystemTime`.
+public type WallClock is {};
 
-    let sem = Shared.new(Semaphore.new(MAX_INFLIGHT));
-
-    nursery(on_error: wait_all) {
-        loop {
-            let (stream, peer) = listener.accept_async().await?;
-            // `Semaphore` tidak memiliki `acquire_owned` maupun acquire asinkron:
-            // `acquire(&self)` memblokir, dan `acquire_guard(&self)` mengembalikan
-            // `SemaphoreGuard` yang dilepaskan saat di-drop. Guard inilah
-            // yang Anda pegang selama masa hidup koneksi.
-            let permit = sem.acquire_guard();
-
-            spawn async move {
-                let _p = permit;                     // dipegang selama koneksi
-                if let Result.Err(e) = serve_one(stream, peer).await {
-                    Logger.warn(&f"{peer}: {e}");
-                }
-            };
-        }
+implement WallClock {
+    public fn now(&self) -> Instant { Instant.now() }
+    public fn system_time(&self) -> SystemTime { SystemTime.now() }
+    public fn sleep(&self, duration: Duration) {
+        let _ = sleep(duration);
     }
 }
 
-async fn serve_one(mut stream: TcpStream, peer: SocketAddr) -> Result<(), Error>
-    using [Store, Clock, Logger]
-{
-    let req = read_request(&mut stream).await?;
-    Logger.info(&f"{peer} {req.method:?} {req.url}");
-    let resp = route(req).await;
-    write_response(&mut stream, &resp).await?;
+/// Penyedia `Logger` stdout minimal untuk `core.context.standard.Logger`.
+public type StdoutLogger is {
+    min_level: ContextLogLevel,
+};
+
+implement StdoutLogger {
+    public fn new(min_level: ContextLogLevel) -> StdoutLogger {
+        StdoutLogger { min_level }
+    }
+
+    public fn log(&self, level: ContextLogLevel, message: Text) {
+        if self.is_enabled(level) {
+            print(f"[{level.name()}] {message}");
+        }
+    }
+    public fn log_record(&self, record: ContextLogRecord) { self.log(record.level, record.message); }
+    public fn is_enabled(&self, level: ContextLogLevel) -> Bool { level.is_enabled(self.min_level) }
+    public fn trace(&self, message: Text) { self.log(ContextLogLevel.Trace, message); }
+    public fn debug(&self, message: Text) { self.log(ContextLogLevel.Debug, message); }
+    public fn info(&self, message: Text)  { self.log(ContextLogLevel.Info, message); }
+    public fn warn(&self, message: Text)  { self.log(ContextLogLevel.Warn, message); }
+    public fn error(&self, message: Text) { self.log(ContextLogLevel.Error, message); }
+    public fn fatal(&self, message: Text) { self.log(ContextLogLevel.Fatal, message); }
+}
+
+async fn serve() -> Result<(), Error> using [Store, Clock, Logger] {
+    let server = WeftApp.new(ShortlHandler {})
+        .with_max_connections(MAX_INFLIGHT)
+        .bind("0.0.0.0:8080")
+        .map_err(|msg| Error.new(msg))?;
+
+    let drain_token = server.shutdown_token();
+    Logger.info("listening on :8080");
+
+    nursery(on_error: wait_all) {
+        // Pantau Ctrl+C dan picu penghentian server.
+        spawn async move {
+            let _ = ctrl_c().await;
+            Logger.info("Ctrl+C received; draining connections…");
+            drain_token.cancel();
+        };
+
+        // Jalankan loop accept dan dispatch HTTP/1.1 hingga dibatalkan.
+        server.serve().await.map_err(|msg| Error.new(msg))?;
+    }
+
     Result.Ok(())
 }
 
@@ -361,13 +461,11 @@ fn main() {
         .build();
 
     rt.block_on(async {
-        // Beberapa konteks sekaligus: pengikatan dipisahkan koma dan SATU
-        // blok. `in` memperkenalkan cakupan untuk SATU pengikatan
-        // (`provide X = v in { … }`); tidak bisa dirangkai, sehingga
-        // `provide A = x in provide B = y in { … }` tidak dapat diurai.
+        // `provide` multi-konteks: pengikatan yang dipisahkan koma berbagi satu blok.
+        // (`in` memperkenalkan cakupan untuk satu pengikatan saja.)
         provide Store = MemoryStore.new(),
-                Clock = SystemClock.new(),
-                Logger = ConsoleLogger.new(LogLevel.Info) {
+                Clock = WallClock {},
+                Logger = StdoutLogger.new(ContextLogLevel.Info) {
             serve().await.expect("server");
         }
     });
@@ -376,102 +474,133 @@ fn main() {
 
 Tiga hal yang perlu diperhatikan:
 
-- **`Semaphore.new(MAX_INFLIGHT)`** membatasi koneksi konkuren.
-  Di atas 1024 yang tersedia, `acquire().await` menangguhkan — tekanan balik
-  (*backpressure*).
-- **`nursery`** menjamin bahwa saat penghentian, setiap koneksi yang
-  diterima selesai atau dibatalkan sebelum `serve()` kembali.
-- **`provide X = v in ...`** melapisi konteks di titik masuk.
-  Setiap fungsi hilir melihatnya melalui `using [...]`.
+- **`WeftApp.with_max_connections(MAX_INFLIGHT)`** membatasi koneksi
+  *in-flight* konkuren melalui `ConnectionLimiter` milik Weft (untuk loop
+  sinkron kustom di atas `TcpListener.bind` — yang bersifat sinkron —
+  `core.sync.Semaphore.acquire_guard()` menyediakan izin RAII pemblokiran).
+- **`nursery`** memastikan tugas pemantau sinyal dan loop server berbagi
+  masa hidup yang terbatas sehingga penghentian menguras koneksi dengan rapi
+  sebelum `serve()` kembali.
+- **`provide A = x, B = y { ... }`** mengikat beberapa konteks untuk satu
+  cakupan leksikal; setiap fungsi hilir mendeklarasikan apa yang dibutuhkannya
+  melalui `using [...]`.
 
 ## 8. Pengujian {#8-tests}
 
-`src/tests.vr`:
+`verum test` menemukan fungsi `@test` dan `@property` tingkat atas di dalam
+berkas di bawah `tests/`. Letakkan pengujian di `tests/shortl_test.vr`:
 
 ```verum
-@cfg(test)
-module tests {
-    mount .super.domain.*;
-    mount .super.codegen;
-    mount .super.store.*;
-    mount .super.store_memory.MemoryStore;
-    mount .super.http.*;
+mount core.context.standard.{Clock, ContextLogLevel, ContextLogRecord, Logger};
+mount core.encoding.json.{JsonValue, decode_bytes};
+mount core.text.regex.Regex;
+mount core.time.{Duration, Instant, SystemTime};
+mount cog.codegen;
+mount cog.domain.{Link, parse_code, parse_target_url};
+mount cog.http.{handle_redirect, handle_shorten};
+mount cog.main.WallClock;
+mount cog.store.Store;
+mount cog.store_memory.MemoryStore;
 
-    @test
-    fn codegen_produces_valid_code() {
-        let c = codegen.generate(12345, 7);
-        assert_eq(c.len(), 7);
-        assert(c.matches(rx#"^[a-hj-km-np-z2-9]+$"));
-    }
+type SilentLogger is {};
 
-    @property
-    fn codegen_is_always_valid(seed: UInt64, length: Int { 6 <= self && self <= 10 }) {
-        let c = codegen.generate(seed, length);
-        assert_eq(c.len(), length);
-        assert(c.matches(rx#"^[a-hj-km-np-z2-9]+$"));
-    }
+implement SilentLogger {
+    public fn log(&self, level: ContextLogLevel, message: Text) {}
+    public fn log_record(&self, record: ContextLogRecord) {}
+    public fn is_enabled(&self, level: ContextLogLevel) -> Bool { false }
+    public fn trace(&self, message: Text) {}
+    public fn debug(&self, message: Text) {}
+    public fn info(&self, message: Text) {}
+    public fn warn(&self, message: Text) {}
+    public fn error(&self, message: Text) {}
+    public fn fatal(&self, message: Text) {}
+}
 
-    @test
-    async fn memory_store_round_trip() using [Clock] {
+@test
+fn codegen_produces_valid_code() {
+    let c = codegen.generate(12345, 7);
+    assert_eq(c.len(), 7);
+    assert(rx#"^[a-hj-km-np-z2-9]+$".is_match(c));
+}
+
+@property
+fn codegen_is_always_valid(seed: UInt64, length: Int { 6 <= self && self <= 10 }) {
+    let c = codegen.generate(seed, length);
+    assert_eq(c.len(), length);
+    assert(rx#"^[a-hj-km-np-z2-9]+$".is_match(c));
+}
+
+@test
+async fn memory_store_round_trip() {
+    provide Clock = WallClock {} {
         let store = MemoryStore.new();
         let link = Link {
-            code: Code.try_from("abc123x".to_string()).unwrap(),
-            target: TargetUrl.try_from("https://example.com".to_string()).unwrap(),
+            code:    parse_code("abc234x").unwrap(),
+            target:  parse_target_url("https://example.com").unwrap(),
             created: Clock.now(),
-            hits: 0,
+            hits:    0,
         };
         store.insert(link.clone()).await.unwrap();
         let got = store.lookup(&link.code).await.unwrap().unwrap();
         assert_eq(got.code, link.code);
         assert_eq(got.target, link.target);
     }
+}
 
-    @test
-    async fn shorten_then_redirect() using [Clock] {
-        let store = MemoryStore.new();
-        let logger = NullLogger.new();
+@test
+async fn shorten_then_redirect() {
+    provide Store = MemoryStore.new(),
+            Clock = WallClock {},
+            Logger = SilentLogger {} {
+        let body = "{\"target\": \"https://example.com\"}".into_bytes();
+        let resp = handle_shorten(body.as_slice()).await.unwrap();
+        assert(resp.status_code().is_success());
 
-        provide Store = store,
-                Logger = logger {
-            let body = json#"""{"target": "https://example.com"}""".into_bytes();
-            let resp = handle_shorten(&body).await.unwrap();
-            assert(resp.status.is_success());
+        let doc = decode_bytes(resp.body_bytes()).unwrap();
+        let code_str = match doc {
+            JsonValue.JsonObject(fields) => match fields.get("code") {
+                Maybe.Some(JsonValue.JsonString(s)) => s,
+                _ => panic("missing 'code' field"),
+            },
+            _ => panic("expected JSON object"),
+        };
 
-            let text = Text.from_utf8(&resp.body).unwrap();
-            let obj = parse_json(&text).unwrap();
-            let code_str = obj.get(&"code").and_then(Data.as_text).unwrap();
-
-            let r = handle_redirect(&code_str.to_string()).await.unwrap();
-            assert_eq(r.status.code(), 302);
-            let location = r.headers.get(&"Location").unwrap();
-            assert_eq(location.as_str(), "https://example.com");
-        }
+        let r = handle_redirect(&code_str).await.unwrap();
+        assert_eq(r.status_code().code(), 302);
+        let location = r.headers().get(&"location").unwrap();
+        assert_eq(location.as_str(), &"https://example.com");
     }
 }
 ```
 
-Jalankan:
+Jalankan pengujian dan verifikasi formal:
 
 ```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ codegen.generate: Proved in 28.000ms
+
+Summary: 1 proved, 0 failed, 0 timeout, 0 skipped
+
 $ verum test
-   [verify] codegen.generate  ✓ (formal, 28 ms)
-   test tests.codegen_produces_valid_code          ... ok
-   test tests.codegen_is_always_valid              ... ok (100 cases)
-   test tests.memory_store_round_trip              ... ok
-   test tests.shorten_then_redirect                ... ok
+   test shortl_test::codegen_produces_valid_code          ... ok
+   test shortl_test::codegen_is_always_valid              ... ok (256 cases)
+   test shortl_test::memory_store_round_trip              ... ok
+   test shortl_test::shorten_then_redirect                ... ok
    all 4 tests passed
 ```
 
-Perhatikan baris `[verify]`: perute kapabilitas mengirimkan ke lapisan SMT
-dan membuktikan bahwa `codegen.generate` memenuhi pascakondisinya **pada
-waktu kompilasi**. Pengujian properti kemudian melakukan pemeriksaan kewarasan
-dengan masukan acak.
+`verum verify` mengirimkan `codegen.generate` ke *solver* SMT dan
+membuktikan pascakondisinya **pada waktu kompilasi**. `verum test` kemudian
+menjalankan pengujian unit dan properti (bawaan 256 kasus yang dihasilkan per
+`@property`).
 
 ## 9. Jalankan {#9-run-it}
 
 ```bash
 $ verum run --release
-   listening on :8080
+[INFO] listening on :8080
 
 # Di shell lain
 $ curl -XPOST localhost:8080/shorten -d '{"target":"https://example.com"}'
@@ -479,7 +608,7 @@ $ curl -XPOST localhost:8080/shorten -d '{"target":"https://example.com"}'
 
 $ curl -v localhost:8080/s/xk8q3mr
 < HTTP/1.1 302 Found
-< Location: https://example.com
+< location: https://example.com
 
 $ curl localhost:8080/health
 {"count":1}
@@ -489,12 +618,13 @@ $ curl localhost:8080/health
 
 - **Penyimpanan persisten**: tulis `PostgresStore` yang mengimplementasikan
   protokol `Store`. Tidak ada perubahan kode lain.
-- **TLS**: bungkus `TcpListener` dalam `TlsAcceptor` (lihat
+- **TLS**: teruskan `TlsConfig.server()` ke `server.serve_tls(tls)` (lihat
   [net → TLS](/id/docs/stdlib/net/tls/)).
-- **Pembatasan laju (*rate limiting*)**: tambahkan konteks `RateLimiter`;
-  pola izin yang dimiliki semafor dapat diperluas secara alami.
-- **Observabilitas**: tambahkan konteks `Metrics`; catat latensi permintaan
-  dengan `Instant.elapsed()`.
+- **Pembatasan laju (*rate limiting*)**: tambahkan konteks `RateLimiter` atau
+  batas per-IP melalui `ListenerConfig.with_per_ip_max`.
+- **Observabilitas**: bungkus `ShortlHandler` dalam `MetricsLayer` dari
+  `core.net.weft.metrics` untuk mencatat jumlah permintaan dan histogram
+  latensi.
 
 ## Apa yang telah Anda pelajari {#what-you-learned}
 
@@ -504,9 +634,9 @@ $ curl localhost:8080/health
 - **Protokol konteks untuk DI.** Satu protokol `Store`, satu implementasi
   dalam memori untuk pengujian, tukar untuk produksi — tanpa kerangka *mocking*.
 - **`@verify(formal)` dengan invarian loop.** Pascakondisi generator kode
-  dibuktikan oleh lapisan SMT, bukan diuji.
-- **Konkurensi terstruktur dengan tekanan balik (*backpressure*).** `nursery`
-  membatasi masa hidup tugas; `Semaphore` membatasi konkurensi total.
+  dibuktikan oleh `verum verify`, bukan sekadar diuji.
+- **Konkurensi terstruktur dengan beban terbatas.** `WeftApp` membatasi
+  koneksi *in-flight* dan `nursery` membatasi cakupan *graceful shutdown*.
 
 ## Lihat juga {#see-also}
 

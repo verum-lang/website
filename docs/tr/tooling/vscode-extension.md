@@ -4,7 +4,7 @@ title: "VS Code Eklentisi"
 description: "VS Code için Verum — sözdizimi vurgulama, LSP, satır içi ipuçları, hata ayıklayıcı, profil panosu."
 locale: "tr"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "47b634f3baa6017c"
+canonicalSha256: "f1e374f23bbb6881"
 slug: "/tr/docs/tooling/vscode-extension"
 ---
 
@@ -60,8 +60,8 @@ göre kurun.
 Eklenti şunlardan herhangi birinde etkinleşir:
 
 - Bir `.vr` dosyasının açılması (`onLanguage:verum`).
-- `verum.toml` veya herhangi bir `.vr` dosyası içeren bir çalışma alanının açılması.
-- `type: verum` türünde bir hata ayıklama oturumunun başlatılması.
+- `type: verum` türünde bir hata ayıklama oturumunun başlatılması veya çözümlenmesi (`onDebugResolve:verum`).
+- Bir Verum görevinin çalıştırılması veya çözümlenmesi (`onTaskType:verum`).
 
 Etkinleştiğinde eklenti şu süreci başlatır:
 
@@ -104,19 +104,28 @@ Tüm komutlar **`Verum`** kategorisi altında yer alır (Ctrl/Cmd-Shift-P):
 
 | Komut | Varsayılan kısayol | Etki |
 |-------|--------------------|------|
-| `Verum: Run Current File` | `Cmd+Shift+R` | Düzenleyici terminalinde `verum run <file>` çalıştırır. |
-| `Verum: Run Test` | — | İmleç konumunda `verum test <file> --filter <fn>` çalıştırır. |
-| `Verum: Verify Function Contracts` | — | İşlev genelinde sözleşme doğrulaması dil sunucusu tarafından sunulmaz; derleyici kanıt iş akışını kullanın. |
-| `Verum: Show Escape Analysis` | — | İmleçteki `&` simgesi için CBGR kaçış analizi (escape analysis) raporunu gösterir. `editor.action.showHover` komutuna yeniden yönlendirir; üzerine gelme baloncuğu yapılandırılmış markdown bilgisini (katman, değiştirilebilirlik, kaçış kararı, yükseltme uygunluğu) zaten içerir. "View escape analysis details" LSP kod eylemi tarafından tetiklenir. |
-| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` | Sunucudan `&T` → `&checked T` yükseltmesini kanıt yorumuyla yapmasını ister. |
-| `Verum: Add Runtime Check (Result<T, E>)` | — | Kaçış analizi başarısız olduğunda çalışma zamanı geri dönüşüyle sarmalar. |
-| `Verum: Infer Refinement Type` | `Cmd+Alt+R` | Sunucudan imleçteki sembol için bir iyileştirme türü önerisi ister. |
-| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` | İmleçteki iyileştirmenin tek seferlik SMT doğrulaması. |
-| `Verum: Profile Current File` | — | Profillemeyi çalıştırır; sonuçlar panoyu doldurur. |
-| `Verum: Open Profile Dashboard` | — | Gezgin bölmesindeki webview'a odaklanır. |
-| `Verum: Restart Language Server` | — | `verum lsp` sürecini sonlandırıp yeniden başlatır. |
-| `Verum: Show Language Server Status` | — | Geçerli durum + çökme sayısını gösterir. |
-| `Verum: Format Document` | `Cmd+Shift+F` | LSP biçimlendiricisine devreder. |
+| `Verum: Run Current File` | `Cmd+Shift+R` / `Ctrl+Shift+R` | `verum run <file>` komutunu bir VS Code görevi olarak çalıştırır (`verum.run.defaultArgs` boş olmadığında `-- <args>` ekler). |
+| `Verum: Run Test` | — | İmleç bir `fn` bildirimi üzerindeyse `verum test --filter <fn>` veya proje genelinde `verum test` çalıştırır (`verum test` proje testlerini keşfeder ve konumsal `<file>` argümanı almaz). |
+| `Verum: Show Architecture` | — | `verum/documentSnapshot` tarafından desteklenen `Verum Architecture` gezgin görünümünü odaklar. |
+| `Verum: Show Escape Analysis` | — | `editor.action.showHover` komutunu tetikleyerek imleçteki `&` simgesi için CBGR kaçış analizi raporunu gösterir (üzerine gelme baloncuğu katman, değiştirilebilirlik, kaçış kararı ve yükseltme uygunluğunu işler). "View escape analysis details" LSP kod eylemi tarafından yayılır. |
+| `Verum: Promote to &checked Reference` | `Cmd+Alt+C` / `Ctrl+Alt+C` | `&T` → `&checked T` yükseltmesini kanıt yorumuyla yapmak için `verum/promoteToChecked` isteği gönderir. |
+| `Verum: Show Quick Fixes` | — | Düzenleyici hızlı düzeltme eylemlerini tetikler (kaçış analizi yükseltmesi kullanılamadığında çalışma zamanı denetimi geri dönüşleri dahil). |
+| `Verum: Infer Refinement Type` | `Cmd+Alt+R` / `Ctrl+Alt+R` | İmleçteki sembol için `verum/inferRefinement` isteği gönderir. |
+| `Verum: Validate Refinement at Cursor` | `Cmd+Alt+V` / `Ctrl+Alt+V` | İmleçteki iyileştirmenin açık tek seferlik doğrulaması için `verum/validateRefinement` isteği gönderir. |
+| `Verum: Profile Current File` | — | Etkin dosya için `verum/getProfile` isteği gönderir ve profil panosunu doldurur. |
+| `Verum: Open Profile Dashboard` | — | `Verum Profile` gezgin webview'ını odaklar. |
+| `Verum: Show CBGR Performance Profile` | — | Etkin dosyanın profilinden CBGR dökümünü görüntüler. |
+| `Verum: Show Verification Timing Availability` | — | Etkin dosya için işlev başına doğrulama zamanlama verisinin kullanılabilir olup olmadığını raporlar. |
+| `Verum: Show Type Hierarchy` | — | İmleçteki sembol için LSP tür hiyerarşisi görünümünü açar. |
+| `Verum: Find All References` | — | İmleçteki sembol için LSP başvurular görünümünü açar. |
+| `Verum: Show Implementations` | — | İmleçteki sembol için LSP uygulamalar görünümünü açar. |
+| `Verum: Restart Language Server` | — | `verum lsp` sürecini durdurur ve yeniden başlatır. |
+| `Verum: Show Language Server Status` | — | Geçerli sunucu durumunu *Verum Language Server* çıktı kanalına günlüğe yazar. |
+| `Verum: Format Document` | `Cmd+Shift+F` | LSP biçimlendiricisi aracılığıyla `editor.action.formatDocument` komutuna devreder. |
+
+İşlev genelinde sözleşme doğrulaması (`verum.verifyFunction`) dil sunucusu
+tarafından sunulmaz; tüm işlev kanıt yükümlülükleri için CLI üzerinden
+`verum verify` kullanın.
 
 Dil incelemesini destekleyen `verum/*` JSON-RPC yöntemleri Studio ile paylaşılır;
 sunucu bunları `LspService.build(...).custom_method(...)` üzerinden yönlendirir.
@@ -136,54 +145,60 @@ Eklenti `verum.*` altındaki ayarları okur. Varsayılan değerler
 
 | Ayar | Varsayılan | Anlam |
 |------|------------|-------|
-| `verum.lsp.enable` | `true` | Ana anahtar. |
-| `verum.lsp.serverPath` | `"verum"` | `verum` ikili dosyasının yolu. |
-| `verum.lsp.validationMode` | `"quick"` | `quick` (100 ms süre sınırı) / `thorough` (1 s) / `complete` (yapılandırılmış zaman aşımı). |
+| `verum.lsp.enable` | `true` | Verum dil sunucusu için ana anahtar. |
+| `verum.lsp.serverPath` | `"verum"` | `verum` CLI yürütülebilir dosyasının yolu (`verum lsp --transport stdio`). |
+| `verum.lsp.validationMode` | `"quick"` | `quick` (< 100 ms süre sınırı) / `thorough` (< 1 s) / `complete` (yapılandırılmış zaman aşımını kullanır). |
 | `verum.lsp.enableRefinementValidation` | `true` | Açık imleç iyileştirme doğrulamasını etkinleştirir; standart derleyici tanılamaları bağımsız kalır. |
 | `verum.lsp.showCounterexamples` | `true` | İyileştirme hatalarına somut tanık değerleri ekler. |
-| `verum.lsp.showInlayHints` | `true` | Çıkarımlanmış türler ve CBGR katmanları için satır içi ipuçları. |
-| `verum.lsp.diagnosticDelay` | `200` ms | Bir düzenlemeden sonra mimari görünümünü yenileme gecikmesi (debounce). |
-| `verum.lsp.verificationEngine` | `"auto"` | Çözücüden bağımsız doğrulama kipi (`auto` / `fast` / `balanced` / `thorough` / `disabled`). Altta yatan doğrulama motorları derleyicinin iç ayrıntılarıdır. |
-| `verum.lsp.verificationTimeout` | `50` ms | Canlı imleç doğrulaması için yükümlülük başına doğrulama zaman aşımı (derleme zamanı zaman aşımı ayrıdır; bkz. `verum.toml [verify] solver_timeout_ms`). |
+| `verum.lsp.showInlayHints` | `true` | Çıkarımlanmış türler ve standart LSP satır içi ipuçları. |
+| `verum.lsp.diagnosticDelay` | `200` ms | Bir düzenlemeden sonra Architecture görünümünü yenileme gecikmesi (`0`–`2000` ms). |
+| `verum.lsp.smtTimeout` | `50` ms | Canlı imleç doğrulaması için `verum lsp` sürecine iletilen yükümlülük başına doğrulama zaman aşımı (`10`–`1000` ms) (derleme zamanı zaman aşımı ayrıdır; bkz. `verum.toml [verify] solver_timeout_ms`). |
 | `verum.lsp.cacheValidationResults` | `true` | İmleç sonuçlarını kaynak içeriği, konum, kip ve yapılandırmaya göre önbelleğe alır. |
-| `verum.lsp.cacheTtlSeconds` | `300` | Önbellek kaydı TTL süresi. Sunucu, `workspace/didChangeConfiguration` üzerine kapasite/TTL değerlerini yeniden başlatma olmadan anında değiştirir. |
-| `verum.lsp.cacheMaxEntries` | `1000` | Önbellek kapasitesi. Küçültüldüğünde en eski kayıtlar çıkarılır. |
-| `verum.lsp.maxCounterexampleTraces` | `5` | Bir karşı örneğe eklenecek en fazla yürütme izi adımı. |
-| `verum.lsp.trace.server` | `"off"` | `messages` / `verbose`, LSP trafiğini çıktı kanalına döker. |
+| `verum.lsp.cacheTtlSeconds` | `300` | Önbellek kaydı TTL süresi (`60`–`3600` s). Sunucu, `workspace/didChangeConfiguration` üzerine kapasite/TTL değerlerini yeniden başlatma olmadan anında değiştirir. |
+| `verum.lsp.cacheMaxEntries` | `1000` | Önbellek kapasitesi (`100`–`10000`). Küçültüldüğünde en eski kayıtlar çıkarılır. |
+| `verum.lsp.maxCounterexampleTraces` | `5` | Bir karşı örneğe eklenecek en fazla yürütme izi adımı (`1`–`20`). |
+| `verum.lsp.showBreakingFixes` | `true` | Mevcut çağıranları bozabilecek hızlı düzeltmeleri dahil eder. |
+| `verum.lsp.trace.server` | `"off"` | `off` / `messages` / `verbose`, LSP trafiğini çıktı kanalına döker. |
+
+:::note{title="Eklenti ayarları ve LSP sunucusu başlatma seçenekleri"}
+`verum lsp`, LSP `initializationOptions` ve
+`workspace/didChangeConfiguration` içinde ek sunucu tarafı anahtarları kabul
+eder — bunlar arasında `verificationEngine` (`"auto"` / `"fast"` / `"balanced"`
+/ `"thorough"` / `"disabled"`), `verificationTimeout` (takma ad olarak
+`smtTimeout` kabul eder), `lint.{enabled, profile, binary}` ve
+`fmt.{enabled, binary}` yer alır (bkz.
+[LSP → Yapılandırma](/tr/docs/tooling/lsp#configuration)). Mevcut VS Code
+eklentisi şeması yukarıdaki `verum.lsp.smtTimeout` ayarını bildirir;
+`verum.lsp.verificationEngine`, `verum.lsp.verificationTimeout`,
+`verum.lint.*` veya `verum.fmt.*` ayarlarını bildirmez. VS Code içinde bu
+sunucu tarafı düğmeler `verum lsp` varsayılanlarında kalır
+(`verificationEngine: "auto"`, `lint.enabled: true`, `fmt.enabled: true`).
+:::
 
 ### CBGR {#cbgr}
 
 | Ayar | Varsayılan | Anlam |
 |------|------------|-------|
-| `verum.cbgr.enableProfiling` | `false` | Referans çözme başına CBGR profillemeyi etkinleştirir (hedef: denetim başına `< 15 ns`). |
-| `verum.cbgr.showOptimizationHints` | `false` | Her `&` referansı için isteğe bağlı satır içi ipuçları — kompakt rozetler (yükseltilebilir için `0ns`, CBGR Katman 0 için `~1.5ns`, `&checked` / `&unsafe` üzerinde hiçbir şey yok). Tür konumlarında (`fn f(p: &T)`) atlanır. Varsayılan olarak kapalıdır; üzerine gelme baloncuğu bu bilgiyi istendiğinde zaten gösterir. |
+| `verum.cbgr.enableProfiling` | `false` | Dil sunucusundan ayrıntılı CBGR tahminlerini etkinleştirir (hedef: denetim başına `< 15 ns`). |
+| `verum.cbgr.showOptimizationHints` | `false` | Her `&` referansı için `&checked T` yükseltmesi öneren isteğe bağlı satır içi ipuçları. Varsayılan olarak kapalıdır; üzerine gelme baloncuğu bu bilgiyi istendiğinde zaten gösterir. |
 
 ### Doğrulama {#verification}
 
 | Ayar | Varsayılan | Anlam |
 |------|------------|-------|
 | `verum.verification.showCostWarnings` | `true` | Tek bir yükümlülük yavaşlık eşiğini aştığında uyarır. |
-| `verum.verification.slowThresholdMs` | `5000` | Yavaş doğrulama eşiği. |
+| `verum.verification.slowThresholdMs` | `5000` | Yavaş doğrulama eşiği (`100`–`60000` ms). |
 
-### Lint ve biçimlendirme tümleştirmesi {#lint-and-formatting-integration}
-
-| Ayar | Varsayılan | Anlam |
-|------|------------|-------|
-| `verum.lint.enabled` | `true` | Kaydedilmiş arabellekler için tanılama yayınında `verum lint` çalıştırır. |
-| `verum.lint.profile` | `null` | `verum lint` komutuna iletilen isteğe bağlı `--profile NAME`. |
-| `verum.lint.binary` | `null` | Lint için kullanılan `verum` ikili dosyasının yolu (`null` durumunda `PATH` üzerinden çözülür). |
-| `verum.fmt.enabled` | `true` | `textDocument/formatting` için doğruluk kaynağı olarak `verum fmt` kullanır (`false` olduğunda LSP içi biçimlendiriciye geri döner). |
-| `verum.fmt.binary` | `null` | Biçimlendirme için kullanılan `verum` ikili dosyasının yolu (`null` durumunda `PATH` üzerinden çözülür). |
-
-### Code lens / biçimlendirme / hata ayıklama {#code-lens-formatting-debug}
+### Code lens, çalıştırma, biçimlendirme ve hata ayıklama {#code-lens-run-formatting-and-debug}
 
 | Ayar | Varsayılan | Anlam |
 |------|------------|-------|
 | `verum.codeLens.enable` | `true` | Tüm code lens özelliklerini açar/kapatır. |
 | `verum.codeLens.showRunButton` | `true` | `fn main` üzerinde "▶ Run". |
 | `verum.codeLens.showTestButton` | `true` | `@test fn` üzerinde "▶ Test". |
-| `verum.codeLens.showReferences` | `true` | Her üst düzey sembolün üzerinde referans sayısı. |
-| `verum.formatting.enable` | `true` | Kaydederken biçimlendir. |
+| `verum.codeLens.showReferences` | `true` | Üst düzey sembollerin üzerinde referans sayısı. |
+| `verum.run.defaultArgs` | `[]` | `Verum: Run Current File` tarafından `--` sonrasında geçirilen varsayılan komut satırı argümanları. |
+| `verum.formatting.enable` | `true` | Verum dil sunucusu aracılığıyla biçimlendirmeyi etkinleştirir (kaydederken biçimlendirmek için `editor.formatOnSave` kullanın). |
 | `verum.semanticHighlighting.enable` | `true` | TextMate üzerine LSP anlamsal belirteçlerini kullanır. |
 | `verum.debug.defaultTier` | `"interpreter"` | `interpreter` (VBC, tam adımlama/kesme noktası desteği) veya `aot` (LLVM, kısıtlı). |
 | `verum.debug.dapServerPath` | `""` | DAP sunucu yolunu geçersiz kılar; boşsa `verum.lsp.serverPath` kullanılır. |
@@ -284,8 +299,13 @@ Eklenti bir `verum` görev türü kaydeder. `.vscode/tasks.json` içinde:
 }
 ```
 
-`$verum` sorun eşleyicisi `error[V####]: …` / `--> file.vr:L:C` çıktılarını
-ayrıştırır ve bunları Problems panelinde tanılama olarak gösterir.
+`$verum` sorun eşleyicisi, `(error|warning|info)[A-Z\d+]: …` biçimindeki
+köşeli parantezli tanılama üstbilgilerini ve ardından gelen `--> file.vr:L:C`
+satırlarını eşleştirir. Mevcut Verum CLI tanılama kodlarını açılı parantezler
+içinde biçimlendirdiğinden (örneğin `error<E400>: …`), görev çıktısı
+eşleştirme yalnızca köşeli parantezli satırları yakalar; CLI hatalarına
+doğrudan atlamak için Problems panelindeki canlı LSP tanılamalarını veya
+eklentinin tıklanabilir terminal bağlantılarını (`file.vr:L:C`) kullanın.
 
 ## Sorun giderme {#troubleshooting}
 
@@ -301,13 +321,18 @@ Server* çıktı kanalını denetleyin. En olası nedenler:
   yeniden indirin ve `/usr/local/bin/verum` dosyasını değiştirin.
 - Kurumsal VPN sertifikaları yeniden yazıyordur — ilgisizdir; LSP stdio kullanır.
 
-### `verum.lsp.verificationEngine` ayarının `fast` veya `disabled` olması karmaşık iyileştirmeleri atlıyor {#verum-lsp-verificationengine-set-to-fast-or-disabled-skips-complex-refinements}
+### İmleç iyileştirme doğrulaması `unknown` döndürüyor veya karmaşık iyileştirmeleri atlıyor {#cursor-refinement-validation-returns-unknown-or-skips-complex-refinements}
 
-Beklenen davranıştır — `fast` etkileşimli gecikme için azaltılmış bir
-doğrulama bütçesi kullanırken, `disabled` imleç iyileştirme sorgularını
-kapatır (`unknown` döndürür). Günlük iyileştirme denetimi için `auto` veya
-`balanced`, daha zor yükümlülükleri etkin biçimde kanıtlarken ise `thorough`
-kullanın. Bkz. [Doğrulama / SMT yönlendirmesi](/tr/docs/verification/smt-routing).
+Canlı imleç doğrulaması karmaşık bir iyileştirme için `unknown`
+döndürdüğünde, `verum.lsp.validationMode` ayarını `"quick"` (< 100 ms)
+yerine `"thorough"` (< 1 s) veya `"complete"` düzeyine yükseltin ve
+`verum.lsp.smtTimeout` değerini artırın (varsayılan `50` ms, en fazla
+`1000` ms). `verificationEngine` ayarını doğrudan yapılandıran özel LSP
+istemcilerinde `"fast"` kipinin azaltılmış bir bütçe kullandığını ve
+`"disabled"` kipinin çalışan sorgularını kapatarak her zaman `unknown`
+döndürdüğünü unutmayın. Tam çözücü bütçeleri için CLI üzerinden
+`verum verify` çalıştırın. Bkz.
+[Doğrulama / SMT yönlendirmesi](/tr/docs/verification/smt-routing).
 
 ### `@verify(formal)` yükümlülükleri yazarken zaman aşımına uğruyor {#verify-formal-obligations-time-out-while-typing}
 
@@ -322,8 +347,9 @@ yeniden dener. Tam çözücü bütçeleri için yazarken değil, derleme zamanı
 `Verum: Promote to &checked Reference`, derleyiciden bir CBGR referansını
 sıfır maliyetli katmana yükseltmesini ister. Kaçış analizi (escape analysis)
 referansın yığın-yerel (stack-local) olduğunu kanıtlayamazsa yükseltme
-reddedilir. Bunun yerine dereferansı hata verebilen bir sonuca sarmalayan
-`Verum: Add Runtime Check (Result<T, E>)` komutunu kullanın.
+reddedilir. Bunun yerine o referans için sunulduğunda bir çalışma zamanı
+denetimi geri dönüşü eklemek üzere `Verum: Show Quick Fixes` komutunu
+kullanın.
 
 ## Ayrıca bkz. {#see-also}
 

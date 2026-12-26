@@ -1,18 +1,20 @@
 ---
-title: HTTP sunucusu
-description: 'Minimal ve tür güvenli bir HTTP sunucusu — yönlendirme, bağlam bağımlılık enjeksiyonu (DI), zarif kapanma, ara katman (middleware), TLS.'
+title: "HTTP sunucusu"
+description: "Weft yönlendirmesi, bağlam bağımlılık enjeksiyonu (DI), JSON çıkarma, zarif kapanma, geri basınç, ara katman ve TLS ile tür güvenli bir HTTP sunucusu oluşturun."
 locale: "tr"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "012f72b190edea47"
+canonicalSha256: "add40e6bd8ba2114"
 slug: "/tr/docs/cookbook/http-server"
 ---
 
 # HTTP sunucusu {#http-server}
 
-Kompakt ancak gerçek bir HTTP sunucusu: tür güvenli rotalar, bağlamla
-enjekte edilen bağımlılıklar, zarif kapanma (graceful shutdown), JSON
-yanıtları ve ara katman ile TLS için kancalar. [`stdlib/net`](/tr/docs/stdlib/net)
-üzerine inşa edilmiştir.
+Weft (`core.net.weft`) ile tür güvenli bir HTTP sunucusu oluşturun: radix
+ağacı yönlendirmesi, bağlamla enjekte edilen bağımlılıklar, JSON istek
+çıkarma ve yanıtları, zarif kapanma (graceful shutdown), geri basınç,
+birleştirilebilir ara katman (middleware) katmanları ve TLS sonlandırma.
+Bkz. [`stdlib/net`](/tr/docs/stdlib/net) ve
+[`core.net.weft`](/tr/docs/stdlib/net/weft/overview).
 
 :::caution{title="Arka uç kapsamı"}
 
@@ -25,81 +27,116 @@ eksiktir. Bkz. [Listener](/tr/docs/stdlib/net/weft/listener) ve
 
 :::
 
-
 ## Minimal çalışan örnek {#minimum-working-example}
 
-```verum
-mount core.net.tcp.*;
-mount core.net.http.*;
-mount core.io.*;
-mount core.async.*;
+Weft'in `Router` ve `WeftApp` yapıları HTTP/1.1 bağlantı döngüsünü, istek
+ayrıştırmayı, üstbilgi/gövde son tarihlerini ve eşzamanlılık sınırlarını
+yönetir. İşleyiciler `Handler` protokolünü uygular (veya bir kapanışı
+`ClosureHandler.new` ile sarmalar), bir `WeftRequest` alır ve
+`Result<Response, WeftError>` döndürür:
 
-async fn serve() using [Database, Logger, Network] {
-    let listener = TcpListener.bind("0.0.0.0:8080").await?;
+```verum
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{ClosureHandler, Handler, WeftRequest};
+mount core.net.weft.response_ext.{resp_not_found, resp_text};
+mount core.net.weft.router.{Router};
+
+type PingHandler is {};
+
+implement Handler for PingHandler {
+    async fn handle(&self, _req: WeftRequest) -> Result<Response, WeftError> {
+        Result.Ok(resp_text("pong\n"))
+    }
+}
+
+async fn serve() -> Result<(), Text> {
+    let router = Router.new()
+        .get("/health", ClosureHandler.new(|_req: WeftRequest| Result.Ok(resp_text("OK\n"))))
+        .get("/ping", PingHandler {})
+        .fallback(ClosureHandler.new(|_req: WeftRequest| Result.Ok(resp_not_found())));
+
+    let server = WeftApp.new(router)
+        .with_max_connections(1_000)
+        .bind("0.0.0.0:8080")?;
+
+    server.serve().await
+}
+```
+
+`WeftApp` yerine özel bir ham TCP kabul döngüsüne ihtiyaç duyduğunuzda,
+`TcpListener.bind` işlevinin **eşzamanlı (senkron)**
+(`public fn bind<A: ToSocketAddrs>(addr: A) -> Result<TcpListener, IoError>`),
+`listener.accept_async().await` çağrısının ise eşzamansız (asenkron)
+olduğuna dikkat edin:
+
+```verum
+mount core.context.standard.{Logger};
+mount core.io.{IoError};
+mount core.net.addr.{SocketAddr};
+mount core.net.tcp.{TcpListener, TcpStream};
+
+async fn raw_accept_loop() -> Result<(), IoError> using [Logger] {
+    let listener = TcpListener.bind("0.0.0.0:8080")?;
     Logger.info("listening on :8080");
 
     nursery(on_error: wait_all) {
         loop {
             let (stream, peer) = listener.accept_async().await?;
-            spawn handle(stream, peer);
+            spawn handle_raw_connection(stream, peer);
         }
     }
     Result.Ok(())
 }
-
-async fn handle(mut stream: TcpStream, peer: SocketAddr)
-    -> Result<(), Error>
-    using [Database, Logger]
-{
-    let req = read_request(&mut stream).await?;
-    Logger.info(f"{peer} {req.method} {req.path}");
-    let resp = route(req).await.unwrap_or_else(error_response);
-    write_response(&mut stream, &resp).await?;
-    Result.Ok(())
-}
-
-fn error_response(e: Error) -> Response {
-    // 500 oluşturucusu `internal_server_error`'dır; gövde oluşturucusu
-    // `.with_body(..)` değil `.body(..)`'dır.
-    Response.new(StatusCode.internal_server_error())
-        .body(f"error: {e}".into_bytes())
-}
 ```
 
-`nursery`, kabul döngüsünü sararak `serve` dönmeden önce başlatılan her
-işleyicinin tamamlanmasını sağlar. Bkz.
+`nursery`, kabul döngüsünü sarmalar; böylece `raw_accept_loop` dönmeden
+önce başlatılan tüm bağlantı görevleri tamamlanır. Bkz.
 [cookbook/nursery](/tr/docs/cookbook/nursery).
 
 ## Yönlendirme {#routing}
 
+Statik yollar, türlendirilmiş yol parametreleri (`:id`), sondaki jokerler
+(`*rest`), iç içe alt yönlendiriciler (`.nest`) ve geri dönüşler (`.fallback`)
+için `core.net.weft.router.Router` kullanın. `WeftRequest`, açık alanlar
+(`method`, `path`, `raw_query`, `headers`, `body`, `path_params`, `peer_addr`)
+ve erişimciler (`path_param`, `path_param_int`, `query_param`, `header`,
+`body_bytes`, `body_text`) sunar:
+
 ```verum
-async fn route(req: Request) -> Result<Response, Error>
+mount core.context.standard.{Database};
+mount core.encoding.json;
+mount core.net.http.{Method, Response, StatusCode};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{WeftRequest};
+mount core.net.weft.response_ext.{resp_json, resp_text};
+
+async fn route(req: WeftRequest) -> Result<Response, WeftError>
     using [Database]
 {
-    match (req.method, req.path) {
-        // Statik rotalar. Yanıt oluşturucuları `Response` üzerindeki
-        // yöntemler değil, `core/net/weft/response_ext.vr` içindeki
-        // SERBEST İŞLEVLERDİR.
+    match (req.method, req.path.as_str()) {
         (Method.Get, "/health") =>
             Result.Ok(resp_text("OK\n")),
 
         (Method.Get, "/version") =>
             Result.Ok(resp_json(json.stringify(&version_value()))),
 
-        // Dinamik rotalar
-        (Method.Get, path) if path.starts_with("/users/") => {
-            let id: Int = path.strip_prefix("/users/").unwrap()
-                .parse_int()
-                .ok_or(Error.BadRequest)?;
+        (Method.Get, path) if path.starts_with(&"/users/") => {
+            let raw_id = path.strip_prefix(&"/users/")
+                .ok_or(WeftError.BadRequest("missing user id"))?;
+            let id: Int = raw_id.parse_int()
+                .map_err(|_| WeftError.BadRequest("user id must be an integer"))?;
             handle_get_user(id).await
         }
 
         (Method.Post, "/users") => handle_create_user(req).await,
 
-        (Method.Delete, path) if path.starts_with("/users/") => {
-            let id: Int = path.strip_prefix("/users/").unwrap()
-                .parse_int()
-                .ok_or(Error.BadRequest)?;
+        (Method.Delete, path) if path.starts_with(&"/users/") => {
+            let raw_id = path.strip_prefix(&"/users/")
+                .ok_or(WeftError.BadRequest("missing user id"))?;
+            let id: Int = raw_id.parse_int()
+                .map_err(|_| WeftError.BadRequest("user id must be an integer"))?;
             handle_delete_user(id).await
         }
 
@@ -108,29 +145,40 @@ async fn route(req: Request) -> Result<Response, Error>
 }
 ```
 
-Basit yönlendirmelerin ötesindeki her şey için yol parametrelerini, ara
-katmanları ve düzenli ifade rotalarını destekleyen bir yönlendirici
-kütüphanesi (ör. `http_router` cog'u) kullanın.
+`Router.get("/users/:id", handler)` kullanıldığında yönlendirici
+`req.path_params` alanını otomatik olarak doldurur; böylece işleyiciler
+ayrıştırılmış tamsayıyı doğrudan `req.path_param_int(&"id")` veya
+`core.net.weft.handler.path_int(&mut req, &"id")` üzerinden okuyabilir.
 
 ## Etiketli değişmezlerle JSON yanıtları {#json-responses-with-tagged-literals}
 
-`find_user` sizin kendi yardımcınızdır — `Database` bağlamı bilinçli
-olarak dardır (`query`, `execute`, `begin`, `commit`, `rollback`,
-`is_connected`) ve alan sorguları bunun üzerinde yaşar:
+Standart `Database` bağlamı minimal bir SQL yüzeyi sunar (`query`,
+`execute`, `begin`, `commit`, `rollback`, `is_connected`). `Database.query`
+çağrısı, satırları `result.rows` içinde bulunan `Result<QueryResult, Text>`
+döndürür:
 
 ```verum
+mount core.context.standard.{Database, QueryResult, QueryRow};
+
 fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
-    let rows = Database.query("SELECT id, name, email FROM users WHERE id = $1",
-                              [f"{id}"])?;
-    Result.Ok(rows.first().map(User.from_row))
+    let result: QueryResult = Database.query(
+        "SELECT id, name, email FROM users WHERE id = $1",
+        [f"{id}"],
+    )?;
+    Result.Ok(result.rows.first().map(User.from_row))
 }
 ```
 
 ```verum
-async fn handle_get_user(id: Int) -> Result<Response, Error>
+mount core.context.standard.{Database};
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.error.{WeftError};
+
+async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
 {
-    match find_user(id)? {
+    let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
+    match maybe_user {
         Maybe.Some(u) => {
             let body = json#"""
                 {
@@ -148,137 +196,119 @@ async fn handle_get_user(id: Int) -> Result<Response, Error>
 }
 ```
 
-`json#"""..."""`, `${…}` ifadelerini enjeksiyon güvenli birleştirmeyle
-enterpole eder — JSON doğrulayıcısı bir değer konumu ile bir anahtar
-konumunun farkını bilir. Bkz.
-[dil/etiketli-degismezler](/tr/docs/language/tagged-literals#interpolation-expr-inside-tagged-literals).
+`json#"""..."""`, `${...}` ara değerlemesini enjeksiyon güvenli ekleme
+ile gerçekleştirir — JSON doğrulayıcısı değer konumlarını anahtar
+konumlarından ayırt eder. Bkz.
+[language/tagged-literals](/tr/docs/language/tagged-literals#interpolation-expr-inside-tagged-literals).
 
 ## İstek ayrıştırma {#request-parsing}
 
 ### Sorgu parametreleri {#query-parameters}
 
+`WeftRequest.query_param(&name)`, yüzde kod çözmesi (percent-decoding)
+uygulanmış bir `Maybe<Text>` döndürür. `Text.parse_int()` sonucu
+`Result<Int, ParseError>` döndürdüğü için `.and_then(...)` içinde `.ok()`
+ile `Maybe<Int>` değerine dönüştürün:
+
 ```verum
 let filter = req.query_param(&"filter").unwrap_or("all");
 let limit: Int = req.query_param(&"limit")
-    .and_then(|s| s.parse_int())
+    .and_then(|s| s.parse_int().ok())
     .unwrap_or(100);
 ```
 
 ### JSON gövdesi {#json-body}
 
-```verum
-mount core.net.weft.handler.{WeftRequest};
-mount core.net.weft.response_ext.{resp_text, resp_json, resp_bad_request};
-mount core.encoding.json;
+Bir `WeftRequest`, arabelleğe alınmış gövdesini doğrudan tutar
+(`req.body_bytes()` / `req.body_text()`). Boyut sınırı uyguladıktan sonra
+ham baytları `core.encoding.json.decode_bytes` ile bir `JsonValue` değerine
+ayrıştırabilir ya da Weft'in `Content-Type` (`415`), gövde boyutu (`413`),
+UTF-8 geçerliliği (`400`), JSON sözdizimi (`400`) ve `JsonDeserialize<T>` /
+iyileştirmeleri (`422`) denetleyen beş geçitli `Json<T>` çıkarıcısını
+(`core.net.weft.json_extractor.extract_json`) kullanabilirsiniz:
 
-async fn handle_create_user(req: WeftRequest) -> Result<Response, Error>
+```verum
+mount core.context.standard.{Database};
+mount core.encoding.json;
+mount core.net.http.{Response};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{WeftRequest};
+mount core.net.weft.response_ext.{resp_bad_request, resp_json};
+
+async fn handle_create_user(req: WeftRequest) -> Result<Response, WeftError>
     using [Database]
 {
-    // Bir sunucu isteği gövdesini bir ALAN olarak taşır; `read_body()` ve
-    // `read_body_limited(n)` yoktur — uzunluğu kendiniz denetleyin.
     let body = req.body_bytes();
-    if body.len() > 1024 * 64 {
+    if body.len() > 64 * 1024 {
         return Result.Ok(resp_bad_request());
     }
-    // `json.parse` METİN alır; bayt giriş noktası `json.decode_bytes`'tır.
-    // İkisi de `JsonValue` döndürür — bu yolda tek çağrılık tür güvenli
-    // kod çözme yoktur; tıpkı yanıt tarafında tek çağrılık tür güvenli
-    // kodlama olmadığı gibi, bu yüzden gereken alanları değerden okuyun.
-    let doc = json.decode_bytes(body)?;
-    let payload = CreateUserRequest.from_json(&doc)?;   // sizin yardımcınız
-    let user = create_user(&payload)?;      // Database.execute üzerinde yardımcınız
+    let doc = json.decode_bytes(body)
+        .map_err(|e| WeftError.BadRequest(f"{e}"))?;
+    let payload = CreateUserRequest.from_json(&doc)
+        .map_err(|msg| WeftError.BadRequest(msg))?;
+    let user = create_user(&payload)
+        .map_err(|msg| WeftError.Internal(msg))?;
     Result.Ok(resp_json(json.stringify(&user_to_json(&user))))
 }
-@derive(Deserialize)
-type CreateUserRequest is {
-    name:  Text { !self.is_empty() && self.len() <= 128 },
-    email: EmailAddr,
-};
 ```
 
-:::note{title="Bu sayfadaki dört ad gerçek değildi ve JSON olanı kodunuzu değiştirir"}
-Her biri `core/` ile karşılaştırılarak düzeltildi ve doğrulandı:
+Weft'in türlendirilmiş çıkarıcısını kullanırken yük türünüz için
+`JsonDeserialize<T>` uygulayın ve
+`extract_json<CreateUserRequest>(&req, JsonExtractorConfig.default().with_max_body_bytes(64 * 1024))`
+çağrısı yapın — herhangi bir `JsonExtractError`, `.into_response()`
+aracılığıyla doğrudan bir HTTP yanıtına dönüşür.
 
-* **`Response.json(value)` mevcut değildir ve hiçbir şey sizin için bir
-  kaydı serileştirmez.** `resp_json(body: Text)` zaten oluşturulmuş olan
-  JSON **metnini** alır — yalnızca içerik türünü ayarlar, başka bir şey
-  yapmaz. Bir `JsonValue` oluşturun ve `json.stringify` ile dizgeye
-  çevirin (`core/encoding/json.vr`); yanıt yolunda bir `@derive(Serialize)`
-  gidiş-dönüşü yoktur. Yazdıklarınızı değiştirme olasılığı en yüksek
-  düzeltme budur.
-* `Response.with_body(..)` bir yöntem değildir. Oluşturucular serbest
-  işlevlerdir: `resp_status`, `resp_ok`, `resp_text`, `resp_json`,
-  `resp_not_found`, `resp_bad_request`, `resp_internal_error`,
-  `resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes`.
-* `.into_ok()` hiçbir yerde yoktur. `Result.Ok(..)` yazın.
-* `req.read_body_limited(n)` yoktur; gövdeyi okuyup uzunluğunu kendiniz
-  denetleyin.
+:::note{title="Yanıt oluşturucuları ve üstbilgi yardımcıları"}
 
-Örnekler şu API yazımlarını kullanır:
+`core.net.http.Response`, erişimcilerin (`status_code()`, `http_version()`,
+`headers()`, `body_bytes()`, `body_text()`, `into_body()`) ardında özel
+alanlar ve zincirlenebilir oluşturucular sunar: `Response.new(StatusCode.ok())`,
+`.status(code)`, `.header(name, value)`, `.with_headers(headers)` ve
+`.body(bytes)`.
 
-* **`req.uri` yoktur.** Bir sunucu işleyicisi, alanları `method`, `path`,
-  `raw_query`, `headers`, `body`, `path_params`, `peer_addr` olan bir
-  `WeftRequest` alır. Dolayısıyla `req.uri.path()` yerine `req.path`,
-  `req.uri.query_param(..)` yerine ise isteğin kendi üzerindeki bir yöntem
-  olan `req.query_param(&..)` kullanılır.
-* **`req.read_body()` da yoktur.** Gövde bir alandır; `req.body_bytes()`
-  ve `req.body_text()` onu okur.
-* **`StatusCode.internal_error()`, aslında `internal_server_error()`'dır.**
-  Adlandırılmış oluşturucular şunlardır: `ok`, `created`, `no_content`,
-  `bad_request`, `unauthorized`, `forbidden`, `not_found`,
-  `internal_server_error`.
-* **`Response` oluşturucuları `.header(name, value)` ve `.body(bytes)`'dir**
-  — `with_` öneki, yanıtı ilk argüman olarak alan serbest `resp_with_*`
-  işlevlerine aittir.
+Adlandırılmış `StatusCode` kurucuları `ok()`, `created()`, `no_content()`,
+`bad_request()`, `unauthorized()`, `forbidden()`, `not_found()` ve
+`internal_server_error()` şeklindedir; keyfi kodlar `StatusCode.new(code)`
+kullanır.
 
-`StatusCode.ok()`, `Method.Get`, `json.parse` ve `@derive(Deserialize)`
-GERÇEKTEN vardır ve değişmemiştir.
+Özlü yanıtlar için `core.net.weft.response_ext` şu serbest işlevleri dışa
+aktarır: `resp_status`, `resp_ok`, `resp_text`, `resp_json`,
+`resp_not_found`, `resp_bad_request`, `resp_internal_error`,
+`resp_with_header`, `resp_with_body_text` ve `resp_with_body_bytes`.
+`resp_json(body: Text)`, önceden serileştirilmiş bir JSON dizgesi için
+(örneğin `json.stringify(&value)` veya bir `json#"""..."""` değişmezinden)
+`content-type: application/json` ve `content-length` üstbilgilerini ayarlar.
+
 :::
 
-:::danger{title="Bir yanıttaki İKİNCİ üstbilgi Katman 0'da hayatta kalmaz"}
-Denetlendi ve sınır kesindir — ilki çalışır:
+### Başlık okuma {#header-reading}
+
+`Headers.get(&self, name: &Text)` büyük/küçük harfe duyarsız arama yapar ve
+`&Text` alır. `req.header(&name)` veya `req.headers.get(&name)` kullanın:
 
 ```verum
-Response.new(StatusCode.ok()).header("a", "1")              // sorunsuz
-Response.new(StatusCode.ok()).header("a", "1").header("b", "2")
-// Null işaretçi başvurusu çözme: op=opcode 0x63, Headers.set (pc=24) konumunda
-```
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.handler.{WeftRequest};
 
-`Headers.set`, itmeden (push) önce var olan herhangi bir girdiyi
-`self.entries.retain(…)` ile kaldırır ve BOŞ OLMAYAN bir liste üzerinde
-`List.retain` o işlem kodunda (opcode) çöker — `List` alanlı on iki
-satırlık bir kullanıcı kaydı, hiçbir standart kütüphane türü olmadan bunu
-yeniden üretir. Boş bir listede döngü gövdesi hiç çalışmaz; ilk üstbilginin
-yerleşmesinin nedeni budur.
-
-Bu durum serbest oluşturucuları da beraberinde götürür: `resp_with_header`,
-`resp_with_body_text` ve `resp_with_body_bytes` tümü `set` çağrısına
-ulaşır ve gövdeli olanlar ayrıca `content-length` de yazar; dolayısıyla tek
-başlarına ikinci bir yazma oluştururlar. `Headers.append` (yalnızca push
-yapar) çalışır ve `headers.get` / `get_all` ile okumak da çalışır.
-
-`Response.header` kendisi düzeltilmiştir: eskiden mevcut olmayan bir
-`Headers.insert` çağırır ve aday eşlem listesiyle panik yapardı.
-:::
-
-`name` üzerindeki iyileştirme (refinement) seri kaldırma (deserialization)
-sırasında doğrulanır — boş veya çok uzun bir ada sahip gövdeler işleyiciye
-ulaşmadan reddedilir.
-
-### Üstbilgi okuma {#header-reading}
-
-```verum
-let ua = req.headers.get("user-agent").unwrap_or("unknown");
-let auth = req.headers.get("authorization")
-    .and_then(|h| h.strip_prefix("Bearer "))
-    .ok_or(Error.Unauthorized)?;
+fn extract_bearer_token(req: &WeftRequest) -> Result<Text, Response> {
+    let _ua = req.headers.get(&"user-agent").unwrap_or(&"unknown");
+    let raw = match req.headers.get(&"authorization") {
+        Maybe.Some(h) => h,
+        Maybe.None => return Result.Err(Response.new(StatusCode.unauthorized())),
+    };
+    match raw.strip_prefix(&"Bearer ") {
+        Maybe.Some(token) => Result.Ok(token),
+        Maybe.None => Result.Err(Response.new(StatusCode.unauthorized())),
+    }
+}
 ```
 
 ## Zarif kapanma {#graceful-shutdown}
 
-Linux ve macOS üzerinde bir sunucu, kabul döngüsü çalışırken SIGINT veya
-SIGTERM sinyallerini bekleyebilir. SIGHUP'ın "yapılandırmayı yeniden yükle"
-anlamını korumasını istiyorsanız bu iki sinyali açıkça seçin.
+Linux ve macOS üzerinde bir sunucu, kabul döngüsü çalışırken `SIGINT` veya
+`SIGTERM` sinyallerini bekleyebilir. `SIGHUP` sinyalinin "yapılandırmayı
+yeniden yükle" anlamına gelmeye devam etmesi gerekiyorsa bu iki sinyali
+açıkça seçin:
 
 ```verum
 mount core.signal.{wait_for, SignalStreamError};
@@ -290,118 +320,166 @@ async fn server_stop_signal() -> Result<Signal, SignalStreamError> {
 }
 ```
 
-`server_stop_signal()` çağrısını kabul döngüsünün yanında çalıştırın.
-`Ok(signal)` durumunda sunucunun `GracefulShutdown` denetleyicisi üzerinde
-`shutdown.initiate()` çağrısı yapın ve yeni bağlantıları kabul etmeyi
-durdurun. `Err(error)` durumunu sinyalleri izleme hatası olarak ele alın.
-Her bağlantının `shutdown.track()` korumasını (guard) işleyicisi çıkana
-kadar canlı tutun, ardından dönmeden önce `shutdown.wait_drained(timeout)`
-çağrısını bekleyin. Bkz. [sinyal aboneliği başvurusu](../stdlib/signal.md).
+`server_stop_signal()` işlevini kabul döngüsüyle eşzamanlı çalıştırın.
+Weft'in `Server<H>` yapısı için kabul etmeyi durdurup keep-alive
+bağlantılarına `Connection: close` damgalamak üzere `server.begin_drain()`
+çağırın ya da boşaltıp paylaşılan `CancellationToken` belirtecini iptal
+etmek için `server.shutdown()` çağırın. Özel TCP döngüleri için
+`core.net.shutdown.GracefulShutdown` yapısını (`shutdown.initiate()`, bağlantı
+başına `shutdown.track()` korumaları ve `shutdown.wait_drained(timeout).await`)
+sinyal geleceğiyle eşleştirin. Bkz.
+[sinyal aboneliği başvurusu](../stdlib/signal.md).
 
-## Geri basınç (Backpressure) {#backpressure}
+## Geri basınç {#backpressure}
 
-Eşzamanlı bağlantıları bir `Semaphore` ile sınırlandırın:
+Weft'te `ListenerConfig`, hem küresel bir eşzamanlılık sınırını
+(`with_max_connections`, varsayılan `10_000`) hem de eş IP başına bir sınırı
+(`with_per_ip_max`, varsayılan `100`) zorunlu kılarken;
+`ConcurrencyLimitLayer` (`core.net.weft.backpressure`), işlenmekte olan
+işleyici çağrılarını hızlı-başarısız `503 Service Unavailable` yük atmasıyla
+sınırlar.
+
+Özel bir asenkron kabul döngüsünde `core.async.semaphore.AsyncSemaphore`
+kullanın (iş parçacığını engelleyen `core.sync.semaphore.Semaphore`
+yapısının asenkron karşılığı). `AsyncSemaphore.acquire().await` çağrısı
+`Result<SemaphorePermit, SemaphoreError>` döndürür:
 
 ```verum
-let sem = Semaphore.new(1000);
+mount core.async.semaphore.{AsyncSemaphore};
+mount core.net.tcp.{TcpListener};
 
-nursery {
-    loop {
-        let (stream, peer) = listener.accept_async().await?;
-        let permit = sem.acquire().await;      // dolduğunda engeller
-        spawn async move {
-            handle(stream, peer).await
-                .unwrap_or_else(log_error);
-            drop(permit);
-        };
+async fn bounded_accept(listener: &TcpListener) -> Result<(), Text> {
+    let sem = AsyncSemaphore.new(1_000);
+
+    nursery {
+        loop {
+            let (stream, peer) = listener.accept_async().await.map_err(|e| f"{e}")?;
+            let permit = sem.acquire().await.map_err(|e| f"{e}")?;
+            spawn {
+                let _permit = permit;
+                let _ = handle_raw_connection(stream, peer).await;
+            };
+        }
     }
+    Result.Ok(())
 }
 ```
 
-1000 yuvayla 1001. istek, semafor bir izin serbest bırakana kadar TCP
-`SYN` bekleme kuyruğunda bekler.
+1.000 izinle, 1.001. bağlantı etkin bir görev bitip `SemaphorePermit`
+iznini bırakana kadar TCP dinleme kuyruğunda (backlog) bekler.
 
-## Ara katman (Middleware) {#middleware}
+## Ara katman {#middleware}
 
-Basit bir ara katman zinciri kalıbı:
+Weft, ara katmanı `ServiceBuilder` (`core.net.weft.service`) ile
+zincirlenen birleştirilebilir `Layer<Inner>` dönüştürücüleri olarak ifade
+eder. Her `Layer` içteki bir `Handler`ı sarmalar ve yeni bir `Handler`
+döndürür:
 
 ```verum
-type Middleware is fn(Request, Next) -> Future<Output = Result<Response, Error>>
-    using [Database, Logger];
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.backpressure.{ConcurrencyLimitLayer, RateLimitLayer};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.metrics.{MetricsLayer};
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{Layer, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+mount core.net.weft.tracing.{TracingLayer};
 
-type Next is fn(Request) -> Future<Output = Result<Response, Error>>
-    using [Database, Logger];
+type BearerAuthLayer is {};
 
-async fn with_logging(req: Request, next: Next) -> Result<Response, Error>
-    using [Logger]
-{
-    let start = Clock.now();
-    let resp = next(req.clone()).await;
-    let elapsed = Clock.now() - start;
+public type BearerAuthHandler<H> is {
+    inner: H,
+};
 
-    match &resp {
-        Result.Ok(r)  => Logger.info(f"{req.method} {req.path} {r.status} {elapsed}"),
-        Result.Err(e) => Logger.error(f"{req.method} {req.path} error: {e}"),
+implement<H: Handler<Error = WeftError>> Layer<H> for BearerAuthLayer {
+    type Wrapped = BearerAuthHandler<H>;
+
+    fn wrap(&self, inner: H) -> BearerAuthHandler<H> {
+        BearerAuthHandler { inner: inner }
     }
-    resp
 }
 
-async fn with_auth(req: Request, next: Next) -> Result<Response, Error> {
-    let auth = req.headers.get("authorization")
-        .ok_or(Error.Unauthorized)?;
-    if !validate_token(auth) {
-        return Result.Ok(Response.new(StatusCode.unauthorized()));
+implement<H: Handler<Error = WeftError>> Handler for BearerAuthHandler<H> {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError> {
+        match req.headers.get(&"authorization") {
+            Maybe.Some(h) if validate_token(h) => self.inner.handle(req).await,
+            _ => Result.Ok(Response.new(StatusCode.unauthorized())),
+        }
     }
-    next(req).await
+}
+
+async fn serve_with_middleware(router: Router) -> Result<(), Text> {
+    let (metrics_layer, _registry) = MetricsLayer.with_new_registry();
+
+    let app = ServiceBuilder.new(router)
+        .layer(&BearerAuthLayer {})
+        .layer(&TimeoutLayer.secs(30))
+        .layer(&ConcurrencyLimitLayer.new(1_000))
+        .layer(&RateLimitLayer.new(5_000, 500))
+        .layer(&TracingLayer.named("users-api"))
+        .layer(&metrics_layer)
+        .build();
+
+    WeftApp.new(app).bind("0.0.0.0:8080")?.serve().await
 }
 ```
 
-Ara katman listesini bir çekirdek işleyicinin etrafına katlayarak (fold)
-bileştirin:
-
-```verum
-let middlewares = List.from([with_logging, with_auth]);
-let handler = middlewares.iter().rfold(
-    route as Next,
-    |inner, mw| Next.from(move |req| mw(req, inner.clone())),
-);
-```
-
-Verum `List<T>` kullanır (Rust'ın `Vec<T>` türünü değil) ve listeleri
-`List.from([...])` ya da `[a, b, c]` değişmezleriyle oluşturur — asla
-`vec!` makrosuyla değil.
+Süreklilik (continuation) tarzı ara katman zincirleri için
+`core.net.weft.handler` ayrıca `Middleware` protokolünü
+(`async fn call(&self, req: WeftRequest, next: Next) -> Response`) ve
+afin `Next` sürekliliğini (`Next.new(...)`, `Next.from_handler(handler)`,
+`next.call(req).await`) tanımlar. Özel ara katman içinde yanıtları
+günlüklerken durum kodunu `resp.status_code().code()` ile okuyun.
 
 ## TLS {#tls}
 
-`TlsListener` ve `TlsConfig.new()` yoktur. Sunucu tarafı yapılandırma için
-`TlsConfig.server()` ve soket için `TlsAcceptor` kullanır; kimlik ise dosya
-yolları yerine ayrıştırılmış değerler olarak girer:
+Sunucu TLS yapılandırmasını `TlsConfig.server()` (`core.net.tls`) ile
+yapın; PEM kimlik bilgilerini `core.io.file.read_to_string_async` (veya
+senkron `core.io.file.read_to_string` / `core.io.fs.read_to_string`) ile
+yükleyin ve bunları `Certificate.from_pem` ile `PrivateKey.from_pem`
+üzerinden ayrıştırın:
 
 ```verum
-mount core.net.tls.{TlsConfig, TlsAcceptor};
+mount core.io.file.{read_to_string_async};
+mount core.net.tls.{TlsAcceptor, TlsConfig, TlsVersion};
 mount core.security.x509.credential.{Certificate, PrivateKey};
 
-let cert = Certificate.from_pem(&fs.read_text("/etc/tls/cert.pem").await?)?;
-let key  = PrivateKey.from_pem(&fs.read_text("/etc/tls/key.pem").await?)?;
+async fn build_tls_acceptor() -> Result<(TlsConfig, TlsAcceptor), Text> {
+    let cert_pem = read_to_string_async(&"/etc/tls/cert.pem").await.map_err(|e| f"{e}")?;
+    let key_pem  = read_to_string_async(&"/etc/tls/key.pem").await.map_err(|e| f"{e}")?;
 
-let tls_config = TlsConfig.server()
-    .with_identity(cert, key)
-    .with_alpn(["h2", "http/1.1"]);
+    let cert = Certificate.from_pem(&cert_pem).map_err(|e| f"{e}")?;
+    let key  = PrivateKey.from_pem(&key_pem).map_err(|e| f"{e}")?;
 
-let acceptor = TlsAcceptor.from_config(tls_config);
+    let tls_config = TlsConfig.server()
+        .with_identity(cert, key)
+        .with_min_version(TlsVersion.Tls12)
+        .with_alpn(["h2", "http/1.1"]);
+
+    let acceptor = TlsAcceptor.from_config(tls_config.clone());
+    Result.Ok((tls_config, acceptor))
+}
 ```
 
-`with_cert_file` / `with_key_file` / `with_alpn_protocols` mevcut değildir;
-gerçek adlar `with_identity` ve `with_alpn` şeklindedir ve yapılandırma
-ayrıca `with_min_version` / `with_max_version` / `with_verify_mode`
-taşır.
-
-Döngünün geri kalanı aynıdır — `acceptor.accept(stream)`, aynı okuma/yazma
-arayüzünü gerçekleştiren bir `TlsStream` döndürür.
+Standart Weft dinleyicisi üzerinden HTTPS sunmak için `tls_config`
+değerini doğrudan Weft'in `server.serve_tls(tls_config).await?` yöntemine
+geçin veya bir `TlsStream` elde etmek için özel bir kabul döngüsünde
+`acceptor.accept(stream).await?` çağırın.
 
 ## Testler {#tests}
 
+Testlerde doğrudan `WeftRequest` değerleri oluşturun, `provide` ile sahte
+bağlamlar enjekte edin ve yanıtları açık erişimcileri üzerinden
+(`status_code().code()` ve `body_bytes()`) inceleyin:
+
 ```verum
+mount core.collections.list.{List};
+mount core.context.standard.{Database, Logger};
+mount core.net.http.{Headers, Method};
+mount core.net.weft.handler.{WeftRequest};
+
 @test
 async fn test_health_endpoint() {
     let mock_db = MockDatabase.empty();
@@ -409,10 +487,10 @@ async fn test_health_endpoint() {
 
     provide Database = mock_db,
             Logger = mock_log {
-        let req = Request.new(Method.Get, "/health");
+        let req = WeftRequest.new(Method.Get, "/health", Maybe.None, Headers.new(), List.new());
         let resp = route(req).await.unwrap();
-        assert_eq(resp.status.code(), 200);
-        assert_eq(resp.body, b"OK\n");
+        assert_eq(resp.status_code().code(), 200);
+        assert_eq(resp.body_bytes(), "OK\n".as_bytes());
     }
 }
 
@@ -421,38 +499,35 @@ async fn test_user_not_found() {
     let mock_db = MockDatabase.empty();
     provide Database = mock_db,
             Logger = NullLogger.new() {
-        let req = Request.new(Method.Get, "/users/999");
+        let req = WeftRequest.new(Method.Get, "/users/999", Maybe.None, Headers.new(), List.new());
         let resp = route(req).await.unwrap();
-        assert_eq(resp.status.code(), 404);
+        assert_eq(resp.status_code().code(), 404);
     }
 }
 ```
 
 ## Üretim denetim listesi {#production-checklist}
 
-| Konu                   | Ne yapılmalı                                     |
-|------------------------|--------------------------------------------------|
-| **Geri basınç**        | `Semaphore.new(max_connections)`.                |
-| **Okuma sınırları**    | `req.body_bytes().len()` işleyicide denetlenir — `read_body_limited` yoktur. |
-| **Zaman aşımları**     | G/Ç çevresinde `timeout(30.secs(), req.parse())`. |
-| **Zarif kapanma**      | SIGINT → kabulü durdur → nursery'yi boşalt.      |
-| **TLS**                | `TlsAcceptor.from_config(TlsConfig.server()…)`.  |
-| **CORS**               | `Access-Control-*` üstbilgilerini ayarlayan ara katman. |
-| **Metrikler**          | Her işleyiciyi sarın; `Metrics.observe(...)` yayınlayın. |
-| **Günlükleme**         | Yapılandırılmış — istek kimliğiyle `Logger.info(f"...")`. |
-| **Kimlik doğrulama**   | Ara katman — yönlendirmeden önce doğrulayın.     |
-| **Hız sınırlama**      | [cookbook/resilience](/tr/docs/cookbook/resilience) içinde `RateLimiter`. |
+| Konu | Ne yapmalı |
+| --- | --- |
+| **Geri basınç** | `WeftApp.with_max_connections(...)` + `ListenerConfig.with_per_ip_max(...)` + `ConcurrencyLimitLayer`, veya özel döngülerde `AsyncSemaphore.new(max)`. |
+| **Okuma sınırları** | `ConnectionConfig.max_request_size`, `JsonExtractorConfig.with_max_body_bytes(...)`, veya açık `req.body_bytes().len()` denetimleri. |
+| **Zaman aşımları** | `ConnectionConfig` (`header_deadline_ms`, `body_deadline_ms`, `idle_deadline_ms`), `TimeoutLayer` ve yukarı akış G/Ç çevresinde `core.async.timeout(...)`. |
+| **Zarif kapanma** | `Signal.Int` / `Signal.Term` yakalayın → `server.shutdown()` (veya `GracefulShutdown.shutdown(timeout)`). |
+| **TLS** | `server.serve_tls(TlsConfig.server()...)` veya `TlsAcceptor.from_config(...)`. |
+| **Metrikler** | Yönlendiriciyi `MetricsLayer` (`WeftMetricsRegistry.render_prometheus()`) ile sarmalayın veya özel `Metrics.histogram(...)` / `Metrics.increment(...)` kaydedin. |
+| **İzleme ve günlükleme** | W3C `traceparent` yayılımı için `TracingLayer.named("...")` ve yapılandırılmış günlükler için `Logger.info(f"...")`. |
+| **Kimlik doğrulama** | Yönlendirme öncesinde özel `Layer<H>` veya `SpiffeAuthLayer`. |
+| **Hız sınırlama** | `RateLimitLayer` (`core.net.weft.backpressure`) veya [cookbook/resilience](/tr/docs/cookbook/resilience) içindeki `KeyedRateLimiter`. |
 
 ## Ayrıca bakınız {#see-also}
 
-- **[`stdlib/net`](/tr/docs/stdlib/net)** — `Request`, `Response`,
-  `TcpStream`, `TlsAcceptor`, `TlsStream`.
-- **[Nursery](/tr/docs/cookbook/nursery)** — yapısal kapanma.
-- **[Dayanıklılık](/tr/docs/cookbook/resilience)** — yeniden deneme, devre
-  kesici, hız sınırlayıcı.
+- **[`stdlib/net`](/tr/docs/stdlib/net)** — `Request`, `Response`, `TcpStream`, `TlsAcceptor`, `TlsStream`.
+- **[`core.net.weft`](/tr/docs/stdlib/net/weft/overview)** — `Router`, `WeftApp`, `ServiceBuilder` ve yerleşik katmanlar.
+- **[HTTP/3 sunucusu](/tr/docs/cookbook/h3-server)** — QUIC ve HTTP/3 üzerinden Weft uygulamaları sunma.
+- **[Nursery](/tr/docs/cookbook/nursery)** — yapılandırılmış kapanma.
+- **[Dayanıklılık](/tr/docs/cookbook/resilience)** — yeniden deneme, devre kesici, anahtarlı hız sınırlayıcı.
 - **[TCP](/tr/docs/cookbook/tcp)** — alttaki soket katmanı.
-- **[Etiketli Değişmezler](/tr/docs/language/tagged-literals)** — `json#`,
-  `url#`, `d#`.
-- **[HTTP istemcisi](/tr/docs/cookbook/http-client)** — karşı taraf.
-- **[tutorials/http-service](/tr/docs/tutorials/http-service)** —
-  gerçek bir servisin adım adım inşası.
+- **[Etiketli Değişmezler](/tr/docs/language/tagged-literals)** — `json#`, `url#`, `d#`.
+- **[HTTP istemcisi](/tr/docs/cookbook/http-client)** — istemci karşılığı.
+- **[tutorials/http-service](/tr/docs/tutorials/http-service)** — gerçek bir hizmetin adım adım inşası.

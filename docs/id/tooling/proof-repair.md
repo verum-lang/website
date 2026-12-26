@@ -4,7 +4,7 @@ title: Perbaikan bukti
 description: "Dokumentasi Verum: Perbaikan bukti."
 locale: "id"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "8ff62d8ea413417d"
+canonicalSha256: "05bac4102a575fbf"
 slug: "/id/docs/tooling/proof-repair"
 ---
 
@@ -44,7 +44,7 @@ berperingkat. Setiap saran membawa:
 - `applicability` — `machine_applicable` / `maybe_incorrect` /
   `has_placeholders` / `speculative`.
 - `score` — tingkat kemungkinan dalam `[0, 1]`.
-- `doc_link` — tautan mendalam opsional.
+- `doc_link` — URI referensi simbolik opsional (`null` bila dihilangkan).
 
 ## Subperintah {#subcommand}
 
@@ -91,6 +91,9 @@ $ verum proof-repair --kind refine-depth \
     --field refined_type=CategoricalLevel \
     --field predicate_depth=ω·2 \
     --format json
+```
+
+```json
 {
   "schema_version": 1,
   "kind": "refine-depth",
@@ -109,6 +112,14 @@ $ verum proof-repair --kind refine-depth \
   ]
 }
 ```
+
+:::note{title="URI doc_link penanda"}
+String `doc_link` yang dipancarkan oleh `DefaultRepairEngine` (misalnya
+`https://docs.verum.lang/kernel/k-refine`) merupakan URI referensi aturan
+simbolik alih-alih URL web aktif di situs ini. Untuk dokumentasi langsung
+mengenai aturan kernel Verum, lihat
+[Verifikasi → Kernel tepercaya](/id/docs/verification/trusted-kernel).
+:::
 
 ## Kontrak validasi — `verum proof-repair` {#validation-contract}
 
@@ -152,9 +163,10 @@ menurunkan `False` dari kemunculan negatif apa pun).
    `has_placeholders`) — pindahkan tipe rekursif ke posisi positif
    secara ketat (di sebelah kanan setiap panah, jangan pernah di dalam
    argumen bertipe fungsi).
-2. **Ubah menjadi `@coinductive`** (skor 0.35, `speculative`) — jika
-   Anda menginginkan referensi diri yang produktif (bukan berdasar baik /
-   *well-founded*), deklarasikan tipe sebagai koinduktif sebagai gantinya.
+2. **Deklarasikan tipe sebagai koinduktif** (skor 0.35, `speculative`) —
+   jika Anda menginginkan referensi diri yang produktif (bukan berdasar baik /
+   *well-founded*), gunakan kata kunci `coinductive`
+   (`type T is coinductive { ... };`) alih-alih deklarasi induktif.
 
 ### `universe` {#universe}
 
@@ -170,9 +182,12 @@ K-FwAx hanya menerima badan aksioma kerangka bertipe `Prop`. Apa pun
 selain itu memungkinkan pengguna mempostulatkan fungsi komputabel
 sembarang.
 
-1. **Rumuskan ulang sebagai predikat bernilai `Prop`** ATAU
-2. **Turunkan tingkat ke `@def`** jika Anda menginginkan pengikatan
-   defisional.
+1. **Rumuskan ulang sebagai predikat bernilai `Prop`**, atau
+2. **Gunakan pengikatan definisional biasa** (`fn`, `const`, atau `type`)
+   alih-alih deklarasi `axiom` jika Anda menginginkan definisi yang dapat
+   dikomputasi. (Catatan: cuplikan komentar mentah yang dipancarkan oleh
+   `DefaultRepairEngine` menggunakan `@def` sebagai prosa ringkas; Verum
+   tidak memiliki atribut `@def`.)
 
 ### `adjunction` {#adjunction}
 
@@ -194,8 +209,13 @@ Tipe yang disimpulkan dan tipe yang diharapkan berbeda.
 Pengenal yang dirujuk tidak terpecahkan dalam cakupan saat ini.
 
 1. **Tambahkan `mount`** (skor 0.8) — `mount <module>.{name};`.
-2. **Kueri mesin saran** untuk alternatif yang mendekati melalui
-   `verum proof-draft --suggest`.
+2. **Kueri `verum proof-draft`** (skor 0.5, `speculative`) untuk kandidat
+   lema/taktik berperingkat menggunakan
+   `verum proof-draft --theorem <T> --goal <G> --lemma <name:::signature>`
+   (catatan: cuplikan komentar mentah yang dipancarkan oleh
+   `DefaultRepairEngine` mencetak petunjuk penanda `verum proof-draft --suggest`,
+   yang bukan bendera CLI yang valid; lihat
+   [Penyusunan draf bukti](/id/docs/tooling/proof-drafting)).
 
 ### `apply-mismatch` {#apply-mismatch}
 
@@ -224,8 +244,9 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 | jq '.suggestions[0]'
 ```
 
-Tautan dokumen (*doc-link*) di setiap saran terbuka di peramban ketika
-pengguna memilih "Info selengkapnya" pada tindakan kode.
+Setiap saran membawa bidang `doc_link` (`null` atau URI referensi aturan
+simbolik) bersama `snippet`, `rationale`, `applicability`, dan `score` untuk
+perenderan tindakan kode IDE.
 
 ## Menyusun mesin perbaikan kustom {#composing-custom-repair-engines}
 

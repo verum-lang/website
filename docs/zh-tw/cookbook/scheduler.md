@@ -1,54 +1,78 @@
 ---
-title: "使用 `Interval` 排程工作"
-description: "基於滴答（tick）的排程、類 cron 週期性執行與抖動。"
+title: "使用間隔計時器與 cron 排程工作"
+description: "週期性計時器（TimerInterval、Interval、AsyncInterval）、cron 排程、抖動（jitter）與期限堆積（deadline heap）。"
 locale: "zh-tw"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "29ff9edf99ca477d"
+canonicalSha256: "5f8517aacdabf1b1"
 slug: "/zh-tw/docs/cookbook/scheduler"
 ---
 
-# 使用 `Interval` 排程 {#scheduling-with-interval}
+# 使用間隔計時器與 cron 排程工作 {#scheduling-work-with-intervals-and-cron}
 
-週期性工作 — 心跳（heartbeat）、輪詢、指標刷新 — 皆建構在 `Interval` 之上。
+週期性工作 — 心跳（heartbeat）、輪詢、指標刷新與類行事曆排程 — 建構於 `core.async` 中的三個計時器原語，以及 `core.time.cron` 中的 POSIX 五欄位 cron 表達式之上：
 
-### 基本滴答迴圈 {#basic-tick-loop}
+| 原語 | 模組 | 滴答（Tick）API | 適用情境 |
+|---|---|---|---|
+| `TimerInterval` | `core.async.timer` | `async fn tick(&mut self) -> Instant` | 非同步迴圈與 `select` 分支。 |
+| `Interval` | `core.async.interval` | `fn tick(&mut self) -> Int`（阻塞式） | 需要檢查錯過週期的專用執行緒或阻塞式迴圈。 |
+| `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>`（`interval(period)`） | 串流管線（`StreamExt` 組合子）。 |
+| `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | 依系統牆上時間週期性觸發的排程。 |
+
+### 基本非同步滴答迴圈 {#basic-async-tick-loop}
+
+針對非阻塞的週期性迴圈，請使用 `TimerInterval`（位於 `core.async.timer`，同時也由 `core.async` 重新匯出）：
 
 ```verum
-mount core.async.*;
-mount core.time.*;
+mount core.async.timer.TimerInterval;
+mount core.context.standard.Logger;
+mount core.time.Instant;
 
 async fn heartbeat() using [Logger] {
-    let mut ticker = Interval.new(1.secs());
+    let mut ticker = TimerInterval.new(1.secs());
     loop {
-        ticker.tick().await;
-        Logger.info(&"still alive");
+        let _fired_at: Instant = ticker.tick().await;
+        Logger.info("still alive");
     }
 }
 ```
 
-`ticker.tick().await` 會回傳一個 `Instant` — 即該次滴答（tick）觸發的時間。此間隔是精確的：即使某次 `tick().await` 延遲了 50 ms，下一次滴答仍會依原定時間表觸發（而非順延 50 ms）。
+`TimerInterval.tick().await` 會回傳該次滴答觸發時的 `Instant` 期限，並將下一次期限推進一個 `period`。若第一次滴答應立即觸發，請使用 `TimerInterval.immediate(period)`；若要從此刻起重新啟動節奏，請使用 `ticker.reset()`。
 
-### 「追趕錯過的滴答」行為 {#catch-up-on-missed-ticks-behaviour}
+### 處理錯過的滴答（阻塞式 `Interval`） {#handling-missed-ticks-blocking-interval}
 
-`Interval`（`core.async.interval`）提供 `Interval.new(period)`、`Interval.immediate(period)`、`tick()`、`period()` 與 `reset()`。目前沒有可組態的錯過滴答策略設定函式（不存在 `set_missed_tick_behavior`）。取而代之的是，`tick()` 會回報自前一次滴答以來經過了幾個週期 — 準時時為 `1`，若呼叫端落後則大於 `1` — 因此呼叫端可以直接決定要略過積壓、在迴圈中重播每個錯過的週期，或是從現在起重新設定節奏：
+當執行專用阻塞執行緒時 — 或當你需要確切知道迴圈忙碌期間經過了多少個週期時 — 請使用來自 `core.async.interval` 的阻塞式 `Interval`。其 `tick()` 為同步呼叫，並回傳經過的週期數（`Int`）：準時時為 `1`，若呼叫端落後則大於 `1`。
+
+目前沒有 `set_missed_tick_behavior` 設定函式；呼叫端可直接決定要略過積壓、重播每個錯過的週期，或是使用 `reset()` 重新啟動節奏：
 
 ```verum
-let mut ticker = Interval.new(100.millis());
-let elapsed = ticker.tick();    // 準時為 1，落後時 > 1
-if elapsed > 1 {
-    // 略過積壓（預設僅處理一次）、在迴圈中重播 `elapsed` 次滴答
-    // 以進行事件溯源（event-sourcing），或從現在起重新啟動排程：
-    ticker.reset();
+mount core.async.interval.Interval;
+
+fn run_blocking_poller() {
+    let mut ticker = Interval.new(100.millis());
+    loop {
+        let elapsed = ticker.tick();    // 準時為 1，落後時 > 1
+        if elapsed > 1 {
+            // 略過積壓（僅處理一次）、在迴圈中重播 `elapsed` 次滴答
+            // 以進行事件溯源（event-sourcing），或從現在起重新啟動排程：
+            ticker.reset();
+        }
+        poll_once();
+    }
 }
 ```
+
+針對串流組合子，`core.async.interval.{interval, interval_ms}` 會回傳一個實作了 `Stream<Item = ()>` 的 `AsyncInterval`。
 
 ### 並行執行多個排程 {#running-several-schedules-concurrently}
 
 ```verum
+mount core.async.timer.TimerInterval;
+mount core.context.standard.Logger;
+
 async fn scheduler() using [Logger] {
-    let mut fast = Interval.new(500.millis());
-    let mut slow = Interval.new(10.secs());
-    let mut hourly = Interval.new(1.hours());
+    let mut fast = TimerInterval.new(500.millis());
+    let mut slow = TimerInterval.new(10.secs());
+    let mut hourly = TimerInterval.new(1.hours());
 
     loop {
         select {
@@ -60,83 +84,116 @@ async fn scheduler() using [Logger] {
 }
 ```
 
-### 搭配停止訊號 {#with-stop-signal}
+### 搭配停止訊號 {#with-a-stop-signal}
 
 ```verum
+mount core.async.timer.{TimerInterval, sleep};
+mount core.base.memory.Shared;
+mount core.context.standard.Logger;
+mount core.sync.{AtomicBool, MemoryOrdering};
+
 async fn run_until_stop(stop: Shared<AtomicBool>) using [Logger] {
-    let mut ticker = Interval.new(1.secs());
-    while !stop.load(MemoryOrdering.Acquire) {
+    let mut ticker = TimerInterval.new(1.secs());
+    while !stop.get().load(MemoryOrdering.Acquire) {
         select {
-            _ = ticker.tick().await => do_work().await,
-            _ = sleep(50.millis()).await => continue,     // 快速檢查旗標
+            _ = ticker.tick().await      => do_work().await,
+            _ = sleep(50.millis()).await => continue,   // 快速檢查旗標
         }
     }
 }
 ```
 
-### 含抖動的計時器 {#jittered-timers}
+### 具抖動（jitter）的計時器 {#jittered-timers}
 
-驚群效應（thundering herd，大量用戶端在同一時刻重新載入）會對下游伺服器造成衝擊。請加入抖動（jitter）：
+驚群效應（thundering herds，大量用戶端在同一時刻重新載入）會使下游伺服器過載。在基礎間隔周圍加入隨機抖動：
 
 ```verum
+mount core.async.timer.sleep;
+mount core.context.standard.{Logger, Random};
+
 async fn reload_with_jitter() using [Logger, Random] {
-    let base = 30.secs();
     loop {
-        // ±5 秒的抖動
-        let jitter_ms = Random.int_range(-5000, 5000);
-        sleep(base + jitter_ms.millis()).await;   // 使用 `millis`，而非 `milliseconds`
+        // 30 秒 ± 5 秒的抖動
+        let delay_ms = 30_000 + Random.int_range(-5_000, 5_000);
+        sleep(delay_ms.millis()).await;
         reload_config().await;
     }
 }
 ```
 
-### 類 Cron 週期性執行 {#cron-like-recurrence}
+### Cron 排程 {#cron-schedules}
 
-標準程式庫並未內建完整的 cron 解析器，但對於簡單情境可以這樣實作：
+`core.time.cron`（亦由 `core.time` 重新匯出）提供五欄位 POSIX cron 解析器與求值器（`CronExpr`、`CronError`）。欄位順序為 `minute hour day-of-month month day-of-week`，支援 `*`、字面值、`a-b`、`a-b/s`、`*/s`、逗號清單、不分大小寫的 `JAN..DEC` 與 `SUN..SAT`，以及當日期（day-of-month）與星期（day-of-week）同時受限時的標準 vixie-cron OR 語意。
 
 ```verum
-/// 每天在本地時間 HH:MM 執行 `task`。
-async fn daily_at(hour: Int, minute: Int, task: fn() -> Future<()>)
+mount core.async.future.Future;
+mount core.async.timer.sleep;
+mount core.context.standard.Clock;
+mount core.time.{CronError, CronExpr, Duration};
+
+/// 在五欄位 UTC cron 表達式的每次觸發時刻執行 `task`。
+async fn run_cron<F: Future<Output = ()>>(
+    spec: &Text,
+    task: fn() -> F,
+) -> Result<(), CronError>
     using [Clock]
 {
+    let cron = CronExpr.parse(spec)?;
     loop {
-        // `SystemTime` 提供 UNIX_EPOCH / checked_add / checked_sub /
-        // duration_since / duration_since_epoch / elapsed /
-        // from_timestamp / from_timestamp_millis / now / timestamp /
-        // timestamp_millis / timestamp_nanos。沒有 `next_at`，
-        // 且 `core/time` 完全沒有提供行事曆型別 — 沒有 `Date`，
-        // 也沒有 `DateTime` — 因此「下一個 HH:MM」必須自行以紀元秒數計算，
-        // 包含標準程式庫未代為處理的本地時區偏移與日光節約時間問題。
-        let now  = Clock.system_time();
-        let secs = now.timestamp();
-        let today_midnight = secs - (secs % 86_400);          // UTC
-        let mut target = today_midnight + hour * 3600 + minute * 60;
-        if target <= secs { target = target + 86_400; }
-        let wait = Duration.secs(target - secs);
-        sleep(wait).await;
+        let now_unix = Clock.system_time().timestamp();
+        let next_unix = cron.next_after_unix(now_unix)?;
+        let wait_secs = next_unix - now_unix;
+        if wait_secs > 0 {
+            sleep(Duration.secs(wait_secs)).await;
+        }
         task().await;
+    }
+}
+
+// 範例：平日工作時段（UTC）每 5 分鐘執行一次
+// run_cron(&"*/5 8-18 * * MON-FRI", || sync_metrics()).await?;
+```
+
+`next_after_unix` 會在不查詢時區資料庫的情況下以 UTC 分解 Unix 秒數；若你的排程以當地時間定義，請將 `after_unix` 加上當地 UTC 偏移量。`core.time` 也提供用於解析與格式化 ISO 8601 / RFC 3339 時間戳記的 `Rfc3339Time`（`core.time.rfc3339`），以及用於儒略日（Julian-day）曆法算術的 `core.time.julian`。
+
+### 高精度排程 {#high-precision-scheduling}
+
+對於次毫秒級（sub-millisecond）的期限，作業系統計時器解析度過於粗糙。請在短時間突發中使用基於 `Instant` 的自旋迴圈（spin loop）：
+
+```verum
+mount core.intrinsics.platform.spin_hint;
+mount core.time.Instant;
+
+fn spin_until(deadline: Instant) {
+    while Instant.now() < deadline {
+        spin_hint();
     }
 }
 ```
 
-### 高精度排程 {#high-precision-scheduling}
+切勿在共用的非同步執行器背景工作執行緒上執行自旋迴圈 —— 這會導致其他任務飢餓。請使用 `core.async.task.spawn_blocking` 將其卸載至專用執行緒。
 
-對於亞毫秒級（sub-millisecond）的排程，`Interval` 並不理想 — 會受限於作業系統計時器的解析度。此時請在短時間突發內使用基於 `Instant` 的自旋迴圈（spin-loop）：
+### 管理大量獨立期限 {#managing-many-independent-deadlines}
+
+當單一排程器追蹤數百或數千個獨立期限（例如每條連線的逾時或重試佇列）時，請使用 `core.collections.heap.{BinaryHeap, Reverse}` 將 `(deadline, id)` 配對儲存在最小堆積（min-heap）中，並僅針對最早到期的項目設定單一 `sleep_until`：
 
 ```verum
-fn spin_until(deadline: Instant) {
-    while Instant.now() < deadline { spin_hint(); }
+mount core.async.timer.sleep_until;
+mount core.collections.heap.{BinaryHeap, Reverse};
+mount core.time.Instant;
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
+    while let Maybe.Some(Reverse((deadline, task_id))) = queue.pop() {
+        sleep_until(deadline).await;
+        fire_timeout(task_id).await;
+    }
 }
 ```
 
-切勿在共享執行器（shared executor）上這樣做 — 它會阻塞工作執行緒。請配置專用執行緒（`spawn_blocking`）。
-
-### 計時器輪 {#timer-wheels}
-
-如果你需要成千上萬個獨立的期限（例如 TCP 重傳計時器），請參閱 `time.TimerWheel`（程式庫層級）：其插入與到期操作皆為 O(1)，而非每個計時器 O(n)。
+插入新期限與彈出下一個到期期限的時間複雜度皆為 `O(log n)`，無須為每個待處理項目產生一個計時器任務。
 
 ### 延伸閱讀 {#see-also}
 
-- **[time](/zh-tw/docs/stdlib/time)** — `Duration`、`Instant`、`Interval`。
-- **[async → 計時器](/zh-tw/docs/stdlib/async#timers)** — `sleep`、`timeout` 等。
-- **[Nursery](/zh-tw/docs/cookbook/nursery)** — 當你的排程需要衍生（spawn）任務時。
+- **[time](/zh-tw/docs/stdlib/time)** — `Duration`、`Instant`、`SystemTime`、`CronExpr`、`Rfc3339Time`。
+- **[async → timers](/zh-tw/docs/stdlib/async#timers)** — `sleep`、`sleep_until`、`timeout`、`TimerInterval`、`Debounce`、`Throttle`。
+- **[Nursery](/zh-tw/docs/cookbook/nursery)** — 若你的排程會產生子任務。

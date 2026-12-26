@@ -1,9 +1,9 @@
 ---
-title: Wewnętrzna mutowalność
+title: "Wewnętrzna mutowalność"
 description: "Mutowanie przez niemutowalną referencję — Cell, RefCell, OnceCell, LazyCell, typy atomowe, Mutex, RwLock, OnceLock."
 locale: "pl"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "ce4c5acc7319096a"
+canonicalSha256: "d351fc37a8d32e84"
 slug: "/pl/docs/cookbook/interior-mutability"
 ---
 
@@ -22,21 +22,22 @@ w czasie wykonania.
 
 ## Macierz decyzyjna {#decision-matrix}
 
-| Komórka           | Sync? | Kiedy używać                                                    |
-|-------------------|-------|-----------------------------------------------------------------|
-| `Cell<T>`         | Nie   | `T: Copy`, jednowątkowo, zwykła podmiana wartości.              |
-| `RefCell<T>`      | Nie   | Jednowątkowo, wypożyczenia sprawdzane w czasie wykonania.       |
-| `OnceCell<T>`     | Nie   | Jednowątkowo, **zapis tylko raz**.                              |
-| `LazyCell<T>`     | Nie   | Jednowątkowo, inicjalizacja przy pierwszym dostępie.            |
-| `AtomicU64`, …    | Tak   | Wielowątkowo, typy prymitywne.                                  |
-| `Mutex<T>`        | Tak   | Wielowątkowo, dowolne `T: Send`; jeden piszący naraz.           |
-| `RwLock<T>`       | Tak   | Wielowątkowo, przewaga odczytów.                                |
-| `OnceLock<T>`     | Tak   | Wielowątkowo, zapis tylko raz.                                  |
-| `AtomicArc<T>`    | Tak   | Wielowątkowo, atomowa podmiana całych wartości.                 |
+| Komórka              | Sync? | Kiedy używać                                                        |
+|----------------------|-------|---------------------------------------------------------------------|
+| `Cell<T>`            | Nie   | `T: Clone`, jednowątkowo, podmiana wartości.                        |
+| `RefCell<T>`         | Nie   | Jednowątkowo, wypożyczenia sprawdzane w czasie wykonania.           |
+| `OnceCell<T>`        | Nie   | Jednowątkowo, **zapis tylko raz**.                                  |
+| `LazyCell<T>`        | Nie   | Jednowątkowo, inicjalizacja przy pierwszym dostępie.                |
+| `AtomicInt`, `AtomicU64`, … | Tak | Wielowątkowo, skalar o typie prymitywnym lub surowy wskaźnik.     |
+| `Mutex<T>`           | Tak   | Wielowątkowo, dowolne `T: Send`; jeden posiadacz naraz.             |
+| `RwLock<T>`          | Tak   | Wielowątkowo, przewaga odczytów.                                    |
+| `OnceLock<T>`        | Tak   | Wielowątkowo, zapis tylko raz.                                      |
 
-## `Cell<T>` — podmiana przez kopiowanie {#cell-copy-swap}
+## `Cell<T>` — podmiana wartości {#cell-value-replacement}
 
 ```verum
+mount core.base.cell.Cell;
+
 type Counter is { n: Cell<Int> };
 
 implement Counter {
@@ -48,22 +49,27 @@ implement Counter {
 ```
 
 Zwróć uwagę na `inc(&self)` — funkcja przyjmuje referencję współdzieloną,
-a nie `&mut`. Metody `set` / `get` typu `Cell` działają przez `&self`,
-ponieważ to sama komórka stanowi mechanizm odstępstwa od niemutowalności.
+a nie `&mut`. Metody `get`, `set`, `replace`, `update` oraz `swap` typu
+`Cell` działają przez `&self`, ponieważ to sama komórka stanowi mechanizm
+odstępstwa od niemutowalności.
 
-**`T` musi implementować `Copy`** dla metody `.get()`. Dla typu `Clone`
-użyj `.take()` (zastępuje wartość w komórce przez `Default.default()`)
-oraz ponownego zapisu.
+**`T` musi implementować `Clone`** dla operacji na `Cell<T>` (`.get()`
+zwraca sklonowaną wartość). Gdy chcesz przenieść wartość `Default` na
+zewnątrz i zmodyfikować ją bez klonowania, użyj `.take()` (zastępuje
+wartość komórki wynikiem `T.default()`), a następnie przywróć ją za
+pomocą `.set()`:
 
 ```verum
-let v: Text = cell.take();               // przenosi wartość na zewnątrz, zostawia ""
-process(&v);
-cell.set(v);                              // przywraca wartość
+let mut v: Text = cell.take();            // przenosi na zewnątrz, zostawia ""
+process(&mut v);
+cell.set(v);                              // przywraca
 ```
 
 ## `RefCell<T>` — sprawdzanie wypożyczeń w czasie wykonania {#refcell-runtime-borrow-check}
 
 ```verum
+mount core.base.cell.RefCell;
+
 type Notes is { entries: RefCell<List<Text>> };
 
 implement Notes {
@@ -86,8 +92,8 @@ wielu `borrow`**. Jej naruszenie powoduje panikę. Utrzymuj małe zakresy
 wypożyczeń; w razie potrzeby zwalniaj je jawnie:
 
 ```verum
-let r = cell.borrow_mut();
-// ... aktualizacja r ...
+let mut r = cell.borrow_mut();
+// ... zaktualizuj r ...
 drop(r);
 // ... kolejne wypożyczenie jest teraz dozwolone ...
 ```
@@ -104,171 +110,233 @@ match notes.entries.try_borrow_mut() {
 ## `OnceCell<T>` — jednokrotna inicjalizacja {#oncecell-initialise-once}
 
 ```verum
-static LOG_LEVEL: OnceCell<LogLevel> = OnceCell.new();
+mount core.base.cell.OnceCell;
+mount core.base.env;
 
-fn log_level() -> LogLevel {
-    *LOG_LEVEL.get_or_init(|| {
-        env.var("LOG_LEVEL")
-            .and_then(|s| LogLevel.parse(&s).ok())
-            .unwrap_or(LogLevel.Info)
-    })
+type LogSettings is {
+    level: OnceCell<LogLevel>,
+};
+
+implement LogSettings {
+    public fn new() -> LogSettings {
+        LogSettings { level: OnceCell.new() }
+    }
+
+    public fn level(&self) -> LogLevel {
+        self.level.get_or_init(|| {
+            env.var_opt(&"LOG_LEVEL")
+                .and_then(|s| LogLevel.parse(&s).ok())
+                .unwrap_or(LogLevel.Info)
+        })
+    }
 }
 ```
 
 Wywołanie `.get_or_init(|| ...)` jest idempotentne — inicjalizator
-uruchamia się co najwyżej raz, a wynik zostaje zapisany w pamięci podręcznej.
+uruchamia się co najwyżej raz, wynik jest buforowany w pamięci podręcznej,
+a metoda zwraca `T` przez wartość (co wymaga `T: Clone`). Dla globalnych
+wartości bezpiecznych wątkowo lub inicjalizacji mogącej się nie powieść
+użyj `OnceLock<T>` (`core.sync.once`).
 
-### `.set()` a `.get_or_init()` {#set-vs-getorinit}
+### Operacje na `OnceCell` {#oncecell-operations}
 
 - `.set(v)` — ustawia wartość, jeśli komórka jest niezainicjalizowana;
-  w przeciwnym razie zwraca `Err(v)`.
-- `.get_or_init(|| compute())` — inicjalizuje w razie potrzeby i zwraca `&T`.
-- `.get_or_try_init(|| compute_result())` — działa tak samo, ale obsługuje
-  `Result<T, E>`.
+  zwraca `Result.Ok(())` lub `Result.Err(v)`, jeśli wartość została już
+  ustawiona.
+- `.get()` — zwraca `Maybe<T>` (klonując po inicjalizacji; `T: Clone`).
+- `.get_or_init(|| compute())` — inicjalizuje w razie potrzeby i zwraca
+  `T` przez wartość (`T: Clone`).
+- `.take()` — wydobywa `Maybe<T>` i resetuje komórkę do stanu pustego
+  (`T: Clone`).
+
+`OnceCell` nie udostępnia `get_or_try_init`. Gdy inicjalizacja może się
+nie powieść i potrzebujesz `Result<&T, E>`, użyj
+`core.sync.once.OnceLock.get_or_try_init`.
 
 ## `LazyCell<T>` — leniwe obliczanie z buforowaniem {#lazycell-lazy-cached}
 
 ```verum
+mount core.base.cell.LazyCell;
+
 type Config is { data: LazyCell<Data> };
 
 implement Config {
     public fn new() -> Config {
         Config { data: LazyCell.new(|| load_config_from_disk()) }
     }
-    public fn get(&self) -> &Data { self.data.force() }
+
+    // Klonowanie przez wartość (wymaga Data: Clone):
+    public fn get(&self) -> Data { self.data.force() }
+
+    // Wypożyczenie przez referencję za pośrednictwem Deref (nie wymaga Clone):
+    public fn as_ref(&self) -> &Data { &*self.data }
 }
 ```
 
 Działa podobnie do `OnceCell.get_or_init`, ale inicjalizator jest na
-stałe wbudowany w komórkę. Dobrze sprawdza się przy kosztownych
-obliczeniach, które mogą nigdy nie być potrzebne.
+stałe wbudowany w komórkę. `force()` zwraca `T` przez wartość (`T: Clone`);
+dereferencja (`*cell` / `&*cell`) wymusza ewaluację przy pierwszym
+dostępie i wypożycza `&T` w miejscu bez wymogu `Clone`.
 
 ## Odpowiedniki bezpieczne wątkowo (`core.sync`) {#thread-safe-equivalents-core-sync}
 
 ```verum
-// Jednowątkowe Cell<u64>     →   wielowątkowe AtomicU64
+mount core.base.memory.Shared;
+mount core.sync.{AtomicU64, MemoryOrdering, Mutex, RwLock};
+mount core.sync.once.OnceLock;
+
+// Jednowątkowe Cell<UInt64>  →  wielowątkowe AtomicU64
 static HITS: AtomicU64 = AtomicU64.new(0);
 HITS.fetch_add(1, MemoryOrdering.Relaxed);
 
-// Jednowątkowe RefCell<T>    →   wielowątkowe Mutex<T>
+// Jednowątkowe RefCell<T>    →  wielowątkowe Mutex<T>
 let state = Shared.new(Mutex.new(State.default()));
 
-// Jednowątkowe OnceCell<T>   →   wielowątkowe OnceLock<T>
+// Jednowątkowe OnceCell<T>   →  wielowątkowe OnceLock<T>
 static CONFIG: OnceLock<Config> = OnceLock.new();
-let cfg = CONFIG.get_or_init(|| load_config());
+let cfg: &Config = CONFIG.get_or_init(|| load_config());
 
-// Stan współdzielony głównie do odczytu → RwLock<T>
-let cache = Shared.new(RwLock.new(Map.new()));
+// Stan współdzielony głównie do odczytu  →  RwLock<T>
+let cache = Shared.new(RwLock.new(Map<Text, Value>.new()));
 ```
 
 Kształty tych API celowo są do siebie zbliżone — przejście z kodu
-jednowątkowego do wielowątkowego polega na podmianie typów oraz
-(okazjonalnie) dodaniu oczekiwania `.await`.
+jednowątkowego do wielowątkowego polega na podmianie typów z
+`core.base.cell` na ich odpowiedniki z `core.sync`.
 
 ## Typy atomowe {#atomics}
 
-Operacje atomowe na typach o rozmiarze typów prymitywnych przechodzą przez
-typy `AtomicT` w module `core.sync.atomic`:
+Operacje atomowe o rozmiarze typów prymitywnych przechodzą przez typy
+w `core.sync.atomic`:
 
 ```verum
-type AtomicInt32  is core.sync.atomic.AtomicI32;
-type AtomicInt64  is core.sync.atomic.AtomicI64;
-type AtomicU64    is core.sync.atomic.AtomicU64;
-type AtomicBool   is core.sync.atomic.AtomicBool;
-type AtomicUsize  is core.sync.atomic.AtomicUsize;
+mount core.sync.atomic.{
+    AtomicInt,     // 64-bitowy typ ze znakiem Int
+    AtomicU8,      // 8-bitowy bez znaku Byte
+    AtomicU16,     // 16-bitowy bez znaku UInt16
+    AtomicU32,     // 32-bitowy bez znaku UInt32
+    AtomicU64,     // 64-bitowy bez znaku UInt64
+    AtomicBool,    // Bool
+    AtomicPtr,     // surowy wskaźnik (&unsafe T)
+    MemoryOrdering,
+};
 ```
 
 API:
 
 ```verum
 counter.fetch_add(1, MemoryOrdering.Relaxed);
-counter.compare_exchange(old, new, MemoryOrdering.AcqRel, MemoryOrdering.Acquire);
+let _ = counter.compare_exchange(
+    old,
+    new,
+    MemoryOrdering.AcqRel,
+    MemoryOrdering.Acquire,
+);
 flag.store(true, MemoryOrdering.Release);
 let v = flag.load(MemoryOrdering.Acquire);
 ```
 
-Porządki pamięci — `Relaxed`, `Acquire`, `Release`, `AcqRel`, `SeqCst` —
-podążają za modelem C++. Jeśli nie masz pewności, którego porządku użyć,
-wybierz `SeqCst` — to konserwatywny, bezpieczny wybór.
+Porządki pamięci — `Relaxed`, `Acquire`, `Release`, `AcqRel`,
+`SeqCst` — podążają za modelem C++. Jeśli nie masz pewności, którego
+porządku użyć, wybierz `SeqCst` — to konserwatywny wybór.
 
-## `Mutex<T>` — jeden piszący, wielu konsumentów {#mutex-single-writer-multi-consumer}
+## `Mutex<T>` — jeden posiadacz, wielu konsumentów {#mutex-single-holder-multi-consumer}
 
 ```verum
-let cache = Shared.new(Mutex.new(Map.new()));
+mount core.base.memory.Shared;
+mount core.sync.Mutex;
 
-async fn record(key: Text, value: Int, cache: &Shared<Mutex<Map<Text, Int>>>) {
-    let mut guard = cache.lock().await;
+let cache = Shared.new(Mutex.new(Map<Text, Int>.new()));
+
+fn record(key: Text, value: Int, cache: &Shared<Mutex<Map<Text, Int>>>) {
+    let mut guard = cache.get().lock().unwrap();
     guard.insert(key, value);
-}                                           // strażnik (guard) jest zwalniany, blokada zdjęta
+}                                           // guard porzucony, blokada zwolniona
 ```
 
-W języku Verum **muteksy są domyślnie asynchroniczne** — próba pozyskania
-zajętej blokady zawiesza bieżące zadanie zamiast blokować wątek systemu
-operacyjnego. Metody `.lock_blocking()` używaj wyłącznie w kodzie
-nieasynchronicznym (i dobrze się nad tym zastanów).
+`core.sync.Mutex` jest **synchroniczną blokadą opartą na futexie systemu
+operacyjnego**. `lock()` blokuje wywołujący wątek do czasu zwolnienia
+blokady i zwraca `LockResult<MutexGuard<T>>`
+(`Result<MutexGuard<T>, PoisonError<MutexGuard<T>>>`). Użyj `try_lock()`
+dla próby nieblokującej. Utrzymuj krótkie sekcje krytyczne i nigdy nie
+trzymaj `MutexGuard` przez punkt `.await`; dla stanu, który musi
+pozostać zablokowany na czas pracy asynchronicznej, użyj aktora przez
+kanał (zobacz [Współdzielenie stanu między zadaniami](/pl/docs/cookbook/shared-state)).
 
 ### Zatrucie (poisoning) {#poisoning}
 
-Jeśli zadanie spanikuje podczas trzymania blokady `Mutex`, muteks staje się
-**zatruty** (poisoned). Kolejne wywołania `lock()` zwracają `Err(PoisonError)`
-zawierający wciąż dostępną (choć potencjalnie uszkodzoną) wartość
-wewnętrzną. To Ty decydujesz, czy ją odzyskać.
+`Mutex` niesie doradczą flagę zatrucia. Wywołanie `mutex.poison()`
+oznacza blokadę jako zatrutą, dzięki czemu kolejne wywołania `lock()` i
+`try_lock()` zwracają `Result.Err(PoisonError)` (przenoszący strażnika
+przez `.into_inner()`, `.get_ref()` lub `.get_mut()`) aż do wywołania
+`mutex.clear_poison()`. `MutexGuard.drop` nie zatruwa blokady
+automatycznie przy rozwijaniu paniki; wywołujący wykrywający niespójny
+stan przed wywołaniem paniki lub przerwaniem operacji powinni wywołać
+`mutex.poison()` jawnie.
 
 ## `RwLock<T>` — wielu czytających, jeden piszący {#rwlock-many-readers-one-writer}
 
 ```verum
-context Settings {
-    fn read() -> Shared<RwLock<SettingsData>>;
-    fn write() -> Shared<RwLock<SettingsData>>;
-}
+mount core.base.memory.Shared;
+mount core.sync.RwLock;
 
-async fn read_setting(key: &Text) -> Maybe<Value>
-    using [Settings]
-{
-    Settings.read().await.get(key).cloned()
-}
+type SettingsStore is {
+    entries: Shared<RwLock<Map<Text, Text>>>,
+};
 
-async fn write_setting(key: Text, value: Value)
-    using [Settings]
-{
-    Settings.write().await.set(key, value);
+implement SettingsStore {
+    public fn new() -> SettingsStore {
+        SettingsStore { entries: Shared.new(RwLock.new(Map.new())) }
+    }
+
+    public fn get(&self, key: &Text) -> Maybe<Text> {
+        let guard = self.entries.get().read().unwrap();
+        guard.get(key.clone())
+    }
+
+    public fn set(&self, key: Text, value: Text) {
+        let mut guard = self.entries.get().write().unwrap();
+        guard.insert(key, value);
+    }
 }
 ```
 
-Konkretna wartość jest dostarczana w miejscu zapewnienia kontekstu,
-a nie w klauzuli `using` — `provide Settings = Shared.new(RwLock.new(...));`.
-Klauzula `using` wymienia nazwy kontekstów (opcjonalnie z aliasem `as`);
-nie wiąże ich typów.
-
-`read()` zwraca strażnika tylko do odczytu; wielu czytających może
-współistnieć jednocześnie. `write()` zwraca strażnika wyłącznego.
-Głodzeniu piszących zapobiega domyślna polityka szeregowania.
+Podobnie jak `Mutex.lock()`, metody `RwLock.read()` i `RwLock.write()`
+są synchroniczne i zwracają odpowiednio `LockResult<RwLockReadGuard<T>>`
+oraz `LockResult<RwLockWriteGuard<T>>`. Wiele strażników odczytu może
+współistnieć jednocześnie, natomiast strażnik zapisu jest wyłączny.
+`core.sync.RwLock` stosuje sprawiedliwość z priorytetem piszącego, więc
+nadchodzący czytający ustępują, gdy w kolejce oczekuje piszący.
 
 ## Podmiana całych wartości — stan z przewagą odczytów {#swapping-whole-values-read-heavy-state}
 
 :::caution{title="`AtomicArc<T>` nie istnieje"}
-Moduł `core/sync/atomic.vr` zawiera `AtomicBool`, `AtomicInt`, `AtomicU8` …
-`AtomicU64` oraz `AtomicPtr<T>` — komórki skalarne i surowy wskaźnik. Nie ma
-atomowo podmienianego wskaźnika współdzielonego, więc nie istnieje ścieżka
-odczytu wolna od oczekiwania (wait-free) dla całej wartości.
+`core.sync.atomic` udostępnia `AtomicBool`, `AtomicInt`, `AtomicU8`,
+`AtomicU16`, `AtomicU32`, `AtomicU64` oraz `AtomicPtr<T>` — komórki
+skalarne i surowy wskaźnik. Nie istnieje atomowo podmienialny wskaźnik
+współdzielony, więc nie ma ścieżki odczytu wolnej od oczekiwania
+(wait-free) dla całej wartości.
 :::
 
-Biblioteka standardowa oferuje natomiast `RwLock<Shared<T>>`: czytający
+Biblioteka oferuje natomiast `RwLock<Shared<T>>`: czytający
 współdzielą dostęp, piszący podmienia uchwyt, a stara wartość pozostaje
-żywa tak długo, jak długo dowolny czytający trzyma swoje `Shared<_>`.
+żywa tak długo, jak długo dowolny czytający trzyma swoje `Shared<T>`.
 
 ```verum
+mount core.base.memory.Shared;
+mount core.sync.RwLock;
+
 let config = RwLock.new(Shared.new(Config.default()));
 
 // Czytający — współdzielony i tani, choć nie wait-free:
 {
-    let snapshot = config.read().clone();     // klonuje uchwyt, a nie obiekt Config
+    let snapshot = config.read().unwrap().clone(); // klonuje uchwyt Shared, nie Config
     process(&snapshot);
 }
 
 // Piszący — rzadko, podmienia cały uchwyt:
-let fresh = Config.new();          // konstruktor zadeklarowany powyżej na tej stronie
-*config.write() = Shared.new(fresh);
+let fresh = load_config();
+*config.write().unwrap() = Shared.new(fresh);
 ```
 
 Sklonowanie `Shared` wewnątrz strażnika odczytu i natychmiastowe
@@ -288,33 +356,45 @@ Utrzymuj małe zakresy wypożyczeń; kończ je (`drop(r);`) przed kolejnym
 `borrow_mut`. Możesz też przeprojektować kod, aby całkowicie uniknąć
 zagnieżdżonych mutacji.
 
-### Trzymanie strażnika `Mutex` przez punkt `.await` {#holding-a-mutex-guard-across-await}
+### Trzymanie strażnika `Mutex` przez `.await` {#holding-a-mutex-guard-across-await}
 
 ```verum
-let guard = cache.lock().await;
-let resp = Http.get(&url).await?;     // TRZYMA MUTEX podczas operacji I/O
-guard.insert(key, resp);
+// NIE RÓB TEGO — trzyma synchroniczną blokadę OS przez asynchroniczny punkt zawieszenia
+let mut guard = cache.get().lock().unwrap();
+let value = fetch_value(&url).await?;
+guard.insert(key, value);
 ```
 
-Wstrzymuje to wszystkich pozostałych wywołujących aż do zakończenia
-żądania HTTP. Przebuduj kod tak, aby wykonywać obliczenia poza blokadą:
+Wstrzymuje to każdego innego wywołującego aż do zakończenia I/O i może
+zakleszczyć wątek roboczy. Przebuduj kod tak, aby wykonywać obliczenia
+poza blokadą:
 
 ```verum
-let resp = Http.get(&url).await?;
-cache.lock().await.insert(key, resp);
+let value = fetch_value(&url).await?;
+cache.get().lock().unwrap().insert(key, value);
 ```
 
-### `Cell` dla typów innych niż `Copy` i `Clone` {#cell-for-non-copy-non-clone-types}
+### `Cell` dla typów dużych lub nieimplementujących `Clone` {#cell-for-large-or-non-clone-types}
 
-`Cell<Large>`, gdzie `Large: !Copy`, wymusza użycie `.take() + restore` —
-co jest niewygodne. Dla takich typów preferuj `RefCell`.
+`Cell<T>` wymaga `T: Clone`, a `.get()` klonuje przechowywaną wartość
+przy każdym odczycie. Dla dużych struktur lub typów nieimplementujących
+`Clone` preferuj `RefCell<T>`, aby czytający mogli wypożyczać `&T` w
+miejscu bez klonowania.
 
-### Panika w inicjalizatorze `OnceLock` {#oncelock-initialiser-panicking}
+### Panika w inicjalizatorze `OnceLock` a zwracanie `Err` {#oncelock-initialiser-panicking-vs-returning-err}
 
-Jeśli inicjalizator przekazany do `OnceLock.get_or_init` spanikuje,
-komórka **pozostaje niezainicjalizowana** — kolejne wywołanie ponowi próbę.
-Jeśli chcesz zachowania typu „trwały błąd”, użyj `OnceLock.get_or_try_init(|| ...)`
-i obsłuż `Err`.
+Jeśli domknięcie przekazane do `OnceLock.get_or_init` spanikuje,
+wewnętrzny obiekt `Once` przechodzi w stan `OnceState.Poisoned`, a
+kolejne wywołania `get_or_init` panikują z komunikatem
+`"Once initializer panicked"`. Jedynie dostęp wyłączny przez
+`OnceLock.take(&mut self)` resetuje komórkę do stanu
+niezainicjalizowanego.
+
+Jeśli inicjalizacja może się nie powieść w sposób odzyskiwalny i chcesz,
+aby późniejsi wywołujący mogli spróbować ponownie, użyj
+`OnceLock.get_or_try_init(|| ...)` i zwróć `Result.Err`: zwrócenie błędu
+resetuje komórkę do stanu niezainicjalizowanego, dzięki czemu kolejny
+wywołujący może podjąć próbę jeszcze raz.
 
 ## Zobacz także {#see-also}
 
@@ -323,7 +403,8 @@ i obsłuż `Err`.
 - **[`stdlib/sync`](/pl/docs/stdlib/sync)** — prymitywy bezpieczne wątkowo.
 - **[Współdzielenie stanu](/pl/docs/cookbook/shared-state)** — strategie
   współdzielenia między zadaniami.
-- **[Współdzielona własność](/pl/docs/cookbook/shared-ownership)** — `Shared`,
-  `Rc`, `Weak`.
-- **[language/memory-model](/pl/docs/language/memory-model)** — fundamenty
-  modelu własności, od których wewnętrzna mutowalność stanowi odstępstwo.
+- **[Współdzielona własność](/pl/docs/cookbook/shared-ownership)** —
+  `Shared`, `Weak`, `Heap`.
+- **[language/memory-model](/pl/docs/language/memory-model)** —
+  fundamenty modelu własności, od których wewnętrzna mutowalność stanowi
+  odstępstwo.

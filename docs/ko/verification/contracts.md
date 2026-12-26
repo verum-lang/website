@@ -4,7 +4,7 @@ title: "계약"
 description: "Verum 문서: 계약."
 locale: "ko"
 canonicalId: "verification/contracts"
-canonicalSha256: "89babe4124cec2d7"
+canonicalSha256: "e1d2c0fed440c1df"
 slug: "/ko/docs/verification/contracts"
 ---
 
@@ -27,11 +27,10 @@ SMT를 통해 해소하고 실패를 보고할 수 있는 전용 진입점입니
 
 Verum은 두 가지 동등한 형태의 계약 절을 허용합니다.
 
-**단독 형식(Bare form)** — 각 절 키워드가 시그니처의 독립된 줄에 단독으로
-위치합니다. 각 사전 조건은 고유한 `requires`를, 각 사후 조건은 고유한
-`ensures`를 사용합니다. 이는 표준 라이브러리와
-`vcs/specs/L1-core/proof/contracts/` 아래의 VCS 적합성 명세 전반에서
-사용되는 형식입니다.
+**단독 형식(Bare form)** — 각 절 키워드는 하나 이상의 쉼표로 구분된 술어를 도입합니다
+(`grammar/verum.ebnf`의 `requires_clause` / `ensures_clause`). 키워드를 독립된 줄에
+반복하는 것이 표준 라이브러리와 `vcs/specs/L1-core/proof/contracts/` 아래의
+VCS 적합성 명세 전반에서 사용되는 관례입니다.
 
 ```verum
 fn foo(...) -> T
@@ -44,7 +43,10 @@ fn foo(...) -> T
 }
 ```
 
-**`where` 형식** — 단일 `ensures`를 가진 한 줄 시그니처에 허용됩니다.
+단일 `requires` 또는 `ensures` 절에서 쉼표로 구분된 목록(예: `requires pre1, pre2`
+또는 `ensures post1, post2`)도 동일한 규칙으로 파싱되며 똑같이 논리곱으로 결합됩니다.
+
+**`where` 형식** — 사후 조건에 허용됩니다(`where ensures expr`):
 
 ```verum
 fn abs(x: Int) -> Int where ensures result >= 0 {
@@ -52,13 +54,8 @@ fn abs(x: Int) -> Int where ensures result >= 0 {
 }
 ```
 
-오늘날 컴파일러가 강제하는 두 가지 주의사항은 다음과 같습니다.
-
-1. `where requires`는 파싱되지 않습니다 — 독립된 시그니처 줄에 단독
-   `requires` 키워드를 사용하십시오.
-2. 각 사전 조건 / 사후 조건은 고유한 키워드를 가져야 합니다. 한 줄에
-   쉼표로 연결하는 방식(예: `requires a, b, c` 또는 `ensures x, y`)은
-   파싱에 실패합니다. 절마다 키워드를 반복하십시오.
+`where requires`는 파싱되지 않으므로 사전 조건은 항상 시그니처에 단독 `requires`
+키워드로 작성해야 합니다.
 
 ## `requires` — 사전 조건 {#requires-preconditions}
 
@@ -70,7 +67,8 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-다중 사전 조건: `requires` 키워드를 반복합니다(한 줄에 쉼표로 연결하지 않음).
+다중 사전 조건은 `requires` 키워드를 반복하거나, 하나의 `requires` 절에서
+술어를 쉼표로 구분하여 작성할 수 있습니다:
 
 ```verum
 fn middle(xs: &List<Int>, i: Int) -> Int
@@ -81,16 +79,15 @@ fn middle(xs: &List<Int>, i: Int) -> Int
 }
 ```
 
-모든 호출자는 모든 `requires` 절의 논리곱을 만족해야 합니다 — 이것이 이 절에서
-말하는 주장이지만, 현재 테스트된 상태로는 그대로 동작하지 않습니다.
-`fn divide(a: Int, b: Int) -> Int requires b != 0 { a / b }`를 리터럴 `0`
-인수로 호출하여 `verum verify`로 직접 검사했을 때, `divide`와 호출자 모두
-실패가 아닌 `Proved`를 보고했습니다. **여기에 있던 실행 기록은 수정되는 대신
-제거되었습니다** — 그 출력 형태(원시 반례가 포함된 함수별 보고서이지,
-소스 위치가 고정된 `error[...]` 블록이 아님)는 실제 `verum verify` 출력과
-전혀 맞지 않았고, 주장 자체도 재현되지 않으므로 "수정된" 기록을 보여주면
-통과하는 검사를 실패하는 것처럼 잘못 표현하게 됩니다. 호출자 측의 사전 조건
-충족이 실제로 강제되는지 여부는 문서화 누락이 아니라 미해결 질문입니다.
+의미상 `requires` 절은 피호출자 본문을 검증할 때 가설로 가정되며,
+호출자에게 기대되는 사전 조건을 명시합니다.
+
+:::note{title="현재 호출자 측 강제 적용 경계"}
+`verum verify`는 피호출자 본문을 검사할 때 `requires` 절을 가정하지만,
+임의의 호출 지점 전반에서 호출자 측의 `requires` 절 해소는 아직 일관되게
+강제되지 않습니다. 즉시 호출 지점 거부가 필요한 경우 매개변수에 정제 타입을
+직접 부착하거나(예: `b: Int { self != 0 }`) 호출을 명시적으로 가드하십시오.
+:::
 
 사전 조건은 정제 타입과 자연스럽게 합성됩니다. 위 코드는 다음과 동등합니다.
 
@@ -119,8 +116,9 @@ fn abs(x: Int) -> Int
 }
 ```
 
-각 `ensures` 키워드는 하나의 불리언 표현식을 받으며, 키워드를 반복하여
-여러 절을 논리곱으로 결합합니다. `result`는 반환 값을 가리킵니다.
+각 `ensures` 절은 하나 이상의 쉼표로 구분된 불리언 표현식을 허용하며,
+`ensures`를 반복하면 모든 사후 조건을 논리곱으로 결합합니다. `result`는
+반환 값을 가리킵니다.
 
 ## 루프 `invariant` 및 `decreases` {#loop-invariant-and-decreases}
 
@@ -152,7 +150,7 @@ fn parse_u32(s: Text) throws(ParseError) -> Int
     ensures result >= 0
     ensures result <= U32_MAX
 {
-    let n: Int64 = s.parse_int()?;
+    let n: Int = s.parse_int()?;
     if n < 0 || n > U32_MAX {
         throw ParseError.OutOfRange;
     }
@@ -198,8 +196,8 @@ type Stack<T> is protocol {
 
     fn pop(&mut self) -> Maybe<T>
         ensures match result {
-            Some(_) => self.len() == old(self.len()) - 1,
-            None    => self.len() == 0 && old(self.len()) == 0,
+            Maybe.Some(_) => self.len() == old(self.len()) - 1,
+            Maybe.None    => self.len() == 0 && old(self.len()) == 0,
         };
 };
 ```

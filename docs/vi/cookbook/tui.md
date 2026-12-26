@@ -3,7 +3,7 @@ title: TUI đơn giản với vòng lặp Elm
 description: "Model / update / view — bộ đếm tương tác với core.term."
 locale: "vi"
 canonicalId: "cookbook/tui"
-canonicalSha256: "a7f49f744395e277"
+canonicalSha256: "855502c851096642"
 slug: "/vi/docs/cookbook/tui"
 ---
 
@@ -109,7 +109,7 @@ Nhấn **Up** / **Down** (hoặc `+` / `-`) để thay đổi bộ đếm, **R**
 
 **3. `view`**. Hàm kết xuất thuần túy: trạng thái → `Frame` được vẽ. Các widget không trạng thái được kết xuất thông qua `f.render_widget(&widget, area)`, và các vùng hiển thị được phân chia bằng `core.term.layout`.
 
-Đầu vào từ terminal (bàn phím, chuột, thay đổi kích thước, dán, tiêu điểm) đi qua `handle_event(&self, event: Event) -> Maybe<Self.Msg>`. Các nguồn dựa trên thời gian và luồng sử dụng `subscriptions(&self) -> Subscription<Self.Msg>` với `core.term.app.subscription.interval(1.secs(), on_tick)`, `every`, `once`, `sub_from_stream` và `sub_batch`.
+Đầu vào từ terminal (bàn phím, chuột, thay đổi kích thước, dán, tiêu điểm) đi qua `handle_event(&self, event: Event) -> Maybe<Self.Msg>`. Các nguồn dựa trên thời gian và luồng sử dụng `subscriptions(&self) -> Subscription<Self.Msg>` với `core.term.app.subscription.{interval, every, once, from_stream, batch}` (được tái xuất từ `core.term.app` dưới tên `interval`, `every`, `once`, `sub_from_stream` và `sub_batch`).
 
 ### Phân lớp các widget {#layering-widgets}
 

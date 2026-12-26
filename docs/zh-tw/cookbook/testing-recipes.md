@@ -4,7 +4,7 @@ title: 測試實戰範例
 description: "Verum 文件：測試實戰範例。"
 locale: "zh-tw"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "744bf0514ae493f2"
+canonicalSha256: "05542559ca4d96ee"
 slug: "/zh-tw/docs/cookbook/testing-recipes"
 ---
 
@@ -59,13 +59,18 @@ fn matches_stdlib_sort(xs: List<Int>) {
 
 ```verum
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
-    List.with_capacity(len)        // `Bytes` 是 `List<Byte>` 的別名
+    let mut buf: List<Byte> = List.with_capacity(len);
+    for _ in 0..len {
+        buf.push(0 as Byte);
+    }
+    buf
 }
 
 @property
 fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
     let buf = buffer_for(len);
     assert_eq(buf.len(), len);
+    assert(buf.capacity() >= len);
 }
 ```
 
@@ -116,9 +121,17 @@ async fn fetch_completes_quickly() {
 ## 模擬上下文（相依注入） {#mocked-context-di}
 
 ```verum
+mount core.base.result.Error;
+mount core.context.standard.{Database, Logger};
+
 fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
     Logger.info(f"processing {id}");
-    let row = Database.query(f"select … where id = {id}")?;
+    let result = Database.query(
+        "select id, customer from orders where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"order {id} not found"))?;
     Order.from_row(&row)
 }
 
@@ -158,14 +171,12 @@ fn withdrawing_more_than_the_balance_panics() {
 }
 ```
 
-`catch_unwind` 是應該選用的原語，且它的回傳型別永遠是 `Result<T, PanicInfo>` — 絕不會是 `Result<T, Text>`。
+`catch_unwind` 會回傳 `Result<T, PanicInfo>` — 絕不會是 `Result<T, Text>` — 讓你能檢視所捕捉的 `PanicInfo`，並同時驗證會觸發 panic 與不會觸發 panic 的路徑。對於僅需確認是否發生 panic 且回傳 `Unit` 的簡單斷言，`core.base.panic.assert_panics(f)` 會直接委派給 `catch_unwind(f)`，並在 `f` 正常回傳時失敗。
 
-:::caution{title="捕捉 Panic 時的三個常見陷阱"}
-**`assert_panics` 永遠不會通過。** `core.base.panic.assert_panics` 看起來像是理所當然的選擇，但它原本要捕捉的 panic 卻會從它身上逃逸：會 panic 的函式主體會讓測試失敗，不會 panic 的函式主體則會讓斷言失敗。沒有任何函式主體能讓它通過。請改用 `catch_unwind`。
+:::caution{title="捕捉 Panic 時的兩個常見陷阱"}
+**執行期陷阱（trap）並非 panic。** `catch_unwind(|| { let _ = 10 / 0; })` **不會**回傳 `Err` — 除以零會在任何堆疊展開（unwind）開始前就以 `Division by zero` 直接中止。只有明確呼叫的 `panic(…)`（以及建立在其上的斷言輔助函式，包含 `assert` 與 `unreachable`）才能被捕捉。
 
-**執行期陷阱（trap）並非 panic。** `catch_unwind(|| { let _ = 10 / 0; })` **不會**回傳 `Err` — 除以零會在任何堆疊展開（unwind）開始前就以 `Division by zero` 直接中止。只有明確呼叫的 `panic(…)`（以及建立在其上的斷言輔助函式）才能被捕捉。
-
-**以陳述式結尾的閉包主體。** `|| { something_bad(); }` 無法繫結泛型的回傳型別，呼叫時會被拒絕並顯示 `expected '_', found 'Unit'`。請在區塊結尾明確加上 `()`，或直接將主體寫成運算式 — `|| something_bad()`。
+**以陳述式結尾的閉包主體。** 在泛型 `catch_unwind<T, F: fn() -> T>` 中，若閉包主體以分號結尾（`|| { something_bad(); }`），可能會無法推斷出 `T = Unit`。請在區塊結尾明確加上 `()`，或直接將主體寫成運算式 — `|| something_bad()`。
 :::
 
 ## 參數化迴歸測試 {#parametrised-regression}

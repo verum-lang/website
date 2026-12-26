@@ -4,7 +4,7 @@ title: "漸進式驗證"
 description: "Verum 文件：漸進式驗證。"
 locale: "zh-tw"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "4ef3fbfe54a0e5f2"
+canonicalSha256: "76f195c6927bff58"
 slug: "/zh-tw/docs/verification/gradual-verification"
 ---
 
@@ -24,7 +24,7 @@ Verum 中的驗證意圖會經過**兩個獨立的層級**。理解這兩層的�
 
 ### 第二層——運作策略（`VerifyStrategy`） {#layer-2-operational-strategy-verifystrategy}
 
-這是針對單一驗證義務的七向運作策略 `Runtime | Static | Formal | Fast | Thorough | Certified | Synthesize`，負責驅動*求解器（solver）*決策：選用哪個後端、逾時時間設定多積極、是否啟用多引擎競速（portfolio）、是否要求交叉驗證，以及是否將目標視為程式合成問題。定義於 `verum_smt::verify_strategy`；分派邏輯位於 `BackendSwitcher::solve_with_strategy`。
+這是針對單一驗證義務的十三策略列舉 `Runtime | Static | Fast | ComplexityTyped | Formal | Proof | Thorough | Reliable | Certified | CoherentStatic | CoherentRuntime | Coherent | Synthesize`，負責驅動*求解器與驗證*決策：選用哪個後端、逾時時間設定多積極、是否啟用多引擎競速（portfolio）、是否要求交叉驗證、是否強制執行運作連貫性，以及是否將目標視為程式合成問題。定義於 `verum_smt::verify_strategy`；分派邏輯位於 `BackendSwitcher::solve_with_strategy`。
 
 您撰寫的每一個 `@verify(strategy)` 屬性都會同時投影到*這兩個*層級——粗粒度梯度控制管線，細粒度策略控制求解器。
 
@@ -37,12 +37,12 @@ Verum 中的驗證意圖會經過**兩個獨立的層級**。理解這兩層的�
 | `runtime`           | 0              | Runtime  | 僅執行期斷言檢查；不使用 SMT | 原型開發、開發階段建置 |
 | `static`            | 1              | Static   | 靜態型別層級驗證；快速路徑上不呼叫求解器 | 預設快速路徑 |
 | `fast`              | 2              | Proof    | 使用 0.3× 逾時的能力路由器；`unknown` 不會阻擋建置 | 迭代開發 |
-| `complexity_typed`  | < ω (n)        | Proof    | 有界算術驗證（V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0）；多項式時間；CI 預算 ≤ 30 秒 | 密碼學協定、即時系統、嵌入式系統 |
+| `complexity_typed`  | 3              | Proof    | 有界算術驗證（V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0）；多項式時間；CI 預算 ≤ 30 秒 | 密碼學協定、即時系統、嵌入式系統 |
 | `formal`            | ω              | Proof    | 完整 SMT 驗證，由能力路由器挑選後端 | 建議的正式環境預設值 |
 | `proof`             | ω + 1          | Proof    | 使用者提供的策略區塊（tactic block）；由核心重新檢查。強於 SMT 且支援歸納法。 | 定理、基礎引理 |
 | `thorough`          | ω · 2          | Proof    | 2× 逾時的組合競速（portfolio race）——最先成功者勝出；強制要求 `decreases` / `invariant` / `frame` | 高難度驗證義務 |
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + 兩個求解器配接器必須同時回傳 UNSAT；任何分歧 → UNKNOWN | 關鍵程式碼、安全性稽核 |
-| `certified`         | ω · 2 + 2      | Proof    | `reliable` + 證書實體化、核心重檢、多格式匯出 | 安全性關鍵模組、外部稽核、`.verum-cert` 匯出 |
+| `certified`         | ω · 2 + 2      | Proof    | `reliable` + 交叉驗證與核心形成檢查（原生證書使用 `.vproof` / `verum-native/1`） | 安全性關鍵程式碼、經交叉驗證的稽核 |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α-證書 + 符號化 ε-宣告；複雜度為 `\|P\|·\|φ\|` 的多項式；CI ≤ 60 秒 | 弱連貫性；正式環境備援方案 |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-證書 + 執行期 ε-監控器；軌跡有界（trace-bounded）；CI ≤ 5 分鐘 | 混合連貫性；執行期監控 |
 | `coherent`          | ω · 2 + 5      | Proof    | 透過 108.T 橋接進行 α/ε 雙向檢查；單重指數時間；CI ≤ 30 分鐘 | 需要完整運作連貫性的安全關鍵程式碼 |
@@ -51,12 +51,12 @@ Verum 中的驗證意圖會經過**兩個獨立的層級**。理解這兩層的�
 **嚴格單調性。** ν-序數被固定為讓階梯維持嚴格單調遞增：
 
 ```text
-ν-rank:   0 < 1 < 2 < n<ω < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
+ν-rank:   0 < 1 < 2 < 3 < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
 strategy: runtime < static < fast < complexity_typed < formal < proof < thorough <
           reliable < certified < coherent_static < coherent_runtime < coherent < synthesize
 ```
 
-**連貫性三元組。** `coherent_*` 家族實作了定理 18.T1（運作連貫性）：對於具有屬性 `φ` 的程式 `P`，嚴格的 `coherent` 策略會同時驗證靜態 α-證書與針對對偶 `T_108(φ)` 的執行期 ε-監控器，只要任一側失敗或兩側結果不一致，便拒絕判定。多項式與軌跡有界變體則提供實務上的備援方案。完整語意請參見 VFE `foundational-extensions.md` §6。
+**連貫性三元組。** `coherent_*` 家族實作了定理 18.T1（運作連貫性）：對於具有屬性 `φ` 的程式 `P`，嚴格的 `coherent` 策略會同時驗證靜態 α-證書與針對對偶 `T_108(φ)` 的執行期 ε-監控器，只要任一側失敗或兩側結果不一致，便拒絕判定。多項式與軌跡有界變體則提供實務上的備援方案。關於標準程式庫載體型別與語意，請參見[運作連貫性](./coherence.md)。
 
 **`complexity_typed` 策略。** 將目標導向有界算術階層（bounded-arithmetic stratum，依 `core.math.frameworks.bounded_arithmetic` 涵蓋 V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0）。驗證時間相對於系統的複雜度類別為*多項式時間*，且弱 AFN-T 結果（定理 137.T）保證弱階層內無法實現 L_Abs——有界算術驗證嚴格弱於完整算術驗證，但換取了可預測且易於處理的效能預算。
 
@@ -131,23 +131,31 @@ solver_timeout_ms = 60000
 - **CBGR（基於權能與世代的參考）**：世代檢查省略、逃逸分析、參考層級提升（詳見 **[CBGR 內部機制](/zh-tw/docs/architecture/cbgr-internals#compile-time-analysis-suite)**）。
 - **精化型別檢查**：透過子型別規則檢查述詞；在快速路徑上不呼叫求解器。
 
-### `formal` / `proof` {#formal-proof}
+### `formal` {#formal}
 
 當精化或合約無法以語法方式消解時，編譯器會將其翻譯為 SMT-LIB 並透過**能力路由器**分派（參見 **[SMT 路由](/zh-tw/docs/verification/smt-routing)**）。路由器會依據義務所涉及的理論組合挑選配接器。
 
 驗證結果會以 SMT-LIB 指紋作為鍵值進行快取——只要函式或其相依項目未變動，證明便持續有效。編譯時間僅與*新增*驗證義務的數量呈線性成長。
 
+### `proof` {#proof}
+
+使用由使用者明確提供的 `proof { … }` / `proof by …` 策略區塊，並交由證明核心檢查，支援歸納法以及超越純自動化 SMT 消解的結構化步驟。
+
 ### `fast` {#fast}
 
 行為類似 `formal`，但求解器逾時時間縮減為基準值的 30%，且會略過非平凡策略（組合競速、證明擷取）。需要超過數百毫秒才能求解的目標會直接回傳「unknown」，而不會阻擋建置流程。
 
-### `thorough` / `reliable` {#thorough-reliable}
+### `thorough` {#thorough}
 
-並行競速執行可用的策略——直接 SMT、附帶量詞提示的 SMT、證明搜尋、同餘閉包（congruence closure）——並採用最先成功的結果。逾時時間為基準值的 2×。
+並行競速執行可用的策略——直接 SMT、附帶量詞提示的 SMT、證明搜尋、同餘閉包（congruence closure）——並採用最先成功的結果，同時強制要求 `decreases`、`invariant` 與 `frame` 規格。逾時時間為基準值的 2×。
+
+### `reliable` {#reliable}
+
+執行 `thorough` 且要求獨立的求解器配接器皆同意 `unsat`。後端之間的任何分歧皆會成為 `unknown`，而不會靜默採納單一側的結果。
 
 ### `certified` {#certified}
 
-執行 `thorough` *並且*以另一種正交驗證技術交叉驗證結果。兩條管線之間若出現任何分歧，將直接觸發強制建置錯誤。產出的證明會作為證書嵌入 VBC（Verum 位元組碼）封存檔中，並可匯出為 Coq、Lean、Dedukti 或 Metamath 格式。建議將此策略用於需要外部稽核的程式碼。
+執行 `reliable` 並透過正交驗證技術（`solve_cross_validate`）進行交叉驗證與核心形成檢查。兩條管線之間若出現任何分歧，將直接觸發強制建置錯誤。封閉的原生證明項透過 `verum check-proof`（`.vproof`）與可攜式 `verum-native/1` 檢查器進行檢查。請注意 `verum export` 支援 `typed-ir` 與 `owl2-fs`，並會在寫入任何輸出之前以結束代碼 `106` 拒絕外部證明輔助器格式（Lean、Coq、Agda、Dedukti、Metamath）——參見[證明匯出](./proof-export.md)。
 
 ### `synthesize` {#synthesize}
 
@@ -246,23 +254,23 @@ Framework-axiom trusted boundary
 |---------------------|------|
 | `infer`             | 給定一個 `CoreTerm` 與公理註冊表，回傳該項推論出的型別或具型別的 `KernelError`。 |
 | `verify_full`       | 給定一個 `CoreTerm` 與*預期*型別，確認 `infer` 的結果與預期型別一致。 |
-| `replay_smt_cert`   | 從 `SmtCertificate` 重新推導出可檢查的證明項；若證書無法重播則採取失效關閉（fail-closed）。 |
+| `replay_smt_cert`   | 驗證 `SmtCertificate` 封套（結構描述版本、已知後端、非空軌跡、規則標籤、義務雜湊），接著回傳 `Err(KernelError.UnsupportedSmtCertificate)`，因為不透明的求解器軌跡不會在核心內獨立重建或獲得信任。（`replay_smt_cert_with_obligation` 在呼叫 `replay_smt_cert` 之前會額外驗證預期的義務雜湊。） |
 
 每個進入點皆以唯讀方式接收型別上下文與公理註冊表作為輸入。
 
-此邊界帶來兩項重要意涵：
+此邊界直接導出兩項性質：
 
-1. **SMT 位於 TCB（可信計算基）之外。** 每個求解器配接器都會產出一份 `SmtCertificate`；核心會透過 `replay_smt_cert` 從證書重新推導出可檢查的證明項。若求解器因臭蟲產出虛假的「證明」，在此重播階段就會失敗——不可能滲透成為被接受的定理。
+1. **SMT 證書不受核心信任。** 由於 `replay_smt_cert` 在完成封套檢查後會無條件以 `Err(KernelError.UnsupportedSmtCertificate)` 拒絕不透明的求解器軌跡，SMT 結果無法靜默轉換為經核心檢查的證明項。僅由 SMT 消解的義務（`fast`、`formal`、`thorough`、`reliable` 以及由 SMT 支援的 `certified` 檢查）仍須信任 SMT 求解器與翻譯管線；獨立的核心准入需要透過 `infer` 與 `verify_full` 檢查封閉的原生證明項（`.vproof` / `verum-native/1`）。
 
-2. **策略位於 TCB 之外。** 每一個策略——包含全部 22 個內建策略——都會產出一個 `CoreTerm`，並交由核心重新檢查。有缺陷的策略可能建構失敗，或建構出型別錯誤的項，但永遠無法欺騙核心。
+2. **策略位於 TCB 之外。** 每一個建構 `CoreTerm` 的策略皆須將該項提交給核心進行型別檢查。有缺陷的策略可能建構失敗，或建構出型別錯誤的項，但永遠無法說服 `verum_kernel` 接受型別錯誤的推導。
 
-因此，明確的可信計算基精確地僅包含：
+因此，對於原生證明項驗證而言，明確的可信計算基包含：
 
 - 主機編譯器及其連結的相依項目（無可避免），
 - `verum_kernel::{check, infer, verify_full}` 迴圈及其子常式（`substitute`、`structural_eq`、宇宙規則），以及
 - 透過 `AxiomRegistry::register` 註冊的公理（每條皆附帶其 `FrameworkId` 歸屬）。
 
-其他所有子系統——詳述器（elaborator）、22 個策略、SMT 後端、立方 NbE 求值器、匯出器——即使存在臭蟲，也只會表現為「詳述器拒絕了合法程式」或「SMT 證書重播失敗」，而絕不會發生「錯誤定理被接受」的情況。
+對於改由 SMT 消解而非原生 `CoreTerm` 的義務，SMT 求解器後端與 `verum_smt::translate` 翻譯階段屬於這些義務信任邊界的一部分。完整的可信邊界說明請參見[架構 → 可信核心](/zh-tw/docs/architecture/trusted-kernel)。
 
 ## 沿著階梯向上推進 {#moving-up-the-ladder}
 
@@ -271,8 +279,8 @@ Framework-axiom trusted boundary
 1. 先以 `@verify(runtime)` 撰寫程式碼。
 2. 標註不變量；編譯器會回報在 `@verify(static)` 層級成功證明的項目。
 3. 為您關心的不變量補上 `ensures` / 精化型別，並加上 `@verify(formal)`。
-4. 對於難以證明的不變量，升級至 `@verify(thorough)`。
-5. 對於最關鍵的 0.01% 程式碼，使用 `@verify(certified)` 並審查匯出的證明。
+4. 對於難以證明的不變量，升級至 `@verify(thorough)` 或 `@verify(reliable)`。
+5. 對於最關鍵的 0.01% 程式碼，使用 `@verify(certified)` 進行交叉驗證檢查，透過 `verum check-proof` 重新檢查封閉的原生證明項，並使用 `verum audit` 稽核假設。
 
 ## `core.verify` 標準程式庫介面 {#the-core-verify-stdlib-surface}
 
@@ -283,6 +291,9 @@ Framework-axiom trusted boundary
 | `core.verify.level`         | [`VerificationLevel` 策略](../stdlib/verify.md#verification-levels) + `parse_level` / `to_annotation` / `requires_smt` / `allows_runtime_fallback` |
 | `core.verify.attempt`       | `ProofAttempt { Proven \| Failed(Text) \| Unattempted }` + `VerificationOutcome { ElideCheck \| EmitRuntimeCheck \| FallbackWithWarning(Text) \| HardFail(Text) }` + `evaluate_attempt` 策略分派 |
 | `core.verify.certificate`   | `CertificateSummary`（`verum_kernel::SmtCertificate` 封套欄位的唯讀檢視）+ `validate_schema` + `get_metadata` |
+| `core.verify.coherence`     | `CoherenceCert` 協定、`CoherenceVerdict { Decidable \| SemiDecidable \| Undecidable }`、`RoundTripWitness`、`IdentityCoherenceCert` 與 `verify_alpha_epsilon_correspondence`（參見[運作連貫性](./coherence.md)） |
+
+`core.verify` 下的後設理論驗證模組（`kernel_soundness`、`kernel_v0`、`kernel_self_soundness`、`codegen_soundness`、`separation_soundness`）是以限定路徑（qualified path）掛載，而非於 `core.verify.*` 傘狀命名空間重新匯出。
 
 若呼叫端想要套用與編譯器一致的「證明或退回（prove or fall-back）」語意，可呼叫 `evaluate_attempt(level, attempt) -> outcome`。結果對照表如下：
 

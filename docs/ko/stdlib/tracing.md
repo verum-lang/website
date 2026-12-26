@@ -5,7 +5,7 @@ status: partial
 status_detail: "식별자, 속성, 컨텍스트, 리소스, 스팬, 샘플러, 익스포터, 프로세서 및 종단 간 전달 파이프라인에 대한 인터프리터 적합성 스위트가 통과합니다. 사용자 정의 프로토콜 객체 단계, 배치 워커 런타임 경로 및 전체 네이티브 AOT 동등성은 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "0dcd60378cd4ee6d"
+canonicalSha256: "b12b722c065be23c"
 slug: "/ko/docs/stdlib/tracing"
 ---
 
@@ -251,7 +251,20 @@ span.end();
 
 ### 구조화된 파이프라인 오류 {#structured-pipeline-errors}
 
-`TraceExportResult`는 `Success | Failure(ExportError)`이며 `is_success()`, `is_failure()` 및 첫 번째 실패를 유지하는 `combine(other)`를 가집니다. `ExportError`는 `kind: ExportErrorKind`(`Timeout`, `Transport`, `Serialization`, `QueueFull`, `ShutDown`, `Internal`), `message: Text`, `retryable: Bool`(`timeout`, `transport`, `queue_full` 생성자는 `retryable = true`, `serialization`, `shut_down`, `internal`은 `retryable = false`)을 담습니다.
+`TraceExportResult`는 `Success | Failure(ExportError)`이며 `is_success()`, `is_failure()`, `clone()` 및 첫 번째 실패를 유지하는 `combine(other)`를 가집니다.
+
+`ExportErrorKind`는 내보내기 실패를 분류하며 `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다:
+
+| 배리언트 | `Display` | `Debug` | 기본 `retryable` 생성자 |
+| --- | --- | --- | :---: |
+| `Timeout` | `"timeout"` | `"Timeout"` | `ExportError.timeout(msg)` (`true`) |
+| `Transport` | `"transport"` | `"Transport"` | `ExportError.transport(msg)` (`true`) |
+| `Serialization` | `"serialization"` | `"Serialization"` | `ExportError.serialization(msg)` (`false`) |
+| `QueueFull` | `"queue-full"` | `"QueueFull"` | `ExportError.queue_full()` (`true`) |
+| `ShutDown` | `"shut-down"` | `"ShutDown"` | `ExportError.shut_down()` (`false`) |
+| `Internal` | `"internal"` | `"Internal"` | `ExportError.internal(msg)` (`false`) |
+
+`ExportError`는 `kind: ExportErrorKind`, `message: Text`, `retryable: Bool`을 담고 있습니다(`kind()`, `message()`, `is_retryable()`, `clone()` 및 `ExportError.new(kind, message, retryable)`을 통해 접근 가능). `ExportError`는 `Display`, `Debug`, `PartialEq`, `Eq`를 구현하며, `Display`와 `Debug`는 모두 `export error [<kind>, <retryable|permanent>]: <message>` 형식으로 포맷되고 동등성은 `(kind, message, retryable)`을 구조적으로 비교합니다.
 
 ## W3C Trace Context 전파 (`core.tracing.propagation`) {#w3c-trace-context-propagation-core-tracing-propagation}
 

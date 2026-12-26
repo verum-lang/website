@@ -4,7 +4,7 @@ title: LSP
 description: Giao thức Máy chủ Ngôn ngữ 3.17 — chẩn đoán, hoàn thành mã, hiển thị thông tin khi di chuột, phản ví dụ kiểu tinh chỉnh, gợi ý CBGR.
 locale: "vi"
 canonicalId: "tooling/lsp"
-canonicalSha256: "46f5e4da64985a4c"
+canonicalSha256: "cd6d86c966da07cc"
 slug: "/vi/docs/tooling/lsp"
 ---
 
@@ -216,16 +216,17 @@ Tô sáng cú pháp chi tiết dựa trên phân tích tĩnh:
 - Phân biệt các biến **không dùng** / bị đột biến / đã bị di chuyển.
 - Tô màu khác biệt cho **các tham chiếu mang quyền năng**.
 - Chỉ báo các nhánh mã **đã kiểm chứng** so với chưa kiểm chứng.
-- Sắc thái khác nhau cho hàm **thuần túy** so với hàm có tác dụng phụ.
+- Sắc thái khác nhau cho hàm **thuần túy** so với hàm sử dụng ngữ cảnh hoặc có tác dụng phụ.
 
 ## Cấu hình {#configuration}
 
 Máy chủ tuân thủ mọi tham số cấu hình mà máy khách gửi qua
 `initializationOptions` (lúc khởi động) **và** qua
-`workspace/didChangeConfiguration` (trực tiếp, không cần khởi động lại). Tiện ích mở rộng
-VS Code nối các khóa này trực tiếp tới các thiết lập `verum.lsp.*` / `verum.cbgr.*` /
-`verum.verification.*` / `verum.lint.*` / `verum.fmt.*` — chỉnh sửa
-`settings.json` và máy chủ sẽ tiếp nhận thay đổi ngay lập tức.
+`workspace/didChangeConfiguration` (trực tiếp, không cần khởi động lại). Các
+đối tượng lồng nhau
+`{ "verum": { "lsp": {...}, "cbgr": {...}, "verification": {...}, "lint": {...}, "fmt": {...} } }`
+được đẩy qua `workspace/didChangeConfiguration` được làm phẳng vào cùng các
+khóa `LspConfig` trình bày bên dưới.
 
 ### Các khóa `initializationOptions` {#initializationoptions-keys}
 
@@ -236,7 +237,7 @@ VS Code nối các khóa này trực tiếp tới các thiết lập `verum.lsp.
 | `showCounterexamples` | bool | `true` | Bao gồm phản ví dụ cụ thể trong chẩn đoán. |
 | `maxCounterexampleTraces` | int | `5` | Giới hạn số bước vết thực thi trong một phản ví dụ. |
 | `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | Chiến lược kiểm chứng độc lập với bộ giải cho xác thực kiểu tinh chỉnh tại con trỏ (`"disabled"` tắt các truy vấn worker và trả về `unknown`). |
-| `verificationTimeout` | int (ms) | `50` | Thời gian chờ kiểm chứng cho mỗi truy vấn khi xác thực trực tiếp tại con trỏ. |
+| `verificationTimeout` | int (ms) | `50` | Thời gian chờ kiểm chứng cho mỗi truy vấn khi xác thực trực tiếp tại con trỏ (cũng chấp nhận bí danh `smtTimeout`). |
 | `cacheValidationResults` | bool | `true` | Lưu đệm các truy vấn kiểm chứng để các kiểu tinh chỉnh không đổi không chạy lại. |
 | `cacheTtlSeconds` | int | `300` | Thời gian sống (TTL) của mục trong bộ nhớ đệm. |
 | `cacheMaxEntries` | int | `1000` | Dung lượng bộ nhớ đệm. Khi thu nhỏ kích thước, các mục cũ nhất bị đẩy ra. |
@@ -244,11 +245,12 @@ VS Code nối các khóa này trực tiếp tới các thiết lập `verum.lsp.
 | `cbgrShowOptimizationHints` | bool | `false` | Gợi ý nội tuyến CBGR tùy chọn bật (nhãn `0ns` / `~1.5ns`). |
 | `verificationShowCostWarnings` | bool | `true` | Phát hành chẩn đoán khi một hàm kiểm chứng chậm. |
 | `verificationSlowThresholdMs` | int | `5000` | Ngưỡng mà vượt qua đó một hàm được tính là "chậm". |
-| `lint.enabled` | bool | `true` | Chạy `verum lint` trên các tài liệu đã lưu trong quá trình phát hành chẩn đoán. |
-| `lint.profile` | string \| null | `null` | Tùy chọn `--profile NAME` được chuyển tiếp tới `verum lint`. |
-| `lint.binary` | string \| null | `null` | Đường dẫn tường minh tới tệp nhị phân `verum` để chạy lint (`null` dùng `PATH`). |
-| `fmt.enabled` | bool | `true` | Định tuyến `textDocument/formatting` qua `verum fmt` (`false` quay về trình định dạng trong LSP). |
-| `fmt.binary` | string \| null | `null` | Đường dẫn tường minh tới tệp nhị phân `verum` để định dạng (`null` dùng `PATH`). |
+| `lint.enabled` | bool | `true` | Chạy `verum lint` trên các tài liệu đã lưu trong quá trình phát hành chẩn đoán (bí danh phẳng: `lintEnabled`). |
+| `lint.profile` | string \| null | `null` | Tùy chọn `--profile NAME` được chuyển tiếp tới `verum lint` (bí danh phẳng: `lintProfile`). |
+| `lint.binary` | string \| null | `null` | Đường dẫn tường minh tới tệp nhị phân `verum` để chạy lint (`null` dùng `PATH`; bí danh phẳng: `lintBinary`). |
+| `fmt.enabled` | bool | `true` | Định tuyến `textDocument/formatting` qua `verum fmt` (`false` quay về trình định dạng trong LSP; bí danh phẳng: `fmtEnabled`). |
+| `fmt.binary` | string \| null | `null` | Đường dẫn tường minh tới tệp nhị phân `verum` để định dạng (`null` dùng `PATH`; bí danh phẳng: `fmtBinary`). |
+| `libraryRoots` | Record\<string, string\> | `{}` | Bản đồ khởi động tùy chọn từ tên cog tới thư mục gốc nguồn tuyệt đối cho các thư viện nguồn. |
 
 Máy chủ áp dụng các khóa này một lần vào thời điểm `initialize` và áp dụng lại
 mỗi khi thấy `workspace/didChangeConfiguration`. Bộ nhớ đệm
@@ -259,6 +261,10 @@ cho phép. Lưu ý rằng `verum_lsp` đọc cấu hình từ LSP
 
 ### Ghi đè phía trình soạn thảo (VS Code) {#editor-side-overrides-vs-code}
 
+Tiện ích mở rộng VS Code đóng góp các thiết lập `verum.*` này trong `settings.json`
+và chuyển tiếp các khóa hướng tới máy chủ khi khởi động cũng như khi cấu hình
+thay đổi trực tiếp:
+
 ```json
 {
   "verum.lsp.serverPath": "verum",
@@ -266,22 +272,25 @@ cho phép. Lưu ý rằng `verum_lsp` đọc cấu hình từ LSP
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.verificationEngine": "auto",
-  "verum.lsp.verificationTimeout": 50,
+  "verum.lsp.smtTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000,
-  "verum.lint.enabled": true,
-  "verum.lint.profile": null,
-  "verum.lint.binary": null,
-  "verum.fmt.enabled": true,
-  "verum.fmt.binary": null
+  "verum.verification.slowThresholdMs": 5000
 }
 ```
+
+:::note{title="Lược đồ VS Code so với đầy đủ tùy chọn khởi tạo LSP"}
+`verum.lsp.smtTimeout` được chuyển tiếp dưới dạng `smtTimeout` (mà `verum lsp`
+chấp nhận song song với `verificationTimeout`). Các khóa phía máy chủ bổ sung
+`verificationEngine`, `verificationTimeout`, `lint.*`, `fmt.*`, và
+`libraryRoots` được `verum lsp` tiếp nhận trực tiếp qua LSP
+`initializationOptions` (ví dụ trong Neovim hoặc các máy khách LSP tùy chỉnh)
+thay vì được khai báo làm thiết lập trong tệp kê khai của tiện ích mở rộng VS Code.
+:::
 
 ### Các phương thức JSON-RPC `verum/*` tùy chỉnh — kiến trúc {#custom-verum-json-rpc-methods-architecture}
 
@@ -330,18 +339,18 @@ Các tính năng dành riêng cho tiện ích mở rộng VS Code:
 
 ```lua
 require('lspconfig').verum.setup{
-  cmd = {'verum', 'lsp'},
-  filetypes = {'verum'},
-  root_dir = require('lspconfig.util').root_pattern('verum.toml'),
-  settings = {
-    verum = {
-      verify = { strategy = "static" },
-      inlayHints = {
-        refinements = true,
-        cbgr = true,
-        contexts = true,
-      },
-    },
+  cmd = { 'verum', 'lsp' },
+  filetypes = { 'verum' },
+  root_dir = require('lspconfig.util').root_pattern('Verum.toml', 'verum.toml'),
+  init_options = {
+    enableRefinementValidation = true,
+    validationMode = 'quick',
+    verificationEngine = 'auto',
+    verificationTimeout = 50,
+    showCounterexamples = true,
+    cbgrShowOptimizationHints = false,
+    lint = { enabled = true },
+    fmt = { enabled = true },
   },
 }
 

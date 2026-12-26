@@ -1,28 +1,28 @@
 ---
-title: "İşlemsel tutarlılık (VVA-6 standart kütüphane önizlemesi)"
+title: "İşlemsel tutarlılık (VVA-6 standart kütüphane yüzeyi)"
 sidebar_position: 20
-description: "Verum belgeleri: İşlemsel tutarlılık (VVA-6 standart kütüphane önizlemesi)."
+description: "α-cert / ε-cert işlemsel tutarlılığı için standart kütüphane taşıyıcıları, üç değerli karar verilebilirlik hükümleri ve doğrulama düzeyleri."
 locale: "tr"
 canonicalId: "verification/coherence"
-canonicalSha256: "26eb6cd71c3339b1"
+canonicalSha256: "57d4b9c9585abee3"
 slug: "/tr/docs/verification/coherence"
 ---
 
-# İşlemsel tutarlılık (VVA-6 standart kütüphane önizlemesi, M4.E) {#operational-coherence-vva-6-stdlib-preview-m4-e}
+# İşlemsel tutarlılık (VVA-6 standart kütüphane yüzeyi) {#operational-coherence-vva-6-stdlib-surface}
 
-VVA Bölüm B'nin **VVA-6** kısmı, α-cert ⟺ ε-cert karşılığına
-(MSFS §10 + Diakrisis 18.T₁ / 18.T₂ / 18.T₃ içindeki AC/OC ikiliği)
-karar veren bir çekirdek kuralı gerektirir. Tam çekirdek kuralı
-çekirdek katmanında ön baskı nedeniyle engellenmiştir; **M4.E**,
-çekirdek kuralı indiğinde kenetleneceği standart kütüphane tarafı
-yüzeyini sunar.
+VVA Bölüm B'nin **VVA-6** kısmı, α-sertifikaları ile ε-sertifikalarını
+ilişkilendiren bir işlemsel tutarlılık disiplini tanımlar (MSFS §10 ve
+Diakrisis 18.T₁ / 18.T₂ / 18.T₃ içindeki AC/OC ikiliği). Çekirdek düzeyindeki
+tam karar kuralı henüz beklemede olsa da standart kütüphane; hem kullanıcı
+kodunun hem de denetim gezgininin tükettiği türlendirilmiş taşıyıcı
+protokolünü, gidiş-dönüş tanık temsilini, üç değerli karar verilebilirlik
+hükmünü ve doğrulama düzeyi yüzeyini sunar.
 
-## Üç stratejili doğrulama merdiveni {#three-strategy-verify-ladder}
+## Doğrulama merdivenindeki tutarlı stratejiler {#coherent-strategies-on-the-verification-ladder}
 
-İlgili `@verify(...)` stratejileri Rust tarafına
-(`verum_ast::attr::VerificationMode`) hâlihazırda inmiştir ve şimdi
-Verum standart kütüphanesinde (`core/verify/level.vr::VerificationLevel`)
-yansıtılmaktadır:
+Üç işlemsel tutarlılık stratejisi, derleyici AST'sinde
+(`verum_ast::attr::VerificationMode`) ve standart kütüphanede
+(`core.verify.level.VerificationLevel`) özdeş biçimde tanımlanmıştır:
 
 | Strateji | ν | Davranış |
 |---|:-:|---|
@@ -30,25 +30,30 @@ yansıtılmaktadır:
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + çalışma zamanı ε-izleyicisi. İz sınırlı; ≤ 5 dk |
 | `@verify(coherent)` | ω·2+5 | α/ε çift yönlü denetim (katı). Tekil üstel; ≤ 30 dk |
 
-M4.E öncesinde standart kütüphane `VerificationLevel` yalnızca 9 temel
-stratejiye sahipti; Coherent üçlüsü yalnızca Rust tarafında yaşıyordu ve
-bu da standart kütüphane ile Rust arasında bir sapma yaratıyordu. M4.E
-sonrasında her iki taraf da 12 varyant üzerinde uzlaşır
-(Runtime / Static / Fast / Formal / Proof / Thorough / Reliable /
-Certified / **CoherentStatic / CoherentRuntime / Coherent** /
-Synthesize).
+Her iki taraf da 12 doğrulama düzeyi varyantının tamamını sunar (`Runtime`,
+`Static`, `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
+`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`).
 
-Yeni `requires_coherence_checker(level)` yüklemi, düzey üç Coherent
-varyanttan biriyse `true` döndürür — standart portföy yerine işlemsel
-tutarlılık denetleyicisine yönlendirmek için `verum_smt::coherence`
-SMT dağıtım çatalı tarafından kullanılır.
+`requires_coherence_checker(level)` yüklemi, yalnızca `level` üç Coherent
+varyanttan biriyse `true` döndürür ve doğrulama dağıtımının
+(`verum_smt::coherence`) işlemsel tutarlılık yükümlülüklerini standart SMT
+portföyünden ayrı olarak yönlendirmesine olanak tanır.
 
 ## `core/verify/coherence.vr` — standart kütüphane yüzeyi {#core-verify-coherence-vr-stdlib-surface}
 
-Modül şunları sunar:
+`core.verify.coherence` modülü gidiş-dönüş tanığını, hüküm sınıflandırıcısını,
+çift yönlü taşıyıcı protokolünü, yardımcı izdüşümleri ve özdeşlik başvuru
+örneğini dışa aktarır:
 
 ```verum
 mount core.verify.coherence;
+
+// Diakrisis 108.T gidiş-dönüş özdeşliği için kurucu tanık:
+// α → ε(α) → α(ε(α)) ≃ α ve ikilisi ε → α(ε) → ε(α(ε)) ≃ ε.
+@derive(Clone)
+public type RoundTripWitness is
+    | Identity
+    | Explicit { alpha_tag: Text, epsilon_tag: Text };
 
 // α-cert ⟺ ε-cert karşılığı için üç değerli sınıflandırıcı.
 public type CoherenceVerdict is
@@ -56,11 +61,17 @@ public type CoherenceVerdict is
     | SemiDecidable { public bound: Text }
     | Undecidable { public reason: Text };
 
+public pure fn coherence_verdict_is_decidable(v: CoherenceVerdict) -> Bool;
+public pure fn coherence_verdict_tag(v: CoherenceVerdict) -> Text;
+
 public type CoherenceCert is protocol {
     fn theorem_identifier(&self) -> Text;
     fn articulation_witness(&self) -> &Articulation;
     fn enactment_witness(&self) -> &Enactment;
-    pure fn is_round_trip_id(&self) -> Bool;
+    pure fn round_trip_witness(&self) -> Maybe<RoundTripWitness>;
+    pure fn is_round_trip_id(&self) -> Bool {
+        self.round_trip_witness() is Maybe.Some(_)
+    }
     pure fn verdict(&self) -> CoherenceVerdict;
 };
 
@@ -71,48 +82,65 @@ public pure fn verify_alpha_epsilon_correspondence<C: CoherenceCert>(
 public pure fn cert_is_production_ready<C: CoherenceCert>(cert: &C) -> Bool;
 ```
 
+`CoherenceVerdict` ayrıca `PartialEq`, `Eq`, `Display` ve `Debug`
+uygulamalarını içerir.
+
+### `RoundTripWitness` varyantları {#roundtripwitness-variants}
+
+* **`RoundTripWitness.Identity`** — α-cert ve ε-cert'in inşa gereği örtüştüğü
+  durumlar için (örneğin kendiliğinden türetilmiş `epsilon(α)` icraları)
+  aşikar kurucu özdeşlik tanığı.
+* **`RoundTripWitness.Explicit { alpha_tag, epsilon_tag }`** — gidiş-dönüş
+  eşdeğerliğini kuran eşleştirilmiş artikülasyon ve icra etiketlerini taşıyan
+  açık tanık.
+
 ### `CoherenceVerdict` varyantları {#coherenceverdict-variants}
 
-* **`Decidable`** — sonlu biçimde aksiyomlaştırılmış teorem; α/ε her
-  ikisi de Diakrisis 18.T₂ uyarınca tekil üstel zamanda sonlanır. Bu,
-  derlemdeki `audit-reports/round-trip.json` dosyasının "üretime hazır"
-  bir satır için beklediği karardır.
-* **`SemiDecidable { bound }`** — yarı karar yordamı vardır ancak
-  tekdüze bir sonlanma sınırı yoktur. Yaygın durum: çerçeve
-  aksiyomlaştırması erişilemez bir kardinali kapsar (Lurie HTT,
-  Schreiber DCCT). `bound`, yarı karar yordamının biçimini açıklayan
-  bir atıf metnidir.
-* **`Undecidable { reason }`** — α-cert / ε-cert karşılığı genel
-  olarak karar verilemezdir. Yaygın durum: ayar-eşdeğerlik
-  denetleyicisinin co-RE olduğu sınıflandırıcı-yığına duyarlı MSFS
-  teoremleri.
+* **`CoherenceVerdict.Decidable`** — sonlu biçimde aksiyomlaştırılmış teorem;
+  α/ε her ikisi de Diakrisis 18.T₂ uyarınca tekil üstel zamanda sonlanır.
+  Üretime hazır bir tutarlılık satırı için beklenen hüküm budur.
+* **`CoherenceVerdict.SemiDecidable { bound }`** — tekdüze bir sonlanma sınırı
+  olmaksızın bir yarı karar yordamı mevcuttur (örneğin Lurie HTT veya
+  Schreiber DCCT gibi erişilemez bir kardinali kapsayan çerçeve
+  aksiyomlaştırmaları). `bound`, yarı karar yordamının biçimini açıklayan
+  atıf metnini taşır.
+* **`CoherenceVerdict.Undecidable { reason }`** — α-cert / ε-cert karşılığı
+  genel olarak karar verilemezdir (örneğin ayar-eşdeğerlik denetiminin co-RE
+  olduğu sınıflandırıcı-yığına duyarlı MSFS teoremleri).
+
+`coherence_verdict_is_decidable` yalnızca `CoherenceVerdict.Decidable` için
+`true` döndürür. `coherence_verdict_tag`, yapılandırılmış denetim çıktısı
+için `"Decidable"`, `"SemiDecidable"` veya `"Undecidable"` üretir.
 
 ### `CoherenceCert` erişimcileri {#coherencecert-accessors}
 
-Her erişimci sertifikayı ödünç alır. Artikülasyon ve icraya yapılan
-başvurular bu ödünç almaya bağlı kalır. Hem somut bir sertifika hem de
-ödünç alınmış bir `dyn CoherenceCert` sınıflandırmayı destekler.
-Uygulamalar `is_round_trip_id` ve `verdict` işlevlerini saf tutmalıdır.
-İlk doğrulama işlevi sertifikanın bildirilen kararını döndürür.
-Hazır olma denetimi hem bir gidiş-dönüş özdeşliği hem de karar
-verilebilir bir karar gerektirir.
+Her erişimci sertifikayı ödünç alır; artikülasyon ve icraya yapılan
+başvurular bu ödünç almaya bağlı kalır. Hem somut sertifikalar hem de
+ödünç alınmış `dyn CoherenceCert` değerleri sınıflandırmayı destekler.
+Uygulamalar `round_trip_witness`, `is_round_trip_id` ve `verdict`
+işlevlerini saf tutmalıdır.
+
+`verify_alpha_epsilon_correspondence` sertifikanın bildirilen hükmünü
+döndürür; `cert_is_production_ready` ise hem mevcut bir gidiş-dönüş tanığı
+(`is_round_trip_id()`) hem de bir `CoherenceVerdict.Decidable` hükmü
+gerektirir.
 
 | Erişimci | Döndürdüğü | Neyi sertifikalar |
 |---|---|---|
 | `theorem_identifier()` | `Text` | Sertifikalanmış teorem için kararlı tanımlayıcı (denetim gezginleri tarafından çapraz başvuru için kullanılır) |
 | `articulation_witness()` | `&Articulation` | AC tarafı α-cert izdüşümü (çerçeve + atıf) |
 | `enactment_witness()` | `&Enactment` | DC tarafı ε-cert izdüşümü (türetilen α + ε) |
-| `is_round_trip_id()` | `Bool` | `α(ε(α)) ≃ α` VE `ε(α(ε)) ≃ ε` (Diakrisis 16.T₁₀ + 108.T) sağlandığında `true` |
+| `round_trip_witness()` | `Maybe<RoundTripWitness>` | `α(ε(α)) ≃ α` ve `ε(α(ε)) ≃ ε` için kurucu tanık; gidiş-dönüş tanığı kurulmadığında `Maybe.None` |
+| `is_round_trip_id()` | `Bool` | Türetilmiş sorgu: `round_trip_witness()` sonucu `Maybe.Some(_)` olduğunda `true` |
 | `verdict()` | `CoherenceVerdict` | Üç değerli karar verilebilirlik sınıflandırması |
 
 ## Somut başvuru örneği {#concrete-reference-instance}
 
-`IdentityCoherenceCert`, aşikâr biçimde tutarlı olan özdeşlik durumu
-— yani α-cert ve ε-cert değerleri özdeş olan teoremler (örneğin VVA
-§11.3 uyarınca ε değerinin kendiliğinden türetilmiş `epsilon(α)`
-olduğu ve `α(epsilon(α)) = α` eşitliğinin Diakrisis 108.T
-kendiliğinden türetilmiş gidiş-dönüşü olduğu teoremler) — için hazır
-örnektir:
+`IdentityCoherenceCert`, α-cert ve ε-cert değerleri örtüşen teoremler için
+— örneğin VVA §11.3 uyarınca ε değerinin kendiliğinden türetilmiş
+`epsilon(α)` olduğu ve `α(epsilon(α)) = α` eşitliğinin Diakrisis 108.T
+kendiliğinden türetilmiş gidiş-dönüşü olduğu teoremler — aşikâr biçimde
+tutarlı özdeşlik durumunun hazır örneğidir:
 
 ```verum
 public fn identity_coherence_cert(
@@ -122,33 +150,32 @@ public fn identity_coherence_cert(
 ) -> IdentityCoherenceCert;
 ```
 
-Bu örnek her zaman `is_round_trip_id() == true` ve `verdict() == Decidable`
-bildirir — kendiliğinden türetilmiş icralar Diakrisis 18.T₂ tarafından
-sonlu biçimde aksiyomlaştırılmıştır.
+`IdentityCoherenceCert`; `round_trip_witness()` üzerinden
+`Maybe.Some(RoundTripWitness.Identity)`, `is_round_trip_id()` üzerinden
+`true` ve `verdict()` üzerinden `CoherenceVerdict.Decidable` döndürür.
 
-## Mimari not — çekirdek kuralı kenetlenmesi {#architectural-note-kernel-rule-docking}
+## Denetim gezgini ve çekirdek kuralı sınırı {#audit-walker-and-kernel-rule-boundary}
 
-M4.E öncesinde MSFS / Diakrisis derlemindeki ilgili `@verify(coherent)`
-işaretçileri, her satır için `Status::Pending` bildiren
-`verum audit --coherent` üzerinden dağıtılıyordu — denetim yüzeyi,
-standart kütüphane taşıyıcısından önce sunulmuştu. M4.E sonrasında:
+`verum audit --coherent` (ve `--format json`), proje bildirimlerini
+`@verify(coherent)`, `@verify(coherent_static)` ve
+`@verify(coherent_runtime)` ek açıklamaları için tarar. Çekirdek düzeyindeki
+çift yönlü karşılık kuralı henüz beklemedeyken denetim gezgini eşleşen her
+bildirimi `"status": "Pending"` ile listeler:
 
-1. Taşıyıcı protokol yerindedir.
-2. Somut örnekler kullanıcı kodu tarafından oluşturulabilir.
-3. Çekirdek kuralı indiğinde denetim gezgini karar verilebilirliği
-   düzgün biçimde sınıflandırabilir.
+```bash
+verum audit --coherent
+verum audit --coherent --format json
+```
 
-VVA-6'nın tam çekirdek kuralı indiğinde (ön baskı bağımlılığı),
-`verify_alpha_epsilon_correspondence` saf işlevi çekirdek tarafından
-yeniden denetlenen bir yargıya dönüşür. Kural öncesinde denetim
-gezgininin üzerine dağıtım yaptığı standart kütüphane biçimli yüzeydir;
-kural sonrasında ise her çağrı noktasında çekirdek yeniden denetimli
-aynı işlev olarak kalır.
+Kullanıcı kodu bugün `core.verify.coherence` aracılığıyla somut
+`CoherenceCert` örnekleri oluşturabilir ve `verify_alpha_epsilon_correspondence`,
+çekirdek tarafından yeniden denetlenen karşılık denetiminin kenetleneceği
+kararlı çağrı noktası imzasını sağlar.
 
-## `core/verify/level.vr` — genişletilmiş VerificationLevel {#core-verify-level-vr-extended-verificationlevel}
+## `core/verify/level.vr` — `VerificationLevel` {#core-verify-level-vr-verificationlevel}
 
-Verum standart kütüphanesindeki `VerificationLevel` enumu M4.E ile
-9'dan 12 varyanta genişletildi:
+`core.verify.level.VerificationLevel`, 12 doğrulama stratejisinin tamamını
+monoton ν-ordinal sırasında sunar:
 
 ```verum
 public type VerificationLevel is
@@ -160,16 +187,17 @@ public type VerificationLevel is
     | Thorough         // ν = ω·2
     | Reliable         // ν = ω·2+1
     | Certified        // ν = ω·2+2
-    | CoherentStatic   // ν = ω·2+3  (YENİ M4.E)
-    | CoherentRuntime  // ν = ω·2+4  (YENİ M4.E)
-    | Coherent         // ν = ω·2+5  (YENİ M4.E)
+    | CoherentStatic   // ν = ω·2+3
+    | CoherentRuntime  // ν = ω·2+4
+    | Coherent         // ν = ω·2+5
     | Synthesize;      // ν ≤ ω·3+1
 ```
 
-`level.vr` içindeki tüm eşleme blokları yeniden tükendi (`parse_level`,
-`to_annotation`, `nu_omega_coeff`, `nu_finite_offset`,
-`emits_certificate`). Yeni `requires_coherence_checker` yüklemi üç
-Coherent varyant için `true` döndürür:
+`core/verify/level.vr` içindeki tüm izdüşüm yardımcıları (`parse_level`,
+`to_annotation`, `nu_omega_coeff`, `nu_finite_offset`, `nu_render`,
+`requires_smt`, `allows_runtime_fallback`, `emits_certificate`,
+`requires_coherence_checker` ve `is_stricter_than`) 12 varyantın tamamını
+işler:
 
 ```verum
 public fn requires_coherence_checker(level: VerificationLevel) -> Bool {
@@ -182,18 +210,21 @@ public fn requires_coherence_checker(level: VerificationLevel) -> Bool {
 }
 ```
 
-`emits_certificate` de güncellendi — `Coherent` artık `true` bildirir
-(bir `CoherenceCert` üretir); `CoherentStatic` / `CoherentRuntime` ise
-`false` bildirir (yalnızca SMT kararı / iz sınırlı).
+`emits_certificate` içinde:
+
+* `VerificationLevel.Coherent` değeri `true` döndürür (bir `CoherenceCert`
+  çift yönlü tanığı üretir).
+* `VerificationLevel.CoherentStatic` ve `VerificationLevel.CoherentRuntime`
+  değerleri `false` döndürür (yalnızca sembolik SMT hükmü veya çalışma zamanı
+  iz sınırlı izleme).
 
 ## İlgili yüzeyler {#related-surfaces}
 
-* **[Kademeli doğrulama](./gradual-verification.md)** — tam
-  9 stratejili merdiven başvurusu (şimdi Coherent varyantlarıyla 12'ye
-  genişletildi).
-* **[`verum audit --coherent`](./actic-dual)** — işlemsel
-  tutarlılık denetim gezgini (`CoherenceCert` tüketicisi).
-* **[AC/OC ikili katmanı](./actic-dual)** — çift yönlü tanığın
+* **[Kademeli doğrulama](./gradual-verification.md)** — Coherent
+  varyantlarını da içeren tam doğrulama stratejisi merdiveni.
+* **[Denetim protokolü](../architecture-types/audit-protocol.md)** —
+  `verum audit --coherent` dahil `verum audit` kapıları kataloğu.
+* **[AC/OC ikili katmanı](./actic-dual.md)** — çift yönlü tanığın
   dayandığı `core.action.*` Articulation / Enactment taşıyıcıları.
-* **[MSFS koordinatı](./msfs-coord)** — Coherent doğrulama düzeyleri
+* **[MSFS koordinatı](./msfs-coord.md)** — Coherent doğrulama düzeyleri
   taşıyan teoremler için `(Framework, ν, τ)` izdüşümü.

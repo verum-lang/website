@@ -4,7 +4,7 @@ title: Kanıt doğrulamada sağlamlık kapıları
 description: "Verum belgeleri: Kanıt doğrulamada sağlamlık kapıları."
 locale: "tr"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "96312dd90a122c86"
+canonicalSha256: "bbbe3d02cd95c9a8"
 slug: "/tr/docs/verification/soundness-gates"
 ---
 
@@ -27,9 +27,10 @@ denetleyicisi.
 Güvenilir çekirdeğin kendi içinde (`verum_kernel::proof_checker` +
 `verum_kernel::proof_checker_nbe` +
 `verum_kernel::kernel_registry::KernelV0Kernel`) **ikinci** bir
-sağlamlık-kapısı katmanı vardır: dört DEFECT düzeltmesi (η-tamlığı,
-evren taşması, yakıtla sınırlı `whnf`, iddia edilen türün bir tür
-olması), `Neutral::NStuck` işlev-olmayan-App kapısı ve
+sağlamlık-kapısı katmanı vardır: η-tamlığı, katı evren taşması denetimi,
+yakıtla sınırlı `whnf`, iddia edilen her türün kendisinin bir evren olarak
+iyi türlendiğinin doğrulanması, işlev olmayanların uygulanmasını reddeden
+`Neutral::NStuck` denetimi ve
 [üç çekirdekli diferansiyel](../architecture/three-kernel-differential.md)
 tarafından zorunlu kılınan oybirliği sözleşmesi. Katmanlardan herhangi
 birindeki bir hata bağımsız olarak yakalanır — iki katman birlikte tam
@@ -148,17 +149,13 @@ gelecek bir uzantıdır.
 Yol: `validate_quick_explain`.
 
 QuickExplain'in semantiği: `unsat_core` tümel-evetlemesi sağlanamaz
-durumdadır, dolayısıyla kural `False` sonucuna varır. Sonuç, çekirdek
-boyutundan bağımsız olarak değişmez `false` değeridir. Düzeltme
-öncesinde yalnızca boş çekirdek dalı `expected == False` denetimini
-yapıyordu; boş olmayan dal koşulsuz kabul koluna düşüyor, böylece bir
-kullanıcı herhangi bir çelişki çekirdeği listesi verip keyfi önermeler
-iddia edebiliyordu.
-
-Düzeltme sonrasında kapı tekdüzedir: hem boş hem boş olmayan
-çekirdekler için `expr_eq(make_false(), expected)`. Uyuşmazlık,
-çekirdek boyutunu ve kullanıcının ne iddia ettiğini adlandıran bir tanı
-döndürür.
+durumdadır, dolayısıyla kural `false` sonucuna varır. Sonuç, çekirdek
+boyutundan bağımsız olarak değişmez `false` değeridir. Kapı, hem boş
+hem boş olmayan çekirdekler için tekdüze biçimde
+`expr_eq(make_false(), expected)` denetimi yapar ve boş olmayan bir
+`unsat_core` listesinden keyfi bir önerme iddia etme girişimlerini
+reddeder. Uyuşmazlık, çekirdek boyutunu ve kullanıcının ne iddia
+ettiğini adlandıran bir tanı döndürür.
 
 Tam çelişki çekirdeği sağlamlığı — gerçekten sağlanamaz olduğunu
 doğrulamak için tümel-evetlemeyi SMT ile yeniden denetleme — ayrı
@@ -171,15 +168,14 @@ Yol: `validate_apply_def`.
 Kuralın semantiği «`expected`'ı elde etmek için `original` içinde
 `name` tanımını açmaktır.» Kapı, `def_proof.conclusion()` sonucunun bir
 `Binary { op: Eq, .. }` — yani `name == body` şeklindeki bir tanımsal
-eşitlik biçimi — olmasını gerektirir. Bu kapı olmadan bir kullanıcı,
-`expected`'ın herhangi bir kanıtını keyfi `original`/`name` iddialarıyla
-eşleştirebiliyordu; düzeltme öncesinde `def_proof`, `expected`'a eşit
-olduğu sürece herhangi bir sonuca varabiliyordu.
+eşitlik biçimi — olmasını gerektirir ve `expected` ile eşleşip
+eşleşmediğine bakılmaksızın sonucu tanımsal eşitlik olmayan kanıtları
+reddeder.
 
 Tam apply-def sağlamlığı — `expected = original[name := body]`
 olduğunun doğrulanması — yerine koyma mekanizması gerektirir ve ayrı
-izlenmektedir. Biçim kapısı en yaygın yanlış kullanımı yakalar: hiç
-tanımsal eşitlik olmayan bir `def_proof`.
+izlenmektedir. Biçim kapısı, `def_proof` kanıtının hiç eşitlik
+sonucuna varmadığı yanlış kullanımları yakalar.
 
 ### `SkHack { formula, skolemized }` — Skolemleştirme öncül biçimi {#skhack-formula-skolemized-skolemization-premise-shape}
 
@@ -187,25 +183,22 @@ Yol: `validate_sk_hack`.
 
 Skolemleştirme, `∃x. P(x) → P(f(free_vars))` dönüşümüdür. Kapı,
 `formula.kind` değerinin `ExprKind::Exists { .. }` olmasını gerektirir
-— aksi halde SkHack varlıksal olmayan bir formüle uygulanmaktadır ve
-kural sağlam bir biçimde ateşlenemez. Düzeltme öncesinde `formula`
-parametresi `_` ile bağlanıp tamamen yok sayılıyordu; böylece kullanıcı,
-`skolemized == expected` sözdizimsel olarak eşleştiği sürece herhangi
-bir terimi (değişmez `true`, bir aritmetik ifade, her şey)
-Skolemleştirebiliyordu.
+ve `skolemized == expected` sözdizimsel olarak eşleştiğinde bile
+değişmez `true` veya aritmetik ifadeler gibi varlıksal olmayan
+formüllerin Skolemleştirilmesini reddeder.
 
 Tam Skolemleştirme sağlamlığı — bazı taze `f` için `skolemized =
 body[x := f(free_vars)]` olduğunun doğrulanması — yüksek mertebeden
-yerine koyma gerektirir ve ayrı izlenmektedir. Biçim kapısı en yaygın
-yanlış kullanımı kapsar: SkHack'i hiç varlıksal olmayan bir formüle
-uygulamak.
+yerine koyma gerektirir ve ayrı izlenmektedir. Biçim kapısı girdi
+formülünün gerçekten varlıksal olmasını sağlar.
 
 ### `PullQuantifier` / `PushQuantifier` / `ElimUnusedVars` — niceleyici yeniden yazmaları {#pullquantifier-pushquantifier-elimunusedvars-quantifier-rewrites}
 
 Yol: `validate_pull_quantifier`, `validate_push_quantifier`,
 `validate_elim_unused_vars`.
 
-Her kuralın girdi formülü üzerinde yapısal bir ön koşulu vardır:
+Her kural, `result == expected` denetimine ek olarak girdi formülü
+üzerinde yapısal bir ön koşul doğrular:
 
 - **Pull**: `(∀x.P) ∧ Q → ∀x.(P ∧ Q)` girdinin, en az bir işleneni
   niceleyici olan bir `Binary { left, right, .. }` olmasını gerektirir.
@@ -217,13 +210,10 @@ Her kuralın girdi formülü üzerinde yapısal bir ön koşulu vardır:
   niceleyici olmasını gerektirir. Nicelenmemiş formüllerin elenecek
   bir şeyi yoktur.
 
-Düzeltme öncesinde üç doğrulayıcının da `_formula` parametresi `_` ile
-bağlanıyor ve tamamen yok sayılıyordu; yalnızca `result == expected`
-denetleniyordu. Bir kullanıcı bu «yeniden yazmalardan» herhangi birini
-değişmez bir `true`'ya uygulayabiliyor ve kural geçiyordu. Düzeltme
-sonrasında her kural, biçimi uyuşmayan girdileri biçim denetiminde
-başarısız olan formülü adlandıran bir tanıyla reddeder. Tam serbest
-değişken / tazelik denetimleri ayrı izlenmektedir.
+Her kural, biçimi uyuşmayan girdileri (değişmez `true` veya
+nicelenmemiş terimler gibi) biçim denetiminde başarısız olan formülü
+adlandıran bir tanıyla reddeder. Tam serbest değişken ve tazelik
+denetimleri ayrı izlenmektedir.
 
 ### `IffOEq { iff_proof, left, right }` — çift gerektirmeden yönlendirilmiş eşitliğe {#iffoeq-iffproof-left-right-biconditional-to-oriented-equality}
 
@@ -232,11 +222,9 @@ Yol: `validate_iff_oeq`.
 `iff_proof` içsel olarak doğrulandıktan ve `(left = right) == expected`
 iddia biçimi denetlendikten sonra kapı, `iff_proof.conclusion()`
 sonucunun yapısal olarak `l == left` ve `r == right` olacak şekilde
-`Binary { op: Iff | Eq, left: l, right: r }` olduğunu doğrular. Bu
-kapı olmadan bir kullanıcı, `P <=> Q` biçimindeki bir iff kanıtını
-ilgisiz `A`, `B` için `A = B` iddiasıyla eşleştirebiliyordu — düzeltme
-öncesi iff-kanıtı içsel olarak doğrulandığı ve `(A = B) == expected`
-eşleştiği için uyuşmazlığı kabul ediyordu.
+`Binary { op: Iff | Eq, left: l, right: r }` olduğunu doğrular. Bu,
+geçerli bir `P <=> Q` çift gerektirme kanıtının ilgisiz bir `A = B`
+eşitlik iddiasıyla eşleştirilmesini reddeder.
 
 Simetri sessizce çıkarsanmaz: eşitlik değişmeli olsa bile `B <=> A`,
 `A = B` iddiasını karşılamaz; çünkü kapı semantik eşdeğerlik yerine
@@ -290,27 +278,21 @@ yazma, `register_axiom` / `add_hypothesis` işlevlerine işaret eden bir
 Yol: `recheck_with_smt`.
 
 Kapsamdaki her hipotez, paylaşılan çevirmen aracılığıyla bir SMT
-ifadesine çevrilir ve çözücüye sav olarak eklenir. Temiz biçimde
-çevrilemeyen hipotezler atlanır (sağlam muhafazakâr — boş doğruluk savı
-eklemek yerine o varsayım olmadan çalışır). Düzeltme öncesinde döngü
-taze bir `Bool::new_const(name)` bağlıyor ve hipotezin önermesini
-tamamen çöpe atarak **onu** savlıyordu. Çözücü, içeriğinden bağımsız
-olarak her hipotezi `h0 := true` olarak görüyordu; karşı örnek bulması
-gereken yeniden denetimler sessizce geçiyordu.
+ifadesine çevrilir ve çözücüye sav olarak eklenir; böylece opak bir
+yer tutucu Boole savlamak yerine hipotezin taşıdığı gerçek önerme
+korunur. Temiz biçimde çevrilemeyen hipotezler muhafazakâr biçimde
+atlanır (boş doğruluk savlamak yerine o varsayım olmadan çalışır).
 
 ### `recheck_with_smt` — serbest değişkenler için tür (sort) izleme {#recheckwithsmt-sort-tracking-for-free-variables}
 
 Yol: `interpolation::quantifier_eliminate`.
 
-Her değişkenin gerçek türünü (Int, Bool, Real, Bool, …) toplamak için
+Her değişkenin gerçek türünü (`Int`, `Bool`, `Real`, …) toplamak için
 `collect_typed_variables_from_bool` üzerinden formülün AST'sini gezer.
 Bağlı değişken inşası `Dynamic::fresh_const(name, &sort)` kullanır;
-böylece varlıksal niceleyici, gövdede serbest görünen aynı SMT
-sabitlerini bağlar. Düzeltme öncesinde tüm değişkenler varsayılan olarak
-Bool yapılıyordu; bu da QE taktiğinin boş (vacuous) bir niceleyici
-üzerinde çalışmasına yol açıyordu (SMT, sabitleri ada VE türe göre
-ayırt eder; dolayısıyla `Bool::new_const("x")` serbest bir
-`Int::new_const("x")`'i bağlamaz).
+böylece varlıksal niceleyici, gövdede serbest görünen tam SMT sabitlerini
+(hem ad hem tür eşleşecek şekilde) bağlar ve uyuşmayan türler arasında
+boş (vacuous) nicelemeyi önler.
 
 ## Hipotez bağlamı {#hypothesis-context}
 
@@ -404,10 +386,10 @@ kapının tetiklendiğini bilir.
 
 ## Regresyon testi derlemi {#regression-test-corpus}
 
-Her kapı, düzeltme öncesinde sessizce geçmiş olacak bir kanıt terimi
-oluşturan ve düzeltme sonrasının bunu reddettiğini savlayan bir regresyon
-testiyle kilitlenmiştir. Derlem, `verification` test paketi altında
-yaşar:
+Her kapı, hatalı biçimlendirilmiş veya uyuşmayan kanıt terimleri
+oluşturan ve doğrulayıcının bunları reddettiğini doğrulayan negatif
+regresyon testleriyle kilitlenmiştir. Derlem `crates/verum_verification/tests/`
+altında yaşar:
 
 - `inference_rule_soundness.rs` — bilinmeyen kurallar + eşlik +
   niceleyici biçim kapıları.

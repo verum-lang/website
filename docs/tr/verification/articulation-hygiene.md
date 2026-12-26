@@ -4,7 +4,7 @@ title: "Artikülasyon Hijyeni"
 description: "Verum belgeleri: Artikülasyon Hijyeni."
 locale: "tr"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "6f04547fd5cadb31"
+canonicalSha256: "347edc3619cbb704"
 slug: "/tr/docs/verification/articulation-hygiene"
 ---
 
@@ -80,13 +80,13 @@ satırla — sınırlıdır.
 | Yüzey biçimi | Çarpanlara ayırma `(Φ, κ, t)` |
 |---|---|
 | `Self` (protokol gövdesinde) | `(Id, 1, receiver_object)` |
-| `Self::Item` | `(AssocProj<Item>, 1, receiver_type)` |
+| `Self.Item` | `(AssocProj<Item>, 1, receiver_type)` |
 | `@recursive fn f(... -> Self) ...` | `(unfold_f, ω, fix_f)` |
 | Değiştirilebilir `&mut self` | `(Id_via_write, 1, current)` |
 | `type T is Base \| Rec(T)` içinde tümevarımlı `Rec(...)` | `(T_succ, ω, least_fp)` |
-| Eş-tümevarımlı `Stream<A> = Cons(A, Stream<A>)` | `(T_prod_A, ω^op, greatest_fp)` |
+| Eş-tümevarımlı `type Stream<A> is coinductive { ... }` | `(T_prod_A, ω^op, greatest_fp)` |
 | `Loop() = Base..Base` ile HIT `S1` | `(loop_action, ω, base)` |
-| Alıntı `` `expr `` (meta) | `(Meta_lift, 1, expr_ast)` |
+| Alıntı `quote { expr }` (meta) | `(Meta_lift, 1, expr_ast)` |
 
 **Üçlülerin okunması.** Her üçlü şöyle okunur: yüzey biçimi, Φ'nin
 t'ye uygulanmış κ-ıncı yinelemesini gösterir.
@@ -123,14 +123,15 @@ ortaya çıkaran bir *raporlayıcı* ve çarpanlarına ayrılamayan
 ### 3.1 Denetim raporlayıcısı {#3-1-the-audit-reporter}
 
 ```bash
-verum audit --hygiene src/
-verum audit --hygiene --format json src/   # CI dostu
+verum audit --hygiene
+verum audit --hygiene --format json   # CI dostu
 ```
 
-Raporlayıcı projedeki her tür ve işlev bildirimini dolaşır ve her
-öz-gönderimli yüzey biçimini §13.2 tablosuna göre sınıflandırır.
-Bağlayıcı değildir — amacı yazarların inceleyebilmesi için derlemin
-hijyen profilini ortaya çıkarmaktır.
+Raporlayıcı geçerli proje bildirim dizini altındaki her `.vr` dosyasını
+dolaşır (konumsal yol argümanı kabul edilmez), tür ve işlev bildirimlerini
+inceler ve her öz-gönderimli yüzey biçimini §13.2 tablosuna göre sınıflandırır.
+Bağlayıcı değildir — amacı yazarların inceleyebilmesi için derlemin hijyen
+profilini ortaya çıkarmaktır.
 
 Tanınan yüzeyler:
 
@@ -181,29 +182,31 @@ Articulation Hygiene factorisations
 JSON çıktısı, deterministik CI tüketimi için `schema_version: 1` ile
 aynı veriyi yansıtır.
 
-### 3.2 Çekirdek geçişi {#3-2-the-kernel-pass}
+### 3.2 Katı hijyen kapısı {#3-2-the-strict-hygiene-gate}
 
 ```bash
 verum audit --hygiene-strict
+verum audit --hygiene-strict --format json
 ```
 
-Çekirdek geçişi, hijyen profilini tavsiye niteliğinde bir üstveriden
-bağlayıcı bir değişmeze yükseltir. Şunları yapar:
+Katı kapı, hijyen denetimini tavsiye niteliğinde raporlamadan bağlayıcı bir
+CI başarısızlığına yükseltir. Proje bildirim dizini altındaki her `.vr`
+dosyasını dolaşır ve işlev gövdelerini inceler:
 
-1. İşlev gövdelerinin içindeki *ham* `self` geçişlerini dolaşır
-   (raporlayıcı yalnızca AST yüzeyine bakar — çekirdek geçişi bir
-   ifade-ağacı gezginine ihtiyaç duyar).
-2. Türlenmiş ad çözümlemesi gerektiren §13.2 girdilerini çözer:
-   `Self::Item` (ilişkili tür izdüşümü), `&mut self` (başvuru kipine
-   duyarlı çarpanlara ayırma) ve alıcı türünün protokol bildirimi
-   tarafından belirlendiği protokol *gövdesi* konumlarındaki `self`.
-3. Çarpanlarına ayırması §13.2 tablosundan yeniden kurulamayan her
-   öz-gönderim için `E_HYGIENE_UNFACTORED_SELF` hatasını üretir.
+1. `self` alıcı parametresine sahip yöntemlere (`self` ile `Self.Item`
+   veya `&mut self` gibi ilişkili izdüşümlerin kapsayan bildirim tarafından
+   meşru biçimde bağlandığı yerlerde) izin verilir.
+2. Serbest işlevler, ham ve çarpanlarına ayrılmamış `self` geçişleri için
+   ifade ağaçları boyunca özyinelemeli olarak denetlenir.
+3. Serbest bir işlev gövdesindeki herhangi bir ham `self`,
+   `E_HYGIENE_UNFACTORED_SELF` koduyla bildirilir ve
+   `verum audit --hygiene-strict` komutunun sıfırdan farklı çıkış vermesine
+   yol açar.
 
-Çekirdek geçişi etkinleştirildiğinde hijyen mekanik olarak zorunlu
-kılınır; etkinleştirilmediğinde raporlayıcı çıktısı yazarların ve
-gözden geçirenlerin üzerinde hareket edebileceği yararlı bir derlem
-geneli sinyal olarak kalır.
+CI içinde katı hijyen etkinleştirildiğinde, çarpanlarına ayrılmamış `self`
+başvuruları derlemeyi mekanik olarak başarısız kılar; `--hygiene` ise
+tümevarımlı, eş-tümevarımlı, HIT, newtype, özyinelemeli ve eş-özyinelemeli
+yüzeyler boyunca eşlik eden tavsiye niteliğindeki profili sağlar.
 
 ---
 
@@ -296,11 +299,11 @@ hijyen tablosuna bir uzantı gerektirir.
 
 | Yüzey | Kaynak |
 |---------|--------|
-| Raporlayıcı — `verum audit --hygiene` | `audit` modülü |
+| Raporlayıcı — `verum audit --hygiene` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_with_format`) |
+| Katı kapı — `verum audit --hygiene-strict` | `crates/verum_cli/src/commands/audit.rs` (`audit_hygiene_strict_with_format`), `crates/verum_cli/src/commands/audit_gate.rs` üzerinden kapılanır |
+| `E_HYGIENE_UNFACTORED_SELF` tanılaması | `crates/verum_cli/src/commands/audit.rs` |
 | Yüzey biçimi gerileme paketi | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
-| Çekirdek geçişi — `verum check --hygiene` | `kernel` modülü, `verum_types::hygiene_check` |
-| `E_HYGIENE_UNFACTORED_SELF` tanılaması | hiçbir §13.2 çarpanlara ayırması eşleşmediğinde çekirdek geçişi tarafından üretilir |
-| Hijyen tablosu uzantı API'si | Açık — kullanıcı tanımlı öz-gönderimli yapılar için |
+| Çekirdek tarafı ilkelleri | `crates/verum_kernel/src/{factorisation,depth,truncation}.rs` |
 
 ---
 

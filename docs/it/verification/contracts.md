@@ -4,7 +4,7 @@ title: Contratti
 description: "Documentazione Verum: Contratti."
 locale: "it"
 canonicalId: "verification/contracts"
-canonicalSha256: "89babe4124cec2d7"
+canonicalSha256: "e1d2c0fed440c1df"
 slug: "/it/docs/verification/contracts"
 ---
 
@@ -29,11 +29,11 @@ usa `verum verify`.
 
 Verum accetta le clausole di contratto in due forme equivalenti.
 
-**Forma nuda** — ogni parola chiave di clausola compare da sola su una
-propria riga della firma. Ogni precondizione richiede il proprio
-`requires`; ogni postcondizione richiede il proprio `ensures`. Questa è la
-forma usata in tutta la stdlib e nelle specifiche di conformità VCS sotto
-`vcs/specs/L1-core/proof/contracts/`:
+**Forma nuda** — ogni parola chiave di clausola introduce uno o più
+predicati separati da virgole (`requires_clause` / `ensures_clause` in
+`grammar/verum.ebnf`). Ripetere la parola chiave su una propria riga è la
+convenzione usata in tutta la stdlib e nelle specifiche di conformità VCS
+sotto `vcs/specs/L1-core/proof/contracts/`:
 
 ```verum
 fn foo(...) -> T
@@ -46,8 +46,11 @@ fn foo(...) -> T
 }
 ```
 
-**Forma `where`** — accettata per firme su una sola riga con un unico
-`ensures`:
+Gli elenchi separati da virgole in una singola clausola `requires` o
+`ensures` (ad es. `requires pre1, pre2` oppure `ensures post1, post2`) sono
+analizzati dalla stessa regola e messi in congiunzione allo stesso modo.
+
+**Forma `where`** — accettata per le postcondizioni (`where ensures expr`):
 
 ```verum
 fn abs(x: Int) -> Int where ensures result >= 0 {
@@ -55,14 +58,8 @@ fn abs(x: Int) -> Int where ensures result >= 0 {
 }
 ```
 
-Due particolarità che il compilatore impone oggi:
-
-1. `where requires` non viene analizzato — usa la parola chiave nuda
-   `requires` su una propria riga della firma.
-2. Ogni precondizione / postcondizione richiede la propria parola chiave;
-   la concatenazione con virgola su una singola riga (ad es.
-   `requires a, b, c` o `ensures x, y`) non supera il parsing. Ripeti la
-   parola chiave per ogni clausola.
+Nota che `where requires` non viene analizzato — scrivi sempre le
+precondizioni con la parola chiave nuda `requires` nella firma.
 
 ## `requires` — precondizioni {#requires-preconditions}
 
@@ -74,8 +71,8 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Precondizioni multiple: ripeti la parola chiave `requires` (nessuna
-concatenazione con virgola su una sola riga).
+Precondizioni multiple possono ripetere la parola chiave `requires` oppure
+separare i predicati con virgole in una singola clausola `requires`:
 
 ```verum
 fn middle(xs: &List<Int>, i: Int) -> Int
@@ -86,20 +83,18 @@ fn middle(xs: &List<Int>, i: Int) -> Int
 }
 ```
 
-Ogni chiamante deve stabilire la congiunzione di tutte le clausole
-`requires` — questa è l'affermazione che questa sezione formula, e allo
-stato attuale dei test non è verificata. `fn divide(a: Int, b: Int) -> Int requires
-b != 0 { a / b }` chiamata con un argomento letterale `0` è stata
-verificata direttamente con `verum verify`: sia `divide` sia il suo
-chiamante hanno riportato `Proved`, non un fallimento. **La trascrizione
-che era presente qui è stata rimossa invece che corretta** — non ha mai
-rispecchiato la forma reale dell'output di `verum verify` (un report per
-singola funzione con un controesempio grezzo, non un blocco `error[...]`
-ancorato al sorgente) e, dato che l'affermazione stessa non è
-riproducibile, mostrare una trascrizione «corretta» rappresenterebbe in
-modo fuorviante un controllo superato come fallito. Se il rispetto della
-precondizione lato chiamante venga imposto o meno è una questione aperta,
-non una lacuna della documentazione.
+Dal punto di vista semantico, le clausole `requires` vengono assunte come
+ipotesi durante la verifica del corpo della funzione chiamata ed esprimono
+la precondizione attesa dai chiamanti.
+
+:::note{title="Confine attuale dell'applicazione lato chiamante"}
+`verum verify` assume le clausole `requires` durante la verifica del corpo
+della funzione chiamata, ma lo scarico lato chiamante delle clausole
+`requires` su punti di chiamata arbitrari non è ancora imposto in modo
+uniforme. Quando è richiesto un rifiuto immediato al sito di chiamata,
+associa un tipo di raffinamento direttamente al parametro (come
+`b: Int { self != 0 }`) oppure proteggi esplicitamente la chiamata.
+:::
 
 Le precondizioni si compongono in modo naturale con i tipi di
 raffinamento. Quanto sopra è equivalente a:
@@ -130,8 +125,8 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Ogni parola chiave `ensures` accetta una singola espressione booleana;
-più clausole vengono messe in congiunzione ripetendo la parola chiave.
+Ogni clausola `ensures` accetta una o più espressioni booleane separate da
+virgole; ripetere `ensures` mette in congiunzione tutte le postcondizioni.
 `result` si riferisce al valore di ritorno.
 
 ## `invariant` e `decreases` dei cicli {#loop-invariant-and-decreases}
@@ -165,7 +160,7 @@ fn parse_u32(s: Text) throws(ParseError) -> Int
     ensures result >= 0
     ensures result <= U32_MAX
 {
-    let n: Int64 = s.parse_int()?;
+    let n: Int = s.parse_int()?;
     if n < 0 || n > U32_MAX {
         throw ParseError.OutOfRange;
     }
@@ -213,8 +208,8 @@ type Stack<T> is protocol {
 
     fn pop(&mut self) -> Maybe<T>
         ensures match result {
-            Some(_) => self.len() == old(self.len()) - 1,
-            None    => self.len() == 0 && old(self.len()) == 0,
+            Maybe.Some(_) => self.len() == old(self.len()) - 1,
+            Maybe.None    => self.len() == 0 && old(self.len()) == 0,
         };
 };
 ```

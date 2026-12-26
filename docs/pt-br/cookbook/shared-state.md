@@ -3,7 +3,7 @@ title: Compartilhando estado entre tarefas
 description: Mutex, RwLock, atores, canais — escolha a opção certa.
 locale: "pt-br"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "eb80ba32107fd026"
+canonicalSha256: "444b1df056ebd630"
 slug: "/pt-br/docs/cookbook/shared-state"
 ---
 
@@ -194,7 +194,7 @@ executor:
 ```verum
 // NÃO FAÇA
 let mut guard = mu.lock().unwrap();
-let response = Http.get(url).await?;     // bloqueia chamadores através do await!
+let response = fetch_remote(&url).await?;     // bloqueia chamadores através do await!
 guard.commit(response);
 ```
 
@@ -205,7 +205,7 @@ let req = {
     let g = mu.lock().unwrap();
     g.build_request()
 };
-let response = Http.get(req.url).await?;
+let response = fetch_remote(&req.url).await?;
 {
     let mut g = mu.lock().unwrap();
     g.commit(response);

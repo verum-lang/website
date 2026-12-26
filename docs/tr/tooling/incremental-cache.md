@@ -4,7 +4,7 @@ title: Artımlı doğrulama önbelleği
 description: "Verum dokümantasyonu: Artımlı doğrulama önbelleği."
 locale: "tr"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "cf7c9756406682a0"
+canonicalSha256: "ce480252f48fc8d5"
 slug: "/tr/docs/tooling/incremental-cache"
 ---
 
@@ -36,7 +36,7 @@ Parmak izi şu durumlarda değişir:
 - Teoremin imzası değiştiğinde (yeniden adlandırma, `requires` yan tümcesi
   ekleme, dönüş türünü değiştirme).
 - Kanıt gövdesi değiştiğinde (taktik ekleme, `apply` hedefini değiştirme).
-- Geçişli `@framework("…","…")` atıf kümesi değiştiğinde (özetleme öncesinde
+- Geçişli `@framework(name, "citation")` atıf kümesi değiştiğinde (özetleme öncesinde
   sıralama + tekilleştirme uygulanır — sıra önemsizdir).
 - **Çekirdek sürümü değiştiğinde.** Herhangi bir çekirdek kuralı düzenlemesi
   sabitlenmiş çekirdek sürümünü değiştirir; bu da TÜM önbellekleri koşulsuz
@@ -86,16 +86,13 @@ Theorem verification: 142/142 verified, 0 failed, 0 axioms
 Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 ```
 
-Önbelleği `verum.toml` içindeki `[verify]` bloğu aracılığıyla da
-yapılandırabilirsiniz:
-
-```toml
-[verify]
-closure_cache_enabled = true
-closure_cache_root = "/nfs/verum-cache/main"
-```
-
-CLI bayrakları her zaman bildirimi (manifest) geçersiz kılar.
+Kapanış önbelleği CLI bayrakları aracılığıyla yapılandırılır (`verum verify`
+üzerinde `--closure-cache` ve `--closure-cache-root`, `verum cache-closure`
+üzerinde ise `--root`). `verum.toml` dosyasının `[verify]` bölümü
+`closure_cache_*` anahtarlarını **tanımlamaz**; bunun `cache_dir`,
+`cache_max_size`, `cache_ttl`, `distributed_cache` ve
+`distributed_cache_trust` anahtarları ayrı genel doğrulama önbelleğini
+yapılandırır (bkz. [Başvuru → verum.toml](/tr/docs/reference/verum-toml)).
 
 ## Alt komut başvurusu {#subcommand-reference}
 
@@ -232,7 +229,7 @@ JSON dosya biçimi:
     "body_hash":      "a04c8d…",
     "citations_hash": "21f4e3…"
   },
-  "verdict": { "Ok": { "elapsed_ms": 142 } },
+  "verdict": { "Ok": { "elapsed_ms": 142, "admitted": false } },
   "recorded_at": 1714478400
 }
 ```
@@ -255,10 +252,11 @@ verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 verum verify --closure-cache --closure-cache-root /nfs/verum-cache/main
 ```
 
-Paylaşılan kök deseni, POSIX tarzı dosya kilitlerini destekleyen herhangi bir
-depolama arka ucuyla (NFS, ZFS, EFS) çalışır. S3 / GCS destekli bağdaştırıcılar
-gelecekte eklenecektir ve istemci tarafında hiçbir değişiklik gerektirmeden aynı
-bayraklarla çalışacaktır.
+Paylaşılan kök deseni, bir POSIX dizini sunan herhangi bir depolama arka
+ucuyla (yerel disk, NFS, ZFS, EFS) çalışır. Nesne depolama veya Redis
+destekli doğrulama önbelleklemesi için ayrı
+`verum verify --distributed-cache URL` (`[verify].distributed_cache`)
+önbellek katmanını kullanın.
 
 ## Önbellek geçersiz kılma politikaları {#cache-invalidation-policies}
 

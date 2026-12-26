@@ -7,7 +7,7 @@ status_detail: "인터프리터 단위 테스트는 core.cli.error의 ExitCode, 
 slug: "/ko/docs/stdlib/cli"
 locale: "ko"
 canonicalId: "stdlib/cli"
-canonicalSha256: "80040f8c1fb4b387"
+canonicalSha256: "690e208b498297eb"
 ---
 
 # `core.cli` — 선언형 CLI 프레임워크 {#core-cli-declarative-cli-framework}
@@ -389,7 +389,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 | 타입 | 필드 / 배리언트 | 비고 |
 | --- | --- | --- |
 | `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` 또는 `verum`), `requires_cogs: List<Text>` (`requires-cogs` 또는 `dependencies`), `extras: Map<Text, Text>`; 생성자 `Frontmatter.empty()` | 평면 키/값 및 문자열 배열 부분집합(범용 TOML 파서가 아님) |
-| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; 메서드 `to_text(&self) -> Text` | 마커 누락, 잘못된 행 또는 중복 키 발견 시 반환 |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; 메서드 `to_text(&self) -> Text` | `Display`, `Debug`, `PartialEq`, `Eq`를 구현함. 마커 누락, 잘못된 행 또는 중복 키 발견 시 반환 |
 
 ## 대화형 REPL 호스트 (`core.cli.repl`) {#interactive-repl-host-core-cli-repl}
 
