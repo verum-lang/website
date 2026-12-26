@@ -1,6 +1,6 @@
 import React, { useMemo, useRef } from 'react';
 import { staticPageLinkProps } from '@omnitron-dev/lumen-ui/layout';
-import { useDocSidebarScroll, type DocSidebarItem } from '@omnitron-dev/prism/components/doc-layout';
+import { useDocSidebarPrepaint, useDocSidebarScroll, type DocSidebarItem } from '@omnitron-dev/prism/components/doc-layout';
 import { SITE_STRINGS, localeFromRoute, type SiteLocale } from './i18n.ts';
 import { SectionNavigation } from './navigation.tsx';
 
@@ -76,6 +76,9 @@ export function SectionDrawer({ activePath, title, locale, size }: SectionProps 
 }
 
 export function SectionIndex({ items, activePath, title, locale }: SectionProps & { items: DocSidebarItem[] }) {
+  // readSection identifies a native link by its route and a group by its tree position.
+  const first = items[0];
+  const prepaint = useDocSidebarPrepaint({ title, firstItem: first?.href ?? first?.id, enabled: !!first });
   function links(nodes: DocSidebarItem[]): React.ReactNode {
     return nodes.map(({ id, label, href, children }) => {
       if (children && !href) {
@@ -97,7 +100,7 @@ export function SectionIndex({ items, activePath, title, locale }: SectionProps 
   }
 
   return (
-    <nav id="section-index" aria-label={SITE_STRINGS[locale].docSectionsAria} className="section-index">
+    <nav {...prepaint} id="section-index" aria-label={SITE_STRINGS[locale].docSectionsAria} className="section-index">
       <strong>{title}</strong>
       {links(items)}
     </nav>
