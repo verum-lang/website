@@ -6,7 +6,7 @@ status: partial
 status_detail: "La couverture de conformité varie selon l'API et le backend. Certains programmes asynchrones compilent et s'exécutent nativement, mais cela n'établit pas la parité pour chaque exécuteur, échéance, annulation ou chemin de nettoyage. La séquence LocalExecutor prescrite par cette page panique dès qu'elle a une tâche à piloter, et block_on échoue également ; spawn suivi de l'attente sur le handle fonctionne — voir la section LocalExecutor."
 locale: "fr"
 canonicalId: "stdlib/async"
-canonicalSha256: "a19185e606f0a7ee"
+canonicalSha256: "b488a97077c5486e"
 slug: "/fr/docs/stdlib/async"
 ---
 
@@ -1154,7 +1154,7 @@ async fn five_ticks() {
 | Type | Constructeurs et méthodes |
 |---|---|
 | `Interval` | `Interval.new(period: Duration)`, `Interval.immediate(period: Duration)`, `tick(&mut self) -> Int`, `period(&self) -> Duration`, `reset(&mut self)` |
-| `AsyncInterval` | `AsyncInterval.new(period: Duration)`, `interval(period: Duration) -> AsyncInterval`, `interval_ms(ms: Int) -> AsyncInterval`, `reset(&mut self)`, `Stream<Item = ()>` |
+| `AsyncInterval` | `AsyncInterval.new(period: Duration)`, `interval(period: Duration) -> AsyncInterval`, `interval_ms(ms: Int) -> AsyncInterval`, `period(&self) -> Duration`, `reset(&mut self)`, `Stream<Item = ()>` |
 
 ---
 

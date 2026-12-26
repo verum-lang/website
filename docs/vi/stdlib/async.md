@@ -6,7 +6,7 @@ status: partial
 status_detail: "Phạm vi kiểm thử tuân thủ khác nhau tùy theo API và backend. Một số chương trình bất đồng bộ biên dịch và chạy ở chế độ native, nhưng điều này không chứng minh sự tương đồng cho mọi bộ thực thi, thời hạn, đường dẫn hủy bỏ hay dọn dẹp tài nguyên. Chuỗi lệnh LocalExecutor được mô tả trên trang này sẽ gây panic ngay khi có tác vụ cần điều phối, và block_on cũng thất bại; sử dụng spawn kết hợp await trên handle thì hoạt động — xem mục LocalExecutor."
 locale: "vi"
 canonicalId: "stdlib/async"
-canonicalSha256: "a19185e606f0a7ee"
+canonicalSha256: "b488a97077c5486e"
 slug: "/vi/docs/stdlib/async"
 ---
 
@@ -1138,7 +1138,7 @@ async fn five_ticks() {
 | Kiểu | Hàm tạo & phương thức |
 |---|---|
 | `Interval` | `Interval.new(period: Duration)`, `Interval.immediate(period: Duration)`, `tick(&mut self) -> Int`, `period(&self) -> Duration`, `reset(&mut self)` |
-| `AsyncInterval` | `AsyncInterval.new(period: Duration)`, `interval(period: Duration) -> AsyncInterval`, `interval_ms(ms: Int) -> AsyncInterval`, `reset(&mut self)`, `Stream<Item = ()>` |
+| `AsyncInterval` | `AsyncInterval.new(period: Duration)`, `interval(period: Duration) -> AsyncInterval`, `interval_ms(ms: Int) -> AsyncInterval`, `period(&self) -> Duration`, `reset(&mut self)`, `Stream<Item = ()>` |
 
 ---
 
